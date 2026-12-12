@@ -1,14 +1,3 @@
-"""A luz e o número do controle não se apagam quando o jogo abre.
-
-A sequência do diário de 23/11/2026 (o Dungeons II aberto, um controle no cabo): o perfil do jogo
-tem a seção de base com a barra preta e as cinco lâmpadas falsas, e a seção do controle com a
-barra branca e o número 1. O jogo escreveu «nenhuma lâmpada» no pad virtual às 01h47 com a
-autoridade dele; a autoridade voltou ao Hefesto às 02h58, o controle saiu e voltou às 04h00 e a
-autoridade voltou ao jogo às 04h01. O zero guardado na camada do jogo venceu, e as lâmpadas do
-controle apagaram. D-2311-O-ZERO-DO-JOGO-NAO-APAGA-O-NUMERO: o desenho sem lâmpada não é número
-e não chega a controle nenhum; o número de verdade que o jogo escreve segue a
-D-0211-A-LUZ-DE-JOGADOR-E-DO-JOGO.
-"""
 from __future__ import annotations
 
 import os
@@ -48,12 +37,10 @@ CORES = {1: (255, 255, 255), 2: (255, 0, 0), 3: (128, 0, 255), 4: (255, 128, 0)}
 NENHUMA = (False, False, False, False, False)
 PRODUTO = {"dualsense": 0x0CE6, "edge": 0x0DF2}
 VIA_DA_MESA_MISTURADA = {1: "cabo", 2: "radio", 3: "cabo", 4: "radio"}
-EXTENSAO = "extensao:imersao"  # (noqa-acento)
+EXTENSAO = "extensao:imersao"
 
 
 class _No:
-    """O nó da classe LED de mentira: guarda o que se escreveu."""
-
     def __init__(self) -> None:
         self.cores: list[tuple[int, int, int]] = []
         self.numeros: list[tuple[bool, ...]] = []
@@ -89,7 +76,6 @@ def _sem_os_nos_de_entrada_da_maquina(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def registro(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """O registro de identidade REAL num disco de mentira, sem ler o plástico pelo cabo."""
     from hefesto_dualsense4unix.daemon.subsystems import identity as id_mod
     from hefesto_dualsense4unix.integrations import cor_do_plastico as cp
     from hefesto_dualsense4unix.utils import xdg_paths
@@ -108,7 +94,6 @@ def registro(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 def _perfil_do_diario(jogadores: tuple[int, ...] = (1,), *, modo_da_luz: str = "personalizado"
                       ) -> Profile:
-    """O perfil do jogo como estava no disco: a base preta e a seção de cada controle com a cor."""
     return Profile.model_validate({
         "name": "Jogo do diário",
         "match": {"type": "criteria", "window_class": ["steam_app_1"]},
@@ -129,8 +114,6 @@ def _perfil_do_diario(jogadores: tuple[int, ...] = (1,), *, modo_da_luz: str = "
 
 
 class _Mesa:
-    """Controles reais do backend, o registro real e a autoridade na mão do teste."""
-
     def __init__(self, registro: Any, jogadores: tuple[int, ...] = (1,),
                  vias: dict[int, str] | None = None, produto: int = PRODUTO["dualsense"]) -> None:
         from hefesto_dualsense4unix.daemon.subsystems import identity as id_mod
@@ -176,11 +159,6 @@ def _o_que_o_controle_mostra(mesa: _Mesa, n: int = 1) -> tuple[Any, Any]:
 
 
 def test_a_sequencia_do_diario_deixa_a_cor_e_o_numero_do_controle(registro: Any) -> None:
-    """D-2311-O-ZERO-DO-JOGO-NAO-APAGA-O-NUMERO.
-
-    MORDIDA: tirar o `if not any(bits)` de `gamepad.apply_game_player_leds` e o zero do jogo,
-    guardado na camada dele, vence na volta da autoridade: as lâmpadas saem `(False,) * 5`.
-    """
     mesa = _Mesa(registro)
     mesa.lancar(_perfil_do_diario())
     assert _o_que_o_controle_mostra(mesa) == (CORES[1], player_led_pattern(1))
@@ -203,7 +181,6 @@ def test_a_sequencia_do_diario_deixa_a_cor_e_o_numero_do_controle(registro: Any)
 
 
 def test_o_zero_com_o_hefesto_na_autoridade_nao_fica_retido(registro: Any) -> None:
-    """D-2311-O-ZERO-DO-JOGO-NAO-APAGA-O-NUMERO: nem retido, para a abertura não o devolver."""
     mesa = _Mesa(registro)
     mesa.lancar(_perfil_do_diario())
 
@@ -216,7 +193,6 @@ def test_o_zero_com_o_hefesto_na_autoridade_nao_fica_retido(registro: Any) -> No
 
 
 def test_o_numero_que_o_jogo_escreve_vale_e_o_zero_depois_nao_o_apaga(registro: Any) -> None:
-    """D-0211-A-LUZ-DE-JOGADOR-E-DO-JOGO e D-2311-O-ZERO-DO-JOGO-NAO-APAGA-O-NUMERO."""
     mesa = _Mesa(registro)
     mesa.lancar(_perfil_do_diario())
     mesa.autoridade("game")
@@ -235,7 +211,6 @@ def test_o_numero_que_o_jogo_escreve_vale_e_o_zero_depois_nao_o_apaga(registro: 
 def test_o_modo_da_extensao_sem_a_extensao_acende_a_luz_do_controle(
     registro: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Com a seção da luz no modo da extensão e a extensão fora, vale a seção do controle."""
     from hefesto_dualsense4unix.mods import porta
 
     monkeypatch.setattr(porta, "extensoes_vivas", lambda: frozenset())
@@ -249,7 +224,6 @@ def test_o_modo_da_extensao_sem_a_extensao_acende_a_luz_do_controle(
 def test_a_extensao_viva_e_dona_da_luz_pinta_a_barra_e_nunca_o_escuro(
     registro: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A extensão viva e dona da luz pinta a barra; antes de pintar, vale a cor automática."""
     from hefesto_dualsense4unix.mods import porta
 
     monkeypatch.setattr(porta, "extensoes_vivas", lambda: frozenset({"imersao"}))
@@ -265,7 +239,6 @@ def test_a_extensao_viva_e_dona_da_luz_pinta_a_barra_e_nunca_o_escuro(
 
 
 def _report_do_jogo(bits: tuple[bool, ...], cor: tuple[int, int, int]) -> bytes:
-    """O report 0x02 do jogo com as duas bandeiras: as luzes de jogador e a barra."""
     corpo = bytearray(47)
     corpo[1] = uhid_gamepad._PLAYER_INDICATOR_CONTROL_ENABLE | uhid_gamepad._LIGHTBAR_CONTROL_ENABLE
     corpo[43] = sum(1 << i for i, b in enumerate(bits) if b)
@@ -282,7 +255,6 @@ class _Relogio:
 
 
 def _pad_em_sessao(mesa: _Mesa, player: int, modo: str, caminho: str) -> UhidDualSense:
-    """O pad do jogador com o jogo aberto, pelos ralos do produto (o do P1 ou o do co-op)."""
     relogio = _Relogio()
     ralos = (gamepad.make_primary_replica_sinks(mesa.daemon)
              if player == 1 else CoopManager(mesa.daemon)._make_player_replica_sinks(MACS[player]))
@@ -297,7 +269,6 @@ def _pad_em_sessao(mesa: _Mesa, player: int, modo: str, caminho: str) -> UhidDua
 
 
 def _o_jogo_escreve(pad: UhidDualSense, caminho: str, report: bytes) -> None:
-    """O report chega como chega no produto: o evento do uhid, ou o `/dev/hidgN` do gadget."""
     if caminho == "uhid":
         pad._handle_event(
             struct.pack("<I", UHID_OUTPUT)
@@ -320,12 +291,6 @@ def _o_jogo_escreve(pad: UhidDualSense, caminho: str, report: bytes) -> None:
 def test_quatro_controles_no_cabo_e_no_radio_seguem_cada_um_com_o_seu(
     registro: Any, aparelho: str, modo: str, caminho: str
 ) -> None:
-    """D-2311-O-ZERO-DO-JOGO-NAO-APAGA-O-NUMERO: P1 e P3 no cabo, P2 e P4 no rádio.
-
-    O jogo escreve «nenhuma lâmpada» e a barra preta em cada pad, que é o que o SDL manda antes de
-    numerar; cada controle segue com a cor da seção dele e o número dele, sem um decidir pelo outro.
-    MORDIDA: sem o `if not any(bits)` os quatro apagam.
-    """
     mesa = _Mesa(registro, JOGADORES, VIA_DA_MESA_MISTURADA, PRODUTO[aparelho])
     mesa.lancar(_perfil_do_diario(JOGADORES))
     mesa.autoridade("game")
@@ -349,7 +314,6 @@ def test_quatro_controles_no_cabo_e_no_radio_seguem_cada_um_com_o_seu(
 
 
 def test_o_controle_sai_e_volta_com_o_jogo_aberto_e_o_jogo_reabre(registro: Any) -> None:
-    """O controle que sai e volta, e o jogo que fecha e abre de novo: nunca o escuro por omissão."""
     mesa = _Mesa(registro, (1, 2), {1: "cabo", 2: "radio"})
     mesa.lancar(_perfil_do_diario((1, 2)))
     mesa.autoridade("game")
@@ -374,11 +338,6 @@ def test_o_controle_sai_e_volta_com_o_jogo_aberto_e_o_jogo_reabre(registro: Any)
 def test_o_controle_de_fora_nao_apaga_com_o_zero_do_jogo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2311-O-ZERO-DO-JOGO-NAO-APAGA-O-NUMERO no controle de fora (Pro Controller, 8BitDo).
-
-    MORDIDA: devolver o `if numero is None` em `_o_numero_do_jogo_no_controle_de_fora` e o zero
-    chega ao `acender_o_numero_do_jogo`, que apaga as luzes.
-    """
     acesos: list[int] = []
     monkeypatch.setattr(external_leds, "hidraw_do_uniq", lambda uniq: "/dev/hidraw99")
     monkeypatch.setattr(external_leds, "luzes_do_externo", lambda hidraw, *a: ["luz"])
@@ -397,7 +356,6 @@ def test_o_controle_de_fora_nao_apaga_com_o_zero_do_jogo(
 
 
 def _a_autoridade_cruza_a_borda(mesa: _Mesa, para: str) -> None:
-    """A troca de autoridade como o tique do sinal a faz: o valor muda e a borda roda."""
     from hefesto_dualsense4unix.daemon.subsystems.game_signal import GameSignal
 
     anterior = mesa.sinal.valor
@@ -409,14 +367,6 @@ def _a_autoridade_cruza_a_borda(mesa: _Mesa, para: str) -> None:
 def test_a_barra_preta_do_jogo_que_saiu_nao_vence_no_jogo_seguinte(
     registro: Any, vias: tuple[str, str]
 ) -> None:
-    """D-0410-PERFIL-ATE-O-JOGO-PROVAR: a saída do jogo zera a camada dele.
-
-    O diário de 22 e 23/11: o jogo pintou a barra (o verde de 22/11, 21h42), escreveu a barra
-    preta calado (o campo já estava na camada) com a autoridade dele, saiu às 02h58m55s, e o
-    jogo seguinte ganhou a autoridade às 04h01m57s: o preto guardado venceu. P1 e P2, cabo e
-    rádio nas duas ordens. MORDIDA: tirar o `saida("end_game_sessions_on_exit")` de
-    `GameSignal.na_borda` e a barra sai `(0, 0, 0)` na volta da autoridade.
-    """
     mesa = _Mesa(registro, (1, 2), {1: vias[0], 2: vias[1]})
     mesa.lancar(_perfil_do_diario((1, 2)))
     _a_autoridade_cruza_a_borda(mesa, "game")
@@ -440,7 +390,6 @@ def test_a_barra_preta_do_jogo_que_saiu_nao_vence_no_jogo_seguinte(
 
 
 def test_o_jogo_aberto_segue_mandando_na_barra_que_pintou(registro: Any) -> None:
-    """D-0211-A-LUZ-DE-JOGADOR-E-DO-JOGO: sem a saída do jogo, a cor dele segue valendo."""
     mesa = _Mesa(registro)
     mesa.lancar(_perfil_do_diario())
     _a_autoridade_cruza_a_borda(mesa, "game")

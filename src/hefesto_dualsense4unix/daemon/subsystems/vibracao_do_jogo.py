@@ -1,26 +1,3 @@
-"""A vibração que o jogo pede a cada controle, dita no barramento (``jogo.vibracao``).
-
-Desde 13/10/2026 (`test_a_vibracao_de_cada_controle_vira_evento.py`). Uma modificação com a
-permissão ``ler:jogo.vibracao`` acompanha o que o jogo manda a CADA controle: o
-``uniq`` dele, o número do jogador, o par pedido e o par que chegou aos motores.
-
-O evento sai de ``apply_game_rumble``, o ponto por onde passa todo rumble do jogo
-(o pad do P1, os de P2 a P4, o par fixado que vence), e tem duas regras de ritmo,
-as que seguram o prazo do outro lado:
-
-* **a batida**: enquanto o par efetivo for diferente de zero, o evento se repete a
-  cada 250 ms, mesmo que o jogo não mande nada novo. Quem acompanha a vibração
-  para o aparelho dele quando a batida some (o serviço caiu, o jogo travou);
-* **o teto**: no máximo 60 por segundo por controle. O que a pressa atrasa não se
-  perde: fica pendente e sai no tique seguinte, e o último valor, sobretudo o zero,
-  sempre chega.
-
-``efetivo`` é o que o jogo conseguiu pôr nos motores: ``[0, 0]`` quando o par
-fixado pela tela vence ou a escrita foi recusada. A batida segue o ``efetivo``; o
-``pedido`` é informação. A ordem dos pares é ``[fraco, forte]``, a de
-``rumble.set``. ``t`` é o ``time.monotonic()`` do serviço, que o resto da máquina
-lê igual.
-"""
 from __future__ import annotations
 
 import threading
@@ -45,8 +22,6 @@ Par = tuple[int, int]
 
 @dataclass
 class _Linha:
-    """O último que o jogo disse a UM controle, e o que falta dizer dele."""
-
     jogador: int | None
     pedido: Par
     efetivo: Par
@@ -57,8 +32,6 @@ class _Linha:
 
 
 class _Vista:
-    """Os controles que o jogo faz vibrar agora, com a trava de quem escreve e de quem bate."""
-
     def __init__(self) -> None:
         self.linhas: dict[str, _Linha] = {}
         self.trava = threading.Lock()
@@ -90,7 +63,6 @@ def _par(valor: object) -> Par:
 
 
 def _uniq_do_pedido(daemon: Any, target_uniq: str | None) -> str | None:
-    """O controle que o pedido mira; sem endereço, o primário (mesa de um controle só)."""
     if isinstance(target_uniq, str) and target_uniq:
         return target_uniq
     primario = getattr(getattr(daemon, "controller", None), "primary_uniq", None)
@@ -100,7 +72,6 @@ def _uniq_do_pedido(daemon: Any, target_uniq: str | None) -> str | None:
 
 
 def _jogador_de(daemon: Any, uniq: str | None) -> int | None:
-    """O número do jogador que o controle acende agora (leitura pura, nunca aloca lugar)."""
     if uniq is None:
         return None
     registro = getattr(daemon, "identity_registry", None)
@@ -148,13 +119,6 @@ def dizer_a_vibracao(
     agora: float | None = None,
     motores: Par | None = None,
 ) -> None:
-    """Diz no barramento o que o jogo pediu a um controle e o que chegou aos motores.
-
-    ``efetivo`` ``None`` é «nada foi escrito» (o par fixado venceu, a escrita foi
-    recusada) e sai como ``[0, 0]``. ``jogo`` sai como ``(esquerdo, direito)``: o ``efetivo``.
-    ``motores`` é o ``(fraco, forte)`` que ficou nos motores do HID (sem ele, o ``efetivo``).
-    Nunca levanta: o rumble do jogo não espera por quem escuta.
-    """
     try:
         _dizer(daemon, target_uniq, _par(pedido), _par(efetivo), agora, motores)
     except Exception as exc:
@@ -202,11 +166,6 @@ def _dizer(
 
 
 def par_nos_motores(daemon: Any, uniq: str) -> Par:
-    """O ``(fraco, forte)`` que o jogo deixou nos motores de ``uniq``; ``(0, 0)`` sem jogo vibrando.
-
-    Quem toca por cima do jogo (o toque do gesto dos acessórios) soma a este par e o devolve no
-    fim, em vez de calar o jogo até o quadro seguinte dele. Nunca levanta.
-    """
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     vista = _vista_do(daemon, criar=False)
@@ -224,7 +183,6 @@ def par_nos_motores(daemon: Any, uniq: str) -> Par:
 
 
 def bater_a_vibracao(daemon: Any, agora: float | None = None) -> None:
-    """A batida e o que o teto atrasou: chamada a cada tique do poll loop. Nunca levanta."""
     vista = _vista_do(daemon, criar=False)
     if vista is None or not vista.linhas:
         return
@@ -247,12 +205,6 @@ def bater_a_vibracao(daemon: Any, agora: float | None = None) -> None:
 def esquecer_a_vibracao(
     daemon: Any, target_uniq: str | None = None, *, agora: float | None = None
 ) -> None:
-    """O fim da sessão do pad (um controle) ou do jogo (todos): a batida para.
-
-    O controle que ainda vibrava, para quem acompanha, recebe o zero que faltou. Toda linha
-    da tabela é um controle cujo último evento DITO não foi zero (o zero dito apaga a linha),
-    inclusive a que guarda um zero que o teto atrasou: todas recebem o zero.
-    """
     vista = _vista_do(daemon, criar=False)
     if vista is None or not vista.linhas:
         return

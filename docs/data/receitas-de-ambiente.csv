@@ -1,39 +1,3 @@
-# AS RECEITAS DE AMBIENTE POR SINAL — 13/10/2026
-#
-# Dono: `src/hefesto_dualsense4unix/integrations/receitas_de_ambiente.py`.
-# Uma linha = um SINAL no disco do jogo que diz que ele só abre com uma variável
-# de ambiente, a variável, o valor e a PEÇA que a PEÇA exige. Sem appid: o produto é
-# para qualquer computador, e o que identifica o jogo é o que ele traz na pasta.
-#
-# Colunas
-#   id        nome da receita (único)
-#   sinais    caminhos relativos à pasta do jogo, separados por `|`; basta um existir.
-#             O `*` vale num nome de pasta (`*_Data/Plugins/x86_64/X.dll`); nunca sobe (`..`)
-#   variavel  só as que o `hefesto-launch` aceita (`WINEDLLOVERRIDES`, `WINEDLLPATH`)
-#   valor     `WINEDLLOVERRIDES` na forma `nome=n`, `nome=n,b`, `nome=b` (só a embutida) ou
-#             `nome=d` (desligar), vários separados por `;`; `WINEDLLPATH` só `@hefesto-wine`,
-#             que o wrapper troca pela pasta da peça do Hefesto
-#   peca      arquivo que tem de existir AO LADO do executável do jogo; sem ele o
-#             valor quebraria o jogo, e a receita não é passada (o prontuário avisa).
-#             `@sinal` quer dizer que a peça é o próprio arquivo do sinal (o `=d` desliga
-#             uma DLL que o jogo já traz, e não há o que pôr ao lado do executável).
-#             `@hefesto` é a peça GDK do Hefesto, que o install põe em
-#             `~/.local/share/hefesto-dualsense4unix/wine/x86_64-windows/` e que só conta
-#             com o sha256 do `assets/gdk-runtime/pino.txt`. `@hefesto-gameinput` é o GameInput
-#             do Hefesto, em `…/wine/nativa/gameinput.dll`: conta só com a peça GDK e o
-#             `gameinput_sha256` do pino, e sem ele o jogo abre como abria (sem vibrar, sem falta)
-#
-# As três primeiras linhas são a família GDK (jogos do Xbox no PC, runtime `xgameruntime`):
-# o Proton não traz essa DLL, e o jogo recebe a peça do Hefesto (fonte em `assets/gdk-runtime/`)
-# como embutida pelo par `xgameruntime=b` + `WINEDLLPATH`. O par vai inteiro ou nada: o `=b`
-# sem a pasta deixaria o Wine sem DLL nenhuma. A DLL que o usuário pôs ao lado do executável
-# não se toca e não carrega. A terceira é o GameInput do Hefesto: o Proton acha o stub dele antes
-# do WINEDLLPATH, então a peça GDK carrega o `gameinput.dll` pelo caminho inteiro, e o `n,b` deixa
-# o Wine aceitar a nativa assim carregada. É o caminho da vibração do jogo GDK que a pede só pelo
-# GameInput (o Wwise Motion do Minecraft Dungeons II).
-#
-# A receita que só uma extensão precisa mora no manifesto da extensão (`receitas_de_ambiente`,
-# com a mesma forma de uma linha daqui) e vale só com a extensão ligada.
 id,sinais,variavel,valor,peca
 gdk-xgameruntime,MicrosoftGame.config|installscript-gamingrepair.vdf,WINEDLLOVERRIDES,xgameruntime=b,@hefesto
 gdk-xgameruntime-pasta,MicrosoftGame.config|installscript-gamingrepair.vdf,WINEDLLPATH,@hefesto-wine,@hefesto

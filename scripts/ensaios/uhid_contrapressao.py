@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""A MORDIDA DO PATCH DO UHID — a fila cheia é dita, ou é calada?"""
 import glob
 import os
 import struct

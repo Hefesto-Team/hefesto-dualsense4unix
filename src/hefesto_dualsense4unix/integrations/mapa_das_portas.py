@@ -1,5 +1,3 @@
-"""mapa_das_portas.py — o número que O usuário escreveu no gabinete, e o que ele responde."""
-
 from __future__ import annotations
 
 import itertools
@@ -27,7 +25,6 @@ _ARQUIVO_DO_SERIAL = "serial"
 
 
 def controladores_do_censo(censo: Censo) -> dict[int, str]:
-    """``{busnum: controlador PCI}`` pelos hubs-raiz do censo que já está na mão."""
     return {
         aparelho.busnum: aparelho.controlador_pci
         for aparelho in censo.aparelhos
@@ -38,7 +35,6 @@ def controladores_do_censo(censo: Censo) -> dict[int, str]:
 def porta_de(
     mapa: MapaDaMesa, caminho: str, controladores: Mapping[int, str] | None = None
 ) -> str | None:
-    """O número da entrada em que este caminho de barramento está."""
     if not caminho:
         return None
     for numero, porta in sorted(mapa.portas.items()):
@@ -53,7 +49,6 @@ def porta_de(
 def caminho_de(
     mapa: MapaDaMesa, porta: str, controladores: Mapping[int, str] | None = None
 ) -> str | None:
-    """O caminho do lado 2.0 desta entrada, ou ``None`` — calculado, nunca guardado."""
     declarada = mapa.portas.get(porta)
     if declarada is None:
         return None
@@ -61,7 +56,6 @@ def caminho_de(
 
 
 def filhas_de(mapa: MapaDaMesa, porta: str) -> tuple[str, ...]:
-    """As entradas que nascem de uma extensão plugada NESTA entrada."""
     return tuple(
         sorted(
             numero
@@ -72,7 +66,6 @@ def filhas_de(mapa: MapaDaMesa, porta: str) -> tuple[str, ...]:
 
 
 def irmas_de(mapa: MapaDaMesa) -> dict[str, str]:
-    """A irmã FIXA de cada entrada — **inclusive da vazia**."""
     achadas: dict[str, str] = {}
     vistos: set[str] = set()
     for face in mapa.faces:
@@ -89,7 +82,6 @@ def irmas_de(mapa: MapaDaMesa) -> dict[str, str]:
 
 
 def portas_livres(mapa: MapaDaMesa, censo: Censo) -> tuple[str, ...]:
-    """As entradas da fileira que estão VAZIAS agora, na ordem do desenho."""
     presentes = _caminhos_do_censo(censo)
     controladores = controladores_do_censo(censo)
     livres: list[str] = []
@@ -103,7 +95,6 @@ def portas_livres(mapa: MapaDaMesa, censo: Censo) -> tuple[str, ...]:
 
 
 def ocupante_de(mapa: MapaDaMesa, numero: str, censo: Censo) -> str:
-    """O caminho do aparelho que está NESTA entrada agora, ou o declarado."""
     controladores = controladores_do_censo(censo)
     return (_caminho_presente(mapa, numero, _caminhos_do_censo(censo), controladores)
             or caminho_de(mapa, numero, controladores) or "")
@@ -115,7 +106,6 @@ def _caminho_presente(
     presentes: frozenset[str],
     controladores: Mapping[int, str] | None = None,
 ) -> str:
-    """O caminho, dos dois lados do buraco, em que há aparelho agora — ``""`` se nenhum."""
     porta = mapa.portas.get(numero)
     if porta is None:
         return ""
@@ -128,7 +118,6 @@ def _caminho_presente(
 def vizinhas_de_verdade(
     mapa: MapaDaMesa, censo: Censo
 ) -> tuple[tuple[str, str], ...]:
-    """Os pares de entradas OCUPADAS que estão coladas no metal."""
     presentes = _caminhos_do_censo(censo)
     controladores = controladores_do_censo(censo)
 
@@ -174,8 +163,6 @@ _SUFIXO_DO_NO = "-port"
 
 @dataclass(frozen=True)
 class Ensaio:
-    """A mesa do motor **e** o que o desenho não disse para montá-la."""
-
     mesa: motor.Mesa
     lacunas: tuple[str, ...] = ()
     usb_de: Mapping[str, str] = field(default_factory=dict)
@@ -187,14 +174,6 @@ def mesa_do_motor(
     tipos: Mapping[str, str] | None = None,
     altura: str | None = None,
 ) -> Ensaio:
-    """O desenho do usuário mais a leitura de agora, na forma que o motor entende.
-
-    ``tipos`` é o que o usuário declarou de cada modelo (``vid:pid`` → tipo, o ``mesa.radios`` do
-    ``maquina.json``): pesa quando a máquina não mede a classe do aparelho
-    (O-APARELHO-SE-CORRIGE-ONDE-SE-CLICA-01, passo 2 absorvido da O-WIFI-E-TODO-DISPOSITIVO).
-    ``altura`` é a resposta de quem usa sobre a altura da antena (``altura_declarada``): sem
-    resposta o motor não afirma altura.
-    """
     controladores = controladores_do_censo(censo)
     leitura, fora = _leitura_pelas_entradas(mapa, censo.conectados(), controladores)
     aparelhos = tuple(
@@ -296,11 +275,6 @@ def mesa_do_motor(
 def entradas_sem_lugar(
     mapa: MapaDaMesa, censo: Censo, numeros: Sequence[str]
 ) -> tuple[motor.Entrada, ...]:
-    """As entradas numeradas que nenhuma face tem, na forma do motor — fora do plano.
-
-    A velocidade e o extensor valem como nas faces; a região é a do PC (sem lugar não há como
-    saber), e o motor nunca recebe estas: quem as desenha é a página, depois das faces.
-    """
     velocidades = _velocidade_por_hub(censo)
     medidos = velocidades_dos_aparelhos(censo)
     presentes = _caminhos_do_censo(censo)
@@ -323,12 +297,6 @@ RADIOS_COLADOS_A_PARTIR_DE = 3
 
 
 def leitura_da_maquina(mapa: MapaDaMesa, censo: Censo) -> list[str]:
-    """O que a máquina vê do gabinete, em palavras curtas — as frases embaixo do hub.
-
-    «5 rádios colados nas entradas 9 a 13», «Wi-Fi em USB 3.0 encostado na entrada 13». Só o que
-    se mede: quem está em qual entrada (o mapa e o censo), a classe e a velocidade de cada
-    aparelho. Posição física entre entradas não se lê, então nada aqui diz «longe um do outro».
-    """
     controladores = controladores_do_censo(censo)
     por_numero: dict[str, Aparelho] = {}
     for aparelho in censo.conectados():
@@ -367,13 +335,11 @@ def leitura_da_maquina(mapa: MapaDaMesa, censo: Censo) -> list[str]:
 
 
 def tipos_declarados(maquina: object) -> dict[str, str]:
-    """``{vid:pid: tipo}`` do que o usuário declarou dos aparelhos (o ``mesa.radios`` do disco)."""
     radios = getattr(getattr(maquina, "mesa", None), "radios", None) or {}
     return {chave: radio.tipo for chave, radio in radios.items() if radio.tipo}
 
 
 def altura_declarada(maquina: object) -> str | None:
-    """``"acima"``, ``"abaixo"`` ou ``None``: o que quem usa respondeu sobre a antena."""
     altura = getattr(getattr(maquina, "mesa", None), "altura_da_antena", None)
     return altura if altura in ("acima", "abaixo") else None
 
@@ -383,7 +349,6 @@ def _leitura_pelas_entradas(
     conectados: Sequence[Aparelho],
     controladores: Mapping[int, str] | None = None,
 ) -> tuple[dict[str, str], frozenset[str]]:
-    """``(aparelho -> caminho em que o mapa o lê, os hubs que não são aparelho)``."""
     da_entrada: dict[str, str] = {}
     anfitrioes: set[str] = set()
     for _numero, porta in sorted(mapa.portas.items()):
@@ -412,7 +377,6 @@ def _leitura_pelas_entradas(
 def _aparelho_do_motor(
     aparelho: Aparelho, tipos: Mapping[str, str] | None = None
 ) -> motor.Aparelho:
-    """Um aparelho do censo na forma do motor — sem inventar o que falta."""
     return motor.Aparelho(
         id=aparelho.nome_do_kernel,
         tipo=aparelho.especie,
@@ -428,9 +392,6 @@ def _usb_que_cada_aparelho_alcanca(
     declarado: Mapping[str, str],
     leitura: Mapping[str, str],
 ) -> tuple[motor.Aparelho, ...]:
-    """O enlace lido abaixo de 5 Gbps só prova USB 2 numa entrada USB 3: numa entrada USB 2, ou
-    fora das entradas declaradas, o aparelho USB 3 também enumera abaixo, e o ``usb`` vira
-    ``None`` (não se sabe)."""
     aloc = motor.alocacao(dict(declarado), dict(leitura))
     achados: list[motor.Aparelho] = []
     for aparelho in aparelhos:
@@ -442,8 +403,6 @@ def _usb_que_cada_aparelho_alcanca(
 
 
 def _usb_lido_do_aparelho(aparelho: Aparelho) -> int | None:
-    """``3`` se o aparelho enumerou a 5000M ou mais, ``2`` se enumerou abaixo, ``None`` se o
-    censo não leu a velocidade."""
     if aparelho.velocidade_mbps <= 0:
         return None
     return 3 if aparelho.velocidade_mbps >= VELOCIDADE_SUPERSPEED_MBPS else 2
@@ -456,13 +415,6 @@ _CLASSE_DO_TIPO_DECLARADO = {
 
 
 def _classe_do_motor(aparelho: Aparelho, tipos: Mapping[str, str] | None = None) -> str:
-    """A classe que o motor julga, ou ``""`` quando o kernel não disse.
-
-    ``""`` é resposta, e é a resposta certa para um Wi-Fi USB que declara ``ff/ff/ff`` e
-    para o DualSense por cabo (``03/00/00``, HID sem protocolo de arranque):
-    nenhuma regra do motor fala deles, e forçá-los numa classe faria o quadrado
-    julgar pelo aparelho errado.
-    """
     if aparelho.e_hub:
         return "hub"
     achada = _CLASSE_DO_MOTOR_POR_TRIPLA.get(
@@ -495,7 +447,6 @@ def _entrada_do_motor(
     origem_de_quem_hospeda: str = "",
     ocupada: bool = False,
 ) -> motor.Entrada:
-    """Uma entrada do desenho na forma do motor, anotando o que faltou."""
     par = pares.get(numero)
     if par is None and not esticada:
         lacunas.add(LACUNA_PAR)
@@ -527,7 +478,6 @@ def _entrada_do_motor(
 def _entradas_da_fileira_da_face(
     mapa: MapaDaMesa, numeros: Sequence[str]
 ) -> tuple[str, ...]:
-    """Os números da fileira desta face, sem repetir — a regra de ``irmas_de``."""
     achados: list[str] = []
     vistos: set[str] = set()
     for numero in numeros:
@@ -539,7 +489,6 @@ def _entradas_da_fileira_da_face(
 
 
 def _velocidade_por_hub(censo: Censo) -> dict[str, float]:
-    """``hub -> Mbps``, para os hubs-raiz e para os hubs da mesa."""
     achadas = {
         barramento.nome_do_kernel: barramento.velocidade_mbps
         for barramento in censo.barramentos
@@ -556,7 +505,6 @@ def _rapido_do_no(
     declarada: int | None = None,
     aparelhos: Mapping[str, float] | None = None,
 ) -> bool | None:
-    """O buraco declarado alcança SuperSpeed? ``None`` = não deu para saber."""
     return _velocidade_do_no(nos, velocidades, declarada, aparelhos)[0]
 
 
@@ -566,7 +514,6 @@ def _velocidade_do_no(
     declarada: int | None = None,
     aparelhos: Mapping[str, float] | None = None,
 ) -> tuple[bool | None, str]:
-    """:func:`_rapido_do_no` com a origem: ``(é USB 3?, de onde veio)``."""
     lidas = [
         velocidades[hub]
         for hub in (no.rpartition(_SUFIXO_DO_NO)[0] for no in nos)
@@ -590,7 +537,6 @@ USB_PELA_PLACA = "placa"
 def velocidade_da_entrada(
     placa: bool | None, declarada: int | None, aparelho_usb3: bool = False
 ) -> tuple[bool | None, str]:
-    """``(é USB 3?, de onde veio)`` — o dono ÚNICO da precedência."""
     if aparelho_usb3:
         return True, USB_PELO_APARELHO
     if declarada in (2, 3):
@@ -599,12 +545,10 @@ def velocidade_da_entrada(
 
 
 def velocidades_dos_aparelhos(censo: Censo) -> dict[str, float]:
-    """``nome do kernel -> Mbps`` de tudo que enumerou — o lado de :func:`velocidade_da_entrada`"""
     return {a.nome_do_kernel: a.velocidade_mbps for a in censo.conectados()}
 
 
 def _aparelho_usb3_nos_nos(nos: Sequence[str], aparelhos: Mapping[str, float]) -> bool:
-    """Algum aparelho encaixado num destes nós enumerou a 5000M ou mais?"""
     from hefesto_dualsense4unix.utils.lugar import caminho_do_no
 
     return any(
@@ -613,17 +557,14 @@ def _aparelho_usb3_nos_nos(nos: Sequence[str], aparelhos: Mapping[str, float]) -
 
 
 def aparelho_usb3_na_entrada(nos: Sequence[str], censo: Censo) -> bool:
-    """O lado «aparelho» de :func:`velocidade_da_entrada`, pelos NÓS da entrada."""
     return _aparelho_usb3_nos_nos(nos, velocidades_dos_aparelhos(censo))
 
 
 def _caminhos_do_censo(censo: Censo) -> frozenset[str]:
-    """Os ``nome_do_kernel`` de tudo que está plugado agora, sem os hubs-raiz."""
     return frozenset(a.nome_do_kernel for a in censo.conectados())
 
 
 def _entradas_da_fileira(mapa: MapaDaMesa) -> tuple[str, ...]:
-    """Os números das faces, na ordem do desenho e sem repetir."""
     achados: list[str] = []
     vistos: set[str] = set()
     for face in mapa.faces:
@@ -636,7 +577,6 @@ def _entradas_da_fileira(mapa: MapaDaMesa) -> tuple[str, ...]:
 
 
 def _entradas_da_face(mapa: MapaDaMesa, numeros: Sequence[str]) -> tuple[str, ...]:
-    """As entradas de uma face MAIS as que nascem de extensão."""
     achadas: list[str] = []
     for numero in numeros:
         achadas.append(numero)
@@ -658,8 +598,6 @@ _ENCAIXE_DE_FORA = "hotplug"
 
 @dataclass(frozen=True)
 class FatosDoBuraco:
-    """O que o ``/sys`` diz de UM buraco, cheio ou vazio — nada declarado."""
-
     usb: str = ""
     controlador: str = ""
     hub: str = ""
@@ -683,7 +621,6 @@ def fatos_do_buraco(
     *,
     storm: Mapping[str, int] | None = None,
 ) -> FatosDoBuraco:
-    """Os fatos medidos de um buraco — pelos NÓS dele, que existem vazios."""
     from hefesto_dualsense4unix.utils.lugar import caminho_do_no
 
     meus = [e for e in entradas if getattr(e, "no", "") in set(nos)]
@@ -751,7 +688,6 @@ def fatos_do_buraco(
 
 
 def _origem_do_bluetooth(nos: Sequence[str], entradas: Sequence[object]) -> str:
-    """Placa, dongle ou ``""`` — pelo ``connect_type`` do buraco e de quem o hospeda."""
     por_no = {str(getattr(e, "no", "")): e for e in entradas}
     alvo = set(nos)
     vistos: set[str] = set()
@@ -789,7 +725,6 @@ def _origem_do_bluetooth(nos: Sequence[str], entradas: Sequence[object]) -> str:
 
 
 def _serial_do_no(no: str) -> str:
-    """O ``serial`` de um nó USB; ``""`` em qualquer erro — sysfs some sob a mão."""
     try:
         with open(
             os.path.join(no, _ARQUIVO_DO_SERIAL), encoding="utf-8", errors="replace"
@@ -807,13 +742,6 @@ def lugar_dos_controles(
     enderecos: Callable[[], Mapping[str, str] | None] | None = None,
     adaptadores: Callable[[], Sequence[Any]] | None = None,
 ) -> dict[str, str]:
-    """``{uniq: nome no kernel do aparelho em que o controle está}``, sem endereço na saída.
-
-    Pelo cabo é o nó USB do próprio controle; pelo rádio é o nó do adaptador que o carrega
-    (o ``HID_PHYS`` do controle diz o adaptador, o kernel diz em que ``hciN`` ele mora e o
-    ``/sys`` diz em que nó USB o ``hciN`` está). Quem não casa com nada fica de fora: o casamento
-    é pela posse do nó, nunca por rótulo nem por ordem.
-    """
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
     from hefesto_dualsense4unix.integrations import (
         bluez_dbus,
@@ -847,7 +775,6 @@ def lugar_dos_controles(
 
 
 def serial_do_no(no: str) -> str:
-    """O ``serial`` de um nó USB, para a identidade do aparelho no mapa das conexões."""
     return _serial_do_no(no)
 
 

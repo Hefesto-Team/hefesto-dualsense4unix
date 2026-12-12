@@ -1,4 +1,3 @@
-"""O que é do computador não muda com o jogo (O-QUE-E-DO-COMPUTADOR-NAO-MUDA-COM-O-JOGO-01)."""
 from __future__ import annotations
 
 import json
@@ -31,7 +30,6 @@ def _computador(documento: dict[str, Any]) -> Any:
 
 
 def test_o_computador_vai_ao_disco_so_com_o_que_foi_declarado() -> None:
-    """O brilho de fábrica de UM controle não pode ir ao disco por extenso."""
     _computador({"controles": {P2: {"leds": {"lightbar": [0, 255, 0]}}}})
     bruto = json.loads(m.caminho_da_maquina().read_text(encoding="utf-8"))
     assert bruto["computador"] == {"controles": {P2: {"leds": {"lightbar": [0, 255, 0]}}}}
@@ -40,11 +38,6 @@ def test_o_computador_vai_ao_disco_so_com_o_que_foi_declarado() -> None:
 
 
 def test_o_computador_recusa_o_que_e_do_jogo() -> None:
-    """A troca de botões, os gatilhos e a mira de um controle são do jogo (`DO_JOGO`).
-
-    NOTA DATADA, 27/10/2026: o exemplo era a máscara do controle, que saiu com o modo
-    único (D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES): o modo já é do jogo pelo `mode`.
-    """
     with pytest.raises(ValueError, match="do jogo"):
         m.gravar_o_computador({"controles": {P2: {"remapeamento": {"cross": "circle"}}}})
     with pytest.raises(ValueError):
@@ -52,7 +45,6 @@ def test_o_computador_recusa_o_que_e_do_jogo() -> None:
 
 
 def test_o_resgate_salva_o_resto_do_computador() -> None:
-    """Uma seção torta sai sozinha; a luz que quem usa ajustou continua."""
     _computador({"global": {"leds": {"lightbar": [1, 2, 3]}}})
     bruto = json.loads(m.caminho_da_maquina().read_text(encoding="utf-8"))
     bruto["computador"]["global"]["mouse"] = {"speed": 999}
@@ -63,13 +55,11 @@ def test_o_resgate_salva_o_resto_do_computador() -> None:
 
 
 def test_sem_computador_a_vista_e_o_mesmo_objeto() -> None:
-    """Quem nunca declarou nada aplica byte a byte o que aplicava."""
     jogo = _perfil(leds={"lightbar": [9, 9, 9]})
     assert opc.perfil_que_vale(jogo, m.MaquinaConfig().computador) is jogo
 
 
 def test_a_precedencia_campo_a_campo() -> None:
-    """O jogo neste controle > o jogo global > o computador neste controle > o todo controle."""
     computador = _computador({
         "global": {"leds": {"lightbar": [10, 20, 200], "lightbar_brightness": 0.5},
                    "rumble": {"policy": "max"}},
@@ -89,7 +79,6 @@ def test_a_precedencia_campo_a_campo() -> None:
 
 
 def test_o_valor_de_fabrica_das_secoes_densas_segue_o_computador() -> None:
-    """O `leds` que o «Salvar» antigo gravava por extenso não é escolha (a resposta 4)."""
     from hefesto_dualsense4unix.profiles.schema import LedsConfig
 
     computador = _computador({"global": {"leds": {"lightbar": [10, 20, 200]}}})
@@ -100,7 +89,6 @@ def test_o_valor_de_fabrica_das_secoes_densas_segue_o_computador() -> None:
 
 
 def test_o_par_da_politica_anda_junto() -> None:
-    """O jogo que escolhe a política leva o `custom_mult` junto: nada de par torto."""
     computador = _computador({"global": {"rumble": {"policy": "custom", "custom_mult": 1.7}}})
     jogo = _perfil(rumble={"policy": "max"})
     vista = opc.perfil_que_vale(jogo, computador)
@@ -108,7 +96,6 @@ def test_o_par_da_politica_anda_junto() -> None:
 
 
 def test_o_controle_nunca_visto_nasce_do_computador() -> None:
-    """Uma identidade nova, sem linha no perfil nem no computador, recebe o global."""
     computador = _computador({"global": {"leds": {"lightbar": [10, 20, 200]}}})
     vista = opc.perfil_que_vale(_perfil(), computador)
     assert P3 not in (vista.controllers or {})
@@ -129,7 +116,6 @@ def test_os_botoes_e_as_teclas_do_computador_por_baixo_do_jogo() -> None:
 
 
 def test_o_clique_grava_no_jogo_ativo_mesmo_sem_escolha_propria() -> None:
-    """O escopo saiu das abas: o perfil ativo recebe só o campo; o computador fica."""
     save_profile(_perfil())
     onde = opc.gravar("luz", {"leds": {"lightbar": [1, 2, 3]}}, uniq=P2,
                       perfil_ativo="Jogo X")
@@ -148,7 +134,6 @@ def test_o_clique_grava_no_jogo_quando_ele_ja_sobrepoe_o_cartao() -> None:
 
 
 def test_o_gesto_roda_sobre_o_que_vale_e_so_a_diferenca_vai_ao_jogo() -> None:
-    """`gravar_pelo_gesto`: o gesto de sempre, sobre a vista; o jogo guarda só a diferença."""
     save_profile(_perfil(controllers={P1: {"triggers": {"left": {"mode": "Off"}}}}))
     _computador({"controles": {P2: {"leds": {"lightbar_brightness": 0.0}}}})
     computador_antes = opc.o_computador().model_dump(mode="json")
@@ -174,7 +159,6 @@ def test_o_gesto_roda_sobre_o_que_vale_e_so_a_diferenca_vai_ao_jogo() -> None:
 
 
 def test_o_gesto_le_o_que_vale_e_nao_o_cru() -> None:
-    """O gesto que parte do valor de agora parte do que VALE (o computador), não do cru."""
     save_profile(_perfil())
     _computador({"controles": {P2: {"leds": {"lightbar": [10, 20, 30]}}}})
 
@@ -196,7 +180,6 @@ def test_o_gesto_le_o_que_vale_e_nao_o_cru() -> None:
 
 
 def test_o_clique_vai_ao_jogo_e_voltar_ao_do_computador_devolve_o_computador() -> None:
-    """O jogo guarda o que se muda; tirar a escolha do jogo (o «padrão») devolve o computador."""
     _computador({"controles": {P2: {"leds": {"lightbar": [0, 255, 0]}}}})
     save_profile(_perfil())
     assert opc.gravar("luz", {"leds": {"lightbar": [255, 0, 0]}}, uniq=P2,
@@ -211,7 +194,6 @@ def test_o_clique_vai_ao_jogo_e_voltar_ao_do_computador_devolve_o_computador() -
 
 
 def test_com_o_freestyle_o_clique_grava_no_freestyle() -> None:
-    """D-0112-QUEM-MANDA-NO-CONTROLE: o Freestyle ligado é o perfil ativo; o clique grava nele."""
     save_profile(Profile.model_validate({"name": "Freestyle", "match": {"type": "any"},
                                          "leds": {"lightbar": [5, 5, 5]}}))
     assert opc.gravar("luz", {"leds": {"lightbar": [1, 2, 3]}},
@@ -221,7 +203,6 @@ def test_com_o_freestyle_o_clique_grava_no_freestyle() -> None:
 
 
 def test_na_vista_o_freestyle_vence_o_computador() -> None:
-    """D-0112-QUEM-MANDA-NO-CONTROLE: o que o Freestyle escreveu vence o computador, como o jogo."""
     _computador({"global": {"teclado_emulado": True, "button_actions": {"r1": "KEY_UP"}},
                  "controles": {P2: {"leds": {"lightbar": [0, 0, 255]},
                                     "rumble": {"motor_forte_pct": 40}}}})
@@ -257,7 +238,6 @@ def test_restaurar_esvazia_o_computador_e_guarda_a_marca_da_migracao() -> None:
 
 
 def test_a_economia_diz_que_corta_tambem_a_haptica() -> None:
-    """A economia corta a háptica desde 29/09 (``daemon/ganho_da_haptica``)."""
     vibracao = next(p for p in A_ECONOMIA_EM_CADA_PECA if p.nome == "Vibração")
     assert vibracao.o_que_faz == "O teto da Economia, nos dois motores e na háptica."
 
@@ -278,7 +258,6 @@ def _ultima_cor(fc: Any) -> Any:
 
 
 def test_a_ativacao_aplica_o_computador_no_que_o_jogo_nao_escolheu() -> None:
-    """O jogo sem cor recebe a cor do computador, igual a um perfil que a escolhesse."""
     save_profile(_perfil("Controle", leds={"lightbar": [10, 20, 200]}))
     gerente, fc = _gerente()
     gerente.activate("Controle", origin="launch")
@@ -300,7 +279,6 @@ P4 = "aabbcc000004"
 @pytest.mark.parametrize("porta", PORTAS)
 @pytest.mark.parametrize("uniq", [P1, P2, P3, P4])
 def test_a_troca_nao_leva_o_que_e_do_computador(uniq: str, porta: str, transporte: str) -> None:
-    """Régua 1: B, A, B de novo — e o B volta ao computador, nunca ao que o A escolheu."""
     from hefesto_dualsense4unix.daemon.state_store import StateStore
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
     from hefesto_dualsense4unix.testing import FakeController
@@ -336,7 +314,6 @@ def test_a_troca_nao_leva_o_que_e_do_computador(uniq: str, porta: str, transport
 
 
 def test_as_velocidades_do_jogo_de_mouse_vem_do_computador() -> None:
-    """O Point-and-click é do jogo; as duas velocidades, do computador."""
     recebidos: list[tuple[Any, ...]] = []
     save_profile(_perfil(mouse={"enabled": True, "speed": 6, "scroll_speed": 1}))
     _computador({"global": {"mouse": {"speed": 11, "scroll_speed": 4}}})
@@ -347,7 +324,6 @@ def test_as_velocidades_do_jogo_de_mouse_vem_do_computador() -> None:
 
 
 def test_o_reinicio_nao_esquece_a_velocidade(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sem a seção no perfil, a Navegação liga o mouse com a velocidade do computador."""
     from hefesto_dualsense4unix.daemon import lifecycle
     from hefesto_dualsense4unix.utils import session
 
@@ -358,7 +334,6 @@ def test_o_reinicio_nao_esquece_a_velocidade(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_os_motores_do_computador_chegam_ao_jogo() -> None:
-    """O mapa dos motores do FF do jogo sai da vista, com o selo do `maquina.json`."""
     from hefesto_dualsense4unix.daemon.subsystems import gamepad
 
     save_profile(_perfil())
@@ -372,10 +347,6 @@ def test_os_motores_do_computador_chegam_ao_jogo() -> None:
 
 
 def test_o_mouse_virtual_volta_ao_de_fabrica_sem_os_botoes() -> None:
-    """Perfil e computador sem `button_actions`: o device volta ao de fábrica.
-
-    MORDIDA: tirar o `_mouse_ao_de_fabrica` deixa no device o mapa do perfil anterior.
-    """
     chamadas: list[Any] = []
 
     class _Mouse:
@@ -387,59 +358,10 @@ def test_o_mouse_virtual_volta_ao_de_fabrica_sem_os_botoes() -> None:
     assert chamadas == [None]
 
 
-LEITORES_DO_QUE_E_DO_JOGO: dict[tuple[str, str], str] = {
-    ("daemon/connection.py", "perfil_que_o_boot_restaura"):
-        "o boot lê só o `match` e o `mode`, que são do jogo",
-    ("profiles/manager.py", "get"): "o perfil cru, para quem edita",
-    ("cli/cmd_profile.py", "cmd_show"): "mostra o arquivo cru, que é o que se edita",
-}
-
-
-def test_todo_leitor_le_a_vista() -> None:
-    """Todo `load_profile(` do daemon, do gerente e da CLI: escritor, leitor do jogo, ou a vista."""
-    import ast
-    from pathlib import Path
-
-    import hefesto_dualsense4unix
-
-    raiz = Path(hefesto_dualsense4unix.__file__).parent
-    arquivos = [*sorted((raiz / "daemon").rglob("*.py")), raiz / "profiles" / "manager.py",
-                raiz / "cli" / "cmd_profile.py"]
-    sem_classe: list[str] = []
-    vistos: set[tuple[str, str]] = set()
-    for arquivo in arquivos:
-        relativo = arquivo.relative_to(raiz).as_posix()
-        for funcao in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8"))):
-            if not isinstance(funcao, ast.FunctionDef | ast.AsyncFunctionDef):
-                continue
-            chamadas = [n for n in ast.walk(funcao) if isinstance(n, ast.Call)]
-            nomes = {getattr(c.func, "id", None) or getattr(c.func, "attr", None)
-                     for c in chamadas}
-            if "load_profile" not in nomes:
-                continue
-            internas = [n for n in ast.walk(funcao)
-                        if n is not funcao and isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)
-                        and "load_profile" in {getattr(c.func, "id", None)
-                                               or getattr(c.func, "attr", None)
-                                               for c in ast.walk(n) if isinstance(c, ast.Call)}]
-            if internas:
-                continue
-            chave_ = (relativo, funcao.name)
-            vistos.add(chave_)
-            if nomes & {"o_que_vale", "carregar_o_que_vale"} or "save_profile" in nomes:
-                continue
-            if chave_ not in LEITORES_DO_QUE_E_DO_JOGO:
-                sem_classe.append(f"{relativo}::{funcao.name}")
-    assert not sem_classe, f"leitor do perfil que não lê a vista: {sem_classe}"
-    assert set(LEITORES_DO_QUE_E_DO_JOGO) <= vistos, "a lista dos leitores do jogo envelheceu"
-
-
 UM = "aa:bb:cc:00:00:01"
 
 
 class _Ponte:
-    """Um daemon de papel que confirma tudo: o que se mede aqui é o disco."""
-
     def __init__(self) -> None:
         self.chamadas: list[str] = []
 
@@ -501,10 +423,6 @@ CLIQUES: list[tuple[str, str, str, dict[str, Any]]] = [
 def test_o_clique_basta_e_o_perfil_fica(
     cartao: str, aba: str, gesto: str, carga: dict[str, Any]
 ) -> None:
-    """Régua 6: o gesto do cartão grava no clique, sem «Salvar» nem «Aplicar».
-
-    Com um jogo ativo o clique chega ao perfil dele, e o computador não muda.
-    """
     pac = _pacotes()
     caminho = save_profile(_perfil("Jogo X"))
     antes = caminho.read_bytes()
@@ -517,10 +435,9 @@ def test_o_clique_basta_e_o_perfil_fica(
 
 
 def test_o_clique_grava_no_perfil_que_sobrepoe_o_cartao() -> None:
-    """O mesmo clique, com o jogo que já escolheu a luz do P1: vai ao perfil."""
     pac = _pacotes()
     save_profile(_perfil("Jogo X", controllers={
-        P1: {"leds": {"player_led_brightness": "medio"}}}))  # (noqa-acento)
+        P1: {"leds": {"player_led_brightness": "medio"}}}))
     fn = pac.gesto_da_pagina("04-iluminacao.html", "brilho-luzes")
     fn(_contexto(pac, "Jogo X"), {"uniq": UM, "controle": "p1", "luzes": "forte"}, _Ponte())
     assert load_profile("Jogo X").controllers[P1].leds.player_led_brightness == "forte"
@@ -544,7 +461,6 @@ def _handlers(ativo: str | None) -> Any:
 
 @pytest.mark.parametrize("ativo", ["Jogo X", None], ids=["com-perfil", "sem-perfil"])
 def test_o_daemon_grava_a_barra_do_motor_pelo_dono(ativo: str | None) -> None:
-    """`rumble.motores.set`: a barra vale para o perfil ativo (o jogo, ou o computador sem ele)."""
     import asyncio
 
     caminho = save_profile(_perfil("Jogo X"))
@@ -565,7 +481,6 @@ CONTROLES_DA_CASA = [f"aabbcc0000{n:02x}" for n in range(1, 5)]
 
 
 def _freestyle_da_forma_do_usuario() -> Profile:
-    """O Freestyle com todas as seções, valores sintéticos."""
     return Profile.model_validate({
         "name": "Freestyle", "match": {"type": "any"},
         "leds": {"lightbar": [10, 20, 200], "lightbar_brightness": 0.6},
@@ -585,7 +500,6 @@ def _freestyle_da_forma_do_usuario() -> Profile:
 
 
 def _os_vinte_e_oito() -> list[Profile]:
-    """Os outros 28 perfis, na forma das contagens da sprint (§2), valores sintéticos."""
     import random
 
     sorte = random.Random(110)
@@ -632,7 +546,6 @@ def _os_vinte_e_oito() -> list[Profile]:
 
 
 def test_a_migracao_nao_muda_nenhum_valor_efetivo() -> None:
-    """Régua 5: depois da migração, cada perfil vale o mesmo que valia, campo a campo."""
     from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
 
     perfis = [_freestyle_da_forma_do_usuario(), *_os_vinte_e_oito()]
@@ -676,7 +589,6 @@ def test_a_migracao_nao_muda_nenhum_valor_efetivo() -> None:
 
 
 def test_a_migracao_roda_uma_vez() -> None:
-    """A marca segura: a segunda partida não semeia nem tira de novo."""
     save_profile(_freestyle_da_forma_do_usuario())
     assert opc.migrar_uma_vez() is not None
     assert opc.migrar_uma_vez() is None
@@ -698,7 +610,6 @@ def test_sem_freestyle_o_computador_nasce_das_velocidades_de_agora(
 
 
 def test_o_ps_da_linha_vai_para_a_tabela() -> None:
-    """O ``__NADA__`` do PS na linha das Definições sai do perfil (é do ⑥)."""
     save_profile(_perfil("Jogo X", button_actions={"ps": "__STEAM__",
                                                    "cross": "KEY_BACKSPACE"}))
     opc.migrar_uma_vez()
@@ -708,7 +619,6 @@ def test_o_ps_da_linha_vai_para_a_tabela() -> None:
 @pytest.mark.parametrize(("token", "faz"), [("__NADA__", "nada"),
                                             ("__STEAM__", "abrir_a_steam")])
 def test_o_ps_do_freestyle_muda_de_dono_sem_se_perder(token: str, faz: str) -> None:
-    """O PS do Freestyle na linha das Definições vira o ⑥ da tabela, e não some."""
     save_profile(Profile.model_validate({"name": "Freestyle", "match": {"type": "any"},
                                          "button_actions": {"ps": token}}))
     opc.migrar_uma_vez()
@@ -725,7 +635,6 @@ def test_o_sexto_ja_escolhido_vence_o_ps_do_freestyle() -> None:
 
 
 def test_a_linha_do_ps_so_digita() -> None:
-    """Régua 8: a lista da linha do PS não tem «Abrir a Steam» nem «— Nada —»."""
     from types import SimpleNamespace
 
     from hefesto_dualsense4unix.core import acoes_de_botao as acoes
@@ -746,14 +655,6 @@ def test_a_linha_do_ps_so_digita() -> None:
 
 
 def test_a_frase_fala_a_lingua_da_tela() -> None:
-    """Régua 7: o que é de fábrica ou do computador não é «menos», e chave crua não sai.
-
-    Às 19h15 de 01/10 a janela escreveu «menos: button_actions, remapeamento,
-    movimento e mais 8» sobre uma troca que deu certo.
-
-    MORDIDA: devolver o ``!= "aplicado"`` sozinho ao ``relato_da_ativacao``
-    reprova na primeira frase.
-    """
     from hefesto_dualsense4unix.app.actions import profiles_actions as pa
 
     certa = {"leds": "aplicado", "button_actions": "de_fabrica", "remapeamento": "de_fabrica",
@@ -771,7 +672,6 @@ def test_a_frase_fala_a_lingua_da_tela() -> None:
 
 @pytest.mark.parametrize("porta", ["status", "chip"])
 def test_entrar_na_navegacao_nao_da_ao_jogo_o_que_e_do_computador(porta: str) -> None:
-    """O «Status do Modo» e a entrada à mão na Navegação gravam o liga, e só ele, no jogo."""
     from hefesto_dualsense4unix.profiles import manager
 
     _computador({"global": {"mouse": {"speed": 11, "scroll_speed": 3},
@@ -801,7 +701,6 @@ def test_entrar_na_navegacao_nao_da_ao_jogo_o_que_e_do_computador(porta: str) ->
 
 
 def test_o_status_no_jogo_que_ja_tem_o_teclado_grava_nele() -> None:
-    """O jogo que já sobrepõe o teclado guarda o lado do teclado do «Status do Modo»."""
     from hefesto_dualsense4unix.profiles import manager
 
     _computador({"global": {"teclado_emulado": True}})

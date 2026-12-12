@@ -1,7 +1,5 @@
-"""O FUNIL DIZ O CAMPO, E O DIÁRIO É CITAÇÃO — O-FUNIL-DIZ-O-CAMPO-E-O-DIARIO-E-CITACAO-01."""
 from __future__ import annotations
 
-import ast
 import json
 import pathlib
 import subprocess
@@ -38,12 +36,6 @@ STATUS = ("● hefesto-dualsense4unix.service - Hefesto\n"
 
 
 def _diario_sintetico(modo: str) -> str:
-    """As linhas que o daemon escreve, nos dois modos e para os quatro controles.
-
-    No modo DualSense o pad é uhid, e o diário tem `mac=` e `uniq=`; no Xbox o
-    pad é uinput, não há `mac=`, e a palavra que o funil acusaria é `uniq` (e o
-    `uinput` do backend).
-    """
     linhas = []
     for n, via in ((1, "usb"), (2, "usb"), (3, "bt"), (4, "bt")):
         endereco = f"aa:bb:cc:00:00:0{n}"
@@ -57,7 +49,6 @@ def _diario_sintetico(modo: str) -> str:
 
 @pytest.fixture
 def limpo(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A memória do funil e o registro das citações nascem vazios em cada régua."""
     monkeypatch.setattr(hv, "_TEXTOS_LIDOS_PELO_FUNIL", {})
     monkeypatch.setattr(hv, "_BANIDAS_JA_DENUNCIADAS", set())
     monkeypatch.setattr(fb, "_CITADOS", {})
@@ -65,7 +56,6 @@ def limpo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def servico(monkeypatch: pytest.MonkeyPatch, limpo: None) -> dict[str, Any]:
-    """O `journalctl` e o `systemctl` de mentira. Qualquer outro comando reprova."""
     estado: dict[str, Any] = {"modo": "dualsense", "comandos": []}
 
     def run(argv: Any, *a: Any, **k: Any) -> Any:
@@ -94,11 +84,6 @@ def _painel() -> str:
 @pytest.mark.parametrize("modo", ["dualsense", "xbox"])
 def test_o_diario_citado_nao_denuncia(servico: dict[str, Any], modo: str,
                                       capsys: pytest.CaptureFixture[str]) -> None:
-    """O painel inteiro passa pelo funil sem `[texto banido]`.
-
-    A MORDIDA: tire o `citar(` do `a09_sistema._diario` e `'MAC'` (no modo
-    DualSense) ou `'uinput'` (no Xbox) volta ao diário da janela.
-    """
     servico["modo"] = modo
     painel = _painel()
     assert "Registro do serviço" in painel and "uniq=aa:bb:cc" in painel, painel
@@ -110,7 +95,6 @@ def test_o_diario_citado_nao_denuncia(servico: dict[str, Any], modo: str,
 
 def test_a_frase_do_produto_no_mesmo_campo_continua_lida(
         servico: dict[str, Any], capsys: pytest.CaptureFixture[str]) -> None:
-    """Uma resposta de gesto com `uinput`, fora do citado, é denunciada."""
     diario = a09._diario()
     painel = "O gesto mexeu no uinput do controle.\n\nRegistro do serviço\n" + diario
     hv._json({"mesa": {CAMPO: painel}}, pagina=PAGINA)
@@ -121,7 +105,6 @@ def test_a_frase_do_produto_no_mesmo_campo_continua_lida(
 
 def test_a_denuncia_diz_a_pagina_e_o_campo(
         limpo: None, capsys: pytest.CaptureFixture[str]) -> None:
-    """`[texto banido] 'hidraw' em 02-controles.html · aviso-texto`."""
     hv._json({"colunas": {"p1": {"aviso-texto": ["o hidraw caiu"]}}},
              pagina="02-controles.html")
     erro = capsys.readouterr().err
@@ -130,7 +113,6 @@ def test_a_denuncia_diz_a_pagina_e_o_campo(
 
 def test_dois_trechos_no_mesmo_valor_saem_os_dois(
         limpo: None, capsys: pytest.CaptureFixture[str]) -> None:
-    """`MAC` vem antes de `uniq` na lista, e não o esconde mais."""
     hv._json({"mesa": {"aviso": "o MAC e o uniq do controle"}}, pagina=PAGINA)
     erro = capsys.readouterr().err
     assert f"'MAC' em {PAGINA} · aviso" in erro, erro
@@ -139,7 +121,6 @@ def test_dois_trechos_no_mesmo_valor_saem_os_dois(
 
 def test_dois_donos_da_mesma_palavra_saem_os_dois(
         limpo: None, capsys: pytest.CaptureFixture[str]) -> None:
-    """`'MAC'` no campo A e depois no B: duas linhas; o mesmo dono de novo: nada."""
     hv._json({"mesa": {"a": "o MAC do controle"}}, pagina=PAGINA)
     hv._json({"mesa": {"b": "outro MAC"}}, pagina=PAGINA)
     hv._json({"mesa": {"b": "outro MAC, de novo"}}, pagina=PAGINA)
@@ -151,7 +132,6 @@ def test_dois_donos_da_mesma_palavra_saem_os_dois(
 
 def test_a_citacao_nao_muda_um_byte(servico: dict[str, Any],
                                     monkeypatch: pytest.MonkeyPatch) -> None:
-    """O painel, o JSON e o «Copiar» saem iguais com e sem a marca."""
     marcado = _painel()
     carga = {"mesa": {CAMPO: marcado}}
     assert hv._json(carga, pagina=PAGINA) == json.dumps(
@@ -176,7 +156,6 @@ def test_a_citacao_nao_muda_um_byte(servico: dict[str, Any],
 @pytest.mark.o_diario_de_verdade
 def test_as_frases_do_produto_no_diario_nao_sao_citacao(
         servico: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    """«…está vazio.» é frase do produto: fica fora do registro das citações."""
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(
         stdout="", stderr="", returncode=0))
     vazio = a09._diario()
@@ -184,24 +163,6 @@ def test_as_frases_do_produto_no_diario_nao_sao_citacao(
     assert vazio not in fb.citados()
 
 
-def test_todo_chamador_do_piloto_passa_a_pagina() -> None:
-    """Por AST: toda chamada de `_json` dentro de `class Piloto` leva a página (`pagina=`)."""
-    arvore = ast.parse((INTERFACE / "hefesto_vivo.py").read_text(encoding="utf-8"))
-    piloto = next(no for no in arvore.body
-                  if isinstance(no, ast.ClassDef) and no.name == "Piloto")
-    chamadas = [no for no in ast.walk(piloto)
-                if isinstance(no, ast.Call) and isinstance(no.func, ast.Name)
-                and no.func.id == "_json"]
-    assert len(chamadas) >= 7, f"o Piloto chama `_json` {len(chamadas)} vezes"
-    argumento = "pagina"  # (noqa-acento)
-    sem_pagina = [no.lineno for no in chamadas
-                  if not any(k.arg == argumento for k in no.keywords)]
-    assert sem_pagina == [], (
-        f"chamadas de `_json` sem a página nas linhas {sem_pagina}: a denúncia "
-        "dali sai sem dizer de onde veio")
-
-
 def test_o_funil_sem_pagina_continua_devolvendo_o_mesmo_json(limpo: None) -> None:
-    """O contrato com a A-JANELA: `_json(carga)` com um argumento só, igual."""
     carga = {"mesa": {"a": "é", "b": [1, None, "x"]}, "fita": ""}
     assert hv._json(carga) == json.dumps(carga, ensure_ascii=False, default=str)

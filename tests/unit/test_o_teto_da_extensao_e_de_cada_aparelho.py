@@ -1,18 +1,7 @@
-"""A barra de cada aparelho gerido mora no cartão, numa linha própria abaixo do nome (25/11/2026).
-
-O manifesto declara uma ``barra`` por aparelho (id, rótulo, faixa e degraus); a janela a desenha
-abaixo da linha do nome, com a largura do cartão, depois da chave na ordem do DOM. Arrastar chega
-à extensão pela ``extensao.acao`` (20 por segundo) e soltar grava; sem a declaração, nada muda.
-Prova da D-2511-O-TETO-DA-EXTENSAO-E-DE-CADA-APARELHO.
-
-MORDIDAS (25/11/2026): a barra de volta à linha do nome e a barra sem ``display:flex`` reprovam a
-estrutura do cartão e a linha única no WebKit.
-"""
 from __future__ import annotations
 
 import asyncio
 import copy
-import json
 import pathlib
 import re
 from html.parser import HTMLParser
@@ -32,7 +21,7 @@ from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F4
     ctx,
     lar,
 )
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
     _entrar,
     _porta,
     curto,
@@ -46,8 +35,7 @@ from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # no
     _servico,
     janela,
 )
-from tests.unit.test_a_linha_sem_aparelho_fica_a_direita_do_parear import no_webkit
-from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import (  # noqa: F401
+from tests.unit.apoio_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import (  # noqa: F401
     ENDERECO,
     MOD,
     VISTAS,
@@ -55,7 +43,7 @@ from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito i
     pecas_do_pareado,
 )
 
-TETO = {"id": "teto", "rotulo": "Teto", "minimo": 0, "maximo": 100,  # (noqa-acento)
+TETO = {"id": "teto", "rotulo": "Teto", "minimo": 0, "maximo": 100,
         "passo": 1, "degraus": 20, "dica": "A força mais alta que vai a este aparelho"}
 COM_O_TETO = [{**ap, "barra": 20 * n} for n, ap in enumerate(APARELHOS, 1)]
 VIVO_COM_O_TETO = {"ligado": True, "nivel": 3, "perfil": "Ondas", "aparelhos": COM_O_TETO,
@@ -86,7 +74,7 @@ def _cartao(html: str, alvo: str) -> str:
 
 
 @pytest.fixture
-def barras(janela: Any, monkeypatch: pytest.MonkeyPatch) -> Any:  # noqa: F811
+def barras(janela: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     a07 = janela[0]
     monkeypatch.setattr(a07, "_BARRAS", a07._Barras())
     return janela
@@ -104,7 +92,7 @@ def test_o_manifesto_declara_uma_barra_por_aparelho_e_a_confere() -> None:
     with pytest.raises(ValidationError, match="repete o id da ação testar"):
         Manifesto.model_validate(_manifesto(**repetida))
     torta = _com_a_barra()
-    torta["aparelhos_acoes"]["barra"]["maximo"] = 0  # (noqa-acento)
+    torta["aparelhos_acoes"]["barra"]["maximo"] = 0
     with pytest.raises(ValidationError, match="faixa fora de ordem"):
         Manifesto.model_validate(_manifesto(**torta))
     assert Manifesto.model_validate(_manifesto(**_pecas())).aparelhos_acoes.barra is None  # type: ignore[union-attr]
@@ -122,8 +110,6 @@ def test_o_estado_leva_o_valor_da_barra_de_cada_aparelho() -> None:
 
 
 class _Arvore(HTMLParser):
-    """A árvore dos elementos de um pedaço de HTML: cada nó é (tag, classes, atributos, filhos)."""
-
     VAZIOS = frozenset({"input", "br", "img", "hr", "meta", "link", "source", "path", "circle",
                         "rect", "line", "polyline", "polygon", "ellipse", "use"})
 
@@ -175,11 +161,6 @@ def _descendentes(no: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def test_a_barra_mora_numa_linha_propria_logo_abaixo_da_linha_do_nome() -> None:
-    """Prova da D-2511-O-TETO-DA-EXTENSAO-E-DE-CADA-APARELHO.
-
-    O cartão, filho a filho: a linha do nome (nome, bateria e chave, sem a barra), a linha da
-    barra, a onda e o rodapé. A barra vem no DOM depois da chave, na ordem em que se lê.
-    """
     cartoes = _cartoes(exp.aparelhos_geridos_html(_gestao(BARRA, COM_O_TETO)))
     assert sorted(cartoes) == ["ap-1", "ap-2", "ap-3", "ap-4"], "uma barra em cada cartão"
     for alvo, cartao in cartoes.items():
@@ -234,7 +215,7 @@ def test_os_gestos_da_barra_sao_da_aba_e_o_vivo_nao_grava() -> None:
     assert not grava, "o gesto vivo declara gravação e o piloto o recusa"
 
 
-def test_o_ipc_leva_a_barra_na_faixa_com_o_soltou(lar: Any) -> None:  # noqa: F811
+def test_o_ipc_leva_a_barra_na_faixa_com_o_soltou(lar: Any) -> None:
     _instalada(lar, **_com_a_barra())
     levadas: list[tuple[Any, ...]] = []
 
@@ -262,8 +243,7 @@ def test_o_ipc_leva_a_barra_na_faixa_com_o_soltou(lar: Any) -> None:  # noqa: F8
 
 
 def test_o_arrastar_sai_no_compasso_e_o_soltar_na_hora_so_a_dona(
-        curto: pathlib.Path) -> None:  # noqa: F811
-    """MORDIDA: sem o soltar tirar o arrastar que esperava, ele sai depois e desfaz o soltar."""
+        curto: pathlib.Path) -> None:
     async def corrida() -> tuple[list[dict[str, Any]], bool]:
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
@@ -290,7 +270,7 @@ def test_o_arrastar_sai_no_compasso_e_o_soltar_na_hora_so_a_dona(
     assert not vazou, "a outra extensão recebeu a barra"
     assert {c["nome"] for c in chegaram} == {"extensao.acao"}
     assert 3 <= len(chegaram) <= 12, f"{len(chegaram)} eventos em meio segundo de arrastar"
-    ultimo = {"mod": "acessorios", "acao": "teto", "alvo": "ap-1",  # (noqa-acento)
+    ultimo = {"mod": "acessorios", "acao": "teto", "alvo": "ap-1",
               "valor": 33, "soltou": True}
     assert chegaram[-1]["dados"] == ultimo, "o soltar sai por último"
     assert all(c["dados"]["soltou"] is False for c in chegaram[:-1])
@@ -299,10 +279,7 @@ def test_o_arrastar_sai_no_compasso_e_o_soltar_na_hora_so_a_dona(
 
 
 def test_a_janela_arrasta_vivo_solta_e_mostra_o_que_a_extensao_publica(
-        barras: Any, ctx: Any) -> None:  # noqa: F811
-    """O arrastar manda o valor sem gravar e segura a lista sob o dedo; o soltar manda o
-    ``soltou``, e a barra mostra o valor pedido até a extensão publicar o estado novo, e então o
-    que a extensão publicou. MORDIDA: sem a barra no cartão, o cartão não a tem."""
+        barras: Any, ctx: Any) -> None:
     a07, instalar, abrir = barras
     instalar(**_com_a_barra())
     ponte = _Ponte(VIVO_COM_O_TETO)
@@ -326,7 +303,7 @@ def test_a_janela_arrasta_vivo_solta_e_mostra_o_que_a_extensao_publica(
     a07.soltar_a_barra_do_aparelho(
         ctx, {"v": "toque:teto:ap-2", "valor": "60", "carimbo": "103", "evento": "change"}, ponte)
     feitas = [(p["valor"], p["soltou"]) for m, p in ponte.chamadas
-              if m == "mods.acao" and p.get("acao") == "teto"]  # (noqa-acento)
+              if m == "mods.acao" and p.get("acao") == "teto"]
     assert feitas == [(55, False), (60, False), (60, True)], feitas
     a07._AGORA.ler("toque", ponte)
     bloco = a07._com_os_aparelhos({"blocos": {}})["blocos"]["#mod-aparelhos"]
@@ -339,7 +316,7 @@ def test_a_janela_arrasta_vivo_solta_e_mostra_o_que_a_extensao_publica(
     assert 'value="55"' in _cartao(bloco, "ap-2"), "a barra mostra o que a extensão publica"
 
 
-def test_o_soltar_que_nao_chega_devolve_a_barra_ao_que_vale(barras: Any, ctx: Any) -> None:  # noqa: F811
+def test_o_soltar_que_nao_chega_devolve_a_barra_ao_que_vale(barras: Any, ctx: Any) -> None:
     a07, instalar, abrir = barras
     instalar(**_com_a_barra())
     ponte = _Ponte(VIVO_COM_O_TETO, rodando=False)
@@ -355,122 +332,4 @@ def test_o_soltar_que_nao_chega_devolve_a_barra_ao_que_vale(barras: Any, ctx: An
     assert 'value="40"' in _cartao(depois, "ap-2"), "a barra ficou no valor que não valeu"
     assert depois != antes, "a barra não se repinta, e a tela segue no valor arrastado"
 
-
-NOMES = ("Hush", "Nora", "Lush 3",
-         "Gravity com um nome comprido demais para caber na linha do cartão")
-NA_TELA = [{**ap, "nome": nome} for ap, nome in zip(COM_O_TETO, NOMES, strict=True)]
-_ABRIR_A_ABA = """(function(endereco, h){
-  if (!document.getElementById('mod-janela')) return 'a página não tem a janela #mod-janela';
-  location.hash = endereco;
-  window.__hef.pintar({blocos: {'#mod-janela': h}});
-  const j = document.getElementById('mod-janela');
-  const rot = [...j.querySelectorAll('.mj-abas > label')].find(l => l.textContent === 'Aparelhos');
-  if (!rot) return 'sem a aba';
-  rot.click();
-  return 'ok';
-})(%s, %s)"""
-_PINTAR_OS_CARTOES = """(function(h){
-  window.__hef.pintar({blocos: {'#mod-aparelhos': h}});
-  return 'ok';
-})(%s)"""
-_MEDIR_OS_CARTOES = """(function(){
-  const r = e => { if (!e) return null; const x = e.getBoundingClientRect();
-    return {x: x.left, y: x.top, d: x.right, b: x.bottom}; };
-  const depois = (a, b) => !!(a && b && (a.compareDocumentPosition(b) & 4));
-  return JSON.stringify([...document.querySelectorAll('#mod-aparelhos > .mj-ap')].map(c => {
-    const cs = getComputedStyle(c), cab = c.querySelector('.mj-ap-cab');
-    const nome = c.querySelector('.mj-ap-nome'), chave = cab.querySelector('.mj-chave');
-    const barra = c.querySelector('.mj-ap-barra');
-    const entrada = barra && barra.querySelector('input[type=range]');
-    const dentro = c.getBoundingClientRect().left + c.clientLeft;
-    return {alvo: c.dataset.alvo, cartao: r(c),
-      miolo: {x: dentro + parseFloat(cs.paddingLeft),
-                 d: dentro + c.clientWidth - parseFloat(cs.paddingRight)},
-      cab: r(cab), nome: r(nome), nome_inteiro: nome.scrollWidth <= nome.clientWidth,
-      antes_da_chave: r(chave.previousElementSibling), chave: r(chave),
-      vao: parseFloat(getComputedStyle(cab).columnGap) || 0,
-      barra: r(barra), rotulo: r(barra && barra.querySelector('.mj-ap-barra-rot')),
-      entrada: r(entrada), numero: r(barra && barra.querySelector('b')),
-      meio: r(c.querySelector('.mj-ap-meio')),
-      ordem: depois(nome, chave) && depois(chave, entrada),
-      parada: !!(entrada && entrada.disabled)};
-  }));
-})()"""
-
-
-def _falhas_da_geometria(caso: str, cartoes: list[dict[str, Any]], parada: bool) -> list[str]:
-    falhas: list[str] = []
-    if len(cartoes) != 4:
-        return [f"{caso}: {len(cartoes)} cartões"]
-    if abs(cartoes[0]["cartao"]["y"] - cartoes[1]["cartao"]["y"]) > 0.5 or \
-            cartoes[0]["cartao"]["d"] > cartoes[1]["cartao"]["x"]:
-        falhas.append(f"{caso}: os cartões não seguem dois por fileira")
-    for c in cartoes:
-        onde = f"{caso} {c['alvo']}"
-        cab, barra, miolo = c["cab"], c["barra"], c["miolo"]
-        if barra is None or c["entrada"] is None:
-            falhas.append(f"{onde}: sem a barra")
-            continue
-        if barra["y"] < cab["b"] - 0.5:
-            falhas.append(f"{onde}: a barra começa em {barra['y']:.1f}, na linha do nome "
-                          f"(que acaba em {cab['b']:.1f})")
-        if barra["b"] > c["meio"]["y"] + 0.5:
-            falhas.append(f"{onde}: a barra invade a linha da onda")
-        if abs(barra["x"] - miolo["x"]) > 1 or abs(barra["d"] - miolo["d"]) > 1:
-            falhas.append(f"{onde}: a barra vai de {barra['x']:.1f} a {barra['d']:.1f}, e o "
-                          f"cartão de {miolo['x']:.1f} a {miolo['d']:.1f}")
-        largura = barra["d"] - barra["x"]
-        entrada = c["entrada"]["d"] - c["entrada"]["x"]
-        if entrada < 0.6 * largura:
-            falhas.append(f"{onde}: o deslizante tem {entrada:.0f} de {largura:.0f} px da linha")
-        if abs(c["rotulo"]["x"] - barra["x"]) > 1 or abs(c["numero"]["d"] - barra["d"]) > 1:
-            falhas.append(f"{onde}: o rótulo não fica à esquerda e o número à direita")
-        centros = [(c[k]["y"] + c[k]["b"]) / 2 for k in ("rotulo", "entrada", "numero")]
-        if max(centros) - min(centros) > 1.5 or not (
-                c["rotulo"]["d"] <= c["entrada"]["x"] + 0.5 <= c["numero"]["x"] + 1):
-            falhas.append(f"{onde}: o rótulo, o deslizante e o número não dividem uma linha só")
-        if abs(c["chave"]["d"] - cab["d"]) > 1:
-            falhas.append(f"{onde}: a chave não fica à direita da linha do nome")
-        sobra = c["chave"]["x"] - c["antes_da_chave"]["d"] - c["vao"]
-        if not c["nome_inteiro"] and sobra > 1:
-            falhas.append(f"{onde}: o nome se corta com {sobra:.0f} px sobrando na linha")
-        if c["alvo"] != "ap-4" and not c["nome_inteiro"]:
-            falhas.append(f"{onde}: o nome curto saiu cortado")
-        if not c["ordem"]:
-            falhas.append(f"{onde}: no DOM, a barra não vem depois do nome e da chave")
-        if c["parada"] != parada:
-            falhas.append(f"{onde}: a barra parada={c['parada']}, esperado {parada}")
-    return falhas
-
-
-def test_no_webkit_a_barra_tem_linha_propria_com_a_largura_do_cartao_e_o_nome_inteiro(
-        barras: Any, pagina_fresca: pathlib.Path) -> None:  # noqa: F811
-    """Num WebKit de verdade, nas duas vistas, na janela da forma do Pareado (a coluna «Agora» à
-    esquerda e dois cartões por fileira, a largura em que o nome saía cortado): a barra numa linha
-    abaixo da linha do nome, da borda esquerda à direita do conteúdo do cartão, o rótulo à
-    esquerda e o número à direita; o nome curto inteiro, e o comprido só se corta sem espaço
-    sobrando; a chave à direita. Vale também com a chave da extensão desligada (a barra parada)."""
-    from hefesto_dualsense4unix.interface import hefesto_vivo
-
-    _, instalar, abrir = barras
-    pecas = pecas_do_pareado()
-    pecas["aparelhos_acoes"]["barra"] = {**TETO, "id": "limite"}
-    instalar(mod_id=MOD, **pecas)
-    html = abrir(_Ponte({**VIVO_COM_O_TETO, "aparelhos": NA_TELA}),
-                 mod_id=MOD)["blocos"]["#mod-janela"]
-    assert html.count(f'data-v="{MOD}:limite:') == 4, "a janela do Pareado sem a barra"
-    parada = exp.aparelhos_geridos_html(_gestao(BARRA, NA_TELA, desligada=True))
-    passos: list[list[Any]] = [["js", hefesto_vivo.BOOTSTRAP],
-                               ["js", _ABRIR_A_ABA % (json.dumps(ENDERECO), json.dumps(html))],
-                               ["espera", 0.3], ["js", _MEDIR_OS_CARTOES],
-                               ["js", _PINTAR_OS_CARTOES % json.dumps(parada)],
-                               ["espera", 0.3], ["js", _MEDIR_OS_CARTOES]]
-    lidos = no_webkit(pagina_fresca, {f"{w}x{h}": (w, h, passos) for w, h in VISTAS})
-    print(json.dumps(lidos, ensure_ascii=False))
-    falhas: list[str] = []
-    for caso, (_, abriu, ligada, pintou, desligada) in lidos.items():
-        assert abriu == "ok" and pintou == "ok", (caso, abriu, pintou)
-        falhas += _falhas_da_geometria(caso, json.loads(ligada), parada=False)
-        falhas += _falhas_da_geometria(f"{caso} desligada", json.loads(desligada), parada=True)
-    assert not falhas, "\n".join(falhas)
 

@@ -1,15 +1,3 @@
-"""O-CONTROLLERS-JSON-ILEGIVEL-NAO-SE-SOBRESCREVE-CALADO-01.
-
-O ``controllers.json`` (a fila que dá o número a cada controle) que existe e não
-se lê (truncado, bytes que não são texto, documento que não é objeto) não vale
-como ausente, nos DOIS donos dele (DualSense e externos): a carga avisa no
-diário (``identidade_ilegivel``), e a primeira escrita guarda o original ao lado
-(``controllers.json.ilegivel-<data>``) antes de gravar a fila nova. O arquivo
-ausente continua sendo o começo limpo, sem aviso, e o de OUTRA versão do schema
-(legível) continua sendo descartado como antes.
-
-Tudo num ``config_dir`` de mentira em ``tmp_path``.
-"""
 from __future__ import annotations
 
 import json
@@ -41,7 +29,6 @@ BOOT = "boot-teste-ilegivel"
 
 @pytest.fixture
 def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """O ``config_dir`` de mentira, com a guarda que sai se ele escapar do tmp."""
     from hefesto_dualsense4unix.utils import xdg_paths
 
     alvo = tmp_path / "config"
@@ -116,7 +103,6 @@ def _a_escrita_seguinte(
 def test_o_arquivo_truncado_avisa_e_o_original_fica_guardado_ao_lado(
     casa: Path, dono: tuple[str, Callable[[str], Any], str, str, str]
 ) -> None:
-    """Prova da D-1610-O-CONTROLLERS-JSON-ILEGIVEL-VAI-PARA-O-LADO."""
     rotulo, grava, kind, primeiro, segundo = dono
     grava(primeiro)
     inteiro = _arquivo(casa).read_text(encoding="utf-8")
@@ -214,7 +200,6 @@ def test_o_arquivo_ausente_e_o_comeco_limpo_sem_aviso(
 def test_o_arquivo_legivel_de_outra_versao_segue_descartado_sem_guardar(
     casa: Path, dono: tuple[str, Callable[[str], Any], str, str, str]
 ) -> None:
-    """O que já funcionava: schema velho legível não é ilegível, é descartado."""
     _rotulo, grava, kind, primeiro, _segundo = dono
     casa.mkdir(parents=True, exist_ok=True)
     _arquivo(casa).write_text(
@@ -230,7 +215,6 @@ def test_o_arquivo_legivel_de_outra_versao_segue_descartado_sem_guardar(
 
 
 def test_a_fila_legivel_dos_dois_lados_segue_intacta_entre_os_donos(casa: Path) -> None:
-    """O que já funcionava: cada dono preserva a fatia do outro no mesmo arquivo."""
     _dualsense_grava(DS_1)
     externo = ExternalIdentityRegistry()
     externo.load()
@@ -243,7 +227,6 @@ def test_a_fila_legivel_dos_dois_lados_segue_intacta_entre_os_donos(casa: Path) 
 
 
 def test_o_ilegivel_guardado_e_memoria_de_controle_que_o_esquecer_leva(casa: Path) -> None:
-    """A cópia guarda os endereços dos controles: o «esquecer» tem de achá-la."""
     from fnmatch import fnmatch
 
     from hefesto_dualsense4unix.utils import memoria_dos_controles as m

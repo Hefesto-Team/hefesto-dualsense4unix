@@ -1,9 +1,3 @@
-"""O sino do microfone (``IController.ouvir_o_mic``) num backend dublado.
-
-O laço das bordas só lê depois do sino (O-BOTAO-DO-MIC-AVISA-NINGUEM-PERGUNTA-01): o dublê que
-move o contador do aperto toca o sino, como o fio do report toca no aparelho.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable

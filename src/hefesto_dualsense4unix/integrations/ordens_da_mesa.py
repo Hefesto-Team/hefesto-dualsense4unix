@@ -1,93 +1,3 @@
-"""ordens_da_mesa.py — o que eu vi, por que importa, e o que dá para fazer.
-
-O PROBLEMA QUE ESTE MÓDULO RESOLVE
------------------------------------
-
-O produto já sabia achar cinco problemas e já tinha escrito a cura de quatro
-deles — e a cura só chegava à tela dentro de um ``set_tooltip_text``. Quem não
-passasse o mouse por cima da palavra certa nunca descobria o que fazer. É a
-``A-CASA-SABE-E-O-PRODUTO-NAO-FAZ`` na forma mais barata de consertar: o dado
-está pronto, falta a tela pronunciá-lo.
-
-Uma **ordem de serviço** é o formato que pronuncia. A ordem tem quatro partes, e
-nenhuma é opcional:
-
-* o **imperativo** — "Mova o aparelho de 5 Gbps para uma entrada do computador";
-* **o que eu vi aqui** — a medição, nesta máquina, agora;
-* **por que importa** — a consequência;
-* **o ganho esperado** — e, quando ele não foi medido, a linha DIZ que não foi.
-
-A TERCEIRA LINHA É SEMPRE VISÍVEL — ``D-LINHA-DO-GANHO-NAO-MEDIDO``
---------------------------------------------------------------------
-
-A linha que confessa que o ganho não foi medido **nunca** mora só no tooltip.
-Essa frase é o que impede raciocínio de se vestir de medição: uma ordem que manda mover
-um aparelho sem dizer quanto se ganha é uma ordem honesta; a mesma ordem com o
-ganho escondido é um palpite com cara de laudo.
-
-"NÃO MEDI" E "VOCÊ NÃO DECLAROU" SÃO PALAVRAS DIFERENTES
----------------------------------------------------------
-
-``D-O-QUE-O-PRODUTO-DIZ-SEM-SABER``: confundir as duas é o defeito de forma F7
-desta casa — o estado vazio se disfarçando de resposta. :data:`NAO_MEDI` é
-"olhei e não sei quanto"; :data:`NAO_DECLARADO` é "só você sabe, e você ainda
-não me disse". As duas constantes existem para que a diferença seja testável, e
-há teste que reprova se as duas colapsarem numa frase só.
-
-O SELO DE PROCEDÊNCIA
-----------------------
-
-Toda :class:`Linha` carrega de onde veio, e o selo é DADO, nunca string de
-tela: ``medido-aqui``, ``derivado-da-conta``, ``especificacao-de-terceiro``. O
-terceiro **exige nomear o terceiro** — autoridade anônima é exatamente como
-raciocínio se veste de medição, e é o motivo de o selo existir. Há portão que
-varre este arquivo por AST e reprova ``Linha`` sem selo válido, ou selo de
-terceiro sem ``fonte``.
-
-Por que vocabulário novo em vez de reusar o ``de_onde_sei`` do mapa de canais:
-as duas respondem perguntas diferentes. O CSV responde *"como sei que este canal
-funciona"*; a ordem responde *"como sei que este conselho vale"*. Onde há
-correspondência, a ligação existe (``medido-aqui`` ↔ ``medido``,
-``especificacao-de-terceiro`` ↔ ``afirmado-no-doc``); ``derivado-da-conta`` não
-tem par lá, porque o CSV não faz aritmética.
-
-A DISCIPLINA — a mesma de ``exame_da_mesa.py`` e ``censo_do_barramento.py``
-----------------------------------------------------------------------------
-
-* **100% stdlib.** O ``doctor.sh`` carrega o exame pelo ``python3`` do sistema,
-  e o exame passa a carregar este arquivo: uma dependência de terceiros aqui
-  viraria uma linha muda na conferência. É por isso que este módulo **não**
-  importa ``mapa_das_portas`` nem ``utils/maquina`` — os dois trazem pydantic
-  junto. A vizinhança pelo desenho do usuário entra por ARGUMENTO, já calculada por
-  quem chama (``mapa_das_portas.vizinhas_de_verdade``).
-* **Funções puras.** Nada aqui abre ``/dev``, fala com o daemon, escreve em
-  disco ou toca no rádio. O catálogo inteiro sai do censo do barramento e da
-  leitura das entradas, os dois já feitos por quem chama.
-* **Nenhum serial, nenhum endereço, em lugar nenhum.** :class:`Identidade`
-  guarda ``vid``, ``pid`` e o caminho de barramento — e um booleano dizendo se a
-  tripla ficou AMBÍGUA. O serial é lido dentro de :func:`identidades`, usado
-  para comparar, e descartado. A tela desta aba vira PNG versionado
-  (``interface/olhar.py --todas --publicado --doc``; era
-  ``scripts/gui-captura/retratar_abas.py`` até 06/09/2026, apagado com a janela
-  GTK), e ``scripts/check_anonymity.sh`` diz por escrito que o serial
-  identifica a unidade tão bem quanto o MAC.
-
-O QUE NENHUMA ORDEM PODE DIZER
--------------------------------
-
-1. que o aparelho de 5 Gbps está derrubando o Bluetooth do usuário — é hipótese, e a
-   medição que a fecharia não foi feita;
-2. **"Wi-Fi"**, enquanto a classe do aparelho for ``ff`` e o aparelho não tiver
-   declarado o que é. O kernel não classifica, e o ``product`` dizer
-   "802.11ac NIC" não o torna Wi-Fi para o produto — adivinhar por texto é como
-   se erra com confiança (``censo_do_barramento.py``, cabeçalho);
-3. que um dongle atrapalha OUTRO dongle. Três adaptadores no mesmo hub é o
-   arranjo que o próprio ``docs/usage/bluetooth-varios-adaptadores.md`` §3.4
-   sugere;
-4. qualquer número de milímetros, altura ou linha de visada — o guia é
-   raciocínio, e quem usa já disse que não sabe o que essas palavras querem dizer;
-5. o serial ou o endereço de aparelho nenhum.
-"""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -150,21 +60,16 @@ R6_ENTRADA_RECLAMOU_DE_CORRENTE = "entrada_reclamou_de_corrente"
 
 @dataclass(frozen=True)
 class Linha:
-    """Uma das três frases de uma ordem, com de onde veio."""
-
     texto: str
     selo: str
     fonte: str = ""
 
     def como_dicionario(self) -> dict[str, object]:
-        """Forma JSON — é o que o ``doctor.sh --censo`` consome."""
         return {"texto": self.texto, "selo": self.selo, "fonte": self.fonte}
 
 
 @dataclass(frozen=True)
 class Identidade:
-    """Quem é o aparelho que a ordem manda mover — **sem o serial dele**."""
-
     vid: str = ""
     pid: str = ""
     caminho: str = ""
@@ -173,8 +78,6 @@ class Identidade:
 
 @dataclass(frozen=True)
 class Ordem:
-    """Uma ordem de serviço: o imperativo, as três linhas, e o alvo."""
-
     chave: str
     acao: str
     o_que_eu_vi: Linha
@@ -186,19 +89,16 @@ class Ordem:
 
     @property
     def tem_acao(self) -> bool:
-        """A ordem manda fazer alguma coisa, ou só conta o que viu?"""
         return bool(self.acao)
 
     @property
     def linhas(self) -> tuple[Linha, Linha, Linha]:
-        """As três, na ordem da tela. Nenhuma é opcional, nem a terceira."""
         return (self.o_que_eu_vi, self.por_que_importa, self.ganho_esperado)
 
     def como_dicionario(self) -> dict[str, object]:
-        """Forma JSON — é o que o ``doctor.sh --censo`` consome."""
         return {
             "chave": self.chave,
-            "acao": self.acao,  # (noqa-acento)
+            "acao": self.acao,
             "o_que_eu_vi": self.o_que_eu_vi.como_dicionario(),
             "por_que_importa": self.por_que_importa.como_dicionario(),
             "ganho_esperado": self.ganho_esperado.como_dicionario(),
@@ -209,8 +109,6 @@ class Ordem:
 
 @dataclass(frozen=True)
 class Leitura:
-    """Tudo que o catálogo lê, num objeto só — um ponto de injeção, não seis."""
-
     censo: Censo = field(default_factory=Censo)
     entradas: tuple[NoDeEntrada, ...] = ()
     vizinhas: tuple[tuple[str, str], ...] = ()
@@ -225,7 +123,6 @@ class Leitura:
 def mesmo_hub_fisico(
     leitura: Leitura, primeiro: Aparelho, segundo: Aparelho
 ) -> bool:
-    """Os dois aparelhos penduram no MESMO plástico de hub?"""
     classes = hubs_do_mesmo_plastico(leitura.entradas)
     de_um = _plastico_dos_hubs(leitura.censo, primeiro, classes)
     de_outro = _plastico_dos_hubs(leitura.censo, segundo, classes)
@@ -235,7 +132,6 @@ def mesmo_hub_fisico(
 def _plastico_dos_hubs(
     censo: Censo, aparelho: Aparelho, classes: Mapping[str, frozenset[str]]
 ) -> set[str]:
-    """Os hubs acima deste aparelho, cada um expandido no plástico dele."""
     por_no = {a.no: a for a in censo.aparelhos}
     saida: set[str] = set()
     for no in cadeia_de_hubs(censo, aparelho.no):
@@ -248,7 +144,6 @@ def _plastico_dos_hubs(
 
 
 def radio_largo_no_mesmo_hub(leitura: Leitura) -> Ordem | None:
-    """R1 — um aparelho de banda larga no mesmo hub que um adaptador Bluetooth."""
     largos = [
         aparelho
         for aparelho in leitura.censo.conectados()
@@ -304,7 +199,6 @@ def radio_largo_no_mesmo_hub(leitura: Leitura) -> Ordem | None:
 
 
 def dois_radios_colados(leitura: Leitura) -> Ordem | None:
-    """R2 — duas entradas coladas NO DESENHO DO USUÁRIO, as duas irradiando."""
     acusados = [
         (primeira, segunda)
         for primeira, segunda in leitura.vizinhas
@@ -346,7 +240,6 @@ def dois_radios_colados(leitura: Leitura) -> Ordem | None:
 
 
 def dongle_atras_de_hub(leitura: Leitura) -> Ordem | None:
-    """R3 — o adaptador Bluetooth chega ao computador por dentro do hub."""
     atras = [
         aparelho
         for aparelho in _bluetooth_do_censo(leitura.censo)
@@ -399,11 +292,6 @@ def dongle_atras_de_hub(leitura: Leitura) -> Ordem | None:
 
 
 def teclado_so_no_hub(leitura: Leitura) -> Ordem | None:
-    """R4 — o único teclado da casa depende do hub.
-
-    Cala se há teclado em outro barramento de entrada (``Censo.teclados_fora_do_usb``) ou se o
-    teclado USB é soldado: nos dois o computador já traz o teclado, e não há o que mover.
-    """
     teclados = [
         aparelho
         for aparelho in leitura.censo.conectados()
@@ -454,11 +342,6 @@ def teclado_so_no_hub(leitura: Leitura) -> Ordem | None:
 
 
 def dongle_dorme(leitura: Leitura) -> Ordem | None:
-    """R5 — o adaptador Bluetooth está autorizado a dormir.
-
-    Com bateria a regra 81 deixa o adaptador com o kernel, e a instalação não o
-    acorda: a ordem cala.
-    """
     if leitura.bateria:
         return None
     dormindo = [
@@ -500,7 +383,6 @@ def dongle_dorme(leitura: Leitura) -> Ordem | None:
 
 
 def entrada_reclamou_de_corrente(leitura: Leitura) -> Ordem | None:
-    """R6 — a entrada de um adaptador já acusou excesso de corrente."""
     reclamaram = [
         aparelho
         for aparelho in leitura.censo.conectados()
@@ -553,7 +435,6 @@ REGRAS: tuple[Callable[[Leitura], Ordem | None], ...] = (
 
 
 def catalogo(leitura: Leitura) -> tuple[Ordem, ...]:
-    """Todas as ordens que as seis regras acharam, na ordem da tela."""
     achadas: list[Ordem] = []
     for regra in REGRAS:
         ordem = regra(leitura)
@@ -569,27 +450,6 @@ def catalogo(leitura: Leitura) -> tuple[Ordem, ...]:
 def ordens_novas(
     ordens: Sequence[Ordem], dispensadas: Mapping[str, str]
 ) -> tuple[Ordem, ...]:
-    """As ordens que o usuário ainda não dispensou **neste arranjo**.
-
-    ``dispensadas`` é ``{chave da regra: arranjo dispensado}``. A chave do
-    dispensado é o ARRANJO, e não a recomendação: a dispensa vale para o que o usuário
-    viu, e se o usuário mudar os cabos e a mesma regra disparar com um arranjo novo, é
-    fato novo e a ordem volta. Chavear só pelo slug faria a decisão de ontem
-    calar uma medição de hoje.
-
-    **ARRANJO VAZIO NÃO É ASSINATURA — medido em 06/09/2026, e o defeito é do
-    lado que CALA.** `Ordem.arranjo` tem `""` por padrão, e a `ONDA5-08-01`
-    ensinou o desfazer a gravar `arranjo=""` na dispensa. As duas pontas vazias
-    casavam: uma ordem VIVA que chegasse sem arranjo — o padrão do campo — batia
-    com o vazio guardado e nascia CALADA para os dois consumidores deste módulo,
-    a janela GTK inclusive. Uma ordem que ninguém dispensou sumia da tela, e quem usa
-    deixaria de saber que existe uma medição ali.
-
-    Relatado por TRÊS frentes seguidas (08-01, 08-02 e CONEXOES-LIGAR-TUDO-01)
-    sem uma linha de mudança, porque o arquivo estava fora da posse das três. A
-    aba nova tinha guarda local (`a08_conexoes._ordem_calada`) e por isso não
-    sofria — o que é a definição de cura pela metade.
-    """
     return tuple(
         ordem
         for ordem in ordens
@@ -600,15 +460,6 @@ def ordens_novas(
 def ordens_caladas(
     ordens: Sequence[Ordem], dispensadas: Mapping[str, str]
 ) -> tuple[Ordem, ...]:
-    """As ordens que a dispensa do usuário está segurando — e que a tela CONTA.
-
-    Dispensa que some sem deixar marca é a mesma classe de defeito do card que
-    some: quem usa deixaria de saber que existe uma decisão de produto ali.
-
-    O `ordem.arranjo and` é a outra metade da cura de 06/09/2026 — ver
-    :func:`ordens_novas`. Sem ele esta contagem incluiria as ordens vivas de
-    arranjo vazio, e a tela diria que há uma decisão de produto onde não há nenhuma.
-    """
     return tuple(
         ordem
         for ordem in ordens
@@ -627,8 +478,6 @@ TOPO_NADA_NOVO = "nada_novo"
 
 @dataclass(frozen=True)
 class Cabecalho:
-    """O selo do topo da seção — a frase, a chave de estado e o botão."""
-
     chave: str
     texto: str
     estado: str
@@ -642,7 +491,6 @@ def cabecalho(
     sem_resposta: int,
     dispensadas: int,
 ) -> Cabecalho:
-    """Os quatro cabeçalhos da seção, derivados **numa função só**."""
     if ordens:
         return Cabecalho(
             chave=TOPO_HA_ORDENS,
@@ -650,7 +498,7 @@ def cabecalho(
             + _plural(
                 len(ordens), "mudança recomendada", "mudanças recomendadas"
             ),
-            estado="atencao",  # (noqa-acento)
+            estado="atencao",
         )
     if sem_resposta:
         return Cabecalho(
@@ -693,7 +541,6 @@ def _classe_de(aparelho: Aparelho) -> tuple[str, str, str]:
 
 
 def _e_bluetooth(aparelho: Aparelho) -> bool:
-    """A tripla do kernel diz Bluetooth — e nada mais diz."""
     return _classe_de(aparelho) == _CLASSE_BLUETOOTH
 
 
@@ -702,7 +549,6 @@ def _bluetooth_do_censo(censo: Censo) -> tuple[Aparelho, ...]:
 
 
 def _irradia(leitura: Leitura, numero: str) -> bool:
-    """O que está NESTA entrada usa 2,4 GHz? O Wi-Fi que o kernel ligou conta, declarado ou não."""
     caminho = leitura.ocupante_da_entrada.get(numero, "")
     if not caminho:
         return False
@@ -721,7 +567,6 @@ SEM_NOME = "um aparelho sem nome"
 
 
 def _nome_do_aparelho(leitura: Leitura, aparelho: Aparelho) -> str:
-    """Como a ordem chama o aparelho — pelo que o usuário declarou, ou pela ausência."""
     nome = leitura.nomes_declarados.get(f"{aparelho.vid}:{aparelho.pid}", "").strip()
     return nome or SEM_NOME
 
@@ -735,7 +580,6 @@ def _identidade_de(leitura: Leitura, aparelho: Aparelho) -> Identidade:
 
 
 def _identidade_do_caminho(leitura: Leitura, caminho: str) -> Identidade:
-    """A identidade do aparelho que está neste caminho — sem ler serial nenhum."""
     for aparelho in leitura.censo.conectados():
         if aparelho.nome_do_kernel != caminho:
             continue
@@ -754,14 +598,12 @@ def _identidade_do_caminho(leitura: Leitura, caminho: str) -> Identidade:
 
 
 def _velocidade_do_hub(censo: Censo, aparelho: Aparelho) -> float:
-    """A velocidade do hub imediatamente acima — ``0.0`` quando não dá para ler."""
     por_no = {a.no: a for a in censo.aparelhos}
     pai = por_no.get(aparelho.pai)
     return pai.velocidade_mbps if pai is not None else 0.0
 
 
 def _furos_livres(leitura: Leitura) -> tuple[Furo, ...]:
-    """Os BURACOS vazios que uma pessoa alcança com a mão."""
     return tuple(
         furo
         for furo in furos(leitura.entradas)
@@ -770,19 +612,16 @@ def _furos_livres(leitura: Leitura) -> tuple[Furo, ...]:
 
 
 def _o_que_a_mao_alcanca(aparelhos: Sequence[Aparelho]) -> Aparelho:
-    """O primeiro aparelho que uma pessoa pode tirar do lugar; se todos são soldados, o primeiro."""
     return next((a for a in aparelhos if not a.soldado), aparelhos[0])
 
 
 def _livres_para(leitura: Leitura, alvo: Aparelho) -> tuple[Furo, ...]:
-    """Para onde o alvo pode ir: nada, se a porta dele é soldada."""
     if alvo.soldado:
         return ()
     return _livres_fora_da_controladora(leitura, alvo.controlador_pci)
 
 
 def _ganho_nao_medido(alvo: Aparelho, livres: Sequence[Furo]) -> str:
-    """A linha do ganho: «sem destino» só se o alvo podia ir e não há para onde."""
     if livres or alvo.soldado:
         return NAO_MEDI
     return f"{NAO_MEDI} {SEM_DESTINO}"
@@ -791,7 +630,6 @@ def _ganho_nao_medido(alvo: Aparelho, livres: Sequence[Furo]) -> str:
 def _livres_fora_da_controladora(
     leitura: Leitura, controlador_pci: str
 ) -> tuple[Furo, ...]:
-    """Os buracos livres que NÃO pendem da mesma controladora do aparelho."""
     if not controlador_pci:
         return ()
     controlador_por_hub = {
@@ -813,7 +651,6 @@ def _livres_fora_da_controladora(
 
 
 def _destino_declarado(leitura: Leitura, livres: Sequence[Furo]) -> str:
-    """A primeira entrada livre, pelo NÚMERO, que é um dos ``livres``."""
     caminhos = {caminho_do_no(no) for furo in livres for no in furo.nos} - {""}
     sem_lugar = ""
     for numero in leitura.entradas_livres_declaradas:
@@ -826,7 +663,6 @@ def _destino_declarado(leitura: Leitura, livres: Sequence[Furo]) -> str:
 
 
 def _a_entrada(leitura: Leitura, numero: str, *, maiuscula: bool = False) -> str:
-    """«a Entrada 3», «a entrada Meio» — pelo dono da grafia."""
     return com_artigo(
         na_frase(numero, leitura.nomes_das_entradas.get(numero)), maiuscula=maiuscula
     )
@@ -839,7 +675,6 @@ def _acao(
     desenhou: bool = False,
     nomes: Mapping[str, str] | None = None,
 ) -> str:
-    """O imperativo da ordem — e ele diz o que falta para virar um endereço."""
     if not quantos_livres:
         return ""
     if destino:
@@ -860,7 +695,6 @@ def _assinatura(pares: Sequence[tuple[Aparelho, Aparelho]]) -> str:
 
 
 def _assinatura_de_caminhos(pares: Iterable[tuple[str, str]]) -> str:
-    """A assinatura do arranjo: os caminhos de barramento, e nada mais."""
     partes = sorted(
         "|".join(parte for parte in par if parte) for par in pares
     )
@@ -868,7 +702,6 @@ def _assinatura_de_caminhos(pares: Iterable[tuple[str, str]]) -> str:
 
 
 def _velocidade(mbps: float) -> str:
-    """A velocidade do kernel na palavra que a pessoa lê no cabo."""
     if mbps >= 1000:
         gbps = mbps / 1000
         inteiro = int(gbps)
@@ -877,7 +710,6 @@ def _velocidade(mbps: float) -> str:
 
 
 def _plural(quantos: int, singular: str, plural: str) -> str:
-    """Uma das duas palavras, pela contagem. ``0`` usa o plural, como em"""
     return singular if quantos == 1 else plural
 
 

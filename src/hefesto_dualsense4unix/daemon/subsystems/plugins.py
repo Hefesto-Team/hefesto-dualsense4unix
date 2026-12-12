@@ -1,4 +1,3 @@
-"""PluginsSubsystem — carregamento e despacho de plugins Python."""
 from __future__ import annotations
 
 import os
@@ -25,15 +24,12 @@ _HOOK_JANELA = 20
 
 
 def _default_plugins_dir() -> Path:
-    """Retorna o diretório padrão de plugins (~/.config/hefesto-dualsense4unix/plugins/)."""
     xdg_config = os.environ.get("XDG_CONFIG_HOME", "")
     base = Path(xdg_config) if xdg_config else Path.home() / ".config"
     return base / "hefesto-dualsense4unix" / "plugins"
 
 
 class _PluginEntry:
-    """Envolve um Plugin com o vigia: 3 chamadas lentas nas últimas 20 o desligam."""
-
     def __init__(self, plugin: Plugin) -> None:
         self.plugin = plugin
         self.disabled = False
@@ -44,7 +40,6 @@ class _PluginEntry:
         return sum(self._janela)
 
     def _call_hook(self, hook_name: str, *args: Any) -> None:
-        """Chama um hook com watchdog de tempo."""
         if self.disabled:
             return
         hook = getattr(self.plugin, hook_name, None)
@@ -98,8 +93,6 @@ class _PluginEntry:
 
 
 class PluginsSubsystem:
-    """Subsystem que gerencia o ciclo de vida dos plugins."""
-
     name = "plugins"
 
     def __init__(self) -> None:
@@ -109,7 +102,6 @@ class PluginsSubsystem:
 
 
     async def start(self, ctx: DaemonContext) -> None:
-        """Carrega plugins do diretório configurado e chama on_load()."""
         from hefesto_dualsense4unix.plugin_api.context import make_plugin_context
         from hefesto_dualsense4unix.plugin_api.loader import load_plugins_from_dir
 
@@ -144,19 +136,16 @@ class PluginsSubsystem:
         logger.info("plugins_subsystem_started", total=len(self._entries))
 
     async def stop(self) -> None:
-        """Chama on_unload() em todos os plugins ativos."""
         for entry in self._entries:
             entry.call_on_unload()
         logger.info("plugins_subsystem_stopped", total=len(self._entries))
         self._entries.clear()
 
     def is_enabled(self, config: DaemonConfig) -> bool:
-        """Habilitado só com ``plugins_enabled`` — a mão é ``hefesto plugin ligar``."""
         return bool(getattr(config, "plugins_enabled", False))
 
 
     def tick(self, state: ControllerState, active_profile: str | None = None) -> None:
-        """Despacha on_tick() para plugins que correspondem ao perfil ativo."""
         if active_profile != self._last_profile:
             for entry in self._entries:
                 if not entry.disabled:
@@ -171,20 +160,17 @@ class PluginsSubsystem:
                 entry.call_on_tick(state)
 
     def dispatch_button_down(self, button_name: str) -> None:
-        """Propaga BUTTON_DOWN para todos os plugins ativos."""
         for entry in self._entries:
             if not entry.disabled:
                 entry.call_on_button_down(button_name)
 
     def dispatch_battery_change(self, pct: int) -> None:
-        """Propaga BATTERY_CHANGE para todos os plugins ativos."""
         for entry in self._entries:
             if not entry.disabled:
                 entry.call_on_battery_change(pct)
 
 
     def list_plugins(self) -> list[dict[str, Any]]:
-        """Retorna lista de dicts descrevendo cada plugin carregado."""
         return [
             {
                 "name": e.plugin.name,
@@ -196,12 +182,6 @@ class PluginsSubsystem:
         ]
 
     async def reload(self, ctx: DaemonContext | None = None) -> int:
-        """Descarrega todos os plugins e recarrega do disco.
-
-        Corrotina, porque o único chamador (o ``plugin.reload`` do IPC) já roda
-        dentro do laço do daemon: um laço novo ali levanta ``RuntimeError`` e
-        deixava o daemon sem plugins.
-        """
         ctx_real = ctx or self._ctx
         if ctx_real is None:
             logger.warning("plugins_reload_sem_ctx")

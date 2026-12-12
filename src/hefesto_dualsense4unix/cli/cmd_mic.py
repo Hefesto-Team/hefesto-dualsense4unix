@@ -1,45 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix mic on|off|status|bt|bt-status`.
-
-Dois microfones diferentes moram aqui, e a diferença é de TRANSPORTE:
-
-**No cabo** o mic do DualSense é um dispositivo de áudio USB comum — o
-PipeWire o publica sozinho e o trabalho é só de POLÍTICA (deixar ou não que
-ele vire a entrada padrão do sistema). É o que `on`/`off`/`status` fazem,
-reusando `scripts/fix_wireplumber_default_source.sh` (mesma lógica do
-install/doctor):
-
-- on     -> --enable-mic     (remove os drop-ins de supressão 51/52/53; mic livre)
-- off    -> --disable-source (instala 52/53; mic do controle some, sem spam)
-- status -> --status
-
-A supressão por default é OFF do ponto de vista do mic (o install instala 52/53),
-então "ligar quando precisar" é `mic on`. Pensado para a GUI e o applet COSMIC
-acionarem o mesmo caminho do CLI. FEAT-DUALSENSE-MIC-TOGGLE-01.
-
-**Em Bluetooth não existe fonte de áudio nenhuma para o PipeWire publicar**: o
-DualSense não fala A2DP/HFP/HSP e manda o áudio como Opus dentro dos reports
-HID. Aí não há política a ajustar — é preciso IMPLEMENTAR o transporte. É o que
-`bt` faz, subindo a ponte de `integrations/dualsense_bt_audio.py` (BT-MIC-01);
-`bt-status` mostra as pré-condições sem mexer em nada.
-
-MIC-USB-01 (25/07) — AS TRÊS CAMADAS DE MUDO. Medido ao vivo com o controle no
-cabo: o microfone estava mudo por três motivos empilhados, em três donos
-diferentes, e cada cura revelava o de baixo. Este módulo agora alcança os três:
-
-1. **rota do WirePlumber** — `mute:true` persistido por ROTA de placa em
-   `~/.local/state/wireplumber/default-routes`, restaurado a cada conexão sem
-   nada no log. Cura: `scripts/doctor.sh --fix` (ou `--enable-mic` aqui);
-2. **perfil da placa** — preso em `input:iec958-stereo` (capta: o «sem sinal» de
-   25/07 era o mudo do firmware), porque o WirePlumber marca a analógica indisponível
-   sem fone plugado. Mas o mic EMBUTIDO usa esse caminho (no mixer ALSA o
-   controle de captura se chama `Headset`). Cura: `scripts/doctor.sh --fix`;
-3. **firmware do controle** — o mesmo estado que o botão físico de mic alterna
-   e que acende o LED. Cura: `mute`/`unmute`/`release` daqui, pelo `mic.set` do
-   IPC. Até esta sprint só o botão físico o alcançava.
-
-`promote`/`demote` são de uma quarta pergunta, que não é de mudo e sim de
-POLÍTICA: quem é o microfone PADRÃO do sistema.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -89,24 +47,12 @@ _RECONCILIA_S = 5.0
 
 
 def _find_script() -> Path | None:
-    """Localiza o script do WirePlumber."""
     return encontrar_arquivo_do_repo(f"scripts/{_SCRIPT_NAME}")
 
 
 def mic_cmd(
     action: str = "status", uniq: str | None = None, valor: str | None = None
 ) -> None:
-    """Liga (on) / desliga (off) / consulta (status) o mic do DualSense.
-
-    `bt` sobe a ponte do microfone por Bluetooth; `bt-status` diagnostica.
-    `mute`/`unmute`/`release` mexem no mudo do FIRMWARE do controle
-    (camada 3); `led-on`/`led-off`/`led-release` mexem no LED do
-    botão de mudo, que é OUTRO byte e não muta nada;
-    `promote`/`demote` na política de microfone padrão.
-    `canal on|off` e `volume <0-100>` são o ato inteiro do microfone e o volume
-    da captura (`valor` é o segundo argumento). `uniq` (MAC normalizado)
-    escolhe o controle nas ações de firmware e nas duas de valor.
-    """
     action = action.lower()
     if action in _ACOES_DE_VALOR:
         raise typer.Exit(code=_mic_canal_ou_volume(action, valor, uniq))
@@ -143,7 +89,6 @@ def mic_cmd(
 
 
 def _mic_canal_ou_volume(action: str, valor: str | None, uniq: str | None) -> int:
-    """`mic canal on|off` e `mic volume <0-100>`: cascas sobre o serviço."""
     from hefesto_dualsense4unix.cli.chamada_ao_servico import chamar
 
     params: dict[str, object]
@@ -191,7 +136,6 @@ def _mic_canal_ou_volume(action: str, valor: str | None, uniq: str | None) -> in
 
 
 def _mic_led(aceso: bool | None, *, uniq: str | None = None) -> int:
-    """Manda `mic.led.set` ao serviço: acende, apaga ou devolve o LED do botão de mudo."""
     from hefesto_dualsense4unix.cli.chamada_ao_servico import chamar
 
     payload: dict[str, object] = {"aceso": aceso}
@@ -215,7 +159,6 @@ def _mic_led(aceso: bool | None, *, uniq: str | None = None) -> int:
 
 
 def _mic_firmware(muted: bool | None, *, uniq: str | None = None) -> int:
-    """Manda `mic.set` ao daemon e imprime o que o controle passou a declarar."""
     from hefesto_dualsense4unix.cli.chamada_ao_servico import chamar
 
     payload: dict[str, object] = {"muted": muted}
@@ -257,7 +200,6 @@ _DAEMON_RESPONDE = "ok"
 
 
 def _pontes_ja_de_pe() -> tuple[frozenset[str], str]:
-    """Quem JÁ tem ponte de microfone de pé, pela régua do daemon."""
     import asyncio
 
     from hefesto_dualsense4unix.cli.ipc_client import IpcClient, IpcError
@@ -277,7 +219,6 @@ def _pontes_ja_de_pe() -> tuple[frozenset[str], str]:
 
 
 def _ler_bloco_bt_mic(estado: dict[str, object]) -> tuple[frozenset[str], str]:
-    """A leitura pura do bloco `bt_mic` do `state_full` — sem IPC, testável."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     bloco = estado.get("bt_mic")
@@ -294,7 +235,6 @@ def _ler_bloco_bt_mic(estado: dict[str, object]) -> tuple[frozenset[str], str]:
 
 
 def _livres(nos: list[Any], ja_de_pe: frozenset[str]) -> tuple[list[Any], list[Any]]:
-    """Reparte os nós em `(livres, tomados)` pelo conjunto do daemon."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     livres: list[Any] = []
@@ -306,7 +246,6 @@ def _livres(nos: list[Any], ja_de_pe: frozenset[str]) -> tuple[list[Any], list[A
 
 
 def _mic_bt(*, status_apenas: bool) -> int:
-    """Diagnostica (e opcionalmente sobe) a ponte do mic por BT. Devolve o rc."""
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
         GerenciadorMicBluetooth,
         diagnosticar,

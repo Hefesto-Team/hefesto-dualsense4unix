@@ -1,5 +1,3 @@
-"""censo_do_gabinete.py — o que o firmware e o kernel sabem do GABINETE."""
-
 from __future__ import annotations
 
 import contextlib
@@ -76,8 +74,6 @@ _CHASSI_FIXO = frozenset({3, 4, 5, 6, 7, 13, 15, 16, 17, 23, 24, 28})
 
 @dataclass(frozen=True)
 class Conector:
-    """Uma entrada de *Port Connector Information* que sobreviveu ao filtro."""
-
     designacao_externa: str = ""
     tipo_externo: str = ""
     designacao_interna: str = ""
@@ -86,12 +82,10 @@ class Conector:
 
     @property
     def externo(self) -> bool:
-        """Este conector aparece na CARCAÇA? — o único que a pessoa alcança."""
         return not _lixo(self.designacao_externa) or not _lixo(self.tipo_externo)
 
     @property
     def e_usb(self) -> bool:
-        """USB? — decidido pelos campos de TIPO, nunca pela designação."""
         return any(
             "usb" in campo.casefold()
             for campo in (self.tipo_de_porta, self.tipo_externo, self.tipo_interno)
@@ -111,12 +105,10 @@ class Conector:
 
 
 def _lixo(valor: str) -> bool:
-    """O firmware escreveu alguma coisa aqui, ou repetiu o gabarito?"""
     return valor.strip().casefold() in _LIXO_DE_FIRMWARE
 
 
 def conector_de_verdade(conector: Conector) -> bool:
-    """**A CURA.** Um bloco só é conector quando ALGUM campo foi preenchido."""
     return not all(
         _lixo(campo)
         for campo in (
@@ -130,12 +122,10 @@ def conector_de_verdade(conector: Conector) -> bool:
 
 
 def blocos_da_tabela_8(texto: str) -> int:
-    """Quantos blocos ``DMI type 8`` o texto traz — **lixo incluído**."""
     return sum(1 for linha in texto.splitlines() if _CABECALHO_DA_TABELA_8.match(linha))
 
 
 def conectores_do_dmidecode(texto: str) -> tuple[Conector, ...]:
-    """Os conectores REAIS da tabela 8 — os de gabarito ficam de fora."""
     achados: list[Conector] = []
     for bloco in _blocos(texto):
         conector = Conector(
@@ -151,7 +141,6 @@ def conectores_do_dmidecode(texto: str) -> tuple[Conector, ...]:
 
 
 def _blocos(texto: str) -> list[dict[str, str]]:
-    """Os blocos de tipo 8, cada um como ``rótulo -> valor``."""
     saida: list[dict[str, str]] = []
     dentro: dict[str, str] | None = None
     for linha in texto.splitlines():
@@ -175,7 +164,6 @@ def entradas_no_sysfs(
     raiz_dmi: str = RAIZ_DMI_PADRAO,
     listar: Callable[[str], list[str]] = os.listdir,
 ) -> int | None:
-    """Quantas entradas de tipo 8 o kernel publica — **sem root**, e é o pulo."""
     try:
         nomes = listar(raiz_dmi)
     except OSError:
@@ -188,7 +176,6 @@ def ler_a_placa(
     raiz_dmi_id: str = RAIZ_DMI_ID_PADRAO,
     ler: Callable[[str], str] | None = None,
 ) -> dict[str, object]:
-    """Quem é esta placa — e serve para saber que o censo é DESTA máquina."""
     leitor = _ler_texto if ler is None else ler
     bruto = {
         campo: leitor(os.path.join(raiz_dmi_id, campo)).strip()
@@ -210,7 +197,6 @@ def ler_a_placa(
 
 
 def serve_para_esta_placa(censo: dict[str, object], placa: dict[str, object]) -> bool:
-    """**A CURA.** Este ``gabinete.json`` é DESTA máquina?"""
     gravada = censo.get("placa")
     if not isinstance(gravada, dict):
         return False
@@ -223,7 +209,6 @@ def serve_para_esta_placa(censo: dict[str, object], placa: dict[str, object]) ->
 
 
 def soquetes_de_raiz(entradas: Sequence[NoDeEntrada]) -> tuple[NoDeEntrada, ...]:
-    """Só os nós pendurados num hub-RAIZ — o chassi, sem o hub da mesa."""
     return tuple(entrada for entrada in entradas if _HUB_RAIZ.match(entrada.hub))
 
 
@@ -233,7 +218,6 @@ def ler_maxchild(
     listar: Callable[[str], list[str]] = os.listdir,
     ler: Callable[[str], str] | None = None,
 ) -> dict[str, int]:
-    """Quantos soquetes cada hub-raiz declara — a SEGUNDA régua da contagem."""
     leitor = _ler_texto if ler is None else ler
     try:
         nomes = sorted(listar(raiz_usb))
@@ -252,7 +236,6 @@ def ler_maxchild(
 def censo_do_kernel(
     entradas: Sequence[NoDeEntrada], maxchild: dict[str, int]
 ) -> dict[str, object]:
-    """As contagens que o kernel dá de graça, cada uma com o que significa."""
     raiz = soquetes_de_raiz(entradas)
     buracos = furos(raiz) if raiz else ()
     de_encaixe = sum(1 for buraco in buracos if buraco.tipo_de_encaixe == "hotplug")
@@ -270,7 +253,6 @@ def censo_do_kernel(
 def declarar_divergencia(
     *, firmware: int | None, soquetes: int | None, buracos: int | None
 ) -> dict[str, object]:
-    """As contagens lado a lado, e a pergunta pronta para a aba fazer."""
     vistos = [n for n in (soquetes, buracos) if n is not None]
     divergem = firmware is not None and bool(vistos) and firmware not in vistos
     return {
@@ -285,7 +267,6 @@ def declarar_divergencia(
 
 
 def _pergunta(*, firmware: int | None, buracos: int | None, divergem: bool) -> str:
-    """A frase que a aba mostra. **Provisória, e o dono da frase é o léxico.**"""
     if divergem and firmware is not None and buracos is not None:
         return (
             f"A BIOS desta placa diz {firmware} conectores USB, e no barramento "
@@ -312,7 +293,6 @@ def montar_censo(
     entradas_da_tabela_8: int | None = None,
     agora: str = "",
 ) -> dict[str, object]:
-    """O ``gabinete.json`` inteiro, e **cada fato com o seu selo**."""
     conectores = conectores_do_dmidecode(dmidecode)
     respondeu = bool(conectores)
     usb_externos = sum(1 for c in conectores if c.e_usb and c.externo)
@@ -355,7 +335,6 @@ def ler_o_gabinete(
     listar: Callable[[str], list[str]] = os.listdir,
     ler: Callable[[str], str] | None = None,
 ) -> dict[str, object]:
-    """O censo desta máquina — a única função aqui que toca o ``/sys``."""
     return montar_censo(
         dmidecode=dmidecode,
         entradas=listar_entradas(raiz_usb=raiz_usb, listar=listar, ler=ler),
@@ -366,17 +345,11 @@ def ler_o_gabinete(
 
 
 def caminho_padrao(*, home: str = "") -> str:
-    """``~/.local/state/hefesto-dualsense4unix/gabinete.json``."""
     raiz = home or os.path.expanduser("~")
     return os.path.join(raiz, ".local", "state", "hefesto-dualsense4unix", NOME_DO_ARQUIVO)
 
 
 def ler_do_disco(caminho: str = "") -> dict[str, object]:
-    """O ``gabinete.json`` que já está lá — ``{}`` quando não há ou não abre.
-
-    O arquivo gravado com os nomes de antes de 30/10/2026 se lê uma vez: sai com os nomes
-    novos e se regrava assim, e a leitura seguinte já não acha nome antigo.
-    """
     alvo = caminho or caminho_padrao()
     try:
         with open(alvo, encoding="utf-8") as arquivo:
@@ -396,7 +369,6 @@ def ler_do_disco(caminho: str = "") -> dict[str, object]:
 def preservar_o_que_o_usuario_disse(
     novo: dict[str, object], antigo: dict[str, object], placa: dict[str, object]
 ) -> dict[str, object]:
-    """**A CURA.** Reinstalar não pode apagar o que quem usa ensinou ao produto."""
     if not antigo:
         return novo
     if not serve_para_esta_placa(antigo, placa):
@@ -423,7 +395,6 @@ def _do_usuario(censo: dict[str, object]) -> object:
 
 
 def gravar(censo: dict[str, object], caminho: str = "") -> str:
-    """Grava o censo e devolve o caminho. Escrita ATÔMICA, por troca de nome."""
     alvo = caminho or caminho_padrao()
     os.makedirs(os.path.dirname(alvo), exist_ok=True)
     provisorio = f"{alvo}.novo"
@@ -435,7 +406,6 @@ def gravar(censo: dict[str, object], caminho: str = "") -> str:
 
 
 def resumo(censo: dict[str, object]) -> str:
-    """Uma linha para o install imprimir — o que ficou sabido, e o que não."""
     firmware = censo.get("firmware")
     contagens = censo.get("contagens")
     if not isinstance(firmware, dict) or not isinstance(contagens, dict):
@@ -455,7 +425,6 @@ FONTES_DA_CONTAGEM = ("firmware", "kernel_buracos", CONTAGEM_DO_USUARIO)
 
 
 def contagens_declaradas(censo: dict[str, object]) -> dict[str, int]:
-    """``{fonte: número}`` — só as fontes que RESPONDERAM."""
     contagens = censo.get("contagens")
     if not isinstance(contagens, dict):
         return {}
@@ -463,22 +432,11 @@ def contagens_declaradas(censo: dict[str, object]) -> dict[str, int]:
     return {fonte: n for fonte, n in achadas.items() if n is not None}
 
 
-def pergunta_pendente(censo: dict[str, object]) -> str:
-    """A pergunta que a aba tem de fazer — ``""`` quando já houve resposta."""
-    contagens = censo.get("contagens")
-    if not isinstance(contagens, dict) or not contagens.get(PERGUNTA_PENDENTE):
-        return ""
-    pergunta = contagens.get("pergunta")
-    return pergunta if isinstance(pergunta, str) else ""
-
-
 def _fato(valor: object, selo: str) -> dict[str, object]:
-    """Todo número deste arquivo é um par ``{valor, de_onde_sei}``, sem exceção."""
     return {"valor": valor, "de_onde_sei": selo}
 
 
 def _talvez(valor: object, selo: str) -> dict[str, object]:
-    """Um fato que pode não existir — e a AUSÊNCIA troca o selo, não só o valor."""
     return _fato(valor, selo if valor is not None else NAO_RESPONDEU)
 
 
@@ -487,13 +445,11 @@ def _valor(fato: object) -> object:
 
 
 def _numero(fato: object) -> int | None:
-    """O ``valor`` de um fato quando ele é contagem — ``None`` em todo o resto."""
     valor = _valor(fato)
     return valor if isinstance(valor, int) and not isinstance(valor, bool) else None
 
 
 def _ou_nada(texto: str) -> str | None:
-    """Gabarito de fabricante vira ``None`` — ``Default string`` não é o modelo."""
     return None if _lixo(texto) else texto
 
 

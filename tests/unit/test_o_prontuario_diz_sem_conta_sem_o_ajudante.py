@@ -1,14 +1,3 @@
-"""O prontuário diz «sem conta» quando o jogo GDK recebe a peça e o ajudante de login falta.
-
-A peça GDK (`assets/gdk-runtime/xgameruntime.c`) não fabrica token do Xbox Live: o login é do
-ajudante que a pessoa instalou, e a peça o procura em `~/.local/share/dungeons2-compat/xauth.py`.
-Sem ele o jogo abre e joga local, sem conta, amigos nem online. O dono do caminho é o fonte C
-(compilado e pinado); o Python o segue, e uma régua lê o C.
-
-Estar sem conta é AVISO, não impedimento (decisão por delegação, 17/10/2026, a validar pelo
-usuário): o estorvo traz a natureza no `_ESTORVOS`, o veredito só vira `IMPEDIDO` com estorvo
-que impede, e o aviso fica ao lado.
-"""
 from __future__ import annotations
 
 import dataclasses
@@ -28,7 +17,6 @@ _PECA_DE_MENTIRA = b"MZ a peca de mentira do teste"
 
 
 def _jogo(biblioteca: Path, appid: str, *, sinal: str | None = "MicrosoftGame.config") -> Path:
-    """Um jogo de mentira no `steamapps` da biblioteca, com o sinal da família GDK."""
     apps = biblioteca / "steamapps"
     raiz = apps / "common" / f"Jogo{appid}"
     exe_dir = raiz / "Binaries" / "Win64"
@@ -46,7 +34,6 @@ def _jogo(biblioteca: Path, appid: str, *, sinal: str | None = "MicrosoftGame.co
 
 @pytest.fixture
 def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Um HOME de mentira com a biblioteca Steam, a peça no sha do pino e SEM o ajudante."""
     lar = tmp_path / "casa"
     (lar / ".local" / "share" / "Steam" / "steamapps").mkdir(parents=True)
     assert not str(lar).startswith("/home/"), "o lar de mentira caiu numa casa de verdade"
@@ -76,7 +63,6 @@ def _chaves(ficha: pdj.Prontuario) -> list[str]:
 
 
 def _com_o_wrapper(ficha: pdj.Prontuario) -> pdj.Prontuario:
-    """O mesmo jogo, com o `hefesto-launch` na linha: o único estorvo que sobra é o do teste."""
     return dataclasses.replace(ficha, linha=f"{pdj.WRAPPER_PREFIX} %command%")
 
 
@@ -88,7 +74,6 @@ def _por_o_ajudante(casa: Path) -> Path:
 
 
 def test_o_jogo_gdk_com_a_peca_e_sem_o_ajudante_ganha_o_estorvo_sem_conta(casa: Path) -> None:
-    """Prova da D-1710-O-JOGO-GDK-SEM-O-AJUDANTE-AVISA-QUE-ABRE-SEM-CONTA."""
     _jogo(_biblioteca(casa), "800001")
     ficha = _ficha("800001")
     assert pdj.SEM_CONTA in _chaves(ficha)
@@ -149,7 +134,6 @@ def test_a_varredura_rapida_nao_examina_e_nao_diz(casa: Path) -> None:
 
 
 def test_sem_conta_e_aviso_e_o_jogo_que_abre_nao_e_impedido(casa: Path) -> None:
-    """Prova da D-1810-ESTAR-SEM-CONTA-E-AVISO-E-NAO-IMPEDIMENTO."""
     _jogo(_biblioteca(casa), "800009")
     ficha = _com_o_wrapper(_ficha("800009"))
     assert _chaves(ficha) == [pdj.SEM_CONTA]
@@ -177,7 +161,6 @@ def test_o_aviso_aparece_na_tabela_ao_lado_do_jogo_que_nao_e_impedido(casa: Path
 
 
 def test_o_que_impede_continua_impedindo_e_o_aviso_vai_junto(casa: Path) -> None:
-    """Sem o wrapper o jogo é `IMPEDIDO` por ELE; o aviso não o cura nem o agrava."""
     _jogo(_biblioteca(casa), "800012")
     ficha = _ficha("800012")
     assert ficha.veredito == pdj.IMPEDIDO
@@ -197,7 +180,6 @@ def test_a_peca_faltando_continua_impedindo(casa: Path) -> None:
 def test_a_cura_nao_conta_o_aviso_como_reparo_manual(
     casa: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O que o produto cura sozinho e o que sobrou à mão só falam de impedimento."""
     _jogo(_biblioteca(casa), "800014")
     ficha = _ficha("800014")
     monkeypatch.setitem(pdj._CURAS, pdj.SEM_WRAPPER, lambda _home, *, dry_run: ("ok", ["800014"]))
@@ -213,7 +195,6 @@ def test_todo_estorvo_tem_a_natureza_e_so_o_sem_conta_nao_impede() -> None:
 
 
 def _formatos_do_c() -> dict[str, str]:
-    """Os formatos de `snprintf` e os `getenv` que `compat_paths` usa para achar o ajudante."""
     c = _FONTE_C.read_text(encoding="utf-8")
     inicio = c.index("static void compat_paths(void)")
     corpo = c[inicio : c.index("\n}\n", inicio)]

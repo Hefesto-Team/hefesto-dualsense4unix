@@ -1,13 +1,3 @@
-"""A queda de um gadget não segura a trava da entrada (A-QUEDA-DE-UM-GADGET-...-ENTRADA-01).
-
-O pad cujo gadget caiu (ou não enumerou) desce ao uhid no ``pump_ff``, que o repasse chama com a
-trava da entrada na mão; a descida esperava o fio do gadget sair (``join`` de até 1,5 s). Aqui o
-fio do P2 leva 300 ms para sair: o repasse do P3, pelo fio da entrada, não pode esperar por ele.
-
-MORDIDAS: a descida sem esperar o fio acordado sair (o ``join`` de volta debaixo da trava); o
-report do pad que caiu de volta à fila do gadget velho; o ``ms`` tirado do aviso.
-"""
-
 from __future__ import annotations
 
 import os
@@ -20,12 +10,12 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.daemon.subsystems.gamepad import trava_da_entrada
-from tests.unit.test_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import (
+from tests.unit.apoio_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import (
     _ate_a_queda,
     _fechar,
     _mesa,
 )
-from tests.unit.test_o_pad_que_nasce_pede_o_gadget_fora_do_tique import (
+from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import (
     QUEDAS,
     _guardar_o_lado_do_jogo,
 )
@@ -36,8 +26,6 @@ JOGADORES = (1, 2, 3, 4)
 
 
 class _Diario:
-    """O logger da mesa, que também guarda os campos de cada linha."""
-
     def __init__(self, real: Any) -> None:
         self.real = real
         self.linhas: list[tuple[str, dict[str, Any]]] = []
@@ -75,7 +63,6 @@ def _o_fio_do_p2_sai_devagar(m: Any, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _repasse(m: Any, pads: list[Any], trava: Any) -> float:
-    """O tique do repasse: o report e o ``pump_ff`` de cada pad, com a trava da entrada."""
     m.relogio[0] += 0.1
     antes = time.perf_counter()
     with trava:

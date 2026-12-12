@@ -1,78 +1,4 @@
 #!/usr/bin/env python3
-"""microfone_no_cabo.py — o microfone do cabo capta? E a companhia custa? (E-5 e E-6)
-
-AS DUAS PERGUNTAS, E POR QUE MORAM NO MESMO INSTRUMENTO
---------------------------------------------------------
-**E-5:** *o microfone do controle NO CABO capta de verdade?* A célula
-`audio.microfone@dualsense`, coluna `cabo_de_onde_sei`, está em
-`inferido-do-codigo`, e a evidência de hoje é **o arquivo do WirePlumber** — o
-que é medir a configuração, não o aparelho. O braço do rádio já é `medido` de
-verdade desde 25/07 (protocolo byte a byte, Opus decodificado).
-
-**E-6:** *quando o controlador USB é carregado pelos controles do cabo, a
-entrada dos do rádio cai?* Nesta máquina os dois DualSense do cabo e o
-adaptador de Bluetooth dividem o **mesmo controlador xHCI** (`0000:0c:00.3`),
-que é a pré-condição física da suspeita de 10/08 — *"um controle NO CABO matava
-a saída do controle NO BT"*.
-
-E-6 está aqui porque **a carga do E-6 É a medição do E-5**: capturar o
-microfone USB é tráfego isócrono no controlador compartilhado, e é a única
-carga que este ensaio pode gerar sem escrever um byte no aparelho. A versão
-óbvia — martelar com rumble — escreveria, e escrita está fora desta janela.
-
-O DESENHO DO E-6 É DOSE-RESPOSTA, E É POR ISSO QUE ELE VALE
--------------------------------------------------------------
-Três patamares de carga (0, 1 e 2 microfones capturando), medindo o MESMO
-aparelho consigo mesmo. É o `D2` do método, e é o único desenho do plano da
-mesa 2+2 **imune ao confundimento braço/unidade** da Lei 4: não se compara
-controle com controle, compara-se um controle com ele mesmo sob três cargas.
-
-A escada é percorrida **para cima e para baixo, em rodadas** (0-1-2 numa
-rodada, 2-1-0 na seguinte). Sem isso, uma queda que fosse só deriva de tempo —
-um controle esquentando, o rádio ficando mais cheio, qualquer coisa que anda
-para um lado só — sairia com cara de dose-resposta. A ordem alternada faz a
-deriva se cancelar e a dose, se existir, sobreviver.
-
-A RÉGUA DO E-5, E O NEGATIVO QUE QUASE ENGANOU
------------------------------------------------
-A régua é de máquina, não de ouvido: **zeros exatos em todas as amostras = não
-captou; qualquer piso de ruído = captou.**
-
-O negativo dessa régua tinha de ser uma fonte que se sabe muda. A primeira
-tentativa foi o dispositivo `null` do ALSA — e ele devolveu **1880 amostras
-diferentes de zero, com pico 31868** em um segundo. O `null` do ALSA não zera o
-buffer: ele entrega memória não inicializada. Usá-lo de negativo teria
-"provado" que uma fonte muda produz piso de ruído, e com isso qualquer lixo
-teria virado captação.
-
-O negativo que este instrumento usa é o **monitor de um sink SUSPENSO que não é
-DualSense**, gravado pelo MESMO `arecord` e analisado pelo MESMO código —
-`arecord -D pulse` com `PULSE_SOURCE` apontado para ele. Medido: zeros exatos,
-pico 0. Só depois disso "piso de ruído" é medida, e não adjetivo.
-
-Sink de DualSense fica de fora do negativo de propósito: monitorar o sink dele
-acorda a saída do controle, e acordar a saída é mexer no aparelho.
-
-A PORTA, DECLARADA — e são DUAS, porque são duas camadas
----------------------------------------------------------
-- **E-5** mede por **ALSA** (`arecord`, `alsa-lib`), sem tocar em hidraw.
-- **E-6** mede a taxa de entrada por **hidraw pelo broker**
-  (`comum.abrir_no_hidraw`): com o co-op ligado os físicos estão `0600` e um
-  `open()` direto ali mede `EACCES`, não o aparelho.
-
-O QUE ELE NUNCA FAZ
---------------------
-**Não escreve no aparelho.** Capturar microfone é leitura; o alto-falante não é
-tocado, nem a cor, nem o rumble, nem nenhum gatilho. Nenhum `SET_FEATURE`.
-
-PRECISA DO DAEMON PARADO? **Não**, e não pode pedir: parar o daemon derruba os
-quatro vpads e o co-op.
-
-USO
-    microfone_no_cabo.py                         # só o E-5
-    microfone_no_cabo.py --dose-resposta         # E-5 e depois o E-6
-    microfone_no_cabo.py --dose-resposta --rodadas 3 --janela 12 --csv /tmp/mic.csv
-"""
 
 from __future__ import annotations
 
@@ -124,8 +50,6 @@ _ASSENTAR_S = 2.0
 
 @dataclass
 class Placa:
-    """Uma placa ALSA de DualSense, já amarrada ao controle que a expõe."""
-
     numero: str
     identificador: str
     usb: str
@@ -139,8 +63,6 @@ class Placa:
 
 @dataclass
 class Captura:
-    """O que N segundos de microfone produziram — em números, não em adjetivos."""
-
     rotulo: str
     dispositivo: str
     amostras: int = 0
@@ -166,8 +88,6 @@ class Captura:
 
 @dataclass
 class Janela:
-    """Uma janela de contagem de reports, num patamar de carga."""
-
     patamar: int
     rodada: int
     quando: str
@@ -181,13 +101,6 @@ class Janela:
 
 
 def _canais_de_captura(numero: str) -> int:
-    """Quantos canais a interface de CAPTURA da placa declara, lido do `/proc`.
-
-    Não é detalhe: `arecord -c 1` na placa do DualSense falha com *"Contagem de
-    canais não disponível"*, porque a captura dele é estéreo. Um instrumento
-    que chutasse 1 canal reportaria "não gravou" e a próxima pessoa iria
-    procurar defeito no aparelho.
-    """
     texto = ler_texto(f"/proc/asound/card{numero}/stream0")
     dentro = False
     for linha in texto.splitlines():
@@ -205,7 +118,6 @@ def _canais_de_captura(numero: str) -> int:
 
 
 def placas_de_dualsense(alvos: list[Aparelho]) -> list[Placa]:
-    """As placas ALSA de DualSense, cada uma amarrada ao seu controle."""
     achadas: list[Placa] = []
     base = "/proc/asound"
     if not os.path.isdir(base):
@@ -233,7 +145,6 @@ def placas_de_dualsense(alvos: list[Aparelho]) -> list[Placa]:
 
 
 def _analisar_wav(caminho: str, captura: Captura) -> None:
-    """Abre o WAV e enche a `Captura` — a régua inteira mora aqui, e é só esta."""
     try:
         with wave.open(caminho, "rb") as arquivo:
             if arquivo.getsampwidth() != 2:
@@ -256,7 +167,6 @@ def _analisar_wav(caminho: str, captura: Captura) -> None:
 def gravar(
     dispositivo: str, segundos: float, canais: int, rotulo: str, *, fonte_pulse: str = ""
 ) -> Captura:
-    """Grava `segundos` de `dispositivo` com `arecord` e devolve os números."""
     captura = Captura(rotulo=rotulo, dispositivo=dispositivo)
     if not shutil.which("arecord"):
         captura.erro = "arecord não encontrado"
@@ -302,12 +212,6 @@ def gravar(
 
 
 def _sink_suspenso_sem_dualsense() -> str:
-    """O monitor de um sink SUSPENSO que não é DualSense — o negativo da régua.
-
-    Suspenso quer dizer que ninguém está tocando nada nele, e o monitor de um
-    sink parado entrega zeros exatos. DualSense fica de fora: monitorar o sink
-    dele acorda a saída do controle, e acordar a saída é mexer no aparelho.
-    """
     if not shutil.which("pactl"):
         return ""
     try:
@@ -332,7 +236,6 @@ def _sink_suspenso_sem_dualsense() -> str:
 
 
 def estado_do_microfone(aparelho: Aparelho) -> str:
-    """`status[1]` do report de entrada, cru — para desambiguar um silêncio."""
     perfil = PERFIL_DO_TRANSPORTE.get(aparelho.transporte)
     if perfil is None:
         return "transporte desconhecido"
@@ -362,7 +265,6 @@ def estado_do_microfone(aparelho: Aparelho) -> str:
 
 
 def _abrir_fisicos(alvos: list[Aparelho]) -> tuple[dict[int, Aparelho], list[NoAberto], list[str]]:
-    """Abre os quatro físicos pelo broker, uma vez para a fase inteira."""
     abertos: dict[int, Aparelho] = {}
     nos: list[NoAberto] = []
     falhas: list[str] = []
@@ -379,7 +281,6 @@ def _abrir_fisicos(alvos: list[Aparelho]) -> tuple[dict[int, Aparelho], list[NoA
 
 
 def _drenar(fds: list[int]) -> None:
-    """Esvazia a fila de cada fd antes de contar."""
     for fd in fds:
         while True:
             try:
@@ -394,7 +295,6 @@ def _drenar(fds: list[int]) -> None:
 def _contar_janela(
     abertos: dict[int, Aparelho], seletor: selectors.BaseSelector, janela: Janela, segundos: float
 ) -> None:
-    """Conta reports VÁLIDOS de cada nó por `segundos`, todos na mesma janela."""
     _drenar(list(abertos))
     inicio = time.monotonic()
     fim = inicio + segundos
@@ -419,7 +319,6 @@ def _contar_janela(
 
 
 def _carga(placas: list[Placa], quantas: int, duracao: float) -> list[subprocess.Popen[bytes]]:
-    """Sobe `quantas` capturas de microfone — a carga isócrona no controlador."""
     processos: list[subprocess.Popen[bytes]] = []
     for placa in placas[:quantas]:
         processos.append(
@@ -457,7 +356,6 @@ def _derrubar(processos: list[subprocess.Popen[bytes]]) -> None:
 def dose_resposta(
     alvos: list[Aparelho], placas: list[Placa], janela_s: float, rodadas: int
 ) -> tuple[list[Janela], list[str]]:
-    """A escada de três patamares, subindo e descendo, por `rodadas` vezes."""
     abertos, nos, falhas = _abrir_fisicos(alvos)
     janelas: list[Janela] = []
     if not abertos:
@@ -495,7 +393,6 @@ def dose_resposta(
 def _resumo_por_patamar(
     janelas: list[Janela], aparelho: Aparelho
 ) -> dict[int, tuple[float, float, float]]:
-    """Por patamar: (média, mínimo, máximo) das taxas daquele aparelho."""
     por_patamar: dict[int, list[float]] = {}
     for janela in janelas:
         por_patamar.setdefault(janela.patamar, []).append(janela.hz(aparelho.hidraw))
@@ -505,7 +402,6 @@ def _resumo_por_patamar(
 
 
 def _veredito_da_dose(resumo_do_aparelho: dict[int, tuple[float, float, float]]) -> str:
-    """A conclusão de UM aparelho — conservadora de propósito."""
     if len(resumo_do_aparelho) < 3:
         return "patamares de menos"
     medias = [resumo_do_aparelho[p][0] for p in (0, 1, 2)]

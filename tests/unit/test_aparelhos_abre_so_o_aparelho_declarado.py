@@ -1,14 +1,3 @@
-"""A permissão ``aparelhos`` abre só o aparelho declarado.
-
-Sprint APARELHOS-ABRE-SO-O-APARELHO-DECLARADO-01.
-
-O manifesto declara a classe (``hidraw``, ``tty``, ``usb``) e o VID:PID; a caixa fica com o ``/dev``
-mínimo do ``bwrap`` e recebe só os nós que casam. O ``uinput``, o ``uhid`` e o ``input/`` nunca
-entram, nem o controle e o teclado. O aparelho que entra depois da abertura reabre a caixa.
-
-O declarado ``pela_porta`` (o adaptador 1a86:e429, que volta do ``RESET;`` com outro hidraw) nunca
-entra na caixa nem a reabre: a extensão pede o nó à porta (``aparelho.abrir``) e recebe o fd.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -33,10 +22,9 @@ from hefesto_dualsense4unix.mods.porta import (
     Porta,
 )
 from tests.conftest import exigir_caixa_do_bwrap
-from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import curto
+from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import curto  # noqa: F401
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
-__all__ = ["curto"]
 
 _ADAPTADOR = {"classe": "hidraw", "vid": "1a86", "pid": "e429", "nome": "o adaptador USB"}
 _DA_FABRICANTE = bytes.fromhex("06a0ff0901a101090115002 6ff00750895408102c0".replace(" ", ""))
@@ -48,9 +36,9 @@ def _aceitos(manifesto: Manifesto) -> list[str]:
 
 def _manifesto(permissoes: list[str], aparelhos: list[dict[str, Any]] | None = None) -> Manifesto:
     bruto: dict[str, Any] = {
-        "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",  # (noqa-acento)
+        "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "m.py"]},
-        "permissoes": permissoes,  # (noqa-acento)
+        "permissoes": permissoes,
     }
     if aparelhos is not None:
         bruto["aparelhos"] = aparelhos
@@ -70,7 +58,6 @@ def _caixa(base: Path, manifesto: Manifesto, comando: list[str],
 
 
 def _sys_de_mentira(raiz: Path) -> Path:
-    """Um ``/sys`` com o adaptador (hidraw e tty), o controle, o teclado e um USB cru."""
     sys_ = raiz / "sys"
 
     def usb(nome: str, vid: str, pid: str, bus: int, dev: int) -> Path:
@@ -246,11 +233,6 @@ _ZERO = os.stat("/dev/zero").st_rdev
 
 
 def _no_de_mentira(sys_: Path, no: str, hid_id: str, numero_de: str | None = None) -> None:
-    """Um hidraw ``no`` no ``/sys``, com o número do ``/dev/<numero_de>`` (padrão: o próprio).
-
-    Os nós são os de caractere que todo sistema tem (``null``, ``zero``, ``full``): a porta abre
-    o ``/dev`` de verdade, sem seguir link, e nenhum hidraw de verdade se abre.
-    """
     dispositivo = sys_ / "devices/hid" / no
     dispositivo.mkdir(parents=True, exist_ok=True)
     (dispositivo / "uevent").write_text(f"DRIVER=hid-generic\nHID_ID={hid_id}\n")
@@ -265,7 +247,6 @@ def _no_de_mentira(sys_: Path, no: str, hid_id: str, numero_de: str | None = Non
 
 
 def _renascer(sys_: Path, de: str, para: str) -> None:
-    """O ``RESET;``: o hidraw ``de`` some e o mesmo adaptador volta como ``para``."""
     shutil.rmtree(sys_ / "class/hidraw" / de)
     _no_de_mentira(sys_, para, _E429)
 
@@ -539,7 +520,6 @@ print("escreveu", os.write(fds[0], b"DeviceType;\\r\\n") if fds else None)
 
 
 def test_com_o_bwrap_real_o_no_que_renasce_chega_pela_porta(curto: Path) -> None:
-    """D-1511-O-APARELHO-QUE-RENASCE-VEM-PELA-PORTA."""
     exigir_caixa_do_bwrap()
     sys_ = _sys_de_mentira(curto)
     _no_de_mentira(sys_, "null", _E429)

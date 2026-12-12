@@ -15,7 +15,6 @@ _COM_COLORWAY = re.compile(r"<[a-zA-Z][^>]*\bdata-colorway\s*=[^>]*>")
 
 
 def _mapa_das_cores() -> list[dict[str, str]]:
-    """As 233 linhas de `docs/data/cores-do-dualsense.csv`: 28 modelos, 10 zonas."""
     linhas = [ln for ln in (onde.RAIZ / "docs/data/cores-do-dualsense.csv")
               .read_text(encoding="utf-8").splitlines()
               if ln.strip() and not ln.lstrip().startswith("#")]
@@ -23,7 +22,6 @@ def _mapa_das_cores() -> list[dict[str, str]]:
 
 
 def identidade_congelada(doc: str) -> list[str]:
-    """As cores de APARELHO cravadas nesta página, uma frase por achado."""
     mapa = _mapa_das_cores()
     nomes = sorted({(ln.get("nome") or "").strip() for ln in mapa} - {""})
     apelidos = sorted({(ln.get("id") or "").strip() for ln in mapa} - {""})
@@ -113,14 +111,12 @@ _MARCA = FIM_DA_ABA
 
 
 def _sem_os_tres(fila: str) -> bool:
-    """Os três botões à vista, e cada aceso com o seu gesto (o apagado não leva nenhum)."""
     botoes = re.findall(r'<(?:a|button|span) class="btn mini( apagado)?"([^>]*)>', fila)
     return len(botoes) != len(exp.BOTOES) or any(
         not apagado and 'data-gesto="' not in resto for apagado, resto in botoes)
 
 
 def _confere_a_forma() -> None:
-    """Trava de geração: o que a régua do mockup também afirma, dita antes de gravar."""
     if (len(exp.LANCADORES) != 6 or sum(1 for f in exp.LANCADORES if f.virou) != 1
             or sum(1 for f in exp.LANCADORES if f.avulsa) != 1):
         raise SystemExit(f"ERRO: {len(exp.LANCADORES)} lançadores, e o desenho tem seis, "
@@ -144,7 +140,6 @@ _DO_MENU = {e.chave: e for e in exp.EXTENSOES}
 
 
 def _menu_do_mais(html, classe):
-    """O menu do ⋮ de cada extensão, já desenhado (o produto o monta ao clique): `classe` o põe."""
     novo, quantas = _O_MAIS.subn(
         lambda m: (f'{m.group(1)}\n            <div class="ext-menu {classe}" '
                    f'data-menu="{m.group(2)}">'

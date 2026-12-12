@@ -1,19 +1,3 @@
-"""A Navegação Interna na janela: dos toques de cada controle aos atos da tela.
-
-A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01, com o desenho
-de 03/10/2026: com a Interna ligada e a janela na frente, cada controle anda as
-abas com R1 e L1, anda a SUA seleção com o direcional, o analógico esquerdo ou o
-touchpad, aciona com X, sai com O e guarda o perfil de todos com Start.
-
-Este módulo é puro: recebe os contadores que o daemon devolve no
-``navegacao.foco`` (``toques``), o ``inputs`` de cada controle e o leiaute que a
-página mede, e devolve atos e operações. Quem os executa é o ``hefesto_vivo``;
-quem os mede é a régua, sem WebKit.
-
-OS TOQUES SÃO CONTADORES QUE SÓ SOBEM. Aqui se aplica a diferença com o que se
-leu antes: um R1 curto entre dois tiques anda uma aba, o que o nível do botão
-(``inputs.buttons``) perderia.
-"""
 from __future__ import annotations
 
 import math
@@ -42,8 +26,6 @@ PRAZO_DO_DONO_S = 3.0
 
 @dataclass(frozen=True)
 class Ato:
-    """Um ato da janela: ``ir``, ``salvar``, ``fechar`` ou um da seleção."""
-
     tipo: str
     pagina: str = ""
     uniq: str = ""
@@ -53,8 +35,6 @@ class Ato:
 
 @dataclass(frozen=True)
 class Caixa:
-    """Um elemento que se seleciona, como a página o mediu."""
-
     endereco: str
     x: float
     y: float
@@ -93,18 +73,11 @@ class Caixa:
 
 
 def abas_da_volta(paginas: Iterable[str]) -> tuple[str, ...]:
-    """As abas por controle, na ordem da barra (o prefixo de dois dígitos)."""
     return tuple(sorted(p for p in paginas if p[:2] in PREFIXOS_DA_VOLTA))
 
 
 def aba_seguinte(pagina: str, passo: int, abas: Sequence[str],
                  dez: Sequence[str]) -> str | None:
-    """A aba depois de um R1 (``passo=1``) ou de um L1 (``passo=-1``).
-
-    Dentro das cinco, dá a volta. De uma das outras abas, o R1 entra pela
-    primeira e o L1 pela última. Fora das dez (o mapa, as portas, a
-    calibração) não anda: a porta dali é o «Voltar».
-    """
     if not abas or pagina not in dez:
         return None
     if pagina in abas:
@@ -113,12 +86,6 @@ def aba_seguinte(pagina: str, passo: int, abas: Sequence[str],
 
 
 def vizinho(caixas: Sequence[Caixa], atual: int | None, direcao: str) -> int | None:
-    """O índice da caixa mais perto de ``atual`` naquela direção, pela geometria.
-
-    Entra quem está do lado pedido; vence o menor passo no eixo somado ao dobro do desvio de borda
-    a borda no outro (a caixa da frente nunca é pulada) e, no empate, a mais alinhada. Sem
-    seleção, a primeira que aparece. A caixa que a lista escondeu só se alcança da mesma lista.
-    """
     if not caixas:
         return None
     if atual is None or not 0 <= atual < len(caixas):
@@ -149,7 +116,6 @@ def vizinho(caixas: Sequence[Caixa], atual: int | None, direcao: str) -> int | N
 
 
 def sob_o_dedo(caixas: Sequence[Caixa], px: float, py: float) -> int | None:
-    """A caixa que se vê sob o ponto; sem nenhuma, a que se vê de centro mais perto."""
     vistas = [i for i, c in enumerate(caixas) if c.aparece]
     if not vistas:
         return None
@@ -160,7 +126,6 @@ def sob_o_dedo(caixas: Sequence[Caixa], px: float, py: float) -> int | None:
 
 
 def ponto_do_dedo(inputs: Mapping[str, Any] | None) -> tuple[float, float] | None:
-    """O dedo no touchpad, de 0 a 1 em cada eixo, ou ``None`` sem toque."""
     toque = (inputs or {}).get("touchpad")
     if not isinstance(toque, Mapping) or not toque.get("touching"):
         return None
@@ -174,7 +139,6 @@ def ponto_do_dedo(inputs: Mapping[str, Any] | None) -> tuple[float, float] | Non
 
 
 def direcao_do_analogico(inputs: Mapping[str, Any] | None) -> str:
-    """Para onde o analógico esquerdo aponta além do limiar, ou vazio."""
     inputs = inputs or {}
     lx, ly = inputs.get("lx"), inputs.get("ly")
     dx = 0 if lx is None else int(lx) - CENTRO_DO_ANALOGICO
@@ -194,8 +158,6 @@ class _Analogico:
 
 @dataclass
 class Navegador:
-    """Os toques de cada controle viram atos, uma vez cada."""
-
     relogio: Callable[[], float] = time.monotonic
     _vistos: dict[str, dict[str, int]] = field(default_factory=dict)
     _analogicos: dict[str, _Analogico] = field(default_factory=dict)
@@ -228,7 +190,6 @@ class Navegador:
         inputs: Mapping[str, Mapping[str, Any]] | None = None,
         sem_selecao: Iterable[str] = (),
     ) -> list[Ato]:
-        """Os atos deste tique. A janela inativa só ressincroniza a base."""
         novos = self._diferenca(toques)
         if not ativa:
             self._analogicos.clear()
@@ -272,8 +233,6 @@ class Navegador:
 
     def _o_dono(self, uniqs: Sequence[str], novos: Mapping[str, Mapping[str, int]],
                 inputs: Mapping[str, Mapping[str, Any]], fora: set[str], agora: float) -> str:
-        """Quem navega neste tique, ou vazio: o dono segue até ficar ``PRAZO_DO_DONO_S`` parado
-        (ou sair), e só então o primeiro que mexer assume. O toque de quem não é dono se perde."""
 
         def mexeu(uniq: str) -> bool:
             if any(n > 0 for k, n in novos.get(uniq, {}).items() if k != "start"):
@@ -314,16 +273,6 @@ class _Selecao:
 
 @dataclass
 class Selecoes:
-    """A seleção de cada controle, pelo ``uniq``, e o que cada ato pede à página.
-
-    As operações são dicionários que a página executa: ``clicar`` (com o assento de quem
-    apertou), ``escolha`` e ``trilho`` (um passo) e ``fechar``. Na lista de GESTO
-    (:data:`LISTA_DE_GESTO`, primeira opção ``value=""``) o passo só ``marcar``, o X
-    ``entregar`` o ``change`` (só se a marcada não é a de antes) e sair sem o X (o O, ou o dedo
-    em outra caixa) ``desmarcar``. Na :data:`ORDEM`: o X ``pegar``, a seta ``mover``, o X
-    ``soltar`` e sair ``devolver``. Na :data:`UMA_DE`, o X marca e a seta marca a vizinha.
-    """
-
     _de: dict[str, _Selecao] = field(default_factory=dict)
     _andou: str = ""
 
@@ -332,7 +281,6 @@ class Selecoes:
         return sel.endereco if sel is not None else ""
 
     def alguma(self) -> bool:
-        """Algum controle tem seleção (e a moldura dele se redesenha)."""
         return any(sel.endereco for sel in self._de.values())
 
     def dentro(self, uniq: str) -> bool:
@@ -340,12 +288,6 @@ class Selecoes:
         return bool(sel and sel.dentro)
 
     def esquecer_quem_saiu(self, presentes: Iterable[str]) -> list[dict[str, Any]]:
-        """Controle que sai perde a seleção; o que volta começa no primeiro.
-
-        Devolve as operações que desfazem o que ele segurava, como o O: o item de uma
-        :data:`ORDEM` pego volta ao lugar (``devolver``) e a lista de gesto marcada volta ao que
-        mostrava (``desmarcar``).
-        """
         ficam = set(presentes)
         ops: list[dict[str, Any]] = []
         for uniq in list(self._de):
@@ -365,7 +307,6 @@ class Selecoes:
         pref_de: Mapping[str, str],
         popup: bool,
     ) -> list[dict[str, Any]]:
-        """Aplica os atos da seleção e devolve as operações para a página."""
         ops: list[dict[str, Any]] = []
         for ato in atos:
             if ato.tipo not in ("passo", "dedo", "x", "o"):
@@ -444,7 +385,6 @@ class Selecoes:
 
     def molduras(self, pref_de: Mapping[str, str],
                  cor_de: Mapping[str, str]) -> list[dict[str, Any]]:
-        """A moldura de cada seleção, na cor do plástico; a de quem andou leva ``rolar``."""
         andou, self._andou = self._andou, ""
         return [
             {"endereco": sel.endereco, "pref": pref_de.get(uniq, ""),
@@ -455,12 +395,6 @@ class Selecoes:
 
 
 def caixas_do_leiaute(leiaute: Mapping[str, Any], pref: str) -> list[Caixa]:
-    """As caixas que o controle de assento ``pref`` seleciona.
-
-    O desenho de 03/10: cada um ajusta o seu. Entram o que mora no bloco
-    dele e o que não mora no bloco de controle nenhum; o do vizinho, não.
-    O ponto do dedo vem de 0 a 1, e a caixa em pixels: quem chama converte.
-    """
     caixas: list[Caixa] = []
     for c in leiaute.get("caixas") or []:
         if not isinstance(c, Mapping):
@@ -481,7 +415,6 @@ def caixas_do_leiaute(leiaute: Mapping[str, Any], pref: str) -> list[Caixa]:
 
 
 def no_espaco_da_pagina(atos: Sequence[Ato], leiaute: Mapping[str, Any]) -> list[Ato]:
-    """O ponto do dedo (0 a 1) passa aos pixels da página medida."""
     largura = float(leiaute.get("largura") or 0)
     altura = float(leiaute.get("altura") or 0)
     fora: list[Ato] = []

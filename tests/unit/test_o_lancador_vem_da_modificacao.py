@@ -1,13 +1,3 @@
-"""O lançador que vem da modificação: O-LANCADOR-DO-KYTYPS5-VEM-DA-MODIFICACAO-01.
-
-A modificação ligada que declara o bloco ``lancador`` no ``hefesto-mod.json``
-vira cartão pelo MESMO procurador dos de fábrica e do que a pessoa declara; o
-leitor da biblioteca do usuário roda como processo, com prazo, e nunca derruba o
-censo; e o perfil de um jogo do usuário casa pelo ID no título.
-
-Tudo em ``tmp_path``: o registro, o manifesto e o leitor são de mentira, e o
-emulador é um script vazio no ``PATH`` desviado.
-"""
 from __future__ import annotations
 
 import importlib
@@ -64,17 +54,16 @@ def _bloco(**extra: object) -> dict[str, object]:
 def _plantar(tmp_path: Path, *, mod_id: str = "kytyps5", ligada: bool = True,
              aceitas: tuple[str, ...] = ("lancador",), bloco: object = None,
              leitor: str = _LEITOR_BOM) -> Lugares:
-    """Uma modificação instalada no lar de mentira, e o registro da modificação."""
-    lg = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
+    lg = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
                  registro=tmp_path / "config" / "mods.json",
                  estado=tmp_path / "run" / "mods-estado.json")
     pasta = lg.codigo / mod_id
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "ler.py").write_text(leitor, encoding="utf-8")
     manifesto = {
-        "id": mod_id, "nome": "KytyPS5", "versao": "0.1", "api": ">=1,<3",  # (noqa-acento)
+        "id": mod_id, "nome": "KytyPS5", "versao": "0.1", "api": ">=1,<3",
         "licenca": "GPL-2.0-only", "tipos": ["lancador"],
-        "permissoes": ["lancador"],  # (noqa-acento)
+        "permissoes": ["lancador"],
         "lancador": _bloco() if bloco is None else bloco,
     }
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
@@ -102,7 +91,6 @@ def _no_xdg(monkeypatch: pytest.MonkeyPatch, lg: Lugares) -> None:
 
 
 def _so_as_modificacoes(a07: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O ``maquina.json`` e os atalhos por conteúdo de fora: só a terceira fonte."""
     from hefesto_dualsense4unix.utils import maquina
 
     monkeypatch.setattr(maquina, "carregar_maquina", lambda: maquina.MaquinaConfig())
@@ -112,7 +100,6 @@ def _so_as_modificacoes(a07: ModuleType, monkeypatch: pytest.MonkeyPatch) -> Non
 def test_a_modificacao_ligada_vira_cartao_pelo_mesmo_procurador(
     a07: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
-    """ARRANQUE o ``+ _das_modificacoes()`` de ``_declarados`` e isto reprova."""
     exigir_caixa_do_bwrap()
     lg = _plantar(tmp_path)
     _no_xdg(monkeypatch, lg)
@@ -182,7 +169,6 @@ def test_a_modificacao_com_a_chave_de_fabrica_ensina_sem_dar_o_tirar() -> None:
 def test_as_janelas_medidas_sao_a_fabrica_mais_as_da_modificacao(
     a07: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
-    """O KytyPS5 traz a janela dele: nenhum emulador tem janela de fábrica (19/10/2026)."""
     lg = _plantar(tmp_path, leitor="print('[]')\n")
     _no_xdg(monkeypatch, lg)
     _so_as_modificacoes(a07, monkeypatch)
@@ -226,7 +212,6 @@ def test_o_leitor_torto_nao_derruba_o_censo(tmp_path: Path, corpo: str, motivo: 
 def test_o_leitor_que_passa_do_prazo_nao_derruba_o_cartao(
     a07: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
-    """A pintura segue com os outros cartões, e o do KytyPS5 diz o motivo."""
     exigir_caixa_do_bwrap()
     lg = _plantar(tmp_path, bloco=_bloco(leitor={"executar": ["python3", "ler.py"],
                                                   "prazo_s": 0.5}),
@@ -258,13 +243,6 @@ def test_a_linha_torta_sai_sozinha_e_o_titulo_fora_da_forma_tambem(tmp_path: Pat
 def test_na_caixa_o_leitor_le_a_casa_e_nao_escreve_nem_ve_a_sessao(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """ARRANQUE o ``--ro-bind / /``, a cobertura da sessão ou o ``--unshare-all`` e isto reprova.
-
-    A CASA DE MENTIRA MORA FORA DO ``/tmp``, como a de verdade (``/home``,
-    ``/run/user``): a caixa cobre o ``/tmp`` inteiro, e uma casa dentro dele
-    sumiria de qualquer jeito, o que fazia a régua passar com a raiz gravável
-    (medido em 13/10/2026). O ``/var/tmp`` fica visível na caixa, como o ``/home``.
-    """
     exigir_caixa_do_bwrap()
     bwrap = shutil.which("bwrap")
     assert bwrap is not None
@@ -305,7 +283,6 @@ def test_na_caixa_o_leitor_le_a_casa_e_nao_escreve_nem_ve_a_sessao(
 def test_o_perfil_do_jogo_casa_pelo_id_no_titulo(
     a07: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
-    """ARRANQUE o ramo do título em ``_criar_o_perfil_de`` e isto reprova."""
     from hefesto_dualsense4unix.profiles.schema import MatchCriteria
 
     exigir_caixa_do_bwrap()

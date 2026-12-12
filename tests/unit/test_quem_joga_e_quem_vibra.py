@@ -1,5 +1,3 @@
-"""QUEM-JOGA-E-QUEM-VIBRA-01 — o jogo manda, e não há portão de quem mexe na volta do rádio."""
-
 from __future__ import annotations
 
 import os
@@ -13,7 +11,6 @@ from hefesto_dualsense4unix.integrations.quem_o_jogo_le import ENV_DO_JOGO, pids
 
 
 def _proc_de_mentira(raiz: pathlib.Path, processos: dict[int, bool]) -> pathlib.Path:
-    """`/proc` de mentira: `{pid: é_jogo}`."""
     base = raiz / "proc"
     for pid, e_jogo in processos.items():
         d = base / str(pid)
@@ -33,8 +30,6 @@ class TestOSinalDosPids:
 
 
 class TestONaoHaPortaoDeQuemMexe:
-    """O subsystem não consulta mais quem joga: o jogo manda, o controle obedece."""
-
     def _corpo(self) -> str:
         fonte = pathlib.Path(
             "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py"
@@ -43,7 +38,6 @@ class TestONaoHaPortaoDeQuemMexe:
         return corpo[: corpo.index("\n    def ", 1)]
 
     def test_a_volta_nao_consulta_quem_joga(self) -> None:
-        """MORDIDA: devolva a consulta de quem mexeu à condição da háptica."""
         corpo = self._corpo()
         assert "este_joga" not in corpo, "o portão de quem mexe voltou à volta do rádio"
         assert "_quem_mexeu_na_partida" not in corpo
@@ -52,7 +46,6 @@ class TestONaoHaPortaoDeQuemMexe:
         )
 
     def test_a_haptica_no_fio_exige_so_o_canal_aberto_e_o_ganho(self) -> None:
-        """Desde 03/10/2026 não há modo; desde 26/10/2026 não há portão de toque."""
         corpo = self._corpo()
         i = corpo.index("leva = bool(")
         condicao = corpo[i : corpo.index("\n", i)]
@@ -66,8 +59,6 @@ APP = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-{}-1.scope
 
 
 class _Maquina:
-    """`/proc`, `/sys` e `/dev` de mentira, com o pad virtual e o físico."""
-
     def __init__(self, raiz: pathlib.Path) -> None:
         self.raiz = raiz
         self.proc, self.sys, self.dev = raiz / "proc", raiz / "sys", raiz / "dev"
@@ -114,7 +105,6 @@ def maquina(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> _Maquina
 
 class TestOJogoAbertoEmQualquerLancador:
     def test_o_emulador_sem_a_variavel_que_segura_o_pad_e_jogo(self, maquina: _Maquina) -> None:
-        """D-1911-O-JOGO-ABERTO-SE-VE-EM-QUALQUER-LANCADOR: o emulador sem Proton conta."""
         assert maquina.ha_jogo() is False
         maquina.processo("retroarch", "/usr/bin/retroarch -L snes9x", maquina.pad,
                          cgroup=APP.format("retroarch"))

@@ -1,7 +1,4 @@
 name: Dependências
-
-# O PR que acrescenta ou troca uma dependência é lido contra a lista de falhas conhecidas do GitHub:
-# a que tem gravidade alta reprova o PR. Precisa do grafo de dependências ligado (o repositório é público).
 on: pull_request
 
 permissions:

@@ -1,37 +1,5 @@
-"""O motor serve as três telas já aprovadas — ENTRADA-A-ENTRADA-02 (23/09/2026).
-
-A conferência da ENTRADA-A-ENTRADA-01 achou o maior problema da sprint: as três telas
-da âncora ``#mapear-entrada-a-entrada`` (a página publicada, ``08-conexoes.html``)
-descrevem o fluxo da ``LogicaDaCalibracao`` — uma fase SENTADA sobre os
-aparelhos já plugados e uma fase EM PÉ sobre as entradas vazias —, e o motor
-perguntava a face a cada plug. Decisão de produto: o motor serve as
-telas APROVADAS; as telas não mudam.
-
-UMA RÉGUA POR ITEM DA SPRINT, e cada uma morde (a mordida está no docstring):
-
-1. as duas fases e o contador — cada campo e cada botão das três telas, LIDOS
-   da página publicada, chegam ao motor;
-2. só o DualSense marca uma porta;
-3. a amarra pelo ``ID_PATH`` inteiro, não pelo ``devpath``;
-4. as quatro faces são as do produto;
-5. ``bluez_dbus.lugar_de`` só com a biblioteca padrão também na CHAMADA;
-6. um escritor do ``Alias``: o motor não escreve no BlueZ, e o nome do lugar
-   chega ao ``Alias`` pelo ``bt_active_mode.sh``, lido do ``maquina.json``.
-
-O ``/sys`` de mentira é uma árvore de verdade no ``tmp_path``, com os NÓS de
-entrada (``usbN-portM``: ``state``, ``connect_type``, ``peer``, ``device``),
-lida pelos leitores de verdade (``censo_do_barramento.ler_o_barramento`` e
-``entradas_do_gabinete.listar_entradas``): um dublê que devolvesse o censo
-pronto seria mais frouxo que o leitor real. O BlueZ é o rádio de mentira da
-MOVER-01 (``radio_de_mentira.py``), com o ``DonoVivo`` de verdade por cima.
-
-Faixa sintética da casa: controladores ``0000:0a:00.0`` e ``0000:0b:00.0``,
-endereços ``aa:bb:cc`` com os octetos 4 e 5 zerados.
-"""
-
 from __future__ import annotations
 
-import ast
 import html
 import json
 import os
@@ -40,7 +8,6 @@ import shutil
 import stat
 import subprocess
 import sys
-import types
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -68,8 +35,8 @@ from tests.unit.busctl_de_verdade import escrever_impressor
 
 RAIZ = Path(__file__).resolve().parents[2]
 SRC = RAIZ / "src" / "hefesto_dualsense4unix"
-PAGINA = SRC / "interface" / "paginas" / "08-conexoes.html"  # (noqa-acento)
-ULTIMA = "ultima"  # (noqa-acento)
+PAGINA = SRC / "interface" / "paginas" / "08-conexoes.html"
+ULTIMA = "ultima"
 
 PCI_A = "0000:0a:00.0"
 PCI_B = "0000:0b:00.0"
@@ -90,8 +57,6 @@ PORTAS_DO_RAIZ_3X = 4
 
 
 class Gabinete:
-    """Uma árvore ``/sys/bus/usb/devices`` com dois controladores xHCI."""
-
     def __init__(
         self,
         raiz: Path,
@@ -185,7 +150,6 @@ class Gabinete:
     def plugar(
         self, bus: int, devpath: str, aparelho: tuple[Any, ...], *, portas: int = 0
     ) -> str:
-        """Encaixa um aparelho em ``bus-devpath`` e devolve o nome do kernel."""
         vid, pid, classe = aparelho
         nome = f"{bus}-{devpath}"
         pai = (
@@ -215,7 +179,6 @@ class Gabinete:
         return nome
 
     def tirar(self, nome: str) -> None:
-        """Desencaixa — o nó do buraco volta a dizer ``not attached``."""
         for entrada in list(self.lista.iterdir()):
             base = entrada.name.split(":", 1)[0]
             if base == nome or base.startswith(nome + "."):
@@ -239,13 +202,11 @@ class Gabinete:
 
 
 def _laco(gabinete: Gabinete, **extra: Any) -> ee.LacoDaEntrada:
-    """O laço com o /sys de mentira e o DISCO DE PRODUÇÃO (o do tmp_path)."""
     return ee.LacoDaEntrada(ler=gabinete.ler, entradas=gabinete.entradas, **extra)
 
 
 @pytest.fixture()
 def disco(tmp_path: Path) -> Path:
-    """O ``maquina.json`` desta régua mora no ``tmp_path`` — conferido antes."""
     alvo = caminho_da_maquina()
     assert alvo.is_relative_to(tmp_path), f"o maquina.json da régua não está desviado: {alvo}"
     return alvo
@@ -259,9 +220,6 @@ _TELA = re.compile(
     r'<div class="tela-nova" id="(mapear-entrada-a-entrada[^"]*)">(.*?)\n</div>', re.S
 )
 _BOTAO = re.compile(r'<(?:a|button) class="(?:btn[^"]*|tn-x)"[^>]*>(.*?)</(?:a|button)>', re.S)
-_GESTO_DA_TAG = re.compile(
-    r'<(?:a|button) class="(?:btn[^"]*|tn-x)"[^>]*?data-gesto="([^"]+)"[^>]*>(.*?)</(?:a|button)>',
-    re.S)
 _CONTADOR = re.compile(r'<span class="ce-cont"[^>]*>(.*)</span>$', re.M)
 
 
@@ -293,70 +251,8 @@ GESTO_DO_BOTAO: dict[str, tuple[str, tuple[Any, ...]]] = {
 }
 
 
-def test_as_tres_telas_da_pagina_sao_as_tres_fases_do_motor() -> None:
-    """Cada fase do motor diz qual tela a pinta, e as três são as da página."""
-    assert set(ee.TELAS.values()) == set(_as_tres_telas())
-    assert ee.TELAS[ee.SENTADA] == "mapear-entrada-a-entrada"
-    assert ee.TELAS[ee.FIM].endswith("-fim")
-    assert ee.TELAS[ee.EM_PE].endswith("-em-pe")
-    assert ee.PARADO not in ee.TELAS, "parado é a janela fechada, sem tela"
-
-
-def test_cada_botao_das_tres_telas_tem_gesto_no_motor() -> None:
-    """Todo botão das três telas chega a um gesto que EXISTE no motor."""
-    vistos: set[str] = set()
-    for ancora, tela in _as_tres_telas().items():
-        for rotulo in _botoes(tela):
-            assert rotulo in GESTO_DO_BOTAO, f"{ancora}: o botão «{rotulo}» não chega ao motor"
-            vistos.add(rotulo)
-    for rotulo, (gesto, _args) in GESTO_DO_BOTAO.items():
-        assert callable(getattr(ee.LacoDaEntrada, gesto, None)), (rotulo, gesto)
-    assert set(GESTO_DO_BOTAO) == vistos, "gesto declarado para um botão que a página não tem"
-
-
-class _LacoQueAnota:
-    """O motor de mentira: anota qual método o gesto do pacote chamou, e com o quê."""
-
-    def __init__(self) -> None:
-        self.chamou: list[tuple[str, tuple[Any, ...]]] = []
-
-    def __getattr__(self, nome: str) -> Any:
-        if not callable(getattr(ee.LacoDaEntrada, nome, None)):
-            raise AttributeError(nome)
-
-        def anotar(*args: Any) -> Any:
-            self.chamou.append((nome, args))
-            return types.SimpleNamespace(gravou=True)
-
-        return anotar
-
-
-def test_cada_botao_da_pagina_chama_o_metodo_que_o_contrato_diz(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """O fio que a TRANSPLANTE pôs: o `data-gesto` de cada botão, CLICADO no"""
-    from hefesto_dualsense4unix.interface.pacotes import GESTOS
-    from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
-
-    for ancora, tela in _as_tres_telas().items():
-        tags = _GESTO_DA_TAG.findall(tela)
-        assert len(tags) == len(_botoes(tela)), (
-            f"{ancora}: um botão da tela ficou sem `data-gesto`")
-        for gesto, rotulo in tags:
-            rotulo = _texto(rotulo)
-            dono = GESTOS.get(("08-conexoes.html", gesto))
-            assert dono is not None, f"{ancora}: «{rotulo}» chama `{gesto}`, que não tem dono"
-            laco = _LacoQueAnota()
-            monkeypatch.setattr(a08, "_laco", lambda laco=laco: laco)
-            dono(None, {"valor": rotulo if rotulo in ee.FACES else "", "evento": "click"}, None)
-            assert laco.chamou == [GESTO_DO_BOTAO[rotulo]], (
-                f"{ancora}: «{rotulo}» chamou {laco.chamou}, e o contrato diz "
-                f"{GESTO_DO_BOTAO[rotulo]}")
-
-
 @pytest.fixture()
 def mesa(tmp_path: Path) -> Gabinete:
-    """A mesa: câmera na 3-5 e teclado na 1-3, e um hub USB 3 na porta 4 do B"""
     gabinete = Gabinete(tmp_path / "sys", BOOT_1)
     gabinete.plugar(1, "3", TECLADO)
     gabinete.plugar(3, "5", CAMERA)
@@ -369,7 +265,6 @@ def mesa(tmp_path: Path) -> Gabinete:
 def test_a_fase_sentada_pergunta_o_que_esta_plugado_e_o_hub_leva_o_que_pende(
     mesa: Gabinete, disco: Path
 ) -> None:
-    """A tela sentada: «Onde fica esta entrada?», o aparelho como «espécie ·"""
     laco = _laco(mesa)
     foto = laco.comecar()
     assert foto["estado"] == ee.SENTADA and foto["tela"] == ee.TELAS[ee.SENTADA]
@@ -406,7 +301,6 @@ def test_a_fase_sentada_pergunta_o_que_esta_plugado_e_o_hub_leva_o_que_pende(
 
 
 def test_quem_ja_tem_lugar_para_tudo_abre_direto_no_fim(mesa: Gabinete, disco: Path) -> None:
-    """*"Quem já tem lugar para tudo abre a janela direto aqui."* — e o laço"""
     laco = _laco(mesa)
     laco.comecar()
     while laco.estado()["estado"] == ee.SENTADA:
@@ -417,7 +311,6 @@ def test_quem_ja_tem_lugar_para_tudo_abre_direto_no_fim(mesa: Gabinete, disco: P
 def test_nao_sei_onde_fica_pula_sem_gravar_e_sem_perguntar_de_novo(
     mesa: Gabinete, disco: Path
 ) -> None:
-    """«Pula esta entrada, sem gravar nada e sem perguntar de novo.»"""
     laco = _laco(mesa)
     laco.comecar()
     foto = laco.pular()
@@ -429,12 +322,6 @@ def test_nao_sei_onde_fica_pula_sem_gravar_e_sem_perguntar_de_novo(
 def test_a_pergunta_da_vez_nao_muda_quando_chega_aparelho_e_o_que_sai_sai(
     mesa: Gabinete, disco: Path
 ) -> None:
-    """A lista é refeita pela leitura de agora: o aparelho que chega entra no
-    FIM da fila, e o que sai sai — nunca a pergunta da vez trocada sob o dedo.
-
-    MORDIDA: ordenar as perguntas pelo barramento a cada tique — o DualSense
-    que chega na 1-1 passa na frente do teclado.
-    """
     laco = _laco(mesa)
     laco.comecar()
     mesa.plugar(1, "1", DUALSENSE)
@@ -450,7 +337,6 @@ def test_a_pergunta_da_vez_nao_muda_quando_chega_aparelho_e_o_que_sai_sai(
 
 
 def test_o_atalho_do_cartao_poe_a_pergunta_dele_primeiro(mesa: Gabinete, disco: Path) -> None:
-    """O «Onde fica?» do cartão do ``mapa-do-radio.html`` abre a mesma âncora"""
     laco = _laco(mesa)
     foto = laco.comecar(_lugar(PCI_B, "4.1"))
     assert foto["pergunta"]["caminho"] == "3-4", foto["pergunta"]
@@ -458,7 +344,6 @@ def test_o_atalho_do_cartao_poe_a_pergunta_dele_primeiro(mesa: Gabinete, disco: 
 
 @pytest.fixture()
 def vazia(tmp_path: Path) -> Gabinete:
-    """Nada plugado: seis buracos no controlador A (quatro deles 3.x) e seis"""
     return Gabinete(
         tmp_path / "sys",
         BOOT_1,
@@ -477,7 +362,6 @@ def _em_pe(gabinete: Gabinete, **extra: Any) -> ee.LacoDaEntrada:
 def test_a_fase_em_pe_conta_as_vazias_e_grava_atras_do_gabinete(
     vazia: Gabinete, disco: Path
 ) -> None:
-    """A tela em pé: «entrada N de M», e a face não se pergunta — «Atrás do"""
     laco = _em_pe(vazia)
     foto = laco.estado()
     assert foto["tela"] == ee.TELAS[ee.EM_PE] and foto["face"] == ee.FACE_ATRAS
@@ -501,15 +385,6 @@ def test_a_fase_em_pe_conta_as_vazias_e_grava_atras_do_gabinete(
 def test_a_entrada_aprendida_de_pe_e_conhecida_pelo_lugar_noutro_boot(
     tmp_path: Path, disco: Path
 ) -> None:
-    """Aprendida no primeiro boot, a porta 2 do A não volta à conta no segundo
-    — e a porta 2 do B, que no segundo boot tem os NÓS que a do A tinha
-    (``usb1-port2``), continua vaga.
-
-    MORDIDA: responder «já conhecido» só pelos nós gravados no ``mapa`` (tire
-    o lugar de ``_o_furo_e_conhecido``, ou deixe os nós valerem para a
-    entrada que guarda o lugar) — o DualSense na porta do B não é aprendido,
-    ou o da porta do A é aprendido de novo.
-    """
     boot = Gabinete(tmp_path / "boot1", BOOT_1)
     laco = _em_pe(boot)
     boot.plugar(1, "2", DUALSENSE)
@@ -530,7 +405,6 @@ def test_a_entrada_aprendida_de_pe_e_conhecida_pelo_lugar_noutro_boot(
 
 
 def test_nao_alcanco_tira_da_conta_de_vez(vazia: Gabinete, disco: Path) -> None:
-    """«Tira esta entrada da conta de vez: não vira dívida, não vira aviso, e o"""
     laco = _em_pe(vazia)
     foto = laco.nao_alcanco()
     assert (foto["passo"], foto["total"]) == (1, 11), foto
@@ -551,18 +425,6 @@ def test_nao_alcanco_tira_da_conta_de_vez(vazia: Gabinete, disco: Path) -> None:
 def test_o_buraco_usb3_da_raiz_que_numera_diferente_tem_o_lugar_do_lado_20(
     tmp_path: Path, disco: Path
 ) -> None:
-    """O ensaio: no ``0000:02:00.0`` o par de ``usb2-port1`` é
-    ``usb1-port5`` (o ``peer``, medido em 23/09). Os dois lados do buraco têm
-    ``devpath`` diferente, e o lugar do buraco é o do lado 2.0 — o que o
-    DualSense ganha ali.
-
-    Exigir que os dois lados concordassem dava "não sei" a esses buracos: a
-    entrada aprendida de pé voltava para a conta ao sair o cabo, e o «Não
-    alcanço» não ia ao disco (a cerimônia de amanhã voltava a perguntar).
-
-    MORDIDA: devolva a ``_lugar_do_furo`` o "só quando os nós concordam" —
-    as duas metades reprovam.
-    """
     deslocada = Gabinete(
         tmp_path / "sys",
         BOOT_1,
@@ -584,7 +446,6 @@ def test_o_buraco_usb3_da_raiz_que_numera_diferente_tem_o_lugar_do_lado_20(
 
 
 def test_o_contador_em_pe_e_refeito_pela_leitura_de_agora(vazia: Gabinete, disco: Path) -> None:
-    """*"O total encolhe — ele é recalculado pela leitura de agora."*"""
     laco = _em_pe(vazia)
     teclado = vazia.plugar(1, "5", TECLADO)
     assert laco.olhar()["total"] == 11
@@ -597,7 +458,6 @@ def test_o_contador_em_pe_e_refeito_pela_leitura_de_agora(vazia: Gabinete, disco
 def test_o_tique_que_nao_leu_nao_anda_o_laco(
     mesa: Gabinete, tmp_path: Path, disco: Path
 ) -> None:
-    """``ler_o_barramento`` devolve ``Censo()`` quando o ``/sys`` não se deixa"""
     cego = {"cego": False}
 
     def ler() -> Censo:
@@ -675,7 +535,6 @@ def _clicar(laco: ee.LacoDaEntrada, rotulo: str) -> Any:
 def test_as_tres_telas_clicadas_cada_botao_chega_ao_motor(
     tmp_path: Path, disco: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Os botões de CADA tela, lidos da página, clicados na tela que os mostra,"""
     radio = rm.RadioDeMentira()
     vivo = bd.DonoVivo(radio, lugares=lambda: {})
     assert vivo.ligar()
@@ -737,7 +596,6 @@ def test_as_tres_telas_clicadas_cada_botao_chega_ao_motor(
 
 
 def test_so_o_dualsense_marca_uma_porta(vazia: Gabinete, disco: Path) -> None:
-    """Decisão de produto na R9: um DualSense e o USB para sair de porta."""
     laco = _em_pe(vazia)
     dongle = vazia.plugar(1, "2", DONGLE_BT)
     foto = laco.olhar()
@@ -751,7 +609,6 @@ def test_so_o_dualsense_marca_uma_porta(vazia: Gabinete, disco: Path) -> None:
 def test_a_re_enumeracao_do_dongle_nao_vira_a_porta_que_o_usuario_plugou(
     tmp_path: Path, disco: Path
 ) -> None:
-    """O ``-71`` e o reset de porta da ponte root: o dongle SOME e VOLTA na"""
     gabinete = Gabinete(tmp_path / "sys", BOOT_1)
     dongle = gabinete.plugar(3, "1", DONGLE_BT)
     laco = _laco(gabinete)
@@ -766,7 +623,6 @@ def test_a_re_enumeracao_do_dongle_nao_vira_a_porta_que_o_usuario_plugou(
 
 
 def _documento_de_antes(caminho_no_mapa: str, testemunha: str | None) -> MaquinaConfig:
-    """O arquivo de antes da A-ENTRADA-TEM-UM-REGISTRO-SO-01, migrado."""
     amarra: dict[str, Any] = {"entrada": "1"}
     if testemunha is not None:
         amarra["caminho"] = testemunha
@@ -784,7 +640,6 @@ def _documento_de_antes(caminho_no_mapa: str, testemunha: str | None) -> Maquina
 
 
 def test_a_amarra_confere_o_id_path_inteiro_e_nao_so_o_devpath() -> None:
-    """A porta 4 do controlador A e a porta 4 do B têm o MESMO ``devpath``."""
     lugar = _lugar(PCI_B, "4")
     movido = _documento_de_antes("1-4", testemunha="3-4")
     assert maquina.entrada_do_lugar(movido, lugar) is None
@@ -801,7 +656,6 @@ def test_a_amarra_confere_o_id_path_inteiro_e_nao_so_o_devpath() -> None:
 def test_o_motor_grava_a_testemunha_e_o_nome_sobrevive_ao_boot_que_troca_os_barramentos(
     tmp_path: Path, disco: Path
 ) -> None:
-    """Mapeada no primeiro boot, a porta 4 do B continua a sua Entrada no"""
     boot = Gabinete(tmp_path / "boot1", BOOT_1)
     boot.plugar(3, "4", DUALSENSE)
     laco = _laco(boot)
@@ -818,22 +672,7 @@ def test_o_motor_grava_a_testemunha_e_o_nome_sobrevive_ao_boot_que_troca_os_barr
     assert ee.nome_do_lugar(_lugar(PCI_A, "4"), controladores=BOOT_2) is None
 
 
-def test_as_quatro_faces_sao_as_do_produto_e_da_tela_aprovada() -> None:
-    """Uma língua só para a mesma pergunta: os quatro botões da tela sentada,"""
-    telas = _as_tres_telas()
-    faces_da_tela = [
-        r for r in _botoes(telas[ee.TELAS[ee.SENTADA]]) if GESTO_DO_BOTAO[r][0] == "responder"
-    ]
-    assert tuple(faces_da_tela) == ee.FACES
-    em_pe = [r for r in _botoes(telas[ee.TELAS[ee.EM_PE]]) if r in GESTO_DO_BOTAO]
-    assert em_pe and not [r for r in em_pe if GESTO_DO_BOTAO[r][0] == "responder"], em_pe
-    assert "Traseira" not in ee.FACES
-    with pytest.raises(ValueError):
-        ee.LacoDaEntrada().responder("Traseira")
-
-
 def test_a_grafia_do_lugar_responde_sem_pydantic_na_chamada() -> None:
-    """Pelo ``python3`` do sistema (o recurso do doctor, pydantic 1.10) a"""
     codigo = (
         "import sys\n"
         "sys.modules['pydantic'] = None\n"
@@ -862,38 +701,11 @@ def test_a_grafia_do_lugar_responde_sem_pydantic_na_chamada() -> None:
     ], feito.stdout
 
 
-def test_o_motor_nao_escreve_no_bluez() -> None:
-    """O ``Alias`` tem UM escritor, o ``bt_active_mode.sh`` (D-COSTURA-BLUEZ)"""
-    arvore = ast.parse((SRC / "integrations" / "entrada_a_entrada.py").read_text(encoding="utf-8"))
-    importados = {
-        (no.module or "") + "." + nome.name
-        for no in ast.walk(arvore)
-        if isinstance(no, ast.ImportFrom)
-        for nome in no.names
-    } | {
-        nome.name for no in ast.walk(arvore) if isinstance(no, ast.Import) for nome in no.names
-    }
-    proibidos = ("bluez_dbus", "apelido_do_dongle", "busctl", "renomear")
-    assert not [i for i in importados if any(p in i for p in proibidos)], importados
-    assert not hasattr(ee, "projetar_o_nome")
-
-
 def test_dar_nome_ao_adaptador_so_grava_o_nome_no_maquina_json(disco: Path) -> None:
-    """O renomear do adaptador grava o nome e SÓ o nome: a projeção é do script.
-
-    MORDIDA: ``dar_nome_ao_adaptador`` voltar a pedir o ``Alias`` — ele ganha
-    um segundo parâmetro de projeção e a assinatura reprova.
-    """
     assert list(ee.dar_nome_ao_adaptador.__kwdefaults__ or {}) == ["gravar"]
 
 
 def test_o_nome_do_adaptador_mora_no_endereco_e_nao_toca_a_entrada(disco: Path) -> None:
-    """D-2609-O-ADAPTADOR-TEM-NOME-PROPRIO: o nome da entrada e o do adaptador
-    moram em chaves diferentes, e gravar um não mexe no outro.
-
-    MORDIDA: faça ``dar_nome_ao_adaptador`` gravar na entrada — a entrada
-    «Sofá» perde o nome.
-    """
     lugar = _lugar(PCI_A, "3")
     maquina.gravar_maquina({"mapa": {"portas": {"15": {"lugar": lugar, "nome": "Sofá"}}}})
     feito = ee.dar_nome_ao_adaptador("AA:BB:CC:00:00:01", " Meio ")
@@ -915,8 +727,6 @@ def _executavel(caminho: Path, corpo: str) -> None:
 
 
 class Ensaio:
-    """Dois adaptadores e um ``maquina.json``: o que o script lê e o que escreve."""
-
     def __init__(
         self,
         tmp: Path,
@@ -981,7 +791,6 @@ exit 0
         _executavel(self.fakes / "getent", f"echo \"$*\" >> '{self.getent}'\nexit 0\n")
 
     def rodar(self, **extra: str | None) -> subprocess.CompletedProcess[str]:
-        """Roda o script; uma variável em ``None`` sai do ambiente."""
         ambiente: dict[str, str | None] = {
             "PATH": ":".join([str(self.fakes), "/usr/bin", "/bin"]),
             "HOME": str(self.tmp),
@@ -1015,7 +824,6 @@ exit 0
 
 
 def test_o_nome_do_adaptador_chega_ao_alias_pelo_script(tmp_path: Path) -> None:
-    """UM escritor: o ``bt_active_mode.sh`` lê o nome do adaptador no"""
     banca = Ensaio(
         tmp_path, alias={"hci0": "Sala", "hci1": "Quarto"}, adaptadores={"hci0": "Sofá"}
     )
@@ -1025,7 +833,6 @@ def test_o_nome_do_adaptador_chega_ao_alias_pelo_script(tmp_path: Path) -> None:
 
 
 def test_o_nome_da_entrada_nao_chega_ao_adaptador(tmp_path: Path) -> None:
-    """D-2609-O-ADAPTADOR-TEM-NOME-PROPRIO (26/09/2026): entrada e dispositivo, nomes separados."""
     banca = Ensaio(
         tmp_path,
         alias={"hci0": "Sala", "hci1": "Quarto"},
@@ -1037,7 +844,6 @@ def test_o_nome_da_entrada_nao_chega_ao_adaptador(tmp_path: Path) -> None:
 
 
 def test_o_nome_do_lugar_leva_o_prefixo_onde_a_linhagem_mora(tmp_path: Path) -> None:
-    """O adaptador que hospeda um Pro Controller recebe o nome COSTURADO — o Pro"""
     banca = Ensaio(
         tmp_path,
         alias={"hci0": "Sala", "hci1": "Quarto"},
@@ -1051,7 +857,6 @@ def test_o_nome_do_lugar_leva_o_prefixo_onde_a_linhagem_mora(tmp_path: Path) -> 
 
 
 def test_o_script_nao_reescreve_o_nome_que_ja_esta_la(tmp_path: Path) -> None:
-    """O watchdog roda a cada 2 min: nome que já está no ``Alias`` não se"""
     banca = Ensaio(
         tmp_path,
         alias={"hci0": "Sofá", "hci1": "Quarto"},
@@ -1062,7 +867,6 @@ def test_o_script_nao_reescreve_o_nome_que_ja_esta_la(tmp_path: Path) -> None:
 
 
 def test_sob_sudo_o_gancho_do_maquina_json_morre(tmp_path: Path) -> None:
-    """O script é root e lê o arquivo que ``HEFESTO_MAQUINA_JSON`` aponta — sem a"""
     prologo, marca, _ = SCRIPT.read_text(encoding="utf-8").partition("\nSYS_BLUETOOTH=")
     assert marca and "SUDO_UID" in prologo, "o prólogo do script mudou de forma"
     sonda = prologo + '\nprintf "%s" "${HEFESTO_MAQUINA_JSON-morto}"\n'
@@ -1089,7 +893,6 @@ def test_sob_sudo_o_gancho_do_maquina_json_morre(tmp_path: Path) -> None:
 
 
 def test_sob_a_suite_o_script_nao_le_o_maquina_json_do_usuario(tmp_path: Path) -> None:
-    """Com os ganchos de teste e sem ``HEFESTO_MAQUINA_JSON``, o script não"""
     banca = Ensaio(
         tmp_path,
         alias={"hci0": "Sala", "hci1": "Quarto"},

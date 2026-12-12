@@ -1,13 +1,3 @@
-"""Efeitos de imersão: os de cada acionamento da lista de onze, com variante por estilo de jogo.
-
-Cada um ajusta o modo aceso, dentro das faixas do `PRESETS`; onde esse modo não vale, a aba leva o
-gatilho ao de nascença (:func:`modo_que_a_imersao_pede`). O nome visível é «Família · variante»
-(20/10/2026) e a chave nunca muda: o perfil guarda os números, e a imersão se reconhece por eles
-(:func:`imersao_dos_numeros`), na tela e no motor. `ajustes` e `variantes` são aplicados pela aba
-Gatilhos; `momentos` são tocados pelo motor do tato (`tato_vivo.AtuadorDosMomentos`). A régua
-`test_a_aba_gatilhos_do_todo.py` prende faixas, teto de escritas, unicidade e a dica. Fontes e
-grau: nota de 12/10 da sprint `A-ABA-GATILHOS-DO-TODO-01`.
-"""
 from __future__ import annotations
 
 import functools
@@ -36,13 +26,6 @@ PRONTO_MAX_MS = 150
 
 @dataclass(frozen=True)
 class Momento:
-    """Uma mudança no tempo: `quando` (ao apertar, segurando, sempre, passou do clique, pronto)
-    + `apos_ms`.
-
-    O `apos_ms` conta do aperto (do começo da imersão, no `sempre`; do clique, se o status chega,
-    no `passou_do_clique`). A repetição do `a_cada_ms` só escreve quando o bloco muda.
-    """
-
     quando: str
     apos_ms: int
     modo: str
@@ -74,7 +57,6 @@ class Imersao:
 
 def _rampa(modo: str, nome: str, de: int, ate: int, cada_ms: int, *,
            valem_em: tuple[str, ...] = (), quando: str = "segurando") -> tuple[Momento, ...]:
-    """A subida de um ajuste, degrau por degrau, um por `cada_ms`."""
     passo = 1 if ate >= de else -1
     return tuple(
         Momento(quando, i * cada_ms, modo, {nome: valor}, valem_em=valem_em)
@@ -82,7 +64,6 @@ def _rampa(modo: str, nome: str, de: int, ate: int, cada_ms: int, *,
 
 
 def _curva(*forcas: int) -> dict[str, int]:
-    """Os dez degraus da Curva de força, `pos_0` a `pos_9`."""
     return {f"pos_{i}": f for i, f in enumerate(forcas)}
 
 
@@ -118,7 +99,7 @@ IMERSOES: tuple[Imersao, ...] = (
     Imersao("golpe-leve", "Golpe · fraco", "arma",
             "Um clique curto e macio no meio do curso.",
             {"Weapon": {"start": 3, "end": 5, "force": 32}},
-            na_frente=("acao", "esportes", "plataforma", "retro",  # (noqa-acento)
+            na_frente=("acao", "esportes", "plataforma", "retro",
                        "maratona", "point_and_click", "visual_novel")),
     Imersao("golpe-pesado", "Golpe · forte", "arma",
             "Parede longa e dura que estala no fundo.",
@@ -178,7 +159,7 @@ IMERSOES: tuple[Imersao, ...] = (
             {"Bow": {"start": 0, "end": 8, "force": 7, "snap": 6}},
             {"arco": {"Bow": {"start": 0, "end": 8, "force": 6, "snap": 7}}},
             (Momento("segurando", 0, "Bow", {"force": 1}), *_rampa("Bow", "force", 1, 7, 500)),
-            na_frente=("acao", "plataforma")),  # (noqa-acento)
+            na_frente=("acao", "plataforma")),
     Imersao("flecha-que-escapa", "Carga · solta seca", "arco",
             "O estalo da soltura chega seco, no fim do curso.",
             {"Bow": {"start": 2, "end": 8, "force": 6, "snap": 7}},
@@ -218,7 +199,7 @@ IMERSOES: tuple[Imersao, ...] = (
                               {"start": 4, "end": 9, "strength": 3, "frequency": 40},
                               dura_ms=150),
                       Momento("segurando", 1650, "Off", {})),
-            na_frente=("acao", "luta", "souls")),  # (noqa-acento)
+            na_frente=("acao", "luta", "souls")),
     Imersao("mira-firme", "Peso · leve", "resistência",
             "Peso leve e constante no gatilho da mira.",
             {"Resistance": {"start": 2, "force": 3}},
@@ -244,7 +225,7 @@ IMERSOES: tuple[Imersao, ...] = (
             {"MultiPositionFeedback": _curva(0, 0, 2, 2, 3, 4, 5, 6, 7, 8)},
             momentos=(Momento("segurando", 2000, "MultiPositionFeedback",
                               _curva(0, 0, 3, 3, 4, 5, 6, 7, 8, 8)),),
-            na_frente=("acao",)),  # (noqa-acento)
+            na_frente=("acao",)),
     Imersao("duas-travas", "Travar · em duas", "curva",
             "Duas travas no curso, uma na entrada e outra no meio.",
             {"MultiPositionFeedback": _curva(1, 2, 8, 0, 0, 1, 2, 8, 0, 0)},
@@ -279,7 +260,7 @@ IMERSOES: tuple[Imersao, ...] = (
             {"corrida": {"MultiPositionVibration": {"frequency": 25}}},
             (Momento("segurando", 1500, "Machine",
                      {"start": 2, "end": 9, "strength": 8, "frequency": 50}),),
-            na_frente=("acao",)),  # (noqa-acento)
+            na_frente=("acao",)),
     Imersao("motor-no-acelerador", "Peso · motor", "vibração por posição",
             "Ronco fraco que cresce com o pedal.",
             {"MultiPositionVibration": {"frequency": 25, **_curva(1, 1, 2, 2, 3, 3, 4, 4, 5, 5)}},
@@ -313,14 +294,12 @@ POR_CHAVE: dict[str, Imersao] = {i.chave: i for i in IMERSOES}
 
 
 def _estilo_de_hoje(estilo: str) -> str:
-    """A chave de hoje do estilo: o perfil salvo com o Arco vale pela Ação."""
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
 
     return str(chave_do_catalogo(estilo))
 
 
 def _familia_do_modo(modo: str) -> str:
-    """A família do acionamento, ou `""` quando ele não tem imersões."""
     for familia, modos in FAMILIAS.items():
         if modo in modos:
             return familia
@@ -347,19 +326,16 @@ ORDEM_NA_LISTA: tuple[str, ...] = (
 
 
 def familia_da_pagina(imersao: Imersao) -> str:
-    """A família do nome «Família · variante»; vazio quando o nome não tem família."""
     familia, separador, _ = imersao.rotulo.partition(SEPARADOR_DO_NOME)
     return familia if separador else ""
 
 
 def variante_da_pagina(imersao: Imersao) -> str:
-    """O que vem depois da família no nome: o texto da opção dentro do grupo da imersão."""
     _, separador, variante = imersao.rotulo.partition(SEPARADOR_DO_NOME)
     return variante if separador else imersao.rotulo
 
 
 def imersoes_por_familia(estilo: str = "") -> tuple[tuple[str, tuple[Imersao, ...]], ...]:
-    """`(família, imersões)` na ordem da página; com `estilo`, as dele vão na frente do grupo."""
     chave_do_estilo = _estilo_de_hoje(estilo) if estilo else ""
     grupos = []
     for familia in FAMILIAS_DA_PAGINA:
@@ -374,12 +350,10 @@ def imersoes_por_familia(estilo: str = "") -> tuple[tuple[str, tuple[Imersao, ..
 
 
 def modo_que_a_imersao_pede(imersao: Imersao, modo: str) -> str:
-    """O modo em que a imersão toca: o de agora quando vale nele, senão o de nascença."""
     return modo if modo in imersao.ajustes else next(iter(imersao.ajustes))
 
 
 def imersoes_do_acionamento(modo: str, estilo: str = "") -> tuple[Imersao, ...]:
-    """As três do acionamento, na ordem da tabela; com `estilo`, as dele vão na frente."""
     familia = _familia_do_modo(modo)
     da_familia = tuple(i for i in IMERSOES if i.familia == familia and modo in i.ajustes)
     if not estilo:
@@ -389,7 +363,6 @@ def imersoes_do_acionamento(modo: str, estilo: str = "") -> tuple[Imersao, ...]:
 
 
 def ajustes_da_imersao(imersao: Imersao, modo: str, estilo: str = "") -> dict[str, int] | None:
-    """Os ajustes da imersão naquele modo (a variante do estilo sobreposta), ou `None`."""
     base = imersao.ajustes.get(modo)
     if base is None:
         return None
@@ -397,7 +370,6 @@ def ajustes_da_imersao(imersao: Imersao, modo: str, estilo: str = "") -> dict[st
 
 
 def todos_os_ajustes() -> Iterator[tuple[Imersao, str, str, dict[str, int]]]:
-    """`(imersão, modo, estilo, ajustes)` de cada linha: a base (estilo `""`) e as variantes."""
     for imersao in IMERSOES:
         for modo in imersao.ajustes:
             yield imersao, modo, "", dict(imersao.ajustes[modo])
@@ -409,16 +381,10 @@ def todos_os_ajustes() -> Iterator[tuple[Imersao, str, str, dict[str, int]]]:
 
 
 def momentos_no_modo(imersao: Imersao, modo: str) -> tuple[Momento, ...]:
-    """Os momentos da imersão que valem com o acionamento em `modo` (o `valem_em` de cada um)."""
     return tuple(m for m in imersao.momentos if not m.valem_em or modo in m.valem_em)
 
 
 def imersao_dos_numeros(modo: str, params: Sequence[object]) -> tuple[Imersao, str] | None:
-    """A imersão (e o estilo da variante, `""` na base) cujos números SÃO estes, ou `None`.
-
-    Os `params` são os do perfil, posicionais na ordem do modo. A régua da aba prende a
-    unicidade dos números, então o par (modo, params) diz a imersão sem campo no perfil.
-    """
     from hefesto_dualsense4unix.app.actions.trigger_specs import (
         get_spec,
         preset_to_positional_params,
@@ -441,12 +407,6 @@ def imersao_dos_numeros(modo: str, params: Sequence[object]) -> tuple[Imersao, s
 
 @functools.lru_cache(maxsize=1)
 def _numeros_de_ontem() -> dict[tuple[str, tuple[int, ...]], Imersao]:
-    """`(modo, posicionais de hoje)` → a imersão cujos números de ontem eram esses.
-
-    Cada linha de :data:`NUMEROS_DE_ONTEM` passa pela tradução do perfil (a chave que saiu da
-    lista de onze vira a de hoje). Só vale se a imersão de hoje tem aquele modo: o campo da tela
-    nunca mostra uma opção que a lista do acionamento não oferece.
-    """
     from hefesto_dualsense4unix.app.actions.trigger_specs import (
         get_spec,
         preset_to_positional_params,

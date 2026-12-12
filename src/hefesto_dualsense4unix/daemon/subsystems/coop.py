@@ -1,4 +1,3 @@
-"""Subsystem Co-op local — N controles = N jogadores (FEAT-DSX-COOP-LOCAL-01)."""
 from __future__ import annotations
 
 import asyncio
@@ -34,47 +33,14 @@ _A_MESA_VALE_S = 5.0
 
 
 def _texto_ou_none(valor: Any) -> str | None:
-    """`str` não-vazia, ou None — blindagem de serialização do `state_full`.
-
-    O payload roda a 10 Hz e termina em `json.dumps`; um vpad dublado por
-    `MagicMock` devolveria um mock em `backend`/`mac`/`name` e derrubaria o
-    servidor IPC. A mesma disciplina que o resto do `state_full` já aplica.
-    """
     return valor if isinstance(valor, str) and valor else None
 
 
 def _inteiro_ou_none(valor: Any) -> int | None:
-    """`int` estrito (rejeita `bool` e mocks) — a mesma disciplina do texto."""
     return valor if isinstance(valor, int) and not isinstance(valor, bool) else None
 
 
 def identidade_do_vpad(vpad: Any) -> dict[str, Any]:
-    """O que um gamepad virtual sabe sobre si e nunca publicava (E2 do QUEM-É-QUEM-01).
-
-    `{vpad_backend, vpad_uniq, vpad_nome, vpad_indice}`. Todas as leituras por
-    `getattr` tipado: nada aqui exige um backend específico, e um vpad dublado
-    por mock devolve `None` em vez de derrubar o `json.dumps` do `state_full`.
-
-    - ``vpad_uniq`` é o MAC FORJADO que o vpad uhid VESTE (`UhidDualSense.mac`:
-      o do aparelho, ou o do número quando não há identidade, e o seguinte deles
-      quando outro vpad vivo já veste aquele — O-VPAD-DO-P1-NAO-REPETE-O-MAC-01)
-      e que sai no `HID_UNIQ` do sysfs. É o único "nó" de um vpad uhid: nasce por
-      `/dev/uhid`, sem ponteiro para /dev nem /sys. ``None`` no uinput, sem `uniq`.
-    - ``vpad_indice`` é o inteiro que está DENTRO do nome do vpad, congelado
-      quando aquele vpad nasceu.
-
-      **FATO SUBSTITUÍDO — A-MESMA-LINGUA-01, 07/09/2026.** Esta linha dizia
-      que ele era *"o `player_index` de ALOCAÇÃO"*, e era verdade até hoje: o
-      nome nascia do índice do co-op enquanto o número publicado saía da fila
-      de chegada, e os dois divergiam em 4 de 4 no ensaio. Agora o nome
-      nasce da MESMA fila (:meth:`CoopManager.numero_para_o_nome`), então este
-      campo é *o número da carta no instante do nascimento do vpad*.
-
-      Ele continua existindo, e por um motivo que a cura não apaga: o nome não
-      se corrige vivo (não há renomear em uhid nem em uinput), então a fila
-      pode andar depois. Sem este campo, quem casasse `player == N` com
-      `Hefesto P{N}` leria o dispositivo de OUTRO jogador.
-    """
     return {
         "vpad_backend": _texto_ou_none(getattr(vpad, "backend", None)),
         "vpad_uniq": _texto_ou_none(getattr(vpad, "mac", None)),
@@ -91,7 +57,6 @@ def _item_da_mesa(
     vpad: Any,
     aguardando_grab: bool,
 ) -> dict[str, Any]:
-    """Um item de `CoopManager.mesa` — o contrato num lugar só."""
     numero = _inteiro_ou_none(player) or 0
     identidade = identidade_do_vpad(vpad)
     indice = identidade["vpad_indice"]
@@ -106,7 +71,6 @@ def _item_da_mesa(
 
 
 def calibration_cache(daemon: Any) -> dict[str, bytes]:
-    """Cache de calibração 0x05 POR MAC, vivo no daemon (R-22)."""
     cache = getattr(daemon, "_calibration_by_uniq", None)
     if isinstance(cache, dict):
         return cache
@@ -121,8 +85,6 @@ _RELOGIO_DO_DE_FORA_TENTA_S = 10.0
 
 @dataclass
 class _SecondaryPlayer:
-    """Um jogador secundário: o evdev de um controle físico + seu gamepad virtual."""
-
     identity: str
     evdev_path: str
     reader: EvdevReader
@@ -141,8 +103,6 @@ class _SecondaryPlayer:
 
 @dataclass(frozen=True)
 class PadEmVoo:
-    """Um pad pedido ao fio do nascimento e ainda não instalado: o que a foto conta."""
-
     chave: str
     p1: bool
     mascara: str
@@ -151,8 +111,6 @@ class PadEmVoo:
 
 
 class CoopManager:
-    """Gerencia os jogadores secundários (P2+) do co-op local."""
-
     _fio_do_laco: int | None = None
     _ordem_pendente: bool = False
     _fila_do_nascimento: tuple[str, ...] = ()
@@ -196,7 +154,6 @@ class CoopManager:
         self._pares_de_fora: dict[str, tuple[int, int] | None] = {}
 
     def should_be_active(self) -> bool:
-        """True se o co-op deve estar ativo agora (flag + gamepad + 2+ controles)."""
         cfg = getattr(self._daemon, "config", None)
         if not bool(getattr(cfg, "coop_enabled", False)):
             return False
@@ -206,11 +163,9 @@ class CoopManager:
         )
 
     def player_count(self) -> int:
-        """Total de jogadores ativos (P1 + secundários, incluindo pendentes)."""
         return 1 + len(self._players)
 
     def player_indexes(self) -> dict[str, int]:
-        """MAC -> número do jogador que o JOGO vê (P1 no primário, P2+ nos demais)."""
         numeros = self.numeros_de_jogador()
         out: dict[str, int] = {}
         primary = self._primary_identity()
@@ -222,13 +177,6 @@ class CoopManager:
         return out
 
     def live_snapshots(self) -> dict[str, EvdevSnapshot]:
-        """MAC -> snapshot AO VIVO de cada secundário promovido (STATUS-01).
-
-        É a fonte dos `inputs` por controle no estado completo e dos atalhos do PS: o nó está
-        com `EVIOCGRAB`, e só por aqui se lê. O primário sai de `daemon._last_state`. Leitura
-        pura (`EvdevReader.snapshot()` devolve uma cópia). Ficam fora o jogador pendente (`vpad
-        is None`), a identidade `path:...` e o leitor cujo snapshot falhou.
-        """
         out: dict[str, EvdevSnapshot] = {}
         for mac, player in list(self._players.items()):
             if player.vpad is None or self._espera(player) or mac.startswith("path:"):
@@ -240,92 +188,6 @@ class CoopManager:
         return out
 
     def mesa(self) -> list[dict[str, Any]]:
-        """Um item por JOGADOR: QUAL controle físico alimenta QUAL vpad.
-
-        QUEM-É-QUEM-01, entrega **E1** (sprint
-        a sprint `QUEM-E-QUEM-01`).
-        Até aqui o estado publicado dizia `coop.players: 4` — um NÚMERO. A
-        pergunta de produto às 04:05 de 15/08/2026 — *"o vpad e o físico correspondem
-        ao mesmo?"* — **não pôde ser lida do estado publicado**: foi paga
-        apertando X em cada controle, quatro vezes, à mão (é o buraco que
-        `scripts/ensaios/quem_e_quem.py` declara em voz alta: *"Nenhum arquivo
-        de /sys carrega essa ligação"*).
-
-        **A informação nunca precisou ser medida: existe aqui dentro por
-        construção.** É este manager que cria o vpad de cada secundário a
-        partir de um físico (`_spawn_player` → `_promote_player`), e o par
-        `identity ↔ vpad` fica guardado em `_SecondaryPlayer`. O que faltava
-        era publicá-lo — o defeito mais caro desta casa, "a casa sabe e o
-        produto não faz", na sua forma mais barata de curar.
-
-        **Isto é IDENTIFICAÇÃO INTERNA E DIAGNÓSTICO, não vocabulário de
-        interface e não seleção de alvo — a distinção é DELIBERADA.** O alvo
-        por MAC foi derrubado por decisão em 13/08/2026 como estratégia de produto
-        (nenhuma aba escolhe controle por endereço, e nenhuma passa a
-        escolher). O que esta lista responde é outra pergunta, a de quem
-        depura: *o produto está mesmo ligando cada físico ao vpad que ele
-        pensa?* A tela consome isto como DICA (tooltip) do card que a tela já lê,
-        nunca como rótulo nem como seletor.
-
-        O item, por jogador. Os dois primeiros campos repetem de propósito o
-        NOME que ``controllers[]`` já usa para o mesmo fato — fato igual, nome
-        igual, e quem lê casa as duas listas sem tabela de tradução:
-
-        - ``uniq`` — o MAC do físico que alimenta este vpad, ou ``None`` quando
-          a identidade é um fallback por path (não há como casar).
-        - ``player`` — o número ÚNICO da mesa, de `numeros_de_jogador()`, a
-          MESMA função que decide o desenho da lâmpada e o rótulo do card
-          (MESA-CHEIA-12). Ler `player_index` cru aqui cruzaria os fios: ele é
-          o índice de ALOCAÇÃO do vpad, e as duas ordens só coincidem por sorte.
-        - ``is_primary`` — este é o P1 (vpad `daemon._gamepad_device`). Mesmo
-          fato, mesmo nome que ``controllers[].is_primary``.
-        - ``vpad_backend`` / ``vpad_uniq`` / ``vpad_nome`` / ``vpad_indice`` —
-          a identidade do gamepad virtual, de `identidade_do_vpad` (a mesma
-          função que a E2 usa no ``per_vpad``, para que as duas listas nunca
-          descrevam o mesmo vpad de dois jeitos).
-        - ``aguardando_grab`` — jogador registrado SEM vpad, esperando o
-          EVIOCGRAB confirmar (BUG-COOP-GRAB-PENDING-VPAD-01). Sai na lista de
-          propósito: o físico já está na mesa, e o desequilíbrio é o fato.
-        - ``nome_divergente`` — a **E3**: `True` quando o ``player`` publicado
-          e o ``vpad_indice`` que está DENTRO do nome do vpad diferem.
-
-          **O QUE ELE SIGNIFICA MUDOU EM 07/09/2026 (A-MESMA-LINGUA-01), e a
-          diferença é o ponto inteiro.** Até hoje ele dizia *"estes dois
-          inteiros vêm de espaços de numeração diferentes"* — e por isso ficava
-          `True` para sempre, nos quatro controles do ensaio, sem que nada
-          jamais o apagasse. Agora o nome NASCE do número da carta
-          (:meth:`CoopManager.numero_para_o_nome`), então o normal é `False` e
-          o alarme passa a dizer uma coisa só, verificável e temporária: *a
-          fila andou depois que este vpad nasceu.*
-
-          O aviso continua sendo obrigatório porque a cura não alcança o
-          depois: o nome vai no `UHID_CREATE2`/`UI_DEV_SETUP` e o kernel não
-          tem operação de renomear — corrigi-lo ao vivo seria derrubar e
-          recriar o nó, e o jogo veria um gamepad desconectando no meio da
-          partida. Sem o aviso, casar ``player == N`` com ``Hefesto P{N}``
-          leria o dispositivo de outro jogador — medição confiante e errada, a
-          armadilha nº 1 daqui.
-
-        PRIVACIDADE — o MAC do físico vai INTEIRO, e o porquê está escrito
-        aqui para não ser reaberto. (1) Não é exposição nova: o mesmo endereço
-        já viaja no `state_full` desde a FEAT-STATE-PER-CONTROLLER-01, em
-        ``controllers[].uniq``; publicar um MAC mascarado AQUI criaria um
-        segundo endereço, incapaz de casar com o primeiro, e a GUI (que casa
-        card↔vpad por `uniq`) não teria como usar a lista — a cura nasceria
-        morta. (2) O `state_full` só trafega no socket LOCAL do usuário
-        (`ipc_server`), sob permissão de usuário. (3) A regra dura da casa é
-        *"nada de MAC real em ARQUIVO VERSIONADO"*, e nenhum caminho leva
-        daqui a um: o que o repositório guarda são os ensaios e os testes, e
-        os dois só conhecem as faixas forjadas (`02:fe`, `aa:bb:cc`,
-        `e8:47:3a`) — `scripts/check_anonymity.sh` é o portão que reprova o
-        contrário. O ``vpad_uniq``, esse, é forjado por construção e não
-        identifica hardware nenhum.
-
-        Com o co-op DESLIGADO a lista tem um item só, e isso é a verdade e não
-        uma amputação: fora do co-op o INPUT vem só do primário (ver o
-        cabeçalho deste módulo), então nenhum outro físico alimenta vpad
-        nenhum. Um item por físico ali diria o contrário.
-        """
         numeros = self.numeros_de_jogador()
         itens: list[dict[str, Any]] = []
         primary = self._primary_identity()
@@ -357,7 +219,6 @@ class CoopManager:
         return str(path) if path is not None else None
 
     def _primary_identity(self) -> str | None:
-        """Identidade (MAC) do primário; fallback por path do reader."""
         ctrl = getattr(self._daemon, "controller", None)
         uniq = getattr(ctrl, "primary_uniq", None)
         if uniq:
@@ -367,7 +228,6 @@ class CoopManager:
 
 
     def _garantir_aviso_de_primario(self) -> None:
-        """Pendura o aviso de troca de primário no backend. Idempotente."""
         ctrl = getattr(self._daemon, "controller", None)
         if ctrl is None or ctrl is self._backend_avisado:
             return
@@ -381,7 +241,6 @@ class CoopManager:
         self._pendurar_a_espera_do_posto(ctrl)
 
     def ceder_ao_primario(self, anterior: str | None, novo: str | None) -> None:
-        """O controle `novo` virou o primário — solte-o AGORA, antes do retarget."""
         if novo is None:
             return
         _largar_o_p1_do_de_fora(self)
@@ -400,11 +259,6 @@ class CoopManager:
         )
 
     def _calar_o_motor_que_o_pad_deixou(self, identity: str, player: Any) -> None:
-        """Na cessão, antes do retarget: o motor que o pad do cedido deixou ligado para.
-
-        Depois da troca o pad dele não fala mais com o aparelho, e o zero do jogo
-        cairia no descarte; sem este, o motor ficaria preso até o pad 1 escrever.
-        """
         if identity.startswith("path:"):
             return
         ultimo = getattr(player.vpad, "ff_last_sent", (0, 0))
@@ -416,10 +270,6 @@ class CoopManager:
             apply_game_rumble(self._daemon, 0, 0, target_uniq=identity, vpad=player.vpad)
 
     def _recolher_os_cedidos(self) -> None:
-        """Desmonta, no poll loop, os jogadores que cederam o controle ao P1.
-
-        O pad do cedido sai sem nada apertado: a leitura dele já é do pad do P1.
-        """
         for identity in [
             mac for mac, p in self._players.items() if p.cedido_ao_primario
         ]:
@@ -428,7 +278,6 @@ class CoopManager:
             self._isolar("cedido", identity, functools.partial(self._teardown_player, identity))
 
     def _isolar(self, passo: str, identity: str, fn: Callable[[], Any]) -> None:
-        """Um jogador que levanta não leva os outros: a pilha vai ao diário uma vez por episódio."""
         chave = (passo, identity)
         try:
             fn()
@@ -448,12 +297,6 @@ class CoopManager:
         self, *, force: bool = False, origem: str | None = None,
         nos: tuple[dict[str, Path], dict[str, EntradaDeFora]] | None = None,
     ) -> None:
-        """Reconcilia os secundários com os controles plugados. Idempotente.
-
-        A descoberta abre e fecha todo nó de ``/dev/input``: no fio do laço a volta corre em fio
-        próprio, e este `sync` renasce com ``nos`` quando a resposta chega. O pedido forçado anda
-        na hora sobre os nós já vistos, e a volta confere depois.
-        """
         self._garantir_aviso_de_primario()
         self._o_prazo_do_lugar_guardado_espera_o_jogo()
         if not self.should_be_active():
@@ -545,7 +388,6 @@ class CoopManager:
         self, mac: str, caminho: str | None, desired_flavor: Any, desired_caminho: Any,
         desired_roupa: Any, mascara_espera: str | None,
     ) -> None:
-        """Derruba, recria ou troca a roupa de UM jogador do `sync` pelo que a mesa pede agora."""
         from hefesto_dualsense4unix.daemon.subsystems.external_mask import (
             mascara_efetiva,
             vpad_ficou_para_tras,
@@ -597,7 +439,6 @@ class CoopManager:
     def _nos_de_agora(
         self, force: bool, origem: str | None
     ) -> tuple[dict[str, Path], dict[str, EntradaDeFora]] | None:
-        """Os nós da mesa agora; ``None`` quando a resposta só vem da descoberta em fio próprio."""
         try:
             laco = asyncio.get_running_loop()
         except RuntimeError:
@@ -613,7 +454,6 @@ class CoopManager:
         return self._nos_vistos if force else None
 
     def _descobrir(self, laco: asyncio.AbstractEventLoop) -> None:
-        """A volta da descoberta, fora do laço; o pedido feito durante a volta a refaz."""
         nos: tuple[dict[str, Path], dict[str, EntradaDeFora]] | None = None
         try:
             while True:
@@ -632,7 +472,6 @@ class CoopManager:
     def _os_nos_chegaram(
         self, nos: tuple[dict[str, Path], dict[str, EntradaDeFora]] | None
     ) -> None:
-        """A descoberta voltou ao laço: o `sync` que a pediu anda agora. Nunca levanta."""
         self._descobrindo = False
         force, origem = self._pedido_dos_nos
         self._pedido_dos_nos = (False, None)
@@ -645,13 +484,6 @@ class CoopManager:
             logger.warning("coop_sync_da_descoberta_falhou", err=str(exc))
 
     def _adotar_o_numero_do_jogo(self) -> None:
-        """O número que o jogo escreveu nas lâmpadas de um pad passa a ser o do Hefesto.
-
-        O Hefesto troca o número do aparelho com quem tinha o do jogo, e o lugar dele na
-        mesa do jogo troca junto: nenhum pad renasce com o jogo aberto. Só com o jogo na
-        autoridade, só no fio do laço e só entre jogadores do co-op (o P1 não troca por
-        aqui). A recusa se diz uma vez por mudança (`_a_recusa_e_nova`).
-        """
         marcas = getattr(self._daemon, "_numero_que_o_jogo_escreveu", None)
         self._esquecer_as_recusas(marcas)
         if not self._jogo_com_a_autoridade():
@@ -689,7 +521,6 @@ class CoopManager:
     def _trocar_pelo_numero_do_jogo(
         self, alvo: str, jogo: int, numero_de: Callable[..., Any]
     ) -> bool:
-        """Uma troca de :meth:`_adotar_o_numero_do_jogo`. True = o registro mudou."""
         def numero(chave: str) -> int | None:
             with contextlib.suppress(Exception):
                 bruto = numero_de(chave, assign=False)
@@ -747,12 +578,6 @@ class CoopManager:
         return True
 
     def o_numero_pedido_pela_tela(self, chaves: Iterable[str]) -> frozenset[str]:
-        """O número pedido pela tela vence o que o jogo escreveu nas lâmpadas até o jogo fechar.
-
-        D-2311-O-NUMERO-DO-JOGADOR-TROCA-PELA-TELA-COM-O-JOGO-ABERTO. Devolve as chaves que
-        entraram agora, para quem pediu desfazer só as suas (`esquecer_o_pedido_da_tela`). O posto
-        do P1 segue o pedido na hora (`seguir_o_numero_pedido` do backend).
-        """
         pedidas = frozenset(h for h in (_so_hex(str(c)) for c in chaves) if h)
         novas = pedidas - self._pedidos_da_tela
         self._pedidos_da_tela = self._pedidos_da_tela | novas
@@ -760,7 +585,6 @@ class CoopManager:
         return novas
 
     def _o_posto_segue_o_pedido(self, chaves: frozenset[str]) -> None:
-        """O primário se reelege pela carta que a tela pediu, sem esperar o tique. Nunca levanta."""
         seguir = getattr(getattr(self._daemon, "controller", None), "seguir_o_numero_pedido", None)
         if not chaves or not callable(seguir):
             return
@@ -771,18 +595,15 @@ class CoopManager:
             logger.warning("o_posto_nao_seguiu_o_pedido", err=str(exc))
 
     def esquecer_o_pedido_da_tela(self, chaves: Iterable[str]) -> None:
-        """O pedido recusado não segura o número do jogo."""
         self._pedidos_da_tela = self._pedidos_da_tela - frozenset(chaves)
 
     def _a_recusa_e_nova(self, alvo: str, recusa: tuple[Any, ...]) -> bool:
-        """A recusa do número do jogo difere da última dita deste controle? Guarda-a."""
         if self._recusas_do_numero.get(alvo) == recusa:
             return False
         self._recusas_do_numero[alvo] = recusa
         return True
 
     def _esquecer_as_recusas(self, marcas: Any) -> None:
-        """A recusa de quem saiu da mesa ou largou a marca do jogo volta a se poder dizer."""
         if not self._recusas_do_numero:
             return
         vivas = {_so_hex(str(alvo)) for alvo in marcas} if isinstance(marcas, dict) else set()
@@ -792,12 +613,6 @@ class CoopManager:
 
     @staticmethod
     def _publicar_a_mesa(vistos: Iterable[str] | None, *, ativa: bool = True) -> None:
-        """O retrato da mesa para o som: quem o co-op já viu (``None`` = o mesmo de antes).
-
-        O controle que entra com o jogo aberto aparece no sysfs antes do
-        ``sync`` (até 2 s); o som espera pela porta dele enquanto o co-op, no
-        ar, ainda não o viu (``pad_usb.a_ancora_ou_a_espera``).
-        """
         from hefesto_dualsense4unix.integrations import pad_usb
 
         if ativa:
@@ -806,11 +621,6 @@ class CoopManager:
             pad_usb.a_mesa_saiu()
 
     def _a_mascara_espera_o_jogo(self, mac: str, origem: str | None) -> bool:
-        """O pad deste secundário, que ficou para trás da máscara, espera o jogo?
-
-        Pergunta ao dono da trava (`gamepad._recriacao_bloqueada_por_jogo`).
-        ``origem`` ``None`` é o ciclo forçado por quem já perguntou: não espera.
-        """
         if origem is None:
             return False
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
@@ -824,7 +634,6 @@ class CoopManager:
     def _segura_na_troca_de_transporte(
         self, player: _SecondaryPlayer, no_de_agora: str | None
     ) -> bool:
-        """O jogador que está TROCANDO de transporte fica com o vpad. Devolve se segurou."""
         if no_de_agora is not None and no_de_agora == player.evdev_path:
             return False
         pergunta = getattr(
@@ -857,7 +666,6 @@ class CoopManager:
 
 
     def algum_boneco_ficou_para_tras(self) -> bool:
-        """Algum secundário veste máscara, canal ou roupa diferente da efetiva de agora?"""
         from hefesto_dualsense4unix.daemon.subsystems.external_mask import (
             vpad_ficou_para_tras,
         )
@@ -885,17 +693,11 @@ class CoopManager:
         )
 
     def _roupa(self) -> int:
-        """A roupa que o pad do secundário veste agora: a mesma pergunta do P1."""
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import a_roupa_que_o_pad_veste
 
         return a_roupa_que_o_pad_veste(self._daemon)
 
     def _trocar_a_roupa(self, chave: str) -> None:
-        """Derruba SÓ o pad de `chave` e o pede de novo, na roupa de agora.
-
-        O físico segue preso e escondido (`_derrubar_para_renascer`): trocar de
-        roupa não é trocar de controle, e o jogador não fica um instante sem dono.
-        """
         jogador = self._players.get(chave)
         if jogador is None or jogador.vpad is None:
             return
@@ -911,11 +713,6 @@ class CoopManager:
             self._promote_player(jogador)
 
     def vestir_a_roupa(self) -> list[str]:
-        """Todo secundário que veste outra roupa renasce vestido, em sequência, na ordem da carta.
-
-        A porta do `gamepad.vestir_a_roupa`, que já perguntou a trava. Devolve
-        as identidades dos que vestem a roupa de agora ao final.
-        """
         from hefesto_dualsense4unix.integrations.virtual_pad import a_roupa_mudou
 
         roupa = self._roupa()
@@ -937,35 +734,12 @@ class CoopManager:
         return normalize_flavor(getattr(cfg, "gamepad_flavor", None))
 
     def _caminho(self) -> str | None:
-        """O caminho escolhido (MODO-DE-CONEXAO-01), ou ``None`` = ninguém escolheu.
-
-        O-CAMINHO-NAO-VAZA-01 (17/09/2026) — ESTA LINHA NÃO MUDOU, e a razão
-        está aqui porque a leva chegou querendo mudá-la. O vazamento que levava
-        a mesa inteira para o `xbox` do jogo anterior era o SLOT que a mesa lê
-        ficar rançoso: `gamepad._guardar_o_caminho` nunca o limpava, então o
-        jogo sem opinião herdava o canal do anterior e os três secundários
-        nasciam em uinput atrás de um P1 já em uhid — sem
-        `_start_player_motion_reader`, isto é, sem giroscópio para ninguém além
-        do jogador 1, e sem uma linha de log dizendo por quê. Com o slot
-        acompanhando a sessão, ler daqui voltou a ser correto.
-
-        E NÃO se pergunta o canal ao vpad do P1 (`caminho_do_vpad`): a resposta
-        dele é DERIVADA da máscara quando ninguém escolheu, e um P1 com cartão
-        `xbox` passaria a derrubar todo secundário `dualsense` a cada tique — a
-        MÁSCARA-POR-JOGADOR-01 virada do avesso. Medido: foi o que aconteceu ao
-        tentar, e `test_a_mascara_do_cartao_vale_com_o_vpad_de_pe` reprovou.
-        """
         from hefesto_dualsense4unix.integrations.virtual_pad import normalizar_caminho
 
         cfg = getattr(self._daemon, "config", None)
         return normalizar_caminho(getattr(cfg, "gamepad_caminho", None))
 
     def _next_player_index(self) -> int:
-        """Menor índice de jogador livre (≥2).
-
-        Estável para quem já está vivo (ninguém é renumerado) e sem duplicata:
-        o índice de um jogador que saiu é reusado pelo próximo que entrar.
-        """
         used = {p.player_index for p in self._players.values()}
         index = 2
         while index in used:
@@ -973,104 +747,6 @@ class CoopManager:
         return index
 
     def numero_para_o_nome(self, identity: str, fallback: int) -> int:
-        """O número que vai DENTRO do nome do vpad deste controle.
-
-        A-MESMA-LINGUA-01 (07/09/2026). Decisão de produto: os dois nomes
-        falam a mesma língua.
-
-        **A pergunta é feita ao DONO, e o dono é um só.** O número que a carta
-        mostra sai de :meth:`numeros_de_jogador` — a fila de chegada
-        (`identity_registry`), a MESMA função que escolhe o desenho aceso na
-        barra de player e o rótulo do card desde a MESA-CHEIA-12. O nome do
-        vpad passa a sair da fila também, em vez de guardar cópia do
-        `player_index`. É a regra desta casa: *quando um valor tem dono, a
-        régua PERGUNTA ao dono.*
-
-        O QUE ESTAVA ERRADO, medido no ensaio em 07/09/2026 com os
-        QUATRO na mesa — e era **4 de 4**, nenhum acerto por sorte:
-
-        | aparelho                | carta | nome do vpad |
-        |-------------------------|-------|--------------|
-        | Cosmic Red (cabo, P1)   | 2     | `Hefesto P1` |
-        | Starlight Blue (rádio)  | 4     | `Hefesto P3` |
-        | Galactic Purple (rádio) | 1     | `Hefesto P4` |
-        | White (cabo)            | 3     | `Hefesto P2` |
-
-        O `state_full` publicava `nome_divergente: true` nos quatro itens da
-        mesa desde a QUEM-É-QUEM-01/E3 — a casa SABIA e o produto não fazia,
-        o defeito mais caro daqui, na sua forma mais barata de curar.
-
-        `fallback` é o `player_index` (índice de ALOCAÇÃO do vpad). Ele
-        continua sendo a resposta quando não há registro de identidade
-        (FakeController, backend legado, dublê de teste): sem fila, o
-        histórico segue intacto.
-
-        **O NOME SÓ PODE NASCER CERTO — ele não se corrige vivo.** O nó uhid
-        recebe o nome em `UHID_CREATE2` e o ABI do kernel não tem operação de
-        renomear (`/usr/include/linux/uhid.h`: `CREATE2`, `DESTROY`, `START`,
-        `STOP`, `OPEN`, `CLOSE`, `OUTPUT`, `GET_REPORT*`, `SET_REPORT*`,
-        `INPUT2` — e nada mais); o uinput é igual, o nome vai no `UI_DEV_SETUP`
-        antes do `UI_DEV_CREATE`. Renomear é DERRUBAR e RECRIAR.
-
-        **O PREÇO DE RECRIAR, medido no journal, 07/09/2026**
-        (um replug real do controle branco, `uhid_device_created` →
-        `vpad_uhid_ativo` → sinks de volta → `launch_env` reassentado):
-
-        | marco                       | atraso desde o `CREATE2` |
-        |-----------------------------|--------------------------|
-        | `uhid_bind_ok`              | 10,1 ms                  |
-        | `vpad_uhid_ativo`           | 60,6 ms                  |
-        | motion reader de volta      | 561 ms                   |
-        | réplicas (lightbar/LED)     | 658 ms                   |
-        | `launch_env` reassentado    | 3,1 s                    |
-
-        E o custo que os milissegundos não contam: o jogo recebe um
-        `REMOVED`+`ADDED` de gamepad — controle arrancado da mão no meio da
-        partida (é a mesma R-04 que o `start_gamepad_emulation` já se recusa a
-        pagar quando o jogo está com a autoridade).
-
-        **E O PIOR NÃO É O PREÇO UNITÁRIO, É QUANTOS PAGAM.** O número da
-        carta é uma COLOCAÇÃO entre os PRESENTES (`identity_registry.slot_for`:
-        *"um controle cujo lugar na fila é o terceiro exibe 1 quando é o único
-        ligado"*). Uma bateria que acaba no jogador 1 muda o número de TODOS os
-        que vêm atrás — renomear ao vivo derrubaria os outros três vpads por
-        causa de um controle que nem era deles.
-
-        Por isso esta função é chamada na PROMOÇÃO, e o `nome_divergente` de
-        :func:`_item_da_mesa` passa a significar exatamente *"a fila andou
-        depois que este vpad nasceu"* — que é a única coisa que ele pode
-        significar de honesto.
-
-        **ATÉ ONDE ESTE NÚMERO CHEGA — medido em 07/09/2026, e a fronteira é
-        real.** Ele chega ao nome do nó evdev, ao `/proc/bus/input/devices` e
-        à API **Joystick** da SDL (`SDL_JoystickNameForIndex` devolve o nome
-        certo de cada um dos quatro). Ele **NÃO chega** à API
-        **GameController**, que é a que a maioria dos jogos usa:
-
-            idx  SDL_JoystickNameForIndex   SDL_GameControllerNameForIndex
-             1   ...(Hefesto P1)            ...(Hefesto P1)
-             3   ...(Hefesto P2)            ...(Hefesto P1)
-             5   ...(Hefesto P3)            ...(Hefesto P1)
-             7   ...(Hefesto P4)            ...(Hefesto P1)
-
-        A CAUSA, medida e não deduzida: os bytes 2-3 do GUID da SDL são o
-        CRC16 do NOME, então os quatro vpads têm GUIDs diferentes; a busca de
-        mapping cai de volta para o GUID com o CRC zerado, os quatro colapsam
-        em `030000004c050000f20d000000810000`, e UM mapping só — o primeiro
-        registrado, que carrega o nome do P1 — responde pelos quatro. O
-        `SDL_GameControllerName` devolve o nome do MAPPING, não o do nó. Ver
-        a medição inteira em `integrations.uinput_gamepad.NINTENDO_PROCON_NAME`.
-
-        E `SDL_JoystickGetDevicePlayerIndex` não é saída: ele devolve a ordem
-        de ENUMERAÇÃO (0..7), nunca a carta.
-
-        **O QUE ISSO NÃO DERRUBA:** a cura continua certa e continua valendo.
-        O defeito que a cura fechou era a casa falar duas línguas sobre si mesma
-        — a carta dizendo 2 e o nó dizendo `Hefesto P1`, em 4 de 4. O que a
-        medição acrescenta é que fazer o JOGO ler esse número é outro
-        trabalho, e não se ganha trocando o nome: pede mapping por GUID
-        (`SDL_GAMECONTROLLERCONFIG`) ou o `player_index` da própria SDL.
-        """
         numeros = self.numeros_de_jogador()
         numero = numeros.get(identity)
         if isinstance(numero, int) and not isinstance(numero, bool) and numero >= 1:
@@ -1080,7 +756,6 @@ class CoopManager:
     def _externos_escondidos(
         self, externos: Mapping[str, EntradaDeFora]
     ) -> dict[str, str]:
-        """Identidade -> nó evdev de cada controle de fora cujo hidraw o broker já escondeu."""
         for chave in [c for c in self._esconderijo if c not in externos and c not in self._players]:
             self._soltar_o_esconderijo(chave)
         self._pares_de_fora = {chave: entrada[2] for chave, entrada in externos.items()}
@@ -1093,7 +768,6 @@ class CoopManager:
         return prontos
 
     def _pedir_o_esconderijo(self, chave: str, hidraw: str | None) -> None:
-        """O hidraw do controle de fora sai do jogo antes de o pad virtual dele nascer."""
         if not hidraw:
             self._esconderijo[chave] = False
             logger.info("coop_externo_sem_hidraw_fica_nativo", identity=chave)
@@ -1128,7 +802,6 @@ class CoopManager:
         broker_call_nonblocking(self._daemon, _esconder)
 
     def _soltar_o_esconderijo(self, chave: str) -> None:
-        """O hidraw do controle de fora volta ao jogo (só o que foi escondido)."""
         escondido = self._esconderijo.pop(chave, None)
         hidraw = self._hidraw_dos_externos.pop(chave, None)
         if not escondido or not hidraw:
@@ -1157,12 +830,9 @@ class CoopManager:
         ) and not _o_lugar_1_guardado(self._daemon)
 
     def o_de_fora_no_p1(self) -> _SecondaryPlayer | None:
-        """O controle de fora que dirige o pad do P1 por estar sozinho na mesa."""
         return next((p for p in self._players.values() if getattr(p, "no_p1", False)), None)
 
     def _sentar_o_de_fora_no_p1(self, sozinho: bool) -> None:
-        """Sem DualSense e vencido todo lugar guardado, o de fora dirige o pad do P1 (D-2409):
-        na carta, primeiro quem não tem pad, depois quem joga no pad próprio."""
         if not sozinho or not self._o_p1_esta_livre():
             return
         de_fora = _quem_senta_no_p1_vago(self)
@@ -1186,7 +856,6 @@ class CoopManager:
         self._materialize_launch_env()
 
     def _seguir_o_p1_emprestado(self, sozinho: bool) -> None:
-        """O de fora larga o pad do P1 quando um DualSense chega, e segue o pad recriado."""
         player = self.o_de_fora_no_p1()
         if player is None:
             return
@@ -1214,15 +883,9 @@ class CoopManager:
         self._materialize_launch_env()
 
     def externos_sentados(self) -> int:
-        """Quantos controles de fora estão sentados na mesa, com ou sem o pad virtual."""
         return sum(1 for p in self._players.values() if p.externo)
 
     def pares_de_fora_escondidos(self) -> tuple[tuple[int, int], ...]:
-        """Os pares VID/PID dos controles de fora que o jogo pode deixar de ver pelo SDL.
-
-        Um par entra só quando todo controle de fora com ele está sentado com o pad
-        virtual vivo, e nenhum pad virtual da mesa veste o mesmo par.
-        """
         from hefesto_dualsense4unix.daemon.launch_env import PAR_DA_MASCARA
 
         vestidos = {PAR_DA_MASCARA.get(f) for f in self._mascaras_vestidas()}
@@ -1253,15 +916,6 @@ class CoopManager:
     def _spawn_player(
         self, identity: str, path: str, *, externo: bool = False, no_p1: bool = False
     ) -> None:
-        """Cria um jogador secundário para o controle `identity` no node `path`.
-
-        BUG-COOP-GRAB-PENDING-VPAD-01: o vpad SÓ nasce com grab CONFIRMADO
-        ("held"). Recusa imediata de EVIOCGRAB → nada é criado (retry natural
-        no próximo sync, BUG-COOP-GRAB-SILENT-FAIL-01). Grab "pending" (a
-        thread do reader ainda não abriu o device) → o jogador é registrado
-        SEM vpad — o jogo não vê nada — e `_promote_pending` (todo tick) cria
-        o vpad quando o grab confirmar.
-        """
         from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
         target = None if identity.startswith("path:") else identity
@@ -1307,7 +961,6 @@ class CoopManager:
             self._armar_sossego_do_launch_env("jogador de co-op aguardando grab")
 
     def _promote_pending(self) -> None:
-        """Promove jogadores "aguardando grab": cria o vpad quando "held"."""
         self._rearmar_os_relogios_dos_de_fora()
         pendentes = [
             i for i, p in self._players.items() if p.vpad is None and not self._na_fila(i)
@@ -1316,7 +969,6 @@ class CoopManager:
             self._isolar("promover", identity, functools.partial(self._promover_um, identity))
 
     def _promover_um(self, identity: str) -> None:
-        """Cria o vpad de quem confirmou o grab; derruba quem o grab recusou."""
         player = self._players.get(identity)
         if player is None or player.vpad is not None or self._na_fila(identity):
             return
@@ -1334,16 +986,6 @@ class CoopManager:
             self._retry_spawn = True
 
     def _make_player_rumble_sink(self, identity: str) -> Callable[[int, int], None]:
-        """Sink de FF do vpad de UM jogador → rumble no controle DELE (por MAC).
-
-        FEAT-VPAD-FF-PASSTHROUGH-01: delega em `apply_game_rumble` com
-        `target_uniq=MAC` — targeting via a API por-uniq do backend
-        (`set_rumble_for`, PERFIL-01, sem flip do seletor global), com a
-        política global de intensidade e o respeito ao rumble fixado já
-        embutidos lá. Identidade sem MAC ("path:...") não tem como casar o
-        handle → broadcast (limitação documentada; não acontece com DualSense
-        real).
-        """
         daemon = self._daemon
         dono = self._players.get(identity)
         if dono is not None and getattr(dono, "externo", False):
@@ -1371,7 +1013,6 @@ class CoopManager:
     def _ralo_do_rumble_do_externo(
         self, identity: str, dono: _SecondaryPlayer
     ) -> Callable[[int, int], None]:
-        """O rumble do jogo no pad virtual do controle de fora vai ao nó dele."""
         from hefesto_dualsense4unix.core.motor_do_no import MotorDoNo
 
         daemon = self._daemon
@@ -1389,27 +1030,10 @@ class CoopManager:
         return _sink
 
     def _o_pad_sem_dono(self, identity: str, dono: Any = None) -> bool:
-        """O pad deste jogador cedeu o aparelho ao P1 e se recolhe calado.
-
-        O-PAD-CEDIDO-CALA-O-GATILHO-E-A-LUZ-TAMBEM-01: depois da cessão o aparelho
-        dirige o pad 1, e NENHUMA saída do pad que cedeu (vibração, gatilho, luz,
-        LED de jogador, microfone, fim de sessão) pode chegar a ele. `dono` é o
-        jogador que o pad serve, guardado quando os ralos nascem: no recolhimento
-        ele já saiu de `_players`, e o `stop` do pad ainda fecha a sessão.
-        """
         jogador = dono if dono is not None else self._players.get(identity)
         return bool(getattr(jogador, "cedido_ao_primario", False))
 
     def _make_player_replica_sinks(self, identity: str) -> dict[str, Any]:
-        """Sinks de replicação (REPLICA-03) do vpad de UM jogador → físico DELE.
-
-        Espelho por-jogador do `make_primary_replica_sinks` do P1: gatilhos
-        adaptativos, lightbar e player-LEDs que o JOGO escrever no vpad deste
-        jogador vão para o controle da identidade dele (por MAC), e o fim da
-        sessão uhid devolve perfil/paleta/co-op. Identidade sem MAC
-        ("path:...") não tem alvo estável — os appliers descartam com log
-        (sem broadcast: réplica no controle errado é o bug P1-lightbar).
-        """
         daemon = self._daemon
         target = None if identity.startswith("path:") else identity
 
@@ -1461,13 +1085,6 @@ class CoopManager:
         return {nome: _calado_se_cedeu(nome, ralo) for nome, ralo in ralos.items()}
 
     def _promote_player(self, player: _SecondaryPlayer) -> None:
-        """Cria o vpad de um jogador com grab CONFIRMADO. Falha derruba o jogador.
-
-        Com o fio de nascimento do daemon (o laço do tique no ar) e no fio do laço,
-        o pad é PEDIDO e nasce fora dele: `_andar_a_fila` pede um por vez, na
-        ordem, e instala no tique seguinte à entrega. Sem o fio (a borda, o
-        dublê), nasce aqui, na hora.
-        """
         from hefesto_dualsense4unix.integrations.virtual_pad import (
             make_virtual_pad,
             o_fio_de_nascimento,
@@ -1497,7 +1114,6 @@ class CoopManager:
     def _pedido_do_pad(
         self, player: _SecondaryPlayer, calib: bytes | None
     ) -> tuple[str | None, dict[str, Any]]:
-        """Os argumentos do `make_virtual_pad` deste jogador, de agora, fora a identidade."""
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import controller_allows_uhid
 
         return self._flavor(), {
@@ -1511,32 +1127,19 @@ class CoopManager:
         }
 
     def _na_fila(self, chave: str) -> bool:
-        """O pad de `chave` foi pedido ao fio e ainda não foi instalado?"""
         if self._nascendo is not None and self._nascendo[0] == chave:
             return True
         return chave in self._fila_do_nascimento
 
     def _tirar_da_fila(self, chave: str) -> None:
-        """`chave` sai da fila do nascimento (o que já nasce no fio, não)."""
         self._fila_do_nascimento = tuple(c for c in self._fila_do_nascimento if c != chave)
 
     def pedir_o_p1(self, contexto: Any) -> None:
-        """O P1 pedido de novo entra na frente da fila do nascimento, antes de todo secundário.
-
-        A fila guarda a ordem das cartas (P1, depois P2 a P4), e é a ordem da fila que mantém
-        a dos nós que o jogo vê. O pedido novo toma o lugar do velho numa troca só: quem
-        fotografa de outro fio nunca vê a mesa sem P1 em voo entre os dois.
-        """
         self._largar_o_p1_que_nasce(no_lugar_de=contexto)
         self._fila_do_nascimento = (_CHAVE_DO_P1, *self._fila_do_nascimento)
         self._andar_a_fila()
 
     def o_p1_que_nasce(self) -> tuple[str, str | None, bool] | None:
-        """`(máscara, caminho, permite uhid)` do pad do P1 pedido ao fio e não instalado.
-
-        Vale da fila do nascimento até a instalação acabar; o fio que falha o tira daqui
-        antes da instalação, e `None` volta a valer.
-        """
         contexto = self._o_contexto_do_p1_em_voo()
         if contexto is None:
             return None
@@ -1547,7 +1150,6 @@ class CoopManager:
         )
 
     def _o_contexto_do_p1_em_voo(self) -> Any:
-        """O pedido do P1 pedido ao fio ou em instalação; o pad que falhou não conta."""
         contexto = self._p1_que_nasce
         if contexto is not None:
             return contexto
@@ -1557,13 +1159,6 @@ class CoopManager:
         return instalando[2] if instalando[3].pad is not None else None
 
     def os_pads_em_voo(self) -> tuple[PadEmVoo, ...]:
-        """Os pads pedidos ao fio e ainda não instalados: o P1 e cada secundário de pé na fila.
-
-        A leitura vai do estágio mais cedo ao mais tarde (o pedido do P1, a fila, o
-        `_nascendo`, o `_instalando`), a ordem contrária à do movimento: o item que
-        muda de estágio no meio da leitura aparece nos dois e nunca em nenhum. O
-        secundário ainda sem `vpad` conta; quem o instalou já conta pelo `vpad` dele.
-        """
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import controller_allows_uhid
 
         contexto = self._p1_que_nasce
@@ -1599,10 +1194,6 @@ class CoopManager:
         return tuple(em_voo)
 
     def _largar_o_p1_que_nasce(self, no_lugar_de: Any = None) -> None:
-        """Ninguém espera mais o P1 que nascia: o pedido dele sai da fila e do fio.
-
-        Com `no_lugar_de`, o pedido novo já entra no mesmo golpe que tira o velho.
-        """
         contexto, self._p1_que_nasce = self._p1_que_nasce, no_lugar_de
         self._tirar_da_fila(_CHAVE_DO_P1)
         if self._nascendo is not None and self._nascendo[0] == _CHAVE_DO_P1:
@@ -1613,12 +1204,6 @@ class CoopManager:
             pedido.descartar()
 
     def _andar_a_fila(self) -> None:
-        """Instala o pad que o fio entregou e pede o próximo: um por vez, na ordem.
-
-        O próximo pedido sai só depois que o anterior foi instalado, e é isso que
-        mantém a ordem dos nós que o jogo vê (a ordem da carta é de quem pede).
-        O pedido que acabou de sair não se instala na mesma volta.
-        """
         if not self._no_fio_do_laco():
             return
         if self._nascendo is not None:
@@ -1666,7 +1251,6 @@ class CoopManager:
             return
 
     def _entregar(self, chave: str, jogador: _SecondaryPlayer | None, pedido: Any) -> None:
-        """O pad que o fio entregou vai a quem o pediu, se ele ainda o quer."""
         if chave == _CHAVE_DO_P1:
             contexto = self._p1_que_nasce
             if contexto is None or contexto.pedido is not pedido:
@@ -1692,7 +1276,6 @@ class CoopManager:
     def _instalar_o_pad(
         self, player: _SecondaryPlayer, vpad: VirtualPad | None, ms: float | None
     ) -> None:
-        """O pad nasceu (ou não): instala no jogador, ou derruba só o jogador dele."""
         anotar_o_nascimento(self._daemon, ms)
         from hefesto_dualsense4unix.integrations import pad_usb
 
@@ -1731,17 +1314,8 @@ class CoopManager:
         self._materialize_launch_env()
         self._broker_hide_player(player)
 
-    def _read_player_calibration(self, identity: str) -> bytes | None:
-        """Feature 0x05 do físico de UM jogador (GYRO-01), ou None = canônico.
-
-        Vista fail-safe de `_calibration_pronta`: "ainda não resolveu" vira
-        None (o 0x05 canônico que o contrato do vpad já prevê). Quem PODE
-        adiar — só a promoção — chama `_calibration_pronta` direto.
-        """
-        return self._calibration_pronta(identity)[1]
 
     def _calibration_pronta(self, identity: str) -> tuple[bool, bytes | None]:
-        """`(resolvida?, calibração)` do jogador pelo CACHE — R-22."""
         if identity.startswith("path:") or self._e_externo(identity):
             return True, None
         cache = calibration_cache(self._daemon)
@@ -1766,7 +1340,6 @@ class CoopManager:
         return True, None
 
     def _prefetch_calibration(self, identity: str) -> None:
-        """Esquenta o cache do 0x05 de um jogador recém-registrado (R-22)."""
         if identity.startswith("path:") or self._e_externo(identity):
             return
         if identity in self._calib_sem_leitura or identity in self._calib_prazo:
@@ -1776,7 +1349,6 @@ class CoopManager:
         self._schedule_calibration(identity)
 
     def _schedule_calibration(self, identity: str) -> None:
-        """Agenda (fora do event loop) a leitura do 0x05 deste MAC — R-22."""
         from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
             broker_call_nonblocking,
         )
@@ -1785,7 +1357,6 @@ class CoopManager:
         broker_call_nonblocking(self._daemon, lambda: self._fill_calibration(identity))
 
     def _fill_calibration(self, identity: str) -> None:
-        """Lê o 0x05 e preenche o cache. Roda NA THREAD DO EXECUTOR (R-22)."""
         data: Any = None
         fn = getattr(self._daemon.controller, "read_calibration", None)
         if callable(fn):
@@ -1848,41 +1419,6 @@ class CoopManager:
         _o_de_fora_calou_ou_voltou(player, None)
 
     def _start_player_motion_reader(self, player: _SecondaryPlayer) -> None:
-        """Espelho de motion por jogador (GYRO-01 co-op): hidraw dele → vpad dele.
-
-        Gates — todos ESTRUTURAIS, isto é, verdades que não mudam enquanto este
-        jogador existir (fail-safe: sem reader o vpad segue com a IMU neutra):
-        - vpad de pé (no uinput do Xbox o leitor dá só o relógio do mudo, sem movimento);
-        - identidade com MAC (o hidraw por-uniq vem do backend pydualsense);
-        - backend que expõe `hidraw_path` (o `FakeController` não tem físico).
-
-        ESPELHO-QUE-NAO-NASCEU-01 (15/08/2026) — POR QUE NÃO SE OLHA O HANDLE
-        AQUI. Havia um quarto gate: `hidraw_path(identity) is None` reprovava na
-        hora, com a justificativa de que controle externo (8BitDo/Nintendo) não
-        tem handle no backend e fica sem espelho por design (8BIT-02, estudo
-        2026-07-19). **A decisão continua valendo; o gate é que olhava a coisa
-        errada.** Ele lia uma AMOSTRA INSTANTÂNEA de um valor que muda, e a lia
-        no pior instante possível: a promoção roda no tick do hotplug, enquanto
-        o `_open_one` do backend ainda está no ar para aquele MAC (até
-        `INIT_TIMEOUT_SEC` = 5 s por probe, e o BT chega a estourar esse teto).
-        Quem perdesse essa corrida ficava sem espelho PARA SEMPRE — este método
-        só é chamado uma vez, na promoção, e nada o reexecuta. Medido na mesa de
-        quatro em 15/08/2026: o vpad do jogador sem espelho entregava ~0,4 Hz ao
-        jogo (o poll loop de 60 Hz só emite no delta, e a janela 15..39 fica
-        congelada em `_MOTION_NEUTRAL`) contra 165-196 Hz dos outros três.
-
-        A garantia do 8BIT-02 não dependia deste gate e segue de pé sem ele: os
-        secundários saem de `discover_dualsense_evdevs()`, que é fechada em
-        `DUALSENSE_VENDOR`/`DUALSENSE_PIDS` — 8BitDo e Nintendo nunca chegam a
-        `_players`, e um DualSense sem MAC legível cai no gate `path:` acima.
-
-        O handle que ainda não abriu deixa de ser motivo de recusa porque o
-        `PhysicalReportReader` já sabe esperar: `_run` re-resolve o
-        `path_provider` a cada volta e faz backoff de 0,5 s a 5 s enquanto ele
-        devolve None, na thread dele, fora do event loop. É exatamente o que o
-        espelho do P1 (`subsystems/gamepad.start_motion_reader`) sempre fez — e
-        é por isso que o P1 nunca sofreu deste defeito.
-        """
         vpad = player.vpad
         if vpad is None:
             return
@@ -1922,7 +1458,6 @@ class CoopManager:
 
 
     def _player_hidraw_node(self, identity: str) -> str | None:
-        """`/dev/hidrawN` do físico DESTE jogador via `hidraw_path(uniq)`, ou None."""
         if identity.startswith("path:"):
             return None
         hidraw_fn = getattr(self._daemon.controller, "hidraw_path", None)
@@ -1934,7 +1469,6 @@ class CoopManager:
         return None
 
     def _broker_hide_player(self, player: _SecondaryPlayer) -> None:
-        """Hide do físico do jogador — SÓ com vpad confirmado E VIVO (BROKER-01)."""
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import vpad_vivo
 
         if self._e_externo(player.identity) or not vpad_vivo(player.vpad):
@@ -1954,7 +1488,6 @@ class CoopManager:
             broker_call_nonblocking(self._daemon, lambda: client.hide(node))
 
     def _broker_restore_player(self, identity: str) -> None:
-        """Restore do físico do jogador no `_teardown_player` (best-effort)."""
         with contextlib.suppress(Exception):
             node = self._player_hidraw_node(identity)
             if node is None:
@@ -1968,7 +1501,6 @@ class CoopManager:
             broker_call_nonblocking(self._daemon, lambda: client.restore(node))
 
     def _materialize_launch_env(self) -> None:
-        """Regrava as envs do wrapper hefesto-launch (best-effort, DEDUP-04)."""
         with contextlib.suppress(Exception):
             from hefesto_dualsense4unix.daemon.launch_env import (
                 armar_rematerializacao,
@@ -1979,7 +1511,6 @@ class CoopManager:
             armar_rematerializacao(self._daemon, motivo="borda de jogador de co-op")
 
     def _armar_sossego_do_launch_env(self, motivo: str) -> None:
-        """Arma o sossego SEM escrever — para a borda que não materializa."""
         with contextlib.suppress(Exception):
             from hefesto_dualsense4unix.daemon.launch_env import (
                 armar_rematerializacao,
@@ -2036,7 +1567,6 @@ class CoopManager:
         logger.info("coop_player_removed", identity=identity, players=self.player_count())
 
     def _zerar_rumble_do_jogador(self, identity: str) -> None:
-        """Manda UM report de stop ao controle que está saindo da mesa."""
         if identity.startswith("path:"):
             return
         force = getattr(self._daemon.controller, "force_rumble_stop", None)
@@ -2051,7 +1581,6 @@ class CoopManager:
 
 
     def _apply_coop_player_leds(self) -> None:
-        """Acende em cada controle o padrão canônico do SEU jogador."""
         if not self._players:
             logger.debug("coop_sem_secundario_nao_escreve_player_led")
             if self._camada_coop:
@@ -2074,13 +1603,6 @@ class CoopManager:
         self._led_indisponivel &= frozenset(padroes)
 
     def _alvos_de_numeracao(self) -> list[tuple[str, int]]:
-        """Quem recebe número nesta mesa, e o `fallback` de cada um.
-
-        Ordem fixa e declarada — primário primeiro, depois os secundários na
-        ordem em que entraram —, porque é a ordem que decide quem fica com o
-        número em caso de empate dentro de `_numero_exibido`. Identidade sem
-        MAC (`path:`) fica de fora: não há como casar o controle.
-        """
         alvos: list[tuple[str, int]] = []
         primary = self._primary_identity()
         if primary is not None and not primary.startswith("path:"):
@@ -2097,84 +1619,9 @@ class CoopManager:
         return alvos
 
     def numeros_de_jogador(self) -> dict[str, int]:
-        """MAC -> número ÚNICO deste controle na mesa. FONTE ÚNICA (MESA-CHEIA-12).
-
-        Medição de 15/08/2026, 01h00, com os QUATRO DualSense do usuário no rádio: o
-        desenho aceso na barra de player NÃO era o número que o daemon
-        publicava. Do `state_full` e do `/sys/class/leds` ao mesmo tempo:
-
-        (os controles vão pelo LUGAR NA FILA; nenhum endereço real aqui)
-
-        | controle       | `player` publicado | `player_slot` | desenho aceso |
-        |----------------|--------------------|---------------|---------------|
-        | 1º da fila     | 1                  | 1             | 1             |
-        | 4º da fila     | 2                  | 4             | **4**         |
-        | 2º da fila     | 3                  | 2             | **2**         |
-        | 3º da fila     | 4                  | 3             | **3**         |
-
-        A lâmpada acertava 4 de 4 contra o `player_slot` e 1 de 4 contra o
-        `player` — porque eram DOIS espaços de numeração, cada um com o seu
-        dono, e nenhum dos dois errado no seu domínio:
-
-        - a lâmpada saía de `_numero_exibido` → `identity_registry.slot_for`,
-          a FILA DE CHEGADA (`controllers.json`), colocação entre os
-          presentes;
-        - o `player` publicado saía de `player_indexes()` → `player_index`,
-          o índice de ALOCAÇÃO do vpad do co-op (`_next_player_index`: menor
-          livre ≥2, na ordem em que o co-op promoveu cada secundário).
-
-        As duas ordens só coincidem por sorte: a do co-op é a ordem em que o
-        grab confirmou nesta sessão, a da fila é a do registro de identidade.
-        Um replug basta para separá-las — e nesta mesa as duas estavam separadas
-        nos três secundários.
-
-        A verdade única é a FILA DE CHEGADA, por decisão de produto (sprint
-        `2026-08-14-INDICE-a-cor-do-controle-e-o-som-de-cada-jogador`: a
-        ordem é a da conexão naquele momento, e essa ordem
-        prevalece). A fila já governava a lâmpada e a cor automática
-        (`identity.make_identity_output_provider`); a partir daqui governa
-        também o número PUBLICADO — a lâmpada e o rótulo passam a ser a mesma
-        função do mesmo MAC, sempre, por construção.
-
-        D-30 / ORDEM-DE-CHEGADA-01 (15/08, 03:54) respondeu QUAL fila é essa,
-        e a resposta mudou o dono do inteiro sem mudar uma linha daqui: o
-        `slot_for` do registro passou a ordenar pela ordem de conexão DAQUELE
-        MOMENTO (o gravado desempata quem chegou junto). A união que a
-        MESA-CHEIA-12 fez continua intacta e é o que torna isso barato —
-        lâmpada e rótulo são a MESMA função, então trocar a fonte de um
-        trocou a do outro, sem chance de voltarem a divergir.
-
-        Sem registro (FakeController, backend legado, dublê de teste) cada um
-        cai no seu `fallback` histórico — primário 1, secundários pelo
-        `player_index` —, então nada muda para quem não tem fila.
-        """
         return self._numeros_em_duas_passadas()
 
     def _numero_exibido(self, identity: str, fallback: int, usados: set[int]) -> int:
-        """Número que este controle ACENDE na barra de player (R-24).
-
-        A lâmpada tinha DOIS espaços de numeração disputando-a e essa era a
-        queixa literal ("os dois controles aparecem como player 1"):
-
-        - o registro de identidade (`identity_registry`) dá o "Controle N" que
-          a GUI, a CLI e a cor automática exibem — keyed por MAC, reservado no
-          disconnect, agora estável entre boots (R-23);
-        - o co-op tem o `player_index`, o índice de ALOCAÇÃO do vpad (1..N
-          contíguo e REUSADO quando alguém sai — VPAD-03); o MAC e o nome do vpad
-          saíram dele (E3 e A-MESMA-LINGUA-01), e ele ficou como o `fallback` dos dois.
-
-        São coisas diferentes e as duas estão certas no seu domínio; o erro
-        era acender o SEGUNDO na lâmpada. Com o primário cravado em 1 e o Pro
-        Nintendo segurando o slot 1 no registro de externos, dois controles
-        acendiam "player 1" ao mesmo tempo. E o `player_index` reusa o índice
-        de quem saiu: P2 sai, P4 entra e herda o 2 — se P2 volta, dois "player
-        2". Aqui a lâmpada passa a falar SÓ o espaço único.
-
-        `fallback` = o `player_index` do co-op, usado quando não há registro
-        (FakeController, backend legado, dublê de teste) — sem registro, nada
-        muda em relação ao histórico. `usados` garante a última linha de
-        defesa: número já tomado NESTA passada nunca acende duas vezes.
-        """
         numero = self._numero_da_carta(identity)
         if numero is None or numero in usados:
             numero = fallback
@@ -2183,7 +1630,6 @@ class CoopManager:
         return numero
 
     def _numero_da_carta(self, identity: str) -> int | None:
-        """O número da carta deste controle, perguntado ao registro — ou None."""
         registry = getattr(self._daemon, "identity_registry", None)
         lampada = (
             getattr(registry, "numero_da_lampada", None) if registry is not None else None
@@ -2198,7 +1644,6 @@ class CoopManager:
         return None
 
     def _na_ordem_da_carta(self, identidades: Iterable[str]) -> list[str]:
-        """As identidades na ordem do número da carta; sem número, no fim."""
         lista = list(identidades)
         sem_numero = float("inf")
         return sorted(
@@ -2209,7 +1654,6 @@ class CoopManager:
         )
 
     def _pode_nascer_na_ordem(self, player: _SecondaryPlayer) -> bool:
-        """Este jogador PRONTO pode ganhar o vpad agora sem furar a fila?"""
         carta = self._numero_da_carta(player.identity)
         agora = time.monotonic()
         desde = self._pronto_desde.setdefault(player.identity, agora)
@@ -2243,7 +1687,6 @@ class CoopManager:
     def _publicar_camada_coop(
         self, padroes: dict[str, tuple[bool, bool, bool, bool, bool]], *, escrever: bool = True
     ) -> bool:
-        """Publica (ou revoga, com `{}`) a camada do co-op no backend (R-13)."""
         ctrl = getattr(self._daemon, "controller", None)
         publicar = getattr(ctrl, "set_coop_outputs", None)
         if not callable(publicar):
@@ -2266,7 +1709,6 @@ class CoopManager:
         return True
 
     def _profile_player_leds(self) -> tuple[bool, bool, bool, bool, bool] | None:
-        """Último padrão de player-LED aplicado pelo perfil/GUI (broadcast)."""
         ctrl = getattr(self._daemon, "controller", None)
         bits = getattr(getattr(ctrl, "_desired", None), "player_leds", None)
         if bits is None or len(bits) != 5:
@@ -2276,7 +1718,6 @@ class CoopManager:
     def _resolved_player_leds(
         self, mac: str
     ) -> tuple[bool, bool, bool, bool, bool] | None:
-        """Padrão de player-LED do perfil para `mac`, resolvido POR-UNIQ."""
         ctrl = getattr(self._daemon, "controller", None)
         reader = getattr(ctrl, "resolved_player_leds_for", None)
         if not callable(reader):
@@ -2293,7 +1734,6 @@ class CoopManager:
         return (bool(bits[0]), bool(bits[1]), bool(bits[2]), bool(bits[3]), bool(bits[4]))
 
     def _revert_single_player_led(self, mac: str) -> None:
-        """Devolve UM controle (por MAC) ao padrão do perfil. Best-effort."""
         if callable(getattr(getattr(self._daemon, "controller", None),
                             "set_coop_outputs", None)):
             return
@@ -2312,7 +1752,6 @@ class CoopManager:
             logger.debug("coop_player_led_revert_indisponivel", identity=mac)
 
     def _revert_player_leds(self) -> None:
-        """Restaura o padrão do perfil em TODOS os controles (co-op desligado)."""
         if not self._leds_overridden:
             return
         self._leds_overridden = False
@@ -2344,7 +1783,6 @@ class CoopManager:
     def _reassert_overridden_player_leds(
         self, default: tuple[bool, bool, bool, bool, bool] | None
     ) -> None:
-        """Re-escreve por-uniq (sysfs por MAC) os conectados com override efetivo."""
         ctrl = getattr(self._daemon, "controller", None)
         describe = getattr(ctrl, "describe_controllers", None)
         if not callable(describe):
@@ -2379,11 +1817,6 @@ class CoopManager:
 
 
     def forward_all(self, *, manter: bool = True) -> None:
-        """O co-op no tique: a manutenção (só no laço) e o repasse de cada secundário ao pad dele.
-
-        ``manter=False`` é o fio da entrada: só o repasse, que não marca o fio do laço; a
-        ordem, a fila e os nascimentos ficam com o laço. O repasse roda sob a trava da entrada.
-        """
         if manter:
             self._fio_do_laco = threading.get_ident()
             if self._ordem_pendente:
@@ -2494,7 +1927,6 @@ class CoopManager:
 
 
     def _jogo_com_a_autoridade(self) -> bool:
-        """O jogo está com a autoridade (o mesmo sinal STICKY da R-04)."""
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
             _autoridade_do_jogo,
         )
@@ -2502,11 +1934,6 @@ class CoopManager:
         return _autoridade_do_jogo(self._daemon)
 
     def _o_prazo_do_lugar_guardado_espera_o_jogo(self) -> None:
-        """D-3009: com o jogo na autoridade, o prazo de quem saiu não corre.
-
-        Uma chamada por ``sync``, antes do gate do co-op ligado: a regra vale
-        com um controle só, e o registro a repassa aos externos.
-        """
         registro = getattr(self._daemon, "identity_registry", None)
         segurar = getattr(registro, "segurar_os_prazos", None)
         if not callable(segurar):
@@ -2517,12 +1944,10 @@ class CoopManager:
             logger.warning("lugar_guardado_sem_a_espera_do_jogo", err=str(exc))
 
     def _no_fio_do_laco(self) -> bool:
-        """Estamos na thread do poll loop (ou ele ainda não rodou: dublês)?"""
         fio = self._fio_do_laco
         return fio is None or fio == threading.get_ident()
 
     def _assentar(self, chave: str) -> None:
-        """Um vpad nasceu: ele toma um lugar no jogo."""
         if chave != _CHAVE_DO_P1:
             self._acompanhar_o_p1()
         self._levantar(chave)
@@ -2538,7 +1963,6 @@ class CoopManager:
         self._mesa_do_jogo[lugar] = chave
 
     def _levantar(self, chave: str) -> None:
-        """O vpad de `chave` morreu: o lugar dele fica livre. Idempotente."""
         for lugar, quem in list(self._mesa_do_jogo.items()):
             if quem == chave:
                 del self._mesa_do_jogo[lugar]
@@ -2547,14 +1971,12 @@ class CoopManager:
             soltar_a_ativacao(self._daemon, chave)
 
     def _compactar(self) -> None:
-        """Sem jogo aberto, o lugar de cada vpad é a ordem em que ele nasceu."""
         ordem = sorted(
             self._mesa_do_jogo.values(), key=lambda c: self._nascido_em.get(c, 0)
         )
         self._mesa_do_jogo = dict(enumerate(ordem))
 
     def _acompanhar_o_p1(self) -> None:
-        """Senta, levanta ou re-senta o vpad do P1 conforme o objeto vivo hoje."""
         atual = getattr(self._daemon, "_gamepad_device", None)
         if atual is self._vpad_do_p1_visto:
             return
@@ -2565,7 +1987,6 @@ class CoopManager:
             self._assentar(_CHAVE_DO_P1)
 
     def _carta_da_chave(self, chave: str) -> int | None:
-        """A carta de quem está (ou vai estar) no lugar: o P1 é o primário."""
         if chave != _CHAVE_DO_P1:
             return self._numero_da_carta(chave)
         primario = self._primary_identity()
@@ -2574,7 +1995,6 @@ class CoopManager:
         return self._numero_da_carta(primario)
 
     def _posto_vago(self, chave: str, autoridade: bool) -> bool:
-        """`chave` é o vpad do P1 parado à espera do primário que caiu?"""
         if chave != _CHAVE_DO_P1 or not autoridade:
             return False
         primario = self._primary_identity()
@@ -2583,7 +2003,6 @@ class CoopManager:
         return self.o_posto_do_p1_espera(primario)
 
     def _nascer_na_ordem(self, player: _SecondaryPlayer) -> None:
-        """Dá o vpad a `player` — recriando ANTES quem ficaria fora de ordem."""
         if player.no_p1:
             self._emprestar_o_p1(player)
             return
@@ -2597,7 +2016,6 @@ class CoopManager:
         self._corrigir_a_ordem(nascer=player)
 
     def _corrigir_a_ordem(self, nascer: _SecondaryPlayer | None = None) -> None:
-        """Faz o jogo ver a carta: recria quem ficou fora de ordem, e nasce `nascer`."""
         if not self._no_fio_do_laco():
             self._ordem_pendente = True
             return
@@ -2611,7 +2029,6 @@ class CoopManager:
                 self._promote_player(nascer)
 
     def _ordenar(self, nascer: _SecondaryPlayer | None) -> None:
-        """O corpo de `_corrigir_a_ordem`, já na thread do laço."""
         self._acompanhar_o_p1()
         autoridade = self._jogo_com_a_autoridade()
         if not autoridade:
@@ -2694,7 +2111,6 @@ class CoopManager:
                 self._promote_player(jogador)
 
     def _derrubar_para_renascer(self, chave: str) -> None:
-        """Derruba SÓ o vpad de `chave`: o físico segue preso e escondido."""
         if chave == _CHAVE_DO_P1:
             from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
                 stop_gamepad_emulation,
@@ -2718,7 +2134,6 @@ class CoopManager:
         self._levantar(chave)
 
     def _reerguer_o_p1(self) -> None:
-        """O vpad do P1 nasce de novo, com a máscara e o caminho de antes."""
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
             DESFECHOS_EMULACAO_ATIVA,
             reerguer_o_p1,
@@ -2731,7 +2146,6 @@ class CoopManager:
 
 
     def disable(self) -> None:
-        """Desmonta todos os secundários (solta grab, fecha uinput) e restaura"""
         for key in list(self._players):
             self._teardown_player(key)
         for chave in list(self._esconderijo):
@@ -2741,12 +2155,10 @@ class CoopManager:
         self._discover_falhou = False
 
     def stop_all(self) -> None:
-        """O daemon para: a mesa desce, e só se volta com o gadget de cada pad devolvido."""
         self.disable()
         _esperar_as_descidas()
 
     def _pendurar_a_espera_do_posto(self, ctrl: Any) -> None:
-        """A segunda metade do `_garantir_aviso_de_primario`: a pergunta da vaga."""
         pendurar = getattr(ctrl, "set_espera_do_posto", None)
         if callable(pendurar):
             pendurar(self.o_posto_do_p1_espera)
@@ -2757,46 +2169,12 @@ class CoopManager:
         logger.debug("coop_aviso_de_primario_ligado")
 
     def o_posto_do_p1_espera(self, uniq: str) -> bool:
-        """O posto do P1 que caiu ESPERA por ele? — a decisão de 24/09/2026.
-
-        `D-2409-O-JOGO-ESPERA-O-LUGAR-GUARDADO`: com o P1
-        fora dentro do prazo, o vpad do jogador 1 fica parado à espera dele e o
-        P2 continua no vpad 2. São três as decisões de produto que já diziam isso —
-        *o primário espera a carta 1* e *o Hefesto manda no número, sempre*
-        (23/09), e a linha 17, *os outros três não trocam de número*.
-
-        O backend pergunta sob o `_io_lock` (`_quem_senta_no_posto`), então as
-        três perguntas são de memória:
-
-        1. **o co-op está de pé** (`_o_co_op_de_pe`): cada controle tem o
-           próprio vpad. Fora do co-op o outro controle é a RESERVA e assume na
-           hora — é o gesto do usuário de desligar um e seguir jogando com o outro;
-        2. **o jogo está com a autoridade** (o sinal pegajoso da R-04): sem
-           jogo, o dono do posto de P1 também navega o PC (a aba Navegação), e
-           parar o posto tiraria o mouse de quem ficou por até 30 s sem nenhum
-           jogo do outro lado para seguir o número;
-        3. **o lugar dele espera na mesa**
-           (`ControllerIdentityRegistry.o_lugar_espera`): o prazo, a gente nova
-           que refaz a mesa e o «Renumerar agora» são do registro, o mesmo dono
-           do número que a tela e a lâmpada mostram.
-        """
         return self.o_lugar_do_jogador_espera(uniq)
 
     def o_posto_fica_no_jogo(self) -> bool:
-        """Com o co-op de pé e o jogo na autoridade, o posto de P1 fica com quem joga no boneco 1.
-
-        Quem volta depois do prazo recupera o número na tela, e o boneco espera o jogo soltar
-        (D-2409-O-JOGO-ESPERA-O-LUGAR-GUARDADO, D-3009-COM-O-JOGO-O-LUGAR-GUARDADO-ESPERA).
-        """
         return self._o_co_op_de_pe() and self._jogo_com_a_autoridade()
 
     def o_lugar_do_jogador_espera(self, uniq: str) -> bool:
-        """O lugar de ``uniq`` espera por ele no vpad? A mesma pergunta para os quatro.
-
-        As três condições de :meth:`o_posto_do_p1_espera`, que é esta mesma
-        pergunta aplicada ao primário; o P2 ao P4 a fazem no laço do co-op
-        (`_o_lugar_espera_no_vpad`).
-        """
         if not self._o_co_op_de_pe() or not self._jogo_com_a_autoridade():
             return False
         registry = getattr(self._daemon, "identity_registry", None)
@@ -2804,13 +2182,6 @@ class CoopManager:
         return callable(pergunta) and bool(pergunta(uniq))
 
     def _o_co_op_de_pe(self) -> bool:
-        """O co-op está de pé: o vpad do P1 de agora, ou a mesa que o laço montou.
-
-        O ato que recria o posto (o PS + R3, o chip do modo, a máscara) para o vpad
-        do P1 e põe o novo sem tique no meio, e a leitura do executor que cai ali vê
-        o `_gamepad_device` vazio. A mesa segue montada até o `sync` desmontá-la
-        (`_was_active`), e só a flag desligada a derruba antes.
-        """
         if self.should_be_active():
             return True
         cfg = getattr(self._daemon, "config", None)
@@ -2818,26 +2189,17 @@ class CoopManager:
 
     @staticmethod
     def _espera(player: Any) -> bool:
-        """O jogador está fora da mesa, com o vpad parado à espera dele?"""
         return bool(getattr(player, "a_espera", False))
 
     def quem_espera_no_lugar(self) -> frozenset[str]:
-        """Os secundários fora da mesa com o vpad parado à espera deles. Só leitura."""
         return frozenset(m for m, p in self._players.items() if self._espera(p))
 
     def _arrumar_a_mesa_antes_da_ordem(self) -> None:
-        """Saem antes da ordem: os cedidos, quem esperava sem lugar e o degradado que volta."""
         self._recolher_os_cedidos()
         self._soltar_quem_nao_espera_mais()
         self.promover_os_degradados()
 
     def _soltar_quem_nao_espera_mais(self) -> None:
-        """Desmonta quem esperava no vpad e o lugar não espera mais, antes da ordem.
-
-        O prazo vencido, o jogo que fechou e o «Renumerar agora» são do
-        registro; o vpad sai antes de `_corrigir_a_ordem`, que fecha o buraco
-        no mesmo tique, como fechava quando o vpad saía na queda.
-        """
         for identity in sorted(self.quem_espera_no_lugar()):
             if not self.o_lugar_do_jogador_espera(identity):
                 logger.info("coop_lugar_guardado_venceu", identity=identity)
@@ -2846,7 +2208,6 @@ class CoopManager:
     def _segura_ou_espera_no_lugar(
         self, player: _SecondaryPlayer, no_de_agora: str | None
     ) -> bool:
-        """A troca de transporte segura primeiro; senão, o lugar guardado espera."""
         if self._segura_na_troca_de_transporte(player, no_de_agora):
             return True
         return self._o_lugar_espera_no_vpad(player, no_de_agora)
@@ -2854,14 +2215,6 @@ class CoopManager:
     def _o_lugar_espera_no_vpad(
         self, player: _SecondaryPlayer, no_de_agora: str | None
     ) -> bool:
-        """O jogador que caiu com o lugar guardado fica com o vpad. Devolve se cuidou dele.
-
-        `D-2410-O-LUGAR-GUARDADO-ESPERA-NOS-QUATRO` (a validar pelo usuário): a
-        `D-2409` do posto do P1 vale para o P2, o P3 e o P4. Fora da mesa, o
-        vpad fica parado e vivo no lugar dele no jogo; de volta com nó novo, o
-        leitor reabre no mesmo vpad. Com o lugar que não espera mais, o
-        `teardown` de sempre.
-        """
         if player.vpad is None or player.cedido_ao_primario:
             return False
         if no_de_agora is not None and no_de_agora == player.evdev_path and not player.a_espera:
@@ -2878,7 +2231,6 @@ class CoopManager:
         return True
 
     def _parar_no_lugar(self, player: _SecondaryPlayer) -> None:
-        """Os leitores param e o vpad recebe o quadro neutro e o fim da vibração."""
         player.a_espera = True
         paradas = [lambda: player.reader.set_grab(False), player.reader.stop]
         if player.motion_reader is not None:
@@ -2907,7 +2259,6 @@ class CoopManager:
         )
 
     def _reabrir_no_lugar(self, player: _SecondaryPlayer, no: str) -> bool:
-        """O físico voltou com ``no``: um leitor novo alimenta o vpad que esperou."""
         from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
         target = None if player.identity.startswith("path:") else player.identity
@@ -2934,16 +2285,6 @@ class CoopManager:
         return True
 
     def promover_os_degradados(self) -> list[str]:
-        """O vpad do P2 ao P4 que caiu no `uinput` volta ao `uhid`. Devolve quem saiu.
-
-        A rede do P1 (`gamepad.upgrade_primary_vpad_to_uhid`) estendida aos
-        secundários, com as mesmas travas: `uhid_available()`, a R-04 e o
-        `REBACKEND_COOLDOWN_SEC`, este POR IDENTIDADE (a rajada de um não segura
-        o outro). Quem passa sai pelo `teardown` e renasce no laço com o mesmo
-        número. O pad que renasceu de uma promoção e caiu de novo com o
-        `/dev/uhid` aberto (o `start` ou o bind, que a trava não vê) não tenta
-        mais enquanto estiver na mesa, como o P1, que só tenta na borda.
-        """
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
             REBACKEND_COOLDOWN_SEC,
             _recriacao_bloqueada_por_jogo,
@@ -3001,25 +2342,7 @@ class CoopManager:
         return promovidos
 
 
-    def quem_alimenta_cada_vpad(self) -> dict[str, str]:
-        """``{MAC que o vpad veste: identidade do físico que o alimenta}``. Só leitura."""
-        alimenta: dict[str, str] = {}
-        primario = self._primary_identity()
-        posto = getattr(self._daemon, "_gamepad_device", None)
-        mac = _texto_ou_none(getattr(posto, "mac", None))
-        if mac and primario is not None and not primario.startswith("path:"):
-            alimenta[mac.lower()] = primario
-        for identidade, jogador in list(self._players.items()):
-            if jogador.vpad is None or jogador.cedido_ao_primario:
-                continue
-            mac = _texto_ou_none(getattr(jogador.vpad, "mac", None))
-            if mac and not identidade.startswith("path:"):
-                alimenta[mac.lower()] = identidade
-        return alimenta
-
-
     def _numeros_em_duas_passadas(self) -> dict[str, int]:
-        """O corpo de `numeros_de_jogador`: quem tem carta fica com a carta, os outros depois."""
         alvos = self._alvos_de_numeracao()
         cartas = {mac: self._numero_da_carta(mac) for mac, _fallback in alvos}
         numeros: dict[str, int] = {}
@@ -3042,7 +2365,6 @@ class CoopManager:
         return {mac: numeros[mac] for mac, _fallback in alvos}
 
     def _assento_guardado(self, identity: str) -> int | None:
-        """O número do assento de `identity` na mesa do registro — ou None."""
         registry = getattr(self._daemon, "identity_registry", None)
         slot_for = getattr(registry, "slot_for", None) if registry is not None else None
         if not callable(slot_for):
@@ -3055,7 +2377,6 @@ class CoopManager:
         return None
 
     def _repintar_se_o_numero_mudou(self) -> None:
-        """A barra de jogador segue o número mesmo sem hotplug (G6)."""
         self.publicar_os_numeros(escrever=True)
         self._acender_quem_espera_o_no()
 
@@ -3063,23 +2384,6 @@ class CoopManager:
     _nomes_velhos_ditos: list[tuple[int, int]] | None = None
 
     def _nomes_que_ficaram_para_tras(self, cartas: Mapping[str, int]) -> dict[str, tuple[int, int]]:
-        """Chave da mesa do jogo -> (o número no nome do vpad, o número de agora).
-
-        O nome vai no `UHID_CREATE2` e não se troca vivo
-        (:meth:`numero_para_o_nome`): um vpad que nasceu antes de a fila andar
-        guarda o número de quando nasceu. Medido no ensaio de queda em
-        28/09/2026, nas 24 ordens de chegada dos quatro e sem jogo: a carta 1
-        sai além do prazo, a NUM-01 renumera, e os vpads do roxo e do azul
-        seguem «Hefesto P3» e «Hefesto P4» com a carta dizendo 2 e 3 — a
-        ordem está certa, então o co-op não os recriava. Com o jogo aberto a
-        ordem já os recria (o boneco anda junto), e com o `-02` o posto do P1
-        é a carta 1.
-
-        O número de agora é o do dono do nome (:meth:`numeros_de_jogador`, o
-        mesmo que :meth:`numero_para_o_nome` e o `nome_divergente` leem). O do
-        nome é o `vpad_indice` de :func:`identidade_do_vpad`: o `uinput` não
-        carrega número no nome e fica de fora.
-        """
         numeros = self.numeros_de_jogador()
         primario = self._primary_identity()
         velhos: dict[str, tuple[int, int]] = {}
@@ -3103,18 +2407,12 @@ class CoopManager:
         return velhos
 
     def _a_mesa_esta_assentada(self) -> bool:
-        """Nenhum lugar guardado, todo controle com o virtual dele e a lâmpada na mesa.
-
-        A espera da lâmpada só conta enquanto o resto da mesa está assentado: um
-        lugar guardado no meio da espera zera o relógio para a saída seguinte.
-        """
         if not self._sem_lugar_guardado_e_com_os_virtuais():
             self._lampada_atrasada_desde = None
             return False
         return self._a_lampada_alcancou_a_mesa()
 
     def _sem_lugar_guardado_e_com_os_virtuais(self) -> bool:
-        """Nenhum lugar guardado, e todo controle da mesa com o virtual dele."""
         registro = getattr(self._daemon, "identity_registry", None)
         guardados = getattr(registro, "guardados", None)
         conectados = getattr(registro, "snapshot_connected", None)
@@ -3141,16 +2439,6 @@ class CoopManager:
     _lampada_atrasada_desde: float | None = None
 
     def _a_lampada_alcancou_a_mesa(self) -> bool:
-        """Todo controle da mesa acende o número que a mesa já lhe dá, ou a espera estourou.
-
-        A carta que o co-op lê é a da lâmpada, que só avança quando o gatilho da
-        cor solta a tabela (1,5 s depois da última mudança). Com o último lugar
-        guardado vencido e a lâmpada ainda no número velho, o nome do virtual
-        renascia com o número intermediário e, soltas as lâmpadas, de novo com o
-        final (23/11/2026, 01h19: duas recriações em 2 s). Enquanto a lâmpada
-        atrasa, a carta de quem ficou não muda; o teto da espera é o prazo do
-        lugar guardado, e quem ENTRA nunca passa por aqui.
-        """
         defasados = [
             identity
             for identity in self._identidades_da_mesa_do_jogo()
@@ -3171,7 +2459,6 @@ class CoopManager:
         return agora - self._lampada_atrasada_desde >= prazo_do_lugar_guardado()
 
     def _identidades_da_mesa_do_jogo(self) -> list[str]:
-        """Quem tem lugar na mesa do jogo, pela identidade do aparelho (o P1 é o primário)."""
         identidades: list[str] = []
         for chave in self._mesa_do_jogo.values():
             identidade = self._primary_identity() if chave == _CHAVE_DO_P1 else chave
@@ -3180,7 +2467,6 @@ class CoopManager:
         return identidades
 
     def _com_os_nomes_velhos(self, recriar: list[str], cartas: Mapping[str, int]) -> list[str]:
-        """`recriar` mais quem tem o nome velho, na ordem do jogo. Só com o jogo SOLTO."""
         if not self._a_mesa_esta_assentada():
             return recriar
         velhos = self._nomes_que_ficaram_para_tras(cartas)
@@ -3198,17 +2484,14 @@ class CoopManager:
 
 
     def numero_do_diario(self, identity: str | None, indice: int) -> int:
-        """O número que o diário diz para este jogador: o da CARTA."""
         if not identity or identity.startswith("path:"):
             return indice
         return self.numero_para_o_nome(identity, indice)
 
     def numero_do_primario_no_diario(self) -> int:
-        """O número do controle que alimenta o pad do P1, para o diário (1 sem carta)."""
         return self.numero_do_diario(self._primary_identity(), 1)
 
     def _numero_e_indice(self, player: _SecondaryPlayer) -> dict[str, int]:
-        """Os dois campos do diário de um secundário: ``player`` (a carta) e ``indice``."""
         return {
             "player": self.numero_do_diario(player.identity, player.player_index),
             "indice": player.player_index,
@@ -3216,7 +2499,6 @@ class CoopManager:
 
 
     def publicar_os_numeros(self, *, escrever: bool) -> bool:
-        """Republica a camada do co-op com os números de agora. Devolve se mudou."""
         if not self._players:
             return False
         ctrl = getattr(self._daemon, "controller", None)
@@ -3239,7 +2521,6 @@ class CoopManager:
     _apertos_vistos: dict[str, Any] | None = None
 
     def _botoes_do_edge(self, player: _SecondaryPlayer) -> frozenset[str]:
-        """As traseiras e os Fn do Edge deste jogador, que o evdev dele não traz."""
         identidade = getattr(player, "identity", None)
         if getattr(player, "externo", False) or not isinstance(identidade, str):
             return frozenset()
@@ -3254,7 +2535,6 @@ class CoopManager:
             return frozenset()
 
     def _apertos_vistos_de(self, identity: str) -> Any:
-        """O `gamepad.ApertosVistos` deste jogador, criado na primeira entrega."""
         if self._apertos_vistos is None:
             self._apertos_vistos = {}
         vistos = self._apertos_vistos.get(identity)
@@ -3267,11 +2547,6 @@ class CoopManager:
     def _o_led_acendeu(
         self, mac: str, node: Any, bits: tuple[bool, bool, bool, bool, bool]
     ) -> bool:
-        """Acende pelo sysfs o padrão de ``mac``. O nó que falta se diz uma vez por borda.
-
-        Quem espera no lugar guardado não tem lâmpada, e o ciclo cheio de cada
-        tique da espera não o reaplica nem o avisa; a volta é outra borda.
-        """
         if self._espera(self._players.get(mac)):
             self._led_indisponivel -= {mac}
             return False
@@ -3288,12 +2563,6 @@ class CoopManager:
     def _os_nos_do_sysfs(
         self, discover: Callable[[], dict[str, Any]]
     ) -> dict[str, Any] | None:
-        """Os nós de LED do sysfs, ou ``None`` se o ``discover`` falhou.
-
-        A falha se diz uma vez por borda, como o nó que falta: enquanto alguém
-        espera no lugar guardado o ciclo cheio roda a cada tique, e o aviso saía
-        em cada um. Sai de novo só depois de um ``discover`` que funcionou.
-        """
         try:
             nodes = discover()
         except Exception as exc:
@@ -3305,13 +2574,6 @@ class CoopManager:
         return nodes
 
     def _acender_quem_espera_o_no(self) -> None:
-        """O jogador presente cujo nó de LED faltou acende o número quando o nó aparece.
-
-        No caminho do sysfs, o nó de quem volta ao lugar pode aparecer depois do
-        ciclo cheio da volta, e nenhum outro ciclo cheio viria até a próxima
-        mudança de mesa. Só há ``discover`` aqui enquanto alguém está em
-        ``_led_indisponivel``; aceso, ele sai dali e não se reescreve.
-        """
         if not self._led_indisponivel or not self._players:
             return
         ctrl = getattr(self._daemon, "controller", None)
@@ -3330,13 +2592,6 @@ class CoopManager:
                 self._leds_overridden = True
 
     def _carta_de_quem_espera(self, chave: str, lugar: int | None) -> int | None:
-        """O lugar do jogo de quem espera no vpad conta como a carta dele, como o posto do P1.
-
-        A lâmpada do ausente não tem número (`numero_da_lampada` dá ``None``), e
-        sem isto `_ordenar` saía cedo enquanto alguém esperava. Só com o jogo na
-        autoridade, como o posto vago: sem a autoridade, quem espera fica fora dos `fixos`
-        e a ordem recriaria o vpad parado; `_ordenar` sai cedo até o `sync` soltá-lo.
-        """
         if lugar is None or chave not in self.quem_espera_no_lugar():
             return None
         if not self._jogo_com_a_autoridade():
@@ -3391,57 +2646,6 @@ from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import (  # noqa
 def _numeros_sem_vpad(
     daemon: DaemonProtocol, controllers: Sequence[Mapping[str, object]]
 ) -> list[int | None]:
-    """O número de cada controle quando NÃO há gamepad virtual de pé.
-
-    COOP-NA-CONEXAO-NATIVA-01 (06/09/2026), Caminho B. Sem vpad há DOIS estados
-    diferentes, e até hoje os dois devolviam ``None``:
-
-    - **Controlar o PC** (desktop): o controle mexe no PC, não há jogo do outro
-      lado e não há jogador nenhum — ``None`` continua sendo a resposta certa;
-    - **Conexão Nativa (Sony)**: o jogo abre o controle FÍSICO e fala direto com
-      ele. Não há intermediário, mas há controle na mão de alguém, e o número
-      dele **já está calculado** — o ``identity_registry`` é chaveado pelo MAC e
-      não consulta modo nenhum (``daemon/lifecycle.py:4508-4509`` roda o
-      ``_sync_identity_registry`` antes do gate de conexão, a cada 2 s). Era
-      dado pronto que a tela não publicava.
-
-    **A PREMISSA QUE CAIU, e estava escrita:** o docstring de
-    :func:`resolve_player_numbers` dizia *"sem gamepad virtual (modo
-    desktop/nativo): não existe jogador"*. Isso é verdade do desktop e falso da
-    Conexão Nativa — o modo mais fiel ao aparelho era o único em que a tela
-    dizia que ninguém era jogador.
-
-    **LEITURA PURA, e o ``assign=False`` é o que a mantém assim:** perguntar o
-    número não pode dar lugar na fila a ninguém. É o mesmo contrato do
-    ``ipc_handlers._player_slot_for``, e é por ele que o ``player`` e o
-    ``player_slot`` do payload passam a concordar neste modo, em vez de
-    discordarem sem que a tela saiba por quê.
-
-    **O ``is not True`` é literal de propósito:** com o daemon dublado por
-    ``MagicMock``, ``is_native_mode()`` devolve um mock TRUTHY, e um ``if`` solto
-    numeraria a mesa inteira num teste que nunca falou de modo nenhum. Mesma
-    blindagem do ``isinstance(number, int)`` do irmão abaixo.
-
-    **E O GATE DO CO-OP CONTINUA FECHADO NESTE MODO — §9 da sprint, e é decisão,
-    não a metade que faltou.** Se você veio até aqui para *"ligar o co-op na
-    Conexão Nativa"* abrindo o :meth:`CoopManager.should_be_active`, esse
-    caminho não existe: o mecanismo do co-op desta casa é *grab do físico + um
-    vpad por jogador* (``_spawn_player``), e pôr-se no meio é exatamente o que a
-    Conexão Nativa dispensa — abrir aquele gate **desfaria o modo que o usuário
-    pediu**, pela mesma razão que já mantém a exceção de
-    ``lifecycle.py:2096-2097``. Ou o jogo conta os dois físicos sozinho, ou
-    alguém tem de estar no meio (o Caminho D, que é oferta e continua sem a
-    palavra de produto). A régua que trava isto é
-    ``tests/unit/test_o_coop_vive_na_conexao_nativa.py``.
-
-    **POR QUE ESTE PARÁGRAFO MORA AQUI e não lá em cima**, que é onde ele
-    seria lido primeiro: ``docs/data/mapa-controles.csv`` cita
-    o ``coop.py`` por FAIXA de linha, e uma linha
-    acrescentada antes das seis apodrece as seis citações no portão
-    ``citacoes-de-linha``. O mapa é da SPECS-A-PROCEDENCIA-01 e não se edita
-    daqui — logo o topo deste arquivo está congelado para quem não o possui.
-    Medido nesta leva, com o portão vermelho na mão.
-    """
     vazio: list[int | None] = [None] * len(controllers)
     nativo = getattr(daemon, "is_native_mode", None)
     if not callable(nativo):
@@ -3472,7 +2676,6 @@ def _numeros_sem_vpad(
 def resolve_player_numbers(
     daemon: DaemonProtocol, controllers: Sequence[Mapping[str, object]]
 ) -> list[int | None]:
-    """Número do jogador que o JOGO vê, para cada controle de `controllers`."""
     if getattr(daemon, "_gamepad_device", None) is None:
         return _numeros_sem_vpad(daemon, controllers)
     connected = [bool(c.get("connected")) for c in controllers]
@@ -3492,11 +2695,6 @@ def resolve_player_numbers(
 
 
 def anotar_o_nascimento(daemon: Any, ms: float | None) -> None:
-    """O tempo do nascimento que saiu do tique vai ao contador do store, para o doctor.
-
-    `vpad.nascimento_ms_total` SOMA os nascimentos (a média é ele sobre `vpad.nascimentos`).
-    `ms=None` é o pad que nasceu na borda (fora do laço), que não se conta.
-    """
     store = getattr(daemon, "store", None)
     bump = getattr(store, "bump", None)
     if not callable(bump) or ms is None:
@@ -3509,27 +2707,18 @@ def anotar_o_nascimento(daemon: Any, ms: float | None) -> None:
 
 
 def descobrir_os_nos() -> tuple[dict[str, Path], dict[str, EntradaDeFora]]:
-    """A descoberta inteira da mesa: os DualSense e os de fora. Abre todo nó; fora do laço."""
     from hefesto_dualsense4unix.core.evdev_reader import discover_dualsense_evdevs
 
     return discover_dualsense_evdevs(), externos_que_ganham_virtual()
 
 
 def externos_que_ganham_virtual() -> dict[str, EntradaDeFora]:
-    """Identidade -> (nó evdev, hidraw, par VID/PID) de cada Pro Controller e 8BitDo na mesa."""
     from hefesto_dualsense4unix.core.evdev_reader import ESPECIE_EXTERNAL, discover_gamepads
 
     return os_que_ganham_virtual(discover_gamepads(especie=ESPECIE_EXTERNAL))
 
 
 def os_que_ganham_virtual(vistos: Iterable[Any]) -> dict[str, EntradaDeFora]:
-    """Dos controles de fora vistos, os que entram no co-op com pad virtual.
-
-    D-3010-OS-EXTERNOS-GANHAM-CONTROLE-VIRTUAL: o Pro Controller e o 8BitDo, só os que se
-    identificam pelo endereço (o clone de endereço sintético segue nativo). O par VID/PID vai
-    ``None`` quando um controle de fora que fica nativo tem o mesmo par: escondê-lo do SDL
-    sumiria com o nativo.
-    """
     from hefesto_dualsense4unix.app.actions.external_controllers import ganha_controle_virtual
     from hefesto_dualsense4unix.core.evdev_reader import ESPECIE_EXTERNAL
 
@@ -3561,7 +2750,6 @@ def _par_do_visto(gp: Any) -> tuple[int, int] | None:
 
 
 def get_coop_manager(daemon: DaemonProtocol) -> CoopManager:
-    """Retorna o `CoopManager` do daemon, criando-o sob demanda (lazy)."""
     manager = getattr(daemon, "_coop_manager", None)
     if manager is None:
         manager = CoopManager(daemon)
@@ -3570,7 +2758,6 @@ def get_coop_manager(daemon: DaemonProtocol) -> CoopManager:
 
 
 def numero_do_nome_do_primario(daemon: Any, fallback: int = 1) -> int:
-    """O número que vai DENTRO do nome do vpad do P1. A-MESMA-LINGUA-01."""
     manager = getattr(daemon, "_coop_manager", None)
     if not isinstance(manager, CoopManager):
         return fallback
@@ -3588,7 +2775,6 @@ _CHAVE_DO_P1 = "<p1>"
 
 
 def _so_hex(valor: str) -> str:
-    """A chave de comparação de um endereço: só os dígitos hex, em minúsculas."""
     return "".join(ch for ch in valor.lower() if ch in "0123456789abcdef")
 
 
@@ -3604,7 +2790,6 @@ def _a_mesa_depois(
     *,
     compacta: bool,
 ) -> dict[int, str]:
-    """Lugar do jogo -> chave depois de derrubar `recriar` e nascer o resto."""
     restam = {lugar: c for lugar, c in mesa.items() if c not in recriar}
     if compacta:
         restam = dict(enumerate(c for _lugar, c in sorted(restam.items())))
@@ -3621,7 +2806,6 @@ def _em_ordem(numeros: Sequence[int]) -> bool:
 
 
 def _fora_do_boneco(depois: Mapping[int, str], cartas: Mapping[str, int]) -> int:
-    """Quantos o jogo mexe num boneco que não é o número da carta deles."""
     return sum(1 for lugar, chave in depois.items() if lugar != cartas[chave] - 1)
 
 
@@ -3632,11 +2816,6 @@ def _a_faixa(
     fixos: frozenset[str],
     melhor: tuple[int, list[str], bool],
 ) -> tuple[int, list[str], bool]:
-    """O plano por FAIXA de cartas, para quando o sufixo deixa gente fora do boneco.
-
-    Vale também na mesa fora de ordem: só entra a faixa que senta cada recriado no boneco da
-    carta dele e deixa a mesa em ordem.
-    """
     sentados = [c for _lugar, c in sorted(mesa.items())]
     limites = sorted({*(cartas[c] for c in sentados), *(cartas[c] for c in nascer)})
     for i, piso in enumerate(limites):
@@ -3661,7 +2840,6 @@ def planejar_a_ordem(
     fixos: frozenset[str] = frozenset(),
     compacta: bool = False,
 ) -> tuple[list[str], bool]:
-    """Quem recriar para o jogo ver as cartas em ordem — e se a ordem fecha inteira."""
     sentados = [c for _lugar, c in sorted(mesa.items())]
     lugar_de = {c: lugar for lugar, c in mesa.items()}
     limites = sorted({*(cartas[c] for c in sentados), *(cartas[c] for c in nascer)})
@@ -3747,7 +2925,6 @@ def _o_de_fora_calou_ou_voltou(player: Any, leitor: Any) -> None:
 
 
 def _soltar_o_pad(vpad: Any) -> None:
-    """O pad emprestado fica de pé e sem nada apertado."""
     if vpad is None:
         return
     try:
@@ -3758,7 +2935,6 @@ def _soltar_o_pad(vpad: Any) -> None:
 
 
 def ralo_do_p1_de_fora(daemon: Any) -> Callable[[int, int], None] | None:
-    """O ralo do rumble do pad do P1 quando um controle de fora o dirige."""
     manager = getattr(daemon, "_coop_manager", None)
     if not isinstance(manager, CoopManager):
         return None
@@ -3768,26 +2944,18 @@ def ralo_do_p1_de_fora(daemon: Any) -> Callable[[int, int], None] | None:
 
 
 def _parar_fora_do_tique(vpad: Any) -> None:
-    """O `stop` do vpad de quem sai no `sync`, que roda no laço do tique: a devolução
-    do gadget ao broker vai à fila da descida (`uhid_gamepad.parar_fora_do_tique`)."""
     from hefesto_dualsense4unix.integrations.uhid_gamepad import parar_fora_do_tique
 
     parar_fora_do_tique(vpad)
 
 
 def _esperar_as_descidas() -> None:
-    """O `stop_all` espera a descida de quem saiu antes, e a dos que ele acabou de parar."""
     from hefesto_dualsense4unix.integrations.uhid_gamepad import esperar_as_descidas
 
     esperar_as_descidas()
 
 
 def _o_lugar_1_guardado(daemon: Any) -> bool:
-    """O número 1 ainda espera quem saiu; o registro que não responde conta como espera.
-
-    Só o lugar 1 segura o pad do P1: o guardado de outro número não atrasa quem senta nele, como o
-    DualSense que assume o posto. Sem registro de identidade não há lugar guardado a esperar.
-    """
     pergunta = getattr(getattr(daemon, "identity_registry", None), "o_lugar_1_espera", None)
     if not callable(pergunta):
         return False
@@ -3799,7 +2967,6 @@ def _o_lugar_1_guardado(daemon: Any) -> bool:
 
 
 def _quem_senta_no_p1_vago(manager: CoopManager) -> list[str]:
-    """Na carta, primeiro quem não tem pad; depois quem joga no pad próprio e não espera."""
     jogadores = [(m, p) for m, p in manager._players.items() if p.externo]
     sem_pad = [m for m, p in jogadores if p.vpad is None]
     proprio = [m for m, p in jogadores if p.vpad is not None and not manager._espera(p)]
@@ -3807,7 +2974,6 @@ def _quem_senta_no_p1_vago(manager: CoopManager) -> list[str]:
 
 
 def _assumir_o_p1(player: Any) -> None:
-    """O de fora que jogava no pad próprio larga esse pad antes de dirigir o do P1."""
     if player.vpad is None:
         return
     logger.info("coop_externo_assume_o_p1", identity=player.identity)
@@ -3819,16 +2985,10 @@ def _assumir_o_p1(player: Any) -> None:
 
 
 def o_p1_fica_com_o_de_fora(manager: CoopManager) -> bool:
-    """O controle de fora segue no boneco 1 quando um DualSense chega com o jogo aberto.
-
-    O assento é do jogador, não do tipo de controle (D-3009-COM-O-JOGO-O-LUGAR-GUARDADO-ESPERA):
-    quem chega senta no primeiro lugar livre; sem jogo, a carta manda.
-    """
     return manager.o_de_fora_no_p1() is not None and manager.o_posto_fica_no_jogo()
 
 
 def _o_posto_sem_mac(manager: CoopManager, primary: str | None) -> bool:
-    """O posto sem primário espera o MAC, salvo quando o de fora segue no boneco 1."""
     if primary is not None and not primary.startswith("path:"):
         return False
     ctrl = getattr(manager._daemon, "controller", None)
@@ -3836,11 +2996,6 @@ def _o_posto_sem_mac(manager: CoopManager, primary: str | None) -> bool:
 
 
 def _largar_o_p1_do_de_fora(manager: CoopManager) -> None:
-    """O de fora larga o pad do P1 com o quadro neutro antes do primeiro despacho do DualSense.
-
-    O aviso de troca de primário pode vir do fio do hotplug: quem espera fora da mesa só se desmonta
-    no ``sync``, no laço do tique, como os cedidos (``_recolher_os_cedidos``).
-    """
     de_fora = manager.o_de_fora_no_p1()
     if de_fora is not None and not manager._espera(de_fora):
         manager._devolver_o_p1(de_fora)
@@ -3853,7 +3008,6 @@ def _pendurar_o_de_fora(manager: CoopManager, ctrl: Any) -> None:
 
 
 def o_p1_e_do_de_fora(daemon: Any) -> bool:
-    """O pad do P1 é dirigido por um controle de fora, sem primário no backend."""
     manager = getattr(daemon, "_coop_manager", None)
     if not isinstance(manager, CoopManager):
         return False
@@ -3864,10 +3018,6 @@ def o_p1_e_do_de_fora(daemon: Any) -> bool:
 
 
 def _a_mesa_tem_dualsense(manager: CoopManager) -> bool:
-    """Há DualSense na mesa, pelo backend que já sabe, sem varrer `/dev/input` no tique.
-
-    O backend que não descreve a mesa cede a quem o co-op sentou.
-    """
     if manager._algum_dualsense_conectado():
         return True
     ctrl = getattr(manager._daemon, "controller", None)
@@ -3877,5 +3027,4 @@ def _a_mesa_tem_dualsense(manager: CoopManager) -> bool:
 
 
 def _o_posto_espera_o_mac(manager: CoopManager, primary: str | None) -> bool:
-    """O posto sem MAC com DualSense na mesa espera sem varrer: a varredura não muda a espera."""
     return _o_posto_sem_mac(manager, primary) and _a_mesa_tem_dualsense(manager)

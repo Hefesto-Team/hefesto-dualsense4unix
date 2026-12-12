@@ -1,4 +1,3 @@
-"""A chave que desliga um Hefesto por completo — e o religa."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,7 +6,6 @@ NOME_DO_ARQUIVO = "DESLIGADO-pela-chave.flag"
 
 
 def caminho_da_chave(config_dir: Path | None = None) -> Path:
-    """Onde a chave mora: no ``config_dir()`` do app."""
     if config_dir is None:
         from hefesto_dualsense4unix.utils.xdg_paths import config_dir as _cfg
 
@@ -16,7 +14,6 @@ def caminho_da_chave(config_dir: Path | None = None) -> Path:
 
 
 class PastaIlegivel(Exception):  # noqa: N818
-    """A pasta da chave não deixa o Hefesto olhar: não se sabe se há chave."""
 
     def __init__(self, pasta: Path, erro: OSError) -> None:
         self.pasta = pasta
@@ -26,7 +23,6 @@ class PastaIlegivel(Exception):  # noqa: N818
         )
 
     def recado(self) -> str:
-        """O quê, por quê e o que fazer, para quem roda o daemon na mão."""
         return (
             "O daemon NÃO subiu: o Hefesto não consegue olhar a pasta de configuração.\n"
             f"  {self}\n"
@@ -36,11 +32,6 @@ class PastaIlegivel(Exception):  # noqa: N818
 
 
 def motivo_do_desligamento(config_dir: Path | None = None) -> str | None:
-    """O texto da chave, ou `None` quando não há chave nenhuma.
-
-    Levanta `PastaIlegivel` quando a pasta não deixa olhar: sem olhar não se sabe
-    se a chave existe, e isso não é a decisão gravada de desligar.
-    """
     alvo = caminho_da_chave(config_dir)
     try:
         alvo.stat()
@@ -56,7 +47,6 @@ def motivo_do_desligamento(config_dir: Path | None = None) -> str | None:
 
 
 def recado_da_recusa(motivo: str, comando: str = "hefesto-chave on") -> str:
-    """A frase que o daemon imprime ao recusar — o quê, por quê e o que fazer."""
     return (
         "O daemon NÃO subiu: este Hefesto está desligado pela chave.\n"
         f"  {motivo}\n"

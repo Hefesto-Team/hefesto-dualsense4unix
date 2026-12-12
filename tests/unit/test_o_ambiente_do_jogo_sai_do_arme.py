@@ -1,12 +1,3 @@
-"""O ambiente do jogo sai do arme, com a receita, e é o mesmo no arquivo e na resposta.
-
-Sprint O-AMBIENTE-DO-JOGO-SAI-DO-ARME-COM-A-RECEITA-E-SEM-O-MODO-VIVO-01.
-
-O ``steam_app_<id>.env`` e o bloco ``ambiente`` do ``daemon.status {appid}`` saem de um dono só
-(``o_ambiente_do_jogo``). As réguas medem as três divergências que a conta dupla deixava: a roupa
-do jogo sem perfil lida do pad de pé, e não do arme; a receita que só o arquivo levava; e as
-linhas do arquivo e da resposta para cada appid.
-"""
 from __future__ import annotations
 
 import os
@@ -22,7 +13,7 @@ import pytest
 from hefesto_dualsense4unix.daemon import launch_env as le
 from hefesto_dualsense4unix.daemon.subsystems import gamepad
 from hefesto_dualsense4unix.profiles.schema import MatchCriteria, Profile, ProfileModeConfig
-from tests.unit.test_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import (
+from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import (
     APPID,
     LENTA_S,
     TETO_S,
@@ -58,7 +49,6 @@ def runtime() -> Iterator[Path]:
 
 
 def _o_pad_fica_no_padrao(monkeypatch: pytest.MonkeyPatch) -> list[int]:
-    """O pad de pé não troca de roupa no arme (o fio do co-op ainda não entregou)."""
     pedidas: list[int] = []
     monkeypatch.setattr(gamepad, "vestir_a_roupa", lambda _d, roupa: pedidas.append(roupa) or [])
     monkeypatch.setattr(gamepad, "a_roupa_que_o_pad_veste", lambda _d: le.ROUPA_PADRAO)
@@ -79,10 +69,6 @@ def _da_receita(texto: str) -> list[str]:
 def test_o_jogo_sem_perfil_com_a_roupa_comum_responde_o_comum_com_o_pad_ainda_no_padrao(
     sem_escrevente: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A prova (1): a roupa sai do arme (a gravada no disco), e não do pad de pé naquele instante.
-
-    O arquivo que a escrita grava depois traz as mesmas linhas que a resposta deu ao wrapper.
-    """
     _a_mesa_do_lancamento(tmp_path, monkeypatch, None, em_disco=[], lenta_s=0.0)  # type: ignore[arg-type]
     monkeypatch.setattr(le, "_steam_profiles", lambda _daemon: [])
     monkeypatch.setattr(le, "_jogos_do_comum", lambda _foto: {str(APPID): "sdl"})
@@ -106,7 +92,6 @@ def test_o_jogo_sem_perfil_com_a_roupa_comum_responde_o_comum_com_o_pad_ainda_no
 def test_o_jogo_sem_perfil_depois_de_um_jogo_em_xbox_nao_traz_o_hidapi_desligado(
     sem_escrevente: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A prova (2): o jogo sem perfil sai do modo do computador, e não do Xbox do jogo anterior."""
     _a_mesa_do_lancamento(
         tmp_path, monkeypatch,
         _perfil(APPID, ProfileModeConfig(kind="gamepad", gamepad_flavor="xbox")),
@@ -160,11 +145,6 @@ def _o_wrapper(runtime: Path, state_home: Path) -> tuple[subprocess.CompletedPro
 def test_a_receita_nova_chega_ao_jogo_pela_resposta_com_o_arquivo_velho_em_disco(
     sem_escrevente: None, runtime: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A prova (3): o wrapper de verdade contra o ``IpcServer`` de verdade.
-
-    Em disco, o arquivo do jogo tem a receita velha; a escrita do fio escrevente leva
-    ``LENTA_S``. O jogo recebe o ``WINEDLLOVERRIDES`` da receita de agora, em menos de ``TETO_S``.
-    """
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
     from hefesto_dualsense4unix.daemon.state_store import StateStore
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
@@ -219,7 +199,6 @@ def _perfil(appid: int, mode: ProfileModeConfig | None) -> Profile:
 def test_para_todo_appid_o_arquivo_e_a_resposta_dizem_as_mesmas_linhas(
     flavor: str, sem_escrevente: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A prova (4): perfil com modo e sem modo, jogo do comum, receita, e o jogo sem nada."""
     _a_mesa_do_lancamento(tmp_path, monkeypatch, None, em_disco=[], lenta_s=0.0)  # type: ignore[arg-type]
     perfis = [(appid, _perfil(appid, modo)) for appid, modo in _OS_JOGOS.items()]
     monkeypatch.setattr(le, "_steam_profiles", lambda _daemon: perfis)

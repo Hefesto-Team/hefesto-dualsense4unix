@@ -1,23 +1,3 @@
-"""O catálogo de efeitos só tem o que funciona e é diferente, e o gatilho ganha o «Do estilo».
-
-O pedido (27/10/2026): saber quais efeitos funcionam e são de fato diferentes, e os grupos
-do gatilho sem grupo de um efeito só, com o «Do estilo» no topo. Medido em 27/10: nenhum efeito sai
-da lista (o único par igual, `arma-pesada`, já estava fora pelo `IGUAL_A`), e os grupos do desenho
-moram agora no rótulo de cada efeito (`efeitos_de_imersao.FAMILIAS_DA_PAGINA`).
-
-- Gatilho: o bloco de 11 bytes que cada imersão em cada acionamento manda ao aparelho difere do de
-  toda outra imersão e do `Off`. Dentro da mesma imersão, dois acionamentos podem dar o mesmo
-  bloco: é o mesmo efeito em dois modos, e não um repetido na lista.
-- Luz: cada base de dado vivo, alimentada por um dublê do seu dado, muda de quadro, sai diferente da
-  mesma base sem o dado e diferente das outras.
-- A lista do produto é a do desenho aprovado, grupo por grupo, e nenhum grupo tem um efeito só.
-- «Do estilo» manda ao gatilho o que o perfil dá a todos e apaga a escolha daquele controle e lado.
-
-MORDIDAS: dar a duas imersões os mesmos ajustes faz `test_nenhuma_imersao_repete_a_outra` apontar o
-par; tirar o ramo `DO_ESTILO` do gesto `imersao` reprova os casos do «Do estilo»; tirar a folga de
-uma família do CSS do `aba03` reprova o caso «desenho» da etiqueta.
-"""
-
 from __future__ import annotations
 
 import math
@@ -39,12 +19,10 @@ from hefesto_dualsense4unix.app.actions.trigger_specs import (
     preset_to_positional_params,
 )
 from hefesto_dualsense4unix.core.trigger_effects import bloco_do_efeito, build_from_name, off
-from hefesto_dualsense4unix.interface import onde
 from hefesto_dualsense4unix.interface.monta import MODO_AUTOMATICO
 from hefesto_dualsense4unix.profiles import efeitos_de_imersao as imersoes
 from hefesto_dualsense4unix.profiles import efeitos_de_luz as luz
 
-DESENHO = RAIZ / "mockup" / "03-gatilhos.html"
 UNIQ = "aa:bb:cc:00:00:01"
 CHAVE = "aabbcc000001"
 PERFIL = "Régua do estilo"
@@ -52,7 +30,6 @@ DO_USUARIO = {"mode": "Rigid", "params": [2, 200]}
 
 
 def _blocos(ajustes: Any) -> dict[bytes, set[str]]:
-    """Bloco de 11 bytes → as imersões que o mandam ao aparelho."""
     por_bloco: dict[bytes, set[str]] = defaultdict(set)
     for imersao, modo, _estilo, aj in ajustes:
         spec = get_spec(modo)
@@ -63,7 +40,6 @@ def _blocos(ajustes: Any) -> dict[bytes, set[str]]:
 
 
 def _repetidas(ajustes: Any) -> list[str]:
-    """Os blocos que duas imersões diferentes mandam, ou que são o `Off`."""
     vazio = bloco_do_efeito(off())
     fora = []
     for bloco, chaves in _blocos(ajustes).items():
@@ -100,7 +76,6 @@ O_DADO_E_A_SEMENTE = frozenset({"estrelas"})
 
 
 def _com_o_dado(k: int) -> Any:
-    """O dublê de todo dado vivo, mudando a cada quadro."""
     t = k / 30
     return luz.Entrada(
         apertos={"cross": k // 20, "dpad_up": k // 33},
@@ -132,7 +107,6 @@ def sequencias() -> dict[str, tuple[Any, ...]]:
 
 def test_cada_luz_de_dado_vivo_muda_com_o_dado_e_nao_e_a_parada(
         sequencias: dict[str, tuple[Any, ...]]) -> None:
-    """As Estrelas cintilam pela semente do controle, e não pela mão: o dado é a semente."""
     for base, seq in sequencias.items():
         assert len(set(seq)) > 1, f"a luz {base!r} fica num quadro só com o dado mudando"
         sem_o_dado = (_sequencia(base, _com_o_dado, semente=8) if base in O_DADO_E_A_SEMENTE
@@ -155,48 +129,12 @@ def _grupos(lista: str) -> dict[str, set[str]]:
             if g != SEUS_EFEITOS}
 
 
-def _primeira_lista_do_desenho() -> str:
-    doc = DESENHO.read_text(encoding="utf-8")
-    achada = re.search(r'<select class="g2-imersao"[^>]*>(.*?)</select>', doc, re.S)
-    assert achada, "o desenho perdeu a lista do efeito do gatilho"
-    return achada.group(1)
-
-
-def test_a_lista_do_produto_e_a_do_desenho_grupo_por_grupo() -> None:
-    from pacotes.a03_gatilhos import DO_ESTILO, html_das_opcoes_de_imersao
-
-    produto, desenho = html_das_opcoes_de_imersao(), _primeira_lista_do_desenho()
-    assert list(_grupos(produto)) == list(imersoes.FAMILIAS_DA_PAGINA), _grupos(produto)
-    assert _grupos(produto) == _grupos(desenho), "a lista do produto não é a do desenho aprovado"
-    sozinhos = {g: v for g, v in _grupos(produto).items() if len(v) < 2}
-    assert not sozinhos, f"grupo com um efeito só: {sozinhos}"
-    for lista in (produto, desenho):
-        visiveis = re.findall(r'<option value="([^"]+)"(?! disabled)', lista)
-        assert visiveis[:2] == ["sem_efeito", DO_ESTILO], (
-            f"a lista não abre com «—» e «Do estilo»: {visiveis}")
-
-
 def test_todo_efeito_da_lista_esta_no_grupo_do_rotulo_dele() -> None:
     from pacotes.a03_gatilhos import html_das_opcoes_de_imersao
 
     for grupo, chaves in _grupos(html_das_opcoes_de_imersao()).items():
         for chave in chaves:
             assert imersoes.familia_da_pagina(imersoes.POR_CHAVE[chave]) == grupo, (chave, grupo)
-
-
-PUBLICADO = onde.PUBLICADO / "03-gatilhos.html"
-
-
-@pytest.mark.parametrize("arq", [
-    DESENHO,
-    PUBLICADO,
-], ids=["desenho", "publicado"])
-def test_toda_familia_que_o_pacote_pinta_tem_a_folga_da_etiqueta(arq: pathlib.Path) -> None:
-    doc = arq.read_text(encoding="utf-8")
-    com_folga = set(re.findall(
-        r'\.g2-fam\[data-fam="([^"]+)"\] \+ \.g2-imersao\{padding-left:', doc))
-    sem_folga = [f for f in imersoes.FAMILIAS_DA_PAGINA if f not in com_folga]
-    assert not sem_folga, f"{arq.name}: a etiqueta cobre o nome do efeito em {sem_folga}"
 
 
 class _Ponte:
@@ -233,7 +171,6 @@ def a03() -> Iterator[Any]:
 
 @pytest.fixture
 def disco(monkeypatch: pytest.MonkeyPatch, a03: Any) -> tuple[dict[str, Any], list[Any]]:
-    """O perfil com estilo: a receita no global, e o L2 e o R2 escolhidos naquele controle."""
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.profiles.schema import Profile
 

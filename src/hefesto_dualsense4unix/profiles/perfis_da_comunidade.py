@@ -1,7 +1,3 @@
-"""O perfil da comunidade de UM jogo, buscado só pelo gesto de quem usa.
-
-D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO. Nada se guarda.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -58,8 +54,6 @@ FRASES_DA_BUSCA: dict[str, str] = {
 
 @dataclass(frozen=True)
 class EntradaDoPerfil:
-    """Um perfil que o índice assinado lista."""
-
     chave: str
     arquivo: str
     tamanho: int
@@ -68,8 +62,6 @@ class EntradaDoPerfil:
 
 @dataclass(frozen=True)
 class BuscaDaComunidade:
-    """O desfecho do gesto: o da ponte ou o da busca."""
-
     appid: str
     desfecho: DesfechoDaBusca
     arquivo: str = ""
@@ -78,7 +70,6 @@ class BuscaDaComunidade:
 
 
 def baixar_da_internet(endereco: str, teto: int) -> bytes:
-    """O arquivo do repositório das receitas, até ``teto`` bytes; passar do teto recusa."""
     if not endereco.startswith(ENDERECO):
         raise ValueError("a busca só baixa do repositório das receitas")
     pedido = urllib.request.Request(endereco, headers={"User-Agent": "hefesto-dualsense4unix"})
@@ -92,7 +83,6 @@ def baixar_da_internet(endereco: str, teto: int) -> bytes:
 def perfis_do_indice(
     bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLICA
 ) -> tuple[EntradaDoPerfil, ...]:
-    """Os perfis do índice assinado (a entrada torta cai); senão, `AssinaturaRecusadaError`."""
     if not CONFIANCA_DO_INDICE.fullmatch(conferir_minisign(bruto, minisig, chave_publica)):
         raise AssinaturaRecusadaError("o índice assinado não traz a data da assinatura")
     try:
@@ -115,7 +105,6 @@ def perfis_do_indice(
 
 
 def _o_perfil_publicado(appid: str, baixar: Baixar) -> dict[str, object] | BuscaDaComunidade:
-    """O perfil do appid conferido pela assinatura, pela soma e pelo jogo, ou o que barra."""
     try:
         indice = baixar(ENDERECO + ARQUIVO_DO_INDICE, TETO_DO_INDICE)
         minisig = baixar(ENDERECO + ARQUIVO_DA_ASSINATURA, TETO_DA_ASSINATURA)
@@ -150,7 +139,6 @@ def buscar_o_perfil_da_comunidade(
     home: Path | None = None,
     lista_do_steam_input: Path | None = None,
 ) -> BuscaDaComunidade:
-    """Busca, confere e aplica só onde o jogo não tem escolha aqui; nunca levanta."""
     alvo = str(appid).strip()
     if not APPID_DA_STEAM.fullmatch(alvo):
         return BuscaDaComunidade(alvo, "recusada", motivo="o jogo não é da Steam")

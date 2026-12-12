@@ -1,14 +1,3 @@
-"""O servidor DSU sem cliente não trabalha (O-DSU-SEM-CLIENTE-DORME-01).
-
-Medido em 06/12/2026, DSU ligado e nenhum emulador aberto: a tabela se montava 10 vezes por
-segundo no laço do serviço (``describe_controllers`` com o ``_io_lock``) e o fio ``hefesto-dsu``
-acordava a cada 100 ms (24 trocas de contexto por segundo). Agora o fio dorme no socket sem prazo
-e a tabela só vive com emulador pedindo; o ``parar`` acorda o fio pelo despertador.
-
-MORDIDAS: o prazo ocioso de 0,1 s de volta no ``_laco``; a tarefa da tabela ligada no
-``start_dsu`` sem esperar cliente; o aviso do último cliente tirado do ``_limpar``.
-"""
-
 from __future__ import annotations
 
 import asyncio

@@ -1,4 +1,3 @@
-"""O ensaio de mentira do nó de som — o `pactl` que ACEITA, GUARDA e LÊ."""
 from __future__ import annotations
 
 import json
@@ -23,8 +22,6 @@ PERFIL = "mesa-do-som-junto"
 
 
 class Pactl:
-    """Um ``pactl`` que aceita, guarda o que está carregado, e sabe LER."""
-
     def __init__(self, *, placas: tuple[str, ...] = ()) -> None:
         self.argvs: list[list[str]] = []
         self.carregados: dict[str, list[str]] = {}
@@ -54,7 +51,6 @@ class Pactl:
 
     @property
     def publicados(self) -> list[str]:
-        """Os ``sink_name`` dos ``module-null-sink`` de pé."""
         return [
             a[len("sink_name=") :]
             for argv in self.carregados.values()
@@ -65,7 +61,6 @@ class Pactl:
 
     @property
     def loopbacks(self) -> list[tuple[str, str]]:
-        """``(source, sink)`` de cada ``module-loopback`` DE PÉ."""
         fios: list[tuple[str, str]] = []
         for argv in self.carregados.values():
             if "module-loopback" not in argv:
@@ -76,13 +71,10 @@ class Pactl:
 
     @property
     def descarregados(self) -> list[str]:
-        """Os ids que passaram por ``unload-module``, na ordem."""
         return [a[2] for a in self.argvs if a[:2] == ["pactl", "unload-module"]]
 
 
 class Store:
-    """O pedacinho do ``StateStore`` que o subsystem pergunta: o perfil ativo."""
-
     def __init__(self, perfil: str | None) -> None:
         self.active_profile = perfil
 
@@ -94,7 +86,6 @@ def _caminho_do_perfil(nome: str) -> Path:
 
 
 def escrever_perfil(fontes: dict[str, str], nome: str = PERFIL) -> str:
-    """Um perfil DE VERDADE no lar de mentira. Devolve o nome."""
     corpo: dict[str, Any] = {
         "name": nome,
         "match": {"type": "any"},
@@ -108,7 +99,6 @@ def escrever_perfil(fontes: dict[str, str], nome: str = PERFIL) -> str:
 
 
 def o_usuario_clica(uniq: str, fonte: str, nome: str = PERFIL) -> None:
-    """O gesto do usuário nos três botões: grava a fonte no perfil, e o mtime anda."""
     alvo = _caminho_do_perfil(nome)
     corpo = json.loads(alvo.read_text(encoding="utf-8"))
     corpo["controllers"].setdefault(mod._uniq_de_perfil(uniq), {}).setdefault(
@@ -123,14 +113,3 @@ def cabo(uniq: str) -> mod.ControleNaLista:
     return mod.ControleNaLista(uniq=uniq, caminho="/dev/hidraw0", transporte="cabo")
 
 
-def radio(uniq: str) -> mod.ControleNaLista:
-    return mod.ControleNaLista(uniq=uniq, caminho="/dev/hidraw1", transporte="rádio")
-
-
-def subsystem_e_gerenciador(nome: str | None, **kw: Any) -> tuple[Any, Any]:
-    """A fiação de PRODUÇÃO: ``fonte_por_controle=sub._fonte_do_controle``."""
-    sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: [])
-    sub._store = Store(nome)
-    return sub, mod.GerenciadorDeNosDeSom(
-        fonte_por_controle=sub._fonte_do_controle, **kw
-    )

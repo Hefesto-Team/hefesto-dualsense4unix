@@ -1,8 +1,3 @@
-"""A pergunta da Steam e a do jogo aberto leem a tabela de processos pela raiz injetável.
-
-`HEFESTO_RAIZ_PROC` aponta uma raiz de mentira; nenhuma pergunta sem argumento varre o `/proc`
-de verdade, onde está a Steam e o jogo de quem roda a suíte.
-"""
 from __future__ import annotations
 
 import builtins
@@ -62,7 +57,6 @@ def _com_o_jogo(raiz: Path) -> None:
 
 
 def test_a_steam_da_raiz_de_mentira_e_a_que_as_perguntas_veem(raiz: Path) -> None:
-    """O-PROC-DA-STEAM-E-DO-JOGO-SEGUE-A-RAIZ-DOS-PROCESSOS-01: cinco perguntas, uma raiz."""
     assert slo.processos_da_steam() == []
     assert slo.steam_de_pe() is False
     _com_a_steam(raiz)
@@ -78,7 +72,6 @@ def test_a_steam_da_raiz_de_mentira_e_a_que_as_perguntas_veem(raiz: Path) -> Non
 def test_o_fechar_da_steam_sinaliza_a_steam_da_raiz(
     raiz: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O-PROC-DA-STEAM-E-DO-JOGO-SEGUE-A-RAIZ-DOS-PROCESSOS-01: o sinal vai a quem a raiz mostra."""
     _com_a_steam(raiz)
     monkeypatch.setattr(shutil, "which", lambda *_a, **_k: None)
     tiros: list[tuple[int, int]] = []
@@ -112,7 +105,6 @@ def _espiar_o_proc_da_maquina(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 def test_a_raiz_vazia_nao_ve_a_steam_nem_o_jogo_de_quem_roda(
     raiz: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O-PROC-DA-STEAM-E-DO-JOGO-SEGUE-A-RAIZ-DOS-PROCESSOS-01: nenhuma pergunta lê o /proc."""
     lidos = _espiar_o_proc_da_maquina(monkeypatch)
 
     assert slo.processos_da_steam() == []
@@ -132,7 +124,6 @@ def test_a_raiz_vazia_nao_ve_a_steam_nem_o_jogo_de_quem_roda(
 
 
 def test_o_jogo_da_raiz_de_mentira_e_o_que_a_pergunta_ve(raiz: Path) -> None:
-    """O-PROC-DA-STEAM-E-DO-JOGO-SEGUE-A-RAIZ-DOS-PROCESSOS-01: o appid e o jogo vêm da raiz."""
     _com_o_jogo(raiz)
 
     assert slo.appids_de_jogo_vivos() == {4242}
@@ -141,7 +132,6 @@ def test_o_jogo_da_raiz_de_mentira_e_o_que_a_pergunta_ve(raiz: Path) -> None:
 
 
 def test_os_descendentes_se_contam_pela_raiz_de_mentira(raiz: Path) -> None:
-    """O-PROC-DA-STEAM-E-DO-JOGO-SEGUE-A-RAIZ-DOS-PROCESSOS-01: a cadeia de pais é a da raiz."""
     _com_o_jogo(raiz)
     _processo(raiz, PID_FILHO, comm="filho", pai=int(PID_JOGO))
 
@@ -149,7 +139,6 @@ def test_os_descendentes_se_contam_pela_raiz_de_mentira(raiz: Path) -> None:
 
 
 def test_a_raiz_dada_a_mao_vale_mais_que_a_do_ambiente(raiz: Path, tmp_path: Path) -> None:
-    """O-PROC-DA-STEAM-E-DO-JOGO-SEGUE-A-RAIZ-DOS-PROCESSOS-01: o argumento explícito manda."""
     _com_a_steam(raiz)
     outra = tmp_path / "outra"
     outra.mkdir()

@@ -1,14 +1,3 @@
-"""ouvido_do_usb.py — o daemon ouve o barramento USB e registra cada mudança da cadeia.
-
-Um socket ``NETLINK_KOBJECT_UEVENT``, grupo do kernel, só stdlib e sem root: a cada ``add`` ou
-``remove`` de um ``usb_device``, relê o censo e compara com a leitura anterior
-(:class:`~hefesto_dualsense4unix.integrations.diario_do_usb.Comparador`). Sem netlink (sandbox,
-ou o socket que caiu), o mesmo laço relê a cada :data:`RELEITURA_SEM_NETLINK_S`, a reenumeração se
-prova pelo ``devnum``, e a abertura do socket se repete com recuo de :data:`RECUO_INICIAL_S` até
-:data:`RECUO_MAXIMO_S`. O ``add`` e o ``remove`` de todo aparelho chegam ao comparador com a hora
-do aviso, que decide a volta.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -42,7 +31,6 @@ PRODUTO_DA_SONY = "54c/"
 
 
 def abrir_o_netlink() -> socket.socket | None:
-    """O socket de uevent do kernel, sem bloquear; ``None`` quando o sistema não o dá."""
     try:
         sock = socket.socket(
             socket.AF_NETLINK, socket.SOCK_RAW | socket.SOCK_NONBLOCK | socket.SOCK_CLOEXEC,
@@ -59,7 +47,6 @@ def abrir_o_netlink() -> socket.socket | None:
 
 
 def eventos_de(dado: bytes) -> dict[str, str]:
-    """Os campos ``CHAVE=valor`` de uma mensagem do kernel (``add@/devices/…\\0ACTION=add\\0…``)."""
     campos: dict[str, str] = {}
     for parte in dado.split(b"\0")[1:]:
         chave, igual, valor = parte.partition(b"=")
@@ -69,7 +56,6 @@ def eventos_de(dado: bytes) -> dict[str, str]:
 
 
 def interessa(dado: bytes) -> bool:
-    """Um aparelho USB inteiro entrou ou saiu (não uma interface, não outro subsistema)."""
     campos = eventos_de(dado)
     return (
         campos.get("SUBSYSTEM") == "usb"
@@ -79,10 +65,6 @@ def interessa(dado: bytes) -> bool:
 
 
 def a_volta_quer_saber(dado: bytes) -> bool:
-    """O barramento mudou, ou o kernel terminou (ou desfez) a probe de um HID.
-
-    O ``bind`` de um HID é o aviso exato de «o driver terminou», e sai depois de todos os nós.
-    """
     campos = eventos_de(dado)
     return interessa(dado) or (
         campos.get("SUBSYSTEM") == "hid" and campos.get("ACTION") in _ACOES_DO_HID
@@ -93,11 +75,6 @@ _ASSINANTES: list[Callable[[bytes], None]] = []
 
 
 def _avisar_a_volta(daemon: Any, dado: bytes) -> None:
-    """O sino da volta toca assim que o kernel diz, antes de o censo assentar.
-
-    O ``add`` e o ``remove`` de todo aparelho USB vão antes aos assinantes (o laço assina o
-    :meth:`Ouvido.ouviu`), com a hora do aviso, não a da leitura do censo.
-    """
     for assinante in tuple(_ASSINANTES):
         assinante(dado)
     if not a_volta_quer_saber(dado):
@@ -115,7 +92,6 @@ def _avisar_a_volta(daemon: Any, dado: bytes) -> None:
 
 
 def _drenar(sock: socket.socket, daemon: Any = None) -> bool:
-    """Lê o que ficou na fila sem esperar; diz se algo ali interessa."""
     algum = False
     while True:
         try:
@@ -132,8 +108,6 @@ def _drenar(sock: socket.socket, daemon: Any = None) -> bool:
 
 
 class Ouvido:
-    """O censo, o comparador e o diário, sem o laço: o que o teste dirige direto."""
-
     def __init__(
         self,
         *,
@@ -167,7 +141,6 @@ class Ouvido:
         return diario_do_usb.ultima_queda_da_porta(diario_do_usb.ler(self.diario), porta)
 
     def ouviu(self, dado: bytes) -> None:
-        """O aviso do kernel de que um aparelho USB entrou ou saiu, com a hora em que chegou."""
         if not interessa(dado):
             return
         campos = eventos_de(dado)
@@ -209,7 +182,6 @@ class Ouvido:
         return eventos
 
     def passo(self, *, mudou: bool) -> None:
-        """Uma volta do laço: relê se o kernel avisou e confere os ausentes; a falha vai ao log."""
         try:
             if mudou:
                 self.reler()
@@ -222,11 +194,6 @@ class Ouvido:
 
 
 async def _esperar_evento(sock: socket.socket, prazo: float, daemon: Any = None) -> bool:
-    """O aviso do kernel dentro do prazo; ``False`` quando nada chegou.
-
-    No Python 3.10 o ``asyncio.wait_for`` levanta ``asyncio.TimeoutError``, que só vira o
-    ``TimeoutError`` da linguagem no 3.11: o prazo vencido sem evento matava o ouvido.
-    """
     loop = asyncio.get_running_loop()
     try:
         dado = await asyncio.wait_for(loop.sock_recv(sock, _TAMANHO_DA_MENSAGEM), prazo)
@@ -240,12 +207,6 @@ async def _esperar_evento(sock: socket.socket, prazo: float, daemon: Any = None)
 async def _ouvir(
     sock: socket.socket, prazo: float, daemon: Any = None
 ) -> tuple[bool, socket.socket | None]:
-    """``(mudou, o socket que segue)``. O erro do netlink nunca para o ouvido.
-
-    ``ENOBUFS``: a rajada estourou a fila e o kernel jogou eventos fora; o que se perdeu só a
-    releitura recupera. Outro erro: o socket caiu, e o laço segue pela releitura periódica até
-    reabri-lo.
-    """
     try:
         return await _esperar_evento(sock, prazo, daemon), sock
     except OSError as erro:
@@ -277,11 +238,6 @@ async def ouvido_do_usb_loop(
     recuo_maximo: float = RECUO_MAXIMO_S,
     relogio: Callable[[], float] = time.monotonic,
 ) -> None:
-    """Ouve o netlink; sem socket, relê a cada ``intervalo`` e tenta reabri-lo com recuo.
-
-    O recuo dobra a cada abertura que falha, de ``recuo_inicial`` até ``recuo_maximo``, e volta ao
-    inicial quando o socket cai de novo. Com o socket de volta, o laço volta a esperar o evento.
-    """
     sock = _abrir_sem_cair(abrir)
     recuo = recuo_inicial
     tentar_em = relogio() + recuo
@@ -323,7 +279,6 @@ async def ouvido_do_usb_loop(
 
 
 def start_ouvido_do_usb(daemon: Any) -> None:
-    """Sobe o laço; a tarefa vai para ``daemon._tasks`` e desce com o daemon."""
     ouvido = Ouvido()
     task = asyncio.create_task(ouvido_do_usb_loop(daemon, ouvido), name="ouvido_do_usb_loop")
     daemon._tasks.append(task)

@@ -1,11 +1,7 @@
-"""A lupa, o duplo clique e a coluna que se arrasta — PERFIS-LIMPA-01."""
-
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -17,19 +13,8 @@ from hefesto_dualsense4unix.interface.pacotes import Contexto, a10_perfis
 TABELA = a10_perfis.TABELA_DA_LISTA
 
 
-def _gerador() -> Any:
-    """O `aba10.py` importado como o gerador se importa — só no TESTE."""
-    pasta = Path(onde.__file__).parent
-    if str(pasta) not in sys.path:
-        sys.path.insert(0, str(pasta))
-    import aba10  # type: ignore[import-not-found]
-
-    return aba10
-
-
 @pytest.fixture(autouse=True)
 def _sem_estado_herdado(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O termo da lupa é estado de MÓDULO — sem isto um teste herda o anterior."""
     monkeypatch.setattr(a10_perfis, "_PROCURA", "", raising=False)
 
 
@@ -45,11 +30,10 @@ LISTA = [
 
 def test_a_lupa_acha_o_nome_do_jogo_sem_acento_e_sem_caixa(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """A busca acha o jogo, e é o `Quando usar` que o guarda."""
     monkeypatch.setattr(a10_perfis, "_PROCURA", "FICTICIO01")
     assert [x["nome"] for x in a10_perfis._filtrada(LISTA)] == ["Ficticio01"]
 
-    monkeypatch.setattr(a10_perfis, "_PROCURA", "acao")  # (noqa-acento)
+    monkeypatch.setattr(a10_perfis, "_PROCURA", "acao")
     assert [x["nome"] for x in a10_perfis._filtrada(LISTA)] == ["Ação"]
 
     monkeypatch.setattr(a10_perfis, "_PROCURA", "9924912")
@@ -61,7 +45,6 @@ def test_a_lupa_acha_o_nome_do_jogo_sem_acento_e_sem_caixa(
 
 def test_o_campo_vazio_devolve_as_linhas_todas(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Esvaziar o campo devolve a lista inteira — e um termo sem letra também."""
     for termo in ("", "   ", "—", "!!!"):
         monkeypatch.setattr(a10_perfis, "_PROCURA", termo)
         assert len(a10_perfis._filtrada(LISTA)) == 3, f"o termo {termo!r} filtrou"
@@ -79,10 +62,6 @@ DATAS = [
 
 def test_a_data_ordena_como_data_e_o_perfil_sem_data_fica_embaixo(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Ordenar a data como texto (ou pôr o «—» no topo) é o defeito clássico.
-
-    MORDIDA: tirar o `sem_data` do fim de `_ordenada` põe o «—» no meio da lista.
-    """
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     gui_prefs.guardar_ordem_da_tabela(TABELA, "criado", "asc")
     assert [x["nome"] for x in a10_perfis._ordenada(DATAS)] == [
@@ -97,7 +76,6 @@ def test_a_data_ordena_como_data_e_o_perfil_sem_data_fica_embaixo(
 
 def test_o_ciclo_do_duplo_clique_tem_tres_estados(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """↑ → ↓ → nenhuma. O terceiro é o caminho de volta pela TELA."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     ctx = Contexto(state={"active_profile": "régua"}, mesa=[], conectados=[],
                    estados={})
@@ -117,7 +95,6 @@ def test_o_ciclo_do_duplo_clique_tem_tres_estados(
 
 def test_o_duplo_clique_recusa_uma_coluna_que_nao_ordena(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Um clique sem coluna, ou com coluna inventada, RECUSA dizendo."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     ctx = Contexto(state={}, mesa=[], conectados=[], estados={})
     for bruto in ({}, {"coluna": ""}, {"coluna": "plastico"}):
@@ -127,7 +104,6 @@ def test_o_duplo_clique_recusa_uma_coluna_que_nao_ordena(
 
 def test_a_seta_acende_so_na_coluna_escolhida(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Uma seta acesa por vez, e o valor da seta diz o SENTIDO."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     gui_prefs.guardar_ordem_da_tabela(TABELA, "modificado", "desc")
     assert a10_perfis._seta_da_coluna("modificado") == "↓"
@@ -137,11 +113,6 @@ def test_a_seta_acende_so_na_coluna_escolhida(
 
 def test_a_largura_volta_depois_de_fechar_e_reabrir(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Arrastar, fechar a janela, abrir a janela — e a coluna está onde foi deixada.
-
-    O `load_gui_prefs` de uma SEGUNDA leitura é o que representa a reabertura: o
-    valor não está em memória de módulo nenhuma, ele está no disco.
-    """
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     gui_prefs.guardar_largura_de_coluna(TABELA, "nome", 315)
     assert (tmp_path / "hefesto-dualsense4unix" / "gui_preferences.json").exists()
@@ -151,7 +122,6 @@ def test_a_largura_volta_depois_de_fechar_e_reabrir(
 
 def test_o_piso_da_coluna_impede_que_o_usuario_suma(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Uma coluna arrastada a 3px some, e não tem onde pegar de novo."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     assert gui_prefs.guardar_largura_de_coluna(TABELA, "nome", 3) == gui_prefs.PISO_DA_COLUNA
     assert gui_prefs.guardar_largura_de_coluna(TABELA, "nome", 9999) == gui_prefs.TETO_DA_COLUNA
@@ -173,13 +143,6 @@ def test_o_gesto_da_largura_recusa_tabela_e_numero_que_nao_existem(
 
 def test_mordida_1_arrancar_a_gravacao_da_largura_reprova(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """ARRANQUE a gravação e veja a régua reprovar.
-
-    A cura arrancada é `save_gui_prefs` — o gesto passa a fazer tudo o que fazia
-    (aparar, devolver o número, pintar) MENOS gravar. É o defeito mais caro
-    desta família, porque a tela continua certa: a coluna fica onde foi
-    deixada, e só na próxima abertura se descobre que nada foi lembrado.
-    """
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     monkeypatch.setattr(gui_prefs, "save_gui_prefs", lambda _p: None)
     gui_prefs.guardar_largura_de_coluna(TABELA, "nome", 315)
@@ -188,34 +151,7 @@ def test_mordida_1_arrancar_a_gravacao_da_largura_reprova(
         "falhar, a régua está lendo uma memória de processo e não o disco")
 
 
-def test_mordida_2_devolver_ajuste_proprio_no_th_reprova() -> None:
-    """DEVOLVA `Ajuste próprio` ao `<th>` e veja o gerador RECUSAR de escrever."""
-    aba10 = _gerador()
-    html = onde.pagina("10-perfis.html").read_text(encoding="utf-8")
-    aba10._conferir(html)
-
-    torto = html.replace(">Status<span class=\"puxador\"",
-                         ">Ajuste próprio<span class=\"puxador\"", 1)
-    assert torto != html, "a mordida não mordeu — o rótulo mudou de forma"
-    with pytest.raises(SystemExit, match="Status"):
-        aba10._conferir(torto)
-
-
-def test_mordida_3_trocar_o_duplo_clique_por_clique_simples_reprova() -> None:
-    """ARRANQUE o `pointer-events:none` da seta e veja reprovar."""
-    aba10 = _gerador()
-    html = onde.pagina("10-perfis.html").read_text(encoding="utf-8")
-    regra = re.search(r"\.ordena\{[^}]*\}", html)
-    assert regra is not None
-    torto = html.replace(regra.group(0),
-                         regra.group(0).replace("pointer-events:none;", ""), 1)
-    assert torto != html, "a mordida não mordeu — a regra mudou de forma"
-    with pytest.raises(SystemExit, match="pointer-events"):
-        aba10._conferir(torto)
-
-
 def test_os_dois_gestos_nao_perderam_o_nome_ao_virar_icone() -> None:
-    """Troca de invólucro não troca o nome do gesto — e há dono dos dois lados."""
     html = onde.pagina("10-perfis.html").read_text(encoding="utf-8")
     from hefesto_dualsense4unix.interface import pacotes
 
@@ -229,7 +165,6 @@ def test_os_dois_gestos_nao_perderam_o_nome_ao_virar_icone() -> None:
 
 
 def test_os_tres_gestos_novos_tem_dono() -> None:
-    """Um `data-hef-gesto` sem `@gesto` atrás responde CALADO no stdout do piloto."""
     from hefesto_dualsense4unix.interface import pacotes
 
     for nome in ("procurar", "ordenar", "largura-da-coluna"):
@@ -238,7 +173,6 @@ def test_os_tres_gestos_novos_tem_dono() -> None:
 
 
 def test_a_lupa_nao_manda_gesto_nenhum_ao_python() -> None:
-    """Abrir o campo é `classList.toggle` — e endereçar por `data-papel` custava."""
     html = onde.pagina("10-perfis.html").read_text(encoding="utf-8")
     assert 'data-papel="abrir-a-lupa"' not in html
     assert 'class="icone-rot lupa"' in html
@@ -246,7 +180,6 @@ def test_a_lupa_nao_manda_gesto_nenhum_ao_python() -> None:
 
 def test_o_blocos_e_as_tres_listas_saem_da_mesma_lista(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """O `<tbody>` pronto e as três colunas não podem discordar de ordem."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile

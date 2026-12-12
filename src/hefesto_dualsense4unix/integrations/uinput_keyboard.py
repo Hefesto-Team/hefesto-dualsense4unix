@@ -1,29 +1,3 @@
-"""Emulação de teclado virtual via python-uinput (FEAT-KEYBOARD-EMULATOR-01).
-
-Análogo a `uinput_mouse.py`, cria um device virtual dedicado para teclas que
-NÃO conflitam com o device de mouse (mouse device já expõe algumas teclas
-como KEY_ENTER/KEY_ESC/KEY_UP). Separar o device evita ambiguidade de
-roteamento e mantém a convenção de 1 subsystem → 1 /dev/uinput próprio.
-
-Responsabilidades:
-- Abrir /dev/uinput com capabilities EV_KEY cobrindo as teclas usadas pelos
-  mapeamentos default (`DEFAULT_BUTTON_BINDINGS`) + espaço para overrides
-  futuros.
-- Expor `dispatch(buttons_pressed)` chamado a cada tick do poll loop.
-- Emitir press+release edge-triggered: cada transição False→True de um botão
-  mapeado emite a sequência completa (modificadores+tecla final), mantém
-  pressionados enquanto o botão físico está pressionado e libera na ordem
-  reversa ao soltar.
-- Zero conflito com o mouse: o set de botões aqui tratado é disjunto do set
-  tratado por `UinputMouseDevice` (cross/triangle/r3/dpad_*/circle/square).
-
-Política para sprints futuras:
-- Suporte a bindings dinâmicos via `set_bindings(mapping)` já incluído para
-  destravar FEAT-KEYBOARD-PERSISTENCE-01 sem tocar nesta classe.
-- Capabilities são fixas no `start()`: cobrem um superset de teclas comuns
-  (letras, modificadores, função, números, Alt+Tab etc.) para que overrides
-  de UI não exijam recriar o device.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -52,12 +26,6 @@ DE_ENERGIA_SESSAO_E_RADIO = frozenset({
 
 
 def _teclas_do_teclado() -> tuple[str, ...]:
-    """Toda tecla de teclado e de mídia que o `evdev.ecodes` nomeia, de `KEY_ESC` a `KEY_MICMUTE`.
-
-    É o dono único da lista: o nó nasce com todas, e o perfil só aceita as que ele emite. Ficam de
-    fora, pelo código (o apelido vai junto), as de `DE_ENERGIA_SESSAO_E_RADIO`: o perfil recebido de
-    outra pessoa não desliga o computador, não tranca a sessão nem tira o rádio do controle do ar.
-    """
     from evdev import ecodes
 
     fora = {ecodes.ecodes[nome] for nome in DE_ENERGIA_SESSAO_E_RADIO if nome in ecodes.ecodes}
@@ -80,12 +48,10 @@ MODIFICADORES: frozenset[str] = frozenset({
 
 
 def tecla_aceita(nome: str) -> bool:
-    """O nó emite a tecla `nome`? Vale para `button_actions` e para `key_bindings`."""
     return nome in SUPPORTED_KEYS
 
 
 def _eventos_do_no(uinput: Any) -> dict[str, Any]:
-    """`{nome: evento}` de cada tecla do nó: o do módulo `uinput` ou o `EV_KEY` do código."""
     from evdev import ecodes
 
     eventos: dict[str, Any] = {}
@@ -98,7 +64,6 @@ def _eventos_do_no(uinput: Any) -> dict[str, Any]:
 
 
 def _build_capabilities() -> list[Any]:
-    """Lista de eventos que o uinput device expõe. Import lazy."""
     import uinput
 
     caps: list[Any] = []
@@ -110,8 +75,6 @@ def _build_capabilities() -> list[Any]:
 
 @dataclass
 class UinputKeyboardDevice:
-    """Wrapper do device virtual de teclado. Lazy-creates no `start()`."""
-
     name: str = DEVICE_NAME
     bindings: dict[str, KeyBinding] = field(
         default_factory=lambda: dict(DEFAULT_BUTTON_BINDINGS)
@@ -127,7 +90,6 @@ class UinputKeyboardDevice:
     _virtual_token_warned: bool = False
 
     def start(self) -> bool:
-        """Cria o device. Retorna False se /dev/uinput indisponível."""
         if self._device is not None:
             return True
         try:
@@ -166,16 +128,10 @@ class UinputKeyboardDevice:
         return self._device is not None
 
     def set_bindings(self, bindings: dict[str, KeyBinding]) -> None:
-        """Substitui mapeamentos em runtime. Usado por `daemon.reload_config`
-        e pela UI quando o usuário edita bindings.
-
-        Não recria o device; capabilities são superset fixo.
-        """
         self._release_all()
         self.bindings = dict(bindings)
 
     def dispatch(self, buttons_pressed: frozenset[str]) -> None:
-        """Aplica snapshot de botões pressionados no device virtual."""
         if self._device is None or self._uinput_mod is None:
             return
 
@@ -191,12 +147,6 @@ class UinputKeyboardDevice:
         self._pressed_buttons = now_mapped
 
     def prime(self, buttons_pressed: frozenset[str]) -> None:
-        """Semeia o edge-tracker com `buttons_pressed` SEM apertar nada.
-
-        As teclas dos botões semeados entram na conta de quem segura: o soltar
-        deles emite o key up, e o de outro botão não derruba a tecla que eles seguram.
-        A tecla que a conta antiga segurava e a nova esquece recebe o key up aqui.
-        """
         if self._device is None or self._uinput_mod is None:
             return
         antes = self._quem_segura
@@ -221,7 +171,6 @@ class UinputKeyboardDevice:
 
 
     def _evento(self, key_name: str) -> Any:
-        """O evento da tecla, ou None quando o nó não a tem entre as capacidades."""
         capacidades = self._capacidades
         if capacidades is not None and key_name not in capacidades:
             return None
@@ -231,11 +180,6 @@ class UinputKeyboardDevice:
         return ev
 
     def _retocar(self, ev: Any, seq: KeyBinding) -> None:
-        """Solta e aperta a tecla final já de pé, com os modificadores de `seq` e só eles.
-
-        O modificador que outro botão segura e `seq` não pede sobe durante o toque e volta
-        depois: o R1 tocado com o L1 de pé avança no seletor de janelas, em vez de voltar.
-        """
         alheios = [
             (nome, alheio) for nome in sorted(MODIFICADORES)
             if nome not in seq and self._quem_segura.get(nome, 0)
@@ -313,7 +257,6 @@ class UinputKeyboardDevice:
     def _delegate_virtual_tokens(
         self, button: str, seq: KeyBinding, phase: str
     ) -> bool:
-        """Se `seq` for inteiramente tokens virtuais `__*__`, delega ao callback."""
         virtual = [tok for tok in seq if is_virtual_token(tok)]
         if not virtual:
             return False
@@ -354,7 +297,6 @@ class UinputKeyboardDevice:
         return True
 
     def _release_all(self) -> None:
-        """Libera todas as teclas ainda pressionadas, uma vez cada, e zera a conta."""
         if self._device is None or self._uinput_mod is None:
             self._quem_segura = {}
             return

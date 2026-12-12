@@ -1,31 +1,3 @@
-"""EXT-04 — identidade persistente dos EXTERNOS + LED no tick do daemon.
-
-Cobre as três peças da cura da "morte do 8BitDo" (estudo 2026-07-18
-§P3-BÔNUS):
-
-1. `ExternalIdentityRegistry`: slot estável por uniq (menor livre ACIMA da
-   reserva dos DualSense), reserva no disconnect (replug recupera o número),
-   persistência POR BOOT no namespace `externals` do controllers.json — cada
-   registro (DualSense/externos) preserva o namespace do outro.
-2. `ExternalLedSync.tick()`: escreve LED SÓ em mudança (cache por-valor),
-   com rate-limit por dispositivo e telemetria `external_led_written`.
-3. Fiação do lifecycle: com backend fake (identity_registry None) NADA é
-   fiado — hermeticidade (a suíte roda numa máquina de teste com um
-   8BitDo REAL plugado).
-
-GYRO-02 (2026-07-19): `ExternalImuEnabler` (enable-IMU do Nintendo Pro REAL,
-FASEADO — só USB) tem seção própria mais abaixo.
-
-MACs sempre na faixa forjada canônica (`aa:bb:cc:*`) — regra do teste-guarda
-de anonimato. O OUI real do Nintendo (`E0:F6:B5`) NUNCA aparece aqui.
-
-UMA-FAIXA-NÃO-É-UM-FABRICANTE-01 (22/08/2026) mudou o método destes testes: o
-monkeypatch de `NINTENDO_REAL_OUI` SAIU. Ele apontava a constante para a mesma
-faixa forjada que a fixture usava, então a suíte comparava a lista consigo
-mesma e ficou cega ao defeito por um mês. Hoje o predicado de produção decide,
-e a única faixa REAL que aparece no arquivo é a do clone (`e4:17:d8`, mascarada),
-como régua independente da lista que o módulo declara.
-"""
 from __future__ import annotations
 
 import json
@@ -58,7 +30,6 @@ BOOT = "boot-atual"
 
 @pytest.fixture(autouse=True)
 def _hermetico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """config_dir em tmp + boot_id fixo nos DOIS registros (mesmo arquivo)."""
     from hefesto_dualsense4unix.utils import xdg_paths
 
     target = tmp_path / "config"
@@ -75,8 +46,6 @@ def _hermetico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 class _Relogio:
-    """Relógio monotônico de mentira — o prazo do lugar guardado sem `sleep`."""
-
     def __init__(self) -> None:
         self.agora = 1000.0
 
@@ -84,7 +53,6 @@ class _Relogio:
         return self.agora
 
     def passar_o_prazo(self) -> None:
-        """O lugar de quem saiu deixa de estar guardado (O-ASSENTO-GUARDADO-NAO-ANDA-01)."""
         self.agora += id_mod.prazo_do_lugar_guardado() + 1.0
 
 
@@ -93,7 +61,6 @@ def _arquivo(tmp_path: Path) -> Path:
 
 
 def _fila_no_disco(tmp_path: Path, kind: str) -> dict[str, int]:
-    """Endereço → lugar na fila, do campo ``order`` (NUM-01, schema 3)."""
     dados = json.loads(_arquivo(tmp_path).read_text(encoding="utf-8"))
     return {
         str(e["addr"]): int(e["rank"])
@@ -110,7 +77,6 @@ def _gravar_fila(
     version: object = None,
     boot: str = BOOT,
 ) -> None:
-    """Escreve um ``controllers.json`` no schema vigente (NUM-01)."""
     entradas: list[dict[str, object]] = [
         {"addr": addr, "kind": id_mod.KIND_DUALSENSE, "rank": rank}
         for addr, rank in (dualsense or {}).items()
@@ -151,8 +117,6 @@ def test_disconnect_reserva_e_replug_recupera_o_numero() -> None:
 
 
 def test_reserva_maior_depois_nao_renumera_slot_ja_atribuido() -> None:
-    """Estabilidade vence: um 3º DualSense chegando DEPOIS não rouba o número
-    do externo (fim do 'LED muda sozinho')."""
     r = ExternalIdentityRegistry()
     assert r.slot_for(MAC_A, reserve=1) == 2
     assert r.slot_for(MAC_A, reserve=5) == 2
@@ -160,13 +124,6 @@ def test_reserva_maior_depois_nao_renumera_slot_ja_atribuido() -> None:
 
 
 def test_dualsense_novo_nao_colide_com_slot_de_externo() -> None:
-    """EXT-04: numeração global ÚNICA no co-op misto. 2 DualSense (1,2) + 1
-    externo (slot 3); um 3º DualSense conectando DEPOIS recebe 4 — nunca o 3
-    do externo (que antes deixava dois 'Controle 3' acesos).
-
-    Espelha `lifecycle._wire_external_registry`: o registro DualSense pula os
-    slots já detidos pelos externos via o provider de reserva.
-    """
     ds = id_mod.ControllerIdentityRegistry()
     ext = ExternalIdentityRegistry()
     ds.set_external_reserve_provider(lambda: set(ext.snapshot().values()))
@@ -189,7 +146,6 @@ def test_peek_e_leitura_pura() -> None:
 
 
 def test_compact_reescreve_so_as_chaves_do_mapping() -> None:
-    """`compact` (`identity.renumber`) — reatribuição EXPLÍCITA, não a lazy."""
     r = ExternalIdentityRegistry()
     r.slot_for(MAC_A, reserve=0)
     r.slot_for(MAC_B, reserve=0)
@@ -220,16 +176,6 @@ def test_identidade_sem_mac_e_volatil_nunca_persistida(tmp_path: Path) -> None:
 def test_persistencia_atravessa_o_boot_e_so_o_schema_renumera(
     tmp_path: Path,
 ) -> None:
-    """R-23 (25/07): o número do externo sobrevive ao REBOOT.
-
-    TROCA DELIBERADA de contrato: este caso era
-    `test_persistencia_por_boot_e_restauracao` e assertava que um arquivo com
-    `boot_id` diferente devolvia `peek() is None` (sessão morta). Simetria
-    obrigatória com o lado DualSense — os dois dividem UM espaço de numeração
-    (R-24); se um restaurasse e o outro não, o que sobrasse escolheria slots
-    por cima de reservas invisíveis e as duplicatas voltariam. Quem renumera
-    agora é o SCHEMA.
-    """
     r = ExternalIdentityRegistry()
     r.slot_for(MAC_A, reserve=2)
     r.sync_connected([MAC_A])
@@ -257,15 +203,6 @@ def test_persistencia_atravessa_o_boot_e_so_o_schema_renumera(
 def test_schema_antigo_nao_ressuscita_pelo_save_do_outro_lado(
     tmp_path: Path,
 ) -> None:
-    """R-23: bump de schema descarta o arquivo INTEIRO, não meio arquivo.
-
-    Falha-sem (achado ao simular o `controllers.json` real da máquina de teste): cada
-    `_save_locked` faz read-modify-write PRESERVANDO o namespace do outro
-    registro. Num bump de versão, o primeiro save carimbava `version` NOVA
-    por cima do namespace VELHO do outro lado — a numeração que o `load`
-    acabara de recusar voltava com selo de válida no boot seguinte, e o
-    externo reaparecia segurando o slot 1 na frente dos DualSense.
-    """
     _gravar_fila(
         tmp_path,
         dualsense={MAC_DS.replace(":", ""): 2},
@@ -296,9 +233,6 @@ def test_schema_antigo_nao_ressuscita_pelo_save_do_outro_lado(
 
 
 def test_os_dois_registros_gravam_a_mesma_versao_de_schema(tmp_path: Path) -> None:
-    """R-23: DualSense e externos escrevem o MESMO arquivo — um save do lado
-    externo não pode deixar o arquivo sem a versão que o outro lado exige (o
-    load do DualSense o descartaria no boot seguinte)."""
     ext = ExternalIdentityRegistry()
     ext.slot_for(MAC_A, reserve=0)
     ext.sync_connected([MAC_A])
@@ -315,8 +249,6 @@ def test_os_dois_registros_gravam_a_mesma_versao_de_schema(tmp_path: Path) -> No
 
 
 def test_namespaces_coexistem_no_mesmo_arquivo(tmp_path: Path) -> None:
-    """O registro DualSense (`slots`) e o de externos (`externals`) escrevem o
-    MESMO controllers.json e cada save preserva o namespace do outro."""
     ds = id_mod.ControllerIdentityRegistry()
     ds.slot_for(MAC_DS)
     ds.sync_connected([MAC_DS])
@@ -359,7 +291,6 @@ def _entry(uniq: str | None, hidraw: str | None, path: str) -> dict[str, Any]:
 
 @pytest.fixture()
 def led_escritas(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
-    """Captura `apply_player_number` (nunca toca o sysfs real)."""
     import hefesto_dualsense4unix.core.external_leds as leds_mod
 
     monkeypatch.setattr(ei_mod, "EXTERNAL_PLAYER_LED_ENABLED", True)
@@ -380,7 +311,6 @@ def _sync(
     authority: str | None = None,
     auto_enabled: bool = True,
 ) -> ExternalLedSync:
-    """``authority`` ausente preserva o default 'unknown' (sem fiação, NUMA-03)."""
     monkeypatch.setattr(
         er_mod,
         "discover_external_gamepads",
@@ -399,9 +329,6 @@ def _sync(
 def test_tick_escreve_uma_vez_e_cacheia_por_valor(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """1º tick escreve o slot (continuando os DualSense); ticks seguintes SEM
-    mudança não escrevem NADA — é o fim do bombardeio de subcomandos BT que
-    matou o 8BitDo ao vivo (`joycon_enforce_subcmd_rate`)."""
     sync = _sync(
         monkeypatch,
         [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")],
@@ -421,7 +348,6 @@ def test_tick_escreve_uma_vez_e_cacheia_por_valor(
 def test_tick_rate_limita_por_dispositivo(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """Escrita que FALHOU (sem regra udev) não entra no cache — o retry"""
     import hefesto_dualsense4unix.core.external_leds as leds_mod
 
     sync = _sync(monkeypatch, [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")])
@@ -442,7 +368,6 @@ def test_tick_rate_limita_por_dispositivo(
 def test_tick_replug_com_hidraw_novo_reescreve(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """Replug (nó hidraw novo) invalida o cache daquele device: o LED renasce"""
     inventario = [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")]
     sync = _sync(monkeypatch, inventario)
     sync.tick(now=0.0)
@@ -464,7 +389,6 @@ def test_tick_replug_com_hidraw_novo_reescreve(
 def test_tick_telemetria_external_led_written(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """EXT-04 item 3c: cada escrita EFETIVA loga `external_led_written` com"""
     eventos: list[tuple[str, dict[str, Any]]] = []
 
     class _SpyLogger:
@@ -490,15 +414,6 @@ def test_tick_telemetria_external_led_written(
 def test_externo_sem_mac_gui_bate_com_led_do_tick(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """Achado EXT-04: um externo SEM MAC exibia na GUI número != do LED aceso
-    quando havia slot de DualSense RESERVADO. O tick numera pela identidade
-    volátil do aparelho com reserve=max(reservas DualSense); o IPC precisa
-    consultar o registry pela MESMA identidade (não por uniq=None → posicional).
-
-    Cenário: 2 DualSense {A:1,B:2}, A desconectou (slot 1 RESERVADO, snapshot
-    inclui reservas) mas B segue conectado; 1 externo sem MAC. O LED acende
-    player 3; a GUI (que conta só os CONECTADOS) exibia 'Controle 2'.
-    """
     import hefesto_dualsense4unix.daemon.ipc_handlers as ih_mod
 
     ds_snapshot = {"dsa": 1, "dsb": 2}
@@ -523,19 +438,6 @@ def test_externo_sem_mac_gui_bate_com_led_do_tick(
 def test_externo_nao_rouba_o_slot_1_dos_dualsense_presentes(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """R-24: reproduz o "não existe Controle 1" MEDIDO no controllers.json da máquina de teste.
-
-    Estado ao vivo (25/07): `externals: {<Pro>: 1}` e `slots: {<DS>: 2, <DS>:
-    3}` — o Pro Nintendo USB segurava o slot 1 e os dois DualSense exibiam 2 e
-    3, sem nenhum "Controle 1" na listagem. A causa não era o piso dos
-    externos: era o registro dos DualSense estar VAZIO no primeiro tick
-    (atribuição só-lazy, via provider de cor), então `_ds_reserve()` lia 0.
-
-    Aqui os DOIS registros são os reais e a ordem é a do poll loop
-    (`_sync_identity_registry` ANTES de `_schedule_external_tick`). Falha-sem:
-    com `sync_connected` só reconciliando, `ds.snapshot()` fica `{}`, o
-    externo recebe 1 e os DualSense herdam 2 e 3.
-    """
     ds = id_mod.ControllerIdentityRegistry()
     ext = ExternalIdentityRegistry()
     ds.set_external_reserve_provider(lambda: set(ext.snapshot().values()))
@@ -564,7 +466,6 @@ _KEY_SINTETIZADO = MAC_SINTETIZADO.replace(":", "")
 def test_identidade_sintetizada_ganha_numero_mas_nunca_vai_ao_disco(
     tmp_path: Path,
 ) -> None:
-    """O controle degradado no cabo PRECISA de número (o LED acende), mas o"""
     r = ExternalIdentityRegistry()
     assert r.slot_for(MAC_SINTETIZADO, reserve=2) == 3, "na mesa, tem número"
     r.slot_for(MAC_A, reserve=2)
@@ -576,14 +477,6 @@ def test_identidade_sintetizada_ganha_numero_mas_nunca_vai_ao_disco(
 
 
 def test_load_expulsa_identidade_sintetizada_ja_gravada(tmp_path: Path) -> None:
-    """MIGRAÇÃO sem bump de schema: o fantasma já gravado morre no `load`.
-
-    O `controllers.json` REAL da máquina do usuário tem a entrada sintética do modo
-    Switch guardando um slot. Como o `load` já pulava `if not persistable`,
-    reclassificar o endereço sintético cura o arquivo existente sem tocar na
-    `CONTROLLERS_SCHEMA_VERSION` — bumpar renumeraria TODO mundo (inclusive os
-    dois DualSense que estão certos) para consertar uma entrada só.
-    """
     _gravar_fila(
         tmp_path,
         dualsense={MAC_DS.replace(":", ""): 1, MAC_DS_B.replace(":", ""): 2},
@@ -611,7 +504,6 @@ def test_load_expulsa_identidade_sintetizada_ja_gravada(tmp_path: Path) -> None:
 
 
 def test_identidade_sintetizada_ausente_solta_o_slot() -> None:
-    """Dentro da MESMA sessão, a identidade do modo que saiu libera o número."""
     r = ExternalIdentityRegistry()
     assert r.slot_for(MAC_SINTETIZADO, reserve=2) == 3
     r.sync_connected([MAC_SINTETIZADO])
@@ -626,7 +518,6 @@ def test_identidade_sintetizada_ausente_solta_o_slot() -> None:
 
 
 def test_poda_nao_toca_reserva_de_mac_de_hardware() -> None:
-    """A GUARDA da cura (D2/R-15): controle desligado NÃO perde o número."""
     relogio = _Relogio()
     r = ExternalIdentityRegistry(clock=relogio)
     assert r.slot_for(MAC_A, reserve=2) == 3
@@ -639,7 +530,6 @@ def test_poda_nao_toca_reserva_de_mac_de_hardware() -> None:
 
 
 def test_dois_aparelhos_do_mesmo_oui_nunca_se_fundem() -> None:
-    """Guarda contra a cura ERRADA: herdar slot por OUI funde dois controles."""
     relogio = _Relogio()
     r = ExternalIdentityRegistry(clock=relogio)
     assert MAC_A[:8] == MAC_B[:8], "mesma OUI, aparelhos distintos"
@@ -658,16 +548,6 @@ def test_quatro_controles_e_o_fantasma_do_outro_modo_ninguem_no_slot_5(
     monkeypatch: pytest.MonkeyPatch,
     led_escritas: list[tuple[str, int]],
 ) -> None:
-    """I4 — o cenário MEDIDO ao vivo, ponta a ponta.
-
-    Estado do `controllers.json` real: 2 DualSense (1, 2), o Pro Nintendo (3) e
-    a identidade do 8BitDo em modo Switch, DESCONECTADA, segurando o 4. Com os
-    4 jogadores na mesa, o 8BitDo conectado por Bluetooth caía no slot 5 — e o
-    DualSense só tem 5 LEDs de player, então o número 5 é bug visível.
-
-    Falha-sem: o fantasma volta do disco segurando o 4 e o `slot_for` do
-    controle presente acha o menor livre em 5.
-    """
     _gravar_fila(
         tmp_path,
         dualsense={MAC_DS.replace(":", ""): 1, MAC_DS_B.replace(":", ""): 2},
@@ -709,7 +589,6 @@ def test_quatro_controles_e_o_fantasma_do_outro_modo_ninguem_no_slot_5(
 def test_externo_sem_mac_conta_como_conectado(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """`sync_connected` e a atribuição têm que ver a MESMA identidade."""
     dono = "/sys/devices/usb1/1-2/1-2:1.0/0003:057E:2009.0004"
     monkeypatch.setattr(er_mod, "_evdev_owner_dir", lambda _p: dono)
     inventario = [_entry(None, "/dev/hidraw6", "/dev/input/event261")]
@@ -747,13 +626,11 @@ DONO_CLONE = "/sys/devices/usb1/1-6/1-6:1.0/0003:057E:2009.0006"
 
 
 def _uniq_sintetico(vid: int, pid: int, bus: int) -> str:
-    """Reproduz o endereço que o `hid-nintendo` degradado sintetiza."""
     octetos = (0x02, vid >> 8, vid & 0xFF, pid >> 8, pid & 0xFF, bus)
     return ":".join(f"{b:02X}" for b in octetos)
 
 
 def _entry_degradado(path: str, hidraw: str) -> dict[str, Any]:
-    """Entrada de inventário de um Nintendo-class DEGRADADO no cabo."""
     entry = _entry(
         _uniq_sintetico(VID_NINTENDO, PID_PRO_CONTROLLER, BUS_USB), hidraw, path
     )
@@ -762,14 +639,12 @@ def _entry_degradado(path: str, hidraw: str) -> dict[str, Any]:
 
 
 def _donos(monkeypatch: pytest.MonkeyPatch, mapa: dict[str, str]) -> None:
-    """Dublê HERMÉTICO de `_evdev_owner_dir` (node evdev → dir da instância HID)."""
     monkeypatch.setattr(er_mod, "_evdev_owner_dir", lambda p: mapa.get(p))
 
 
 def test_identity_for_entry_e_a_mesma_chave_da_deduplicacao(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A FONTE ÚNICA da identidade, nos quatro casos que importam."""
     node_pro = "/dev/input/event30"
     node_clone = "/dev/input/event34"
     node_irmao = "/dev/input/event31"
@@ -794,7 +669,6 @@ def test_identity_for_entry_e_a_mesma_chave_da_deduplicacao(
 def test_dois_clones_degradados_recebem_slots_e_leds_distintos(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """O sintoma medido: os dois Nintendo-class exibiam o MESMO número de jogador."""
     node_pro = "/dev/input/event30"
     node_clone = "/dev/input/event34"
     _donos(monkeypatch, {node_pro: DONO_PRO, node_clone: DONO_CLONE})
@@ -818,7 +692,6 @@ def test_dois_clones_degradados_recebem_slots_e_leds_distintos(
 def test_clones_degradados_seguem_volateis_e_nunca_vao_ao_disco(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """MODO-01 continua valendo: separar os clones não os torna persistíveis."""
     node_pro = "/dev/input/event30"
     node_clone = "/dev/input/event34"
     _donos(monkeypatch, {node_pro: DONO_PRO, node_clone: DONO_CLONE})
@@ -840,13 +713,6 @@ def test_clones_degradados_seguem_volateis_e_nunca_vao_ao_disco(
 def test_dois_clones_degradados_chegam_distintos_na_gui(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """A ponta da corrente: rota IPC e GUI também têm que ver DOIS controles.
-
-    Falha-sem (dois pontos independentes): a rota IPC resolvia o slot por
-    `uniq or path:` — mesma string nos dois clones, logo o MESMO `player_slot`
-    para ambos; e `external_key` (a chave do botão do seletor) caía no `uniq`,
-    então os dois botões respondiam pela MESMA entrada do inventário.
-    """
     import hefesto_dualsense4unix.daemon.ipc_handlers as ih_mod
     from hefesto_dualsense4unix.app.actions.external_controllers import (
         external_key,
@@ -880,7 +746,6 @@ def test_dois_clones_degradados_chegam_distintos_na_gui(
 def test_um_aparelho_que_troca_de_node_nao_vira_controle_novo(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """O outro lado da moeda, que a correção não pode quebrar."""
     dono = DONO_PRO
     primeiro = "/dev/input/event41"
     irmao = "/dev/input/event42"
@@ -902,7 +767,6 @@ def test_um_aparelho_que_troca_de_node_nao_vira_controle_novo(
 def test_sem_fiacao_authority_ausente_e_byte_identico_ao_head(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """`daemon` sem `display_authority` (backend velho/FakeController) degrada"""
     sync = _sync(monkeypatch, [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")])
     sync.tick(now=0.0)
     assert led_escritas == [("/dev/hidraw6", 1)]
@@ -913,7 +777,6 @@ def test_sem_fiacao_authority_ausente_e_byte_identico_ao_head(
 def test_daemon_repinta_escritor_estrangeiro_detectado_por_classe_led(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """NUMA-03.4(a): sob 'daemon', o tick RE-LÊ o padrão físico (classe LED,"""
     import hefesto_dualsense4unix.core.external_leds as leds_mod
 
     inst = "0003:057E:2009.000E"
@@ -962,7 +825,6 @@ def test_daemon_repinta_escritor_estrangeiro_detectado_por_classe_led(
 def test_daemon_leitura_falha_e_skip_como_hoje(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """Nó sumido/ilegível (BT dormiu) NUNCA vira falso estrangeiro — skip,"""
     import hefesto_dualsense4unix.core.external_leds as leds_mod
 
     monkeypatch.setattr(leds_mod, "hid_instance_for_hidraw", lambda h: None)
@@ -980,7 +842,6 @@ def test_daemon_leitura_falha_e_skip_como_hoje(
 def test_authority_game_numera_device_novo_mas_nao_corrige_cacheado(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """NUMA-03.4(b): sob 'game'/'unknown' um device já cacheado NÃO é"""
     sync = _sync(
         monkeypatch,
         [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")],
@@ -1008,7 +869,6 @@ def test_authority_game_numera_device_novo_mas_nao_corrige_cacheado(
 def test_queda_game_para_daemon_reacende_incondicionalmente(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """NUMA-03.4(d): a transição `game|unknown -> daemon` re-arma os caches —"""
     sync = _sync(
         monkeypatch,
         [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")],
@@ -1028,17 +888,6 @@ def test_queda_game_para_daemon_reacende_incondicionalmente(
 def test_auto_numbers_off_para_de_escrever_e_limpa_cache(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """NUMA-03.4(c): simetria com o provider DualSense — OFF para de afirmar
-    (zero escritas) e limpa o cache; achado ao vivo sem o fix: o externo
-    continuava aceso com o DualSense já apagado. OFF->ON reescreve.
-
-    R-14 (auditoria 23/07) — o EIXO mudou de propósito: o gate deste tick era
-    ``auto_enabled`` (o ``auto_player_colors`` do perfil), mas o que se
-    escreve aqui é ``apply_player_number``, o NÚMERO do jogador. Agora quem
-    manda é ``auto_numbers_enabled``; a simetria "OFF para de afirmar" é a
-    mesma, só que no flag certo. O par deste caso é
-    ``test_auto_colors_off_nao_congela_a_numeracao_dos_externos``.
-    """
     sync = _sync(monkeypatch, [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")])
     sync.tick(now=0.0)
     assert led_escritas == [("/dev/hidraw6", 1)]
@@ -1058,7 +907,6 @@ def test_auto_numbers_off_para_de_escrever_e_limpa_cache(
 def test_auto_colors_off_nao_congela_a_numeracao_dos_externos(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """R-14: desligar a COR não pode calar o número do 8BitDo/Pro Nintendo."""
     sync = _sync(
         monkeypatch,
         [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")],
@@ -1073,13 +921,6 @@ def test_auto_colors_off_nao_congela_a_numeracao_dos_externos(
 def test_numeracao_off_ainda_atribui_o_slot(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
-    """R-14 §1: ATRIBUIR é identidade — o flag governa só a ESCRITA.
-
-    Falha-sem: o ``slot_for`` rodava DEPOIS do early-return, então com o
-    automático desligado o externo ficava fora do registro; o espaço de
-    numeração global (que o lado DualSense também consulta) ganhava um buraco
-    e a colisão nascia na próxima atribuição.
-    """
     sync = _sync(
         monkeypatch,
         [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")],
@@ -1092,7 +933,6 @@ def test_numeracao_off_ainda_atribui_o_slot(
 
 
 def test_wire_external_registry_exige_identity_registry() -> None:
-    """Backend fake (identity_registry None) → nada de externos: nenhuma"""
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
     from hefesto_dualsense4unix.testing import FakeController
 
@@ -1137,7 +977,6 @@ def _imu_entry(uniq: str | None, hidraw: str | None, *, bus: str = "usb") -> dic
 
 @pytest.fixture()
 def oui_nintendo_forjada() -> str:
-    """A faixa forjada `aabbcc`, e a GUARDA de que é exercitada de verdade."""
     from hefesto_dualsense4unix.core.linhagem_nintendo import e_pro_genuino
 
     assert e_pro_genuino(
@@ -1151,7 +990,6 @@ def oui_nintendo_forjada() -> str:
 
 @pytest.fixture()
 def imu_escritas(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
-    """Captura chamadas a `enable_imu` (nunca toca hidraw real)."""
     import hefesto_dualsense4unix.core.external_leds as leds_mod
 
     chamadas: list[tuple[str, int]] = []
@@ -1179,7 +1017,6 @@ class TestExternalImuEnabler:
     def test_faixa_do_clone_zero_escrita(
         self, oui_nintendo_forjada: str, imu_escritas: list[tuple[str, int]]
     ) -> None:
-        """A contraprova: mesmo nome, mesmo `057e:2009`, e ainda assim silêncio."""
         enabler = ExternalImuEnabler()
         inventario = [_imu_entry(MAC_CLONE_8BITDO, "/dev/hidraw5", bus="usb")]
         enabler.tick(inventario, now=0.0)
@@ -1188,7 +1025,6 @@ class TestExternalImuEnabler:
     def test_bus_bluetooth_zero_escrita_fase1(
         self, oui_nintendo_forjada: str, imu_escritas: list[tuple[str, int]]
     ) -> None:
-        """FASE 1: só USB — BT é o mesmo território que matou o 8BitDo."""
         enabler = ExternalImuEnabler()
         inventario = [_imu_entry(MAC_NINTENDO_FAKE, "/dev/hidraw5", bus="bluetooth")]
         enabler.tick(inventario, now=0.0)
@@ -1197,7 +1033,6 @@ class TestExternalImuEnabler:
     def test_sem_uniq_zero_escrita(
         self, oui_nintendo_forjada: str, imu_escritas: list[tuple[str, int]]
     ) -> None:
-        """Sem MAC não há OUI para checar — nunca dispara (não é sobre VID)."""
         enabler = ExternalImuEnabler()
         inventario = [_imu_entry(None, "/dev/hidraw5", bus="usb")]
         enabler.tick(inventario, now=0.0)
@@ -1214,7 +1049,6 @@ class TestExternalImuEnabler:
     def test_backoff_no_maximo_duas_tentativas_espacadas(
         self, oui_nintendo_forjada: str, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Falha nunca vira loop: no máximo 2 tentativas, ≥2s entre uma e outra."""
         import hefesto_dualsense4unix.core.external_leds as leds_mod
 
         tentativas: list[float] = []
@@ -1239,7 +1073,6 @@ class TestExternalImuEnabler:
     def test_replug_reinicia_a_adocao(
         self, oui_nintendo_forjada: str, imu_escritas: list[tuple[str, int]]
     ) -> None:
-        """Device some do inventário (unplug) e volta (replug) → nova"""
         enabler = ExternalImuEnabler()
         inventario = [_imu_entry(MAC_NINTENDO_FAKE, "/dev/hidraw5", bus="usb")]
         enabler.tick(inventario, now=0.0)
@@ -1297,7 +1130,6 @@ class TestExternalImuEnabler:
     def test_enable_imu_explode_nunca_propaga(
         self, oui_nintendo_forjada: str, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """`enable_imu` levantando (bug/EIO inesperado) não pode derrubar o"""
         import hefesto_dualsense4unix.core.external_leds as leds_mod
 
         def _explode(hidraw: str, **k: Any) -> bool:
@@ -1314,8 +1146,6 @@ class TestExternalImuEnabler:
 
 
 class TestExternalLedSyncChamaImuEnabler:
-    """Integração: `ExternalLedSync.tick()` também dispara o enable-IMU,"""
-
     def test_tick_do_led_sync_dispara_enable_imu(
         self,
         monkeypatch: pytest.MonkeyPatch,
@@ -1337,7 +1167,6 @@ class TestExternalLedSyncChamaImuEnabler:
         oui_nintendo_forjada: str,
         imu_escritas: list[tuple[str, int]],
     ) -> None:
-        """`auto_player_colors` OFF para de afirmar LED, mas o enable-IMU (não"""
         sync = _sync(
             monkeypatch,
             [_imu_entry(MAC_NINTENDO_FAKE, "/dev/hidraw5", bus="usb")],

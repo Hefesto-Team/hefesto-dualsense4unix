@@ -1,23 +1,3 @@
-"""dicas_da_conexao.py — as dicas da aba Conexões: cartões de poucas palavras, com UM gesto.
-
-AS-DICAS-SAO-CARTOES-COM-UM-GESTO-01 (04/10/2026), o desenho 4 que o usuário aprovou. O usuário
-pediu «a ideia é educar o user: pouco texto, muito mais intuitivo e orgânico». O quadro de
-frases (CERTO/AJUSTAR) e o quadro «Sugestão de Conexão» viram uma fileira de cartões:
-
-* **três a cinco palavras** no título («Meio sufocado», «Wi-Fi colado nos rádios»);
-* **o pictograma do que muda** (`P2 · Meio → Direita`) quando há destino;
-* **um botão de ação** por cartão, e só um;
-* **o porquê numa frase só**, atrás do ⓘ;
-* os **quatro que mais pesam** aparecem, numa fileira de cartões da mesma altura; o próximo entra
-  quando se ignora ou resolve um (sem «mais N», desenho aprovado de 05/10/2026). O que está certo
-  não ganha linha: sem dica nenhuma, a aba diz só «Tudo certo».
-
-Este módulo é puro: entram fatos já lidos (as ordens do exame, a proposta da central, as quedas do
-Wi-Fi), sai o :class:`Painel`. Quem desenha é ``interface.conexoes.html_das_dicas``; quem lê os
-fatos é o pacote da aba 08. Nenhuma frase de medição nasce aqui: o porquê vem da ordem ou da
-conferência que o dono já escreveu, cortado na primeira frase.
-"""
-
 from __future__ import annotations
 
 import re
@@ -95,8 +75,6 @@ _TAGS = re.compile(r"<[^>]+>")
 
 @dataclass(frozen=True)
 class Acao:
-    """O único botão do cartão. ``href`` é navegação; ``gesto`` é o que o piloto leva ao Python."""
-
     tipo: str
     rotulo: str
     gesto: str = ""
@@ -107,8 +85,6 @@ class Acao:
 
 @dataclass(frozen=True)
 class Dica:
-    """Um cartão. ``titulo`` tem de três a cinco palavras; ``porque`` é UMA frase."""
-
     chave: str
     icone: str
     titulo: str
@@ -131,8 +107,6 @@ class Dica:
 
 @dataclass(frozen=True)
 class Painel:
-    """O que a aba mostra: os cartões que pesam, o resto em «mais N», e o que está certo."""
-
     visiveis: tuple[Dica, ...] = ()
     demais: tuple[Dica, ...] = ()
     certos: tuple[str, ...] = field(default_factory=tuple)
@@ -143,18 +117,15 @@ class Painel:
 
 
 def mapa_na_entrada(entrada: str = "") -> str:
-    """O endereço do mapa das conexões, direto na entrada `entrada` quando o número se sabe."""
     numero = str(entrada or "").strip()
     return f"{PAGINA_DO_MAPA}{ANCORA_DA_ENTRADA}{numero}" if numero.isalnum() else PAGINA_DO_MAPA
 
 
 def limitar_o_titulo(titulo: str) -> str:
-    """Corta no limite de palavras, sem reticências (passar do limite é erro de quem escreveu)."""
     return " ".join(titulo.split()[:PALAVRAS_NO_TITULO])
 
 
 def uma_frase(texto: str, limite: int = LIMITE_DA_FRASE) -> str:
-    """A primeira frase do texto, sem marcação e no limite — o que cabe atrás do ⓘ."""
     limpo = " ".join(_TAGS.sub(" ", str(texto or "")).split())
     primeira = _FIM_DA_FRASE.split(limpo, maxsplit=1)[0].strip()
     if len(primeira) <= limite:
@@ -164,7 +135,7 @@ def uma_frase(texto: str, limite: int = LIMITE_DA_FRASE) -> str:
 
 
 def _nivel_do_estado(estado: str) -> str:
-    por_estado = {"problema": GRAVE, "atencao": AJUSTE}  # (noqa-acento)
+    por_estado = {"problema": GRAVE, "atencao": AJUSTE}
     return por_estado.get(estado, NOTA)
 
 
@@ -181,15 +152,10 @@ def dica_da_ordem(
     dica_de_voltar: str = "",
     entrada: str = "",
 ) -> Dica:
-    """O cartão de uma ordem do catálogo, com o destino quando a ordem o tem; o «Ver no mapa»
-    chega na entrada de número `entrada`.
-
-    ``slot`` é a linha do exame onde a ordem mora: o ``ignorar`` a chama por ele.
-    """
     chave = str(getattr(ordem, "chave", ""))
     destino = str(getattr(ordem, "destino", "") or "")
     icone, titulo, rotulo = DA_ORDEM.get(chave, (
-        ICONE_AJUDA, str(getattr(ordem, "acao", "") or ""),  # (noqa-acento)
+        ICONE_AJUDA, str(getattr(ordem, "acao", "") or ""),
         ROTULO_VER_NO_MAPA))
     por_que = getattr(getattr(ordem, "por_que_importa", None), "texto", "")
     return Dica(
@@ -222,7 +188,6 @@ ASSUNTO_DA_CONFERENCIA: dict[str, str] = {
 def dica_da_conferencia(
     chave: str, rotulo: str, estado: str, porque: str, cura: str = ""
 ) -> Dica:
-    """O cartão de uma conferência: o ícone diz o assunto; o título do alarme, só no alarme."""
     nivel = _nivel_do_estado(estado)
     icone, titulo, _certo = DA_CONFERENCIA.get(
         chave, (ICONE_AJUDA, limitar_o_titulo(rotulo) or TITULO_SEM_VERBETE, ""))
@@ -237,14 +202,11 @@ def dica_da_conferencia(
 
 
 def o_que_esta_certo(chave: str, rotulo: str) -> str:
-    """A palavra curta de uma conferência que deu certo, para a linha «✓ …» do fim."""
     return DA_CONFERENCIA.get(chave, ("", "", limitar_o_titulo(rotulo)))[2]
 
 
 @dataclass(frozen=True)
 class Movimento:
-    """A proposta da central: um controle que funciona melhor noutro adaptador."""
-
     controle: str
     jogador: int | None
     nome_do_controle: str
@@ -261,7 +223,6 @@ class Movimento:
 
 
 def dica_do_movimento(m: Movimento) -> Dica:
-    """«Meio sufocado», «Esquerda dividido em 4» ou «Cosmic Red com sinal fraco», com o de→para."""
     quem = m.nome_do_controle or "O controle"
     if m.pelo_sinal:
         titulo, nivel = f"{quem} com sinal fraco", AJUSTE
@@ -287,7 +248,6 @@ def dica_do_movimento(m: Movimento) -> Dica:
 
 def dica_do_wifi(em_palavras: str, usb3_no_2_4: bool, causa_conhecida: str, nivel: str,
                  entrada: str = "") -> Dica:
-    """O Wi-Fi que cai: «caiu N vezes em M min» e, quando é o USB 3.0 colado no 2,4, a causa."""
     return Dica(
         chave="wifi-caindo", icone=ICONE_WIFI,
         titulo="Wi-Fi caindo" if nivel == AJUSTE else "Wi-Fi apertado", nivel=nivel,
@@ -306,7 +266,6 @@ PORQUE_DO_RECEPTOR_SEM_TIPO = "O receptor 2.4G falhou: possível interferência.
 
 
 def dica_do_receptor(tipo: str, texto: str, quando: str, entrada: str = "") -> Dica:
-    """O receptor 2.4G que sofre («3 teclas presas em 1 h»): o mesmo botão do teclado no hub."""
     return Dica(
         chave=f"receptor-sofrendo:{tipo}", icone=ICONE_TECLADO,
         titulo=limitar_o_titulo(TITULO_DO_RECEPTOR.get(tipo, TITULO_DO_RECEPTOR_SEM_TIPO)),
@@ -322,12 +281,6 @@ DICA_DO_PAREAR_O_PEDIDO = "Esquece o par velho e pareia de novo neste adaptador"
 
 
 def dica_do_pedido(aparelho: str, nome: str, perto: str, destino: str) -> Dica:
-    """O controle conhecido que pede para parear (O-CONTROLE-QUE-PEDE-PARA-PAREAR-…-01).
-
-    O desenho aprovado de 05/10/2026: o ponto verde que pulsa no lugar do ícone, «Roxo quer
-    conectar», «Perto da Entrada 4» e UM botão, «Parear», sem ⓘ: o título já diz o que ele quer, e
-    o porquê seria texto a mais. ``perto`` já vem com a preposição («da Entrada 4», «do Meio»).
-    """
     return Dica(
         chave=f"pedido:{aparelho}", icone=ICONE_PULSO,
         titulo=limitar_o_titulo(TITULO_DO_PEDIDO.format(nome=nome)), nivel=AJUSTE,
@@ -351,7 +304,6 @@ PORQUE_DO_CABO: dict[str, str] = {
 
 
 def dica_do_cabo_em_espera(instancia: str, motivo: str) -> Dica:
-    """O cabo plugado que ainda não virou controle, e o porquê numa frase."""
     return Dica(
         chave=f"cabo-em-espera:{instancia}", icone=ICONE_ENTRADA,
         titulo=limitar_o_titulo(TITULO_DO_CABO_EM_ESPERA), nivel=AJUSTE,
@@ -360,7 +312,6 @@ def dica_do_cabo_em_espera(instancia: str, motivo: str) -> Dica:
 
 
 def montar(dicas: Iterable[Dica], certos: Sequence[str] = ()) -> Painel:
-    """Os que mais pesam primeiro (o nível, depois a ordem em que chegaram); as caladas no fim."""
     todas = list(dicas)
     ordenadas = sorted(
         range(len(todas)),
@@ -383,7 +334,7 @@ __all__ = [
     "MOVER",
     "NOTA",
     "PALAVRAS_NO_TITULO",
-    "Acao",  # (noqa-acento)
+    "Acao",
     "Dica",
     "Movimento",
     "Painel",

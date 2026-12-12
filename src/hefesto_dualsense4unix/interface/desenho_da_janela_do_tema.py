@@ -1,9 +1,3 @@
-"""A janela de uma extensão de tema, no arranjo C das extensões: a coluna «Agora» com o tema
-em uso, as abas dos grupos do manifesto à direita e a faixa «Ao vivo» com a paleta que a tela pinta.
-
-Cada peça sai do papel que o bloco ``tema`` dá à opção (a cor, o importado, o destaque, os
-botões, a logo e o CSS), nunca do id: qualquer extensão de tema ganha a mesma janela.
-"""
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
@@ -53,8 +47,6 @@ def _estilo_das_cores(cores: Mapping[str, str]) -> str:
 
 def mini_html(cores: Mapping[str, str], lado: str = "", *, logo: bool = False,
               classe: str = "") -> str:
-    """A janela em miniatura pintada com ``cores``: a barra com os botões no ``lado``, a logo,
-    o texto, um cartão e o destaque. Sem cores, o lugar vazio do tema por importar."""
     if not cores:
         return f'<span class="{" ".join(("tm-mini vazio", classe)).strip()}"><b>+</b></span>'
     barra = LADO_DA_BARRA.get(lado, "sis")
@@ -69,7 +61,6 @@ def mini_html(cores: Mapping[str, str], lado: str = "", *, logo: bool = False,
 
 
 def coluna_html(retrato: Retrato, nome: str) -> str:
-    """A coluna «Agora»: de onde vem o tema, a miniatura viva, o nome e o resto em uso."""
     carta = retrato.carta
     origem = PALAVRA_DA_ORIGEM.get(carta.origem if carta else rt.DE_FABRICA, "")
     dica = f' data-dica="{_a(carta.arquivo)}"' if carta and carta.arquivo else ""
@@ -230,8 +221,6 @@ def _abas_html(opcoes: Sequence[OpcaoDaJanela], retrato: Retrato, aba: str, mod:
 
 
 def faixa_html(retrato: Retrato) -> str:
-    """A faixa «Ao vivo»: a paleta que a tela pinta agora, cada cor com o papel e o valor na
-    dica, e o menor contraste do texto."""
     pecas = "".join(
         f'<i style="--c:{_a(retrato.cores[t])}" data-dica="{_a(rt.papel_do_token(t))} · '
         f'{_a(retrato.cores[t])}"></i>' for t, _ in rt.PAPEL_DOS_TOKENS if t in retrato.cores)
@@ -245,7 +234,6 @@ def faixa_html(retrato: Retrato) -> str:
 def janela_do_tema_html(nome: str, opcoes: Sequence[OpcaoDaJanela], retrato: Retrato, *,
                         mod: str, aba: str = "", parar: str = "",
                         aparecem: Collection[str] = ()) -> str:
-    """O miolo da janela de uma extensão de tema, no arranjo C das janelas de extensão."""
     return _arranjo_c(nome, _abas_html(opcoes, retrato, aba, mod, aparecem), mod=mod, agora=(),
                       estado=None, parar=parar, faixa=faixa_html(retrato),
                       coluna=coluna_html(retrato, nome), corpo="tm-corpo")

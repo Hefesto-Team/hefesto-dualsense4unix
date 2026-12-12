@@ -1,29 +1,3 @@
-"""ONDA5-06-01 — o botão PS digita, e CONTINUA sendo a saída.
-
-A DECISÃO É DE PRODUTO (06-Q3, 05/09/2026), e o usuário escolheu a opção cujo próprio texto
-declara um custo:
-
-    *"O PS ganha a mesma lista das outras 21 linhas; se você der uma tecla a ele,
-    ele passa a digitar SEM parar de abrir a Steam, e a tabela não avisa isso."*
-
-As duas metades são requisito, e a ORDEM entre as duas também: *digita* **e** *sem
-parar de abrir a Steam*. Esta régua mede as duas, e mede a ordem.
-
-O QUE A RÉGUA COBRE, e por que num arquivo só: as quatro peças respondem à mesma
-pergunta — *este toque no PS vira o quê?* — e separá-las faria a próxima pessoa
-curar uma e esquecer as outras.
-
-    §1  o PS é botão DO PRODUTO      `core/acoes_de_botao.BOTOES`
-    §2  e não é órfão                `core/acoes_de_botao.resolver`
-    §3  a escolha chega a quem atende `profiles/manager.apply_button_actions`
-    §4  o toque faz as duas coisas    `daemon/subsystems/hotkey._on_ps_solo`
-    §5  e a tecla sai ANTES da Steam  (a Steam rouba o foco)
-
-O DUBLÊ DO TECLADO É O DEVICE DE VERDADE. `UinputKeyboardDevice` com um módulo
-`uinput` de mentira no lugar do real: o caminho de emissão exercitado é o do
-produto, inclusive o `_delegate_virtual_tokens`. A casa já pagou por dublê mais
-frouxo que a função real três vezes — este não é um deles.
-"""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -45,8 +19,6 @@ from hefesto_dualsense4unix.profiles.schema import Profile
 
 
 class _UinputDeMentira:
-    """O módulo `uinput` visto pelo device: cada `KEY_*` é um evento próprio."""
-
     def __getattr__(self, nome: str) -> Any:
         if not nome.startswith("KEY_"):
             raise AttributeError(nome)
@@ -54,8 +26,6 @@ class _UinputDeMentira:
 
 
 class _DeviceDeMentira:
-    """O `/dev/uinput` do outro lado: guarda (tecla, valor) na ordem."""
-
     def __init__(self) -> None:
         self.emitidos: list[tuple[str, int]] = []
         self.syns = 0
@@ -68,7 +38,6 @@ class _DeviceDeMentira:
 
 
 def _teclado() -> tuple[UinputKeyboardDevice, _DeviceDeMentira]:
-    """Um `UinputKeyboardDevice` DE VERDADE, com o uinput dublado."""
     dev = _DeviceDeMentira()
     teclado = UinputKeyboardDevice()
     teclado._device = dev
@@ -99,7 +68,6 @@ def _daemon(
 
 @pytest.fixture
 def steam(monkeypatch) -> list[str]:
-    """A Steam de mentira — e anota NA MESMA LISTA que as teclas."""
     abriu: list[str] = []
     monkeypatch.setattr(
         steam_launcher, "open_or_focus_steam", lambda: abriu.append("steam") or True
@@ -108,12 +76,11 @@ def steam(monkeypatch) -> list[str]:
 
 
 def _perfil(**campos: Any) -> Profile:
-    """Um `Profile` DE VERDADE — é ele que prova que o validador seguiu o dono."""
     return Profile(name="regua", match={"type": "manual"}, **campos)
 
 
 class _Gerente(ProfileManager):
-    """`ProfileManager` sem controller — `apply_button_actions` não o toca."""
+    ...
 
 
 def _gerente(**campos: Any) -> ProfileManager:
@@ -121,13 +88,6 @@ def _gerente(**campos: Any) -> ProfileManager:
 
 
 def test_o_ps_entrou_na_lista_do_produto_no_lugar_do_aparelho():
-    """Depois do `create`, antes das três regiões do touchpad.
-
-    A ORDEM É A DO APARELHO, e é a ordem em que a tela mostra as linhas.
-
-    A MORDIDA: tire `BOTAO_PS` da tupla `BOTOES` — este caso reprova, e com ele
-    reprovam os cinco casos seguintes.
-    """
     assert acoes.BOTAO_PS in acoes.BOTOES, (
         "o `ps` saiu da lista do produto: a decisão da 06-Q3 é que ele "
         "ganha a mesma lista das outras 21 linhas.")
@@ -140,16 +100,6 @@ def test_o_ps_entrou_na_lista_do_produto_no_lugar_do_aparelho():
 
 
 def test_o_perfil_aceita_o_ps_sem_ninguem_editar_o_validador():
-    """`profiles/schema.py` NÃO foi tocado, e passou a aceitar o PS.
-
-    É o que prova que o validador é DERIVADO: ele lê
-    `core/acoes_de_botao.BOTOES` em vez de guardar uma quarta cópia da lista.
-    Se alguém digitar uma lista lá, esta sprint fracassou no que tem de
-    mais barato.
-
-    A MORDIDA: tire o `ps` de `BOTOES` — o `Profile` volta a recusar, com a
-    mesma frase que `schema.py` levanta.
-    """
     perfil = _perfil(button_actions={"ps": "KEY_F11"})
     assert perfil.button_actions == {"ps": "KEY_F11"}
 
@@ -160,33 +110,12 @@ def test_o_perfil_aceita_o_ps_sem_ninguem_editar_o_validador():
 
 
 def test_o_de_fabrica_da_linha_do_ps_e_nenhuma_tecla():
-    """A linha do PS só digita (01/10/2026): o de fábrica da linha é «— Sem tecla —».
-
-    O-QUE-E-DO-COMPUTADOR-NAO-MUDA-COM-O-JOGO-01, `D-0110-A-LINHA-DO-PS-SO-DIGITA`
-    (01/10/2026). Até ali o de fábrica da linha era o degrau
-    da máquina (`DaemonConfig.ps_button_action`, «Abrir a Steam»), e o PS tinha
-    dois donos para o mesmo ato. O que o toque no PS faz no computador é o ⑥ da
-    tabela dos gestos; a linha não lê mais o degrau.
-
-    A MORDIDA: devolva `fora[BOTAO_PS] = TOKEN_STEAM` ao fim de `acoes.padrao()`
-    e este caso reprova nomeando o rótulo.
-    """
     assert acoes.padrao()["ps"] == acoes.TOKEN_SEM_TECLA, (
         f"o de fábrica da linha do PS saiu {acoes.rotulo(acoes.padrao()['ps'])!r}")
     assert acoes.rotulo(acoes.padrao()["ps"]) == "— Sem tecla —"
 
 
 def test_o_ps_nao_cai_na_terceira_sacola():
-    """O PS nunca cai na terceira sacola, seja qual for o token que ele guarda.
-
-    Sem a saída própria, o PS entraria nas sacolas do `resolver()`: no teclado, o toque
-    digitaria duas vezes; em `sem_dono`, a tira da aba diria que o PS "não acende nada hoje",
-    e `profiles/manager.py` registraria o mesmo no journal como
-    `button_actions_sem_atendente`.
-
-    A MORDIDA: apague o `tabela.pop(BOTAO_PS, None)` de `resolver()` — este
-    caso reprova com o PS numa das sacolas.
-    """
     for escolhas in (None, {"ps": acoes.TOKEN_STEAM}, {"ps": "KEY_F11"}):
         do_mouse, do_teclado, sem_dono = acoes.resolver(escolhas)
         assert "ps" not in sem_dono, (
@@ -200,11 +129,6 @@ def test_o_ps_nao_cai_na_terceira_sacola():
 
 
 def test_as_outras_vinte_e_uma_linhas_continuam_como_eram():
-    """O que ninguém atende continua indo à terceira sacola em todo mundo menos o PS.
-
-    O `__PROGRAMA__` gravado não é desse caso: vale `__NADA__`
-    (D-2511-O-PROGRAMA-GRAVADO-NO-BOTAO-VIRA-NADA).
-    """
     _m, _t, sem_dono = acoes.resolver({"cross": acoes.TOKEN_WASD})
     assert "cross" in sem_dono, (
         "a ação de analógico escolhida para o X deixou de ir para a terceira sacola: "
@@ -218,7 +142,6 @@ def test_as_outras_vinte_e_uma_linhas_continuam_como_eram():
 
 
 def test_a_porta_do_ps_distingue_o_calado_do_nada():
-    """`None` não é `__NADA__`, e a diferença decide quem manda no botão."""
     assert acoes.acao_do_ps(None) is None
     assert acoes.acao_do_ps({}) is None
     assert acoes.acao_do_ps({"cross": "KEY_ESC"}) is None
@@ -227,11 +150,6 @@ def test_a_porta_do_ps_distingue_o_calado_do_nada():
 
 
 def test_o_perfil_empurra_a_escolha_do_ps():
-    """`apply_button_actions` entrega o token ao canal do PS.
-
-    A MORDIDA: apague a chamada `self._empurrar_o_ps(profile)` — este caso
-    reprova nomeando o token que o perfil guardava e que ninguém recebeu.
-    """
     recebidos: list[str | None] = []
     gerente = _gerente(ps_action_sink=recebidos.append)
     gerente.apply_button_actions(_perfil(button_actions={"ps": "KEY_F11"}))
@@ -241,15 +159,6 @@ def test_o_perfil_empurra_a_escolha_do_ps():
 
 
 def test_o_perfil_sem_opiniao_apaga_a_escolha_de_ontem():
-    """`button_actions=None` empurra `None`, e o `None` é metade do contrato.
-
-    Sem esta chamada, trocar do perfil que deu `F11` ao PS para um perfil que
-    não opina deixaria o `F11` digitando no perfil de hoje — a escolha de ontem
-    sobrevivendo à troca, em silêncio.
-
-    A MORDIDA: mova o `self._empurrar_o_ps(profile)` para DEPOIS do
-    `if profile.button_actions is None: return` — este caso reprova.
-    """
     recebidos: list[str | None] = []
     gerente = _gerente(ps_action_sink=recebidos.append)
     gerente.apply_button_actions(_perfil(button_actions={"ps": "KEY_F11"}))
@@ -260,14 +169,6 @@ def test_o_perfil_sem_opiniao_apaga_a_escolha_de_ontem():
 
 
 def test_o_empurrao_do_ps_nao_espera_device_de_mouse():
-    """Sem emulação de mouse o PS continua digitando — ele não passa por device.
-
-    `apply_button_actions` sai antes quando não há device de mouse, e é certo
-    que saia: as duas primeiras sacolas vão para devices. O PS não.
-
-    A MORDIDA: mova o `self._empurrar_o_ps(profile)` para depois do
-    `if device is None: return` — este caso reprova com o canal vazio.
-    """
     recebidos: list[str | None] = []
     relatorio: dict[str, str] = {}
     gerente = _gerente(ps_action_sink=recebidos.append, mouse_device_provider=lambda: None)
@@ -280,7 +181,6 @@ def test_o_empurrao_do_ps_nao_espera_device_de_mouse():
 
 
 def test_o_canal_quebrado_nao_derruba_a_ativacao():
-    """O PS é um botão entre vinte e dois; uma exceção aqui levaria o perfil todo."""
     def _explode(_token: str | None) -> None:
         raise RuntimeError("o canal caiu")
 
@@ -289,7 +189,6 @@ def test_o_canal_quebrado_nao_derruba_a_ativacao():
 
 
 def test_o_canal_do_ps_chega_pela_fabrica_do_gerente():
-    """`gerente_do_daemon` injeta o canal — sem ele nada disto liga."""
     from hefesto_dualsense4unix.profiles.manager import gerente_do_daemon
 
     daemon = _daemon()
@@ -302,7 +201,6 @@ def test_o_canal_do_ps_chega_pela_fabrica_do_gerente():
 
 
 def test_o_ps_digita_de_verdade_pelo_teclado_virtual(steam):
-    """A tecla sai pelo device, press e release, com o `syn` de cada metade."""
     teclado, dev = _teclado()
     daemon = _daemon(teclado=teclado, escolha_do_perfil="KEY_F11")
     gesto = hotkey.build_ps_solo_callback(daemon)
@@ -315,7 +213,6 @@ def test_o_ps_digita_de_verdade_pelo_teclado_virtual(steam):
 
 
 def test_o_ps_digita_combo(steam):
-    """Um combo colado com `+` sai inteiro, e solta em ordem reversa."""
     teclado, dev = _teclado()
     daemon = _daemon(teclado=teclado, escolha_do_perfil="KEY_LEFTALT+KEY_TAB")
     gesto = hotkey.build_ps_solo_callback(daemon)
@@ -326,7 +223,6 @@ def test_o_ps_digita_combo(steam):
 
 
 def test_o_perfil_vence_a_maquina_calada(steam):
-    """A ARMADILHA QUE A SPRINT NOMEIA, e é a razão da ordem do código."""
     teclado, dev = _teclado()
     daemon = _daemon(
         acao_da_maquina="none", teclado=teclado, escolha_do_perfil="KEY_F11")
@@ -340,7 +236,6 @@ def test_o_perfil_vence_a_maquina_calada(steam):
 
 
 def test_a_maquina_calada_continua_calando_o_ps_sem_perfil(steam):
-    """O que já funcionava continua: `none` + perfil calado = nada."""
     teclado, dev = _teclado()
     daemon = _daemon(acao_da_maquina="none", teclado=teclado)
     gesto = hotkey.build_ps_solo_callback(daemon)
@@ -351,7 +246,6 @@ def test_a_maquina_calada_continua_calando_o_ps_sem_perfil(steam):
 
 
 def test_o_nada_antigo_do_perfil_nao_cala_o_sexto(steam):
-    """O `— Nada —` que um perfil antigo guarde na linha do PS não cala mais nada."""
     teclado, dev = _teclado()
     daemon = _daemon(teclado=teclado, escolha_do_perfil=acoes.TOKEN_NADA)
     gesto = hotkey.build_ps_solo_callback(daemon)
@@ -362,7 +256,6 @@ def test_o_nada_antigo_do_perfil_nao_cala_o_sexto(steam):
 
 
 def test_o_steam_antigo_do_perfil_nao_vence_o_sexto(steam):
-    """E o contrário: o `Abrir a Steam` antigo da linha não abre com o ⑥ em «Nada»."""
     daemon = _daemon(acao_da_maquina="none", escolha_do_perfil=acoes.TOKEN_STEAM)
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
@@ -371,7 +264,6 @@ def test_o_steam_antigo_do_perfil_nao_vence_o_sexto(steam):
 
 
 def test_a_escolha_sem_atendente_nao_digita_e_nao_cala_a_maquina(steam):
-    """`Escolher um programa…` no PS: dívida declarada, não silêncio."""
     teclado, dev = _teclado()
     daemon = _daemon(teclado=teclado, escolha_do_perfil=acoes.TOKEN_PROGRAMA)
     gesto = hotkey.build_ps_solo_callback(daemon)
@@ -382,7 +274,6 @@ def test_a_escolha_sem_atendente_nao_digita_e_nao_cala_a_maquina(steam):
 
 
 def test_o_modo_jogo_pula_as_duas_metades(steam):
-    """Com o controle dedicado a um jogo, digitar é pior que abrir a Steam."""
     teclado, dev = _teclado()
     daemon = _daemon(teclado=teclado, escolha_do_perfil="KEY_F11", suprimido=True)
     gesto = hotkey.build_ps_solo_callback(daemon)
@@ -393,7 +284,6 @@ def test_o_modo_jogo_pula_as_duas_metades(steam):
 
 
 def test_o_modo_nativo_pula_as_duas_metades(steam):
-    """A MORDIDA: apague a guarda do `native_mode_active`."""
     teclado, dev = _teclado()
     daemon = _daemon(teclado=teclado, escolha_do_perfil="KEY_F11", nativo=True)
     gesto = hotkey.build_ps_solo_callback(daemon)
@@ -404,7 +294,6 @@ def test_o_modo_nativo_pula_as_duas_metades(steam):
 
 
 def test_o_combo_continua_ganhando_do_solo(steam):
-    """PS+↑ troca de perfil e NÃO digita — o latch do combo fica inteiro."""
     teclado, dev = _teclado()
     daemon = _daemon(teclado=teclado, escolha_do_perfil="KEY_F11")
     trocou: list[str] = []
@@ -425,7 +314,6 @@ def test_o_combo_continua_ganhando_do_solo(steam):
 
 
 def test_segurar_para_religar_continua_nao_digitando(steam):
-    """PS-TOQUE-CURTO-01: acima do teto o release não é toque, e não digita."""
     teclado, dev = _teclado()
     daemon = _daemon(teclado=teclado, escolha_do_perfil="KEY_F11")
     gesto = hotkey.build_ps_solo_callback(daemon)
@@ -441,7 +329,6 @@ def test_segurar_para_religar_continua_nao_digitando(steam):
 
 
 def test_sem_teclado_virtual_o_ps_nao_digita_e_a_steam_continua(steam):
-    """"Sem device" não é "aplicou" nem "falhou" — e não pode custar a Steam."""
     daemon = _daemon(teclado=None, escolha_do_perfil="KEY_F11")
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
@@ -450,7 +337,6 @@ def test_sem_teclado_virtual_o_ps_nao_digita_e_a_steam_continua(steam):
 
 
 def test_o_teclado_parado_nao_conta_como_digitado(steam):
-    """Device criado e depois parado: o produto não pode dizer que emitiu."""
     teclado, dev = _teclado()
     teclado._device = None
     teclado._uinput_mod = None
@@ -460,7 +346,6 @@ def test_o_teclado_parado_nao_conta_como_digitado(steam):
 
 
 def test_a_tecla_sai_antes_da_steam(steam, monkeypatch):
-    """`open_or_focus_steam()` muda o foco: o que vier depois chega à Steam."""
     teclado, _dev = _teclado()
     ordem = steam
 
@@ -483,7 +368,6 @@ def test_a_tecla_sai_antes_da_steam(steam, monkeypatch):
 
 
 def test_o_toque_nao_solta_o_que_estava_segurado(steam):
-    """O toque no PS não pode mexer no rastreador de bordas do `dispatch`."""
     teclado, dev = _teclado()
     teclado.bindings = {"circle": ("KEY_ENTER",)}
     teclado.dispatch(frozenset({"circle"}))
@@ -502,7 +386,6 @@ def test_o_toque_nao_solta_o_que_estava_segurado(steam):
 
 
 def test_o_binding_do_ps_nao_fica_no_device(steam):
-    """Depois do toque, o mapa do device volta ao que era."""
     teclado, _dev = _teclado()
     antes = dict(teclado.bindings)
     daemon = _daemon(teclado=teclado, escolha_do_perfil="KEY_F11")

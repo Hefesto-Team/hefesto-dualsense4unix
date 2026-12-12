@@ -1,5 +1,3 @@
-"""linhagem_nintendo.py — quem é um Pro Controller, e quem só se parece com um."""
-
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -24,7 +22,6 @@ _SEPARADORES = (":", "-", ".")
 
 
 def normalizar_oui(uniq: str | None) -> str | None:
-    """OUI em 6 hex minúsculos, ou ``None`` quando não há endereço legível."""
     if not uniq:
         return None
     bruto = uniq.strip().lower()
@@ -39,21 +36,11 @@ def normalizar_oui(uniq: str | None) -> str | None:
 
 
 def e_clone_conhecido(uniq: str | None) -> bool:
-    """O endereço está numa faixa de clone conhecida (hoje: só a 8BitDo)?"""
     faixa = normalizar_oui(uniq)
     return faixa is not None and faixa in OUIS_CLONE
 
 
 def parece_pro(*, nome: str = "", vid: str = "", pid: str = "") -> bool:
-    """O device SE APRESENTA como Pro Controller — genuíno ou clone.
-
-    Não decide autenticidade: é de propósito que o clone passe aqui. Quem
-    separa os dois é a OUI, em :func:`e_pro_genuino`.
-
-    Com VID presente, ele tem de ser da Nintendo — é o que impede um DualSense
-    ou um gamepad qualquer de entrar por causa do nome. Com VID ausente (o
-    caminho em que só há ``HID_NAME``), o nome decide sozinho.
-    """
     v = (vid or "").strip().lower()
     p = (pid or "").strip().lower()
     if v and v not in VIDS_NINTENDO:
@@ -66,14 +53,6 @@ def parece_pro(*, nome: str = "", vid: str = "", pid: str = "") -> bool:
 def e_pro_genuino(
     *, uniq: str | None, nome: str = "", vid: str = "", pid: str = ""
 ) -> bool:
-    """Pro Controller da Nintendo, e não o clone — a pergunta por NEGATIVA.
-
-    Verdadeiro quando o aparelho se apresenta como Pro (:func:`parece_pro`) e o
-    endereço dele **não** está numa faixa de clone conhecida. Qualquer faixa da
-    Nintendo serve, inclusive as 81 que nenhum ensaio viu.
-
-    ``False`` sem endereço legível: sem OUI não dá para descartar o clone.
-    """
     if not parece_pro(nome=nome, vid=vid, pid=pid):
         return False
     if normalizar_oui(uniq) is None:
@@ -82,7 +61,6 @@ def e_pro_genuino(
 
 
 def _e_da_linhagem_nintendo(*, nome: str = "", uniq: str | None = None) -> bool:
-    """Este controle lê o nome Bluetooth do host? Genuíno e clone respondem sim."""
     faixa = normalizar_oui(uniq)
     if faixa is not None and (faixa in OUIS_CLONE or faixa in OUIS_NINTENDO_VISTAS):
         return True
@@ -91,7 +69,6 @@ def _e_da_linhagem_nintendo(*, nome: str = "", uniq: str | None = None) -> bool:
 
 
 def com_dois_pontos(ouis: Iterable[str]) -> frozenset[str]:
-    """``{"e417d8"}`` -> ``{"e4:17:d8"}``. Para quem casa contra ``uniq`` cru."""
     return frozenset(f"{o[0:2]}:{o[2:4]}:{o[4:6]}" for o in ouis)
 
 

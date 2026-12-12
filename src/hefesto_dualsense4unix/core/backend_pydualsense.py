@@ -1,9 +1,3 @@
-"""Backend real sobre `pydualsense`: adapta o HID do DualSense à `IController` (ADR-001).
-
-Thin adapter, sem lógica de negócio. FEAT-DSX-MULTI-CONTROLLER-01: N controles abertos por `path`
-hidraw (`_PinnedPyDualSense`); a saída vai a todos (fan-out) com o perfil guardado POR CONTROLE
-(PERFIL-01/4P-01), e a entrada/emulação fica só no primário.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -55,9 +49,7 @@ from hefesto_dualsense4unix.core.led_control import (
     reescalar,
 )
 from hefesto_dualsense4unix.core.numeros_da_sony import (
-    HID_PHYS_DO_PAD,
     PID_DUALSENSE_EDGE,
-    PREFIXO_DO_UNIQ_DO_PAD,
 )
 from hefesto_dualsense4unix.core.physical_report_reader import (
     CALIBRATION_FEATURE_ID,
@@ -106,11 +98,6 @@ LIMITE_DA_VIBRACAO_V2 = 0x0224
 
 
 def _acordar_a_volta_de(handle: Any) -> None:
-    """Acorda a volta do handle depois de mudar um objeto por dentro (gatilho, luz); dublê sem a API
-    fica como estava.
-
-    A-VIBRACAO-DO-JOGO-NAO-ESPERA-O-SONO-DA-VOLTA-01.
-    """
     acordar = getattr(handle, "acordar_a_volta", None)
     if callable(acordar):
         acordar()
@@ -118,8 +105,6 @@ def _acordar_a_volta_de(handle: Any) -> None:
 
 @dataclass
 class _PedidoDeLuz:
-    """Um pedido de escrita de luz na fila de UM controle; junta com o vizinho do mesmo tipo."""
-
     tipo: str
     dados: dict[str, Any]
     executar: Callable[[dict[str, Any]], Any]
@@ -127,17 +112,6 @@ class _PedidoDeLuz:
 
 
 class _EscritorDaLuz:
-    """O fio que escreve a luz de UM controle, fora do fio de quem pinta.
-
-    Quem pinta deixa o pedido e volta; o sysfs do LED, a leitura do brilho e o report direto do
-    rádio correm aqui. O pedido novo se junta ao último da fila quando é do mesmo tipo (o mais novo
-    vence, campo a campo); entre tipos a ordem é a da chegada. Quem precisa do resultado deixa um
-    `Future` no pedido e o recebe quando a escrita sai; quem chama do laço asyncio nunca usa
-    :meth:`agora`, que escoa a fila e escreve no fio de quem chama. O handle sem escritor (dublê,
-    CLI) escreve na hora. A-LUZ-DO-CONTROLE-SE-ESCREVE-FORA-DO-FIO-DO-LACO-01 e
-    O-PEDIDO-DE-LUZ-DO-UDP-E-DA-EXTENSAO-NAO-ESCREVE-NO-FIO-DO-LACO-01.
-    """
-
     def __init__(self, nome: str) -> None:
         self._nome = nome
         self._trava = threading.RLock()
@@ -156,11 +130,6 @@ class _EscritorDaLuz:
         juntar: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]],
         futuro: Future[Any] | None = None,
     ) -> None:
-        """Deixa o pedido na fila e acorda o fio; junta ao último se ele é do mesmo tipo.
-
-        ``futuro`` recebe o que ``executar`` devolver (ou a exceção dele) quando o pedido sai; no
-        pedido juntado, recebe o da escrita juntada. O escritor fechado o resolve com ``None``.
-        """
         with self._fila_trava:
             if self._fechado:
                 if futuro is not None:
@@ -181,14 +150,12 @@ class _EscritorDaLuz:
         self._acorda.set()
 
     def agora(self, escrever: Callable[[], Any]) -> Any:
-        """Escoa a fila na ordem e roda `escrever` no fio de quem chama, sob a mesma trava."""
         with self._trava:
             while self._tirar_o_proximo() is not None:
                 pass
             return escrever()
 
     def fechar(self) -> None:
-        """O handle fechou: a fila se perde e o fio sai na próxima passada."""
         with self._fila_trava:
             self._fechado = True
             perdidos = [f for pedido in self._fila for f in pedido.futuros]
@@ -198,17 +165,14 @@ class _EscritorDaLuz:
         self._acorda.set()
 
     def ocioso(self) -> bool:
-        """Fila vazia e nada em escrita."""
         with self._fila_trava:
             return not self._fila and not self._rodando
 
     def esperar(self, prazo: float) -> bool:
-        """Espera a fila esvaziar até `prazo` segundos; devolve se esvaziou."""
         with self._fila_trava:
             return self._fila_trava.wait_for(lambda: not self._fila and not self._rodando, prazo)
 
     def _tirar_o_proximo(self) -> bool | None:
-        """Tira o pedido mais velho e o roda, sob a trava; `None` sem pedido."""
         with self._fila_trava:
             if self._fechado or not self._fila:
                 return None
@@ -241,27 +205,22 @@ class _EscritorDaLuz:
 
 
 def _escritor_da_luz_de(handle: Any) -> _EscritorDaLuz | None:
-    """O escritor da luz do handle, ou None (dublê e CLI escrevem na hora)."""
     escritor = getattr(handle, "_escritor_da_luz", None)
     return escritor if isinstance(escritor, _EscritorDaLuz) else None
 
 
 def _na_vez_da_luz(handle: Any, escrever: Callable[[], Any]) -> Any:
-    """Roda `escrever` na ordem do escritor do handle (escoa o que está na fila antes); sem
-    escritor, direto."""
     escritor = _escritor_da_luz_de(handle)
     return escrever() if escritor is None else escritor.agora(escrever)
 
 
 def _futuro_pronto(valor: Any) -> Future[Any]:
-    """Um `Future` já resolvido com `valor` (o handle sem escritor escreve na hora)."""
     futuro: Future[Any] = Future()
     futuro.set_result(valor)
     return futuro
 
 
 def _quando_sair(origem: Future[Any], montar: Callable[[Any], Any]) -> Future[Any]:
-    """O `Future` de `montar(resultado de origem)`; exceção de `origem` vira `montar(False)`."""
     destino: Future[Any] = Future()
 
     def _pronto(feito: Future[Any]) -> None:
@@ -279,7 +238,6 @@ def _quando_sair(origem: Future[Any], montar: Callable[[Any], Any]) -> Future[An
 
 
 def _rodar_o_quadro(dados: dict[str, Any]) -> bool:
-    """A passada do escritor da luz para um quadro de luz; devolve se deu certo."""
     return _escrever_a_luz_do_quadro(
         dados["backend"], dados["handle"], dados["node"], dados["luz"], dados["what"]
     )
@@ -288,7 +246,6 @@ def _rodar_o_quadro(dados: dict[str, Any]) -> bool:
 def _escrever_a_luz_do_quadro(
     backend: Any, handle: Any, node: Any, out: _DesiredOutput, what: str
 ) -> bool:
-    """A luz de `out` num handle: o nó do kernel, o número, o brilho e o report do rádio."""
     from pydualsense.enums import PlayerID
 
     try:
@@ -335,7 +292,6 @@ def _led_de_um(
     rgb: tuple[int, int, int] | None,
     players: tuple[bool, bool, bool, bool, bool] | None,
 ) -> None:
-    """O LED de UM controle pela rota do kernel, com o report do rádio e o fluxo da lib."""
     escreveu_sysfs = False
     if node is not None:
         try:
@@ -353,7 +309,6 @@ def _led_de_um(
 
 
 def _rodar_o_led(dados: dict[str, Any]) -> None:
-    """A passada do escritor da luz para o LED de UM controle: cada pedido que esperava."""
     for pedido in dados["pedidos"].values():
         _led_de_um(
             pedido["backend"], pedido["key"], pedido["handle"], pedido["node"],
@@ -363,8 +318,6 @@ def _rodar_o_led(dados: dict[str, Any]) -> None:
 
 
 def _juntar_os_leds(velho: dict[str, Any], novo: dict[str, Any]) -> dict[str, Any]:
-    """Dois pedidos de LED do mesmo controle viram um: a cor e o número têm um lugar cada, e o
-    pedido novo de cada um vence o velho (a fila não cresce com cor e número alternados)."""
     return {"pedidos": {**velho["pedidos"], **novo["pedidos"]}}
 
 
@@ -381,10 +334,6 @@ def _led_pela_fila(
     *,
     juntar: bool = True,
 ) -> None:
-    """O LED de UM controle na fila do escritor da luz dele: o pedido volta antes da escrita, e o
-    pedido novo de cor (ou de número) vence o que espera do mesmo tipo. Sem escritor (dublê, CLI),
-    escreve na hora. ``juntar=False`` guarda cada pedido (o aviso de modo pisca aceso e apagado).
-    O-LED-DE-TODOS-DO-BACKEND-PEDE-PELA-FILA-DO-CONTROLE-01."""
     escritor = _escritor_da_luz_de(handle)
     if escritor is None:
         _led_de_um(backend, key, handle, node, sysfs_op, pydual_op, what, rgb, players)
@@ -415,8 +364,6 @@ def _barra_e_numero_na_vez(
     pode_player: bool,
     nome: str,
 ) -> tuple[bool, tuple[int, int, int], tuple[bool, ...] | None]:
-    """O `0x31` mínimo de UM controle na ordem do escritor da luz dele: o que está na fila sai
-    antes, e o resultado é do aparelho."""
     resultado: tuple[bool, tuple[int, int, int], tuple[bool, ...] | None] = _na_vez_da_luz(
         handle,
         partial(
@@ -440,7 +387,6 @@ def _repintar_agora(
     forcar: bool,
     apesar_do_mudo: bool,
 ) -> tuple[bool, tuple[int, int, int] | None, tuple[bool, ...] | None]:
-    """O corpo da repintura resolvida de UM controle, no fio de quem o roda."""
     return PyDualSenseController._repintar_a_luz_de_um_agora(
         backend, key, handle, no, desired, pode_player=pode_player, what=what,
         verify=verify, forcar=forcar, apesar_do_mudo=apesar_do_mudo,
@@ -450,7 +396,6 @@ def _repintar_agora(
 def _rodar_a_repintura(
     dados: dict[str, Any],
 ) -> tuple[bool, tuple[int, int, int] | None, tuple[bool, ...] | None]:
-    """A passada do escritor da luz para uma repintura resolvida."""
     return _repintar_agora(
         dados["backend"], dados["key"], dados["handle"], dados["no"], dados["desired"],
         pode_player=dados["pode_player"], what=dados["what"], verify=dados["verify"],
@@ -459,7 +404,6 @@ def _rodar_a_repintura(
 
 
 def _juntar_os_quadros(velho: dict[str, Any], novo: dict[str, Any]) -> dict[str, Any]:
-    """Dois quadros de luz do mesmo controle viram um: o campo que o novo traz vence."""
     antigo: _DesiredOutput = velho["luz"]
     recente: _DesiredOutput = novo["luz"]
     campos = {
@@ -471,8 +415,6 @@ def _juntar_os_quadros(velho: dict[str, Any], novo: dict[str, Any]) -> dict[str,
 
 
 def _juntar_as_repinturas(velho: dict[str, Any], novo: dict[str, Any]) -> dict[str, Any]:
-    """Duas repinturas resolvidas do mesmo controle viram uma: a nova, sem perder o `forcar`, o
-    `verify` nem o `apesar_do_mudo` que a velha pedia."""
     return {
         **novo,
         "forcar": bool(velho["forcar"] or novo["forcar"]),
@@ -482,7 +424,6 @@ def _juntar_as_repinturas(velho: dict[str, Any], novo: dict[str, Any]) -> dict[s
 
 
 def versao_do_firmware(feature: bytes | None) -> int | None:
-    """O `update_version` (u16 LE no byte 44) da feature 0x20, ou None se não cabe."""
     if feature is None or len(feature) < _FIRMWARE_UPDATE_VERSION_OFFSET + 2:
         return None
     return int.from_bytes(
@@ -492,8 +433,6 @@ def versao_do_firmware(feature: bytes | None) -> int | None:
 
 
 def fala_a_vibracao_v2(versao: int | None, *, edge: bool) -> bool:
-    """O controle vibra no modo v2? O Edge sempre; o DualSense comum, pelo firmware lido (sem
-    leitura, v1)."""
     if edge:
         return True
     return versao is not None and versao >= LIMITE_DA_VIBRACAO_V2
@@ -505,7 +444,6 @@ def _read_feature_via_hidraw(
     size: int,
     opener: Callable[[str], int] | None = None,
 ) -> bytes:
-    """GET_REPORT de feature via HIDIOCGFEATURE num fd efêmero (GYRO-01)."""
     fd = opener(path) if opener is not None else os.open(path, os.O_RDWR)
     try:
         buf = bytearray(size)
@@ -518,12 +456,10 @@ def _read_feature_via_hidraw(
 
 
 class _QuadroNaoMontadoError(Exception):
-    """O ``prepareReport`` não montou o quadro: a volta não escreve nada neste tique."""
+    ...
 
 
 class NoDeOutroControleError(OSError):
-    """O nó hidraw aberto pelo caminho copiado é de OUTRO controle (o número foi reusado)."""
-
     def __init__(self, caminho: str) -> None:
         super().__init__(errno.ENXIO, "o nó pertence a outro controle", caminho)
 
@@ -532,12 +468,6 @@ _HIDIOCGRAWUNIQ_TAMANHO = 64
 
 
 def _uniq_do_no_aberto(fd: int, caminho: str) -> str | None:
-    """O endereço do controle dono do nó que o `fd` abriu, ou None (ilegível).
-
-    `HIDIOCGRAWUNIQ` lê do próprio fd, imune a troca de número. Onde o kernel não o conhece
-    (ENOTTY/EINVAL), o uevent do hidraw lê o mesmo dado: o kernel segura o número enquanto o fd
-    está aberto, e o nó que some deixa o uevent ilegível (None, que recusa).
-    """
     pedido = (2 << 30) | (_HIDIOCGRAWUNIQ_TAMANHO << 16) | (ord("H") << 8) | 0x08
     buf = bytearray(_HIDIOCGRAWUNIQ_TAMANHO)
     try:
@@ -553,12 +483,6 @@ def _uniq_do_no_aberto(fd: int, caminho: str) -> str | None:
 def _opener_que_confere(
     opener: Callable[[str], int] | None, esperado: str
 ) -> Callable[[str], int]:
-    """O opener que só entrega o fd se o nó aberto for do controle `esperado` (12 hex).
-
-    Quem abre por caminho copiado confere o aparelho DEPOIS do `open` e antes de ler ou escrever:
-    a identidade do alvo é o controle, não o `/dev/hidrawN`. Nó de outro controle, ou sem
-    endereço legível, fecha o fd e levanta `NoDeOutroControleError`.
-    """
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     def _abrir(caminho: str) -> int:
@@ -576,12 +500,7 @@ def _opener_que_confere(
     return _abrir
 
 
-_VPAD_PHYS = HID_PHYS_DO_PAD
-_VPAD_UNIQ_PREFIX = PREFIXO_DO_UNIQ_DO_PAD
-
-
 def _hidraw_uevent(node: str) -> dict[str, str]:
-    """Pares chave=valor do uevent do device HID pai do hidraw ({} se ilegível)."""
     try:
         with open(
             os.path.join(RAIZ_CLASS_HIDRAW, node, "device", "uevent"),
@@ -600,12 +519,6 @@ def _hidraw_uevent(node: str) -> dict[str, str]:
 
 
 def _is_virtual_hidraw(path: bytes) -> bool:
-    """True se o hidraw é do NOSSO vpad uhid, não de controle físico.
-
-    Critério: a identidade do vpad no uevent do pai HID (HID_PHYS `hefesto-vpad` ou HID_UNIQ 02:fe),
-    nunca a topologia (SPRINT-UHID-VPAD-01, BLUEZ-UHID-01). Uevent ilegível sob o subtree virtual →
-    True: o risco maior é adotar o próprio vpad.
-    """
     node = os.path.basename(path.decode("utf-8", "replace"))
     if not node.startswith("hidraw"):
         return False
@@ -638,8 +551,6 @@ FOLGA_DA_ABERTURA_SEM_VOLTA_SEC: float = 1.0
 
 @dataclass
 class _Abertura:
-    """A abertura de um controle em fio próprio: o que a volta colhe quando termina."""
-
     key: str
     path: bytes
     pronta: threading.Event = field(default_factory=threading.Event)
@@ -650,10 +561,6 @@ class _Abertura:
 
 
 def _o_kernel_ainda_cria(path: bytes | str) -> bool:
-    """O `hid-playstation` está no meio da probe deste nó: o endereço ainda não chegou.
-
-    Quem abrir agora abre um controle sem identidade, que a volta seguinte fecharia.
-    """
     nome = os.path.basename(os.fsdecode(path))
     aparelho = os.path.join(usb_pai.RAIZ_HIDRAW, nome, "device")
     try:
@@ -666,7 +573,6 @@ def _o_kernel_ainda_cria(path: bytes | str) -> bool:
 
 
 def _fechar_ou_dizer(handle: Any) -> None:
-    """Fecha o handle; o erro de quem já foi embora fica no diário."""
     try:
         handle.close()
     except Exception as exc:
@@ -674,7 +580,6 @@ def _fechar_ou_dizer(handle: Any) -> None:
 
 
 def _porta_usb_do_no(path: bytes | str) -> str | None:
-    """A porta USB (`3-4.1.3`) de um `/dev/hidrawN`, ou `None` fora do cabo."""
     nome = os.path.basename(os.fsdecode(path))
     if not nome.startswith("hidraw"):
         return None
@@ -729,11 +634,6 @@ ROTA_PADRAO_DO_SOM: int = rep.SAIDA_L_FONE_R_ALTO_FALANTE
 
 
 def byte_do_volume_do_microfone(percentual: Any) -> int:
-    """Porcentagem da tela (0-100) -> `common[6]`, o ganho de captura do aparelho (MIC-VOLUME-02).
-
-    Conta LINEAR sobre `rep.TETO_MIC_VOLUME` (a curva do microfone ninguém levantou); 0 % é zero e
-    acima de 0 % sai ao menos 1. A régua mora só aqui.
-    """
     try:
         p = int(percentual)
     except (TypeError, ValueError):
@@ -745,8 +645,6 @@ def byte_do_volume_do_microfone(percentual: Any) -> int:
 
 
 def _escrever_led_do_mic(handle: pydualsense, aceso: bool) -> None:
-    """Acende/apaga o LED do mudo tomando a posse do byte (AUDIO-OWNER-01); sem a posse o bit de
-    autorização não liga."""
     tomar = getattr(handle, "set_microphone_led", None)
     if callable(tomar):
         tomar(bool(aceso))
@@ -755,11 +653,6 @@ def _escrever_led_do_mic(handle: pydualsense, aceso: bool) -> None:
 
 
 def _byte_da_rota(handle: Any, rota: int | None) -> int | None:
-    """O `common[7]` com a rota nova, preservando o caminho do microfone (SOM-ROTA-01).
-
-    `None` devolve `None` (não tomar a posse do byte); com rota, a base é o valor vigente se há
-    dono, senão zero.
-    """
     if rota is None:
         return None
     vigente = rep.AUDIO_CONTROL_BASE_SEGURA
@@ -771,7 +664,6 @@ def _byte_da_rota(handle: Any, rota: int | None) -> int | None:
 
 
 def _clamp_u8(valor: Any, default: int) -> int:
-    """Coerção defensiva para byte de report: 0..255, ou `default` se None/lixo."""
     if valor is None:
         return int(default) & 0xFF
     try:
@@ -781,25 +673,18 @@ def _clamp_u8(valor: Any, default: int) -> int:
 
 
 def _bytes_que_sairam(escrito: Any) -> int | None:
-    """Quantos bytes o fio disse ter escrito; `None` = ele não disse (ESCRITA-QUE-NAO-MEDE-01).
-
-    Só `int` é prova (não `bool`, não dublê): ausência de dado não acusa escrita curta.
-    """
     if isinstance(escrito, bool) or not isinstance(escrito, int):
         return None
     return int(escrito)
 
 
 def _escrita_completa(escrito: Any, pedidos: int) -> bool:
-    """A escrita entregou os `pedidos` bytes inteiros?"""
     saidos = _bytes_que_sairam(escrito)
     return saidos is None or saidos == int(pedidos)
 
 
 @dataclass
 class _DesiredOutput:
-    """Último output aplicado = "perfil ativo" materializado em HID."""
-
     trigger_left: TriggerEffect | None = None
     trigger_right: TriggerEffect | None = None
     led: tuple[int, int, int] | None = None
@@ -810,8 +695,6 @@ class _DesiredOutput:
 
 @dataclass(frozen=True)
 class _ResolvidoDoDaemon:
-    """O que `_resolvido_do_daemon` devolve: a saída e as três respostas que"""
-
     saida: _DesiredOutput
     cor_do_numero: tuple[int, int, int] | None
     procedencia: object
@@ -841,15 +724,12 @@ _MODOS_DE_GATILHO_SEM_EFEITO = frozenset({0x00, 0x05})
 
 
 def gatilho_do_jogo_sem_efeito(bloco: bytes) -> bool:
-    """O bloco cru de gatilho do jogo não faz nada: modo «sem efeito» (`0x00`/`0x05`) ou os dez
-    parâmetros em zero."""
     if not bloco:
         return False
     return bloco[0] in _MODOS_DE_GATILHO_SEM_EFEITO or not any(bloco[1:])
 
 
 def _spec_fields(spec: OutputSpec) -> dict[str, Any]:
-    """Campos NÃO-None de um `OutputSpec` (o vocabulário parcial do PERFIL-01)."""
     return {
         name: getattr(spec, name)
         for name in _OUTPUT_FIELDS
@@ -858,7 +738,6 @@ def _spec_fields(spec: OutputSpec) -> dict[str, Any]:
 
 
 def _rgb_do_perfil(cru: Sequence[int] | None) -> tuple[int, int, int] | None:
-    """A cor global do perfil como tom (três bytes), ou `None` quando não é cor."""
     if cru is None:
         return None
     try:
@@ -871,7 +750,6 @@ def _rgb_do_perfil(cru: Sequence[int] | None) -> tuple[int, int, int] | None:
 
 
 def _merge_desired(default: _DesiredOutput, override: _DesiredOutput | None) -> _DesiredOutput:
-    """MERGE POR CAMPO (PERFIL-01): campo do override quando não-None, senão o default."""
     if override is None:
         return default
     return _DesiredOutput(
@@ -889,8 +767,6 @@ def _merge_desired(default: _DesiredOutput, override: _DesiredOutput | None) -> 
 def _sem_os_campos(
     desired: _DesiredOutput, campos: frozenset[str]
 ) -> _DesiredOutput | None:
-    """Cópia de `desired` sem os campos defendidos; `None` se não sobrou campo (o merge é pulado,
-    pois roda sob o `_io_lock`)."""
     if not campos:
         return desired
     restantes = {
@@ -904,21 +780,12 @@ def _sem_os_campos(
 
 
 def _centered_stick_to_raw(value: Any) -> int:
-    """Converte um eixo de stick da pydualsense (centrado em 0) para cru 0-255."""
     return max(0, min(255, int(value) + 128))
 
 
 def _resolver_escopo(
     handles: dict[str, Any], alvo: str | None, *, broadcast: bool
 ) -> tuple[str | None, list[tuple[str, Any]], str | None]:
-    """Resolve o escopo de UMA escrita de output, sob o `_io_lock`: `(escopo_do_registro,
-    handles_a_escrever, alvo_ausente)`.
-
-    Sem alvo ou `broadcast=True`: escopo `None` e todos os handles. Alvo presente: a key dele e um
-    handle. Alvo AUSENTE: a key dele (override guardado) e nenhum handle; ausência de destinatário
-    não é «todo mundo» (P4; FEAT-DSX-CONTROLLER-SELECTOR-01). Função de módulo, não método: os
-    dublês de LED tomam emprestados os métodos reais.
-    """
     if broadcast or alvo is None:
         return None, list(handles.items()), None
     handle = handles.get(alvo)
@@ -928,7 +795,6 @@ def _resolver_escopo(
 
 
 def _casar_key(handles: dict[str, Any], uniq: str) -> str | None:
-    """Key do handle por `uniq`: o MAC 12-hex (do IPC) OU a própria key (do ensaio). P4."""
     if uniq in handles:
         return uniq
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -944,16 +810,10 @@ def _casar_key(handles: dict[str, Any], uniq: str) -> str | None:
 
 
 def _relogio_da_borda() -> float:
-    """O relógio que carimba o aperto do botão do microfone. UM ponto, por régua."""
     return time.monotonic()
 
 
 def _hid_set_nonblocking(dispositivo: Any) -> None:
-    """`hid_set_nonblocking(dev, 1)`: o `read` do handle deixa de esperar o próximo report.
-
-    Chamado uma vez na thread do handle, depois do `init()`, que precisa da espera para descobrir o
-    transporte. O-BOTAO-DO-MIC-CHEGA-NA-HORA-01.
-    """
     cdata = getattr(dispositivo, "_device", None)
     if cdata is None:
         raise OSError("Trying to perform action on closed device.")
@@ -963,7 +823,6 @@ def _hid_set_nonblocking(dispositivo: Any) -> None:
 
 
 def _onde_a_thread_esta(thread: threading.Thread, quadros: int = 4) -> str | None:
-    """Os quadros de cima da pilha de `thread`: `função (arquivo:linha) < …`."""
     quadro = sys._current_frames().get(thread.ident) if thread.ident else None
     pedacos: list[str] = []
     while quadro is not None and len(pedacos) < quadros:
@@ -976,11 +835,6 @@ def _onde_a_thread_esta(thread: threading.Thread, quadros: int = 4) -> str | Non
 
 
 def _fechar_os_handles_juntos(handles: Iterable[Any]) -> None:
-    """Fecha muitos handles pagando UM teto: baixa o sinal em todos antes do primeiro `join`, e os
-    `join` dividem um prazo só.
-
-    Dublê que só sabe `close()` fecha por ele. A-REPORT-THREAD-SAI-ANTES-DO-HANDLE-FECHAR-01.
-    """
     lista = list(handles)
     prazo = time.monotonic() + CLOSE_JOIN_TIMEOUT_SEC
     for handle in lista:
@@ -1018,8 +872,6 @@ _CAMPOS_QUE_MEXEM_NA_SAIDA: frozenset[str] = frozenset(
 
 
 class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
-    """`pydualsense` pinada a um hidraw `path` (pelo fd do broker, `_DispositivoPorFd`, ou pelo
-    `hidapi.Device`), para manter N instâncias, uma por controle."""
 
     _write_lock: threading.Lock = threading.Lock()
 
@@ -1086,17 +938,10 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self.zerar_estado_da_borda_do_mic()
 
     def _garantir_estado_da_borda_do_mic(self) -> None:
-        """Zera o estado do botão do mic UMA vez, se ninguém o zerou.
-
-        Os dublês da suíte constroem o handle por `__new__`: o dono único se garante sozinho (o
-        `__init__` o chama, custo zero no caminho vivo) em vez de cada dublê redigitar o campo.
-        Sentinela: `_mic_botao`.
-        """
         if "_mic_botao" not in self.__dict__:
             self.zerar_estado_da_borda_do_mic()
 
     def zerar_estado_da_borda_do_mic(self) -> None:
-        """TODO o estado do botão do mic, num lugar só — e o motivo é medido."""
         self._mic_mudo: bool | None = None
         self._mic_botao: bool | None = None
         self._mic_mudo_seq: int = 0
@@ -1106,24 +951,16 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self._mic_posse_solta_pela_mao: bool = False
 
     def __setattr__(self, nome: str, valor: Any) -> None:
-        """Mudar um campo que entra no report acorda a volta: a saída não espera o sono.
-
-        Dono único do «a réplica mudou» (motor, blocos crus do gatilho, bits de posse do áudio e do
-        mic, modo da vibração, brilho, sinal de fechar). O que muda por dentro de um objeto acorda
-        por :meth:`acordar_a_volta`.
-        """
         super().__setattr__(nome, valor)
         if nome in _CAMPOS_QUE_MEXEM_NA_SAIDA:
             self.acordar_a_volta()
 
     def acordar_a_volta(self) -> None:
-        """Arma o evento da volta: a próxima passada começa agora, não no fim do sono."""
         acordar = self._acordar
         if acordar is not None:
             acordar.set()
 
     def init(self) -> None:
-        """O `init()` do upstream, mas a `report_thread` é daemon e diz de quem é."""
         self.device, self.is_edge = self._pydualsense__find_device()
         self.light = DSLight()
         self.audio = DSAudio()
@@ -1158,14 +995,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self.states = None
 
     def determineConnectionType(self) -> ConnectionType:  # noqa: N802
-        """O transporte do nó, sem esperar report do aparelho.
-
-        O `HID_ID` do uevent diz o barramento (`0003` cabo, `0005` rádio) e os comprimentos de
-        report são os da tabela do upstream (64 no cabo, 78 no rádio). Nó sem `HID_ID` legível
-        (dublê, caminho sem `/sys`) cai na leitura do upstream, com prazo: o `read` sem prazo
-        segurava a abertura do rádio calado até o primeiro report
-        (O-CONTROLE-ABRE-SEM-ESPERAR-O-PRIMEIRO-REPORT-01).
-        """
         caminho = getattr(self, "_pinned_path", b"") or b""
         barramento = _barramento_do_hidraw(caminho) if isinstance(caminho, bytes) else None
         tipo = {"usb": ConnectionType.USB, "bt": ConnectionType.BT}.get(barramento or "")
@@ -1174,14 +1003,12 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         return self._fixar_o_transporte(tipo)
 
     def _fixar_o_transporte(self, tipo: ConnectionType) -> ConnectionType:
-        """Grava os comprimentos de report do transporte e o devolve."""
         comprimento = COMPRIMENTO_DO_REPORT[tipo]
         self.input_report_length = comprimento
         self.output_report_length = comprimento
         return tipo
 
     def _tipo_pela_leitura_com_prazo(self) -> ConnectionType:
-        """O `determineConnectionType` do upstream com prazo menor que o do guarda do `init`."""
         prazo = min(PRAZO_DA_LEITURA_DO_TRANSPORTE_SEC, INIT_TIMEOUT_SEC * 0.8)
         prazo_ms = max(1, int(prazo * 1000))
         lido = self.device.read(100, timeout_ms=prazo_ms)
@@ -1191,15 +1018,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         return ConnectionType.ERROR
 
     def soltar_o_motor_preso(self) -> None:
-        """No cabo, escreve a soltura ao abrir o hidraw: um report com todos os flags a 0.
-
-        A-VIBRACAO-DO-CABO-ACORDA-O-MOTOR-E-DEVOLVE-A-HAPTICA-01, item 3. Medido em 26/10/2026: o
-        `HAPTICS_SELECT` que outro processo deixou (o kernel ao parar o rumble com `02 02 00 00`,
-        o `cosmic-osk`) cala o PCM da háptica até chegar um report sem `COMPATIBLE_VIBRATION` e
-        sem `HAPTICS_SELECT`. A soltura não muda estado nenhum do controle (nenhum flag válido) e
-        desfaz o bit preso antes de a volta escrever o primeiro report. No rádio a ponte do `0x36`
-        faz isso a cada quadro, e nada se escreve. Nunca levanta.
-        """
         if getattr(self, "conType", None) != ConnectionType.USB:
             return
         from hefesto_dualsense4unix.core import ds_output_report as rep
@@ -1210,7 +1028,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             logger.debug("soltura_do_motor_preso_falhou", err=str(exc))
 
     def _nome_da_thread(self) -> str:
-        """`hefesto-report-hidrawN`: o nó, nunca o endereço do controle."""
         caminho = getattr(self, "_pinned_path", b"") or b""
         if isinstance(caminho, bytes):
             caminho = caminho.decode("utf-8", "replace")
@@ -1222,21 +1039,12 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         return dispositivo, self._pinned_is_edge
 
     def sendReport(self) -> None:  # noqa: N802
-        """O laço do upstream, com throttle por volta e a fila esvaziada em cada uma.
-
-        Dorme `_throttle_sec` por volta (BUG-MULTI-CONTROLLER-BT-CRC-CONTENTION-01). A volta lê com
-        prazo zero até a fila esvaziar e entrega à pydualsense só o report mais novo
-        (O-BOTAO-DO-MIC-CHEGA-NA-HORA-01); leitura `None` segue direto para a saída, não é erro
-        (LACO-DE-ESCRITA-02); depois do sinal nada vai ao aparelho e quem sai do C por último fecha
-        o handle (A-REPORT-THREAD-SAI-ANTES-DO-HANDLE-FECHAR-01).
-        """
         try:
             self._girar_a_volta()
         finally:
             self._sair_e_fechar_se_for_o_ultimo()
 
     def _girar_a_volta(self) -> None:
-        """O laço do `sendReport`."""
         sem_espera = False
         while self.ds_thread:
             try:
@@ -1303,11 +1111,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 break
 
     def _dizer_a_saida_da_volta(self, exc: BaseException) -> None:
-        """A volta que sai por erro, com o nó no disco e sem fecho, diz ``report_thread_saiu``.
-
-        O fecho (o sinal baixado, o ``_no_c`` recusado) e o nó que saiu (``POLLHUP``, o nó fora
-        do disco) seguem calados: a volta seguinte do ``connect()`` reabre o controle.
-        """
         caminho = getattr(self, "_pinned_path", None)
         if (
             self._fechando
@@ -1324,12 +1127,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         )
 
     def _dormir_a_volta(self, acordar: threading.Event | None, *, lidos: bool) -> None:
-        """O fim da passada: espera o prazo da volta OU a mudança da saída.
-
-        O prazo segue como teto (leitura e keepalive no ritmo de sempre); mudança de saída o
-        interrompe e só o que sobra do piso de escrita é dormido. Sem o evento (dublê), dorme o sono
-        inteiro. A-VIBRACAO-DO-JOGO-NAO-ESPERA-O-SONO-DA-VOLTA-01.
-        """
         throttle = self._throttle_sec
         if acordar is None:
             if throttle > 0:
@@ -1348,7 +1145,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             time.sleep(min(falta, throttle))
 
     def _a_saida_espera_a_entrada(self, agora: float) -> bool:
-        """No rádio, não escrever enquanto a entrada está muda há tempo demais."""
         if getattr(self, "conType", None) != ConnectionType.BT:
             return False
         desde = self._leitura_vazia_desde
@@ -1357,8 +1153,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         return (agora - desde) >= LEITURA_VAZIA_AVISO_SEC
 
     def _registrar_leitura_vazia(self) -> None:
-        """Contabiliza um `read` sem dado (LACO-DE-ESCRITA-02): um aviso por EPISÓDIO de silêncio,
-        nunca um por ciclo."""
         agora = time.monotonic()
         if self._leitura_vazia_desde is None:
             self._leitura_vazia_desde = agora
@@ -1376,7 +1170,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             )
 
     def _registrar_leitura_viva(self) -> None:
-        """Fecha o episódio de silêncio, se houver um aberto (LACO-DE-ESCRITA-02)."""
         if self._leitura_vazia_desde is None:
             return
         mudo_por = time.monotonic() - self._leitura_vazia_desde
@@ -1391,13 +1184,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             )
 
     def _esvaziar_a_fila(self) -> list[Any]:
-        """Lê TODO report pendente no fd deste handle, do mais velho ao mais novo, até
-        `LEITURAS_POR_VOLTA`.
-
-        A fila do hidraw é por fd e o kernel descarta o report novo com a fila cheia: um por volta
-        deixava cada um com 63 voltas de idade (O-BOTAO-DO-MIC-CHEGA-NA-HORA-01). A leitura viva
-        conta antes da guarda de «entrada muda».
-        """
         lidos: list[Any] = []
         for _ in range(LEITURAS_POR_VOLTA):
             with self._no_c():
@@ -1411,18 +1197,9 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         return lidos
 
     def _consumir_report(self, in_report: Any) -> None:
-        """A porta de UM report: o `_consumir_lote` de um só."""
         self._consumir_lote((in_report,))
 
     def _consumir_lote(self, reports: Sequence[Any]) -> None:
-        """Entrega os reports crus de UMA volta aos dois consumidores, e SÓ os de ESTADO.
-
-        Cada report de estado conta o botão do mic e o `status[1]` em ordem
-        (`_captura_status_audio`, a própria guarda); a pydualsense recebe só o mais novo, uma vez
-        por volta. O `readInput` da lib não confere id, tamanho, CRC nem o bit de áudio: Opus no
-        `0x31` virava bateria e `micBtn` falsos (BATERIA-QUE-PULA-01); `readInput` tem UM chamador
-        no `src/`.
-        """
         mais_novo: Any = None
         for in_report in reports:
             try:
@@ -1438,11 +1215,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             self.readInput(mais_novo)
 
     def _recusar_report(self, cru: bytes) -> None:
-        """DESCARTA o report que não é estado, e CONTA.
-
-        Nunca "consertar": o payload de áudio é inteiro Opus. `_reports_aceitos` subindo prova que a
-        guarda não congelou o controle; avisa uma vez por HANDLE, não por report.
-        """
         self._reports_recusados += 1
         if self._recusa_avisada:
             return
@@ -1459,13 +1231,11 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         )
 
     def close(self) -> None:
-        """O `close()` do upstream com teto, e sem fechar por cima de ninguém."""
         self._baixar_o_sinal()
         self._terminar_de_fechar(time.monotonic() + CLOSE_JOIN_TIMEOUT_SEC)
 
     @contextlib.contextmanager
     def _no_c(self) -> Iterator[None]:
-        """Uma chamada ao C deste handle, contada — e recusada se ele está fechando."""
         with self._entrega:
             if self._fechando:
                 raise OSError("handle fechando: nada mais vai ao aparelho")
@@ -1493,7 +1263,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 )
 
     def _baixar_o_sinal(self) -> None:
-        """Marca o handle: a thread para, e nada novo entra no C."""
         with self._entrega:
             self._fechando = True
             self.ds_thread = False
@@ -1504,7 +1273,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             escritor.fechar()
 
     def _terminar_de_fechar(self, prazo: float) -> None:
-        """Espera a thread até `prazo` e fecha — ou deixa o handle com quem está no C."""
         thread = getattr(self, "report_thread", None)
         propria = thread is threading.current_thread()
         if thread is not None and not propria and thread.is_alive():
@@ -1538,7 +1306,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             )
 
     def _sair_e_fechar_se_for_o_ultimo(self) -> None:
-        """O `finally` da `report_thread`: fecha se o `close()` lhe entregou o handle."""
         with self._entrega:
             fecho_eu = self._entregue and self._dentro_do_c == 0 and not self._fechado
             if fecho_eu:
@@ -1563,14 +1330,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
 
 
     def _captura_status_audio(self, in_report: Any) -> bool:
-        """Guarda o byte de estado de áudio do report CRU e diz se ele era ESTADO.
-
-        `True` = era estado de input e foi lido; `False` = o extrator recusou (a guarda do
-        `_consumir_lote`, um CRC por report). `None` do extrator NÃO mexe no cache (`0x00` é
-        "íntegro, sem fone nem mic mudo"). Lê o cru por `core/physical_report_reader.py` e não
-        `states[54]`: o `readInput` da pydualsense não confere nada, e Opus elegeria microfone
-        sozinho (MIC-DA-MESA-ELEICAO-01, PS-PRESO-01).
-        """
         from hefesto_dualsense4unix.core.physical_report_reader import (
             extract_estado_do_mic,
         )
@@ -1588,15 +1347,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         return True
 
     def _registrar_borda_do_mic(self, status: int, botao: bool) -> None:
-        """Conta os APERTOS do botão do microfone deste controle (MIC-DA-MESA-ELEICAO-01).
-
-        CONTADOR, não estado, e a identidade vem do fd. O gesto é o BOTÃO (`buttons[2]` bit 2), não
-        o bit de mudo, que muda com qualquer escritor (O-BOTAO-DO-MIC-SO-OBEDECE-A-MAO-01). O `mudo`
-        do aperto é o que ele PEDE: com a posse nossa e a escrita viva a referência é a posse
-        (O-ECO-DO-ATO-SEM-OBJETO-01), senão o bit do report. A mão devolve a posse do mudo, solta
-        aqui na thread do report; o mapa por-uniq acompanha em `bordas_do_mic`. O aperto e o bit
-        de mudo que muda (o primeiro report inclusive) tocam o sino do microfone.
-        """
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             STATUS_MIC_MUDO,
         )
@@ -1624,21 +1374,9 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         _tocar_o_sino_do_mic()
 
     def set_microphone_mute(self, muted: bool | None) -> None:
-        """Assume (ou devolve) a POSSE do mudo de microfone do firmware.
-
-        `True`/`False`: mandamos `common[9]` com `MIC_MUTE` e `POWER_SAVE_CONTROL_ENABLE`. `None`
-        (fábrica) devolve a posse ao kernel. O firmware não devolve o registrador: "não somos donos"
-        é `None`, nunca `False` (que é a ordem "desmuta").
-        """
         self._mic_mute_desejado = None if muted is None else bool(muted)
 
     def set_microphone_led(self, aceso: bool | int | None) -> None:
-        """Assume (ou devolve) a POSSE do LED do botão de mudo (`common[8]`); irmão do
-        `set_microphone_mute`.
-
-        `True`/`False` autorizam `MIC_MUTE_LED_CONTROL_ENABLE` e escrevem o byte; `None` devolve o
-        campo ao kernel. Espelha em `self.audio.microphone_led` o que foi pedido.
-        """
         self._mic_led_desejado = (
             None if aceso is None else aceso if isinstance(aceso, int) else bool(aceso)
         )
@@ -1647,20 +1385,9 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 self.audio.setMicrophoneLED(bool(aceso))
 
     def set_haptica_de_audio(self, ativa: bool) -> None:
-        """A háptica por áudio passou a tocar (ou parou) NESTE controle.
-
-        O motor só obedece ao report com o `HAPTICS_SELECT`, que cala o PCM (medido 26/10/2026).
-        Com a háptica tocando, a vibração do jogo vira áudio no endpoint e o report sai SEM os
-        dois bits; sem a háptica, o motor vai pelo report. Quem diz é o `AltoFalanteSubsystem`.
-        """
         self._haptica_de_audio = bool(ativa)
 
     def set_vibracao_v2(self, ativa: bool) -> None:
-        """O firmware deste controle fala a vibração v2 (ou só a v1); `_build_common` pede o modo
-        que ele entende.
-
-        O-CONTROLE-VIBRA-NO-MODO-DO-FIRMWARE-DELE-01.
-        """
         self._vibracao_v2 = bool(ativa)
 
     def set_audio_volumes(
@@ -1672,7 +1399,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         audio_path: int | None = None,
         preamp: int | None = None,
     ) -> None:
-        """Assume a posse dos bytes de volume que forem passados (common[4..7])."""
         for pos, valor in enumerate((headphone, speaker, microphone, audio_path)):
             if valor is not None:
                 self._volumes_audio[pos] = min(
@@ -1682,29 +1408,14 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             self._preamp_audio = int(preamp) & rep.SP_PREAMP_GAIN_MASK
 
     def release_audio_volumes(self, *, microfone: bool = True) -> None:
-        """Devolve a posse dos bytes de áudio (volta ao neutro). Idempotente; devolve o CONTROLE,
-        nunca o número.
-
-        `microfone=False` poupa o `common[6]` (MIC-VOLUME-02): o "Devolver" do alto-falante não leva
-        o ganho do mic. O padrão `True` devolve tudo; o pré-amplificador `common[37]` entra junto
-        (SOM-ROTA-01).
-        """
         guardado = self._volumes_audio[2] if not microfone else None
         self._volumes_audio = [None, None, guardado, None]
         self._preamp_audio = None
 
     def soltar_volume_do_microfone(self) -> None:
-        """Devolve ao firmware SÓ o `common[6]`. MIC-VOLUME-02."""
         self._volumes_audio[2] = None
 
     def escrever_so_o_som(self, *, radio: bool) -> bool:
-        """Escreve o report MÍNIMO do som: os bytes de áudio com dono, o pré-amp e mais nada.
-
-        É o caminho do Modo Nativo, em que o laço não escreve (FEAT-NATIVE-OUTPUT-MUTE-01) e o
-        deslizante ficava só na memória. Vibração, gatilhos e luzes saem sem autorização, e o
-        firmware conserva o que o jogo escreveu neles; envelope `0x02` no cabo, `0x31` no rádio
-        (`radio`, do `_detect_transport` do backend).
-        """
         common = bytearray(rep.COMMON_LEN)
         flag0 = 0
         for bit, offset, valor in zip(
@@ -1731,7 +1442,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self._track_rumble_transition()
 
     def _track_rumble_transition(self) -> None:
-        """GUERRA-01 item 2: rastreia rumble NOSSO ativo e a transição ativa→0."""
         active = bool(self.leftMotor or self.rightMotor)
         if active:
             self._rumble_active = True
@@ -1740,18 +1450,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             self._rumble_stop_pending = True
 
     def _build_common(self, *, rumble_asserted: bool) -> bytearray:
-        """Payload "common" (47 bytes) a partir do estado da pydualsense, com as políticas nossas
-        aplicadas na origem.
-
-        - Keepalive neutro (GUERRA-01 item 2): sem rumble nosso ativo, os bits de vibração saem
-          desligados; o rumble de terceiros sobrevive pelo keepalive limitado do `sendReport`
-          (RUMBLE-SEM-DONO-01).
-        - Supressão de LED (FEAT-DSX-LIGHTBAR-SYSFS-01): `_suppress_leds` limpa lightbar e player do
-          flag1; no flag2 saem zerados SETUP/BRILHO (0x02|0x01), senão a exibição trava no firmware
-          (LIGHTBAR-BT-KEEPALIVE-01).
-        - AUDIO-OWNER-01: volumes, mudo e LED do mudo só ganham autorização quando alguém do projeto
-          escreveu o valor; sem dono, os bits saem zerados e o firmware conserva o que tinha.
-        """
         from hefesto_dualsense4unix.core import ds_output_report as rep
 
         common = bytearray(rep.COMMON_LEN)
@@ -1839,7 +1537,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         return common
 
     def prepareReport(self) -> list[int]:  # noqa: N802
-        """Monta o report pelo builder comum (BTREPORT-02) — não usa o upstream."""
         try:
             from pydualsense.enums import ConnectionType
 
@@ -1862,7 +1559,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         return report
 
     def _dizer_o_quadro_que_nao_montou(self, exc: BaseException) -> None:
-        """O primeiro quadro de cada tipo que não monta sai em ``error``; a volta não escreve."""
         contagem = getattr(self, "_quadros_nao_montados", None)
         if contagem is None:
             contagem = {}
@@ -1890,16 +1586,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
     def writeReport(  # noqa: N802
         self, outReport: list[int], geracao: int | None = None  # noqa: N803
     ) -> int | None:
-        """Write com carimbo de sequência BT (BTREPORT-02), SERIALIZADO; devolve quantos bytes
-        saíram (`None` = o fio não disse).
-
-        Reports 0x31 ganham o contador por handle (wrap 0-15) e CRC NUMA CÓPIA; o buffer de
-        `sendReport` fica com seq 0 (o dedup depende disso). O `_write_lock` (por handle, sem chamar
-        o backend, sem ciclo com o `_io_lock`) entrega um quadro inteiro por vez, na ordem do
-        carimbo (LACO-DE-ESCRITA-02); se o firmware aceita o número repetido, quem mede é o ensaio
-        `a_sequencia_do_radio.py`. A entrega ao C é contada (`_no_c`); o `close()` nunca toma o
-        `_write_lock` (QUEDA-QUE-PENDURA-01, A-REPORT-THREAD-SAI-ANTES-DO-HANDLE-FECHAR-01).
-        """
         with self._write_lock, self._no_c():
             if geracao is not None and geracao != self._geracao_da_saida:
                 return 0
@@ -1913,7 +1599,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             return self._escrever_conferindo(bytes(outReport))
 
     def _escrever_conferindo(self, quadro: bytes) -> int | None:
-        """Escreve `quadro` no fio e DEVOLVE o que o fio respondeu."""
         escrito = self.device.write(quadro)
         saidos = _bytes_que_sairam(escrito)
         if saidos is not None and saidos != len(quadro):
@@ -1926,8 +1611,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
 
 
 class PyDualSenseController(IController):
-    """Implementação de `IController` baseada em `pydualsense` (multi-controle)."""
-
     _abridor_do_handle: Callable[[str], int | None] | None = None
 
     _brilho_do_perfil: float | None = None
@@ -1991,7 +1674,6 @@ class PyDualSenseController(IController):
 
 
     def hidraw_path(self, uniq: str | None = None) -> str | None:
-        """Nó hidraw do controle `uniq` (None = primário), ou None."""
         with self._io_lock:
             key = self._primary_key if uniq is None else self._key_for_uniq(uniq)
             handle = self._handles.get(key) if key is not None else None
@@ -2002,33 +1684,22 @@ class PyDualSenseController(IController):
         return texto if texto.startswith("/dev/hidraw") else None
 
     def botoes_do_edge(self, uniq: str | None = None) -> frozenset[str]:
-        """As traseiras e os Fn apertados no Edge `uniq` (None = primário), lidos do hidraw dele."""
         with self._io_lock:
             key = self._primary_key if uniq is None else self._key_for_uniq(uniq)
             handle = self._handles.get(key) if key is not None else None
         return _botoes_do_edge(handle)
 
     def _key_for_uniq(self, uniq: str) -> str | None:
-        """Key do handle cujo MAC normalizado é `uniq` (None se não achar)."""
         for key in self._handles:
             if self._key_to_uniq(key) == uniq:
                 return key
         return None
 
     def attach_motion_reader(self, reader: Any | None) -> None:
-        """Registra (ou remove, com None) o reader de motion do P1 (GYRO-01)."""
         with self._io_lock:
             self._motion_reader = reader
 
     def read_calibration(self, uniq: str | None = None) -> bytes | None:
-        """Feature 0x05 (calibração da IMU) do controle `uniq` (None = primário), ou None
-        (fail-safe) (GYRO-01).
-
-        É o report que o vpad carimba no blueprint para o motion espelhado calibrar com a unidade
-        real. Lê por HIDIOCGFEATURE no hidraw do handle (fd efêmero), NÃO pelo `get_feature_report`
-        da hidapi, que descarta o byte do report id; no BT valida o CRC-32 (seed 0xA3). Qualquer
-        falha devolve None e o chamador fica no 0x05 canônico.
-        """
         with self._io_lock:
             key = self._primary_key if uniq is None else self._key_for_uniq(uniq)
         if key is None:
@@ -2040,15 +1711,6 @@ class PyDualSenseController(IController):
     def _ler_a_feature(
         self, key: str, feature_id: int, size: int, rotulo: str
     ) -> bytes | None:
-        """Uma feature do controle `key` pelo hidraw dele, ou None (fail-safe).
-
-        Dono único da leitura (calibração 0x05 e firmware 0x20): mesmo fd efêmero, mesmo opener do
-        broker, mesma conferência (tamanho, id e, no rádio, CRC-32). O `_io_lock` só copia handle,
-        transporte e caminho; o `ioctl` corre fora dele e o resultado só vale se o handle de `key`
-        ainda for o mesmo ao voltar (senão None): a leitura de um controle não prende os outros.
-        O fd só serve se o nó aberto for o do controle de `key` (o número do hidraw pode ter sido
-        reusado).
-        """
         from hefesto_dualsense4unix.core.ds_output_report import (
             BT_FEATURE_CRC_SEED,
             bt_crc32,
@@ -2090,8 +1752,6 @@ class PyDualSenseController(IController):
         return data
 
     def read_update_version(self, uniq: str | None = None) -> int | None:
-        """O `update_version` do firmware do controle `uniq` (None = primário): u16 LE do byte 44 da
-        feature 0x20, ou None."""
         with self._io_lock:
             key = self._primary_key if uniq is None else self._key_for_uniq(uniq)
         if key is None:
@@ -2103,11 +1763,6 @@ class PyDualSenseController(IController):
         )
 
     def _conhecer_o_firmware(self, key: str, handle: pydualsense) -> None:
-        """Na conexão: lê o firmware do controle e põe o handle no modo dele; quem chama não segura
-        o `_io_lock`, e aqui ele só copia o handle e guarda a versão (o `ioctl` corre fora dele).
-        O-CONTROLE-VIBRA-NO-MODO-DO-FIRMWARE-DELE-01. Vale para todo handle novo (conexão,
-        reconexão, troca de nó).
-        """
         uniq = self._key_to_uniq(key)
         versao = versao_do_firmware(
             self._ler_a_feature(
@@ -2134,18 +1789,11 @@ class PyDualSenseController(IController):
 
     @property
     def primary_uniq(self) -> str | None:
-        """MAC do dono do posto de P1: o primário, ou quem a vaga espera (None sem serial)
-        (FEAT-DSX-CONTROLLER-IDENTITY-01).
-
-        Delega a `_key_to_uniq`, cuja guarda de 12 dígitos hex evita o pseudo-MAC de path furar o
-        guard anti-input-dobrado do co-op (M3).
-        """
         return self._uniq_do_dono_do_posto()
 
 
     @property
     def _ds(self) -> pydualsense | None:
-        """Handle do controle PRIMÁRIO (ou None se nenhum conectado)."""
         key = self._primary_key
         return self._handles.get(key) if key is not None else None
 
@@ -2162,13 +1810,11 @@ class PyDualSenseController(IController):
 
     @property
     def _desired(self) -> _DesiredOutput:
-        """Alias de compatibilidade → `_desired_default` (padrão broadcast)."""
         return self._desired_default
 
     def set_auto_output_provider(
         self, fn: Callable[[str], _DesiredOutput | None] | None
     ) -> None:
-        """Injeta (ou remove, com None) o provider da camada AUTOMÁTICA (COR-03)."""
         with self._io_lock:
             self._auto_output_provider = fn
         avisar = getattr(fn, "avisar_quando_a_automatica_mudar", None)
@@ -2176,30 +1822,22 @@ class PyDualSenseController(IController):
             avisar(self.reassert_resolved_outputs)
 
     def set_feature_opener(self, fn: Callable[[str], int] | None) -> None:
-        """Injeta (ou remove, com None) o opener broker-aware da feature 0x05."""
         with self._io_lock:
             self._feature_opener = fn
 
     def set_abridor_do_handle(
         self, fn: Callable[[str], int | None] | None
     ) -> None:
-        """Injeta (ou remove, com None) o abridor do handle: `fn(no)` é o fd `O_RDWR` do broker.
-
-        O nó não se expõe: o fd vem do `open` do broker. `None` do `fn` = sem fd do broker
-        (O-FISICO-NUNCA-SE-EXPOE-AO-JOGO-QUE-VESTE-O-COMUM-01). Consultada por `_open_one`.
-        """
         with self._io_lock:
             self._abridor_do_handle = fn
 
     def set_primary_change_observer(
         self, fn: Callable[[str | None, str | None], None] | None
     ) -> None:
-        """Injeta (ou remove, com None) quem é AVISADO da troca de primário."""
         with self._io_lock:
             self._primary_change_observer = fn
 
     def _avisar_troca_de_primario(self, anterior: str | None, novo: str | None) -> None:
-        """Chama o observador de troca de primário. Nunca propaga exceção."""
         fn = self._primary_change_observer
         if fn is None:
             return
@@ -2216,23 +1854,19 @@ class PyDualSenseController(IController):
     def set_game_authority_provider(
         self, fn: Callable[[], str] | None
     ) -> None:
-        """Injeta (ou remove, com None) o provider da autoridade de exibição."""
         with self._io_lock:
             self._game_authority_provider = fn
 
     def set_quem_segura_o_pad(self, fn: Callable[[], Any] | None) -> None:
-        """Injeta (ou remove, com None) o leitor de ``{uniq do físico: jogo}`` (uma varredura)."""
         with self._io_lock:
             self._quem_segura_o_pad = fn
 
     def set_jogos_nos_pads(self, resposta: dict[str, Any]) -> None:
-        """Guarda a resposta por pad da varredura do tique do sinal de jogo, que a abertura usa."""
         jogos = self._jogos_por_alvo(resposta)
         with self._io_lock:
             self._jogo_por_alvo = jogos
 
     def _jogos_por_alvo(self, resposta: Any) -> dict[str, tuple[int, str]]:
-        """``{alvo: (pid, nome)}`` de uma resposta do leitor, com o alvo normalizado."""
         jogos: dict[str, tuple[int, str]] = {}
         if not isinstance(resposta, dict):
             return jogos
@@ -2245,7 +1879,6 @@ class PyDualSenseController(IController):
         return jogos
 
     def _os_jogos_nos_pads(self) -> dict[str, tuple[int, str]]:
-        """Uma varredura do leitor; ``{}`` sem leitor ou quando ele falha."""
         leitor = self._quem_segura_o_pad
         if leitor is None:
             return {}
@@ -2256,7 +1889,6 @@ class PyDualSenseController(IController):
             return {}
 
     def _anotar_sem_autor_locked(self, alvo: str, mudou: dict[str, Any]) -> None:
-        """A escrita retida espera o autor, que o fio de fundo resolve, nunca o fio que escreveu."""
         self._retido_sem_autor.setdefault(alvo, []).append(dict(mudou))
         if self._fio_dos_autores is not None:
             return
@@ -2269,7 +1901,6 @@ class PyDualSenseController(IController):
         fio.start()
 
     def _resolver_os_autores_em_fundo(self) -> None:
-        """Uma varredura por rajada para todos os pads, fora do laço que entrega a entrada."""
         time.sleep(self._espera_da_rajada_s)
         jogos = self._os_jogos_nos_pads()
         with self._io_lock:
@@ -2277,7 +1908,6 @@ class PyDualSenseController(IController):
             self._fio_dos_autores = None
 
     def _juntar_os_sem_autor_locked(self, jogos: dict[str, tuple[int, str]]) -> None:
-        """Dá a cada escrita que espera o autor o jogo que segura o pad do mesmo alvo."""
         pendentes = self._retido_sem_autor
         self._retido_sem_autor = {}
         for alvo, escritas in pendentes.items():
@@ -2290,7 +1920,6 @@ class PyDualSenseController(IController):
                 do_autor.update(escrita)
 
     def _game_wins(self) -> bool:
-        """True quando a camada GAME participa do merge (autoridade ≠ 'daemon')."""
         provider = self._game_authority_provider
         if provider is None:
             return True
@@ -2303,7 +1932,6 @@ class PyDualSenseController(IController):
     def _resolvido_do_daemon(
         self, key: str, *, incluir_coop: bool = True
     ) -> _ResolvidoDoDaemon:
-        """As camadas do DAEMON de `key`, sem a GAME e sem a regra de cor única."""
         return self._resolvido_do_uniq(
             self._key_to_uniq(key), incluir_coop=incluir_coop
         )
@@ -2311,7 +1939,6 @@ class PyDualSenseController(IController):
     def _resolvido_do_uniq(
         self, uniq: str | None, *, incluir_coop: bool = True
     ) -> _ResolvidoDoDaemon:
-        """As camadas do DAEMON de `uniq`, sem a GAME e sem a regra de cor única."""
         override = self._desired_by_uniq.get(uniq) if uniq is not None else None
         base = self._desired_default
         self._assentar_mesa_locked()
@@ -2360,7 +1987,6 @@ class PyDualSenseController(IController):
         )
 
     def _tom_do_plastico(self, uniq: str | None) -> tuple[int, int, int] | None:
-        """O tom do plástico de `uniq`, pela companheira do provider — ou None."""
         consulta = getattr(self._auto_output_provider, "tom_do_plastico", None)
         if uniq is None or not callable(consulta):
             return None
@@ -2371,7 +1997,6 @@ class PyDualSenseController(IController):
         return None
 
     def _cor_do_numero_do_provider(self, uniq: str) -> tuple[int, int, int] | None:
-        """A cor do número de `uniq` no brilho do perfil, pela companheira."""
         consulta = getattr(self._auto_output_provider, "cor_do_numero", None)
         if not callable(consulta):
             return None
@@ -2382,7 +2007,6 @@ class PyDualSenseController(IController):
         return None
 
     def _numero_do_slot(self, uniq: str | None) -> int | None:
-        """O número que `uniq` acende AGORA — ou `None` quando não há resposta."""
         if uniq is None:
             return None
         consulta = getattr(self._auto_output_provider, "numero_do_slot", None)
@@ -2395,7 +2019,6 @@ class PyDualSenseController(IController):
         return None
 
     def _uniqs_da_mesa_locked(self) -> list[str]:
-        """Quem está na mesa da regra de cor única, sem repetir."""
         vistos: list[str] = []
 
         def _juntar(candidato: object) -> None:
@@ -2416,13 +2039,6 @@ class PyDualSenseController(IController):
         return vistos
 
     def _mesa_de_cores_locked(self, *, incluir_coop: bool) -> list[PecaDaMesa]:
-        """A mesa que a regra de cor única resolve, JÁ NA ORDEM QUE DECIDE: o número do controle
-        (`rank` da identidade).
-
-        Sem número, a peça vai ao FIM e a ordem cai no `uniq` (estável). Ordem de `_handles` seria a
-        do hotplug e a cor mudaria a cada religada. A cor GLOBAL entra na mesa (`DO_GLOBAL`): cede a
-        quem tem identidade, não à irmã também global (D4).
-        """
         pecas: list[tuple[int, str, PecaDaMesa]] = []
         for uniq in self._uniqs_da_mesa_locked():
             r = self._resolvido_do_uniq(uniq, incluir_coop=incluir_coop)
@@ -2445,13 +2061,6 @@ class PyDualSenseController(IController):
     def _com_cor_unica_locked(
         self, key: str, r: _ResolvidoDoDaemon, *, incluir_coop: bool
     ) -> _DesiredOutput:
-        """Aplica a regra de cor única (`led_control.cores_sem_colisao`) à saída de `key`.
-
-        Mora no resolvedor, por onde passam todos os escritores de cor e a TELA
-        (`resolved_led_for`); a regra `D-DUAS-PECAS-NUNCA-TEM-A-MESMA-COR` foi revogada pela
-        D-0909-X (a recusa mora no gesto), sobra o fóssil e o salto ao tom livre. Fica ABAIXO da
-        camada GAME (R-20 item 2): deslocar a cor pedida pelo jogo seria mentir.
-        """
         if r.saida.led is None:
             return r.saida
         uniq = self._key_to_uniq(key)
@@ -2466,7 +2075,6 @@ class PyDualSenseController(IController):
     def _merged_desired_for_key(
         self, key: str, *, incluir_coop: bool = True
     ) -> _DesiredOutput:
-        """Desired efetivo do controle `key`: MERGE POR CAMPO em 5 camadas."""
         uniq = self._key_to_uniq(key)
         resolved = self._com_cor_unica_locked(
             key,
@@ -2482,14 +2090,6 @@ class PyDualSenseController(IController):
         return resolved
 
     def _assentar_mesa_locked(self) -> None:
-        """Apresenta a mesa INTEIRA ao provider antes de numerar alguém (MESA-NO-MEIO-DO-LOTE-01).
-
-        Todo lote resolve várias chaves sob o mesmo `_io_lock` e o provider ADMITE na mesa quem
-        pergunta: sem apresentar todos antes, um controle que volta entre dois batimentos era
-        numerado com a mesa de três e dois ficavam com o padrão do 1. Barato (sem I/O), uma vez por
-        composição de `_handles`; a marca grava ANTES do laço. A ordem é a de `_handles` (primário
-        primeiro), nunca a do `frozenset` (R-24).
-        """
         atual = frozenset(self._handles)
         if atual == self._mesa_apresentada:
             return
@@ -2505,13 +2105,6 @@ class PyDualSenseController(IController):
                 provider(uniq)
 
     def _scaled_led(self, uniq: str, desired: _DesiredOutput) -> _DesiredOutput:
-        """Aplica a escala de brilho por-uniq (R-20 item 2), sob `_io_lock`; devolve SEMPRE um
-        objeto novo ao escalar.
-
-        Só sobre a BASE, nunca sobre a cor resolvida (A-BARRA-NAO-ESCURECE-AO-REAPLICAR-01): o fator
-        é relativo ao brilho do perfil e o override já chega no brilho dele. Mutar o
-        `_desired_default` corromperia o padrão de todo mundo.
-        """
         fator = self._led_scale_by_uniq.get(uniq)
         if fator is None or desired.led is None:
             return desired
@@ -2536,8 +2129,6 @@ class PyDualSenseController(IController):
         )
 
     def _clear_layer_locked(self, layer: str) -> None:
-        """Solta os campos cuja procedência é `layer`, sob `_io_lock` (R-20): cada camada é limpa
-        pelo SEU dono."""
         for uniq, donos in list(self._desired_owner_by_uniq.items()):
             override = self._desired_by_uniq.get(uniq)
             for campo, dono in list(donos.items()):
@@ -2549,12 +2140,6 @@ class PyDualSenseController(IController):
         self._prune_overrides_locked()
 
     def _stamp_owner_locked(self, uniq: str, campos: Any, layer: str) -> None:
-        """Carimba a procedência dos campos escritos, sob `_io_lock` (R-20).
-
-        O perfil carimbado não tira o que o jogo pintou; o GESTO do usuário (`usuaria`) é a ordem
-        mais nova e solta o que o jogo pintou NAQUELES campos até ele pintar de novo (decisão de
-        03/10/2026, revoga PERFIL-MANDA-01).
-        """
         donos = self._desired_owner_by_uniq.setdefault(uniq, {})
         for campo in campos:
             donos[campo] = layer
@@ -2564,7 +2149,6 @@ class PyDualSenseController(IController):
     def _o_gesto_solta_o_que_o_jogo_pintou_locked(
         self, uniq: str, campos: tuple[str, ...]
     ) -> None:
-        """Tira da camada do jogo os campos que o gesto do usuário acabou de escrever."""
         game = self._game_output_by_uniq.get(uniq)
         if game is not None:
             restante = _sem_os_campos(game, frozenset(campos))
@@ -2593,11 +2177,6 @@ class PyDualSenseController(IController):
             self._game_triggers_by_uniq.pop(uniq, None)
 
     def _pode_defender_locked(self) -> bool:
-        """A defesa de exibição (NUMA-03) já pode repintar? Sob `_io_lock`.
-
-        Rate-limit de `DEFEND_DISPLAY_MIN_INTERVAL_S`, em função própria para haver uma conta só do
-        relógio.
-        """
         agora = time.monotonic()
         return (
             self._defend_last_at is None
@@ -2612,7 +2191,6 @@ class PyDualSenseController(IController):
         *,
         deduzir_todos: bool = False,
     ) -> None:
-        """Grava PARA QUAL NÚMERO esta cor foi escolhida. Sob `_io_lock`."""
         carimbos = getattr(self, "_procedencia_da_cor", None)
         if carimbos is None:
             carimbos = self._procedencia_da_cor = {}
@@ -2626,7 +2204,6 @@ class PyDualSenseController(IController):
         carimbos[uniq] = DA_MAO if numero is None else numero
 
     def _prune_overrides_locked(self) -> None:
-        """Poda overrides/carimbos que ficaram vazios. Sob `_io_lock`."""
         self._desired_by_uniq = {
             uniq: override
             for uniq, override in self._desired_by_uniq.items()
@@ -2649,7 +2226,6 @@ class PyDualSenseController(IController):
     def _carimbar_o_brilho_locked(
         self, uniq: str, cor: Any, brilho: float | None
     ) -> None:
-        """Guarda o brilho em que a cor da mão do usuário foi mandada. Sob `_io_lock`."""
         carimbos = getattr(self, "_brilho_da_cor", None)
         if carimbos is None:
             carimbos = self._brilho_da_cor = {}
@@ -2660,7 +2236,6 @@ class PyDualSenseController(IController):
         carimbos[uniq] = ((r, g, b), max(0.0, min(1.0, float(brilho))))
 
     def _record_desired_locked(self, target_key: str | None, fields: dict[str, Any]) -> None:
-        """Grava campos do estado desejado no escopo CERTO. Chamar sob `_io_lock`."""
         if target_key is not None:
             uniq = self._key_to_uniq(target_key)
             if uniq is None:
@@ -2688,15 +2263,6 @@ class PyDualSenseController(IController):
 
     @staticmethod
     def _enumerate_device_keys() -> list[tuple[str, bytes, bool]]:
-        """Retorna `[(key, path, is_edge)]` de TODOS os DualSense plugados, sem duplicar o device
-        (seam de teste).
-
-        `key` é o `serial_number` (== MAC) ou, sem serial em USB, o `path`. O mesmo controle em dois
-        nós é uma key: vence o cabo (vibração por áudio, som, menos atraso), para a escolha nunca
-        ser do sorteio (O-CABO-ASSUME-DO-RADIO-01). A lista vem de `_hidraws_da_sony`, que não
-        espera a trava do aparelho USB (a probe do som de um DualSense no cabo a segura por cerca
-        de 10 s, medido em 20/11/2026).
-        """
         out: list[tuple[str, bytes, bool]] = []
         posicao: dict[str, int] = {}
         for info in _hidraws_da_sony():
@@ -2718,11 +2284,6 @@ class PyDualSenseController(IController):
         return out
 
     def _open_one(self, path: bytes, *, is_edge: bool) -> pydualsense | None:
-        """Abre UM controle pelo fd que o broker abriu, sem tocar na permissão do nó do `/dev`.
-
-        O-FISICO-NUNCA-SE-EXPOE-AO-JOGO-QUE-VESTE-O-COMUM-01: a ACL de usuário por milissegundos
-        era o `IN_ATTRIB` que dava o físico ao `winebus` do jogo aberto (sessão G2, 23/10/2026).
-        Sem fd do broker (CLI, dublê, máquina sem a cura, nó recusado), abre por caminho."""
         fd = _fd_do_broker(self._abridor_do_handle, path.decode("utf-8", "replace"))
         if fd is None:
             return self._abrir_handle_pinado(path, is_edge=is_edge)
@@ -2737,7 +2298,6 @@ class PyDualSenseController(IController):
     def _abrir_handle_pinado(
         self, path: bytes, *, is_edge: bool, dispositivo: _DispositivoPorFd | None = None
     ) -> pydualsense | None:
-        """Abre UM controle (pelo `dispositivo` ou por `path`), com a guarda de timeout do init."""
         ds = _PinnedPyDualSense(path, is_edge=is_edge, dispositivo=dispositivo)
         result: list[Exception | None] = []
         entrega = threading.Lock()
@@ -2786,13 +2346,9 @@ class PyDualSenseController(IController):
         return ds
 
     def ouvir_as_aberturas(self, ouvinte: Callable[[], None] | None) -> None:
-        """Chama `ouvinte`, de qualquer fio, quando a abertura que a volta deixou em voo abre o
-        controle. A que falha e a que o próprio `connect` colhe não chamam: a falha espera o recuo.
-        """
         self._ouvinte_das_aberturas = ouvinte
 
     def falta_abrir_alguem(self) -> bool:
-        """Algum controle no disco não abriu na última volta, ou ainda está abrindo?"""
         return self._falta_abrir
 
     def _abrir_em_fundo(self, abertura: _Abertura, is_edge: bool) -> None:
@@ -2820,12 +2376,6 @@ class PyDualSenseController(IController):
     def _abrir_cada_um_no_seu_fio(
         self, pedidos: list[tuple[str, bytes, bool]], trocar: set[str]
     ) -> list[_Abertura]:
-        """Abre cada controle no próprio fio e devolve quem já terminou.
-
-        Um `init` preso não segura os outros: quem demora segue em voo, e a que termina depois da
-        colheita com o controle aberto toca a volta seguinte. A espera só existe quando há
-        abertura nova, e tem teto.
-        """
         lancadas = False
         for key, path, is_edge in pedidos:
             with self._io_lock:
@@ -2856,7 +2406,6 @@ class PyDualSenseController(IController):
         return colhidas
 
     def _dizer_a_falha_da_abertura(self, key: str, erro: str) -> None:
-        """Uma linha por chave e por erro novo; a repetição só conta, e a contagem sai na troca."""
         anterior, repeticoes = self._falhas_da_abertura.get(key, ("", 0))
         if erro == anterior:
             self._falhas_da_abertura[key] = (erro, repeticoes + 1)
@@ -2865,7 +2414,6 @@ class PyDualSenseController(IController):
         logger.info("backend_open_one_failed", key=key, err=erro, repeticoes=repeticoes)
 
     def _abandonar_as_aberturas_locked(self) -> list[Any]:
-        """Ninguém mais colhe o que está em voo. Devolve os handles prontos, a fechar fora."""
         prontos = [a.handle for a in self._colher_as_prontas_locked() if a.handle is not None]
         for abertura in self._abrindo.values():
             abertura.abandonada = True
@@ -2874,11 +2422,6 @@ class PyDualSenseController(IController):
         return prontos
 
     def _esperar_as_aberturas(self) -> None:
-        """Até a primeira abertura terminar e as vizinhas assentarem, ou até o teto da volta.
-
-        Sem volta ouvindo (a CLI, o boot), ninguém colhe depois: a espera vai até o fim de cada
-        abertura, que o `INIT_TIMEOUT_SEC` limita.
-        """
         com_volta = self._ouvinte_das_aberturas is not None
         teto = (
             TETO_DA_ABERTURA_NA_VOLTA_SEC
@@ -2900,13 +2443,6 @@ class PyDualSenseController(IController):
             faltam[0].pronta.wait(min(falta, JUNTA_AS_ABERTURAS_SEC))
 
     def connect(self) -> None:
-        """Reconcilia os handles abertos com os controles fisicamente plugados; idempotente, é o
-        TICK DE HOTPLUG do `reconnect_loop`.
-
-        Controle novo: abre e re-aplica o PERFIL ATIVO; removido: fecha sem vazar e promove o
-        próximo a primário; presente por OUTRO nó: troca o handle no mesmo lugar
-        (O-CABO-ASSUME-DO-RADIO-01, `_o_no_mudou_locked`).
-        """
         self._falta_abrir = False
         want = self._enumerate_device_keys()
         if not want:
@@ -3048,12 +2584,6 @@ class PyDualSenseController(IController):
         cor: tuple[int, int, int] | None,
         transport: str,
     ) -> bool:
-        """A cor lida no nó diverge da resolvida: o nó, o quadro do rádio e o brilho do cabo
-        esquecem, e o reassert do mesmo tique repinta. Devolve se esqueceu.
-
-        Nó ilegível ou sem cor resolvida não afirma nada. `should_reclaim_on_wake` só classifica o
-        episódio no diário: o wake (o azul do kernel no rádio) ou um escritor de fora.
-        """
         from hefesto_dualsense4unix.core.lightbar_reset import should_reclaim_on_wake
 
         if node is None or cor is None:
@@ -3076,13 +2606,6 @@ class PyDualSenseController(IController):
         return True
 
     def _aplicar_os_pisos_de_escrita_locked(self) -> None:
-        """O espaçamento mínimo entre duas escritas de cada controle, por transporte, sob `_io_lock`
-        a cada `connect`.
-
-        Cabo: `PISO_DE_ESCRITA_DO_CABO_SEC`, igual para um ou quatro. Rádio:
-        `REPORT_THREAD_THROTTLE_SEC x n`, com `n` só os controles do MESMO adaptador, no teto de
-        `REPORT_THREAD_THROTTLE_MAX_SEC`. A-VIBRACAO-DO-JOGO-NAO-ESPERA-O-SONO-DA-VOLTA-01.
-        """
         radio: dict[str, str] = {}
         for key, handle in self._handles.items():
             if self._detect_transport(handle) == "bt":
@@ -3111,7 +2634,6 @@ class PyDualSenseController(IController):
             handle._piso_de_escrita_sec = piso
 
     def _close_handles(self, keep: set[str]) -> None:
-        """Fecha (e remove) os handles cujas chaves não estão em `keep`."""
         saindo: list[tuple[str, Any]] = []
         for key in [k for k in self._handles if k not in keep]:
             handle = self._handles.pop(key)
@@ -3129,16 +2651,10 @@ class PyDualSenseController(IController):
 
 
     def _reservar_o_posto_de_primario(self, key: str) -> None:
-        """Guarda o posto de primário para `key`, que acabou de cair."""
         self._primario_deposto = (key, self._relogio())
         logger.info("primario_deposto_reservado", key=key, transporte=self._transport)
 
     def _posto_reservado_de_volta(self) -> str | None:
-        """A key do primário deposto, se ele VOLTOU dentro da janela. Senão None.
-
-        Aqui a reserva CADUCA (passou de `PRIMARIO_RESERVA_SEC`, é esquecida); a caducidade é `info`
-        para o journal medir o desfecho alternativo. A constante só se decide depois do ensaio.
-        """
         reserva = self._primario_deposto
         if reserva is None:
             return None
@@ -3155,12 +2671,6 @@ class PyDualSenseController(IController):
         return key
 
     def _o_lugar_do_deposto_espera_locked(self, key: str) -> bool:
-        """A reserva do posto passa dos 30 s enquanto a pergunta da vaga diz que espera.
-
-        `D-3009-COM-O-JOGO-O-LUGAR-GUARDADO-ESPERA`: com o jogo na autoridade o posto do P1 espera
-        como o lugar guardado; caducar no relógio próprio punha o P2 no vpad do jogador 1. Quem
-        decide é `set_espera_do_posto`; ele de volta na mesa também conta.
-        """
         pergunta = self._espera_do_posto
         uniq = self._key_to_uniq(key)
         if pergunta is None or uniq is None:
@@ -3172,16 +2682,6 @@ class PyDualSenseController(IController):
             return False
 
     def _recompute_primary(self) -> None:
-        """(Re)elege o primário e re-atrela evdev/transport SÓ quando ele muda. Chamado sob
-        `_io_lock`.
-
-        Primário = o controle da CARTA MENOR na mesa (`_quem_senta_no_posto`), sem carta a 1ª chave
-        de inserção (O-MODO-XBOX-NAO-E-QUEDA-02). Exceção (COOP-QUE-NAO-DESMONTA-01 / E2a): quem era
-        o primário e voltou dentro de `PRIMARIO_RESERVA_SEC` RETOMA o posto, pelo MESMO caminho da
-        promoção (refaz `_detect_transport` e o `retarget`). O AVISO sai daqui, antes do `retarget`
-        (E1). O deposto que segue na mesa sai com o motor parado: o pad do P1 não fala mais com
-        ele, e o zero do jogo iria ao primário novo.
-        """
         prev = self._primary_key
         retomada = self._posto_reservado_de_volta()
         if retomada is not None and not self._o_posto_segue_com_o_de_fora_locked():
@@ -3233,7 +2733,6 @@ class PyDualSenseController(IController):
             _tocar_o_sino_do_mic()
 
     def _refresh_sysfs_leds(self) -> None:
-        """(Re)mapeia cada handle ao seu nó LED do kernel (FEAT-DSX-LIGHTBAR-SYSFS-01)."""
         from hefesto_dualsense4unix.core import sysfs_leds
 
         try:
@@ -3310,9 +2809,6 @@ class PyDualSenseController(IController):
 
     @staticmethod
     def _o_mesmo_no(anterior: Any, novo: Any, dono_anterior: Any, handle: Any) -> Any:
-        """O nó do tique anterior quando o handle e os diretórios são os mesmos: a memória dele
-        (cor e número) atravessa o tique. Handle novo (a reconexão) ganha o nó novo, sem memória.
-        """
         if anterior is None or dono_anterior is not handle:
             return novo
         mesmo = getattr(anterior, "indicator_dir", None) == getattr(
@@ -3321,7 +2817,6 @@ class PyDualSenseController(IController):
         return anterior if mesmo else novo
 
     def record_sysfs_write(self, key: str, rgb: tuple[int, int, int]) -> None:
-        """Registra que NÓS escrevemos `rgb` na classe LED do controle `key`."""
         with self._io_lock:
             self._sysfs_written[key] = (int(rgb[0]), int(rgb[1]), int(rgb[2]))
 
@@ -3331,7 +2826,6 @@ class PyDualSenseController(IController):
         return any(bool(getattr(h, "connected", False)) for h in handles)
 
     def alvos_conectados(self) -> dict[str, str | None]:
-        """Os controles conectados AGORA, um por handle: `{key: uniq|None}`."""
         with self._io_lock:
             items = list(self._handles.items())
         return {
@@ -3341,7 +2835,6 @@ class PyDualSenseController(IController):
         }
 
     def heal_evdev_if_stale(self) -> bool:
-        """Watchdog HID x evdev: se o evdev reader ficou preso num node OBSOLETO"""
         if not self._evdev.is_available():
             return False
         if self._evdev.is_stale():
@@ -3411,15 +2904,6 @@ class PyDualSenseController(IController):
 
 
     def alvo_de_output_ausente(self) -> str | None:
-        """MAC (ou key) do alvo de output APONTADO mas fora da mesa; `None` se o alvo é "Todos" ou
-        está presente.
-
-        Existe porque `get_output_target_index/uniq` mascaram esse estado e o `_handle_rumble_set`
-        precisa recusar com `MOTIVO_ALVO_FORA_DA_MESA` antes de `set_rumble`, no molde da
-        NATIVO-RUMBLE-01 (BROADCAST-PROIBIDO-01, Z3-5; redação provisória, a validar pelo usuário).
-        Led/gatilho/player guardam o valor no override por-uniq e respondem `"registrado"`
-        (MESA-CHEIA-09).
-        """
         with self._io_lock:
             alvo = self._output_target_key
             if alvo is None or alvo in self._handles:
@@ -3434,7 +2918,6 @@ class PyDualSenseController(IController):
         broadcast: bool = False,
         record: dict[str, Any] | None = None,
     ) -> None:
-        """Aplica `op` ao ALVO de output (ou a cada handle aberto, em broadcast)."""
         with self._io_lock:
             target, handles, ausente = _resolver_escopo(
                 self._handles, self._output_target_key, broadcast=broadcast
@@ -3463,7 +2946,6 @@ class PyDualSenseController(IController):
         what: str,
         broadcast: bool = False,
     ) -> None:
-        """`_for_each` cuja `op` recebe a KEY do handle junto (POR-UNIDADE-01)."""
         with self._io_lock:
             _target, handles, ausente = _resolver_escopo(
                 self._handles, self._output_target_key, broadcast=broadcast
@@ -3482,24 +2964,14 @@ class PyDualSenseController(IController):
             _acordar_a_volta_de(handle)
 
     def suprimir_player_leds(self, ativo: bool) -> bool:
-        """Liga/desliga a escrita dos LEDs de JOGADOR. Instrumento de eliminação."""
         self._suprimir_player_leds = bool(ativo)
         logger.info("player_leds_suprimidos", ativo=self._suprimir_player_leds)
         return self._suprimir_player_leds
 
     def _pode_escrever_player_leds(self) -> bool:
-        """False enquanto o instrumento de eliminação estiver ligado."""
         return not getattr(self, "_suprimir_player_leds", False)
 
     def enviar_release_leds(self, *, uniq: str | None = None) -> dict[str, bool]:
-        """Manda o Reset LED state (0x08) SOB DEMANDA. É um INSTRUMENTO (LIGHTBAR-MEDIR-O-0X08-01).
-
-        Escreve pelo handle que o daemon já tem aberto, sem disputar o hidraw. `uniq` restringe a um
-        controle; devolve `{key: enviou?}` (vazio = nenhum handle). Fora do caminho automático
-        desde 04/08 (LIGHTBAR-BT-CULPADO-01: 7/7 travas dentro da janela de ~3,4 s pós-conexão;
-        depois não não trava); a hipótese aberta é que o 0x08 devolve o claim se não vier em cima
-        da conexão. Nenhum caminho automático o chama.
-        """
         from hefesto_dualsense4unix.core.lightbar_reset import send_release_leds
 
         with self._io_lock:
@@ -3522,14 +2994,6 @@ class PyDualSenseController(IController):
         return resultado
 
     def repintar_o_cabo_por_sysfs(self) -> dict[str, bool]:
-        """Repinta a barra dos DualSense do CABO, ignorando o cache
-        (LIGHTBAR-O-CABO-FICOU-DE-FORA-01).
-
-        O irmão `reescrever_lightbar_por_hidraw` só conhece o rádio; o cabo é pintado pela classe
-        LED e ninguém o repintava ao renumerar a mesa. O cache do `SysfsLeds` mede a COR e não o
-        NÚMERO, por isso é invalidado antes. Devolve `{key: repintado?}` (vazio = nenhum no cabo);
-        vale no Modo Nativo (`D-2309-NO-NATIVO-A-LUZ-E-O-NUMERO-SAO-DO-HEFESTO`).
-        """
         with self._io_lock:
             do_cabo = [
                 key for key, handle in self._handles.items()
@@ -3547,25 +3011,18 @@ class PyDualSenseController(IController):
         return dict.fromkeys(do_cabo, True)
 
     def consumir_conexoes_bt_novas(self) -> int:
-        """Quantas conexões novas pelo RÁDIO desde a última leitura, e zera."""
         with self._io_lock:
             n = self._conexoes_bt_novas
             self._conexoes_bt_novas = 0
             return n
 
     def consumir_pinturas_de_lightbar(self) -> int:
-        """Quantas vezes o produto pintou a barra pelo rádio, e zera."""
         with self._io_lock:
             n = self._pinturas_de_lightbar
             self._pinturas_de_lightbar = 0
             return n
 
     def nos_hidraw_por_uniq(self) -> dict[str, str]:
-        """`{uniq: /dev/hidrawN}` dos DualSense abertos AGORA (só leitura), o endereço da sonda de
-        `/proc` (ESCRITOR-CRU-01).
-
-        Handle sem MAC ou com path de libusb fica de fora.
-        """
         with self._io_lock:
             keys = list(self._handles)
         saida: dict[str, str] = {}
@@ -3579,16 +3036,6 @@ class PyDualSenseController(IController):
         return saida
 
     def reescrever_lightbar_por_hidraw(self) -> dict[str, bool]:
-        """Repinta cor E número de jogador em TODOS os DualSense do rádio (GATILHO-DA-COR-01);
-        `{key: escreveu?}`, best-effort por handle.
-
-        Escrita AVULSA com report montado por nós (sem `RELEASE_LEDS`, sem SETUP/BRILHO, vibração
-        nem áudio), então `_suppress_leds` segue True e o keepalive LED-neutro
-        (LIGHTBAR-BT-NEVER-01). Em TODOS, porque a rajada da Steam repinta todo mundo. O Modo Nativo
-        ESCREVE (`D-2309-NO-NATIVO-A-LUZ-E-O-NUMERO-SAO-DO-HEFESTO`, STEAM-NO-FISICO-01).
-        INCONDICIONAL: o `multi_intensity` mostra o valor pedido, não o aceso, então sem cache nem
-        dedup. Cor e número vêm do `_merged_desired_for_key`; sem cor, o azul-default do kernel.
-        """
         with self._io_lock:
             pode_player = self._pode_escrever_player_leds()
             alvos = [
@@ -3621,13 +3068,6 @@ class PyDualSenseController(IController):
         pode_player: bool,
         nome: str,
     ) -> tuple[bool, tuple[int, int, int], tuple[bool, ...] | None]:
-        """Escreve o `0x31` MÍNIMO (cor, número e brilho dele) num handle do rádio.
-
-        Corpo comum ao gatilho do fim da sequência e à vigia do sequestro
-        (`reafirmar_barra_e_numero`); `nome` prefixa os avisos. Não loga o sucesso (quem chama
-        decide a cadência). O quadro inteiro fica em `_quadro_da_luz`, memória do
-        `_repintar_a_luz_de_um`.
-        """
         from hefesto_dualsense4unix.core.lightbar_gatilho import (
             build_bt_lightbar_report,
         )
@@ -3662,11 +3102,6 @@ class PyDualSenseController(IController):
         return ok, cor, players
 
     def reafirmar_barra_e_numero(self, uniqs: Iterable[str]) -> dict[str, bool]:
-        """Reescreve a BARRA e o NÚMERO destes controles, e só isso: o vigia do sequestro, que
-        escreve SEMPRE (`forcar`).
-
-        No rádio não passa o nó: com a Steam no hidraw a classe LED não muda a barra.
-        """
         alvos_uniq = {u for u in (self._key_to_uniq(x) for x in uniqs) if u}
         with self._io_lock:
             pode_player = self._pode_escrever_player_leds()
@@ -3728,16 +3163,6 @@ class PyDualSenseController(IController):
         apesar_do_mudo: bool = False,
         agora: bool = False,
     ) -> tuple[bool, tuple[int, int, int] | None, tuple[bool, ...] | None]:
-        """A cor e o número RESOLVIDOS de UM controle, pela rota que o alcança
-        (A-COR-E-O-NUMERO-DO-PERFIL-CHEGAM-POR-TODA-ROTA-01).
-
-        Dono único da repintura (vigia, `reassert_resolved_outputs`, `set_output_mute(False)`, nó
-        novo). Com o escritor da luz do handle vai para a fila dele e devolve `(True, cor, número)`
-        do pedido; `agora` é de quem usa o que o aparelho aceitou (o vigia). Cabo: o nó (`verify`
-        quando pedido) ou o fluxo do pydualsense, mais o brilho das luzes. Rádio: o nó, se houver, e
-        o `0x31` estreito (brilho no mesmo quadro); quadro igual ao último inteiro não sai de novo,
-        e `forcar` ignora a memória. Modo Nativo: sem `0x31`, salvo `apesar_do_mudo`.
-        """
         agora_ou_depois = partial(
             _repintar_agora, self, key, handle, no, desired,
             pode_player=pode_player, what=what, verify=verify, forcar=forcar,
@@ -3775,9 +3200,6 @@ class PyDualSenseController(IController):
         forcar: bool = False,
         apesar_do_mudo: bool = False,
     ) -> Future[Any]:
-        """A repintura de :meth:`_repintar_a_luz_de_um` pela fila do controle, com o resultado
-        `(ok, cor, número)` num `Future` que se resolve quando a escrita sai (``None``: o
-        escritor fechou). Sem escritor, escreve na hora."""
         escritor = _escritor_da_luz_de(handle)
         if escritor is None:
             return _futuro_pronto(_repintar_agora(
@@ -3811,7 +3233,6 @@ class PyDualSenseController(IController):
         forcar: bool,
         apesar_do_mudo: bool,
     ) -> tuple[bool, tuple[int, int, int] | None, tuple[bool, ...] | None]:
-        """O corpo da repintura, no fio de quem o roda (o escritor ou quem pediu `agora`)."""
         self._repinturas_da_luz += 1
         if forcar and no is not None:
             with contextlib.suppress(Exception):
@@ -3860,7 +3281,6 @@ class PyDualSenseController(IController):
         verify: bool,
         what: str,
     ) -> bool:
-        """Cor e número pela classe LED do kernel; `verify` relê antes de pular."""
         ok = True
         try:
             if cor is not None:
@@ -3888,8 +3308,6 @@ class PyDualSenseController(IController):
         *,
         what: str,
     ) -> bool:
-        """Cor e número no estado do pydualsense: a rota do cabo sem nó gravável; o que o handle já
-        tem não se reescreve."""
         from pydualsense.enums import PlayerID
 
         try:
@@ -3907,7 +3325,6 @@ class PyDualSenseController(IController):
 
 
     def pintar_lightbar_sem_lembrar(self, rgb: tuple[int, int, int]) -> int:
-        """Pinta `rgb` em TODOS os controles SEM tocar no estado desejado."""
         with self._io_lock:
             quantos = len(self._handles)
         if not quantos:
@@ -3924,7 +3341,6 @@ class PyDualSenseController(IController):
         return quantos
 
     def restaurar_lightbar_do_perfil(self) -> int:
-        """Devolve a TODOS os controles a cor que o perfil resolve. AVISO-DE-MODO-01."""
         with self._io_lock:
             itens = [
                 (key, handle, self._sysfs.get(key), self._merged_desired_for_key(key).led)
@@ -3956,7 +3372,6 @@ class PyDualSenseController(IController):
         aceso_s: float = AVISO_ACESO_S,
         apagado_s: float = AVISO_APAGADO_S,
     ) -> int:
-        """Pisca `vezes` rápido na cor do modo novo e DEVOLVE a cor anterior."""
         alcancados = 0
         try:
             for volta in range(max(1, vezes)):
@@ -3984,9 +3399,6 @@ class PyDualSenseController(IController):
         players: tuple[bool, bool, bool, bool, bool] | None = None,
         juntar: bool = True,
     ) -> None:
-        """Aplica um output de LED ao ALVO, preferindo a rota sysfs do kernel. Cada controle recebe
-        o pedido na fila da luz dele e o chamador volta sem esperar a escrita; quem lê o nó logo
-        depois espera a fila (`_EscritorDaLuz.esperar`)."""
         with self._io_lock:
             target, items, ausente = _resolver_escopo(
                 self._handles, self._output_target_key, broadcast=broadcast
@@ -4018,13 +3430,6 @@ class PyDualSenseController(IController):
         _acordar_a_volta_de(handle)
 
     def _reapply_desired(self, key: str, handle: pydualsense) -> None:
-        """Re-aplica o estado desejado DESTE controle num handle recém-aberto (PERFIL-01 / 4P-01).
-
-        Aplica o MERGE POR CAMPO do default com o override por-uniq da `key` certa. Reconexão no
-        meio do jogo (REPLICA-03): a camada game e os blocos crus de gatilho são re-pendurados. O
-        mudo do mic também (MIC-BT-DONO-01), FORA do `_write_partial_output`, onde `None` é "herda"
-        e aqui é "devolvo ao kernel".
-        """
         with self._io_lock:
             node = self._sysfs.get(key)
             desired = self._merged_desired_for_key(key)
@@ -4071,15 +3476,6 @@ class PyDualSenseController(IController):
         what: str,
         brilho_das_luzes: int | None = None,
     ) -> bool:
-        """A SEGUNDA rota da lightbar por rádio, em regime (ROTA-BT-EM-REGIME-01); True se escreveu,
-        False fora do rádio/sem valor/sem `seq`.
-
-        Com a Steam viva o `sysfs` não muda a barra e o `0x31` no hidraw sim; é o
-        `build_bt_lightbar_report` avulso e estreito do GATILHO-DA-COR-01, nunca religar o LED no
-        `report_thread` (LIGHTBAR-BT-KEEPALIVE-01). `_suppress_leds` não muda; cabo não muda. O
-        brilho das luzes de número vai no MESMO quadro
-        (`D-2409-AS-LUZES-DE-NUMERO-TEM-TRES-BRILHOS`), pois cada report no rádio custa duas fatias.
-        """
         if rgb is None and players is None and brilho_das_luzes is None:
             return False
         if self._detect_transport(handle) != "bt":
@@ -4123,7 +3519,6 @@ class PyDualSenseController(IController):
         what: str,
         o_radio_ja_leva: bool = False,
     ) -> bool:
-        """Leva o brilho das luzes de número a UM controle, no cabo e no rádio."""
         if degrau is None or not self._pode_escrever_player_leds():
             return False
         with contextlib.suppress(Exception):
@@ -4168,14 +3563,6 @@ class PyDualSenseController(IController):
         what: str,
         agora: bool = False,
     ) -> bool:
-        """Escreve os campos NÃO-None de `out` em UM handle. Devolve se DEU CERTO.
-
-        Gatilho e LED do mic só mexem no estado do handle e saem aqui. A luz (cor, número, brilho:
-        o sysfs do LED, o `brightness` lido e o report direto do rádio) vai ao escritor do handle,
-        fora do fio de quem chama, e este devolve `True` quando o pedido foi aceito. `agora` é de
-        quem usa o resultado fora do laço asyncio: escoa a fila do controle e escreve no fio de quem
-        chama. Do laço, o resultado vem por :meth:`_write_partial_output_em_futuro`.
-        """
         luz = self._preparar_a_saida(handle, out, what=what)
         if isinstance(luz, bool):
             return luz
@@ -4198,8 +3585,6 @@ class PyDualSenseController(IController):
     def _preparar_a_saida(
         self, handle: pydualsense, out: _DesiredOutput, *, what: str
     ) -> _DesiredOutput | bool:
-        """O gatilho e o LED do mic de `out` no estado do handle; devolve a luz que falta escrever,
-        ou o desfecho (`False` falhou, `True` sem luz a escrever)."""
         try:
             if out.trigger_left is not None:
                 self._apply_trigger(handle, "left", out.trigger_left)
@@ -4223,11 +3608,6 @@ class PyDualSenseController(IController):
     def _write_partial_output_em_futuro(
         self, handle: pydualsense, node: Any, out: _DesiredOutput, *, what: str
     ) -> Future[Any]:
-        """:meth:`_write_partial_output` sem escrever no fio de quem chama: a luz vai à fila do
-        controle (junta ao quadro que espera) e o `Future` recebe se deu certo quando a escrita sai.
-        Sem escritor, escreve na hora.
-        O-PEDIDO-DE-LUZ-DO-UDP-E-DA-EXTENSAO-NAO-ESCREVE-NO-FIO-DO-LACO-01.
-        """
         luz = self._preparar_a_saida(handle, out, what=what)
         if isinstance(luz, bool):
             return _futuro_pronto(luz)
@@ -4256,13 +3636,6 @@ class PyDualSenseController(IController):
     def set_trigger_em_todos(
         self, side: Side, effect: TriggerEffect
     ) -> dict[str, ResultadoDeSaida]:
-        """O «Em todos» da aba Gatilhos: o efeito em CADA controle aberto
-        (O-EM-TODOS-DO-GATILHO-CHEGA-A-CADA-CONTROLE-DA-MESA-01).
-
-        Escreve em todos os handles (ignora o destino da aba Conexões), grava o padrão e nivela os
-        overrides, e solta o que o jogo pintou naquele lado. Devolve `{mac:
-        "escreveu"|"registrado"|"falhou"}`; handle sem MAC escreve e não entra.
-        """
         campo = "trigger_left" if side == "left" else "trigger_right"
         with self._io_lock:
             _alvo, handles, _ausente = _resolver_escopo(
@@ -4292,8 +3665,6 @@ class PyDualSenseController(IController):
 
     @staticmethod
     def _quadro_que_solta_os_gatilhos(desligado: TriggerEffect, *, radio: bool) -> bytearray:
-        """O report que só solta os dois gatilhos: `flag0` `0x04|0x08` e os dois blocos em Off; o
-        resto sai sem autorização, e o firmware conserva a luz, o som e a vibração que tinha."""
         common = bytearray(rep.COMMON_LEN)
         common[0] = rep.VALID_FLAG0_RIGHT_TRIGGER_FFB | rep.VALID_FLAG0_LEFT_TRIGGER_FFB
         bloco = bloco_do_gatilho(int(desligado.mode), desligado.forces)
@@ -4302,15 +3673,6 @@ class PyDualSenseController(IController):
         return rep.build_bt_report(common, seq=0) if radio else rep.build_usb_report(common)
 
     def soltar_os_gatilhos(self) -> dict[str, bool]:
-        """Quem solta o controle solta o gatilho de TODOS
-        (QUEM-SOLTA-O-CONTROLE-SOLTA-O-GATILHO-DE-TODOS-01).
-
-        Em cada handle aberto, sem olhar o destino da aba Conexões: tira o bloco cru do jogo, arma
-        Off nos dois lados e escreve na hora o report só dos gatilhos pelo escritor do próprio
-        handle (o `writeReport` carimba o `seq` e o CRC do rádio). Não grava desejo nem override:
-        soltar não é escolha de ninguém. Sob o mudo do Modo Nativo não escreve: o jogo é o dono.
-        Devolve `{key: o quadro saiu inteiro}`.
-        """
         from hefesto_dualsense4unix.core.trigger_effects import build_from_name
 
         desligado = build_from_name("Off", [])
@@ -4356,8 +3718,6 @@ class PyDualSenseController(IController):
         )
 
     def set_rumble(self, weak: int, strong: int) -> None:
-        """O par, como veio, no alvo de output (ou em todos); o fator da peça já veio pelo funil
-        `core.rumble.forca_do_controle`."""
         def _do(handle: pydualsense, _key: str) -> None:
             handle.setLeftMotor(strong)
             handle.setRightMotor(weak)
@@ -4365,14 +3725,10 @@ class PyDualSenseController(IController):
         self._for_each_com_key(_do, what="set_rumble")
 
     def escala_de(self, uniq: str) -> float | None:
-        """O fator de vibração da peça ``uniq`` (POR-UNIDADE-01), ou ``None``; leitura do mapa de
-        :meth:`set_rumble_scales`."""
         alvo = self._key_to_uniq(uniq)
         return self._rumble_scale_by_uniq.get(alvo) if alvo is not None else None
 
     def bateria_de(self, uniq: str) -> int | None:
-        """A bateria 0-100 do controle ``uniq``, da memória do handle, sem I/O; ``None`` sem handle
-        ou sem report (:meth:`_read_battery_opt`)."""
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return None
@@ -4382,7 +3738,6 @@ class PyDualSenseController(IController):
         return self._read_battery_opt(handle) if handle is not None else None
 
     def set_rumble_scales(self, scales: Mapping[str, float] | None = None) -> None:
-        """SUBSTITUI o mapa de escala de VIBRAÇÃO por-uniq (POR-UNIDADE-01)."""
         novo: dict[str, float] = {}
         for uniq, fator in (scales or {}).items():
             alvo = self._key_to_uniq(uniq)
@@ -4394,14 +3749,6 @@ class PyDualSenseController(IController):
             self._trocar_o_mapa_das_intensidades("_rumble_scale_by_uniq", novo)
 
     def force_rumble_stop(self, uniq: str | None = None) -> None:
-        """Para os motores com um report de stop (HARM-16) — todos, ou UM (`uniq`,
-        BORDA-DE-QUEDA-01).
-
-        Força `_rumble_stop_pending` em cada handle: o `set_rumble(0, 0)` 0→0 não muda o report e
-        não é escrito (dedup, RUMBLE-SEM-DONO-01), mas a saída de modo precisa parar o motor que o
-        JOGO deixou vibrando. `uniq` restringe a um controle (queda de um jogador do co-op não para
-        a mesa), via `_casar_key`; alvo que não casa é NO-OP.
-        """
         with self._io_lock:
             if uniq is not None:
                 key = _casar_key(self._handles, uniq)
@@ -4420,14 +3767,6 @@ class PyDualSenseController(IController):
                 )
 
     def set_mic_led(self, aceso: bool, *, uniq: str | None = None) -> None:
-        """Acende/apaga o LED do microfone no ALVO, ou no controle `uniq` (MIC-DA-MESA-ELEICAO-01).
-
-        Chama `ds.audio.setMicrophoneLED`; toma a posse de `common[8]` (`_escrever_led_do_mic`,
-        AUDIO-OWNER-01): report[9] no cabo, report[11] no rádio. CORRIGIDO em 15/08/2026: a
-        pydualsense 0.7.5 diz outReport[10] no BT, errado por um. Com `uniq` escreve só naquele
-        handle e no override dele (sem ele, o `record` zeraria o `mic_led` de todos). `aceso` = mic
-        VIVO (inversão de 01/09/2026); quem decide é o chamador (`mic_da_mesa.py`).
-        """
         flag = bool(aceso)
         if uniq is not None:
             self._set_mic_led_em(uniq, flag)
@@ -4439,7 +3778,6 @@ class PyDualSenseController(IController):
         )
 
     def _set_mic_led_em(self, uniq: str, aceso: bool) -> bool:
-        """Escreve o LED do mic SÓ no handle de `uniq`, e grava SÓ no override dele."""
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         alvo = norm_mac(uniq)
@@ -4466,7 +3804,6 @@ class PyDualSenseController(IController):
 
 
     def audio_status_for(self, uniq: str | None = None) -> dict[str, bool] | None:
-        """Estado de áudio LIDO do controle, ou None se ainda não foi visto."""
         status = self._audio_status_byte(uniq)
         if status is None:
             return None
@@ -4483,13 +3820,6 @@ class PyDualSenseController(IController):
         }
 
     def speaker_state_for(self, uniq: str | None = None) -> dict[str, Any] | None:
-        """`{"volume": 0-255, "muted": bool}` do alto-falante, ou None (AUDIO-OWNER-01).
-
-        O DualSense não devolve o volume: só se sabe o que NÓS mandamos. Sem `set_speaker_volume`,
-        None e a chave `speaker` nem entra. `muted` = volume efetivo 0. A chave `rota` (SOM-ROTA-01)
-        é opcional pelo mesmo motivo: só existe quando somos donos do `common[7]`; sem isso quem lê
-        diz «não dá para saber».
-        """
         handle = self._handle_for(uniq)
         if handle is None:
             return None
@@ -4517,7 +3847,6 @@ class PyDualSenseController(IController):
         uniq: str | None = None,
         rota: int | None = None,
     ) -> bool:
-        """Assume a posse do volume de alto-falante/fone e o aplica."""
         alvo = self._handle_for(uniq)
         if alvo is None:
             logger.debug("output_offline_noop", op="set_speaker_volume")
@@ -4539,7 +3868,6 @@ class PyDualSenseController(IController):
         rota: int | None,
         op: str,
     ) -> bool:
-        """A escrita de volume num handle JÁ escolhido. A conta mora aqui, só aqui."""
         try:
             pref = getattr(handle, "_speaker_volume_pref", None)
             if volume is not None:
@@ -4570,13 +3898,6 @@ class PyDualSenseController(IController):
         return True
 
     def release_speaker_volume(self, *, uniq: str | None = None) -> bool:
-        """DEVOLVE a posse dos bytes de volume — o irmão do `mic release` (SOM-02, E3). True se o
-        handle de `uniq` recebeu; idempotente.
-
-        Os quatro bytes `common[4..7]` voltam a «sem dono» e os bits do flag0 saem zerados; NÃO há
-        restauração de valor (o firmware conserva o último). A PREFERÊNCIA (`_speaker_volume_pref`)
-        morre junto, ou um `muted=False` retomaria a posse sem pedido.
-        """
         alvo = self._handle_for(uniq)
         if alvo is None:
             logger.debug("output_offline_noop", op="release_speaker_volume")
@@ -4594,19 +3915,6 @@ class PyDualSenseController(IController):
         return ok
 
     def assumir_volume_padrao_na_adocao(self, key: str, handle: Any) -> bool:
-        """Toma a posse do volume e o põe em 100% assim que o controle é ADOTADO (SOM-SEMPRE-01);
-        best-effort, False deixa tudo como estava.
-
-        Na adoção porque a posse morre com o handle e é o ponto universal (1º ou 7º, cabo ou rádio,
-        boot ou hotplug). Sem a posse o alto-falante nascia mudo. A rota nasce em
-        `ROTA_PADRAO_DO_SOM` (SOM-ROTA-02: não escrever a rota É escolher o fone), preservando os
-        bits do mic por `OUTPUT_PATH_SEL_MASK`. Fone e alto-falante vão ao mesmo valor. Fica de fora
-        o ganho do MICROFONE (`D-0909-O-VOLUME-DO-MIC-LIGA-O-BYTE-DO-APARELHO`: quem o liga é
-        `set_microphone_volume`). O preço, irreversível até `speaker release` ou desconectar, está
-        aceito. Modo Nativo: só memória; o `report_thread` não escreve com `_output_muted`
-        (FEAT-NATIVE-OUTPUT-MUTE-01). O gancho de perfil cobre o replug por peça (SOM-ROTA-03,
-        `reapply_speaker_on_connect`).
-        """
         escreveu = self._escrever_volume_no_handle(
             handle,
             volume=VOLUME_PADRAO_DO_SOM,
@@ -4626,7 +3934,6 @@ class PyDualSenseController(IController):
     def set_microphone_mute(
         self, muted: bool | None, *, uniq: str | None = None
     ) -> bool:
-        """Assume (ou devolve) a posse do mudo de microfone do FIRMWARE."""
         alvo = self._handle_for(uniq)
         handles = [alvo] if alvo is not None else []
         if not handles:
@@ -4649,7 +3956,6 @@ class PyDualSenseController(IController):
     def _registrar_posse_do_mudo(
         self, uniq: str | None, muted: bool | None
     ) -> str | None:
-        """Grava (ou solta) a posse do mudo no mapa por-uniq. MIC-BT-DONO-01."""
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         alvo = (norm_mac(uniq) if uniq else self.primary_uniq) or None
@@ -4666,15 +3972,6 @@ class PyDualSenseController(IController):
     def set_microphone_volume(
         self, percentual: int, *, uniq: str | None = None
     ) -> bool:
-        """Assume a posse do `common[6]` — o GANHO DE CAPTURA do aparelho (MIC-VOLUME-02); True se o
-        handle de `uniq` recebeu.
-
-        `D-0909-O-VOLUME-DO-MIC-LIGA-O-BYTE-DO-APARELHO`: o ensaio provou que o byte age (cabo,
-        09/09/2026), e ele é o SEGUNDO degrau (o primeiro é o ganho da FONTE no PipeWire). Não
-        medido: onde fica mudo/satura (ver :func:`byte_do_volume_do_microfone`) e o rádio (sem
-        microfone publicado, MIC-OS-QUATRO-01). Irreversível até `release_microphone_volume` ou
-        desconectar; o applier de perfil restaura. `percentual` é 0-100.
-        """
         alvo = self._handle_for(uniq)
         if alvo is None:
             logger.debug("output_offline_noop", op="set_microphone_volume")
@@ -4701,8 +3998,6 @@ class PyDualSenseController(IController):
         return True
 
     def release_microphone_volume(self, *, uniq: str | None = None) -> bool:
-        """Devolve ao firmware a posse do `common[6]`, e SÓ dele (MIC-VOLUME-02); devolve o
-        CONTROLE, nunca o número."""
         alvo = self._handle_for(uniq)
         if alvo is None:
             logger.debug("output_offline_noop", op="release_microphone_volume")
@@ -4724,14 +4019,6 @@ class PyDualSenseController(IController):
     def set_microphone_led(
         self, aceso: bool | int | None, *, uniq: str | None = None
     ) -> bool:
-        """Assume (`True`/`False`) ou DEVOLVE (`None`) a posse do `common[8]`
-        (MIC-DA-MESA-ELEICAO-01).
-
-        A porta de emergência da devolução por-byte. Não é o `RELEASE_LEDS` (só rádio): cai só o bit
-        `0x01` do flag1, nos dois transportes. A devolução REPINTA ANTES DE SOLTAR (LUZ-DO-MIC-01
-        §2, `_repintar_antes_de_soltar`), senão a luz fica presa no último valor. Vale para
-        `mic.led.set {aceso: null}`, `mic led-release` e o desligamento do daemon.
-        """
         alvo = self._handle_for(uniq)
         if alvo is None:
             logger.debug("output_offline_noop", op="set_microphone_led")
@@ -4754,7 +4041,6 @@ class PyDualSenseController(IController):
         return True
 
     def _repintar_antes_de_soltar(self, handle: Any, uniq: str | None) -> int | None:
-        """Escreve o mudo REAL no `common[8]` e ENTREGA o report, antes de soltar."""
         if getattr(handle, "_mic_led_desejado", None) is None:
             logger.debug("microphone_led_repintura_no_op_sem_posse", uniq=uniq)
             return None
@@ -4790,14 +4076,6 @@ class PyDualSenseController(IController):
         return valor
 
     def microphone_mute_for(self, uniq: str | None = None) -> bool | None:
-        """Valor de mudo que o HEFESTO afirma no firmware, ou None (MIC-USB-01).
-
-        `True`/`False` = mandamos mudo/não-mudo em todo report; `None` = não somos donos (o
-        `hid-playstation` manda). `False` é ORDEM, não «não mexer» (AUDIO-OWNER-01). O estado lido é
-        o `mic_mudo` do `audio_status_for`; este diz quem MANDA. A fonte é o MAPA por-uniq
-        (MIC-BT-DONO-01), pois o atributo do handle novo é `None` até o `_reapply_desired`. Sem
-        handle, None.
-        """
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         with self._io_lock:
@@ -4816,7 +4094,6 @@ class PyDualSenseController(IController):
         return bool(valor) if isinstance(valor, bool) else None
 
     def _audio_status_byte(self, uniq: str | None) -> int | None:
-        """Byte cru de estado de áudio do handle escolhido (ou None)."""
         handle = self._handle_for(uniq)
         if handle is None:
             return None
@@ -4824,13 +4101,6 @@ class PyDualSenseController(IController):
         return valor if isinstance(valor, int) else None
 
     def _handle_for(self, uniq: str | None) -> Any:
-        """Handle do controle `uniq`; sem endereço, o ALVO DE SAÍDA — e só então o primário.
-
-        Os nove atos de áudio por controle caíam no primário enquanto
-        `led.set`/`rumble.set`/`trigger.*` obedeciam ao seletor; a ordem é a de
-        `ipc_handlers._uniq_do_primario`. As leituras do `state_full` passam `uniq` explícito. O
-        `_output_target_key` é lido DENTRO do `_io_lock` já aberto (não reentrante).
-        """
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         alvo = norm_mac(uniq) if uniq else None
@@ -4847,12 +4117,6 @@ class PyDualSenseController(IController):
         return None
 
     def set_player_leds(self, bits: tuple[bool, bool, bool, bool, bool]) -> None:
-        """Aplica bitmask de 5 LEDs de player em TODOS os controles.
-
-        `DSLight.playerNumber` é `PlayerID` (`IntFlag`) e aceita qualquer inteiro; bit0 = LED 1
-        (esquerdo) … bit4 = LED 5 (direito), bit2 o central do Player 1 canônico. Referência:
-        outReport[44] USB / [45] BT em `pydualsense/pydualsense.py:572/636`.
-        """
         from pydualsense.enums import PlayerID
 
         if not self._pode_escrever_player_leds():
@@ -4870,7 +4134,6 @@ class PyDualSenseController(IController):
 
 
     def apply_output_defaults(self, spec: OutputSpec) -> ResultadoDeSaida:
-        """Aplica `spec` como PADRÃO do perfil em TODOS os controles."""
         fields = _spec_fields(spec)
         if not fields:
             return "nada_a_fazer"
@@ -4938,10 +4201,6 @@ class PyDualSenseController(IController):
         procedencia_da_cor: object = None,
         brilho_da_cor: float | None = None,
     ) -> ResultadoDeSaida:
-        """Aplica `spec` SÓ no controle de MAC `uniq` e registra o override dele.
-
-        Espera a escrita: fora do laço asyncio. Do laço, :meth:`apply_output_for_em_futuro`.
-        """
         resultado: ResultadoDeSaida = self.apply_output_for_em_futuro(
             uniq, spec, procedencia_da_cor=procedencia_da_cor, brilho_da_cor=brilho_da_cor
         ).result()
@@ -4955,9 +4214,6 @@ class PyDualSenseController(IController):
         procedencia_da_cor: object = None,
         brilho_da_cor: float | None = None,
     ) -> Future[Any]:
-        """:meth:`apply_output_for` sem esperar a escrita: o override se registra aqui, a luz vai
-        à fila do controle e o `Future` recebe a palavra (`ResultadoDeSaida`) quando a escrita sai.
-        O-PEDIDO-DE-LUZ-DO-UDP-E-DA-EXTENSAO-NAO-ESCREVE-NO-FIO-DO-LACO-01."""
         fields = _spec_fields(spec)
         if not fields:
             return _futuro_pronto("nada_a_fazer")
@@ -5018,22 +4274,16 @@ class PyDualSenseController(IController):
         return camadas
 
     def _largar_a_camada_da_extensao_locked(self, uniq: str | None) -> None:
-        """O controle que saiu de verdade leva o que a extensão tomou; a troca de transporte, que
-        não é saída, mantém. Sob `_io_lock`."""
         if uniq is not None and not self._troca_valida_locked(uniq):
             self._camadas_da_extensao().pop(uniq, None)
 
     def apply_extension_output_for(self, uniq: str, spec: OutputSpec) -> ResultadoDeSaida:
-        """Aplica `spec` SÓ em `uniq`, na camada da extensão: acima do perfil e da escolha de quem
-        usa, abaixo do jogo. Só sai por `release_extension_output_for` ou pela saída do
-        controle. Espera a escrita: do laço, :meth:`apply_extension_output_for_em_futuro`."""
         resultado: ResultadoDeSaida = self.apply_extension_output_for_em_futuro(
             uniq, spec
         ).result()
         return resultado
 
     def apply_extension_output_for_em_futuro(self, uniq: str, spec: OutputSpec) -> Future[Any]:
-        """:meth:`apply_extension_output_for` sem esperar a escrita; a palavra vem no `Future`."""
         fields = _spec_fields(spec)
         if not fields:
             return _futuro_pronto("nada_a_fazer")
@@ -5076,10 +4326,6 @@ class PyDualSenseController(IController):
     def release_extension_output_for(
         self, uniq: str, campos: Iterable[str]
     ) -> ResultadoDeSaida:
-        """Solta da camada da extensão os `campos` de `uniq` e devolve ao controle o valor
-        resolvido sem a camada (o perfil, ou a escolha da aba). Campo que a extensão não tem não
-        escreve nada: soltar duas vezes devolve uma. Espera a escrita: do laço,
-        :meth:`release_extension_output_for_em_futuro`."""
         resultado: ResultadoDeSaida = self.release_extension_output_for_em_futuro(
             uniq, campos
         ).result()
@@ -5088,8 +4334,6 @@ class PyDualSenseController(IController):
     def release_extension_output_for_em_futuro(
         self, uniq: str, campos: Iterable[str]
     ) -> Future[Any]:
-        """:meth:`release_extension_output_for` sem esperar a escrita; a palavra vem no
-        `Future`."""
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return _futuro_pronto("sem_alvo")
@@ -5140,7 +4384,6 @@ class PyDualSenseController(IController):
         *,
         procedencias: Mapping[str, object] | None = None,
     ) -> None:
-        """SUBSTITUI o mapa de overrides por-uniq inteiro (gesto da usuária)."""
         novo: dict[str, _DesiredOutput] = {}
         donos: dict[str, dict[str, str]] = {}
         carimbos: dict[str, object] = {}
@@ -5167,7 +4410,6 @@ class PyDualSenseController(IController):
         *,
         procedencias: Mapping[str, object] | None = None,
     ) -> None:
-        """Republica a camada do PERFIL e escreve nos conectados (R-20)."""
         novo: dict[str, dict[str, Any]] = {}
         for uniq, spec in (overrides or {}).items():
             alvo = self._key_to_uniq(uniq)
@@ -5215,7 +4457,6 @@ class PyDualSenseController(IController):
             )
 
     def clear_user_output_overrides(self) -> None:
-        """Solta a camada da USUÁRIA no mapa por-uniq (R-20)."""
         with self._io_lock:
             self._clear_layer_locked(_LAYER_USER)
 
@@ -5226,15 +4467,6 @@ class PyDualSenseController(IController):
         brilho_do_perfil: float | None = None,
         cor_do_perfil: Sequence[int] | None = None,
     ) -> None:
-        """SUBSTITUI o mapa de escala de brilho por-uniq (R-20 item 2), camada do PERFIL.
-
-        Aplicada sobre a BASE do merge (global e automática), nunca sobre o override, que já traz o
-        brilho dele (`_scaled_led`). Fator ≤ 0 apaga a barra; ausência = sem opinião; sem escrita de
-        hardware (o `reassert_resolved_outputs` converge). `brilho_do_perfil` é o brilho a que os
-        fatores são RELATIVOS (`None` guarda o anterior; A-BARRA-NAO-ESCURECE-AO-REAPLICAR-01).
-        `cor_do_perfil` é a cor GLOBAL antes do brilho (`None` se não há) e vai sempre com ele; o
-        fator entra numa conta só também no global (`led_control.reescalar`).
-        """
         novo: dict[str, float] = {}
         for uniq, fator in (scales or {}).items():
             alvo = self._key_to_uniq(uniq)
@@ -5249,7 +4481,6 @@ class PyDualSenseController(IController):
                 self._cor_do_perfil = _rgb_do_perfil(cor_do_perfil)
 
     def _brilho_da_peca_locked(self, uniq: str) -> float | None:
-        """O brilho em que `uniq` acende: o do perfil vezes o fator dele. Sob `_io_lock`."""
         base = self._brilho_do_perfil
         if base is None:
             return None
@@ -5257,7 +4488,6 @@ class PyDualSenseController(IController):
         return round(max(0.0, min(1.0, base * fator)), 9)
 
     def brilho_da_barra_para(self, uniq: str) -> float | None:
-        """O brilho em que a barra de `uniq` acende AGORA (leitura pura)."""
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return None
@@ -5274,7 +4504,6 @@ class PyDualSenseController(IController):
             return self._brilho_da_peca_locked(alvo)
 
     def brilho_das_luzes_para(self, uniq: str) -> int | None:
-        """O degrau das luzes de número de `uniq`, RESOLVIDO (leitura pura)."""
         if self._key_to_uniq(uniq) is None:
             return None
         with self._io_lock:
@@ -5283,7 +4512,6 @@ class PyDualSenseController(IController):
     def set_coop_outputs(
         self, outputs: Mapping[str, OutputSpec] | None = None, *, escrever: bool = True
     ) -> None:
-        """SUBSTITUI a camada do CO-OP e converge os controles afetados (R-13)."""
         novo: dict[str, _DesiredOutput] = {}
         for uniq, spec in (outputs or {}).items():
             alvo = self._key_to_uniq(uniq)
@@ -5332,12 +4560,6 @@ class PyDualSenseController(IController):
             )
 
     def set_rumble_for(self, uniq: str, weak: int, strong: int) -> bool:
-        """Rumble mirado no controle de MAC `uniq`, SEM tocar no seletor global (PERFIL-01).
-
-        Substitui o flip do `_output_target_key`, que corria com o executor multi-thread.
-        Transitório (nunca entra no desejado); False se o MAC não casa (o chamador decide o fallback
-        broadcast).
-        """
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return False
@@ -5355,12 +4577,6 @@ class PyDualSenseController(IController):
 
 
     def set_haptica_de_audio_for(self, uniq: str, ativa: bool) -> bool:
-        """A háptica por áudio tocando (ou não) no controle de MAC `uniq`
-        (A-VIBRACAO-NAO-DESLIGA-A-HAPTICA-01).
-
-        Vale nos dois transportes; guarda no mapa por MAC, e o handle novo recebe em
-        :meth:`_reapply_desired`. False se o MAC não casa.
-        """
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return False
@@ -5386,7 +4602,6 @@ class PyDualSenseController(IController):
         return True
 
     def set_game_trigger_for(self, uniq: str, side: Side, block: bytes) -> bool:
-        """Aplica no físico `uniq` o trigger effect CRU que o jogo mandou ao vpad."""
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return False
@@ -5433,7 +4648,6 @@ class PyDualSenseController(IController):
         led: tuple[int, int, int] | None = None,
         player_leds: tuple[bool, bool, bool, bool, bool] | None = None,
     ) -> bool:
-        """Aplica no físico `uniq` a lightbar que o jogo pintou no vpad."""
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return False
@@ -5508,11 +4722,6 @@ class PyDualSenseController(IController):
         return True
 
     def replay_retained_game_outputs(self) -> None:
-        """Abertura do gate (NUMA-02): em cada alvo chega o retido do jogo que segura o pad dele.
-
-        Quem segura cada pad é a resposta da varredura do tique (`set_jogos_nos_pads`): a abertura
-        não varre. O retido de qualquer outro processo (o cliente da Steam, a mesa) é DESCARTADO.
-        """
         with self._io_lock:
             jogos = dict(self._jogo_por_alvo)
             self._juntar_os_sem_autor_locked(jogos)
@@ -5562,7 +4771,6 @@ class PyDualSenseController(IController):
             )
 
     def _autoridade_de_exibicao(self) -> str:
-        """A autoridade de exibição como o journal a escreve — não decide nada."""
         provider = self._game_authority_provider
         if provider is None:
             return "sem_provider"
@@ -5572,7 +4780,6 @@ class PyDualSenseController(IController):
             return "provider_falhou"
 
     def _luz_para_o_journal(self, campos: dict[str, Any]) -> dict[str, Any]:
-        """`cor`, `players` e `autoridade` de uma réplica de exibição, para o log."""
         return {
             "cor": campos.get("led"),
             "players": campos.get("player_leds"),
@@ -5580,13 +4787,6 @@ class PyDualSenseController(IController):
         }
 
     def end_game_sessions_on_exit(self) -> list[str]:
-        """O jogo saiu (a autoridade voltou ao Hefesto): encerra a saída dele em todo controle.
-
-        D-0410-PERFIL-ATE-O-JOGO-PROVAR: a saída do jogo zera a camada dele (barra, número e
-        gatilhos) e a prova da luz e do gatilho, em todo controle, de P1 a P4. A sessão do pad
-        virtual não serve de fim: o cliente da Steam a mantém aberta depois do jogo. Devolve os
-        controles encerrados.
-        """
         with self._io_lock:
             alvos = sorted(
                 set(self._game_output_by_uniq)
@@ -5604,7 +4804,6 @@ class PyDualSenseController(IController):
         return alvos
 
     def end_game_session_for(self, uniq: str) -> bool:
-        """Fim da sessão de jogo do controle `uniq`: devolve perfil/paleta/co-op."""
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return False
@@ -5667,7 +4866,6 @@ class PyDualSenseController(IController):
         *,
         what: str,
     ) -> None:
-        """Tira o bloco do jogo dos `lados` do handle e devolve o efeito do perfil (ou Off)."""
         campos: dict[str, tuple[Side, str, str]] = {
             "left": ("left", "trigger_left", "_raw_trigger_left"),
             "right": ("right", "trigger_right", "_raw_trigger_right"),
@@ -5686,12 +4884,6 @@ class PyDualSenseController(IController):
                 logger.warning("output_handle_failed", op=what, key=key, err=str(exc))
 
     def soltar_o_gatilho_do_jogo_for(self, uniq: str, side: Side, bloco: bytes) -> bool:
-        """Solta o lado `side` da camada do jogo de `uniq` se ele ainda é o `bloco` dado; devolve se
-        soltou.
-
-        Volta de quem pintou só o gatilho (servidor DSX): a luz e o outro lado ficam. Se outro dono
-        repintou o lado, nada sai.
-        """
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return False
@@ -5715,10 +4907,6 @@ class PyDualSenseController(IController):
         return True
 
     def uniqs_do_destino(self) -> list[str]:
-        """Os MACs que uma escrita sem endereço alcança agora: o do destino da aba Conexões
-        (presente ou guardado) ou, em «Todos», o de cada controle aberto; handle sem MAC estável não
-        entra.
-        """
         with self._io_lock:
             _alvo, handles, ausente = _resolver_escopo(
                 self._handles, self._output_target_key, broadcast=False
@@ -5735,7 +4923,6 @@ class PyDualSenseController(IController):
 
     @staticmethod
     def _reset_trigger(handle: pydualsense, side: Side) -> None:
-        """Volta um gatilho a Off (sem efeito) — o estado de fábrica do firmware."""
         from pydualsense.enums import TriggerModes
 
         trigger = handle.triggerL if side == "left" else handle.triggerR
@@ -5747,23 +4934,10 @@ class PyDualSenseController(IController):
     def resolved_player_leds_for(
         self, uniq: str, *, incluir_coop: bool = False
     ) -> tuple[bool, bool, bool, bool, bool] | None:
-        """Padrão de player-LED RESOLVIDO do controle `uniq` (leitura pura).
-
-        `incluir_coop` soma a camada do co-op: é o que o controle MOSTRA, e o que o medidor do
-        gesto devolve quando fecha.
-        """
         with self._io_lock:
             return self._merged_desired_for_key(uniq, incluir_coop=incluir_coop).player_leds
 
     def resolved_led_for(self, uniq: str) -> tuple[int, int, int] | None:
-        """Cor de lightbar RESOLVIDA do controle `uniq` (leitura pura; None = ninguém setou cor
-        ainda).
-
-        STATUS-01/COR-05: o MERGE POR CAMPO pelo mesmo resolvedor dos reasserts; fonte do
-        `lightbar_source == "desired"` quando o nó sysfs não é gravável. O valor é PÓS-escala de
-        brilho (D8: a cor pré-brilho exigiria refatorar o desejado; o contraste do traço se ajusta
-        na borda da GUI).
-        """
         with self._io_lock:
             return self._merged_desired_for_key(uniq).led
 
@@ -5779,16 +4953,6 @@ class PyDualSenseController(IController):
         return _desfazer
 
     def bordas_do_mic(self) -> dict[str, tuple[int, bool, float | None, bool]]:
-        """Contador de APERTOS do botão do microfone, por `uniq`: `{uniq: (seq, mudo, quando,
-        em_voo)}`.
-
-        `seq` sobe quando o DEDO desce (O-BOTAO-DO-MIC-SO-OBEDECE-A-MAO-01); `mudo` é o que o último
-        aperto PEDE; `quando` é o `time.monotonic()`; `em_voo` avisa que uma escrita nossa ainda não
-        confirmou no bit (O-ECO-DO-ATO-SEM-OBJETO-01). Único lugar que vê todo report de todo
-        controle COM identidade (`BUTTON_DOWN` não carrega `uniq` e `read_state()` só vê o
-        primário); sem `uniq` resolvível fica de fora. O mapa da posse solta junto, por
-        `_levar_ao_mapa_a_posse_que_a_mao_soltou`.
-        """
         with self._io_lock:
             items = list(self._handles.items())
         out: dict[str, tuple[int, bool, float | None, bool]] = {}
@@ -5809,13 +4973,6 @@ class PyDualSenseController(IController):
         return out
 
     def _levar_ao_mapa_a_posse_que_a_mao_soltou(self, key: str, handle: Any) -> None:
-        """Leva ao mapa por-uniq a posse do mudo que o aperto soltou no handle
-        (O-BOTAO-DO-MIC-SO-OBEDECE-A-MAO-01).
-
-        Consome a marca `_mic_posse_solta_pela_mao` e é chamada de todo lugar que lê o mapa ou perde
-        o handle (bordas, quem manda, saída do handle): o laço das bordas sozinho não bastava, o
-        handle que sai leva a marca. Só solta se ninguém retomou a posse depois do aperto.
-        """
         if not getattr(handle, "_mic_posse_solta_pela_mao", False):
             return
         handle._mic_posse_solta_pela_mao = False
@@ -5829,14 +4986,6 @@ class PyDualSenseController(IController):
 
 
     def describe_controllers(self) -> list[dict[str, object]]:
-        """Descreve cada controle conectado (IPC `controller.list`): `{index, connected, transport,
-        is_primary, uniq, battery_pct, battery_state, firmware, edge}`.
-
-        `index` é a POSIÇÃO em `list(self._handles)` (0 = primário), o número do seletor
-        (FEAT-DSX-CONTROLLER-SELECTOR-01); `uniq` é o MAC normalizado e `battery_pct` a bateria por
-        controle (None sem dado; FEAT-STATE-PER-CONTROLLER-01). Sem nenhum conectado, devolve uma
-        entrada offline (contrato "ao menos um item").
-        """
         with self._io_lock:
             items = list(self._handles.items())
             primary = self._primary_key
@@ -5859,12 +5008,6 @@ class PyDualSenseController(IController):
 
     @staticmethod
     def _key_to_uniq(key: str) -> str | None:
-        """MAC normalizado da key de um handle, ou None quando a key é um path
-        (FEAT-STATE-PER-CONTROLLER-01).
-
-        Guarda de 12 dígitos hex: o path "/dev/hidrawN" viraria um pseudo-MAC ("deda4") no card da
-        GUI.
-        """
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         normalized = norm_mac(key)
@@ -5873,12 +5016,6 @@ class PyDualSenseController(IController):
         return normalized
 
     def _carga(self, handle: pydualsense, connected: bool) -> dict[str, object]:
-        """As DUAS metades da bateria de um handle, num par que não se separa (BATERIA-PARADA-01
-        B1).
-
-        `battery_pct` e `battery_state` vêm do MESMO byte (`states[53]`: nibble baixo = nível, alto
-        = carga). Desconectado devolve os dois `None`.
-        """
         if not connected:
             return {"battery_pct": None, "battery_state": None}
         return {
@@ -5887,10 +5024,6 @@ class PyDualSenseController(IController):
         }
 
     def reassert_resolved_outputs(self, *, verify: bool = False) -> None:
-        """Re-aplica o desired RESOLVIDO de cada controle, pela rota que o alcança; percorre os
-        HANDLES, não os nós (sem a regra do udev nenhum nó é gravável). O que cada um recebe é do
-        `_repintar_a_luz_de_um`.
-        """
         with self._io_lock:
             check = verify and not self._game_wins()
             posse = set(self._sysfs_written) if check else set()
@@ -5913,7 +5046,6 @@ class PyDualSenseController(IController):
                 )
 
     def defend_display(self) -> None:
-        """Defesa de exibição: invalida os caches sysfs + reassert verificado."""
         with self._io_lock:
             self._defend_last_at = time.monotonic()
             nodes = list(self._sysfs.values())
@@ -5928,7 +5060,6 @@ class PyDualSenseController(IController):
         self.reassert_resolved_outputs(verify=True)
 
     def set_output_mute(self, muted: bool) -> None:
-        """Muta/desmuta TODA escrita de output HID (FEAT-NATIVE-OUTPUT-MUTE-01)."""
         with self._io_lock:
             self._output_mute = bool(muted)
             for handle in self._handles.values():
@@ -5960,7 +5091,6 @@ class PyDualSenseController(IController):
         logger.info("backend_output_mute", muted=bool(muted))
 
     def set_output_target(self, index: int | None) -> int | None:
-        """Define o ALVO das ações de output (FEAT-DSX-CONTROLLER-SELECTOR-01)."""
         with self._io_lock:
             if index is None:
                 self._output_target_key = None
@@ -5973,7 +5103,6 @@ class PyDualSenseController(IController):
             return index
 
     def get_output_target_index(self) -> int | None:
-        """Posição atual do alvo de output, ou None (FEAT-DSX-CONTROLLER-SELECTOR-01)."""
         with self._io_lock:
             key = self._output_target_key
             if key is None or key not in self._handles:
@@ -5981,7 +5110,6 @@ class PyDualSenseController(IController):
             return list(self._handles).index(key)
 
     def get_output_target_uniq(self) -> str | None:
-        """MAC do alvo de output de AGORA, ou None quando o alvo é "todos"."""
         with self._io_lock:
             key = self._output_target_key
             if key is None or key not in self._handles:
@@ -6013,13 +5141,6 @@ class PyDualSenseController(IController):
 
     @staticmethod
     def _read_battery_opt(ds: pydualsense) -> int | None:
-        """Bateria 0-100 de UM handle, ou None se indisponível (BATERIA-QUE-PULA-01, 16/09/2026).
-
-        Só getattrs no `DSBattery` (sem HID I/O; seguro fora do `_io_lock`). `Level` nasce 0, então
-        0 é «ninguém reportou»: devolve None, nunca «0%» na reconexão (um DualSense real reporta ao
-        menos 5). `_read_battery_raw` segue convertendo None em 0 (contrato legado de
-        `core/controller.py`); quem quer saber se HÁ dado pergunta aqui.
-        """
         battery = getattr(ds, "battery", None)
         level = getattr(battery, "Level", None) if battery is not None else None
         if level is None:
@@ -6034,7 +5155,6 @@ class PyDualSenseController(IController):
 
     @staticmethod
     def _read_battery_state_opt(ds: pydualsense) -> str | None:
-        """Estado de carga de UM handle (:data:`ESTADO_DE_CARGA`), ou None."""
         battery = getattr(ds, "battery", None)
         if battery is None:
             return None
@@ -6069,7 +5189,6 @@ class PyDualSenseController(IController):
     _espera_do_posto: Callable[[str], bool] | None = None
 
     def set_espera_do_posto(self, pergunta: Callable[[str], bool] | None) -> None:
-        """Pendura quem decide se o posto do primário que caiu ESPERA por ele."""
         with self._io_lock:
             self._espera_do_posto = pergunta
 
@@ -6079,12 +5198,10 @@ class PyDualSenseController(IController):
     _mesa_da_carta: frozenset[str] = frozenset()
 
     def set_o_posto_fica_no_jogo(self, pergunta: Callable[[], bool] | None) -> None:
-        """Pendura quem decide se o posto ocupado fica com quem joga nele, mesmo com carta menor."""
         with self._io_lock:
             self._posto_fica_no_jogo = pergunta
 
     def _quem_voltou_com_o_jogo_locked(self, chaves: list[str]) -> frozenset[str]:
-        """Quem entrou na mesa com o jogo segurando o boneco 1: a carta dele não leva o posto."""
         mesa = frozenset(chaves)
         if self._o_posto_fica_no_jogo_locked():
             chegaram = mesa - self._mesa_da_carta
@@ -6095,7 +5212,6 @@ class PyDualSenseController(IController):
         return self._voltou_com_o_jogo
 
     def _o_posto_fica_no_jogo_locked(self) -> bool:
-        """O jogo segura o boneco 1 com quem está no posto (D-2409, D-3009)."""
         pergunta = self._posto_fica_no_jogo
         if pergunta is None:
             return False
@@ -6109,17 +5225,10 @@ class PyDualSenseController(IController):
     _posto_com_o_de_fora: bool = False
 
     def set_o_p1_com_o_de_fora(self, pergunta: Callable[[], bool] | None) -> None:
-        """Pendura quem decide se o controle de fora segue no boneco 1 quando um DualSense chega."""
         with self._io_lock:
             self._p1_com_o_de_fora = pergunta
 
     def _o_posto_segue_com_o_de_fora_locked(self) -> bool:
-        """Com o jogo segurando o boneco 1 com um controle de fora, quem chega não senta no posto.
-
-        O assento é do jogador, não do tipo de controle (D-3009-COM-O-JOGO-O-LUGAR-GUARDADO-ESPERA):
-        o posto fica sem primário, o DualSense que chega (o deposto na reserva também) senta no
-        primeiro lugar livre do co-op, e o ``read_state`` diz o posto ocupado, como na vaga.
-        """
         pergunta = self._p1_com_o_de_fora
         segue = False
         if pergunta is not None and self._handles:
@@ -6133,27 +5242,10 @@ class PyDualSenseController(IController):
         return segue
 
     def _uniq_do_dono_do_posto(self) -> str | None:
-        """O MAC do dono do posto de P1: o primário, ou quem a vaga espera (o que o `primary_uniq`
-        responde).
-
-        Durante a vaga o vpad do P1 segue sendo DO P1: rumble e cor do jogo miram o P1 ausente e são
-        descartados com log (BROADCAST-PROIBIDO-01); a máscara segue com ele e o co-op não o senta
-        como secundário.
-        """
         chave = self._primary_key or self._posto_vago_de
         return self._key_to_uniq(chave) if chave else None
 
     def _quem_senta_no_posto(self, sentado: str | None = None) -> str | None:
-        """Quem ocupa o posto de P1 que ficou vazio — ou None, se ele ESPERA. Chamado pelo
-        `_recompute_primary`, sob o `_io_lock`.
-
-        Com o primário `sentado`, a pergunta é se a carta menor chegou (`_a_carta_menor_locked`,
-        O-MODO-XBOX-NAO-E-QUEDA-02 item 4); com o posto vazio, senta quem tem a carta menor.
-        `D-2409-O-JOGO-ESPERA-O-LUGAR-GUARDADO`: o posto fica VAGO (vpad do P1 de pé e parado)
-        quando a reserva do posto (`_primario_deposto`, `PRIMARIO_RESERVA_SEC`, `relogio_do_prazo`)
-        e a pergunta pendurada (`set_espera_do_posto`: co-op, jogo com a autoridade e lugar
-        guardado) dizem sim. Sem handle nenhum não há vaga.
-        """
         if sentado is not None and sentado in self._handles:
             return self._a_carta_menor_locked(sentado)
         if self._o_posto_segue_com_o_de_fora_locked():
@@ -6192,7 +5284,6 @@ class PyDualSenseController(IController):
         return next(iter(self._na_ordem_da_carta_locked(list(self._handles))), None)
 
     def _ds_depois_da_vaga(self) -> pydualsense | None:
-        """O handle do P1 para o `read_state` enquanto o posto está vago."""
         with self._io_lock:
             if self._primary_key is None and self._posto_vago_de is not None:
                 self._recompute_primary()
@@ -6203,15 +5294,11 @@ class PyDualSenseController(IController):
     _carga_do_posto: tuple[int, str | None] = (0, None)
 
     def _ler_a_carga_do_posto(self, ds: pydualsense) -> tuple[int, str | None]:
-        """A carga do primário, lida no tique do `read_state` e guardada para a vaga
-        (BATERIA-PARADA-01); `battery_pct` sempre `int`, 0 enquanto não reportou.
-        """
         carga = (self._read_battery_raw(ds), self._read_battery_state_opt(ds))
         self._carga_do_posto = carga
         return carga
 
     def _carga_do_posto_vago(self) -> dict[str, Any]:
-        """A carga do topo quando o `read_state` não tem primário."""
         if self._posto_vago_de is None:
             return {"battery_pct": 0, "battery_state": None}
         battery, carga = self._carga_do_posto
@@ -6222,7 +5309,6 @@ class PyDualSenseController(IController):
     _transportes_da_sessao: dict[str, set[str]] | None = None
 
     def iniciar_troca_de_transporte(self, uniq: str, *, motivo: str) -> bool:
-        """Segura o lugar do controle `uniq` enquanto ele troca de transporte."""
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         alvo = norm_mac(uniq)
@@ -6242,7 +5328,6 @@ class PyDualSenseController(IController):
         return True
 
     def cancelar_troca_de_transporte(self, uniq: str, *, motivo: str) -> None:
-        """Solta a marca — a troca não vai acontecer (o rádio não caiu)."""
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         alvo = norm_mac(uniq)
@@ -6255,7 +5340,6 @@ class PyDualSenseController(IController):
         )
 
     def em_troca_de_transporte(self, uniq: str | None) -> bool:
-        """O controle `uniq` está trocando de transporte (ou acabou de trocar)?"""
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         alvo = norm_mac(uniq) if uniq else None
@@ -6263,7 +5347,6 @@ class PyDualSenseController(IController):
             return self._troca_valida_locked(alvo) or self._a_volta_ja_comecou_locked(alvo)
 
     def trocas_de_transporte_pendentes(self) -> frozenset[str]:
-        """Os MACs que estão FORA da mesa por estarem trocando de transporte."""
         with self._io_lock:
             presentes = {
                 self._key_to_uniq(key)
@@ -6278,7 +5361,6 @@ class PyDualSenseController(IController):
             )
 
     def transportes_dos_alvos(self) -> dict[str, str]:
-        """`{key: 'usb' | 'bt'}` dos controles conectados AGORA."""
         with self._io_lock:
             items = list(self._handles.items())
         return {
@@ -6288,7 +5370,6 @@ class PyDualSenseController(IController):
         }
 
     def _troca_valida_locked(self, uniq: str | None) -> bool:
-        """A marca de `uniq` ainda vale? Vencida, sai (com uma linha). Sob `_io_lock`."""
         trocas = self._trocas_de_transporte
         if not uniq or not trocas or uniq not in trocas:
             return False
@@ -6299,15 +5380,12 @@ class PyDualSenseController(IController):
         return False
 
     def _a_troca_espera_locked(self, key: str) -> bool:
-        """O posto de `key` espera pela peça porque a peça está trocando de transporte?"""
         return key not in self._handles and self._troca_valida_locked(self._key_to_uniq(key))
 
     def _o_handle_se_troca_locked(self, key: str, pedido: bytes) -> bool:
-        """O handle de `key` se troca na volta: o nó mudou, ou a leitura dele morreu sem fecho."""
         return self._o_no_mudou_locked(key, pedido) or self._a_leitura_morreu_locked(key)
 
     def _a_leitura_morreu_locked(self, key: str) -> bool:
-        """A volta do handle de `key` saiu (``connected`` falso) sem ninguém o estar fechando."""
         handle = self._handles.get(key)
         return (
             handle is not None
@@ -6316,12 +5394,10 @@ class PyDualSenseController(IController):
         )
 
     def _o_no_mudou_locked(self, key: str, pedido: bytes) -> bool:
-        """A key segue na mesa, mas por OUTRO nó — o handle aberto é de um nó morto."""
         atual = getattr(self._handles.get(key), "_pinned_path", None)
         return isinstance(atual, bytes) and isinstance(pedido, bytes) and atual != pedido
 
     def _religar_o_primario_trocado_locked(self) -> None:
-        """O primário trocou de nó sem trocar de key: o transporte e os leitores seguem."""
         chave = self._primary_key
         if chave is None or chave not in self._handles:
             return
@@ -6336,7 +5412,6 @@ class PyDualSenseController(IController):
     def _anotar_os_transportes_locked(
         self, novos: list[tuple[str, pydualsense]], trocados: Mapping[str, str]
     ) -> None:
-        """Guarda por onde cada controle esteve, e fecha a troca de quem voltou."""
         if not novos:
             return
         sessao = self._transportes_da_sessao
@@ -6372,7 +5447,6 @@ class PyDualSenseController(IController):
                 )
 
     def _quem_volta_pelo_radio_locked(self, key: str, handle: Any) -> str | None:
-        """O MAC de `key` se o handle que sai é o CABO de quem já esteve no rádio."""
         uniq = self._key_to_uniq(key)
         if uniq is None:
             return None
@@ -6385,7 +5459,6 @@ class PyDualSenseController(IController):
         return uniq
 
     def _a_volta_ja_comecou_locked(self, uniq: str | None) -> bool:
-        """O cabo de `uniq` saiu e o `connect()` ainda não podou o handle dele."""
         if not uniq:
             return False
         for key, handle in self._handles.items():
@@ -6397,7 +5470,6 @@ class PyDualSenseController(IController):
         return False
 
     def _segurar_a_volta_pelo_radio_locked(self, key: str, handle: Any) -> None:
-        """O cabo saiu de um controle que veio do rádio: o lugar espera ele voltar."""
         uniq = self._quem_volta_pelo_radio_locked(key, handle)
         if uniq is None:
             return
@@ -6417,7 +5489,6 @@ class PyDualSenseController(IController):
         uniqs: Iterable[str] | None,
         campos: Iterable[str],
     ) -> None:
-        """Solta da camada da USUÁRIA só os `campos` dos controles `uniqs`."""
         with self._io_lock:
             alvos = (None if uniqs is None
                      else {a for u in uniqs if (a := self._key_to_uniq(u)) is not None})
@@ -6435,14 +5506,6 @@ class PyDualSenseController(IController):
             self._prune_overrides_locked()
 
     def camada_da_usuaria_de(self, uniq: str) -> list[str]:
-        """Os campos de saída que a usuária fixou em `uniq` e que ainda valem (leitura pura).
-
-        A camada da usuária sobrevive a hotplug e vence todo perfil automático, e o `led.set`, o
-        `trigger.*` e o `led.player_set` com `uniq` entram ali. É a memória que o estado completo
-        publica por controle (`controllers[].camada_da_usuaria`): sem a lista a volta de um ajuste
-        pelo IPC seria invisível. Lista vazia = o controle não tem ajuste próprio; os nomes são os
-        campos de `_OUTPUT_FIELDS`, em ordem.
-        """
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return []
@@ -6457,15 +5520,6 @@ class PyDualSenseController(IController):
             ]
 
     def _cartas_locked(self, chaves: list[str]) -> dict[str, int]:
-        """A carta de cada key de `chaves` — vazio quando a mesa não tem carta.
-
-        Com lâmpada acesa para todos, a lâmpada é a carta. Sem lâmpada para todos,
-        a carta de TODOS é a mesa que vai sentar (``numeros_ao_sentar`` do
-        registro, o dono do número que a lâmpada acende no tique seguinte);
-        sem a resposta dele, quem não tem lâmpada fica DEPOIS de quem tem, na
-        ordem da fila. O porquê (OS-QUATRO-EM-HARMONIA-01 e a MAC-DA-VOLTA):
-        docs/research/o-porque-dos-modulos.md, «A carta de quem não tem lâmpada».
-        """
         uniqs = {k: self._key_to_uniq(k) for k in chaves}
         lampadas = {k: self._numero_do_slot(u) for k, u in uniqs.items()}
         acesas = {k: n for k, n in lampadas.items() if n is not None}
@@ -6495,7 +5549,6 @@ class PyDualSenseController(IController):
         return {k: (p if p is not None else fim) for k, p in postos.items()}
 
     def _mesa_que_vai_sentar(self, uniqs: dict[str, str | None]) -> dict[str, int]:
-        """Key -> o número de quando todos estiverem na mesa; vazio sem a resposta do registro."""
         consulta = getattr(self._auto_output_provider, "numeros_ao_sentar", None)
         if not callable(consulta):
             return {}
@@ -6512,7 +5565,6 @@ class PyDualSenseController(IController):
     def _depois_das_acesas(
         chaves: list[str], acesas: dict[str, int], postos: dict[str, int | None]
     ) -> dict[str, int]:
-        """As lâmpadas acesas ficam; quem não tem lâmpada vem depois, na ordem da fila."""
         if not acesas:
             return {}
         faltam = [k for k in chaves if k not in acesas]
@@ -6524,14 +5576,12 @@ class PyDualSenseController(IController):
         return {**acesas, **{k: fim + i for i, k in enumerate(na_fila)}}
 
     def _na_ordem_da_carta_locked(self, chaves: list[str]) -> list[str]:
-        """`chaves` na ordem da carta; o empate e a falta de carta ficam na de entrada."""
         cartas = self._cartas_locked(chaves)
         if not cartas:
             return list(chaves)
         return sorted(chaves, key=cartas.__getitem__)
 
     def _a_carta_menor_locked(self, sentado: str) -> str:
-        """O primário `sentado` fica — a não ser que a carta MENOR esteja na mesa."""
         chaves = list(self._handles)
         cartas = self._cartas_locked(chaves)
         if sentado not in cartas:
@@ -6561,20 +5611,12 @@ class PyDualSenseController(IController):
         return melhor
 
     def seguir_a_carta(self) -> bool:
-        """O posto de P1 segue a carta 1 sem esperar hotplug. Devolve se ele andou."""
         with self._io_lock:
             antes = self._primary_key
             self._recompute_primary()
             return self._primary_key != antes
 
     def seguir_o_numero_pedido(self, uniqs: Iterable[str]) -> bool:
-        """O pedido de número da tela reelege o primário na hora, pela regra do tique.
-
-        D-2311-O-NUMERO-DO-JOGADOR-TROCA-PELA-TELA-COM-O-JOGO-ABERTO: quem a tela pediu deixa de
-        contar como quem voltou com o jogo segurando o boneco 1 (`_quem_voltou_com_o_jogo_locked`),
-        e o `_recompute_primary` elege a carta menor como no `seguir_a_carta`. Devolve se o posto
-        andou.
-        """
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         pedidos = {u for u in (norm_mac(str(c)) for c in uniqs) if u}
@@ -6588,12 +5630,6 @@ class PyDualSenseController(IController):
             return self._primary_key != antes
 
     def _o_firmware_de(self, key: str, handle: object) -> dict[str, object]:
-        """`{firmware, edge}` de um controle, para o `controller.list` (e o doctor).
-
-        `firmware` é o `update_version` que a conexão leu (None antes disso). Lê um dict que só a
-        conexão escreve, sem o `_io_lock` que a leitura da feature segura: o tique de estado não
-        espera pela leitura.
-        """
         uniq = self._key_to_uniq(key)
         return {
             "firmware": self._firmware_por_uniq.get(uniq) if uniq is not None else None,
@@ -6601,12 +5637,6 @@ class PyDualSenseController(IController):
         }
 
     def pintar_a_barra_sem_lembrar(self, uniq: str, rgb: tuple[int, int, int]) -> bool:
-        """Pinta `rgb` na barra SÓ do controle `uniq`, SEM tocar no estado desejado.
-
-        É o quadro do efeito da luz (`luz_animada`): o desejado continua o do perfil, o do gesto
-        e o do jogo, e o `reassert_resolved_outputs` devolve a barra a ele quando o efeito para.
-        Devolve se o quadro saiu.
-        """
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return False
@@ -6623,12 +5653,6 @@ class PyDualSenseController(IController):
     def pintar_as_luzinhas_sem_lembrar(
         self, uniq: str, bits: tuple[bool, bool, bool, bool, bool], degrau: int
     ) -> bool:
-        """Acende `bits` nas luzinhas de número SÓ do controle `uniq`, SEM tocar no desejado.
-
-        É o quadro do medidor do gesto (`volta_dos_acessorios`), irmão de
-        `pintar_a_barra_sem_lembrar`: o número do jogador (o do perfil, o da troca automática e o
-        do co-op) continua no desejado, e o próximo aplicar o devolve. Devolve se o quadro saiu.
-        """
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return False
@@ -6650,13 +5674,6 @@ class PyDualSenseController(IController):
         rgb: tuple[int, int, int],
         luzinhas: tuple[bool, bool, bool, bool, bool] | None,
     ) -> bool:
-        """Barra e luzinhas do controle `uniq` NUM quadro só, SEM tocar no estado desejado.
-
-        É o quadro das Estrelas (`luz_animada`): a cor da barra e as luzinhas que cintilam saem
-        juntas, então no rádio é UM report 0x31 (cada report custa duas fatias) e no cabo a cor e o
-        número vão pelo nó e o degrau pelo report USB. `luzinhas` `None` mostra o número que o
-        controle tem (o do perfil, o da troca automática e o do co-op), no degrau resolvido dele.
-        """
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
             return False
@@ -6679,18 +5696,9 @@ class PyDualSenseController(IController):
 
     @property
     def repinturas_da_luz(self) -> int:
-        """O contador das repinturas da luz resolvida; só sobe, e o ``luz_animada`` o lê."""
         return self._repinturas_da_luz
 
     def desligar_o_controle(self, uniq: str) -> bool:
-        """Desliga UM controle, pelo endereço dele, sem tocar nos outros do mesmo adaptador.
-
-        O-CONTROLE-SE-DESLIGA-PELO-BOTAO-PELO-GESTO-E-PELA-OCIOSIDADE-01: o SET_FEATURE `0x08`
-        («Set Bluetooth Control», 47 B, `buf[1] = 2`) sai no hidraw DESTE controle, assinado com a
-        semente `0x53`, fora do `_io_lock`. Só pelo rádio: no cabo a energia vem do fio e o efeito
-        do `0x08` não foi medido: recusa. Devolve se o pedido saiu inteiro, no nó que a conferência
-        do endereço provou ser DESTE controle, e o handle não trocou.
-        """
         mascarado = _endereco_mascarado(uniq)
         with self._io_lock:
             key = self._key_for_uniq(uniq)
@@ -6720,11 +5728,6 @@ class PyDualSenseController(IController):
         return not trocado and escritos == len(pedido)
 
     def set_trigger_scales(self, scales: Mapping[str, float] | None = None) -> None:
-        """SUBSTITUI o mapa da «Intensidade do gatilho» por-uniq (1,0 = 100% do trilho).
-
-        Abaixo de 100% vira o nibble alto do `common[36]`; acima, o reforço das forças do bloco
-        (`_forca_do_gatilho`). Irmão de :meth:`set_rumble_scales`; ausente = 100%.
-        """
         novo: dict[str, float] = {}
         for uniq, fator in (scales or {}).items():
             alvo = self._key_to_uniq(uniq)
@@ -6737,44 +5740,26 @@ class PyDualSenseController(IController):
             self._empurrar_as_intensidades()
 
     def set_rumble_base(self, base: float | None = None) -> None:
-        """A força do perfil global (1,0 = 100%), por baixo do fator RELATIVO de cada peça.
-
-        O mapa de :meth:`set_rumble_scales` guarda ``peça / global`` (`fator_da_unidade`), e o funil
-        multiplica a política global por ele; o firmware precisa da força ABSOLUTA, a que a 05
-        mostra. ``None`` (o ``auto``, que muda com a bateria) = 100%: o software segue sozinho.
-        """
         valor = 1.0 if base is None else max(0.0, float(base))
         with self._io_lock:
             self._rumble_base: float = valor
             self._empurrar_as_intensidades()
 
     def escala_do_gatilho_de(self, uniq: str) -> float | None:
-        """A «Intensidade do gatilho» da peça ``uniq``, ou ``None`` (100%)."""
         alvo = self._key_to_uniq(uniq)
         mapa = getattr(self, "_trigger_scale_by_uniq", None) or {}
         return mapa.get(alvo) if alvo is not None else None
 
     def _trocar_o_mapa_das_intensidades(self, nome: str, novo: dict[str, float]) -> None:
-        """Troca o mapa ``nome`` (vibração ou gatilho) e põe a escala nova em cada handle."""
         with self._io_lock:
             setattr(self, nome, novo)
             self._empurrar_as_intensidades()
 
     def _reaplicar_com_as_intensidades(self, key: str, handle: Any) -> None:
-        """O handle novo nasce com a intensidade do controle dele, antes do `_reapply_desired`."""
         self._empurrar_as_intensidades(so=key)
         self._reapply_desired(key, handle)
 
     def _empurrar_as_intensidades(self, so: str | None = None) -> None:
-        """Põe em cada handle (ou só no ``so``) a escala da vibração e a do gatilho dele.
-
-        A da vibração é a força ABSOLUTA da peça: o fator do mapa de :meth:`set_rumble_scales`
-        vezes a base do global (:meth:`set_rumble_base`), a MESMA conta do funil que já pôs a força
-        no byte do motor. Com a conta o firmware só tira o que o software já tirou, e o resto nunca
-        satura; com o fator relativo sozinho, um global acima de 100% fazia o firmware tirar mais
-        que o funil. A volta lê as duas no `_build_common`, nos dois transportes e nos quatro
-        controles.
-        """
         with self._io_lock:
             handles = getattr(self, "_handles", None) or {}
             alvos = [(k, h) for k, h in handles.items() if so is None or k == so]
@@ -6805,12 +5790,6 @@ _RELOGIO_DOS_PRAZOS: int = getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC)
 
 
 def relogio_do_prazo() -> float:
-    """Segundos no relógio dos dois prazos — o dono ÚNICO (O-ASSENTO-GUARDADO-NAO-ANDA-02).
-
-    Posto de primário (`PyDualSenseController._relogio`) e lugar guardado
-    (`identity.relogio_do_lugar_guardado`) perguntam AQUI, para os dois prazos vencerem juntos
-    depois de uma suspensão.
-    """
     return time.clock_gettime(_RELOGIO_DOS_PRAZOS)
 
 
@@ -6820,26 +5799,18 @@ FOLGA_DEPOIS_DA_TROCA_S: float = 10.0
 
 
 def _endereco_mascarado(uniq: object) -> str | None:
-    """A chave do controle na máscara da casa, para o diário (dono: `core/formas_do_endereco`);
-    `None` só para o que não é texto.
-
-    Aceita qualquer grafia (colada, sysfs), o virtual sai sem o hash; o que não é endereço passa
-    pelo mesmo dono, nunca cru.
-    """
     if not isinstance(uniq, str):
         return None
     return mascarar(uniq)
 
 
 def _barramento_do_hidraw(path: bytes) -> str | None:
-    """`usb` ou `bt` pelo `HID_ID` do nó (``0003:`` é o cabo, ``0005:`` o rádio)."""
     no = os.path.basename(path.decode("utf-8", "replace"))
     barramento = _hidraw_uevent(no).get("HID_ID", "")[:4]
     return {"0003": "usb", "0005": "bt"}.get(barramento)
 
 
 def _o_cabo_vence(novo: bytes, guardado: bytes) -> bool:
-    """O nó `novo` do mesmo controle toma o lugar do `guardado`? Só se for o cabo."""
     return _barramento_do_hidraw(novo) == "usb" and _barramento_do_hidraw(guardado) != "usb"
 
 
@@ -6847,7 +5818,6 @@ RAIZ_CLASS_HIDRAW = usb_pai.RAIZ_HIDRAW
 
 
 def numero_do_desenho(bits: object) -> int | None:
-    """O número que o desenho das cinco lâmpadas de jogador diz. O tradutor ÚNICO."""
     from hefesto_dualsense4unix.core.led_control import player_led_pattern
 
     try:
@@ -6869,7 +5839,6 @@ _TRAVA_DOS_SINOS = threading.Lock()
 
 
 def _tocar_o_sino_do_mic() -> None:
-    """Avisa quem ouve o microfone. Nunca levanta: roda no fio do report."""
     with _TRAVA_DOS_SINOS:
         avisos = list(_SINOS_DO_MIC)
     for aviso in avisos:
@@ -6890,14 +5859,6 @@ __all__ = [
 
 
 def escrever_so_a_luz_do_mic(handle: Any, *, radio: bool) -> bool:
-    """Escreve o report MÍNIMO da luz do botão de mudo: o bit `0x01` do flag1 e o `common[8]`.
-
-    É o caminho do Modo Nativo, em que o laço não escreve e a luz do microfone ficava presa no
-    último valor (O-MICROFONE-GANHA-O-MODO-E-A-LUZ-QUE-PULSA-01): como o `escrever_so_o_som`, o
-    resto do report sai sem autorização e o firmware conserva o que o jogo escreveu. Sem posse do
-    byte (`None`) não há o que escrever. Envelope `0x02` no cabo, `0x31` no rádio, com o seq e o
-    CRC do `writeReport` do handle.
-    """
     nivel = getattr(handle, "_mic_led_desejado", None)
     if nivel is None:
         return False
@@ -6909,19 +5870,16 @@ def escrever_so_a_luz_do_mic(handle: Any, *, radio: bool) -> bool:
 
 
 def _no_modo_nativo(controle: Any, handle: Any) -> bool:
-    """O laço de escrita está calado neste handle (Modo Nativo, FEAT-NATIVE-OUTPUT-MUTE-01)."""
     return bool(getattr(controle, "_output_mute", False) or getattr(handle, "_output_muted", False))
 
 
 def _entregar_a_luz_do_mic_no_nativo(controle: Any, handle: Any) -> None:
-    """Entrega a luz do microfone pelo report mínimo; levanta se o fio não a levou inteira."""
     radio = PyDualSenseController._detect_transport(handle) == "bt"
     if not escrever_so_a_luz_do_mic(handle, radio=radio):
         raise RuntimeError("a luz do microfone não saiu no report mínimo do Modo Nativo")
 
 
 def _botoes_do_edge(handle: Any) -> frozenset[str]:
-    """As traseiras e os Fn que o relatório do Edge traz e o evdev do kernel não mapeia."""
     if getattr(handle, "is_edge", False) is not True:
         return frozenset()
     estado = getattr(handle, "state", None)
@@ -6946,7 +5904,6 @@ _OS_OUTROS_BOTOES = (
 
 
 def pedido_de_desligar() -> bytes:
-    """O `0x08` com `buf[1] = 2`, assinado para o rádio pelo dono da assinatura de escrita."""
     from hefesto_dualsense4unix.integrations.cor_do_plastico import envelope_de_radio
 
     pedido = bytearray(_FEATURE_DO_RADIO_TAMANHO)
@@ -6958,7 +5915,6 @@ def pedido_de_desligar() -> bytes:
 def _write_feature_via_hidraw(
     path: str, data: bytes, opener: Callable[[str], int] | None = None
 ) -> int:
-    """SET_REPORT de feature (HIDIOCSFEATURE) num fd efêmero; irmã de `_read_feature_via_hidraw`."""
     fd = opener(path) if opener is not None else os.open(path, os.O_RDWR)
     try:
         buf = bytearray(data)
@@ -6969,15 +5925,6 @@ def _write_feature_via_hidraw(
 
 
 class _VigiaDoPs:
-    """Segurar o PS SOZINHO por 10 s desliga ESTE controle; soltar antes, ou apertar outro botão
-    junto, cancela.
-
-    Assina a borda `ps_pressed` da pydualsense, que dispara no `readInput` de todo handle, em todo
-    modo e nos dois transportes. O prazo corre num `threading.Timer` próprio, fora da thread de
-    report; ao vencer, só desliga se o handle ainda é o do controle (o controle que caiu e voltou
-    no meio não herda o gesto).
-    """
-
     def __init__(self, controle: PyDualSenseController, key: str, handle: Any) -> None:
         self._controle = controle
         self._key = key
@@ -7017,7 +5964,6 @@ class _VigiaDoPs:
 
 
 def _vigiar_o_ps_segurado(controle: PyDualSenseController, key: str, handle: Any) -> None:
-    """Na adoção do handle: assina a borda do PS, e a dos outros botões, uma vez por handle."""
     evento: Any = getattr(handle, "ps_pressed", None)
     if not getattr(evento, "available", False) or getattr(handle, "_vigia_do_ps", None):
         return
@@ -7031,30 +5977,20 @@ def _vigiar_o_ps_segurado(controle: PyDualSenseController, key: str, handle: Any
 
 
 def microfone_chega_sem_ponte(transporte: object) -> bool:
-    """O microfone deste transporte captura sem ponte: no cabo o canal já existe; no rádio ele só
-    captura com a ponte de pé, e abrir a ponte põe o áudio do controle no adaptador.
-
-    O ramo por transporte mora aqui, no dono do eixo (`docs/data/donos-de-comportamento.csv`,
-    `eixo.transporte/backend`); a luz do microfone pergunta. Transporte desconhecido conta como
-    rádio: na dúvida, não se abre nada.
-    """
     return transporte == "usb"
 
 
 def _reducao_do_handle(handle: Any) -> int:
-    """O `common[36]` que a escala de agora do ``handle`` pede."""
     return rep.byte_de_reducao(
         getattr(handle, "_escala_da_vibracao", 1.0), getattr(handle, "_escala_do_gatilho", 1.0)
     )
 
 
 def _a_reducao_pede_o_bit(handle: Any) -> bool:
-    """Sem vibração nossa, o `0x40` só sai se há redução ou se a última escrita ainda a carrega."""
     return bool(_reducao_do_handle(handle) or getattr(handle, "_reducao_escrita", 0))
 
 
 def _carimbar_a_reducao(handle: Any, common: bytearray, flag1: int) -> int:
-    """Escreve o `common[36]` quando o flag1 leva o `0x40`, e lembra o que saiu; devolve o flag1."""
     if flag1 & rep.VALID_FLAG1_MOTOR_POWER:
         reducao = _reducao_do_handle(handle)
         common[rep.COMMON_REDUCE_MOTOR_POWER] = reducao
@@ -7064,8 +6000,6 @@ def _carimbar_a_reducao(handle: Any, common: bytearray, flag1: int) -> int:
 
 
 def _motor_com_a_reducao(handle: Any, motor: Any) -> int:
-    """O byte do motor já chega com a força do controle (o funil `forca_do_controle`); o firmware
-    tira os passos dele, e o byte leva o que falta, com o teto de 255."""
     passos = _reducao_do_handle(handle) & rep.REDUCAO_DA_VIBRACAO_MASK
     valor: int = int(motor) & 0xFF
     if not passos:
@@ -7074,25 +6008,15 @@ def _motor_com_a_reducao(handle: Any, motor: Any) -> int:
 
 
 def _forca_do_gatilho(handle: Any, bloco: bytes | bytearray | list[int]) -> bytes:
-    """O bloco do gatilho (do jogo ou do Hefesto) com o resto da intensidade que o firmware não
-    cobre: a sobra abaixo de 100% e o reforço acima, até a força 8 do efeito."""
     escala = getattr(handle, "_escala_do_gatilho", 1.0)
     return rep.escalar_o_bloco_do_gatilho(bytes(bloco), rep.resto_do_software(escala))
 
 
 class _NoSaiuError(OSError):
-    """O nó do controle saiu do disco (``POLLERR``, ``POLLHUP``, ``POLLNVAL`` na leitura)."""
+    ...
 
 
 class _DispositivoPorFd:
-    """O `hidapi.Device` do handle de controle sobre o fd que o broker passou por SCM_RIGHTS.
-
-    O nó do físico nasce `0600 root` e fica assim: a ACL de usuário por milissegundos era o
-    `IN_ATTRIB` que dava o físico ao `winebus` do jogo aberto. `read`, `write`, `close` e o modo
-    do `read` são os do backend hidraw do hidapi: bloqueante, um `read(2)` direto; sem espera,
-    `poll` de prazo zero, e `POLLERR`/`POLLHUP`/`POLLNVAL` é erro.
-    """
-
     def __init__(self, fd: int) -> None:
         self._fd: int | None = fd
         self._bloqueante = True
@@ -7135,7 +6059,6 @@ class _DispositivoPorFd:
 
 
 def _ler_sem_espera(dispositivo: Any) -> None:
-    """O `read` do handle deixa de esperar o próximo report, no fd do broker ou no `hidapi`."""
     if isinstance(dispositivo, _DispositivoPorFd):
         dispositivo.set_nonblocking(True)
         return
@@ -7143,7 +6066,6 @@ def _ler_sem_espera(dispositivo: Any) -> None:
 
 
 def _fd_do_broker(abridor: Callable[[str], int | None] | None, no: str) -> int | None:
-    """O fd `O_RDWR` que o broker abriu para `no`, ou None (sem abridor, sem broker, recusa)."""
     if abridor is None or not no.startswith("/dev/hidraw"):
         return None
     try:
@@ -7155,23 +6077,16 @@ def _fd_do_broker(abridor: Callable[[str], int | None] | None, no: str) -> int |
 
 
 def _o_quadro_saiu(handle: Any, out: list[int], escrito: Any) -> None:
-    """Guarda em `_no_fio` o report que o fio aceitou inteiro; o curto ou descartado não."""
     if _escrita_completa(escrito, len(out)):
         handle._no_fio = out
 
 
 def _escreveu_inteiro(escritor: Callable[[list[int]], Any], quadro: Any) -> bool:
-    """Escreve `quadro` por `escritor` e diz se os bytes saíram inteiros."""
     bytes_do_quadro = list(quadro)
     return _escrita_completa(escritor(bytes_do_quadro), len(bytes_do_quadro))
 
 
 def _a_cor_saiu(handle: Any, cor: Any, aceita: Any = True, pelo_radio: bool = False) -> bool:
-    """Guarda em `_cor_no_fio` a cor da barra que o controle aceitou, pela rota que o alcança.
-
-    No cabo vale o nó do kernel; no rádio só o `0x31` no hidraw (com a Steam no hidraw o nó não
-    muda a barra). A rota que não alcança aquele transporte não vira recibo. Devolve `aceita`.
-    """
     aceitou = bool(aceita)
     if not aceitou or handle is None or not isinstance(cor, tuple | list) or len(cor) != 3:
         return aceitou
@@ -7183,7 +6098,6 @@ def _a_cor_saiu(handle: Any, cor: Any, aceita: Any = True, pelo_radio: bool = Fa
 
 
 def _esquecer_o_fio(handle: Any, mudo: bool) -> bool:
-    """Apaga o recibo do fio na troca do mudo, nos dois sentidos, e devolve `mudo`."""
     handle._no_fio = None
     handle._cor_no_fio = None
     return mudo
@@ -7191,8 +6105,6 @@ def _esquecer_o_fio(handle: Any, mudo: bool) -> bool:
 
 @dataclass(frozen=True)
 class _NoHid:
-    """Um hidraw da Sony como o kernel o descreve no uevent do HID pai."""
-
     product_id: int
     path: bytes
     serial_number: str
@@ -7211,16 +6123,6 @@ _BARRAMENTOS_DO_HIDAPI = frozenset({0x03, 0x05, 0x18, 0x1C})
 
 
 def _hidraws_da_sony() -> list[_NoHid]:
-    """Os hidraw da Sony, lidos só do uevent do HID pai, na lista e na ordem do `hid_enumerate`.
-
-    Nunca lê as strings do aparelho USB (`manufacturer`, `product`): o kernel as serve sob a trava
-    do aparelho, que a probe do som de um DualSense no cabo segura por cerca de 10 s. Lidas pelo
-    `hidapi.enumerate`, seguravam a volta de todos os controles, em qualquer transporte (medido em
-    20/11/2026: três ligações, e o `connect` voltou 0,3 s depois do `snd-usb-audio` terminar).
-    Fica o resto do `linux/hid.c` do hidapi 0.14: só os barramentos USB, Bluetooth, I2C e SPI, e
-    a ordem do caminho no `/sys`, componente a componente, que é a da enumeração da libudev (o
-    cabo antes do rádio; entre cabos, a porta).
-    """
     try:
         nomes = os.listdir(RAIZ_CLASS_HIDRAW)
     except OSError:
@@ -7255,8 +6157,6 @@ BURACO_DA_ENTRADA_JANELA_SEC: float = 60.0
 
 @dataclass
 class _BuracoDaEntrada:
-    """A conta dos silêncios da entrada de UM leitor, na janela de um minuto."""
-
     janela_em: float | None = None
     mudo_desde: float | None = None
     voltas: int = 0
@@ -7266,14 +6166,6 @@ class _BuracoDaEntrada:
 
 
 def _o_buraco_da_volta(leitor: Any, lidos: list[Any]) -> list[Any]:
-    """Mede o silêncio da entrada numa volta do leitor; devolve os próprios ``lidos``.
-
-    D-2511-O-DIARIO-MEDE-O-BURACO-DA-ENTRADA-POR-CONTROLE: a volta vazia abre (ou alonga) o
-    silêncio, a volta com relatório o fecha e o guarda se passou do piso. O pior da janela
-    leva quantas voltas vazias o leitor deu dentro dele: muitas, o leitor rodava e o aparelho
-    calou (o enlace); uma só, quem parou foi o leitor. Uma linha por janela que teve silêncio
-    acima do piso, com o transporte; a janela limpa não escreve nada.
-    """
     conta = getattr(leitor, "_buraco_da_entrada", None)
     if not isinstance(conta, _BuracoDaEntrada):
         conta = leitor._buraco_da_entrada = _BuracoDaEntrada()
@@ -7316,7 +6208,6 @@ def _fechar_a_janela_do_buraco(leitor: Any, conta: _BuracoDaEntrada, agora: floa
 
 
 def conselho_do_firmware(versao: int | None, *, edge: bool) -> str | None:
-    """O conselho para firmware abaixo do limite da vibração v2; o doctor e o teste o dizem."""
     if versao is None or fala_a_vibracao_v2(versao, edge=edge):
         return None
     return (

@@ -1,17 +1,3 @@
-"""A porta fala os botões no Modo Nativo e só lê os dedos enquanto alguém os pede (24/10/2026).
-
-A sprint A-PORTA-FALA-OS-BOTOES-NO-NATIVO-E-SO-LE-OS-DEDOS-DE-QUEM-PEDE-01:
-
-1. o tópico ``botoes`` sai nos dois ramos do tique (o comum e o congelado do Nativo, da pausa e da
-   carência), pela mesma coleta do ``entradas``;
-2. a extensão inscrita em ``entradas`` não segura leitor de movimento nem de toque: os dedos são o
-   que o hub já lê, e o leitor de toque só vive para quem o pede (``dedos: true`` no
-   ``eventos.assinar``), sem grabar o nó.
-
-Os dublês são os do aparelho (o leitor do hub, o descobridor dos nós, o backend sem E/S); a porta,
-o socket, o ``SensorHub`` e o laço do serviço são os de verdade.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -27,9 +13,9 @@ from hefesto_dualsense4unix.core.evdev_reader import EvdevSnapshot, PontoDeToque
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
 from hefesto_dualsense4unix.mods.porta import Porta, entradas_de_todo_controle_no_servico
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
-from tests.unit.test_a_porta_entrega_as_entradas_de_cada_controle import (
+from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import (
     MESAS,
     UNIQS,
     _Backend,
@@ -66,8 +52,6 @@ async def _nada() -> None:
 
 
 class _Passivo:
-    """O leitor passivo do hub de um controle que não é o posto: o snapshot de agora."""
-
     def __init__(self) -> None:
         self.snap = EvdevSnapshot()
 
@@ -75,7 +59,7 @@ class _Passivo:
         return self.snap
 
     def stop(self) -> None:
-        """Nada a parar no dublê."""
+        ...
 
 
 @pytest.mark.asyncio
@@ -83,9 +67,8 @@ class _Passivo:
 @pytest.mark.parametrize("mesa", ["mista", "tres-adaptadores-e-um-cabo", "todos-no-cabo",
                                   "todos-no-bt", "um-so-no-cabo", "um-so-no-bt"])
 async def test_o_aperto_de_cada_controle_chega_no_nativo_e_fora_dele(
-    curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch, mesa: str, nativo: bool,  # noqa: F811
+    curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch, mesa: str, nativo: bool,
 ) -> None:
-    """O ``_poll_loop`` de verdade: o posto e os do hub apertam o ✕, e a borda chega à extensão."""
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
     from hefesto_dualsense4unix.daemon.state_store import StateStore
     from hefesto_dualsense4unix.testing import FakeController
@@ -153,8 +136,6 @@ async def test_o_aperto_de_cada_controle_chega_no_nativo_e_fora_dele(
 
 
 class _Leitor:
-    """Um leitor do hub de mentira (movimento, toque ou gamepad): nasce, para e conta o grab."""
-
     def __init__(self, uniq: str) -> None:
         self.uniq = uniq
         self.grabs: list[bool] = []
@@ -164,7 +145,7 @@ class _Leitor:
         return True
 
     def stop(self) -> None:
-        """Nada a parar no dublê."""
+        ...
 
     def snapshot(self) -> EvdevSnapshot:
         return EvdevSnapshot()
@@ -179,7 +160,6 @@ class _Leitor:
 
 
 def _hub(relogio: _Relogio) -> SensorHub:
-    """O hub de verdade, com um nó de cada tipo para cada controle da mesa."""
     nos = {u: f"/dev/input/de-mentira-{n}" for n, u in enumerate(UNIQS)}
     return SensorHub(
         motion_factory=lambda uniq, no: _Leitor(uniq),
@@ -210,11 +190,10 @@ _POSTO = ControllerState(battery_pct=80, l2_raw=0, r2_raw=0, connected=True,
 
 
 def _vivos(
-    curto: pathlib.Path, params: dict[str, Any] | None, *,  # noqa: F811
+    curto: pathlib.Path, params: dict[str, Any] | None, *,
     tela: str | None = None,
     tocar: bool = False,
 ) -> tuple[SensorHub, list[dict[str, Any]]]:
-    """Dez tiques com a manutenção do hub entre eles; ``params`` é o ``eventos.assinar``."""
     relogio = _Relogio()
 
     async def corrida() -> tuple[SensorHub, list[dict[str, Any]]]:
@@ -245,7 +224,7 @@ def _vivos(
 
 
 def test_quem_le_as_entradas_nao_segura_o_leitor_de_movimento_nem_o_de_toque(
-    curto: pathlib.Path,  # noqa: F811
+    curto: pathlib.Path,
 ) -> None:
     sem, _ = _vivos(curto, None)
     com, _ = _vivos(curto, {"topicos": ["entradas"]})
@@ -256,9 +235,8 @@ def test_quem_le_as_entradas_nao_segura_o_leitor_de_movimento_nem_o_de_toque(
 
 
 def test_o_dedo_que_o_hub_ja_le_pela_tela_chega_sem_segurar_nada(
-    curto: pathlib.Path,  # noqa: F811
+    curto: pathlib.Path,
 ) -> None:
-    """A tela aberta pede o P2: o dedo dele chega à extensão, e o leitor vive pela tela."""
     hub, dados = _vivos(curto, {"topicos": ["entradas"]}, tela=P2, tocar=True)
     assert set(hub._touch) == {P2}, "o leitor de toque vive pela tela, e só o da tela"
     assert {d["uniq"] for d in dados if d["dedos"]} == {P2}
@@ -266,9 +244,8 @@ def test_o_dedo_que_o_hub_ja_le_pela_tela_chega_sem_segurar_nada(
 
 
 def test_quem_pede_os_dedos_segura_so_o_leitor_de_toque_e_sem_grab(
-    curto: pathlib.Path,  # noqa: F811
+    curto: pathlib.Path,
 ) -> None:
-    """Prova da D-2510-OS-DEDOS-SO-PARA-QUEM-PEDE."""
     hub, dados = _vivos(curto, {"topicos": ["entradas"], "dedos": True}, tocar=True)
     assert set(hub._touch) == set(UNIQS), "quem pediu os dedos não segurou o leitor de toque"
     assert hub._motion == {}, "pedir os dedos não segura o leitor de movimento"
@@ -276,7 +253,7 @@ def test_quem_pede_os_dedos_segura_so_o_leitor_de_toque_e_sem_grab(
     assert {d["uniq"] for d in dados if d["dedos"] == [{"x": 0.5, "y": 0.5}]} == set(UNIQS)
 
 
-def test_o_pedido_dos_dedos_so_vale_com_o_topico_entradas(curto: pathlib.Path) -> None:  # noqa: F811
+def test_o_pedido_dos_dedos_so_vale_com_o_topico_entradas(curto: pathlib.Path) -> None:
     async def corrida() -> dict[str, Any]:
         porta = await _porta(curto, _Relogio())
         ext = _Extensao(curto / "mods.sock")

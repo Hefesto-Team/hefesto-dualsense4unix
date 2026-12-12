@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
 """A triagem das issues: a de formulário sem a saída do `doctor` ganha o rótulo e o comando.
-
-  triagem.py --evento EVENTO.json --repo DONO/NOME             diz o que faria (JSON numa linha)
-  triagem.py --evento EVENTO.json --repo DONO/NOME --aplicar   faz, pelo `gh` (o `GH_TOKEN` vem do fluxo)
-
-Quem a chama é `.github/workflows/rotulos.yml`, a cada issue aberta ou editada. A decisão é uma
-função pura (`decidir`): o corpo da issue, os seus rótulos e a autoria entram, e sai o que pôr, o
-que tirar e se há o que comentar. Quem mantém o repositório (`OWNER`, `MEMBER`, `COLLABORATOR`) e
-abre a issue sem o campo do formulário não é relato de fora: não recebe rótulo nem comentário.
 """
 from __future__ import annotations
 
@@ -64,13 +56,6 @@ def _modulo_da_biblioteca_padrao(caminho: Path) -> Any:
 
 @functools.cache
 def _mascarador() -> Callable[[str], str]:
-    """A máscara da casa (`core/formas_do_endereco.py`), lida do arquivo, só com a biblioteca padrão.
-
-    O fluxo roda `python3` puro, sem as dependências do produto: o módulo da máscara e o dono do
-    prefixo do controle virtual (`core/numeros_da_sony.py`) importam só a biblioteca padrão, e o
-    bit do MAC derivado, que a máscara leria do `uhid_gamepad` (e com ele o produto inteiro), vem
-    da constante do arquivo.
-    """
     modulo = _modulo_da_biblioteca_padrao(PACOTE / "core" / "formas_do_endereco.py")
     sony = _modulo_da_biblioteca_padrao(PACOTE / "core" / "numeros_da_sony.py")
     primeiro, segundo = sony.PREFIXO_DO_MAC_DO_PAD.lower().split(":")
@@ -80,7 +65,6 @@ def _mascarador() -> Callable[[str], str]:
 
 
 def saida_do_campo(corpo: str) -> str | None:
-    """O que a pessoa escreveu no campo do `doctor` (None quando o corpo não tem o campo)."""
     achou = re.search(
         rf"^### {re.escape(CAMPO)}[ \t]*\n(.*?)(?=^### |\Z)", corpo or "", re.DOTALL | re.MULTILINE)
     if achou is None:
@@ -90,19 +74,10 @@ def saida_do_campo(corpo: str) -> str | None:
 
 
 def tem_endereco_inteiro(texto: str) -> bool:
-    """Há identidade de aparelho à mostra, em qualquer das formas que a máscara da casa conhece."""
     return _mascarador()(texto) != texto
 
 
 def decidir(corpo: str, rotulos: list[str], acao: str, autoria: str = "") -> dict[str, Any]:
-    """O que fazer com a issue: `adicionar`, `remover` e `comentar` (só ao abrir).
-
-    `autoria` é a `author_association` do evento. Quem mantém o repositório e não preencheu o
-    campo do formulário não relata de fora: nada se pede.
-
-    O campo com endereço de controle inteiro também ganha o rótulo, e `endereco` pede o comentário
-    que manda editar a issue com a saída de `--para-colar`.
-    """
     pede = any(r in rotulos for r in ROTULOS_QUE_PEDEM) or saida_do_campo(corpo) is not None
     if autoria.upper() in AUTORIAS_DE_CASA and saida_do_campo(corpo) is None:
         pede = False

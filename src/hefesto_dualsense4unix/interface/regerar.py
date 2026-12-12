@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Regera as DEZ abas de uma vez, contra o MESMO desenho."""
 import pathlib, subprocess, sys
 import monta
 

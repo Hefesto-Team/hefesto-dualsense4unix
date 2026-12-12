@@ -1,4 +1,3 @@
-"""Aba 05 · Vibração — a mesa de QUATRO controles."""
 import csv
 import math
 import pathlib
@@ -40,7 +39,6 @@ from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
 from hefesto_dualsense4unix.profiles import sem_efeito as _sem_efeito
 from hefesto_dualsense4unix.profiles.schema import (
     MOTOR_PCT_MAX,
-    MOTOR_PCT_PADRAO,
     RUMBLE_CUSTOM_MULT_MAX,
 )
 
@@ -101,9 +99,6 @@ TETO_DA_HAPTICA = MOTOR_PCT_MAX
 
 PASSO_DO_MOTOR = 1
 
-BARRA_DO_MOTOR_PADRAO = MOTOR_PCT_PADRAO
-
-SEM_A_FAIXA_DE_ESTADO = True
 
 ESTADO = {
     "p1": {"pct": 120,
@@ -299,25 +294,12 @@ PAPEIS_QUE_SAO_GESTO = ("testar", "parar",
                         "intensidade", "motor", "haptica", "testar-haptica")
 
 
-def _endereco_de_pintura(nome, extra=""):
-    """`data-papel` quando o nome é gesto desta aba; `data-hef` quando não é."""
-    atributo = "data-papel" if nome in PAPEIS_QUE_SAO_GESTO else "data-hef"
-    return f' {atributo}="{nome}"' + extra
-
-
 def _trilho_arrastavel(valor, teto, campo):
-    """O trilho da Força como `<input type=range>`: o `value` dele é o que o piloto lê no `change`.
-
-    Vai de 0 a :data:`TETO_DA_FORCA`, de 5 em 5 (:data:`PASSO_DA_FORCA`, desenho de 18/10/2026). O
-    alvo de pintura é `valor`, e não `largura`: pintar `style.width` num `<input>` esticaria o
-    controle em vez de mover o polegar.
-    """
     return _trilho(valor, teto, PASSO_DA_FORCA, campo, "intensidade",
                    DICA_DA_FORCA)
 
 
 def _trilho(valor, teto, passo, campo, papel, titulo, extra=""):
-    """O `<input type=range>` das TRÊS barras que se arrastam nesta coluna."""
     return (f'<input class="trilho arrasta" type="range" min="0"'
             f' max="{teto}" step="{passo}" value="{valor}"'
             f' data-papel="{papel}" data-campo="{campo}"'
@@ -326,11 +308,6 @@ def _trilho(valor, teto, passo, campo, papel, titulo, extra=""):
 
 
 def _linha_da_forca(pct, vazio=False):
-    """A linha «Força da vibração»: o controle inteiro · trilho de 0 a 200 · número · `%`.
-
-    Sem os três botões (r3b-05-12): só o trilho, com a porcentagem. `vazio` troca só o texto do
-    número pelo travessão; a estrutura e os endereços são os mesmos nos quatro lugares.
-    """
     trilho = _trilho_arrastavel(pct, TETO_DA_FORCA, "mult-pos")
     return (f'<div class="motor mult">{BOTAO_DA_FORCA}{trilho}'
             f'<span class="num" data-campo="mult">{VAZIO if vazio else pct}</span>'
@@ -338,72 +315,11 @@ def _linha_da_forca(pct, vazio=False):
 
 
 def _trilho_travado():
-    """A barra travada do Padrão: inteira verde, sem arrasto e sem teclado.
-
-    Vive ao lado do `<input>`, e a folha mostra um ou o outro (`.forca.padrao ~
-    .motor`): travar é trocar de elemento, porque um `<input>` escondido não
-    recebe seta nem foco, e um desabilitado cinza o que devia ficar verde.
-    """
     return ('<span class="trilho travada" role="img" aria-disabled="true"'
             ' aria-label="Padrão: o sinal do jogo, sem ajuste"></span>')
 
 
 def _barra_de_motor(valor, sigla, m, ligado, botao, vazio=False):
-    """A linha de UM motor: interruptor · barra que arrasta · número · `%`.
-
-    `vazio` é o lugar SEM CONTROLE, e ele troca só o TEXTO do número pelo
-    travessão — a mesma regra do irmão :func:`_barra`, e a razão inteira está
-    lá. O `<input>` continua com `value="0"` porque um `type=range` não guarda
-    travessão; ele é `display:none` num lugar vazio, e o que a tela mostra é o
-    `—` que a folha põe por cima (`.ctrl[data-conectado="nao"] .motor::after`).
-
-    **É A METADE DE DESENHO QUE A ONDA1-D2 DEIXOU COM ENDEREÇO**, e a decisão
-    é de produto, de 04/09/2026, dita fora das três opções que estavam postas:
-
-        os deslizantes do motor esquerdo e do direito (forte e fraco) se
-        multiplicam com os botões Economia, Padrão e Máximo: com 150% no perfil
-        de vibração e as duas linhas em 100, a vibração dos dois é 150%; com só
-        a do motor fraco em 100 e a outra em 50%, é 150% em um e 75% no
-        outro.
-
-
-    `efetivo(motor) = degrau(coluna) x barra(motor)`, e a conta mora num lugar
-    só, do lado do daemon (`gamepad._mults_por_motor`). Esta linha é o primeiro
-    fator visível ao lado do segundo: os quatro degraus logo acima, a barra
-    aqui.
-
-    **O QUE A LINHA DEIXOU DE MOSTRAR, e onde ele foi parar.** Até 04/09 o
-    número desta linha era o par `weak`/`strong` que o JOGO pediu, de 0 a 255 —
-    LEITURA. Ele não cabe mais no mesmo pixel que o ajuste (duas escalas na
-    mesma barra é a contradição que esta aba mais persegue), e não se perdeu:
-
-    * o **punho que treme** no desenho já sai do mesmo dado (`treme-e`/`treme-d`,
-      `_endereca_o_tremor`), e é ele que responde *"chegou força agora?"*;
-    * o número exato vira o `title` DESTA linha, pintado pelo alvo `atributo`
-      (`motor-{sigla}-pedido`) — e quando não há o que dizer o pintor **APAGA o
-      atributo** (`hefesto_vivo.escrever`, ramo `atributo`), de modo que não
-      sobra dica afirmando um pedido que ninguém mediu.
-
-    **O `data-papel` VAI NO `<input>`, NUNCA NO `<div>` DE FORA** — a lição já
-    paga pela linha "Personalizado": o ouvinte manda `valor: alvo.value ?? ''`,
-    e um `<div>` não tem `value`, então o clique chegaria ao pacote sem
-    quantidade nenhuma. O `data-lado` viaja junto no MESMO elemento, porque é
-    ele que diz ao gesto qual das duas barras foi arrastada
-    (`hefesto_vivo.manda_do_alvo`: `lado: d.lado || ''`).
-
-    **O ENDEREÇO DE PINTURA É NOVO DE PROPÓSITO** (`barra-e`/`barra-e-pct`), e
-    os velhos (`motor-e`, `motor-e-pct`) continuam sendo emitidos pelo pacote.
-    É a PONTE DE PUBLICAÇÃO, e a razão é a mesma do `forca-pct`: a página que
-    se abre hoje ainda tem a linha de leitura, e publicar é ato de quem aprova. Reusar o
-    nome velho para o significado novo faria o produto pintar um multiplicador
-    dentro de uma barra de 0 a 255 — a mentira que esta aba mais persegue.
-
-    `off` SEGUE A BARRA, e não o interruptor: com a barra em 0 aquele motor não
-    treme neste perfil, e é o que o trilho apagado diz. O interruptor de punho
-    continua sem fonte no produto (`app/telas/vibracao.SEM_FONTE['lado:ligado']`)
-    e continua sendo desenho — mas agora o desenho não se contradiz, porque a
-    cena põe os dois de acordo.
-    """
     campo = f"barra-{sigla}"
     titulo = (f'Quanto da vibração chega a este punho — 0 a {TETO_DO_MOTOR}% do'
               f' degrau da coluna. Em 0, este motor fica mudo. Grava na hora, só'
@@ -420,21 +336,6 @@ def _barra_de_motor(valor, sigla, m, ligado, botao, vazio=False):
 
 
 def _linha_da_haptica(valor, ligado, vazio=False):
-    """A linha «Sensor háptico»: interruptor · trilho de 0 a 100 · número · `%` e a luz.
-
-    Desde 02/10/2026 a linha mora na faixa que era do Personalizado, logo abaixo da
-    Força (A-ABA-VIBRACAO-TEM-O-SENSOR-HAPTICO-E-DOIS-TESTES-01); o nome é o
-    do produto, «Sensor háptico». A luz «no ar» é a bolinha depois do `%`, acesa pelo
-    `haptica_no_ar` do `state_full`.
-
-    O mesmo desenho das linhas dos motores, com gesto próprio (`haptica`,
-    porque o teto é outro), e o mesmo par: o
-    interruptor é a barra acima de zero (desligar grava 0, ligar devolve o
-    padrão do dono), sem campo booleano à parte. O teto é lido do esquema
-    (:data:`TETO_DA_HAPTICA`). Onde o Hefesto não está no caminho do controle
-    (o Nativo pelo rádio sem a ponte), o pacote acende `fora` e a linha fica
-    cinza — e o porquê fica no `?` do rótulo, e não na tela aberta.
-    """
     botao = (f'<button class="haptica-lado lado{" on" if ligado else ""}" '
              f'data-gesto="haptica" '
              f'data-campo="lado-h" data-hef-alvo="classe" '
@@ -470,12 +371,6 @@ _CAMPO_DO_DO_ESTILO = {GESTO_DO_EFEITO_HAPTICO: CAMPO_DO_DO_ESTILO_HAPTICO,
 
 
 def _lista_do_efeito(gesto, campo, campo_dica, nome, escolhas, rotulos, dicas, chegada):
-    """Uma lista suspensa do controle: o «—» primeiro e escolhido, «Do estilo» depois, as formas em seguida.
-
-    O gesto do `<select>` e o campo que a pintura escreve nele têm nomes distintos: o pintor
-    acha o valor por `data-campo`, e o clique, por `data-gesto`. A frase da opção escolhida é a
-    dica da caixa em volta da lista (16/10/2026), escrita pelo campo da dica a cada tique.
-    """
     def _do_estilo(chave):
         if chave != padroes.DO_ESTILO:
             return ""
@@ -501,7 +396,6 @@ VAZIO = "—"
 
 
 def _endereca_o_tremor(desenho, pref):
-    """Dá endereço de pintura aos dois grupos de motor do SVG — 03/09/2026."""
     for sigla, m, _k in LADOS:
         ancora = f'id="{pref}-{m["id"]}"'
         if ancora not in desenho:
@@ -515,7 +409,6 @@ def _endereca_o_tremor(desenho, pref):
             f'{ancora} data-campo="treme-{sigla}"'
             f' data-hef-alvo="classe" data-hef-classe="acesa"', 1)
     return desenho
-
 
 
 FOLHA_DOS_28 = re.sub(r"</?style[^>]*>", "", monta_.folha_das_cores())
@@ -544,24 +437,6 @@ _FOLHA_PODADA = re.compile(
 
 
 def _endereca_a_cor(desenho, pref, cor, com_dono=True):
-    """Dá ao `<svg>` o endereço da COR e tira dele a folha de um modelo só.
-
-    `com_dono=False` é o LUGAR VAZIO da mesa, e ele sai daqui **sem**
-    `data-colorway`. Não é economia: é a regra de produto — campo sem informação não
-    mostra nada. Um lugar sem controle não tem modelo, e afirmar "Galactic
-    Purple" ali seria o desenho falando por um aparelho que não existe. Sem o
-    atributo, nenhuma regra da folha casa e o desenho cai no cinza neutro, que é
-    o que o `.ctrl[data-conectado="nao"]` já pinta por cima com `var(--linha)` — a tela não muda
-    um pixel, e o arquivo deixa de afirmar o que não sabe.
-
-    O ENDEREÇO FICA NOS QUATRO, inclusive nos vazios: no dia em que um terceiro
-    controle entrar na mesa, o pintor tem onde escrever o modelo dele.
-
-    RECUSA QUANDO A ÂNCORA SOME, pelas duas vias — `monta.troca` para o `<svg>`
-    e a contagem para a folha. É a lição do `str.replace` que não casava: um
-    endereço que não entra no HTML é uma pintura que não acontece, e isso é
-    silenciosa dos dois lados.
-    """
     quem = f"aba05 · _endereca_a_cor({pref!r})"
     desenho = monta_.troca(
         desenho, quem, f'<svg data-colorway="{cor}" ',
@@ -581,62 +456,6 @@ ESTADO_DO_LUGAR_VAZIO = {"pct": 0,
 
 
 def _coluna(c, e=None, conectado=None):
-    """Uma coluna da mesa: o desenho, o nome, a força, os dois motores, as ações.
-
-    `e` é o estado daquela coluna. Sem ele vale a CENA do mockup
-    (:data:`ESTADO`, chaveada pelo `pref`) para quem está na mesa, e o
-    :data:`ESTADO_DO_LUGAR_VAZIO` para quem não está; com ele a coluna é montada
-    com o que o daemon respondeu. O parâmetro existe para que a tela viva saia do
-    MESMO gerador que a tela aprovada: um segundo emissor de HTML seria o segundo
-    dono do desenho.
-
-    **UMA FUNÇÃO SÓ PARA OS QUATRO LUGARES — 07/09/2026, e é cura de defeito
-    MEDIDO com os quatro DualSense do usuário na mesa.** Havia um `_coluna_vazia()` à
-    parte que devolvia um cartão **sem um único `data-campo` por dentro**:
-
-        <div class="ctrl vazia" …><div class="seg"><span class="nada">—</span></div>…
-
-    O daemon publicava os quatro controles, o pacote mandava as quatro colunas
-    (`a05_vibracao` emite para os QUATRO lugares de propósito) e o piloto fazia
-    `raiz.querySelectorAll('[data-campo="…"]')` dentro do bloco daquele
-    `data-controle` (`hefesto_vivo._pintar`, passo 2). **Sem endereço, o dado
-    chegava e não tinha onde pousar**: o P3 e o P4 continuavam dizendo
-    `P3 • Desconectado` com travessão em tudo, com os aparelhos ligados.
-
-    Medido na página publicada de 06/09, contando `data-campo` por
-    `[data-controle="pN"]`: **P1 e P2 com 14 endereços distintos, P3 e P4 com
-    UM** (o `colorway` do `<svg>`, que só existia por acidente do
-    `_endereca_a_cor`).
-
-    **A CAUSA DE FUNDO ERAM OS DOIS RAMOS**, e é por isso que a cura é fundi-los:
-    o lugar cheio ganhou o degrau endereçado (03/09), o punho que treme (03/09),
-    a cor do plástico (03/09) e as duas barras de motor (04/09) — e nenhuma
-    dessas quatro passou pelo lugar vazio, porque ele era outro texto. **Um dos
-    dois ramos envelheceu sem o outro**, quatro vezes em dois dias, sem uma
-    linha de erro.
-
-    `conectado` DECIDE DUAS COISAS, e só as duas:
-
-    a) **a marca do cartão** — `class="ctrl off"`, `data-conectado="nao"` e o
-       `title`. São as MESMAS marcas que o piloto põe num lugar que esvazia ao
-       vivo (`_pintar`, passo 1b) e TIRA quando o controle chega (passo 1c). É o
-       que faz o lugar reabrir sozinho, sem regerar nada. A classe `vazia`
-       morreu com esta fusão justamente por isso: **o piloto não a conhece**, e
-       um cartão que nascesse com a classe ficaria cinza para sempre, agora com o
-       dado chegando por baixo.
-    b) **o valor INICIAL de cada campo** — o travessão nos números, nenhum
-       degrau aceso, nenhum punho tremendo e nenhum `data-colorway`. Quem some
-       da tela são os WIDGETS, e quem os some é a folha
-       (`.ctrl[data-conectado="nao"] .seg > *{{display:none}}` e os irmãos), que
-       é a mesma cura de 05/09 para a coluna que perde o dono ao vivo. Nada de
-       clicável sobrevive num lugar vazio: `display:none` não recebe clique.
-
-    A ordem de 31/08/2026 continua inteira — *"Deixa os outros espaços dos
-    4 controles a mostra ainda mas cinza igual vc fez na aba jogar."* A coluna
-    continua na tela, com as sete linhas na mesma altura, o nome dizendo a
-    POSIÇÃO e o ESTADO (nunca o do plástico) e o travessão no lugar do ajuste.
-    O que mudou é que agora o cartão tem ONDE receber o controle que chega.
-    """
     if conectado is None:
         conectado = c.get("conectado", True)
     e = e or (ESTADO[c["pref"]] if conectado else ESTADO_DO_LUGAR_VAZIO)
@@ -740,7 +559,6 @@ CSS_DAS_MEDIDAS = f"""
 """
 
 def _colunas_do_corpo(corpo):
-    """O HTML de cada `[data-controle="pN"]`, na língua em que o PILOTO o lê."""
     import re as _re
     ate_a_faixa = corpo.split('class="vib-estado"', 1)[0]
     achados = {}
@@ -753,7 +571,6 @@ def _colunas_do_corpo(corpo):
 
 
 def _conferir(doc):
-    """As decisões de produto nesta aba, conferidas NA SAÍDA. Só o miolo, sem"""
     import re as _re
     corpo = doc.split('<div class="miolo">', 1)[-1].split('<div class="nota">', 1)[0]
     corpo = _re.sub(r"<!--.*?-->", "", corpo, flags=_re.S)
@@ -771,7 +588,7 @@ def _conferir(doc):
     exigir(corpo.count('class="ctrl off"') == len(vazios),
            f"os lugares vazios marcados `ctrl off` não são {len(vazios)}")
     exigir(corpo.count('data-conectado="nao"') == len(vazios),
-           f"os lugares vazios marcados `data-conectado=\"nao\"` não são "  # (noqa-acento)
+           f"os lugares vazios marcados `data-conectado=\"nao\"` não são "
            f"{len(vazios)}")
     exigir("ctrl vazia" not in corpo,
            "a classe `vazia` voltou ao cartão — o piloto tira a `off` e o "
@@ -798,7 +615,7 @@ def _conferir(doc):
                f"os trilhos e o `Testar` voltam a ficar clicáveis "
                f"para um aparelho que não está na mesa")
     exigir('.vib .ctrl[data-conectado="nao"]:not(' not in doc,
-           "voltou uma exceção ao `[data-conectado=\"nao\"]` na folha desta "  # (noqa-acento)
+           "voltou uma exceção ao `[data-conectado=\"nao\"]` na folha desta "
            "aba — a exceção separa o lugar que NASCE vazio do que esvazia ao vivo, e "
            "duas caras para o mesmo estado na mesma tela é o que esta aba mais "
            "persegue")

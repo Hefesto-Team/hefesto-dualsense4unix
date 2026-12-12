@@ -1,10 +1,3 @@
-"""As variáveis de ambiente que o lançamento do jogo leva, num módulo sem dependência.
-
-O ``daemon/launch_env`` materializa estas variáveis para o wrapper, e a ficha de qualificação do
-Proton (``qualificar_proton``) confere o script do Proton contra esta lista, que mora aqui porque
-a ficha roda também pelo Python do sistema (o doctor, o install), onde o daemon não importa: ele
-puxa o ``structlog`` e o resto da pilha do serviço.
-"""
 from __future__ import annotations
 
 ENV_ALLOWLIST = (

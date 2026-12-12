@@ -1,4 +1,3 @@
-"""A memória dos controles: onde a memória mora, e como se guarda e se devolve."""
 from __future__ import annotations
 
 import configparser
@@ -22,7 +21,6 @@ from typing import Any
 
 
 def _carregar_irmao(nome: str, arquivo: Path) -> ModuleType:
-    """Carrega um módulo stdlib pelo caminho, sem o pacote no ``sys.path``."""
     ja = sys.modules.get(nome)
     if ja is not None:
         return ja
@@ -109,13 +107,11 @@ ENV_ENSAIO = "HEFESTO_MEMORIA_ENSAIO"
 
 
 class RecusaError(RuntimeError):
-    """O comando se recusou a seguir — a mensagem diz por quê e o que fazer."""
+    ...
 
 
 @dataclass(frozen=True)
 class Raizes:
-    """Onde cada coisa mora nesta máquina (ou no lar de mentira da régua)."""
-
     lar: Path
     config: Path
     estado: Path
@@ -150,7 +146,6 @@ class Raizes:
 
     @classmethod
     def do_ambiente(cls, env: dict[str, str] | None = None) -> Raizes:
-        """As raízes pela regra XDG (a do ``platformdirs`` no Linux)."""
         e = dict(os.environ if env is None else env)
         lar = Path(e.get("HOME") or pwd.getpwuid(os.getuid()).pw_dir)
 
@@ -182,7 +177,6 @@ class Raizes:
 
 
 def conferir_o_ensaio(raizes: Raizes, env: dict[str, str] | None = None) -> None:
-    """Com ``HEFESTO_MEMORIA_ENSAIO=1``, recusa qualquer raiz de verdade."""
     e = os.environ if env is None else env
     if e.get(ENV_ENSAIO) != "1":
         return
@@ -204,8 +198,6 @@ def conferir_o_ensaio(raizes: Raizes, env: dict[str, str] | None = None) -> None
 
 @dataclass(frozen=True)
 class Lugar:
-    """Um lugar do inventário."""
-
     chave: str
     raiz: str
     caminho: str
@@ -291,7 +283,7 @@ INVENTARIO: tuple[Lugar, ...] = (
         "a última volta do vigia de conexões, com o endereço de cada link",
     ),
     Lugar(
-        "dono-do-p1", "execucao", f"{_C}/dono-do-p1",  # (noqa-acento)
+        "dono-do-p1", "execucao", f"{_C}/dono-do-p1",
         "daemon/subsystems/gamepad.py:_arquivo_do_dono_do_p1",
         USUARIO, CONTROLES, MOVER,
         "o endereço do dono do posto do P1 nesta sessão, para o pad virtual renascer com ele",
@@ -397,7 +389,7 @@ INVENTARIO: tuple[Lugar, ...] = (
         "codigo-das-modificacoes", "dados", f"{_C}/mods",
         "utils/xdg_paths.py:mods_codigo_dir",
         USUARIO, CASA, COPIAR,
-        "o código de cada modificação instalada (ADR-021); a linha da modificação no "
+        "o código de cada modificação instalada; a linha da modificação no "
         "registro mora no mods.json, dentro da configuração",
     ),
     Lugar(
@@ -450,7 +442,6 @@ INVENTARIO: tuple[Lugar, ...] = (
 
 
 def lugares(alcance: str, de_quem: str | None = None) -> tuple[Lugar, ...]:
-    """Os lugares de um alcance. A casa inteira INCLUI o alcance dos controles."""
     if alcance not in ALCANCES:
         raise ValueError(f"alcance desconhecido: {alcance!r}")
     escolhidos = [
@@ -463,7 +454,6 @@ def lugares(alcance: str, de_quem: str | None = None) -> tuple[Lugar, ...]:
 
 
 def _constante_do_dono(dono: str, nome: str) -> str:
-    """Uma constante de texto de ``integrations/<dono>.py``, lida sem importar."""
     import ast
 
     arquivo = Path(__file__).resolve().parents[1] / "integrations" / f"{dono}.py"
@@ -640,17 +630,6 @@ def _ler_ini(texto: str) -> configparser.ConfigParser:
 
 
 def e_controle_pelo_info(texto: str) -> bool:
-    """O ``info`` de um aparelho do BlueZ descreve um controle de jogo?
-
-    Pela CLASSE do aparelho (Bluetooth clássico): classe maior 0x05 (periférico),
-    sem os bits de teclado/apontador, e subclasse joystick (1) ou gamepad (2) —
-    é a mesma conta com que o BlueZ escolhe o ícone ``input-gaming``. O DualSense,
-    o DualShock 4, o Pro Controller e o 8BitDo respondem ``0x002508``. Pela
-    APARÊNCIA (só LE): ``0x03C3`` joystick e ``0x03C4`` gamepad.
-
-    Nenhum modelo, fabricante ou endereço entra na conta: um controle que o
-    produto nunca viu é reconhecido pela classe que ele mesmo anuncia.
-    """
     cp = _ler_ini(texto)
     classe = cp.get("General", "Class", fallback="").strip()
     if classe:
@@ -674,7 +653,6 @@ def e_controle_pelo_info(texto: str) -> bool:
 
 
 def _tem_chave(pasta: Path) -> bool:
-    """A pasta é um pareamento VIVO — tem ``info`` com chave? (a pergunta do"""
     info = pasta / "info"
     if not info.is_file() or info.is_symlink():
         return False
@@ -692,7 +670,6 @@ class Pareamento:
 
 
 def pareamentos_de_controle(bluez: Path) -> list[Pareamento]:
-    """Todos os pareamentos de controle no armazenamento do BlueZ."""
     achados: list[Pareamento] = []
     if not bluez.is_dir():
         return achados
@@ -725,7 +702,6 @@ def sha256_de(caminho: Path) -> str:
 
 
 def retrato(caminho: Path) -> dict[str, str]:
-    """``{relativo: sha256}`` de cada arquivo (e ``->alvo`` de cada link)."""
     saida: dict[str, str] = {}
     if caminho.is_symlink():
         return {".": "->" + os.readlink(caminho)}
@@ -747,7 +723,6 @@ def retrato(caminho: Path) -> dict[str, str]:
 
 
 def _copiar_stat(origem: Path, destino: Path) -> None:
-    """Modo, datas e — sob root — o dono."""
     st = origem.lstat()
     with contextlib.suppress(OSError):
         os.utime(destino, ns=(st.st_atime_ns, st.st_mtime_ns), follow_symlinks=False)
@@ -760,7 +735,6 @@ def _copiar_stat(origem: Path, destino: Path) -> None:
 
 
 def copiar(origem: Path, destino: Path) -> None:
-    """Cópia fiel (links como links, modo, datas; sob root, o dono)."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     if origem.is_symlink():
         os.symlink(os.readlink(origem), destino)
@@ -779,7 +753,6 @@ def copiar(origem: Path, destino: Path) -> None:
 
 
 def mover(origem: Path, destino: Path) -> None:
-    """Move sem apagar nada antes de a cópia estar conferida."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     if destino.exists() or destino.is_symlink():
         raise RecusaError(f"o destino já existe, não sobrescrevo: {destino}")
@@ -807,8 +780,6 @@ def _preparar_pasta(pasta: Path) -> None:
 
 @dataclass
 class Item:
-    """Uma coisa guardada: de onde veio, onde está na pasta, e o retrato."""
-
     chave: str
     origem: str
     guardado: str
@@ -865,7 +836,6 @@ def carimbo_agora(agora: float | None = None) -> str:
 
 
 def pastas_guardadas(raizes: Raizes) -> list[Path]:
-    """As pastas guardadas, da mais velha para a mais nova."""
     if not raizes.guardado.is_dir():
         return []
     return sorted(
@@ -883,7 +853,6 @@ def _ja_devolvida(pasta: Path) -> bool:
 
 
 def escolher_pasta(raizes: Raizes, pedida: str | None, alcance: str | None = None) -> Path:
-    """A pasta pedida (nome ou caminho), ou a mais nova AINDA NÃO devolvida."""
     if pedida:
         candidata = Path(pedida)
         if not candidata.is_absolute():
@@ -901,8 +870,6 @@ def escolher_pasta(raizes: Raizes, pedida: str | None, alcance: str | None = Non
 
 
 class Sistema:
-    """O que o comando pede à máquina. A régua troca por um de mentira."""
-
     @property
     def ensaio(self) -> bool:
         return os.environ.get(ENV_ENSAIO) == "1"
@@ -945,7 +912,6 @@ class Sistema:
     def rodar_parte_do_root(
         self, raizes: Raizes, verbo: str, pasta_root: Path | None, seco: bool
     ) -> dict[str, Any]:
-        """Roda a parte do root; devolve o que a parte relatou."""
         if raizes.raizes_do_root_desviadas:
             return executar_parte_do_root(raizes, verbo, pasta_root, seco=seco)
         if self.ensaio:
@@ -980,14 +946,12 @@ class Sistema:
         return dado if isinstance(dado, dict) else {}
 
     def olhar_o_bluez(self, raizes: Raizes) -> dict[str, Any] | None:
-        """O que só o root lê no BlueZ, para o «limpa?». ``None`` = sem privilégio."""
         try:
             return self.rodar_parte_do_root(raizes, "olhar", None, seco=True)
         except (RecusaError, OSError):
             return None
 
     def root_precisa(self, raizes: Raizes) -> bool:
-        """Há algo do lado do root para olhar? (sem privilégio: só o ``isdir``)."""
         return raizes.bluez.is_dir() or raizes.varlib.is_dir()
 
 
@@ -996,7 +960,6 @@ def _raiz_das_integracoes() -> Path:
 
 
 def _modulo_de_integracao(nome: str) -> ModuleType | None:
-    """Um módulo stdlib de ``integrations/`` (os que o uninstall roda avulsos)."""
     try:
         return importlib.import_module(f"hefesto_dualsense4unix.integrations.{nome}")
     except ImportError:
@@ -1041,7 +1004,6 @@ def _achar_steam(raizes: Raizes, lugar: Lugar) -> list[Path]:
 
 
 def _achar_heroic(raizes: Raizes) -> list[Path]:
-    """O ``config.json`` de toda casa do Heroic em que a carona pode ter escrito."""
     casas = [raizes.lar / rel for rel in PASTAS_DO_HEROIC]
     if raizes.config / "heroic" not in casas:
         casas.append(raizes.config / "heroic")
@@ -1049,7 +1011,6 @@ def _achar_heroic(raizes: Raizes) -> list[Path]:
 
 
 def variaveis_do_produto_no_override(texto: str) -> list[str]:
-    """As chaves do produto no ``[Environment]`` de um override do Flatpak."""
     cp = _ler_ini(texto)
     if not cp.has_section("Environment"):
         return []
@@ -1057,7 +1018,6 @@ def variaveis_do_produto_no_override(texto: str) -> list[str]:
 
 
 def variaveis_do_produto_no_heroic(texto: str) -> list[str]:
-    """As chaves do produto no ``defaultSettings.enviromentOptions`` do Heroic."""
     try:
         dado = json.loads(texto)
     except ValueError:
@@ -1090,7 +1050,6 @@ def _achar_overrides(raizes: Raizes) -> list[Path]:
 
 
 def achar(raizes: Raizes, lugar: Lugar) -> list[Path]:
-    """Os caminhos que EXISTEM agora para um lugar do lado do usuário."""
     if lugar.raiz == "lar" and lugar.caminho.startswith("<steam>"):
         return _achar_steam(raizes, lugar)
     if lugar.raiz == "lar" and lugar.caminho.startswith("<heroic>"):
@@ -1105,7 +1064,6 @@ def achar(raizes: Raizes, lugar: Lugar) -> list[Path]:
 
 
 def _relativo_na_pasta(raizes: Raizes, caminho: Path) -> str:
-    """Onde um caminho do lar mora dentro da pasta: ``pessoa/<raiz>/<rel>``."""
     for nome in ("config", "estado", "dados", "cache", "lar"):
         base = _raiz_de(raizes, nome)
         try:
@@ -1116,7 +1074,6 @@ def _relativo_na_pasta(raizes: Raizes, caminho: Path) -> str:
 
 
 def _perfil_com_ajustes(caminho: Path) -> dict[str, Any] | None:
-    """O perfil como dicionário, se ele tem ajustes por controle."""
     if not caminho.is_file() or caminho.is_symlink():
         return None
     try:
@@ -1129,7 +1086,6 @@ def _perfil_com_ajustes(caminho: Path) -> dict[str, Any] | None:
 
 
 def _gravar_perfil_sem_ajustes(caminho: Path, dado: dict[str, Any]) -> None:
-    """Regrava o perfil sem a chave, no formato do ``profiles/loader.py``"""
     limpo = {k: v for k, v in dado.items() if k != CHAVE_DOS_AJUSTES_POR_CONTROLE}
     texto = json.dumps(limpo, indent=2, ensure_ascii=False) + "\n"
     tmp = caminho.with_name("." + caminho.name + ".esquecer")
@@ -1147,7 +1103,6 @@ class Passo:
 
 
 def montar_plano(raizes: Raizes, alcance: str) -> list[Passo]:
-    """O que o guardar faria do lado do usuário, sem tocar em nada."""
     plano: list[Passo] = []
     vistos: set[Path] = set()
     for lugar in lugares(alcance, USUARIO):
@@ -1175,7 +1130,6 @@ def montar_plano(raizes: Raizes, alcance: str) -> list[Passo]:
 def o_que_nao_existia(
     raizes: Raizes, alcance: str
 ) -> tuple[list[str], list[dict[str, Any]]]:
-    """Os lugares do lado do usuário que o devolver tem de deixar como NÃO estavam."""
     cfg = raizes.config / SLUG
     ausentes: list[str] = []
     curingas: list[dict[str, Any]] = []
@@ -1198,8 +1152,6 @@ def o_que_nao_existia(
 
 @dataclass
 class Relato:
-    """O que o comando fez, em linhas curtas para o terminal."""
-
     pasta: Path | None = None
     linhas: list[str] = field(default_factory=list)
     sobrescritos: list[str] = field(default_factory=list)
@@ -1220,7 +1172,6 @@ def guardar(
     agora: float | None = None,
     parar_o_daemon: bool = True,
 ) -> Relato:
-    """Guarda (move ou copia) a memória do alcance numa pasta datada."""
     conferir_o_ensaio(raizes)
     relato = Relato()
     plano = montar_plano(raizes, alcance)
@@ -1311,7 +1262,6 @@ def devolver(
     agora: float | None = None,
     alcance: str | None = None,
 ) -> Relato:
-    """Devolve o que uma pasta guardou, byte a byte, por cima do que houver."""
     conferir_o_ensaio(raizes)
     pasta = escolher_pasta(raizes, pedida, alcance)
     manifesto = Manifesto.ler(pasta)
@@ -1379,7 +1329,6 @@ def devolver(
 
 
 def _o_que_apareceu(manifesto: Manifesto) -> list[Path]:
-    """O que existe agora num lugar do inventário que o guardar achou vazio."""
     achados: list[Path] = []
     for ausente in manifesto.ausentes:
         caminho = Path(ausente)
@@ -1417,7 +1366,6 @@ def _devolver_um(pasta: Path, item: Item, depois_do_teste: Path, relato: Relato)
 
 
 def _dizer_as_escolhas_de_camada(pasta: Path, manifesto: Manifesto, relato: Relato) -> None:
-    """As camadas que o usuário mandou MANTER não voltam sozinhas — ditas por nome."""
     for item in manifesto.itens:
         if item.chave != "camadas-vulkan":
             continue
@@ -1431,7 +1379,6 @@ def _dizer_as_escolhas_de_camada(pasta: Path, manifesto: Manifesto, relato: Rela
 
 
 def raizes_do_root(env: dict[str, str] | None = None) -> Raizes:
-    """As raízes que a parte do root pode usar."""
     raizes = Raizes.do_ambiente(env)
     if os.geteuid() == 0:
         raizes = Raizes(
@@ -1450,8 +1397,6 @@ def _conferir_pasta_do_root(raizes: Raizes, pasta: Path) -> None:
 
 
 class Bluetooth:
-    """Parar e subir o ``bluetoothd`` pelo roteiro do ``bt_bonds_restore.sh``."""
-
     def __init__(self, raizes: Raizes) -> None:
         self.de_verdade = raizes.raizes_do_root_sao_as_reais and os.geteuid() == 0
         self.parado = False
@@ -1499,7 +1444,6 @@ def _bluetooth_parado(bt: Bluetooth, precisa: bool) -> Iterator[None]:
 
 
 def _apelidos_dos_adaptadores(bluez: Path) -> dict[str, str]:
-    """O ``Alias`` que cada adaptador tem gravado (``<adaptador>/settings``)."""
     apelidos: dict[str, str] = {}
     if not bluez.is_dir():
         return apelidos
@@ -1520,7 +1464,6 @@ def _apelidos_dos_adaptadores(bluez: Path) -> dict[str, str]:
 
 
 def _olhar_no_root(raizes: Raizes) -> dict[str, Any]:
-    """O verbo ``olhar``: só LÊ o BlueZ — os pareamentos de controle e os nomes"""
     pares = pareamentos_de_controle(raizes.bluez)
     return {
         "linhas": [f"pareamento do controle {p.controle} no adaptador {p.adaptador}"
@@ -1534,7 +1477,6 @@ def executar_parte_do_root(
     raizes: Raizes, verbo: str, pasta: Path | None, *, seco: bool,
     bluetooth: Bluetooth | None = None,
 ) -> dict[str, Any]:
-    """O verbo do root: ``esquecer``, ``restaurar`` ou ``olhar`` (só lê)."""
     if verbo == "olhar":
         return {**_olhar_no_root(raizes), "bluetooth": []}
     if pasta is None:
@@ -1613,7 +1555,6 @@ def _esquecer_no_root(raizes: Raizes, pasta: Path, *, seco: bool, bt: Bluetooth)
 
 
 def _pareamento_vivo(bluez: Path, controle: str) -> str | None:
-    """O adaptador em que este controle tem pareamento VIVO agora, ou None."""
     if not bluez.is_dir():
         return None
     for adaptador in sorted(bluez.iterdir()):
@@ -1668,7 +1609,6 @@ def _restaurar_no_root(raizes: Raizes, pasta: Path, *, seco: bool, bt: Bluetooth
 
 
 def _gravar_lapides(lapides: Path, enterrar: list[tuple[str, str]]) -> None:
-    """A lápide do pareamento que o devolver deixou de fora — a MESMA do verbo"""
     if not enterrar or not lapides.parent.is_dir() or lapides.parent.is_symlink():
         return
     if lapides.is_symlink():
@@ -1683,8 +1623,6 @@ def _gravar_lapides(lapides: Path, enterrar: list[tuple[str, str]]) -> None:
 
 @dataclass(frozen=True)
 class Rastro:
-    """Uma sobra do Hefesto depois do uninstall."""
-
     onde: str
     o_que: str
     de_proposito: bool = False
@@ -1706,7 +1644,6 @@ def _regras_udev(raizes: Raizes) -> list[str]:
 
 
 def _globs_do_sistema(raizes: Raizes) -> list[tuple[str, str]]:
-    """``(glob relativo à raiz do sistema, o que é)`` — o que o install escreve."""
     globs = [(f"etc/udev/rules.d/{n}", "regra udev") for n in _regras_udev(raizes)]
     globs += [
         ("etc/modprobe.d/hefesto-*", "opção de módulo"),
@@ -1737,7 +1674,6 @@ _O_QUE_FAZER_SEM_ROOT = (
 
 
 def _rastros_do_bluez(raizes: Raizes, sistema: Sistema | None) -> list[Rastro]:
-    """Os pareamentos de controle e os nomes dos adaptadores — que só o root lê."""
     try:
         olhado: dict[str, Any] | None = _olhar_no_root(raizes)
     except PermissionError:
@@ -1851,21 +1787,10 @@ _INICIOS_DE_NOME_NOSSO = ("hefesto", "br.com.hefesto", "br.dev.hefesto")
 
 
 def _nome_e_nosso(nome: str) -> bool:
-    """O nó, o app ou o fluxo é do Hefesto: o prefixo nosso, ou o ``HEFESTO`` do endpoint.
-
-    O endpoint da háptica se chama ``alsa_output.usb-…_HEFESTO…`` (é ele que o
-    jogo acha como um DualSense de cabo); o nó cru do DualSense de verdade não
-    tem o ``HEFESTO`` e é do usuário.
-    """
     return nome.strip().lower().startswith(_INICIOS_DE_NOME_NOSSO) or "HEFESTO" in nome
 
 
 def linha_nossa_do_wireplumber(arquivo: str, linha: str) -> bool:
-    """A linha ``chave=valor`` do estado do WirePlumber que lembra um nome nosso.
-
-    No ``default-nodes`` o nome é o VALOR (``default.configured.audio.source=…``);
-    no ``stream-properties`` é o fim da CHAVE (``Audio/Sink:node.name:…``).
-    """
     chave, igual, valor = linha.partition("=")
     if not igual:
         return False
@@ -1876,7 +1801,6 @@ def linha_nossa_do_wireplumber(arquivo: str, linha: str) -> bool:
 
 
 def chaves_nossas_do_wireplumber(pasta: Path) -> dict[str, list[str]]:
-    """``{arquivo: [linhas nossas]}`` do estado do WirePlumber em ``pasta``. Só lê."""
     achadas: dict[str, list[str]] = {}
     for nome in ARQUIVOS_DO_ESTADO_DO_WIREPLUMBER:
         arquivo = pasta / nome
@@ -1893,11 +1817,6 @@ def chaves_nossas_do_wireplumber(pasta: Path) -> dict[str, list[str]]:
 
 
 def tirar_as_chaves_nossas_do_wireplumber(pasta: Path) -> int:
-    """Reescreve o estado do WirePlumber sem as linhas nossas. Devolve quantas saíram.
-
-    As linhas do arquivo ficam byte a byte, na ordem. Quem chama para o WirePlumber
-    antes (ele grava o estado ao sair, e regravaria as nossas) e o religa depois.
-    """
     tiradas = 0
     for nome in chaves_nossas_do_wireplumber(pasta):
         arquivo = pasta / nome
@@ -1931,7 +1850,6 @@ _SUFIXOS_DAS_COPIAS = (".bak.hefesto-", ".bak.steam-input")
 
 
 def _copias_ao_lado(arquivo: Path) -> list[Rastro]:
-    """As cópias de antes de o Hefesto mexer neste arquivo — uma linha só."""
     try:
         copias = [c for c in arquivo.parent.glob(f"{arquivo.name}.bak.*")
                   if any(c.name.startswith(arquivo.name + s) for s in _SUFIXOS_DAS_COPIAS)]
@@ -2005,7 +1923,6 @@ def _rastros_nos_lancadores(raizes: Raizes) -> list[Rastro]:
 
 
 def conferir_a_casa(raizes: Raizes, sistema: Sistema | None = None) -> list[Rastro]:
-    """Depois do uninstall: o que sobrou do Hefesto, lugar por lugar."""
     return (_rastros_do_lar(raizes) + _rastros_do_wireplumber(raizes)
             + _rastros_nos_lancadores(raizes) + _rastros_do_sistema(raizes, sistema))
 

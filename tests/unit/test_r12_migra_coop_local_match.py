@@ -1,5 +1,3 @@
-"""R-12 (auditoria 23/07) — migração one-shot do `match` do coop_local."""
-
 from __future__ import annotations
 
 import json
@@ -87,7 +85,6 @@ class TestMigracao:
         assert _roda(dest, src) == []
 
     def test_sem_mode_coop_nao_migra(self, tmp_path: Path) -> None:
-        """Só o coop_local (gamepad+coop) é o alvo — não um criteria vazio qualquer."""
         outro = dict(FABRICA_VELHO)
         outro["mode"] = {"kind": "desktop"}
         dest, src = _monta(tmp_path, outro)

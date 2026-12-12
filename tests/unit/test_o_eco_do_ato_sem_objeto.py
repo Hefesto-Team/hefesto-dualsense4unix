@@ -1,23 +1,3 @@
-"""O eco do ato sem objeto — O-ECO-DO-ATO-SEM-OBJETO-01.
-
-O DEFEITO, medido nesta árvore com o handle de produção e o laço de produção
--------------------------------------------------------------------------
-O 🎙 da tela cala o controle (o mudo vai ao firmware e demora a confirmar). O
-dedo do usuário aperta o botão do plástico ANTES de o bit confirmar. O aperto sempre
-pediu «o contrário do bit lido», e o bit lido ainda era o velho: pedia o MESMO
-que o 🎙. Quem decidia o que o dedo pediu era um relógio — o `_ECO_DO_ATO`
-(2 s), que engolia o aperto calado, com log só em debug, e que perdeu o objeto
-quando o gesto virou o botão (nada que o Hefesto escreve aperta o botão).
-
-A CURA, NA ORIGEM: o aperto se lê contra o que o firmware vai segurar (a
-posse nossa, com a escrita viva), não contra o bit do report; e o aperto que
-chega com a escrita em voo termina com o firmware no pedido, sem a
-idempotência pular sobre o bit velho. Sai o eco inteiro: uma guarda de tempo
-só (o sossego de 1,0 s).
-
-As réguas valem nos dois transportes e para os quatro jogadores.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -36,7 +16,7 @@ from hefesto_dualsense4unix.daemon.subsystems import (
     recado_do_microfone,
 )
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import STATUS_MIC_MUDO
-from tests.unit.test_o_botao_do_mic_so_obedece_a_mao import _backend, _Handle, _report
+from tests.unit.apoio_o_botao_do_mic_so_obedece_a_mao import _backend, _Handle, _report
 from tests.unit.test_os_quatro_microfones_ficam_no_ar import (
     MESA_DO_USUARIO,
     P1,
@@ -61,13 +41,11 @@ def _segurar(h: Any, transporte: str, *, status: int, botao: bool = False, n: in
 
 
 def _borda(backend: Any, uniq: str) -> tuple[int, bool, bool | None]:
-    """`(seq, pedido, em_voo)` da borda; `em_voo` é `None` se a tupla não o traz."""
     cru = tuple(backend.bordas_do_mic()[uniq])
     return (cru[0], cru[1], cru[3] if len(cru) > 3 else None)
 
 
 def _apertar(h: Any, transporte: str, *, bit: int) -> None:
-    """O dedo desce e sobe com o bit do report em `bit` (o do instante do aperto)."""
     _segurar(h, transporte, status=bit, botao=True, n=5)
     _segurar(h, transporte, status=bit, botao=False, n=20)
 
@@ -75,7 +53,6 @@ def _apertar(h: Any, transporte: str, *, bit: int) -> None:
 @_TRANSPORTES
 @pytest.mark.parametrize("jogador", range(4))
 def test_o_pedido_do_aperto_e_o_contrario_da_posse_em_voo(transporte: str, jogador: int) -> None:
-    """Posse `True` (o 🎙 calou), bit ainda livre: o aperto pede LIGAR."""
     uniq = _QUATRO[jogador]
     h = _Handle()
     backend = _backend({uniq: h})
@@ -96,7 +73,6 @@ def test_o_pedido_do_aperto_e_o_contrario_da_posse_em_voo(transporte: str, jogad
 @_TRANSPORTES
 @pytest.mark.parametrize("jogador", range(4))
 def test_o_pedido_com_a_posse_ja_confirmada_e_o_de_sempre(transporte: str, jogador: int) -> None:
-    """Posse e bit concordam: nada muda — o aperto pede o contrário dos dois."""
     uniq = _QUATRO[jogador]
     h = _Handle()
     backend = _backend({uniq: h})
@@ -112,7 +88,6 @@ def test_o_pedido_com_a_posse_ja_confirmada_e_o_de_sempre(transporte: str, jogad
 
 @_TRANSPORTES
 def test_com_a_posse_ao_contrario_do_bit_o_pedido_ainda_e_o_da_posse(transporte: str) -> None:
-    """A posse `False` (o 🎙 ligou) com o bit ainda mudo: o aperto pede CALAR."""
     uniq = _QUATRO[0]
     h = _Handle()
     backend = _backend({uniq: h})
@@ -128,7 +103,6 @@ def test_com_a_posse_ao_contrario_do_bit_o_pedido_ainda_e_o_da_posse(transporte:
 
 @_TRANSPORTES
 def test_onde_o_jogo_e_dono_do_hidraw_a_referencia_e_o_bit(transporte: str) -> None:
-    """Com `_output_muted` a posse não vai ao fio: o aperto pede o contrário do bit."""
     uniq = _QUATRO[1]
     h = _Handle()
     h._output_muted = True
@@ -159,8 +133,6 @@ LATENCIA_S = 0.03
 
 
 class _Aparelho:
-    """O firmware e o kernel do P3, no tempo: o bit só confirma depois da latência."""
-
     def __init__(self, handle: Any) -> None:
         self.h = handle
         self.bit = False
@@ -185,7 +157,6 @@ class _Aparelho:
             await asyncio.sleep(0.005)
 
     async def apertar(self) -> None:
-        """O dedo: o kernel alterna o seu mudo e o escreve já."""
         self.botao = True
         await asyncio.sleep(0.02)
         self.kernel = not self.kernel
@@ -198,8 +169,6 @@ class _Aparelho:
 
 
 class _Mesa(bp.PyDualSenseController):
-    """O controlador de produção sobre handles de produção, sem aparelho."""
-
     def __new__(cls, *_a: Any) -> Any:
         return object.__new__(cls)
 
@@ -285,7 +254,6 @@ def mundo(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 async def _corrida(mundo: Any, *, aperto_em_s: float) -> _Aparelho:
-    """O 🎙 cala o P3; o dedo aperta `aperto_em_s` depois; o laço inteiro corre."""
     d = mundo.daemon
     aparelho = _Aparelho(mundo.handles[_n(P3)])
     tarefas = [
@@ -323,7 +291,6 @@ async def _corrida(mundo: Any, *, aperto_em_s: float) -> _Aparelho:
 def test_o_aperto_dentro_da_escrita_e_depois_do_usuario_dao_o_mesmo_ato(
     mundo: Any, aperto_em_s: float
 ) -> None:
-    """Logo após o 🎙 (bit velho) ou a 0,4 s (confirmado): P3 no ar, sem recado, firmware ligado."""
     aparelho = asyncio.run(_corrida(mundo, aperto_em_s=aperto_em_s))
 
     no_ar = mundo.registro.no_ar()
@@ -344,7 +311,6 @@ _NOMES_DO_ECO = ("_ECO_DO_ATO", "ECO_DO_ATO_S", "_marcar_eco_do_ato", "_borda_e_
 
 
 def test_o_laco_do_botao_nao_carrega_o_eco() -> None:
-    """Os nomes que o laço consulta não incluem o eco; o módulo não o define."""
     nomes = set(hotkey.mic_button_loop.__code__.co_names)
     achados = [n for n in _NOMES_DO_ECO if n in nomes]
     assert achados == [], f"o laço do botão ainda consulta o eco: {achados}"
@@ -360,8 +326,6 @@ def test_a_metade_do_firmware_nao_tem_mais_o_parametro_do_eco() -> None:
 
 
 class _ControleQueMudouDeDono:
-    """A posse já é de OUTRO ato (o aperto soltou a velha e tomou uma nova)."""
-
     def __init__(self, posse: bool | None) -> None:
         self.posse = posse
         self.escritas: list[bool | None] = []
@@ -381,7 +345,6 @@ class _ControleQueMudouDeDono:
 def test_a_confirmacao_do_ato_velho_nao_devolve_a_posse_do_ato_novo(
     posse: bool | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O bit confirmou o calar velho, mas a posse já pede LIGAR (ou é do kernel)."""
     monkeypatch.setattr(hotkey, "PASSO_DA_CONFIRMACAO_S", 0.001)
     controle = _ControleQueMudouDeDono(posse)
     daemon = SimpleNamespace(
@@ -407,7 +370,6 @@ def test_a_confirmacao_do_ato_velho_nao_devolve_a_posse_do_ato_novo(
 
 
 def test_a_confirmacao_do_proprio_ato_devolve_a_posse() -> None:
-    """O outro lado: a posse ainda é a deste ato e o bit confirmou — devolve."""
     controle = _ControleQueMudouDeDono(True)
     daemon = SimpleNamespace(
         controller=controle,

@@ -1,10 +1,3 @@
-"""A porta vê a tela do jogo pelo portal, ligada ao serviço (02/11/2026, ensaio).
-
-A fonte de mentira entrega quadros sintéticos à ``Captura`` que a porta liga: a extensão que assina
-``jogo.tela`` e pede ``tela.ver`` recebe os cinco números, e as regiões que declara. Sem o pedido a
-fonte nem abre; o último que larga o tópico a fecha. No modo de mentira, a fonte do sistema é a
-ausente.
-"""
 from __future__ import annotations
 
 import asyncio

@@ -1,4 +1,3 @@
-"""Testes do instalador da unit systemd --user `hefesto-dualsense4unix.service`."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -15,7 +14,6 @@ from hefesto_dualsense4unix.daemon.service_install import (
 
 @pytest.fixture
 def isolated_systemd_user(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Aponta `user_unit_dir()` para tmp e força `find_assets_dir()` ao repo."""
     xdg_config = tmp_path / "config"
     xdg_config.mkdir()
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_config))
@@ -52,7 +50,6 @@ def test_find_assets_dir_retorna_path_existente():
 def test_install_copia_unit_sem_enable_por_default(
     isolated_systemd_user: Path, dummy_systemctl: list
 ):
-    """BUG-MULTI-INSTANCE-01: auto-start é opt-in (enable=False por padrão)."""
     installer = ServiceInstaller()
     dst = installer.install()
     assert dst.name == SERVICE_NORMAL
@@ -70,7 +67,6 @@ def test_install_copia_unit_sem_enable_por_default(
 def test_install_enable_opt_in(
     isolated_systemd_user: Path, dummy_systemctl: list
 ):
-    """enable=True habilita auto-start no boot."""
     installer = ServiceInstaller()
     installer.install(enable=True)
 
@@ -113,7 +109,6 @@ def test_start_stop_restart_status(isolated_systemd_user: Path, dummy_systemctl:
 def test_status_text_unit_nao_instalada_retorna_mensagem_clara(
     isolated_systemd_user: Path, dummy_systemctl: list
 ):
-    """Sem unit em user_unit_dir nem SYSTEM_UNIT_DIRS, status_text retorna"""
     installer = ServiceInstaller()
     text = installer.status_text()
     assert "não instalada" in text
@@ -123,7 +118,6 @@ def test_status_text_unit_nao_instalada_retorna_mensagem_clara(
 def test_status_text_concatena_stdout_e_stderr(
     isolated_systemd_user: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """Quando systemctl status escreve em stderr, mensagem fica acessível."""
     isolated_systemd_user.mkdir(parents=True, exist_ok=True)
     (isolated_systemd_user / SERVICE_NORMAL).write_text("dummy")
 

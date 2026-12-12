@@ -1,5 +1,3 @@
-"""O BYTE [2] DO DEGRAU — a variável que as seis passadas não variaram."""
-
 from __future__ import annotations
 
 import pytest
@@ -18,7 +16,6 @@ QUADROS = [b"\xaa" * af.BYTES_POR_QUADRO_OPUS, b"\xbb" * af.BYTES_POR_QUADRO_OPU
 
 
 def test_o_terceiro_corpo_traz_o_byte_dois_que_o_ensaio_mediu() -> None:
-    """`[2] = 0x10`, o mesmo do 0x31 que acendeu a lightbar por rádio."""
     pkt = af.montar_com_o_common_preservado(QUADROS, COMMON)
     assert pkt[2] == BT_TAG == 0x10, (
         f"o terceiro corpo saiu com [2]=0x{pkt[2]:02x}; o único valor que esta "
@@ -28,7 +25,6 @@ def test_o_terceiro_corpo_traz_o_byte_dois_que_o_ensaio_mediu() -> None:
 
 
 def test_os_dois_arranjos_continuam_escrevendo_noventa_e_um_ali() -> None:
-    """O *"sem"* do par, e ele NÃO é um defeito a curar — é o outro lado."""
     pacotes = {a.nome: a.montar(QUADROS) for a in af.ARRANJOS}
     assert set(pacotes) == {"ds5dongle", "senshi"}
     for nome, pkt in pacotes.items():
@@ -39,7 +35,6 @@ def test_os_dois_arranjos_continuam_escrevendo_noventa_e_um_ali() -> None:
 
 
 def test_o_common_de_quarenta_e_sete_bytes_sobrevive_em_tres_a_quarenta_e_nove() -> None:
-    """Preservado quer dizer IDÊNTICO, e a régua compara os 47 bytes."""
     pkt = af.montar_com_o_common_preservado(QUADROS, COMMON)
     vindo = bytes(pkt[af.OFFSET_DO_COMMON : af.OFFSET_DO_COMMON + COMMON_LEN])
     assert vindo == COMMON, (
@@ -49,7 +44,6 @@ def test_o_common_de_quarenta_e_sete_bytes_sobrevive_em_tres_a_quarenta_e_nove()
 
 
 def test_o_common_e_o_mesmo_que_o_produto_ja_manda_no_trinta_e_um() -> None:
-    """O envelope é EMPRESTADO, não reconstruído — dono único."""
     trinta_e_um = build_bt_report(bytes(range(COMMON_LEN)))
     assert trinta_e_um[2] == BT_TAG
     pkt = af.montar_com_o_common_preservado(QUADROS, trinta_e_um[3 : 3 + COMMON_LEN])
@@ -59,13 +53,11 @@ def test_o_common_e_o_mesmo_que_o_produto_ja_manda_no_trinta_e_um() -> None:
 
 
 def test_um_common_de_tamanho_errado_e_recusado() -> None:
-    """Ausência é resposta: um envelope truncado não vira report silencioso."""
     with pytest.raises(ValueError, match="47"):
         af.montar_com_o_common_preservado(QUADROS, COMMON[:-1])
 
 
 def test_o_opus_comeca_logo_depois_do_common() -> None:
-    """[50] é a tag, [51] o `len`, e os quadros a partir de [52]."""
     pkt = af.montar_com_o_common_preservado(QUADROS, COMMON)
     assert af.OFFSET_APOS_O_COMMON == 50
     assert pkt[50] == af.tag_tlv(af.BLOCO_SPEAKER, duplo=True)
@@ -75,7 +67,6 @@ def test_o_opus_comeca_logo_depois_do_common() -> None:
 
 
 def test_o_orcamento_do_degrau_e_respeitado_e_nao_estimado() -> None:
-    """493 bytes livres no 0x39 — e o que não cabe é RECUSADO, não truncado."""
     assert af.orcamento_do_degrau(0x39) == 493
     cabem = [b"\x01" * af.BYTES_POR_QUADRO_OPUS] * 2
     assert len(af.montar_com_o_common_preservado(cabem, COMMON)) == 547
@@ -86,7 +77,6 @@ def test_o_orcamento_do_degrau_e_respeitado_e_nao_estimado() -> None:
 
 
 def test_o_crc_e_o_do_produto_e_fecha_sobre_o_corpo_inteiro() -> None:
-    """A hipótese do CRC está REFUTADA, e esta régua guarda a refutação."""
     import zlib
 
     assert zlib.crc32(b"\xa2") == 0xEADA2D49
@@ -97,14 +87,12 @@ def test_o_crc_e_o_do_produto_e_fecha_sobre_o_corpo_inteiro() -> None:
 
 @pytest.mark.parametrize("tag", [0x13, 0x16])
 def test_a_tag_do_bloco_continua_escolhivel(tag: int) -> None:
-    """0x13 (alto-falante) e 0x16 (fone) — as duas que o ensaio já varreu."""
     pkt = af.montar_com_o_common_preservado(QUADROS, COMMON, tag_audio=tag)
     assert pkt[2] == BT_TAG, "variar a tag não pode mexer no byte [2]"
     assert pkt[af.OFFSET_APOS_O_COMMON] == af.tag_tlv(tag, duplo=True)
 
 
 def test_a_sequencia_rotaciona_no_nibble_alto() -> None:
-    """O nibble de sequência já estava tratado e não explica o silêncio."""
     for seq in (0, 1, 15, 16, 17):
         pkt = af.montar_com_o_common_preservado(QUADROS, COMMON, seq=seq)
         assert pkt[1] == (seq & 0x0F) << 4, f"seq={seq} saiu como 0x{pkt[1]:02x}"
@@ -114,7 +102,6 @@ _COMMON_NO_0X36 = slice(13, 13 + COMMON_LEN)
 
 
 def _bomba(common: bytes | None) -> af.BombaDeSomPeloRadio:
-    """A bomba da ponte, com um encoder de mentira. **Nasce SECA.**"""
     quadro = b"\xcc" * af.BYTES_POR_QUADRO_OPUS
     return af.BombaDeSomPeloRadio(
         fonte=lambda n: b"\x00" * n,
@@ -124,7 +111,6 @@ def _bomba(common: bytes | None) -> af.BombaDeSomPeloRadio:
 
 
 def test_o_corpo_que_a_bomba_monta_leva_o_common_do_produto() -> None:
-    """O ``0x10`` do ``0x36`` da BOMBA leva o mesmo ``common`` do 0x31 do produto."""
     envelope = af.common_de_audio()
     report = _bomba(envelope).um_report()
     assert report is not None
@@ -137,7 +123,6 @@ def test_o_corpo_que_a_bomba_monta_leva_o_common_do_produto() -> None:
 
 
 def test_a_bomba_sem_estado_nao_manda_o_0x10_no_quadro_so_de_som() -> None:
-    """O ``0x10`` neutro solta o motor (26/10) e o som toca sem ele (03/10): só a háptica o leva."""
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import BLOCO_SPEAKER
 
     report = _bomba(None).um_report()
@@ -146,7 +131,6 @@ def test_a_bomba_sem_estado_nao_manda_o_0x10_no_quadro_so_de_som() -> None:
 
 
 def test_o_envelope_do_ensaio_pede_os_tres_campos_que_o_mapa_nomeia() -> None:
-    """Rota, volume e pré-amp — os TRÊS, com os bits de validação ligados."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     envelope = af.common_de_audio()
@@ -165,7 +149,6 @@ def test_o_envelope_do_ensaio_pede_os_tres_campos_que_o_mapa_nomeia() -> None:
 
 
 def test_o_envelope_nao_apaga_o_caminho_do_microfone() -> None:
-    """A cicatriz de 02/08/2026: o `common[7]` carrega a rota E o mic."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     envelope = af.common_de_audio()
@@ -176,6 +159,5 @@ def test_o_envelope_nao_apaga_o_caminho_do_microfone() -> None:
 
 
 def test_os_arranjos_externos_continuam_sem_common() -> None:
-    """A recusa é SÓ do corpo que preserva — os dois candidatos não mudam."""
     for arranjo in af.ARRANJOS:
         assert arranjo.common_preservado is False

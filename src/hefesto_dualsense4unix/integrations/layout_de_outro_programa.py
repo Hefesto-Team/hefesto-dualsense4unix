@@ -1,10 +1,3 @@
-"""O layout montado em outro programa vira o que o perfil do Hefesto entende.
-
-Por valor, sem guardar o formato alheio: da Steam (o ``controller_*.vdf`` do jogo) saem a troca de
-botões e a mira no giro; do DS4Windows (o XML do perfil), a troca de botões, a luz e a zona
-morta. O resultado é um :class:`LayoutDeFora`; layout sem nada que o perfil entenda é vazio e não
-cria seção nenhuma.
-"""
 from __future__ import annotations
 
 import re
@@ -82,8 +75,6 @@ _PREFERENCIA_DO_ARQUIVO = ("controller_ps5", "controller_ps4", "controller_xboxo
 
 @dataclass(frozen=True)
 class LayoutDeFora:
-    """O que se aproveitou do layout de fora, nos campos do perfil."""
-
     origem: str
     remapeamento: Mapping[str, str] = field(default_factory=dict)
     giro_no_analogico: bool = False
@@ -96,7 +87,6 @@ class LayoutDeFora:
                     or self.zona_morta is not None)
 
     def resumo(self, teto: int = 3) -> str:
-        """A linha curta que a tela mostra: ``Cruz ↔ Círculo · mira no giro``."""
         partes: list[str] = []
         vistos: set[str] = set()
         for origem, destino in self.remapeamento.items():
@@ -117,10 +107,6 @@ class LayoutDeFora:
         return " · ".join(partes)
 
     def aplicar(self, dados: Mapping[str, Any]) -> dict[str, Any]:
-        """Os dados do perfil com as seções que o layout traz; o que ele não diz fica como está.
-
-        Layout vazio devolve os dados iguais: nenhuma seção nasce.
-        """
         novos = dict(dados)
         if self.remapeamento:
             novos["remapeamento"] = dict(self.remapeamento)
@@ -140,7 +126,6 @@ class LayoutDeFora:
 
 
 def _remapeamento_valido(bruto: Mapping[str, str]) -> dict[str, str]:
-    """O mapa sem o que o remapeamento recusa: a troca igual, a colisão e o que não alcança."""
     mapa = {o: d for o, d in bruto.items() if o != d and o in REMAPEAVEIS and d in REMAPEAVEIS}
     while mapa:
         try:
@@ -158,7 +143,6 @@ def _remapeamento_valido(bruto: Mapping[str, str]) -> dict[str, str]:
 
 
 def _ler_vdf(texto: str) -> list[tuple[str, Any]]:
-    """O VDF como lista de pares: o valor é texto, ou uma lista de pares quando é bloco."""
     pilha: list[list[tuple[str, Any]]] = [[]]
     chaves: list[str] = []
     pendente: str | None = None
@@ -205,8 +189,6 @@ def _texto(pares: list[tuple[str, Any]], nome: str) -> str:
 
 
 def _grupos_ativos(mapeamentos: list[tuple[str, Any]]) -> set[str]:
-    """Os ``id`` dos grupos ligados no primeiro conjunto de ações; o inativo e o de troca de modo
-    só valem enquanto a pessoa segura outro botão, e ficam de fora."""
     for preset in _blocos(mapeamentos, "preset"):
         ativos: set[str] = set()
         for ligacoes in _blocos(preset, "group_source_bindings"):
@@ -231,13 +213,6 @@ def _binding_de_press(entrada: list[tuple[str, Any]]) -> str:
 
 
 def layout_da_steam(texto: str) -> LayoutDeFora:
-    """O layout do ``controller_*.vdf`` do jogo: a troca de botões e o giro no analógico.
-
-    Só o toque cheio ligado a um botão do controle, num grupo ligado no primeiro conjunto de ações,
-    conta; tecla, mouse, camada, outro ativador e grupo inativo ficam de fora. A ligação vem como a
-    Steam a grava (``xinput_button B, , ``). Texto que não é VDF, ou sem o bloco
-    ``controller_mappings``, é layout vazio.
-    """
     vazio = LayoutDeFora(ORIGEM_STEAM)
     if len(texto) > TETO_DO_ARQUIVO:
         return vazio
@@ -268,11 +243,6 @@ def layout_da_steam(texto: str) -> LayoutDeFora:
 
 
 def layout_do_jogo_na_steam(pasta_do_jogo: Path) -> LayoutDeFora:
-    """O layout da pasta ``<configs>/<appid>``: o primeiro arquivo, na preferência, com algo.
-
-    Só contam os layouts que a Steam aplica ao DualSense e ao controle virtual do modo Xbox; o do
-    Switch, do toque no celular e de outro controle desenha outros botões e fica de fora.
-    """
     try:
         arquivos = [p for p in pasta_do_jogo.glob("controller_*.vdf")
                     if p.stem in _PREFERENCIA_DO_ARQUIVO and p.is_file()]
@@ -326,15 +296,6 @@ def _zona_morta_do_ds4windows(raiz: ET.Element) -> int | None:
 
 
 def layout_do_ds4windows(texto: str) -> LayoutDeFora:
-    """O perfil XML do DS4Windows: a troca de botões, a luz e a zona morta (de 0 a 127 vira %).
-
-    O botão vem como o DS4Windows o grava: o nome do botão do DualShock e a saída pelo nome do
-    controle do Xbox (``<Cross>B Button</Cross>``); a troca presa a um botão de troca (``Trigger``)
-    fica de fora.
-
-    Documento com declaração de tipo ou entidade é recusado antes de ler. XML que não abre, ou
-    sem nada que o perfil entenda, é layout vazio.
-    """
     vazio = LayoutDeFora(ORIGEM_DS4WINDOWS)
     if len(texto) > TETO_DO_ARQUIVO or re.search(r"<!(DOCTYPE|ENTITY)", texto, re.IGNORECASE):
         return vazio
@@ -357,7 +318,6 @@ def layout_do_ds4windows(texto: str) -> LayoutDeFora:
 
 
 def e_perfil_do_ds4windows(texto: str) -> bool:
-    """O texto é um perfil XML do DS4Windows (pela raiz), e não um perfil do Hefesto."""
     corpo = texto.lstrip("\ufeff").lstrip()
     if not corpo.startswith("<") or re.search(r"<!(DOCTYPE|ENTITY)", corpo, re.IGNORECASE):
         return False
@@ -368,7 +328,6 @@ def e_perfil_do_ds4windows(texto: str) -> bool:
 
 
 def pasta_do_jogo(appid: str, home: Path | None = None) -> list[Path]:
-    """As pastas ``<configs por jogo>/<appid>`` das contas da Steam desta máquina que existem."""
     from hefesto_dualsense4unix.integrations import steam_input_ponte as sip
     from hefesto_dualsense4unix.integrations.steam_launch_options import discover_vdfs
 
@@ -383,7 +342,6 @@ def pasta_do_jogo(appid: str, home: Path | None = None) -> list[Path]:
 
 
 def layout_do_jogo(appid: str, home: Path | None = None) -> LayoutDeFora:
-    """O layout que a Steam guarda para o jogo ``appid``, ou vazio quando não há nenhum."""
     for pasta in pasta_do_jogo(appid, home):
         layout = layout_do_jogo_na_steam(pasta)
         if not layout.vazio:
@@ -392,7 +350,6 @@ def layout_do_jogo(appid: str, home: Path | None = None) -> LayoutDeFora:
 
 
 def perfil_do_layout(layout: LayoutDeFora, nome: str) -> Any:
-    """Um perfil novo, para qualquer jogo, só com o que o layout traz. Layout vazio recusa."""
     from hefesto_dualsense4unix.profiles.schema import Profile
 
     if layout.vazio:
@@ -416,11 +373,6 @@ def _perfil_que_casa_com_o_jogo(appid: str, incumbente: Any = _DO_PROCESSO) -> s
 
 def levar_ao_perfil_do_jogo(appid: str, layout: LayoutDeFora, nome_do_jogo: str = "",
                             incumbente: Any = _DO_PROCESSO) -> str:
-    """Leva o layout ao perfil do jogo ``appid``, o que ``perfil_do_appid`` elege, e devolve o nome.
-
-    Sem perfil para o jogo, nasce um que casa só com ele. ``incumbente`` é o perfil que vale agora
-    (o empate elege o mesmo que o serviço). Só as seções que o layout traz mudam; vazio recusa.
-    """
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.profiles.schema import Profile
 

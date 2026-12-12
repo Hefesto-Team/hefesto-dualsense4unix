@@ -1,11 +1,3 @@
-"""O tremor que o jogo ignora a janela também ignora.
-
-O-TREMOR-QUE-O-JOGO-IGNORA-A-JANELA-TAMBEM-IGNORA-01: o leitor guarda o instante de cada borda, o
-`core/filtro_de_botao` (o dono da regra do pad) diz quantos apertos contam e a `NavegacaoInterna`
-soma só esses. Vale para o leitor do posto, o do co-op e o passivo do hub, que chegam todos pelo
-mesmo `navegacao.foco`. Relógio de mentira nos eventos; nenhum nó de verdade.
-MORDIDA: o `contar` sem o filtro (`filtrados = None`) devolve 2 no controle com repique.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -30,9 +22,6 @@ MINIMO = Filtro(aperto_minimo_s=0.050)
 
 
 class _Mesa:
-    """Os quatro leitores e o relógio dos eventos: o P1 no posto (cabo), o P2 passivo no hub
-    (rádio), o P3 no co-op (rádio) e o P4 passivo (cabo)."""
-
     def __init__(self, filtros: dict[str, Filtro]) -> None:
         self.agora = 1000.0
         self.relogio_do_foco = 0.0
@@ -62,7 +51,6 @@ class _Mesa:
         self.foco()
 
     def foco(self) -> dict[str, dict[str, int]]:
-        """Um tique da janela: o `navegacao.foco` de verdade, com os toques de cada controle."""
         resposta = asyncio.run(self.servidor._handle_navegacao_foco({"ativa": True}))
         toques: dict[str, dict[str, int]] = resposta["toques"]
         return toques
@@ -74,7 +62,6 @@ class _Mesa:
                             sec=int(self.agora), usec=round((self.agora % 1) * 1e6)), ecodes)
 
     def repica(self, uniq: str) -> None:
-        """X apertado, solto e reapertado 60 ms depois de soltar."""
         self.botao(uniq, True, 200)
         self.botao(uniq, False, 20)
         self.botao(uniq, True, 60)
@@ -82,8 +69,6 @@ class _Mesa:
 
 
 def test_o_x_que_repica_conta_um_onde_ha_filtro_e_dois_onde_nao_ha() -> None:
-    """O P2 (passivo, rádio) e o P3 (co-op) têm 120 ms de repique; o P1 (posto, cabo) e o P4
-    (passivo, cabo) não têm filtro."""
     mesa = _Mesa({P2: REPIQUE, P3: REPIQUE})
     for uniq in (P1, P2, P3, P4):
         mesa.repica(uniq)
@@ -159,8 +144,6 @@ def test_sem_foco_o_toque_nao_conta_e_o_filtro_segue_o_botao() -> None:
 
 @pytest.mark.parametrize("uniq", [P1, P2, P3])
 def test_o_controle_que_sai_e_volta_segue_contando_pelo_filtro(uniq: str) -> None:
-    """O leitor novo recomeça a numeração das bordas. MORDIDA: sem o recomeço da vista, o toque
-    depois da volta não conta."""
     mesa = _Mesa({uniq: REPIQUE})
     mesa.repica(uniq)
     assert mesa.foco()[uniq]["x"] == 1
@@ -188,8 +171,6 @@ def test_o_leitor_guarda_as_ultimas_bordas_com_o_instante_do_evento() -> None:
 
 
 def test_a_regra_da_janela_e_a_do_pad_e_o_estado_e_proprio() -> None:
-    """O filtro da janela usa o `_um` do pad num espaço à parte: o botão preso no pad não muda a
-    conta da janela, e o controle sem repique nem mínimo devolve `None` (conta como sempre)."""
     store: Any = SimpleNamespace()
     filtro_de_botao.definir_ativo(store, None, {P2: REPIQUE, P3: Filtro(travar=frozenset({"l1"}))})
     assert filtro_de_botao.apertos_das_bordas(store, P1, [], 0.0) is None

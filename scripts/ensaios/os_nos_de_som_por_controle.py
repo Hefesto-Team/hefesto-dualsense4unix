@@ -22,7 +22,6 @@ from microfone_no_cabo import placas_de_dualsense
 
 
 def _rotulo_do_produto(qual: str) -> str:
-    """«Alto-falante do Controle» / «Microfone do Controle», do DONO da constante."""
     try:
         if qual == "saida":
             from hefesto_dualsense4unix.integrations import alto_falante_bt as dono
@@ -34,7 +33,6 @@ def _rotulo_do_produto(qual: str) -> str:
 
 
 def _falta(qual: str, numero: int, nome_de_dentro: str) -> str:
-    """A frase da coluna de faltas: o rótulo que quem usa lê E o nome que o censo procurou."""
     rotulo = _rotulo_do_produto(qual)
     pedacos = [f"«{rotulo} {numero}»" if rotulo else "", f"({nome_de_dentro})" if nome_de_dentro else ""]
     alvo = " ".join(p for p in pedacos if p)
@@ -42,7 +40,6 @@ def _falta(qual: str, numero: int, nome_de_dentro: str) -> str:
 
 
 def pactl(*argv: str) -> str:
-    """`pactl <argv>` EM INGLÊS, ou "" quando o pactl não existe ou o servidor não responde."""
     if not shutil.which("pactl"):
         return ""
     try:
@@ -54,7 +51,6 @@ def pactl(*argv: str) -> str:
 
 
 def linhas_curtas(saida: str) -> list[tuple[str, str]]:
-    """`pactl list short X` -> [(nome, resto)], ignorando o índice."""
     achados = []
     for linha in saida.splitlines():
         partes = linha.split("\t")
@@ -64,7 +60,6 @@ def linhas_curtas(saida: str) -> list[tuple[str, str]]:
 
 
 def blocos_longos(saida: str) -> list[dict[str, str]]:
-    """`pactl list sinks|sources` -> um dicionário por bloco, com Name, Description e as propriedades."""
     blocos: list[dict[str, str]] = []
     atual: dict[str, str] = {}
     for linha in saida.splitlines():
@@ -86,7 +81,6 @@ def blocos_longos(saida: str) -> list[dict[str, str]]:
 
 
 def loopbacks(saida_modulos: str) -> list[str]:
-    """Os argumentos de cada `module-loopback` carregado — é neles que mora o mix."""
     return [resto for nome, resto in linhas_curtas(saida_modulos) if nome == "module-loopback"]
 
 
@@ -103,7 +97,6 @@ class NoDoControle:
 
 
 def _nome_do_sink_de_dentro(mac: str) -> str:
-    """`hefesto_som_<marca>` deste controle, PERGUNTADO ao produto."""
     try:
         from hefesto_dualsense4unix.integrations import alto_falante_bt
     except ImportError:
@@ -115,7 +108,6 @@ def _nome_do_sink_de_dentro(mac: str) -> str:
 
 
 def _nome_da_fonte_de_dentro(mac: str) -> str:
-    """`hefesto_mic_<marca>` deste controle, PERGUNTADO ao dono do canal."""
     try:
         from hefesto_dualsense4unix.integrations import canal_do_microfone
     except ImportError:
@@ -127,24 +119,10 @@ def _nome_da_fonte_de_dentro(mac: str) -> str:
 
 
 def _casa(nome: str, nome_de_dentro: str) -> bool:
-    """O nó é DESTE controle? Pelo nome de dentro, nunca pelo rótulo."""
     return bool(nome_de_dentro) and nome == nome_de_dentro
 
 
 def _numero_pelo_daemon() -> dict[str, int]:
-    """`uniq -> «Controle N»`, lido do daemon VIVO; vazio quando ele não responde.
-
-    **É O `player_slot`, e só ele — TRES-CONTAS-PARA-UM-NUMERO-01, 12/09/2026.**
-    Este dicionário lia `player`, `jogador`, `assento` ou `slot`, o primeiro que
-    aparecesse numa varredura em profundidade do estado. Eram até QUATRO campos
-    para a pergunta que tem UM dono: o `player_slot` é o número que o cartão
-    imprime (`app/actions/base.numero_do_controle`) e é o que o daemon usa para
-    batizar o nó. `player` é outra pergunta — *"este controle está jogando
-    agora, e como quem?"* —, e fora do co-op ele é `1` para todos.
-
-    O número aqui é só para a TABELA e para a ordenação; quem decide o dono do
-    nó é `_casa`, pelo nome de dentro.
-    """
     try:
         from hefesto_dualsense4unix.app import ipc_bridge
         estado = ipc_bridge.daemon_state_full() or {}

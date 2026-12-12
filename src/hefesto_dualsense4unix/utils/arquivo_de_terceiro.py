@@ -1,9 +1,3 @@
-"""O dono dos arquivos de terceiro: lê dizendo o motivo, escreve inteiro com cópia e poda as cópias.
-
-Os arquivos da Steam, do Heroic, do Bottles e dos prefixos Wine não são do Hefesto. Cada escrita
-guarda a cópia de antes, troca o arquivo por inteiro e deixa na pasta só a primeira cópia (o estado
-de antes do Hefesto) e as ``ULTIMAS`` mais novas de cada família.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -34,8 +28,6 @@ _MODO_DO_ARQUIVO_NOVO = 0o644
 
 @dataclass(frozen=True)
 class Leitura:
-    """O que a leitura achou: o texto, ou o motivo em frase, ou a ausência (que não é defeito)."""
-
     texto: str | None
     motivo: str = ""
     ausente: bool = False
@@ -46,11 +38,6 @@ class Leitura:
 
 
 def ler(arquivo: Path | str, *, errors: str = "strict") -> Leitura:
-    """Lê ``arquivo`` em UTF-8 sem traduzir quebras de linha; nunca levanta.
-
-    Arquivo ausente volta com ``ausente``; o que existe e não se lê (``OSError`` ou byte fora de
-    UTF-8) volta com o ``motivo`` em frase, e o texto fica ``None``.
-    """
     arquivo = Path(arquivo)
     try:
         bruto = arquivo.read_bytes()
@@ -65,7 +52,6 @@ def ler(arquivo: Path | str, *, errors: str = "strict") -> Leitura:
 
 
 def _copias(arquivo: Path, familia: str) -> list[tuple[int, Path]]:
-    """As cópias desta família exata ao lado de ``arquivo``, da mais velha para a mais nova."""
     padrao = re.compile(rf"^{re.escape(arquivo.name)}\.bak\.{re.escape(familia)}-(\d+)$")
     achadas = []
     with contextlib.suppress(OSError):
@@ -77,11 +63,6 @@ def _copias(arquivo: Path, familia: str) -> list[tuple[int, Path]]:
 
 
 def podar(arquivo: Path | str, familia: str | None = None, *, mais_novas: int = ULTIMAS) -> int:
-    """Apaga as cópias de ``arquivo`` além da primeira e das ``mais_novas``.
-
-    Conta por família exata (``steam-input`` não casa ``steam-input-ponte``); sem ``familia``,
-    poda cada uma das ``FAMILIAS``. Devolve quantas apagou.
-    """
     arquivo = Path(arquivo)
     apagadas = 0
     for nome in (familia,) if familia else FAMILIAS:
@@ -136,13 +117,6 @@ def escrever(
     errors: str = "strict",
     conferir: bool = True,
 ) -> Path | None:
-    """Troca ``arquivo`` por ``texto`` inteiro, com a cópia de antes e a poda das cópias.
-
-    Cópia ao lado como ``<arquivo>.bak.<familia>-<carimbo>`` (o carimbo nunca repete dentro da
-    família), temporário na mesma pasta com o modo do arquivo, ``fsync``, ``os.replace`` e, com
-    ``conferir``, releitura dos bytes. Falha levanta ``OSError`` com o arquivo de antes intacto,
-    sem temporário nem cópia nova. Devolve a cópia (``None`` se o arquivo ainda não existia).
-    """
     arquivo = Path(arquivo)
     bruto = texto.encode("utf-8", errors)
     try:

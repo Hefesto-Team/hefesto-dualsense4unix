@@ -1,13 +1,3 @@
-"""A leitura em fundo da Conexões e o leitor do BlueZ, com UM dono.
-
-O que o ``state_full`` (o BlueZ, o diário, o ``kernel.log``, o ``maquina.json``) lê é caro e
-lento; a tela não espera por ele. Cada leitura roda num fio, a volta da tela devolve a última
-que chegou, e um gesto que grava manda ``esquecer`` a chave para a próxima volta ler de novo.
-
-O cache é genérico e serve a seis leitores da 08 (o censo, a máquina, o wifi, o sino, os zumbis
-e o BlueZ) e ao nome do jogador, que lê o ``Alias`` do BlueZ por aqui. Este módulo não importa
-a 08 nem o ``nome_do_jogador``: os dois o importam, e o ciclo (o import tardio) não existe.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -31,7 +21,6 @@ VENCIDA = float("-inf")
 
 
 def em_fundo(chave: str, ler: Callable[[], Any], validade_s: float) -> Any:
-    """A última leitura de `chave`; pede outra num fio quando venceu."""
     agora = time.monotonic()
     with _TRAVA_DO_FUNDO:
         visto = _FUNDO.get(chave)
@@ -58,7 +47,6 @@ def em_fundo(chave: str, ler: Callable[[], Any], validade_s: float) -> Any:
 
 
 def esquecer(*chaves: str) -> None:
-    """Depois de um gesto que grava, a próxima volta lê de novo."""
     with _TRAVA_DO_FUNDO:
         for chave in chaves:
             _GERACAO[chave] = _GERACAO.get(chave, 0) + 1
@@ -68,7 +56,6 @@ def esquecer(*chaves: str) -> None:
 
 
 def lido(chave: str) -> Any:
-    """O que a última leitura de `chave` trouxe, sem pedir outra; `None` se nunca chegou."""
     with _TRAVA_DO_FUNDO:
         visto = _FUNDO.get(chave)
     return None if visto is None else visto[1]
@@ -79,7 +66,6 @@ _ETAPAS = threading.local()
 
 @contextlib.contextmanager
 def cronometro() -> Iterator[dict[str, float]]:
-    """A conta das etapas (ms por nome) da montagem que corre neste fio."""
     conta: dict[str, float] = {}
     _ETAPAS.conta = conta
     try:
@@ -90,7 +76,6 @@ def cronometro() -> Iterator[dict[str, float]]:
 
 @contextlib.contextmanager
 def etapa(nome: str) -> Iterator[None]:
-    """Soma o tempo do bloco a `nome` na conta do cronômetro deste fio; sem cronômetro, nada."""
     conta = getattr(_ETAPAS, "conta", None)
     t0 = time.perf_counter()
     try:
@@ -101,13 +86,6 @@ def etapa(nome: str) -> Iterator[None]:
 
 
 class Montagem:
-    """A carga da aba se monta num fio próprio, e o tique pega a última pronta.
-
-    Uma montagem por aba: a aba nova nunca espera a da que saiu, que corre até o fim sem
-    pintar. O selo anda a cada gesto (`esquecer`): a carga de antes dele não pinta por cima
-    do gesto, e só a da última aba pedida fica pronta. `avisar` roda no fio da montagem.
-    """
-
     def __init__(self, avisar: Callable[[], Any] | None = None) -> None:
         self._trava = threading.Lock()
         self._no_ar: set[str] = set()
@@ -118,18 +96,15 @@ class Montagem:
         self.ultima_ms = 0.0
 
     def esquecer(self) -> None:
-        """Um gesto mudou o que se vê: a carga pronta ou no ar não pinta mais."""
         with self._trava:
             self._selo += 1
             self._pronta = None
 
     def no_ar(self, pagina: str | None = None) -> bool:
-        """Uma montagem corre agora (a da aba dada, quando dita)?"""
         with self._trava:
             return bool(self._no_ar) if pagina is None else pagina in self._no_ar
 
     def pegar(self, pagina: str) -> Any:
-        """A carga pronta da aba pedida, uma vez só; `None` se não há."""
         with self._trava:
             pronta, self._pronta = self._pronta, None
             selo = self._selo
@@ -138,7 +113,6 @@ class Montagem:
         return pronta[2]
 
     def pedir(self, pagina: str, montar: Callable[[], Any]) -> bool:
-        """Solta `montar` num fio se a montagem da aba não corre; `True` se soltou."""
         with self._trava:
             self._pedida = pagina
             if pagina in self._no_ar:
@@ -168,7 +142,6 @@ class Montagem:
 
 
 def ler_o_bluez() -> tuple[tuple[Any, ...], tuple[Any, ...]] | None:
-    """`(adaptadores, aparelhos)` do dono do BlueZ. Sob a suíte, nada: a régua injeta."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import bluez_dbus
 
@@ -187,8 +160,6 @@ _MUDANCAS_VISTAS: list[int | None] = [None]
 
 
 def o_bluez() -> Any:
-    """O BlueZ da tela pelo sinal: com o dono vivo, relê quando a foto dele muda (a rede de 60 s
-    cobre o sinal perdido); sem ele, a cada 3 s, como antes."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import bluez_dbus
 
@@ -202,7 +173,6 @@ def o_bluez() -> Any:
 
 
 def e_controle_do_bluez(a: Any) -> bool:
-    """Pergunta à CLASSE (o dono é `gesto_de_pareamento.e_controle`); sem a classe, ao ícone."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations.gesto_de_pareamento import e_controle
 
@@ -219,16 +189,12 @@ ESPERA_DA_MUDANCA_MS = 300
 
 
 class VigiaDasPastas:
-    """Um ``Gio.FileMonitor`` por pasta; o arquivo que importa e muda chama `ao_mudar` uma vez,
-    300 ms depois (a espera da bandeja), no laço do GTK. É o evento das caixas por cima da aba."""
-
     def __init__(self, ao_mudar: Callable[[], None]) -> None:
         self._ao_mudar = ao_mudar
         self._vigias: dict[str, Any] = {}
         self._agendado = False
 
     def vigiar(self, pasta: str, importa: Callable[[str], bool]) -> bool:
-        """Liga a pasta (criada: a que falta não dá evento); False = segue sem esse evento."""
         if pasta in self._vigias:
             return True
         try:

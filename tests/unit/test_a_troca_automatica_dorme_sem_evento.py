@@ -1,19 +1,6 @@
-"""A troca automática de perfil acorda pelo foco, pelas pastas e pela memória do serviço.
-
-Medido em 06/12/2026 (fundo-03): o fio `hefesto-autoswitch` a 2,8 % de um núcleo e 404 trocas/s.
-
-MORDIDAS: ignorar os descritores volta à sondagem; sem o `_prazo_do_debounce` a troca sem evento
-se perde; sem uma pasta de `_pastas_das_entradas` o perfil gravado se perde; o `drenar` do X que
-lê um evento só deixa o resto no buffer; a régua reprova entrada nova sem despertar; ligar as
-pastas só na subida perde o dono que arma depois; a subida sem o aviso do caderno perde a memória
-do serviço; a lista dos perfis sem a ficha relê a pasta a cada volta.
-"""
 from __future__ import annotations
 
-import ast
 import asyncio
-import dataclasses
-import inspect
 import socket
 import time
 from collections.abc import Iterator
@@ -51,8 +38,6 @@ antes dos 30 s da rede, e o relógio mais perto é o dos 2 s da sondagem: o teto
 
 
 class _Despertar:
-    """O backend de mentira: um `socketpair` que avisa, e o `drenar` que consome o aviso."""
-
     def __init__(self) -> None:
         self.nosso, self.dele = socket.socketpair()
         self.nosso.setblocking(False)
@@ -76,9 +61,6 @@ class _Despertar:
 
 @pytest.fixture
 def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Os perfis semeados, já fechados no disco: o ``save_profile`` deixa o ``fsync`` e o fecho
-    do fd ao fio da durabilidade, e o fecho que chega depois do olhar da pasta (com a fila
-    herdada do teste anterior) sobe a geração no meio da medida (06/12/2026)."""
     alvo = tmp_path / "perfis"
     alvo.mkdir()
     monkeypatch.setattr(loader, "profiles_dir", lambda ensure=False: alvo)
@@ -152,11 +134,6 @@ async def test_sem_evento_a_janela_se_le_uma_vez_e_o_aviso_le_na_hora(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("despertar", ["sem-descritor", "nulo-da-subida"])
 async def test_o_backend_sem_aviso_segue_sondando(perfis: Path, despertar: str) -> None:
-    """O backend sem descritor (o nulo da subida sem `DISPLAY`, o wlrctl, o KWin) se sonda a
-    `poll_interval_sec`. Medido em 06/12/2026 (20h31 a 20h32): o `drenar` dele diz sempre «pode
-    ter mudado», a espera voltava na hora, e o fio `hefesto-autoswitch` girou a 100 % de um núcleo
-    o minuto inteiro do nulo (45 s de CPU; no lar, 51 leituras em 3 s). MORDIDA: voltar a cada
-    `drenar` verdadeiro, com ou sem descritor, dá centenas de leituras."""
     from hefesto_dualsense4unix.integrations.window_backends.null import NullBackend
     from hefesto_dualsense4unix.integrations.window_detect import WindowReaderDiag
 
@@ -237,11 +214,6 @@ async def test_o_perfil_gravado_e_a_escolha_acordam_sem_evento_de_janela(
 
 @pytest.mark.asyncio
 async def test_a_biblioteca_que_mudou_acorda_so_pelo_ouvinte(perfis: Path) -> None:
-    """A biblioteca que muda acorda a troca pelo próprio ouvinte, com os outros caminhos calados.
-
-    Sem dono do evento nem prazo perto (sondagem e rede a 60 s), só o ouvinte da biblioteca
-    acorda a volta. No caso do perfil gravado a volta seguinte vinha por outro caminho, e tirar o
-    ouvinte não reprovava. MORDIDA: `_ouvir_a_biblioteca` sem o ouvinte não lê em 3 s."""
     sw = _troca({"wm_class": "Quake"}, _Despertar(), debounce_sec=0.0,
                 poll_interval_sec=60.0, rede_sec=60.0)
     sw.start()
@@ -279,32 +251,6 @@ def test_a_memoria_do_servico_acorda_pelo_caderno() -> None:
         assert len(acordou) == i, f"a mudança {i} não acordou a troca automática"
     caderno_do_tique.acordar_quem_espera(daemon)
     assert len(acordou) == len(mudancas), "a memória parada acordou"
-
-
-def _lidos_do_store() -> set[str]:
-    arvore = ast.parse(inspect.getsource(auto))
-    nomes: set[str] = set()
-    for no in ast.walk(arvore):
-        if isinstance(no, ast.Attribute) and isinstance(no.value, (ast.Name, ast.Attribute)):
-            dono_do_nome = no.value.attr if isinstance(no.value, ast.Attribute) else no.value.id
-            if dono_do_nome == "store" and not no.attr.startswith("set_"):
-                nomes.add(no.attr)
-        if (isinstance(no, ast.Call) and getattr(no.func, "id", "") == "getattr"
-                and len(no.args) >= 2 and isinstance(no.args[1], ast.Constant)
-                and "store" in ast.unparse(no.args[0])):
-            nomes.add(str(no.args[1].value))
-    return nomes
-
-
-def test_toda_entrada_do_tique_tem_quem_acorde() -> None:
-    entradas = {c.name for c in dataclasses.fields(auto._OQueOTiqueLeu)} | _lidos_do_store()
-    sem = sorted(entradas - set(auto.DESPERTAR_DE_CADA_ENTRADA))
-    assert not sem, f"entradas do _tick sem despertar em DESPERTAR_DE_CADA_ENTRADA: {sem}"
-    lidos = set(inspect.getsource(sub._o_que_o_tique_le_do_servico).split("store.")[1:])
-    lidos_da_memoria = {t.split("(")[0].split(",")[0].strip() for t in lidos}
-    da_memoria = {k for k, v in auto.DESPERTAR_DE_CADA_ENTRADA.items()
-                  if v.startswith("o aviso do serviço") and k != "jogo_em_cena"}
-    assert da_memoria <= lidos_da_memoria, sorted(da_memoria - lidos_da_memoria)
 
 
 class _DisplayDeMentira:

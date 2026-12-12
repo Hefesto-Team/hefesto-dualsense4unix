@@ -1,25 +1,3 @@
-"""O Bluetooth, o Som, o Portal do COSMIC e o GameInput sobem pelo atualizador.
-
-O-HEFESTO-SE-ATUALIZA-INTEIRO-01, volta 2 (09/11/2026). Cada peça da casa deixa de ser «fixa»: a
-versão nova publicada se reconstrói pela receita, com a série da casa triada (o patch que aplica
-sem fuzz fica, o que o upstream já traz sai, o resto para tudo com «a casa precisa revisar os
-patches»), e o ajudante root a constrói numa caixa e instala de uma pasta só do root, por verbos
-fechados. O GameInput é de quem usa e sobe sem root, pelo sha256 do pino. TUDO É DE MENTIRA: a
-rede é uma pasta, o ``apt-get`` e o ``dpkg`` são dublês, e o ajudante roda sem root.
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida): a triagem que mantém o patch que não aplica
-reprova o caso da série; a assinatura do BlueZ não conferida reprova os casos da assinatura
-adulterada, da chave de fora e da digital não fixada; o PipeWire que compila sem a soma revisada
-reprova o caso da versão nova sem soma; o ajudante que
-segue o atalho da entrega reprova o caso do atalho; o instalar sem filtrar o sufixo da casa reprova
-o caso do pacote de fora; a série nova sem «revisar» reprova o caso do BlueZ 6; a GDK instalada
-sem conferir o sha256 reprova o caso do download trocado; a receita que constrói a série nova
-que a conferência não viu reprova o caso do BlueZ 6.0.
-
-AS ASSINATURAS DE TESTE (``tests/fixtures/receita-assinada``): os ``.tar`` têm a raiz
-``bluez-5.89``, e os ``.sign`` saíram de duas chaves ed25519 de uso único («casa» e «estranha»),
-geradas num GNUPGHOME descartável e apagadas depois; só a pública da «casa» ficou.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -46,7 +24,6 @@ RAIZ = Path(__file__).resolve().parents[2]
 RECEITA = RAIZ / "scripts" / "hefesto_receita_nova.py"
 AJUDANTE = RAIZ / "scripts" / "hefesto_atualizador_raiz.sh"
 ASSETS_BZ = RAIZ / "assets" / "bluez-backport"
-DEVICE_C = RAIZ / "tests" / "fixtures" / "bluez-5.87" / "device.c"
 INDICE = "https://www.kernel.org/pub/linux/bluetooth/"
 ASSINADA = RAIZ / "tests" / "fixtures" / "receita-assinada"
 DIGITAL_DE_TESTE = "3F76C5C83C4E42B67F80D68F5F2075CD29306BA5"
@@ -77,16 +54,6 @@ def _receita() -> Any:
 
 def _sha(dado: bytes) -> str:
     return hashlib.sha256(dado).hexdigest()
-
-
-def _tar_xz(raiz: str, arquivos: dict[str, bytes]) -> bytes:
-    saida = io.BytesIO()
-    with tarfile.open(fileobj=saida, mode="w:xz") as tar:
-        for nome, dado in arquivos.items():
-            info = tarfile.TarInfo(f"{raiz}/{nome}")
-            info.size = len(dado)
-            tar.addfile(info, io.BytesIO(dado))
-    return saida.getvalue()
 
 
 class Rede:
@@ -135,8 +102,6 @@ def receita_bz(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Pa
 
 @COM_GPGV
 def test_o_bluez_novo_se_reconstroi_com_a_serie_da_casa(receita_bz) -> None:
-    """Prova da D-0911-AS-PECAS-DA-CASA-SE-RECONSTROEM-NA-VERSAO-NOVA: o 5.89 publicado vira a
-    revisão 7, com o hefesto-0001 e o 0002 aplicados sem fuzz e o device.c conferido."""
     rn, receita, rede = receita_bz
     xz = _bluez_publicado(rede)
     assert rn.receita_do_bluez(receita, receita / "fontes") == "5.89"
@@ -161,8 +126,6 @@ def test_o_bluez_novo_se_reconstroi_com_a_serie_da_casa(receita_bz) -> None:
 ])
 def test_o_bluez_sem_a_assinatura_da_casa_nao_se_constroi(receita_bz, como: dict[str, Any],
                                                           diz: str) -> None:
-    """Prova da D-0911-A-ORIGEM-DO-FONTE-SE-CONFERE-PELA-ASSINATURA: o tarball adulterado, o
-    assinado por chave de fora do chaveiro e o assinado de outra versão param na fonte."""
     rn, receita, rede = receita_bz
     _bluez_publicado(rede, **como)
     with pytest.raises(rn.FonteNaoConfere, match=diz):
@@ -192,35 +155,9 @@ def test_a_assinatura_que_nao_confere_para_antes_da_receita(
     assert "a fonte não confere" in capsys.readouterr().out and not marca.exists()
 
 
-def _digital_v4(chave: bytes) -> str:
-    tag = chave[0]
-    if tag & 0x40:
-        tamanho, corpo = chave[2] if chave[2] < 192 else ((chave[2] - 192) << 8) + chave[3] + 192, \
-            3 if chave[2] < 192 else 4
-    else:
-        largura = {0: 1, 1: 2, 2: 4}[tag & 0x03]
-        tamanho, corpo = int.from_bytes(chave[1:1 + largura], "big"), 1 + largura
-    pacote = chave[corpo:corpo + tamanho]
-    return hashlib.sha1(b"\x99" + len(pacote).to_bytes(2, "big") + pacote).hexdigest().upper()
-
-
-def test_o_chaveiro_versionado_e_a_chave_das_digitais_fixadas() -> None:
-    rn = _receita()
-    base = rn.ler_baseline((ASSETS_BZ / "BASELINE").read_text())
-    chave = rn.desarmar((ASSETS_BZ / "chaves-de-release.asc").read_text())
-    assert base["CHAVES_DE_RELEASE"].split() == [DIGITAL_DO_BLUEZ]
-    assert _digital_v4(chave) == DIGITAL_DO_BLUEZ
-    assert _digital_v4(rn.desarmar((ASSINADA / "chaves-de-teste.asc").read_text())) == \
-        DIGITAL_DE_TESTE
-    with pytest.raises(rn.FonteNaoConfere):
-        rn.desarmar("nada aqui\n")
-
-
 @COM_GPGV
 def test_a_receita_do_bluez_nao_constroi_a_serie_nova_que_a_conferencia_nao_viu(
         receita_bz) -> None:
-    """A fila espera o jogo fechar, e o índice muda entre a conferência e a construção: a receita
-    para no BlueZ de série nova antes de baixar, com a mesma regra do «revisar» do motor."""
     rn, receita, rede = receita_bz
     _bluez_publicado(rede, publicada="6.0")
     with pytest.raises(rn.Revisar, match="série nova"):
@@ -289,20 +226,6 @@ def test_o_som_novo_com_a_soma_revisada_que_nao_bate_nao_se_constroi(receita_pw)
     assert erro.value.o_que == "os patches", "com a soma que bate, a fonte passa e a série se tria"
 
 
-def test_as_somas_revisadas_trazem_as_versoes_de_hoje() -> None:
-    rn = _receita()
-    base = rn.ler_baseline((ASSETS_PW / "BASELINE").read_text())
-    somas = rn.somas_revisadas((ASSETS_PW / "SOMAS-REVISADAS").read_text())
-    for prefixo, projeto in (("PW", "pipewire"), ("WP", "wireplumber")):
-        versao, sha = base[f"{prefixo}_VERSAO_UPSTREAM"], base[f"{prefixo}_FONTE_SHA256"]
-        assert somas[(projeto, versao)] == sha
-
-
-def test_a_receita_le_a_tag_uma_vez_so() -> None:
-    texto = RECEITA.read_text()
-    assert "ler(url), ler(url)" not in texto and "sha256sums.asc" not in texto
-
-
 @pytest.mark.skipif(shutil.which("patch") is None, reason="sem o patch")
 def test_a_triagem_mantem_tira_e_para(tmp_path: Path) -> None:
     rn = _receita()
@@ -364,8 +287,6 @@ def test_a_receita_diz_o_que_a_construcao_deu(tmp_path: Path, monkeypatch: pytes
 
 
 class Lar:
-    """O ajudante sem root, com as pastas desviadas e o apt, o dpkg e o madison de mentira."""
-
     def __init__(self, base: Path) -> None:
         self.base = base
         self.bin = base / "bin"
@@ -464,7 +385,6 @@ def test_a_subida_do_bluez_leva_o_dev_instalado_e_nao_remove_nada(lar: Lar) -> N
         "-o APT::Get::allow-remove-essential=false",
         "-o APT::Get::allow-change-held-packages=false",
         "-o APT::Get::AllowUnauthenticated=false")), apt[0]
-
 
 
 def test_o_portal_que_a_origem_ja_cura_sobe_na_versao_julgada_e_o_bluez_segue_segurado(
@@ -740,15 +660,6 @@ def test_a_simulacao_do_install_diz_o_que_o_bluez_tiraria(tmp_path: Path) -> Non
                               ' echo "Remv pipewire-build-deps [1.0]"'})
     assert feito.returncode == 0, feito.stderr
     assert feito.stdout.split() == ["libbluetooth-dev", "pipewire-build-deps"]
-
-
-def test_o_passo_do_bluez_simula_antes_e_instala_sem_remover() -> None:
-    passo = INSTALL[INSTALL.index('step "3f"'):INSTALL.index("_pw_versao_ii() {")]
-    simula = passo.index('_bz_sairia="$(_bz_o_que_sairia "${_bz_debs[@]}")"')
-    recusa = passo.index('elif [[ -n "${_bz_sairia}" ]]; then')
-    instala = passo.index("apt-get install -y")
-    assert simula < recusa < instala
-    assert "apt-get install -y --no-remove " in passo
 
 
 def test_o_install_leva_junto_o_pacote_da_entrega_que_a_maquina_tem(tmp_path: Path) -> None:

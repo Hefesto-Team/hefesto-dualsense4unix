@@ -1,32 +1,3 @@
-"""O transiente do som do jogo: o estalo do tiro e o lado de onde ele vem.
-
-O-TIRO-VEM-DO-LADO-CERTO-01 (08/10/2026). O motor do tato vivo só sabia «houve
-um tiro»; o lado (esquerdo, direito) mora no som posicional do jogo, que chega
-mais forte num canal do que no outro. Este módulo tem três peças:
-
-* :class:`DetectorDeTransiente` (pura): PCM estéreo s16 em janelas de 5 ms, o
-  envelope de cada canal, um limiar que se adapta ao fundo (a média recente
-  mais um múltiplo do desvio, e um salto mínimo sobre a média), histerese e
-  refratário. Sai ``(instante, lado, energia)``; o lado é a razão
-  ``(R - L) / (R + L)`` do envelope na janela do estalo, e perto de zero é
-  «centro».
-* :func:`procurar_o_fluxo_do_jogo` (pura): entre os fluxos que tocam, o do
-  processo de JOGO (os pids de :func:`quem_o_jogo_le.pids_de_jogo`), nunca o som
-  do sistema inteiro, ou por que não há.
-* :class:`OuvidoDoJogo`: um gravador só para a máquina, que mira o fluxo do
-  jogo e entrega os transientes numa fila. Só sobe quando quem o liga quer
-  (a receita pede o lado do som e há jogo); sem fluxo de jogo, fica calado.
-* :class:`Recorte` e :class:`TocadorDoEstalo` (O-SOM-DO-TIRO-SAI-TAMBEM-NO-CONTROLE-01):
-  o detector recorta o estalo (de 30 a 80 ms, fim em silêncio) e o tocador o
-  leva ao nó de som do controle de quem atirou, calado quando o jogo toca nele.
-
-O gravador NÃO é o :func:`alto_falante_bt.argv_do_gravador`: aquele lê o
-monitor de um SINK (o alvo dele sai de ``pactl list sinks``), e o fluxo do
-jogo não é sink. Os programas e o formato são os mesmos (``pw-record`` ou
-``parec``, s16, a mesma latência), mirando o fluxo; e o nó nasce com o
-``RECUO_PROIBIDO_DO_OUVIDO`` da ponte, porque o alvo de reserva de um gravador
-é o microfone.
-"""
 from __future__ import annotations
 
 import cmath
@@ -88,7 +59,6 @@ _SOMA_DOS_PRODUTOS: Callable[[Any, Any], float] | None = getattr(math, "sumprod"
 
 
 def _energia(amostras: Sequence[int]) -> float:
-    """O RMS de um canal, em fração da escala cheia."""
     if not amostras:
         return 0.0
     if _SOMA_DOS_PRODUTOS is not None:
@@ -99,7 +69,6 @@ def _energia(amostras: Sequence[int]) -> float:
 
 
 def lado_da_razao(esquerda: float, direita: float) -> str:
-    """O lado pela razão ``(R - L) / (R + L)``; perto de zero, «centro»."""
     total = esquerda + direita
     if total <= 0.0:
         return LADO_CENTRO
@@ -112,7 +81,6 @@ def lado_da_razao(esquerda: float, direita: float) -> str:
 
 
 def razao_do_lado(esquerda: float, direita: float) -> float:
-    """O lado em número, de -1 (todo à esquerda) a 1 (todo à direita)."""
     total = esquerda + direita
     if total <= 0.0:
         return 0.0
@@ -198,7 +166,6 @@ def _fft(valores: Sequence[float]) -> list[complex]:
 def bandas_log_mel(
     mono: Sequence[float], *, bandas: int = BANDAS, taxa: int = TAXA
 ) -> list[float]:
-    """A impressão de um som: a energia em ``bandas`` faixas mel, em dB, dos graves aos agudos."""
     pontos = PONTOS_DA_IMPRESSAO
     trecho = list(mono[:pontos]) + [0.0] * max(0, pontos - len(mono))
     janela = _hann(pontos)
@@ -217,7 +184,6 @@ JANELAS_DO_MAXIMO = round(RECORTE_MAXIMO_S / JANELA_S)
 
 
 def _apagar_no_fim(janela: bytes) -> bytes:
-    """A janela com o volume caindo em linha até zero: o último quadro é silêncio."""
     amostras = array("h", janela)
     quadros = len(amostras) // CANAIS
     if quadros < 2:
@@ -230,8 +196,6 @@ def _apagar_no_fim(janela: bytes) -> bytes:
 
 
 class Recorte:
-    """O estalo recortado do som do jogo. Nasce no disparo e se completa depois."""
-
     def __init__(self, instante: float) -> None:
         self.instante = instante
         self._janelas: list[bytes] = []
@@ -252,7 +216,6 @@ class Recorte:
         return len(self.pcm) / (TAXA * CANAIS * 2)
 
     def acrescentar(self, janela: bytes, nivel: float) -> bool:
-        """Mais uma janela do estalo. ``True`` quando o recorte fechou."""
         if self.pronto:
             return True
         self._janelas.append(bytes(janela))
@@ -266,7 +229,6 @@ class Recorte:
         return False
 
     def fechar(self) -> None:
-        """Fecha com a última janela apagando até o silêncio. Idempotente."""
         if self.pronto:
             return
         if self._janelas:
@@ -277,7 +239,6 @@ class Recorte:
 
 
 def recorte_pronto(pcm: bytes, instante: float = 0.0) -> Recorte:
-    """Um recorte já fechado de um PCM s16 estéreo pronto: o som curto que alguém registrou."""
     recorte = Recorte(instante)
     recorte.fechar()
     recorte.pcm = bytes(pcm)
@@ -286,8 +247,6 @@ def recorte_pronto(pcm: bytes, instante: float = 0.0) -> Recorte:
 
 @dataclass(frozen=True)
 class Transiente:
-    """Um estalo do som do jogo: quando, de que lado e com que força (0 a 1)."""
-
     instante: float
     lado: str
     energia: float
@@ -296,8 +255,6 @@ class Transiente:
 
 
 class DetectorDeTransiente:
-    """O limiar que se adapta ao fundo, com histerese e refratário. Sem relógio próprio."""
-
     def __init__(
         self,
         *,
@@ -328,7 +285,6 @@ class DetectorDeTransiente:
         self.janelas = 0
 
     def ouvir(self, pcm: bytes, agora: float) -> list[Transiente]:
-        """Os transientes do pedaço ``pcm``, que acabou de chegar em ``agora``."""
         dados = self._sobra + pcm
         inteiras = len(dados) // BYTES_POR_JANELA
         self._sobra = dados[inteiras * BYTES_POR_JANELA:]
@@ -363,12 +319,10 @@ class DetectorDeTransiente:
             self._impressos.append((estalo, bandas_log_mel(mono)))
 
     def tirar_os_impressos(self) -> list[tuple[Transiente, list[float]]]:
-        """Os estalos com a impressão pronta, cada um uma vez só."""
         prontos, self._impressos = self._impressos, []
         return prontos
 
     def _recortar(self, achado: Transiente | None, janela: bytes, nivel: float) -> None:
-        """O estalo novo abre um recorte (fechando o anterior); os outros o completam."""
         if achado is not None and achado.recorte is not None:
             self.fechar_o_recorte()
             self._aberto = achado.recorte
@@ -377,7 +331,6 @@ class DetectorDeTransiente:
             self._aberto = None
 
     def fechar_o_recorte(self) -> None:
-        """O recorte em curso fecha onde está: o fluxo acabou, ele não fica preso."""
         aberto, self._aberto = self._aberto, None
         if aberto is not None:
             aberto.fechar()
@@ -421,16 +374,6 @@ ROTULO_DO_OUVIDO = "hefesto-tato-ouvido-do-jogo"
 
 @dataclass(frozen=True)
 class FluxoDoJogo:
-    """O fluxo que o jogo toca: o índice do servidor, o serial do nó e o nome dele.
-
-    A identidade é o ``serial`` (o ``object.serial``) e o ``ident`` (o ``object.id``,
-    o id do grafo). O ``nome`` é o que o ``pactl`` entregou, e o do jogo com ™, ® ou
-    acento chega vazio (``nome_perdido``): ele serve ao diário, nunca à conferência.
-    O ``destino`` é a saída a que o fluxo vai (o nome, ou ``#<alvo>`` quando o servidor não
-    a lista) e o ``estado_do_destino`` é o que o servidor diz dessa saída: servem ao diário da
-    religada (D-2511-A-RELIGADA-DO-OUVIDO-DIZ-PARA-ONDE-O-SOM-DO-JOGO-VAI).
-    """
-
     indice: int
     serial: int | None
     nome: str
@@ -450,14 +393,11 @@ MOTIVO_FLUXO_SEM_PCM = "fluxo_sem_pcm"
 
 @dataclass(frozen=True)
 class SemFluxo:
-    """A procura não achou o som do jogo: o motivo e quantos fluxos o jogo tinha."""
-
     motivo: str
     fluxos: int = 0
 
 
 def e_endpoint_da_haptica(nome: str) -> bool:
-    """O nó é um endpoint da háptica desta casa (o ``HEFESTO<marca>`` do nome)."""
     from hefesto_dualsense4unix.integrations.endpoint_de_haptica import MARCA_DO_NOME
 
     return MARCA_DO_NOME in nome
@@ -480,13 +420,6 @@ def procurar_o_fluxo_do_jogo(
     padrao: str | None = None,
     estados: Mapping[str, str] | None = None,
 ) -> FluxoDoJogo | SemFluxo:
-    """O fluxo de SOM tocado por um processo de jogo, ou por que não há.
-
-    ``destinos`` dá o nome do nó de cada ``alvo``: o fluxo que vai a um endpoint da háptica
-    (:func:`e_endpoint_da_haptica`) é a vibração do jogo, e fica fora. Entre os que sobram, o
-    não pausado vem antes, e depois o que vai à saída padrão pedida. ``estados`` dá o estado
-    de cada ``alvo``, que segue no fluxo achado junto com o nome do destino.
-    """
     dos_jogos = set(pids)
     if not dos_jogos:
         return SemFluxo(MOTIVO_SEM_FLUXO)
@@ -528,8 +461,6 @@ def procurar_o_fluxo_do_jogo(
 
 
 class SemLink(Enum):
-    """O grafo respondeu sem origem: o nó do gravador está lá sem link, ou não está lá."""
-
     SEM_LINK = "sem_link"
     SEM_NO = "sem_no"
 
@@ -539,15 +470,6 @@ SEM_NO: Final = SemLink.SEM_NO
 
 
 def e_o_fluxo_pedido(origem: OrigemDoGravador | str | None, fluxo: FluxoDoJogo) -> bool | None:
-    """O gravador se ligou ao fluxo pedido? ``None`` = não sei.
-
-    O-NOME-DO-JOGO-COM-ACENTO-NAO-SE-PERDE-NO-PACTL-01 (24/10/2026): compara a
-    IDENTIDADE do nó, o serial e depois o id do grafo. O nome do fluxo vem do
-    ``pactl``, que entrega ``(null)`` no lugar de todo texto fora do ASCII (o ™ de um
-    título), e o da origem vem do ``pw-dump``, inteiro: comparar os dois calava o
-    ouvido a cada volta. O nome só decide quando nenhum dos lados tem identidade e o
-    do fluxo não se perdeu. Uma origem que é só um texto é uma origem sem identidade.
-    """
     if origem is None:
         return None
     if isinstance(origem, str):
@@ -589,7 +511,6 @@ def argv_do_ouvido(
     propriedades: Sequence[str] = RECUO_PROIBIDO_DO_OUVIDO,
     achar: Callable[[str], str | None] = shutil.which,
 ) -> list[str]:
-    """O comando que lê o PCM do fluxo do jogo. ``[]`` se não há como."""
     for binario, modelo in GRAVADORES_DO_FLUXO:
         if achar(binario) is None:
             continue
@@ -624,8 +545,6 @@ RELIGADAS_ANTES_DO_DESTINO = 1
 
 
 class OuvidoDoJogo:
-    """Acha o fluxo do jogo, grava, detecta e enfileira. Calado sem jogo ou sem pedido."""
-
     def __init__(
         self,
         querer: Callable[[], bool],
@@ -685,7 +604,6 @@ class OuvidoDoJogo:
         self.contadores = {"gravacoes": 0, "transientes": 0, "alvo_errado": 0, "religadas": 0}
 
     def comecar(self) -> None:
-        """Sobe a volta de procura (idempotente). A volta dorme enquanto ninguém quer."""
         if self._volta is not None and self._volta.is_alive():
             return
         self._parar.clear()
@@ -704,7 +622,6 @@ class OuvidoDoJogo:
         self._calar()
 
     def uma_volta(self) -> None:
-        """Uma passada: cala sem pedido; sem gravador, procura; com ele, confere o link."""
         if not self._querer():
             self._calar()
             self._esquecer_a_religada()
@@ -726,12 +643,6 @@ class OuvidoDoJogo:
             self._ligar()
 
     def _conferir(self) -> str | None:
-        """O que obriga a refazer o gravador agora. ``None`` = nada, ou não sei.
-
-        O link vem primeiro: o silêncio sozinho é o jogo pausado, em que o link fica de
-        pé e o PCM para. Ele só pesa com o fluxo dizendo que toca. O nó que o grafo nunca
-        mostrou é o gravador sem o rótulo nele (o ``parec`` no PipeWire): nada prova a surdez.
-        """
         fluxo = self._fluxo
         if fluxo is None:
             return None
@@ -777,16 +688,6 @@ class OuvidoDoJogo:
         return MOTIVO_SEM_PCM
 
     def _origem_do_alvo(self) -> OrigemDoGravador | SemLink | str | None:
-        """A origem do gravador, lida do grafo só quando o som pode ter mudado.
-
-        Com o retrato do som vivo e o PCM chegando (:attr:`ouvindo`: o link está de pé), a
-        leitura do grafo inteiro (o dump e o ``json.loads`` no fio do ouvido) só corre se o
-        servidor avisou mudança em nós ou fluxos desde a última conferência que achou o link de
-        pé, ou se passaram :data:`CONFERENCIA_SEM_EVENTO_S`. O PCM que para relê o grafo na
-        volta seguinte, como antes da guarda: a queda de link que o ``pactl subscribe`` não diga
-        se vê como ``link_caido``, nunca como surdez do destino. Resposta que não é a origem de
-        um link de pé nunca se guarda. Sem retrato vivo, lê toda volta.
-        """
         marca = self._marca_do_som()
         agora = self._relogio()
         guardada = self._origem_guardada
@@ -801,10 +702,6 @@ class OuvidoDoJogo:
         return origem
 
     def _talvez_refazer_o_destino(self, achado: FluxoDoJogo) -> None:
-        """O gravador refeito não curou e o mesmo fluxo segue tocando sem PCM: o destino dele
-        ficou preso (o cabo saiu e voltou), e quem é dono das saídas o refaz, uma vez por
-        episódio. Religar só o gravador não cura; o reinício do serviço, que refaz os nós, curava.
-        """
         refazer = self._refazer_o_destino
         if refazer is None or self._destino_refeito_para == achado.serial:
             return
@@ -957,14 +854,12 @@ class OuvidoDoJogo:
         self._pedido_em = None
 
     def por_que_surdo(self) -> tuple[str, int]:
-        """O motivo da surdez de agora e quantos fluxos o jogo tinha na última procura."""
         fluxo = self._fluxo
         if self._proc is not None and fluxo is not None:
             return MOTIVO_FLUXO_SEM_PCM, fluxo.fluxos
         return self._sem_fluxo.motivo, self._sem_fluxo.fluxos
 
     def surdo_ha_s(self) -> float:
-        """Há quantos segundos o ouvido pedido não recebe PCM; a pausa do jogo não conta."""
         desde = self._pedido_em
         if desde is None or self.pausado:
             return 0.0
@@ -972,7 +867,6 @@ class OuvidoDoJogo:
 
     @property
     def ouvindo(self) -> bool:
-        """O PCM do jogo está chegando agora."""
         return self._proc is not None and self._relogio() - self._ultimo_pcm < VIVO_S
 
     def tirar(self) -> list[Transiente]:
@@ -983,7 +877,6 @@ class OuvidoDoJogo:
 
 
 def carga_do_estalo(estalo: Transiente, bandas: Sequence[float]) -> dict[str, Any]:
-    """O que cruza a porta de um estalo: o derivado, nunca a amostra."""
     return {
         "t": estalo.instante,
         "evento": "estalo",
@@ -995,10 +888,6 @@ def carga_do_estalo(estalo: Transiente, bandas: Sequence[float]) -> dict[str, An
 
 
 def achar_o_fluxo_do_jogo() -> FluxoDoJogo | SemFluxo | None:
-    """O fluxo de som do jogo nesta máquina, perguntado ao servidor de som e ao ``/proc``.
-
-    ``None`` = o servidor não respondeu; :class:`SemFluxo` diz por que o jogo não tem som.
-    """
     from hefesto_dualsense4unix.integrations.alto_falante_bt import rodar_pactl
     from hefesto_dualsense4unix.integrations.porta_do_som import ler_fluxos, ler_nos
     from hefesto_dualsense4unix.integrations.quem_o_jogo_le import pids_de_jogo
@@ -1014,7 +903,6 @@ def achar_o_fluxo_do_jogo() -> FluxoDoJogo | SemFluxo | None:
 
 
 def fontes_capturadas_pelo_jogo() -> frozenset[str] | None:
-    """As fontes que o jogo em cena captura agora; ``None`` quando o servidor não responde."""
     from hefesto_dualsense4unix.integrations.alto_falante_bt import rodar_pactl
     from hefesto_dualsense4unix.integrations.nivel_do_microfone import fontes_que_o_jogo_le
     from hefesto_dualsense4unix.integrations.porta_do_som import ler_a_lista, ler_nos
@@ -1037,7 +925,6 @@ def montar_o_argv_do_ouvido(fluxo: FluxoDoJogo) -> list[str]:
 
 
 def _no_grafo(objetos: Iterable[Any], rotulo: str) -> bool:
-    """Há um nó com este ``node.name`` no grafo lido?"""
     return any(
         isinstance(o, dict) and o.get("type") == "PipeWire:Interface:Node"
         and ((o.get("info") or {}).get("props") or {}).get("node.name") == rotulo
@@ -1045,7 +932,6 @@ def _no_grafo(objetos: Iterable[Any], rotulo: str) -> bool:
 
 
 def conferir_o_alvo_do_ouvido(rotulo: str) -> OrigemDoGravador | SemLink | None:
-    """A origem do gravador do ouvido, :data:`SEM_LINK` ou :data:`SEM_NO`. ``None`` = sem grafo."""
     from hefesto_dualsense4unix.integrations.alto_falante_bt import origem_no_grafo
     from hefesto_dualsense4unix.integrations.porta_do_som import ler_o_grafo, lista_do_json
 
@@ -1056,7 +942,6 @@ def conferir_o_alvo_do_ouvido(rotulo: str) -> OrigemDoGravador | SemLink | None:
 
 
 def marca_do_som_do_ouvido() -> int | None:
-    """A geração do retrato nos tipos que mexem no link do gravador; ``None`` sem retrato vivo."""
     from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
     if not RETRATO.vivo:
@@ -1085,7 +970,6 @@ RECUO_PROIBIDO_DO_ESTALO: tuple[str, ...] = (
 
 
 def rotulo_do_estalo(sink: str) -> str:
-    """O ``node.name`` do tocador do estalo deste nó de som. Sem endereço: o nó não tem."""
     return f"{MARCA_DO_ESTALO}{str(sink).lower()}"
 
 
@@ -1096,7 +980,6 @@ def argv_do_estalo(
     serial: int | None,
     achar: Callable[[str], str | None] = shutil.which,
 ) -> list[str]:
-    """O comando que toca o estalo (PCM s16 estéreo) no nó ``sink``. ``[]`` = não há como."""
     if not sink or not rotulo:
         return []
     if serial is not None and achar("pw-cat") is not None:
@@ -1121,7 +1004,6 @@ def argv_do_estalo(
 
 
 def outro_fluxo_no_no(nos: Iterable[Any], fluxos: Iterable[Any], sink: str, rotulo: str) -> bool:
-    """Há no nó ``sink`` um fluxo que não é o do estalo? É o jogo (ou o sistema) tocando nele."""
     indices = {str(getattr(no, "indice", "")) for no in nos if getattr(no, "nome", "") == sink}
     if not indices:
         return False
@@ -1136,7 +1018,6 @@ def outro_fluxo_no_no(nos: Iterable[Any], fluxos: Iterable[Any], sink: str, rotu
 
 
 def o_jogo_toca_no_no(sink: str, rotulo: str) -> bool | None:
-    """Pergunta ao servidor de som. ``None`` = não sei, e quem chama cala."""
     from hefesto_dualsense4unix.integrations.alto_falante_bt import rodar_pactl
     from hefesto_dualsense4unix.integrations.porta_do_som import ler_fluxos, ler_nos
 
@@ -1168,8 +1049,6 @@ def conferir_o_destino_do_estalo(rotulo: str) -> str | None:
 
 
 class TocadorDoEstalo:
-    """O estalo do tiro no nó de som de UM controle. Nunca espera, nunca levanta."""
-
     def __init__(
         self,
         sink: str,
@@ -1215,16 +1094,13 @@ class TocadorDoEstalo:
 
     @property
     def recusado(self) -> bool:
-        """O tocador recusou e ainda não tenta de novo: o estalo pedido agora não toca."""
         return self._recuo.vale
 
     @property
     def motivo_da_recusa(self) -> str:
-        """Por que recusou, enquanto a recusa vale; vazio sem recusa."""
         return self._recuo.motivo if self._recuo.vale else ""
 
     def tocar(self, recorte: Recorte) -> None:
-        """Põe o estalo na vez: o novo toma o lugar do que ainda não acabou."""
         with self._trava:
             self.contadores["pedidos"] += 1
             self._pendente = (recorte, self._relogio())
@@ -1236,7 +1112,6 @@ class TocadorDoEstalo:
         self._acordar.set()
 
     def parar(self) -> None:
-        """Derruba o processo e o fio. Idempotente."""
         self._fim.set()
         self._acordar.set()
         self._matar(self._proc)
@@ -1245,7 +1120,6 @@ class TocadorDoEstalo:
             fio.join(timeout=PRAZO_DO_FIO_DO_ESTALO_S)
 
     def _o_jogo_toca_agora(self) -> bool:
-        """O jogo toca no nó do controle? Na dúvida, sim: o jogo manda."""
         agora = self._relogio()
         guarda = self._guarda
         if guarda is None or agora - guarda[0] >= VALIDADE_DA_GUARDA_S:
@@ -1257,7 +1131,6 @@ class TocadorDoEstalo:
         return guarda[1] is not False
 
     def proximo_bloco(self) -> bytes:
-        """O trecho do estalo em curso, ou silêncio. Decide o pendente que ficou pronto."""
         with self._trava:
             pendente = self._pendente
         if pendente is not None:
@@ -1385,13 +1258,11 @@ class TocadorDoEstalo:
         return "parado"
 
     def _escrever(self, fd: int, dados: bytes) -> str:
-        """Escreve o bloco inteiro e devolve ``""``; senão, ``parado`` ou ``parou_de_ler``."""
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import escrever_o_bloco
 
         return escrever_o_bloco(fd, dados, self._fim, self._relogio, continuar_no_cheio=False)
 
     def _conferir_o_destino(self, proc: Any) -> None:
-        """Ligado a outro nó que não o do controle, o tocador morre: nunca na caixa."""
         for espera in ESPERAS_DA_CONFERENCIA_S:
             if self._fim.wait(espera) or proc.poll() is not None:
                 return

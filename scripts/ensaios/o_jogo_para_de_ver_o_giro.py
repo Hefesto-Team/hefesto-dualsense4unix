@@ -1,134 +1,12 @@
 #!/usr/bin/env python3
 """O JOGO para de ver o giro — medido pelo SDL que o jogo CARREGA, não pela interface.
 
-SENSOR-DE-VERDADE-01 / ONDA1-D3. Decisão de 04/09/2026: o giro tem de funcionar de verdade, nos dois, qualquer
-que seja o modo e a máscara.
-
-**A DIFERENÇA QUE ESTE ENSAIO EXISTE PARA NÃO CONFUNDIR** é a mesma que
-derrubou quatro réguas em 04/09: *"a interface parou de mostrar"* e *"o jogo
-parou de receber"* são coisas diferentes, e só a segunda é a entrega. Por isso
-o instrumento aqui **não** é o `state_full` do daemon: é uma sonda **SDL
-headless**, que abre o controle como um jogo abre e conta amostras de sensor.
-
-**E A BIBLIOTECA É PARTE DA MEDIDA** (SENSORES-NO-JOGO-02, 13/09/2026). Até
-esta data o ensaio carregava `libSDL2-2.0.so.0` pelo loader do sistema — a
-2.30.0 da Ubuntu, que nenhum jogo da Steam carrega —, e o zero que ele mediu em
-10/09 era dessa biblioteca, não do vpad. Agora cada biblioteca roda num
-processo próprio: as de `--lib`, ou, sem a opção, as dos runtimes da Steam
-achadas na instalação (`~/.steam/root` e as pastas do `libraryfolders.vdf`).
-Cada veredito nomeia a biblioteca, a revisão lida por `SDL_GetRevision` e a
-dica com que rodou.
-
-Sem janela: o SDL sobe só o subsistema de controle, com `SDL_VIDEODRIVER` em
-`dummy`, e o processo de cada biblioteca nasce sem `DISPLAY` e sem
-`WAYLAND_DISPLAY`. **Nada nasce na tela do usuário.**
-
-O QUE ELE MEDE, e em que ordem
--------------------------------
-1. por biblioteca, o que o ``SDL_hid_enumerate(0, 0)`` devolve — a MESMA
-   chamada que o subsistema de joystick faz —, pedido num processo à parte com
-   o filtro de controles do SDL3 desligado e conferido contra um PISO lido de
-   `/sys/class/hidraw` (:func:`piso_da_enumeracao_hid`). Lista que não alcança
-   o piso quer dizer que a struct deste ensaio não casa com a biblioteca, e o
-   ensaio diz isso em vez de concluir;
-2. por onde o SDL abriu cada controle (`hidraw` = HIDAPI; `event` = evdev);
-3. se a biblioteca **expõe** giroscópio e acelerômetro naquele controle
-   (`HasSensor`), antes de contar amostra nenhuma;
-4. quantas amostras DISTINTAS de giroscópio e de acelerômetro chegaram;
-5. o mesmo, depois de `sensor.set` desligar o sensor pelo daemon;
-6. e o nó evdev "Motion Sensors" de cada peça, lido direto — é o CONTROLE do
-   número do SDL: se o nó entrega e a biblioteca não, a diferença é da
-   biblioteca.
-
 Uso:
 
     scripts/ensaios/o_jogo_para_de_ver_o_giro.py --so-medir          # só lê
     scripts/ensaios/o_jogo_para_de_ver_o_giro.py --so-medir --lib <caminho>
     scripts/ensaio.sh reservar "ensaio do sensor"                   # e só então:
     scripts/ensaios/o_jogo_para_de_ver_o_giro.py --segundos 3
-
-``--jogador P1..P4`` (O-VITA3K-RECEBE-O-DUALSENSE-INTEIRO-01, degraus 1 e 2) é a outra
-sonda: SDL3 com o HIDAPI LIGADO, como o Vita3K o tem. Abre SÓ o vpad daquele jogador, escolhido
-pelo serial (o `HID_UNIQ` do `hidraw` que o SDL dá) e conferido pelo par `(st_dev, st_ino)`,
-porque nome e GUID são IGUAIS nos quatro. Duas fases (parado, com o dedo), os contadores de
-cada vpad antes, durante e depois, e um laudo por item; rc 3 quando reprova. **Escreve no
-aparelho** (o driver PS5 do HIDAPI escreve ao abrir): exige `scripts/ensaio.sh exigir`,
-`--lib` de uma libSDL3 e recusa `--so-medir`. `--hidapi 0` existe só para a mordida.
-
-``--so-medir`` não chama o daemon, força ``SDL_JOYSTICK_HIDAPI=0`` e
-``SDL_HIDAPI_LIBUSB=0`` — nenhuma biblioteca abre `hidraw`, e nada é escrito em
-controle nenhum (o driver PS5 do HIDAPI escreve efeitos ao abrir) — e lê o nó
-de movimento sem ``EVIOCGRAB``.
-
-``--dica-do-acelerometro`` escolhe o ``SDL_ACCELEROMETER_AS_JOYSTICK`` de cada
-processo: ``0`` (o padrão, e é o que o wrapper entrega ao jogo desde 13/09 —
-`compose_env`, em `daemon/launch_env.py`), ``1``, ou ``ausente`` (sem a
-variável, como um jogo aberto por fora do Hefesto).
-
-O QUE OS ENSAIOS MEDIRAM, e é o que este cabeçalho existe para não deixar remedir
---------------------------------------------------------------------------------
-**10/09/2026** — dois DualSense na mesa, P1 no cabo e P2 no rádio, **só a
-libSDL2 2.30.0 do sistema Ubuntu**, sem a dica:
-
-=========================  =========================  =========================
-o que a 2.30.0 respondeu   **Virtual** (máscara DS)   **Nativo**
-=========================  =========================  =========================
-por onde o SDL abriu       ``/dev/input/eventNN``     ``/dev/hidraw5``
-                           (evdev)                    (HIDAPI)
-``HasSensor(GYRO)``        **False**                  True
-``HasSensor(ACCEL)``       **False**                  True
-giro distintos em 3 s      **0**                      96
-acelerômetro em 3 s        **0**                      586
-`hidraw` do FÍSICO         ``0600`` — o daemon o      ``0660``
-                           esconde do jogo
-=========================  =========================  =========================
-
-Na MESMA janela, o nó "Motion Sensors" de cada peça entregava dezenas de
-valores DISTINTOS de giro, e o `hidraw` do vpad do cabo entregava **250
-relatórios/s com 222 valores distintos de giro em 5 s**. O vpad estava íntegro.
-
-**13/09/2026** — o vpad P1 vivo, só o rádio, sonda só-leitura com
-``SDL_JOYSTICK_HIDAPI=0``, 2 s por biblioteca, no nó do vpad:
-
-=========================================  ===========  ================
-biblioteca                                 HasSensor    giros distintos
-=========================================  ===========  ================
-libSDL2 2.30.0, sistema Ubuntu, sem dica   False        0
-libSDL2 2.30.0, sistema Ubuntu, dica em 0  True         109
-libSDL2 2.32.10, runtime scout             True         141
-SDL3 3.4.14, runtime sniper                True         137
-sdl2-compat 2.32.70, runtime sniper        True         144
-=========================================  ===========  ================
-
-A CAUSA, medida e lida no fonte (13/09/2026)
---------------------------------------------
-* **O HIDAPI da SDL2 clássica não lista o vpad.** O ``hid_enumerate`` de
-  ``hidapi/linux/hid.c`` (release-2.30.0, idêntico na 2.32.10) descarta o
-  `hidraw` de barramento USB sem pai ``usb_device``, e o vpad `uhid` mora em
-  ``/devices/virtual/misc/uhid``. O SDL3 e o sdl2-compat o listam.
-* **Sem HIDAPI, o movimento viaja pelo evdev.** O SDL recusa o nó "Motion
-  Sensors" como controle, pelo nome, e o casa como SENSOR ao gamepad da MESMA
-  peça pelo ``EVIOCGUNIQ``. Isso vale em toda biblioteca medida, menos na
-  2.30.0 da Ubuntu: o patch LP #2085140 exige a classe udev ACCELEROMETER, que
-  a 2.30 só atribui com ``SDL_ACCELEROMETER_AS_JOYSTICK=0``.
-* **O próprio ensaio mentia sobre a enumeração.** A struct não tinha os três
-  ints de interface, o ``next`` era lido no deslocamento errado e a lista
-  parava no primeiro item — e daí saiu a conclusão, também falsa, de que a
-  chamada pública não era a do subsistema de joystick.
-
-O QUE ELE **NÃO** PROVA, e está escrito para ninguém concluir demais
----------------------------------------------------------------------
-Um controle imóvel entrega o mesmo valor por vários quadros: "zero amostras
-distintas" com o aparelho parado não é prova de nada. **Mexa no controle
-durante a medição** — o nó de movimento ao lado diz se havia dado a receber.
-
-Uma sonda no host não é o contêiner do Steam Linux Runtime: lá dentro o SDL
-enumera por outro caminho, e quem mede lá é a MESA-DE-QUATRO-01. E ele não
-prova NADA sobre `O JOGO REAGIU`: um jogo de verdade, mirando, é o degrau
-seguinte, e esse só fecha com o olho de quem confere.
-
-SAÍDA: o relatório em JSON, e o código de retorno ``3`` quando alguma
-biblioteca não pôde ser medida ou a sua enumeração não alcançou o piso.
 """
 from __future__ import annotations
 
@@ -182,7 +60,7 @@ _NOS_RUNTIMES = (
 
 
 class _InfoHid(ctypes.Structure):
-    """`SDL_hid_device_info` da API da SDL2 (``include/SDL_hidapi.h``), até ``next``."""
+    ...
 
 
 _CAMPOS_ATE_A_INTERFACE: list[tuple[str, Any]] = [
@@ -205,7 +83,7 @@ _InfoHid._fields_ = [*_CAMPOS_ATE_A_INTERFACE, ("next", ctypes.POINTER(_InfoHid)
 
 
 class _InfoHid3(ctypes.Structure):
-    """O mesmo registro no SDL3 (``include/SDL3/SDL_hidapi.h``): ``bus_type`` antes de ``next``."""
+    ...
 
 
 _InfoHid3._fields_ = [
@@ -221,8 +99,6 @@ class _Versao2(ctypes.Structure):
 
 @dataclass(frozen=True)
 class Biblioteca:
-    """Uma libSDL a medir, classificada SEM carregar — pelo nome e pelos bytes."""
-
     caminho: pathlib.Path
     api: int
     compat: bool
@@ -230,7 +106,6 @@ class Biblioteca:
 
 
 def descrever_biblioteca(caminho: pathlib.Path) -> Biblioteca | str:
-    """A biblioteca pronta para carregar, ou a razão de não carregá-la."""
     if not caminho.is_file():
         return f"{caminho}: não é um arquivo"
     nome = caminho.name
@@ -248,7 +123,6 @@ def descrever_biblioteca(caminho: pathlib.Path) -> Biblioteca | str:
 
 
 def pastas_de_biblioteca_da_steam(raiz: pathlib.Path) -> list[pathlib.Path]:
-    """A instalação e as pastas de biblioteca que o `libraryfolders.vdf` declara."""
     pastas = [raiz]
     try:
         texto = (raiz / "steamapps" / "libraryfolders.vdf").read_text(
@@ -264,7 +138,6 @@ def pastas_de_biblioteca_da_steam(raiz: pathlib.Path) -> list[pathlib.Path]:
 
 
 def bibliotecas_dos_runtimes(casa: pathlib.Path | None = None) -> list[pathlib.Path]:
-    """As libSDL que os runtimes da Steam instalados trazem — achadas, não digitadas."""
     raiz = (casa or pathlib.Path.home()) / ".steam" / "root"
     if not raiz.exists():
         return []
@@ -297,7 +170,6 @@ def piso_da_enumeracao_hid(
     classe: pathlib.Path = pathlib.Path("/sys/class/hidraw"),
     dev: pathlib.Path = pathlib.Path("/dev"),
 ) -> list[str]:
-    """Os `hidraw` que TODA biblioteca medida lista — o chão da conferência."""
     nos: list[str] = []
     for entrada in sorted(classe.glob("hidraw*")):
         no = dev / entrada.name
@@ -317,14 +189,12 @@ def piso_da_enumeracao_hid(
 
 
 def _mascara(uniq: str | None) -> str | None:
-    """A máscara da casa, pelo dono (`core/formas_do_endereco`): nenhuma conta à mão."""
     from hefesto_dualsense4unix.core.formas_do_endereco import mascarar as pelo_dono
 
     return pelo_dono(uniq) if uniq else uniq
 
 
 def _uniq_do_no(caminho: str | None) -> str | None:
-    """O `uniq` do nó evdev que o SDL abriu — a propriedade de POSSE."""
     if not caminho or not caminho.startswith("/dev/input/event"):
         return None
     alvo = (
@@ -357,7 +227,6 @@ def _versao_e_revisao(sdl: Any, api: int) -> tuple[str, str]:
 
 
 def o_hidapi_da_biblioteca_enumera(sdl: Any, api: int) -> list[dict[str, Any]]:
-    """O que ``SDL_hid_enumerate(0, 0)`` devolve — a chamada do subsistema de joystick."""
     estrutura: Any = _InfoHid3 if api == 3 else _InfoHid
     sdl.SDL_hid_init.restype = ctypes.c_int
     sdl.SDL_hid_enumerate.restype = ctypes.POINTER(estrutura)
@@ -384,8 +253,6 @@ def o_hidapi_da_biblioteca_enumera(sdl: Any, api: int) -> list[dict[str, Any]]:
 
 
 class _ApiDois:
-    """Os controles pela API da SDL2 (a clássica e o sdl2-compat)."""
-
     def __init__(self, sdl: Any) -> None:
         self.sdl = sdl
         p, i, f = ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_float)
@@ -438,8 +305,6 @@ class _ApiDois:
 
 
 class _ApiTres:
-    """Os controles pela API do SDL3."""
-
     def __init__(self, sdl: Any) -> None:
         self.sdl = sdl
         p, b, u = ctypes.c_void_p, ctypes.c_bool, ctypes.c_uint32
@@ -497,7 +362,6 @@ class _ApiTres:
 
 
 def olhar_com_o_sdl(sdl: Any, api: Any, segundos: float) -> list[dict[str, Any]]:
-    """O que um jogo com ESTA biblioteca veria agora: caminho aberto e amostras."""
     sdl.SDL_PumpEvents()
     time.sleep(0.4)
     sdl.SDL_PumpEvents()
@@ -548,7 +412,6 @@ def olhar_com_o_sdl(sdl: Any, api: Any, segundos: float) -> list[dict[str, Any]]
 def olhar_o_no_de_movimento(
     segundos: float, *, sondar_grab: bool = True
 ) -> list[dict[str, Any]]:
-    """O nó "Motion Sensors" de cada peça: dá para abrir? chega evento?"""
     from evdev import InputDevice, ecodes, list_devices
 
     cod_giro = [ecodes.ecodes[n] for n in EIXOS_DO_GIRO]
@@ -609,7 +472,6 @@ def olhar_o_no_de_movimento(
 
 
 def _ambiente_do_processo(*, so_medir: bool, dica: str, enumerar: bool) -> dict[str, str]:
-    """O ambiente de UM processo de biblioteca — sem tela, e com as dicas declaradas."""
     env = {k: v for k, v in os.environ.items() if k not in _SEM_TELA}
     env.update(_SEMPRE_NO_PROCESSO)
     if so_medir:
@@ -624,7 +486,6 @@ def _ambiente_do_processo(*, so_medir: bool, dica: str, enumerar: bool) -> dict[
 
 
 def _processo_de_uma_biblioteca(args: argparse.Namespace) -> int:
-    """O lado de DENTRO: carrega uma biblioteca e imprime uma linha de JSON."""
     os.environ.clear()
     os.environ.update(
         _ambiente_do_processo(
@@ -639,7 +500,7 @@ def _processo_de_uma_biblioteca(args: argparse.Namespace) -> int:
         return 2
     sdl = _carregar(bib)
     versao, revisao = _versao_e_revisao(sdl, bib.api)
-    fora: dict[str, Any] = {"versao": versao, "revisao": revisao}  # (noqa-acento)
+    fora: dict[str, Any] = {"versao": versao, "revisao": revisao}
     if args.processo == "enumerar":
         fora["hid"] = o_hidapi_da_biblioteca_enumera(sdl, bib.api)
     else:
@@ -693,7 +554,6 @@ def medir_uma_biblioteca(
     dica: str,
     enumerar: bool = True,
 ) -> dict[str, Any]:
-    """A enumeração conferida e os controles de UMA biblioteca, cada um no seu processo."""
     medida: dict[str, Any] = {
         "biblioteca": str(caminho),
         "dicas": {
@@ -728,8 +588,8 @@ def medir_uma_biblioteca(
         medida["erro"] = controles["erro"]
         medida["stderr"] = controles.get("stderr")
         return medida
-    medida["versao"] = controles["versao"]  # (noqa-acento)
-    medida["revisao"] = controles["revisao"]  # (noqa-acento)
+    medida["versao"] = controles["versao"]
+    medida["revisao"] = controles["revisao"]
     medida["controles"] = controles["controles"]
     return medida
 
@@ -753,7 +613,6 @@ def _uniq_do_primeiro_fisico() -> str | None:
 def _o_no_da_mesma_peca(
     controle: dict[str, Any], nos: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
-    """O nó "Motion Sensors" da MESMA peça que o SDL abriu — casado por `uniq`."""
     alvo = controle.get("_uniq_inteiro")
     if not alvo:
         return None
@@ -761,11 +620,10 @@ def _o_no_da_mesma_peca(
 
 
 def _rotulo(medida: dict[str, Any]) -> str:
-    """Quem respondeu: a biblioteca, a revisão e a dica — nunca só "o SDL"."""
     caminho = str(medida["biblioteca"]).replace(str(pathlib.Path.home()), "~", 1)
     compat = " sdl2-compat" if medida.get("sdl2_compat") else ""
     return (
-        f"libSDL {medida.get('versao', '?')}{compat} «{medida.get('revisao', '?')}» "  # (noqa-acento)
+        f"libSDL {medida.get('versao', '?')}{compat} «{medida.get('revisao', '?')}» "
         f"em {caminho}, {DICA_DO_ACELEROMETRO}={medida['dicas'][DICA_DO_ACELEROMETRO]}"
     )
 
@@ -779,7 +637,6 @@ def _veredito(
     depois: list[dict[str, Any]] | None,
     nos: list[dict[str, Any]] | None = None,
 ) -> list[str]:
-    """As frases do fim — uma por controle POR BIBLIOTECA, e cada uma diz quem respondeu."""
     nos = nos or []
     depois_por_bib = {m["biblioteca"]: m for m in (depois or [])}
     linhas: list[str] = []
@@ -853,7 +710,6 @@ def _algo_nao_confere(medidas: list[dict[str, Any]]) -> bool:
 
 
 def _sem_o_endereco(valor: Any) -> Any:
-    """O relatório sem as chaves de junção — o que SAI não leva endereço real."""
     if isinstance(valor, dict):
         return {k: _sem_o_endereco(v) for k, v in valor.items() if not str(k).startswith("_")}
     if isinstance(valor, list):
@@ -884,7 +740,6 @@ _FORMATO_BOTAO = struct.Struct("<IIQIBB")
 
 
 def ler_evento(bruto: bytes) -> dict[str, Any] | None:
-    """Um `SDL_Event` do SDL3 (128 bytes, little-endian); `None` para o que não se conta."""
     if len(bruto) < 4:
         return None
     tipo = struct.unpack_from("<I", bruto)[0]
@@ -907,7 +762,6 @@ def uniq_do_no_aberto(
     hidraw: pathlib.Path = pathlib.Path("/sys/class/hidraw"),
     entrada: pathlib.Path = pathlib.Path("/sys/class/input"),
 ) -> str | None:
-    """O `uniq` (o serial do SDL3) do nó aberto: `hidraw` pelo `HID_UNIQ`, evdev pelo `uniq`."""
     if not caminho:
         return None
     nome = pathlib.Path(caminho).name
@@ -927,7 +781,6 @@ def uniq_do_no_aberto(
 
 
 def _chave_do_no(caminho: str | None) -> tuple[int, int] | None:
-    """`(st_dev, st_ino)` de um caminho — `os.stat` não abre nada."""
     if not caminho:
         return None
     try:
@@ -938,14 +791,12 @@ def _chave_do_no(caminho: str | None) -> tuple[int, int] | None:
 
 
 def vpad_do_jogador(estado: dict[str, Any], jogador: str) -> dict[str, Any] | None:
-    """O vpad do jogador no `state_full`: `rumble_ff.per_vpad[]` casado pelo número (P1..P4)."""
     numero = JOGADORES.index(jogador) + 1
     lista = (estado.get("rumble_ff") or {}).get("per_vpad") or []
     return next((v for v in lista if isinstance(v, dict) and v.get("player") == numero), None)
 
 
 def contadores_dos_vpads(estado: dict[str, Any]) -> dict[int, dict[str, Any]]:
-    """Os contadores do degrau 2, por jogador (1..4)."""
     lista = (estado.get("rumble_ff") or {}).get("per_vpad") or []
     return {
         int(v["player"]): {c: v.get(c) for c in _CONTADORES}
@@ -954,17 +805,11 @@ def contadores_dos_vpads(estado: dict[str, Any]) -> dict[int, dict[str, Any]]:
 
 
 def mesmo_serial(a: str | None, b: str | None) -> bool:
-    """Os dois seriais são o mesmo endereço, pelos dígitos e sem a caixa.
-
-    O driver PS5 do SDL3 reescreve o serial do aparelho aberto com o feature 0x09 no formato
-    `%.2x-%.2x-…` (hífen), e o `HID_UNIQ` e o `vpad_uniq` do daemon vêm com dois-pontos.
-    """
     so_a = re.sub(r"[^0-9a-f]", "", (a or "").casefold())
     return bool(so_a) and so_a == re.sub(r"[^0-9a-f]", "", (b or "").casefold())
 
 
 def escolher_o_id(candidatos: list[dict[str, Any]], uniq_alvo: str) -> int | None:
-    """O id do SDL cujo serial é o do vpad — NUNCA pelo nome nem pelo GUID, iguais nos quatro."""
     for c in candidatos:
         if mesmo_serial(c.get("uniq"), uniq_alvo):
             return int(c["id"])
@@ -974,7 +819,6 @@ def escolher_o_id(candidatos: list[dict[str, Any]], uniq_alvo: str) -> int | Non
 def fds_abertos_dos_vpads(
     nos: dict[int, str], pasta: pathlib.Path = pathlib.Path("/proc/self/fd")
 ) -> dict[int, bool]:
-    """Quais `hidraw` de vpad este processo tem aberto — o `fd` casado por `(st_dev, st_ino)`."""
     chaves = {j: _chave_do_no(no) for j, no in nos.items()}
     abertos: set[tuple[int, int]] = set()
     with contextlib.suppress(OSError):
@@ -987,8 +831,6 @@ def fds_abertos_dos_vpads(
 
 @dataclass
 class Fase:
-    """O que UMA fase da medição contou (parado, ou com o dedo)."""
-
     nome: str
     toque_baixo: int = 0
     toque_move: int = 0
@@ -1042,7 +884,6 @@ def _tudo_igual(valores: list[str]) -> bool:
 
 
 def laudo(medida: dict[str, Any]) -> list[dict[str, Any]]:
-    """Os itens de aceite do degrau 1, puros: cada um diz `ok` e o número que o sustenta."""
     itens: list[dict[str, Any]] = []
 
     def item(nome: str, ok: bool, detalhe: str) -> None:
@@ -1103,8 +944,6 @@ class _Guid(ctypes.Structure):
 
 
 class _JogoSdl3:
-    """O SDL3 como um jogo o usa: enumera os gamepads, abre UM, drena os eventos."""
-
     def __init__(self, sdl: Any) -> None:
         self.sdl = sdl
         p, b, u, i = ctypes.c_void_p, ctypes.c_bool, ctypes.c_uint32, ctypes.c_int
@@ -1209,13 +1048,6 @@ def sondar_o_jogador(
     pasta_fd: pathlib.Path = pathlib.Path("/proc/self/fd"),
     avisar: Any = lambda _fase: None,
 ) -> dict[str, Any]:
-    """Enumera, abre SÓ o vpad pedido (pelo serial), e conta as duas fases.
-
-    ``todos`` é o `per_vpad` por jogador; ``fotografar()`` devolve os contadores dos vpads
-    naquele instante (o degrau 2), e é chamado antes de abrir, no fim de cada fase e depois de
-    fechar. ``avisar(fase)`` chama quem está no aparelho no começo de cada fase: sem ele, ninguém
-    sabe quando soltar o controle e quando pôr o dedo.
-    """
     medida: dict[str, Any] = {"contadores": {"antes": fotografar()}}
     candidatos = jogo.enumerar()
     for c in candidatos:
@@ -1279,7 +1111,6 @@ def sondar_o_jogador(
 
 
 def _escritas_por_jogador(contadores: dict[str, Any]) -> dict[int, int]:
-    """Quanto cada vpad foi escrito entre o antes e o fim da última fase."""
     antes = contadores.get("antes") or {}
     fim = (contadores.get("durante") or {}).get("dedo") or {}
     fora: dict[int, int] = {}
@@ -1292,7 +1123,6 @@ def _escritas_por_jogador(contadores: dict[str, Any]) -> dict[int, int]:
 
 
 def _ambiente_do_vpad(*, hidapi: str, dica: str) -> dict[str, str]:
-    """O ambiente da sonda do jogador: sem tela, e com o HIDAPI como um jogo o tem (ligado)."""
     env = {k: v for k, v in os.environ.items() if k not in _SEM_TELA}
     env.update(_SEMPRE_NO_PROCESSO)
     env["SDL_JOYSTICK_HIDAPI"] = hidapi
@@ -1306,7 +1136,6 @@ def _ambiente_do_vpad(*, hidapi: str, dica: str) -> dict[str, str]:
 
 
 def _para_a_saida(medida: dict[str, Any]) -> dict[str, Any]:
-    """A medida que SAI: o serial dos vpads com a máscara da casa, sem chaves de junção."""
     fora: dict[str, Any] = json.loads(json.dumps(medida, default=str))
     for v in fora.get("vpads") or []:
         v["uniq"] = _mascara(v.get("uniq"))
@@ -1323,7 +1152,6 @@ def _estado_do_daemon() -> dict[str, Any]:
 
 
 def _processo_do_vpad(args: argparse.Namespace) -> int:
-    """O lado de DENTRO da sonda do jogador: uma biblioteca SDL3, um vpad, uma linha de JSON."""
     os.environ.clear()
     os.environ.update(_ambiente_do_vpad(hidapi=args.hidapi, dica=args.dica_do_acelerometro))
     bib = descrever_biblioteca(pathlib.Path(args.lib[0]))
@@ -1348,7 +1176,7 @@ def _processo_do_vpad(args: argparse.Namespace) -> int:
         fotografar=lambda: contadores_dos_vpads(_estado_do_daemon()),
         fase_segundos=args.fase_segundos, avisar=_avisar_a_fase)
     jogo.encerrar()
-    medida.update({"versao": versao, "revisao": revisao, "hidapi": args.hidapi,  # (noqa-acento)
+    medida.update({"versao": versao, "revisao": revisao, "hidapi": args.hidapi,
                    "jogador": args.jogador})
     medida["laudo"] = laudo(medida)
     print(json.dumps(_para_a_saida(medida), ensure_ascii=False, default=str))
@@ -1362,12 +1190,10 @@ _O_QUE_FAZER_NA_FASE = {
 
 
 def _avisar_a_fase(fase: str) -> None:
-    """O aviso de cada fase vai ao stderr, que o lado de fora deixa passar até o terminal."""
     print(f"AGORA, {_O_QUE_FAZER_NA_FASE.get(fase, fase)}", file=sys.stderr, flush=True)
 
 
 def _pilha_do_processo(pid: int) -> list[str]:
-    """A pilha de um processo que passou do prazo, pelo `eu-stack` (só lê)."""
     eu_stack = shutil.which("eu-stack")
     if eu_stack is None:
         return ["eu-stack ausente nesta máquina"]
@@ -1380,7 +1206,6 @@ def _pilha_do_processo(pid: int) -> list[str]:
 
 
 def _o_jogador(args: argparse.Namespace) -> int:
-    """O lado de FORA: recusa o que não vale, reserva o aparelho, roda o processo e dá o laudo."""
     if args.so_medir:
         print("RECUSO: --jogador abre o vpad com o HIDAPI ligado e escreve no aparelho; "
               "isto não combina com --so-medir")

@@ -1,13 +1,3 @@
-"""O leitor do estado do jogo: lê só os endereços que a receita declara e publica os valores.
-
-A extensão nunca recebe acesso ao processo do jogo. A receita declara os valores (nome, módulo,
-cadeia de ponteiros, tipo e ``hz``); o leitor, pai do jogo, segue cada cadeia por
-``process_vm_readv`` e devolve ``{nome: valor, t}``. Com ``ptrace_scope=1`` só um ancestral lê:
-por isso ele entra na frente do ``argv`` do jogo (``--pai``) e o espera. A trava vem antes de
-qualquer leitura: a chave «Memória» do jogo ligada (quem a grava é o Hefesto, nunca a extensão), o
-aviso de anticheat visto e o ``buildid`` dentro da faixa. Roda como arquivo avulso, sem o
-pacote: só a biblioteca padrão e o ``logging``.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -52,15 +42,13 @@ TETO_DO_PEDIDO = 256 * 1024
 
 
 class LeituraRecusadaError(Exception):
-    """A leitura não começa (ou parou); ``frase`` diz por quê, numa frase."""
-
     def __init__(self, frase: str) -> None:
         super().__init__(frase)
         self.frase = frase
 
 
 class AvisoDoAnticheatError(LeituraRecusadaError):
-    """O jogo está na lista de anticheat e o aviso do risco à conta ainda não foi visto."""
+    ...
 
 
 @dataclass(frozen=True)
@@ -73,8 +61,6 @@ class Entrada:
 
 
 def entradas_da_receita(lista: Sequence[Mapping[str, Any]]) -> tuple[Entrada, ...]:
-    """A lista declarada, conferida: nome curto, tipo conhecido, cadeia de 1 a 8 elos, ``hz`` até
-    30. Qualquer linha fora disso recusa a lista inteira."""
     if not isinstance(lista, Sequence) or not lista or len(lista) > ENTRADAS_POR_RECEITA:
         raise LeituraRecusadaError(
             f"A receita declara de 1 a {ENTRADAS_POR_RECEITA} valores para ler.")
@@ -82,7 +68,7 @@ def entradas_da_receita(lista: Sequence[Mapping[str, Any]]) -> tuple[Entrada, ..
     for linha in lista:
         try:
             nome = str(linha["nome"])
-            modulo = str(linha.get("modulo") or "")  # (noqa-acento)
+            modulo = str(linha.get("modulo") or "")
             cadeia = tuple(int(x) for x in linha["cadeia_de_ponteiros"])
             tipo = str(linha["tipo"])
             hz = float(linha.get("hz", HZ_MAXIMO))
@@ -121,7 +107,6 @@ def _libc() -> Any:
 
 
 def ler_bytes(pid: int, endereco: int, tamanho: int) -> bytes:
-    """``tamanho`` bytes do processo ``pid`` em ``endereco``, por ``process_vm_readv``."""
     destino = ctypes.create_string_buffer(tamanho)
     local = _IoVec(ctypes.cast(destino, ctypes.c_void_p), tamanho)
     remoto = _IoVec(ctypes.c_void_p(endereco), tamanho)
@@ -137,7 +122,6 @@ def ler_bytes(pid: int, endereco: int, tamanho: int) -> bytes:
 
 
 def base_do_modulo(pid: int, modulo: str) -> int:
-    """Onde o módulo (o nome do arquivo) começa no jogo; ``0`` para endereço absoluto."""
     if not modulo:
         return 0
     try:
@@ -152,8 +136,6 @@ def base_do_modulo(pid: int, modulo: str) -> int:
 
 
 def resolver(pid: int, entrada: Entrada) -> int:
-    """O endereço final: a base do módulo mais o primeiro deslocamento; cada elo seguinte lê o
-    ponteiro de 8 bytes e soma o deslocamento dele."""
     endereco = base_do_modulo(pid, entrada.modulo) + entrada.cadeia[0]
     for deslocamento in entrada.cadeia[1:]:
         endereco = struct.unpack("<Q", ler_bytes(pid, endereco, 8))[0] + deslocamento
@@ -168,8 +150,6 @@ def ler_valor(pid: int, entrada: Entrada) -> int | float:
 
 
 def conferir_buildid(atual: str | int | None, faixa: Mapping[str, Any] | None) -> None:
-    """Recusa quando o ``buildid`` de agora está fora da faixa ``{min, max}`` da receita, ou
-    quando a faixa não é de números inteiros."""
     if not faixa:
         return
     try:
@@ -188,8 +168,6 @@ def conferir_buildid(atual: str | int | None, faixa: Mapping[str, Any] | None) -
 
 def anticheat_do_jogo(pasta: Path | None, appid: str | None = None,
                       lista: Path = ANTICHEAT) -> str:
-    """O anticheat conhecido do jogo (o nome), pela lista do ``appid`` e pelos marcadores de
-    arquivo na pasta; vazio quando nenhum casa."""
     dados = json.loads(lista.read_text(encoding="utf-8"))
     por_appid: Mapping[str, str] = dados.get("por_appid") or {}
     if appid and str(appid) in por_appid:
@@ -218,11 +196,6 @@ def _arquivos_rasos(pasta: Path, fundo: int = 3) -> Iterable[Path]:
 
 
 class ChavesDaMemoria:
-    """A chave «Memória» de cada jogo: nasce desligada e só o Hefesto a grava.
-
-    Ligar num jogo com anticheat pede o aviso visto antes; o aviso não impede.
-    """
-
     def __init__(self, arquivo: Path) -> None:
         self.arquivo = arquivo
 
@@ -237,7 +210,6 @@ class ChavesDaMemoria:
         return bool(self._ler().get(jogo, {}).get("ligada"))
 
     def liberada(self, jogo: str, anticheat: str) -> bool:
-        """Ligada e, num jogo com anticheat, gravada com o aviso dele visto."""
         registro = self._ler().get(jogo, {})
         return bool(registro.get("ligada")) and (
             not anticheat or registro.get("anticheat") == anticheat)
@@ -262,11 +234,6 @@ class ChavesDaMemoria:
 
 
 class Leitor:
-    """Lê as entradas declaradas de um jogo e publica ``{nome: valor, t}``.
-
-    A trava roda no construtor, antes de qualquer leitura: a chave do jogo e o ``buildid``.
-    """
-
     def __init__(self, pid: int, entradas: Sequence[Entrada], *, chave_ligada: bool,
                  buildid: str | int | None = None,
                  faixa: Mapping[str, Any] | None = None,
@@ -297,8 +264,6 @@ class Leitor:
 
 
 def valor_do_tipo(tipo: str, valor: Any) -> int | float | None:
-    """O valor de um pedido conferido contra o tipo: inteiro na faixa do tipo, fracionário só em
-    ``f32`` e ``f64``; ``None`` passa e qualquer outro recusa."""
     if valor is None:
         return None
     if not isinstance(valor, int | float) or isinstance(valor, bool):
@@ -328,9 +293,6 @@ def _regioes_gravaveis(pid: int) -> list[tuple[int, int]]:
 
 
 class Varredura:
-    """O caçador do estúdio: guarda os candidatos do lado do leitor e devolve só a contagem e
-    um token; o endereço sai só quando sobra um."""
-
     def __init__(self, pid: int, tipo: str, *, chave_ligada: bool,
                  valor: int | float | None = None) -> None:
         if not chave_ligada:
@@ -419,7 +381,6 @@ class Varredura:
 
 
 def caminho_do_soquete(ambiente: Mapping[str, str] | None = None) -> Path:
-    """Onde o leitor atende a porta: na pasta de execução da pessoa, nunca noutro lugar."""
     env = os.environ if ambiente is None else ambiente
     base = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
     return Path(base) / "hefesto-dualsense4unix" / SOQUETE_DO_LEITOR
@@ -432,13 +393,11 @@ def arquivo_das_chaves(ambiente: Mapping[str, str] | None = None) -> Path:
 
 
 def jogo_do_ambiente(ambiente: Mapping[str, str]) -> str:
-    """A chave do jogo que a Steam lança (``steam_app_<N>``); vazia fora da Steam."""
     appid = str(ambiente.get("SteamAppId") or "")
     return f"steam_app_{appid}" if appid.isdigit() and appid != "0" else ""
 
 
 def buildid_do_ambiente(ambiente: Mapping[str, str]) -> str | None:
-    """O ``buildid`` da versão instalada, do ``appmanifest`` ao lado da pasta do jogo."""
     appid = str(ambiente.get("SteamAppId") or "")
     pasta = ambiente.get("STEAM_COMPAT_INSTALL_PATH") or ""
     if not appid.isdigit() or not pasta:
@@ -453,7 +412,6 @@ def buildid_do_ambiente(ambiente: Mapping[str, str]) -> str | None:
 
 
 def descendentes(raiz: int) -> list[int]:
-    """Os processos que descendem de ``raiz``, pelo ``PPid`` de cada um."""
     pais: dict[int, int] = {}
     for entrada in Path("/proc").iterdir():
         if not entrada.name.isdigit():
@@ -486,9 +444,6 @@ def _memoria_residente(pid: int) -> int:
 
 
 def processo_do_jogo(raiz: int, modulo: str = "") -> int:
-    """Entre os descendentes do leitor, o que carrega o módulo; sem ele, o de mais memória.
-
-    Pelo Proton o filho direto é o lançador, e o jogo é um neto."""
     candidatos = descendentes(raiz) or [raiz]
     if modulo:
         for pid in reversed(candidatos):
@@ -499,11 +454,6 @@ def processo_do_jogo(raiz: int, modulo: str = "") -> int:
 
 
 class ServicoDoLeitor:
-    """O que o leitor responde à porta: ``ler`` as entradas declaradas, ``varrer`` e ``refinar``.
-
-    A chave do jogo se relê a cada pedido: desligada no meio, a próxima leitura recusa.
-    """
-
     VARREDURAS = 4
 
     def __init__(self, pid: int, jogo: str, chaves: ChavesDaMemoria, *,
@@ -520,8 +470,6 @@ class ServicoDoLeitor:
         return bool(self.jogo) and self.chaves.ligada(self.jogo)
 
     def atender(self, pedido: Mapping[str, Any]) -> dict[str, Any]:
-        """A resposta a um pedido; o pedido que falha vira ``{"recusa": frase}`` e nunca derruba
-        o leitor, pai do jogo."""
         try:
             return self._atender(pedido)
         except LeituraRecusadaError as exc:
@@ -622,8 +570,6 @@ _FIM_DO_FILHO = object()
 
 
 def _ouvir_o_fim(espera: selectors.BaseSelector, filho: int) -> int | None:
-    """O ``pidfd`` do jogo no seletor (legível quando ele acaba); None = sem ele (kernel antes do
-    5.3), e a espera volta a perguntar a cada 0,25 s."""
     try:
         pidfd = os.pidfd_open(filho)
     except (AttributeError, OSError) as erro:

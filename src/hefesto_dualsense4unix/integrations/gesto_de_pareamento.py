@@ -1,94 +1,3 @@
-"""gesto_de_pareamento.py — parear um controle PELO HEFESTO.
-
-PONTE-SEM-CHAMADOR-01 (20/09/2026). ``scripts/bt_ponte_privilegiada.sh`` está
-instalado como root, o ``/etc/sudoers.d/49-hefesto-bt-ponte`` dá ``NOPASSWD``
-para os seus verbos e o ``hefesto-bt-agent.service`` que o ``Pair()`` exige está
-ativo — e **nenhuma linha de Python jamais chamou ``descobrir`` nem ``parear``**.
-É a ``A-CASA-SABE-E-O-PRODUTO-NAO-FAZ`` na forma mais cara que esta casa já
-teve: o transporte inteiro de pé, o privilégio concedido e conferido, e o último
-palmo faltando. Resíduo de sudoers é o pior tipo de resíduo — é privilégio
-concedido a um caminho que ninguém usa.
-
-POR QUE ISTO É A PEÇA CENTRAL, E NÃO UM BOTÃO A MAIS
-====================================================
-A pergunta de produto foi:
-
-    *"a ideia nesse caso não é darmos prioridade pro hefesto? e garantirmos a
-    conexão por lá e controlar a conexão melhor que o gerenciador padrão que
-    temos no cosmic?"*
-
-Quem pareia um controle **por aqui** nunca abre a tela de Bluetooth do
-COSMIC para um controle — e a varredura de terceiro, que custa de 32% a 43% dos
-pacotes do adaptador que a hospeda, simplesmente não acontece. A posse do rádio
-começa neste arquivo, não numa reserva contra a varredura alheia.
-
-O QUE ESTE MÓDULO FAZ, E O QUE ELE NÃO FAZ
-===========================================
-Faz duas coisas: abre uma janela de busca no adaptador escolhido e devolve os
-candidatos conforme eles aparecem; e pareia UM endereço, quando alguém pedir.
-
-**Não escolhe pelo usuário, e não pareia sozinho.** O gesto físico do controle —
-segurar PS + Create até a barra piscar — não se automatiza, e um módulo que
-pareasse o primeiro candidato que visse poderia casar o fone da vizinha com o
-adaptador do usuário. Quem escolhe é quem está olhando; este arquivo só sabe abrir a
-janela, listar e obedecer.
-
-A JANELA É PROCESSO, E A LEITURA É FIO PRÓPRIO
-===============================================
-``descobrir`` **bloqueia** pelos segundos que recebe. Chamá-lo no tique da aba
-congelaria a janela inteira — é a família do defeito de 15/09/2026 (*"as DUAS
-VIAGENS de IPC são SÍNCRONAS — as duas seguram o laço do GTK inteiro"*), e a cura
-já está escrita na mesma aba, em ``_pedir_o_exame_de_entrada``. Por isso
-:class:`JanelaDeBusca` põe a ponte num subprocesso e a leitura num fio
-``daemon``: o laço do GTK nunca espera por rádio.
-
-E O ``parear`` TEM DE CORRER DENTRO DA JANELA
-==============================================
-O ``Pair()`` do BlueZ precisa de um objeto ``org.bluez.Device1``, e o BlueZ
-recolhe os dispositivos que a varredura achou quando a varredura termina. Parear depois
-de a janela fechar é chamar um caminho D-Bus que pode já não existir. Por isso
-:meth:`JanelaDeBusca.parear` **recusa com motivo** quando a janela fechou, em
-vez de tentar e falhar com a mensagem do BlueZ — e por isso a ponte devolve os
-candidatos EM FLUXO, para que haja quem parear enquanto a janela vive.
-
-AS TRÊS DISCIPLINAS, AS MESMAS DE ``gesto_de_reconexao.py``
-============================================================
-* **Nunca levanta.** Toda saída é um :class:`Resultado`; ponte ausente, ``sudo``
-  sem regra, erro do processo e teto de tempo colapsam em
-  :data:`ESTADO_NAO_DEU`, que é uma resposta e não uma exceção;
-* **"não deu" nunca é "não achei"** — o quarto estado é obrigatório. Uma
-  varredura que não rodou tem de dizer isso, porque lista vazia lida como
-  "ninguém apareceu" manda a pessoa repetir um gesto que nunca foi medido;
-* **Nenhum endereço inteiro sai numa frase.** O endereço cheio existe para ir
-  à ponte, pelo stdin (``conexao_zumbi.pedido_a_ponte``); o que vai para a
-  tela e para o diário é :attr:`Candidato.mascara`.
-
-PELO DONO DO BLUEZ E PELO AGENTE NOSSO (BLUEZ-UM-DONO-01, 23/09/2026)
-======================================================================
-Com o dono do D-Bus vivo (``bluez_dbus.DonoVivo``), a janela é NOSSA: o
-``StartDiscovery`` sai da conexão do dono — a busca é POR CLIENTE e morre com
-quem a abriu —, os candidatos saem da foto do ``ObjectManager``, e o ``Pair``
-sai pela mesma conexão, onde mora o ``Agent1`` próprio (R5): o pareamento que
-O USUÁRIO inicia é atendido por nós, sem virar o agente padrão. A ponte root
-(``descobrir``/``parear``) fica de PISO, para quando o dono não está vivo — e
-o ``hefesto-bt-agent`` atende o que chega sozinho.
-
-Nos dois caminhos, o que ESCREVE no rádio entra na trava comum
-(``diario_do_radio``). O ``StopDiscovery`` é a única exceção: ele solta o
-rádio, e esperar alguém para soltá-lo manteria a busca de pé.
-
-QUEM É CONTROLE SE PERGUNTA À CLASSE, NUNCA AO NOME
-====================================================
-Antes de parear, um candidato não tem ``hidraw``, não tem ``HID_UNIQ`` e não tem
-nó de som — não há propriedade de posse a consultar, que é o que esta casa
-prefere desde a decisão de produto sobre os nós de áudio. O que existe é a *class of
-device* do Bluetooth, que o próprio aparelho anuncia e o BlueZ publica em
-``org.bluez.Device1.Class``. **Medido no ensaio em 20/09/2026**: os seis
-objetos de DualSense do BlueZ respondem ``u 9480`` (0x2508) — periférico
-(classe maior 0x05), gamepad (classe menor 0x02). Casar pelo nome faria o
-produto depender do rótulo que o firmware escreve, e o rótulo é de terceiro.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -162,7 +71,6 @@ PRAZO_DA_TRAVA_DO_ESQUECER_S = 5.0
 
 
 def e_controle(classe: int | None) -> bool:
-    """Esta *class of device* é a de um controle? ``None`` (ausente) é ``False``."""
     if classe is None:
         return False
     if (classe >> 8) & 0x1F != CLASSE_MAIOR_PERIFERICO:
@@ -172,8 +80,6 @@ def e_controle(classe: int | None) -> bool:
 
 @dataclass(frozen=True)
 class Candidato:
-    """Um aparelho que a varredura achou. Imutável: é uma foto, não estado."""
-
     endereco: str
     nome: str = ""
     ja_pareado: bool = False
@@ -181,36 +87,29 @@ class Candidato:
 
     @property
     def mascara(self) -> str:
-        """O endereço com os octetos 4 e 5 zerados — o que vai para a tela."""
         return mascarar(self.endereco)
 
     @property
     def e_controle(self) -> bool:
-        """Pergunta à classe, não ao nome. Ver :func:`e_controle`."""
         return e_controle(self.classe)
 
 
 @dataclass(frozen=True)
 class Resultado:
-    """O que aconteceu. Imutável, e nunca uma exceção."""
-
     estado: str
     porque: str
     candidatos: tuple[Candidato, ...] = ()
 
     @property
     def deu(self) -> bool:
-        """A operação chegou ao fim sabendo o que aconteceu?"""
         return self.estado not in (ESTADO_NAO_DEU, ESTADO_SEM_PORTA)
 
     @property
     def controles(self) -> tuple[Candidato, ...]:
-        """Só os candidatos que anunciam ser controle."""
         return tuple(c for c in self.candidatos if c.e_controle)
 
 
 def ler_candidato(linha: str) -> Candidato | None:
-    """Uma linha de TSV da ponte vira um :class:`Candidato`, ou ``None``."""
     partes = linha.rstrip("\n").split("\t")
     if not partes:
         return None
@@ -233,12 +132,10 @@ Correr = Callable[[PedidoAPonte], "tuple[int, str]"]
 
 
 def _segundos_validos(segundos: int) -> int:
-    """Corta para a faixa que a ponte aceita (1 a :data:`SEGUNDOS_MAX`)."""
     return max(1, min(SEGUNDOS_MAX, int(segundos)))
 
 
 def _abrir_de_verdade(pedido: PedidoAPonte) -> subprocess.Popen[str]:
-    """Abre a ponte de verdade, com a saída em linhas e os dados pelo stdin, aberto até o fechar."""
     processo = subprocess.Popen(
         list(pedido.argv),
         stdin=subprocess.PIPE,
@@ -255,18 +152,15 @@ def _abrir_de_verdade(pedido: PedidoAPonte) -> subprocess.Popen[str]:
 
 
 def _dono_que_pareia(dono: bluez_dbus.LeitorDoBluez | None) -> bluez_dbus.LeitorDoBluez | None:
-    """O dono do BlueZ, se ele pode manter uma busca e atender um ``Pair``."""
     leitor = dono if dono is not None else bluez_dbus.dono()
     return leitor if leitor.atende_o_proprio_pareamento else None
 
 
 def _limpo(nome: str) -> str:
-    """O nome de terceiro sem caractere de controle — o que a ponte fazia no TSV."""
     return " ".join("".join(c if c.isprintable() else " " for c in nome).split())
 
 
 def _correr_de_verdade(pedido: PedidoAPonte) -> tuple[int, str]:
-    """Roda a ponte até o fim, com os dados pelo stdin. Os três jeitos de não"""
     try:
         feito = subprocess.run(
             list(pedido.argv),
@@ -282,8 +176,6 @@ def _correr_de_verdade(pedido: PedidoAPonte) -> tuple[int, str]:
 
 
 class JanelaDeBusca:
-    """Uma janela de busca aberta num adaptador, lida em fio próprio."""
-
     def __init__(
         self,
         adaptador: str,
@@ -313,12 +205,10 @@ class JanelaDeBusca:
 
     @property
     def pelo_dono(self) -> bool:
-        """A janela é a NOSSA (dono vivo e agente próprio), e não a da ponte."""
         return self._dono is not None
 
 
     def abrir_a_janela(self) -> str:
-        """Começa a varredura. Devolve ``""`` quando deu, ou o motivo."""
         if not self.adaptador:
             return "o endereço do adaptador não tem forma de endereço"
         if self._dono is not None:
@@ -349,7 +239,6 @@ class JanelaDeBusca:
         return ""
 
     def _abrir_pelo_dono(self, dono: bluez_dbus.LeitorDoBluez) -> str:
-        """``StartDiscovery`` pela conexão do dono, com um relógio que a fecha."""
         if self._no_do_adaptador:
             return ""
         no = dono.caminho_do_adaptador(self.adaptador)
@@ -372,7 +261,6 @@ class JanelaDeBusca:
         return ""
 
     def _colher(self) -> None:
-        """Os aparelhos que a foto do dono tem sob este adaptador, em ordem."""
         dono = self._dono
         if dono is None or not self._no_do_adaptador:
             return
@@ -391,7 +279,6 @@ class JanelaDeBusca:
                 )
 
     def _ler(self) -> None:
-        """O fio que lê o fluxo da ponte. Engole tudo, de propósito."""
         processo = self._processo
         if processo is None or processo.stdout is None:
             return
@@ -415,7 +302,6 @@ class JanelaDeBusca:
 
     @property
     def aberta(self) -> bool:
-        """A varredura ainda está de pé AGORA?"""
         if self._dono is not None:
             return (
                 self._fim is not None and not self._fechada and time.monotonic() < self._fim
@@ -424,13 +310,11 @@ class JanelaDeBusca:
         return processo is not None and processo.poll() is None
 
     def candidatos(self) -> tuple[Candidato, ...]:
-        """O que já apareceu nesta volta. Seguro a qualquer momento."""
         self._colher()
         with self._tranca:
             return tuple(self._achados)
 
     def esperar(self, teto: float | None = None) -> None:
-        """Espera a janela fechar sozinha. **Nunca chame isto no tique.**"""
         if self._dono is not None:
             if self._fim is not None:
                 resta = self._fim - time.monotonic()
@@ -449,7 +333,6 @@ class JanelaDeBusca:
             self._fio.join(timeout=2.0)
 
     def fechar(self) -> None:
-        """Derruba a varredura agora. Idempotente e silencioso."""
         dono = self._dono
         if dono is not None:
             if self._relogio is not None and self._relogio is not threading.current_thread():
@@ -482,7 +365,6 @@ class JanelaDeBusca:
 
 
     def parear(self, endereco: str) -> Resultado:
-        """Pareia ESTE endereço, e só enquanto a janela estiver aberta."""
         alvo = mac_limpo(endereco)
         if alvo is None:
             return Resultado(ESTADO_NAO_DEU, FRASE_NAO_PAREOU)
@@ -514,11 +396,6 @@ class JanelaDeBusca:
         return Resultado(ESTADO_NAO_DEU, FRASE_NAO_PAREOU)
 
     def _ainda_pareado(self, alvo: str) -> bool:
-        """O ``Paired`` de AGORA, pelo dono; sem dono, o que a colheita viu.
-
-        A colheita é uma foto do começo da janela: o controle que pediu um par novo tem o par
-        velho tirado no meio da janela (O-CONTROLE-QUE-PEDE-PARA-PAREAR-…-01) e volta como novo.
-        """
         dono = self._dono
         if dono is None:
             return True
@@ -528,7 +405,6 @@ class JanelaDeBusca:
         return bluez_dbus.como_booleano(dono.propriedade(no, bluez_dbus.APARELHO, "Paired")) is True
 
     def _esperar_o_objeto(self, dono: bluez_dbus.LeitorDoBluez, alvo: str) -> str | None:
-        """O nó deste aparelho, com a espera do ``Device1`` que a varredura publica aos poucos."""
         prazo = time.monotonic() + ESPERA_DO_OBJETO_S
         while True:
             no = dono.caminho_do_aparelho(alvo, adaptador=self.adaptador)
@@ -539,7 +415,6 @@ class JanelaDeBusca:
     def _parear_pelo_dono(
         self, dono: bluez_dbus.LeitorDoBluez, alvo: str, mascara: str
     ) -> Resultado:
-        """O ``Pair`` pela conexão do dono — atendido pelo agente próprio (R5)."""
         no = self._esperar_o_objeto(dono, alvo)
         if no is None:
             logger.warning("pareamento_sem_objeto", endereco=mascara)
@@ -558,7 +433,6 @@ class JanelaDeBusca:
 
 
 def _esquecer_pela_ponte(adaptador: str, aparelho: str) -> tuple[bool, str]:
-    """O verbo ``esquecer`` da ponte root — o mesmo que a central usa no mover."""
     from hefesto_dualsense4unix.integrations.central_do_radio import esquecer_pela_ponte
 
     return esquecer_pela_ponte(adaptador, aparelho)
@@ -573,7 +447,6 @@ def esquecer_o_pareamento(
     quem: str = QUEM,
     prazo_s: float = PRAZO_DA_TRAVA_DO_ESQUECER_S,
 ) -> Resultado:
-    """O X da tela: o pareamento DESTE aparelho NESTE adaptador sai — e só ele."""
     from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
     alvo_adaptador = mac_limpo(adaptador)
@@ -606,7 +479,6 @@ def esquecer_o_pareamento(
 def impedimentos(
     caminho: str = PONTE_INSTALADA, segundos: int = SEGUNDOS_DA_JANELA
 ) -> list[str]:
-    """Por que o pareamento pelo Hefesto não pode acontecer agora. Vazio = pode."""
     return PontePrivilegiada(caminho=caminho).impedimentos_do_pedido(
         pedido_a_ponte("descobrir", segundos=_segundos_validos(segundos), caminho=caminho),
         pedido_a_ponte("parear", caminho=caminho),
@@ -623,7 +495,6 @@ def procurar(
     conferir_a_porta: bool = True,
     dono: bluez_dbus.LeitorDoBluez | None = None,
 ) -> Resultado:
-    """Abre a janela, espera a janela fechar e devolve os candidatos."""
     janela = JanelaDeBusca(
         adaptador, segundos, caminho=caminho, abrir=abrir, correr=correr, dono=dono
     )

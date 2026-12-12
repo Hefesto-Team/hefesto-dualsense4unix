@@ -1,14 +1,3 @@
-"""O «Padrão» devolve a saída de antes; sem memória, a devolução é medida, não a primeira da lista.
-
-Sequência medida em 02/12/2026: o HDMI era a saída padrão; «Canais sonoros apenas no DualSense» a
-levou ao nó do controle; o HDMI sumiu e voltou e os controles saíram e voltaram; o «Padrão» deixou
-a saída na S/PDIF sem nome, a primeira da lista. A devolução do serviço caía na primeira da lista e
-a reposição gravava essa saída como a de antes. O servidor é o de mentira (lista curta, JSON com
-porta e prioridade, saída padrão); a rota, o gesto e o subsistema são os reais.
-
-MORDIDAS: a devolução que esquece a memória, ou a reposição que a grava, levam o «Padrão» à
-S/PDIF; a devolução sem memória pela ordem da lista também.
-"""
 from __future__ import annotations
 
 import json
@@ -33,8 +22,6 @@ _PORTAS = {
 
 
 class _Servidor:
-    """A S/PDIF primeiro na lista e com a prioridade maior, como na máquina medida."""
-
     def __init__(self) -> None:
         self.padrao = HDMI
         self.sinks = [SPDIF, *(nome_do_sink(u) for u in P), HDMI]
@@ -119,7 +106,6 @@ _MESAS = [(RADIO,) * 4, (CABO, RADIO, CABO, RADIO), (CABO,) * 4]
 def test_o_padrao_volta_ao_hdmi_depois_dos_controles_sairem_e_voltarem(
     monkeypatch: pytest.MonkeyPatch, transportes: tuple[str, ...], dono: str,
 ) -> None:
-    """a sequência medida termina no HDMI."""
     mesa = _Mesa(monkeypatch, transportes)
     mesa.lista()
     mesa.volta()
@@ -155,7 +141,6 @@ def test_o_padrao_volta_ao_hdmi_depois_dos_controles_sairem_e_voltarem(
 def test_sem_memoria_a_devolucao_vai_a_porta_ligada_e_nao_a_primeira_da_lista(
     monkeypatch: pytest.MonkeyPatch, dono: str,
 ) -> None:
-    """sem memória, a porta ligada vence a lista."""
     mesa = _Mesa(monkeypatch, (RADIO,) * 4)
     mesa.servidor.padrao = nome_do_sink(dono)
     mesa.lista()
@@ -174,7 +159,6 @@ def test_sem_memoria_a_devolucao_vai_a_porta_ligada_e_nao_a_primeira_da_lista(
 
 
 def test_a_medida_nunca_escolhe_a_porta_desligada_e_diz_o_criterio() -> None:
-    """porta ligada, depois prioridade; desligada nunca."""
     servidor = _Servidor()
     curta = servidor(["pactl", "list", "sinks", "short"])
     no = nome_do_sink(P[0])

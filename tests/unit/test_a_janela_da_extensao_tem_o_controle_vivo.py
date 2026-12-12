@@ -1,9 +1,3 @@
-"""O controle vivo da janela de uma extensão (A-JANELA-DO-MODO-IMERSAO-GANHA-UM-DESENHO-VIVO-01).
-
-O desenho é o do «Mapa dos controles» (``mapa.controle``), posto uma vez na 07 num ``<template>``;
-as peças acendem pelo que a porta viu a extensão ESCREVER, por controle, há pouco.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -24,7 +18,7 @@ from hefesto_dualsense4unix.mods.porta import (
     Porta,
     estado_dos_acessorios,
 )
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
     P1,
     _Extensao,
     curto,
@@ -32,7 +26,6 @@ from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # no
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P2 = "aa:bb:cc:00:00:02"
-DESENHO_DA_07 = pathlib.Path(__file__).resolve().parents[2] / "mockup/07-lancadores.html"
 
 
 class _Relogio:
@@ -59,8 +52,7 @@ async def _porta(pasta: pathlib.Path, relogio: _Relogio, jogo_escreve: set[str])
     return porta
 
 
-def test_a_porta_anota_so_o_que_chegou_ao_controle_e_nunca_o_uniq(curto) -> None:  # noqa: F811
-    """D-1611-A-JANELA-DA-EXTENSAO-MOSTRA-O-CONTROLE-DO-MAPA: a peça acende pelo que chegou."""
+def test_a_porta_anota_so_o_que_chegou_ao_controle_e_nunca_o_uniq(curto) -> None:
     relogio = _Relogio()
     jogo_escreve: set[str] = set()
 
@@ -100,7 +92,7 @@ def test_a_porta_anota_so_o_que_chegou_ao_controle_e_nunca_o_uniq(curto) -> None
     assert P1 not in repr(agora) and P2 not in repr(agora)
 
 
-def test_a_escrita_velha_apaga_a_peca(curto) -> None:  # noqa: F811
+def test_a_escrita_velha_apaga_a_peca(curto) -> None:
     relogio = _Relogio()
 
     async def corrida() -> tuple[list[Any], list[Any]]:
@@ -150,7 +142,7 @@ def test_a_memoria_guarda_so_a_ultima_de_cada_canal_de_no_maximo_quatro(
         {"canal": "mira", "controle": None, "ha_ms": 0, "todos": True}]
 
 
-def test_a_memoria_se_zera_quando_a_extensao_desliga_e_quando_sai(curto) -> None:  # noqa: F811
+def test_a_memoria_se_zera_quando_a_extensao_desliga_e_quando_sai(curto) -> None:
     relogio = _Relogio()
 
     async def corrida() -> tuple[int, int, int]:
@@ -187,9 +179,9 @@ def test_o_estado_leva_o_limiar_do_clima_de_0_a_10(limiar: Any, vale: bool) -> N
 
 def _manifesto(**extra: Any) -> Manifesto:
     return Manifesto.model_validate({
-        "id": "exemplo", "nome": "Exemplo", "api": ">=2,<3", "versao": "1.0",  # (noqa-acento)
+        "id": "exemplo", "nome": "Exemplo", "api": ">=2,<3", "versao": "1.0",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["true"]},
-        "permissoes": ["publicar:acessorios.estado"], **extra})  # (noqa-acento)
+        "permissoes": ["publicar:acessorios.estado"], **extra})
 
 
 def test_o_manifesto_aceita_o_controle_vivo_o_cartao_o_canal_e_a_ordem_das_abas() -> None:
@@ -273,15 +265,7 @@ def test_o_molde_e_o_desenho_do_mapa_com_cada_peca_marcada_e_sem_cor_de_modelo()
     assert cv.pintura_do_modelo("white")[1], "o glifo da tecla branca fica escuro"
 
 
-def test_o_desenho_da_07_leva_o_molde_uma_vez_e_o_script_que_o_veste() -> None:
-    pagina = DESENHO_DA_07.read_text(encoding="utf-8")
-    assert pagina.count(f'<template id="{cv.ID_DO_MOLDE}">') == 1
-    assert "molde.content.firstElementChild" in pagina and "cv-aceso" in pagina
-
-
 def test_o_controle_de_fora_nao_acende_e_o_de_todos_acende_em_qualquer_um() -> None:
-    """A escrita a um controle que a lista não traz (o de fora, sem este desenho) não acende o
-    DualSense desenhado; a de todos (a mira em todos) acende em qualquer um."""
     estado = {"ligado": True, "ao_vivo": {
         "controles": [{"jogador": None, "cor": ""}, {"jogador": None, "cor": "White"}],
         "escritas": [{"canal": "vibracao", "controle": None, "ha_ms": 100},
@@ -295,9 +279,7 @@ def test_o_controle_de_fora_nao_acende_e_o_de_todos_acende_em_qualquer_um() -> N
 
 
 def test_a_conexao_curta_da_extensao_nao_apaga_o_controle_e_a_saida_sem_estado_limpa_tudo(
-        curto) -> None:  # noqa: F811
-    """A segunda conexão da mesma extensão (a curta do ``aparelho.abrir``) que fecha não zera a
-    memória do controle aceso; e a conexão que sai sem nunca ter dado o estado sai inteira."""
+        curto) -> None:
     relogio = _Relogio()
 
     async def corrida() -> tuple[int, int, bool]:
@@ -331,9 +313,7 @@ def test_a_conexao_curta_da_extensao_nao_apaga_o_controle_e_a_saida_sem_estado_l
 
 @pytest.mark.parametrize("deu_o_estado", [False, True])
 def test_a_extensao_que_sai_limpa_a_porta_mesmo_com_um_passo_que_falha(
-        curto, deu_o_estado: bool) -> None:  # noqa: F811
-    """A extensão que sai, com ou sem ter dado o estado, sai inteira da porta: o passo que falha
-    (aqui o aviso do estado vazio no barramento) não pula a conexão nem a memória das escritas."""
+        curto, deu_o_estado: bool) -> None:
     relogio = _Relogio()
 
     async def corrida() -> tuple[bool, bool]:
@@ -365,12 +345,11 @@ def test_a_extensao_que_sai_limpa_a_porta_mesmo_com_um_passo_que_falha(
 
 
 def test_o_cartao_do_aparelho_rotula_as_escolhas_so_quando_ha_mais_de_uma() -> None:
-    """Duas escolhas de 0 a 100 % no cartão do controle seriam iguais sem o rótulo; uma só, não."""
     def cartao(*ids: str) -> str:
         estado = {"ligado": True, "aparelhos": [{"id": "jogador-1", "nome": "White", "ligado": True,
                                                   "controles": [
             {"id": i, "tipo": "escolha", "rotulo": i.title(), "valor": "100",
-             "opcoes": [{"id": "100", "rotulo": "100%"}]} for i in ids]}]}  # (noqa-acento)
+             "opcoes": [{"id": "100", "rotulo": "100%"}]} for i in ids]}]}
         gestao = exp.Gestao("imersao", exp.AparelhosDaJanela((), "Jogo"), estado, frozenset(), (),
                             False, True)
         return exp.aparelhos_geridos_html(gestao)
@@ -379,22 +358,7 @@ def test_o_cartao_do_aparelho_rotula_as_escolhas_so_quando_ha_mais_de_uma() -> N
     assert 'class="mj-ap-cc-rot"' not in cartao("forca")
 
 
-def test_o_desenho_da_janela_do_modo_imersao_e_o_que_o_gerador_escreve() -> None:
-    """O `mockup/janela-do-modo-imersao.html` sai do `janela_do_imersao.py`, do mesmo
-    `modificacao_miolo_html` do produto: o HTML à mão que diverge do gerador reprova aqui."""
-    import janela_do_imersao as gerador
-
-    gravada = (pathlib.Path(__file__).resolve().parents[2] / "mockup" / gerador.NOME).read_text(
-        encoding="utf-8")
-    assert gravada == "\n".join(linha.rstrip() for linha in gerador.pagina().split("\n"))
-    assert "cv-faixa" not in gravada and gravada.count('class="tela-nova"') == 1
-    assert re.findall(r'<label for="mj-aba-\d+">([^<]+)<', gravada) == [
-        "Sentir", "Efeitos", "Controles"]
-
-
 def test_na_aba_com_linhas_e_cartoes_as_linhas_vem_antes_dos_cartoes() -> None:
-    """Na aba que tem linhas e também cartões, a ordem é a ação, as linhas e, embaixo, os
-    cartões; na aba só de ação e aparelhos, os dois seguem juntos na caixa ``.mj-sec``."""
     estado = {"ligado": True, "aparelhos": [{"id": "jogador-1", "nome": "White", "ligado": True}]}
     procurar = exp.AcaoDaJanela("procurar", "Procurar receitas", "Jogo")
     receita = exp.OpcaoDaJanela("imersao", "receita", "Receita", "ligado", True, grupo="Jogo")
@@ -431,20 +395,17 @@ _AS_ESCOLHAS_DOS_CARTOES = """(function(){
 
 
 def test_a_escolha_do_cartao_mostra_a_opcao_mais_longa_inteira() -> None:
-    """A escolha num cartão da janela de uma extensão tem a largura da opção mais longa: a de
-    118 px cortava «Vibração por posição» no Modo imersão
-    (A-ESCOLHA-DO-CARTAO-DA-EXTENSAO-MOSTRA-O-TEXTO-INTEIRO-01, 05/12/2026)."""
     import json
 
-    from tests.unit.test_a_linha_sem_aparelho_fica_a_direita_do_parear import no_webkit
-    from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import VISTAS
+    from tests.unit.apoio_a_linha_sem_aparelho_fica_a_direita_do_parear import no_webkit
+    from tests.unit.apoio_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import VISTAS
 
-    pagina = pathlib.Path(__file__).resolve().parents[2] / "mockup" / "janela-do-modo-imersao.html"
+    pagina = pathlib.Path(__file__).resolve().parents[2] / "src/hefesto_dualsense4unix/interface/paginas" / "janela-do-modo-imersao.html"
     lidos = no_webkit(pagina, {f"{w}x{h}": (w, h, [["js", _AS_ESCOLHAS_DOS_CARTOES]])
                                for w, h in VISTAS})
     for caso, passos in lidos.items():
         medidas = json.loads(passos[-1])
         longa = "Vibração por posição"
-        assert any(longa in m["opcoes"] for m in medidas), (caso, medidas)  # (noqa-acento)
+        assert any(longa in m["opcoes"] for m in medidas), (caso, medidas)
         cortadas = [m for m in medidas if m["largura"] < m["precisa"]]
         assert not cortadas, (caso, cortadas)

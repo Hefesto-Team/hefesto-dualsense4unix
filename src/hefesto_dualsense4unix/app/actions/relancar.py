@@ -1,5 +1,3 @@
-"""O que só vale quando o jogo reabre — a decisão, pura e sem GTK."""
-
 from __future__ import annotations
 
 from typing import Final, Literal
@@ -10,7 +8,6 @@ MARCADOR_PENDENTE: Final = "●"
 
 
 def texto_do_pendente(*, modo: str | None = None, mascara: str | None = None) -> str:
-    """A linha que diz o que ainda NÃO valeu — função pura, sem GTK."""
     partes = [p for p in (modo, mascara) if p]
     if not partes:
         return ""

@@ -1,14 +1,3 @@
-"""A porta dá a cor do plástico, a luz de agora e a arte de cada controle (05/12/2026).
-
-As faltas do núcleo que as extensões novas pedem, para toda extensão: a ``controles.lista`` traz
-``luz`` e ``tom`` do plástico pela mesma fonte das telas (``cor_do_plastico``) e o ``modelo``; o
-``arte.controle`` entrega o mesmo ``ds_limpo.svg`` do Mapa, com o grupo de cada botão; o tópico
-``luz`` (``controle.luz``) diz a cor que a barra de cada controle mostra, a mesma ``lightbar_rgb``
-do estado completo, cabo e rádio, P1 a P4.
-
-MORDIDAS (05/12/2026, md5 conferido): a lista sem os números do plástico reprova; o tique sem a
-leitura da luz reprova; a luz lida de outra fonte que não a do estado completo reprova.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -30,9 +19,9 @@ from hefesto_dualsense4unix.mods.porta import (
     topicos_de_todo_controle_no_servico,
 )
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
-from tests.unit.test_a_marca_da_cor_nao_some import _handle_falso
-from tests.unit.test_a_porta_entrega_as_entradas_de_cada_controle import _Extensao, _Relogio
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
+from tests.unit.apoio_a_marca_da_cor_nao_some import _handle_falso
+from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import _Extensao, _Relogio
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 SVG_DO_MAPA = RAIZ / "src" / "hefesto_dualsense4unix" / "interface" / "ds_limpo.svg"
@@ -76,8 +65,8 @@ def _da_tabela(nome: str) -> dict[str, Any]:
     return {"luz": list(cp.tom_da_luz(cor) or ()), "tom": cp.tom_para_a_borda(cor.tom)}
 
 
-def test_a_lista_traz_a_luz_e_o_tom_do_plastico_de_cada_controle(curto) -> None:  # noqa: F811
-    lista = _pedir(curto, ["ler:conexao"], "controles.lista", {})  # (noqa-acento)
+def test_a_lista_traz_a_luz_e_o_tom_do_plastico_de_cada_controle(curto) -> None:
+    lista = _pedir(curto, ["ler:conexao"], "controles.lista", {})
     controles = lista["result"]["controles"]
     por_jogador = {c["jogador"]: c for c in controles}
     for jogador, nome in ((1, "Cosmic Red"), (2, "white")):
@@ -88,8 +77,8 @@ def test_a_lista_traz_a_luz_e_o_tom_do_plastico_de_cada_controle(curto) -> None:
     assert {c["modelo"] for c in controles} == {MODELO_DO_CONTROLE}
 
 
-def test_a_arte_e_o_desenho_do_mapa_com_o_grupo_de_cada_botao(curto) -> None:  # noqa: F811
-    arte = _pedir(curto, ["ler:conexao"], "arte.controle", {})["result"]  # (noqa-acento)
+def test_a_arte_e_o_desenho_do_mapa_com_o_grupo_de_cada_botao(curto) -> None:
+    arte = _pedir(curto, ["ler:conexao"], "arte.controle", {})["result"]
     svg = arte["svg"]
     assert hashlib.md5(svg.encode()).digest() == hashlib.md5(SVG_DO_MAPA.read_bytes()).digest()
     ids = set(re.findall(r'id="([^"]+)"', svg))
@@ -99,13 +88,13 @@ def test_a_arte_e_o_desenho_do_mapa_com_o_grupo_de_cada_botao(curto) -> None:  #
     assert arte["barra"] in ids and arte["modelo"] == MODELO_DO_CONTROLE
 
 
-def test_a_arte_pede_a_conexao_e_recusa_o_modelo_que_nao_conhece(curto) -> None:  # noqa: F811
+def test_a_arte_pede_a_conexao_e_recusa_o_modelo_que_nao_conhece(curto) -> None:
     assert _pedir(curto, ["ler:bateria"], "arte.controle", {})["error"]["code"] == -32010
-    recusa = _pedir(curto, ["ler:conexao"], "arte.controle", {"modelo": "outro"})  # (noqa-acento)
+    recusa = _pedir(curto, ["ler:conexao"], "arte.controle", {"modelo": "outro"})
     assert recusa["error"]["code"] == -32003 and "modelo" in recusa["error"]["message"]
 
 
-def test_o_topico_luz_sai_quando_a_cor_muda_e_quem_assina_recebe_a_de_agora(curto) -> None:  # noqa: F811
+def test_o_topico_luz_sai_quando_a_cor_muda_e_quem_assina_recebe_a_de_agora(curto) -> None:
     assert permissao_valida("ler:luz")
     relogio = _Relogio()
     vermelho, azul, verde = (255, 0, 0), (0, 0, 255), (0, 255, 0)

@@ -1,11 +1,3 @@
-"""As escolhas desligadas se gravam inteiras e a chave da marca tem um vencedor só.
-
-A-ESCOLHA-DESLIGADA-SE-GRAVA-INTEIRA-E-NUNCA-VOLTA-LIGADA-01, sobre a
-D-1911-O-ESTADO-SE-GRAVA-INTEIRO: o interruptor do guarda do jogo novo, o autostart da bandeja,
-a ficha do portal, o aviso do kernel e a chave da marca passam por `escrever_inteiro` (ou pela
-criação exclusiva). Mordida: o `write_text` de volta em cada escritor reprova o caso do escritor; o
-`os.link` trocado por escrita direta em `_criar_a_chave_sem_vencedor` reprova os casos 5 e 6.
-"""
 from __future__ import annotations
 
 import errno
@@ -29,7 +21,6 @@ from hefesto_dualsense4unix.utils import escrita_inteira
 
 @pytest.fixture
 def disco_cheio(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O `os` do dono da escrita grava dois bytes do temporário e falha com ENOSPC."""
     real = os
 
     def escreve_a_metade(fd: int, dados: Any) -> int:
@@ -86,7 +77,6 @@ AUTOSTART_DE_FABRICA = "[Desktop Entry]\nType=Application\nExec=/opt/hefesto/run
 
 @pytest.fixture
 def autostart(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """O autostart num lar de mentira, sem subir nem fechar bandeja nenhuma."""
     alvo = tmp_path / "autostart" / "hefesto-dualsense4unix-tray.desktop"
     alvo.parent.mkdir()
     monkeypatch.setattr(bandeja, "caminho_do_autostart", lambda: alvo)
@@ -194,7 +184,6 @@ def estado_de_mentira(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 def test_caso_5_quem_perde_a_corrida_da_chave_fica_com_a_do_vencedor(
     monkeypatch: pytest.MonkeyPatch, estado_de_mentira: Path
 ) -> None:
-    """O vencedor cria o arquivo depois da leitura vazia e antes da criação deste processo."""
     vencedora = bytes(range(32))
     real = secrets.token_bytes
 

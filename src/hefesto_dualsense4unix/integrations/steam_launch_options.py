@@ -1,11 +1,3 @@
-"""Launch Options da Steam: o wrapper `hefesto-launch %command%`, a migração do veneno e o strip.
-
-A constante `WRAPPER_LAUNCH` cai em `exec env "$@"` se o wrapper não existir. `--migrate` troca o
-veneno legado pela chamada do wrapper, `--apply` a põe em todos os jogos e `--strip` (uninstall)
-tira o nosso trecho. Steam aberta recusa. A Steam em Flatpak/Snap recebe o vdf e a casa da caixa
-(`steam_em_caixa`); só o Snap que não deixa o serviço entrar fica de fora.
-Módulo 100% stdlib: o uninstall.sh o executa solto, depois de a .venv sair.
-"""
 from __future__ import annotations
 
 import argparse
@@ -105,46 +97,14 @@ _VDF_KEY_ONLY_RE = re.compile(r'^\s*"(?P<key>(?:\\.|[^"\\])*)"\s*$')
 
 
 def _vdf_unescape(value: str) -> str:
-    """Desfaz o escaping de KeyValues da Steam (\\\" e \\\\)."""
     return value.replace('\\"', '"').replace("\\\\", "\\")
 
 
 def _vdf_escape(value: str) -> str:
-    """Aplica o escaping de KeyValues da Steam (a string do wrapper tem aspas)."""
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def _token_re(token: str) -> re.Pattern[str]:
-    """Regex que casa `token` como token COMPLETO (delimitado por espaço ou"""
-    return re.compile(r"(?<!\S)" + re.escape(token) + r"(?!\S)")
-
-
-def _token_presente(value: str, token: str) -> bool:
-    """True quando `token` aparece como token completo em `value`."""
-    return _token_re(token).search(value) is not None
-
-
-def _remove_token(value: str, token: str) -> str:
-    """Remove UMA ocorrência de `token` COMPLETO preservando o resto byte a byte."""
-    m = _token_re(token).search(value)
-    if m is None:
-        return value
-    start, end = m.span()
-    if end < len(value) and value[end] == " ":
-        return value[:start] + value[end + 1:]
-    if start > 0 and value[start - 1] == " ":
-        return value[: start - 1] + value[end:]
-    return value[:start] + value[end:]
-
-
 def _tirar_vizinhos_legados(value: str, tokens: Sequence[str]) -> str:
-    """Tira de ``value`` os ``tokens`` colados ao NOSSO par de IGNORE, e só esses.
-
-    O veneno legado foi escrito como um bloco contíguo (a atribuição de IGNORE ao lado
-    dos co-ocorrentes). O mesmo token em outra posição da linha é do usuário e fica: arrancar
-    ``SDL_JOYSTICK_HIDAPI=0`` ou ``__GL_SHADER_DISK_CACHE=1`` do lugar deles, só porque a
-    linha também tem o nosso par, era apagar o que o usuário escreveu.
-    """
     out = value
     achados = [
         m for m in _IGNORE_ASSIGN_RE.finditer(out)
@@ -172,7 +132,6 @@ def _tirar_vizinhos_legados(value: str, tokens: Sequence[str]) -> str:
 def _vizinho_legado(
     value: str, inicio: int, fim: int, tokens: Sequence[str]
 ) -> tuple[int, int] | None:
-    """O trecho (com um espaço) de um token de ``tokens`` colado à atribuição, ou ``None``."""
     if fim < len(value) and value[fim] == " ":
         for token in tokens:
             fim_do_token = fim + 1 + len(token)
@@ -193,7 +152,6 @@ def _vizinho_legado(
 
 
 def subtrair_nosso_ignore(value: str) -> str:
-    """Tira o NOSSO par de dentro da lista de IGNORE, deixando a do usuário intacta."""
     out = value
     for m in reversed(list(_IGNORE_ASSIGN_RE.finditer(value))):
         itens = m.group("lista").split(",")
@@ -215,41 +173,14 @@ def subtrair_nosso_ignore(value: str) -> str:
 
 
 def has_poison(value: str) -> bool:
-    """A linha carrega a NOSSA variável de IGNORE e o NOSSO par?
-
-    **A PERGUNTA ERA ESTREITA E FICOU LARGA — 06/09/2026, ONDA5-07-01.** Até
-    aqui a pergunta cobrava a `IGNORE_SIGNATURE` como TOKEN COMPLETO, o que na prática
-    quer dizer *"a atribuição tem o nosso par SOZINHO na lista"*. A assinatura
-    cola `VAR=` ao par, e daí saía um ponto cego estrutural: numa linha
-    `VAR=0x057e/0x2009,0x054c/0x0ce6` — o nosso par em SEGUNDO — a substring
-    nem aparece.
-
-    **Medido antes da cura:** `has_poison` e `has_extended_ignore` respondiam
-    **os dois `False`**, o produto não via o próprio veneno, e `migrate_value`
-    EMBRULHAVA a linha inteira — pondo o par que manda ignorar o DualSense do usuário
-    como argumento do `env(1)` de dentro do wrapper. O jogo continuava cego para
-    o controle, com a tela dizendo que o atalho de inicialização estava no
-    lugar.
-
-    A largura é de propósito, e é a rede: pega inclusive a forma que a
-    subtração não sabe desmontar (uma lista entre aspas, por exemplo), e é
-    `has_extended_ignore` quem separa essa do resto. **Quem AGE é
-    `subtrair_nosso_ignore`**, que nunca remove substring — a proteção contra o
-    fragmento-comando mora ali, não mais nesta pergunta.
-
-    `IGNORE_SIGNATURE` continua existindo: é o texto que a documentação, o
-    `launch_env` e o `doctor.sh` citam.
-    """
     return IGNORE_VAR in value and IGNORE_PAR_HEFESTO in value
 
 
 def has_extended_ignore(value: str) -> bool:
-    """True quando o nosso par está lá e a SUBTRAÇÃO NÃO O ALCANÇA."""
     return has_poison(value) and subtrair_nosso_ignore(value) == value
 
 
 def count_extended_ignore(text: str) -> int:
-    """Nº de linhas LaunchOptions de um vdf com a assinatura estendida."""
     n = 0
     for line in text.splitlines():
         m = _LAUNCH_OPTIONS_RE.match(line.rstrip("\r\n"))
@@ -261,19 +192,6 @@ def count_extended_ignore(text: str) -> int:
 
 
 def strip_value(value: str) -> str:
-    """Remove o NOSSO trecho (wrapper novo E veneno legado) de uma LaunchOptions.
-
-    UX-04 (uninstall, incondicional): tira a assinatura + co-ocorrentes da
-    MESMA linha, preserva `__GL_SHADER_*` e opções do usuário byte a byte.
-    Linha que era só nossa colapsa para "" (um `%command%` órfão é resíduo).
-
-    A LISTA ESTENDIDA TAMBÉM, E A RAZÃO É A DESINSTALAÇÃO — ONDA5-07-01,
-    06/09/2026. Enquanto a `has_poison` era o portão, numa linha estendida este
-    caminho não tirava nada: o nosso par ficava na lista do usuário **para sempre
-    depois de desinstalar** — e sem o wrapper, aquele par manda o jogo ignorar o
-    DualSense FÍSICO do usuário. Deixar sujeira nossa numa máquina de onde fomos
-    embora é o oposto de desinstalar.
-    """
     out = sem_o_atalho(value)
     out = subtrair_nosso_ignore(_tirar_vizinhos_legados(out, _COOCCURRING_TOKENS))
     if out.strip() == "%command%":
@@ -304,13 +222,6 @@ _FORMAS_DO_ATALHO: tuple[str, ...] = tuple(_atalho_nas_aspas(a) for a in ("", '"
 
 
 def inicio_do_trecho_do_jogo(linha: str) -> tuple[int, str] | None:
-    """O começo do trecho que leva o ``%command%`` e as aspas em volta; ``None`` sem composição.
-
-    O trecho começa depois do último ``&&``, ``||``, ``;``, ``|``, ``&`` ou quebra de linha, ou na
-    abertura das aspas, do ``$(`` ou do ``(`` que guarda o ``%command%``. Dentro da crase, ou
-    no ``$(`` cujo trecho não começa pelo ``%command%``, o que roda é outro comando, e não há
-    composição.
-    """
     pilha: list[list[Any]] = [["", 0]]
     achado: tuple[int, str] | None = None
     i = 0
@@ -361,7 +272,6 @@ def inicio_do_trecho_do_jogo(linha: str) -> tuple[int, str] | None:
 
 
 def sem_o_atalho(linha: str) -> str:
-    """A linha sem o atalho do Hefesto, em qualquer lugar e em qualquer aspas."""
     for forma in _FORMAS_DO_ATALHO:
         i = linha.find(forma)
         if i >= 0:
@@ -375,7 +285,6 @@ def tem_o_atalho(linha: str) -> bool:
 
 
 def com_o_atalho(linha: str) -> str | None:
-    """O atalho no começo do trecho que abre o jogo; ``None`` na linha que o sh não compõe."""
     limpa = linha.strip()
     if not limpa:
         return WRAPPER_LAUNCH
@@ -389,13 +298,11 @@ def com_o_atalho(linha: str) -> str | None:
 
 
 def atalho_no_lugar(linha: str) -> bool:
-    """A linha leva o atalho, e no começo do trecho que abre o jogo?"""
     sem = sem_o_atalho(linha)
     return sem != linha and com_o_atalho(sem) == linha
 
 
 def migrate_value(value: str) -> str:
-    """Migra UMA LaunchOptions para a chamada do wrapper, no trecho que abre o jogo."""
     if has_extended_ignore(value):
         return value
     out = _tirar_vizinhos_legados(value, (*_COOCCURRING_TOKENS, *_PRELOAD_TOKENS))
@@ -409,7 +316,6 @@ def migrate_value(value: str) -> str:
 def transform_vdf_text(
     text: str, mode: str, *, so_os_jogos: Collection[str] | None = None
 ) -> tuple[str, int]:
-    """Aplica `migrate`/`strip` às linhas LaunchOptions de um vdf."""
     if mode not in ("migrate", "strip", "recolher"):
         raise ValueError(f"modo desconhecido: {mode}")
     changed = 0
@@ -465,7 +371,6 @@ def transform_vdf_text(
 
 
 def discover_vdfs(home: Path | None = None) -> list[Path]:
-    """Localiza os localconfig.vdf de todos os layouts, deduplicando symlinks."""
     base = home or Path.home()
     seen: set[Path] = set()
     out: list[Path] = []
@@ -483,23 +388,19 @@ def discover_vdfs(home: Path | None = None) -> list[Path]:
 
 
 def caminho_do_localconfig(raiz: Path, conta: str) -> Path:
-    """O `localconfig.vdf` da conta: o arquivo que a Steam regrava ao sair."""
     return raiz / "userdata" / conta / "config" / "localconfig.vdf"
 
 
 def is_sandboxed_layout(vdf: Path) -> bool:
-    """True para vdf de Steam Flatpak/Snap, deixe a caixa o Hefesto entrar ou não."""
     text = str(vdf)
     return any(marker in text for marker in _SANDBOXED_MARKERS)
 
 
 def a_caixa_recusa(vdf: Path) -> bool:
-    """True para vdf de uma Steam em caixa que não deixa o Hefesto entrar (o Snap sem o serviço)."""
     return steam_em_caixa.a_caixa_recusa(vdf)
 
 
 def preparar_as_caixas(vdfs: Sequence[Path]) -> tuple[list[str], list[str]]:
-    """Leva o wrapper (e, no Flatpak, o soquete) à caixa de cada vdf: ``(feitos, falhas)``."""
     feitos: list[str] = []
     falhas: list[str] = []
     vistas: set[Path] = set()
@@ -516,7 +417,6 @@ def preparar_as_caixas(vdfs: Sequence[Path]) -> tuple[list[str], list[str]]:
 
 
 def recolher_as_caixas(vdfs: Sequence[Path]) -> tuple[list[str], list[str]]:
-    """O inverso de :func:`preparar_as_caixas`, só nas caixas dos vdfs: ``(tirados, falhas)``."""
     tirados: list[str] = []
     falhas: list[str] = []
     vistas: set[Path] = set()
@@ -536,39 +436,6 @@ _CAMINHO_CANONICO = ("apps", "steam", "valve", "software")
 
 
 def e_a_arvore_canonica(pilha: Sequence[str]) -> bool:
-    """A posição atual do parser é ``…/Software/Valve/Steam/apps/<appid>``?
-
-    ARVORE-ERRADA-01 (16/08/2026). O `localconfig.vdf` do usuário tem **três** blocos
-    chamados `apps`, e só um deles é o que a Steam consulta::
-
-        UserLocalConfigStore/Software/Valve/Steam/apps   63 jogos  <- este
-        UserLocalConfigStore/apps                        11 jogos
-        UserLocalConfigStore/WebStorage/apps              3 jogos
-
-    O leitor e o escritor deste módulo conferiam só o pai imediato
-    (``stack[-2] == "apps"``), então os três valiam. As consequências, as duas
-    medidas na mesma noite:
-
-    1. **O escritor sujou.** Os 11 blocos de ``UserLocalConfigStore/apps`` são
-       da Steam (guardam `UseSteamControllerConfig` e `SteamControllerRumble`);
-       recebendo um `LaunchOptions` nosso, ganharam uma chave que ninguém lê.
-       Inócuo, mas é escrever em arquivo de outro dono sem saber onde.
-    2. **O leitor MENTIU, e essa é a cara.** Um appid presente nas duas árvores
-       era lido duas vezes, e o dicionário guardava o ÚLTIMO — a árvore errada,
-       que vem depois no arquivo. O jogo estava assim: sem o wrapper na
-       árvore canônica (o ``VKD3D_CONFIG=no_upload_hvv`` do usuário o havia comido de
-       novo) e com o wrapper na outra. O `censo_do_wrapper` respondeu
-       **"faltantes: 0"** com o defeito vivo, e o jogo do usuário sem reconhecer o
-       controle no rádio.
-
-    É a família do `WRAPPER-EM-TODOS-01`: o portão que passa verde porque olha
-    para o lugar errado é pior que portão nenhum, porque encerra a busca.
-
-    A âncora é por SUFIXO, não pelo caminho inteiro, para não depender do nome
-    da raiz (`UserLocalConfigStore` aqui; outras contas de Steam já foram vistas
-    com outro) — o que se exige é que `apps` esteja pendurado em
-    `Software/Valve/Steam`.
-    """
     if len(pilha) < len(_CAMINHO_CANONICO):
         return False
     return all(
@@ -578,7 +445,6 @@ def e_a_arvore_canonica(pilha: Sequence[str]) -> bool:
 
 
 def read_apps_by_appid(text: str) -> dict[str, str | None]:
-    """Mapeia appid → LaunchOptions de um localconfig.vdf, **incluindo os apps"""
     out: dict[str, str | None] = {}
     stack: list[str] = []
     pending: str | None = None
@@ -615,22 +481,12 @@ def read_apps_by_appid(text: str) -> dict[str, str | None]:
 
 
 def read_launch_options_by_appid(text: str) -> dict[str, str]:
-    """Mapeia appid → LaunchOptions (desescapado) — só os apps que TÊM a linha."""
     return {a: v for a, v in read_apps_by_appid(text).items() if v is not None}
 
 
 def garantir_blocos_no_texto(
     text: str, appids: Sequence[str]
 ) -> tuple[str, list[str]]:
-    """Cria, na árvore canônica, o bloco vazio dos jogos que a árvore ainda não tem. Puro.
-
-    A Steam só escreve o bloco de um jogo na primeira abertura dele; antes disso,
-    wrapper, opções e Steam Input recusavam o jogo como desconhecido. Este é o
-    bloco mínimo que a Steam mesma cria, no fim do ``…/Software/Valve/Steam/apps``.
-    Árvore canônica ausente ou duplicada: nada é criado (escrever no escuro é o
-    que o ``e_a_arvore_canonica`` existe para não deixar). Devolve
-    ``(texto_novo, appids_criados)``.
-    """
     pedidos = [a for a in dict.fromkeys(str(x).strip() for x in appids) if a.isdigit()]
     if not pedidos:
         return text, []
@@ -680,36 +536,6 @@ def apply_wrapper_vdf_text(
     excluir: Sequence[str] | None = None,
     instalados: Sequence[str] = (),
 ) -> tuple[str, list[str], list[tuple[str, str]]]:
-    """Aplica o wrapper a todos os jogos da árvore CANÔNICA de UM vdf (puro).
-
-    "Canônica" é literal e é âncora de caminho: só
-    ``…/Software/Valve/Steam/apps/<appid>``. As outras árvores `apps` do mesmo
-    arquivo pertencem à Steam e não são lidas para `LaunchOptions` — escrever
-    nessas chaves é sujar arquivo de outro dono à toa. Ver `e_a_arvore_canonica`.
-
-    PATH-06 item 2: a via em-massa consentida. Diferente de ``transform_vdf_text``
-    (que só toca linhas já NOSSAS), aqui todo app do vdf entra:
-
-    - app COM LaunchOptions: prefixa via ``migrate_value`` (preserva as opções
-      do usuário; remove veneno legado se houver). Já chama o wrapper => skip
-      (idempotente). Lista de IGNORE estendida => skip honesto (mexer quebraria
-      o launch — mesma regra do migrate).
-    - app SEM a linha LaunchOptions: insere ``"LaunchOptions" "<wrapper>"`` no
-      fim do bloco do app, com a indentação dos vizinhos.
-
-    ``excluir``: appids que a USUÁRIA marcou como "não quero o wrapper neste
-    jogo" (SENTINELA-WRAPPER-01). Saem com o motivo ``opt_out_da_usuaria`` e
-    nada é escrito neles — o produto não briga com a dona da máquina. A lista
-    vem do `jogos_sem_wrapper.txt`; ``None`` significa "não excluir ninguém"
-    (o comportamento histórico), nunca "leia o arquivo real" — quem lê o
-    arquivo é o chamador, para esta função continuar pura.
-
-    ``instalados``: appids com ``appmanifest``; sem bloco, ganham um (``garantir_blocos_no_texto``).
-
-    Retorna ``(texto_novo, appids_aplicados, [(appid, motivo_skip), ...])``.
-    O parse de blocos é o MESMO do ``read_launch_options_by_appid`` (pilha por
-    linha); conteúdo fora do padrão passa intacto byte a byte.
-    """
     fora = {str(a).strip() for a in (excluir or ())}
     original = text
     text, _ = garantir_blocos_no_texto(text, [a for a in instalados if a not in fora])
@@ -808,14 +634,6 @@ def apply_wrapper_vdf_text(
 
 
 def nao_firmaram(vdf: Path, appids: Sequence[str], *, com_wrapper: bool) -> list[str]:
-    """Relê o ``vdf`` do disco e devolve os appids que NÃO ficaram como gravamos.
-
-    CONVERGE PELO ESTADO LIDO (07/10/2026). Gravar com ``tmp.replace`` e dar o jogo por aplicado
-    é dar por feito o que ninguém leu de volta: a Steam já apagou o wrapper de um jogo sem aviso
-    (memória de 17/09), e o arquivo é do usuário. ``com_wrapper=True`` pergunta quem NÃO tem o
-    wrapper na linha; ``False``, quem ainda o tem. Arquivo que não abre devolve todos: sem leitura
-    não há prova de que firmou.
-    """
     try:
         lidos = read_apps_by_appid(vdf.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -827,24 +645,20 @@ def nao_firmaram(vdf: Path, appids: Sequence[str], *, com_wrapper: bool) -> list
 
 
 def atalhos_do_vdf(vdf: Path) -> Path | None:
-    """O `shortcuts.vdf` da conta deste `localconfig.vdf`; ``None`` para qualquer outro arquivo."""
     if vdf.name != "localconfig.vdf":
         return None
     return vdf.with_name(atalhos_da_steam.NOME_DO_ARQUIVO)
 
 
 def atalhos_de_fora_do_arquivo(arquivo: Path) -> list[atalhos_da_steam.AtalhoDeFora]:
-    """Os jogos de fora de UM `shortcuts.vdf`; vazio se ele não existe ou não se lê."""
     return atalhos_da_steam.atalhos_do_arquivo(arquivo)
 
 
 def atalhos_das_contas(home: Path | None = None) -> list[Path]:
-    """O lugar do `shortcuts.vdf` de cada conta de toda árvore, exista ele ou não."""
     return [a for a in map(atalhos_do_vdf, discover_vdfs(home)) if a is not None]
 
 
 def atalhos_de_fora(home: Path | None = None) -> list[atalhos_da_steam.AtalhoDeFora]:
-    """Os jogos de fora adicionados à Steam, de toda conta e toda árvore, um por número."""
     vistos: set[str] = set()
     achados: list[atalhos_da_steam.AtalhoDeFora] = []
     for arquivo in atalhos_das_contas(home):
@@ -858,13 +672,6 @@ def atalhos_de_fora(home: Path | None = None) -> list[atalhos_da_steam.AtalhoDeF
 def apply_wrapper_atalhos_bruto(
     bruto: bytes, *, excluir: Sequence[str] | None = None
 ) -> tuple[bytes, list[str], list[tuple[str, str]]]:
-    """O mesmo que ``apply_wrapper_vdf_text``, para os jogos de fora de UM `shortcuts.vdf` (puro).
-
-    As opções do jogo de fora vivem no próprio atalho. Os portões são os do `localconfig.vdf`
-    (opt-out, lista estendida, atalho já no lugar, linha que o sh não compõe), e a composição é a
-    mesma ``migrate_value``. Só as opções dos jogos aplicados mudam; os outros bytes passam iguais.
-    ``ValueError`` se o arquivo não se lê inteiro.
-    """
     fora = {str(a).strip() for a in (excluir or ())}
     novo = bruto
     aplicados: list[str] = []
@@ -894,7 +701,6 @@ def apply_wrapper_atalhos_bruto(
 def tirar_o_atalho_bruto(
     bruto: bytes, *, so_os_jogos: Collection[str] | None = None
 ) -> tuple[bytes, list[str]]:
-    """Tira o NOSSO trecho das opções dos jogos de fora (todos, ou só ``so_os_jogos``); puro."""
     novo = bruto
     tirados: list[str] = []
     vistos: set[str] = set()
@@ -987,7 +793,6 @@ def _tirar_dos_atalhos(
 
 
 def process_atalhos(vdf: Path, *, dry_run: bool = False) -> int:
-    """Tira o nosso trecho dos jogos de fora da conta deste `localconfig.vdf`; devolve quantos."""
     resultado: dict[str, list[dict[str, str]]] = {"removed": [], "skipped": [], "errors": []}
     _tirar_dos_atalhos(vdf, resultado, alvo=None, dry_run=dry_run)
     if resultado["errors"]:
@@ -1003,13 +808,6 @@ def apply_wrapper_to_all_games(
     excluir: Sequence[str] | None = None,
     instalados: Sequence[str] = (),
 ) -> dict[str, list[dict[str, str]]]:
-    """Aplica o wrapper a todos os jogos dos localconfig.vdf elegíveis, com a Steam fechada.
-
-    ``excluir`` são os appids do `jogos_sem_wrapper.txt`. A caixa (Flatpak, Snap que deixa) recebe o
-    wrapper no vdf e a cópia dele na casa da caixa; o Snap que não deixa é pulado (``sandbox``).
-    Retorna ``{"applied", "skipped", "errors"}``, cada item ``{"vdf", "appid", "reason"}``, com
-    backup ``.bak.hefesto-launch-<ts>`` ao lado de cada vdf tocado.
-    """
     result: dict[str, list[dict[str, str]]] = {
         "applied": [],
         "skipped": [],
@@ -1080,24 +878,6 @@ def tirar_o_atalho_dos_jogos(
     *,
     dry_run: bool = False,
 ) -> dict[str, list[dict[str, str]]]:
-    """Tira o NOSSO trecho da `LaunchOptions` destes jogos, e só deles.
-
-    OS-LANCADORES-IGUAIS-E-A-LISTA-DE-EXCLUSAO-01, 21/09/2026 (§11.2). Até
-    aqui o atalho só saía em massa (``--strip``, o do desinstalar), e a lista
-    `jogos_sem_wrapper.txt` só fazia o jogo ser PULADO: um jogo que já tinha o
-    atalho continuava com ele depois de entrar na lista. Excluir um jogo do
-    Hefesto tem de tirar o que ele já tem.
-
-    Tira o que o ``strip`` tira — o wrapper e o veneno legado —, preserva as
-    opções do usuário na mesma linha byte a byte (``strip_value``) e só toca o bloco
-    destes appids, em todas as árvores. Os portões são os do
-    ``apply_wrapper_to_all_games``, na mesma ordem: jogo aberto, depois Steam
-    aberta — a Steam viva regrava o vdf ao sair e engoliria a edição.
-
-    Retorna ``{"removed": [...], "skipped": [...], "errors": [...]}``, cada
-    item ``{"vdf", "appid", "reason"}``. Backup ``.bak.hefesto-launch-<ts>``
-    ao lado de cada vdf tocado. Nunca levanta.
-    """
     result: dict[str, list[dict[str, str]]] = {
         "removed": [],
         "skipped": [],
@@ -1158,8 +938,6 @@ _PASTAS_DO_CLIENTE = frozenset({"ubuntu12_32", "steamrt64"})
 
 @dataclass(frozen=True)
 class ProcessoDaSteam:
-    """Um processo da Steam deste usuário."""
-
     pid: int
     papel: str
     lar: str
@@ -1191,7 +969,6 @@ _MARCAS_DO_LAR = ("/.var/app/", "/snap/", "/.steam/", "/.local/share/Steam/")
 
 
 def _lar_pelo_binario(pasta: Path, argv: list[str]) -> str:
-    """O lar pela pasta do binário (`<lar>/.steam/…/steamwebhelper`); ``""`` = não se sabe."""
     caminho = argv[0] if argv and argv[0].startswith("/") else ""
     if not caminho:
         try:
@@ -1206,7 +983,6 @@ def _lar_pelo_binario(pasta: Path, argv: list[str]) -> str:
 
 
 def _lar_do_processo(pasta: Path) -> str:
-    """O `HOME` do processo; ``""`` = não se sabe."""
     for item in _texto(pasta / "environ").split("\0"):
         if item.startswith("HOME="):
             return item[5:]
@@ -1215,7 +991,6 @@ def _lar_do_processo(pasta: Path) -> str:
 
 
 def processos_da_steam(proc: Path | None = None) -> list[ProcessoDaSteam]:
-    """O cliente e os webhelpers da Steam DESTE usuário, com o `HOME` de cada um."""
     proc = _pasta_dos_processos(proc)
     uid = os.getuid()
     achados: dict[int, ProcessoDaSteam] = {}
@@ -1256,7 +1031,6 @@ def processos_da_steam(proc: Path | None = None) -> list[ProcessoDaSteam]:
 
 
 def do_meu_lar(lar_do_processo: str, lar: Path | None = None) -> bool:
-    """O `HOME` deste processo é o de quem pergunta (ou fica dentro dele)?"""
     if not lar_do_processo:
         return False
     meu = Path.home() if lar is None else lar
@@ -1268,7 +1042,6 @@ def do_meu_lar(lar_do_processo: str, lar: Path | None = None) -> bool:
 
 
 def e_deste_lar(pid: int, proc: Path | None = None, lar: Path | None = None) -> bool:
-    """Este processo é deste usuário e deste `HOME`? — a conferência antes do sinal."""
     proc = _pasta_dos_processos(proc)
     pasta = proc / str(pid)
     if _uid_real(pasta) != os.getuid():
@@ -1279,24 +1052,15 @@ def e_deste_lar(pid: int, proc: Path | None = None, lar: Path | None = None) -> 
 
 
 def steam_deste_lar(proc: Path | None = None, lar: Path | None = None) -> list[ProcessoDaSteam]:
-    """Os processos da Steam do `HOME` de quem pergunta — os que levam sinal."""
     return [x for x in processos_da_steam(proc) if do_meu_lar(x.lar, lar)]
 
 
 def steam_de_pe(proc: Path | None = None, lar: Path | None = None) -> bool:
-    """Há Steam de pé para quem pergunta? A deste lar, ou uma cujo lar não se lê."""
     return any(not x.lar or do_meu_lar(x.lar, lar) for x in processos_da_steam(proc))
 
 
 def steam_running() -> bool:
-    """A Steam DESTE lar está aberta? O cliente, ou o webhelper que ele pôs de pé.
-
-    É A PERGUNTA SÓ, e todos a fazem: o `stop_steam`, o `with_steam_closed`
-    (que decide se reabre), o «abrir ou focar» e o «Reiniciar o serviço». O
-    `disable_steam_input.sh` tem a dele, em shell.
-    """
     return steam_de_pe()
-
 
 
 VALIDADE_DA_VARREDURA_S: float = 5.0
@@ -1309,12 +1073,10 @@ _marcador_do_negativo: tuple[float, object] | None = None
 
 
 def _agora() -> float:
-    """O relógio da foto (`time.monotonic`); costura de teste das duas perguntas."""
     return time.monotonic()
 
 
 def _o_dono_do_evento_armado() -> bool:
-    """O dono do evento do processo está armado? False no modo avulso."""
     try:
         from hefesto_dualsense4unix.core.o_dono_do_evento import armado
     except ImportError:
@@ -1323,7 +1085,6 @@ def _o_dono_do_evento_armado() -> bool:
 
 
 def _assinatura_do_marcador() -> object:
-    """A assinatura do `stat` do marker `last_run`; None se não se sabe."""
     try:
         from hefesto_dualsense4unix.daemon.launch_env import (
             assinatura_do_ultimo_lancamento,
@@ -1337,7 +1098,6 @@ def _assinatura_do_marcador() -> object:
 
 
 def invalidar_varredura_de_proc() -> None:
-    """Joga fora a foto da varredura: a próxima pergunta varre `/proc` de novo."""
     global _ultima_varredura
     _ultima_varredura = None
 
@@ -1351,7 +1111,6 @@ def _pasta_dos_processos(proc: Path | None) -> Path:
 
 
 def cmdline_de_pid(pid: str | int, raiz: str = "/proc") -> str:
-    """Cmdline de um pid, com os NUL virando espaço. `""` se não der para ler."""
     try:
         with open(f"{raiz}/{pid}/cmdline", "rb") as fh:
             return fh.read().decode("utf-8", "replace").replace("\0", " ")
@@ -1369,88 +1128,6 @@ _cmdline_of = _cmdline_na_raiz
 def _steam_launch_cmdline(
     *, agora: float | None = None, exibicao: bool = False
 ) -> str | None:
-    """A cmdline do launch da Steam em curso, ou None. Sem forkar nada.
-
-    PERF-PROC-SCAN-01 (12/08/2026). Isto substitui um `pgrep -f` que o daemon
-    forkava **a cada 2 segundos, para sempre**. O custo medido do jeito antigo,
-    com `strace -c -f` no daemon vivo:
-
-      - 1.287 `openat`/s — o `pgrep` lê CINCO arquivos por processo
-        (`status`, `stat`, `cmdline`, `cgroup`, `ctty`) mais um `/proc/uptime`,
-        vezes ~425 pids, duas vezes por segundo;
-      - 12 `execve` em 5 s, dos quais 10 são LIXO: o `PATH` erra cinco vezes
-        (`~/.cargo/bin`, `~/.local/bin`, `/usr/local/sbin`, `/usr/local/bin`,
-        `/usr/sbin`) antes de achar o `pgrep` em `/usr/bin`;
-      - 912 contextos voluntários/s — mesma ordem de grandeza do applet
-        eyedropper que o "Guia — Diagnóstico de lentidão" condenou (1.148/s).
-
-    O mecanismo pelo qual isso morde um jogo é ler `/proc/<pid>/cmdline` de
-    TODO processo: cada leitura toma o `mmap_read_lock` do alvo, inclusive o do
-    jogo. Honestidade sobre a evidência: o teste de causalidade (SIGSTOP no
-    daemon, 12 s, SIGCONT) **não** condenou o daemon — mas rodou sem jogo
-    aberto, então ele não absolve também. O que segue é redução de custo com
-    semântica idêntica, não uma cura de bug provado.
-
-    QUATRO camadas, nesta ordem (as duas do meio são da BG-03, 25/08/2026):
-
-    1. **Marker do wrapper** — o `hefesto-launch` já grava `appid` e `pid` em
-       `launch_env/last_run` justamente para isto. Confirmamos lendo a cmdline
-       DESSE pid: se a cmdline casa a agulha E o appid, acabou em 3 `open` (dois do
-       marker, um da cmdline). A confirmação é o que elimina o "pid reuse" que o
-       NUMA-01 documenta — aqui não precisamos do `last_exit`, porque não
-       confiamos no pid sozinho.
-    2. **Reconfirmação do pid que a última varredura achou** — mesmo truque da
-       camada 1, para o jogo que NÃO veio pelo wrapper: um `open` na cmdline
-       daquele pid. **Isto nunca devolve resposta velha** — se o pid morreu ou
-       foi reusado, a agulha não casa e caímos adiante. É a camada que apaga a
-       varredura completa enquanto um jogo fora do wrapper está aberto, que é
-       justo o caso em que a varredura toma o `mmap_read_lock` DO JOGO.
-    3. **Negativo ainda fresco** — varreu há menos de
-       `VALIDADE_DA_VARREDURA_S` e não achou nada: devolve None sem varrer de
-       novo. É o estado permanente de um daemon 24/7 (jogo fechado).
-    4. **Varredura em Python** — quando nenhuma das três resolveu, varremos
-       `/proc` lendo UM arquivo por pid em vez de cinco, e sem `fork`/`execve`.
-
-    Números honestos, medidos nesta máquina (auditoria de 12/08/2026 corrigiu a
-    versão anterior desta frase, que anunciava o melhor caso como se fosse o
-    comum):
-
-      - **Jogo aberto pelo wrapper**: ~3 `openat` por tique (era ~1.287).
-      - **Estado permanente de um daemon 24/7, ou seja jogo FECHADO**: o marker
-        é global e sobrevive ao jogo, então o pid dele está morto, o caminho
-        rápido falha e caímos na varredura — **400 `openat`, 4,2 ms por tique**.
-        Contra os ~2.100 do `pgrep`, ainda é ~5x menos, e sem `fork`/`execve`.
-        **A camada 3 divide esse resto por ~3** (a varredura passa a sair a
-        cada 5 s em vez de a cada 2 s, e o poll loop faz DUAS perguntas por
-        tique — a segunda deixa de custar qualquer coisa).
-      - **Jogo aberto FORA do wrapper**: era a varredura completa a cada tique;
-        com a camada 2 passa a ser **1 `openat`** — o do próprio jogo.
-
-    **O preço da camada 3, dito antes que alguém descubra do jeito caro:** um
-    jogo lançado **fora** do wrapper pode demorar até `VALIDADE_DA_VARREDURA_S`
-    para ser notado. Pelo wrapper (o caminho normal) não há atraso nenhum: a
-    camada 1 vê o marker no primeiro tique, sem tocar na foto.
-
-    Onde a resposta guarda um gesto destrutivo — `steam -shutdown` com jogo
-    aberto MATA o jogo — o chamador tem de gastar `invalidar_varredura_de_proc()`
-    antes de perguntar: um `openat` a mais num clique não se compara a fechar um
-    jogo do usuário. **Os três caminhos DESTE módulo já gastam** (`--apply` da CLI,
-    `apply_wrapper_to_all_games`, `with_steam_closed`). **Quatro caminhos FORA
-    dele ainda não**, e é dívida declarada da BG-03, não descuido:
-    `proton_pin._steam_gate`, `app/actions/daemon_actions.py`,
-    `app/actions/emulation_actions.py` e `app/actions/carona_do_wrapper.py` —
-    os quatro tinham dono em outra árvore em 25/08/2026, e R1 manda relatar em
-    vez de editar.
-
-    O retorno é a cmdline crua para o chamador extrair o que quiser — é o que
-    permite `steam_game_running` e `steam_game_running_appid` compartilharem uma
-    varredura só, e é por isso que ambas enxergam exatamente o mesmo processo.
-
-    `exibicao` é a pergunta de quem MOSTRA (O-REPOUSO-ESPERA-O-EVENTO-01,
-    família 4): com o dono do evento armado, o negativo vale até
-    `TETO_DO_NEGATIVO_DE_EXIBICAO_S` enquanto o marker do lançamento não mudar.
-    Sem o dono (a janela, a CLI, o modo avulso), a camada 3 de sempre.
-    """
     global _ultima_varredura, _marcador_do_negativo
     try:
         from hefesto_dualsense4unix.daemon.launch_env import (
@@ -1528,12 +1205,10 @@ def _steam_launch_cmdline(
 
 
 def steam_game_running() -> bool:
-    """True quando há um JOGO da Steam em execução (não só a Steam)."""
     return _steam_launch_cmdline() is not None
 
 
 def steam_game_running_appid() -> int | None:
-    """O appid do jogo da Steam em execução, ou None."""
     cmd = _steam_launch_cmdline(exibicao=True)
     if cmd is None or e_avaliador_do_install_script(cmd):
         return None
@@ -1548,7 +1223,6 @@ def stop_steam(
     dormir: Callable[[float], None] | None = None,
     sinalizar: Callable[[int, int], None] | None = None,
 ) -> bool:
-    """Fecha a Steam DESTE lar. True = nenhum processo da Steam de pé."""
     pasta = _pasta_dos_processos(proc)
     esperar = time.sleep if dormir is None else dormir
     tiro = os.kill if sinalizar is None else sinalizar
@@ -1595,11 +1269,6 @@ _PORTAS_DE_REABRIR: tuple[tuple[str, ...], ...] = (
 
 
 def ha_porta_de_reabrir() -> bool:
-    """Esta máquina tem alguma porta de reabrir a Steam no PATH (o `steam` ou o `xdg-open`)?
-
-    Separa as duas razões de o ``reopen_steam`` devolver ``False``: não haver porta nenhuma, e
-    a porta existir e a Steam não ter ficado de pé no tempo da conferência.
-    """
     return any(shutil.which(cmd[0]) is not None for cmd in _PORTAS_DE_REABRIR)
 
 
@@ -1609,44 +1278,6 @@ def reopen_steam(
     dormir: Callable[[float], None] | None = None,
     espera_s: float = ESPERA_DA_STEAM_S,
 ) -> bool:
-    """Reabre a Steam desanexada e CONFERE que voltou. True = a Steam está de pé.
-
-    CONVERGE PELO ESTADO LIDO (07/10/2026, A-STEAM-E-OS-LANCADORES-SEM-ARQUIVO-INTERNO-01).
-    Até aqui o retorno dizia só que o PEDIDO saiu: o ``Popen`` do ``steam`` ou do ``xdg-open``
-    voltava ``True`` e ninguém olhava se a Steam subiu. Agora cada porta é seguida da pergunta
-    que o ``stop_steam`` já faz (a Steam deste lar está de pé?), e a porta seguinte só é
-    tentada quando a anterior não levantou a Steam dentro de ``espera_s``. Com a Steam já de
-    pé o pedido é repassado à Steam e a conferência responde na hora.
-
-    AMBIENTE-PRESUMIDO-01 (23/08/2026): isto exigia o binário ``steam`` no
-    PATH e, quando não achava, voltava MUDO. Quem instalou a Steam pela
-    Flatpak ou pela Snap não tem esse binário — então `with_steam_closed`
-    fechava a Steam do usuário, fazia o trabalho, e a deixava fechada sem uma
-    palavra. O fallback é a URL `steam://` pelo `xdg-open`, e é a URL que o
-    `.desktop` da Flatpak/Snap registra.
-
-    Sobra um caso sem voz — nem ``steam`` nem ``xdg-open`` no PATH —, e é por
-    isso que o retorno é `bool`: os três chamadores de `with_steam_closed`
-    ainda o ignoram, e enquanto ignorarem a Steam pode ficar fechada sem uma
-    palavra na tela. Fechar esse último palmo é mudar o contrato de
-    `with_steam_closed`, que mora em `app/actions/daemon_actions.py` também.
-
-    AMBIENTE-DO-JOGO-01 (18/09/2026): o install chama isto de dentro do
-    terminal da pessoa (`--migrate/--apply --stop-steam`), e a Steam reaberta
-    herdava daquele terminal a venv, o conda ou o pyenv ativo — e todo jogo da
-    sessão com essa venv. A Steam nasce agora com `ambiente_limpo`, que tira só essa
-    classe e deixa a tela e o barramento de sessão como estão.
-
-    STEAM-FORA-DO-SERVICO-01 (26/09/2026): e nasce por
-    `fora_do_servico.abrir` — de dentro de um serviço (a bandeja do autostart
-    é um), numa unidade própria; do terminal ou do painel, pelo `Popen`.
-
-    COM A STEAM DESTE LAR DE PÉ, O PEDIDO VAI A ESSA STEAM (01/10/2026): o `steam`
-    repassa à instância viva, que se mostra, e sai sem abrir outra. É o
-    «Abrir o lançador» do cartão da Steam com a Steam na bandeja, e é a mesma
-    decisão do PS da bandeja (`steam_launcher.open_or_focus_steam`). Quem
-    decide SE reabre é quem fechou (`with_steam_closed`, pelo `steam_running`).
-    """
     de_pe_agora = steam_running if de_pe is None else de_pe
     esperar = time.sleep if dormir is None else dormir
     for cmd in _PORTAS_DE_REABRIR:
@@ -1675,7 +1306,6 @@ STEAM_JANELA_NAO_FECHOU = "nao_fechou"
 def with_steam_closed(
     tarefa: Callable[[], Any], *, reopen: bool = True
 ) -> tuple[str, Any]:
-    """Roda `tarefa()` com a Steam garantidamente FECHADA e a reabre depois."""
     invalidar_varredura_de_proc()
     if steam_game_running():
         return STEAM_JANELA_JOGO_ABERTO, None
@@ -1703,7 +1333,6 @@ _ALLOWLIST_HEADER = """\
 
 
 def steam_input_allowlist_path(config_home: Path | None = None) -> Path:
-    """Caminho do `steam_input_apps.txt` (XDG), sem tocar no disco."""
     if config_home is not None:
         base = config_home
     else:
@@ -1713,7 +1342,6 @@ def steam_input_allowlist_path(config_home: Path | None = None) -> Path:
 
 
 def parse_steam_input_allowlist(text: str) -> list[str]:
-    """AppIDs de um conteúdo de allowlist (uma linha por id; `#` comenta)."""
     out: list[str] = []
     for linha in text.splitlines():
         token = linha.split("#", 1)[0].strip()
@@ -1726,12 +1354,10 @@ _PAR_ACF = re.compile(r'^\s*"(?P<chave>[^"]+)"\s+"(?P<valor>.*)"\s*$')
 
 
 def _desescapar_acf(valor: str) -> str:
-    """Desfaz o escape de VDF (`\\\\` e `\\"`) — mesmo critério do proton_pin."""
     return valor.replace('\\\\', '\\').replace('\\"', '"')
 
 
 def _real(caminho: Path) -> Path:
-    """O diretório de verdade. Link ilegível vale por si mesmo."""
     try:
         return caminho.resolve()
     except OSError:  # pragma: no cover
@@ -1739,7 +1365,6 @@ def _real(caminho: Path) -> Path:
 
 
 def raizes_de_jogos(home: Path | None = None) -> list[Path]:
-    """TODA raiz de Steam que EXISTE neste HOME — nativa, Flatpak e Snap."""
     base = home or Path.home()
     achadas: list[Path] = []
     vistas: set[Path] = set()
@@ -1756,17 +1381,10 @@ def raizes_de_jogos(home: Path | None = None) -> list[Path]:
 
 
 def pastas_steamapps(home: Path | None = None) -> list[Path]:
-    """A `steamapps` de CADA raiz de Steam mais as bibliotecas do `libraryfolders.vdf`."""
     return leitura_das_pastas_steamapps(home)[0]
 
 
 def leitura_das_pastas_steamapps(home: Path | None = None) -> tuple[list[Path], bool]:
-    """As pastas de :func:`pastas_steamapps` e se TODA biblioteca da Steam se alcançou.
-
-    O ``False`` diz que um `libraryfolders.vdf` existe e não se lê, ou que ele lista uma
-    biblioteca cuja `steamapps` não está no disco (o disco desmontado): os jogos do usuário podem
-    faltar sem terem saído.
-    """
     try:
         from .proton_pin import default_steam_root
     except ImportError:  # pragma: no cover
@@ -1806,7 +1424,6 @@ def leitura_das_pastas_steamapps(home: Path | None = None) -> tuple[list[Path], 
 
 
 def nome_do_appid(appid: str, home: Path | None = None) -> str | None:
-    """O nome pelo `appmanifest_<appid>.acf` ou, no jogo de fora, pelo atalho; `None` se não há."""
     for steamapps in pastas_steamapps(home):
         manifesto = steamapps / f"appmanifest_{appid}.acf"
         try:
@@ -1827,14 +1444,12 @@ def nome_do_appid(appid: str, home: Path | None = None) -> str | None:
 
 
 def rotulo_do_jogo(appid: object, home: Path | None = None) -> str:
-    """Como o jogo aparece numa frase de tela: nome quando dá, appid sempre."""
     bruto = str(appid).strip()
     nome = nome_do_appid(bruto, home) if bruto else None
     return f"{nome} (appid {bruto})" if nome else f"appid {bruto}"
 
 
 def juntar_rotulos(rotulos: Sequence[str]) -> str:
-    """`["A", "B", "C"]` -> ``"A, B e C"``. Vazio -> ``""``. Pura (sem disco)."""
     lista = list(rotulos)
     if not lista:
         return ""
@@ -1844,7 +1459,6 @@ def juntar_rotulos(rotulos: Sequence[str]) -> str:
 
 
 def lista_de_jogos(appids: Sequence[object], home: Path | None = None) -> str:
-    """`[a, b, c]` -> ``"Jogo A (appid a), Jogo B (appid b) e ..."``."""
     return juntar_rotulos([rotulo_do_jogo(a, home) for a in appids])
 
 
@@ -1855,25 +1469,6 @@ def add_appid_to_steam_input_allowlist(
     nota: str = "",
     cabecalho: str | None = None,
 ) -> str:
-    """Acrescenta um appid à allowlist. Retorna o status para o toast.
-
-    Status: ``"adicionado"`` | ``"ja_estava"`` | ``"appid_invalido"`` |
-    ``"erro"``. Nunca levanta — quem chama é um clique de botão.
-
-    Regras (as três armadilhas do arquivo, todas com dono aqui):
-
-    - **duplicata**: o appid já presente devolve ``"ja_estava"`` sem reescrever
-      nada (o arquivo é lido por um awk a cada `--apply`; linha repetida não
-      quebra, mas o arquivo é da usuária e não vai virar lixão);
-    - **comentários**: `#` comenta — a checagem de duplicata ignora comentário,
-      então um appid comentado ("desliguei este") é RE-adicionado como linha
-      viva em vez de ser considerado presente;
-    - **cabeçalho**: preservado byte a byte num arquivo existente (só append);
-      escrito do zero apenas quando o arquivo não existe. O parâmetro
-      `cabecalho` troca o texto desse cabeçalho — é o que deixa o
-      `jogos_sem_wrapper.txt` (SENTINELA-WRAPPER-01) reusar esta escrita, que
-      já tem as três armadilhas resolvidas, em vez de clonar o corpo da escrita.
-    """
     alvo = str(appid).strip()
     if not alvo.isdigit():
         return "appid_invalido"
@@ -1907,47 +1502,6 @@ def remove_appid_from_steam_input_allowlist(
     *,
     path: Path | None = None,
 ) -> str:
-    """Tira um appid da allowlist — o gêmeo do `add`. Status para o toast.
-
-    Status: ``"removido"`` | ``"nao_estava"`` | ``"appid_invalido"`` |
-    ``"erro"``. Nunca levanta — quem chama é um clique de botão.
-
-    JOGO-01 (Entrega 3): a allowlist tinha escritor só para um lado. Pôr um jogo
-    nessa lista é um clique ("Este jogo não funciona"); tirar exigia abrir
-    `~/.config/hefesto-dualsense4unix/steam_input_apps.txt` num editor de texto —
-    ou seja, na prática o opt-in era irreversível para quem não mexe em arquivo
-    de configuração. E ele PRECISA ser reversível: entrar na allowlist mudou de
-    preço com a JOGO-01 (o Hefesto retira o gamepad virtual daquele jogo), então
-    um jogo marcado por engano deixa de ter cor, gatilhos e co-op do Hefesto até
-    ser desmarcado.
-
-    Regras (espelham as três armadilhas do `add`, pelo avesso):
-
-    - **só linha VIVA conta**: `# 620` é comentário, não presença — appid apenas
-      comentado devolve ``"nao_estava"`` (idêntico ao critério de duplicata do
-      `add`, que re-adiciona um appid comentado);
-    - **comentário inline sai junto**: `620 # marcado pela GUI` é UMA linha cujo
-      appid é 620; remover metade da linha deixaria lixo sintático;
-    - **comentários NÃO são adivinhados**: o `add` escreve a nota como linha `#`
-      logo acima do appid, mas o arquivo é do usuário e pode ter anotações próprias
-      (a instalação nasce com um cabeçalho de sete linhas de comentário coladas
-      no primeiro appid). Apagar "o comentário de cima" acertaria a nota nossa
-      e o cabeçalho do usuário com a mesma facilidade, então preservamos TUDO: o preço
-      é uma nota órfã, que não muda o comportamento de leitor nenhum;
-    - **arquivo ausente** é allowlist vazia ⇒ ``"nao_estava"``, sem criar nada
-      (criar um arquivo para dizer que ele não tem o appid seria absurdo).
-
-    Escrita atômica pelo mesmo motivo do `add`: o guard (path unit) pode estar
-    lendo o arquivo neste instante, e meia leitura viraria allowlist vazia.
-
-    Superfície pendente (a GUI está com outro dono nesta sprint): quem for ligar
-    o botão chama esta função no mesmo lugar em que `on_steam_game_broken`
-    (`app/actions/daemon_actions.py`) chama `add_appid_to_steam_input_allowlist`
-    — inclusive com o mesmo `_recarregar_apos_allowlist` depois, que é o que faz
-    a mudança valer sem reiniciar nada (o daemon rematerializa o
-    `steam_app_<appid>.env` no `launch_env.refresh`). Falta só o gatilho e a
-    frase do toast; a decisão e a escrita moram aqui.
-    """
     alvo = str(appid).strip()
     if not alvo.isdigit():
         return "appid_invalido"
@@ -1991,7 +1545,6 @@ _SEM_WRAPPER_HEADER = """\
 
 
 def sem_wrapper_path(config_home: Path | None = None) -> Path:
-    """Caminho do `jogos_sem_wrapper.txt` (XDG), sem tocar no disco."""
     if config_home is not None:
         base = config_home
     else:
@@ -2001,7 +1554,6 @@ def sem_wrapper_path(config_home: Path | None = None) -> Path:
 
 
 def ler_jogos_sem_wrapper(path: Path | None = None) -> list[str]:
-    """AppIDs que o usuário marcou como "não quero o wrapper aqui". Nunca levanta."""
     destino = path if path is not None else sem_wrapper_path()
     try:
         return parse_steam_input_allowlist(destino.read_text(encoding="utf-8"))
@@ -2012,14 +1564,6 @@ def ler_jogos_sem_wrapper(path: Path | None = None) -> list[str]:
 def marcar_jogo_sem_wrapper(
     appid: int | str, *, path: Path | None = None, nota: str = ""
 ) -> str:
-    """"Não quero o wrapper neste jogo" — o botão de recusa da GUI.
-
-    Status: ``"adicionado"`` | ``"ja_estava"`` | ``"appid_invalido"`` |
-    ``"erro"``. Mesmas três armadilhas (e mesmas respostas) do
-    `add_appid_to_steam_input_allowlist`: duplicata não reescreve nada, appid
-    apenas COMENTADO é re-adicionado como linha viva, e o cabeçalho de um
-    arquivo existente é preservado byte a byte.
-    """
     return add_appid_to_steam_input_allowlist(
         appid,
         path=path if path is not None else sem_wrapper_path(),
@@ -2029,14 +1573,12 @@ def marcar_jogo_sem_wrapper(
 
 
 def desmarcar_jogo_sem_wrapper(appid: int | str, *, path: Path | None = None) -> str:
-    """"Pode pôr o wrapper de volta" — o avesso do `marcar_jogo_sem_wrapper`."""
     return remove_appid_from_steam_input_allowlist(
         appid, path=path if path is not None else sem_wrapper_path()
     )
 
 
 def process_vdf(vdf: Path, mode: str, *, dry_run: bool = False) -> tuple[int, str]:
-    """Transforma UM vdf com backup ao lado. Retorna (linhas alteradas, diff)."""
     original = vdf.read_text(encoding="utf-8")
     new_text, changed = transform_vdf_text(original, mode)
     if changed == 0:
@@ -2088,7 +1630,6 @@ def _report_status(vdfs: list[Path]) -> int:
 
 
 def _warn_extended(vdf: Path, text: str) -> None:
-    """Reporta (sem tocar) o que a subtração do nosso par NÃO alcança."""
     n = count_extended_ignore(text)
     if n:
         print(
@@ -2115,7 +1656,6 @@ _APPLY_RECUSAS = {
 def _report_apply(
     resultado: dict[str, list[dict[str, str]]], *, dry_run: bool
 ) -> int:
-    """Imprime o relatório do `--apply` (estilo do `_report_status`) e dá o rc."""
     for erro in resultado["errors"]:
         motivo = _APPLY_RECUSAS.get(erro["reason"])
         if motivo is not None:
@@ -2180,18 +1720,6 @@ RC_STEAM_NAO_FECHOU = 3
 
 
 def _fechar_a_steam_uma_vez() -> int:
-    """A janela de Steam fechada do install, aberta UMA vez para todos os passos.
-
-    d172d9fb8, item (c) da conferência (18/09/2026). O install fechava e reabria a
-    Steam em cada passo que edita os arquivos da Steam (11, 11b, 11b-bis) — e a
-    reabria ANTES do 11b-ter e do 11c. Resultado medido no código: numa máquina
-    em que a Steam estava aberta, a sentinela e a trava `--todos` do Proton
-    ADIAVAM sempre (rc 3), e nada tentava de novo. Com a janela única, os
-    passos rodam com a Steam fechada e a Steam reabre uma vez, no fim.
-
-    Mesma ordem do `main` e do `with_steam_closed`: o jogo aberto vem ANTES de
-    qualquer decisão — fechar a Steam com um jogo aberto o mataria.
-    """
     invalidar_varredura_de_proc()
     if steam_game_running():
         print(
@@ -2422,12 +1950,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def appids_de_jogo_vivos(proc: Path | None = None) -> set[int]:
-    """Todo appid com processo de jogo da Steam de pé (`SteamLaunch AppId=`), numa varredura.
-
-    A `steam_game_running_appid` responde UM, e com dois lançamentos responde o do
-    marcador: o arme do jogo novo pergunta aqui se o anterior segue de pé. O avaliador
-    do install script não é jogo (`e_avaliador_do_install_script`).
-    """
     vivos: set[int] = set()
     for pasta in _pasta_dos_processos(proc).iterdir():
         if not pasta.name.isdigit():

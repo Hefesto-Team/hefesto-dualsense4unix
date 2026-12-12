@@ -1,12 +1,10 @@
-"""NO-NATIVO-PELO-RADIO-O-JOGO-E-DONO-DOS-MOTORES-01 — a regra do cabo chega ao rádio."""
-
 from __future__ import annotations
 
 from typing import Any
 
 import pytest
 
-from tests.unit.test_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import (
+from tests.unit.apoio_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import (
     FORJA,
     MESA,
     MOTOR,
@@ -16,7 +14,6 @@ from tests.unit.test_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import
 
 
 def _daemon(*, nativo: bool) -> Any:
-    """O ``Daemon`` de verdade, com o Modo Nativo no atributo que o gesto escreve."""
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
     from hefesto_dualsense4unix.testing import FakeController
 
@@ -34,7 +31,6 @@ def sala(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def _o_jogo_toca_nos_motores(sala: Mesa, quem: tuple[str, ...]) -> None:
-    """O jogo no Nativo abre o endpoint de cada um e toca nos motores dele."""
     for uniq in quem:
         sala.fonte(no_do(uniq)).quadro = MOTOR
         sala.servidor.tocar(no_do(uniq), FORJA)
@@ -42,7 +38,6 @@ def _o_jogo_toca_nos_motores(sala: Mesa, quem: tuple[str, ...]) -> None:
 
 @pytest.mark.parametrize("n", [2, 3, 4], ids=["dois", "três", "quatro"])
 def test_no_nativo_a_ponte_de_todo_controle_no_radio_vai_a_haptica(sala: Mesa, n: int) -> None:
-    """No Modo Nativo, o jogo tocando no endpoint de cada um leva as ``n`` pontes à háptica."""
     quem = MESA[:n]
     sala.sub._daemon = _daemon(nativo=True)
     _o_jogo_toca_nos_motores(sala, quem)
@@ -63,7 +58,6 @@ def test_no_nativo_a_ponte_de_todo_controle_no_radio_vai_a_haptica(sala: Mesa, n
 def test_em_todo_modo_a_ponte_de_todo_controle_no_radio_vai_a_haptica(
     sala: Mesa, nativo: bool
 ) -> None:
-    """Sem portão de quem mexeu, o modo não decide: o que o jogo toca no endpoint chega a todos."""
     sala.sub._daemon = _daemon(nativo=nativo)
     _o_jogo_toca_nos_motores(sala, MESA[:2])
     sala.volta()

@@ -1,21 +1,3 @@
-"""queda_do_wifi.py — quantas vezes cada aparelho USB caiu do barramento NESTE boot.
-
-O-WIFI-SE-LE-NAS-DUAS-BANDAS-01 (04/10/2026). O «cai do nada» do Wi-Fi USB é a placa sumindo do
-barramento: o diário do kernel diz ``USB disconnect`` e, segundos depois, ``New USB device found``
-com o MESMO ``idVendor:idProduct``. Este módulo só LÊ esse diário (``journalctl -k -b``) e conta.
-A frase do diário é contrato que o kernel não promete: a cura (um ouvinte de uevent, com histórico
-por boot) está aberta em ``O-SISTEMA-NAO-LE-O-TEXTO-DO-DIARIO-01``.
-
-* **A identidade é o ``vid:pid``**, nunca o nó (``4-1.2`` vira ``3-1.2`` quando a placa volta em
-  outro barramento) nem o nome da interface.
-* **Uma queda é o disconnect seguido da re-enumeração do mesmo ``vid:pid`` em até**
-  :data:`REENUMERA_EM_S`. Quedas coladas (menos de :data:`DEBOUNCE_S`) valem uma. Sem a volta
-  não é queda: é a placa tirada da porta.
-* **Não distingue** a queda do replug de propósito (nem da troca de modo USB do sistema, que
-  também re-enumera): o diário não diz. A tela diz «caiu», nunca a causa.
-* A leitura é lenta (um processo): quem chama a faz em fundo. Sob a suíte nada roda.
-"""
-
 from __future__ import annotations
 
 import os
@@ -48,17 +30,11 @@ _SUMIU = re.compile(r"usb (?P<no>\d+-[\d.]+): USB disconnect")
 
 @dataclass(frozen=True)
 class Quedas:
-    """As quedas de um ``vid:pid``: quantas, e há quantos minutos foi a primeira."""
-
     n: int
     minutos: int
 
 
 def quedas_do_diario(texto: str, agora_s: float) -> dict[str, Quedas]:
-    """``{"usb:vid:pid": Quedas}`` do texto de ``journalctl -k -b -o short-monotonic``.
-
-    ``agora_s`` é o relógio monotônico de agora (o do diário, em segundos desde o boot).
-    """
     moradores: dict[str, str] = {}
     sumiu_em: dict[str, float] = {}
     quedas: dict[str, list[float]] = {}
@@ -92,10 +68,6 @@ def ler_as_quedas(
     executor: Callable[[list[str]], str | None] | None = None,
     agora: Callable[[], float] = time.monotonic,
 ) -> dict[str, Quedas] | None:
-    """As quedas deste boot por ``vid:pid``; ``None`` quando o diário não se lê.
-
-    Sem ``executor`` e sob a suíte, nada roda (o diário real não é de teste).
-    """
     if executor is not None:
         texto = executor(list(COMANDO))
     elif bluez_dbus.a_suite_esta_rodando():
@@ -118,14 +90,12 @@ def ler_as_quedas(
 
 
 def em_palavras(q: Quedas) -> str:
-    """«caiu 12 vezes em 24 min» na tela, com o sinal de vezes (a partir de duas horas, em h)."""
     quando = (f"{round(q.minutos / 60)} h" if q.minutos >= MINUTOS_EM_HORAS
               else f"{q.minutos} min")
     return f"caiu {q.n}× em {quando}"  # noqa: RUF001
 
 
 def nivel(q: Quedas) -> str:
-    """``sofrendo`` a partir de :data:`QUEDAS_QUE_SOFREM`; abaixo, ``apertada``."""
     return "sofrendo" if q.n >= QUEDAS_QUE_SOFREM else "apertada"
 
 

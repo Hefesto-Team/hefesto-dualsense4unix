@@ -1,24 +1,6 @@
-# Maintainer: Vitoria Maria <[REDACTED]>
-# Contributor: Andre Farias
-#
-# PKGBUILD para o Hefesto - DualSense4Unix (gerenciador DualSense para
-# Linux). FEAT-PACKAGING-ARCH-01.
-#
-# Strategy: o pacote consolida deps Python via `pip install --root --prefix
-# /usr` para cobrir pydualsense (sem pacote oficial em repos Arch), e usa
-# PyGObject + GTK3 + libayatana-appindicator do pacman para a stack GUI.
-# Idempotente. A soma do tarball NAO mora neste arquivo: o `sha256sums=('SKIP')` do repositorio
-# e o modelo, e o `prepare()` recusa rodar com ele. Quem constroi usa o PKGBUILD que a release
-# publica (o artefato `pacotes-<versao>`, pasta `arch/`, com a soma da tag); o smoke do CI,
-# que constroi do proprio checkout, declara `HEFESTO_PKGBUILD_SO_LOCAL=1`.
-
 pkgname=hefesto-dualsense4unix
 pkgver=0.9.5.4
 pkgrel=1
-# PACKAGING-EPOCH-DOWNGRADE-01: a numeração voltou de 4.0.0 para 0.1.0 em
-# 2026-07-24. Para o pacman (vercmp) 0.3.0 é DOWNGRADE de qualquer 3.x/4.0 já
-# instalado e o upgrade é RECUSADO. O epoch vence a comparação de pkgver e é
-# o único jeito de a série 0.x suceder a 4.0. Mesmo valor do .deb e do RPM.
 epoch=1
 pkgdesc="DualSense controller manager for Linux (window + CLI + TUI)"
 arch=('x86_64' 'aarch64')
@@ -29,28 +11,14 @@ depends=(
     'python-gobject'
     'python-cairo'
     'gtk3'
-    # O WEBKIT É A INTERFACE: `interface/janela.py` exige o WebKit2 4.1 (GTK 3)
-    # sem alternativa. Dependência DURA, paridade com gir1.2-webkit2-4.1 (.deb),
-    # webkit2gtk4.1 (.spec) e webkitgtk_4_1 (Nix). Este pacote traz o typelib.
     'webkit2gtk-4.1'
     'libayatana-appindicator'
     'hidapi'
     'libnotify'
-    # LOADER SVG DO GDK-PIXBUF (19/08/2026) — dependência DURA, não optdepends.
-    # O ícone da bandeja é um SVG simbólico (app/tray.py). Sem o loader o
-    # pixbuf sai None EM SILÊNCIO: o ícone some da barra, sem erro no log
-    # (BUG-TRAY-ICONE-INVISIVEL-01, descrito em app/arranque.py). Não remova por
-    # parecer supérfluo — o sintoma não aponta para a causa.
-    #
-    # ARMADILHA DE NOME: no Arch o pacote `librsvg` traz as DUAS coisas (o
-    # módulo libpixbufloader-svg.so e o rsvg-convert), então aqui o nome é um
-    # só; no Debian quem desenha é o `librsvg2-common` e o `librsvg2-bin` é a
-    # ferramenta de BUILD. Paridade com o .deb, o .spec e o install.sh nativo.
     'librsvg'
     'bubblewrap'
     'passt'
     'xdg-dbus-proxy'
-    # Deps Python no pacman (pacotes oficiais):
     'python-pydantic'
     'python-typer'
     'python-textual'
@@ -63,12 +31,8 @@ depends=(
     'python-yaml'
     'python-jeepney'
     'python-numpy'
-    # O `hidapi-usb` (módulo `hidapi`, que o pydualsense importa) é CFFI e o
-    # pip o instala com --no-deps: o `cffi` vem do pacman. O `python-uinput`
-    # (mouse, cursor pelo touchpad, teclado emulado) liga na libudev.
     'python-cffi'
     'systemd-libs'
-    # Sem pacote no Arch para pydualsense, hidapi-usb e python-uinput — vêm pelo pip.
 )
 makedepends=(
     'python-build'
@@ -83,18 +47,9 @@ makedepends=(
 )
 optdepends=(
     'wlrctl: backend Wayland (wlroots) para auto-switch de perfis'
-    # TECLADO-QUE-NAO-DIGITA-01: o teclado na tela que o L3 do controle abre —
-    # o ÚNICO caminho do produto para escrever texto (nenhum dos nove atalhos
-    # de fábrica digita letra). wvkbd digita pelo protocolo Wayland
-    # zwp_virtual_keyboard_manager_v1; onboard digita por XTEST e, numa sessão
-    # Wayland, só alcança janelas XWayland — abre e não digita.
     'wvkbd: teclado na tela do L3 em sessão Wayland (cliente Wayland nativo)'
     'onboard: teclado na tela do L3 em sessão X11 (injeta por XTEST)'
     'dmidecode: o censo do gabinete lê as portas USB na tabela SMBIOS (sem ele, só o barramento)'
-    # INSTALL-UNIVERSAL (18/09/2026): o UCM do sistema — o ucm.conf dele lê o
-    # gancho do DualSense no cabo que o install.sh grava. No Arch o alsa-lib já
-    # depende dele; aqui ele fica nomeado, com o nome do `_pkg_nome alsa-ucm
-    # pacman`.
     'alsa-ucm-conf: vibração dos jogos da Sony pelo DualSense no cabo (perfil UCM)'
     'dkms: compila os módulos de kernel patchados que o pacote leva'
     'linux-headers: build dos módulos DKMS patchados'
@@ -113,27 +68,18 @@ prepare() {
 build() {
     cd "${srcdir}/${pkgname}-${pkgver}"
 
-    # Compila catalogos i18n (.mo) antes do wheel para o include do
-    # pyproject pegar os arquivos.
     bash scripts/i18n_compile.sh
 
-    # Build do wheel via hatchling (PEP 517).
     python -m build --wheel --no-isolation
 }
 
 package() {
     cd "${srcdir}/${pkgname}-${pkgver}"
 
-    # Instala wheel + pydualsense (puxado do PyPI no install time).
-    # --prefix=/usr para alinhar com layout esperado pelos wrappers do
-    # python-installer; --root=$pkgdir para empacotar relativo ao $pkgdir.
     python -m installer --destdir="$pkgdir" \
         --prefix=/usr \
         dist/*.whl
 
-    # pydualsense, o hidapi-usb que ele importa e o python-uinput via pip
-    # (--root cobre o destdir; --no-deps para evitar reinstalar coisas que ja
-    # vem do pacman).
     pip install \
         --root="$pkgdir" \
         --prefix=/usr \
@@ -144,44 +90,17 @@ package() {
         "hidapi-usb>=0.3.2,<0.4.0" \
         "python-uinput>=0.11"
 
-    # Desktop entry + icones.
     bash scripts/atalho_do_pacote.sh packaging/hefesto-dualsense4unix.desktop \
         "$pkgdir/usr/share/applications/${pkgname}.desktop" \
         /usr/bin/hefesto-dualsense4unix-gui > /dev/null
-    # PACKAGING-ICON-NAME-MISMATCH-01: o nome do arquivo TEM de casar o
-    # `Icon=hefesto` do packaging/hefesto-dualsense4unix.desktop (compartilhado
-    # por todos os formatos) — instalar como ${pkgname}.png deixava o lançador
-    # sem ícone. Paridade com o build_deb.sh, que já usava hefesto.png.
-    # Os DOIS nomes, porque ha DOIS consumidores e eles nao concordam:
-    # o .desktop pede Icon=hefesto, e o codigo pede o nome longo em
-    # scripts/abrir_interface.py (set_default_icon_name) e app/tray.py
-    # (TRAY_ICON_NAME).
-    # Instalar so um troca o lancador sem icone pela bandeja com joystick
-    # generico — medido em 29/07, sem ganho liquido.
     install -Dm644 assets/appimage/Hefesto-Dualsense4Unix.png \
         "$pkgdir/usr/share/icons/hicolor/256x256/apps/hefesto.png"
     install -Dm644 assets/appimage/Hefesto-Dualsense4Unix.png \
         "$pkgdir/usr/share/icons/hicolor/256x256/apps/hefesto-dualsense4unix.png"
 
-    # APPLET-MONOCROMÁTICO-01 (07/08/2026): o ícone SIMBÓLICO da bandeja. O
-    # código pede `hefesto-dualsense4unix-symbolic` (app/tray.py), e esse nome
-    # NÃO se satisfaz com PNG: PNG nunca é recolorido pelo tema, e o ícone
-    # ficaria o único cromático do painel. Destino `symbolic/apps/`.
     install -Dm644 assets/simbolico/hefesto-dualsense4unix-symbolic.svg \
         "$pkgdir/usr/share/icons/hicolor/symbolic/apps/hefesto-dualsense4unix-symbolic.svg"
 
-    # Udev rules — conjunto CANÔNICO (M13): 71/72/73-hefesto/76..84, alinhado a
-    # scripts/install_udev.sh + install-host-udev.sh + build_deb.sh. As regras
-    # 73/74 (GUI auto-spawn no hotplug) foram DESCONTINUADAS 2026-06-23 — abriam
-    # o controle a cada ACTION=="add" e AMPLIFICAVAM o storm -71.
-    # As 82/83/84 (no-sniff do Pro, snapshot de bond, variante do clone 8BitDo)
-    # faltavam aqui: o install-host-udev.sh exige TODAS as 14 no pre-flight.
-    #
-    # O-BROKER-SERVE-QUEM-ESTA-NA-FRENTE-01: a regra do nó (a 73-hefesto) vai
-    # FECHADA (`TAG-="uaccess"`, 0600 root) para o diretório VIVO, porque este
-    # pacote leva o broker junto (mais abaixo, como unit de sistema sem uid nem
-    # grupo por máquina) e o post_install o liga. As duas metades da cura
-    # saem juntas. (Até 13/10/2026 a variante era a ABERTA, por falta do broker.)
     install -Dm644 -t "$pkgdir/usr/lib/udev/rules.d/" \
         assets/73-hefesto-ps5-controller.rules \
         assets/71-uhid.rules \
@@ -202,19 +121,12 @@ package() {
     install -Dm644 assets/hefesto-dualsense4unix.conf \
         "$pkgdir/usr/lib/modules-load.d/hefesto-dualsense4unix.conf"
 
-    # SPRINT-GAME-RUMBLE-01: cura de RAIZ do storm -71 (quirk do snd_usb_audio)
-    # no path VIVO que o kmod lê. PRESERVA mic+fone. Paridade com o .deb.
     install -Dm644 assets/modprobe/hefesto-dualsense-storm.conf \
         "$pkgdir/usr/lib/modprobe.d/hefesto-dualsense-storm.conf"
-    # PLAT-04: btusb sem autosuspend (adaptador BT nunca dorme).
     install -Dm644 assets/modprobe.d/hefesto-btusb-no-autosuspend.conf \
         "$pkgdir/usr/lib/modprobe.d/hefesto-btusb-no-autosuspend.conf"
-    # Onda T (2026-07-20): opções do hid-nintendo patchado (bt_probe_retries=3).
-    # Sem o módulo DKMS o in-tree só loga "unknown parameter ignored" (fail-safe).
     install -Dm644 assets/modprobe.d/hefesto-hid-nintendo.conf \
         "$pkgdir/usr/lib/modprobe.d/hefesto-hid-nintendo.conf"
-    # Contenção BT (2026-07-25): opções do hid-playstation patchado (o feature_retries, no valor que a conf declara).
-    # Mesmo fail-safe: sem o módulo DKMS o in-tree ignora o parâmetro.
     install -Dm644 assets/modprobe.d/hefesto-hid-playstation.conf \
         "$pkgdir/usr/lib/modprobe.d/hefesto-hid-playstation.conf"
     install -Dm644 scripts/dkms_lib.sh \
@@ -226,7 +138,6 @@ package() {
         mkdir -p "$pkgdir/usr/share/hefesto-dualsense4unix/dkms/${_modulo}"
         cp -a "assets/dkms/${_modulo}/." "$pkgdir/usr/share/hefesto-dualsense4unix/dkms/${_modulo}/"
     done
-    # CR-05 (07/08/2026): a GPL-2.0, seção 1, exige que a cópia do texto da
     # licença viaje JUNTO com o fonte. Os diretórios acima são GPL (o
     # rtw88-usb é GPL-2.0 OR BSD-3-Clause, licença dupla), e até 07/08 nenhum
     # texto os acompanhava. Procedência em LICENSES/README.md.
@@ -234,21 +145,10 @@ package() {
     cp -a LICENSES/. \
         "$pkgdir/usr/share/hefesto-dualsense4unix/dkms/LICENSES/"
 
-    # Systemd user units: o renderizador único (utils/units_de_usuario.py) veste as
-    # que FUNCIONAM no contexto de pacote (daemon, janela no hotplug e a presença,
-    # que a unit do daemon chama no OnFailure) com o binário em /usr/bin e o Python
-    # do sistema. As demais de assets/ dependem de scripts que o pacote não instala
-    # ou de marcadores (__SCRIPT__) — copiá-las deixaria units quebradas.
     python3 src/hefesto_dualsense4unix/utils/units_de_usuario.py \
         --assets assets --out "$pkgdir/usr/lib/systemd/user" \
         --bin-dir /usr/bin --python /usr/bin/python3 > /dev/null
 
-    # BROKER-01 (Onda S — fd-injection): o broker root hide-hidraw como unit
-    # de SISTEMA do pacote (O-BROKER-SERVE-QUEM-ESTA-NA-FRENTE-01). Ele atende
-    # quem está na frente do seat, perguntando ao logind, então a unit não tem
-    # uid nem grupo por máquina e o post_install a liga. Os modelos em
-    # /usr/share seguem para o install-host-udev.sh (módulos DKMS e o resto):
-    #   sudo /usr/share/hefesto-dualsense4unix/scripts/install-host-udev.sh
     install -Dm755 src/hefesto_dualsense4unix/broker/hidraw_broker.py \
         "$pkgdir/usr/lib/hefesto-dualsense4unix/hefesto-hidraw-broker"
     bash scripts/broker_do_pacote.sh "$pkgdir/usr/lib/systemd/system" \
@@ -269,11 +169,6 @@ package() {
     install -Dm644 src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py \
         "$pkgdir/usr/share/hefesto-dualsense4unix/scripts/quem_o_jogo_le.py"
 
-    # ALVOS DO `RUN+=` DAS REGRAS 82 E 83 (22/08/2026). As duas são REGRAS-COLA:
-    # sem o alvo no disco o `TEST==` as deixa INERTES, e o PKGBUILD levava as
-    # regras (acima) sem levar os alvos — o install-host-udev.sh caía em
-    # `BTRES_INSTALL_OK=0` e só avisava. Estes são os dois diretórios que ele
-    # procura; a remoção fica no pre_remove do .install, como a do broker.
     install -Dm755 -t "$pkgdir/usr/share/hefesto-dualsense4unix/scripts/" \
         scripts/bt_nosniff_now.sh \
         scripts/bt_active_mode.sh \
@@ -286,18 +181,6 @@ package() {
     install -Dm644 -t "$pkgdir/usr/share/hefesto-dualsense4unix/systemd/" \
         assets/systemd/hefesto-bt-bonds-snapshot.service
 
-    # OS CINCO SCRIPTS QUE O PRODUTO EXECUTA (25/08/2026, BG-04). Ate aqui so o
-    # .deb os levava (build_deb.sh:234): quem instalava por aqui apertava
-    # "Deixar tudo pronto" ou o botao do microfone e recebia "Script do
-    # WirePlumber nao encontrado", com um unico conselho — rodar um
-    # ./install.sh que nao existe na maquina de quem nao clonou o repositorio.
-    #
-    # O DESTINO NAO E ESCOLHA LIVRE: /usr/share/hefesto-dualsense4unix e uma
-    # das bases que BASES_DE_INSTALACAO (app/actions/daemon_actions.py) procura.
-    # Quem consome cada um esta escrito no manifesto do Flatpak, dono unico
-    # dessa lista; a regra de PAR doctor.sh+bluez_config.sh e conferida pela
-    # secao "config do BlueZ" de scripts/check_packaging_parity.sh, e a
-    # cobertura dos cinco pela secao "scripts do produto" do mesmo portao.
     install -Dm755 -t "$pkgdir/usr/share/hefesto-dualsense4unix/scripts/" \
         scripts/doctor.sh \
         scripts/bluez_config.sh \
@@ -309,11 +192,6 @@ package() {
         assets/ucm/DualSense-gancho.conf \
         assets/ucm/DualSense-HiFi.conf
 
-    # O PROTOCOLO DO BASICO (O-BASICO-MEDIDO-01, 28/09/2026): o
-    # `hefesto-dualsense4unix basico` acha o scripts/o_basico.py pelas mesmas
-    # bases do doctor, e ele roda os ensaios de scripts/ensaios/ (e o que
-    # eles importam) e as sondas de scripts/sondas/. Um nome por linha, sem
-    # laco: a regua 8 de tests/unit/test_o_basico_o_contrato.py le cada um.
     install -Dm755 -t "$pkgdir/usr/share/hefesto-dualsense4unix/scripts/" \
         scripts/o_basico.py \
         scripts/identidade_do_vpad.py
@@ -337,7 +215,6 @@ package() {
         scripts/sondas/trava-por-pad.bt \
         scripts/sondas/uhid-raw-request.bt
 
-    # Catalogos i18n compilados em /usr/share/locale/<lang>/LC_MESSAGES/.
     if [ -d locale ]; then
         for lang_dir in locale/*/; do
             [ -d "$lang_dir" ] || continue
@@ -351,6 +228,5 @@ package() {
     # License.
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/${pkgname}/LICENSE"
 
-    # README + checklist para referencia.
     install -Dm644 README.md "$pkgdir/usr/share/doc/${pkgname}/README.md"
 }

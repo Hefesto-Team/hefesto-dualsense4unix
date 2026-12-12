@@ -1,107 +1,3 @@
-"""Subsystem: o nó de som de CADA DualSense — e ele não sabe o que é transporte.
-
-SOM-QUE-SAI-01. Embrulha :mod:`integrations.alto_falante_bt` no contrato
-``Subsystem`` do daemon (``start``/``stop``/``is_enabled``). É fino de
-propósito: toda a lógica de PipeWire, Opus e protocolo mora no módulo de
-integração, que roda igual pelo CLI, pela interface ou por aqui. Espelho de
-``daemon/subsystems/bt_mic.py``, a metade de ENTRADA, que **não é tocada**.
-
-O DEFEITO QUE ELE EXISTE PARA MATAR
-------------------------------------
-A placa ALSA do DualSense é do **TRANSPORTE**, não da unidade — medido por
-INVERSÃO em 15/08/2026, com os quatro aparelhos trocados de braço: quem foi
-para o fio ganhou placa, quem foi para o ar perdeu. A consequência para quem
-joga é a que esta sprint ataca: **quem joga tira o cabo no meio da partida e o
-dispositivo de saída que o jogo escolheu desaparece do sistema.** Não é o som
-que fica ruim — é a rota que some debaixo do jogo.
-
-Depois deste subsystem, o jogo aponta para **um nó que não sai do lugar**: o
-nome vem do ``uniq`` do controle (``hefesto_som_<marca>``), e o cabo, o rádio e
-o "não tem para onde ir" acontecem por baixo dele. É o mesmo contrato do
-gamepad virtual, que é o precedente citado: o jogo escolhe um
-dispositivo, não um transporte (``integrations/virtual_pad.py``).
-
-AS TRÊS DECISÕES DE PRODUTO, TODAS CURTAS
------------------------------------------
-``D-0609-O-NO-DE-SOM-VIVE-COM-O-CONTROLE`` (06/09/2026, por delegação,
-reversível numa frase — ``docs/data/decisoes-de-produto.csv:213``):
-
-1. **REVERTIDA EM 08/09/2026.** Dizia que o nó vive só enquanto há
-   controle — decisão por DELEGAÇÃO, e declarada reversível numa frase. A
-   reversão está em `D-0809-O-NO-DE-SOM-POR-CONTROLE-VIVE-
-   SEMPRE`, com as cinco aceitas: **nó que some quebra o jogo que o
-   escolheu.** O que vai e volta é a ROTA, e o nó fica;
-2. **no cabo ele não vira saída padrão.** ``priority.session`` baixa
-   (``integrations.alto_falante_bt.PRIORIDADE_SESSAO_DO_SOM``). Publicar o nó
-   é uma coisa; mandar o som do sistema para ele é outra, e a segunda é do usuário;
-3. **o degrau é o ``0x36`` combinado desde 03/10/2026**: o som e a háptica do
-   controle num relatório só, com o ``0x10`` em todo quadro (provado no aparelho), e é ele que a
-   ``PonteDeSomPorRadio`` que este subsystem sobe por
-   controle no rádio escreve.
-
-O QUE ELE NÃO FAZ, E É METADE DO VALOR DE LER ISTO
----------------------------------------------------
-* **não escreve no aparelho do cabo.** No cabo o som é da placa USB do
-  próprio controle; no rádio, :meth:`AltoFalanteSubsystem._casar_as_pontes`
-  sobe uma ``PonteDeSomPorRadio`` por controle, e é a ponte que escreve o
-  ``0x36`` no hidraw. A régua que fica é a da
-  **FALÁCIA DO CANAL QUE RESPONDE** — concluir que, porque um canal
-  responde, ele FAZ o que se esperava dele: o mapa segura o degrau em
-  ``MONTOU`` até a orelha do usuário ouvir o caminho inteiro do produto
-  (``audio.saida_dedicada@dualsense``, AS-FRASES-QUE-O-ENSAIO-ACHOU-01);
-* **PASSOU A LIGAR — 09/09/2026, SOM-POR-CONTROLE-01.** Esta linha dizia *"não
-  liga o monitor ao sink USB do controle no cabo"*, e era verdade: o
-  ``module-loopback`` e o casamento por dispositivo USB estavam fora da posse
-  daquela sprint. Estão dentro desta. Quem resolve a rota é
-  ``integrations.alto_falante_bt.rota_do_no`` — uma pergunta, um dono;
-* **não escolhe o número do rótulo.** O «Controle N» de «Alto-falante do
-  Controle N» é a conta DA CASA, e este subsystem só a alcança — ver
-  :meth:`AltoFalanteSubsystem.numero_do_assento` e
-  ``daemon/subsystems/base.numero_do_assento_na_mesa``.
-
-UM DONO DO CICLO DE VIDA — 28/09/2026 (O-ALTO-FALANTE-TEM-UM-CAMINHO-SO-01)
---------------------------------------------------------------------------
-O nó de som de cada controle, no cabo e no rádio, de um a quatro, nasce e
-morre AQUI (:class:`GerenciadorDeNosDeSom`), por
-:class:`~integrations.alto_falante_bt.SinkVirtualPipeWire`. O segundo
-publicador que existia — o plano da janela em ``app/audio_saida``
-(``plano_de_publicacao``, ``argv_para_publicar_o_no``) — nunca foi executado
-por ninguém e saiu; as invariantes dele são cobradas deste gerenciador em
-``tests/unit/test_o_alto_falante_virtual_esconde_o_transporte.py``, contra um
-servidor de som de mentira.
-
-O ÓRFÃO GANHOU A ROTA, E DEPOIS GANHOU AS TRÊS LINHAS DO REGISTRO
-------------------------------------------------------------------
-**As duas razões de 07/09 para não o ligar caíram em 09/09**, e as duas eram
-razões de verdade:
-
-* *"sem o ``module-loopback``, o nó publicado é um sumidouro"* — agora
-  :class:`~integrations.alto_falante_bt.SinkVirtualPipeWire` sobe o loopback
-  junto, e a pergunta *"onde este nó entrega?"* passou a ter **um** dono
-  (``integrations.alto_falante_bt.rota_do_no``). Eram duas respostas
-  escritas; ficou uma;
-* *"os quatro nascem com o MESMO rótulo"* — agora cada um nasce «Alto-falante
-  do Controle N», com o número do ASSENTO, pelo mesmo gancho do «Microfone do
-  Controle N» (decisão de 09/09, *"4a"*).
-
-**ELE DEIXOU DE SER ÓRFÃO EM 10/09/2026 — SOM-FIADO-01.** As três linhas do
-registro existem, e são as três que a receita exige:
-``daemon/subsystems/__init__.py`` (a lista), ``daemon/lifecycle.py``
-(o ``_safe_start("alto_falante", …)`` no ``run()``) e ``daemon/connection.py``
-(o ``_stop_alto_falante`` no ``shutdown()``). Fazer só duas é a armadilha que o
-``subsystems/__init__.py`` nomeia: sobe o subsystem e nunca o para, e o nó fica
-na lista de saída do sistema **depois de o daemon morrer**.
-
-**E EM 12/09/2026 O DAEMON PASSOU A ENTRAR PELO CONSTRUTOR** (TRES-CONTAS-PARA-
-UM-NUMERO-01): é por ele que o «Controle N» do rótulo chega ao mesmo número do
-cartão do controle, perguntando o ``player_slot`` ao ``identity_registry``.
-
-A régua que trava o par continua sendo
-``tests/unit/test_o_no_de_som_nao_nasce_sumidouro.py`` — e sempre permitiu
-esta cura: não proíbe ligar o subsystem, trava o PAR — se ele subir,
-o nó tem de ter rota.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -140,7 +36,6 @@ logger = get_logger(__name__)
 
 
 def _mesmo_controle(a: object, b: object) -> bool:
-    """Os dois endereços são o mesmo controle, pelos dígitos (``norm_mac``, o dono da chave)."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     if not a or not b:
@@ -181,7 +76,6 @@ FRASE_SEM_EFEITO_NO_TESTE = (
 
 @functools.lru_cache(maxsize=1)
 def _amostras_do_teste(forma: str) -> Any:
-    """Uma volta do teste: o grave do Som no corpo, ou a forma e o silêncio até a próxima."""
     from array import array
 
     if forma == formas_de_haptica.SOM_NO_CORPO:
@@ -193,7 +87,6 @@ def _amostras_do_teste(forma: str) -> Any:
 
 @functools.lru_cache(maxsize=1)
 def _grave_do_teste() -> Any:
-    """Um trecho de grave (seno de 80 Hz, mono) no teto do susto do Som no corpo, o do jogo."""
     import math
     from array import array
     teto = formas_de_haptica.teto_do_susto()
@@ -208,28 +101,12 @@ TRANSPORTE_CABO = "usb"
 
 @dataclass(frozen=True)
 class ControleNaLista:
-    """Um DualSense visto pelo sysfs, com o transporte AO LADO e nunca DENTRO.
-
-    O ``transporte`` existe para o diagnóstico e para o relatório — **nunca
-    para o nome do nó**. Se algum dia ele entrar na identidade, o defeito que
-    este subsystem existe para matar volta com outra roupa.
-    """
-
     uniq: str
     caminho: str
     transporte: str
 
 
 class GerenciadorDeNosDeSom:
-    """Sobe um nó por controle que entrou; só o ``parar`` o derruba.
-
-    O nó fica quando o controle sai (``D-0809-O-NO-DE-SOM-POR-CONTROLE-VIVE-SEMPRE``): vai a
-    rota, o ``module-null-sink`` e o id ficam, e a rota volta com o controle. **A PORTA**
-    (O-NO-E-A-PONTE-DO-SOM-NAO-NASCEM-DEPOIS-DO-STOP-01): a volta e o stop partilham o
-    ``_acordar`` sob a ``_trava``; fechada (:meth:`fechar`), nenhum nó nasce e o que termina
-    de subir depois do fechamento desce fora de ``_nos``. :meth:`abrir` é do ``start``.
-    """
-
     def __init__(
         self,
         *,
@@ -256,22 +133,14 @@ class GerenciadorDeNosDeSom:
             return dict(self._nos)
 
     def fechar(self) -> None:
-        """Fecha a porta: daqui em diante nenhum nó nasce. Barato, sem ``pactl``."""
         with self._trava:
             self._acordar.set()
 
     def abrir(self) -> None:
-        """Reabre a porta para um ``start`` novo com este mesmo gerenciador."""
         with self._trava:
             self._acordar.clear()
 
     def pedir_o_no_novo(self, nome: str) -> str | None:
-        """O nó de nome ``nome`` renasce na próxima volta, como no reinício do serviço.
-
-        É do ouvido do jogo: o fluxo preso a um nó cujo controle saiu e voltou segue sem PCM
-        com a rota refeita, e só o nó novo o solta. Devolve o ``uniq`` do nó, ou ``None`` quando
-        o nome não é de um nó desta casa.
-        """
         with self._trava:
             uniq = next(
                 (u for u, no in self._nos.items() if str(getattr(no, "nome", "") or "") == nome),
@@ -282,7 +151,6 @@ class GerenciadorDeNosDeSom:
         return uniq
 
     def _guardar(self, uniq: str, no: Any) -> bool:
-        """O nó que subiu entra em ``_nos``; com a porta fechada, desce. True = guardou."""
         with self._trava:
             if not self._acordar.is_set():
                 self._nos[uniq] = no
@@ -300,19 +168,6 @@ class GerenciadorDeNosDeSom:
         *,
         descricao: str | None = None,
     ) -> Any:
-        """O nó daquele controle, JÁ com rótulo próprio e rota resolvida.
-
-        O rótulo e a rota nascem aqui e não dentro do nó porque quem sabe a
-        MESA é este gerenciador: ``sink_do_controle`` precisa da lista inteira
-        de ``uniq`` para casar a placa USB certa. Com um só, dois DualSense no
-        cabo entregam o som do P2 no alto-falante do P1.
-
-        O parâmetro ``descricao``  (noqa-acento) nome de parâmetro
-        existe para UM chamador — a VOLTA de :meth:`_republicar`,
-        que precisa reerguer o nó com o rótulo que estava no ar, e não com o de
-        agora. Sem o rótulo antigo a volta seria uma segunda tentativa do mesmo ato que
-        acabou de falhar, e não um desfazer.
-        """
         if self._fabrica is not None:
             return self._fabrica(uniq)
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
@@ -329,7 +184,6 @@ class GerenciadorDeNosDeSom:
         )
 
     def _rota_de_agora(self, uniq: str, transporte: str, mesa: tuple[str, ...]) -> Any:
-        """A rota que este controle teria se o nó nascesse AGORA."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import rota_do_no
 
         return rota_do_no(
@@ -342,7 +196,6 @@ class GerenciadorDeNosDeSom:
         )
 
     def _so_efeitos_do_no(self, uniq: str) -> bool:
-        """A chave «Só efeitos» deste controle; sem quem a diga, o caminho sem separador."""
         if self._so_efeitos_por_controle is None:
             return False
         try:
@@ -362,23 +215,6 @@ class GerenciadorDeNosDeSom:
         *,
         fora_da_lista: bool = False,
     ) -> None:
-        """A rota do nó VIVO passa a ser a de agora — e o nó não sai do lugar.
-
-        O último parâmetro é a leitura do servidor desta volta: o ``religar`` compara a
-        fiação pedida com a que está de pé, e sobe a que falta.
-
-        **O QUE ISTO CUSTA, medido e escrito para ninguém se assustar depois:**
-        um :func:`rota_do_no` por nó de pé, por varredura. No cabo isso é um
-        ``pactl list sinks short`` (mais o longo, quando há placa de DualSense
-        na lista) e, em ``mix``, um ``pactl get-default-sink``. Com a mesa de
-        quatro cheia e a volta de 5 s de antes, eram menos de um subprocesso
-        por segundo. **Não é a tempestade de syscalls do mapa de motores do
-        `gamepad.py`**, e o preço de não pagá-lo é a escolha do usuário presa até o
-        daemon reiniciar, que é o defeito que esta sprint fechou.
-
-        O que NÃO se lê aqui é o perfil: a fonte vem do cache por
-        ``(nome, mtime)`` de :meth:`AltoFalanteSubsystem._fontes_do_perfil`.
-        """
         religar = getattr(no, "religar", None)
         if self._fabrica is not None or not callable(religar):
             return
@@ -399,11 +235,6 @@ class GerenciadorDeNosDeSom:
             logger.debug("som_religacao_falhou", uniq=uniq, exc_info=True)
 
     def _rota_do_ausente(self, uniq: str, transporte: str) -> Any:
-        """A rota do nó cujo controle saiu: SEM DESTINO, com o motivo que ``rota_do_no`` escreve.
-
-        Sem ``pactl``: o ``runner`` mudo faz o ``rota_do_no`` não achar placa nem
-        ponte, e o motivo sai do dono, no transporte em que o controle foi visto.
-        """
         from hefesto_dualsense4unix.integrations.alto_falante_bt import rota_do_no
 
         return rota_do_no(
@@ -415,12 +246,6 @@ class GerenciadorDeNosDeSom:
         )
 
     def _vale_religar(self, uniq: str, rota: Any, *, fora_da_lista: bool = False) -> bool:
-        """Esta rota nova merece encostar num nó que está tocando?
-
-        Rota sem destino só vale quando o controle saiu da lista: é o único jeito
-        de o nó perder a rota sem perder o lugar. Com o controle na lista, rota
-        sem destino é «ainda não sei montar» e o que está de pé fica como está.
-        """
         from hefesto_dualsense4unix.integrations.alto_falante_bt import nome_do_sink
 
         if rota is None:
@@ -435,7 +260,6 @@ class GerenciadorDeNosDeSom:
 
 
     def _o_rotulo_envelheceu(self, uniq: str, no: Any) -> bool:
-        """O nome que este nó VIVO carrega ficou para trás do assento de agora?"""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             descricao_do_alto_falante,
         )
@@ -443,7 +267,7 @@ class GerenciadorDeNosDeSom:
             rotulo_envelheceu,
         )
 
-        no_ar = getattr(no, "descricao", None)  # (noqa-acento)
+        no_ar = getattr(no, "descricao", None)
         if not isinstance(no_ar, str) or not no_ar:
             return False
         try:
@@ -467,7 +291,6 @@ class GerenciadorDeNosDeSom:
         return True
 
     def _esta_tocando(self, no: Any) -> bool:
-        """Alguém está mandando som para este nó AGORA — ou não dá para saber."""
         estado = getattr(no, "estado", None)
         if not callable(estado):
             return False
@@ -480,7 +303,6 @@ class GerenciadorDeNosDeSom:
         return str(atual).strip().upper() == "RUNNING"
 
     def _ponte_do_radio(self, uniq: str) -> Any:
-        """O callable que diz se a ponte DESTE controle está no ar — ou `None`."""
         if self._ponte_do_radio_por_controle is None:
             return None
         try:
@@ -490,7 +312,6 @@ class GerenciadorDeNosDeSom:
             return None
 
     def _fonte_do_no(self, uniq: str) -> str:
-        """``mix`` ou ``sfx`` para este controle — o padrão de produto quando ninguém disse."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import FONTE_PADRAO
 
         if self._fonte_por_controle is None:
@@ -502,7 +323,6 @@ class GerenciadorDeNosDeSom:
             return FONTE_PADRAO
 
     def reconciliar(self, controles: list[Any] | None = None) -> None:
-        """Quem está na lista ganha nó e rota; quem saiu da lista perde só a rota."""
         vistos: dict[str, str] = {}
         for item in controles or []:
             uniq = item if isinstance(item, str) else str(getattr(item, "uniq", ""))
@@ -556,7 +376,6 @@ class GerenciadorDeNosDeSom:
         *,
         descricao: str | None = None,
     ) -> Any:
-        """Constrói e SOBE o nó daquele controle. `None` = não subiu, ou a porta fechou."""
         if self._acordar.is_set():
             return None
         no = self._construir(uniq, transporte, mesa, descricao=descricao)
@@ -579,11 +398,10 @@ class GerenciadorDeNosDeSom:
         return no
 
     def _republicar(self, uniq: str, transporte: str, mesa: tuple[str, ...]) -> bool:
-        """O nó renasce com o rótulo de agora. False = ficou exatamente como estava."""
         velho = self._nos.get(uniq)
         if velho is None:
             return False
-        no_ar = getattr(velho, "descricao", None)  # (noqa-acento)
+        no_ar = getattr(velho, "descricao", None)
         try:
             novo = self._construir(uniq, transporte, mesa)
         except Exception:
@@ -617,11 +435,6 @@ class GerenciadorDeNosDeSom:
         return False
 
     def _pergunta_ao_servidor(self) -> Any:
-        """O ``runner`` com que o gerenciador pergunta ao servidor; ``None`` = não pergunta.
-
-        Com a ``fabrica`` de teste e sem ``runner`` o gerenciador não toca o
-        servidor de som: os nós de mentira não têm módulo lá.
-        """
         if self._runner is not None:
             return self._runner
         if self._fabrica is not None:
@@ -631,14 +444,6 @@ class GerenciadorDeNosDeSom:
         return rodar_pactl
 
     def _conferir_com_o_servidor(self) -> Any:
-        """**O servidor de som é a verdade, a memória é cache.** Devolve a leitura, ou ``None``.
-
-        Uma pergunta por volta (``pactl list short modules``, que o retrato do
-        som responde sem processo quando está vivo): o nó cujo módulo o servidor
-        não tem mais sai da memória e sobe de novo na mesma volta; o nó de um
-        daemon anterior, que este processo não sustenta, desce. Resposta «não sei»
-        não derruba nada.
-        """
         runner = self._pergunta_ao_servidor()
         if runner is None:
             return None
@@ -675,17 +480,14 @@ class GerenciadorDeNosDeSom:
         logger.info("som_no_derrubado", uniq=uniq)
 
     def prazo(self) -> float | None:
-        """O instante mais perto em que um nó quer a volta de novo (a caixa recusada que tenta)."""
         declarados = [getattr(no, "prazo", None) for no in list(self._nos.values())]
         prazos = [float(v) for d in declarados if callable(d) and (v := d()) is not None]
         return min(prazos) if prazos else None
 
     def dormir(self, segundos: float) -> bool:
-        """True quando é para parar. Bloqueia num Event, nunca num sleep."""
         return self._acordar.wait(segundos)
 
     def parar(self) -> None:
-        """Fecha a porta, derruba os nós e CONFERE no servidor que nenhum ficou. Idempotente."""
         self.fechar()
         with self._trava:
             saem = list(self._nos)
@@ -703,12 +505,10 @@ class GerenciadorDeNosDeSom:
 
 
 def _uniq_de_perfil(uniq: str) -> str:
-    """O `uniq` na grafia que o PERFIL usa: doze hex minúsculos, sem separador."""
     return "".join(c for c in uniq.lower() if c in "0123456789abcdef")[:12]
 
 
 def _carimbo_do_perfil(nome: str) -> Any:
-    """`(mtime_ns do perfil, selo do maquina.json)` — `None` quando não dá para saber."""
     try:
         from hefesto_dualsense4unix.profiles.loader import _profile_path
         from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
@@ -721,7 +521,6 @@ def _carimbo_do_perfil(nome: str) -> Any:
 
 
 def _fontes_por_controle(nome: str) -> dict[str, str]:
-    """`{uniq: "mix"|"sfx"}` dos overrides daquele perfil. `{}` é honesto."""
     try:
         from hefesto_dualsense4unix.profiles.loader import load_profile
         from hefesto_dualsense4unix.profiles.o_padrao_do_computador import o_que_vale
@@ -741,28 +540,6 @@ def _fontes_por_controle(nome: str) -> dict[str, str]:
 
 
 def controles_na_lista(raiz: str | None = None) -> list[ControleNaLista]:
-    """Todo DualSense que o sysfs mostra, **nos dois transportes**.
-
-    A metade de entrada só precisa dos de Bluetooth (o microfone no cabo já
-    funciona sozinho); aqui a pergunta é outra e a resposta tem de ser dos
-    dois lados, porque o nó existe justamente para não mudar quando o controle
-    troca de braço.
-
-    Reusa a leitura de ``uevent`` e as constantes de identidade da ENTRADA em
-    vez de reimplementá-las — três instrumentos respondendo *"isto é um
-    DualSense?"* de três jeitos é como esta casa já fabricou uma resposta
-    errada, e o precedente tem nome (``identidade_do_vpad.py``). Os nomes com
-    ``_`` são privados daquele módulo: a alternativa seria redigitar o vendor,
-    os dois produtos e o parser aqui, que é a duplicação que a regra proíbe.
-    Import tardio para que importar o subsystem não arraste a libopus nem o
-    ``pactl`` — mesma razão do import tardio da metade de entrada.
-
-    O pad NOSSO não é aparelho, e quem responde é o dono único
-    (``pad_usb.e_hidraw_de_pad_nosso``), não o ``HID_PHYS``: o gadget em USB
-    herda o ``phys`` do ``vhci_hcd`` (``usb-vhci_hcd.0-N/input0``) e passava
-    por controle, com um endpoint de háptica órfão e um nó de som sem rota
-    (O-PAR-DO-PAD, 12/10/2026).
-    """
     from hefesto_dualsense4unix.integrations import dualsense_bt_audio as entrada
     from hefesto_dualsense4unix.integrations.pad_usb import e_hidraw_de_pad_nosso
 
@@ -796,7 +573,6 @@ def controles_na_lista(raiz: str | None = None) -> list[ControleNaLista]:
 
 
 def _de_pe(coisa: Any) -> bool:
-    """A ponte, o ouvido, a caixa ou o nó segue vivo? Quem não diz, conta como vivo."""
     for nome in ("esta_de_pe", "caixa_de_pe", "viva", "vivo"):
         valor = getattr(coisa, nome, None)
         if valor is None:
@@ -809,8 +585,6 @@ def _de_pe(coisa: Any) -> bool:
 
 
 class AltoFalanteSubsystem:
-    """Mantém um nó de som por DualSense presente, em qualquer transporte."""
-
     name = "alto_falante"
 
     _donos_da_volta: frozenset[str] | None = None
@@ -897,12 +671,10 @@ class AltoFalanteSubsystem:
 
 
     def is_enabled(self, config: DaemonConfig) -> bool:
-        """Sempre. O nó tem de estar no ar antes de o jogo escolher a saída."""
         del config
         return True
 
     def alvos(self, controles: list[Any]) -> list[Any]:
-        """Os controles que ganham nó — os que têm identidade legível."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import nome_do_sink
 
         vistos: list[Any] = []
@@ -916,7 +688,6 @@ class AltoFalanteSubsystem:
         return vistos
 
     def _controles_da_mesa(self) -> list[dict[str, Any]]:
-        """``describe_controllers()`` do backend, ou ``[]`` quando ele não sabe."""
         descrever = getattr(self._backend, "describe_controllers", None)
         if not callable(descrever):
             return []
@@ -930,34 +701,6 @@ class AltoFalanteSubsystem:
         return [item for item in itens if isinstance(item, dict)]
 
     def numero_do_assento(self, uniq: str) -> int | None:
-        """O «Controle N» deste controle — o MESMO que a tela imprime no cartão.
-
-        **A DÍVIDA DAS DUAS IMPLEMENTAÇÕES MORREU EM 12/09/2026**
-        (TRES-CONTAS-PARA-UM-NUMERO-01). Esta função e a
-        ``BtMicSubsystem.numero_do_assento`` eram a MESMA regra escrita duas
-        vezes, e a régua que as amarrava era o que sobrava por não haver um dono
-        só. Agora as duas chamam
-        ``subsystems/base.numero_do_assento_na_mesa`` — e aquela função não
-        conta nada: **a função pergunta o ``player_slot`` ao dono**, o
-        ``identity_registry``, e aplica a regra da casa.
-
-        Os dois rótulos que a função lê — «Alto-falante do Controle N» e «Microfone
-        do Controle N» — continuam obrigados a dizer o MESMO número sobre o
-        MESMO aparelho, lado a lado na mesma lista de som. Agora eles o dizem
-        porque é o mesmo código, não porque duas cópias combinaram.
-
-        E o número passou a ser o da TELA. Antes era a posição entre os
-        conectados, que é a ordem dos HANDLES — no ensaio, às 22h de 09/09,
-        isso batizou de «Microfone do Controle 2» o aparelho cujo cartão dizia
-        P1.
-
-        **CONTINUA NÃO SENDO ``coop.resolve_player_numbers``:** com o co-op
-        desligado ele responde ``1`` para todos, e a lista do sistema ganharia quatro
-        «Alto-falante do Controle 1».
-
-        Sem daemon vivo não há número: ``None`` é *"não sei"*, e o rótulo nasce
-        sem número — nunca com um inventado.
-        """
         return numero_do_assento_na_mesa(
             [i for i in self._controles_da_mesa() if i.get("connected")],
             uniq,
@@ -965,7 +708,6 @@ class AltoFalanteSubsystem:
         )
 
     def uniqs_com_no(self) -> frozenset[str]:
-        """Os ``uniq`` cujo nó está DE PÉ agora — o efeito, não o pedido."""
         gerenciador = self._gerenciador
         if gerenciador is None:
             return frozenset()
@@ -976,7 +718,6 @@ class AltoFalanteSubsystem:
             return frozenset()
 
     def pontes_de_pe(self) -> dict[str, str]:
-        """``{uniq: "som" | "haptica"}`` das pontes do rádio NO AR agora."""
         try:
             pontes = dict(self._pontes)
             modos = dict(self._modo_da_ponte)
@@ -997,12 +738,10 @@ class AltoFalanteSubsystem:
 
 
     def por_que_sem_ponte(self, uniq: str) -> str | None:
-        """O motivo dito da ponte que falta a este controle."""
         return next(
             (m for u, m in self._sem_ponte_porque.items() if _mesmo_controle(u, uniq)), None)
 
     def _fonte_do_controle(self, uniq: str) -> str:
-        """`mix` ou `sfx` para ESTE controle, lido do perfil ativo."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import FONTE_PADRAO
 
         pedida = self._fonte_pedida.get(_uniq_de_perfil(uniq))
@@ -1015,7 +754,6 @@ class AltoFalanteSubsystem:
         return fontes.get(_uniq_de_perfil(uniq)) or FONTE_PADRAO
 
     def escolher_a_fonte(self, uniq: str, fonte: str) -> bool:
-        """`mix` ou `sfx` para ESTE controle, valendo no nó que já está de pé."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             FONTE_MIX,
             FONTE_SFX,
@@ -1029,8 +767,6 @@ class AltoFalanteSubsystem:
         return True
 
     def pedir_a_fonte(self, uniq: str, fonte: str | None) -> bool:
-        """A ``fonte`` que uma extensão pede para ESTE controle vale por cima da viva e da do
-        perfil; ``None`` solta o pedido e volta o que valia, sem tocar na viva."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             FONTE_MIX,
             FONTE_SFX,
@@ -1048,29 +784,12 @@ class AltoFalanteSubsystem:
         return True
 
     def fonte_escolhida(self, uniq: str) -> str:
-        """A fonte que vale para este controle AGORA — a viva, ou a do perfil."""
         return self._fonte_do_controle(uniq)
 
     def so_efeitos(self, uniq: str) -> bool:
-        """A chave «Só efeitos» deste controle: a caixa toca só o efeito do jogo.
-
-        D-0512-OS-CANAIS-NATIVOS-TOCAM-SO-OS-EFEITOS-NO-CONTROLE: ligada de fábrica, como a dica
-        dos canais nativos promete; vale em cada controle, no cabo e no rádio, e o corpo sente o
-        som inteiro. Quem pediu o som do PC no controle («+ PC» ou «apenas no DualSense»,
-        :meth:`_quem_pediu_o_pc_inteiro`) fica sem o separador: a tela promete a música ali.
-        Nunca levanta.
-        """
         return SO_EFEITOS_DE_FABRICA and _uniq_de_perfil(uniq) not in self._pc_inteiro_no_controle
 
     def _quem_pediu_o_pc_inteiro(self, alvos: list[Any]) -> frozenset[str]:
-        """Os controles cuja caixa recebe o som INTEIRO do PC por escolha de quem joga.
-
-        «Canais sonoros apenas no DualSense» faz do nó do controle a saída padrão (no
-        rádio não há placa, e o nó é o sink dele), e a fonte ``mix`` soma o monitor da
-        saída padrão ao nó. Nos dois a tela promete o som do PC no controle; o
-        separador tiraria a música dele. A saída padrão vem do retrato do som, como as
-        placas da volta, sem processo novo; sem resposta, fica o da volta anterior.
-        """
         from hefesto_dualsense4unix.integrations import retrato_do_som
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             FONTE_MIX,
@@ -1098,7 +817,6 @@ class AltoFalanteSubsystem:
         return frozenset(pediram)
 
     def _fontes_do_perfil(self) -> dict[str, str]:
-        """`{uniq: fonte}` do perfil ativo — e `{}` é resposta honesta."""
         from hefesto_dualsense4unix.utils.session import load_last_profile
 
         try:
@@ -1124,7 +842,6 @@ class AltoFalanteSubsystem:
 
 
     def _ponte_do_radio_de(self, uniq: str) -> Any:
-        """O callable que diz se este controle TEM CAMINHO pelo rádio."""
         ponte = self._pontes.get(uniq)
         if ponte is not None:
             return ponte.esta_de_pe
@@ -1144,7 +861,6 @@ class AltoFalanteSubsystem:
         return lambda: True
 
     def _renovar_o_rotulo_da_haptica(self, endpoint: Any) -> None:
-        """O «Háptica do Controle N» segue o número — e NUNCA com jogo aberto."""
         envelheceu = getattr(endpoint, "rotulo_envelheceu", None)
         renovar = getattr(endpoint, "renovar_o_rotulo", None)
         if not callable(envelheceu) or not callable(renovar):
@@ -1166,7 +882,6 @@ class AltoFalanteSubsystem:
             self._endpoints.pop(str(getattr(endpoint, "marca", "") or ""), None)
 
     def _a_haptica_esta_em_uso(self, endpoint: Any) -> bool:
-        """Há jogo usando — ou podendo usar — o endpoint de háptica agora?"""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             sink_esta_tocando,
         )
@@ -1179,21 +894,11 @@ class AltoFalanteSubsystem:
         return self._ha_jogo_aberto()
 
     def _ha_jogo_aberto(self) -> bool:
-        """Há jogo aberto, venha de que lançador vier (``quem_o_jogo_le.ha_jogo_aberto``)."""
         from hefesto_dualsense4unix.integrations.quem_o_jogo_le import ha_jogo_aberto
 
         return ha_jogo_aberto()
 
     def _aparelhos_da_mesa(self, controles: list[Any]) -> dict[str, str]:
-        """``{uniq: marca}`` de cada DualSense da mesa. Um aparelho por controle.
-
-        A-HAPTICA-E-POR-APARELHO-01, 02/10/2026: a marca é a do aparelho
-        (``dualsense_bt_audio.marca_do_aparelho``), e não o número dele. De
-        28/09 a 02/10 aqui morava o ``_lugares_da_mesa``, que sentava cada
-        controle num dos quatro lugares pelo número do dono; o número anda com
-        a mesa, e a háptica do aparelho não anda junto. Quem não dá identidade
-        (sem ``uniq`` de seis hex) fica fora: um endpoint anônimo seria de dois.
-        """
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             marca_do_aparelho,
         )
@@ -1209,17 +914,10 @@ class AltoFalanteSubsystem:
         return postos
 
     def _endpoint_de(self, uniq: str) -> Any:
-        """O endpoint do aparelho deste controle, ou ``None``."""
         marca = self._aparelho_de.get(uniq)
         return None if marca is None else self._endpoints.get(marca)
 
     def _aparelhos_de_pe(self, aparelho_de: Mapping[str, str]) -> dict[str, str]:
-        """``{marca: uniq}`` dos endpoints que ficam de pé nesta volta.
-
-        Um por DualSense da mesa; o do aparelho que SAIU fica enquanto um jogo toca nele (servidor
-        mudo é «toca») ou, com jogo aberto, o gadget da âncora dele segue dele (estacionado, o P1
-        à espera, a troca de transporte): ``docs/research/o-porque-dos-modulos.md``.
-        """
         from hefesto_dualsense4unix.integrations.alto_falante_bt import sink_esta_tocando
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import a_porta_e_dele
 
@@ -1237,17 +935,6 @@ class AltoFalanteSubsystem:
         de_pe_agora: Mapping[str, str],
         de_pe: Mapping[str, Sequence[tuple[str, str]]] | None,
     ) -> list[str]:
-        """As marcas na ordem em que os nós nascem; derruba os que renascem atrás.
-
-        O-SOM-DE-CADA-PAD-NA-ORDEM-DO-HIDRAW-01 (09/10/2026): o nó nasce na
-        ordem do assento (o número do rótulo, :func:`numero_do_assento`), e o
-        que ficou fora da ordem (o controle que saiu e voltou renasce no fim da
-        lista) renasce atrás de quem chegou. Só sem jogo aberto, e só se nenhum
-        deles toca ou alimenta uma ponte: nó que some debaixo do jogo quebra o
-        jogo que o escolheu (decisão de 08/09). «Não sei» não reordena: nem o
-        servidor mudo, nem o assento que pisca (``None``), nem o nó herdado de
-        rótulo ilegível, que nenhuma volta derruba.
-        """
         from hefesto_dualsense4unix.integrations.alto_falante_bt import sink_esta_tocando
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             numero_do_assento,
@@ -1294,22 +981,12 @@ class AltoFalanteSubsystem:
         return na_ordem
 
     def _avisar_quem_o_jogo_nao_conhece(self, marca: str) -> None:
-        """O endpoint que nasce com um jogo tocando: o registro do lançamento não o tem.
-
-        A-HAPTICA-E-POR-APARELHO-01, item 5 — o preço que o usuário aceitou na
-        pergunta [27]: o device KS se grava no lançamento, e o aparelho que
-        chega com o jogo aberto ganha um endpoint que o jogo não conhece até
-        reabrir. Uma linha por aparelho e partida, para o ensaio e o doctor
-        saberem por quê. A partida é a da volta anterior: algum jogo dono de
-        fluxo nos endpoints (:meth:`_donos_dos_fluxos`).
-        """
         if not self._donos_da_volta or marca in self._sem_registro_no_jogo:
             return
         self._sem_registro_no_jogo = self._sem_registro_no_jogo | {marca}
         logger.info("haptica_aparelho_sem_registro_no_jogo", controle=marca)
 
     def _o_cabo(self) -> Any:
-        """O dono dos laços do cabo, criado na primeira vez que se pede."""
         if self._cabo is None:
             from hefesto_dualsense4unix.integrations.haptica_do_cabo import HapticaDoCabo
 
@@ -1327,12 +1004,6 @@ class AltoFalanteSubsystem:
         onda: str | None = None,
         vivo: bool = False,
     ) -> bool:
-        """O rumble de um pad sem háptica vira háptica no endpoint do aparelho de ``uniq``.
-
-        Toca no timbre do estilo e da forma do controle (``onda`` é a do ``FF_PERIODIC``), TAMBÉM
-        com o jogo tocando no endpoint: o PipeWire soma os dois. ``vivo`` é o pad que não converte
-        (zero aqui) mas vibra: a volta o reaplica quando o caminho muda.
-        """
         return self._levar_ao_tocador(
             uniq, fraco, forte, reaplicar=reaplicar, onda=onda, vivo=vivo, do_jogo=True
         )
@@ -1385,7 +1056,6 @@ class AltoFalanteSubsystem:
     def _anotar_o_rumble_vivo(
         self, chave: str, reaplicar: Callable[[], object] | None, *, vivo: bool
     ) -> tuple[str | None, bool, bool, bool]:
-        """Guarda (ou esquece) o rumble em curso deste controle, com o retrato do caminho."""
         retrato = self._retrato_do_rumble(chave)
         with self._trava_do_rumble:
             vivos = {u: v for u, v in self._rumble_vivo.items() if u != chave}
@@ -1395,10 +1065,6 @@ class AltoFalanteSubsystem:
         return retrato
 
     def a_vibracao_vai_pelo_audio_em(self, uniq: str) -> bool:
-        """O motor pelo report não serve a este controle agora: a vibração vai como áudio.
-
-        A háptica toca nele (o bit do motor a calaria) ou o ``0x10`` da ponte do rádio o solta.
-        """
         try:
             return any(_mesmo_controle(u, uniq) for u in self._com_haptica_de_audio) or any(
                 _mesmo_controle(u, uniq) and bool(getattr(p, "esta_de_pe", lambda: False)())
@@ -1410,12 +1076,6 @@ class AltoFalanteSubsystem:
     def tocar_o_toque(
         self, uniq: str, energia: float, lado: str, duracao_ms: int, forma: str = "toque"
     ) -> bool:
-        """Um toque do tiro, na forma pedida, no tocador do aparelho de ``uniq``.
-
-        A-VIBRACAO-FINA-BATE-A-CADA-TIRO-01: o mesmo tocador do rumble, cabo e
-        rádio pelo mesmo caminho, e só onde a háptica fina leva. Uma forma longa
-        (Guarda, Aparo) pelo rádio cede quando não há fatia livre, como o estalo.
-        """
         chave = self._chave_do_rumble(uniq)
         if chave is None or not self._quer_a_haptica_fina(chave):
             return False
@@ -1433,12 +1093,6 @@ class AltoFalanteSubsystem:
         return True
 
     def rota_do_padrao(self, uniq: str) -> str:
-        """Por onde o padrão do gatilho sai agora: uma pergunta só, para os dois lados.
-
-        O áudio soma ao que o jogo toca, também com o jogo no endpoint; sem caminho de áudio, ou
-        com o tocador recusado, vai o motor, onde o jogo manda. A Força 0 cala, e não cai para o
-        motor.
-        """
         if GANHO.pct(uniq) <= 0:
             return padroes_de_vibracao.ROTA_CALADA
         chave = self._chave_do_rumble(uniq)
@@ -1449,11 +1103,6 @@ class AltoFalanteSubsystem:
         return padroes_de_vibracao.ROTA_AUDIO
 
     def levar_os_lados(self, uniq: str, esquerdo: int, direito: int, *, fonte: str = "") -> bool:
-        """O nível de cada motor no tocador do aparelho de ``uniq``, somado ao que já toca.
-
-        Cada ``fonte`` (o padrão do gatilho, o toque de uma extensão) tem o seu par, que vale o
-        prazo dos lados do tocador; em cada lado vale o mais forte: uma fonte não apaga a outra.
-        """
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import VALIDADE_DOS_LADOS_S
 
         chave = self._chave_do_rumble(uniq)
@@ -1476,8 +1125,6 @@ class AltoFalanteSubsystem:
         return True
 
     def o_que_recusa_o_corpo(self, uniq: str) -> DesfechoDoCorpo:
-        """Se o corpo tocaria agora no aparelho de ``uniq``, e o motivo quando não: o mesmo que
-        :meth:`tocar_o_corpo` decide, sem tocar."""
         chave = self._chave_do_rumble(uniq)
         if chave is None:
             return DesfechoDoCorpo(RECUSA_SEM_APARELHO)
@@ -1491,7 +1138,6 @@ class AltoFalanteSubsystem:
         return TOCOU
 
     def _o_tocador_recusou(self, chave: str) -> bool:
-        """O tocador do aparelho deste controle recusou e ainda não tenta de novo."""
         marca = self._aparelho_de.get(chave)
         tocador = self._tocadores.get(marca) if marca is not None else None
         return getattr(tocador, "recusado", False) is True
@@ -1499,11 +1145,6 @@ class AltoFalanteSubsystem:
     def tocar_o_corpo(
         self, uniq: str, amostras: Any, lado: str = "centro", *, fonte: str = ""
     ) -> DesfechoDoCorpo:
-        """Um pedaço da ``fonte`` do corpo no tocador do aparelho de ``uniq``, no ``lado``.
-
-        Contínuo: cede ao rádio sem fatia livre, e só onde a háptica fina leva. Cada fonte soma
-        na própria fila. O desfecho é verdadeiro quando tocou e traz o motivo quando recusou.
-        """
         recusa = self.o_que_recusa_o_corpo(uniq)
         chave = self._chave_do_rumble(uniq)
         if not recusa or chave is None:
@@ -1516,8 +1157,6 @@ class AltoFalanteSubsystem:
         return TOCOU
 
     def refazer_o_no_do_destino(self, destino: str) -> bool:
-        """O nó de som de ``destino`` renasce na próxima volta e a volta acorda; ``False`` quando
-        o destino não é um nó desta casa (a saída é de outro dono)."""
         pedir = getattr(self._gerenciador, "pedir_o_no_novo", None)
         if not destino or not callable(pedir) or pedir(destino) is None:
             return False
@@ -1525,7 +1164,6 @@ class AltoFalanteSubsystem:
         return True
 
     def _carimbar_a_haptica(self) -> None:
-        """O relógio da conexão: quem já tem o laço da háptica de pé no cabo."""
         cabo = self._cabo
         if cabo is None:
             return
@@ -1535,7 +1173,6 @@ class AltoFalanteSubsystem:
                 RELOGIO.marcar(uniq, HAPTICA)
 
     def _o_tocador_de(self, chave: str) -> tuple[Any, str] | None:
-        """O tocador do aparelho deste controle e o nó em que ele toca."""
         marca = self._aparelho_de.get(chave)
         if marca is None:
             return None
@@ -1546,13 +1183,6 @@ class AltoFalanteSubsystem:
         return tocador, str(getattr(endpoint, "nome", "") or "")
 
     def tocar_o_estalo(self, uniq: str, recorte: Any) -> bool:
-        """O estalo do tiro no alto-falante do controle de ``uniq``.
-
-        O-SOM-DO-TIRO-SAI-TAMBEM-NO-CONTROLE-01: no nó de som dele, com o volume
-        que ele já escolheu; no rádio, só com fatia livre (cede quando o
-        governador recusou a vaga ou a ponte está cedendo). O tocador cala
-        quando o jogo toca no nó.
-        """
         from hefesto_dualsense4unix.integrations.alto_falante_bt import nome_do_sink
 
         chave = next((u for u in self.uniqs_com_no() if _mesmo_controle(u, uniq)), None)
@@ -1571,7 +1201,6 @@ class AltoFalanteSubsystem:
         return True
 
     def _o_radio_cede(self, uniq: str) -> bool:
-        """Este controle está no rádio sem fatia livre para mais som?"""
         if any(_mesmo_controle(u, uniq) for u, _tipo in self._esperando_vaga):
             return True
         for dono, vaga in list(self._vaga_da_ponte.items()):
@@ -1595,7 +1224,6 @@ class AltoFalanteSubsystem:
         return tocador
 
     def _conferir_os_estalos(self) -> None:
-        """O tocador do estalo de um nó que saiu sai junto."""
         if not self._estalos:
             return
         from hefesto_dualsense4unix.integrations.alto_falante_bt import nome_do_sink
@@ -1611,14 +1239,6 @@ class AltoFalanteSubsystem:
             tocador.parar()
 
     def testar_a_haptica(self, uniq: str, ligado: bool) -> dict[str, Any]:
-        """O botão «Háptica» da aba Vibração: a forma que este controle escolheu, no tocador DELE.
-
-        A forma é a que o tiro tocaria (``tato_vivo.escolhas_ativas`` e a lista de
-        :mod:`formas_de_haptica`), pelo mesmo ``tocar_o_toque``, a cada rebate da janela até o
-        «Parar». «Do estilo» toca a forma do estilo; o «—» e o controle sem escolha recusam; o Som
-        no corpo toca um trecho fixo de grave. O par de teste só sobra quando a forma não pode tocar
-        (o rádio sem fatia livre para a forma longa, o tocador fora do ar), e a resposta diz.
-        """
         chave = self._chave_do_rumble(uniq)
         if chave is None:
             return {
@@ -1667,7 +1287,6 @@ class AltoFalanteSubsystem:
         return resposta
 
     def _a_forma_do_teste(self, chave: str) -> str | None:
-        """A forma que o tiro tocaria neste controle agora; ``None`` quando ele não toca."""
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
         from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
 
@@ -1675,11 +1294,6 @@ class AltoFalanteSubsystem:
         return formas_de_haptica.forma_que_vale(escolha, tato_vivo.estilo_ativo(self._daemon))
 
     def por_onde_vai_o_rumble(self, uniq: str) -> dict[str, Any]:
-        """Por onde o rumble do pad Xbox deste controle vai agora, e o porquê; nunca levanta.
-
-        ``rota`` é ``haptica_fina`` ou ``motores_do_hid``; ``porque`` diz a condição que faltou,
-        se o jogo não vibra (``sem_rumble_agora``), ou se o caminho está de pé (``leva``) ou caído.
-        """
         try:
             chave = self._chave_do_rumble(uniq)
             marca = self._aparelho_de.get(chave) if chave is not None else None
@@ -1710,7 +1324,6 @@ class AltoFalanteSubsystem:
             return {"rota": None, "porque": "ilegivel"}
 
     def _o_vestido_do_rumble(self, chave: str) -> tuple[str | None, str | None]:
-        """O estilo do perfil ativo e a forma deste controle, que dão o timbre do rumble."""
         from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
 
         try:
@@ -1720,18 +1333,12 @@ class AltoFalanteSubsystem:
             return None, None
 
     def _a_forma_ja_esta_em_laco(self, chave: str, forma: str) -> bool:
-        """O rebate da janela só renova o prazo: a forma de agora já volta no tocador dele."""
         if self._forma_em_laco.get(chave) != forma:
             return False
         alvo = self._o_tocador_de(chave)
         return alvo is not None and bool(getattr(alvo[0], "tocando_em_laco", False))
 
     def _tocar_a_forma_do_teste(self, chave: str, forma: str) -> bool:
-        """A forma em laço no tocador do controle, até o «Parar»; ``False`` se não pôde tocar.
-
-        O ganho da linha «Háptica por áudio» vale na volta seguinte, porque quem o aplica é o
-        caminho do controle; trocar o «Efeito háptico» troca a forma no rebate seguinte.
-        """
         if not self._quer_a_haptica_fina(chave):
             return False
         if forma in formas_de_haptica.FORMAS_LONGAS and self._o_radio_cede(chave):
@@ -1747,7 +1354,6 @@ class AltoFalanteSubsystem:
         return True
 
     def _soltar_o_teste_da_haptica(self, chave: str) -> None:
-        """Cala só o que o teste pôs, devolve o rumble do jogo e tira o teste da lista."""
         alvo = self._o_tocador_de(chave)
         if alvo is not None and self._forma_em_laco.get(chave):
             alvo[0].soltar_o_laco()
@@ -1782,7 +1388,6 @@ class AltoFalanteSubsystem:
             tocador.calar()
 
     def _conferir_o_teste_da_haptica(self) -> None:
-        """O teste que a janela deixou de rebater solta: o tocador não fica preso ligado."""
         if not self._teste_da_haptica:
             return
         from hefesto_dualsense4unix.daemon.subsystems.rumble import TETO_DO_RUMBLE_FIXADO_S
@@ -1794,7 +1399,6 @@ class AltoFalanteSubsystem:
                 self._soltar_o_teste_da_haptica(chave)
 
     def _retrato_do_rumble(self, chave: str) -> tuple[str | None, bool, bool, bool]:
-        """``(marca, quer o rumble pelo áudio, a háptica leva, vai pelo áudio)`` agora."""
         return (
             self._aparelho_de.get(chave),
             self._quer_o_rumble_pelo_audio(chave),
@@ -1810,7 +1414,6 @@ class AltoFalanteSubsystem:
                 })
 
     def _chave_do_rumble(self, uniq: str) -> str | None:
-        """O ``uniq`` na grafia da mesa (a chave de :attr:`_aparelho_de`), pelos dígitos."""
         if uniq in self._aparelho_de:
             return uniq
         for chave in list(self._aparelho_de):
@@ -1819,7 +1422,6 @@ class AltoFalanteSubsystem:
         return None
 
     def _tocador_do_aparelho(self, marca: str) -> Any:
-        """O tocador do aparelho, criado no primeiro rumble que o pede; ``None`` depois do stop."""
         tocador = self._tocadores.get(marca)
         if tocador is not None:
             return tocador
@@ -1837,7 +1439,6 @@ class AltoFalanteSubsystem:
         return tocador
 
     def _parar_o_tocador(self, marca: str) -> None:
-        """O tocador sai ANTES do endpoint do aparelho, como o laço e a ponte."""
         tocador = self._tocadores.get(marca)
         if tocador is None:
             return
@@ -1848,16 +1449,9 @@ class AltoFalanteSubsystem:
         tocador.parar()
 
     def _quer_o_rumble_pelo_audio(self, chave: str) -> bool:
-        """O aparelho tem endpoint e a háptica dele não está em 0: o rumble pode tocar ali.
-
-        Com o jogo tocando no endpoint ou sem ele (A-VIBRACAO-DO-CABO-ACORDA-O-MOTOR-E-DEVOLVE-
-        A-HAPTICA-01): o motor só acorda no report com o bit que cala o PCM, então com o jogo
-        tocando a vibração dele vai como áudio, somada à háptica dele.
-        """
         return self._o_que_falta_ao_audio(chave) is None
 
     def _o_que_falta_ao_audio(self, chave: str) -> str | None:
-        """Por que o áudio não chega a este aparelho. ``None`` = nada falta."""
         marca = self._aparelho_de.get(chave)
         if marca is None:
             return RECUSA_SEM_APARELHO
@@ -1868,21 +1462,14 @@ class AltoFalanteSubsystem:
         return None if GANHO.pct(chave) > 0 else RECUSA_FORCA_ZERO
 
     def _o_que_falta_a_fina(self, chave: str) -> str | None:
-        """Por que o que é NOSSO não toca aqui. ``None`` = nada falta."""
         if self._aparelho_de.get(chave) in self._aparelhos_com_jogo:
             return RECUSA_JOGO_NO_ENDPOINT
         return self._o_que_falta_ao_audio(chave)
 
     def _quer_a_haptica_fina(self, chave: str) -> bool:
-        """O que é NOSSO (o toque, o corpo, o estalo): só onde o jogo não toca a háptica dele.
-
-        O rumble não passa por aqui: a vibração do jogo soma na háptica do jogo
-        (:meth:`_quer_o_rumble_pelo_audio`).
-        """
         return self._o_que_falta_a_fina(chave) is None
 
     def _recebe_o_rumble(self, uniq: str) -> bool:
-        """O tocador do aparelho deste controle está de pé tocando o rumble DELE."""
         if not self._tocadores:
             return False
         chave = self._chave_do_rumble(uniq)
@@ -1893,11 +1480,9 @@ class AltoFalanteSubsystem:
         return bool(tocador is not None and tocador.vivo and tocador.dono == chave)
 
     def _a_haptica_leva(self, chave: str) -> bool:
-        """O caminho do tocador ao controle está de pé AGORA, e é o deste controle."""
         return self._recebe_o_rumble(chave) and self._o_caminho_do_audio_esta_de_pe(chave)
 
     def _o_caminho_do_audio_esta_de_pe(self, chave: str) -> bool:
-        """Do endpoint ao controle há caminho: o laço do cabo ou a ponte do rádio."""
         marca = self._aparelho_de.get(chave)
         cabo = self._cabo
         if cabo is not None and marca is not None:
@@ -1919,7 +1504,6 @@ class AltoFalanteSubsystem:
             return False
 
     def _ver_quem_toca_nos_endpoints(self) -> None:
-        """Quem toca nos endpoints além dos nossos tocadores — só com tocador na mesa."""
         if not self._tocadores:
             self._clientes_do_rumble = frozenset()
             return
@@ -1945,14 +1529,12 @@ class AltoFalanteSubsystem:
         )
 
     def _conferir_os_tocadores(self, aparelho_de: Mapping[str, str]) -> None:
-        """O tocador cujo dono saiu da mesa cala: não há controle a quem levá-lo."""
         for marca, tocador in list(self._tocadores.items()):
             dono = tocador.dono
             if dono and any(tocador.nivel) and aparelho_de.get(dono) != marca:
                 tocador.calar()
 
     def _conferir_o_rumble(self) -> None:
-        """Quem tem rumble vivo e viu o caminho abrir, fechar ou trocar reaplica."""
         from hefesto_dualsense4unix.daemon.battery_journal import mascarar_endereco
 
         for chave, (reaplicar, antes) in dict(self._rumble_vivo).items():
@@ -1971,7 +1553,6 @@ class AltoFalanteSubsystem:
                 logger.debug("haptica_fina_reaplicar_falhou", err=str(exc))
 
     def _o_jogo_manda_nos_motores(self) -> bool:
-        """No Modo Nativo o dono dos motores é o jogo, no cabo E no rádio."""
         from hefesto_dualsense4unix.daemon.subsystems import rumble
 
         return rumble.modo_nativo_manda_nos_motores(getattr(self, "_daemon", None))
@@ -1981,24 +1562,6 @@ class AltoFalanteSubsystem:
         controles: list[Any],
         motores: list[str] | None,
     ) -> None:
-        """Um laço por DualSense no cabo, do endpoint do aparelho à placa dele.
-
-        A-HAPTICA-CHEGA-A-QUEM-ENTRA-DEPOIS-01, itens 3 e 4, pelo aparelho desde
-        a A-HAPTICA-E-POR-APARELHO-01 (02/10/2026). O laço leva ao controle o
-        que o jogo toca no endpoint DELE, nos quatro canais, pelo ganho; sem
-        portão de quem mexe (A-HAPTICA-E-DO-JOGO-SEM-PORTAO-DE-QUEM-MEXE-01):
-        o jogo individualizado toca em cada endpoint o que é de cada um, e o
-        que toca em todos chega a todos. A placa é a do dono
-        (``alto_falante_bt.sink_do_controle``), e só vale se for uma placa de
-        quatro canais que não é nossa (``motores``, a leitura da volta): sem
-        a placa nossa o controle segue pela placa, sem laço, e o registro lhe dá o bloco
-        pelo ``BUSNUM-DEVNUM`` (``audio_ks_dualsense.controles_do_registro``).
-
-        ``motores`` ``None`` é o servidor que não respondeu: o laço de quem
-        segue no cabo FICA como está — ele é um processo do
-        PipeWire, e não depende do ``pipewire-pulse`` que travou. Só cai o de
-        quem saiu do cabo, que o ``/sys`` diz sem perguntar ao servidor.
-        """
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             e_radio,
             sink_do_controle,
@@ -2051,12 +1614,6 @@ class AltoFalanteSubsystem:
         self._casar_os_ouvidos_das_placas(self._so_com_quem_le(ouvir))
 
     def _dizer_o_ganho_do_radio(self, vivos: Mapping[str, str]) -> None:
-        """A borda do ganho da háptica de cada controle no rádio, com o ``uniq``.
-
-        OS-QUATRO-EM-HARMONIA-01, item 6: no rádio o ganho vai na amostra da
-        ponte (``ConversorDeHaptica``), e só esta linha diz quanto cada controle
-        leva no fio. Uma linha por mudança, nunca por volta.
-        """
         dito = dict(self._ganho_do_radio_dito)
         for uniq in vivos:
             pct = GANHO.pct_que_vale(uniq)
@@ -2069,14 +1626,12 @@ class AltoFalanteSubsystem:
 
     @staticmethod
     def _ganhos_das_rotas(rotas: Mapping[str, Any]) -> dict[str, float]:
-        """O ganho da háptica de cada laço, pelo controle dono da rota, e de nenhum outro."""
         return {
             marca: GANHO.fator(str(getattr(rota, "dono", "") or "") or None)
             for marca, rota in rotas.items()
         }
 
     def _casar_os_ouvidos_das_placas(self, ouvir: Mapping[str, str]) -> None:
-        """Um ouvido por controle no cabo, na placa dele; quem saiu ou trocou de placa desce."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import OuvidoDaPlaca
         from hefesto_dualsense4unix.integrations.envelope_da_haptica import ouvido_da_placa
 
@@ -2100,11 +1655,6 @@ class AltoFalanteSubsystem:
                 ouvido.descer()
 
     def _casar_os_ouvidos_do_radio(self, escutar: Mapping[str, tuple[str, int, str]]) -> None:
-        """Um ouvido por nó aberto de quem, no Nativo, espera o som do jogo; o resto desce.
-
-        ``escutar`` é ``{nó: (uniq, canais, papel)}`` desta volta. Quem ganhou a
-        ponte, fechou o fluxo, saiu da mesa ou saiu do Nativo não está nele.
-        """
         from hefesto_dualsense4unix.integrations.alto_falante_bt import OuvidoDoNo
 
         vivos = dict(self._ouvidos_do_radio)
@@ -2137,12 +1687,6 @@ class AltoFalanteSubsystem:
                 ouvido.descer()
 
     def _guardar_se_no_ar(self, guardar: Callable[[], object]) -> bool:
-        """Guarda o que a volta subiu, se o stop não passou. False = quem chama desce.
-
-        O ``stop`` põe o ``_parar`` sob a mesma ``_porta``, e só depois tira a
-        cópia do que desce: o que a volta guarda antes dele, ele vê; o que a volta
-        subiu depois, não entra nos dicionários.
-        """
         with self._porta:
             if self._parar.is_set():
                 return False
@@ -2150,7 +1694,6 @@ class AltoFalanteSubsystem:
             return True
 
     def haptica_no_ar(self, uniq: str) -> bool:
-        """Há háptica chegando a ESTE controle agora? Nunca levanta; marca quem olha."""
         agora = time.monotonic()
         olhado, self._olhado_em = self._olhado_em, agora
         if olhado is None or agora - olhado >= OLHAR_S:
@@ -2173,13 +1716,6 @@ class AltoFalanteSubsystem:
         return False
 
     def _dizer_sem_porta_propria(self, marca: str, uniq: str) -> None:
-        """O aparelho sem a porta USB própria fica sem o nó da Sony, e o log diz por quê.
-
-        Sem o gadget do pad (TODO-PAD-TEM-PORTA-PROPRIA-01), nenhum endpoint com o nome da
-        Sony nasce; fora do Modo Nativo nasce o nó sem porta, só do Hefesto
-        (TODAS-AS-FEATURES-VALEM-EM-TODO-MODO-LIGADO-01). A linha sai na mudança do motivo
-        (:func:`pad_usb.porque_sem_porta`), porque a volta roda a cada evento do som.
-        """
         from hefesto_dualsense4unix.integrations.pad_usb import porque_sem_porta
 
         motivo = porque_sem_porta(uniq)
@@ -2189,7 +1725,6 @@ class AltoFalanteSubsystem:
         logger.info("haptica_sem_porta_propria", uniq=uniq, motivo=motivo)
 
     def _donos_dos_fluxos(self) -> frozenset[str] | None:
-        """Os clientes do servidor de som que tocam nos endpoints de háptica. ``None`` = não sei."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import donos_dos_fluxos
 
         nomes = [str(getattr(ep, "nome", "") or "") for ep in self._endpoints.values()]
@@ -2207,14 +1742,6 @@ class AltoFalanteSubsystem:
         return donos
 
     def _casar_as_pontes(self, controles: list[Any]) -> None:
-        """Os endpoints dos aparelhos, a ponte de cada controle no rádio e o laço do cabo.
-
-        Roda na thread de reconciliação, junto com os nós — as duas coisas
-        respondem à mesma lista, e separá-las abriria a janela em que o nó
-        existe e a ponte não (ou o contrário). ``controles`` são os DualSense
-        da mesa nos DOIS transportes: cada um tem o endpoint dele
-        (A-HAPTICA-E-POR-APARELHO-01, 02/10/2026).
-        """
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             CANAIS_DA_HAPTICA,
             CANAIS_DO_ENCODER,
@@ -2560,12 +2087,6 @@ class AltoFalanteSubsystem:
         self._conferir_o_rumble()
 
     def _dizer_a_haptica_aos_controles(self, controles: list[Any]) -> None:
-        """Quem tem a háptica por áudio tocando AGORA, dito ao controlador (só a borda).
-
-        Tocando = o endpoint com fluxo E o caminho de pé (a ponte do rádio levando a háptica,
-        o laço aberto no cabo). O conjunto se guarda mesmo sem controlador que ouça a borda:
-        :meth:`a_vibracao_vai_pelo_audio_em` o lê. Servidor de som mudo deixa tudo como estava.
-        """
         definir = getattr(self._backend, "set_haptica_de_audio_for", None)
         from hefesto_dualsense4unix.integrations.alto_falante_bt import sinks_que_tocam
 
@@ -2604,7 +2125,6 @@ class AltoFalanteSubsystem:
     def _a_haptica_chega_ao_controle(
         self, uniq: str, chave: str, marca: str, nome: str
     ) -> bool:
-        """O caminho do endpoint ``nome`` ao controle está de pé: o laço ou a ponte."""
         cabo = self._cabo
         if cabo is not None:
             rota = cabo.aparelhos().get(marca)
@@ -2623,7 +2143,6 @@ class AltoFalanteSubsystem:
             return False
 
     def _esquecer_a_espera(self, uniq: str) -> None:
-        """Quem usa respondeu «Ligar aqui»: quem esperava vaga deixa de esperar."""
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         alvo = norm_mac(uniq) or uniq.lower()
@@ -2633,7 +2152,6 @@ class AltoFalanteSubsystem:
         self._acordar_a_volta()
 
     def _ouvir_os_assinantes_da_haptica(self) -> None:
-        """O primeiro assinante de ``jogo.haptica`` e o último que sai acordam a volta."""
         from hefesto_dualsense4unix.core.events import EventTopic
 
         registrar = getattr(getattr(self._daemon, "bus", None), "ao_mudar_os_assinantes", None)
@@ -2643,7 +2161,6 @@ class AltoFalanteSubsystem:
             )
 
     def _alguem_le_a_haptica(self) -> bool:
-        """Assinante de ``jogo.haptica``, ou tela que perguntou há menos de :data:`OLHAR_S`."""
         from hefesto_dualsense4unix.core.events import EventTopic, tem_assinante
 
         olhado = self._olhado_em
@@ -2652,25 +2169,21 @@ class AltoFalanteSubsystem:
         return tem_assinante(getattr(self._daemon, "bus", None), EventTopic.JOGO_HAPTICA)
 
     def _so_com_quem_le(self, ouvir: dict[str, str]) -> dict[str, str]:
-        """Os ouvidos, só se há leitor: o fluxo do jogo não os sobe nem desce."""
         return dict(ouvir) if ouvir and self._alguem_le_a_haptica() else {}
 
     def _o_sinal_mudou(self, no: str = "") -> None:
-        """A troca de sinal acorda a volta, menos a da placa no cabo, que a volta não lê."""
         placas = {str(getattr(o, "placa", "") or "") for o in self._ouvidos_das_placas.values()}
         if no and no in placas:
             return
         self._acordar_a_volta("sinal")
 
     def _acordar_a_volta(self, _por_quem: str = "") -> None:
-        """Pede a volta AGORA, sem esperar o relógio. Nunca levanta."""
         self._volta_pedida = True
         acordar = getattr(self, "_acordar", None)
         if acordar is not None:
             acordar.set()
 
     def _o_no_tem_sinal(self, nome: str) -> bool | None:
-        """O nó tem sinal agora? ``None`` = ninguém o escuta. Nunca levanta."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import OUVIDO
 
         try:
@@ -2680,7 +2193,6 @@ class AltoFalanteSubsystem:
             return None
 
     def _a_frente_toca(self, endpoint: str) -> bool:
-        """A frente (canais 1-2) deste endpoint tem sinal agora? Vazio = sem endpoint."""
         if not endpoint:
             return False
         from hefesto_dualsense4unix.integrations.alto_falante_bt import no_da_frente
@@ -2688,12 +2200,10 @@ class AltoFalanteSubsystem:
         return self._o_no_tem_sinal(no_da_frente(endpoint)) is True
 
     def _a_ponte_leva_a_haptica(self, uniq: str) -> bool:
-        """O bloco da háptica vai ao fio na ponte de ``uniq``? Lido a cada quadro."""
         return self._leva_da_ponte.get(uniq) is True
 
     @staticmethod
     def _motivo_da_ponte_ociosa(uniq: str, endpoint: Any, endpoint_aberto: bool) -> str:
-        """Por que a ponte do rádio deste controle não tem o que levar, em uma frase."""
         if endpoint is None:
             return "o controle ainda não tem endpoint de vibração"
         if not endpoint_aberto:
@@ -2703,13 +2213,6 @@ class AltoFalanteSubsystem:
         return "o som e a vibração deste controle estão sem sinal"
 
     def _dizer_por_que_sem_ponte(self, uniq: str, motivo: str | None) -> None:
-        """OS-QUATRO-EM-HARMONIA-01, item 3: a borda do «sem ponte», com o controle.
-
-        Medido em 14/10/2026 (10h42 a 10h45): o Cosmic Red pelo rádio ficou a
-        rodada inteira sem ponte, e o log não dizia uma palavra; o laço caía no
-        ``continue`` calado. Cada mudança de motivo vai ao log uma vez, e a ponte
-        que sobe limpa o motivo (``None``).
-        """
         antes = self._sem_ponte_porque.get(uniq)
         if motivo == antes:
             return
@@ -2721,7 +2224,6 @@ class AltoFalanteSubsystem:
             logger.info("som_radio_sem_ponte", uniq=uniq, motivo=motivo)
 
     def _descer_ponte_ociosa(self, uniq: str) -> None:
-        """A ponte de quem não tem o que tocar desce. Idempotente."""
         ponte = self._pontes.pop(uniq, None)
         self._modo_da_ponte.pop(uniq, None)
         if ponte is not None:
@@ -2729,7 +2231,6 @@ class AltoFalanteSubsystem:
             logger.info("som_ponte_ociosa_descida", uniq=uniq)
 
     def _abrir_hidraw(self, caminho: str) -> int | None:
-        """O fd de escrita daquele nó, pelo BROKER — nunca por `os.open` cru."""
         from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
             abrir_hidraw,
         )
@@ -2741,7 +2242,6 @@ class AltoFalanteSubsystem:
             return None
 
     async def start(self, ctx: DaemonContext) -> None:
-        """Sobe a thread de reconciliação. Idempotente."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             registrar_dizedor_da_fonte,
         )
@@ -2789,12 +2289,6 @@ class AltoFalanteSubsystem:
         logger.info("som_subsystem_iniciado")
 
     async def stop(self) -> None:
-        """Fecha a porta, derruba as pontes, e SÓ ENTÃO os nós. Idempotente.
-
-        A porta fecha ANTES do ``join``: a volta que passar do prazo não guarda
-        mais nada, e o gerenciador não ergue nó (O-NO-E-A-PONTE-DO-SOM-NAO-
-        NASCEM-DEPOIS-DO-STOP-01). O prazo do ``join`` deixa de decidir se algo vaza.
-        """
         with self._porta:
             self._parar.set()
         desfazer, self._desfazer_o_aviso = self._desfazer_o_aviso, None
@@ -2872,7 +2366,6 @@ class AltoFalanteSubsystem:
 
 
     def _instalar_o_numerador(self) -> None:
-        """Instala o numerador de assento **só se ninguém o estiver atendendo**."""
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             registrar_numerador_de_assento,
         )
@@ -2885,7 +2378,6 @@ class AltoFalanteSubsystem:
         self._numerador_anterior = anterior
 
     def _desinstalar_o_numerador(self) -> None:
-        """Devolve o numerador anterior — e só se tiver sido ELE a instalar."""
         if self._numerador_anterior is Ellipsis:
             return
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
@@ -2922,7 +2414,6 @@ class AltoFalanteSubsystem:
             bump(contador)
 
     def _assinatura_da_volta(self, gerenciador: Any) -> tuple[Any, ...] | None:
-        """O que a volta leu e o que deixou de pé; ``None`` (nunca igual) sem o retrato vivo."""
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
         if not RETRATO.vivo:
@@ -2946,7 +2437,6 @@ class AltoFalanteSubsystem:
         )
 
     def _o_que_segue_de_pe(self, gerenciador: Any) -> frozenset[str]:
-        """As pontes, os ouvidos e as caixas que a volta deixou de pé e seguem vivos."""
         grupos: dict[str, Mapping[str, Any]] = {
             "ponte": dict(self._pontes),
             "placa": self._ouvidos_das_placas,
@@ -2961,7 +2451,6 @@ class AltoFalanteSubsystem:
         )
 
     def _proximo_prazo(self, gerenciador: Any) -> float | None:
-        """O instante mais perto que alguém da volta declarou (recusa, recuo, confirmação)."""
         from hefesto_dualsense4unix.daemon.subsystems.rumble import TETO_DO_RUMBLE_FIXADO_S
         from hefesto_dualsense4unix.integrations import dualsense_bt_audio
 
@@ -2990,7 +2479,6 @@ class AltoFalanteSubsystem:
         return min(futuros) if futuros else None
 
     def _ouvir_o_retrato(self) -> None:
-        """O ouvinte: o retrato do som mudou nas saídas ou nos fluxos, e o laço acorda."""
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
         marca = RETRATO.marca(_O_QUE_A_VOLTA_OUVE)
@@ -3001,7 +2489,6 @@ class AltoFalanteSubsystem:
                 self._acordar.set()
 
     def _esperar_a_mesa_do_som(self, gerenciador: Any) -> bool:
-        """Espera o evento que muda o som ou o menor prazo declarado. True = parar."""
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
         self._pela_rede = False
@@ -3030,7 +2517,6 @@ class AltoFalanteSubsystem:
                 return False
 
     def _o_que_a_mesa_do_som_diz(self) -> frozenset[str] | None:
-        """Quais nós dos controles do rádio têm fluxo agora. ``None`` = não sei."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             nome_do_sink,
             sinks_que_tocam,
@@ -3050,7 +2536,6 @@ class AltoFalanteSubsystem:
 
     @staticmethod
     def _as_placas_de_agora() -> frozenset[str] | None:
-        """As placas de saída de DualSense que o retrato vê. ``None`` = não sei."""
         from hefesto_dualsense4unix.integrations import retrato_do_som
         from hefesto_dualsense4unix.integrations.fontes_de_captura import sinks_dualsense
 
@@ -3058,11 +2543,6 @@ class AltoFalanteSubsystem:
         return frozenset(sinks_dualsense(saida)) if isinstance(saida, str) else None
 
     def _as_placas_mudaram(self) -> bool:
-        """A placa de um controle nasceu ou sumiu desde que a volta começou?
-
-        A placa nasce depois do `controller_connected`, no tempo do servidor de som: sem este aviso
-        o nó do controle só subia na volta seguinte do relógio.
-        """
         agora = self._as_placas_de_agora()
         if agora is None or agora == self._placas_vistas:
             return False
@@ -3070,7 +2550,6 @@ class AltoFalanteSubsystem:
         return True
 
     def _a_mesa_do_som_mudou(self) -> bool:
-        """Algum nó dos controles do rádio abriu ou fechou fluxo desde que a volta começou?"""
         agora = self._o_que_a_mesa_do_som_diz()
         if agora is None:
             return False
@@ -3084,7 +2563,6 @@ class AltoFalanteSubsystem:
         return True
 
     def _passos_da_volta(self) -> Any:
-        """O isolador de passo do laço do daemon, sobre o store dele: um dono só."""
         if self._passos is None:
             from hefesto_dualsense4unix.daemon.lifecycle import _PassosDoLaco
             from hefesto_dualsense4unix.daemon.state_store import StateStore
@@ -3118,14 +2596,6 @@ class AltoFalanteSubsystem:
         return RotaDeSaida()
 
     def _cuidar_da_saida_padrao(self, gerenciador: Any, alvos: list[Any]) -> None:
-        """O som do PC não fica num nó sem destino, e volta ao nó quando o controle volta.
-
-        O nó de um controle que saiu, ou o do rádio que toca sem ponte (visto assim em duas voltas
-        seguidas), não leva som a lugar nenhum: se a saída padrão é ele, devolve-a à saída de
-        antes. O nó do rádio em silêncio não perde nada: a ponte só sobe quando ele toca. A saída
-        que se devolveu, se ninguém a mudou, volta ao nó quando o controle volta à lista, ou
-        quando a ponte dele sobe.
-        """
         from hefesto_dualsense4unix.integrations.alto_falante_bt import nome_do_sink
 
         na_lista = {str(getattr(c, "uniq", "") or "") for c in alvos}
@@ -3157,10 +2627,6 @@ class AltoFalanteSubsystem:
                 logger.info("som_saida_reposta_no_controle")
 
     def _reconciliar(self, gerenciador: Any) -> None:
-        """Uma varredura: quem está na lista ganha nó e rota, quem saiu perde só a rota.
-
-        Cada passo tem o seu isolamento: o que falha não cala os seguintes, e vai ao diário.
-        """
         passos = self._passos_da_volta()
         alvos = None
         with passos.isolado("som.alvos"):

@@ -1,5 +1,3 @@
-"""O «Conectar» segue a caixa aberta — O-CONECTAR-SEGUE-A-CAIXA-QUE-O-USUARIO-ABRIU-01."""
-
 from __future__ import annotations
 
 import threading
@@ -16,8 +14,8 @@ from hefesto_dualsense4unix.integrations import diario_do_radio
 from hefesto_dualsense4unix.integrations import gesto_de_pareamento as gp
 from tests.unit import radio_de_mentira as rm
 from tests.unit.radio_de_mentira import AZUL, QUARTO, ROXO, SALA, VARANDA, VERDE, VERMELHO
-from tests.unit.test_a_caixa_fica_onde_foi_aberta import CHIP, _cartao
-from tests.unit.test_o_conectar_pareia_no_adaptador_escolhido import (
+from tests.unit.apoio_a_caixa_fica_onde_foi_aberta import CHIP, _cartao
+from tests.unit.apoio_o_conectar_pareia_no_adaptador_escolhido import (
     Ensaio,
     BuscaDePe,
     PonteQueVaiAoDaemon,
@@ -46,8 +44,6 @@ def a08(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 class Mesa:
-    """A central real, o dono real e o tratador real do daemon sobre o rádio de mentira."""
-
     def __init__(self, mundo: rm.RadioDeMentira, **extra: Any) -> None:
         self.mundo, self.relogio = mundo, rm.Relogio()
         self.dono = bd.DonoVivo(mundo)
@@ -60,7 +56,6 @@ class Mesa:
         self.ponte = PonteQueVaiAoDaemon(self.central)
 
     def chip(self, destino: str) -> dict[str, Any]:
-        """O chip do «Procurando»: o ``radio.mover`` SEM aparelho, como a tela manda."""
         resposta = self.ponte.resultado("radio.mover", destino=destino)
         assert isinstance(resposta, dict)
         return resposta
@@ -71,7 +66,6 @@ class Mesa:
         return movimento
 
     def esperar(self, teto: float = 15.0) -> tuple[cr.Movimento, ...]:
-        """O fio da central acaba (a janela, o ``Pair`` e a conferência)."""
         fim = time.monotonic() + teto
         while time.monotonic() < fim:
             movimentos = self.central.movimentos()
@@ -81,13 +75,11 @@ class Mesa:
         raise AssertionError(f"a central não terminou: {self.central.movimentos()}")
 
     def de(self, aparelho: str) -> cr.Movimento:
-        """O movimento deste aparelho — que tem de existir."""
         movimento = self.central.movimento_de(aparelho)
         assert movimento is not None, self.central.movimentos()
         return movimento
 
     def objeto(self, adaptador: str, aparelho: str) -> dict[str, Any]:
-        """O objeto do aparelho naquele adaptador — que tem de existir."""
         objeto = self.mundo.objeto(adaptador, aparelho)
         assert objeto is not None, (adaptador, aparelho)
         return objeto
@@ -99,7 +91,6 @@ class Mesa:
 
 @pytest.fixture()
 def fechar() -> Iterator[list[Any]]:
-    """O que a régua abriu fecha no fim, mesmo quando reprova no meio."""
     abertos: list[Any] = []
     yield abertos
     for coisa in reversed(abertos):
@@ -113,7 +104,6 @@ def _a_janela_de_cada_um_fechou(mundo: rm.RadioDeMentira) -> None:
 
 
 def _o_conectar_no_gesto(mesa: Mesa, busca: BuscaDePe, onde: str) -> cr.Movimento:
-    """O «Conectar» em ``onde``, com a janela aberta esperando o gesto."""
     assert mesa.central.comecar_a_conectar(onde).estado == cr.ESPERANDO
     assert busca.dentro.wait(5.0), "a central não abriu a janela"
     movimento = mesa.no_gesto()
@@ -122,7 +112,6 @@ def _o_conectar_no_gesto(mesa: Mesa, busca: BuscaDePe, onde: str) -> cr.Moviment
 
 
 def _o_mover_no_gesto(mesa: Mesa, busca: BuscaDePe, destino: str) -> cr.Movimento:
-    """O «Mover» do vermelho, da sala para ``destino``, com a janela esperando o gesto."""
     assert mesa.central.comecar_a_mover(VERMELHO, destino).estado == cr.ESPERANDO
     assert busca.dentro.wait(5.0), "a central não abriu a janela"
     movimento = mesa.no_gesto()
@@ -135,7 +124,6 @@ def _o_mover_no_gesto(mesa: Mesa, busca: BuscaDePe, destino: str) -> cr.Moviment
 def test_o_chip_leva_a_busca_do_conectar_para_o_adaptador_dele(
     diario: Path, fechar: list[Any], onde_busca: str, chip: str,
 ) -> None:
-    """A régua (1) da sprint: com a central no gesto num adaptador, o chip de"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     busca = BuscaDePe(mesa.relogio)
@@ -158,7 +146,6 @@ def test_o_chip_leva_a_busca_do_conectar_para_o_adaptador_dele(
 
 
 def test_a_janela_e_o_prazo_recomecam_no_destino_novo(diario: Path, fechar: list[Any]) -> None:
-    """O clique no chip vem aos 50 s de uma janela de 30 e de um prazo de 60. No"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     busca = BuscaDePe(mesa.relogio)
@@ -190,7 +177,6 @@ def test_a_janela_e_o_prazo_recomecam_no_destino_novo(diario: Path, fechar: list
 def test_o_ultimo_clique_do_usuario_vence(
     diario: Path, fechar: list[Any], onde_busca: str, chip: str,
 ) -> None:
-    """Dois chips antes de a busca andar: vale o último. Voltar ao adaptador da"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     busca = BuscaDePe(mesa.relogio)
@@ -212,7 +198,6 @@ def test_o_ultimo_clique_do_usuario_vence(
 def test_o_chip_no_ultimo_instante_da_janela_ainda_leva_a_busca(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """O chip é clicado quando a janela do «Conectar» acaba: o pedido chegou"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     busca = BuscaDePe(mesa.relogio)
@@ -231,7 +216,6 @@ def test_o_chip_no_ultimo_instante_da_janela_ainda_leva_a_busca(
 def test_o_controle_que_aparece_junto_com_o_chip_pareia_no_adaptador_do_chip(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """O verde aparece na janela da sala no mesmo instante do clique no"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     busca = BuscaDePe(mesa.relogio)
@@ -249,8 +233,6 @@ def test_o_controle_que_aparece_junto_com_o_chip_pareia_no_adaptador_do_chip(
 
 
 class JanelaDePe:
-    """Uma janela que ainda está aberta — o que a espera do gesto deixa para trás"""
-
     @property
     def aberta(self) -> bool:
         return True
@@ -271,7 +253,6 @@ class JanelaDePe:
 def test_a_janela_que_um_pedido_desfeito_interrompeu_recomeca(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """A espera do gesto sai porque o usuário pediu outro destino, e o pedido a desfaz no"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     no_gesto = mesa.central._guardar(cr.Movimento(
@@ -304,7 +285,6 @@ def test_voltar_ao_chip_da_busca_desfaz_o_pedido(diario: Path, fechar: list[Any]
 def test_o_pedido_que_a_busca_nao_atendeu_nao_vale_para_a_proxima(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """O chip do quarto é clicado, e no mesmo instante o roxo volta sozinho pelo"""
     mundo = mundo_da_madrugada()
     mundo.pareado(VARANDA, ROXO, conectado=False)
     mesa = Mesa(mundo)
@@ -330,7 +310,6 @@ def test_o_pedido_que_a_busca_nao_atendeu_nao_vale_para_a_proxima(
 def test_a_tela_mostra_a_busca_no_adaptador_do_chip(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, onde_busca: str, chip: str,
 ) -> None:
-    """O que se vê, pela tela de verdade (o pacote da 08, o gesto do chip, o"""
     mundo = mundo_da_madrugada()
     relogio = rm.Relogio()
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio)
@@ -367,7 +346,6 @@ def test_a_tela_mostra_a_busca_no_adaptador_do_chip(
 def test_o_chip_leva_o_mover_do_mesmo_controle(
     diario: Path, fechar: list[Any], destino: str, chip: str,
 ) -> None:
-    """A régua (3) da sprint: um «Mover» de ``aa:bb:cc:00:00:01`` espera no"""
     mundo = mundo_da_madrugada()
     mundo.escrever(rm.no_de(SALA, VERMELHO), bd.APARELHO, "Alias", "s", "Lia", espera=1.0)
     mesa = Mesa(mundo)
@@ -399,7 +377,6 @@ def test_o_chip_leva_o_mover_do_mesmo_controle(
 def test_o_mesmo_controle_pedido_de_novo_tambem_segue_a_caixa(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """Todo chamador que pede o MESMO movimento para outro lugar: o ``radio.mover``"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     busca = BuscaDePe(mesa.relogio)
@@ -415,7 +392,6 @@ def test_o_mesmo_controle_pedido_de_novo_tambem_segue_a_caixa(
 
 
 def test_o_destino_novo_nao_vira_origem(diario: Path, fechar: list[Any]) -> None:
-    """O chip leva o «Mover» de volta à sala, a casa de antes. A sala deixa de"""
     mundo = mundo_da_madrugada()
     mesa = Mesa(mundo)
     fechar.append(mesa.fechar)
@@ -447,7 +423,6 @@ def test_o_destino_novo_nao_vira_origem(diario: Path, fechar: list[Any]) -> None
 def test_outro_aparelho_e_adaptador_fora_da_maquina_seguem_recusados(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """O chip só leva o movimento que espera. Outro controle, um aparelho"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     busca = BuscaDePe(mesa.relogio)
@@ -475,7 +450,6 @@ def test_outro_aparelho_e_adaptador_fora_da_maquina_seguem_recusados(
 
 @pytest.mark.parametrize("passo", [cr.PASSO_PAREANDO, cr.PASSO_CONFERINDO])
 def test_depois_do_gesto_o_destino_nao_muda(diario: Path, fechar: list[Any], passo: str) -> None:
-    """Achado o controle, o ``Pair`` e a conferência são do adaptador em que ele"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     em_voo = mesa.central._guardar(cr.Movimento(
@@ -486,7 +460,6 @@ def test_depois_do_gesto_o_destino_nao_muda(diario: Path, fechar: list[Any], pas
 
 
 def _o_verde_pareou_e_nao_conectou(mesa: Mesa, destino: str) -> cr.Movimento:
-    """O ``Pair`` do verde dá e ele não conecta (o branco do diário)."""
     mesa.mundo.pair_mente = True
     rm.o_usuario_pareia(mesa.relogio, mesa.mundo, mesa.central, VERDE)
     feito = mesa.central.conectar(destino)
@@ -497,7 +470,6 @@ def _o_verde_pareou_e_nao_conectou(mesa: Mesa, destino: str) -> cr.Movimento:
 
 
 def _sem_a_trava(trabalho: Any) -> None:
-    """O ``trabalho`` num fio, com OUTRO motor segurando a trava do rádio."""
     with diario_do_radio.trava_do_radio("vigia"):
         fio = threading.Thread(target=trabalho, name="hefesto-central-vigia")
         fio.start()
@@ -509,7 +481,6 @@ def _sem_a_trava(trabalho: Any) -> None:
 def test_o_nao_chegou_sem_a_trava_deve_a_meia_chave_e_o_usuario_sai_na_faxina(
     diario: Path, fechar: list[Any], destino: str,
 ) -> None:
-    """O prazo vence com outro motor segurando a trava: o «não chegou» sai (a"""
     mesa = Mesa(mundo_da_madrugada(), prazo_da_trava_s=0.2)
     fechar.append(mesa.fechar)
     feito = _o_verde_pareou_e_nao_conectou(mesa, destino)
@@ -530,8 +501,6 @@ def test_o_nao_chegou_sem_a_trava_deve_a_meia_chave_e_o_usuario_sai_na_faxina(
 
 
 class NomesEmMemoria:
-    """O ``GuardaDosNomes`` sem disco: a faxina também cuida dos nomes, e esta"""
-
     def ler(self) -> dict[str, str]:
         return {}
 
@@ -542,7 +511,6 @@ class NomesEmMemoria:
 def test_o_fio_da_faxina_paga_a_meia_chave_devida_sozinho(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """No daemon ninguém chama a volta à mão: o fio da faxina tira a meia chave"""
     mesa = Mesa(mundo_da_madrugada(), prazo_da_trava_s=0.2, nomes=NomesEmMemoria())
     fechar.append(mesa.fechar)
     feito = _o_verde_pareou_e_nao_conectou(mesa, VARANDA)
@@ -562,7 +530,6 @@ def test_o_fio_da_faxina_paga_a_meia_chave_devida_sozinho(
 def test_a_meia_chave_devida_sai_antes_do_conectar_seguinte_ali(
     diario: Path, fechar: list[Any], destino: str,
 ) -> None:
-    """O defeito que a meia chave faz, visto pela tela: o «Conectar» seguinte no"""
     mesa = Mesa(mundo_da_madrugada(), prazo_da_trava_s=0.2)
     fechar.append(mesa.fechar)
     feito = _o_verde_pareou_e_nao_conectou(mesa, destino)
@@ -583,7 +550,6 @@ def test_a_meia_chave_devida_sai_antes_do_conectar_seguinte_ali(
 def test_o_falhou_depois_do_pair_tira_a_meia_chave(
     diario: Path, fechar: list[Any], destino: str, quem: str,
 ) -> None:
-    """Um erro no meio, DEPOIS de o ``Pair`` dar (aqui, ao dar o nome): o"""
     mundo = mundo_da_madrugada()
     mundo.pair_mente = True
     mesa = Mesa(mundo)
@@ -606,7 +572,6 @@ def test_o_falhou_depois_do_pair_tira_a_meia_chave(
 def test_a_vigia_que_levanta_no_prazo_deve_a_meia_chave(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """A vigia que levanta com o prazo vencido fecha «não chegou» sem conseguir"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     feito = _o_verde_pareou_e_nao_conectou(mesa, QUARTO)
@@ -626,7 +591,6 @@ def test_a_vigia_que_levanta_no_prazo_deve_a_meia_chave(
 def test_a_chave_devida_de_quem_conectou_depois_nao_sai(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """A dívida pergunta ao rádio na hora de pagar: se o verde conectou naquele"""
     mesa = Mesa(mundo_da_madrugada(), prazo_da_trava_s=0.2)
     fechar.append(mesa.fechar)
     feito = _o_verde_pareou_e_nao_conectou(mesa, QUARTO)
@@ -644,7 +608,6 @@ def test_a_chave_devida_de_quem_conectou_depois_nao_sai(
 def test_a_janela_de_antes_fecha_no_pedido_sem_esperar_o_gesto(
     diario: Path, fechar: list[Any], quem: str,
 ) -> None:
-    """O chip não espera a janela de antes acabar nem o PS + Create:"""
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     busca = BuscaDePe(mesa.relogio)
@@ -666,8 +629,6 @@ def test_a_janela_de_antes_fecha_no_pedido_sem_esperar_o_gesto(
 
 
 class PonteQueSegura:
-    """O verbo ``esquecer`` da ponte que SEGURA o fio do movimento quando esquece"""
-
     def __init__(self, mundo: rm.RadioDeMentira, onde: str) -> None:
         self.mundo, self.onde = mundo, onde
         self.dentro, self.portao = threading.Event(), threading.Event()
@@ -689,7 +650,6 @@ class PonteQueSegura:
 def test_o_chip_antes_da_janela_leva_o_mover_sem_buscar_no_destino_de_antes(
     diario: Path, fechar: list[Any], passo: str, segura_em: str,
 ) -> None:
-    """O «Mover» muda de destino também ANTES da janela — preparando (a R6"""
     mundo = mundo_da_madrugada()
     mundo.pareado(QUARTO, VERMELHO, conectado=False, host=False)
     mesa = Mesa(mundo)
@@ -715,7 +675,6 @@ def test_o_chip_antes_da_janela_leva_o_mover_sem_buscar_no_destino_de_antes(
 def test_o_mover_que_muda_de_destino_tira_a_sobra_dele_no_destino_novo(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """A R6 vale no destino novo também: o objeto velho do vermelho na varanda"""
     mundo = mundo_da_madrugada()
     mundo._achar(VARANDA, mundo.fisicos[VERMELHO])
     mesa = Mesa(mundo)
@@ -735,7 +694,6 @@ def test_o_mover_que_muda_de_destino_tira_a_sobra_dele_no_destino_novo(
 def test_o_conectar_que_muda_de_destino_ignora_o_que_o_destino_novo_ja_conhecia(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """O roxo que a varanda já tinha visto numa busca antiga (sem chave) está"""
     mundo = mundo_da_madrugada()
     mundo.fisicos[ROXO] = rm.Fisico(ROXO, rm.CLASSE_DE_CONTROLE)
     mundo._achar(VARANDA, mundo.fisicos[ROXO])
@@ -757,7 +715,6 @@ def test_o_conectar_que_muda_de_destino_ignora_o_que_o_destino_novo_ja_conhecia(
 def test_o_clique_de_volta_pela_tela_desfaz_o_pedido_que_a_busca_ainda_nao_levou(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, onde_busca: str, chip: str,
 ) -> None:
-    """O último clique do usuário vence também pela TELA. Entre o chip aceito e o fio"""
     mundo = mundo_da_madrugada()
     relogio = rm.Relogio()
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio)
@@ -790,7 +747,6 @@ def test_o_clique_de_volta_pela_tela_desfaz_o_pedido_que_a_busca_ainda_nao_levou
 
 
 def _a_busca_acende_so_no(campos: dict[str, Any], a08: Any, adaptador: str) -> None:
-    """A pílula «Segure PS + Create» mora em toda caixa, escondida, e acende só"""
     ids = [lug["id"] for lug in a08._CENA_NA_TELA["lugares"]]
     assert campos["radio-conectando"] == [
         "sim" if lid == id_da_tela(adaptador) else "" for lid in ids]
@@ -800,7 +756,6 @@ def _a_busca_acende_so_no(campos: dict[str, Any], a08: Any, adaptador: str) -> N
 
 
 def _o_bluetoothd_sai(mundo: rm.RadioDeMentira) -> None:
-    """O ``bluetoothd`` sai do barramento (um restart, a queda do rádio)."""
     mundo.bluez_de_pe = False
     mundo._emitir(bd.Sinal("dono", dono_novo=""))
 
@@ -818,7 +773,6 @@ def _o_bluetoothd_volta(mesa: Mesa) -> None:
 def test_nao_sei_do_radio_nao_paga_a_meia_chave(
     diario: Path, fechar: list[Any], quando_cala: str,
 ) -> None:
-    """«Não sei» não é «não é mais meia chave». Com o ``bluetoothd`` fora do"""
     mesa = Mesa(mundo_da_madrugada(), prazo_da_trava_s=0.2)
     fechar.append(mesa.fechar)
     feito = _o_verde_pareou_e_nao_conectou(mesa, QUARTO)
@@ -843,7 +797,6 @@ def test_nao_sei_do_radio_nao_paga_a_meia_chave(
 def test_a_chave_que_nao_sumiu_nao_conta_como_paga(
     diario: Path, fechar: list[Any],
 ) -> None:
-    """A dívida só sai quando a chave sumiu do rádio. Um esquecer que não"""
     mesa = Mesa(mundo_da_madrugada(), prazo_da_trava_s=0.2)
     fechar.append(mesa.fechar)
     feito = _o_verde_pareou_e_nao_conectou(mesa, QUARTO)

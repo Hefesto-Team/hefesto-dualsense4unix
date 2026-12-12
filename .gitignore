@@ -1,43 +1,26 @@
-# Caches
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
 node_modules/
-
-# Virtualenv
 venv/
 .venv/
 env/
 ENV/
-
-# Build
 build/
 *.egg-info/
 .eggs/
 wheels/
 pip-wheel-metadata/
 squashfs-root/
-
-# dist/ nao commitado por padrao; release workflow gera.
 dist/
-
-# flatpak-builder gera caches e repos locais
 .flatpak-builder/
 flatpak-build-dir/
 flatpak-repo/
-# E o BUNDLE cai na RAIZ, não em dist/: `scripts/build_flatpak.sh --bundle`
-# escreve `${REPO_ROOT}/${APP_ID}.flatpak` (linha 107). Sem esta linha, quem
-# roda a flag documentada fica com um arquivo não rastreado na raiz.
 *.flatpak
-
-# `nix build` deixa o symlink `result` na raiz, e o `packaging/nix/README.md`
-# (linha 39) manda o usuario rodar exatamente isso: `./result/bin/...`.
 /result
 /result-*
-
-# Testing
 .pytest_cache/
 .coverage
 .coverage.*
@@ -49,92 +32,34 @@ coverage.xml
 .mypy_cache/
 .ruff_cache/
 .dmypy.json
-
-# Logs e dados
 logs/
 *.log
 *.log.*
 
 *.jsonl
-
-# Secrets
 .env
 *.key
 *.pem
 .git-credentials
-
-# IDE
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
-
-# Sistema
 .DS_Store
 Thumbs.db
-
-# Projeto — ambiente local
 daemon.toml.local
 *.sock
 .hefesto_runtime/
-
-# Source tarballs baixados durante debug local (ex: apt source libdbusmenu)
 libdbusmenu-*/
 libdbusmenu_*.dsc
 libdbusmenu_*.diff.gz
 libdbusmenu_*.orig.tar.gz
-
-# O `main.h` do módulo DKMS do rtw88 é DERIVADO — 01/09/2026. Ele congela o
-# layout de `struct rtw_dev`, que muda de kernel para kernel, e por isso vive
-# em `assets/dkms/rtw88-usb/main-por-kernel/main-<build>.h`, um por kernel
-# validado. Quem o põe no lugar é o `preparar-o-fonte.py`, no PRE_BUILD do DKMS.
-# Versionar a cópia escolhida criaria uma segunda verdade sobre qual ABI é a
-# nossa — e essa é a que corrompe memória sem avisar.
 assets/dkms/rtw88-usb/main.h
-
-# A SAÍDA RECUSADA DE UM GERADOR DE ABA — 07/09/2026.
-# `abaNN.py` escreve a página e só então `_conferir()` a lê de volta; quando a
-# régua recusa, a guarda devolve o desenho aprovado ao lugar e parqueia o que
-# saiu como `NN-*.html.recusado`, para quem mordeu poder olhar.
-#
-# POR QUE ELE NÃO PODE SER VERSIONADO: é uma página com o defeito DENTRO, e o
-# fluxo desta casa é `git add -A && bash scripts/portoes.sh`. Um `.recusado`
-# esquecido no disco entraria no commit como se fosse desenho.
 *.html.recusado
-
-# ---------------------------------------------------------------------------
-# O QUE FICA NO DISCO E NÃO VIAJA NO GIT — 15/09/2026.
-#
-# Os arquivos de estudo, a metalinguagem e o contrato da casa ficam locais, fora do
-# repositório, e são compartilhados por outro caminho.
-#
-# NADA FOI APAGADO. Os arquivos continuam onde estão — são de quem mantém o projeto e
-# são compartilhados fora do git. O que muda é que o REPOSITÓRIO passa a
-# carregar só o produto: código, teste, régua, documentação de protocolo e de
-# uso. A história de como cada cura foi decidida mora no disco de quem mantém.
-#
-# AS 800 CITAÇÕES QUE FICAM não são referência morta: `docs/process/` está
-# declarado em `scripts/validar-referencias-docs.py` (`FORA_DO_GIT`) como
-# fonte fora desta árvore, do mesmo jeito que `xpadneo/` e `sony_gamepad.py`.
-# A procedência de cada cura continua escrita; o que a procedência aponta mora fora.
 docs/process/
-docs/history/DUVIDAS_V2.md
-docs/history/RESPOSTAS_V1.md
-docs/history/HEFESTO_DECISIONS_V1.md
-docs/history/sprints-canceladas/
-
-# O DESPACHO E A COSTURA DE LEVA, e as réguas cujo insumo saiu junto.
-scripts/despachar-agente.sh
-scripts/despachar-onda.sh
-scripts/costurar.sh
-scripts/costurar-onda.sh
+scripts/despachar-*
+scripts/costurar*
 scripts/sanitizar_saida_de_agente.py
 scripts/check_colisao_de_sprints.py
 scripts/workflows/
-.github/ISSUE_TEMPLATE/sprint-task.md
-tests/unit/test_saida_de_agente_sanitizada.py
-tests/unit/test_portao_a_costura_serializa.py
-tests/unit/test_nome_citado_como_sprint_existe.py
-tests/unit/test_portao_o_caminho_morto_nomeia.py
-tests/unit/test_o_portao_le_o_cria_do_frontmatter.py

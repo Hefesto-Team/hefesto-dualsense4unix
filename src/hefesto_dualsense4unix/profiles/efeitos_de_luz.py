@@ -1,12 +1,3 @@
-"""Os efeitos da barra de luz como funções puras do tempo (A-LUZ-ANIMADA-GANHA-A-LISTA-BOA).
-
-Nada aqui lê relógio, arquivo ou estado: a mesma entrada dá a mesma saída; o laço do daemon
-(``daemon/subsystems/luz_animada.py``) só escolhe o instante. Todo efeito modula o BRILHO da cor
-do controle (só o arco-íris gira o matiz, e a Maré o desloca até 30 graus). Nenhuma subida passa
-de 3 por segundo (WCAG 2.3.1), sempre em transição suave; o brilho
-tem piso, e o vermelho saturado nunca alterna com o apagado. O ritmo 10 é o mais rápido que a
-regra deixa: o valor da tabela da sprint é o dele, e os ritmos menores o alongam.
-"""
 from __future__ import annotations
 
 import colorsys
@@ -92,70 +83,54 @@ def _escalar(cor: RGB, fator: float) -> RGB:
 
 
 def _entre_ritmos(ritmo: int, no_mais_lento: float, no_mais_rapido: float) -> float:
-    """Interpola em linha reta do ritmo 1 (o mais lento) ao ritmo 10 (o mais rápido)."""
     passo = (max(1, min(_RITMO_MAXIMO, ritmo)) - 1) / (_RITMO_MAXIMO - 1)
     return no_mais_lento + (no_mais_rapido - no_mais_lento) * passo
 
 
 def _suave(u: float) -> float:
-    """Meio cosseno de 0 a 1: a subida e a descida sem quina."""
     u = max(0.0, min(1.0, u))
     return 0.5 - 0.5 * math.cos(math.pi * u)
 
 
 def periodo_do_respirar_s(ritmo: int) -> float:
-    """Uma respiração inteira: de 10 s no ritmo 1 a 1 s no ritmo 10."""
     return 10.0 / max(1, ritmo)
 
 
 def frequencia_do_piscar_hz(ritmo: int) -> float:
-    """Lampejos por segundo: de 0,3 Hz no ritmo 1 a 3 Hz no ritmo 10, nunca acima do teto."""
     hz = PISO_DO_PISCAR_HZ + (max(1, ritmo) - 1) * 0.3
     return min(TETO_DO_PISCAR_HZ, hz)
 
 
 def periodo_do_arco_iris_s(ritmo: int) -> float:
-    """Uma volta inteira no círculo de cores: de 20 s no ritmo 1 a 8 s no ritmo 10."""
     return max(VOLTA_MINIMA_DO_ARCO_IRIS_S, _entre_ritmos(ritmo, 20.0, VOLTA_MINIMA_DO_ARCO_IRIS_S))
 
 
 def periodo_da_batida_s(ritmo: int) -> float:
-    """Um batimento: de 2,5 s no ritmo 1 a 1,0 s no ritmo 10."""
     return _entre_ritmos(ritmo, 2.5, 1.0)
 
 
 def troca_da_chama_s(ritmo: int) -> float:
-    """De quanto em quanto tempo a chama escolhe outro alvo: de 3 s no ritmo 1 a 1 s no 10."""
     return _entre_ritmos(ritmo, 3.0, 1.0)
 
 
 def periodo_da_mare_s(ritmo: int) -> float:
-    """Ida e volta do matiz: de 16 s no ritmo 1 a 8 s no ritmo 10."""
     return _entre_ritmos(ritmo, 16.0, 8.0)
 
 
 def periodo_da_onda_s(ritmo: int) -> float:
-    """Uma passada da crista pelos cinco LEDs: de 6 s no ritmo 1 a 1,5 s no ritmo 10."""
     return _entre_ritmos(ritmo, 6.0, 1.5)
 
 
 def periodo_do_relampago_s(ritmo: int) -> float:
-    """De um clarão ao seguinte: de 7 s no ritmo 1 a 1,4 s no ritmo 10."""
     return _entre_ritmos(ritmo, 7.0, 1.4)
 
 
 def brilho_do_respirar(t: float, periodo_s: float) -> float:
-    """Cosseno de piso 0,08: o fundo em ``t = 0`` e o topo no meio do período."""
     fase = (t / periodo_s) % 1.0
     return PISO_DO_RESPIRAR + (1.0 - PISO_DO_RESPIRAR) * (0.5 - 0.5 * math.cos(2 * math.pi * fase))
 
 
 def brilho_do_piscar(t: float, hz: float) -> float:
-    """O lampejo com borda suave: cheio, desce em 150 ms, fica no piso 0,15 e sobe em 150 ms.
-
-    Metade do ciclo fica no alto e metade no baixo; a borda é de 150 ms, ou de meio ciclo
-    quando 150 ms não cabem (no teto de 3 Hz sobram 17 ms de alto e de baixo).
-    """
     periodo = 1.0 / hz
     borda = min(BORDA_DO_PISCAR_S, periodo / 2)
     x = t % periodo
@@ -170,7 +145,6 @@ def brilho_do_piscar(t: float, hz: float) -> float:
 
 
 def _lombada(x: float, centro: float, meia_largura: float) -> float:
-    """Uma subida e uma descida em cosseno, de 0 a 1, só dentro da meia-largura."""
     distancia = abs(x - centro)
     if distancia >= meia_largura:
         return 0.0
@@ -178,18 +152,12 @@ def _lombada(x: float, centro: float, meia_largura: float) -> float:
 
 
 def brilho_da_batida(t: float, periodo_s: float) -> float:
-    """Duas subidas rápidas e uma pausa, como o coração; piso 0,25."""
     x = (t / periodo_s) % 1.0
     pico = max(_lombada(x, 0.10, 0.10), 0.8 * _lombada(x, 0.34, 0.10))
     return PISO_DA_BATIDA + (1.0 - PISO_DA_BATIDA) * pico
 
 
 def brilho_da_onda(t: float, periodo_s: float, led: int = LED_DO_MEIO_DA_ONDA) -> float:
-    """O brilho do LED ``led`` (0 a 4) quando a crista corre da ponta 0 à ponta 4 em ``periodo_s``.
-
-    A crista entra pela esquerda, atravessa os cinco LEDs e sai pela direita; o fundo é
-    ``PISO_DA_ONDA``. A barra acompanha o LED do meio (o padrão): uma subida por passada.
-    """
     fase = (t / periodo_s) % 1.0
     curso = LEDS_DA_ONDA - 1 + 2 * MEIA_LARGURA_DA_ONDA
     crista = -MEIA_LARGURA_DA_ONDA + fase * curso
@@ -197,24 +165,16 @@ def brilho_da_onda(t: float, periodo_s: float, led: int = LED_DO_MEIO_DA_ONDA) -
 
 
 def brilhos_da_onda(t: float, periodo_s: float) -> tuple[float, ...]:
-    """O brilho de cada um dos cinco LEDs do jogador no instante ``t``, da esquerda à direita."""
     return tuple(brilho_da_onda(t, periodo_s, led) for led in range(LEDS_DA_ONDA))
 
 
 def luzinhas_da_onda(
     t: float, periodo_s: float
 ) -> tuple[bool, bool, bool, bool, bool] | None:
-    """As cinco luzinhas do jogador no instante ``t``: acesa a que a crista leva acima do limiar.
-
-    Entre uma passada e outra a crista está fora dos cinco LEDs e nenhuma acende: aí vale o número
-    do jogador (``None``), junto com a barra no piso. Cada luzinha acende no máximo duas vezes por
-    passada (a crista e a volta do número), e a passada mais curta é de 1,5 s.
-    """
     return _luzinhas_pelo_limiar(brilhos_da_onda(t, periodo_s))
 
 
 def _luzinhas_pelo_limiar(brilhos: Sequence[float]) -> tuple[bool, bool, bool, bool, bool] | None:
-    """Acesa a luzinha cuja crista passa do meio do passeio; nenhuma acesa é o número (``None``)."""
     corte = PISO_DA_ONDA + (1.0 - PISO_DA_ONDA) * LIMIAR_DA_LUZINHA_DA_ONDA
     a, b, c, d, e = (brilho >= corte for brilho in brilhos)
     acesas = (a, b, c, d, e)
@@ -222,30 +182,22 @@ def _luzinhas_pelo_limiar(brilhos: Sequence[float]) -> tuple[bool, bool, bool, b
 
 
 def periodo_do_vaivem_s(ritmo: int) -> float:
-    """Uma ida e volta da crista pelas luzinhas: de 8 s no ritmo 1 a 2 s no ritmo 10."""
     return _entre_ritmos(ritmo, 8.0, 2.0)
 
 
 def crista_do_vaivem(t: float, periodo_s: float) -> float:
-    """Onde a crista do Vaivém está: sai de fora da luzinha 0, chega à 4 e volta para fora.
-
-    Fora da luzinha 0 nenhuma acende, e é aí, entre uma ida e volta e a seguinte, que o número do
-    jogador volta, pela regra da Onda.
-    """
     fase = (t / periodo_s) % 1.0
     ida = 1.0 - abs(2.0 * fase - 1.0)
     return -MEIA_LARGURA_DA_ONDA + ida * (LEDS_DA_ONDA - 1 + MEIA_LARGURA_DA_ONDA)
 
 
 def brilhos_do_vaivem(t: float, periodo_s: float) -> tuple[float, ...]:
-    """O brilho de cada luzinha no Vaivém, com a lombada e o piso da Onda."""
     crista = crista_do_vaivem(t, periodo_s)
     return tuple(PISO_DA_ONDA + (1.0 - PISO_DA_ONDA) * _lombada(led, crista, MEIA_LARGURA_DA_ONDA)
                  for led in range(LEDS_DA_ONDA))
 
 
 def brilho_do_vaivem(t: float, periodo_s: float) -> float:
-    """A barra do Vaivém: a crista no LED do meio, duas subidas por ida e volta."""
     return brilhos_do_vaivem(t, periodo_s)[LED_DO_MEIO_DA_ONDA]
 
 
@@ -253,12 +205,10 @@ PASSOS_DO_ENCHE = LEDS_DA_ONDA + 2
 
 
 def passo_do_enche_s(ritmo: int) -> float:
-    """Um passo do Enche: de 1,2 s no ritmo 1 a 0,4 s no ritmo 10 (o ciclo de sete, 2,8 s)."""
     return _entre_ritmos(ritmo, 1.2, 0.4)
 
 
 def luzinhas_do_enche(t: float, passo_s: float) -> tuple[bool, bool, bool, bool, bool] | None:
-    """As luzinhas do Enche em ``t``: da 0 à 4, uma por passo; no último passo, o número."""
     passo = int(t / passo_s) % PASSOS_DO_ENCHE
     if passo == PASSOS_DO_ENCHE - 1:
         return None
@@ -268,10 +218,6 @@ def luzinhas_do_enche(t: float, passo_s: float) -> tuple[bool, bool, bool, bool,
 
 
 def brilho_do_enche(t: float, passo_s: float) -> float:
-    """A barra do Enche: sobe do piso ao cheio com as acesas e desce no passo do número.
-
-    De um nível ao seguinte em meio cosseno dentro do passo, em degraus de 1/16; função só do tempo.
-    """
     corrido = t / passo_s
     passo = int(corrido) % PASSOS_DO_ENCHE
     u = _suave(corrido - math.floor(corrido))
@@ -292,7 +238,6 @@ def brilho_do_enche(t: float, passo_s: float) -> float:
 def luzinhas_no_instante(
     efeito: EfeitoDaLuz, t: float
 ) -> tuple[bool, bool, bool, bool, bool] | None:
-    """As luzinhas de um efeito que é função só do tempo; ``None`` é o número do jogador."""
     if efeito.base == "onda":
         return luzinhas_da_onda(t, periodo_da_onda_s(efeito.ritmo))
     if efeito.base == "vaivem":
@@ -303,7 +248,6 @@ def luzinhas_no_instante(
 
 
 def _clarao(x: float, subida_s: float, descida_s: float) -> float:
-    """Um clarão de 0 a 1: sobe em cosseno em ``subida_s`` e desce em ``descida_s``; zero fora."""
     if x < 0.0 or x >= subida_s + descida_s:
         return 0.0
     if x < subida_s:
@@ -312,11 +256,6 @@ def _clarao(x: float, subida_s: float, descida_s: float) -> float:
 
 
 def brilho_do_relampago(t: float, periodo_s: float) -> float:
-    """O clarão e o seu eco, de borda suave, sobre o piso 0,20; depois o escuro até a próxima.
-
-    Duas subidas por rajada (o clarão e, ``ECO_DO_RELAMPAGO_S`` depois, um eco a 70%). É o estrobo
-    dentro da regra da casa: nunca vai ao preto e nunca passa de 3 subidas por segundo.
-    """
     x = t % periodo_s
     pico = max(
         _clarao(x, SUBIDA_DO_RELAMPAGO_S, DESCIDA_DO_RELAMPAGO_S),
@@ -329,7 +268,6 @@ _MASCARA_64 = (1 << 64) - 1
 
 
 def _sorteio(semente: int, k: int) -> float:
-    """Um número em [0, 1) que só depende da semente e de ``k`` (splitmix64, sem estado)."""
     z = (semente + (k + 1) * 0x9E3779B97F4A7C15) & _MASCARA_64
     z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & _MASCARA_64
     z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & _MASCARA_64
@@ -342,10 +280,6 @@ def _alvo_da_chama(semente: int, k: int) -> float:
 
 
 def brilho_da_chama(t: float, troca_s: float, semente: int) -> float:
-    """O passeio suave entre 0,6 e 1,0: a cada ``troca_s`` há um alvo novo e o brilho vai até ele.
-
-    Os alvos vêm de ``semente`` (um por controle): a mesma entrada dá a mesma saída.
-    """
     k = math.floor(t / troca_s)
     u = (t - k * troca_s) / troca_s
     de, para = _alvo_da_chama(semente, k), _alvo_da_chama(semente, k + 1)
@@ -353,7 +287,6 @@ def brilho_da_chama(t: float, troca_s: float, semente: int) -> float:
 
 
 def deslocamento_da_mare(t: float, periodo_s: float) -> float:
-    """O quanto do círculo de matiz a cor andou: de 0 a 30 graus e de volta, em cosseno."""
     return DESLOCAMENTO_DA_MARE * (0.5 - 0.5 * math.cos(2 * math.pi * t / periodo_s))
 
 
@@ -364,17 +297,10 @@ def _com_o_matiz_andado(cor: RGB, fracao: float) -> RGB:
 
 
 def _distancia(a: RGB, b: RGB) -> int:
-    """|ΔR| + |ΔG| + |ΔB|, a mesma conta de ``estilos_de_jogo`` para a distância mínima."""
     return sum(abs(x - y) for x, y in zip(a, b, strict=True))
 
 
 def amplitude_da_mare(cores: Sequence[RGB]) -> float:
-    """A fração dos 30 graus que a Maré pode andar sem aproximar dois controles demais.
-
-    ``cores`` são as cores-base dos controles que tocam Maré juntos; todos andam o mesmo ângulo
-    ao mesmo tempo. Sobe-se de grau em grau e para no último em que o par mais próximo ainda
-    está a ``min(DISTANCIA_MINIMA, o que já estava)``. Um controle só (ou nenhum par) anda tudo.
-    """
     if len(cores) < 2:
         return 1.0
     pares = [(a, b) for i, a in enumerate(cores) for b in cores[i + 1:]]
@@ -391,19 +317,10 @@ def amplitude_da_mare(cores: Sequence[RGB]) -> float:
 
 
 def brilho_do_acende(curso: float) -> float:
-    """O brilho da barra para um curso do gatilho de 0 a 1: do piso à cor cheia."""
     return PISO_DO_ACENDE + (1.0 - PISO_DO_ACENDE) * max(0.0, min(1.0, curso))
 
 
 class BrilhoDoAcende:
-    """O brilho do Acende de UM controle, com o teto de três vaivéns por segundo.
-
-    Dois freios, e os dois são precisos: o brilho anda no máximo ``TETO_DO_ACENDE_POR_S`` por
-    segundo, e só VIRA de sentido (de subir para descer, ou o contrário) depois de meio vaivém.
-    Sem o segundo, um dedo que bate o gatilho a cada tique faria o brilho tremer pequeno e
-    rápido, dezenas de vezes por segundo, e o teto de brilho por segundo não o seguraria.
-    """
-
     def __init__(self, curso: float = 0.0) -> None:
         self.brilho = brilho_do_acende(curso)
         self._sentido = 0
@@ -411,7 +328,6 @@ class BrilhoDoAcende:
         self._visto_em: float | None = None
 
     def andar(self, curso: float, agora: float) -> float:
-        """O brilho de agora, a caminho do alvo do curso (0 a 1)."""
         decorrido = 0.0 if self._visto_em is None else max(0.0, agora - self._visto_em)
         self._visto_em = agora
         alvo = brilho_do_acende(curso)
@@ -429,27 +345,15 @@ class BrilhoDoAcende:
 
 
 def descida_do_reage_s(ritmo: int) -> float:
-    """O clarão do aperto desce de 2 s no ritmo 1 a 0,5 s no ritmo 10."""
     return _entre_ritmos(ritmo, 2.0, 0.5)
 
 
 def tempo_da_inclinacao_s(ritmo: int) -> float:
-    """A constante do alisamento da inclinação: de 0,6 s no ritmo 1 a 0,05 s no ritmo 10."""
     return _entre_ritmos(ritmo, 0.6, 0.05)
 
 
 @dataclass(frozen=True)
 class Entrada:
-    """O que a mão faz num controle, lido do aparelho dele (nada daqui escreve nele).
-
-    ``apertos`` é o contador de bordas de cada botão (``EvdevSnapshot.apertos``); ``gravidade``
-    é o acelerômetro em g; ``dedo`` é ``(x, y)`` de 0 a 1 no touchpad, ``None`` sem dedo. Cada
-    campo é ``None`` quando o dado não veio: o efeito segura o que tinha. ``som`` é
-    ``(nivel, agudos)`` de 0 a 1 do monitor da saída padrão: a energia relativa e a fração
-    que é aguda. ``carga`` é ``(porcentagem, estado)`` DESTE controle; ``calor`` é a fração de
-    0 a 1 do caminho entre o frio e o limite do sensor mais quente da máquina.
-    """
-
     apertos: Mapping[str, int] | None = None
     gravidade: tuple[float, float, float] | None = None
     dedo: tuple[float, float] | None = None
@@ -459,14 +363,12 @@ class Entrada:
 
 
 def _misturar(de: RGB, para: RGB, u: float) -> RGB:
-    """A cor entre ``de`` (u=0) e ``para`` (u=1), em linha reta."""
     u = max(0.0, min(1.0, u))
     return (_inteiro(de[0] + (para[0] - de[0]) * u), _inteiro(de[1] + (para[1] - de[1]) * u),
             _inteiro(de[2] + (para[2] - de[2]) * u))
 
 
 def _andar_o_matiz(atual: float, alvo: float, passo: float) -> float:
-    """O matiz de ``atual`` rumo a ``alvo`` pelo caminho curto da roda, em no máximo ``passo``."""
     falta = (alvo - atual + 0.5) % 1.0 - 0.5
     if abs(falta) <= passo:
         return alvo % 1.0
@@ -479,16 +381,6 @@ def _matiz_na_cor(matiz: float) -> RGB:
 
 
 class ReageAoBotao:
-    """O «Reage ao botão» de UM controle: o aperto acende a barra, e a barra apaga devagar.
-
-    O símbolo apertado dá a cor (△ verde, ○ vermelho, ✕ azul, □ rosa) e qualquer outro botão
-    acende na cor escolhida do efeito. O primeiro tique só aprende os contadores (o que já foi
-    apertado antes não acende). O brilho sobe em meio cosseno e desce no ritmo; sem aperto a
-    barra fica na cor escolhida no piso, nunca apaga. Nunca mais de três subidas em 1 s:
-    aperto a mais, dentro da janela, é lido e NÃO acende (a regra dos três clarões por segundo,
-    D-2210-A-LUZ-GANHA-ONDA-E-RELAMPAGO).
-    """
-
     def __init__(self, base: RGB, ritmo: int) -> None:
         self._base = base
         self._descida = descida_do_reage_s(ritmo)
@@ -499,7 +391,6 @@ class ReageAoBotao:
         self._para: RGB = base
 
     def _estado(self, agora: float) -> tuple[RGB, float]:
-        """A cor e o brilho (0 a 1) de ``agora``."""
         if self._inicio is None:
             return self._base, PISO_DO_REAGE
         dt = agora - self._inicio
@@ -515,7 +406,6 @@ class ReageAoBotao:
             1.0 - PISO_DO_REAGE) * (1.0 - solta)
 
     def _apertar(self, nomes: list[str], agora: float) -> bool:
-        """Acende pelo aperto, se a janela de três subidas deixar; devolve se acendeu."""
         while self._subidas and agora - self._subidas[0] >= 1.0:
             self._subidas.popleft()
         if len(self._subidas) >= SUBIDAS_DO_REAGE_POR_S:
@@ -528,7 +418,6 @@ class ReageAoBotao:
         return True
 
     def andar(self, entrada: Entrada, agora: float) -> RGB:
-        """A cor da barra em ``agora``, com os apertos que a ``entrada`` trouxe."""
         contagens = entrada.apertos
         if contagens is not None:
             if self._vistos is not None:
@@ -547,12 +436,10 @@ BOTOES_DA_DIREITA = frozenset(
 
 
 def passo_da_ondulacao_s(ritmo: int) -> float:
-    """Quanto o anel leva de uma luzinha à seguinte: de 0,15 s no ritmo 1 a 0,06 s no 10."""
     return _entre_ritmos(ritmo, 0.15, 0.06)
 
 
 def origem_do_anel(nome: str) -> int:
-    """A luzinha de onde o anel parte para o botão ``nome``."""
     if nome in BOTOES_DA_ESQUERDA:
         return 0
     if nome in BOTOES_DA_DIREITA:
@@ -561,14 +448,6 @@ def origem_do_anel(nome: str) -> int:
 
 
 class Ondulacao(ReageAoBotao):
-    """A «Ondulação» de UM controle: a barra do Reage ao botão e um anel que corre pelas luzinhas.
-
-    O anel parte do lado do botão e se abre, uma luzinha por passo, e as já acesas ficam; com as
-    cinco acesas por um passo, o número do jogador volta (``None``). A luzinha que o anel apaga ao
-    partir volta acesa quando ele a alcança, então cada luzinha sobe no máximo uma vez por aperto
-    aceito. O aperto que a janela de três subidas recusa não ondula.
-    """
-
     def __init__(self, base: RGB, ritmo: int) -> None:
         super().__init__(base, ritmo)
         self._passo = passo_da_ondulacao_s(ritmo)
@@ -598,15 +477,6 @@ class Ondulacao(ReageAoBotao):
 
 
 class Inclinacao:
-    """A «Inclinação» de UM controle: a cor gira pela roda conforme o controle inclina.
-
-    O ângulo é o da gravidade no plano x-z do acelerômetro (o lado que aponta para baixo), como
-    fração de volta; passar de uma volta não salta, porque o matiz é circular. A leitura é
-    alisada (``tempo_da_inclinacao_s``) e a roda não gira mais depressa que
-    ``VOLTAS_DO_MATIZ_POR_S``. Deitado (menos que ``INCLINACAO_MINIMA_G`` no plano), nenhum lado
-    aponta para baixo e a cor fica. Sem leitura, fica a última cor (a branca, se nunca houve).
-    """
-
     def __init__(self, ritmo: int) -> None:
         self._tau = tempo_da_inclinacao_s(ritmo)
         self._vetor: tuple[float, float] | None = None
@@ -636,14 +506,6 @@ class Inclinacao:
 
 
 class DedoNoTouchpad:
-    """O «Dedo no touchpad» de UM controle: a posição do dedo dá a cor.
-
-    Horizontal é o matiz (``VOLTA_DO_TOQUE``), vertical é o brilho (em cima é o cheio, embaixo é
-    o piso). Sem dedo fica a última cor (a branca, se nunca houve). O matiz e o brilho andam
-    com os mesmos freios dos outros efeitos: a roda não passa de ``VOLTAS_DO_MATIZ_POR_S`` e o
-    brilho tem o teto de três vaivéns por segundo do ``BrilhoDoAcende``.
-    """
-
     def __init__(self) -> None:
         self._matiz: float | None = None
         self._curso = 1.0
@@ -671,21 +533,10 @@ BRANCO_DOS_AGUDOS = 0.8
 
 
 def descida_do_som_s(ritmo: int) -> float:
-    """A cauda do «Ao som»: de 1 s no ritmo 1 a 0,2 s no ritmo 10."""
     return _entre_ritmos(ritmo, 1.0, 0.2)
 
 
 class AoSom:
-    """O «Ao som» de UM controle: o brilho segue a energia do som da saída padrão.
-
-    ``Entrada.som`` traz ``(nivel, agudos)``: o nível de 0 a 1 é a energia do som contra o pico
-    recente dele (o volume da máquina não muda o desenho), e ``agudos`` é a fração acima da
-    faixa dos graves. O nível sobe em ``SUBIDA_DO_SOM_S`` e desce na cauda do ritmo; os graves
-    deixam a cor escolhida, os agudos a puxam para o branco (até ``BRANCO_DOS_AGUDOS``). O brilho
-    sai pelo ``BrilhoDoAcende``: piso de 0,25 (nunca preto, mesmo no silêncio) e no máximo três
-    vaivéns por segundo (D-2210-A-LUZ-GANHA-ONDA-E-RELAMPAGO). Sem leitura, o nível cai a zero.
-    """
-
     def __init__(self, base: RGB, ritmo: int) -> None:
         self._base = base
         self._cauda = descida_do_som_s(ritmo)
@@ -714,17 +565,14 @@ TETO_DE_CORES_DA_AURORA = 3
 
 
 def periodo_da_aurora_s(ritmo: int) -> float:
-    """Um ciclo inteiro da Aurora: de 60 s no ritmo 1 a 20 s no ritmo 10."""
     return _entre_ritmos(ritmo, 60.0, 20.0)
 
 
 def _nunca_preta(cor: RGB) -> RGB:
-    """O preto puro vira o piso de brilho da casa: a luz do controle nunca sai preta."""
     return cor if max(cor) > 0 else _escalar((255, 255, 255), PISO_DO_ACENDE)
 
 
 def cores_da_aurora(cores: Sequence[RGB]) -> tuple[RGB, ...]:
-    """As cores por onde a Aurora passa: as escolhidas (até três) ou a escolhida e os vizinhos."""
     if len(cores) >= 2:
         return tuple(cores[:TETO_DE_CORES_DA_AURORA])
     base = cores[0] if cores else (255, 255, 255)
@@ -736,10 +584,6 @@ DEFASAGEM_DA_AURORA = 1.0 / 8.0
 
 
 def cor_da_aurora(efeito: EfeitoDaLuz, t: float, lugar: int = 0) -> RGB:
-    """A cor da Aurora em ``t``: de uma cor à seguinte, em meio cosseno, e de volta à primeira.
-
-    ``lugar`` (0 a 3) é o posto do controle na mesa: cada um anda 1/8 de ciclo atrás do anterior.
-    """
     cores = cores_da_aurora(efeito.cores)
     fase = t / periodo_da_aurora_s(efeito.ritmo) - lugar * DEFASAGEM_DA_AURORA
     posicao = fase % 1.0 * len(cores)
@@ -756,7 +600,6 @@ MATIZ_DO_VERDE = 120.0 / 360.0
 
 
 def matiz_da_carga(pct: float) -> float:
-    """O matiz da carga de 0 a 100: vermelho até 10, amarelo em 50, verde em 100."""
     if pct <= CARGA_DO_VERMELHO_PCT:
         return 0.0
     if pct <= CARGA_DO_AMARELO_PCT:
@@ -767,7 +610,6 @@ def matiz_da_carga(pct: float) -> float:
 
 
 def cor_da_carga(pct: float) -> RGB:
-    """A cor da carga ``pct`` (0 a 100), saturada."""
     return _matiz_na_cor(matiz_da_carga(pct))
 
 
@@ -775,13 +617,6 @@ COR_SEM_LEITURA: RGB = _escalar((255, 255, 255), PISO_DO_ACENDE)
 
 
 class CorDaBateria:
-    """A «Cor da bateria» de UM controle: a cor segue a carga DELE.
-
-    Verde cheia, amarelo na metade, vermelho no fim (``matiz_da_carga``). Carregando, a luz respira
-    devagar (``RITMO_DA_BATERIA``), do piso à cor cheia, sem nunca apagar. Sem carga lida ainda
-    fica ``COR_SEM_LEITURA``; uma leitura que falha depois segura a última.
-    """
-
     def __init__(self, ritmo: int = RITMO_DA_BATERIA) -> None:
         self._periodo = periodo_do_respirar_s(ritmo)
         self._pct: int | None = None
@@ -809,19 +644,10 @@ MATIZ_DO_FRIO = 240.0 / 360.0
 
 
 def cor_do_calor(calor: float) -> RGB:
-    """O azul do frio (0) ao vermelho do limite do sensor (1), pelo matiz."""
     return _matiz_na_cor((1.0 - max(0.0, min(1.0, calor))) * MATIZ_DO_FRIO)
 
 
 class CorDaTemperatura:
-    """A «Cor da temperatura» de UM controle: azul frio, vermelho quente.
-
-    ``Entrada.calor`` já é a fração do caminho entre o frio e o limite do sensor mais quente, com
-    o limite descoberto do ``hwmon`` (``integrations/temperatura_da_maquina``). O calor é alisado
-    (``TEMPO_DO_CALOR_S``), então a cor nunca pisca. Sem sensor lido, ``sem_leitura`` é verdade e a
-    barra fica em ``COR_SEM_LEITURA``: a barra não inventa uma temperatura.
-    """
-
     def __init__(self) -> None:
         self._calor: float | None = None
         self._visto_em: float | None = None
@@ -846,12 +672,6 @@ class CorDaTemperatura:
 
 @dataclass(frozen=True)
 class Quadro:
-    """O que um efeito com luzinhas manda ao controle: a barra e as luzinhas do mesmo quadro.
-
-    ``luzinhas`` é o que acende nas cinco luzinhas do jogador; ``None`` é o número do jogador,
-    como o perfil o tem (quem escreve o quadro sabe qual é).
-    """
-
     cor: RGB
     luzinhas: tuple[bool, bool, bool, bool, bool] | None = None
 
@@ -866,19 +686,10 @@ DEGRAUS_DA_BARRA_DAS_ESTRELAS = 16
 
 
 def esticar_das_estrelas(ritmo: int) -> float:
-    """O quanto as Estrelas esticam os tempos: 2,5 vezes no ritmo 1, 1 no ritmo 10."""
     return _entre_ritmos(ritmo, 2.5, 1.0)
 
 
 class Estrelas:
-    """As «Estrelas» de UM controle: as luzinhas cintilam ao acaso e a barra acompanha baixinho.
-
-    O acaso nasce da semente do controle (cada um cintila diferente, e o teste é repetível). A
-    luzinha cintila em ``CINTILADA_S`` e entre uma cintilada e outra o número do jogador volta
-    (``Quadro.luzinhas`` ``None``). A barra fica entre 0,3 e 0,6 da cor escolhida, alisada e em
-    degraus, para não gastar um report a cada tique: nunca preta e nunca pisca.
-    """
-
     def __init__(self, base: RGB, ritmo: int, semente: int = 0) -> None:
         self._base = base
         self._rng = random.Random(semente)
@@ -889,7 +700,6 @@ class Estrelas:
         self._visto_em: float | None = None
 
     def _proxima_fase(self, agora: float) -> None:
-        """Passa da cintilada ao número e do número à cintilada, num tempo sorteado."""
         if self._acesas is None:
             a = set(self._rng.sample(range(5), self._rng.randint(*ESTRELAS_POR_CINTILADA)))
             self._acesas = (0 in a, 1 in a, 2 in a, 3 in a, 4 in a)
@@ -922,10 +732,6 @@ EstadoDaMao = (ReageAoBotao | Ondulacao | Inclinacao | DedoNoTouchpad | AoSom | 
 
 
 def estado_da_mao(efeito: EfeitoDaLuz, semente: int = 0) -> EstadoDaMao | None:
-    """O estado novo de UM controle para o efeito, ou ``None`` se o efeito não tem estado.
-
-    ``semente`` é a do controle: só as Estrelas a usam, para cintilar diferente em cada um.
-    """
     if efeito.base == "reage-ao-botao":
         return ReageAoBotao((efeito.cores or ((255, 255, 255),))[0], efeito.ritmo)
     if efeito.base == "ondulacao":
@@ -946,13 +752,11 @@ def estado_da_mao(efeito: EfeitoDaLuz, semente: int = 0) -> EstadoDaMao | None:
 
 
 def bateria_acabando(pct: object, estado: object) -> bool:
-    """A carga está abaixo do limiar e o controle não está no cabo?"""
     return (isinstance(pct, int) and pct > 0 and e_baixa(pct)
             and estado not in ESTADOS_DE_CARGA_EM_DIA)
 
 
 def matiz_do_arco_iris(t: float, ritmo: int, posicao: int = 0) -> float:
-    """O matiz do arco-íris em ``t``, com um quarto de volta de defasagem por controle."""
     return (t / periodo_do_arco_iris_s(ritmo) + DEFASAGEM_DO_ARCO_IRIS * posicao) % 1.0
 
 
@@ -961,7 +765,6 @@ DEFASAGEM_DO_RESPIRA_EM_CORES = 0.25
 
 
 def matiz_do_respira_em_cores(t: float, ritmo: int, posicao: int = 0) -> float:
-    """O matiz da respiração em curso: só troca no fundo, quando uma respiração dá a vez à outra."""
     respiracao = math.floor(t / periodo_do_respirar_s(ritmo))
     return (PASSO_DO_RESPIRA_EM_CORES * respiracao + DEFASAGEM_DO_RESPIRA_EM_CORES * posicao) % 1.0
 
@@ -973,16 +776,6 @@ def cor_no_instante(
     semente: int = 0,
     amplitude: float = 1.0,
 ) -> RGB:
-    """A cor do efeito no instante ``t`` (segundos), na intensidade cheia do perfil.
-
-    ``posicao`` é o lugar do controle na mesa (0 a 3): o arco-íris e o Respira em cores a usam,
-    para defasar um quarto de volta por controle. ``semente`` é do controle: só a chama a usa. O
-    respirar, o piscar, a batida, a onda, o vaivém, o enche e o relâmpago usam uma cor por ciclo,
-    em ordem; a chama e a maré, a primeira cor; o arco-íris e o Respira em cores ignoram as cores.
-    ``amplitude`` (0 a 1) encurta os 30 graus da Maré (ver :func:`amplitude_da_mare`). Na onda e no
-    vaivém a barra é o LED do meio; as cinco luzinhas do jogador saem de
-    :func:`luzinhas_no_instante`, no mesmo quadro.
-    """
     if efeito.base == "arco-iris":
         r, g, b = colorsys.hsv_to_rgb(matiz_do_arco_iris(t, efeito.ritmo, posicao), 1.0, 1.0)
         return (_inteiro(r * 255), _inteiro(g * 255), _inteiro(b * 255))

@@ -1,11 +1,3 @@
-"""O nome do jogo com ™, ® ou acento não se perde no pactl, e o ouvido do tato fica no jogo.
-
-O-NOME-DO-JOGO-COM-ACENTO-NAO-SE-PERDE-NO-PACTL-01 (24/10/2026). No ensaio do Jogo Fictício 07 o
-`pactl --format=json` entregou «(null)» no `node.name` do jogo, o grafo do PipeWire deu o nome
-inteiro, e o ouvido calava o gravador a cada 10 s. Aqui o JSON de mentira do `pactl` tem a forma
-medida (o texto perdido, o serial e o id inteiros) e o grafo de mentira tem o nome em UTF-8.
-"""
-
 from __future__ import annotations
 
 import json
@@ -35,7 +27,6 @@ ID_DO_OUVIDO = 900
 
 
 def _sink_input(ident: int, serial: int, sink: int, *, nome: str, pid: int) -> dict[str, Any]:
-    """Um `sink-input` do `pactl --format=json`, com o texto fora do ASCII já perdido."""
     perdido = nome if nome.isascii() else ps.NULO_DO_PACTL
     return {
         "index": serial, "sink": sink, "client": 718, "corked": False, "mute": False,
@@ -68,7 +59,6 @@ def _link(saida: int, entrada: int) -> dict[str, Any]:
 
 
 def _grafo(nome_do_jogo: str, *, origem_do_ouvido: int | None = 171) -> str:
-    """O grafo do PipeWire: os fluxos do jogo com o nome inteiro, o microfone e o ouvido."""
     objetos: list[dict[str, Any]] = [
         _no(i, s, nome_do_jogo) for i, s, _k in FLUXOS_DO_JOGO
     ]
@@ -88,8 +78,6 @@ class _Gravador:
 
 
 class _Ensaio:
-    """O ouvido com o leitor de fluxos e a conferência do PRODUTO, sobre o som de mentira."""
-
     def __init__(self, nome: str, *, origem_do_ouvido: int | None = 171) -> None:
         self.pactl = _pactl_do_jogo(nome)
         self.grafo = _grafo(nome, origem_do_ouvido=origem_do_ouvido)
@@ -121,7 +109,6 @@ class _Ensaio:
 
 @pytest.mark.parametrize("nome", NOMES)
 def test_o_ouvido_liga_uma_vez_e_fica_no_jogo_de_nome_perdido(nome: str) -> None:
-    """**A régua do defeito**: 51 voltas de liga-cala em 8 min viram uma ligação só."""
     ensaio = _Ensaio(nome)
     ensaio.voltas(12)
     assert ensaio.abertos == [["pw-record", "--target=719"]], ensaio.abertos
@@ -134,7 +121,6 @@ def test_o_ouvido_liga_uma_vez_e_fica_no_jogo_de_nome_perdido(nome: str) -> None
 
 @pytest.mark.parametrize("nome", NOMES)
 def test_o_alvo_errado_de_verdade_continua_calando(nome: str) -> None:
-    """Outro fluxo do MESMO jogo, com o MESMO nome: o serial diz que não é o pedido."""
     ensaio = _Ensaio(nome, origem_do_ouvido=179)
     ensaio.voltas(2)
     assert ensaio.ouvido.contadores["alvo_errado"] == 1
@@ -172,7 +158,6 @@ def test_sem_serial_o_id_do_grafo_decide() -> None:
 
 
 def test_o_nome_perdido_nunca_decide() -> None:
-    """Sem identidade nos dois lados e com o nome do fluxo perdido, a resposta é «não sei»."""
     sem_identidade = _fluxo(serial=None, ident=None)
     assert tj.e_o_fluxo_pedido("Jogo Fictício 07", sem_identidade) is None
     assert tj.e_o_fluxo_pedido(None, _fluxo()) is None
@@ -276,7 +261,6 @@ def test_o_jogo_de_nome_perdido_que_ouve_o_microfone_nao_e_nosso(nome: str) -> N
 
 
 def _pw_dump(monkeypatch: pytest.MonkeyPatch, saida: str) -> None:
-    """O grafo pelo dublê do DONO (``retrato_do_som.ler_o_pw_dump``), o único leitor."""
     monkeypatch.setattr(
         "hefesto_dualsense4unix.integrations.retrato_do_som.ler_o_pw_dump", lambda: saida
     )
@@ -286,7 +270,6 @@ def _pw_dump(monkeypatch: pytest.MonkeyPatch, saida: str) -> None:
 def test_a_conferencia_por_nome_da_casa_le_o_nome_inteiro_do_grafo(
     nome: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O laço do cabo e a ponte conferem contra um nó DESTA casa; o vizinho com ™ não atrapalha."""
     captura = hc.no_de_captura("x")
     objetos = json.loads(_grafo(nome, origem_do_ouvido=None))
     objetos += [_no(60, 600, "hefesto_haptica_x", "Audio/Sink"),
@@ -325,7 +308,6 @@ def test_o_grafo_traz_o_serial_e_o_id_da_origem() -> None:
 
 
 def test_o_ouvido_do_produto_pede_a_identidade_ao_grafo(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A cura LIGADA: o ouvido sem dublê confere pela origem com serial, não pelo nome."""
     _pw_dump(monkeypatch, _grafo(NOMES[0]))
     origem = tj.conferir_o_alvo_do_ouvido(tj.ROTULO_DO_OUVIDO)
     assert origem == afb.OrigemDoGravador(171, 719, NOMES[0])
@@ -391,7 +373,6 @@ def test_a_mesa_mista_o_endpoint_ve_o_jogo_so_no_do_assento(nome: str, assento: 
 def test_a_mesa_mista_cada_gravador_confere_o_proprio_no_com_o_jogo_no_grafo(
     nome: str, assento: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A ponte do rádio (P2, P4), o laço do cabo (P1, P3) e o ouvido, num grafo só."""
     objetos = json.loads(_grafo(nome, origem_do_ouvido=171))
     rotulos: list[tuple[str, str]] = []
     for i, (_a, marca, transporte) in enumerate(MESA):

@@ -1,9 +1,3 @@
-"""Ações puras do teclado e do teclado na tela, sem tela própria.
-
-Os rótulos, na língua de quem usa, dos botões do controle e das teclas (`humanize_button`,
-`humanize_binding`) e a frase de quando a máquina não tem o teclado na tela
-(`frase_do_teclado_na_tela`). A aba Navegação os lê; nada aqui abre janela nem carrega o GTK.
-"""
 from __future__ import annotations
 
 from hefesto_dualsense4unix.core import nomes_dos_botoes
@@ -124,12 +118,10 @@ _KEY_LABELS: dict[str, str] = {
 }
 
 def humanize_button(button_id: str) -> str:
-    """Rótulo amigável de um botão do controle (fallback: o próprio id)."""
     return _BUTTON_LABELS.get(button_id, button_id)
 
 
 def humanize_binding(serialized: str) -> str:
-    """'KEY_LEFTALT+KEY_TAB' → 'Alt + Tab'; '__OPEN_OSK__' → 'Abrir teclado…'."""
     partes = [tok.strip() for tok in serialized.split("+") if tok.strip()]
     saida = []
     for tok in partes:
@@ -143,13 +135,6 @@ def humanize_binding(serialized: str) -> str:
 
 
 def frase_do_teclado_na_tela(osk_disponivel: bool | None) -> str:
-    """O que ESTA máquina não tem, sobre o teclado na tela; `""` quando tem ou ninguém olhou.
-
-    O dado vem do daemon, no `osk_disponivel` do bloco `keyboard_emulation`: ele enxerga o host,
-    e a janela num Flatpak olharia o sandbox. `None` não afirma nada, porque "não sei" mandaria
-    instalar um pacote que talvez já esteja lá. A ordem dos pacotes importa: o `onboard` digita
-    por XTEST e não alcança cliente Wayland nativo.
-    """
     if osk_disponivel is not False:
         return ""
     return (

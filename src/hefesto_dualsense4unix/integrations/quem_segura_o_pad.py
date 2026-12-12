@@ -1,5 +1,3 @@
-"""Quem segura os nós de cada pad virtual deste produto; o veredito é o de `quem_o_jogo_le`."""
-
 from __future__ import annotations
 
 import ctypes
@@ -50,14 +48,6 @@ def nos_do_pad(
     resolver: Callable[..., dict[str, Any]] = resolver_no_do_vpad,
     raiz_dev: str | None = None,
 ) -> dict[str, int | None]:
-    """``{caminho do nó: inode}`` de um pad virtual, em todo caminho do produto.
-
-    - uhid (DualSense e Edge): o ``evdev`` e o ``hidraw`` do `no_do_vpad`, pelo ``uniq`` forjado;
-    - gadget USB: o mesmo, e o ``hidraw`` do lado do jogo que o gadget anotou;
-    - uinput (Xbox): os ``event`` e ``js`` do ``inputN`` que o kernel deu ao pad
-      (``UI_GET_SYSNAME``, pelo `_nos_do_uinput`), que vale com os pads homônimos do co-op e
-      nunca casa um Xbox de verdade pelo nome.
-    """
     raiz_dev = RAIZ_DEV if raiz_dev is None else raiz_dev
     nos: dict[str, int | None] = {}
     uniq = _caminho(getattr(vpad, "mac", None))
@@ -82,7 +72,6 @@ def nos_do_pad(
 
 
 def inodes(nos: dict[str, int | None]) -> dict[int, str]:
-    """``{inode: caminho}``: o publicado pelo `no_do_vpad`, ou o ``os.stat``, que não abre o nó."""
     achados: dict[int, str] = {}
     for caminho, ino in nos.items():
         if ino is None:
@@ -113,8 +102,6 @@ def varredura_dos_pads(
     raiz_dev: str | None = None,
     meu_pid: int | None = None,
 ) -> tuple[dict[str, Segurador], bool]:
-    """``({chave: jogo}, inteira)`` dos ``pads`` (``{chave: vpad}``), numa varredura só; a
-    ``inteira`` diz se a varredura chegou ao fim dentro do orçamento."""
     raiz_proc = RAIZ_PROC if raiz_proc is None else raiz_proc
     alvos, dono_do_no = _alvos_dos_pads(pads, resolver, raiz_dev)
     eu = os.getpid() if meu_pid is None else meu_pid
@@ -137,9 +124,6 @@ def varredura_dos_pads(
 
 
 class VigiaDosNos:
-    """`mexeram`: alguém abriu ou fechou um nó dos pads, pelo ``inotify``? O nó sem leitura (o jogo
-    também não o abre) se tenta a cada pergunta; sem ``inotify``, sempre True."""
-
     def __init__(self, *, libc: Any = None, ler: Callable[[int, int], bytes] = os.read) -> None:
         self._libc = libc
         self._ler = ler
@@ -196,10 +180,6 @@ class VigiaDosNos:
 
 
 class QuemSeguraOsPads:
-    """A `varredura_dos_pads` só quando os nós dos pads mudam, alguém abre ou fecha um deles, um
-    jogo da resposta saiu (o descritor herdado não fecha o nó) ou a varredura anterior não chegou
-    ao fim; fora disso, a resposta guardada (06/12/2026: 23 mil descritores, ~50 ms a cada 2 s)."""
-
     def __init__(self, vigia: VigiaDosNos | None = None) -> None:
         self._vigia = vigia if vigia is not None else VigiaDosNos()
         self._trava = threading.Lock()
@@ -229,7 +209,6 @@ def _diz_quem_aprovou(
     e_jogo: dict[int, tuple[bool, str]],
     dono_do_no: dict[str, str],
 ) -> None:
-    """Registra, só quando muda, o processo que segura cada pad como jogo e o motivo."""
     for dono in set(dono_do_no.values()) - set(achados):
         _APROVADOS_NO_DIARIO.pop(dono, None)
     for dono, segurador in achados.items():
@@ -251,7 +230,6 @@ _TRAVA_DOS_LEITORES = threading.Lock()
 
 
 def leitor_do_dono(dono: Any) -> QuemSeguraOsPads:
-    """O `QuemSeguraOsPads` de ``dono`` (o daemon), um por dono, criado na primeira pergunta."""
     with _TRAVA_DOS_LEITORES:
         leitor = getattr(dono, "_quem_segura_os_pads", None)
         if not isinstance(leitor, QuemSeguraOsPads):
@@ -266,7 +244,6 @@ def quem_segura(
     raiz_proc: str | None = None,
     meu_pid: int | None = None,
 ) -> list[tuple[Segurador, bool, str]]:
-    """Cada processo que segura um dos ``nos``, se conta como jogo e por quê."""
     raiz = RAIZ_PROC if raiz_proc is None else raiz_proc
     eu = os.getpid() if meu_pid is None else meu_pid
     vereditos = []

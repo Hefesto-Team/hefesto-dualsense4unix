@@ -1,4 +1,3 @@
-"""Verificador semântico dos perfis (PERFIL-NASCE-CERTO-01/E4)."""
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -48,7 +47,6 @@ def _de(achados: Sequence[Achado], regra: str) -> list[Achado]:
 
 @pytest.fixture
 def perfis_da_corrupcao() -> list[Profile]:
-    """O arranjo medido no disco do usuário, com nomes/MACs mascarados."""
     return [
         _perfil(
             "editado_na_mao",
@@ -73,7 +71,6 @@ def perfis_da_corrupcao() -> list[Profile]:
 def test_o_disco_do_usuario_produz_exatamente_estes_achados(
     perfis_da_corrupcao: list[Profile],
 ) -> None:
-    """As cinco regras disparam no arranjo real, e nenhuma outra."""
     achados = verificar_perfis(perfis_da_corrupcao)
     assert _regras(achados) == {
         "catch_all_vence_especifico",
@@ -85,7 +82,6 @@ def test_o_disco_do_usuario_produz_exatamente_estes_achados(
 
 
 def test_todo_achado_diz_o_que_fazer(perfis_da_corrupcao: list[Profile]) -> None:
-    """Achado sem cura é alarme que se aprende a ignorar."""
     for achado in verificar_perfis(perfis_da_corrupcao):
         assert achado.cura.strip(), f"{achado.regra} não diz o que fazer"
         assert achado.mensagem.strip()
@@ -95,7 +91,6 @@ def test_todo_achado_diz_o_que_fazer(perfis_da_corrupcao: list[Profile]) -> None
 
 
 def test_disco_saudavel_fica_calado() -> None:
-    """Arranjo coerente = zero achado (o silêncio é o que dá crédito ao alarme)."""
     perfis = [
         _perfil("fallback", match=MatchAny(), priority=0),
         _perfil("ficticio03", match=MatchCriteria(window_class=["ficticio03"]), priority=80),
@@ -106,7 +101,6 @@ def test_disco_saudavel_fica_calado() -> None:
 
 
 def test_catch_all_acima_de_especifico_e_erro() -> None:
-    """`viajante` (any/100) vencendo o perfil do jogo é a armadilha original."""
     achados = _de(
         verificar_perfis(
             [
@@ -123,7 +117,6 @@ def test_catch_all_acima_de_especifico_e_erro() -> None:
 
 
 def test_empate_entre_catch_all_e_especifico_tambem_conta() -> None:
-    """No empate quem vence é a ordem de leitura — 'às vezes certo' é pior."""
     achados = verificar_perfis(
         [
             _perfil("desktop_do_usuario", match=MatchAny(), priority=80),
@@ -134,7 +127,6 @@ def test_empate_entre_catch_all_e_especifico_tambem_conta() -> None:
 
 
 def test_catch_all_abaixo_do_especifico_nao_e_achado() -> None:
-    """O arranjo CERTO (catch-all embaixo) não pode virar alarme."""
     achados = verificar_perfis(
         [
             _perfil("desktop_do_usuario", match=MatchAny(), priority=10),
@@ -145,7 +137,6 @@ def test_catch_all_abaixo_do_especifico_nao_e_achado() -> None:
 
 
 def test_criteria_vazio_conta_como_catch_all() -> None:
-    """`MatchCriteria` sem nenhum campo é catch-all pelo predicado do schema."""
     achados = verificar_perfis(
         [
             _perfil("coop_local", match=MatchCriteria(), priority=90),
@@ -156,7 +147,6 @@ def test_criteria_vazio_conta_como_catch_all() -> None:
 
 
 def test_fallback_no_fundo_da_escala_tem_dispensa() -> None:
-    """`fallback` em 0 é catch-all LEGÍTIMO — acusá-lo seria alarme perpétuo."""
     achados = verificar_perfis(
         [
             _perfil("fallback", match=MatchAny(), priority=0),
@@ -168,7 +158,6 @@ def test_fallback_no_fundo_da_escala_tem_dispensa() -> None:
 
 
 def test_fallback_que_sobe_perde_a_dispensa() -> None:
-    """Um "fallback" em 100 não é fundo de escala — é competidor."""
     achados = verificar_perfis(
         [
             _perfil("fallback", match=MatchAny(), priority=100),
@@ -179,7 +168,6 @@ def test_fallback_que_sobe_perde_a_dispensa() -> None:
 
 
 def test_dispensa_e_por_slug_nao_por_grafia() -> None:
-    """"Fallback" e "fallback" são o mesmo perfil (mesmo arquivo)."""
     achados = verificar_perfis(
         [
             _perfil("Fallback", match=MatchAny(), priority=0),
@@ -190,7 +178,6 @@ def test_dispensa_e_por_slug_nao_por_grafia() -> None:
 
 
 def test_perfil_de_jogo_declarado_com_match_any() -> None:
-    """Pede modo gamepad e casa com tudo = perdeu a regra dele."""
     achados = _de(
         verificar_perfis([_perfil("ficticio03", match=MatchAny(), priority=0, modo="gamepad")]),
         "catch_all_com_cara_de_jogo",
@@ -201,7 +188,6 @@ def test_perfil_de_jogo_declarado_com_match_any() -> None:
 
 
 def test_supressao_de_desktop_tambem_denuncia() -> None:
-    """Suprimir a emulação de desktop é declaração de perfil de jogo."""
     achados = verificar_perfis(
         [_perfil("qualquer_coisa", match=MatchAny(), priority=0, suprime=True)]
     )
@@ -209,7 +195,6 @@ def test_supressao_de_desktop_tambem_denuncia() -> None:
 
 
 def test_nome_generico_com_match_any_fica_calado() -> None:
-    """"desktop", "navegacao", "geral" — nome que diz "vale para tudo"."""
     perfis = [
         _perfil(nome, match=MatchAny(), priority=40)
         for nome in ("desktop", "navegacao", "geral", "meu_perfil")
@@ -218,7 +203,6 @@ def test_nome_generico_com_match_any_fica_calado() -> None:
 
 
 def test_nome_proprio_com_match_any_levanta_aviso() -> None:
-    """`ficticio03` sem alvo é o retrato do perfil que perdeu a regra."""
     achados = _de(
         verificar_perfis([_perfil("ficticio03", match=MatchAny(), priority=100)]),
         "catch_all_com_cara_de_jogo",
@@ -229,13 +213,11 @@ def test_nome_proprio_com_match_any_levanta_aviso() -> None:
 
 
 def test_catch_all_de_nome_proprio_no_piso_nao_e_nagueado() -> None:
-    """Todo alarme precisa ter um jeito de calar seguindo o conselho dele."""
     achados = verificar_perfis([_perfil("nome_do_usuario", match=MatchAny(), priority=0)])
     assert achados == []
 
 
 def test_perfil_de_jogo_declarado_nao_ganha_a_folga_do_piso() -> None:
-    """Modo de jogo casando com TUDO é errado mesmo na prioridade 0."""
     achados = verificar_perfis(
         [_perfil("nome_do_usuario", match=MatchAny(), priority=0, modo="gamepad")]
     )
@@ -243,7 +225,6 @@ def test_perfil_de_jogo_declarado_nao_ganha_a_folga_do_piso() -> None:
 
 
 def test_perfil_manual_de_jogo_nao_e_acusado() -> None:
-    """Quem DECLARA `manual` disse o que queria — não há acidente a apontar."""
     achados = verificar_perfis(
         [_perfil("ficticio03", match=MatchManual(), priority=0, modo="gamepad")]
     )
@@ -251,7 +232,6 @@ def test_perfil_manual_de_jogo_nao_e_acusado() -> None:
 
 
 def test_empate_entre_especificos_e_achado() -> None:
-    """MORDIDA: arrancar `_prioridades_empatadas` some com este achado."""
     achados = _de(
         verificar_perfis(
             [
@@ -267,7 +247,6 @@ def test_empate_entre_especificos_e_achado() -> None:
 
 
 def test_empate_entre_enderecos_disjuntos_nao_e_achado() -> None:
-    """Perfis de jogo na mesma prioridade, cada um com a SUA janela: silêncio."""
     achados = _de(
         verificar_perfis(
             [
@@ -292,7 +271,6 @@ def test_empate_entre_enderecos_disjuntos_nao_e_achado() -> None:
 
 
 def test_empate_com_a_mesma_janela_continua_sendo_achado() -> None:
-    """A outra ponta da mordida: quando a disputa existe, o aviso tem de sair."""
     achados = _de(
         verificar_perfis(
             [
@@ -318,7 +296,6 @@ def test_empate_com_a_mesma_janela_continua_sendo_achado() -> None:
 
 
 def test_processos_disjuntos_tambem_calam() -> None:
-    """O mesmo raciocínio vale para `process_name`, que é AND com a classe."""
     achados = _de(
         verificar_perfis(
             [
@@ -332,7 +309,6 @@ def test_processos_disjuntos_tambem_calam() -> None:
 
 
 def test_um_par_em_disputa_no_meio_de_muitos_disjuntos_sai_sozinho() -> None:
-    """O achado nomeia só quem disputa — os outros não entram na lista."""
     perfis = [
         _perfil(f"jogo{i}", match=MatchCriteria(window_class=[f"steam_app_{i}"]), priority=80)
         for i in range(5)
@@ -346,7 +322,6 @@ def test_um_par_em_disputa_no_meio_de_muitos_disjuntos_sai_sozinho() -> None:
 
 
 def test_empate_com_perfil_manual_nao_conta() -> None:
-    """Perfil só-manual nunca é candidato — empatar com ele não decide nada."""
     achados = verificar_perfis(
         [
             _perfil("ficticio07", match=MatchCriteria(window_class=["s"]), priority=50),
@@ -358,7 +333,6 @@ def test_empate_com_perfil_manual_nao_conta() -> None:
 
 @pytest.mark.parametrize("prioridade", [-1, 201, 1000])
 def test_prioridade_fora_da_faixa_e_erro(prioridade: int) -> None:
-    """0-200 é o que o controle da janela oferece; fora da faixa veio de outro lugar."""
     achados = _de(
         verificar_perfis(
             [_perfil("ficticio03", match=MatchCriteria(window_class=["p"]), priority=prioridade)]
@@ -367,12 +341,11 @@ def test_prioridade_fora_da_faixa_e_erro(prioridade: int) -> None:
     )
     assert len(achados) == 1
     assert achados[0].gravidade == "erro"
-    assert "historico" in achados[0].cura  # (noqa-acento)
+    assert "historico" in achados[0].cura
 
 
 @pytest.mark.parametrize("prioridade", [0, 100, 191, 200])
 def test_prioridade_dentro_da_faixa_passa(prioridade: int) -> None:
-    """191 é suspeito, mas é alcançável pelo slider — outra regra cuida dele."""
     achados = verificar_perfis(
         [_perfil("ficticio03", match=MatchCriteria(window_class=["p"]), priority=prioridade)]
     )
@@ -380,7 +353,6 @@ def test_prioridade_dentro_da_faixa_passa(prioridade: int) -> None:
 
 
 def test_muitos_catch_all_viram_achado() -> None:
-    """MORDIDA: arrancar `_catch_all_demais` some com este achado."""
     perfis = [
         _perfil("fallback", match=MatchAny(), priority=0),
         _perfil("desktop_do_usuario", match=MatchAny(), priority=1),
@@ -393,7 +365,6 @@ def test_muitos_catch_all_viram_achado() -> None:
 
 
 def test_um_catch_all_alem_do_fallback_e_tolerado() -> None:
-    """O perfil de desktop de quem não quer regra nenhuma é legítimo."""
     perfis = [
         _perfil("fallback", match=MatchAny(), priority=0),
         _perfil("desktop", match=MatchAny(), priority=1),
@@ -416,14 +387,6 @@ def test_relatorio_de_disco_saudavel_diz_ok() -> None:
 
 
 def test_o_perfil_de_evento_nao_disputa_janela() -> None:
-    """O perfil de «Aplicar em: Eventos» nasce `MatchAny` (o «Novo» sem jogo), mas a janela não o
-    ativa (`Profile.so_entra_por_evento`): não é catch-all nem disputa preferência. O «Programa
-    aberto» entra pela janela e continua disputando.
-
-    MORDIDA: sem o `so_entra_por_evento` em `_e_catch_all` e `_e_manual`, o doutor e a Sistema
-    acusam «vale para QUALQUER janela» num perfil que janela nenhuma ativa.
-    (D-2010-O-PERFIL-DE-EVENTO-NAO-DISPUTA-JANELA)
-    """
     def _evento(nome: str, momento: str, prioridade: int) -> Profile:
         return _perfil(nome, match=MatchAny(), priority=prioridade).model_copy(
             update={"alvo": "eventos", "evento": momento})

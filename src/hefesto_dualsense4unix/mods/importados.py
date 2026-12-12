@@ -1,11 +1,3 @@
-"""Os arquivos que quem usa importa numa opção ``importar``; o JSON vale a qualquer extensão.
-
-O arquivo é dado da pessoa: entra só depois da régua, e a cópia mora em
-``<config>/mods/<id>/<opção>.importado``. O tema importado passa pela mesma régua do tema do pacote
-(:func:`tema.validar`, só cores e com contraste) e se grava já reescrito. A logo é PNG, JPEG
-ou WebP, conferida pelos bytes, até 256 KB e até 1024 px de lado; SVG nunca, porque roda código.
-O valor da opção é o nome do arquivo de origem, só para a tela; vazio é «nada importado».
-"""
 from __future__ import annotations
 
 import base64
@@ -44,8 +36,6 @@ _NAO_GRAVOU = "O arquivo não foi gravado"
 
 
 def _ler_pequeno(alvo: Path, teto: int) -> bytes:
-    """Os bytes do arquivo que a pessoa escolheu (um link vale), comum e até ``teto``; o resto
-    é a recusa dita."""
     try:
         modo = alvo.stat()
     except OSError:
@@ -96,8 +86,6 @@ def _medidas_do_webp(dados: bytes) -> tuple[int, int] | None:
 
 
 def imagem(dados: bytes) -> tuple[str, int, int] | None:
-    """``(tipo mime, largura, altura)`` de um PNG, JPEG ou WebP conferido pelos bytes, ou
-    ``None`` para qualquer outra coisa."""
     medidas: tuple[int, int] | None = None
     if dados[:8] == b"\x89PNG\r\n\x1a\n" and dados[12:16] == b"IHDR" and len(dados) >= 24:
         mime, medidas = "image/png", struct.unpack(">II", dados[16:24])
@@ -111,7 +99,6 @@ def imagem(dados: bytes) -> tuple[str, int, int] | None:
 
 
 def logo_valida(dados: bytes) -> str:
-    """O tipo mime da logo que passa na régua, ou a recusa dita em uma frase."""
     if len(dados) > TAMANHO_DA_LOGO:
         raise InstalacaoRecusadaError(f"A logo passa de {TAMANHO_DA_LOGO // 1024} KB.")
     achada = imagem(dados)
@@ -127,7 +114,6 @@ def logo_valida(dados: bytes) -> str:
 
 
 def tema_valido(dados: bytes) -> str:
-    """A folha do tema importado já reescrita pela régua, ou a recusa dita."""
     try:
         texto = dados.decode("utf-8")
     except UnicodeDecodeError:
@@ -139,7 +125,6 @@ def tema_valido(dados: bytes) -> str:
 
 
 def css_valido(dados: bytes) -> str:
-    """O CSS importado como veio (o ``meu.css`` guarda o texto da pessoa), se passa na régua."""
     try:
         texto = dados.decode("utf-8")
     except UnicodeDecodeError:
@@ -165,14 +150,11 @@ def json_valido(dados: bytes) -> None:
 
 
 def nome_para_a_tela(origem: Path) -> str:
-    """O nome do arquivo de origem, sem caractere de controle e cortado para caber na linha."""
     limpo = "".join(c for c in origem.name if c.isprintable()).strip()
     return (limpo or "Importado")[:TAMANHO_DO_NOME]
 
 
 def importar(manifesto: Any, opcao_id: str, origem: Path, lugares: Any) -> str:
-    """Confere o arquivo de ``origem`` pela régua do formato da opção, grava a cópia e guarda o
-    nome dele na opção. A opção ``css`` importa para o ``meu.css``. Devolve o nome guardado."""
     from hefesto_dualsense4unix.mods import opcoes
 
     opcao = next((o for o in manifesto.opcoes if o.id == opcao_id), None)
@@ -198,7 +180,6 @@ def importar(manifesto: Any, opcao_id: str, origem: Path, lugares: Any) -> str:
 
 
 def tirar(manifesto: Any, opcao_id: str, lugares: Any) -> None:
-    """Apaga a cópia importada e deixa a opção vazia."""
     from hefesto_dualsense4unix.mods import opcoes
 
     opcao = next((o for o in manifesto.opcoes if o.id == opcao_id), None)
@@ -213,7 +194,6 @@ def tirar(manifesto: Any, opcao_id: str, lugares: Any) -> None:
 
 
 def ler_o_tema(mod_id: str, opcao_id: str, lugares: Any) -> str:
-    """A folha do tema importado (vazia sem cópia). Quem a aplica passa de novo pela régua."""
     try:
         return ler_ou_vazio(caminho(mod_id, opcao_id, lugares), tema.TAMANHO_MAXIMO).decode("utf-8")
     except UnicodeDecodeError:
@@ -221,8 +201,6 @@ def ler_o_tema(mod_id: str, opcao_id: str, lugares: Any) -> str:
 
 
 def css_da_logo(mod_id: str, opcao_id: str, lugares: Any) -> str:
-    """A folha que troca a logo do canto pela importada, montada só de bytes que passam de novo
-    pela régua (a cópia pode ter sido trocada à mão); vazia sem logo que sirva."""
     dados = ler_ou_vazio(caminho(mod_id, opcao_id, lugares), TAMANHO_DA_LOGO)
     try:
         mime = logo_valida(dados)

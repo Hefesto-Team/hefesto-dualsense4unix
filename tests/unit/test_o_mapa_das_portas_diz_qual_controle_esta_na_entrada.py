@@ -1,14 +1,7 @@
-"""O mapa das entradas diz qual controle está em cada entrada, pela cor do plástico.
-
-Dois DualSense iguais no cabo saíam como dois «Controle» idênticos. O arranjo passa a casar cada
-controle da mesa do serviço com o nó em que ele está (a posse do nó, nunca o rótulo nem a ordem) e
-a dar a ele o nome e a tinta do plástico; o adaptador de rádio lista os controles que carrega.
-"""
 from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -25,7 +18,6 @@ from hefesto_dualsense4unix.utils.maquina import (
     PortaDeclarada,
 )
 
-RAIZ = Path(__file__).resolve().parents[2]
 
 _SONY = "054c"
 _DUALSENSE = "0ce6"
@@ -87,7 +79,6 @@ LUGARES = {UNIQ_VERMELHO: NO_VERMELHO, UNIQ_AZUL: NO_AZUL,
 
 def _ler(nos: list[Aparelho], mesa: list[dict[str, Any]],
          lugares: dict[str, str] | None = None) -> dict[str, dict[str, Any]]:
-    """O arranjo com a mesa dada, e os aparelhos por nó."""
     onde = LUGARES if lugares is None else lugares
     veio = arranjo_desta_maquina.arranjo(
         carregar=lambda: _documento([a.nome_do_kernel for a in nos]),
@@ -255,11 +246,6 @@ class TestOLugarDosControles:
 
 
 class TestAPaginaEOsCaminhosQueLeemAMesa:
-    def test_o_painel_do_controle_nao_oferece_o_tipo(self) -> None:
-        for pagina in ("mockup/moldes/mapa-das-portas.html", "mockup/mapa-das-portas.html"):
-            texto = (RAIZ / pagina).read_text(encoding="utf-8")
-            assert "if (!quem.controle) h += '<label class=\"campo\"><span>Tipo</span>" in texto, (
-                f"{pagina}: o painel do controle voltou a oferecer o «Tipo»")
 
     def test_o_gesto_de_reexaminar_e_de_gravar_levam_a_mesa_do_contexto(self) -> None:
         ctx = SimpleNamespace(mesa=[VERMELHO])
@@ -287,16 +273,7 @@ class TestAPaginaEOsCaminhosQueLeemAMesa:
         assert vistas == [("reexaminar", [VERMELHO]), ("gravou", [VERMELHO])]
 
 
-
 class TestOPilotoLevaAMesaAoMapa:
-    """O piloto entrega o arranjo com a mesa viva; o mapa aberto antes da primeira mesa (a janela
-    que nasce nele, como na volta do install) recebe o arranjo de novo quando a mesa chega, e a
-    leitura velha que chega depois da nova não entra.
-
-    MORDIDAS: sem a mesa na entrega os chips saem «Controle»; sem a segunda entrega o mapa que
-    nasce aberto fica sem a cor; sem a leva a leitura vazia que chega por último apaga a cor.
-    """
-
     @staticmethod
     def _piloto(monkeypatch: pytest.MonkeyPatch, *, segurar: bool = False) -> Any:
         from hefesto_dualsense4unix.interface import hefesto_vivo

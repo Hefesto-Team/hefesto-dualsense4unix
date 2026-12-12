@@ -1,10 +1,3 @@
-"""O kit de quem faz extensão: a porta das modificações num arquivo só, só com a biblioteca padrão.
-
-Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod as kit``. A
-``VERSAO_DO_KIT`` é a do Hefesto que o entregou. Entrega o cliente da porta (``Porta``,
-``RecusaDaPorta``), o ambiente ``HEFESTO_MOD_*``, o ``diario``, a espera pelo sinal de parar, os
-leitores com teto (``ler_com_teto``, ``varrer``, ``lista_do_qsettings``) e a ``PortaDeMentira``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -54,12 +47,10 @@ __all__ = [
 
 
 def diario(frase: str) -> None:
-    """Uma linha no diário da extensão: o Hefesto guarda a saída de erro (``mod diario <id>``)."""
     print(frase, file=sys.stderr, flush=True)
 
 
 class RecusaDaPorta(RuntimeError):  # noqa: N818
-    """O ``error`` que a porta devolveu: a mensagem, o ``code`` e o ``data`` dele."""
 
     def __init__(self, mensagem: str, codigo: int | None = None, dados: Any = None) -> None:
         super().__init__(mensagem)
@@ -68,13 +59,11 @@ class RecusaDaPorta(RuntimeError):  # noqa: N818
 
 
 class SemPortaError(RuntimeError):
-    """O processo foi aberto fora do Hefesto: faltam o socket e a ficha no ambiente."""
+    ...
 
 
 @dataclass(frozen=True)
 class Ambiente:
-    """O que o Hefesto passa ao processo da extensão, e mais nada da sessão."""
-
     socket: str
     ficha: str
     id: str = ""
@@ -89,7 +78,6 @@ def _caminho(valor: str | None) -> Path | None:
 
 
 def ambiente_do_hefesto(ambiente: dict[str, str] | None = None) -> Ambiente:
-    """Lê as variáveis ``HEFESTO_MOD_*``; sem o socket e a ficha, levanta :class:`SemPortaError`."""
     env = os.environ if ambiente is None else ambiente
     socket, ficha = env.get("HEFESTO_MOD_SOCKET", ""), env.get("HEFESTO_MOD_FICHA", "")
     if not socket or not ficha:
@@ -105,7 +93,6 @@ def ambiente_do_hefesto(ambiente: dict[str, str] | None = None) -> Ambiente:
 
 
 def ler_as_opcoes(ambiente: Ambiente) -> dict[str, Any]:
-    """As escolhas que valem agora, com o valor do jogo em cena; ``{}`` sem escolha."""
     if ambiente.opcoes is None:
         return {}
     arquivo = ambiente.opcoes / "opcoes.json" if ambiente.opcoes.is_dir() else ambiente.opcoes
@@ -117,8 +104,6 @@ def ler_as_opcoes(ambiente: Ambiente) -> dict[str, Any]:
 
 
 class Porta:
-    """O cliente da porta: JSON-RPC 2.0, um objeto por linha; ``perdas`` conta o descartado."""
-
     def __init__(self, leitor: asyncio.StreamReader, escritor: asyncio.StreamWriter) -> None:
         self._leitor = leitor
         self._escritor = escritor
@@ -174,7 +159,6 @@ class Porta:
             diario(f"a porta: {motivo}")
 
     async def pedir(self, metodo: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
-        """O ``result`` do pedido; o ``error`` da porta vira :class:`RecusaDaPorta`."""
         if self.fechada:
             raise ConnectionError("a porta fechou")
         self._proximo += 1
@@ -202,7 +186,6 @@ class Porta:
 
 
 async def abrir_a_porta(ambiente: Ambiente | None = None) -> Porta:
-    """Abre a porta e diz ``mod.ola`` com a ficha: a primeira palavra que a porta aceita."""
     dado = ambiente or ambiente_do_hefesto()
     porta = await Porta.abrir(dado.socket)
     try:
@@ -214,7 +197,6 @@ async def abrir_a_porta(ambiente: Ambiente | None = None) -> Porta:
 
 
 def fim_pelo_sinal() -> asyncio.Event:
-    """O evento que o ``SIGTERM`` e o ``SIGINT`` acendem; chame no começo, antes de esperar."""
     fim = asyncio.Event()
     laco = asyncio.get_running_loop()
     for sinal in (signal.SIGTERM, signal.SIGINT):
@@ -224,7 +206,6 @@ def fim_pelo_sinal() -> asyncio.Event:
 
 
 async def esperar_o_fim(porta: Porta, fim: asyncio.Event | None = None) -> None:
-    """Fica até o Hefesto pedir (``fim`` aceso pelo sinal) ou a porta fechar, e fecha a porta."""
     parar = fim if fim is not None else fim_pelo_sinal()
 
     async def porta_fechou() -> None:
@@ -241,15 +222,12 @@ async def esperar_o_fim(porta: Porta, fim: asyncio.Event | None = None) -> None:
 
 
 def xdg(variavel: str, padrao: Path) -> Path:
-    """A pasta do ``XDG_*`` quando é caminho absoluto; senão a pasta de padrão."""
     valor = os.environ.get(variavel, "").strip()
     return Path(valor) if os.path.isabs(valor) else padrao
 
 
 @dataclass
 class Leitura:
-    """O que um leitor de arquivo alheio conta: os cortes, as pastas lidas e as ``puladas``."""
-
     cortes: list[str] = field(default_factory=list)
     pastas: list[str] = field(default_factory=list)
     puladas: list[str] = field(default_factory=list)
@@ -259,7 +237,6 @@ class Leitura:
             self.cortes.append(frase)
 
     def pular(self, caminho: str | Path, erro: OSError) -> None:
-        """Anota o que não abriu, com o motivo (o primeiro vai ao diário); o ausente não conta."""
         if isinstance(erro, FileNotFoundError):
             return
         if not self.puladas:
@@ -275,10 +252,6 @@ class Leitura:
 def ler_com_teto(
     caminho: Path, leitura: Leitura | None = None, teto: int = TETO_DE_BYTES,
 ) -> str:
-    """O texto do arquivo, lido em bytes até ``teto``: o resto não entra e ``leitura`` diz o corte.
-
-    Arquivo que não abre devolve ``""``. O teto é em bytes, nunca em linhas.
-    """
     try:
         with open(caminho, "rb") as arquivo:
             bruto = arquivo.read(teto + 1)
@@ -300,11 +273,6 @@ def varrer(
     teto_de_segundos: float = TETO_DE_SEGUNDOS,
     relogio: Callable[[], float] = time.monotonic,
 ) -> Iterator[Path]:
-    """Os arquivos sob ``raizes``, por ``os.scandir``, até ``fundo`` níveis.
-
-    Para no teto de entradas ou no de tempo e diz o corte em ``leitura``; pasta que não abre é
-    pulada sem derrubar a varredura. Não segue link para pasta.
-    """
     registro = leitura if leitura is not None else Leitura()
     inicio = relogio()
     vistas = 0
@@ -339,7 +307,6 @@ def varrer(
 
 
 def lista_do_qsettings(valor: str) -> list[str]:
-    """A lista do QSettings: itens separados por vírgula, com aspas no item que tem vírgula."""
     itens: list[str] = []
     atual: list[str] = []
     dentro = False
@@ -360,17 +327,6 @@ def _controle_de_mentira(posicao: int, transporte: str) -> dict[str, Any]:
 
 
 class PortaDeMentira:
-    """Uma porta das modificações de mentira, num socket de verdade, para provar a extensão.
-
-    Responde ``mod.ola`` com a ficha certa e ``controles.lista`` com ``controles`` (por padrão os
-    quatro, os dois primeiros no cabo e os dois seguintes no rádio); anota todo pedido em
-    ``pedidos`` como ``(método, params)``. ``respostas`` troca o ``result`` de um método (valor ou
-    função de ``params``, que pode levantar :class:`RecusaDaPorta` para recusar só aquele pedido) e
-    ``recusas`` o faz devolver ``error`` com ``(código, mensagem)`` em todo pedido.
-    ``enviar`` empurra um evento para a extensão; ``descartadas`` guarda a linha que a extensão
-    mandou e a porta não entendeu, e ``quedas`` a conexão que caiu no meio. Use com ``async with``.
-    """
-
     FICHA = "ficha-de-mentira"
 
     def __init__(self, controles: list[dict[str, Any]] | None = None) -> None:
@@ -392,7 +348,6 @@ class PortaDeMentira:
         return os.path.join(self._pasta, "mods.sock")
 
     def ambiente(self, mod_id: str = "mentira") -> dict[str, str]:
-        """As variáveis ``HEFESTO_MOD_*`` que o Hefesto passaria ao processo."""
         env = {"HEFESTO_MOD_SOCKET": self.caminho, "HEFESTO_MOD_FICHA": self.FICHA,
                "HEFESTO_MOD_ID": mod_id, "HEFESTO_MOD_API": str(API_DA_PORTA)}
         if self.dados is not None:
@@ -414,11 +369,9 @@ class PortaDeMentira:
         shutil.rmtree(self._pasta, ignore_errors=True)
 
     def pedidos_de(self, metodo: str) -> list[dict[str, Any]]:
-        """Os ``params`` de cada pedido de um método, na ordem em que chegaram."""
         return [params for nome, params in self.pedidos if nome == metodo]
 
     async def enviar(self, metodo: str, params: dict[str, Any]) -> None:
-        """Empurra um evento (``method`` sem ``id``) para a extensão conectada."""
         linha = json.dumps({"jsonrpc": "2.0", "method": metodo, "params": params}).encode() + b"\n"
         for escritor in self._escritores:
             escritor.write(linha)
@@ -430,7 +383,7 @@ class PortaDeMentira:
             return valor(params) if callable(valor) else valor
         if metodo == "mod.ola":
             return {"id": "mentira", "api": API_DA_PORTA,
-                    "permissoes": self.permissoes}  # (noqa-acento)
+                    "permissoes": self.permissoes}
         if metodo == "controles.lista":
             return {"controles": self.controles}
         return {}
@@ -472,7 +425,6 @@ class PortaDeMentira:
 
 
 def rodar(principal: Callable[[Ambiente], Coroutine[Any, Any, Any]]) -> int:
-    """Roda ``principal(ambiente)``; fora do Hefesto, diz por quê no diário e sai com 2."""
     try:
         ambiente = ambiente_do_hefesto()
     except SemPortaError as erro:
@@ -487,8 +439,8 @@ def rodar(principal: Callable[[Ambiente], Coroutine[Any, Any, Any]]) -> int:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["versao"]:  # (noqa-acento)
+    if sys.argv[1:] == ["versao"]:
         print(VERSAO_DO_KIT)
         raise SystemExit(0)
-    diario("uso: python3 hefesto_mod.py versao")  # (noqa-acento)
+    diario("uso: `python3 hefesto_mod.py versao`")
     raise SystemExit(2)

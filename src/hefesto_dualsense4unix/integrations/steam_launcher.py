@@ -1,11 +1,3 @@
-"""Abrir ou mostrar a Steam: a porta do botão PS, do gesto e do «repor o lançador».
-
-A porta é fina, sem pergunta própria. Quem sabe se a Steam está de pé, e de que lar,
-é o ``steam_launch_options`` (``processos_da_steam``, ``steam_running``); quem sabe
-reabri-la, pelo ``steam`` ou pela ``steam://open/main`` que a Flatpak e a Snap
-registram, e conferir que subiu, é o ``reopen_steam``. Com a Steam de pé, o pedido
-é repassado à instância viva, que se mostra: é o «focar» que vale em X11 e em Wayland.
-"""
 from __future__ import annotations
 
 import threading
@@ -18,13 +10,6 @@ _steam_missing_warned = False
 _steam_missing_lock = threading.Lock()
 
 
-def _reset_missing_warning_for_tests() -> None:
-    """Reinicia o flag de warning única. Uso: testes unitarios."""
-    global _steam_missing_warned
-    with _steam_missing_lock:
-        _steam_missing_warned = False
-
-
 def _warn_steam_missing_once() -> None:
     global _steam_missing_warned
     with _steam_missing_lock:
@@ -35,7 +20,6 @@ def _warn_steam_missing_once() -> None:
 
 
 def _steam_de_outro_lar() -> bool:
-    """A Steam de pé é toda de outro `HOME`? Quem responde é o dono da pergunta."""
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     todas = slo.processos_da_steam()
@@ -43,10 +27,6 @@ def _steam_de_outro_lar() -> bool:
 
 
 def open_or_focus_steam() -> bool:
-    """Abre a Steam, ou mostra a que está de pé. ``True`` = a Steam deste lar está de pé.
-
-    Nunca levanta. A Steam de outro lar não ganha outra: a recusa é a de sempre.
-    """
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     try:

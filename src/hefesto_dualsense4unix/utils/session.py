@@ -1,24 +1,3 @@
-"""Persistência de sessão — a escolha do usuário, e os flags que atravessam o reboot.
-
-A ESCOLHA DO USUÁRIO TEM DOIS CAMPOS E UM DONO (`D-2909-O-HEFESTO-ABRE-NA-ESCOLHA-DO-USUARIO`,
-O-HEFESTO-ABRE-NO-ULTIMO-PERFIL-E-O-FREESTYLE-DIZ-A-VERDADE-01, 01/10/2026). O
-`freestyle_ligado.flag` diz se o Freestyle manda; o `session.json` guarda o
-último perfil que o USUÁRIO ativou, fora o Freestyle. Quem responde «qual é a escolha
-do usuário» é :func:`a_escolha_do_usuario`, e quem a grava é :func:`gravar_a_escolha` — só
-o gesto do usuário (`ProfileManager.activate(origin="manual")`) chega lá; o
-autoswitch, o lançamento, o restauro e o «Aplicar» não tocam em nenhum dos dois.
-
-O `active_profile.txt` é ESPELHO da resposta (o Freestyle quando ligado),
-escrito pelo mesmo escritor, para o `profile save --from-active` da CLI. Ninguém
-o lê para decidir. Até 01/10 o boot o lia, e ele vencia o `session.json` na
-divergência: era o seed de migração de julho, cuja convergência já aconteceu.
-
-O `store.active_profile` do daemon (publicado por `daemon.status`/`state_full`)
-é o perfil que VALE agora — outra pergunta: o jogo aberto entra por cima da
-escolha e FICA, até no reinício (:func:`lembrar_o_ultimo_jogo`), até outra escolha ou outro jogo.
-
-Nunca propaga exceção: falha silenciosa em ambos os sentidos.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -63,7 +42,6 @@ _FALHAS_DO_PEDIDO: ContextVar[list[str] | None] = ContextVar("falhas_do_pedido",
 
 @contextlib.contextmanager
 def contando_as_falhas_de_gravacao() -> Iterator[list[str]]:
-    """Neste contexto, a gravação de marca que falha põe o nome do evento na lista devolvida."""
     falhas: list[str] = []
     marca = _FALHAS_DO_PEDIDO.set(falhas)
     try:
@@ -100,13 +78,11 @@ def _escrever_sem_levantar(nome: str, texto: str | None) -> None:
 
 
 def _ler_a_bandeira(nome: str) -> str | None:
-    """O texto da bandeira, `None` sem arquivo; com as bandeiras lidas, de memória."""
     lidas = _BANDEIRAS_LIDAS.get()
     return _texto_no_disco(nome) if lidas is None else lidas.textos.get(nome)
 
 
 def _escrever_a_bandeira(nome: str, texto: str | None) -> None:
-    """Grava a bandeira, e `None` a apaga; com as bandeiras lidas, por quem as abriu."""
     lidas = _BANDEIRAS_LIDAS.get()
     if lidas is None:
         _escrever_no_disco(nome, texto)
@@ -116,7 +92,6 @@ def _escrever_a_bandeira(nome: str, texto: str | None) -> None:
 
 
 def ler_as_bandeiras_do_modo() -> dict[str, str | None]:
-    """O que `com_as_bandeiras_lidas` precisa. Espera o disco; a que não se lê vale como ausente."""
     textos: dict[str, str | None] = {}
     for nome in (_MOUSE_EMULATION_FLAG_FILE, _GAMEPAD_EMULATION_FLAG_FILE,
                  _GAMEPAD_DISABLED_FLAG_FILE):
@@ -132,10 +107,6 @@ def ler_as_bandeiras_do_modo() -> dict[str, str | None]:
 def com_as_bandeiras_lidas(
     textos: Mapping[str, str | None], entregar: Callable[[Callable[[], None]], Any]
 ) -> Iterator[None]:
-    """Neste contexto, as bandeiras do modo se leem de `textos` e gravam por `entregar`, na ordem.
-
-    Quem está no laço e não pode tocar o disco (o arme do lançamento) as leu antes, fora dele.
-    """
     marca = _BANDEIRAS_LIDAS.set(_BandeirasLidas(dict(textos), entregar))
     try:
         yield
@@ -149,7 +120,6 @@ class _Gravacao:
 
 @contextlib.contextmanager
 def _gravando(evento: str, **campos: Any) -> Iterator[_Gravacao]:
-    """O gravador único das marcas: o erro do corpo vira ``warning`` e ``gravou`` fica falso."""
     gravacao = _Gravacao()
     try:
         yield gravacao
@@ -164,7 +134,6 @@ def _session_path() -> Path:
 
 
 def save_last_profile(name: str) -> bool:
-    """Persiste o nome do último perfil ativado em session.json. ``False`` = não gravou."""
     with _gravando("session_save_failed", last_profile=name) as gravacao:
         path = _session_path()
         escrever_inteiro(path, json.dumps({_PROFILE_KEY: name}, ensure_ascii=False))
@@ -173,7 +142,6 @@ def save_last_profile(name: str) -> bool:
 
 
 def load_last_profile() -> str | None:
-    """Retorna o nome do último perfil salvo, ou None se não houver."""
     path = _session_path()
     try:
         raw = path.read_text(encoding="utf-8")
@@ -190,7 +158,6 @@ def load_last_profile() -> str | None:
 
 
 def save_active_marker(name: str) -> bool:
-    """Escreve `active_profile.txt`, o espelho da escolha. ``False``: não gravou."""
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir as _config_dir
 
     with _gravando("active_marker_write_failed", profile=name) as gravacao:
@@ -201,7 +168,6 @@ def save_active_marker(name: str) -> bool:
 
 
 def read_active_marker() -> str | None:
-    """Lê `active_profile.txt`, ou None se ausente/vazio."""
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir as _config_dir
 
     try:
@@ -215,7 +181,6 @@ def read_active_marker() -> str | None:
 
 
 def _e_o_freestyle(nome: object) -> bool:
-    """O nome aponta o Freestyle? Pelo slug, como `profiles.manager.e_o_freestyle`."""
     from hefesto_dualsense4unix.profiles.loader import SLUG_DO_PADRAO
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
@@ -223,7 +188,6 @@ def _e_o_freestyle(nome: object) -> bool:
 
 
 def _o_perfil_carrega(nome: str) -> bool:
-    """Há arquivo para este nome? Pelo dono de «nome vira arquivo», sem semear."""
     from hefesto_dualsense4unix.profiles.loader import arquivo_do_perfil
 
     try:
@@ -233,7 +197,6 @@ def _o_perfil_carrega(nome: str) -> bool:
 
 
 def a_escolha_do_usuario(*, freestyle_ligado: bool | None = None) -> str | None:
-    """A escolha do usuário: o Freestyle ligado, ou o último perfil que o usuário ativou."""
     from hefesto_dualsense4unix.profiles.loader import NOME_DO_PADRAO
 
     try:
@@ -249,7 +212,6 @@ def a_escolha_do_usuario(*, freestyle_ligado: bool | None = None) -> str | None:
 
 
 def resolve_boot_profile() -> str | None:
-    """O nome que o boot restaura — a escolha do usuário (:func:`a_escolha_do_usuario`)."""
     return a_escolha_do_usuario()
 
 
@@ -261,7 +223,6 @@ def _apagar_o_espelho() -> None:
 
 
 def espelhar_a_escolha() -> None:
-    """O `active_profile.txt` passa a dizer a escolha de agora; sem escolha, sai."""
     nome = a_escolha_do_usuario()
     if nome:
         save_active_marker(nome)
@@ -270,11 +231,6 @@ def espelhar_a_escolha() -> None:
 
 
 def gravar_a_escolha(nome: str) -> None:
-    """O escritor único da escolha do usuário: o `session.json` e o espelho.
-
-    O gesto do usuário é o que vem depois do último jogo, então a memória dele sai
-    (:func:`lembrar_o_ultimo_jogo`): o boot seguinte abre no que o usuário ativou.
-    """
     if not _e_o_freestyle(nome):
         save_last_profile(nome)
     esquecer_o_ultimo_jogo()
@@ -294,13 +250,6 @@ _PRAZO_DA_FILA_S = 5.0
 
 
 def _o_ultimo_jogo_fora_do_laco(trabalho: Callable[[], None]) -> None:
-    """Roda a gravação ou o apagar do último jogo sem parar o laço, e na ordem dos pedidos.
-
-    No fio de um laço do ``asyncio`` o trabalho vai para o gravador, com uma chave por pedido: a
-    fila não funde pedidos (o esquecer de um nome não pode engolir o lembrar de outro) e a ordem
-    em que o laço pediu é a do disco. Fora de um laço o trabalho roda aqui, depois dos pedidos
-    que o laço deixou na fila, para que o último pedido seja o último no disco.
-    """
     if no_fio_do_laco():
         gravar_sem_parar_o_laco(f"ultimo_jogo:{next(_PEDIDOS_DO_ULTIMO_JOGO)}", trabalho)
         return
@@ -309,16 +258,6 @@ def _o_ultimo_jogo_fora_do_laco(trabalho: Callable[[], None]) -> None:
 
 
 def lembrar_o_ultimo_jogo(nome: str) -> None:
-    """Grava o perfil do último jogo, o que o boot restaura antes da escolha.
-
-    D-1410-O-PERFIL-FICA-NO-ULTIMO-JOGO (14/10/2026): o controle fica
-    sempre com o perfil do último jogo aberto ou ativado, até o usuário mudar ou
-    outro jogo iniciar, e o reinício do serviço não é mudança do usuário. Medido no
-    mesmo dia: o daemon reiniciou e subiu na escolha à mão (o perfil de outro jogo),
-    com o gamepad desligado, por cima do perfil do jogo que valia. Quem grava é
-    o autoswitch e o lançamento; quem apaga é o gesto do usuário
-    (:func:`gravar_a_escolha`) e o perfil apagado (`manager.esquecer_o_perfil_apagado`).
-    """
     if not isinstance(nome, str) or not nome.strip() or _e_o_freestyle(nome):
         return
     limpo = nome.strip()
@@ -346,7 +285,6 @@ def _ultimo_jogo_cru() -> str | None:
 
 
 def o_ultimo_jogo() -> str | None:
-    """O perfil do último jogo, se ele ainda carrega e não é o Freestyle."""
     nome = _ultimo_jogo_cru()
     if nome and not _e_o_freestyle(nome) and _o_perfil_carrega(nome):
         return nome
@@ -354,10 +292,6 @@ def o_ultimo_jogo() -> str | None:
 
 
 def esquecer_o_ultimo_jogo(nome: str | None = None) -> None:
-    """Apaga a memória do último jogo — toda, ou só se a memória aponta `nome` (pelo slug).
-
-    No fio de um laço o apagar roda no gravador, depois dos pedidos que o laço fez antes.
-    """
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
     def apagar() -> None:
@@ -377,15 +311,6 @@ def esquecer_o_ultimo_jogo(nome: str | None = None) -> None:
 
 
 def o_jogo_em_cena_no_disco() -> int | None:
-    """O appid do jogo aberto AGORA pela sessão do wrapper, lida sem o serviço: ou ``None``.
-
-    O marcador `last_run` fresco, com o pid vivo e sem `last_exit` mais novo: a primeira evidência
-    do `Daemon.appid_em_cena` (`lifecycle._o_appid_da_evidencia`), a única que se lê do disco sem
-    abrir `/proc` nem `/sys`. A tela pergunta isto a cada tique, no fio da janela
-    (`O-FIO-DA-JANELA-NUNCA-ESPERA-01`), e a varredura de processos da Steam, que o serviço faz
-    para o jogo que não passou pelo wrapper, ficaria proibida ali. O que só a varredura vê, o
-    serviço de pé diz (a perna do daemon, e a espera do rodapé). Nunca levanta.
-    """
     try:
         from hefesto_dualsense4unix.daemon.launch_env import (
             pid_is_alive,
@@ -414,7 +339,6 @@ def o_jogo_em_cena_no_disco() -> int | None:
 
 
 def _o_perfil_do_jogo(appid: int) -> str | None:
-    """O nome do perfil que é a regra do jogo, ou `None` (sem o Freestyle)."""
     from hefesto_dualsense4unix.profiles.manager import perfil_do_appid
 
     do_jogo = perfil_do_appid(appid)
@@ -427,15 +351,6 @@ def o_nome_que_o_boot_restaura(
     *, freestyle_ligado: bool, appid_em_cena: int | None,
     perfil_do_jogo: Callable[[int], str | None] = _o_perfil_do_jogo,
 ) -> str | None:
-    """O perfil que vale quando o serviço não diz: o Freestyle ligado, o jogo em cena, o último
-    jogo e, só então, a escolha do usuário.
-
-    O DONO ÚNICO da pergunta que o boot do serviço (`daemon.connection`) e a tela com o serviço
-    calado (:func:`o_nome_que_vale_sem_o_servico`) fazem — `D-3009-O-REINICIO-COM-O-JOGO-ABERTO-
-    NASCE-NO-PERFIL-DO-JOGO`. O boot passa a memória do botão e o `appid_em_cena` do sinal. O
-    Freestyle desligado nunca volta; sem perfil legível, `None`. Levanta só o que os donos de baixo
-    levantam.
-    """
     from hefesto_dualsense4unix.profiles.loader import NOME_DO_PADRAO
 
     if freestyle_ligado:
@@ -456,12 +371,6 @@ _PERFIL_DO_JOGO_LEMBRADO: list[tuple[Any, str | None]] = [(None, None)]
 
 
 def _o_perfil_do_jogo_lembrado(appid: int) -> str | None:
-    """:func:`_o_perfil_do_jogo`, lembrado enquanto a pasta de perfis não muda.
-
-    A tela pergunta a cada tique; ler os perfis todos custa dezenas de milissegundos (41 perfis:
-    64 ms), no fio da janela. A chave é o appid, a pasta e o `mtime` da pasta (a gravação de
-    perfil é por troca de arquivo, que o muda).
-    """
     from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
 
     try:
@@ -478,12 +387,6 @@ def _o_perfil_do_jogo_lembrado(appid: int) -> str | None:
 
 
 def o_nome_que_vale_sem_o_servico() -> str | None:
-    """A pergunta do boot (:func:`o_nome_que_o_boot_restaura`), feita pela tela sem o serviço.
-
-    O botão do Freestyle vem do `freestyle_ligado.flag` (só vale com o perfil no disco) e o jogo em
-    cena, do disco (:func:`o_jogo_em_cena_no_disco`): o que o boot do serviço vai restaurar é o
-    que a tela diz que vale, durante o reinício e fora dele.
-    """
     from hefesto_dualsense4unix.profiles.loader import NOME_DO_PADRAO
 
     manda = load_freestyle_ligado() and _o_perfil_carrega(NOME_DO_PADRAO)
@@ -500,40 +403,29 @@ _REINICIO_SUBIU: list[bool] = [False]
 
 
 def marcar_o_reinicio(prazo_s: float) -> None:
-    """Acende a marca de «o serviço reinicia por gesto desta janela», por `prazo_s`.
-
-    Só a janela que pediu o reinício a conhece (o Reiniciar da bandeja é outro processo). Nasce
-    no pedido, com o serviço ainda parando e subindo: o estado que ele responde nessa fase não
-    vale (:func:`reinicio_subiu`).
-    """
     _REINICIO_ATE[0] = _relogio() + max(0.0, float(prazo_s))
     _REINICIO_SUBIU[0] = False
 
 
 def marcar_que_o_servico_subiu(prazo_s: float) -> None:
-    """O `restart` voltou: o serviço escuta, e a marca segue por `prazo_s` até o boot restaurar."""
     _REINICIO_ATE[0] = _relogio() + max(0.0, float(prazo_s))
     _REINICIO_SUBIU[0] = True
 
 
 def encerrar_o_reinicio() -> None:
-    """Apaga a marca do reinício em curso."""
     _REINICIO_ATE[0] = 0.0
     _REINICIO_SUBIU[0] = False
 
 
 def reinicio_em_curso() -> bool:
-    """A marca está acesa e o prazo não venceu?"""
     return _relogio() < _REINICIO_ATE[0]
 
 
 def reinicio_subiu() -> bool:
-    """Em reinício em curso, o `restart` já voltou? Só então o estado do serviço vale."""
     return reinicio_em_curso() and _REINICIO_SUBIU[0]
 
 
 def esquecer_a_escolha(nome: str | None = None) -> None:
-    """Zera o `last_profile` — todo, ou só se ele aponta `nome` (pelo slug)."""
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
     atual = load_last_profile()
@@ -555,7 +447,6 @@ _COPIA_DA_SESSAO = "session-antes-da-escolha.json"
 
 
 def _so_o_freestyle_na_pasta() -> bool:
-    """A pasta dos perfis não tem perfil além do Freestyle? Nunca levanta."""
     from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
 
     try:
@@ -565,7 +456,6 @@ def _so_o_freestyle_na_pasta() -> bool:
 
 
 def _a_marca_antiga_ganha_o_nome_novo(base: Path, marca: Path) -> None:
-    """A marca gravada com o nome de antes de 30/10/2026 se lê uma vez e passa ao nome novo."""
     antiga = base / MARCA_DA_ESCOLHA_ANTIGA
     with contextlib.suppress(OSError):
         if antiga.exists() and not marca.exists():
@@ -575,7 +465,6 @@ def _a_marca_antiga_ganha_o_nome_novo(base: Path, marca: Path) -> None:
 
 
 def migrar_a_escolha_do_usuario() -> str | None:
-    """Uma vez só, com marca: a máquina nova e a sessão que apontava o Freestyle."""
     import shutil
 
     from filelock import FileLock
@@ -615,7 +504,6 @@ _PAUSED_FLAG_FILE = "paused.flag"
 
 
 def save_paused_state(paused: bool) -> bool:
-    """Persiste se o daemon está pausado (FEAT-DAEMON-PAUSE-RESUME-01). ``False`` = não gravou."""
     with _gravando("paused_state_save_failed", paused=paused) as gravacao:
         flag = config_dir(ensure=True) / _PAUSED_FLAG_FILE
         if paused:
@@ -627,7 +515,6 @@ def save_paused_state(paused: bool) -> bool:
 
 
 def load_paused_state() -> bool:
-    """Retorna True se o daemon foi deixado pausado na sessão anterior."""
     try:
         return (config_dir() / _PAUSED_FLAG_FILE).exists()
     except Exception:
@@ -639,7 +526,6 @@ _FLAG_DO_CADEADO_ANTIGO = "autoswitch_locked.flag"
 
 
 def save_freestyle_ligado(ligado: bool) -> bool:
-    """Persiste o Modo Freestyle (O-FREESTYLE-E-UMA-CAMADA-SO-01). ``False``: não gravou."""
     with _gravando("freestyle_ligado_nao_salvou", ligado=ligado) as gravacao:
         flag = config_dir(ensure=True) / _FREESTYLE_LIGADO_FLAG_FILE
         if ligado:
@@ -651,7 +537,6 @@ def save_freestyle_ligado(ligado: bool) -> bool:
 
 
 def _o_cadeado_antigo_vira_freestyle(base: Path) -> None:
-    """One-shot: o `autoswitch_locked.flag` LIGADO vira `freestyle_ligado.flag`."""
     antigo = base / _FLAG_DO_CADEADO_ANTIGO
     if not antigo.exists():
         return
@@ -663,7 +548,6 @@ def _o_cadeado_antigo_vira_freestyle(base: Path) -> None:
 
 
 def load_freestyle_ligado() -> bool:
-    """True se o Modo Freestyle foi deixado ligado na sessão anterior."""
     try:
         base = config_dir()
         with contextlib.suppress(OSError):
@@ -677,7 +561,6 @@ _NATIVE_MODE_FLAG_FILE = "native_mode.flag"
 
 
 def save_native_mode(active: bool, *, emu_stash: dict[str, Any] | None = None) -> bool:
-    """Persiste o Modo Nativo (FEAT-NATIVE-MODE-01) — existe = ativo. ``False`` = não gravou."""
     with _gravando("native_mode_save_failed", active=active) as gravacao:
         _escrever_a_bandeira(
             _NATIVE_MODE_FLAG_FILE, json.dumps(emu_stash or {}) if active else None)
@@ -686,7 +569,6 @@ def save_native_mode(active: bool, *, emu_stash: dict[str, Any] | None = None) -
 
 
 def load_native_mode() -> tuple[bool, dict[str, Any]]:
-    """Retorna (ativo, emu_stash) da sessão anterior."""
     try:
         path = config_dir() / _NATIVE_MODE_FLAG_FILE
         if not path.exists():
@@ -707,7 +589,6 @@ _MOUSE_EMULATION_FLAG_FILE = "mouse_emulation.flag"
 
 
 def _read_mouse_flag() -> dict[str, Any] | None:
-    """Lê o flag de mouse cru: ``None`` = arquivo ausente (nunca configurada)."""
     try:
         texto = _ler_a_bandeira(_MOUSE_EMULATION_FLAG_FILE)
     except Exception:
@@ -739,7 +620,6 @@ def save_mouse_emulation(
     speed: int | None = None,
     scroll_speed: int | None = None,
 ) -> bool:
-    """Persiste a PREFERÊNCIA de emulação de mouse: toggle + velocidades. ``False`` = não gravou."""
     with _gravando("mouse_emulation_state_save_failed", enabled=enabled) as gravacao:
         anterior = _read_mouse_flag() or {}
         payload: dict[str, Any] = {"enabled": bool(enabled)}
@@ -759,7 +639,6 @@ def save_mouse_emulation(
 
 
 def load_mouse_preference() -> tuple[bool | None, int | None, int | None]:
-    """Preferência de mouse persistida: ``(ligada|None, speed, scroll_speed)``."""
     data = _read_mouse_flag()
     if data is None:
         return None, None, None
@@ -767,7 +646,6 @@ def load_mouse_preference() -> tuple[bool | None, int | None, int | None]:
 
 
 def load_mouse_emulation() -> tuple[bool, int | None, int | None]:
-    """Retorna ``(ligada, speed, scroll_speed)`` da sessão anterior."""
     enabled, speed, scroll_speed = load_mouse_preference()
     return bool(enabled), speed, scroll_speed
 
@@ -776,18 +654,6 @@ _KEYBOARD_EMULATION_FLAG_FILE = "keyboard_emulation.flag"
 
 
 def save_keyboard_emulation(enabled: bool) -> bool:
-    """Persiste a PREFERÊNCIA de emulação de teclado (EMULACAO-NO-JOGO-01).
-
-    Molde exato do `save_mouse_emulation` (HARM-06): JSON com a chave
-    ``enabled``, gravado nos DOIS sentidos — o "off" é uma decisão de produto e tem de
-    ficar escrito, não apagado. Até esta sprint o teclado emulado não tinha
-    lugar nenhum onde ser desligado: o default `True` de
-    `DaemonConfig.keyboard_emulation_enabled` vencia sempre, e o R1 (Alt+Tab no
-    mapa default) trocava de aplicativo dentro do jogo do usuário.
-
-    Não usa `session.json`: `save_last_profile` reescreve aquele arquivo inteiro.
-    Nunca propaga exceção (o IPC/boot não pode cair por I/O): ``False`` = não gravou.
-    """
     with _gravando("keyboard_emulation_state_save_failed", enabled=enabled) as gravacao:
         flag = config_dir(ensure=True) / _KEYBOARD_EMULATION_FLAG_FILE
         escrever_inteiro(flag, json.dumps({"enabled": bool(enabled)}) + "\n")
@@ -796,18 +662,6 @@ def save_keyboard_emulation(enabled: bool) -> bool:
 
 
 def load_keyboard_preference() -> bool | None:
-    """Preferência persistida do teclado emulado: ``True``/``False``/``None``.
-
-    ``None`` = **nunca configurada** (arquivo ausente, que é o caso de toda
-    instalação anterior a esta sprint). Quem lê no boot mantém, nesse caso, o
-    default histórico da config (`DaemonConfig.keyboard_emulation_enabled`,
-    hoje `True`) — ver a precedência em `daemon/lifecycle.py:914-917`.
-
-    Tolerante a conteúdo legado/malformado do mesmo jeito que
-    `_read_mouse_flag`: arquivo vazio ou JSON inválido conta como "ligada" (era
-    o que existir-o-arquivo queria dizer), tipo errado em ``enabled`` também.
-    Erro de I/O vira ``None`` (nunca decidiu) — fail-safe é não mudar nada.
-    """
     try:
         flag = config_dir() / _KEYBOARD_EMULATION_FLAG_FILE
         if not flag.exists():
@@ -836,8 +690,6 @@ TIPOS_DE_NAVEGACAO = ("interna", "computador")
 def save_navegacao_interna(
     ligada: bool, tipo: str, *, interna: bool = True, uso_geral: bool = True
 ) -> bool:
-    """Guarda a Navegação Interna e as pílulas Interna e Uso geral; ``False`` = não gravou.
-    """
     with _gravando("navegacao_interna_nao_salvou", ligada=ligada) as gravacao:
         tipo_valido = tipo if tipo in TIPOS_DE_NAVEGACAO else TIPOS_DE_NAVEGACAO[0]
         flag = config_dir(ensure=True) / _NAVEGACAO_INTERNA_FLAG_FILE
@@ -849,13 +701,6 @@ def save_navegacao_interna(
 
 
 def load_navegacao_interna() -> tuple[bool, str]:
-    """``(ligada, tipo)`` guardados; sem arquivo, nasce ligada no tipo Interna.
-
-    Nasce LIGADA (ordem de 19/10/2026: a Interna só age com a janela na
-    frente, e fora da janela os botões voltam ao jogo). Caducou nesse dia o «nasce
-    desligada na primeira vez» (*«possa Ligar o modo e mandar ver»*). A escolha
-    gravada continua valendo; conteúdo malformado conta como nunca escolhido.
-    """
     try:
         flag = config_dir() / _NAVEGACAO_INTERNA_FLAG_FILE
         if not flag.exists():
@@ -873,8 +718,6 @@ def load_navegacao_interna() -> tuple[bool, str]:
 
 
 def load_permitidas() -> tuple[bool, bool, bool]:
-    """``(interna, uso_geral, guardadas)``. Sem as chaves, migra: a pílula da escolha antiga e o Uso
-    geral acesos (o Big Picture ligado é a Steam); ``guardadas`` falso pede gravar."""
     try:
         flag = config_dir() / _NAVEGACAO_INTERNA_FLAG_FILE
         data = (json.loads(flag.read_text(encoding="utf-8").strip() or "{}")
@@ -893,17 +736,11 @@ def load_permitidas() -> tuple[bool, bool, bool]:
 
 _BIG_PICTURE_FLAG_FILE = "big_picture.flag"
 NA_STEAM_BIG_PICTURE = "big-picture"
-NA_STEAM_PADRAO = "padrao"  # (noqa-acento)
+NA_STEAM_PADRAO = "padrao"
 NA_STEAM_ACEITOS = (NA_STEAM_BIG_PICTURE, NA_STEAM_PADRAO)
 
 
 def save_big_picture(ligado: bool, na_steam: str = NA_STEAM_BIG_PICTURE) -> bool:
-    """Guarda o «Modo Big Picture» e o que a Steam navega: ``{"ligado", "na_steam"}``.
-
-    A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01. É da
-    máquina e não do perfil, como a Navegação Interna: trocar de perfil não o
-    desliga. O I/O nunca derruba o IPC; ``False`` = não gravou.
-    """
     with _gravando("big_picture_nao_salvou", ligado=ligado) as gravacao:
         flag = config_dir(ensure=True) / _BIG_PICTURE_FLAG_FILE
         escrever_inteiro(
@@ -913,7 +750,6 @@ def save_big_picture(ligado: bool, na_steam: str = NA_STEAM_BIG_PICTURE) -> bool
 
 
 def load_big_picture() -> bool:
-    """O que foi guardado; sem arquivo, ou malformado, nasce desligado."""
     try:
         flag = config_dir() / _BIG_PICTURE_FLAG_FILE
         if not flag.exists():
@@ -925,7 +761,6 @@ def load_big_picture() -> bool:
 
 
 def load_na_steam() -> str:
-    """O que a Steam navega, guardado; sem arquivo, sem o campo ou malformado, o Big Picture."""
     try:
         flag = config_dir() / _BIG_PICTURE_FLAG_FILE
         if not flag.exists():
@@ -941,12 +776,6 @@ _PLUGINS_FLAG_FILE = "plugins.flag"
 
 
 def save_plugins_enabled(enabled: bool) -> bool:
-    """Grava a escolha de ligar os plugins (``hefesto plugin ligar|desligar``).
-
-    Plugin de terceiro roda com os privilégios do daemon: ligado só pela mão
-    de quem o instalou, e desligado é o padrão (OS-INTERRUPTORES-QUE-NINGUEM-LIGA-01,
-    02/10/2026). Vale na próxima subida do daemon. ``False`` = não gravou.
-    """
     with _gravando("plugins_flag_save_failed", enabled=enabled) as gravacao:
         flag = config_dir(ensure=True) / _PLUGINS_FLAG_FILE
         escrever_inteiro(flag, json.dumps({"enabled": bool(enabled)}) + "\n")
@@ -954,7 +783,6 @@ def save_plugins_enabled(enabled: bool) -> bool:
 
 
 def load_plugins_enabled() -> bool:
-    """A escolha gravada por :func:`save_plugins_enabled`; sem arquivo, desligado."""
     try:
         flag = config_dir() / _PLUGINS_FLAG_FILE
         if not flag.exists():
@@ -969,12 +797,6 @@ _METRICS_FLAG_FILE = "metrics.flag"
 
 
 def save_metrics_enabled(enabled: bool) -> bool:
-    """Grava a escolha de expor as métricas (``hefesto metrics ligar|desligar``).
-
-    Ferramenta de diagnóstico, desligada por padrão: só a mão de quem quer
-    medir a liga (OS-INTERRUPTORES-QUE-NINGUEM-LIGA-01, 03/10/2026). Vale na
-    próxima subida do daemon. ``False`` = não gravou.
-    """
     with _gravando("metrics_flag_save_failed", enabled=enabled) as gravacao:
         flag = config_dir(ensure=True) / _METRICS_FLAG_FILE
         escrever_inteiro(flag, json.dumps({"enabled": bool(enabled)}) + "\n")
@@ -982,7 +804,6 @@ def save_metrics_enabled(enabled: bool) -> bool:
 
 
 def load_metrics_enabled() -> bool:
-    """A escolha gravada por :func:`save_metrics_enabled`; sem arquivo, desligada."""
     try:
         flag = config_dir() / _METRICS_FLAG_FILE
         if not flag.exists():
@@ -999,7 +820,6 @@ _GAMEPAD_DISABLED_FLAG_FILE = "gamepad_disabled.flag"
 
 
 def save_gamepad_emulation(enabled: bool, flavor: str | None = None) -> bool:
-    """Persiste o estado do gamepad virtual (FEAT-DSX-GAMEPAD-FLAVOR-01). ``False`` = não gravou."""
     with _gravando("gamepad_emulation_state_save_failed", enabled=enabled) as gravacao:
         if enabled:
             _escrever_a_bandeira(
@@ -1013,7 +833,6 @@ def save_gamepad_emulation(enabled: bool, flavor: str | None = None) -> bool:
 
 
 def load_gamepad_preference() -> tuple[bool | None, str | None]:
-    """Preferência PERSISTIDA do gamepad virtual: ``(ligado|None, flavor)``."""
     try:
         texto = _ler_a_bandeira(_GAMEPAD_EMULATION_FLAG_FILE)
         if texto is not None:
@@ -1032,7 +851,6 @@ ORIGEM_DA_MIGRACAO_UNICA = "migracao_unica"
 
 
 def save_gamepad_caminho(caminho: str | None, *, origem: str | None = None) -> bool:
-    """Persiste o caminho escolhido, com a origem e a hora; vazio apaga. ``False`` = não gravou."""
     with _gravando("gamepad_caminho_save_failed", origem=origem) as gravacao:
         alvo = config_dir(ensure=True) / _GAMEPAD_CAMINHO_FLAG_FILE
         if caminho and caminho.strip():
@@ -1051,7 +869,6 @@ def save_gamepad_caminho(caminho: str | None, *, origem: str | None = None) -> b
 
 
 def load_gamepad_caminho_com_origem() -> tuple[str | None, str | None]:
-    """``(caminho, origem)`` gravados, crus. O arquivo antigo tem origem ``None``."""
     try:
         alvo = config_dir() / _GAMEPAD_CAMINHO_FLAG_FILE
         if not alvo.exists():
@@ -1078,7 +895,6 @@ def load_gamepad_caminho_com_origem() -> tuple[str | None, str | None]:
 
 
 def load_gamepad_emulation() -> tuple[bool, str | None]:
-    """Retorna (ligado, flavor) do gamepad virtual da sessão anterior."""
     enabled, flavor = load_gamepad_preference()
     return bool(enabled), flavor
 
@@ -1088,7 +904,6 @@ _COOP_ENABLED_FLAG_FILE_LEGACY = "coop_enabled.flag"
 
 
 def save_coop_enabled(enabled: bool) -> bool:
-    """Faxina dos flags de co-op — NUNCA grava opt-out (lápide). ``False``: não gravou."""
     with _gravando("coop_enabled_state_save_failed", pedido=bool(enabled)) as gravacao:
         cfg = config_dir(ensure=True)
         (cfg / _COOP_ENABLED_FLAG_FILE_LEGACY).unlink(missing_ok=True)
@@ -1105,7 +920,6 @@ MARCA_DA_MASCARA_DEVOLVIDA = ".mascara_xbox_do_vazamento_devolvida"
 
 
 def migracao_ainda_nao_feita(marca: str) -> bool:
-    """True só na primeira chamada: grava a marca e deixa a migração rodar."""
     try:
         alvo = config_dir(ensure=True) / marca
         if alvo.exists():
@@ -1118,7 +932,6 @@ def migracao_ainda_nao_feita(marca: str) -> bool:
 
 
 def migrate_coop_optout() -> bool:
-    """One-shot: apaga o `coop_disabled.flag` das versões antigas. True = migrou."""
     try:
         cfg = config_dir(ensure=True)
         marker = cfg / _COOP_OPTOUT_MIGRATION_MARKER
@@ -1140,7 +953,6 @@ _ZEROS_DOS_SENSORES_FILE = "zeros-dos-sensores.json"
 
 
 def ler_os_zeros() -> dict[str, Any]:
-    """Os zeros guardados, como o arquivo os tem; vazio sem arquivo ou com arquivo torto."""
     try:
         dados = json.loads((config_dir() / _ZEROS_DOS_SENSORES_FILE).read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError, OSError, UnicodeDecodeError):
@@ -1152,7 +964,6 @@ def ler_os_zeros() -> dict[str, Any]:
 
 
 def gravar_os_zeros(dados: dict[str, Any]) -> bool:
-    """Grava os zeros por troca atômica. True = gravou."""
     try:
         path = config_dir(ensure=True) / _ZEROS_DOS_SENSORES_FILE
         texto = json.dumps(dados, ensure_ascii=False, indent=1, sort_keys=True)
@@ -1171,8 +982,6 @@ _PREF_ANTIGA_DA_NAVEGACAO = "jogar_navegacao_no_desligado"
 
 
 def save_arranjo_do_desktop(arranjo: str) -> bool:
-    """Guarda o arranjo do `desktop` (``{"arranjo": ...}``); valor fora da lista não grava e diz
-    ``False``."""
     if arranjo not in ARRANJOS_DO_DESKTOP:
         return False
     with _gravando("arranjo_do_desktop_nao_salvou", arranjo=arranjo) as gravacao:
@@ -1182,7 +991,6 @@ def save_arranjo_do_desktop(arranjo: str) -> bool:
 
 
 def load_arranjo_do_desktop() -> str:
-    """O arranjo guardado; sem ele, o último clique da janela; sem os dois, o Point and click."""
     try:
         flag = config_dir() / _ARRANJO_DO_DESKTOP_FILE
         if flag.exists():

@@ -27,7 +27,6 @@ from hefesto_dualsense4unix.mods import tema as _tema
 import pacotes as _pacote_base
 
 def _valor(no, ja):
-    """O valor de um nó de AST, resolvendo NOME contra o que já foi lido."""
     if isinstance(no, ast.Name):
         return ja[no.id]
     if isinstance(no, ast.Attribute):
@@ -42,7 +41,6 @@ def _valor(no, ja):
 
 
 def _constantes(caminho, nomes):
-    """As constantes de módulo daquele arquivo, lidas sem importar nada."""
     arvore = ast.parse(pathlib.Path(caminho).read_text())
     ja, achado = {}, {}
     for no in arvore.body:
@@ -92,7 +90,6 @@ _spec.loader.exec_module(_fala)
 
 
 def num(valor):
-    """`1600` → `1.600`; `260.4` → `260,4`; `1106.8` → `1.106,8`."""
     inteiro, _, decimal = _fala.formata_pt_br(valor).partition(",")
     milhar = f"{int(inteiro):,}".replace(",", ".")
     return milhar if decimal == "0" and float(valor).is_integer() else f"{milhar},{decimal}"
@@ -123,7 +120,6 @@ if faltam := {c["pref"] for c in MESA} - set(DA_CONTROLES):
     raise SystemExit(f"ERRO: a MESA tem {sorted(faltam)} e o ESTADO da aba02 não.")
 
 SEGUE_O_GLOBAL = _aba_conexoes.SEGUE_O_GLOBAL
-BOTAO_DO_MIC = _pacote08.FALA_DO_BOTAO_DO_MIC[True]
 
 
 CASA_DO_TETO_GLOBAL = _aba_conexoes.CASA_DO_TETO_GLOBAL
@@ -137,15 +133,8 @@ ADAPTADORES = [
      "detalhe": "M.2", "prefs": []},
 ]
 
-RADIOS_VIZINHOS = [
-    ("Wi-Fi interno (banda 2,4)", "Wi-Fi", False),
-    ("Receptor sem fio", "Teclado", False),
-    ("2.4G Wireless Rcvr", "— O que é? —", True),
-    ("Unknown aaaa:bbbb", "— O que é? —", True),
-]
 
 def sel(opcoes, escolhida, classe="pronto", dica="", gesto="", campo=""):
-    """Um `<select>` com a opção escolhida marcada — uma forma só na tela."""
     marca = f' data-gesto="{gesto}"' if gesto else ""
     endereco = f' data-campo="{campo}" data-hef-alvo="valor"' if campo else ""
     corpo = "".join(f'<option{" selected" if o == escolhida else ""}>{o}</option>'
@@ -161,7 +150,6 @@ _PALAVRA = _constantes(
 
 
 def palavra_do_transporte(cru):
-    """`usb` → `USB`, `bt` → `BT`. A tabela do dono, lida por AST."""
     bruto = str(cru or "").strip()
     if not bruto:
         return _PALAVRA["PALAVRA_DE_TRANSPORTE_DESCONHECIDO"]
@@ -169,7 +157,6 @@ def palavra_do_transporte(cru):
 
 
 def transporte_de(c):
-    """`usb`/`bt` do controle da CENA — a chave CRUA, nunca a palavra da tela."""
     cru = str(c.get("transporte") or "").strip().lower()
     if cru:
         return cru
@@ -184,7 +171,6 @@ def transporte_de(c):
 
 
 def e_radio(c):
-    """Este controle da cena fala por rádio? — uma comparação só para o arquivo."""
     return transporte_de(c) == "bt"
 
 
@@ -198,12 +184,6 @@ PEDIDO_DO_DESENHO = {"aparelho": "AABBCC0000F7", "lugar": "L1", "nome": MESA[2][
 
 
 def _dicas_da_cena():
-    """As dicas do mockup, pelas MESMAS funções do produto (`a08_conexoes._html_das_dicas`).
-
-    Os fatos são de mentira e dizem o que o desenho 4 mostra: um adaptador sufocado com o controle
-    que a central manda para outro, o Wi-Fi colado nos rádios, o teclado só no hub (com o de→para)
-    e uma conferência de energia, que cai em «mais 1».
-    """
     frase = _ordens.Linha(texto="Ele emite ruído em cima da faixa dos controles.",
                           selo=_ordens.DERIVADO_DA_CONTA)
     fala_melhor = _ordens.Linha(
@@ -223,11 +203,11 @@ def _dicas_da_cena():
                 controle="p2", jogador=2, nome_do_controle=MESA[1]["nome"], de_id="meio",
                 de_nome="Meio", para_id="direita", para_nome="Direita", controles_no_de=3,
                 bons=20, sufocado=True)),
-            _dicas.dica_da_ordem(wifi, "atencao", slot=0, dica_de_ignorar=_pacote08.DICA_DO_IGNORAR),  # (noqa-acento)
-            _dicas.dica_da_ordem(teclado, "atencao", slot=1, de="Entrada 4", para="Entrada 9",  # (noqa-acento)
+            _dicas.dica_da_ordem(wifi, "atencao", slot=0, dica_de_ignorar=_pacote08.DICA_DO_IGNORAR),
+            _dicas.dica_da_ordem(teclado, "atencao", slot=1, de="Entrada 4", para="Entrada 9",
                                  dica_de_ignorar=_pacote08.DICA_DO_IGNORAR),
             _dicas.dica_da_conferencia(
-                "energia_das_portas", "Energia das entradas", "atencao",  # (noqa-acento)
+                "energia_das_portas", "Energia das entradas", "atencao",
                 "A entrada 12 entrega menos corrente do que o aparelho pede."),
         ],
         ["Suporte ao controle", "Pareamentos salvos"])
@@ -655,7 +635,6 @@ _ABRE_O_DESENHO = '<svg data-colorway="'
 
 
 def _a_tabela_dos_28() -> str:
-    """As 28 cores do DualSense, lidas do desenho — a TABELA, publicada uma vez."""
     achado = _CORES_NO_DESENHO.search(DS)
     if not achado:
         raise SystemExit(
@@ -673,7 +652,6 @@ TABELA_DAS_CORES = (
 
 
 def desenho_do_controle(c, luz):
-    """O desenho pequeno da linha, com ENDEREÇO e sem a folha podada."""
     x = svg(c["pref"], c["cor"], classes="ds-svg ds-mini", luz=luz, lampadas=False)
     if _ABRE_O_DESENHO not in x:
         raise SystemExit(
@@ -693,7 +671,6 @@ def desenho_do_controle(c, luz):
 
 
 def nome_do_lugar_vazio(c):
-    """O rótulo do lugar sem aparelho: «P3 • Desconectado» (conserto de 14/10/2026, q4B)."""
     return (f'<b>P{c["jogador"]}</b><span class="sep">{_pacote_base.PONTO_DO_ROTULO}</span>'
             f'{_pacote_base.SEM_NINGUEM_AQUI}')
 
@@ -702,9 +679,6 @@ DONO_DICA = ("Escreva o nome de quem joga com este controle. O nome fica no cont
              "vale em qualquer entrada e adaptador. Apague para voltar a «P N».")
 
 DICAS_DA_CENA = _dicas_da_cena()
-
-
-ENDERECO_DA_CENA = "aa:bb:cc:00:00:0{}"
 
 
 def _selos_da_cena(c):
@@ -719,45 +693,9 @@ def _selos_da_cena(c):
 
 
 def linha_do_controle(c):
-    """Um controle do acordeão: a linha fechada e o corpo que a linha abre.
-
-    Nada aqui é digitado por controle: a cor da borda sai do desenho, a cor da
-    luz sai do produto, o rótulo sai da ordem de produto, a máscara e a bateria saem
-    da aba Controles, e o transporte decide o que a linha pode prometer.
-
-    UMA FUNÇÃO SÓ PARA OS QUATRO LUGARES — 07/09/2026, e os dois ramos que
-    havia aqui eram o defeito. O lugar VAZIO tinha marcação própria, sem um
-    `data-campo` por dentro; `conectado` agora decide DUAS coisas, e só as duas:
-
-      a) a classe e o atributo do cartão (`off` + `data-conectado="nao"`);
-      b) o TEXTO INICIAL de cada campo — o travessão no lugar do valor.
-
-    A ESTRUTURA É A MESMA NOS QUATRO, e é isso que cura o defeito. Medido em
-    07/09/2026 com os quatro DualSense do usuário na mesa: o daemon publicava quatro,
-    a carga chegava com `colunas = ['p1','p2','p3','p4']` e os quatro em
-    `ocupados`, e a tela mostrava DOIS. O passo 2 do piloto
-    (`hefesto_vivo.pintar`) procura `data-campo="k"` DENTRO do bloco
-    `[data-controle="pN"]`; sem endereço, o dado chega e não tem onde
-    pousar. O `data-controle` do lugar vazio nasceu em 03/09 — decisão de produto,
-    *"tem que aparecer desligado enquanto não tem nenhum controle; a partir do
-    momento que tiver, ele aparece o controle devidamente conectado"* — e essa
-    cura ficou pela metade: o endereço do BLOCO chegou, o dos CAMPOS não.
-
-    E DOIS RAMOS QUE DUPLICAM ESTRUTURA ENVELHECEM SEPARADOS. Este par
-    envelheceu: entre 03/09 e 06/09 o lugar cheio ganhou `luz-trava`,
-    `luz-dica`, `luz-texto`, `luz-espera` e o endereço do desenho — cinco
-    endereços novos, nenhum deles no ramo de baixo, e ninguém percebeu porque
-    não havia como perceber.
-
-    O QUE `conectado` NÃO DECIDE MAIS: se o cartão ABRE. Isso agora é CSS
-    (`.gc-item.off`), e a razão está escrita lá — o piloto escreve valores, não
-    marcação, e um cartão que nasce sem `<label>` não ganha um quando o
-    controle chega.
-    """
     conectado = c.get("conectado", True)
 
     def vale(cheio, vazio=TRAVESSAO):
-        """O texto inicial deste campo: o valor lido, ou o travessão."""
         return cheio if conectado else vazio
 
     no_radio = e_radio(c)
@@ -789,8 +727,6 @@ def linha_do_controle(c):
           </div>'''
 
 
-POR_NOMEAR = [v for v in RADIOS_VIZINHOS if v[2]]
-JA_NOMEADOS = [v for v in RADIOS_VIZINHOS if not v[2]]
 JOGADORES_NO_CABO = " e o ".join(f"Player {c['jogador']}" for c in NO_CABO)
 
 
@@ -800,24 +736,12 @@ def _plural(n, um, muitos):
 
 ALTURA = 828
 VISIVEL = 542
-UTIL = 508
-ESCONDE = 286
-ESCONDE_ANTES = 332
 Q_GESTAO, Q_EXAME, Q_RADIO = 219, 204, 343
-Q_GESTAO_ANTES = 265
-VISIVEL_3 = 75
-VISIVEL_3_ANTES = 29
-TETO_DOS_DOIS = 434
 DESEMPENHO = 145
 INVENTARIO = 130
 TODOS = 339
-TODOS_ANTES = 409
-ESCONDE_TODOS = 406
-ESCONDE_TODOS_ANTES = 476
 H_ESCOLHA = int(re.search(r"--h-escolha:(\d+)px",
                           (pathlib.Path(__file__).resolve().parent / "topo.html").read_text()).group(1))
-ALT_TV = 1080
-UTIL_TV = 831
 
 
 MAPA = _constantes(
@@ -842,7 +766,6 @@ SALA = _constantes(
 
 
 def _confere_no_produto(caminho, frases):
-    """Reprova quando uma frase de tela deixa de existir no fonte do produto."""
     fonte = pathlib.Path(caminho).read_text()
     faltam = [f for f in frases if f not in fonte]
     if faltam:
@@ -895,7 +818,6 @@ QUEM_ESTA = {em: (esp, no) for esp, no, em in CENSO if em}
 
 
 def _irmas():
-    """As entradas de duas em duas, na ordem em que a face foi desenhada."""
     par = {}
     for _, numeros in FACES:
         for i in range(0, len(numeros) - 1, 2):
@@ -908,7 +830,6 @@ PARES = _irmas()
 
 
 def veredito(n, esticada=False):
-    """O que `arranjo_da_mesa.julgar` diz desta entrada, com o Bluetooth na mão."""
     if n in QUEM_ESTA:
         return "cheia", V_OCUPADA, f"{QUEM_ESTA[n][0]} — {P_TIRAR}"
     if n in EXTENSAO:
@@ -946,7 +867,6 @@ _confere_no_produto(_MAPA_PY, [
 
 
 def ap_botao(esp, no, em):
-    """Um aparelho da lista — o `Gtk.ToggleButton` de `_desenhar_aparelhos`."""
     dica = DICA_JA_COLOCADO.format(onde=com_artigo(na_frase(em), em=True)) if em else ""
     titulo = f' title="{dica}"' if dica else ""
     return (f'<button class="mm-ap{" on" if no == ESCOLHIDO else ""}" '
@@ -955,7 +875,6 @@ def ap_botao(esp, no, em):
 
 
 def quadrado(n, esticada=False):
-    """Uma entrada — o botão de 84×56 px, com as suas até quatro linhas."""
     estado, texto, porque = veredito(n, esticada)
     dentro = QUEM_ESTA.get(n)
     corpo = dentro[0] if dentro else MAPA["ROTULO_VAZIA"]
@@ -970,11 +889,7 @@ def quadrado(n, esticada=False):
 
 
 def celula(n):
-    """Uma entrada do gabinete, e mais nada."""
     return '<div class="mm-cel">' + quadrado(n) + "</div>"
-
-
-FACE_DA_ENTRADA = {n: nome for nome, numeros in FACES for n in numeros}
 
 
 MAPA_DESENHADO = _aba_conexoes.html_do_mapa(
@@ -994,38 +909,6 @@ RESPOSTAS_DA_VISADA = (("com_gente", "Sim"), ("livre", "Não"), ("", "Não sei")
 
 
 def pergunta_da_sala(texto, dica, respostas, marcada, gesto):
-    """Uma das duas perguntas que barramento nenhum responde.
-
-    Pergunta, dica e as TRÊS opções são literais de `secao_mesa._declaracoes`.
-    `Gtk.ComboBox` está proibido nesta casa (o cosmic-comp fecha o popup no
-    clique, cosmic-epoch#2497) — no produto é um `SegmentedSelector`, e aqui é
-    o `.seg`, que é o mesmo desenho.
-
-    A DICA É HOVER DO RÓTULO, e não um `?`: no produto a dica é
-    `texto.set_tooltip_text(...)` sobre o próprio `Gtk.Label` da pergunta
-    (`secao_mesa.py`). E tem de ser — ver o comentário do `.mm-sala` no CSS:
-    dica dentro da `.moldura` é dica recortada.
-
-    O QUE **NÃO** VEIO ANEXADO: o produto gruda a `moldura.QUANDO_VALE` no fim
-    desta dica, porque a seção dele não tem onde mais dizê-la. A frase
-    (`GRAVA_NO_CLIQUE`) tem dono em `logica_do_mapa` e não mora mais na tela do
-    desenho: o título da janela leva só o hover curto do todo (13/10/2026). **NÃO É `ESPERA_O_APLICAR`**, que este docstring
-    nomeava até 06/09/2026: aquela é a irmã, a da janela GTK que espera o
-    "Aplicar", e esta tela grava no clique desde 01/09.
-
-    O ENDEREÇO DA PINTURA CHEGOU EM 03/09/2026 (`MIGRA-08-01`), e ele cura uma
-    tela que MENTIA: o `maquina.json` deste ensaio diz
-    `linha_de_visada='com_gente'`, e os TRÊS botões da visada estavam apagados —
-    a tela dizendo que ninguém respondeu uma pergunta respondida. O "Sim" da
-    ALTURA acertava por coincidência do mockup, que é pior: um acerto que não
-    vem de leitura erra no primeiro clique do usuário.
-
-    SÃO DOIS ATRIBUTOS COM DOIS VOCABULÁRIOS, e os dois são do produto —
-    `data-modo` é o que o GESTO manda (onde `""` vira `None` no
-    `machine_declare`), `data-hef-quando` é o que a PINTURA compara (onde `""`
-    quer dizer "alvo booleano" e acenderia os três juntos). A razão inteira está
-    em `pacotes.a08_conexoes._ID_NAO_SEI`, que é o dono do `"nao_sei"` daqui.
-    """
     botoes = "".join(
         f'<button class="{"on" if nome == marcada else ""}" '
         f'data-gesto="{gesto}" data-modo="{ident}" '
@@ -1080,14 +963,13 @@ TELA_MAPEAR = f'''
 '''
 
 
-_DESENHO_DO_RADIO = R / "mockup/mapa-do-radio.html"
+_DESENHO_DO_RADIO = onde.PUBLICADO / "mapa-do-radio.html"
 _DESENHO_DO_RADIO_TXT = _DESENHO_DO_RADIO.read_text(encoding="utf-8")
 
 _CLASSES_RENOMEADAS = {"fatias": "conta-da-vaga", "fatia": "pedaco"}
 
 
 def _escopo(seletores: str) -> str:
-    """`.a, .b:hover` → `.radio .a, .radio .b:hover` — a folha do desenho só vale na seção."""
     fora = []
     for sel in seletores.split(","):
         sel = sel.strip()
@@ -1105,12 +987,6 @@ def _escopo(seletores: str) -> str:
 
 
 def _sem_os_tokens_da_casa(miolo: str) -> str:
-    """A raiz do desenho do rádio sem as cores que ele copiou da casa.
-
-    Copiado para `.radio{…}`, um token da casa vira valor PRÓPRIO da seção e esconde o da raiz:
-    um tema de cores (O-TEMA-DE-CORES-ENTRA-PELA-FOLHA-DE-USUARIO-01) trocaria o painel da página
-    inteira menos o do rádio. O mesmo valor sai daqui e a seção herda; um valor diferente fica,
-    porque é do desenho e não uma cópia."""
     casa = {nome: "".join(valor.split()) for nome, valor in _tema.tokens_do_root(TOPO).items()}
     fica = []
     for declaracao in miolo.split(";"):
@@ -1126,19 +1002,10 @@ _LETRA_CINZA = re.compile(r"(?<![\w-])color:\s*var\(--(?:texto-mudo|comment)\)")
 
 
 def _letra_sem_cinza(declaracoes: str) -> str:
-    """A letra cinza do desenho do rádio vira `--fg` (16/10/2026).
-
-    *«Esse cinza some da interface se tratando de fonte. Não usamos ele»*: as dez abas trocaram os
-    dois cinzas de letra por `--fg` nos geradores, mas o desenho aprovado do rádio
-    (`mockup/mapa-do-radio.html`) é congelado e entra aqui pela folha dele, com 25 regras de letra
-    em `--texto-mudo` e uma em `--comment`. Medido na conferência, com a seção aberta e quatro
-    controles: «Dentro da máquina» e «0/2» do adaptador saíam em #9a9eb8. A troca é na entrada da
-    folha, e não no arquivo do desenho; a borda e o fundo continuam com os tokens dele."""
     return _LETRA_CINZA.sub("color: var(--fg)", declaracoes)
 
 
 def _css_do_radio() -> str:
-    """A folha do desenho aprovado, com escopo `.radio` e sem o que é da página."""
     corpo = re.search(r"<style>(.*?)</style>", _DESENHO_DO_RADIO_TXT, re.S).group(1)
     corpo = re.sub(r"/\*.*?\*/", "", corpo, flags=re.S)
     for velho, novo in _CLASSES_RENOMEADAS.items():
@@ -1667,14 +1534,6 @@ SIMBOLOS_DAS_FAIXAS = (
 
 
 def _sprite_do_radio() -> str:
-    """O sprite do desenho, com os ids em `rd-` e a silhueta sem os ids de dentro.
-
-    A silhueta do DualSense vem do `ds_limpo.svg` com os ids das peças (`corpo`
-    duas vezes, `r1`, `touchpad`…) e os `data-*` do mapa do controle. Numa
-    página que já tem desenhos do controle, um `id="corpo"` a mais é um
-    `url(#…)` que passa a apontar para o lugar errado — e os `data-entrada`
-    fariam as réguas do mapa contarem peças que não são deste controle.
-    """
     bloco = re.search(r'(<svg width="0" height="0"[^>]*>)(.*?)(</svg>)\s*\n',
                       _DESENHO_DO_RADIO_TXT, re.S)
     abre, corpo, fecha = bloco.groups()
@@ -1733,14 +1592,6 @@ def _plastico_da_mesa(jogador: int) -> dict:
 
 
 def _desenho_do_acionador() -> str:
-    """O DualSense real (`assets/control-svg/dualsense.svg`) dentro da janela do acionador.
-
-    Os `id` ganham o prefixo ``ac-`` (o mesmo desenho vive em outras páginas, e um `id` repetido
-    quebra o `url(#…)` dos padrões), o `<svg>` perde o tamanho fixo e ganha `ac-svg`, e cada
-    botão que a troca conhece vira o gesto ``acionador-botao``, que leva a forma da janela.
-    A tabela e a folha das cores saem: a página tem UMA (`TABELA_DAS_CORES`), e o
-    `data-colorway` ganha endereço (`acionador-desenho`) para seguir o controle escolhido.
-    """
     cru = (R / "assets" / "control-svg" / "dualsense.svg").read_text(encoding="utf-8")
     cru = vestido(cru[cru.index("<svg"):])
     cru, tabelas = _CORES_NO_DESENHO.subn("", cru)
@@ -1776,7 +1627,6 @@ _ARTE_DO_ACIONADOR = {"pro": "nintendo-pro.svg", "8bitdo": "8bitdo-sn30-pro.svg"
 
 
 def _escopa_o_estilo(css: str, escopo: str) -> str:
-    """Cada regra do `<style>` do desenho vale só dentro dele: a folha não vaza para a página."""
     def regra(m: re.Match) -> str:
         novos = [escopo + sel[3:] if sel.startswith("svg") else f"{escopo} {sel}"
                  for sel in (x.strip() for x in m.group(1).split(","))]
@@ -1786,16 +1636,6 @@ def _escopa_o_estilo(css: str, escopo: str) -> str:
 
 
 def _desenho_do_modelo(modelo: str) -> str:
-    """O desenho do controle de fora (`assets/control-svg/`) ao lado do DualSense na janela.
-
-    Os `id` ganham o prefixo do modelo (`PREFIXO_DA_PECA`), a folha do arquivo fica escopada ao
-    próprio `<svg>`, os comentários do arquivo ficam de fora (o mockup não tem comentário), o
-    título do arquivo e o `data-modelo` saem (a marca só chega à tela pelo aparelho, nunca
-    digitada), só a peça que a janela troca leva balão (o das outras peças do arquivo é ficha
-    técnica, não tela), o balão não grita (a sigla em caixa alta vira só a primeira letra
-    maiúscula) e cada peça que a tabela do modelo conhece vira o gesto ``acionador-botao``.
-    A janela mostra um só: o do `data-modelo` da opção marcada no seletor (CSS, sem gesto).
-    """
     prefixo = _pacote08.PREFIXO_DA_PECA[modelo]
     cru = (R / "assets" / "control-svg" / _ARTE_DO_ACIONADOR[modelo]).read_text(encoding="utf-8")
     cru = cru[cru.index("<svg"):cru.rindex("</svg>") + len("</svg>")]
@@ -1825,17 +1665,10 @@ def _desenho_do_modelo(modelo: str) -> str:
 
 
 def _desenhos_do_acionador() -> str:
-    """O DualSense primeiro (o que a janela mostra sem controle de fora) e os de fora depois."""
     return "\n".join([_desenho_do_acionador(), *(_desenho_do_modelo(m) for m in _ARTE_DO_ACIONADOR)])
 
 
 def _cena_do_desenho() -> dict:
-    """A cena do desenho aprovado, na forma que o pacote pinta.
-
-    OS HZ SÃO A CONTA DO DESENHO, e só do desenho: o mockup não tem daemon, e o
-    desenho aprovado mostra números na forma. No produto os Hz vêm do contador
-    (`state_full`) e nada é estimado (R10) — o pacote nunca faz esta conta.
-    """
     linhas = _csv_do_desenho("dados")
     faces = dict(zip(_FACES_DO_DESENHO, CALIB["FACES"], strict=True))
     lugares, aparelhos = [], []
@@ -1969,7 +1802,6 @@ SALA_DO_DESENHO = _pacote08.html_da_sala(CENA_DO_RADIO, com_hz=True)
 
 
 def _opcoes_da_falta() -> str:
-    """As opções da frase, um adaptador só com quatro controles. Some quando a escolha vem."""
     if _pacote08.OPCAO_DA_FALTA:
         return ""
     cheio = next(lg for lg in CENA_CRUA_DO_RADIO["lugares"]
@@ -2010,7 +1842,6 @@ _PINTURA = ("fill", "stroke", "stroke-width", "stroke-linejoin", "stroke-linecap
 
 
 def _simbolo_do_externo(ident: str, arquivo: str) -> str:
-    """Um `<symbol>` em `currentColor`: a pintura do `<svg>` do arquivo desce para um `<g>`."""
     cru = (R / "assets" / "control-svg" / arquivo).read_text(encoding="utf-8")
     raiz = re.search(r"<svg([^>]*)>", cru).group(1)
     caixa = re.search(r'viewBox="([^"]+)"', raiz).group(1)
@@ -2648,8 +2479,6 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
 """
 
 
-
-
 from hefesto_dualsense4unix.integrations import entrada_a_entrada as _ee  # noqa: E402
 
 _MP_CENA = _pacote08.campos_do_mapear({
@@ -2716,14 +2545,10 @@ VAGAS_NO_DESENHO = (sum(len(ns) for _n, ns in FACES) + len(EXTENSAO)
 CONECTORES_QUE_NINGUEM_ALCANCA = 2
 EM_PE_TOTAL = VAGAS_NO_DESENHO + CONECTORES_QUE_NINGUEM_ALCANCA
 
-PENEIRA_QUANDO_O_USUARIO_EXISTIR = (
-    "Enquanto esta janela estiver na frente, o que você apertar no "
-    "controle fica <b>aqui</b> — não chega ao jogo aberto atrás.")
 PENEIRA = ""
 
 
 def cerimonia(ident, pergunta, contador, quem, botoes, dica, rodape):
-    """Uma das três telas do «Mapear entrada a entrada»."""
     return f'''
 <div class="tela-nova" id="{ident}">
   <div class="tn-cx">
@@ -2935,7 +2760,6 @@ if __name__ == "__main__":
 
 
     def _dentro_do_acordeao(doc: str) -> str:
-        """O `<div class="gc">…</div>` INTEIRO, contado por `div` aberto e fechado."""
         marca = '<div class="gc">'
         inicio = doc.find(marca)
         if inicio < 0:
@@ -3039,7 +2863,6 @@ if __name__ == "__main__":
 
 
     def _campos_do_lugar(pref: str) -> set[str]:
-        """Os `data-campo` DENTRO do cartão daquele lugar, por `div` balanceado."""
         marca = f'data-controle="{pref}"'
         achado = _HTML.find(marca)
         if achado < 0:

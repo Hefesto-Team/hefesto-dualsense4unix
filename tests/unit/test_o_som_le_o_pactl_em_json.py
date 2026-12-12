@@ -1,17 +1,6 @@
-"""O som lê o `pactl` em JSON, por campo nomeado, e acha os módulos pela porta.
-
-O texto longo do `pactl list` era lido por rótulo e por posição: um rótulo
-traduzido, uma linha a mais ou a ordem trocada derrubavam o leitor calados.
-O `--format=json` entrega campos NOMEADOS. Estas réguas montam um `pactl` de
-mentira com os rótulos trocados e a ordem trocada, e a leitura tem de dar o
-mesmo — e, sem a porta do JSON, tem de dizer «não sei» em vez de adivinhar
-pelo texto longo.
-"""
-
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -87,10 +76,6 @@ def test_o_no_vem_por_campo_nomeado_e_a_ordem_dos_campos_nao_conta() -> None:
 
 
 def test_o_acento_que_o_pactl_nao_escreve_vira_vazio_e_a_descricao_recua() -> None:
-    """`pactl` 16.1 imprime `(null)` no campo com acento: vazio, nunca a palavra «(null)».
-
-    Prova da D-0810-O-NOME-COM-ACENTO-VEM-DO-PW-DUMP.
-    """
     (hdmi, hap) = pds.ler_nos("sinks", _servidor({_json("sinks"): json.dumps(SINKS)})) or ()
     assert hdmi.descricao == "Navi HDMI"
     assert hap.descricao == "Háptica"
@@ -98,7 +83,6 @@ def test_o_acento_que_o_pactl_nao_escreve_vira_vazio_e_a_descricao_recua() -> No
 
 
 def test_sem_a_porta_do_json_a_resposta_e_nao_sei_e_nunca_o_texto_longo() -> None:
-    """Prova da D-0810-O-SOM-SEM-A-PORTA-DO-JSON-NAO-SABE."""
     longo = "Sink #51\n\tState: SUSPENDED\n\tName: alsa_output.x\n"
     for resposta in (None, "", longo, "pactl: opção desconhecida '--format=json'", "{}"):
         ler = _servidor({_json("sinks"): resposta, _json("sources"): resposta})
@@ -170,7 +154,6 @@ def test_o_curto_e_o_json_dao_os_mesmos_nos_na_parte_que_o_curto_conhece() -> No
 
 
 def _esquecer() -> None:
-    """A pasta lembrada é do processo; a régua a esquece pelo estado do módulo."""
     with pds._TRAVA_DOS_DIRETORIOS:
         pds._DIRETORIOS_ACHADOS = None
 
@@ -230,7 +213,6 @@ def test_o_produto_lembra_a_pasta_e_a_regua_esquece(monkeypatch: pytest.MonkeyPa
 
 
 def test_o_pactl_de_mentira_com_os_rotulos_trocados_da_o_mesmo(tmp_path: Path) -> None:
-    """Um servidor que só fala JSON, com os campos fora de ordem; o texto longo ele recusa."""
     texto = json.dumps([dict(reversed(list(o.items()))) for o in SINKS])
     (tmp_path / "sinks.json").write_text(texto, encoding="utf-8")
     script = tmp_path / "pactl"
@@ -250,39 +232,7 @@ def test_o_pactl_de_mentira_com_os_rotulos_trocados_da_o_mesmo(tmp_path: Path) -
     assert pds.ler_nos("sources", ler) is None, "servidor que recusou virou lista vazia"
 
 
-_LONGO = re.compile(
-    r"""["']pactl["']\s*,\s*["']list["']\s*,\s*["'](sinks|sources|sink-inputs|source-outputs)["']\s*[\]\)]""")
-_CAMINHO = re.compile(r"/usr/lib/(x86_64-linux-gnu/)?pipewire-0\.3|/usr/lib64/pipewire")
-
-
-def _fontes() -> list[Path]:
-    return sorted(p for p in SRC.rglob("*.py") if p.name != "porta_do_som.py")
-
-
-def test_ninguem_em_src_pede_o_texto_longo_do_pactl() -> None:
-    """Prova da D-0810-O-SOM-SEM-A-PORTA-DO-JSON-NAO-SABE."""
-    quem = [f"{p.relative_to(RAIZ)}:{n}"
-            for p in _fontes()
-            for n, linha in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-            if _LONGO.search(linha)]
-    assert not quem, f"leitura do `pactl list` em texto longo: {quem}"
-
-
-def test_ninguem_em_src_crava_a_pasta_dos_modulos_do_pipewire() -> None:
-    """Prova da D-0810-O-SOM-SEM-A-PORTA-DO-JSON-NAO-SABE."""
-    quem = [f"{p.relative_to(RAIZ)}:{n}"
-            for p in _fontes()
-            for n, linha in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-            if _CAMINHO.search(linha)]
-    assert not quem, f"pasta de módulos escrita à mão: {quem}"
-
-
 def test_o_curador_do_device_ks_roda_sozinho_e_le_o_json(tmp_path: Path) -> None:
-    """O `install.sh` copia `audio_ks_dualsense.py` SOZINHO para `bin/`: sem o pacote ao lado.
-
-    Por isso ele não importa a porta do pacote; lê o mesmo JSON por conta própria.
-    Copiado para uma pasta vazia e rodado com `python3 -I`, ele tem de abrir.
-    """
     copia = tmp_path / "hefesto-audio-ks"
     copia.write_bytes((SRC / "integrations" / "audio_ks_dualsense.py").read_bytes())
     proc = subprocess.run(

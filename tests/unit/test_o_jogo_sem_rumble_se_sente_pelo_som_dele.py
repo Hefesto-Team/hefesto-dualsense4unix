@@ -1,10 +1,3 @@
-"""O jogo sem rumble se sente pelo som dele (O-JOGO-SEM-RUMBLE-SE-SENTE-PELO-SOM-DELE-01).
-
-A fonte do som acorda só no controle em que o jogo não vibra há 20 s, com a mão jogando, e cede
-no primeiro rumble dele, no mesmo tique. O estalo vira o toque na forma do estilo; o grave, um
-corpo discreto (metade do Som no corpo) nos estilos de golpe que vestem o corpo. Nenhum processo
-de som sobe aqui: o ouvido, o pad e o alto-falante são de mentira, o motor é o de produção.
-"""
 from __future__ import annotations
 
 import math
@@ -22,7 +15,7 @@ from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
 
 P1 = "aa:bb:cc:00:00:01"
 QUATRO = (P1, "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03", "aa:bb:cc:00:00:04")
-_ACAO = "acao"  # (noqa-acento)
+_ACAO = "acao"
 
 
 class _Ouvido:
@@ -39,8 +32,6 @@ class _Ouvido:
 
 
 class _PadXbox:
-    """O pad ``uinput`` do modo Xbox, com os contadores que o jogo move."""
-
     def __init__(self) -> None:
         self.backend = "uinput"
         self.visto_ha_s: dict[str, float] = {}
@@ -78,8 +69,6 @@ class _AltoFalante:
 
 
 class _Mesa:
-    """O daemon de mentira com o motor de produção, num estilo do catálogo."""
-
     def __init__(
         self, monkeypatch: pytest.MonkeyPatch, estilo: str, jogadores: tuple[str, ...] = (P1,),
     ) -> None:
@@ -115,7 +104,6 @@ class _Mesa:
         self.passo(self.agora)
 
     def mexer(self) -> None:
-        """A mão anda: o analógico esquerdo vai de um lado ao outro, em todo controle."""
         self._lado = -self._lado
         x = 128 + 60 * self._lado
         self.primeiro.raw_lx = x
@@ -133,7 +121,6 @@ class _Mesa:
         self.passo(self.agora)
 
     def jogar(self, segundos: float, mao: bool = True) -> None:
-        """Os segundos passam com a mão jogando (ou parada), um tique por segundo."""
         for _ in range(int(segundos)):
             if mao:
                 self.mexer()
@@ -143,7 +130,6 @@ class _Mesa:
         self.ouvido.estalos.append(tj.Transiente(self.agora, lado, 0.8))
 
     def grave(self) -> None:
-        """Um pedaço de 40 ms de 60 Hz, que o ouvido entrega ao filtro do corpo."""
         n = round(0.04 * formas.TAXA)
         quadros = b"".join(
             struct.pack("<hh", v, v) for v in (
@@ -177,7 +163,6 @@ def test_com_a_mao_parada_o_estalo_nao_toca(monkeypatch: pytest.MonkeyPatch) -> 
 def test_um_rumble_no_meio_cala_a_fonte_no_mesmo_tique_e_o_toque_e_o_do_rumble(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Prova da D-2210-O-SOM-DO-JOGO-ACORDA-ONDE-O-JOGO-CALA."""
     mesa = _Mesa(monkeypatch, _ACAO)
     mesa.jogar(21)
     mesa.grave()
@@ -196,7 +181,6 @@ def test_um_rumble_no_meio_cala_a_fonte_no_mesmo_tique_e_o_toque_e_o_do_rumble(
 def test_o_rumble_que_o_pad_conta_entre_dois_tiques_tambem_a_faz_ceder(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O pulso curto que subiu e caiu entre dois tiques: o contador do pad o denuncia."""
     mesa = _Mesa(monkeypatch, _ACAO)
     mesa.jogar(21)
     mesa.pads[P1].ff_nao_nulo_count += 1
@@ -307,8 +291,6 @@ def test_a_musica_de_energia_constante_nao_vira_toque() -> None:
 def test_a_batida_rapida_da_musica_o_fundo_aprende_e_o_teto_segura(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Uma batida de 20 por segundo: o limiar que se adapta a absorve em meio segundo; e mesmo
-    uma rajada que passasse inteira (40 estalos em 2 s) não passa do teto do tato."""
     batida = _estalos_do_pcm(
         _pcm(2.0, lambda t: 0.6 if (t % 0.05) < 0.008 else 0.01), 0.0)
     assert 0 < len(batida) <= 6
@@ -327,7 +309,6 @@ def test_a_batida_rapida_da_musica_o_fundo_aprende_e_o_teto_segura(
 def test_o_controle_no_traco_nao_acorda_pelo_som_nem_no_corpo_discreto(
     monkeypatch: pytest.MonkeyPatch, estilo: str,
 ) -> None:
-    """D-1811-O-TRACO-DO-EFEITO-HAPTICO-CALA-TUDO: o «—» do Efeito háptico cala tudo."""
     mesa = _Mesa(monkeypatch, estilo)
     monkeypatch.setattr(tv, "escolhas_ativas", lambda _d: {P1.replace(":", ""): formas.SEM_EFEITO})
     mesa.jogar(21)

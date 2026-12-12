@@ -1,5 +1,3 @@
-"""O servidor de som AVISA, e até hoje ninguém escutava."""
-
 from __future__ import annotations
 
 import asyncio
@@ -31,8 +29,6 @@ _TIPOS_DO_PADRAO = frozenset(
 
 @dataclass(frozen=True)
 class SomDoSistema:
-    """A saída e a entrada padrão do sistema, como o servidor as diz."""
-
     saida: str = ""
     entrada: str = ""
     saida_nome: str = ""
@@ -44,17 +40,14 @@ class SomDoSistema:
 
 
 def _ambiente() -> dict[str, str]:
-    """O ambiente das leituras, com o idioma preso em C. Ver o cabeçalho."""
     return {**os.environ, "LC_ALL": "C", "LANG": "C"}
 
 
 async def ler_o_padrao() -> SomDoSistema:
-    """A saída e a entrada padrão, com os nomes de gente — pelo RETRATO, sem `pactl`."""
     return await asyncio.to_thread(_o_padrao_do_retrato)
 
 
 def _o_padrao_do_retrato() -> SomDoSistema:
-    """O corpo de :func:`ler_o_padrao`, que pode bloquear. Fora do laço sempre."""
     retrato = retrato_do_som.RETRATO
     saida = retrato.padrao("sink") or ""
     entrada = retrato.padrao("source") or ""
@@ -66,7 +59,6 @@ def _o_padrao_do_retrato() -> SomDoSistema:
 
 
 def tipo_do_evento(linha: str) -> str | None:
-    """O tipo do retrato que esta linha do `subscribe` manda reler, ou `None`."""
     partes = linha.split()
     if len(partes) < 4 or partes[0] != "Event":
         return None
@@ -86,19 +78,6 @@ async def _publicar(daemon: Any, agora: SomDoSistema) -> None:
 
 
 async def ouvinte_do_som_loop(daemon: Any) -> None:
-    """Segue o `pactl subscribe`, mantém o retrato em dia e publica toda mudança de padrão.
-
-    **O ESTADO VIVE NO DAEMON, não aqui**: `daemon.som_do_sistema` é lido pelo
-    `state_full` a cada tique da janela, e guardar uma cópia neste módulo daria
-    dois donos do mesmo fato.
-
-    **A PRIMEIRA LEITURA É ANTES DE ESCUTAR QUALQUER EVENTO**, e a ordem é a
-    entrega: sem a primeira leitura a tela ficaria sem resposta até a primeira mudança
-    acontecer — que pode ser nunca.
-
-    **QUEM PARA O LAÇO SOLTA O RETRATO**: sem ouvinte não há evento, e uma
-    foto que ninguém mantém responderia sobre o passado.
-    """
     sem_pactl = False
     mortas = 0
     sem_servidor = False
@@ -137,7 +116,6 @@ async def ouvinte_do_som_loop(daemon: Any) -> None:
 
 
 async def _carregar_o_retrato(retrato: retrato_do_som.RetratoDoSom) -> bool:
-    """A leitura inteira, fora do laço de eventos. True = o retrato assumiu."""
     completo = await asyncio.to_thread(retrato.carregar)
     if completo or retrato.algum_em_dia():
         retrato.assumir(asyncio.get_running_loop())
@@ -146,12 +124,6 @@ async def _carregar_o_retrato(retrato: retrato_do_som.RetratoDoSom) -> bool:
 
 
 async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
-    """Uma sessão de `subscribe`, do início até o `pactl` morrer.
-
-    Devolve se o ouvinte chegou a viver: o «ligado» só sai depois do primeiro
-    evento ou de um retrato com algo dentro. `voltando` diz que a volta anterior
-    estava sem servidor, e então o aviso é o `ouvinte_do_som_voltou`.
-    """
     retrato = retrato_do_som.RETRATO
     proc = await asyncio.create_subprocess_exec(
         "pactl", "subscribe",
@@ -243,7 +215,6 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
 
 
 def _podar(tarefas: list[asyncio.Task[None]]) -> None:
-    """Tira da lista da volta as tarefas que acabaram — e diz a falha de quem caiu."""
     vivas: list[asyncio.Task[None]] = []
     for tarefa in tarefas:
         if not tarefa.done():
@@ -254,7 +225,6 @@ def _podar(tarefas: list[asyncio.Task[None]]) -> None:
 
 
 def _contar_o_aviso(daemon: Any) -> None:
-    """Conta em `daemon.avisos_do_som` cada rajada que importa: a janela relê pela contagem."""
     avisos = getattr(daemon, "avisos_do_som", 0)
     try:
         daemon.avisos_do_som = (avisos if isinstance(avisos, int) else 0) + 1
@@ -268,13 +238,6 @@ def _guardar(daemon: Any, agora: SomDoSistema) -> None:
 
 
 def som_do_sistema_payload(daemon: Any) -> dict[str, Any]:
-    """O bloco do `state_full` — `{"saida": …, "entrada": …}`.
-
-    Sem ouvinte de pé (daemon velho, `pactl` fora do PATH), os dois campos
-    voltam vazios — que é *"não sei"*, e não *"não há"*. A tela já sabe pintar
-    a diferença, e afirmar o segundo faria a pessoa parar de procurar. Os `avisos`
-    (a contagem de :func:`_contar_o_aviso`) só vêm com o ouvinte de pé.
-    """
     guardado = getattr(daemon, "som_do_sistema", None)
     if not isinstance(guardado, SomDoSistema):
         return dict(SomDoSistema().como_dicionario())
@@ -286,7 +249,6 @@ def som_do_sistema_payload(daemon: Any) -> dict[str, Any]:
 
 
 def start_ouvinte_do_som(daemon: Any) -> None:
-    """Sobe o laço. Idempotente do ponto de vista de quem chama."""
     tarefa = asyncio.create_task(ouvinte_do_som_loop(daemon),
                                  name="ouvinte_do_som_loop")
     daemon._tasks.append(tarefa)

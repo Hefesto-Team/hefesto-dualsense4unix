@@ -26,7 +26,7 @@ ls -l /dev/hidraw*
 - **Faltam as regras udev**: reaplique ([instalacao.md](instalacao.md), «Reaplicar
   as regras udev») e desconecte e reconecte o controle.
 - **Sem `systemd-logind`**: a permissão da sessão depende dele
-  ([ADR-009](../adr/009-systemd-logind-scope.md)).
+ .
 - **O controle conecta e desconecta em laço** (`dmesg` mostra `error -71` ou
   `device descriptor read/64`): é o áudio USB do controle se enumerando sob
   carga. O instalador já põe no boot o `usbcore.quirks` que resolve isso sem
@@ -89,7 +89,7 @@ O perfil existe e o jogo abre com outro.
    com o Proton o nome do processo é o do Wine, nunca o `.exe` do jogo. Tire o
    `process_name` do arquivo do perfil e deixe a classe da janela
    (`steam_app_<número>`), ou refaça a regra escolhendo o jogo em **Nome do
-   jogo**, no editor da aba Perfis ([creating-profiles.md](creating-profiles.md)).
+   jogo**, no editor da aba Perfis ([perfis.md](perfis.md)).
 2. **O Modo Freestyle está ligado** na aba Jogar: com ele, o perfil ativo vale
    em qualquer jogo.
 3. **Uma janela Wayland nativa fora do COSMIC e dos compositores wlroots**: no
@@ -225,5 +225,5 @@ Para anexar a uma issue:
 O `doctor --para-colar` já sai sem endereço de controle e sem o nome da sua
 conta. Leia o arquivo todo antes de publicar.
 
-Veja também [as nove abas](AS-NOVE-ABAS-o-que-cada-uma-faz.md) e
+Veja também [as nove abas](abas.md) e
 [o 8BitDo](troubleshooting-8bitdo.md).

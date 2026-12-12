@@ -1,61 +1,3 @@
-"""Seção 3 da aba Configurações — o PERFIL de desempenho e a conta do rádio.
-
-TERRITÓRIO DE CONFIG-05. Quem trabalha nesta seção escreve AQUI — o título, a
-dica e todo widget da seção. O montador da aba (`mixin.py`) só cria a moldura e
-chama `montar`; ele não sabe o que há dentro, e é assim que cinco seções
-crescem sem se pisarem.
-
-A SEÇÃO RESPONDE DUAS PERGUNTAS, E SÓ AGORA A SEGUNDA
-------------------------------------------------------
-
-1. *"o que eu quero que fique ligado?"* — o **perfil de desempenho**;
-2. *"cabe o que eu quero fazer?"* — a **conta de fatias por adaptador**, que é
-   a pergunta que decide o produto (*cabem quatro controles com todas as
-   features no rádio, nesta máquina?*) e que a seção nunca soube fazer.
-
-AS DECISÕES QUE ESTE ARQUIVO CARREGA
-------------------------------------
-
-**1. Um perfil, três escolhas — `D-PERFIL-DE-DESEMPENHO` (24/08/2026).** Os
-cinco degraus viraram três, e não por gosto de redação: medido em
-`core/rumble.py`, `_ORCAMENTO_COM_TETO` só casa com `economia`, e
-`balanceado`, `max`, `auto` e o não-declarado devolvem `None`. Eram cinco
-botões, quatro sem efeito nenhum, governando uma feature. **A chave de disco
-NÃO muda** — o esquema continua `Literal["economia", "balanceado", "max",
-"auto"] | None`, e :data:`PERFIL_POR_TETO` é a migração 1-para-1 que lê o que
-já está gravado.
-
-**2. O microfone fica FORA do perfil.** Ele é o único que **capta a sala**, e
-um perfil de DESEMPENHO que o ligasse ou o calasse transformaria uma escolha
-de bateria numa escolha de privacidade feita pelas costas. A decisão é de produto
-(`D-PERFIL-DE-DESEMPENHO`, 24/08/2026) e continua inteira.
-
-**A RAZÃO CITADA CADUCOU — NASCE-LIGADO-MIC-01, 17/09/2026.** Aqui se lia que
-*"o mapa de canais registra que ele nasce desligado por privacidade e banda"*.
-Ele nasce LIGADO desde 17/09: a chegada do controle põe o microfone no ar
-(`daemon/subsystems/hotkey.nascer_no_ar`), que é a `D-O-MIC-LIGADO-VALE-NO-RADIO`
-(decisoes-de-produto.csv id 38) finalmente implementada. **A decisão de 24/08 não
-depende disso** — a decisão é sobre o perfil não ser o dono do microfone, e isso vale
-igual com o microfone nascendo ligado. A condição que a própria decisão pôs, sobre o
-preço que o `plano_de_radio` conta, foi: *"LIGADO SEMPRE… COM A TELA DIZENDO O PREÇO"*.
-
-**3. A tabela tem UMA linha com ponto de aplicação, e diz as outras quatro.**
-:data:`LINHAS_DO_TETO` é o dono único da lista, e :func:`alcance_de_hoje`
-DERIVA a frase de produto em vez de repeti-la. Antes eram duas coisas — uma frase
-digitada ao lado de uma tabela — e as duas podiam divergir sem ninguém notar.
-
-**4. Esta seção NÃO grava.** O dono da escolha é o `machine.declare`, e o
-gesto de gravar é o "Aplicar" do rodapé. O clique aqui só acumula em
-`host._maquina_pendente`. A ÚNICA conversa com o daemon é a LEITURA de
-`daemon.state_full`, sem a qual a conta não sabe quem está no rádio; o portão
-`test_o_clique_nao_grava_nada` nomeia essa leitura e reprova qualquer outra.
-
-**5. O número de percentual não é escrito aqui.** Ele vem de
-`core.rumble.teto_do_orcamento`, que por sua vez o deriva de
-`RUMBLE_POLICY_MULT` — o dono único do degrau. Escrever "30%" à mão nesta tela
-é o HARM-19 de novo: a faixa valeu 2.0 no schema, 1.0 no handler e 200% no
-deslizador ao mesmo tempo, e quem pagou foi quem usa.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -75,7 +17,6 @@ DICA: str | None = (
 )
 
 def _lista(itens: list[str]) -> str:
-    """``["a", "b", "c"]`` → ``"a, b e c"``."""
     if len(itens) <= 1:
         return "".join(itens)
     return f"{', '.join(itens[:-1])} e {itens[-1]}"
@@ -113,8 +54,6 @@ PERFIL_POR_TETO: dict[str, str] = {
 
 @dataclass(frozen=True)
 class LinhaDoTeto:
-    """Uma coisa que o perfil deveria alcançar, e se tem por onde."""
-
     nome: str
     vem_de: str
     ponto_de_aplicacao: str | None = None
@@ -145,7 +84,6 @@ LINHAS_DO_TETO: tuple[LinhaDoTeto, ...] = (
 )
 
 def _dica_da_bateria_longa() -> str:
-    """O que o perfil de bateria faz HOJE, e o que fica como está."""
     chave = TETO_POR_PERFIL[PERFIL_BATERIA_LONGA]
     teto = teto_do_orcamento(chave) if isinstance(chave, str) else None
     forca = f"{round(teto * 100)}% da força" if teto is not None else SEM_TETO
@@ -179,7 +117,6 @@ COLUNAS: tuple[str, ...] = ("O que", "Vem de", *(ROTULOS_DOS_PERFIS[p] for p in 
 
 
 def alcance_de_hoje() -> str:
-    """A frase de apoio, DERIVADA de :data:`LINHAS_DO_TETO`."""
     com_ponto = [linha.nome for linha in LINHAS_DO_TETO if linha.tem_ponto]
     sem_ponto = [linha.nome for linha in LINHAS_DO_TETO if not linha.tem_ponto]
     alcanca = _lista(com_ponto) if com_ponto else "nada"
@@ -195,7 +132,6 @@ DICA = f"{DICA} {alcance_de_hoje()}"
 
 
 def orcamento_em_vigor(host: Any = None) -> str | None:
-    """A chave do orçamento que está GRAVADA — nunca a que espera o "Aplicar"."""
     leitor = getattr(host, "_orcamento_lido", None) if host is not None else None
     if leitor is not None:
         with contextlib.suppress(Exception):
@@ -208,27 +144,6 @@ def orcamento_em_vigor(host: Any = None) -> str | None:
 
 
 def orcamento_na_tela(host: Any = None) -> str | None:
-    """A chave que o BOTÃO desta aba mostra — o gravado, ou o que espera o Aplicar.
-
-    **Por que existe ao lado de `orcamento_em_vigor`, e não no lugar**
-    (achado da conferência de 23/08/2026). As duas respondem perguntas
-    diferentes, e cada consumidor precisa de uma:
-
-    * a aba Rumble pergunta *"que limite o daemon está impondo AGORA?"* — e
-      responde com `orcamento_em_vigor`, que ignora o pendente de propósito.
-      Mostrar ali a escolha ainda não aplicada faria aquela linha afirmar um
-      limite que ninguém está impondo;
-    * o botão DESTA aba pergunta *"o que a pessoa escolheu?"* — e a resposta tem
-      de incluir o que acabou de declarar. Sem isso a tela se contradiz: o
-      rodapé diz "há escolhas por aplicar" e o botão mostra o valor do disco.
-
-    É o mesmo contrato que as seções irmãs já usam (`secao_mesa`,
-    `secao_controles`): disco por baixo, declaração por cima.
-
-    O caso que mais dói, e é novo: o "Eu escolho" declara ``teto: None``. Sem
-    esta função, remontar a aba traz o botão ANTIGO de volta afundado — a
-    escolha da pessoa some da tela sem nada avisar.
-    """
     pendente = getattr(host, "_maquina_pendente", None) or {}
     orcamento = pendente.get("orcamento") if isinstance(pendente, dict) else None
     if isinstance(orcamento, dict) and "teto" in orcamento:
@@ -238,7 +153,6 @@ def orcamento_na_tela(host: Any = None) -> str | None:
 
 
 def perfil_na_tela(host: Any = None) -> str | None:
-    """Qual dos três botões nasce afundado, lendo o que já está no disco."""
     gravado = orcamento_na_tela(host)
     if not isinstance(gravado, str):
         return None

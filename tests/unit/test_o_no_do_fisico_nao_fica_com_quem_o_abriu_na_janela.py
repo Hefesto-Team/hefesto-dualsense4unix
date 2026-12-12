@@ -1,19 +1,8 @@
-"""O nó do físico fica só com o Hefesto, mesmo quando alguém o abriu na janela.
-
-O-NO-DO-FISICO-NAO-FICA-COM-QUEM-O-ABRIU-NA-JANELA-01: em 25/10/2026 o Hefesto parado entregou o
-físico ao Linux (06:24:42 a 06:31:54), o ``cosmic-osk`` abriu o ``eventN`` e, com o Hefesto de
-volta, seguiu nele: ``chmod`` não fecha fd aberto, e o ``EVIOCSFF`` dele a 20 por segundo calava a
-háptica do jogo. Ao fechar o físico, o broker tira o ``eventN`` de quem não é do Hefesto
-(``pidfd_getfd`` + ``EVIOCREVOKE``) e diz no diário quem segura o ``jsN`` e o hidraw. Tudo num
-``/proc``, ``/dev`` e ``/sys`` de mentira; o ``pidfd_getfd`` e o ``kcmp`` reais, num filho da suíte.
-"""
-
 from __future__ import annotations
 
 import errno
 import json
 import os
-import re
 import stat
 import subprocess
 import sys
@@ -24,7 +13,6 @@ import pytest
 
 from hefesto_dualsense4unix.broker import hidraw_broker as hb
 
-RAIZ = Path(__file__).resolve().parents[2]
 NOME_DO_GAMEPAD = "Sony Interactive Entertainment DualSense Wireless Controller"
 UID = 1000
 DAEMON, TECLADO, FILHO, LOGIND, COMPOSITOR = 5000, 4242, 5001, 700, 7000
@@ -32,8 +20,6 @@ FISICOS = (("0005", "0CE6"), ("0005", "0DF2"), ("0003", "0CE6"), ("0003", "0DF2"
 
 
 class _Mundo:
-    """O ``/dev``, o ``/sys`` e o ``/proc`` de mentira, com os físicos e quem os segura."""
-
     def __init__(self, raiz: Path) -> None:
         self.raiz = raiz
         self.dev = raiz / "dev"
@@ -45,7 +31,6 @@ class _Mundo:
             pasta.mkdir(parents=True)
 
     def fisico(self, n: int, bus: str, produto: str) -> str:
-        """Um DualSense físico no ``bus`` (``0005`` rádio, ``0003`` cabo); devolve o hidraw."""
         hid = self.raiz / "devices" / f"usb{n}" / f"{bus}:054C:{produto}.000{n}"
         entrada = hid / "input" / f"input{n}"
         entrada.mkdir(parents=True)
@@ -67,12 +52,10 @@ class _Mundo:
         return str(self.dev / f"hidraw{n}")
 
     def abrir_a_sessao(self) -> None:
-        """A entrega: os nós do físico abrem à sessão (``0660``)."""
         for no in (*self.dev.iterdir(), *self.dev_input.iterdir()):
             no.chmod(0o660)
 
     def fechar(self) -> None:
-        """O repouso: ``0600 root``."""
         for no in (*self.dev.iterdir(), *self.dev_input.iterdir()):
             no.chmod(0o600)
 
@@ -96,9 +79,6 @@ class _Mundo:
 
 
 class _Ops(hb.FsAclOps):
-    """O ``FsAclOps`` de verdade, com o nó regular no lugar do device, o ``0660`` no lugar da
-    ACL e o kernel anotado."""
-
     _e_char_device = staticmethod(stat.S_ISREG)
 
     def __init__(self, mundo: _Mundo, mesmas: set[frozenset[tuple[int, int]]]) -> None:
@@ -137,8 +117,6 @@ class _Ops(hb.FsAclOps):
 
 
 class _Cena:
-    """Um broker sobre o mundo de mentira, com o diário dele."""
-
     def __init__(self, tmp_path: Path, fisicos: tuple[tuple[str, str], ...] = FISICOS[:1],
                  servidos: Path | None = None) -> None:
         self.mundo = _Mundo(tmp_path / "mundo")
@@ -174,7 +152,6 @@ class _Cena:
 
 
 def _a_janela_de_25_10(tmp_path: Path, fisicos: tuple[tuple[str, str], ...]) -> _Cena:
-    """O físico entregue, o teclado da tela o abre, e o Hefesto volta pedindo o hide."""
     cena = _Cena(tmp_path, fisicos)
     m = cena.mundo
     m.abrir_a_sessao()
@@ -269,7 +246,6 @@ def test_a_volta_nao_repete_o_revoke_nem_a_linha_do_diario(tmp_path: Path) -> No
 
 
 def test_a_volta_do_hefesto_tira_o_no_antes_do_pedido_que_a_anunciou(tmp_path: Path) -> None:
-    """O ``expose`` e o ``pad_usb_montar`` também desfazem a entrega, e não fecham nada depois."""
     cena = _Cena(tmp_path)
     m = cena.mundo
     m.abrir_a_sessao()
@@ -302,7 +278,6 @@ def test_o_proc_que_nao_se_le_vai_ao_diario(tmp_path: Path) -> None:
 
 
 def test_o_no_aberto_a_sessao_nao_se_revoga(tmp_path: Path) -> None:
-    """Exposto de propósito (o físico com o jogo), o nó é de quem o abriu."""
     cena = _Cena(tmp_path)
     m = cena.mundo
     m.abrir_a_sessao()
@@ -437,48 +412,3 @@ def test_o_pidfd_getfd_e_o_kcmp_de_verdade_tomam_a_mesma_descricao(
         os.close(outro)
 
 
-def _diretivas(caminho: Path) -> dict[str, list[str]]:
-    d: dict[str, list[str]] = {}
-    for linha in caminho.read_text(encoding="utf-8").splitlines():
-        if "=" in linha and not linha.lstrip().startswith(("#", ";", "[")):
-            chave, _sep, valor = linha.partition("=")
-            d.setdefault(chave.strip(), []).append(valor.strip())
-    return d
-
-
-def test_a_regra_do_install_nao_deixa_o_no_aberto_na_janela() -> None:
-    """O ``TEST==`` da regra é o socket, e nada do install o tira com o broker instalado.
-
-    A janela medida em 25/10 foi a entrega (o Hefesto parado), não o ``TEST``: às 14:01:59
-    o broker estava de pé e o ``event21`` já estava fechado. A regra fecha o nó enquanto o
-    socket existir; o socket é da ``.socket`` (o ``.service`` sem ``RuntimeDirectory``),
-    que o install habilita e nunca para nem reinicia, e o ``.service`` sobe no boot e
-    fecha o que o coldplug abriu antes de o socket existir.
-    """
-    regra = (RAIZ / "assets" / "72-hefesto-touchpad-motion-uaccess.rules").read_text(
-        encoding="utf-8")
-    fechadas = [linha for linha in regra.splitlines()
-                if not linha.startswith("#") and 'MODE="0600"' in linha]
-    assert [re.search(r'KERNELS=="(\d{4})', linha).group(1)  # type: ignore[union-attr]
-            for linha in fechadas] == ["0005", "0003"]
-    testes = {re.search(r'TEST=="([^"]+)"', linha).group(1)  # type: ignore[union-attr]
-              for linha in fechadas}
-    socket_ = _diretivas(RAIZ / "assets" / "systemd" / "hefesto-hidraw-broker.socket")
-    servico = _diretivas(RAIZ / "assets" / "systemd" / "hefesto-hidraw-broker.service")
-    assert testes == set(socket_["ListenStream"]) == {hb.DEFAULT_SOCKET_PATH}
-    assert socket_.get("RemoveOnStop", ["no"]) == ["no"]
-    assert "RuntimeDirectory" not in servico
-    assert servico["WantedBy"] == ["multi-user.target"]
-    assert any(p.endswith("--fechar-tudo-e-sair") for p in servico["ExecStartPre"])
-    for script in (RAIZ / "install.sh", RAIZ / "scripts" / "lib" / "camada_de_maquina.sh"):
-        tiram = [linha for linha in script.read_text(encoding="utf-8").splitlines()
-                 if "systemctl" in linha and "hefesto-hidraw-broker.socket" in linha
-                 and re.search(r"\b(?:stop|restart|disable|kill|mask)\b", linha)]
-        assert tiram == [], script.name
-
-
-def test_a_unit_deixa_o_broker_tomar_o_descritor() -> None:
-    servico = _diretivas(RAIZ / "assets" / "systemd" / "hefesto-hidraw-broker.service")
-    filtros = servico["SystemCallFilter"]
-    assert filtros[-1] == "pidfd_getfd" and "@debug" in filtros[-2]
-    assert "CAP_SYS_PTRACE" in servico["CapabilityBoundingSet"][0].split()

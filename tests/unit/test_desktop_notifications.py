@@ -1,4 +1,3 @@
-"""Testes do `desktop_notifications` (FEAT-COSMIC-TRAY-FALLBACK-01)."""
 from __future__ import annotations
 
 import sys
@@ -81,8 +80,6 @@ def _reset_once_cache() -> None:
 
 
 class TestNotify:
-    """Função notify()."""
-
     def test_sem_jeepney_retorna_false(self, monkeypatch: pytest.MonkeyPatch) -> None:
         for name in ("jeepney", "jeepney.io", "jeepney.io.blocking"):
             monkeypatch.setitem(sys.modules, name, None)  # type: ignore[arg-type]
@@ -94,7 +91,6 @@ class TestNotify:
         assert desktop_notifications.notify("titulo", "corpo") is True
 
     def test_dbus_signature_susssasa_sv_i(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Args do new_method_call seguem a signature do org.freedesktop.Notifications."""
         _install_fake_jeepney(monkeypatch, reply_body=(1,))
         desktop_notifications.notify(
             "titulo",
@@ -128,7 +124,6 @@ class TestNotify:
     def test_actions_kwarg_flatten_para_as_signature(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """FEAT-NOTIFY-ACTION-OPEN-01: actions=[(key, label)] vira list[str]"""
         _install_fake_jeepney(monkeypatch, reply_body=(7,))
         desktop_notifications.notify(
             "titulo",
@@ -141,7 +136,6 @@ class TestNotify:
     def test_actions_default_lista_vazia(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Sem actions kwarg, mantém [] (não quebra callers v3.2.x)."""
         _install_fake_jeepney(monkeypatch, reply_body=(8,))
         desktop_notifications.notify("a")
         notify_args = captured_calls[-1]["args"][3]
@@ -192,8 +186,6 @@ class TestNotify:
 
 
 class TestStatusNotifierWatcherAvailable:
-    """Função statusnotifierwatcher_available()."""
-
     def test_sem_jeepney_nao_sabe(self, monkeypatch: pytest.MonkeyPatch) -> None:
         for name in ("jeepney", "jeepney.io", "jeepney.io.blocking"):
             monkeypatch.setitem(sys.modules, name, None)  # type: ignore[arg-type]

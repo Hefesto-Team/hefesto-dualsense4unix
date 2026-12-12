@@ -1,4 +1,3 @@
-"""Backend fake para testes sem hardware."""
 from __future__ import annotations
 
 import gzip
@@ -20,30 +19,17 @@ from hefesto_dualsense4unix.core.controller import (
 
 @dataclass
 class FakeControllerCommand:
-    """Registro de comando emitido — usado por testes pra asserts."""
-
     kind: str
     payload: object
 
 
 @dataclass
 class FakeLedState:
-    """Último estado de LED aplicado via set_led — inspecionado em testes."""
-
     color: tuple[int, int, int]
     brightness: float | None = None
 
 
 class FakeController(IController):
-    """Controle fake para testes unit e integration.
-
-    Tem tomada, como o aparelho: plugado (o padrão), o `connect()` liga; depois de
-    `desplugar()`, ele volta SEM ligar e sem levantar, como o `connect()` do backend real
-    sem dispositivo (que fecha os handles, marca offline e retorna), até um `plugar()`. A
-    decisão é tomada quando o `connect()` RODA, dentro da trava do `desplugar()`: a sonda do
-    `reconnect_loop` já na fila do executor não religa depois da queda publicada.
-    """
-
     DEFAULT_STATE: ClassVar[ControllerState] = ControllerState(
         battery_pct=75,
         l2_raw=0,
@@ -73,7 +59,6 @@ class FakeController(IController):
         self.mic_btn_pressed: bool = False
 
     def set_buttons(self, names: Iterable[str]) -> None:
-        """Define o conjunto de botões pressionados injetado no próximo read_state."""
         self._next_buttons = frozenset(names)
 
     def connect(self) -> None:
@@ -96,13 +81,11 @@ class FakeController(IController):
             self.commands.append(FakeControllerCommand("connect", None))
 
     def desplugar(self) -> None:
-        """O controle sai da tomada e NÃO volta sozinho: o `connect()` não liga até o `plugar()`."""
         with self._tomada:
             self.plugado = False
             self.disconnect()
 
     def plugar(self) -> None:
-        """O controle volta à tomada. Não conecta: quem conecta é o `connect()` da sonda."""
         with self._tomada:
             self.plugado = True
 
@@ -114,7 +97,6 @@ class FakeController(IController):
         return self._connected
 
     def read_state(self) -> ControllerState:
-        """Retorna próximo estado da lista (ou repete o último)."""
         if not self._connected:
             raise RuntimeError("FakeController não conectado — chamar connect() antes")
         if self._idx < len(self._states):
@@ -143,12 +125,10 @@ class FakeController(IController):
         self.commands.append(FakeControllerCommand("set_rumble", (weak, strong)))
 
     def set_player_leds(self, bits: tuple[bool, bool, bool, bool, bool]) -> None:
-        """Grava bitmask de player LEDs para inspeção em testes."""
         self.last_player_leds = bits
         self.commands.append(FakeControllerCommand("set_player_leds", bits))
 
     def set_mic_led(self, aceso: bool) -> None:
-        """Grava histórico de chamadas para inspeção em testes (INFRA-SET-MIC-LED-01)."""
         self.mic_led_history.append(bool(aceso))
         self.commands.append(FakeControllerCommand("set_mic_led", bool(aceso)))
 
@@ -163,7 +143,6 @@ class FakeController(IController):
 
     @classmethod
     def from_capture(cls, path: Path | str) -> FakeController:
-        """Carrega capture .bin gerado por record_hid_capture.py."""
         p = Path(path)
         with gzip.open(p, "rb") as f:
             raw = f.read().decode("utf-8")

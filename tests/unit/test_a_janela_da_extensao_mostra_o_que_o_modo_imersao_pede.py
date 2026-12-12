@@ -1,32 +1,3 @@
-"""A janela da extensão mostra o que o Modo imersão pede.
-
-Sprint A-JANELA-DA-EXTENSAO-MOSTRA-O-QUE-O-MODO-IMERSAO-PEDE-01. Medido em 02/11/2026: o
-``controles.lista`` dava só ``uniq`` e ``jogador``; o ``perfil.trocou`` não levava a chave
-«Memória» do jogo em cena, e a janela não tinha como ligá-la; o «Agora» não tinha pedaço para o
-que a extensão publica; e o ``aparece_com`` recusava tudo que não fosse outra opção.
-
-A cura: o ``controles.lista`` leva ``cor``, o nome do plástico que a interface mostra; o
-``perfil.trocou`` leva ``memoria``, e a opção ``memoria`` da janela liga e desliga a chave do jogo
-em cena (só o Hefesto a grava; com anticheat, o primeiro clique mostra o aviso); o pedaço
-``linhas`` do «Agora» pinta os pares ``{rotulo, valor}`` que a extensão publica, cortados no teto;
-e o ``aparece_com`` aceita ``@presente``, os nomes que a extensão publica em ``presentes``.
-
-MORDIDAS (02/11/2026, executadas sobre a cura e devolvidas, md5 conferido):
-
-- sem o ``cor`` no ``_lista_dos_controles``, reprova ``test_a_lista_leva_a_cor_quando_se_sabe``;
-- sem o ``memoria`` no dito do ``_ver_o_perfil``, reprova
-  ``test_o_perfil_trocou_leva_a_memoria_e_muda_com_a_chave``;
-- sem o corte em ``LINHAS_DO_AGORA``, reprova ``test_as_linhas_cortam_no_teto``;
-- sem o ``@presente`` no ``aparecem``, reprova ``test_a_linha_do_presente_some_e_volta``;
-- sem o aviso armado no gesto da memória, reprova
-  ``test_com_anticheat_o_primeiro_clique_mostra_o_aviso``.
-- sem as regras ``.ja-linhas``/``.ja-par`` no ``experimental.css``, reprova
-  ``test_o_pedaco_linhas_pinta_o_que_a_extensao_publicou`` (na tela, os valores de 40 letras
-  quebravam em três linhas e encavalavam);
-- com o tique relendo a instalada pelo ``_a_instalada_ou_nada``, reprova
-  ``test_o_tique_com_a_janela_aberta_nao_rele_as_instaladas``.
-"""
-
 from __future__ import annotations
 
 import pathlib
@@ -48,8 +19,8 @@ from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F4
     lar,
 )
 from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import _manifesto, _Ponte
-from tests.unit.test_os_acessorios_seguem_os_jogos_escolhidos import _daemon, _store, _tudo
-from tests.unit.test_a_porta_lista_os_controles import (  # noqa: F401
+from tests.unit.apoio_os_acessorios_seguem_os_jogos_escolhidos import _daemon, _store, _tudo
+from tests.unit.apoio_a_porta_lista_os_controles import (  # noqa: F401
     LER_CONEXAO,
     UM,
     _pedir_a_lista,
@@ -65,11 +36,10 @@ JOGO = "steam_app_9900001"
 CHAVE = {"id": "memoria", "rotulo": "Memória neste jogo", "tipo": "memoria",
          "grupo": "Sentidos"}
 PULSO = {"id": "efeito-pulso", "rotulo": "Pulso", "tipo": "ligado",
-         "padrao": True, "aparece_com": {"@presente": "pulso"}}  # (noqa-acento)
+         "padrao": True, "aparece_com": {"@presente": "pulso"}}
 
 
-def test_a_lista_leva_a_cor_quando_se_sabe(curto: pathlib.Path) -> None:  # noqa: F811
-    """Prova da D-0211-A-LISTA-DOS-CONTROLES-LEVA-A-COR."""
+def test_a_lista_leva_a_cor_quando_se_sabe(curto: pathlib.Path) -> None:
     def controles() -> list[dict[str, Any]]:
         return [{"uniq": UM, "jogador": 1, "cor": "Starlight Blue"},
                 {"uniq": DOIS, "jogador": 2, "cor": ""}]
@@ -121,7 +91,7 @@ def test_o_perfil_trocou_leva_a_memoria_e_muda_com_a_chave() -> None:
     assert (fora["jogo"], fora["memoria"]) == (None, False)
 
 
-def test_a_porta_diz_o_jogo_em_cena_a_janela(curto: pathlib.Path) -> None:  # noqa: F811
+def test_a_porta_diz_o_jogo_em_cena_a_janela(curto: pathlib.Path) -> None:
     from hefesto_dualsense4unix.mods.porta import Porta, estado_vazio_dos_acessorios
 
     bus = EventBus()
@@ -133,7 +103,6 @@ def test_a_porta_diz_o_jogo_em_cena_a_janela(curto: pathlib.Path) -> None:  # no
 
 
 def test_as_linhas_cortam_no_teto() -> None:
-    """Prova da D-0211-AS-LINHAS-DO-AGORA-TEM-TETO."""
     from hefesto_dualsense4unix.mods.porta import (
         LINHAS_DO_AGORA,
         RecusaError,
@@ -181,12 +150,12 @@ def test_o_manifesto_confere_o_presente_e_a_memoria() -> None:
     with pytest.raises(ValidationError, match=re.escape("pede a permissão ler:jogo.memoria")):
         Manifesto.model_validate(_manifesto(opcoes=[CHAVE]))
     with pytest.raises(ValidationError, match="não tem padrão"):
-        Manifesto.model_validate(_manifesto(opcoes=[{**CHAVE, "padrao": True}],  # (noqa-acento)
+        Manifesto.model_validate(_manifesto(opcoes=[{**CHAVE, "padrao": True}],
                                             permissoes=[ESTADO, MEMORIA]))
 
 
 @pytest.fixture
-def janela(lar: Any, ctx: Any, tmp_path: pathlib.Path,  # noqa: F811
+def janela(lar: Any, ctx: Any, tmp_path: pathlib.Path,
            monkeypatch: pytest.MonkeyPatch) -> Any:
     a07 = _a07()
     a07._MEXIDA.limpar()
@@ -218,8 +187,7 @@ def _ligada() -> bool:
     return ChavesDaMemoria(arquivo_das_chaves()).ligada(JOGO)
 
 
-def test_a_memoria_liga_e_desliga_o_jogo_em_cena(janela: Any, ctx: Any) -> None:  # noqa: F811
-    """Prova da D-0211-A-MEMORIA-E-UMA-CHAVE-DO-JOGO-EM-CENA."""
+def test_a_memoria_liga_e_desliga_o_jogo_em_cena(janela: Any, ctx: Any) -> None:
     a07, abrir = janela
     assert _chave_da_memoria(abrir(_Ponte({"ligado": True}))) is None, "sem jogo, a linha ficou"
     ponte = _Ponte({"ligado": True, "jogo": JOGO})
@@ -231,7 +199,7 @@ def test_a_memoria_liga_e_desliga_o_jogo_em_cena(janela: Any, ctx: Any) -> None:
     assert not _ligada(), "o segundo clique não desligou"
 
 
-def test_com_anticheat_o_primeiro_clique_mostra_o_aviso(janela: Any, ctx: Any,  # noqa: F811
+def test_com_anticheat_o_primeiro_clique_mostra_o_aviso(janela: Any, ctx: Any,
                                                         monkeypatch: pytest.MonkeyPatch) -> None:
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
         ChavesDaMemoria,
@@ -255,7 +223,7 @@ def _linhas_das_opcoes(html: str) -> set[str]:
                           html))
 
 
-def test_a_linha_do_presente_some_e_volta(janela: Any, ctx: Any) -> None:  # noqa: F811
+def test_a_linha_do_presente_some_e_volta(janela: Any, ctx: Any) -> None:
     a07, abrir = janela
     ponte = _Ponte({"ligado": True, "presentes": ["pulso"]})
     assert "efeito-pulso" in _linhas_das_opcoes(abrir(ponte))
@@ -269,7 +237,7 @@ def test_a_linha_do_presente_some_e_volta(janela: Any, ctx: Any) -> None:  # noq
         exp.janela_pintada(a07._a_pintura_agora(ctx)["blocos"]))
 
 
-def test_a_memoria_nao_se_grava_no_arquivo_das_opcoes(janela: Any, lar: Any) -> None:  # noqa: F811
+def test_a_memoria_nao_se_grava_no_arquivo_das_opcoes(janela: Any, lar: Any) -> None:
     from hefesto_dualsense4unix.mods import opcoes
     from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, manifesto_instalado
 
@@ -280,7 +248,7 @@ def test_a_memoria_nao_se_grava_no_arquivo_das_opcoes(janela: Any, lar: Any) -> 
         opcoes.guardar(manifesto, "memoria", True, lar)
 
 
-def test_o_tique_com_a_janela_aberta_nao_rele_as_instaladas(janela: Any, ctx: Any,  # noqa: F811
+def test_o_tique_com_a_janela_aberta_nao_rele_as_instaladas(janela: Any, ctx: Any,
                                                            monkeypatch: pytest.MonkeyPatch) -> None:
     a07, abrir = janela
     abrir(_Ponte({"ligado": True, "presentes": ["pulso"]}))

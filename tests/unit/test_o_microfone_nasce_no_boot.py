@@ -1,5 +1,3 @@
-"""O microfone do controle que JÁ ESTAVA na mesa quando o daemon subiu nasce no ar."""
-
 from __future__ import annotations
 
 import asyncio
@@ -28,8 +26,6 @@ P2 = "aabbcc0000b2"
 
 
 class _ControleNaMesa(FakeController):
-    """O `FakeController` que sabe dizer QUEM está conectado."""
-
     def __init__(self, *uniqs: str) -> None:
         super().__init__(transport="usb")
         self.uniqs = list(uniqs)
@@ -48,8 +44,6 @@ class _ControleNaMesa(FakeController):
 
 
 class _EleitorDublado:
-    """O eleitor de ensaio: só vira dono na eleição CONFERIDA, como o real."""
-
     def __init__(self) -> None:
         self.chamadas: list[str] = []
         self.eleito: str | None = None
@@ -119,7 +113,6 @@ def mesa(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Mesa]:
 async def _subir_e_esperar_a_partida(
     mesa: _Mesa, config: DaemonConfig, uniqs: tuple[str, ...] = (P1,)
 ) -> Daemon:
-    """Sobe o `Daemon` com o controle JÁ plugado e espera a partida acabar."""
     controle = _ControleNaMesa(*uniqs)
     store = StateStore()
     daemon = Daemon(controller=controle, bus=EventBus(), store=store, config=config)
@@ -165,7 +158,6 @@ async def test_o_controle_plugado_na_partida_nasce_no_ar(mesa: _Mesa) -> None:
 async def test_a_partida_nao_toma_o_microfone_de_quem_tem_headset(
     mesa: _Mesa,
 ) -> None:
-    """A metade que tem de entrar JUNTO: sem a metade, curar a partida piora a máquina."""
     mesa.outro_microfone = HEADSET
 
     daemon = await _subir_e_esperar_a_partida(mesa, _config())
@@ -182,7 +174,6 @@ async def test_a_partida_nao_toma_o_microfone_de_quem_tem_headset(
 
 @pytest.mark.asyncio
 async def test_a_recusa_do_usuario_vale_na_partida(mesa: _Mesa) -> None:
-    """`microfone: false` no `maquina.json`: a partida não liga o que quem usa desligou."""
     daemon = await _subir_e_esperar_a_partida(
         mesa, _config(bt_mic_recusados=lambda: frozenset({P1}))
     )
@@ -197,7 +188,6 @@ async def test_a_recusa_do_usuario_vale_na_partida(mesa: _Mesa) -> None:
 async def test_a_partida_nao_passa_por_cima_do_controle_que_o_usuario_escolheu(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Dois controles na mesa, e o usuário escolheu o SEGUNDO como microfone padrão."""
     from pathlib import Path
 
     estado = Path.home() / ".local" / "state" / "wireplumber"
@@ -230,7 +220,6 @@ MESA_DE_QUATRO = ("aabbcc0000b1", "aabbcc0000b2", "aabbcc0000b3", "aabbcc0000b4"
 async def test_a_partida_com_o_connect_lento_nasce_cada_controle_no_ar(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, quantos: int
 ) -> None:
-    """O connect de boot mais lento que o primeiro tique: o runner do CI."""
     from hefesto_dualsense4unix.daemon import connection
 
     original = connection.reapply_mic_after_connect

@@ -1,4 +1,3 @@
-"""Cliente-lease do broker (BROKER-01, Onda S) — ponta a ponta em socket real."""
 from __future__ import annotations
 
 import contextlib
@@ -21,8 +20,6 @@ from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 
 
 class FakeOps:
-    """Dublê de fs com as assinaturas REAIS do FsAclOps (nada de /dev)."""
-
     def __init__(self, target: str | None = None) -> None:
         self.calls: list[tuple[Any, ...]] = []
         self.target = target
@@ -57,8 +54,6 @@ def _espera(cond: Callable[[], bool], timeout: float = 2.0) -> bool:
 
 
 def _eof_no_pipe(read_fd: int, timeout: float = 2.0) -> bool:
-    """True quando TODAS as cópias do write-end fecharam (EOF no read-end)."""
-
     def _ver() -> bool:
         pronto = prontos_para_ler([read_fd], 0)
         if not pronto:
@@ -70,7 +65,6 @@ def _eof_no_pipe(read_fd: int, timeout: float = 2.0) -> bool:
 
 @pytest.fixture()
 def live_broker(tmp_path: Path) -> Any:
-    """Broker real numa thread + socket unix real; fs é o FakeOps."""
     path = str(tmp_path / "broker.sock")
     target = tmp_path / "alvo-do-fd"
     target.write_bytes(b"hidraw fake")
@@ -195,8 +189,6 @@ class TestOpenFdContraOBrokerReal:
 
 
 class _ServidorRoteirizado:
-    """Servidor unix mínimo: responde cada linha pelo roteiro por cmd."""
-
     def __init__(self, path: str, roteiro: dict[str, Any]) -> None:
         self.path = path
         self.roteiro = roteiro
@@ -256,8 +248,6 @@ def _responde_ping(conn: socket.socket, _req: dict[str, Any]) -> None:
 
 
 def _handler_fds(payload: dict[str, Any], write_fd: int, copias: int) -> Any:
-    """Handler que envia `copias` duplicatas de `write_fd` junto da resposta"""
-
     def _h(conn: socket.socket, _req: dict[str, Any]) -> None:
         line = json.dumps(payload).encode("utf-8") + b"\n"
         packed = struct.pack(f"{copias}i", *([write_fd] * copias))
@@ -404,7 +394,7 @@ class TestOpenFdAnomalias:
 
         def _lixo(conn: socket.socket, _req: dict[str, Any]) -> None:
             packed = struct.pack("i", escrita)
-            lixo = b"isto nao e json\n"  # (noqa-acento)
+            lixo = b"isto nao e json\n"
             conn.sendmsg(
                 [lixo], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, packed)]
             )

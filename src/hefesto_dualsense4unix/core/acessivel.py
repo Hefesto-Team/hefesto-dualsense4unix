@@ -1,4 +1,3 @@
-"""O Modo acessível, puro: o pedido do ``acessivel.ligar``, o estado de cada controle e a batida."""
 from __future__ import annotations
 
 import threading
@@ -31,10 +30,10 @@ from hefesto_dualsense4unix.integrations.uinput_mouse import (
 DIREITA: Final = "direita"
 ESQUERDA: Final = "esquerda"
 DESLIGADA: Final = "desligada"
-CAMPO_MAO: Final = "mao"  # (noqa-acento)
-CANAL: Final = "acessivel"  # (noqa-acento)
+CAMPO_MAO: Final = "mao"
+CANAL: Final = "acessivel"
 PERMISSAO: Final = f"pedir:{CANAL}"
-CAMPO_ACAO: Final = "acao"  # (noqa-acento)
+CAMPO_ACAO: Final = "acao"
 MAOS: Final = (DIREITA, ESQUERDA)
 
 FAIXA_DO_PRAZO_MS: Final = (1, 2000)
@@ -103,7 +102,6 @@ DO_MOTOR: Final = frozenset({TOKEN_ALTERNAR_ROLAGEM, TOKEN_PRENDER_CLIQUE, TOKEN
 
 
 def _acoes_do_pedido() -> tuple[str, ...]:
-    """A lista fechada: cliques, teclas só ``KEY_*``, as ações do motor, OSK e nada."""
     do_mouse = [t for t, (grupo, _r) in acoes.ACOES.items()
                 if grupo == acoes.GRUPO_MOUSE and t.startswith("BTN_")]
     do_teclado = [t for t, (grupo, _r) in acoes.ACOES.items()
@@ -116,19 +114,15 @@ ACOES: Final = _acoes_do_pedido()
 
 
 def refletir(botao: str) -> str:
-    """O botão do outro lado pelo eixo do meio (o de fora pelo de fora); é uma involução."""
     return REFLEXO[botao]
 
 
 def cps_maximo(poll_hz: int) -> int:
-    """O teto de cliques por segundo que o laço entrega: um tique aperta e o seguinte solta."""
     return max(1, int(poll_hz) // 2)
 
 
 @dataclass(frozen=True)
 class AutoClique:
-    """O botão que clica sem parar: a ação, a rampa (pelo tempo ou pela força) e o ativar."""
-
     botao: str
     acao: str
     inicio_cps: float
@@ -139,7 +133,6 @@ class AutoClique:
     ativar: str = ATIVA_SEGURANDO
 
     def ritmo(self, segurado_s: float, curso: int = CURSO_CHEIO) -> float:
-        """Em reta do início ao teto, pelo tempo segurado ou pelo curso até ``curso_ate_o_teto``."""
         if self.acelera == ACELERA_PELA_FORCA:
             parte = (curso - LIMIAR_DO_GATILHO) / (self.curso_ate_o_teto - LIMIAR_DO_GATILHO)
         elif self.ate_o_teto_ms <= 0:
@@ -164,8 +157,6 @@ class Rolagem:
 
 @dataclass(frozen=True)
 class Pedido:
-    """O pedido conferido: botões físicos (depois do reflexo) e ritmos no teto do laço."""
-
     mao: str
     ate_ms: int
     velocidade: int | None = None
@@ -196,8 +187,6 @@ class Pedido:
         return GATILHO_DA_MAO[self.mao]
 
     def velocidades(self, cursor: int, rolagem: int) -> tuple[int, int]:
-        """As do pedido; a omitida herda a do serviço AGORA (``cursor.velocidade`` e
-        ``rolagem.velocidade`` da Navegação), lida a cada tique."""
         da_rolagem = None if self.rolagem is None else self.rolagem.velocidade
         return (cursor if self.velocidade is None else self.velocidade,
                 rolagem if da_rolagem is None else da_rolagem)
@@ -207,7 +196,6 @@ class Pedido:
         return self._com(TOKEN_PRENDER_CLIQUE)
 
     def tabela(self) -> dict[str, str]:
-        """As 22 linhas de ``button_actions``, com ``__NADA__`` no que o pedido não usa."""
         linhas = dict.fromkeys(acoes.BOTOES, acoes.TOKEN_NADA)
         linhas[self.analogico] = TOKEN_CURSOR
         for botao, acao in self.botoes:
@@ -335,8 +323,6 @@ def _auto_clique(
 
 
 def ler(params: Mapping[str, Any], *, cps_maximo: int) -> Pedido | None:
-    """O ``params`` conferido (``None`` com ``desligada``); ``ValueError`` diz o campo. Os nomes
-    são os da mão direita, refletidos na esquerda; os ritmos param no ``cps_maximo``."""
     mao = params.get(CAMPO_MAO)
     if mao == DESLIGADA:
         return None
@@ -368,8 +354,6 @@ def ler(params: Mapping[str, Any], *, cps_maximo: int) -> Pedido | None:
 
 
 class Gatilho:
-    """O botão do auto-clique num controle: os dois limiares, a trava do alternando e o ritmo."""
-
     def __init__(self) -> None:
         self.desde: float | None = None
         self.travado = False
@@ -384,7 +368,6 @@ class Gatilho:
         return self.desde is not None
 
     def segurando(self, curso: int) -> bool:
-        """Aperta a partir do limiar e solta abaixo da metade."""
         apertado = curso >= (LIMIAR_DO_GATILHO_SOLTO if self._segurando else LIMIAR_DO_GATILHO)
         if apertado:
             self._pico = max(self._pico, curso)
@@ -400,8 +383,6 @@ class Gatilho:
         self, auto: AutoClique, curso: int, agora: float, *,
         consumido: bool = False, pulso: bool = False,
     ) -> tuple[float, float]:
-        """O ritmo pedido e o de um toque só (que o acorde devolve). Segurando, pede enquanto o
-        dedo segura; alternando, um aperto liga e o seguinte desliga."""
         age = self._segurando and not consumido
         borda, self._agia = age and not self._agia, age
         if auto.ativar == ATIVA_ALTERNANDO:
@@ -423,8 +404,6 @@ class Gatilho:
 
 
 class Clique:
-    """A batida do auto-clique, uma só: a dívida pelo ritmo, que satura no teto e nunca dobra."""
-
     def __init__(self) -> None:
         self._ligada = False
         self._antes = 0.0
@@ -432,8 +411,6 @@ class Clique:
         self._solta_em: float | None = None
 
     def tique(self, ritmo: float, agora: float, toque: float = 0.0) -> bool:
-        """O clique está apertado neste tique? ``ritmo`` é o maior pedido e ``toque`` o de um aperto
-        só; cada clique dura meio período, até ``PULSO_S``."""
         if ritmo <= 0.0:
             em_voo = None if self._ligada else self._solta_em
             self._ligada, self._divida = False, 0.0
@@ -475,8 +452,6 @@ class Retrato:
 
 
 class DeUmControle:
-    """O estado do modo num controle: auto-clique, acorde, toque que alterna e clique preso."""
-
     def __init__(self) -> None:
         self.gatilho = Gatilho()
         self.troca = troca.Troca()
@@ -490,7 +465,6 @@ class DeUmControle:
     def tique(
         self, pedido: Pedido, botoes: frozenset[str], curso: int, agora: float,
     ) -> tuple[frozenset[str], float, float]:
-        """Os botões que agem, o ritmo pedido e o de um toque; ``curso`` é o do auto-clique."""
         auto = pedido.auto_clique
         apertadas = botoes
         if auto is not None and self.gatilho.segurando(curso):
@@ -523,9 +497,6 @@ class DeUmControle:
 
 
 class PedidoQueVale:
-    """O pedido que vale no processo: um dono por vez, com prazo do relógio; com o laço sem
-    atender, fica guardado e não vale."""
-
     def __init__(self, relogio: Callable[[], float] = time.monotonic) -> None:
         self.relogio = relogio
         self._trava = threading.Lock()
@@ -539,12 +510,10 @@ class PedidoQueVale:
         return vivo if vivo is not None and self.relogio() < vivo[2] else None
 
     def dono(self) -> str | None:
-        """Quem tem o pedido dentro do prazo, ou ninguém."""
         vivo = self._de_agora()
         return None if vivo is None else vivo[0]
 
     def pedir(self, dono: str, pedido: Pedido) -> None:
-        """Guarda o estado de ``dono`` até ``ate_ms``; ``ValueError`` com outro dono no prazo."""
         with self._trava:
             outro = self.dono()
             if outro not in (None, dono):
@@ -553,7 +522,6 @@ class PedidoQueVale:
             self._motivo = None
 
     def soltar(self, dono: str | None = None, motivo: str = SOLTOU_PELA_EXTENSAO) -> bool:
-        """Tira o pedido de ``dono`` (o de qualquer um, sem ``dono``). Diz se havia."""
         with self._trava:
             vivo = self._vivo
             if vivo is None or dono not in (None, vivo[0]):
@@ -572,8 +540,6 @@ class PedidoQueVale:
     def publicar(
         self, cursor: int, rolagem: int, uniq: str | None = None,
     ) -> dict[str, Any] | None:
-        """O ``valendo`` e o ``estado`` que a porta responde e a janela lê, ou ``None`` sem pedido
-        que vale. Com ``uniq``, o ``estado`` é o item daquele controle (``None`` fora dele)."""
         pedido = self.vale()
         if pedido is None:
             return None
@@ -583,18 +549,15 @@ class PedidoQueVale:
         return {"valendo": pedido.valendo(cursor, rolagem), "estado": estado}
 
     def atender(self, sim: bool) -> None:
-        """O laço atende neste tique? Pausado, na carência e parado, não."""
         self._atende = bool(sim)
 
     def vale(self) -> Pedido | None:
-        """O pedido que vale agora: tem dono, está no prazo e o laço atende."""
         if self._vivo is None or not self._atende:
             return None
         vivo = self._de_agora()
         return None if vivo is None else vivo[1]
 
     def motivo(self) -> str:
-        """Por que deixou de valer: o que quem soltou disse, o laço parado ou o prazo."""
         if self._motivo is not None:
             return self._motivo
         return SOLTOU_PELO_PRAZO if self._atende else SOLTOU_PELO_LACO

@@ -1,15 +1,3 @@
-"""O broker que reinicia no install não abre o físico que o anterior escondia.
-
-O-BROKER-NOVO-HERDA-OS-NOS-ESCONDIDOS-01: em 28/10, às 01:26:50, o broker novo serviu o nó
-do físico com `state=exposed` até o hide do daemon novo, nove segundos depois. No modo padrão
-era só o rótulo do `open`; no modo histórico (`--no-fechar-o-no`) o cinto e o repouso do
-começo abriam o nó de verdade.
-
-A MORDIDA: devolva o `no_nasce_fechado and` à condição do cinto em `hidraw_broker.main`
-(ou do `restore_everything`), e o modo histórico abre o nó no reinício pedido; devolva o
-`"hidden" if canon in self.hidden else "exposed"` ao `_cmd_open`, e o rótulo volta a mentir;
-faça o `herdar_no_reinicio`, que o `main` chama, não herdar, e o histórico expõe o físico.
-"""
 from __future__ import annotations
 
 import json
@@ -28,8 +16,6 @@ MODOS = {"padrão": True, "histórico": False}
 
 
 class _Disco:
-    """O hidraw e os nós de entrada de mentira, com o diário de cada abertura."""
-
     def __init__(self, *, aberto: bool) -> None:
         self.fechados: set[str] = set() if aberto else {NO}
         self.aberturas: list[str] = []
@@ -84,8 +70,6 @@ def _pede(st: BrokerState, conn: int, payload: dict[str, Any]) -> dict[str, Any]
 
 
 def _cinto(monkeypatch: pytest.MonkeyPatch, disco: _Disco, *, no_nasce_fechado: bool) -> None:
-    """O `ExecStopPost` do broker morto e o `ExecStartPre` do novo, com o disco de mentira."""
-
     def _abrir_tudo(**_kw: Any) -> list[str]:
         for no in sorted(disco.fechados):
             disco.restore(no, no.rsplit("/", 1)[-1], UID)

@@ -1,10 +1,3 @@
-"""O servidor IPC do daemon: JSON-RPC 2.0 em socket Unix, NDJSON UTF-8, uma mensagem por linha.
-
-Aqui moram o contrato de IO, a sondagem do socket, o dispatcher (`_handlers`) e os ajudantes do
-JSON-RPC 2.0; os handlers estão em `ipc_handlers.py` (`IpcHandlersMixin`) e a política de rumble
-em `ipc_rumble_policy.py`. O contrato (métodos, parâmetros, retornos e códigos de erro) tem um
-lugar só, `docs/protocol/ipc-unix-socket.md`, cuja lista de métodos se gera deste dispatcher.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -171,7 +164,6 @@ class IpcServer(IpcHandlersMixin):
         }
 
     async def start(self) -> None:
-        """Inicia o servidor."""
         self.socket_path.parent.mkdir(parents=True, exist_ok=True)
         self._probe_socket_and_cleanup()
 
@@ -192,7 +184,6 @@ class IpcServer(IpcHandlersMixin):
         self._escrevente = launch_env.armar_o_escrevente(devolver, laco)
 
     def _probe_socket_and_cleanup(self) -> None:
-        """Probe ativo para distinguir socket vivo de resto-morto."""
         if not self.socket_path.exists():
             return
 
@@ -226,17 +217,9 @@ class IpcServer(IpcHandlersMixin):
 
     @property
     def socket_da_caixa(self) -> Path:
-        """A porta da Steam em caixa: ``<pasta do socket>/caixa/<nome do socket>``."""
         return self.socket_path.parent / PASTA_DA_CAIXA / self.socket_path.name
 
     async def _abrir_a_porta_da_caixa(self) -> None:
-        """Abre a porta que o override do Flatpak dá à Steam em caixa, ao lado do socket principal.
-
-        Só a porta entra na caixa (``xdg-run/<produto>/caixa``), nunca a pasta de execução nem o IPC
-        inteiro: atende só o ``daemon.status`` do lançamento (:meth:`_status_da_caixa`), com teto
-        de conexões próprio. A pasta nunca se apaga, para a montagem da caixa aberta seguir viva
-        quando o serviço reinicia. Falha só se registra: o socket principal segue de pé.
-        """
         caminho = self.socket_da_caixa
         try:
             caminho.parent.mkdir(mode=0o700, exist_ok=True)
@@ -257,19 +240,12 @@ class IpcServer(IpcHandlersMixin):
             logger.warning("ipc_porta_da_caixa_falhou", path=str(caminho), err=str(exc))
 
     async def _status_da_caixa(self, params: dict[str, Any]) -> dict[str, Any]:
-        """O ``daemon.status`` da porta da caixa: só o ``appid`` entra e só o ``ambiente`` sai."""
         appid = params.get("appid")
         pedido = {"appid": appid} if type(appid) is int else {}
         status = await self._handle_daemon_status(pedido)
         return {chave: status[chave] for chave in CHAVES_DO_STATUS_DA_CAIXA if chave in status}
 
     async def stop(self) -> None:
-        """Encerra o servidor e remove o socket apenas se ainda formos o owner.
-
-        Fecha as conexões aceitas antes de esperar (o ``wait_closed`` do 3.12 espera todas),
-        limita a espera abaixo do teto de quem chama, e a limpeza roda mesmo se a espera
-        estourar ou for cancelada.
-        """
         try:
             servidores = [x for x in (self._server, self._servidor_da_caixa) if x is not None]
             for servidor in servidores:
@@ -296,14 +272,12 @@ class IpcServer(IpcHandlersMixin):
                 await asyncio.shield(asyncio.to_thread(hub.stop_all))
 
     def _derrubar_os_clientes(self) -> None:
-        """Aborta o transporte de cada cliente: quem não lê nem fecha não segura a parada."""
         for clientes in (self._clientes, self._clientes_da_caixa):
             for escritor in list(clientes):
                 escritor.transport.abort()
             clientes.clear()
 
     def _tirar_a_porta_da_caixa(self) -> None:
-        """Remove o socket da caixa só se ainda for o do ``start``; a pasta fica."""
         inode, self._inode_da_caixa = self._inode_da_caixa, None
         if inode is None:
             return
@@ -312,7 +286,6 @@ class IpcServer(IpcHandlersMixin):
                 self.socket_da_caixa.unlink()
 
     def _tirar_o_socket(self) -> None:
-        """Remove o socket do disco só se ainda formos o owner (o inode do `start`)."""
         if self._socket_inode is None:
             return
         try:
@@ -470,18 +443,12 @@ class IpcServer(IpcHandlersMixin):
 
 
 async def _o_perfil_em_dia() -> None:
-    """A resposta do gesto sai com o modo no arquivo (o `fsync` vem depois); nunca o laço espera.
-
-    A pergunta de outro cliente não paga o disco do gesto: era o `[daemon mudo]` por outra porta.
-    O ``shield`` guarda a gravação da fila: quem desiste de esperar não a cancela.
-    """
     feito = gravacao_do_pedido()
     if feito is not None:
         await asyncio.shield(asyncio.wrap_future(feito))
 
 
 def _o_cliente_ja_foi(writer: asyncio.StreamWriter) -> bool:
-    """O cliente FECHOU a conexão? (O-APP-RESPONDE-NA-HORA-01)"""
     sock = writer.get_extra_info("socket")
     try:
         fd = sock.fileno() if sock is not None else -1
@@ -497,7 +464,6 @@ def _o_cliente_ja_foi(writer: asyncio.StreamWriter) -> bool:
 
 
 def _o_par_do_soquete(writer: asyncio.StreamWriter) -> int | None:
-    """O PID de quem está do outro lado do soquete Unix (``SO_PEERCRED``); ilegível vale None."""
     try:
         sock = writer.get_extra_info("socket")
         cru = sock.getsockopt(_socket.SOL_SOCKET, _socket.SO_PEERCRED, struct.calcsize("3i"))

@@ -1,61 +1,3 @@
-"""O retrato do servidor de som, com um dono — O-SERVIDOR-DE-SOM-TEM-UM-LEITOR-SO-01.
-
-**O DEFEITO, medido em 27/09/2026 no daemon do usuário (bpftrace e py-spy):** o
-daemon executava `pactl` 22 a 23 vezes por segundo — 660 em 30 s —, cada um
-um fork de um processo de 260 MB e um cliente novo no `pipewire-pulse`, o
-mesmo servidor por onde passam o som do jogo e a háptica do rádio. Medido de
-novo em 28/09, só lendo: 685 clientes novos em 30 s, e **nenhum** evento de
-nó, de fluxo ou de padrão no mesmo intervalo. O servidor não mudou nada; o
-daemon perguntou 685 vezes.
-
-**A CAUSA:** o estado do servidor não tinha dono. O canal do microfone (5
-perguntas por controle a cada 2 s), a luz do mic (3 a cada 1 s), o vigia do
-alto-falante (2 a cada 0,4 s), as pontes (3 por endpoint a cada volta) e o
-microfone do rádio (1 por controle a cada 1 s) perguntavam cada um por conta
-própria, no próprio ritmo.
-
-**A CURA, na origem:** este módulo guarda o que o servidor diz — nós de saída
-e de entrada, fluxos, módulos e os padrões — e é o ÚNICO que pergunta a ele.
-Quem o mantém em dia é o `pactl subscribe` do
-`daemon/subsystems/ouvinte_do_som.py`: cada rajada de eventos relê só o tipo
-que mudou, e sem evento não há `pactl` nenhum.
-
-**TODO EXECUTOR DE `pactl` PERGUNTA AQUI PRIMEIRO** (:func:`responder`). As
-perguntas de leitura continuam escritas por quem pergunta — ``["pactl",
-"list", "sinks", "short"]`` —, e quem responde é o retrato. Com isso as
-dezessete funções que liam o servidor passam a ler o retrato sem mudar uma
-linha de parser, e o dublê que cada régua injeta continua alcançando o
-produto: fora do daemon (a janela, o `hefesto doctor`, a suíte) não há dono, e
-o executor roda como sempre rodou.
-
-**AS ESCRITAS continuam pelo `pactl`** (``set-*``, ``load-module``…), e o
-evento que geram atualiza o retrato. O executor avisa a escrita
-(:func:`escreveu`) e o tipo tocado fica PENDENTE: a próxima leitura dele
-relê o servidor antes de responder, para que o «escrevi, confiro» de quem
-elege um microfone não leia a foto de antes da escrita. Não há segundo
-caminho: a foto nunca é escrita com o valor pedido, só com o valor lido.
-
-**SEM SERVIDOR, O RETRATO DIZ «NÃO SEI», E NÃO «NÃO HÁ»** (:data:`NAO_SEI`):
-quando o `subscribe` cai, a foto velha para de responder, e quem pergunta
-recebe a mesma falha de um `pactl` que não respondeu.
-
-**VALE IGUAL PARA CABO E RÁDIO, QUALQUER MÁSCARA, P1 A P4:** o retrato é do
-servidor, e não do controle.
-
-**A LÍNGUA FICA PRESA EM C**, pela razão que esta casa já pagou duas vezes: o
-`pactl` desta máquina traduz, e um leitor que dependa do idioma respondeu
-*"não há"* sobre aparelho de pé.
-
-**O RETRATO GUARDA O JSON** (`pactl --format=json list`, a porta que o servidor
-promete; ver `porta_do_som`), e o formato CURTO sai dele: os `printf` do `pactl`
-16.1 (lidos no binário) usam os mesmos campos nas duas formas, e a síntese a
-partir do longo deu o curto byte a byte, nas saídas e nas entradas da máquina de
-teste, em 28/09/2026. Um tipo relido custa UM `pactl`. O texto LONGO deixou de
-ser fotografado em 08/10/2026: era lido pelo rótulo, e o rótulo é traduzido.
-Sem a porta (`pactl` anterior ao 16) o retrato guarda o curto, e os campos que só
-o JSON traz (descrição, volume, propriedades) ficam em branco: «não sei».
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -125,8 +67,6 @@ INTERVALO_DA_DUVIDA_S: Final[float] = 1.0
 
 
 class _NaoSei:
-    """A resposta de quem não sabe. Ver :data:`NAO_SEI`."""
-
     _instancia: _NaoSei | None = None
 
     def __new__(cls) -> _NaoSei:
@@ -145,13 +85,11 @@ NAO_SEI: Final[_NaoSei] = _NaoSei()
 
 
 def curto_dos_nos(nos: Iterable[NoDeSom]) -> str:
-    """O `pactl list sinks|sources short` a partir do longo."""
     return "".join(
         f"{n.indice}\t{n.nome}\t{n.driver}\t{n.formato}\t{n.estado}\n" for n in nos)
 
 
 def curto_dos_fluxos(fluxos: Iterable[Fluxo]) -> str:
-    """O `pactl list sink-inputs|source-outputs short` a partir do longo."""
     return "".join(
         f"{f.indice}\t{f.alvo}\t{'-' if f.cliente in ('', 'n/a') else f.cliente}"
         f"\t{f.driver}\t{f.formato}\n"
@@ -159,7 +97,6 @@ def curto_dos_fluxos(fluxos: Iterable[Fluxo]) -> str:
 
 
 def campos_do_servidor(texto: str) -> dict[str, str]:
-    """``{campo: valor}`` do `pactl info`. Função pura."""
     fora: dict[str, str] = {}
     for linha in texto.splitlines():
         chave, sep, valor = linha.partition(":")
@@ -169,15 +106,12 @@ def campos_do_servidor(texto: str) -> dict[str, str]:
 
 
 def _servidor_sem_o_cliente(texto: str) -> str:
-    """O `info` sem a linha que muda a cada pergunta."""
     return "\n".join(
         linha for linha in texto.splitlines() if not linha.startswith("Client Index:"))
 
 
 @dataclass(frozen=True)
 class Pergunta:
-    """Uma leitura que o retrato sabe responder: de qual tipo, e em que forma."""
-
     tipo: str
     forma: str
     alvo: str = ""
@@ -188,7 +122,6 @@ _TIPOS_DE_LISTA: Final[frozenset[str]] = frozenset(
 
 
 def verbo_do_pactl(argv: Sequence[object]) -> str | None:
-    """O verbo de um argv de `pactl`, ou `None` se o argv não é de `pactl`."""
     if not argv:
         return None
     if os.path.basename(str(argv[0])) != "pactl":
@@ -200,7 +133,6 @@ def verbo_do_pactl(argv: Sequence[object]) -> str | None:
 
 
 def entender(argv: Sequence[object]) -> Pergunta | None:
-    """A leitura que este argv faz, se o retrato souber respondê-la."""
     verbo = verbo_do_pactl(argv)
     if not verbo:
         return None
@@ -234,7 +166,6 @@ def e_leitura(argv: Sequence[object]) -> bool:
 
 
 def tipos_da_escrita(argv: Sequence[object]) -> frozenset[str]:
-    """Os tipos que uma escrita pode ter mudado. Na dúvida, todos."""
     verbo = verbo_do_pactl(argv)
     if verbo is None or verbo in LEITURAS or verbo == "subscribe":
         return frozenset()
@@ -262,7 +193,6 @@ def _ambiente() -> dict[str, str]:
 
 
 def ler_do_servidor(argv: Sequence[str]) -> str | None:
-    """A leitura do retrato: o stdout do `pactl`, ou `None` em qualquer falha."""
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import PACTL
 
     if shutil.which("pactl") is None or PACTL.mudo():
@@ -284,11 +214,6 @@ def ler_do_servidor(argv: Sequence[str]) -> str | None:
 
 
 def ler_o_pw_dump() -> str | None:
-    """O stdout do ``pw-dump``, ou ``None``: sem a ferramenta, falhou, ou é a suíte.
-
-    O único leitor do grafo em ``src/``: a varredura do dono único reprova o segundo. Só
-    leitura, fora do recuo do ``pactl``: a resposta dele não diz da saúde do servidor.
-    """
     from hefesto_dualsense4unix.integrations.bluez_dbus import a_suite_esta_rodando
 
     if a_suite_esta_rodando() or shutil.which("pw-dump") is None:
@@ -305,26 +230,12 @@ def ler_o_pw_dump() -> str | None:
 
 
 def _servidor_sob_suspeita() -> bool:
-    """O recuo do servidor está de pé (em curso, ou vencido sem resposta desde então)."""
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import PACTL
 
     return PACTL.espera_s > 0
 
 
 class RetratoDoSom:
-    """O que o servidor de som disse por último, com um dono por processo.
-
-    Três estados, e são três coisas diferentes:
-
-    * **solto** — ninguém neste processo mantém o retrato (a janela, o
-      `doctor`, a suíte). :meth:`responder` devolve `None`, e o executor
-      pergunta ao servidor como sempre;
-    * **vivo** — o `ouvinte_do_som` leu tudo e está escutando. Toda leitura
-      sai da foto;
-    * **sem servidor** — o dono existe e o `subscribe` caiu. Toda leitura
-      recebe :data:`NAO_SEI`.
-    """
-
     def __init__(self, ler: Callable[[Sequence[str]], str | None] | None = None) -> None:
         self._ler_injetado = ler
         self._trava = threading.RLock()
@@ -353,18 +264,9 @@ class RetratoDoSom:
             return None
 
     def _ler_o_grafo(self) -> str | None:
-        """O ``pw-dump``: pelo leitor injetado (as réguas), ou pelo do produto."""
         return self._ler(["pw-dump"]) if self._ler_injetado is not None else ler_o_pw_dump()
 
     def _ler_o_tipo(self, tipo: str) -> str | None:
-        """O texto de UM tipo: o JSON, ou o curto quando o servidor não conhece a porta.
-
-        A porta ausente se PROVA, e não se presume: o JSON falhou, a sonda
-        `info` em JSON também, e o curto respondeu. Servidor mudo falha nos
-        três e segue «não sei»; leitura que falhou com a porta de pé também.
-        O JSON se guarda já completo pelo grafo (:func:`completar_o_json`): o
-        texto que o `pactl` perdeu volta uma vez por releitura, e não por pergunta.
-        """
         if tipo not in _TIPOS_EM_JSON:
             return self._ler(_LEITURA_DO_TIPO[tipo])
         if not self._sem_json:
@@ -381,7 +283,6 @@ class RetratoDoSom:
         return curto
 
     def _reler_um(self, tipo: str) -> bool:
-        """Relê UM tipo. True = o texto mudou."""
         with self._trava:
             seq = next(self._contador)
         texto = self._ler_o_tipo(tipo)
@@ -410,7 +311,6 @@ class RetratoDoSom:
             return mudou
 
     def reler(self, tipos: Iterable[str]) -> frozenset[str]:
-        """Relê os tipos dados — um `pactl` por tipo — e avisa quem espera."""
         mudaram = frozenset(t for t in dict.fromkeys(tipos) if t in _LEITURA_DO_TIPO
                             and self._reler_um(t))
         if mudaram:
@@ -418,7 +318,6 @@ class RetratoDoSom:
         return mudaram
 
     def carregar(self) -> bool:
-        """A leitura inteira, a de quando o ouvinte sobe. True = tudo lido."""
         self.reler(TIPOS)
         return self.completo()
 
@@ -426,18 +325,15 @@ class RetratoDoSom:
         return not self.faltando()
 
     def faltando(self) -> frozenset[str]:
-        """Os tipos que o retrato não sabe: nunca lidos, ou com a última releitura falha."""
         with self._trava:
             return frozenset(t for t in TIPOS if t not in self._textos or t in self._duvida)
 
     def algum_em_dia(self) -> bool:
-        """Algum tipo foi lido e não está em dúvida — o servidor respondeu algo."""
         with self._trava:
             return any(t in self._textos and t not in self._duvida for t in TIPOS)
 
 
     def assumir(self, laco: asyncio.AbstractEventLoop | None = None) -> None:
-        """O ouvinte leu e está escutando: daqui em diante as leituras saem da foto."""
         with self._trava:
             self._dono = True
             self._conectado = True
@@ -445,7 +341,6 @@ class RetratoDoSom:
         self._avisar()
 
     def perdeu_o_servidor(self) -> None:
-        """O `subscribe` caiu: a foto para de responder até ele voltar."""
         with self._trava:
             if not self._conectado:
                 return
@@ -453,7 +348,6 @@ class RetratoDoSom:
         self._avisar()
 
     def soltar(self) -> None:
-        """Ninguém mantém mais o retrato neste processo (o daemon parou)."""
         with self._trava:
             self._dono = False
             self._conectado = False
@@ -482,12 +376,10 @@ class RetratoDoSom:
 
     @property
     def geracao(self) -> int:
-        """Quantas vezes o retrato mudou. Quem espera compara com a que viu."""
         with self._trava:
             return self._geracao
 
     def marca(self, tipos: Iterable[str] | None = None) -> int:
-        """A geração dos tipos dados (todos, sem `tipos`). Só cresce."""
         with self._trava:
             if tipos is None:
                 return self._geracao
@@ -507,14 +399,12 @@ class RetratoDoSom:
                 laco.call_soon_threadsafe(evento.set)
 
     def acordar(self) -> None:
-        """Acorda quem espera sem que nada tenha mudado (quem espera vai parar)."""
         with self._trava:
             self._mudou.notify_all()
 
     def esperar(
         self, desde: int, prazo: float, tipos: Iterable[str] | None = None
     ) -> int:
-        """Bloqueia até a :meth:`marca` dos `tipos` sair de `desde`, ou até o prazo."""
         assunto = None if tipos is None else tuple(tipos)
         with self._mudou:
             if self.marca(assunto) == desde:
@@ -524,7 +414,6 @@ class RetratoDoSom:
     async def esperar_async(
         self, desde: int, prazo: float, tipos: Iterable[str] | None = None
     ) -> int:
-        """Como :meth:`esperar`, sem segurar o laço de eventos."""
         assunto = None if tipos is None else tuple(tipos)
         laco = asyncio.get_running_loop()
         limite = laco.time() + max(0.0, prazo)
@@ -550,7 +439,6 @@ class RetratoDoSom:
 
 
     def _texto_em_dia(self, tipo: str) -> str | None:
-        """O texto do tipo, relido antes se uma escrita o deixou pendente."""
         if not self.vivo:
             return None
         with self._trava:
@@ -601,18 +489,6 @@ class RetratoDoSom:
         return dict(valor) if isinstance(valor, dict) else None
 
     def responder(self, argv: Sequence[object]) -> str | _NaoSei | None:
-        """A resposta a uma leitura de `pactl`, pelo retrato.
-
-        * ``None`` — o retrato não responde por este argv: não há dono neste
-          processo, o argv não é de `pactl`, ou é uma escrita. O executor roda.
-        * :data:`NAO_SEI` — há dono e não há resposta. O executor devolve a
-          falha dele, sem perguntar ao servidor.
-        * ``str`` — a saída que o `pactl` daria, byte a byte.
-
-        Uma leitura que o retrato não fotografa (`list cards`, `stat`) com dono
-        vivo é feita AQUI, pelo leitor do retrato, e não guardada: quem pergunta
-        ao servidor continua sendo um só.
-        """
         if verbo_do_pactl(argv) is None or not self.dono:
             return None
         if not e_leitura(argv):
@@ -683,7 +559,6 @@ class RetratoDoSom:
         return None
 
     def escreveu(self, argv: Sequence[object]) -> None:
-        """Uma escrita saiu: o que a escrita tocou é relido antes da próxima resposta."""
         tipos = tipos_da_escrita(argv)
         if not tipos or not self.dono:
             return
@@ -694,13 +569,11 @@ class RetratoDoSom:
 
 
     def nos(self, tipo: str) -> tuple[NoDeSom, ...] | None:
-        """Os nós de `sinks` ou `sources`, ou `None` (não sei)."""
         if tipo not in ("sinks", "sources"):
             raise ValueError(tipo)
         return self._nos(tipo)
 
     def fluxos(self, tipo: str) -> tuple[Fluxo, ...] | None:
-        """Os fluxos de `sink-inputs` ou `source-outputs`, ou `None` (não sei)."""
         if tipo not in ("sink-inputs", "source-outputs"):
             raise ValueError(tipo)
         texto = self._texto_em_dia(tipo)
@@ -710,19 +583,12 @@ class RetratoDoSom:
         return valor if isinstance(valor, tuple) else None
 
     def padrao(self, de: str) -> str | None:
-        """O nome do nó padrão (`sink` ou `source`), ou `None` (não sei)."""
         campos = self._servidor()
         if campos is None:
             return None
         return campos.get("Default Sink" if de == "sink" else "Default Source")
 
     def descricoes(self) -> dict[str, str]:
-        """``{nome cru: Description}`` de todas as saídas e entradas que o retrato tem.
-
-        São as palavras do painel de som do sistema. A descrição que o JSON do
-        ``pactl`` perdeu (o acento) já veio do grafo na releitura dos nós
-        (:meth:`_ler_o_tipo`); sem ele, fica o recuo do ``device.description``.
-        """
         fora: dict[str, str] = {}
         for tipo in ("sinks", "sources"):
             for no in self._nos(tipo) or ():
@@ -735,12 +601,10 @@ RETRATO: Final[RetratoDoSom] = RetratoDoSom()
 
 
 def responder(argv: Sequence[object]) -> str | _NaoSei | None:
-    """:meth:`RetratoDoSom.responder` do retrato deste processo."""
     return RETRATO.responder(argv)
 
 
 def escreveu(argv: Sequence[object]) -> None:
-    """:meth:`RetratoDoSom.escreveu` do retrato deste processo."""
     RETRATO.escreveu(argv)
 
 

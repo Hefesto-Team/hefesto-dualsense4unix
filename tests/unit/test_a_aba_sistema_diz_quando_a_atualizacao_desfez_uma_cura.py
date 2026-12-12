@@ -1,15 +1,3 @@
-"""A atualização que desfez uma cura da casa se diz: no exame, no «Suporte ao controle» e no boot.
-
-A-ABA-SISTEMA-DIZ-QUANDO-A-ATUALIZACAO-DESFEZ-UMA-CURA-01 (09/11/2026). O dono é
-``integrations/curas_da_casa.py``: quatro perguntas (os módulos DKMS, o BlueZ, o PipeWire e o
-portal), lidas como o doctor lê. TUDO É DE MENTIRA: o ``/sys/module``, o ``/var/lib/dkms``, o
-dpkg, o ``modinfo``, o ``systemctl`` e os binários são de um lar em ``tmp_path``.
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida): o «Suporte ao controle» de volta a «há um
-módulo» reprova o caso de fábrica; notificar a cada boot reprova o «uma vez por kernel»; o
-estado do ``fonte-<kernel>.txt`` ignorado reprova o caso do kernel sem fonte; outra distribuição
-lida como caída reprova o «não se aplica».
-"""
 from __future__ import annotations
 
 import shutil
@@ -31,8 +19,6 @@ MARCA_PORTAL = "hefesto-cosmic-protocols-92/client-toolkit/src/screencopy/dispat
 
 
 class Lar:
-    """Uma máquina com as quatro curas de pé; cada caso derruba uma."""
-
     def __init__(self, base: Path) -> None:
         self.base = base
         self.sys_module = base / "sys" / "module"
@@ -73,7 +59,6 @@ class Lar:
         (self.sys_module / nome / "srcversion").write_text(srcversion + "\n")
 
     def depmod(self) -> None:
-        """O módulo de outro arquivo só aparece depois que o `depmod` regrava o `modules.dep`."""
         dep = self.cache / "raiz" / "lib" / "modules" / KERNEL / "modules.dep"
         dep.parent.mkdir(parents=True, exist_ok=True)
         dep.write_text("depmod\n")
@@ -215,7 +200,6 @@ def test_o_suporte_ao_controle_diz_quando_o_driver_e_o_de_fabrica(lar: Lar) -> N
 
 
 def test_a_notificacao_sai_uma_vez_por_kernel(lar: Lar, tmp_path: Path) -> None:
-    """Prova da D-0911-A-CURA-DESFEITA-SE-DIZ-PELO-DONO-DAS-CURAS: um aviso por kernel."""
     lar.bluetoothd.write_bytes(b"sem marca")
     respostas = cc.curas(lar.maquina())
     estado = tmp_path / "estado" / cc.ARQUIVO_DO_AVISO

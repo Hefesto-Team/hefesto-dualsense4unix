@@ -1,4 +1,3 @@
-"""O padrão do computador: o que não muda com o jogo, e o perfil que só sobrepõe."""
 from __future__ import annotations
 
 import contextlib
@@ -31,8 +30,6 @@ logger = get_logger(__name__)
 
 
 class Secao(NamedTuple):
-    """Um cartão da tela cujo valor é do computador."""
-
     cartao: str
     pagina: str
     rotulo: str
@@ -41,7 +38,7 @@ class Secao(NamedTuple):
     por_controle: tuple[str, ...]
 
 
-_DA_ACESSIBILIDADE = ("ativacao", "analogicos")  # (noqa-acento)
+_DA_ACESSIBILIDADE = ("ativacao", "analogicos")
 _GLOBAIS_DA_ACESSIBILIDADE = (*_DA_ACESSIBILIDADE, "cursor")
 
 _CAMPOS_DO_TECLADO = ("teclado_emulado", "teclado_so_no_jogo", "teclado_sempre", "key_bindings")
@@ -80,9 +77,6 @@ DO_JOGO: dict[str, str] = {
     "suppress_desktop_emulation": "o modo-jogo é de cada jogo",
 }
 
-JA_DO_COMPUTADOR: dict[str, str] = {
-    "mic.button_toggles_system": "D-O-MICROFONE-A-MAQUINA-DA-O-PADRAO-O-PERFIL-SOBREPOE",
-}
 
 PARES: dict[str, tuple[tuple[str, ...], ...]] = {
     "rumble": (("policy", "custom_mult"),),
@@ -106,7 +100,7 @@ _MODELOS: frozenset[str] = frozenset(
 )
 
 _MODELO_DA_ACESSIBILIDADE: dict[str, Any] = {
-    "ativacao": ProfileAtivacaoConfig,  # (noqa-acento)
+    "ativacao": ProfileAtivacaoConfig,
     "analogicos": ProfileAnalogicosConfig,
     "cursor": ProfileCursorConfig,
 }
@@ -117,26 +111,23 @@ _CAMPOS_DO_CONTROLE: dict[str, tuple[str, ...]] = {
     "mic": tuple(ControllerMicOverride.model_fields),
     "rumble": tuple(ControllerRumbleOverride.model_fields),
     "sensores": tuple(ControllerSensoresOverride.model_fields),
-    "ativacao": tuple(ProfileAtivacaoConfig.model_fields),  # (noqa-acento)
+    "ativacao": tuple(ProfileAtivacaoConfig.model_fields),
     "analogicos": tuple(ProfileAnalogicosConfig.model_fields),
     **CAMPOS_DO_CONTROLE_NO_COMPUTADOR,
 }
 
 
 def _so_a_parte_do_computador(secao: str, dados: Mapping[str, Any]) -> dict[str, Any]:
-    """Os campos de ``secao`` que são do computador (do gatilho, só a intensidade)."""
     so_estes = CAMPOS_DO_CONTROLE_NO_COMPUTADOR.get(secao)
     return dict(dados) if so_estes is None else {c: v for c, v in dados.items() if c in so_estes}
 
 
 def _o_que_o_computador_guarda(secao: str, dados: Mapping[str, Any]) -> dict[str, Any]:
-    """Os campos de ``secao`` que o computador guarda por controle (no gatilho, escala e efeito)."""
     so_estes = CAMPOS_GUARDADOS_POR_CONTROLE_NO_COMPUTADOR.get(secao)
     return dict(dados) if so_estes is None else {c: v for c, v in dados.items() if c in so_estes}
 
 
 def _sem_a_parte_do_computador(secao: str, dados: Any) -> Any:
-    """O que fica de ``secao`` no jogo quando a parte do computador sai (``None``: nada fica)."""
     so_estes = CAMPOS_DO_CONTROLE_NO_COMPUTADOR.get(secao)
     if so_estes is None or not isinstance(dados, Mapping):
         return None
@@ -148,14 +139,12 @@ JOGO = "jogo"
 
 
 def chave(endereco: object) -> str | None:
-    """A identidade de um controle (doze hex minúsculos), ou ``None``."""
     from hefesto_dualsense4unix.utils.maquina import chave_do_controle
 
     return chave_do_controle(endereco)
 
 
 def _entradas_por_chave(controles: Mapping[str, Any] | None) -> dict[str, str]:
-    """``{identidade: chave como está no perfil}``."""
     saida: dict[str, str] = {}
     for original in controles or {}:
         normal = chave(original)
@@ -165,14 +154,12 @@ def _entradas_por_chave(controles: Mapping[str, Any] | None) -> dict[str, str]:
 
 
 def chave_no_perfil(perfil: Profile, uniq: object) -> str:
-    """A chave da entrada deste controle como o perfil a escreveu."""
     identidade = chave(uniq)
     original = _entradas_por_chave(perfil.controllers).get(identidade or "")
     return original or identidade or str(uniq)
 
 
 def e_o_freestyle(nome: object) -> bool:
-    """O nome aponta o Freestyle, o perfil do botão «Modo Freestyle» (pelo slug)."""
     from hefesto_dualsense4unix.profiles.loader import SLUG_DO_PADRAO
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
@@ -188,16 +175,6 @@ def _expandir_pares(secao: str, campos: Iterable[str]) -> set[str]:
 
 
 def escolhas_globais_do_jogo(perfil: Profile, secao: str) -> dict[str, Any]:
-    """Os campos da seção global ``secao`` que o jogo escolheu, com o valor (JSON).
-
-    Nas seções densas (``leds``, ``rumble``, ``mouse``) o valor igual ao de fábrica é a
-    cópia do arquivo, e só vale como escolha quando o perfil o marca em
-    ``escolhas_de_fabrica`` (D-2611-O-JOGO-MARCA-O-QUE-ESCOLHEU-IGUAL-A-FABRICA).
-
-    Para os valores inteiros (``button_actions``, ``key_bindings`` e
-    ``teclado_emulado``) a resposta é ``{secao: valor}`` quando o perfil tem
-    opinião, e ``{}`` quando não tem.
-    """
     if secao not in perfil.model_fields_set:
         return {}
     valor = getattr(perfil, secao, None)
@@ -224,7 +201,6 @@ def escolhas_globais_do_jogo(perfil: Profile, secao: str) -> dict[str, Any]:
 def escolhas_do_controle_do_jogo(
     perfil: Profile, uniq: object, secao: str
 ) -> dict[str, Any]:
-    """Os campos da seção ``secao`` do controle ``uniq`` que o jogo escreveu."""
     identidade = chave(uniq)
     if identidade is None:
         return {}
@@ -239,7 +215,6 @@ def escolhas_do_controle_do_jogo(
 
 
 def sobrepoe(perfil: Profile | None, cartao: str, uniq: object = None) -> bool:
-    """O perfil tem escolha própria neste cartão (no global, ou neste controle)?"""
     if perfil is None:
         return False
     secao = SECOES[cartao]
@@ -255,7 +230,6 @@ def sobrepoe(perfil: Profile | None, cartao: str, uniq: object = None) -> bool:
 
 
 def computador_vazio(computador: Any) -> bool:
-    """O computador não declarou nada (a vista devolve o próprio perfil)."""
     if computador is None:
         return True
     return not computador.controles and not computador.global_.model_dump(
@@ -263,11 +237,6 @@ def computador_vazio(computador: Any) -> bool:
 
 
 def _o_jogo_escolheu_o_efeito_do_gatilho(perfil: Profile) -> bool:
-    """O jogo escreveu um efeito de gatilho além do «—»: sem ``modo`` escrito, é Personalizado.
-
-    É a regra do modo (``decidir_o_modo_dos_gatilhos``) lida no perfil do jogo: o efeito escrito
-    já escolhe o modo, e o modo do computador não o cala.
-    """
     gatilhos = [perfil.triggers] if "triggers" in perfil.model_fields_set else []
     gatilhos += [c.triggers for c in (perfil.controllers or {}).values() if c.triggers is not None]
     return any(getattr(g, lado).mode != MODO_SEM_EFEITO_DO_GATILHO
@@ -279,11 +248,6 @@ _O_QUE_A_COR_DO_JOGO_CALA = ("modo", "efeito")
 
 
 def _o_jogo_escolheu_a_cor(perfil: Profile) -> bool:
-    """O jogo escreveu a cor da barra (no perfil ou num controle): sem ``modo``, é Personalizado.
-
-    É a regra do modo da luz (``decidir_o_modo_da_luz``) lida no perfil do jogo: a cor escrita já
-    escolhe o modo, e o modo e o efeito do computador não a calam.
-    """
     if set(escolhas_globais_do_jogo(perfil, "leds")) & set(_CAMPOS_DA_COR):
         return True
     return any(
@@ -293,7 +257,6 @@ def _o_jogo_escolheu_a_cor(perfil: Profile) -> bool:
 
 
 def perfil_que_vale(perfil: Profile, computador: Any) -> Profile:
-    """O perfil com o computador por baixo, na precedência do cabeçalho."""
     if computador_vazio(computador):
         return perfil
     cru: dict[str, Any] = perfil.model_dump(mode="json", exclude_unset=True)
@@ -346,7 +309,6 @@ def perfil_que_vale(perfil: Profile, computador: Any) -> Profile:
 
 
 def o_modo_que_vale(perfil: Profile, computador: Any) -> Any:
-    """O ``mode`` que vale: o do Freestyle; fora dele, o do computador; senão, o do perfil."""
     escolhido = getattr(getattr(computador, "global_", None), "mode", None)
     if escolhido is None or e_o_freestyle(getattr(perfil, "name", None)):
         return getattr(perfil, "mode", None)
@@ -354,7 +316,6 @@ def o_modo_que_vale(perfil: Profile, computador: Any) -> Any:
 
 
 def o_arranjo_do_point_and_click(computador: Any = None) -> Profile:
-    """As tabelas do Point and click do computador; sem arranjo guardado, as do molde."""
     from hefesto_dualsense4unix.profiles import loader
 
     if computador is None:
@@ -369,8 +330,6 @@ def o_arranjo_do_point_and_click(computador: Any = None) -> Profile:
 
 
 def o_point_and_click_solto_vai_ao_computador() -> str | None:
-    """O solto que só o computador aponta vira o arranjo dele (cópia do ``maquina.json`` antes, o
-    solto ao histórico); o que um perfil também aponta fica. Devolve o nome do que saiu, ou None."""
     import shutil
 
     from hefesto_dualsense4unix.profiles import loader
@@ -406,7 +365,6 @@ def o_point_and_click_solto_vai_ao_computador() -> str | None:
 def gravar_o_arranjo_do_point_and_click(
     button_actions: Mapping[str, str] | None, key_bindings: Mapping[str, Any] | None
 ) -> None:
-    """O arranjo do Point and click do próprio computador, e a escolha do computador apontando-o."""
     from hefesto_dualsense4unix.profiles.schema import ESCOLHA_DO_COMPUTADOR
     from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
 
@@ -423,7 +381,6 @@ def gravar_o_arranjo_do_point_and_click(
 
 
 def gravar_o_modo_escolhido(modo: Any) -> bool:
-    """O modo que quem usa escolheu (aba Jogar ou PS + R3) vai ao computador. Mudou?"""
     from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
 
     novo = modo.model_dump(mode="json")
@@ -441,7 +398,6 @@ def gravar_o_modo_escolhido(modo: Any) -> bool:
 def _secao_que_vale(
     secao: str, do_computador: Mapping[str, Any], do_jogo: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """O computador por baixo, o perfil por cima; se a soma quebra o modelo, vale o perfil."""
     juntado = {**do_computador, **do_jogo}
     try:
         _MODELO_DA_ACESSIBILIDADE[secao].model_validate(juntado)
@@ -491,14 +447,12 @@ def _controles_que_valem(
 
 
 def carregar_o_que_vale(nome: str) -> Profile:
-    """``load_profile`` com o computador por baixo. É a leitura de quem APLICA."""
     from hefesto_dualsense4unix.profiles import loader
 
     return o_que_vale(loader.load_profile(nome))
 
 
 def o_que_vale(perfil: Profile) -> Profile:
-    """:func:`perfil_que_vale` com o computador do disco. Para quem já leu o perfil."""
     return perfil_que_vale(perfil, o_computador())
 
 
@@ -508,7 +462,6 @@ _O_COMPUTADOR_DESTE_CONTEXTO: ContextVar[Any] = ContextVar("computador_lido", de
 
 @contextlib.contextmanager
 def com_o_computador_lido(computador: Any) -> Iterator[None]:
-    """Neste contexto, `o_computador` responde `computador` e não vai ao disco."""
     marca = _O_COMPUTADOR_DESTE_CONTEXTO.set(computador)
     try:
         yield
@@ -517,7 +470,6 @@ def com_o_computador_lido(computador: Any) -> Iterator[None]:
 
 
 def selo_da_maquina() -> tuple[int, int, int] | None:
-    """``(inode, mtime_ns, tamanho)`` do ``maquina.json``, ou ``None`` sem arquivo."""
     from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
 
     try:
@@ -528,7 +480,6 @@ def selo_da_maquina() -> tuple[int, int, int] | None:
 
 
 def o_computador() -> Any:
-    """O padrão do computador do disco (``ComputadorDeclarado``), relido quando muda."""
     global _O_COMPUTADOR_LIDO
     from hefesto_dualsense4unix.utils.maquina import carregar_maquina
 
@@ -544,7 +495,6 @@ def o_computador() -> Any:
 
 
 def velocidades_do_computador() -> tuple[int | None, int | None]:
-    """``(speed, scroll_speed)`` do mouse do computador, ou ``None`` no que falta."""
     with contextlib.suppress(Exception):
         mouse = o_computador().global_.mouse
         if mouse is not None:
@@ -553,7 +503,6 @@ def velocidades_do_computador() -> tuple[int | None, int | None]:
 
 
 def _remendar(destino: dict[str, Any], campos: Mapping[str, Any]) -> None:
-    """``campos`` por cima de ``destino``; ``None`` tira o campo (ou a seção)."""
     for secao, valor in campos.items():
         if valor is None:
             destino.pop(secao, None)
@@ -574,7 +523,6 @@ def _remendar(destino: dict[str, Any], campos: Mapping[str, Any]) -> None:
 
 
 def _com_os_pares(campos: Mapping[str, Any]) -> dict[str, Any]:
-    """Quem muda um campo de um par muda o par: o colega que falta vira ``None``."""
     saida: dict[str, Any] = {}
     for secao, valor in campos.items():
         if secao in PARES and isinstance(valor, Mapping):
@@ -588,7 +536,6 @@ def _com_os_pares(campos: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _no_computador(campos: Mapping[str, Any], uniq: object) -> dict[str, Any]:
-    """Os ``campos`` gravados no padrão do computador. Devolve o documento novo."""
     from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
 
     documento: dict[str, Any] = dict(o_computador().model_dump(mode="json"))
@@ -639,7 +586,6 @@ _GLOBAIS_DO_COMPUTADOR: frozenset[str] = frozenset(
 
 def _no_perfil(perfil: Profile, campos: Mapping[str, Any], uniq: object,
                origem: str | None) -> None:
-    """Os ``campos`` de UM lugar (o global, ou o controle ``uniq``) no perfil do jogo."""
     por_controle: dict[str, dict[str, Any]] = {}
     if uniq is not None:
         por_controle = {chave(uniq) or str(uniq): dict(campos)}
@@ -650,7 +596,6 @@ def _no_perfil(perfil: Profile, campos: Mapping[str, Any], uniq: object,
 def _no_perfil_so_o_que_mudou(perfil: Profile, globais: Mapping[str, Any],
                               por_controle: Mapping[str, Mapping[str, Any]],
                               origem: str | None) -> None:
-    """Só o que mudou vai ao perfil do jogo; o resto do cartão segue vindo do computador."""
     from hefesto_dualsense4unix.profiles.loader import save_profile
 
     cru = perfil.model_dump(mode="json", exclude_unset=True)
@@ -674,7 +619,6 @@ def _no_perfil_so_o_que_mudou(perfil: Profile, globais: Mapping[str, Any],
 
 
 def _marcar_as_escolhas_de_fabrica(cru: dict[str, Any], globais: Mapping[str, Any]) -> None:
-    """O campo que o gesto grava igual ao de fábrica ganha a marca de escolha; o outro a perde."""
     marcas = {s: set(c) for s, c in (cru.get("escolhas_de_fabrica") or {}).items()}
     for secao, valor in globais.items():
         fabrica = _DENSAS.get(secao)
@@ -700,7 +644,6 @@ def _marcar_as_escolhas_de_fabrica(cru: dict[str, Any], globais: Mapping[str, An
 
 
 def _sem_a_marca(cru: dict[str, Any], secao: str, campo: str | None = None) -> None:
-    """Tira a marca de escolha de ``secao`` (de um campo, ou da seção inteira)."""
     marcas = {s: set(c) for s, c in (cru.get("escolhas_de_fabrica") or {}).items()}
     if secao in marcas:
         if campo is None:
@@ -716,7 +659,6 @@ def _sem_a_marca(cru: dict[str, Any], secao: str, campo: str | None = None) -> N
 
 
 def _o_som_vai_inteiro(cru: Mapping[str, Any]) -> None:
-    """O ``speaker`` que vai ao disco passa pela regra do schema, que a carga tolera."""
     controles = cru.get("controllers") or {}
     for secao in (cru.get("speaker"),
                   *(c.get("speaker") for c in controles.values() if isinstance(c, Mapping))):
@@ -736,8 +678,6 @@ def _carregar_cru(nome: str | None) -> Profile | None:
 
 
 def onde_grava(cartao: str, perfil: Profile | None) -> str:
-    """``"jogo"`` com perfil ativo (o do jogo ou o Freestyle), ``"computador"`` sem ele
-    (D-0610-O-ESCOPO-SAI-DAS-ABAS, D-0112-QUEM-MANDA-NO-CONTROLE)."""
     if cartao not in SECOES:
         raise KeyError(f"{cartao!r} não é um cartão do computador")
     if perfil is None:
@@ -753,7 +693,6 @@ def gravar(
     perfil_ativo: str | None = None,
     origem: str | None = None,
 ) -> str:
-    """O único escritor de um cartão do computador. Devolve onde gravou."""
     perfil = _carregar_cru(perfil_ativo)
     onde = onde_grava(cartao, perfil)
     campos = _com_os_pares(campos)
@@ -769,18 +708,12 @@ _IGUAL: Any = object()
 
 
 def _houve_mudanca(secao: str, mudou: Any) -> bool:
-    """``mudou`` (a volta de ``_diferenca_de_secao``) traz algo a gravar?"""
     if mudou is _IGUAL:
         return False
     return mudou is None or secao not in _MODELOS or bool(mudou)
 
 
 def _diferenca_de_secao(secao: str, antes: Any, depois: Any) -> Any:
-    """O que mudou numa seção: ``{campo: valor}``, ``None`` (tirada), ``{}`` ou ``_IGUAL``.
-
-    O campo de ``ACOMPANHA`` vai junto de qualquer outro que mude, com o valor que vale
-    (o ``volume`` que o ``speaker`` exige); sozinho, ele não arrasta os outros.
-    """
     if secao not in _MODELOS:
         return depois if antes != depois else _IGUAL
     if depois is None:
@@ -806,7 +739,6 @@ def _diferenca_de_secao(secao: str, antes: Any, depois: Any) -> Any:
 def o_que_mudou(
     cartao: str, antes: Profile, depois: Profile, uniq: object = None
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
-    """``(globais, {identidade: seções})`` do que mudou de ``antes`` para ``depois``."""
     secao_do_cartao = SECOES[cartao]
     globais: dict[str, Any] = {}
     if uniq is None:
@@ -836,32 +768,6 @@ def o_que_mudou(
 
 
 def _com_a_lapide_do_que_se_apagou(globais: dict[str, Any], computador: Any) -> dict[str, Any]:
-    """As teclas que o jogo APAGOU e o computador define, com a lápide ``[]`` no lugar.
-
-    O perfil do jogo só diz o que difere, e a chave ausente quer dizer «herde».
-    Apagar uma tecla que o computador define grava o dicionário SEM essa tecla, e a
-    junção (``{**computador, **jogo}``) a devolve: o gesto «apagar» valia só
-    quando o computador não tinha aquela tecla. A lápide é o «nada» que já
-    existe — a lista vazia, que o schema aceita e a resolução lê como
-    «— Nada —» —, e a junção copia a chave presente do jogo, vazia ou não.
-
-    SÓ ``key_bindings``, e a razão é de vocabulário. Dentro de um dicionário de
-    teclas, chave ausente já SIGNIFICA «nada» (``acoes.tabela_efetiva``), e todo
-    gesto que quer o de fábrica ESCREVE o de fábrica (``padrao_da_tecla`` põe os
-    tokens, não tira a chave): apagar é o único jeito de uma chave sumir. Já em
-    ``button_actions`` a ausência é «herde», o «nada» é o valor ``__NADA__``
-    escolhido na tabela (a junção já o guarda), e a ausência vem do «voltar ao
-    padrão» (``padrao_da_tecla`` tira a chave da vista, forma idêntica à de
-    «apagar»): lápide ali transformaria o degrau
-    D-0110-VOLTAR-AO-PADRAO-E-UM-DEGRAU em «nada».
-
-    A tecla procurada é a do COMPUTADOR, não a da vista: o jogo com
-    ``key_bindings == {}`` tem a vista sem o computador, e o dicionário que ele
-    grava ao mudar um campo faria a junção voltar a valer; toda tecla do
-    computador que fica de fora do que o jogo grava ganha a lápide.
-
-    ``{}`` fica como está: o «tudo ou nada» já ignora o computador por inteiro.
-    """
     escritas = globais.get("key_bindings")
     if not isinstance(escritas, Mapping) or not escritas:
         return globais
@@ -876,16 +782,10 @@ def _com_a_lapide_do_que_se_apagou(globais: dict[str, Any], computador: Any) -> 
 
 
 def perfil_vazio() -> Profile:
-    """Um perfil que não escolhe nada: a base do computador quando não há perfil ativo."""
     return Profile.model_validate({"name": "computador", "match": {"type": "manual"}})
 
 
 def o_perfil_sem_perfil_ativo(computador: Any = None) -> Profile:
-    """O perfil que vale sem perfil ativo: o padrão do computador por baixo do perfil vazio.
-
-    ``computador`` None é o do disco (:func:`o_computador`). A luz, o tato e as abas
-    perguntam isto aqui, e não montam o par à mão.
-    """
     if computador is None:
         computador = o_computador()
     return perfil_que_vale(perfil_vazio(), computador)
@@ -899,12 +799,6 @@ def gravar_pelo_gesto(
     uniq: object = None,
     origem: str | None = None,
 ) -> tuple[str, Profile | None]:
-    """O gesto de um cartão, gravado no perfil ativo (o do jogo, ou o do computador).
-
-    O gesto roda sobre o que VALE (o perfil com o computador por baixo) e só a
-    diferença é gravada, onde ``onde_grava`` manda: o jogo não copia o cartão
-    inteiro, guarda o campo que mudou.
-    """
     from hefesto_dualsense4unix.profiles import loader
 
     cru = loader.load_profile(nome) if nome else None
@@ -947,7 +841,6 @@ def _sem_o_ps_da_tabela(acoes: Mapping[str, Any] | None) -> dict[str, Any] | Non
 
 
 def efetivo(perfil: Profile, computador: Any) -> dict[tuple[str, ...], Any]:
-    """O valor que cada campo do :data:`SECOES` TEM para o aparelho. Para comparar."""
     vista = perfil_que_vale(perfil, computador)
     saida: dict[tuple[str, ...], Any] = {}
     for secao in ("leds", "rumble", "speaker", "mic", "mouse"):
@@ -974,7 +867,6 @@ def efetivo(perfil: Profile, computador: Any) -> dict[tuple[str, ...], Any]:
 
 
 def _escolhas(perfil: Profile) -> set[tuple[str, ...]]:
-    """As chaves de :func:`efetivo` que o jogo escolheu (o que tem de sobreviver)."""
     saida: set[tuple[str, ...]] = set()
     for secao in ("leds", "rumble", "speaker", "mic", "mouse"):
         saida |= {("global", secao, c) for c in escolhas_globais_do_jogo(perfil, secao)}
@@ -992,7 +884,6 @@ def _escolhas(perfil: Profile) -> set[tuple[str, ...]]:
 
 
 def _candidatos(perfil: Profile) -> list[tuple[tuple[str, ...], ...]]:
-    """O que pode sair do perfil, um grupo por vez (o par anda junto)."""
     grupos: list[tuple[tuple[str, ...], ...]] = []
     for secao in ("leds", "rumble", "speaker", "mouse"):
         escolhidos = set(escolhas_globais_do_jogo(perfil, secao))
@@ -1019,7 +910,6 @@ def _candidatos(perfil: Profile) -> list[tuple[tuple[str, ...], ...]]:
 
 
 def _sem(perfil: Profile, grupo: Iterable[tuple[str, ...]]) -> Profile:
-    """O perfil sem os campos do grupo (``None`` é «sem opinião» no esquema)."""
     cru: dict[str, Any] = perfil.model_dump(mode="json", exclude_unset=True)
     for chave_ in grupo:
         if chave_[0] == "global" and len(chave_) == 2:
@@ -1058,7 +948,6 @@ def _sem(perfil: Profile, grupo: Iterable[tuple[str, ...]]) -> Profile:
 
 
 def ceder_ao_computador(perfil: Profile, computador: Any) -> tuple[Profile, int]:
-    """O perfil sem o que já vale igual pelo computador. Devolve ``(perfil, saíram)``."""
     if e_o_freestyle(perfil.name):
         cru = perfil.model_dump(mode="json", exclude_unset=True)
         saiu = 0
@@ -1094,7 +983,6 @@ def ceder_ao_computador(perfil: Profile, computador: Any) -> tuple[Profile, int]
 
 
 def semente_do_freestyle(freestyle: Profile | None) -> dict[str, Any]:
-    """O documento do computador que nasce do Freestyle (o que ele escreveu)."""
     do_global: dict[str, Any] = {}
     controles: dict[str, Any] = {}
     if freestyle is not None:
@@ -1156,7 +1044,6 @@ def semente_do_freestyle(freestyle: Profile | None) -> dict[str, Any]:
 
 
 def _por_baixo(existente: dict[str, Any], semente: Mapping[str, Any]) -> dict[str, Any]:
-    """A semente só onde o computador ainda não diz nada (um clique já dado vence)."""
     saida = dict(existente)
     for chave_, valor in semente.items():
         if isinstance(valor, Mapping) and isinstance(saida.get(chave_), Mapping):
@@ -1167,7 +1054,6 @@ def _por_baixo(existente: dict[str, Any], semente: Mapping[str, Any]) -> dict[st
 
 
 def _contar(semente: Mapping[str, Any]) -> int:
-    """Quantos campos a semente leva (o número do diário)."""
     total = 0
     for valor in (semente.get("global") or {}).values():
         total += len(valor) if isinstance(valor, Mapping) else 1
@@ -1177,7 +1063,6 @@ def _contar(semente: Mapping[str, Any]) -> int:
 
 
 def _o_ps_do_freestyle_vai_ao_sexto(freestyle: Profile | None) -> None:
-    """O que o PS sozinho fazia fora do jogo muda de dono sem se perder."""
     if freestyle is None:
         return
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
@@ -1192,9 +1077,6 @@ def _o_ps_do_freestyle_vai_ao_sexto(freestyle: Profile | None) -> None:
 
 
 def migrar_uma_vez() -> dict[str, int] | None:
-    """Os passos da subida do serviço, fora do laço (a falha de um não segura o seguinte): o perfil
-    do Dungeons II passa ao Modo imersão, o solto de Point and click vai ao jogo que o aponta ou ao
-    computador, e o computador nasce do Freestyle, com cada perfil perdendo o que já vale igual."""
     from pathlib import Path
 
     from hefesto_dualsense4unix.profiles import loader
@@ -1286,7 +1168,6 @@ def _identidades(perfil: Profile, uniq: object) -> list[str]:
 
 
 def voltar_ao_do_computador(cartao: str, uniq: object, perfil: str) -> Profile:
-    """Tira do perfil o que ele escolheu neste cartão: volta a valer o computador."""
     from hefesto_dualsense4unix.profiles import loader
 
     cru_perfil = loader.load_profile(perfil)
@@ -1329,7 +1210,6 @@ def voltar_ao_do_computador(cartao: str, uniq: object, perfil: str) -> Profile:
 
 
 def voltar_o_computador_ao_de_fabrica(cartao: str, uniq: object = None) -> None:
-    """O cartão do computador volta ao de fábrica (o degrau de baixo do «Voltar»)."""
     secao = SECOES[cartao]
     if uniq is None:
         _no_computador({nome: None for nome in secao.no_computador}, None)
@@ -1343,7 +1223,6 @@ def voltar_o_computador_ao_de_fabrica(cartao: str, uniq: object = None) -> None:
 
 
 def restaurar_o_computador() -> bool:
-    """Esvazia o padrão do computador. A marca da migração fica, e a migração não volta."""
     from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
 
     migrado = o_computador().migrado
@@ -1358,7 +1237,6 @@ def restaurar_o_computador() -> bool:
 __all__ = [
     "COMPUTADOR",
     "DO_JOGO",
-    "JA_DO_COMPUTADOR",
     "JOGO",
     "PARES",
     "SECOES",

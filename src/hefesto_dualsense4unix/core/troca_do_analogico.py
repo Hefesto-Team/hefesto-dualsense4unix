@@ -1,4 +1,3 @@
-"""A troca do analógico por gesto (acorde e toque), pura: uma :class:`Troca` por controle."""
 from __future__ import annotations
 
 from collections.abc import Collection
@@ -17,8 +16,6 @@ _NADA: Final[frozenset[str]] = frozenset()
 
 @dataclass(frozen=True)
 class Gesto:
-    """As peças do acorde, os toques que alternam, a janela e se o acorde consome as peças."""
-
     acorde: tuple[str, ...] = ()
     toques: frozenset[str] = _NADA
     janela_s: float = JANELA_DO_ACORDE_S
@@ -31,8 +28,6 @@ class Gesto:
 
 @dataclass(frozen=True)
 class Passo:
-    """O tique: o analógico trocado, as peças que não agem e as que disparam uma vez."""
-
     trocado: bool = False
     consumidas: frozenset[str] = _NADA
     pulsos: frozenset[str] = _NADA
@@ -42,9 +37,6 @@ SEM_TROCA: Final = Passo()
 
 
 class Troca:
-    """A peça do acorde que consome está solta, esperando a outra (o toque curto vira pulso),
-    valendo (age, sem formar acorde) ou no acorde (calada até soltar)."""
-
     def __init__(self) -> None:
         self._pecas: dict[str, str] = {}
         self._desde: dict[str, float] = {}
@@ -62,7 +54,6 @@ class Troca:
         self._tocados = _NADA
 
     def passo(self, gesto: Gesto, apertadas: Collection[str], agora: float) -> Passo:
-        """Um tique, com as peças apertadas agora (o gatilho já decidido pelo dono dele)."""
         if gesto.vazio:
             return SEM_TROCA
         tocados = gesto.toques & frozenset(apertadas)

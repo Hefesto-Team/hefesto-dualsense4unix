@@ -1,4 +1,3 @@
-"""Protocolo + lease + SO_PEERCRED do broker hide-hidraw (BROKER-01) — hermético."""
 from __future__ import annotations
 
 import errno
@@ -21,8 +20,6 @@ UID = 1000
 
 
 class FakeOps:
-    """Dublê das operações de fs: grava chamadas, nunca toca /dev."""
-
     def __init__(
         self,
         *,
@@ -64,7 +61,6 @@ class FakeOps:
 
 
 def _validator(node: str) -> str | None:
-    """Aceita /dev/hidraw3 e /dev/hidraw7 (os 'físicos' da suíte)."""
     base = node.rsplit("/", 1)[-1]
     return base if base in {"hidraw3", "hidraw7"} else None
 
@@ -199,8 +195,6 @@ class TestProtocolo:
 
 
 class TestRestoreResiliente:
-    """Lição 2: retry + verificação; nó só sai do rastreio com fs OK."""
-
     def test_restore_falho_mantem_rastreado_e_retry_posterior_cura(self) -> None:
         ops = FakeOps(restore_script=[OSError(errno.EIO, "EIO")] * 3)
         state, _ = make_state(ops=ops)
@@ -303,8 +297,6 @@ class TestLeaseRefcount:
 
 
 class TestLeaseOrfa:
-    """Achado Onda S #3: nó órfão de lease fechada com restore de fs falho."""
-
     def _estado_com_orfao(self) -> tuple[BrokerState, FakeOps]:
         ops = FakeOps(restore_script=[OSError(errno.EIO, "EIO")] * 3)
         state, _ = make_state(ops=ops)

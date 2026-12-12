@@ -1,28 +1,5 @@
 #!/usr/bin/env python3
 """O que o repositório tem no GitHub, lido de `.github/repositorio.yml` e aplicado pelo `gh api`.
-
-  aplicar.py --repo DONO/NOME --conferir   diz a diferença e sai com 1 se faria alguma coisa
-  aplicar.py --repo DONO/NOME --aplicar    aplica o que diverge; rodar de novo não muda nada
-  aplicar.py --acertar-os-marcos           grava no arquivo os títulos dos marcos que a série pede
-
-Idempotente: cada grupo lê o estado do servidor e só escreve o que difere do arquivo. Toda
-escrita recusa se `gh api user` não for a conta da casa. O resumo sai numa linha no stdout;
-o detalhe vai para `--detalhe ARQUIVO` (ou para o stderr).
-
-Saída: 0 sem diferença (ou aplicado e conferido); 1 há diferença (`--conferir`) ou sobrou
-alguma depois de aplicar; 2 o arquivo não vale, a conta não é a certa ou o servidor não
-deixou medir (o que não se mediu nunca sai como verde).
-
-Há coisas que o GitHub só mede e não deixa criar por API (as categorias das Discussions, o grafo
-de dependências, a saúde da comunidade, a edição de uma vista de projeto): entram no
-`--conferir` como diferença e, no `--aplicar`, ficam como «sobrou» com o que fazer à mão, nunca
-como verde.
-
-Os marcos andam com a série: o título do marco que recebe a `feita` é a versão que vem depois da última
-tag da série (`release.serie`), e o da `aberta` a seguinte. O arquivo guarda os títulos por extenso (quem lê o
-arquivo, o `publico.py` e o `sprint.py`, precisa deles), e o `--conferir` diz «à mão» quando não são os da série:
-`--acertar-os-marcos` os grava. O marco aberto de uma versão já publicada se fecha; com issue aberta, pede
-que se movam as issues.
 """
 from __future__ import annotations
 
@@ -110,18 +87,16 @@ DE_FORA_OBRIGATORIAS = ("lfs", "merge_queue", "codespaces")
 
 
 class ErroDeServidor(Exception):
-    """O servidor não respondeu o que a medida precisa (a medida fica «não feita»)."""
+    ...
 
 
 def _quer(valor: Any) -> bool:
-    """O valor ligado/desligado de uma chave que é `true`/`false` ou `{ligada, depois}`."""
     if isinstance(valor, dict):
         return bool(valor.get("ligada"))
     return bool(valor)
 
 
 def funções_declaradas(dados: dict[str, Any]) -> list[str]:
-    """Os nomes pontuados de tudo o que o arquivo declara e alguém tem de aplicar."""
     nomes: list[str] = []
     for grupo in GRUPOS:
         if grupo not in dados:
@@ -142,7 +117,6 @@ def funções_declaradas(dados: dict[str, Any]) -> list[str]:
 
 
 def regras_declaradas(dados: dict[str, Any]) -> list[str]:
-    """As chaves de regra usadas nos rulesets (cada uma tem de estar em REGRAS_DE_RULESET)."""
     achadas: list[str] = []
     for r in dados.get("rulesets") or []:
         if isinstance(r, dict):
@@ -159,7 +133,6 @@ def _lista_de_textos(valor: Any) -> bool:
 
 
 def _itens(dados: dict[str, Any], grupo: str) -> list[Any] | None:
-    """A lista de um grupo (ou None quando o grupo não foi declarado)."""
     if grupo not in dados:
         return None
     valor = dados[grupo]
@@ -167,7 +140,6 @@ def _itens(dados: dict[str, Any], grupo: str) -> list[Any] | None:
 
 
 def validar(dados: Any) -> list[str]:
-    """Os defeitos do esquema; lista vazia quando o arquivo vale."""
     erros: list[str] = []
     if not isinstance(dados, dict):
         return ["o arquivo não é um mapa"]
@@ -330,7 +302,6 @@ def _validar_ruleset(r: Any) -> list[str]:
 
 
 def _validar_ramo_padrao(ramo: Any) -> list[str]:
-    """O ramo padrão é decisão declarada: sem a declaração, o primeiro push é quem decide."""
     if ramo is None:
         return ["configuração.ramo_padrao: falta declarar"]
     if not isinstance(ramo, str) or not RAMO_VALIDO.fullmatch(ramo) or ".." in ramo:
@@ -546,7 +517,6 @@ def _validar_comunidade(c: Any) -> list[str]:
 
 
 def _validar_release(release: Any) -> list[str]:
-    """O bloco `release`: a série da versão, que o `scripts/release/versao.py` lê (aqui só se confere a forma)."""
     serie = release.get("serie") if isinstance(release, dict) else None
     if not isinstance(serie, str) or not re.fullmatch(r"\d+(\.\d+){0,2}", serie):
         return ['release.serie: texto com o prefixo da versão, como "0.9" ou "4"']
@@ -574,12 +544,6 @@ def carregar(caminho: Path) -> dict[str, Any]:
 
 
 class Gh:
-    """Toda conversa com o GitHub passa por aqui: `gh api -i`, para ver o status.
-
-    O transporte é injetado: o padrão é o `subprocess.run` que chama o `gh` de verdade, e quem
-    prova o aplicador contra um servidor de mentira passa outro, que responde sem criar processo.
-    """
-
     def __init__(self, rodar: Callable[..., Any] = subprocess.run) -> None:
         self._rodar = rodar
 
@@ -610,7 +574,6 @@ class Gh:
         return status, dados
 
     def ler_lista(self, caminho: str) -> list[Any]:
-        """Uma lista paginada, lida inteira (cem por página)."""
         itens: list[Any] = []
         sep = "&" if "?" in caminho else "?"
         for pagina in range(1, 51):
@@ -713,7 +676,6 @@ class Contexto:
         self._repo = None
 
     def escreve(self, metodo: str, caminho: str, corpo: Any = None) -> Callable[[], None]:
-        """A escrita adiada: só roda quando o `--aplicar` executa a ação."""
         def feito() -> None:
             self.gh.escrever(metodo, f"repos/{self.repo}/{caminho}".rstrip("/"), corpo)
 
@@ -723,15 +685,12 @@ class Contexto:
         return self.escreve("PATCH", "", corpo)
 
     def da_organizacao(self) -> None:
-        """Recusa (como «sem medida») o que só existe em organização, quando o dono é pessoa."""
         _, u = self.gh.ler(f"users/{self.dono}")
         if (u or {}).get("type") != "Organization":
             raise ErroDeServidor(f"«{self.dono}» não é uma organização; isto só existe em organização")
 
 
 def so_mede(falta: str, como: str) -> Acao:
-    """O que o GitHub deixa medir e não deixa criar por API: aparece como diferença, e o
-    `--aplicar` diz o que fazer à mão em vez de fingir que fez."""
     return Acao(falta, lambda: None, a_mao=como)
 
 
@@ -764,7 +723,6 @@ def planejar_configuracao(c: Contexto) -> list[Acao]:
 
 
 def _planejar_ramo_padrao(c: Contexto, r: dict[str, Any]) -> list[Acao]:
-    """O ramo padrão que o arquivo declara; mudá-lo para um ramo que o remoto não tem o GitHub recusa."""
     quer: str = c.dados["configuração"]["ramo_padrao"]
     real = r.get("default_branch")
     if not isinstance(real, str) or not real:
@@ -824,7 +782,6 @@ def _planejar_sponsor(c: Contexto, quer: bool) -> list[Acao]:
 def _interruptor(
     rotulo: str, caminho: str, ler: Callable[[int, Any], bool]
 ) -> Callable[[Contexto], list[Acao]]:
-    """Um recurso que liga com PUT e desliga com DELETE no mesmo caminho."""
 
     def planejar(c: Contexto) -> list[Acao]:
         quer = _quer(c.dados["seguranca"][rotulo])
@@ -839,8 +796,6 @@ def _interruptor(
 
 
 def _analise(rotulo: str, chave: str) -> Callable[[Contexto], list[Acao]]:
-    """Os recursos de `security_and_analysis`, que se escrevem pelo PATCH do repositório."""
-
     def planejar(c: Contexto) -> list[Acao]:
         quer = _quer(c.dados["seguranca"][rotulo])
         sa = c.estado_do_repo().get("security_and_analysis") or {}
@@ -969,7 +924,6 @@ def planejar_equipes(c: Contexto) -> list[Acao]:
 
 
 def _escrever_em(c: Contexto, metodo: str, caminho: str, corpo: Any) -> Callable[[], None]:
-    """A escrita adiada num caminho que não é de `repos/DONO/NOME`."""
     def feito() -> None:
         c.gh.escrever(metodo, caminho, corpo)
 
@@ -1010,7 +964,6 @@ VERSAO_DE_MARCO = re.compile(r"\d+(?:\.\d+){1,3}")
 
 
 def _release() -> tuple[Any, Any]:
-    """Os donos da série e do número da versão: `scripts/release/_comum.py` e `versao.py`."""
     pasta = str(Path(__file__).resolve().parents[1] / "release")
     if pasta not in sys.path:
         sys.path.insert(0, pasta)
@@ -1021,7 +974,6 @@ def _release() -> tuple[Any, Any]:
 
 
 def versoes_da_serie(dados: dict[str, Any], raiz: Path | None) -> dict[str, str] | None:
-    """`publicada` (a última tag da série), `feita` (a que vem depois) e `aberta` (a seguinte); None sem tag."""
     serie = str((dados.get("release") or {}).get("serie") or "")
     if not serie or raiz is None:
         return None
@@ -1042,7 +994,6 @@ def _marcos_da_serie_no_arquivo(dados: dict[str, Any]) -> dict[str, dict[str, An
 
 
 def acertar_os_marcos(caminho: Path, versoes: dict[str, str]) -> list[str]:
-    """Troca, no arquivo, o título (e o número dito na descrição) dos marcos `feita` e `aberta`. Devolve o que mudou."""
     dados = carregar(caminho)
     antigos = {papel: m["titulo"] for papel, m in _marcos_da_serie_no_arquivo(dados).items()}
     texto = caminho.read_text(encoding="utf-8")
@@ -1084,7 +1035,6 @@ def _marcos_da_serie_defasados(c: Contexto) -> list[Acao]:
 
 
 def _marcos_das_versoes_publicadas(c: Contexto, existentes: dict[str, Any]) -> list[Acao]:
-    """O marco aberto de uma versão já publicada se fecha; com issue aberta, as issues se movem à mão."""
     if c.versoes is None:
         return []
     comum, _ = _release()
@@ -1259,7 +1209,6 @@ def planejar_comunidade(c: Contexto) -> list[Acao]:
 
 
 def corpo_do_ruleset(r: dict[str, Any]) -> dict[str, Any]:
-    """O que o GitHub recebe (e, em subconjunto, o que ele devolve) para um ruleset do arquivo."""
     regras: list[dict[str, Any]] = []
     if r.get("sem_apagar"):
         regras.append({"type": "deletion"})
@@ -1300,7 +1249,6 @@ def corpo_do_ruleset(r: dict[str, Any]) -> dict[str, Any]:
 
 
 def contem(real: Any, quer: Any) -> bool:
-    """`quer` está inteiro dentro de `real`; o que o servidor acrescenta por conta própria não conta."""
     if isinstance(quer, dict):
         return isinstance(real, dict) and all(k in real and contem(real[k], v) for k, v in quer.items())
     if isinstance(quer, list):
@@ -1335,13 +1283,11 @@ def planejar_rulesets(c: Contexto) -> list[Acao]:
 
 
 def _vistas_ids(c: Contexto, numero: int) -> dict[str, int]:
-    """O número de cada campo do projeto, pelo nome (as vistas pedem o número, não o nome)."""
     _, campos = c.gh.ler(f"orgs/{c.dono}/projectsV2/{numero}/fields")
     return {x["name"]: int(x["id"]) for x in campos}
 
 
 def _graphql_em(c: Contexto, consulta: str, variaveis: dict[str, Any]) -> Callable[[], None]:
-    """A chamada do GraphQL adiada, para só rodar quando o `--aplicar` executar a ação."""
     def feito() -> None:
         c.gh.graphql(CONSULTAS[consulta], variaveis)
 
@@ -1469,7 +1415,6 @@ def grupo_de(função: str) -> str:
 
 
 def planejar(c: Contexto, grupos: set[str]) -> tuple[list[Acao], list[str]]:
-    """As ações que faltam e as medidas que não se fizeram (nome: motivo)."""
     acoes: list[Acao] = []
     sem_medida: list[str] = []
     for função in funções_declaradas(c.dados):
@@ -1483,13 +1428,6 @@ def planejar(c: Contexto, grupos: set[str]) -> tuple[list[Acao], list[str]]:
 
 
 def avisos_da_release(c: Contexto) -> list[str]:
-    """O que a release ainda pede a quem mantém e a API não deixa fazer: se avisa, não se aplica nem reprova.
-
-    A publicação no PyPI usa o publicador de confiança (OIDC): o PyPI só aceita o repositório depois de quem
-    mantém registrar nele o dono, o repositório, o fluxo `release.yml` e o ambiente `pypi`, e a API do PyPI não
-    deixa ler nem fazer esse registro. O que o repositório guarda do gesto é a variável `PYPI_PUBLISH`, que só
-    vale «true» depois dele (o job `pypi` do `release.yml` pergunta pela variável): sem a variável, o gesto não foi feito.
-    """
     if "release" not in c.dados:
         return []
     try:
@@ -1507,7 +1445,6 @@ def avisos_da_release(c: Contexto) -> list[str]:
 
 
 def guarda_de_escrita(gh: Gh, repo: str) -> str | None:
-    """O motivo da recusa, ou None quando a escrita pode seguir."""
     dono = repo.split("/")[0]
     if dono not in DONOS_PERMITIDOS:
         return f"o dono «{dono}» não é um dos que a casa escreve ({', '.join(DONOS_PERMITIDOS)})"

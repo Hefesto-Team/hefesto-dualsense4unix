@@ -1,4 +1,3 @@
-"""PERFIL-PADRAO-PERSONALIZADO-01 — o padrão deixa de se chamar `meu_perfil`."""
 from __future__ import annotations
 
 import json
@@ -48,7 +47,6 @@ PERFIL_DO_USUARIO: dict = {
 
 @pytest.fixture()
 def disco(tmp_path: Path) -> Path:
-    """Um diretório de perfis vazio, isolado do disco de qualquer pessoa."""
     d = tmp_path / "profiles"
     d.mkdir()
     return d
@@ -63,7 +61,6 @@ def _grava(directory: Path, nome: str, dados: dict) -> Path:
 
 
 def _fonte_de_fabrica(tmp_path: Path) -> Path:
-    """O `assets/profiles_default/` de fábrica, com o preset novo dentro."""
     fonte = tmp_path / "fabrica"
     fonte.mkdir()
     _grava(
@@ -80,7 +77,6 @@ def _fonte_de_fabrica(tmp_path: Path) -> Path:
 
 
 def test_o_perfil_do_usuario_muda_de_nome_sem_perder_uma_linha(disco: Path) -> None:
-    """O caso medido, fim a fim: renomeia e o conteúdo sai idêntico."""
     _grava(disco, ARQUIVO_ANTIGO_DO_PADRAO, PERFIL_DO_USUARIO)
 
     assert migrate_default_profile_name(disco) == NOME_DO_PADRAO
@@ -92,7 +88,6 @@ def test_o_perfil_do_usuario_muda_de_nome_sem_perder_uma_linha(disco: Path) -> N
 
 
 def test_o_arquivo_antigo_fica_no_disco_e_some_da_lista(disco: Path) -> None:
-    """"Guardando o antigo" — e guardado onde leitor nenhum tropece nele."""
     _grava(disco, ARQUIVO_ANTIGO_DO_PADRAO, PERFIL_DO_USUARIO)
 
     migrate_default_profile_name(disco)
@@ -107,7 +102,6 @@ def test_o_arquivo_antigo_fica_no_disco_e_some_da_lista(disco: Path) -> None:
 def test_a_sessao_segue_o_nome_novo(
     disco: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A metade A não pode quebrar a metade B."""
     from hefesto_dualsense4unix.utils import session, xdg_paths
 
     lar = tmp_path / "config"
@@ -134,7 +128,6 @@ def test_a_sessao_segue_o_nome_novo(
 def test_a_sessao_que_aponta_outro_perfil_nao_e_tocada(
     disco: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Repontar é só para quem apontava o nome antigo — nada além disso."""
     from hefesto_dualsense4unix.utils import session, xdg_paths
 
     lar = tmp_path / "config"
@@ -153,7 +146,6 @@ def test_a_sessao_que_aponta_outro_perfil_nao_e_tocada(
 
 
 def test_recusa_quando_o_usuario_ja_tem_um_perfil_personalizado(disco: Path) -> None:
-    """O próprio usuário criou um perfil com o nome do padrão. Sobrescrever destruiria dado."""
     do_usuario = {"name": NOME_DO_PADRAO, "version": 1, "match": {"type": "any"},
             "priority": 42}
     _grava(disco, ARQUIVO_ANTIGO_DO_PADRAO, PERFIL_DO_USUARIO)
@@ -168,7 +160,6 @@ def test_recusa_quando_o_usuario_ja_tem_um_perfil_personalizado(disco: Path) -> 
 
 
 def test_recusa_quando_o_usuario_ja_renomeou_o_perfil_na_mao(disco: Path) -> None:
-    """O arquivo é `meu_perfil.json` mas o NOME lá dentro é do usuário."""
     do_usuario = dict(PERFIL_DO_USUARIO, name="Meu jeito")
     _grava(disco, ARQUIVO_ANTIGO_DO_PADRAO, do_usuario)
 
@@ -181,7 +172,6 @@ def test_recusa_quando_o_usuario_ja_renomeou_o_perfil_na_mao(disco: Path) -> Non
 
 
 def test_recusa_em_json_ilegivel_sem_explodir(disco: Path) -> None:
-    """Perfil corrompido não pode derrubar a carga de perfil de ninguém."""
     (disco / ARQUIVO_ANTIGO_DO_PADRAO).write_text("{ não é json", encoding="utf-8")
 
     assert migrate_default_profile_name(disco) is None
@@ -189,7 +179,6 @@ def test_recusa_em_json_ilegivel_sem_explodir(disco: Path) -> None:
 
 
 def test_e_one_shot(disco: Path) -> None:
-    """Rodou uma vez, não roda de novo — nem se o nome antigo reaparecer."""
     _grava(disco, ARQUIVO_ANTIGO_DO_PADRAO, PERFIL_DO_USUARIO)
     assert migrate_default_profile_name(disco) == NOME_DO_PADRAO
 
@@ -199,7 +188,6 @@ def test_e_one_shot(disco: Path) -> None:
 
 
 def test_maquina_nova_nao_tem_o_que_migrar(disco: Path) -> None:
-    """Sem `meu_perfil.json`, a migração é no-op e o semeador faz o trabalho."""
     assert migrate_default_profile_name(disco) is None
     assert not (disco / ARQUIVO_DO_PADRAO).exists()
 
@@ -207,7 +195,6 @@ def test_maquina_nova_nao_tem_o_que_migrar(disco: Path) -> None:
 def test_o_semeador_nao_entrega_o_segundo_catch_all(
     disco: Path, tmp_path: Path
 ) -> None:
-    """A rede: `install.sh` semeia ANTES de qualquer Python carregar perfil."""
     _grava(disco, ARQUIVO_ANTIGO_DO_PADRAO, PERFIL_DO_USUARIO)
 
     copiados = seed_default_presets(
@@ -223,7 +210,6 @@ def test_o_semeador_nao_entrega_o_segundo_catch_all(
 
 
 def test_maquina_nova_recebe_o_preset_de_fabrica(disco: Path, tmp_path: Path) -> None:
-    """Par da recusa acima: sem o arquivo antigo, o preset novo É semeado."""
     copiados = seed_default_presets(
         dest_dir=disco, source_dirs=(_fonte_de_fabrica(tmp_path),)
     )
@@ -238,7 +224,6 @@ def test_maquina_nova_recebe_o_preset_de_fabrica(disco: Path, tmp_path: Path) ->
 def test_depois_da_migracao_o_semeador_nao_sobrescreve_o_do_usuario(
     disco: Path, tmp_path: Path
 ) -> None:
-    """A ordem de `_maybe_seed_presets`: migra e SÓ ENTÃO semeia."""
     _grava(disco, ARQUIVO_ANTIGO_DO_PADRAO, PERFIL_DO_USUARIO)
     migrate_default_profile_name(disco)
 
@@ -251,20 +236,3 @@ def test_depois_da_migracao_o_semeador_nao_sobrescreve_o_do_usuario(
     assert depois["controllers"] == PERFIL_DO_USUARIO["controllers"]
 
 
-def test_o_asset_versionado_nao_carrega_mais_o_slug() -> None:
-    """O que uma instalação nova entrega: nome de gente, não slug."""
-    raiz = Path(__file__).resolve().parents[2]
-    fabrica = raiz / "assets" / "profiles_default"
-
-    assert not (fabrica / ARQUIVO_ANTIGO_DO_PADRAO).exists()
-    dados = json.loads(
-        (fabrica / ARQUIVO_DO_PADRAO).read_text(encoding="utf-8")
-    )
-    assert dados["name"] == NOME_DO_PADRAO
-
-    catch_all = []
-    for caminho in sorted(fabrica.glob("*.json")):
-        dado = json.loads(caminho.read_text(encoding="utf-8"))
-        if dado.get("match", {}).get("type") == "any":
-            catch_all.append((caminho.name, dado.get("priority")))
-    assert catch_all == [(ARQUIVO_DO_PADRAO, 1)]

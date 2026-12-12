@@ -1,4 +1,3 @@
-"""Backend X11 via `python-xlib`."""
 from __future__ import annotations
 
 import contextlib
@@ -27,7 +26,6 @@ _MAX_TREE_DEPTH = 8
 
 
 def _exe_basename_from_pid(pid: int) -> str:
-    """Resolve basename do executável via /proc/<pid>/exe."""
     try:
         target = os.readlink(f"/proc/{pid}/exe")
         return os.path.basename(target)
@@ -36,13 +34,10 @@ def _exe_basename_from_pid(pid: int) -> str:
 
 
 def _calado(*_args: object) -> bool:
-    """O erro assíncrono do X (a janela que fechou antes do pedido) não é de ninguém."""
     return True
 
 
 class XlibBackend:
-    """Backend de detecção de janela ativa usando X11 + python-xlib."""
-
     backend_name: str = "xlib"
 
     def __init__(self) -> None:
@@ -61,11 +56,9 @@ class XlibBackend:
         self.last_failure_reason: str | None = None
 
     def _sem_leitura(self, motivo: str) -> None:
-        """Marca o motivo desta leitura cega (JANELA-CEGA-01)."""
         self.last_failure_reason = motivo
 
     def conexao_provada(self) -> bool | None:
-        """Estado JÁ CONHECIDO da conexão — não tenta conectar (T-01, ONDA0-Z7)."""
         if self._connected:
             return True
         if self._init_attempted:
@@ -73,7 +66,6 @@ class XlibBackend:
         return None
 
     def _ensure_connected(self) -> bool:
-        """Conecta (ou RECONECTA, com backoff) ao display X11."""
         if self._connected:
             return True
         if self._init_attempted and (
@@ -117,7 +109,6 @@ class XlibBackend:
         return self._connected
 
     def _escutar_a_raiz(self) -> None:
-        """Pede ao X o aviso das propriedades da raiz: o `_NET_ACTIVE_WINDOW` que muda acorda."""
         from Xlib import X
 
         self._atomos_que_acordam = None
@@ -129,7 +120,6 @@ class XlibBackend:
             logger.debug("x11_raiz_sem_aviso", err=str(exc))
 
     def _escutar_a_janela(self, wid: int, win: Any) -> None:
-        """O título da janela em foco também acorda (o perfil casa por ele); a anterior se cala."""
         from Xlib import X
 
         if self._janela_escutada is not None and self._janela_escutada[0] == wid:
@@ -144,16 +134,11 @@ class XlibBackend:
             logger.debug("x11_titulo_sem_aviso", err=str(exc))
 
     def fds(self) -> list[int] | None:
-        """O descritor que fica legível quando a janela ativa muda; None = sem conexão (sonde)."""
         if not self._connected or self._display is None:
             return None
         return [int(self._display.fileno())]
 
     def drenar(self) -> bool:
-        """Consome os avisos que o X já mandou, os do buffer do `python-xlib` também.
-
-        True = mudou a janela ativa ou o título (ou a conexão caiu); a pergunta seguinte lê.
-        """
         if not self._connected or self._display is None:
             return False
         from Xlib import X, Xatom
@@ -180,7 +165,6 @@ class XlibBackend:
 
     @staticmethod
     def _is_connection_error(exc: Exception) -> bool:
-        """Erro de CONEXÃO (display morto) — nunca um BadWindow pontual."""
         try:
             from Xlib.error import ConnectionClosedError
         except Exception:  # pragma: no cover
@@ -188,7 +172,6 @@ class XlibBackend:
         return isinstance(exc, (ConnectionClosedError, OSError))
 
     def _drop_connection(self) -> None:
-        """Descarta a conexão morta; `_ensure_connected` tenta outra depois."""
         if not self._reconnect_pending:
             self._reconnect_pending = True
             logger.info("x11_reconnect_attempt", falhas=self._query_failures)
@@ -206,14 +189,12 @@ class XlibBackend:
         self._connect_fail_warned = False
 
     def _logar_desacordo_uma_vez(self, evento: str, **campos: Any) -> None:
-        """FOCO-01: 1 log por episódio de desacordo (o poll é de 2 Hz)."""
         if self._desacordo_ativo == evento:
             return
         self._desacordo_ativo = evento
         logger.info(evento, **campos)
 
     def _janela_do_foco(self, focus_id: int) -> tuple[int, Any, Any] | None:
-        """Sobe a árvore X do foco REAL até o primeiro top-level com WM_CLASS."""
         root_id = 0
         with contextlib.suppress(Exception):
             root_id = int(self._display.screen().root.id)
@@ -239,7 +220,6 @@ class XlibBackend:
         return None
 
     def get_active_window_info(self) -> WindowInfo | None:
-        """Retorna WindowInfo da janela ativa, ou None se indisponível."""
         if not self._ensure_connected():
             self._sem_leitura(MOTIVO_SEM_CONEXAO)
             return None

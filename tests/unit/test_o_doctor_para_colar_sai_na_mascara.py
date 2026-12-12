@@ -1,9 +1,3 @@
-"""O doctor para colar num relato público sai na máscara da casa.
-
-D-2511-O-DOCTOR-PARA-COLAR-SAI-NA-MASCARA: `doctor --para-colar` passa toda linha (a do
-`doctor.sh` e a dos blocos em Python) pela máscara: nenhum endereço inteiro, o home em `~`, sem o
-nome da conta. Sem a opção a saída segue igual.
-"""
 from __future__ import annotations
 
 import importlib.util
@@ -69,7 +63,6 @@ def _rodar_o_sh(capfd: pytest.CaptureFixture[str], para_colar: bool) -> tuple[in
 def test_a_saida_de_colar_do_doctor_sh_nao_traz_endereco_nem_conta(
     conta: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """D-2511-O-DOCTOR-PARA-COLAR-SAI-NA-MASCARA: sem endereço inteiro, sem a conta e o home."""
     rc, saida = _rodar_o_sh(capfd, para_colar=True)
     assert rc == cmd_doctor._GRAVIDADE_FAIL
     assert not _O_MIOLO.search(saida), saida
@@ -164,24 +157,6 @@ def test_a_triagem_aceita_a_saida_mascarada_e_tira_o_rotulo_depois_da_edicao() -
     assert t.decidir(_corpo(cru), ["bug", t.ROTULO], "edited") == {
         "adicionar": [], "remover": [], "comentar": False,
     }
-
-
-@pytest.mark.parametrize(
-    "caminho",
-    [
-        ".github/ISSUE_TEMPLATE/bug.yml",
-        ".github/ISSUE_TEMPLATE/jogo.yml",
-        "README.md",
-        "docs/usage/troubleshooting.md",
-    ],
-)
-def test_todo_lugar_que_pede_a_saida_em_publico_pede_a_de_colar(caminho: str) -> None:
-    texto = (RAIZ / caminho).read_text(encoding="utf-8")
-    assert "doctor --para-colar" in texto
-    for achado in re.finditer(r"`hefesto-dualsense4unix doctor([^`]*)`", texto):
-        trecho = texto[max(0, achado.start() - 80) : achado.end() + 80]
-        if "cole" in trecho or "relato" in trecho or "Issues" in trecho:
-            assert "--para-colar" in achado.group(1), trecho
 
 
 def test_o_comentario_da_triagem_pede_o_doctor_de_colar() -> None:

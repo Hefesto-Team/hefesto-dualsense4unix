@@ -1,54 +1,3 @@
-"""usb_pai.py — qual placa de som é de QUAL controle, pelo dispositivo USB.
-
-O PROBLEMA QUE ESTE MÓDULO RESOLVE
------------------------------------
-
-O PipeWire publica o áudio do DualSense com um nome que **não carrega
-identidade**. Medido em 15/08/2026, com dois controles no cabo::
-
-    alsa_output.usb-Sony_..._DualSense_Wireless_Controller-00.analog-surround-40
-    alsa_output.usb-Sony_..._DualSense_Wireless_Controller-00.2.analog-surround-40
-
-O ``-00`` e o ``-00.2`` são desempate do PipeWire — a string USB de serial é a
-mesma em todo DualSense —, e o próprio ``/dev/snd/by-id`` só consegue guardar
-UM link para os dois (colisão de nome no udev). Por isso a janela recusava
-atribuir sink a qualquer controle assim que havia mais de um: exibir a saída do
-controle errado é pior que não exibir nenhuma.
-
-Mas existe um casamento que não depende de nome nenhum: **a placa de som e o
-HID do mesmo controle penduram no MESMO dispositivo USB**. No cabo, a interface
-``:1.0`` é o áudio e a ``:1.3`` é o HID, e as duas são filhas do nó que tem
-``busnum``/``devnum``. Medido::
-
-    hidraw8  -> .../usb3/3-2/3-2:1.3/...   card3 -> .../usb3/3-2/3-2:1.0
-    hidraw10 -> .../usb3/3-3/3-3:1.3/...   card2 -> .../usb3/3-3/3-3:1.0
-
-Repare que a ordem do NOME é o inverso da ordem do CARD (``-00`` é o card 3),
-que é exatamente por que adivinhar por posição erraria — e erraria de forma
-convincente, com metade dos casos certos.
-
-A lógica vem do ``scripts/ensaios/audio_por_transporte.py`` (``_dispositivo_usb_pai``),
-que a mediu primeiro. Aqui a função é PORTADA para o produto, não importada: o
-``scripts/`` não é pacote instalado, e a janela não pode depender de um
-instrumento de ensaio.
-
-O QUE ELE NÃO É
-----------------
-
-Não é um casamento universal de áudio: **pelo rádio o DualSense não publica
-placa ALSA nenhuma** (medido 15/08/2026 — a placa segue o transporte). Para
-esses controles a resposta honesta deste módulo é a ausência, e quem chama tem
-de dizer isso na tela em vez de emprestar a placa do vizinho.
-
-UNIVERSALIDADE (o que o usuário pediu em 15/08/2026)
------------------------------------------------
-
-Nada aqui olha MAC, ordem de conexão, número de controles ou nome de máquina.
-A pergunta é sempre a mesma para 1, 2, 4 ou 7 controles: *este nó de áudio e
-este HID penduram no mesmo dispositivo USB?* — e se responde igual em
-qualquer PC, porque quem responde é o sysfs do kernel.
-"""
-
 from __future__ import annotations
 
 import os
@@ -67,19 +16,6 @@ def dispositivo_usb_pai(
     existe: Callable[[str], bool] = os.path.exists,
     real: Callable[[str], str] = os.path.realpath,
 ) -> str:
-    """Sobe o sysfs até o nó do DISPOSITIVO USB — "" se não houver nenhum.
-
-    O nó procurado é o que tem ``busnum`` E ``devnum``: é ele o dispositivo, e
-    não a interface. Parar na interface (``3-2:1.3``) casaria o HID só consigo
-    mesmo; parar no barramento (``usb3``) casaria TODOS os controles daquela
-    controladora entre si — os dois erros dão resposta, e resposta errada.
-
-    ``""`` é resposta legítima e comum: um DualSense por rádio pendura em
-    ``/sys/devices/virtual/misc/uhid/...`` e nunca chega a um nó USB.
-
-    ``existe`` e ``real`` são injetáveis para o teste montar um sysfs de
-    mentira sem precisar de controle plugado.
-    """
     if not caminho:
         return ""
     atual = real(caminho)
@@ -102,7 +38,6 @@ def usb_pai_por_no(
     existe: Callable[[str], bool] = os.path.exists,
     real: Callable[[str], str] = os.path.realpath,
 ) -> dict[str, str]:
-    """``{nome do nó: dispositivo USB pai}``, "" para o que não pendura em USB."""
     saida: dict[str, str] = {}
     for nome, relativo in sysfs_por_no.items():
         if not relativo:
@@ -122,20 +57,6 @@ def usb_pai_por_uniq(
     existe: Callable[[str], bool] = os.path.exists,
     real: Callable[[str], str] = os.path.realpath,
 ) -> dict[str, str]:
-    """``{uniq: dispositivo USB pai}`` para os controles pedidos.
-
-    A chave devolvida é o ``uniq`` COMO VEIO — quem chama procura pela mesma
-    string que já tem —, mas a comparação com o ``HID_UNIQ`` do kernel é feita
-    só pelos dígitos hex: a janela e o sysfs não combinam maiúsculas.
-
-    Controle sem nó USB (rádio, ou vpad virtual) entra com ``""``, pelo mesmo
-    motivo de :func:`usb_pai_por_no`: a ausência é o dado que impede emprestar a
-    placa do vizinho. O pad em USB também entra com ``""``, pelo
-    ``pad_usb.e_pad_nosso``.
-
-    Uma varredura de ``/sys`` por ciclo, sem subprocesso nenhum e sem abrir
-    ``/dev`` — nada aqui disputa o hidraw com o daemon.
-    """
     procurados = {_so_hex(u): u for u in uniqs if u}
     saida: dict[str, str] = {alvo: "" for alvo in procurados.values()}
     if not procurados:
@@ -169,7 +90,6 @@ def usb_pai_por_uniq(
 
 
 def _so_hex(valor: str) -> str:
-    """Só os dígitos hex minúsculos — a normalização de MAC do projeto."""
     return "".join(ch for ch in valor.lower() if ch in "0123456789abcdef")
 
 

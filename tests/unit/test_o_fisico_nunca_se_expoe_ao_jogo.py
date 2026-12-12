@@ -1,19 +1,3 @@
-"""O físico nunca se expõe ao jogo (O-FISICO-NUNCA-SE-EXPOE-AO-JOGO-QUE-VESTE-O-COMUM-01).
-
-A causa, provada no aparelho em 23/10/2026 (sessão G2, MMJ aberto): o handle de controle do daemon
-abria o físico por caminho, dentro de um ``with exposicao(no)``. A ACL do usuário no nó do ``/dev``
-por milissegundos é um ``IN_ATTRIB``, o ``winebus`` do Proton refaz o ``maybe_add_devnode`` e abre o
-``hidraw``, e o fd dele sobrevive ao ``desexpor``.
-
-A cura: o broker abre o nó (ele é root) e passa o fd por ``SCM_RIGHTS``; o handle lê e escreve
-nesse fd. O nó do ``/dev`` nunca ganha permissão de usuário.
-
-As réguas rodam o broker DE VERDADE (``BrokerState`` e ``Broker`` sobre um socket), o cliente DE
-VERDADE, o abridor que o lifecycle injeta e o ``_PinnedPyDualSense`` de verdade. Só o fs é dublê:
-o ``restore`` que ele grava é a ACL do usuário no nó, e o «hidraw» é um ``SOCK_SEQPACKET``, que
-guarda a fronteira de cada report como o hidraw guarda. O ``hidapi.Device`` vira um dublê que
-recusa: nenhuma régua abre nó de verdade.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -37,8 +21,6 @@ REPORT_DO_RADIO = bytes([0x31, 0x00, 0x80, 0x80, 0x80, 0x80, 0, 0, 0, 0x08]) + b
 
 
 class FsQueGrava:
-    """O fs do broker: grava todo ato e serve, no ``open_node``, a ponta «física» do nó."""
-
     def __init__(self) -> None:
         self.atos: list[tuple[str, str]] = []
         self.pontas: dict[str, socket.socket] = {}
@@ -65,7 +47,6 @@ class FsQueGrava:
         return os.dup(self.pontas[node].fileno())
 
     def soltar_as_pontas(self) -> None:
-        """A régua não segura a ponta física: o fd do handle fica sendo o único."""
         for ponta in self.pontas.values():
             ponta.close()
 
@@ -75,20 +56,16 @@ class FsQueGrava:
                 sock.close()
 
     def atos_de_acl(self) -> list[tuple[str, str]]:
-        """Os atos que mexem na permissão do nó do ``/dev``: cada um é um ``IN_ATTRIB``."""
         return [ato for ato in self.atos if ato[0] != "open_node"]
 
 
 class DaemonDeMentira:
-    """O que o abridor pergunta ao daemon: só o cliente do broker."""
-
     def __init__(self, cliente: Any) -> None:
         self._hidraw_broker_client = cliente
 
 
 @contextlib.contextmanager
 def broker_no_ar(tmp_path: Path) -> Iterator[tuple[BrokerState, FsQueGrava, Any]]:
-    """O broker real, numa thread, e um cliente real ligado a ele."""
     fs = FsQueGrava()
     estado = BrokerState(
         allowed_uid=os.getuid(),
@@ -127,7 +104,6 @@ def broker_no_ar(tmp_path: Path) -> Iterator[tuple[BrokerState, FsQueGrava, Any]
 
 @pytest.fixture
 def caminho_proibido(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
-    """O ``hidapi.Device(path=…)`` grava e recusa: nenhum nó de verdade se abre aqui."""
     import hidapi
 
     abertos: list[bytes] = []
@@ -141,7 +117,6 @@ def caminho_proibido(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
 
 
 def controle_com_o_abridor(daemon: Any) -> backend.PyDualSenseController:
-    """O backend com o abridor que o lifecycle injeta (``_wire_abridor_do_handle``)."""
     ctl = backend.PyDualSenseController.__new__(backend.PyDualSenseController)
     ctl._io_lock = threading.RLock()
     ctl.set_abridor_do_handle(cli.make_abridor_do_handle(daemon))
@@ -166,10 +141,6 @@ class TestOFisicoAbrePeloFdDoBroker:
         tamanho: int,
         id_da_saida: int,
     ) -> None:
-        """A régua da sprint: nenhum ``expose`` chega ao fs do nó, e o handle vive pelo fd.
-
-        Prova da D-2310-O-HANDLE-ABRE-O-FISICO-PELO-FD-DO-BROKER.
-        """
         with broker_no_ar(tmp_path) as (estado, fs, cliente):
             no = NOS[0]
             aparelho = fs.ligar(no)
@@ -197,7 +168,6 @@ class TestOFisicoAbrePeloFdDoBroker:
     def test_os_quatro_controles_abrem_sem_acl_cabo_e_radio(
         self, tmp_path: Path, caminho_proibido: list[bytes]
     ) -> None:
-        """Um a quatro jogadores, cabo e rádio misturados: nenhum nó se expõe."""
         with broker_no_ar(tmp_path) as (_estado, fs, cliente):
             ctl = controle_com_o_abridor(DaemonDeMentira(cliente))
             handles = []
@@ -218,7 +188,6 @@ class TestOFisicoAbrePeloFdDoBroker:
     def test_o_modo_nativo_segue_exposto_depois_do_handle_abrir(
         self, tmp_path: Path, caminho_proibido: list[bytes]
     ) -> None:
-        """O Modo Nativo abre o nó ao jogo de propósito; o handle não mexe nessa lease."""
         with broker_no_ar(tmp_path) as (estado, fs, cliente):
             no = NOS[1]
             aparelho = fs.ligar(no)
@@ -241,7 +210,6 @@ class TestOFisicoAbrePeloFdDoBroker:
     def test_o_init_espera_o_primeiro_report_que_chega_depois_do_open(
         self, tmp_path: Path, caminho_proibido: list[bytes]
     ) -> None:
-        """O hidraw nasce de fila vazia a cada open: o ``init`` espera o primeiro report."""
         with broker_no_ar(tmp_path) as (_estado, fs, cliente):
             no = NOS[3]
             aparelho = fs.ligar(no)
@@ -264,7 +232,6 @@ class TestOFisicoAbrePeloFdDoBroker:
     def test_o_init_que_falha_fecha_o_fd_do_broker(
         self, tmp_path: Path, caminho_proibido: list[bytes]
     ) -> None:
-        """Um primeiro report sem transporte derruba o ``init``: o fd do broker fecha na hora."""
         with broker_no_ar(tmp_path) as (_estado, fs, cliente):
             no = NOS[2]
             aparelho = fs.ligar(no)
@@ -283,7 +250,6 @@ class TestSemOFdDoBroker:
     def test_broker_ausente_abre_por_caminho_sem_pedir_exposicao(
         self, tmp_path: Path, caminho_proibido: list[bytes]
     ) -> None:
-        """Máquina sem a cura (o nó já nasce do usuário): abre por caminho, como sempre."""
         cliente = cli.HidrawBrokerClient(socket_path=str(tmp_path / "nao-existe.sock"))
         ctl = controle_com_o_abridor(DaemonDeMentira(cliente))
         with pytest.raises(OSError):
@@ -293,7 +259,6 @@ class TestSemOFdDoBroker:
     def test_broker_que_recusa_o_no_nao_expoe_nada(
         self, tmp_path: Path, caminho_proibido: list[bytes]
     ) -> None:
-        """O broker recusa o que não é DualSense físico; a recusa não vira exposição."""
         with broker_no_ar(tmp_path) as (estado, fs, cliente):
             ctl = controle_com_o_abridor(DaemonDeMentira(cliente))
             with pytest.raises(OSError):
@@ -303,7 +268,6 @@ class TestSemOFdDoBroker:
             assert caminho_proibido == [b"/dev/hidraw89"]
 
     def test_sem_fabrica_abre_por_caminho(self, caminho_proibido: list[bytes]) -> None:
-        """Sem broker injetado (a CLI, o dublê) nada muda: o caminho de sempre."""
         ctl = backend.PyDualSenseController.__new__(backend.PyDualSenseController)
         with pytest.raises(OSError):
             abrir(ctl, NOS[3])
@@ -311,8 +275,6 @@ class TestSemOFdDoBroker:
 
 
 class TestODispositivoPorFd:
-    """O leitor/escritor do fd faz o que o backend hidraw do hidapi faz com o dele."""
-
     def test_le_um_report_por_vez_e_none_sem_espera(self) -> None:
         fisico, aparelho = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         dispositivo = backend._DispositivoPorFd(os.dup(fisico.fileno()))

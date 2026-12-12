@@ -1,10 +1,3 @@
-"""O pacote do «Data Out» do Forza vira um estado da corrida.
-
-Da A-TELEMETRIA-DA-CORRIDA-CHEGA-AO-GATILHO-01. Puro: bytes entram, um ``EstadoDaCorrida`` sai, sem
-socket nem relógio. Lê-se só o que o jogo publica e nenhum campo que as fontes não mostram; o
-tamanho do pacote diz o formato (232, 311, 324 ou 331 bytes, little-endian). Os deslocamentos e as
-fontes de cada campo: ``docs/protocol/telemetria-da-corrida.md``.
-"""
 from __future__ import annotations
 
 import math
@@ -56,9 +49,6 @@ QUATRO = tuple[float, float, float, float]
 
 @dataclass(frozen=True)
 class EstadoDaCorrida:
-    """O que um pacote diz: do formato curto sempre; os pedais, a marcha e a velocidade escalar
-    só do longo (``None`` no curto)."""
-
     formato: str
     corrida_ligada: bool
     instante_ms: int
@@ -78,7 +68,6 @@ class EstadoDaCorrida:
 
     @property
     def velocidade_do_carro(self) -> float:
-        """A velocidade em m/s: a do «Dash»; no curto, o módulo do vetor."""
         if self.velocidade is not None:
             return self.velocidade
         return math.sqrt(sum(v * v for v in self.velocidade_vetor))
@@ -89,7 +78,6 @@ class EstadoDaCorrida:
 
     @property
     def fracao_da_rotacao(self) -> float | None:
-        """A rotação entre a marcha lenta (0) e o máximo (1); ``None`` sem o máximo do motor."""
         faixa = self.rpm_maximo - self.rpm_ocioso
         if self.rpm_maximo <= 0.0 or faixa <= 0.0:
             return None
@@ -97,7 +85,6 @@ class EstadoDaCorrida:
 
 
 def _real(valor: float) -> float:
-    """O float do pacote; o que não é número (NaN, infinito) vira zero."""
     return float(valor) if math.isfinite(valor) else 0.0
 
 
@@ -107,7 +94,6 @@ def _quatro(campos: tuple[float | int, ...], inicio: int) -> QUATRO:
 
 
 def ler_o_pacote(dados: bytes) -> EstadoDaCorrida | None:
-    """O estado da corrida deste pacote; ``None`` quando o tamanho não é de formato conhecido."""
     formato = FORMATO_DO_TAMANHO.get(len(dados))
     if formato is None:
         return None
@@ -159,8 +145,6 @@ def montar_o_pacote(
     freio: int = 0,
     marcha: int = 1,
 ) -> bytes:
-    """Um pacote sintético no formato documentado: o inverso de ``ler_o_pacote``, para os testes e
-    o ensaio sem jogo. Os campos que o Hefesto não lê vão zerados."""
     sled: list[float | int] = [0] * len(_TIPOS_DO_SLED)
     sled[_I_CORRIDA_LIGADA] = 1 if corrida_ligada else 0
     sled[_I_RPM_MAXIMO], sled[_I_RPM_OCIOSO], sled[_I_RPM] = rpm_maximo, rpm_ocioso, rpm

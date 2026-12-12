@@ -1,19 +1,3 @@
-"""A porta desassina o tópico que a extensão larga (25/10/2026).
-
-A sprint A-PORTA-DESASSINA-O-TOPICO-QUE-A-EXTENSAO-LARGA-01. A porta só tinha
-``eventos.assinar``: quem assinava ``movimento`` segurava o leitor de movimento de cada controle
-até a conexão fechar, e a extensão que tira «Sacudir» não tinha como largá-lo. Aqui:
-
-1. ``eventos.desassinar`` do ``movimento`` faz os tiques seguintes pararem de pedir o leitor, e
-   a reconciliação o fecha nos quatro controles, em toda mesa;
-2. com duas extensões, a que desassina larga só o próprio: a outra segue recebendo, e o leitor vive;
-3. ``botoes``, ``entradas`` (com e sem ``dedos``) e um tópico do barramento desassinam igual;
-4. tópico não assinado ou desconhecido é recusa sem efeito.
-
-Os dublês são os do aparelho (o leitor de movimento do hub e o backend sem E/S); a porta, o
-socket, o ``SensorHub`` e o barramento são os de verdade.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -27,13 +11,13 @@ from hefesto_dualsense4unix.core.events import EventTopic
 from hefesto_dualsense4unix.daemon.protocolo_do_ipc import CODE_INVALID_PARAMS
 from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
 from hefesto_dualsense4unix.mods.porta import Porta
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
-from tests.unit.test_a_porta_entrega_as_entradas_de_cada_controle import (
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
+from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import (
     _drenar,
     _Extensao,
     _Relogio,
 )
-from tests.unit.test_o_movimento_chega_as_extensoes import (
+from tests.unit.apoio_o_movimento_chega_as_extensoes import (
     MESAS,
     P2,
     UNIQS,
@@ -79,9 +63,8 @@ def _vivas(tarefas: list[asyncio.Task[None]]) -> list[asyncio.Task[None]]:
 
 @pytest.mark.parametrize("mesa", list(MESAS))
 def test_desassinar_o_movimento_fecha_o_leitor_de_cada_controle(
-    curto: pathlib.Path, mesa: str,  # noqa: F811
+    curto: pathlib.Path, mesa: str,
 ) -> None:
-    """Prova da D-2510-A-PORTA-DESASSINA."""
     relogio = _Relogio()
 
     async def corrida() -> dict[str, Any]:
@@ -126,7 +109,7 @@ def test_desassinar_o_movimento_fecha_o_leitor_de_cada_controle(
     assert "result" in r["de_novo"], r["de_novo"]
 
 
-def test_a_que_desassina_larga_so_o_do_usuario(curto: pathlib.Path) -> None:  # noqa: F811
+def test_a_que_desassina_larga_so_o_do_usuario(curto: pathlib.Path) -> None:
     relogio = _Relogio()
 
     async def corrida() -> dict[str, Any]:
@@ -168,7 +151,7 @@ def test_a_que_desassina_larga_so_o_do_usuario(curto: pathlib.Path) -> None:  # 
 
 @pytest.mark.parametrize("dedos", [False, True])
 def test_as_entradas_desassinam_e_largam_os_dedos(
-    curto: pathlib.Path, dedos: bool,  # noqa: F811
+    curto: pathlib.Path, dedos: bool,
 ) -> None:
     relogio = _Relogio()
 
@@ -200,7 +183,7 @@ def test_as_entradas_desassinam_e_largam_os_dedos(
     assert r["tarefas"] == [] and r["quedas"] == 0, "o encaminhamento ou as quedas ficaram"
 
 
-def test_os_botoes_desassinam(curto: pathlib.Path) -> None:  # noqa: F811
+def test_os_botoes_desassinam(curto: pathlib.Path) -> None:
     relogio = _Relogio()
 
     async def corrida() -> dict[str, Any]:
@@ -227,7 +210,7 @@ def test_os_botoes_desassinam(curto: pathlib.Path) -> None:  # noqa: F811
     assert r["tarefas"] == [], "o encaminhamento dos botões ficou"
 
 
-def test_um_topico_do_barramento_desassina(curto: pathlib.Path) -> None:  # noqa: F811
+def test_um_topico_do_barramento_desassina(curto: pathlib.Path) -> None:
     relogio = _Relogio()
 
     async def corrida() -> dict[str, Any]:
@@ -253,7 +236,7 @@ def test_um_topico_do_barramento_desassina(curto: pathlib.Path) -> None:  # noqa
 
 @pytest.mark.parametrize("topicos", [["movimento", "botoes"], ["movimento", "inventado"], [], None])
 def test_topico_nao_assinado_ou_desconhecido_e_recusa_sem_efeito(
-    curto: pathlib.Path, topicos: Any,  # noqa: F811
+    curto: pathlib.Path, topicos: Any,
 ) -> None:
     relogio = _Relogio()
 

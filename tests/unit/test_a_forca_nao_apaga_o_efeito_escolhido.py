@@ -1,11 +1,3 @@
-"""A força de um controle troca um campo; as escolhas da aba Vibração ficam.
-
-A seção ``rumble`` de cada controle guarda a força (``policy``), as barras dos motores e as duas
-escolhas (``efeito_haptico``, ``efeito_imersao``). O gesto de força reescrevia a seção inteira:
-um clique em Economia na aba Vibração apagava a Guarda e o Coice escolhidos para aquele controle
-e as barras guardadas. O segundo escritor, o teto da aba Conexões, saiu em 17/10/2026.
-"""
-
 from __future__ import annotations
 
 import pathlib
@@ -51,10 +43,6 @@ def _forca_da_aba_05(prof: Any, policy: str | None) -> dict[str, Any] | None:
 
 
 def test_economia_na_aba_vibracao_guarda_as_escolhas() -> None:
-    """MORDIDA: volte o ``ControllerRumbleOverride(**campos)`` em ``with_controller_rumble``.
-
-    Prova da D-1610-A-FORCA-NAO-APAGA-O-EFEITO-ESCOLHIDO.
-    """
     depois = _forca_da_aba_05(_perfil(**ESCOLHAS), "economia")
     assert depois == {**ESCOLHAS, "policy": "economia"}
 

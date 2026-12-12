@@ -1,8 +1,3 @@
-"""O perfil do Minecraft Dungeons II passa ao Modo imersão uma vez, com cópia antes.
-
-O identificador do jogo não mora no pacote: vem da chave ``jogo.chave`` da receita estudada
-``minecraft-dungeons-ii.json`` que a extensão imersao instalada leva.
-"""
 from __future__ import annotations
 
 import json
@@ -16,7 +11,7 @@ logger = get_logger(__name__)
 
 EXTENSAO = "imersao"
 RECEITA_DO_JOGO = ("receitas", "estudadas", "minecraft-dungeons-ii.json")
-MODO_DA_EXTENSAO = "extensao:imersao"  # (noqa-acento)
+MODO_DA_EXTENSAO = "extensao:imersao"
 SECOES = ("triggers", "leds", "rumble")
 SUFIXO_DA_COPIA = ".antes-do-modo-imersao"
 MARCA = ".o_jogo_passou_ao_modo_da_extensao"
@@ -24,10 +19,6 @@ ORIGEM = "migracao-ao-modo-da-extensao"
 
 
 def criterio_do_jogo() -> str | None:
-    """A chave ``steam_app_<n>`` da receita do jogo na extensão instalada, sem caixa.
-
-    ``None`` com a receita ausente, ilegível ou sem chave válida, e uma linha no diário.
-    """
     from hefesto_dualsense4unix.mods.manifesto import CHAVE_DE_JOGO
     from hefesto_dualsense4unix.utils.xdg_paths import mods_codigo_dir
 
@@ -46,14 +37,12 @@ def criterio_do_jogo() -> str | None:
 
 
 def _nomeia_o_jogo(dados: dict[str, Any], alvo: str) -> bool:
-    """O critério do perfil nomeia o jogo, sem caixa; o nome do arquivo não conta."""
     from hefesto_dualsense4unix.profiles import loader
 
     return any(c.casefold() == alvo for c in loader._classes_do_match(dados))
 
 
 def _secoes_em_personalizado(dados: dict[str, Any]) -> list[str]:
-    """As seções cujo `modo` ESCRITO é o personalizado; a ausência de `modo` não conta."""
     return [
         secao for secao in SECOES
         if isinstance(dados.get(secao), dict) and dados[secao].get("modo") == MODO_PERSONALIZADO
@@ -61,12 +50,6 @@ def _secoes_em_personalizado(dados: dict[str, Any]) -> list[str]:
 
 
 def _passar_o_perfil(caminho: Path, dados: dict[str, Any]) -> list[str] | None:
-    """Passa as seções de UM perfil e devolve quais passaram.
-
-    ``None`` quando nada precisa passar (perfil torto, nome fora do arquivo ou nenhuma seção em
-    personalizado). Levanta ``OSError`` ou ``ValueError`` quando a cópia ou a gravação falha: a
-    passada inteira se tenta no próximo arranque.
-    """
     from hefesto_dualsense4unix.profiles import loader
 
     secoes = _secoes_em_personalizado(dados)
@@ -93,15 +76,6 @@ def _passar_o_perfil(caminho: Path, dados: dict[str, Any]) -> list[str] | None:
 
 
 def passar_uma_vez() -> dict[str, list[str]] | None:
-    """O perfil cujo critério nomeia o Dungeons II passa ao Modo imersão, uma vez por computador.
-
-    Só a seção de `modo` escrito personalizado passa ao modo da extensão; seção em outro modo,
-    entrada de `controllers` com `modo` próprio e valores fixos guardados ficam. Antes de
-    gravar, o arquivo inteiro vai byte a byte a `<arquivo>.antes-do-modo-imersao`. A marca na
-    configuração nasce ao fim da primeira passada, ache ou não o perfil; a falha ao copiar ou
-    gravar, ou a receita do jogo ausente na extensão, não a grava. Não carimba o
-    `modificado_em` nem liga a extensão. Devolve `{perfil: seções}`; ``None`` com a marca.
-    """
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir, profiles_dir
 

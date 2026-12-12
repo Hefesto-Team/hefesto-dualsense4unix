@@ -1,41 +1,3 @@
-"""`mic bt` não vira o SEGUNDO dono do report 0x32 — QUATRO-MICROFONES-01/E3.
-
-O DEFEITO, medido em 25/08/2026 no fonte da árvore de hoje: a ponte de
-microfone por Bluetooth tem **duas portas de produção** que a sobem, e nenhuma
-sabia da outra.
-
-    cli/cmd_mic.py::_mic_bt                     -> GerenciadorMicBluetooth()
-    daemon/subsystems/bt_mic.py::BtMicSubsystem -> GerenciadorMicBluetooth()
-
-São dois PROCESSOS. Cada `PonteMicBluetooth` carrega o próprio contador de
-sequência do `0x32`, então as duas portas no mesmo controle produzem
-exatamente o quadro que o estudo `2026-08-16-O-PS-PRESO-*.md` nomeou como causa
-provável de um DualSense travado: **dois donos da sequência do 0x32** — e desta
-vez sem kernel nenhum no meio, feito pelo próprio produto.
-
-A CURA é a arbitragem NA PORTA, e não inventa dado nenhum: usa o que o
-`daemon.state_full` já publica desde 23/08 (`bt_mic.uniqs`, os `uniq` cuja
-ponte SUBIU — a entrega E2 desta mesma sprint). `mic bt` lê essa lista e não
-sobe ponte em cima de quem já tem uma.
-
-O LIMITE, DECLARADO: fecha o sentido CLI -> daemon, e só ele. O outro sentido é
-a arbitragem do NÓ, no broker — o portão 5.a, que não existe, e cuja dívida é
-vigiada por `test_portao_a_ponte_do_mic_espera_a_arbitragem.py`.
-
-COMO MORDE (exercido em 25/08/2026)
-------------------------------------
-Arranque, por LINHA, o bloco da arbitragem em `cli/cmd_mic.py::_mic_bt` (o
-teste contra `_DAEMON_VELHO` e o `_livres(...)`/`if not livres:` logo abaixo) e
-devolva o `gerenciador.reconciliar(alvos)` ao `reconciliar()` sem argumento.
-Reprovam:
-
-* `test_recusa_quando_o_daemon_nao_diz_de_quem_sao_as_pontes`
-* `test_recusa_quando_todo_controle_ja_tem_ponte_do_daemon`
-* `test_sobe_so_no_controle_que_o_daemon_nao_segura`
-
-Endereços sintéticos da faixa `e8:47:3a` com a máscara da casa (octetos 4 e 5
-zerados) — fora da faixa `aabbcc`, que é a que já vazou para a máquina de teste.
-"""
 from __future__ import annotations
 
 import signal
@@ -52,16 +14,12 @@ UNIQ_B = "e8:47:3a:00:00:22"
 
 @dataclass
 class _No:
-    """Dublê de `NoDualSenseBT` — só os dois campos que a arbitragem lê."""
-
     caminho: str
     uniq: str
 
 
 @dataclass
 class _Diag:
-    """Dublê de `Diagnostico`. Ele sabe dizer PRONTO e sabe dizer NÃO."""
-
     controles: list[_No]
     libopus: str | None = "libopus.so.0"
     pactl: bool = True
@@ -79,8 +37,6 @@ class _Diag:
 
 
 class _GerenciadorFalso:
-    """Dublê do gerenciador: registra os alvos e encerra o laço na 1ª volta."""
-
     def __init__(self) -> None:
         self.alvos: list[list[str]] = []
         self.parou = False
@@ -101,7 +57,6 @@ class _GerenciadorFalso:
 
 @pytest.fixture
 def sinais_intactos():
-    """Restaura SIGINT/SIGTERM: `_mic_bt` os instala no caminho de subir."""
     antes = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM)}
     yield
     for sig, handler in antes.items():
@@ -109,7 +64,6 @@ def sinais_intactos():
 
 
 def _montar(monkeypatch, *, controles: list[_No], daemon: tuple[frozenset[str], str]):
-    """Fia os dublês: o diagnóstico, o gerenciador e a resposta do daemon."""
     from hefesto_dualsense4unix.integrations import dualsense_bt_audio as ponte
 
     gerenciador = _GerenciadorFalso()
@@ -136,7 +90,6 @@ def test_a_regua_sabe_dizer_ninguem():
 
 
 def test_a_regua_sabe_dizer_nao_sei():
-    """Ausência de notícia NÃO é notícia boa: `running` sem `uniqs` é `velho`."""
     assert cmd_mic._ler_bloco_bt_mic({"bt_mic": {"running": True}})[1] == (
         cmd_mic._DAEMON_VELHO
     )
@@ -198,7 +151,6 @@ def test_sobe_so_no_controle_que_o_daemon_nao_segura(
 def test_sem_daemon_o_caminho_a_mao_continua_livre(
     monkeypatch, capsys, sinais_intactos
 ):
-    """Sem daemon não há subsystem, logo não há ponte do produto de pé."""
     gerenciador = _montar(
         monkeypatch,
         controles=[_No("/dev/hidraw3", UNIQ_A), _No("/dev/hidraw4", UNIQ_B)],

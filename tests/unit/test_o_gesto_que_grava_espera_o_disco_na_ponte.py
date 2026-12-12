@@ -1,13 +1,3 @@
-"""O gesto que grava o perfil responde sem esperar o `fsync`; a ponte lhe dá o prazo de quem grava.
-
-Cada método roda no `_dispatch` REAL da mesa de quatro controles, com o `os.fsync` contado
-fora do fio da durabilidade (o caminho da resposta) e as trocas de `.json` contadas: nenhum
-gesto chama `fsync` antes de responder; quem troca arquivo está em
-`METODOS_QUE_GRAVAM_O_PERFIL` e tem `teto` de `PRAZO_DE_QUEM_GRAVA_S`, e quem está na lista
-grava de fato. Todo método do registro do serviço que não é pergunta tem o prazo de gesto, e no
-laço da tela o prazo é o curto. `MEDIDA_DO_GESTO=<arquivo>` grava as tabelas. A história:
-docs/research/o-porque-dos-modulos.md.
-"""
 from __future__ import annotations
 
 import json
@@ -18,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tests.unit import test_a_marca_da_cor_nao_some as marca
+from tests.unit import apoio_a_marca_da_cor_nao_some as marca
 
 U = marca.UNIQS[1]
 
@@ -54,7 +44,6 @@ def mesa(tmp_path):
 
 def _rodar_o_gesto(mesa: Any, metodo: str, params: dict[str, Any],
                    monkeypatch: pytest.MonkeyPatch) -> tuple[float, int, Any, int]:
-    """``(ms, fsync no caminho da resposta, corpo, trocas de arquivo)``."""
     from hefesto_dualsense4unix.utils import escrita_inteira
 
     escrita_inteira.esperar_a_fila(10.0)
@@ -146,7 +135,6 @@ DEMORA_DO_LACO_S = 1.2
 
 
 def test_todo_metodo_do_registro_tem_o_prazo_da_sua_classe(mesa: Any) -> None:
-    """O registro do serviço é a lista: pergunta e arrasto têm prazo curto; o resto, o de gesto."""
     from hefesto_dualsense4unix.app import ipc_bridge
 
     registro = set(mesa.server._handlers)
@@ -174,10 +162,9 @@ def test_todo_metodo_do_registro_tem_o_prazo_da_sua_classe(mesa: Any) -> None:
 def test_o_gesto_sem_disco_nao_e_recusado_quando_o_servico_demora(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O serviço que responde em 1,2 s (a parada mediana do laço, 01/12) não sai como recusado."""
     from hefesto_dualsense4unix.app import ipc_bridge
     from hefesto_dualsense4unix.cli import ipc_client
-    from tests.unit.test_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
+    from tests.unit.apoio_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
 
     caminho = tmp_path / "s"
     monkeypatch.setattr(ipc_client, "ipc_socket_path", lambda: caminho)
@@ -205,12 +192,11 @@ def test_o_gesto_sem_disco_nao_e_recusado_quando_o_servico_demora(
 def test_no_laco_da_tela_o_gesto_tem_o_prazo_curto_e_sai_mudo(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Um gesto chamado no fio do GTK com o laço rodando espera só o prazo de pergunta."""
     from gi.repository import GLib
 
     from hefesto_dualsense4unix.app import ipc_bridge
     from hefesto_dualsense4unix.cli import ipc_client
-    from tests.unit.test_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
+    from tests.unit.apoio_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
 
     caminho = tmp_path / "s"
     monkeypatch.setattr(ipc_client, "ipc_socket_path", lambda: caminho)

@@ -1,48 +1,3 @@
-"""O nome de cada dongle, e a costura que o produto põe por cima.
-
-Este arquivo é PURO: nenhuma linha importa `gi`, nenhuma fala com o BlueZ real.
-O D-Bus é DUBLADO — um `busctl` de mentira que responde de um dicionário — e o
-sysfs entra por leitor injetado. Nada aqui toca `/sys`, `/dev` ou o barramento
-de sistema da máquina de quem roda a suíte.
-
-A MORDIDA, feita em 22/08/2026 e registrada aqui porque teste que passa com a
-cura arrancada não testa nada. Foram QUATRO, uma por cura:
-
-1. **a costura do prefixo.** Arranquei o ramo do prefixo de
-   `_alias_sem_tesoura` (o `return f"{PREFIXO_NINTENDO} {limpo}"` virou
-   `return limpo`). Reprovaram DEZ nós, entre eles
-   `test_nome_sem_prefixo_em_adaptador_com_pro_sai_costurado` e
-   `test_a_mesa_deste_ensaio_costura_o_adaptador_do_pro_e_so_ele` — o
-   adaptador do Pro passou a receber `"Sala"` puro, que é o alias que derruba o
-   Pro sob carga. Devolvi e voltaram ao verde.
-
-2. **a condição da limpeza.** Tirei o `if not hospeda_nintendo: return texto`
-   de `limpar_o_nome`, deixando a limpeza incondicional. Reprovaram QUATRO,
-   entre eles `test_o_nome_do_usuario_nao_e_comido_no_segundo_salvamento` —
-   `"Nintendo do sofá"` num dongle SEM Pro voltou como `"do sofá"`, e o segundo
-   salvamento gravaria `"do sofá"`, comendo uma palavra que o usuário escreveu.
-
-3. **o teto de bytes — e a régua que não mordia nada.** Troquei `TETO_DE_BYTES`
-   de 247 para 4096 e a suíte passou VERDE: os dois testes do teto importavam a
-   constante do próprio módulo, então conferiam o produto contra o produto. A
-   régua foi trocada por `TETO_MEDIDO_NO_BLUEZ = 247`, escrito à mão a partir
-   da medição ao vivo. Com a régua certa, a mesma mordida reprovou os dois:
-   `assert 809 <= 247` em
-   `test_o_corte_come_a_cauda_e_nunca_o_prefixo`. Fica registrado porque o erro
-   é o de sempre: teste que itera a mesma lista que deveria conferir.
-
-4. **a identidade por endereço.** `renomear_o_dongle` montava o caminho pela
-   POSIÇÃO na tabela (`f"/org/bluez/hci{indice_na_tabela}"`, o palpite de que a
-   ordem por endereço acompanha o índice) em vez de usar o objeto lido agora.
-   Reprovou `test_a_escrita_e_por_endereco_e_nao_pelo_indice_do_boot`: com a
-   árvore invertida entre boots, o nome foi parar em `aa:bb:cc:00:00:11` em vez
-   de `aa:bb:cc:00:00:33`. É a cicatriz do `bt_health_watchdog.sh`, viva.
-
-A MESA QUE ESTES TESTES REPRODUZEM é a desta máquina de teste em 22/08/2026, com os
-endereços trocados pela faixa sintética `aa:bb:cc:`: três adaptadores idênticos,
-quatro DualSense e um Pro Controller, todos no rádio, distribuídos 1/2/2 — e o
-Pro no SEGUNDO adaptador, que é o detalhe que faz o defeito aparecer.
-"""
 from __future__ import annotations
 
 import json
@@ -88,7 +43,6 @@ ALIAS_INICIAL = {
 
 
 def _uevent(*, nome: str, phys: str, uniq: str) -> str:
-    """Um uevent de nó hidraw, no formato exato que o kernel publica."""
     return (
         "DRIVER=hid-generic\n"
         "HID_ID=0005:0000054C:00000CE6\n"
@@ -121,8 +75,6 @@ UEVENTS = {
 
 
 class BusDublado:
-    """Um `busctl` de mentira — a árvore, as propriedades e a escrita."""
-
     def __init__(
         self,
         aliases: dict[str, str] | None = None,
@@ -174,7 +126,6 @@ def _json(valor: str) -> str:
 
 
 def _sysfs(uevents: dict[str, str] | None = None):
-    """`listar` e `ler` de mentira sobre `/sys/class/hidraw`."""
     tabela = UEVENTS if uevents is None else uevents
 
     def listar(raiz: str) -> list[str]:
@@ -196,24 +147,20 @@ def _mesa(bus: BusDublado, uevents: dict[str, str] | None = None):
 
 
 def test_nome_sem_prefixo_em_adaptador_com_pro_sai_costurado() -> None:
-    """Adaptador que hospeda Pro: o que vai ao BlueZ começa com "Nintendo"."""
     assert costurar_o_nome("Sala", hospeda_nintendo=True) == "Nintendo Sala"
 
 
 def test_nome_sem_prefixo_em_adaptador_sem_pro_sai_limpo() -> None:
-    """Sem Nintendo na mesa, o produto não acrescenta palavra nenhuma."""
     assert costurar_o_nome("Sala", hospeda_nintendo=False) == "Sala"
 
 
 def test_o_prefixo_e_prefixo_e_nao_sufixo() -> None:
-    """O firmware do Pro casa o COMEÇO do nome — `Nintendo*`."""
     alias = costurar_o_nome("Sofá do Quarto", hospeda_nintendo=True)
     assert alias.startswith(PREFIXO_NINTENDO)
     assert alias.endswith("Sofá do Quarto")
 
 
 def test_a_costura_e_idempotente() -> None:
-    """O `bt_active_mode.sh` roda a cada tique da vigia — o nome não cresce."""
     alias = costurar_o_nome("Sala", hospeda_nintendo=True)
     for _ in range(5):
         alias = costurar_o_nome(alias, hospeda_nintendo=True)
@@ -221,13 +168,11 @@ def test_a_costura_e_idempotente() -> None:
 
 
 def test_nome_vazio_com_pro_ainda_protege() -> None:
-    """Alias vazio manda o BlueZ VOLTAR ao nome do sistema — e perder a cura."""
     assert costurar_o_nome("", hospeda_nintendo=True) == PREFIXO_NINTENDO
     assert costurar_o_nome("   ", hospeda_nintendo=True) == PREFIXO_NINTENDO
 
 
 def test_nome_vazio_sem_pro_continua_vazio() -> None:
-    """Sem Pro não há o que proteger: vazio é vazio, e o BlueZ que decida."""
     assert costurar_o_nome("", hospeda_nintendo=False) == ""
 
 
@@ -236,7 +181,6 @@ def test_a_tela_mostra_o_nome_do_usuario_sem_a_costura() -> None:
 
 
 def test_o_nome_do_usuario_nao_e_comido_no_segundo_salvamento() -> None:
-    """Quem usa batiza um dongle SEM Pro de "Nintendo do sofá" — e a palavra fica."""
     escrito = "Nintendo do sofá"
     visto = limpar_o_nome(escrito, hospeda_nintendo=False)
     assert visto == escrito
@@ -251,7 +195,6 @@ def test_o_nome_do_usuario_nao_e_comido_no_segundo_salvamento() -> None:
 def test_ida_e_volta_estabiliza_na_primeira_passagem(
     alias: str, hospeda: bool
 ) -> None:
-    """Mostrar e salvar de novo muda o alias NO MÁXIMO uma vez."""
     uma = costurar_o_nome(
         limpar_o_nome(alias, hospeda_nintendo=hospeda), hospeda_nintendo=hospeda
     )
@@ -268,7 +211,6 @@ def test_ida_e_volta_estabiliza_na_primeira_passagem(
 def test_alias_ja_protegido_atravessa_a_ida_e_volta_intacto(
     alias: str, hospeda: bool
 ) -> None:
-    """Mesa em ordem: abrir a tela e salvar sem mexer não muda nada no BlueZ."""
     if hospeda and not alias.startswith(PREFIXO_NINTENDO):
         pytest.skip("neste estado o alias está desprotegido — é caso do reparo")
     volta = costurar_o_nome(
@@ -278,12 +220,10 @@ def test_alias_ja_protegido_atravessa_a_ida_e_volta_intacto(
 
 
 def test_nintendo_colado_na_palavra_nao_e_costura_deste_produto() -> None:
-    """`NintendoCasa` é nome de quem usa — nem o script nem o módulo colam assim."""
     assert limpar_o_nome("NintendoCasa", hospeda_nintendo=True) == "NintendoCasa"
 
 
 def test_prefixo_em_caixa_errada_e_normalizado_na_ida_e_volta() -> None:
-    """`nintendo casa` vira `Nintendo casa`, e numa passagem só."""
     uma = costurar_o_nome(
         limpar_o_nome("nintendo casa", hospeda_nintendo=True),
         hospeda_nintendo=True,
@@ -294,14 +234,12 @@ def test_prefixo_em_caixa_errada_e_normalizado_na_ida_e_volta() -> None:
 
 
 def test_nome_comprido_com_acento_e_cortado_em_fronteira_de_caractere() -> None:
-    """124 x "á" = 248 bytes, e o BlueZ desta máquina de teste RECUSOU esse tamanho."""
     alias = costurar_o_nome("á" * 400, hospeda_nintendo=False)
     assert len(alias.encode("utf-8")) <= TETO_MEDIDO_NO_BLUEZ
     assert alias.encode("utf-8").decode("utf-8") == alias
 
 
 def test_o_corte_come_a_cauda_e_nunca_o_prefixo() -> None:
-    """Truncar pela cauda é o que faz a proteção sobreviver ao teto."""
     alias = costurar_o_nome("á" * 400, hospeda_nintendo=True)
     assert alias.startswith(PREFIXO_NINTENDO)
     assert len(alias.encode("utf-8")) <= TETO_MEDIDO_NO_BLUEZ
@@ -313,7 +251,6 @@ def test_so_o_adaptador_do_pro_e_apontado() -> None:
 
 
 def test_controle_no_cabo_nao_da_adaptador_a_ninguem() -> None:
-    """Controle negativo medido: no cabo o `HID_PHYS` é caminho USB, não MAC."""
     listar, ler = _sysfs(
         {
             "hidraw0": _uevent(
@@ -325,7 +262,6 @@ def test_controle_no_cabo_nao_da_adaptador_a_ninguem() -> None:
 
 
 def test_a_oui_genuina_sozinha_denuncia_a_linhagem() -> None:
-    """Nome irreconhecível, OUI genuína: ainda é linhagem Nintendo."""
     canonica = ":".join(
         NINTENDO_REAL_OUI[i : i + 2] for i in range(0, len(NINTENDO_REAL_OUI), 2)
     )
@@ -343,7 +279,6 @@ def test_a_oui_genuina_sozinha_denuncia_a_linhagem() -> None:
 
 
 def test_dualsense_sozinho_nao_pede_prefixo_nenhum() -> None:
-    """Quatro DualSense e nenhum Nintendo: nada a costurar."""
     listar, ler = _sysfs(
         {
             no: texto
@@ -373,14 +308,12 @@ def test_a_leitura_traz_endereco_alias_e_quem_hospeda_nintendo() -> None:
 
 
 def test_o_nome_com_espaco_chega_inteiro() -> None:
-    """`s "Nintendo Estacao-T1"` não pode virar `Estacao-T1`."""
     bus = BusDublado()
     por_endereco = {d.endereco: d for d in ler_os_dongles(**_mesa(bus))}
     assert por_endereco[UM.upper()].alias == "Nintendo Estacao-T1"
 
 
 def test_a_ordem_da_tabela_nao_muda_quando_o_hci_inverte() -> None:
-    """A tabela é ordenada por endereço — o `hciN` inverte entre boots."""
     antes = ler_os_dongles(**_mesa(BusDublado()))
     depois = ler_os_dongles(
         **_mesa(BusDublado(ordem=(TRES, UM, DOIS)))
@@ -389,8 +322,6 @@ def test_a_ordem_da_tabela_nao_muda_quando_o_hci_inverte() -> None:
 
 
 def test_o_busctl_sem_json_ainda_entrega_o_nome_com_espaco() -> None:
-    """Plano B do desembrulho: `busctl` velho, que não conhece `--json`."""
-
     class BusDeTexto(BusDublado):
         def __call__(self, argumentos: Sequence[str]) -> str | None:
             resposta = super().__call__(argumentos)
@@ -407,12 +338,10 @@ def test_o_busctl_sem_json_ainda_entrega_o_nome_com_espaco() -> None:
 
 
 def test_sem_busctl_a_leitura_e_vazia_e_nao_explode() -> None:
-    """Sem barramento de sistema (um sandbox sem o `org.bluez`) — e isso não é exceção."""
     assert ler_os_dongles(**_mesa(BusDublado(sem_busctl=True))) == ()
 
 
 def test_a_escrita_e_por_endereco_e_nao_pelo_indice_do_boot() -> None:
-    """Com a árvore invertida, o nome tem de ir para o MESMO aparelho."""
     invertido = BusDublado(ordem=(TRES, DOIS, UM))
     renomeacao = renomear_o_dongle(TRES, "Do teclado", **_mesa(invertido))
     assert renomeacao.aplicado
@@ -452,7 +381,6 @@ def test_recusa_do_bluez_volta_como_nao_aplicado_e_com_motivo() -> None:
 
 
 def test_a_mesa_deste_ensaio_costura_o_adaptador_do_pro_e_so_ele() -> None:
-    """O `bt_active_mode.sh` costura o PRIMEIRO adaptador; o Pro está no segundo."""
     bus = BusDublado()
     feitos = costurar_a_mesa(**_mesa(bus))
     assert [(r.endereco, r.alias) for r in feitos] == [
@@ -468,7 +396,6 @@ def test_o_passe_de_reparo_e_idempotente() -> None:
 
 
 def test_o_passe_nunca_tira_prefixo_de_quem_nao_hospeda_nintendo() -> None:
-    """O produto acrescenta, nunca subtrai."""
     bus = BusDublado()
     costurar_a_mesa(**_mesa(bus))
     assert bus.aliases[UM] == "Nintendo Estacao-T1"
@@ -492,7 +419,6 @@ def test_o_dongle_sabe_dizer_se_esta_protegido() -> None:
 
 
 def test_dongle_sem_objeto_nao_tenta_escrever() -> None:
-    """Sem caminho no D-Bus não há onde escrever — e isso não é exceção."""
     bus = BusDublado()
     orfao = Dongle(endereco=UM.upper(), alias="Sala")
     resposta = renomear_o_dongle(UM, "Sala", dongles=[orfao], executar=bus)

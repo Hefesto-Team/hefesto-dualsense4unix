@@ -29,18 +29,15 @@ MIOLO_H, ALTURA = MIOLO_NO_PISO, 530
 
 
 def _lista(nomes):
-    """`a`, `b` e `c` — em português, com "e" antes do último."""
     return nomes[0] if len(nomes) == 1 else f"{', '.join(nomes[:-1])} e {nomes[-1]}"
 
 
 def _frase(nomes, curto=True):
-    """A mesma lista, em CAIXA DE FRASE: só a primeira letra é maiúscula."""
     curtos = [APELIDO_NA_TELA.get(n, n) for n in nomes] if curto else list(nomes)
     return _lista([curtos[0]] + [n[0].lower() + n[1:] for n in curtos[1:]])
 
 
 def _valor(no, ja):
-    """O valor de um nó de AST, resolvendo NOME contra o que já foi lido."""
     if isinstance(no, ast.Name):
         return ja[no.id]
     if isinstance(no, ast.Dict):
@@ -54,7 +51,6 @@ def _valor(no, ja):
 
 
 def _constantes(caminho, nomes):
-    """As constantes de módulo daquele arquivo, lidas sem importar nada."""
     ja, achado = {}, {}
     for no in ast.parse(pathlib.Path(caminho).read_text()).body:
         if isinstance(no, ast.Assign) and len(no.targets) == 1:
@@ -101,7 +97,6 @@ CAMPO_DA_BANDEJA = _DO_PACOTE["CAMPO_DA_BANDEJA"]
 
 
 def _id(nome):
-    """O endereço de um valor — e ele TEM de estar no contrato do produto."""
     if nome not in ENDERECOS:
         raise SystemExit(f"ERRO: '{nome}' não está em aba_sistema.ENDERECOS. "
                          "A tela não pode ter endereço que a ponte não conhece.")
@@ -109,7 +104,6 @@ def _id(nome):
 
 
 def _gesto(nome):
-    """O nome de um gesto — e ele TEM de ter dono declarado no produto."""
     if nome not in GESTOS:
         raise SystemExit(f"ERRO: '{nome}' não está em aba_sistema.GESTOS. "
                          "Um gesto sem dono declarado é um botão que mente.")
@@ -120,7 +114,6 @@ SUFIXO_DA_RAZAO = "-razao"
 
 
 def _razao(nome):
-    """O `data-campo` onde a razão do cinza daquele gesto é escrita."""
     return f"{_gesto(nome)}{SUFIXO_DA_RAZAO}"
 
 
@@ -131,18 +124,14 @@ COM_TETO = _constantes(R / "src/hefesto_dualsense4unix/core/rumble.py",
 
 ROT_PERFIL = ORC["ROTULOS_DOS_PERFIS"]
 PERFIL_DA_MESA = ORC["PERFIS"][0]
-ALCANCA = [linha["nome"] for linha in ORC["LINHAS_DO_TETO"] if linha["tem_ponto"]]
-PENDENTES = [linha["nome"] for linha in ORC["LINHAS_DO_TETO"] if not linha["tem_ponto"]]
 
 
 def teto_do_perfil(perfil):
-    """O teto que um perfil da TELA impõe, ou `None` quando não há teto."""
     chave = ORC["TETO_POR_PERFIL"][perfil]
     return None if chave != COM_TETO else MULT[COM_TETO]
 
 
 def forca_do_perfil(perfil):
-    """`"30% da força"`, ou `None` quando o perfil não põe teto nenhum."""
     teto = teto_do_perfil(perfil)
     return None if teto is None else f"{round(teto * 100)}% da força"
 
@@ -151,11 +140,9 @@ _COM_TETO = [p for p in ORC["PERFIS"] if teto_do_perfil(p) is not None]
 if len(_COM_TETO) != 1:
     raise SystemExit("ERRO: a frase do perfil de bateria afirma que UM perfil põe teto, "
                      f"e agora são {len(_COM_TETO)}: {_COM_TETO}. Reescreva a frase.")
-_SO_ESTE = _COM_TETO[0]
 
 
 def impoe(perfil):
-    """O que o perfil escolhido impõe — o valor curto da linha de estado."""
     forca = forca_do_perfil(perfil)
     return f"Vibração em {forca}" if forca else "Nada é limitado"
 
@@ -248,7 +235,6 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
 """ + CSS_GLIFO
 
 
-
 LIGAVEIS = (
     ("Permitir correções automáticas", "correcoes-automaticas", CAMPO_DAS_CORRECOES, True,
      "Fixa o Proton, corrige o Vulkan e prepara cada jogo novo"),
@@ -269,7 +255,6 @@ DO_CANTO = (JANELA_AO_ENTRAR, BANDEJA)
 
 
 def ligavel(rotulo, gesto, campo, ligado, dica):
-    """A pílula que liga e desliga — a do «Modo Freestyle», com o endereço do produto."""
     return (f'            <button class="cadeado{" ligada" if ligado else ""}"'
             f' data-dica="{dica}" data-gesto="{_gesto(gesto)}"'
             f' data-campo="{_id(campo)}" data-hef-alvo="classe"'
@@ -277,7 +262,6 @@ def ligavel(rotulo, gesto, campo, ligado, dica):
 
 
 def linha(selo, cls, g, txt, ident="", href="", dica="", tema="", gesto=""):
-    """Uma linha do Status ou do exame — a MESMA peça, na marcação do produto, com o tema."""
     tag = "a" if href else "div"
     vai = (" vai" if href else "") + (" longa" if cls in PEDEM_ACAO else "")
     i = (f' data-id="{ident}"' if ident else "") + (f' data-tema="{tema}"' if tema else "")
@@ -290,25 +274,18 @@ def linha(selo, cls, g, txt, ident="", href="", dica="", tema="", gesto=""):
 
 
 def item(rotulo, diz, cls="btn", gesto="", em_voo="", extra=""):
-    """Um botão com o que ele faz na dica curta da casa."""
     g = f' data-gesto="{gesto}"' if gesto else ""
     v = f' data-hef-em-voo="{em_voo}"' if em_voo else ""
     return f'''            <button class="{cls}" data-dica="{diz}"{g}{v}{extra}>{rotulo}</button>'''
 
 
 def item_escondido(rotulo, diz, gesto, campo, cls="btn"):
-    """Um botão que o desenho tem e a tela só mostra quando o produto manda."""
     return (f'            <button class="{cls} so-avulso" data-dica="{diz}"'
             f' data-gesto="{_gesto(gesto)}" data-campo="{campo}"'
             f' data-hef-alvo="classe" data-hef-classe="mostra">{rotulo}</button>')
 
 
 def item_cinza(rotulo, diz, gesto, cls=""):
-    """Um botão que sabe ficar cinza, com a razão no `?` (decisão [02] do PO).
-
-    A razão não se digita aqui: quem a conhece é `aba_sistema.travas()`, no
-    produto, e a razão muda a cada tique.
-    """
     return ('            <div class="acao">'
             + botao_cinza(rotulo, _razao(gesto), tom=cls,
                           extra=f'data-gesto="{_gesto(gesto)}" title="{diz}"')
@@ -316,7 +293,6 @@ def item_cinza(rotulo, diz, gesto, cls=""):
 
 
 def _dica_da_bateria(p):
-    """O que o perfil impõe, curto; o perfil sem teto próprio manda escolher em cada aba."""
     return impoe(p) if p in _COM_TETO or p == PERFIL_DA_MESA else "Você escolhe em cada aba"
 
 
@@ -331,7 +307,6 @@ def _botoes_bateria():
 
 
 def _botoes_tamanho():
-    """Os tamanhos da interface: o aceso vem do produto, e o de hoje (100) nasce aceso."""
     return "".join(
         f'<button class="{"on" if v == 100 else ""}"'
         f' data-gesto="{_gesto("tamanho-da-interface")}" data-v="{v}"'
@@ -459,7 +434,6 @@ NOVAS_DO_DESENHO = _novas_do_desenho()
 
 
 def _cabecalho_das_atualizacoes():
-    """O botão que abre o mapa, a «Atualização automática» e o prazo: no cabeçalho da seção."""
     from hefesto_dualsense4unix.app.actions.atualizador import DIAS_PADRAO
     from hefesto_dualsense4unix.interface.atualizacoes import DICA_DO_PRAZO, DICA_DO_SOZINHO
     from hefesto_dualsense4unix.interface.pacotes.a09_sistema import (
@@ -547,7 +521,6 @@ MIOLO = f'''
 '''
 
 def _medida(texto, regra, prop):
-    """`height:30px` de dentro de uma regra de CSS — lido, nunca digitado."""
     bloco = re.search(re.escape(regra) + r"\{([^}]*)\}", texto)
     if not bloco:
         raise SystemExit(f"ERRO: a regra CSS `{regra}` sumiu — a régua das "
@@ -559,7 +532,6 @@ def _medida(texto, regra, prop):
 
 
 def _token(texto, nome):
-    """`--h-acao:34px` do esqueleto — lido pelo TOKEN, não pelo bloco."""
     px = re.search(re.escape(nome) + r":(\d+(?:\.\d+)?)px", texto)
     if not px:
         raise SystemExit(f"ERRO: o esqueleto não declara mais `{nome}` em px — "
@@ -756,73 +728,7 @@ CAMPO_DA_FITA = "fita-chips"
 CAMPO_DO_CHIP = "fita-chip"
 
 
-DESENHO_DO_MAPA = "escolha/o-mapa-das-atualizacoes.html"
-
-
-def o_mapa_aberto(pagina):
-    """A aba Sistema com o mapa das atualizações aberto por cima, como o produto o pinta."""
-    from hefesto_dualsense4unix.app.actions.atualizador import DIAS_PADRAO
-    from hefesto_dualsense4unix.interface import atualizacoes as tela
-
-    corpo = tela.html_da_pergunta(EXEMPLO_DAS_PECAS, {"sozinho": False, "dias": DIAS_PADRAO},
-                                  jogo_aberto=False)
-    caixa = (f'<style>{tela.CSS}</style><div id="{tela.ID_DA_CAIXA}" '
-             f'class="hef-atualiza aberta">{corpo}</div>')
-    return pagina.replace("url('../assets/", "url('../../assets/").replace(
-        "</body>", caixa + "</body>", 1)
-
-
-DESENHO_DOS_ESTADOS = "escolha/os-estados-do-andamento.html"
-
-ANDAMENTO_DE_EXEMPLO = {
-    "inicio": 1.0, "fim_em": 2.0,
-    "pecas": [
-        {"id": "proton", "nome": "GE-Proton", "de": "11-12", "para": "11-12", "fazer": "reinstalar",
-         "selo": "pronta", "etapas": {}, "pct": 100},
-        {"id": "kernel", "nome": "Kernel", "de": "7.2.15", "para": "7.2.18", "fazer": "subir",
-         "selo": "pronta", "etapas": {}, "pct": 100},
-        {"id": "sistema", "nome": "Pacotes do sistema", "de": "24.04", "para": "98",
-         "rotulo": "98 pacotes", "fazer": "subir", "selo": "fila", "etapas": {}, "pct": 0},
-    ],
-    "total": {"feitas": 2, "de": 3, "pct": 66, "falhas": 0},
-    "reinicio": {"etapas": {}, "pct": 0, "selo": "fila"},
-}
-
-
-def os_estados_do_andamento(pagina):
-    """Os estados da caixa do andamento lado a lado, como o produto os pinta."""
-    from hefesto_dualsense4unix.interface import atualizacoes as tela
-
-    fim = {**ANDAMENTO_DE_EXEMPLO, "fase": "fim",
-           "pecas": [{**p, "selo": "pronta"} for p in ANDAMENTO_DE_EXEMPLO["pecas"]],
-           "total": {"feitas": 3, "de": 3, "pct": 100, "falhas": 0}}
-    espera = {**ANDAMENTO_DE_EXEMPLO, "fase": "espera",
-              "pecas": [*ANDAMENTO_DE_EXEMPLO["pecas"][:2],
-                        {**ANDAMENTO_DE_EXEMPLO["pecas"][2], "selo": "esperando",
-                         "motivo": "a Steam está aberta"}]}
-    estados = [
-        ("Parando", tela.html_do_andamento(ANDAMENTO_DE_EXEMPLO, rodando=True, parando=True)),
-        ("Espera a Steam", tela.html_do_andamento(espera, rodando=True, fecha_a_steam=True)),
-        ("Parada", tela.html_do_andamento({**ANDAMENTO_DE_EXEMPLO, "fase": "parado"},
-                                          rodando=False)),
-        ("Pede reinício", tela.html_do_andamento(
-            fim, rodando=False, pede_reinicio="A atualização trocou o kernel")),
-        ("A pergunta do reinício", tela.html_da_pergunta_do_reinicio()),
-        ("Registro", tela.html_do_registro(
-            "2026-11-19 03:45:02 fila: a Steam fechou para a fila\n"
-            "2026-11-19 03:45:40 proton: reinstalado\n2026-11-19 04:10:11 fila: a Steam reabriu\n")),
-    ]
-    caixas = "".join(f'<section class="estado"><h2>{nome}</h2><div class="hef-atualiza aberta">'
-                     f'{corpo}</div></section>' for nome, corpo in estados)
-    estilo = (f"<style>{tela.CSS}.estados{{display:flex;flex-wrap:wrap;gap:24px;padding:24px}}"
-              ".estados .hef-atualiza{position:static;inset:auto;display:block;background:none}"
-              ".estados h2{font-size:13px;color:var(--texto-mudo);margin:0 0 8px}</style>")
-    return pagina.replace("url('../assets/", "url('../../assets/").replace(
-        "</body>", f'{estilo}<div class="estados">{caixas}</div></body>', 1)
-
-
 def escrever_o_ensaio():
-    """Monta a página e a GRAVA em `mockup/09-sistema.html`. Só do `__main__`."""
     n = monta("09-sistema", "Sistema", MIOLO, CSS + CSS_DAS_ATUALIZACOES)
 
     p = onde.pagina("09-sistema.html")
@@ -830,9 +736,6 @@ def escrever_o_ensaio():
 
     pagina = com_o_piso("09-sistema", s)
     onde.gravar("09-sistema.html", pagina)
-    onde.pagina(DESENHO_DO_MAPA).parent.mkdir(exist_ok=True)
-    onde.gravar(DESENHO_DO_MAPA, o_mapa_aberto(pagina))
-    onde.gravar(DESENHO_DOS_ESTADOS, os_estados_do_andamento(pagina))
 
     print(f"09-sistema: OK, {n} divs · a faixa do serviço: "
           + " · ".join(f"{t.strip()!r}" for t in _ROTULOS.values()))
@@ -850,7 +753,4 @@ if __name__ == "__main__":
     os.environ[onde._DESVIO] = str(_prova)
     escrever_o_ensaio()
     shutil.copyfile(_prova / "09-sistema.html", _real / "09-sistema.html")
-    (_real / DESENHO_DO_MAPA).parent.mkdir(exist_ok=True)
-    shutil.copyfile(_prova / DESENHO_DO_MAPA, _real / DESENHO_DO_MAPA)
-    shutil.copyfile(_prova / DESENHO_DOS_ESTADOS, _real / DESENHO_DOS_ESTADOS)
     shutil.rmtree(_prova)

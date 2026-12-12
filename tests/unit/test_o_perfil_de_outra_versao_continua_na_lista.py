@@ -1,11 +1,3 @@
-"""O perfil de outra versão continua na lista, e a prioridade tem faixa na gravação.
-
-D-2211-O-PERFIL-DE-OUTRA-VERSAO-FICA-NA-LISTA-E-A-LEITURA-TOLERA: a gravação é estrita e a leitura
-é tolerante, como no `maquina.json` (D-LEITURA-MAQUINA-JSON). O campo que esta versão não conhece
-sai com aviso e o resto vale; o formato mais novo aparece marcado e fora da seleção; a
-`priority` fora de 0-200 se recusa ao gravar e se grampeia ao ler. O arquivo do disco não muda
-por ler. A pasta de perfis é do lar de mentira do conftest.
-"""
 from __future__ import annotations
 
 import json
@@ -83,7 +75,6 @@ def test_a_gravacao_continua_estrita_com_o_campo_desconhecido() -> None:
 
 
 def test_o_formato_mais_novo_fica_fora_da_selecao_e_aparece_marcado(aviso: MagicMock) -> None:
-    """D-2211-O-PERFIL-DE-OUTRA-VERSAO-FICA-NA-LISTA-E-A-LEITURA-TOLERA."""
     _grava("bom")
     futuro = _grava("futuro", version=2)
     bytes_de_antes = futuro.read_bytes()

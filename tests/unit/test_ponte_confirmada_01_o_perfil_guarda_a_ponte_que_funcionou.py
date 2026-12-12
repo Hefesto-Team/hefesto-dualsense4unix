@@ -1,4 +1,3 @@
-"""PONTE-CONFIRMADA-01 (19/08/2026) — o perfil guarda a ponte que FUNCIONOU."""
 from __future__ import annotations
 
 import json
@@ -30,7 +29,6 @@ _FICTICIO07 = "9931993"
 
 
 def _evidencia() -> object:
-    """Um executável lido — sem isto o prontuário nomeia `SEM_EXECUTAVEL`."""
     from hefesto_dualsense4unix.integrations.api_de_entrada import Evidencia, Familia
 
     return Evidencia(
@@ -47,7 +45,6 @@ def _perfil_de_jogo(
     flavor: str | None = "dualsense",
     prioridade: int = 0,
 ) -> Profile:
-    """Um perfil de jogo como a GUI o escreve: `match.window_class`."""
     return Profile(
         name=nome,
         match={"type": "criteria", "window_class": [f"steam_app_{appid}"]},
@@ -58,7 +55,6 @@ def _perfil_de_jogo(
 
 class TestOCarimbo:
     def test_a_ponte_e_a_tupla_de_sempre_mais_o_quando(self) -> None:
-        """Nenhuma palavra nova: os três termos têm os nomes que já tinham."""
         ponte = PonteConfirmada(
             kind="gamepad", gamepad_flavor="dualsense", steam_input=False
         )
@@ -71,7 +67,6 @@ class TestOCarimbo:
         assert ponte.confirmada_por == CONFIRMADA_POR_GESTO
 
     def test_os_tres_modos_de_confirmar_sao_os_da_escada(self) -> None:
-        """O esquema tem de saber guardar toda confirmação que o produto produz."""
         for por in (
             CONFIRMADA_POR_GESTO,
             CONFIRMADA_POR_SILENCIO,
@@ -80,7 +75,6 @@ class TestOCarimbo:
             assert PonteConfirmada(kind="native", confirmada_por=por).confirmada_por == por
 
     def test_mascara_sem_gamepad_e_recusada_na_borda(self) -> None:
-        """"Modo nativo com máscara xbox" não é uma ponte: é ruído."""
         with pytest.raises(ValidationError) as erro:
             PonteConfirmada(kind="native", gamepad_flavor="xbox")
         assert "gamepad_flavor só vale com kind='gamepad'" in str(erro.value)
@@ -105,7 +99,6 @@ class TestOCarimbo:
 
 class TestMigracaoSemPerda:
     def test_perfil_antigo_carrega_e_vale(self) -> None:
-        """Aditivo de verdade: o arquivo de ontem abre hoje, inteiro."""
         arquivo = profiles_dir(ensure=True) / "antigo.json"
         arquivo.write_text(
             json.dumps(
@@ -125,14 +118,12 @@ class TestMigracaoSemPerda:
         assert perfil.ponte is None
 
     def test_gamepad_flavor_no_arquivo_nao_e_ponte_confirmada(self) -> None:
-        """A MORDIDA da frente: existir não é ter sido confirmado."""
         save_profile(_perfil_de_jogo("Ficticio04", _FICTICIO04))
         assert ponte_confirmada_do_appid(_FICTICIO04) is None
         ficha = pdj.Prontuario(appid=_FICTICIO04, nome="FICTICIO04")
         assert ficha.ponte_confirmada is False
 
     def test_o_save_de_um_perfil_sem_ponte_nao_acrescenta_a_chave(self) -> None:
-        """Downgrade: `extra="forbid"` recusa o perfil INTEIRO por uma chave nova."""
         caminho = save_profile(_perfil_de_jogo("Ficticio07", _FICTICIO07))
         no_disco = json.loads(Path(caminho).read_text(encoding="utf-8"))
         assert "ponte" not in no_disco
@@ -154,7 +145,6 @@ class TestMigracaoSemPerda:
 
 class TestQualEAPonteDesteAppid:
     def test_pergunta_pelo_appid_em_qualquer_das_tres_formas(self) -> None:
-        """`9941099`, `"9941099"` e `"steam_app_9941099"` são o mesmo jogo."""
         save_profile(
             carimbar_ponte(
                 _perfil_de_jogo("Ficticio04", _FICTICIO04),
@@ -172,7 +162,6 @@ class TestQualEAPonteDesteAppid:
         assert ponte_confirmada_do_appid("999999") is None
 
     def test_no_empate_vence_quem_sabe_a_ponte(self) -> None:
-        """Duas fichas do mesmo jogo é real no disco do usuário (ficticio03/ficticio03_2)."""
         save_profile(_perfil_de_jogo("Ficticio03", "9967153", prioridade=99))
         save_profile(
             carimbar_ponte(
@@ -186,7 +175,6 @@ class TestQualEAPonteDesteAppid:
         assert pdj.pontes_confirmadas()["9967153"].kind == "native"
 
     def test_a_forma_publicada_so_traz_quem_tem_carimbo(self) -> None:
-        """`{appid: ponte}` — quem monta o estado não abre perfil nenhum."""
         save_profile(_perfil_de_jogo("Ficticio07", _FICTICIO07))
         save_profile(
             carimbar_ponte(
@@ -203,7 +191,6 @@ class TestQualEAPonteDesteAppid:
         json.dumps(publicado)
 
     def test_as_duas_reguas_leem_a_mesma_pasta_e_concordam(self) -> None:
-        """PORTÃO das cópias: pydantic de um lado, stdlib do outro."""
         save_profile(
             carimbar_ponte(
                 _perfil_de_jogo("Ficticio04", _FICTICIO04),
@@ -262,7 +249,6 @@ class TestOProntuarioSabeAPonte:
         }
 
     def test_o_balde_bom_continua_recusando_dizer_que_funciona(self) -> None:
-        """A recusa é decisão medida (dois jogos de mesma assinatura). Nada afrouxou."""
         assert pdj.SEM_IMPEDIMENTO == "sem_impedimento_conhecido"
         assert "funciona" not in pdj.PONTE_CONFIRMADA
         assert "pronto" not in pdj.PONTE_CONFIRMADA
@@ -285,7 +271,6 @@ class TestOProntuarioSabeAPonte:
         assert ficha.veredito == pdj.SEM_IMPEDIMENTO
 
     def test_carimbo_nao_apaga_estorvo(self) -> None:
-        """Ponte confirmada com o wrapper fora da linha continua IMPEDIDO."""
         ficha = pdj.Prontuario(
             appid=_FICTICIO04,
             nome="FICTICIO04",
@@ -298,7 +283,6 @@ class TestOProntuarioSabeAPonte:
         assert [e.chave for e in ficha.estorvos] == [pdj.SEM_WRAPPER]
 
     def test_a_ponte_que_mudou_vira_estorvo_nomeado(self) -> None:
-        """Quem usa tirou o jogo da lista de exceções; a ponte confirmada usava-a."""
         ficha = pdj.Prontuario(
             appid=_FICTICIO04,
             nome="FICTICIO04",
@@ -317,7 +301,6 @@ class TestOProntuarioSabeAPonte:
         assert "CONFIRMADA" in estorvo.o_que
 
     def test_divergencia_tambem_no_sentido_contrario(self) -> None:
-        """Confirmada SEM Steam Input, e hoje o jogo está na lista."""
         ficha = pdj.Prontuario(
             appid=_FICTICIO07,
             nome="Ficticio07",
@@ -330,7 +313,6 @@ class TestOProntuarioSabeAPonte:
         assert ficha.ponte_divergente is True
 
     def test_estorvo_automatico_sem_cura_nao_existe(self) -> None:
-        """O `automatica=True` é AFIRMAÇÃO, não promessa — inclusive o novo."""
         automaticos = {chave for chave in pdj._ESTORVOS if pdj.Estorvo(chave).automatica}
         assert automaticos <= set(pdj._CURAS)
 
@@ -358,7 +340,6 @@ class TestOProntuarioSabeAPonte:
         assert isinstance(resumo, dict) and resumo["com_ponte_confirmada"] == 1
 
     def test_o_censo_de_verdade_junta_perfil_e_disco(self, tmp_path: Path) -> None:
-        """Ponta a ponta: o carimbo sai do perfil e chega ao prontuário do jogo."""
         steamapps = tmp_path / ".steam/steam/steamapps"
         (steamapps / "common/Ficticio04").mkdir(parents=True)
         (steamapps / f"appmanifest_{_FICTICIO04}.acf").write_text(

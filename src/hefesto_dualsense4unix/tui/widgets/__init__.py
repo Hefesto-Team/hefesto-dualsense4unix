@@ -1,4 +1,3 @@
-"""Widgets visuais da TUI (W5.2)."""
 from __future__ import annotations
 
 from textual.reactive import reactive
@@ -37,8 +36,6 @@ def _bar(value: int, max_value: int = MAX_ANALOG, width: int = 30) -> str:
 
 
 class TriggerBar(Static):
-    """Barra de pressão pra um gatilho (L2 ou R2)."""
-
     side_label: reactive[str] = reactive("L2", always_update=True)
     value: reactive[int] = reactive(0, always_update=True)
 
@@ -61,8 +58,6 @@ class TriggerBar(Static):
 
 
 class BatteryMeter(Static):
-    """Bateria com barra de nível e cor por faixa."""
-
     pct: reactive[int | None] = reactive(None, always_update=True)
     charging: reactive[bool] = reactive(False, always_update=True)
 
@@ -84,7 +79,6 @@ class BatteryMeter(Static):
 
     @staticmethod
     def _icon_for_level(value: int) -> str:
-        """Desenho de 4 células: cheias à esquerda, vazias à direita."""
         if value >= 80:
             cheias = 4
         elif value >= 60:
@@ -99,8 +93,6 @@ class BatteryMeter(Static):
 
 
 class StickPreview(Static):
-    """Mini-mapa 7x5 mostrando posicao do stick (x/y 0-255)."""
-
     x: reactive[int] = reactive(CENTER_STICK, always_update=True)
     y: reactive[int] = reactive(CENTER_STICK, always_update=True)
     label: reactive[str] = reactive("L", always_update=True)

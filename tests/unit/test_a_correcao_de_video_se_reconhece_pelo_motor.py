@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""O jogo que o motor faz abrir cinza no Proton recebe a correção de vídeo conhecida, sozinho.
-
-Bibliotecas e lares de mentira, jogos falsos com os bytes do `.pck` (cabeçalho `GDPC`, bloco
-`ECFG`): o jogo novo, o já instalado, quem já tem opção escrita, o jogo fora do atalho e a Steam
-aberta. O que a
-pessoa escreveu vence; o que a regra pôs se desfaz.
-"""
 
 from __future__ import annotations
 
@@ -50,7 +43,6 @@ def pck_de_mentira(
     remendo: int = 1,
     com_enchimento: bool = False,
 ) -> bytes:
-    """Os bytes de um `.pck` do Godot: cabeçalho, enchimento de arquivos e o `project.binary`."""
     corpo = b"ECFG" + struct.pack("<I", len(config))
     for chave, valor in config.items():
         nome = chave.encode()
@@ -68,7 +60,6 @@ def pck_de_mentira(
 
 
 def vdf_com_blocos(blocos: dict[str, str]) -> str:
-    """Um `localconfig.vdf` com a árvore canônica e uma `LaunchOptions` por jogo."""
     jogos = "".join(
         f'\t\t\t\t\t"{a}"\n\t\t\t\t\t{{\n\t\t\t\t\t\t"LaunchOptions"\t\t"{slo._vdf_escape(o)}"\n'
         "\t\t\t\t\t}\n"
@@ -81,8 +72,6 @@ def vdf_com_blocos(blocos: dict[str, str]) -> str:
 
 
 class Casa:
-    """Um HOME de mentira com a Steam, o `config.vdf` do Proton, a conta logada e os diretórios."""
-
     def __init__(self, raiz: Path) -> None:
         self.home = raiz / "casa"
         self.config = self.home / ".config"
@@ -130,7 +119,6 @@ class Casa:
     def instala(
         self, appid: str, nome: str, config: dict[str, str | bool] | None = None, **opcoes: object
     ) -> Path:
-        """O jogo com manifesto e pasta; com `config`, o `.pck` ao lado do `.exe`."""
         (self.steamapps / f"appmanifest_{appid}.acf").write_text(
             f'"AppState"\n{{\n\t"appid"\t\t"{appid}"\n\t"name"\t\t"{nome}"\n'
             f'\t"installdir"\t\t"{nome}"\n}}\n',
@@ -186,8 +174,6 @@ def _acoes(resultado: dict) -> list[tuple[str, str]]:
 
 
 def test_o_pck_se_le_com_e_sem_enchimento_na_chave_e_o_cifrado_e_nao_sei(tmp_path: Path) -> None:
-    """ARRANQUE a leitura do `ECFG` (ou o `maior < 4`) e este teste cai: a versão e as chaves saem
-    do `.pck`, o `.pck` de Godot 3 não é projeto 4 e o diretório cifrado não dá regra nenhuma."""
     for enchimento in (False, True):
         arquivo = tmp_path / f"a{enchimento}.pck"
         arquivo.write_bytes(pck_de_mentira({**ANGLE, "debug/x": True}, com_enchimento=enchimento))
@@ -217,7 +203,6 @@ def test_o_pck_embutido_no_fim_do_exe_tambem_se_le(tmp_path: Path) -> None:
 
 
 def test_o_dado_traz_as_regras_com_fonte_e_o_texto_bate_com_o_lugar() -> None:
-    """O dado é a regra: cada degrau tem fonte e confiança, e `lugar` diz onde a opção entra."""
     lista = video.regras()
     assert {r.id for r in lista} == {"godot4-angle", "godot4-d3d12-amd", "godot4-angle-pela-placa"}
     angle = next(r for r in lista if r.id == "godot4-angle")
@@ -235,8 +220,6 @@ def test_o_dado_traz_as_regras_com_fonte_e_o_texto_bate_com_o_lugar() -> None:
 
 
 def test_o_jogo_novo_recebe_o_primeiro_degrau_na_tabela_e_no_vdf(casa: Casa) -> None:
-    """ARRANQUE o `definir` do `manter` e a tabela fica vazia; ARRANQUE a leitura do `ECFG` e a
-    regra não casa. O jogo novo (sem bloco no vdf) ganha a linha do atalho com o argumento."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     resultado = casa.manter()
     assert resultado["status"] == "ok"
@@ -275,7 +258,6 @@ def test_o_jogo_fora_do_atalho_recebe_a_correcao_sem_o_atalho(
 def test_com_a_steam_aberta_a_tabela_ja_tem_a_linha_e_o_vdf_espera(
     casa: Casa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Adiado não é falha: a Steam viva engole o vdf, e o vdf só muda quando a Steam fecha."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.escreve_vdf({SISTER: slo.WRAPPER_LAUNCH})
     antes = casa.vdf.read_text(encoding="utf-8")
@@ -290,8 +272,6 @@ def test_com_a_steam_aberta_a_tabela_ja_tem_a_linha_e_o_vdf_espera(
 
 
 def test_a_linha_que_a_pessoa_escreveu_na_tabela_vence_e_nada_se_acrescenta(casa: Casa) -> None:
-    """ARRANQUE a checagem de `linha is not None` no passo do jogo e a regra sobrescreve a linha
-    escrita à mão."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.escreve_tabela(**{f"j{SISTER}": "MANGOHUD=1 %command%"})
     bytes_antes = opj.tabela_path(casa.config).read_bytes()
@@ -317,8 +297,6 @@ def test_a_opcao_de_video_escrita_no_campo_da_steam_vence(casa: Casa) -> None:
 
 
 def test_a_linha_identica_a_de_um_degrau_e_adotada_sem_mexer_na_tabela(casa: Casa) -> None:
-    """A linha que já está na tabela, byte a byte o texto do degrau, vira registro `adotada`: o caso
-    do jogo medido, posto à mão antes da regra existir."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.escreve_tabela(**{f"j{SISTER}": GRAU_1})
     bytes_antes = opj.tabela_path(casa.config).read_bytes()
@@ -344,8 +322,6 @@ def test_a_pessoa_que_editou_a_linha_automatica_leva_a_linha_e_a_regra_nao_volta
 def test_a_pessoa_que_tirou_a_linha_deixa_a_lapide_e_so_a_mao_de_quem_joga_a_tira(
     casa: Casa,
 ) -> None:
-    """A lápide dura: a regra não volta na próxima hora nem depois de o jogo atualizar; `liberar`
-    a tira."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.manter()
     opj.tirar(SISTER, casa.config, casa.estado)
@@ -359,9 +335,6 @@ def test_a_pessoa_que_tirou_a_linha_deixa_a_lapide_e_so_a_mao_de_quem_joga_a_tir
 
 
 def test_a_placa_intel_da_lista_comeca_no_segundo_degrau_e_a_nvidia_no_primeiro(casa: Casa) -> None:
-    """ARRANQUE o `placa_serve` (ou a lista) e a Intel de Skylake recebe um argumento que o motor
-    ignora nessa placa. Máquina com duas placas: com uma Intel da lista entre as placas, o
-    degrau é o do wined3d."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.placas(NVIDIA, INTEL_SKYLAKE)
     casa.manter()
@@ -383,7 +356,6 @@ def test_a_regra_do_d3d12_so_vale_com_placa_amd(casa: Casa) -> None:
 
 
 def test_o_jogo_que_nao_casa_nao_recebe_nada(casa: Casa) -> None:
-    """Godot 4 com o OpenGL nativo, sem `.pck`, cifrado, Godot 3, sem Proton e `override.cfg`."""
     casa.instala(
         "1",
         "NativoGl",
@@ -408,8 +380,6 @@ def test_o_jogo_que_nao_casa_nao_recebe_nada(casa: Casa) -> None:
 
 
 def test_o_dado_do_log_so_avanca_com_o_log_novo_que_diz_angle(casa: Casa) -> None:
-    """O segundo degrau entra quando uma sessão no primeiro deixa o `godot.log` dizendo ANGLE. Log
-    vazio, log antigo ou log sem ANGLE é «não sei»: nunca avanço."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.escreve_vdf({SISTER: slo.WRAPPER_LAUNCH})
     casa.manter()
@@ -454,7 +424,6 @@ def test_a_mao_passa_ao_degrau_seguinte_e_no_ultimo_diz_que_nao_ha_outro(casa: C
 
 
 def test_o_interruptor_geral_desfaz_o_da_regra_e_deixa_o_adotado(casa: Casa) -> None:
-    """Desligado, a linha posta pela regra sai (tabela e vdf); a adotada fica."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.instala(OUTRO, "Outro", ANGLE)
     casa.escreve_tabela(**{f"j{OUTRO}": GRAU_1})
@@ -478,8 +447,6 @@ def test_o_interruptor_geral_desfaz_o_da_regra_e_deixa_o_adotado(casa: Casa) -> 
 def test_o_desfazer_por_jogo_tira_a_linha_do_vdf_deixa_a_lapide_e_o_resto_da_linha_da_pessoa(
     casa: Casa,
 ) -> None:
-    """ARRANQUE a `dica` do que tirar e o `aplicar` deixaria o argumento no vdf; o que a pessoa
-    escreveu na mesma linha (`MANGOHUD=1`) sobrevive."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.escreve_vdf({SISTER: slo.WRAPPER_LAUNCH})
     casa.manter()
@@ -591,7 +558,6 @@ def test_o_doctor_diz_o_que_foi_posto_e_por_que_e_o_que_ficou_para_a_pessoa(casa
 def test_o_aplicar_da_linha_de_comando_roda_a_regra_antes_e_conclui_depois(
     casa: Casa, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """O guarda chama `opcoes_por_jogo --aplicar`: o mesmo passo serve ao novo e ao instalado."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.escreve_vdf({SISTER: slo.WRAPPER_LAUNCH})
     monkeypatch.setattr(video, "PASTA_DO_DRM", casa.drm)
@@ -623,8 +589,6 @@ IDS_INTEL_DA_LISTA_DO_MOTOR = (
 
 
 def test_o_dado_das_placas_cobre_as_familias_da_lista_do_motor() -> None:
-    """Os PCI id Intel do `force_angle_on_devices` da 4.4.1 (`main.cpp`) estão todos no dado, e o
-    vizinho que a lista não traz (Haswell GT1, Kaby Lake) fica fora: começa no primeiro degrau."""
     faixas = video.faixas_do_angle()
     assert all(v == 0x8086 and de <= ate for v, de, ate in faixas)
     for pci in IDS_INTEL_DA_LISTA_DO_MOTOR:
@@ -639,8 +603,6 @@ def test_o_dado_das_placas_cobre_as_familias_da_lista_do_motor() -> None:
 
 
 def test_a_adotada_que_o_aplicar_nunca_anotou_tambem_sai_do_vdf(casa: Casa) -> None:
-    """ARRANQUE o `lembrar_a_linha` do desfazer e o argumento fica no vdf: a linha posta à mão
-    nunca passou pelo `aplicar`, e sem o texto anotado o `aplicar` não sabe o que subtrair."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.escreve_vdf({SISTER: slo.com_o_atalho(GRAU_1)})
     casa.escreve_tabela(**{f"j{SISTER}": GRAU_1})
@@ -656,8 +618,6 @@ def test_a_adotada_que_o_aplicar_nunca_anotou_tambem_sai_do_vdf(casa: Casa) -> N
 def test_o_projeto_que_desliga_o_recuo_ao_angle_comeca_no_primeiro_degrau_em_toda_placa(
     casa: Casa,
 ) -> None:
-    """ARRANQUE o `_faixas_do_projeto` e a Intel da lista pula o argumento que, neste projeto, o
-    motor obedece: sem `fallback_to_angle`, o Godot nem confere a lista de placas."""
     casa.instala(
         SISTER, "SisterFall", {**ANGLE, "rendering/gl_compatibility/fallback_to_angle": False}
     )
@@ -668,8 +628,6 @@ def test_o_projeto_que_desliga_o_recuo_ao_angle_comeca_no_primeiro_degrau_em_tod
 
 
 def test_o_renderizador_escolhido_no_campo_da_steam_tambem_vence(casa: Casa) -> None:
-    """ARRANQUE o `--rendering-method` da busca e o argumento do driver entra por cima do método
-    que a pessoa escolheu no campo da Steam."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.escreve_vdf({SISTER: slo.com_o_atalho("%command% --rendering-method forward_plus")})
     assert _acoes(casa.manter()) == [(SISTER, "ja_tem_video")]
@@ -677,8 +635,6 @@ def test_o_renderizador_escolhido_no_campo_da_steam_tambem_vence(casa: Casa) -> 
 
 
 def test_o_desfazer_tudo_do_desinstalar_deixa_a_linha_adotada(casa: Casa) -> None:
-    """ARRANQUE o filtro da origem no `desfazer_tudo` e o desinstalar leva a linha que já estava na
-    tabela antes da regra: a adotada é da pessoa, e fica na tabela e no vdf."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.instala(OUTRO, "Outro", ANGLE)
     casa.escreve_tabela(**{f"j{OUTRO}": GRAU_1})
@@ -697,8 +653,6 @@ def test_o_desfazer_tudo_do_desinstalar_deixa_a_linha_adotada(casa: Casa) -> Non
 def test_o_desfazer_com_a_steam_aberta_so_fecha_depois_que_o_vdf_perde_a_linha(
     casa: Casa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ARRANQUE a conferência do vdf no `concluir` e a tabela solta o jogo com a Steam aberta: o
-    `aplicar` seguinte não sabe mais do jogo, e o argumento fica no vdf para sempre."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.escreve_vdf({SISTER: slo.WRAPPER_LAUNCH})
     casa.manter()
@@ -721,7 +675,6 @@ Lancamento = tuple[str, str | None, str | None]
 
 
 def appinfo_de_mentira(apps: dict[str, list[Lancamento]]) -> bytes:
-    """Um `appcache/appinfo.vdf` v29 com `config/launch`: `(executável, oslist, betakey)`."""
     tabela: list[str] = []
 
     def chave(nome: str) -> bytes:
@@ -766,8 +719,6 @@ def _lanca(casa: Casa, apps: dict[str, list[Lancamento]]) -> None:
 def test_o_godot_4_6_nao_confere_a_lista_no_wine_e_o_argumento_vale_em_toda_placa(
     casa: Casa,
 ) -> None:
-    """ARRANQUE o corte da versão no `_faixas_do_projeto` e a Intel da lista pula o argumento que
-    o Godot 4.6 obedece: sob o Wine ele não confere a lista (PR 110268), e o 4.5 ainda confere."""
     casa.instala(SISTER, "SisterFall", ANGLE, menor=6, remendo=0)
     casa.instala(OUTRO, "Antigo", ANGLE, menor=5, remendo=1)
     casa.placas(INTEL_SKYLAKE)
@@ -778,9 +729,6 @@ def test_o_godot_4_6_nao_confere_a_lista_no_wine_e_o_argumento_vale_em_toda_plac
 def test_o_projeto_do_opengl_nativo_numa_placa_da_lista_cai_no_angle_e_recebe_o_wined3d(
     casa: Casa,
 ) -> None:
-    """ARRANQUE a regra `godot4-angle-pela-placa` (ou o `lista-angle` do `placa_serve`) e o
-    projeto do OpenGL nativo segue no ANGLE sobre o DXVK na Intel da lista. Só de 4.2 a 4.5, só
-    com o recuo ao ANGLE ligado e só na placa da lista; o driver ausente é o `opengl3` do motor."""
     casa.instala("11", "SemDriver", NATIVO)
     casa.instala(
         "12", "ComDriver", {**NATIVO, "rendering/gl_compatibility/driver.windows": "opengl3"}
@@ -801,9 +749,6 @@ def test_o_projeto_do_opengl_nativo_numa_placa_da_lista_cai_no_angle_e_recebe_o_
 
 
 def test_o_lancador_no_meio_pula_o_argumento_e_a_variavel_passa_aos_filhos(casa: Casa) -> None:
-    """ARRANQUE o `o_argumento_chega` (ou a leitura do `appinfo.vdf`) e o argumento vai ao
-    lançador do estúdio, que não o repassa ao jogo. Entrada de Linux e de beta não contam, a
-    barra invertida e a caixa do nome não enganam, e sem o cache o argumento vale."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     casa.instala(OUTRO, "Direto", ANGLE)
     casa.instala("21", "Misto", ANGLE)
@@ -827,8 +772,6 @@ def test_o_lancador_no_meio_pula_o_argumento_e_a_variavel_passa_aos_filhos(casa:
 def test_a_linha_do_argumento_avanca_quando_a_steam_passa_a_lancar_o_lancador(
     casa: Casa,
 ) -> None:
-    """ARRANQUE o avanço do registrado no `_passo_de_um_registrado` e o argumento fica preso no
-    lançador que a atualização da Steam pôs na frente do jogo."""
     casa.instala(SISTER, "SisterFall", ANGLE)
     _lanca(casa, {SISTER: [("SisterFall.exe", None, None)]})
     assert _acoes(casa.manter()) == [(SISTER, "posta")]
@@ -840,9 +783,6 @@ def test_a_linha_do_argumento_avanca_quando_a_steam_passa_a_lancar_o_lancador(
 
 
 def test_o_avanco_pelo_log_tambem_pesa_a_versao_e_o_lancador(casa: Casa, tmp_path: Path) -> None:
-    """ARRANQUE o `_faixas_do_projeto` ou o `argumento_chega` do `_talvez_avancar` e o avanço pelo
-    `godot.log` erra o degrau que o primeiro já acertou: no 4.6 a Intel da lista não pula o
-    argumento, e com o lançador no meio o argumento é pulado também no avanço."""
     dado = tmp_path / "regras.csv"
     dado.write_text(
         "id,motor,versao_minima,chaves,degrau,lugar,texto,placa,fonte,confianca\n"

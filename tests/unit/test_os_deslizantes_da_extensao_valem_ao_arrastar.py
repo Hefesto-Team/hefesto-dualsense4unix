@@ -1,10 +1,3 @@
-"""Os deslizantes da janela da extensão valem ao arrastar (28/10/2026).
-
-Os deslizantes do Pareado aplicavam ao soltar. O deslizante gravava só no ``change``, e a extensão
-lia o ``opcoes.json`` a cada segundo: o aparelho só mudava depois de soltar. Agora o arrastar é um
-gesto vivo que manda ``mods.opcao``; a porta leva ``extensao.opcao`` só à extensão dona, em no
-máximo 20 por segundo, e o soltar continua gravando.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -21,7 +14,7 @@ from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F4
     ctx,
     lar,
 )
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
     _entrar,
     _porta,
     curto,
@@ -36,13 +29,13 @@ from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # no
 )
 
 FORCA = {"id": "forca", "rotulo": "Força", "tipo": "deslizante",
-         "minimo": 0, "maximo": 100,  # (noqa-acento)
-         "passo": 1, "padrao": 50, "unidade": "%"}  # (noqa-acento)
+         "minimo": 0, "maximo": 100,
+         "passo": 1, "padrao": 50, "unidade": "%"}
 
 
 def _com_o_deslizante() -> dict[str, Any]:
     pecas = _pecas()
-    pecas["opcoes"].append(dict(FORCA))  # (noqa-acento)
+    pecas["opcoes"].append(dict(FORCA))
     return pecas
 
 
@@ -59,8 +52,7 @@ def test_o_deslizante_arrasta_vivo_e_solta_gravando() -> None:
 
 
 def test_arrastar_um_segundo_sai_em_no_maximo_vinte_so_a_dona(
-        curto: pathlib.Path) -> None:  # noqa: F811
-    """Prova da D-2810-OS-DESLIZANTES-DA-EXTENSAO-VALEM-AO-ARRASTAR."""
+        curto: pathlib.Path) -> None:
     async def corrida() -> list[dict[str, Any]]:
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
@@ -90,7 +82,7 @@ def test_arrastar_um_segundo_sai_em_no_maximo_vinte_so_a_dona(
     assert valores == sorted(valores) and valores[0] > 0, valores
 
 
-def test_o_ipc_so_leva_o_deslizante_declarado_e_na_faixa(lar: Any) -> None:  # noqa: F811
+def test_o_ipc_so_leva_o_deslizante_declarado_e_na_faixa(lar: Any) -> None:
     _instalada(lar, **_com_o_deslizante())
     arrastou: list[tuple[Any, ...]] = []
 
@@ -118,7 +110,7 @@ def test_o_ipc_so_leva_o_deslizante_declarado_e_na_faixa(lar: Any) -> None:  # n
     assert sem == {"enviado": False}
 
 
-def test_o_arrastar_fora_de_ordem_e_depois_do_soltar_cai(janela: Any, ctx: Any) -> None:  # noqa: F811
+def test_o_arrastar_fora_de_ordem_e_depois_do_soltar_cai(janela: Any, ctx: Any) -> None:
     a07, instalar, abrir = janela
     instalar(**_com_o_deslizante())
     ponte = _Ponte(VIVO)

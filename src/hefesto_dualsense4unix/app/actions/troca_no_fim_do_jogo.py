@@ -1,11 +1,3 @@
-"""A troca que o install adiou porque havia um jogo aberto, aplicada quando o jogo fecha.
-
-O install com o jogo em cena grava o que deixou de trocar em ``arquivo_da_troca``. Quem a
-aplica, fora do cgroup do daemon: o tique do sinal de jogo do daemon e a vigia que o install
-sobe (``--esperar``), que vale com o daemon de antes da cura, parado ou caído. O jogo tem de
-ficar fechado por ``ESPERA_SEM_JOGO_S`` e é perguntado de novo antes de cada troca; o que
-um jogo novo pegar volta à pendência (O-INSTALL-NAO-DERRUBA-O-CONTROLE-DO-JOGO-ABERTO-01).
-"""
 from __future__ import annotations
 
 import contextlib
@@ -37,7 +29,6 @@ PRAZO_DA_VIGIA_S = 12 * 3600.0
 
 
 def arquivo_da_troca() -> Path:
-    """A pendência que o install grava (o mesmo caminho do ``adiar_para_o_fim_do_jogo``)."""
     declarado = os.environ.get(TROCA_ENV, "").strip()
     return Path(declarado) if declarado else runtime_dir() / ARQUIVO
 
@@ -51,7 +42,6 @@ def _na_ordem(pedidos: Sequence[str]) -> list[str]:
 
 
 def colher_a_troca() -> list[str]:
-    """Toma a pendência para si (o rename é de um só) e a apaga; volta só o que a casa conhece."""
     arquivo = arquivo_da_troca()
     colhida = arquivo.with_name(f".{arquivo.name}.colhida.{os.getpid()}")
     try:
@@ -68,7 +58,6 @@ def colher_a_troca() -> list[str]:
 
 
 def devolver_a_troca(itens: Sequence[str]) -> None:
-    """Põe de volta na pendência o que não se trocou, sem repetir item."""
     arquivo = arquivo_da_troca()
     try:
         ja = arquivo.read_text(encoding="utf-8").split() if arquivo.is_file() else []
@@ -80,8 +69,6 @@ def devolver_a_troca(itens: Sequence[str]) -> None:
 
 @dataclass
 class EsperaSemJogo:
-    """O jogo fechado de vez: ``espera_s`` seguidos sem jogo, e não um intervalo entre dois."""
-
     espera_s: float = ESPERA_SEM_JOGO_S
     desde: float | None = None
 
@@ -98,7 +85,6 @@ class EsperaSemJogo:
 
 
 def _jogo_aberto() -> bool:
-    """A mesma pergunta do daemon (``uhid_gamepad.JOGO_ABERTO``); na dúvida, há jogo."""
     from hefesto_dualsense4unix.integrations import uhid_gamepad
 
     try:
@@ -109,7 +95,6 @@ def _jogo_aberto() -> bool:
 
 
 def disparar(itens: Sequence[str], *, abrir: Callable[..., Any] | None = None) -> None:
-    """Abre ``python -m …troca_no_fim_do_jogo <itens>`` numa unidade própria do systemd."""
     from hefesto_dualsense4unix.integrations import fora_do_servico
 
     abertura = (abrir or fora_do_servico.abrir)(
@@ -132,7 +117,6 @@ def _pedir_a_troca_ao_broker() -> bool:
 
 
 def _rodar(cmd: Sequence[str]) -> bool:
-    """O prazo é o do systemd (``TimeoutStartSec`` da unit), como no install."""
     try:
         feito = subprocess.run(
             list(cmd), stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
@@ -150,11 +134,6 @@ def aplicar(
     rodar: Callable[[Sequence[str]], bool] = _rodar,
     jogo_aberto: Callable[[], bool] = _jogo_aberto,
 ) -> list[str]:
-    """O broker primeiro (o daemon velho ainda segura os nós), depois o daemon, depois a tela.
-
-    Antes do broker e do daemon o jogo é perguntado de novo: o jogo que abriu depois da
-    colheita fica com o controle, e o resto da troca volta à pendência.
-    """
     pedidos = _na_ordem(itens)
     feitos: list[str] = []
     for posicao, item in enumerate(pedidos):
@@ -185,7 +164,6 @@ def _aplicar_e_contar(
 
 
 def _a_trava_da_vigia() -> int | None:
-    """Uma vigia só: a segunda que nasce acha a trava presa e sai."""
     arquivo = arquivo_da_troca()
     try:
         arquivo.parent.mkdir(parents=True, exist_ok=True)
@@ -209,11 +187,6 @@ def esperar(
     dormir: Callable[[float], None] = time.sleep,
     prazo_s: float = PRAZO_DA_VIGIA_S,
 ) -> int:
-    """A vigia que o install sobe: espera o jogo fechar de vez, troca e sai.
-
-    Sai sem pendência, quando outra vigia já está de pé, ou no prazo (a pendência fica para
-    o daemon e para o próximo install). O jogo que abre no meio devolve o resto, e a vigia segue.
-    """
     trava = _a_trava_da_vigia()
     if trava is None:
         return 0

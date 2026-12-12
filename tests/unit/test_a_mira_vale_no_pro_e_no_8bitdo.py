@@ -1,14 +1,3 @@
-"""A mira vale em toda família com nó de movimento, e quem não tem aparece como ausente.
-
-A tabela só leva o que se mediu: Pro e 8BitDo entram com os 3 s de gesto no aparelho.
-Até lá, o nó é achado, a leitura aparece, a mira não anda e o chip recusa com frase. As réguas da
-tabela usam uma linha de exemplo, só no teste.
-
-MORDIDAS: tirar o `orientar` do `angulo_do_movimento` deixa o Pro andar com o eixo da Sony; a
-família do 8BitDo sem o `id/version` vira Pro; o `mira.set` sem a pergunta grava no controle sem
-nó, e o chip acende; o `_locate` pela lista só da Sony perde o Pro na reconexão.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -30,7 +19,7 @@ from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.testing import FakeController
-from tests.unit.test_a_mira_vale_nos_quatro import _Mesa, P1, P2, P3, P4, QUATRO
+from tests.unit.apoio_a_mira_vale_nos_quatro import _Mesa, P1, P2, P3, P4, QUATRO
 
 _DIR = rot.DESTINO_ANALOGICO_DIREITO
 _LINHA_DE_EXEMPLO = ((2, 1.0), (0, -1.0), (1, 1.0))
@@ -86,7 +75,6 @@ def test_a_reconexao_acha_o_no_pelo_endereco_em_qualquer_grafia(
 def test_o_leitor_real_guarda_a_familia_do_no_que_abriu(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sem isto o Pro de verdade andaria com a tabela da Sony: só o dublê diria o contrário."""
     monkeypatch.setattr(er, "familia_do_no_de_movimento", lambda _no: "pro")
     leitor = er.MotionSensorReader(device_path=None, target_uniq=P2)
     assert leitor.familia() is None
@@ -249,7 +237,7 @@ def test_quem_nao_tem_no_nao_diz_que_o_giro_chega_ao_jogo(perfis: Path, tmp_path
     servidor = _servidor(tmp_path, {})
     rot.definir_ativo(servidor.store, rot.ArranjoDeMovimento(destino=_DIR))
     pad = SimpleNamespace(flavor="xbox", backend="uinput")
-    chave = "funcoes"  # (noqa-acento)
+    chave = "funcoes"
     assert servidor._o_que_o_jogo_ve_de(pad, P1, "usb")[chave]["giroscopio"] == PELO_HEFESTO
     assert servidor._o_que_o_jogo_ve_de(pad, P2, "usb")[chave]["giroscopio"] != PELO_HEFESTO
 
@@ -285,11 +273,6 @@ def _inventario(*uniqs: str) -> list[dict[str, Any]]:
 def test_o_inventario_dos_externos_leva_o_bloco_da_mira(
     perfis: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-1911-A-MIRA-DO-CONTROLE-DE-FORA-TEM-DOIS-BOTOES: o `controller.list` do externo diz se a
-    mira anda e por que não, pelo dono do `mira.set`.
-
-    MORDIDA: tirar o `_merge_mira` do `controller.list` deixa o externo sem o bloco.
-    """
     from hefesto_dualsense4unix.daemon import ipc_handlers
 
     monkeypatch.setitem(rot.ORIENTACAO_MEDIDA, "pro", _LINHA_DE_EXEMPLO)
@@ -318,11 +301,6 @@ def _botoes_da_mira(html: str) -> list[tuple[str, bool, bool]]:
 
 
 def test_o_cartao_do_externo_tem_os_dois_botoes_da_mira() -> None:
-    """D-1911-A-MIRA-DO-CONTROLE-DE-FORA-TEM-DOIS-BOTOES: um botão por analógico em todo
-    controle de fora com sensor; sem medida ele fica cinza e a linha diz por quê.
-
-    MORDIDA: tirar o `mira_do_externo` do `_html_dos_externos` apaga os botões e a linha.
-    """
     from hefesto_dualsense4unix.interface.pacotes import Contexto
     from hefesto_dualsense4unix.interface.pacotes import a01_jogar as jogar
 
@@ -345,7 +323,6 @@ def test_o_cartao_do_externo_tem_os_dois_botoes_da_mira() -> None:
 
 
 def test_o_cartao_sem_o_bloco_da_mira_nao_leva_botao() -> None:
-    """O daemon que não respondeu à mira não ganha botão inventado: nada se pinta sem leitura."""
     assert a02.mira_do_externo(_inventario(P4)[0]) == ("", "")
 
 
@@ -369,11 +346,6 @@ def _clicar(externo: dict[str, Any], lado: str, corpo: dict[str, Any]) -> _Ponte
 
 
 def test_o_clique_no_botao_do_externo_liga_o_lado_e_no_aceso_desliga() -> None:
-    """D-1911-A-MIRA-DO-CONTROLE-DE-FORA-TEM-DOIS-BOTOES: o botão apagado liga o lado dele, o
-    aceso desliga a mira.
-
-    MORDIDA: tirar o `_dele` do `analogico_lado` faz o aceso religar o lado em vez de desligar.
-    """
     ok = {"status": "ok"}
     apagado = _clicar(_externo(P4), _DIR, ok)
     assert apagado.chamadas == [{"lado": _DIR, "uniq": P4}]

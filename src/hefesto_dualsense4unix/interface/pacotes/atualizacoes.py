@@ -1,10 +1,3 @@
-"""Os gestos da pergunta da atualização e do andamento, válidos em toda aba.
-
-A caixa (:mod:`interface.atualizacoes`) nasce por cima da aba aberta: o andamento enquanto a fila
-roda ou até quem usa fechar o fim, a pergunta quando o prazo vence com peça nova, e as versões
-anteriores quando pedidas. O que se escolhe aqui é o ``atualizador.json`` do motor, e a fila roda
-fora da janela (:func:`atualizador.soltar`).
-"""
 from __future__ import annotations
 
 import os
@@ -36,8 +29,6 @@ TELA: dict[str, Any] = {"vista": "", "perguntou": False, "escondida": 0.0, "sujo
 def _com_a_escolha(conferencia: dict[str, Any], escolha: at.Escolha,
                    reinstalar: set[str] | frozenset[str] = frozenset(),
                    agora: float | None = None) -> dict[str, Any]:
-    """A conferência com a marca de cada peça, a idade em dias da versão de fora e, com a
-    «Atualização automática», quando a versão sai da quarentena (``sobe_em``, 0 se já saiu)."""
     momento = time.time() if agora is None else agora
     pecas = []
     for item in conferencia.get("pecas") or []:
@@ -56,7 +47,6 @@ def _com_a_escolha(conferencia: dict[str, Any], escolha: at.Escolha,
 
 
 def _reinstalar() -> set[str]:
-    """As peças em dia marcadas para reinstalar: valem até o «Atualizar», sem ir ao disco."""
     marcadas: set[str] = TELA.setdefault("reinstalar", set())
     return marcadas
 
@@ -72,7 +62,6 @@ def _jogo_aberto(ctx: Contexto | None) -> bool:
 
 
 def _a_steam_segura(andamento: dict[str, Any], ctx: Contexto | None) -> bool:
-    """A espera que fechar a Steam solta: a Steam que a fila não fechou, ou um jogo da Steam."""
     from hefesto_dualsense4unix.integrations.proton_pin import _PORQUE_A_STEAM_BARRA
 
     espera = andamento.get("espera") if andamento.get("fase") == at.ESPERA else None
@@ -85,7 +74,6 @@ def _a_steam_segura(andamento: dict[str, Any], ctx: Contexto | None) -> bool:
 
 
 def _nome_do_jogo(ctx: Contexto | None) -> str:
-    """O nome do jogo aberto: o da Steam pelo appid, e senão o do perfil de jogo que entrou."""
     from hefesto_dualsense4unix.integrations.steam_launch_options import nome_do_appid
     from hefesto_dualsense4unix.profiles.loader import perfil_em_disco
     from hefesto_dualsense4unix.profiles.schema import perfil_e_de_jogo
@@ -116,7 +104,6 @@ def _inicio(andamento: dict[str, Any]) -> float:
 
 
 def _andamento_a_mostrar(andamento: dict[str, Any], rodando: bool, agora: float) -> bool:
-    """Arquivo ausente, meio escrito ou de outra forma é «sem andamento», nunca erro."""
     pecas = andamento.get("pecas")
     if not isinstance(pecas, list) or not any(isinstance(p, dict) for p in pecas):
         return False
@@ -136,20 +123,17 @@ def _fim(andamento: dict[str, Any], inicio: float) -> float:
 
 
 def _prazo_da_pergunta(agora: float) -> float | None:
-    """Quando vence o prazo da pergunta (relógio de parede), se ainda vai vencer."""
     escolha = at.ler_a_escolha()
     vence = escolha.perguntada_em + escolha.dias * at.DIA_S
     return None if escolha.sozinho or vence <= agora else vence
 
 
 def _o_reinicio(andamento: dict[str, Any], rodando: bool) -> str:
-    """O porquê de o computador pedir o reinício no fim da fila; vazio com a fila viva."""
     return "" if rodando else curas_da_casa.pede_reinicio(
         trocou_em=at.trocou_o_que_pede_reinicio(andamento))
 
 
 def _a_pergunta_do_reinicio_aberta() -> bool:
-    """A pergunta do reinício está na tela agora, sobre um fim que ainda pede o reinício."""
     if TELA["vista"] != "reiniciar":
         return False
     andamento = at.ler_o_andamento()
@@ -159,7 +143,6 @@ def _a_pergunta_do_reinicio_aberta() -> bool:
 
 
 def conteudo(ctx: Contexto | None, *, agora: float | None = None) -> str:
-    """O HTML da caixa agora, ou vazio: a caixa fechada."""
     momento = time.time() if agora is None else agora
     andamento = at.ler_o_andamento()
     rodando = at.em_curso()
@@ -243,8 +226,6 @@ def _venceu() -> bool:
 
 
 def pintar(ponte: Any, pagina: str, ctx: Contexto | None, *, em_fundo: bool = True) -> None:
-    """Calcula só com a caixa suja (o arquivo do motor, o gesto, a aba nova, o jogo, o prazo da
-    pergunta e do fim) e, com a fila em curso, a cada 2 s: a fila que morre sem gravar é calada."""
     if not TELA.get("vigiado"):
         TELA["vigiado"] = True
         for pasta in _pastas_do_motor():
@@ -297,7 +278,6 @@ def _conferir_em_fundo() -> None:
 
 @gesto("*", "atualizacoes-abrir")
 def abrir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O botão «Atualizações» da aba Sistema: o mapa, com a conferência refeita se velha."""
     TELA["vista"] = "pergunta"
     TELA["escondida"] = 0.0
     _conferir_em_fundo()
@@ -306,21 +286,18 @@ def abrir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-anteriores")
 def anteriores(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Versões anteriores»: a lista do que volta."""
     TELA["vista"] = "voltar"
     _repintar()
 
 
 @gesto("*", "atualizacoes-lista")
 def lista(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«← Atualizações»: de volta ao mapa."""
     TELA["vista"] = "pergunta"
     _repintar()
 
 
 @gesto("*", "atualizacoes-fechar")
 def fechar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O fechar: esconde o andamento (a fila segue) ou fecha a pergunta; o fim visto não volta."""
     if TELA["vista"] in ("andamento", "registro", "reiniciar"):
         andamento = at.ler_o_andamento()
         TELA["escondida"] = _inicio(andamento)
@@ -332,7 +309,6 @@ def fechar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-agora-nao", grava="mudar_a_escolha")
 def agora_nao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Agora não»: a pergunta volta no próximo prazo."""
     at.mudar_a_escolha(perguntada_em=time.time())
     TELA["vista"] = ""
     _repintar()
@@ -340,7 +316,6 @@ def agora_nao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-atualizar", grava="instala as peças marcadas e reinicia o serviço")
 def atualizar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Atualizar N»: solta a fila das marcadas; com jogo aberto, a fila espera o jogo fechar."""
     ids = tela.ids_para_atualizar(conferencia_vista())
     if not ids:
         raise ValueError("atualizar: nenhuma peça marcada")
@@ -355,14 +330,12 @@ def atualizar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizar-sozinho", grava="mudar_a_escolha")
 def sozinho(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Atualização automática»: liga ou desliga, e a escolha fica guardada."""
     at.mudar_a_escolha(sozinho=not at.ler_a_escolha().sozinho)
     _repintar()
 
 
 @gesto("*", "prazo-da-atualizacao", grava="mudar_a_escolha")
 def prazo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O menos e o mais do prazo: um dia por clique, entre 1 e 90."""
     try:
         passo = int(str(o.get("v") or "0"))
     except ValueError:
@@ -377,8 +350,6 @@ def _so_na_troca(o: dict[str, Any]) -> bool:
 
 @gesto("*", "peca-da-atualizacao", grava="mudar_a_escolha")
 def peca(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A marca de uma peça: a com versão nova entra ou sai, e a escolha fica guardada; a em dia
-    entra ou sai da reinstalação, que vale até o «Atualizar»."""
     if not _so_na_troca(o):
         return
     ident = str(o.get("v") or "")
@@ -398,7 +369,6 @@ def peca(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "pecas-do-grupo", grava="mudar_a_escolha")
 def grupo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A marca do grupo: todas as peças de fora com versão nova entram, ou todas saem."""
     if not _so_na_troca(o):
         return
     marcar = str(o.get("v") or "1") == "1"
@@ -410,7 +380,6 @@ def grupo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "voltar-a-anterior", grava="volta a peça à versão anterior")
 def voltar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Voltar a X»: a peça volta e a versão que saiu fica segurada."""
     motivo = at.voltar(str(o.get("v") or ""))
     _repintar()
     if motivo:
@@ -440,14 +409,12 @@ def abrir_a_pagina(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-parar")
 def parar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Parar»: a fila sai entre duas etapas."""
     at.pedir_para_parar()
     _repintar()
 
 
 @gesto("*", "atualizacoes-tentar", grava="instala de novo as peças que falharam")
 def tentar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Tentar de novo»: a fila viva roda de novo as que falharam; sem fila, abre outra."""
     ids = [str(x.get("id")) for x in at.ler_o_andamento().get("pecas") or []
            if isinstance(x, dict) and x.get("selo") == at.FALHOU]
     if not ids:
@@ -473,7 +440,6 @@ def _o_registro() -> str:
 
 @gesto("*", "atualizacoes-registro")
 def registro(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Registro»: o registro desta atualização dentro da caixa."""
     TELA["vista"] = "registro"
     _repintar()
 
@@ -507,7 +473,6 @@ def registro_salvar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-continuar", grava="continua a atualização parada")
 def continuar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Continuar»: a fila parada abre de novo com as peças que não terminaram."""
     ids = [str(x.get("id")) for x in at.ler_o_andamento().get("pecas") or []
            if isinstance(x, dict) and x.get("selo") not in (at.PRONTA, at.ATUALIZADA)]
     if not ids:
@@ -526,14 +491,12 @@ def fechar_a_steam(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-reiniciar-o-computador")
 def perguntar_o_reinicio(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Reiniciar o computador»: só abre a pergunta; quem reinicia é o «Reiniciar» da pergunta."""
     TELA["vista"] = "reiniciar"
     _repintar()
 
 
 @gesto("*", "atualizacoes-nao-reiniciar")
 def nao_reiniciar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Agora não» da pergunta do reinício: a caixa volta ao fim como estava."""
     if TELA["vista"] == "reiniciar":
         TELA["vista"] = "andamento"
     _repintar()
@@ -541,7 +504,6 @@ def nao_reiniciar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-confirmar-o-reinicio", grava="reinicia o computador")
 def reiniciar_o_computador(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Reiniciar» da pergunta: reinicia só com a pergunta aberta, e a desarma antes."""
     from hefesto_dualsense4unix.app.actions.daemon_actions import prazo_do_systemctl
 
     if not _a_pergunta_do_reinicio_aberta():

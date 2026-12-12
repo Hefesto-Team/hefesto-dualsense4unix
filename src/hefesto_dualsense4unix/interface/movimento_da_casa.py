@@ -1,10 +1,3 @@
-"""O giratório da espera e as transições curtas da casa, por direção (`folha_do_movimento`).
-
-Só `transform`, `translate`, `scale` e `opacity` animam, com `prefers-reduced-motion:
-no-preference` e a `CLASSE_DO_MOVIMENTO` no `<html>`. Escolha de 01/12/2026: `DA_CASA`.
-Desde 02/12/2026 a seção que abre e fecha (`.quadro > input.abre`) desliza com o tempo da janela.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
@@ -20,7 +13,7 @@ TAMANHO_DO_GIRO_PX = 52
 
 DESCIDA_DO_CENTRO_PX = 30
 
-JANELAS_SEMPRE_ABERTAS = ("modificacao",)  # (noqa-acento)
+JANELAS_SEMPRE_ABERTAS = ("modificacao",)
 
 DE_ONDE_A_SECAO_DESLIZA = "opacity:0;transform:translateY(-8px)"
 
@@ -67,8 +60,6 @@ GIRO_DO_ANALOGICO = (
 
 @dataclass(frozen=True)
 class Movimento:
-    """Uma direção: o giratório e a forma de cada transição."""
-
     chave: str
     nome: str
     giro: str
@@ -130,7 +121,6 @@ DA_CASA = replace(ANEL, chave="casa", nome="O analógico girando, com o moviment
                   giro_passos=ANALOGICO.giro_passos,
                   chegada_ms=150, degrau_ms=25, sublinha_ms=150, acende_ms=150)
 
-JANELA_DA_CHEGADA_MS = 250
 
 DIRECOES: dict[str, Movimento] = {m.chave: m for m in (ANEL, SIMBOLOS, ANALOGICO, DA_CASA)}
 
@@ -142,12 +132,10 @@ PECAS_VIVAS_DA_FITA = (".fita", ".conectado", ".perfil-ativo")
 
 
 def svg_em_url(svg: str) -> str:
-    """O SVG como `url("data:…")` de CSS (a CSP aceita imagem só de `data:`)."""
     return 'url("data:image/svg+xml,' + quote(svg, safe=" =:/'.,-") + '")'
 
 
 def folha_do_giro(seletor: str, chave: str = DIRECAO_DA_CASA) -> str:
-    """O giratório da direção `chave` em `seletor`: parado com «reduzir movimento», girando sem."""
     m = DIRECOES[chave]
     return (f"{seletor}{{background:{svg_em_url(m.giro)} center/contain no-repeat}}"
             "@media (prefers-reduced-motion:no-preference){"
@@ -156,7 +144,6 @@ def folha_do_giro(seletor: str, chave: str = DIRECAO_DA_CASA) -> str:
 
 def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[str, ...] = (),
                        classe_da_espera: str = "hef-esperando") -> str:
-    """O CSS da direção `chave`, com o giratório sob `classes_que_giram`."""
     m = DIRECOES[chave]
     h = f"html.{CLASSE_DO_MOVIMENTO}"
     chegou = f"{h}:not(.{classe_da_espera})"
@@ -229,7 +216,6 @@ __all__ = [
     "DIRECAO_DA_CASA",
     "DIRECOES",
     "JANELAS_SEMPRE_ABERTAS",
-    "JANELA_DA_CHEGADA_MS",
     "SIMBOLOS",
     "Movimento",
     "folha_do_giro",

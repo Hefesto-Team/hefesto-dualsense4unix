@@ -1,4 +1,3 @@
-"""Funções de conexão, reconexão e shutdown do daemon."""
 from __future__ import annotations
 
 import asyncio
@@ -74,12 +73,6 @@ _QUEM_PEDE_A_VOLTA = frozenset({"abertura", "troca"})
 
 
 class SinoDaVolta:
-    """O evento que acorda a volta da reconexão, tocado de qualquer fio.
-
-    O ``inotify`` do dono do evento, o netlink do ouvido do USB, a abertura que terminou e a troca
-    que andou tocam o mesmo sino, nos dois ramos da volta. Os passos de relógio ficam de reserva.
-    """
-
     def __init__(self, laco: asyncio.AbstractEventLoop) -> None:
         self._laco = laco
         self._evento = asyncio.Event()
@@ -96,7 +89,6 @@ class SinoDaVolta:
         self._evento.clear()
 
     async def esperar(self, parar: asyncio.Event | None, prazo: float) -> bool:
-        """Espera até ``prazo``. True = o sino tocou."""
         esperas = {asyncio.ensure_future(self._evento.wait())}
         if parar is not None:
             esperas.add(asyncio.ensure_future(parar.wait()))
@@ -109,14 +101,12 @@ class SinoDaVolta:
 
 
 def acordar_a_volta(daemon: Any, pelo: str = "") -> None:
-    """Toca o sino da volta deste daemon, de qualquer fio. Sem volta no ar, nada acontece."""
     sino = getattr(daemon, "_sino_da_volta", None)
     if isinstance(sino, SinoDaVolta):
         sino.tocar(pelo)
 
 
 def _armar_o_sino(daemon: DaemonProtocol) -> Callable[[], None]:
-    """Pendura o sino no daemon e no ``inotify``. Devolve quem desfaz."""
     laco = asyncio.get_running_loop()
     sino = SinoDaVolta(laco)
     desfazer: list[Callable[[], object]] = []
@@ -147,7 +137,6 @@ def _armar_o_sino(daemon: DaemonProtocol) -> Callable[[], None]:
 async def reapply_speaker_after_connect(
     daemon: DaemonProtocol, *, uniq: str | None = None
 ) -> None:
-    """Reaplica o volume do perfil ATIVO no (re)connect (SOM-02/E4, armadilha 4)."""
     from functools import partial
 
     from hefesto_dualsense4unix.profiles.manager import ProfileManager, pontes_do_som_do_daemon
@@ -170,7 +159,6 @@ async def reapply_speaker_after_connect(
 async def reapply_mic_after_connect(
     daemon: DaemonProtocol, *, uniq: str | None = None
 ) -> None:
-    """Devolve o MUDO do microfone daquela peça no (re)connect."""
     from functools import partial
 
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
@@ -194,7 +182,6 @@ async def reapply_mic_after_connect(
 def nascer_o_microfone_ao_conectar(
     daemon: DaemonProtocol, *, uniq: str | None = None
 ) -> asyncio.Task[bool] | None:
-    """O microfone daquela peça NASCE NO AR no (re)connect (NASCE-LIGADO-MIC-01)."""
     from hefesto_dualsense4unix.daemon.subsystems.hotkey import (
         agendar_o_nascimento_do_microfone,
     )
@@ -203,7 +190,6 @@ def nascer_o_microfone_ao_conectar(
 
 
 def alvos_conectados_de(daemon: DaemonProtocol) -> dict[str, str | None] | None:
-    """`{key: uniq}` dos controles conectados AGORA, ou None se ninguém sabe."""
     metodo = getattr(getattr(daemon, "controller", None), "alvos_conectados", None)
     if not callable(metodo):
         return None
@@ -218,7 +204,6 @@ def alvos_conectados_de(daemon: DaemonProtocol) -> dict[str, str | None] | None:
 
 
 async def reaplicar_som_em_todos_os_alvos(daemon: DaemonProtocol) -> None:
-    """Reaplica o volume/rota do perfil ativo em CADA controle da mesa."""
     alvos = alvos_conectados_de(daemon)
     uniqs: list[str | None] = (
         [None] if not alvos else list(dict.fromkeys(alvos.values()))
@@ -239,12 +224,6 @@ async def anunciar_bordas_por_alvo(
     *,
     troca_de_transporte: bool = False,
 ) -> None:
-    """As bordas que o agregado esconde: quem saiu da mesa e quem voltou à mesa.
-
-    O controle que entra com outro já de pé ganha o `controller.connected` dele, com o `uniq`:
-    o agregado só vê o primeiro, e o segundo ao quarto ficavam sem o evento. A troca de
-    transporte não é conexão nova (o mesmo `uniq` em outra chave, ou `troca_de_transporte`).
-    """
     trocando = trocas_de_transporte_pendentes(daemon)
     if not troca_de_transporte:
         _publicar_quem_entrou(daemon, antes, agora)
@@ -274,11 +253,6 @@ async def anunciar_bordas_por_alvo(
 def _quem_entrou(
     daemon: DaemonProtocol, antes: dict[str, str | None], agora: dict[str, str | None]
 ) -> list[tuple[str, str]]:
-    """Os `(key, uniq)` que entraram na mesa: chave nova com um `uniq` que não estava na mesa.
-
-    O que volta de uma troca de transporte (`em_troca_de_transporte`) não é conexão nova: a
-    queda dele também não foi anunciada. É a pergunta do evento e a da Chegada.
-    """
     ja_estavam = {u for u in antes.values() if u}
     em_troca = getattr(getattr(daemon, "controller", None), "em_troca_de_transporte", None)
     entraram: list[tuple[str, str]] = []
@@ -298,7 +272,6 @@ def _quem_entrou(
 def _publicar_quem_entrou(
     daemon: DaemonProtocol, antes: dict[str, str | None], agora: dict[str, str | None]
 ) -> None:
-    """Um `controller.connected` por controle que entrou na mesa (`_quem_entrou`)."""
     transportes = transportes_dos_alvos_de(daemon) or {}
     for key, uniq in _quem_entrou(daemon, antes, agora):
         transport = transportes.get(key, "unknown")
@@ -307,7 +280,6 @@ def _publicar_quem_entrou(
 
 
 def trocas_de_transporte_pendentes(daemon: DaemonProtocol) -> frozenset[str]:
-    """Os MACs fora da mesa por estarem trocando de transporte (O-CABO-ASSUME-DO-RADIO-01)."""
     pergunta = getattr(getattr(daemon, "controller", None), "trocas_de_transporte_pendentes", None)
     if not callable(pergunta):
         return frozenset()
@@ -319,7 +291,6 @@ def trocas_de_transporte_pendentes(daemon: DaemonProtocol) -> frozenset[str]:
 
 
 def transportes_dos_alvos_de(daemon: DaemonProtocol) -> dict[str, str] | None:
-    """`{key: transporte}` dos controles na mesa, ou None se o backend não sabe."""
     metodo = getattr(getattr(daemon, "controller", None), "transportes_dos_alvos", None)
     if not callable(metodo):
         return None
@@ -338,7 +309,6 @@ async def reaplicar_som_de_quem_trocou_de_transporte(
     transportes_antes: dict[str, str],
     transportes_agora: dict[str, str],
 ) -> int:
-    """O controle que trocou de transporte ENTRE dois tiques ganha o som de volta."""
     trocaram = {
         key: uniq
         for key, uniq in alvos_agora.items()
@@ -360,7 +330,6 @@ async def reaplicar_som_de_quem_trocou_de_transporte(
 
 
 def vigia_do_cabo_de(daemon: DaemonProtocol) -> Any:
-    """A `VigiaDoCabo` DESTE daemon, criada na primeira consulta (O-CABO-ASSUME-DO-RADIO-01)."""
     from hefesto_dualsense4unix.integrations.o_cabo_em_espera import VigiaDoCabo
 
     vigia = getattr(daemon, "_vigia_do_cabo_em_espera", None)
@@ -373,11 +342,6 @@ def vigia_do_cabo_de(daemon: DaemonProtocol) -> Any:
 
 
 def _um_cabo_ficou_sem_driver(daemon: DaemonProtocol) -> bool:
-    """Um HID de DualSense perdeu o driver agora? Só depois de o sino tocar por um nó.
-
-    A recusa do kernel (`-17`) não muda a pasta do barramento: tira o `driver` do HID que já
-    estava ali, e o que avisa é o `hidraw` dele sumindo.
-    """
     ctrl = getattr(daemon, "controller", None)
     if not callable(getattr(ctrl, "iniciar_troca_de_transporte", None)):
         return False
@@ -388,7 +352,6 @@ def _um_cabo_ficou_sem_driver(daemon: DaemonProtocol) -> bool:
 
 
 def _o_barramento_hid_mudou(daemon: DaemonProtocol) -> bool:
-    """O barramento HID mudou, ou um cabo que espera ficou maduro? (O-CABO-ASSUME-DO-RADIO-01)"""
     ctrl = getattr(daemon, "controller", None)
     if not callable(getattr(ctrl, "iniciar_troca_de_transporte", None)):
         return False
@@ -410,11 +373,6 @@ def _o_barramento_hid_mudou(daemon: DaemonProtocol) -> bool:
 def _quem_passa_para_o_cabo(
     daemon: DaemonProtocol, agora: float
 ) -> list[tuple[Any, str, str]]:
-    """Os `(cabo, par, fonte)` que passam agora, já com a troca marcada no backend.
-
-    Quem ainda não passa fica adiado com o motivo: a decisão se refaz quando a mesa do rádio muda
-    e no prazo do adiamento, e o HID nunca fica sem dono até o próximo plug.
-    """
     ctrl = getattr(daemon, "controller", None)
     iniciar = getattr(ctrl, "iniciar_troca_de_transporte", None)
     descrever = getattr(ctrl, "describe_controllers", None)
@@ -478,10 +436,6 @@ async def _derrubar_os_radios(
     pedidos: Sequence[tuple[Any, str, str]],
     agora: float,
 ) -> int:
-    """Derruba o rádio de cada par, cada um no seu fio.
-
-    A leitura do BlueZ corre junta; os `Disconnect` passam um por vez pela trava comum do rádio.
-    """
     from hefesto_dualsense4unix.integrations import o_cabo_em_espera as oce
 
     async def _derrubar(par: str) -> tuple[bool, str]:
@@ -522,13 +476,6 @@ async def _derrubar_os_radios(
 
 
 def _passar_os_cabos_sem_segurar_a_volta(daemon: DaemonProtocol) -> None:
-    """O controle do rádio que ganhou cabo passa para o cabo.
-
-    A decisão sai aqui; o `Disconnect` do BlueZ corre em fundo e acorda a volta ao terminar.
-
-    Medido em 06/11: o `Disconnect` levou 2,4 s, e o kernel registrou o cabo no meio deles. A volta
-    parada ali era o tempo do jogo sem controle.
-    """
     agora = time.monotonic()
     pedidos = _quem_passa_para_o_cabo(daemon, agora)
     if not pedidos:
@@ -556,7 +503,6 @@ async def _soltar_a_troca_em_fundo(daemon: DaemonProtocol) -> None:
 
 
 def _dizer_se_a_volta_demorou(comeco: float, depois_do_connect: float) -> None:
-    """Enquanto a volta trabalha, ninguém dispara os gatilhos: a demora fica no diário."""
     agora = time.monotonic()
     if agora - comeco >= VOLTA_DEMORADA_SEC:
         logger.info(
@@ -567,7 +513,6 @@ def _dizer_se_a_volta_demorou(comeco: float, depois_do_connect: float) -> None:
 
 
 def _falta_abrir_alguem(daemon: DaemonProtocol) -> bool:
-    """Há controle no disco que a volta ainda não conseguiu abrir?"""
     pergunta = getattr(getattr(daemon, "controller", None), "falta_abrir_alguem", None)
     if not callable(pergunta):
         return False
@@ -584,7 +529,6 @@ def _avisar_quem_conectou(
     transportes_antes: Mapping[str, str],
     transportes_agora: Mapping[str, str] | None,
 ) -> bool:
-    """Carimba quem entrou ou trocou de transporte. True = a mesa mudou."""
     agora = alvos_agora or {}
     transportes = transportes_agora or {}
     mudou = set(alvos_antes) != set(agora)
@@ -598,10 +542,6 @@ def _avisar_quem_conectou(
 
 
 def avisar_que_a_mesa_mudou(daemon: DaemonProtocol) -> None:
-    """Quem esperava a mesa pelo relógio olha agora: o movimento, o som, a háptica e o microfone.
-
-    Vale para todo controle que entrou, saiu ou trocou de transporte, em qualquer posição.
-    """
     from hefesto_dualsense4unix.core.physical_report_reader import acordar_quem_recua
 
     acordar_quem_recua()
@@ -618,29 +558,6 @@ def avisar_que_a_mesa_mudou(daemon: DaemonProtocol) -> None:
 
 
 def _o_nome_que_o_boot_restaura(store: Any, *, appid_em_cena: int | None = None) -> str | None:
-    """O nome da escolha do usuário para o boot, com a memória do botão quando há.
-
-    `D-2909-O-HEFESTO-ABRE-NA-ESCOLHA-DO-USUARIO`, item 4: o boot e a reconexão
-    restauram a escolha do usuário, com regra de janela ou sem. A regra é a do dono
-    (`utils.session.o_nome_que_o_boot_restaura`, a que a tela pergunta com o serviço
-    calado); a memória do Modo Freestyle (`o_freestyle_manda`) vale
-    quando há `store`, e o disco quando o boot pergunta antes de haver memória.
-    O Freestyle desligado nunca volta (item 6). Levanta só o que o dono levanta.
-
-    O JOGO EM CENA VEM ANTES DA ESCOLHA — A-TRAVA-DO-JOGO-ABERTO-TEM-UM-DONO-01
-    (01/10/2026, `D-3009-O-REINICIO-COM-O-JOGO-ABERTO-NASCE-NO-PERFIL-DO-JOGO`,
-    decisão de produto). Com um jogo aberto na hora do boot (o «Reiniciar», o
-    install, uma queda do serviço), o perfil cuja regra `steam_app_<appid>`
-    casa com ele é o que vale, e o primeiro pad nasce no modo dele: o
-    autoswitch o poria nove segundos depois, com a trava já protegendo o modo
-    de fora do jogo. Com o Freestyle ligado, vale o Freestyle, como sempre.
-    `appid_em_cena` é o do sinal de jogo (`Daemon.appid_em_cena`); sem ele, o do
-    último jogo (`utils.session.o_ultimo_jogo`), e só sem ele a escolha do usuário.
-
-    NOTA DATADA — 01/10/2026: a RESTORE-ESCOPO-01 (22/07), que pulava todo perfil
-    com regra de janela, foi revogada para a escolha do usuário; a medida está em
-    `docs/research/o-porque-dos-modulos.md` («o boot e o último jogo»).
-    """
     from hefesto_dualsense4unix.profiles.manager import o_freestyle_manda
     from hefesto_dualsense4unix.utils.session import (
         load_freestyle_ligado,
@@ -654,24 +571,6 @@ def _o_nome_que_o_boot_restaura(store: Any, *, appid_em_cena: int | None = None)
 def perfil_que_o_boot_restaura(
     store: Any = None, *, appid_em_cena: int | None = None,
 ) -> Any | None:
-    """O perfil que o `restore_last_profile` vai ativar, lido sem ativar nada.
-
-    O-MODO-XBOX-NAO-E-QUEDA-02 (28/09/2026), item 3 da cura consolidada. O
-    boot sobe o pad do P1 ANTES do `controller.connect()` e do restore
-    (VPAD-03/BT-01), e o restore não aplica o modo
-    (BUG-BOOT-RESTORE-FLIPS-EMULATION-01). Medido nos três boots de 27/09 às
-    21h: com foco X o autoswitch ativava o Freestyle e recriava o pad em Xbox;
-    sem foco o modo ficava DualSense e a tela dizia «Freestyle». Quem pergunta
-    aqui é o boot, para o primeiro pad nascer no modo do perfil que vai valer.
-
-    A mesma pergunta do restore (:func:`_o_nome_que_o_boot_restaura`): com o
-    Modo Freestyle ligado, o Freestyle, e o primeiro pad nasce no modo DELE;
-    desligado, a escolha do usuário, com regra de janela ou sem — escolher o Future
-    Knight à mão deixa o controle no Xbox fora do jogo, que é o que o «Ativar»
-    já faz. Com um jogo aberto na hora do boot (`appid_em_cena`, desde a
-    A-TRAVA-DO-JOGO-ABERTO-TEM-UM-DONO-01), o perfil do jogo vem antes da
-    escolha. Nunca levanta: sem perfil legível, ``None`` e o boot de sempre.
-    """
     try:
         from hefesto_dualsense4unix.profiles.loader import load_profile
 
@@ -682,12 +581,6 @@ def perfil_que_o_boot_restaura(
 
 
 async def devolver_os_gatilhos_do_computador(daemon: DaemonProtocol) -> None:
-    """Sem escolha no boot, os gatilhos guardados no computador voltam aos controles.
-
-    O serviço que nasce, ou o controle que volta, não traz o efeito de memória: quem o leva ao
-    aparelho é a vista sem perfil (D-1810-A-LUZ-E-O-GATILHO-LEEM-O-COMPUTADOR-SEM-PERFIL-ATIVO).
-    No Nativo, ou com um perfil já valendo, não toca nada. Nunca levanta.
-    """
     from functools import partial
 
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
@@ -707,7 +600,6 @@ async def devolver_os_gatilhos_do_computador(daemon: DaemonProtocol) -> None:
 
 
 async def restore_last_profile(daemon: DaemonProtocol) -> None:
-    """Reativa a escolha no boot e na reconexão; toda saída repõe o Point and click."""
     try:
         from functools import partial
 
@@ -782,7 +674,6 @@ async def restore_last_profile(daemon: DaemonProtocol) -> None:
 
 
 def _broker_restore_for_recovery(daemon: DaemonProtocol) -> list[str]:
-    """Restaura hidraws escondidos pelo broker cujo nó AINDA EXISTE no disco."""
     from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
         broker_client_for,
     )
@@ -800,7 +691,6 @@ def _broker_restore_for_recovery(daemon: DaemonProtocol) -> list[str]:
 
 
 async def _restore_hidden_before_reopen(daemon: DaemonProtocol) -> None:
-    """Agenda o `_broker_restore_for_recovery` no executor DEDICADO do broker."""
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
             broker_executor_for,
@@ -816,35 +706,6 @@ async def _restore_hidden_before_reopen(daemon: DaemonProtocol) -> None:
 async def reconnect_loop(
     daemon: DaemonProtocol, *, input_watch: InputDirWatch | None = None
 ) -> None:
-    """Probe não-bloqueante de conexão com o DualSense (BUG-DAEMON-NO-DEVICE-FATAL-01).
-
-    O que ele garante:
-      - Nunca bloqueia o boot — `Daemon.run()` cria esta task em background.
-      - Respeita `daemon._stop_event` durante todos os waits.
-      - Loga transições offline→online e online→offline em INFO; tentativas
-        falhadas em DEBUG (evita inundar journal a cada 5s).
-      - Restaura último perfil exatamente uma vez na primeira conexão bem-sucedida.
-
-    Este loop é o ÚNICO dono da reconexão: o poll loop não desconecta nem
-    reconecta (uma leitura que levanta é defeito de código e espera o próximo
-    tique); a queda de verdade entra pelo probe daqui.
-
-    FEAT-BACKEND-HOTPLUG-FAST-01: quando ONLINE, o sleep de 30s é fatiado em
-    `RECONNECT_HOTPLUG_POLL_INTERVAL_SEC` consultando um `InputDirWatch`
-    (mudança em /dev/input = hotplug/unplug de controle). Mudou → reconcilia já
-    (`controller.connect()` no executor); sem mudança, o custo por fatia é um
-    listdir (~µs) e o check de 30s permanece como fallback. Reentrância segura:
-    `connect()` é idempotente e tem a guarda `_opening` sob `_io_lock` no
-    backend — dois `connect()` concorrentes não duplicam a abertura.
-    `input_watch` é injetável para testes; None cria o watch real.
-
-    GATILHO-DA-COR-01: este laço é também o RELÓGIO ÚNICO do mecanismo de
-    reafirmação no fim de sequência (`core/gatilho_fim_de_sequencia.py`),
-    porque é aqui que o produto já enxerga conexão nova. A cada volta ele ARMA
-    o gatilho da lightbar com o que o `connect()` contou, e a espera online
-    avalia o DISPARO de TODOS os gatilhos registrados entre as fatias — o do
-    co-op inclusive, quando ele existir.
-    """
     from hefesto_dualsense4unix.daemon.connection import (
         restore_last_profile as _restore_last_profile,
     )
@@ -1000,7 +861,6 @@ async def reconnect_loop(
 
 
 def registro_de_gatilhos_de(daemon: DaemonProtocol) -> RegistroDeGatilhos:
-    """O `RegistroDeGatilhos` DESTE daemon, criado na primeira consulta."""
     registro = getattr(daemon, "_registro_de_gatilhos", None)
     if isinstance(registro, RegistroDeGatilhos):
         return registro
@@ -1017,13 +877,11 @@ def registrar_gatilho(
     *,
     atraso_s: float | None = None,
 ) -> None:
-    """Registra (ou re-registra) a ``tarefa`` nomeada a reafirmar no silêncio."""
     with contextlib.suppress(Exception):
         registro_de_gatilhos_de(daemon).registrar(nome, tarefa, atraso_s=atraso_s)
 
 
 def armar_gatilho(daemon: DaemonProtocol, nome: str, *, evento: str, quantos: int = 1) -> bool:
-    """Arma o gatilho ``nome`` por um evento conhecido. RE-ADIA se já armado."""
     registro = registro_de_gatilhos_de(daemon)
     if not registro.armar(nome, time.monotonic(), quantos=quantos):
         logger.debug("gatilho_armar_sem_registro", nome=nome, evento=evento)
@@ -1041,8 +899,6 @@ def armar_gatilho(daemon: DaemonProtocol, nome: str, *, evento: str, quantos: in
 
 
 def registrar_gatilho_da_lightbar(daemon: DaemonProtocol) -> None:
-    """Fia o caso da LIGHTBAR no mecanismo genérico (GATILHO-DA-COR-01)."""
-
     def _reafirmar() -> object:
         fora: dict[str, object] = {}
         escrever = getattr(daemon.controller, "reescrever_lightbar_por_hidraw", None)
@@ -1063,7 +919,6 @@ def registrar_gatilho_da_lightbar(daemon: DaemonProtocol) -> None:
 
 
 def registrar_a_chegada(daemon: DaemonProtocol) -> None:
-    """Fia a Chegada no mecanismo genérico: a Chegada toca quando a rajada da Steam passa."""
     from hefesto_dualsense4unix.daemon.subsystems.chegada import (
         ESPERA_S,
         NOME_DO_GATILHO,
@@ -1080,10 +935,6 @@ def anunciar_a_chegada(
     antes: dict[str, str | None],
     agora: dict[str, str | None],
 ) -> int:
-    """Os controles que entraram na mesa ganham a Chegada, depois da rajada. Devolve quantos.
-
-    A troca de transporte não é Chegada (A-TROCA-DE-CABO-PARA-RADIO-NAO-E-CHEGADA-01).
-    """
     from hefesto_dualsense4unix.daemon.subsystems.chegada import NOME_DO_GATILHO, chegada_de
 
     novos = [uniq for _key, uniq in _quem_entrou(daemon, antes, agora)]
@@ -1099,7 +950,6 @@ def anunciar_a_chegada(
 
 
 async def responder_a_chegada(daemon: DaemonProtocol) -> None:
-    """O Toque de quem chegou sai assim que a háptica tem por onde, sem esperar o sossego."""
     from hefesto_dualsense4unix.daemon.subsystems.chegada import Chegada
 
     chegada = getattr(daemon, "_chegada", None)
@@ -1112,7 +962,6 @@ async def responder_a_chegada(daemon: DaemonProtocol) -> None:
 
 
 def _preparar_a_lightbar(daemon: DaemonProtocol) -> None:
-    """O PREPARO do gatilho da lightbar: solta as lâmpadas e republica o co-op."""
     with contextlib.suppress(Exception):
         soltar = getattr(
             getattr(daemon, "identity_registry", None), "liberar_as_lampadas", None
@@ -1133,13 +982,11 @@ _PREPAROS: dict[str, Callable[[DaemonProtocol], None]] = {
 
 
 def armar_gatilho_da_cor_por_evento(daemon: DaemonProtocol, evento: str) -> None:
-    """Arma o gatilho da lightbar por um evento que NÃO é conexão nova."""
     registrar_gatilho_da_lightbar(daemon)
     armar_gatilho(daemon, NOME_DO_GATILHO_DA_LIGHTBAR, evento=evento)
 
 
 def armar_gatilho_da_cor(daemon: DaemonProtocol) -> int:
-    """Arma o gatilho da lightbar com as conexões novas que o backend contou."""
     consumir = getattr(daemon.controller, "consumir_conexoes_bt_novas", None)
     if not callable(consumir):
         return 0
@@ -1160,7 +1007,6 @@ _ATRIBUTO_DA_NUMERACAO = "_ultima_numeracao_da_mesa"
 
 
 def armar_gatilho_da_cor_por_numeracao(daemon: DaemonProtocol) -> bool:
-    """Arma o gatilho quando o NÚMERO de alguém muda. Devolve se armou."""
     registro = getattr(daemon, "identity_registry", None)
     ler = getattr(registro, "numeros_da_mesa", None)
     if not callable(ler):
@@ -1187,9 +1033,6 @@ def armar_gatilho_da_cor_por_numeracao(daemon: DaemonProtocol) -> bool:
 
 
 def vigia_dos_nos() -> Any:
-    """Um ``VigiaDosNos`` novo por freguês (o ``mexeram`` esvazia o descritor). Sem o dono do evento
-    armado ou sem ``inotify`` para este (teto de instâncias), None: o freguês fica no relógio
-    (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01)."""
     if _ode.dono_armado() is None:
         return None
     from hefesto_dualsense4unix.integrations.quem_segura_o_pad import VigiaDosNos
@@ -1199,7 +1042,6 @@ def vigia_dos_nos() -> Any:
 
 
 def _publicar_as_varreduras(daemon: DaemonProtocol) -> None:
-    """As contas de `escritor_cru.CONTAGEM` e de `uhid_gamepad.CONTAGEM` no store."""
     from hefesto_dualsense4unix.integrations import uhid_gamepad
 
     store = getattr(daemon, "store", None)
@@ -1213,7 +1055,6 @@ def _publicar_as_varreduras(daemon: DaemonProtocol) -> None:
 
 
 def sentinela_de_escritor_cru_de(daemon: DaemonProtocol) -> SentinelaDeEscritorCru:
-    """O `SentinelaDeEscritorCru` DESTE daemon, criado na primeira consulta."""
     sentinela = getattr(daemon, "_sentinela_de_escritor_cru", None)
     if isinstance(sentinela, SentinelaDeEscritorCru):
         return sentinela
@@ -1224,44 +1065,6 @@ def sentinela_de_escritor_cru_de(daemon: DaemonProtocol) -> SentinelaDeEscritorC
 
 
 async def vigiar_escritor_cru(daemon: DaemonProtocol, *, forcar: bool) -> int:
-    """Sonda quem segura o hidraw e ARMA o gatilho da cor quando é o caso.
-
-    ESCRITOR-CRU-01 — a metade que faltava do GATILHO-DA-COR-01. O gatilho já
-    existia, já escrevia o report que venceu a Steam no ensaio de 12/08, e já
-    esperava a rajada passar; o que ele **não** tinha era um evento para a
-    situação que a madrugada de 16/08 mediu. Dois eventos entram aqui, e cada
-    um responde a uma metade da medição:
-
-    - ``pintura_com_escritor_cru`` — *"a barra fica APAGADA depois de cada
-      comando nosso"*. O produto pintou (contador do `_pintar_por_hidraw_bt`) e
-      há um escritor cru segurando o nó: quem escrever por ÚLTIMO ganha, e
-      hoje é a Steam. O gatilho reafirma 1,5 s depois que a sequência de comandos
-      sossega — uma escrita por rajada, não uma por comando;
-    - ``escritor_cru_novo`` — *"o daemon NÃO reagiu em 60 s"*. Um nó que estava
-      livre passou a ser segurado: é a assinatura da Steam subindo, que é
-      exatamente quando a Steam repinta tudo o que enxerga (medido em 12/08:
-      98 reports de saída numa probe com a Steam viva, contra 6 sem a Steam).
-
-    **Modo Nativo é no-op TOTAL — nem sonda.** Regra de produto: no Nativo (e na Conexão) o
-    controle volta à Steam, e todo o resto é do Hefesto. Ali o dono do hidraw é o jogo, e um
-    escritor cru não
-    é intruso: é o dono. Sondar seria gastar `pgrep` para concluir que sim, o
-    jogo está lá. Desde 08/10/2026 (DESLIGAR-O-HEFESTO-DEVOLVE-O-CONTROLE-AO-
-    LINUX-01, item 3) a `VigiaDoSequestro` também não vigia no Nativo: a barra e
-    o número que o jogo escreve ficam os do jogo.
-
-    ``forcar`` é o tique de 30 s do `reconnect_loop` (o único com orçamento
-    para o `pgrep`); sem ele, só sonda quando o produto acabou de pintar, e
-    ainda assim reaproveita a foto dentro da validade. Em mesa parada com a
-    Steam aberta o dia inteiro isto custa **duas sondas por minuto e ZERO
-    escritas** — o custo de não sondar seria a barra apagada de quem usa.
-
-    Devolve quantos eventos armaram o gatilho (0 = nada a fazer). Best-effort:
-    nada aqui pode derrubar o laço de reconexão.
-
-    Preço declarado: a sonda vai ao pool `hefesto-fundo` (`rodar_no_fundo`), que o `connect` e a
-    escrita no controle nunca esperam (O-POOL-DA-ENTRADA-SO-LEVA-ENTRADA-01).
-    """
     with contextlib.suppress(Exception):
         if daemon.is_native_mode():
             return 0
@@ -1319,7 +1122,6 @@ async def vigiar_escritor_cru(daemon: DaemonProtocol, *, forcar: bool) -> int:
 
 
 def vigia_do_sequestro_de(daemon: DaemonProtocol) -> VigiaDoSequestro:
-    """A `VigiaDoSequestro` DESTE daemon, criada na primeira consulta."""
     vigia = getattr(daemon, "_vigia_do_sequestro", None)
     if isinstance(vigia, VigiaDoSequestro):
         return vigia
@@ -1333,7 +1135,6 @@ MARCOS_DA_REESCRITA: tuple[int, ...] = (10, 100, 1_000, 10_000, 100_000)
 
 
 def _endereco_mascarado(valor: object) -> str:
-    """O endereço de rádio, em qualquer grafia, na máscara do dono (com `:`); o resto também."""
     texto = str(valor)
     return mascarar_endereco(texto) or mascarar_pelo_dono(texto)
 
@@ -1341,7 +1142,6 @@ def _endereco_mascarado(valor: object) -> str:
 def _nascimentos_condenados_entre(
     daemon: DaemonProtocol, uniqs: Sequence[str]
 ) -> list[str]:
-    """Os controles, entre estes, cujo nascimento o cartório carimbou condenado."""
     cartorio = getattr(daemon, "_cartorio_do_nascimento", None)
     if not isinstance(cartorio, CartorioDoNascimento):
         return []
@@ -1357,14 +1157,6 @@ def _nascimentos_condenados_entre(
 async def vigiar_o_sequestro(
     daemon: DaemonProtocol, *, agora: float | None = None
 ) -> int:
-    """Reescreve a barra e o número de quem outro processo sequestrou.
-
-    **No Modo Nativo não vigia nó nenhum** (DESLIGAR-O-HEFESTO-DEVOLVE-O-
-    CONTROLE-AO-LINUX-01, item 3, 08/10/2026): ali o processo que segura o
-    nó é o jogo, dono da barra e do número. A vigia recebe a mesa vazia: o
-    sequestro aberto se encerra no diário, a fatia volta à de sempre, e nada
-    se varre nem se reescreve; fora do Nativo, a próxima varredura retoma.
-    """
     vigia = vigia_do_sequestro_de(daemon)
     _publicar_as_varreduras(daemon)
     nos_por_uniq: dict[str, str] = {}
@@ -1444,14 +1236,12 @@ async def vigiar_o_sequestro(
 
 
 def _modo_nativo(daemon: DaemonProtocol) -> bool:
-    """O daemon está em Modo Nativo? Para o diário, a vigia e o cabo que espera o jogo."""
     with contextlib.suppress(Exception):
         return bool(daemon.is_native_mode())
     return False
 
 
 def cartorio_do_nascimento_de(daemon: DaemonProtocol) -> CartorioDoNascimento:
-    """O `CartorioDoNascimento` DESTE daemon, criado na primeira consulta."""
     cartorio = getattr(daemon, "_cartorio_do_nascimento", None)
     if isinstance(cartorio, CartorioDoNascimento):
         return cartorio
@@ -1462,7 +1252,6 @@ def cartorio_do_nascimento_de(daemon: DaemonProtocol) -> CartorioDoNascimento:
 
 
 def _nos_segurados_agora(daemon: DaemonProtocol) -> frozenset[str]:
-    """Os nós que a sonda do PRÓPRIO daemon vê segurados na foto mais recente."""
     with contextlib.suppress(Exception):
         veredito = sentinela_de_escritor_cru_de(daemon).veredito
         if veredito.sondado:
@@ -1471,20 +1260,6 @@ def _nos_segurados_agora(daemon: DaemonProtocol) -> frozenset[str]:
 
 
 def _uniqs_que_o_backend_segura(daemon: DaemonProtocol) -> frozenset[str]:
-    """Os endereços dos controles que o produto tem ABERTOS agora, NORMALIZADOS.
-
-    É o mesmo `nos_hidraw_por_uniq` que o vigia de escritor cru usa — nenhum
-    segundo vigia, nenhuma segunda verdade sobre quem está na mesa. Vazio
-    quando o controller é enxuto (dublês da suíte) ou nada está aberto, e aí o
-    carimbo é no-op TOTAL.
-
-    A normalização é a cura de 25/08/2026, e vale por si: o backend chaveia
-    sem os dois-pontos (`_key_to_uniq` → `norm_mac` → `a0fa9c…`) e o sysfs
-    devolve com (`HID_UNIQ=a0:fa:9c:…`, MEDIDO no `uevent` do DualSense do cabo
-    desta máquina). Enquanto os dois lados eram comparados crus, o filtro logo
-    abaixo descartava TODAS as instâncias e o tique carimbava zero — a E1 da
-    SINAL-NO-NASCIMENTO-01 estava declarada entregue e não rodava em produção.
-    """
     mapear = getattr(daemon.controller, "nos_hidraw_por_uniq", None)
     if not callable(mapear):
         return frozenset()
@@ -1498,7 +1273,6 @@ def _uniqs_que_o_backend_segura(daemon: DaemonProtocol) -> frozenset[str]:
 
 
 def _sem_sonda_no_modo_nativo(alvos: Sequence[Instancia]) -> list[Leitura]:
-    """O veredito honesto do Modo Nativo: `nao_sei`, e nunca `limpa`."""
     return [
         Leitura(
             alvo=alvo,
@@ -1515,7 +1289,6 @@ def _sem_sonda_no_modo_nativo(alvos: Sequence[Instancia]) -> list[Leitura]:
 async def carimbar_o_nascimento(
     daemon: DaemonProtocol, *, agora: float | None = None
 ) -> int:
-    """Carimba, no tique de hotplug, como cada conexão VIVA nasceu."""
     cartorio = cartorio_do_nascimento_de(daemon)
     nossos = _uniqs_que_o_backend_segura(daemon)
     if not nossos:
@@ -1578,7 +1351,6 @@ async def carimbar_o_nascimento(
 
 
 async def disparar_gatilhos_devidos(daemon: DaemonProtocol) -> int:
-    """Chama a tarefa de todo gatilho cuja sequência sossegou. Devolve quantos."""
     registro = registro_de_gatilhos_de(daemon)
     prontos = registro.devidos(time.monotonic())
     for gatilho, eventos in prontos:
@@ -1600,7 +1372,6 @@ async def disparar_gatilhos_devidos(daemon: DaemonProtocol) -> int:
 
 
 def _firmas_dos_nos(daemon: DaemonProtocol) -> dict[str, tuple[int, int] | None]:
-    """`{nó: firma}` dos `hidraw` dos controles abertos — um `stat` por nó."""
     nos: dict[str, str] = {}
     mapear = getattr(daemon.controller, "nos_hidraw_por_uniq", None)
     if callable(mapear):
@@ -1610,7 +1381,6 @@ def _firmas_dos_nos(daemon: DaemonProtocol) -> dict[str, tuple[int, int] | None]
 
 
 def _permissoes_das_entradas() -> tuple[int, ...] | None:
-    """A geração de PERMISSÕES de `/dev/input` no dono do evento; None sem ele."""
     dono = _ode.dono_armado()
     if dono is None:
         return None
@@ -1620,10 +1390,6 @@ def _permissoes_das_entradas() -> tuple[int, ...] | None:
 async def _wait_online_or_hotplug(
     daemon: DaemonProtocol, watch: InputDirWatch, *, falta_abrir_em: float | None = None
 ) -> bool:
-    """Espera o intervalo online em fatias, sondando o watch de /dev/input.
-
-    `falta_abrir_em`: um controle no disco ainda não abriu, e a volta o tenta de novo nesse prazo.
-    """
     await vigiar_o_sequestro(daemon)
     pelo_evento = _ode.dono_armado() is not None
     teto = (
@@ -1687,11 +1453,6 @@ async def _dormir_ou_parar(daemon: DaemonProtocol, timeout: float) -> None:
 
 
 async def _wait_or_stop(daemon: DaemonProtocol, timeout: float) -> bool:
-    """Dorme `timeout` segundos respeitando `_stop_event`. True = o sino da volta acordou.
-
-    Depois do sino, espera a rajada do mesmo evento assentar: o kernel cria os nós de um controle
-    em sequência, e a recusa do cabo tira o `driver` um instante depois de apagar o `hidraw`.
-    """
     sino = getattr(daemon, "_sino_da_volta", None)
     if not isinstance(sino, SinoDaVolta):
         await _dormir_ou_parar(daemon, timeout)
@@ -1708,7 +1469,6 @@ _TETO_DA_TAREFA_S = 5.0
 
 
 async def _esperar_a_tarefa_cair(task: asyncio.Future[Any]) -> None:
-    """Espera a tarefa cancelada terminar, cancelando de novo a cada 0,5 s."""
     relogio = asyncio.get_running_loop()
     prazo = relogio.time() + _TETO_DA_TAREFA_S
     while not task.done():
@@ -1725,7 +1485,6 @@ async def _esperar_a_tarefa_cair(task: asyncio.Future[Any]) -> None:
 
 
 async def parar_as_tarefas(daemon: DaemonProtocol) -> None:
-    """Cancela o laço, a reconexão e as demais tarefas, e espera cada uma cair."""
     daemon._last_state = None
     for task in daemon._tasks:
         task.cancel()
@@ -1735,13 +1494,6 @@ async def parar_as_tarefas(daemon: DaemonProtocol) -> None:
 
 
 async def soltar_o_controle(daemon: DaemonProtocol) -> None:
-    """O último passo da parada: solta o gatilho de todos, desconecta o controle e fecha os
-    executores.
-
-    O Off sai depois da queda do vpad e do servidor DSX (passos anteriores da lista) e antes do
-    `disconnect`, fora do Modo Nativo, onde o jogo é o dono do gatilho
-    (QUEM-SOLTA-O-CONTROLE-SOLTA-O-GATILHO-DE-TODOS-01).
-    """
     soltar = getattr(daemon.controller, "soltar_os_gatilhos", None)
     if callable(soltar) and not _modo_nativo(daemon):
         try:
@@ -1769,11 +1521,6 @@ async def soltar_o_controle(daemon: DaemonProtocol) -> None:
 
 
 async def shutdown(daemon: DaemonProtocol) -> None:
-    """Encerra todos os recursos do daemon de forma limpa.
-
-    A ordem é a da lista de ``daemon/subsystems/__init__.py`` (``parar_em`` de cada
-    entrada); este corpo não nomeia subsystem nenhum.
-    """
     from hefesto_dualsense4unix.daemon.subsystems import parar
 
     logger.info("daemon_shutting_down")
@@ -1784,13 +1531,6 @@ async def shutdown(daemon: DaemonProtocol) -> None:
 def o_jogo_que_o_boot_restaura(
     store: Any = None, *, appid_em_cena: int | None = None,
 ) -> Any | None:
-    """O perfil que o boot restaura, só quando ele vem de um jogo (o em cena ou o último).
-
-    D-1410-O-PERFIL-FICA-NO-ULTIMO-JOGO: o perfil do jogo volta com o modo dele,
-    e quem pergunta é o boot do pad (`lifecycle`), porque o restore não aplica
-    o modo. A escolha de fora do jogo e o Freestyle dão ``None``: ali os flags
-    persistidos governam. Nunca levanta.
-    """
     perfil = perfil_que_o_boot_restaura(store, appid_em_cena=appid_em_cena)
     nome = getattr(perfil, "name", None)
     if not nome:
@@ -1815,13 +1555,6 @@ def publicar_a_borda_do_primario(
     antes: dict[str, str | None],
     agora: dict[str, str | None] | None,
 ) -> None:
-    """A borda de quando a mesa sobe: um `controller.connected` por controle, com o `uniq` e o
-    transporte DELE (`_publicar_quem_entrou`). O backend que não enumera alvos publica um só, o
-    do primário, também com o `uniq`. É a do `reconnect_loop` e a do boot do `lifecycle`.
-
-    A borda nunca fica muda: se nenhum alvo conta como entrada (a chave sem MAC, que
-    `_quem_entrou` pula, ou o `antes` que a queda não chegou a ler), sai o do primário.
-    """
     if agora is None:
         agora = alvos_conectados_de(daemon)
     if agora is not None and _quem_entrou(daemon, antes, agora):
@@ -1840,10 +1573,6 @@ def publicar_a_queda_de_cada_alvo(
     agora: dict[str, str | None] | None,
     reason: str,
 ) -> None:
-    """A queda da mesa: um `controller.disconnected` por controle que saiu, com o `uniq` dele.
-
-    Sem alvos conhecidos (o backend que não enumera), sai um só, com o `uniq` do primário.
-    """
     ficaram = {u for u in (agora or {}).values() if u}
     uniqs: list[str | None] = [u for u in dict.fromkeys(antes.values()) if u and u not in ficaram]
     if not uniqs:

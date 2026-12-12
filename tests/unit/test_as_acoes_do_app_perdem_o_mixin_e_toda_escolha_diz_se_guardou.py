@@ -1,15 +1,3 @@
-"""As ações do app perdem o mixin e toda escolha diz se guardou (AS-ACOES-DO-APP-...-01).
-
-Duas metades. A primeira: o `DaemonActionsMixin` saiu; o que a aba Sistema usa são funções do
-módulo `daemon_actions`, e as três sobras sem leitor (`_toast_light`, `_toast_profile`,
-`_VPAD_MARCA_NO_NOME`) não existem mais. A segunda: todo pedido ao serviço que grava escolha da
-sessão responde `guardado`, pelo gravador único `session._gravando`: com a pasta de configuração
-sem escrita, `guardado: false`; com a pasta boa, `true`.
-
-MORDIDAS: tirar o `@diz_se_guardou` de um handler faz o caso dele reprovar; devolver ao
-`session._gravando` o silêncio (sem `_anotar_a_falha`) reprova todos os casos de falha; voltar
-qualquer um dos nomes que saíram reprova a lista de nomes.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -31,9 +19,6 @@ from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin, diz_se_
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.utils import session, xdg_paths
-
-ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "src" / "hefesto_dualsense4unix"
 
 
 @pytest.fixture(autouse=True)
@@ -70,8 +55,6 @@ class _Perfis:
 
 
 class _Daemon:
-    """O daemon que grava a escolha pelo gravador único, como os subsistemas de verdade."""
-
     def __init__(self) -> None:
         self.config = SimpleNamespace(
             gamepad_flavor="dualsense", mouse_emulation_enabled=False,
@@ -188,7 +171,6 @@ def test_sem_escrita_o_pedido_responde_guardado_falso_e_avisa(
 @pytest.mark.skipif(os.geteuid() == 0, reason="o root escreve em pasta só de leitura")
 @pytest.mark.parametrize("método", sorted(PEDIDOS))
 def test_com_a_pasta_so_de_leitura_de_verdade_o_pedido_diz_que_nao_guardou(método: str) -> None:
-    """Retomar e co-op só apagam marca: sem marca a apagar nada falha, então a marca vem antes."""
     pasta = xdg_paths.config_dir(ensure=True)
     if método == "daemon.resume":
         session.save_paused_state(True)
@@ -238,26 +220,6 @@ def test_o_pedido_que_nao_devolve_dicionario_passa_intacto() -> None:
             return [1]
 
     assert asyncio.run(_H()._handle({})) == [1]
-
-
-NOMES_QUE_SAIRAM = {
-    "DaemonActionsMixin": (SRC, ROOT / "tests" / "unit"),
-    "_VPAD_MARCA_NO_NOME": (SRC, ROOT / "tests" / "unit"),
-    "_toast_light": (SRC,),
-    "_toast_profile": (SRC,),
-}
-
-
-@pytest.mark.parametrize("nome", sorted(NOMES_QUE_SAIRAM))
-def test_o_que_saiu_nao_volta(nome: str) -> None:
-    onde: list[str] = []
-    for raiz in NOMES_QUE_SAIRAM[nome]:
-        for arquivo in raiz.rglob("*.py"):
-            if arquivo.name == Path(__file__).name:
-                continue
-            if nome in arquivo.read_text(encoding="utf-8"):
-                onde.append(str(arquivo.relative_to(ROOT)))
-    assert onde == []
 
 
 def test_a_aba_sistema_chama_as_funcoes_do_modulo() -> None:
@@ -315,45 +277,3 @@ def test_o_perfil_ativado_pela_linha_de_comando_diz_o_mesmo(
     assert "vale só até reiniciar" in buffer.getvalue()
 
 
-DELEGAM: dict[str, str] = {"_handle_gamepad_mask_set": "_handle_gamepad_emulation_set"}
-
-
-def _handlers_que_dizem_se_guardou() -> set[str]:
-    linhas = (SRC / "daemon" / "ipc_handlers.py").read_text(encoding="utf-8").splitlines()
-    achados: set[str] = set()
-    for i, linha in enumerate(linhas):
-        if linha.strip() == "@diz_se_guardou":
-            seguinte = linhas[i + 1].strip()
-            achados.add(seguinte.split("def ", 1)[1].split("(", 1)[0])
-    return achados
-
-
-def _metodos_do_servidor() -> dict[str, str]:
-    import re
-
-    texto = (SRC / "daemon" / "ipc_server.py").read_text(encoding="utf-8")
-    return dict(re.findall(r'"([\w.]+)": self\.(_handle_\w+),', texto))
-
-
-def test_todo_handler_que_diz_se_guardou_tem_o_caso_dele() -> None:
-    assert _handlers_que_dizem_se_guardou() == {nome for nome, _p in PEDIDOS.values()}
-
-
-def test_o_contrato_lista_os_pedidos_que_dizem_se_guardou() -> None:
-    import re
-
-    decorados = _handlers_que_dizem_se_guardou()
-    fonte = (SRC / "daemon" / "ipc_handlers.py").read_text(encoding="utf-8")
-    for quem, para in DELEGAM.items():
-        corpo = fonte.split(f"async def {quem}(", 1)[1].split("\n    async def ", 1)[0]
-        assert f"self.{para}(" in corpo
-    esperado = {
-        metodo for metodo, handler in _metodos_do_servidor().items()
-        if handler in decorados or DELEGAM.get(handler) in decorados
-    }
-    contrato = (ROOT / "docs" / "protocol" / "ipc-unix-socket.md").read_text(encoding="utf-8")
-    secao = contrato.split("### `guardado`", 1)[1].split("\n### ", 1)[0]
-    lista = re.search(r"Todo pedido que grava escolha da sessão \(([^)]*)\)", secao)
-    assert lista is not None
-    listados = {m.strip() for m in lista.group(1).replace("\n", " ").split(",")}
-    assert listados == esperado

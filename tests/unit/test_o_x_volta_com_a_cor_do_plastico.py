@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""O X volta com a cor do plástico — O-X-VOLTA-COM-A-COR-DO-PLASTICO-01.
-
-Desde D-2909-A-COR-AUTOMATICA-VEM-DO-PLASTICO a cor automática é o tom do
-plástico, que cai fora dos onze tons da guia. `a_casa_da_cor` devolvia `None`
-e a fileira dos vizinhos perdia o X (e o dono perdia a marca própria).
-"""
 from __future__ import annotations
 
 import re
@@ -42,7 +36,6 @@ def _os_plasticos_com_luz() -> list[tuple[str, tuple[int, int, int]]]:
 
 
 def _o_mais_perto_pelo_oraculo(luz: tuple[int, int, int]) -> str:
-    """Independente da cura: distância ao quadrado, empate no primeiro da guia."""
     melhor, menor = "", 10**9
     for tom in _a04().tons_da_guia():
         d = sum((a - b) ** 2 for a, b in zip(tom, luz, strict=True))
@@ -52,14 +45,12 @@ def _o_mais_perto_pelo_oraculo(luz: tuple[int, int, int]) -> str:
 
 
 def test_a_tabela_tem_plastico_fora_da_guia() -> None:
-    """Sem isto a régua não teria o que medir (o White sozinho casa)."""
     guia = set(_a04().tons_da_guia())
     fora = [n for n, luz in _os_plasticos_com_luz() if luz not in guia]
     assert len(fora) >= 5, fora
 
 
 def test_toda_luz_de_plastico_tem_casa_na_guia() -> None:
-    """MORDIDA: o `return None` do fim de `a_casa_da_cor` — reprova nos fora da guia."""
     sem_casa = [(n, luz) for n, luz in _os_plasticos_com_luz()
                 if _a04().a_casa_da_cor(luz) is None]
     assert not sem_casa, f"plásticos sem casa: {sem_casa}"
@@ -91,7 +82,6 @@ def test_o_preto_continua_sem_casa() -> None:
 
 
 def test_a_cor_que_nao_e_plastico_nem_tom_continua_sem_casa() -> None:
-    """O global (`#2850B4`) é escolha do usuário: marcar o vizinho inventaria um dono."""
     assert _a04().a_casa_da_cor((0x28, 0x50, 0xB4)) is None
 
 
@@ -116,7 +106,6 @@ def _contexto(modelos: tuple[str, ...]) -> Any:
 
 def _marcas(monkeypatch: pytest.MonkeyPatch, modelos: tuple[str, ...]
             ) -> dict[int, dict[str, set[str]]]:
-    """Por jogador: onde está o `on` e onde estão os X, lidos do HTML da fileira."""
     from hefesto_dualsense4unix.interface import pacotes
 
     a04 = _a04()
@@ -143,7 +132,6 @@ def _marcas(monkeypatch: pytest.MonkeyPatch, modelos: tuple[str, ...]
 def test_p1_cosmic_red_e_p2_starlight_blue_tem_um_x_em_cada_fileira(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A tabela do pedido: 1 X na fileira de cada um, na casa do OUTRO."""
     m = _marcas(monkeypatch, ("Cosmic Red", "Starlight Blue"))
     assert m[1]["on"] == {"#FF0080"} and m[1]["x"] == {"#0000FF"}
     assert m[2]["on"] == {"#0000FF"} and m[2]["x"] == {"#FF0080"}
@@ -152,7 +140,6 @@ def test_p1_cosmic_red_e_p2_starlight_blue_tem_um_x_em_cada_fileira(
 def test_dois_plasticos_no_mesmo_tom_dividem_a_casa_sem_x(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Cosmic Red e Nova Pink caem as duas em `#FF0080`: ficam as duas na casa."""
     assert tom_da_luz_do_nome("Cosmic Red") != tom_da_luz_do_nome("Nova Pink")
     m = _marcas(monkeypatch, ("Cosmic Red", "Nova Pink"))
     assert m[1]["on"] == m[2]["on"] == {"#FF0080"}
@@ -160,6 +147,5 @@ def test_dois_plasticos_no_mesmo_tom_dividem_a_casa_sem_x(
 
 
 def test_o_lugar_vazio_nao_marca_nada(monkeypatch: pytest.MonkeyPatch) -> None:
-    """P3 e P4 vazios: a mesa só tem dois controles, e só dois têm coluna."""
     m = _marcas(monkeypatch, ("Cosmic Red", "Starlight Blue"))
     assert set(m) == {1, 2}

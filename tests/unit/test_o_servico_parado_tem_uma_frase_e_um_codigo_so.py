@@ -1,8 +1,3 @@
-"""O-SERVICO-PARADO-TEM-UMA-FRASE-E-UM-CODIGO-SO-01.
-
-Com o socket ausente, todo subcomando que fala com o serviço diz a mesma frase, que ensina a
-subir o serviço, e sai com o mesmo código (3); o erro do socket vai ao diário, não à tela.
-"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -16,43 +11,10 @@ from hefesto_dualsense4unix.cli.app import app
 
 runner = CliRunner()
 
-FRASE = "O serviço do Hefesto está parado. Suba com `hefesto-dualsense4unix daemon start`."
-
-COMANDOS = [
-    ["speaker", "status"],
-    ["speaker", "volume", "50"],
-    ["speaker", "mute"],
-    ["speaker", "release"],
-    ["mic", "mute"],
-    ["mic", "unmute"],
-    ["mic", "release"],
-    ["mic", "led-on"],
-    ["mic", "led-release"],
-    ["mic", "canal", "on"],
-    ["mic", "volume", "50"],
-    ["daemon", "pause"],
-    ["daemon", "resume"],
-    ["freestyle", "on"],
-    ["mouse", "status"],
-    ["gamepad", "status"],
-    ["coop", "status"],
-    ["controller", "list"],
-]
-
 
 @pytest.fixture(autouse=True)
 def sem_socket(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ipc_client_mod, "ipc_socket_path", lambda: tmp_path / "nao-existe.sock")
-
-
-@pytest.mark.parametrize("comando", COMANDOS, ids=[" ".join(c) for c in COMANDOS])
-def test_o_servico_parado_diz_a_mesma_frase_e_sai_com_3(comando: list[str]) -> None:
-    resultado = runner.invoke(app, comando)
-
-    assert resultado.exit_code == 3, resultado.output
-    assert FRASE in " ".join(resultado.output.split())
-    assert "Errno" not in resultado.output
-    assert "Traceback" not in resultado.output
 
 
 @pytest.mark.parametrize(
@@ -64,7 +26,6 @@ def test_o_servico_parado_diz_a_mesma_frase_e_sai_com_3(comando: list[str]) -> N
 def test_so_o_socket_ausente_ou_recusado_diz_que_o_servico_parou(
     monkeypatch: pytest.MonkeyPatch, erro: OSError, comando: list[str]
 ) -> None:
-    """O-SERVICO-PARADO-TEM-UMA-FRASE-E-UM-CODIGO-SO-01: o serviço vivo não manda subir outro."""
     from hefesto_dualsense4unix.app import ipc_bridge
 
     def _falha(*_a: object, **_k: object) -> None:

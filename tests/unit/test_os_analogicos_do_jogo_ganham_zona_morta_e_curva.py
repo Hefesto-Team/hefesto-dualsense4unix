@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""Os analógicos do jogo ganham zona morta, curva e uma mão (acessibilidade, 16/10/2026).
-
-O motor puro (`core/curva_do_analogico.py`); os dois caminhos do pad virtual
-(`gamepad.dispatch_gamepad` do P1 e `coop.forward_all` de P2 a P4); o giro feito analógico, que
-não passa pela forma da curva (`test_a_curva_do_analogico_nao_come_a_mira.py`); as duas mãos; o
-depósito pelo perfil e o computador por baixo.
-
-A MORDIDA, e cada uma foi rodada na entrega:
-
-- tire a chamada `moldar_os_analogicos` do `coop.forward_all` e
-  :func:`test_o_segundo_jogador_tem_a_curva_dele_e_o_primeiro_nao` reprova;
-- tire a chamada de `gamepad.dispatch_gamepad` e :func:`test_o_primeiro_tem_a_zona_morta` reprova;
-- tire o `lado_do_giro` de `aplicar_o_movimento` e
-  :func:`test_a_mao_esquerda_olha_pelo_giro_e_anda_pelo_analogico_esquerdo` reprova;
-- ponha a zona morta de volta numa constante (`zona_interna` fixa em zero em `montar`) e
-  :func:`test_a_zona_morta_de_20_zera_10_e_nao_zera_30` reprova;
-- tire o `definir_ativo` da curva de `apply_acessibilidade` e
-  :func:`test_o_perfil_seguinte_larga_a_curva_do_anterior` reprova.
-"""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -42,10 +23,6 @@ def _curva(**campos: Any) -> cv.Curva:
 
 
 def test_o_padrao_e_a_identidade_byte_a_byte() -> None:
-    """Sem ajuste não há curva, e o que há de neutro devolve cada byte de 0 a 255.
-
-    Prova da D-1610-OS-ANALOGICOS-DO-JOGO-GANHAM-ZONA-MORTA-CURVA-E-UMA-MAO.
-    """
     assert cv.montar(None) is None
     assert cv.montar(SimpleNamespace()) is None
     assert cv.montar(SimpleNamespace(zona_morta=0, curva="linear", sensibilidade=100)) is None
@@ -141,7 +118,7 @@ def test_a_peca_sobrepoe_o_perfil_campo_a_campo() -> None:
 def test_a_mao_e_a_troca_nao_se_pedem_juntas() -> None:
     with pytest.raises(ValidationError):
         ProfileAnalogicosConfig(mao="direita", trocar=True)
-    perfil = SimpleNamespace(mao="direita", model_fields_set={"mao"})  # (noqa-acento)
+    perfil = SimpleNamespace(mao="direita", model_fields_set={"mao"})
     peca = SimpleNamespace(trocar=True, model_fields_set={"trocar"})
     junta = cv.montar(perfil, peca)
     assert junta is not None and junta.mao is None and junta.trocar, (
@@ -290,7 +267,6 @@ def test_o_giro_sem_mao_vai_onde_o_perfil_mandou(monkeypatch: pytest.MonkeyPatch
 
 def test_a_mao_esquerda_olha_pelo_giro_e_anda_pelo_analogico_esquerdo(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """O perfil mandou o giro ao esquerdo; a mão esquerda o leva ao lado que sobra."""
     store = SimpleNamespace()
     cv.definir_ativo(store, _curva(mao="esquerda"))
     tique = _com_o_giro(monkeypatch, store, rot.DESTINO_ANALOGICO_ESQUERDO)
@@ -303,7 +279,6 @@ def test_a_mao_esquerda_olha_pelo_giro_e_anda_pelo_analogico_esquerdo(
 
 def test_a_mao_direita_anda_pelo_analogico_direito_e_olha_pelo_giro(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """A mão direita toca o analógico direito, que sai como movimento; o giro sai como olhar."""
     store = SimpleNamespace()
     cv.definir_ativo(store, _curva(mao="direita"))
     tique = _com_o_giro(monkeypatch, store, rot.DESTINO_ANALOGICO_DIREITO)
@@ -349,7 +324,7 @@ def test_o_perfil_seguinte_larga_a_curva_do_anterior(monkeypatch: pytest.MonkeyP
         monkeypatch.setattr(m, nome_do_metodo, lambda *a, **k: None)
     com = Profile.model_validate({
         "name": "Com Curva", "match": {"type": "any"},
-        "analogicos": {"zona_morta": 20, "mao": "direita"},  # (noqa-acento)
+        "analogicos": {"zona_morta": 20, "mao": "direita"},
         "controllers": {P2: {"analogicos": {"zona_morta": 5}}},
     })
     sem = Profile.model_validate({"name": "Sem Curva", "match": {"type": "any"}})
@@ -375,7 +350,7 @@ def test_o_computador_vale_por_baixo_e_o_conflito_fica_com_o_jogo() -> None:
     from hefesto_dualsense4unix.utils.maquina import ComputadorDeclarado
 
     computador = ComputadorDeclarado.model_validate({
-        "global": {"analogicos": {"zona_morta": 15, "mao": "direita"}}})  # (noqa-acento)
+        "global": {"analogicos": {"zona_morta": 15, "mao": "direita"}}})
     sem_nada = Profile.model_validate({"name": "Jogo", "match": {"type": "any"}})
     vale = perfil_que_vale(sem_nada, computador)
     assert vale.analogicos is not None
@@ -399,12 +374,6 @@ def _lados(saida: dict[str, int]) -> tuple[int, int]:
 
 def test_trocar_de_lado_com_o_r1_segurado_no_primeiro_e_no_segundo(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Régua 19 (fatia 2 do motor do Modo acessível): com a mão direita e ``trocar_com: [r1]``, o
-    analógico direito sai pelo esquerdo solto e pelo direito com o R1 segurado; o R1 chega ao
-    pad; com o R1 alternado, um toque prende a troca; sem o campo, nada muda.
-
-    D-0312-O-BOTAO-QUE-TROCA-O-LADO-SEGUE-CHEGANDO-AO-JOGO.
-    """
     from hefesto_dualsense4unix.core import ativacao_de_botao as ab
     from hefesto_dualsense4unix.profiles.schema import ProfileAtivacaoConfig
 
@@ -432,8 +401,6 @@ def test_trocar_de_lado_com_o_r1_segurado_no_primeiro_e_no_segundo(
 
 
 def test_o_giro_nao_vira_andar_com_o_gesto(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Régua 20: com a mão direita e o gesto, o giro chega ao jogo pelo lado da câmera, com o
-    gesto solto e com o gesto segurado."""
     from hefesto_dualsense4unix.core import ativacao_de_botao as ab
 
     store = SimpleNamespace()

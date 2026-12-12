@@ -1,5 +1,3 @@
-"""MIC-DA-MESA-ELEICAO-01 — as réguas do eleitor de microfone."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -14,14 +12,11 @@ _OUTRO = "alsa_input.pci-0000_00_1f.3.analog-stereo"
 
 @pytest.fixture(autouse=True)
 def sem_espera(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O settle não dorme na suíte — o que se mede é a RELEITURA, não o relógio."""
     monkeypatch.setattr(elm, "SETTLE_PASSOS", 3)
     monkeypatch.setattr(elm, "SETTLE_PASSO_S", 0.0)
 
 
 class _Pactl:
-    """Dublê de `pactl` + do script do WirePlumber, com respostas roteirizadas."""
-
     def __init__(
         self,
         *,
@@ -68,7 +63,6 @@ def pactl(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> Any:
 
 
 def test_escrita_aceita_com_ativo_diferente_e_fracasso(pactl: Any) -> None:
-    """CURA A ARRANCAR: declarar sucesso pela escrita."""
     pactl.ativo_depois = _OUTRO
     eleitor = elm.EleitorDeMicrofone()
 
@@ -81,7 +75,6 @@ def test_escrita_aceita_com_ativo_diferente_e_fracasso(pactl: Any) -> None:
 
 
 def test_escrita_com_ativo_igual_e_sucesso(pactl: Any) -> None:
-    """A metade que prova que a régua não é "nunca dá certo"."""
     eleitor = elm.EleitorDeMicrofone()
     r = eleitor._eleger_nome(_ALVO)
     assert r.ok is True
@@ -94,7 +87,6 @@ def test_escrita_com_ativo_igual_e_sucesso(pactl: Any) -> None:
 def test_as_tres_nao_respostas_nao_contam_como_ativo(
     pactl: Any, nao_resposta: str
 ) -> None:
-    """Vazio, `auto_null` e `.monitor` são "não sei", nunca "é este"."""
     pactl.ativo_depois = nao_resposta
     eleitor = elm.EleitorDeMicrofone()
     r = eleitor._eleger_nome(_ALVO)
@@ -105,7 +97,6 @@ def test_as_tres_nao_respostas_nao_contam_como_ativo(
 def test_sem_o_script_a_eleicao_recusa_em_vez_de_inventar_criterio(
     monkeypatch: pytest.MonkeyPatch, pactl: Any
 ) -> None:
-    """CURA A ARRANCAR: um filtro de porta escrito em Python."""
     monkeypatch.setattr(elm, "_script_do_wireplumber", lambda: None)
     eleitor = elm.EleitorDeMicrofone()
 
@@ -119,7 +110,6 @@ def test_sem_o_script_a_eleicao_recusa_em_vez_de_inventar_criterio(
 def test_flag_que_o_script_do_disco_nao_conhece_nao_e_chamada(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """UMA ELEIÇÃO NÃO PODE VIRAR UMA INSTALAÇÃO. Medido em 01/09/2026."""
     script = tmp_path / "fix_wireplumber_default_source.sh"
     script.write_text("#!/usr/bin/env bash\n# um script velho, sem as flags novas\n")
     chamadas: list[list[str]] = []
@@ -138,7 +128,6 @@ def test_flag_que_o_script_do_disco_nao_conhece_nao_e_chamada(
 
 
 def test_alvo_que_nao_se_sustenta_nao_e_escrito(pactl: Any) -> None:
-    """Eleger nó sem porta usável sobrescreve a preferência do usuário por lixo."""
     pactl.sustenta = False
     eleitor = elm.EleitorDeMicrofone()
 
@@ -150,7 +139,6 @@ def test_alvo_que_nao_se_sustenta_nao_e_escrito(pactl: Any) -> None:
 
 
 def test_sem_para_onde_voltar_nao_elege_nada(pactl: Any) -> None:
-    """`--outra-captura-elegivel` vazio: não se elege monitor, não se elege nada."""
     pactl.sustenta = False
     eleitor = elm.EleitorDeMicrofone()
 
@@ -162,7 +150,6 @@ def test_sem_para_onde_voltar_nao_elege_nada(pactl: Any) -> None:
 
 
 def test_o_caminho_de_volta_elege_a_melhor_que_nao_e_o_controle(pactl: Any) -> None:
-    """A metade que prova que a volta funciona quando há para onde voltar."""
     eleitor = elm.EleitorDeMicrofone()
     r = eleitor.devolver_o_microfone()
     assert r.ok is True
@@ -170,7 +157,6 @@ def test_o_caminho_de_volta_elege_a_melhor_que_nao_e_o_controle(pactl: Any) -> N
 
 
 def test_a_primeira_eleicao_guarda_o_microfone_de_antes(pactl: Any) -> None:
-    """CURA A ARRANCAR: apagar a memória."""
     pactl.ativo = _OUTRO
     eleitor = elm.EleitorDeMicrofone()
 
@@ -184,7 +170,6 @@ def test_a_primeira_eleicao_guarda_o_microfone_de_antes(pactl: Any) -> None:
 
 
 def test_a_memoria_e_gravada_uma_vez_por_sessao(pactl: Any) -> None:
-    """Regravar a cada eleição faria a memória virar o controle anterior."""
     pactl.ativo = _OUTRO
     eleitor = elm.EleitorDeMicrofone()
 
@@ -196,7 +181,6 @@ def test_a_memoria_e_gravada_uma_vez_por_sessao(pactl: Any) -> None:
 
 
 def test_a_eleicao_conferida_registra_quem_esta_com_o_microfone(pactl: Any) -> None:
-    """CURA A ARRANCAR: `self.eleito = uniq` em `eleger_por_uniq`."""
     eleitor = elm.EleitorDeMicrofone()
     assert eleitor.eleito is None, "ninguém elegeu ainda"
 
@@ -209,7 +193,6 @@ def test_a_eleicao_conferida_registra_quem_esta_com_o_microfone(pactl: Any) -> N
 
 
 def test_a_eleicao_que_o_wireplumber_desfez_nao_registra_dono(pactl: Any) -> None:
-    """A escrita não basta: a posse só vale com o ATIVO relido batendo."""
     pactl.ativo_depois = _OUTRO
     eleitor = elm.EleitorDeMicrofone()
 
@@ -222,7 +205,6 @@ def test_a_eleicao_que_o_wireplumber_desfez_nao_registra_dono(pactl: Any) -> Non
 
 
 def test_a_devolucao_solta_a_posse_so_quando_o_usuario_foi_conferida(pactl: Any) -> None:
-    """A posse muda pela RELEITURA DO ATIVO — e pelo ato de calar sem destino."""
     eleitor = elm.EleitorDeMicrofone()
     eleitor.eleger_por_uniq(
         "aabbcc000011", fontes=[_ALVO], uniqs_com_audio=["aabbcc000011"]

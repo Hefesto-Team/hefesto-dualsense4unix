@@ -1,11 +1,3 @@
-"""Interface do controle DualSense.
-
-Design síncrono deliberado (V2-7, ADR-001): o backend de referência
-`pydualsense` é síncrono e backends futuros em C/Rust provavelmente
-também. Acoplar a asyncio trava substituição. O daemon envolve as
-chamadas em `loop.run_in_executor()` quando precisa de cooperação
-com o event loop.
-"""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -35,13 +27,11 @@ def transporte_canonico(valor: object) -> Transport | None:
 
 
 def palavra_do_transporte(valor: object) -> str | None:
-    """A palavra de prosa do transporte («cabo», «rádio»), ou `None` se ninguém o leu."""
     canonico = transporte_canonico(valor)
     return PALAVRA_DO_TRANSPORTE[canonico] if canonico else None
 
 
 def chave_da_conexao_no_ipc(valor: object) -> str | None:
-    """A chave de máquina da conexão que o IPC publica («cabo», «radio»)."""
     canonico = transporte_canonico(valor)
     return CHAVE_DA_CONEXAO_NO_IPC[canonico] if canonico else None
 
@@ -53,8 +43,6 @@ ResultadoDeSaida = Literal[
 
 @dataclass(frozen=True)
 class TriggerEffect:
-    """Efeito de gatilho no nível HID (baixo nível)."""
-
     mode: int
     forces: tuple[int, int, int, int, int, int, int] = (0, 0, 0, 0, 0, 0, 0)
 
@@ -70,8 +58,6 @@ class TriggerEffect:
 
 @dataclass(frozen=True)
 class OutputSpec:
-    """Saída parcial desejada de um controle (PERFIL-01 / 4P-01)."""
-
     trigger_left: TriggerEffect | None = None
     trigger_right: TriggerEffect | None = None
     led: tuple[int, int, int] | None = None
@@ -82,27 +68,6 @@ class OutputSpec:
 
 @dataclass(frozen=True)
 class ControllerState:
-    """Snapshot imutável do controle num instante.
-
-    Campos mínimos em W1.1; botões, sticks e touchpad entram em W1.2.
-
-    - `buttons_pressed`: conjunto de nomes canônicos dos botões fisicamente
-      pressionados neste tick (ex.: ``{"cross", "l1", "mic_btn"}``). Populado
-      pelo backend via evdev (ramo primário) ou HID-raw (`micBtn`). Nomes
-      seguem o vocabulário de `EvdevReader.BUTTON_MAP`; o botão Mic usa o nome
-      ``"mic_btn"`` pois não tem keycode evdev estável — vem por HID-raw via
-      `ds.state.micBtn` (byte misc2, bit 0x04). Ver `PyDualSenseController.read_state`.
-
-    - `battery_state`: o ESTADO DE CARGA ao lado do percentual — uma das
-      palavras de `backend_pydualsense.ESTADO_DE_CARGA` (``"descarregando"``,
-      ``"carregando"``, ``"cheio"``, ``"fora_de_faixa"``, ``"erro"``) ou
-      ``None`` = *"ninguém reportou ainda"*. BATERIA-PARADA-01 (B1): o
-      percentual sozinho não distingue *"a barra congelou"* de *"está cheia
-      porque está no cabo"*, e era essa ausência que a queixa de 26/08
-      nomeava. Campo NOVO com default, para não quebrar quem constrói o
-      snapshot com os cinco obrigatórios de sempre.
-    """
-
     battery_pct: int
     l2_raw: int
     r2_raw: int
@@ -126,17 +91,6 @@ class ControllerState:
 
 
 class IController(ABC):
-    """Interface síncrona para um controle DualSense.
-
-    Implementações conhecidas:
-      - `hefesto_dualsense4unix.core.backend_pydualsense.PyDualSenseController` (hardware real).
-      - `hefesto_dualsense4unix.testing.fake_controller.FakeController` (replay de capture
-        ou comportamento determinístico para testes e smoke).
-
-    Métodos de output: `set_trigger`, `set_led`, `set_rumble`, `set_player_leds`,
-    `set_mic_led`. Todos síncronos (ADR-001).
-    """
-
     @abstractmethod
     def connect(self) -> None: ...
 
@@ -160,16 +114,13 @@ class IController(ABC):
 
     @abstractmethod
     def set_player_leds(self, bits: tuple[bool, bool, bool, bool, bool]) -> None:
-        """Define os 5 LEDs de player (indicadores abaixo do touchpad)."""
         ...
 
     @abstractmethod
     def set_mic_led(self, aceso: bool) -> None:
-        """Acende (`aceso=True`) ou apaga (`aceso=False`) o LED do microfone."""
         ...
 
     def ouvir_o_mic(self, aviso: Callable[[], object]) -> Callable[[], None] | None:
-        """Inscreve ``aviso()`` no sino do microfone; ``None``: sem sino."""
         del aviso
         return None
 
@@ -180,7 +131,6 @@ class IController(ABC):
     def get_transport(self) -> Transport: ...
 
     def apply_output_defaults(self, spec: OutputSpec) -> ResultadoDeSaida | None:
-        """Aplica `spec` como PADRÃO do perfil em TODOS os controles."""
         if spec.trigger_left is not None:
             self.set_trigger("left", spec.trigger_left)
         if spec.trigger_right is not None:
@@ -194,7 +144,6 @@ class IController(ABC):
         return None
 
     def apply_output_for(self, uniq: str, spec: OutputSpec) -> ResultadoDeSaida:
-        """Aplica `spec` SÓ no controle de MAC `uniq` e registra o override."""
         if all(getattr(spec, campo.name) is None for campo in fields(spec)):
             return "nada_a_fazer"
         return "sem_alvo"
@@ -202,14 +151,11 @@ class IController(ABC):
     def reset_output_overrides(
         self, overrides: Mapping[str, OutputSpec] | None = None
     ) -> None:
-        """SUBSTITUI o mapa de overrides por-controle (ativação de perfil)."""
         return
 
     def resolved_player_leds_for(
         self, uniq: str, *, incluir_coop: bool = False
     ) -> tuple[bool, bool, bool, bool, bool] | None:
-        """Padrão de player-LED RESOLVIDO do controle `uniq` (leitura pura); `incluir_coop` soma
-        a camada do co-op."""
         return None
 
 

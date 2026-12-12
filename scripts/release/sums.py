@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
 """sums.py — o `SHA256SUMS` de tudo o que a release publica, e a conferência dele.
-
-  sums.py gerar PASTA                grava PASTA/SHA256SUMS com o hash de cada arquivo da pasta
-  sums.py conferir PASTA [--exigir PADRÃO...]
-                                     confere o `SHA256SUMS` contra a pasta, nos dois sentidos
-
-O formato é o do `sha256sum`: «HASH  nome» (dois espaços), o nome relativo à pasta, em ordem. Quem baixa
-confere com `sha256sum -c SHA256SUMS --ignore-missing`.
-
-`conferir` reprova (saída 1) quando: um arquivo da pasta não está no `SHA256SUMS`; uma linha do `SHA256SUMS`
-não tem arquivo; um hash não bate; ou falta um arquivo de cada padrão em `--exigir` (por exemplo `'*.whl'`).
-O que o job leva de um passo ao outro (a pasta baixada dos artefatos) é conferido contra o que foi gravado
-quando o `SHA256SUMS` nasceu: arquivo trocado no caminho não passa.
-
-O CONTRATO: idempotente, `--conferir` no `gerar` (sai 1 se o arquivo mudaria), resumo numa linha, detalhe
-depois ou em `--detalhe ARQ`. Saída: 0 limpo; 1 diferença; 2 uso (pasta vazia ou sem arquivo).
 """
 from __future__ import annotations
 

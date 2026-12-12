@@ -1,41 +1,4 @@
 #!/usr/bin/env python3
-"""Põe no lugar o fonte do kernel que roda: o de fábrica dele mais a série de `patch/`.
-
-A ordem: o fonte conferido em `fonte-por-kernel/` (o cache, em camadas pelo `herda.txt`); senão,
-o de fábrica do kernel, achado na árvore do kernel, na fonte da distro ou no stable do
-kernel.org da versão que os headers declaram, conferido pelo `srcversion` do módulo de fábrica,
-com a série aplicada sem fuzz. O veredito vai ao `fonte-<kernel>.txt` da pasta do veredito.
-
-Com `--exclusivo`, roda quando o DKMS lê o `dkms.conf` e imprime o `BUILD_EXCLUSIVE_KERNEL`:
-vazio quando o fonte se preparou (guardado em `fonte-<kernel>.tar`), e um padrão que nenhum
-kernel casa quando o de fábrica fica, para o DKMS pular com 77 e o `autoinstall` não reprovar
-a instalação do kernel. Sem ele, é o `PRE_BUILD`: usa o guardado ou decide na hora.
-
-Com o Secure Boot ligado e a chave do DKMS fora da MOK, o kernel recusaria o módulo no boot: o
-`--exclusivo` devolve o padrão que nenhum kernel casa quando a chave não está inscrita nem se
-consegue saber, e `--sem-a-chave` sai com 0 só quando a leitura respondeu que a chave está fora da
-MOK (1 fora dele, inclusive no «não sei») para quem refaz o módulo por fora do DKMS. A leitura tem
-quatro respostas, `inscrita`, `pedida` (a inscrição foi pedida e espera o reinício), `fora` e
-`nao-sei` (a chave pública ou as listas que não se leem);
-`--estado-da-chave` as imprime e `--chave-nao-garantida` sai com 0 quando não é `inscrita`. O módulo
-da casa já carregado no kernel que roda desmente o `fora` (vira `nao-sei`) e nunca vale `inscrita`:
-prova a chave que o assinou, não a que assina o próximo.
-
-Com o Secure Boot ligado e a chave inscrita, falta ainda a chave privada para assinar: sem a
-privada o DKMS 3 gera um par novo por cima da pública (desde a 3.0.4) e assina com uma chave
-fora da MOK.
-`--sem-a-chave-privada [<kernelver>]` sai com 0 nesse caso, e o mesmo vale quando falta só o
-certificado (o DKMS gera o par novo por cima da privada inscrita): a saída de erro diz a peça que
-falta, e por essa resposta o `dkms.conf` zera o `AUTOINSTALL`: do DKMS 3.0.4 ao 3.1.6 o build
-gera o par antes de ler o `--exclusivo`, que devolve o padrão que nenhum kernel casa. Nada se
-constrói, e o que estava instalado fica.
-O DKMS só assina (e só gera par) quando o `.config` do kernel traz `CONFIG_MODULE_SIG_HASH=`: o
-kernel cujo `.config` se lê sem essa linha não assina, e a falta da chave privada não pesa nele.
-
-    preparar-o-fonte.py [--exclusivo] <kernelver> <kernel_source_dir> [<pasta do veredito>]
-    preparar-o-fonte.py --sem-a-chave | --chave-nao-garantida | --estado-da-chave
-    preparar-o-fonte.py --sem-a-chave-privada [<kernelver>]
-"""
 
 from __future__ import annotations
 
@@ -122,11 +85,6 @@ def _build(kver: str) -> str:
 
 
 def _camadas(pasta: Path) -> list[Path] | None:
-    """A pasta do kernel e as de que herda pelo `herda.txt`, da mais própria à mais longe.
-
-    Cada pasta guarda só o que difere da raiz e do kernel de que herda; herdar de pasta que não
-    existe (ou em laço) deixa o kernel sem cache, e o fonte do kernel decide.
-    """
     camadas = [pasta]
     while (herda := camadas[-1] / "herda.txt").is_file():
         proxima = pasta.parent / herda.read_text(encoding="utf-8").strip()
@@ -628,7 +586,6 @@ def _valor_do_arquivo(arquivo: Path, chave: str) -> str:
 
 
 def _raiz_das_efivars() -> Path:
-    """As efivars; o botão de teste `HEFESTO_EFIVARS_ROOT` só vale fora do root."""
     if os.geteuid() != 0 and os.environ.get("HEFESTO_EFIVARS_ROOT"):
         return Path(os.environ["HEFESTO_EFIVARS_ROOT"])
     return Path("/sys/firmware/efi/efivars")
@@ -678,7 +635,6 @@ def _chave_privada_do_dkms() -> str:
 
 
 def _raiz_dos_modulos_carregados() -> Path:
-    """O `/sys/module`; o botão de teste `HEFESTO_SYS_MODULE` só vale fora do root."""
     if os.geteuid() != 0 and os.environ.get("HEFESTO_SYS_MODULE"):
         return Path(os.environ["HEFESTO_SYS_MODULE"])
     return Path("/sys/module")
@@ -722,8 +678,6 @@ def _carregado_e_da_casa() -> bool:
 
 
 def _estado_da_chave() -> str:
-    """`inscrita`, `pedida` (a inscrição espera o reinício), `fora` (a leitura respondeu que não
-    está) ou `nao-sei` (não respondeu)."""
     chave = _chave_do_dkms()
     try:
         bytes_da_chave = chave.read_bytes()
@@ -774,9 +728,6 @@ def _chave_nao_garantida() -> bool:
 
 
 def _kernel_assina(kver: str) -> bool | None:
-    """Se o kernel assina módulo, pelo `.config` que o DKMS lê: com a pasta `build`, o
-    `build/.config` (sem o arquivo o DKMS não assina); sem a pasta, o de `/boot`; `None` quando não
-    se lê."""
     build = _modulos_root() / kver / "build"
     if build.is_dir():
         if not os.access(build, os.X_OK):
@@ -801,14 +752,6 @@ def _vazio_ou_ausente(caminho: str) -> bool:
 
 
 def _peca_que_falta_do_par(kver: str = "") -> str:
-    """Com o Secure Boot ligado, a peça do par de chaves do DKMS que não está onde se lê (ou
-    está vazia): `a chave privada` ou `o certificado` (`a chave privada e o certificado` quando
-    faltam as duas); vazio quando o par está inteiro ou o DKMS não o pede.
-
-    O DKMS 3.0.4 a 3.1.6 gera um par novo quando falta qualquer uma das duas peças, e o par novo
-    nunca é o que a MOK conhece. O kernel que não assina módulo não pede o par: o DKMS não assina
-    nem gera par nele. A chave privada em `pkcs11:` está fora do disco, e o DKMS não gera par.
-    """
     if not _secure_boot_ligado():
         return ""
     if kver and _kernel_assina(kver) is False:
@@ -825,7 +768,6 @@ def _peca_que_falta_do_par(kver: str = "") -> str:
 
 
 def _sem_a_chave_privada(kver: str = "") -> bool:
-    """O par de chaves do DKMS não está inteiro: falta a chave privada ou o certificado."""
     return bool(_peca_que_falta_do_par(kver))
 
 

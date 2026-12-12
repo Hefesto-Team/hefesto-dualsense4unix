@@ -1,4 +1,3 @@
-"""CLI do histórico de perfis e do `doctor --perfis`."""
 from __future__ import annotations
 
 import json
@@ -46,12 +45,11 @@ def _perfil(nome: str = "ficticio03", *, match: Match | None = None, priority: i
 
 
 def test_historico_lista_as_versoes_com_match_e_prioridade(dir_perfis: Path) -> None:
-    """A tabela mostra o que mudou entre as versões, não só nomes de arquivo."""
     save_profile(_perfil(priority=10))
     save_profile(_perfil(priority=191, match=MatchAny()))
     save_profile(_perfil(priority=20))
 
-    resultado = runner.invoke(app, ["profile", "historico", "ficticio03"])  # (noqa-acento)
+    resultado = runner.invoke(app, ["profile", "historico", "ficticio03"])
     assert resultado.exit_code == 0, resultado.output
     saida = resultado.output
     assert "criteria" in saida
@@ -61,13 +59,12 @@ def test_historico_lista_as_versoes_com_match_e_prioridade(dir_perfis: Path) -> 
 
 def test_historico_de_perfil_sem_versoes_explica(dir_perfis: Path) -> None:
     save_profile(_perfil())
-    resultado = runner.invoke(app, ["profile", "historico", "ficticio03"])  # (noqa-acento)
+    resultado = runner.invoke(app, ["profile", "historico", "ficticio03"])
     assert resultado.exit_code == 0
     assert "sem histórico" in resultado.output
 
 
 def test_restore_devolve_o_perfil_pela_linha_de_comando(dir_perfis: Path) -> None:
-    """MORDIDA: sem o comando `restore`, o exit code vira 2 (comando ausente)."""
     save_profile(_perfil(priority=10))
     original = (dir_perfis / "ficticio03.json").read_bytes()
     save_profile(_perfil(priority=191, match=MatchAny()))
@@ -96,11 +93,10 @@ def test_restore_sem_historico_sai_com_erro_e_aponta_o_caminho(dir_perfis: Path)
     save_profile(_perfil())
     resultado = runner.invoke(app, ["profile", "restore", "ficticio03"])
     assert resultado.exit_code == 1
-    assert "profile historico ficticio03" in resultado.output  # (noqa-acento)
+    assert "profile historico ficticio03" in resultado.output
 
 
 def test_doctor_perfis_acusa_o_arranjo_corrompido(dir_perfis: Path) -> None:
-    """O detector chega à tela, e o comando SAI 1 quando o achado é grave."""
     save_profile(_perfil("desktop_do_usuario", match=MatchAny(), priority=100))
     save_profile(_perfil("ficticio03", priority=80))
 
@@ -122,7 +118,6 @@ def test_doctor_perfis_sai_zero_no_disco_saudavel(dir_perfis: Path) -> None:
 def test_doctor_perfis_nao_chama_o_doctor_sh_nem_o_ipc(
     dir_perfis: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`--perfis` é o caminho RÁPIDO: sem script de infra, sem daemon."""
 
     def _proibido(*_a: object, **_k: object) -> object:
         raise AssertionError("doctor --perfis não pode rodar subprocesso")
@@ -137,7 +132,6 @@ def test_doctor_perfis_nao_chama_o_doctor_sh_nem_o_ipc(
 def test_bloco_de_perfis_sobrevive_a_diretorio_ilegivel(
     dir_perfis: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Falha de leitura vira WARN — o doctor não pode explodir no meio."""
 
     def _explode() -> list[Profile]:
         raise OSError("permissão negada")

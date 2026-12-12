@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""A RÉGUA DOS BOTÕES: o clique chega ao daemon, com o método e os parâmetros."""
 from __future__ import annotations
 
 import pathlib
@@ -20,7 +19,6 @@ MESA = [{"pref": "p1", "jogador": 1, "uniq": UNIQ, "nome": "Régua",
 
 
 def _pacotes():
-    """Os módulos de pacote, com o que cada um declara sobre os seus botões."""
     import importlib
 
     fora = []
@@ -31,15 +29,12 @@ def _pacotes():
 
 
 def _provas():
-    """Cada prova declarada, com o nome do pacote que a declarou."""
     for nome, mod in _pacotes():
         for prova in getattr(mod, "PROVAS", ()):
             yield nome, prova
 
 
 class PonteDeMentira:
-    """Um dublê da `pacotes/ponte.py`, que guarda o que foi chamado."""
-
     def __init__(self) -> None:
         self.chamadas: list[tuple[str, tuple, dict]] = []
 
@@ -87,7 +82,6 @@ def _clique(**extra) -> dict:
 
 
 def test_o_inventario_le_os_metodos_do_daemon():
-    """Zero métodos é ERRO, não silêncio."""
     from tests.unit import inventario_do_daemon as daemon
 
     m = daemon.metodos()
@@ -99,7 +93,6 @@ def test_o_inventario_le_os_metodos_do_daemon():
 
 
 def test_nenhum_pacote_cita_metodo_que_o_daemon_nao_atende(pac):
-    """Um nome inventado aparece AQUI, não na mão de quem clica."""
     import importlib
 
     from tests.unit import inventario_do_daemon as daemon
@@ -118,7 +111,6 @@ def test_nenhum_pacote_cita_metodo_que_o_daemon_nao_atende(pac):
 
 @pytest.mark.parametrize("nome", [n for n, _ in _pacotes()])
 def test_a_aba_tem_o_piso_de_gestos(pac, nome):
-    """`PISO_DA_ABA` é declarado no pacote e SÓ SOBE."""
     import importlib
 
     mod = importlib.import_module(f"pacotes.{nome}")
@@ -136,31 +128,14 @@ def test_a_aba_tem_o_piso_de_gestos(pac, nome):
     ("pacote", "prova"), list(_provas()),
     ids=lambda x: x if isinstance(x, str) else x.get("gesto", "?"))
 def test_o_gesto_chama_a_funcao_certa(pac, ctx, pacote, prova):
-    """O coração da régua: o clique vira chamadas à ponte, com os argumentos.
-
-    E a ponte é o `app/ipc_bridge.py` — a mesma camada que a GUI estável usa.
-    A prova é DECLARADA PELO PACOTE, no `PROVAS`, para que ligar uma aba não
-    exija editar este arquivo (e oito abas em paralelo não virem oito
-    conflitos).
-
-    A forma de uma prova:
-
-        {"pagina": "04-iluminacao.html", "gesto": "cor",  # (noqa-acento) chave do contrato
-         "clique": {"hex": "#FF8000"},
-         "chama": [("led_set", ((255, 128, 0),), {"uniq": UNIQ})]}
-
-    `chama` é a lista, NA ORDEM: um botão pode precisar de duas chamadas — o
-    "Automático" larga o claim e então pinta a cor padrão, e invertidas o reset
-    apagaria a cor que acabou de ir.
-    """
-    fn = pac.gesto_da_pagina(prova["pagina"], prova["gesto"])  # (noqa-acento)
-    assert fn is not None, f"{prova['pagina']}:{prova['gesto']} não tem dono"  # (noqa-acento)
+    fn = pac.gesto_da_pagina(prova["pagina"], prova["gesto"])
+    assert fn is not None, f"{prova['pagina']}:{prova['gesto']} não tem dono"
 
     p = PonteDeMentira()
     fn(ctx, _clique(**prova.get("clique", {})), p)
 
     assert p.chamadas, (
-        f"{prova['pagina']}:{prova['gesto']} não chamou NADA. É o defeito que "  # (noqa-acento)
+        f"{prova['pagina']}:{prova['gesto']} não chamou NADA. É o defeito que "
         f"esta régua existe para pegar: o gesto registrado que não faz nada "
         f"passa por qualquer teste de registro, e na tela o clique some sem "
         f"uma linha de erro.")
@@ -168,7 +143,7 @@ def test_o_gesto_chama_a_funcao_certa(pac, ctx, pacote, prova):
     esperado = prova["chama"]
     nomes = [c[0] for c in p.chamadas]
     assert nomes == [e[0] for e in esperado], (
-        f"{prova['pagina']}:{prova['gesto']} chamou {nomes}, esperava "  # (noqa-acento)
+        f"{prova['pagina']}:{prova['gesto']} chamou {nomes}, esperava "
         f"{[e[0] for e in esperado]}. A ORDEM importa.")
     for (chamou, a, kw), (_, args, kwargs) in zip(p.chamadas, esperado, strict=True):
         assert a == tuple(args), (
@@ -180,7 +155,6 @@ def test_o_gesto_chama_a_funcao_certa(pac, ctx, pacote, prova):
 
 
 def test_nenhum_gesto_chama_funcao_que_a_ponte_nao_tem():
-    """O dublê responde a qualquer nome — quem confere a existência é isto."""
     import importlib
 
     from pacotes import ponte
@@ -196,7 +170,6 @@ def test_nenhum_gesto_chama_funcao_que_a_ponte_nao_tem():
 
 
 def test_o_gesto_recusa_o_clique_sem_controle(pac, ctx):
-    """Um clique de cor sem dono pintaria a barra dos QUATRO em vez de uma."""
     fn = pac.gesto_da_pagina("04-iluminacao.html", "cor")
     p = PonteDeMentira()
     with pytest.raises(ValueError):
@@ -205,7 +178,6 @@ def test_o_gesto_recusa_o_clique_sem_controle(pac, ctx):
 
 
 def test_um_botao_sem_dono_devolve_none(pac):
-    """`None` é o estado honesto — e quem chama tem de RECUSAR DIZENDO."""
     from hefesto_dualsense4unix.interface.pacotes import a09_sistema
 
     sem_motor = sorted(a09_sistema.SEM_MOTOR)

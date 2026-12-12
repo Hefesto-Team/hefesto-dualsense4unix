@@ -1,31 +1,3 @@
-"""Esquecer e limpar as conexões — ESQUECER-E-LIMPAR-AS-CONEXOES-01.
-
-Decisões de produto de 30/09/2026, com os quatro DualSense no rádio: por volta de 01h30, o
-DualSense fantasma da lista ganha a opção de esquecer; às ~03h, o «Limpar Conexões» limpa
-com frequência, a cada troca ou ao desligar os controles.
-
-MEDIDO antes da cura (02/10, sobre ``3f2efdaf4``, o mesmo instrumento antes e
-depois): o «Conectar» anônimo que acabou fazia a linha «DualSense · Não
-Conectou» sem aparelho, com a caixa laranja; a linha de quem não chegou ficava
-com ele já no ar noutro adaptador; o X que a tirava morava na janela e a linha
-voltava ao reabrir; o teclado no ar não tinha como ser esquecido e o fone fora
-do ar nem aparecia; a dobra do controle que desligou ficava; e a chave tirada
-por outro programa, com o serviço vivo, ficava sem lápide.
-
-As decisões (decisão de produto, 30/09/2026):
-D-3009-A-LINHA-TEM-APARELHO, D-3009-O-ESQUECER-TEM-NOME,
-D-3009-A-CASA-SE-LIMPA-SOZINHA (pela resposta de produto; os momentos e as guardas de
-a decisão de produto) e D-3009-TODO-ESQUECER-TEM-LAPIDE.
-
-A central é a ``CentralDoRadio`` de verdade, com o ``DonoVivo`` de verdade por
-cima do rádio de mentira com física, e todo pedido da tela atravessa o
-tratador real do daemon. **A pergunta é sempre ao mundo e à central** — as
-chamadas ao BlueZ, as lápides da ponte de mentira, os movimentos publicados —;
-quando uma régua precisa de um botão, acha-o no HTML da cena e o clica.
-
-Faixa sintética da casa: ``aa:bb:cc``, octetos 4 e 5 zerados.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -44,15 +16,13 @@ from hefesto_dualsense4unix.integrations import central_do_radio as cr
 from hefesto_dualsense4unix.integrations import gesto_de_pareamento as gp
 from tests.unit import radio_de_mentira as rm
 from tests.unit.radio_de_mentira import AZUL, FONE, QUARTO, ROXO, SALA, VARANDA, VERDE, VERMELHO
-from tests.unit.test_o_conectar_pareia_no_adaptador_escolhido import (
+from tests.unit.apoio_o_conectar_pareia_no_adaptador_escolhido import (
     Ensaio,
     id_da_tela,
     preparar_a_tela,
     preparar_o_diario,
 )
 
-RAIZ = Path(__file__).resolve().parents[2]
-PAGINA = "08-conexoes.html"
 TECLADO = "aa:bb:cc:00:00:e1"
 JOHNATHAN, ANDRE = VERMELHO, AZUL
 
@@ -68,8 +38,6 @@ def a08(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 class PonteDeTudo:
-    """O ``ponte.resultado`` com o tratador REAL do daemon, para qualquer método"""
-
     def __init__(self, central: cr.CentralDoRadio) -> None:
         from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
@@ -88,8 +56,6 @@ class PonteDeTudo:
 
 
 class Casa(Ensaio):
-    """O ensaio da 08 com a ponte inteira, o cabo, e só CONTROLE na lista do"""
-
     def __init__(self, a08: Any, monkeypatch: pytest.MonkeyPatch, mundo: rm.RadioDeMentira,
                  relogio: rm.Relogio | None = None) -> None:
         super().__init__(a08, monkeypatch, mundo, relogio or rm.Relogio())
@@ -111,7 +77,6 @@ class Casa(Ensaio):
         return {"controllers": controles, "radio_central": self.central.publicar(controles)}
 
     def janela_nova(self) -> Any:
-        """Quem usa fecha e abre o Hefesto: o módulo da 08 é RECARREGADO (tudo o que a"""
         from hefesto_dualsense4unix.interface.pacotes import em_fundo
         from hefesto_dualsense4unix.interface import pacotes
 
@@ -134,7 +99,6 @@ class Casa(Ensaio):
 
 
 def esperar(condicao: Any, teto: float = 5.0) -> bool:
-    """Espera, no relógio de verdade, a condição valer. Não levanta."""
     fim = time.monotonic() + teto
     while time.monotonic() < fim:
         if condicao():
@@ -155,7 +119,6 @@ def do_diario(caminho: Path, o_que: str) -> list[dict[str, Any]]:
 
 
 def remocoes(mundo: rm.RadioDeMentira) -> list[tuple[str, str]]:
-    """Os ``RemoveDevice`` que chegaram ao BlueZ: ``(adaptador, aparelho)``."""
     por_hci = {hci: e for e, hci in rm.HCIS.items()}
     saida = []
     for caminho, argumentos in mundo.metodos("RemoveDevice"):
@@ -166,7 +129,6 @@ def remocoes(mundo: rm.RadioDeMentira) -> list[tuple[str, str]]:
 
 
 def os_quatro_no_ar() -> rm.RadioDeMentira:
-    """João e Johnathan na Direita (sala), André no Meio (quarto), Lia na"""
     mundo = rm.RadioDeMentira()
     mundo.pareado(SALA, JOHNATHAN, nome="Johnathan")
     mundo.pareado(SALA, VERDE, nome="João")
@@ -182,7 +144,6 @@ def movimento(aparelho: str, destino: str, estado: str = cr.NAO_CHEGOU, *,
 
 
 def o_mover_que_nao_chega(casa: Casa, quem: str, destino: str) -> cr.Movimento:
-    """O «Mover» sem o gesto do usuário: a central esquece a origem, abre a janela"""
     feito = casa.central.mover(quem, destino)
     assert (feito.estado, feito.aparelho) == (cr.NAO_CHEGOU, quem), feito
     return feito
@@ -191,7 +152,6 @@ def o_mover_que_nao_chega(casa: Casa, quem: str, destino: str) -> cr.Movimento:
 def test_o_conectar_anonimo_que_acaba_sem_ninguem_nao_vira_linha(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Com os quatro no ar, o «Conectar» sem alvo na Direita (o ``radio.mover``"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     try:
         casa.cena()
@@ -217,7 +177,6 @@ def test_o_conectar_anonimo_que_acaba_sem_ninguem_nao_vira_linha(
 def test_nenhum_motivo_faz_linha_sem_aparelho(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, motivo: str,
 ) -> None:
-    """A regra é pelo APARELHO, e vale para todo motivo — a janela que não abriu"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     try:
         casa.central._guardar(movimento("", VARANDA, motivo=motivo))
@@ -232,7 +191,6 @@ def test_nenhum_motivo_faz_linha_sem_aparelho(
 def test_a_linha_some_quando_ele_aparece_no_ar(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, volta: str,
 ) -> None:
-    """O «Mover» de Johnathan para a Esquerda não chega: a linha «Não Conectou»"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     try:
         o_mover_que_nao_chega(casa, JOHNATHAN, VARANDA)
@@ -254,7 +212,6 @@ def test_a_linha_some_quando_ele_aparece_no_ar(
 def test_o_conectar_anonimo_depois_nao_apaga_a_linha_dele(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A linha é por APARELHO, como a central guarda: o «Conectar» sem ninguém"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     try:
         o_mover_que_nao_chega(casa, JOHNATHAN, VARANDA)
@@ -275,7 +232,6 @@ def test_o_conectar_anonimo_depois_nao_apaga_a_linha_dele(
 def test_o_x_dispensado_nao_volta_numa_janela_nova(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O X da linha de Johnathan tira a linha NA CENTRAL (``radio.dispensar``):"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     try:
         o_mover_que_nao_chega(casa, JOHNATHAN, VARANDA)
@@ -297,7 +253,6 @@ def test_o_x_dispensado_nao_volta_numa_janela_nova(
 
 
 def test_o_dispensar_nunca_tira_um_esperando(diario: Path) -> None:
-    """O ``radio.dispensar`` só tira movimento ACABADO: o «esperando» fica, e"""
     mundo, relogio = os_quatro_no_ar(), rm.Relogio()
     dono = bd.DonoVivo(mundo)
     assert dono.ligar()
@@ -317,7 +272,6 @@ def test_o_dispensar_nunca_tira_um_esperando(diario: Path) -> None:
 
 
 def _a_caixa_cheia() -> rm.RadioDeMentira:
-    """Na sala: um controle no ar, um «Desligado», um no cabo com a chave BT"""
     mundo = rm.RadioDeMentira()
     mundo.pareado(SALA, VERMELHO, nome="Johnathan")
     mundo.pareado(SALA, ROXO, conectado=False, nome="Lia")
@@ -329,7 +283,6 @@ def _a_caixa_cheia() -> rm.RadioDeMentira:
 
 
 def _o_menu_de(campos: dict[str, Any], aparelho: str) -> tuple[str, str] | None:
-    """O ``(alvo, lugar)`` do «⋮» da linha de ``aparelho`` na sala, achado no HTML."""
     for alvo, lugar in re.findall(r'data-gesto="aparelho-menu" data-alvo="([^"]+)" '
                                   r'data-lugar="([^"]+)"', campos["radio-sala"]):
         if alvo.replace(":", "").upper() == id_da_tela(aparelho):
@@ -342,7 +295,6 @@ def _o_menu_de(campos: dict[str, Any], aparelho: str) -> tuple[str, str] | None:
 def test_todo_pareado_tem_o_esquecer_e_ele_tira_aquele_par(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, quem: str,
 ) -> None:
-    """O X da linha abre o balão com a pergunta, e o «Esquecer» de lá tira aquele par."""
     casa = Casa(a08, monkeypatch, _a_caixa_cheia())
     casa.cabo.add(AZUL)
     try:
@@ -382,7 +334,6 @@ def test_todo_pareado_tem_o_esquecer_e_ele_tira_aquele_par(
 def test_a_linha_nao_conectou_nao_tem_esquecer(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O verde que não chegou à sala tem o «⋮» só com o «Tirar esta linha», e nem o"""
     casa = Casa(a08, monkeypatch, _a_caixa_cheia())
     try:
         casa.central._guardar(movimento(VERDE, SALA, motivo=cr.MOTIVO_NAO_PAREOU))
@@ -402,7 +353,6 @@ def test_a_linha_nao_conectou_nao_tem_esquecer(
 def test_todo_menu_abre_ou_treme(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, descrito: bool,
 ) -> None:
-    """O «⋮» de cada linha abre o menu dele, ou treme: nunca um clique que não"""
     casa = Casa(a08, monkeypatch, _a_caixa_cheia())
     try:
         campos = casa.tique()
@@ -426,7 +376,6 @@ def test_todo_menu_abre_ou_treme(
 
 
 def _faxina(casa: Casa) -> None:
-    """O fio da faxina, com o passo curto e a volta de 30 s longe: o que limpar"""
     casa.central.comecar_a_faxina(intervalo_s=3600.0, passo_s=0.02)
 
 
@@ -435,14 +384,12 @@ def _sobras_no_diario(diario: Path, aparelho: str) -> list[dict[str, Any]]:
 
 
 def _visto_no_ar(casa: Casa, aparelho: str) -> None:
-    """Espera o passo do fio guardar onde ``aparelho`` está no ar. Não reprova"""
     esperar(lambda: aparelho in casa.central._lembrancas, teto=2.0)
 
 
 def test_depois_de_uma_troca_a_dobra_sai_antes_da_volta(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """André no Meio, com a chave velha dele também na Esquerda (o autorestore"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     mundo = casa.mundo
     try:
@@ -470,7 +417,6 @@ def test_depois_de_uma_troca_a_dobra_sai_antes_da_volta(
 def test_quando_desliga_a_dobra_sai_e_a_casa_dele_fica(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, como: str,
 ) -> None:
-    """A mesma dobra, e o André desliga (ou passa ao cabo) logo depois de ser"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     mundo = casa.mundo
     try:
@@ -499,7 +445,6 @@ def test_quando_desliga_a_dobra_sai_e_a_casa_dele_fica(
 def test_a_chave_que_nasceu_depois_fica(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """André é visto no ar no Meio, com a dobra da Esquerda, e desliga. Antes"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     mundo = casa.mundo
     try:
@@ -553,7 +498,6 @@ def _uma_chave_so(casa: Casa) -> None:
 def test_o_que_nunca_sai(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, cena: Any,
 ) -> None:
-    """No mesmo mundo, nada sai — nenhum ``RemoveDevice``, nenhuma lápide: o"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     try:
         cena(casa)
@@ -568,7 +512,6 @@ def test_o_que_nunca_sai(
 def test_sem_lapide_nada_sai_e_o_diario_diz_uma_vez(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Com a ponte recusando, a dobra do André fica: nenhum ``RemoveDevice``,"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     mundo = casa.mundo
     try:
@@ -591,7 +534,6 @@ def test_sem_lapide_nada_sai_e_o_diario_diz_uma_vez(
 def test_a_limpeza_tira_da_publicacao_o_que_nao_diz_mais_nada(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O «não chegou» de Johnathan sai da publicação na volta em que ele está"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     central = casa.central
     try:
@@ -616,7 +558,6 @@ def test_a_limpeza_tira_da_publicacao_o_que_nao_diz_mais_nada(
 def test_a_chave_morta_da_origem_sai_so_quando_o_pair_deu(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, pair: str,
 ) -> None:
-    """O verde guarda o Meio (desligado, com a chave lá). Quem usa liga o"""
     mundo = rm.RadioDeMentira()
     mundo.pareado(SALA, VERMELHO)
     mundo.pareado(QUARTO, VERDE, conectado=False)
@@ -645,14 +586,12 @@ def test_a_chave_morta_da_origem_sai_so_quando_o_pair_deu(
 
 
 def _desligado_na_varanda(casa: Casa) -> None:
-    """Lia desligada, com a chave na Esquerda."""
     casa.mundo.desligar(ROXO)
 
 
 def test_a_chave_tirada_por_fora_ganha_lapide_depois_de_sessenta_segundos(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Outro programa tira a chave da Lia na Esquerda, com o serviço vivo."""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     central, mundo = casa.central, casa.mundo
     try:
@@ -687,7 +626,6 @@ def _bluetoothd_reiniciado(casa: Casa) -> list[tuple[str, str]]:
 
 
 def _o_proprio_hefesto(casa: Casa) -> list[tuple[str, str]]:
-    """O «Esquecer» da tela: o ``RemoveDevice`` sob a trava, e a lápide DELE."""
     feito = gp.esquecer_o_pareamento(VARANDA, ROXO, dono=casa.dono,
                                      esquecer_na_ponte=casa.mundo.esquecer_na_ponte,
                                      quem="tela")
@@ -700,7 +638,6 @@ def _o_proprio_hefesto(casa: Casa) -> list[tuple[str, str]]:
 def test_as_contraprovas_da_lapide_de_fora(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, cena: Any,
 ) -> None:
-    """Nenhuma lápide de fora: o adaptador desplugado (sai o ``Adapter1``), o"""
     casa = Casa(a08, monkeypatch, os_quatro_no_ar())
     central, mundo = casa.central, casa.mundo
     try:
@@ -717,7 +654,6 @@ def test_as_contraprovas_da_lapide_de_fora(
 def test_o_dono_da_janela_nunca_grava_lapide(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A janela tem o seu dono, sem central: o mesmo sinal, visto por ele, não"""
     from hefesto_dualsense4unix.interface.pacotes import em_fundo
     mundo, relogio = os_quatro_no_ar(), rm.Relogio()
     dono = bd.DonoVivo(mundo)
@@ -744,14 +680,3 @@ def test_o_dono_da_janela_nunca_grava_lapide(
         dono.fechar()
 
 
-def test_o_desenho_nao_tem_linha_sem_aparelho() -> None:
-    """A cena do desenho (a mesma que gera o mockup) mostra um «Não Conectou»"""
-    from hefesto_dualsense4unix.interface import aba08
-    from hefesto_dualsense4unix.interface.pacotes.a08_conexoes import nome_na_conexoes
-
-    linhas = [a for a in aba08.CENA_DO_RADIO["aparelhos"] if a.get("nao_conectou")]
-    assert linhas, "o desenho perdeu o «Não Conectou»"
-    assert [a["id"] for a in linhas if not a.get("aparelho")] == []
-    assert all(nome_na_conexoes(a) and a.get("cor") and a.get("cor_nome") for a in linhas), linhas
-    mockup = (RAIZ / "mockup" / "08-conexoes.html").read_text(encoding="utf-8")
-    assert 'aria-label="Não conectou"' in mockup

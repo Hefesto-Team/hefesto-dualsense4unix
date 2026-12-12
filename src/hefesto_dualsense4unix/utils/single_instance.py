@@ -1,4 +1,3 @@
-"""Lock de instância única — dois modelos disponíveis."""
 from __future__ import annotations
 
 import contextlib
@@ -31,12 +30,6 @@ def _pid_file(name: str) -> Path:
 
 
 def is_alive(pid: int) -> bool:
-    """Retorna True se o processo existe, é sinalizável pelo user atual e não é zumbi.
-
-    O zumbi já saiu (soltou o lock e as portas) e só espera o pai recolhê-lo,
-    mas o `kill(pid, 0)` ainda o acha: sem olhar o estado, a troca de instância
-    esperava o prazo inteiro do desligamento por um processo que já tinha saído.
-    """
     if pid <= 0:
         return False
     try:
@@ -49,7 +42,6 @@ def is_alive(pid: int) -> bool:
 
 
 def _e_zumbi(pid: int) -> bool:
-    """O estado do `/proc/<pid>/stat` (o campo depois do nome) é `Z` ou `X`."""
     try:
         stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -59,7 +51,6 @@ def _e_zumbi(pid: int) -> bool:
 
 
 def _read_proc_comm(pid: int) -> str | None:
-    """Lê `/proc/<pid>/comm` (nome curto de até 16 chars). Retorna None em falha."""
     try:
         raw = Path(f"/proc/{pid}/comm").read_text(encoding="utf-8", errors="replace")
     except (FileNotFoundError, ProcessLookupError, PermissionError, OSError):
@@ -68,7 +59,6 @@ def _read_proc_comm(pid: int) -> str | None:
 
 
 def _read_proc_cmdline(pid: int) -> str | None:
-    """Lê `/proc/<pid>/cmdline` (args NUL-separados). Retorna None em falha."""
     try:
         raw = Path(f"/proc/{pid}/cmdline").read_bytes()
     except (FileNotFoundError, ProcessLookupError, PermissionError, OSError):
@@ -77,22 +67,6 @@ def _read_proc_cmdline(pid: int) -> str | None:
 
 
 def _is_hefesto_dualsense4unix_process(pid: int) -> bool:
-    """Confirma se o PID corresponde a um processo do Hefesto - DualSense4Unix.
-
-    Defesa contra reciclagem de PID: o kernel pode reatribuir o PID a outro
-    processo do mesmo usuário (firefox, script pessoal) após crash do daemon.
-    Antes de enviar SIGTERM ao suposto predecessor, confirmamos via `/proc`.
-
-    Heurística (inclusiva; qualquer match basta):
-      1. `comm` contém "hefesto" (daemon rodando como entry point `hefesto`).
-      2. `cmdline` contém "hefesto" (GUI rodando como
-         `python3 <árvore>/scripts/abrir_interface.py` — o caminho da árvore já
-         traz a palavra — ou daemon rodando como
-         `python3 -m hefesto_dualsense4unix daemon start`).
-
-    Falhas de leitura (processo sumiu, EPERM, ausência de `/proc`) retornam
-    False — conservador: na dúvida, NÃO mata.
-    """
     if pid <= 0:
         return False
 
@@ -128,17 +102,6 @@ def _read_existing_pid(path: Path) -> int | None:
 
 
 def _terminate_predecessor(pid: int) -> None:
-    """SIGTERM, espera o desligamento inteiro, e só então SIGKILL. No-op se já morreu.
-
-    A espera sai assim que o predecessor some, então o custo é o tempo real do
-    desligamento; `PRAZO_DO_DESLIGAMENTO_S` é só o teto de quem estoura.
-
-    Defesa em profundidade (AUDIT-FINDING-SINGLE-INSTANCE-PID-RECYCLE-01):
-    antes de sinalizar, confirma via `/proc/<pid>/comm` e `/proc/<pid>/cmdline`
-    que o processo ainda é do Hefesto - DualSense4Unix. Se o PID foi reciclado pelo kernel para
-    outro processo do mesmo usuário, trata o pid file como órfão e retorna sem
-    enviar nenhum sinal.
-    """
     if not is_alive(pid):
         return
     if not _is_hefesto_dualsense4unix_process(pid):
@@ -174,7 +137,6 @@ def _terminate_predecessor(pid: int) -> None:
 
 
 def acquire_or_takeover(name: str) -> int:
-    """Adquire o lock para `name`, matando predecessor se houver."""
     path = _pid_file(name)
     predecessor = _read_existing_pid(path)
     if predecessor is not None and predecessor != os.getpid():
@@ -225,7 +187,6 @@ def acquire_or_bring_to_front(
     bring_to_front_cb: Callable[[int], None],
     fallback_takeover_after_sec: float = 2.0,
 ) -> int | None:
-    """Adquire o lock para `name` com modelo "primeira vence"."""
     path = _pid_file(name)
     predecessor = _read_existing_pid(path)
 
@@ -326,7 +287,6 @@ def _caminho_da_porta(name: str) -> Path:
 
 
 def abrir_a_porta_de_frente(name: str) -> socket.socket:
-    """Abre a porta por onde chegam os pedidos de vir à frente, e a devolve."""
     caminho = _caminho_da_porta(name)
     with contextlib.suppress(FileNotFoundError):
         caminho.unlink()
@@ -340,12 +300,10 @@ def abrir_a_porta_de_frente(name: str) -> socket.socket:
 
 
 def porta_de_frente(name: str) -> socket.socket | None:
-    """A porta que este processo abriu para ``name``, ou ``None``."""
     return _PORTAS.get(name)
 
 
 def pedir_a_frente(name: str, pid: int) -> bool:
-    """Pede ao dono da janela (``pid``) que a traga para a frente; ``True`` se o dono atendeu."""
     token = next(
         (os.environ[v] for v in _VARIAVEIS_DO_TOKEN if os.environ.get(v)), ""
     )
@@ -371,7 +329,6 @@ def pedir_a_frente(name: str, pid: int) -> bool:
 
 
 def ler_o_pedido(porta: socket.socket) -> str | bool | None:
-    """Atende UM pedido da fila da porta: o token, ``None`` sem token, ``False`` sem pedido."""
     try:
         conexao, _ = porta.accept()
     except (BlockingIOError, InterruptedError):
@@ -391,17 +348,7 @@ def ler_o_pedido(porta: socket.socket) -> str | bool | None:
     return token or None
 
 
-is_hefesto_dualsense4unix_process = _is_hefesto_dualsense4unix_process
-
-
 def quem_segura_a_vez(name: str) -> int | None:
-    """O número de quem segura a vez de `name` agora, ou `None` se ninguém a segura.
-
-    Quem segura é quem mantém o `flock` do arquivo de número (`acquire_or_takeover`): o lock
-    morre com o processo, ao contrário do número, que fica no arquivo depois da saída e pode cair
-    noutro processo vivo. Por isso tenta `LOCK_SH|LOCK_NB`: se consegue, não há dono e o número é
-    velho; se não, o número é de quem segura. Nunca cria nem apaga o arquivo.
-    """
     path = _pid_file(name)
     if not path.exists():
         return None
@@ -420,7 +367,6 @@ def quem_segura_a_vez(name: str) -> int | None:
 
 
 def release(name: str) -> None:
-    """Libera o lock (e a porta de frente, se houver) explicitamente. No-op se ausente."""
     porta = _PORTAS.pop(name, None)
     if porta is not None:
         with contextlib.suppress(OSError):
@@ -441,7 +387,6 @@ __all__ = [
     "acquire_or_bring_to_front",
     "acquire_or_takeover",
     "is_alive",
-    "is_hefesto_dualsense4unix_process",
     "ler_o_pedido",
     "pedir_a_frente",
     "porta_de_frente",

@@ -1,12 +1,3 @@
-"""A Chegada e a Assinatura: o aperto de mão de cada controle ao entrar na mesa (20/10/2026).
-
-Ao conectar, a barra sobe na cor do controle, a háptica dá um Toque e o gatilho clica uma vez. O
-Toque tem a nota da unidade, pela cor do plástico e nunca pelo número do jogador: a nota vem da
-coluna `nota_hz` do `cores-do-dualsense.csv`, que é o dono. O Toque sai assim que a háptica tem por
-onde; a luz e o clique, que a rajada da Steam pisa, esperam a rajada passar (um gatilho de fim
-de sequência, como o da lightbar). Cede ao que o jogo já escreveu e vale em todo estilo, menos o
-Nativo e o Personalizado, no cabo e no rádio.
-"""
 from __future__ import annotations
 
 import time
@@ -34,8 +25,6 @@ PASSO_DA_SUBIDA_S = 0.12
 
 @dataclass
 class PontasDaChegada:
-    """Tudo o que a Chegada pergunta ou escreve, injetado (e por isso testável)."""
-
     pode: Callable[[], bool]
     conectados: Callable[[], frozenset[str]]
     jogo_escreve: Callable[[str, str], bool]
@@ -50,20 +39,12 @@ class PontasDaChegada:
 
 
 def a_chegada_vale(estilo: str | None, modo_nativo: bool) -> bool:
-    """Todo estilo vale, menos o Nativo e o Personalizado; nunca no Modo Nativo.
-
-    Sem estilo (o perfil não escolheu nenhum) é como o Personalizado: a mão da pessoa manda.
-    """
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import SEM_COR
 
     return bool(estilo) and estilo not in SEM_COR and not modo_nativo
 
 
 def nota_da_unidade(daemon: Any, uniq: str) -> int | None:
-    """A nota (Hz) da cor do plástico de ``uniq``; ``None`` quando a fábrica ainda não disse.
-
-    A nota é da UNIDADE: vem da identidade de fábrica, nunca da posição nem do número de jogador.
-    """
     registro = getattr(daemon, "identity_registry", None)
     ler = getattr(registro, "identidade_de_fabrica", None)
     if not callable(ler):
@@ -73,8 +54,6 @@ def nota_da_unidade(daemon: Any, uniq: str) -> int | None:
 
 
 class Chegada:
-    """Os controles que chegaram desde a última Chegada, e o aperto de mão deles."""
-
     def __init__(self, pontas: PontasDaChegada) -> None:
         self._pontas = pontas
         self._pendentes: dict[str, None] = {}
@@ -87,11 +66,9 @@ class Chegada:
 
     @property
     def subindo(self) -> frozenset[str]:
-        """Os controles cuja barra a subida está pintando agora: o laço da luz não os pinta."""
         return self._subindo
 
     def chegou(self, uniq: str) -> None:
-        """Um controle novo na mesa: a Chegada dele fica devida (uma por conexão)."""
         if uniq:
             self._pendentes[uniq] = None
             self._tocados.discard(uniq)
@@ -102,7 +79,6 @@ class Chegada:
 
     @property
     def falta_o_toque(self) -> bool:
-        """Alguém chegou e ainda não sentiu o Toque."""
         return any(uniq not in self._tocados for uniq in tuple(self._pendentes))
 
     def _o_toque(self, uniq: str) -> bool:
@@ -111,11 +87,6 @@ class Chegada:
             self._pontas.tocar(uniq, ENERGIA_DO_TOQUE, "centro", DURACAO_DO_TOQUE_MS, forma))
 
     def responder(self) -> int:
-        """A primeira resposta: o Toque de quem chegou, se a háptica já tem por onde.
-
-        A rajada da Steam não alcança o Toque, e ele sai na hora. Quem não tem por onde fica para a
-        próxima chamada, ou para a Chegada inteira. Devolve quantos tocaram.
-        """
         faltam = [u for u in tuple(self._pendentes) if u not in self._tocados]
         if not faltam or not self._pontas.pode():
             return 0
@@ -129,7 +100,6 @@ class Chegada:
         return tocaram
 
     def tocar(self) -> dict[str, dict[str, bool]]:
-        """A Chegada de todo controle pendente que ainda está na mesa. Devolve o que escreveu."""
         pendentes, self._pendentes = tuple(self._pendentes), {}
         tocados, self._tocados = self._tocados, set()
         if not pendentes or not self._pontas.pode():
@@ -160,7 +130,6 @@ class Chegada:
         return feito
 
     def _subir_a_luz(self, luz: dict[str, RGB]) -> None:
-        """A barra sobe até a cor cheia em todos de uma vez, e o backend a devolve ao desejado."""
         if not luz:
             return
         self._subindo = frozenset(luz)
@@ -175,7 +144,6 @@ class Chegada:
 
 
 def pontas_de_producao(daemon: Any) -> PontasDaChegada:
-    """As pontas do daemon vivo: o estilo, a mesa, o jogo, a cor, o Toque e o gatilho."""
     from hefesto_dualsense4unix.daemon.subsystems.luz_animada import escritor_de_producao
     from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import bloco_do_clique, estilo_ativo
     controller = getattr(daemon, "controller", None)
@@ -225,13 +193,11 @@ def pontas_de_producao(daemon: Any) -> PontasDaChegada:
 
 
 def segurando_a_luz(daemon: Any) -> frozenset[str]:
-    """Os controles cuja barra a Chegada está subindo agora (sem criar a Chegada)."""
     achada = getattr(daemon, "_chegada", None)
     return achada.subindo if isinstance(achada, Chegada) else frozenset()
 
 
 def chegada_de(daemon: Any) -> Chegada:
-    """A :class:`Chegada` DESTE daemon, criada na primeira consulta."""
     achada = getattr(daemon, "_chegada", None)
     if isinstance(achada, Chegada):
         return achada

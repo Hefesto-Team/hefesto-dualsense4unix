@@ -1,14 +1,3 @@
-"""A TABELA DOS SEIS MODOS DA BARRA da aba Jogar: o dono único de cada palavra, cor e giro.
-
-Cada modo guarda a chave do chip na tela, a palavra do serviço (o gesto e a lightbar), a fileira do
-interruptor, o rótulo do chip, o do cartão, a dica, a cor e o desenho do chip. A ordem da tupla é a
-ordem da barra: o Ligado da esquerda para a direita, depois o Desligado. O PS + R3 gira a barra
-inteira nessa ordem (:func:`seguinte_no_giro`); o PS + L3 não tem ação de fábrica
-(`core.acoes_do_gesto.PADRAO`).
-
-Quem precisa de uma lista de modos a deriva daqui; `scripts/check_modos_de_um_dono.py` reprova a
-lista literal fora deste arquivo. Só a biblioteca padrão: o desenho, o serviço e a tela o importam.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -26,8 +15,6 @@ NO_SERVICO_NINTENDO = "nintendo"
 
 @dataclass(frozen=True)
 class Modo:
-    """Um chip da barra: a chave da tela, a palavra do serviço e o que a tela mostra."""
-
     chave: str
     no_servico: str
     fileira: str
@@ -59,20 +46,14 @@ POR_SERVICO: dict[str, Modo] = {m.no_servico: m for m in MODOS}
 
 
 def da_fileira(fileira: str) -> tuple[Modo, ...]:
-    """Os modos de uma metade do interruptor, na ordem da barra."""
     return tuple(m for m in MODOS if m.fileira == fileira)
 
 
 def giro_do_r3() -> tuple[str, ...]:
-    """As palavras do serviço que o PS + R3 percorre, na ordem da barra."""
     return tuple(m.no_servico for m in MODOS if m.no_giro_do_r3)
 
 
 def seguinte_no_giro(atual: str) -> str:
-    """O modo à direita de ``atual`` no giro do PS + R3; do último volta ao primeiro.
-
-    ``atual`` é a palavra do serviço. Desconhecida, o giro recomeça do primeiro.
-    """
     giro = giro_do_r3()
     if atual not in giro:
         return giro[0]
@@ -80,16 +61,13 @@ def seguinte_no_giro(atual: str) -> str:
 
 
 def cores_do_servico() -> dict[str, tuple[int, int, int]]:
-    """A cor da lightbar de cada modo, pela palavra do serviço."""
     return {m.no_servico: m.cor for m in MODOS}
 
 
 def rotulo_do_cartao(no_servico: str) -> str:
-    """A palavra do cartão para a palavra do serviço, ou ``""`` sem modo conhecido."""
     modo = POR_SERVICO.get(no_servico)
     return modo.rotulo_do_cartao if modo is not None else ""
 
 
 def nomes_do_cartao(chaves: tuple[str, ...]) -> dict[str, str]:
-    """``{palavra do serviço: palavra do cartão}`` das ``chaves``, na ordem de ``chaves``."""
     return {chave: rotulo_do_cartao(chave) for chave in chaves}

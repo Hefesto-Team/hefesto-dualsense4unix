@@ -1,12 +1,3 @@
-"""O mapa das atualizações, as versões anteriores e o andamento.
-
-O mapa nasce do botão «Atualizações» da aba Sistema (e sozinho, quando o prazo vence com peça
-nova): uma linha por peça, com o nome, a versão de agora → a nova, o estado por glifo e cor e a
-marca; o «Atualizar tudo» e as versões anteriores no rodapé. O andamento usa a mesma linha, com a
-barra da peça em curso. A explicação mora na dica. A caixa nasce por cima de qualquer aba
-(``JS_DA_CAIXA``) e se repinta inteira a cada mudança. Puro: recebe os dicionários do motor e
-devolve HTML.
-"""
 from __future__ import annotations
 
 import html
@@ -243,7 +234,6 @@ def _ordenadas(itens: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def versao_curta(versao: object) -> str:
-    """A versão do upstream: sem a época e sem o sufixo da distribuição e da casa."""
     texto = str(versao or "").strip()
     texto = re.sub(r"^\d+:", "", texto)
     return re.split(r"[~+]", texto, maxsplit=1)[0]
@@ -300,8 +290,6 @@ def _grupo_do_cartao(item: dict[str, Any]) -> str:
 
 
 def marcavel(item: dict[str, Any]) -> bool:
-    """A peça com versão nova se atualiza; a em dia e a de revisar se reinstalam, se o motor
-    deixa."""
     if item.get("volta", 1) != 1 or item.get("gesto"):
         return False
     grupo = _grupo_do_cartao(item)
@@ -336,7 +324,6 @@ def _selo(classe: str, dica: str) -> str:
 
 def _linha(item: dict[str, Any], classe: str, dica_do_selo: str, meio: str, fim: str,
            dica: str, *, marca: bool = False) -> str:
-    """Uma linha: o ícone, o nome e a versão (a explicação na dica), o meio, o selo e a marca."""
     tag = "label" if marca else "div"
     return (f'<{tag} class="{f"mp-l {classe}".strip()}"><span class="mp-i">'
             f'{_icone(str(item.get("id") or ""))}</span>'
@@ -352,9 +339,6 @@ def _numero(valor: Any) -> float:
 
 
 def _idade(item: dict[str, Any]) -> tuple[str, str]:
-    """A idade da versão nova de fora (``idade_dias``) e a dica com a data da publicação e a de
-    subir sozinha (``sobe_em``, só enquanto falta e só na peça que o Hefesto sobe); vazio sem a
-    data da publicação."""
     publicada = _numero(item.get("publicada_em"))
     if _grupo_do_cartao(item) != "nova" or publicada <= 0 or "idade_dias" not in item:
         return "", ""
@@ -389,8 +373,6 @@ def _linha_do_mapa(item: dict[str, Any]) -> str:
 
 
 def html_do_mapa(conferencia: dict[str, Any]) -> str:
-    """Uma linha por peça: o nome, a idade da versão de fora, a versão de agora → a nova, o
-    estado e a marca."""
     itens = _ordenadas(conferencia.get("pecas") or [])
     return f'<div class="mp-lista">{"".join(_linha_do_mapa(i) for i in itens)}</div>'
 
@@ -401,7 +383,6 @@ def ids_para_atualizar(conferencia: dict[str, Any]) -> list[str]:
 
 def html_da_pergunta(conferencia: dict[str, Any], escolha: dict[str, Any], *,
                      jogo_aberto: bool, nome_do_jogo: str = "", fila_espera: bool = False) -> str:
-    """O mapa das atualizações: o topo, as linhas e o rodapé com o «Atualizar tudo»."""
     n = len(ids_para_atualizar(conferencia))
     jogo = (f'<span>Jogo aberto:</span><span class="jogo">{_e(nome_do_jogo)}</span>'
             if nome_do_jogo else '<span>Jogo aberto</span>')
@@ -433,7 +414,6 @@ def _data(segundos: object) -> str:
 
 
 def html_das_anteriores(anteriores: dict[str, Any], pode_voltar: Sequence[str]) -> str:
-    """As versões anteriores: peça, a de agora, desde quando, e o botão que volta."""
     linhas = []
     for ident in ORDEM_NA_TELA:
         dado = anteriores.get(ident)
@@ -478,7 +458,6 @@ def _etapa_agora(etapas: object) -> str:
 
 
 def _linha_do_andamento(peca: dict[str, Any], *, parada: bool = False) -> str:
-    """A linha do mapa, com o estado da fila: a barra só na peça em curso, o porquê na dica."""
     selo = str(peca.get("selo") or "fila")
     classe, estado = ESTADO_DO_ANDAMENTO.get(selo, ("fila", NA_FILA))
     if parada and classe in ("fila", "aplicando"):
@@ -511,13 +490,10 @@ def _linha_do_andamento(peca: dict[str, Any], *, parada: bool = False) -> str:
 
 
 def oferece_o_reinicio(andamento: dict[str, Any], *, rodando: bool, pede_reinicio: str) -> bool:
-    """O fim da fila que pede o reinício traz o «Reiniciar o computador»; a fila viva ou parada,
-    não."""
     return bool(pede_reinicio) and not rodando and andamento.get("fase") != "parado"
 
 
 def html_da_pergunta_do_reinicio() -> str:
-    """A pergunta do «Reiniciar o computador»: só o «Reiniciar» da pergunta reinicia."""
     return (f'<div class="tn-cx" role="dialog" aria-modal="true" '
             f'aria-label="{ROTULO_DO_REINICIO}">'
             f'<div class="tn-topo"><span class="tn-tit">{PERGUNTA_DO_REINICIO}</span></div>'
@@ -530,7 +506,6 @@ def html_da_pergunta_do_reinicio() -> str:
 
 def html_do_andamento(andamento: dict[str, Any], *, rodando: bool, parando: bool = False,
                       pede_reinicio: str = "", fecha_a_steam: bool = False) -> str:
-    """O total, uma linha por peça e o reinício do serviço; o rodapé muda com a fila."""
     parada = not rodando and andamento.get("fase") == "parado"
     pecas = _ordenadas([p for p in andamento.get("pecas") or [] if isinstance(p, dict)])
     total = andamento.get("total") or {}
@@ -581,7 +556,6 @@ def html_do_andamento(andamento: dict[str, Any], *, rodando: bool, parando: bool
 
 
 def html_do_registro(texto: str) -> str:
-    """O registro da atualização dentro da caixa, com Copiar e Salvar."""
     return (f'<div class="tn-cx larga" role="dialog" aria-modal="true" aria-label="Registro">'
             f'<div class="tn-topo"><span class="tn-tit">Registro</span>'
             f'<button class="tn-x" data-gesto="atualizacoes-fechar"{_dica("Fechar")}>'

@@ -1,46 +1,3 @@
-"""A cor escolhida VAI AO DISCO — e o trilho de brilho para de reescalá-la.
-
-**A QUEIXA DE USO, no ensaio de 09/09/2026**, e o usuário contou as duas metades como
-uma coisa só:
-
-    o controle branco oscilava entre a cor escolhida e o azul, e o deslizante estava estranho.
-
-**O QUE O DISCO DO USUÁRIO DIZIA**, medido no `personalizado.json` naquele dia — o
-override do controle branco, inteiro (o endereço fica de fora: é identidade
-real, e `test_anonimato_de_fixtures.py` reprova até a forma mascarada dele em
-arquivo versionado)::
-
-    <o branco>: {"leds": {"lightbar_brightness": 0.49}}
-
-A cor escolhida não estava ali. Não estava em lugar nenhum:
-`_escrever_a_cor` mandava ao daemon (`led_set_detalhado`) e parava. O daemon a
-guarda na camada VIVA por-uniq, que some no primeiro evento que faça o
-resolvedor reler o perfil — replug, `profile.switch`, reaplicação. O que sobra
-embaixo é a camada automática (`player_slot_color(1)` = `#0000FF`) ou o global
-do perfil (`#2850B4`). **Os dois são azuis**, e é o azul que se via voltar.
-
-**E O TRILHO ERA A MESMA RAIZ.** Sem cor no disco, o gesto `brilho` só podia
-adivinhar a cor pela luz ACESA — que vem pós-escala (D8) — e `cor_escolhida` só
-sabe desfazer a escala dos catorze tons da guia. Toda cor fora deles voltava
-INTEIRA e era escalada por cima de si mesma. Medido no aparelho do usuário, com
-`#2850B4` e o trilho SUBINDO::
-
-    80% -> 60%   (32,64,144) -> (19,38,86)
-    60% -> 70%   (19,38,86)  -> (13,26,60)     <- subiu o brilho, escureceu
-    70% -> 80%   (13,26,60)  -> (10,20,48)
-
-Em oito arrastes a barra morria no preto — e "cor desconhecida" é justamente o
-estado em que `_a_cor_de_agora` cai para a cor do slot. O azul de novo, pela
-outra porta.
-
-**UMA PEDRA NAS DUAS**, e a peça já existia: `_com_a_cor_gravada` (08/09/2026)
-grava a cor COM procedência e tinha UM chamador — desligar o automático.
-Escolher um tom nunca passou por ele.
-
-O LAR É DE MENTIRA — o `conftest` desvia `HOME` e os quatro `XDG_*`. Estes
-testes escrevem perfil de verdade pelo `save_profile` do produto, que é a única
-forma de provar que o DISCO recebeu.
-"""
 from __future__ import annotations
 
 import json
@@ -91,8 +48,6 @@ def _ctx(pac, *, perfil="regua", aceso=None):
 
 
 class PonteDeMentira:
-    """Dublê da ponte: guarda o que foi chamado e devolve o corpo feliz."""
-
     def __init__(self) -> None:
         self.corpo = {"aplicado_em": [UNIQ], "guardado_em": []}
         self.chamadas: list[tuple[str, tuple, dict]] = []
@@ -133,12 +88,6 @@ def _cor_no_disco(caminho) -> list | None:
 
 
 def test_clicar_num_tom_grava_a_cor_no_override_do_usuario(pac, a04):
-    """O estado do disco do usuário em 09/09: brilho sim, cor não. Depois do clique, as duas.
-
-    **A MORDIDA:** tire a chamada de `_guardar_a_cor_no_perfil` do fim de
-    `_escrever_a_cor` e o `lightbar` volta a ser `None` — o disco fica como
-    estava no ensaio, e a cor só vive na camada volátil do daemon.
-    """
     caminho = _semear("regua", campos={"lightbar_brightness": 0.49})
     assert _cor_no_disco(caminho) is None, "o semeado tem de nascer SEM cor"
 
@@ -149,15 +98,6 @@ def test_clicar_num_tom_grava_a_cor_no_override_do_usuario(pac, a04):
 
 
 def test_a_cor_gravada_leva_a_procedencia_do_numero_de_hoje(pac, a04):
-    """Sem o carimbo, a escolha do usuário nasce fóssil e `cores_sem_colisao` a desloca.
-
-    `_e_fossil` lê `lightbar_para_o_numero`: sem ele a peça é `LEGADO` e a
-    regra passa a provar pela FORMA — uma cor igual à do número de outro vira
-    fóssil e volta para a cor do próprio número. O azul, mais uma vez.
-
-    **A MORDIDA:** passe `None` no lugar de `_numero(...)` em
-    `_guardar_a_cor_no_perfil` e o campo some do arquivo.
-    """
     caminho = _semear("regua")
     a04.cor(_ctx(pac), {"uniq": UNIQ, "hex": "FF8000",
                         "tipo": "button", "evento": "click"}, PonteDeMentira())
@@ -167,7 +107,6 @@ def test_a_cor_gravada_leva_a_procedencia_do_numero_de_hoje(pac, a04):
 
 
 def test_gravar_a_cor_preserva_o_brilho_que_ja_estava(pac, a04):
-    """A fusão é POR CAMPO — o override tinha só o brilho, e ele fica."""
     caminho = _semear("regua", campos={"lightbar_brightness": 0.49})
     a04.cor(_ctx(pac), {"uniq": UNIQ, "hex": "FF8000",
                         "tipo": "button", "evento": "click"}, PonteDeMentira())
@@ -178,7 +117,6 @@ def test_gravar_a_cor_preserva_o_brilho_que_ja_estava(pac, a04):
 
 
 def test_apagar_a_barra_pelo_trilho_tambem_grava(pac, a04):
-    """Apagar pelo trilho em 0% é escolha de quem usa; sem gravar, o perfil a reacenderia."""
     caminho = _semear("regua", campos={"lightbar": [255, 128, 0]})
     a04.brilho(_ctx(pac), {"uniq": UNIQ, "valor": "0",
                            "tipo": "input", "evento": "change"}, PonteDeMentira())
@@ -189,7 +127,6 @@ def test_apagar_a_barra_pelo_trilho_tambem_grava(pac, a04):
 
 
 def test_o_trilho_de_brilho_nao_grava_cor(pac, a04):
-    """Ele não escolhe cor, e gravar ali congelaria uma cor que ninguém pediu."""
     caminho = _semear("regua", campos={"lightbar_brightness": 0.5})
     a04.brilho(_ctx(pac), {"uniq": UNIQ, "valor": "70",
                            "tipo": "input", "evento": "change"}, PonteDeMentira())
@@ -204,7 +141,6 @@ def _rgb_que_saiu(ponte: PonteDeMentira) -> tuple:
 
 
 def test_o_trilho_manda_a_cor_do_disco_e_nao_a_luz_acesa(pac, a04):
-    """O caso medido no aparelho do usuário: `#2850B4` a 50%, arrastando para 70%."""
     _semear("regua", campos={"lightbar": list(FORA_DA_GUIA),
                              "lightbar_brightness": 0.5})
     ponte = PonteDeMentira()
@@ -217,7 +153,6 @@ def test_o_trilho_manda_a_cor_do_disco_e_nao_a_luz_acesa(pac, a04):
 
 
 def test_arrastar_dez_vezes_nao_escurece_a_cor(pac, a04):
-    """A prova do acúmulo, que é o que o usuário viu: a barra morrendo no preto."""
     _semear("regua", campos={"lightbar": list(FORA_DA_GUIA),
                              "lightbar_brightness": 0.5})
     aceso = [20, 40, 90]
@@ -234,7 +169,6 @@ def test_arrastar_dez_vezes_nao_escurece_a_cor(pac, a04):
 
 
 def test_a_cor_guardada_le_o_cru_e_devolve_none_quando_nao_ha(a04):
-    """A leitura é do CRU (`perfil.ativo`), e a ausência tem de ser `None`."""
     assert a04._a_cor_guardada({}, UNIQ) is None
     assert a04._a_cor_guardada({"controllers": {CHAVE: {"leds": {}}}}, UNIQ) is None
     assert a04._a_cor_guardada(
@@ -244,16 +178,6 @@ def test_a_cor_guardada_le_o_cru_e_devolve_none_quando_nao_ha(a04):
 
 
 def test_perfil_ativo_sem_arquivo_no_disco_nao_derruba_o_gesto(pac, a04):
-    """A gravação é a SEGUNDA metade do gesto e não pode derrubar a primeira.
-
-    O daemon pode nomear um perfil que o disco não tem
-    (`FileNotFoundError: perfil não encontrado`). A cor já chegou ao plástico
-    do controle; levantar aqui poria um cartão de recusa sobre um ato que aconteceu.
-
-    **A MORDIDA:** tire o `try/except OSError` de `_guardar_a_cor_no_perfil` e
-    esta linha reprova com `FileNotFoundError` — foi assim que sete réguas
-    vizinhas caíram no minuto em que a função nasceu.
-    """
     ponte = PonteDeMentira()
     a04.cor(_ctx(pac, perfil="perfil-que-nao-existe"),
             {"uniq": UNIQ, "hex": "FF8000", "tipo": "button", "evento": "click"},

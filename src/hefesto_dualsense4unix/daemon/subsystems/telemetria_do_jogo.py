@@ -1,12 +1,3 @@
-"""A telemetria do jogo de corrida chega ao gatilho (A-TELEMETRIA-DA-CORRIDA-CHEGA-AO-GATILHO-01).
-
-Escuta o «Data Out» por UDP **só no localhost**, só com a Corrida ou a Simulação no perfil ativo, e
-fecha a porta quando o estilo sai; nada se injeta no jogo. Traduz, com o portão de parado e a ordem
-de ``PRIORIDADE``: o L2 pulsa como o ABS com a roda travada sob freio, o R2 vibra com a patinação
-sob acelerador (de leve na zebra), a marcha é um Toque, a batida é um Impacto e a luz segue a
-rotação sem passar de três subidas por segundo. Onde o jogo escreve, o jogo decide (``decidir``).
-O porquê, os valores de partida e o ensaio: ``docs/protocol/telemetria-da-corrida.md``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -68,8 +59,8 @@ EFEITO_ABS = "abs"
 EFEITO_PATINACAO = "patinacao"
 EFEITO_ZEBRA = "zebra"
 PRIORIDADE = (
-    "colisao", "marcha", EFEITO_ABS, EFEITO_PATINACAO,  # (noqa-acento)
-    "resistencia", "superficie")  # (noqa-acento)
+    "colisao", "marcha", EFEITO_ABS, EFEITO_PATINACAO,
+    "resistencia", "superficie")
 
 FREQUENCIA_DO_ABS_HZ = 15
 AMPLITUDE_DO_ABS = 6
@@ -98,7 +89,6 @@ CANAL_DA_TELEMETRIA = "telemetria_da_corrida"
 
 
 def em_movimento(estado: EstadoDaCorrida) -> bool:
-    """O portão de parado: o carro anda, ou alguma roda gira (a patinação sai do lugar)."""
     if estado.velocidade_do_carro > VELOCIDADE_DE_PARADO_M_S:
         return True
     return any(abs(giro) > GIRO_DE_PARADO_RAD_S for giro in estado.giro_das_rodas)
@@ -106,8 +96,6 @@ def em_movimento(estado: EstadoDaCorrida) -> bool:
 
 @dataclass(frozen=True)
 class PedidoDosGatilhos:
-    """O que a corrida pede de cada gatilho: ``(efeito, amplitude)``, ou ``None`` (o perfil)."""
-
     l2: tuple[str, int] | None = None
     r2: tuple[str, int] | None = None
 
@@ -119,12 +107,10 @@ SEM_PEDIDO = PedidoDosGatilhos()
 
 
 def degrau_da_patinacao(patinacao: float) -> int:
-    """A amplitude (1 a 8) da patinação acima da aderência perdida."""
     return max(1, min(8, math.ceil((abs(patinacao) - ADERENCIA_PERDIDA) * 4)))
 
 
 def pedido_da_corrida(estado: EstadoDaCorrida) -> PedidoDosGatilhos:
-    """O L2 e o R2 que este pacote pede. Sem corrida, parado ou sem pedais (o curto), nada."""
     if not estado.corrida_ligada or not em_movimento(estado):
         return SEM_PEDIDO
     l2: tuple[str, int] | None = None
@@ -144,7 +130,6 @@ def pedido_da_corrida(estado: EstadoDaCorrida) -> PedidoDosGatilhos:
 
 
 def bloco_do_pedido(efeito: str, amplitude: int) -> bytes:
-    """O bloco cru do efeito da corrida: a vibração no curso inteiro, na frequência de cada um."""
     from hefesto_dualsense4unix.core.trigger_effects import vibration
 
     frequencia = {
@@ -157,8 +142,6 @@ def bloco_do_pedido(efeito: str, amplitude: int) -> bytes:
 
 @dataclass(frozen=True)
 class ToqueDaCorrida:
-    """Um toque no corpo: a marcha (o Toque) ou a batida (o Impacto)."""
-
     tipo: str
     energia: float
     forma: str
@@ -166,8 +149,6 @@ class ToqueDaCorrida:
 
 
 class LeitorDosToques:
-    """A marcha que trocou e a batida, pacote a pacote; um toque por pacote, a colisão primeiro."""
-
     def __init__(self) -> None:
         self._marcha: int | None = None
         self._acima = False
@@ -186,7 +167,7 @@ class LeitorDosToques:
         if self._acima and not acima and agora - self._batida_em >= REFRATARIO_DA_BATIDA_S:
             self._batida_em = agora
             return ToqueDaCorrida(
-                "colisao", min(1.0, horizontal / BATIDA_CHEIA_M_S2),  # (noqa-acento)
+                "colisao", min(1.0, horizontal / BATIDA_CHEIA_M_S2),
                 formas_de_haptica.IMPACTO, DURACAO_DA_BATIDA_MS)
         if marcha_antes is not None and estado.marcha is not None and estado.marcha != marcha_antes:
             return ToqueDaCorrida("marcha", ENERGIA_DA_MARCHA, formas_de_haptica.TOQUE,
@@ -195,8 +176,6 @@ class LeitorDosToques:
 
 
 class LuzDaRotacao:
-    """O degrau da cor pela rotação: até três subidas por segundo, e desce após 1/3 s."""
-
     def __init__(self) -> None:
         self.degrau: int | None = None
         self._mudou_em = float("-inf")
@@ -234,8 +213,6 @@ class LuzDaRotacao:
 
 
 class TelemetriaDoJogo:
-    """A porta UDP do localhost, o último estado da corrida e o que ele pede."""
-
     def __init__(self, porta: int = PORTA_DE_PARTIDA, endereco: str = ENDERECO) -> None:
         self.porta = porta
         self.endereco = endereco
@@ -256,7 +233,6 @@ class TelemetriaDoJogo:
     def ligar_ao_laco(
         self, laco: asyncio.AbstractEventLoop | None, aviso: _tv.AvisoPorMinuto | None = None,
     ) -> None:
-        """A porta que abrir daqui em diante lê no laço, na chegada do pacote."""
         self._laco, self._aviso = laco, aviso
 
     @property
@@ -271,7 +247,6 @@ class TelemetriaDoJogo:
         return (str(nome[0]), int(nome[1]))
 
     def abrir(self, agora: float | None = None) -> bool:
-        """Abre a porta no localhost; ocupada, fica fechada até o ``RECUO_DA_ABERTURA_S``."""
         if self._socket is not None:
             return True
         agora = time.monotonic() if agora is None else agora
@@ -317,7 +292,6 @@ class TelemetriaDoJogo:
         logger.info("telemetria_fechada")
 
     def recuo_restante(self, agora: float) -> float | None:
-        """Quanto falta para a porta recusada poder abrir de novo; ``None`` sem recusa."""
         if self._socket is not None or self._falhou_em is None:
             return None
         return max(0.0, RECUO_DA_ABERTURA_S - (agora - self._falhou_em))
@@ -332,7 +306,6 @@ class TelemetriaDoJogo:
                 self._aviso.dizer("telemetria_chegada_falhou", falha)
 
     def alimentar(self, dados: bytes, agora: float) -> bool:
-        """Um pacote do jogo. ``False`` quando o tamanho não é de formato conhecido."""
         estado = ler_o_pacote(dados)
         if estado is None:
             self.contadores["ignorados"] += 1
@@ -352,7 +325,6 @@ class TelemetriaDoJogo:
         return True
 
     def receber(self, agora: float) -> int:
-        """Lê o que chegou desde a última volta, sem esperar."""
         if self._socket is None:
             return 0
         lidos = 0
@@ -369,7 +341,6 @@ class TelemetriaDoJogo:
         return lidos
 
     def andar(self, agora: float, estilo: str | None) -> int:
-        """A volta do laço: abre com o estilo da corrida, fecha sem ele, e lê o que chegou."""
         if estilo not in ESTILOS_DA_TELEMETRIA:
             self.fechar()
             return 0
@@ -378,7 +349,6 @@ class TelemetriaDoJogo:
         return self.receber(agora)
 
     def vivo(self, agora: float) -> EstadoDaCorrida | None:
-        """O último estado, se ele chegou há menos de meio segundo e a corrida está ligada."""
         estado = self.ultimo
         if estado is None or agora - self.recebido_em > VALIDADE_DO_PACOTE_S:
             return None
@@ -395,7 +365,6 @@ class TelemetriaDoJogo:
         return [toque for em, toque in toques if agora - em <= VALIDADE_DO_PACOTE_S]
 
     def cor_da_rotacao(self, agora: float) -> RGB | None:
-        """A cor da barra pela rotação; ``None`` sem corrida viva ou sem o giro máximo do motor."""
         estado = self.vivo(agora)
         fracao = None if estado is None else estado.fracao_da_rotacao
         if fracao is None:
@@ -404,7 +373,6 @@ class TelemetriaDoJogo:
         return self.luz.cor(fracao, agora)
 
     def estado(self) -> dict[str, Any]:
-        """Diagnóstico: a porta, o formato do último pacote e os contadores."""
         ultimo = self.ultimo
         return {
             "aberta": self.aberta,
@@ -421,13 +389,6 @@ def telemetria_do(daemon: Any) -> TelemetriaDoJogo | None:
 
 
 class AtuadorDaTelemetria:
-    """O pedido da corrida nos gatilhos e os toques no corpo, no relógio do motor do tato.
-
-    Escreve o lado só enquanto a corrida pede, e só quando o efeito muda; o jogo que escreve o
-    gatilho ou a háptica cala este canal, e a Bateria longa também. O momento da imersão cede o
-    lado à corrida (``quer_o_lado``) e volta depois. Cada escrita passa pelo teto do motor.
-    """
-
     canal = CANAL_DA_TELEMETRIA
 
     def __init__(
@@ -463,11 +424,6 @@ class AtuadorDaTelemetria:
         return [lado for lado in _LADO_DO_BACKEND if (uniq, lado) in self._escrito]
 
     def quer_o_lado(self, uniq: str, lado: str, agora: float) -> bool:
-        """A corrida escreve este lado deste controle agora (o momento da imersão cede à corrida).
-
-        A mesma conta do ``_gatilhos``: na Bateria longa a corrida não escreve, e o momento não
-        cede o lado a quem não vai escrevê-lo.
-        """
         if self._na_economia(uniq) or self._cede(uniq, lado):
             return False
         tel = self._fonte()
@@ -558,7 +514,6 @@ class AtuadorDaTelemetria:
         return escritas
 
     def _voltar(self, uniq: str, lados: Sequence[str]) -> None:
-        """O lado volta ao perfil: pela sessão se nada mais a segura, senão só ele, à mão."""
         blocos: dict[str, bytes] = {}
         for lado in lados:
             self._escrito.pop((uniq, lado), None)
@@ -574,7 +529,6 @@ class AtuadorDaTelemetria:
                 self._soltar_lado(uniq, disco, bloco)
 
     def soltar(self, uniq: str) -> None:
-        """O jogo tomou o gatilho (ou o controle saiu): o que a corrida escreveu deixou de valer."""
         for lado in _LADO_DO_BACKEND:
             self._escrito.pop((uniq, lado), None)
             self._bloco.pop((uniq, lado), None)
@@ -604,7 +558,6 @@ def _andar_sem_cair(
 
 
 async def telemetria_loop(daemon: Any, tel: TelemetriaDoJogo) -> None:
-    """Dorme sem prazo; acorda pelo aviso do caderno, pelo pacote ou pelo recuo da porta."""
     laco = asyncio.get_running_loop()
     desperto = asyncio.Event()
     aviso = _tv.AvisoPorMinuto()
@@ -637,7 +590,6 @@ async def telemetria_loop(daemon: Any, tel: TelemetriaDoJogo) -> None:
 
 
 def start_telemetria_do_jogo(daemon: Any) -> None:
-    """Sobe o laço. Sem a Corrida ou a Simulação no perfil, a porta fica fechada."""
     tel = TelemetriaDoJogo()
     daemon._telemetria_do_jogo = tel
     task = asyncio.create_task(telemetria_loop(daemon, tel), name="telemetria_do_jogo_loop")

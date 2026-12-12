@@ -1,11 +1,3 @@
-"""O laço do serviço não espera processo filho nem a conexão do Xlib.
-
-O-LACO-NAO-ESPERA-PROCESSO-NEM-XLIB-01. A régua bate no laço a cada 10 ms, com o Xlib de mentira
-que leva 0,5 s para conectar e o ``pactl`` de mentira que leva 0,5 s para descarregar; a parada do
-laço vai ao diário com a hora.
-Mordidas: ``start_autoswitch`` sem o fio; ``BtMicSubsystem.stop`` com ``self._derrubar(...)``
-direto; ``VigiaDoLaco.olhar`` com o aviso só dos segundos.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -36,7 +28,7 @@ from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import escrita_inteira
 from hefesto_dualsense4unix.utils.xdg_paths import ipc_socket_path
-from tests.unit.test_o_jogo_seguinte_veste_a_propria_roupa import _Pad
+from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _Pad
 
 BATIDA_S = 0.010
 DEMORA_S = 0.5
@@ -50,7 +42,6 @@ _FSYNC = os.fsync
 
 
 async def _maior_vao(corrotina: Awaitable[Any]) -> tuple[float, Any]:
-    """O maior atraso de uma batida de 10 ms enquanto ``corrotina`` corre."""
     laco = asyncio.get_running_loop()
     maior = [0.0]
 
@@ -73,8 +64,6 @@ async def _maior_vao(corrotina: Awaitable[Any]) -> tuple[float, Any]:
 
 
 class _XlibFrio:
-    """O leitor do Xlib na primeira leitura: o ``import`` frio e o processo filho, 0,5 s."""
-
     backend_name = "xlib"
 
     def __init__(self) -> None:
@@ -119,8 +108,6 @@ async def test_a_subida_do_autoswitch_nao_espera_o_xlib_conectar(
 
 
 class _PactlLento:
-    """O ``pactl`` de mentira: 0,5 s por comando, e anota o comando e o fio."""
-
     def __init__(self) -> None:
         self.comandos: list[tuple[str, ...]] = []
         self.fios: list[str] = []
@@ -133,8 +120,6 @@ class _PactlLento:
 
 
 class _PontesDoRadio:
-    """O gerenciador das pontes do rádio: o ``parar`` descarrega cada ponte pelo ``pactl``."""
-
     def __init__(self, pactl: _PactlLento) -> None:
         self._pactl = pactl
 
@@ -236,8 +221,6 @@ async def _pedir(metodo: str, params: dict[str, Any]) -> dict[str, Any]:
 async def test_o_laco_real_nao_para_na_subida_nas_trocas_e_na_parada(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O ``Daemon.run`` de verdade, quatro controles (cabo, rádio, cabo, rádio), o Xlib frio e o
-    ``fsync`` de 0,3 s: subir, trocar perfil e modo seis vezes e parar sem o laço parar 0,15 s."""
     leitor = _XlibFrio()
     monkeypatch.setattr(window_detect, "build_window_reader", lambda *_a, **_k: leitor)
     monkeypatch.setattr(sub_autoswitch, "_ensure_display_env", lambda: None)

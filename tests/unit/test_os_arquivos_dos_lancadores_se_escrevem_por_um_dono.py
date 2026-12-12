@@ -1,9 +1,3 @@
-"""Os arquivos dos lançadores se leem e se escrevem por um dono só (utils/arquivo_de_terceiro.py).
-
-D-1911-OS-ARQUIVOS-DOS-LANCADORES-TEM-UM-DONO-SO: toda escrita num arquivo da Steam, do Heroic, do
-Bottles ou de um prefixo guarda a cópia de antes, troca o arquivo por inteiro e poda as cópias; toda
-leitura diz o motivo em frase em vez de levantar. A casa, a Steam e os vdf são de mentira.
-"""
 from __future__ import annotations
 
 import stat
@@ -15,15 +9,15 @@ from hefesto_dualsense4unix.integrations import opcoes_por_jogo as opj
 from hefesto_dualsense4unix.integrations import proton_pin as pp
 from hefesto_dualsense4unix.utils import arquivo_de_terceiro as dono
 from tests.unit.test_o_pin_do_proton_alcanca_todo_jogo import conf, lar  # noqa: F401
-from tests.unit.test_o_pino_chega_a_qualquer_computador import (
+from tests.unit.apoio_o_pino_chega_a_qualquer_computador import (
     _jogo,
     _pino_na,
     _steam_de_verdade,
 )
-from tests.unit.test_opcoes_por_jogo_01_uma_linha_um_dono import (
+from tests.unit.test_opcoes_por_jogo_01_uma_linha_um_dono import (  # noqa: F401
     APPID,
     OPCOES,
-    _a_steam_esta_fechada,  # noqa: F401
+    _a_steam_esta_fechada,
     _tabela,
     _vdf_de_mentira,
 )
@@ -54,7 +48,6 @@ def _sobras(*_a: object, **_k: object) -> tuple[list[object], dict[str, str]]:
 
 def test_a_escrita_que_levanta_no_meio_deixa_o_vdf_inteiro(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-OS-ARQUIVOS-DOS-LANCADORES-TEM-UM-DONO-SO: o vdf nunca fica pela metade."""
     vdf = _vdf_de_mentira(tmp_path)
     _tabela(tmp_path, **{APPID: OPCOES})
     antes = vdf.read_bytes()
@@ -78,7 +71,6 @@ def test_a_escrita_que_levanta_no_meio_deixa_o_vdf_inteiro(
 def test_a_tabela_com_byte_invalido_recusa_o_definir_e_fica_igual(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
-    """D-1911-OS-ARQUIVOS-DOS-LANCADORES-TEM-UM-DONO-SO: a tabela ilegível não se regrava."""
     tabela = opj.tabela_path(tmp_path)
     tabela.parent.mkdir(parents=True)
     torta = f"{APPID}\t{OPCOES}\n".encode() + b"990000023\tX=\xff %command%\n"
@@ -98,7 +90,6 @@ def test_a_tabela_com_byte_invalido_recusa_o_definir_e_fica_igual(
 
 
 def test_o_definir_e_o_tirar_guardam_os_comentarios_e_as_outras_linhas(tmp_path: Path) -> None:
-    """D-1911-OS-ARQUIVOS-DOS-LANCADORES-TEM-UM-DONO-SO: o `--definir` não apaga o resto."""
     tabela = opj.tabela_path(tmp_path)
     tabela.parent.mkdir(parents=True)
     tabela.write_text(TABELA, encoding="utf-8")
@@ -124,8 +115,7 @@ def _vdf_ilegivel(raiz: Path) -> tuple[Path, Path, bytes]:
 
 
 def test_o_config_vdf_ilegivel_da_motivo_no_unlock_e_no_gesto_de_um_jogo(
-        lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
-    """D-1911-OS-ARQUIVOS-DOS-LANCADORES-TEM-UM-DONO-SO: o byte inválido vira motivo."""
+        lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config, estado, torto = _vdf_ilegivel(_steam_de_verdade(lar))
 
     todos = pp.unlock_games_from_pinned_proton(config_vdf=config, state_path=estado)
@@ -142,9 +132,8 @@ def test_o_config_vdf_ilegivel_da_motivo_no_unlock_e_no_gesto_de_um_jogo(
 
 
 def test_o_manter_com_o_config_vdf_ilegivel_diz_o_motivo_e_segue_para_as_sobras(
-        lar: Path, conf: dict[str, str], tmp_path: Path,  # noqa: F811
+        lar: Path, conf: dict[str, str], tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    """D-1911-OS-ARQUIVOS-DOS-LANCADORES-TEM-UM-DONO-SO: o motivo vai ao diário e o resto roda."""
     raiz = _steam_de_verdade(lar)
     _pino_na(raiz)
     _jogo(raiz, "123")
@@ -164,7 +153,6 @@ def test_o_manter_com_o_config_vdf_ilegivel_diz_o_motivo_e_segue_para_as_sobras(
 
 
 def test_vinte_escritas_deixam_a_primeira_e_as_cinco_mais_novas(tmp_path: Path) -> None:
-    """D-1911-OS-ARQUIVOS-DOS-LANCADORES-TEM-UM-DONO-SO: a cópia de antes do Hefesto fica."""
     vdf = tmp_path / "localconfig.vdf"
     vdf.write_text("v 0\n", encoding="utf-8")
     for n in range(1, 21):
@@ -178,7 +166,6 @@ def test_vinte_escritas_deixam_a_primeira_e_as_cinco_mais_novas(tmp_path: Path) 
 
 
 def test_a_poda_conta_por_familia_exata_e_nao_por_prefixo(tmp_path: Path) -> None:
-    """D-1911-OS-ARQUIVOS-DOS-LANCADORES-TEM-UM-DONO-SO: steam-input não leva o ponte."""
     vdf = tmp_path / "localconfig.vdf"
     vdf.write_text("v\n", encoding="utf-8")
     for n in range(1, 9):
@@ -195,8 +182,7 @@ def test_a_poda_conta_por_familia_exata_e_nao_por_prefixo(tmp_path: Path) -> Non
     assert len(_copias(vdf, "steam-input-fora-da-lista")) == 6
 
 
-def test_o_install_poda_o_acumulado_numa_passada(lar: Path) -> None:  # noqa: F811
-    """D-1911-OS-ARQUIVOS-DOS-LANCADORES-TEM-UM-DONO-SO: o acumulado de uma máquina vira seis."""
+def test_o_install_poda_o_acumulado_numa_passada(lar: Path) -> None:
     raiz = _steam_de_verdade(lar)
     local = raiz / "userdata" / "1" / "config" / "localconfig.vdf"
     local.parent.mkdir(parents=True)
@@ -216,7 +202,6 @@ def test_o_install_poda_o_acumulado_numa_passada(lar: Path) -> None:  # noqa: F8
 
 
 def test_a_troca_guarda_o_modo_e_a_leitura_diz_ausente_ou_motivo(tmp_path: Path) -> None:
-    """D-1911-OS-ARQUIVOS-DOS-LANCADORES-TEM-UM-DONO-SO: o modo fica; ausente não é ilegível."""
     alvo = tmp_path / "config.vdf"
     alvo.write_text("a\r\nb\n", encoding="utf-8")
     alvo.chmod(0o640)

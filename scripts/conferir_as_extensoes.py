@@ -48,13 +48,11 @@ def _entrar_no_hefesto(raiz: Path) -> None:
 
 
 def versao_do_changelog(texto: str) -> str | None:
-    """A primeira versão numerada do ``CHANGELOG.md``; «Na próxima versão» não conta."""
     achado = re.search(r"^##\s+\[?v?(\d+(?:\.\d+)+)", texto, re.MULTILINE)
     return achado.group(1) if achado else None
 
 
 def versao_do_pyproject(texto: str) -> str | None:
-    """A ``version`` da tabela ``[project]`` do ``pyproject.toml``."""
     tabela = re.search(r"^\[project\]\s*$(.*?)(?=^\[|\Z)", texto, re.MULTILINE | re.DOTALL)
     if tabela is None:
         return None
@@ -63,7 +61,6 @@ def versao_do_pyproject(texto: str) -> str | None:
 
 
 def licencas_do_arquivo(texto: str) -> frozenset[str]:
-    """Os identificadores SPDX que o texto do ``LICENSE`` admite; vazio se ele não se reconhece."""
     cabeca = " ".join(texto[:400].split()).casefold()
     for marcas, ids in SPDX_DO_TEXTO:
         if all(marca in cabeca for marca in marcas):
@@ -72,7 +69,6 @@ def licencas_do_arquivo(texto: str) -> frozenset[str]:
 
 
 def secoes_do_readme(texto: str) -> list[str]:
-    """Os títulos das seções (``##``) do ``README.md``, na ordem."""
     return [m.group(1).strip() for m in re.finditer(r"^##\s+(.+?)\s*$", texto, re.MULTILINE)]
 
 
@@ -84,7 +80,6 @@ def _ler(arquivo: Path) -> str | None:
 
 
 def conferir_a_versao(pasta: Path, versao: str) -> list[str]:
-    """Manifesto, topo do CHANGELOG e ``pyproject.toml`` dizem a mesma versão."""
     achadas = {"hefesto-mod.json": versao}
     changelog = _ler(pasta / "CHANGELOG.md")
     topo = None if changelog is None else versao_do_changelog(changelog)
@@ -102,7 +97,6 @@ def conferir_a_versao(pasta: Path, versao: str) -> list[str]:
 
 
 def conferir_a_licenca(pasta: Path, licenca: str) -> list[str]:
-    """``LICENSE``, manifesto e ``README.md`` dizem a mesma licença."""
     recusas: list[str] = []
     arquivo = _ler(pasta / "LICENSE")
     if arquivo is None:
@@ -116,7 +110,6 @@ def conferir_a_licenca(pasta: Path, licenca: str) -> list[str]:
 
 
 def conferir_o_readme(pasta: Path) -> list[str]:
-    """O README existe e tem as seções mínimas."""
     readme = _ler(pasta / "README.md")
     if readme is None:
         return ["falta o README.md"]
@@ -126,7 +119,6 @@ def conferir_o_readme(pasta: Path) -> list[str]:
 
 
 def caixa_que_abre() -> str | bool:
-    """O ``bwrap`` quando ele existe e abre uma caixa aqui; ``False`` quando não abre."""
     bwrap = shutil.which("bwrap")
     if bwrap is None:
         return False
@@ -157,7 +149,6 @@ def _casa_vazia() -> Iterator[Path]:
 
 
 def conferir_o_leitor(pasta: Path, manifesto: Any, caixa: str | bool) -> list[str]:
-    """O leitor do lançador, rodado pelo Hefesto numa casa vazia, entrega uma biblioteca lida."""
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     bloco = manifesto.lancador
@@ -178,7 +169,6 @@ def conferir_o_leitor(pasta: Path, manifesto: Any, caixa: str | bool) -> list[st
 
 
 def conferir(pasta: Path, caixa: str | bool) -> tuple[str, list[str]]:
-    """O nome da extensão e as suas recusas; lista vazia é extensão em ordem."""
     from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, ler_manifesto
 
     try:

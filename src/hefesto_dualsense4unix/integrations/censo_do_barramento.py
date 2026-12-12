@@ -1,107 +1,3 @@
-"""censo_do_barramento.py — o barramento USB inteiro, na palavra do kernel.
-
-O PROBLEMA QUE ESTE MÓDULO RESOLVE
------------------------------------
-
-``mesa_de_radio.py`` responde três perguntas sobre RÁDIO e recusa todo o resto:
-hub não entra, controle no cabo não entra, e o que não emite 2,4 GHz nunca foi
-olhado. A decisão de 22/08/2026 pede o oposto — *"todo o rádio, hub de
-energia, todos os usb, todos os dongles tipo do mouse e teclado, e até webcam ou
-microfones extras. tudo de verdade."*
-
-Este módulo é esse censo: **todo dispositivo USB da máquina**, com o que o
-``/sys`` dá de graça — sem root, sem subprocesso, sem IPC, sem abrir ``/dev``.
-Ele não filtra nada; quem filtra é quem chama.
-
-O QUE O KERNEL CLASSIFICA SOZINHO
-----------------------------------
-
-A espécie de cada aparelho não é palpite: sai de
-``bInterfaceClass``/``SubClass``/``Protocol`` da **interface 0**, medido
-em 22/08/2026::
-
-    1-1        aaaa:0001   03/01/02   mouse
-    1-2        aaaa:0002   03/01/01   teclado
-    3-1        aaaa:0003   09/00/00   hub
-    3-1.1      aaaa:bbbb   e0/01/01   Bluetooth
-    3-1.2      aaaa:0004   03/01/01   teclado
-    4-1        aaaa:cccc   ff/ff/ff   do fabricante — o kernel NÃO nomeia
-    4-2        aaaa:0005   09/00/00   hub
-
-Por isso o grau. ``GRAU_LIDO`` é *"o kernel disse, e temos palavra para isso"*;
-``GRAU_DESCONHECIDO`` é *"ninguém disse"* — a classe ``ff``, em que o fabricante
-declinou de classificar, e qualquer código que este módulo não saiba nomear. Os
-dois casos guardam o código cru em ``classe`` para a tela mostrar, e nos dois a
-tela deixa quem usa corrigir. **Não há heurística por nome de produto**: o ``4-1``
-diz "802.11ac NIC" no ``product`` e isso não o torna Wi-Fi para o produto — a
-palavra do fabricante não é classificação do kernel, e adivinhar por texto é
-como se erra com confiança.
-
-A CLASSE SAI DA INTERFACE, NÃO DO APARELHO
--------------------------------------------
-
-``bDeviceClass`` vale ``00`` em todo aparelho composto — medido: o mouse, o
-teclado e o Wi-Fi são todos ``00`` no descritor do aparelho e só
-dizem o que são na interface. Ler o descritor do aparelho classificaria a mesa
-inteira como "não identificado", com exceção dos hubs.
-
-A interface 0 de um nó ``3-3.1.1`` é ``3-3.1.1:C.0``; a do hub-raiz ``usb3`` é
-``3-0:1.0``, porque o sysfs nomeia interface por ``barramento-porta`` e a porta
-do raiz é ``0``. Uma regra só cobre os dois: o prefixo é
-``f"{busnum}-{devpath}:"``.
-
-TOPOLOGIA
-----------
-
-``pai`` é o nó imediatamente acima, e ele **não basta**. Medido em 22/08/2026:
-três adaptadores Bluetooth numa extensão NÃO têm o mesmo pai — ``3-1.1.1`` e
-``3-1.1.2`` penduram no hub interno ``3-1.1``, e ``3-1.2`` pendura no ``3-1``.
-Comparar o pai responderia "estão em hubs diferentes", que é falso no metal: são
-o mesmo aparelho, com um hub encadeado dentro. Quem responde é
-``hub_em_comum()``, que sobe a cadeia inteira.
-
-O hub-RAIZ é a exceção que torna a resposta útil: todo aparelho pendura sob um,
-sempre, em qualquer PC. ``mesa_de_radio.py`` chegou ao hub raiz pelo nome
-(``^usb[0-9]+$``); aqui a régua é ``devpath == "0"``, que é a mesma medição por
-outro lado — porta 0 não existe no barramento, e os ``usbN`` são os
-únicos nós com ``devpath`` ``0``.
-
-ENERGIA — E O QUE NÃO DÁ PARA SABER
-------------------------------------
-
-Sem root o ``/sys`` dá três números e nenhuma medição de corrente:
-
-* ``bMaxPower`` — o que o descritor **pede** da porta, não o que o aparelho
-  consome;
-* ``power/control`` — ``on`` (autosuspend desligado) ou ``auto``;
-* ``port/over_current_count`` — quantas vezes a porta acusou excesso. É o único
-  número aqui que registra um evento real, e ``0`` em toda a mesa é uma
-  resposta.
-
-**Se o hub tem fonte própria, o sysfs NÃO diz.** Duas medições independentes,
-22/08/2026:
-
-1. ``bMaxPower`` não distingue — o hub USB 3.1 alimentado reporta ``0mA`` e o
-   USB 2.1 alimentado reporta ``100mA`` (já era a nota de ``mesa_de_radio.py``);
-2. o bit de autoalimentado de ``bmAttributes`` é **declaração, não medição** —
-   três adaptadores iguais declaram ``e0`` (bit ``0x40``
-   ligado) e no mesmo descritor pedem ``bMaxPower=500mA`` da porta. Um aparelho
-   com fonte própria pode tirar do barramento no máximo uma carga unitária, 100
-   mA; pedir 500 e dizer que não depende da porta é o descritor se contradizendo.
-
-Por isso o campo se chama ``autoalimentado_declarado`` e vem acompanhado de
-``declaracao_incoerente``. Quem desenhar a tela mostra a declaração como
-declaração — nunca como "este hub é alimentado".
-
-UNIVERSALIDADE
----------------
-
-Nada aqui olha nome de máquina, quantidade de aparelhos ou ordem de conexão. A
-raiz e os quatro leitores entram por argumento com default do sistema real —
-nunca por constante de módulo, que o ``CANARIO-FS-01`` (``tests/conftest.py``)
-pega e que impediria fotografar a aba com uma máquina de mentira.
-"""
-
 from __future__ import annotations
 
 import os
@@ -215,8 +111,6 @@ PIDS_DE_CONTROLE_DA_SONY = PIDS_DE_CONTROLE_DA_SONY_TEXTO
 
 @dataclass(frozen=True)
 class Energia:
-    """O que o ``/sys`` diz sobre energia sem root — e só isso."""
-
     corrente_pedida_ma: int | None = None
     controle: str = ""
     autoalimentado_declarado: bool | None = None
@@ -224,7 +118,6 @@ class Energia:
 
     @property
     def declaracao_incoerente(self) -> bool:
-        """Declara fonte própria E pede mais de uma carga unitária da porta."""
         if not self.autoalimentado_declarado:
             return False
         return (self.corrente_pedida_ma or 0) > _CARGA_UNITARIA_MA
@@ -232,8 +125,6 @@ class Energia:
 
 @dataclass(frozen=True)
 class Aparelho:
-    """Um dispositivo USB, com tudo que o kernel publica sobre ele."""
-
     no: str
     nome_do_kernel: str
     vid: str = ""
@@ -274,19 +165,10 @@ class Aparelho:
 
     @property
     def soldado(self) -> bool:
-        """O kernel diz que a porta é soldada (``hardwired``) ou o aparelho é fixo (``fixed``).
-
-        Campo ilegível ou ``unknown`` não é soldado: a porta de um hub externo nunca diz o encaixe.
-        """
         return self.encaixe == _ENCAIXE_SOLDADO or self.removivel == _REMOVIVEL_FIXO
 
     @property
     def e_controle_da_sony(self) -> bool:
-        """DualSense, DualSense Edge ou DualShock 4 (``054c`` com um dos quatro PIDs de controle).
-
-        Outro aparelho da Sony (a câmera, o fone, o adaptador sem fio do DualShock 4) não é
-        controle: não marca entrada.
-        """
         return (
             self.vid.lower() == VID_DA_SONY and self.pid.lower() in PIDS_DE_CONTROLE_DA_SONY
         )
@@ -294,8 +176,6 @@ class Aparelho:
 
 @dataclass(frozen=True)
 class Barramento:
-    """Um controlador USB inteiro — um ``usbN`` e tudo que pendura nele."""
-
     no: str
     nome_do_kernel: str
     controlador_pci: str = ""
@@ -305,18 +185,14 @@ class Barramento:
 
 @dataclass(frozen=True)
 class Censo:
-    """A leitura inteira, de uma vez — um ponto de injeção, não seis."""
-
     aparelhos: tuple[Aparelho, ...] = ()
     barramentos: tuple[Barramento, ...] = ()
     teclados_fora_do_usb: int = 0
 
     def conectados(self) -> tuple[Aparelho, ...]:
-        """Tudo menos os hubs-raiz — o que uma pessoa chamaria de aparelho."""
         return tuple(a for a in self.aparelhos if not a.e_raiz)
 
     def aparelho(self, no: str) -> Aparelho | None:
-        """O aparelho de um caminho, ou ``None``. Busca linear: são dezenas."""
         for atual in self.aparelhos:
             if atual.no == no:
                 return atual
@@ -333,12 +209,6 @@ def ler_o_barramento(
     base: Callable[[str, str], str | None] | None = None,
     entradas_do_kernel: Callable[[], str] | None = None,
 ) -> Censo:
-    """Uma varredura de ``/sys``, e o barramento inteiro sai da varredura.
-
-    ``ler_bytes`` lê o ``bos_descriptors`` (binário); ``base`` é a base do sistema,
-    ``(syspath, propriedade) -> valor`` (a libudev por padrão); ``entradas_do_kernel`` devolve a
-    lista de entradas do kernel, que só a varredura do ``/sys`` de verdade lê sozinha.
-    """
     leitor = ler_texto if ler is None else ler
     leitor_de_bytes = _ler_bytes if ler_bytes is None else ler_bytes
     da_base = _da_libudev if base is None else base
@@ -383,8 +253,6 @@ def ler_o_barramento(
 
 @dataclass(frozen=True)
 class HubFisico:
-    """Um hub de plástico: os nós que o kernel enumera para ele, e as entradas que ele expõe."""
-
     representante: str
     nos: tuple[str, ...]
     container_id: str = ""
@@ -392,17 +260,12 @@ class HubFisico:
 
 
 class EnlaceAbaixo(NamedTuple):
-    """Um aparelho que sabe SuperSpeed e negociou menos; ``caminho_era_3x`` quando a porta acima
-    tem o par SuperSpeed livre."""
-
     no: str
     velocidade_mbps: float
     caminho_era_3x: bool
 
 
 def hubs_fisicos(censo: Censo) -> tuple[HubFisico, ...]:
-    """Os nós de hub agrupados por aparelho: o mesmo Container ID, ou as portas amarradas pelo
-    ``peer``; sem os dois, cada nó é um hub."""
     hubs = sorted((a for a in censo.aparelhos if a.e_hub and not a.e_raiz), key=_ordem)
     por_nome = {a.nome_do_kernel: a for a in hubs}
     grupo = {a.no: a.no for a in hubs}
@@ -442,12 +305,10 @@ def hubs_fisicos(censo: Censo) -> tuple[HubFisico, ...]:
 
 
 def hub_fisico_de(censo: Censo, no: str) -> HubFisico | None:
-    """O hub físico de que este nó faz parte, ou ``None`` quando ele não é hub."""
     return next((h for h in hubs_fisicos(censo) if no in h.nos), None)
 
 
 def _entradas(nos: Sequence[Aparelho]) -> int:
-    """As portas dos nós, menos as que alimentam outro nó do hub; um par de ``peer`` conta uma."""
     nomes = {a.nome_do_kernel for a in nos}
     proprios = {a.no for a in nos}
     alimentam = {
@@ -480,11 +341,6 @@ def _entradas(nos: Sequence[Aparelho]) -> int:
 
 
 def enlace_abaixo(censo: Censo, aparelho: Aparelho) -> EnlaceAbaixo | None:
-    """O aparelho sabe SuperSpeed (no BOS), usa essa velocidade e negociou 480M ou menos.
-
-    Fato medido, sem causa. O lado 2.0 de um hub que tem o lado SuperSpeed no ar não conta: ele
-    é 2.0 por construção. A espécie que não usa a velocidade (a câmera) não recebe o aviso.
-    """
     if aparelho.e_raiz or not aparelho.sabe_superspeed:
         return None
     if aparelho.especie in _ESPECIES_QUE_NAO_USAM_A_VELOCIDADE:
@@ -502,7 +358,6 @@ def enlace_abaixo(censo: Censo, aparelho: Aparelho) -> EnlaceAbaixo | None:
 
 
 def _par_superspeed_livre(censo: Censo, aparelho: Aparelho) -> bool:
-    """A porta acima deste aparelho tem o par SuperSpeed, e nada enumerou nele."""
     pai = censo.aparelho(aparelho.pai) if aparelho.pai else None
     if pai is None or not aparelho.devpath:
         return False
@@ -518,17 +373,10 @@ def _par_superspeed_livre(censo: Censo, aparelho: Aparelho) -> bool:
 
 
 def _no_na_porta(hub: Aparelho, porta: int) -> str:
-    """O nó que a porta enumeraria: sob o raiz ``usb4`` é ``4-1``; sob ``4-1`` é ``4-1.1``."""
     return f"{hub.busnum}-{porta}" if hub.e_raiz else f"{hub.nome_do_kernel}.{porta}"
 
 
 def cadeia_de_hubs(censo: Censo, no: str) -> tuple[str, ...]:
-    """Os hubs FÍSICOS acima deste aparelho, do mais perto ao mais longe.
-
-    Cada hub vem pelo representante do hub físico (:func:`hubs_fisicos`): os dois lados e a
-    cascata interna de um hub de plástico contam um, e dois aparelhos nos dois lados do mesmo
-    hub dão o mesmo nó.
-    """
     por_no = {a.no: a for a in censo.aparelhos}
     representante = {no: h.representante for h in hubs_fisicos(censo) for no in h.nos}
     atual = por_no.get(no)
@@ -548,22 +396,7 @@ def cadeia_de_hubs(censo: Censo, no: str) -> tuple[str, ...]:
     return tuple(cadeia)
 
 
-def hub_em_comum(censo: Censo, nos: Sequence[str]) -> str:
-    """O hub mais próximo que está acima de TODOS estes aparelhos — ou ``""``."""
-    if not nos:
-        return ""
-    cadeias = [cadeia_de_hubs(censo, no) for no in nos]
-    if any(not cadeia for cadeia in cadeias):
-        return ""
-    comuns = set(cadeias[0]).intersection(*(set(c) for c in cadeias[1:]))
-    for candidato in cadeias[0]:
-        if candidato in comuns:
-            return candidato
-    return ""
-
-
 def _barramentos(aparelhos: Sequence[Aparelho]) -> tuple[Barramento, ...]:
-    """Um ``Barramento`` por hub-raiz, com tudo que pendura abaixo dele."""
     achados: list[Barramento] = []
     for raiz in sorted((a for a in aparelhos if a.e_raiz), key=_ordem):
         abaixo = tuple(
@@ -585,8 +418,6 @@ def _barramentos(aparelhos: Sequence[Aparelho]) -> tuple[Barramento, ...]:
 
 @dataclass(frozen=True)
 class _Bruto:
-    """O que se lê de um nó antes de saber quem é o pai dele."""
-
     nome: str
     caminho: str
     campos: dict[str, str]
@@ -618,7 +449,6 @@ def _ler_um(
     base: Callable[[str, str], str | None] = lambda _syspath, _nome: None,
     memoria: _MemoriaDaTrava | None = None,
 ) -> _Bruto:
-    """Todos os atributos de um nó, mais a classe da interface 0."""
     campos = {
         atributo: _campo(caminho, atributo, leitor)
         for atributo in (
@@ -682,13 +512,11 @@ def _ler_um(
 
 
 def _interfaces_do_no(nome: str, busnum: str, devpath: str, interfaces: Iterable[str]) -> list[str]:
-    """As interfaces deste nó (``3-1.4:1.0``…), em ordem."""
     prefixo = f"{busnum}-{devpath}:" if busnum and devpath else f"{nome}:"
     return sorted(alvo for alvo in interfaces if alvo.startswith(prefixo))
 
 
 def _drivers(pastas: Sequence[str], real: Callable[[str], str]) -> tuple[str, ...]:
-    """O driver ligado em cada interface (o alvo do link ``driver``), sem repetir."""
     achados: list[str] = []
     for pasta in pastas:
         alvo = _real_sem_erro(real, os.path.join(pasta, "driver"))
@@ -701,7 +529,6 @@ def _drivers(pastas: Sequence[str], real: Callable[[str], str]) -> tuple[str, ..
 def _pares(
     pastas: Sequence[str], real: Callable[[str], str], listar: Callable[[str], list[str]]
 ) -> tuple[tuple[int, str, int], ...]:
-    """As portas deste hub e a do outro lado a que o ``peer`` as amarra."""
     pares: list[tuple[int, str, int]] = []
     for pasta in pastas:
         for entrada in sorted(_listar_sem_erro(listar, pasta)):
@@ -716,11 +543,6 @@ def _pares(
 
 
 def ler_o_bos(dados: bytes) -> tuple[bool | None, str]:
-    """``(sabe SuperSpeed, Container ID)`` do ``bos_descriptors``; ``(None, "")`` sem ele.
-
-    Pelo tipo de cada capacidade, nunca pela marca: ``0x03``/``0x0a`` são SuperSpeed, ``0x04`` é
-    o Container ID (16 bytes depois de quatro de cabeçalho).
-    """
     if len(dados) < 5 or dados[1] != _TIPO_DO_BOS:
         return None, ""
     total = min(len(dados), int.from_bytes(dados[2:4], "little") or len(dados))
@@ -742,7 +564,6 @@ def ler_o_bos(dados: bytes) -> tuple[bool | None, str]:
 
 
 def _ler_bytes(caminho: str) -> bytes:
-    """Um atributo binário do ``/sys``; ``b""`` em qualquer erro."""
     try:
         with open(caminho, "rb") as arquivo:
             return arquivo.read()
@@ -751,14 +572,12 @@ def _ler_bytes(caminho: str) -> bytes:
 
 
 def _da_libudev(syspath: str, nome: str) -> str | None:
-    """A propriedade do dispositivo na base da libudev; ``None`` sem libudev ou sem a linha."""
     from hefesto_dualsense4unix.core.banco_do_udev import propriedade_do_syspath
 
     return propriedade_do_syspath(syspath, nome)
 
 
 def _nome_da_base(base: Callable[[str, str], str | None], syspath: str, nome: str) -> str:
-    """O nome na base do udev; o ``banco_do_udev`` devolve ``None`` e nunca levanta."""
     return (base(syspath, nome) or "").strip()
 
 
@@ -781,7 +600,6 @@ def _montar(
     nome_por_caminho: dict[str, str],
     brutos: dict[str, _Bruto],
 ) -> Aparelho:
-    """Um ``Aparelho`` completo — só aqui a topologia já é conhecida."""
     campos = bruto.campos
     devpath = campos["devpath"]
     e_raiz = devpath == _DEVPATH_DO_RAIZ
@@ -847,7 +665,6 @@ def _montar(
 
 
 def _atras_de_hub(pai: _Bruto | None) -> bool:
-    """O pai é um hub DE VERDADE, e não o hub-raiz do controlador?"""
     if pai is None:
         return False
     if pai.campos["devpath"] == _DEVPATH_DO_RAIZ:
@@ -865,7 +682,6 @@ def _classe_da_interface(
     leitor: Callable[[str], str],
     real: Callable[[str], str],
 ) -> tuple[str, str, str, str]:
-    """``(classe, subclasse, protocolo, origem)`` da interface 0 deste nó."""
     prefixo = f"{busnum}-{devpath}:" if busnum and devpath else f"{nome}:"
     candidatas = sorted(
         alvo
@@ -894,12 +710,6 @@ def _o_que_o_kernel_ligou(
     real: Callable[[str], str],
     listar: Callable[[str], list[str]],
 ) -> str:
-    """Wi-Fi, Bluetooth, controle, câmera ou rede, pelo que o KERNEL ligou nas interfaces.
-
-    Quem classifica é o driver que casou, não o fabricante nem o nome do produto: o ``ff`` do
-    fabricante não diz nada, mas a interface em que o ``mac80211`` pendurou um ``ieee80211``
-    (ou uma ``net/<if>/wireless``) é Wi-Fi, de qualquer chip. Só leitura de ``/sys``.
-    """
     prefixo = f"{busnum}-{devpath}:" if busnum and devpath else f"{nome}:"
     achados: set[str] = set()
     for interface in sorted(alvo for alvo in interfaces if alvo.startswith(prefixo)):
@@ -919,12 +729,6 @@ def _o_que_o_kernel_ligou(
 
 
 def _nos_de_input(pasta: str, listar: Callable[[str], list[str]]) -> list[str]:
-    """Os ``inputN`` de uma interface USB: direto na interface (``xpad``) ou sob o filho HID.
-
-    Medido em 05/10/2026: num aparelho HID o kernel pendura o filho
-    ``0003:VVVV:PPPP.NNNN`` na interface e o ``input/inputN`` mora DENTRO dele; só o driver que
-    se liga direto à interface (``xpad``) cria ``input/`` na própria interface.
-    """
     pais = [pasta]
     pais += [os.path.join(pasta, filho) for filho in _listar_sem_erro(listar, pasta)
              if _FILHO_HID.match(filho)]
@@ -944,7 +748,6 @@ def _interfaces_e_eventos(
     real: Callable[[str], str],
     listar: Callable[[str], list[str]],
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """``(triplas, eventos)``: a tripla de CADA interface e os ``eventN`` criados."""
     prefixo = f"{busnum}-{devpath}:" if busnum and devpath else f"{nome}:"
     triplas: list[str] = []
     eventos: list[str] = []
@@ -962,7 +765,6 @@ def _interfaces_e_eventos(
 
 
 def _listar_sem_erro(listar: Callable[[str], list[str]], pasta: str) -> list[str]:
-    """O que há numa pasta do ``/sys``; vazio se não existe (nem todo nó tem tudo)."""
     try:
         return list(listar(pasta))
     except (OSError, KeyError):
@@ -978,12 +780,6 @@ def _sem_entradas() -> str:
 
 
 def _teclados_fora_do_usb(texto: str) -> int:
-    """Quantos teclados de verdade o kernel tem em barramento que não é USB (i8042, I2C, Bluetooth).
-
-    Um teclado é a entrada que tem as 26 letras. A do ``uinput`` (``/devices/virtual/input/``) é
-    emulação e não conta; o teclado Bluetooth do BlueZ nasce no ``uhid``
-    (``/devices/virtual/misc/uhid/``) e conta; o USB já está no censo pelo ``/sys``.
-    """
     total = 0
     for bloco in texto.split("\n\n"):
         barramento = sysfs = teclas = ""
@@ -1003,7 +799,6 @@ def _teclados_fora_do_usb(texto: str) -> int:
 
 
 def _tem_a_tecla(mapa: str, bit: int) -> bool:
-    """O ``bit`` do ``capabilities/key`` (palavras hex separadas por espaço)."""
     palavras = mapa.split()
     try:
         inteiro = int("".join(f"{int(p, 16):016x}" for p in palavras), 16) if palavras else 0
@@ -1013,7 +808,6 @@ def _tem_a_tecla(mapa: str, bit: int) -> bool:
 
 
 def _especie(classe: str, subclasse: str, protocolo: str) -> tuple[str, str]:
-    """``(palavra de gente, grau)`` a partir da tripla que o kernel publica."""
     if classe == _CLASSE_ENTRADA and subclasse == "01":
         if protocolo == "01":
             return "Teclado", GRAU_LIDO
@@ -1028,12 +822,10 @@ def _especie(classe: str, subclasse: str, protocolo: str) -> tuple[str, str]:
 
 
 def _painel(valor: str) -> str:
-    """O painel do gabinete, na palavra do kernel — ``""`` quando ele não sabe."""
     return "" if valor == "unknown" else valor
 
 
 def _autoalimentado(bm_attributes: str) -> bool | None:
-    """Bit ``0x40`` de ``bmAttributes``; ``None`` quando o campo não é legível."""
     try:
         return bool(int(bm_attributes, 16) & _BIT_AUTOALIMENTADO)
     except ValueError:
@@ -1041,19 +833,16 @@ def _autoalimentado(bm_attributes: str) -> bool | None:
 
 
 def _corrente(valor: str) -> int | None:
-    """``500mA`` -> ``500``. ``None`` quando não há campo, que não é ``0``."""
     achado = _CORRENTE.match(valor)
     return int(achado.group(1)) if achado else None
 
 
 def _controlador_pci(caminho: str) -> str:
-    """O último ``0000:xx:xx.x`` da cadeia — o controlador xHCI do aparelho."""
     achados = _CONTROLADOR_PCI.findall(caminho)
     return achados[-1] if achados else ""
 
 
 def _ordem(alvo: Aparelho | _Bruto) -> tuple[int, tuple[int, ...], str]:
-    """Barramento, depois porta a porta, numericamente — ``3.2`` antes de ``3.10``."""
     if isinstance(alvo, Aparelho):
         busnum, devpath, nome = alvo.busnum, alvo.devpath, alvo.nome_do_kernel
     else:
@@ -1064,7 +853,6 @@ def _ordem(alvo: Aparelho | _Bruto) -> tuple[int, tuple[int, ...], str]:
 
 
 def _decimal(valor: str) -> float:
-    """Número do sysfs; ``0.0`` quando o campo não existe ou vem sujo."""
     try:
         return float(valor)
     except ValueError:
@@ -1072,7 +860,6 @@ def _decimal(valor: str) -> float:
 
 
 def _inteiro(valor: str) -> int:
-    """Inteiro do sysfs; ``0`` quando o campo não existe ou vem sujo."""
     try:
         return int(valor)
     except ValueError:
@@ -1080,7 +867,6 @@ def _inteiro(valor: str) -> int:
 
 
 def _talvez_inteiro(valor: str) -> int | None:
-    """Inteiro do sysfs; ``None`` quando não há campo — ``0`` é outra coisa."""
     try:
         return int(valor)
     except ValueError:
@@ -1088,7 +874,6 @@ def _talvez_inteiro(valor: str) -> int | None:
 
 
 def _campo(no: str, atributo: str, ler: Callable[[str], str]) -> str:
-    """Um atributo do nó, já sem o ``\\n`` do sysfs — ``""`` se não houver."""
     return ler(os.path.join(no, atributo)).strip()
 
 
@@ -1113,7 +898,6 @@ __all__ = [
     "HubFisico",
     "cadeia_de_hubs",
     "enlace_abaixo",
-    "hub_em_comum",
     "hub_fisico_de",
     "hubs_fisicos",
     "ler_o_barramento",
@@ -1125,16 +909,6 @@ _SOB_A_TRAVA = ("manufacturer", "product", "bMaxPower", "bmAttributes")
 
 
 class _MemoriaDaTrava:
-    """O que o kernel só serve sob a trava do aparelho USB, lido uma vez por enumeração.
-
-    As strings, a energia e o ``bos_descriptors`` saem sob ``usb_lock_device``, que a probe de um
-    driver segura (a do som de um DualSense no cabo, cerca de 10 s, medido em 20/11/2026), e não
-    mudam enquanto o aparelho tem o mesmo ``devnum``. A chave é o caminho e o ``devnum``: quem sai
-    e volta renumera e é lido de novo, e a leitura nova de um caminho apaga a velha dele, para o
-    ``devnum`` que o kernel reusa nunca devolver o aparelho de antes. Só se guarda quem já tem
-    configuração (``bMaxPower`` lido); a configuração trocada sem renumerar fica com a energia lida.
-    """
-
     def __init__(self) -> None:
         import threading
 
@@ -1163,7 +937,6 @@ class _MemoriaDaTrava:
         return campos, bos
 
     def esquecer_fora(self, presentes: Iterable[str]) -> None:
-        """Esquece quem não está mais no barramento."""
         vivos = set(presentes)
         with self._trava:
             for chave in [c for c in self._lidos if c[0] not in vivos]:

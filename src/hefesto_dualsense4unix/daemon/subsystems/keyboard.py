@@ -1,31 +1,3 @@
-"""Subsystem Keyboard — emulação de teclado virtual via uinput.
-
-Introduzido em FEAT-KEYBOARD-EMULATOR-01. Encapsula criação, despacho e
-destruição do `UinputKeyboardDevice`. Ativado por padrão: a instalação do
-daemon já espera que os 4 botões default (Options/Share/L1/R1) emitam teclas
-correspondentes assim que o serviço sobe.
-
-EMULACAO-NO-JOGO-01 (29/07) corrigiu a assimetria que este cabeçalho declarava:
-o teclado NÃO tinha toggle explícito nenhum — nem gate de criação, nem flag em
-disco, nem IPC —, e por isso o R1 (Alt+Tab, `core/keyboard_mappings.py`)
-trocava de aplicativo no meio da partida do usuário. Agora `keyboard_emulation_enabled`
-é respeitado no gate de criação abaixo (molde de `subsystems/mouse.py`), a
-preferência é persistida em `keyboard_emulation.flag`
-(`utils/session.py:save_keyboard_emulation`) e o runtime alterna por
-`keyboard.emulation.set`. O default continua LIGADO — desligar tira também o
-teclado virtual do sistema (L3/R3) e as três regiões do touchpad.
-
-Wire-up no Daemon (armadilha A-07 — 3 pontos):
-  1. Slot `_keyboard_device: Any = None` em `Daemon` (lifecycle.py).
-  2. `start_keyboard_emulation(daemon)` chamado em `Daemon.run()` antes de
-     `_stop_event.wait()`, quando `config.keyboard_emulation_enabled` for True.
-  3. `dispatch_keyboard(daemon, buttons_pressed)` chamado no `_poll_loop`
-     reusando o mesmo `buttons_pressed` já obtido via `_evdev_buttons_once()`
-     (armadilha A-09 — snapshot único por tick).
-  4. `shutdown` em `connection.py` zera o slot e chama `stop()` para liberar
-     teclas pressionadas antes do destroy (evita ghost-keys).
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -136,7 +108,6 @@ def _osk_do_ambiente() -> str | None:
 
 
 def _osk_candidatos() -> tuple[str, ...]:
-    """Candidatos na ordem que FUNCIONA na sessão gráfica de agora."""
     do_ambiente = _osk_do_ambiente()
     if do_ambiente is not None:
         return (do_ambiente,)
@@ -236,17 +207,6 @@ _OSK_SONDA: list[tuple[float, bool]] = [(float("-inf"), False)]
 
 
 def osk_disponivel_no_sistema() -> bool:
-    """Há teclado na tela instalado nesta máquina, agora?
-
-    Existe para quem precisa da resposta SEM ter um `_OSKController` à mão — o
-    `state_full` do daemon, que a publica para a janela. A janela não pode fazer
-    o `shutil.which` por conta própria: num Flatpak a janela olharia dentro do
-    sandbox e responderia sobre uma máquina que não é a da usuária.
-
-    Mesmo TTL do `_OSKController._resolve` e pelo mesmo motivo (instalar o
-    pacote com o daemon no ar tem de passar a valer sem restart), e mesmo custo:
-    um `shutil.which` a cada 10 s, no máximo, mesmo com o `state_full` a 20 Hz.
-    """
     agora = time.monotonic()
     quando, valor = _OSK_SONDA[0]
     if agora - quando < _OSK_RESOLVE_TTL_SEG:
@@ -257,14 +217,12 @@ def osk_disponivel_no_sistema() -> bool:
 
 
 def _sessao_do_teclado() -> Path:
-    """Onde o PID do teclado na tela deste produto fica entre dois daemons."""
     from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
 
     return runtime_dir(ensure=True) / _OSK_SESSAO_ARQUIVO
 
 
 def _gravar_sessao(pid: int, binario: str, unidade: str | None = None) -> None:
-    """Anota quem abrimos: o PID e o NOME do binário que spawnamos."""
     try:
         caminho = _sessao_do_teclado()
         registro: dict[str, object] = {"pid": int(pid), "comm": binario}
@@ -277,13 +235,11 @@ def _gravar_sessao(pid: int, binario: str, unidade: str | None = None) -> None:
 
 
 def _esquecer_sessao() -> None:
-    """Apaga o arquivo de sessão. Nunca levanta."""
     with contextlib.suppress(Exception):
         _sessao_do_teclado().unlink(missing_ok=True)
 
 
 def _comm_do_pid(pid: int) -> str | None:
-    """O `/proc/<pid>/comm` do processo, ou None se ele não existe mais."""
     try:
         return Path(f"/proc/{int(pid)}/comm").read_text(encoding="utf-8").strip()
     except (FileNotFoundError, ProcessLookupError, OSError, ValueError):
@@ -291,7 +247,6 @@ def _comm_do_pid(pid: int) -> str | None:
 
 
 def _pid_e_zumbi(pid: int) -> bool:
-    """O processo já morreu e só falta alguém colher o corpo?"""
     try:
         stat = Path(f"/proc/{int(pid)}/stat").read_text(encoding="utf-8")
     except (FileNotFoundError, ProcessLookupError, OSError, ValueError):
@@ -302,7 +257,6 @@ def _pid_e_zumbi(pid: int) -> bool:
 
 
 def _adotar_orfao() -> int | None:
-    """O PID do teclado na tela que o daemon ANTERIOR deixou aberto, se for nosso."""
     try:
         bruto = _sessao_do_teclado().read_text(encoding="utf-8")
         dados = json.loads(bruto)
@@ -332,7 +286,6 @@ def _adotar_orfao() -> int | None:
 
 
 def _pid_na_unidade(unidade: str, binario: str) -> int | None:
-    """O PID do teclado na tela dentro da unidade que o abriu — pergunta à unidade."""
     for pid in fora_do_servico.pids_da_unidade(unidade):
         comm = _comm_do_pid(pid)
         if comm is None or comm[:_COMM_MAX] != binario[:_COMM_MAX]:
@@ -344,8 +297,6 @@ def _pid_na_unidade(unidade: str, binario: str) -> int | None:
 
 
 class _OSKController:
-    """Gerencia o teclado virtual: o programa (onboard/wvkbd-mobintl) ou o do GNOME e do KDE."""
-
     def __init__(self) -> None:
         self._resolved_bin: str | None = None
         self._resolved_checked: bool = False
@@ -363,7 +314,6 @@ class _OSKController:
         )
 
     def _resolve(self) -> str | None:
-        """Primeiro binário de teclado na tela que existe, na ordem da sessão."""
         agora = time.monotonic()
         if self._resolved_checked and (agora - self._resolved_em) < _OSK_RESOLVE_TTL_SEG:
             return self._resolved_bin
@@ -377,11 +327,9 @@ class _OSKController:
         return None
 
     def disponivel(self) -> bool:
-        """True se há programa de teclado na tela instalado (cache do `_resolve`)."""
         return self._resolve() is not None
 
     def _avisar_ausencia(self) -> None:
-        """L3 sem teclado na tela deixa de ser silêncio (TECLADO-QUE-NAO-DIGITA-01)."""
         candidatos = [_OSK_PEDIDO_NA_FRASE.get(c, c) for c in _osk_candidatos()]
         if not self._missing_warned:
             logger.warning(
@@ -397,7 +345,6 @@ class _OSKController:
             notify_teclado_na_tela_ausente(candidatos)
 
     def aberto(self) -> bool:
-        """True se HÁ um teclado na tela vivo que este daemon abriu."""
         with self._tranca:
             return self._esta_aberto()
 
@@ -408,7 +355,6 @@ class _OSKController:
         return self._pid_vivo() is not None
 
     def _pid_vivo(self) -> int | None:
-        """O PID do teclado na tela que ESTE produto abriu e ainda vive."""
         proc = self._process
         if proc is not None:
             if proc.poll() is None:
@@ -422,7 +368,6 @@ class _OSKController:
         return _adotar_orfao()
 
     def toggle(self) -> None:
-        """O SEGUNDO TOQUE FECHA — decisão, 02/09/2026."""
         with self._tranca:
             if self._esta_aberto():
                 self._fechar()
@@ -430,7 +375,6 @@ class _OSKController:
                 self._abrir()
 
     def open(self) -> None:
-        """Abre o teclado na tela — no-op se JÁ há um aberto, deste daemon ou do anterior."""
         with self._tranca:
             self._abrir()
 
@@ -496,7 +440,6 @@ class _OSKController:
         self._avisar_abertura()
 
     def _avisar_abertura(self) -> None:
-        """Diz na TELA que o teclado na tela abriu, e como fechá-lo."""
         with contextlib.suppress(Exception):
             from hefesto_dualsense4unix.integrations.desktop_notifications import (
                 notify_teclado_na_tela_aberto,
@@ -505,7 +448,6 @@ class _OSKController:
             notify_teclado_na_tela_aberto()
 
     def close(self) -> None:
-        """Fecha o teclado na tela — o deste daemon, ou o órfão do anterior."""
         if not self._fio.no_fio():
             self._fio.descartar()
             self.esperar_os_toques(_OSK_ESPERA_DA_PARADA_S)
@@ -560,7 +502,6 @@ class _OSKController:
         _esquecer_sessao()
 
     def dispatch_token(self, token: str, phase: str) -> None:
-        """Callback registrado no UinputKeyboardDevice."""
         if phase != "press":
             return
         if token not in (TOKEN_TOGGLE_OSK, TOKEN_OPEN_OSK, TOKEN_CLOSE_OSK):
@@ -570,7 +511,6 @@ class _OSKController:
             logger.info("osk_toque_descartado", token=token)
 
     def _atender(self, token: str) -> None:
-        """O toque, já no fio do teclado."""
         with self._tranca:
             if token == TOKEN_TOGGLE_OSK:
                 if self._esta_aberto():
@@ -583,7 +523,6 @@ class _OSKController:
                 self._fechar()
 
     def esperar_os_toques(self, teto: float | None = None) -> bool:
-        """Espera os toques do L3/R3 que estão no fio. True = nenhum ficou."""
         return self._fio.esperar(teto)
 
 
@@ -600,7 +539,6 @@ def _abrir_a_steam() -> None:
 
 
 def _fazer_o_comando(daemon: DaemonProtocol, token: str) -> None:
-    """«Abrir a Steam» no fio próprio; «Sair do modo jogo» solta a supressão, como o gesto."""
     if token == TOKEN_STEAM:
         if not _FIO_DA_STEAM.disparar(_abrir_a_steam):
             logger.info("botao_abrir_a_steam_em_voo")
@@ -609,15 +547,6 @@ def _fazer_o_comando(daemon: DaemonProtocol, token: str) -> None:
 
 
 def atendente_do_teclado_na_tela(daemon: DaemonProtocol) -> Callable[[str, str], None]:
-    """O callback dos tokens virtuais do teclado, que acha o atendente do daemon NA HORA.
-
-    O teclado na tela vai ao `_osk_controller`; «Abrir a Steam» e «Sair do modo
-    jogo» se fazem no aperto (:func:`_fazer_o_comando`). Vale para o teclado do
-    desktop e para o privado da tabela «Também no jogo», que vive mais que o
-    atendente de agora: desligar a Função do teclado fecha e esquece o
-    `_osk_controller`, e sem atendente o toque cria o do daemon.
-    """
-
     def atender(token: str, phase: str) -> None:
         if token in (TOKEN_STEAM, TOKEN_SAIR_DO_JOGO):
             if phase == "press":
@@ -633,38 +562,6 @@ def atendente_do_teclado_na_tela(daemon: DaemonProtocol) -> Callable[[str, str],
 
 
 def start_keyboard_emulation(daemon: DaemonProtocol) -> bool:
-    """Cria device virtual de teclado + touchpad reader. Idempotente.
-
-    Retorna True se ativo ao final; False se falhou ao iniciar o device
-    principal. O `TouchpadReader` é best-effort: se o nó evdev do touchpad não
-    existir, não quebra o fluxo.
-
-    CORREÇÃO DE FATO — 25/08/2026. Esta linha dizia que o nó podia faltar "(
-    controle BT, kernel velho)", e o **BT saiu**: o `hid_playstation` cria o nó
-    de touchpad nos dois transportes, e ele foi medido no rádio em 21/07/2026
-    (o nome muda, não a existência — o BlueZ o batiza sem o prefixo do
-    fabricante, e é por isso que o casamento por nome exato falhava; ver o
-    cabeçalho de `assets/76-dualsense-touchpad-libinput-ignore.rules`). Nem a
-    descoberta olha transporte: `_discover_dualsense_por_nome` filtra por
-    vendor/product e marcador de nome, sem uma linha sobre `bustype`. Medido de
-    novo em 25/08 no DualSense do CABO: gamepad em `event21` e
-    touchpad em `event23`, a mesma identidade nos dois.
-
-    O que faz as três regiões não dispararem tecla HOJE é outra coisa, e é
-    decisão de produto: o touchpad voltou a ser ponteiro do SISTEMA
-    (TOUCHPAD-DO-SISTEMA-01), e quem se cala é o `_combine_with_touchpad`
-    abaixo, pelo `ponteiro_do_sistema` do reader. Medido na mesma leitura:
-    `LIBINPUT_IGNORE_DEVICE` ausente no nó do touchpad físico.
-
-    EMULACAO-NO-JOGO-01: o gate de `keyboard_emulation_enabled` mora AQUI,
-    espelhando `subsystems/mouse.py` (`if not cfg.mouse_emulation_enabled:
-    return`). É o que dá dentes ao interruptor: desligada, o device NÃO nasce,
-    e o gate de despacho do poll loop (`_keyboard_device is not None`) fecha
-    sozinho — a mesma mecânica que fazia o mouse do usuário estar honestamente
-    desligado enquanto o teclado emitia Alt+Tab dentro da partida. `getattr`
-    defensivo em dois níveis: dublê de teste sem `config` (ou sem o campo)
-    segue com o comportamento histórico (ligado).
-    """
     if getattr(daemon, "_keyboard_device", None) is not None:
         return True
     cfg = getattr(daemon, "config", None)
@@ -693,7 +590,6 @@ def start_keyboard_emulation(daemon: DaemonProtocol) -> bool:
 
 
 def _start_touchpad_reader(daemon: DaemonProtocol) -> None:
-    """Inicia TouchpadReader se device evdev disponível; no-op caso contrário."""
     if getattr(daemon, "_touchpad_reader", None) is not None:
         return
     if fake_mode_enabled():
@@ -714,7 +610,6 @@ def _start_touchpad_reader(daemon: DaemonProtocol) -> None:
 
 
 def stop_keyboard_emulation(daemon: DaemonProtocol) -> None:
-    """Para device + reader + OSK. Idempotente."""
     device = getattr(daemon, "_keyboard_device", None)
     if device is not None:
         with contextlib.suppress(Exception):
@@ -736,11 +631,6 @@ def stop_keyboard_emulation(daemon: DaemonProtocol) -> None:
 def _combine_with_touchpad(
     daemon: DaemonProtocol, buttons_pressed: frozenset[str]
 ) -> frozenset[str]:
-    """Mescla as regiões do TouchpadReader ao frozenset de botões.
-
-    Com o mouse virtual de pé, o botão da precisão e o do clique travado são do cursor e não
-    viram tecla (a mesma regra que o mouse já cumpre para o clique e a seta).
-    """
     if getattr(daemon, "_mouse_device", None) is not None:
         from hefesto_dualsense4unix.integrations.uinput_mouse import botoes_do_cursor
 
@@ -760,7 +650,6 @@ def _combine_with_touchpad(
 
 
 def prime_keyboard(daemon: DaemonProtocol, buttons_pressed: frozenset[str]) -> None:
-    """Semeia o edge-tracker do device de teclado com o baseline da conexão."""
     device = getattr(daemon, "_keyboard_device", None)
     if device is None:
         return
@@ -772,7 +661,6 @@ def prime_keyboard(daemon: DaemonProtocol, buttons_pressed: frozenset[str]) -> N
 
 
 def dispatch_keyboard(daemon: DaemonProtocol, buttons_pressed: frozenset[str]) -> None:
-    """Traduz o set de botões pressionados em eventos de teclado virtual."""
     device = getattr(daemon, "_keyboard_device", None)
     if device is None:
         return

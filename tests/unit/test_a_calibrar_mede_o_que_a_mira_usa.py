@@ -1,11 +1,3 @@
-"""A Calibrar mede o que a mira usa: o zero sem gravidade, o sinal e o início do analógico.
-
-MORDIDAS: tirar a falha do `_a_conta_ou_a_falha` deixa o `mexeu` calado; devolver a gravidade ao
-`zeros_para_gravar` faz o campo voltar ao disco; trocar o sinal esperado em `_veredito_do_eixo`
-faz o gesto certo dar contrário; a rampa sem o `chave_de_sensor` move o pad de todo mundo; o
-`andou` sem o `uniq` da peça grava o piso no vizinho.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +18,7 @@ from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.testing import FakeController
-from tests.unit.test_a_mira_vale_nos_quatro import _Mesa, P1, P2, P3, P4, QUATRO
+from tests.unit.apoio_a_mira_vale_nos_quatro import _Mesa, P1, P2, P3, P4, QUATRO
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]
                        / "src" / "hefesto_dualsense4unix" / "interface"))
@@ -285,7 +277,6 @@ def test_o_numero_fora_da_faixa_recusa(
 
 
 def test_o_sensibilidade_velho_saiu_do_mira_set(perfis: Path, tmp_path: Path) -> None:
-    """D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS: só os dois eixos chegam ao `mira.set`."""
     with pytest.raises(ValueError, match=r"não conhece \['sensibilidade'\]"):
         _pede(_servidor(tmp_path), "mira.set", uniq=P2, sensibilidade=12)
     assert not loader.load_profile("Ensaio").controllers

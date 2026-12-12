@@ -1,16 +1,3 @@
-"""A-INSTALACAO-POR-PACOTE-SABE-QUE-HA-VERSAO-NOVA-01 (20/11/2026): quem instalou o Hefesto por
-pacote é avisado da versão nova, com o gesto da forma de instalação na dica.
-
-TUDO É DE MENTIRA: o lar é ``tmp_path`` com ``XDG_*`` desviados, a rede é um dublê de ``_ler`` e a
-raiz do código é uma pasta sem ``.git``. Teste que vai à rede reprova pela ``trava_da_rede``.
-
-AS MORDIDAS (feitas com a cura devolvida): ``publicada=None`` sem consultar reprova o caso da
-release maior; o gesto fora do item reprova o caso da dica; a peça nova sem ``gesto`` na marca
-reprova o caso da caixa de marcar; o Sistema sem apt que some do mapa reprova o caso da linha da
-distribuição; o kernel que fica sem o ajudante reprova o caso do ajudante ausente; a dica que
-promete subir sozinha reprova o caso da release maior; ler só o ``/etc`` reprova o caso do Flatpak,
-e mandar comando ao sistema de imagem reprova o caso do ostree e do SteamOS.
-"""
 from __future__ import annotations
 
 import importlib.metadata as metadata
@@ -95,7 +82,6 @@ def _item(conferencia: dict[str, Any], ident: str) -> dict[str, Any]:
 def test_sem_clone_a_release_maior_vira_nova_versao_com_o_gesto_da_forma(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path, raiz_sem_clone: Path, marca: str,
         esperado: str) -> None:
-    """D-2011-A-INSTALACAO-POR-PACOTE-AVISA-A-VERSAO-NOVA: a release maior vira «Nova versão»."""
     if marca == "appimage":
         monkeypatch.setenv("APPIMAGE", "/tmp/Hefesto.AppImage")
     elif marca == "flatpak":

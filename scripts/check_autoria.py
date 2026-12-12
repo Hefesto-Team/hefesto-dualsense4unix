@@ -1,23 +1,5 @@
 #!/usr/bin/env python3
 """Quem assina a história e o que o texto carrega: uma régua só, no gancho, nos portões e no CI.
-
-Só assinam as pessoas do `.mailmap` (autor, committer e tagger, nome e endereço); linha
-de atribuição só com o endereço dessas pessoas; termos internos que não se publicam, de uma lista
-fora do repositório. A saída nunca imprime o termo nem a linha que casou: o log do CI é público.
-
-Modos:
-  historia [REV...]       tudo o que as REVs alcançam (padrão: dev, main, HEAD e as tags)
-  pre-push REMOTO URL     o que o push leva (lê o stdin do gancho); no dev e no main, também o
-                          recibo do completo da árvore do topo
-  arvore [REV]            nome e conteúdo dos arquivos (padrão: a árvore de trabalho)
-  diff BASE TOPO          as linhas acrescentadas e as mensagens do intervalo
-  remoto REMOTO           as referências que o servidor guarda
-  texto [--conteudo]      o que chega pelo stdin (título e corpo de PR, nota de release); com
-                          --conteudo, linha de arquivo: só o nível 1, como no `diff` e na `arvore`
-
-A lista: `AUTORIA_VEDADOS` (o conteúdo, no CI) ou o arquivo que `git config autoria.vedados`
-aponta. Uma linha por termo: `1 <termo>`, `2 <Termo>` ou `1 re:<expressão>`. Sem lista,
-a parte de vocabulário sai «NÃO MEDIDO» e o código de saída é 1.
 """
 from __future__ import annotations
 
@@ -33,9 +15,6 @@ from pathlib import Path
 
 
 def ambiente_do_git() -> dict[str, str]:
-    """O push e o pack não obedecem a `refs/replace/*`, e o `git log` obedece: a história medida é a
-    que VIAJA. Vai só no git que a régua chama: gravado no `os.environ` ao importar, ele vazava para
-    quem importa o módulo (no CI, desligava o `refs/replace` dos testes que vinham depois)."""
     return {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"}
 
 
@@ -82,8 +61,6 @@ def _tokens(texto: str, caixa: bool) -> list[str]:
 
 
 class Lista:
-    """Os termos vedados, indexados pelo primeiro token de cada um."""
-
     def __init__(self, linhas: list[str]) -> None:
         self.nivel1: dict[str, list[tuple[str, ...]]] = {}
         self.nivel2: dict[str, list[tuple[str, ...]]] = {}
@@ -121,7 +98,6 @@ class Lista:
         return False
 
     def vedado(self, texto: str, nivel: int = 1) -> bool:
-        """O texto tem um termo do nível pedido? (nível 1: sem caixa; nível 2: com caixa)"""
         if nivel == 1:
             if self._casa(_tokens(texto, caixa=False), self.nivel1):
                 return True
@@ -129,14 +105,12 @@ class Lista:
         return self._casa(_tokens(texto, caixa=True), self.nivel2)
 
     def pode_ter_termo(self, texto: str) -> bool:
-        """Peneira barata de um arquivo inteiro: false só quando NENHUM termo do nível 1 cabe."""
         if any(e.search(texto) for e in self.expressoes):
             return True
         return any(t in self.nivel1 for t in set(_tokens(texto, caixa=False)))
 
 
 def _lista() -> Lista | None:
-    """A lista do ambiente ou do arquivo do `autoria.vedados`; None quando ausente ou vazia."""
     texto = os.environ.get("AUTORIA_VEDADOS", "")
     if not texto.strip():
         caminho = git("config", "--get", "autoria.vedados", ok=True).strip()
@@ -188,7 +162,6 @@ def _identidades_do_commit(an: str, ae: str, cn: str, ce: str, casa: Casa) -> li
 
 
 def _atribuicao_da_casa(valor: str, casa: Casa) -> bool:
-    """A linha de atribuição traz endereço, e TODO endereço da linha é de quem está no `.mailmap`."""
     enderecos = [e.lower() for e in ENDERECO.findall(valor)]
     return bool(enderecos) and all(e in casa[1] for e in enderecos)
 
@@ -215,7 +188,6 @@ def commits(revs: list[str], nao: list[str] | None = None) -> list[tuple[str, ..
 
 
 def tags(nomes: list[str]) -> list[tuple[str, str, str]]:
-    """(objeto da tag, tagger bruto, mensagem) de cada tag ANOTADA; o nome da tag não sai."""
     fora = []
     for t in nomes:
         if git("cat-file", "-t", t, ok=True).strip() != "tag":
@@ -290,7 +262,6 @@ def _publicavel(ref: str) -> bool:
 
 
 def _caminho(nome: str, lista: Lista) -> str:
-    """O caminho para o log: cada componente que carrega termo da lista sai mascarado."""
     partes = nome.split("/")
     mascaradas = ["<…>" if lista.vedado(p, 1) else p for p in partes]
     if mascaradas == partes and lista.vedado(nome, 1):
@@ -299,7 +270,6 @@ def _caminho(nome: str, lista: Lista) -> str:
 
 
 def _rotulo(ref: str, lista: Lista | None) -> str:
-    """O nome da referência para o log: sem ele quando o nome carrega termo da lista."""
     if lista is None or lista.vedado(ref, 1):
         return "<referência omitida>"
     return ref
@@ -330,7 +300,6 @@ def _recibo_do_completo(raiz: Path, arvore: str) -> Path:
 
 
 def _o_completo(sha: str) -> list[str]:
-    """O topo que vai ao dev ou ao main tem o recibo do completo; sem ele, o completo roda na árvore do topo."""
     if not _existe(f"{sha}:scripts/portoes.sh"):
         return []
     raiz = _arvore_no_topo(sha)

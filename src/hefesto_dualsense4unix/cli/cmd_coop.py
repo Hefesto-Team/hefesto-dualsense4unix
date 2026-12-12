@@ -1,4 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix coop ...` (FEAT-DSX-COOP-LOCAL-01)."""
 from __future__ import annotations
 
 from typing import Any
@@ -54,12 +53,10 @@ NOTA_QUEM_NUMERA = "(dentro do jogo, quem numera é o jogo)"
 
 
 def _plural_externos(n: int) -> str:
-    """`1 externo` / `2 externos` — o rótulo concorda com o número."""
     return "1 externo" if n == 1 else f"{n} externos"
 
 
 def linhas_de_contagem(players: Any, externals: Any) -> list[str]:
-    """As DUAS contagens do co-op, nomeadas: os jogadores do Hefesto e os controles conectados."""
     jogadores = players if isinstance(players, int) and not isinstance(players, bool) else None
     ext = (
         externals

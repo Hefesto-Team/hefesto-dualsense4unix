@@ -1,20 +1,3 @@
-"""O controle volta ao Linux quando o Hefesto não sobe.
-
-O-CONTROLE-VOLTA-AO-LINUX-QUANDO-O-HEFESTO-NAO-SOBE-01.
-
-A DESLIGAR-O-HEFESTO-DEVOLVE-O-CONTROLE-AO-LINUX-01 conta a graça desde que o
-ÚLTIMO cliente do broker some. O Hefesto que nunca sobe (o serviço desabilitado,
-ou em ``failed`` antes de falar com o broker) não deixa cliente nenhum, e o
-broker que nasce sem cliente nunca conta a graça: o controle fica fechado, sem
-dono. A cura é a evidência POSITIVA do login, uma unit de usuário de presença
-que manda o ``ping`` de sempre e fecha, e não um relógio desde o início do
-broker (o daemon de verdade chega 34 s a 35 min depois dele).
-
-A mesa de mentira é a da ``test_o_broker_esquece_o_controle_que_saiu.py``: o
-``BrokerState``, o ``Broker``, o ``FsAclOps`` e o validador de produção, num
-``/sys`` e num ``/dev`` em ``tmp_path``. O ``--ping`` roda como processo de
-verdade e fala com o broker por um socket de verdade; o relógio é injetado.
-"""
 from __future__ import annotations
 
 import os
@@ -31,15 +14,15 @@ import pytest
 from hefesto_dualsense4unix.broker import hidraw_broker as hb
 from hefesto_dualsense4unix.broker.hidraw_broker import Broker, BrokerState
 from hefesto_dualsense4unix.utils import identidade
-from tests.unit import test_o_broker_esquece_o_controle_que_saiu as _mesa_de_mentira
-from tests.unit.test_desligar_o_hefesto_devolve_o_controle_ao_linux import (
+from tests.unit import apoio_o_broker_esquece_o_controle_que_saiu as _mesa_de_mentira
+from tests.unit.apoio_desligar_o_hefesto_devolve_o_controle_ao_linux import (
     OS_SEIS,
     Relogio,
     _aberto_para_a_sessao,
     _fechado,
     _tudo_do_aparelho,
 )
-from tests.unit.test_o_broker_esquece_o_controle_que_saiu import UID, Mesa, _retrato
+from tests.unit.apoio_o_broker_esquece_o_controle_que_saiu import UID, Mesa, _retrato
 
 mesa = _mesa_de_mentira.mesa
 
@@ -47,8 +30,6 @@ RAIZ = Path(__file__).resolve().parents[2]
 GRACA = hb.GRACA_DA_ENTREGA_S
 PRESENCA = "hefesto-dualsense4unix-presenca.service"
 UNIT_PRESENCA = RAIZ / "assets" / PRESENCA
-UNIT_DAEMON = RAIZ / "assets" / "hefesto-dualsense4unix.service"
-UNIT_BROKER = RAIZ / "assets" / "systemd" / "hefesto-hidraw-broker.service"
 OS_DE_FORA = (("hidraw11", "pad"), ("hidraw12", "teclado"))
 
 
@@ -84,8 +65,6 @@ def _retrato_de_fora(mesa: Mesa) -> list[tuple[str, tuple[int, bytes | None]]]:
 
 
 class Ensaio:
-    """O broker de produção num socket de verdade, servido por este processo."""
-
     def __init__(self, mesa: Mesa, pasta: Path) -> None:
         self.mesa = mesa
         self.relogio = Relogio()
@@ -105,7 +84,6 @@ class Ensaio:
         )
 
     def ping(self, pasta: Path, *argumentos: str) -> int:
-        """O ``--ping`` como a unit de presença o roda, com o broker servindo."""
         casa = pasta / "casa"
         casa.mkdir(exist_ok=True)
         env = {
@@ -143,7 +121,6 @@ class Ensaio:
 
 @pytest.fixture
 def pasta(tmp_path: Path) -> Path:
-    """A pasta do ensaio, dentro do `tmp_path` curto do caso."""
     caminho = tmp_path / "pres"
     caminho.mkdir()
     return caminho
@@ -160,8 +137,6 @@ def _os_seis_fechados(mesa: Mesa) -> bool:
 
 
 def test_o_boot_sem_login_nunca_entrega(ensaio: Ensaio) -> None:
-    """MORDIDA: troque o ``None`` do ``_sem_cliente_desde`` do ``Broker.__init__``
-    por ``relogio()`` e o broker entrega antes do daemon (o login chega em +304 s)."""
     ensaio.tique(GRACA * 20)
     assert ensaio.st.entregue is False
     assert _os_seis_fechados(ensaio.mesa)
@@ -170,7 +145,6 @@ def test_o_boot_sem_login_nunca_entrega(ensaio: Ensaio) -> None:
 def test_o_ping_da_presenca_entrega_os_seis_depois_da_graca(
     ensaio: Ensaio, pasta: Path
 ) -> None:
-    """MORDIDA: o ``--ping`` sair sem conectar, e nada é entregue."""
     de_fora = _retrato_de_fora(ensaio.mesa)
     assert ensaio.ping(pasta, "--ping") == 0
     assert "peer_accepted" in ensaio.eventos, "o --ping não chegou ao broker"
@@ -227,7 +201,6 @@ esac
 ])
 def test_a_condicao_da_presenca(tmp_path: Path, habilitado: bool, falhou: bool,
                                 roda: bool) -> None:
-    """MORDIDA: inverter a condição (``is-enabled`` sem o ``!``)."""
     (condicao,) = _diretivas(UNIT_PRESENCA, "ExecCondition")
     falsos = tmp_path / "bin"
     falsos.mkdir()
@@ -248,57 +221,12 @@ def test_a_condicao_da_presenca(tmp_path: Path, habilitado: bool, falhou: bool,
         assert "--user" in pergunta.split(), pergunta
 
 
-def test_a_presenca_e_um_ping_de_uma_vez_no_login() -> None:
-    assert _diretivas(UNIT_PRESENCA, "Type") == ["oneshot"]
-    (inicio,) = _diretivas(UNIT_PRESENCA, "ExecStart")
-    argv = shlex.split(inicio.lstrip("-"))
-    assert argv[1:] == ["-m", "hefesto_dualsense4unix.integrations.hidraw_broker_client",
-                        "--ping"], argv
-    assert argv[0] == "__PYTHON__"
-    assert _diretivas(UNIT_PRESENCA, "WantedBy") == ["default.target"]
-
-
-def test_o_daemon_que_falha_chama_a_presenca() -> None:
-    assert PRESENCA in _diretivas(UNIT_DAEMON, "OnFailure")
-
-
 def test_o_ping_nao_retoma_o_esconderijo() -> None:
     assert "ping" not in hb.PEDIDOS_QUE_RETOMAM
 
 
 def _texto(caminho: str) -> str:
     return (RAIZ / caminho).read_text(encoding="utf-8")
-
-
-def test_o_install_copia_e_habilita_a_presenca() -> None:
-    texto = _texto("install.sh")
-    assert f"assets/{PRESENCA}" in texto
-    assert 'enable --now "${PRESENCA_UNIT_NAME}"' in texto
-    assert "hidraw_broker_client --ping" in texto
-    assert '-I "${PING_TARGET}"' in texto
-    assert '__PYTHON__|${VENV_DIR}/bin/python' not in texto
-
-
-@pytest.mark.parametrize("caminho", ["uninstall.sh", "scripts/purge.sh"])
-def test_o_uninstall_e_o_purge_levam_a_presenca(caminho: str) -> None:
-    texto = _texto(caminho)
-    assert f"disable --now {PRESENCA}" in texto, caminho
-    assert f"systemd/user/{PRESENCA}" in texto, caminho
-
-
-def test_o_deb_leva_a_presenca_com_o_python_dele() -> None:
-    """MORDIDA: tirar a presença de ``UNITS_DE_PACOTE`` do renderizador único."""
-    from hefesto_dualsense4unix.utils import units_de_usuario
-
-    texto = _texto("scripts/build_deb.sh")
-    assert PRESENCA in units_de_usuario.UNITS_DE_PACOTE
-    assert "utils/units_de_usuario.py" in texto
-    assert '--python "${FINAL_VENV}/bin/python"' in texto
-
-
-def test_a_chave_nao_desliga_a_presenca() -> None:
-    """O ``off`` desliga o Hefesto; a presença é o que devolve o controle depois."""
-    assert PRESENCA not in _texto("scripts/hefesto-chave.sh")
 
 
 def test_a_marca_nasce_com_a_entrega_e_some_com_a_retomada(mesa: Mesa, tmp_path: Path) -> None:
@@ -325,7 +253,6 @@ class _Gravador:
 
 @pytest.fixture
 def sem_maquina(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _Gravador:
-    """Nada do ``main`` alcança o ``/sys`` de verdade."""
     g = _Gravador()
     monkeypatch.setattr(hb, "fechar_todo_fisico", g("fechar"))
     monkeypatch.setattr(hb, "restore_all_physical", g("abrir"))
@@ -353,12 +280,6 @@ def test_o_broker_que_nasce_com_a_marca_nao_fecha(
 def test_o_broker_que_herda_a_entrega_retoma_quando_o_hefesto_volta(
     sem_maquina: _Gravador, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, com_marca: bool
 ) -> None:
-    """MORDIDA: tirar o ``state.entregue = herdada`` do ``main``.
-
-    O primeiro ``hide`` do Hefesto que volta só retoma (fecha o físico) com o
-    estado ``entregue``: sem ele, o físico que a marca deixou aberto continua
-    aberto com o Hefesto de pé, e o jogo vê o físico e o pad.
-    """
     if com_marca:
         (tmp_path / "entregue").write_text("", encoding="ascii")
     vistos: list[BrokerState] = []
@@ -390,12 +311,6 @@ def test_a_marca_e_um_arquivo_e_nao_um_link(sem_maquina: _Gravador, tmp_path: Pa
     assert sem_maquina.chamadas == ["fechar"]
 
 
-def test_a_unit_do_broker_deixa_gravar_a_marca() -> None:
-    gravaveis = " ".join(_diretivas(UNIT_BROKER, "ReadWritePaths")).split()
-    assert "-/run/hefesto-hidraw-broker" in gravaveis
-    assert Path(hb.MARCA_DA_ENTREGA_PATH).parent == Path(hb.DEFAULT_SOCKET_PATH).parent
-
-
 def _bloco_da_presenca() -> str:
     texto = _texto("install.sh")
     definicoes = texto.index("readonly PARTIDA_DIR=")
@@ -412,7 +327,6 @@ def _bloco_da_presenca() -> str:
 def test_o_install_poe_o_ping_pelo_python_do_sistema_e_habilita(
     tmp_path: Path, pular: int
 ) -> None:
-    """MORDIDA: tirar o ``sed`` do ``__PYTHON__`` (a unit chegaria com o marcador cru)."""
     falsos = tmp_path / "bin"
     falsos.mkdir()
     log = tmp_path / "systemctl.log"

@@ -1,21 +1,3 @@
-"""A extensão volta para a versão de antes (29/11/2026).
-
-A sprint A-EXTENSAO-VOLTA-PARA-A-VERSAO-DE-ANTES-01. D-2911-A-EXTENSAO-VOLTA-PARA-A-VERSAO-DE-ANTES:
-a atualização já guardava a pasta anterior (uma só), mas só a queda ao abrir a devolvia, e a
-estável soltava o aceite de antes. Agora o comando ``mod voltar <id>`` devolve a guardada, com o
-registro, e a versão provada guarda o aceite para isso. Os repositórios são ``git init`` locais
-abertos por ``file://``, num lar de mentira: nenhuma prova fala com a rede, com o serviço do
-usuário, com um jogo nem com um aparelho (a volta só toca o código e o registro da extensão).
-
-Medida de antes da cura: não havia ``voltar`` no instalador nem no ``mod``; a versão provada
-tinha ``aceite_anterior`` vazio.
-
-MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas): ``_trocar_o_codigo`` apagando a
-guarda reprova o voltar e a guarda; o ``dar_por_provada`` soltando o aceite reprova a volta
-depois da prova; sem a marca de troca e a espera, a volta com a extensão ligada deixa o processo
-velho vivo; sem o commit esperando, a atualização sozinha desfaz a volta; sem religar a que
-esperava o «sim», a de antes volta desligada, esperando um «sim» que já tinha.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -52,7 +34,6 @@ def _codigo(lar: Lugares) -> str:
 
 def test_atualizar_e_voltar_devolve_codigo_versao_aceite_e_opcoes(
         lar: Lugares, remoto: Path) -> None:
-    """Prova da D-2911-A-EXTENSAO-VOLTA-PARA-A-VERSAO-DE-ANTES."""
     _instalar_ligada(lar, remoto, ligada=False)
     de_antes = ler_registro(lar.registro)["exemplo"]
     codigo_de_antes = _codigo(lar)

@@ -1,23 +1,3 @@
-"""Um BlueZ de mentira, para medir a ponte privilegiada sem tocar no rádio do usuário.
-
-PONTE-SEM-CHAMADOR-01 (20/09/2026). A única forma honesta de medir a lista de
-candidatos do verbo `descobrir` é abrindo uma varredura — e abrir varredura na
-máquina do usuário custa de 32% a 43% dos pacotes do adaptador que a hospeda, com
-quatro DualSense de pé. Por isso `scripts/bt_ponte_privilegiada.sh` ganhou o
-quarto gancho de teste, `HEFESTO_BT_BIN`: uma pasta posta NA FRENTE do `PATH`,
-de onde saem o `busctl` e o `bluetoothctl` que ele chama.
-
-Com a pasta, o barramento que responde é o desta pasta — respostas lidas de
-arquivo, nenhuma chamada de D-Bus, nenhum adaptador tocado. O gancho é inerte
-sob sudo, como os outros três (contenção 3 do cabeçalho do script).
-
-**Este módulo não é um arquivo de teste** — é o dublê que dois arquivos de
-teste usam: o da ponte (`test_a_ponte_devolve_os_candidatos.py`) e o do módulo
-Python que a chama (`test_o_gesto_de_pareamento.py`). Escrevê-la duas vezes
-deixaria duas verdades sobre o mesmo barramento, e o segundo arquivo passaria a
-medir a cópia dele em vez da ponte.
-"""
-
 from __future__ import annotations
 
 import os
@@ -86,7 +66,6 @@ sleep "${seg}"
 
 
 def ainda_varrendo(raiz: Path) -> bool:
-    """A janela de mentira ainda está de pé AGORA? Pergunta ao seu processo."""
     marcador = raiz / "varrendo"
     try:
         texto = marcador.read_text(encoding="utf-8").strip()
@@ -104,7 +83,6 @@ def ainda_varrendo(raiz: Path) -> bool:
 
 
 def caminho_do(mac: str) -> str:
-    """O caminho D-Bus deste endereço sob :data:`HCI`."""
     return f"/org/bluez/{HCI}/dev_{mac.upper().replace(':', '_')}"
 
 
@@ -115,7 +93,6 @@ def _prop(raiz: Path, caminho: str, nome: str, valor: str) -> None:
 
 
 def montar(tmp_path: Path) -> Path:
-    """Um BlueZ de mentira: um adaptador, um controle e um vizinho atrasado."""
     raiz = tmp_path / "barramento"
     (raiz / "bin").mkdir(parents=True)
     (raiz / "props").mkdir(parents=True)
@@ -141,46 +118,7 @@ def montar(tmp_path: Path) -> Path:
     return raiz
 
 
-ADAPTADOR_QUE_VARRE = "aa:bb:cc:00:00:a1"
-ADAPTADOR_PARADO = "aa:bb:cc:00:00:a2"
-ADAPTADOR_FOLGADO = "aa:bb:cc:00:00:a3"
-
-
-def montar_adaptadores(
-    tmp_path: Path,
-    adaptadores: dict[str, tuple[str | None, str | None]],
-) -> Path:
-    """Um BlueZ de mentira feito só de ADAPTADORES, para a leitura de varredura."""
-    raiz = tmp_path / "barramento-de-adaptadores"
-    (raiz / "bin").mkdir(parents=True)
-    (raiz / "props").mkdir(parents=True)
-    alvo = raiz / "bin" / "busctl"
-    alvo.write_text(_BUSCTL, encoding="utf-8")
-    alvo.chmod(0o755)
-
-    caminhos = [f"/org/bluez/{hci}" for hci in adaptadores]
-    linhas = ["/org/bluez", *caminhos, caminho_do(CONTROLE)]
-    (raiz / "tree").write_text("\n".join(linhas) + "\n", encoding="utf-8")
-
-    for hci, (endereco, varrendo) in adaptadores.items():
-        caminho = f"/org/bluez/{hci}"
-        if varrendo is not None:
-            _prop(raiz, caminho, "Discovering", f"b {varrendo}")
-        if endereco is not None:
-            _prop(raiz, caminho, "Address", f's "{endereco.upper()}"')
-    return raiz
-
-
-def ambiente_de_leitura(raiz: Path) -> dict[str, str]:
-    """As variáveis que fazem um `busctl` chamado por NOME cair nesta pasta."""
-    return {
-        "PATH": f"{raiz / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}",
-        "BUSCTL_FALSO_RAIZ": str(raiz),
-    }
-
-
 def ambiente(raiz: Path) -> dict[str, str]:
-    """O ambiente que faz a ponte falar com este barramento, e só com ele."""
     env = dict(os.environ)
     env["HEFESTO_BT_BIN"] = str(raiz / "bin")
     env["BUSCTL_FALSO_RAIZ"] = str(raiz)

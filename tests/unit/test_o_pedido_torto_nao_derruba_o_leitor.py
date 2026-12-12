@@ -1,8 +1,3 @@
-"""O pedido torto da extensão recebe uma recusa e o leitor, pai do jogo, segue atendendo.
-
-O valor da varredura se confere contra o tipo e a faixa do ``buildid`` contra a forma, na
-entrada; o que ainda escapar do pedido vira recusa com uma linha no diário.
-"""
 from __future__ import annotations
 
 import logging
@@ -40,8 +35,7 @@ def _ler(endereco: float, faixa: Any = None) -> dict[str, Any]:
     ({"verbo": "varrer", "tipo": "u8", "valor": "3"}, "não é um número"),
 ])
 def test_o_valor_fora_do_tipo_recusa_e_o_pedido_seguinte_e_atendido(
-        filho, tmp_path, pedido, frase) -> None:  # noqa: F811
-    """D-1911-O-PEDIDO-TORTO-VIRA-RECUSA: valor fora do tipo recusa; o próximo se atende."""
+        filho, tmp_path, pedido, frase) -> None:
     proc, valor, _ = filho
     servico = _servico(proc.pid, tmp_path)
     assert frase in servico.atender(pedido)["recusa"]
@@ -49,7 +43,7 @@ def test_o_valor_fora_do_tipo_recusa_e_o_pedido_seguinte_e_atendido(
 
 
 def test_a_faixa_que_nao_e_numero_recusa_e_o_pedido_seguinte_e_atendido(
-        filho, tmp_path) -> None:  # noqa: F811
+        filho, tmp_path) -> None:
     proc, valor, _ = filho
     servico = _servico(proc.pid, tmp_path)
     assert "faixa de versões" in servico.atender(_ler(valor, {"min": "abc"}))["recusa"]
@@ -57,7 +51,7 @@ def test_a_faixa_que_nao_e_numero_recusa_e_o_pedido_seguinte_e_atendido(
 
 
 def test_o_refino_fora_do_tipo_recusa_e_a_varredura_segue(
-        filho, tmp_path) -> None:  # noqa: F811
+        filho, tmp_path) -> None:
     proc, _, _ = filho
     servico = _servico(proc.pid, tmp_path)
     token = servico.atender({"verbo": "varrer", "tipo": "i32", "valor": VALOR})["token"]
@@ -67,7 +61,7 @@ def test_o_refino_fora_do_tipo_recusa_e_a_varredura_segue(
 
 
 def test_a_cadeia_infinita_recusa_e_o_pedido_seguinte_e_atendido(
-        filho, tmp_path) -> None:  # noqa: F811
+        filho, tmp_path) -> None:
     proc, valor, _ = filho
     servico = _servico(proc.pid, tmp_path)
     assert "linha da receita" in servico.atender(_ler(float("inf")))["recusa"]
@@ -83,7 +77,7 @@ def test_o_fracionario_cabe_so_nos_tipos_de_ponto_flutuante() -> None:
 
 
 def test_o_erro_que_escapa_do_pedido_vira_recusa_com_linha_no_diario(
-        filho, tmp_path, monkeypatch, caplog) -> None:  # noqa: F811
+        filho, tmp_path, monkeypatch, caplog) -> None:
     proc, valor, _ = filho
     servico = _servico(proc.pid, tmp_path)
     original = leitor.processo_do_jogo

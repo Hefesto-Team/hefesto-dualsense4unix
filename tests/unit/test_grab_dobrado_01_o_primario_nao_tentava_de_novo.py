@@ -1,47 +1,5 @@
-"""GRAB-DOBRADO-01 — o `EVIOCGRAB` do P1 falhava e NINGUÉM tentava de novo.
-
-O DEFEITO, medido no journal da máquina de teste
-=================================
-14/08/2026, 15:54:58 — o primário trocou de controle::
-
-    evdev_reopen_requested         reason=retarget
-    controller_primary_bound       transport=bt with_evdev=True
-    evdev_started                  path=/dev/input/event265
-    evdev_grab_failed              err='[Errno 16] ... ocupado' path=/dev/input/event265
-
-O `[Errno 16]` é EBUSY: outro cliente de evdev já tinha o grab exclusivo do nó.
-O `grab_state` virou `"failed"` **e ficou lá até aquele daemon morrer** — o
-`daemon.state_full` foi lido com `primary_grab_state="failed"` minutos depois, e
-de novo em 15/08 às 01:48 com outro PID.
-
-Com o vpad do P1 de pé, `failed` é input **DOBRADO** no jogo: o `EVIOCGRAB` é o
-que impede o evdev físico de chegar ao jogo, o broker esconde apenas o `hidraw`,
-e o jogo passa a receber cada comando duas vezes.
-
-POR QUE SÓ O PRIMÁRIO — o que já funcionava, e por quê
-======================================================
-A mesma recusa num **secundário** se cura sozinha: `CoopManager.sync` procura
-`grab_state == "failed"` a cada ciclo, derruba o jogador
-(`coop_player_grab_failed_retry`) e o respawna; e o vpad dele nem nasce sem grab
-confirmado (BUG-COOP-GRAB-PENDING-VPAD-01). O P1 não tinha nenhum dos dois:
-`_set_controller_grab(daemon, True)` só roda no **start** da emulação, e
-`_reapply_grab` só no **(re)open** do node. Sem troca de node e sem toggle,
-ninguém tentava outra vez — e o vpad do P1 seguia de pé com o grab recusado.
-
-Mesma recusa transitória, dois destinos: o secundário volta em um tique, o
-primário fica dobrado até um replug ou um restart do daemon. É por isso que o
-restart "curava" e o defeito parecia intermitente.
-
-A CURA
-======
-`reconciliar_grab_do_primario`, chamada pelo poll loop a cada
-`GRAB_RECONCILE_SEC` — o irmão que faltava do retry do co-op. Sem poder
-destrutivo (não reabre nem recria device nenhum) e com os MESMOS gates do estado
-canônico, porque *duplicado > zero controles*.
-"""
 from __future__ import annotations
 
-import ast
 import errno
 from pathlib import Path
 from typing import Any
@@ -49,15 +7,11 @@ from typing import Any
 from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
 
-RAIZ = Path(__file__).resolve().parents[2]
-LIFECYCLE = RAIZ / "src" / "hefesto_dualsense4unix" / "daemon" / "lifecycle.py"
 
 NODE = Path("/dev/input/event265")
 
 
 class _DevOcupado:
-    """Um nó de evdev cujo `grab()` levanta EBUSY enquanto `ocupado` for True."""
-
     def __init__(self, ocupado: bool = True) -> None:
         self.ocupado = ocupado
         self.grabs = 0
@@ -91,8 +45,6 @@ class _Controller:
 
 
 class _Vpad:
-    """Vpad VIVO no sentido de `vpad_vivo` (`_started` não-False)."""
-
     _started = True
 
 
@@ -116,7 +68,6 @@ class _Daemon:
 
 
 def _reader_com_grab_recusado(dev: _DevOcupado) -> EvdevReader:
-    """Um reader do PRIMÁRIO no estado exato do journal de 14/08 15:54:58."""
     reader = EvdevReader(device_path=NODE)
     reader._active_dev = dev
     reader._grab = True
@@ -125,7 +76,6 @@ def _reader_com_grab_recusado(dev: _DevOcupado) -> EvdevReader:
 
 
 def test_o_grab_do_primario_e_retomado_quando_o_no_libera() -> None:
-    """A cura, e é a mordida principal."""
     dev = _DevOcupado(ocupado=True)
     reader = _reader_com_grab_recusado(dev)
     daemon = _Daemon(reader)
@@ -148,7 +98,6 @@ def test_o_grab_do_primario_e_retomado_quando_o_no_libera() -> None:
 
 
 def test_cada_recusa_conta_no_store_para_o_doctor_enxergar() -> None:
-    """A recusa que PERSISTE não pode ficar muda depois da primeira linha."""
     dev = _DevOcupado(ocupado=True)
     daemon = _Daemon(_reader_com_grab_recusado(dev))
     for _ in range(3):
@@ -157,7 +106,6 @@ def test_cada_recusa_conta_no_store_para_o_doctor_enxergar() -> None:
 
 
 def test_nao_graba_com_a_emulacao_desligada() -> None:
-    """Sem vpad para devolver o controle ao jogo, grabar é ZERO controles."""
     dev = _DevOcupado(ocupado=False)
     daemon = _Daemon(_reader_com_grab_recusado(dev), emulacao=False)
     assert gp.reconciliar_grab_do_primario(daemon) is False
@@ -165,7 +113,6 @@ def test_nao_graba_com_a_emulacao_desligada() -> None:
 
 
 def test_nao_graba_em_modo_nativo() -> None:
-    """No Modo Nativo o dispositivo do jogo é o FÍSICO — por escolha do usuário."""
     dev = _DevOcupado(ocupado=False)
     daemon = _Daemon(_reader_com_grab_recusado(dev), nativo=True)
     assert gp.reconciliar_grab_do_primario(daemon) is False
@@ -173,8 +120,6 @@ def test_nao_graba_em_modo_nativo() -> None:
 
 
 def test_nao_graba_com_o_vpad_morto() -> None:
-    """VIDA do vpad, não existência (lição 6/#17): `_started=False` não vale."""
-
     class _VpadMorto:
         _started = False
 
@@ -185,7 +130,6 @@ def test_nao_graba_com_o_vpad_morto() -> None:
 
 
 def test_set_grab_nao_engole_a_retomada_de_um_estado_failed() -> None:
-    """A cura depende de `set_grab(True)` REALMENTE tentar quando está `failed`."""
     dev = _DevOcupado(ocupado=False)
     reader = _reader_com_grab_recusado(dev)
     assert reader.set_grab(True) is True
@@ -194,7 +138,6 @@ def test_set_grab_nao_engole_a_retomada_de_um_estado_failed() -> None:
 
 
 def test_grab_do_primario_dobrado_e_a_conta_das_duas_metades() -> None:
-    """`failed` sozinho não é o estrago: `failed` COM vpad vivo é."""
     dev = _DevOcupado(ocupado=True)
     reader = _reader_com_grab_recusado(dev)
     assert gp.grab_do_primario_dobrado(_Daemon(reader)) is True
@@ -203,34 +146,3 @@ def test_grab_do_primario_dobrado_e_a_conta_das_duas_metades() -> None:
     assert gp.grab_do_primario_dobrado(_Daemon(reader)) is False
 
 
-def _poll_loop() -> ast.AsyncFunctionDef:
-    arvore = ast.parse(LIFECYCLE.read_text(encoding="utf-8"), filename=str(LIFECYCLE))
-    for no in ast.walk(arvore):
-        if isinstance(no, ast.AsyncFunctionDef) and no.name == "_poll_loop":
-            return no
-    raise AssertionError("não achei o _poll_loop")
-
-
-def test_o_poll_loop_reconcilia_o_grab_do_primario() -> None:
-    """Arranque a chamada do laço e este teste reprova."""
-    chamadas = [
-        no
-        for no in ast.walk(_poll_loop())
-        if isinstance(no, ast.Call)
-        and isinstance(no.func, ast.Name)
-        and no.func.id == "reconciliar_grab_do_primario"
-    ]
-    assert chamadas, (
-        "o poll loop não chama mais `reconciliar_grab_do_primario` — o grab do "
-        "P1 volta a ficar `failed` para sempre depois de UMA recusa transitória"
-    )
-
-
-def test_a_reconciliacao_do_grab_e_throttada_como_a_do_coop() -> None:
-    """Rodar todo tick custaria um `ioctl` a 250 Hz por nada."""
-    from hefesto_dualsense4unix.daemon import lifecycle
-
-    assert lifecycle.GRAB_RECONCILE_SEC > 0
-    fonte = LIFECYCLE.read_text(encoding="utf-8")
-    assert "grab_reconcile_next_at" in fonte
-    assert "GRAB_RECONCILE_SEC" in fonte

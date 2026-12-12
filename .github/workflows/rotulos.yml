@@ -1,9 +1,4 @@
 name: Rótulos
-
-# O PR ganha o rótulo da área que mexe (`.github/labeler.yml`); a issue de formulário sem a saída do
-# `doctor` ganha «precisa do doctor» e um comentário com o comando; e a issue nova entra no quadro
-# Roteiro quando a variável `ROTEIRO_URL` e o segredo `ROTEIRO_TOKEN` existem (o GitHub não deixa
-# ligar a entrada automática do quadro por API, e o token do fluxo não escreve em quadro de organização).
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
@@ -22,7 +17,6 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      # Sem `actions/checkout`: o fluxo roda com permissão de escrita e nunca baixa o código do PR.
       - uses: actions/labeler@8558fd74291d67161a8a78ce36a881fa63b766a9 # v5
         with:
           configuration-path: .github/labeler.yml

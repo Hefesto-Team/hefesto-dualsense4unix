@@ -1,63 +1,4 @@
 #!/usr/bin/env python3
-"""A janela Calibrar giroscópio — `mockup/calibrar-sensores.html`.
-
-PEDIDO, 31/08/2026, e é o segundo botão que o usuário mandou nascer na Controles:
-
-    "Preciso que crie uma nova página que abre e mostra os svgs dos controles
-     conectados e o procedimento igual o da steam pra calibrar os controles.
-     São os 4 ao mesmo tempo."
-
-OS TRÊS ESTADOS SÃO CLICÁVEIS, e isso é decisão de instrumento. Um mockup é
-estático: ele desenha UM estado. Um procedimento tem TRÊS (parado, medindo,
-pronto), e desenhar só um esconde dois terços do que há para julgar. A saída
-é a mesma gramática que a Jogar já usa no interruptor e a Controles no cartão que
-abre — `<input type=radio>` escondido mais `:checked` no CSS. Um clique mostra o
-procedimento inteiro, sem uma linha de JavaScript.
-
-O QUE "OS 4 AO MESMO TEMPO" QUER DIZER, e vale escrever porque é o ponto do
-pedido: a calibração é de TODOS de uma vez, não um controle por vez. Quem tem
-quatro na mesa não repete o gesto quatro vezes. A tela mostra os que estão
-conectados — hoje dois, pela decisão de produto do mesmo dia de deixar dois fora.
-
-POR QUE O PROCEDIMENTO DA STEAM: é o que o usuário nomeou, e ele é o mínimo honesto —
-o giroscópio zera medindo o repouso, então a única coisa que a pessoa precisa
-fazer é **não mexer**. Toda instrução a mais é ruído.
-
-A PALETA E O ESQUELETO SÃO OS DO `mapa.py`, copiados de propósito: as duas são
-páginas que abrem POR FORA das dez abas, e uma segunda gramática de página
-avulsa na mesma janela seria uma a mais.
-
-**A CAIXA É A DA JANELA DAS ABAS** desde 23/09/2026
-(A-CALIBRACAO-TEM-O-TAMANHO-DO-PROGRAMA-01), lida do `topo.html`, porque o usuário
-pediu a Calibrar do tamanho do programa. Em 24/09/2026 o usuário decidiu que o «Mapa
-do controle» e o mapa das portas seguem a mesma caixa, e as três avulsas
-passaram a pedi-la ao mesmo dono, `caixa_da_janela.py`
-(AS-PAGINAS-AVULSAS-TEM-A-CAIXA-DA-JANELA-01).
-
-OS CONTROLES SÃO DE QUEM ABRE A PÁGINA — 11/09/2026, F3-CALIBRAR
------------------------------------------------------------------
-
-Até hoje esta página desenhava `monta.CONECTADOS` (o desenho, sempre dois) com
-números de uma constante deste arquivo (`REPOUSO`, seis por controle). Medido no
-daemon do usuário em 11/09, com os dois DualSense no ensaio:
-
-    a tela dizia            o aparelho respondia
-    P1 · Cosmic Red · USB   P1 · Starlight Blue · USB
-    P2 · Starlight Blue·BT  P2 · Cosmic Red · BT
-    giro +0.2 -0.1 +0.0     `inputs` sem chave `gyro` nenhuma
-
-Ou seja: **os dois controles trocados e as doze leituras inventadas** — e com
-quatro no ensaio, a tela mostraria dois. `REPOUSO` MORREU: os seis eixos de cada
-controle nascem no travessão, que é como esta casa escreve *"ninguém leu"*
-(`mesa_viva.SEM_LEITOR`), e quem os preenche é o tique, por
-`pacotes/a11_calibrar_sensores.py`.
-
-**POR QUE O TRAVESSÃO E NÃO UM NÚMERO DE EXEMPLO**, que é o que a aba Controles
-faz na cena fixa: aquela página tem pacote desde 01/09 e o número do
-desenho vive um tique. Esta ficou eloquente por ONZE DIAS sem ninguém a pintar,
-e o que estava na tela era afirmação. Um arquivo que nasce com número é um
-arquivo que mente quando o tique não vem.
-"""
 import functools
 import pathlib
 import re
@@ -134,7 +75,6 @@ _PECA_DO_BOTAO = {"l3": "stick_l", "r3": "stick_r", "create": "share"}
 
 @functools.lru_cache(maxsize=1)
 def _pecas() -> dict:
-    """O mapa das peças (`docs/data/pecas-do-dualsense.csv` desta instalação), por id, lido UMA vez."""
     import csv
 
     linhas = [x for x in (ler_arquivo_do_repo("docs/data/pecas-do-dualsense.csv") or "")
@@ -143,7 +83,6 @@ def _pecas() -> dict:
 
 
 def nome_do_botao(botao, pecas=None):
-    """O nome curto do botão na tela, LIDO do mapa das peças."""
     p = (pecas or _pecas())[_PECA_DO_BOTAO.get(botao, botao)]
     if len(p["nome"]) <= 8:
         return p["nome"]
@@ -154,43 +93,16 @@ def nome_do_botao(botao, pecas=None):
 
 
 def _opcoes_do_segurar():
-    """`(valor, rótulo)` de cada opção da lista, «Sempre» e «Mesmo parado» primeiro."""
     pecas = _pecas()
     return [(SEMPRE, ROTULO_SEMPRE), (MESMO_PARADO, ROTULO_MESMO_PARADO)] + [
         (b, nome_do_botao(b, pecas)) for b in REMAPEAVEIS]
 
 
 def plural(quantos: int, um: str, muitos: str) -> str:
-    """Uma das duas palavras, pela contagem. ``0`` usa o plural, como em português.
-
-    POR QUE ELE EXISTE, e o defeito é medido: esta página escrevia
-    ``dos {n} controles`` e caía em *"dos 1 controles"* com um controle só
-    (em `calibrar.py`, antes de 11/09). **O plural dito com um «s» entre
-    parênteses não existe em língua nenhuma além da nossa** e não tem como ser
-    traduzido: em inglês são duas formas, em russo são três.
-
-    A PROIBIÇÃO NÃO SE ESCREVE COM O PADRÃO PROIBIDO, e a armadilha é desta
-    casa: um comentário que CITA a forma banida vira a primeira ocorrência da forma
-    — aconteceu três vezes em três dias, e aconteceu aqui, no primeiro rascunho
-    desta docstring.
-
-    ELE É O DONO DA CONCORDÂNCIA DESTA PÁGINA, e os dois lados a leem daqui: o
-    gerador, para o texto que o arquivo carrega, e `a11_calibrar_sensores`, para
-    o que o tique escreve por cima. Um número com dono, redigitado, é um número
-    esperando para divergir.
-
-    A CASA TEM QUATRO IRMÃOS DESTE — `a09_sistema._plural` (11/09),
-    `desenho_dos_lancadores._plural`, `aba08._plural` e
-    `integrations.ordens_da_mesa._plural` —, e nenhum deles é importável daqui
-    sem acoplar esta página avulsa a uma aba ou ao motor. **Promovê-los a um
-    dono só é trabalho declarado e de outra posse**: são quatro arquivos, três
-    deles de território alheio nesta leva.
-    """
     return um if quantos == 1 else muitos
 
 
 def contagem(quantos: int) -> str:
-    """`Nenhum controle conectado` · `1 controle conectado` · `4 controles conectados`."""
     if quantos <= 0:
         return ""
     return f"{quantos} {plural(quantos, 'controle conectado', 'controles conectados')}"
@@ -385,7 +297,6 @@ moldura = caixa_da_janela.moldura
 
 
 def _svg(c):
-    """O desenho do controle, na cor do plástico dele, sem as lâmpadas."""
     cor = str(c.get("cor") or "")
     if cor and not monta.o_desenho_conhece(cor):
         cor = ""
@@ -394,7 +305,6 @@ def _svg(c):
 
 
 def _eixos():
-    """As seis linhas de leitura de um controle: três de giro, três de aceleração."""
     linhas = []
     for fam, rot in FAMILIAS:
         for i, e in enumerate("XYZ"):
@@ -413,7 +323,6 @@ def _eixos():
 
 
 def _plastico(c):
-    """A cor do plástico daquele controle, ou a borda neutra do tema."""
     cor = str(c.get("cor") or "")
     if cor and monta.o_desenho_conhece(cor):
         return monta.cor_da_zona(cor)
@@ -421,7 +330,6 @@ def _plastico(c):
 
 
 def _quem(c):
-    """Quem joga com o controle: o que o pacote trouxe (`<nome> • P<n>`), ou o «P<n>» da cena."""
     if c.get("quem"):
         return c["quem"]
     if c.get("jogador"):
@@ -430,12 +338,6 @@ def _quem(c):
 
 
 def controle(c):
-    """O cartão de UM controle — o desenho, a identidade e as seis linhas vazias.
-
-    A PRIMEIRA LINHA DIZ QUEM JOGA (07/10/2026, a resposta [45]): o nome que o usuário deu ao controle e o
-    número, ou só o número sem nome. A Calibrar não tem lâmpadas, por isso leva os dois. «Player N»
-    e o «Sony •» saíram para a gramática da casa (`P<n>`).
-    """
     nome = c.get("nome") or SEM_LEITURA
     via = c.get("via") or SEM_LEITURA
     return f'''          <div class="ctr" style="--plastico:{_plastico(c)}"
@@ -451,31 +353,21 @@ def controle(c):
 
 
 def lugares_vazios(quem):
-    """Os números dos lugares sem controle, até o P4, em ordem."""
     tomados = {_numero(c) for c in quem}
     livres = [n for n in range(1, LUGARES + 1) if n not in tomados]
     return livres[:max(0, LUGARES - len(quem))]
 
 
 def lugar(n):
-    """O lugar vazio de um jogador: o número, e nada mais, como nas abas."""
     return f'          <div class="lugar" aria-label="Lugar vazio do P{n}">P{n}</div>'
 
 
 def _numero(c):
-    """O número do jogador, ou `None` quando não foi lido (`mesa_viva` o dá inteiro)."""
     n = c.get("jogador")
     return n if isinstance(n, int) else None
 
 
 def controles(quem):
-    """O miolo do bloco `[data-bloco="controles"]`: os cartões e os lugares vazios, ou a frase.
-
-    O LUGAR VAZIO ENTRA NA POSIÇÃO DO NÚMERO DELE. Com o P2 fora e o P1 e o P3
-    conectados, a fila é P1, P2 vazio, P3, P4 vazio, como nas abas. Os cartões
-    não mudam de ordem (a das miras é a mesma, e a grade põe cada mira embaixo do
-    cartão do mesmo controle); só os lugares se intercalam.
-    """
     if not quem:
         return f'          <p class="vazio">{SEM_CONTROLE}</p>'
     livres = lugares_vazios(quem)
@@ -489,7 +381,6 @@ def controles(quem):
 
 
 def _deslizante(gesto, rotulo, faixa, campo, unidade="", passo=1, dica=""):
-    """Uma linha de deslizante da mira: o rótulo, o trilho e o número."""
     minimo, maximo, nasce = faixa
     un = f' <span class="un">{unidade}</span>' if unidade else ""
     com_dica = f' data-dica="{dica}"' if dica else ""
@@ -502,7 +393,6 @@ def _deslizante(gesto, rotulo, faixa, campo, unidade="", passo=1, dica=""):
 
 
 def _segurar():
-    """A linha do «Só enquanto eu segurar»: o rótulo e a lista, nascendo «Sempre»."""
     opcoes = "".join(
         f'<option value="{v}"{" selected" if v == SEMPRE else ""}>{r}</option>'
         for v, r in _opcoes_do_segurar())
@@ -513,7 +403,6 @@ def _segurar():
 
 
 def _inverter():
-    """A linha do «Inverter»: o rótulo e os dois botões, cada lado por si."""
     botoes = "".join(
         f'<button class="sw off" data-gesto="mira-inverter" data-inverter="{qual}"'
         f' data-campo="mira-inverter-{qual}" data-hef-alvo="classe"'
@@ -526,7 +415,6 @@ def _inverter():
 
 
 def _o_quanto_anda():
-    """A linha «O quanto um gesto anda»: o título e as duas barras, uma por eixo, de 0 a 10."""
     minimo, maximo, nasce = EIXO_DA_MIRA
     barras = "".join(
         f'<label class="eixo" data-dica="{dica}"><span class="r">{rotulo}</span>'
@@ -540,7 +428,6 @@ def _o_quanto_anda():
 
 
 def mira(c):
-    """A coluna da mira de UM controle: o quanto anda em cada eixo, o tremor, o «segurar» e o inverter."""
     return (f'          <div class="mira" style="--plastico:{_plastico(c)}"'
             f' data-controle="{c.get("pref") or ""}">\n'
             f'            <span class="quem" data-campo="quem-joga" data-hef-alvo="html">{_quem(c)}</span>\n'
@@ -552,7 +439,6 @@ def mira(c):
 
 
 def miras(quem):
-    """O miolo do bloco `[data-bloco="miras"]`: o título e uma coluna por controle."""
     if not quem:
         return ""
     colunas = "\n".join(mira(c) for c in quem)
@@ -560,7 +446,6 @@ def miras(quem):
 
 
 def _passos():
-    """A fita dos três passos: o número e o nome, com a frase curta em `data-dica`."""
     return "\n".join(
         f'      <label class="passo" for="{rid}" data-dica="{dica}">'
         f'<span class="n">{n}</span><b>{rot}</b></label>'
@@ -571,7 +456,6 @@ ABA_DO_CALIBRAR = "01-jogar.html"
 
 
 def documento(quem):
-    """A página inteira, com os cartões de ``quem``, pronta para gravar."""
     html = f'''<!doctype html>
 <html lang="pt-BR">
 <head>

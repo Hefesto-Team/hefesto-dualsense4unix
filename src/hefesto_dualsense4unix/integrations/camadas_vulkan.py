@@ -1,4 +1,3 @@
-"""As camadas Vulkan implícitas que moram DENTRO do prefixo Wine de cada jogo."""
 from __future__ import annotations
 
 import argparse
@@ -61,38 +60,23 @@ ESTADO_BASENAME = "camadas-vulkan.json"
 
 
 def desescapar(valor: str) -> str:
-    """Desfaz o escape do `system.reg` (`\\\\` e `\\"`)."""
     return valor.replace('\\\\', '\\').replace('\\"', '"')
 
 
 def _escapar(valor: str) -> str:
-    """Refaz o escape do `system.reg`. Inverso exato de `desescapar`.
-
-    **Privada de propósito, e a razão importa:** o produto NUNCA reescapa nada.
-    A escrita em `_reescrever` reaproveita o texto original da entrada
-    (`entrada.group("prefixo")`) e troca só os dígitos do dword, justamente
-    para não depender de reproduzir byte a byte o escape que o Wine escreveu.
-    Quem chama isto é o construtor de `system.reg` de mentira dos testes, que
-    precisa do inverso PROVADO do parser — se fosse pública, seria promessa
-    sem chamador, e o portão `portao_a_casa_sabe_e_o_produto_nao_faz.py` a
-    acusaria com razão.
-    """
     return valor.replace('\\', '\\\\').replace('"', '\\"')
 
 
 def _e_o_driver(caminho_windows: str) -> bool:
-    """`True` para o `winevulkan.json`, em qualquer caixa e qualquer pasta."""
     return _nome_do_arquivo(caminho_windows) == NOME_DO_DRIVER_DO_WINE
 
 
 def _nome_do_arquivo(caminho_windows: str) -> str:
-    """Último componente de um caminho do Windows, em minúsculas."""
     bruto = caminho_windows.replace("/", "\\").rsplit("\\", 1)[-1]
     return bruto.strip().lower()
 
 
 def dono_preservado(caminho_windows: str) -> str | None:
-    """Quem é o dono desta camada, se está entre as preservadas."""
     nome = _nome_do_arquivo(caminho_windows)
     for pedaco, dono in CAMADAS_PRESERVADAS:
         if pedaco in nome:
@@ -102,8 +86,6 @@ def dono_preservado(caminho_windows: str) -> str | None:
 
 @dataclass(frozen=True)
 class Camada:
-    """Uma linha de `ImplicitLayers` já interpretada."""
-
     caminho_windows: str
     chave: str
     valor: str
@@ -114,24 +96,19 @@ class Camada:
 
     @property
     def nome_curto(self) -> str:
-        """O nome do arquivo do manifesto, que é o que cabe numa linha de tela."""
         return self.caminho_windows.replace("/", "\\").rsplit("\\", 1)[-1]
 
     @property
     def e_o_driver(self) -> bool:
-        """Atalho de leitura — a recusa de verdade mora em `_e_o_driver`."""
         return _e_o_driver(self.caminho_windows)
 
     @property
     def e_sobra(self) -> bool:
-        """Sobra = candidata à cura: nem driver, nem preservada, e LIGADA."""
         return self.ligada and not self.e_o_driver and self.preservada_por is None
 
 
 @dataclass(frozen=True)
 class PrefixoDeJogo:
-    """Um `compatdata/<appid>` com o que foi lido do `system.reg` dele."""
-
     appid: str
     raiz: Path
     registro: Path
@@ -140,17 +117,14 @@ class PrefixoDeJogo:
 
     @property
     def sobras(self) -> tuple[Camada, ...]:
-        """As camadas que a cura desligaria."""
         return tuple(c for c in self.camadas if c.e_sobra)
 
     @property
     def rotulo(self) -> str:
-        """`Nome do jogo (appid)` — ou só o appid quando não há manifest."""
         return f"{self.nome} ({self.appid})" if self.nome else self.appid
 
 
 def caminho_no_prefixo(prefixo: Path, caminho_windows: str) -> Path | None:
-    """Traduz `C:\\...` para o caminho Linux dentro do prefixo."""
     bruto = caminho_windows.replace("/", "\\")
     if len(bruto) < 2 or bruto[1] != ":":
         return None
@@ -165,7 +139,6 @@ def caminho_no_prefixo(prefixo: Path, caminho_windows: str) -> Path | None:
 
 
 def ler_camadas(registro: Path, *, prefixo: Path | None = None) -> tuple[Camada, ...]:
-    """Lê as duas seções `ImplicitLayers` de um `system.reg`."""
     try:
         texto = registro.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -207,7 +180,6 @@ def ler_camadas(registro: Path, *, prefixo: Path | None = None) -> tuple[Camada,
 def prefixo_de_jogo(
     raiz: Path, *, appid: str | None = None, nome: str | None = None
 ) -> PrefixoDeJogo:
-    """Monta o `PrefixoDeJogo` de um `compatdata/<appid>` já localizado."""
     registro = raiz / "pfx" / "system.reg"
     return PrefixoDeJogo(
         appid=appid if appid is not None else raiz.name,
@@ -219,7 +191,6 @@ def prefixo_de_jogo(
 
 
 def _pastas_steamapps_do_irmao() -> Callable[[Path | None], list[Path]] | None:
-    """O `pastas_steamapps` do irmão, ou `None` quando ele não está alcançável."""
     try:
         from .steam_launch_options import pastas_steamapps
     except ImportError:  # pragma: no cover
@@ -231,12 +202,10 @@ def _pastas_steamapps_do_irmao() -> Callable[[Path | None], list[Path]] | None:
 
 
 def sabe_enumerar() -> bool:
-    """Esta cópia consegue LISTAR os jogos, ou só curar um prefixo apontado?"""
     return _pastas_steamapps_do_irmao() is not None
 
 
 def pastas_compatdata(home: Path | None = None) -> list[Path]:
-    """Todo `steamapps/compatdata` desta máquina, biblioteca por biblioteca."""
     if not sabe_enumerar():
         return []
     pastas_steamapps = _pastas_steamapps_do_irmao()
@@ -266,7 +235,6 @@ _DO_XDG = ((".config/", "XDG_CONFIG_HOME"), (".local/share/", "XDG_DATA_HOME"))
 
 
 def _no_lar(relativo: str, home: Path | None) -> Path:
-    """O caminho de uma casa: no lar dado, ou no XDG do ambiente quando o lar é o"""
     lar = Path.home() if home is None else home
     for comeco, variavel in _DO_XDG:
         valor = os.environ.get(variavel, "").strip() if home is None else ""
@@ -276,7 +244,6 @@ def _no_lar(relativo: str, home: Path | None) -> Path:
 
 
 def prefixos_dos_lancadores(home: Path | None = None) -> list[Path]:
-    """Todo prefixo wine de lançador que NÃO é a Steam. Read-only."""
     achados: list[Path] = []
     vistos: set[Path] = set()
 
@@ -334,7 +301,6 @@ def prefixos_dos_lancadores(home: Path | None = None) -> list[Path]:
 
 
 def raizes_de_prefixo(home: Path | None = None) -> list[Path]:
-    """TODO prefixo wine desta máquina — Steam e os outros lançadores."""
     saida: list[Path] = []
     for compatdata in pastas_compatdata(home):
         try:
@@ -349,7 +315,6 @@ def raizes_de_prefixo(home: Path | None = None) -> list[Path]:
 
 
 def _nome_do_appid(appid: str, home: Path | None = None) -> str | None:
-    """Nome do jogo pelo `appmanifest`, reusando o dono do formato."""
     try:
         from .steam_launch_options import nome_do_appid
     except ImportError:  # pragma: no cover
@@ -364,7 +329,6 @@ def _nome_do_appid(appid: str, home: Path | None = None) -> str | None:
 
 
 def censo(home: Path | None = None, *, com_nomes: bool = True) -> list[PrefixoDeJogo]:
-    """Todos os prefixos, com as camadas de cada um. Read-only."""
     saida: list[PrefixoDeJogo] = []
     for raiz in raizes_de_prefixo(home):
         achado = prefixo_de_jogo(raiz)
@@ -398,7 +362,6 @@ _TETO_DA_BUSCA = 20_000
 
 
 def caminho_da_escolha(config_home: Path | None = None) -> Path:
-    """``$XDG_CONFIG_HOME/hefesto-dualsense4unix/camadas_da_steam_fora.env``."""
     if config_home is None:
         xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
         config_home = Path(xdg) if xdg else Path.home() / ".config"
@@ -406,7 +369,6 @@ def caminho_da_escolha(config_home: Path | None = None) -> Path:
 
 
 def camadas_da_steam_fora(config_home: Path | None = None) -> bool:
-    """O «Corrigir Vulkan» está ligado? A pergunta que o lançador também faz."""
     try:
         bruto = caminho_da_escolha(config_home).read_bytes()
     except OSError:
@@ -416,7 +378,6 @@ def camadas_da_steam_fora(config_home: Path | None = None) -> bool:
 
 
 def gravar_camadas_da_steam_fora(fora: bool, config_home: Path | None = None) -> None:
-    """Liga (as linhas, com tmp e `os.replace`) ou desliga (o arquivo sai)."""
     alvo = caminho_da_escolha(config_home)
     if not fora:
         alvo.unlink(missing_ok=True)
@@ -433,7 +394,6 @@ def gravar_camadas_da_steam_fora(fora: bool, config_home: Path | None = None) ->
 
 
 def a_steam_instalou_as_camadas(home: Path | None = None) -> bool:
-    """A Steam pôs as camadas neste computador? Read-only, nunca levanta."""
     lar = Path.home() if home is None else home
     pastas = [lar / ".local" / "share"]
     xdg = os.environ.get("XDG_DATA_HOME", "").strip()
@@ -449,7 +409,6 @@ def a_steam_instalou_as_camadas(home: Path | None = None) -> bool:
 
 
 def traz_o_carregador_da_khronos(pasta_do_jogo: Path) -> bool:
-    """A pasta do jogo traz o `vulkan-1.dll` da Khronos? Read-only, nunca levanta."""
     alvo = CARREGADOR_DA_KHRONOS.lower()
     fila: list[tuple[Path, int]] = [(pasta_do_jogo, 0)]
     vistas = 0
@@ -474,14 +433,12 @@ def traz_o_carregador_da_khronos(pasta_do_jogo: Path) -> bool:
 
 
 def frase_do_estado(fora: bool) -> str:
-    """*"Sobreposição Vulkan: sem a da Steam"*, ou a Steam decide."""
     if fora:
         return "Sobreposição Vulkan: sem a da Steam"
     return "Sobreposição Vulkan: a Steam decide"
 
 
 def frase_do_ato(fora: bool) -> str:
-    """O recibo do clique no «Corrigir Vulkan» — o ato não se vê na hora."""
     if fora:
         return ("Pronto: a sobreposição e o gravador de shaders da Steam ficam fora "
                 "dos jogos, a partir do próximo que abrir.")
@@ -490,7 +447,6 @@ def frase_do_ato(fora: bool) -> str:
 
 
 def caminho_do_estado(home: Path | None = None) -> Path:
-    """`~/.local/state/hefesto-dualsense4unix/camadas-vulkan.json`."""
     base = home or Path.home()
     xdg = os.environ.get("XDG_STATE_HOME", "").strip()
     state_home = Path(xdg) if xdg and home is None else base / ".local/state"
@@ -498,7 +454,6 @@ def caminho_do_estado(home: Path | None = None) -> Path:
 
 
 def ler_estado(home: Path | None = None) -> dict[str, dict[str, dict[str, str]]]:
-    """Lê o estado local. Arquivo ausente ou torto devolve dicionário vazio."""
     try:
         dados = json.loads(caminho_do_estado(home).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -519,7 +474,6 @@ def ler_estado(home: Path | None = None) -> dict[str, dict[str, dict[str, str]]]
 def gravar_estado(
     prefixos: dict[str, dict[str, dict[str, str]]], home: Path | None = None
 ) -> None:
-    """Grava o estado local (tmp + replace). Falha aqui NUNCA derruba a cura."""
     alvo = caminho_do_estado(home)
     try:
         alvo.parent.mkdir(parents=True, exist_ok=True)
@@ -539,26 +493,21 @@ _FEITO_PELA_EXCLUSAO = "religada-pela-exclusao"
 
 
 def _e_escolha_do_usuario(registro_do_usuario: dict[str, str]) -> bool:
-    """O `manter` deste registro veio de um GESTO do usuário, ou de uma inferência?"""
     if registro_do_usuario.get("escolha") != "manter":
         return False
     return registro_do_usuario.get("feito") != _FEITO_CADUCO
 
 
 def _agora() -> str:
-    """Carimbo legível, hora local, sem dependência externa."""
     return time.strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def chave_de_estado(chave: str, caminho_windows: str) -> str:
-    """Identidade de UMA entrada no estado local: a chave do registro E o caminho."""
     return f"{chave}|{caminho_windows}"
 
 
 @dataclass(frozen=True)
 class Resultado:
-    """O que a cura fez num prefixo — é isto que a interface transforma em frase."""
-
     appid: str
     desligadas: tuple[str, ...] = ()
     religadas: tuple[str, ...] = ()
@@ -567,12 +516,10 @@ class Resultado:
 
     @property
     def mexeu(self) -> bool:
-        """Houve escrita? Usado para decidir se vale gravar estado e avisar."""
         return bool(self.desligadas or self.religadas)
 
 
 def _reescrever(registro: Path, alvos: dict[tuple[str, str], str]) -> None:
-    """Troca o dword das entradas nomeadas em `alvos`, e em nenhuma outra."""
     texto = ler_de_terceiro(registro, errors="surrogateescape").texto
     if texto is None:
         raise OSError(f"{registro.name} não se lê")
@@ -611,7 +558,6 @@ def aplicar_no_prefixo(
     home: Path | None = None,
     pela_exclusao: bool = False,
 ) -> Resultado:
-    """Desliga (ou religa) as camadas sobrando deste prefixo."""
     estado = ler_estado(home)
     memoria = dict(estado.get(prefixo.appid, {}))
     alvos: dict[tuple[str, str], str] = {}
@@ -686,7 +632,6 @@ def curar_todos(
     forcar: bool = True,
     excluir: Collection[str] = (),
 ) -> list[Resultado]:
-    """Passa em todos os prefixos desta máquina. É o que o botão chama."""
     fora = {str(a).strip() for a in excluir}
     da_steam: set[Path] = set()
     for pasta in pastas_compatdata(home):
@@ -714,7 +659,6 @@ def curar_um_prefixo(
     home: Path | None = None,
     forcar: bool = False,
 ) -> Resultado:
-    """Um prefixo, sem enumerar nada — o motor do gancho de lançamento."""
     prefixo = prefixo_de_jogo(raiz, appid=appid)
     if not prefixo.sobras:
         return Resultado(appid=prefixo.appid)
@@ -722,7 +666,6 @@ def curar_um_prefixo(
 
 
 def _linha_de_relatorio(prefixo: PrefixoDeJogo) -> list[str]:
-    """As linhas de UM prefixo no relatório de texto."""
     linhas = [f"{prefixo.rotulo}:"]
     for camada in prefixo.camadas:
         if camada.e_o_driver:
@@ -740,7 +683,6 @@ def _linha_de_relatorio(prefixo: PrefixoDeJogo) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI stdlib. `--relatorio` é read-only; os outros escrevem."""
     parser = argparse.ArgumentParser(
         description="Camadas Vulkan implícitas nos prefixos Wine dos jogos."
     )

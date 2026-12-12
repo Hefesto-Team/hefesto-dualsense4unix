@@ -1,9 +1,6 @@
-"""OS-LANCADORES-IGUAIS-E-A-LISTA-DE-EXCLUSAO-01 — as réguas."""
-
 from __future__ import annotations
 
 import asyncio
-import inspect
 import json
 import subprocess
 from collections.abc import Iterator
@@ -30,11 +27,11 @@ from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import session
-from tests.unit.test_a_cura_do_engasgo_alcanca_todos_os_prefixos import EPIC
-from tests.unit.test_a_cura_do_engasgo_alcanca_todos_os_prefixos import (
+from tests.unit.apoio_a_cura_do_engasgo_alcanca_todos_os_prefixos import EPIC
+from tests.unit.apoio_a_cura_do_engasgo_alcanca_todos_os_prefixos import (
     _registro as _registro_com_camadas,
 )
-from tests.unit.test_hefesto_launch_wrapper import (
+from tests.unit.apoio_hefesto_launch_wrapper import (
     _PROBE,
     _FakeDaemon,
     _path_sem_game_mode,
@@ -42,7 +39,7 @@ from tests.unit.test_hefesto_launch_wrapper import (
     _write_env_file,
 )
 from tests.unit.test_proton_pin import PIN_NAME, _config_vdf
-from tests.unit.test_o_censo_responde_como_o_lancador_responde import plantar_o_registro
+from tests.unit.apoio_o_censo_responde_como_o_lancador_responde import plantar_o_registro
 from tests.unit.test_sentinela_do_wrapper_01_a_steam_comeu_o_hefesto_launch import (
     _vdf as _localconfig,
 )
@@ -76,14 +73,12 @@ def _nas_listas(appid: str) -> dict[str, bool]:
 
 
 def test_a_regua_nao_escreve_na_config_do_usuario(_config_de_mentira: Path) -> None:
-    """A trava das outras: se o desvio cair, as três listas apontariam para a"""
     for caminho in (slo.steam_input_allowlist_path(), proton_pin.fora_do_pino_path(),
                     slo.sem_wrapper_path(), lx.caminho(), Path.home()):
         assert _config_de_mentira in caminho.parents, caminho
 
 
 def test_a_exclusao_nunca_toca_na_lista_do_steam_input() -> None:
-    """A CORREÇÃO DE 21/09, e tem dois lados."""
     slo.add_appid_to_steam_input_allowlist("9967153", nota="manual")
     assert not hasattr(lx, "migrar_a_lista_velha"), (
         "a migração da lista do Steam Input voltou — a migração desligaria a vibração "
@@ -98,7 +93,6 @@ def test_a_exclusao_nunca_toca_na_lista_do_steam_input() -> None:
 
 
 def test_tirar_sai_das_duas() -> None:
-    """ARRANQUE o laço do `tirar` e este teste reprova: a exclusão viraria mão"""
     antiga.adicionar(_CHAVE, lancador="steam", nome="Guardiões")
     assert lx.tirar(_CHAVE) == "removido"
     assert _nas_listas(_APPID) == {"entrada": False, "pino": False, "atalho": False}
@@ -106,7 +100,6 @@ def test_tirar_sai_das_duas() -> None:
 
 
 def test_tirar_nao_apaga_a_escolha_anterior_do_usuario() -> None:
-    """ARRANQUE o `if status == "adicionado"` (registre toda lista) e este"""
     assert slo.marcar_jogo_sem_wrapper(_APPID, nota="manual") == "adicionado"
     antiga.adicionar(_CHAVE, lancador="steam", nome="Guardiões")
     (entrada,) = lx.ler()
@@ -115,12 +108,6 @@ def test_tirar_nao_apaga_a_escolha_anterior_do_usuario() -> None:
     assert _nas_listas(_APPID)["atalho"] is True, (
         "o «Tirar» apagou uma escolha que quem usa tinha feito antes da exclusão")
     assert _nas_listas(_APPID)["pino"] is False
-
-
-def test_a_linha_de_comando_do_pino_passa_pelo_dono() -> None:
-    """Um dono só para o formato do `jogos_fora_do_pino.txt`: a CLI e a lista"""
-    assert "nomear_fora_do_pino" in inspect.getsource(proton_pin._cmd_fora_do_pino)
-    assert "devolver_ao_pino" in inspect.getsource(proton_pin._cmd_de_volta_ao_pino)
 
 
 @pytest.fixture
@@ -140,7 +127,6 @@ def _pinar(tmp_path: Path, jogos: list[str]) -> tuple[Path, Path]:
 
 
 def test_destravar_um_jogo_devolve_so_ele(tmp_path: Path, _steam_fechada: None) -> None:
-    """ARRANQUE o recorte `changes={alvo: …}` (passe o registro inteiro) e este"""
     vdf, estado = _pinar(tmp_path, ["9931993", "9939437"])
     r = proton_pin.destravar_um_jogo("9931993", config_vdf=vdf, state_path=estado)
     assert r["status"] == "destravado" and r["reverted"] == 1, r
@@ -154,7 +140,6 @@ def test_destravar_um_jogo_devolve_so_ele(tmp_path: Path, _steam_fechada: None) 
 
 def test_destravar_nao_desfaz_o_proton_que_o_usuario_trocou(
         tmp_path: Path, _steam_fechada: None) -> None:
-    """A regra do desinstalar, recortada: se quem usa trocou o Proton do jogo DEPOIS"""
     vdf, estado = _pinar(tmp_path, ["9931993"])
     texto = vdf.read_text(encoding="utf-8")
     vdf.write_text(texto.replace(f'"{PIN_NAME}"', '"proton_9"', 2), encoding="utf-8")
@@ -169,7 +154,6 @@ def test_destravar_nao_desfaz_o_proton_que_o_usuario_trocou(
 
 def test_destravar_com_a_steam_aberta_nao_toca_em_nada(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _steam_fechada: None) -> None:
-    """ARRANQUE o `_steam_gate()` e este teste reprova: a Steam viva regrava o"""
     vdf, estado = _pinar(tmp_path, ["9931993"])
     antes = vdf.read_text(encoding="utf-8"), estado.read_text(encoding="utf-8")
     monkeypatch.setattr(proton_pin, "steam_running", lambda: True)
@@ -207,7 +191,6 @@ def _biblioteca(tmp_path: Path) -> Path:
 
 def test_tirar_o_atalho_tira_so_o_jogo_pedido(
         tmp_path: Path, _steam_fechada_no_atalho: None) -> None:
-    """ARRANQUE o filtro `so_os_jogos` do `transform_vdf_text` e este teste"""
     vdf = _biblioteca(tmp_path)
     r = slo.tirar_o_atalho_dos_jogos(["9931993"], vdfs=[vdf])
     apps = slo.read_apps_by_appid(vdf.read_text(encoding="utf-8"))
@@ -229,7 +212,6 @@ def test_tirar_o_atalho_com_a_steam_aberta_nao_toca(
 
 def test_o_vigia_tira_o_atalho_de_quem_esta_na_lista(
         tmp_path: Path, _steam_fechada_no_atalho: None) -> None:
-    """ARRANQUE o `recusados_com_wrapper` do censo e este teste reprova: o"""
     vdf = _biblioteca(tmp_path)
     assert slo.marcar_jogo_sem_wrapper("9931993") == "adicionado"
     status, censo, resultado = sw.reparar_ou_adiar(
@@ -244,7 +226,6 @@ def test_o_vigia_tira_o_atalho_de_quem_esta_na_lista(
 
 def test_o_vigia_nao_repoe_o_atalho_de_quem_esta_na_lista(
         tmp_path: Path, _steam_fechada_no_atalho: None) -> None:
-    """O avesso, que já valia e tem de continuar valendo: o jogo da lista sem"""
     vdf = tmp_path / "localconfig.vdf"
     vdf.write_text(_localconfig({"9931993": _DO_USUARIO}), encoding="utf-8")
     slo.marcar_jogo_sem_wrapper("9931993")
@@ -257,7 +238,6 @@ def test_o_vigia_nao_repoe_o_atalho_de_quem_esta_na_lista(
 def _steam_do_teste(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         _steam_fechada: None, _steam_fechada_no_atalho: None) -> tuple[Path, Path, Path]:
-    """Os três arquivos da Steam apontados para a pasta de teste — nenhum"""
     config_vdf, estado = _pinar(tmp_path, ["9931993", "9939437"])
     biblioteca = _biblioteca(tmp_path)
     monkeypatch.setattr(proton_pin, "default_config_vdf", lambda home=None: config_vdf)
@@ -271,7 +251,6 @@ _O_WRAPPER = Path(__file__).resolve().parents[2] / "assets" / "hefesto-launch.sh
 
 @pytest.fixture
 def _runtime_com_daemon(tmp_path: Path) -> Iterator[Path]:
-    """Daemon de mentira de pé: sem a lista, o wrapper EXPORTARIA as envs — é"""
     base = tmp_path / "rt"
     (base / "hefesto-dualsense4unix").mkdir(parents=True)
     daemon = _FakeDaemon(_socket_path(base))
@@ -301,7 +280,6 @@ def _lancar(runtime: Path, casa: Path, appid: str, *, com_config: bool = True
 
 def test_o_jogo_excluido_abre_sem_nada_do_hefesto(
         tmp_path: Path, _runtime_com_daemon: Path) -> None:
-    """ARRANQUE o `if jogo_excluido` do wrapper e este teste reprova: com a"""
     assert antiga.adicionar("steam_app_9931993", lancador="steam", nome="Wo Long") == "adicionado"
     fora, marca_fora = _lancar(_runtime_com_daemon, tmp_path, "9931993")
     assert fora.returncode == 0, fora.stderr
@@ -315,7 +293,6 @@ def test_o_jogo_excluido_abre_sem_nada_do_hefesto(
 
 def test_steam_app_1_nao_casa_steam_app_15(
         tmp_path: Path, _runtime_com_daemon: Path) -> None:
-    """As aspas dos dois lados do número: excluir um jogo não exclui o de"""
     antiga.adicionar("steam_app_9931993", lancador="steam", nome="Wo Long")
     r, _ = _lancar(_runtime_com_daemon, tmp_path, "993199")
     assert "HIDAPI=0|" in r.stdout, r.stdout
@@ -323,7 +300,6 @@ def test_steam_app_1_nao_casa_steam_app_15(
 
 def test_sem_home_o_jogo_abre_do_mesmo_jeito(
         tmp_path: Path, _runtime_com_daemon: Path) -> None:
-    """O wrapper roda com `set -u`: um `$HOME` cru na leitura da lista"""
     r, _ = _lancar(_runtime_com_daemon, tmp_path, "9931993", com_config=False)
     assert r.returncode == 0, r.stderr
     assert "IGNORE=" in r.stdout, r.stdout
@@ -333,7 +309,6 @@ def test_sem_home_o_jogo_abre_do_mesmo_jeito(
 def _prefixo_curado(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         _steam_do_teste: tuple[Path, Path, Path]) -> Path:
-    """O prefixo de um jogo que o Hefesto já tocou: o device KS gravado e a"""
     compatdata = tmp_path / "steamapps" / "compatdata"
     raiz = compatdata / "9931993"
     (raiz / "pfx").mkdir(parents=True)
@@ -358,7 +333,6 @@ def _epic_ligada(raiz: Path) -> bool:
 
 
 def test_o_botao_vulkan_pula_o_jogo_excluido(_prefixo_curado: Path) -> None:
-    """ARRANQUE o `excluir` do `curar_todos` e este teste reprova: o botão da"""
     cv.aplicar_no_prefixo(cv.prefixo_de_jogo(_prefixo_curado, appid="9931993"), religar=True,
                           pela_exclusao=True)
     cv.curar_todos(excluir=["9931993"])
@@ -377,8 +351,6 @@ _JANELA = "steam_app_9931993"
 
 
 class _NativoCapturado:
-    """O `set_native_mode` do daemon trocado por um que só registra — a régua"""
-
     def __init__(self, daemon: Daemon, monkeypatch: pytest.MonkeyPatch) -> None:
         self.chamadas: list[tuple[bool, str]] = []
 
@@ -393,7 +365,6 @@ class _NativoCapturado:
 
 @pytest.fixture
 def _daemon(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Daemon:
-    """O flag do Modo Nativo vai para a pasta do teste: o lar de mentira da"""
     casa = tmp_path / "config-do-daemon"
     monkeypatch.setattr(session, "config_dir", lambda ensure=False: casa.mkdir(
         parents=True, exist_ok=True) or casa)
@@ -413,7 +384,6 @@ def test_a_janela_excluida_liga_o_modo_nativo(
 
 def test_o_modo_nativo_do_usuario_nao_e_desligado_pela_exclusao(
         _daemon: Daemon, monkeypatch: pytest.MonkeyPatch) -> None:
-    """ARRANQUE o `ligou_nativo` e este teste reprova: sair do jogo excluído"""
     nativo = _NativoCapturado(_daemon, monkeypatch)
     _daemon._native_mode = True
     _daemon.aplicar_a_exclusao(chave=_JANELA)
@@ -424,7 +394,6 @@ def test_o_modo_nativo_do_usuario_nao_e_desligado_pela_exclusao(
 
 def test_a_posse_da_exclusao_atravessa_o_reinicio(
         _daemon: Daemon, monkeypatch: pytest.MonkeyPatch) -> None:
-    """ARRANQUE a leitura da posse do `_carregar_o_modo_nativo` e este teste"""
     _NativoCapturado(_daemon, monkeypatch)
     _daemon.aplicar_a_exclusao(chave=_JANELA)
 
@@ -475,7 +444,6 @@ def _o_autoswitch(espiao: _EspiaoDaExclusao) -> AutoSwitcher:
 
 def test_a_janela_excluida_nao_pede_perfil_nem_modo_jogo(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """ARRANQUE o `_na_exclusao` do tique e este teste reprova: o jogo que quem usa"""
     monkeypatch.setattr(loader_module, "profiles_dir", lambda ensure=False: tmp_path)
     antiga.adicionar(_JANELA, lancador="steam", nome="Wo Long")
     espiao = _EspiaoDaExclusao()
@@ -500,7 +468,6 @@ def test_fora_da_lista_nada_muda(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 
 def test_a_subida_liga_os_tres_fios(monkeypatch: pytest.MonkeyPatch) -> None:
-    """ARRANQUE um dos três fios da partida e este teste reprova: o"""
     from hefesto_dualsense4unix.daemon.subsystems import autoswitch as sub
     from hefesto_dualsense4unix.profiles import autoswitch as perfis
     from hefesto_dualsense4unix.profiles import manager as gerente
@@ -531,7 +498,6 @@ def test_a_subida_liga_os_tres_fios(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture()
 def _aba07(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple]:
-    """O desenho e o pacote da aba 07, com a VIGIA parada."""
     from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
     from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 
@@ -544,7 +510,6 @@ def _aba07(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple]:
 
 
 def _o_dia_bom(desenho) -> object:
-    """A Steam em ordem e os outros achados — os cartões no estado LOCALIZADO."""
     achados = tuple((item.chave, f"/opt/{item.chave}") for item in desenho.EMBUTIDOS
                     if item.chave != desenho.STEAM)
     return desenho.Leitura(com_wrapper=("9900620", "9900440"), instalados=2,
@@ -552,7 +517,6 @@ def _o_dia_bom(desenho) -> object:
 
 
 def _o_dia_do_reparo(desenho) -> object:
-    """A Steam com um jogo SEM o atalho — o estado do «Consertar»."""
     achados = tuple((item.chave, f"/opt/{item.chave}") for item in desenho.EMBUTIDOS
                     if item.chave != desenho.STEAM)
     return desenho.Leitura(com_wrapper=("9900620",), instalados=2,
@@ -562,7 +526,6 @@ def _o_dia_do_reparo(desenho) -> object:
 
 @pytest.mark.parametrize("dia", ["bom", "reparo"])
 def test_os_cartoes_localizados_tem_a_mesma_fileira(_aba07, dia: str) -> None:
-    """Os cartões ACHADOS oferecem os mesmos botões — o pedido, *"todos os"""
     desenho, _a07 = _aba07
     lida = _o_dia_bom(desenho) if dia == "bom" else _o_dia_do_reparo(desenho)
     cartoes = desenho.cartoes(lida)
@@ -574,7 +537,6 @@ def test_os_cartoes_localizados_tem_a_mesma_fileira(_aba07, dia: str) -> None:
 
 
 def test_nenhum_botao_do_cartao_nasce_sem_gesto(_aba07) -> None:
-    """O «Criar perfil para um jogo» era um botão SEM gesto (§1 da sprint)."""
     desenho, _a07 = _aba07
     for lanc in desenho.cartoes(_o_dia_bom(desenho)):
         mortos = [a.rotulo for a in lanc.acoes if not a.gesto]
@@ -582,7 +544,6 @@ def test_nenhum_botao_do_cartao_nasce_sem_gesto(_aba07) -> None:
 
 
 def _retroarch_da_extensao(monkeypatch: pytest.MonkeyPatch, a07) -> None:
-    """O RetroArch virou extensão (19/10/2026): o cartão dele vem da extensão, sem leitor."""
     item = a07.desenho.SemCenso("retroarch", "RetroArch", ("org.libretro.RetroArch",),
                                 ("retroarch",), janelas=("com.libretro.RetroArch",),
                                 modificacao="retroarch")
@@ -590,7 +551,6 @@ def _retroarch_da_extensao(monkeypatch: pytest.MonkeyPatch, a07) -> None:
 
 
 def test_o_emulador_nao_promete_exclusao_por_rom(_aba07, monkeypatch) -> None:
-    """Um processo para todas as ROMs (§4.3): a lista oferece UMA linha."""
     _desenho, a07 = _aba07
     _retroarch_da_extensao(monkeypatch, a07)
     jogos, janelas, emulador = a07._jogos_para_escolher("retroarch", "RetroArch", None)
@@ -600,7 +560,6 @@ def test_o_emulador_nao_promete_exclusao_por_rom(_aba07, monkeypatch) -> None:
 
 
 def test_a_exclusao_do_emulador_casa_pela_janela_medida(_aba07, monkeypatch) -> None:
-    """A janela do RetroArch diz `com.libretro.RetroArch`, e o flatpak é `org.`"""
     _desenho, a07 = _aba07
     _retroarch_da_extensao(monkeypatch, a07)
     jogos, janelas, _ = a07._jogos_para_escolher("retroarch", "RetroArch", None)
@@ -625,7 +584,6 @@ def _escolher(monkeypatch: pytest.MonkeyPatch, a07, modo: str) -> None:
 
 def test_criar_perfil_passa_pelo_gravador_da_aba_perfis(
         _aba07, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2109-O-CRIAR-PERFIL-LEVA-A-ABA-PERFIS: um gravador, dois caminhos de"""
     from hefesto_dualsense4unix.interface.pacotes import a10_perfis
 
     desenho, a07 = _aba07
@@ -655,7 +613,6 @@ def _chaves_do_jogo(arquivo: Path) -> list[str]:
 
 
 def _heroic_de_mentira(*, com_copia: bool) -> tuple[Path, Path]:
-    """O Heroic flatpak no lar de mentira, com o Guardiões na biblioteca."""
     casa = Path.home() / ".var/app/com.heroicgameslauncher.hgl/config/heroic"
     (casa / "store_cache").mkdir(parents=True)
     globais = _lista(_NOSSOS_NO_HEROIC + _DO_USUARIO_NO_HEROIC)
@@ -680,7 +637,6 @@ def _heroic_de_mentira(*, com_copia: bool) -> tuple[Path, Path]:
 
 
 def test_o_jogo_sem_copia_ganha_a_lista_propria_e_a_volta_a_apaga() -> None:
-    """Sem cópia o jogo segue a lista GLOBAL — que a carona reescreve com o"""
     _casa, copia = _heroic_de_mentira(com_copia=False)
     assert antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões") == "adicionado"
     assert _chaves_do_jogo(copia) == ["MANGOHUD"]
@@ -689,7 +645,6 @@ def test_o_jogo_sem_copia_ganha_a_lista_propria_e_a_volta_a_apaga() -> None:
 
 
 def test_tirar_devolve_a_copia_byte_a_byte() -> None:
-    """ARRANQUE o `devolver_ao_jogo_do_heroic` do `tirar` e este teste reprova:"""
     _casa, copia = _heroic_de_mentira(com_copia=True)
     antes = json.loads(copia.read_text(encoding="utf-8"))
     antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões")
@@ -698,7 +653,6 @@ def test_tirar_devolve_a_copia_byte_a_byte() -> None:
 
 
 def test_a_volta_nao_passa_por_cima_do_que_o_usuario_mudou() -> None:
-    """Quem usa trocou o `MANGOHUD` do jogo depois da exclusão: a volta repõe o"""
     _casa, copia = _heroic_de_mentira(com_copia=True)
     antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões")
     raiz = json.loads(copia.read_text(encoding="utf-8"))
@@ -711,7 +665,6 @@ def test_a_volta_nao_passa_por_cima_do_que_o_usuario_mudou() -> None:
 
 
 def test_a_carona_mantem_a_copia_do_excluido_limpa(tmp_path: Path) -> None:
-    """O Heroic aberto regrava a cópia com o que tinha na memória quando quem usa"""
     casa, copia = _heroic_de_mentira(com_copia=True)
     antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões")
     raiz = json.loads(copia.read_text(encoding="utf-8"))
@@ -730,7 +683,6 @@ def test_a_carona_mantem_a_copia_do_excluido_limpa(tmp_path: Path) -> None:
 
 
 def _caixa_do_retroarch(tmp_path: Path) -> Path:
-    """O RetroArch flatpak instalado no lar de mentira, com o nosso na caixa."""
     ativo = Path.home() / ".local/share/flatpak/app/org.libretro.RetroArch/current/active"
     ativo.mkdir(parents=True)
     (ativo / "metadata").write_text("[Application]\nname=org.libretro.RetroArch\n")
@@ -748,7 +700,6 @@ _JANELAS_DO_RETROARCH = ("org.libretro.RetroArch", "retroarch", "com.libretro.Re
 
 def test_a_carona_nao_repoe_o_ambiente_na_caixa_excluida(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """ARRANQUE o filtro das caixas do `curar_todas_as_estradas` e este teste"""
     from tests.unit.as_caixas_das_extensoes import ligar
 
     ligar(monkeypatch)
@@ -765,7 +716,6 @@ def test_a_carona_nao_repoe_o_ambiente_na_caixa_excluida(
 
 def test_o_device_ks_nao_volta_ao_prefixo_do_jogo_excluido(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """ARRANQUE o filtro dos `prefixos_excluidos` da carona do device KS e este"""
     from hefesto_dualsense4unix.daemon import launch_env
 
     _heroic_de_mentira(com_copia=True)

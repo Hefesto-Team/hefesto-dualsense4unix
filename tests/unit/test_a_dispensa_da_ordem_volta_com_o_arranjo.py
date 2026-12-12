@@ -1,4 +1,3 @@
-"""A dispensa de uma ordem: cala no arranjo que o usuário viu, volta quando ele muda."""
 from __future__ import annotations
 
 
@@ -8,7 +7,6 @@ from hefesto_dualsense4unix.integrations import ordens_da_mesa as ordens
 def ordem(
     *, chave: str = "radio_largo_no_mesmo_hub", arranjo: str, ambigua: bool = False
 ) -> ordens.Ordem:
-    """Uma ordem mínima — só o que as quatro respostas olham."""
     linha = ordens.Linha(texto="tanto faz", selo=ordens.MEDIDO_AQUI)
     return ordens.Ordem(
         chave=chave,
@@ -30,7 +28,6 @@ def test_a_dispensa_cala_a_ordem_no_arranjo_que_o_usuario_viu() -> None:
 
 
 def test_a_dispensa_volta_quando_o_arranjo_muda() -> None:
-    """A MORDIDA: chavear a dispensa só pelo slug reprova aqui. (D-ORDEM-IGNORADA-VOLTA)"""
     dispensadas = {"radio_largo_no_mesmo_hub": "4-1.1.2|3-1.1.4"}
     depois = ordem(arranjo="4-1.1.2|3-1.2")
     assert ordens.ordens_novas([depois], dispensadas) == (depois,)
@@ -44,7 +41,6 @@ def test_a_dispensa_de_uma_regra_nao_cala_outra() -> None:
 
 
 def test_a_ordem_calada_continua_contada() -> None:
-    """Dispensa que some sem deixar marca é o mesmo defeito do card que some."""
     uma = ordem(arranjo="a")
     outra = ordem(chave="teclado_so_no_hub", arranjo="b")
     dispensadas = {"radio_largo_no_mesmo_hub": "a"}
@@ -54,7 +50,6 @@ def test_a_ordem_calada_continua_contada() -> None:
 
 
 def test_o_arranjo_nao_carrega_serial_nem_endereco() -> None:
-    """A tela desta aba vira PNG versionado; o arranjo entra na tela."""
     from tests.unit import ensaio_das_ordens as ensaio
 
     leitura = ordens.Leitura(censo=ensaio.censo(), entradas=ensaio.entradas())

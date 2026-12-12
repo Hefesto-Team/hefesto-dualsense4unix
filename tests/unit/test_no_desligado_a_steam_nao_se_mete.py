@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""NO-DESLIGADO-A-STEAM-NAO-SE-METE-E-O-JOGO-MANDA-01 — Nativo e Steam Input no Desligado.
-
-A escolha, 08/10/2026 (`ESCOLHAS.md`, opção a mudada): desligar o Hefesto
-é o Nativo na origem, e o Steam Input sai de Ligado. Com o Hefesto Ligado, os botões
-são Sony DualSense, Xbox e Navegação; com ele Desligado, Nativo e Steam Input,
-no mesmo estilo. O Nativo tira o jogo da vez da lista do Steam Input e o
-`localconfig.vdf` fica em `"0"`; o guarda do vdf repete isso para todo jogo fora
-da lista a cada saída da Steam (`scripts/disable_steam_input.sh --apply-quiet`).
-
-O LAR É O DA RÉGUA DA STEAM-INPUT-01 (Steam de mentira em `tmp_path`, com
-`localconfig.vdf` sintético), e o daemon de mentira é o da régua da fileira:
-o plano do clique chega ao `state` que o tique lê.
-"""
 from __future__ import annotations
 
 import re
@@ -22,7 +9,7 @@ import pytest
 from hefesto_dualsense4unix.integrations import steam_input_ponte as ponte
 from hefesto_dualsense4unix.interface import aba01, onde
 from hefesto_dualsense4unix.interface.pacotes import a01_jogar as aba
-from tests.unit.test_o_modo_sai_do_steam_input import (  # noqa: F401
+from tests.unit.apoio_o_modo_sai_do_steam_input import (  # noqa: F401
     DaemonDeMentira,
     _a_maquina,
     _aceso,
@@ -32,7 +19,7 @@ from tests.unit.test_o_modo_sai_do_steam_input import (  # noqa: F401
     _ponte_de_pe,
     _sem_pendencia,
 )
-from tests.unit.test_steam_input_01_o_chip_que_acende_por_jogo import (  # noqa: F401
+from tests.unit.apoio_steam_input_01_o_chip_que_acende_por_jogo import (  # noqa: F401
     APPID,
     _steam_fechada,
     _valor,
@@ -42,7 +29,6 @@ from tests.unit.test_steam_input_01_o_chip_que_acende_por_jogo import (  # noqa:
 
 
 def _secao(corpo: str, classe: str) -> str:
-    """O miolo do `<div class="hef-modo {classe}">` do mockup."""
     achado = re.search(
         rf'<div class="hef-modo {classe}">\s*<div class="escada">(.*?)</div>',
         corpo, re.S)
@@ -52,15 +38,6 @@ def _secao(corpo: str, classe: str) -> str:
 
 @pytest.mark.parametrize("publicado", [True, False], ids=["publicada", "desenho"])
 def test_os_botoes_de_cada_lado_do_interruptor(publicado: bool) -> None:
-    """Ligado: DualSense, Xbox e Navegação. Desligado: Nativo, Steam Input e Nintendo Pro.
-
-    FATO SUBSTITUÍDO (01/12/2026): de 28/10 a 01/12 o terceiro do Ligado era o Nintendo e a
-    Navegação morava no Desligado; o desenho de 01/12 troca os dois de lugar. O Point and click
-    segue no estilo do jogo.
-
-    A MORDIDA: devolva o «Steam Input» ao `aba01.MODOS` (ou a faixa fixa do
-    «Modo Nativo» ao Desligado) e a régua reprova.
-    """
     corpo = onde.pagina("01-jogar.html", publicado=publicado).read_text(encoding="utf-8")
     ligado = re.findall(r'data-gesto="(modo-[a-z-]+)"', _secao(corpo, "so-ligado"))
     desligado = _secao(corpo, "so-desligado")
@@ -74,19 +51,12 @@ def test_os_botoes_de_cada_lado_do_interruptor(publicado: bool) -> None:
 
 
 def test_a_tabela_dos_dois_botoes_do_desligado() -> None:
-    """Os dois são o modo `native`; só o Steam Input põe o jogo na lista."""
     assert tuple(aba.o_que_o_chip_faz(aba.CHIP_DO_NATIVO)) == ("native", None, False)
     assert tuple(aba.o_que_o_chip_faz(aba.CHIP_DO_STEAM_INPUT)) == ("native", None, True)
 
 
 @pytest.mark.parametrize("jogo_aberto", [False, True], ids=["jogo-fechado", "jogo-aberto"])
-def test_o_nativo_tira_a_steam_do_jogo(lar, monkeypatch, jogo_aberto) -> None:  # noqa: F811
-    """Com o jogo na lista e a ponte de pé, o «Nativo» grava `"0"` e acende.
-
-    A MORDIDA: faça a linha do Nativo em `o_que_o_chip_faz` pôr o jogo na lista
-    (`steam_input=True`) e a régua reprova: o jogo fica na lista, o vdf fica em
-    Steam Input e acende o «Steam Input».
-    """
+def test_o_nativo_tira_a_steam_do_jogo(lar, monkeypatch, jogo_aberto) -> None:
     _ponte_de_pe()
     _a_maquina(monkeypatch, jogo_aberto=jogo_aberto, steam_aberta=False)
     ctx = _ctx(aberto=jogo_aberto, modo="native")
@@ -103,12 +73,7 @@ def test_o_nativo_tira_a_steam_do_jogo(lar, monkeypatch, jogo_aberto) -> None:  
     assert ctx.state["native_mode"] is True
 
 
-def test_o_steam_input_do_desligado_nao_liga_o_hefesto(lar, monkeypatch) -> None:  # noqa: F811
-    """O «Steam Input» manda o modo `native`, e nunca o gamepad virtual.
-
-    A MORDIDA: devolva ao «Steam Input» a linha antiga (gamepad + DualSense) e o
-    plano liga o gamepad virtual: o interruptor sai do Desligado.
-    """
+def test_o_steam_input_do_desligado_nao_liga_o_hefesto(lar, monkeypatch) -> None:
     _a_maquina(monkeypatch, jogo_aberto=False, steam_aberta=False)
     ctx = _ctx(aberto=False, modo="native")
     daemon = DaemonDeMentira(ctx.state)
@@ -124,8 +89,7 @@ def test_o_steam_input_do_desligado_nao_liga_o_hefesto(lar, monkeypatch) -> None
     assert _aceso(ctx) == aba.CHIP_DO_STEAM_INPUT
 
 
-def test_no_ligado_a_lista_nao_acende_o_steam_input(lar) -> None:  # noqa: F811
-    """Com o Hefesto Ligado o Steam Input não é botão: acende o caminho vivo."""
+def test_no_ligado_a_lista_nao_acende_o_steam_input(lar) -> None:
     _ponte_de_pe()
     fora = aba._estado_da_tela(_ctx(aberto=True).state)
     assert (fora["hef-posicao"], fora["modo-aceso"], fora["steam-input-aceso"]) == (
@@ -133,6 +97,5 @@ def test_no_ligado_a_lista_nao_acende_o_steam_input(lar) -> None:  # noqa: F811
 
 
 def test_o_gerador_le_o_nativo_do_dono() -> None:
-    """O rótulo e a chave do Nativo têm um dono só, o pacote da aba."""
     nativo = next(m for m in aba01.DO_DESLIGADO if m["chave"] == aba.CHIP_DO_NATIVO)
     assert nativo["rot"] == aba.ROTULO_DO_NATIVO == aba._rotulo_do_chip(aba.CHIP_DO_NATIVO)

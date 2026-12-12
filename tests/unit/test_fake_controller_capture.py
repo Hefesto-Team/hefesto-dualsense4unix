@@ -1,4 +1,3 @@
-"""Testes de replay de capture no FakeController (INFRA.2)."""
 from __future__ import annotations
 
 import gzip
@@ -111,7 +110,6 @@ def test_from_capture_transport_invalido(tmp_path: Path):
 
 
 def test_from_capture_real_do_repo_se_existir():
-    """Se o capture real existe no repo, valida que carrega sem erro."""
     real_path = Path("tests/fixtures/hid_capture_usb.bin")
     if not real_path.exists():
         pytest.skip(f"{real_path} não existe (ok — capture real e opt-in)")

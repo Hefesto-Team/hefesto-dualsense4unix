@@ -1,67 +1,4 @@
 #!/usr/bin/env python3
-"""Os ESTILOS DE JOGO: um atalho que ajusta gatilho, vibração e luz de uma vez.
-
-A DECISÃO DE CONSTRUIR É DO USUÁRIO, 03/09/2026: o `<select>` de quinze opções estava
-desenhado na aba Perfis — *o campo mais aceso do painel* — e não tinha nada
-atrás. À pergunta se o motor devia existir, a resposta foi **construir o
-motor**, com o alcance o alcance: **gatilho + vibração + luz**.
-
-A REGRA QUE MANDA NA COR, e é do usuário, verbatim
-=================================================
-
-    *"nenhuma cor dos controles nunca pode ser a mesma, mesmo no mesmo perfil e
-    estilo de jogo. Dentro da paleta de fps tem que ter variações pra cada
-    unidade de controle."*
-
-**Isso não é preferência estética — é ENDEREÇO.** A barra de luz é a única
-maneira de saber, olhando para a mesa, qual controle é qual. Duas unidades com a
-mesma cor apagam essa informação, e apagam-na justamente quando mais importa:
-com quatro controles ligados.
-
-E A REGRA PEGA UM DEFEITO VIVO. Medido no perfil do usuário em 03/09/2026: a seção
-GLOBAL do perfil guarda **uma** cor (`leds.lightbar`), e com
-``auto_player_colors`` desligado os quatro controles a recebem — os quatro
-iguais. O `auto_player_colors` é o que a impede hoje, e ele é um interruptor que
-alguém pode desligar sem perceber o que perde.
-
-**Então o estilo nunca escolhe UMA cor: escolhe uma FAMÍLIA**, e cada unidade
-recebe uma variação da família. É a leitura literal do que o usuário pediu — *"dentro da
-paleta de fps tem que ter variações pra cada unidade"*.
-
-COMO AS QUATRO VARIAÇÕES NASCEM, e por que não são digitadas
---------------------------------------------------------------
-Quatro cores por estilo, escritas à mão, seriam dezenas de lugares
-para envelhecer, e ninguém conferiria se duas colidem. As cores são DERIVADAS de uma
-cor-família por rotação de matiz e passo de luminância — e :func:`as_quatro`
-garante, medindo, que as quatro saem distinguíveis.
-
-A distância mínima é em ``ΔRGB`` simples e não em CIELAB de propósito: o alvo é
-um LED difuso atrás de plástico leitoso, não uma tela calibrada. O que se quer é
-*"dá para dizer que são diferentes do outro lado do sofá"*, e para isso a conta
-grosseira é a honesta — uma métrica fina prometeria uma precisão que o aparelho
-não entrega.
-
-A Maratona, que economiza bateria, fica com o brilho MÍNIMO e as quatro cores distintas, nunca
-apagada (apagada, os quatro ficam iguais). O «Co-op local» saiu em 25/09/2026
-(D-2409-O-CO-OP-LOCAL-SAI, régua `tests/unit/test_o_co_op_local_saiu.py`).
-
-A RECEITA INVISÍVEL — 08/10/2026, O-ESTILO-DO-JOGO-LIGA-A-IMERSAO-INTEIRA-EM-TODO-MODO-01
-------------------------------------------------------------------------------------------
-A escolha do usuário (ESCOLHAS de 08/10): nenhum cartão novo, o «Estilo de Jogo» é o
-veículo, e cada estilo leva as variáveis que a tela não mostra. Exemplo: no
-terror, a cor da barra fica piscando, a vibração fina funciona ao
-apertar o botão da arma de fogo, e o DualSense vibra mais alto por padrão e
-por um tempo x.
-Duas variáveis o gesto aplica no perfil (:data:`APLICADAS`): o ritmo e a
-frequência do gatilho (os parâmetros de `trigger_specs.PRESETS`) e o modo (o
-Point and click liga a Navegação, pela seção `mode` do perfil). As outras
-(:data:`SO_DADO`) não se escrevem no perfil: desde 09/10
-(O-ESTILO-DO-PERFIL-LIGA-O-MOTOR-DO-TATO-01) o perfil guarda a CHAVE do estilo
-(`Profile.estilo`), e o motor do tato vivo lê o toque, o lado e a luz daqui,
-pela tradução `daemon/subsystems/tato_vivo.receita_do_estilo`. Todo número vem
-de fonte pública, citada na linha; o que é escolha de produto diz «escolha»,
-e é valor de partida.
-"""
 
 from __future__ import annotations
 
@@ -91,21 +28,12 @@ LuzQueReage = Literal["parada", "respira", "pisca", "batida", "acende", "bateria
 
 @dataclass(frozen=True)
 class AltoFalanteDoEstilo:
-    """O que o estilo diz do alto-falante do controle: a camada que duplica o som do PC.
-
-    ``Receita.alto_falante`` é ``None`` quando o estilo não opina (o alto-falante fica com o jogo
-    e com o perfil). Quem escreve é ``ProfileManager.apply_som_do_estilo``, só com o Modo
-    automático da aba Controles ligado.
-    """
-
     fonte: Literal["mix", "sfx"]
     rota: int | None = None
 
 
 @dataclass(frozen=True)
 class Receita:
-    """As variáveis que a tela não mostra: o que cada canal faz no estilo."""
-
     ajustes_do_gatilho: tuple[tuple[str, int], ...] = ()
     luz: LuzQueReage = "parada"
     luz_por_segundo: float = 0.0
@@ -162,36 +90,18 @@ SO_DADO = ("luz", "luz_por_segundo", "duracao_da_vibracao_ms", "toque_por_tiro",
 def _respira(
     ajustes: tuple[tuple[str, int], ...] = (), *, rumble_no_dedo: bool = False
 ) -> Receita:
-    """A luz que respira [RESPIRO] e pulsa no tiro; o resto, o de sempre.
-
-    A base «respirar» a ritmo 3 dura 3,3 s (`efeitos_de_luz.periodo_do_respirar_s`): é o mais
-    perto dos 3 a 4 s da página que o ritmo inteiro alcança (escolha).
-    """
     return Receita(ajustes, luz="respira", luz_por_segundo=RESPIRA_POR_SEGUNDO,
                    luz_base="respirar", luz_ritmo=3, rumble_no_dedo=rumble_no_dedo)
 
 
 @dataclass(frozen=True)
 class Lado:
-    """O que um gatilho faz no estilo: o acionamento e a imersão dele (ou `None`).
-
-    A imersão é chave de `efeitos_de_imersao.IMERSOES`; sem imersão valem os padrões do acionamento
-    mais os `ajustes_do_gatilho` da receita. Os números que o perfil guarda são os de
-    `ajustes_da_imersao(imersao, modo, estilo)`, os mesmos que a aba Gatilhos reconhece.
-    """
-
     modo: str
     imersao: str | None = None
 
 
 @dataclass(frozen=True)
 class Estilo:
-    """Uma receita: o que o estilo faz nos gatilhos, na vibração e na luz.
-
-    `gatilho` é o acionamento do R2. `r2` e `l2` são os dois lados; omitidos, o lado direito é o
-    acionamento sozinho e o esquerdo repete o direito (o estilo que não separa os gatilhos).
-    """
-
     chave: str
     rotulo: str
     gatilho: str | None
@@ -233,7 +143,7 @@ ESTILOS: tuple[Estilo, ...] = (
                    som_quando_o_jogo_cala=False),
            Lado("MultiPositionVibration", "motor-no-acelerador"),
            Lado("Resistance", "freio-abs-que-pulsa")),
-    Estilo("acao", "Ação", "Weapon", "max", (170, 60, 255), 1.0,  # (noqa-acento)
+    Estilo("acao", "Ação", "Weapon", "max", (170, 60, 255), 1.0,
            "o golpe pesa no R2 e chega ao braço; o arco é uma escolha daqui",
            _respira(rumble_no_dedo=True),
            Lado("Weapon", "golpe-pesado"), Lado("Resistance", "mira-firme")),
@@ -298,7 +208,7 @@ ESTILOS: tuple[Estilo, ...] = (
            "é o estilo que diz 'eu ajusto na mão' — não mexe em nada"),
 )
 
-SAIU_DO_CATALOGO: dict[str, str] = {"arco": "acao"}  # (noqa-acento)
+SAIU_DO_CATALOGO: dict[str, str] = {"arco": "acao"}
 
 POR_ROTULO = {e.rotulo: e for e in ESTILOS}
 POR_CHAVE = {e.chave: e for e in ESTILOS}
@@ -306,21 +216,12 @@ POR_CHAVE.update({velha: POR_CHAVE[nova] for velha, nova in SAIU_DO_CATALOGO.ite
 
 
 def chave_do_catalogo(chave: object) -> object:
-    """A chave de hoje do estilo: a que saiu do catálogo ou a antiga de um trazido vira a nova."""
     if not isinstance(chave, str):
         return chave
     return SAIU_DO_CATALOGO.get(chave) or ANTIGAS_DOS_TRAZIDOS.get(chave, chave)
 
 
 def numeros_do_lado(estilo: Estilo, lado: Lado) -> dict[str, int]:
-    """Os números do acionamento de UM lado do estilo: o único dono da regra.
-
-    Com imersão no ``Lado``, os da imersão (com a variante do estilo); sem imersão, o lado cujo
-    modo é o do acionamento do estilo (``estilo.gatilho``) leva os ``ajustes_do_gatilho`` da
-    receita e o outro, os de partida (``{}``). Quem grava o perfil (aba Perfis) e quem escreve o
-    ritmo do tiro no gatilho (o tato vivo) perguntam aqui; nenhum número fica copiado em outro
-    lugar.
-    """
     from hefesto_dualsense4unix.profiles.efeitos_de_imersao import POR_CHAVE as IMERSOES
     from hefesto_dualsense4unix.profiles.efeitos_de_imersao import ajustes_da_imersao
 
@@ -345,14 +246,12 @@ ANTIGAS_DOS_TRAZIDOS: dict[str, str] = {}
 def trazido(chave: str, rotulo: str, *, cor: RGB, brilho: float = 1.0, gatilho: str = "Off",
             vibracao: str = "balanceado", porque: str = "", sem_timbre: bool = False,
             pulso: bool = False, chaves_antigas: tuple[str, ...] = ()) -> Estilo:
-    """O estilo que o manifesto de uma extensão declara; aparece só pedido pela extensão ligada."""
     return Estilo(chave, rotulo, gatilho, vibracao, cor, brilho, porque, Receita(),
                   so_quando_pedido=True, sem_timbre=sem_timbre, pulso=pulso,
                   chaves_antigas=chaves_antigas)
 
 
 def trazer(estilos: Iterable[Estilo]) -> None:
-    """Os estilos das extensões instaladas, com as chaves antigas, entram no lugar dos de antes."""
     for velho in TRAZIDOS.values():
         POR_CHAVE.pop(velho.chave, None)
         POR_ROTULO.pop(velho.rotulo, None)
@@ -372,7 +271,6 @@ def trazer(estilos: Iterable[Estilo]) -> None:
 
 def estilos_a_vista(pedidos: frozenset[str] | set[str] = frozenset(),
                     guardado: object = None) -> tuple[Estilo, ...]:
-    """Os estilos que a tela oferece: os de sempre e, antes do Personalizado, o pedido e o salvo."""
     fica = set(pedidos) | {chave_do_catalogo(guardado)}
     vistos = tuple(e for e in TRAZIDOS.values() if e.chave in fica)
     return (*(e for e in ESTILOS if e.chave != "personalizado"), *vistos,
@@ -382,12 +280,10 @@ DE_FABRICA: tuple[Estilo, ...] = tuple(e for e in ESTILOS if e.chave != "persona
 
 
 def _distancia(a: RGB, b: RGB) -> int:
-    """|ΔR| + |ΔG| + |ΔB| — a conta grosseira, e é a honesta aqui."""
     return sum(abs(x - y) for x, y in zip(a, b, strict=True))
 
 
 def _variar(base: RGB, passo: int, escala: float) -> RGB:
-    """A cor da unidade `passo` (0..3) dentro da família de `base`."""
     r, g, b = (c / 255 for c in base)
     h, luz, s = colorsys.rgb_to_hls(r, g, b)
     lado = (passo - 1.5)
@@ -401,7 +297,6 @@ ESCALA_MAXIMA = 2.6
 
 
 def as_quatro(estilo: str | Estilo) -> tuple[RGB, RGB, RGB, RGB]:
-    """As quatro cores daquele estilo, uma por unidade — e nunca duas iguais."""
     e = estilo if isinstance(estilo, Estilo) else POR_CHAVE[str(estilo)]
     if e.chave in SEM_COR:
         raise ValueError(
@@ -423,7 +318,6 @@ def as_quatro(estilo: str | Estilo) -> tuple[RGB, RGB, RGB, RGB]:
 
 
 def cor_da_unidade(estilo: str | Estilo, jogador: int) -> RGB:
-    """A cor daquele estilo para o jogador `1..4`."""
     if not e_jogador_da_mesa(jogador):
         raise ValueError(
             f"jogador fora da mesa: {jogador} (a mesa é 1..{JOGADORES_NA_MESA})"
@@ -432,12 +326,6 @@ def cor_da_unidade(estilo: str | Estilo, jogador: int) -> RGB:
 
 
 def estilo_que_pinta(chave: object) -> Estilo | None:
-    """O estilo do perfil que escolhe a cor da luz, ou ``None``.
-
-    ``None`` sem estilo, com chave desconhecida e nos estilos de ``SEM_COR`` (o Nativo deixa a luz
-    com o jogo e o Personalizado com a mão do usuário). A chave que saiu do catálogo vale como a
-    do estilo que a recebeu.
-    """
     estilo = POR_CHAVE.get(chave) if isinstance(chave, str) else None
     if estilo is None or estilo.chave in SEM_COR:
         return None
@@ -446,14 +334,6 @@ def estilo_que_pinta(chave: object) -> Estilo | None:
 
 def luz_automatica(estilo: object, jogador: int | None,
                    tom_do_plastico: RGB | None) -> tuple[RGB, float]:
-    """A cor automática de um controle e o fator de brilho da cor: ``(cor, fator)``.
-
-    É a resposta única a «que cor acende o controle sem cor escolhida à mão», para o daemon e
-    para a tela. Com um estilo que pinta e o controle num lugar de 1 a 4, a cor da unidade dele
-    na família do estilo (:func:`cor_da_unidade`) e o brilho do estilo; sem isso, a do plástico,
-    e a do número sem o estilo (``led_control.cor_automatica``), com fator 1,0. Assim o controle que
-    chega depois do gesto da aba Perfis, e o Modo automático da Iluminação, acendem o estilo.
-    """
     from hefesto_dualsense4unix.core.led_control import cor_automatica
 
     dono = estilo_que_pinta(estilo)

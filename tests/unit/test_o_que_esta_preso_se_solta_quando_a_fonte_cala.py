@@ -1,9 +1,3 @@
-"""O que está preso se solta quando a fonte cala.
-
-A mão dos gestos dos acessórios sai emitindo o que segurava (o zero do acelerador, a camada 0, o
-«desce» do lado segurado), e o tique dos acionadores roda uma vez por volta do laço do serviço,
-antes do pad e do co-op: com o leitor do controle mudo, o acionador se solta quando o foco sai.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -47,8 +41,6 @@ class _Relogio:
 
 @dataclass
 class _Gestos:
-    """A máquina dos gestos com as opções trocáveis e o que a máquina emitiu."""
-
     opcoes: Opcoes | None
     ditos: list[tuple[str | None, str, float]] = field(default_factory=list)
     relogio: _Relogio = field(default_factory=_Relogio)
@@ -71,7 +63,6 @@ class _Gestos:
 
 
 def test_o_acelerador_segurado_zera_quando_o_controle_sai() -> None:
-    """R2 a fundo com o acelerador, e o controle sai: a mão emite o ``nivel_ao_vivo`` 0."""
     g = _Gestos(Opcoes(acelerador=True))
     g.ler({"ps"}, (0, 0))
     g.andar(0.05)
@@ -82,7 +73,6 @@ def test_o_acelerador_segurado_zera_quando_o_controle_sai() -> None:
 
 
 def test_o_lado_unico_segurado_desce_quando_os_gestos_deixam_de_valer() -> None:
-    """R1 segurado no lado único, e o estado chega sem os gestos: sai o «desce» do lado."""
     g = _Gestos(Opcoes(lado_unico=True))
     g.ler({"ps"})
     g.andar(0.05)
@@ -113,11 +103,6 @@ def _volta_ligada_aos_gestos(g: _Gestos) -> tuple[VoltaDosAcessorios, list[Any]]
 
 @pytest.mark.parametrize("como", ["sem_aparelhos", "o_controle_saiu", "o_prazo_venceu"])
 def test_a_camada_que_cala_fecha_o_medidor_das_luzinhas(como: str) -> None:
-    """Camada ligada, e a fonte cala (estado sem aparelhos, controle fora ou prazo vencido): o
-    medidor das luzinhas fecha e o número do jogador volta.
-
-    Prova da D-2611-A-CAMADA-QUE-VENCE-PELO-PRAZO-DIZ-CAMADA-ZERO.
-    """
     g = _Gestos(Opcoes(camada=True, camada_s=1.0))
     volta, escritas = _volta_ligada_aos_gestos(g)
     g.ler({"ps"})
@@ -146,8 +131,6 @@ def test_a_camada_que_cala_fecha_o_medidor_das_luzinhas(como: str) -> None:
 
 
 class _Aparelho:
-    """O acionador aberto: quem o prende e o solta, e uma fila vazia."""
-
     def __init__(self) -> None:
         self.gestos: list[str] = []
 
@@ -164,7 +147,7 @@ class _Aparelho:
 
 
 class _Mudo(EvdevReader):
-    """O leitor do controle calado: o rádio que some sem desconectar."""
+    ...
 
 
 @pytest.fixture(autouse=True)
@@ -183,8 +166,6 @@ def _sem_a_maquina(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 class _LacoComOControleMudo:
-    """O `_poll_loop` de produção: o P1 e o P2 de pé com o leitor calado, e um acionador preso."""
-
     def __init__(self, voltas: int) -> None:
         estado = ControllerState(
             battery_pct=80, l2_raw=0, r2_raw=0, connected=True, transport="bt")
@@ -270,8 +251,6 @@ class _LacoComOControleMudo:
 
 
 def test_o_acionador_preso_se_solta_com_o_controle_mudo_quando_o_foco_sai() -> None:
-    """Leitor do P1 e do P2 calados, acionador preso e o foco fora do jogo: depois de uma volta
-    do laço o aparelho está solto, sem depender do despacho do pad."""
     daemon = _LacoComOControleMudo(voltas=1)
     asyncio.run(daemon.rodar())
     assert daemon.aparelho.gestos == ["ungrab"]

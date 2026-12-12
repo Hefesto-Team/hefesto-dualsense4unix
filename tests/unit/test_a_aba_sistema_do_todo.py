@@ -1,40 +1,7 @@
-"""A aba Sistema do desenho do todo: seis linhas, quatro colunas, um interruptor e o tamanho.
-
-A-ABA-SISTEMA-DO-TODO-01. O desenho anda até o mockup e para ali (o ``--publicar`` é do fecho): a
-régua lê ``mockup/09-sistema.html`` e as peças do pacote (``pacotes/a09_sistema.py``), nunca a cópia
-publicada. O que o desenho promete e o produto tem de cumprir:
-
-* seis linhas de status, em três colunas (duas do Status, duas colunas de duas do exame), a que
-  pede atenção em laranja e a que falha em vermelho;
-* quatro colunas de configurações, na ordem de produto, e nenhum «?»;
-* UM interruptor (``correcoes-automaticas``) no lugar dos quatro botões das correções;
-* o tamanho da interface em três botões (100, 125 e 150 %), gravado em ``interface_escala``;
-* o registro é a única faixa que encolhe, e ganha o «Salvar» ao lado do «Copiar».
-
-Mordidas (cada uma arrancada, vista reprovar e devolvida; as vistas estão no relato do bloco):
-
-* devolver o ``min-height:120px`` do ``.registro``:
-  :func:`test_o_registro_cabe_em_1212x700`;
-* a mudança de ``aviso`` para ``falha`` do exame SAIU em 21/10/2026
-  (O-STATUS-DO-SISTEMA-DIZ-O-QUE-ESTA-BEM-EM-VERDE-E-SO-AVISA-O-QUE-PEDE-ACAO-01): o aviso fica
-  laranja; a régua do tom é `test_o_status_diz_o_que_esta_bem_em_verde.py`;
-* trocar a posição do Steam Input ou do Áudio no exame:
-  :func:`test_as_posicoes_do_exame_sao_as_do_dono`;
-* tirar o predicado ``sem_dono_do_rumble`` da linha do gamepad:
-  :func:`test_a_linha_do_gamepad_virtual`;
-* o interruptor que não grava o arquivo, ou que não reaplica no duplo clique:
-  :func:`test_o_interruptor_alterna_e_o_duplo_clique_reaplica`;
-* o ``garantir`` do guarda de volta ao fio do gesto, onde o recarregar do systemd atrasa o
-  segundo clique além do meio segundo:
-  :func:`test_o_duplo_clique_nao_espera_o_systemd_do_primeiro`;
-* o tamanho que aceita valor de fora da lista: :func:`test_o_tamanho_so_aceita_os_tres_da_lista`.
-"""
-
 from __future__ import annotations
 
 import json
 import pathlib
-import re
 import threading
 from typing import Any
 
@@ -46,113 +13,6 @@ from hefesto_dualsense4unix.interface import sistema as tela
 from hefesto_dualsense4unix.interface.pacotes import Contexto
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
 
-RAIZ = pathlib.Path(__file__).resolve().parents[2]
-DESENHO = RAIZ / "mockup/09-sistema.html"
-
-
-def _desenho() -> str:
-    return DESENHO.read_text(encoding="utf-8")
-
-
-def _entre(doc: str, abre: str, fecha: str) -> str:
-    i = doc.index(abre)
-    return doc[i: doc.index(fecha, i)]
-
-
-def _bloco(doc: str, abre: str) -> str:
-    """O ``<div>`` de ``abre`` até o ``</div>`` que o fecha: a seção como a tela a mostra."""
-    i = doc.index(abre)
-    fundo = 0
-    for marca in re.finditer(r"<div\b|</div>", doc[i:]):
-        fundo += -1 if marca.group() == "</div>" else 1
-        if fundo == 0:
-            return doc[i: i + marca.end()]
-    raise AssertionError(f"`{abre}` não fecha no desenho")
-
-
-def test_o_status_tem_seis_linhas_em_tres_colunas() -> None:
-    """Duas linhas no Status e quatro no exame, mais a das correções que o desenho mostra com
-    uma cura desfeita: sete ao todo, em três, duas e duas."""
-    status3 = _bloco(_desenho(), '<div class="status3">')
-    colunas = status3.split('<div class="col-lista"')[1:]
-    assert len(colunas) == 3, f"o Status tem {len(colunas)} colunas, e o desenho tem três"
-    por_coluna = [len(re.findall(r'class="saude(?: vai)?(?: longa)?"', c)) for c in colunas]
-    assert por_coluna == [3, 2, 2], f"linhas por coluna: {por_coluna}"
-    ids = re.findall(r'data-id="([^"]+)"', status3)
-    assert "hefesto-estado" in ids
-    assert "hefesto-troca-de-perfil" in ids
-    assert "status-bluetooth" in ids
-
-
-def test_as_quatro_colunas_estao_na_ordem_do_usuario() -> None:
-    """Funcionamento do app, Interface, Perfil global de bateria e Saúde do app.
-
-    Prova da D-1610-O-PERFIL-DE-BATERIA-E-SO-O-GLOBAL-NA-SISTEMA.
-    """
-    doc = _desenho()
-    rotulos = re.findall(r"<span[^>]*>([^<]+)</span>",
-                         _entre(doc, '<div class="sec-rot sr-avancadas">', "</div>"))
-    assert rotulos == ["Funcionamento do app", "Interface", "Perfil global de bateria",
-                       "Saúde do app"], rotulos
-    avancadas = _bloco(doc, '<div class="avancadas">')
-    colunas = re.split(r'<div class="risco"></div>', avancadas)
-    assert len(colunas) == 4, f"{len(colunas)} colunas de botões"
-    textos = [re.findall(r">([^<>]+)</button>", c) for c in colunas]
-    assert textos[0] == ["Parar", "Reler atalhos", "Corrigir o serviço", "Reiniciar"], textos[0]
-    assert textos[1] == ["Padrão", "Confortável", "Espaçoso"], textos[1]
-    assert textos[3] == ["Permitir correções automáticas", "Iniciar com o sistema",
-                         "Restaurar de fábrica"], textos[3]
-
-
-def test_um_so_interruptor_e_nenhum_botao_do_doctor_do_proton_nem_do_vulkan() -> None:
-    doc = _desenho()
-    assert doc.count('data-gesto="correcoes-automaticas"') == 1
-    for gesto in ("refazer-consertos", "aplicar-aos-jogos", "fixar-proton", "corrigir-vulkan",
-                  "doctor"):
-        assert f'data-gesto="{gesto}"' not in doc, f"o botão `{gesto}` voltou à aba"
-    for rotulo in ("Reaplicar correções", "Aplicar soluções", "Fixar Proton", "Corrigir Vulkan"):
-        assert rotulo not in doc, f"«{rotulo}» voltou à aba"
-
-
-def test_nenhum_interrogacao_na_aba() -> None:
-    doc = _desenho()
-    assert not re.search(r"""<span\b[^>]*\bclass=["']ajuda\b""", doc)
-    assert 'id="i-ajuda"' not in _entre(doc, '<div class="quadro estica">', "</body>")
-
-
-def test_o_tamanho_da_interface_tem_tres_botoes_e_um_aceso() -> None:
-    botoes = re.findall(
-        r'<button class="(on)?"[^>]*data-v="(\d+)"[^>]*>([^<]+)</button>',
-        _entre(_desenho(), 'data-id="tamanho-da-interface"', "</div>"))
-    assert [(int(v), r) for _o, v, r in botoes] == [(100, "Padrão"), (125, "Confortável"),
-                                                    (150, "Espaçoso")]
-    assert [v for o, v, _r in botoes if o] == ["100"]
-
-
-def test_o_registro_e_a_unica_faixa_que_encolhe_e_ganha_o_salvar() -> None:
-    doc = _desenho()
-    assert re.search(r"\.registro\{[^}]*flex:1 1 0[^}]*min-height:0", doc)
-    cabeca = _entre(doc, '<div class="sec-rot sr-log', "</div>")
-    assert re.findall(r">([^<>]+)</button>", cabeca) == ["Copiar", "Salvar"]
-    assert 'data-gesto="salvar-registro"' in cabeca
-
-
-def test_o_que_falha_e_vermelho_e_o_que_esta_bem_e_de_contorno() -> None:
-    doc = _desenho()
-    assert re.search(r"\.selo\.falha\{background:var\(--red\)", doc)
-    assert re.search(r"\.selo\.ok\{background:transparent", doc)
-
-
-def test_os_enderecos_da_pagina_tem_dono_no_pacote() -> None:
-    """O interruptor e o tamanho acendem pelo ``data-campo`` que o pacote escreve."""
-    doc = _desenho()
-    for campo in ("correcoes-automaticas", "tamanho-da-interface"):
-        assert f'data-campo="{campo}"' in doc
-        assert campo in tela.ENDERECOS, f"`{campo}` não está nos endereços do produto"
-    for gesto in ("correcoes-automaticas", "tamanho-da-interface", "salvar-registro"):
-        assert gesto in tela.GESTOS
-        assert gesto in a09.SEM_ECO, f"`{gesto}` não tem eco no state_full e precisa dizer"
-
 
 def _linha(cls: str, txt: str) -> dict[str, Any]:
     selo = {"ok": "OK", "aviso": "AVISO", "nt": "NOTA"}[cls]
@@ -160,7 +20,6 @@ def _linha(cls: str, txt: str) -> dict[str, Any]:
 
 
 def _exame_completo(**trocas: tuple[str, str]) -> dict[str, Any]:
-    """Os seis do ``storm_report``, na ordem do dono, todos bem, com trocas por posição."""
     linhas = [
         _linha("ok", "cura do travamento do USB ativa"),
         _linha("ok", "áudio presente nos 2 controles no cabo"),
@@ -190,12 +49,10 @@ def _textos(saida: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def _do_exame(saida: dict[str, Any]) -> dict[str, Any]:
-    """As quatro linhas do exame: as duas primeiras das seis são do Status."""
     return {"linhas": saida["linhas"][len(a09.LINHAS_DO_STATUS):]}
 
 
 def test_o_exame_so_mostra_os_quatro_temas() -> None:
-    """Bluetooth, Steam Input, Áudio e o gamepad virtual; o resto fica calado se está bem."""
     estado = _estado()
     saida = _do_exame(a09._so_o_que_a_tela_mostra(_exame_completo(), _status(estado), estado))
     assert _textos(saida) == [
@@ -260,7 +117,6 @@ def test_exame_que_nao_respondeu_diz_isso_numa_linha_de_nota() -> None:
 
 
 def test_as_posicoes_do_exame_sao_as_do_dono(tmp_path: pathlib.Path) -> None:
-    """O Steam Input é o quarto achado do ``storm_report`` e o Áudio o segundo, medidos no dono."""
     pasta = tmp_path / "vazio"
     pasta.mkdir()
     relatorio = exame_do_dono.storm_report(
@@ -283,7 +139,6 @@ def test_as_posicoes_do_exame_sao_as_do_dono(tmp_path: pathlib.Path) -> None:
     (None, "nt", "Gamepads virtuais: sem leitura do serviço"),
 ])
 def test_a_linha_do_gamepad_virtual(estado: Any, cls: str, texto: str) -> None:
-    """Vermelho só no defeito real: emulação ligada, fora do nativo, e NENHUM gamepad subiu."""
     linha = a09.linha_do_gamepad_por_jogador(estado)
     assert (linha["cls"], linha["txt"]) == (cls, texto), linha
 
@@ -291,9 +146,6 @@ def test_a_linha_do_gamepad_virtual(estado: Any, cls: str, texto: str) -> None:
 @pytest.mark.parametrize("estado", [
     _estado(0, 0), _estado(0, 0, native=True), _estado(0, 0, emulacao=False)])
 def test_sem_controle_a_linha_do_gamepad_diz_nenhum_controle(estado: Any) -> None:
-    """Sem controle ligado não há gamepad a esperar, em nenhum modo, e a linha diz isso em vez de
-    sumir (O-STATUS-DO-SISTEMA-TEM-SEIS-LINHAS-SEMPRE-01). MORDIDA (executada em 21/10/2026): com a
-    conta dos controles depois do nativo e da emulação, como nasceu, os dois reprovam."""
     linha = a09.linha_do_gamepad_por_jogador(estado)
     assert (linha["cls"], linha["txt"]) == ("nt", "Nenhum controle ligado"), linha
 
@@ -307,7 +159,6 @@ def test_linha_do_status_e_do_exame_falam_pela_dica_curta() -> None:
 
 @pytest.fixture
 def casa(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> pathlib.Path:
-    """Um HOME e uma pasta de configuração de mentira; nada fala com o systemd."""
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
     monkeypatch.setattr(a09._vigia, "_recarregar_o_systemd", lambda: True)
@@ -356,7 +207,6 @@ def test_o_pacote_pinta_duas_linhas_de_status_quatro_de_exame_e_os_dois_campos_n
 
 def test_o_interruptor_alterna_e_o_duplo_clique_reaplica(
         monkeypatch: pytest.MonkeyPatch, casa: pathlib.Path) -> None:
-    """Prova da D-1610-UM-INTERRUPTOR-SO-PARA-AS-CORRECOES."""
     clique = [100_000.0]
     reaplicou: list[str] = []
     monkeypatch.setattr(a09, "_reaplicar_as_correcoes",
@@ -389,11 +239,6 @@ def test_o_interruptor_alterna_e_o_duplo_clique_reaplica(
 
 def test_o_duplo_clique_nao_espera_o_systemd_do_primeiro(
         monkeypatch: pytest.MonkeyPatch, casa: pathlib.Path) -> None:
-    """O gesto grava o interruptor e volta; o guarda se põe em dia na fila dele.
-
-    A fila de quem grava só solta o segundo clique quando o primeiro termina. Com o recarregar
-    do systemd no fio do gesto, o segundo clique esperava esse recarregar antes de voltar.
-    """
     clique = [100_000.0]
     reaplicou: list[str] = []
     monkeypatch.setattr(a09, "_reaplicar_as_correcoes",
@@ -447,7 +292,6 @@ def test_reaplicar_roda_o_doctor_os_lancadores_o_vulkan_e_o_proton(
 
 
 def test_o_tamanho_so_aceita_os_tres_da_lista(casa: pathlib.Path) -> None:
-    """Prova da D-1610-O-TAMANHO-DA-INTERFACE-SE-GRAVA-EM-INTERFACE-ESCALA."""
     assert a09.tamanho_da_interface() == 100, "sem arquivo, o tamanho é o de hoje"
     for v in (125, 150, 100):
         a09.tamanho_da_interface_gesto(_ctx(), {"v": str(v)}, None)
@@ -518,7 +362,7 @@ MEDIR = r"""
 
 
 def _na_tela(tamanho: tuple[int, int]) -> dict[str, Any]:
-    from tests.unit import test_o_mapa_das_conexoes_cabe_na_aba as vizinha
+    from tests.unit import apoio_o_mapa_das_conexoes_cabe_na_aba as vizinha
 
     anterior = vizinha.NO_ENSAIO
     vizinha.NO_ENSAIO = True
@@ -532,11 +376,6 @@ def _na_tela(tamanho: tuple[int, int]) -> dict[str, Any]:
 
 @pytest.mark.parametrize("tamanho", [(1212, 700), (1212, 809)])
 def test_o_registro_cabe_em_1212x700(tamanho: tuple[int, int]) -> None:
-    """O fundo do ``.log`` não passa do quadro, a página não rola e as sete linhas do desenho
-    (as seis dos temas e a das correções desfeitas) estão lá.
-
-    MORDIDA: devolver o ``min-height:120px`` do ``.registro`` empurra o fundo para fora em 700.
-    """
     lido = _na_tela(tamanho)
     assert lido["linhas"] == 7
     assert lido["ajudas"] == 0

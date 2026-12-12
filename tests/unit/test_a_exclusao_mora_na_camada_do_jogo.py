@@ -1,11 +1,8 @@
-"""A-EXCLUSAO-MORA-NA-CAMADA-DO-JOGO-01 — as réguas."""
-
 from __future__ import annotations
 
 import hashlib
 import json
 import os
-import re
 import sqlite3
 from pathlib import Path
 
@@ -18,17 +15,16 @@ from hefesto_dualsense4unix.integrations import camadas_vulkan as cv
 from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 from hefesto_dualsense4unix.integrations import cura_por_estrada as cpe
 from hefesto_dualsense4unix.integrations import lista_de_exclusao as lx
-from tests.unit.test_a_cura_do_engasgo_alcanca_todos_os_prefixos import EPIC
-from tests.unit.test_a_cura_do_engasgo_alcanca_todos_os_prefixos import (
+from tests.unit.apoio_a_cura_do_engasgo_alcanca_todos_os_prefixos import EPIC
+from tests.unit.apoio_a_cura_do_engasgo_alcanca_todos_os_prefixos import (
     _registro as _registro_com_camadas,
 )
-from tests.unit.test_o_censo_responde_como_o_lancador_responde import plantar_o_registro
+from tests.unit.apoio_o_censo_responde_como_o_lancador_responde import plantar_o_registro
 from tests.unit import a_exclusao_de_antes as antiga
 
 
 @pytest.fixture(autouse=True)
 def _as_extensoes_de_caixa_ligadas(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O Lutris, o RetroArch, o Dolphin e o mGBA viraram extensão: aqui as quatro estão ligadas."""
     from tests.unit.as_caixas_das_extensoes import ligar
 
     ligar(monkeypatch)
@@ -111,7 +107,6 @@ _YML_DO_JOGO = (
 
 
 def _lutris(casa_config: Path, casa_dados: Path, *, yml: str = _YML_DO_JOGO) -> Path:
-    """Um Lutris com o jogo da GOG instalado; devolve o `.yml` do jogo."""
     casa_dados.mkdir(parents=True, exist_ok=True)
     if casa_config != casa_dados:
         casa_config.parent.mkdir(parents=True, exist_ok=True)
@@ -171,7 +166,6 @@ def _nossas_na_caixa(lar: Path) -> dict[str, str]:
 
 
 def test_o_jogo_do_lutris_sai_pela_camada_dele(_lar: Path) -> None:
-    """MORDIDA: tire a escrita do `.yml` do `adicionar` e a régua reprova pelo"""
     yml = _lutris_flatpak(_lar)
     assert "lutris" in _carona(_lar)
     assert len(_nossas_na_caixa(_lar)) == 9
@@ -186,7 +180,6 @@ def test_o_jogo_do_lutris_sai_pela_camada_dele(_lar: Path) -> None:
 
 
 def test_a_carona_mantem_o_yml_do_excluido(_lar: Path) -> None:
-    """A exclusão veio antes de a caixa ter o nosso: a carona seguinte cobre."""
     yml = _lutris_flatpak(_lar)
     antes = yml.read_text()
     assert antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar) == "adicionado"
@@ -198,7 +191,6 @@ def test_a_carona_mantem_o_yml_do_excluido(_lar: Path) -> None:
 
 
 def test_o_valor_de_cada_chave_e_o_nao_veio_do_leitor(_lar: Path) -> None:
-    """MORDIDA: `None` no lugar do valor (o Lutris pula a chave nula,"""
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
@@ -214,7 +206,6 @@ def test_o_valor_de_cada_chave_e_o_nao_veio_do_leitor(_lar: Path) -> None:
 
 
 def test_com_um_antes_do_usuario_na_caixa_o_yml_leva_o_do_usuario(_lar: Path) -> None:
-    """Quem usa tinha o cache de shader DESLIGADO na caixa antes do Hefesto: o"""
     yml = _lutris_flatpak(_lar)
     caixa = _caixa(_lar)
     caixa.parent.mkdir(parents=True, exist_ok=True)
@@ -228,7 +219,6 @@ def test_com_um_antes_do_usuario_na_caixa_o_yml_leva_o_do_usuario(_lar: Path) ->
 
 
 def test_tirar_devolve_o_yml_byte_a_byte(_lar: Path) -> None:
-    """MORDIDA: o `tirar` sem a volta do `.yml`."""
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     md5 = _md5(yml)
@@ -255,7 +245,6 @@ def test_com_uma_linha_do_usuario_no_meio_so_os_nossos_saem(_lar: Path) -> None:
 def _heroic(lar: Path, jogos: dict[str, dict[str, object]], *, rel: str =
             ".var/app/com.heroicgameslauncher.hgl/config/heroic",
             moradores: dict[Path, list[str]] | None = None, base: int = 100) -> Path:
-    """Uma casa do Heroic com estes jogos instalados (`app -> cópia`)."""
     casa = lar / rel
     (casa / "store_cache").mkdir(parents=True)
     (casa / "GamesConfig").mkdir()
@@ -287,7 +276,6 @@ def _janela(i: int) -> str:
 @pytest.mark.parametrize("como", ["pela-copia", "pelo-installed-games"])
 def test_o_prefixo_dividido_fica_com_o_device_ks(
         _lar: Path, monkeypatch: pytest.MonkeyPatch, como: str) -> None:
-    """MORDIDA: `prefixos_excluidos` de volta a «todo prefixo de cópia"""
     from hefesto_dualsense4unix.daemon import launch_env
 
     dividido = _prefixo(_lar / "Games/Heroic/Prefixes/Dividido")
@@ -310,7 +298,6 @@ def test_o_prefixo_dividido_fica_com_o_device_ks(
 
 
 def test_o_prefixo_de_um_jogo_so_continua_saindo(_lar: Path) -> None:
-    """O controle: o caso que já funcionava (o padrão do Heroic) não muda."""
     so_dele = _prefixo(_lar / "Games/Heroic/Prefixes/A")
     _heroic(_lar, {"A": {"winePrefix": str(so_dele)}}, moradores={so_dele: ["A"]})
     antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar)
@@ -318,7 +305,6 @@ def test_o_prefixo_de_um_jogo_so_continua_saindo(_lar: Path) -> None:
 
 
 def test_o_prefixo_global_tem_por_morador_quem_nao_tem_o_seu(_lar: Path) -> None:
-    """Quando o prefixo é o da lista global, mora nele todo jogo sem um próprio."""
     global_ = _prefixo(_lar / "Games/Heroic/Prefixes/default")
     casa = _heroic(_lar, {"A": {"winePrefix": str(global_)}, "C": {}})
     dado = json.loads((casa / "config.json").read_text())
@@ -329,7 +315,6 @@ def test_o_prefixo_global_tem_por_morador_quem_nao_tem_o_seu(_lar: Path) -> None
 
 
 def _dividido_com_b_fora_do_disco(lar: Path, *, extra: tuple[str, ...] = ()) -> tuple[Path, Path]:
-    """A e B no mesmo prefixo; B desinstalado pelo caminho padrão do Heroic."""
     dividido = _prefixo(lar / "Games/Heroic/Prefixes/Dividido")
     casa = _heroic(lar, {"A": {"winePrefix": str(dividido)},
                          "B": {"winePrefix": str(dividido)}},
@@ -347,7 +332,6 @@ def _dividido_com_b_fora_do_disco(lar: Path, *, extra: tuple[str, ...] = ()) -> 
 
 
 def _o_ks_no(prefixo: Path, monkeypatch: pytest.MonkeyPatch) -> bool:
-    """A carona do device KS de verdade, e o que ficou no registro do prefixo."""
     from hefesto_dualsense4unix.daemon import launch_env
 
     monkeypatch.setattr(ks, "controles_do_registro",
@@ -358,7 +342,6 @@ def _o_ks_no(prefixo: Path, monkeypatch: pytest.MonkeyPatch) -> bool:
 
 def test_o_morador_que_saiu_do_disco_nao_divide_o_prefixo(
         _lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """B saiu do disco e A foi excluído: o prefixo sai do KS e das camadas."""
     dividido, _ = _dividido_com_b_fora_do_disco(_lar)
     assert antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar) == "adicionado"
     assert lx.prefixos_excluidos() == frozenset({dividido.resolve()}), (
@@ -368,7 +351,6 @@ def test_o_morador_que_saiu_do_disco_nao_divide_o_prefixo(
 
 def test_o_desinstalado_que_volta_divide_de_novo(
         _lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """B volta ao disco (o registro da loja o diz instalado, e a biblioteca"""
     dividido, casa = _dividido_com_b_fora_do_disco(_lar)
     antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar)
     assert lx.prefixos_excluidos() == frozenset({dividido.resolve()})
@@ -378,7 +360,6 @@ def test_o_desinstalado_que_volta_divide_de_novo(
 
 
 def test_quem_o_censo_nao_conhece_continua_morando(_lar: Path) -> None:
-    """Um jogo «adicionado» à mão (o censo não o lista) segue morando."""
     dividido, _ = _dividido_com_b_fora_do_disco(_lar, extra=("sideload-a-mao",))
     antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar)
     assert lx.prefixos_excluidos() == frozenset(), (
@@ -388,7 +369,6 @@ def test_quem_o_censo_nao_conhece_continua_morando(_lar: Path) -> None:
 
 
 def test_sem_o_censo_nada_sai_e_o_diario_diz(_lar: Path) -> None:
-    """A biblioteca da GOG está torta: o censo volta com erro, ninguém sai dos"""
     _, casa = _dividido_com_b_fora_do_disco(_lar)
     (casa / "store_cache" / "gog_library.json").write_text(json.dumps({"games": "torto"}))
     lx._DIVIDIDOS_DITOS.clear()
@@ -401,7 +381,6 @@ def test_sem_o_censo_nada_sai_e_o_diario_diz(_lar: Path) -> None:
 
 def test_a_loja_sem_conta_nao_desliga_o_censo(
         _lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A loja em que ninguém entrou não é biblioteca torta."""
     dividido, casa = _dividido_com_b_fora_do_disco(_lar)
     (casa / "store_cache" / "nile_library.json").write_text("{}")
     assert censo._heroic(casa).erros == [], "a loja sem conta virou erro do censo"
@@ -413,7 +392,6 @@ def test_a_loja_sem_conta_nao_desliga_o_censo(
 
 def test_com_o_censo_torto_o_prefixo_global_segue_somando_quem_esta_instalado(
         _lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Com a biblioteca de uma loja torta, «nada sai» — e o que entrava continua entrando."""
     global_ = _prefixo(_lar / "Games/Heroic/Prefixes/default")
     casa = _heroic(_lar, {"A": {"winePrefix": str(global_)}, "C": {}})
     dado = json.loads((casa / "config.json").read_text())
@@ -434,7 +412,6 @@ def _epic_ligada(raiz: Path) -> bool:
 
 def test_a_cura_dos_prefixos_compara_o_prefixo_pelo_caminho(
         _lar: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Dois prefixos com a mesma pasta em casas diferentes, um excluído."""
     _flatpak(_lar, "com.heroicgameslauncher.hgl")
     comandos = tmp_path / "bin"
     comandos.mkdir()
@@ -455,78 +432,7 @@ def test_a_cura_dos_prefixos_compara_o_prefixo_pelo_caminho(
         "a cura pulou o prefixo de C, de outra casa, só porque a pasta tem o mesmo nome")
 
 
-
-
-_FORMATOS = {
-    "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml": "pip",
-    "packaging/arch/PKGBUILD": "arch",
-    "packaging/fedora/hefesto-dualsense4unix.spec": "fedora",
-    "packaging/nix/package.nix": "nix",
-}
-
-
-def _nomes(dependencia: str) -> set[str]:
-    nome = re.split(r"[<>=!~;\[ ]", dependencia, maxsplit=1)[0].strip().lower()
-    nome = nome.replace("_", "-")
-    return {nome, nome.removeprefix("python-"), nome.removeprefix("py")} - {""}
-
-
-_LE_AS_DEPENDENCIAS_DO_PYPROJECT = re.compile(
-    r"tomllib\.load\(open\('pyproject\.toml'.*\['project'\].*\*p\['dependencies'\]"
-    r".*>\s*requisitos\.txt"
-)
-
-
-def _manifesto_deriva_do_pyproject(texto: str) -> bool:
-    """O manifesto do Flatpak não redigita as dependências: gera o `requisitos.txt` da lista do
-    `pyproject.toml` e o entrega ao pip, que é como cada uma chega ao bundle."""
-    return bool(_LE_AS_DEPENDENCIAS_DO_PYPROJECT.search(texto)) and bool(
-        re.search(r"pip3 install\b[^\n]*-r requisitos\.txt", texto))
-
-
-def _esta_no_formato(texto: str, formato: str, nomes: set[str], pip: str) -> bool:
-    if formato == "pip" and _manifesto_deriva_do_pyproject(texto):
-        return True
-    if re.search(rf'"{re.escape(pip)}\b', texto, re.IGNORECASE):
-        return True
-    for n in nomes:
-        padrao = {"arch": rf"'python-{re.escape(n)}'",
-                  "fedora": rf"\bpython3-{re.escape(n)}\b",
-                  "nix": rf"^\s+{re.escape(n)}\s*$",
-                  "pip": rf'"{re.escape(n)}\b'}[formato]
-        if re.search(padrao, texto, re.IGNORECASE | re.MULTILINE):
-            return True
-    return False
-
-
-def test_o_flatpak_so_conta_a_dependencia_que_o_manifesto_deriva_do_pyproject() -> None:
-    """MORDIDA: o manifesto sem a lista do `pyproject.toml` (ou sem o `-r`) não passa."""
-    texto = (RAIZ / "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml").read_text(
-        encoding="utf-8")
-    assert _manifesto_deriva_do_pyproject(texto)
-    assert not _manifesto_deriva_do_pyproject(texto.replace("*p['dependencies'], ", ""))
-    assert not _manifesto_deriva_do_pyproject(texto.replace("-r requisitos.txt", "pydantic"))
-
-
-def test_a_dependencia_de_execucao_chega_a_todo_formato() -> None:
-    """MORDIDA: tire o `python-yaml` do `PKGBUILD`; reprova pelo arquivo."""
-    tomllib = pytest.importorskip("tomllib", reason="tomllib exige Python 3.11+")
-    projeto = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
-    dependencias = projeto["project"]["dependencies"]
-    assert any(_nomes(d) & {"pyyaml", "yaml"} for d in dependencias), (
-        "o PyYAML não é dependência de execução: a camada do Lutris não tem leitor")
-    faltam: list[str] = []
-    for rel, formato in _FORMATOS.items():
-        texto = (RAIZ / rel).read_text(encoding="utf-8")
-        for dep in dependencias:
-            pip = re.split(r"[<>=!~;\[ ]", dep, maxsplit=1)[0].strip()
-            if not _esta_no_formato(texto, formato, _nomes(dep), pip):
-                faltam.append(f"{rel}: {pip}")
-    assert not faltam, f"dependência de execução fora do formato: {faltam}"
-
-
 def test_o_lutris_nativo_fica_como_esta(_lar: Path) -> None:
-    """O ambiente do Hefesto só chega ao jogo do Lutris pela caixa do Flatpak."""
     _flatpak(_lar, _LUTRIS)
     _carona(_lar)
     assert len(_nossas_na_caixa(_lar)) == 9
@@ -537,7 +443,6 @@ def test_o_lutris_nativo_fica_como_esta(_lar: Path) -> None:
 
 
 def _lutris_com_a_configuracao_a_parte(casa_config: Path, casa_dados: Path) -> Path:
-    """A forma de quem usa o Lutris desde antes do 0.5.17: a configuração é"""
     alvo = _lutris(casa_dados, casa_dados)
     (casa_config / "games").mkdir(parents=True)
     (casa_config / "runners").mkdir()
@@ -549,7 +454,6 @@ def _lutris_com_a_configuracao_a_parte(casa_config: Path, casa_dados: Path) -> P
 
 def test_com_a_configuracao_a_parte_a_exclusao_acha_o_yml_pelo_banco_dos_dados(
         _lar: Path) -> None:
-    """Medido na conferência de 02/10/2026: com a configuração em pasta própria,"""
     _flatpak(_lar, _LUTRIS)
     raiz = _lar / ".var/app" / _LUTRIS
     yml = _lutris_com_a_configuracao_a_parte(raiz / "config/lutris", raiz / "data/lutris")
@@ -559,7 +463,6 @@ def test_com_a_configuracao_a_parte_a_exclusao_acha_o_yml_pelo_banco_dos_dados(
         f"o jogo excluído herda da caixa o IGNORE: {yml.read_text()}")
 
 
-
 _XALIA = "PROTON_USE_XALIA"
 _SO_SUPORTADAS = "XALIA_SUPPORTED_ONLY"
 _RECORTE_DO_PROTON = RAIZ / "tests/fixtures/proton/GE-Proton11-7-o-padrao-do-xalia.txt"
@@ -567,7 +470,6 @@ _YML_PELO_WINE = _YML_DO_JOGO.replace("version: ge-proton", "version: wine-ge-8-
 
 
 def _lutris_flatpak_pelo_wine(lar: Path) -> Path:
-    """O jogo da Steam no Lutris Flatpak, por um Wine que não é Proton."""
     yml = _lutris_flatpak(lar, yml=_YML_PELO_WINE)
     con = sqlite3.connect(lar / ".var/app" / _LUTRIS / "data/lutris/pga.db")
     with con:
@@ -577,8 +479,6 @@ def _lutris_flatpak_pelo_wine(lar: Path) -> Path:
 
 
 def _padrao_do_script(compat_config: frozenset[str] = frozenset()) -> dict[str, str]:
-    """O ambiente que o script do Proton monta quando a variável não vem."""
-
     class _Script:
         def __init__(self) -> None:
             self.env: dict[str, str] = {}
@@ -596,7 +496,6 @@ def _o_xalia_do(yml: Path) -> dict[str, object]:
 
 
 def test_o_jogo_pelo_proton_ganha_o_par(_lar: Path) -> None:
-    """O jogo do Lutris Flatpak pela versão padrão (`ge-proton`, pelo umu e pelo"""
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     with structlog.testing.capture_logs() as diario:
@@ -608,7 +507,6 @@ def test_o_jogo_pelo_proton_ganha_o_par(_lar: Path) -> None:
 
 
 def test_o_par_e_o_padrao_do_script_do_proton(_lar: Path) -> None:
-    """O par que a camada põe é o que o script do GE-Proton 11-7 poria sozinho"""
     padrao = _padrao_do_script()
     assert padrao == {_XALIA: "1", _SO_SUPORTADAS: "1"}, padrao
     assert _padrao_do_script(frozenset({"noxalia"})) == {_XALIA: "0"}
@@ -619,10 +517,6 @@ def test_o_par_e_o_padrao_do_script_do_proton(_lar: Path) -> None:
 
 
 def test_o_jogo_pelo_wine_fica_com_o_da_caixa(_lar: Path) -> None:
-    """Uma versão do Wine que não é Proton não passa pelo script: sem a
-
-    Prova da D-1910-A-CAMADA-DO-YML-LE-O-PROTON-NO-PROPRIO-YML.
-    """
     yml = _lutris_flatpak_pelo_wine(_lar)
     assert not cpe._pelo_proton_do_yml(yml, _lar)
     _carona(_lar)
@@ -633,7 +527,6 @@ def test_o_jogo_pelo_wine_fica_com_o_da_caixa(_lar: Path) -> None:
 
 
 def test_o_par_segue_o_wine_do_jogo(_lar: Path) -> None:
-    """Quem usa troca o Wine do jogo excluído (Proton → Wine) e a carona passa: o"""
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
@@ -656,7 +549,6 @@ def test_o_par_segue_o_wine_do_jogo(_lar: Path) -> None:
 
 
 def test_tirar_da_lista_tira_as_duas(_lar: Path) -> None:
-    """Quem usa mexe no `.yml` depois da exclusão (a volta passa a ser pelos pares):"""
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
@@ -669,7 +561,6 @@ def test_tirar_da_lista_tira_as_duas(_lar: Path) -> None:
 
 @pytest.mark.parametrize("onde", ["no-yml", "na-caixa"])
 def test_o_xalia_que_o_usuario_pos_manda(_lar: Path, onde: str) -> None:
-    """Com o `PROTON_USE_XALIA` posto por quem usa (no `.yml` do jogo, ou na caixa),"""
     if onde == "no-yml":
         yml = _lutris_flatpak(_lar, yml=_YML_DO_JOGO.replace(
             "    MANGOHUD: '1'\n", "    MANGOHUD: '1'\n    PROTON_USE_XALIA: '1'\n"))

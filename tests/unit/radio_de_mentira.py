@@ -1,70 +1,3 @@
-"""Um rádio de mentira com FÍSICA, para as réguas da central — MOVER-UM-POR-VEZ-01.
-
-**Este módulo não é um arquivo de teste** — é o ensaio que
-``test_mover_um_por_vez.py`` e ``test_a_central_confere_o_que_aplicou.py``
-usam, como o ``bluez_de_mentira.py`` é a do dono.
-
-O QUE ELE TEM QUE O ``bluez_de_mentira`` NÃO TEM
-================================================
-Vários adaptadores e um CONTROLE que obedece à física medida em 23/09:
-
-* o controle guarda UM host. Segurar PS + Create o solta do host de agora e o
-  põe em modo de pareamento; só um adaptador que está BUSCANDO o acha;
-* o ``Pair`` só dá com o aparelho em modo de pareamento, e com o agente certo —
-  o do remetente, senão o padrão (``agent_get(sender)`` do 5.86); objeto que
-  não existe é ``UnknownObject``, bond que já existe é ``AlreadyExists``;
-* o ``Connect`` só dá no adaptador que o controle guarda como host;
-* o ``RemoveDevice`` de objeto que não existe é ``DoesNotExist``;
-* o ``StartDiscovery`` exige o adaptador ligado (``NotReady``), e o
-  ``StopDiscovery`` recolhe o que a busca achou e ninguém pareou.
-
-Tudo que muda sai como SINAL (``entrou``/``saiu``/``mudou``), que é a única
-coisa que o ``DonoVivo`` de verdade lê. A régua usa o ``DonoVivo`` real por
-cima disto — a borda, a trava, o diário e o agente próprio são os do produto.
-
-O ``HID_PHYS`` é :meth:`RadioDeMentira.onde_esta`: o adaptador em que o
-controle está CONECTADO agora; o movimento é :meth:`RadioDeMentira.hz`.
-
-A FÍSICA QUE A LISTA DO USUÁRIO DE 25/09 MEDIU (A-CONEXOES-O-QUE-A-LISTA-DO-USUARIO-ACHOU-01),
-e até a lista este dublê era MAIS FROUXO que o controle de verdade:
-
-* **ligado, o PS + Create não faz nada** (passo c1: o controle nunca entra em
-  modo de parear). O controle só entra em modo de pareamento DESLIGADO — e
-  este dublê o deixava pareando conectado, o que escondia o mover que nunca
-  desligava o controle;
-* **o host que solta o enlace tira o controle do ar** (``Disconnect``), e quem usa
-  desliga na mão segurando o PS (:meth:`RadioDeMentira.desligar`). Se ele
-  APAGA ou fica procurando o host ninguém mediu (``energia.desligar@dualsense``
-  no mapa): para o dublê, os dois são «fora do ar»;
-* **o controle volta sozinho ao pareamento antigo quando ele existe** (passo
-  c2: muda de adaptador, fica um tempo e volta para o anterior): ele
-  lembra os hosts de antes (``Fisico.antigos``), e
-  :meth:`RadioDeMentira.voltar_sozinho` o leva de volta ao primeiro que ainda
-  tem a chave dele. Sem a chave lá, não há para onde voltar.
-
-O ``Alias`` nasce igual ao ``Name`` de fábrica, como no BlueZ; o nome que quem usa
-dá é o ``Alias`` diferente dele.
-
-E A FÍSICA DO KERNEL E DO DAEMON, que o conferente da mesma sprint mediu (este
-dublê respondia só pelo DualSense, e era mais frouxo que o real):
-
-* **todo aparelho HID pelo rádio tem hidraw**, e o ``HID_PHYS`` dele é o
-  adaptador — o teclado e o mouse também, e o de baixo consumo (sem ``Class``)
-  também. :meth:`RadioDeMentira.onde_esta` responde por todos eles;
-* **o daemon só mede o movimento do DualSense** (Sony ``054C``, ``0CE6`` e
-  ``0DF2``): de um teclado, de um DualShock 4 ou de um 8BitDo, o
-  :meth:`RadioDeMentira.hz` responde ``None`` — «não sei», como o
-  ``SensorHub``.
-
-Os dois botões de defeito que a régua aperta:
-
-* ``pair_falha`` — o ``Pair`` responde erro;
-* ``pair_mente`` — o ``Pair`` responde que deu, e o controle NÃO muda de host:
-  é o «aplicar que falha» da sprint, que só o CONFERIR pega.
-
-Faixa sintética da casa: ``aa:bb:cc``, octetos 4 e 5 zerados.
-"""
-
 from __future__ import annotations
 
 import copy
@@ -106,8 +39,6 @@ def uniq(aparelho: str) -> str:
 
 @dataclass
 class Fisico:
-    """O aparelho na mão do usuário: o host que ELE guarda, e onde está conectado."""
-
     endereco: str
     classe: int | None
     host: str = ""
@@ -138,8 +69,6 @@ class Fisico:
 
 
 class RadioDeMentira:
-    """A costura ``bluez_dbus.Barramento``, com a física de cima."""
-
     NOME = ":1.42"
     DONO_DO_BLUEZ = ":1.7"
 
@@ -191,7 +120,6 @@ class RadioDeMentira:
         icone: str = "",
         hid: bool | None = None,
     ) -> None:
-        """Um bond que já existe. ``host`` diz se o CONTROLE guarda este adaptador."""
         fisico = self.fisicos.setdefault(
             aparelho, Fisico(aparelho, classe, modalias=modalias, icone=icone, hid=hid))
         if host:
@@ -216,12 +144,6 @@ class RadioDeMentira:
 
 
     def segurar_ps_create(self, aparelho: str) -> None:
-        """Quem usa segura PS + Create: DESLIGADO, o controle anuncia que pareia.
-
-        LIGADO, NADA ACONTECE — a lista do usuário de 25/09, passo c1: o DualSense
-        conectado não entra em modo de parear. O gesto fica anotado em
-        ``gestos_perdidos`` para a régua ver que o usuário apertou e nada veio.
-        """
         with self.tranca:
             fisico = self.fisicos[aparelho]
             if fisico.conectado_em:
@@ -234,7 +156,6 @@ class RadioDeMentira:
                     self._achar(endereco, fisico)
 
     def desligar(self, aparelho: str) -> None:
-        """Quem usa segura o PS até a luz apagar: o controle desliga, e o host fica."""
         with self.tranca:
             fisico = self.fisicos[aparelho]
             antes, fisico.conectado_em, fisico.pareando = fisico.conectado_em, "", False
@@ -242,7 +163,6 @@ class RadioDeMentira:
                 self._mudar(no_de(antes, aparelho), bd.APARELHO, "Connected", False)
 
     def voltar_sozinho(self, aparelho: str) -> str:
-        """O controle volta sozinho ao pareamento ANTIGO quando ele existe."""
         with self.tranca:
             fisico = self.fisicos[aparelho]
             for antigo in fisico.antigos:
@@ -262,7 +182,6 @@ class RadioDeMentira:
         return ""
 
     def apertar_ps(self, aparelho: str) -> None:
-        """Quem usa aperta PS: o controle volta para o host que ELE guarda."""
         with self.tranca:
             fisico = self.fisicos[aparelho]
             fisico.pareando = False
@@ -272,7 +191,6 @@ class RadioDeMentira:
                 self._mudar(caminho, bd.APARELHO, "Connected", True)
 
     def chamar_o_host(self, aparelho: str, *, rssi: int | None = None) -> None:
-        """Quem usa liga só com o PS um controle cujo host ESQUECEU a chave dele."""
         with self.tranca:
             fisico = self.fisicos[aparelho]
             if not fisico.host or fisico.conectado_em:
@@ -287,7 +205,6 @@ class RadioDeMentira:
                 self._mudar(caminho, bd.APARELHO, "RSSI", rssi)
 
     def onde_esta(self, u: str) -> str:
-        """O ``HID_PHYS``: o adaptador em que o aparelho HID está conectado agora."""
         with self.tranca:
             for fisico in self.fisicos.values():
                 if uniq(fisico.endereco) == u and fisico.tem_hidraw:
@@ -295,7 +212,6 @@ class RadioDeMentira:
         return ""
 
     def hz(self, u: str) -> float | None:
-        """O movimento que o daemon mede — só do DualSense; do resto, ``None``."""
         with self.tranca:
             for fisico in self.fisicos.values():
                 if uniq(fisico.endereco) == u:
@@ -305,7 +221,6 @@ class RadioDeMentira:
         return None
 
     def esquecer_na_ponte(self, adaptador: str, aparelho: str) -> tuple[bool, str]:
-        """O verbo ``esquecer`` da ponte: tira o objeto (como root) e enterra."""
         if self.ponte_recusa:
             return False, "a ponte privilegiada não está instalada"
         with self.tranca:
@@ -318,7 +233,6 @@ class RadioDeMentira:
 
 
     def remover_por_fora(self, adaptador: str, aparelho: str) -> None:
-        """Outro programa tira a chave de ``aparelho`` em ``adaptador``."""
         with self.tranca:
             fisico = self.fisicos.get(aparelho)
             if fisico is not None and fisico.conectado_em == adaptador:
@@ -326,13 +240,11 @@ class RadioDeMentira:
             self._remover(no_de(adaptador, aparelho))
 
     def chave_que_volta(self, adaptador: str, aparelho: str) -> None:
-        """A chave velha volta (o autorestore, ou um pareamento antigo que"""
         with self.tranca:
             self.fisicos.setdefault(aparelho, Fisico(aparelho, CLASSE_DE_CONTROLE))
             self._entrar_pareado(adaptador, aparelho, conectado=False)
 
     def parear_por_fora(self, adaptador: str, aparelho: str) -> None:
-        """Outro programa pareia ``aparelho`` em ``adaptador`` (quem usa segurou PS +"""
         with self.tranca:
             fisico = self.fisicos.setdefault(aparelho, Fisico(aparelho, CLASSE_DE_CONTROLE))
             antes = fisico.conectado_em
@@ -347,11 +259,9 @@ class RadioDeMentira:
             self._entrar_pareado(adaptador, aparelho, conectado=True)
 
     def para_o_cabo(self, aparelho: str) -> None:
-        """Quem usa liga o controle no cabo: sai do rádio (o ``Connected`` cai e o"""
         self.desligar(aparelho)
 
     def desplugar(self, adaptador: str) -> None:
-        """O adaptador sai da máquina: os aparelhos dele saem, e depois o ``Adapter1``."""
         with self.tranca:
             caminho = HCIS[adaptador]
             for no in [n for n in self.mesa if n.startswith(caminho + "/")]:
@@ -362,7 +272,6 @@ class RadioDeMentira:
             self._remover(caminho)
 
     def reiniciar_o_bluetoothd(self) -> None:
-        """O ``bluetoothd`` sai e volta: o ``org.bluez`` ganha outro dono."""
         self.DONO_DO_BLUEZ = f":1.{int(self.DONO_DO_BLUEZ.rsplit('.', 1)[1]) + 1}"
         self._emitir(bd.Sinal("dono", dono_novo=""))
         self._emitir(bd.Sinal("dono", dono_novo=self.DONO_DO_BLUEZ))
@@ -585,7 +494,6 @@ class RadioDeMentira:
         return bd.Escrita(False, "org.freedesktop.DBus.Error.UnknownMethod")
 
     def _perguntar_ao_agente(self, caminho: str) -> bd.Escrita | None:
-        """``agent_get(sender)``: o agente do remetente, senão o padrão (o piso)."""
         agente = self.agentes.get(self.NOME)
         if agente is None:
             self.o_padrao_atendeu.append(caminho)
@@ -602,7 +510,6 @@ class RadioDeMentira:
 
 
 def o_clique_no_parear(central: Any, aparelho: str) -> Callable[[], None]:
-    """O clique do usuário no «Parear» da linha de ``aparelho``, como a tela o manda."""
     def clicar() -> None:
         busca = next((m.destino for m in central.movimentos()
                       if m.aparelho == "" and m.em_curso), "")
@@ -613,14 +520,11 @@ def o_clique_no_parear(central: Any, aparelho: str) -> Callable[[], None]:
 
 def o_usuario_pareia(relogio: Relogio, mundo: RadioDeMentira, central: Any, aparelho: str,
                depois_de: float = 2.0) -> None:
-    """Quem usa segura PS + Create aos ``depois_de`` segundos e, um segundo depois —"""
     relogio.agendar(depois_de, lambda: mundo.segurar_ps_create(aparelho))
     relogio.agendar(depois_de + 1.0, o_clique_no_parear(central, aparelho))
 
 
 class Relogio:
-    """O relógio da central: ``dormir`` anda o tempo e roda o que foi agendado."""
-
     def __init__(self) -> None:
         self.agora = 1000.0
         self._agenda: list[tuple[float, Callable[[], None]]] = []

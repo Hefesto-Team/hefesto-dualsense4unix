@@ -1,17 +1,3 @@
-"""O nó hidraw que outro controle herdou não recebe a escrita nem a leitura do primeiro
-(O-NO-HIDRAW-REUSADO-NAO-RECEBE-A-ESCRITA-DE-OUTRO-CONTROLE-01).
-
-Decisão a validar: D-2211-O-DESLIGAR-SO-ESCREVE-NO-NO-CONFERIDO. O desligar e a leitura da feature
-abrem o nó por caminho, num fd efêmero; antes de escrever ou ler, o endereço do fd aberto
-(`HIDIOCGRAWUNIQ`, ou o uevent do hidraw quando o kernel não conhece o ioctl) tem de ser o do
-controle pedido. Se não for, nada sai e o diário diz o motivo. O retorno do desligar segue
-«escrito inteiro no nó do próprio controle e o handle não trocou»; o único chamador o ignora.
-
-O dublê fica no fundo: o `fcntl.ioctl` responde por «quem ocupa o nó» no instante da abertura
-(endereço, SET e GET de feature), e o opener abre o `/dev/null`. Quatro controles, dois no cabo e
-dois no rádio, em faixa forjada; nenhum nó é de verdade.
-"""
-
 from __future__ import annotations
 
 import errno
@@ -42,12 +28,10 @@ _NOS = {
     RADIO_1: "/dev/hidraw5",
     RADIO_2: "/dev/hidraw6",
 }
-_NO_CABO = (CABO_1, CABO_2)
 _NO_RADIO = (RADIO_1, RADIO_2)
 
 
 def _pagina_de(ocupante: str, report_id: int, tamanho: int) -> bytes:
-    """A feature que `ocupante` serve; no rádio, fechada com o CRC-32 da leitura."""
     if ocupante in _NO_RADIO:
         corpo = bytes([report_id]) + (ocupante.encode() * tamanho)[: tamanho - 5]
         crc = bt_crc32(corpo, seed=BT_FEATURE_CRC_SEED)
@@ -56,8 +40,6 @@ def _pagina_de(ocupante: str, report_id: int, tamanho: int) -> bytes:
 
 
 class _Mundo:
-    """Quem ocupa cada nó AGORA; o fd guarda o ocupante do instante em que foi aberto."""
-
     def __init__(self) -> None:
         self.ocupante: dict[str, str] = dict(((no, uniq) for uniq, no in _NOS.items()))
         self._do_fd: dict[int, str] = {}
@@ -136,8 +118,6 @@ def _calibracao(inst: Any, key: str) -> bytes | None:
 def test_sem_troca_de_numero_cada_controle_recebe_so_o_dele(
     mundo: _Mundo, ordem: tuple[str, ...]
 ) -> None:
-    """Os quatro, em qualquer ordem de ligar: o controle certo continua recebendo a escrita e a
-    leitura, e nenhum outro as vê."""
     inst = _mesa(mundo, ordem)
 
     for key in _NO_RADIO:
@@ -154,13 +134,6 @@ def test_sem_troca_de_numero_cada_controle_recebe_so_o_dele(
 def test_o_desligar_nao_escreve_no_no_herdado_por_outro_controle(
     mundo: _Mundo, que_sai: str
 ) -> None:
-    """D-2211-O-DESLIGAR-SO-ESCREVE-NO-NO-CONFERIDO.
-
-    **A MORDIDA.** O controle saiu, o intruso herdou o número e o backend ainda não soube:
-    o desligar do que saiu não escreve no intruso.
-
-    MORDIDA: a conferência do endereço arrancada reprova aqui pela frase do assert.
-    """
     inst = _mesa(mundo)
     mundo.trocar(que_sai)
 
@@ -178,8 +151,6 @@ def test_o_desligar_nao_escreve_no_no_herdado_por_outro_controle(
 def test_a_troca_entre_a_copia_do_caminho_e_a_abertura_tambem_nao_alcanca(
     mundo: _Mundo, que_sai: str
 ) -> None:
-    """A janela de verdade: o caminho foi copiado sob a trava, o número troca de dono antes do
-    `open`. Vale para o desligar (rádio) e para a leitura da feature (cabo e rádio)."""
     inst = _mesa(mundo)
     caminho = _NOS[que_sai]
 
@@ -231,8 +202,6 @@ def _uevent_do_no(raiz: Path, no: str, uniq: str | None) -> None:
 def test_kernel_sem_o_ioctl_do_endereco_confere_pelo_uevent_do_no(
     mundo: _Mundo, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Sem `HIDIOCGRAWUNIQ` (kernel antigo), o uevent do hidraw aberto diz de quem é o nó, e o
-    controle certo continua recebendo."""
     mundo.kernel_sem_uniq = True
     monkeypatch.setattr(backend_mod, "RAIZ_CLASS_HIDRAW", str(tmp_path))
     _uevent_do_no(tmp_path, "hidraw5", RADIO_1)
@@ -247,8 +216,6 @@ def test_kernel_sem_o_ioctl_do_endereco_confere_pelo_uevent_do_no(
 def test_sem_endereco_legivel_nenhum_dos_dois_alcanca_o_no(
     mundo: _Mundo, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Sem o ioctl e sem uevent, não se sabe de quem é o nó: a escrita não sai e a leitura
-    devolve `None` (a calibração canônica do chamador cobre)."""
     mundo.kernel_sem_uniq = True
     monkeypatch.setattr(backend_mod, "RAIZ_CLASS_HIDRAW", str(tmp_path))
     inst = _mesa(mundo)

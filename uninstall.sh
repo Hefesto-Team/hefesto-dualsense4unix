@@ -541,7 +541,6 @@ if [[ -r "${ROOT_DIR}/scripts/install_fonts.sh" ]]; then
     bash "${ROOT_DIR}/scripts/install_fonts.sh" --remove || true
 fi
 
-
 remover_o_applet
 
 if [[ -f "${WIREPLUMBER_DROPIN}" ]]; then

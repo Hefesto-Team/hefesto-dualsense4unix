@@ -1,30 +1,3 @@
-"""O modo pedido contra o pad no ar, e a hora em que cada pad nasceu.
-
-O-DOCTOR-PERGUNTA-O-MODO-E-A-HORA-DO-PAD-01 (27/09/2026). Duas perguntas que o
-`doctor` faz depois do install, e que o fecho de 27/09 não fazia:
-
-* **O modo.** Às 16h16 o fecho foi «pads no `uhid` e nenhum `vpad_degradado`»,
-  com o Freestyle no modo Xbox: os pads deviam estar no `uinput`. O
-  `degraded` e o `dedup_ok` diziam íntegro, porque respondem outra pergunta
-  («o canal caiu sem quem usa pedir?»). :func:`modo_contra_o_ar` compara, por
-  jogador, o canal que o modo pedido dá com o backend do pad no ar.
-* **A hora.** Na noite de 27/09 os pads `uinput` levaram de 28,7 a 30,3 s entre
-  o kernel criar o nó e o daemon registrar (`uinput_device_created`), com o
-  `cosmic-osk` de pé, e o compositor caiu duas vezes na esteira. A cura entrou
-  às 13h07; :func:`hora_do_pad` é o instrumento que acusa se a trava voltar.
-
-O CANAL QUE O MODO PEDE TEM UM DONO, e ele é perguntado, não reescrito:
-`virtual_pad.quer_uhid(caminho, máscara)`. A máscara entra só como a segunda
-metade dessa pergunta, porque com uma máscara que o `uhid` não veste os dois
-modos dão o mesmo aparelho no `uinput` (é a mesma regra de
-`external_mask.vpad_ficou_para_tras`). Sem a regra, o modo DualSense com o cartão
-em Xbox 360 sairia FALHA, e o jogo de 27/09 (a sessão em DualSense, o pad
-renascido no Xbox com a máscara DualSense) sairia OK.
-
-Funções puras: recebem o que o daemon publica e o texto do diário, não abrem
-nó, não falam com o daemon e não leem disco. Quem lê é o `doctor.sh`.
-"""
-
 from __future__ import annotations
 
 import json
@@ -60,8 +33,6 @@ _NOME_DA_MASCARA = {"dualsense": "DualSense", "xbox": "Xbox", "nintendo": "Ninte
 
 @dataclass(frozen=True)
 class ModoDoJogador:
-    """Uma linha por jogador: o modo pedido, o canal que ele dá e o do ar."""
-
     jogador: int
     pedido: str | None
     no_ar: str
@@ -70,7 +41,6 @@ class ModoDoJogador:
     veredito: str
 
     def frase(self) -> str:
-        """Só o jogador, o modo e o backend: nenhum nó, nenhum endereço."""
         modo = _NOME_DO_MODO.get(self.pedido or "", "modo não publicado")
         pad = "sem pad" if self.no_ar == _NENHUM else f"pad {self.no_ar}"
         if self.pedido is None:
@@ -114,7 +84,6 @@ def _caminho(valor: object) -> str | None:
 
 
 def _pads_no_ar(estado: Mapping[str, Any]) -> dict[int, str]:
-    """``{jogador: backend}`` dos pads no ar."""
     pads: dict[int, str] = {}
     for bloco in _lista(_dict(estado.get("rumble_ff")).get("per_vpad")):
         numero = _jogador(bloco.get("player"))
@@ -132,7 +101,6 @@ def _pads_no_ar(estado: Mapping[str, Any]) -> dict[int, str]:
 
 
 def _controle_do_jogador(estado: Mapping[str, Any], numero: int) -> Mapping[str, Any]:
-    """O controle físico do jogador ``numero`` (o primário, se houver empate)."""
     candidatos = [
         c
         for c in _lista(estado.get("controllers"))
@@ -168,13 +136,6 @@ def _veredito(no_ar: str, esperado: str, motivo: str | None) -> str:
 
 
 def modo_contra_o_ar(estado: Mapping[str, Any]) -> list[ModoDoJogador]:
-    """Por jogador, o modo pedido contra o backend do pad no ar.
-
-    ``estado`` é o `daemon.state_full`. Divergência sem motivo de queda é
-    FALHA; com motivo, AVISO com o motivo; a Conexão Nativa (ou a emulação
-    desligada) sem pad é OK. A máscara não é comparada com nada: só entra
-    como a metade da pergunta ao dono do canal (`quer_uhid`).
-    """
     emulacao = _dict(estado.get("gamepad_emulation"))
     pads = _pads_no_ar(estado)
 
@@ -243,7 +204,6 @@ _KERNEL = re.compile(r"input: (?P<nome>.+?) as /devices/virtual/input/input\d+\s
 
 
 def _instante(achado: re.Match[str]) -> datetime:
-    """O carimbo ISO do achado, com ou sem fuso (o `datetime` de 3.10 não lê todos)."""
     fracao = (achado.group("f") or "0")[:6].ljust(6, "0")
     fuso = None
     tz = achado.group("tz")
@@ -266,7 +226,6 @@ def _instante(achado: re.Match[str]) -> datetime:
 
 
 def _segundos(depois: datetime, antes: datetime) -> float:
-    """``depois - antes``. Um dos dois sem fuso: compara o relógio de parede."""
     if (depois.tzinfo is None) != (antes.tzinfo is None):
         depois, antes = depois.replace(tzinfo=None), antes.replace(tzinfo=None)
     return (depois - antes).total_seconds()
@@ -282,7 +241,6 @@ class _Registro:
 
 
 def _registro_do_daemon(linha: str) -> _Registro | None:
-    """O evento, a hora e o pad de uma linha do diário do daemon."""
     inicio = linha.find('{"')
     if inicio >= 0:
         try:
@@ -316,13 +274,11 @@ def _registro_do_daemon(linha: str) -> _Registro | None:
 
 
 def _chegada(prefixo: str) -> datetime | None:
-    """O carimbo do journald na frente da linha, se houver."""
     achado = _ISO.search(prefixo)
     return _instante(achado) if achado is not None else None
 
 
 def _criacao_no_kernel(linha: str) -> tuple[datetime, str] | None:
-    """``(hora, nome)`` de um ``input: <nome> as /devices/virtual/input/inputN``."""
     achado = _KERNEL.search(linha)
     carimbo = _ISO.search(linha)
     if achado is None or carimbo is None or carimbo.start() > achado.start():
@@ -332,15 +288,12 @@ def _criacao_no_kernel(linha: str) -> tuple[datetime, str] | None:
 
 @dataclass(frozen=True)
 class HoraDoPad:
-    """Um pad `uinput` registrado desde que o daemon subiu, e quanto ele levou."""
-
     mascara: str | None
     hora: str
     atraso_s: float | None
     veredito: str
 
     def frase(self) -> str:
-        """Só a máscara, a hora e o número: nenhum nó, nenhum endereço."""
         pad = f"o pad {_NOME_DA_MASCARA.get(self.mascara or '', 'virtual')} das {self.hora}"
         if self.atraso_s is None:
             return f"{pad} não foi medido: o diário do kernel não tem a criação dele"
@@ -356,7 +309,6 @@ class HoraDoPad:
 def hora_do_pad(
     linhas_do_kernel: Iterable[str], linhas_do_daemon: Iterable[str]
 ) -> list[HoraDoPad]:
-    """O atraso de cada pad `uinput` registrado desde o último `daemon_starting`."""
     registros = [r for r in map(_registro_do_daemon, linhas_do_daemon) if r is not None]
     partidas = [i for i, r in enumerate(registros) if r.evento == "daemon_starting"]
     desde = registros[partidas[-1]].quando if partidas else None

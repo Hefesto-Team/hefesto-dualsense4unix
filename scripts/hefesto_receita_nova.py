@@ -1,20 +1,4 @@
 #!/usr/bin/env python3
-"""A receita do backport da casa sobre a versão nova publicada, para o atualizador.
-
-Lê a cópia das receitas (``scripts/construir_*_backport.sh`` e ``assets/*-backport``), acha a
-versão mais nova publicada, baixa o fonte conferido na origem e tria a série da casa sobre ele
-antes de construir pela receita. O BlueZ só passa com a assinatura da release (o ``.tar.sign`` do
-kernel.org) conferida pelo ``gpgv`` contra o chaveiro da casa e as digitais fixadas no BASELINE.
-O PipeWire e o WirePlumber não assinam a tag: a versão nova só passa com a soma que a casa revisou
-e fixou em ``SOMAS-REVISADAS``; sem a soma, a casa precisa revisar a versão nova. Cada patch que aplica sem fuzz fica; o que só aplica ao contrário o
-upstream já traz e sai da série; o que não aplica de nenhum jeito, ou um patch da casa que o
-upstream levou, para tudo: a casa precisa revisar os patches.
-
-Uso: ``hefesto_receita_nova.py construir --peca bluez|pipewire|portal --receitas DIR --obra DIR``.
-Saídas: 0 entregue em ``<obra>/entrega``; 3 faltam dependências de build; 9 nada a construir
-(a versão de cima já traz a cura); 10 a casa precisa revisar os patches ou a versão nova; 4 a
-fonte não confere.
-"""
 from __future__ import annotations
 
 import argparse
@@ -57,15 +41,13 @@ ASSINATURA = "Hefesto DualSense4Unix Project <hefesto-dualsense4unix@users.norep
 
 
 class Revisar(Exception):
-    """A série da casa não cabe na versão nova sem alguém olhar."""
-
     def __init__(self, porque: str, o_que: str = "os patches") -> None:
         super().__init__(porque)
         self.o_que = o_que
 
 
 class FonteNaoConfere(Exception):
-    """O que se baixou não é o que se publicou."""
+    ...
 
 
 def ordem(versao: str) -> tuple[int, ...]:
@@ -107,7 +89,6 @@ def somas_revisadas(texto: str) -> dict[tuple[str, str], str]:
 
 
 def desarmar(texto: str) -> bytes:
-    """O chaveiro em ASCII armor vira o binário que o ``gpgv`` lê."""
     blocos: list[bytes] = []
     linhas: list[str] | None = None
     corpo = False
@@ -129,7 +110,6 @@ def desarmar(texto: str) -> bytes:
 
 def conferir_assinatura(assinatura: Path, dado: Path, chaveiro: Path, digitais: set[str],
                         pasta: Path) -> str:
-    """A digital primária de quem assinou ``dado``, conferida só contra o chaveiro e as fixadas."""
     gpgv = shutil.which("gpgv")
     if gpgv is None:
         raise FonteNaoConfere("sem o gpgv, a assinatura do upstream não se confere")
@@ -202,7 +182,6 @@ def _patch(arvore: Path, arquivo: Path, *extra: str) -> bool:
 
 
 def triar(arvore: Path, serie: list[tuple[str, Path, bool]]) -> Triagem:
-    """Aplica a série em ordem sobre ``arvore``: a que aplica fica (e se aplica de verdade)."""
     triagem = Triagem()
     for nome, arquivo, da_casa in serie:
         if _patch(arvore, arquivo, "--dry-run"):
@@ -264,7 +243,6 @@ def _antepor(arquivo: Path, entrada: str) -> None:
 
 
 def receita_do_bluez(receita: Path, fontes: Path) -> str:
-    """Leva a receita do BlueZ à última publicada. Devolve a versão que vai construir."""
     assets = receita / "assets" / ASSETS["bluez"]
     texto = (assets / "BASELINE").read_text(encoding="utf-8")
     base = ler_baseline(texto)

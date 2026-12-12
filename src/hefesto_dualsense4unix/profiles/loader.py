@@ -1,18 +1,3 @@
-"""Read/write de perfis em JSON com `filelock` para evitar races.
-
-Padrão:
-    profiles = load_all_profiles()               # lista Profile
-    save_profile(profile)                        # grava <slug(name)>.json
-    delete_profile("shooter")                    # remove arquivo
-    profile = load_profile("shooter")            # lê um específico
-
-Paths via `hefesto_dualsense4unix.utils.xdg_paths.profiles_dir()`. Escritas fazem write
-atômico (tmpfile + rename) para evitar arquivos truncados em crash.
-
-PROFILE-SLUG-SEPARATION-01: filename é derivado de `slugify(profile.name)`.
-`load_profile` aceita tanto slug direto (literal ASCII) quanto display name
-acentuado; o arquivo é o que `arquivo_do_perfil` acha, em quatro pernas.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -72,8 +57,6 @@ logger = get_logger(__name__)
 LOCK_SUFFIX = ".lock"
 
 class PerfilDeVersaoMaisNovaError(ValueError):
-    """O arquivo do perfil é de uma versão do formato que esta versão do Hefesto não lê."""
-
     def __init__(self, nome: str, versao: int) -> None:
         self.nome = nome
         self.versao = versao
@@ -94,7 +77,6 @@ _FORBIDDEN_IDENTIFIER_TOKENS = ("/", "\\", "\x00")
 
 
 def _reject_traversal(identifier: str) -> None:
-    """Rejeita identifier que tente path traversal no diretório de perfis."""
     if not isinstance(identifier, str) or not identifier:
         raise ValueError("identifier de perfil vazio ou inválido")
     for token in _FORBIDDEN_IDENTIFIER_TOKENS:
@@ -111,7 +93,6 @@ def _lock_path(path: Path) -> Path:
 
 
 def _trava_do_perfil(path: Path) -> FileLock:
-    """O ``FileLock`` do arquivo do perfil entre processos; no mesmo fio, a trava reentra."""
     return FileLock(str(_lock_path(path)), is_singleton=True)
 
 
@@ -121,7 +102,6 @@ NOME_DO_PADRAO = "Freestyle"
 ARQUIVO_DO_PADRAO = "freestyle.json"
 ARQUIVOS_DE_FABRICA: tuple[str, ...] = (ARQUIVO_DO_PADRAO,)
 SLUG_DO_PADRAO = "freestyle"
-NOME_DO_PERSONALIZADO = "Personalizado"
 ARQUIVO_DO_PERSONALIZADO = "personalizado.json"
 SLUG_DO_PERSONALIZADO = "personalizado"
 NOME_ANTIGO_DO_PADRAO = "meu_perfil"
@@ -133,13 +113,6 @@ _RENAME_PADRAO_MARKER = ".perfil_padrao_renomeado"
 SEED_SKIP_ENV_VAR = "HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED"
 
 def _fontes_de_fabrica(subpasta: str) -> tuple[Path, ...]:
-    """Onde mora `assets/<subpasta>` nesta instalação: as bases de `repo_files`.
-
-    A pergunta «o que esta instalação tem ao lado do código?» tem UM dono
-    (`bases_de_instalacao`): o checkout, o `share/` do venv ou do pipx, o
-    `/app/share` do Flatpak, o `share/` do usuário e o `/usr/share` dos pacotes.
-    Uma lista própria aqui deixava de fora o que o dono já sabia.
-    """
     return tuple(base / "assets" / subpasta for base in bases_de_instalacao())
 
 
@@ -161,14 +134,6 @@ ARQUIVOS_DOS_ESTILOS_DE_JOGO: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class MoldeDePerfil:
-    """Um molde de fábrica da tela «Mapa do controle»: o ponto de partida de um perfil de botões.
-
-    O molde NÃO é arquivo: não semeia nada em `~/.config`, não aparece na aba Perfis e não casa
-    com janela. Escolhê-lo na tela e guardar cria um perfil de verdade (`perfil_do_molde`), seu,
-    com o nome que o usuário der. Os nomes são os MESMOS da lista «Perfil jogo - navegação» da
-    aba Navegação (a régua `test_a_aba_mapa_do_controle_do_todo` confere os dois lados).
-    """
-
     chave: str
     nome: str
     button_actions: Mapping[str, str]
@@ -199,7 +164,6 @@ MOLDES_TRAZIDOS: dict[str, MoldeDePerfil] = {}
 
 
 def trazer_moldes(moldes: Iterable[MoldeDePerfil]) -> None:
-    """Os moldes das extensões instaladas, no lugar dos de antes; o de fábrica não se troca."""
     for velho in MOLDES_TRAZIDOS:
         MOLDE_POR_CHAVE.pop(velho, None)
     MOLDES_TRAZIDOS.clear()
@@ -210,14 +174,12 @@ def trazer_moldes(moldes: Iterable[MoldeDePerfil]) -> None:
 
 def moldes_a_vista(pedidos: frozenset[str] | set[str] = frozenset(),
                    guardado: str | None = None) -> tuple[MoldeDePerfil, ...]:
-    """Os moldes que a tela oferece: o do estilo pedido só com o pedido, ou quando é o guardado."""
     return tuple(m for m in (*MOLDES_DE_PERFIL, *MOLDES_TRAZIDOS.values())
                  if m.so_com_o_estilo is None or m.so_com_o_estilo in pedidos
                  or m.chave == guardado)
 
 
 def perfil_do_molde(chave: str, nome: str, *, prioridade: int = 0) -> Profile:
-    """O perfil novo que o molde ``chave`` faz nascer, só-manual até o usuário dar um jogo a ele."""
     from hefesto_dualsense4unix.profiles.schema import MatchManual, ProfileMouseConfig
 
     molde = MOLDE_POR_CHAVE[chave]
@@ -242,7 +204,6 @@ _sem_fonte_avisada: bool = False
 def _seed_source_file(
     fname: str, source_dirs: Sequence[Path] | None = None
 ) -> Path | None:
-    """Resolve um asset de preset no primeiro diretório-fonte existente."""
     candidates = (
         (*_DEFAULT_SEED_SOURCE_DIRS, *_ESTILO_DE_JOGO_SOURCE_DIRS)
         if source_dirs is None
@@ -259,11 +220,6 @@ def seed_default_presets(
     dest_dir: Path | None = None,
     source_dirs: Sequence[Path] | None = None,
 ) -> list[str]:
-    """Copia os `ARQUIVOS_DE_FABRICA` ausentes para o diretório de perfis do usuário, por nome.
-
-    O Freestyle renasce de fábrica sempre que o arquivo falta, sem olhar a marca: o botão «Modo
-    Freestyle» pede o arquivo no disco. A marca segue valendo para os demais.
-    """
     global _sem_fonte_avisada
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     candidates = _DEFAULT_SEED_SOURCE_DIRS if source_dirs is None else tuple(source_dirs)
@@ -314,7 +270,6 @@ def seed_default_presets(
 
 
 def _repontar_a_sessao_para_o_padrao_novo() -> None:
-    """Faz `session.json` e `active_profile.txt` seguirem o perfil renomeado."""
     from hefesto_dualsense4unix.utils.session import (
         load_last_profile,
         read_active_marker,
@@ -331,7 +286,6 @@ def _repontar_a_sessao_para_o_padrao_novo() -> None:
 
 
 def migrate_default_profile_name(dest_dir: Path | None = None) -> str | None:
-    """One-shot: o perfil padrão deixa de se chamar `meu_perfil`."""
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     marker = directory / _RENAME_PADRAO_MARKER
     if marker.exists():
@@ -379,12 +333,10 @@ def migrate_default_profile_name(dest_dir: Path | None = None) -> str | None:
     return renomeado
 
 
-
 _PERSONALIZADO_VIROU_FREESTYLE_MARKER = ".personalizado_virou_freestyle"
 
 
 def _o_slot_do_usuario_tem_nome_antigo(directory: Path) -> bool:
-    """O padrão de produto ainda mora sob `meu_perfil.json` ou `personalizado.json`?"""
     return any((directory / nome).exists()
                for nome in (ARQUIVO_ANTIGO_DO_PADRAO, ARQUIVO_DO_PERSONALIZADO))
 
@@ -398,7 +350,6 @@ def _fabrica_antiga(
     com_teclas: bool,
     gatilho: dict[str, object] | None = None,
 ) -> dict[str, object]:
-    """Uma versão que a fábrica JÁ ENTREGOU para o lugar do padrão, com o nome de hoje."""
     lado = gatilho if gatilho is not None else {"mode": "Off", "params": []}
     dados: dict[str, object] = {
         "name": NOME_DO_PADRAO,
@@ -433,7 +384,6 @@ _FABRICAS_ANTERIORES_DO_FREESTYLE: tuple[dict[str, object], ...] = (
 
 
 def _e_o_de_fabrica_intocado(path: Path) -> bool:
-    """`freestyle.json` é UMA cópia de fábrica, sem nenhum ajuste do usuário?"""
     try:
         dados = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -450,7 +400,6 @@ def _e_o_de_fabrica_intocado(path: Path) -> bool:
 
 
 def _o_freestyle_vale_fora_do_jogo(dados: dict[str, object]) -> None:
-    """A regra que só aponta a janela do PRÓPRIO Hefesto vira `any` — no lugar."""
     match = dados.get("match")
     if not isinstance(match, dict) or match.get("type") != "criteria":
         return
@@ -467,7 +416,6 @@ def _o_freestyle_vale_fora_do_jogo(dados: dict[str, object]) -> None:
 
 
 def _e_o_personalizado(nome: object) -> bool:
-    """O nome guardado aponta o Personalizado? Por slug, sem levantar."""
     if not isinstance(nome, str) or not nome.strip():
         return False
     try:
@@ -477,7 +425,6 @@ def _e_o_personalizado(nome: object) -> bool:
 
 
 def _repontar_a_sessao_do_personalizado() -> None:
-    """`session.json` e `active_profile.txt` passam a apontar o «Freestyle»."""
     from hefesto_dualsense4unix.utils.session import (
         load_last_profile,
         read_active_marker,
@@ -494,7 +441,6 @@ def _repontar_a_sessao_do_personalizado() -> None:
 
 
 def _trocar_o_personalizado(directory: Path) -> tuple[str, Path | None]:
-    """O miolo da troca, com os dois locks já tomados. Devolve `(desfecho, cópia)`."""
     antigo = directory / ARQUIVO_DO_PERSONALIZADO
     novo = directory / ARQUIVO_DO_PADRAO
     bruto = _bytes_se_existe(antigo)
@@ -522,7 +468,6 @@ def _trocar_o_personalizado(directory: Path) -> tuple[str, Path | None]:
 
 
 def o_personalizado_vira_freestyle(dest_dir: Path | None = None) -> Path | None:
-    """One-shot: o `personalizado.json` vira o `freestyle.json`, com a cópia."""
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     marker = directory / _PERSONALIZADO_VIROU_FREESTYLE_MARKER
     if marker.exists():
@@ -570,8 +515,6 @@ _SOLTO_FOI_AO_JOGO_MARKER = ".point_and_click_solto_foi_ao_jogo"
 
 
 def o_point_and_click_solto_vai_ao_jogo() -> list[str]:
-    """O solto de um molde que só um jogo aponta vira o arranjo do jogo e sai, com a cópia; uma vez
-    por computador: a marca nasce ao fim da passada que não falhou, e com a marca nada se lê."""
     directory = profiles_dir(ensure=True)
     marker = directory / _SOLTO_FOI_AO_JOGO_MARKER
     if marker.exists():
@@ -615,7 +558,6 @@ def _levar_os_soltos_aos_jogos() -> list[str]:
 
 
 def o_perfil_de_fora_do_jogo() -> str | None:
-    """O nome do «Freestyle» quando ele está no disco; `None` quando não."""
     _maybe_seed_presets()
     with contextlib.suppress(Exception):
         if (profiles_dir() / ARQUIVO_DO_PADRAO).is_file():
@@ -627,13 +569,11 @@ _FREESTYLE_DE_FABRICA_NASCE_LIGADO_MARKER = ".freestyle_de_fabrica_nasce_ligado"
 
 
 def _impressao_dos_dados(dados: object) -> str:
-    """A impressão de um JSON já lido: o canônico, com as chaves em ordem."""
     canonico = json.dumps(dados, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(canonico.encode("utf-8")).hexdigest()
 
 
 def _impressao_do_asset(asset: Path) -> str | None:
-    """A impressão do asset lido como JSON — um empacotador que reformate não a muda."""
     try:
         dados = json.loads(asset.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -642,7 +582,6 @@ def _impressao_do_asset(asset: Path) -> str | None:
 
 
 def _a_marca_ja_levou(marker: Path, impressao: str | None) -> bool:
-    """A marca diz que ESTE asset já foi levado? Marca de antes (`done`) diz que não."""
     try:
         return marker.read_text(encoding="utf-8").strip() == impressao
     except OSError:
@@ -650,7 +589,6 @@ def _a_marca_ja_levou(marker: Path, impressao: str | None) -> bool:
 
 
 def _a_fabrica_que_a_marca_guarda(marker: Path) -> str | None:
-    """A impressão da fábrica entregue antes nesta máquina; `None` sem marca ou com `done`."""
     bruto = _bytes_se_existe(marker)
     guardada = bruto.decode("utf-8", "replace").strip() if bruto is not None else ""
     return guardada if re.fullmatch(r"[0-9a-f]{64}", guardada) else None
@@ -659,11 +597,6 @@ def _a_fabrica_que_a_marca_guarda(marker: Path) -> str | None:
 def _levar_a_fabrica_nova(
     alvo: Path, asset: Path, directory: Path, fabrica_anterior: str | None = None
 ) -> tuple[str, Path | None]:
-    """O miolo, com os dois locks tomados. Devolve `(desfecho, cópia)`.
-
-    É de fábrica o `freestyle.json` com a impressão da fábrica que a marca guardou (a entregue
-    antes aqui) ou igual a uma da tupla, que só serve às marcas de antes da impressão.
-    """
     bruto = _bytes_se_existe(alvo)
     if bruto is None:
         return "sem_freestyle", None
@@ -682,7 +615,6 @@ def _levar_a_fabrica_nova(
 
 
 def o_freestyle_de_fabrica_nasce_ligado(dest_dir: Path | None = None) -> Path | None:
-    """One-shot: a cópia de fábrica ANTIGA do Freestyle vira a de hoje."""
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     marker = directory / _FREESTYLE_DE_FABRICA_NASCE_LIGADO_MARKER
     asset = _seed_source_file(ARQUIVO_DO_PADRAO)
@@ -716,7 +648,6 @@ _COOP_LOCAL_MATCH_MIGRATION_MARKER = ".coop_local_match_migrated"
 
 
 def _relatar_migracao_aposentada(migracao: str, arquivo: str) -> None:
-    """Diz no journal que uma migração one-shot perdeu o asset que a alimenta."""
     logger.info(
         "migracao_aposentada_sem_asset",
         migracao=migracao,
@@ -727,25 +658,15 @@ def _relatar_migracao_aposentada(migracao: str, arquivo: str) -> None:
 
 
 def _slugs_ocupados(todos: Iterable[Any] | None) -> set[str]:
-    """Os slugs que a pasta ocupa: o de cada perfil lido e o de cada arquivo, lido ou não."""
     perfis = load_all_profiles() if todos is None else todos
     return {slugify(x.name) for x in perfis} | {p.stem for p in profiles_dir().glob("*.json")}
 
 
 def nome_ocupado(base: str, todos: Iterable[Any] | None = None) -> bool:
-    """O nome ``base`` já é de um perfil ou de um arquivo da pasta (o ilegível também)?"""
     return slugify(base) in _slugs_ocupados(todos)
 
 
 def nome_livre(base: str, todos: Iterable[Any] | None = None) -> str:
-    """`base`, ou `base 2`, `base 3`…: o primeiro nome que nenhum perfil nem arquivo ocupa.
-
-    O dono único da pergunta «este nome está livre?»: a aba Perfis (duplicar, novo), o
-    «Importar» do rodapé e a linha de comando (`profile create|apply|save`, por
-    :func:`nome_ocupado`) chamam esta. Ocupa o nome o slug de um perfil lido e o de um arquivo
-    da pasta, lido ou não, para o novo nunca cair sobre o que ficou ilegível. `todos` é a leitura
-    já feita pelo chamador; sem `todos`, lê o disco.
-    """
     usados = _slugs_ocupados(todos)
     if slugify(base) not in usados:
         return base
@@ -759,13 +680,6 @@ _GEMEO_DE_ARQUIVO = re.compile(r"-\d+$")
 
 
 def os_gemeos_ganham_nome_proprio(dest_dir: Path | None = None) -> list[str]:
-    """Um perfil gravado como `<slug>-N.json` com o `name` de outro ganha nome próprio.
-
-    O «Importar» antigo gravava o repetido assim, e o resto do produto acha o perfil pelo slug
-    do `name`: a lista tinha dois «Corrida» e o editor, o «Remover» e o `profile.switch` iam a
-    arquivos diferentes. O gêmeo passa a `<nome livre>.json` com o nome dentro e o resto do arquivo
-    como estava, o antigo sai, e a passada seguinte não acha mais nada. Devolve os nomes novos.
-    """
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     novos: list[str] = []
     for path in sorted(directory.glob("*.json")):
@@ -803,7 +717,6 @@ def os_gemeos_ganham_nome_proprio(dest_dir: Path | None = None) -> list[str]:
 
 
 def migrate_coop_local_match(dest_dir: Path | None = None) -> list[str]:
-    """One-shot: dá um `match` alcançável ao coop_local que veio VAZIO de fábrica."""
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     marker = directory / _COOP_LOCAL_MATCH_MIGRATION_MARKER
     if marker.exists():
@@ -838,7 +751,6 @@ def migrate_coop_local_match(dest_dir: Path | None = None) -> list[str]:
 
 
 def _coop_local_intocado(data: dict[str, object]) -> bool:
-    """True quando o coop_local ainda está no estado de fábrica inalcançável."""
     match = data.get("match")
     if not isinstance(match, dict) or match.get("type") != "criteria":
         return False
@@ -854,13 +766,12 @@ def _coop_local_intocado(data: dict[str, object]) -> bool:
 
 _MODO_JOGO_MIGRATION_MARKER = ".modo_jogo_nos_presets_migrated"
 
-_PRESETS_DE_JOGO = ("fps", "aventura", "acao", "corrida", "esportes")  # (noqa-acento)
+_PRESETS_DE_JOGO = ("fps", "aventura", "acao", "corrida", "esportes")
 
 _COOP_LOCAL_APOSENTADO = "coop_local"
 
 
 def migrate_modo_jogo_nos_presets(dest_dir: Path | None = None) -> list[str]:
-    """One-shot: leva `mode` e prioridade novos aos presets JÁ instalados (MODO-01)."""
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     marker = directory / _MODO_JOGO_MIGRATION_MARKER
     if marker.exists():
@@ -908,8 +819,6 @@ def migrate_modo_jogo_nos_presets(dest_dir: Path | None = None) -> list[str]:
 
 @dataclass(frozen=True)
 class ResultadoDosEstilos:
-    """O que a migração dos gêneros fez com CADA arquivo — e por quê."""
-
     movidos: tuple[str, ...] = ()
     do_usuario: tuple[str, ...] = ()
     sem_fabrica: tuple[str, ...] = ()
@@ -917,7 +826,6 @@ class ResultadoDosEstilos:
 
 
 def _e_o_estilo_de_fabrica(local: Path, fabrica: Path) -> bool:
-    """True quando o arquivo local ainda é o de fábrica — o usuário não o editou."""
     try:
         if local.read_bytes() == fabrica.read_bytes():
             return True
@@ -932,7 +840,6 @@ def _e_o_estilo_de_fabrica(local: Path, fabrica: Path) -> bool:
 def migrar_generos_para_estilos_de_jogo(
     dest_dir: Path | None = None,
 ) -> ResultadoDosEstilos:
-    """One-shot: os oito gêneros já semeados saem da LISTA, sem sair do disco."""
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     marker = directory / _ESTILOS_MIGRATION_MARKER
     if marker.exists():
@@ -1004,13 +911,6 @@ _JOGOS_ENXUTOS_MARKER = ".perfis_de_jogo_so_nome_e_id"
 
 
 def _classes_de_jogo_do_match(dados: dict[str, object]) -> list[str] | None:
-    """As `window_class` quando o `match` é EXATAMENTE um jogo da Steam.
-
-    None em todo o resto — `type` que não é `criteria`, mais de uma classe,
-    classe que não é `steam_app_<n>`, ou qualquer outro campo de critério
-    preenchido. Um perfil com `process_name` junto é regra que o usuário escreveu, e
-    enxugar o que o usuário escreveu é o oposto do pedido.
-    """
     match = dados.get("match")
     if not isinstance(match, dict) or match.get("type") != "criteria":
         return None
@@ -1025,7 +925,6 @@ def _classes_de_jogo_do_match(dados: dict[str, object]) -> list[str] | None:
 
 
 def _e_perfil_de_jogo_intocado(dados: dict[str, object]) -> bool:
-    """True quando o perfil de jogo ainda é o molde que a semeadura gerou."""
     classes = _classes_de_jogo_do_match(dados)
     if classes is None:
         return False
@@ -1050,12 +949,10 @@ def _e_perfil_de_jogo_intocado(dados: dict[str, object]) -> bool:
 
 
 def e_perfil_de_jogo_automatico(profile: Profile) -> bool:
-    """True para o perfil de jogo que a semeadura fez e ninguém mexeu; a prioridade não conta."""
     return _e_perfil_de_jogo_intocado(_payload_do_perfil(profile))
 
 
 def enxugar_perfis_de_jogo(dest_dir: Path | None = None) -> list[str]:
-    """One-shot: o perfil de jogo intocado fica só com nome, id e prioridade."""
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     marker = directory / _JOGOS_ENXUTOS_MARKER
     if marker.exists():
@@ -1097,7 +994,6 @@ _MUDO_FOI_PARA_O_CONTROLE_MARKER = ".mudo_do_microfone_foi_para_o_controle"
 
 
 def _mudos_do_perfil(dados: dict[str, object], conhecidos: set[str]) -> dict[str, bool]:
-    """``{chave do controle: mudo}`` que um perfil cru guarda — a peça vence o global."""
     from hefesto_dualsense4unix.utils.maquina import chave_do_controle
 
     mudos: dict[str, bool] = {}
@@ -1118,7 +1014,6 @@ def _mudos_do_perfil(dados: dict[str, object], conhecidos: set[str]) -> dict[str
 
 
 def _e_copia_de_fabrica(path: Path, dados: dict[str, object]) -> bool:
-    """O perfil cru é o asset do mesmo nome, sem nenhum ajuste do usuário?"""
     asset = _seed_source_file(path.name)
     if asset is None:
         return False
@@ -1129,7 +1024,6 @@ def _e_copia_de_fabrica(path: Path, dados: dict[str, object]) -> bool:
 
 
 def _sem_o_mudo_do_microfone(dados: dict[str, object]) -> dict[str, object]:
-    """O perfil cru sem o `muted` do microfone — e só sem ele."""
     novo: dict[str, object] = json.loads(json.dumps(dados))
     mic = novo.get("mic")
     if isinstance(mic, dict):
@@ -1155,7 +1049,6 @@ def _sem_o_mudo_do_microfone(dados: dict[str, object]) -> dict[str, object]:
 def o_mudo_do_microfone_vai_para_o_controle(
     dest_dir: Path | None = None, *, ativo: str | None = None
 ) -> dict[str, bool] | None:
-    """Leva o mudo dos perfis ao dono (`maquina.json`), uma vez. Ver o bloco acima."""
     from hefesto_dualsense4unix.utils import maquina as _maquina
 
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
@@ -1229,11 +1122,6 @@ _COMANDOS_FORAM_PARA_O_COMPUTADOR_MARKER = ".comandos_dos_eventos_foram_para_o_c
 
 
 def _o_comando_que_vai(path: Path, dados: dict[str, object]) -> tuple[str, str] | None:
-    """``(nome, comando)`` do perfil que leva o «Meu comando» ao computador, ou ``None``.
-
-    Só vai o do arquivo que o produto lê para aquele nome (o slug do nome): o `nome-2.json` de um
-    importado não leva o comando dele.
-    """
     from hefesto_dualsense4unix.utils.maquina import chave_do_comando
 
     nome, comando = dados.get("name"), dados.get(CHAVE_DO_COMANDO_NO_ARQUIVO)
@@ -1245,12 +1133,6 @@ def _o_comando_que_vai(path: Path, dados: dict[str, object]) -> tuple[str, str] 
 
 
 def migrar_os_comandos_dos_eventos(dest_dir: Path | None = None) -> dict[str, str] | None:
-    """Leva ao `maquina.json` o «Meu comando» que os perfis ainda guardam, uma vez.
-
-    O comando que o computador já guarda vence. Todo perfil sai sem o campo, com a versão de
-    antes no `.historico`, e o diário diz quantos foram. Devolve ``{nome: comando}`` levado, ou
-    ``None`` quando já foi feito ou a gravação no computador falhou (o processo seguinte tenta).
-    """
     from hefesto_dualsense4unix.utils import maquina as _maquina
 
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
@@ -1295,11 +1177,6 @@ def migrar_os_comandos_dos_eventos(dest_dir: Path | None = None) -> dict[str, st
 
 
 def o_carimbo_da_escolha_ganha_o_nome_novo(dest_dir: Path | None = None) -> list[str]:
-    """Regrava o carimbo da ponte que um perfil guardou com o nome de antes de 30/10/2026.
-
-    Só o perfil que ainda tem o nome antigo se toca; o seguinte já não o acha, e a migração
-    não precisa de marca.
-    """
     from hefesto_dualsense4unix.utils.nomes_gravados import (
         CARIMBO_DA_ESCOLHA,
         CARIMBO_DA_ESCOLHA_ANTIGO,
@@ -1328,13 +1205,6 @@ def o_carimbo_da_escolha_ganha_o_nome_novo(dest_dir: Path | None = None) -> list
 
 
 def a_mira_antiga_vai_aos_dois_eixos(dest_dir: Path | None = None) -> list[str]:
-    """Regrava, uma vez, a mira de antes de 06/11 com H = V = o número único na escala nova.
-
-    D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS: a seção do perfil e a de cada peça passam pela
-    mesma tabela da leitura (`schema.mira_antiga_na_forma_nova`), e o que a pessoa sentia não
-    muda. A versão de antes vai ao ``.historico``. Sem marca: o perfil já regravado não tem o
-    campo antigo, e o que chegar de fora se regrava na partida seguinte.
-    """
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     regravados: list[str] = []
     for path in sorted(directory.glob("*.json")):
@@ -1369,13 +1239,6 @@ def a_mira_antiga_vai_aos_dois_eixos(dest_dir: Path | None = None) -> list[str]:
 
 
 def todo_perfil_no_formato_da_aba_jogar(dest_dir: Path | None = None) -> list[str]:
-    """Regrava no formato da aba Jogar o modo de todo perfil que ainda mora num formato antigo.
-
-    A regra é a de ``manager.perfil_no_formato_da_aba_jogar``; só o ``mode`` e a máscara por
-    controle mudam, o ``modificado_em`` fica, a versão de antes vai ao ``.historico`` e a
-    gravação é atômica, sob a trava do perfil. Sem marca: o perfil já convertido não muda, e o
-    que chegar de fora se converte na partida seguinte.
-    """
     from hefesto_dualsense4unix.profiles.manager import perfil_no_formato_da_aba_jogar
 
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
@@ -1405,7 +1268,6 @@ def todo_perfil_no_formato_da_aba_jogar(dest_dir: Path | None = None) -> list[st
 
 
 def _o_freestyle_renasce_se_faltar() -> None:
-    """Semeia de novo quando o `freestyle.json` falta depois da primeira semeadura do processo."""
     try:
         if not (profiles_dir() / ARQUIVO_DO_PADRAO).is_file():
             seed_default_presets()
@@ -1414,11 +1276,6 @@ def _o_freestyle_renasce_se_faltar() -> None:
 
 
 def _maybe_seed_presets() -> None:
-    """Dispara a semeadura uma vez por processo, antes da primeira carga.
-
-    Depois da primeira, o Freestyle que faltar renasce de fábrica na próxima leitura, com o
-    serviço em pé: o botão «Modo Freestyle» pede o arquivo no disco.
-    """
     global _seed_attempted
     if os.environ.get(SEED_SKIP_ENV_VAR) == "1":
         return
@@ -1488,8 +1345,6 @@ _DESFECHOS_QUE_MARCAM: frozenset[str] = frozenset({"criado", "ja_tinha_perfil"})
 
 @dataclass(frozen=True)
 class PerfilSemeado:
-    """O que aconteceu com UM jogo na varredura — e por quê."""
-
     appid: str
     jogo: str
     desfecho: DesfechoDaSemeadura
@@ -1498,20 +1353,16 @@ class PerfilSemeado:
 
     @property
     def identidade(self) -> str:
-        """A linha da marca deste jogo — `appid`, ou ``janela:<classe>``."""
         return _identidade(self.appid, self.chave)
 
 
 @dataclass(frozen=True)
 class ResultadoDaSemeadura:
-    """O relatório inteiro de uma varredura."""
-
     linhas: tuple[PerfilSemeado, ...] = ()
     criados: tuple[str, ...] = ()
     avisos_da_loja: tuple[tuple[str, str, tuple[str, ...]], ...] = ()
 
     def por_desfecho(self, desfecho: str) -> tuple[PerfilSemeado, ...]:
-        """As linhas de um desfecho — o que os testes e a tela perguntam."""
         return tuple(linha for linha in self.linhas if linha.desfecho == desfecho)
 
 
@@ -1525,12 +1376,6 @@ def _caminho_da_marca(directory: Path) -> Path:
 
 
 def _identidade(appid: str, chave: str) -> str:
-    """A identidade de UM jogo na marca — e as duas formas não se confundem.
-
-    O dono ÚNICO da forma: a janela ``steam_app_<N>`` é o jogo do appid
-    ``<N>`` (a mesma identidade que o perfil dele grava), e nenhum chamador
-    converte por conta própria.
-    """
     if appid.strip():
         return appid.strip()
     da_steam = steam_appid_from_wm_class(chave)
@@ -1542,7 +1387,6 @@ def _identidade(appid: str, chave: str) -> str:
 
 
 def _identidade_valida(identidade: str) -> bool:
-    """A linha da marca é uma das duas formas conhecidas?"""
     if identidade.isdigit():
         return True
     return (
@@ -1552,12 +1396,10 @@ def _identidade_valida(identidade: str) -> bool:
 
 
 def _linhas_da_marca(marca: Path) -> list[tuple[str, str]]:
-    """``[(identidade, arquivo)]`` da marca. Ausente/ilegível = vazio."""
     return _linhas_da_marca_do_texto(_texto_da_marca(marca))
 
 
 def _texto_da_marca(marca: Path) -> str:
-    """O texto da marca; ausente ou ilegível é a marca vazia."""
     try:
         return marca.read_text(encoding="utf-8")
     except OSError:
@@ -1577,7 +1419,6 @@ def _linhas_da_marca_do_texto(bruto: str) -> list[tuple[str, str]]:
 
 
 def classes_de_jogo_da_marca(dest_dir: Path | None = None) -> list[str]:
-    """As `wm_class` de jogo que a marca já conhece — sem a Steam."""
     directory = dest_dir if dest_dir is not None else profiles_dir()
     return [
         identidade[len(PREFIXO_DA_CHAVE_DE_JANELA) :]
@@ -1587,7 +1428,6 @@ def classes_de_jogo_da_marca(dest_dir: Path | None = None) -> list[str]:
 
 
 def perfis_de_jogo_semeados(dest_dir: Path | None = None) -> dict[str, str]:
-    """``{identidade: arquivo}`` do que o PRODUTO criou — nunca do que é do usuário."""
     directory = dest_dir if dest_dir is not None else profiles_dir()
     return {
         identidade: arquivo
@@ -1597,7 +1437,6 @@ def perfis_de_jogo_semeados(dest_dir: Path | None = None) -> dict[str, str]:
 
 
 def _dados_crus_do_perfil(path: Path) -> dict[str, object] | None:
-    """O JSON do perfil sem validar pelo schema. None se não der para ler."""
     try:
         dados = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, UnicodeDecodeError):
@@ -1606,7 +1445,6 @@ def _dados_crus_do_perfil(path: Path) -> dict[str, object] | None:
 
 
 def _classes_do_match(dados: dict[str, object]) -> list[str]:
-    """As `window_class` declaradas no `match` cru. Formato torto = lista vazia."""
     match = dados.get("match")
     if not isinstance(match, dict):
         return []
@@ -1617,7 +1455,6 @@ def _classes_do_match(dados: dict[str, object]) -> list[str]:
 
 
 def _donos_dos_jogos(directory: Path) -> dict[str, str]:
-    """``{identidade: arquivo}`` de TODO jogo que já tem perfil no diretório."""
     donos: dict[str, str] = {}
     for path in sorted(directory.glob("*.json")):
         dados = _dados_crus_do_perfil(path)
@@ -1633,7 +1470,6 @@ def _donos_dos_jogos(directory: Path) -> dict[str, str]:
 def perfis_que_casam_com_o_cliente_steam(
     dest_dir: Path | None = None,
 ) -> list[tuple[str, str, tuple[str, ...]]]:
-    """``[(arquivo, nome, classes)]`` dos perfis que casam com a LOJA."""
     directory = dest_dir if dest_dir is not None else profiles_dir()
     achados: list[tuple[str, str, tuple[str, ...]]] = []
     try:
@@ -1655,35 +1491,20 @@ def perfis_que_casam_com_o_cliente_steam(
 
 
 def classes_do_perfil_do_jogo(appid: str) -> list[str]:
-    """As `window_class` do perfil semeado. UMA, e é o endereço do jogo."""
     return [f"steam_app_{appid}"]
 
 
 def classes_do_perfil_do_jogo_de_lancador(chave: str) -> list[str]:
-    """As `window_class` do perfil semeado para um jogo de LANÇADOR.
-
-    UMA, e é a `wm_class` que a janela do jogo anuncia — ``gotg.exe``, o
-    basename do `install.executable` do Heroic. É a MESMA forma que o botão
-    «Detectar» grava (a sexta forma do `simple_match`, ``"janela"``) e a mesma
-    que `MatchCriteria(window_class=[…])` compara sem caixa.
-
-    **A CAIXA VAI COMO VEIO DO DISCO, sem `.casefold()`**, e é a mesma decisão
-    do `simple_match.from_simple_choice`: quem compara sem caixa é o matcher do
-    esquema, não quem escreve a regra. Minúsculas só na IDENTIDADE da marca
-    (`_identidade`), que é chave de dicionário e não regra.
-    """
     return [chave.strip()]
 
 
 def _classes_do_perfil(jogo: JogoLocal) -> list[str]:
-    """O `match` que serve a ESTE jogo — a Steam por appid, o resto por janela."""
     if jogo.appid.strip():
         return classes_do_perfil_do_jogo(jogo.appid)
     return classes_do_perfil_do_jogo_de_lancador(jogo.chave)
 
 
 def _perfil_do_jogo(jogo: JogoLocal) -> Profile:
-    """O perfil que nasce para um jogo — e SÓ o que o pedido manda."""
     return Profile(
         name=jogo.nome,
         match=MatchCriteria(window_class=_classes_do_perfil(jogo)),
@@ -1693,18 +1514,15 @@ def _perfil_do_jogo(jogo: JogoLocal) -> Profile:
 
 
 def _payload_do_perfil_de_jogo(profile: Profile) -> dict[str, object]:
-    """O que vai para o disco quando um perfil de JOGO nasce: nome, id, prioridade, datas."""
     payload = _payload_do_perfil(profile)
     return {k: payload[k] for k in (*CHAVES_DO_PERFIL_DE_JOGO, *CHAVES_DAS_DATAS) if k in payload}
 
 
 def _agora_local() -> str:
-    """A hora local em ISO 8601, ao segundo, com o fuso."""
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 def _datas_do_arquivo(bruto: bytes) -> tuple[str | None, str | None]:
-    """`(criado_em, modificado_em)` que o arquivo já tem; ilegível ou ausente é None."""
     with contextlib.suppress(ValueError, UnicodeDecodeError):
         dados = json.loads(bruto.decode("utf-8"))
         if isinstance(dados, dict):
@@ -1717,11 +1535,6 @@ def _datas_do_arquivo(bruto: bytes) -> tuple[str | None, str | None]:
 def _com_as_datas(
     profile: Profile, anterior: bytes | None, origem: str | None, *, enxuto: bool
 ) -> Profile:
-    """O perfil com as duas datas no que o salvar vai gravar.
-
-    Arquivo novo nasce com `criado_em`. Arquivo que já existia guarda as datas dele; a
-    `modificado_em` só vira agora no gesto do usuário e quando o conteúdo de fato muda.
-    """
     if anterior is None:
         return profile.model_copy(update={"criado_em": _agora_local(), "modificado_em": None})
     criado, mudado = _datas_do_arquivo(anterior)
@@ -1735,7 +1548,6 @@ def _com_as_datas(
 
 
 def _gravar_sem_pisar(alvo: Path, payload: object) -> bool:
-    """Grava o JSON SÓ se `alvo` ainda não existe. ``True`` = gravou."""
     bruto = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     alvo.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_nome = tempfile.mkstemp(
@@ -1766,7 +1578,6 @@ def _gravar_sem_pisar(alvo: Path, payload: object) -> bool:
 
 
 def lancadores_sem_perfil_por_jogo() -> frozenset[str]:
-    """Os cartões da aba 07 com «Cada jogo ganha o seu perfil» desligado no ``maquina.json``."""
     from hefesto_dualsense4unix.utils.maquina import carregar_maquina
 
     try:
@@ -1778,7 +1589,6 @@ def lancadores_sem_perfil_por_jogo() -> frozenset[str]:
 
 
 def _so_os_de_lancador_com_perfil(jogos: Sequence[JogoLocal]) -> list[JogoLocal]:
-    """Tira os jogos do lançador desligado; eles não entram na marca, e religar os semeia."""
     desligados = lancadores_sem_perfil_por_jogo()
     if not desligados:
         return list(jogos)
@@ -1792,7 +1602,6 @@ def semear_perfis_dos_jogos(
     home: Path | None = None,
     jogos: Sequence[JogoLocal] | None = None,
 ) -> ResultadoDaSemeadura:
-    """Cria um perfil para cada jogo INSTALADO que ainda não tem — venha de onde vier."""
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     directory.mkdir(parents=True, exist_ok=True)
     fontes = _FontesLidas()
@@ -1838,20 +1647,12 @@ def semear_perfis_dos_jogos(
 
 @dataclass(frozen=True)
 class _FontesLidas:
-    """O que a varredura leu inteiro: só a fonte lida esquece a linha do jogo que saiu da fonte.
-
-    ``presentes`` são as identidades achadas em qualquer fonte, antes de tirar o lançador
-    desligado. A ``janela:<classe>`` se esquece só com ``janelas_lidas``; a linha numérica, só
-    com as duas lidas, porque o jogo de lançador que anuncia ``steam_app_<N>`` também é ``<N>``.
-    """
-
     presentes: frozenset[str] = frozenset()
     steam_lida: bool = False
     janelas_lidas: bool = False
 
 
 def _ler_as_fontes_dos_jogos(home: Path | None) -> tuple[list[JogoLocal], _FontesLidas]:
-    """Os jogos instalados de toda fonte, e o que cada fonte deixou saber de si."""
     from hefesto_dualsense4unix.integrations.jogos_locais import (
         appids_instalados_na_steam,
         jogos_da_biblioteca_steam,
@@ -1870,7 +1671,6 @@ def _ler_as_fontes_dos_jogos(home: Path | None) -> tuple[list[JogoLocal], _Fonte
 
 
 def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
-    """Tira da marca a linha do jogo que saiu de uma fonte lida inteira; chamar sob a trava."""
     bruto = _texto_da_marca(marca)
     if not bruto:
         return
@@ -1900,14 +1700,12 @@ def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
 
 
 def _gravar_a_marca(marca: Path, linhas: Sequence[str]) -> None:
-    """Regrava a marca inteira de uma vez: quem lê vê a velha ou a nova, nunca a metade."""
     escrever_inteiro(marca, "".join(f"{linha}\n" for linha in linhas))
 
 
 def _declarar_as_classes_de_jogo(
     directory: Path, jogos: Sequence[JogoLocal]
 ) -> None:
-    """Diz ao esquema QUAIS `wm_class` de fora da Steam são de jogo."""
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.profiles.schema import registrar_classes_de_jogo
 
@@ -1924,7 +1722,6 @@ def _semear_um_jogo(
     donos: dict[str, str],
     ocupados: set[str],
 ) -> PerfilSemeado:
-    """A decisão de UM jogo. Ver `semear_perfis_dos_jogos` para as recusas."""
     identidade = _identidade(jogo.appid, jogo.chave)
     if not identidade:
         return PerfilSemeado(jogo.appid, jogo.nome, "sem_endereco", "", jogo.chave)
@@ -1957,7 +1754,6 @@ def _relatar_semeadura(
     criados: Sequence[str],
     avisos: Sequence[tuple[str, str, tuple[str, ...]]],
 ) -> None:
-    """Diz o que a varredura fez — inclusive quando não fez nada de novo."""
     contagem: dict[str, int] = {}
     for linha in linhas:
         contagem[linha.desfecho] = contagem.get(linha.desfecho, 0) + 1
@@ -2002,17 +1798,10 @@ _SEMEADURA_NO_AR = threading.Lock()
 
 
 def semear_os_jogos_em_fundo(ligado: bool = True) -> None:
-    """Na janela, a semeadura dos jogos corre num fio próprio e a leitura não a espera."""
     _SEMEAR_EM_FUNDO[0] = ligado
 
 
 def _talvez_semear_jogos() -> None:
-    """O gatilho automático: barato quando nada mudou, best-effort sempre.
-
-    No laço do serviço não semeia: quem anda a semeadura ali é o passo fora do laço da troca
-    automática (`AutoSwitcher._ler_fora_do_laco`). Vale para toda leitura de perfil feita no laço,
-    a varredura e a carga do perfil que a troca ativa. Com o dono do evento, pelo evento.
-    """
     global _ultima_varredura_de_jogos
     if os.environ.get(SEED_SKIP_ENV_VAR) == "1" or _no_laco_do_servico():
         return
@@ -2043,7 +1832,6 @@ def _talvez_semear_jogos() -> None:
 
 
 def _semear_pelo_evento() -> None:
-    """Semeia na subida, no jogo que entra ou sai (depois do sossego) e na rede de 6 h."""
     global _ultima_varredura_de_jogos, _mudanca_pendente
     from hefesto_dualsense4unix.profiles import jogo_desinstalado
 
@@ -2073,14 +1861,12 @@ def _semear_pelo_evento() -> None:
 
 
 def prazo_da_semeadura() -> float | None:
-    """O instante (``time.monotonic``) em que a semeadura pendente vence; None = nenhuma."""
     if _mudanca_pendente is None:
         return None
     return _mudanca_pendente[1] + SOSSEGO_DA_BIBLIOTECA_S
 
 
 def _semear_os_jogos_se_a_biblioteca_mudou() -> None:
-    """A biblioteca mudou: semeia e reaponta com uma leitura do censo só; best-effort sempre."""
     global _assinatura_da_biblioteca_vista
     try:
         from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
@@ -2110,8 +1896,6 @@ DesfechoDaPonteDaComunidade = Literal[
 
 @dataclass(frozen=True)
 class PonteDaComunidade:
-    """O desfecho da ponte de UM jogo; `steam_input` é para quem chama pôr na lista de exceções."""
-
     appid: str
     desfecho: DesfechoDaPonteDaComunidade
     arquivo: str = ""
@@ -2120,7 +1904,6 @@ class PonteDaComunidade:
 
 
 def _o_perfil_so_tem_o_que_a_semeadura_escreveu(dados: dict[str, object]) -> bool:
-    """O `match` é UM jogo da Steam, e o resto é só nome, prioridade e datas, ou o molde inteiro."""
     if _classes_de_jogo_do_match(dados) is None:
         return False
     return all(k in CHAVES_DO_PERFIL_DE_JOGO or k in CHAVES_DAS_DATAS for k in dados) or (
@@ -2129,7 +1912,6 @@ def _o_perfil_so_tem_o_que_a_semeadura_escreveu(dados: dict[str, object]) -> boo
 
 
 def _perfis_do_jogo(directory: Path, appid: str) -> list[str]:
-    """Os arquivos da pasta cujo `match` cita a janela do jogo, em ordem."""
     achados: list[str] = []
     for path in sorted(directory.glob("*.json")):
         dados = _dados_crus_do_perfil(path)
@@ -2143,7 +1925,6 @@ def _perfis_do_jogo(directory: Path, appid: str) -> list[str]:
 def _o_que_barra_no_perfil(
     arquivo: str, appid: str, dados: dict[str, object] | None
 ) -> PonteDaComunidade | None:
-    """O desfecho que barra a comunidade no perfil do jogo; `None` quando o perfil a aceita."""
     if dados is None:
         return PonteDaComunidade(appid, "ja_tem_perfil", arquivo, "o arquivo não se lê")
     if dados.get("mode") is not None or dados.get("ponte") is not None:
@@ -2154,7 +1935,6 @@ def _o_que_barra_no_perfil(
 
 
 def o_que_barra_a_comunidade(appid: str, dest_dir: Path | None = None) -> PonteDaComunidade | None:
-    """O desfecho que barra o perfil de fora neste jogo, só lendo o disco; `None` se ele cabe."""
     directory = dest_dir if dest_dir is not None else profiles_dir()
     donos = _perfis_do_jogo(directory, appid) if directory.is_dir() else []
     if len(donos) > 1:
@@ -2167,7 +1947,6 @@ def o_que_barra_a_comunidade(appid: str, dest_dir: Path | None = None) -> PonteD
 def _a_ponte_entra_no_perfil_do_jogo(
     arquivo: str, appid: str, directory: Path, trazido: dict[str, object]
 ) -> PonteDaComunidade | None:
-    """Põe o que a comunidade traz no perfil de fábrica do jogo; devolve o que barra, ou `None`."""
     path = directory / arquivo
     with _anota_o_perfil(path), FileLock(str(_lock_path(path))):
         dados = _dados_crus_do_perfil(path)
@@ -2186,7 +1965,6 @@ def _a_ponte_entra_no_perfil_do_jogo(
 
 
 def _nome_livre_na_pasta(base: str, directory: Path) -> str:
-    """`base`, `base 2`… que nenhum arquivo da pasta ocupa; vazio quando o nome não vira arquivo."""
     usados = {p.stem for p in directory.glob("*.json")}
     candidato, n = base, 2
     try:
@@ -2203,7 +1981,6 @@ SECOES_DA_COMUNIDADE: tuple[str, ...] = ("triggers", "remapeamento", "movimento"
 
 
 def _o_que_a_comunidade_traz(dados: dict[str, Any]) -> dict[str, object]:
-    """O `mode` da ponte e as seções de jogo (gatilho, troca de botões, mira) fora do molde."""
     perfil = Profile.model_validate(dados)
     payload = _payload_do_perfil(perfil)
     molde = _payload_do_perfil(Profile(name=perfil.name, match=perfil.match))
@@ -2218,7 +1995,6 @@ def _o_que_a_comunidade_traz(dados: dict[str, Any]) -> dict[str, object]:
 
 
 def _nome_do_jogo_daqui(appid: str, de_fora: str, home: Path | None) -> str:
-    """O nome que a biblioteca daqui dá ao appid; o de fora só para o jogo fora da biblioteca."""
     from hefesto_dualsense4unix.integrations.steam_launch_options import nome_do_appid
 
     try:
@@ -2230,11 +2006,6 @@ def _nome_do_jogo_daqui(appid: str, de_fora: str, home: Path | None) -> str:
 def aplicar_a_ponte_da_comunidade(
     dados: object, dest_dir: Path | None = None, *, home: Path | None = None
 ) -> PonteDaComunidade:
-    """Leva ao jogo o perfil da comunidade SÓ quando o jogo não tem escolha aqui.
-
-    D-3011-A-PONTE-DA-COMUNIDADE-SO-ENTRA-EM-JOGO-SEM-PERFIL-OU-COM-O-PERFIL-DE-FABRICA. Entram o
-    `mode` da ponte e as :data:`SECOES_DA_COMUNIDADE`; o carimbo `ponte` não se grava.
-    """
     frase = recusa_do_perfil_da_comunidade(dados)
     if frase is not None or not isinstance(dados, dict):
         return PonteDaComunidade(_appid_ou_vazio(dados), "recusada", motivo=frase or "")
@@ -2285,44 +2056,6 @@ def _appid_ou_vazio(dados: object) -> str:
 def reapontar_perfis_com_chave_de_executavel(
     catalogo: Sequence[tuple[str, object]] | None = None,
 ) -> tuple[str, ...]:
-    """Conserta os perfis que nasceram com o basename do `.exe` como janela.
-
-    **A QUEIXA, 21/09/2026:** *"GUARDIÃES DA GALAXIA ABERTO E AO INVÉS DE
-    IDENTIFICAR ID DO JOGO AUTOMATICAMENTE COMO É NA STEAM NÃO OCORRRE ISSO E
-    POR CONSEQUENCIA O HEFESTO NÃO É IDENTIFICADO E NÃO FUNCIONA LÁ."*
-
-    O perfil do usuário tinha ``window_class: ["jogo.exe"]`` — a derivação que a
-    LANCADOR-AGNOSTICO-01 derrubou. A janela do jogo anuncia
-    ``steam_app_9900010``, e a regra nunca casava: nenhum perfil ativava e
-    nenhuma feature chegava ao jogo.
-
-    Curar a origem faz o PRÓXIMO perfil nascer certo. Este consertos os que já
-    estão no disco — sem o qual a cura chegaria só para quem instalasse o
-    produto do zero.
-
-    **AS TRÊS GUARDAS, e todas são de não-atropelar:**
-
-    1. **Só uma entrada, e termina em `.exe`.** Um `.exe` vai por
-       Proton/wine em qualquer lançador, e nesse caminho quem nomeia a janela é
-       o Proton — a única forma que a derivação produzia. Regra com duas
-       entradas, ou com uma que não seja `.exe`, é escolha de alguém.
-    2. **O censo tem de RECONHECER o executável**, pelo basename, num jogo que
-       hoje tem chave. Sem isso não há para onde reapontar, e chutar seria
-       repetir o defeito que esta função conserta.
-    3. **A chave nova tem de ser diferente.** Regravar um perfil idêntico troca
-       a data do arquivo por nada — a mesma guarda do `_lembrar_do_som`.
-
-    **LÊ OS ARQUIVOS, E NÃO `load_all_profiles()` — e a razão é reentrância.**
-    Quem chama esta função é `_talvez_semear_jogos`, que é chamado DE DENTRO de
-    `load_all_profiles`. Voltar por lá reentra no semeador de presets
-    (`_maybe_seed_presets`) no meio de uma varredura — medido em 21/09: um
-    `personalizado.json` nascia no disco durante o conserto, fora de hora e sem
-    ninguém ter pedido. A leitura direta faz exatamente o que esta função
-    precisa e não acorda mais nada.
-
-    Devolve os nomes dos perfis consertados. NUNCA LEVANTA: quem chama é o laço
-    do daemon.
-    """
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
         jogos_com_chave_de_janela,
     )
@@ -2381,7 +2114,6 @@ def reapontar_perfis_com_chave_de_executavel(
 
 
 def _profile_path(identifier: str | Profile) -> Path:
-    """Resolve filename a partir de slug direto ou de Profile."""
     if isinstance(identifier, Profile):
         return profiles_dir(ensure=True) / f"{slugify(identifier.name)}.json"
     _reject_traversal(identifier)
@@ -2393,7 +2125,6 @@ _INVALIDOS_TRAVA = threading.Lock()
 
 
 def _avisa_perfil_invalido(path: Path, exc: BaseException) -> None:
-    """O `profile_invalid` no diário: uma vez por arquivo, e de novo quando ele muda."""
     try:
         estado = path.stat()
         assinatura = (estado.st_mtime_ns, estado.st_size)
@@ -2416,8 +2147,6 @@ _Assinatura = tuple[int, int, int]
 
 
 class _BasesDoFio(threading.local):
-    """A base de cada perfil por fio: a leitura de outro fio não esconde a gravação de fora."""
-
     def __init__(self) -> None:
         self.por_arquivo: dict[str, tuple[_Assinatura, dict[str, Any]]] = {}
 
@@ -2430,12 +2159,10 @@ def _assinatura(estado: os.stat_result) -> _Assinatura:
 
 
 def _guardar_a_base(path: Path, assinatura: _Assinatura, cru: dict[str, Any]) -> None:
-    """O que este fio leu ou gravou por último em ``path``, com a assinatura do arquivo."""
     _BASES_LIDAS.por_arquivo[os.path.realpath(path)] = (assinatura, cru)
 
 
 def _ler_o_cru(path: Path) -> dict[str, Any]:
-    """O JSON do perfil, sem trava, e a base dele guardada com a assinatura do mesmo arquivo."""
     with path.open("rb") as arquivo:
         assinatura = _assinatura(os.fstat(arquivo.fileno()))
         cru = json.loads(arquivo.read().decode("utf-8"))
@@ -2453,7 +2180,6 @@ _SEM_FILHO: Any = object()
 
 
 def _filho_do_cru(pai: Any, passo: int | str) -> Any:
-    """O filho de ``pai`` no ``passo``, ou ``_SEM_FILHO`` (o passo é só a etiqueta da união)."""
     if isinstance(pai, dict):
         return pai.get(passo, _SEM_FILHO)
     if isinstance(pai, list) and isinstance(passo, int) and 0 <= passo < len(pai):
@@ -2462,11 +2188,6 @@ def _filho_do_cru(pai: Any, passo: int | str) -> Any:
 
 
 def _tira_o_campo(cru: dict[str, Any], caminho: tuple[int | str, ...]) -> str | None:
-    """Tira de ``cru`` o campo que o erro aponta; devolve o caminho, ou None se não achou.
-
-    O ``loc`` do pydantic traz também a etiqueta da união (``match.criteria.campo``): o passo
-    que não existe no dado é só etiqueta e se pula.
-    """
     atual: Any = cru
     trilha: list[str] = []
     for passo in caminho[:-1]:
@@ -2482,13 +2203,6 @@ def _tira_o_campo(cru: dict[str, Any], caminho: tuple[int | str, ...]) -> str | 
 
 
 def perfil_do_cru(cru: object) -> Profile:
-    """O perfil lido do disco: a gravação é estrita e a leitura é tolerante.
-
-    O campo que esta versão não conhece sai com aviso e o resto vale; a ``priority`` fora de
-    0-200 se grampeia com aviso; a ``version`` maior que a conhecida levanta
-    ``PerfilDeVersaoMaisNovaError`` (o arquivo fica fora da seleção, e o disco não muda). O que
-    sobra de erro depois disso sobe como ``ValidationError``. Nada aqui grava o arquivo.
-    """
     if not isinstance(cru, dict):
         return Profile.model_validate(cru)
     nome = str(cru.get("name") or "?")
@@ -2526,15 +2240,12 @@ def perfil_do_cru(cru: object) -> Profile:
 
 
 class PerfilDeVersaoMaisNova(NamedTuple):
-    """Um perfil que esta versão não lê: o nome, o arquivo e o formato em que foi gravado."""
-
     nome: str
     arquivo: str
     versao: int
 
 
 def perfis_de_versao_mais_nova() -> list[PerfilDeVersaoMaisNova]:
-    """Os perfis da pasta gravados por uma versão mais nova: fora da seleção, mas à vista."""
     achados: list[PerfilDeVersaoMaisNova] = []
     try:
         arquivos = sorted(profiles_dir(ensure=True).glob("*.json"))
@@ -2554,14 +2265,11 @@ def perfis_de_versao_mais_nova() -> list[PerfilDeVersaoMaisNova]:
 
 
 class PerfilIlegivel(NamedTuple):
-    """Um arquivo da pasta de perfis que não abre como perfil: o arquivo e o motivo em uma frase."""
-
     arquivo: str
     motivo: str
 
 
 def frase_do_perfil_ilegivel(exc: BaseException) -> str:
-    """O motivo de um perfil não abrir, em uma frase: o mesmo na lista, no doctor e nos comandos."""
     if isinstance(exc, PerfilDeVersaoMaisNovaError):
         return str(exc)
     if isinstance(exc, json.JSONDecodeError):
@@ -2582,7 +2290,6 @@ def frase_do_perfil_ilegivel(exc: BaseException) -> str:
 
 
 def perfis_ilegiveis() -> list[PerfilIlegivel]:
-    """Os arquivos da pasta que não abrem como perfil, com o motivo (sem os de versão mais nova)."""
     achados: list[PerfilIlegivel] = []
     try:
         arquivos = sorted(profiles_dir(ensure=True).glob("*.json"))
@@ -2606,7 +2313,6 @@ def _read_profile(path: Path) -> Profile:
 
 
 def _refazer_a_mudanca(base: object, novo: object, disco: object) -> object:
-    """O ``disco`` com o que mudou de ``base`` para ``novo``, campo a campo, em profundidade."""
     if not (isinstance(base, dict) and isinstance(novo, dict) and isinstance(disco, dict)):
         return novo
     saida = dict(disco)
@@ -2623,12 +2329,6 @@ def _refazer_a_mudanca(base: object, novo: object, disco: object) -> object:
 def _sobre_o_que_esta_no_disco(
     path: Path, profile: Profile, anterior: bytes | None, *, enxuto: bool
 ) -> Profile:
-    """O perfil inteiro de quem leu antes de outro processo gravar, refeito sobre o disco.
-
-    A base é o que este fio leu ou gravou por último em ``path``; se a assinatura (inode,
-    mtime e tamanho) do arquivo mudou desde então, só o que mudou da base para ``profile`` vai
-    por cima do que está no disco. Sob a trava do perfil.
-    """
     lida = _BASES_LIDAS.por_arquivo.get(os.path.realpath(path))
     if lida is None or anterior is None:
         return profile
@@ -2654,13 +2354,6 @@ _Extra = TypeVar("_Extra")
 def mudar_o_perfil(
     nome: str, mudar: Callable[[Profile], tuple[Profile | None, _Extra]]
 ) -> tuple[Profile, bool, _Extra]:
-    """O dono do ciclo ler-mudar-gravar do perfil: relê do disco, aplica e grava sob a trava.
-
-    A trava é a do arquivo, entre processos: o serviço e a janela não perdem o que o outro
-    gravou. `mudar` devolve `(None, extra)` quando não há o que gravar. Lê e grava o disco: o
-    laço do serviço a chama por `asyncio.to_thread`. Devolve o perfil que vale, se gravou e o
-    `extra`.
-    """
     _reject_traversal(nome)
     _maybe_seed_presets()
     _talvez_semear_jogos()
@@ -2675,12 +2368,6 @@ def mudar_o_perfil(
 
 
 def _trava_da_leitura(path: Path) -> contextlib.AbstractContextManager[object]:
-    """A trava de quem LÊ o perfil: no laço asyncio, nenhuma.
-
-    A gravação é atômica (``escrever_inteiro``), então a leitura sem trava vê o arquivo
-    inteiro, o velho ou o novo. O laço que espera o ``FileLock`` de outro processo para
-    a entrada, a saída, a luz e o IPC de todos os controles.
-    """
     try:
         asyncio.get_running_loop()
     except RuntimeError:
@@ -2689,7 +2376,6 @@ def _trava_da_leitura(path: Path) -> contextlib.AbstractContextManager[object]:
 
 
 def arquivo_do_perfil(identifier: str, directory: Path | None = None) -> Path | None:
-    """O ARQUIVO que `load_profile(identifier)` lê, ou ``None`` quando não há."""
     _reject_traversal(identifier)
     pasta = profiles_dir() if directory is None else directory
     direct = pasta / f"{identifier}.json"
@@ -2733,7 +2419,6 @@ def _arquivo_para_carregar(identifier: str) -> Path:
 
 
 def load_profile(identifier: str) -> Profile:
-    """Carrega perfil por slug direto ou por display name."""
     _reject_traversal(identifier)
     _maybe_seed_presets()
     _talvez_semear_jogos()
@@ -2741,14 +2426,12 @@ def load_profile(identifier: str) -> Profile:
 
 
 def pastas_do_perfil_que_vale() -> tuple[str, ...]:
-    """As pastas de onde o perfil que vale se lê: os perfis e a configuração (o computador)."""
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir
 
     return (str(profiles_dir()), str(config_dir()))
 
 
 def perfil_em_disco(identifier: str, *, copiar: bool = False) -> Profile | None:
-    """O perfil NO ARQUIVO agora, sem semear nem varrer; a instância guardada (só se lê)."""
     try:
         alvo = profiles_dir(ensure=True) / f"{slugify(identifier)}.json"
     except ValueError:
@@ -2766,7 +2449,6 @@ def perfil_em_disco(identifier: str, *, copiar: bool = False) -> Profile | None:
 
 
 def _decodificar_o_perfil(path: Path) -> Profile:
-    """O perfil do arquivo, lido e validado (a exceção de decodificação sobe)."""
     return perfil_do_cru(json.loads(path.read_text(encoding="utf-8")))
 
 
@@ -2779,20 +2461,17 @@ _LEITURA_LIGADA_PELO_PROCESSO = False
 
 
 def ligar_a_leitura_pela_assinatura() -> None:
-    """Liga a leitura dos perfis pela assinatura neste processo (a janela, ao subir)."""
     global _LEITURA_LIGADA_PELO_PROCESSO
     _LEITURA_LIGADA_PELO_PROCESSO = True
 
 
 def desligar_a_leitura_pela_assinatura() -> None:
-    """Desliga a leitura pela assinatura e esquece o guardado (a janela, ao sair)."""
     global _LEITURA_LIGADA_PELO_PROCESSO
     _LEITURA_LIGADA_PELO_PROCESSO = False
     _PERFIS_PELA_ASSINATURA.esquecer()
 
 
 def load_all_profiles() -> list[Profile]:
-    """Lê todos os perfis JSON do diretório, pulando os inválidos com warning."""
     _maybe_seed_presets()
     _talvez_semear_jogos()
     return _ler_todos_os_perfis(copiar=True)
@@ -2804,7 +2483,6 @@ _PERFIS_DESTE_CONTEXTO: ContextVar[list[Profile] | None] = ContextVar(
 
 @contextlib.contextmanager
 def com_os_perfis_lidos(perfis: list[Profile] | None) -> Iterator[None]:
-    """Neste contexto, `perfis_para_consulta` responde `perfis` e não vai ao disco."""
     marca = _PERFIS_DESTE_CONTEXTO.set(perfis)
     try:
         yield
@@ -2813,12 +2491,6 @@ def com_os_perfis_lidos(perfis: list[Profile] | None) -> Iterator[None]:
 
 
 def perfis_para_consulta() -> list[Profile]:
-    """Os perfis para quem só os CONSULTA (a escolha pela janela), sem cópia profunda.
-
-    Pela assinatura, cada perfil devolvido é o próprio guardado da leitura: quem o recebe não o
-    edita, e copia o que for usar (a escolha copia só o perfil escolhido). Fora da leitura pela
-    assinatura, cada chamada lê do disco, como o :func:`load_all_profiles`.
-    """
     lidos = _PERFIS_DESTE_CONTEXTO.get()
     if lidos is not None:
         return lidos
@@ -2846,7 +2518,6 @@ def _a_ficha_da_pasta_dos_perfis(pasta: str) -> tuple[int, ...] | None:
 
 
 def _no_laco_do_servico() -> bool:
-    """Esta leitura corre no laço asyncio do serviço (o do pad virtual de P1 a P4)?"""
     if not _ode.armado():
         return False
     try:
@@ -2857,7 +2528,6 @@ def _no_laco_do_servico() -> bool:
 
 
 def _ler_todos_os_perfis(*, copiar: bool) -> list[Profile]:
-    """O miolo das duas leituras, depois das semeaduras que cada porta dispara."""
     directory = profiles_dir(ensure=True)
     profiles: list[Profile] = []
     pela_assinatura = _ode.armado() or _LEITURA_LIGADA_PELO_PROCESSO
@@ -2881,7 +2551,6 @@ def _ler_todos_os_perfis(*, copiar: bool) -> list[Profile]:
 
 
 def audit_profiles() -> list[tuple[str, str]]:
-    """Valida todos os perfis sem carregá-los para uso, coletando os inválidos."""
     _maybe_seed_presets()
     _talvez_semear_jogos()
     directory = profiles_dir(ensure=True)
@@ -2896,34 +2565,7 @@ def audit_profiles() -> list[tuple[str, str]]:
     return invalid
 
 
-_SECOES_OPCIONAIS_OMITIDAS_QUANDO_NONE: tuple[str, ...] = (
-    "speaker",
-    "mouse",
-    "mic",
-    "mode",
-    "key_bindings",
-    "teclado_emulado",
-    "teclado_so_no_jogo",
-    "teclado_sempre",
-    "tabela_no_jogo",
-    "button_actions",
-)
-
-
-_SECOES_DE_TOPO_QUE_NASCEM_DENSAS: tuple[str, ...] = (
-    "name",
-    "version",
-    "match",
-    "priority",
-    "triggers",
-    "leds",
-    "rumble",
-    "suppress_desktop_emulation",
-)
-
-
 def _secoes_de_topo_omitidas_quando_none(payload: dict[str, object]) -> tuple[str, ...]:
-    """As chaves de topo que saem do arquivo — DERIVADAS, não listadas."""
     return tuple(nome for nome, valor in payload.items() if valor is None)
 
 
@@ -2938,7 +2580,6 @@ HISTORICO_SEMANA_DIAS = 7
 HISTORICO_TETO_POR_PERFIL = 500
 
 def historico_dir(slug: str, *, ensure: bool = False) -> Path:
-    """Diretório do histórico de UM perfil: ``profiles/.historico/<slug>/``."""
     _reject_traversal(slug)
     destino = profiles_dir(ensure=ensure) / HISTORICO_DIR_NAME / slug
     if ensure:
@@ -2947,12 +2588,10 @@ def historico_dir(slug: str, *, ensure: bool = False) -> Path:
 
 
 def _carimbo_de_versao() -> str:
-    """Carimbo ordenável lexicograficamente: ``20260805T031500_123456``."""
     return datetime.now().strftime("%Y%m%dT%H%M%S_%f")
 
 
 def listar_historico(identifier: str) -> list[Path]:
-    """Versões guardadas de um perfil, da MAIS ANTIGA para a mais recente."""
     slug = _slug_para_historico(identifier)
     destino = historico_dir(slug)
     if not destino.is_dir():
@@ -2961,7 +2600,6 @@ def listar_historico(identifier: str) -> list[Path]:
 
 
 def _slug_para_historico(identifier: str) -> str:
-    """Resolve o identifier para o slug que nomeia o arquivo do perfil."""
     _reject_traversal(identifier)
     raiz = profiles_dir() / HISTORICO_DIR_NAME
     if (raiz / identifier).is_dir():
@@ -2973,7 +2611,6 @@ def _slug_para_historico(identifier: str) -> str:
 
 
 def _as_primeiras_de_cada_dia(versoes: list[Path], dias: int) -> set[Path]:
-    """A primeira versão de cada um dos `dias` mais novos que têm gravação."""
     primeiras: dict[str, Path] = {}
     for versao in versoes:
         dia = versao.name[:8]
@@ -2986,11 +2623,6 @@ _CARIMBO_DO_NOME = re.compile(r"(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})")
 
 
 def _o_instante_da_versao(versao: Path) -> datetime | None:
-    """O instante que o carimbo do nome conta, ou None se o nome não é um carimbo.
-
-    O carimbo se confere na porta, campo a campo, antes de virar data: um nome
-    fora da forma de :func:`_carimbo_de_versao` não chega ao construtor.
-    """
     achado = _CARIMBO_DO_NOME.match(versao.name)
     if achado is None:
         return None
@@ -3003,11 +2635,6 @@ def _o_instante_da_versao(versao: Path) -> datetime | None:
 
 
 def _as_da_semana(versoes: list[Path], dias: int) -> list[Path]:
-    """Toda versão dos últimos `dias` dias, contados da MAIS NOVA do histórico.
-
-    O relógio é o da própria pasta: a poda roda logo depois de arquivar, então
-    a mais nova é o «agora» — e a régua não depende da hora da máquina.
-    """
     if dias <= 0:
         return []
     instantes = [(v, _o_instante_da_versao(v)) for v in versoes]
@@ -3026,11 +2653,6 @@ def _podar_historico(
     semana: int = HISTORICO_SEMANA_DIAS,
     teto: int = HISTORICO_TETO_POR_PERFIL,
 ) -> list[Path]:
-    """Apaga as versões fora de: as `manter` mais novas, a primeira de cada dia, a semana.
-
-    A semana inteira entra até o `teto` por perfil (as mais velhas do perfil saem
-    primeiro); as `manter` mais novas e as primeiras do dia nunca saem.
-    """
     versoes = sorted(destino.glob("*.json"))
     ficam = set(versoes[-manter:]) if manter > 0 else set()
     ficam |= _as_primeiras_de_cada_dia(versoes, dias)
@@ -3050,7 +2672,6 @@ def _podar_historico(
 def _arquivar_versao(
     slug: str, bruto: bytes, *, raiz: Path | None = None
 ) -> Path | None:
-    """Guarda os BYTES da versão atual do perfil no histórico."""
     try:
         if raiz is None:
             destino = historico_dir(slug, ensure=True)
@@ -3077,7 +2698,6 @@ def _arquivar_versao(
 
 
 def _bytes_se_existe(path: Path) -> bytes | None:
-    """Conteúdo bruto do alvo, ou None quando o perfil ainda não existe."""
     try:
         return path.read_bytes()
     except FileNotFoundError:
@@ -3093,7 +2713,6 @@ def _bytes_se_existe(path: Path) -> bytes | None:
 
 
 def _estado_gravado(bruto: bytes | None) -> tuple[str | None, int | None]:
-    """(discriminador do `match`, `priority`) do que está NO DISCO agora."""
     if bruto is None:
         return (None, None)
     try:
@@ -3112,7 +2731,6 @@ def _estado_gravado(bruto: bytes | None) -> tuple[str | None, int | None]:
 
 
 def _origem_do_processo() -> str:
-    """Quem é o processo que está gravando — ``hefesto-gui``, ``pytest``..."""
     try:
         nome = Path(sys.argv[0]).name
     except (IndexError, ValueError):  # pragma: no cover
@@ -3121,7 +2739,6 @@ def _origem_do_processo() -> str:
 
 
 def _payload_do_perfil(profile: Profile) -> dict[str, object]:
-    """O DICIONÁRIO que vai para o disco — as regras de omissão num lugar só."""
     payload: dict[str, object] = profile.model_dump(mode="json")
     for secao in _secoes_de_topo_omitidas_quando_none(payload):
         payload.pop(secao, None)
@@ -3149,16 +2766,10 @@ _VALOR_CURTO = re.compile(r"[A-Za-z0-9_.:+\-]{1,24}")
 
 
 def _sha_curto(bruto: bytes | None) -> str | None:
-    """16 hex do sha256 (nunca 12: é a forma de endereço que os portões leem)."""
     return hashlib.sha256(bruto).hexdigest()[:16] if bruto is not None else None
 
 
 def _o_valor_na_linha(chave: str, valor: object) -> str | None:
-    """O valor que entra na linha, ou None quando só o CAMINHO deve entrar.
-
-    Número, booleano e cadeia curta de uma palavra entram; nome e texto livre
-    (e lista, e seção inteira) entram só como caminho.
-    """
     if isinstance(valor, bool):
         return "true" if valor else "false"
     if isinstance(valor, (int, float)):
@@ -3175,7 +2786,6 @@ def _o_valor_na_linha(chave: str, valor: object) -> str | None:
 def _as_folhas_que_diferem(
     antes: object, depois: object, caminho: tuple[str, ...] = ()
 ) -> list[tuple[tuple[str, ...], object, object]]:
-    """Cada folha (caminho, antes, depois) em que os dois JSON divergem."""
     ausente = _AUSENTE
     if isinstance(antes, dict) and isinstance(depois, dict):
         achadas: list[tuple[tuple[str, ...], object, object]] = []
@@ -3200,14 +2810,6 @@ _AUSENTE = object()
 
 
 def _o_que_mudou(anterior: bytes | None, novos: bytes) -> str:
-    """As folhas que diferem entre o que ESTÁ no disco e o que vai para ele.
-
-    `caminho.pontilhado:antes->depois` para número, booleano e cadeia curta; nome
-    e texto livre só pelo caminho. A chave de controle e todo valor passam pela
-    máscara da casa. Teto de `_FOLHAS_NA_LINHA`, e `+N` para o resto. Vazio
-    quando nada mudou, quando o perfil nasce e quando o disco não era legível
-    (esse caso diz `ilegivel`).
-    """
     if anterior is None:
         return ""
     try:
@@ -3238,21 +2840,12 @@ def _o_que_mudou(anterior: bytes | None, novos: bytes) -> str:
 
 
 def _bytes_do_payload(payload: object) -> bytes:
-    """Os bytes que `_atomic_write_json` grava — o mesmo texto, sem escrever."""
     return (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
 def save_profile(
     profile: Profile, *, origem: str | None = None, enxuto: bool = False
 ) -> Path:
-    """Grava perfil em `<slugify(profile.name)>.json` de forma atômica.
-
-    Não arquiva a versão de antes quando é BYTE A BYTE a que vai para o disco.
-    ``enxuto=True`` grava só nome, alvo e prioridade (a forma do perfil de jogo
-    semeado): o que o perfil não diz, herda do padrão do computador.
-    O perfil lido antes de outro processo gravar o arquivo não apaga o que o outro
-    gravou: a mudança se refaz sobre o disco (:func:`_sobre_o_que_esta_no_disco`).
-    """
     path = _profile_path(profile)
     with _trava_do_perfil(path):
         anterior = _bytes_se_existe(path)
@@ -3284,7 +2877,6 @@ def _registrar_gravacao(
     *,
     igual: bool,
 ) -> None:
-    """Emite o `profile_salvo` — a linha de journal que NÃO existia."""
     match_antes, priority_antes = _estado_gravado(anterior)
     with contextlib.suppress(Exception):
         logger.info(
@@ -3310,20 +2902,6 @@ def _registrar_gravacao(
 def restaurar_do_historico(
     identifier: str, carimbo: str | None = None
 ) -> tuple[Path, Path]:
-    """Devolve ao perfil uma versão guardada. Retorna ``(alvo, versão usada)``.
-
-    PERFIL-SEM-RASTRO-01. Sem `carimbo`, restaura a MAIS RECENTE — que é a
-    versão de antes da última gravação, e portanto a resposta certa para
-    "desfaça o que a janela acabou de fazer com meu perfil".
-
-    Escreve os BYTES ORIGINAIS, não uma reserialização: a restauração tem de
-    ser idêntica ao que foi guardado, inclusive na formatação, senão comparar
-    antes e depois deixa de provar coisa alguma. A validação acontece mesmo
-    assim (`Profile.model_validate`) para recusar devolver lixo ao disco.
-
-    A versão ATUAL é arquivada antes de ser substituída — restaurar por engano
-    também tem volta.
-    """
     slug = _slug_para_historico(identifier)
     versoes = listar_historico(slug)
     if not versoes:
@@ -3366,20 +2944,10 @@ def restaurar_do_historico(
 
 
 class OFreestyleNaoSeApagaError(RuntimeError):
-    """O perfil que o produto pede no disco (o Freestyle) não se remove."""
+    ...
 
 
 def delete_profile(identifier: str) -> Path:
-    """Remove o arquivo que ``arquivo_do_perfil`` resolveu e devolve o caminho que saiu.
-
-    Aceita slug ou display name, e NÃO exige que o arquivo valide: o perfil ilegível se apaga
-    pelo mesmo comando, com a cópia no histórico. O arquivo apagado é o pedido, nunca o do
-    ``name`` que o conteúdo diz (dois arquivos de mesmo nome interno não se confundem). Só se
-    apaga arquivo da própria pasta dos perfis: o estilo de jogo guardado em ``estilos-de-jogo/``
-    não é perfil da lista e responde `FileNotFoundError`.
-    O Freestyle se recusa com `OFreestyleNaoSeApagaError` (a linha de comando e a janela chamam
-    esta mesma função): o botão «Modo Freestyle» pede o arquivo no disco.
-    """
     pasta = profiles_dir(ensure=True)
     candidate = arquivo_do_perfil(identifier, pasta)
     if candidate is None or candidate.parent != pasta:
@@ -3418,7 +2986,6 @@ def delete_profile(identifier: str) -> Path:
 
 def _atomic_write_json(target: Path, payload: object) -> None:
     escrever_inteiro(target, _bytes_do_payload(payload), no_disco_depois=True)
-
 
 
 _EVENTO_DA_ESCRITA_DO_SERVICO = "escrita_do_servico"

@@ -1,22 +1,3 @@
-"""O gesto da Conexões acorda o rádio parado (07/11/2026).
-
-Depois de a leitura parar de ativar o ``org.bluez``, «Conectar» e «Procurar» ficaram mudos com o
-Bluetooth parado: sem adaptador não havia molde, a gaveta não abria e ninguém pedia a ativação. O
-clique é o gesto que autoriza acordar; o tique nunca.
-
-Dois andares. No de baixo, um ``dbus-daemon`` particular com o ``org.bluez`` ativável de verdade e
-o ``busctl`` real preso a ele: a ativação é a do barramento, e o ativador conta. No de cima, o
-``Ensaio`` da tela com o ``DonoVivo`` real e a central real sobre o rádio de mentira, que parte
-sem o nome no barramento.
-
-MORDIDA: tirar o ``_acordar_o_radio`` do «Conectar», do «Procurar», do ``_mover`` ou do
-``_ligar_a_busca``, o molde da gaveta sem adaptador, a linha da falha, ou fazer a leitura acordar
-reprova; o retorno cedo do «Procurar» sem olhar as aberturas (``_aberturas_depois``) reprova a
-variante com 0,3 s entre o fio e a leitura; tirar a conta das aberturas do
-``_aberturas_depois`` faz a busca de antes responder pelo pedido em que a janela não abriu.
-
-Faixa sintética da casa: ``aa:bb:cc``.
-"""
 from __future__ import annotations
 
 import json
@@ -33,20 +14,20 @@ import pytest
 from hefesto_dualsense4unix.integrations import bluez_dbus as bd
 from tests.unit import radio_de_mentira as rm
 from tests.unit.radio_de_mentira import AZUL, SALA, VERDE, VERMELHO
-from tests.unit.test_o_conectar_pareia_no_adaptador_escolhido import (
+from tests.unit.apoio_o_conectar_pareia_no_adaptador_escolhido import (
     Ensaio,
     id_da_tela,
     preparar_a_tela,
     preparar_o_diario,
 )
-from tests.unit.test_o_radio_parado_nao_acorda_com_uma_pergunta import Banca, _ha_o_barramento
+from tests.unit.apoio_o_radio_parado_nao_acorda_com_uma_pergunta import Banca, _ha_o_barramento
 
 RAIZ = Path(__file__).resolve().parents[2]
 TETO_S = 5.0
 
 _O_BLUETOOTHD = """import os, sys
 sys.path.insert(0, {raiz!r})
-from tests.unit.test_o_radio_parado_nao_acorda_com_uma_pergunta import BluezDePe
+from tests.unit.apoio_o_radio_parado_nao_acorda_com_uma_pergunta import BluezDePe
 BluezDePe(os.environ["DBUS_STARTER_ADDRESS"])._fio.join()
 """
 
@@ -69,9 +50,6 @@ def _ate(condicao: Callable[[], Any], teto: float = TETO_S) -> None:
 
 
 class MundoParado(rm.RadioDeMentira):
-    """O rádio com o ``bluetoothd`` parado: o ``org.bluez`` só volta pelo ``StartServiceByName``,
-    e a recusa do systemd é a da unit que não existe."""
-
     def __init__(self, *, quebrado: bool = False, **extra: Any) -> None:
         super().__init__(**extra)
         self.bluez_de_pe = False
@@ -97,9 +75,6 @@ class MundoParado(rm.RadioDeMentira):
 
 
 class EnsaioParado(Ensaio):
-    """O ensaio da tela com uma mesa de controles e a leitura real do dono, sem a guarda da
-    suíte (a guarda é para o dono de verdade, e o daqui é o de mentira)."""
-
     def __init__(self, a08: Any, monkeypatch: pytest.MonkeyPatch, mundo: MundoParado,
                  relogio: rm.Relogio, transportes: tuple[str, ...] = ()) -> None:
         super().__init__(a08, monkeypatch, mundo, relogio)
@@ -213,9 +188,6 @@ def test_o_procurar_acorda_e_liga_a_busca_no_adaptador_que_chegou(
     montar: Callable[..., EnsaioParado], a08: Any, monkeypatch: pytest.MonkeyPatch,
     transportes: tuple[str, ...], atraso_s: float
 ) -> None:
-    """A janela que abre e fecha antes de o chamador ler a resposta ainda é busca ligada
-    (o relógio da central é o de mentira: a janela inteira passa em milissegundos). O atraso
-    entre o ``_no_fio`` e a leitura é o do CI carregado; a recusa só vale sem abertura contada."""
     monkeypatch.setattr(a08, "PRAZO_DOS_ADAPTADORES_S", TETO_S * 3)
     ensaio = montar(transportes)
     if atraso_s:
@@ -260,8 +232,6 @@ def test_o_procurar_acorda_e_liga_a_busca_no_adaptador_que_chegou(
 
 
 class JanelaQueNaoAbre:
-    """A janela que o adaptador recusa abrir: nenhuma abertura entra na conta."""
-
     def abrir_a_janela(self) -> str:
         return "recusada"
 
@@ -280,8 +250,6 @@ def test_a_busca_de_antes_nao_responde_pelo_procurar_cuja_janela_nao_abriu(
     montar: Callable[..., EnsaioParado], monkeypatch: pytest.MonkeyPatch,
     transportes: tuple[str, ...]
 ) -> None:
-    """A recusa sem abertura contada segue recusa: a busca de um «Procurar» anterior, já
-    fechada, não vira o ``ok`` do pedido em que a janela não abriu."""
     ensaio = montar(transportes)
     ensaio.parado.chamar(bd.BARRAMENTO_DBUS, "", "", bd.ACORDAR, "su", (bd.SERVICO, 0),
                          espera=1.0)
@@ -372,7 +340,6 @@ def test_o_bluetooth_que_ligou_e_caiu_nao_deixa_o_pulso_para_sempre(
 def test_o_clique_que_acorda_manda_a_proxima_volta_reler(
     montar: Callable[..., EnsaioParado]
 ) -> None:
-    """Sem isso, a resposta do rádio esperaria a leitura de 3 s vencer."""
     from hefesto_dualsense4unix.interface.pacotes import em_fundo
 
     ensaio = montar()
@@ -399,7 +366,6 @@ def test_o_clique_novo_troca_a_frase_da_falha_pelo_pulso(
 def test_o_adaptador_que_chegou_encerra_a_espera_do_clique(
     montar: Callable[..., EnsaioParado], a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Horas depois, o Bluetooth parado de novo não herda a resposta daquele clique."""
     ensaio = montar()
     ensaio.tique()
     ensaio.gesto("conectar-aparelho")

@@ -1,38 +1,3 @@
-"""mic_monitor.py — nível e mute do microfone do DualSense na aba Status (S2).
-
-O selo ATIVO/MUDO e o medidor de nível saem da MESMA fonte: a source de
-captura que o PipeWire/PulseAudio publica para o controle. Um fato, um dono
-— a alternativa (selo vindo do daemon, nível vindo daqui) já é a receita da
-qual este projeto se arrependeu quando três lugares escreviam o perfil.
-
-Três invariantes, cada uma paga com um incidente conhecido:
-
-* **Nada de subprocess na thread GTK.** `pactl` e `parec` só rodam na thread
-  supervisora e nas threads de captura. A interface lê um dicionário.
-* **Nada de busy-loop.** A captura fica BLOQUEADA num `read()` do pipe do
-  `parec` (o áudio é o relógio) e a supervisora dorme num `Event.wait`. Um
-  laço apertado aqui repetiria os 104% de CPU da v3.8.1.
-* **Ausência é resposta.** Sem `pactl`, sem `parec` ou sem source atribuível
-  ao controle — o caso do RÁDIO, que não publica placa de som nenhuma —, a
-  leitura é `None` e o painel some. Nunca um medidor parado em zero fingindo
-  silêncio.
-
-Por que `LC_ALL=C` em tudo: a saída do `pactl` é TRADUZIDA (nesta máquina o
-mute sai como "Mudo: não"). Parsear texto localizado é bug esperando idioma.
-
-Uma carona declarada (SENSOR-VIVO-01/E5 e SOM-02/E5, item 4): além das sources
-de captura, este módulo lê o MUDO DO SINK de saída do controle — a "camada 1"
-do alto-falante, a única que decide se sai som. Não é assunto de microfone, e
-mora aqui por dois motivos medidos: este já é o leitor de PipeWire da janela,
-com cadência própria e fora da thread do GTK, e o card já sabe consumir o valor
-desta posição (``LeituraMic.saida_muda``). A interface nova não monta este monitor: desde
-05/12/2026 o daemon publica ``audio.saida_muda`` (O-SELO-DA-SAIDA-MUDA-ACENDE-01).
-
-E uma disciplina copiada do `scripts/doctor.sh`, que já detecta a mesma
-condição: o alto-falante do controle mudo é um FATO sobre a saída, e a usuária
-pode tê-lo escolhido. **O selo informa e nunca conserta** — nada aqui escreve
-no PipeWire nem no estado do WirePlumber.
-"""
 from __future__ import annotations
 
 import array
@@ -89,8 +54,6 @@ _TIMEOUT_SUBPROCESS_S = 2.0
 
 @dataclass(frozen=True)
 class LeituraMic:
-    """O que o card mostra: o mic (nível e mute) e o mudo da SAÍDA do controle."""
-
     nivel: float | None = 0.0
     muted: bool | None = None
     fonte: str = ""
@@ -99,7 +62,6 @@ class LeituraMic:
 
 
 def rms_de_pcm_s16le(bloco: bytes) -> float:
-    """RMS normalizado (0.0-1.0) de um bloco PCM 16 bits little-endian."""
     if len(bloco) < 2:
         return 0.0
     amostras = array.array("h")
@@ -113,7 +75,6 @@ def rms_de_pcm_s16le(bloco: bytes) -> float:
 
 
 def nivel_para_fracao(rms: float) -> float:
-    """RMS linear → 0.0-1.0 em escala de dB (o que o olho lê como "volume")."""
     if rms <= 0.0:
         return 0.0
     dbfs = 20.0 * math.log10(min(1.0, rms))
@@ -123,8 +84,6 @@ def nivel_para_fracao(rms: float) -> float:
 
 
 class MicMonitor:
-    """Captura o nível do mic dos controles enquanto a aba Status está visível."""
-
     _SUPERVISAO_S: ClassVar[float] = 3.0
     _MUTE_S: ClassVar[float] = 1.0
 
@@ -135,12 +94,6 @@ class MicMonitor:
         capturador: Any = None,
         auto_supervisao: bool = True,
     ) -> None:
-        """`runner` e `capturador` são injetáveis para teste (sem áudio real).
-
-        `auto_supervisao=False` deixa a thread supervisora de fora e o teste
-        chama `reconciliar()` na mão — do contrário a thread rodaria a mesma
-        reconciliação em paralelo e o teste viraria uma corrida.
-        """
         self._runner = runner or _rodar
         self._capturador = capturador or _abrir_captura
         self._auto_supervisao = auto_supervisao
@@ -157,7 +110,6 @@ class MicMonitor:
 
 
     def set_ativo(self, ativo: bool) -> None:
-        """Liga/desliga a captura. Chamado pelo gancho de troca de aba."""
         with self._lock:
             if ativo == self._ativo:
                 return
@@ -167,7 +119,6 @@ class MicMonitor:
         self._acordar.set()
 
     def set_controles(self, uniqs: tuple[str, ...]) -> None:
-        """Identidades dos controles que PODEM ter mic (chamado a 10 Hz)."""
         with self._lock:
             if uniqs == self._controles:
                 return
@@ -175,7 +126,6 @@ class MicMonitor:
         self._acordar.set()
 
     def leitura(self, uniq: str) -> LeituraMic | None:
-        """Leitura deste controle; None = nada a dizer sobre mic NEM sobre saída."""
         with self._lock:
             base = self._leituras.get(uniq)
             saida_muda = self._saidas_mudas.get(uniq)
@@ -192,7 +142,6 @@ class MicMonitor:
 
 
     def stop(self) -> None:
-        """Encerra tudo. Idempotente (fechamento da janela)."""
         self._parar.set()
         self._acordar.set()
         thread = self._supervisora
@@ -224,7 +173,6 @@ class MicMonitor:
             self._acordar.clear()
 
     def reconciliar(self) -> None:
-        """Casa as capturas vivas com aba visível, controles, sources e sinks."""
         with self._lock:
             ativo = self._ativo
             controles = self._controles
@@ -263,19 +211,6 @@ class MicMonitor:
     def _casar_por_usb(
         self, tipo: str, nomes: list[str], usb_por_uniq: dict[str, str]
     ) -> CasamentoUSB | None:
-        """Monta o casamento por dispositivo USB deste lado (sources ou sinks).
-
-        Pergunta à porta do servidor de som (:func:`porta_do_som.sysfs_por_no`):
-        o ``sysfs.path`` de cada nó, que o curto não traz e é o fio inteiro desta
-        cura, vem do ``pactl --format=json`` com NOME de campo. É subprocesso, então
-        ele só sai quando há nó de DualSense na lista: sem candidato não há
-        casamento a fazer, e o ciclo fica exatamente tão caro quanto era.
-
-        ``None`` quando não deu para montar (sem `pactl`, sem candidato, sem a porta
-        do JSON, saída ilegível). Quem recebe ``None`` volta ao comportamento
-        anterior à cura, que é conservador e não inventa dado — degradar não pode
-        virar chute.
-        """
         if not nomes:
             return None
         sysfs = porta_do_som.sysfs_por_no(tipo, self._runner)
@@ -289,7 +224,6 @@ class MicMonitor:
     def _descobrir_saidas(
         self, controles: tuple[str, ...], usb_por_uniq: dict[str, str] | None = None
     ) -> tuple[dict[str, bool], dict[str, str]]:
-        """Sink de saída de cada controle que dá para casar COM CERTEZA."""
         saida = self._runner(["pactl", "list", "sinks", "short"])
         sinks = sinks_dualsense(saida or "")
         if not sinks:
@@ -344,8 +278,6 @@ class MicMonitor:
 
 
 class _Captura:
-    """Uma captura `parec` + a releitura periódica do mute, numa thread só."""
-
     def __init__(
         self,
         *,
@@ -436,7 +368,6 @@ class _Captura:
 
 
 def _ambiente_c() -> dict[str, str]:
-    """Cópia do ambiente com locale neutro (a saída do pactl é traduzida)."""
     env = dict(os.environ)
     env["LC_ALL"] = "C"
     env["LANG"] = "C"
@@ -444,7 +375,6 @@ def _ambiente_c() -> dict[str, str]:
 
 
 def _rodar(argv: list[str]) -> str:
-    """Roda um comando curto e devolve o stdout ("" em qualquer falha)."""
     from hefesto_dualsense4unix.integrations import retrato_do_som
 
     resposta = retrato_do_som.responder(argv)
@@ -470,7 +400,6 @@ def _rodar(argv: list[str]) -> str:
 
 
 def _abrir_captura(fonte: str) -> Any:
-    """Abre o `parec` da source, preso ao pai, e devolve o processo (None se indisponível)."""
     if shutil.which("parec") is None:
         return None
     from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho

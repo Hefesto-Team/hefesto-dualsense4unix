@@ -39,7 +39,7 @@ Controles Nintendo Pro e 8BitDo também são reconhecidos, mas chegam ao jogo co
 | **Sistema** | **Perfis** | **Experimental** |
 | ![Sistema](docs/usage/assets/aba-09-sistema.png) | ![Perfis](docs/usage/assets/aba-10-perfis.png) | ![Experimental](docs/usage/assets/aba-07-lancadores.png) |
 
-O que cada aba faz: [AS-NOVE-ABAS-o-que-cada-uma-faz.md](docs/usage/AS-NOVE-ABAS-o-que-cada-uma-faz.md).
+O que cada aba faz: [abas.md](docs/usage/abas.md).
 
 ## Instalar
 
@@ -102,6 +102,8 @@ Nenhuma é afiliada às donas das marcas. Emulador é para o jogo que você comp
 Quando algo não funcionar, comece por `hefesto-dualsense4unix doctor` e por [troubleshooting.md](docs/usage/troubleshooting.md).
 
 ## Contribuir
+
+Para achar o que mexer no código, comece pela tabela «Onde está cada coisa» do [CONTRIBUTING.md](.github/CONTRIBUTING.md#onde-está-cada-coisa).
 
 Issues são bem-vindas, inclusive relatos de outras distribuições com a saída de `hefesto-dualsense4unix doctor --para-colar`, que não traz o endereço do controle nem o nome da sua conta. Para mexer no código, abra uma issue antes: o pull request de quem ainda não contribuiu só é revisado depois dessa conversa. O guia está em [CONTRIBUTING.md](.github/CONTRIBUTING.md), e o projeto é escrito em português do Brasil. Se o Hefesto te ajuda, considere apoiar pelo [Patreon](https://www.patreon.com/Hefesto_Team).
 

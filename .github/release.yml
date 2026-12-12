@@ -1,8 +1,3 @@
-# Os títulos das áreas na nota de cada release: o `scripts/release/changelog.py` agrupa os itens da seção da versão
-# pela `area` de cada item e dá a cada grupo o `title` da categoria `área: …` daqui. O GitHub não gera nota
-# nenhuma (o `publicar.py` não pede `--generate-notes`): a nota é a seção do CHANGELOG.
-# Cada rótulo daqui existe em `rotulos` do repositorio.yml, e cada área de lá tem a sua categoria aqui
-# (os dois lados são conferidos pelo teste `tests/unit/test_a_release_sai_sozinha.py`).
 changelog:
   exclude:
     labels:

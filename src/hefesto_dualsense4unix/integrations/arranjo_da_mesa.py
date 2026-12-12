@@ -1,71 +1,3 @@
-"""arranjo_da_mesa.py — o motor que decide o arranjo da mesa.
-
-Porte para Python do motor que existia só em JavaScript, dentro de
-``mockup/mapa-das-portas.html`` —
-1058 linhas de lógica, testadas em 29 estados pela ``fumaca.js`` e em nenhuma
-linha do produto. Sprint ``MOTOR-DO-ARRANJO-01``.
-
-O MODELO, E ELE É A VIRADA
----------------------------
-
-O mapa **não** guarda *"a entrada 9 tem um Bluetooth"*. Guarda *"a entrada 9 **é**
-o caminho ``3-1.2``"*::
-
-    mapa     : entrada -> caminho de barramento   (declarado UMA vez)
-    leitura  : aparelho -> caminho                (medido AGORA, do sysfs)
-    alocação : entrada -> aparelho                (DERIVADO: junta os dois)
-
-Quando alguém troca um aparelho de lugar, o **caminho** muda e o **serial** não.
-Com o modelo antigo o mapa passava a mentir; com este, o produto reconhece
-sozinho quem foi para onde, sem a pessoa declarar nada de novo.
-
-O QUE ESTE MÓDULO NÃO FAZ
---------------------------
-
-**Não lê nada.** Sem GTK, sem IPC, sem ``/dev``, sem ``/sys``, sem
-``subprocess``, sem rede. Quem lê o barramento é ``integrations/mesa_de_radio.py``
-e ``integrations/censo_do_barramento.py``; este módulo recebe a leitura e o mapa
-como argumento e devolve estrutura. É isso que o torna testável sem hardware —
-e é a única razão de a equivalência com o mockup ser demonstrável.
-
-A única coisa que ele importa do produto são as **constantes medidas do rádio**,
-de ``integrations/radio_da_mesa.py`` (§10). As constantes moravam aqui copiadas e
-arredondadas, e essa cópia era a segunda verdade que a casa mais paga para
-matar; ver a nota da D-OS-NUMEROS-DO-RADIO-TEM-UM-DONO-SO no §10.
-
-AS DUAS REGRAS QUE SALVAM A CREDIBILIDADE
-------------------------------------------
-
-1. **Ficar parado vale bônus** (``Opcoes.bonus_parado``, ``+1`` por omissão): só
-   desempata, nunca vence uma escolha melhor.
-2. **Intercambiável não troca com o irmão**: dois aparelhos de mesma classe e
-   mesmo modelo não trocam de lugar entre si — o conjunto de entradas é o mesmo
-   e cada troca evitada é um movimento a menos.
-
-Sem as duas, o plano mandava movimentos inúteis. A mordida das duas está em
-``tests/unit/test_arranjo_invariantes.py``, que arranca uma de cada vez e conta.
-
-O QUE SE PERDE SAI EM PALAVRA, NUNCA EM PONTOS
------------------------------------------------
-
-``consequencias()`` devolve frases. *"437 pontos pior"* não diz nada a ninguém;
-*"os dongles ficam abaixo da cabeça"* diz.
-``qualidade()`` existe só para ordenar variantes entre si e **não vai para a
-tela**.
-
-DIVERGÊNCIAS DECLARADAS ENTRE ESTE PORTE E O MOCKUP
------------------------------------------------------
-
-Todas são generalizações que dão a MESMA saída em todos os cenários medidos:
-
-* o mockup acha o Wi-Fi e o hub pelo ``id`` literal ``"wifi"``/``"hub"``; aqui
-  eles saem pela **classe**, que é o que o censo do barramento entrega;
-* ``julgar()`` e ``planejar()`` recebem o estado por argumento em vez de lê-lo
-  de variável de módulo;
-* onde o mockup estouraria (entrada do mapa que não existe em face nenhuma), o
-  porte trata como *"não tem entrada de hoje"*.
-"""
-
 from __future__ import annotations
 
 import math
@@ -102,12 +34,6 @@ ORDEM_DE_DECISAO = ("hub", "teclado", "wifi", "bt", "mouse", "webcam")
 
 @dataclass(frozen=True)
 class Aparelho:
-    """Um aparelho da mesa, como o censo do barramento o entrega.
-
-    ``usb`` é a velocidade que o aparelho alcança: ``3`` lido a 5 Gbps, ``2`` lido abaixo numa
-    entrada USB 3, ``None`` quando não se sabe (o enlace numa entrada USB 2 esconde o USB 3).
-    """
-
     id: str
     tipo: str
     nome: str
@@ -117,8 +43,6 @@ class Aparelho:
 
 @dataclass(frozen=True)
 class Entrada:
-    """Uma entrada USB do gabinete ou do hub, como quem usa a numerou na foto."""
-
     n: str
     usb: int
     onde: str
@@ -130,8 +54,6 @@ class Entrada:
 
 @dataclass(frozen=True)
 class Face:
-    """Uma face do gabinete (frente, traseira) ou o hub."""
-
     nome: str
     regiao: str
     entradas: tuple[Entrada, ...]
@@ -141,8 +63,6 @@ class Face:
 
 @dataclass(frozen=True)
 class Mesa:
-    """Tudo que o motor precisa saber, e nada que ele precise ir buscar."""
-
     aparelhos: tuple[Aparelho, ...]
     faces: tuple[Face, ...]
     mapa: Mapa
@@ -151,30 +71,23 @@ class Mesa:
     altura: str | None = None
 
     def na_frase(self, numero: str | None) -> str:
-        """A entrada no meio da frase, pelo dono: «Entrada 3», ou «entrada Meio» com nome."""
         return na_frase(numero, self.nomes.get(numero) if numero else None)
 
 
 @dataclass(frozen=True)
 class Opcoes:
-    """A restrição de uma variante. ``proibir`` recusa uma entrada inteira."""
-
     bonus_parado: int = 1
     proibir: Callable[[Entrada], bool] | None = None
 
 
 @dataclass(frozen=True)
 class Razao:
-    """Um porquê, com o grau de quem o afirma."""
-
     selo: str
     texto: str
 
 
 @dataclass(frozen=True)
 class Contexto:
-    """O que a entrada não sabe sozinha: a face, o vizinho e o hub."""
-
     perto: bool
     vizinho_radio: bool
     superspeed_no_hub: bool
@@ -184,8 +97,6 @@ class Contexto:
 
 @dataclass(frozen=True)
 class Regra:
-    """Uma linha da tabela de notas."""
-
     n: int
     quando: Callable[[Entrada, Contexto], bool]
     selo: str
@@ -203,8 +114,6 @@ class Nota:
 
 @dataclass(frozen=True)
 class Motivo:
-    """Por que este aparelho vai para esta entrada, e quanto isso vale."""
-
     razoes: tuple[Razao, ...]
     peso: str
     ganho: float
@@ -214,8 +123,6 @@ class Motivo:
 
 @dataclass(frozen=True)
 class Plano:
-    """entrada -> aparelho, e o motivo de cada um."""
-
     plano: Mapping[str, str]
     motivo: Mapping[str, Motivo]
 
@@ -228,8 +135,6 @@ class Linha:
 
 @dataclass(frozen=True)
 class Movimento:
-    """Uma ordem de serviço: o que fazer, e de onde eu sei."""
-
     titulo: str
     linhas: tuple[Linha, ...]
     essencial: bool = False
@@ -239,8 +144,6 @@ class Movimento:
 
 @dataclass(frozen=True)
 class Veredito:
-    """O julgamento de uma entrada para o aparelho que está na mão."""
-
     v: str
     texto: str
     porque: str
@@ -248,8 +151,6 @@ class Veredito:
 
 @dataclass(frozen=True)
 class Mudanca:
-    """Um aparelho que mudou de caminho entre duas leituras."""
-
     aparelho: Aparelho
     antes: str | None
     agora: str | None
@@ -259,8 +160,6 @@ class Mudanca:
 
 @dataclass(frozen=True)
 class SemEntrada:
-    """Um aparelho que a leitura vê e o mapa não sabe onde está."""
-
     aparelho: Aparelho
     caminho: str
     regiao: str | None
@@ -275,8 +174,6 @@ class Adaptador:
 
 @dataclass(frozen=True)
 class Controle:
-    """Um controle e o adaptador em que ele JÁ está — o bond nasce preso."""
-
     nome: str
     mic: bool
     onde: str
@@ -304,14 +201,12 @@ _CAMINHO = re.compile(r"^(\d+)-(.+)$")
 
 
 def _chaves_em_ordem_js(d: Mapping[str, object]) -> list[str]:
-    """As chaves na ordem em que o JavaScript as percorre."""
     inteiras = sorted((k for k in d if _SO_DIGITOS.match(k)), key=int)
     vistas = set(inteiras)
     return inteiras + [k for k in d if k not in vistas]
 
 
 def todas_as_entradas(faces: Iterable[Face]) -> list[Entrada]:
-    """Todas as entradas de todas as faces, incluindo as da ponta do extensor."""
     fora: list[Entrada] = []
     for face in faces:
         for entrada in face.entradas:
@@ -322,7 +217,6 @@ def todas_as_entradas(faces: Iterable[Face]) -> list[Entrada]:
 
 
 def por_num(faces: Iterable[Face], n: str | None) -> Entrada | None:
-    """A entrada de número ``n``, ou ``None`` se não existe em face nenhuma."""
     if n is None:
         return None
     for entrada in todas_as_entradas(faces):
@@ -361,12 +255,10 @@ def _classe_de(mesa: Mesa, ident: str | None) -> str | None:
 
 
 def eh_radio(classe: str | None) -> bool:
-    """Emite em 2,4 GHz e, portanto, atrapalha e é atrapalhado por vizinho."""
     return classe in CLASSES_DE_RADIO
 
 
 def entrada_de_em(plano: Mapping[str, str], ident: str) -> str | None:
-    """A entrada que este aparelho ocupa dentro de um plano (ou da alocação)."""
     for entrada, quem in plano.items():
         if quem == ident:
             return entrada
@@ -374,7 +266,6 @@ def entrada_de_em(plano: Mapping[str, str], ident: str) -> str | None:
 
 
 def ocupada(faces: Iterable[Face], plano: Mapping[str, str], entrada: Entrada) -> bool:
-    """Um dongle na entrada-filha ocupa também a entrada-mãe: o extensor fica ali."""
     if entrada.n in plano:
         return True
     if entrada.filho is not None and entrada.filho.n in plano:
@@ -384,7 +275,6 @@ def ocupada(faces: Iterable[Face], plano: Mapping[str, str], entrada: Entrada) -
 
 
 def alocacao(mapa: Mapa, leitura: Leitura) -> dict[str, str]:
-    """entrada -> id do aparelho. **Derivado**, nunca guardado."""
     fora: dict[str, str] = {}
     for entrada in _chaves_em_ordem_js(mapa):
         caminho = mapa[entrada]
@@ -396,7 +286,6 @@ def alocacao(mapa: Mapa, leitura: Leitura) -> dict[str, str]:
 
 
 def caminho_do_hub(mesa: Mesa) -> str | None:
-    """O caminho do hub externo AGORA — ``None`` quando ele não está na mesa."""
     for aparelho in mesa.aparelhos:
         if aparelho.classe == "hub":
             return mesa.leitura.get(aparelho.id)
@@ -404,7 +293,6 @@ def caminho_do_hub(mesa: Mesa) -> str | None:
 
 
 def regiao_do_caminho(caminho: str | None, caminho_hub: str | None) -> str | None:
-    """``"hub"``, ``"pc"`` ou ``None`` — deduzido do barramento, não chutado."""
     if not caminho_hub or not caminho:
         return None
     if caminho.startswith(caminho_hub + "."):
@@ -417,7 +305,6 @@ def regiao_do_caminho(caminho: str | None, caminho_hub: str | None) -> str | Non
 
 
 def sem_entrada(mesa: Mesa) -> list[SemEntrada]:
-    """Os aparelhos que a leitura vê e o mapa não sabe onde estão."""
     conhecidos = {mesa.mapa[k] for k in _chaves_em_ordem_js(mesa.mapa)}
     hub = caminho_do_hub(mesa)
     fora: list[SemEntrada] = []
@@ -430,7 +317,6 @@ def sem_entrada(mesa: Mesa) -> list[SemEntrada]:
 
 
 def candidatas(mesa: Mesa, regiao: str) -> list[Entrada]:
-    """As entradas daquela região que ainda não foram declaradas."""
     declaradas = set(mesa.mapa)
     alvo = "hub" if regiao == "hub" else "pc"
     return [e for e in todas_as_entradas(mesa.faces) if e.n not in declaradas and e.onde == alvo]
@@ -495,7 +381,6 @@ REGRAS: Mapping[str, tuple[Regra, ...]] = {
 
 
 def _bonus_separacao(entrada: Entrada, ja_postos: Sequence[Entrada]) -> tuple[int, Razao | None]:
-    """Quanto mais longe do irmão mais próximo, melhor: +6 por posição, teto 6."""
     if not ja_postos or entrada.pos is None:
         return 0, None
     d = min(abs((q.pos or 0) - entrada.pos) for q in ja_postos)
@@ -508,7 +393,6 @@ def _bonus_separacao(entrada: Entrada, ja_postos: Sequence[Entrada]) -> tuple[in
 
 
 def _usb_do_wifi(mesa: Mesa) -> int | None:
-    """A velocidade que o adaptador Wi-Fi alcança (``None``: não se sabe, ou não há adaptador)."""
     for aparelho in mesa.aparelhos:
         if aparelho.classe == "wifi":
             return aparelho.usb
@@ -516,15 +400,12 @@ def _usb_do_wifi(mesa: Mesa) -> int | None:
 
 
 def _wifi_superspeed(mesa: Mesa) -> bool:
-    """O adaptador Wi-Fi não é USB 2 sabido e o hub tem entrada USB 3: o tráfego dele pode ser
-    SuperSpeed."""
     return _usb_do_wifi(mesa) != 2 and any(
         e.onde == "hub" and e.usb == 3 for e in todas_as_entradas(mesa.faces)
     )
 
 
 def _superspeed_no_hub(mesa: Mesa, plano: Mapping[str, str], aloc: Mapping[str, str]) -> bool:
-    """O Wi-Fi que não é USB 2 sabido está (ou vai ficar) numa entrada USB 3 do hub?"""
     for aparelho in mesa.aparelhos:
         if aparelho.classe != "wifi":
             continue
@@ -545,7 +426,6 @@ def nota_de(
     ja_postos: Sequence[Entrada],
     aloc: Mapping[str, str],
 ) -> Nota:
-    """A nota deste aparelho nesta entrada, com os porquês que a explicam."""
     face = _face_da_entrada(mesa.faces, entrada.n)
     vizinho: str | None = None
     if entrada.par:
@@ -593,14 +473,12 @@ def _sem_proibicao(_entrada: Entrada) -> bool:
 
 
 def _receita_manda_mover(de: str | None, para: str | None, motivo: Motivo | None) -> bool:
-    """A ÚNICA regra de *"isto vira ordem de serviço"* — e tem um dono só."""
     if not para or de == para:
         return False
     return not de or (motivo is not None and motivo.ganho > 0)
 
 
 def planejar(mesa: Mesa, op: Opcoes | None = None) -> Plano:
-    """O melhor arranjo, e por quê — entrada por entrada."""
     op = op or Opcoes()
     proibida = op.proibir or _sem_proibicao
     aloc = alocacao(mesa.mapa, mesa.leitura)
@@ -647,13 +525,6 @@ def _o_que_o_plano_nao_sabe_arrumar_fica(
     motivo: dict[str, Motivo],
     aloc: Mapping[str, str],
 ) -> None:
-    """O aparelho de classe fora de ``ORDEM_DE_DECISAO`` fica onde está, e a entrada fica com ele.
-
-    AS-DICAS-SAO-CARTOES-COM-UM-GESTO-01 (04/10/2026, pré-condição do botão de cada cartão): um
-    pendrive, uma placa de captura ou um Wi-Fi que a máquina não classificou nunca entra no
-    plano; sem esta reserva a entrada dele valia como livre, outro aparelho a recebia e o mapa
-    dizia «sai daqui» sem destino. Fica no plano com o motivo «fica» (``ganho`` zero).
-    """
     for aparelho in mesa.aparelhos:
         if aparelho.classe in ORDEM_DE_DECISAO:
             continue
@@ -677,7 +548,6 @@ def _o_mapa_so_move_o_que_a_receita_manda(
     aloc: Mapping[str, str],
     proibida: Callable[[Entrada], bool],
 ) -> None:
-    """``D-MAPA-SEM-RECEITA`` (25/08/2026): se não há ordem, o mapa não move nada."""
     for aparelho in mesa.aparelhos:
         de = entrada_de_em(aloc, aparelho.id)
         para = entrada_de_em(plano, aparelho.id)
@@ -719,7 +589,6 @@ def _motivo_de(
     aloc: Mapping[str, str],
     nota: Nota,
 ) -> Motivo:
-    """Quanto este destino melhora — e se o movimento foi forçado por terceiro."""
     tomada = bool(atual and plano.get(atual) and plano.get(atual) != aparelho.id)
     entrada_atual = por_num(mesa.faces, atual) if (atual and not tomada) else None
     nota_atual = (
@@ -752,7 +621,6 @@ def _intercambiaveis_ficam(
     ja_postos: Sequence[Entrada],
     aloc: Mapping[str, str],
 ) -> None:
-    """A segunda regra que salva a credibilidade: irmão não troca com irmão."""
     por_modelo: dict[str, list[Aparelho]] = {}
     for aparelho in mesa.aparelhos:
         por_modelo.setdefault(f"{aparelho.classe}|{aparelho.nome}", []).append(aparelho)
@@ -799,7 +667,6 @@ def _intercambiaveis_ficam(
 
 
 def _em_atributo(texto: str) -> str:
-    """O texto como o ``emAtributo`` da página o escapa (o título vai direto ao ``innerHTML``)."""
     return (texto.replace("&", "&amp;").replace('"', "&quot;").replace("'", "&#39;")
             .replace("<", "&lt;").replace(">", "&gt;"))
 
@@ -819,7 +686,6 @@ _FECHO = Movimento(
 
 
 def receita(mesa: Mesa, op: Opcoes | None = None) -> list[Movimento]:
-    """Só entra aqui o que MELHORA."""
     resultado = planejar(mesa, op)
     aloc = alocacao(mesa.mapa, mesa.leitura)
     movimentos: list[Movimento] = []
@@ -874,7 +740,6 @@ def _linha_de_hoje(mesa: Mesa, aparelho: Aparelho, de: str | None) -> Linha:
 
 
 def frase_da_colada(tipo: str, entrada: str) -> str:
-    """O porquê do «vale evitar»: «colada no Mouse, na Entrada 7» (``entrada`` já pelo dono)."""
     return f"colada no {tipo}, {com_artigo(entrada, em=True)}"
 
 
@@ -884,7 +749,6 @@ def julgar(
     mesa: Mesa,
     segurando: str | None = None,
 ) -> Veredito | None:
-    """O que dizer desta entrada para o aparelho que está na mão do usuário."""
     aloc = alocacao(mesa.mapa, mesa.leitura)
 
     quem = aloc.get(entrada.n)
@@ -971,11 +835,6 @@ def julgar(
 
 
 def julgar_o_controle_no_cabo(*, em_hub: bool, quedas: int | None) -> Veredito:
-    """O que dizer de uma entrada onde o controle da Sony foi medido: serve ou vale evitar.
-
-    Só o que a medida da própria entrada diz: o hub no caminho ou as quedas dos últimos sete
-    dias. Quedas desconhecidas (``None``) não condenam a entrada.
-    """
     if em_hub:
         return Veredito(
             "evite", "Vale evitar", "num hub: o controle pode cair quando o hub divide a energia"
@@ -987,7 +846,6 @@ def julgar_o_controle_no_cabo(*, em_hub: bool, quedas: int | None) -> Veredito:
 
 
 def _veredito_da_altura(altura: str | None) -> Veredito:
-    """O dongle sem outro motivo serve, com a altura que a pessoa respondeu ou a entrada direta."""
     return Veredito("serve", "Serve", FRASE_DA_ALTURA.get(altura or "", FRASE_SEM_ALTURA))
 
 
@@ -1009,15 +867,7 @@ VARIANTES: tuple[Variante, ...] = (
 )
 
 
-def variante_por_id(ident: str) -> Variante:
-    for variante in VARIANTES:
-        if variante.id == ident:
-            return variante
-    return VARIANTES[0]
-
-
 def consequencias(mesa: Mesa, op: Opcoes | None = None) -> list[str]:
-    """O que se perde nesta variante, **em palavra**."""
     plano = planejar(mesa, op).plano
     fora: list[str] = []
 
@@ -1051,7 +901,6 @@ def consequencias(mesa: Mesa, op: Opcoes | None = None) -> list[str]:
 
 
 def qualidade(mesa: Mesa, op: Opcoes | None = None) -> int:
-    """A nota total de um plano. **Só** para ordenar variantes entre si."""
     resultado = planejar(mesa, op)
     aloc = alocacao(mesa.mapa, mesa.leitura)
     total = 0
@@ -1071,7 +920,6 @@ def qualidade(mesa: Mesa, op: Opcoes | None = None) -> int:
 
 
 def reexame(mesa: Mesa, antes: Leitura, agora: Leitura) -> list[Mudanca]:
-    """Quem mudou de lugar entre duas leituras — e para onde, quando dá para saber."""
     por_caminho: dict[str, str] = {}
     for entrada in _chaves_em_ordem_js(mesa.mapa):
         por_caminho[mesa.mapa[entrada]] = entrada
@@ -1096,7 +944,6 @@ SLOTS = SLOTS_POR_SEGUNDO
 
 
 def adaptadores_da_mesa(mesa: Mesa) -> tuple[Adaptador, ...]:
-    """Os adaptadores Bluetooth e a entrada de cada um, quando é sabida."""
     aloc = alocacao(mesa.mapa, mesa.leitura)
     fora: list[Adaptador] = []
     for aparelho in mesa.aparelhos:
@@ -1118,7 +965,6 @@ def plano_dos_controles(
     controles: Sequence[Controle],
     adaptadores: Sequence[Adaptador],
 ) -> PlanoDosControles:
-    """Em qual adaptador cada controle deve ficar."""
     if not adaptadores:
         return PlanoDosControles((), {}, {}, cabe=False, sobra=0)
 

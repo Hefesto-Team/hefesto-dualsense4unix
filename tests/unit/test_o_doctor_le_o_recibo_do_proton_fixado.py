@@ -1,13 +1,3 @@
-"""O-DOCTOR-LE-O-RECIBO-DO-PROTON-FIXADO-01 — o doctor lê o recibo do Proton fixado.
-
-A O-PROTON-NOVO-SO-ENTRA-NO-LUGAR-DO-FIXADO-SE-PASSAR-NAS-PROVAS-01 foi arquivada
-dizendo que o doctor lia o recibo, e nada no produto o lia. Agora o ``hefesto
-doctor`` tem um bloco do Proton fixado: se tem o recibo «passou», se o Proton
-sumiu do disco, o que o recibo diz de cada Proton instalado e em que versão roda
-cada jogo que a Steam mapeou. O recibo e o pino são achados pelo resolvedor das
-instalações (``encontrar_arquivo_do_repo``), e não só pelo checkout.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -34,7 +24,6 @@ SCRIPT_DO_PROTON = "import os\n"
 
 
 def _proton_de_mentira(compat: Path, nome: str, *, cumpre_o_contrato: bool = True) -> Path:
-    """Uma pasta de Proton com o ``proton``, o ``version`` e as strings que o contrato pede."""
     pasta = compat / nome
     wine = pasta / "files" / "lib" / "wine"
     wine.mkdir(parents=True)
@@ -71,7 +60,6 @@ def _tags(linhas: list[tuple[str, str]]) -> list[str]:
 
 
 def test_o_fixado_com_recibo_passou_e_ok(tmp_path: Path) -> None:
-    """Prova da D-1710-O-DOCTOR-MOSTRA-O-PROTON-FIXADO-E-O-DE-CADA-JOGO."""
     _proton_de_mentira(tmp_path, FIXADA)
     linhas = _linhas(tmp_path, recibo=RECIBO_PASSOU)
     assert linhas[0] == (
@@ -174,8 +162,6 @@ def test_o_nome_interno_da_pasta_conta_como_presente(tmp_path: Path) -> None:
 
 @pytest.fixture
 def doctor_sem_o_resto(monkeypatch: pytest.MonkeyPatch) -> Callable[[list[tuple[str, str]]], int]:
-    """O ``doctor_cmd`` com tudo menos o bloco do Proton trocado por nada; devolve o rc."""
-
     async def sem_daemon() -> list[tuple[str, str]]:
         return []
 
@@ -226,7 +212,6 @@ def test_o_recibo_e_achado_onde_a_instalacao_o_pos(
 
 
 def test_o_recibo_e_o_pino_desta_casa_dao_ok_no_doctor(tmp_path: Path) -> None:
-    """Ponta a ponta com o recibo e o pino versionados: o fixado instalado confere."""
     from hefesto_dualsense4unix.integrations import proton_pin as pp
 
     conf = pp.default_pin_conf_path()
@@ -245,7 +230,6 @@ def test_o_recibo_e_o_pino_desta_casa_dao_ok_no_doctor(tmp_path: Path) -> None:
 def test_sem_steam_na_maquina_o_doctor_nao_avisa_o_proton_fora_do_disco(
     tmp_path: Path,
 ) -> None:
-    """Numa casa sem Steam, o fixado fora do disco é informação, e o pino ainda confere."""
     linhas = qp.linhas_do_doctor_desta_maquina(home=tmp_path)
     assert qp.TAG_WARN not in _tags(linhas), linhas
     assert any(t == qp.TAG_INFO and "nenhuma Steam" in x for t, x in linhas), linhas
@@ -253,7 +237,6 @@ def test_sem_steam_na_maquina_o_doctor_nao_avisa_o_proton_fora_do_disco(
 
 
 def test_sem_steam_o_pino_que_diverge_do_recibo_ainda_avisa(tmp_path: Path) -> None:
-    """Sem Steam pula só o disco e os jogos: o pino contra o recibo continua régua."""
     linhas = qp.linhas_do_doctor(
         recibo=qp.ler_recibo(RECIBO_PASSOU),
         pino={"name": FIXADA, "sha256": "b" * 64},

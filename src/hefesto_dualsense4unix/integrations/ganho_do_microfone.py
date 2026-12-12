@@ -1,5 +1,3 @@
-"""O GANHO DE ENTRADA DO MICROFONE — leitor, escritor e a placa onde ele vive."""
-
 from __future__ import annotations
 
 import re
@@ -10,16 +8,13 @@ from hefesto_dualsense4unix.integrations import porta_do_som
 
 _CAPACIDADE_DE_GANHO = "cvolume"
 
-GANHO_PADRAO_PCT = 100
 
 def _nome_do_scontrol(crua: str) -> str:
-    """`'Headset',0` -> `Headset,0` — o que o `amixer sset` aceita em argv."""
     achado = re.match(r"^\s*'(.*)',(\d+)\s*$", crua)
     return f"{achado.group(1)},{achado.group(2)}" if achado else crua.strip()
 
 
 def elemento_e_ganho_do_scontents(texto: str) -> tuple[str, int, float] | None:
-    """`(elemento, por cento, dB)` — o NOME é o que o escritor precisa."""
     tem_ganho = False
     nome = ""
     for linha in (texto or "").splitlines():
@@ -41,7 +36,6 @@ def elemento_e_ganho_do_scontents(texto: str) -> tuple[str, int, float] | None:
 
 
 def placa_do_controle(uniq: str, na_mesa: Sequence[str]) -> str:
-    """A placa ALSA deste controle, ou `""` quando não há."""
     from hefesto_dualsense4unix.integrations import eleicao_de_microfone
 
     if not uniq:
@@ -63,24 +57,6 @@ def placa_do_controle(uniq: str, na_mesa: Sequence[str]) -> str:
 def definir(
     uniq: str, por_cento: int, na_mesa: Sequence[str]
 ) -> tuple[int, float] | None:
-    """Escreve o ganho de entrada no APARELHO e devolve o que ele ficou.
-
-    **ESTE É O ESCRITOR QUE FALTAVA.** O ganho nasceu em 20/09 com leitor,
-    barra, número, cinza e razão — e nada que o mudasse. A tela mostrava o
-    valor e não havia onde pegá-lo: *"o efeito pronto e sem escolha"*, que é o
-    defeito-mãe desta casa, desta vez do lado de fora.
-
-    **O RETORNO É A RELEITURA, NÃO O PEDIDO**, e é a regra da casa para valor
-    com dono: o `amixer` arredonda para o passo da placa (a do DualSense anda
-    de 1 em 1 dentro de 0-101, e nem toda placa é assim), então devolver o que
-    se pediu faria a tela publicar um número que o aparelho não tem. Quem
-    responde quanto o ganho ficou é o ganho.
-
-    `None` = não consegui escrever nem reler: sem placa (o rádio), sem
-    `amixer`, ou o elemento de ganho não existe nesta placa. Quem chama
-    transforma isso em recusa com razão — nunca em silêncio, e nunca num
-    número inventado.
-    """
     placa = placa_do_controle(uniq, na_mesa)
     if not placa:
         return None

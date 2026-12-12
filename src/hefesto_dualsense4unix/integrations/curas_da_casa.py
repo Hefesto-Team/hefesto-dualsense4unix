@@ -1,10 +1,3 @@
-"""As curas da casa que uma atualização do sistema pode desfazer, numa resposta só.
-
-Quatro perguntas, lidas como o doctor lê: os módulos DKMS (o ``fonte-<kernel>.txt`` e o
-``srcversion`` do módulo carregado), as MARCA_ do BlueZ no ``bluetoothd`` que o systemd executa,
-a versão do PipeWire contra o ``BASELINE`` e a MARCA_ do portal de captura. Só lê, nunca levanta,
-e responde «não se aplica» onde a cura não vale (outra distribuição, peça opt-in que não está).
-"""
 from __future__ import annotations
 
 import contextlib
@@ -59,7 +52,6 @@ def _rodar(argv: Sequence[str]) -> str | None:
 
 
 def _pasta_dos_assets() -> Path:
-    """A pasta `assets/` desta instalação: a do clone ou a do `share/` que traz os BASELINE."""
     achado = encontrar_arquivo_do_repo("assets/bluez-backport/BASELINE")
     if achado is not None:
         return achado.parent.parent
@@ -68,8 +60,6 @@ def _pasta_dos_assets() -> Path:
 
 @dataclass(frozen=True)
 class Maquina:
-    """Onde as perguntas leem. O lar de mentira desvia cada raiz e o executor dos comandos."""
-
     sys_module: Path = Path("/sys/module")
     dkms: Path = Path("/var/lib/dkms")
     preferencias_do_apt: Path = Path("/etc/apt/preferences.d")
@@ -102,8 +92,6 @@ MAQUINA = Maquina()
 
 @dataclass(frozen=True)
 class Cura:
-    """Uma cura: ``estado`` é :data:`VALE`, :data:`CAIU` ou :data:`NAO_SE_APLICA`."""
-
     id: str
     nome: str
     estado: str
@@ -146,9 +134,6 @@ _TETO_DOS_MODINFOS = 32
 
 
 def _assinatura(maquina: Maquina, kernel: str, arquivo: str) -> tuple[object, ...] | None:
-    """O que muda quando o módulo muda: o ``.ko`` (tamanho e ``mtime``) e o ``modules.dep`` do
-    kernel, que o ``depmod`` regrava a cada módulo novo. Sem o ``.ko`` no disco, ``None``: não
-    há o que lembrar."""
     ko = None
     with contextlib.suppress(OSError):
         ko = Path(arquivo).stat()
@@ -162,8 +147,6 @@ def _assinatura(maquina: Maquina, kernel: str, arquivo: str) -> tuple[object, ..
 
 
 def _modinfo(maquina: Maquina, kernel: str, nome: str) -> dict[str, str]:
-    """Os campos ``filename`` e ``srcversion`` do ``modinfo``, lembrados enquanto a
-    assinatura do módulo no disco for a mesma: a aba Conexões pergunta a cada segundo."""
     chave = (maquina, kernel, nome)
     lembrado = _modinfos_lembrados.get(chave)
     if lembrado is not None:
@@ -197,9 +180,6 @@ def _versao_do_dkms(pasta: Path) -> str | None:
 
 
 def ko_da_casa(dkms: Path, arquivo: Path) -> bool:
-    """O ``.ko`` é um que o DKMS da casa instalou? Igual byte a byte à cópia que ele guarda em
-    ``<dkms>/hefesto-*/kernel-*/module/``, como o ``find_module_from_ko`` do próprio ``dkms``:
-    vale em ``/updates/dkms``, ``/extra`` ou ``/updates``, o destino que cada distro dá."""
     for ligacao in dkms.glob("hefesto-*/kernel-*"):
         with contextlib.suppress(OSError):
             if filecmp.cmp(ligacao / "module" / arquivo.name, arquivo, shallow=False):
@@ -208,7 +188,6 @@ def ko_da_casa(dkms: Path, arquivo: Path) -> bool:
 
 
 def modulo(maquina: Maquina, pacote: str, nome: str, rotulo: str) -> Cura:
-    """O módulo da casa vale no kernel que roda? Sem o pacote no DKMS, não se aplica."""
     kernel = maquina.o_kernel()
     versao = _versao_do_dkms(maquina.dkms / pacote)
     if versao is None:
@@ -248,7 +227,6 @@ def modulos_da_casa(maquina: Maquina | None = None) -> Cura:
 
 
 def driver_do_dualsense(maquina: Maquina | None = None) -> Cura:
-    """O ``hid_playstation`` da casa, sozinho: o «Suporte ao controle» lê esta resposta."""
     return modulo(maquina or MAQUINA, *MODULOS[0])
 
 
@@ -263,7 +241,6 @@ def _instalado(maquina: Maquina, pacote: str) -> str:
 
 
 def bluetooth(maquina: Maquina | None = None) -> Cura:
-    """As MARCA_ do BASELINE estão no ``bluetoothd`` que o systemd executa?"""
     maquina = maquina or MAQUINA
     marcas = [v for k, v in _baseline(maquina.assets / "bluez-backport" / "BASELINE").items()
               if k.startswith("MARCA_") and v]
@@ -284,7 +261,6 @@ def bluetooth(maquina: Maquina | None = None) -> Cura:
 
 
 def som(maquina: Maquina | None = None) -> Cura:
-    """O PipeWire é o da casa, ou um da distribuição que já passou o do ``BASELINE``?"""
     maquina = maquina or MAQUINA
     alvo = _baseline(maquina.assets / "pipewire-backport" / "BASELINE").get("PW_VERSAO_UPSTREAM")
     versao = _instalado(maquina, "libpipewire-0.3-modules") if alvo else ""
@@ -299,9 +275,6 @@ def som(maquina: Maquina | None = None) -> Cura:
 
 
 def _de_cima_ja_cura(maquina: Maquina, base: dict[str, str], versao: str) -> bool:
-    """A versão da distribuição é igual ou maior que o piso do ``BASELINE``, na ordem do
-    ``dpkg --compare-versions``? O piso é a menor versão de cima que o construtor já conferiu
-    trazendo a correção; sem ele no ``BASELINE``, nenhuma versão vale por aqui."""
     piso = base.get("PORTAL_DE_CIMA_COM_A_CURA", "")
     if not piso:
         return False
@@ -309,10 +282,6 @@ def _de_cima_ja_cura(maquina: Maquina, base: dict[str, str], versao: str) -> boo
 
 
 def portal(maquina: Maquina | None = None) -> Cura:
-    """A MARCA_ do cosmic-protocols#92 está no portal de captura do COSMIC? O portal da casa é
-    opt-in (``install.sh --com-tela``): sem a preferência do apt dele e sem a versão da casa,
-    não se aplica. A distribuição que já passou o piso do ``BASELINE`` traz a correção de cima e
-    vale sem lista nenhuma; as listas do instalador valem abaixo do piso."""
     maquina = maquina or MAQUINA
     base = _baseline(maquina.assets / "portal-cosmic-backport" / "BASELINE")
     pacote, programa = base.get("PORTAL_PACOTE", ""), base.get("PORTAL_EXEC", "")
@@ -361,7 +330,6 @@ def _build_trocado(maquina: Maquina) -> bool:
 
 
 def pede_reinicio(maquina: Maquina | None = None, *, trocou_em: float = 0.0) -> str:
-    """O porquê de o computador pedir reinício; vazio se não pede. Some no boot seguinte."""
     maquina = maquina or MAQUINA
     modulos = maquina.no_sistema("lib/modules")
     if maquina.no_sistema("run/reboot-required").exists():
@@ -376,7 +344,6 @@ def pede_reinicio(maquina: Maquina | None = None, *, trocou_em: float = 0.0) -> 
 
 
 def curas(maquina: Maquina | None = None) -> list[Cura]:
-    """As quatro respostas, na ordem da tela: módulos, Bluetooth, som e portal."""
     maquina = maquina or MAQUINA
     return [modulos_da_casa(maquina), bluetooth(maquina), som(maquina), portal(maquina)]
 
@@ -386,8 +353,6 @@ _trava = threading.Lock()
 
 
 def curas_de_agora(agora: Callable[[], float] = time.monotonic) -> list[Cura]:
-    """As :func:`curas` da :data:`MAQUINA`, lembradas por :data:`VALIDADE_S`: a tela pergunta
-    sem reler os binários a cada volta."""
     chave = id(MAQUINA)
     with _trava:
         lembrada = _lembradas.get(chave)
@@ -401,7 +366,6 @@ def curas_de_agora(agora: Callable[[], float] = time.monotonic) -> list[Cura]:
 
 
 def resumo(respostas: Sequence[Cura]) -> Cura:
-    """A linha «Correções do sistema»: verde com todas de pé, aviso com a frase da que caiu."""
     caidas = [c for c in respostas if c.estado == CAIU]
     if caidas:
         frase = caidas[0].frase if len(caidas) == 1 else (
@@ -413,7 +377,6 @@ def resumo(respostas: Sequence[Cura]) -> Cura:
 
 
 def linhas_de_aviso(respostas: Sequence[Cura] | None = None) -> list[str]:
-    """Uma linha por cura caída, com a cura: o que o aviso do boot escreve."""
     lidas = curas_de_agora() if respostas is None else respostas
     return [f"{c.frase} — {c.dica}" for c in lidas if c.estado == CAIU]
 
@@ -425,8 +388,6 @@ def avisar_uma_vez_por_kernel(
     estado: Path | None = None,
     notificar: Callable[[str, str], bool] | None = None,
 ) -> bool | None:
-    """A notificação do sistema, uma vez por kernel. ``None``: nada a dizer, ou já dito neste
-    kernel; ``False``: a área de trabalho recusou, e o aviso fica para a próxima tentativa."""
     total = resumo(curas_de_agora() if respostas is None else respostas)
     if total.estado != CAIU:
         return None

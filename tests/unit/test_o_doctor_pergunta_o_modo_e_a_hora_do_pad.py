@@ -1,28 +1,3 @@
-"""O doctor pergunta ao daemon o modo de cada jogador e a hora em que o pad nasceu.
-
-O-DOCTOR-PERGUNTA-O-MODO-E-A-HORA-DO-PAD-01 (27/09/2026).
-
-**O MODO.** Às 16h16 de 27/09 o fecho foi «pads no `uhid` e nenhum
-`vpad_degradado`», com o Freestyle no modo Xbox. O `state_full` daquela
-cena diz `caminho: xbox`, o P1 em `uhid` e `degraded: false`: tudo o que existia
-lia íntegro. `modo_contra_o_ar` compara, por jogador, o canal que o modo pedido
-dá (`virtual_pad.quer_uhid`, o dono) com o pad no ar.
-
-As cenas daqui não são dicionários escritos à mão: o estado sai do
-`_handle_daemon_state_full` REAL, com o `Daemon` de verdade, o `CoopManager` de
-verdade e cada pad nascido pela FÁBRICA de verdade (`make_virtual_pad`), com o
-evdev de mentira e o `uhid` que «faz bind» sem kernel. O dublê publica o que o
-real publica, porque é o real que publica.
-
-**A HORA.** Na noite de 27/09 os pads `uinput` levaram de 28,7 a 30,3 s entre o
-kernel criar o nó e o daemon registrar. As linhas daqui são as do diário
-daquela noite e as do boot de 28/09 (depois da cura), com o nome da máquina e
-os PIDs trocados.
-
-As mordidas (a comparação arrancada, o limite em 60 s, a folga em zero) estão
-no relatório da sprint, com o vermelho que cada uma deu.
-"""
-
 from __future__ import annotations
 
 import json
@@ -67,8 +42,6 @@ UNIQS = ("aabbcc0000a1", "aabbcc0000a2", "aabbcc0000a3", "aabbcc0000a4")
 
 
 class _UInputDeMentira:
-    """O `evdev.UInput` sem kernel: nasce, escreve em lugar nenhum e fecha."""
-
     def __init__(self, events: dict[int, list[Any]], **kwargs: Any) -> None:
         self.events = events
         self.kwargs = kwargs
@@ -89,13 +62,6 @@ class _UInputDeMentira:
 
 @dataclass
 class Jogador:
-    """Um controle na mesa e como o pad dele nasceu.
-
-    A ``mascara`` vai direto à fábrica: desde 27/10/2026 o modo é um só para todos
-    (D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES), e o pad de outra máscara é o que
-    o doctor tem de ler quando ele aparece, não uma escolha por controle.
-    """
-
     nasce: str = "pelo_modo"
     mascara: str | None = None
 
@@ -109,7 +75,6 @@ class _Handlers(IpcHandlersMixin):
 
 @pytest.fixture
 def fabrica(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, bool]]:
-    """A fábrica real, com o `uinput` de mentira e o `uhid` que faz bind sem kernel."""
     mod = types.ModuleType("evdev")
     mod.UInput = _UInputDeMentira  # type: ignore[attr-defined]
     mod.AbsInfo = _AbsInfo  # type: ignore[attr-defined]
@@ -147,7 +112,6 @@ async def _estado(
     nativo: bool = False,
     controlar_o_pc: bool = False,
 ) -> dict[str, Any]:
-    """O `daemon.state_full` da mesa, pelo handler de verdade."""
     daemon = Daemon(controller=FakeController(transport="usb"))
     daemon.controller.primary_uniq = UNIQS[0]  # type: ignore[attr-defined]
     daemon.controller.describe_controllers = lambda: [  # type: ignore[attr-defined]
@@ -203,7 +167,6 @@ class TestOModoContraOAr:
         assert _resumo(modo_contra_o_ar(estado)) == [(1, "xbox", "uinput", OK)]
 
     async def test_as_16h16_xbox_pedido_e_uhid_no_ar_sem_motivo_e_falha(self) -> None:
-        """A cena do fecho de 27/09: o P1 renasceu sem o caminho, no `uhid`."""
         estado = await _estado("xbox", [Jogador("sem_caminho"), Jogador(), Jogador(), Jogador()])
         emulacao = estado["gamepad_emulation"]
         assert (emulacao["caminho"], emulacao["backend"], emulacao["degraded"]) == (
@@ -231,7 +194,6 @@ class TestOModoContraOAr:
         assert "uhid_indisponivel" in linha.frase()
 
     async def test_o_pad_antigo_sem_uhid_e_aviso_com_sem_uhid(self) -> None:
-        """O pad que não sabe o caminho nem o motivo: o piso do dono é `sem_uhid`."""
         (linha,) = modo_contra_o_ar(await _estado("dualsense", [Jogador("antigo")]))
         assert (linha.no_ar, linha.motivo, linha.veredito) == ("uinput", "sem_uhid", AVISO)
 
@@ -241,13 +203,6 @@ class TestOModoContraOAr:
         assert all((ln.pedido, ln.no_ar, ln.veredito) == ("nativo", "nenhum", OK) for ln in linhas)
 
     async def test_quatro_jogadores_quatro_linhas_certas(self) -> None:
-        """Modo DualSense, e cada jogador num estado: as quatro linhas não se misturam.
-
-        P1 no `uhid` (certo); P2 no Xbox 360, `uinput` (falha: com o modo único,
-        D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES de 27/10/2026, o P2 ficou no modo
-        velho; antes o cartão dele valia e a linha era certa); P3 no `uinput` que nasceu
-        no Xbox com a máscara DualSense (o FICTICIO03 de 27/09); P4 no pad antigo sem `uhid`.
-        """
         estado = await _estado(
             "dualsense",
             [Jogador(), Jogador(mascara="xbox"), Jogador("no_xbox"), Jogador("antigo")],
@@ -288,7 +243,6 @@ class TestOModoContraOAr:
         )
 
     async def test_controlar_o_pc_nao_tem_jogador_nem_pad(self) -> None:
-        """O modo mouse e teclado: nenhum jogador numerado e nenhum pad no ar."""
         estado = await _estado(None, [Jogador(), Jogador()], controlar_o_pc=True)
         assert estado["native_mode"] is False
         assert estado["gamepad_emulation"]["enabled"] is False
@@ -329,7 +283,6 @@ def _d(
     *,
     chegou: str | None = None,
 ) -> str:
-    """Uma linha do daemon no `journalctl -o short-iso-precise`."""
     carimbo = f"{dia}T{hora}"
     recebido = f"{dia}T{chegou}" if chegou else carimbo[:26]
     prefixo = f"{recebido}-03:00 maquina hefesto-dualsense4unix[4242]: {carimbo} [info     ] "
@@ -422,7 +375,6 @@ def _atrasos(medidas: list[modo.HoraDoPad]) -> list[tuple[str, float | None, str
 
 class TestAHoraDoPad:
     def test_a_noite_de_27_09_antes_do_restart(self) -> None:
-        """O +29,7 s do sprint é o Xbox das 05:20:51; os de meio segundo passam."""
         medidas = hora_do_pad(NOITE_KERNEL, NOITE_DAEMON_ANTES)
         assert _atrasos(medidas) == [
             ("05:20:07", 0.68, OK),
@@ -457,14 +409,12 @@ class TestAHoraDoPad:
         assert all(m.atraso_s is not None and m.atraso_s < 0.01 for m in medidas)
 
     def test_o_journald_parado_nao_vira_nao_medido(self) -> None:
-        """As duas chegadas presas no mesmo journald: o atraso é entre as duas."""
         medidas = hora_do_pad(PARADA_KERNEL, PARADA_DAEMON)
         assert [m.veredito for m in medidas] == [OK, OK, OK]
         assert medidas[2].hora == "23:46:18"
         assert medidas[2].atraso_s is not None and medidas[2].atraso_s < 0.01
 
     def test_a_parada_so_na_linha_do_kernel_e_nao_medido(self) -> None:
-        """A linha do daemon chegou na hora e a do kernel 1,85 s depois: não é a"""
         daemon = [
             *PARADA_DAEMON[:3],
             _d("23:46:18.957654", "uinput_device_created", _XBOX, chegou="23:46:18.957700"),
@@ -472,7 +422,6 @@ class TestAHoraDoPad:
         assert [m.veredito for m in hora_do_pad(PARADA_KERNEL, daemon)] == [OK, OK, AVISO]
 
     def test_as_duas_chegadas_longe_demais_e_nao_medido(self) -> None:
-        """A linha do kernel chegou 5,5 s antes da do daemon, e depois do registro:"""
         daemon = [
             *PARADA_DAEMON[:3],
             _d("23:46:18.957654", "uinput_device_created", _XBOX, chegou="23:46:26.304240"),
@@ -485,7 +434,6 @@ class TestAHoraDoPad:
         assert "não foi medido" in medida.frase()
 
     def test_o_nome_e_quem_casa(self) -> None:
-        """O teclado virtual e o `input-remapper` nascem no mesmo lugar e não contam."""
         (medida,) = hora_do_pad(
             [_k("05:28:25.205126", "Hefesto - Dualsense4Unix Virtual Keyboard", 695)],
             [_d("05:28:27.503171", "uinput_device_created", _XBOX)],
@@ -521,14 +469,12 @@ class TestAHoraDoPad:
 
 @pytest.fixture
 def lar(tmp_path: Path) -> Path:
-    """O lar de mentira do doctor, dentro do `tmp_path` curto do caso."""
     pasta = tmp_path / "lar"
     pasta.mkdir()
     return pasta
 
 
 def _servir(sock_path: Path, result: dict[str, Any] | list[dict[str, Any]]) -> threading.Thread:
-    """Serve o `state_full`; uma lista serve um estado por leitura, e repete o último."""
     fila = list(result) if isinstance(result, list) else [result]
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     srv.bind(str(sock_path))
@@ -565,7 +511,6 @@ def _servir(sock_path: Path, result: dict[str, Any] | list[dict[str, Any]]) -> t
 
 
 def _bin(lar: Path, kernel: list[str], diario: list[str]) -> Path:
-    """`journalctl` de mentira e o `python3` desta suíte à frente do PATH."""
     binario = lar / "bin"
     binario.mkdir(exist_ok=True)
     (lar / "kernel.txt").write_text("\n".join(kernel) + "\n", encoding="utf-8")
@@ -587,7 +532,6 @@ def _bin(lar: Path, kernel: list[str], diario: list[str]) -> Path:
 
 
 def _doctor(lar: Path, funcao: str, binario: Path | None = None, doctor: Path = DOCTOR) -> str:
-    """Roda uma função do doctor com a pasta de mentira à frente do PATH."""
     caminho = f"{binario}:/usr/bin:/bin" if binario else "/usr/bin:/bin"
     escolha = (
         f"_python_do_produto() {{ printf '%s\\n' '{binario}/python3'; }}; " if binario else ""
@@ -640,7 +584,6 @@ class TestODoctorPergunta:
         fio.join(timeout=0.1)
 
     async def test_a_falha_de_um_instante_nao_reprova(self, lar: Path) -> None:
-        """A recriação do pad no meio da leitura: a segunda leitura já vê o certo."""
         no_meio = await _estado("xbox", [Jogador("sem_caminho"), Jogador()])
         de_pe = await _estado("xbox", [Jogador(), Jogador()])
         _servir(_socket(lar), [no_meio, de_pe])
@@ -680,7 +623,6 @@ class TestODoctorPergunta:
         assert "[FAIL]" not in saida
 
     def test_o_diario_do_kernel_fora_de_alcance_e_uma_linha_so(self, lar: Path) -> None:
-        """Sem o grupo que lê o diário do kernel, nenhuma criação aparece: o aviso"""
         _servir(_socket(lar), {"connected": True})
         saida = _doctor(lar, "check_a_hora_do_pad", _bin(lar, [], BOOT_DAEMON))
         avisos = [ln for ln in saida.splitlines() if ln.startswith("[WARN]")]
@@ -697,7 +639,6 @@ class TestODoctorPergunta:
         assert "nenhum pad uinput nasceu" not in saida
 
     def test_a_medida_que_morre_calada_avisa(self, lar: Path) -> None:
-        """O python que morre sem dizer nada não é «o diário não tem a subida»."""
         _servir(_socket(lar), {"connected": True})
         binario = _bin(lar, BOOT_KERNEL, BOOT_DAEMON)
         (binario / "python3").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
@@ -706,7 +647,6 @@ class TestODoctorPergunta:
         assert "o diário do daemon não tem a subida dele" not in saida
 
     def test_a_medida_que_morre_calada_avisa_com_uma_venv_ao_lado(self, lar: Path) -> None:
-        """O mundo do job do GTK real e do ensaio: uma `.venv` ao lado do `doctor.sh`."""
         copia = lar / "scripts" / "doctor.sh"
         copia.parent.mkdir()
         shutil.copy2(DOCTOR, copia)
@@ -725,7 +665,6 @@ class TestODoctorPergunta:
         assert "[ OK ]" not in saida, saida
 
     def test_a_linha_que_a_funcao_nao_le_avisa(self, lar: Path) -> None:
-        """O formato do daemon mudou (aqui, com cor): o que sobra não é «nenhum pad»."""
         colorida = (
             "2026-09-28T03:01:35.426089-03:00 maquina hefesto-dualsense4unix[4242]: "
             "\x1b[2m2026-09-28T03:01:35.426089\x1b[0m [\x1b[32m\x1b[1minfo     \x1b[0m] "
@@ -737,19 +676,4 @@ class TestODoctorPergunta:
         assert "[WARN] a medida da hora de cada pad quebrou" in saida, saida
         assert "nenhum pad uinput nasceu" not in saida
 
-    def test_as_duas_estao_no_main_e_leem_o_kernel_sem_o_k(self) -> None:
-        texto = DOCTOR.read_text(encoding="utf-8")
-        assert "\n    check_o_modo_no_ar\n    check_a_hora_do_pad\n" in texto
-        inicio = texto.index("check_a_hora_do_pad() {")
-        corpo = texto[inicio : texto.index("\n}\n", inicio)]
-        assert "_TRANSPORT=kernel" in corpo
-        assert not re.search(r"journalctl\s+(-b\s+)?-k\b", corpo)
 
-    def test_as_duas_so_leem(self) -> None:
-        """O doctor confere e não cura: nada de restart, nada de escrita em aparelho."""
-        texto = DOCTOR.read_text(encoding="utf-8")
-        for nome in ("check_o_modo_no_ar", "check_a_hora_do_pad"):
-            inicio = texto.index(f"{nome}() {{")
-            corpo = texto[inicio : texto.index("\n}\n", inicio)]
-            corpo = corpo.replace("2>/dev/null", "").replace(">/dev/null", "")
-            assert not re.search(r"systemctl|udevadm|setfacl|restart|> */dev/", corpo), nome

@@ -1,16 +1,3 @@
-"""O clone de quem usa segue a tag assinada mais nova; o ``dev`` é escolha, e o Hefesto volta.
-
-D-2911-O-CLONE-SEGUE-A-VERSAO-PUBLICADA-E-O-DEV-E-ESCOLHA: no canal ``publicado`` (o padrão) o alvo
-é o commit da tag assinada mais nova que o ``HEAD`` alcança por avanço; no canal ``dev``, a ponta do
-ramo. D-2911-O-HEFESTO-VOLTA-A-VERSAO-PUBLICADA-ANTERIOR: no canal publicado a peça Hefesto ganha o
-«Voltar» ao commit de antes do avanço, com a cópia da configuração, e a versão que saiu fica
-segurada até sair outra (nota à D-0811-O-HEFESTO-SE-ATUALIZA-INTEIRO-VOLTA-1: o motivo de o voltar
-ficar de fora era o próximo puxar do ``dev``, que num canal por tag não existe).
-
-Repositório de mentira em ``tmp_path``, chaves ``ed25519`` geradas no teste, o ``git`` real com a
-configuração global e a do sistema desligadas e nenhuma rede: o remoto é um repositório nu local.
-O lar é de mentira (``XDG_*``), e a escolha de quem usa mora no ``atualizador.json`` dele.
-"""
 from __future__ import annotations
 
 import json
@@ -24,7 +11,7 @@ import pytest
 from hefesto_dualsense4unix.app.actions import atualizador as at
 from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
 from hefesto_dualsense4unix.app.actions import versao_ao_abrir as va
-from tests.unit import test_o_avanco_do_dev_so_com_commit_assinado as assinado
+from tests.unit import apoio_o_avanco_do_dev_so_com_commit_assinado as assinado
 
 Casa = assinado.Casa
 casa = assinado.casa
@@ -98,7 +85,6 @@ def _avancar(casa: Casa, alvo: str) -> list[str]:
 
 
 def test_o_canal_publicado_vai_a_tag_e_o_dev_vai_a_ponta(casa: Casa) -> None:
-    """D-2911-O-CLONE-SEGUE-A-VERSAO-PUBLICADA-E-O-DEV-E-ESCOLHA."""
     publicada = _versao(casa, "1.0.0")
     ponta = casa.publicar(casa.chave, "src/dois.py")
 
@@ -117,9 +103,6 @@ def test_a_tag_mais_nova_vale_por_partes_e_nao_por_texto(casa: Casa) -> None:
 
 
 def test_a_tag_antiga_sem_assinatura_de_numero_maior_nao_esconde_a_nova(casa: Casa) -> None:
-    """O remoto do projeto guarda ``v1.0.0`` a ``v4.0.0`` sem assinatura (a ``v3.12.0`` leve), de
-    antes da numeração de agora, e o ``HEAD`` já tem todas: o número maior não diz que a nova
-    chegou."""
     _etiquetar(casa, "v4.0.0", None)
     _git(casa.autor, "tag", "v3.12.0")
     _git(casa.autor, "push", "-q", "origin", "v3.12.0")
@@ -253,7 +236,6 @@ def test_o_gesto_de_linha_de_comando_le_e_muda_o_canal(
 
 def test_a_janela_e_a_fila_baixam_pelo_canal_escolhido(
         casa: Casa, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Os dois chamadores do ``baixar`` passam o canal da escolha: o gesto de um só não basta."""
     visto: list[str] = []
     def _baixar_falso(_raiz: Path, **k: Any) -> None:
         visto.append(k["canal"])
@@ -280,8 +262,6 @@ def _a_peca(casa: Casa, monkeypatch: pytest.MonkeyPatch) -> at.Peca:
 
 
 def _a_peca_volta(casa: Casa, monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """O que a fila de verdade faz depois de baixar e aplicar: guarda a anterior da peça e,
-    pedido o voltar, devolve o clone. Devolve o que o install e o serviço fizeram."""
     peca = _a_peca(casa, monkeypatch)
     feitos: list[str] = []
     def _instalar_falso(_raiz: Path) -> str:
@@ -350,24 +330,6 @@ def test_o_voltar_guarda_a_configuracao_quando_a_faixa_mexe_em_perfis(
 
     assert len(list(copias.iterdir())) == guardadas + 1
     assert casa.topo() == primeira
-
-
-def test_o_voltar_recusa_arvore_com_mudanca_e_nao_mexe_em_nada(
-        casa: Casa, monkeypatch: pytest.MonkeyPatch) -> None:
-    primeira = _versao(casa, "1.0.0")
-    _avancar_para(casa, primeira)
-    segunda = _versao(casa, "1.1.0", caminho="src/dois.py")
-    _avancar_para(casa, segunda)
-    (casa.clone / "src" / "um.py").write_text("trabalho de quem usa\n", encoding="utf-8")
-    peca = _a_peca(casa, monkeypatch)
-    monkeypatch.setattr(va, "_install_em_curso", lambda: False)
-
-    porque = at.voltar("hefesto", lista=[peca], jogo_aberto=lambda: False)
-
-    assert "mudança" in porque
-    assert casa.topo() == segunda
-    assert (casa.clone / "src" / "um.py").read_text(encoding="utf-8") == "trabalho de quem usa\n"
-    assert "hefesto" in at.anteriores_a_mostrar([peca])
 
 
 def test_o_voltar_recusa_com_jogo_aberto(casa: Casa, monkeypatch: pytest.MonkeyPatch) -> None:

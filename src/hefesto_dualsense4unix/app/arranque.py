@@ -1,11 +1,9 @@
-"""O que se acerta no AMBIENTE antes de a primeira janela GTK nascer."""
 from __future__ import annotations
 
 import os
 
 
 def sanear_loaders_do_gdk_pixbuf() -> bool:
-    """Descarta um `GDK_PIXBUF_MODULE_FILE` herdado que não saiba ler SVG."""
     caminho = os.environ.get("GDK_PIXBUF_MODULE_FILE")
     if not caminho:
         return False
@@ -35,7 +33,6 @@ def sanear_loaders_do_gdk_pixbuf() -> bool:
 
 
 def de_outro_confinamento(modulo: str) -> bool:
-    """O módulo mora dentro de um pacote confinado que não é o nosso processo."""
     for raiz in ("/snap/", "/var/lib/snapd/snap/"):
         if modulo.startswith(raiz):
             return not (os.environ.get("SNAP") or "").startswith(raiz)

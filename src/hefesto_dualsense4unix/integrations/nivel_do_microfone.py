@@ -1,13 +1,3 @@
-"""Está entrando som NESTE microfone agora? O medidor da luz do mic (LUZ-DO-MIC-01, peça B).
-
-Responde por controle ``True`` (medi, há som), ``False`` (medi, não há) ou ``None`` (não sei, e
-``None`` NUNCA vira ``False``). O pico vem do servidor de som (``parec`` com ``resample.peaks=true``
-e ``--latency-msec=100``); a histerese tem TRÊS degraus (``LIMIAR_ENTRA``, ``ENTRA_S``,
-``LIMIAR_SAI``/``SEGURA_S``). O fluxo é aberto com ``stdout=subprocess.PIPE`` e mais nada, e o que
-emudece é fechado (``MUDEZ_S``): um ``parec`` vazado prende o microfone do usuário. As medições:
-``docs/research/o-porque-dos-modulos.md``, seção «nivel_do_microfone».
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -49,7 +39,6 @@ VALOR_DO_PICO = "true"
 
 
 def propriedades_do_medidor(uniq: str = "") -> dict[str, str]:
-    """As propriedades que o nosso fluxo publica no servidor de som."""
     props = {
         CHAVE_DO_PICO: VALOR_DO_PICO,
         "application.id": APLICACAO_ID,
@@ -84,8 +73,6 @@ _ESPERA_APOS_MUDEZ_S = 10.0
 
 @dataclass
 class Histerese:
-    """A régua de TRÊS degraus: amplitude, duração para entrar, tempo para sair."""
-
     limiar_entra: float = LIMIAR_ENTRA
     limiar_sai: float = LIMIAR_SAI
     segura_s: float = SEGURA_S
@@ -96,7 +83,6 @@ class Histerese:
     _viu: bool = field(default=False, init=False)
 
     def aplicar(self, pico: float, agora: float) -> bool | None:
-        """Come uma amostra e devolve o estado. Amostra suja é ignorada."""
         if not math.isfinite(pico):
             return self.estado(agora)
         valor = abs(pico)
@@ -115,7 +101,6 @@ class Histerese:
         return self.estado(agora)
 
     def estado(self, agora: float) -> bool | None:
-        """O estado AGORA — e é aqui que o tempo apaga, não só a amostra."""
         if not self._viu:
             return None
         if self._captando and (agora - self._ultimo_alto) >= self.segura_s - _FOLGA_S:
@@ -125,21 +110,18 @@ class Histerese:
 
 
 class Fluxo(Protocol):
-    """O mínimo que o medidor precisa de uma captura aberta."""
-
     @property
     def fd(self) -> int:
-        """Descritor de onde saem os float32 do pico."""
+        ...
 
     def vivo(self) -> bool:
-        """Ainda está de pé?"""
+        ...
 
     def parar(self) -> None:
-        """Fecha, sem levantar."""
+        ...
 
 
 def argv_do_medidor(fonte: str, uniq: str = "") -> list[str]:
-    """O argv do ``parec`` que mede o pico desta fonte; a fonte com nome nunca cai em outra."""
     argv = [
         "parec",
         f"--device={fonte}",
@@ -157,7 +139,6 @@ def argv_do_medidor(fonte: str, uniq: str = "") -> list[str]:
 
 
 def _ambiente_c() -> dict[str, str]:
-    """`LC_ALL=C`: a saída das ferramentas de som é TRADUZIDA nesta máquina."""
     env = dict(os.environ)
     env["LC_ALL"] = "C"
     env["LANG"] = "C"
@@ -166,8 +147,6 @@ def _ambiente_c() -> dict[str, str]:
 
 @dataclass
 class _FluxoParec:
-    """Um ``parec`` em modo de pico, visto como :class:`Fluxo`."""
-
     proc: Any
 
     @property
@@ -191,7 +170,6 @@ class _FluxoParec:
 
 
 def abrir_fluxo(fonte: str, uniq: str = "") -> Fluxo | None:
-    """Abre a captura de pico desta fonte — ``None`` quando não dá."""
     if shutil.which("parec") is None:
         logger.debug("nivel_do_mic_sem_parec", fonte=fonte)
         return None
@@ -216,8 +194,6 @@ def abrir_fluxo(fonte: str, uniq: str = "") -> Fluxo | None:
 
 @dataclass
 class _Canal:
-    """Um controle sendo medido: o fluxo aberto, a régua e o que sobrou."""
-
     uniq: str
     fonte: str
     fluxo: Fluxo
@@ -228,8 +204,6 @@ class _Canal:
 
 
 class NivelDoMicrofone:
-    """Mede o pico de cada canal pedido e responde com histerese."""
-
     def __init__(
         self,
         *,
@@ -263,7 +237,6 @@ class NivelDoMicrofone:
         self._picos_avisados_em = float("-inf")
 
     def ao_mudar(self, aviso: Callable[[], object]) -> Callable[[], None]:
-        """``aviso()`` na troca do «captando» e nos picos pedidos; devolve o desfazer."""
         with self._lock:
             self._avisos.append(aviso)
 
@@ -275,26 +248,22 @@ class NivelDoMicrofone:
         return _desfazer
 
     def avisar_os_picos(self, a_cada_s: float | None) -> None:
-        """Pede (ou cancela, com `None`) o aviso dos picos novos a cada `a_cada_s`."""
         with self._lock:
             self._picos_a_cada_s = a_cada_s
 
 
     def seguir(self, alvos: Mapping[str, str | None]) -> None:
-        """Passa a medir exatamente estes controles — nem mais, nem menos."""
         with self._lock:
             self._desejado = dict(alvos)
         if self._automatico:
             self._garantir_thread()
 
     def captando(self) -> dict[str, bool | None]:
-        """``{uniq: True|False|None}`` para tudo que :meth:`seguir` recebeu."""
         agora = self._agora()
         with self._lock:
             return {u: self._resposta(u, agora) for u in self._desejado}
 
     def captando_em(self, uniq: str) -> bool | None:
-        """A resposta de UM controle. ``None`` também para quem nem é seguido."""
         agora = self._agora()
         with self._lock:
             if uniq not in self._desejado:
@@ -302,7 +271,6 @@ class NivelDoMicrofone:
             return self._resposta(uniq, agora)
 
     def picos(self) -> dict[str, float | None]:
-        """``{uniq: pico de 0 a 1 desde a última pergunta}``; ``None`` para quem não abriu."""
         with self._lock:
             saida: dict[str, float | None] = {}
             for uniq in self._desejado:
@@ -315,7 +283,6 @@ class NivelDoMicrofone:
             return saida
 
     def parar(self) -> None:
-        """Fecha tudo. Idempotente, e não levanta."""
         self._parar.set()
         thread = self._thread
         if thread is not None and thread is not threading.current_thread():
@@ -336,7 +303,6 @@ class NivelDoMicrofone:
 
 
     def bombear(self, timeout_s: float = _ESPERA_DO_SELETOR_S) -> None:
-        """Uma volta: reconcilia os fluxos e come o que chegou."""
         self._reconciliar()
         eventos = self._seletor.select(timeout=timeout_s)
         agora = self._agora()
@@ -381,7 +347,6 @@ class NivelDoMicrofone:
 
 
     def _resposta(self, uniq: str, agora: float) -> bool | None:
-        """Chamado SEMPRE com o lock tomado."""
         canal = self._canais.get(uniq)
         if canal is None:
             return None
@@ -446,10 +411,6 @@ class NivelDoMicrofone:
         logger.info("nivel_do_mic_abriu", uniq=uniq, fonte=fonte)
 
     def _tirar(self, uniq: str) -> _Canal | None:
-        """Tira o canal do dicionário e do seletor. Chamado SEMPRE com o lock tomado.
-
-        Não espera o `parec`: devolve o canal para quem chamou o largar DEPOIS de soltar o lock.
-        """
         canal = self._canais.pop(uniq, None)
         if canal is None:
             return None
@@ -461,7 +422,6 @@ class NivelDoMicrofone:
 
     @staticmethod
     def _largar(canais: Iterable[_Canal | None]) -> None:
-        """Para o fluxo de cada canal tirado (espera o `parec` morrer). Sem o lock tomado."""
         for canal in canais:
             if canal is None:
                 continue
@@ -505,7 +465,6 @@ class NivelDoMicrofone:
 def fontes_que_o_jogo_le(
     saida_source_outputs: str, nomes_por_indice: Mapping[int, str], pids_do_jogo: set[int]
 ) -> frozenset[str]:
-    """As fontes que um processo do jogo captura agora, pelo PID de cada saída de captura."""
     from hefesto_dualsense4unix.integrations.quem_ouve_o_microfone import streams_de_captura
 
     return frozenset(
@@ -516,7 +475,6 @@ def fontes_que_o_jogo_le(
 
 
 def o_jogo_le(fontes: Mapping[str, str]) -> dict[str, bool | None]:
-    """``{uniq: o jogo em cena captura a fonte dele}``; ``None`` quando não se sabe. BLOQUEIA."""
     if not fontes:
         return {}
     from hefesto_dualsense4unix.integrations.transiente_do_jogo import fontes_capturadas_pelo_jogo

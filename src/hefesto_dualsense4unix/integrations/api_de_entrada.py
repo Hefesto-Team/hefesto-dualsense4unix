@@ -1,79 +1,3 @@
-"""O que um jogo INSTALADO sabe ler de controle, lido no disco, antes de rodar.
-
-A PERGUNTA QUE ESTE MÓDULO RESPONDE — E A QUE ELE SE RECUSA A RESPONDER
-------------------------------------------------------------------------
-Ele responde: *que APIs de entrada existem dentro do executável deste jogo?*
-(SDL, XInput, DirectInput, RawInput, o plugin DualShock da Sony.)
-
-Ele **se recusa** a responder: *este jogo entende a máscara DualSense?* — e a
-recusa é medida, não covardia. Ver o parágrafo seguinte, que é a razão de este
-arquivo existir com esta forma e não com outra.
-
-O CENSO DE 16/08/2026 DERRUBOU A HEURÍSTICA QUE ESTE MÓDULO IA TER
--------------------------------------------------------------------
-O desenho pedido era: *detectar o jogo que só fala XInput e trocar a máscara
-para Xbox sozinho*. O censo dos 24 jogos instalados (instrumento
-`scripts/ensaios/api_de_entrada_dos_jogos.py`) mostrou que **a assinatura de
-disco não separa**:
-
-Dos 24 jogos, **14 caem no mesmo balde** — a assinatura "XInput e mais nada":
-
-| jogo | imports do PE | agulhas | funciona hoje com máscara DualSense? |
-|---|---|---|---|
-| **Jogo A** | (nenhum de entrada) | `rawinput,xinput` | **NÃO** — é o defeito |
-| **Jogo B** | (nenhum de entrada) | `rawinput,xinput` | **SIM** (perfil do usuário) |
-| **Jogo C** | (nenhum de entrada) | `rawinput,xinput` | **SIM** (perfil do usuário) |
-| **Jogo D** | `xinput1_4.dll` | `rawinput,xinput` | **SIM** (perfil do usuário) |
-| **Jogo E** | `xinput1_3.dll` | `rawinput,xinput` | **SIM** |
-| mais oito jogos | (nenhum de entrada) | `rawinput,xinput` | sem perfil |
-
-O Jogo A e o Jogo B têm a **mesma** assinatura na forma que importa:
-nenhum import de entrada, `XINPUT1_4.dll` carregado por `LoadLibrary`, zero
-SDL na pasta. Um está quebrado, o outro funciona.
-
-**O número que fecha a discussão: a heurística erraria em 13 dos 14.** A heurística
-marcaria como Xbox um balde onde o defeito é UM jogo, e cada um dos outros
-treze perderia as cinco features que a máscara Xbox não tem onde pôr
-(giroscópio, touchpad, lightbar, gatilhos adaptativos, bateria;
-`docs/protocol/pilha-steam-input-xpad-sdl.md` §1.5). A regra desta casa é que
-**hipótese tem de explicar o que JÁ funcionava**, e esta não explica.
-
-E o custo de errar NÃO é simétrico, o que torna a conta pior: marcar Xbox um
-jogo que entende DualSense tira cinco features de um jogo que funcionava;
-marcar DualSense um jogo XInput-only deixa a pessoa sem controle. Errar para o
-lado do DualSense preserva treze jogos e mantém um quebrado — que é o estado
-de hoje. Errar para o lado do Xbox conserta um e degrada treze.
-
-Por isso `SO_XINPUT` **não é alcançável a partir da evidência de PE**. O maior
-grau que o disco sustenta, para a família Unreal, é `INDECISO`.
-
-AS QUATRO FONTES QUE FORAM PESADAS, E POR QUE TRÊS PERDERAM
--------------------------------------------------------------
-1. **Imports do PE + varredura de agulhas** (o que este módulo usa). Funciona
-   ANTES da primeira execução, cobre 100% dos jogos com executável, e custa de
-   0,02 s a 2,15 s por jogo (medido; o pior caso é um PE de 379 MB). É a única
-   fonte que não exige que o jogo já tenha rodado.
-2. **O log do Unreal** (`*/Saved/Logs/*.log`, que lista os plugins montados).
-   Foi assim que se soube que o Jogo A só monta `XInputDevice`. PERDEU por
-   cobertura: varrendo `steamapps/common` E os prefixos de `compatdata`, o log
-   existe para **1 dos 24** jogos, e só depois da primeira execução. Nenhum
-   jogo que FUNCIONA tem log — então nem como contraprova ele serve, porque não
-   há com que comparar o `XInputDevice` do Jogo A. Um sinal que só aparece na
-   segunda execução e cobre 4% da biblioteca não sustenta decisão de produto.
-3. **`ControllerTypesUsed` do `localconfig.vdf`.** PERDEU por escopo: medido em
-   16/08/2026, a chave é **uma só, global da conta** (`localconfig.vdf:1346`),
-   listando todo tipo de controle que a conta já usou na vida. Não é por jogo, e
-   portanto não distingue jogo nenhum.
-4. **Arquivos-marca na pasta** (`Engine/`, `*_Data/`, `SDL2.dll`). PERDEU
-   sozinha: dá a ENGINE, não a API de entrada. Os cinco Unreal da tabela acima
-   têm a mesma marca e comportamentos diferentes.
-
-O QUE ESTE MÓDULO NÃO FAZ, DE PROPÓSITO
------------------------------------------
-Ele **não** troca a máscara de ninguém. Nada em `daemon/launch_env.py` nem em
-`profiles/schema.py` consulta este arquivo. Ligar o veredito à máscara é
-precisamente a mudança que o censo reprova, e não foi feita.
-"""
 from __future__ import annotations
 
 import mmap
@@ -96,8 +20,6 @@ _TAM_CABECALHO = 0x400
 
 
 class Familia(str, Enum):
-    """As famílias de API de entrada que este módulo sabe reconhecer."""
-
     SDL = "sdl"
     XINPUT = "xinput"
     DINPUT = "dinput"
@@ -115,8 +37,6 @@ AGULHAS: dict[Familia, tuple[bytes, ...]] = {
 
 
 class Veredito(str, Enum):
-    """O que o disco sustenta dizer sobre um jogo — e nada além disso."""
-
     ENTENDE_DUALSENSE = "entende_dualsense"
     INDECISO = "indeciso"
     SEM_EVIDENCIA = "sem_evidencia"
@@ -124,8 +44,6 @@ class Veredito(str, Enum):
 
 @dataclass(frozen=True)
 class Evidencia:
-    """O que se achou no executável de UM jogo. Fatos, e depois o veredito."""
-
     executavel: Path | None
     imports: tuple[str, ...] = ()
     familias: frozenset[Familia] = field(default_factory=frozenset)
@@ -145,7 +63,6 @@ class Evidencia:
 def _secoes_e_diretorio(
     fh: BinaryIO,
 ) -> tuple[list[tuple[int, int, int]], int] | None:
-    """Devolve ([(vaddr, tamanho, raddr)], rva_da_tabela_de_imports) ou None."""
     cabecalho = fh.read(_TAM_CABECALHO)
     if cabecalho[:2] != b"MZ" or len(cabecalho) < 0x40:
         return None
@@ -175,7 +92,6 @@ def _secoes_e_diretorio(
 
 
 def ler_imports(executavel: Path) -> tuple[str, ...]:
-    """Os nomes de DLL da tabela de importação de um PE, em minúsculas."""
     try:
         with executavel.open("rb") as fh:
             achado = _secoes_e_diretorio(fh)
@@ -217,7 +133,6 @@ def ler_imports(executavel: Path) -> tuple[str, ...]:
 
 
 def varrer_agulhas(executavel: Path) -> frozenset[Familia]:
-    """As famílias cujas agulhas aparecem em qualquer ponto do arquivo."""
     achadas: set[Familia] = set()
     try:
         if executavel.stat().st_size == 0:
@@ -236,7 +151,6 @@ def varrer_agulhas(executavel: Path) -> frozenset[Familia]:
 
 
 def examinar(executavel: Path) -> Evidencia:
-    """Toda a evidência de disco sobre UM executável."""
     imports = ler_imports(executavel)
     familias = varrer_agulhas(executavel)
     tem_import_xinput = any("xinput" in nome for nome in imports)
@@ -266,13 +180,11 @@ _NAO_SAO_O_JOGO = (
 
 
 def parece_infraestrutura(nome: str) -> bool:
-    """True quando o executável é ferramenta de engine, não o jogo."""
     base = nome.lower().removesuffix(".exe")
     return any(marca in base for marca in _NAO_SAO_O_JOGO)
 
 
 def escolher_executavel(raiz: Path) -> Path | None:
-    """O executável que MELHOR representa o jogo dentro de uma pasta."""
     try:
         candidatos = [p for p in raiz.rglob("*.exe") if p.is_file()]
     except OSError:
@@ -306,7 +218,6 @@ def _runtimes_ao_lado(raiz: Path) -> list[Path]:
 
 
 def examinar_pasta(raiz: Path) -> Evidencia:
-    """A evidência de disco de um jogo, a partir da pasta dele."""
     executavel = escolher_executavel(raiz)
     if executavel is None:
         return Evidencia(executavel=None)

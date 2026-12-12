@@ -1,28 +1,3 @@
-"""O reset do cabo se registra por porta e o doctor conta.
-
-O vigia do kernel recebe a linha ``reset high-speed USB device`` e a leva ao ``usb-diario`` com a
-porta, os hubs acima e a controladora; a volta do aparelho na mesma porta sai com o motivo
-``reset_usb``; o doctor conta por porta nos últimos sete dias. Kernel, ``/sys`` e diário são de
-mentira (``tests/fixtures/cadeia_usb``), nada lê o barramento da máquina que roda a suíte.
-
-A conta é por porta e por controle: o reset de um controle no cabo não entra na conta de outro, o
-controle que passa do rádio para o cabo no meio do jogo começa a contar na porta em que entrou, e
-o adaptador de rádio que carrega dois controles conta como a porta dele, nunca como a de um deles.
-
-Mordidas:
-
-* tirar o ramo ``[USB-RESET]`` do ``anotar`` em ``scripts/storm_watch.sh``: o reset não chega ao
-  diário e :func:`test_o_vigia_leva_o_reset_ao_diario_com_porta_hubs_e_controladora` reprova;
-* tirar ``por_que=self._motivo_da_volta(...)`` da volta no ``Comparador``:
-  :func:`test_a_volta_leva_o_motivo_reset_usb_so_na_porta_que_resetou` reprova;
-* tirar o mesmo motivo da volta que passa pela saída (o aparelho sumiu do barramento):
-  :func:`test_a_volta_que_some_do_barramento_depois_do_reset_leva_o_motivo` reprova;
-* tirar o corte de sete dias de ``contar_os_resets``:
-  :func:`test_o_doctor_conta_por_porta_na_janela` reprova;
-* trocar ``len(com_hub) == len(contagem)`` por ``bool(com_hub)`` em ``laudo_dos_resets``:
-  :func:`test_o_hub_so_e_o_suspeito_sem_reset_em_porta_do_computador` reprova.
-"""
-
 from __future__ import annotations
 
 import os
@@ -71,7 +46,6 @@ def _controle(devpath: str, pai: str, devnum: int, *, serial: bool = False) -> d
 
 
 def _adaptador(devpath: str, devnum: int) -> dict[str, Any]:
-    """Outro adaptador de rádio, com a forma do que o ``/sys`` de mentira já traz."""
     modelo = carregar()["nos"][ADAPTADOR]
     modelo["attrs"].update(devpath=devpath, devnum=str(devnum))
     modelo["interfaces"] = {
@@ -107,7 +81,6 @@ class Relogio:
 def _o_vigia(
     linhas: list[str], sys_usb: SysDeMentira, diario: Path, tmp_path: Path
 ) -> subprocess.CompletedProcess[str]:
-    """As linhas do diário do sistema pelo ``--classify`` e pelo ``anotar``, como a unit as lê."""
     ambiente = dict(
         os.environ,
         HEFESTO_KERNELWATCH_PYTHON=sys.executable,
@@ -131,7 +104,6 @@ def _resets(diario: Path) -> list[dict[str, Any]]:
 
 def test_o_vigia_leva_o_reset_ao_diario_com_porta_hubs_e_controladora(
         sys_usb: SysDeMentira, tmp_path: Path) -> None:
-    """Prova da D-2111-O-RESET-DO-CABO-ENTRA-NO-USB-DIARIO-POR-PORTA: a linha real do kernel."""
     sys_usb.por(ATRAS_DO_HUB, _controle("1.1.1", "3-1.1", 40, serial=True))
     diario = tmp_path / "estado" / du.NOME_DO_DIARIO
     saida = _o_vigia([_linha_do_diario_do_sistema(ATRAS_DO_HUB)], sys_usb, diario, tmp_path)
@@ -153,7 +125,6 @@ def test_o_vigia_leva_o_reset_ao_diario_com_porta_hubs_e_controladora(
 
 def test_o_vigia_sem_o_python_do_produto_diz_que_o_reset_nao_entrou(
         sys_usb: SysDeMentira, tmp_path: Path) -> None:
-    """Ausência é resposta: sem o python, a linha do log confessa e o reset segue no log."""
     diario = tmp_path / "estado" / du.NOME_DO_DIARIO
     ambiente = dict(
         os.environ, HEFESTO_KERNELWATCH_PYTHON="", HEFESTO_KERNELWATCH_SUDO="/nao/existe/sudo",
@@ -204,7 +175,6 @@ def test_a_mesma_linha_do_kernel_nao_entra_duas_vezes(
 
 
 def test_a_hora_do_kernel_que_nao_se_le_nao_perde_o_reset_calada(tmp_path: Path) -> None:
-    """A hora ilegível sai com um código que o vigia confessa no ``kernel.log``, nunca com o 3."""
     diario = tmp_path / du.NOME_DO_DIARIO
     rc = du.main([
         "reset", "--quando", "ontem de tarde", "--mensagem", _linha_do_kernel(NO_COMPUTADOR),
@@ -249,7 +219,6 @@ def _voltas(tmp_path: Path) -> dict[str, str]:
 
 def test_a_volta_leva_o_motivo_reset_usb_so_na_porta_que_resetou(
         sys_usb: SysDeMentira, tmp_path: Path) -> None:
-    """Dois controles no cabo: o reset de um não dá motivo à volta do outro."""
     sys_usb.por(ATRAS_DO_HUB, _controle("1.1.1", "3-1.1", 40))
     sys_usb.por(NO_COMPUTADOR, _controle("2", "usb3", 41))
     relogio = Relogio(1_795_000_000.0)
@@ -292,11 +261,6 @@ def test_o_cabo_tirado_e_o_reset_velho_nao_dao_motivo(
 
 def test_a_volta_que_some_do_barramento_depois_do_reset_leva_o_motivo(
         sys_usb: SysDeMentira, tmp_path: Path) -> None:
-    """O reset que tira o aparelho do barramento: ele sai e volta na mesma porta com outro número.
-
-    O outro controle no cabo sai e volta no mesmo instante, sem reset na porta dele, e segue sem
-    motivo.
-    """
     sys_usb.por(ATRAS_DO_HUB, _controle("1.1.1", "3-1.1", 40))
     sys_usb.por(NO_COMPUTADOR, _controle("2", "usb3", 41))
     relogio = Relogio(1_795_000_000.0)
@@ -365,15 +329,6 @@ def test_o_hub_so_e_o_suspeito_sem_reset_em_porta_do_computador() -> None:
 
 def test_o_cenario_de_quatro_controles_o_reset_conta_na_porta_em_que_o_controle_esta(
         sys_usb: SysDeMentira, tmp_path: Path) -> None:
-    """Quatro controles, três adaptadores, o cabo no meio do jogo.
-
-    D-2111-O-RESET-DO-CABO-ENTRA-NO-USB-DIARIO-POR-PORTA.
-
-    P1 e P2 no mesmo adaptador de rádio, P3 e P4 em adaptadores próprios. P3 passa para o cabo
-    atrás do hub, volta ao rádio e passa de novo para o cabo, agora numa porta do computador. O
-    rádio não gera linha de reset; o reset do adaptador conta como a porta dele; cada porta do cabo
-    conta os resets da própria porta, e a volta de um controle não toma o motivo de outro.
-    """
     sys_usb.por("3-1.1.5", _adaptador("1.1.5", 45))
     sys_usb.por("3-1.1.6", _adaptador("1.1.6", 46))
     diario = tmp_path / "estado" / du.NOME_DO_DIARIO

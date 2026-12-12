@@ -1,10 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix freestyle on|off|status`.
-
-O botão «Modo Freestyle» da aba Jogar, no terminal. Ligar é o mesmo caminho do
-«Ativar» do Freestyle na aba Perfis, e desligar devolve a escolha do usuário;
-quem decide é o serviço (`freestyle.set`), e esta casca só pede e diz o que o
-serviço respondeu.
-"""
 from __future__ import annotations
 
 from typing import Any

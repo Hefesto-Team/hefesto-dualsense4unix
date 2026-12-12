@@ -1,14 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix native ...` (FEAT-NATIVE-MODE-01).
-
-Modo Nativo: "release total" do controle — solta o DualSense para o jogo usar
-os gatilhos adaptativos NATIVOS da Sony, sem o hefesto no meio.
-Tudo via IPC (`native.mode.set` e `daemon.state_full`).
-
-Subcomandos:
-    hefesto-dualsense4unix native on
-    hefesto-dualsense4unix native off
-    hefesto-dualsense4unix native status [--json]
-"""
 from __future__ import annotations
 
 from typing import Any

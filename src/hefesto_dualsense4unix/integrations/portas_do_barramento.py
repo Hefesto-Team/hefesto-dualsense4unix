@@ -1,4 +1,3 @@
-"""A topologia FÍSICA das entradas — o que o ``busnum`` esconde."""
 from __future__ import annotations
 
 import re
@@ -19,7 +18,6 @@ _HUB_RAIZ = re.compile(r"^usb[0-9]+$")
 def hubs_do_mesmo_plastico(
     entradas: Sequence[NoDeEntrada],
 ) -> dict[str, frozenset[str]]:
-    """``{nome do hub: todos os hubs que são o mesmo plástico}``."""
     classes: dict[str, set[str]] = {}
     for furo in furos(entradas):
         hubs = {
@@ -38,7 +36,6 @@ def hubs_do_mesmo_plastico(
 
 
 def livres(entradas: Sequence[NoDeEntrada]) -> tuple[Furo, ...]:
-    """Os buracos VAZIOS que uma pessoa alcança — buraco, nunca nó."""
     return tuple(
         furo for furo in vazias(entradas) if furo.tipo_de_encaixe == ENCAIXE_ALCANCAVEL
     )

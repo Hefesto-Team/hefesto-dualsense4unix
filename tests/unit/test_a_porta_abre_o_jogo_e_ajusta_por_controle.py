@@ -1,17 +1,3 @@
-"""A porta abre o jogo e ajusta por controle (14/11/2026).
-
-``lancador.abrir {chave}`` com ``pedir:lancador.abrir`` abre só o jogo que a própria extensão
-entregou no ``lancador.jogos``, pelo abridor do serviço (fora da caixa, pelo ``hefesto-launch``).
-``mira.ligada`` (``escrever:mira``) desliga o giroscópio de um controle, na máscara DualSense e na
-Xbox, e ``vibracao.escala`` (``escrever:vibracao``) multiplica a força do motor daquele controle no
-funil único; os dois valem enquanto a extensão vale, por controle, de um a quatro.
-
-O ``lancador.abrir`` só passa ao abridor o comando do manifesto, achado no ``PATH``, e termos
-de id: a opção («-»), o endereço («esquema:»), a «/» e o «=» recusam, e a recusa do abridor não
-devolve o texto da exceção. O ``mira.ligada`` tem as guardas do ``mira.peso``: só no controle cuja
-seção Controles está no modo da extensão («todos» vira esse conjunto, e sem nenhum recusa), num
-jogo com anticheat só com a chave do jogo ligada, e o giro volta quando a seção sai do modo.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -55,7 +41,7 @@ JOGO = {"chave": "zelda", "nome": "Ocarina", "abrir": ["hefesto-hookshot"], "jan
 
 def _modos(no_modo: Sequence[str]) -> dict[str, dict[str, Any]]:
     return {u: {"uniq": u, "jogador": i, "secoes": {
-        "controles": "extensao:hook" if u in no_modo else "personalizado"}}  # (noqa-acento)
+        "controles": "extensao:hook" if u in no_modo else "personalizado"}}
         for i, u in enumerate(MESA, 1)}
 
 

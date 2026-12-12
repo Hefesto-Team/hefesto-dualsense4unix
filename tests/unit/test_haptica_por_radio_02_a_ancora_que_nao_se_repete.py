@@ -1,44 +1,3 @@
-"""HAPTICA-POR-RADIO — a âncora que não se repete e a ponte que volta ao som.
-
-INSTALL-UNIVERSAL (18/09/2026). Dois defeitos do endpoint de háptica pelo
-rádio que não dependem da máquina do usuário, e por isso chegariam a qualquer outra:
-
-1. **A ÂNCORA REPETIDA.** A distribuição (de 18/09 a 14/10) ordenava TODOS os controles vivos e
-   dava a i-ésima âncora ao i-ésimo; quem já tinha endpoint era só pulado. B
-   conecta sozinho e fica com a âncora 0; A chega depois, com A < B, e a
-   ordenação dá a âncora 0 a A também. Dois nós com o mesmo ``ContainerId``: a
-   háptica de um jogador vai para o outro. O mesmo com o adaptador que cai e
-   devolve os controles em outra ordem — e, depois de cada restart do daemon, a
-   ordenação desfazia as âncoras que o servidor tinha de pé e recarregava nós
-   vivos.
-
-2. **A PONTE QUE NÃO VOLTAVA AO SOM.** O modo háptica era decidido pelo
-   ``RUNNING`` do sink, e no modo háptica a própria ponte lê o monitor do
-   endpoint — um leitor segura o nó em ``RUNNING``. Fechado o jogo, a ponte
-   seguia no arranjo da háptica, que não leva áudio, e o alto-falante do
-   controle ficava mudo. Quem toca no sink é um sink-input; o nosso gravador
-   não é um.
-
-As réguas de subsystem usam o ``EndpointDeHaptica`` DE VERDADE contra um
-servidor de som de mentira: é o ``sysfs.path`` que chega ao servidor que o jogo
-lê, e é ele que se mede. Nada toca o PipeWire de quem roda; os ``uniq`` são da faixa
-sintética ``aa:bb:cc``.
-
-LIMITE DECLARADO: é fiação e conta. A prova com o jogo aberto e o escritor
-único é ensaio no aparelho, e está pendente.
-
-**POR APARELHO DESDE 02/10/2026** (A-HAPTICA-E-POR-APARELHO-01): de 28/09 a
-02/10 o endpoint foi um por LUGAR (P1 a P4), e voltou a ser um por DualSense,
-agora pela marca do aparelho (``dualsense_bt_audio.marca_do_aparelho``) e não
-pelo rabo do endereço.
-
-**A PORTA PRÓPRIA DESDE 14/10/2026** (TODO-PAD-TEM-PORTA-PROPRIA-01): a
-distribuição de âncoras emprestadas saiu do produto. A âncora de cada aparelho
-é a interface do gadget do pad DELE, e por isso não se repete por construção;
-as réguas de mesa abaixo seguem valendo, com a porta de cada um no registro do
-``pad_usb`` (``tests/unit/porta_de_mentira.py``).
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -59,7 +18,6 @@ _MENOR, _MAIOR = sorted((_A, _B), key=eh.marca_do_aparelho)
 
 
 def _ancora(i: int) -> eh.Ancora:
-    """A porta ``i + 1`` do ``vhci_hcd``: a do ``_A`` é a ``_QUATRO[0]``, a do ``_B`` a ``[1]``…"""
     ancora = eh.ancora_da_interface(porta.interface_da_porta(i + 1))
     assert ancora is not None
     return ancora
@@ -70,8 +28,6 @@ _A_QUINTA = _ancora(4)
 
 
 class _Servidor:
-    """Um servidor de som de mentira, na forma das respostas do `pipewire-pulse`."""
-
     def __init__(self) -> None:
         self.modulos: dict[str, tuple[str, str]] = {}
         self.cargas: list[str] = []
@@ -81,7 +37,6 @@ class _Servidor:
         self._proximo = 500
 
     def por(self, uniq: str, ancora: eh.Ancora) -> str:
-        """Um nó que um processo ANTERIOR deixou de pé."""
         self._proximo += 1
         self.modulos[str(self._proximo)] = (eh.nome_do_endpoint(uniq), ancora.declarado)
         return str(self._proximo)
@@ -158,7 +113,6 @@ class _PonteDeMentira:
 
     @property
     def leva(self) -> bool:
-        """O bloco da háptica vai ao fio agora (o ``leva_a_haptica`` que a ponte lê)."""
         leva = self.kw.get("leva_a_haptica", False)
         return bool(leva() if callable(leva) else leva)
 
@@ -176,11 +130,9 @@ class _Mesa:
     servidor: _Servidor
 
     def a_porta_muda(self, uniq: str) -> None:
-        """O gadget do aparelho desceu e voltou noutra porta do ``vhci``."""
         porta.dar_porta(uniq, 5)
 
     def casar(self, *uniqs: str) -> None:
-        """A volta do daemon, com o alto-falante de cada um TOCANDO."""
         for u in uniqs:
             nome = af.nome_do_sink(u)
             if nome:
@@ -220,7 +172,6 @@ def mesa(monkeypatch: pytest.MonkeyPatch) -> _Mesa:
 
 
 def test_quem_chega_depois_nao_herda_a_ancora_de_quem_estava(mesa: _Mesa) -> None:
-    """O de marca maior chega sozinho; o menor chega depois e ganha OUTRA âncora."""
     mesa.casar(_MAIOR)
     antes = mesa.servidor.caminho_de(_MAIOR)
     mesa.casar(_MENOR, _MAIOR)
@@ -232,7 +183,6 @@ def test_quem_chega_depois_nao_herda_a_ancora_de_quem_estava(mesa: _Mesa) -> Non
 
 
 def test_a_queda_e_a_volta_em_outra_ordem_nao_repete(mesa: _Mesa) -> None:
-    """O adaptador cai, leva os dois, e eles voltam na ordem inversa."""
     mesa.casar(_A, _B)
     mesa.casar()
     assert mesa.servidor.modulos == {}, "sem DualSense e sem jogo, os endpoints ficaram"
@@ -248,7 +198,6 @@ def test_a_queda_e_a_volta_em_outra_ordem_nao_repete(mesa: _Mesa) -> None:
 
 
 def test_o_restart_com_os_nos_de_pe_nao_recarrega_nada(mesa: _Mesa) -> None:
-    """O daemon novo nasce sem memória; o servidor ainda tem os nós do anterior."""
     mesa.servidor.por(_A, _QUATRO[0])
     mesa.servidor.por(_B, _QUATRO[1])
     mesa.casar(_A, _B)
@@ -259,11 +208,6 @@ def test_o_restart_com_os_nos_de_pe_nao_recarrega_nada(mesa: _Mesa) -> None:
 
 
 def test_os_nos_que_o_defeito_deixou_repetidos_se_separam(mesa: _Mesa) -> None:
-    """Quem atualiza o produto herda o servidor com dois nós na porta do ``_A``.
-
-    O do ``_B`` estava na porta alheia: cai e renasce na dele
-    (TODO-PAD-TEM-PORTA-PROPRIA-01).
-    """
     mesa.servidor.por(_A, _QUATRO[0])
     mesa.servidor.por(_B, _QUATRO[0])
     mesa.casar(_A, _B)
@@ -281,7 +225,6 @@ def test_a_ancora_cujo_aparelho_saiu_e_trocada_fora_do_jogo(mesa: _Mesa) -> None
 
 
 def test_com_o_jogo_tocando_a_ancora_nao_troca(mesa: _Mesa) -> None:
-    """Trocar derrubaria o nó com o jogo tocando nele — a partida perde a háptica."""
     mesa.casar(_A)
     antes = mesa.servidor.caminho_de(_A)
     mesa.servidor.jogo_em.add(eh.nome_do_endpoint(_A))
@@ -294,7 +237,6 @@ def test_com_o_jogo_tocando_a_ancora_nao_troca(mesa: _Mesa) -> None:
 def test_o_servidor_mudo_numa_volta_nao_reancora_quem_ja_estava(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A memória do processo segura o nó na volta em que o servidor não responde."""
     mesa.casar(_MAIOR)
     antes = mesa.servidor.caminho_de(_MAIOR)
     servidor = mesa.servidor
@@ -311,7 +253,6 @@ def test_o_servidor_mudo_numa_volta_nao_reancora_quem_ja_estava(
 
 
 def test_o_endpoint_tirado_por_fora_sobe_de_novo_na_volta_seguinte(mesa: _Mesa) -> None:
-    """O servidor de som é a verdade: o módulo que sumiu por fora volta, e um só."""
     mesa.casar(_MENOR, _MAIOR)
     nome = eh.nome_do_endpoint(_MAIOR)
     (antigo,) = [m for m, (n, _c) in mesa.servidor.modulos.items() if n == nome]
@@ -328,7 +269,6 @@ def _o_aparelho_da_ancora_sai(mesa: _Mesa, antes: list[str]) -> None:
 
 
 def test_o_jogo_que_abre_na_mesma_volta_segura_o_no(mesa: _Mesa) -> None:
-    """O jogo abre o nó na volta em que o aparelho da âncora sai do barramento."""
     mesa.casar(_A)
     antes = mesa.servidor.caminho_de(_A)
     mesa.servidor.jogo_em.add(eh.nome_do_endpoint(_A))
@@ -341,7 +281,6 @@ def test_o_jogo_que_abre_na_mesma_volta_segura_o_no(mesa: _Mesa) -> None:
 def test_a_fonte_da_haptica_que_nao_sobe_nao_derruba_o_no(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Sem a fonte da háptica, a ponte fica no som com o jogo tocando no nó."""
 
     def _fonte(no: str, **kw: Any) -> tuple[Any, Any, str]:
         if kw.get("canais") == af.CANAIS_DA_HAPTICA:
@@ -363,7 +302,6 @@ def test_a_fonte_da_haptica_que_nao_sobe_nao_derruba_o_no(
 
 
 def test_o_controle_sem_ponte_nao_perde_o_no_com_o_jogo_aberto(mesa: _Mesa) -> None:
-    """Sem ponte (hidraw que não abre, sem `caminho`), o nó continua do jogo."""
     sem_ponte = [_Controle(_A, caminho="")]
     mesa.sub._casar_as_pontes(sem_ponte)
     assert _PonteDeMentira.criadas == []
@@ -379,7 +317,6 @@ def test_o_controle_sem_ponte_nao_perde_o_no_com_o_jogo_aberto(mesa: _Mesa) -> N
 def test_o_servidor_mudo_nao_e_ninguem_tocando(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Na volta em que o servidor não responde, o nó fica e a troca espera."""
     mesa.casar(_A)
     antes = mesa.servidor.caminho_de(_A)
     mesa.servidor.jogo_em.add(eh.nome_do_endpoint(_A))
@@ -399,7 +336,6 @@ def test_o_servidor_mudo_nao_e_ninguem_tocando(
 
 
 def test_na_duvida_e_resposta_so_do_servidor_mudo() -> None:
-    """Resposta VAZIA é resposta: sem sink ou sem stream, ninguém toca."""
     servidor = _Servidor()
     servidor.por(_A, _QUATRO[0])
     nome = eh.nome_do_endpoint(_A)
@@ -415,7 +351,6 @@ def test_na_duvida_e_resposta_so_do_servidor_mudo() -> None:
 
 
 def test_o_leitor_do_monitor_nao_conta_como_jogo() -> None:
-    """Sink em RUNNING sem sink-input é o NOSSO gravador segurando o nó."""
     servidor = _Servidor()
     servidor.por(_A, _QUATRO[0])
     assert af.sink_esta_tocando(eh.nome_do_endpoint(_A), servidor) is False
@@ -432,7 +367,6 @@ def test_o_stream_de_outro_sink_nao_e_deste() -> None:
 
 
 def test_o_jogo_que_fecha_tira_a_haptica_do_fio_e_o_som_segue(mesa: _Mesa) -> None:
-    """O defeito inteiro: fechado o jogo, o alto-falante do controle segue de pé."""
     mesa.casar(_A)
     assert _PonteDeMentira.criadas[-1].leva is False
     mesa.servidor.jogo_em.add(eh.nome_do_endpoint(_A))

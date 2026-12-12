@@ -1,10 +1,3 @@
-"""Toda escrita de extensão passa pelo teto do tato vivo.
-
-Sprint TODA-ESCRITA-DE-EXTENSAO-PASSA-PELO-TETO-DO-TATO-VIVO-01. A porta não escreve direto: cada
-pedido vai à fonte de fora do tato vivo, que divide o mesmo ``Teto`` e deixa sair, em cada canal, o
-pedido mais forte, do jogo ou de uma extensão. Tudo por dublê: relógio de mentira, jogo de
-mentira e um escritor que só anota.
-"""
 from __future__ import annotations
 
 import asyncio

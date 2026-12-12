@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""O gerador do mockup ``primeiros-passos.html``: a página com a vista de exemplo no miolo.
-
-O produto não importa este módulo: ele lê a página publicada e troca o miolo pela vista de quem usa
-(:mod:`interface.primeiros_passos`). Uso: ``python3 -m
-hefesto_dualsense4unix.interface.pagina_dos_primeiros_passos``.
-"""
 from __future__ import annotations
 
 import re
@@ -55,7 +49,6 @@ EXEMPLO = Vista(
 
 
 def _raizes_da_casa(base: str) -> str:
-    """Os blocos `:root` da Jogar: a paleta e as medidas têm um dono só."""
     estilo = "\n".join(re.findall(r"<style[^>]*>(.*?)</style>", base, flags=re.S))
     raizes = re.findall(r"(?<![\w-]):root\s*\{[^{}]*\}", estilo)
     if not raizes or "--panel" not in "".join(raizes):
@@ -64,7 +57,6 @@ def _raizes_da_casa(base: str) -> str:
 
 
 def documento(v: Vista = EXEMPLO) -> str:
-    """A página ``primeiros-passos.html``, com a vista de exemplo no miolo que o produto troca."""
     from hefesto_dualsense4unix.interface import caixa_da_janela, onde
 
     if str(onde.AQUI) not in sys.path:

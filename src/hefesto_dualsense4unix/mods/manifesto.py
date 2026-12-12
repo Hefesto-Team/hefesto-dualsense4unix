@@ -1,12 +1,3 @@
-"""O ``hefesto-mod.json``: o contrato de uma modificação, lido por pydantic.
-
-Em JSON, e não em TOML, porque o produto aceita Python 3.10 (``pyproject.toml``,
-``requires-python``) e o ``tomllib`` só existe a partir do 3.11. Campo que o
-esquema não conhece é recusado (``extra="forbid"``): um erro de digitação numa
-permissão nunca vira permissão a menos nem a mais.
-
-Toda recusa sai como :class:`ManifestoRecusadoError`, com UMA frase para a tela.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -36,7 +27,6 @@ from hefesto_dualsense4unix.utils.maquina import _CHAVE_DE_LANCADOR
 
 
 def _texto_de_uma_linha(valor: str) -> str:
-    """O texto da tela e do terminal: sem caractere C do Unicode nem separador de linha."""
     for letra in valor:
         if unicodedata.category(letra)[0] == "C" or letra in "\u2028\u2029":
             raise ValueError(f"o texto tem um caractere de controle (U+{ord(letra):04X})")
@@ -50,7 +40,6 @@ PASTA_DE_FABRICA = Path(__file__).resolve().parent / "de_fabrica"
 
 
 def ids_de_fabrica() -> frozenset[str]:
-    """Os ids das extensões que vêm no pacote (uma pasta com manifesto em ``de_fabrica/``)."""
     try:
         return frozenset(p.name for p in PASTA_DE_FABRICA.iterdir()
                          if (p / NOME_DO_MANIFESTO).is_file())
@@ -70,7 +59,7 @@ TOPICOS_DE_LEITURA: dict[str, tuple[str, ...]] = {
     "movimento": (NOME_DO_MOVIMENTO,),
     "luz": (NOME_DA_LUZ,),
     "bateria": (EventTopic.BATTERY_CHANGE,),
-    "conexao": (  # (noqa-acento)
+    "conexao": (
         EventTopic.CONTROLLER_CONNECTED,
         EventTopic.CONTROLLER_DISCONNECTED,
     ),
@@ -100,11 +89,6 @@ TOPICOS_DE_PUBLICACAO: dict[str, str] = {
 NOME_DA_FUNCAO = re.compile(r"^[a-z][a-z0-9_]{0,31}\Z")
 FUNCOES_POR_PEDIDO = 16
 
-CANAIS_DE_ESCRITA = ("luz", "vibracao", "gatilho")
-
-ALCANCES_DE_REDE = ("nenhuma", "maquina", "local", "internet")
-
-PERMISSOES_SIMPLES = ("bluetooth", "lancador", "tema", "aparelhos", "jogos")
 
 _O_QUE_DEIXA: dict[str, str] = {
     "ler:estado": "Ler os botões, os eixos, os gatilhos e a bateria do controle do jogador 1.",
@@ -113,7 +97,7 @@ _O_QUE_DEIXA: dict[str, str] = {
     "ler:movimento": "Ler o giroscópio e o acelerômetro de cada controle.",
     "ler:luz": "Saber a cor que a barra de luz de cada controle mostra agora.",
     "ler:bateria": "Saber a carga da bateria.",
-    "ler:conexao": "Saber quando um controle entra ou sai.",  # (noqa-acento)
+    "ler:conexao": "Saber quando um controle entra ou sai.",
     "ler:jogo.vibracao": (
         "Saber a vibração que o jogo pede a cada controle e quando o jogo fecha."
     ),
@@ -164,7 +148,7 @@ _O_QUE_DEIXA: dict[str, str] = {
         "Saber o volume do som que toca no computador, sem receber o áudio."
     ),
     "pedir:lancador.abrir": "Abrir um jogo que a própria extensão lista, pelo Hefesto.",
-    "pedir:acessivel": (  # (noqa-acento)
+    "pedir:acessivel": (
         "Mover o cursor, clicar e apertar teclas no computador pelos botões do controle, e "
         "deixar o controle parado para o jogo, só enquanto a extensão pede."
     ),
@@ -211,13 +195,10 @@ FRASE_DA_ABA_DESLIGADA = 30
 ACOES_DA_JANELA = 8
 ACOES_DO_APARELHO = 6
 ACAO_DE_LIGAR = "ligar"
-ICONES_DA_ACAO = ("procurar", "testar", "esquecer", "ligar", "atualizar")
 MODOS_DO_LIVRE = ("soltar", "segurar", "repetir")
 
 
 def forma_valida(nome: object, passos: object) -> bool:
-    """A forma ``nome: [[força 0..1, segundos], ...]``: o nome de 1 a 20 letras, até 16 passos,
-    cada passo até 10 s. A régua é uma só, do ``por_botao`` e do ``livre``."""
     if not isinstance(nome, str) or not 1 <= len(nome) <= 20:
         return False
     if not isinstance(passos, list) or len(passos) > PASSOS_DA_FORMA:
@@ -241,10 +222,6 @@ _NOME_DE_HOST = re.compile(r"^(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Z
 
 
 def endereco_valido(texto: str) -> tuple[str, int] | None:
-    """``host:porta`` de uma opção ``endereco``: ``(host, porta)``, ou ``None`` fora da forma.
-
-    O host é um IPv4, um nome (``meu-pc.local``) ou um IPv6 entre colchetes; a porta, de 1 a 65535.
-    """
     import ipaddress
 
     host, separador, porta = texto.strip().rpartition(":")
@@ -269,8 +246,6 @@ _CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*([0-9]{1,6})\Z")
 
 
 class ManifestoRecusadoError(ValueError):
-    """O manifesto não serve; ``frase`` é o que a tela mostra, ``pedido`` o que falta."""
-
     def __init__(self, frase: str, versao: str = "", pedido: str = "") -> None:
         super().__init__(frase)
         self.frase = frase
@@ -279,11 +254,10 @@ class ManifestoRecusadoError(ValueError):
 
 
 class PaginaQueFaltaError(ManifestoRecusadoError):
-    """O arquivo da página declarada não está na pasta: recusa só a página, nunca a extensão."""
+    ...
 
 
 def _clausulas(faixa: str) -> list[tuple[str, int]]:
-    """``">=1,<3"`` vira ``[(">=", 1), ("<", 3)]``; número solto vale ``==``."""
     saida: list[tuple[str, int]] = []
     for pedaco in faixa.split(","):
         casou = _CLAUSULA_DA_FAIXA.match(pedaco.strip())
@@ -294,7 +268,6 @@ def _clausulas(faixa: str) -> list[tuple[str, int]]:
 
 
 def aceita_a_api(faixa: str, versao: int = API_DAS_MODIFICACOES) -> bool:
-    """A faixa declarada aceita esta versão da porta?"""
     contas = {
         ">=": versao.__ge__, "<=": versao.__le__, "==": versao.__eq__,
         ">": versao.__gt__, "<": versao.__lt__,
@@ -307,7 +280,6 @@ NOME_DA_EXTENSAO_SEM_NOME = "A extensão"
 
 
 def _numeros_da_versao(texto: str) -> tuple[int, int, int, int] | None:
-    """``"0.9.6"`` vira ``(0, 9, 6, 0)``; o que não é número separado por ponto vira ``None``."""
     if not _VERSAO_DO_HEFESTO.match(texto):
         return None
     partes = [int(x) for x in texto.split(".")]
@@ -316,15 +288,12 @@ def _numeros_da_versao(texto: str) -> tuple[int, int, int, int] | None:
 
 
 def versao_do_hefesto() -> str:
-    """A versão do Hefesto que roda, a que o manifesto compara com o ``hefesto`` dele."""
     from hefesto_dualsense4unix import __version__
 
     return str(__version__)
 
 
 def hefesto_aceita(minima: str, atual: str | None = None) -> bool:
-    """Este Hefesto (``atual``, ou o que roda) é igual ou mais novo que o ``minima`` pedido?
-    Versão que não se lê não barra: quem barra é o campo do manifesto, com a frase dele."""
     pedida = _numeros_da_versao(minima)
     em_uso = _numeros_da_versao(atual if atual is not None else versao_do_hefesto())
     return pedida is None or em_uso is None or em_uso >= pedida
@@ -335,7 +304,6 @@ def pedido_do_hefesto(minima: str) -> str:
 
 
 def frase_do_hefesto(nome: str, minima: str) -> str:
-    """A recusa de quem pede um Hefesto mais novo, a mesma na linha de comando e na tela."""
     return f"«{nome}» {pedido_do_hefesto(minima)}."
 
 
@@ -346,8 +314,6 @@ def _nome_do_bruto(bruto: dict[str, Any]) -> str:
 
 
 def _recusar_o_hefesto_velho(bruto: dict[str, Any]) -> None:
-    """Lido ANTES de validar os campos: a extensão feita para um Hefesto mais novo traz campo que
-    este não conhece, e a recusa certa é a versão, não o campo."""
     minima = bruto.get("hefesto")
     if not isinstance(minima, str) or hefesto_aceita(minima.strip()):
         return
@@ -357,7 +323,6 @@ def _recusar_o_hefesto_velho(bruto: dict[str, Any]) -> None:
 
 
 def _recusar_a_porta_nova(bruto: dict[str, Any]) -> None:
-    """A faixa da ``api`` acima da porta, lida ANTES dos campos; a ilegível fica para o esquema."""
     faixa = bruto.get("api")
     if not isinstance(faixa, str) or not all(
             _CLAUSULA_DA_FAIXA.match(parte.strip()) for parte in faixa.split(",")):
@@ -369,8 +334,7 @@ def _recusar_a_porta_nova(bruto: dict[str, Any]) -> None:
 
 
 def _versao_do_bruto(bruto: dict[str, Any]) -> str:
-    """A versão do JSON quando é um texto curto de uma linha; senão vazio."""
-    versao = bruto.get("versao")  # (noqa-acento)
+    versao = bruto.get("versao")
     if not isinstance(versao, str):
         return ""
     versao = versao.strip()
@@ -378,12 +342,10 @@ def _versao_do_bruto(bruto: dict[str, Any]) -> str:
 
 
 def permissao_valida(palavra: str) -> bool:
-    """A palavra é uma permissão que este Hefesto sabe mostrar e conferir?"""
     return palavra in _O_QUE_DEIXA
 
 
 def o_que_a_permissao_deixa(palavra: str) -> str:
-    """A frase curta que a tela mostra ao lado da permissão, antes do «sim»."""
     if palavra.startswith(PREFIXO_DO_APARELHO):
         classe, _, vid_pid = palavra.removeprefix(PREFIXO_DO_APARELHO).partition(":")
         return f"Abrir o aparelho {classe} {vid_pid}."
@@ -421,7 +383,6 @@ _FRASE_DO_ALCANCE = {
 
 
 def aparelhos_do_sim(manifesto: Manifesto) -> list[str]:
-    """Cada aparelho declarado como ``classe:vid:pid``: o «sim» de ``aparelhos`` vale para eles."""
     if "aparelhos" not in manifesto.permissoes:
         return []
     return [f"{a.classe}:{a.vid}:{a.pid}" for a in manifesto.aparelhos]
@@ -438,9 +399,7 @@ def _porta(porta: PortaDeclarada) -> str:
 
 
 def configuracao_do_lancador(manifesto: Manifesto) -> tuple[str, ...]:
-    """O comando de configuração que a engrenagem de uma extensão de lançador abre;
-    vazio sem ele, ou quando o bloco não o traz em forma de comando."""
-    bruto = (manifesto.lancador or {}).get("configuracao")  # (noqa-acento)
+    bruto = (manifesto.lancador or {}).get("configuracao")
     if (isinstance(bruto, list) and bruto
             and all(isinstance(x, str) and x.strip() for x in bruto)):
         return tuple(bruto)
@@ -448,8 +407,6 @@ def configuracao_do_lancador(manifesto: Manifesto) -> tuple[str, ...]:
 
 
 def tem_o_que_ajustar(manifesto: Manifesto) -> bool:
-    """A janela da extensão teria o que mostrar: opções, ações, o «Agora», o «Parar tudo», os
-    aparelhos, os controles ou a página própria; sem nenhuma, diria que não há o que ajustar."""
     return bool(manifesto.opcoes or manifesto.acoes or manifesto.agora or manifesto.parar_tudo
                 or manifesto.aparelhos_acoes or manifesto.aparelhos_controles
                 or manifesto.pagina or "tema" in manifesto.tipos)
@@ -463,8 +420,6 @@ def _fontes_do_sim(fontes: list[str]) -> list[str]:
 
 
 def alcances_do_sim(manifesto: Manifesto) -> list[str]:
-    """O que alarga o alcance da extensão sem ser permissão: cada comando aberto fora da
-    caixa, cada porta de cada lado, o fixador e cada fonte dos blocos do lançador."""
     lancador = manifesto.lancador or {}
     fixador = lancador.get("fixador")
     blocos = [b for b in (lancador.get("leitor"), fixador, lancador.get("configurador"))
@@ -491,36 +446,27 @@ PERMISSOES_FORA_DA_PORTA = (
 
 
 def passa_pela_porta(manifesto: Manifesto) -> bool:
-    """A extensão com processo que declara permissão que só se exerce pela porta (ler, escrever,
-    publicar, pedir, lançador): a que fala com o BlueZ, a rede, o ``/sys`` ou as pastas dos jogos
-    por conta própria pode nunca se apresentar, e o manifesto a deixa de fora."""
     return manifesto.processo is not None and any(
         p not in PERMISSOES_FORA_DA_PORTA for p in manifesto.permissoes)
 
 
 def pedidos_do_sim(manifesto: Manifesto) -> list[str]:
-    """O que o «sim» cobre: as permissões, com ``aparelhos`` cada aparelho declarado, e os
-    alcances (:func:`alcances_do_sim`)."""
     return [*manifesto.permissoes, *(PREFIXO_DO_APARELHO + a for a in aparelhos_do_sim(manifesto)),
             *alcances_do_sim(manifesto)]
 
 
 def aceitos_do_sim(permissoes_aceitas: list[str], aparelhos_aceitos: list[str] | None,
                    alcances_aceitos: list[str] | None = None) -> list[str]:
-    """O que o «sim» gravado cobre, na mesma forma de :func:`pedidos_do_sim`."""
     return [*permissoes_aceitas, *(PREFIXO_DO_APARELHO + a for a in aparelhos_aceitos or []),
             *(alcances_aceitos or [])]
 
 
 def permissoes_novas(aceitas: list[str] | tuple[str, ...], pedidas: list[str]) -> list[str]:
-    """O que ``pedidas`` acrescenta a ``aceitas``: é isto que volta a pedir o «sim»."""
     ja = set(aceitas)
     return [p for p in pedidas if p not in ja and p != "rede:nenhuma"]
 
 
 class Processo(BaseModel):
-    """O comando que o supervisor abre, relativo à pasta da modificação."""
-
     model_config = ConfigDict(extra="forbid")
 
     executar: list[str] = Field(min_length=1)
@@ -532,7 +478,6 @@ class Processo(BaseModel):
 
 
 def _comando_dentro_da_pasta(valor: list[str], campo: str) -> list[str]:
-    """O primeiro da linha é um arquivo da pasta da modificação ou um nome do ``PATH``."""
     primeiro = valor[0]
     if not primeiro.strip():
         raise ValueError(f"{campo} começa vazio")
@@ -542,8 +487,6 @@ def _comando_dentro_da_pasta(valor: list[str], campo: str) -> list[str]:
 
 
 class Opcao(BaseModel):
-    """Uma opção que a modificação declara e a tela mostra no botão de configurações."""
-
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -586,7 +529,6 @@ class Opcao(BaseModel):
     @classmethod
     def _herda_de_outra_extensao(cls, valor: dict[str, dict[str, str | bool]] | None
                                  ) -> dict[str, dict[str, str | bool]] | None:
-        """``{opção da antiga: {valor antigo em JSON: valor daqui}}``, lido pelo ``substitui``."""
         for antiga, mapa in (valor or {}).items():
             if not _CHAVE_DE_LANCADOR.match(antiga) or not mapa:
                 raise ValueError(f"herda: «{antiga}» precisa de um id e de ao menos um valor")
@@ -595,7 +537,6 @@ class Opcao(BaseModel):
     @field_validator("aparece_com", mode="before")
     @classmethod
     def _aparece_com_sem_conversao(cls, bruto: Any, info: ValidationInfo) -> Any:
-        """O valor pedido chega como foi escrito: o ``1`` não vira ``true``."""
         for alvo, valor in (bruto.items() if isinstance(bruto, dict) else ()):
             if not (isinstance(valor, (str, bool)) or (
                     isinstance(valor, list) and all(isinstance(v, str) for v in valor))):
@@ -664,7 +605,6 @@ class Opcao(BaseModel):
             raise ValueError(f"o padrão do por_botao {self.id} é {{botão: forma declarada}}")
 
     def _conferir_o_aparece_com(self) -> None:
-        """A forma do ``aparece_com`` que se confere sem as outras opções."""
         assert self.aparece_com is not None
         if not self.aparece_com:
             raise ValueError(f"o aparece_com de {self.id} está vazio")
@@ -674,8 +614,6 @@ class Opcao(BaseModel):
             raise ValueError(f"o livre {self.id} mora na faixa de baixo e não declara aparece_com")
 
     def _conferir_o_livre(self) -> None:
-        """O ``livre``: o controle ao vivo da faixa de baixo da janela. O valor são as formas
-        gravadas, ``{nome: [[força, segundos], ...]}``, até 16; sem escolhas."""
         if self.escolhas:
             raise ValueError(f"o livre {self.id} não lista escolhas")
         if self.padrao is None:
@@ -686,7 +624,6 @@ class Opcao(BaseModel):
 
     @property
     def botoes_da_janela(self) -> tuple[str, ...]:
-        """Os botões do ``por_botao``, na ordem declarada; sem a lista, todos os do tópico."""
         return tuple(self.botoes) if self.botoes else BOTOES_DO_POR_BOTAO
 
     def _conferir_o_deslizante(self) -> None:
@@ -713,11 +650,6 @@ class Opcao(BaseModel):
 
 
 class Acao(BaseModel):
-    """Um botão da janela que AGE: o clique vai à extensão como o evento ``extensao.acao``.
-
-    ``pedida`` desenha o botão só quando o estado o pede (``copia`` copia o texto dele à
-    área de transferência); ``dica`` é o texto do ponteiro sobre o botão."""
-
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -745,11 +677,6 @@ class Acao(BaseModel):
 
 
 class BarraDoAparelho(BaseModel):
-    """A barra de cada aparelho gerido, numa linha própria do cartão, abaixo do nome: o valor é do
-    aparelho e vem no ``barra`` do aparelho em ``acessorios.estado``. Arrastar e soltar chegam à
-    extensão como a ``extensao.acao`` de ``id``, com ``alvo``, ``valor`` (número da faixa) e
-    ``soltou``."""
-
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -774,19 +701,11 @@ class BarraDoAparelho(BaseModel):
         return self
 
     def valor_na_faixa(self, valor: Any) -> bool:
-        """O ``valor`` é um número dentro da faixa da barra."""
         return (not isinstance(valor, bool) and isinstance(valor, (int, float))
                 and math.isfinite(valor) and self.minimo <= valor <= self.maximo)
 
 
 class AcoesDosAparelhos(BaseModel):
-    """Os aparelhos que a extensão devolve em ``acessorios.estado``, com uma ação por botão.
-
-    A ação ``ligar`` é a chave do cartão (o ``ligado`` do aparelho); as outras são botões. Com
-    ``grupo``, a lista mora naquela aba da janela; sem ele, na coluna «Agora». A ``barra`` é a
-    de cada aparelho, no cartão dele: pede o ``grupo``.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     grupo: Texto | None = Field(default=None, min_length=1, max_length=30)
@@ -810,23 +729,16 @@ class AcoesDosAparelhos(BaseModel):
 
     @property
     def ids(self) -> tuple[str, ...]:
-        """Os ids das ações e o da barra: nenhum controle de aparelho os repete."""
         return (*(a.id for a in self.acoes), *((self.barra.id,) if self.barra else ()))
 
 
 class ControlesDosAparelhos(BaseModel):
-    """A aba em que moram os ``controles`` que cada aparelho do ``acessorios.estado`` declara: um
-    cartão por aparelho com controles, e a aba só aparece quando algum deles tem."""
-
     model_config = ConfigDict(extra="forbid")
 
     grupo: Texto = Field(min_length=1, max_length=30)
 
 
 class LigaDaConexao(BaseModel):
-    """O que uma linha da coluna das conexões liga no clique: a opção ``ligado`` (``liga``) e,
-    com ``escolha``, a opção ``escolha`` cujo valor a linha oferece pelo nome."""
-
     model_config = ConfigDict(extra="forbid")
 
     liga: str = Field(min_length=1, max_length=40)
@@ -842,9 +754,6 @@ TETO_DO_ARQUIVO_DA_PAGINA = 1_048_576
 
 
 class Pagina(BaseModel):
-    """A página própria da extensão: um HTML da pasta do código, mostrado isolado abaixo das
-    opções da janela, que fala só com a própria extensão (``extensao.mensagem``)."""
-
     model_config = ConfigDict(extra="forbid")
 
     arquivo: str = Field(min_length=1, max_length=200)
@@ -863,8 +772,6 @@ class Pagina(BaseModel):
 
 
 def arquivo_da_pagina(pasta: Path, pagina: Pagina) -> Path:
-    """O arquivo da página, conferido: dentro da pasta (inclusive por link), um arquivo comum, até
-    ``TETO_DO_ARQUIVO_DA_PAGINA`` bytes e em UTF-8; recusa com :class:`ManifestoRecusadoError`."""
     raiz = pasta.resolve()
     alvo = (pasta / pagina.arquivo).resolve()
     if not alvo.is_relative_to(raiz):
@@ -886,8 +793,6 @@ def arquivo_da_pagina(pasta: Path, pagina: Pagina) -> Path:
 
 
 def texto_da_pagina(pasta: Path, pagina: Pagina) -> str:
-    """O HTML da página, conferido por :func:`arquivo_da_pagina`; só recusa com
-    :class:`ManifestoRecusadoError`."""
     alvo = arquivo_da_pagina(pasta, pagina)
     try:
         return alvo.read_bytes().decode("utf-8")
@@ -896,15 +801,12 @@ def texto_da_pagina(pasta: Path, pagina: Pagina) -> str:
     except OSError as exc:
         raise ManifestoRecusadoError("A página da extensão não pôde ser lida.") from exc
 
-ABAS_DO_MODO = ("02", "03", "04", "05", "10")
 ROTULO_DO_MODO_DE_ABA = 20
 DICA_DO_MODO_DE_ABA = 120
 PREFIXO_DO_MODO_DE_EXTENSAO = "extensao:"
 
 
 class ModoDeAba(BaseModel):
-    """O modo que a extensão traz, irmão do Modo automático nas abas listadas."""
-
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -932,8 +834,6 @@ PORQUE_DO_ESTILO = 120
 
 
 class EstiloDeclarado(BaseModel):
-    """O estilo que a extensão traz: ``cor`` é a família, ``botoes`` o molde do Mapa do controle."""
-
     model_config = ConfigDict(extra="forbid")
 
     chave: str
@@ -1039,8 +939,6 @@ SINAIS_DA_RECEITA = 8
 
 
 class ReceitaDeAmbiente(BaseModel):
-    """A receita de ambiente da extensão, na forma de uma linha de ``receitas-de-ambiente.csv``."""
-
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -1068,7 +966,6 @@ class ReceitaDeAmbiente(BaseModel):
         return self
 
     def linha(self, dono: str = "") -> dict[str, str]:
-        """A receita na forma da linha da tabela; com ``dono``, o id leva o da extensão."""
         return {"id": f"{dono}:{self.id}" if dono else self.id, "sinais": "|".join(self.sinais),
                 "variavel": self.variavel, "valor": self.valor, "peca": self.peca}
 
@@ -1079,11 +976,6 @@ PRIMEIRA_PORTA_DA_PONTE = 1024
 
 
 class PortaDeclarada(BaseModel):
-    """Uma porta de loopback que a caixa com rede abre, com o nome que o «sim» mostra.
-
-    Cada entrada é um protocolo: TCP, ou UDP com ``udp``.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     porta: int = Field(strict=True, ge=1, le=65535)
@@ -1099,12 +991,6 @@ class PortaDeclarada(BaseModel):
 
 
 class Portas(BaseModel):
-    """As portas de loopback da caixa com rede: o resto do ``127.0.0.1`` da casa fica fechado.
-
-    ``da_casa`` é o serviço da máquina que a extensão alcança; ``para_a_casa`` é a ponte da
-    extensão que os programas da máquina alcançam, só no ``127.0.0.1`` da máquina.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     da_casa: list[PortaDeclarada] = Field(default_factory=list, max_length=PORTAS_POR_LADO)
@@ -1128,12 +1014,6 @@ _HEX4 = re.compile(r"^[0-9a-f]{4}\Z")
 
 
 class AparelhoDeclarado(BaseModel):
-    """Um aparelho que a caixa com ``aparelhos`` recebe: a classe do nó e o VID:PID do USB.
-
-    ``pela_porta``: o nó nunca entra na caixa, e a extensão o pede à porta (``aparelho.abrir``),
-    inclusive o nó novo do aparelho que reinicia e volta com outro número.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     classe: Literal["hidraw", "tty", "usb"]
@@ -1167,8 +1047,6 @@ _NOME_DE_DADOS = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 
 
 class Manifesto(BaseModel):
-    """O ``hefesto-mod.json`` inteiro."""
-
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -1188,7 +1066,7 @@ class Manifesto(BaseModel):
     permissoes: list[str] = Field(default_factory=list)
     opcoes: list[Opcao] = Field(default_factory=list)
     agora: list[
-        Literal["nivel", "perfil", "aparelhos", "conexoes", "linhas",  # (noqa-acento)
+        Literal["nivel", "perfil", "aparelhos", "conexoes", "linhas",
                 "controle", "clima"]
     ] = Field(default_factory=list)
     conexoes: dict[str, LigaDaConexao] = Field(
@@ -1271,7 +1149,7 @@ class Manifesto(BaseModel):
             _texto_de_uma_linha(termo)
         return _comando_dentro_da_pasta(valor, "desfazer")
 
-    @field_validator("permissoes")  # (noqa-acento)
+    @field_validator("permissoes")
     @classmethod
     def _permissoes_conhecidas(cls, valor: list[str]) -> list[str]:
         estranhas = [p for p in valor if not permissao_valida(p)]
@@ -1359,11 +1237,8 @@ class Manifesto(BaseModel):
         return self
 
     def _conferir_as_acoes_e_o_livre(self) -> None:
-        """As ações, os aparelhos geridos e o ``livre``: a permissão do estado, ids sem repetição,
-        o ``cartao`` da ação é o de uma opção e nunca o da ação ``pedida``, um ``livre`` só, e a
-        lista sem ``grupo`` só onde a coluna «Agora» mostra os aparelhos."""
         livres = [o.id for o in self.opcoes if o.tipo == "livre"]
-        pedem = [nome for nome, tem in (("acoes", bool(self.acoes)),  # (noqa-acento)
+        pedem = [nome for nome, tem in (("acoes", bool(self.acoes)),
                                         ("aparelhos_acoes", self.aparelhos_acoes is not None),
                                         ("aparelhos_controles",
                                          self.aparelhos_controles is not None),
@@ -1373,7 +1248,7 @@ class Manifesto(BaseModel):
         if len(livres) > 1:
             raise ValueError("mais de uma opção livre")
         if len({a.id for a in self.acoes}) != len(self.acoes):
-            raise ValueError("ação repetida em acoes")  # (noqa-acento)
+            raise ValueError("ação repetida em `acoes`")
         cartoes = {o.cartao for o in self.opcoes if o.cartao}
         sem_cartao = next((a for a in self.acoes if a.cartao and a.cartao not in cartoes), None)
         if sem_cartao is not None:
@@ -1388,9 +1263,6 @@ class Manifesto(BaseModel):
                 "aparelhos_acoes sem grupo mora na coluna Agora, e agora não lista aparelhos")
 
     def _conferir_a_chave(self) -> None:
-        """A ``chave`` (o Ligado/Desligado do topo da janela) nomeia uma opção ``ligado`` daqui,
-        sempre à vista, e pede a permissão do estado: desligar publica o gesto ``para``, que o
-        supervisor confere pelo ``ligado`` do estado."""
         if self.chave is None:
             return
         opcao = next((o for o in self.opcoes if o.id == self.chave), None)
@@ -1405,13 +1277,10 @@ class Manifesto(BaseModel):
             raise ValueError("a chave pede a permissão publicar:acessorios.estado")
 
     def _conferir_as_ligas(self) -> None:
-        """Cada linha do mapa das conexões tem id de chave, liga uma opção ``ligado`` daqui (nunca a
-        chave do topo) e, com ``escolha``, aponta para uma ``escolha``; e a coluna mostra as
-        conexões."""
         if not self.conexoes:
             return
-        if "conexoes" not in self.agora:  # (noqa-acento)
-            raise ValueError("conexoes pede o pedaço conexoes em agora")  # (noqa-acento)
+        if "conexoes" not in self.agora:
+            raise ValueError("`conexoes` pede o pedaço `conexoes` em `agora`")
         por_id = {o.id: o for o in self.opcoes}
         for linha, liga in self.conexoes.items():
             if not _CHAVE_DE_LANCADOR.match(linha):
@@ -1427,12 +1296,9 @@ class Manifesto(BaseModel):
 
     @property
     def opcao_da_chave(self) -> Opcao | None:
-        """A opção ``ligado`` que a chave do topo da janela liga e desliga, quando declarada."""
         return next((o for o in self.opcoes if o.id == self.chave), None) if self.chave else None
 
     def _conferir_a_memoria(self) -> None:
-        """A opção ``memoria`` (a chave «Memória» do jogo em cena, que só o Hefesto grava): uma
-        só, e só com a permissão de ler a memória do jogo."""
         memorias = [o.id for o in self.opcoes if o.tipo == "memoria"]
         if len(memorias) > 1:
             raise ValueError("mais de uma opção de memória")
@@ -1441,9 +1307,6 @@ class Manifesto(BaseModel):
                              f"ler:{TOPICO_DA_MEMORIA_DO_JOGO}")
 
     def _conferir_o_aparece_com(self) -> None:
-        """Cada ``aparece_com`` aponta para outra ``escolha`` ou ``ligado`` daqui, com um valor que
-        a opção tem, ou para ``@presente``, com os nomes que a extensão publica no estado; nenhuma
-        cadeia volta à opção de onde saiu."""
         por_id = {o.id: o for o in self.opcoes}
         for opcao in self.opcoes:
             for alvo, valor in (opcao.aparece_com or {}).items():
@@ -1481,8 +1344,6 @@ class Manifesto(BaseModel):
                         pilha.append((alvo, (*caminho, alvo)))
 
     def _conferir_o_presente(self, opcao_id: str, valor: Any) -> None:
-        """O ``@presente``: um nome, ou a lista deles, que a extensão publica em ``presentes``
-        no ``acessorios.estado`` (por isso pede a permissão do estado)."""
         nomes = valor if isinstance(valor, list) else [valor]
         if not nomes or not all(isinstance(n, str) and n.strip() and len(n) <= 40
                                 for n in nomes):
@@ -1494,11 +1355,9 @@ class Manifesto(BaseModel):
 
     @property
     def opcao_livre(self) -> Opcao | None:
-        """A opção ``livre`` (o controle ao vivo da faixa de baixo), se o manifesto declara."""
         return next((o for o in self.opcoes if o.tipo == "livre"), None)
 
     def _conferir_a_opcao_do_css(self) -> None:
-        """A opção ``css`` é a chave do CSS de quem usa: só uma, e só em extensão de tema."""
         css = [o.id for o in self.opcoes if o.tipo == "css"]
         if css and "tema" not in self.tipos:
             raise ValueError(f"a opção {css[0]} é de css, e só uma extensão de tema a tem")
@@ -1506,17 +1365,14 @@ class Manifesto(BaseModel):
             raise ValueError("mais de uma opção de css")
 
     def _conferir_o_lado_e_as_opcoes_do_tema(self) -> None:
-        """O bloco ``tema`` e as opções que ele lê: só a forma e o vínculo (``mods/tema.py``)."""
         conferir_o_bloco_e_as_opcoes(self.tema, self.opcoes, self.tipos)
 
     @property
     def opcao_do_css(self) -> Opcao | None:
-        """A opção que liga o CSS de quem usa (a extensão de tema que o aceita), se declara."""
         return next((o for o in self.opcoes if o.tipo == "css"), None)
 
     @property
     def rede(self) -> str:
-        """O alcance de rede pedido; sem a palavra, ``nenhuma``."""
         for p in self.permissoes:
             if p.startswith("rede:"):
                 return p.split(":", 1)[1]
@@ -1535,7 +1391,6 @@ def _frase_da_porta(nome: str, faixa: str) -> str:
 
 
 def frase_da_api(manifesto: Manifesto) -> str:
-    """A frase da recusa por versão de API, a mesma na linha de comando e na tela."""
     return _frase_da_porta(manifesto.nome, manifesto.api)
 
 
@@ -1554,7 +1409,6 @@ def _frase_do_esquema(exc: ValidationError) -> str:
 
 
 def ler_manifesto(pasta: Path, *, exigir_api: bool = True) -> Manifesto:
-    """Lê e valida o manifesto da pasta; recusa com :class:`ManifestoRecusadoError`."""
     arquivo = pasta / NOME_DO_MANIFESTO
     try:
         bruto = json.loads(arquivo.read_text(encoding="utf-8"))
@@ -1605,7 +1459,6 @@ def _marca_dos_pedidos(lg: Any, registro: dict[str, Any]) -> tuple[Any, ...]:
 
 
 def _o_que_a_extensao_pede(pasta: Path) -> list[Manifesto]:
-    """O manifesto que abre; o que não abre não roda (o supervisor a impede) e não pede nada."""
     try:
         return [ler_manifesto(pasta)]
     except ManifestoRecusadoError:
@@ -1648,35 +1501,27 @@ def _trazer_os_estilos(manifestos: list[Manifesto]) -> None:
 
 
 def estilos_pedidos(lugares: Any = None) -> frozenset[str]:
-    """Os estilos que as extensões ligadas pedem; põe no catálogo os de toda extensão instalada."""
     return frozenset(_pedidos(lugares)["estilos"])
 
 
 def receitas_pedidas(lugares: Any = None) -> tuple[dict[str, str], ...]:
-    """As receitas de ambiente das extensões ligadas, com o id da extensão no id da receita."""
     return tuple(dict(r) for r in _pedidos(lugares)["receitas"])
 
 
 def modos_pedidos(lugares: Any = None) -> tuple[dict[str, Any], ...]:
-    """Os modos de aba que as extensões instaladas e ligadas trazem, um por extensão, com o
-    ``valor`` que o perfil guarda (o prefixo e o id); a desligada não traz nada."""
     return tuple(dict(m) for m in _pedidos(lugares)["modos"])
 
 
 __all__ = [
-    "ABAS_DO_MODO",
     "ACAO_DE_LIGAR",
     "ACOES_DA_JANELA",
     "ACOES_DO_APARELHO",
-    "ALCANCES_DE_REDE",
     "ALCANCE_DOS_ATALHOS",
     "APARELHOS_DECLARADOS",
     "BOTOES_DO_POR_BOTAO",
-    "CANAIS_DE_ESCRITA",
     "CORES_DA_EXTENSAO",
     "COR_HEXA",
     "FUNCOES_POR_PEDIDO",
-    "ICONES_DA_ACAO",
     "ICONES_DA_EXTENSAO",
     "MODOS_DO_LIVRE",
     "NOME_DAS_ENTRADAS",
@@ -1686,7 +1531,6 @@ __all__ = [
     "NOME_DO_MOVIMENTO",
     "PERMISSOES_DO_ESTADO",
     "PERMISSOES_FORA_DA_PORTA",
-    "PERMISSOES_SIMPLES",
     "PORTAS_POR_LADO",
     "PREFIXO_DA_FONTE",
     "PREFIXO_DA_PORTA_DA_CASA",
@@ -1701,7 +1545,7 @@ __all__ = [
     "TIPOS",
     "TOPICOS_DE_LEITURA",
     "TOPICOS_DE_PUBLICACAO",
-    "Acao",  # (noqa-acento)
+    "Acao",
     "AcoesDosAparelhos",
     "AparelhoDeclarado",
     "BarraDoAparelho",
@@ -1709,8 +1553,8 @@ __all__ = [
     "Manifesto",
     "ManifestoRecusadoError",
     "ModoDeAba",
-    "Opcao",  # (noqa-acento)
-    "Pagina",  # (noqa-acento)
+    "Opcao",
+    "Pagina",
     "PaginaQueFaltaError",
     "PortaDeclarada",
     "Portas",

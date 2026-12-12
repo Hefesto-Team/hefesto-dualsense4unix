@@ -1,12 +1,3 @@
-"""A ficha `declarado`: o que a Steam e o binário do jogo dizem sobre controle, com a fonte.
-
-Junta a declaração do desenvolvedor (cache binário da Steam, pelo leitor do `proton_pin`), o
-manifesto GDK e os sinais do binário (famílias de API, biblioteca Sony, modelos 0CE6/0DF2).
-Três vereditos, cada um com a fonte: `ENTENDE_DUALSENSE` (categoria 57/58 ou biblioteca Sony),
-`PREVE_TRADUCAO` (categoria 59 ou layout `controller_ps5`), `SO_XBOX_DECLARADO` (18/28 ou
-`controller_support`); sem fonte, `NAO_SEI`. Nunca troca a máscara: `mascara_efetiva` não
-importa este módulo. A busca de modelo é por proximidade de bytes: ausência não prova ausência.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -76,7 +67,6 @@ _LAYOUT_DO_DUALSENSE = "controller_ps5"
 _CATEGORIA_RE = re.compile(r"^category_(\d+)$", re.IGNORECASE)
 
 def _grafias(*nomes: str) -> tuple[bytes, ...]:
-    """Cada nome em ASCII e em UTF-16: o executável guarda os dois."""
     return tuple(
         dict.fromkeys(
             codificado
@@ -123,8 +113,6 @@ _LOTE = threading.local()
 
 @dataclass(frozen=True)
 class DeclaracaoDaSteam:
-    """O que o desenvolvedor registrou na Steam para um appid."""
-
     categorias: frozenset[int] = frozenset()
     controller_support: str | None = None
     questionario_respondido: bool = False
@@ -133,8 +121,6 @@ class DeclaracaoDaSteam:
 
 @dataclass(frozen=True)
 class SinaisDoBinario:
-    """O que o executável do jogo (e a biblioteca Sony ao lado dele) mostra."""
-
     examinado: bool = False
     familias: tuple[str, ...] = ()
     sony: tuple[str, ...] = ()
@@ -144,8 +130,6 @@ class SinaisDoBinario:
 
 @dataclass(frozen=True)
 class FichaDeclarada:
-    """A ficha de UM jogo: os fatos de cada fonte, o veredito e a fonte dele."""
-
     appid: str
     veredito: str = NAO_SEI
     fontes: tuple[str, ...] = ()
@@ -155,14 +139,12 @@ class FichaDeclarada:
 
     @property
     def declara_dualsense(self) -> bool:
-        """A Steam registra o jogo com suporte ao DualSense (categoria 57 ou 58)?"""
         return self.declaracao is not None and bool(
             self.declaracao.categorias & _DECLARAM_DUALSENSE
         )
 
     @property
     def declara_steam_input(self) -> bool:
-        """O jogo previu a tradução do Steam Input (categoria 59 ou layout do DualSense)?"""
         decl = self.declaracao
         return decl is not None and (
             bool(decl.categorias & _DECLARAM_STEAM_INPUT)
@@ -188,7 +170,6 @@ class FichaDeclarada:
 
 
 def caminho_do_cache_da_steam(home: Path | None = None) -> Path:
-    """Onde a Steam guarda o cache binário de cada app (arquivo interno da Steam)."""
     return default_steam_root(home) / "appcache" / "appinfo.vdf"
 
 
@@ -217,7 +198,6 @@ def _layouts(config: object) -> tuple[str, ...]:
 
 
 def declaracao_do_vdf(vdf: object) -> DeclaracaoDaSteam:
-    """A declaração a partir do mapa já lido de UM app (a raiz ou o bloco `appinfo`)."""
     raiz = _chave(vdf, "appinfo") or vdf
     common = _chave(raiz, "common")
     suporte = _chave(common, "controller_support")
@@ -234,11 +214,6 @@ def declaracao_do_vdf(vdf: object) -> DeclaracaoDaSteam:
 def declaracoes_do_cache(
     cache: Path, appids: Collection[str]
 ) -> dict[str, DeclaracaoDaSteam] | None:
-    """A declaração de cada appid pedido que o cache tem; `None` se o cache não se lê.
-
-    O formato é da Steam e não é prometido: qualquer coisa fora do esperado devolve
-    `None` (a ficha passa a dizer que a fonte não falou), nunca um valor inventado.
-    """
     procurados = {str(a) for a in appids}
     if not procurados:
         return {}
@@ -287,13 +262,6 @@ def declaracoes_do_cache(
 def _bibliotecas_e_manifesto(
     raiz: Path, roupa: list[Path] | None = None, pastas: list[Path] | None = None
 ) -> tuple[list[Path], bool]:
-    """As `libScePad*` e o `MicrosoftGame.config` da pasta, com teto de profundidade.
-
-    Com `roupa`, junta também os arquivos da roupa (`_ARQUIVOS_DA_ROUPA` e os
-    primeiros `sharedassets<N>.assets`, com o `resources.assets`), na mesma volta.
-    Com `pastas`, junta também as subpastas por onde a varredura andou (a raiz não entra):
-    arquivo que nasce ou some numa subpasta muda o próprio `mtime`, e é o que o cache vigia.
-    """
     bibliotecas: list[Path] = []
     assets: list[Path] = []
     gdk = False
@@ -338,7 +306,6 @@ def _bibliotecas_e_manifesto(
 
 
 def _ordem_do_asset(nome: str) -> int | None:
-    """`resources.assets` primeiro, depois `sharedassets<N>.assets` pelo N; o resto, `None`."""
     if nome == "resources.assets":
         return -1
     casou = re.fullmatch(r"sharedassets(\d+)\.assets", nome)
@@ -346,12 +313,6 @@ def _ordem_do_asset(nome: str) -> int | None:
 
 
 def _janelas(arquivo: Path) -> Iterator[tuple[bytes, bool, bool]]:
-    """`(janela, primeira, última)`: o arquivo em blocos de `_BLOCO` lidos por `readinto`.
-
-    A leitura solta o GIL, e cada busca fica num bloco só: o fio de fora nunca espera o arquivo
-    inteiro. Cada janela começa com os últimos `_SOBRA` bytes da anterior, e a agulha (ou o nome,
-    ou a vizinhança do PID) que cruza o corte cabe inteira numa das duas.
-    """
     buffer = bytearray(_SOBRA + _BLOCO)
     vista = memoryview(buffer)
     guardados = 0
@@ -384,7 +345,6 @@ def _pids_da_janela(janela: bytes, pids: set[str]) -> None:
 
 
 def _varrer_o_arquivo(arquivo: Path) -> tuple[set[str], set[str]]:
-    """`(sinais Sony, modelos Sony)` de um arquivo, num passe só; `OSError` se não se lê."""
     sony: set[str] = set()
     pids: set[str] = set()
     for janela, _primeira, _ultima in _janelas(arquivo):
@@ -396,14 +356,6 @@ def _varrer_o_arquivo(arquivo: Path) -> tuple[set[str], set[str]]:
     return sony, pids
 
 
-def _ler_o_arquivo(arquivo: Path) -> tuple[set[str], set[str]]:
-    """`(sinais Sony, modelos Sony)` achados num arquivo; vazio se ele não se lê."""
-    try:
-        return _varrer_o_arquivo(arquivo)
-    except (OSError, ValueError):
-        return set(), set()
-
-
 def _arquivo_do_cache(nome: str) -> Path | None:
     from hefesto_dualsense4unix.utils.xdg_paths import cache_dir
 
@@ -411,7 +363,6 @@ def _arquivo_do_cache(nome: str) -> Path | None:
 
 
 def _guardado_no_disco(nome: str) -> dict[str, Any]:
-    """As entradas de `cache_dir()/nome`; vazio se ele falta, corrompeu ou é de outra versão."""
     caminho = _arquivo_do_cache(nome)
     if caminho is None:
         return {}
@@ -463,11 +414,6 @@ def _escrever_no_disco(nome: str, novas: dict[str, Any]) -> None:
 
 
 def _gravar_no_disco(nome: str, novas: dict[str, Any]) -> None:
-    """Junta `novas` ao cache `nome` em disco; dentro de um `_lote`, só no fim dele.
-
-    Quem chama é o fio que leu os arquivos, nunca o laço. O `json.dump` em arquivo escreve aos
-    pedaços e solta o GIL entre eles.
-    """
     pendentes: dict[str, dict[str, Any]] | None = getattr(_LOTE, "pendentes", None)
     if pendentes is not None:
         pendentes.setdefault(nome, {}).update(novas)
@@ -477,7 +423,6 @@ def _gravar_no_disco(nome: str, novas: dict[str, Any]) -> None:
 
 @contextlib.contextmanager
 def _lote() -> Iterator[None]:
-    """As gravações do cache dentro do bloco saem juntas, uma por arquivo, no fim."""
     if getattr(_LOTE, "pendentes", None) is not None:
         yield
         return
@@ -509,11 +454,6 @@ def _sinais_do_disco(chave: str) -> tuple[int, int, frozenset[str], frozenset[st
 
 
 def _sinais_guardados(arquivo: Path) -> tuple[set[str], set[str]]:
-    """`_ler_o_arquivo` com cache por arquivo, na memória e em disco, pela `(tamanho, mtime_ns)`.
-
-    O arquivo cujo `mtime` cai a menos de uma margem do início da leitura não se guarda: num disco
-    de tempo grosso, a mudança no mesmo tique deixaria a chave igual.
-    """
     comecou = _agora_ns()
     try:
         st = os.stat(arquivo)
@@ -542,7 +482,6 @@ def _sinais_guardados(arquivo: Path) -> tuple[set[str], set[str]]:
 
 
 def examinar_o_binario(raiz: Path, evidencia: Evidencia | None = None) -> SinaisDoBinario:
-    """Os sinais de UM jogo, a partir da pasta (e da evidência de API, se já se tem)."""
     executavel = evidencia.executavel if evidencia is not None else escolher_executavel(raiz)
     bibliotecas, gdk = _bibliotecas_e_manifesto(raiz)
     sony: set[str] = {"libScePad"} if bibliotecas else set()
@@ -571,7 +510,6 @@ def _nomes(categorias: Iterable[int]) -> str:
 def julgar(
     declaracao: DeclaracaoDaSteam | None, binario: SinaisDoBinario
 ) -> tuple[str, tuple[str, ...]]:
-    """`(veredito, fontes)`. A primeira camada que fala decide; as fontes dizem por quê."""
     cats = declaracao.categorias if declaracao else frozenset()
     layouts = declaracao.layouts if declaracao else ()
     fontes: list[str] = []
@@ -608,7 +546,6 @@ def montar_ficha(
     declaracao: DeclaracaoDaSteam | None,
     binario: SinaisDoBinario | None = None,
 ) -> FichaDeclarada:
-    """A ficha de um jogo a partir das fontes já lidas (função pura)."""
     sinais = binario if binario is not None else SinaisDoBinario()
     veredito, fontes = julgar(declaracao, sinais)
     return FichaDeclarada(
@@ -626,7 +563,6 @@ def fichas_dos_jogos(
     home: Path | None = None,
     examinar: bool = True,
 ) -> dict[str, FichaDeclarada]:
-    """`{appid: ficha}` de `[(appid, pasta, evidência de API)]`; lê o cache UMA vez."""
     lista = list(jogos)
     declaracoes = declaracoes_do_cache(
         caminho_do_cache_da_steam(home), [appid for appid, _, _ in lista]
@@ -650,13 +586,6 @@ def explicar_a_capa(
     steam_input_ligado: bool | None,
     ps_support_global: str | None,
 ) -> str | None:
-    """Por que a capa da Steam mostra o que mostra para o DualSense, ou `None`.
-
-    A capa só conhece dois caminhos, «o jogo declarou» ou «a Steam traduz»: mede o
-    questionário que o desenvolvedor preencheu e se o Steam Input está ligado para o
-    controle. Com 57/58 ou 59 declarados, ou com o Steam Input ligado, a ficha não diz nada
-    de errado e não há o que explicar.
-    """
     decl = ficha.declaracao
     if decl is None or ficha.declara_dualsense or ficha.declara_steam_input:
         return None

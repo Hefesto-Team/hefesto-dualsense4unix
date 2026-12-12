@@ -1,10 +1,3 @@
-"""O modo que a extensão pede fica ao lado do Modo automático.
-
-Sprint de 01/11/2026. O manifesto traz
-``modos_de_aba``; o perfil guarda o modo da extensão por seção; com a extensão viva o efeito fixo
-da seção se suspende, e com a extensão fora volta no mesmo tique; o tópico ``modo.aba`` diz, por
-controle, onde o modo aceso vale. Tudo por dublê: lar de mentira, porta num soquete temporário.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -54,7 +47,7 @@ VIVA = frozenset({MOD})
 NENHUMA: frozenset[str] = frozenset()
 BASE: dict[str, Any] = {"id": MOD, "nome": "Pede", "api": ">=2,<3", "tipos": ["tema"],
                         "tema": {}}
-BASE["versao"] = "1.0.0"  # (noqa-acento)
+BASE["versao"] = "1.0.0"
 BASE["licenca"] = "MIT"
 UM_MODO = {"id": "fundo", "rotulo": "Modo da extensão", "dica": "A extensão governa a seção.",
            "abas": ["02", "03", "04", "05", "10"]}
@@ -62,7 +55,7 @@ UM_MODO = {"id": "fundo", "rotulo": "Modo da extensão", "dica": "A extensão go
 
 @pytest.fixture
 def lg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> instalador.Lugares:
-    lugares = instalador.Lugares(codigo=tmp_path / "codigo",  # (noqa-acento)
+    lugares = instalador.Lugares(codigo=tmp_path / "codigo",
                                  dados=tmp_path / "dados", registro=tmp_path / "mods.json",
                                  estado=tmp_path / "estado.json")
     monkeypatch.setattr(instalador.Lugares, "do_xdg", classmethod(lambda cls: lugares))

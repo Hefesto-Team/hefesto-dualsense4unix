@@ -1,10 +1,3 @@
-"""Os dados do mapa das entradas que o produto e a página dividem.
-
-O produto lê estas constantes (as cores por espécie, as frases de «sem leitura», os campos que a
-página exige do arranjo) sem importar o gerador da página; o gerador as põe no molde
-(`mockup/moldes/mapa-das-portas.html`), e um teste confere que a página gerada as leva.
-"""
-
 from __future__ import annotations
 
 from typing import Any

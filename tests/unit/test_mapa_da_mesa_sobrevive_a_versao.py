@@ -1,4 +1,3 @@
-"""O mapa entra no ``maquina.json`` sem quebrar quem já declarou."""
 from __future__ import annotations
 
 import json
@@ -36,7 +35,6 @@ MAPA_DO_USUARIO: dict[str, Any] = {
 
 @pytest.fixture
 def arquivo(tmp_path: Path) -> Path:
-    """O ``maquina.json`` deste ensaio — e a prova de que ele não é o de quem roda."""
     caminho = caminho_da_maquina()
     assert tmp_path in caminho.parents, f"{caminho} escapou do tmp do ensaio"
     return caminho
@@ -47,7 +45,6 @@ def _documento(arquivo: Path) -> dict[str, Any]:
 
 
 def test_o_mapa_vai_ao_disco_e_volta_igual(arquivo: Path) -> None:
-    """Ida e volta do gabinete inteiro, face por face e entrada por entrada."""
     assert gravar_maquina({"mapa": MAPA_DO_USUARIO}) is True
 
     lido = carregar_maquina().mapa
@@ -69,7 +66,6 @@ def test_o_mapa_vai_ao_disco_e_volta_igual(arquivo: Path) -> None:
 def test_quem_nunca_desenhou_nao_carrega_mapa_nenhum_no_arquivo(
     arquivo: Path,
 ) -> None:
-    """Silêncio não se escreve por extenso — nem como ``{"faces": []}``."""
     assert gravar_maquina({"mesa": {"altura_da_antena": "acima"}}) is True
 
     documento = _documento(arquivo)
@@ -84,7 +80,6 @@ def test_quem_nunca_desenhou_nao_carrega_mapa_nenhum_no_arquivo(
 def test_o_codigo_antigo_preserva_o_mapa(
     arquivo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Uma versão que não conhece ``mapa`` lê, grava, e NÃO destrói o mapa."""
     assert gravar_maquina({"mapa": MAPA_DO_USUARIO}) is True
     antes = _documento(arquivo)["mapa"]
 
@@ -109,7 +104,6 @@ def test_o_codigo_antigo_preserva_o_mapa(
 
 
 def test_documento_da_v1_continua_sendo_lido(arquivo: Path) -> None:
-    """A mordida do "não subir a versão", e é a tarefa inteira."""
     arquivo.write_text(
         json.dumps(
             {
@@ -136,7 +130,6 @@ def test_documento_da_v1_continua_sendo_lido(arquivo: Path) -> None:
 
 
 def test_mapa_corrompido_nao_leva_a_mesa_junto(arquivo: Path) -> None:
-    """O estrago para no campo ruim — mesa, controles e orçamento sobrevivem."""
     arquivo.write_text(
         json.dumps(
             {
@@ -199,7 +192,6 @@ def test_o_nome_comprido_demais_perde_so_o_nome(arquivo: Path) -> None:
 
 
 def test_a_gravacao_de_um_campo_novo_nao_apaga_o_mapa_do_disco(arquivo: Path) -> None:
-    """O código de hoje grava por cima de um documento com o campo de amanhã:"""
     arquivo.write_text(json.dumps(_com_o_campo("3", campo_do_futuro=1)), encoding="utf-8")
 
     resultado = modulo.gravar_maquina_com_descartes({"mesa": {"linha_de_visada": "livre"}})
@@ -223,7 +215,6 @@ def test_a_gravacao_de_um_campo_novo_nao_apaga_o_mapa_do_disco(arquivo: Path) ->
     ],
 )
 def test_caminho_que_nao_e_do_kernel_nao_entra(caminho: str) -> None:
-    """Chave de dicionário sem validador herda lixo — a lição do ``radios``."""
     with pytest.raises(ValidationError):
         MaquinaConfig.model_validate(
             {"version": 1, "mapa": {"portas": {"1": {"caminho": caminho}}}}
@@ -232,7 +223,6 @@ def test_caminho_que_nao_e_do_kernel_nao_entra(caminho: str) -> None:
 
 @pytest.mark.parametrize("numero", ["", "1234", "15ab", "15A", "9 ", "a"])
 def test_numero_de_entrada_torto_nao_entra(numero: str) -> None:
-    """Até três dígitos e uma letra. Sem teto, um arquivo torto vira mil quadrados."""
     with pytest.raises(ValidationError):
         MaquinaConfig.model_validate(
             {"version": 1, "mapa": {"portas": {numero: {"caminho": "1-3"}}}}
@@ -240,7 +230,6 @@ def test_numero_de_entrada_torto_nao_entra(numero: str) -> None:
 
 
 def test_o_teto_de_faces_e_de_entradas_vale() -> None:
-    """Oito faces e 64 entradas — e o teto é do desenho, não do gosto."""
     with pytest.raises(ValidationError):
         MaquinaConfig.model_validate(
             {
@@ -263,7 +252,6 @@ def test_o_teto_de_faces_e_de_entradas_vale() -> None:
 
 
 def test_o_esquema_nao_aceita_campo_que_ninguem_conhece() -> None:
-    """``extra="forbid"`` também no mapa — chave desconhecida é recusada."""
     with pytest.raises(ValidationError):
         MaquinaConfig.model_validate(
             {
@@ -274,10 +262,4 @@ def test_o_esquema_nao_aceita_campo_que_ninguem_conhece() -> None:
 
 
 def test_o_modulo_nao_resolve_o_config_dir_no_topo(tmp_path: Path) -> None:
-    """Canário do caminho: o import LAZY de ``config_dir`` continua lazy.
-
-    É a mesma cicatriz de ``app/gui_prefs.py:13``. Se algum dia o módulo
-    resolver o diretório no topo, esta bateria inteira passa a escrever no
-    ``~/.config`` de quem roda e nenhum outro teste percebe.
-    """
     assert tmp_path in modulo.caminho_da_maquina().parents

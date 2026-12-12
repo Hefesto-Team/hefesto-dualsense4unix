@@ -1,9 +1,3 @@
-"""O desenho da aba Experimental (a 07): extensões, lançadores e as janelas deles.
-
-Só desenho. O que o produto pinta por cima (nomes dos controles, contagens,
-jogos de cada lançador) entra pelos endereços `data-campo`; aqui moram os dados
-de exemplo e a forma de cada peça.
-"""
 # ruff: noqa: E501
 from __future__ import annotations
 
@@ -116,15 +110,12 @@ ROTULO_DA_BARRADA = "Barrada"
 
 
 def dica_de_tentar(processo: str, cor: str) -> str:
-    """O fim da dica da chave vermelha: a que caiu o supervisor reabre sozinho (``parou``), a
-    recusada só volta com o gesto."""
     if cor != "vermelho":
         return ""
     return DICA_DE_TENTAR if processo == "parou" else DICA_DE_RECOMECAR
 
 
 def dica_da_barrada(total: int, ultima: str, em: float) -> str:
-    """A dica da chave «Barrada»: as recusas do último minuto e a última, com a hora."""
     frase = ultima.strip().rstrip(".")
     hora = time.strftime("%H:%M", time.localtime(em))
     return f"{total} pedidos recusados no último minuto. O último, {hora}: {frase}."
@@ -138,10 +129,6 @@ ROTULO_DA_PERMISSAO_NOVA = "Ver a permissão nova"
 
 
 def processo_de(ligada: bool, estado: str) -> str:
-    """A chave de ``PROCESSO`` de uma extensão: o registro diz se ligou, o supervisor se roda.
-
-    Ligada no registro e ainda ``desligada`` no supervisor é a que o serviço não subiu: «Ligando».
-    """
     if not ligada:
         return "desligada"
     return "ligando" if estado == "desligada" else (estado if estado in PROCESSO else "")
@@ -150,15 +137,15 @@ def processo_de(ligada: bool, estado: str) -> str:
 ROTULO_DO_MOVIMENTO = "Ligar movimento e toque"
 EXTENSOES = (
     Extensao("kytyps5", "KytyPS5", "Os jogos do KytyPS5 na fila dos lançadores, com o perfil de cada um",
-             "#modificacao", "cyan", abre_a_configuracao=True,  # (noqa-acento)
+             "#modificacao", "cyan", abre_a_configuracao=True,
              movimento=(ROTULO_DO_MOVIMENTO, "")),
     Extensao("exemplo", "Minha extensão", "Uma extensão com opções em três grupos",
-             "#modificacao"),  # (noqa-acento)
+             "#modificacao"),
     Extensao("contador", "Contador de horas", "A 0.2.0 pede o Hefesto 1.0 ou mais novo.",
-             "#modificacao", "green", ajustavel=False,  # (noqa-acento)
+             "#modificacao", "green", ajustavel=False,
              sem_atualizar="A 0.2.0 pede o Hefesto 1.0 ou mais novo."),
     Extensao("imersao", "Modo imersão", "O jogo no controle: vibração, gatilhos, luz e som",
-             "#modificacao", ligada=False, pede="sim"),  # (noqa-acento)
+             "#modificacao", ligada=False, pede="sim"),
 )
 PEDIDOS_DO_SIM_DO_DESENHO = (
     "ler:estado", "ler:botoes", "ler:entradas", "ler:movimento", "ler:microfone.nivel",
@@ -185,19 +172,16 @@ GLIFOS_DA_EXTENSAO = {
 
 
 def _icone(chave: str, tamanho: int = 16) -> str:
-    """O ícone da chave; extensão que o desenho não conhece ganha o genérico, nunca um erro."""
     return (f'<svg viewBox="0 0 24 24" width="{tamanho}" height="{tamanho}" fill="none" '
             f'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" '
-            f'stroke-linejoin="round">{_ICONES.get(chave) or _ICONES["extensao"]}</svg>')  # (noqa-acento)
+            f'stroke-linejoin="round">{_ICONES.get(chave) or _ICONES["extensao"]}</svg>')
 
 
 def _glifo(nome: str, tamanho: int = 16) -> str:
-    """O glifo que o manifesto ou o catálogo escolheu; nome fora da lista, ou ``tomada``, é o
-    ícone genérico da extensão."""
     return (f'<svg viewBox="0 0 24 24" width="{tamanho}" height="{tamanho}" fill="none" '
             f'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" '
             f'stroke-linejoin="round" aria-hidden="true">'
-            f'{GLIFOS_DA_EXTENSAO.get(nome) or _ICONES["extensao"]}</svg>')  # (noqa-acento)
+            f'{GLIFOS_DA_EXTENSAO.get(nome) or _ICONES["extensao"]}</svg>')
 
 
 def _engrenagem() -> str:
@@ -207,17 +191,10 @@ def _engrenagem() -> str:
 
 
 def botao_ativo(gesto: str, achado: bool) -> bool:
-    """O «Identificar» acende para quem não foi achado; os outros dois, para quem foi."""
     return (gesto == "identificar-lancador") != achado
 
 
 def _botao(gesto: str, rotulo: str, destino: str, chave: str, ativo: bool) -> str:
-    """Um dos três botões da fila. O apagado fica à vista sem gesto, sem destino e sem chave.
-
-    O ``pointer-events:none`` só barra o mouse: o Enter num botão focado e o ``click()`` da ponte
-    ainda o disparavam. O que não tem gesto não tem o que disparar (o mesmo do ⋮ apagado).
-    O botão de ícone leva o nome em ``aria-label`` e o que faz na dica.
-    """
     icone = _ICONES_DOS_BOTOES.get(gesto)
     if icone is None:
         rosto, extra, classe = rotulo, "", "btn mini"
@@ -240,7 +217,6 @@ _ICONES_DOS_BOTOES = {'configurar-lancador': lambda: _engrenagem()}
 
 
 def _fila_que_virou_html(fila: Fila) -> str:
-    """A linha da migração: o nome, a frase e o repositório; a dica traz o endereço do «Instalar»."""
     repositorio = fila.virou.rstrip("/").rsplit("/", 1)[-1]
     dica = f"{FRASE_DO_QUE_VIROU} {repositorio}. {DICA_DO_QUE_VIROU} {fila.virou}"
     return f'''          <div class="lf ausente lf-virou" data-lancador="{_a(fila.chave)}">
@@ -251,7 +227,6 @@ def _fila_que_virou_html(fila: Fila) -> str:
 
 
 def _fila_avulsa_html(fila: Fila) -> str:
-    """A linha de quem não tem cartão próprio: sem botões, o nome e o que ficou fora do Proton."""
     return f'''          <div class="lf ausente" data-lancador="{_a(fila.chave)}">
             <span class="ext-ico lf-ico">{_icone(fila.chave)}</span>
             <span class="lf-nome"><span class="lanc-nome" data-dica="{_a(DICA_DOS_OUTROS)}">{_e(fila.nome)}</span></span>{fila.fora_do_pino}
@@ -259,7 +234,6 @@ def _fila_avulsa_html(fila: Fila) -> str:
 
 
 def fila_html(fila: Fila) -> str:
-    """Uma linha de lançador: os mesmos três botões, acesos pelo que o lançador é."""
     if fila.virou:
         return _fila_que_virou_html(fila)
     if fila.avulsa:
@@ -282,10 +256,6 @@ def fila_html(fila: Fila) -> str:
 
 
 def _chave_html(ext: Extensao) -> str:
-    """A chave da linha: Ligada, Desligada, Espera o sim, Aceitar e ligar ou a palavra do processo.
-
-    O clique segue o registro (a ligada desliga): a vermelha diz na dica como tentar de novo.
-    """
     palavra, cor = PROCESSO.get(ext.processo, ("", "")) if ext.ligada else ("", "")
     gesto_, quando = "ligar-modificacao", ""
     if not ext.ligada and ext.pede:
@@ -330,7 +300,7 @@ ROTULO_DE_CANCELAR = "Cancelar"
 GRUPO_DA_LEITURA: dict[str, str] = {
     "estado": "controle", "botoes": "controle", "entradas": "controle", "movimento": "controle",
     "luz": "controle", "bateria": "controle", "acessorios.gesto": "controle",
-    "conexao": "controle",  # (noqa-acento)
+    "conexao": "controle",
     "microfone.nivel": "controle", "modo.aba": "controle", "sistema.som": "computador",
     "jogo.vibracao": "jogo", "jogo.gatilho": "jogo", "jogo.haptica": "jogo", "perfil.jogo": "jogo",
     "jogo.acessorio": "jogo", "jogo.som": "jogo", "jogo.identidade": "jogo", "jogo.memoria": "jogo",
@@ -339,7 +309,6 @@ GRUPO_DA_LEITURA: dict[str, str] = {
 
 
 def grupo_do_sim(pedido: str) -> str:
-    """O cartão da folha do «sim» de um pedido; ``ler:`` fora do GRUPO_DA_LEITURA dá KeyError."""
     if pedido.startswith("rede:"):
         return "rede"
     if pedido.startswith("escrever:"):
@@ -354,8 +323,6 @@ def grupo_do_sim(pedido: str) -> str:
 
 
 def sim_miolo_html(nome: str, aviso: str, pedidos: Sequence[tuple[str, str]], mod: str) -> str:
-    """A folha do «sim» de uma extensão: o aviso no alto, o que a extensão pede em cartões por grupo
-    (cada um com a contagem) e, no rodapé, Cancelar e o «Aceitar e ligar», que liga."""
     por_grupo: dict[str, list[str]] = {g[0]: [] for g in GRUPOS_DO_SIM}
     for pedido, frase in pedidos:
         por_grupo[grupo_do_sim(pedido)].append(frase)
@@ -385,8 +352,6 @@ def sim_miolo_html(nome: str, aviso: str, pedidos: Sequence[tuple[str, str]], mo
 
 
 def diario_miolo_html(nome: str, linhas: Sequence[tuple[str, str]]) -> str:
-    """A folha do diário de uma extensão: uma linha por registro, a hora à esquerda, a mais nova
-    em cima; sem registro, a folha fica vazia."""
     corpo = "".join(
         f'\n      <div class="lc-linha"><span><code>{_e(hora)}</code></span>'
         f'<span class="lc-val">{_e(texto)}</span></div>' for hora, texto in linhas)
@@ -403,7 +368,7 @@ def diario_miolo_html(nome: str, linhas: Sequence[tuple[str, str]]) -> str:
 
 SELO_DA_ORIGEM = {"oficial": "Oficial", "comunidade": "Comunidade", "local": "Local"}
 ROTULO_DO_DIARIO = "Diário"
-ACOES_DO_MENU = (("atualizar", "Atualizar"), ("permissoes", "Ver permissões"),  # (noqa-acento)
+ACOES_DO_MENU = (("atualizar", "Atualizar"), ("permissoes", "Ver permissões"),
                  ("diario", ROTULO_DO_DIARIO), ("remover", "Remover"))
 JANELA_DO_DIARIO = "#diario"
 ID_DA_JANELA_DO_DIARIO = "dia-janela"
@@ -418,11 +383,6 @@ ONDE_DA_CONF = "conf"
 def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: bool = False,
               fecha: bool = False, apagado: bool = False, sem_atualizar: str = "",
               movimento: tuple[str, str] = ("", "")) -> str:
-    """O conteúdo do ⋮ de uma extensão: os botões e, se pedido, o que a extensão pode fazer.
-    ``remover`` pede a confirmação; ``fecha`` é o ⋮ da janela «Configurar», que a confirmação
-    fecha; ``apagado`` é o lançador que vem com o Hefesto, sem gesto; ``sem_atualizar`` apaga o
-    «Atualizar» com a frase na dica; ``movimento`` é ``(rótulo, dica)`` do item do configurador.
-    """
     if apagado:
         return "".join(f'<span class="btn mini apagado" aria-disabled="true">{rotulo}</span>'
                        for _acao, rotulo in ACOES_DO_MENU)
@@ -463,8 +423,6 @@ def _selo_da_extensao(ext: Extensao) -> str:
 
 
 def _recusa_da_extensao(ext: Extensao) -> str:
-    """A marca curta ao lado da versão quando ligar ou atualizar recusou; a frase inteira vai na
-    dica, até o próximo gesto sobre a extensão. Sem recusa, vazio."""
     palavra, frase = ext.recusa
     if not frase:
         return ""
@@ -472,19 +430,15 @@ def _recusa_da_extensao(ext: Extensao) -> str:
 
 
 def _o_que_a_extensao_faz(ext: Extensao) -> str:
-    """A descrição da linha; com a atualização que espera o «sim», o aviso e o botão que abre o ⋮
-    com as permissões."""
     if ext.ligada or not ext.atualizacao:
         return f'<span class="ext-faz" data-dica="{_a(ext.dica)}">{_e(ext.dica)}</span>'
     return (f'<span class="ext-faz ext-espera-sim"><span data-dica="{_a(" ".join(ext.atualizacao))}">'
             f'{ATUALIZACAO_ESPERANDO}</span><button class="btn mini ext-ver-sim" '
-            f'data-gesto="mais-da-modificacao" data-v="{_a(ext.chave)}:permissoes">'  # (noqa-acento)
+            f'data-gesto="mais-da-modificacao" data-v="{_a(ext.chave)}:permissoes">'
             f"{ROTULO_DA_PERMISSAO_NOVA}</button></span>")
 
 
 def espera_o_sim_html(frases: Sequence[str]) -> str:
-    """O aviso da janela da extensão cuja atualização espera o «sim», com o botão que mostra o
-    que a versão nova pede; vazio quando nada espera."""
     if not frases:
         return ""
     itens = "".join(f"<span>{_e(x)}</span>" for x in frases)
@@ -494,8 +448,6 @@ def espera_o_sim_html(frases: Sequence[str]) -> str:
 
 
 def _engrenagem_da_extensao(ext: Extensao) -> str:
-    """A engrenagem da linha: abre a janela das opções, ou, na extensão de lançador que só
-    declara a configuração do programa, essa configuração; sem nenhuma das duas, não nasce."""
     if not ext.ajustavel and not ext.abre_a_configuracao:
         return "<span></span>"
     if ext.abre_a_configuracao:
@@ -508,7 +460,6 @@ def _engrenagem_da_extensao(ext: Extensao) -> str:
 
 
 def extensao_html(ext: Extensao) -> str:
-    """Uma linha do quadro «Extensões». Nome, versão e dica vêm do manifesto de terceiros: escapados."""
     menu = (f'\n            <div class="ext-menu ext-pop aberto" data-menu="{_a(ext.chave)}">{ext.menu}</div>'
             if ext.menu else "")
     return f'''          <div class="ext" data-modificacao="{_a(ext.chave)}">
@@ -527,20 +478,16 @@ VAZIA = "Nenhuma extensão instalada. Instale uma de um endereço, logo abaixo."
 
 
 def extensoes_html(exts: Sequence[Extensao] = EXTENSOES) -> str:
-    """As linhas do quadro «Extensões»; sem nenhuma, a frase que diz o que fazer."""
     if not exts:
         return f'          <div class="ext-vazia">{VAZIA}</div>'
     return "\n".join(extensao_html(e) for e in exts)
 
 
 def conta_das_extensoes(n: int) -> str:
-    """O contador do topo do quadro."""
     return "Nenhuma instalada" if n == 0 else f"{n} instalada" + ("" if n == 1 else "s")
 
 
 class Vitrinado(NamedTuple):
-    """Uma extensão do catálogo, pronta para virar cartão na vitrine."""
-
     chave: str
     nome: str
     versao: str
@@ -570,7 +517,6 @@ VITRINE = (
 
 
 def conta_da_vitrine(n: int) -> str:
-    """O contador do topo do quadro da vitrine."""
     return f"{n} para instalar"
 
 
@@ -581,8 +527,6 @@ def _selo_do_vitrinado(v: Vitrinado) -> str:
 
 
 def vitrinado_html(v: Vitrinado) -> str:
-    """O cartão de uma extensão da vitrine: glifo, foto, nome, selo, versão, o que toca e o
-    «Instalar». Tudo o que o catálogo diz sai escapado."""
     foto = ("width:64px;height:36px;border-radius:6px;border:1px solid var(--border-sutil);"
             "background:var(--app-bg);display:flex;align-items:center;justify-content:center;"
             f"color:var(--{v.cor})")
@@ -600,12 +544,10 @@ def vitrinado_html(v: Vitrinado) -> str:
 
 
 def vitrine_html(itens: Sequence[Vitrinado] = VITRINE) -> str:
-    """Os cartões da vitrine; sem nenhum, vazio, e o quadro some."""
     return "".join(vitrinado_html(v) for v in itens)
 
 
 def fila_com_novo_html(filas: Sequence[Fila] = LANCADORES) -> str:
-    """A fila inteira: uma linha por lançador e, no fim, a que adiciona outro."""
     linhas = "\n".join(fila_html(f) for f in filas)
     return f'''{linhas}
           <a class="lf lf-novo" href="#novo-lancador" data-gesto="adicionar-lancador" data-dica="Um programa desta máquina ou um pacote de extensão">
@@ -620,8 +562,6 @@ RECUSA_DO_ATUALIZAR = "Não atualizou"
 
 
 def instalar_html(endereco: str = "", recusa: str = "") -> str:
-    """O miolo da linha de instalar; a ``recusa`` vira «Não instalou», com a frase na dica, e
-    o ``endereco`` recusado fica no campo."""
     valor = f' value="{_a(endereco)}"' if recusa and endereco else ""
     marca = (f'\n          <span class="tm-recusa" tabindex="0" data-dica="{_a(recusa)}">'
              f'{RECUSA_DO_INSTALAR}</span>' if recusa else "")
@@ -648,7 +588,6 @@ def janela_da_vitrine() -> str:
 
 
 def miolo() -> str:
-    """Os dois quadros da aba, Extensões e Lançadores, e a janela da Vitrine entre eles."""
     return f'''
     <div class="quadro">
       <input class="abre" type="checkbox" id="cx7-1" checked>
@@ -682,8 +621,6 @@ def miolo() -> str:
 
 
 class OpcaoDaJanela(NamedTuple):
-    """Uma opção de modificação já com o valor de agora, pronta para virar uma linha da janela."""
-
     mod: str
     id: str
     rotulo: str
@@ -714,9 +651,6 @@ class OpcaoDaJanela(NamedTuple):
 
 
 class ParaDaJanela(NamedTuple):
-    """O «Para» do topo da janela: os jogos que se escolhem (chave, nome), o escolhido (vazio é
-    «Todo jogo») e o jogo em cena."""
-
     jogos: tuple[tuple[str, str], ...] = ()
     escolhido: str = ""
     em_cena: str = ""
@@ -733,8 +667,6 @@ PARA_FIXO = '<span class="pc-para"><span class="ext-rot">Para</span>Todos</span>
 
 
 def para_html(para: ParaDaJanela | None) -> str:
-    """O «Para» do topo: «Todo jogo» e os jogos, o que está em cena com «· aberto»; vazio sem
-    ``para``."""
     if para is None:
         return ""
     itens = [("", TODO_JOGO), *para.jogos]
@@ -749,7 +681,6 @@ def para_html(para: ParaDaJanela | None) -> str:
 
 
 def _selo_do_jogo(o: OpcaoDaJanela) -> str:
-    """O selo com o nome do jogo e o ↺ que volta ao padrão, na opção com valor próprio."""
     return (f'<span class="lanc-selo comunidade" '
             f'data-dica="Vale só no {_a(o.do_jogo)}; nos outros, {_a(o.no_padrao)}">'
             f'{_e(o.do_jogo)}</span>'
@@ -816,10 +747,10 @@ OPCOES_DO_DESENHO_C = (
                   "Conexão"),
     *OPCOES_DO_DESENHO,
 )
-AGORA_DO_DESENHO = ("conexoes", "aparelhos")  # (noqa-acento)
+AGORA_DO_DESENHO = ("conexoes", "aparelhos")
 ESTADO_DO_DESENHO: dict[str, Any] = {
     "ligado": True,
-    "conexoes": [  # (noqa-acento)
+    "conexoes": [
         {"id": "usb", "tipo": "Adaptador", "transporte": "usb", "estado": "ligado"},
         {"id": "bt", "tipo": "Bluetooth", "transporte": "bluetooth", "estado": "desligado"},
         {"id": "rede", "tipo": "Telefone", "transporte": "rede", "estado": "procurando",
@@ -833,8 +764,6 @@ ESTADO_DO_DESENHO: dict[str, Any] = {
 
 
 def _chave_da_memoria(o: OpcaoDaJanela) -> str:
-    """A chave «Memória» do jogo em cena: Ligado, Desligado ou, com o aviso do anticheat por ver,
-    «Aceitar e ligar» com o aviso na dica."""
     if o.pede:
         classe, texto, dica = "nj-tog pede", ROTULO_DO_SIM, f' data-dica="{_a(o.pede)}"'
     else:
@@ -844,9 +773,6 @@ def _chave_da_memoria(o: OpcaoDaJanela) -> str:
 
 
 def pedido_da_chave(ligada: bool) -> str:
-    """O que o clique na chave pede, escrito na própria chave (``data-ligado``): o contrário do
-    que a tela mostra. Quem grava obedece ao pedido, e não ao contrário do que está no disco: a
-    opção que mudou por fora com a janela aberta não vira ao avesso do que se lê."""
     return f' data-ligado="{"0" if ligada else "1"}"'
 
 
@@ -902,7 +828,6 @@ def _botao_de_importar(o: OpcaoDaJanela, rotulo: str, dica: str = "") -> str:
 
 
 def _controle_de_importar(o: OpcaoDaJanela) -> str:
-    """«Importar» sem arquivo; com ele, «Trocar» e «Tirar», e o nome do arquivo na dica."""
     nome = o.valor if isinstance(o.valor, str) else ""
     if not nome:
         return _botao_de_importar(o, ROTULO_DE_IMPORTAR)
@@ -912,7 +837,6 @@ def _controle_de_importar(o: OpcaoDaJanela) -> str:
 
 
 def _jogos_da_opcao(o: OpcaoDaJanela) -> str:
-    """Uma caixa por jogo que tem perfil; a lista nasce vazia e a caixa age no ``change``."""
     if not o.jogos:
         return '<span class="ext-vazia">Nenhum jogo tem perfil ainda.</span>'
     marcados = set(o.valor) if isinstance(o.valor, (list, tuple)) else set()
@@ -934,10 +858,6 @@ _ONDA_L, _ONDA_A = 48.0, 12.0
 
 
 def _onda_da_forma(passos: Sequence[tuple[float, float]]) -> str:
-    """A forma desenhada: um retângulo por passo, a largura pelo tempo e a altura pela força.
-
-    A forma sem passos (a que não toca) é a linha tracejada do zero.
-    """
     total = sum(s for _f, s in passos)
     if total <= 0:
         corpo = f'<line class="onda-zero" x1="2" y1="13" x2="{2 + _ONDA_L:g}" y2="13"/>'
@@ -955,15 +875,10 @@ def _onda_da_forma(passos: Sequence[tuple[float, float]]) -> str:
 
 
 def _por_botao_da_opcao(o: OpcaoDaJanela) -> str:
-    """A grade dos botões, uma linha por botão (:func:`_linhas_do_por_botao`)."""
     return f'<div class="tq-lista" aria-label="{_a(o.rotulo)}">{"".join(_linhas_do_por_botao(o))}</div>'
 
 
 def _linhas_do_por_botao(o: OpcaoDaJanela) -> list[str]:
-    """Uma linha por botão: o glifo, a onda da forma escolhida e a lista das formas.
-
-    A lista age no ``change``, com o botão no ``data-v``; o valor de cada botão é o guardado.
-    """
     formas = dict(o.formas)
     escolhidas = o.valor if isinstance(o.valor, Mapping) else {}
     primeira = next(iter(formas), "")
@@ -983,14 +898,12 @@ def _linhas_do_por_botao(o: OpcaoDaJanela) -> list[str]:
 
 
 def entrada_da_opcao(o: OpcaoDaJanela) -> str | None:
-    """A chave da entrada do controle que a opção escolhe (``entrada_<chave>``), ou ``None``."""
     if o.tipo in _EMPILHADAS or not o.id.startswith(PREFIXO_DA_ENTRADA):
         return None
     return o.id[len(PREFIXO_DA_ENTRADA):]
 
 
 def glifo_da_entrada(o: OpcaoDaJanela) -> str | None:
-    """O glifo do mapa do controle para a linha da entrada; ``None`` se a entrada não tem glifo."""
     chave = entrada_da_opcao(o)
     return GLIFO_DA_ENTRADA.get(chave) if chave is not None else None
 
@@ -1011,13 +924,6 @@ _FORMA_DA_ENTRADA: dict[str, Callable[[float], float]] = {"direto": _rampa, "sua
 
 def _onda_da_entrada(escolha: object,
                      formas: Mapping[str, Sequence[tuple[float, float]]] | None = None) -> str:
-    """O desenho do efeito da entrada contínua, no mesmo traço e tamanho da onda dos toques.
-
-    «Direto» é a rampa reta (a força segue a entrada) e «Suave» a mesma curva ao quadrado (o começo
-    é leve), como a extensão as aplica; os outros efeitos são a forma de mesmo nome nas ``formas``,
-    pelo mesmo desenho da onda dos botões (:func:`_onda_da_forma`), e «Nenhum» é o zero tracejado.
-    Um valor sem desenho deixa o lugar vazio, do mesmo tamanho.
-    """
     nome = str(escolha).strip().casefold()
     cabeca = '<svg class="onda" width="52" height="14" viewBox="0 0 52 14" aria-hidden="true">'
     forma = _FORMA_DA_ENTRADA.get(nome)
@@ -1038,8 +944,6 @@ def _onda_da_entrada(escolha: object,
 
 
 def _linha_da_entrada(o: OpcaoDaJanela) -> str:
-    """A linha da entrada no arranjo dos botões de cima: o glifo, o desenho do efeito escolhido,
-    o rótulo na dica e a lista."""
     onda = _onda_da_entrada(o.valor, dict(o.formas)) if o.tipo == "escolha" else ""
     return (f'<div class="tql" id="{PEDACO}op-{_a(o.id)}" data-dica="{_a(o.dica or o.rotulo)}">'
             f'<svg class="tq-gl" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">'
@@ -1048,7 +952,6 @@ def _linha_da_entrada(o: OpcaoDaJanela) -> str:
 
 
 def _simbolo_do_glifo(ident: str, arquivo: str, terca: float | None = None) -> str:
-    """Um glifo de ``assets/glyphs`` como ``<symbol>`` de uma cor só, ``currentColor``."""
     pasta = pathlib.Path(__file__).resolve().parents[3] / "assets" / "glyphs"
     bruto = (pasta / f"{arquivo}.svg").read_text(encoding="utf-8")
     achado = re.search(r"<svg\b[^>]*>(.*)</svg>", bruto, flags=re.S)
@@ -1061,12 +964,6 @@ def _simbolo_do_glifo(ident: str, arquivo: str, terca: float | None = None) -> s
 
 
 def sprite_dos_botoes() -> str:
-    """Os glifos dos botões do ``por_botao`` (``bt-<botão>``) e das entradas do controle
-    (``en-<entrada>``) como ``<symbol>``, uma vez na página.
-
-    Só o gerador o chama: os glifos moram em ``assets/glyphs`` do repositório, e a janela do produto
-    os usa pelo ``<use>`` da página publicada.
-    """
     from hefesto_dualsense4unix.mods.manifesto import BOTOES_DO_POR_BOTAO
 
     simbolos = [_simbolo_do_glifo(f"bt-{botao}", GLIFO_DO_BOTAO.get(botao, botao),
@@ -1079,7 +976,6 @@ def sprite_dos_botoes() -> str:
 
 
 def _grupos_das_opcoes(opcoes: Sequence[OpcaoDaJanela]) -> dict[str, list[OpcaoDaJanela]]:
-    """Os grupos na ordem em que aparecem; a opção sem grupo vai ao primeiro."""
     nomes = [o.grupo for o in opcoes if o.grupo]
     primeiro = nomes[0] if nomes else ""
     grupos: dict[str, list[OpcaoDaJanela]] = {}
@@ -1089,12 +985,10 @@ def _grupos_das_opcoes(opcoes: Sequence[OpcaoDaJanela]) -> dict[str, list[OpcaoD
 
 
 def _nota_da_opcao(opcao: OpcaoDaJanela) -> str:
-    """A nota da opção, em laranja sob o rótulo; vazia sem nota."""
     return f'<span class="ky-recusa">{_e(opcao.nota)}</span>' if opcao.nota else ""
 
 
 def recusa_curta(frase: str) -> str:
-    """A palavra que a tela diz em laranja; a frase inteira vai na dica."""
     dobrada = frase.casefold()
     if "ilegível" in dobrada:
         return "Ilegível"
@@ -1104,17 +998,11 @@ def recusa_curta(frase: str) -> str:
 
 
 def nota_curta(frase: str) -> str:
-    """A nota de uma palavra, para o lugar que não cabe a frase; vazia sem frase."""
     return (f'<span class="tm-recusa" data-dica="{_a(frase)}">{recusa_curta(frase)}</span>'
             if frase else "")
 
 
 def _cartoes_das_opcoes(opcoes: Sequence[OpcaoDaJanela]) -> str:
-    """O arranjo aprovado das janelas da 07: um cartão por grupo, uma linha por opção.
-
-    Rótulo à esquerda e controle à direita; a opção de jogos põe o rótulo em cima e a lista de
-    caixas embaixo, na largura do cartão.
-    """
     cartoes = []
     for n, (nome, itens) in enumerate(_grupos_das_opcoes(opcoes).items()):
         chave, linhas = chave_da_aba(nome, itens)
@@ -1127,8 +1015,6 @@ def _cartoes_das_opcoes(opcoes: Sequence[OpcaoDaJanela]) -> str:
 
 def chave_da_aba(nome: str, itens: Sequence[OpcaoDaJanela]
                  ) -> tuple[OpcaoDaJanela | None, list[OpcaoDaJanela]]:
-    """A chave da aba e as linhas que ficam: a opção ``ligado`` de rótulo igual ao nome do grupo
-    liga e desliga a aba inteira, e por isso sai da lista e vira a bolinha do rótulo da aba."""
     alvo = nome.strip().casefold()
     chave = next((o for o in itens if o.tipo == "ligado" and alvo
                   and o.rotulo.strip().casefold() == alvo), None)
@@ -1139,9 +1025,6 @@ ABA_DA_PAGINA = "#página"
 
 
 def _aba_aberta(aba: str, nomes: Sequence[str], pagina: str | None) -> tuple[str, bool]:
-    """A aba que nasce aberta, o nome do grupo e se é a da página: o rótulo da página e o nome de
-    um grupo vivem em espaços separados, e quando iguais o grupo vence o nome solto; a página se
-    chama pelo :data:`ABA_DA_PAGINA`."""
     if pagina is not None and aba == ABA_DA_PAGINA:
         return "", True
     if aba in nomes:
@@ -1153,9 +1036,6 @@ def _aba_aberta(aba: str, nomes: Sequence[str], pagina: str | None) -> tuple[str
 
 def _radio_da_aba(n: int | str, nome: str, aberta: str, mod: str, *, valor: str | None = None,
                   marcada: bool | None = None) -> str:
-    """O rádio de uma aba. Na janela de uma extensão a troca avisa o Hefesto (``GESTO_DA_ABA``):
-    a aba fica a aberta ao redesenhar, e a ação armada desarma. ``marcada`` e ``valor`` são da aba
-    da página, que não nasce do texto do rótulo."""
     chave = nome if valor is None else valor
     gesto_ = f' data-gesto="{GESTO_DA_ABA}" data-v="{_a(mod)}:{_a(chave)}"' if mod else ""
     marcado = (nome == aberta) if marcada is None else marcada
@@ -1164,8 +1044,6 @@ def _radio_da_aba(n: int | str, nome: str, aberta: str, mod: str, *, valor: str 
 
 
 def _bolinha_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
-    """A bolinha da chave da aba, verde ligada e cinza desligada; o clique é o da chave de
-    ``ligado`` (``guardar-opcao-da-modificacao``). Pedaço próprio: o clique repinta só a bolinha."""
     if chave is None:
         return ""
     ligada = bool(chave.valor)
@@ -1178,8 +1056,6 @@ def _bolinha_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
 
 
 def _faixa_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
-    """A faixa da aba desligada: a frase que o manifesto declara na chave e o «Ligar», que faz o
-    que a bolinha faz (mesmo gesto, mesmo pedido). Sem a frase, ou com a aba ligada, não nasce."""
     if chave is None or chave.valor or not chave.desligada:
         return ""
     return (f'<div class="mj-aba-faixa" id="{PEDACO}faixa-da-aba-{n}" role="status">'
@@ -1192,8 +1068,6 @@ def _faixa_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
 
 def _linhas_da_aba(n: int | str, itens: Sequence[OpcaoDaJanela], chave: OpcaoDaJanela | None,
                    acoes_dos_cartoes: Mapping[str, str] | None = None) -> str:
-    """As linhas de uma aba; com a chave da aba desligada, apagadas e ainda mexíveis, sob a
-    faixa (:func:`_faixa_da_aba`)."""
     linhas = _linhas_das_opcoes(itens, acoes_dos_cartoes)
     if chave is None:
         return linhas
@@ -1219,9 +1093,6 @@ MANIPULADORES_DA_PINTURA = (_NUMERO_AO_ARRASTAR_CRU, NUMERO_DO_LIVRE)
 
 
 def degrau_da_faixa(valor: Any, minimo: float, maximo: float, degraus: int) -> int:
-    """O degrau que o aparelho faz nesta posição da faixa: a fração da faixa em ``degraus``,
-    arredondada para cima, e o degrau 1 em toda posição acima do mínimo. É o arredondamento do
-    lado que manda (o da extensão) e o do :data:`DEGRAU_EM_JS`, que o número segue ao arrastar."""
     try:
         v = float(valor)
     except (TypeError, ValueError):
@@ -1240,8 +1111,6 @@ def _degraus_do_numero(degraus: int) -> str:
 
 def numero_do_deslizante(valor: Any, unidade: str = "", zero: str = "", degraus: int = 0,
                          minimo: float = 0, maximo: float = 0) -> str:
-    """O número ao lado do deslizante: o texto do ``zero`` no 0; com ``degraus``, o degrau que o
-    aparelho faz (``7/20``); senão, o valor com a unidade."""
     try:
         no_zero = float(valor) == 0
     except (TypeError, ValueError):
@@ -1254,8 +1123,6 @@ def numero_do_deslizante(valor: Any, unidade: str = "", zero: str = "", degraus:
 
 
 def leitura_html(leitura: Mapping[str, Any] | None) -> str:
-    """O que um sentido lê agora, ao lado da opção dele: a frase (na cor do aviso quando ele não
-    lê nada) e o medidor de 0 a 100, vazio no sentido que não lê; nada sem leitura."""
     if not leitura:
         return ""
     frase = leitura.get("frase")
@@ -1273,9 +1140,8 @@ def leitura_html(leitura: Mapping[str, Any] | None) -> str:
 
 
 def leituras_do_estado(estado: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:
-    """As ``leituras`` do estado pela opção de cada uma."""
-    return {str(x["opcao"]): x for x in itens_do_estado(estado, "leituras")  # (noqa-acento)
-            if isinstance(x.get("opcao"), str)}  # (noqa-acento)
+    return {str(x["opcao"]): x for x in itens_do_estado(estado, "leituras")
+            if isinstance(x.get("opcao"), str)}
 
 
 def _slot_da_leitura(o: OpcaoDaJanela) -> str:
@@ -1289,8 +1155,6 @@ PONTOS_DA_TRILHA = 24
 
 
 def trilha_html(pontos: Sequence[float]) -> str:
-    """A trilha de um canal: uma barra por instante, mais alta quanto mais perto daquele instante
-    a escrita chegou ao controle; a última é a de agora."""
     ultimos = [max(0.0, min(1.0, float(v))) for v in pontos][-PONTOS_DA_TRILHA:]
     ultimos = [0.0] * (PONTOS_DA_TRILHA - len(ultimos)) + ultimos
     return "".join(f'<b class="chegou" style="height:{round(15 + 85 * v)}%"></b>' if v > 0
@@ -1303,8 +1167,6 @@ def _dica_da_linha(o: OpcaoDaJanela) -> str:
 
 
 def _linha_da_opcao(o: OpcaoDaJanela, cabeca: bool = False) -> str:
-    """A linha de uma opção: rótulo à esquerda e controle à direita, ou a lista embaixo. A
-    ``cabeca`` é a linha do título de um cartão."""
     rotulo = _ROTULO_COM_SELO if o.do_jogo else '<div class="ky-rot">'
     selo = _selo_do_jogo(o) if o.do_jogo else ""
     if o.tipo in _EMPILHADAS:
@@ -1323,8 +1185,6 @@ def _vai_na_grade(o: OpcaoDaJanela) -> bool:
 
 
 def _grades(juntas: Sequence[OpcaoDaJanela]) -> list[list[OpcaoDaJanela]]:
-    """As grades de uma sequência de botões e entradas: uma só, salvo um segundo ``por_botao``,
-    que abre a dele."""
     grades: list[list[OpcaoDaJanela]] = [[]]
     for o in juntas:
         if o.tipo == "por_botao" and any(x.tipo == "por_botao" for x in grades[-1]):
@@ -1334,8 +1194,6 @@ def _grades(juntas: Sequence[OpcaoDaJanela]) -> list[list[OpcaoDaJanela]]:
 
 
 def _grade(itens: Sequence[OpcaoDaJanela]) -> str:
-    """Os botões do ``por_botao`` e as entradas com glifo numa ``.tq-lista`` só, na ordem do
-    manifesto. Com o ``por_botao``, a grade é o pedaço dele, com o rótulo em cima."""
     linhas = "".join("".join(_linhas_do_por_botao(o)) if o.tipo == "por_botao"
                      else _linha_da_entrada(o) for o in itens)
     dono = next((o for o in itens if o.tipo == "por_botao"), None)
@@ -1347,8 +1205,6 @@ def _grade(itens: Sequence[OpcaoDaJanela]) -> str:
 
 
 def _fileira_de_chaves(nome: str, itens: Sequence[OpcaoDaJanela]) -> str:
-    """O cartão só de chaves: uma fileira, e cada opção é a própria chave, o rótulo com a luz
-    acesa quando ligada; o nome do cartão é o rótulo da fileira para quem lê a tela."""
     chaves = "".join(
         f'<span class="mj-fc{" on" if o.valor else ""}" id="{PEDACO}op-{_a(o.id)}"'
         f'{_dica_da_linha(o)} role="switch" aria-checked="{"true" if o.valor else "false"}" '
@@ -1363,8 +1219,6 @@ def _fileira_de_chaves(nome: str, itens: Sequence[OpcaoDaJanela]) -> str:
 
 
 def _so_chaves(nome: str, itens: Sequence[OpcaoDaJanela]) -> bool:
-    """O cartão de duas chaves ou mais, sem a linha do título, vira a fileira de chaves; a chave
-    com leitura fica na própria linha, onde cabe o medidor."""
     alvo = nome.strip().casefold()
     return len(itens) >= 2 and all(
         o.tipo == "ligado" and o.rotulo.strip().casefold() != alvo and o.leitura is None
@@ -1372,7 +1226,6 @@ def _so_chaves(nome: str, itens: Sequence[OpcaoDaJanela]) -> bool:
 
 
 def id_do_cartao(nome: str) -> str:
-    """O pedaço das ações de um cartão, pelo nome dele: só letras sem acento, números e hífen."""
     import unicodedata
 
     plano = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode().casefold()
@@ -1380,10 +1233,6 @@ def id_do_cartao(nome: str) -> str:
 
 
 def _cartao_html(nome: str, itens: Sequence[OpcaoDaJanela], acoes: str = "") -> str:
-    """Um cartão: a opção de rótulo igual ao nome é a linha do título (sem essa opção, o nome
-    sozinho), e as outras, as linhas de baixo. O ``canal`` da primeira que o declara acende a peça no
-    desenho do controle vivo sob o ponteiro; a ``marca`` da primeira que a declara vai ao lado do
-    título, e os botões das ações do cartão ao pé dele."""
     alvo = nome.strip().casefold()
     cabeca = next((o for o in itens if o.rotulo.strip().casefold() == alvo
                    and o.tipo not in _EMPILHADAS), None)
@@ -1403,10 +1252,6 @@ def _cartao_html(nome: str, itens: Sequence[OpcaoDaJanela], acoes: str = "") -> 
 
 def _linhas_das_opcoes(itens: Sequence[OpcaoDaJanela],
                        acoes_dos_cartoes: Mapping[str, str] | None = None) -> str:
-    """As linhas soltas e, onde o manifesto junta opções num ``cartao``, os cartões, numa grade
-    que corre em colunas; cada cartão entra onde aparece a primeira opção dele, com os botões das
-    ações dele (``acoes_dos_cartoes``, pelo nome do cartão) ao pé. O cartão com ação nunca vira a
-    fileira de chaves, que não tem pé."""
     partes: list[tuple[str, Any]] = []
     for o in itens:
         if o.cartao:
@@ -1434,11 +1279,6 @@ def _linhas_das_opcoes(itens: Sequence[OpcaoDaJanela],
 
 
 def _linhas_soltas(itens: Sequence[OpcaoDaJanela]) -> str:
-    """Uma linha por opção; os botões do ``por_botao`` e as entradas do controle com glifo, numa
-    grade só (:func:`_grade`).
-
-    Cada opção é um pedaço ``#mod-op-<id>`` (:class:`PinturaDaJanela`): o clique repinta só a opção.
-    """
     partes: list[str] = []
     apos_o_por_botao = False
     for na_grade, juntas in itertools.groupby(itens, key=_vai_na_grade):
@@ -1456,16 +1296,11 @@ def _linhas_soltas(itens: Sequence[OpcaoDaJanela]) -> str:
 
 
 def _secao_da_opcao(o: OpcaoDaJanela) -> str:
-    """O deslizante que segue a grade de um ``por_botao``: uma seção própria, com o rótulo como
-    título (o mesmo da grade) e o controle na linha de baixo."""
     return (f'<div class="ky-sec" id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}><div class="ky-rot">'
             f'<span>{_e(o.rotulo)}</span>{_nota_da_opcao(o)}</div>{_controle_da_opcao(o)}</div>')
 
 
 def _aba_da_pagina(n: int, pagina: tuple[str, str], aberta: bool, mod: str) -> str:
-    """A aba da página própria da extensão no arranjo C: o rótulo do manifesto e a área isolada,
-    empilhada com as abas das opções sem roubar altura das outras. O rádio vem marcado por
-    ``aberta`` e se chama :data:`ABA_DA_PAGINA`, nunca pelo rótulo."""
     rotulo, area = pagina
     radio = _radio_da_aba(n, rotulo, "", mod, valor=ABA_DA_PAGINA, marcada=aberta)
     return (f'{radio}<label for="mj-aba-{n}">{_e(rotulo)}</label>'
@@ -1474,13 +1309,6 @@ def _aba_da_pagina(n: int, pagina: tuple[str, str], aberta: bool, mod: str) -> s
 
 def _abas_das_opcoes(opcoes: Sequence[OpcaoDaJanela], aba: str, mod: str = "",
                      pagina: tuple[str, str] | None = None, abas: Sequence[str] = ()) -> str:
-    """O lado dos ajustes do arranjo C: os grupos do manifesto em abas, um cartão só.
-
-    As abas são rádios (o navegador troca a tela, e o rádio avisa o Hefesto); ``aba`` é o grupo
-    que nasce aberto, o da última opção mudada, para a janela redesenhada não voltar à primeira.
-    As telas se empilham na mesma célula (``--n`` é o número de abas): a janela tem a altura da
-    maior e não pula sob o clique. Com um grupo só, é o cartão de sempre.
-    """
     grupos = _grupos_das_opcoes(opcoes)
     grupos = {n: grupos[n] for n in em_ordem(list(grupos), abas)}
     if len(grupos) < 2 and pagina is None:
@@ -1501,7 +1329,7 @@ def _abas_das_opcoes(opcoes: Sequence[OpcaoDaJanela], aba: str, mod: str = "",
     return f'<div class="ac-card mj-abas" style="--n:{len(telas)}">{partes}</div>'
 
 
-PEDACOS_DO_AGORA = ("conexoes", "controle", "nivel", "clima", "perfil", "linhas",  # (noqa-acento)
+PEDACOS_DO_AGORA = ("conexoes", "controle", "nivel", "clima", "perfil", "linhas",
                     "aparelhos")
 GESTO_DO_CONTROLE_VIVO = "controle-vivo-da-modificacao"
 NIVEL_MAXIMO = 10
@@ -1536,13 +1364,11 @@ def icone_html(desenho: str, cor: str) -> str:
 
 
 def estado_html(estado: str) -> str:
-    """A pílula do estado: a bolinha e a palavra, na cor do estado."""
     cor = COR_DO_ESTADO.get(estado, "mudo")
     return f'<span class="est est-{cor}"><i></i>{PALAVRA_DO_ESTADO.get(estado, SEM_VALOR)}</span>'
 
 
 def bateria_html(bateria: Any) -> str:
-    """A pilha do aparelho, cheia até a bateria; vazio quando a extensão não a dá."""
     if isinstance(bateria, bool) or not isinstance(bateria, int):
         return ""
     return (f'<span class="bat" data-dica="Bateria {bateria}%">'
@@ -1550,7 +1376,6 @@ def bateria_html(bateria: Any) -> str:
 
 
 def _forca_html(forca: Any) -> str:
-    """A onda da força de agora, com a altura da força; vazio quando a extensão não a dá."""
     if isinstance(forca, bool) or not isinstance(forca, (int, float)):
         return ""
     f = max(0.0, min(1.0, float(forca)))
@@ -1561,7 +1386,6 @@ def _forca_html(forca: Any) -> str:
 
 
 def itens_do_estado(estado: Mapping[str, Any] | None, chave: str) -> list[dict[str, Any]]:
-    """Os objetos de ``chave`` no estado; o texto solto (o formato antigo) é só o nome."""
     bruto = estado.get(chave) if estado else None
     if not isinstance(bruto, list):
         return []
@@ -1569,9 +1393,6 @@ def itens_do_estado(estado: Mapping[str, Any] | None, chave: str) -> list[dict[s
 
 
 class Liga(NamedTuple):
-    """O que uma linha da coluna «Conexão» grava no clique: a opção ``ligado`` (``liga``), se está
-    ligada, e a opção ``escolha`` cujos nomes a linha oferece (vazio sem escolha)."""
-
     mod: str
     liga: str
     ligada: bool
@@ -1580,7 +1401,6 @@ class Liga(NamedTuple):
 
 
 def _nomes_da_conexao(c: Mapping[str, Any], liga: Liga) -> list[str]:
-    """Os nomes que a conexão ligada oferece para escolher; vazio com menos de dois."""
     nomes = c.get("escolhas")
     if not liga.escolha or not liga.ligada or not isinstance(nomes, list):
         return []
@@ -1593,7 +1413,6 @@ def _escolhido_da_conexao(c: Mapping[str, Any], liga: Liga) -> str:
 
 
 def _escolhas_da_conexao_html(c: Mapping[str, Any], liga: Liga) -> str:
-    """Os nomes que a conexão publica (os adaptadores), um botão cada, o escolhido marcado."""
     nomes = _nomes_da_conexao(c, liga)
     if not nomes:
         return ""
@@ -1607,10 +1426,6 @@ def _escolhas_da_conexao_html(c: Mapping[str, Any], liga: Liga) -> str:
 
 
 def _conexao_html(c: Mapping[str, Any], liga: Liga | None = None) -> str:
-    """Uma conexão da coluna. Com ``liga``, a linha é a chave da conexão: o clique grava a opção
-    ``liga`` ao contrário, e a linha ligada fica marcada; os nomes, embaixo, gravam a escolha.
-    Conectada, a linha mostra o nome escolhido num botão (``cx-escolhido``), e os nomes só se
-    abrem no clique dele (``comportamento.js``)."""
     estado = str(c.get("estado") or "ligado")
     motivo = c.get("motivo")
     dica = f' data-dica="{_a(motivo)}"' if isinstance(motivo, str) and motivo else ""
@@ -1636,8 +1451,6 @@ def _conexao_html(c: Mapping[str, Any], liga: Liga | None = None) -> str:
 
 
 class ComoEsta(NamedTuple):
-    """Como um aparelho se mostra em toda a janela: ``ativo`` é o que recebe força agora."""
-
     ativo: bool
     cor: str
     vivo: str
@@ -1645,8 +1458,6 @@ class ComoEsta(NamedTuple):
 
 
 def como_esta(ap: Mapping[str, Any]) -> ComoEsta:
-    """O dono único de «este aparelho está ativo»: o ``estado`` ligado e a chave (``ligado``) não
-    desligada. O ativo mostra a onda da força; o outro, a pílula do estado, apagado."""
     estado = "desligado" if ap.get("ligado") is False else str(ap.get("estado") or "ligado")
     if estado == "ligado":
         return ComoEsta(True, "acessorio", _forca_html(ap.get("forca")), "")
@@ -1670,7 +1481,6 @@ def _par_html(classe: str, desenho: str, numero: int) -> str:
 
 
 def bateria_em_numero_html(bateria: Any) -> str:
-    """A bateria do aparelho: o ícone da pilha e o percentual; vazio sem a bateria."""
     if isinstance(bateria, bool) or not isinstance(bateria, int):
         return ""
     carga = max(0, min(100, bateria))
@@ -1678,15 +1488,12 @@ def bateria_em_numero_html(bateria: Any) -> str:
 
 
 def forca_em_numero_html(forca: Any) -> str:
-    """A força de agora do aparelho ativo: o ícone da onda e o percentual; vazio sem a força."""
     if isinstance(forca, bool) or not isinstance(forca, (int, float)):
         return ""
     return _par_html("ap-forca", ICONE_DA_FORCA, round(max(0.0, min(1.0, float(forca))) * 100))
 
 
 def _aparelho_html(ap: Mapping[str, Any]) -> str:
-    """Um aparelho: o nome, a bateria em percentual com o ícone e, ativo, a força em percentual
-    com o ícone; senão, a pílula do estado."""
     como = como_esta(ap)
     medidas = bateria_em_numero_html(ap.get("bateria")) + (
         forca_em_numero_html(ap.get("forca")) if como.ativo else como.vivo)
@@ -1695,7 +1502,6 @@ def _aparelho_html(ap: Mapping[str, Any]) -> str:
 
 
 def _topo_do_agora(vivo: bool, processo: str, porque: str) -> str:
-    """O canto do «Agora»: Ligada, Parada ou, sem conexão, a palavra do processo na cor dele."""
     palavra, cor = PROCESSO.get(processo, ("", ""))
     if vivo or not palavra:
         return f'<span class="ja-srv">{"Ligada" if vivo else "Parada"}</span>'
@@ -1708,16 +1514,6 @@ def agora_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
                porque: str = "", gestao: Gestao | None = None,
                ligas: Mapping[str, Liga] | None = None, vivo: cv.Vivo | None = None,
                mod: str = "", ultimas: Sequence[Ultima] | None = None) -> str:
-    """O miolo da coluna «Agora» («Conexão» com ``ligas``): só os pedaços que o manifesto declara.
-    Sem pedaço de coluna, o miolo da faixa do alto (:func:`faixa_html`).
-
-    Sem estado, ou com a extensão parada (``ligado`` falso), o nível e o perfil ficam vazios. As
-    conexões e os aparelhos são os que a extensão publicou, parada ou não (a conexão que cai já
-    devolve o estado vazio). O perfil e os nomes vêm de terceiros: escapados. ``processo`` e
-    ``porque`` são os do supervisor: sem conexão, o canto diz se a conexão caiu, liga ou foi recusada.
-    ``gestao`` são os aparelhos geridos sem ``grupo``; ``ligas``, pelo id, as conexões que a linha
-    liga e desliga no clique; ``vivo``, o controle vivo dos pedaços ``controle`` e ``clima``.
-    """
     if em_faixa(pedacos) and not ligas:
         return faixa_html(pedacos, estado, processo=processo, porque=porque, ultimas=ultimas)
     ligada = bool(estado and estado.get("ligado") is True)
@@ -1726,7 +1522,7 @@ def agora_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
               f"{_topo_do_agora(ligada, processo, porque)}</div>"]
     declarados = [x for x in PEDACOS_DO_AGORA if x in pedacos]
     for pedaco in declarados:
-        if pedaco == "conexoes":  # (noqa-acento)
+        if pedaco == "conexoes":
             itens = "".join(_conexao_html(c, (ligas or {}).get(str(c.get("id"))))
                             for c in itens_do_estado(estado, pedaco))
             linhas.append(f'<div class="ja-cxs" data-agora="{pedaco}">'
@@ -1772,7 +1568,7 @@ def agora_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
     return "".join(linhas)
 
 
-PEDACOS_DA_COLUNA = ("conexoes", "aparelhos", "nivel", "clima")  # (noqa-acento)
+PEDACOS_DA_COLUNA = ("conexoes", "aparelhos", "nivel", "clima")
 PALAVRA_DA_SITUACAO = {"tocando": ("Tocando", "verde"), "calado": ("Calado", "laranja"),
                        "esperando": ("Esperando um jogo", "mudo")}
 PALAVRA_DO_CANAL = {"haptica": "Vibração fina", "vibracao": "Motores", "gatilho": "Gatilhos",
@@ -1791,8 +1587,6 @@ A_TODOS = "todos"
 
 
 class Ultima(NamedTuple):
-    """Uma escrita que chegou ao controle: canal, controle, há quanto tempo e o efeito nomeado."""
-
     canal: str
     controle: str
     ha_ms: int
@@ -1800,13 +1594,10 @@ class Ultima(NamedTuple):
 
 
 def em_faixa(pedacos: Sequence[str]) -> bool:
-    """O ``agora`` sem pedaço de coluna (conexões, aparelhos, o nível e a curva do clima) é a
-    faixa do alto da janela, e a janela fica sem a coluna."""
     return bool(pedacos) and not set(pedacos) & set(PEDACOS_DA_COLUNA)
 
 
 def ultimas_do_estado(estado: Mapping[str, Any] | None) -> list[Ultima]:
-    """As escritas do ``ao_vivo`` do estado, da mais nova à mais velha, com o nome do controle."""
     ao = (estado or {}).get("ao_vivo")
     if not isinstance(ao, Mapping):
         return []
@@ -1849,15 +1640,8 @@ def _ultimas_html(ultimas: Sequence[Ultima]) -> str:
 
 def faixa_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, processo: str = "",
                porque: str = "", ultimas: Sequence[Ultima] | None = None) -> str:
-    """A faixa do alto da janela, no lugar da coluna «Agora»: a pílula da situação que a
-    extensão publica (Tocando, Calado ou Esperando um jogo) com a frase da situação (o jogo, ou o
-    motivo do calado), os pares das ``linhas`` e do ``perfil`` e, com o pedaço
-    ``controle``, as últimas escritas que chegaram ao controle, com o canal, o controle e há
-    quanto tempo, com o nome do efeito se a extensão o deu (calada, não as mostra; esperando, ganha o botão da aba Jogar). Sem a
-    situação, a pílula diz Ligada; com a extensão parada, a palavra do
-    processo. As últimas escritas são as que a janela lembra; na falta, as do ``ao_vivo``."""
     ligada = bool(estado and estado.get("ligado") is True)
-    situacao = (estado or {}).get("situacao") if ligada else None  # (noqa-acento)
+    situacao = (estado or {}).get("situacao") if ligada else None
     frase = ""
     if isinstance(situacao, Mapping) and situacao.get("estado") in PALAVRA_DA_SITUACAO:
         palavra, cor = PALAVRA_DA_SITUACAO[str(situacao["estado"])]
@@ -1895,8 +1679,6 @@ def faixa_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
 
 
 def _linhas_do_agora_html(estado: Mapping[str, Any] | None) -> str:
-    """O pedaço «linhas»: cada ``{rotulo, valor}`` que a extensão publicou (a porta já cortou no
-    teto), escapado; sem linha, o traço."""
     pares = [(x.get("rotulo"), x.get("valor")) for x in itens_do_estado(estado, "linhas")]
     itens = "".join(
         f'<div class="ja-par"><span class="ja-rot">{_e(r)}</span>'
@@ -1907,7 +1689,6 @@ def _linhas_do_agora_html(estado: Mapping[str, Any] | None) -> str:
 
 
 def parar_tudo_html(mod: str) -> str:
-    """O «Parar tudo» do topo da janela: o gesto ``para`` vai só a esta extensão."""
     return (f'<button class="ja-parar" data-gesto="{GESTO_DO_PARAR}" data-v="{_a(mod)}" '
             f'data-dica="{DICA_DO_PARAR}"><svg viewBox="0 0 16 16" width="13" height="13">'
             '<rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor"/></svg>'
@@ -1915,8 +1696,6 @@ def parar_tudo_html(mod: str) -> str:
 
 
 def chave_da_extensao_html(mod: str, ligada: bool) -> str:
-    """A chave Ligado/Desligado do topo da janela, sem texto: o clique pede o contrário, e a
-    escolha se grava na hora."""
     dica = DICA_DA_CHAVE_LIGADA if ligada else DICA_DA_CHAVE_DESLIGADA
     return (f'<span class="mj-chave ja-chave{" on" if ligada else ""}" role="switch" '
             f'aria-checked="{"true" if ligada else "false"}" aria-label="{_a(dica)}" '
@@ -1929,14 +1708,6 @@ def _arranjo_c(nome: str, ajustes: str, *, mod: str, agora: Sequence[str],
                porque: str = "", faixa: str = "", gestao: Gestao | None = None,
                coluna: str = "", corpo: str = "", ligas: Mapping[str, Liga] | None = None,
                vivo: cv.Vivo | None = None, ultimas: Sequence[Ultima] | None = None) -> str:
-    """A janela do arranjo C: a chave (ou o «Parar tudo») e o X no topo, a coluna «Agora» (ou,
-    sem pedaço de coluna, a faixa do alto) e os ajustes. Toda escolha grava no clique: não há
-    rodapé.
-
-    ``faixa`` é a fixa embaixo das duas colunas; sem ``agora`` nem ``coluna`` (o miolo pronto da
-    coluna, quando a extensão não é de aparelhos), os ajustes ocupam a largura inteira. ``corpo``
-    é a classe a mais do corpo.
-    """
     no_alto = not coluna and em_faixa(agora)
     tem_coluna = bool(agora or coluna) and not no_alto
     if no_alto:
@@ -1965,7 +1736,6 @@ def _arranjo_c(nome: str, ajustes: str, *, mod: str, agora: Sequence[str],
 
 
 def _o_x(mod: str) -> str:
-    """O X do topo, num pedaço próprio (o Esc clica o X): fecha na hora."""
     x = f'<a class="tn-x" href="#" data-dica="Fechar"{_o_fecho(mod)}>\u00d7</a>'
     return f'<span class="mj-fecho" id="mod-fecho">{x}</span>' if mod else x
 
@@ -1974,10 +1744,6 @@ VAZIO_DA_JANELA = '<div class="ext-vazia">Esta extensão não tem opções para 
 
 
 class PaginaDaJanela(NamedTuple):
-    """A página própria da extensão (a do manifesto): o HTML do arquivo, o rótulo, que
-    vira a dica da área, a altura fixa da área, em pixels, e a frase da recusa quando o
-    arquivo não serve."""
-
     html: str
     rotulo: str
     altura: int
@@ -2033,10 +1799,6 @@ _BASE_DA_PAGINA = ("html,body{margin:0;background:transparent;color:var(--fg,#f8
 
 
 def documento_da_pagina(html: str) -> str:
-    """O documento que vai no ``srcdoc``: a base neutra (``document.baseURI`` diz ``about:srcdoc``,
-    nunca o caminho da página de cima; vem antes da CSP, que fecha o ``<base>`` da extensão), a CSP
-    sem rede, o ``window.hefesto.enviar`` (a ponte por ``postMessage`` até a extensão), o vestir
-    das cores da casa e, depois, o HTML da extensão, sem o ``doctype`` do arquivo."""
     return ('<!doctype html><meta charset="utf-8">'
             f"{BASE_DA_PAGINA}"
             f'<meta http-equiv="Content-Security-Policy" content="{CSP_DA_PAGINA}">'
@@ -2046,9 +1808,6 @@ def documento_da_pagina(html: str) -> str:
 
 
 def pagina_html(mod: str, pagina: PaginaDaJanela) -> str:
-    """A área da página da extensão, num pedaço próprio: um ``iframe`` isolado (só
-    ``allow-scripts``, origem opaca), da altura que o manifesto declara, e o campo escondido
-    por onde volta a resposta da extensão. A página recusada mostra só a frase da recusa."""
     if pagina.recusa:
         return (f'<div class="mj-pagina" id="mod-pagina" data-dica="{_a(pagina.rotulo)}">'
                 f'<p class="mj-pagina-recusa">{_e(pagina.recusa)}</p></div>')
@@ -2156,7 +1915,6 @@ GESTO_DO_CANCELAR = "cancelar-modificacao"
 
 
 def _o_fecho(mod: str) -> str:
-    """O gesto do X, só na janela de uma extensão (o desenho sem ``mod`` fecha e só)."""
     return f' data-gesto="{GESTO_DO_CANCELAR}" data-v="{_a(mod)}"' if mod else ""
 
 
@@ -2168,8 +1926,6 @@ _BARRA_DO_LIVRE = re.compile(r'<div class="mj-trilho.*?</output></div>', re.S)
 
 
 class Pedaco(NamedTuple):
-    """Um pedaço ``id="mod-…"`` do miolo: o miolo dele, o dele sem os pedaços de dentro e o pai."""
-
     miolo: str
     proprio: str
     pai: str
@@ -2221,11 +1977,6 @@ def _sem_o_que_a_pessoa_muda(html: str) -> str:
 
 @functools.lru_cache(maxsize=8)
 def pedacos_da_janela(html: str) -> tuple[str, dict[str, Pedaco]]:
-    """O esqueleto do miolo e os pedaços ``id="mod-…"`` dele, os de fora antes dos de dentro.
-
-    O esqueleto e o miolo próprio de cada pedaço deixam de fora o miolo dos pedaços de dentro, a aba
-    marcada e a barra do livre: quem muda essas duas é a pessoa, na tela.
-    """
     cortes = _Cortador(html).cortes
 
     def proprio(inicio: int, fim: int, dono: str) -> str:
@@ -2242,15 +1993,6 @@ def pedacos_da_janela(html: str) -> tuple[str, dict[str, Pedaco]]:
 
 
 class PinturaDaJanela:
-    """O que a janela de uma extensão tem na tela, para o tique e o gesto mandarem só o que mudou.
-
-    A janela inteira (``#mod-janela``) só se repinta quando o esqueleto muda: uma aba, uma opção
-    ou um pedaço que nasce ou some. O resto vai nos pedaços ``#mod-…`` que mudaram (uma opção, um
-    botão, a tela de uma aba, os modos do livre), e a lista que a pessoa rolou fica onde estava,
-    na aba em que estava. Os pedaços já mandados voltam a cada tique (a ponte pula o que já
-    pintou), para o que ficou adiado sob um clique em voo chegar no tique seguinte.
-    """
-
     def __init__(self) -> None:
         self.base = ""
         self.na_tela: dict[str, Pedaco] = {}
@@ -2281,8 +2023,6 @@ class PinturaDaJanela:
 
 
 def janela_pintada(blocos: Mapping[str, Any]) -> str:
-    """O miolo que a ponte deixa na janela da extensão: ``#mod-janela`` e, por cima, cada pedaço
-    ``#mod-…`` dos ``blocos``, na ordem em que vêm."""
     html = str(blocos.get("#mod-janela") or "")
     for seletor, miolo in blocos.items():
         corte = _Cortador(html).cortes.get(seletor[1:]) if seletor != "#mod-janela" else None
@@ -2307,16 +2047,6 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
                            ultimas: Sequence[Ultima] | None = None,
                            espera_o_sim: Sequence[str] = (),
                            para: ParaDaJanela | None = None) -> str:
-    """O conteúdo da janela de uma extensão: um cartão por grupo (em abas com ``em_abas``, a que
-    pinta o tema) e «Para» no topo; toda escolha grava no clique, sem rodapé.
-
-    ``agora`` (com ``estado``) é a coluna «Agora»; ``parar_tudo`` põe o «Parar tudo» no topo, e
-    ``chave`` (o valor guardado da opção ``chave`` do manifesto) a chave Ligado/Desligado, que
-    desligada apaga as ações. Com ``agora``, as ações, os ``aparelhos`` ou o ``livre``, é o
-    arranjo C: a coluna à esquerda e os grupos em abas (``aba`` a aberta, ``abas`` a ordem), a
-    página própria na última; ``em_curso`` e ``armada`` são as ações que esperam, ``livre`` a faixa
-    de baixo, ``vivo`` o controle aceso da coluna, ``controles`` a aba dos controles e ``ligas``
-    faz da coluna a «Conexão»; o ``agora`` sem pedaço de coluna é a :func:`faixa_html`."""
     leituras = leituras_do_estado(estado)
     opcoes = [o._replace(leitura=leituras[o.id]) if o.id in leituras else o for o in opcoes]
     parar = espera_o_sim_html(espera_o_sim) + (
@@ -2366,15 +2096,12 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
 
 
 class JogoDaLista(NamedTuple):
-    """Uma linha da janela «Criar perfis»: a chave que o gesto leva, o nome e se já tem perfil."""
-
     chave: str
     nome: str
     tem: bool = False
 
 
 def lista_de_jogos_html(jogos: Sequence[JogoDaLista]) -> str:
-    """A lista da janela «Criar perfis»: um «Criar» por jogo que ainda não tem perfil."""
     itens = []
     for jogo in jogos:
         fim = ('<span class="cj-tem">Tem perfil</span>' if jogo.tem else
@@ -2388,10 +2115,6 @@ SEM_JOGOS = "Nenhum jogo aqui ainda. Quando houver, eles aparecem nesta lista."
 
 
 def escolha_miolo_html(nome: str, jogos: Sequence[JogoDaLista], *, desenho: bool = False) -> str:
-    """O conteúdo da janela «Criar perfis · <lançador>».
-
-    ``desenho`` acende o que o desenho aprovado tem e o produto ainda não atende («Criar para todos»).
-    """
     lista = lista_de_jogos_html(jogos) if jogos else f'<div class="ext-vazia">{SEM_JOGOS}</div>'
     busca = '<input class="cj-busca" type="text" placeholder="Procurar um jogo">' if jogos else ""
     todos = '\n      <a class="btn roxo" href="#">Criar para todos</a>' if desenho else ""
@@ -2409,8 +2132,6 @@ def escolha_miolo_html(nome: str, jogos: Sequence[JogoDaLista], *, desenho: bool
 
 
 class Conf(NamedTuple):
-    """O que a janela «Configurar» diz de um lançador."""
-
     chave: str
     nome: str
     entrou: str
@@ -2442,7 +2163,6 @@ def _perfil_por_jogo(ligado: bool) -> str:
 
 
 def _mais_da_conf(c: Conf) -> str:
-    """O ⋮ do topo da janela: o mesmo menu da linha da extensão; no que vem com o Hefesto, apagado."""
     if c.modificacao:
         botao = (f'<button class="ext-mais" data-gesto="mais-da-modificacao" data-v="{_a(c.modificacao)}" '
                  f'data-onde="{ONDE_DA_CONF}" data-dica="Atualizar, ver as permissões, o diário ou remover">⋮</button>')
@@ -2456,11 +2176,6 @@ def _mais_da_conf(c: Conf) -> str:
 
 
 def lanc_conf_miolo_html(c: Conf) -> str:
-    """O conteúdo da janela «Configurar · <lançador>», no arranjo aprovado em 19/10.
-
-    Onde ele está (com o «Escolher o arquivo…», menos no lançador de extensão), as pastas dos jogos,
-    os impedimentos, a chave do perfil por jogo e o Cancelar/Guardar; o ⋮ fica no topo.
-    """
     linhas = [_linha_conf("Como entrou", _e(c.entrou))]
     escolher = ("" if c.modificacao else
                 f'<button class="btn mini" data-gesto="{GESTO_DE_ESCOLHER}" data-v="{_a(c.chave)}">'
@@ -2502,8 +2217,6 @@ def lanc_conf_miolo_html(c: Conf) -> str:
 
 
 class LinhaDeImpedimento(NamedTuple):
-    """Um jogo da janela: a cura que falta, ou, com ``layout``, o layout da Steam a levar ao perfil."""
-
     chave: str
     jogo: str
     frase: str
@@ -2532,11 +2245,6 @@ def _linha_do_impedimento(i: LinhaDeImpedimento) -> str:
 
 
 def impedimentos_miolo_html(nome: str, linhas: Sequence[LinhaDeImpedimento]) -> str:
-    """O conteúdo da janela dos impedimentos: uma linha por jogo e a cura de cada um.
-
-    A linha com ``layout`` é a do jogo que já saiu do Steam Input: o resumo do que ele montou e o
-    botão que leva isso ao perfil. Sem nenhuma cura pendente não há «Resolver».
-    """
     if linhas:
         corpo = "\n      ".join(_linha_do_impedimento(i) for i in linhas)
         curas = [i for i in linhas if not i.layout]
@@ -2601,7 +2309,7 @@ PAGINA_DO_DESENHO = PaginaDaJanela(
     'document.getElementById("r").textContent=e.message})}</script>',
     "Página da extensão", 80)
 JANELAS = ("novo-lancador", "escolher-jogo", "impedimentos", "lanc-conf", "aceitar", "diario",
-           "modificacao")  # (noqa-acento)
+           "modificacao")
 DIARIO_DO_DESENHO = (
     ("05/11 23:44", "Desligada na chave da aba Experimental"),
     ("05/11 23:44", "O processo parou: o Hefesto pediu"),
@@ -2614,15 +2322,13 @@ DIARIO_DO_DESENHO = (
 
 
 def janela_do_diario(miolo: str) -> str:
-    """A janela do diário de uma extensão, com ``miolo`` dentro (o :func:`diario_miolo_html`)."""
     return (f'<div class="tela-nova" id="{JANELA_DO_DIARIO[1:]}">\n'
             f'  <div class="tn-cx" id="{ID_DA_JANELA_DO_DIARIO}" role="dialog" aria-modal="true" '
             f'aria-label="Diário da extensão">\n{miolo}\n  </div>\n</div>')
 
 
 def janela_da_extensao(miolo: str) -> str:
-    """A janela «Configurar» de uma extensão, com ``miolo`` dentro."""
-    return _fragmento("modificacao").replace("{{MODIFICACAO}}", miolo).strip()  # (noqa-acento)
+    return _fragmento("modificacao").replace("{{MODIFICACAO}}", miolo).strip()
 
 
 PARA_DO_DESENHO = ParaDaJanela(
@@ -2630,7 +2336,6 @@ PARA_DO_DESENHO = ParaDaJanela(
 
 
 def miolo_do_desenho_da_extensao() -> str:
-    """O miolo da janela de exemplo que a 07 do desenho leva."""
     opcoes = tuple(
         o._replace(valor="60", do_jogo="Jogo um", no_padrao="7/20") if o.id == "forca" else o
         for o in OPCOES_DO_DESENHO_DAS_PECAS)
@@ -2644,7 +2349,6 @@ def miolo_do_desenho_da_extensao() -> str:
 
 
 def telas() -> str:
-    """Todas as janelas da aba, em ordem, prontas para entrar antes do fim da página."""
     from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
 
     partes = []
@@ -2652,7 +2356,7 @@ def telas() -> str:
         if nome == "diario":
             partes.append(janela_do_diario(diario_miolo_html("Minha extensão", DIARIO_DO_DESENHO)))
             continue
-        if nome == "modificacao":  # (noqa-acento)
+        if nome == "modificacao":
             partes.append(janela_da_extensao(miolo_do_desenho_da_extensao()))
             continue
         texto = _fragmento(nome)
@@ -2670,9 +2374,6 @@ def telas() -> str:
 
 
 class AcaoDaJanela(NamedTuple):
-    """Uma ação do manifesto: o botão que age na hora; com ``cartao``, ao pé daquele cartão.
-    ``pedida`` só aparece quando o estado a pede; ``copia`` copia o texto ao lado."""
-
     id: str
     rotulo: str
     grupo: str = ""
@@ -2684,8 +2385,6 @@ class AcaoDaJanela(NamedTuple):
 
 
 class Veredito(NamedTuple):
-    """O que a extensão respondeu a uma ação: a frase e se tocou em todos os controles."""
-
     frase: str
     tocou: bool
 
@@ -2700,9 +2399,6 @@ def _juntar_com_e(partes: Sequence[str]) -> str:
 
 
 def veredito_da_resposta(resposta: Any) -> Veredito | None:
-    """A frase da resposta ``{controles: [{nome, tocou, motivo}]}`` de uma ação: em quais controles
-    tocou e, em cada um que não tocou, por quê; nada quando a resposta não tem essa forma. O
-    ``uniq`` da resposta nunca vai à tela."""
     if not isinstance(resposta, Mapping) or not isinstance(resposta.get("controles"), list):
         return None
     linhas = [c for c in resposta["controles"] if isinstance(c, Mapping)
@@ -2730,17 +2426,13 @@ def veredito_da_resposta(resposta: Any) -> Veredito | None:
 
 
 def veredito_html(veredito: Veredito | None) -> str:
-    """A frase do veredito ao lado do botão: verde quando tocou em todos, laranja quando não."""
     if veredito is None:
         return ""
-    return (f'<span class="mj-veredito {"ok" if veredito.tocou else "nao"}" '  # (noqa-acento)
+    return (f'<span class="mj-veredito {"ok" if veredito.tocou else "nao"}" '
             f'data-dica="{_a(veredito.frase)}" role="status">{_e(veredito.frase)}</span>')
 
 
 class BarraDaJanela(NamedTuple):
-    """A barra de cada aparelho gerido, numa linha própria do cartão, abaixo do nome: a faixa, os
-    degraus que o número conta e ``vez``, que sobe a cada soltar, para a barra se repintar com o valor que vale."""
-
     id: str
     rotulo: str
     minimo: float
@@ -2752,18 +2444,12 @@ class BarraDaJanela(NamedTuple):
 
 
 class AparelhosDaJanela(NamedTuple):
-    """As ações de cada aparelho gerido e a aba em que a lista mora (sem a aba, a coluna «Agora»),
-    e a barra de cada um, quando o manifesto a declara."""
-
     acoes: tuple[AcaoDaJanela, ...]
     grupo: str = ""
     barra: BarraDaJanela | None = None
 
 
 class LivreAoVivo(NamedTuple):
-    """O que a faixa do controle livre mostra agora: o valor, se grava e o rastro dos últimos
-    segundos, como (instante, valor de 0 a 1), com ``agora`` no mesmo relógio."""
-
     valor: float = 0.0
     gravando: bool = False
     rastro: tuple[tuple[float, float], ...] = ()
@@ -2771,10 +2457,6 @@ class LivreAoVivo(NamedTuple):
 
 
 class Gestao(NamedTuple):
-    """A lista dos aparelhos geridos de uma extensão, pronta para virar cartões ou linhas.
-    ``controles`` põe os controles de cada aparelho no cartão dele, numa linha: é quando a aba
-    deles é a dos aparelhos."""
-
     mod: str
     aparelhos: AparelhosDaJanela
     estado: Mapping[str, Any] | None
@@ -2813,13 +2495,10 @@ CAMPO_DA_BARRA_FORA = "mod-livre-fora"
 
 
 def sem_alvo(g: Gestao | None) -> bool:
-    """A extensão que gere aparelhos e não tem nenhum ativo: o controle livre não tem para onde ir."""
     return g is not None and not any(como_esta(ap).ativo for ap in _aparelhos_geridos(g.estado))
 
 
 def dica_da_barra_fora(nome: str, processo: str, g: Gestao | None = None) -> str:
-    """A dica da barra do livre fora da porta ou sem alvo, ou vazio: a regra da montagem e do
-    tique."""
     if processo in PROCESSO:
         return DICA_DA_BARRA_FORA.format(nome=nome)
     return DICA_DA_BARRA_SEM_ALVO if sem_alvo(g) else ""
@@ -2842,20 +2521,16 @@ def _icone_da_acao(icone: str) -> str:
 
 
 def valor_da_acao(mod: str, acao_id: str, alvo: str = "") -> str:
-    """O ``data-v`` do botão de ação, o mesmo no cartão e na linha: ``mod:ação`` e, num aparelho,
-    ``:alvo``."""
     return f"{mod}:{acao_id}" + (f":{alvo}" if alvo else "")
 
 
-CHAVE_DAS_ACOES = "acoes"  # (noqa-acento)
+CHAVE_DAS_ACOES = "acoes"
 TEXTO_AO_LADO = 120
 ESTILO_DO_TEXTO_AO_LADO = ("font-size:11.5px;color:var(--texto-suave);min-width:0;overflow:hidden;"
                            "text-overflow:ellipsis;white-space:nowrap")
 
 
 def _acoes_pedidas(estado: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
-    """As ações que o estado pede (``CHAVE_DAS_ACOES``): ``{}`` quando o estado não pede nada,
-    ``None`` quando o pedido veio torto."""
     bruto = estado.get(CHAVE_DAS_ACOES) if estado else None
     if bruto is None:
         return {}
@@ -2864,15 +2539,11 @@ def _acoes_pedidas(estado: Mapping[str, Any] | None) -> Mapping[str, Any] | None
 
 def acoes_que_aparecem(acoes: Sequence[AcaoDaJanela],
                        estado: Mapping[str, Any] | None) -> list[AcaoDaJanela]:
-    """As ações à vista: a ``pedida`` só quando o estado a pede; com as pedidas tortas, todas,
-    como antes de a ação ter condição."""
     pedidas = _acoes_pedidas(estado)
     return [a for a in acoes if not a.pedida or pedidas is None or a.id in pedidas]
 
 
 def textos_ao_lado(estado: Mapping[str, Any] | None) -> dict[str, str]:
-    """O texto que a extensão põe ao lado de cada botão, pelo id da ação, cortado em
-    ``TEXTO_AO_LADO`` letras; o que não é texto, ou é vazio, cai."""
     pedidas = _acoes_pedidas(estado) or {}
     return {str(k): t.strip()[:TEXTO_AO_LADO] for k, t in pedidas.items()
             if isinstance(t, str) and t.strip()}
@@ -2884,9 +2555,6 @@ CATEGORIAS_QUE_NAO_SE_COPIAM = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Z
 
 def copia_da_acao(acoes: Sequence[AcaoDaJanela], estado: Mapping[str, Any] | None,
                   acao_id: str) -> tuple[str, str]:
-    """``(texto, recusa)`` do «Copiar»: o texto cru que o estado dá à ação ``copia`` declarada e,
-    vazia quando ele se copia, a frase da recusa. O texto vem de uma extensão na caixa: com
-    caractere de ``CATEGORIAS_QUE_NAO_SE_COPIAM``, ou maior que ``TETO_DO_COPIAR``, recusa-se."""
     if not any(a.id == acao_id and a.copia for a in acoes):
         return "", "Esta ação não copia."
     texto = (_acoes_pedidas(estado) or {}).get(acao_id)
@@ -2900,17 +2568,12 @@ def copia_da_acao(acoes: Sequence[AcaoDaJanela], estado: Mapping[str, Any] | Non
 
 
 def texto_ao_lado_html(texto: str) -> str:
-    """O texto ao lado do botão, escapado: o que vem da extensão nunca vira marcação."""
     return f'<span style="{ESTILO_DO_TEXTO_AO_LADO}">{_e(texto)}</span>' if texto else ""
 
 
 def acao_html(mod: str, acao: AcaoDaJanela, *, alvo: str = "", em_curso: bool = False,
               forte: bool = False, armada: bool = False, desligada: bool = False,
               veredito: Veredito | None = None, ao_lado: str = "", recusa: str = "") -> str:
-    """Um botão de ação (:func:`valor_da_acao`). Enquanto a extensão não devolve o estado, ele diz
-    «Em curso»; ``armada`` é o primeiro clique numa ação que pede o segundo: ele diz «Confirmar».
-    Com a chave da extensão desligada, ele fica à vista, apagado e sem gesto. ``ao_lado`` é o
-    texto que a extensão publica para esta ação (:func:`texto_ao_lado_html`)."""
     junto = texto_ao_lado_html(ao_lado)
     if desligada or recusa:
         dica_da_recusa = f' data-dica="{_a(recusa)}"' if recusa else ""
@@ -2931,7 +2594,6 @@ def acao_html(mod: str, acao: AcaoDaJanela, *, alvo: str = "", em_curso: bool = 
 
 
 def armada_em(armada: Sequence[str], acao_id: str, alvo: str = "") -> bool:
-    """Se o par (ação, alvo) é o que espera o segundo clique."""
     return tuple(armada) == (acao_id, alvo)
 
 
@@ -2940,9 +2602,6 @@ def barra_de_acoes_html(mod: str, acoes: Sequence[AcaoDaJanela],
                         armada: Sequence[str] = (), desligada: bool = False,
                         vereditos: Mapping[str, Veredito] | None = None,
                         forte: bool = True, estado: Mapping[str, Any] | None = None) -> str:
-    """As ações de uma aba, numa fileira; a primeira declarada é a forte (sem ``forte``, nenhuma).
-    Só as que o ``estado`` deixa aparecer (:func:`acoes_que_aparecem`) são desenhadas; cada uma
-    leva ao lado o texto que o estado publica para aquela ação e o veredito da última resposta."""
     visiveis = acoes_que_aparecem(acoes, estado)
     textos = textos_ao_lado(estado)
     return "".join(acao_html(mod, a, em_curso=(a.id, "") in em_curso, forte=forte and n == 0,
@@ -2957,7 +2616,6 @@ def acoes_dos_cartoes_html(mod: str, acoes: Sequence[AcaoDaJanela],
                            armada: Sequence[str] = (), desligada: bool = False,
                            vereditos: Mapping[str, Veredito] | None = None,
                            estado: Mapping[str, Any] | None = None) -> dict[str, str]:
-    """Os botões das ações com ``cartao``, pelo nome do cartão em que moram."""
     nomes = list(dict.fromkeys(a.cartao for a in acoes if a.cartao))
     return {n: barra_de_acoes_html(mod, [a for a in acoes if a.cartao == n], em_curso, armada,
                                    desligada, vereditos, forte=False, estado=estado)
@@ -2965,14 +2623,11 @@ def acoes_dos_cartoes_html(mod: str, acoes: Sequence[AcaoDaJanela],
 
 
 def _aparelhos_geridos(estado: Mapping[str, Any] | None) -> list[dict[str, Any]]:
-    """Os aparelhos do estado que têm ``id``: só eles recebem gesto."""
     return [ap for ap in itens_do_estado(estado, "aparelhos")
             if isinstance(ap.get("id"), str) and ap.get("id")]
 
 
 def _chave_do_aparelho(g: Gestao, ap: Mapping[str, Any]) -> str:
-    """A chave do cartão, quando o manifesto declara ``ligar``: o clique pede o contrário. Com a
-    chave da extensão desligada, a chave fica à vista, apagada e sem gesto."""
     if not any(a.id == ACAO_DE_LIGAR for a in g.aparelhos.acoes):
         return ""
     ligado = ap.get("ligado") is not False
@@ -2988,8 +2643,6 @@ def _chave_do_aparelho(g: Gestao, ap: Mapping[str, Any]) -> str:
 
 
 def _botoes_do_aparelho(g: Gestao, ap: Mapping[str, Any]) -> str:
-    """Um botão por ação. O aparelho fora do alcance (procurando, desligado ou que falhou) só
-    esquece, como o controle desconectado na aba Conexões: as outras ficam apagadas."""
     alvo = str(ap["id"])
     alcancavel = str(ap.get("estado") or "ligado") == "ligado"
     return "".join(acao_html(g.mod, a, alvo=alvo, em_curso=(a.id, alvo) in g.em_curso,
@@ -3000,12 +2653,6 @@ def _botoes_do_aparelho(g: Gestao, ap: Mapping[str, Any]) -> str:
 
 
 def _barra_do_aparelho(g: Gestao, ap: Mapping[str, Any]) -> str:
-    """A barra do aparelho numa linha própria do cartão, abaixo do nome e com a largura do cartão,
-    com o rótulo e o número (``16/20``): o valor é o que a extensão publica no ``barra`` do
-    aparelho. Arrastar vale na hora (:data:`GESTO_DA_BARRA_VIVA`) e soltar grava
-    (:data:`GESTO_DE_SOLTAR_A_BARRA`). Vazio sem a barra no manifesto ou sem o valor no aparelho;
-    com a chave da extensão desligada, à vista e parada. Vem no DOM depois da chave, na ordem do
-    foco e do leitor de tela."""
     b = g.aparelhos.barra
     valor = ap.get("barra")
     if b is None or isinstance(valor, bool) or not isinstance(valor, (int, float)):
@@ -3034,9 +2681,6 @@ def _por_cento(bateria: Any) -> str:
 
 
 def _controles_no_cartao(g: Gestao, ap: Mapping[str, Any]) -> str:
-    """Os controles do aparelho numa linha do cartão dele: a chave com o glifo e, ao lado, as
-    escolhas. A escolha só leva o rótulo quando o cartão tem mais de uma, que sem ele seriam
-    iguais. Vazio quando a aba dos controles é outra ou ele não os tem."""
     controles = list(ap.get("controles") or []) if g.controles else []
     if not controles:
         return ""
@@ -3056,10 +2700,6 @@ def _controles_no_cartao(g: Gestao, ap: Mapping[str, Any]) -> str:
 
 
 def aparelhos_geridos_html(g: Gestao) -> str:
-    """Os cartões dos aparelhos geridos, dois por fileira: o nome, a pilha e a chave numa linha, a
-    barra do aparelho na linha de baixo (:func:`_barra_do_aparelho`), a força de agora, os
-    controles do aparelho (com ``g.controles``) e um botão por ação. O aparelho desligado pela chave fica apagado e segue com
-    as ações; o fora do alcance só esquece."""
     cartoes = []
     for ap in _aparelhos_geridos(g.estado):
         como = como_esta(ap)
@@ -3081,7 +2721,7 @@ def aparelhos_geridos_html(g: Gestao) -> str:
 SEM_APARELHOS = "Nenhum aparelho por aqui ainda."
 SEM_CONTROLES = "Nenhum aparelho para ajustar aqui ainda."
 COMECO_DO_MOTIVO_DA_BUSCA = "Procurando"
-CHAVE_DAS_CONEXOES = "conexoes"  # (noqa-acento)
+CHAVE_DAS_CONEXOES = "conexoes"
 PRAZO_DA_BUSCA_S = 20.0
 SILENCIO_QUE_ENCERRA_A_BUSCA_S = 5.0
 FIM_DA_BUSCA_VISIVEL_S = 12.0
@@ -3090,10 +2730,6 @@ NENHUM_NOVO = "Nenhum novo"
 
 
 class Andamento(NamedTuple):
-    """O que a janela diz do «Parear» agora: ``busca`` (os segundos que faltam, ``None`` passado o
-    prazo) ou o fim da busca (``achou``, os nomes novos; ``ligados``, os que já estavam ligados
-    quando nenhum novo apareceu; ``razao``, a dica quando não há aparelho ligado)."""
-
     fase: str = ""
     restam: int | None = None
     achou: tuple[str, ...] = ()
@@ -3101,8 +2737,6 @@ class Andamento(NamedTuple):
     ligados: tuple[str, ...] = ()
 
     def html(self, *, vazio: bool) -> str:
-        """A faixa do andamento; vazia quando não há busca nem fim a mostrar. Sem aparelho, a faixa é a
-        própria linha do aviso (``mj-ap-vazio``) e divide a linha do Parear."""
         if not self.fase:
             return ""
         if self.fase == "busca":
@@ -3125,11 +2759,6 @@ class Andamento(NamedTuple):
 
 
 class AndamentoDoPareamento:
-    """O dono do andamento do «Parear» de cada extensão, lido do estado que a extensão devolve: a busca
-    começa quando uma conexão «procurando» tem o motivo começado por
-    :data:`COMECO_DO_MOTIVO_DA_BUSCA` e termina quando a conexão deixa de tê-lo. O fim fica à vista
-    :data:`FIM_DA_BUSCA_VISIVEL_S`, com o que apareceu de novo, o que já estava ligado ou a razão."""
-
     def __init__(self, relogio: Callable[[], float] = time.monotonic) -> None:
         self._relogio = relogio
         self._trava = threading.Lock()
@@ -3196,8 +2825,6 @@ ANDAMENTO_DO_PAREAR = AndamentoDoPareamento()
 
 
 def aparelhos_na_coluna_html(g: Gestao) -> str:
-    """Os aparelhos geridos na coluna «Agora» (o manifesto sem ``grupo``): uma linha por aparelho,
-    com a chave e as ações em ícone."""
     linhas = []
     for ap in itens_do_estado(g.estado, "aparelhos"):
         if not (isinstance(ap.get("id"), str) and ap.get("id")):
@@ -3229,12 +2856,10 @@ ROTULO_DA_PALETA = "Cor"
 
 
 def com_controles(estado: Mapping[str, Any] | None) -> list[dict[str, Any]]:
-    """Os aparelhos geridos que publicaram ``controles``: só eles ganham cartão."""
     return [ap for ap in _aparelhos_geridos(estado) if ap.get("controles")]
 
 
 def _fundo_do_ponto(cor: Any) -> str:
-    """A cor do ponto da paleta; a lista de duas ou três vira fatias iguais, como no arranjo C."""
     cores = [c for c in (cor if isinstance(cor, list) else [cor])
              if isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c)]
     if len(cores) < 2:
@@ -3247,9 +2872,6 @@ def _fundo_do_ponto(cor: Any) -> str:
 
 def _pedido_do_controle(mod: str, alvo: str, c: Mapping[str, Any], quer: str,
                         desligada: bool = False) -> str:
-    """O gesto de um controle: a ação é o ``id`` dele, o ``alvo`` é o aparelho e ``data-quer`` é o
-    valor pedido (``1``/``0`` na chave, o ``id`` da opção nas outras). Com a chave da extensão
-    desligada, nenhum gesto: o controle fica à vista, apagado."""
     if desligada:
         return 'aria-disabled="true"'
     return (f'data-gesto="{GESTO_DA_ACAO}" data-v="{_a(valor_da_acao(mod, str(c["id"]), alvo))}" '
@@ -3263,8 +2885,6 @@ GLIFO_DO_CONTROLE = {
 
 
 def _marca_do_controle(c: Mapping[str, Any]) -> str:
-    """O que diz o que a chave controla: o glifo do ``icone`` e, sem ele, o rótulo escrito; é o
-    que a separa da chave que liga o aparelho."""
     desenho = GLIFO_DO_CONTROLE.get(str(c.get("icone") or ""), "")
     if desenho:
         return (f'<svg class="mj-cc-gl" viewBox="0 0 24 24" width="16" height="16" '
@@ -3305,9 +2925,7 @@ def _botoes_do_controle(mod: str, alvo: str, c: Mapping[str, Any], opcoes: Seque
 
 def _miolo_do_controle(mod: str, alvo: str, c: Mapping[str, Any], em_curso: bool,
                        desligada: bool = False) -> str:
-    """Os botões de um controle de escolhas; a paleta, numa fileira as cores de um ponto e
-    noutra as de dois ou três."""
-    opcoes = list(c.get("opcoes") or [])  # (noqa-acento)
+    opcoes = list(c.get("opcoes") or [])
     fileiras = ([[o for o in opcoes if not isinstance(o.get("cor"), list)],
                  [o for o in opcoes if isinstance(o.get("cor"), list)]]
                 if c["tipo"] == "paleta" else [opcoes])
@@ -3320,8 +2938,6 @@ def _miolo_do_controle(mod: str, alvo: str, c: Mapping[str, Any], em_curso: bool
 
 def _linha_do_controle(mod: str, alvo: str, c: Mapping[str, Any], em_curso: bool,
                        desligada: bool = False) -> str:
-    """Uma linha do cartão: o rótulo e o controle. A paleta põe as cores de um ponto numa fileira
-    e as de dois ou três noutra, como no arranjo C."""
     rotulo = str(c.get("rotulo")
                  or (ROTULO_DA_PALETA if c["tipo"] == "paleta" else ""))
     miolo = (_chave_do_controle(mod, alvo, c, em_curso, desligada) if c["tipo"] == "chave"
@@ -3335,9 +2951,6 @@ def _linha_do_controle(mod: str, alvo: str, c: Mapping[str, Any], em_curso: bool
 def controles_dos_aparelhos_html(mod: str, estado: Mapping[str, Any] | None,
                                  em_curso: frozenset[tuple[str, str]] = frozenset(),
                                  desligada: bool = False) -> str:
-    """Um cartão por aparelho com ``controles``: o nome e, à direita, a primeira chave; embaixo,
-    uma linha por controle. O inativo fica apagado; sem nenhum, a linha vazia da aba. Com a chave
-    da extensão desligada, os controles ficam à vista, apagados e sem gesto."""
     cartoes = []
     for ap in com_controles(estado):
         alvo = str(ap["id"])
@@ -3358,8 +2971,6 @@ def controles_dos_aparelhos_html(mod: str, estado: Mapping[str, Any] | None,
 
 
 def em_ordem(nomes: Sequence[str], abas: Sequence[str] = ()) -> list[str]:
-    """Os nomes das abas na ordem da ``abas`` do manifesto, quando ele a dá; as que a lista não
-    cita vêm depois, na ordem de antes."""
     dadas = [n for n in dict.fromkeys(abas) if n in nomes]
     return dadas + [n for n in nomes if n not in dadas]
 
@@ -3367,9 +2978,6 @@ def em_ordem(nomes: Sequence[str], abas: Sequence[str] = ()) -> list[str]:
 def _grupos_com_as_pecas(opcoes: Sequence[OpcaoDaJanela], acoes: Sequence[AcaoDaJanela],
                          aparelhos: AparelhosDaJanela | None, controles: str = "",
                          abas: Sequence[str] = ()) -> list[str]:
-    """As abas na ordem: a dos aparelhos, as das ações, as das opções e, por último, a dos
-    controles dos aparelhos (só quando algum os tem), como a Luz no arranjo C; se essa é a aba de
-    uma opção, fica no lugar daquela. Com a ``abas`` do manifesto, vale a ordem da lista."""
     nomes = [aparelhos.grupo if aparelhos else "", *(a.grupo for a in acoes),
              *(o.grupo for o in opcoes), controles]
     ordem = list(dict.fromkeys(n for n in nomes if n))
@@ -3383,12 +2991,6 @@ def _abas_com_as_pecas(opcoes: Sequence[OpcaoDaJanela], aba: str, *, mod: str,
                        abas: Sequence[str] = (),
                        vereditos: Mapping[str, Veredito] | None = None,
                        estado: Mapping[str, Any] | None = None) -> str:
-    """As abas do arranjo C: em cada uma, as ações (``#mod-acoes-<n>``), a lista dos aparelhos
-    se a aba é a do ``grupo`` deles (``#mod-aparelhos``), os cartões dos controles se é a do
-    ``grupo`` deles (``#mod-controles``; ``controles`` é o par aba e cartões) e as linhas das
-    opções. A ação e a opção sem ``grupo`` vão à primeira aba. Ações e aparelhos dividem a caixa
-    ``.mj-sec``; na aba que tem linhas e também cartões, as linhas vêm antes e os cartões embaixo.
-    """
     nomes = _grupos_com_as_pecas(opcoes, acoes, gestao.aparelhos if gestao else None,
                                  controles[0], abas)
     primeiro = nomes[0]
@@ -3435,9 +3037,6 @@ def _abas_com_as_pecas(opcoes: Sequence[OpcaoDaJanela], aba: str, *, mod: str,
 def acoes_por_aba(opcoes: Sequence[OpcaoDaJanela], acoes: Sequence[AcaoDaJanela],
                   aparelhos: AparelhosDaJanela | None,
                   controles: str = "", abas: Sequence[str] = ()) -> dict[int, tuple[AcaoDaJanela, ...]]:
-    """As ações de cada aba pelo número da aba, o mesmo de ``#mod-acoes-<n>``: quem repinta usa.
-    ``controles`` é a aba dos controles dos aparelhos, só quando algum os tem; ``abas``, a ordem
-    do manifesto."""
     nomes = _grupos_com_as_pecas(opcoes, acoes, aparelhos, controles, abas)
     soltas = [a for a in acoes if not a.cartao]
     return {n: tuple(a for a in soltas if (a.grupo or nomes[0]) == nome)
@@ -3449,8 +3048,6 @@ def _y_do_rastro(v: float) -> str:
 
 
 def rastro_html(vivo: LivreAoVivo) -> str:
-    """O rastro dos últimos ``RASTRO_S`` segundos do controle livre, em degraus: cada valor vale
-    até o seguinte, e a linha fica vermelha enquanto grava."""
     inicio = vivo.agora - RASTRO_S
     antes = [v for t, v in vivo.rastro if t < inicio]
     atual = antes[-1] if antes else (0.0 if vivo.rastro else vivo.valor)
@@ -3469,9 +3066,6 @@ def rastro_html(vivo: LivreAoVivo) -> str:
 
 
 def alvos_do_livre_html(g: Gestao | None) -> str:
-    """Quem recebe o controle livre: um chip por aparelho gerido, aceso se ativo (``como_esta``).
-    O clique é a mesma chave do cartão (a ação ``ligar``), e só aparece quando o manifesto a
-    declara."""
     if g is None or not any(a.id == ACAO_DE_LIGAR for a in g.aparelhos.acoes):
         return ""
     chips = []
@@ -3488,7 +3082,6 @@ def alvos_do_livre_html(g: Gestao | None) -> str:
 
 
 def _formas_do_livre_html(o: OpcaoDaJanela) -> str:
-    """As formas gravadas: um chip com a onda e o nome, e o «x» que a esquece."""
     formas = o.valor if isinstance(o.valor, Mapping) else {}
     chips = []
     for nome, passos in formas.items():
@@ -3504,8 +3097,6 @@ def _formas_do_livre_html(o: OpcaoDaJanela) -> str:
 
 
 def modos_do_livre_html(o: OpcaoDaJanela) -> str:
-    """Os três modos do que a barra faz ao soltar, em glifos (a frase do efeito vai na dica e no
-    ``aria-label``); aceso, o ``modo`` de agora. Sem ``modo`` (o ``livre`` sem ``modos``), nada."""
     if not o.modo:
         return ""
     aceso = ' class="on"'
@@ -3521,15 +3112,6 @@ def modos_do_livre_html(o: OpcaoDaJanela) -> str:
 
 def faixa_do_livre_html(o: OpcaoDaJanela, vivo: LivreAoVivo, gestao: Gestao | None, *,
                         fora: str = "") -> str:
-    """A faixa fixa embaixo do arranjo C: o rastro, a barra que se arrasta, os modos (com
-    ``modos``), o «Gravar», quem recebe e as formas gravadas.
-
-    A barra é um ``range``: o ``input`` é o gesto vivo (lê e manda, nunca grava; a porta segura em
-    20 por segundo) e o ``change`` é o soltar, que sempre sai. O rastro e os chips de quem recebe
-    são blocos próprios (``#mod-livre-rastro`` e ``#mod-livre-alvos``), repintados pelo tique sem
-    tocar na barra que o dedo está arrastando. Com ``fora`` (a dica), a barra nasce apagada; o
-    trilho tem o endereço ``CAMPO_DA_BARRA_FORA``, e o tique o apaga ou acende sem refazê-lo.
-    """
     v = round(max(0.0, min(1.0, vivo.valor)) * 100)
     trilho = ((f'class="mj-trilho fora" data-dica="{_a(fora)}"' if fora else 'class="mj-trilho"')
               + f' data-campo="{CAMPO_DA_BARRA_FORA}" data-hef-alvo="classe"'
@@ -3573,7 +3155,7 @@ ESTADO_DOS_GERIDOS_DO_DESENHO: dict[str, Any] = {
          "forca": 0.7, "controles": [
              {"id": "luz", "tipo": "chave", "valor": True, "dica": "Acesa", "icone": "lampada"},
              {"id": "cor", "tipo": "paleta", "valor": "magenta",
-              "opcoes": [{"id": i, "cor": c, "rotulo": r}  # (noqa-acento)
+              "opcoes": [{"id": i, "cor": c, "rotulo": r}
                          for i, c, r in CORES_DO_DESENHO]}]},
         {"id": "ap-2", "nome": "Aparelho 2", "barra": 50, "estado": "ligado", "ligado": True, "bateria": 45,
          "forca": 0.3, "controles": [{"id": "luz", "tipo": "chave", "valor": False,
@@ -3603,9 +3185,9 @@ LIGAS_DO_DESENHO: dict[str, Liga] = {
 }
 ESTADO_DA_CONEXAO_DO_DESENHO: dict[str, Any] = {
     **ESTADO_DOS_GERIDOS_DO_DESENHO,
-    "acoes": {"copiar_p1": "Código 4821-7305"},  # (noqa-acento)
-    "conexoes": [  # (noqa-acento)
-        *ESTADO_DO_DESENHO["conexoes"][:1],  # (noqa-acento)
+    "acoes": {"copiar_p1": "Código 4821-7305"},
+    "conexoes": [
+        *ESTADO_DO_DESENHO["conexoes"][:1],
         {"id": "bt", "tipo": "Bluetooth", "transporte": "bluetooth", "estado": "ligado",
          "escolhas": ["Automático", "Placa-mãe", "Pendrive"], "escolha": "Pendrive"},
         {"id": "rede", "tipo": "Telefone", "transporte": "rede", "estado": "desligado",

@@ -1,9 +1,3 @@
-"""A porta lê o estado que a receita declara (02/11/2026, ensaio).
-
-O leitor (``integrations/leitor_do_estado.py``) lê só os endereços declarados de um processo
-descendente dele, por ``process_vm_readv``. A trava vem antes de qualquer leitura: a chave
-«Memória» do jogo, que só o Hefesto grava, o aviso do anticheat e a faixa do ``buildid``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +14,7 @@ from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.integrations import leitor_do_estado as leitor
 from hefesto_dualsense4unix.integrations.receitas_de_ambiente import override_do_carregador
 from hefesto_dualsense4unix.mods.manifesto import TOPICOS_DE_LEITURA, o_que_a_permissao_deixa
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
     _entrar,
     _porta,
     curto,
@@ -131,7 +125,6 @@ def test_a_varredura_devolve_contagem_e_token_e_o_endereco_so_quando_sobra_um(fi
 
 
 def test_a_varredura_com_candidatos_de_mais_pede_um_valor(monkeypatch, filho) -> None:
-    """Prova da D-IMERSAO-TETOS."""
     proc, _, _ = filho
     monkeypatch.setattr(leitor, "CANDIDATOS_GUARDADOS", 10)
     with pytest.raises(leitor.LeituraRecusadaError, match="comece por um valor"):
@@ -148,7 +141,6 @@ def test_a_varredura_com_valor_comum_de_mais_pede_outro_valor(monkeypatch, filho
 
 
 def test_a_chave_nasce_desligada_e_o_anticheat_pede_o_aviso(tmp_path) -> None:
-    """Prova da D-IMERSAO-MEMORIA-CHAVE."""
     chaves = leitor.ChavesDaMemoria(tmp_path / "chaves.json")
     assert not chaves.ligada("steam:1")
     with pytest.raises(leitor.AvisoDoAnticheatError, match="Easy Anti-Cheat"):
@@ -168,7 +160,7 @@ def test_o_anticheat_se_acha_pelos_marcadores_da_pasta(tmp_path) -> None:
     assert leitor.anticheat_do_jogo(None) == ""
 
 
-def test_a_extensao_nao_consegue_gravar_a_chave(curto) -> None:  # noqa: F811
+def test_a_extensao_nao_consegue_gravar_a_chave(curto) -> None:
     async def corrida() -> list[dict[str, Any]]:
         porta = await _porta(curto, EventBus())
         ext = await _entrar(curto, "ficha-a", {"ligado": True})
@@ -195,7 +187,7 @@ def test_a_permissao_e_o_topico_da_memoria() -> None:
     assert "Memória" in frase and frase != "ler:jogo.memoria"
 
 
-def test_o_leitor_e_pai_do_jogo_com_a_chave_ligada(curto) -> None:  # noqa: F811
+def test_o_leitor_e_pai_do_jogo_com_a_chave_ligada(curto) -> None:
     jogo = [sys.executable, "-I", "-c", "import os; print(os.getppid())"]
     argv = [sys.executable, "-m", "hefesto_dualsense4unix.integrations.leitor_do_estado",
             "--pai", "--", *jogo]

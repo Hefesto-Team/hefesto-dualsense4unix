@@ -1,4 +1,3 @@
-"""COOP-SEM-INTERRUPTOR-01 (06/08/2026) — o co-op deixa de ser uma opção."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -13,15 +12,11 @@ from hefesto_dualsense4unix.daemon.ipc_handlers import (
 
 
 class _Handlers(IpcHandlersMixin):
-    """Só a superfície que os dois handlers de co-op tocam: `self.daemon`."""
-
     def __init__(self, daemon: Any) -> None:
         self.daemon = daemon
 
 
 class _CoopFalso:
-    """`CoopManager` dublê — conta os ciclos forçados sem criar uinput nenhum."""
-
     def __init__(self, players: int = 2, *, active: bool = True) -> None:
         self._players = players
         self._active = active
@@ -44,7 +39,6 @@ class _CoopFalso:
 
 
 def _daemon(coop: _CoopFalso, *, enabled: bool = True) -> Any:
-    """Daemon dublê com o `set_coop_enabled` REAL espionado."""
     chamadas: list[bool] = []
 
     def _set_coop_enabled(valor: bool, *, origin: str = "manual") -> bool:
@@ -78,7 +72,6 @@ class TestCoopSetRecusaDesligar:
 
     @pytest.mark.asyncio
     async def test_a_recusa_preserva_o_contrato_players(self) -> None:
-        """A CLI lê ``result["players"]``. Quebrar a forma quebraria quem só"""
         resultado = await _Handlers(_daemon(_CoopFalso(players=4)))._handle_coop_set(
             {"enabled": False}
         )
@@ -87,7 +80,6 @@ class TestCoopSetRecusaDesligar:
 
     @pytest.mark.asyncio
     async def test_ligar_continua_ligando_e_reconciliando(self) -> None:
-        """O outro lado: a recusa não pode ter matado o caminho que funciona."""
         coop = _CoopFalso(players=2)
         d = _daemon(coop, enabled=False)
 
@@ -103,8 +95,6 @@ class TestCoopSetRecusaDesligar:
 
 
 class TestCoopSyncTemDono:
-    """O ciclo FORÇADO precisava de dono ANTES de o botão sair."""
-
     @pytest.mark.asyncio
     async def test_roda_o_ciclo_cheio_e_devolve_os_jogadores(self) -> None:
         coop = _CoopFalso(players=4)
@@ -116,7 +106,6 @@ class TestCoopSyncTemDono:
 
     @pytest.mark.asyncio
     async def test_nao_liga_nao_desliga_e_nao_persiste(self) -> None:
-        """Reconciliar não é um gesto de MODO."""
         coop = _CoopFalso()
         d = _daemon(coop)
 
@@ -127,7 +116,6 @@ class TestCoopSyncTemDono:
 
     @pytest.mark.asyncio
     async def test_com_o_coop_suspenso_reconciliar_nao_ressuscita_nada(self) -> None:
-        """Dentro da exceção de Steam Input o gate está fechado (`active=False`)."""
         coop = _CoopFalso(players=1, active=False)
 
         resultado = await _Handlers(_daemon(coop))._handle_coop_sync({})

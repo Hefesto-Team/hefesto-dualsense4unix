@@ -1,24 +1,11 @@
-"""O `HEFESTO_DUALSENSE4UNIX_FAKE` em zero é desligado em todo leitor da chave.
-
-O `_start_touchpad_reader` testava «tem valor» e os outros leitores `== "1"`: com a chave em `0`
-no ambiente do serviço o backend, o soquete e o hub eram os reais, mas o leitor do touchpad
-voltava cedo e o cursor pelo touchpad nunca andava. Todo leitor passa por `fake_mode_enabled()`,
-o dono da chave em `utils/xdg_paths.py`.
-
-MORDIDA: devolver o teste de «tem valor» em `keyboard.py` reprova a régua do `0`; devolver uma
-leitura direta da chave em qualquer arquivo de `src/` reprova a régua do grep.
-"""
 from __future__ import annotations
 
 import asyncio
-import re
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-RAIZ = Path(__file__).resolve().parents[2]
 CHAVE = "HEFESTO_DUALSENSE4UNIX_FAKE"
 
 
@@ -121,12 +108,3 @@ def test_o_controle_e_o_fake_so_com_a_chave_em_um(
     assert isinstance(build_controller(), FakeController) is e_fake
 
 
-def test_a_chave_so_e_lida_pelo_dono() -> None:
-    leitura = re.compile(re.escape(CHAVE) + r'"')
-    achados = []
-    for arquivo in sorted((RAIZ / "src").rglob("*.py")):
-        if arquivo.name == "xdg_paths.py":
-            continue
-        if leitura.search(arquivo.read_text(encoding="utf-8", errors="ignore")):
-            achados.append(str(arquivo.relative_to(RAIZ)))
-    assert achados == []

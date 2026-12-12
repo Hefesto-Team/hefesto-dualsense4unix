@@ -54,7 +54,6 @@ if _SEM_DICA:
         f"ERRO: `app/actions/trigger_specs.PRESETS` tem modo sem `description`: {_SEM_DICA}.\n"
         f"A frase que ESTA tela mostra mora no spec; um modo novo no produto nasce com a frase.")
 
-ROT = {p.name: p.label for p in PRESETS}
 
 SEM_NA_LISTA = ("Custom",)
 
@@ -86,7 +85,6 @@ PARAMETROS_DA_BARRA = {"inicio": {"start", "position"}, "fim": {"end"},
 
 
 def _barras_que_a_base_usa():
-    """A regra que esconde a barra que a base escolhida em «Partir de» não manda ao gatilho."""
     regras = []
     for p in PRESETS:
         if p.name in ("Off", *SEM_NA_LISTA):
@@ -245,20 +243,12 @@ CSS += "  " + _a_chegada.CSS + "\n"
 
 
 def _grupo_dos_seus(itens):
-    """O grupo «Seus efeitos» do desenho: o que foi criado e o acionamento guardado antes."""
     dentro = "".join(f'<option value="{_escapar(valor)}">{_escapar(nome)}</option>'
                      for valor, nome in itens)
     return f'<optgroup label="{SEUS_EFEITOS}">{dentro}</optgroup>'
 
 
 def opcoes_imersao(escolhida, sig=""):
-    """As opções do efeito do gatilho: as mesmas que o pacote monta, com a escolhida marcada.
-
-
-    «Seus efeitos» é o do desenho, não o do disco de quem gera a página. O grupo leva os dois que
-    o desenho guarda: o acionamento de antes e a imersão nova, na mesma lista. O «—» é o nenhum
-    efeito de toda lista, e o lugar sem controle o mostra: o piloto escreve «—» nele.
-    """
     cru = html_das_opcoes_de_imersao()
     if sig:
         cru = cru.replace(opcao_do_do_estilo("", ""),
@@ -273,11 +263,6 @@ def opcoes_imersao(escolhida, sig=""):
 
 
 def _celula_da_imersao(pref, sig, vazio):
-    """A célula do efeito do gatilho: a única do gatilho, e o acionamento vem dentro do efeito.
-
-    A família é a etiqueta à esquerda da caixa (`data-fam`, que o piloto pinta e apaga); a frase
-    do efeito mora SÓ na dica da caixa e no `title` de cada opção.
-    """
     imersao = CENA[pref][sig][1] if not vazio else SEM_IMERSAO
     dica = SEM_APARELHO_AQUI if vazio else dica_da_imersao(imersao)
     fam = "" if vazio else familia_da_imersao(imersao)
@@ -299,18 +284,10 @@ def _marca(vazio):
 
 
 def _off(vazio):
-    """A classe que o piloto põe no lugar que esvazia (passo `1b`): nascer com a classe deixa o P2 que sai
-    e o P3 que nasce vazio com a mesma classe. A folha lê só o `data-conectado`."""
     return " off" if vazio else ""
 
 
 def _chip(c):
-    """O cabeçalho da coluna. A borda de cor só sai para quem está na mesa.
-
-    A marcação tem um dono só, o pacote: o produto escreve nos dois endereços que a marcação deixa.
-    A cor se resolve aqui, com a régua estrita: `cor_da_zona` levanta num colorway que o
-    desenho não tem. Num lugar vazio o chip diz «Px · Desconectado», apagado.
-    """
     vivo = c.get("conectado", True)
     return _cabeca_do_controle(
         c["jogador"], c["nome"] if vivo else "", c["via"] if vivo else "",
@@ -324,7 +301,6 @@ def _chips():
 
 
 def _escada(c, gatilho):
-    """Os degraus de UM gatilho: o nível nasce da cena, e o pacote o reescreve a cada tique."""
     vivo = c.get("conectado", True)
     nivel = nivel_da_forca(FORCA_DA_CENA.get(c["pref"], {}).get(gatilho, 0)) if vivo else 0
     degraus = "<i></i>" * DEGRAUS_DA_FORCA
@@ -334,7 +310,6 @@ def _escada(c, gatilho):
 
 
 def _forcas():
-    """A linha da força do aperto: o L2 e o R2 de cada lugar da `MESA`."""
     celulas = "\n".join(
         f'          <div class="g2-forca{_off(not c.get("conectado", True))}" data-controle="{c["pref"]}"'
         f'{_marca(not c.get("conectado", True))}>{_escada(c, "l2")}{_escada(c, "r2")}</div>'
@@ -344,12 +319,6 @@ def _forcas():
 
 
 def _celula_da_intensidade(c):
-    """A linha de UM controle: o ícone, o trilho de 0 a 200, o número e o `%`.
-
-    O trilho é um `<input type=range>` como o da 05, e o `value` dele é o que o piloto lê no
-    `change` e manda ao gesto :data:`GESTO_DA_INTENSIDADE`. O lugar vazio tem a mesma estrutura e
-    o travessão no número: o que ele não pode ter é um número afirmado.
-    """
     vivo = c.get("conectado", True)
     pct = INTENSIDADE_DA_CENA.get(c["pref"], 100) if vivo else 0
     return (f'<div class="g2-int{_off(not vivo)}" data-controle="{c["pref"]}"{_marca(not vivo)}>'
@@ -364,7 +333,6 @@ def _celula_da_intensidade(c):
 
 
 def _intensidades():
-    """A linha «Intensidade do gatilho»: o ícone vazio da coluna 1, o rótulo e uma célula por lugar."""
     celulas = "\n".join("          " + _celula_da_intensidade(c) for c in MESA)
     return ('          <div class="g2-gl g2-int-gl" aria-hidden="true"></div>\n'
             f'          <div class="g2-rot"><span class="sec-rot" data-dica="{DICA_DA_INTENSIDADE}">'
@@ -372,7 +340,6 @@ def _intensidades():
 
 
 def _linha(glifo_html, classe, rotulo, dica, fabrica, lado):
-    """Um rótulo e uma célula por controle da `MESA`."""
     rot = (f'          <div class="g2-rot"><span class="sec-rot" data-dica="{dica}">{rotulo}</span></div>')
     celulas = "\n".join(
         "          " + fabrica(c["pref"], lado, not c.get("conectado", True)) for c in MESA)
@@ -430,7 +397,6 @@ ROTEIRO_DAS_BARRAS = (
     "window.addEventListener('load',function(){dicas();setInterval(dicas,500);});</script>")
 
 def _miolo(entra=ONDE_ENTRA_A_INTENSIDADE):
-    """O miolo da aba. `entra` põe a «Intensidade do gatilho» `acima` (sob os chips) ou `abaixo` (depois do R2)."""
     assert entra in ("acima", "abaixo"), entra
     linha = _intensidades()
     sob_os_chips = linha if entra == "acima" else ""
@@ -482,7 +448,6 @@ _ATRIBUTO = re.compile(r'([a-z-]+)="([^"]*)"')
 
 
 def _fim_do_bloco(corpo, ini):
-    """Onde fecha o `<div>` que começa em `ini`."""
     fundo = 0
     for m in re.finditer(r"<div\b|</div>", corpo[ini:]):
         fundo += -1 if m.group(0) == "</div>" else 1
@@ -492,7 +457,6 @@ def _fim_do_bloco(corpo, ini):
 
 
 def _enderecos_de_cada_lugar(corpo):
-    """`pref` → {`data-campo`: o alvo, o atributo e a classe dele}, somando as células do lugar."""
     saida = {}
     for m in _INICIO_DO_LUGAR.finditer(corpo):
         trecho = corpo[m.start():_fim_do_bloco(corpo, m.start())]
@@ -507,7 +471,6 @@ def _enderecos_de_cada_lugar(corpo):
 
 
 def _conferir(doc):
-    """As decisões do desenho do todo, conferidas NA SAÍDA."""
     corpo = doc.split('<div class="miolo">', 1)[-1].split('<div class="nota">', 1)[0]
     corpo = re.sub(r"<!--.*?-->", "", corpo, flags=re.S)
     if len(corpo) < 2000:

@@ -1,17 +1,3 @@
-"""O laço do tato e o da telemetria dizem a falha e seguem de pé.
-
-Cada passo do laço do tato (a volta dos acessórios, o tique do passo, a fonte de fora, a pergunta
-do repouso) roda sob o seu próprio ``try``: a falha que se repete diz uma linha de aviso por
-minuto, com a pilha e a conta das repetições, e o laço segue com os outros passos, para toda
-extensão e controle. A telemetria abre a porta com o
-``socket()`` dentro do ``try``, tenta de novo a cada 5 s, diz a borda uma vez e põe o motivo no
-estado; a volta do laço da telemetria também não termina calada.
-
-MORDIDAS: sem o ``seguro`` da fonte de fora a tarefa termina; sem o ``AvisoPorMinuto`` no tique
-cada falha vira uma linha; sem o recuo da abertura a porta ocupada recebe uma tentativa por volta;
-sem o ``try`` da volta da telemetria a tarefa termina; sem o ``socket()`` dentro do ``try`` o erro
-de criação escapa.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -24,8 +10,6 @@ from structlog.testing import capture_logs
 
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.daemon.subsystems import telemetria_do_jogo as tj
-
-UNIQS = tuple(f"aa:bb:cc:00:00:{n:02x}" for n in (0x71, 0x72, 0x73, 0x74))
 
 
 class _Relogio:

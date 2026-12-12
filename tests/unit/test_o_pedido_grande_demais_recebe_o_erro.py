@@ -1,4 +1,3 @@
-"""O pedido acima do teto do IPC recebe o erro JSON-RPC, e o diário não ganha defeito."""
 from __future__ import annotations
 
 import asyncio
@@ -61,7 +60,6 @@ async def _enviar(caminho: Path, linha: bytes) -> bytes:
 async def test_pedido_acima_do_teto_recebe_o_erro(
     servidor: tuple[IpcServer, Path], tamanho: int
 ) -> None:
-    """O erro chega a quem pediu, e o diário do serviço (o structlog) fica sem defeito."""
     _srv, caminho = servidor
     with structlog.testing.capture_logs() as registros:
         leitor, escritor = await asyncio.open_unix_connection(str(caminho))
@@ -121,7 +119,6 @@ async def test_a_porta_da_caixa_tambem_responde(servidor: tuple[IpcServer, Path]
 
 @pytest.mark.asyncio
 async def test_as_duas_portas_abrem_com_o_limite_do_teto_mais_a_folga(tmp_path: Path) -> None:
-    """MORDIDA: tirar o ``limit=`` de uma das duas ``start_unix_server`` reprova este teste."""
     limites: list[int] = []
     srv = IpcServer(
         controller=None,  # type: ignore[arg-type]

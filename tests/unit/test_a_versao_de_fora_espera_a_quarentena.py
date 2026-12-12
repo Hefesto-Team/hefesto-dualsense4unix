@@ -1,17 +1,3 @@
-"""A versão de fora espera a quarentena antes de subir sozinha; pela janela, sobe na hora.
-
-A-VERSAO-DE-FORA-ESPERA-A-QUARENTENA-ANTES-DE-SUBIR-SOZINHA-01 (19/11/2026). TUDO É DE MENTIRA: o
-lar é ``tmp_path`` com ``XDG_*`` desviados, a release do GitHub e o ``pip`` são dublês, e a rede é
-barrada. Nenhum caso abre unidade nem baixa nada.
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida e o md5 conferido): o ``published_at`` sem
-leitura reprova o caso da release de um dia; as novas sem o filtro reprovam o mesmo caso; o pip
-sem o ``--uploaded-prior-to`` reprova o caso do pip; a linha sem a idade reprova o caso da tela;
-o vigia do Proton sem a quarentena reprova o caso do Proton. Em 20/11/2026, as do download e do
-recuo: o download do MangoHud e do umu sem o corte, o do Proton sem o corte e a release sem data
-aceita reprovam o caso do download; o recuo de uma roda por vez, a roda de antes e a volta pelo
-índice sem o corte reprovam o caso do recuo.
-"""
 from __future__ import annotations
 
 import json
@@ -66,8 +52,6 @@ def _conferir_o_mangohud(monkeypatch: pytest.MonkeyPatch, dias: float) -> dict[s
     (1, 3, False), (4, 3, True), (1, 0, True), (0.01, 3, False)])
 def test_a_subida_automatica_espera_a_quarentena_e_a_janela_nao(
         monkeypatch: pytest.MonkeyPatch, dias: float, quarentena: int, sozinha: bool) -> None:
-    """D-1911-A-VERSAO-DE-FORA-ESPERA-TRES-DIAS: a versão de fora sobe sozinha só depois da
-    quarentena; zero é na hora, e a janela não espera."""
     at.gravar_a_escolha(at.Escolha(sozinho=True, quarentena=quarentena))
     conferencia = _conferir_o_mangohud(monkeypatch, dias)
     item = conferencia["pecas"][0]
@@ -105,8 +89,6 @@ def test_o_vigia_solta_a_fila_sozinha_e_o_rodar_leva_o_corte(
 
 
 def test_o_pip_da_subida_automatica_recebe_o_corte(monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-A-VERSAO-DE-FORA-ESPERA-TRES-DIAS: o pip da subida automática só vê o que saiu
-    antes do corte; o da janela vê tudo."""
     chamados: list[list[str]] = []
 
     def saida(argv: list[str]) -> str:
@@ -131,8 +113,6 @@ def test_o_pip_da_subida_automatica_recebe_o_corte(monkeypatch: pytest.MonkeyPat
 
 
 def test_a_linha_mostra_a_idade_e_a_dica_a_data_de_subir_sozinha() -> None:
-    """D-1911-A-VERSAO-DE-FORA-ESPERA-TRES-DIAS: a idade ao lado da versão, e a data em que sobe
-    sozinha na dica."""
     agora = time.mktime((2026, 11, 19, 12, 0, 0, 0, 0, -1))
     publicada = time.mktime((2026, 11, 18, 9, 0, 0, 0, 0, -1))
     conferencia = {"pecas": [{"id": "proton", "nome": "GE-Proton", "estado": at.NOVA,
@@ -157,7 +137,6 @@ def test_a_linha_mostra_a_idade_e_a_dica_a_data_de_subir_sozinha() -> None:
 
 
 def test_o_vigia_do_proton_espera_a_quarentena_e_a_janela_baixa(tmp_path: Path) -> None:
-    """D-1911-A-VERSAO-DE-FORA-ESPERA-TRES-DIAS: o --manter do Proton também espera."""
     release = {"published_at": _iso(time.time() - at.DIA_S), "assets": [
         {"name": "GE-Proton11-12-x86_64.tar.gz", "browser_download_url": "https://x/t.tar.gz"},
         {"name": "GE-Proton11-12-x86_64.sha512sum", "browser_download_url": "https://x/s"}]}
@@ -191,8 +170,6 @@ def _release_de_fora(dias: float | None, tag: str) -> dict[str, Any]:
 @pytest.mark.parametrize("dias", [1, None])
 def test_o_download_da_subida_automatica_so_leva_o_que_passou_a_quarentena(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dias: float | None) -> None:
-    """D-1911-A-VERSAO-DE-FORA-ESPERA-TRES-DIAS: a versão publicada depois da conferência (ou sem
-    data) não se baixa na subida automática; a velha e a pedida pela janela, sim."""
     corte = time.time() - 3 * at.DIA_S
     baixados: list[str] = []
     monkeypatch.setattr(pa, "_baixar", lambda url, *_a, **_k: baixados.append(url))
@@ -223,8 +200,6 @@ def test_o_download_da_subida_automatica_so_leva_o_que_passou_a_quarentena(
 
 
 def test_o_recuo_do_pip_leva_o_corte_da_quarentena(monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-A-VERSAO-DE-FORA-ESPERA-TRES-DIAS: o conjunto que não monta cai para uma roda por
-    vez, e cada pip que vai ao índice (as rodas, o build isolado e a volta) leva o corte."""
     chamados: list[list[str]] = []
     monkeypatch.setattr(pa, "_saida", lambda _argv: json.dumps(
         [{"name": "evdev", "version": "1.9.3", "latest_version": "2.0.0"},

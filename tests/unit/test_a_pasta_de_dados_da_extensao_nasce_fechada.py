@@ -1,13 +1,3 @@
-"""OS-DADOS-DO-PAREADO-NASCEM-FECHADOS-01 (D-2911-OS-DADOS-DA-EXTENSAO-NASCEM-FECHADOS).
-
-O supervisor cria a pasta de dados de toda extensão em 0700, mesmo com umask 002, e acerta a que
-já existe 0775. O filho é de verdade (o supervisor abre o processo), num lar de mentira.
-
-MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
-
-- o ``mkdir`` sem modo e sem o ``chmod`` (o supervisor de antes) reprova os testes de abertura;
-- o ``chmod`` tirado reprova ``test_a_pasta_que_ja_existia_aberta_sai_fechada_na_subida``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -24,7 +14,7 @@ import pytest
 
 from hefesto_dualsense4unix.mods import supervisor as sup
 from hefesto_dualsense4unix.mods.instalador import Lugares, instalar
-from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
+from tests.unit import apoio_as_modificacoes_rodam_fora_do_daemon as _base
 
 curto, lar = _base.curto, _base.lar
 _ate, _supervisor, _ligar_vendo = _base._ate, _base._supervisor, _base._ligar_vendo
@@ -73,7 +63,6 @@ def _subir_e_ver(lar: Lugares) -> int:
 
 
 def test_a_pasta_nasce_fechada_com_umask_002(curto: Path, lar: Lugares, umask_002: None) -> None:
-    """D-2911-OS-DADOS-DA-EXTENSAO-NASCEM-FECHADOS."""
     _instalar(curto, lar)
     shutil.rmtree(lar.dados / "exemplo", ignore_errors=True)
     assert not (lar.dados / "exemplo").exists()

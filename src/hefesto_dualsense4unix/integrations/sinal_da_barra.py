@@ -1,111 +1,3 @@
-"""BARRA-MUDA-01: o sinal honesto de que a barra vai obedecer — e o que ele NÃO é.
-
-O QUE ESTE MÓDULO NÃO FAZ, e é a primeira linha de propósito: **ele não lê a
-lâmpada.** Não existe leitura da lâmpada. Isso está medido três vezes nesta casa
-e nenhuma foi derrubada:
-
-1. ``multi_intensity`` é a memória da última escrita que passou pela classe LED,
-   nunca o aparelho — leu ``[0 255 0]`` com a barra APAGADA e ``[0 255 0]`` com
-   a barra VERDE (ensaio ``lightbar-sysfs-nao-sabe``, 16/08/2026);
-2. o report de ENTRADA do DualSense não carrega estado de LED em campo nenhum —
-   provado no fonte C, ``dualsense_parse_report`` toca sticks, botões, mudo do
-   mic, jack, IMU, touchpad e bateria, e nada mais
-   (``docs/protocol/driver-hid-playstation.md``);
-3. dos dezessete feature reports lidos em 14-15/08/2026, **nenhum** devolve
-   estado de LED (``core/escritor_cru.py``, seção "POR QUE O CONTADOR É O fd").
-
-E a bateria não salva: o ``ps-controller-battery`` do ``hid-playstation``
-registra ``capacity``, ``present``, ``scope`` e ``status``, e **mais nada** —
-não há ``current_now`` nem ``voltage_now`` para inferir consumo de barra acesa
-(MEDIDO 22/08/2026 nos quatro nós). Quem for tentar "medir a
-corrente" está tentando ler um arquivo que o driver não cria.
-
-O QUE ESTE MÓDULO FAZ ENTÃO
-===========================
-Ele responde a pergunta que TEM resposta, e que prevê a lâmpada:
-
-    **esta instância de conexão nasceu com outro processo segurando o hidraw
-    da instância?**
-
-MEDIDO EM 22/08/2026, no ensaio, seis instâncias contra o olho de quem confere, e a
-concordância foi 6/6:
-
-===========================  ===================  ==================
-instância (nasceu)           escritor cru ao      barra, pelo olho
-                             nascer
-===========================  ===================  ==================
-.0028 / .0029 / .002A /      **SIM** (a Steam,    **APAGADA**, e não
-.002B  (18:05-18:06)         pid morto desde)     obedece a escrita
-.0033 / .0034 (19:51)        não                  **ACENDE**, e obedeceu
-                                                  ciano e a volta à cor
-===========================  ===================  ==================
-
-As duas reconectadas (PS depois de um ``Disconnect`` pelo D-Bus) voltaram
-como instâncias NOVAS, nascidas com a mesa limpa, e acenderam. As duas que
-ficaram continuam com o nascimento sujo de 18:06 — e continuam travadas AGORA,
-com a Steam morta e o daemon parado. **O defeito mora na instância, não no
-processo que o causou:** matar a Steam não cura, porque o que a Steam fez foi feito
-no nascimento e persiste até a reconexão (ou o power-off físico).
-
-POR QUE ISSO EXPLICA O "FALSO POSITIVO RECORRENTE" DO USUÁRIO
-=======================================================
-O alerta de 12/08/2026 (``docs/data/mapa-controles.csv``,
-``luz.lightbar.cor@dualsense``, ``radio_ressalva``):
-
-    *"não é só instância de conexão, se escavar o projeto vai ver que isso é um
-    falso positivo recorrente"*
-
-O alerta está certo, e agora dá para dizer POR QUÊ "reconectar cura" já foi concluído
-antes e caiu depois: **reconectar só cura se a mesa estiver limpa na hora.** Com
-a Steam aberta, a instância NOVA nasce suja igual à velha, e a cura parece ter
-parado de funcionar. É a mesma cura e é a mesma doença — o que muda é uma
-condição que ninguém estava medindo.
-
-Daí as duas perguntas serem SEPARADAS neste arquivo, e nunca respondidas pela
-mesma função:
-
-- :func:`veredito_do_nascimento` — *"esta instância que já existe nasceu limpa?"*. É
-  DIAGNÓSTICO, e só a responde para instâncias cujo nascimento o udev sabe dizer
-  e o diário do daemon ainda guarda. Sem um dos dois, ``CONFIANCA_NAO_SEI`` — jamais
-  ``limpa``.
-
-  **A função se chamava ``ler_a_mesa`` até 25/08/2026, e o nome saiu porque custou.**
-  ``integrations/mesa_de_radio`` tem uma ``ler_a_mesa`` também, e aquela LÊ a
-  mesa de verdade (ocupação de adaptador, para a seção "A mesa"); esta lê o
-  NASCIMENTO e dá um veredito. A homonímia fez a primeira varredura da
-  ``SINAL-NO-NASCIMENTO-01`` parecer dizer que o veredito já estava ligado no
-  produto — um ``grep`` achava a função errada. Não há alias de compatibilidade
-  de propósito: um manteria a colisão viva, que é o defeito que o nome novo
-  existe para matar;
-- :func:`limpo_para_conectar` — *"se um controle conectar AGORA, vai nascer
-  limpo?"*. É PROGNÓSTICO, e é a que tem de guardar o botão de reconectar. Um
-  produto que oferece a cura sem consultar esta função entrega à pessoa o gesto
-  do botão PS em troca de nada.
-
-E uma terceira peça, que é MEMÓRIA e não pergunta:
-
-- :class:`CartorioDoNascimento` — onde o veredito do diagnóstico fica guardado,
-  POR INSTÂNCIA, carimbado no tique de hotplug em que a conexão nasce
-  (``daemon/connection.py::carimbar_o_nascimento``). Sem ele o veredito só
-  existe enquanto o diário ainda tem a linha, e o diário rotaciona.
-
-A DISCIPLINA, herdada de ``integrations/exame_da_mesa.py`` e de
-``core/escritor_cru.py``, linha a linha:
-
-- **Somente leitura.** Nenhuma função deste arquivo escreve em lugar nenhum, e
-  em particular **nada aqui toca o aparelho** — nem sysfs, nem hidraw, nem
-  feature report. Sondar o aparelho para saber se ele está travado é o caminho
-  que a ``LIGHTBAR-BT-RESET-01`` acusa de CAUSAR o travamento, e ele não foi
-  eliminado por medição nenhuma;
-- **Sem root, nunca.** O que exigiria ``sudo`` devolve ``CONFIANCA_NAO_SEI``;
-- **"não sondado" nunca é "limpo"** — o terceiro estado é obrigatório;
-- **Cada caminho entra por argumento**, com default igual ao sistema real;
-- **100% stdlib**, para o doctor poder chamar pelo ``python3`` do sistema;
-- **Nenhum endereço de rádio inteiro sai no relatório** — :func:`mascarar` zera
-  os octetos 4 e 5, porque o retrato das abas versiona PNG do que aparece na
-  tela e há portão que reprova MAC real em arquivo do repositório.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -146,38 +38,15 @@ _RE_ESCRITOR = re.compile(r"escritor_cru_detectado.*?nos=\[(?P<nos>[^\]]*)\]")
 
 
 def mascarar(mac: str) -> str:
-    """Zera os octetos 4 e 5 — a máscara desta casa, e há portão que a cobra."""
     return _formas.mascarar(mac)
 
 
 def endereco_normalizado(valor: object) -> str:
-    """O endereço numa grafia SÓ — os hexa, minúsculos. ``""`` quando não há.
-
-    As duas metades desta casa escrevem o mesmo MAC de jeitos diferentes, e a
-    diferença está MEDIDA no ensaio em 25/08/2026:
-
-    * o sysfs devolve ``HID_UNIQ=a0:fa:9c:…`` — COM os dois-pontos (lido no
-      ``uevent`` do DualSense que está no cabo desta máquina), e é daí que sai
-      o ``Instancia.uniq`` deste módulo;
-    * o backend chaveia por ``core/sysfs_leds.norm_mac``, que os TIRA:
-      ``nos_hidraw_por_uniq`` → ``_key_to_uniq`` → ``a0fa9c…``. É essa grafia
-      que chega ao payload de IPC e, por ele, à tela.
-
-    Comparar as duas sem normalizar não casa NUNCA — e foi assim que o carimbo
-    do nascimento ficou de 22/08 a 25/08 declarado "entregue" e sem carimbar
-    nada em produção: o filtro de "só os controles NOSSOS" descartava as seis
-    instâncias, e o tique saía com zero.
-
-    A regra é a mesma do ``norm_mac``, escrita aqui porque este módulo roda
-    como CLI solta (``python -m …sinal_da_barra``) e não importa ``core/``.
-    """
     return "".join(ch for ch in str(valor or "").lower() if ch in "0123456789abcdef")
 
 
 @dataclass(frozen=True)
 class Instancia:
-    """Uma conexão viva, como o sysfs a descreve — sem tocar o aparelho."""
-
     instancia: str
     uniq: str
     adaptador: str
@@ -192,14 +61,11 @@ class Instancia:
 
     @property
     def apelido(self) -> str:
-        """Como a linha do relatório chama este controle, já mascarado."""
         return f"{mascarar(self.uniq)} (.{self.instancia})" if self.uniq else f".{self.instancia}"
 
 
 @dataclass(frozen=True)
 class Leitura:
-    """O veredito de UMA instância. Imutável: é uma foto, não estado."""
-
     alvo: Instancia
     confianca: str
     porque: str
@@ -208,14 +74,11 @@ class Leitura:
 
     @property
     def pede_reconexao(self) -> bool:
-        """True quando a cura conhecida (Disconnect + botão PS) se aplica."""
         return self.confianca == CONFIANCA_SUSPEITA
 
 
 @dataclass(frozen=True)
 class Nascimento:
-    """O que o diário sabe sobre o nascimento de uma instância."""
-
     instancia: str
     quando: float
     no: str
@@ -227,8 +90,6 @@ class Nascimento:
 
 @dataclass(frozen=True)
 class Carimbo:
-    """O veredito de nascimento de UMA instância, guardado na hora em que nasceu."""
-
     leitura: Leitura
     visto_em: float
     carimbado_em: float
@@ -241,12 +102,10 @@ class Carimbo:
 
     @property
     def uniq(self) -> str:
-        """O endereço do CONTROLE — a chave por que o resto do produto o chama."""
         return self.leitura.alvo.uniq
 
     @property
     def hw_version(self) -> str:
-        """A revisão de placa. Chave de DIAGNÓSTICO, nunca de identidade."""
         return self.leitura.alvo.hw_version
 
     @property
@@ -268,11 +127,6 @@ LeitorDeNascimentos = Callable[[], Mapping[str, Nascimento] | None]
 
 
 def instancias_dualsense(raiz_uhid: str = RAIZ_UHID) -> list[Instancia]:
-    """Enumera as conexões DualSense vivas. Só leitura de sysfs, sem root.
-
-    Nada aqui abre ``/dev/hidraw`` — a enumeração inteira sai de ``uevent``,
-    ``hardware_version`` e dos nomes dos diretórios.
-    """
     achadas: list[Instancia] = []
     try:
         nomes = sorted(os.listdir(raiz_uhid))
@@ -354,15 +208,6 @@ def nascimentos_do_udev(
     perguntar: Callable[[str, str], str | None] | None = None,
     relogio: Callable[[], float] = time.monotonic,
 ) -> dict[str, Nascimento] | None:
-    """Reconstrói quem segurava o nó quando cada instância viva nasceu.
-
-    O NASCIMENTO vem do udev, e não de uma frase do kernel: o ``USEC_INITIALIZED``
-    do ``hidraw`` da instância é o instante (``CLOCK_MONOTONIC``, microssegundos
-    desde o boot) em que o udev o recebeu — a mesma régua dos ``__MONOTONIC_TIMESTAMP``
-    do diário, e por isso a conta não depende do relógio de parede, que o suspender
-    desloca. Quem SEGURAVA o nó segue sendo o log do daemon (``escritor_cru_detectado``),
-    que é nosso. ``None`` = o udev não respondeu por nenhuma instância (não sei).
-    """
     vivas = list(instancias) if instancias is not None else instancias_dualsense(raiz_uhid)
     pergunta = perguntar or banco_do_udev.propriedade_do_syspath
     agora = relogio()
@@ -404,7 +249,6 @@ def nascimentos_do_udev(
 def deteccoes_de_escritor(
     linhas: Iterable[tuple[float, str]],
 ) -> list[tuple[float, frozenset[str], tuple[int, ...]]]:
-    """Extrai ``(quando, nós, pids)`` das linhas ``escritor_cru_detectado``."""
     achadas: list[tuple[float, frozenset[str], tuple[int, ...]]] = []
     for quando, texto in linhas:
         achou = _RE_ESCRITOR.search(texto)
@@ -425,7 +269,6 @@ def casar_escritores(
     deteccoes: Iterable[tuple[float, frozenset[str], tuple[int, ...]]],
     janela_s: float = JANELA_DE_NASCIMENTO_S,
 ) -> dict[str, Nascimento]:
-    """Casa cada detecção de escritor com o nascimento a que pertence."""
     casados = dict(nascimentos)
     for quando, nos, pids in deteccoes:
         for chave, nasc in list(casados.items()):
@@ -442,7 +285,6 @@ def casar_escritores(
 
 
 def _recorte_do_diario(desde_s: float) -> list[str]:
-    """O ``-S @<epoch>`` que corta o passado. Lista vazia = lê tudo."""
     if desde_s <= 0:
         return []
     return ["-S", f"@{int(time.time() - float(desde_s))}"]
@@ -451,11 +293,6 @@ def _recorte_do_diario(desde_s: float) -> list[str]:
 def _linhas_do_diario(
     argv: Sequence[str], orcamento_s: float
 ) -> list[tuple[float, str]] | None:
-    """``journalctl -o json`` -> [(segundos desde o boot, mensagem)]. ``None`` = não deu para ler.
-
-    O instante é o ``__MONOTONIC_TIMESTAMP``, a mesma régua do ``USEC_INITIALIZED``
-    do udev. Quem chama passa ``-b``: o monotônico só vale dentro de um boot.
-    """
     try:
         proc = subprocess.run(
             list(argv),
@@ -489,7 +326,6 @@ def veredito_do_nascimento(
     raiz_uhid: str = RAIZ_UHID,
     leitor: LeitorDeNascimentos | None = None,
 ) -> list[Leitura]:
-    """DIAGNÓSTICO: cada instância viva nasceu limpa?"""
     alvos = list(instancias) if instancias is not None else instancias_dualsense(raiz_uhid)
     if nascimentos is None:
         nascimentos = (leitor or (lambda: nascimentos_do_udev(alvos)))()
@@ -557,8 +393,6 @@ def _veredito(
 
 
 class CartorioDoNascimento:
-    """Guarda, POR INSTÂNCIA, o veredito de como cada conexão nasceu."""
-
     def __init__(self, *, janela_s: float = JANELA_DE_NASCIMENTO_S) -> None:
         self._janela_s = float(janela_s)
         self._carimbos: dict[str, Carimbo] = {}
@@ -568,7 +402,6 @@ class CartorioDoNascimento:
     def observar(
         self, instancias: Iterable[Instancia], agora: float
     ) -> list[Instancia]:
-        """Anota quem está na mesa e devolve **quem ainda falta carimbar firme**."""
         vivas: dict[str, Instancia] = {}
         for alvo in instancias:
             vivas[alvo.instancia.lower()] = alvo
@@ -593,7 +426,6 @@ class CartorioDoNascimento:
         *,
         nos_segurados: Collection[str] = (),
     ) -> list[Carimbo]:
-        """Grava o veredito de cada leitura e devolve os carimbos gravados."""
         gravados: list[Carimbo] = []
         for leitura in leituras:
             chave = leitura.alvo.instancia.lower()
@@ -635,11 +467,9 @@ class CartorioDoNascimento:
         return gravados
 
     def da_instancia(self, instancia: str) -> Carimbo | None:
-        """O carimbo desta conexão, ou ``None`` — que quer dizer "não carimbei"."""
         return self._carimbos.get(str(instancia).lower())
 
     def do_uniq(self, uniq: str) -> Carimbo | None:
-        """O carimbo do controle com este endereço. É por aqui que a tela pergunta."""
         alvo = endereco_normalizado(uniq)
         if not alvo:
             return None
@@ -649,33 +479,19 @@ class CartorioDoNascimento:
         return None
 
     def do_hw_version(self, hw_version: str) -> list[Carimbo]:
-        """Os carimbos das conexões cuja placa tem esta revisão. **Lista**, e de propósito."""
         alvo = str(hw_version).lower()
         return [c for c in self._carimbos.values() if c.hw_version.lower() == alvo]
 
     def todos(self) -> list[Carimbo]:
-        """Todos os carimbos vivos, na ordem das instâncias."""
         return [self._carimbos[c] for c in sorted(self._carimbos)]
 
     def condenados(self) -> list[Carimbo]:
-        """Só as conexões que nasceram condenadas — as que a cura alcança."""
         return [c for c in self.todos() if c.pede_reconexao]
 
 
 def limpo_para_conectar(
     *, sonda: Sonda | None = None
 ) -> tuple[str, str, tuple[int, ...]]:
-    """PROGNÓSTICO: se um controle conectar AGORA, ele nasce limpo?
-
-    É esta — e não :func:`veredito_do_nascimento` — que tem de guardar o botão de
-    reconectar. Oferecer a cura com a mesa suja gasta o gesto do botão PS do usuário
-    para produzir outra instância travada, que é a forma exata do "falso
-    positivo recorrente" que o usuário nomeou em 12/08/2026.
-
-    Devolve ``(confianca, porque, pids)``. ``CONFIANCA_NAO_SEI`` quando a sonda
-    não pôde rodar — e aí o produto pode até oferecer a cura, mas tem de dizer
-    que não conferiu.
-    """
     if sonda is None:
         try:
             from hefesto_dualsense4unix.core.escritor_cru import holders_de_hidraw
@@ -706,7 +522,6 @@ def limpo_para_conectar(
 
 
 def relatorio(leituras: Sequence[Leitura]) -> str:
-    """O relatório de terminal. Sem endereço inteiro, por causa do retrato."""
     if not leituras:
         return "Nenhum DualSense conectado."
     marca = {
@@ -731,7 +546,6 @@ def relatorio(leituras: Sequence[Leitura]) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """CLI do sinal da barra — a mesma leitura que a aba mostraria."""
     analisador = argparse.ArgumentParser(
         prog="sinal-da-barra",
         description=(

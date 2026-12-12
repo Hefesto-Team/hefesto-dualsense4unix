@@ -1,11 +1,3 @@
-"""O monitor do receptor 2.4G só lê com alguém olhando (fundo-06 da leva de otimização).
-
-Medido em 06/12/2026, antes da cura: o fio `receptores-2-4g` nascia na primeira pergunta da janela
-e nada o parava; esperava os nós com prazo de 0,25 s (50 trocas/s com o mouse quase parado)
-e refazia o censo do barramento a cada 10 s. A cura: cada pergunta renova um prazo de 60 s e o prazo
-vencido para o fio; o censo se refaz só quando o dono do evento diz que `/dev/input` mudou; a espera
-não tem prazo, e o `parar` acorda o fio por um despertador.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -29,8 +21,6 @@ NOVO = "/dev/input/event12"
 
 
 class _Pipes:
-    """Um pipe por caminho: o evdev de mentira, e quem fechou o quê."""
-
     def __init__(self) -> None:
         self.por_caminho: dict[str, tuple[int, int]] = {}
         self.fechados: list[int] = []
@@ -61,8 +51,6 @@ class _Pipes:
 
 
 class _Dono:
-    """O dono do evento de mentira: a geração dos nomes de `/dev/input` e quem a ouve."""
-
     def __init__(self) -> None:
         self.geracao = 0
         self.ouvintes: list[Any] = []
@@ -161,7 +149,7 @@ async def test_o_prazo_e_um_disparo_do_laco() -> None:
 
 @pytest.mark.asyncio
 async def test_sem_saude_o_state_full_nao_liga_nem_renova() -> None:
-    from tests.unit.test_o_estado_que_a_aba_pede import _handlers
+    from tests.unit.apoio_o_estado_que_a_aba_pede import _handlers
 
     h = _handlers()[0]
     agora = [10.0]
@@ -246,7 +234,6 @@ def test_a_espera_nao_tem_prazo_e_o_parar_acorda_o_fio(
 
 
 def test_sem_dono_o_censo_segue_o_relogio(pipes: _Pipes) -> None:
-    """Sem `inotify` (o dono desarmado), o censo volta ao relógio de `varredura_s`."""
     censos: list[int] = []
     m = rx.MonitorDosReceptores(lambda: censos.append(1) or {}, abrir=pipes.abrir,
                                 fechar=pipes.fechar, varredura_s=0.0)

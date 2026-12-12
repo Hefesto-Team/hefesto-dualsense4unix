@@ -1,13 +1,3 @@
-"""O separador da caixa: o alto-falante do controle toca só o efeito do jogo, nunca a música.
-
-A-CAIXA-DO-CONTROLE-TOCA-SO-O-SFX-01, método (3) da medida de 14/11/2026: STFT causal
-(janela de 720, salto de 240: 10 ms a 48 kHz, 10,7 ms a 45 kHz) e a máscara do HPSS rápido
-vezes a da porta de transiente. Fica entre o nó de som e a caixa, no cabo e no rádio; o corpo
-não passa por aqui. Abaixo de 250 Hz a caixa cala; amostra de até 1 LSB sai zero, porque o
-rádio só cala com bytes zero. Limite medido: com batida forte a caixa só abaixa, e a voz e o
-efeito tonal perdem de 12 a 20 dB.
-"""
-
 from __future__ import annotations
 
 import importlib.util
@@ -40,7 +30,6 @@ HORIZONTE_DO_SILENCIO_S = max(JANELA_DOS_PICOS_S, PORTA_ABERTA_NO_MAXIMO_S) + 0.
 
 
 def o_separador_cabe_aqui() -> bool:
-    """Esta máquina tem o numpy de que o separador precisa? Nunca levanta."""
     if "numpy" in sys.modules:
         return True
     try:
@@ -56,8 +45,6 @@ def _np() -> Any:
 
 
 class _Harmonico:
-    """O HPSS rápido: a máscara do que é ataque contra o que sustenta tom."""
-
     def __init__(self, taxa_hz: int, janela: int, salto: int) -> None:
         np = _np()
         quadros_por_s = taxa_hz / salto
@@ -89,13 +76,6 @@ class _Harmonico:
 
 
 class _Porta:
-    """A porta de transiente: abre no golpe, guarda o fundo de antes, solta devagar.
-
-    O limiar segue os picos da MÚSICA: o pico que nasce do silêncio (abaixo de -60 dBFS
-    nos 50 ms de antes) não entra na conta. Sem isso, o efeito depois do silêncio (o jogo
-    sem trilha, o menu) virava a régua de si mesmo, e de três golpes iguais só um passava.
-    """
-
     _PICOS = 64
 
     def __init__(self, taxa_hz: int, janela: int, salto: int, soma_da_janela: float) -> None:
@@ -185,15 +165,6 @@ class _Porta:
 
 
 class SeparadorDoSom:
-    """Do PCM do nó de som ao PCM da caixa: só o efeito, atrasado 480 amostras.
-
-    Um por caminho (uma ponte do rádio, uma caixa do cabo), com estado entre as
-    chamadas. ``so_efeitos`` é a chave «Só efeitos» daquele controle (um booleano ou
-    quem o diz, lido a cada salto); desligada, a máscara vai a 1 em 20 ms, sem estalo.
-    A máscara sai da potência média dos canais e vale igual em cada um: o estéreo fica
-    estéreo, e o som em oposição de fase não se cancela.
-    """
-
     atalho_do_silencio = True
 
     def __init__(
@@ -233,10 +204,6 @@ class SeparadorDoSom:
         self._silencio_n = 0
         self._horizonte_n = int(HORIZONTE_DO_SILENCIO_S * self.taxa_hz)
 
-    @property
-    def latencia_amostras(self) -> int:
-        """O atraso da caixa, em amostras por canal (o salto inteiro, sem sobra)."""
-        return self._janela_n - self._salto
 
     def _a_chave(self) -> bool:
         chave = self.so_efeitos
@@ -256,7 +223,6 @@ class SeparadorDoSom:
         self._saida = np.zeros((quantos, 0))
 
     def _passar_o_silencio(self, quantas: int) -> None:
-        """A conta de :meth:`separar` sem a FFT: o passo dos saltos e a chave andam como lá."""
         np = _np()
         if self._sinais != self.canais:
             self._preparar(self.canais)
@@ -301,12 +267,6 @@ class SeparadorDoSom:
         return somas[:, :salto].copy()
 
     def separar(self, *sinais: Any, canais_da_mascara: int = 1) -> list[Any]:
-        """A máscara dos primeiros sinais aplicada a todos, em ``float`` do mesmo tamanho.
-
-        Os sinais além de ``canais_da_mascara`` são testemunhas: como a máscara é linear,
-        passar a música e o efeito separados pela máscara da mistura mostra o que sai de
-        cada um.
-        """
         np = _np()
         if not sinais:
             return []
@@ -329,7 +289,6 @@ class SeparadorDoSom:
         return list(pronto[:, :tamanho])
 
     def processar(self, pcm: bytes) -> bytes:
-        """PCM s16 LE intercalado → o mesmo tamanho, só o efeito; o silêncio longo pula a FFT."""
         np = _np()
         quadro = 2 * self.canais
         util = len(pcm) - len(pcm) % quadro

@@ -1,14 +1,3 @@
-"""A-VARREDURA-DE-ORFAOS-NAO-RODA-NO-IMPORT-01: importar um módulo de som não varre processo.
-
-Os módulos do retorno do microfone, do som do controle na TV e da háptica do cabo criam a
-família de laços no nível do módulo. A varredura de órfãos corria no ``Lacos.__init__``: importar
-qualquer um deles lia o ``/proc`` e mandava SIGTERM com o ``os.kill`` real. Agora a família guarda
-a raiz e o ``matar`` de quem a cria e varre uma vez, no primeiro uso da família pelo processo.
-
-Tudo aqui corre num ``/proc`` de mentira e com um ``matar`` que só anota: nunca contra a máquina.
-O subprocesso troca o ``os.kill`` e a raiz antes de importar o que quer que seja do produto.
-"""
-
 from __future__ import annotations
 
 import json
@@ -82,7 +71,6 @@ def _sem_maquina(tmp_path: Path) -> tuple[Path, list[tuple[int, int]], Any]:
 
 
 def test_importar_os_tres_modulos_de_som_nao_varre_nem_manda_sinal(tmp_path: Path) -> None:
-    """MORDIDA: a varredura devolvida ao ``Lacos.__init__`` corre no import dos três módulos."""
     proc_vazio = tmp_path / "proc-vazio"
     proc_vazio.mkdir()
     casa = tmp_path / "casa"
@@ -107,7 +95,6 @@ def test_importar_os_tres_modulos_de_som_nao_varre_nem_manda_sinal(tmp_path: Pat
 
 
 def test_criar_a_familia_nao_varre_e_o_primeiro_contato_varre_uma_vez(tmp_path: Path) -> None:
-    """MORDIDA: a varredura no ``__init__`` varre ao criar; sem a marca, varreria a cada contato."""
     raiz, sinais, matar = _sem_maquina(tmp_path)
     _fingir_processo(raiz, P + 1, _laco(FAMILIA), 1)
 
@@ -123,7 +110,6 @@ def test_criar_a_familia_nao_varre_e_o_primeiro_contato_varre_uma_vez(tmp_path: 
 def test_o_laco_so_nasce_depois_da_varredura(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """MORDIDA: lançar antes de varrer deixaria o órfão e o laço novo soando juntos."""
     raiz, _sinais, _ = _sem_maquina(tmp_path)
     _fingir_processo(raiz, P + 2, _laco(FAMILIA), 1)
     eventos: list[str] = []
@@ -145,7 +131,6 @@ def test_o_laco_so_nasce_depois_da_varredura(
 def test_o_fio_que_chega_durante_a_varredura_aguarda_o_fim_para_lancar(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """MORDIDA: a marca posta antes de varrer deixa o segundo fio lançar com o órfão de pé."""
     raiz, _sinais, _ = _sem_maquina(tmp_path)
     _fingir_processo(raiz, P + 5, _laco(FAMILIA, "p1"), 1)
     eventos: list[str] = []
@@ -189,7 +174,6 @@ def test_recolher_orfaos_e_a_entrada_explicita(tmp_path: Path) -> None:
 
 
 def test_a_suite_roda_a_varredura_de_producao_numa_raiz_vazia_e_sem_matar() -> None:
-    """MORDIDA: sem a guarda do conftest, ``Lacos(familia)`` cru varre o ``/proc`` real."""
     assert Path("/proc") != laco_de_audio._PROC
     assert list(laco_de_audio._PROC.iterdir()) == []
     assert laco_de_audio._MATAR is not os.kill
@@ -214,12 +198,6 @@ class _Processo:
 def test_quatro_controles_o_cabo_no_meio_nao_varre_de_novo_nem_derruba_o_alheio(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Quatro controles no rádio (dois no mesmo adaptador); um vai ao cabo e volta ao rádio.
-
-    O laço guarda o estado pela chave do controle, não pelo adaptador nem pelo transporte. A troca
-    de transporte religa só o laço daquele controle; os outros três seguem com o mesmo processo e a
-    varredura de órfãos não corre de novo.
-    """
     raiz, sinais, matar = _sem_maquina(tmp_path)
     _fingir_processo(raiz, P + 4, _laco(FAMILIA, "velho"), 1)
     nascidos: dict[str, list[_Processo]] = {}

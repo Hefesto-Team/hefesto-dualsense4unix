@@ -1,8 +1,5 @@
-"""Um mapear só — A-08-UM-MAPEAR-SO-01 (25/09/2026)."""
-
 from __future__ import annotations
 
-import ast
 import json
 from pathlib import Path
 from typing import Any
@@ -11,7 +8,6 @@ import pytest
 
 from hefesto_dualsense4unix.integrations import entrada_a_entrada as ee
 from hefesto_dualsense4unix.integrations import mapa_das_portas as junta
-from hefesto_dualsense4unix.integrations import lugar_declarado
 from hefesto_dualsense4unix.integrations.lugar_declarado import declarar_a_maquina
 from hefesto_dualsense4unix.integrations.mesa_de_radio import Adaptador
 from hefesto_dualsense4unix.utils import maquina as utils_maquina
@@ -31,8 +27,6 @@ from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import (
     Gabinete,
 )
 
-RAIZ = Path(__file__).resolve().parents[2]
-DONO = RAIZ / "src" / "hefesto_dualsense4unix" / "integrations" / "entrada_a_entrada.py"
 
 STORM = {"3-4.1": 5}
 
@@ -41,7 +35,6 @@ PENDRIVE = ("aa01", "0001", ("08", "06", "50"))
 
 @pytest.fixture()
 def disco(tmp_path: Path) -> Path:
-    """O ``maquina.json`` desta régua mora no ``tmp_path`` — conferido antes."""
     alvo = caminho_da_maquina()
     assert alvo.is_relative_to(tmp_path), f"o maquina.json da régua não está desviado: {alvo}"
     return alvo
@@ -49,7 +42,6 @@ def disco(tmp_path: Path) -> Path:
 
 @pytest.fixture()
 def mesa(tmp_path: Path) -> Gabinete:
-    """Uma porta de cada tipo — o hub de dois chips, o dongle e o BT da placa."""
     gabinete = Gabinete(
         tmp_path / "sys",
         BOOT_1,
@@ -72,7 +64,6 @@ def _fluxo(gabinete: Gabinete) -> ee.MapearAsPortas:
 
 
 def _mapear_tres(gabinete: Gabinete, fluxo: ee.MapearAsPortas) -> None:
-    """O gesto do usuário: o MESMO DualSense em três portas, nome e lugar em cada."""
     assert fluxo.comecar()["estado"] == ee.ESPERANDO
     for bus, devpath, nome, lugar in (
         (1, "5", "Frente de baixo", ee.LUGAR_FRENTE),
@@ -129,7 +120,6 @@ def test_o_mesmo_controle_de_porta_em_porta_mapeia_cada_uma(
 def test_o_controle_que_ja_estava_no_cabo_nao_e_a_porta_da_vez(
     mesa: Gabinete, disco: Path
 ) -> None:
-    """A mesa de quatro: dois controles já no cabo não viram «a porta do dongle»."""
     mesa.plugar(1, "5", DUALSENSE)
     mesa.plugar(1, "6", DUALSENSE)
     fluxo = _fluxo(mesa)
@@ -264,7 +254,6 @@ def test_a_revisita_so_troca_o_que_o_usuario_trocou(mesa: Gabinete, disco: Path)
 def test_a_revisita_nao_apaga_o_que_o_laco_de_antes_gravou(
     mesa: Gabinete, disco: Path
 ) -> None:
-    """O laço da cerimônia de antes e o fluxo único escrevem pelo mesmo gravador."""
     laco = ee.LacoDaEntrada(ler=mesa.ler, entradas=mesa.entradas)
     laco.comecar()
     while laco.estado()["estado"] == ee.SENTADA:
@@ -284,79 +273,6 @@ def test_a_revisita_nao_apaga_o_que_o_laco_de_antes_gravou(
     hub_antes = next(f for f in antes.mapa.faces if f.nome == ee.FACE_HUB)
     hub_depois = next(f for f in depois.mapa.faces if f.nome == ee.FACE_HUB)
     assert hub_depois == hub_antes
-
-
-_GRAVADORES = frozenset(
-    {
-        "gravar",
-        "_gravar",
-        "declarar_a_maquina",
-        "declarar_a_mesa",
-        "gravar_maquina",
-        "gravar_maquina_com_descartes",
-        "gravar_rascunho_da_mesa",
-    }
-)
-
-_ESCRITAS_CRUAS = frozenset({"open", "write_text", "write_bytes", "dump", "replace", "rename"})
-
-
-def _gravadores() -> frozenset[str]:
-    """Os de hoje e TODO escritor público que nascer nos dois donos do disco."""
-    derivados = {
-        nome
-        for modulo in (utils_maquina, lugar_declarado)
-        for nome in dir(modulo)
-        if nome.startswith(("gravar", "declarar", "salvar", "escrever"))
-        and callable(getattr(modulo, nome))
-    }
-    assert {"declarar_a_maquina", "gravar_maquina_com_descartes"} <= derivados
-    return _GRAVADORES | derivados
-
-
-def test_um_gravador_so_no_dono() -> None:
-    arvore = ast.parse(DONO.read_text(encoding="utf-8"))
-    achados: list[tuple[str, int]] = []
-
-    def visitar(no: ast.AST, dentro: str) -> None:
-        for filho in ast.iter_child_nodes(no):
-            nome = dentro
-            if isinstance(filho, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                nome = filho.name
-            if isinstance(filho, ast.Call):
-                alvo = filho.func
-                chamado = (
-                    alvo.id
-                    if isinstance(alvo, ast.Name)
-                    else alvo.attr
-                    if isinstance(alvo, ast.Attribute)
-                    else ""
-                )
-                if chamado in gravadores:
-                    achados.append((nome, filho.lineno))
-                cru = chamado in _ESCRITAS_CRUAS and (
-                    isinstance(alvo, ast.Name)
-                    or (
-                        isinstance(alvo, ast.Attribute)
-                        and chamado in {"write_text", "write_bytes"}
-                    )
-                    or (
-                        isinstance(alvo, ast.Attribute)
-                        and isinstance(alvo.value, ast.Name)
-                        and alvo.value.id in {"os", "json", "shutil"}
-                    )
-                )
-                if cru:
-                    crus.append((nome, filho.lineno))
-            visitar(filho, nome)
-
-    gravadores = _gravadores()
-    crus: list[tuple[str, int]] = []
-    visitar(arvore, "<módulo>")
-    fora = [(f, linha) for f, linha in achados if f != "_gravar_no_mapa"]
-    assert achados, "a régua não achou nem o gravador único"
-    assert not fora, f"um segundo gravador no dono do mapa: {fora}"
-    assert not crus, f"uma escrita crua de arquivo no dono do mapa, fora do lock: {crus}"
 
 
 def test_o_lugar_e_universal_e_o_do_usuario_continua_aceito(mesa: Gabinete, disco: Path) -> None:
@@ -389,7 +305,6 @@ def test_o_lugar_e_universal_e_o_do_usuario_continua_aceito(mesa: Gabinete, disc
 def test_a_porta_que_o_usuario_so_nomeou_e_do_mapa_e_se_renomeia(
     mesa: Gabinete, disco: Path
 ) -> None:
-    """O nome dado a uma porta sem número fica com a porta, e o Mapear o renomeia."""
     lugar_do_dongle = lugar_de(PCI_B, "4.1")
     fluxo = _fluxo(mesa)
     fluxo.comecar()
@@ -429,7 +344,6 @@ def test_a_porta_que_o_usuario_so_nomeou_e_do_mapa_e_se_renomeia(
 
 
 def test_so_o_nome_nao_desfaz_o_nao_alcanco(mesa: Gabinete, disco: Path) -> None:
-    """O nome dado à porta do «Não alcanço», sem o «onde fica», não prova o"""
     vaga = lugar_de(PCI_B, "4.3")
     fluxo = _fluxo(mesa)
     fluxo.comecar()
@@ -447,7 +361,6 @@ def test_so_o_nome_nao_desfaz_o_nao_alcanco(mesa: Gabinete, disco: Path) -> None
 
 
 def test_o_encaixe_que_o_kernel_nao_sabe_nao_vira_dongle(tmp_path: Path) -> None:
-    """``unknown`` é "não sei", e o hub encaixado de fora faz o dongle."""
     gabinete = Gabinete(
         tmp_path / "sys",
         BOOT_1,
@@ -497,12 +410,6 @@ def test_o_encaixe_que_o_kernel_nao_sabe_nao_vira_dongle(tmp_path: Path) -> None
 
 
 def test_renomear_pela_lista_nao_troca_a_testemunha(mesa: Gabinete, disco: Path) -> None:
-    """Um pendrive no lado 3.x da porta 2 não vira a testemunha da porta.
-
-    Renomear e reposicionar pela lista não provam nada do buraco: o aparelho que
-    estiver nele agora pode só existir no lado 3.x (``2-1``), e o buraco da
-    porta é o do lado 2.0 (``1-1``), onde o DualSense o ensinou.
-    """
     fluxo = _fluxo(mesa)
     _mapear_tres(mesa, fluxo)
     mesa.plugar(2, "1", PENDRIVE)

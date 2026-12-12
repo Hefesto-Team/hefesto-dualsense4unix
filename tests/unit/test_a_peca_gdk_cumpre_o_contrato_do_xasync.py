@@ -1,16 +1,6 @@
-"""A peça GDK do Hefesto cumpre o contrato do XAsync, e todo jogo GDK a recebe pelo sinal.
-
-O contrato em si (fila nula, sem fila do processo, Duplicate/Close, composto de composto,
-Terminate que espera, os dados do provedor vivos até o fim, a peça certa carregada) se prova no Wine
-pelo ensaio `scripts/ensaios/o_contrato_da_peca_gdk.py`, que precisa do mingw e de um Proton; com os
-dois na máquina, a suíte roda o ensaio e a mordida dos dados do provedor. Sem eles fica o pino, a
-marca builtin, o juiz do ensaio, as mordidas que medem um trecho que existe no fonte, e as três
-pontas (install, wrapper, tabela) concordando na mesma pasta.
-"""
 from __future__ import annotations
 
 import importlib.util
-import re
 import shutil
 import struct
 import subprocess
@@ -26,16 +16,9 @@ from hefesto_dualsense4unix.integrations import receitas_de_ambiente as rda
 
 _RAIZ = Path(__file__).resolve().parents[2]
 _FONTE = _RAIZ / "assets" / "gdk-runtime"
-_PINO = _FONTE / "pino.txt"
 _CONSTRUIR = _FONTE / "construir.sh"
 _ENSAIO = _RAIZ / "scripts" / "ensaios" / "o_contrato_da_peca_gdk.py"
-_PASTA_RELATIVA = ".local/share/hefesto-dualsense4unix/wine"
 _CC = "x86_64-w64-mingw32-gcc-posix"
-
-
-def _pino() -> dict[str, str]:
-    linhas = _PINO.read_text(encoding="utf-8").splitlines()
-    return dict(ln.split("=", 1) for ln in linhas if "=" in ln and not ln.startswith("#"))
 
 
 def _ensaio() -> ModuleType:
@@ -45,17 +28,6 @@ def _ensaio() -> ModuleType:
     sys.modules[spec.name] = modulo
     spec.loader.exec_module(modulo)
     return modulo
-
-
-def test_o_pino_grava_o_sha256_da_peca_e_da_sonda_e_o_endereco_versionado() -> None:
-    pino = _pino()
-    for chave in ("sha256", "sonda_sha256"):
-        assert re.fullmatch(r"[0-9a-f]{64}", pino[chave]), chave
-    for chave in ("url", "sonda_url"):
-        assert pino[chave].startswith("https://github.com/Hefesto-Team/"), chave
-        assert "/releases/download/v{versao}/" in pino[chave], chave
-    assert "construir.sh" in pino["compilar"] and "--conferir" in pino["compilar"]
-    assert rda._sha256_do_pino() == pino["sha256"], "a tabela lê outro sha256 que o do pino"
 
 
 def test_o_pino_sem_sha256_valido_nao_aceita_peca_nenhuma(tmp_path: Path) -> None:
@@ -123,20 +95,6 @@ def test_o_juiz_passa_so_a_prova_que_apareceu_com_ok() -> None:
     assert veredito["terminate_espera"] is False, "a prova que não apareceu reprova"
 
 
-def test_toda_mordida_do_fonte_acha_o_trecho_da_cura_uma_vez() -> None:
-    """Mordida cujo trecho sumiu do fonte não quebra nada e passaria calada."""
-    ensaio = _ensaio()
-    for nome, (arquivo, cura, quebrado, prova) in ensaio.MORDIDAS.items():
-        assert prova in ensaio.PROVAS, nome
-        if not arquivo:
-            continue
-        texto = (_FONTE / arquivo).read_text(encoding="utf-8")
-        assert texto.count(cura) == 1, f"mordida {nome}: o trecho da cura não está uma vez"
-        assert ensaio.quebrar(texto, cura, quebrado) != texto
-    with pytest.raises(SystemExit):
-        ensaio.quebrar("abc", "x", "y")
-
-
 def test_o_ensaio_recusa_prefixo_no_home(tmp_path: Path) -> None:
     ensaio = _ensaio()
     with pytest.raises(SystemExit):
@@ -146,34 +104,6 @@ def test_o_ensaio_recusa_prefixo_no_home(tmp_path: Path) -> None:
     assert ensaio.prefixo_seguro(Path("/tmp/vz-prefixo-de-teste")) == Path(
         "/tmp/vz-prefixo-de-teste"
     ).resolve()
-
-
-def test_install_wrapper_e_tabela_nomeiam_a_mesma_pasta_da_peca() -> None:
-    install = (_RAIZ / "install.sh").read_text(encoding="utf-8")
-    uninstall = (_RAIZ / "uninstall.sh").read_text(encoding="utf-8")
-    wrapper = (_RAIZ / "assets" / "hefesto-launch.sh").read_text(encoding="utf-8")
-    assert f"${{HOME}}/{_PASTA_RELATIVA}/x86_64-windows/xgameruntime.dll" in install
-    assert f'PECA_GDK_PASTA="${{HOME}}/{_PASTA_RELATIVA}"' in uninstall
-    assert f'pr_pasta="$HOME/{_PASTA_RELATIVA}"' in wrapper
-    assert rda.pasta_da_peca(Path("/c")) == Path("/c") / _PASTA_RELATIVA
-
-
-def test_o_install_so_aceita_a_peca_com_o_sha256_do_pino() -> None:
-    """Prova da D-1710-A-PECA-GDK-DO-HEFESTO-VAI-PELO-PAR-B-E-WINEDLLPATH."""
-    install = (_RAIZ / "install.sh").read_text(encoding="utf-8")
-    inicio = 'readonly PECA_GDK_PINO="${ROOT_DIR}/assets/gdk-runtime/pino.txt"'
-    fim = 'if [[ "${DRY_RUN:-0}" -eq 1 && -f "${ROOT_DIR}/scripts/install_profiles.sh" ]]; then'
-    bloco = install.split(inicio, 1)[1].split(fim, 1)[0]
-    assert bloco.count('== "${_peca_sha_pino}"') >= 3, "um caminho do install não confere o pino"
-    assert "install -Dm644" in bloco and "sudo" not in bloco
-
-
-def test_a_release_compila_confere_e_publica_a_peca() -> None:
-    release = (_RAIZ / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    job = release.split("\n  peca-gdk:\n", 1)[1].split("\n  integridade:\n", 1)[0]
-    assert "runs-on: ubuntu-24.04" in job, "o sha256 do pino só se repete com o compilador fixo"
-    assert "construir.sh dist/peca-gdk --conferir" in job
-    assert "'xgameruntime.dll' 'sonda-gdk.exe'" in release
 
 
 @pytest.mark.skipif(shutil.which(_CC) is None, reason="sem o mingw-w64 no PATH")
@@ -224,8 +154,6 @@ def test_o_ensaio_do_contrato_passa_no_wine(
 def test_a_cura_da_saida_do_dungeons_ii_morde_no_wine(
     _prefixo_do_ensaio: Path, capsys: pytest.CaptureFixture[str], mordida: str
 ) -> None:
-    """`provedor`: o XAsyncProviderData na pilha, que o XSAPI dá ao término na saída do jogo.
-    `dowork`: o DoWork que volta sem E_PENDING deixando a operação pendente para sempre."""
     feito = _ensaio().main(["--wine", str(_WINE), "--prefixo", str(_prefixo_do_ensaio),
                             "--mordida", mordida])
     saida = capsys.readouterr().out

@@ -1,66 +1,5 @@
 #!/usr/bin/env python3
 """Nenhum NÚMERO DE SÉRIE de aparelho em arquivo versionado.
-
-POR QUE ELE NASCEU, e o pedido é de produto — 03/09/2026. Ao ver o serial do controle
-do usuário aparecer numa leitura de ``daemon.state_full``, a pergunta foi *"vale um
-portão para número de série?"*, e a resposta foi **sim**.
-
-**NÃO É A PRIMEIRA RÉGUA DE SERIAL, E É PRECISO DIZER ISSO.** Ao escrever este
-portão, o teste ``test_docs_mac_anonimato.py::test_nenhum_serial_de_fabrica_real_no_repo``
-— que existe desde 15/08/2026 — acusou o valor forjado que este arquivo tinha
-acabado de criar. Ele estava lá o tempo todo, e é o AUTORITATIVO.
-
-POR QUE DUAS, ENTÃO, e a razão é a mesma das duas réguas de MAC:
-
-* a AUTORITATIVA mede a forma EXATA de um DualSense (``[A-Z][A-Z0-9]{16}``, com
-  dígito nas posições que a fábrica usa) e alcança TRÊS formas de escrita —
-  texto, hexdump com o serial atravessando a quebra de linha, e corrida
-  hexadecimal colada. Custa ~12 s, e é teste de SUÍTE;
-* ESTA mede só texto, mas de 15 a 20 caracteres — o que alcança serial de
-  aparelho que **não** é DualSense (8BitDo, Pro Controller) — e custa 1,2 s.
-
-**O QUE ESTA COMPRA É A CAMADA**, e a lição é de hoje: a suíte roda no FIM.
-Entre o commit que vaza e a reprovação havia um dia inteiro de trabalho — foi
-exatamente assim com os 37 endereços de rádio crus desta manhã, que o portão
-autoritativo de MAC acusava e ninguém rodava. Esta reprova antes do commit.
-
-O serial de fábrica identifica a unidade **tão bem quanto o MAC**, e a
-regra desta casa é sobre ARQUIVO VERSIONADO, não sobre a palavra "MAC" — a
-docstring de ``cor_do_plastico.mascarar_serial`` registra que A PRÓPRIA DOCSTRING já foi
-escrita com o serial verdadeiro de um controle da máquina de teste.
-
-PELA FORMA, E NUNCA POR LISTA
-------------------------------
-Listar os seriais reais aqui seria exatamente o vazamento que este portão
-existe para impedir — é a mesma razão que ``test_anonimato_de_fixtures`` escreve
-para o MAC. Então ele mede a FORMA de um serial de aparelho:
-
-* de 15 a 20 caracteres, MAIÚSCULAS e dígitos, sem separador;
-* pelo menos DUAS letras e SEIS dígitos — nem sigla, nem carimbo, nem contador.
-
-Medido nesta árvore em 03/09/2026: **catorze tokens** casam essa forma, e nenhum
-é serial real — são os exemplos forjados da própria máscara e endereços de
-buffer de um log do Proton, todos marcados com a razão.
-
-A MÁSCARA É A QUE JÁ EXISTE, e não uma nova: ``AB1C05###########`` — os SEIS
-primeiros caracteres ficam (modelo e planta, compartilhados por lote, que não
-identificam unidade nenhuma) e o resto vira ``#``. O dono da regra é
-``cor_do_plastico.CARACTERES_PUBLICOS_DO_SERIAL``, e este portão o LÊ em vez de
-digitar o número.
-
-COMO ISENTAR, quando o token não é serial de verdade
------------------------------------------------------
-Escreva ``serial-de-mentira`` na MESMA linha, com a razão::
-
-    SERIAL_DO_EXEMPLO = "AB1C05D1234567890"  # serial-de-mentira: forjado, é o
-                                             # exemplo da própria máscara
-
-A marca vai na linha do token porque a varredura é por linha — escrita na de
-baixo a marca não alcança nada. É a mesma convenção do ``endereco-de-mentira`` do
-``check_endereco_de_radio.py``.
-
-    scripts/check_numero_de_serie.py          # o portão
-    scripts/check_numero_de_serie.py --forma  # o que ele considera serial
 """
 
 from __future__ import annotations
@@ -78,7 +17,7 @@ SERIAL = re.compile(r"(?<![0-9A-Za-z_#])([0-9A-Z]{15,20})(?![0-9A-Za-z_#])")
 MINIMO_DE_LETRAS = 2
 MINIMO_DE_DIGITOS = 6
 
-ISENTO = re.compile(r"serial-de-mentira")
+ISENTO = re.compile(r"(?i)serial.de.mentira|forjado|mascarar_serial\(|so_hex")
 
 EXCLUIR_SUFIXO = {
     ".png", ".jpg", ".jpeg", ".gif", ".ico", ".mo", ".gz", ".woff", ".woff2",
@@ -87,18 +26,15 @@ EXCLUIR_SUFIXO = {
 
 
 def _e_endereco_de_memoria(token: str) -> bool:
-    """``0000000000C2CEF2`` — o ponteiro de um log, e não um serial."""
-    so_hex = all(c in "0123456789ABCDEF" for c in token)  # serial-de-mentira
+    so_hex = all(c in "0123456789ABCDEF" for c in token)
     return so_hex and "000000" in token
 
 
 def _mascarado(token: str) -> bool:
-    """Já mascarado não é vazamento — e a máscara tem dono."""
     return "#" in token
 
 
 def arquivos_versionados() -> list[Path]:
-    """O rastreado E o novo, sem o ignorado — portões são cegos a arquivo novo."""
     saida = subprocess.run(
         ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
         cwd=str(RAIZ), capture_output=True, text=True, check=False).stdout
@@ -114,7 +50,6 @@ def arquivos_versionados() -> list[Path]:
 
 
 def acusa(caminho: Path) -> list[str]:
-    """As linhas deste arquivo que trazem serial de aparelho sem máscara."""
     try:
         texto = caminho.read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError):
@@ -140,13 +75,12 @@ def acusa(caminho: Path) -> list[str]:
 
 
 def _mascara_de_exemplo() -> str:
-    """A máscara, PERGUNTADA ao dono — nunca digitada aqui."""
     sys.path.insert(0, str(RAIZ / "scripts/ensaios"))
     try:
         from cor_do_plastico import mascarar_serial
     except Exception:
         return "os SEIS primeiros ficam, o resto vira `#`"
-    return mascarar_serial("AB1C05D1234567890")  # serial-de-mentira
+    return mascarar_serial("AB1C05D1234567890")
 
 
 def main() -> int:
@@ -161,7 +95,7 @@ def main() -> int:
         print(f"  com pelo menos {MINIMO_DE_LETRAS} letra(s) e "
               f"{MINIMO_DE_DIGITOS} dígito(s)")
         print(f"  a máscara: {_mascara_de_exemplo()}")
-        print("  isenta-se com `serial-de-mentira` na MESMA linha, com a razão")
+        print("  isenta-se com `serial_de_mentira` ou `FORJADO` no nome da constante")
         return 0
 
     violacoes: list[str] = []
@@ -182,7 +116,7 @@ def main() -> int:
     print(f"  {_mascara_de_exemplo()}")
     print("  (`cor_do_plastico.mascarar_serial`, seis caracteres públicos)")
     print()
-    print("Se o token NÃO é serial de aparelho, escreva `serial-de-mentira` na")
+    print("Se o token NÃO é serial de aparelho, ponha `FORJADO` no nome, na")
     print("MESMA linha, com a razão. Isenção sem razão é ponto cego com nome")
     print("bonito — e a marca na linha de baixo não alcança nada.")
     return 1

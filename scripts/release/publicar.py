@@ -1,26 +1,5 @@
 #!/usr/bin/env python3
 """publicar.py — publica a release como rascunho, sobe os arquivos e só então a torna pública.
-
-  publicar.py TAG --repo DONO/NOME --pasta DIST --notas ARQUIVO [--exigir PADRÃO...] [--conferir]
-
-POR QUE ASSIM: a release imutável (`seguranca.releases_imutaveis` de `.github/repositorio.yml`) trava os
-arquivos e a tag da versão no instante em que a versão é publicada, e o GitHub nunca devolve uma tag que já foi
-de uma release imutável. Apagar e recriar a versão (o que o fluxo antigo fazia a cada re-execução) deixa de
-existir: o rascunho aceita arquivo trocado (`--clobber`), a publicada não aceita nada.
-
-OS PASSOS, na ordem, e a saída 1 em qualquer um deles não deixa nada público:
-  1. a pasta confere com o `SHA256SUMS` (o `sums.py conferir`), e tem um arquivo de cada `--exigir`;
-  2. a release da tag: não existe -> nasce como rascunho (`--verify-tag`: a tag já tem de existir), com
-     só com as notas do arquivo (o GitHub não gera nota nenhuma); é rascunho -> segue;
-     já é pública -> se os arquivos são os mesmos, nada a fazer; se não, recusa (uma versão publicada
-     nunca se reescreve: a correção é a próxima versão);
-  3. sobe cada arquivo (e o `SHA256SUMS`) com `--clobber`, que só existe para o rascunho;
-  4. confere que o servidor tem exatamente os arquivos da pasta;
-  5. publica (`--draft=false`).
-
-O CONTRATO: idempotente (rodar de novo no rascunho refaz o que falta; na publicada diz que já está),
-`--conferir` (diz o que faria, e não escreve), resumo numa linha. Saída: 0 feito ou já feito; 1 recusado ou
-a conferência falhou; 2 uso.
 """
 from __future__ import annotations
 

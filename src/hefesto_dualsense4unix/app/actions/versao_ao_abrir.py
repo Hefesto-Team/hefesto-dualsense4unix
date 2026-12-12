@@ -1,13 +1,3 @@
-"""A versão mais recente do canal escolhido: baixa ao abrir a janela e entra quando a janela fecha.
-
-O canal ``publicado`` (o padrão) segue a tag assinada mais nova; o ``dev``, a ponta do ramo. O clone
-fica em ``dev``, com a árvore limpa, sem trabalho em voo e sem jogo aberto; senão para em silêncio.
-A rede fica num fio que a janela não espera; o avanço, só rápido e com cada commit da faixa assinado
-por chave da lista do ``HEAD``, fica para o fecho, com a «Atualização automática» ligada (desligada,
-espera o «Atualizar tudo») e com a cópia datada da configuração. A faixa que pede install o solta
-fora do cgroup da janela (``--install``): espera o jogo fechar, roda uma vez e nunca guarda senha.
-O que o avanço deixou para trás fica em ``versao-anterior.json``, para o «Voltar» do Hefesto.
-"""
 from __future__ import annotations
 
 import atexit
@@ -110,7 +100,6 @@ def _encerrar(processo: subprocess.Popen[str]) -> None:
 
 
 def _git(raiz: Path, *args: str, com_teto: bool = True) -> str | None:
-    """A saída do git, ou ``None`` se ele falhou ou passou do teto (com os filhos dele)."""
     from hefesto_dualsense4unix.mods.instalador import _ambiente_do_git
 
     processo = subprocess.Popen(
@@ -133,8 +122,6 @@ def _jogo_aberto() -> bool:
 
 
 def _arvores_vivas(raiz: Path) -> set[str] | None:
-    """Os nomes que uma linha da marca pode ter: a pasta de cada árvore que existe e o seu ramo
-    ``voo/<nome>``. ``None``: o git não respondeu."""
     saida = _git(raiz, "worktree", "list", "--porcelain")
     if saida is None:
         return None
@@ -153,8 +140,6 @@ def _arvores_vivas(raiz: Path) -> set[str] | None:
 
 
 def _tirar_da_marca(marca: Path, mortas: set[str]) -> None:
-    """Regrava a marca sem as linhas de árvore que sumiu, relida na hora: o despacho só
-    acrescenta."""
     with contextlib.suppress(OSError, ValueError):
         linhas = marca.read_text(encoding="utf-8").splitlines()
         ficam = [linha for linha in linhas if linha.strip() not in mortas]
@@ -166,8 +151,6 @@ def _tirar_da_marca(marca: Path, mortas: set[str]) -> None:
 
 
 def _ha_voo(raiz: Path, comum: Path) -> bool:
-    """A marca tem uma linha por conjunto em voo: vazia, ausente ou só de árvores que sumiram,
-    nada voa. A linha de árvore que sumiu sai da marca."""
     marca = comum / MARCA_DE_VOO
     try:
         linhas = {linha.strip() for linha in marca.read_text(encoding="utf-8").splitlines()}
@@ -188,7 +171,6 @@ def _ha_voo(raiz: Path, comum: Path) -> bool:
 
 
 def por_que_nao(raiz: Path, jogo_aberto: Callable[[], bool] = _jogo_aberto) -> str:
-    """A guarda, a mais barata antes: o motivo de parar, ou vazio."""
     if not (raiz / ".git").exists():
         return "instalação sem clone"
     if _git(raiz, "symbolic-ref", "--short", "-q", "HEAD") != RAMO:
@@ -204,7 +186,6 @@ def por_que_nao(raiz: Path, jogo_aberto: Callable[[], bool] = _jogo_aberto) -> s
 
 
 def remoto_do_produto(raiz: Path) -> str | None:
-    """O remoto que aponta para o repositório do produto, pelo endereço e não pelo nome."""
     for linha in (_git(raiz, "remote", "-v") or "").splitlines():
         partes = linha.split()
         if len(partes) == 3 and partes[2] == "(fetch)" and REPOSITORIO.search(partes[1]):
@@ -217,7 +198,6 @@ def _e_avanco(raiz: Path, antes: str, alvo: str) -> bool:
 
 
 def _assinado_por_ssh(commit: str) -> bool:
-    """Uma assinatura só, e SSH: o git junta dois cabeçalhos ``gpgsig`` e confere pelo primeiro."""
     cabecalho = commit.split("\n\n", 1)[0].splitlines()
     return [linha for linha in cabecalho if linha.startswith("gpgsig")] == [
         INICIO_DA_ASSINATURA_SSH]
@@ -244,12 +224,6 @@ def _a_lista(raiz: Path, commit: str) -> str | None:
 
 
 def _a_linhagem_aceita(raiz: Path, de: str, alvo: str, *, fixa: str | None = None) -> bool:
-    """A lista parte do commit ``de``, já aceito, e anda commit a commit pelo primeiro pai até o
-    ``alvo``: cada commit vem assinado por uma chave da lista do pai dele, e só depois de aceito a
-    lista dele passa a valer. Não há salto: a chave que um commit tirou da lista não assina nada
-    depois dele. O alvo que não descende de ``de`` pelo primeiro pai e o commit recusado no meio
-    deixam a faixa inteira de fora. Com a lista ``fixa``, cada commit vem assinado também por uma
-    chave dessa lista."""
     lista = _a_lista(raiz, de)
     faixa = _git(raiz, "rev-list", "--first-parent", "--reverse", "--parents",
                  f"{de}..{alvo}") if lista else None
@@ -266,10 +240,6 @@ def _a_linhagem_aceita(raiz: Path, de: str, alvo: str, *, fixa: str | None = Non
 
 
 def _a_reescrita_se_aceita(raiz: Path, topo: str, alvo: str) -> bool:
-    """O ``alvo`` que divergiu do ``topo`` ganha a oferta de refazer só se o ramo reescrito anda
-    pela linhagem desde o commit comum, cada commit assinado também por uma chave da lista do
-    ``topo``, e se a própria faixa do comum ao ``topo`` anda pela linhagem: a chave que o clone
-    já retirou não volta pela reescrita desde antes da retirada. Na dúvida, não há oferta."""
     comum = _git(raiz, "merge-base", topo, alvo)
     agora = _a_lista(raiz, topo)
     return bool(comum and agora and _a_linhagem_aceita(raiz, comum, topo)
@@ -277,8 +247,6 @@ def _a_reescrita_se_aceita(raiz: Path, topo: str, alvo: str) -> bool:
 
 
 def sem_a_assinatura_da_casa(raiz: Path, alvo: str) -> bool:
-    """A faixa do ``HEAD`` de agora até o ``alvo`` não anda pela linhagem assinada; o ``alvo`` que
-    já é o ``HEAD`` não traz faixa a conferir."""
     de = _git(raiz, "rev-parse", "HEAD")
     return not (de and (de == alvo or _a_linhagem_aceita(raiz, de, alvo)))
 
@@ -301,8 +269,6 @@ def _esquecer_a_recusa() -> None:
 
 
 def _registrar_a_baixa(topo: str, veredito: str, **resto: Any) -> None:
-    """O que a última baixada conferiu, para a peça Hefesto ler: o ``HEAD`` de então, o veredito e
-    o que mais ele traz (``commit``, ``origem``, ``motivo``, ``oferta``)."""
     with contextlib.suppress(OSError):
         arquivo = _estado_da_baixa()
         temporaria = arquivo.with_name(f".{arquivo.name}.{os.getpid()}")
@@ -327,8 +293,6 @@ def ler_a_baixa() -> dict[str, Any]:
 
 
 def frase_da_baixa(baixa: dict[str, Any]) -> str:
-    """O que a peça Hefesto diz de uma baixada que não pôde avançar, e o que fazer; vazio se a
-    baixada não trouxe motivo de revisão."""
     veredito = baixa.get("veredito")
     if veredito == DIVERGIU and baixa.get("oferta"):
         origem = baixa.get("origem") or f"origin/{RAMO}"
@@ -344,8 +308,6 @@ def versao_do_pyproject(texto: str) -> str:
 
 
 def a_versao_de(raiz: Path, commit: str, base: str) -> str:
-    """A versão do ``pyproject.toml`` em ``commit``; igual à ``base`` (ou ausente), é a base com o
-    commit: duas pontas da mesma versão não se confundem."""
     nova = versao_do_pyproject(_git(raiz, "show", f"{commit}:pyproject.toml") or "")
     return nova if nova and nova != base else f"{base}+{commit[:7]}"
 
@@ -357,22 +319,18 @@ def _a_segurada() -> str:
 
 
 def o_canal() -> str:
-    """O canal que quem usa escolheu; sem escolha, o das versões publicadas."""
     from hefesto_dualsense4unix.app.actions.atualizador import ler_a_escolha
 
     return ler_a_escolha().canal
 
 
 def _tags_publicadas(raiz: Path) -> list[str]:
-    """Os nomes de versão que o último ``fetch`` trouxe, a mais nova primeiro, por partes."""
     saida = _git(raiz, "for-each-ref", "--format=%(refname:strip=3)", REFS_DAS_PUBLICADAS) or ""
     return sorted((n for n in saida.splitlines() if TAG_PUBLICADA.match(n)),
                   key=ordem, reverse=True)
 
 
 def _tag_assinada_pela_lista(raiz: Path, nome: str, commit: str, lista: str) -> bool:
-    """A tag anotada, de uma assinatura SSH só, que diz o próprio nome e aponta o ``commit`` direto,
-    assinada por uma chave da ``lista``: a tag velha que volta com nome de nova não vale."""
     ref = f"{REFS_DAS_PUBLICADAS}/{nome}"
     texto = _git(raiz, "cat-file", "tag", ref)
     if texto is None:
@@ -396,8 +354,6 @@ def _tag_assinada_pela_lista(raiz: Path, nome: str, commit: str, lista: str) -> 
 
 
 def _a_publicada_se_aceita(raiz: Path, nome: str, commit: str) -> bool:
-    """A faixa do ``HEAD`` até o commit da tag anda pela linhagem assinada, e a tag é assinada por
-    uma chave da lista do commit que a tag aponta (aceita pela faixa)."""
     lista = _a_lista(raiz, commit)
     return bool(lista and not sem_a_assinatura_da_casa(raiz, commit)
                 and _tag_assinada_pela_lista(raiz, nome, commit, lista))
@@ -409,9 +365,6 @@ def _a_tag_da_casa(raiz: Path, nome: str, commit: str) -> bool:
 
 
 def _baixar_a_publicada(raiz: Path, remoto: str, topo: str, segurada: str) -> str | None:
-    """A tag assinada mais nova que o ``HEAD`` alcança por avanço; só a tag assinada pela lista diz
-    que o ``HEAD`` já a tem ou passou, e a sem assinatura não esconde a assinada mais velha; a
-    versão que quem usa mandou segurar não volta até sair outra."""
     origem = f"{remoto} (versões publicadas)"
     espelho = f"+refs/tags/v*:{REFS_DAS_PUBLICADAS}/v*"
     if _git(raiz, "fetch", "--quiet", "--no-tags", "--prune", remoto, espelho) is None:
@@ -475,9 +428,6 @@ def _baixar_a_publicada(raiz: Path, remoto: str, topo: str, segurada: str) -> st
 
 def baixar(raiz: Path, *, jogo_aberto: Callable[[], bool] = _jogo_aberto,
            canal: str = CANAL_DEV, segurada: str | None = None) -> str | None:
-    """Traz do remoto, sem tocar na árvore, o ``dev`` (canal ``dev``) ou a tag assinada mais nova
-    (qualquer outro canal). Devolve o commit, se ele é outro; o que conferiu fica em
-    ``versao-baixada.json``. Quem chama passa o canal de ``o_canal()``."""
     topo = _git(raiz, "rev-parse", "HEAD") or ""
     motivo = por_que_nao(raiz, jogo_aberto)
     if motivo:
@@ -521,11 +471,6 @@ def baixar(raiz: Path, *, jogo_aberto: Callable[[], bool] = _jogo_aberto,
 
 
 def o_que_a_faixa_pede(caminhos: Iterable[str]) -> str:
-    """``install``, ``serviço`` ou vazio, pelos arquivos que a faixa de commits mudou.
-
-    O que o install copia para fora da árvore (o broker, em área de root, e os de ``bin``) pede
-    install mesmo morando em ``src/``: a cópia não anda com a árvore.
-    """
     nomes = list(caminhos)
     if any(n in PEDEM_INSTALL or n.startswith(PASTAS_DO_INSTALL) for n in nomes):
         return "install"
@@ -533,9 +478,6 @@ def o_que_a_faixa_pede(caminhos: Iterable[str]) -> str:
 
 
 def guardar_a_configuracao(antes: str) -> Path | None:
-    """Copia a configuração de quem usa para o state, com a hora e o commit de ``antes`` no nome, e
-    guarda só as ``COPIAS_GUARDADAS`` mais novas. ``None``: não há configuração a guardar; a cópia
-    que não coube levanta ``OSError`` e não deixa metade no lugar de uma cópia inteira."""
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir, state_dir
 
     origem = config_dir()
@@ -577,7 +519,6 @@ def _gravar_a_nota(*linhas: str) -> None:
 
 
 def _anotar_o_install(antes: str, alvo: str) -> None:
-    """A faixa nova reabre a tentativa: o motivo da anterior sai, e o fecho volta a retomar."""
     _gravar_a_nota(*_faixas_da_nota(), f"{antes[:CURTO]}..{alvo[:CURTO]}")
 
 
@@ -588,8 +529,6 @@ def _motivo_da_nota(linhas: Iterable[str]) -> str:
 
 
 def pendencia_do_install() -> tuple[str, str] | None:
-    """A linha que a aba Sistema e o ``doctor`` dizem: o install que parou com um motivo, ou o
-    commit novo que ficou de fora sem a assinatura do projeto."""
     from hefesto_dualsense4unix.utils.repo_files import como_atualizar_esta_instalacao
 
     motivo = _motivo_da_nota(_linhas_da_nota() or [])
@@ -604,7 +543,6 @@ def pendencia_do_install() -> tuple[str, str] | None:
 
 
 def _a_trava_do_install() -> int | None:
-    """Um install só: quem acha a trava presa sai. A trava cai com o processo que a tomou."""
     from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
 
     with contextlib.suppress(OSError):
@@ -619,7 +557,6 @@ def _a_trava_do_install() -> int | None:
 
 
 def _install_de_fora() -> bool:
-    """O ``install.sh`` que alguém rodou: o PID que ele anota, se ainda é um ``install.sh``."""
     from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
 
     with contextlib.suppress(OSError, ValueError):
@@ -629,7 +566,6 @@ def _install_de_fora() -> bool:
 
 
 def _install_em_curso() -> bool:
-    """O fim do install fecha a janela aberta, e esse fecho não pode avançar a árvore que ele lê."""
     if _install_de_fora():
         return True
     trava = _a_trava_do_install()
@@ -640,7 +576,6 @@ def _install_em_curso() -> bool:
 
 
 def _encerrar_o_install(processo: subprocess.Popen[str]) -> None:
-    """Primeiro o SIGTERM: é o ``trap EXIT`` do install que reabre a Steam e religa o vigia."""
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(processo.pid, signal.SIGTERM)
     with contextlib.suppress(subprocess.TimeoutExpired):
@@ -655,15 +590,12 @@ def _pulos_de_root() -> Path:
 
 
 def _o_install_pulou_o_root() -> bool:
-    """O ``install.sh`` é o único que sabe se um passo de administrador ficou por fazer: ele grava
-    cada pulo no state e apaga o arquivo se não pulou nenhum."""
     with contextlib.suppress(OSError, ValueError):
         return bool(_pulos_de_root().read_text(encoding="utf-8").strip())
     return False
 
 
 def _escolhas_do_install() -> list[str]:
-    """As flags do último install que terminou: o do fecho não desfaz o que a pessoa escolheu."""
     from hefesto_dualsense4unix.utils.xdg_paths import state_dir
 
     with contextlib.suppress(OSError, ValueError):
@@ -672,7 +604,6 @@ def _escolhas_do_install() -> list[str]:
 
 
 def _rodar_o_install(raiz: Path) -> str:
-    """Roda o install do clone, com o registro no state do produto. Devolve o motivo, ou vazio."""
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
     from hefesto_dualsense4unix.utils.xdg_paths import state_dir
 
@@ -694,10 +625,6 @@ def _rodar_o_install(raiz: Path) -> str:
 
 
 def _instalar(raiz: Path, rodar: Callable[[Path], str]) -> None:
-    """Roda o install e devolve a nota, que ele apaga ao fim, se algo ficou por fazer.
-
-    O motivo é o erro real quando o install falhou, e só sem erro e com passo de root pulado é a
-    falta de autorização."""
     faixas = _faixas_da_nota()
     with contextlib.suppress(OSError):
         _pulos_de_root().unlink(missing_ok=True)
@@ -718,10 +645,6 @@ def _janela_aberta() -> bool:
 
 
 def _por_que_nao_instalar(raiz: Path, jogo_aberto: Callable[[], bool]) -> str:
-    """A guarda do avanço, repetida na hora, o Parar da aba Sistema e a janela que voltou.
-
-    O fim do install fecha e reabre a janela aberta: a que voltou fica, e o próximo fecho retoma.
-    """
     from hefesto_dualsense4unix.utils.marca_do_parar import marca_do_parar
 
     motivo = por_que_nao(raiz, jogo_aberto)
@@ -743,11 +666,6 @@ def esperar_e_instalar(
     dormir: Callable[[float], None] = time.sleep,
     prazo_s: float | None = None,
 ) -> int:
-    """Espera o jogo fechar de vez, como a troca no fim do jogo, e roda o install uma vez.
-
-    A nota é a fila: quem a acha vazia sai, e o install de quem usa também a apaga. No prazo, ou
-    com a guarda fechada, a nota fica como está e o próximo fecho da janela retoma.
-    """
     from hefesto_dualsense4unix.app.actions.troca_no_fim_do_jogo import (
         PASSO_DA_VIGIA_S,
         PRAZO_DA_VIGIA_S,
@@ -791,7 +709,6 @@ def _a_suite_esta_rodando() -> bool:
 
 
 def soltar_o_install(raiz: Path, *, abrir: Callable[..., Any] | None = None) -> None:
-    """Abre ``python -m …versao_ao_abrir --install`` numa unidade própria, que a janela não leva."""
     from hefesto_dualsense4unix.integrations import fora_do_servico
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
 
@@ -808,7 +725,6 @@ def soltar_o_install(raiz: Path, *, abrir: Callable[..., Any] | None = None) -> 
 
 
 def retomar_o_install(raiz: Path, *, instalar: Callable[[Path], Any] = soltar_o_install) -> bool:
-    """A faixa anotada que nenhum install atendeu volta no fecho. A que parou com motivo, não."""
     linhas = _linhas_da_nota()
     if not linhas or _motivo_da_nota(linhas) or por_que_nao(raiz, lambda: False):
         return False
@@ -824,11 +740,6 @@ def aplicar(
     disparar: Callable[[Sequence[str]], Any] = _disparar_a_troca,
     instalar: Callable[[Path], Any] = soltar_o_install,
 ) -> bool:
-    """Avança a árvore até ``alvo``, só por avanço rápido, e faz o que a faixa pede. Diz se avançou.
-
-    A guarda volta: entre a abertura e o fecho a árvore pode ter sujado e um jogo pode ter aberto.
-    O avanço não tem teto: morto no meio, ele deixaria a árvore pela metade.
-    """
     from hefesto_dualsense4unix.utils.marca_do_parar import marca_do_parar
 
     motivo = por_que_nao(raiz, jogo_aberto) or (INSTALL_EM_CURSO if _install_em_curso() else "")
@@ -880,8 +791,6 @@ def _arquivo_da_anterior() -> Path:
 
 
 def _guardar_a_anterior(raiz: Path, antes: str, alvo: str) -> None:
-    """O commit de onde o avanço saiu, com as versões dos dois lados, para o «Voltar»: o avanço
-    seguinte o troca, e quem o voltou o apaga."""
     if antes == alvo:
         return
     de = versao_do_pyproject(_git(raiz, "show", f"{antes}:pyproject.toml") or "")
@@ -908,8 +817,6 @@ def _esquecer_a_anterior() -> None:
 
 
 def a_anterior_que_volta(raiz: Path) -> dict[str, Any] | None:
-    """O registro da anterior, se o clone ainda está no commit que o avanço trouxe e o de antes é
-    história dele; senão ``None``."""
     registro = ler_a_anterior()
     antes, alvo = str(registro.get("antes") or ""), str(registro.get("alvo") or "")
     if not antes or not alvo or _git(raiz, "rev-parse", "HEAD") != alvo:
@@ -924,10 +831,6 @@ def voltar_a(
     disparar: Callable[[Sequence[str]], Any] = _disparar_a_troca,
     instalar: Callable[[Path], Any] = soltar_o_install,
 ) -> str:
-    """Devolve o clone ao commit de antes do último avanço, sem perder trabalho: a árvore tem de
-    estar limpa, a cópia datada da configuração vem antes quando a faixa mexe em perfis ou
-    extensões, e ``reset --keep`` recusa o que sobrescreveria. Diz o que a faixa pede (``install``,
-    ``serviço`` ou vazio); levanta ``ValueError`` com o porquê se não voltou."""
     from hefesto_dualsense4unix.utils.marca_do_parar import marca_do_parar
 
     motivo = por_que_nao(raiz, jogo_aberto) or (INSTALL_EM_CURSO if _install_em_curso() else "")
@@ -974,7 +877,6 @@ def _guardada_no_registro(copia: Path) -> None:
 
 
 def baixar_ao_abrir(raiz: Path) -> threading.Thread | None:
-    """Solta o fio que baixa e deixa o avanço para o fim do processo. Nada aqui espera a rede."""
     if not (raiz / ".git").exists() or _a_suite_esta_rodando():
         return None
     baixada: list[str] = []

@@ -1,4 +1,3 @@
-"""``maquina.json`` — o que a MESA é, declarado por quem a montou."""
 from __future__ import annotations
 
 import asyncio
@@ -129,8 +128,6 @@ _SLUG_DO_PERFIL = re.compile(r"^[a-z0-9_]{1,128}$")
 
 
 class RadioDeclarado(BaseModel):
-    """Um aparelho vizinho que divide a faixa de 2,4 GHz com os controles."""
-
     model_config = ConfigDict(extra="forbid")
 
     tipo: (
@@ -158,8 +155,6 @@ class RadioDeclarado(BaseModel):
 
 
 class OrdemDispensada(BaseModel):
-    """Uma recomendação que o usuário mandou calar — e o arranjo em que a recomendação calou."""
-
     model_config = ConfigDict(extra="forbid")
 
     quando: str = ""
@@ -168,7 +163,6 @@ class OrdemDispensada(BaseModel):
     @field_validator("quando")
     @classmethod
     def _so_a_data(cls, valor: str) -> str:
-        """Só a data, em ISO. Hora não acrescenta nada e é um dado a mais."""
         if valor and not _DATA_ISO.match(valor):
             raise ValueError(f"data {valor!r} não é AAAA-MM-DD")
         return valor
@@ -176,7 +170,6 @@ class OrdemDispensada(BaseModel):
     @field_validator("arranjo")
     @classmethod
     def _assinatura_sem_identidade(cls, valor: str) -> str:
-        """Teto de tamanho, e nenhuma sequência com cara de endereço."""
         if len(valor) > _MAXIMO_DO_ARRANJO:
             raise ValueError("assinatura de arranjo longa demais")
         if _DOZE_HEX.search(valor):
@@ -187,19 +180,6 @@ class OrdemDispensada(BaseModel):
 
 
 class MesaDeclarada(BaseModel):
-    """Onde a antena está — o que nenhum barramento sabe.
-
-    Corpo humano absorve 2,4 GHz, e nem a altura nem o obstáculo aparecem em
-    lugar nenhum do sistema. As duas escolhas existem para que o exame da mesa
-    possa explicar um alcance ruim em vez de apenas medi-lo.
-
-    ``ordens_dispensadas`` mora aqui, e não no ``gui_preferences.json``, porque
-    dispensar uma ordem é uma afirmação sobre a TOPOLOGIA desta casa — o mesmo
-    assunto de ``radios`` e ``altura_da_antena``. O arquivo da janela é da
-    JANELA, e dar dois donos possíveis ao mesmo fato é o defeito que a
-    CONFIGURAÇÕES-FECHA-01 acabou de curar.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     altura_da_antena: Literal["acima", "abaixo"] | None = None
@@ -212,7 +192,6 @@ class MesaDeclarada(BaseModel):
     def _chave_de_ordem_e_o_slug_da_regra(
         cls, valor: dict[str, OrdemDispensada]
     ) -> dict[str, OrdemDispensada]:
-        """A chave é o slug da regra, e ``extra="forbid"`` não protege chave."""
         for chave in valor:
             if not _CHAVE_DE_ORDEM.match(chave):
                 raise ValueError(
@@ -235,8 +214,6 @@ class MesaDeclarada(BaseModel):
 
 
 class FaceDeclarada(BaseModel):
-    """Um conjunto de entradas que a pessoa enxerga JUNTO — "Frente", "Hub"."""
-
     model_config = ConfigDict(extra="forbid")
 
     nome: str = ""
@@ -257,63 +234,6 @@ class FaceDeclarada(BaseModel):
 
 
 class PortaDeclarada(BaseModel):
-    """Uma entrada do gabinete, pelo número DO USUÁRIO — e tudo o que se sabe da entrada.
-
-    UM REGISTRO SÓ (A-ENTRADA-TEM-UM-REGISTRO-SO-01, 28/09/2026). A entrada
-    morava em dois: aqui (o ``caminho`` de barramento deste boot, os nós, o
-    nome) e em ``lugares[L]`` (a amarra pelo lugar, com uma cópia do caminho
-    como «testemunha»). Todo o resto (a testemunha, as três conferências da
-    amarra, a migração preguiçosa do nome, a ordem da troca) existia para
-    manter os dois de acordo, e em 26/09 uma troca feita fora do produto
-    mexeu num e não no outro. Agora a entrada guarda o ``lugar``, e o
-    ``lugares`` saiu do esquema (a migração é :func:`migrar_o_documento`).
-
-    ``lugar`` É A IDENTIDADE, E O ``caminho`` NÃO SE GUARDA
-    -------------------------------------------------------
-
-    ``lugar`` é o controlador PCI mais a cadeia de portas (``utils/lugar``, a
-    grafia do ``ID_PATH`` do udev): o lugar do metal, que não muda entre boots.
-    O caminho de barramento (``3-1.1.4``) carrega o número do barramento, que
-    é a ORDEM em que os controladores sobem, e muda com um kernel novo ou uma
-    placa a mais. Ele se CALCULA na leitura (:func:`caminho_da_porta`, com os
-    controladores deste boot). O :attr:`caminho` deste modelo é o que os nós
-    dizem, para quem lê sem a leitura do barramento na mão, e nunca vai ao
-    disco.
-
-    Uma declaração que ainda fala em ``caminho`` (o rascunho do mapa da aba
-    Conexões, a janela de calibração) continua valendo: o caminho vira o nó
-    do buraco (:meth:`_o_caminho_vira_o_buraco`).
-
-    ``filha_de`` é o número da entrada que hospeda a EXTENSÃO. Cabo de extensão
-    passivo não tem descritor USB — o dongle na ponta enumera como se estivesse
-    na entrada do hub, e nenhuma leitura de ``/sys``, hoje ou nunca, distingue
-    os dois casos. Quem sabe é o usuário, porque o usuário disse; não há detecção e não há
-    palpite.
-
-    O nome é ``filha_de`` e não "mãe" por construção: "mãe" escrito sem acento
-    dentro de string é exatamente o que o portão de acentuação reprova (ver o
-    cabeçalho deste módulo).
-
-    ``nos`` É O QUE ALCANÇA A ENTRADA **VAZIA**
-    -------------------------------------------
-
-    ``nos`` nomeia o BURACO (``usb1-port5``), e o nó do buraco responde
-    ``state=not attached`` com o buraco vazio — MEDIDO em 25/08/2026: 38 nós de
-    entrada, todos respondendo ``state`` e ``connect_type``, com e
-    sem aparelho. Os nós carregam o número do barramento do boot em que foram
-    lidos: com o ``lugar`` na mão, é ele que responde onde a entrada está.
-
-    A lista tem DOIS elementos quando o buraco é 3.x e o kernel publicou o
-    ``peer``: um buraco USB 3.0 tem um nó no hub-raiz 2.0 e outro no 3.x, e o
-    DualSense (que é 2.0) sempre enumera no lado 2.0. Sem a lista, o produto
-    acha que são dois buracos e manda a pessoa se ajoelhar atrás do gabinete
-    duas vezes pelo mesmo furo.
-
-    **Entrada vazia não tem entrada aqui.** ``_podar`` tira ``None`` e vazio do
-    documento antes de escrever, e a ausência é a resposta "aqui não tem nada"
-    — a mesma gramática de "não sei" do arquivo inteiro.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     lugar: str | None = None
@@ -335,7 +255,6 @@ class PortaDeclarada(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _o_extensor_de_antes_e_a_chave(cls, valor: Any) -> Any:
-        """``liga: extensor`` (até 04/10/2026) é a chave ``extensor`` — a leitura aceita as duas."""
         if not isinstance(valor, Mapping) or valor.get("liga") != "extensor":
             return valor
         corpo = dict(valor)
@@ -346,7 +265,6 @@ class PortaDeclarada(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _o_caminho_vira_o_buraco(cls, valor: Any) -> Any:
-        """``caminho`` é palavra de quem ESCREVE, e vira o nó do buraco."""
         if not isinstance(valor, Mapping) or "caminho" not in valor:
             return valor
         corpo = dict(valor)
@@ -371,19 +289,11 @@ class PortaDeclarada(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def caminho(self) -> str | None:
-        """O caminho do aparelho 2.0 neste buraco, PELOS NÓS — ``None`` sem nó.
-
-        Não vai ao disco (quem grava tira os campos calculados). Quem tem a
-        leitura do barramento na mão pergunta a :func:`caminho_da_porta` com os
-        controladores deste boot, que é o que responde depois de um boot que
-        trocou a ordem dos barramentos.
-        """
         return caminho_da_porta(self) or None
 
     @field_validator("lugar")
     @classmethod
     def _lugar_e_o_do_metal(cls, valor: str | None) -> str | None:
-        """O lugar de uma ENTRADA, com a cadeia de portas: ``pci-X`` sozinho é o"""
         if valor is None:
             return None
         partes = partes_do_lugar(valor)
@@ -407,7 +317,6 @@ class PortaDeclarada(BaseModel):
     @field_validator("nome")
     @classmethod
     def _nome_aparado(cls, valor: str | None) -> str | None:
-        """Espaço em volta sai; nome vazio é ``None``; até 24 caracteres."""
         if valor is None:
             return None
         limpo = valor.strip()
@@ -445,8 +354,6 @@ _SEM_OS_CALCULADOS: dict[str, Any] = {
 
 
 class MapaDaMesa(BaseModel):
-    """O gabinete do usuário, desenhado por ele — o que ``/sys`` não tem como saber."""
-
     model_config = ConfigDict(extra="forbid")
 
     faces: list[FaceDeclarada] = Field(default_factory=list)
@@ -478,7 +385,6 @@ class MapaDaMesa(BaseModel):
     @field_validator("fora")
     @classmethod
     def _fora_sao_lugares_de_entrada(cls, valor: list[str]) -> list[str]:
-        """Lugares de entrada, sem repetir, e com o teto das entradas."""
         vistos: list[str] = []
         for lugar in valor:
             partes = partes_do_lugar(lugar)
@@ -511,29 +417,6 @@ _TETO_DA_ORDEM_DOS_ADAPTADORES = 63
 
 
 class AdaptadorDeclarado(BaseModel):
-    """Um adaptador Bluetooth pelo ENDEREÇO: o nome que o usuário deu a ele.
-
-    ``D-2609-O-ADAPTADOR-TEM-NOME-PROPRIO`` (26/09/2026), pedido para separar
-    o nome das entradas do nome dos dispositivos, que se confundiam.
-    Revoga a herança da D3: com o adaptador levando o nome da porta, as
-    entradas que o usuário numerou no Mapear viraram adaptadores «15» e «13». O
-    nome é do APARELHO e vai com ele de porta em porta; o da entrada fica em
-    :class:`PortaDeclarada`. O ``Alias`` do BlueZ é a projeção deste campo, e
-    quem a escreve é o ``bt_active_mode.sh`` — o escritor único do ``Alias``.
-
-    É O ÚNICO NOME DO ADAPTADOR desde a A-ENTRADA-TEM-UM-REGISTRO-SO-01
-    (28/09/2026): os nomes que o adaptador herdava da porta (a D3) ainda
-    moravam em ``lugares`` («Centro», «Esquerda», «Direita», contra o «Meio»
-    daqui), e saíram na migração (:func:`migrar_o_documento`).
-
-    E A ORDEM DA CAIXA DELE também mora aqui desde então: a posição em que
-    o usuário o arrastou na Conexões (25/09/2026: segurar a área do conector e
-    arrastar para mudar a ordem entre eles). A ordem morava no
-    ``gui_preferences.json``, pela chave do LUGAR (a D3): o terceiro registro
-    do mesmo adaptador, e uma chave que mudava quando ele mudava de porta.
-
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     nome: str | None = None
@@ -546,12 +429,6 @@ TIPOS_DO_APARELHO = (
 
 
 class AparelhoDeclarado(BaseModel):
-    """O que um aparelho do Bluetooth é, pela palavra da pessoa e pelo ENDEREÇO dele.
-
-    O Bluetooth nem sempre diz o tipo (``Icon``, ``Class`` e ``Appearance`` ausentes), e a linha
-    ficava com «?» para sempre. A escolha da pessoa vence a adivinhação e sobrevive à releitura.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     tipo: Literal[
@@ -569,7 +446,6 @@ _MAXIMO_DO_NOME_DO_ACIONADOR = 128
 
 
 def chave_do_acionador(vendor: object, product: object, nome: object, fisico: object) -> str:
-    """A identidade de um aparelho de entrada, pelo que o kernel diz dele, sem endereço nenhum."""
     import hashlib
 
     def _hex4(valor: object) -> str:
@@ -588,8 +464,6 @@ RAIZ_DAS_ENTRADAS = "/sys/class/input"
 
 
 class AparelhoDeEntrada(NamedTuple):
-    """Um nó ``eventN`` de ``/sys/class/input``, pelo que o kernel diz dele."""
-
     evento: str
     nome: str
     fisico: str
@@ -632,22 +506,16 @@ _PRAZO_DO_BROKER_DO_ACIONADOR_S = 0.5
 
 
 class SemPermissaoDeLerError(PermissionError):
-    """O ``PermissionError`` da abertura do nó, dito pela frase do que fazer."""
-
     def __str__(self) -> str:
         return FRASE_SEM_PERMISSAO_DE_LER
 
 
 class AparelhoNaoAbreError(OSError):
-    """O ``OSError`` da abertura do nó que não é de permissão, dito pela frase do aparelho."""
-
     def __str__(self) -> str:
         return FRASE_O_APARELHO_NAO_ABRE
 
 
 class AcionadorNaoAutorizadoError(SemPermissaoDeLerError):
-    """O broker serve só o aparelho da lista do root, e a chave deste não está na lista."""
-
     def __str__(self) -> str:
         return FRASE_O_APARELHO_NAO_FOI_AUTORIZADO
 
@@ -656,12 +524,6 @@ def autorizar_o_acionador(
     chave: str, teclas: Iterable[int] | None = None, *, pkexec: str | None = None,
     ajudante: str | None = None, rodar: Callable[..., Any] | None = None,
 ) -> str | None:
-    """Pela senha de administrador (``pkexec``), abre a lista do root para ``chave``.
-
-    Sem ``teclas``, abre o bilhete de aprender a PRÓXIMA tecla (vale uma tecla e dois minutos);
-    com ``teclas``, grava esses códigos na lista. A lista só cresce por aqui.
-
-    Devolve a frase do que faltou, ou None quando a lista aceitou."""
     import shutil
     import subprocess
 
@@ -689,7 +551,6 @@ def autorizar_o_acionador(
 
 
 def retirar_o_acionador_autorizado(chave: str) -> None:
-    """Pede ao broker que tire ``chave`` da lista (só estreita, sem senha); best effort."""
     from hefesto_dualsense4unix.integrations.hidraw_broker_client import HidrawBrokerClient
 
     cliente = HidrawBrokerClient(timeout_s=_PRAZO_DO_BROKER_DO_ACIONADOR_S)
@@ -702,19 +563,11 @@ def retirar_o_acionador_autorizado(chave: str) -> None:
 
 
 def frase_da_recusa_de_ler(erro: OSError) -> str:
-    """A frase de quem usa para a abertura recusada: a da permissão, ou a do aparelho."""
     return (FRASE_SEM_PERMISSAO_DE_LER if isinstance(erro, PermissionError)
             else FRASE_O_APARELHO_NAO_ABRE)
 
 
 class AparelhoRetransmitido:
-    """O aparelho de entrada que o broker lê e retransmite: só as teclas declaradas chegam.
-
-    Tem a forma que a ponte dos acionadores e a espera da tecla usam do ``evdev.InputDevice``
-    (``fd``, ``read_one``, ``active_keys``, ``grab``, ``ungrab``, ``close``), sobre a ponta
-    ``SOCK_SEQPACKET`` do fluxo do broker. O ``SYN_DROPPED`` não chega: o broker o resolve e manda
-    a diferença das teclas. Leitura em fim de fluxo levanta ``OSError`` (o aparelho saiu)."""
-
     def __init__(self, ponta: Any, caminho: str) -> None:
         self.path = caminho
         self._sock = ponta
@@ -747,7 +600,6 @@ class AparelhoRetransmitido:
                 sec=sec, usec=usec, type=tipo, code=codigo, value=valor))
 
     def read_one(self) -> Any:
-        """O próximo evento, ou ``None`` se nada chegou."""
         if not self._fila:
             self._puxar()
         return self._fila.pop(0) if self._fila else None
@@ -766,9 +618,6 @@ class AparelhoRetransmitido:
 
 
 def _aparelho_retransmitido(fd: int, caminho: str) -> AparelhoRetransmitido:
-    """O fluxo que o broker serviu (a ponta do socket), no formato do leitor do daemon.
-
-    Na recusa (``OSError``), o ``fd`` segue aberto: fechá-lo é de quem chamou."""
     import errno
     import socket
 
@@ -782,7 +631,6 @@ def _aparelho_retransmitido(fd: int, caminho: str) -> AparelhoRetransmitido:
 def _pedir_o_acionador_ao_broker(
     no: str, chave: str, aprender: bool = False
 ) -> tuple[int | None, str]:
-    """``(fd, motivo)`` do fluxo pelo ``open`` do broker, numa conexão curta; fd None = recusado."""
     from hefesto_dualsense4unix.integrations.hidraw_broker_client import HidrawBrokerClient
 
     cliente = HidrawBrokerClient(timeout_s=_PRAZO_DO_BROKER_DO_ACIONADOR_S)
@@ -800,15 +648,6 @@ def abrir_o_aparelho_de_entrada(
     aprender: bool = False,
     pedir_ao_broker: Callable[..., int | tuple[int | None, str] | None] | None = None,
 ) -> Any:
-    """O ``/dev/input/<evento>`` aberto pelo evdev, sem prender (quem prende é a ponte, no jogo).
-
-    O nó que o sistema não deixa abrir se pede ao broker pela identidade do aparelho (a
-    :func:`chave_do_acionador` que o ``/sys`` diz dele): o broker lê o nó e retransmite só as
-    teclas declaradas (:class:`AparelhoRetransmitido`); a permissão do nó não muda e nenhum fd de
-    evdev sai dele. ``aprender`` pede a próxima tecla, qualquer uma, e só vale com o bilhete que a
-    senha abre (:func:`autorizar_o_acionador` sem teclas). Sem o fluxo, levanta
-    ``SemPermissaoDeLerError`` (a frase do que fazer); o nó que some ou não abre levanta
-    ``AparelhoNaoAbreError``, com a frase dele."""
     import evdev
 
     caminho = f"/dev/input/{evento}"
@@ -838,7 +677,6 @@ def abrir_o_aparelho_de_entrada(
 
 
 def aparelhos_de_entrada(raiz: Any = None) -> list[AparelhoDeEntrada]:
-    """Os nós de evento que o kernel lista, sem abrir nenhum (só ``/sys``)."""
     base = Path(RAIZ_DAS_ENTRADAS if raiz is None else raiz)
     try:
         nos = sorted(base.glob("event*"), key=lambda n: (len(n.name), n.name))
@@ -860,8 +698,6 @@ _TECLA_A = 30
 
 
 def _bits_de(texto: str) -> int:
-    """O mapa de bits de ``capabilities/key``: palavras de ``unsigned long`` em hex, a de cima
-    primeiro."""
     import ctypes
 
     largura = ctypes.sizeof(ctypes.c_ulong) * 8
@@ -873,8 +709,6 @@ def _bits_de(texto: str) -> int:
 
 
 def _nao_e_aparelho_de_verdade(no: Path) -> bool:
-    """O nó que o kernel marca como soldado na máquina (``removable`` = ``fixed``) ou que nasceu em
-    ``/sys/devices/virtual`` (um remapeador ou um ``uinput`` se diz USB sem ser)."""
     try:
         pasta = (no / "device").resolve()
     except OSError:
@@ -888,12 +722,6 @@ def _nao_e_aparelho_de_verdade(no: Path) -> bool:
 
 
 def acionadores_possiveis(raiz: Any = None) -> list[AparelhoDeEntrada]:
-    """Um nó por aparelho USB removível que tem tecla de teclado, sem abrir nenhum (só ``/sys``).
-
-    Fica o aparelho que é teclado (``KEY_A`` no mapa de teclas) no barramento USB e fora do que o
-    kernel marca como soldado ou virtual; o mouse, a webcam, os botões do sistema, o touchpad e o
-    controle de jogo não têm a tecla. Os nós do mesmo caminho físico (um teclado tem vários
-    ``eventN``) viram uma linha só, a do primeiro com a tecla."""
     base = Path(RAIZ_DAS_ENTRADAS if raiz is None else raiz)
     grupos: dict[str, AparelhoDeEntrada] = {}
     for a in aparelhos_de_entrada(base):
@@ -909,14 +737,6 @@ def acionadores_possiveis(raiz: Any = None) -> list[AparelhoDeEntrada]:
 
 
 class AcionadorDeclarado(BaseModel):
-    """Um aparelho de entrada que vira fonte de botões de um controle (a linha dele na Conexões).
-
-    ``controle`` é a chave do controle que recebe as teclas (doze hex, a mesma de ``controles``);
-    ``teclas`` vai do código da tecla no evdev ao botão do pad virtual daquele controle, um dos
-    ``core/remapeamento_de_botao.REMAPEAVEIS``. ``nome`` é o que o kernel diz do aparelho, para a
-    tela; quem o acha de novo é a chave. ``{"teclas": {c: None}}`` esquece uma tecla.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     nome: str | None = None
@@ -961,54 +781,6 @@ class AcionadorDeclarado(BaseModel):
 CAMPOS_QUE_SAIRAM_DO_CONTROLE: Final = frozenset({"apoia"})
 
 class ControleDeclarado(BaseModel):
-    """O que um controle não anuncia sobre si.
-
-    ``modo`` é a chave física do 8BitDo e afins, escolhida ANTES de ligar e que o
-    aparelho não informa. ``botoes`` é só o desenho que aparece na tela — nada é
-    remapeado no controle. ``cor`` é texto no arquivo, mas a tela só oferece os nomes
-    de fábrica (a lista da Conexões): um nome escrito à mão aqui aparece lá, e não pinta
-    nada se o mapa não o conhece. **Eram
-    SEIS até 25/08/2026, e passaram a ser TODOS desde a LEX-5**, que trocou a fileira de
-    botões por busca — ver ``app/actions/external_controllers.py``,
-    ``cores_para_busca``. O número não volta a aparecer aqui de propósito: o
-    dono da lista é ``integrations/cor_do_plastico.NOMES_DE_FABRICA``, que desde
-    25/09/2026 LÊ o ``docs/data/cores-do-dualsense.csv`` — os sete nomes que ele
-    devia ao mapa (``ONDA-CONEXOES-12``) chegaram com a
-    O-CONTROLE-NUNCA-VISTO-TEM-NOME-E-COR-01.
-
-    ``cor`` guarda a DECLARAÇÃO do usuário, e só essa. A cor LIDA do aparelho nunca
-    chega aqui: em 29/08/2026 mediu-se que a cor lida não é persistida em lugar nenhum
-    — ``_chegou_a_cor`` a guarda em memória de sessão e a janela reaprende do
-    zero a cada abertura.
-
-    ``microfone`` é a ponte de mic por Bluetooth DAQUELE controle
-    (``QUATRO-MICROFONES-01``, 22/08/2026, decisão do produto: por controle). Mora
-    aqui, e não no perfil, pela razão do cabeçalho de
-    ``daemon/subsystems/bt_mic.py``: um microfone que liga ao trocar de jogo é
-    exatamente a surpresa que aquele módulo recusa.
-
-    **OS TRÊS VALORES MUDARAM DE SIGNIFICADO EM 18/09/2026**, por ordem de produto:
-    todo controle nasce com tudo, microfone, giroscópio e o resto.
-
-    ==========  =====================================================
-    ``None``    ninguém disse nada → **o microfone LIGA**. É um
-                DualSense; ter microfone é fato do aparelho.
-    ``False``   o usuário desligou. É o ÚNICO registro de que disse não, e
-                é o que impede o produto de religar no próximo boot.
-    ``True``    ligado — como sempre foi, para quem já declarou.
-    ==========  =====================================================
-
-    **FATO SUBSTITUÍDO, e a razão dele continua de pé com outro nome.** Esta
-    linha dizia *"Só ``True`` chega ao disco; desligar escreve ``None``, porque
-    'nunca pedi' e 'não quero' deixam a ponte no chão do mesmo jeito — e um
-    ``false`` gravado seria um valor de catálogo para o silêncio"*. Era verdade
-    enquanto o default FOSSE o silêncio. Invertido o default, ``None`` deixou
-    de ser um jeito de desligar: seria o botão que não desliga. O medo que a
-    regra velha protegia — o default entrando disfarçado de escolha do usuário — hoje
-    se protege pelo outro lado: é o ``false`` no disco que impede o produto de
-    decidir sozinho por cima do usuário.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     modo: Literal["xinput", "dinput", "switch"] | None = None
@@ -1022,8 +794,6 @@ class ControleDeclarado(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _sem_os_campos_que_sairam(cls, bruto: Any) -> Any:
-        """O documento antigo traz campo que o produto não lê mais: entra sem o campo, e a
-        gravação seguinte o tira do disco (D-0212-O-APOIO-SAI-DO-PRODUTO)."""
         if isinstance(bruto, Mapping) and CAMPOS_QUE_SAIRAM_DO_CONTROLE & bruto.keys():
             return {k: v for k, v in bruto.items() if k not in CAMPOS_QUE_SAIRAM_DO_CONTROLE}
         return bruto
@@ -1031,7 +801,6 @@ class ControleDeclarado(BaseModel):
     @field_validator("nome")
     @classmethod
     def _nome_aparado_e_do_tamanho_do_alias(cls, valor: str | None) -> str | None:
-        """Espaço em volta sai; nome vazio é ``None`` — "o usuário não deu nome"."""
         if valor is None:
             return None
         limpo = valor.strip()
@@ -1047,7 +816,6 @@ class ControleDeclarado(BaseModel):
     @field_validator("cor")
     @classmethod
     def _cor_aparada_do_tamanho_e_sem_controle(cls, valor: str | None) -> str | None:
-        """O nome dado ao plástico: aparado, até 248 bytes e sem caractere de controle."""
         if valor is None:
             return None
         limpo = valor.strip()
@@ -1070,8 +838,6 @@ _MAXIMO_DE_LANCADORES = 32
 
 
 class LancadorDeclarado(BaseModel):
-    """Um lançador ou emulador que o USUÁRIO acrescentou — ou onde um de fábrica está."""
-
     model_config = ConfigDict(extra="forbid")
 
     rotulo: str
@@ -1108,7 +874,6 @@ class LancadorDeclarado(BaseModel):
 
     @model_validator(mode="after")
     def _sem_agulha_nao_ha_o_que_procurar(self) -> LancadorDeclarado:
-        """Um lançador sem ``atalhos`` **e** sem ``comandos`` é INACHÁVEL."""
         if not self.atalhos and not self.comandos:
             raise ValueError(
                 f"o lançador {self.rotulo!r} não diz onde procurar: sem um "
@@ -1119,31 +884,12 @@ class LancadorDeclarado(BaseModel):
 
 
 class OrcamentoDeclarado(BaseModel):
-    """O teto da mesa inteira — as abas seguem mandando, só não passam daqui.
-
-    A chave é ``max``, nunca o rótulo ``"Máximo"``: o valor é o mesmo de
-    ``profiles/schema.py:34`` (``RUMBLE_CUSTOM_MULT_MAX``), e o rótulo de tela sai de
-    ``_POLICY_LABEL`` (``app/actions/rumble_actions.py:68-73``). Gravar o rótulo faria o
-    ``extra="forbid"`` recusar o DOCUMENTO INTEIRO, e o sintoma na tela seria
-    "não consegui gravar", não "valor inválido".
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     teto: Literal["economia", "balanceado", "max", "auto"] | None = None
 
 
 class GestoDeclarado(BaseModel):
-    """O que o usuário escolheu para UM gesto do controle (OS-GESTOS-DO-CONTROLE-01).
-
-    ``faz`` é um token de ``core/acoes_do_gesto.ACOES``; ``script`` é o caminho
-    do arquivo escolhido, e só existe com ``faz == "script"``. A forma é
-    conferida aqui; a conferência do ARQUIVO (dono, permissão, ``#!``) é de
-    ``acoes_do_gesto.conferir_o_script``, que a tela chama ao escolher e o
-    daemon chama ao rodar — o disco muda entre as duas, e o esquema não lê
-    disco.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     faz: str
@@ -1153,7 +899,6 @@ class GestoDeclarado(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _so_o_script_guarda_caminho(cls, valor: Any) -> Any:
-        """Trocar o script por outro ato larga o caminho."""
         from hefesto_dualsense4unix.core.acoes_do_gesto import SCRIPT
 
         if isinstance(valor, Mapping) and valor.get("faz") != SCRIPT and "script" in valor:
@@ -1181,7 +926,7 @@ class GestoDeclarado(BaseModel):
 
 
 SECOES_DO_CONTROLE_NO_COMPUTADOR: tuple[str, ...] = (
-    "leds", "speaker", "mic", "rumble", "sensores", "ativacao", "analogicos",  # (noqa-acento)
+    "leds", "speaker", "mic", "rumble", "sensores", "ativacao", "analogicos",
     "triggers",
 )
 
@@ -1194,8 +939,6 @@ CAMPOS_GLOBAIS_DO_GATILHO_NO_COMPUTADOR: tuple[str, ...] = ("modo",)
 
 
 class MouseDoComputador(BaseModel):
-    """As velocidades do mouse emulado e o perfil de point and click; o liga é do jogo."""
-
     model_config = ConfigDict(extra="forbid")
 
     speed: int | None = None
@@ -1211,8 +954,6 @@ class MouseDoComputador(BaseModel):
 
 
 class ArranjoDoComputador(BaseModel):
-    """O arranjo do Point and click do próprio computador: botões e teclas, sem perfil."""
-
     model_config = ConfigDict(extra="forbid")
 
     button_actions: dict[str, str] | None = None
@@ -1227,8 +968,6 @@ class ArranjoDoComputador(BaseModel):
 
 
 class ComputadorGlobal(BaseModel):
-    """O «todo controle» do computador: o que vale em todo controle, e no novo."""
-
     model_config = ConfigDict(extra="forbid")
 
     leds: LedsConfig | None = None
@@ -1252,7 +991,6 @@ class ComputadorGlobal(BaseModel):
     @field_validator("triggers")
     @classmethod
     def _do_gatilho_global_so_o_modo(cls, valor: TriggersConfig | None) -> TriggersConfig | None:
-        """O efeito é de cada controle: do gatilho global, o computador guarda só o modo."""
         if valor is not None:
             do_jogo = sorted(
                 c for c in valor.model_fields_set
@@ -1264,7 +1002,6 @@ class ComputadorGlobal(BaseModel):
 
     @model_validator(mode="after")
     def _botoes_e_teclas_pelo_dono(self) -> ComputadorGlobal:
-        """Os botões e as teclas passam pelas regras do perfil, que é o dono de ambos."""
         if self.button_actions is None and self.key_bindings is None:
             return self
         Profile.model_validate({
@@ -1277,8 +1014,6 @@ class ComputadorGlobal(BaseModel):
 
 
 class ComputadorDeclarado(BaseModel):
-    """O padrão do computador: ``global`` e cada controle pela identidade."""
-
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     global_: ComputadorGlobal = Field(default_factory=ComputadorGlobal, alias="global")
@@ -1344,8 +1079,6 @@ class ComputadorDeclarado(BaseModel):
 
 
 class MaquinaConfig(BaseModel):
-    """O documento inteiro. Nasce todo em "não sei", e é assim que ele é útil."""
-
     model_config = ConfigDict(extra="forbid")
 
     version: Literal[1] = 1
@@ -1365,7 +1098,6 @@ class MaquinaConfig(BaseModel):
     @field_validator("comandos_dos_eventos", mode="before")
     @classmethod
     def _chave_e_o_slug_e_none_esquece_o_comando(cls, valor: Any) -> Any:
-        """A chave é o slug do perfil; ``{"comandos_dos_eventos": {s: None}}`` esquece o comando."""
         if not isinstance(valor, Mapping):
             return valor
         vivos = {k: v for k, v in valor.items() if v is not None}
@@ -1406,7 +1138,6 @@ class MaquinaConfig(BaseModel):
     @field_validator("lancadores", mode="before")
     @classmethod
     def _o_none_e_o_esquecimento(cls, valor: Any) -> Any:
-        """``{"lancadores": {"x": None}}`` **APAGA** o ``x``. É o único desfazer."""
         if not isinstance(valor, Mapping):
             return valor
         vivos = {k: v for k, v in valor.items() if v is not None}
@@ -1428,7 +1159,6 @@ class MaquinaConfig(BaseModel):
     @field_validator("adaptadores", mode="before")
     @classmethod
     def _chave_e_o_endereco_e_none_esquece(cls, valor: Any) -> Any:
-        """A chave é o endereço em doze hex; ``{"adaptadores": {c: None}}`` esquece."""
         if not isinstance(valor, Mapping):
             return valor
         vivos = {k: v for k, v in valor.items() if v is not None}
@@ -1447,7 +1177,6 @@ class MaquinaConfig(BaseModel):
     @field_validator("aparelhos", mode="before")
     @classmethod
     def _chave_e_o_endereco_e_none_esquece_o_aparelho(cls, valor: Any) -> Any:
-        """A chave é o endereço em doze hex; ``{"aparelhos": {c: None}}`` esquece a escolha."""
         if not isinstance(valor, Mapping):
             return valor
         vivos = {k: v for k, v in valor.items() if v is not None}
@@ -1466,7 +1195,6 @@ class MaquinaConfig(BaseModel):
     @field_validator("acionadores", mode="before")
     @classmethod
     def _chave_do_acionador_e_none_esquece(cls, valor: Any) -> Any:
-        """A chave é a :func:`chave_do_acionador`; ``{"acionadores": {c: None}}`` esquece."""
         if not isinstance(valor, Mapping):
             return valor
         vivos = {k: v for k, v in valor.items() if v is not None}
@@ -1481,11 +1209,6 @@ class MaquinaConfig(BaseModel):
     @field_validator("gestos", mode="before")
     @classmethod
     def _gesto_conhecido_e_none_devolve_o_de_fabrica(cls, valor: Any) -> Any:
-        """A chave é um gesto do controle; ``{"gestos": {g: None}}`` esquece a escolha.
-
-        Os de fábrica e os novos (`acoes_do_gesto.TODOS_OS_GESTOS`). Só um gesto de fábrica com
-        combo pode ser ``removido``: o PS sozinho não é combo, e o novo sai por ``None``.
-        """
         if not isinstance(valor, Mapping):
             return valor
         from hefesto_dualsense4unix.core.acoes_do_gesto import (
@@ -1506,14 +1229,12 @@ class MaquinaConfig(BaseModel):
 
 
 def entradas_do_mapa(mapa: MapaDaMesa) -> frozenset[str]:
-    """Todo número de entrada do desenho — das faces e das entradas avulsas."""
     numeros = {numero for face in mapa.faces for numero in face.portas}
     numeros.update(mapa.portas)
     return frozenset(numeros)
 
 
 def entrada_do_lugar(maquina: MaquinaConfig, lugar: str) -> str | None:
-    """O número DO USUÁRIO para este lugar — ``None`` quando nenhuma entrada o guarda."""
     if not lugar:
         return None
     achadas = [numero for numero, porta in maquina.mapa.portas.items() if porta.lugar == lugar]
@@ -1521,7 +1242,6 @@ def entrada_do_lugar(maquina: MaquinaConfig, lugar: str) -> str | None:
 
 
 def lugar_da_entrada(maquina: MaquinaConfig, numero: str) -> str | None:
-    """O lugar que a entrada ``numero`` guarda — o inverso de :func:`entrada_do_lugar`."""
     porta = maquina.mapa.portas.get(numero)
     if porta is None or not porta.lugar:
         return None
@@ -1531,7 +1251,6 @@ def lugar_da_entrada(maquina: MaquinaConfig, numero: str) -> str | None:
 def caminho_da_porta(
     porta: PortaDeclarada, controladores: Mapping[int, str] | None = None
 ) -> str:
-    """O caminho do aparelho 2.0 nesta entrada NESTE boot — ``""`` quando não se sabe."""
     if porta.lugar and controladores:
         do_lugar = caminhos_do_lugar(porta.lugar, controladores)
         if do_lugar:
@@ -1542,7 +1261,6 @@ def caminho_da_porta(
 def caminhos_da_porta(
     porta: PortaDeclarada, controladores: Mapping[int, str] | None = None
 ) -> tuple[str, ...]:
-    """Os caminhos em que um aparelho desta entrada pode estar agora."""
     principal = caminho_da_porta(porta, controladores)
     pelos_nos = [c for c in (caminho_do_no(no) for no in porta.nos) if c]
     if principal and principal != caminho_do_lado_20(porta.nos):
@@ -1554,41 +1272,6 @@ _ANTES_DA_MIGRACAO_SUFIXO = ".com-os-lugares"
 
 
 def migrar_o_documento(bruto: Mapping[str, Any]) -> dict[str, Any]:
-    """O documento com UM registro por entrada. Pura, inteira e idempotente.
-
-    Leva o que morava em ``lugares`` para dentro do ``mapa``, e o ``caminho``
-    de cada entrada para os ``nos``:
-
-    1. A AMARRA QUE VALE: ``lugares[L].entrada = N`` vira
-       ``mapa.portas[N].lugar = L`` quando o ``mapa`` concorda com a amarra — as
-       conferências que a leitura sem controladores fazia a cada pergunta
-       (``entrada_do_lugar`` até 28/09), feitas uma vez: a entrada está no
-       desenho, nenhum outro lugar diz ser essa entrada, e a entrada não tem caminho ou
-       tem o da testemunha (``lugares[L].caminho``). Sem testemunha e com
-       caminho, "não sei": a cadeia de portas sozinha confunde duas
-       portas-raiz de mesmo número em controladores diferentes
-       (ENTRADA-A-ENTRADA-02), e o Mapear reaprende o lugar.
-    2. A AMARRA QUE ANDOU: a testemunha que o ``mapa`` pôs noutra entrada (o
-       buraco andou sem a amarra, como na troca feita fora do produto em
-       26/09) leva a amarra para a ENTRADA, que é o que o reparo à mão fez.
-    3. O NOME de verdade da amarra que vale vai para ``portas[N].nome``, se a
-       posição ainda não tem nome próprio (o nome é da posição,
-       D-2609-O-NOME-E-DA-POSICAO) — a mesma relação que a reserva da leitura
-       usava, então a tela não muda. O número usado como nome
-       (``nome_que_vale`` = ``None``) não vai. Um nome de mais de 24
-       caracteres BLOQUEIA a migração daquele lugar, que fica em ``lugares``
-       como estava, e o log diz qual entrada: nada se trunca calado.
-    4. O «NÃO ALCANÇO» (``fora``) vai para ``mapa.fora``.
-    5. O NOME DE UM LUGAR SEM ENTRADA QUE VALHA sai, e o log diz quais: é o
-       nome que o adaptador herdava da porta (a D3, revogada em 26/09; o dele
-       mora em ``adaptadores``), ou o de uma amarra caducada, que a tela já não
-       mostrava. A cópia de antes (``.com-os-lugares``) os guarda.
-    6. O ``caminho`` de cada entrada vira o nó do buraco
-       (``utils/lugar.no_do_caminho``) e sai: ele se calcula na leitura. O de
-       forma torta fica, para o esquema o recusar com o resgate de sempre.
-
-    Sem ``lugares`` e sem ``caminho``, devolve uma cópia igual.
-    """
     documento: dict[str, Any] = _copia_funda(dict(bruto))
     documento.pop("luz", None)
     lugares = documento.pop("lugares", None)
@@ -1607,16 +1290,6 @@ def migrar_o_documento(bruto: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _o_extensor_vira_a_chave(portas: dict[str, Any]) -> None:
-    """``liga: extensor`` vira ``extensor: true``, e a ponta antiga se funde na entrada.
-
-    O extensor deixou de ser «o que tem na entrada» (04/10/2026): é uma chave da porta, e o
-    aparelho que está ali continua dito ali. A entrada-filha que o desenho antigo criava
-    para a ponta (``Na``, ``filha_de = N``) não tem mais o que guardar: o aparelho enumera no
-    buraco da ``N``, então os nós, o lugar, a velocidade, o hub e o nome que só a ponta tinha
-    passam para a ``N`` quando a ``N`` não os tem, quem pendia da ponta passa a pender da ``N``, e
-    a ponta sai. Nada fica só na cópia de antes, que não se refaz se outra migração já a
-    escreveu. Idempotente.
-    """
     for numero, porta in list(portas.items()):
         if not isinstance(porta, dict) or porta.get("liga") != "extensor":
             continue
@@ -1635,7 +1308,6 @@ def _o_extensor_vira_a_chave(portas: dict[str, Any]) -> None:
 
 
 def _levar_os_lugares(documento: dict[str, Any], lugares: Mapping[Any, Any]) -> dict[str, Any]:
-    """Os passos 1 a 5 de :func:`migrar_o_documento`. Devolve os bloqueados."""
     mapa = documento.get("mapa")
     if not isinstance(mapa, dict):
         mapa = {}
@@ -1748,7 +1420,6 @@ def _levar_os_lugares(documento: dict[str, Any], lugares: Mapping[Any, Any]) -> 
 
 
 def _o_caminho_vira_no(numero: str, porta: dict[str, Any]) -> None:
-    """O passo 6 de :func:`migrar_o_documento`, numa entrada."""
     caminho = porta.get("caminho")
     if caminho is None:
         porta.pop("caminho")
@@ -1767,11 +1438,6 @@ def _o_caminho_vira_no(numero: str, porta: dict[str, Any]) -> None:
 
 
 def _trava_entre_processos(*, esperar: bool = True) -> contextlib.AbstractContextManager[object]:
-    """O ``FileLock`` de ``maquina.json.lock``: o ciclo ler-fundir-gravar de um processo inteiro.
-
-    O serviço e a janela gravam o mesmo documento; a trava de fio (``MAQUINA_FILE_LOCK``) entra
-    por dentro desta. Sem ``esperar``, a trava ocupada levanta ``filelock.Timeout`` na hora.
-    """
     caminho = caminho_da_maquina()
     trava = FileLock(str(caminho.with_name(caminho.name + ".lock")))
     return trava.acquire(blocking=esperar)
@@ -1786,12 +1452,6 @@ def _no_laco_asyncio() -> bool:
 
 
 def caminho_da_maquina() -> Path:
-    """Path do ``maquina.json`` — import LAZY de ``config_dir``.
-
-    Lazy porque resolver ``config_dir()`` no topo do módulo mata o monkeypatch da
-    bateria: ``app/gui_prefs.py:19`` é a cicatriz exata dessa escolha, e é por essa escolha
-    que aquele módulo é inisolável em teste.
-    """
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir
 
     return config_dir(ensure=True) / _MAQUINA_FILE
@@ -1800,7 +1460,6 @@ def caminho_da_maquina() -> Path:
 def fundir_declaracao(
     base: Mapping[str, Any] | None, declaracao: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """``base`` com ``declaracao`` por cima, fundindo dicionário com dicionário."""
     fundido: dict[str, Any] = _copia_funda(base or {})
     for chave, valor in declaracao.items():
         anterior = fundido.get(chave)
@@ -1812,7 +1471,6 @@ def fundir_declaracao(
 
 
 def carregar_maquina() -> MaquinaConfig:
-    """A declaração do disco. **Nunca levanta** — no pior caso, tudo em "não sei"."""
     try:
         bruto = _ler_documento()
         if bruto is None:
@@ -1845,20 +1503,11 @@ SERVIDOR_DSU_PORTA_PADRAO: Final = 26760
 
 
 class ServidorDsuDeclarado(NamedTuple):
-    """O que o ``maquina.json`` diz do servidor DSU: ligado ou não, e a porta."""
-
     ligado: bool
     porta: int
 
 
 def servidor_dsu_declarado() -> ServidorDsuDeclarado:
-    """``"servidor_dsu": {"ligado": bool, "porta": int}``, campo de topo do documento.
-
-    **Nasce ligado**: ausente, ``null``, torto ou ilegível vale ligado na 26760;
-    só ``"ligado": false`` desliga. É uma chave que o schema não conhece de
-    propósito, e por isso não sobe a ``version``: ``_so_o_que_o_schema_conhece``
-    a ignora na leitura e a gravação a devolve ao arquivo. **Nunca levanta.**
-    """
     padrao = ServidorDsuDeclarado(True, SERVIDOR_DSU_PORTA_PADRAO)
     try:
         bruto = _ler_documento()
@@ -1877,33 +1526,27 @@ def servidor_dsu_declarado() -> ServidorDsuDeclarado:
 
 
 class ResultadoDaGravacao(NamedTuple):
-    """O que a gravação fez — ``gravou`` e o que a gravação teve de deixar para trás."""
-
     gravou: bool
     descartados: tuple[str, ...]
 
 
 def gravar_maquina(declaracao: Mapping[str, Any]) -> bool:
-    """:func:`gravar_maquina_com_descartes` sem a lista — ``True`` = gravou."""
     return gravar_maquina_com_descartes(declaracao).gravou
 
 
 def gravar_o_computador(computador: Mapping[str, Any]) -> bool:
-    """Troca o padrão do computador INTEIRO pelo ``computador`` dado."""
     return gravar_maquina_com_descartes(
         {"computador": dict(computador)}, substituir=("computador",)
     ).gravou
 
 
 def gravar_rascunho_da_mesa(declaracao: Mapping[str, Any]) -> bool:
-    """Grava a seção ``mesa`` como RASCUNHO — sem o gesto de "Aplicar" atrás."""
     return gravar_maquina({"mesa": dict(declaracao)})
 
 
 def gravar_maquina_com_descartes(
     declaracao: Mapping[str, Any], *, substituir: Sequence[str] = ()
 ) -> ResultadoDaGravacao:
-    """Funde a declaração PARCIAL no documento do disco, sob a trava entre processos."""
     MaquinaConfig.model_validate(dict(declaracao))
     with _trava_entre_processos(), MAQUINA_FILE_LOCK:
         try:
@@ -1976,7 +1619,6 @@ def gravar_maquina_com_descartes(
 
 
 def chave_do_controle(endereco: object) -> str | None:
-    """``aa:bb:…`` ou doze hex → a chave de ``controles`` (doze hex minúsculos)."""
     if not isinstance(endereco, str):
         return None
     chave = endereco.strip().lower().replace(":", "").replace("-", "")
@@ -1986,7 +1628,6 @@ def chave_do_controle(endereco: object) -> str | None:
 
 
 def chave_do_adaptador(endereco: object) -> str | None:
-    """``AA:BB:…`` → a chave de ``adaptadores`` (doze hex minúsculos), ou ``None``."""
     if not isinstance(endereco, str):
         return None
     chave = endereco.strip().lower().replace(":", "").replace("-", "")
@@ -1994,7 +1635,6 @@ def chave_do_adaptador(endereco: object) -> str | None:
 
 
 def nome_dado_ao_adaptador(maquina: MaquinaConfig | None, endereco: object) -> str:
-    """O nome que o usuário deu a este adaptador — ``""`` quando não deu."""
     chave = chave_do_adaptador(endereco)
     if maquina is None or chave is None:
         return ""
@@ -2003,7 +1643,6 @@ def nome_dado_ao_adaptador(maquina: MaquinaConfig | None, endereco: object) -> s
 
 
 def ordem_dos_adaptadores(maquina: MaquinaConfig | None) -> list[str]:
-    """As chaves dos adaptadores na ordem que o usuário arrastou, de cima para baixo."""
     if maquina is None:
         return []
     postos = [
@@ -2015,7 +1654,6 @@ def ordem_dos_adaptadores(maquina: MaquinaConfig | None) -> list[str]:
 
 
 def guardar_ordem_dos_adaptadores(enderecos: Sequence[str]) -> list[str]:
-    """Grava a ordem que o usuário arrastou, pelo ENDEREÇO de cada adaptador."""
     novas: list[str] = []
     for endereco in enderecos:
         chave = chave_do_adaptador(endereco)
@@ -2037,7 +1675,6 @@ def guardar_ordem_dos_adaptadores(enderecos: Sequence[str]) -> list[str]:
 
 
 def nomes_dos_controles(maquina: MaquinaConfig) -> dict[str, str]:
-    """``{chave de controle: o nome que o usuário deu}`` — só quem tem nome."""
     return {
         chave: declarado.nome
         for chave, declarado in (maquina.controles or {}).items()
@@ -2046,7 +1683,6 @@ def nomes_dos_controles(maquina: MaquinaConfig) -> dict[str, str]:
 
 
 def gravar_o_nome_do_controle(endereco: str, nome: str | None) -> bool:
-    """Grava (ou, com ``None``/vazio, esquece) o nome que o usuário deu. **Nunca levanta.**"""
     chave = chave_do_controle(endereco)
     if chave is None:
         return False
@@ -2061,7 +1697,6 @@ def gravar_o_nome_do_controle(endereco: str, nome: str | None) -> bool:
 def mudo_do_microfone(
     endereco: object, maquina: MaquinaConfig | None = None
 ) -> bool | None:
-    """O mudo que o usuário deixou no microfone DESTE controle. **Nunca levanta.**"""
     chave = chave_do_controle(endereco)
     if chave is None:
         return None
@@ -2073,7 +1708,6 @@ def mudo_do_microfone(
 
 
 def gravar_o_mudo_do_microfone(endereco: object, mudo: bool) -> bool:
-    """Grava o mudo do microfone deste controle. **Nunca levanta.**"""
     chave = chave_do_controle(endereco)
     if chave is None:
         return False
@@ -2087,7 +1721,6 @@ def gravar_o_mudo_do_microfone(endereco: object, mudo: bool) -> bool:
 
 
 def chave_do_comando(nome: object) -> str | None:
-    """A chave de ``comandos_dos_eventos``: o slug do nome, o arquivo que o produto grava e lê."""
     if not isinstance(nome, str):
         return None
     try:
@@ -2098,7 +1731,6 @@ def chave_do_comando(nome: object) -> str | None:
 
 
 def comando_do_evento(nome: object, maquina: MaquinaConfig | None = None) -> str:
-    """O «Meu comando» que este computador guarda para o perfil ``nome``. **Nunca levanta.**"""
     chave = chave_do_comando(nome)
     if chave is None:
         return ""
@@ -2108,7 +1740,6 @@ def comando_do_evento(nome: object, maquina: MaquinaConfig | None = None) -> str
 
 
 def gravar_os_comandos_dos_eventos(por_nome: Mapping[str, str | None]) -> bool:
-    """Grava ``{nome do perfil: comando}``; vazio ou ``None`` esquece. **Nunca levanta.**"""
     mudanca: dict[str, str | None] = {}
     for nome, comando in por_nome.items():
         chave = chave_do_comando(nome)
@@ -2123,14 +1754,12 @@ def gravar_os_comandos_dos_eventos(por_nome: Mapping[str, str | None]) -> bool:
 
 
 def _copia_funda(no: Any) -> Any:
-    """Cópia dos dicionários aninhados, para a fusão nunca escrever no de origem."""
     if isinstance(no, Mapping):
         return {chave: _copia_funda(valor) for chave, valor in no.items()}
     return no
 
 
 def _so_o_que_o_schema_conhece(bruto: Mapping[str, Any]) -> dict[str, Any]:
-    """O documento sem as chaves de topo que uma versão futura acrescentou."""
     return {
         campo: valor
         for campo, valor in bruto.items()
@@ -2139,7 +1768,6 @@ def _so_o_que_o_schema_conhece(bruto: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _o_que_ainda_vale(bruto: Mapping[str, Any]) -> tuple[MaquinaConfig, tuple[str, ...]]:
-    """O documento sem os CAMPOS que o schema recusa — o resto sobrevive."""
     salvo = _so_o_que_o_schema_conhece(bruto)
     descartados = tuple(
         campo
@@ -2180,7 +1808,6 @@ def _passa(modelo: type[BaseModel], valor: Any) -> bool:
 def _so_os_campos_que_passam(
     modelo: type[BaseModel], valor: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """Cada campo validado sozinho no ``modelo``: o torto e o desconhecido saem."""
     return {
         chave: dado
         for chave, dado in valor.items()
@@ -2189,7 +1816,6 @@ def _so_os_campos_que_passam(
 
 
 def _a_entrada_que_ainda_vale(porta: Any) -> Any:
-    """A entrada sem o campo torto; ``None`` quando nada da entrada sobra de pé."""
     if _passa(PortaDeclarada, porta):
         return porta
     if not isinstance(porta, Mapping):
@@ -2199,7 +1825,6 @@ def _a_entrada_que_ainda_vale(porta: Any) -> Any:
 
 
 def _a_face_que_ainda_vale(face: Any) -> Any:
-    """A face sem o campo torto e sem o número de entrada torto."""
     if _passa(FaceDeclarada, face):
         return face
     if not isinstance(face, Mapping):
@@ -2214,7 +1839,6 @@ def _a_face_que_ainda_vale(face: Any) -> Any:
 
 
 def _o_mapa_que_ainda_vale(mapa: Any) -> dict[str, Any] | None:
-    """O ``mapa`` com cada entrada e cada face resgatadas uma a uma."""
     if not isinstance(mapa, Mapping):
         return None
     saida: dict[str, Any] = {}
@@ -2247,10 +1871,6 @@ _O_RESGATE_POR_DENTRO: dict[str, Callable[[Any], Any]] = {
 
 
 def _os_controles_que_ainda_valem(controles: Any) -> dict[str, Any] | None:
-    """Cada controle com os campos que passam sozinhos; ``None`` quando nenhum fica de pé.
-
-    O campo torto de um controle (um ``cor`` com caractere de controle) sai sozinho: o resto
-    daquele controle e os outros controles seguem declarados."""
     if not isinstance(controles, Mapping):
         return None
     saida: dict[str, Any] = {}
@@ -2264,7 +1884,6 @@ def _os_controles_que_ainda_valem(controles: Any) -> dict[str, Any] | None:
 
 
 def _o_computador_que_ainda_vale(computador: Any) -> dict[str, Any] | None:
-    """O ``computador`` com cada seção global e cada controle validados sozinhos."""
     if not isinstance(computador, Mapping):
         return None
     saida: dict[str, Any] = {}
@@ -2284,12 +1903,6 @@ def _o_computador_que_ainda_vale(computador: Any) -> dict[str, Any] | None:
 
 
 def _migrar_no_disco(bruto: dict[str, Any]) -> dict[str, Any]:
-    """:func:`migrar_o_documento` e :func:`conferir_a_placa` na leitura, e o arquivo regravado.
-
-    A regravação relê e grava sob a trava entre processos. Dentro do laço asyncio, nenhuma
-    espera pela trava de outro (``D-3110-O-LACO-DO-DAEMON-NUNCA-ESPERA-TRAVA-DE-OUTRO``): ocupada, a
-    leitura devolve o migrado sem gravar, e a próxima leitura fora do laço grava.
-    """
     placa = placa_daqui()
     migrado, _ = conferir_a_placa(migrar_o_documento(bruto), placa)
     migrado, guardas = devolver_a_guarda_da_renumeracao(migrado, placa)
@@ -2323,10 +1936,6 @@ def _raiz_do_sys() -> str:
 
 
 def placa_daqui() -> dict[str, Any] | None:
-    """O fabricante e o modelo da placa-mãe, lidos uma vez por processo; ``None`` se não se leem.
-
-    Sem ``HEFESTO_RAIZ_DO_SYS``, a raiz do DMI é a do ``ler_a_placa``, o dono da raiz.
-    """
     raiz = os.environ.get(RAIZ_DO_SYS_ENV) or ""
     if raiz in _PLACAS_LIDAS:
         return _PLACAS_LIDAS[raiz]
@@ -2347,7 +1956,6 @@ def placa_daqui() -> dict[str, Any] | None:
 
 
 def familias_dos_controladores_usb() -> dict[str, str] | None:
-    """O ``vendor:device`` de cada controlador USB vivo, pelo PCI; ``None`` sem ``/sys/bus/pci``."""
     raiz = Path(_raiz_do_sys()) / "bus" / "pci" / "devices"
     try:
         nomes = tuple(sorted(os.listdir(raiz)))
@@ -2380,7 +1988,6 @@ def _secoes_deste_computador(documento: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _controladores_do_mapa(mapa: Any) -> frozenset[str]:
-    """O controlador PCI de cada ``lugar`` do mapa: das entradas e do ``fora``."""
     if not isinstance(mapa, Mapping):
         return frozenset()
     lugares: list[Any] = []
@@ -2428,7 +2035,6 @@ def _mapa_reapontado(mapa: Any, novos: Mapping[str, str]) -> Any:
 def _nos_enderecos_vivos(
     documento: dict[str, Any], vivos: Mapping[str, str] | None
 ) -> dict[str, Any] | None:
-    """O documento no endereço vivo de cada controlador do mapa; ``None`` sem reconhecê-los."""
     do_mapa = _controladores_do_mapa(documento.get("mapa"))
     if not do_mapa or vivos is None:
         return None
@@ -2463,15 +2069,6 @@ def conferir_a_placa(
     placa: Mapping[str, Any] | None,
     controladores: Callable[[], Mapping[str, str] | None] = familias_dos_controladores_usb,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
-    """O documento que vale nesta placa, e o que ele trouxe de outra (``None`` se nada).
-
-    O ``mapa``, a ``mesa`` e os ``adaptadores`` descrevem o computador. Com a
-    ``placa`` gravada diferente da lida, os três saem. Sem ``placa`` gravada, o
-    mapa é o juiz: os controladores dele reconhecidos aqui pelo que a renumeração
-    do PCI não muda (``utils/lugar.reconhecer_os_controladores``) ficam, com os
-    lugares nos endereços vivos; nenhum reconhecido e nenhum endereço vivo, os três
-    saem. Placa ou ``/sys/bus/pci`` que não se leem não carimbam e não esvaziam.
-    """
     if placa is None:
         return documento, None
     from hefesto_dualsense4unix.integrations.censo_do_gabinete import serve_para_esta_placa
@@ -2510,7 +2107,6 @@ def conferir_a_placa(
 
 
 def _guardas_de_outra_placa() -> list[Path]:
-    """As guardas ``.de-outra-placa`` ao lado do documento, da mais nova para a mais velha."""
     origem = caminho_da_maquina()
     base = origem.name + _SUFIXO_DE_OUTRA_PLACA
     try:
@@ -2537,8 +2133,6 @@ def _ler_a_guarda(guarda: Path) -> dict[str, Any] | None:
 
 
 class GuardasDaRenumeracao(NamedTuple):
-    """As guardas que voltaram ao documento e as que serviriam, mas ele já tem as seções."""
-
     devolvidas: list[Path]
     aposentadas: list[Path]
 
@@ -2548,15 +2142,6 @@ def devolver_a_guarda_da_renumeracao(
     placa: Mapping[str, Any] | None,
     controladores: Callable[[], Mapping[str, str] | None] = familias_dos_controladores_usb,
 ) -> tuple[dict[str, Any], GuardasDaRenumeracao]:
-    """O documento com o que a renumeração do PCI tirou dele, e o destino de cada guarda.
-
-    Serve só a guarda sem ``placa`` (tirada pelo mapa, não pela troca de placa), com o
-    documento gravado nesta placa e TODOS os controladores do mapa guardado reconhecidos aqui;
-    cada seção volta só se o documento não a tem. Depois de o documento ser gravado, a guarda
-    devolvida ganha o sufixo ``.devolvida`` e a que serviria sem ter o que trazer (nenhuma seção
-    guardada falta ao documento) ganha ``.aposentada``: nenhuma volta mais, e a seção esvaziada
-    depois segue vazia. A guarda que não se reconhece aqui fica.
-    """
     nada = GuardasDaRenumeracao([], [])
     faltam = [secao for secao in SECOES_DESTE_COMPUTADOR if not documento.get(secao)]
     gravada = _placa_gravada(documento)
@@ -2625,11 +2210,6 @@ def _marcar_as_guardas(guardas: GuardasDaRenumeracao) -> None:
 
 
 def _guardar_o_de_outra_placa(guardado: Mapping[str, Any]) -> Path:
-    """Grava o que veio de outra placa ao lado, em ``.de-outra-placa``, sem sobrescrever.
-
-    A mesma guarda já gravada não ganha outro arquivo: a leitura que não regrava o
-    ``maquina.json`` (disco cheio, dois processos na mesma primeira leitura) volta aqui.
-    """
     origem = caminho_da_maquina()
     base = origem.name + _SUFIXO_DE_OUTRA_PLACA
     payload = json.dumps(guardado, ensure_ascii=False, indent=2, sort_keys=True).encode()
@@ -2667,7 +2247,6 @@ def _os_mesmos_bytes(caminho: Path, payload: bytes) -> bool:
 
 
 def _guardar_a_copia_de_antes_da_migracao() -> None:
-    """Copia o arquivo de antes da migração para ``maquina.json.com-os-lugares``."""
     origem = caminho_da_maquina()
     alvo = origem.parent / (origem.name + _ANTES_DA_MIGRACAO_SUFIXO)
     with contextlib.suppress(OSError):
@@ -2676,7 +2255,6 @@ def _guardar_a_copia_de_antes_da_migracao() -> None:
 
 
 def _guardar_os_bytes_recusados() -> None:
-    """Copia o documento recusado para ``maquina.json.invalido``."""
     origem = caminho_da_maquina()
     with contextlib.suppress(OSError):
         alvo = origem.parent / (origem.name + _MAQUINA_INVALIDO_SUFIXO)
@@ -2684,7 +2262,6 @@ def _guardar_os_bytes_recusados() -> None:
 
 
 def _podar(no: Any) -> Any:
-    """Tira do documento o que é silêncio: ``None``, dicionário e lista vazios."""
     if not isinstance(no, dict):
         return no
     podado: dict[str, Any] = {}
@@ -2697,8 +2274,6 @@ def _podar(no: Any) -> Any:
 
 
 class _DocumentoIlegivelError(ValueError):
-    """O ``maquina.json`` existe e não se lê como um objeto JSON."""
-
     def __init__(self, caminho: Path, motivo: str) -> None:
         super().__init__(f"{caminho}: {motivo}")
         self.caminho = caminho
@@ -2709,12 +2284,6 @@ _ILEGIVEIS_AVISADOS: dict[str, tuple[int, int]] = {}
 
 
 def _ler_o_documento_ou_levantar() -> dict[str, Any] | None:
-    """O objeto JSON do disco; ``None`` só quando o arquivo NÃO EXISTE.
-
-    Levanta :class:`_DocumentoIlegivelError` quando o conteúdo não se lê como objeto
-    e deixa passar o ``OSError`` (permissão, disco): quem escreve precisa saber
-    a diferença entre «ausente», «ilegível» e «não consegui olhar».
-    """
     caminho = caminho_da_maquina()
     try:
         with caminho.open(encoding="utf-8") as fh:
@@ -2729,12 +2298,6 @@ def _ler_o_documento_ou_levantar() -> dict[str, Any] | None:
 
 
 def _ler_documento() -> dict[str, Any] | None:
-    """O JSON do disco quando ele é um objeto; ``None`` em qualquer outro caso.
-
-    O ilegível sai no diário uma vez por processo e por mudança do arquivo
-    (``maquina_ilegivel``, com o caminho): a leitura segue em «não sei», e a
-    gravação é quem guarda o arquivo antes de escrever por cima.
-    """
     try:
         return _ler_o_documento_ou_levantar()
     except _DocumentoIlegivelError as exc:
@@ -2757,7 +2320,6 @@ def _ler_documento() -> dict[str, Any] | None:
 
 
 def _guardar_o_ilegivel(caminho: Path) -> Path:
-    """Move o arquivo ilegível para o lado (``<nome>.ilegivel-<data>``)."""
     base = f"{caminho.name}{_SUFIXO_DO_ILEGIVEL}{time.strftime('%Y%m%d-%H%M%S')}"
     destino = caminho.with_name(base)
     n = 2
@@ -2772,7 +2334,6 @@ def _guardar_o_ilegivel(caminho: Path) -> Path:
 
 
 def _escrever(documento: dict[str, Any]) -> None:
-    """O documento inteiro no disco, ou o de antes intacto (:func:`escrever_inteiro`)."""
     escrever_inteiro(
         caminho_da_maquina(),
         json.dumps(documento, ensure_ascii=False, indent=2, sort_keys=True),

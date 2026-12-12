@@ -1,4 +1,3 @@
-"""Grava o que o usuário declarou DIRETO NO DISCO — sem daemon, sem IPC."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -23,15 +22,12 @@ MOTIVO_DISCO = "disco"
 
 @dataclass(frozen=True)
 class Recibo:
-    """O que a gravação fez. ``motivo`` é ``""`` exatamente quando ``gravou``."""
-
     gravou: bool
     motivo: str = ""
     descartados: tuple[str, ...] = field(default_factory=tuple)
 
 
 def declarar_a_mesa(declaracao: Mapping[str, Any]) -> Recibo:
-    """Funde a declaração na seção ``mesa`` do ``maquina.json``. **Nunca levanta.**"""
     return _gravar(
         lambda: ResultadoDaGravacao(gravar_rascunho_da_mesa(declaracao), ()),
         campos=sorted(declaracao),
@@ -39,14 +35,12 @@ def declarar_a_mesa(declaracao: Mapping[str, Any]) -> Recibo:
 
 
 def declarar_a_maquina(declaracao: Mapping[str, Any]) -> Recibo:
-    """Funde a declaração INTEIRA no ``maquina.json``. **Nunca levanta.**"""
     return _gravar(
         lambda: gravar_maquina_com_descartes(declaracao), campos=sorted(declaracao)
     )
 
 
 def _gravar(fazer: Callable[[], ResultadoDaGravacao], *, campos: list[str]) -> Recibo:
-    """As três respostas possíveis da gravação, viradas :class:`Recibo`."""
     try:
         resultado = fazer()
     except ValueError as exc:

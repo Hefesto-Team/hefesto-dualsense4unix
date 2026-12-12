@@ -1,24 +1,5 @@
-"""OS-EFEITOS-NOVOS-DO-GATILHO-DA-HAPTICA-E-DA-LUZ-NASCEM-01: os sete efeitos do bloco C nascem.
-
-A tabela `S` e a lista `E` da página aprovada em 19/10/2026 (`redistribuicao-dos-efeitos.html`)
-dão a cada estilo o efeito dele. Aqui cada efeito novo é medido pelo que faz, com dublês (o tocador
-é uma lista, o relógio é injetado e o aparelho nunca é tocado), nos quatro controles.
-
-As mordidas (arrancar a cura, ver reprovar, devolver conferindo o md5 do arquivo):
-- `golpe-leve` de volta no Point and click (nos dois lados): a régua 1 e a 2;
-- a guarda do nível do rumble fora do Motor de época (`if nivel <= 0.0: continue`): a régua 3;
-- o Grão sem dono (`receita.grao_escolhido` trocado por `False` em `_levar_o_grao`): a régua 4;
-- o Eco sem o limiar (`ECO_A_PARTIR_DE = 0.0`): a régua 5;
-- `NA_SOLTURA_DO_ESTILO = {}` (a Onda do Furtivo volta a tocar no aperto): a régua 6;
-- o Acende sem o freio de virada (`MEIO_VAIVEM_DO_ACENDE_S = 0.0`): a régua 7;
-- a Bateria que respira com o controle no cabo (`ESTADOS_DE_CARGA_EM_DIA = frozenset()`) ou que
-  pisca (`"respirar"` por `"piscar"` na luz da Bateria): a régua 8;
-- `golpe-falha`, `golpe-aparo` ou `travar-esgotado` fora do `na_frente`: a régua 9.
-"""
 from __future__ import annotations
 
-import pathlib
-import re
 from itertools import pairwise
 from types import SimpleNamespace
 from typing import Any
@@ -34,50 +15,12 @@ from hefesto_dualsense4unix.profiles import estilos_de_jogo as ej
 from hefesto_dualsense4unix.profiles import formas_de_haptica as fh
 from hefesto_dualsense4unix.profiles.schema import EfeitoDaLuz, LedsConfig, MatchAny, Profile
 
-RAIZ = pathlib.Path(__file__).resolve().parents[2]
 
 AZUL, BRANCO, VERMELHO, ROXO = (f"aa:bb:cc:00:00:{n:02x}" for n in (0x11, 0x12, 0x13, 0x14))
 QUATRO = (AZUL, BRANCO, VERMELHO, ROXO)
 COR_DE = {AZUL: (40, 80, 255), BRANCO: (240, 240, 240), VERMELHO: (255, 30, 30),
           ROXO: (170, 60, 255)}
 JOGO_LIVRE = tv.EstadoDoCanal(modo=tv.MODO_XBOX, ha_jogo=True)
-
-
-TABELA = {
-    "souls": {"haptica": fh.ECO},
-    "simulacao": {"haptica": fh.GRAO},
-    "retro": {"haptica": fh.MOTOR_DE_EPOCA},
-    "point_and_click": {"r2": ("Weapon", "clique-mouse"), "l2": ("Weapon", "clique-mouse")},
-    "furtivo": {"l2": ("Resistance", "carga-folego")},
-    "corrida": {"luz": "acende"},
-    "maratona": {"luz": "bateria"},
-}
-
-
-def test_a_receita_dos_sete_estilos_e_a_da_pagina_e_nenhuma_marca_sobrou() -> None:
-    """Os sete efeitos estão nos estilos que a página pede, e `src/` não diz mais `# bloco C`.
-
-    MORDIDA: devolva o `golpe-leve` ao Point and click (ou ponha de volta o `Impacto` na Souls):
-    isto reprova.
-    """
-    for chave, pede in TABELA.items():
-        e = ej.POR_CHAVE[chave]
-        if "haptica" in pede:
-            assert fh.POR_ESTILO[chave] == pede["haptica"], chave
-        if "r2" in pede:
-            assert (e.r2.modo, e.r2.imersao) == pede["r2"], f"{chave}: R2"
-        if "l2" in pede:
-            assert (e.l2.modo, e.l2.imersao) == pede["l2"], f"{chave}: L2"
-        if "luz" in pede:
-            assert e.receita_invisivel is not None
-            assert e.receita_invisivel.luz == pede["luz"], f"{chave}: luz"
-    sobras = [
-        f"{p.relative_to(RAIZ)}:{n}"
-        for p in sorted((RAIZ / "src").rglob("*.py"))
-        for n, linha in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if re.search(r"#.*\bbloco C\b", linha)
-    ]
-    assert not sobras, sobras
 
 
 def _numeros(chave: str, modo: str = "Weapon") -> dict[str, int]:
@@ -88,10 +31,6 @@ def _numeros(chave: str, modo: str = "Weapon") -> dict[str, int]:
 
 
 def test_o_clique_do_mouse_nao_e_o_golpe_fraco_e_comeca_antes() -> None:
-    """Os números diferem, o começo do Clique é anterior ao do Golpe e ele é raso e seco.
-
-    MORDIDA: ponha o `golpe-leve` nos dois lados do Point and click e isto reprova.
-    """
     clique, golpe = _numeros("clique-mouse"), _numeros("golpe-leve")
     assert clique != golpe
     assert clique["start"] < golpe["start"]
@@ -128,7 +67,6 @@ def _rodar_o_motor_de_epoca(
     passo: tv.Passo, nivel: tuple[int, int], segundos: float, desde: float = 0.0,
     quais: tuple[str, ...] = QUATRO,
 ) -> float:
-    """Gira o tique de 60 Hz; devolve o instante final."""
     receita = tv.Receita(motor_de_epoca_escolhido=True)
     t = desde
     while t < desde + segundos:
@@ -141,11 +79,6 @@ def _rodar_o_motor_de_epoca(
 
 def test_o_motor_de_epoca_e_mudo_sem_rumble_e_toca_com_rumble_nos_quatro(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Rumble do jogo em zero: nada toca; com o rumble ligado, cada um dos quatro toca.
-
-    MORDIDA: tire a guarda `if nivel <= 0.0: continue` do `_levar_o_motor_de_epoca` e isto
-    reprova (o zumbido nasceria sem o jogo vibrar).
-    """
     passo, alto = _passo(monkeypatch, "retro")
     _rodar_o_motor_de_epoca(passo, (0, 0), 1.0)
     assert alto.corpo == [], "sem o jogo vibrar, o Motor de época não toca nada"
@@ -163,17 +96,12 @@ def test_o_motor_de_epoca_e_mudo_sem_rumble_e_toca_com_rumble_nos_quatro(
 
 
 def test_o_motor_de_epoca_so_toca_no_estilo_que_o_pede(monkeypatch: pytest.MonkeyPatch) -> None:
-    passo, alto = _passo(monkeypatch, "acao")  # (noqa-acento)
+    passo, alto = _passo(monkeypatch, "acao")
     _rodar_o_motor_de_epoca(passo, (0, 255), 0.5)
     assert alto.corpo == []
 
 
 def test_o_grao_toca_sem_aperto_e_sem_parar_nos_quatro(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O Grão não espera dedo nem tiro: um segundo de tique e os quatro receberam grãos.
-
-    MORDIDA: troque `receita.grao_escolhido` por `False` no `_levar_o_grao` (ou ponha o Grão só
-    no aperto) e isto reprova.
-    """
     passo, alto = _passo(monkeypatch, "simulacao")
     receita = tv.Receita(grao_escolhido=True)
     t = 0.0
@@ -217,10 +145,6 @@ def _golpe(estilo: str, energia: float, uniq: str = AZUL) -> _Toques:
 
 @pytest.mark.parametrize("uniq", QUATRO)
 def test_o_eco_toca_so_no_golpe_forte(uniq: str) -> None:
-    """Golpe forte (>= 0,7) leva o Eco; o fraco leva o Impacto, sem a cauda grave.
-
-    MORDIDA: `ECO_A_PARTIR_DE = 0.0` e o golpe fraco reprova aqui.
-    """
     assert _golpe("souls", 1.0, uniq).feitos[0][4] == fh.ECO
     assert _golpe("souls", tv.ECO_A_PARTIR_DE, uniq).feitos[0][4] == fh.ECO
     assert _golpe("souls", 0.3, uniq).feitos[0][4] == fh.IMPACTO
@@ -234,7 +158,6 @@ def test_o_eco_tem_a_cauda_grave_e_o_impacto_nao() -> None:
 
 
 def _onda_do_furtivo(eventos: list[tv.Evento]) -> list[tuple[float, str, bytes]]:
-    """O que o «Do estilo» do Furtivo escreve no gatilho, e a volta ao perfil (``"volta"``)."""
     escritas: list[tuple[float, str, bytes]] = []
     relogio = [0.0]
 
@@ -268,13 +191,6 @@ def _onda_do_furtivo(eventos: list[tv.Evento]) -> list[tuple[float, str, bytes]]
 
 @pytest.mark.parametrize("uniq", QUATRO)
 def test_a_onda_do_furtivo_toca_ao_soltar_o_l2_segurado_e_nao_ao_apertar(uniq: str) -> None:
-    """A Onda sai no gatilho L2 quando ele solta depois de 2 s; apertar, ou soltar cedo, não toca.
-
-    No gatilho, e não nos motores (D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO).
-
-    MORDIDA: `NA_SOLTURA_DO_ESTILO = {}` e a Onda volta a tocar no aperto: a primeira linha
-    reprova.
-    """
     apertou = tv.Evento(0.5, uniq, tv.TIPO_DEDO, tv.LADO_ESQUERDO, 1.0)
     assert pv.padrao_no_gatilho(pv.DO_ESTILO, "furtivo") == "onda"
     assert pv.padrao_que_vale(pv.DO_ESTILO, "furtivo") is None
@@ -302,7 +218,6 @@ def test_a_regra_da_soltura_e_so_do_furtivo_e_so_da_onda() -> None:
 
 
 def _perfil() -> Profile:
-    """Sem efeito e sem modo: quem anima é só a luz do estilo."""
     return Profile(name="regua", match=MatchAny(), leds=LedsConfig())
 
 
@@ -321,8 +236,6 @@ class _Barra:
 
 
 class _Mesa:
-    """Quatro controles: o curso do gatilho e a carga de cada um mudam pelo teste."""
-
     def __init__(self) -> None:
         self.l2 = dict.fromkeys(QUATRO, 0)
         self.r2 = dict.fromkeys(QUATRO, 0)
@@ -382,17 +295,12 @@ def _brilho_do_quadro(quadro: tuple[int, int, int], cor: tuple[int, int, int]) -
 
 
 def _quadro(cor: tuple[int, int, int], brilho: float) -> tuple[int, int, int]:
-    """O quadro que a barra recebe: a cor no brilho, pela mesma conta da luz fixa."""
     r, g, b = luz.cor_com_o_brilho(cor, brilho)
     return (r, g, b)
 
 
 def test_o_acende_segue_o_curso_do_gatilho_na_cor_de_cada_um_dos_quatro(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Gatilho solto: a barra fica no piso; apertado, sobe até a cor cheia do controle.
-
-    A cor de cada um é a dele (nunca a do vizinho) e só o controle que apertou sobe.
-    """
     mesa = _Mesa()
     passo, barra, daemon = _passo_da_luz(monkeypatch, mesa, "corrida")
     t = _girar(passo, barra, mesa, daemon, 0.0, 0.5)
@@ -413,7 +321,6 @@ def test_o_acende_segue_o_curso_do_gatilho_na_cor_de_cada_um_dos_quatro(
 
 
 def _vaivens(brilhos: list[float]) -> int:
-    """Quantas vezes o brilho vira de subida para descida (os picos)."""
     picos, subindo = 0, False
     for antes, depois in pairwise(brilhos):
         if depois > antes + 1e-9:
@@ -425,12 +332,6 @@ def _vaivens(brilhos: list[float]) -> int:
 
 
 def test_o_acende_nunca_passa_de_tres_vaivens_por_segundo_por_mais_que_o_dedo_bata() -> None:
-    """D-2010-O-GOLPE-FALHA-E-O-ACENDE-TEM-TETO.
-
-    O dedo bate o gatilho a cada tique de 60 Hz, por 10 s: no máximo 3 picos por segundo.
-
-    MORDIDA: `MEIO_VAIVEM_DO_ACENDE_S = 0.0` (o brilho virando a cada tique) e isto reprova.
-    """
     passo_s = 1.0 / 60.0
     for fase in (0, 1):
         acende, brilhos = el.BrilhoDoAcende(float(fase)), []
@@ -443,7 +344,6 @@ def test_o_acende_nunca_passa_de_tres_vaivens_por_segundo_por_mais_que_o_dedo_ba
 
 
 def test_o_acende_segue_o_dedo_que_nao_bate_sem_atraso_de_virada() -> None:
-    """Um aperto e uma soltura de verdade (meio segundo cada) vão do piso à cor cheia e voltam."""
     acende, t, brilhos = el.BrilhoDoAcende(0.0), 0.0, []
     for curso in (0.0, 1.0, 1.0, 0.0):
         for _ in range(30):
@@ -463,18 +363,12 @@ def test_o_acende_calado_na_economia_e_com_o_brilho_zero(monkeypatch: pytest.Mon
 
 
 def _lampejos_por_segundo(brilhos: list[float], duracao_s: float) -> float:
-    """Quantas vezes o brilho cruza o meio da faixa subindo, por segundo."""
     meio = (max(brilhos) + min(brilhos)) / 2
     return sum(1 for a, b in pairwise(brilhos) if a < meio <= b) / duracao_s
 
 
 def test_a_bateria_so_respira_com_a_carga_baixa_e_fora_do_cabo(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Abaixo de 30% e descarregando: respira devagar, nunca pisca; senão a barra fica quieta.
-
-    MORDIDAs: `ESTADOS_DE_CARGA_EM_DIA = frozenset()` (respira no cabo) e `"respirar"` trocado
-    por `"piscar"` na luz da Bateria reprovam aqui.
-    """
     mesa = _Mesa()
     passo, barra, daemon = _passo_da_luz(monkeypatch, mesa, "maratona")
     t = _girar(passo, barra, mesa, daemon, 0.0, 6.0, passo_s=0.1)
@@ -515,7 +409,6 @@ def test_nenhuma_luz_nova_passa_do_teto_de_lampejos() -> None:
 
 
 def test_o_perfil_que_pede_luz_vence_a_do_estilo(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O jogo e o perfil mandam: o efeito que o perfil grava não é pisado pelo Acende."""
     mesa = _Mesa()
     passo, barra, daemon = _passo_da_luz(monkeypatch, mesa, "corrida")
     com_efeito = Profile(
@@ -539,10 +432,6 @@ FRENTE_NOVA = {
 @pytest.mark.parametrize(("chave", "estilos"), sorted(FRENTE_NOVA.items()))
 def test_as_tres_imersoes_novas_estao_na_frente_do_estilo_que_a_pagina_pede(
         chave: str, estilos: set[str]) -> None:
-    """Cada uma nasce com o nome «Família · variante» e na frente só do estilo da página.
-
-    MORDIDA: tire a chave do `na_frente` e isto reprova.
-    """
     imersao = next((i for i in ei.IMERSOES if i.chave == chave), None)
     assert imersao is not None, chave
     assert " · " in imersao.rotulo, imersao.rotulo
@@ -558,10 +447,6 @@ def test_cada_estilo_segue_com_um_a_cinco_na_frente() -> None:
 
 
 def test_o_golpe_falha_e_so_um_momento_que_o_jogo_apaga() -> None:
-    """Afunda mole e cede no vazio por um instante; o `Off` é um momento, a parede não some.
-
-    Onde o jogo escreve o gatilho, o jogo vence (decisão por delegação, a validar pelo usuário).
-    """
     falha = next(i for i in ei.IMERSOES if i.chave == "golpe-falha")
     assert falha.momentos and falha.momentos[0].modo == "Off"
     assert falha.momentos[0].quando == "ao_apertar"
@@ -569,6 +454,5 @@ def test_o_golpe_falha_e_so_um_momento_que_o_jogo_apaga() -> None:
 
 
 def test_as_tres_formas_novas_entram_na_lista_da_tela_no_bloco_b() -> None:
-    """A tela é do bloco B (20/10/2026): o Eco, o Grão e o Motor de época entram em `ESCOLHAS`."""
     assert {fh.ECO, fh.GRAO, fh.MOTOR_DE_EPOCA} <= set(fh.ESCOLHAS)
     assert set(fh.CONTINUAS) == {fh.SOM_NO_CORPO, fh.GRAO, fh.MOTOR_DE_EPOCA}

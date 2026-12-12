@@ -1,8 +1,3 @@
-# O que este repositório tem no GitHub, escrito como código. Quem lê é o
-# `scripts/github/aplicar.py`:
-#   python3 scripts/github/aplicar.py --repo DONO/NOME --conferir   diz a diferença; sai com 1 se houver
-#   python3 scripts/github/aplicar.py --repo DONO/NOME --aplicar    aplica pelo `gh api`, e rodar de novo não muda nada
-# Mudar uma configuração na interface do GitHub não vale: a próxima conferência acusa a diferença.
 versão: 1
 
 about:
@@ -20,11 +15,7 @@ about:
     - accessibility
     - python
 
-# A mesclagem de PR em linha reta: o histórico do `dev` e do `main` não ganha commit de merge feito
-# pelo botão do GitHub (a porta, abaixo, também exige histórico linear de quem não mantém).
 configuração:
-  # O ramo padrão é declarado, não herdado do primeiro push: o `--conferir` reprova o repositório
-  # recriado que nasceu com `main`, e o `--aplicar` o volta a este (o ramo tem de existir no remoto).
   ramo_padrao: dev
   mesclagem:
     merge_commit: false
@@ -33,9 +24,6 @@ configuração:
     apagar_ramo: true
     atualizar_ramo: true
 
-# `ligada: false` precisa de `depois`: o que está desligado hoje e quando volta a ser considerado.
-# As Pages saem do fluxo `paginas.yml` (pelo ambiente `github-pages`, abaixo); a Wiki nasce vazia e é
-# preenchida por quem mantém.
 funções:
   issues:
     ligada: true
@@ -47,15 +35,9 @@ funções:
     ligada: true
   discussions:
     ligada: true
-  # O botão Sponsor mostra o que o FUNDING.yml lista; o GitHub Sponsors, o Ko-fi e o PIX entram lá
-  # quando quem mantém decidir quem recebe.
   sponsor:
     ligada: true
 
-# Só o alerta do Dependabot fica: ele avisa da dependência com falha conhecida, e a atualização se faz
-# num commit de quem mantém. O PR de segurança do robô sairia vermelho no check `autoria` (o autor
-# dele não está no `.mailmap`) e não se mescla, nem pela exceção de administrador: qualquer jeito de
-# mesclar põe o robô como autor na história do `dev`.
 seguranca:
   relato_privado: true
   alertas_do_dependabot: true
@@ -65,26 +47,20 @@ seguranca:
   varredura_de_codigo: false
   linguagens_da_varredura: [python, actions]
   grafo_de_dependencias: true
-  # A release do `release.yml` nasce como rascunho, recebe os arquivos e só então é publicada
-  # (`scripts/release/publicar.py`): a imutável trava os arquivos e a tag da versão publicada, e o
-  # GitHub nunca reaproveita uma tag que já foi de uma release imutável.
   releases_imutaveis:
     ligada: true
 
-# Só o fluxo mais restrito: o `GITHUB_TOKEN` lê, e o PR de gente de fora espera a aprovação de quem mantém.
 ações:
   permissao_do_fluxo: leitura
   fluxo_aprova_pr: false
   aprovacao_de_fork: todos_de_fora
 
-# Quem mantém: as duas contas do `.mailmap`.
 mantenedores:
   - conta: vitoriamariadb
     função: admin
   - conta: AndreBFarias
     função: admin
 
-# A equipe que o `CODEOWNERS` chama para revisar. Existe só em organização.
 equipes:
   - nome: mantenedores
     descrição: "Quem mantém o Hefesto e a Forja."
@@ -95,16 +71,9 @@ equipes:
       - conta: AndreBFarias
         função: maintainer
 
-# A série da versão: o prefixo das versões que este repositório numera. O `scripts/release/versao.py`
-# lê esta linha, descobre a última tag da série e propõe a próxima: se há algo a lançar (`feat`, `fix` ou
-# `perf`), sobe o primeiro número depois do prefixo, sempre a quarta casa (0.9.5 -> 0.9.5.1 -> 0.9.5.2);
-# nenhum número é escolhido à mão.
-# Seguir do `v4.0.0`, que também está nas tags, é trocar por «4» (-> 4.1.0): trocar custa uma linha.
 release:
   serie: "0.9.5"
 
-# O arquivo é a lista dos rótulos de triagem. Os nove que o GitHub cria sozinho entram aqui com a
-# descrição em português, e o que não está no arquivo fica como está (apagar rótulo solta ele das issues).
 rotulos:
   exclusivos: false
   lista:
@@ -138,13 +107,6 @@ rotulos:
     - {nome: "prioridade: média", cor: "fbca04", descrição: "Atrapalha, mas dá para jogar"}
     - {nome: "prioridade: baixa", cor: "0e8a16", descrição: "Pode esperar"}
 
-# Um marco por versão, na série de `release.serie`. `recebe` diz em que marco a issue nasce, pelo estado do
-# trabalho: `feita` (o que já está pronto e sai na próxima versão), `aberta` (o que vem depois) e
-# `espera-teste-no-aparelho` (o que espera o teste no aparelho). Os dois títulos são os da série: a versão que vem depois da
-# última tag e a seguinte; a cada versão que sai o `aplicar.py --conferir` pede `--acertar-os-marcos`, que os grava, e o
-# marco da versão publicada se fecha.
-# `sai: true` tira o marco do servidor quando ele não tem issue nenhuma; com issue, o `aplicar.py` diz e
-# quem mantém move as issues à mão. As datas ficam em branco até quem mantém decidir.
 milestones:
   - titulo: "0.9.5.5"
     descrição: "O que já está pronto e sai na versão 0.9.5.5."
@@ -162,17 +124,11 @@ milestones:
     descrição: "O que fica para as versões seguintes."
     sai: true
 
-# Os tipos de issue são da organização; os formulários de `ISSUE_TEMPLATE/` os escolhem pelo nome.
 tipos_de_issue:
   - {nome: "Bug", descrição: "Algo não funciona como deveria", cor: "red"}
   - {nome: "Ideia", descrição: "Uma funcionalidade nova ou uma melhoria", cor: "blue"}
   - {nome: "Jogo ou emulador", descrição: "Um jogo ou emulador que não reconhece o controle", cor: "purple"}
 
-# A publicação só segue com a aprovação de quem mantém, e só a partir de uma tag de versão. O segredo
-# de publicação não existe: a publicação no PyPI usa o publicador de confiança (OIDC) do `release.yml`.
-# Cada ambiente implanta só dos ramos e das tags listados: a regra que sobra sai. O `github-pages` nasce
-# com as Pages e com a regra do ramo padrão (o `dev`); a página publica do `main`, e sem esta linha a
-# publicação seria recusada.
 ambientes:
   - nome: pypi
     revisores: [vitoriamariadb, AndreBFarias]
@@ -187,8 +143,6 @@ ambientes:
     impedir_autoaprovacao: false
     ramos: [main]
 
-# As categorias nascem com as Discussions e a API do GitHub não cria nem renomeia categoria: aqui só se mede.
-# Os modelos de `DISCUSSION_TEMPLATE/` têm o nome destes endereços.
 discussoes:
   categorias:
     - {slug: announcements, responsável: false}
@@ -196,8 +150,6 @@ discussoes:
     - {slug: ideas, responsável: false}
     - {slug: show-and-tell, responsável: false}
 
-# O quadro «Roteiro» é da organização e serve ao Hefesto e à Forja. As issues entram nele pelo fluxo
-# `rotulos.yml` (o GitHub não deixa ligar a entrada automática por API).
 projetos:
   - título: "Roteiro"
     descrição: "O que vem a seguir no Hefesto e na Forja, por etapa e por versão."
@@ -215,19 +167,6 @@ projetos:
       - {nome: "Por versão", formato: table, agrupar_por: Milestone}
       - {nome: "Bugs por área", formato: table, filtro: "label:bug", agrupar_por: Labels}
 
-# Cada regra é uma chave com um aplicador em `scripts/github/aplicar.py`.
-# `checks` são os nomes que o GitHub mostra (o `name` do job, ou o id dele; o job com matriz
-# leva o valor entre parênteses) e cada um tem de existir em `.github/workflows/`.
-# Os administradores passam pela porta do `dev` (o trabalho do dia entra por push direto no `dev`); na
-# porta do `main` passam também os mantenedores, que avançam o `main` por push direto (11/12/2026).
-# A história do `dev` e a do `main` não se apagam nem se reescrevem, sem exceção para ninguém.
-# A assinatura (SSH, o selo «Verified») mora num ruleset por ramo: no `dev` sem exceção, porque uma
-# exceção anularia a regra para quem mais empurra commit; no `main` com a exceção de quem administra,
-# porque o `main` está milhares de commits atrás do `dev`, nenhum deles assinado, e sem a exceção o primeiro
-# avanço dele na release seria recusado pelos commits antigos. A exceção vale para todas as regras do
-# ruleset em que está, por isso esse ruleset só tem a assinatura. O histórico linear mora na porta, e não
-# na história, pelo mesmo motivo (o `dev` traz centenas de merges que o `main` ainda não tem).
-# A assinatura só se aplica depois do push da história: a que já existe não é assinada.
 rulesets:
   - nome: "A história do dev e do main não se reescreve"
     ramos: [dev, main]
@@ -269,11 +208,9 @@ rulesets:
     excecao: mantenedores
 
 # O perfil da comunidade do GitHub (README, licença, conduta, como contribuir, segurança e os
-# modelos de issue e de PR) em 100%.
 comunidade:
   saude_minima: 100
 
-# O que o GitHub oferece e a casa deixa de fora, cada um com o motivo medido em 06/10/2026.
 de_fora:
   lfs: "o maior arquivo versionado tem 2,3 MB (`git ls-files` com `stat`); o limite do GitHub é 100 MB por arquivo"
   merge_queue: "o trabalho do dia entra por push direto de quem mantém no `dev`; a fila serve a quem mescla PR de muita gente"

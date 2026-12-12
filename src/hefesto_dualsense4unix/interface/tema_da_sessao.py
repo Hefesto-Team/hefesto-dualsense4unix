@@ -1,4 +1,3 @@
-"""O tema e a barra da sessão, adotados pela janela da interface (`interface/janela.py`)."""
 # ruff: noqa: E402
 from __future__ import annotations
 
@@ -25,7 +24,6 @@ DIREITA = "direita"
 
 
 def sessao_e_cosmic() -> bool:
-    """Esta sessão é COSMIC? Lê o ambiente a cada chamada, nunca na importação."""
     import os
 
     for chave in ("XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION"):
@@ -35,7 +33,6 @@ def sessao_e_cosmic() -> bool:
 
 
 def lado_dos_botoes_na_sessao() -> str:
-    """O que o ``button-layout`` do dconf responde, ou ``""`` se não der para saber."""
     try:
         from gi.repository import Gio
     except ImportError:  # pragma: no cover
@@ -52,12 +49,6 @@ def lado_dos_botoes_na_sessao() -> str:
 
 
 def lado_do_sistema() -> str:
-    """De que lado o sistema põe os botões das janelas: ``esquerda`` ou ``direita``.
-
-    No COSMIC é a direita, e a sessão não é consultada (o ``button-layout`` da sessão mente, como o
-    teste de 21/10 mede). Fora dele vale o que o ``button-layout`` diz antes dos dois pontos; sem
-    resposta legível, ou sem os dois pontos, a direita.
-    """
     if sessao_e_cosmic():
         return DIREITA
     layout = lado_dos_botoes_na_sessao()
@@ -68,14 +59,12 @@ def lado_do_sistema() -> str:
 
 
 def barra_que_o_sistema_usa() -> str:
-    """De que lado ESTA sessão põe fechar/maximizar/minimizar. ``""`` = não mexer."""
     if not sessao_e_cosmic():
         return ""
     return LADO_DO_COSMIC
 
 
 def adotar_a_barra_da_sessao() -> str:
-    """Põe os botões da janela do lado do sistema. Devolve o layout adotado, ou ``""``."""
     layout = barra_que_o_sistema_usa()
     if not layout:
         return ""
@@ -95,7 +84,6 @@ def adotar_a_barra_da_sessao() -> str:
 
 
 def tema_escolhido_na_sessao() -> str:
-    """O nome do tema GTK que a sessão escolheu, ou ``""`` se não der para saber."""
     try:
         from gi.repository import Gio
     except ImportError:  # pragma: no cover
@@ -112,7 +100,6 @@ def tema_escolhido_na_sessao() -> str:
 
 
 def adotar_o_tema_da_sessao() -> str:
-    """Faz o processo usar o tema que O usuário escolheu. Devolve o nome adotado, ou ``""``."""
     escolhido = tema_escolhido_na_sessao()
     if not escolhido:
         return ""
@@ -169,12 +156,6 @@ def devolver_o_tema_trocado_pelo_escuro() -> str:
 
 
 def pedir_a_variante_escura() -> bool:
-    """Pede ao GTK a variante ESCURA do tema do sistema. Devolve se conseguiu.
-
-    Em COSMIC a sessão não aplica a variante escura sozinha, e o popup de um ``<select>`` do
-    WebKit, desenhado fora da página, nasce branco no meio da interface escura. O porquê, com a
-    medida de 04/09/2026, está em ``docs/research/o-porque-dos-modulos.md``.
-    """
     settings = Gtk.Settings.get_default()
     if settings is None:
         return False

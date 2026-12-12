@@ -1,13 +1,3 @@
-"""Plano de merge do cmdline de kernel para o install (PLAT-03 item 2), e o carregador de boot.
-
-O plano (``plan_tokens``) decide; :func:`ler_o_carregador` e :func:`escrever` são o dono único
-de quem lê e de quem escreve no carregador de boot
-(O-CMDLINE-DO-DUALSENSE-SO-SE-ESCREVE-NO-KERNELSTUB-01):
-o kernelstub do Pop!_OS, o grub (Debian, Ubuntu, Mint, Fedora, Arch) e o systemd-boot pelo
-``/etc/kernel/cmdline``. O módulo é 100% biblioteca padrão e roda como script
-(``python3 -I kernel_cmdline.py escrever …``), que é como o install, o uninstall e o
-``install_usb_quirk.sh`` escrevem como root.
-"""
 from __future__ import annotations
 
 import argparse
@@ -46,8 +36,6 @@ NEVER_REINTRODUCE: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class CmdlineAction:
-    """Uma decisão do plano para um parâmetro do cmdline."""
-
     param: str
     op: str
     token: str
@@ -57,18 +45,15 @@ class CmdlineAction:
 
 
 def parse_cmdline(cmdline: str) -> list[str]:
-    """Tokens do cmdline (split por whitespace; suficiente para nossos params)."""
     return cmdline.split()
 
 
 def tokens_for_param(tokens: Sequence[str], param: str) -> list[str]:
-    """Todos os tokens ``param`` ou ``param=...`` presentes (na ordem)."""
     prefix = param + "="
     return [t for t in tokens if t == param or t.startswith(prefix)]
 
 
 def _entry_key(entry: str) -> str:
-    """Chave VID:PID (minúscula) de uma entrada ``vvvv:pppp:flags`` do quirks."""
     parts = entry.split(":")
     if len(parts) >= 2:
         return f"{parts[0]}:{parts[1]}".lower()
@@ -76,7 +61,6 @@ def _entry_key(entry: str) -> str:
 
 
 def _quirks_entries(token: str) -> list[str]:
-    """Entradas (``vvvv:pppp:flags``) de um token ``usbcore.quirks=...``."""
     if "=" not in token:
         return []
     value = token.split("=", 1)[1]
@@ -88,10 +72,6 @@ def merge_quirks_token(
     desired_ids: Sequence[str] = HEFESTO_QUIRK_IDS,
     obsolete_ids: Sequence[str] = HEFESTO_QUIRK_IDS_VELHOS,
 ) -> tuple[str, bool]:
-    """Funde os IDs desejados no token ÚNICO ``usbcore.quirks=``.
-
-    As entradas de ``obsolete_ids`` (as que o Hefesto gravava antes) saem.
-    """
     velhos = set(obsolete_ids) - set(desired_ids)
     result: list[str] = []
     keys: dict[str, int] = {}
@@ -123,7 +103,6 @@ def strip_quirks_token(
     existing_token: str,
     ids_to_remove: Sequence[str] = HEFESTO_QUIRK_IDS + HEFESTO_QUIRK_IDS_VELHOS,
 ) -> tuple[str | None, bool]:
-    """Inverso do merge, para o UNINSTALL de um token "compartilhado"."""
     ours = set(ids_to_remove)
     remaining = [e for e in _quirks_entries(existing_token) if e not in ours]
     changed = len(remaining) != len(_quirks_entries(existing_token))
@@ -226,11 +205,6 @@ def plan_tokens(
     desired_quirk_ids: Sequence[str] = HEFESTO_QUIRK_IDS,
     com_bateria: bool = False,
 ) -> list[CmdlineAction]:
-    """O plano completo (autosuspend + quirks) a partir dos tokens atuais.
-
-    ``com_bateria``: o computador tem bateria ACPI. O autosuspend do USB não
-    entra (op ``skip``); o ``usbcore.quirks`` do DualSense entra igual.
-    """
     return [
         _plan_autosuspend(tokens, com_bateria),
         _plan_quirks(tokens, desired_quirk_ids),
@@ -242,12 +216,10 @@ def plan_cmdline(
     desired_quirk_ids: Sequence[str] = HEFESTO_QUIRK_IDS,
     com_bateria: bool = False,
 ) -> list[CmdlineAction]:
-    """Como :func:`plan_tokens`, recebendo a string crua (/proc/cmdline)."""
     return plan_tokens(parse_cmdline(cmdline), desired_quirk_ids, com_bateria)
 
 
 def apply_plan(tokens: Sequence[str], actions: Iterable[CmdlineAction]) -> list[str]:
-    """SIMULA o plano sobre os tokens (para testes e para o doctor comparar)."""
     result = list(tokens)
     for action in actions:
         if action.op in (OP_NONE, OP_PULA):
@@ -263,10 +235,6 @@ def plano_de_devolucao(
     dono_quirks: str,
     anterior_autosuspend: Sequence[str] = (),
 ) -> list[tuple[str, str]]:
-    """O que o uninstall faz no cmdline, como ``(op, token)`` com ``op`` em ``del`` ou ``add``.
-
-    O ``-1`` sai só com dono do produto, e volta o que o install tirou (``anterior_autosuspend``).
-    """
     passos: list[tuple[str, str]] = []
     if dono_autosuspend == OWNER_HEFESTO and AUTOSUSPEND_TOKEN in tokens:
         passos.append(("del", AUTOSUSPEND_TOKEN))
@@ -288,7 +256,6 @@ def plano_de_devolucao(
 
 
 def forbidden_reintroductions(actions: Iterable[CmdlineAction]) -> list[str]:
-    """Violações da regra "nunca reintroduzir" nos tokens que o plano ADICIONA."""
     violations: list[str] = []
     for action in actions:
         if action.op in (OP_NONE, OP_PULA):
@@ -312,7 +279,7 @@ _METACARACTERES = ";&|<>()"
 
 
 class GrubNaoEntendidoError(ValueError):
-    """A linha do grub tem uma forma que o shell leria diferente do que se reescreve."""
+    ...
 
 Which = Callable[[str], "str | None"]
 Rodar = Callable[[list[str]], int]
@@ -320,8 +287,6 @@ Rodar = Callable[[list[str]], int]
 
 @dataclass(frozen=True)
 class Lugares:
-    """Os arquivos do carregador de boot a partir de uma raiz (``/`` na máquina)."""
-
     kernelstub: Path
     grub: Path
     kernel_cmdline: Path
@@ -340,8 +305,6 @@ class Lugares:
 
 @dataclass(frozen=True)
 class Carregador:
-    """O carregador de boot desta máquina e os tokens que ele guarda para o próximo boot."""
-
     backend: str
     tokens: tuple[str, ...] = ()
     arquivo: str = ""
@@ -349,8 +312,6 @@ class Carregador:
 
 @dataclass(frozen=True)
 class Escrita:
-    """O que :func:`escrever` fez: os tokens novos, os comandos e o que falhou."""
-
     tokens: tuple[str, ...]
     comandos: tuple[tuple[str, ...], ...] = ()
     falhas: tuple[str, ...] = ()
@@ -358,7 +319,6 @@ class Escrita:
 
 
 def _tokens_do_kernelstub(conf: Path) -> list[str]:
-    """Os ``kernel_options``. JSON quebrado levanta: cair no grub escreveria no lugar errado."""
     data = json.loads(conf.read_text(encoding="utf-8"))
     user = data.get("user") if isinstance(data, dict) else None
     opcoes = (user or {}).get("kernel_options") if isinstance(user or {}, dict) else None
@@ -367,20 +327,12 @@ def _tokens_do_kernelstub(conf: Path) -> list[str]:
 
 @dataclass(frozen=True)
 class _LinhaDoGrub:
-    """A atribuição partida: o recuo e o ``export``, o valor como o shell o lê e o comentário."""
-
     prefixo: str
     valor: str
     resto: str
 
 
 def _linha_do_grub(linha: str) -> _LinhaDoGrub | None:
-    """A ``GRUB_CMDLINE_LINUX_DEFAULT=`` desta linha lida como o shell lê; ``None`` em outra linha.
-
-    Expansão (``$``, crase), aspas sem par, operador do shell fora das aspas (``;``, ``|``, ``&``,
-    ``<``, ``>``, parênteses) ou um segundo valor depois do primeiro levantam
-    :class:`GrubNaoEntendidoError` com a linha: reescrever essas formas mudaria o que o shell lê.
-    """
     achado = _ATRIBUICAO_DO_GRUB.fullmatch(linha.rstrip("\r\n"))
     if achado is None:
         return None
@@ -411,7 +363,6 @@ def _linha_do_grub(linha: str) -> _LinhaDoGrub | None:
 
 
 def _valor_do_grub(texto: str) -> str:
-    """O valor da ÚLTIMA ``GRUB_CMDLINE_LINUX_DEFAULT=`` (é a que o grub usa); ``""`` senão."""
     valor = ""
     for linha in texto.splitlines():
         lida = _linha_do_grub(linha)
@@ -421,14 +372,12 @@ def _valor_do_grub(texto: str) -> str:
 
 
 def _ler_texto(caminho: Path) -> str | None:
-    """O arquivo, ou ``None`` sem ele. Ilegível levanta, pela mesma razão do kernelstub."""
     return caminho.read_text(encoding="utf-8") if caminho.is_file() else None
 
 
 def carregadores_presentes(
     lugares: Lugares | None = None, which: Which = shutil.which
 ) -> list[Carregador]:
-    """Todo carregador com arquivo aqui, na ordem de :func:`ler_o_carregador`; ilegível levanta."""
     lugares = lugares or Lugares.da_raiz()
     achados: list[Carregador] = []
     if which("kernelstub") and lugares.kernelstub.is_file():
@@ -446,13 +395,11 @@ def carregadores_presentes(
 
 
 def ler_o_carregador(lugares: Lugares | None = None, which: Which = shutil.which) -> Carregador:
-    """O carregador de boot que manda: kernelstub, grub, ``/etc/kernel/cmdline`` ou ``none``."""
     achados = carregadores_presentes(lugares, which)
     return achados[0] if achados else Carregador(BACKEND_NENHUM)
 
 
 def onde_por_a_mao(lugares: Lugares | None = None) -> str:
-    """Onde se põe à mão o token que carregador nenhum daqui escreve: a entrada do systemd-boot."""
     lugares = lugares or Lugares.da_raiz()
     for pasta in _PASTAS_DO_ESP:
         try:
@@ -467,10 +414,6 @@ def onde_por_a_mao(lugares: Lugares | None = None) -> str:
 
 
 def trocar_tokens(tokens: Sequence[str], tira: Sequence[str], poe: Sequence[str]) -> list[str]:
-    """Os tokens sem ``tira`` e com ``poe``, sem duplicar.
-
-    O que entra ocupa o lugar do primeiro que saiu (a ordem da linha fica); sem saída, vai no fim.
-    """
     saem = set(tira)
     fora: list[str] = []
     lugar: int | None = None
@@ -487,10 +430,6 @@ def trocar_tokens(tokens: Sequence[str], tira: Sequence[str], poe: Sequence[str]
 
 
 def _grub_com_tokens(texto: str, tokens: Sequence[str]) -> str:
-    """O ``/etc/default/grub`` com o valor novo na ÚLTIMA ``GRUB_CMDLINE_LINUX_DEFAULT``.
-
-    Só o valor muda: o recuo, o ``export`` e o comentário ficam, e as outras linhas também.
-    """
     valor = '"' + _ESCAPAR_NAS_ASPAS.sub(r"\\\1", " ".join(tokens)) + '"'
     linhas = texto.splitlines(keepends=True)
     for i in reversed(range(len(linhas))):
@@ -505,7 +444,6 @@ def _grub_com_tokens(texto: str, tokens: Sequence[str]) -> str:
 
 
 def _gravar(caminho: Path, texto: str) -> None:
-    """Grava pelo arquivo ao lado e troca de uma vez, com o modo do original."""
     provisorio = caminho.with_name(caminho.name + ".hefesto-novo")
     provisorio.write_text(texto, encoding="utf-8")
     shutil.copymode(caminho, provisorio)
@@ -515,7 +453,6 @@ def _gravar(caminho: Path, texto: str) -> None:
 def _comandos_do_grub(
     tira: Sequence[str], poe: Sequence[str], lugares: Lugares, which: Which
 ) -> list[list[str]]:
-    """Quem regenera o grub nesta máquina: o ``grubby`` onde o BLS manda, senão o ``grub.cfg``."""
     grubby = which("grubby")
     if grubby and (lugares.raiz / "boot/loader/entries").is_dir():
         comando = [grubby, "--update-kernel=ALL"]
@@ -535,7 +472,6 @@ def _comandos_do_grub(
 
 
 def _comandos_do_systemd_boot(lugares: Lugares, which: Which) -> list[list[str]]:
-    """Um ``kernel-install add`` por kernel: ele leva o ``/etc/kernel/cmdline`` ao boot."""
     instalar = which("kernel-install")
     modulos = lugares.raiz / "usr/lib/modules"
     if not instalar or not modulos.is_dir():
@@ -562,11 +498,6 @@ def escrever(
     which: Which = shutil.which,
     rodar: Rodar = _rodar,
 ) -> Escrita:
-    """Tira e põe tokens no carregador de boot, e regenera o que o boot lê. Precisa de root.
-
-    O kernelstub escreve pelos próprios ``--delete-options``/``--add-options``; o grub e o
-    systemd-boot pelo arquivo, e depois o comando que esta máquina tem para regenerar.
-    """
     lugares = lugares or Lugares.da_raiz()
     novos = trocar_tokens(carregador.tokens, tira, poe)
     if novos == list(carregador.tokens):
@@ -597,7 +528,6 @@ def escrever(
 
 
 def plano_do_quirk(tokens: Sequence[str], remover: bool = False) -> tuple[list[str], list[str]]:
-    """O ``(tira, poe)`` do ``install_usb_quirk.sh``: o mesmo merge do passo 3e, só o quirk."""
     if not remover:
         acao = _plan_quirks(tokens, HEFESTO_QUIRK_IDS)
         if acao.op in (OP_NONE, OP_PULA):
@@ -635,7 +565,6 @@ def _relatar(escrita: Escrita, carregador: Carregador) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """``ler``, ``escrever`` (o passo 3e e o uninstall) e ``quirk`` (o ``install_usb_quirk.sh``)."""
     parser = argparse.ArgumentParser(prog="kernel_cmdline.py")
     parser.add_argument("comando", choices=("ler", "escrever", "quirk-aplicar", "quirk-remover"))
     parser.add_argument("--raiz", default="/")

@@ -1,16 +1,3 @@
-"""O cliente quieto não custa o laço do serviço nem enche o diário.
-
-A bandeja perguntava `profile.list` e `daemon.state_full` a cada 3 s com o menu fechado, e o
-diário escrevia uma linha por volta lenta do laço. Agora a bandeja pergunta quando algo pode ter
-mudado (as pastas de perfis, as marcas da sessão e o soquete do serviço, mais o menu que abre), e
-o relógio de 60 s é só a rede de segurança. `laco_lento` e `ipc_lento` saem juntados por janela
-de 60 s, com a contagem, a pior e a mediana.
-
-MORDIDA: devolver `REDE_DA_BANDEJA_SEC = 3` reprova a régua da bandeja parada; tirar o
-`laco_lento` da tabela do agregado reprova a régua das 200 voltas; olhar só o nome do arquivo
-(sem a pasta vigiada que nasce) reprova a régua do soquete que nasce depois da bandeja; tirar a
-escuta do item «Perfis» reprova a régua do menu de verdade.
-"""
 from __future__ import annotations
 
 import time
@@ -35,8 +22,6 @@ from hefesto_dualsense4unix.utils import xdg_paths
 
 
 class _Relogio:
-    """O GLib de mentira: os prazos andam quando o teste manda, e nenhum fio corre."""
-
     def __init__(self) -> None:
         self.agora = 0.0
         self.tarefas: list[list[Any]] = []
@@ -197,7 +182,6 @@ def test_a_marca_da_sessao_e_o_soquete_tambem_acordam_a_bandeja(
 
 
 def test_a_pasta_do_soquete_que_nasce_depois_da_bandeja_tambem_a_acorda(mesa: _Mesa) -> None:
-    """A bandeja do login sobe antes do serviço: a pasta e o soquete nascem juntos."""
     mesa.runtime.rmdir()
     mesa.bandeja._armar_a_atualizacao()
     ao_armar = mesa.total()
@@ -235,12 +219,6 @@ def test_abrir_o_menu_pergunta(mesa: _Mesa) -> None:
 def test_o_menu_de_verdade_pergunta_quando_o_hospedeiro_o_abre(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O menu do `_start_deferred` pergunta quando o hospedeiro abre os Perfis.
-
-    Medido em 29/11/2026 com o AppIndicator de verdade num barramento próprio: o `AboutToShow` e o
-    `opened` do item raiz não emitem nada no `Gtk.Menu`; o `AboutToShow` do item «Perfis» emite o
-    `activate` dele, e o `opened` emite o `show` do submenu.
-    """
     from tests.unit import test_tray_a_listinha as base
 
     class _Indicador:
@@ -311,8 +289,6 @@ class _DiarioDeMentira:
 
 
 class _Janelas:
-    """O agregado do diário com o relógio e o fio do fim da janela nas mãos do teste."""
-
     def __init__(self) -> None:
         self.agora = 1000.0
         self.diario = _DiarioDeMentira()
@@ -374,7 +350,7 @@ def test_trezentos_pedidos_lentos_em_um_minuto_dao_uma_linha_com_a_conta() -> No
     assert len(linhas) == 2, linhas
     assert linhas[1]["vezes"] + 1 == 300, linhas[1]
     assert linhas[1]["pior_ms"] == 900 and linhas[1]["mediana_ms"] == 110, linhas[1]
-    assert linhas[1]["metodo"] == "profile.list"  # (noqa-acento)
+    assert linhas[1]["metodo"] == "profile.list"
 
 
 def test_a_primeira_volta_lenta_depois_de_uma_janela_limpa_sai_na_hora() -> None:

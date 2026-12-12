@@ -1,11 +1,3 @@
-"""O jogo novo recebe as configurações quando a Steam fecha.
-
-O guarda acordava em `PathChanged=…/userdata`, que não é recursivo: o `localconfig.vdf` mora
-dois níveis abaixo. Este módulo escreve o drop-in com o `localconfig.vdf` de cada conta, que a
-Steam regrava ao fechar, e guarda o interruptor `aplicar_a_cada_jogo_novo`. O `steamapps` fica
-de fora (06/12/2026): com a Steam aberta todo passo adia, e um manifesto regravado em laço
-acordava o guarda duas vezes por minuto. 100% stdlib: o guarda o roda com o `python3` do sistema.
-"""
 from __future__ import annotations
 
 import argparse
@@ -51,7 +43,7 @@ ESCRITO = "escrito"
 ERRO = "erro"
 
 _RECUSAS = frozenset(
-    {"0", "nao", "não", "off", "false", "desligado", "desliga"}  # (noqa-acento)
+    {"0", "nao", "não", "off", "false", "desligado", "desliga"}
 )
 
 _CABECALHO = (
@@ -66,12 +58,10 @@ _RITMO = (
 
 
 def caminho_do_interruptor(config_home: Path | None = None) -> Path:
-    """`~/.config/hefesto-dualsense4unix/aplicar_a_cada_jogo_novo`, sem tocar no disco."""
     return steam_input_allowlist_path(config_home).parent / INTERRUPTOR
 
 
 def interruptor_ligado(config_home: Path | None = None) -> bool:
-    """Ligado por padrão. Só uma palavra de recusa na primeira linha viva o desliga."""
     try:
         texto = caminho_do_interruptor(config_home).read_text(encoding="utf-8")
     except (OSError, ValueError):
@@ -84,7 +74,6 @@ def interruptor_ligado(config_home: Path | None = None) -> bool:
 
 
 def _contas_da_raiz(raiz: Path) -> list[str]:
-    """Os números `userdata/<conta>` da raiz: os que existem e a conta que a Steam vai abrir."""
     contas: set[str] = set()
     with contextlib.suppress(OSError):
         contas.update(p.name for p in (raiz / "userdata").iterdir() if p.name.isdigit())
@@ -100,7 +89,6 @@ def _contas_da_raiz(raiz: Path) -> list[str]:
 
 
 def caminhos_a_vigiar(home: Path | None = None) -> list[Path]:
-    """O `localconfig.vdf` de cada conta de cada raiz da Steam, nunca uma pasta."""
     base = home or Path.home()
     caminhos: list[Path] = []
     vistos: set[Path] = set()
@@ -118,7 +106,6 @@ def caminhos_a_vigiar(home: Path | None = None) -> list[Path]:
 
 
 def _instantes_de_escrita(caminho: Path) -> Iterator[float]:
-    """Quando `caminho` e o que mora direto nele foram escritos."""
     with contextlib.suppress(OSError):
         yield caminho.stat().st_mtime
         if not caminho.is_dir():
@@ -130,8 +117,6 @@ def _instantes_de_escrita(caminho: Path) -> Iterator[float]:
 
 
 def _ultima_mudanca(caminhos: list[Path]) -> float:
-    """O instante da escrita mais nova nos caminhos vigiados. Data no futuro não é escrita de
-    agora: é o relógio de outra máquina, e seguraria toda volta até o teto."""
     instantes = [i for caminho in caminhos for i in _instantes_de_escrita(caminho)]
     agora = time.time()
     return max((i for i in instantes if i <= agora), default=0.0)
@@ -144,9 +129,6 @@ def esperar_a_calma(
     teto_s: float = TETO_DA_CALMA_S,
     passo_s: float = PASSO_DA_CALMA_S,
 ) -> bool:
-    """Segura a volta do guarda até a Steam parar de escrever, e a rajada vira uma volta só (o
-    `.path` não vigia com a unidade subindo). Sem escrita recente, sai na hora; falso se o teto
-    venceu."""
     caminhos = caminhos_a_vigiar(home)
     fim = time.monotonic() + teto_s
     while time.time() - _ultima_mudanca(caminhos) < calma_s:
@@ -157,7 +139,6 @@ def esperar_a_calma(
 
 
 def _como_especificador(caminho: Path, base: Path) -> str:
-    """`%h/…` para o que mora no lar (o drop-in vale em qualquer máquina); `%` escapado."""
     try:
         return "%h/" + caminho.relative_to(base).as_posix().replace("%", "%%")
     except ValueError:
@@ -165,7 +146,6 @@ def _como_especificador(caminho: Path, base: Path) -> str:
 
 
 def texto_do_dropin(caminhos: list[Path], base: Path) -> str:
-    """O `[Path]` que ACRESCENTA estes caminhos aos três que o `.path` já traz."""
     linhas = [_como_especificador(c, base) for c in caminhos]
     return _CABECALHO + "[Path]\n" + "".join(f"PathChanged={x}\n" for x in linhas)
 
@@ -175,7 +155,6 @@ def _pasta_das_unidades(home: Path | None) -> Path:
 
 
 def _recarregar_o_systemd() -> bool:
-    """Pede ao systemd do usuário que releia as unidades e reabra o vigia."""
     try:
         for comando in (
             ["systemctl", "--user", "daemon-reload"],
@@ -213,7 +192,6 @@ def _dropins(unidades: Path) -> tuple[Path, Path]:
 def _tirar_os_dropins(
     unidades: Path, dry_run: bool, recarregar: Callable[[], bool] | None
 ) -> str:
-    """Desligado: o guarda volta a acordar só pelo `.path` versionado e pelo relógio."""
     presentes = [d for d in _dropins(unidades) if d.is_file()]
     if not presentes or dry_run:
         return DESLIGADO
@@ -233,12 +211,6 @@ def garantir(
     dry_run: bool = False,
     recarregar: Callable[[], bool] | None = None,
 ) -> str:
-    """Põe o vigia nos arquivos que a Steam regrava. Devolve o desfecho; nunca levanta.
-
-    `desligado` (interruptor) tira os dois drop-ins que este módulo escreveu, se
-    houver, e volta o guarda ao que era; `sem_unidade` (o guarda não está instalado)
-    não escreve nada. Só reescreve quando o texto muda, e só então recarrega o systemd.
-    """
     unidades = _pasta_das_unidades(home)
     if not interruptor_ligado(config_home):
         return _tirar_os_dropins(unidades, dry_run, recarregar)
@@ -274,12 +246,6 @@ def garantir(
 def jogos_novos_a_receber(
     home: Path | None = None, *, config_home: Path | None = None
 ) -> list[str]:
-    """Os appids com `appmanifest` em disco, ou `[]` com o interruptor desligado.
-
-    Quem escreve no `localconfig.vdf` passa isto como `instalados`: o jogo que a
-    Steam ainda não abriu não tem bloco, e sem isto seria recusado como
-    desconhecido. O appid vem do `appmanifest`, nunca de lista embarcada.
-    """
     if not interruptor_ligado(config_home):
         return []
     try:

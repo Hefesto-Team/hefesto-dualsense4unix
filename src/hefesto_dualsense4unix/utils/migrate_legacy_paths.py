@@ -1,4 +1,3 @@
-"""Migração de caminhos XDG legados (curto → longo)."""
 from __future__ import annotations
 
 import shutil
@@ -27,7 +26,6 @@ NOMES_DE_QUEM_USA = frozenset(
 
 
 def _raiz_do_sandbox_antigo(atual: Path) -> Path | None:
-    """Traduz um caminho do sandbox NOVO para o mesmo lugar no sandbox ANTIGO."""
     partes = atual.parts
     if APP_ID not in partes:
         return None
@@ -38,17 +36,12 @@ def _raiz_do_sandbox_antigo(atual: Path) -> Path | None:
 
 
 def _e_do_produto(rel: Path) -> bool:
-    """O nome é um que o produto grava e que é de quem usa, pela `CLASSIFICACAO` da memória.
-
-    O que o install refaz fica de fora; na pasta `profiles`, só o perfil `.json`.
-    """
     if rel.parts[0] == "profiles":
         return rel.suffix == ".json"
     return rel.parts[0] in NOMES_DE_QUEM_USA
 
 
 def _copy_missing(src_root: Path, dst_root: Path) -> list[str]:
-    """Copia de `src_root` para `dst_root` só os arquivos do produto que ainda faltam."""
     if not src_root.is_dir():
         return []
     copied: list[str] = []
@@ -66,12 +59,6 @@ def _copy_missing(src_root: Path, dst_root: Path) -> list[str]:
 
 
 def migrate_legacy_paths() -> dict[str, list[str]]:
-    """Copia a configuração e os dados do layout curto legado e do sandbox antigo, uma vez só.
-
-    A marca `.caminhos_de_antes_migrados` na configuração atual diz que a cópia já
-    aconteceu, inclusive quando não havia nada a copiar: o perfil apagado depois não
-    volta, e a bandeira desligada continua desligada. Só os nomes do produto viajam.
-    """
     results: dict[str, list[str]] = {}
     alvo_config = xdg_paths.config_dir()
     alvo_data = xdg_paths.data_dir()

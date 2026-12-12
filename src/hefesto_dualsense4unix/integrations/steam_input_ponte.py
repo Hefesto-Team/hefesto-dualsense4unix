@@ -1,104 +1,3 @@
-"""PONTE-STEAM-INPUT-01 — a lista de exceções passa a LIGAR, não só a preservar.
-
-O DEFEITO, nomeado pelo próprio produto
----------------------------------------
-O `prontuario_dos_jogos` já dizia, no estorvo `excecao_inerte`: *"Este jogo
-está na sua lista de exceções do Steam Input, mas o Steam Input está DESLIGADO
-para ele. A lista só preserva o que já estava ligado — nunca liga."* E a
-cura escrita ao lado mandava O USUÁRIO abrir a Steam e clicar. Um diagnóstico
-perfeito e uma cura que o produto não aplicava: o defeito mais caro desta casa.
-
-O PREÇO, medido na noite de 18→19/08/2026
-------------------------------------------
-Há jogo da classe *"só aceita Steam Input"*: motor
-Unreal, fala XInput, e quem lhe entregava um dispositivo XInput era o espelho
-Xbox do Steam Input. Com o Steam Input desligado o jogo não via controle
-nenhum, e o guarda (`scripts/disable_steam_input.sh`) desligava a única ponte
-que o fazia funcionar. O diagnóstico da própria janela dizia, textualmente:
-*"o Hefesto vai desligá-lo no próximo ciclo do guarda, porque esse jogo não
-está na sua lista de exceções"*.
-
-A lista é o gesto do usuário dizendo *"a entrada deste jogo vem da Steam"*. Se o
-gesto não liga a ponte, ele é decoração.
-
-ONDE A CHAVE MORA DE VERDADE (medido em 19/08/2026, e é o contrário do que se
-supunha)
-------------------------------------------------------------------------------
-`ARVORE-ERRADA-01` (16/08) já havia medido que o `localconfig.vdf` do usuário tem
-TRÊS blocos chamados `apps`, e fixou que o das `LaunchOptions` é
-``UserLocalConfigStore/Software/Valve/Steam/apps``. É tentador aplicar a mesma
-âncora aqui. **Seria escrever num lugar que a Steam não lê.** A contagem no
-arquivo vivo do usuário, hoje::
-
-    árvore `apps`                                    apps  LaunchOptions  a CHAVE
-    .../Software/Valve/Steam/apps                      63       63           0
-    .../WebStorage/apps                                 3        3           0
-    UserLocalConfigStore/apps                          11       11          11
-
-As onze — e SÓ as onze — ocorrências de `UseSteamControllerConfig` estão na
-árvore ``UserLocalConfigStore/apps``, que é justamente a que o
-`e_a_arvore_canonica` recusa. **Cada chave tem a sua árvore viva**, e "canônica"
-é uma propriedade do par (chave, arquivo), não do arquivo. Por isso este módulo
-não confia em caminho fixo: ele PROCURA a árvore viva e recusa escrever quando
-não consegue prová-la.
-
-AS DUAS RÉGUAS
---------------
-A lição do `O PORTÃO PODE OLHAR PARA O LUGAR ERRADO` é que uma régua sozinha
-mente com convicção. Aqui são duas, e as duas medem coisas diferentes:
-
-1. **estrutural** (`ler_arvores`) — navega os blocos e atribui cada chave ao
-   appid e à árvore a que pertence;
-2. **bruta** (`contar_chave_cru`) — conta as linhas da chave no arquivo inteiro
-   com um regex que não sabe nada de aninhamento.
-
-Se as duas discordarem, existe uma ocorrência que a navegação não soube
-atribuir — e o módulo **recusa escrever** (`reguas_divergem`). Depois da
-escrita, a régua estrutural relê o texto produzido e confere valor por valor
-(`conferir_escrita`): escrever e acreditar é como o censo do wrapper passou uma
-noite verde com o jogo quebrado.
-
-O QUE O PRODUTO PODE PROMETER HONESTAMENTE
-------------------------------------------
-Só isto: **a ponte é construída quando a Steam está FECHADA.** A Steam regrava
-o `localconfig.vdf` ao sair e engole qualquer edição feita por baixo — a mesma
-disciplina do `apply_wrapper_to_all_games` e do `--apply-quiet` do guarda, e o
-`sem_wrapper` já a tinha por escrito: *"assim que a Steam fechar — é o único
-instante em que a reposição sobrevive"*. Com a Steam viva este módulo ADIA e
-diz que adiou; com um JOGO aberto ele nem cogita (fechar a Steam ali mataria o
-jogo). O instante certo já existe e já tem gatilho: o
-`hefesto-steam-input-guard`, que acorda quando a Steam regrava o `localconfig.vdf` ou o `steamapps`
-(drop-in do `vigia_do_jogo_novo`; `PathChanged=…/userdata` não é recursivo) e a cada 30 min.
-
-NENHUM APPID EMBARCADO
-----------------------
-Decisão, 14/08/2026: receita por appid dentro do produto deixa todo jogo
-novo desprotegido. O que entra aqui é o MECANISMO; quais jogos entram na lista
-é config da máquina do usuário (`steam_input_apps.txt`).
-
-O OUTRO SENTIDO — JOGO-SEM-EXCLUSIVIDADE-01 (13/09/2026)
---------------------------------------------------------
-A lista passou a valer nos dois sentidos: dentro da lista, ligado (`--ligar`);
-fora da lista, desligado (`--desligar-fora-da-lista`). O que se mediu em 13/09: a
-própria Steam liga o Steam Input POR JOGO sem escrever
-`UseSteamControllerConfig` — a Steam guarda a configuração do jogo em
-``<raiz>/steamapps/common/Steam Controller Configs/<conta>/config/``
-(entradas com `autosave` nos `configset_*.vdf` e pastas `<appid>/`), cria o
-controle virtual ao abrir o jogo, e o jogo passa a ver o espelho do Steam
-Input em vez da máscara da aba Jogar. Nenhuma das duas réguas daqui via isso.
-No mesmo dia: nos jogos medidos o `"0"` JÁ estava na árvore viva quando a Steam
-criou o controle virtual. Se o `"0"` vence a configuração por jogo, só o
-aparelho responde (MESA-DE-QUATRO-01).
-
-A bandeira nova lê essa árvore e grava `"0"` em `apps/<appid>` para cada jogo
-configurado que está FORA da lista. Sem lista de jogos: a detecção é a
-assinatura em disco. A leitura falha fechada — configset ou lista ilegível
-não escreve nada — e o nome de um `configset_*.vdf` (que pode carregar o id
-de um aparelho) nunca sai deste módulo.
-
-100% stdlib, como os vizinhos: o guarda o roda com o `python3` do sistema, sem
-venv.
-"""
 from __future__ import annotations
 
 import argparse
@@ -197,8 +96,6 @@ _APPID_RE = re.compile(r"[0-9]+")
 
 @dataclass(frozen=True)
 class ArvoreApps:
-    """Um dos blocos `apps` do arquivo, e o que ele guarda desta chave."""
-
     caminho: str
     pai: str = ""
     chaves: dict[str, tuple[str, int]] = field(default_factory=dict)
@@ -208,12 +105,10 @@ class ArvoreApps:
 
 
 def contar_chave_cru(texto: str) -> int:
-    """RÉGUA BRUTA: quantas linhas da chave existem no arquivo inteiro."""
     return len(_CHAVE_CRUA_RE.findall(texto))
 
 
 def ler_arvores(texto: str) -> list[ArvoreApps]:
-    """RÉGUA ESTRUTURAL: todo bloco `apps` do arquivo, com o que há dentro."""
     linhas = texto.splitlines()
     pilha: list[str] = []
     pendente: str | None = None
@@ -294,20 +189,6 @@ def ler_arvores(texto: str) -> list[ArvoreApps]:
 
 
 def arvore_viva(arvores: Sequence[ArvoreApps]) -> ArvoreApps | None:
-    """Qual dos blocos `apps` a Steam usa PARA ESTA CHAVE, ou `None`.
-
-    Duas âncoras, nesta ordem:
-
-    1. **a chave em pessoa** — a árvore que já guarda `UseSteamControllerConfig`
-       é a árvore viva, por definição. Foi assim que a medição de 19/08/2026
-       derrubou a suposição de que a âncora das `LaunchOptions` valeria aqui;
-    2. **a irmã** — num arquivo sem nenhuma chave por jogo (perfil recém-criado),
-       vale o bloco `apps` cujo PAI guarda o `SteamController_PSSupport`, o
-       equivalente global desta mesma chave.
-
-    Duas árvores com a chave, ou nenhuma âncora, devolvem `None`: escrever no
-    escuro é justamente o que este módulo existe para não fazer.
-    """
     com_a_chave = [a for a in arvores if a.chaves]
     if len(com_a_chave) == 1:
         return com_a_chave[0]
@@ -320,7 +201,6 @@ def arvore_viva(arvores: Sequence[ArvoreApps]) -> ArvoreApps | None:
 
 
 def conferir_reguas(texto: str, arvores: Sequence[ArvoreApps]) -> str | None:
-    """As duas réguas concordam? Devolve o motivo da divergência, ou `None`."""
     estrutural = sum(len(a.chaves) for a in arvores)
     if estrutural != contar_chave_cru(texto):
         return REGUAS_DIVERGEM
@@ -328,7 +208,6 @@ def conferir_reguas(texto: str, arvores: Sequence[ArvoreApps]) -> str | None:
 
 
 def _linha_com_valor(cru: str, valor: str) -> str:
-    """A mesma linha, com o valor trocado para `valor`."""
     m = _LINHA_CHAVE_RE.match(cru)
     if m is None:  # pragma: no cover
         return cru
@@ -338,32 +217,12 @@ def _linha_com_valor(cru: str, valor: str) -> str:
 def ligar_no_texto(
     texto: str, appids: Sequence[str], instalados: Sequence[str] = ()
 ) -> tuple[str, list[str], list[tuple[str, str]]]:
-    """Garante `UseSteamControllerConfig = 2` para `appids`. Função PURA.
-
-    Três casos, e o produto cobre os três — a lista tem de valer para o jogo
-    que a Steam nunca tocou tanto quanto para o que a Steam já desligou:
-
-    - a chave existe e está em `"0"`: troca o valor, preservando a linha;
-    - o bloco do app existe sem a chave: insere a linha antes do `}` do bloco;
-    - o app nem tem bloco: cria no fim da árvore viva, se o arquivo o conhece ou é `instalado`.
-
-    Devolve ``(texto_novo, ligados, [(appid, motivo_pulado), ...])``. Nada é
-    escrito quando as réguas divergem ou a árvore viva não se prova — nesse
-    caso TODOS os appids saem pulados, com o motivo.
-    """
     return _garantir_no_texto(texto, appids, LIGADO, instalados)
 
 
 def desligar_no_texto(
     texto: str, appids: Sequence[str], instalados: Sequence[str] = ()
 ) -> tuple[str, list[str], list[tuple[str, str]]]:
-    """Garante `UseSteamControllerConfig = 0` para `appids`. Função PURA.
-
-    O espelho de `ligar_no_texto` (JOGO-SEM-EXCLUSIVIDADE-01): os mesmos três
-    casos, as mesmas duas réguas e a mesma recusa de inventar bloco de app que
-    o arquivo desconhece. Um valor que não é `"0"` (o `"1"` e o `"2"`) vira
-    `"0"`.
-    """
     return _garantir_no_texto(texto, appids, DESLIGADO, instalados)
 
 
@@ -373,7 +232,6 @@ def _garantir_no_texto(
     alvo_valor: str,
     instalados: Sequence[str] = (),
 ) -> tuple[str, list[str], list[tuple[str, str]]]:
-    """O corpo comum de `ligar_no_texto` e `desligar_no_texto`."""
     ja_esta = JA_LIGADO if alvo_valor == LIGADO else JA_DESLIGADO
     alvos = [str(a).strip() for a in appids if str(a).strip()]
     if not alvos:
@@ -438,7 +296,6 @@ def _garantir_no_texto(
 
 
 def _recuo_de(linhas: Sequence[str], idx: int) -> tuple[str, str]:
-    """(indentação, quebra de linha) da linha `idx` — para escrever igual aos vizinhos."""
     corpo = linhas[idx].rstrip("\r\n")
     eol = linhas[idx][len(corpo):] or "\n"
     return corpo[: len(corpo) - len(corpo.lstrip())], eol
@@ -447,7 +304,6 @@ def _recuo_de(linhas: Sequence[str], idx: int) -> tuple[str, str]:
 def conferir_escrita(
     original: str, novo: str, ligados: Sequence[str], *, valor: str = LIGADO
 ) -> str | None:
-    """SEGUNDA passada, independente da que escreveu. Motivo do erro, ou `None`."""
     falha = "nao_ligou" if valor == LIGADO else "nao_desligou"
     arvores = ler_arvores(novo)
     divergencia = conferir_reguas(novo, arvores)
@@ -471,8 +327,6 @@ def conferir_escrita(
 
 @dataclass(frozen=True)
 class Pendencia:
-    """Um jogo da lista de exceções cuja ponte ainda não está de pé."""
-
     appid: str
     rotulo: str
     valor: str | None
@@ -481,8 +335,6 @@ class Pendencia:
 
 @dataclass(frozen=True)
 class Estado:
-    """Fotografia read-only: a lista do usuário contra o que o vdf realmente diz."""
-
     lista: list[str] = field(default_factory=list)
     ligados: list[str] = field(default_factory=list)
     pendentes: list[Pendencia] = field(default_factory=list)
@@ -493,7 +345,6 @@ class Estado:
     jogo_aberto: bool = False
 
     def frase(self) -> str:
-        """Uma linha para a tela. Nomeia o jogo, nunca só conta."""
         if not self.lista:
             return "Nenhum jogo na lista de exceções do Steam Input."
         if not self.pendentes:
@@ -548,11 +399,6 @@ ERROS_DO_VDF = "surrogateescape"
 
 
 def ler_vdf(vdf: Path) -> str:
-    """O texto de um vdf da Steam, o dono da leitura de todo vdf deste módulo.
-
-    Os bytes fora de UTF-8 passam sem tradução (``surrogateescape``) e voltam iguais em
-    :func:`escrever_vdf`. Falha levanta ``OSError`` com a frase do dono dos arquivos de terceiro.
-    """
     lido = ler_de_terceiro(vdf, errors=ERROS_DO_VDF)
     if lido.texto is None:
         raise OSError(lido.motivo or f"{Path(vdf).name} não existe")
@@ -560,12 +406,10 @@ def ler_vdf(vdf: Path) -> str:
 
 
 def escrever_vdf(vdf: Path, texto: str, *, familia: str) -> Path | None:
-    """Troca o vdf pelo ``texto`` pelo dono dos arquivos de terceiro, byte a byte como foi lido."""
     return escrever_de_terceiro(vdf, texto, familia=familia, errors=ERROS_DO_VDF)
 
 
 def ler_allowlist(config_home: Path | None = None) -> list[str]:
-    """Os appids da lista de exceções do usuário. Lista vazia se o arquivo não existe."""
     try:
         return parse_steam_input_allowlist(
             steam_input_allowlist_path(config_home).read_text(encoding="utf-8")
@@ -581,7 +425,6 @@ def estado_da_ponte(
     allowlist: Sequence[str] | None = None,
     config_home: Path | None = None,
 ) -> Estado:
-    """Lê (e só lê) o que a lista promete e o que o vdf entrega."""
     alvos = (
         [str(a).strip() for a in allowlist if str(a).strip()]
         if allowlist is not None
@@ -652,18 +495,6 @@ def garantir_ponte(
     config_home: Path | None = None,
     dry_run: bool = False,
 ) -> tuple[str, Estado, list[dict[str, str]]]:
-    """Constrói a ponte para os jogos da lista, ou ADIA dizendo por quê.
-
-    Devolve ``(status, estado, detalhe)``. `detalhe` é uma linha por appid
-    tocado ou pulado: ``{"vdf", "appid", "desfecho"}``.
-
-    A ordem dos portões não é negociável, e é a mesma do
-    `apply_wrapper_to_all_games`: **jogo aberto antes de tudo** (fechar a Steam
-    ali mataria o jogo e o progresso não salvo), depois Steam aberta (a edição
-    seria engolida quando a Steam sair), e só então a escrita — com backup
-    `.bak.steam-input-ponte-<ts>` ao lado, `tmp` + `replace`, e a conferência
-    da segunda régua antes de trocar o arquivo.
-    """
     estado = estado_da_ponte(
         home, vdfs, allowlist=allowlist, config_home=config_home
     )
@@ -722,7 +553,6 @@ def garantir_ponte(
 
 
 def appids_com_autosave(texto: str) -> set[str] | None:
-    """Os appids que um `configset_*.vdf` guarda com `autosave`. Função PURA."""
     pilha: list[str] = []
     pendente: str | None = None
     raizes = 0
@@ -767,7 +597,6 @@ def appids_com_autosave(texto: str) -> set[str] | None:
 
 
 def pasta_das_configs_por_jogo(vdf: Path) -> Path | None:
-    """Onde a Steam guarda a configuração por jogo da conta DESTE vdf."""
     partes = vdf.parts
     if len(partes) < 5 or partes[-4] != "userdata" or partes[-2] != "config":
         return None
@@ -775,7 +604,6 @@ def pasta_das_configs_por_jogo(vdf: Path) -> Path | None:
 
 
 def configuracao_por_jogo(pasta: Path) -> set[str] | None:
-    """Os appids que a Steam configurou POR JOGO nesta pasta, ou None."""
     try:
         if not pasta.exists():
             return set()
@@ -803,7 +631,6 @@ def configuracao_por_jogo(pasta: Path) -> set[str] | None:
 
 
 def cache_de_apps_da_conta(vdf: Path) -> Path | None:
-    """O cache de apps da MESMA raiz de Steam deste `localconfig.vdf`."""
     partes = vdf.parts
     if len(partes) < 5 or partes[-4] != "userdata" or partes[-2] != "config":
         return None
@@ -811,7 +638,6 @@ def cache_de_apps_da_conta(vdf: Path) -> Path | None:
 
 
 def _instalados(home: Path | None) -> list[str]:
-    """Os appids com `appmanifest` em disco, sem a infraestrutura da Steam."""
     try:
         from .prontuario_dos_jogos import jogos_instalados
     except ImportError:  # pragma: no cover
@@ -820,7 +646,6 @@ def _instalados(home: Path | None) -> list[str]:
 
 
 def _ler_allowlist_estrita(config_home: Path | None = None) -> list[str] | None:
-    """A lista de exceções, ou None quando EXISTE e não se deixa ler."""
     caminho = steam_input_allowlist_path(config_home)
     try:
         if not caminho.exists():
@@ -838,11 +663,6 @@ def garantir_fora_da_lista_desligado(
     config_home: Path | None = None,
     dry_run: bool = False,
 ) -> tuple[str, list[dict[str, str]]]:
-    """Grava `"0"` em todo jogo FORA da lista que a Steam põe no Steam Input.
-
-    Duas assinaturas em disco, nenhuma lista de jogo: a configuração por jogo da
-    conta e a máscara que o desenvolvedor declara no cache de apps da Steam.
-    """
     detalhe: list[dict[str, str]] = []
     if allowlist is not None:
         lista: list[str] | None = [str(a).strip() for a in allowlist if str(a).strip()]
@@ -938,13 +758,6 @@ FAMILIA_DO_GUARDA = "steam-input"
 
 
 def gravar_vdf(vdf: Path, origem: Path) -> Path | None:
-    """Troca o ``localconfig.vdf`` pelo texto de ``origem`` pelo dono dos arquivos de terceiro.
-
-    O guarda transforma o vdf num temporário e entrega aqui: a cópia de antes (família
-    ``steam-input``, carimbo que nunca repete), o arquivo novo inteiro e a poda ficam com o dono.
-    Os bytes passam sem tradução (``surrogateescape``). Falha levanta ``OSError`` com o vdf de
-    antes intacto. Devolve a cópia de antes.
-    """
     return escrever_vdf(vdf, ler_vdf(origem), familia=FAMILIA_DO_GUARDA)
 
 
@@ -952,14 +765,12 @@ _JA_ESTAVA = (JA_LIGADO, JA_DESLIGADO)
 
 
 def _tem_o_que_dizer(status: str, so_o_que_mudou: bool) -> bool:
-    """O modo silencioso cala o ``nada_a_fazer``; o resto (fez, adiou, falhou) sempre sai."""
     return not (so_o_que_mudou and status == PONTE_NADA)
 
 
 def _o_que_se_diz(
     detalhe: Sequence[dict[str, str]], so_o_que_mudou: bool
 ) -> list[dict[str, str]]:
-    """O detalhe do relatório; no modo silencioso, sem o «já estava» de cada jogo."""
     if not so_o_que_mudou:
         return list(detalhe)
     return [item for item in detalhe if item["desfecho"] not in _JA_ESTAVA]

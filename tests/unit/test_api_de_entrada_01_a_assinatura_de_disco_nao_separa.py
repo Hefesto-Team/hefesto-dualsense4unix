@@ -1,23 +1,3 @@
-"""A assinatura de disco NÃO separa o jogo quebrado do que funciona.
-
-Esta é a mordida do censo de 16/08/2026. Existe para que ninguém volte a
-ligar a máscara de gamepad ao que o disco diz, porque o disco não sabe.
-
-O caso que a prova: `Jogo Fictício B` (quebrado com máscara DualSense) e
-`Jogo Fictício C` (funciona com máscara DualSense) têm a MESMA assinatura —
-nenhum import de entrada, `XINPUT1_4.dll` carregado por `LoadLibrary`, zero
-SDL. Os dois fixtures abaixo são exatamente esses dois binários, reduzidos ao
-que importa. Se algum dia um veredito os separar, ele estará inventando.
-
-Como arrancar a cura e ver morder: em `api_de_entrada.varrer_agulhas`, troque
-`mapa.find(a) != -1` por `False`. O `test_xinput_dinamico_e_visto_mesmo_sem_import`
-reprova com
-
-    AssertionError: o XInput carregado por LoadLibrary sumiu:
-    JogoFicticioB-Win64-Shipping.exe teria passado por 'jogo sem entrada nenhuma'
-
-e o `test_sdl_e_a_unica_evidencia_que_promove` reprova junto.
-"""
 from __future__ import annotations
 
 import struct
@@ -45,7 +25,6 @@ def _forjar_pe(
     *,
     strings_soltas: list[str] | None = None,
 ) -> bytes:
-    """Um PE32+ com as DLLs dadas na tabela de importação."""
     n_descritores = len(dlls_importadas) + 1
     tam_tabela = n_descritores * 20
     corpo = bytearray(tam_tabela)
@@ -86,7 +65,6 @@ def _forjar_pe(
 
 @pytest.fixture
 def jogo_ficticio_b(tmp_path: Path) -> Path:
-    """O jogo QUEBRADO, como ele é no disco do usuário (medido 16/08/2026)."""
     alvo = tmp_path / "JogoFicticioB" / "JogoFicticioB" / "Binaries" / "Win64"
     alvo.mkdir(parents=True)
     exe = alvo / "JogoFicticioB-Win64-Shipping.exe"
@@ -101,7 +79,6 @@ def jogo_ficticio_b(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def jogo_ficticio_c(tmp_path: Path) -> Path:
-    """O jogo que FUNCIONA e tem a mesma assinatura do quebrado."""
     alvo = tmp_path / "JogoFicticioC" / "JogoFicticioC" / "Binaries" / "Win64"
     alvo.mkdir(parents=True)
     exe = alvo / "JogoFicticioC-Win64-Shipping.exe"
@@ -116,7 +93,6 @@ def jogo_ficticio_c(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def jogo_sdl(tmp_path: Path) -> Path:
-    """Um jogo que fala SDL — o único caso que o disco promove com segurança."""
     alvo = tmp_path / "Grim Fandango"
     alvo.mkdir(parents=True)
     exe = alvo / "GrimFandango.exe"
@@ -125,7 +101,6 @@ def jogo_sdl(tmp_path: Path) -> Path:
 
 
 def test_xinput_dinamico_e_visto_mesmo_sem_import(jogo_ficticio_b: Path) -> None:
-    """Ler só a tabela de importação cegaria o detector no caso real."""
     evidencia = examinar(jogo_ficticio_b)
     assert "xinput1_4.dll" not in evidencia.imports, (
         "o fixture tem de imitar o binário real: XInput NÃO está nos imports"
@@ -140,12 +115,6 @@ def test_xinput_dinamico_e_visto_mesmo_sem_import(jogo_ficticio_b: Path) -> None
 def test_o_quebrado_e_o_que_funciona_sao_indistinguiveis(
     jogo_ficticio_b: Path, jogo_ficticio_c: Path
 ) -> None:
-    """O CORAÇÃO DESTE ARQUIVO.
-
-    O Jogo Fictício B não funciona com a máscara DualSense; o C funciona. Se o
-    disco pudesse separá-los, a cura de detecção seria possível. Ele não pode —
-    e enquanto este teste passar, ninguém deve tentar.
-    """
     a = examinar(jogo_ficticio_b)
     b = examinar(jogo_ficticio_c)
     assert a.familias == b.familias, (
@@ -156,7 +125,6 @@ def test_o_quebrado_e_o_que_funciona_sao_indistinguiveis(
 
 
 def test_nunca_existe_veredito_so_xinput() -> None:
-    """`SO_XINPUT` não é alcançável — marcar Xbox custa cinco features."""
     assert not hasattr(Veredito, "SO_XINPUT")
     assert {v.value for v in Veredito} == {
         "entende_dualsense",
@@ -166,14 +134,12 @@ def test_nunca_existe_veredito_so_xinput() -> None:
 
 
 def test_sdl_e_a_unica_evidencia_que_promove(jogo_sdl: Path) -> None:
-    """SDL mapeia o `054c:0df2` do vpad nativamente — este o disco garante."""
     evidencia = examinar(jogo_sdl)
     assert Familia.SDL in evidencia.familias
     assert evidencia.veredito is Veredito.ENTENDE_DUALSENSE
 
 
 def test_o_crash_handler_do_unity_nao_e_o_jogo(tmp_path: Path) -> None:
-    """Sem isto o censo lia o arquivo errado em sete jogos Unity."""
     raiz = tmp_path / "PEAK"
     (raiz / "PEAK_Data").mkdir(parents=True)
     handler = raiz / "UnityCrashHandler64.exe"
@@ -188,7 +154,6 @@ def test_o_crash_handler_do_unity_nao_e_o_jogo(tmp_path: Path) -> None:
 
 
 def test_pasta_sem_executavel_degrada_calada(tmp_path: Path) -> None:
-    """Jogo nativo, ou download pela metade: nada de exceção."""
     raiz = tmp_path / "ELDEN RING"
     raiz.mkdir()
     evidencia = examinar_pasta(raiz)

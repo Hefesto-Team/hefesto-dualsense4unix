@@ -1,4 +1,3 @@
-"""Entry do daemon: monta dependências e chama `Daemon.run()`."""
 from __future__ import annotations
 
 import os
@@ -36,22 +35,6 @@ def build_controller() -> IController:
 
 
 def single_instance_name() -> str:
-    """Nome do lock de instância única do daemon, derivado do socket IPC.
-
-    BUG-MULTI-INSTANCE-ISOLATED-SOCKET-01: um daemon com socket ISOLADO (fake via
-    `run.sh --fake`, smoke, ou socket custom) NÃO deve brigar pelo mesmo pid-lock
-    do daemon de PRODUÇÃO. Antes o lock era sempre "daemon": um fake fazia
-    takeover (SIGTERM) do real, o systemd ressuscitava o real, e podiam sobrar
-    daemons órfãos disputando o socket (GUI/applet falando com o daemon errado).
-    Atando o lock ao socket, cada namespace de socket tem seu próprio
-    single-instance: dois daemons de PRODUÇÃO (socket default) ainda se substituem
-    corretamente; fake/smoke/custom nunca matam o real.
-
-    BUG-FAKE-SOCKET-SYNC-01: o nome-base vem de `ipc_socket_name()` (fake-aware), a
-    MESMA fonte que `ipc_socket_path()`. Assim o lock e o socket derivam do mesmo
-    switch de fake — um daemon fake (mesmo iniciado como `daemon start` cru) tem
-    socket E lock isolados, e nunca sequestra/mata o daemon de produção.
-    """
     from hefesto_dualsense4unix.utils.xdg_paths import (
         IPC_SOCKET_DEFAULT_NAME,
         ipc_socket_name,
@@ -67,12 +50,6 @@ VEZ_DO_GIL_S = 0.0005
 
 
 def ajustar_a_vez_do_gil() -> None:
-    """O fio que espera o GIL o recebe em meio milissegundo, e não nos 5 ms do CPython.
-
-    O leitor de cada controle escreve no pad a cada 4 ms e retoma o GIL várias vezes por report;
-    com a vez de 5 ms e o resto do serviço ocupado, o pad parava até 57 ms
-    (O-CONTROLE-NAO-ESPERA-A-VEZ-DO-GIL-01).
-    """
     sys.setswitchinterval(VEZ_DO_GIL_S)
 
 
@@ -132,7 +109,6 @@ def run_daemon(poll_hz: int | None = None) -> int:
 
 
 def montar_a_configuracao(poll_hz: int | None = None) -> DaemonConfig:
-    """A configuração do serviço, do ambiente e da sessão; número ilegível vale o padrão."""
     from hefesto_dualsense4unix.utils import session
     from hefesto_dualsense4unix.utils.maquina import servidor_dsu_declarado
 

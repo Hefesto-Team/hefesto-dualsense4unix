@@ -1,4 +1,3 @@
-"""Subsystem de métricas Prometheus — HTTP exposition text format (sem dep externa)."""
 from __future__ import annotations
 
 import asyncio
@@ -27,12 +26,10 @@ _LabeledSeries = list[tuple[dict[str, str], int | float]]
 
 
 def _porta_efetiva(porta_da_config: int) -> int:
-    """A porta do endpoint, com a variável de ambiente vencendo a config."""
     return numero_do_ambiente(ENV_METRICS_PORT, porta_da_config, piso=1, teto=65535)
 
 
 def _format_counter(name: str, help_text: str, value: int | float) -> str:
-    """Formata um contador simples em Prometheus text exposition."""
     return (
         f"# HELP {name} {help_text}\n"
         f"# TYPE {name} counter\n"
@@ -40,19 +37,9 @@ def _format_counter(name: str, help_text: str, value: int | float) -> str:
     )
 
 
-def _format_gauge(name: str, help_text: str, value: int | float) -> str:
-    """Formata um gauge simples em Prometheus text exposition."""
-    return (
-        f"# HELP {name} {help_text}\n"
-        f"# TYPE {name} gauge\n"
-        f"{name} {value}\n"
-    )
-
-
 def _render_labeled(
     name: str, help_text: str, metric_type: str, series: _LabeledSeries
 ) -> str:
-    """Renderiza uma família de métricas com labels em text exposition."""
     lines: list[str] = [
         f"# HELP {name} {help_text}",
         f"# TYPE {name} {metric_type}",
@@ -65,8 +52,6 @@ def _render_labeled(
 
 
 class MetricsCollector:
-    """Coleta métricas do StateStore e do estado do controller."""
-
     def __init__(
         self,
         store: Any,
@@ -80,13 +65,6 @@ class MetricsCollector:
         self._daemon = daemon
 
     def _controles(self, snap: Any) -> list[tuple[int, str, bool, int | float]]:
-        """Um item por controle: ``(jogador, transporte, conectado, bateria)``.
-
-        A fonte é a do ``daemon.state_full`` (``describe_controllers``, só getattrs
-        baratos, sem HID) e o número é o do cartão «Controle N» da janela: o slot
-        da sessão e, sem ele, a posição. Sem a fonte (backend sem a lista), cai no
-        controle do topo do store, como `jogador="1"`.
-        """
         describe = getattr(self._controller, "describe_controllers", None)
         entradas: list[dict[str, Any]] = []
         if callable(describe):
@@ -126,7 +104,6 @@ class MetricsCollector:
         return [itens[j] for j in sorted(itens)]
 
     def _slot_de(self, uniq: Any) -> int | None:
-        """Slot de sessão do controle `uniq` (leitura pura, sem atribuir)."""
         if not isinstance(uniq, str):
             return None
         registro = getattr(self._daemon, "identity_registry", None)
@@ -143,7 +120,6 @@ class MetricsCollector:
         return None
 
     def collect(self) -> str:
-        """Gera o payload completo em Prometheus text exposition format."""
         snap = self._store.snapshot()
         counters = snap.counters
 
@@ -264,11 +240,7 @@ class MetricsCollector:
 
 
 def _make_handler(collector: MetricsCollector) -> type[http.server.BaseHTTPRequestHandler]:
-    """Retorna uma classe de handler com o collector embutido via closure."""
-
     class _MetricsHandler(http.server.BaseHTTPRequestHandler):
-        """Handler HTTP que serve o endpoint /metrics."""
-
         timeout = PRAZO_DO_CLIENTE_S
 
         def do_GET(self) -> None:
@@ -287,31 +259,18 @@ def _make_handler(collector: MetricsCollector) -> type[http.server.BaseHTTPReque
                 self.send_error(404, "somente /metrics está disponível")
 
         def log_message(self, fmt: str, *args: Any) -> None:
-            """Silencia logs do http.server para não poluir structlog."""
+            ...
 
     return _MetricsHandler
 
 
 class _ServidorDeMetricas(socketserver.ThreadingTCPServer):
-    """``ThreadingTCPServer`` que religa a porta em ``TIME_WAIT``.
-
-    Cada conexão tem a sua thread, de fundo e sem ser esperada no ``server_close``: um cliente
-    que conecta e não diz nada não segura os pedidos seguintes nem a parada, e o handler o solta
-    em ``PRAZO_DO_CLIENTE_S``.
-
-    O ``allow_reuse_address`` tem de existir ANTES do bind, e o bind é do
-    construtor: atribuído à instância depois dele, não muda nada, e o daemon que
-    reinicia com uma conexão da porta ainda em ``TIME_WAIT`` sobe sem métricas.
-    """
-
     allow_reuse_address = True
     daemon_threads = True
     block_on_close = False
 
 
 class MetricsSubsystem:
-    """Subsystem que expõe métricas em formato Prometheus via HTTP."""
-
     name = "metrics"
 
     def __init__(self, daemon: Any = None) -> None:
@@ -320,7 +279,6 @@ class MetricsSubsystem:
         self._thread: threading.Thread | None = None
 
     async def start(self, ctx: DaemonContext) -> None:
-        """Inicia o servidor HTTP de métricas em thread daemon."""
         cfg = ctx.config
         port: int = _porta_efetiva(getattr(cfg, "metrics_port", 9090))
         collector = MetricsCollector(
@@ -352,7 +310,6 @@ class MetricsSubsystem:
         logger.info("metrics_subsystem_started", host=_BIND_HOST, port=port)
 
     async def stop(self) -> None:
-        """Para o servidor HTTP sem esperar cliente algum, fora do laço do serviço. Idempotente."""
         servidor, self._server = self._server, None
         fio, self._thread = self._thread, None
         if servidor is not None:
@@ -373,7 +330,6 @@ class MetricsSubsystem:
         logger.info("metrics_subsystem_stopped")
 
     def is_enabled(self, config: DaemonConfig) -> bool:
-        """Habilitado só com ``metrics_enabled`` — a mão é ``hefesto metrics ligar``."""
         return bool(getattr(config, "metrics_enabled", False))
 
 

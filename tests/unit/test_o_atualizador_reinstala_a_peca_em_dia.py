@@ -1,20 +1,3 @@
-"""O atualizador reinstala a peça em dia: a versão da máquina, pelo mesmo caminho da subida.
-
-O-ATUALIZADOR-REINSTALA-A-PECA-EM-DIA-01 (09/11/2026). TUDO É DE MENTIRA: o lar é ``tmp_path``
-com ``XDG_*`` desviados, a rede é um dicionário, e o ajudante root roda sem root, com as pastas
-desviadas e o ``apt-get``, o ``dpkg``, o ``dkms``, o ``uname`` e o ``curl`` como dublês.
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida): o motor sem a reinstalação (a peça em dia
-marcada sobe ou não faz nada) reprova o caso da peça em dia; o verbo da reinstalação que aceita
-grupo livre reprova o caso dos argumentos; a reinstalação do apt sem a autenticação forçada
-reprova o caso do Nvidia; a entrega da casa sem a versão conferida contra a instalada reprova o
-caso da versão de outra; o DKMS sem o ``--force`` reprova o caso dos módulos; o MangoHud que
-reinstala o baixado de quem chama, ou que aceita o guardado de outra versão, reprova os casos
-dele; o Python que reinstala na pasta da subida reprova o caso das rodas; o apt da reinstalação
-sem ``--no-remove`` reprova os casos do Nvidia, do conserto e do backport; o porquê gravado fora
-de ``motivo`` reprova o contrato com a tela; a peça a revisar que sobe a série nova, ou que não
-pergunta o porquê, reprova o caso da peça a revisar.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -88,8 +71,6 @@ def _rodar(lista: list[at.Peca], ids: list[str]) -> int:
 
 
 def test_a_peca_em_dia_marcada_reinstala_a_versao_de_agora() -> None:
-    """Prova da D-0911-O-ATUALIZADOR-REINSTALA-A-PECA-EM-DIA: a peça em dia marcada reinstala a
-    versão de agora pelo caminho da reinstalação, e a peça com versão nova segue subindo."""
     diario: list[str] = []
     lista = [_peca(diario, "em-dia"), _peca(diario, "nova", para="1.1")]
     assert _rodar(lista, ["em-dia", "nova"]) == 0
@@ -135,8 +116,6 @@ def test_a_peca_em_dia_que_nao_se_reinstala_diz_por_que_e_sai_da_fila() -> None:
 
 
 def test_a_tela_le_reinstala_e_motivo_e_o_motor_distingue_pela_conferencia() -> None:
-    """O contrato com a tela: cada item traz ``reinstala`` e ``motivo``; os ids chegam misturados
-    pelo ``soltar`` e o motor separa subir de reinstalar pela conferência, sem gravar a escolha."""
     diario: list[str] = []
     lista = [_peca(diario, "em-dia"), _peca(diario, "nova", para="1.1"),
              _peca(diario, "fora", porque="a entrega não é a versão de agora")]
@@ -159,9 +138,6 @@ def test_a_pergunta_da_reinstalacao_so_vai_a_peca_em_dia() -> None:
 
 
 def test_a_peca_a_revisar_marcada_reinstala_a_de_agora_e_nunca_sobe() -> None:
-    """A tela marca a peça a revisar como reinstalação (REINSTALAVEIS da 09): o motor reinstala a
-    versão de agora, pergunta o porquê como na em dia, e nunca sobe a série que a casa não
-    revisou."""
     diario: list[str] = []
     perguntas: list[str] = []
 
@@ -223,8 +199,6 @@ def test_toda_reinstalacao_pede_ao_root_so_um_verbo_da_regra(
 
 
 class Lar:
-    """O ajudante sem root, com as pastas desviadas e o apt, o dpkg e o dkms de mentira."""
-
     def __init__(self, base: Path) -> None:
         self.base = base
         self.bin = base / "bin"
@@ -773,8 +747,6 @@ def test_o_hefesto_reinstala_rodando_o_install_com_a_guarda_do_avanco(
 
 
 def test_a_subida_pelo_apt_leva_as_travas_da_reinstalacao(raiz: Lar) -> None:
-    """A-SUBIDA-PELO-APT-NAO-REMOVE-E-FORCA-AS-TRAVAS-01: subir não remove, não rebaixa, não solta
-    o segurado e só aceita o assinado; quem remove é só o verbo da limpeza."""
     for args in (("apt-baixar", "nvidia"), ("apt-instalar", "nvidia"), ("apt-baixar", "kernel"),
                  ("apt-baixar", "sistema"), ("apt-instalar", "sistema")):
         feito = raiz.rodar(*args)
@@ -798,14 +770,6 @@ SEGURA_O_SISTEMA = "bluez libbluetooth3 linux-system76 nvidia-driver-595 libnvid
 
 
 def test_o_hold_do_ajudante_que_morreu_se_solta_no_proximo_verbo(raiz: Lar) -> None:
-    """O-HOLD-NAO-FICA-ORFAO-QUANDO-O-AJUDANTE-MORRE-01: o hold do ajudante fica registrado só para
-    o root; o ajudante que morre no meio deixa o registro, e o próximo verbo solta, a não ser que
-    outro ajudante ainda esteja vivo segurando.
-
-    A-TRAVA-DO-HOLD-NAO-DISPUTA-O-TESTE-QUE-A-SEGURA-01: o filho do verbo morto (o ``apt-get``)
-    fecha os canais de saída antes do descritor da trava, e a leitura dos canais acaba antes de a
-    trava se soltar; o teste espera a trava (bloqueando, com teto de 30 s) em vez de tentá-la sem
-    espera."""
     import fcntl
     import signal
 
@@ -844,9 +808,6 @@ def test_o_hold_do_ajudante_que_morreu_se_solta_no_proximo_verbo(raiz: Lar) -> N
 
 def test_o_hold_orfao_se_solta_quando_o_apt_orfao_acaba_no_meio_do_proximo_verbo(
         raiz: Lar) -> None:
-    """O ajudante morreu e o ``apt-get`` órfão que herdou a trava ainda roda quando o próximo
-    verbo chega: o verbo espera a trava e, livre a trava, solta o hold órfão antes de seguir. Sem
-    isso, o hold órfão aparece como «já segurado» e atravessa mais uma subida."""
     import time
 
     raiz.estado = str(raiz.base / "estado")

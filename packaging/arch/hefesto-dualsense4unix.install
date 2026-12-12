@@ -1,18 +1,4 @@
-## hefesto-dualsense4unix.install — hooks pre/post pacman para o PKGBUILD.
-## v3.4.0 (FEAT-PACKAGING-ARCH-01).
-##
-## post_install dispara reload de udev rules + carregamento do modulo
-## uinput (necessario para emulacao Xbox 360 via uinput). Idempotente:
-## re-rodar nao quebra; o disparo do udev (scripts/disparo_do_udev.sh) refaz
-## device nodes e, com um jogo aberto, nao reenumera o controle.
-
 post_install() {
-    # A REGRA DO NO TROCOU DE NOME em 25/09/2026 (70-ps5-controller ->
-    # 73-hefesto-ps5-controller). A copia em /etc e do install-host-udev.sh,
-    # fora do manifesto do pacman, e so sombreia a do pacote com o MESMO nome:
-    # a 70 fechada que ficou em /etc deixava a 73 ABERTA deste pacote falar
-    # por ultimo, e o no do DualSense voltava a nascer aberto. O mv leva a
-    # escolha de quem instalou (fechada ou aberta) para o nome de hoje.
     if [ -e /etc/udev/rules.d/70-ps5-controller.rules ]; then
         if [ -e /etc/udev/rules.d/73-hefesto-ps5-controller.rules ]; then
             rm -f /etc/udev/rules.d/70-ps5-controller.rules
@@ -22,11 +8,6 @@ post_install() {
         fi
     fi
 
-    # BROKER-01 (O-BROKER-SERVE-QUEM-ESTA-NA-FRENTE-01): o broker root vem no
-    # pacote (/usr/lib/systemd/system, sem uid nem grupo por maquina: ele atende
-    # quem esta na frente do seat, perguntando ao logind), e a regra do no vai
-    # FECHADA. A unit que o helper renderizava antes, com o uid GRAVADO, ficou
-    # em /etc e vence a do pacote: sai, porque o broker novo nao precisa dessa unit.
     for _u in service socket; do
         if grep -qs -e '^Environment=HEFESTO_BROKER_ALLOWED_UID=' \
                 -e '__[A-Z_]*__' \
@@ -36,8 +17,6 @@ post_install() {
     done
     systemctl enable hefesto-hidraw-broker.socket \
         hefesto-hidraw-broker.service >/dev/null 2>&1 || true
-    # Sem systemd rodando (chroot, conteiner) o enable acima basta: o broker
-    # sobe no proximo boot.
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload 2>/dev/null || true
         systemctl start hefesto-hidraw-broker.socket 2>/dev/null || true
@@ -90,21 +69,10 @@ pre_remove() {
     systemctl --user stop hefesto-dualsense4unix.service 2>/dev/null || true
     systemctl --user disable hefesto-dualsense4unix.service 2>/dev/null || true
 
-    # Alvos do RUN+= das regras 82 e 83 (22/08/2026): o pacote passou a levar
-    # as fontes, e quem as GRAVA e o install-host-udev.sh, FORA do manifesto
-    # do pacman (/usr/local/lib + /etc/systemd/system). Sem este bloco eles
-    # sobrevivem ao pacman -R — e como o helper tambem copia as regras para
-    # /etc/udev/rules.d, a cura continuaria armada sem o pacote. Os snapshots
-    # de bonds em /var/lib NAO sao apagados: sao o salva-vidas dos pareamentos.
     rm -f /usr/local/lib/hefesto-dualsense4unix/bt_nosniff_now.sh \
           /usr/local/lib/hefesto-dualsense4unix/bt_bonds_snapshot.sh \
           /etc/systemd/system/hefesto-bt-bonds-snapshot.service
 
-    # BROKER-01 (Onda S — achado #21): purge nao pode deixar a unit ROOT do
-    # broker orfa habilitada. disable+stop dispara o ExecStopPost
-    # --restore-all-and-exit da propria unit (nenhum hidraw fisico fica 0600
-    # orfao); o belt explicito roda o MESMO restore ANTES de o pacman apagar
-    # o binario (a ordem do pacman remove os arquivos DEPOIS de pre_remove).
     if systemctl is-enabled hefesto-hidraw-broker.socket >/dev/null 2>&1 \
             || systemctl is-active hefesto-hidraw-broker.service >/dev/null 2>&1 \
             || [ -e /usr/lib/systemd/system/hefesto-hidraw-broker.socket ]; then
@@ -115,7 +83,6 @@ pre_remove() {
             /usr/local/lib/hefesto-dualsense4unix/hefesto-hidraw-broker --restore-all-and-exit \
                 2>/dev/null || true
         fi
-        # O broker do pacote: o pacman apaga o binario e as units depois.
         if [ -x /usr/lib/hefesto-dualsense4unix/hefesto-hidraw-broker ]; then
             /usr/lib/hefesto-dualsense4unix/hefesto-hidraw-broker --restore-all-and-exit \
                 2>/dev/null || true
@@ -124,17 +91,9 @@ pre_remove() {
               /etc/systemd/system/hefesto-hidraw-broker.socket
         systemctl daemon-reload 2>/dev/null || true
     fi
-    # A regra do no FECHADA que o helper gravou em /etc sai junto com o
-    # broker (25/09/2026): sem quem o abra, o DualSense fisico nasceria
-    # 0600 root para sempre. Os dois nomes: o de hoje e o de ate 25/09/2026.
     rm -f /etc/udev/rules.d/73-hefesto-ps5-controller.rules \
           /etc/udev/rules.d/70-ps5-controller.rules
 
-    # Onda T (corretor, achado #9): o modulo DKMS hefesto-hid-nintendo e
-    # construido FORA do manifesto do pacman (install-host-udev.sh) — sem
-    # este bloco, pacman -R deixava o modulo patchado registrado vencendo o
-    # in-tree para sempre. NUNCA descarrega modulo em uso; o in-tree volta
-    # sozinho no proximo boot.
     if command -v dkms >/dev/null 2>&1 \
             && dkms status hefesto-hid-nintendo 2>/dev/null | grep -q .; then
         echo ">>> Removendo modulo DKMS hefesto-hid-nintendo (in-tree volta no boot)..."
@@ -149,11 +108,6 @@ pre_remove() {
     fi
     rm -f /etc/modprobe.d/hefesto-hid-nintendo.conf
 
-    # Onda W: o modulo DKMS hefesto-rtw88-usb tambem nasce FORA do manifesto
-    # do pacman (install-host-udev.sh) — mesma simetria: sem este bloco,
-    # pacman -R deixava o patchado registrado vencendo o in-tree para
-    # sempre. NUNCA descarrega modulo em uso (o WiFi cairia); o in-tree
-    # volta sozinho no proximo boot.
     if command -v dkms >/dev/null 2>&1 \
             && dkms status hefesto-rtw88-usb 2>/dev/null | grep -q .; then
         echo ">>> Removendo modulo DKMS hefesto-rtw88-usb (in-tree volta no boot)..."
@@ -165,20 +119,11 @@ pre_remove() {
                 rm -rf "/usr/src/hefesto-rtw88-usb-${_v}"
             done
         depmod -a 2>/dev/null || true
-        # belt (simetrico ao uninstall.sh nativo): desarma o reset agressivo a
-        # quente se o patchado ainda estiver carregado (o modulo em uso nunca
-        # e descarregado — o WiFi cairia).
         if [ -e /sys/module/rtw88_usb/parameters/hang_reset ]; then
             printf '0' > /sys/module/rtw88_usb/parameters/hang_reset 2>/dev/null || true
         fi
     fi
 
-    # Contencao BT: o modulo DKMS hefesto-hid-playstation tambem nasce FORA do
-    # manifesto do pacman (install-host-udev.sh) — e o dkms.conf dele tem
-    # AUTOINSTALL="yes", entao sem este bloco o `pacman -R` deixava o patchado
-    # registrado, reconstruido a cada kernel novo e vencendo o in-tree para
-    # SEMPRE. NUNCA descarrega o modulo em uso: derrubaria TODOS os DualSense,
-    # inclusive os por Bluetooth; o in-tree volta sozinho no proximo boot.
     if command -v dkms >/dev/null 2>&1 \
             && dkms status hefesto-hid-playstation 2>/dev/null | grep -q .; then
         echo ">>> Removendo modulo DKMS hefesto-hid-playstation (in-tree volta no boot)..."
@@ -190,16 +135,10 @@ pre_remove() {
                 rm -rf "/usr/src/hefesto-hid-playstation-${_v}"
             done
         depmod -a 2>/dev/null || true
-        # belt (simetrico ao uninstall.sh nativo): devolve o feature_retries a 0
-        # se o patchado ainda estiver carregado. E lido a cada probe, entao a
-        # proxima conexao ja e vanilla — sem recarregar nada.
         if [ -e /sys/module/hid_playstation/parameters/feature_retries ]; then
             printf '0' > /sys/module/hid_playstation/parameters/feature_retries 2>/dev/null || true
         fi
     fi
-    # O-F-HID-FECHA-A-RESPOSTA: o modulo DKMS hefesto-usb-f-hid tambem nasce
-    # FORA do manifesto do pacote (install-host-udev.sh) — mesma simetria. Nao
-    # descarrega o modulo em uso: o de fabrica volta no proximo carregamento.
     if command -v dkms >/dev/null 2>&1 \
             && dkms status hefesto-usb-f-hid 2>/dev/null | grep -q .; then
         dkms status hefesto-usb-f-hid 2>/dev/null \

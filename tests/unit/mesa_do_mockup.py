@@ -1,28 +1,8 @@
-"""mesa_do_mockup.py — a máquina de teste, do jeito que o mockup a declara.
-
-Transcrição das constantes de
-``mockup/mapa-das-portas.html`` (a página viva que o gerador escreve):
-os oito aparelhos, as três faces, o mapa de 8 entradas de 16 e as duas leituras
-reais de 24/08/2026 (20h15 e 22h50).
-
-**Isto é cópia, e cópia envelhece — de propósito, com barulho.** O
-``test_arranjo_da_mesa_bate_com_o_mockup.py`` compara a saída do Python com a do
-mockup rodado em ``node``: no dia em que uma destas constantes divergir do
-arquivo, o oráculo muda e o teste reprova nomeando o cenário. É o barulho que se
-quer, não a sobrevivência silenciosa de duas verdades.
-
-**Nada aqui é endereço de rádio.** O motor trabalha com caminho de barramento
-(``3-1.2``), que é topologia do USB e não identifica aparelho nenhum. Serial e
-MAC não entram neste módulo, nem nos testes que o usam.
-"""
-
 from __future__ import annotations
 
-from dataclasses import replace
 
 from hefesto_dualsense4unix.integrations.arranjo_da_mesa import (
     Aparelho,
-    Controle,
     Entrada,
     Face,
     Leitura,
@@ -77,40 +57,17 @@ FACES: tuple[Face, ...] = (
     ),
 )
 
-FACES_DA_PAGINA_VIVA: tuple[Face, ...] = (
-    replace(FACES[0], entradas=tuple(replace(e, usb=3) for e in FACES[0].entradas)),
-    *FACES[1:],
-)
 
 MAPA: Mapa = {
     "1": "1-3", "4": "3-1", "5": "3-3", "6": "3-4",
     "9": "3-1.2", "11": "4-1.1.2", "13": "3-1.4", "15a": "3-1.1.4",
 }
 
-LEITURA_ANTES: Leitura = {
-    "mouse": "1-3", "hub": "3-1", "bt-c": "3-3", "webcam": "3-4",
-    "bt-a": "3-1.2", "wifi": "4-1.1.2", "teclado": "3-1.4", "bt-b": "3-1.1.4",
-}
 
 LEITURA_AGORA: Leitura = {
     "teclado": "1-3", "webcam": "1-4", "mouse": "1-6", "hub": "3-1",
     "bt-c": "3-1.1.1", "bt-b": "3-1.1.4", "bt-a": "3-1.2", "wifi": "4-2",
 }
-
-CONTROLES: tuple[Controle, ...] = (
-    Controle("Jogador 1", mic=True, onde="bt-a"),
-    Controle("Jogador 2", mic=True, onde="bt-a"),
-    Controle("Jogador 3", mic=True, onde="bt-b"),
-    Controle("Jogador 4", mic=True, onde="bt-b"),
-)
-
-SEM_HUB_APARELHOS: tuple[Aparelho, ...] = (
-    Aparelho("wifi", "Wi-Fi", "Archer T3U", "wifi", usb=3),
-    Aparelho("teclado", "Teclado", "Receptor 2,4 GHz", "teclado", usb=2),
-    Aparelho("mouse", "Mouse", "Receptor 2,4 GHz", "mouse", usb=2),
-)
-
-SEM_HUB_LEITURA: Leitura = {"teclado": "1-3", "mouse": "1-6", "wifi": "4-4"}
 
 
 def mesa(
@@ -120,7 +77,6 @@ def mesa(
     faces: tuple[Face, ...] | None = None,
     altura: str | None = ALTURA_DO_EXEMPLO,
 ) -> Mesa:
-    """A mesa do mockup, com o que você quiser trocar."""
     return Mesa(
         aparelhos=APARELHOS if aparelhos is None else aparelhos,
         faces=FACES if faces is None else faces,
@@ -130,6 +86,3 @@ def mesa(
     )
 
 
-def mesa_sem_hub(faces: tuple[Face, ...] | None = None) -> Mesa:
-    """A mesa de agora: o hub fora do barramento, os três dongles com ele."""
-    return mesa(aparelhos=SEM_HUB_APARELHOS, leitura=SEM_HUB_LEITURA, faces=faces)

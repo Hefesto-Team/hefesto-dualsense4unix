@@ -97,7 +97,7 @@ controle tem pareamento sem registro SDP.
 O PS + Create é obrigatório porque ninguém construiu a alternativa, e não
 porque o firmware a proíba. O feature report `0x0A` «Set Bluetooth Pairing»
 grava o host e a chave de enlace no controle pelo cabo
-([dualsense-plataforma-e-identidade.md §3](../protocol/dualsense-plataforma-e-identidade.md)).
+(dualsense-plataforma-e-identidade.md §3).
 Ele nunca foi medido no aparelho, não está implementado, e o próprio documento
 desaconselha a escrita.
 

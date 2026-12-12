@@ -1,13 +1,3 @@
-"""O efeito de gatilho que o jogo escreve a cada controle, dito no barramento (``jogo.gatilho``).
-
-O-GATILHO-E-A-HAPTICA-DO-JOGO-VIRAM-EVENTOS-PARA-AS-EXTENSOES-01. O evento sai de
-``apply_game_trigger``, por onde passa todo gatilho do jogo (P1 a P4): o bloco de 11 bytes vira
-``{uniq, jogador, lado, modo, forca, posicao, t}`` (a tabela de bytes é a da referência
-canônica, «O empacotamento dos 11 bytes»; o vocabulário, o da porta das modificações). Sai uma
-vez por mudança, com teto de 50 por segundo por lado: o que o teto atrasa sai no tique seguinte,
-e o último valor sempre chega. O fim da sessão do pad ou do jogo manda o ``desligado`` que
-faltava a quem ainda tinha efeito.
-"""
 from __future__ import annotations
 
 import threading
@@ -42,13 +32,11 @@ Decodificado = tuple[str, float, float]
 
 
 def _zonas(bloco: bytes) -> list[int]:
-    """As zonas do curso ligadas na máscara dos bytes 1-2 (u16 little-endian)."""
     mascara = bloco[1] | (bloco[2] << 8)
     return [z for z in range(ZONAS_DO_CURSO) if mascara & (1 << z)]
 
 
 def _forca_por_zona(bloco: bytes, zonas: list[int]) -> list[int]:
-    """As forças de 3 bits das zonas ligadas (bytes 3-6, valor = força - 1), de 1 a 8."""
     empacotado = bloco[3] | (bloco[4] << 8) | (bloco[5] << 16) | (bloco[6] << 24)
     return [((empacotado >> (3 * z)) & 0x07) + 1 for z in zonas]
 
@@ -87,14 +75,13 @@ def _desligado(_bloco: bytes) -> Decodificado:
 
 
 def _legado(bloco: bytes) -> Decodificado:
-    """Um primeiro byte que a referência não decodifica: ligado ou não, sem força nem posição."""
     return ("outro", 1.0 if any(bloco[1:]) else 0.0, 0.0)
 
 
 _LEITOR_POR_BYTE: dict[int, Callable[[bytes], Decodificado]] = {
     TriggerMode.OFF: _desligado,
     TriggerMode.DESLIGADO_OFICIAL: _desligado,
-    TriggerMode.FEEDBACK: _leitor("resistencia", _forca_do_maior),  # (noqa-acento)
+    TriggerMode.FEEDBACK: _leitor("resistencia", _forca_do_maior),
     TriggerMode.BOW: _leitor("arco", _forca_do_byte_3),
     TriggerMode.GALLOPING: _leitor("galope", _forca_do_galope),
     TriggerMode.WEAPON: _leitor("arma", _forca_do_byte_3),
@@ -104,10 +91,6 @@ _LEITOR_POR_BYTE: dict[int, Callable[[bytes], Decodificado]] = {
 
 
 def decodificar_o_bloco(bloco: bytes) -> Decodificado:
-    """``(modo, força, posição)`` de um bloco de gatilho de 11 bytes.
-
-    Bloco curto, ou com a máscara de zonas vazia, é ``desligado``. Nunca levanta.
-    """
     if len(bloco) < TAMANHO_DO_BLOCO:
         return _desligado(bloco)
     return _LEITOR_POR_BYTE.get(bloco[0], _legado)(bloco)
@@ -115,8 +98,6 @@ def decodificar_o_bloco(bloco: bytes) -> Decodificado:
 
 @dataclass
 class _Linha:
-    """O último bloco dito de UM lado de UM controle, e o que falta dizer dele."""
-
     bloco: bytes
     ligada: bool
     enviado_em: float
@@ -182,11 +163,6 @@ def dizer_o_gatilho(
     *,
     agora: float | None = None,
 ) -> None:
-    """Diz no barramento o gatilho que o jogo escreveu a um controle. Nunca levanta.
-
-    Sem ``target_uniq`` o pedido mira o primário (mesa de um controle só); sem nenhum dos
-    dois não há de quem falar e nada sai.
-    """
     try:
         _dizer(daemon, target_uniq, lado, bytes(bloco), agora)
     except Exception as exc:
@@ -226,7 +202,6 @@ def _dizer(
 
 
 def bater_o_gatilho(daemon: Any, agora: float | None = None) -> None:
-    """O que o teto atrasou: chamada a cada tique do poll loop. Nunca levanta."""
     vista = _vista_do(daemon, criar=False)
     if vista is None or not vista.linhas:
         return
@@ -247,11 +222,6 @@ def bater_o_gatilho(daemon: Any, agora: float | None = None) -> None:
 def esquecer_o_gatilho(
     daemon: Any, target_uniq: str | None = None, *, agora: float | None = None
 ) -> None:
-    """O fim da sessão do pad (um controle) ou do jogo (todos): o gatilho se desliga.
-
-    Quem ainda tinha efeito recebe o ``desligado`` que faltava, inclusive o lado cujo último
-    bloco o teto atrasou. Quem já estava ``desligado`` não recebe nada: o zero já foi dito.
-    """
     vista = _vista_do(daemon, criar=False)
     if vista is None or not vista.linhas:
         return

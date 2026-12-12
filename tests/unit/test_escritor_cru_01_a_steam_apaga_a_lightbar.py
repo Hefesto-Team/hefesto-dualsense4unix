@@ -1,4 +1,3 @@
-"""ESCRITOR-CRU-01 — a Steam apaga a barra, e o produto não reagia."""
 from __future__ import annotations
 
 import asyncio
@@ -39,7 +38,6 @@ ATRASO_CURTO = 0.05
 
 
 def test_a_classe_led_nao_ve_o_escritor_cru(tmp_path: Path) -> None:
-    """O detector antigo, exercitado contra um escritor CRU: ele não vê nada."""
     indicador = tmp_path / "input9:rgb:indicator"
     indicador.mkdir()
     (indicador / "multi_intensity").write_text("0 0 0")
@@ -54,8 +52,6 @@ def test_a_classe_led_nao_ve_o_escritor_cru(tmp_path: Path) -> None:
 
 
 def _sonda(mapa: Mapping[str, list[int]]) -> Callable[..., dict[str, list[int]]]:
-    """Sonda injetada: devolve `mapa` filtrado pelos nós pedidos. Conta chamadas."""
-
     def sonda(nos: Iterable[str] | None = None) -> dict[str, list[int]]:
         sonda.chamadas += 1  # type: ignore[attr-defined]
         alvos = set(nos or ())
@@ -66,7 +62,6 @@ def _sonda(mapa: Mapping[str, list[int]]) -> Callable[..., dict[str, list[int]]]
 
 
 def test_o_sentinela_ve_o_escritor_que_a_classe_nao_ve() -> None:
-    """A resposta a *"quem escreveu preto?"* — pelo `fd`, que é observável."""
     sentinela = SentinelaDeEscritorCru(sonda=_sonda({NO_A: [4242]}))
 
     veredito, novos = sentinela.sondar([NO_A, NO_B], 100.0)
@@ -78,7 +73,6 @@ def test_o_sentinela_ve_o_escritor_que_a_classe_nao_ve() -> None:
 
 
 def test_veredito_novo_nasce_sem_sonda_e_isso_nao_e_limpo() -> None:
-    """O terceiro estado: **não sondado** não é "ninguém segura"."""
     vazio = Veredito()
     assert vazio.sondado is False
     assert vazio.algum is False
@@ -86,7 +80,6 @@ def test_veredito_novo_nasce_sem_sonda_e_isso_nao_e_limpo() -> None:
 
 
 def test_a_steam_aberta_o_dia_inteiro_e_borda_uma_vez_so() -> None:
-    """Segurar o `fd` é estado NORMAL — só a BORDA licencia reafirmar."""
     sonda = _sonda({})
     sentinela = SentinelaDeEscritorCru(sonda=sonda, validade_s=0.0)
 
@@ -102,7 +95,6 @@ def test_a_steam_aberta_o_dia_inteiro_e_borda_uma_vez_so() -> None:
 
 
 def test_a_validade_evita_a_rajada_de_pgrep() -> None:
-    """Arrastar o seletor de cor não pode virar uma rajada de subprocessos."""
     sonda = _sonda({NO_A: [4242]})
     sentinela = SentinelaDeEscritorCru(sonda=sonda, validade_s=5.0)
 
@@ -119,8 +111,6 @@ def test_a_validade_evita_a_rajada_de_pgrep() -> None:
 
 
 def test_a_sonda_que_falha_preserva_a_foto() -> None:
-    """`pgrep` que morreu não é prova de que a Steam fechou."""
-
     def explode(nos: Iterable[str] | None = None) -> dict[str, list[int]]:
         raise OSError("sem /proc")
 
@@ -134,7 +124,6 @@ def test_a_sonda_que_falha_preserva_a_foto() -> None:
 
 
 def test_o_sentinela_do_daemon_e_um_so() -> None:
-    """Uma foto por daemon: o vigia que arma e a aba Status leem a MESMA."""
     daemon = SimpleNamespace(_sentinela_de_escritor_cru=None)
     primeiro = sentinela_de_escritor_cru_de(daemon)  # type: ignore[arg-type]
     assert isinstance(primeiro, SentinelaDeEscritorCru)
@@ -142,8 +131,6 @@ def test_o_sentinela_do_daemon_e_um_so() -> None:
 
 
 class _Controller:
-    """Backend de mentira com os dois sinais do gatilho e a repintura."""
-
     def __init__(self, *, nos: dict[str, str] | None = None) -> None:
         self.connect_calls = 0
         self.pinturas = 0
@@ -160,7 +147,6 @@ class _Controller:
         return "bt"
 
     def pintou(self, quantas: int = 1) -> None:
-        """O que o `_pintar_por_hidraw_bt` faz quando um comando nosso sai."""
         self.pinturas += quantas
 
     def consumir_pinturas_de_lightbar(self) -> int:
@@ -193,8 +179,6 @@ class _FakeWatch:
 
 
 class _StubDaemon:
-    """Superfície mínima do DaemonProtocol que o `reconnect_loop` toca."""
-
     def __init__(self, controller: _Controller, *, nativo: bool = False) -> None:
         self.controller = controller
         self.bus = EventBus()
@@ -253,7 +237,6 @@ async def _laco(
 async def test_a_mordida_comando_nosso_com_a_steam_segurando_repinta_no_silencio(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A CURA, ponta a ponta — e é este teste que reprova se a cura for arrancada."""
     _fatias_curtas(monkeypatch)
     ctrl = _Controller()
     daemon = _StubDaemon(ctrl)
@@ -276,7 +259,6 @@ async def test_a_mordida_comando_nosso_com_a_steam_segurando_repinta_no_silencio
 async def test_sem_escritor_cru_o_comando_nosso_nao_repinta(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sem Steam na mesa, pintar não licencia repintar."""
     _fatias_curtas(monkeypatch)
     ctrl = _Controller()
     daemon = _StubDaemon(ctrl)
@@ -296,7 +278,6 @@ async def test_sem_escritor_cru_o_comando_nosso_nao_repinta(
 async def test_em_modo_nativo_nao_sonda_nem_repinta(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Regra de produto: no Modo Nativo, o controle volta para a Steam."""
     _fatias_curtas(monkeypatch)
     ctrl = _Controller()
     daemon = _StubDaemon(ctrl, nativo=True)
@@ -318,7 +299,6 @@ async def test_em_modo_nativo_nao_sonda_nem_repinta(
 async def test_a_steam_subindo_repinta_sem_ninguem_mexer_em_nada(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A outra metade da medição: *"o daemon NÃO reagiu em 60 s"*."""
     _fatias_curtas(monkeypatch)
     ctrl = _Controller()
     daemon = _StubDaemon(ctrl)
@@ -339,7 +319,6 @@ async def test_a_steam_subindo_repinta_sem_ninguem_mexer_em_nada(
 
 
 def test_a_aba_status_conta_que_a_barra_esta_disputada() -> None:
-    """Hoje o card mostra a cor PEDIDA como se fosse a acesa. Agora ele avisa."""
     entry = {
         "lightbar_rgb": [0, 255, 0],
         "lightbar_on": True,
@@ -356,14 +335,11 @@ def test_a_aba_status_conta_que_a_barra_esta_disputada() -> None:
 
 
 class _Handler(IpcHandlersMixin):
-    """O mixin com o mínimo que `_lightbar_disputada` toca."""
-
     def __init__(self, daemon: Any) -> None:
         self.daemon = daemon  # type: ignore[assignment]
 
 
 def test_o_campo_da_disputa_sai_da_foto_e_nunca_de_um_dible() -> None:
-    """A regra dura: sem sonda, sem aviso — e MagicMock não vira alarme."""
     from unittest.mock import MagicMock
 
     nos = {UNIQ_A: NO_A, UNIQ_B: NO_B}
@@ -390,7 +366,6 @@ def test_o_campo_da_disputa_sai_da_foto_e_nunca_de_um_dible() -> None:
 
 
 def test_no_modo_nativo_o_aviso_da_disputa_continua_valendo() -> None:
-    """A Steam segurando o `fd` é aviso sobre a CONFIANÇA na cor, e ele vale no"""
     entry = {
         "lightbar_rgb": [0, 255, 0],
         "lightbar_on": True,

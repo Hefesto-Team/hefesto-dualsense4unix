@@ -1,50 +1,4 @@
 #!/usr/bin/env python3
-"""audio_por_transporte.py — o que existe de áudio em cada transporte.
-
-A PERGUNTA QUE ELE RESPONDE
-----------------------------
-*O áudio do DualSense existe no rádio, ou só no cabo?* E, se só no cabo: *o que
-exatamente aparece no cabo que não aparece no rádio?*
-
-A resposta muda o produto. Se o áudio por rádio não tem caminho nenhum, o alto-
-falante e o microfone do controle são feature de cabo, e a interface tem de
-dizer isso. Se o caminho existe e só não foi encontrado, a frase honesta é outra
-— e é aqui que esta casa tem uma regra: **"impossível" só se declara com prova
-de impossibilidade**. Não ter achado o caminho não é prova de que ele não
-existe. A forma de erro tem nome: FALÁCIA DO PERFIL AUSENTE — tomar "o aparelho
-não anuncia X pelo caminho padrão" como prova de "o aparelho não faz Y".
-
-Este instrumento, por isso, **só INVENTARIA**. Ele não conclui que o rádio não
-tem áudio: ele lista o que existe de cada lado e deixa a diferença à vista.
-
-O QUE ELE OLHA, EM QUATRO CAMADAS
-----------------------------------
-1. **Placas ALSA** (`/proc/asound`) — por cabo o controle expõe uma placa USB
-   Audio (`usbid 054c:0ce6`); por rádio, a hipótese é que não exista placa.
-   Cada placa é amarrada ao seu controle pelo **dispositivo USB em comum**: a
-   interface `:1.0` é o áudio e a `:1.3` é o HID, e as duas penduram no mesmo
-   nó `usbN/X-Y`. É assim que se sabe QUAL controle é QUAL placa.
-2. **Sinks e sources do PipeWire** (via `pactl`) — porque uma placa que o ALSA
-   enxerga e o PipeWire não roteia não serve ao usuário.
-3. **O que o descritor HID declara de OUTPUT** em cada transporte — é aqui que
-   mora a hipótese viva do áudio por rádio: a escada de reports `0x32`-`0x39`,
-   que no rádio chega a **547 bytes**. Um report de saída desse tamanho não
-   existe para mandar cor de LED; a hipótese do túnel HID nasce daí.
-4. **Os nós `Headset Jack`** do evdev, que é como o kernel avisa que fone foi
-   plugado no controle.
-
-O QUE ELE NUNCA FAZ
---------------------
-**Não escreve nada no aparelho.** Nem um byte. Inventariar a escada `0x32`-`0x39`
-é ler o descritor, não escrever na escada — e confirmar que a escada carrega áudio
-exigiria ESCREVER, que não é desta rodada.
-
-PRECISA DO DAEMON PARADO? Não. Tudo aqui é `/proc`, `/sys` e `pactl`; nada
-disputa o hidraw.
-
-USO
-    audio_por_transporte.py
-"""
 
 from __future__ import annotations
 
@@ -76,7 +30,6 @@ ESCADA_DE_AUDIO = range(0x32, 0x3A)
 
 
 def _dispositivo_usb_pai(caminho: str) -> str:
-    """Sobe o sysfs até o nó do DISPOSITIVO USB (o que tem `busnum`/`devnum`)."""
     atual = os.path.realpath(caminho)
     while atual and atual != "/":
         if os.path.exists(os.path.join(atual, "busnum")) and os.path.exists(
@@ -88,7 +41,6 @@ def _dispositivo_usb_pai(caminho: str) -> str:
 
 
 def _placas_alsa() -> list[dict[str, str]]:
-    """As placas de som que são DualSense, com o dispositivo USB de cada uma."""
     achadas: list[dict[str, str]] = []
     base = "/proc/asound"
     if not os.path.isdir(base):
@@ -113,7 +65,6 @@ def _placas_alsa() -> list[dict[str, str]]:
 
 
 def _pactl(subcomando: str) -> list[str]:
-    """Linhas de `pactl list short <subcomando>`, ou [] se o pactl não existir."""
     if not shutil.which("pactl"):
         return []
     try:
@@ -130,7 +81,6 @@ def _pactl(subcomando: str) -> list[str]:
 
 
 def _nos_de_fone(aparelho: Aparelho) -> list[str]:
-    """Os `Headset Jack` pendurados neste aparelho."""
     achados: list[str] = []
     raiz = os.path.join(aparelho.dir_device, "input")
     if not os.path.isdir(raiz):

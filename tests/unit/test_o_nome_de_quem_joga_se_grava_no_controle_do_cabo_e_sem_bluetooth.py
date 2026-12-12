@@ -1,13 +1,3 @@
-"""O-NOME-DE-QUEM-JOGA-SE-GRAVA-NO-CONTROLE-DO-CABO-E-SEM-BLUETOOTH-01 (30/11/2026).
-
-O nome do jogador mora no `maquina.json`, por endereço, e vale no cabo e sem Bluetooth; o `Alias`
-do BlueZ é o espelho (escrito junto quando o BlueZ conhece o aparelho) e a herança. Prova da
-D-3011-O-NOME-DE-QUEM-JOGA-MORA-NO-MAQUINA-JSON, que mantém a D-0810-O-NOME-DO-JOGADOR-TEM-UM-DONO.
-MORDIDAS: `nomes_dos_donos` só com o BlueZ reprova o do cabo e o do `maquina.json` primeiro; a
-escrita só no `Alias` (com a recusa do BlueZ) no `dono_renomear` reprova o do cabo; sem o `if` do
-controle no `aparelho_renomear`, reprova o da lista do rádio; o apagar que esquece antes do
-espelho reprova o da recusa do BlueZ.
-"""
 from __future__ import annotations
 
 import time
@@ -43,7 +33,6 @@ def _lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _sem_bluetooth() -> None:
-    """O computador sem adaptador, ou com o BlueZ parado: a leitura do fundo não traz nada."""
     em_fundo._FUNDO["bluez"] = (time.monotonic() + 1e6, None)
 
 
@@ -56,7 +45,6 @@ def _bluez_com(aliases: dict[str, str]) -> None:
 
 
 def _o_bluez_nao_conhece(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
-    """O `_alias_do_aparelho` de verdade recusa assim quando o BlueZ não tem o endereço."""
     chamadas: list[tuple[str, str]] = []
 
     def recusa(endereco: str, nome: str) -> Any:
@@ -91,7 +79,6 @@ def _guardados() -> dict[str, str]:
 
 
 def test_o_controle_do_cabo_sem_bluetooth_recebe_nome(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Prova da D-3011-O-NOME-DE-QUEM-JOGA-MORA-NO-MAQUINA-JSON: sem BlueZ, o nome vale."""
     _sem_bluetooth()
     _o_bluez_nao_conhece(monkeypatch)
 
@@ -103,7 +90,6 @@ def test_o_controle_do_cabo_sem_bluetooth_recebe_nome(monkeypatch: pytest.Monkey
 
 def test_o_bluez_que_nao_conhece_o_aparelho_nao_recusa_o_nome(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """O gesto não devolve mais a frase de Bluetooth para o controle que está no cabo."""
     _bluez_com({})
     chamadas = _o_bluez_nao_conhece(monkeypatch)
 
@@ -125,7 +111,6 @@ def test_com_o_aparelho_no_bluez_o_alias_e_escrito_tambem(
 
 
 def test_o_nome_so_no_alias_continua_lido_sem_nada_no_maquina_json() -> None:
-    """A herança: o que existia só no BlueZ vale, sem migração que apague."""
     _bluez_com({RADIO: "sala"})
 
     assert _guardados() == {}
@@ -154,7 +139,6 @@ def test_apagar_o_nome_esquece_no_maquina_json_e_devolve_o_alias_de_fabrica(
 
 def test_apagar_com_o_bluez_que_conhece_e_recusa_guarda_o_nome_e_diz_a_recusa(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """O `Alias` herdado voltaria a ser o nome: o gesto recusa e nada muda no `maquina.json`."""
     assert maquina.gravar_o_nome_do_controle(RADIO, "Ana")
     _bluez_com({RADIO: "Ana"})
     chamadas: list[tuple[str, str]] = []
@@ -185,7 +169,6 @@ def test_apagar_sem_bluetooth_esquece_no_maquina_json(monkeypatch: pytest.Monkey
 
 def test_os_quatro_controles_misturados_tem_cada_um_o_seu_nome(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """P1 a P4, cabo e rádio na mesma mesa: dar nome a um não mexe no dos outros."""
     p1, p2, p3, p4 = (f"aa:bb:cc:00:00:1{n}" for n in range(1, 5))
     _bluez_com({p2: "Bia", p3: "Antigo"})
     assert maquina.gravar_o_nome_do_controle(p3, "Caio")
@@ -220,7 +203,6 @@ def test_o_endereco_sintetizado_recusa_com_a_frase_do_nome(
 
 def test_o_nome_do_controle_na_lista_do_radio_tambem_grava_no_maquina_json(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """O `aparelho-renomear` do controle não deixa o nome velho do `maquina.json` à frente."""
     _bluez_com({RADIO: "Velho"})
     assert maquina.gravar_o_nome_do_controle(RADIO, "Velho")
     chamadas = _o_bluez_conhece(monkeypatch)
@@ -234,7 +216,6 @@ def test_o_nome_do_controle_na_lista_do_radio_tambem_grava_no_maquina_json(
 
 
 def test_a_lista_do_radio_diz_o_nome_do_maquina_json_para_quem_o_bluez_nao_nomeia() -> None:
-    """As listas da Conexões leem por `nomes_dos_aparelhos`: o controle sem Alias tem o nome."""
     assert maquina.gravar_o_nome_do_controle(CABO, "Lia")
     aparelho = types.SimpleNamespace(nome="DualSense Wireless Controller", endereco=CABO.upper(),
                                      conectado=True, icone="input-gaming", classe=None,
@@ -251,7 +232,6 @@ def test_o_leitor_do_maquina_json_relê_quando_o_arquivo_muda() -> None:
 
 
 def test_o_controle_desligado_do_adaptador_diz_o_nome_do_maquina_json() -> None:
-    """A lista «desligados» da Conexões: o nome que só mora no `maquina.json` chega à linha."""
     assert maquina.gravar_o_nome_do_controle(RADIO, "Lia")
     aparelho = types.SimpleNamespace(
         nome="DualSense Wireless Controller", endereco=RADIO.upper(), conectado=False,

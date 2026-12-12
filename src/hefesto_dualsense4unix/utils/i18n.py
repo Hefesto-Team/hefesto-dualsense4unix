@@ -1,4 +1,3 @@
-"""Internacionalização (i18n) via gettext padrão freedesktop."""
 from __future__ import annotations
 
 import gettext
@@ -16,7 +15,6 @@ _initialized = False
 
 
 def _candidate_locale_dirs() -> list[Path]:
-    """Lista paths onde procurar catálogos `.mo`, em ordem de preferência."""
     candidates: list[Path] = []
 
     xdg_data_home = os.environ.get("XDG_DATA_HOME")
@@ -38,7 +36,6 @@ def _candidate_locale_dirs() -> list[Path]:
 
 
 def _find_locale_dir() -> Path | None:
-    """Retorna o primeiro path que contém pelo menos 1 `.mo` do projeto."""
     for path in _candidate_locale_dirs():
         if not path.is_dir():
             continue
@@ -50,7 +47,6 @@ def _find_locale_dir() -> Path | None:
 
 
 def init_locale() -> str | None:
-    """Inicializa gettext + locale do sistema. Idempotente."""
     global _initialized
     if _initialized:
         return locale.getlocale(locale.LC_MESSAGES)[0]
@@ -86,7 +82,6 @@ def init_locale() -> str | None:
 
 
 def _(message: str) -> str:
-    """Wrapper canônico para gettext."""
     if not _initialized:
         return message
     return gettext.gettext(message)

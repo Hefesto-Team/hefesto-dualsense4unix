@@ -1,17 +1,3 @@
-"""O-P1-E-O-GADGET-TARDIO-DESCEM-PELA-FILA-DA-DESCIDA-01 (25/10/2026).
-
-As duas sobras do jogador-sai. A troca de ordem do co-op derruba o P1 pelo
-``stop_gamepad_emulation``, que chamava o ``stop`` do pad: o ``stop`` termina a
-descida do gadget no próprio fio, e o co-op roda no ``sync`` do laço do tique.
-Com o broker preso, a entrada de todos parava ~4 s. E o gadget que o pedido em
-voo trazia para um pad já parado descia por ``gadget.desmontar()`` no fio do
-pedido, por fora da fila da descida: o MAC do pad, o pad novo do mesmo aparelho
-e o ``stop_all`` não o esperavam.
-
-Os pads são os de VERDADE, no gadget do ensaio; o cliente da descida é o
-``HidrawBrokerClient`` de verdade contra o socket que aceita e não responde.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -24,8 +10,8 @@ import pytest
 from hefesto_dualsense4unix.daemon.subsystems.coop import _CHAVE_DO_P1
 from hefesto_dualsense4unix.daemon.subsystems.gamepad import stop_gamepad_emulation
 from hefesto_dualsense4unix.integrations import hidraw_broker_client as hbc
-from tests.unit import test_o_pad_recusado_pelo_broker_tenta_de_novo as recusado
-from tests.unit.test_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import (
+from tests.unit import apoio_o_pad_recusado_pelo_broker_tenta_de_novo as recusado
+from tests.unit.apoio_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import (
     PRESO_S,
     ClienteLento,
     _a_descida,
@@ -33,13 +19,13 @@ from tests.unit.test_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele imp
     _fechar,
     _mesa,
 )
-from tests.unit.test_o_jogador_que_sai_nao_prende_o_tique_no_broker import _a_mesa_de_pe
-from tests.unit.test_o_pad_que_nasce_pede_o_gadget_fora_do_tique import (
+from tests.unit.apoio_o_jogador_que_sai_nao_prende_o_tique_no_broker import _a_mesa_de_pe
+from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import (
     TETO_DO_TIQUE_S,
     _guardar_o_lado_do_jogo,
     _tique,
 )
-from tests.unit.test_o_pad_recusado_pelo_broker_tenta_de_novo import Mesa
+from tests.unit.apoio_o_pad_recusado_pelo_broker_tenta_de_novo import Mesa
 
 MESAS_DO_P1 = [(1,), (1, 2), (1, 2, 3), (1, 2, 3, 4), (1, 3)]
 IDS_DO_P1 = ["so-o-p1", "p1-e-p2", "p1-p2-p3", "quatro", "todos-usb"]
@@ -53,7 +39,6 @@ PARADAS = ("no_tique", "que_espera")
 
 
 def _o_p1_no(monkeypatch: pytest.MonkeyPatch, transporte: str) -> None:
-    """O P1 no aparelho do rádio: a identidade do P2 vai ao P1, e a dele ao P2."""
     if transporte == "radio":
         p1, p2 = recusado.MESA_MISTA[1], recusado.MESA_MISTA[2]
         monkeypatch.setitem(recusado.MESA_MISTA, 1, p2)
@@ -64,7 +49,6 @@ def _a_mesa_com_o_p1(
     monkeypatch: pytest.MonkeyPatch, m: Mesa, jogadores: tuple[int, ...], *,
     parando: bool = False,
 ) -> tuple[list[Any], Any, Any]:
-    """Os pads no gadget; o do P1 é o vpad do primário, e o resto é o co-op."""
     from hefesto_dualsense4unix.daemon.subsystems import gamepad
 
     monkeypatch.setattr(gamepad, "_materialize_launch_env", lambda _d: None)
@@ -85,16 +69,6 @@ def test_a_troca_de_ordem_com_o_p1_vivo_nao_prende_o_tique_no_broker_preso(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, jogadores: tuple[int, ...],
     transporte: str,
 ) -> None:
-    """O broker aceita e não responde: o tique em que o co-op derruba o P1 para a troca
-    de ordem fica abaixo de 0,5 s, e a descida do gadget dele chega ao broker depois.
-
-    O-TIQUE-DA-TROCA-DE-ORDEM-NAO-DEPENDE-DA-CARGA-DO-RUNNER-01: o teto da troca é
-    o ``TETO_DA_TROCA_S``, e não os 50 ms do tique comum. Medido em 17/11: 0,4 ms em
-    casa, 61 e 71 ms no runner do GitHub, ~4 s com o broker esperado no tique.
-
-    Mordida: devolva o ``daemon._gamepad_device.stop()`` ao ``stop_gamepad_emulation``
-    fora da parada do daemon, e o tique da troca leva as duas tentativas do cliente, ~4 s.
-    """
     _o_p1_no(monkeypatch, transporte)
     m = _mesa(monkeypatch, tmp_path)
     pads: list[Any] = []
@@ -134,12 +108,6 @@ def test_a_troca_de_ordem_com_o_p1_vivo_nao_prende_o_tique_no_broker_preso(
 def test_na_parada_do_daemon_o_p1_so_volta_com_o_gadget_devolvido(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, jogadores: tuple[int, ...],
 ) -> None:
-    """O daemon para: o ``stop_gamepad_emulation`` do P1 é o que espera, e só volta com o
-    gadget dele devolvido ao broker e o MAC solto.
-
-    Mordida: troque o ``stop`` da parada do daemon pelo que não espera, e ele volta com
-    o gadget do P1 montado.
-    """
     m = _mesa(monkeypatch, tmp_path)
     pads: list[Any] = []
     solta = threading.Event()
@@ -159,9 +127,6 @@ def test_na_parada_do_daemon_o_p1_so_volta_com_o_gadget_devolvido(
 
 
 class _PedidoPreso:
-    """O ``PEDIR_O_PAD_USB`` que segura o pedido até a régua soltar, e veste o
-    gadget que chega com o cliente lento da descida."""
-
     def __init__(self, m: Mesa, lento: ClienteLento) -> None:
         self.de_verdade = m.ug.PEDIR_O_PAD_USB
         self.libera = threading.Event()
@@ -194,14 +159,6 @@ def test_o_gadget_que_chega_para_o_pad_parado_desce_pela_fila(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, jogadores: tuple[int, ...],
     quem_cai: int, parada: str,
 ) -> None:
-    """O pad perdeu o gadget e pede outro; ele para com o pedido em voo, e o gadget chega
-    depois: ele desce pela fila, fora do fio do pedido, e o MAC, o ``stop_all`` e o pad
-    novo do mesmo aparelho só seguem com a descida feita.
-
-    Mordida: devolva o ``gadget.desmontar()`` ao ramo do largado em
-    ``_PedidoAoBroker._perguntar``, e o fio do pedido fica preso no broker, o
-    ``stop_all`` volta com o gadget montado e o MAC solta antes.
-    """
     m = _mesa(monkeypatch, tmp_path)
     pads: list[Any] = []
     solta = threading.Event()
@@ -263,8 +220,6 @@ def test_o_gadget_que_chega_para_o_pad_parado_desce_pela_fila(
 def test_o_stop_que_espera_nao_espera_o_pedido_que_ja_respondeu(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
-    """O pedido que já respondeu (o gadget nas mãos do tique) não é promessa: o ``stop``
-    o desce pela fila, como antes, e volta sem esperar prazo nenhum."""
     m = _mesa(monkeypatch, tmp_path)
     pads: list[Any] = []
     try:

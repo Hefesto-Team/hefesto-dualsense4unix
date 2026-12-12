@@ -1,4 +1,3 @@
-"""A-DESCOBERTA-LE-O-SYSFS-E-NAO-ABRE-O-NO-01 — a descoberta não abre o nó."""
 from __future__ import annotations
 
 import contextlib
@@ -39,8 +38,6 @@ VPAD = "02:fe:00:00:00:01"
 
 
 class Mesa:
-    """A mesa de mentira: sysfs, `/dev/input` e o contador de toda abertura."""
-
     def __init__(self, raiz: Path) -> None:
         self.sys = raiz / "sys-class-input"
         self.dev = raiz / "dev-input"
@@ -86,7 +83,6 @@ class Mesa:
         return caminho
 
     def remover(self, uniq: str) -> None:
-        """O controle saiu da mesa: os três nós somem do sysfs e do `/dev`."""
         for caminho, (_nome, dono, _bus) in list(self.nos.items()):
             if dono != uniq:
                 continue
@@ -98,7 +94,6 @@ class Mesa:
             del self.nos[caminho]
 
     def abrir(self, caminho: Any, **_kw: Any) -> Any:
-        """O dublê do `abrir_input_device`: publica o que o real publica."""
         from evdev import ecodes
 
         self.aberturas.append(str(caminho))
@@ -168,7 +163,6 @@ def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Mesa:
 def test_a_descoberta_devolve_os_quatro_sem_abrir_nada(
     mesa: Mesa, marcador: str, descobre: Any
 ) -> None:
-    """Os quatro endereços, cabo e rádio, e nenhum `open`."""
     achados = descobre()
 
     esperado = {
@@ -186,7 +180,6 @@ def test_a_descoberta_devolve_os_quatro_sem_abrir_nada(
 
 
 def test_o_vpad_do_daemon_fica_de_fora(mesa: Mesa) -> None:
-    """Os nós do vpad têm os MESMOS nomes: quem os separa é a morada e o `02:fe`."""
     achados = er.discover_dualsense_motion_evdevs()
     assert VPAD.replace(":", "") not in achados
 
@@ -194,22 +187,12 @@ def test_o_vpad_do_daemon_fica_de_fora(mesa: Mesa) -> None:
 def test_o_no_fechado_sem_broker_fica_de_fora(
     mesa: Mesa, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Sem o socket do broker, o nó fechado não tem porta: não entra no mapa."""
     monkeypatch.setenv("HEFESTO_BROKER_SOCKET", str(tmp_path / "nao-ha.sock"))
     assert er.discover_dualsense_motion_evdevs() == {}
     assert mesa.aberturas == []
 
 
 def test_a_descoberta_do_gamepad_nao_abre_os_nos_auxiliares(mesa: Mesa) -> None:
-    """A descoberta do GAMEPAD não abre nó nenhum: o touchpad e o movimento
-    ficam de fora pelo sysfs, e o nó de gamepad do DualSense se classifica
-    pelo sysfs também (O-NO-DO-DUALSENSE-SE-CLASSIFICA-PELO-SYSFS-01).
-
-    **A MORDIDA:** tire o `_sysfs_tem_tecla(path, _BTN_GAMEPAD)` de antes da
-    abertura e os oito nós auxiliares dos quatro controles voltam a ser
-    abertos em toda volta — e o filtro de caps os descarta logo depois; abra
-    o nó de gamepad na descoberta e os quatro voltam à conta.
-    """
     achados = er.discover_gamepads(com_sysfs=False)
     gamepads = {
         caminho for caminho, (nome, uniq, _bus) in mesa.nos.items()
@@ -234,8 +217,6 @@ VOLTAS_EM_30_S = int(30 / 0.5)
 
 
 class _NoDoLeitor:
-    """O nó que o leitor abre: um pipe, para o `select` de verdade ter um fd."""
-
     def __init__(self, caminho: str) -> None:
         self.path = caminho
         self.r, self.w = os.pipe()
@@ -256,14 +237,6 @@ class _NoDoLeitor:
 
 
 class _AvisoContado:
-    """O `InputDirWatch` DE VERDADE, sobre o `/dev/input` de mentira, contando as voltas.
-
-    As voltas que importam são as que passam DEPOIS de o nó existir no disco: `nasceu_em` é a
-    contagem no instante do nascimento (marcada sob a trava da mesa) e `vista_em` a da volta que
-    o viu. Contar desde o começo da cena mede o relógio da máquina: sob carga o fio do teste
-    demora a criar o nó e o leitor dá voltas vazias que nada dizem do leitor.
-    """
-
     def __init__(self, pasta: Path, trava: threading.Lock) -> None:
         self.real = er.InputDirWatch(str(pasta))
         self.voltas = 0
@@ -279,7 +252,6 @@ class _AvisoContado:
         self.nasceu_em = self.voltas
 
     def voltas_ate_ver(self) -> int | None:
-        """Quantas voltas o leitor deu, depois de o nó existir, até a que o viu."""
         if self.nasceu_em is None or self.vista_em is None:
             return None
         return self.vista_em - self.nasceu_em
@@ -309,8 +281,6 @@ LEITORES = {
 
 
 class _Cena:
-    """Um leitor aberto no nó do P4, que a régua tira e devolve à mesa."""
-
     AUSENTE = "aa:bb:cc:00:00:04"
 
     def __init__(self, mesa: Mesa, monkeypatch: pytest.MonkeyPatch, marcador: str) -> None:
@@ -354,7 +324,6 @@ class _Cena:
         self.leitor._SELECT_TIMEOUT_S = PASSO  # type: ignore[misc]
 
     def abrir_e_perder(self) -> None:
-        """Abre o nó, e o controle sai da mesa: os nós somem e a leitura cai."""
         assert self.leitor.start()
         assert _esperar(lambda: len(self.abertos) == 1), "o leitor nem abriu o nó"
         self.mesa.remover(self.AUSENTE)
@@ -362,7 +331,6 @@ class _Cena:
         assert _esperar(lambda: self.buscas_concluidas >= 1), "o leitor não procurou o nó"
 
     def devolver(self, *, fechado: bool = True) -> str:
-        """O controle volta: o kernel recria o nó, e a pasta muda."""
         if self.avisos:
             self.mesa.ao_nascer = self.avisos[-1].marcar_o_nascimento
         try:
@@ -391,7 +359,6 @@ def cena(mesa: Mesa, monkeypatch: pytest.MonkeyPatch, request: Any) -> Any:
 
 
 def test_sem_aviso_o_leitor_procura_uma_vez_em_30_s(cena: _Cena) -> None:
-    """Com `/dev/input` parado, UMA descoberta em 30 s (60 passos de 0,5 s)."""
     cena.abrir_e_perder()
 
     def trinta_segundos_ou_outra_busca() -> bool:
@@ -406,7 +373,6 @@ def test_sem_aviso_o_leitor_procura_uma_vez_em_30_s(cena: _Cena) -> None:
 
 
 def test_com_o_aviso_o_leitor_descobre_e_abre_na_hora(cena: _Cena) -> None:
-    """O controle volta e a pasta muda: a descoberta é na volta seguinte."""
     cena.abrir_e_perder()
     assert _esperar(lambda: bool(cena.avisos)), "o leitor não armou o aviso"
     aviso = cena.avisos[-1]
@@ -420,7 +386,6 @@ def test_com_o_aviso_o_leitor_descobre_e_abre_na_hora(cena: _Cena) -> None:
 
 
 def test_o_no_que_nasce_durante_a_procura_acorda_o_leitor(cena: _Cena) -> None:
-    """O nó que nasce no meio da procura não pode sumir dentro da linha de base."""
     cena.na_busca = cena.devolver
     cena.abrir_e_perder()
     assert _esperar(lambda: len(cena.abertos) == 2, prazo=5.0), (
@@ -430,7 +395,6 @@ def test_o_no_que_nasce_durante_a_procura_acorda_o_leitor(cena: _Cena) -> None:
 
 
 def test_o_controle_que_sai_nao_faz_o_ausente_procurar(cena: _Cena) -> None:
-    """A pasta que só perde entradas não traz nó nenhum de volta."""
     cena.abrir_e_perder()
     assert _esperar(lambda: bool(cena.avisos)), "o leitor não armou o aviso"
     aviso = cena.avisos[-1]
@@ -443,7 +407,6 @@ def test_o_controle_que_sai_nao_faz_o_ausente_procurar(cena: _Cena) -> None:
 def test_o_no_que_nasce_sem_permissao_e_achado_no_relogio(
     cena: _Cena, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Sem broker, o nó nasce fechado e o udev o abre DEPOIS, sem mudar a pasta."""
     monkeypatch.setenv("HEFESTO_BROKER_SOCKET", str(tmp_path / "nao-ha.sock"))
     cena.abrir_e_perder()
     caminho = cena.devolver()
@@ -457,7 +420,6 @@ def test_o_no_que_nasce_sem_permissao_e_achado_no_relogio(
 
 
 def test_o_teto_acorda_o_leitor_sem_aviso(cena: _Cena) -> None:
-    """O teto é de segurança: um aviso perdido custa no máximo ele."""
     cena.leitor._TETO_SEM_AVISO_S = 20 * PASSO  # type: ignore[misc]
     cena.abrir_e_perder()
     assert _esperar(lambda: len(cena.buscas) >= 2, prazo=5.0), "o teto não acordou o leitor"
@@ -519,7 +481,6 @@ def _hub(descobrir: Callable[[], dict[str, Any]]) -> Any:
 
 
 def test_o_hub_procura_a_peca_desligada_fora_da_mesa_uma_vez(registro: Any) -> None:
-    """A «rajada» de 26/09: uma descoberta por volta de manutenção, das 10h42 às 11h47."""
     chamadas: list[int] = []
 
     def descobrir() -> dict[str, Any]:
@@ -557,7 +518,6 @@ def test_o_hub_procura_de_novo_quando_a_pasta_muda_e_acha(registro: Any) -> None
 
 
 def test_o_hub_procura_de_novo_na_volta_seguinte_a_mudanca(registro: Any) -> None:
-    """O nó nasce antes da permissão, e a troca de permissão não muda a pasta."""
     mesa_viva: dict[str, Any] = {}
     hub = _hub(lambda: dict(mesa_viva))
     registro.definir("aa:bb:cc:00:00:04", acelerometro=False)
@@ -574,7 +534,6 @@ def test_o_hub_procura_de_novo_na_volta_seguinte_a_mudanca(registro: Any) -> Non
 
 
 def test_o_hub_procura_a_peca_que_o_usuario_acabou_de_desligar(registro: Any) -> None:
-    """Sensor desligado AGORA é pergunta nova, mesmo sem a pasta mudar."""
     chamadas: list[int] = []
 
     def descobrir() -> dict[str, Any]:

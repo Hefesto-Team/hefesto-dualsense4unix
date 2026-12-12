@@ -1,12 +1,3 @@
-"""A seção de abertura da Jogar lê os Primeiros passos, e a mesa espera vazia até eles acabarem.
-
-O pacote da 01 escreve o campo ``primeiros-passos`` (``FALTA`` ou ``PRONTO``) e a frase do que
-falta a partir da marca que o «Fazer depois» grava; enquanto falta, a carga da Jogar sai sem
-controle nenhum (o CSS da página apaga e trava o resto). O «Já medi todas» conclui, o reinício
-pendente só entra na frase, e o «Continuar» leva à página dos Primeiros passos. Os gestos da
-Jogar recusam durante a espera (o teclado atravessa o ``pointer-events:none``). O lar é o
-``tmp_path`` com os ``XDG_*`` desviados.
-"""
 from __future__ import annotations
 
 import re

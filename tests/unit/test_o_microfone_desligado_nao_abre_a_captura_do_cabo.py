@@ -1,18 +1,3 @@
-"""O microfone desligado não abre a captura do cabo.
-
-Decisão: D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO. Medido em 20/11/2026 no
-diário do serviço: em 77 de 77 conexões a palavra de quem usa era ``ligado=False`` e o canal
-do cabo subiu 66 vezes com o ``parec`` lendo o microfone físico, o que deixa a captura do
-controle aberta a sessão inteira. A fonte virtual («Microfone do Controle N») continua
-publicada para quem a escolheu; o que segue a palavra é o alimentador que lê o aparelho.
-
-O servidor de som é o de mentira, a source é a ``SourceVirtualPipeWire`` real e o alimentador é
-processo de mentira. Nenhum ``pactl`` de verdade roda.
-
-MORDIDAS: sem o ``if mudo`` de ``_ligar_o_canal`` o canal calado nasce com o ``parec``; sem a
-chamada a ``_alimentador_segue_a_palavra`` em ``escrever_o_mudo`` o gesto de ligar não ergue o
-alimentador e o de desligar não o derruba.
-"""
 from __future__ import annotations
 
 import io
@@ -44,8 +29,6 @@ EDGE = "alsa_input.usb-Sony_DualSense_Edge_Wireless_Controller-00.HiFi__Mic__sou
 
 
 class _Servidor:
-    """O pipewire-pulse de mentira: módulos com fifo de leitor aberto; o reinício leva tudo."""
-
     def __init__(self) -> None:
         self.modulos: dict[str, str] = {}
         self.carregados = 0
@@ -152,7 +135,6 @@ def mundo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[_Mundo]:
 
 
 def test_o_cabo_calado_publica_a_fonte_sem_abrir_a_captura(mundo: _Mundo) -> None:
-    """D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO: a fonte fica, o parec não nasce."""
     mundo.palavras[P[0]] = False
     canal = mundo.abrir(P[0])
     assert canal is not None and canal.no_ar() is True, "a fonte virtual sumiu da lista"
@@ -162,7 +144,6 @@ def test_o_cabo_calado_publica_a_fonte_sem_abrir_a_captura(mundo: _Mundo) -> Non
 
 
 def test_o_cabo_ligado_ou_sem_palavra_nasce_lendo_o_aparelho(mundo: _Mundo) -> None:
-    """D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO: só a palavra False fecha."""
     mundo.palavras[P[0]] = True
     mundo.abrir(P[0])
     mundo.abrir(P[1])
@@ -170,7 +151,6 @@ def test_o_cabo_ligado_ou_sem_palavra_nasce_lendo_o_aparelho(mundo: _Mundo) -> N
 
 
 def test_ligar_ergue_o_alimentador_e_desligar_o_derruba(mundo: _Mundo) -> None:
-    """D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO: o gesto vale na hora."""
     mundo.palavras[P[0]] = False
     mundo.abrir(P[0])
     canal_do_microfone.escrever_o_mudo(P[0], False, rodar=mundo.rodar, lancar=mundo.lancar)
@@ -184,7 +164,6 @@ def test_ligar_ergue_o_alimentador_e_desligar_o_derruba(mundo: _Mundo) -> None:
 
 
 def test_o_mudo_ja_escrito_nao_esconde_o_alimentador_fora_da_palavra(mundo: _Mundo) -> None:
-    """D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO: o mudo lembrado não decide."""
     mundo.palavras[P[0]] = True
     mundo.abrir(P[0])
     canal_do_microfone._MUDO_ESCRITO[P[0]] = True
@@ -193,7 +172,6 @@ def test_o_mudo_ja_escrito_nao_esconde_o_alimentador_fora_da_palavra(mundo: _Mun
 
 
 def test_a_volta_do_servidor_de_som_respeita_o_microfone_desligado(mundo: _Mundo) -> None:
-    """D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO: o canal volta; a captura não."""
     mundo.palavras[P[0]] = False
     mundo.palavras[P[1]] = True
     mundo.abrir(P[0])
@@ -207,7 +185,6 @@ def test_a_volta_do_servidor_de_som_respeita_o_microfone_desligado(mundo: _Mundo
 
 
 def test_o_renomear_e_a_volta_do_controle_respeitam_a_palavra(mundo: _Mundo) -> None:
-    """D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO: renascer e voltar não reabrem."""
     mundo.palavras[P[0]] = False
     mundo.abrir(P[0])
     novo = canal_do_microfone.renomear(
@@ -220,7 +197,6 @@ def test_o_renomear_e_a_volta_do_controle_respeitam_a_palavra(mundo: _Mundo) -> 
 
 
 def test_o_canal_do_radio_nao_ganha_alimentador_pela_palavra(mundo: _Mundo) -> None:
-    """D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO: no rádio quem enche é a ponte."""
     mundo.palavras[P[0]] = False
     mundo.abrir(P[0], fonte=None)
     canal_do_microfone.escrever_o_mudo(P[0], False, rodar=mundo.rodar, lancar=mundo.lancar)
@@ -228,7 +204,6 @@ def test_o_canal_do_radio_nao_ganha_alimentador_pela_palavra(mundo: _Mundo) -> N
 
 
 def test_os_quatro_na_mesa_misturada_cada_um_pela_propria_palavra(mundo: _Mundo) -> None:
-    """D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO: P1 a P4, cabo, rádio e o Edge."""
     mundo.palavras.update({P[0]: False, P[1]: True, P[2]: False, P[3]: False})
     for uniq, fonte in ((P[3], EDGE), (P[2], None), (P[1], CABO), (P[0], CABO)):
         mundo.abrir(uniq, fonte=fonte)
@@ -240,7 +215,6 @@ def test_os_quatro_na_mesa_misturada_cada_um_pela_propria_palavra(mundo: _Mundo)
 
 
 def test_o_gesto_pela_porta_da_palavra_ergue_e_derruba_na_hora(mundo: _Mundo) -> None:
-    """D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO: botão e tela, uma porta."""
     sub = bt_mic.BtMicSubsystem(gerenciador=SimpleNamespace(pontes={}, reconciliar=lambda _a: None))
     anteriores = eleicao_de_microfone.registrar_dizedor_do_no_ar(
         sub.no_ar, sub.esquecer_a_palavra, sub.palavra_no_ar)

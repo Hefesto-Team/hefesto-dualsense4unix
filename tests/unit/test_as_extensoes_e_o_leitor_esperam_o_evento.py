@@ -1,15 +1,3 @@
-"""As extensões, a porta e o leitor de memória esperam o evento, não o relógio.
-
-Medido em 06/12/2026 (processamento-06): a vigia do registro das extensões dava 1 volta por segundo
-no laço principal, com o `stat` síncrono do registro; o leitor do estado (o pai do jogo) acordava
-4 vezes por segundo esperando o fim do jogo; a porta tentava o soquete do leitor a cada segundo
-com a extensão inscrita e sem jogo.
-
-MORDIDAS: a vigia de volta ao `sleep(1)` relê sem o registro mudar; sem a rede da troca em curso a
-troca que acaba não reconcilia; o `select(0.25)` de volta no leitor espera com prazo; a porta de
-volta à tentativa de 1 s tenta sem jogo; a espera sem piso gira o laço com a conferência vencida.
-"""
-# ruff: noqa: F811
 from __future__ import annotations
 
 import asyncio
@@ -29,7 +17,7 @@ from hefesto_dualsense4unix.mods import porta as modulo_da_porta
 from hefesto_dualsense4unix.mods import supervisor as sup
 from hefesto_dualsense4unix.mods.instalador import Lugares
 from hefesto_dualsense4unix.mods.porta import Porta
-from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import (  # noqa: F401
+from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import (  # noqa: F401
     _supervisor,
     curto,
     lar,

@@ -1,13 +1,3 @@
-"""O teclado na tela se escolhe pelo ambiente: GNOME e KDE usam o do próprio ambiente.
-
-Decisão proposta, a validar: D-2911-O-TECLADO-NA-TELA-NO-GNOME-E-NO-KDE-E-O-DO-AMBIENTE
-(no GNOME e no KDE vale o teclado do próprio ambiente, e o produto não instala outro; a frase de
-ausência segue a D-1710-O-TECLADO-NA-TELA-AUSENTE-RESPONDE-NA-LINHA).
-
-O ambiente gráfico de verdade nunca é tocado: o comando que fala com o GNOME e com o KWin é
-trocado por um dublê que guarda o estado do teclado e anota cada pedido.
-"""
-
 from __future__ import annotations
 
 import os
@@ -70,8 +60,6 @@ def _tudo_instalado(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class AmbienteDeMentira:
-    """O GNOME e o KWin de mentira: o estado do teclado e o diário dos pedidos."""
-
     def __init__(self, recusa: bool = False) -> None:
         self.gnome = False
         self.kde_visivel = False
@@ -156,8 +144,6 @@ def avisos_dados(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
 def test_a_tabela_escolhe_pelo_ambiente_e_nao_pelo_que_esta_instalado(
     monkeypatch: pytest.MonkeyPatch, nome: str, esperado: str
 ) -> None:
-    """D-2911-O-TECLADO-NA-TELA-NO-GNOME-E-NO-KDE-E-O-DO-AMBIENTE:
-    com TODOS os programas instalados, quem decide é o ambiente, nunca o `shutil.which`."""
     _ambiente(monkeypatch, nome)
     _tudo_instalado(monkeypatch)
     assert subsistema._osk_candidatos()[0] == esperado
@@ -167,7 +153,6 @@ def test_a_tabela_escolhe_pelo_ambiente_e_nao_pelo_que_esta_instalado(
 def test_gnome_so_pede_o_wvkbd_se_o_ambiente_nao_tiver_caminho(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O GNOME sem a ferramenta dele fica SEM teclado: nunca cai no wvkbd que o Mutter recusa."""
     _ambiente(monkeypatch, "gnome-wayland")
     monkeypatch.setattr(
         shutil,
@@ -270,7 +255,6 @@ def test_parar_o_daemon_so_fecha_o_que_o_daemon_abriu(
     ambiente_de_mentira: AmbienteDeMentira,
     avisos_dados: dict[str, list[Any]],
 ) -> None:
-    """A chave de acessibilidade pode ser de quem usa: o restart do serviço não a desliga."""
     _ambiente(monkeypatch, "gnome-wayland")
     ambiente_de_mentira.gnome = True
     _OSKController().close()
@@ -286,7 +270,6 @@ def test_parar_o_daemon_so_fecha_o_que_o_daemon_abriu(
 
 
 def test_o_comando_do_ambiente_recusa_sob_a_suite() -> None:
-    """Sem o dublê, a suíte nunca chega ao GNOME nem ao KWin de quem a roda."""
     with pytest.raises(OSError):
         subsistema._comando_do_ambiente(
             ["gsettings", "set", CHAVE_GNOME, "screen-keyboard-enabled", "true"]
@@ -350,7 +333,7 @@ def test_o_install_nao_instala_nada_no_gnome_nem_no_kde(
     assert chamadas == "", "o install chamou o gerenciador de pacotes onde o teclado é do ambiente"
     assert gravado["resultado"] == "do-ambiente"
     assert gravado["ambiente"] == ambiente
-    assert gravado["binario"] == ferramenta  # (noqa-acento)
+    assert gravado["binario"] == ferramenta
     assert gravado["pacote"] == ""
 
 
@@ -398,7 +381,6 @@ def test_o_install_em_kde_x11_segue_pelo_pacote_como_o_daemon(tmp_path: Path) ->
 def test_quem_se_diz_gnome_sem_o_shell_segue_pelo_programa(
     monkeypatch: pytest.MonkeyPatch, desktop: str
 ) -> None:
-    """Budgie e GNOME Flashback declaram GNOME, mas não rodam o gnome-shell que lê a chave."""
     _ambiente(monkeypatch, "sway")
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", desktop)
     _tudo_instalado(monkeypatch)
@@ -430,7 +412,6 @@ def test_o_daemon_que_subiu_antes_da_sessao_le_o_ambiente_exportado_depois(
     exportado: dict[str, str],
     esperado: str,
 ) -> None:
-    """O serviço nasce em `default.target` sem `XDG_CURRENT_DESKTOP`: a sessão o exporta depois."""
     for chave in TODAS_AS_VARIAVEIS:
         monkeypatch.delenv(chave, raising=False)
     subsistema._OSK_SESSAO_DO_GERENTE[0] = (float("-inf"), {})
@@ -443,7 +424,6 @@ def test_o_kwin_sem_metodo_de_entrada_vira_a_frase_de_ausencia(
     ambiente_de_mentira: AmbienteDeMentira,
     avisos_dados: dict[str, list[Any]],
 ) -> None:
-    """Sem teclado virtual escolhido no KWin, o `forceActivate` não mostraria nada."""
     _ambiente(monkeypatch, "kde-wayland")
     ambiente_de_mentira.kde_disponivel = False
     _OSKController().open()
@@ -499,7 +479,6 @@ def _roda_o_doctor(tmp_path: Path, desktop: str, ferramentas: tuple[str, ...]) -
 def test_o_doctor_aceita_o_teclado_do_ambiente_que_o_install_registrou(
     tmp_path: Path, desktop: str, ferramentas: tuple[str, ...]
 ) -> None:
-    """O install grava `resultado=do-ambiente` e não instala nada: o doctor não acusa falta."""
     saida = _roda_o_doctor(tmp_path, desktop, ferramentas)
     assert "[ OK ]" in saida, saida
     assert "AUSENTE" not in saida and "nunca passou" not in saida

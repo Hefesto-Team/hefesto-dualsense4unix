@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""As correções de vídeo que o motor do jogo pede: reconhecidas pelo disco, postas pela tabela.
-
-O dado é `docs/data/correcoes-de-video.csv`; o jogo se reconhece pelo `.pck` (`GDPC` e `ECFG`); a
-linha entra por `opcoes_por_jogo.definir`, o único dono, e o registro `correcoes-de-video.json` a
-separa do que a pessoa escreveu, que vence sempre. Fontes:
-docs/research/2026-12-01-correcoes-de-video-pelo-motor.md."""
 
 from __future__ import annotations
 
@@ -68,7 +62,6 @@ _RAIZ = Path(__file__).resolve().parents[3]
 
 
 def _do_repo(relpath: str) -> Path:
-    """Onde ESTA instalação pôs o arquivo de dados: o clone, o `share/` ou o usuário."""
     try:
         from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
     except ImportError:  # pragma: no cover
@@ -117,8 +110,6 @@ _EXECUTAVEL_DO_WINDOWS = (".exe", ".bat", ".cmd")
 
 @dataclass(frozen=True)
 class Condicao:
-    """Uma condição sobre o bloco ``ECFG``: a primeira chave que o projeto grava, ou o padrão."""
-
     chaves: tuple[str, ...]
     padrao: str | None
     valores: frozenset[str]
@@ -126,8 +117,6 @@ class Condicao:
 
 @dataclass(frozen=True)
 class Degrau:
-    """Uma linha de uma regra: o que a tabela recebe e em que placa vale."""
-
     regra: str
     degrau: int
     lugar: str
@@ -139,8 +128,6 @@ class Degrau:
 
 @dataclass(frozen=True)
 class Regra:
-    """A assinatura de um jogo e os degraus de correção, em ordem."""
-
     id: str
     motor: str
     versao_minima: tuple[int, int]
@@ -150,8 +137,6 @@ class Regra:
 
 @dataclass(frozen=True)
 class Projeto:
-    """O que o ``.pck`` diz: a versão do motor e o ``ECFG`` (``None`` se não se lê)."""
-
     pck: Path
     embutido: bool
     versao: tuple[int, int, int]
@@ -162,8 +147,6 @@ class Projeto:
 
 @dataclass(frozen=True)
 class Casamento:
-    """Uma regra que casa com um jogo, o degrau por onde começa e o que o projeto disse."""
-
     regra: Regra
     degrau: Degrau
     projeto: Projeto
@@ -193,7 +176,6 @@ def _linhas_do_dado(caminho: Path) -> list[dict[str, str]]:
 
 
 def regras(tabela: Path | None = None) -> tuple[Regra, ...]:
-    """As regras do dado, na ordem do arquivo; linha torta custa só a linha."""
     por_id: dict[str, list[dict[str, str]]] = {}
     for linha in _linhas_do_dado(tabela if tabela is not None else TABELA_DE_REGRAS):
         if linha.get("id") and (linha.get("degrau") or "").isdigit() and linha.get("texto"):
@@ -233,7 +215,6 @@ def regras(tabela: Path | None = None) -> tuple[Regra, ...]:
 
 
 def faixas_do_angle(tabela: Path | None = None) -> tuple[tuple[int, ...], ...]:
-    """``(vendor, de, ate)`` de cada família Intel que o Godot força ao ANGLE."""
     linhas = _linhas_do_dado(tabela if tabela is not None else TABELA_DE_PLACAS)
     return tuple(faixa for faixa in map(_faixa, linhas) if faixa)
 
@@ -246,7 +227,6 @@ def _faixa(linha: dict[str, str]) -> tuple[int, ...]:
 
 
 def placas_da_maquina(drm: Path | None = None) -> list[tuple[int, int]]:
-    """``(vendor, device)`` de cada placa de vídeo, do sysfs (só lê). Ilegível: vazio."""
     base = drm if drm is not None else PASTA_DO_DRM
     try:
         pastas = sorted(p for p in base.iterdir() if _PLACA.match(p.name))
@@ -269,7 +249,6 @@ def placa_serve(
     placas: Sequence[tuple[int, int]],
     faixas: Sequence[tuple[int, int, int]] | None = None,
 ) -> bool:
-    """O degrau vale nestas placas? Sem placa legível, só ``amd`` e ``lista-angle`` recusam."""
     if exigencia == PLACA_TODAS:
         return True
     if exigencia == PLACA_AMD:
@@ -291,7 +270,6 @@ def degrau_inicial(
     *,
     argumento_chega: bool = True,
 ) -> Degrau | None:
-    """O primeiro degrau que vale nestas placas, ou ``None`` se nenhum vale."""
     return proximo_degrau(regra, 0, placas, faixas, argumento_chega=argumento_chega)
 
 
@@ -303,7 +281,6 @@ def proximo_degrau(
     *,
     argumento_chega: bool = True,
 ) -> Degrau | None:
-    """O primeiro degrau depois de ``atual`` que vale nestas placas e chega ao motor."""
     for degrau in regra.degraus:
         if degrau.degrau <= atual or not placa_serve(degrau.placa, placas, faixas):
             continue
@@ -314,7 +291,6 @@ def proximo_degrau(
 
 
 def _ler_ecfg(mm: mmap.mmap, inicio: int, com_enchimento: bool) -> dict[str, str]:
-    """O bloco ``ECFG`` que começa em ``inicio``: ``{chave: valor}`` de texto e booleano."""
     tamanho = len(mm)
     try:
         (quantas,) = struct.unpack_from("<I", mm, inicio + 4)
@@ -362,7 +338,6 @@ def _ecfg_do_mapa(mm: mmap.mmap, inicio: int) -> dict[str, str] | None:
 
 
 def projetos_do_pck(caminho: Path, *, embutido: bool = False) -> list[Projeto]:
-    """O ``.pck`` do Godot 4 (ao lado ou embutido); ``config`` ``None`` é «não sei» (cifrado)."""
     try:
         estado = caminho.stat()
         with caminho.open("rb") as arquivo:
@@ -406,7 +381,6 @@ def _termina_em_pck(exe: Path) -> bool:
 
 
 def projetos_do_jogo(raiz: Path) -> list[Projeto]:
-    """Cada projeto Godot 4 de Windows da pasta; ``override.cfg`` que mexe no vídeo a exclui."""
     achados: list[Projeto] = []
     for pasta, subpastas, nomes in os.walk(raiz):
         if pasta[len(str(raiz)) :].count(os.sep) >= PROFUNDIDADE_DA_BUSCA:
@@ -445,7 +419,6 @@ def _valor_da_condicao(condicao: Condicao, config: dict[str, str]) -> tuple[str,
 
 
 def casa(regra: Regra, projeto: Projeto) -> tuple[str, ...] | None:
-    """Os motivos (``chave=valor`` lidos do projeto) se a regra casa; ``None`` se não casa."""
     if projeto.config is None or projeto.versao[:2] < regra.versao_minima:
         return None
     motivos: list[str] = []
@@ -464,7 +437,6 @@ def avaliar(
     faixas: Sequence[tuple[int, int, int]] | None = None,
     lancados: Sequence[str] | None = None,
 ) -> Casamento | None:
-    """A regra que casa com o jogo desta pasta e o degrau por onde começa (placas e lançamento)."""
     lista = regras_ if regras_ is not None else regras()
     for projeto in projetos_do_jogo(raiz):
         chega = o_argumento_chega(raiz, projeto, lancados)
@@ -483,7 +455,6 @@ def avaliar(
 def _faixas_do_projeto(
     projeto: Projeto, faixas: Sequence[tuple[int, int, int]] | None
 ) -> Sequence[tuple[int, int, int]] | None:
-    """As placas que o motor confere no Wine: nenhuma sem recuo ao ANGLE e do 4.6 em diante."""
     if projeto.config is not None and projeto.config.get(CHAVE_DO_RECUO_AO_ANGLE) == "false":
         return ()
     if projeto.versao[:2] >= VERSAO_QUE_PULA_A_LISTA_NO_WINE:
@@ -499,7 +470,6 @@ def _sem_prefixo(caminho: str) -> str:
 
 
 def o_argumento_chega(raiz: Path, projeto: Projeto, lancados: Sequence[str] | None) -> bool:
-    """A Steam lança o executável do projeto em toda entrada de Windows (sem lançamento: sim)."""
     if not lancados:
         return True
     exe = projeto.pck if projeto.embutido else projeto.pck.with_suffix(".exe")
@@ -537,7 +507,6 @@ def _executaveis_do_windows(vdf: object) -> tuple[str, ...]:
 def lancamentos_do_windows(
     appids: Collection[str], home: Path | None = None
 ) -> dict[str, tuple[str, ...]]:
-    """Os executáveis de Windows que a Steam lança, por appid (``appinfo.vdf``; ilegível: vazio)."""
     procurados = [a for a in appids if a.isdigit()]
     appinfo = cache_de_apps_da_raiz(default_steam_root(home))
     if not procurados or not appinfo.is_file():
@@ -546,7 +515,6 @@ def lancamentos_do_windows(
 
 
 def usa_proton(appid: str, home: Path | None = None) -> bool:
-    """A Steam roda este jogo por uma ferramenta de compatibilidade (``CompatToolMapping``)."""
     try:
         texto = default_config_vdf(home).read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -556,12 +524,10 @@ def usa_proton(appid: str, home: Path | None = None) -> bool:
 
 
 def caminho_do_registro(estado_home: Path | None = None) -> Path:
-    """``correcoes-de-video.json`` ao lado do ``opcoes-escritas.json``, sem tocar no disco."""
     return opj.registro_path(estado_home).with_name(REGISTRO_BASENAME)
 
 
 def ler_o_registro(estado_home: Path | None = None) -> dict[str, Any]:
-    """``{"jogos": {appid: entrada}, "lapides": {appid: {regra: {...}}}}``. Nunca levanta."""
     vazio: dict[str, Any] = {"jogos": {}, "lapides": {}}
     try:
         dados = json.loads(caminho_do_registro(estado_home).read_text(encoding="utf-8"))
@@ -584,7 +550,6 @@ def ler_o_registro(estado_home: Path | None = None) -> dict[str, Any]:
 
 
 def gravar_o_registro(registro: dict[str, Any], estado_home: Path | None = None) -> bool:
-    """Grava o registro inteiro, por arquivo temporário. Best-effort: ``False`` se falhar."""
     destino = caminho_do_registro(estado_home)
     try:
         destino.parent.mkdir(parents=True, exist_ok=True)
@@ -601,12 +566,10 @@ def gravar_o_registro(registro: dict[str, Any], estado_home: Path | None = None)
 
 
 def caminho_do_interruptor_de_video(config_home: Path | None = None) -> Path:
-    """``correcoes_de_video_automaticas`` ao lado do ``aplicar_a_cada_jogo_novo``."""
     return caminho_do_interruptor(config_home).with_name(INTERRUPTOR)
 
 
 def interruptor_ligado(config_home: Path | None = None) -> bool:
-    """Ligado por padrão. Só uma palavra de recusa na primeira linha viva o desliga."""
     try:
         texto = caminho_do_interruptor_de_video(config_home).read_text(encoding="utf-8")
     except (OSError, ValueError):
@@ -619,7 +582,6 @@ def interruptor_ligado(config_home: Path | None = None) -> bool:
 
 
 def _o_vivo_ja_tem_video(appid: str, home: Path | None) -> bool:
-    """A linha viva do jogo, em alguma conta logada, já traz opção de vídeo escrita à mão."""
     alvos, _ = opj.so_a_conta_logada(discover_vdfs(home))
     for vdf in alvos:
         for bruto in opj.opcoes_lidas_do_jogo(_texto_de(vdf), appid):
@@ -637,7 +599,6 @@ def _texto_de(caminho: Path, teto: int = -1) -> str:
 
 
 def _quando_a_steam_guardou(appid: str, linha: str, estado_home: Path | None) -> float:
-    """Quando o ``aplicar`` conferiu a linha; ``inf`` sem registro (nenhum log é novo)."""
     anotado = opj.ler_registro(estado_home).get(appid)
     if not anotado or anotado.get("resultado") != opj.ESCRITO_E_CONFERIDO:
         return math.inf
@@ -650,7 +611,6 @@ def _quando_a_steam_guardou(appid: str, linha: str, estado_home: Path | None) ->
 
 
 def o_log_diz_angle(appid: str, desde: float, home: Path | None = None) -> bool:
-    """Um ``godot.log`` do prefixo, mais novo que ``desde``, diz ANGLE (log vazio não diz nada)."""
     padrao = "pfx/drive_c/users/steamuser/AppData/Roaming/Godot/app_userdata/*/logs/godot.log"
     for pasta in pastas_steamapps(home):
         for log in (pasta / "compatdata" / appid).glob(padrao):
@@ -689,8 +649,6 @@ def _degrau_pelo_texto(regra: Regra, texto: str) -> Degrau | None:
 
 
 class _Pedido:
-    """Tudo o que uma passada precisa, para as funções não carregarem dez argumentos."""
-
     def __init__(
         self,
         home: Path | None,
@@ -730,7 +688,6 @@ class _Pedido:
 
 
 def _dica_do_que_tirar(pedido: _Pedido, appid: str, linha: str) -> None:
-    """Garante no registro do ``aplicar`` o texto que o desfazer vai subtrair da linha viva."""
     anotado = opj.ler_registro(pedido.estado_home).get(appid)
     if anotado and sem_o_atalho(anotado.get("valor", "")).strip() == linha:
         return
@@ -740,7 +697,6 @@ def _dica_do_que_tirar(pedido: _Pedido, appid: str, linha: str) -> None:
 
 
 def _desfazer(pedido: _Pedido, appid: str, nome: str, entrada: dict[str, Any], motivo: str) -> None:
-    """Põe ``%command%`` no lugar da linha automática; ``aplicar`` e ``concluir`` fecham o resto."""
     if not pedido.dry_run:
         _dica_do_que_tirar(pedido, appid, entrada["linha"])
         opj.definir(appid, SEM_OPCOES, pedido.config_home)
@@ -915,7 +871,6 @@ def manter(
     regras_: Sequence[Regra] | None = None,
     faixas: Sequence[tuple[int, int, int]] | None = None,
 ) -> dict[str, Any]:
-    """Reconhece cada jogo instalado e põe na tabela a linha da regra (e no registro)."""
     try:
         opj._texto_para_escrever(config_home)
     except opj.TabelaIlegivelError:
@@ -954,7 +909,6 @@ def _tirou_da_tabela(appid: str, config_home: Path | None, estado_home: Path | N
 def concluir(
     *, config_home: Path | None = None, estado_home: Path | None = None
 ) -> list[dict[str, Any]]:
-    """Fecha o desfazer: com o vdf já sem a linha, a tabela e o registro soltam o jogo."""
     registro = ler_o_registro(estado_home)
     tabela = opj.ler(config_home)
     anotados = opj.ler_registro(estado_home)
@@ -987,7 +941,6 @@ def tirar(
     config_home: Path | None = None,
     estado_home: Path | None = None,
 ) -> str:
-    """Desfaz a correção de UM jogo e deixa a lápide. ``sem_registro``: não há linha nossa."""
     registro = ler_o_registro(estado_home)
     entrada = registro["jogos"].get(appid)
     if not entrada:
@@ -1004,7 +957,6 @@ def tirar(
 
 
 def liberar(appid: str, *, estado_home: Path | None = None) -> bool:
-    """Tira a lápide do jogo: a regra volta a valer nele."""
     registro = ler_o_registro(estado_home)
     if registro["lapides"].pop(appid, None) is None:
         return False
@@ -1021,7 +973,6 @@ def proxima(
     regras_: Sequence[Regra] | None = None,
     faixas: Sequence[tuple[int, int, int]] | None = None,
 ) -> str:
-    """Passa o jogo ao degrau seguinte da regra, pela mão. ``ultimo_degrau`` se não há outro."""
     registro = ler_o_registro(estado_home)
     entrada = registro["jogos"].get(appid)
     if not entrada or entrada.get("desfazendo"):
@@ -1048,7 +999,6 @@ def desfazer_tudo(
     config_home: Path | None = None,
     estado_home: Path | None = None,
 ) -> list[dict[str, Any]]:
-    """Desfaz toda linha ``origem: regra`` cujo texto ainda é o do registro (a adotada fica)."""
     registro = ler_o_registro(estado_home)
     pedido = _Pedido(home, config_home, estado_home, False, [], [], None)
     pedido.registro = registro
@@ -1070,7 +1020,6 @@ def relatar(
     regras_: Sequence[Regra] | None = None,
     faixas: Sequence[tuple[int, int, int]] | None = None,
 ) -> list[str]:
-    """As frases do doctor: o que foi posto sozinho, por quê, e o que ficou para a pessoa."""
     try:
         from .prontuario_dos_jogos import jogos_instalados
     except ImportError:  # pragma: no cover
@@ -1147,7 +1096,6 @@ def _frase_do_que_nao_se_pos(
 
 
 def imprimir(atos: list[dict[str, Any]]) -> None:
-    """Uma linha por ato que mudou algo; o que só constata fica calado (o guarda roda sempre)."""
     for ato in atos:
         if ato["feito"] in ATOS_QUIETOS:
             continue

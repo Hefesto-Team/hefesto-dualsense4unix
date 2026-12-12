@@ -1,9 +1,3 @@
-"""O cabo liga e é reconhecido na hora: o relógio virou evento, e um controle não segura os outros.
-
-O ensaio roda o produto de verdade (`reconnect_loop`, `connect`, `PhysicalReportReader`, `Chegada`,
-`VigiaDoCabo`, o `inotify` do dono do evento) com relógio real e prazos curtos. Os dublês só fazem
-o papel do kernel e do BlueZ, e têm a demora medida em 06/11/2026.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -88,8 +82,6 @@ def teto_curto(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class Controle:
-    """O backend da volta, em dublê: conta os `connect`."""
-
     def __init__(self, ligado: bool) -> None:
         self.ligado = ligado
         self.connects: list[float] = []
@@ -1051,8 +1043,6 @@ MESAS = {
 
 @pytest.mark.usefixtures("teto_curto")
 class TestOsQuatroJuntos:
-    """A volta e o backend de verdade: cada mesa, com um `init` preso de cada vez."""
-
     async def _plugar(
         self, transportes: tuple[str, ...], preso: int, monkeypatch: pytest.MonkeyPatch
     ) -> tuple[list[tuple[str, float]], PyDualSenseController, float, bool, int]:
@@ -1138,8 +1128,6 @@ class TestOsQuatroJuntos:
 
 
 class ControleDaTroca(Controle):
-    """O backend com um controle no rádio, para a vigia decidir de verdade dentro da volta."""
-
     def __init__(self) -> None:
         super().__init__(True)
         self.iniciadas: list[str] = []
@@ -1154,8 +1142,6 @@ class ControleDaTroca(Controle):
 
 
 class TestAVoltaDeVerdade:
-    """O ponto em que cada peça entra na volta, com a volta inteira rodando."""
-
     def test_a_volta_nao_para_no_disconnect(self, monkeypatch: pytest.MonkeyPatch) -> None:
         cabo = oce.CaboEmEspera("0003:054C:0CE6.0001", uniq=MACS[0])
         monkeypatch.setattr(oce, "cabos_em_espera", lambda: [cabo])
@@ -1316,8 +1302,6 @@ class TestAVoltaDeVerdade:
 
 
 class TestCadaPecaCarimbaORelogio:
-    """A linha só é verdade se cada peça carimba onde fica de pé: «faltam» não pode mentir."""
-
     def _aberto(self, monkeypatch: pytest.MonkeyPatch, modulo: Any) -> rel.RelogioDaConexao:
         relogio = rel.RelogioDaConexao(dizer=lambda *_a, **_k: None)
         monkeypatch.setattr(modulo, "RELOGIO", relogio)

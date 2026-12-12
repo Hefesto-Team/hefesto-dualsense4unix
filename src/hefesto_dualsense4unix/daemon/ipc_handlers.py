@@ -1,9 +1,3 @@
-"""Handlers JSON-RPC do `IpcServer` (AUDIT-FINDING-IPC-SERVER-SPLIT-01), em mixin
-`IpcHandlersMixin`.
-
-Separado de `ipc_server.py` para manter o dispatcher de IO enxuto; o `IpcServer` herda e registra os
-`self._handle_*` em `__post_init__`.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -45,13 +39,6 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 
 def _config_que_viaja(cfg: object) -> dict[str, Any]:
-    """`asdict(cfg)` sem os campos que não atravessam JSON.
-
-    O `asdict` do `DaemonConfig` arrasta o `orcamento_da_mesa` (uma `lambda` injetada); sem esta
-    função o `json.dumps` explode e o `daemon.reload` faz o trabalho SEM resposta (03/09/2026). Em
-    vez de listar o campo a excluir, pergunta-se ao `json`: o que não serializa sai, com o nome do
-    campo no lugar e a marca.
-    """
     fora: dict[str, Any] = {}
     for chave, valor in asdict(cfg).items():  # type: ignore[call-overload]
         try:
@@ -64,13 +51,6 @@ def _config_que_viaja(cfg: object) -> dict[str, Any]:
 
 
 def _caminho_publicado(daemon: object) -> str | None:
-    """O MODO de pé, na forma que a tela lê (MODO-DE-CONEXAO-01).
-
-    O escolhido (`config.gamepad_caminho`) ou, sem escolha, o de fábrica (`dualsense`,
-    CAMINHO-CONTAGIO-01); ``None`` sem config legível. O-MODO-XBOX-NAO-E-QUEDA-02: modo, máscara e
-    conexão são três eixos, e o modo não se deduz da máscara do P1 (a de todos sai em
-    `por_aparelho`).
-    """
     from hefesto_dualsense4unix.integrations.virtual_pad import (
         CAMINHO_DUALSENSE,
         normalizar_caminho,
@@ -83,12 +63,6 @@ def _caminho_publicado(daemon: object) -> str | None:
 
 
 def _mascaras_por_aparelho(handlers: object) -> dict[str, str]:
-    """`{uniq: máscara efetiva}` para cada controle conectado agora (MASCARA-NA-TELA-01).
-
-    Desde a D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES é o modo único, igual para todos;
-    quem decide é `external_mask.mascara_efetiva`, e repetir a regra faria duas verdades. NUNCA
-    levanta: o que não abre não derruba o `state_full`, a tela mostra a máscara da sessão.
-    """
     fora: dict[str, str] = {}
     try:
         from hefesto_dualsense4unix.daemon.subsystems.external_mask import (
@@ -120,12 +94,10 @@ if TYPE_CHECKING:
 
 
 def _porta_que_grava(origem: str) -> GravaOModo:
-    """A porta que o setter do modo recebe: ``"ipc"`` para o pedido à mão."""
     return "ipc" if origem == "manual" else False
 
 
 def origem_do_pedido(params: dict[str, Any] | None) -> Literal["manual", "profile"]:
-    """A origem declarada pelo cliente. Silêncio = automático, nunca "manual"."""
     bruto = (params or {}).get("origin")
     if bruto is None:
         return "profile"
@@ -138,8 +110,6 @@ _Handler = TypeVar("_Handler", bound=Callable[..., Any])
 
 
 def diz_se_guardou(handler: _Handler) -> _Handler:
-    """O pedido que grava escolha da sessão responde ``guardado``: falso se uma gravação falhou."""
-
     @functools.wraps(handler)
     async def com_o_guardado(self: Any, params: dict[str, Any]) -> Any:
         from hefesto_dualsense4unix.utils.session import contando_as_falhas_de_gravacao
@@ -165,14 +135,12 @@ _TETO_DA_LEITURA_FRIA_S = 0.25
 
 
 def _as_str_or_none(value: Any) -> str | None:
-    """Normaliza campos informativos do state_full para str | None; só string real passa (um
-    MagicMock estoura o `json.dumps`)."""
     return value if isinstance(value, str) else None
 
 
 _LIGHTBAR_READ_TTL_SEC = 1.0
 
-CAMADA_DA_EXTENSAO = "extensao"  # (noqa-acento)
+CAMADA_DA_EXTENSAO = "extensao"
 
 _IDENTITY_RENUMBER_LOCK_TIMEOUT_SEC = 5.0
 
@@ -183,8 +151,6 @@ COOP_SEMPRE_LIGADO_MOTIVO = (
 
 
 def _pontes_confirmadas_seguro() -> dict[str, Any]:
-    """As pontes confirmadas, e NUNCA uma exceção: perfil malformado devolve vazio e não apaga a aba
-    a cada tique do `state_full`. Lê os perfis de consulta, sem cópia profunda."""
     try:
         from hefesto_dualsense4unix.profiles import loader as _pl
         from hefesto_dualsense4unix.profiles import manager as _pm
@@ -201,7 +167,6 @@ CHAVES_DO_PEDIDO_DO_ESTADO = ("entradas", "saude", "contadores")
 
 
 def _o_pedido_do_estado(params: dict[str, Any]) -> dict[str, bool]:
-    """`{entradas, saude, contadores}`, `true` por padrão (docs/protocol/ipc-unix-socket.md)."""
     pedido = {}
     for chave in CHAVES_DO_PEDIDO_DO_ESTADO:
         valor = params.get(chave, True)
@@ -212,12 +177,6 @@ def _o_pedido_do_estado(params: dict[str, Any]) -> dict[str, bool]:
 
 
 class _LeituraForaDoLaco:
-    """O último valor de uma leitura de disco: quem pergunta não espera, e a leitura corre num fio.
-
-    O `state_full` responde daqui. O valor velho vale enquanto a leitura nova corre, e nunca há
-    duas leituras da mesma porta ao mesmo tempo, com a chave que for.
-    """
-
     def __init__(self, ler: Callable[..., Any], vazio: Any, validade_s: float | None) -> None:
         self._ler = ler
         self._vazio = vazio
@@ -253,7 +212,6 @@ class _LeituraForaDoLaco:
         self._lido_em = time.monotonic() if esquecimentos == self._esquecimentos else None
 
     def agora(self, *chave: Any) -> Any:
-        """O que se sabe; venceu a validade ou mudou a chave, pede a leitura nova."""
         if not self._vale(chave):
             self._disparar(chave)
         return self._valor
@@ -265,7 +223,6 @@ class _LeituraForaDoLaco:
         return self._corrida is not None
 
     def ja_leu(self) -> bool:
-        """Falso até uma leitura começada depois do último `esquecer` acabar."""
         return self._lido_em is not None
 
     def esquecer(self) -> None:
@@ -277,7 +234,6 @@ class _LeituraForaDoLaco:
             await asyncio.shield(self._corrida)
 
     async def em_dia(self, *chave: Any) -> Any:
-        """Para quem precisa do disco de agora: espera uma leitura que começa depois do pedido."""
         await self.sem_leitura_correndo()
         self._disparar(chave)
         if self._corrida is not None:
@@ -285,7 +241,6 @@ class _LeituraForaDoLaco:
         return self._valor
 
     async def de_novo(self) -> None:
-        """O disco de agora, para a mesma pergunta da última leitura."""
         await self.em_dia(*(self._chave or ()))
 
 
@@ -313,19 +268,14 @@ def _o_que_nao_entrou_neste_jogo(
 
 
 class _RenumberAuthorityChangedError(Exception):
-    """F3: um jogo abriu enquanto o renumber esperava os locks — abortar."""
+    ...
 
 
 class _NumeroAlvoAusenteError(Exception):
-    """PLAYER-01: pediram um número para um controle que não está na mesa."""
+    ...
 
 
 class _NumeroForaDaMesaError(Exception):
-    """PLAYER-01: pediram um número maior do que a quantidade de presentes.
-
-    Carrega o teto real; vira ``{"ok": False, "reason": "numero_fora_da_mesa", "max": N}``.
-    """
-
     def __init__(self, maximo: int) -> None:
         super().__init__(f"numero fora da mesa (max={maximo})")
         self.maximo = maximo
@@ -352,7 +302,6 @@ _NO_DO_VPAD_TTL_SEC = 2.0
 
 
 def _e_dualsense_por_bluetooth(id_do_device: str) -> bool:
-    """O nome do diretório é ``BUS:VID:PID.INSTANCIA`` — ex. ``0005:054C:0CE6.000F``."""
     partes = id_do_device.split(":")
     if len(partes) < 3:
         return False
@@ -360,13 +309,6 @@ def _e_dualsense_por_bluetooth(id_do_device: str) -> bool:
 
 
 def dualsense_sem_driver(devices_dir: str | None = None) -> list[str]:
-    """Os DualSense presentes e SEM driver: a lista de ids do sysfs (critério do
-    `bt_rebind_orphans.sh`).
-
-    Órfão é o que NÃO tem o symlink `driver` (sem hidraw, input, LED nem bateria).
-    ``devices_dir=None`` resolve `_HID_DEVICES_DIR` na hora da chamada, para a suíte trocá-lo. Vazio
-    se o diretório não existe: roda no `state_full`.
-    """
     alvo = devices_dir if devices_dir is not None else _HID_DEVICES_DIR
     try:
         entradas = sorted(os.listdir(alvo))
@@ -382,11 +324,6 @@ def dualsense_sem_driver(devices_dir: str | None = None) -> list[str]:
 
 
 def _visto_ha_s(vp: Any) -> dict[str, float]:
-    """O ``visto_ha_s`` do vpad, saneado para o payload de IPC (PAINEL-DA-VERDADE-01/E1).
-
-    O vpad pode ser `uinput` ou dublê: `getattr` com default, valor forçado a `float`, não numérico
-    cai fora.
-    """
     cru = getattr(vp, "visto_ha_s", None)
     if not isinstance(cru, dict):
         return {}
@@ -398,11 +335,6 @@ def _visto_ha_s(vp: Any) -> dict[str, float]:
 
 
 def _audio_do_jogo_amostra(vp: Any) -> dict[str, int] | None:
-    """A amostra de áudio do vpad, saneada para o payload (PARIDADE-SONY-01): quais dos bytes
-    `common[4..7]` o jogo escreveu.
-
-    Mesmas defesas do `_visto_ha_s`; valor exótico cai fora antes do JSON.
-    """
     cru = getattr(vp, "audio_do_jogo_amostra", None)
     if not isinstance(cru, dict):
         return None
@@ -414,8 +346,6 @@ def _audio_do_jogo_amostra(vp: Any) -> dict[str, int] | None:
 
 
 def _par_de_motores(cru: Any) -> list[int] | None:
-    """Um par (weak, strong) do vpad saneado para o payload, ou None (RUMBLE-QUE-NAO-SE-SENTE-01);
-    sai como `list` (JSON não tem tupla)."""
     if not isinstance(cru, tuple) or len(cru) != 2:
         return None
     if not all(isinstance(v, int) and not isinstance(v, bool) for v in cru):
@@ -424,12 +354,6 @@ def _par_de_motores(cru: Any) -> list[int] | None:
 
 
 def _contador_do_vpad(vp: Any, nome: str) -> int:
-    """Um contador cumulativo do vpad, com tipagem ESTRITA; 0 quando não há (ORFAOS-QUE-VOLTAM-01).
-
-    Não é `int(getattr(...) or 0)`: `motion_forwards` decide a frase do card e `int()` de um
-    `MagicMock` dá 1 ("o giroscópio parou" num caminho que nunca existiu). Um MagicMock nunca vira
-    dado.
-    """
     valor = getattr(vp, nome, 0)
     if isinstance(valor, bool) or not isinstance(valor, int):
         return 0
@@ -437,15 +361,12 @@ def _contador_do_vpad(vp: Any, nome: str) -> int:
 
 
 def _idade_ou_none(cru: Any) -> float | None:
-    """Uma idade em segundos saneada para o payload, ou None."""
     if isinstance(cru, bool) or not isinstance(cru, (int, float)):
         return None
     return float(cru)
 
 
 def _jack_do_vpad(vp: Any) -> dict[str, bool] | None:
-    """O `jack` do vpad (fone/microfone/mudo) saneado para o payload, ou None
-    (JACK-QUE-NAO-LIGOU-01); None = este vpad não fala de jack."""
     cru = getattr(vp, "jack", None)
     if not isinstance(cru, dict):
         return None
@@ -455,12 +376,6 @@ def _jack_do_vpad(vp: Any) -> dict[str, bool] | None:
 
 
 def _bateria_do_vpad(vp: Any) -> dict[str, Any] | None:
-    """A bateria que o vpad ANUNCIA ao jogo, saneada para o payload, ou None
-    (BATERIA-QUE-NAO-CHEGOU-01).
-
-    `pct` é `None` com `_STATUS_DESCONHECIDO`: "não sei" não vira zero (zero é bateria crítica e
-    acenderia alerta).
-    """
     cru = getattr(vp, "bateria_anunciada", None)
     if not isinstance(cru, tuple) or len(cru) != 2:
         return None
@@ -473,7 +388,6 @@ def _bateria_do_vpad(vp: Any) -> dict[str, Any] | None:
 
 
 def _amostra_de_descarte(cru: Any) -> dict[str, int] | None:
-    """(flag0, flag1, flag2, weak, strong) do último descarte, nomeado."""
     if not isinstance(cru, tuple) or len(cru) != 5:
         return None
     if not all(isinstance(v, int) and not isinstance(v, bool) for v in cru):
@@ -483,7 +397,6 @@ def _amostra_de_descarte(cru: Any) -> dict[str, int] | None:
 
 
 def _anel_de_vibracao(cru: Any) -> list[dict[str, Any]] | None:
-    """Os últimos reports de vibração do vpad, nomeados (QUEM ESCREVEU-01)."""
     if not isinstance(cru, list):
         return None
     nomes = ("ha_s", "flag0", "flag1", "flag2", "weak", "strong", "ramo")
@@ -503,7 +416,6 @@ def _anel_de_vibracao(cru: Any) -> list[dict[str, Any]] | None:
 
 
 def _report_estranho(cru: Any) -> dict[str, int] | None:
-    """(report_id, tamanho) do último output com envelope que não lemos."""
     if not isinstance(cru, tuple) or len(cru) != 2:
         return None
     if not all(isinstance(v, int) and not isinstance(v, bool) for v in cru):
@@ -512,7 +424,6 @@ def _report_estranho(cru: Any) -> dict[str, int] | None:
 
 
 def _norm_uniq(value: Any) -> str | None:
-    """MAC 12-hex normalizado de uma key/serial do backend, ou None."""
     if not isinstance(value, str):
         return None
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -524,7 +435,6 @@ def _norm_uniq(value: Any) -> str | None:
 
 
 def _rgb_or_none(value: Any) -> tuple[int, int, int] | None:
-    """Coerção defensiva de um RGB vindo de backend/fake para tupla de ints."""
     if not isinstance(value, (tuple, list)) or len(value) != 3:
         return None
     try:
@@ -534,12 +444,6 @@ def _rgb_or_none(value: Any) -> tuple[int, int, int] | None:
 
 
 def _numero_de_exibicao(entry: dict[str, Any]) -> int:
-    """Número "Controle N" de UMA entrada de ``controllers`` (MESA-CHEIA-11/E1).
-
-    Mesma regra de `app/actions/base.numero_do_controle` (slot de sessão; sem slot, posição
-    1-based), que a interface não deixa vir para cá (`base.py` importa `gi`). O portão
-    `test_mesa_cheia_11_a_janela_conta_quatro.py` compara as duas cópias.
-    """
     slot = entry.get("player_slot")
     if isinstance(slot, int) and not isinstance(slot, bool):
         return slot
@@ -550,13 +454,6 @@ def _numero_de_exibicao(entry: dict[str, Any]) -> int:
 
 
 def controles_bt_frageis(controllers: Any, *, native_mode: bool) -> list[int]:
-    """Números dos controles frágeis por BT no Modo Nativo, CRESCENTES — função pura
-    (MESA-CHEIA-11/E1).
-
-    Frágil é cada controle CONECTADO em ``transport == "bt"`` com o Modo Nativo ligado. Olhar só o
-    primário calava o aviso justamente para os três do rádio com o Controle 1 no cabo. Devolve `[]`,
-    sem levantar, para `controllers` ausente ou dublado.
-    """
     if not native_mode or not isinstance(controllers, list):
         return []
     numeros: list[int] = []
@@ -574,26 +471,7 @@ def controles_bt_frageis(controllers: Any, *, native_mode: bool) -> list[int]:
     return sorted(numeros)
 
 
-_HOLDERS_PGREP_TIMEOUT_SEC = _escritor_cru.PGREP_TIMEOUT_S
-_HOLDERS_SCAN_BUDGET_SEC = _escritor_cru.ORCAMENTO_DA_VARREDURA_S
-_HOLDERS_MAX_STEAM_PIDS = _escritor_cru.MAX_PIDS_DA_STEAM
-
-
-def _steam_pids() -> list[int]:
-    """PIDs do processo Steam via pgrep — padrões do `steam_running` canônico."""
-    from hefesto_dualsense4unix.core.escritor_cru import pids_da_steam
-
-    return pids_da_steam()
-
-
 def _steam_hidraw_holders() -> dict[str, list[int]]:
-    """Mapa `/dev/hidrawN` -> PIDs do Steam que seguram o nó (8BIT-01).
-
-    Sonda OPCIONAL e degradável, restrita aos PIDs do Steam (readlink em /proc/<pid>/fd, sem sudo).
-    Estourou o orçamento ou a permissão: devolve o que tem, e quem consome trata como "não sondado",
-    nunca "ninguém segura". O corpo mora em `core/escritor_cru.holders_de_hidraw` (ESCRITOR-CRU-01);
-    aqui sem filtro de nós.
-    """
     from hefesto_dualsense4unix.core.escritor_cru import holders_de_hidraw
 
     return holders_de_hidraw()
@@ -603,17 +481,6 @@ def _external_inventory(
     dualsense_count: int = 0,
     slot_resolver: Callable[[str | None], int | None] | None = None,
 ) -> list[dict[str, Any]]:
-    """Inventário de externos + sonda de holders — roda FORA do event loop (`asyncio.to_thread` do
-    `_handle_controller_list`; a enumeração evdev custa 10-40 ms, PERF-MULTI-CONTROLLER-01).
-
-    `holders` só aparece quando a sonda RODOU e achou o Steam no hidraw (8BIT-01). CLONE-01:
-    `identity` (:data:`EXTERNAL_IDENTITY_FIELD`) é SEMPRE carimbado, a identidade de APARELHO que
-    distingue dois clones no cabo com o mesmo `uniq` sintético. EXT-04: leitura PURA, nunca escreve
-    LED (a escrita a cada poll de 4 s bombardeava o clone 8BitDo até o hid-nintendo desregistrá-lo);
-    quem acende é o tick lento do daemon (`ExternalLedSync`). NUMA-05/R-24: `player_slot` vem só do
-    `slot_resolver` (`None` = nenhuma opinião ainda; null honesto > número errado).
-    `dualsense_count` fica só pela assinatura.
-    """
     from hefesto_dualsense4unix.core.evdev_reader import discover_external_gamepads
     from hefesto_dualsense4unix.daemon.subsystems.external_identity import (
         EXTERNAL_IDENTITY_FIELD,
@@ -641,20 +508,12 @@ def _external_inventory(
 
 
 def _alcance_do_toque(daemon: Any) -> str:
-    """`vpad` quando o Hefesto está no caminho do toque; `hidraw` quando o jogo o lê direto.
-
-    No Modo Nativo e com o Steam Input do jogo ligado o jogo lê o hidraw do controle físico,
-    e o Hefesto só alcança o nó do sistema (o cursor), não o que o jogo recebe.
-    """
     nativo = bool(daemon is not None and getattr(daemon, "is_native_mode", bool)())
     steam_input = bool(getattr(daemon, "_steam_input_excecao", False))
     return "hidraw" if nativo or steam_input else "vpad"
 
 
 class IpcHandlersMixin:
-    """Mixin com os 19 métodos `_handle_*` do IpcServer; não instanciável isolado (espera
-    `controller`, `store`, `profile_manager`, `daemon`)."""
-
     controller: IController
     store: StateStore
     profile_manager: Any
@@ -701,7 +560,6 @@ class IpcHandlersMixin:
     def _leitura_de(
         self, familia: str, chave: Any, ler: Callable[..., Any], vazio: Any, validade_s: float
     ) -> _LeituraForaDoLaco:
-        """A leitura guardada de uma porta de ``/sys`` por chave: um dono só, com fio próprio."""
         mapa = self._leituras_por_chave
         if mapa is None:
             mapa = self._leituras_por_chave = {}
@@ -714,7 +572,6 @@ class IpcHandlersMixin:
         return leitura
 
     async def _primeira_leitura(self, leitura: _LeituraForaDoLaco, *chave: Any) -> None:
-        """A primeira pergunta de uma chave espera a leitura, num fio e com teto: o laço segue."""
         prazo = time.monotonic() + _TETO_DA_LEITURA_FRIA_S
         while not (leitura.e_de(*chave) and leitura.ja_leu()):
             leitura.agora(*chave)
@@ -725,7 +582,6 @@ class IpcHandlersMixin:
                 await asyncio.wait_for(leitura.sem_leitura_correndo(), timeout=restante)
 
     def _nos_da_barra_de(self, entries: list[dict[str, Any]]) -> list[Any]:
-        """Os nós LED que o enriquecimento vai ler: o nó do controle, escrito por nós."""
         mapa = getattr(self.controller, "_sysfs", None)
         escrito = getattr(self.controller, "_sysfs_written", None)
         if not isinstance(mapa, dict) or not isinstance(escrito, dict):
@@ -742,7 +598,6 @@ class IpcHandlersMixin:
         return [nos[u] for u in uniqs if u in nos and u in escritos]
 
     async def _esperar_as_leituras_frias(self, entries: list[dict[str, Any]]) -> None:
-        """Antes do enriquecimento: a chave ainda não lida se lê agora, em paralelo."""
         if not le_so_do_guardado.get():
             return
         pedidos = [self._primeira_leitura(self._sem_driver_lido)]
@@ -758,7 +613,6 @@ class IpcHandlersMixin:
         await asyncio.gather(*pedidos, return_exceptions=True)
 
     async def _esperar_os_nos_frios(self, vpads: list[tuple[int, Any, Any, str | None]]) -> None:
-        """Antes do laço dos pads virtuais: o nó ainda não lido de cada pad se lê agora."""
         if not le_so_do_guardado.get():
             return
         from hefesto_dualsense4unix.daemon.subsystems.coop import identidade_do_vpad
@@ -772,7 +626,6 @@ class IpcHandlersMixin:
         await asyncio.gather(*pedidos, return_exceptions=True)
 
     async def _esperar_o_orcamento_frio(self, result: dict[str, Any]) -> None:
-        """Depois do enriquecimento: o orçamento de uma chave nova se lê e entra na resposta."""
         if not le_so_do_guardado.get() or self._insumos_do_orcamento is None:
             return
         chave = self._chave_do_orcamento(self._insumos_do_orcamento[0])
@@ -841,7 +694,6 @@ class IpcHandlersMixin:
         )
 
     def aquecer_as_leituras(self) -> None:
-        """A primeira janela já encontra o que o `state_full` responde sem esperar."""
         self._pontes_lidas.agora()
         self._marker_lido.agora()
         self._motores_lidos.agora(None)
@@ -856,7 +708,6 @@ class IpcHandlersMixin:
 
     @diz_se_guardou
     async def _handle_profile_switch(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Aplica perfil escolhido pelo usuário (entrada manual via IPC)."""
         name = params.get("name")
         if not isinstance(name, str) or not name:
             raise ValueError("profile.switch exige 'name' string")
@@ -925,12 +776,6 @@ class IpcHandlersMixin:
     async def _handle_profile_reaplicar(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """O «Aplicar»: o perfil inteiro de novo aos controles, sem virar escolha
-        (O-APLICAR-E-A-ATIVACAO-SAO-UMA-SO-01).
-
-        A cadeia do `profile.switch` sem a escolha (sessão, marcador, último jogo, Freestyle).
-        Só o gesto prende: `prender: true` arma a trava da mão (D-1410-O-APLICAR-SEGURA).
-        """
         name = params.get("name")
         if not isinstance(name, str) or not name:
             raise ValueError("profile.reaplicar exige 'name' string")
@@ -962,15 +807,6 @@ class IpcHandlersMixin:
         brilho_da_cor: float | None = None,
         **campos: Any,
     ) -> str | None:
-        """Aplica ``campos`` SÓ no controle do MAC ``params["uniq"]``, se houver (PERFIL-05).
-
-        Devolve **o que o backend fez** (uma palavra de ``core.controller.ResultadoDeSaida``,
-        MESA-CHEIA-09). ``None`` = esta rota NÃO se aplica (sem ``uniq`` ou backend sem
-        ``apply_output_for``) e o chamador segue o caminho clássico. Backend que devolve ``None``
-        vira ``"escreveu"`` (a resposta histórica). `brilho_da_cor` viaja com a cor do `led.set` e
-        vira o `brilho_da_barra` do `state_full` (A-04-PERGUNTA-AO-DAEMON-VIVO-01); backend sem o
-        parâmetro recebe a cor igual.
-        """
         alvo = params.get("uniq")
         if not isinstance(alvo, str) or not alvo:
             return None
@@ -992,10 +828,6 @@ class IpcHandlersMixin:
         return resultado if isinstance(resultado, str) and resultado else "escreveu"
 
     async def _palavra_sem_parar_o_laco(self, nome: str, *args: Any, **kwargs: Any) -> Any:
-        """A palavra do backend para a saída `nome`, esperada sem parar o laço: o
-        ``<nome>_em_futuro`` do backend deixa a luz na fila do controle e o laço espera o
-        `Future` da escrita. Backend sem a versão em futuro (dublê) responde na hora.
-        O-PEDIDO-DE-LUZ-DO-UDP-E-DA-EXTENSAO-NAO-ESCREVE-NO-FIO-DO-LACO-01."""
         from concurrent.futures import Future
 
         em_futuro = getattr(self.controller, f"{nome}_em_futuro", None)
@@ -1008,8 +840,6 @@ class IpcHandlersMixin:
     async def _escrever_na_extensao(
         self, params: dict[str, Any], **campos: Any
     ) -> dict[str, Any]:
-        """O pedido de uma extensão (``camada: "extensao"``) vai à camada da extensão em ``uniq``,
-        acima do perfil e da escolha da aba; sai por ``soltar`` ou pela saída do controle."""
         alvo = params.get("uniq")
         aplicar = getattr(self.controller, "apply_extension_output_for", None)
         if not isinstance(alvo, str) or not alvo or not callable(aplicar):
@@ -1025,7 +855,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "aplicado_em": aplicado_em, "guardado_em": guardado_em}
 
     async def _soltar_a_extensao(self, params: dict[str, Any], campo: str) -> dict[str, Any]:
-        """Tira ``campo`` da camada da extensão em ``uniq`` e devolve o valor sem a camada."""
         alvo = params.get("uniq")
         soltar = getattr(self.controller, "release_extension_output_for", None)
         if not isinstance(alvo, str) or not alvo or not callable(soltar):
@@ -1040,15 +869,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _destinos_por_uniq(resultado: str | None, uniq: str) -> tuple[list[str], list[str]]:
-        """``(aplicado_em, guardado_em)`` a partir do que o backend fez (MESA-CHEIA-09 E1/E2).
-
-        ``aplicado_em`` = o byte SAIU. ``guardado_em`` existe porque "não escreveu" tem duas causas
-        opostas na tela: o override guardado que pega no hotplug (D-9) e o pedido que não guardou
-        nada (sem MAC estável). ``"registrado"`` cobre também o Modo Nativo; ``"falhou"`` entra nas
-        duas listas VAZIAS (prometer "guardado" mandaria esperar um evento que pode não vir). O
-        default NÃO é otimista (1.4): só ``"escreveu"`` afirma, e palavra desconhecida não afirma
-        nem promete, e vai ao log.
-        """
         if resultado == "escreveu":
             return [uniq], []
         if resultado == "registrado":
@@ -1061,12 +881,6 @@ class IpcHandlersMixin:
         return [], []
 
     def _uniqs_conectados(self) -> list[str]:
-        """MACs dos controles CONECTADOS, na ordem do backend (``describe_controllers``, sem HID
-        I/O).
-
-        Vazia se o backend não sabe dizer quem está na mesa ou não há ninguém: o chamador segue pelo
-        caminho clássico.
-        """
         describe = getattr(self.controller, "describe_controllers", None)
         if not callable(describe):
             return []
@@ -1089,10 +903,6 @@ class IpcHandlersMixin:
     async def _registrar_em_todos(
         self, *, brilho_da_cor: float | None = None, **campos: Any
     ) -> list[str]:
-        """Registra ``campos`` na camada da USUÁRIA de CADA controle conectado.
-
-        Cada escrita espera pela fila do controle do usuário, todas juntas e sem parar o laço
-        (O-PEDIDO-DE-LUZ-DO-UDP-E-DA-EXTENSAO-NAO-ESCREVE-NO-FIO-DO-LACO-01)."""
         apply_for = getattr(self.controller, "apply_output_for", None)
         if not callable(apply_for):
             return []
@@ -1131,25 +941,6 @@ class IpcHandlersMixin:
         return [alvo for alvo, feito in zip(alvos, feitos, strict=True) if feito]
 
     def _destinos_do_broadcast(self) -> tuple[list[str], list[str]]:
-        """``(aplicado_em, guardado_em)`` da rota CLÁSSICA — o pedido SEM ``uniq`` (conserto 1.4).
-
-        O ``trigger.set``/``trigger.reset`` sem ``uniq`` dizia as duas listas vazias mesmo
-        escrevendo, enquanto o ``led.set`` irmão respondia a mesa inteira; aqui diz em QUEM pegou,
-        com o mesmo teto de verdade do ramo por-``uniq``. O que NÃO faz (medido):
-
-        * **Não** registra por controle: ``_record_desired_locked(None, ...)`` NIVELA (limpa o campo
-        nos overrides e solta o dono), e re-registrar desfaria o nivelamento que "Todos" promete
-        (14/08).
-        * ``guardado_em`` só vem no alvo AUSENTE; para "Todos" o valor foi ao default, sem endereço.
-        * **Não** afirma em **Modo Nativo** (``report_thread`` mudo, nenhum byte sai; CONSERTO 1.3).
-        * **Não** afirma quando não sabe (mesa vazia, backend sem seletor, alvo sem MAC estável): as
-          duas listas vazias.
-
-        BROADCAST-PROIBIDO-01: antes de ler ``get_output_target_index`` (que MASCARA "Todos" e "alvo
-        sumiu" no mesmo ``None``) pergunta ``alvo_de_output_ausente``; alvo FORA da mesa devolve
-        ``([], [alvo])``. "Aplicado" = o desejado está armado e o fio não está mudo
-        (``_apply_trigger`` só arma o handle; quem escreve é o ``report_thread``).
-        """
         alvos = self._uniqs_conectados()
         if not alvos:
             return [], []
@@ -1217,12 +1008,6 @@ class IpcHandlersMixin:
         }
 
     async def _handle_trigger_reset(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Grava ``Off`` no gatilho: sem efeito do Hefesto, e o jogo decide (R-19).
-
-        Mesma rota do ``trigger.set``, carimbado com a camada ``usuaria`` (por MAC): solta o que o
-        jogo pintou naquele gatilho. ABAS-06: ``uniq`` presente = reset por-MAC
-        (``apply_output_for``), não broadcast nos quatro.
-        """
         target = params.get("side", "both")
         if target not in ("left", "right", "both"):
             raise ValueError("trigger.reset: side deve ser left|right|both")
@@ -1257,12 +1042,6 @@ class IpcHandlersMixin:
         }
 
     def _gatilho_em_todos(self, efeitos: dict[str, Any]) -> tuple[list[str], list[str]]:
-        """``(aplicado_em, guardado_em)`` do «Em todos» da aba Gatilhos (``todos: true``;
-        O-EM-TODOS-DO-GATILHO-CHEGA-A-CADA-CONTROLE-DA-MESA-01).
-
-        Quem escreve é `set_trigger_em_todos` do backend, e as listas são a palavra dele por
-        controle, lida pelo `_destinos_por_uniq`. Backend sem ele (dublê antigo): a rota clássica.
-        """
         dono = getattr(self.controller, "set_trigger_em_todos", None)
         if not callable(dono):
             for lado, efeito in efeitos.items():
@@ -1328,7 +1107,6 @@ class IpcHandlersMixin:
         }
 
     async def _handle_led_player_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Aplica bitmask de 5 LEDs de player no controle."""
         bits_raw = params.get("bits")
         if not isinstance(bits_raw, list) or len(bits_raw) != 5:
             raise ValueError("led.player_set: 'bits' precisa ser lista com exatamente 5 booleanos")
@@ -1360,21 +1138,6 @@ class IpcHandlersMixin:
     async def _handle_led_player_brightness_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """O brilho das cinco luzes de número: Fraco, Médio ou Forte.
-
-        Decisão de 24/09/2026: `D-2409-AS-LUZES-DE-NUMERO-TEM-TRES-BRILHOS`.
-
-        Params:
-            brilho: ``"fraco"``, ``"medio"`` ou ``"forte"`` (noqa-acento): a PALAVRA do perfil.
-                A tradução é de ``core/led_control.degrau_do_brilho_das_luzes``, que recusa palavra
-                desconhecida. uniq: o MAC do controle. Presente = SÓ nele (camada da usuária);
-                ausente = «Todos»: o padrão de quem chegar depois E cada conectado, salvo se o
-                seletor do backend mira UM controle (vale só nele) ou um fora da mesa (fica
-                guardado).
-
-        Sai pelos caminhos do número, nos dois transportes
-        (``PyDualSenseController._levar_o_brilho_das_luzes``).
-        """
         from hefesto_dualsense4unix.core.led_control import (
             BRILHOS_DAS_LUZES,
             degrau_do_brilho_das_luzes,
@@ -1434,46 +1197,11 @@ class IpcHandlersMixin:
     async def _handle_led_auto_release(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Só registra no diário: a luz não tem trava a soltar.
-
-        Fica no contrato do IPC para quem ainda o chama; nenhum byte. A cor do gesto é carimbada com
-        a camada ``usuaria`` do controle e a ativação de um perfil aplica a luz em qualquer origem;
-        `escopo` diz na resposta que nada aqui é por controle.
-        """
         logger.info("led_auto_release", categoria="led")
         return {"status": "ok", "categoria": "led", "escopo": "o daemon inteiro"}
 
 
     async def _handle_identity_renumber(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Reordena a FILA de preferência (DualSense + externos) — ONDA-U/NUM-01.
-
-        Recusa com uma sessão de jogo ABERTA (``display_authority == 'game'``): repintar o LED no
-        meio da partida é o erro que o NUMA-03 já curou no tick. A fila é ÚNICA entre
-        ``identity.py`` e ``external_identity.py`` (EXT-04), então a reordenação é GLOBAL: junta os
-        dois ``snapshot()``, ordena pelo lugar ATUAL (a ordem relativa fica) e reescreve 1..N via
-        ``compact()`` de cada registro, sob o ``CONTROLLERS_FILE_LOCK`` (NUMA-04). Sem controle
-        registrado, ``renumbered`` vazio (no-op). NUM-01: o que se reescreve é o LUGAR NA FILA, não
-        o número de cada controle; o ausente só perde a fila e o número volta a ser calculado quando
-        ele voltar.
-
-        Repintura: ``reassert_resolved_outputs`` para o DualSense já com o slot novo; os externos
-        pelo próximo tick do ``ExternalLedSync``, com o agendamento adiantado por
-        ``daemon._schedule_external_tick`` (getattr defensivo).
-
-        Atomicidade plan→apply (TOCTOU, 2026-07-20): ``snapshot()`` → plano → ``compact()`` roda com
-        os DOIS ``RLock`` de instância (``lock_for_renumber``) tomados, senão um
-        ``slot_for(assign=True)`` concorrente reivindicava o slot-alvo (dois "Controle 1"). Deadlock
-        evitado pela HIERARQUIA ``identity._lock`` → ``external_identity._lock`` →
-        ``CONTROLLERS_FILE_LOCK``, não por exclusividade (o provider de reserva, EXT-04, e o de
-        presença, NUM-01, já tomam os dois); o lado externo não consulta o DualSense segurando o
-        próprio lock. Fakes sem o método seguem sem a trava.
-
-        Isolamento (U x HANG-01, 2026-07-20): aquisição + plano + ``compact()`` rodam por
-        ``asyncio.to_thread`` sob ``asyncio.wait_for`` no executor PADRÃO, nunca direto neste
-        `async` (o único loop do daemon). O lock de ``external_registry`` também é tomado pelo
-        ``ExternalLedSync.tick()`` no pool ``hefesto-ext`` (HANG-01); um ``acquire()`` sem teto
-        penduraria o loop. O timeout devolve erro ao IPC.
-        """
         authority = (
             getattr(self.daemon, "display_authority", "unknown")
             if self.daemon is not None
@@ -1530,7 +1258,6 @@ class IpcHandlersMixin:
         return {"ok": True, "renumbered": renumbered}
 
     def _despachar_repintura(self, de_onde: str) -> None:
-        """Manda repintar SEM segurar a resposta (RESPOSTA-QUE-CHEGA-TARDE-01)."""
         try:
             laco = asyncio.get_running_loop()
         except RuntimeError:
@@ -1555,26 +1282,6 @@ class IpcHandlersMixin:
     def _repintar_apos_renumeracao(
         self, laco_do_daemon: asyncio.AbstractEventLoop | None = None
     ) -> None:
-        """As TRÊS repinturas de quem mexeu na fila de números, nesta ordem (compartilhada por
-        `identity.renumber` e `identity.number.set`).
-
-        ``laco_do_daemon`` é OBRIGATÓRIO quando o corpo roda fora da thread do laço (o normal desde
-        RESPOSTA-QUE-CHEGA-TARDE-01, `_despachar_repintura` usa `asyncio.to_thread`); só o passo 3 o
-        usa. ``None`` = estou na thread do laço, ou não há laço (dublês).
-
-        1. **`coop.sync(force=True)` PRIMEIRO, e a ordem é o conserto.** Com `coop_enabled=True` a
-        camada do co-op fica acima do override por-uniq e só é republicada num ciclo CHEIO de
-        `sync()` (`subsystems/coop.py`); renumerar não dispara nenhuma das condições dele. Sem o
-        `force`, o passo 2 reafirmava a camada VELHA e a lâmpada só acertava no próximo hotplug
-        (medido com dois DualSense e o daemon vivo, em `/sys/class/leds`). Mora aqui e não na aba
-        porque a janela GTK antiga tinha o mesmo defeito. 2. `reassert_resolved_outputs`: o
-        DualSense reafirma o output com o número novo, sobre a camada fresca do passo 1. 3.
-        `_schedule_external_tick`: os externos são repintados pelo tick lento, adiantado.
-
-        Custo: o `sync(force=True)` paga uma `discover_dualsense_evdevs()` (~10-40 ms,
-        PERF-MULTI-CONTROLLER-01) no event loop, e renumerar é gesto manual e raro. Os três passos
-        são defensivos: nada aqui derruba a renumeração, que já aconteceu.
-        """
         if self.daemon is not None:
             with contextlib.suppress(Exception):
                 from hefesto_dualsense4unix.daemon.subsystems.coop import (
@@ -1604,15 +1311,6 @@ class IpcHandlersMixin:
     async def _handle_identity_number_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Atribui o NÚMERO EXIBIDO de UM controle: o alvo troca de lugar com quem tem o número.
-
-        Params: ``uniq`` (MAC normalizado) e ``number`` (1..N entre os presentes). Retorno
-        ``{"ok": True, "number": N, "changed": {key: lugar}}`` ou ``{"ok": False, "reason": ...}``
-        (``controle_ausente``, ``numero_fora_da_mesa``, ``lock_timeout``). Vale com o jogo aberto
-        (D-2311-O-NUMERO-DO-JOGADOR-TROCA-PELA-TELA-COM-O-JOGO-ABERTO): o co-op guarda o pedido
-        antes da escrita, e o número que o jogo escreveu nas lâmpadas não o desfaz. Todo pedido
-        aceito repinta, inclusive o do número que o controle já tem (``changed`` vazio).
-        """
         uniq_raw = params.get("uniq")
         if not isinstance(uniq_raw, str) or not uniq_raw.strip():
             raise ValueError("identity.number.set: 'uniq' precisa ser string não vazia")
@@ -1689,7 +1387,6 @@ class IpcHandlersMixin:
         return {"ok": True, "number": numero, "changed": changed}
 
     def _o_co_op_do_pedido_da_tela(self) -> Any:
-        """O ``CoopManager`` que guarda o pedido de número da tela, ou ``None`` (dublês)."""
         from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
 
         coop = getattr(self.daemon, "_coop_manager", None) if self.daemon is not None else None
@@ -1703,27 +1400,6 @@ class IpcHandlersMixin:
         numero: int,
         authority_check: Callable[[], str] | None = None,
     ) -> dict[str, int]:
-        """Corpo BLOQUEANTE do ``identity.number.set`` — só via ``to_thread``.
-
-        A regra: **trocar de lugar o alvo e quem tem o número pedido**, e mais ninguém
-        (TROCA-DE-PLAYER-01, 29/08/2026: *"Trocar é TROCA, não fila"*; o ``pop``+``insert`` antigo
-        era um rodízio). Permuta em vez de reescrever 1..N para o conjunto de lugares dos presentes
-        ficar exato e o gesto não rebaixar quem está guardado. A fila é ÚNICA entre DualSense e
-        externos (EXT-04/NUM-01):
-
-        1. junta os PRESENTES dos dois registros como ``(lugar, key, registro)`` por lugar; **as
-        duas recusas saem daqui, antes de qualquer escrita**; 1a. o registro dos DualSense ALINHA o
-        gravado com a tela (``alinhar_gravado_com_a_tela``) e a mesa é relida se algo mudou; 2.
-        TROCA as posições ``indice_atual`` e ``numero - 1``; 3. redistribui os MESMOS lugares, em
-        ordem crescente, para a lista reordenada; 4. cada registro recebe só a sua fatia: DualSense
-        por ``escolha_da_mao`` (senão o congelamento a apaga em 4,0 s), externos por ``compact``;
-        ambos persistem sob o ``CONTROLLERS_FILE_LOCK``.
-
-        Empate de lugar (só por corrupção) vai ao DualSense, como no ``load``,
-        ``merged_order_payload`` e ``_posicao_locked``. Erros, ANTES de escrever:
-        :class:`_NumeroAlvoAusenteError` e :class:`_NumeroForaDaMesaError`. ``authority_check`` é a
-        re-checagem F3 pós-acquire do ``_renumber_locked``.
-        """
         with contextlib.ExitStack() as locks:
             for reg in (identity_registry, external_registry):
                 acquire = getattr(reg, "lock_for_renumber", None)
@@ -1734,7 +1410,6 @@ class IpcHandlersMixin:
                 raise _RenumberAuthorityChangedError()
 
             def _mesa_presente() -> list[tuple[int, int, str, Any]]:
-                """Os ASSENTOS dos dois registros (ligados e guardados), por lugar."""
                 mesa: list[tuple[int, int, str, Any]] = []
                 for ordem_kind, registry in enumerate(
                     (identity_registry, external_registry)
@@ -1796,7 +1471,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _connected_keys(registry: Any) -> set[str]:
-        """Keys CONECTADAS de um registro de identidade (R-15), com fallback."""
         if registry is None:
             return set()
         fn = getattr(registry, "snapshot_connected", None)
@@ -1813,7 +1487,6 @@ class IpcHandlersMixin:
         external_registry: Any,
         authority_check: Callable[[], str] | None = None,
     ) -> dict[str, int]:
-        """Corpo BLOQUEANTE de `identity.renumber` — só via `asyncio.to_thread`."""
         with contextlib.ExitStack() as locks:
             for reg in (identity_registry, external_registry):
                 acquire = getattr(reg, "lock_for_renumber", None)
@@ -1884,21 +1557,6 @@ class IpcHandlersMixin:
         }
 
     def _keyboard_emulation_payload(self) -> dict[str, Any]:
-        """Bloco `keyboard_emulation` publicado por `state_full` e `daemon.status`
-        (EMULACAO-NO-JOGO-01).
-
-        - `enabled`: o interruptor (`config.keyboard_emulation_enabled`, `keyboard_emulation.flag`);
-        - `device_ativo`: o teclado virtual existe agora (`_keyboard_device`);
-        - `despachando`: ele emitiria tecla NESTE instante (a conjunção completa do gate do poll
-          loop);
-        - `bloqueio`: por que não emitiria: `"desligada"`, `"sem_device"`, `"modo_jogo"`,
-          `"uso_geral_apagado"` ou `null` quando emite;
-        - `osk_disponivel` (TECLADO-QUE-NAO-DIGITA-01): há teclado na tela instalado na MÁQUINA;
-          decide se o L3 abre algo e se há caminho para ESCREVER TEXTO com o controle.
-
-        Sai do daemon e não de um `shutil.which` na janela: num Flatpak a janela olharia o sandbox.
-        `getattr` defensivo (roda a 10-20 Hz).
-        """
         daemon = self.daemon
         cfg = getattr(daemon, "config", None) if daemon is not None else None
         enabled = bool(getattr(cfg, "keyboard_emulation_enabled", False))
@@ -1925,16 +1583,6 @@ class IpcHandlersMixin:
     def _bloqueio_da_emulacao_de_desktop(
         self, *, enabled: bool, device_ativo: bool
     ) -> str | None:
-        """Por que a emulação de DESKTOP não emitiria agora, ou `None` se emite: UM DONO SÓ, para
-        mouse e teclado.
-
-        Os dois são calados pela mesma conjunção (`lifecycle._poll_loop`: `emu_active = not
-        self._emulation_suppressed and uso_geral_vale(self)`); escrevê-la duas vezes faria as
-        respostas divergirem. Entram por parâmetro só `enabled` (flag de cada um) e `device_ativo`.
-        Ordem: o interruptor, o device, o jogo, o Uso geral. Vocabulário (traduzido em
-        `app/actions/mouse_actions.BLOQUEIO_DO_MOUSE_EM_PORTUGUES`): `"desligada"`, `"sem_device"`,
-        `"modo_jogo"`, `"uso_geral_apagado"`.
-        """
         daemon = self.daemon
         if not enabled:
             return "desligada"
@@ -1945,13 +1593,6 @@ class IpcHandlersMixin:
         return None if navegacao_interna.uso_geral_vale(daemon) else "uso_geral_apagado"
 
     def _bloqueio_do_mouse(self) -> str | None:
-        """Por que o cursor NÃO andaria agora, ou `None` se ele anda (MOUSE-SEM-RAZÃO-01, BG-02).
-
-        A permissão de `uinput` entra por `device_ativo`: `UinputMouseDevice.start()` falha sem
-        acesso ao nó e `_mouse_device` fica `None` com o interruptor em pé. Uma sonda de `os.access`
-        na janela responderia pelo processo do app (no Flatpak, pelo sandbox). `getattr` defensivo
-        (caminho do `state_full`, 10-20 Hz).
-        """
         daemon = self.daemon
         cfg = getattr(daemon, "config", None) if daemon is not None else None
         return self._bloqueio_da_emulacao_de_desktop(
@@ -1960,12 +1601,6 @@ class IpcHandlersMixin:
         )
 
     def _mouse_emulation_payload(self) -> dict[str, Any]:
-        """Bloco `mouse_emulation` do `state_full` — o estado E a razão.
-
-        As três chaves de sempre são FEAT-CLI-PARITY-01 (o `mouse status` da CLI); `device_ativo`,
-        `despachando` e `bloqueio` (BG-02) seguem o molde de `_keyboard_emulation_payload`. Sem
-        `daemon_cfg` o bloco é OMITIDO: ausência = "estado indisponível".
-        """
         daemon_cfg = getattr(self.daemon, "config", None) if self.daemon else None
         bloqueio = self._bloqueio_do_mouse()
         return {
@@ -1978,19 +1613,12 @@ class IpcHandlersMixin:
         }
 
     def _steam_input_payload(self) -> dict[str, bool]:
-        """A exceção do Steam Input ativa agora (JOGO-01): o jogo da allowlist aberto."""
         daemon = self.daemon
         return {
             "excecao_ativa": bool(getattr(daemon, "_steam_input_excecao", False)),
         }
 
     def _jogo_steam_payload(self) -> dict[str, Any]:
-        """Bloco `jogo_steam` do `state_full` — o TRI-ESTADO inteiro (ABA-DO-JOGO-01).
-
-        `lido` distingue "não há jogo" de "o daemon acabou de subir e ainda não perguntou"
-        (`StateStore.set_steam_jogo_appid`); sem ele a aba "No jogo" piscaria a cada restart.
-        Coerção defensiva nos dois campos: um mock no `result` estoura no JSON do cliente.
-        """
         lido = getattr(self.store, "steam_jogo_lido", None) is True
         appid_raw = getattr(self.store, "steam_jogo_appid", None)
         appid = (
@@ -2001,20 +1629,6 @@ class IpcHandlersMixin:
         return {"lido": lido, "appid": appid if lido else None}
 
     def _window_detect_payload(self) -> dict[str, Any]:
-        """Bloco `window_detect_*` publicado por `state_full` e `daemon.status`
-        (FEAT-WINDOW-DETECT-DIAG-01 + JANELA-CEGA-01).
-
-        Os três campos antigos (backend/healthy/last_class) MENTIAM: em 28/07 o daemon publicava a
-        própria janela e `healthy=True` com o backend devolvendo `None` a 2 Hz (`last_class` é
-        STICKY e `healthy` um trinco de mão única). Os quatro novos:
-
-        - `current_class`: a leitura CRUA do último tick (inclusive "unknown"/None);
-        - `useful_age_sec`: segundos desde a última leitura ÚTIL (None = nunca);
-        - `seeing`: houve leitura útil dentro de `WINDOW_DETECT_BLIND_AFTER_SEC` (decai e volta);
-        - `reason`: POR QUE a última leitura não foi útil.
-
-        `getattr` defensivo em tudo (store dublado).
-        """
         idade_fn = getattr(self.store, "window_detect_useful_age", None)
         idade = idade_fn() if callable(idade_fn) else None
         seeing_fn = getattr(self.store, "window_detect_seeing", None)
@@ -2044,31 +1658,15 @@ class IpcHandlersMixin:
 
     @diz_se_guardou
     async def _handle_daemon_pause(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Pausa o despacho de input sem matar o daemon (FEAT-DAEMON-PAUSE-RESUME-01)."""
         self.daemon.pause()
         return {"status": "ok", "paused": True}
 
     @diz_se_guardou
     async def _handle_daemon_resume(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Retoma o despacho de input (FEAT-DAEMON-PAUSE-RESUME-01)."""
         self.daemon.resume()
         return {"status": "ok", "paused": False}
 
     async def _handle_freestyle_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Liga/desliga o Modo Freestyle — o botão «Modo Freestyle» da aba Jogar.
-
-        O-FREESTYLE-E-UMA-CAMADA-SO-01 (28/09/2026), no lugar do `autoswitch.lock`. A regra de
-        produto: com o botão do Freestyle apertado, o jogo em cena recebe essa configuração
-        independente do perfil do jogo.
-
-        `ligado` opcional: ausente → inverte. **LIGAR** é o «Ativar» do Freestyle na aba Perfis, o
-        mesmo caminho (o `profile.switch` dele, com a ativação à mão, liga o modo SEMPRE:
-        `D-2909-O-HEFESTO-ABRE-NA-ESCOLHA-DO-USUARIO`); ligado, nenhum caminho automático troca o
-        perfil. **DESLIGAR** devolve a escolha do usuário na hora, sem o leitor de janela (no COSMIC
-        sem portal o autoswitch nunca acha janela): com jogo vivo, o jogo volta por cima
-        (`origin="launch"`); sem jogo, a escolha (`origin="system"`); sem escolha, nenhum perfil
-        ativo («Fica sem perfil», 29/09). A trava da troca à mão solta junto, com a linha no diário.
-        """
         from hefesto_dualsense4unix.profiles.loader import NOME_DO_PADRAO
         from hefesto_dualsense4unix.profiles.manager import (
             o_freestyle_manda,
@@ -2096,7 +1694,6 @@ class IpcHandlersMixin:
         return resposta
 
     async def _o_que_volta_sem_o_freestyle(self) -> dict[str, Any]:
-        """O botão apagado: o jogo vivo, ou a escolha do usuário, ou nenhum perfil."""
         from hefesto_dualsense4unix.profiles.autoswitch import jogo_do_wrapper_vivo
         from hefesto_dualsense4unix.profiles.manager import perfil_do_appid
         from hefesto_dualsense4unix.utils.session import a_escolha_do_usuario
@@ -2120,7 +1717,6 @@ class IpcHandlersMixin:
 
     @diz_se_guardou
     async def _handle_native_mode_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Liga/desliga o Modo Nativo — "release total" do controle (FEAT-NATIVE-MODE-01)."""
         if self.daemon is None:
             raise RuntimeError("daemon indisponível")
         raw = params.get("enabled")
@@ -2140,7 +1736,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "native_mode": bool(new_state)}
 
     async def _handle_daemon_state_full(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Estado completo pra GUI consumir a 20Hz; só as partes pedidas (`_o_pedido_do_estado`)."""
         pedido = _o_pedido_do_estado(params)
         snap = self.store.snapshot()
         state = (
@@ -2625,7 +2220,6 @@ class IpcHandlersMixin:
         return result
 
     def _rota_do_rumble(self, uniq: Any, backend: Any) -> dict[str, Any] | None:
-        """Por onde vai o rumble do pad ``uinput`` (``alto_falante.por_onde_vai_o_rumble``)."""
         alto_falante = getattr(self.daemon, "_alto_falante_subsystem", None)
         rota = getattr(alto_falante, "por_onde_vai_o_rumble", None)
         if backend != "uinput" or not isinstance(uniq, str) or not uniq or not callable(rota):
@@ -2636,51 +2230,6 @@ class IpcHandlersMixin:
     def _enrich_controllers_per_controller(
         self, entries: list[dict[str, Any]], state: Any, *, entradas: bool = True
     ) -> None:
-        """Enriquece cada entrada de `controllers` com o estado POR CONTROLE (shape estável para
-        GUI/CLI; campos antigos não mudam).
-
-        - ``serial``/``modelo``/``nome_declarado`` (ROTA-A): QUEM é o aparelho, nunca a posição;
-          nascem ``None`` e só saem do ``None`` com fonte (:meth:`_identidade_publicada`).
-        - ``player_slot``: número de sessão (COR-01/D6) do `identity_registry`, com ``assign=False``
-          (ler nunca aloca); ausente → None.
-        - ``lightbar_rgb``/``lightbar_on``/``lightbar_source``: a cor efetiva CONHECIDA, decidida
-          pelo DONO DA ESCRITA:
-          * ``"sysfs"``: nó gravável E escrito por nós (`_sysfs_written`); a classe LED é a verdade,
-            e SÓ aqui ``(0, 0, 0)`` é "apagada";
-          * ``"desired"``: nó não gravável (a escrita foi por hidraw, classe stale) mas o backend
-            conhece a última cor (`resolved_led_for`);
-          * ``"desconhecida"``: rgb None, NUNCA rotulada "apagada" (o LED pode brilhar o azul do
-            kernel). Modo Nativo: a barra é do Hefesto
-            (`D-2309-NO-NATIVO-A-LUZ-E-O-NUMERO-SAO-DO-HEFESTO`,
-            `D-2409-NO-NATIVO-A-TELA-MOSTRA-A-COR`). D8: expõe-se UMA cor, a efetiva pós-escala de
-            brilho; o contraste do traço é da tela (`cor_do_plastico.tom_para_a_borda`).
-        - ``lightbar_disputada`` (ESCRITOR-CRU-01): outro processo (hoje só a Steam) segura o
-          ``hidraw`` deste controle, então ``lightbar_rgb`` é a cor PEDIDA e pode não ser a acesa
-          (16/08: o mesmo ``[0 255 0]`` apagada e verde). Sai da foto do sentinela (tique de 30 s);
-          não toca ``/proc``.
-        - ``brilho_da_barra``/``brilho_das_luzes`` (A-04-PERGUNTA-AO-DAEMON-VIVO-01): o brilho
-          acesso e o degrau das luzes de número, com a camada da usuária; ``None`` = não sei
-          (:meth:`_brilhos_acesos`).
-        - ``nascimento`` (SINAL-NO-NASCIMENTO-01/E2): como a CONEXÃO nasceu; ``None`` = **não
-          carimbei** (nunca "limpa"); vem do cartório do tique de hotplug
-          (:meth:`_nascimento_para`).
-        - ``inputs``: ``{lx,ly,rx,ry,l2_raw,r2_raw,buttons}`` + opcionais ``gyro`` (``{x,y,z}`` em
-          graus/s) e ``touchpad`` (``{touching,x,y,width,height}``) via `SensorHub` (S2), ou None.
-          **TRÊS FONTES, nesta ordem (a ordem é o contrato):** 1. o PRIMÁRIO espelha o `state` do
-          topo (`daemon._last_state`, mesma fonte; armadilha A-09); `state` None fica None e NÃO cai
-          para a 3; 2. secundário promovido pelo co-op: `CoopManager.live_snapshots()`;
-          3. **STATUS-04**: qualquer outro conectado, por um `EvdevReader` PASSIVO do `SensorHub`
-            (:meth:`_inputs_passivos`), que cura a mesa pela metade com o co-op desmontado (Nativo,
-            emulação off, suspensão por Steam Input). Sem nenhuma → None (o card mostra "—", nunca
-            um valor congelado).
-        - ``vpad_backend``/``vpad_motivo`` (BT-03): backend do vpad DO JOGADOR deste controle
-          ("uhid" | "uinput") e o motivo da degradação (`fallback_motivo`: "uhid_indisponivel",
-          "uhid_start_falhou", "uhid_bind_falhou", "uhid_vetado_pelo_chamador", "sem_uhid"). Por
-          controle, ao contrário do `dedup_status` (DEDUP-06); não jogador → None; máscara xbox é
-          uinput por desenho e nunca tem motivo.
-
-        Custo: sysfs no MÁXIMO 1x/s por nó (`_lightbar_read_cached`); nada toca hardware.
-        """
         from hefesto_dualsense4unix.daemon.o_recibo_dos_efeitos import recibo_do_controle
 
         node_by_uniq, written_by_uniq = self._os_nos_da_barra()
@@ -2759,24 +2308,6 @@ class IpcHandlersMixin:
     def _identidade_publicada(
         self, entry: dict[str, Any], uniq: str | None
     ) -> dict[str, str | None]:
-        """``{serial, modelo, nome_declarado}`` deste controle; ``None`` = não sei (ROTA-A).
-
-        O nome vinha da POSIÇÃO na lista (com um controle "Starlight Blue", com dois o mesmo cabo
-        virava "Cosmic Red"), porque o daemon não publicava nada que identificasse o aparelho. Cada
-        chave tem uma fonte:
-
-        * ``nome_declarado``: o que O usuário nomeou, de `maquina.json` (`controles[<uniq>].cor`,
-        C2); zero I/O (o `_maquina` é REBINDADO no "Aplicar" do `machine.declare`);
-        * ``modelo``: o nome de fábrica decodificado dos caracteres 5-6 do serial
-          (`integrations/cor_do_plastico`);
-        * ``serial``: o serial de fábrica de 17 caracteres, cru.
-
-        **A disciplina é `None`**: um ``modelo=None`` vira travessão; um modelo inventado é o
-        defeito. Sem default, sem queda para "DualSense", sem tabela por VID/PID. Ler o serial é um
-        `SET_FEATURE` `0x80` e só o daemon, que tem o aparelho, o faz sem disputar o hidraw; a
-        leitura sai numa thread (uma em voo por `uniq`), não nesta função (10 Hz), e enquanto não
-        volta sai ``None``.
-        """
         declarado: str | None = None
         maquina = getattr(self.daemon, "_maquina", None) if self.daemon else None
         controles = getattr(maquina, "controles", None)
@@ -2795,7 +2326,6 @@ class IpcHandlersMixin:
     def _identidade_de_fabrica(
         self, uniq: str | None, entry: dict[str, Any]
     ) -> dict[str, str | None]:
-        """``{serial, modelo}`` do cache de sessão, disparando a leitura se for a hora."""
         vazio: dict[str, str | None] = {"serial": None, "modelo": None}
         if not uniq or not entry.get("connected"):
             return dict(vazio)
@@ -2841,7 +2371,6 @@ class IpcHandlersMixin:
         return dict(vazio)
 
     def _agenda_de_identidade(self) -> Any:
-        """A `AgendaDaPergunta` desta instância, criada no primeiro uso."""
         agenda = getattr(self, "_agenda_da_identidade", None)
         if agenda is None:
             from hefesto_dualsense4unix.integrations.cor_do_plastico import (
@@ -2853,7 +2382,6 @@ class IpcHandlersMixin:
         return agenda
 
     def _perguntar_identidade(self, uniq: str) -> None:
-        """A leitura, fora do laço. Só a RESPOSTA entra no cache."""
         from hefesto_dualsense4unix.integrations.cor_do_plastico import (
             IdentidadeDeFabrica,
             ler_identidade_pelo_cabo,
@@ -2878,7 +2406,6 @@ class IpcHandlersMixin:
 
     def _merge_sensores(self, entry: dict[str, Any], uniq: str | None, *,
                         ler_o_hub: bool = True) -> None:
-        """Põe `gyro`/`touchpad` no `inputs` (S2) e o bloco `sensores` (só ele sem `ler_o_hub`)."""
         inputs = entry.get("inputs")
         if uniq is None or (ler_o_hub and not isinstance(inputs, dict)):
             return
@@ -2903,8 +2430,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _grab_do_movimento(hub: Any, uniq: str) -> str:
-        """`off|pending|held|failed|sem_reader` do nó de movimento de `uniq`; hub sem o método
-        (dublê) é "não sei", nunca exceção."""
         perguntar = getattr(hub, "grab_do_movimento", None)
         if not callable(perguntar):
             return "desconhecido"
@@ -2914,7 +2439,6 @@ class IpcHandlersMixin:
             return "desconhecido"
 
     def _garantir_sensor_hub(self) -> Any:
-        """O `SensorHub` desta sessão, criado no primeiro uso (S2/STATUS-04)."""
         hub = self._sensor_hub
         if hub is None:
             from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
@@ -2928,14 +2452,11 @@ class IpcHandlersMixin:
         return hub
 
     def _ha_jogo_para_o_toque(self) -> bool:
-        """O mesmo sinal de jogo do tato vivo: autoridade `game` ou janela de jogo em foco."""
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import ha_jogo
 
         return bool(self.daemon is not None and ha_jogo(self.daemon))
 
     def _jogo_tem_toque_proprio(self, uniq: str) -> bool:
-        """O toque é do jogo fora da janela da Steam: no Nativo em toda máscara guardada
-        (D-2411-NO-NATIVO-COM-JOGO-O-TOQUE-E-DO-JOGO), fora dele no vpad DualSense em foco."""
         from hefesto_dualsense4unix.daemon.subsystems.external_mask import mascara_efetiva
 
         if bool(getattr(self.daemon, "is_native_mode", bool)()):
@@ -2948,22 +2469,6 @@ class IpcHandlersMixin:
     def _inputs_passivos(
         self, entry: dict[str, Any], uniq: str | None, com_leitor_coop: set[str]
     ) -> dict[str, Any] | None:
-        """Entrega STATUS-04: `inputs` de quem não tem NENHUMA outra fonte.
-
-        Com o co-op desmontado (Nativo, emulação off) metade da mesa ficava muda bem quando se
-        joga. As TRÊS recusas, cada uma evita uma mentira:
-
-        - **primário**: seria um snapshot evdev paralelo ao `state` do topo (A-09); `state is None`
-          = "o daemon não está lendo";
-        - **desconectado**: abrir node de quem saiu;
-        - **controle que o co-op já segura** (inclusive o pendente de grab): o node está sob
-          `EVIOCGRAB` e o fd passivo não recebe evento; medido em 04/09/2026 ele publica a posição
-          de repouso do `absinfo` (`lx=129 ly=130 …`) parada para sempre, um número plausível e
-          congelado.
-
-        Custo sem trabalho: um `set` de MACs e três `if`, sem I/O (a abertura mora na thread de
-        manutenção do hub).
-        """
         if uniq is None or entry.get("is_primary") or not entry.get("connected"):
             return None
         if uniq in com_leitor_coop:
@@ -2974,7 +2479,6 @@ class IpcHandlersMixin:
         return leitura if isinstance(leitura, dict) else None
 
     def _coop_uniqs_com_leitor(self) -> set[str]:
-        """MACs cujo node de gamepad o co-op já abriu (promovido OU pendente)."""
         coop = (
             getattr(self.daemon, "_coop_manager", None)
             if self.daemon is not None
@@ -2990,21 +2494,6 @@ class IpcHandlersMixin:
         }
 
     def _merge_audio(self, entry: dict[str, Any], uniq: str | None) -> None:
-        """Acrescenta `audio` e `speaker` a ESTE controle (AUDIO-STATUS-01 / D4); ambas OPCIONAIS (a
-        GUI esconde o bloco em vez de inventar).
-
-        - ``audio`` = ``{fone_plugado, mic_externo, mic_mudo}``: LEITURA do byte de estado de todo
-          report de INPUT; ausente até um report ser lido.
-        - ``audio.mic_mudo_desejado`` (MIC-USB-01): QUEM MANDA no mudo. ``true``/``false`` = o
-          hefesto é dono e afirma esse valor em todo report (veio de `mic.set`); ``null`` = a posse
-          é do `hid-playstation`. Só entra se o backend responde (`microphone_mute_for`); sem ele a
-          aba Status não distingue "aperte o botão" de "desmute pela janela".
-        - ``speaker`` = ``{volume: 0-255, muted: bool}`` (+ chaves de ``audio``): **só quando o
-          hefesto é dono do volume**, pois o DualSense NÃO devolve o volume e qualquer número antes
-          do 1º `speaker.set` seria chute.
-
-        Cada leitura é defensiva por conta própria (dublê, backend sem os métodos).
-        """
         status: Any = None
         status_fn = getattr(self.controller, "audio_status_for", None)
         if callable(status_fn):
@@ -3095,7 +2584,6 @@ class IpcHandlersMixin:
         return node_by_uniq, written_by_uniq
 
     def luz_acesa_de(self, uniqs: list[str]) -> dict[str, tuple[int, int, int] | None]:
-        """A ``lightbar_rgb`` de cada ``uniq``; apagada é ``(0, 0, 0)``, desconhecida ``None``."""
         nos, escritos = self._os_nos_da_barra()
         saida: dict[str, tuple[int, int, int] | None] = {}
         for uniq in uniqs:
@@ -3109,7 +2597,6 @@ class IpcHandlersMixin:
         node_by_uniq: dict[str, Any],
         written_by_uniq: dict[str, tuple[int, int, int]],
     ) -> tuple[tuple[int, int, int] | None, bool, str]:
-        """(rgb, on, source) de UM controle, pelo dono da escrita (STATUS-01)."""
         if uniq is not None:
             node = node_by_uniq.get(uniq)
             if node is not None and uniq in written_by_uniq:
@@ -3126,21 +2613,6 @@ class IpcHandlersMixin:
         return None, False, "desconhecida"
 
     def _brilhos_acesos(self, uniq: str | None) -> dict[str, Any]:
-        """Os dois brilhos que ESTE controle acende agora — sempre as duas chaves
-        (A-04-PERGUNTA-AO-DAEMON-VIVO-01).
-
-        Pergunte ao daemon vivo, não ao perfil: a camada da usuária (R-20) atravessa o autoswitch
-        (medido na mesa de quatro: o P3 em Forte seguia Forte após o perfil dizer Fraco, e o trilho
-        dizia 82% com o P1 a 60%).
-
-        - ``brilho_da_barra``: ``0.0``-``1.0``, o brilho em que ``lightbar_rgb`` foi acesa
-          (`brilho_da_barra_para`);
-        - ``brilho_das_luzes``: ``"fraco"``, ``"medio"`` ou ``"forte"`` (noqa-acento):
-          o degrau das luzes de número (`brilho_das_luzes_para`).
-
-        Só lê; ``None`` = «não sei» (backend sem as leituras, controle sem MAC, perfil sem brilho) e
-        quem lê cai no disco.
-        """
         from hefesto_dualsense4unix.core.led_control import BRILHOS_DAS_LUZES
 
         saida: dict[str, Any] = {"brilho_da_barra": None, "brilho_das_luzes": None}
@@ -3165,21 +2637,6 @@ class IpcHandlersMixin:
     def _lightbar_disputada(
         self, uniq: str | None, nos_por_uniq: dict[str, str]
     ) -> bool:
-        """True quando OUTRO processo segura o hidraw DESTE controle (ESCRITOR-CRU-01).
-
-        O sysfs guarda o PEDIDO, nunca o aceso (16/08: o mesmo `[0 255 0]` com a barra apagada e com
-        luz verde); com escritor cru a tela só pode afirmar "esta é a cor que o Hefesto pediu". Sai
-        da foto do sentinela (tique de 30 s do `reconnect_loop`): sondar `/proc` seria um `pgrep`
-        por segundo.
-
-        **ESCRITOR-CRU-03 (19/09/2026): a foto é CONFERIDA, não repetida.** Crua, a foto contava o
-        passado (Steam com SIGTERM e o `state_full` dizendo ``True`` sete segundos depois; em Modo
-        Nativo o vigia nem sonda). `segurado_de_fato` confere se os PIDs da foto ainda EXISTEM (um
-        `stat` em `/proc/<pid>`): só pode apagar um aviso, nunca acender.
-
-        ``False`` também é nada sondado ainda: ausência de sonda não prova que ninguém segura, e
-        aviso sem dado treina a ignorá-lo.
-        """
         if uniq is None:
             return False
         no = nos_por_uniq.get(uniq)
@@ -3191,7 +2648,6 @@ class IpcHandlersMixin:
         return bool(sentinela.veredito.segurado_de_fato(no))
 
     def _nascimento_para(self, uniq: str | None) -> dict[str, Any] | None:
-        """Como a conexão DESTE controle nasceu; ``None`` = **não carimbei**."""
         if uniq is None or self.daemon is None:
             return None
         cartorio = getattr(self.daemon, "_cartorio_do_nascimento", None)
@@ -3212,11 +2668,6 @@ class IpcHandlersMixin:
     def _lightbar_read_cached(
         self, node: Any
     ) -> tuple[tuple[int, int, int] | None, bool]:
-        """Leitura (rgb, brightness>0) de um nó LED com cache TTL por nó (STATUS-01).
-
-        No máximo 1 leitura/s por nó (`_LIGHTBAR_READ_TTL_SEC`; o `state_full` roda a 10 Hz). Keyed
-        pelo `indicator_dir`, que muda quando o kernel recria o nó (invalidação natural no replug).
-        """
         cache = self._lightbar_read_cache
         if cache is None:
             cache = {}
@@ -3234,7 +2685,6 @@ class IpcHandlersMixin:
     def _ler_a_barra_do_no(
         self, node: Any, cache_key: str
     ) -> tuple[tuple[int, int, int] | None, bool]:
-        """A leitura de verdade do nó LED no sysfs: guarda e devolve ``(rgb, aceso)``."""
         cache = self._lightbar_read_cache
         if cache is None:
             cache = {}
@@ -3251,7 +2701,6 @@ class IpcHandlersMixin:
         return rgb, on
 
     def _player_slot_for(self, uniq: str | None) -> int | None:
-        """Slot de sessão do controle `uniq` via identity_registry (COR-01/D9)."""
         if uniq is None or self.daemon is None:
             return None
         registry = getattr(self.daemon, "identity_registry", None)
@@ -3267,7 +2716,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _inputs_from_state(state: Any) -> dict[str, Any] | None:
-        """Inputs do PRIMÁRIO a partir do `state` do topo (`daemon._last_state`)."""
         try:
             return {
                 "lx": int(state.raw_lx),
@@ -3283,7 +2731,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _inputs_from_snapshot(snap: Any) -> dict[str, Any] | None:
-        """Inputs de um secundário a partir do `EvdevSnapshot` do reader dele."""
         try:
             return {
                 "lx": int(snap.lx),
@@ -3298,7 +2745,6 @@ class IpcHandlersMixin:
             return None
 
     def _coop_live_snapshots(self) -> dict[str, Any]:
-        """`CoopManager.live_snapshots()` com blindagem de dublês de teste."""
         coop = (
             getattr(self.daemon, "_coop_manager", None)
             if self.daemon is not None
@@ -3313,7 +2759,6 @@ class IpcHandlersMixin:
         return out if isinstance(out, dict) else {}
 
     def _coop_vpads_by_uniq(self) -> dict[str, tuple[str | None, str | None]]:
-        """MAC -> (vpad_backend, vpad_motivo) dos jogadores secundários (BT-03)."""
         coop = (
             getattr(self.daemon, "_coop_manager", None)
             if self.daemon is not None
@@ -3334,11 +2779,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _vpad_backend_motivo(vpad: Any) -> tuple[str | None, str | None]:
-        """(backend, motivo) de UM vpad — motivo só quando degradado (BT-03).
-
-        Quem diz é `virtual_pad.motivo_da_degradacao` (o dono do `dedup_status` e do diário):
-        máscara DualSense no uinput. O Xbox em uinput é escolha do usuário.
-        """
         from hefesto_dualsense4unix.integrations.virtual_pad import motivo_da_degradacao
 
         raw_backend = getattr(vpad, "backend", None)
@@ -3346,7 +2786,6 @@ class IpcHandlersMixin:
         return backend, motivo_da_degradacao(vpad)
 
     def _coop_vpad_de(self, uniq: str | None) -> Any:
-        """O vpad vivo do jogador secundário `uniq`, ou ``None``."""
         coop = getattr(self.daemon, "_coop_manager", None) if self.daemon is not None else None
         players = getattr(coop, "_players", None) if coop is not None else None
         if not uniq or not isinstance(players, dict):
@@ -3356,10 +2795,6 @@ class IpcHandlersMixin:
     def _o_que_o_jogo_ve_de(
         self, vpad: Any, uniq: str | None, transporte: object
     ) -> dict[str, Any] | None:
-        """O que o jogo vê de `vpad`, com o movimento e as chaves do controle `uniq`.
-
-        Nada aqui levanta: o pad que não sabe dizer (ou `None`) sai `None`.
-        """
         from hefesto_dualsense4unix.core import roteador_de_movimento as roteador
         from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
         from hefesto_dualsense4unix.integrations.o_que_o_jogo_ve import o_que_o_jogo_ve
@@ -3380,16 +2815,6 @@ class IpcHandlersMixin:
     _AUTHORITY_VALUES = ("game", "daemon", "unknown")
 
     def _game_signal_snapshot(self) -> dict[str, Any]:
-        """`game_signal` do `state_full` — quem manda na exibição AGORA.
-
-        `daemon.display_authority` ('game'|'daemon'|'unknown', NUMA-01) é a MESMA leitura do
-        merge-gate (`_game_wins`) e do `ExternalLedSync.tick`, nunca uma segunda fonte.
-        ``degradado`` deriva daí: ``"unknown"`` JÁ é o estado fail-safe (detector cego, marker
-        ilegível, sinal não fiado). O diagnóstico rico (`daemon._game_signal.diagnostico()`) é
-        best-effort: hoje ``evidencia``/``motivo``/``desde`` ficam ``None``, salvo
-        `motivo="sinal_nao_wireado"` sem `display_authority`; exceção nele não derruba o
-        `state_full`.
-        """
         authority_raw = (
             getattr(self.daemon, "display_authority", None)
             if self.daemon is not None
@@ -3434,13 +2859,6 @@ class IpcHandlersMixin:
 
 
     def _perfil_que_nao_entrou(self) -> list[dict[str, str]]:
-        """Perfis que são regra DESTE jogo e mesmo assim não entraram.
-
-        Só as regras do jogo em foco (`e_regra_deste_jogo`): sem a poda, com 14 perfis doze "não
-        entrariam" a cada janela de desktop, por funcionar como deveriam. Fora de janela de jogo
-        devolve `[]` sem tocar em disco (pagar `load_all_profiles()` a 10 Hz no desktop seria o
-        poller cego já pago uma vez).
-        """
         from hefesto_dualsense4unix.daemon.launch_env import steam_appid_from_wm_class
 
         def _txt(nome: str) -> str:
@@ -3457,7 +2875,6 @@ class IpcHandlersMixin:
         return achados if leitura.e_de(*chave) else []
 
     def _wrapper_used_now(self) -> bool | None:
-        """`wrapper_used` do momento: True/False com jogo em foco, None sem ou sem o marker dele."""
         from hefesto_dualsense4unix.daemon.launch_env import (
             steam_appid_from_wm_class,
             wrapper_used_state,
@@ -3482,7 +2899,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     async def _receitas_do_pedido(params: Any) -> dict[str, dict[str, str]] | None:
-        """A varredura dos jogos que o `daemon.status {appid}` precisa, fora do laço."""
         if not (isinstance(params, dict) and params.get("appid") is not None):
             return None
         from hefesto_dualsense4unix.daemon import launch_env
@@ -3490,7 +2906,6 @@ class IpcHandlersMixin:
         return await asyncio.to_thread(launch_env._receitas_dos_jogos)
 
     async def _folha_do_pedido(self, params: Any) -> Any:
-        """O disco que o `daemon.status {appid}` e o arme dele perguntam, fora do laço."""
         if not (isinstance(params, dict) and params.get("appid") is not None):
             return None
         from hefesto_dualsense4unix.daemon import launch_env
@@ -3505,7 +2920,6 @@ class IpcHandlersMixin:
         self, params: Any = None, receitas: dict[str, dict[str, str]] | None = None,
         folha: Any = None,
     ) -> dict[str, Any]:
-        """Arma o modo do perfil no ping de um launch; com o `appid`, devolve o ambiente dele."""
         from hefesto_dualsense4unix.daemon import launch_env
 
         ambiente = launch_env.o_ambiente_no_status(self.daemon, params, receitas, folha)
@@ -3523,7 +2937,6 @@ class IpcHandlersMixin:
         return ambiente
 
     async def _armar_launch(self) -> None:
-        """Corpo do arming agendado — best-effort, nunca derruba o loop."""
         with contextlib.suppress(Exception):
             from hefesto_dualsense4unix.daemon.launch_env import (
                 a_folha_com_o_arme,
@@ -3542,13 +2955,6 @@ class IpcHandlersMixin:
                 )
 
     def _pontes_confirmadas_no_tique(self) -> dict[str, Any]:
-        """As pontes confirmadas para o `state_full`, com cache TTL (BG-02, 25/08/2026).
-
-        Evita uma SEGUNDA ida ao daemon por gesto na aba de perfil
-        (`profiles_actions._buscar_as_pontes_confirmadas`). A leitura crua é a de
-        `_pontes_confirmadas_seguro`, a mesma do `daemon.status`; o que muda é o teto
-        (`_PONTES_CONFIRMADAS_TTL_SEC`: o tique paga cache, o gesto paga o disco).
-        """
         return cast("dict[str, Any]", self._pontes_lidas.agora())
 
     def _ler_os_motores(self, _perfil: str | None = None) -> dict[str, dict[str, int]]:
@@ -3560,20 +2966,11 @@ class IpcHandlersMixin:
         }
 
     def _wrapper_marker_cached(self) -> tuple[int, int] | None:
-        """Marker `last_run` com cache TTL — o state_full roda a 10-20 Hz."""
         return cast("tuple[int, int] | None", self._marker_lido.agora())
 
     def _no_do_vpad_cached(
         self, uniq: str | None, nome: str | None
     ) -> dict[str, Any]:
-        """`{evdev, hidraw, ino, hidraw_ino}` do vpad, preso ao evento + `stat`
-        (QUEM-SEGURA-O-NOSSO-NO-01).
-
-        Muda só quando um nó nasce ou some em `/dev/input` ou nos `hidraw*` de `/dev`. Com o dono do
-        evento armado vale até uma das duas gerações mudar (O-REPOUSO-ESPERA-O-EVENTO-01, família
-        1); sem ele, o TTL. A raiz desviada da suíte cai no TTL; o `no_ainda_vale` barra o nó que
-        mudou de inode.
-        """
         chave = ((uniq or "").strip().casefold(), (nome or "").strip())
         if chave == ("", ""):
             return dict(NO_DESCONHECIDO)
@@ -3583,7 +2980,6 @@ class IpcHandlersMixin:
         return self._ler_o_no_do_vpad(uniq, nome)
 
     def _ler_o_no_do_vpad(self, uniq: str | None, nome: str | None) -> dict[str, Any]:
-        """A leitura de verdade do nó do vpad, a que o guardado chama num fio."""
         chave = ((uniq or "").strip().casefold(), (nome or "").strip())
         from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
         from hefesto_dualsense4unix.integrations import no_do_vpad as _ndv
@@ -3607,21 +3003,12 @@ class IpcHandlersMixin:
 
 
     def _controles_sem_driver_payload(self) -> dict[str, Any]:
-        """Quantos DualSense estão ligados e o sistema NÃO conseguiu adotar.
-
-        Derivado do SISTEMA a cada leitura (`dualsense_sem_driver`), nunca de um campo paralelo:
-        ESTADO-QUE-MENTE-01 (03/08, aberta neste payload) é o topo do `state_full` mantido ao lado
-        da lista e a aba afirmando "Conectado · USB · 85%" com a mesa vazia. `ids` são nomes de
-        diretório do sysfs (``0005:054C:0CE6.000F``, sem MAC) para casar com o
-        `bt_rebind_orphans.sh`; a janela usa só a quantidade.
-        """
         if le_so_do_guardado.get():
             lido = self._sem_driver_lido.agora()
             return {"quantidade": lido["quantidade"], "ids": list(lido["ids"])}
         return self._ler_os_controles_sem_driver()
 
     def _ler_os_controles_sem_driver(self) -> dict[str, Any]:
-        """A leitura de verdade do sysfs, a que o guardado chama num fio."""
         now = time.monotonic()
         hit = self._hid_orfaos_cache
         if hit is not None and (now - hit[0]) < _HID_ORFAOS_TTL_SEC:
@@ -3632,23 +3019,6 @@ class IpcHandlersMixin:
         return {"quantidade": len(ids), "ids": list(ids)}
 
     async def _handle_controller_list(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Lista os controles do daemon; opt-in `external` soma o inventário 8BIT-01.
-
-        `controllers` segue com UMA entrada por controle físico ADOTADO
-        (FEAT-DSX-MULTI-CONTROLLER-01); backend sem `describe_controllers` (FakeController) cai no
-        resumo single-entry. 8BIT-01: o inventário dos EXTERNOS entra SÓ sob `{"external": true}`,
-        FORA do event loop por `asyncio.to_thread` (pool default; o `daemon._executor` de 2 workers
-        "hefesto-hid" atrasaria rumble/led, e `self.daemon` pode ser None); nunca no `state_full`.
-        Resposta: chave `external` = lista de `{name, vid, pid, bus, uniq, driver, evdev_path,
-        hidraw[, holders], mira}`; sem opt-in, payload byte-idêntico ao legado.
-
-        **O NÚMERO ENTRA (UM-NUMERO-SO-01, 18/09/2026).** O ``index`` é a ordem dos HANDLES, não um
-        número de jogador, e discordava do ``state_full`` (medido com quatro DualSense: índices
-        0=vermelho 1=azul 2=roxo 3=branco; lâmpadas 2=vermelho 1=azul 3=roxo 4=branco).
-        ``player_slot`` e ``numero`` saem pelos MESMOS donos do ``state_full``
-        (:meth:`_player_slot_for`, :func:`_numero_de_exibicao`), leitura pura (``assign=False``);
-        sem registry, ``player_slot`` é ``None`` e ``numero`` cai no ``index + 1``.
-        """
         external_raw = params.get("external", False)
         if not isinstance(external_raw, bool):
             raise ValueError("controller.list: 'external' precisa ser boolean")
@@ -3685,12 +3055,6 @@ class IpcHandlersMixin:
         return result
 
     def _indice_do_alvo(self, *, jogador: int | None, uniq: str | None) -> int:
-        """Traduz «jogador N» / endereço para o índice dos handles (UM-NUMERO-SO-01).
-
-        Mora no DAEMON porque as duas listas são dele (handles e fila de identidade); ver
-        :meth:`_handle_controller_target_set`. RECUSA com frase quando o alvo não está na mesa: cair
-        no broadcast pintaria os quatro no gesto de UM.
-        """
         describe = getattr(self.controller, "describe_controllers", None)
         entradas = describe() if callable(describe) else []
         if not isinstance(entradas, list):
@@ -3723,13 +3087,6 @@ class IpcHandlersMixin:
         )
 
     def _carimbar_o_numero(self, entries: Any) -> None:
-        """Põe ``player_slot`` e ``numero`` em cada entrada (UM-NUMERO-SO-01), pelos donos do
-        ``state_full``, sem conta nenhuma.
-
-        ``numero`` é o carimbo que faltava: ``player_slot`` pode ser ``None`` e quem lê repetiria a
-        regra de queda (como nasceram as três contas que a MESA-CHEIA-11 matou). Defensivo por
-        inteiro: um registry dublado que levante não pode deixar a GUI, a CLI ou o applet sem mesa.
-        """
         if not isinstance(entries, list):
             return
         for entrada in entries:
@@ -3747,7 +3104,6 @@ class IpcHandlersMixin:
     async def _handle_controller_target_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Define o ALVO das ações de output (FEAT-DSX-CONTROLLER-SELECTOR-01)."""
         index = params.get("index")
         jogador = params.get("jogador")
         uniq = params.get("uniq")
@@ -3779,7 +3135,6 @@ class IpcHandlersMixin:
 
 
     async def _handle_lightbar_reset(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Manda o Reset LED state (0x08) sob demanda — INSTRUMENTO de medição."""
         uniq = params.get("uniq")
         if uniq is not None and not isinstance(uniq, str):
             raise ValueError("lightbar.reset: 'uniq' precisa ser texto")
@@ -3792,7 +3147,6 @@ class IpcHandlersMixin:
     async def _handle_debug_player_leds(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Liga/desliga a escrita do LED de JOGADOR — INSTRUMENTO de eliminação."""
         suprimir = params.get("suprimir")
         if not isinstance(suprimir, bool):
             raise ValueError("debug.player_leds exige 'suprimir' booleano")
@@ -3802,21 +3156,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "suprimir": bool(alternar(suprimir))}
 
     async def _handle_rumble_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Fixa a vibração; RECUSA no Modo Nativo (FEAT-RUMBLE-POLICY-01 + NATIVO-RUMBLE-01).
-
-        Persiste (weak, strong) brutos em daemon.config.rumble_active para o poll loop re-afirmar
-        (_reassert_rumble); o multiplicador de política é aplicado antes do hardware, aqui e lá.
-        MESA-CHEIA-05 (E0): o par leva o DONO (`rumble_active_uniq`), congelado agora, senão trocar
-        o seletor levava o valor de um controle para outro.
-
-        NATIVO-RUMBLE-01 (19/08/2026): no Modo Nativo o pedido é RECUSADO, com motivo
-        (`daemon.subsystems.rumble`); a forma da resposta é a mesma (`weak`/`strong` dizem o que
-        FICOU valendo), muda o `status` ("recusado") e o `desfecho`. BROADCAST-PROIBIDO-01
-        (24/08/2026): alvo do seletor FORA da mesa também RECUSA, no mesmo molde
-        (`app/ipc_bridge.py::rumble_set_checked` já o lê); antes o handler armava o `rumble_active`,
-        chamava `set_rumble` e respondia "ok" enquanto o reassert de 5 Hz insistia num par que nunca
-        chegou.
-        """
         from hefesto_dualsense4unix.daemon.subsystems.rumble import (
             MOTIVO_ALVO_FORA_DA_MESA,
             MOTIVO_MODO_NATIVO_MANDA_NOS_MOTORES,
@@ -3916,7 +3255,6 @@ class IpcHandlersMixin:
         }
 
     async def _handle_rumble_stop(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Para o rumble e fixa (0, 0); no Modo Nativo SOLTA o par (NATIVO-RUMBLE-01)."""
         from hefesto_dualsense4unix.daemon.subsystems.rumble import (
             MOTIVO_MODO_NATIVO_SOLTOU_O_PAR,
             RUMBLE_PARADO,
@@ -3970,14 +3308,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "desfecho": RUMBLE_PARADO}
 
     async def _handle_rumble_passthrough(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Libera controle de rumble para jogo/UDP (BUG-RUMBLE-APPLY-IGNORED-01).
-
-        Zera daemon.config.rumble_active (desativa a re-asserção do poll loop); o jogo retoma via
-        UDP ou emulação Xbox360 e `rumble.set` retoma o manual. Params: ``enabled`` — True =
-        passthrough; False = sem efeito. Com ``uniq`` solta só o par daquele controle; sem, todos. É
-        o gesto que devolve a vibração ao jogo na aba Vibração, inclusive ao fim do teste dos
-        motores.
-        """
         from hefesto_dualsense4unix.daemon.subsystems.rumble import (
             soltar_par,
             soltar_todos,
@@ -3998,7 +3328,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "passthrough": enabled}
 
     async def _handle_rumble_policy_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Altera política global de intensidade de rumble (FEAT-RUMBLE-POLICY-01)."""
         policy = params.get("policy")
         valid_policies = ("economia", "balanceado", "max", "auto", "custom")
         if policy not in valid_policies:
@@ -4014,7 +3343,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "policy": policy}
 
     async def _handle_rumble_policy_custom(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Define política "custom" com multiplicador explícito (FEAT-RUMBLE-POLICY-01)."""
         mult_raw = params.get("mult")
         try:
             mult = float(mult_raw)  # type: ignore[arg-type]
@@ -4035,32 +3363,16 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _chave_de_peca_que_grava(alvo: str) -> str | None:
-        """A chave sob a qual é SEGURO gravar no perfil, ou `None`."""
         from hefesto_dualsense4unix.profiles.manager import chave_de_peca_que_grava
 
         return chave_de_peca_que_grava(alvo)
 
     def _perfil_que_grava(self) -> str | None:
-        """Em que perfil uma escolha POR PEÇA vai ser gravada — `None` quando nenhum
-        (A-PERNA-QUE-FALTA-01, 11/09/2026).
-
-        DUAS PERNAS, a segunda é a do boot deste daemon. Cura o que a `O-SALVAR-DA-JOGAR-01` mediu:
-        com `self.store.active_profile` em `None` e os marcadores em disco valendo
-        (`profiles_actions.perfil_que_esta_valendo`), os três gravadores respondiam `sem_perfil` sem
-        gravar byte; o `gamepad.mask.set` o fazia CALADO (a tela acendia o chip e o `.json` ficava
-        idêntico). A segunda perna usa `utils/session.resolve_boot_profile`, o MESMO resolvedor de
-        `daemon/connection.py` (simetria com o boot, sem tocar `session.py`).
-
-        **O nome do disco só vale se carregar:** o resolvedor só resolve NOMES, e um marker órfão
-        viraria `FileNotFoundError` no meio de um clique em vez do `sem_perfil` calado de hoje.
-        NUNCA LEVANTA: é rota de escrita de um clique (como o `nome_do_ativo` da interface).
-        """
         from hefesto_dualsense4unix.profiles.manager import nome_do_perfil_que_grava
 
         return nome_do_perfil_que_grava(getattr(self.store, "active_profile", None))
 
     async def _handle_rumble_motores_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`rumble.motores.set` — a barra de CADA motor, no perfil (VIBRACAO-POR-MOTOR-01)."""
         from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
         from hefesto_dualsense4unix.profiles.formas_de_haptica import (
             ESCOLHAS as FORMAS_DE_HAPTICA,
@@ -4235,14 +3547,6 @@ class IpcHandlersMixin:
         }
 
     async def _handle_sensor_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`sensor.set` — desliga giroscópio, acelerômetro e touchpad DE VERDADE, por controle.
-
-        Params: ``{uniq?, giroscopio?, acelerometro?, touchpad?: "ligado"|"desligado"}``;
-        campo omitido NÃO mexe naquele sensor. Três escritas, nesta ordem: o registro vivo, o perfil
-        (``ControllerOverrides.sensores``) e o pedido de grab ao ``SensorHub``. A resposta diz o
-        alcance (``alcance``, ``touchpad_alcance``): a história está em
-        docs/research/o-porque-dos-modulos.md, seção «O sensor.set».
-        """
         from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
         from hefesto_dualsense4unix.profiles.schema import (
             ControllerOverrides,
@@ -4400,20 +3704,17 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _pcts_efetivos(rumble: Any) -> tuple[int, int]:
-        """`(forte_pct, fraco_pct)` que passam a valer — 100 quando sem opinião."""
         from hefesto_dualsense4unix.profiles.schema import pcts_dos_motores
 
         return pcts_dos_motores(rumble)
 
     def _mark_rumble_policy_manual(self) -> None:
-        """Propaga o gesto manual de política de rumble ao daemon."""
         mark_manual = getattr(self.daemon, "mark_rumble_policy_manual", None)
         if callable(mark_manual):
             mark_manual()
 
 
     async def _handle_daemon_reload(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Aplica overrides parciais de config em runtime (REFACTOR-DAEMON-RELOAD-01)."""
         if self.daemon is None:
             raise ValueError("daemon não disponível para reload")
 
@@ -4443,13 +3744,6 @@ class IpcHandlersMixin:
     async def _handle_launch_env_refresh(
         self, _params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Rematerializa as envs de launch do wrapper (DEDUP-04) sob demanda.
-
-        Cobre o que os hooks de transição NÃO cobrem: criar/editar/apagar perfil pela GUI grava
-        DIRETO no disco e o `steam_app_<appid>.env` de antecipação ficaria ausente/rançoso na
-        PRIMEIRA sessão do jogo novo (IGNORE congelado, zero controles). A GUI chama best-effort
-        após save/delete/import; daemon dublado sem materialização responde `failed`.
-        """
         if self.daemon is None:
             return {"status": "failed"}
         from hefesto_dualsense4unix.daemon.launch_env import materialize_launch_env
@@ -4458,25 +3752,6 @@ class IpcHandlersMixin:
         return {"status": "ok"}
 
     async def _handle_speaker_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`speaker.set` — volume/mudo/devolução do alto-falante (D4 + SOM-02).
-
-        Params: ``{volume?: 0-255, muted?: bool, rota?: 0-3, fonte?: "mix"|"sfx", release?: bool,
-        uniq?: str}``; `uniq` omitido = o primário, **menos para a `fonte`**, que é por controle e
-        recusa o pedido sem endereço.
-
-        DUAS CAMADAS: a ``rota`` é o byte do firmware (por onde o PLÁSTICO toca) e a ``fonte`` é o
-        PipeWire (o que ENTRA no nó). Pedido só de ``fonte`` não toma a posse nem manda byte; a
-        resposta traz ``fonte`` com o que ficou valendo, ausente se ninguém a executou.
-
-        O controle não lê esse registrador, então escrever é o ÚNICO jeito de conhecer o volume: a
-        primeira chamada toma a posse dos bytes (antes, o firmware é o dono; AUDIO-OWNER-01) e só
-        então o `daemon.state_full` traz `speaker`. `release: true` (SOM-02/E3) DEVOLVE a posse: os
-        bytes voltam a "sem dono", o flag0 sai zerado, `speaker` some; devolve o CONTROLE, não o
-        valor (o firmware conserva o último). `release` é chave própria porque aqui `muted` é
-        opcional (ausente = não mexer), e `muted: null` daria duas leituras ao `{}`. PRECEDÊNCIA
-        (SOM-02, entrega 3): `release` junto de `volume`/`muted` é ERRO DE VALIDAÇÃO, não ordem com
-        vencedor.
-        """
         volume = params.get("volume")
         muted = params.get("muted")
         release = params.get("release")
@@ -4565,7 +3840,6 @@ class IpcHandlersMixin:
         return corpo
 
     def _speaker_fonte(self, uniq: str | None, fonte: str) -> str | None:
-        """Entrega a `fonte` da tela ao dono do nó e solta ali o pedido da extensão."""
         sub: Any = getattr(self.daemon, "_alto_falante_subsystem", None)
         escolher = getattr(sub, "escolher_a_fonte", None)
         valendo = getattr(sub, "fonte_escolhida", None)
@@ -4580,12 +3854,6 @@ class IpcHandlersMixin:
             return None
 
     async def _speaker_release(self, uniq: str | None) -> dict[str, Any]:
-        """Devolve a posse dos bytes de volume (SOM-02/E3) e relê o estado.
-
-        A releitura sai `None` (`speaker_state_for` sem dono), e o `_merge_audio` só publica
-        dicionário: a chave `speaker` SOME do `daemon.state_full` e a janela volta a "não ajustado"
-        no tique seguinte.
-        """
         soltar = getattr(self.controller, "release_speaker_volume", None)
         if not callable(soltar):
             raise ValueError("backend sem suporte a devolução do alto-falante")
@@ -4596,8 +3864,6 @@ class IpcHandlersMixin:
         }
 
     def _speaker_estado(self, uniq: str | None) -> dict[str, Any] | None:
-        """Leitura tolerante do `speaker_state_for` (None = sem volume conhecido); `getattr`
-        defensivo (FakeController e daemon antigo não têm o método)."""
         leitor = getattr(self.controller, "speaker_state_for", None)
         if not callable(leitor):
             return None
@@ -4608,32 +3874,6 @@ class IpcHandlersMixin:
 
 
     async def _handle_mic_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`mic.set` — mudo do microfone no FIRMWARE do controle (MIC-USB-01).
-
-        Params: ``{muted: bool|null, uniq?: str}``; `uniq` escolhe o controle (mesmo roteamento
-        por-uniq de `led.set`/`rumble.set`), omitido = o primário. Expõe o `set_microphone_mute` do
-        AUDIO-OWNER-01: em 25/07 o microfone estava mudo por TRÊS camadas (o `mute:true` do
-        WirePlumber, o perfil da placa preso no iec958 — ambos no `doctor --fix` —, e o firmware) e
-        o único jeito de desmutar era o botão físico.
-
-        OS TRÊS ESTADOS (`False` não é "não mexer"):
-
-          - ``muted: true``: MUTA, o bit `MIC_MUTE` ligado (com `POWER_SAVE_CONTROL_ENABLE`) em todo
-            report;
-          - ``muted: false``: DESMUTA, o mesmo campo com o bit apagado; é uma ORDEM e o botão físico
-            deixa de mandar;
-          - ``muted: null``: DEVOLVE A POSSE ao `hid-playstation` (o bit de validação sai apagado e
-            o firmware conserva o que tinha).
-
-        Confundir o segundo com o terceiro foi o defeito dos dois escritores do byte (commit
-        `3d9bb7e`: o keepalive mandava `common[9]=0x00` a 60 Hz por cima do kernel). Por isso
-        `muted` é OBRIGATÓRIA: omitir levanta erro, não vira `False` silencioso.
-
-        A resposta traz o estado LIDO (`audio`, do report de INPUT, que pode estar um report atrás)
-        e a posse (`mic_mudo_desejado`). Fiação da GUI (não feita nesta sprint): o botão da aba
-        Status chama `app.ipc_bridge.mic_set(...)` em `app/actions/status_actions.py` e relê
-        `daemon.state_full`, nunca guarda o valor mandado como leitura.
-        """
         if "muted" not in params:
             raise ValueError(
                 "mic.set: 'muted' é obrigatório — true muta, false desmuta, "
@@ -4661,7 +3901,6 @@ class IpcHandlersMixin:
         }
 
     async def _handle_mic_canal_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`mic.canal.set` — O ATO INTEIRO do microfone (MICROFONE-UM-ATO-01)."""
         if "ligado" not in params:
             raise ValueError(
                 "mic.canal.set: 'ligado' é obrigatório — true liga o microfone "
@@ -4693,14 +3932,6 @@ class IpcHandlersMixin:
         return ato.como_corpo()
 
     def _uniq_do_alvo_de_saida(self) -> str | None:
-        """O endereço do alvo de `controller.target.set`, ou `None` para TODOS: o dono único de *"o
-        usuário apontou para alguém?"*.
-
-        Separado de :meth:`_uniq_do_primario` porque os chamadores querem quedas DIFERENTES: os atos
-        por controle (`sensor.set`, `mic.canal.set`, `rumble.motores.set`) caem no primário; o
-        `mic.volume.set` cai na ROTA GLOBAL do servidor de som (a fonte padrão do sistema), e
-        trocá-la pelo primário mudaria o gesto de quem tem um controle só.
-        """
         alvo = getattr(self.controller, "get_output_target_uniq", None)
         if not callable(alvo):
             return None
@@ -4711,15 +3942,6 @@ class IpcHandlersMixin:
         return None
 
     def _uniq_do_primario(self) -> str | None:
-        """Em quem o ato cai quando quem usa não disse o endereço (UM-NUMERO-SO-01, 18/09/2026).
-
-        Ordem do mais explícito ao menos: o `uniq` do próprio pedido (resolvido pelo chamador), o
-        alvo de saída DESTA sessão, e só então o primário (a conveniência de quem tem um controle
-        só). Antes havia DUAS línguas de alvo: `led.set`/`rumble.set`/`trigger.*`/ `speaker.set`
-        obedeciam ao seletor, e `sensor.set`/`mic.canal.set`/`rumble.motores.set` iam SEMPRE ao
-        primário (medido com quatro DualSense: o mesmo `uniq` quatro vezes). Resolver aqui mantém
-        uma regra por ato e curou os três chamadores de uma vez.
-        """
         escolhido = self._uniq_do_alvo_de_saida()
         if escolhido:
             return escolhido
@@ -4738,32 +3960,6 @@ class IpcHandlersMixin:
         return None
 
     async def _handle_mic_led_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`mic.led.set` — o LED do botão de mudo, e a DEVOLUÇÃO da posse dele.
-
-        Params: ``{aceso: bool|null, uniq?: str}``, no molde do `mic.set`; `uniq` omitido = o
-        primário. MIC-DA-MESA-ELEICAO-01 (01/09/2026).
-
-        `common[8]` (LED) e `common[9]` (mudo) são campos SEPARADOS, com bits próprios
-        (`MIC_MUTE_LED_CONTROL_ENABLE` 0x01, `POWER_SAVE_CONTROL_ENABLE` 0x02): acender o LED **não
-        muta nada**, então a inversão pedida (*"aceso = o mic está funcionando"*) não escreve no
-        byte do mudo, e as três recusas medidas (BT-E-VPAD-01, MIC-BT-DONO-01, MIC-DOIS-DONOS-01),
-        todas sobre o `common[9]`, ficam inteiras.
-
-        OS TRÊS ESTADOS (`false` NÃO é `null`):
-
-          - ``aceso: true``: ACENDE e a posse do byte passa a ser nossa;
-          - ``aceso: false``: APAGA, uma ORDEM; o kernel deixa de mandar na luz;
-          - ``aceso: null``: DEVOLVE A POSSE ao `hid-playstation` (`mute_button_led = ds->mic_muted`
-            a cada borda, `hid-playstation.c:1538-1540`); o bit `0x01` do flag1 sai apagado. **Antes
-            de soltar, a luz é REPINTADA com o mudo de fato** (LUZ-DO-MIC-01 §2): o kernel só
-            repinta na borda do botão e a luz ficava presa (*"ambos tão ligados. e ficaram."*). Quem
-            repinta é o backend (`_repintar_antes_de_soltar`), para os três caminhos da devolução
-            (este IPC, `mic led-release`, desligamento) ganharem por um lugar.
-
-        `aceso` é OBRIGATÓRIA (omitir levanta erro, não vira `False` silencioso; o defeito do commit
-        `3d9bb7e` no byte vizinho). É a PORTA DE EMERGÊNCIA da inversão: sem isso só desligar o
-        controle devolvia a luz ao kernel.
-        """
         if "aceso" not in params:
             raise ValueError(
                 "mic.led.set: 'aceso' é obrigatório — true acende, false apaga, "
@@ -4788,41 +3984,6 @@ class IpcHandlersMixin:
     async def _handle_mic_volume_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """`mic.volume.set` — volume da CAPTURA no sistema (MIC-VOLUME-01).
-
-        Params: ``{volume: int 0-100, uniq?: str}``.
-
-        **Camada diferente do `mic.set`.** Aquele mexe no MUDO do firmware (camada 3: apaga a luz e
-        tira o botão físico); este mexe no ganho da FONTE no PipeWire (camada 1) e não toca no
-        firmware, no botão nem na luz. **Universal** (*"independente de saber se tá via bt ou via
-        cabo, o app deve ser inteligente pra saber qual caminho usar"*): a fonte de captura vale nos
-        dois transportes e quem a acha é `integrations/audio_control.fonte_de_captura_do_controle`
-        (no cabo, o source ALSA; no rádio, o da ponte de áudio).
-
-        **FATO SUBSTITUÍDO EM 09/09/2026:** o registrador de ganho EXISTE, é o `common[6]`
-        (`mic_volume`, `0x0 - 0x40`, nomeado pelo `hid-playstation`), e o ensaio mediu a captura
-        mudando no cabo (`docs/data/ensaios.csv`, `folha-mic-volume-o-byte-age-cabo-0909`). A fonte
-        no sistema segue como o degrau universal e o byte do aparelho é medido só no cabo; por isso
-        os dois, nesta ordem.
-
-        **`sem_fonte` é resposta, não falha:** por Bluetooth sem a ponte não há fonte de captura
-        (16/08/2026: `pactl list cards` traz só as duas placas); a interface deixa o controle
-        INSENSÍVEL com a dica, em vez de aceitar um gesto que não faz nada.
-
-        **O `uniq` ROTEIA (MIC-DA-MESA-CHEIA-01, 20/08/2026):** com dois DualSense no cabo há DUAS
-        placas (`usb_pai_por_uniq`, 15/08), e o gesto ia para a primeira da lista, o microfone de
-        outra pessoa. **A queda para a rota global acabou (ONDA5-02-01, 06/09/2026; 02-Q8: *"Deveria
-        ser só pro controle em questao"*):** com endereço, fonte não resolvida = ``sem_fonte`` e
-        ninguém escreve em placa nenhuma (como `lifecycle.py` desde 03/09). O `por_uniq` FICA na
-        resposta como última trava contra um daemon INSTALADO mais velho que a janela (04/09,
-        `mic.canal.set`).
-
-        **Sem a mesa seria regressão:** a mesa de UM controle com `pactl list sources` ilegível
-        passaria de rota global (certa por acaso) a ``sem_fonte``. A mesa entra por
-        `recado_do_microfone.mesa_de_agora` e a regra 4 do `escolher_fonte` (um-para-um) responde
-        por REGRA; `None` dali é "não perguntei" e mantém o comportamento de antes. Sem `uniq`, a
-        rota global segue valendo (mesa de um).
-        """
         if "volume" not in params:
             raise ValueError("mic.volume.set: 'volume' é obrigatório (0-100)")
         volume = params.get("volume")
@@ -4884,17 +4045,6 @@ class IpcHandlersMixin:
     async def _handle_mouse_emulation_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Liga/desliga emulação de mouse+teclado (FEAT-MOUSE-01).
-
-        Params: ``enabled`` bool (opcional — ausente ativa a rota speed-only), ``speed`` int 1-12,
-        ``scroll_speed`` int 1-5.
-
-        Sem ``enabled`` (BUG-MOUSE-GUI-SYNC-01 A4) atualiza SÓ as velocidades (config e device
-        vivo), sem start/stop nem persistir o flag. BG-02 (25/08/2026): o `failed` leva também
-        `bloqueio`, que `app/actions/mouse_actions.frase_da_recusa_do_mouse` traduz (sem ele caía em
-        `RECUSA_SEM_MOTIVO`). Só viaja no `failed`: ali responde "por que NÃO"; o `bloqueio` de
-        ESTADO (ligado e calado) é o do bloco `mouse_emulation` do `state_full`.
-        """
         enabled = params.get("enabled")
         if enabled is not None and not isinstance(enabled, bool):
             raise ValueError("mouse.emulation.set: 'enabled' precisa ser boolean ou omitido")
@@ -4932,9 +4082,6 @@ class IpcHandlersMixin:
         return resposta
 
     def _bloqueio_da_recusa_do_mouse(self, pedia_ligar: bool) -> str | None:
-        """POR QUE o daemon disse não ao liga/desliga do mouse, lido depois do fato: dono único de
-        `mouse.emulation.set` e `desktop.status.set` (O-MOUSE-SEGUE-A-NAVEGACAO-01).
-        """
         bloqueio = self._bloqueio_do_mouse()
         if pedia_ligar and bloqueio == "desligada":
             bloqueio = "sem_device"
@@ -4943,12 +4090,6 @@ class IpcHandlersMixin:
     async def _handle_mouse_emulation_restore(
         self, _params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Restaura a emulação de mouse conforme a preferência persistida (HARM-06).
-
-        Sem params: o daemon gravou a preferência. Faz "Controlar o PC" LIGAR o mouse; entra na
-        transição de modo (`app/actions/mode_transition.py`), nunca num botão solto. Daemon dublado
-        sem o método responde `failed` (o modo desktop segue).
-        """
         if self.daemon is None:
             raise ValueError("daemon não disponível para restaurar emulação de mouse")
         restore = getattr(self.daemon, "restore_mouse_preference", None)
@@ -4961,21 +4102,6 @@ class IpcHandlersMixin:
     async def _handle_desktop_arranjo_apply(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Carrega no aparelho o arranjo do `desktop`: a Navegação ou o Point and click.
-
-        POINT-AND-CLICK-01 (17/09/2026): TERCEIRO passo da transição para o `MODE_DESKTOP`, no lugar
-        do `mouse.emulation.restore`, que descartava as cinco coisas da aba. A política mora em
-        `Daemon.aplicar_o_arranjo_do_desktop`.
-
-        Params: ``origin``: "manual"|"profile", a origem da ATIVAÇÃO (fura o lock de 30 s do gesto
-        manual); **o silêncio é "profile"** (ORIGEM-QUE-MENTE-01). ``arranjo``: "navegacao" ou
-        "point_and_click"; sem ele (ou outro valor), o último guardado. Resposta: ``{"status":
-        "ok", "arranjo": {seção: estado}}``, o relatório inteiro.
-
-        A ENTRADA LIGA O MOUSE (O-MOUSE-SEGUE-A-NAVEGACAO-01, `D-2909-A-NAVEGACAO-LIGA-O-MOUSE`): o
-        `forcar_mouse` do PS + R3 saiu e cliente antigo que o mande é ignorado. Daemon dublado sem o
-        método responde `failed`.
-        """
         if self.daemon is None:
             raise ValueError("daemon não disponível para aplicar o arranjo do desktop")
         aplicar = getattr(self.daemon, "aplicar_o_arranjo_do_desktop", None)
@@ -4992,18 +4118,6 @@ class IpcHandlersMixin:
     async def _handle_desktop_status_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """O «Status do Modo» da aba Navegação: mouse e teclado, e o perfil.
-
-        O-MOUSE-SEGUE-A-NAVEGACAO-01 (29/09/2026), commit 3: uma chamada só (ato e gravação em
-        `Daemon.definir_o_status_da_navegacao`).
-
-        Params: ``enabled`` bool (obrigatório); ``origin`` "manual"|"profile" — só ``manual`` grava
-        ``mouse.enabled`` e ``teclado_emulado`` no perfil ativo (o silêncio é reconciliação,
-        ORIGEM-QUE-MENTE-01). Resposta: ``{"status", "enabled", "mouse_emulation",
-        "keyboard_emulation", "perfil", "gravado"}``; os dois blocos são os do `state_full`, o do
-        mouse com o `bloqueio` DA RECUSA e o do teclado com ``nao_tentado`` quando o mouse falhou
-        antes.
-        """
         enabled = params.get("enabled")
         if not isinstance(enabled, bool):
             raise ValueError("desktop.status.set exige 'enabled' boolean")
@@ -5041,13 +4155,6 @@ class IpcHandlersMixin:
     async def _handle_navegacao_interna_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Liga a Navegação Interna, troca o tipo, ou acende e apaga as pílulas da aba 06.
-
-        A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01. Params: ``ligada`` bool
-        (opcional; o interruptor «Status da navegação» no tipo Interna), ``tipo``
-        "interna"|"computador", ``interna`` e ``uso_geral`` bool (as pílulas), ``origin``. Resposta:
-        ``{"status": "ok", "navegacao": {interna_ligada, tipo, foco, interna, uso_geral}}``.
-        """
         pedido = {k: params.get(k) for k in ("ligada", "interna", "uso_geral")}
         for chave, valor in pedido.items():
             if valor is not None and not isinstance(valor, bool):
@@ -5066,15 +4173,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "navegacao": dict(bloco)}
 
     async def _handle_navegacao_foco(self, params: dict[str, Any]) -> dict[str, Any]:
-        """A janela diz se está na frente; a resposta traz os toques de cada controle.
-
-        A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01. Um pulso ao ganhar/perder o
-        foco e uma renovação a cada tique com a Interna ligada; sem renovação por
-        ``PRAZO_DO_FOCO_S`` o daemon larga o foco. Os toques são contadores que só sobem, por
-        controle (``r1``, ``l1``, ``x``, ``o``, ``quadrado``, ``triangulo``, ``cima``, ``baixo``,
-        ``esquerda``, ``direita``, ``start``), contados só com a Interna agindo. Params: ``ativa:
-        bool``. Resposta: ``{"status", "foco", "toques"}``.
-        """
         ativa = params.get("ativa")
         if not isinstance(ativa, bool):
             raise ValueError("navegacao.foco exige 'ativa' boolean")
@@ -5093,12 +4191,6 @@ class IpcHandlersMixin:
     def _apertos_de_cada_controle(
         self,
     ) -> tuple[dict[str, dict[str, int] | None], dict[str, tuple[Any, ...]]]:
-        """``uniq → apertos`` e ``uniq → bordas`` do leitor de cada controle: o do posto, os do
-        co-op e os passivos (as fontes do ``inputs`` do `state_full`).
-
-        O contador e as bordas com instante (as do filtro de tremor) vêm do ``EvdevSnapshot``. O
-        passivo só se lê se o hub já existe: quem o abre é o `state_full`.
-        """
         describe = getattr(self.controller, "describe_controllers", None)
         entradas: list[Any] = []
         if callable(describe):
@@ -5136,7 +4228,6 @@ class IpcHandlersMixin:
         return out, bordas
 
     def _navegacao_payload(self) -> dict[str, Any] | None:
-        """O bloco ``navegacao`` do `state_full`: ``{interna_ligada, tipo, foco}``."""
         from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import (
             da_navegacao,
         )
@@ -5156,16 +4247,6 @@ class IpcHandlersMixin:
     async def _handle_navegacao_big_picture_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Liga ou desliga o Modo Big Picture na Steam.
-
-        A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01. Ligado e com a Steam
-        na frente, onde o controle é do Hefesto, o direcional, a Cruz e o Círculo viram setas,
-        Enter e Esc; no Nativo e no Steam Input o Hefesto não entra. É da máquina, não do perfil.
-
-        Params: ``ligado`` bool, ``na_steam`` opcional (um de ``NA_STEAM_ACEITOS``; no «Steam
-        padrão» o Hefesto não entrega tecla), ``origin``. Resposta: ``{"status": "ok",
-        "big_picture": {ligado, agindo, quem_le, na_steam}}``.
-        """
         ligado = params.get("ligado")
         if not isinstance(ligado, bool):
             raise ValueError("navegacao.big_picture.set exige 'ligado' boolean")
@@ -5185,16 +4266,6 @@ class IpcHandlersMixin:
     async def _handle_keyboard_emulation_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Liga/desliga a emulação de TECLADO (EMULACAO-NO-JOGO-01).
-
-        Params: ``enabled`` bool (obrigatório). Molde do `mouse.emulation.set`; nasceu da queixa de
-        29/07: o usuário desligou "o modo mouse teclado", o mouse obedeceu (flag em disco,
-        FEAT-MOUSE-PERSIST-01) e o teclado seguiu emitindo Alt+Tab no R1 dentro da partida.
-
-        Resposta: `{"status": "ok"|"failed", "enabled": bool, "keyboard_emulation": {...}}`, o bloco
-        do `daemon.status`/`state_full` (`_keyboard_emulation_payload`). A interface deve avisar que
-        desligar tira também o teclado virtual em L3/R3 e as três regiões do touchpad.
-        """
         enabled = params.get("enabled")
         if not isinstance(enabled, bool):
             raise ValueError("keyboard.emulation.set exige 'enabled' boolean")
@@ -5213,16 +4284,6 @@ class IpcHandlersMixin:
     async def _handle_gamepad_mask_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """O MODO ÚNICO de todos os controles: `gamepad.mask.set {flavor}`.
-
-        D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES (27/10/2026). Era a máscara de UM
-        aparelho (MASCARA-NA-TELA-01, 03/09); agora o `flavor` (`dualsense`, `xbox`,
-        `nintendo`) é o modo de todos, pelo escritor único
-        (`Daemon.escolher_o_modo_unico`), o mesmo do PS + L3 e do chip de modo. O `uniq`
-        fica opcional e não escolhe controle: a 01 publicada ainda o manda. Vazio ou
-        desconhecido é recusado em voz alta. A resposta é a do `gamepad.emulation.set`; o modo
-        que não subiu leva ``motivo: aparelho_nao_vestiu``, a palavra que a tela já traduz.
-        """
         from hefesto_dualsense4unix.integrations.virtual_pad import MODOS, normalizar_modo
 
         flavor = params.get("flavor")
@@ -5242,7 +4303,6 @@ class IpcHandlersMixin:
     async def _handle_gamepad_emulation_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Liga/desliga o gamepad virtual e define a máscara (FEAT-DSX-GAMEPAD-FLAVOR-01)."""
         enabled = params.get("enabled")
         if not isinstance(enabled, bool):
             raise ValueError("gamepad.emulation.set exige 'enabled' boolean")
@@ -5323,7 +4383,6 @@ class IpcHandlersMixin:
         return resposta
 
     def _caminho_do_perfil_ativo(self) -> str | None:
-        """O MODO que o perfil ativo declara (`dualsense`/`xbox`), ou ``None``."""
         from hefesto_dualsense4unix.integrations.virtual_pad import normalizar_caminho
 
         nome = getattr(getattr(self, "store", None), "active_profile", None)
@@ -5339,7 +4398,6 @@ class IpcHandlersMixin:
 
     @diz_se_guardou
     async def _handle_coop_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Liga o co-op local; RECUSA desligar (FEAT-DSX-COOP-LOCAL-01)."""
         enabled = params.get("enabled")
         if not isinstance(enabled, bool):
             raise ValueError("coop.set exige 'enabled' boolean")
@@ -5369,7 +4427,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "enabled": bool(effective), "players": players}
 
     async def _handle_coop_sync(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Roda UM ciclo cheio de reconciliação do co-op (`sync(force=True)`)."""
         del params
         if self.daemon is None:
             raise ValueError("daemon não disponível para reconciliar o co-op")
@@ -5390,7 +4447,6 @@ class IpcHandlersMixin:
     async def _handle_emulation_suppress(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Liga/desliga o modo jogo (suprime emulação mouse/teclado)."""
         if self.daemon is None:
             raise ValueError("daemon não disponível para alterar modo jogo")
         suppressed = params.get("suppressed")
@@ -5402,30 +4458,6 @@ class IpcHandlersMixin:
     async def _handle_machine_declare(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Grava no `maquina.json` o que o usuário declarou sobre a máquina (CONFIG-03).
-
-        A aba Configurações guarda o que o Hefesto **não mede** (altura da antena, linha de visada,
-        o rádio vizinho, o modo da chave física de um genérico, a cor do plástico quando a leitura
-        do firmware falha); este é o único gesto que escreve aquele arquivo.
-
-        Params: `{"maquina": {...}}`, declaração **parcial** no formato do `MaquinaConfig`
-        (`utils/maquina.py`); a fusão é contra o disco sob o lock, para duas seções da janela não se
-        apagarem. Retorno `{"ok": True}` ou `{"ok": False, "reason": ...}` com
-        `declaracao_invalida`, `versao_desconhecida` ou `falha_ao_gravar`.
-
-        **`descartados`** (CONFIG-06, 23/08/2026): no sucesso, lista os CAMPOS de topo do
-        `maquina.json` em disco que o schema recusa e a gravação deixou para trás
-        (`utils/maquina.py:_o_que_ainda_vale`), para a janela dizer o que se perdeu. Aditiva e só
-        com algo a dizer; nomes CRUS do schema (a tradução é da ponte da GUI,
-        `_rotulos_dos_campos`).
-
-        **Toda recusa vem no CORPO, nunca como erro JSON-RPC:** o `_safe_call` da GUI colapsa erro
-        de protocolo e daemon morto em `(False, None)` e a janela diria "daemon offline?" a um
-        daemon vivo (doutrina do commit `daee934`; a frase de tela é da GUI, `_MOTIVOS_MAQUINA`).
-        `versao_desconhecida` é a que importa: `maquina.json` de versão futura não é lido **nem
-        sobrescrito**, os bytes ficam intactos. Fora do `daemon.state_full` (tique de 20 Hz): a
-        declaração muda por gesto.
-        """
         from hefesto_dualsense4unix.utils.maquina import (
             carregar_maquina,
             gravar_maquina_com_descartes,
@@ -5464,7 +4496,6 @@ class IpcHandlersMixin:
         return {"ok": True}
 
     async def _handle_plugin_list(self, params: dict[str, Any]) -> list[dict[str, Any]]:
-        """Lista plugins carregados no daemon (FEAT-PLUGIN-01)."""
         ps = getattr(self.daemon, "_plugins_subsystem", None) if self.daemon else None
         if ps is None:
             return []
@@ -5472,7 +4503,6 @@ class IpcHandlersMixin:
         return result
 
     async def _handle_plugin_reload(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Recarrega plugins do disco (FEAT-PLUGIN-01)."""
         from hefesto_dualsense4unix.daemon.context import DaemonContext
 
         ps = getattr(self.daemon, "_plugins_subsystem", None) if self.daemon else None
@@ -5490,11 +4520,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "total": total}
 
     async def _handle_mods_agora(self, params: dict[str, Any]) -> dict[str, Any]:
-        """A coluna «Agora» da janela de uma extensão: o último ``acessorios.estado`` publicado.
-
-        ``{mod}`` → ``{mod, ligado, nivel, perfil, aparelhos, ajustes}``; sem conexão viva, o
-        estado vazio (``ligado: false``, nível 0, sem aparelho), e a tela mostra a coluna vazia.
-        """
         from hefesto_dualsense4unix.mods.porta import estado_vazio_dos_acessorios
 
         mod = self._mod_do_pedido(params)
@@ -5505,13 +4530,6 @@ class IpcHandlersMixin:
         return agora
 
     async def _handle_mods_parar_tudo(self, params: dict[str, Any]) -> dict[str, Any]:
-        """O «Parar tudo» da janela: o gesto ``para`` vai só à extensão ``{mod}``.
-
-        Só vale para a extensão cujo manifesto instalado declara ``parar_tudo`` ou a ``chave``. Com
-        a ``chave``, a opção é gravada desligada antes do gesto, e a extensão segue desligada
-        depois de reaberta. ``{parado}`` é falso quando o mod não está conectado à porta (nada a
-        parar); a chave fica desligada assim mesmo.
-        """
         from hefesto_dualsense4unix.mods.instalador import (
             InstalacaoRecusadaError,
             manifesto_instalado,
@@ -5541,10 +4559,6 @@ class IpcHandlersMixin:
         return {"parado": bool(supervisor.porta.parar_tudo(mod))}
 
     async def _handle_mods_jogos(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Os jogos da extensão de lançador ``{mod}``: o último ``lancador.jogos`` publicado.
-
-        ``{mod, jogos: [{chave, nome, abrir, janela}]}``; sem conexão viva, a lista vazia.
-        """
         mod = self._mod_do_pedido(params)
         supervisor = getattr(self.daemon, "_mods_supervisor", None) if self.daemon else None
         jogos = supervisor.porta.jogos_de(mod) if supervisor is not None else []
@@ -5552,7 +4566,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _mod_do_pedido(params: dict[str, Any]) -> str:
-        """O ``mod`` dos pedidos da janela da extensão: o ``id`` do manifesto, nunca vazio."""
         mod = params.get("mod")
         if not isinstance(mod, str) or not mod.strip():
             raise ValueError("o pedido não diz de qual extensão se trata (mod)")
@@ -5581,7 +4594,6 @@ class IpcHandlersMixin:
         self, result: dict[str, Any], entries: list[dict[str, Any]], state: Any, *,
         entradas: bool = True, saude: bool = True,
     ) -> None:
-        """O enriquecimento POR CONTROLE e, depois dele, o ar (o pedido: `_o_pedido_do_estado`)."""
         with contextlib.suppress(Exception):
             self._enrich_controllers_per_controller(entries, state, entradas=entradas)
         with contextlib.suppress(Exception):
@@ -5607,12 +4619,6 @@ class IpcHandlersMixin:
         self._merge_passos_da_calibrar(entries)
 
     def _os_receptores_publicam(self) -> dict[str, Any]:
-        """``state_full["radio_receptores"]``: a saúde de cada receptor 2.4G (a última hora).
-
-        Só números: teclas apertadas repetindo e buracos no movimento do mouse, por ``usb:vid:pid``,
-        nunca o código de uma tecla. O monitor lê o evdev numa thread só com pergunta nos últimos
-        60 s; sob a suíte e no modo falso a chave sai vazia, salvo a régua que injeta a própria.
-        """
         monitor = self._monitor_de_receptores
         if monitor is None:
             from hefesto_dualsense4unix.integrations import bluez_dbus, receptor_sem_fio
@@ -5663,7 +4669,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _receptores_do_censo() -> dict[str, tuple[str, ...]]:
-        """``{usb:vid:pid: (/dev/input/eventN, …)}`` dos receptores que o censo reconheceu."""
         from hefesto_dualsense4unix.integrations import receptor_sem_fio
         from hefesto_dualsense4unix.integrations.censo_do_barramento import ler_o_barramento
 
@@ -5676,7 +4681,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _hz_ou_none(valor: Any) -> float | None:
-        """Um Hz publicável, ou ``None`` — bool e texto não são taxa."""
         if isinstance(valor, bool) or not isinstance(valor, (int, float)):
             return None
         return float(valor)
@@ -5685,7 +4689,6 @@ class IpcHandlersMixin:
     _AFH_PERIODO_S = 10.0
 
     def _merge_radio(self, entries: list[dict[str, Any]], *, saude: bool = True) -> None:
-        """Quatro chaves por controle, SEMPRE presentes, ``None`` = não sei (e sem `saude`)."""
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         def chave(valor: Any) -> str:
@@ -5754,13 +4757,11 @@ class IpcHandlersMixin:
             entry["corpo_pelo_motor"] = pelo_motor.get(chave(uniq))
 
     def _adaptadores_do_radio(self, uniqs: list[str]) -> dict[str, str]:
-        """``{uniq: endereço do adaptador | ""}``, relido no máximo a cada 2 s."""
         if le_so_do_guardado.get():
             return dict(self._adaptadores_lidos.agora(tuple(sorted(set(uniqs)))))
         return self._ler_os_adaptadores_do_radio(uniqs)
 
     def _ler_os_adaptadores_do_radio(self, uniqs: list[str]) -> dict[str, str]:
-        """A leitura de verdade dos adaptadores, a que o guardado chama num fio."""
         from hefesto_dualsense4unix.integrations import radio_da_mesa
 
         agora = time.monotonic()
@@ -5773,17 +4774,6 @@ class IpcHandlersMixin:
         return dict(enderecos)
 
     def _ar_por_adaptador(self, entries: list[dict[str, Any]]) -> dict[str, Any]:
-        """``state_full["radio_ar"]``: o orçamento de ar por adaptador
-        (``radio_da_mesa.orcamento_por_adaptador`` é o dono).
-
-        Aqui só se junta o que o daemon mede: as chaves de :meth:`_merge_radio`, a amostra de ar e o
-        AFH.
-
-        **O AMOSTRADOR TEM UM DONO (GOVERNADOR-DO-RADIO-01, 23/09/2026):** um ``MedidorDeAr``
-        próprio aqui daria DOIS medidores fotografando o mesmo contador. A amostra é a do governador
-        (``AltoFalanteSubsystem.governador``, a cada 250 ms); sem ele, ou no modo falso, «não sei».
-        ``_medidor_de_ar`` é a porta da régua, que injeta um dublê.
-        """
         amostra: Any = None
         medidor = self._medidor_de_ar
         if medidor is not None:
@@ -5810,21 +4800,18 @@ class IpcHandlersMixin:
     def _o_orcamento_guardado(
         self, entries: list[dict[str, Any]], insumos: dict[str, Any]
     ) -> dict[str, Any]:
-        """O orçamento de ar do último fio: as entradas viajam em foto e a conta corre fora."""
         self._insumos_do_orcamento = ([dict(e) for e in entries], insumos)
         return dict(self._orcamento_lido.agora(self._chave_do_orcamento(entries)))
 
     def _publicar_o_orcamento(
         self, entries: list[dict[str, Any]], insumos: dict[str, Any]
     ) -> dict[str, Any]:
-        """A conta do orçamento por adaptador, que pode ler ``/sys`` e o HCI."""
         from hefesto_dualsense4unix.integrations import radio_da_mesa
 
         orcamento = radio_da_mesa.orcamento_por_adaptador(entries, **insumos)
         return {endereco: o.publicar() for endereco, o in orcamento.items()}
 
     def _talvez_ler_o_afh(self, ar: dict[str, Any]) -> None:
-        """Pergunta o AFH de cada enlace numa thread, no máximo a cada 10 s."""
         agora = time.monotonic()
         if self._afh_em_voo or agora - self._afh_lido_em < self._AFH_PERIODO_S:
             return
@@ -5879,11 +4866,6 @@ class IpcHandlersMixin:
 
 
     def _talvez_ler_o_sinal(self, ar: dict[str, Any]) -> None:
-        """O sinal (RSSI) de cada enlace: UM leitor, no máximo uma pergunta por segundo.
-
-        Com o governador de pé o leitor é o dele (ele pausa a ponte do controle longe); sem
-        governador, o daemon tem o seu.
-        """
         from hefesto_dualsense4unix.integrations import radio_da_mesa
 
         leitor = getattr(self._o_governador(), "leitor_do_sinal", None)
@@ -5895,13 +4877,10 @@ class IpcHandlersMixin:
         self._sinal_dos_enlaces = leitor.sinais()
 
     def _o_governador(self) -> Any:
-        """O governador do rádio, que mora no subsystem do som — ou ``None``."""
         subsystem = getattr(self.daemon, "_alto_falante_subsystem", None)
         return getattr(subsystem, "governador", None)
 
     def _o_governador_publica(self) -> dict[str, Any]:
-        """``state_full["radio_governador"]``: as pontes com a marca «além do limite», quem está
-        cedendo, e os pedidos que a tela tem de perguntar."""
         governador = self._o_governador()
         if governador is None:
             return {}
@@ -5909,7 +4888,6 @@ class IpcHandlersMixin:
         return dict(publicado) if isinstance(publicado, dict) else {}
 
     async def _handle_radio_ponte_ligar_aqui(self, params: dict[str, Any]) -> dict[str, Any]:
-        """«Ligar aqui»: a ponte deste controle sobe além do limite do adaptador."""
         uniq = params.get("uniq")
         if not isinstance(uniq, str) or not uniq.strip():
             raise ValueError("radio.ponte.ligar_aqui pede `uniq` do controle")
@@ -5921,17 +4899,9 @@ class IpcHandlersMixin:
 
 
     def _a_central(self) -> Any:
-        """A central do rádio, que o daemon sobe no arranque — ou ``None``."""
         return getattr(self.daemon, "_central_do_radio", None)
 
     def _a_central_publica(self, entries: list[dict[str, Any]]) -> dict[str, Any]:
-        """``state_full["radio_central"]``: os movimentos (``esperando``, ``chegou``,
-        ``nao_chegou``) e a proposta do «Equilibrar», UMA ou nenhuma.
-
-        ``entries`` já passou pelo :meth:`_merge_radio` (``adaptador`` do ``HID_PHYS`` e
-        ``ponte_do_radio``, o que a proposta pesa). Nunca abre o dono do BlueZ nem espera o rádio: o
-        tique não pode.
-        """
         central = self._a_central()
         if central is None:
             return {}
@@ -5939,19 +4909,6 @@ class IpcHandlersMixin:
         return dict(publicado) if isinstance(publicado, dict) else {}
 
     async def _handle_radio_mover(self, params: dict[str, Any]) -> dict[str, Any]:
-        """«Mover» um aparelho para um adaptador, ou o «Conectar» (D8).
-
-        ``aparelho``: o endereço (``aa:bb:…``) ou o ``uniq`` de 12 hex (o ``proposta.controle`` do
-        «Equilibrar»). Sem ele é o «Conectar»: a janela abre no destino com mais vaga de ponte e
-        chega o controle segurado em PS + Create. ``destino``: o adaptador; sem ele, a D8 escolhe.
-
-        Volta quando a trava do rádio vem (no máximo 5 s, decisão registrada) com o movimento
-        «esperando»; o resto segue num fio e chega por ``state_full["radio_central"]``. ``status:
-        "ocupado"`` tem DUAS causas com a mesma resposta: a trava não veio no prazo, ou OUTRO
-        MOVIMENTO ESTÁ EM CURSO (um por vez, ``central_do_radio.MOTIVO_OCUPADO``); nada mudou. A
-        tela já apaga os botões enquanto um espera (``a08_conexoes._ocupado``) e esta recusa é a
-        segunda trava, para o pedido entre dois tiques.
-        """
         from hefesto_dualsense4unix.integrations.central_do_radio import MOTIVO_OCUPADO
 
         aparelho = params.get("aparelho")
@@ -5978,9 +4935,6 @@ class IpcHandlersMixin:
                        "toque", "mesmo_parado", "lado", "piso", "velocidade_do_jogo")
 
     def _merge_acessibilidade(self, entries: list[dict[str, Any]]) -> None:
-        """``entry["acessibilidade"]``: a ativação e a curva que valem AGORA neste controle e,
-        com o pedido do Modo acessível valendo, o campo do Modo acessível que a porta responde (o
-        ``valendo`` e o item de ``estado`` deste controle)."""
         from hefesto_dualsense4unix.core import (
             ativacao_de_botao,
             curva_do_analogico,
@@ -5999,15 +4953,14 @@ class IpcHandlersMixin:
                         or filtro_de_botao.da_peca(store, uniq) is not None)
             tem_curva = curva_do_analogico.da_peca(store, uniq) is not None
             entry["acessibilidade"] = {
-                "ativacao": tem_modo,  # (noqa-acento)
+                "ativacao": tem_modo,
                 "analogicos": tem_curva,
             }
             uma = servico.publicar(uniq) if servico is not None else None
             if uma is not None:
-                entry["acessibilidade"]["acessivel"] = uma  # (noqa-acento)
+                entry["acessibilidade"]["acessivel"] = uma
 
     def _merge_mira(self, entries: list[dict[str, Any]]) -> None:
-        """``entry["mira"]`` de cada controle: o chip e o bloco da Calibrar."""
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
 
         store = getattr(self, "store", None)
@@ -6044,7 +4997,6 @@ class IpcHandlersMixin:
             }
 
     def _o_que_falta_ao_movimento(self, uniq: str, *, idade_aceita: float = 0.0) -> str | None:
-        """A frase do controle de fora em que a mira não anda; `None` quando a mira anda."""
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
         from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
 
@@ -6062,7 +5014,6 @@ class IpcHandlersMixin:
         return None
 
     async def _handle_mira_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`mira.set` — o chip «Analógico Virtual» e os ajustes da Calibrar, POR CONTROLE."""
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
         from hefesto_dualsense4unix.profiles.schema import (
             ControllerOverrides,
@@ -6292,19 +5243,6 @@ class IpcHandlersMixin:
         }
 
     async def _handle_haptica_testar(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`haptica.testar` — o botão «Háptica» da aba Vibração, num controle.
-
-        A-ABA-VIBRACAO-TEM-O-SENSOR-HAPTICO-E-DOIS-TESTES-01 (02/10/2026). Params: ``{uniq: str,
-        ligado: bool}``. Ligado, o tocador do aparelho daquele controle toca a forma do «Efeito
-        háptico» dele, a mesma do tiro (``alto_falante.testar_a_haptica``), com o ganho da linha
-        «Sensor Háptico»; desligado, cala. A janela rebate o ligado a cada segundo e o teste que
-        ninguém rebate solta sozinho. Mora no fim da classe para nenhuma citação ``arquivo:linha``
-        deste arquivo andar.
-
-        Responde ``{status, uniq, ligado, leva, forma}``, com ``par`` e ``motivo_da_forma`` quando
-        a forma cede ao par de teste; ``sem_efeito`` na escolha «—» e ``sem_som`` quando o
-        subsystem do som não está no ar, os dois com ``motivo``.
-        """
         uniq = params.get("uniq")
         if not isinstance(uniq, str) or not uniq.strip():
             raise ValueError("haptica.testar exige 'uniq': o teste é de um controle")
@@ -6323,7 +5261,6 @@ class IpcHandlersMixin:
 
 
     async def _handle_radio_busca_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """O «Procurar»: liga ou desliga a busca do rádio, com valor absoluto."""
         ligada = params.get("ligada")
         destino = params.get("destino")
         if not isinstance(ligada, bool):
@@ -6338,7 +5275,6 @@ class IpcHandlersMixin:
         return dict(resposta)
 
     async def _handle_radio_dispensar(self, params: dict[str, Any]) -> dict[str, Any]:
-        """O X do «Não Conectou»: o movimento acabado do aparelho sai da publicação."""
         aparelho = params.get("aparelho")
         if not isinstance(aparelho, str) or not aparelho.strip():
             raise ValueError("radio.dispensar: `aparelho` é o endereço do aparelho")
@@ -6352,15 +5288,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "dispensado": feito is not None}
 
     def _merge_no_jogo(self, entries: list[dict[str, Any]]) -> None:
-        """``entry["no_jogo"]``: os analógicos que o pad DAQUELE controle mandou ao jogo
-        (O-CIRCULO-DO-ANALOGICO-MOSTRA-O-QUE-O-JOGO-VE-01).
-
-        O cartão pintava só a mão (`inputs`); com a Mira num analógico o jogo recebe
-        outra coisa. Vem do último envio do pad (`eixos_no_jogo`), o MESMO pad do `vpad_backend`,
-        sem cópia no laço do jogo. `None` sem pad (Nativo, Navegação, pendente), com o jogador
-        cedido ao primário (o `forward_all` o pula), sem endereço ou antes do primeiro envio. Nunca
-        levanta.
-        """
         primario = (
             getattr(self.daemon, "_gamepad_device", None) if self.daemon is not None else None
         )
@@ -6375,9 +5302,6 @@ class IpcHandlersMixin:
             entry["no_jogo"] = self._eixos_do_pad(pad)
 
     def _coop_pads_que_mandam(self) -> dict[str, Any]:
-        """MAC -> pad dos secundários que o `forward_all` alimenta agora: o critério do
-        `_coop_vpads_by_uniq` (sem `path:` nem pendente sem `vpad`) e mais o cedido ao primário.
-        """
         coop = getattr(self.daemon, "_coop_manager", None) if self.daemon is not None else None
         players = getattr(coop, "_players", None) if coop is not None else None
         if not isinstance(players, dict):
@@ -6394,7 +5318,6 @@ class IpcHandlersMixin:
 
     @staticmethod
     def _eixos_do_pad(pad: Any) -> dict[str, int] | None:
-        """`{lx, ly, rx, ry}` do último envio do `pad`, ou `None`."""
         if pad is None:
             return None
         eixos = getattr(pad, "eixos_no_jogo", None)
@@ -6411,7 +5334,6 @@ class IpcHandlersMixin:
     _INTERVALO_DO_ZERO_S = 0.02
 
     def _estados_do_zero(self) -> dict[str, str]:
-        """Chave de sensor -> o estado da última medida desta sessão."""
         estados = getattr(self, "_estados_do_zero_por_chave", None)
         if not isinstance(estados, dict):
             estados = {}
@@ -6419,14 +5341,6 @@ class IpcHandlersMixin:
         return estados
 
     async def _handle_motion_calibrate(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`motion.calibrate {uniq}` — mede o repouso de UM controle e guarda o zero dele.
-
-        Responde na hora ``{status: "medindo", uniq, segundos}``; a medida corre por
-        ``SEGUNDOS_DO_ZERO`` e o fim aparece em ``entry["zero"]`` do ``state_full``: ``pronto``
-        (zero no disco), ``mexeu`` (nada guardado), ``parado`` (sem leitura, ou disco que não
-        gravou: o zero anterior volta). Segundo pedido no meio responde a mesma medida. No Nativo
-        mede e guarda igual: o zero vale quando o Hefesto volta a traduzir.
-        """
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
         from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
 
@@ -6452,7 +5366,6 @@ class IpcHandlersMixin:
         return resposta
 
     async def _medir_o_zero(self, uniq: str, chave: str) -> None:
-        """A medida: amostra o giro e o acelerômetro, decide e grava. Nunca levanta."""
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
         from hefesto_dualsense4unix.utils.session import gravar_os_zeros
 
@@ -6493,7 +5406,6 @@ class IpcHandlersMixin:
             logger.warning("zero_falhou", uniq=uniq, err=str(exc))
 
     def _merge_zero(self, entries: list[dict[str, Any]]) -> None:
-        """``entry["zero"]``: ``{estado, guardado}`` da medida do zero deste controle."""
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
         from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
 
@@ -6513,7 +5425,6 @@ class IpcHandlersMixin:
     _SINAL_NAO_MEDIDO = "nao_medido"
 
     def _estados_do_sinal(self) -> dict[str, dict[str, str]]:
-        """Os vereditos do passo do sinal, por chave de sensor; vivem até o daemon reiniciar."""
         estados = getattr(self, "_estados_do_sinal_por_chave", None)
         if not isinstance(estados, dict):
             estados = {}
@@ -6521,7 +5432,6 @@ class IpcHandlersMixin:
         return estados
 
     def _esquecer_o_sinal(self, uniq: str) -> None:
-        """O `inverter` mudou: o veredito de antes não diz mais o que o controle faz."""
         from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
 
         estados = self._estados_do_sinal()
@@ -6530,12 +5440,6 @@ class IpcHandlersMixin:
             estados.pop(chave, None)
 
     async def _handle_motion_sinal(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`motion.sinal {uniq}` — confere o gesto guiado de UM controle, sem gravar nada.
-
-        Responde na hora ``{status: "medindo", uniq, segundos}``; a medida corre por
-        ``SEGUNDOS_DO_SINAL`` e o veredito aparece em ``entry["sinal"]`` do ``state_full``:
-        ``bateu``, ``contrario`` ou ``parado``, por eixo e no todo.
-        """
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
         from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
 
@@ -6561,7 +5465,6 @@ class IpcHandlersMixin:
         return resposta
 
     async def _medir_o_sinal(self, uniq: str, chave: str) -> None:
-        """A medida do sinal: lê o giro e a gravidade da peça e guarda o veredito. Nunca levanta."""
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
 
         estados = self._estados_do_sinal()
@@ -6586,14 +5489,6 @@ class IpcHandlersMixin:
             logger.warning("sinal_falhou", uniq=uniq, err=str(exc))
 
     async def _handle_motion_rampa(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`motion.rampa {uniq, pedido}` — a rampa do «Início do analógico», num controle.
-
-        ``comecar`` sobe o analógico que a mira desta peça move, só no pad deste jogador, até
-        ``TETO_DA_RAMPA`` em ``TEMPO_DA_RAMPA_S``; ``andou`` para a rampa e grava o ponto em que
-        a câmera andou como o `piso` da peça; ``parar`` encerra sem gravar. Recusa sem gravar
-        no Nativo (`status: "nativo"`), sem jogo aberto (`"sem_jogo"`) e na peça sem o Analógico
-        Virtual aceso (`"sem_mira"`).
-        """
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
         from hefesto_dualsense4unix.core.virtual_motion import REGISTRO, chave_de_sensor
 
@@ -6627,7 +5522,6 @@ class IpcHandlersMixin:
         return {"status": "subindo", "uniq": uniq, "segundos": float(rot.TEMPO_DA_RAMPA_S)}
 
     def _merge_passos_da_calibrar(self, entries: list[dict[str, Any]]) -> None:
-        """``entry["sinal"]`` e ``entry["rampa"]``: o sinal conferido e a rampa viva."""
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
         from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
 
@@ -6646,16 +5540,10 @@ class IpcHandlersMixin:
     async def _grava_a_acessibilidade(
         self, metodo: str, secao: str, params: dict[str, Any], *, por_peca: bool
     ) -> dict[str, Any]:
-        """O miolo de `perfil.ativacao.set`, `perfil.analogicos.set` e `perfil.cursor.set`.
-
-        Grava a seção no perfil que vale (campo omitido NÃO mexe no que já está), valida pelo
-        mesmo modelo do arquivo e deposita o resultado no `store` ao vivo, sem reativar o perfil.
-        Com `uniq` (só ativação e analógicos), a escrita é a da peça; sem, a do perfil.
-        """
         from hefesto_dualsense4unix.profiles import schema
 
         modelo: Any = {
-            "ativacao": schema.ProfileAtivacaoConfig,  # (noqa-acento)
+            "ativacao": schema.ProfileAtivacaoConfig,
             "analogicos": schema.ProfileAnalogicosConfig,
             "cursor": schema.ProfileCursorConfig,
         }[secao]
@@ -6728,27 +5616,23 @@ class IpcHandlersMixin:
         }
 
     async def _handle_perfil_ativacao_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`perfil.ativacao.set` — o modo e o filtro do botão, no perfil ou numa peça."""
         return await self._grava_a_acessibilidade(
-            "perfil.ativacao.set", "ativacao", params, por_peca=True)  # (noqa-acento)
+            "perfil.ativacao.set", "ativacao", params, por_peca=True)
 
     async def _handle_perfil_analogicos_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`perfil.analogicos.set` — a zona morta, a curva e a mão, no perfil ou numa peça."""
         return await self._grava_a_acessibilidade(
             "perfil.analogicos.set", "analogicos", params, por_peca=True)
 
     async def _handle_perfil_cursor_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`perfil.cursor.set` — a precisão, a permanência e o clique travado do cursor."""
         return await self._grava_a_acessibilidade(
             "perfil.cursor.set", "cursor", params, por_peca=False)
 
     async def _handle_sequencia_gravar(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`sequencia.gravar` — ouve os botões de um controle e devolve os passos e os tempos."""
         import time
 
         from hefesto_dualsense4unix.core import ativacao_de_botao
 
-        acao = str(params.get("acao") or "estado")  # (noqa-acento)
+        acao = str(params.get("acao") or "estado")
         if acao not in ("iniciar", "parar", "estado"):
             raise ValueError(
                 "sequencia.gravar: 'acao' é iniciar, parar ou estado")
@@ -6764,7 +5648,6 @@ class IpcHandlersMixin:
         return {"status": "ok", "gravando": gravando, "passos": passos}
 
     async def _handle_sequencia_tocar(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`sequencia.tocar` — toca uma vez, no pad virtual, a sequência que a tela mostra."""
         import time
 
         from hefesto_dualsense4unix.core import ativacao_de_botao
@@ -6790,20 +5673,12 @@ class IpcHandlersMixin:
     async def _handle_desktop_arranjo_repor(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Repõe a tabela do Point and click, se é o arranjo de agora: o serviço decide.
-
-        A aba Navegação pede depois de trocar o «Perfil jogo - navegação»
-        (O-POINT-AND-CLICK-SE-REPOE-EM-TODO-CAMINHO-01). Resposta: ``{"status", "reposto"}``;
-        ``reposto`` falso fora do `desktop` ou na Navegação. Daemon sem o método: ``failed``.
-        """
         repor = getattr(self.daemon, "_repor_o_point_and_click", None)
         if not callable(repor):
             return {"status": "failed", "reposto": False}
         return {"status": "ok", "reposto": bool(repor())}
 
     async def _manifesto_da_janela(self, mod: str) -> tuple[Any, Any] | None:
-        """O manifesto instalado de ``mod`` (o da janela aberta) e a porta; ``None`` sem o
-        supervisor."""
         from hefesto_dualsense4unix.mods.instalador import (
             InstalacaoRecusadaError,
             manifesto_instalado,
@@ -6820,17 +5695,8 @@ class IpcHandlersMixin:
         return manifesto, supervisor.porta
 
     async def _handle_mods_acao(self, params: dict[str, Any]) -> dict[str, Any]:
-        """O clique numa ação da janela: ``extensao.acao`` vai só à extensão ``{mod}``.
-
-        Sem ``alvo``, a ação é uma das declaradas para a janela; com ele (o ``id``
-        de um aparelho), uma das ``aparelhos_acoes``, e ``valor`` (verdadeiro ou falso) é a chave
-        ``ligar``; ou um dos ``controles`` do aparelho (``_conferir_a_acao``); ou a ``barra``
-        dos aparelhos, com ``valor`` na faixa declarada e ``soltou`` (``_barra_do_aparelho``).
-        ``{enviada}`` é falso sem a extensão na porta; a ação com ``responde`` volta
-        ``{enviada, respondeu, resposta}``.
-        """
         mod = self._mod_do_pedido(params)
-        acao = params.get("acao")  # (noqa-acento)
+        acao = params.get("acao")
         alvo, valor = params.get("alvo"), params.get("valor")
         if not isinstance(acao, str) or not acao:
             raise ValueError("o pedido não diz qual ação")
@@ -6852,12 +5718,6 @@ class IpcHandlersMixin:
         return await _enviar_a_acao(porta, mod, acao, alvo, valor, declaradas)
 
     async def _handle_mods_livre(self, params: dict[str, Any]) -> dict[str, Any]:
-        """O arrastar do controle livre: ``extensao.livre`` só à extensão ``{mod}``.
-
-        ``{mod, id, valor (0 a 1), soltou, modo?}``; a porta solta no máximo 20 por segundo, e o
-        soltar sai sempre. ``modo`` só vale no ``livre`` com ``modos`` (sem ele, ``soltar``).
-        ``{enviado}`` é falso quando a extensão não está conectada à porta.
-        """
         mod = self._mod_do_pedido(params)
         opcao_id, valor, soltou = params.get("id"), params.get("valor"), params.get("soltou", False)
         if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not 0 <= valor <= 1:
@@ -6883,12 +5743,6 @@ class IpcHandlersMixin:
                                             **com_modo))}
 
     async def _handle_mods_opcao(self, params: dict[str, Any]) -> dict[str, Any]:
-        """O arrastar de um deslizante da janela: ``extensao.opcao`` só à extensão ``{mod}``.
-
-        ``{mod, id, valor}``, com o valor dentro da faixa que o manifesto declara; a porta solta
-        no máximo 20 por segundo. Não grava: o soltar grava no ``opcoes.json``. ``{enviado}`` é
-        falso quando a extensão não está conectada à porta.
-        """
         mod = self._mod_do_pedido(params)
         opcao_id, valor = params.get("id"), params.get("valor")
         if isinstance(valor, bool) or not isinstance(valor, (int, float)):
@@ -6906,12 +5760,6 @@ class IpcHandlersMixin:
         return {"enviado": bool(porta.opcao_viva(mod, opcao.id, valor))}
 
     async def _handle_mods_mensagem(self, params: dict[str, Any]) -> dict[str, Any]:
-        """O que a página da janela manda: ``extensao.mensagem`` só à extensão ``{mod}``.
-
-        ``{mod, dados}``; só vale para a extensão que declara página no manifesto. A porta
-        espera a ``extensao.resposta`` por até 1 s e recusa acima de 64 000 bytes ou de 30 por
-        segundo: a recusa volta em ``{recusa}``, numa frase. ``{enviada, respondeu, resposta}``.
-        """
         from hefesto_dualsense4unix.mods.porta import RecusaError
 
         mod = self._mod_do_pedido(params)
@@ -6928,7 +5776,6 @@ class IpcHandlersMixin:
                     "recusa": recusa.frase}
 
     async def _handle_rumble_padrao_provar(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`rumble.padrao.provar` ``{uniq}``: a prévia do «Do estilo» (`provar_o_padrao`)."""
         uniq = _uniq_do_rumble(params, "rumble.padrao.provar")
         if uniq is None:
             raise ValueError("rumble.padrao.provar exige 'uniq': a prévia é de um controle")
@@ -6939,8 +5786,6 @@ class IpcHandlersMixin:
 
 def _barra_do_aparelho(manifesto: Any, porta: Any, mod: str, alvo: str, valor: Any,
                        soltou: Any) -> dict[str, Any]:
-    """A barra do aparelho ``alvo``: o ``valor`` na faixa que o manifesto declara e o ``soltou``
-    (verdadeiro grava; falso é o arrastar, no compasso da porta)."""
     barra = manifesto.aparelhos_acoes.barra
     if not barra.valor_na_faixa(valor):
         raise ValueError(f"o valor de «{barra.id}» vai de {barra.minimo:g} a {barra.maximo:g}")
@@ -6951,10 +5796,6 @@ def _barra_do_aparelho(manifesto: Any, porta: Any, mod: str, alvo: str, valor: A
 
 def _conferir_a_acao(manifesto: Any, porta: Any, mod: str, alvo: str | None, acao: str,
                      valor: Any, declarada: bool) -> None:
-    """A ação declarada leva ``valor`` verdadeiro ou falso (a chave ``ligar``). A que o manifesto
-    não declara só passa com ``aparelhos_controles``, se for um dos ``controles`` que o aparelho
-    ``alvo`` publicou no último estado, e com o valor do tipo dele (a chave, verdadeiro ou falso; a
-    paleta e a escolha, o ``id`` de uma das opções)."""
     if declarada:
         if valor is not None and not isinstance(valor, bool):
             raise ValueError("o valor da ação é verdadeiro ou falso")
@@ -6968,7 +5809,6 @@ def _conferir_a_acao(manifesto: Any, porta: Any, mod: str, alvo: str | None, aca
 
 async def _enviar_a_acao(porta: Any, mod: str, acao: str, alvo: str | None, valor: Any,
                          declaradas: list[Any]) -> dict[str, Any]:
-    """A ação declarada com ``responde`` espera a resposta da extensão; as outras só saem."""
     if any(a.id == acao and a.responde for a in declaradas):
         return dict(await porta.acao_com_resposta(mod, acao, alvo=alvo, valor=valor))
     return {"enviada": bool(porta.acao(mod, acao, alvo=alvo, valor=valor))}
@@ -6976,8 +5816,6 @@ async def _enviar_a_acao(porta: Any, mod: str, acao: str, alvo: str | None, valo
 
 def _controle_do_alvo(manifesto: Any, porta: Any, mod: str, alvo: str | None,
                       acao: str) -> dict[str, Any] | None:
-    """O controle pedido do aparelho ``alvo`` no último ``acessorios.estado`` de ``mod``: só com
-    ``aparelhos_controles`` no manifesto e com o aparelho que o publicou."""
     if alvo is None or manifesto.aparelhos_controles is None:
         return None
     estado = porta.agora_de(mod)
@@ -6987,18 +5825,16 @@ def _controle_do_alvo(manifesto: Any, porta: Any, mod: str, alvo: str | None,
 
 
 def _conferir_o_valor_do_controle(controle: dict[str, Any], valor: Any) -> None:
-    """A chave pede verdadeiro ou falso; a paleta e a escolha, o ``id`` de uma das opções."""
     if controle["tipo"] == "chave":
         if not isinstance(valor, bool):
             raise ValueError("o valor da chave é verdadeiro ou falso")
         return
-    ids = [o["id"] for o in controle.get("opcoes") or []]  # (noqa-acento)
+    ids = [o["id"] for o in controle.get("opcoes") or []]
     if valor not in ids:
         raise ValueError(f"o valor de «{controle['id']}» é uma de: {', '.join(ids)}")
 
 
 def _uniq_do_rumble(params: dict[str, Any], metodo: str) -> str | None:
-    """O ``uniq`` opcional do pedido de vibração: ausente é «o alvo de agora»."""
     uniq = params.get("uniq")
     if uniq is None:
         return None
@@ -7017,9 +5853,6 @@ _INTERPRETES = ("python", "bash", "sh", "zsh", "node")
 
 @dataclass
 class Chamador:
-    """Quem está do outro lado da conexão do IPC: o PID do par do soquete, lido uma vez; o nome
-    se lê do ``/proc`` só na primeira vibração pedida e fica guardado. Ilegível é «desconhecido»."""
-
     pid: int | None = None
     _nome: str | None = None
 
@@ -7037,8 +5870,6 @@ chamador_de_agora: ContextVar[Chamador | None] = ContextVar(
 
 
 def nome_do_processo(pid: int | None) -> str:
-    """O nome curto do programa do ``pid``: o script ou módulo quando é um interpretador, o
-    executável nos demais; nunca levanta."""
     if not isinstance(pid, int) or pid <= 0:
         return _DESCONHECIDO
     try:
@@ -7070,10 +5901,6 @@ def nome_do_processo(pid: int | None) -> str:
 
 
 class QuemPedeAVibracao:
-    """O diário da vibração sem uma linha por pedido: por (controle, chamador) guarda o último
-    (método, par) e conta as repetições. Escreve uma linha quando o par muda e a contagem na
-    linha seguinte, nas potências de dois e ao mudar, nunca a cada pedido."""
-
     def __init__(self) -> None:
         self._vistos: dict[tuple[str, str, int | None], list[Any]] = {}
 
@@ -7114,7 +5941,6 @@ class QuemPedeAVibracao:
 
 
 def _controle_do_diario(uniq: str | None) -> str:
-    """O controle como o diário o diz: o endereço na máscara da casa; sem alvo, «todos»."""
     from hefesto_dualsense4unix.core.formas_do_endereco import mascarar, mascarar_endereco
 
     if not uniq:
@@ -7125,7 +5951,6 @@ def _controle_do_diario(uniq: str | None) -> str:
 def anotar_quem_pede_a_vibracao(
     handlers: Any, metodo: str, uniq: str | None, par: Any
 ) -> None:
-    """Registra no diário quem pediu a vibração, uma linha por mudança. Nunca levanta."""
     try:
         registro = getattr(handlers, "_quem_pede_a_vibracao", None)
         if registro is None:
@@ -7137,7 +5962,6 @@ def anotar_quem_pede_a_vibracao(
 
 
 def _chaves_dos_assentos(registry: Any) -> set[str]:
-    """As chaves com ASSENTO na mesa de ``registry``: as ligadas e as guardadas."""
     ligados = IpcHandlersMixin._connected_keys(registry)
     lugares = getattr(registry, "lugares_da_mesa", None)
     if not callable(lugares):
@@ -7151,32 +5975,22 @@ def _chaves_dos_assentos(registry: Any) -> set[str]:
 
 
 def _ligado(entrada: tuple[int, int, str, Any]) -> bool:
-    """A entrada da mesa é de um controle LIGADO (e não de um lugar guardado)."""
     return entrada[2] in IpcHandlersMixin._connected_keys(entrada[3])
 
 
 def _fora_da_mesa(mesa: list[tuple[int, int, str, Any]], numero: int) -> bool:
-    """O número pedido não cabe — a MESMA conta do botão cinza da aba 04
-    (``a04_iluminacao.um_botao_de_player``).
-
-    Fora da mesa = passa da quantidade de ligados E ninguém ligado o tem. Acima da conta que um
-    ligado tem é troca; o que só um lugar guardado tem, ou ninguém tem, é recusa: daemon e tela
-    dizem a mesma coisa.
-    """
     if numero <= sum(1 for e in mesa if _ligado(e)):
         return False
     return numero > len(mesa) or not _ligado(mesa[numero - 1])
 
 
 def _amostra_da_luz_do_mic(cru: Any) -> int | None:
-    """O `common[8]` do último pedido de luz do jogo, ou None (nunca um mock)."""
     if isinstance(cru, bool) or not isinstance(cru, int):
         return None
     return int(cru)
 
 
 def _o_microfone_do_jogo_no_vpad(vp: Any) -> dict[str, Any]:
-    """As chaves do microfone do jogo no bloco de um pad virtual."""
     mudo = getattr(vp, "mic_mudo_do_jogo_amostra", None)
     return {
         "mic_led_do_jogo": _contador_do_vpad(vp, "mic_led_do_jogo"),
@@ -7191,7 +6005,6 @@ def _o_microfone_do_jogo_no_vpad(vp: Any) -> dict[str, Any]:
 
 
 def _a_luz_do_jogo_no_controle(status: dict[str, Any], uniq: Any) -> None:
-    """`luz_do_mic_do_jogo` no `audio` do controle, só com o pedido de pé."""
     from hefesto_dualsense4unix.daemon.subsystems.luz_do_mic import luz_do_mic_do_jogo
 
     do_jogo = luz_do_mic_do_jogo(str(uniq or ""))
@@ -7200,11 +6013,6 @@ def _a_luz_do_jogo_no_controle(status: dict[str, Any], uniq: Any) -> None:
 
 
 def _com_a_marca_do_f_hid(result: dict[str, Any]) -> None:
-    """O ``usb_f_hid`` dos pads USB virtuais é o curado, e que marca falta? Só da memória do pad.
-
-    O pad anota as marcas de `pad_usb.MARCAS_DO_F_HID` ao montar o gadget; o
-    ``state_full`` não lê o sysfs. None = nenhum pad USB mediu ainda.
-    """
     emulacao = result.get("gamepad_emulation")
     if isinstance(emulacao, dict):
         from hefesto_dualsense4unix.integrations import pad_usb
@@ -7215,11 +6023,6 @@ def _com_a_marca_do_f_hid(result: dict[str, Any]) -> None:
 
 
 def _na_steam(handlers: Any) -> bool:
-    """A janela em foco é o cliente da Steam: conta como jogo, mas o toque fica no cursor.
-
-    O ``ha_jogo`` vê a Steam como jogo; com a máscara DualSense e o Ligado, o hub agarraria o
-    touchpad na Steam, e o cursor pararia na loja e na biblioteca.
-    """
     from hefesto_dualsense4unix.profiles.steam_app import e_janela_do_cliente_steam
 
     store = getattr(handlers, "store", None)
@@ -7227,20 +6030,11 @@ def _na_steam(handlers: Any) -> bool:
 
 
 def _no_jogo_em_foco(handlers: Any) -> bool:
-    """Fora do Nativo, o toque fica no jogo: fora da janela da Steam e com o jogo em foco.
-
-    Quem diz o foco é o laço (`Daemon.toque_do_computador`, foco cru com a folga do alt-tab):
-    D-2911-FORA-DO-FOCO-DO-JOGO-O-TOUCHPAD-E-DO-COMPUTADOR.
-    """
     do_computador = getattr(getattr(handlers, "daemon", None), "toque_do_computador", False)
     return do_computador is not True and not _na_steam(handlers)
 
 
 def _sem_os_campos_aposentados(overrides: Any) -> Any:
-    """Tira do `config_overrides` as chaves de `CAMPOS_APOSENTADOS`, avisando uma vez por chave.
-
-    Valor que não é objeto passa como veio: quem o recusa é o handler.
-    """
     if not isinstance(overrides, dict):
         return overrides
     for aposentado in sorted(CAMPOS_APOSENTADOS & set(overrides)):
@@ -7307,13 +6101,6 @@ def _o_multiplicador(campo: str, valor: Any) -> float:
 
 
 def config_do_reload_conferida(overrides: dict[str, Any]) -> dict[str, Any]:
-    """O dono do que o `daemon.reload` aplica ao vivo: nome, tipo e faixa de cada campo.
-
-    Campo de subida (a porta, a taxa do laço, o que nasce no boot) é recusado com «vale ao
-    reiniciar o serviço»; estado vivo e função (o rumble de agora, o pad, o co-op) não se mudam
-    por este pedido. Bool não vale como inteiro. Levanta ``ValueError`` (``INVALID_PARAMS``) antes
-    de qualquer ``replace``.
-    """
     from hefesto_dualsense4unix.core import limites_do_mouse as _um
     from hefesto_dualsense4unix.daemon.lifecycle import RUMBLE_POLICIES, DaemonConfig
 
@@ -7339,7 +6126,6 @@ def config_do_reload_conferida(overrides: dict[str, Any]) -> dict[str, Any]:
 
 
 def _o_arranjo_pedido(params: dict[str, Any]) -> dict[str, str]:
-    """O ``arranjo`` do `desktop.arranjo.apply`, quando é um dos dois; ``{}`` deixa o guardado."""
     from hefesto_dualsense4unix.utils.session import ARRANJOS_DO_DESKTOP
 
     pedido = params.get("arranjo")
@@ -7350,10 +6136,6 @@ __all__ = ["IpcHandlersMixin"]
 
 
 def _amostras_do_leitor(leitor: Any) -> dict[str, int] | None:
-    """As pontas do movimento do leitor (`lidos`, `pulados_no_ar`, `duplicados`, `entregues`).
-
-    None sem leitor; só inteiros de verdade passam, como no `_contador_do_vpad`.
-    """
     amostras = getattr(leitor, "amostras", None) if leitor is not None else None
     if not isinstance(amostras, dict):
         return None
@@ -7365,7 +6147,6 @@ def _amostras_do_leitor(leitor: Any) -> dict[str, int] | None:
 
 
 def _a_mira_dos_externos(donos: Any, externos: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """O inventário dos externos com o bloco `mira` de cada um; se o bloco falha, o de antes."""
     try:
         donos._merge_mira(externos)
     except Exception as exc:

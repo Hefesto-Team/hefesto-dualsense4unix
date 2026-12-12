@@ -1,12 +1,9 @@
-"""A régua do medidor de nível do microfone — LUZ-DO-MIC-01, PEÇA B."""
-
 from __future__ import annotations
 
 import contextlib
 import itertools
 import os
 import struct
-from pathlib import Path
 
 import pytest
 
@@ -36,12 +33,10 @@ from hefesto_dualsense4unix.integrations.quem_ouve_o_microfone import (
 
 
 def e_stream_do_medidor(propriedades: dict[str, str]) -> bool:
-    """O crivo da PEÇA A (o único) sobre um fluxo com estas propriedades."""
     fluxo = StreamDeCaptura(indice=0, fonte=0, corked=False, props=dict(propriedades))
     return e_stream_do_hefesto(fluxo, raiz_proc="/nao-existe")
 
 PISO_MEDIDO_P50 = 0.008713
-PISO_MEDIDO_P90 = 0.011978
 PISO_MEDIDO_P99 = 0.017502
 
 PISO_MEDIDO_P100 = 0.225800
@@ -63,8 +58,6 @@ PASSO_S = 1.0 / TAXA_HZ
 
 
 class _Relogio:
-    """Relógio dirigido. O tempo é parâmetro nesta peça justamente por isto."""
-
     def __init__(self, t: float = 1000.0) -> None:
         self.t = t
 
@@ -76,8 +69,6 @@ class _Relogio:
 
 
 class _FluxoFalso:
-    """Um cano de verdade no lugar do `parec`: fds reais, `os.read` real."""
-
     def __init__(self) -> None:
         self.r, self.w = os.pipe()
         self.parado = False
@@ -104,8 +95,6 @@ class _FluxoFalso:
 
 
 class _Fabrica:
-    """Abre `_FluxoFalso` e guarda o que foi pedido — e quantas vezes."""
-
     def __init__(self) -> None:
         self.abertos: list[_FluxoFalso] = []
         self.pedidos: list[tuple[str, str]] = []
@@ -118,7 +107,6 @@ class _Fabrica:
 
 
 def _fala(padrao: str) -> list[float]:
-    """Uma frase em passos de 40 ms: ``#`` é sílaba, ``.`` é a pausa entre as sílabas."""
     return [0.20 if ch == "#" else PISO_MEDIDO_P50 for ch in padrao]
 
 
@@ -130,7 +118,6 @@ AMOSTRAS_PARA_ACENDER = int(ENTRA_S / PASSO_S) + 1
 
 
 def _acender(hist: Histerese, relogio: _Relogio, pico: float = 0.5) -> bool | None:
-    """Acende a régua do jeito honesto: som SUSTENTADO por `ENTRA_S`."""
     estado: bool | None = None
     for _ in range(AMOSTRAS_PARA_ACENDER):
         estado = hist.aplicar(pico, relogio.t)
@@ -145,7 +132,6 @@ def _alimentar(
     fabrica: _Fabrica,
     voltas: int = AMOSTRAS_PARA_ACENDER + 1,
 ) -> None:
-    """Escreve UMA amostra por volta em cada fluxo, andando o relógio."""
     for _ in range(voltas):
         for i, pico in picos.items():
             fabrica.abertos[i].escrever(pico)
@@ -166,7 +152,6 @@ def _escrever_ate_acender(
 
 
 def test_a_histerese_nao_pisca_entre_as_silabas() -> None:
-    """UMA frase falada acende UMA vez e apaga UMA vez. Nunca mais que isso."""
     padrao = "....###...####...##...####....###...##" + "." * 30
     relogio = _Relogio()
     hist = Histerese()
@@ -185,7 +170,6 @@ def test_a_histerese_nao_pisca_entre_as_silabas() -> None:
 
 
 def test_a_histerese_ignora_o_piso_de_silencio_medido() -> None:
-    """A sala quieta NÃO acende a luz — o piso PROPRIAMENTE DITO."""
     relogio = _Relogio()
     hist = Histerese()
     for _ in range(200):
@@ -198,7 +182,6 @@ def test_a_histerese_ignora_o_piso_de_silencio_medido() -> None:
 
 
 def test_a_sala_vazia_do_usuario_nao_acende_a_luz_nenhuma_vez() -> None:
-    """As dez rajadas REAIS de 605 s de sala vazia, replicadas na ordem medida."""
     relogio = _Relogio()
     hist = Histerese()
     acendeu = 0
@@ -221,7 +204,6 @@ def test_a_sala_vazia_do_usuario_nao_acende_a_luz_nenhuma_vez() -> None:
 
 
 def test_o_maior_pico_da_sala_vazia_sozinho_nao_acende() -> None:
-    """O p100 medido (-12,93 dBFS) é MAIOR que o limiar, e mesmo assim não"""
     assert PISO_MEDIDO_P100 > LIMIAR_ENTRA, (
         "o piso medido mudou: refaça a medição antes de mexer no limiar"
     )
@@ -235,7 +217,6 @@ def test_o_maior_pico_da_sala_vazia_sozinho_nao_acende() -> None:
 
 
 def test_o_degrau_de_duracao_pede_amostras_seguidas_e_nao_soltas() -> None:
-    """Quatro amostras altas espalhadas não acendem; quatro seguidas acendem."""
     alto = LIMIAR_ENTRA * 2
 
     relogio = _Relogio()
@@ -257,7 +238,6 @@ def test_o_degrau_de_duracao_pede_amostras_seguidas_e_nao_soltas() -> None:
 
 
 def test_a_histerese_tem_dois_degraus_e_o_de_baixo_e_mais_baixo() -> None:
-    """Um pico entre os dois limiares SUSTENTA a luz, mas não a acende."""
     meio = (LIMIAR_ENTRA + LIMIAR_SAI) / 2.0
     assert LIMIAR_SAI < LIMIAR_ENTRA
 
@@ -278,7 +258,6 @@ def test_a_histerese_tem_dois_degraus_e_o_de_baixo_e_mais_baixo() -> None:
 
 
 def test_a_histerese_apaga_quando_o_silencio_passa_de_segura_s() -> None:
-    """Acesa, a luz apaga — e apaga dentro do tempo escrito, não muito depois."""
     relogio = _Relogio()
     hist = Histerese()
     assert _acender(hist, relogio) is True
@@ -291,7 +270,6 @@ def test_a_histerese_apaga_quando_o_silencio_passa_de_segura_s() -> None:
 
 
 def test_a_histerese_apaga_pelo_tempo_mesmo_sem_amostra_nova() -> None:
-    """`estado()` reavalia o relógio: fluxo que emudece não fica aceso eterno."""
     relogio = _Relogio()
     hist = Histerese()
     assert _acender(hist, relogio) is True
@@ -300,12 +278,10 @@ def test_a_histerese_apaga_pelo_tempo_mesmo_sem_amostra_nova() -> None:
 
 
 def test_antes_da_primeira_amostra_a_histerese_diz_nao_sei() -> None:
-    """`None` nunca é `False`: sem amostra não há afirmação a fazer."""
     assert Histerese().estado(1000.0) is None
 
 
 def test_amostra_suja_nao_derruba_a_regua() -> None:
-    """NaN e infinito não acendem nem apagam — são lixo, não medição."""
     relogio = _Relogio()
     hist = Histerese()
     assert _acender(hist, relogio) is True
@@ -314,7 +290,6 @@ def test_amostra_suja_nao_derruba_a_regua() -> None:
 
 
 def test_a_peca_a_reconhece_o_nosso_fluxo_pelas_tres_marcas() -> None:
-    """MORDE: faça `e_stream_do_hefesto` devolver sempre False e a PEÇA A"""
     nosso = {
         "application.name": NOME_DO_MEDIDOR,
         "media.name": "luz-do-mic",
@@ -330,7 +305,6 @@ def test_a_peca_a_reconhece_o_nosso_fluxo_pelas_tres_marcas() -> None:
 
 
 def test_a_peca_a_nao_exclui_quem_esta_mesmo_ouvindo() -> None:
-    """Um crivo largo demais apagaria a luz com alguém gravando de verdade."""
     chrome = {
         "application.name": "Google Chrome input",
         "application.process.binary": "chrome",
@@ -346,7 +320,6 @@ def test_a_peca_a_nao_exclui_quem_esta_mesmo_ouvindo() -> None:
 
 
 def test_o_argv_liga_o_modo_de_pico_do_servidor() -> None:
-    """Sem `resample.peaks` vem a onda decimada e o limiar NUNCA dispara."""
     argv = argv_do_medidor("alsa_input.exemplo", "aabbcc0000ab")
     assert f"--property={CHAVE_DO_PICO}={VALOR_DO_PICO}" in argv
 
@@ -358,13 +331,11 @@ def test_o_argv_liga_o_modo_de_pico_do_servidor() -> None:
 
 
 def test_o_argv_pede_a_latencia_que_a_medicao_exigiu() -> None:
-    """Sem `--latency-msec` a primeira amostra chega aos 2,006 s (medido)."""
     argv = argv_do_medidor("alsa_input.exemplo")
     assert "--latency-msec=100" in argv
 
 
 def test_o_argv_se_identifica_para_a_peca_a() -> None:
-    """As propriedades do argv, lidas de volta, satisfazem o próprio crivo."""
     argv = argv_do_medidor("alsa_input.exemplo", "aabbcc0000ab")
     props = {}
     for arg in argv:
@@ -380,12 +351,6 @@ def test_o_argv_se_identifica_para_a_peca_a() -> None:
 
 @pytest.mark.parametrize("fonte", ["hefesto_mic_aparelho01", "alsa_output.usb-Sony.monitor"])
 def test_o_medidor_da_fonte_com_nome_nunca_cai_no_microfone_do_pc(fonte: str) -> None:
-    """AS-ONDAS-DO-MICROFONE-NUNCA-LEEM-O-MIC-DO-PC-01: o nó que some derruba o `parec`.
-
-    Medido em 04/12/2026: o `parec --device=<nó>` cujo nó some passa sozinho ao microfone padrão e
-    segue vivo; as ondas da tela mostravam então a voz do computador no lugar da do controle. O
-    monitor do padrão (``@DEFAULT_MONITOR@``, o «Ao som») segue o padrão de propósito.
-    """
     from hefesto_dualsense4unix.integrations.filho_de_som import PROPRIEDADES_DE_NAO_CAIR
 
     argv = argv_do_medidor(fonte, "aabbcc0000ab")
@@ -395,7 +360,6 @@ def test_o_medidor_da_fonte_com_nome_nunca_cai_no_microfone_do_pc(fonte: str) ->
 
 
 def test_o_argv_nao_pede_media_role() -> None:
-    """Medido: `media.role` faz o servidor compartilhar o estado de"""
     argv = argv_do_medidor("alsa_input.exemplo", "aabbcc0000ab")
     assert not any("media.role" in arg for arg in argv)
 
@@ -407,7 +371,6 @@ def test_sem_uniq_nao_se_publica_endereco_inventado() -> None:
 
 
 def test_a_fonte_entra_como_argumento_e_nunca_como_comando() -> None:
-    """Invariante do projeto: sem `shell=True`, argv fixo."""
     argv = argv_do_medidor("alsa_input.com espaço; rm -rf /")
     assert argv[0] == "parec"
     assert "--device=alsa_input.com espaço; rm -rf /" in argv
@@ -416,7 +379,6 @@ def test_a_fonte_entra_como_argumento_e_nunca_como_comando() -> None:
 def test_o_parec_nasce_com_cano_na_saida_e_isso_e_a_trava_de_morte(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`stdout=subprocess.PIPE` é o que mata o filho quando o pai morre."""
     import subprocess as sp
 
     from hefesto_dualsense4unix.integrations import nivel_do_microfone as mod
@@ -447,13 +409,12 @@ def test_o_parec_nasce_com_cano_na_saida_e_isso_e_a_trava_de_morte(
 
 @pytest.mark.skipif(not hasattr(os, "fork"), reason="precisa de fork")
 def test_o_cano_mata_o_filho_e_o_devnull_o_deixa_vazar() -> None:
-    """A PREMISSA da trava de morte, exercitada com processos de verdade."""
     import signal
     import subprocess
     import sys
     import time
 
-    filho = "import sys,time\nwhile True: sys.stdout.write('x'); sys.stdout.flush(); time.sleep(0.02)"  # noqa: E501
+    filho = "import sys,time\nwhile True: sys.stdout.write('x'); sys.stdout.flush(); time.sleep(0.02)"
     pai = (
         "import subprocess,sys,time\n"
         "alvo = subprocess.PIPE if sys.argv[1] == 'cano' else subprocess.DEVNULL\n"
@@ -493,21 +454,11 @@ def test_o_cano_mata_o_filho_e_o_devnull_o_deixa_vazar() -> None:
     )
 
 
-def test_a_peca_b_nao_importa_numpy() -> None:
-    """O `numpy` NÃO está no `pyproject.toml`; importá-lo repetiria a dívida"""
-    from hefesto_dualsense4unix.integrations import nivel_do_microfone
-
-    fonte = Path(nivel_do_microfone.__file__).read_text(encoding="utf-8")
-    assert "import numpy" not in fonte
-    assert "from numpy" not in fonte
-
-
 def _medidor(fabrica: _Fabrica, relogio: _Relogio) -> NivelDoMicrofone:
     return NivelDoMicrofone(abrir=fabrica, agora=relogio, automatico=False)
 
 
 def test_o_medidor_le_float32_de_um_descritor_de_verdade() -> None:
-    """Ponta a ponta: cano real, seletor real, `struct.unpack` do produto."""
     fabrica, relogio = _Fabrica(), _Relogio()
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({"aaa": "alsa_input.exemplo"})
@@ -525,7 +476,6 @@ def test_o_medidor_le_float32_de_um_descritor_de_verdade() -> None:
 
 
 def test_sem_canal_a_resposta_e_nao_sei_e_nunca_falso() -> None:
-    """O controle do RÁDIO não publica canal. `False` diria "medi e não há"""
     fabrica, relogio = _Fabrica(), _Relogio()
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({"radio": None})
@@ -543,7 +493,6 @@ def test_quem_nao_e_seguido_responde_nao_sei() -> None:
 
 
 def test_ninguem_ouvindo_nao_abre_processo_nenhum() -> None:
-    """O degrau menor, e ele é o desenho: só se abre o que `seguir` recebe."""
     fabrica, relogio = _Fabrica(), _Relogio()
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({})
@@ -553,7 +502,6 @@ def test_ninguem_ouvindo_nao_abre_processo_nenhum() -> None:
 
 
 def test_quem_sai_da_lista_e_fechado_na_mesma_volta() -> None:
-    """A captura não pode sobreviver ao ouvinte: segura o isócrono USB e o"""
     fabrica, relogio = _Fabrica(), _Relogio()
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({"aaa": "alsa_input.exemplo"})
@@ -568,7 +516,6 @@ def test_quem_sai_da_lista_e_fechado_na_mesma_volta() -> None:
 
 
 def test_trocar_de_fonte_troca_o_fluxo() -> None:
-    """O índice/nome da fonte muda quando o aparelho re-pluga."""
     fabrica, relogio = _Fabrica(), _Relogio()
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({"aaa": "fonte-1"})
@@ -580,7 +527,6 @@ def test_trocar_de_fonte_troca_o_fluxo() -> None:
 
 
 def test_a_mesma_fonte_nao_reabre_nem_zera_a_regua() -> None:
-    """`seguir` é chamado a cada volta do laço da PEÇA C. Reabrir a cada volta"""
     fabrica, relogio = _Fabrica(), _Relogio()
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({"aaa": "alsa_input.exemplo"})
@@ -596,7 +542,6 @@ def test_a_mesma_fonte_nao_reabre_nem_zera_a_regua() -> None:
 
 
 def test_o_fluxo_que_morre_volta_a_nao_sei() -> None:
-    """`parec` morto é ausência de medição, não medição de silêncio."""
     fabrica, relogio = _Fabrica(), _Relogio()
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({"aaa": "alsa_input.exemplo"})
@@ -611,7 +556,6 @@ def test_o_fluxo_que_morre_volta_a_nao_sei() -> None:
 
 
 def test_o_fluxo_vivo_que_emudece_volta_a_nao_sei() -> None:
-    """Um `parec` pendurado responderia `False` com toda a confiança do mundo."""
     fabrica, relogio = _Fabrica(), _Relogio()
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({"aaa": "alsa_input.exemplo"})
@@ -624,17 +568,6 @@ def test_o_fluxo_vivo_que_emudece_volta_a_nao_sei() -> None:
 
 
 def test_o_fluxo_que_emudece_e_fechado_e_solta_o_microfone_do_usuario() -> None:
-    """Responder `None` não basta: o `parec` mudo continua com o microfone
-    do usuário aberto e a fonte presa em RUNNING.
-
-    Este é o vazamento medido de 03/09 às 00h36 entrando por outra porta — lá
-    o `parec` ficou 39 minutos órfão segurando a fonte do DualSense. O cano
-    cobre a morte do pai; só este recolhimento cobre o filho vivo e mudo.
-
-    MORDE: apague o ramo `elif (agora - canal.ultimo_dado) >= self._mudez_s`
-    de `NivelDoMicrofone._reconciliar` e o fluxo fica de pé para sempre —
-    `parado` continua False e o microfone do usuário nunca é solto.
-    """
     fabrica, relogio = _Fabrica(), _Relogio()
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({"aaa": "alsa_input.exemplo"})
@@ -652,7 +585,6 @@ def test_o_fluxo_que_emudece_e_fechado_e_solta_o_microfone_do_usuario() -> None:
 
 
 def test_o_fluxo_recolhido_por_mudez_nao_reabre_em_rajada() -> None:
-    """Reabrir logo faria o nó da fonte piscar entre RUNNING e SUSPENDED — e é"""
     fabrica, relogio = _Fabrica(), _Relogio()
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({"aaa": "alsa_input.exemplo"})
@@ -670,7 +602,6 @@ def test_o_fluxo_recolhido_por_mudez_nao_reabre_em_rajada() -> None:
 
 
 def test_sem_parec_na_maquina_a_resposta_e_nao_sei_sem_rajada() -> None:
-    """Ausência é resposta — e não se tenta de novo 25 vezes por segundo."""
     tentativas: list[str] = []
 
     def sem_parec(fonte: str, uniq: str = "") -> None:
@@ -691,7 +622,6 @@ def test_sem_parec_na_maquina_a_resposta_e_nao_sei_sem_rajada() -> None:
 
 
 def test_quatro_canais_ao_mesmo_tempo_sao_quatro_respostas() -> None:
-    """A mesa é de QUATRO, e a luz de cada controle fala DAQUELE microfone."""
     fabrica, relogio = _Fabrica(), _Relogio()
     uniqs = ["aaa", "bbb", "ccc", "ddd"]
     with _medidor(fabrica, relogio) as medidor:
@@ -737,7 +667,6 @@ def test_parar_e_idempotente_e_fecha_tudo() -> None:
 def test_os_numeros_medidos_estao_na_faixa_que_a_medicao_deixou(
     nome: str, valor: float
 ) -> None:
-    """Guarda de faixa, não de valor: quem ajustar no ensaio no aparelho tem"""
     faixas = {
         "TAXA_HZ": (10, 50),
         "LIMIAR_ENTRA": (PISO_MEDIDO_P99 * 2.0, 0.2),

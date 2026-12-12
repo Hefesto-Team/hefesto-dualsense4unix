@@ -1,17 +1,3 @@
-"""A janela do produto não conta como escritor cru de fora (23/11/2026).
-
-Medido no `servico.log` de 23/11: `lightbar_escritor_cru_detectado` às 01h40 e às 04h00 acusou um
-processo do próprio produto segurando o hidraw do controle, e o gatilho da barra armou à toa.
-`escritores_crus_alheios` tirava só o pid do serviço e o pai dele.
-
-O processo do produto se prova pelo `/proc` (o executável, a linha de comando, a ascendência),
-nunca pelo nome. O `/proc` dos casos de nó é de mentira (os nós `hidraw` de verdade são do
-controle); o caso da ascendência lê o `/proc` de verdade de um filho deste processo.
-
-MORDIDA: `escritores_crus_alheios` de volta a tirar só `{eu, pai}` reprova a janela, a bandeja e a
-extensão; a ascendência sem o ambiente da extensão reprova a Steam filha do serviço; md5 igual na
-volta.
-"""
 from __future__ import annotations
 
 import os
@@ -67,7 +53,6 @@ def _proc_de_mentira(
     processos: dict[int, dict[str, object]],
     fds: dict[int, list[str]],
 ) -> None:
-    """`/proc/<pid>/{fd,exe,cwd,cmdline,stat}` num tmp, lido pelas mesmas portas do módulo."""
     raiz = tmp_path / "proc"
     raiz.mkdir()
     for pid, p in processos.items():
@@ -115,7 +100,6 @@ def _proc_de_mentira(
 
 
 def _mesa(quantos: int) -> list[str]:
-    """Os nós de `quantos` controles: o hidraw é o mesmo nó no cabo e no rádio."""
     return [f"/dev/hidraw{n}" for n in range(quantos)]
 
 
@@ -136,8 +120,6 @@ def test_o_produto_com_o_no_aberto_nao_e_escritor_de_fora(
 def test_o_programa_de_fora_segue_acusado_em_todo_no(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, quantos: int, de_fora: int
 ) -> None:
-    """Inclusive o de fora com nome, pasta ou módulo parecidos com os do produto, e a Steam e o
-    jogo que o serviço abriu sem unidade própria (`fora_do_servico` pelo `Popen`)."""
     nos = _mesa(quantos)
     processos = {SERVICO: _processo(PYTHON, ["python", "/x/hefesto"], PAI_DO_SERVICO),
                  **PRODUTO, de_fora: DE_FORA[de_fora]}
@@ -149,7 +131,6 @@ def test_o_programa_de_fora_segue_acusado_em_todo_no(
 def test_o_programa_que_o_proprio_servico_roda_e_do_produto(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A ferramenta pelo mesmo lançador do serviço (o `doctor`, por exemplo)."""
     lancador = str(tmp_path / "bin" / "hefesto-dualsense4unix")
     processos = {
         SERVICO: _processo(PYTHON, ["python", lancador, "daemon", "start"], PAI_DO_SERVICO),
@@ -161,8 +142,6 @@ def test_o_programa_que_o_proprio_servico_roda_e_do_produto(
 
 
 def test_a_ascendencia_se_le_no_proc_de_verdade() -> None:
-    """A extensão filha deste processo é do «serviço» que é este processo; de outro serviço não,
-    e o filho sem o ambiente da extensão também não."""
     dormir = [sys.executable, "-c", "import time; time.sleep(30)"]
     extensao = subprocess.Popen(dormir, env={**os.environ, "HEFESTO_MOD_ID": "toque"})
     sem_marca = subprocess.Popen(dormir, env={k: v for k, v in os.environ.items()

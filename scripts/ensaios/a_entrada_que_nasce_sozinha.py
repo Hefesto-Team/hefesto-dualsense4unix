@@ -52,14 +52,12 @@ INTERESSA = ("hefesto", "dualsense", "virtual", "wireless controller")
 
 
 def mascarar(uniq: str) -> str:
-    """A máscara da casa, pelo dono (`core/formas_do_endereco`): nenhuma conta à mão."""
     from hefesto_dualsense4unix.core.formas_do_endereco import mascarar as pelo_dono
 
     return pelo_dono(uniq)
 
 
 def nos_de_entrada() -> list[tuple[str, str, str]]:
-    """`(caminho, nome, uniq mascarado)` de todo nó que interessa."""
     fora: list[tuple[str, str, str]] = []
     try:
         with open("/proc/bus/input/devices", encoding="utf-8") as arq:
@@ -104,7 +102,6 @@ MARCAS_DE_CLASSE = (*MARCAS_DA_TELA, MARCA_DO_PAD, MARCA_DA_IMU, MARCA_DA_CHAVE)
 
 
 def _pergunta_ao_udev(tipo: str, devnum: int, nome: str) -> str | None:
-    """A pergunta à ``libudev``, pelo dono (`core/banco_do_udev`): nenhum arquivo lido à mão."""
     from hefesto_dualsense4unix.core.banco_do_udev import propriedade_do_devnum
 
     valor: str | None = propriedade_do_devnum(tipo, devnum, nome)
@@ -117,11 +114,6 @@ def propriedades_do_udev(
     pergunta: Callable[[str, int, str], str | None] = _pergunta_ao_udev,
     estat: Callable[[str], Any] = os.stat,
 ) -> dict[str, str] | None:
-    """As marcas de classe que o udev deu ao nó, perguntadas a ele; None = não sei.
-
-    O nó que o udev não conhece (ou sem a ``libudev``) não responde nem pelo
-    ``DEVNAME``, e isso é «não sei» (None), não «sem marca».
-    """
     try:
         info = estat(caminho)
     except OSError:
@@ -139,7 +131,6 @@ def propriedades_do_udev(
 
 
 def classe_do_no(propriedades: dict[str, str] | None) -> str:
-    """A classe que o compositor dá ao nó, pelas marcas de classe do udev."""
     if not propriedades:
         return NAO_SEI
     marcas = {m for m in MARCAS_DE_CLASSE if propriedades.get(m) == "1"}
@@ -155,12 +146,10 @@ def classe_do_no(propriedades: dict[str, str] | None) -> str:
 
 
 def numero(n: int) -> str:
-    """O número com o ponto de milhar da casa: 1.199, e não 1199."""
     return f"{n:,}".replace(",", ".")
 
 
 def rotulo_do_evento(ecodes: Any, tipo: int, codigo: int) -> str:
-    """O rótulo leva o TIPO: «EV_FF efeito 0», nunca um `0` puro."""
     nome_do_tipo = ecodes.EV.get(tipo, f"EV_{tipo}")
     if tipo in (ecodes.EV_FF, ecodes.EV_FF_STATUS):
         return f"{nome_do_tipo} efeito {codigo}"
@@ -177,14 +166,11 @@ def tipos_de_entrada(ecodes: Any) -> frozenset[int]:
 
 @functools.cache
 def tipos_de_eco(ecodes: Any) -> frozenset[int]:
-    """Saída pedida ao nó, que o kernel entrega de volta a todo leitor."""
     return frozenset({ecodes.EV_FF, ecodes.EV_FF_STATUS, ecodes.EV_LED, ecodes.EV_SND})
 
 
 @dataclass
 class NoVigiado:
-    """Um nó, com a classe, a porta, o grab e o que ele emitiu."""
-
     caminho: str
     nome: str
     uniq: str
@@ -207,18 +193,15 @@ class NoVigiado:
 
     @property
     def lido(self) -> bool:
-        """Aberto, e ninguém segura o nó: o que ele emitir chega aqui."""
         return self.porta is not None and self.grab != GRAB_DE_TERCEIRO
 
     @property
     def segura_o_veredito(self) -> bool:
-        """Nó da tela ou do pad que ninguém leu e nenhum terceiro segura."""
         if self.classe == NAO_SEI:
             return True
         return self.classe in (TELA, PAD) and not self.lido and self.grab != GRAB_DE_TERCEIRO
 
     def semear(self, dispositivo: Any, ecodes: Any) -> None:
-        """O estado do pad nasce do `absinfo` na abertura, como o repouso do leitor."""
         try:
             self.faixas = faixas_de_eixo(dispositivo.capabilities(), ecodes.EV_ABS)
         except Exception:
@@ -236,7 +219,6 @@ class NoVigiado:
             self.vistos[campo] = (valor, valor)
 
     def registrar(self, evento: Any, ecodes: Any) -> None:
-        """Um evento lido do nó. O `SYN_REPORT` fecha o quadro do pad."""
         tipo, codigo, valor = int(evento.type), int(evento.code), int(evento.value)
         if tipo == ecodes.EV_SYN:
             if codigo == ecodes.SYN_REPORT:
@@ -274,7 +256,6 @@ class NoVigiado:
             self._quadro_sem_zona = True
 
     def fechar_quadro(self) -> None:
-        """Pergunta ao dono da zona se a mão estava no pad neste quadro."""
         if not self._quadro:
             return
         eventos, self._quadro = self._quadro, []
@@ -297,7 +278,6 @@ class NoVigiado:
             self.dentro_da_zona += len(eventos)
 
     def celula(self) -> str:
-        """A contagem, ou a frase do dono para o zero, que depende do grab."""
         if self.entradas:
             return numero(self.entradas)
         return leitura_de_zero(self.grab)
@@ -313,7 +293,6 @@ class NoVigiado:
 
 @functools.cache
 def _campo_do_codigo(ecodes: Any) -> dict[int, str]:
-    """O par código → campo do leitor da casa, e não uma cópia."""
     return {
         int(getattr(ecodes, nome)): campo
         for nome, campo in EvdevReader._CAMPOS_DE_EIXO
@@ -332,7 +311,6 @@ def _codigos_do_chapeu(ecodes: Any) -> frozenset[int]:
 
 
 def ler_o_grab(caminho: str, fd: int | None = None, *, ioctl: Any = None) -> str:
-    """O grab do nó, perguntado NO FD que se tem quando o nó abriu."""
     if fd is None:
         return estado_do_grab(caminho, ioctl=ioctl)
     return estado_do_grab(caminho, abrir=lambda *_a, **_k: os.dup(fd), ioctl=ioctl)
@@ -347,7 +325,6 @@ def montar_os_nos(
     acesso: Callable[[str, int], bool] = os.access,
     ioctl: Any = None,
 ) -> list[NoVigiado]:
-    """Classifica, abre pelo dono da porta e pergunta o grab de cada alvo."""
     abrir = abrir or abrir_input_device
     propriedades = propriedades or propriedades_do_udev
     nos: list[NoVigiado] = []
@@ -376,7 +353,6 @@ def medir(
     relogio: Callable[[], float] = time.monotonic,
     selecionar: Callable[..., Any] = select.select,
 ) -> None:
-    """Lê todo nó aberto ao mesmo tempo, pelo tempo pedido."""
     por_fd = {int(no.dispositivo.fd): no for no in nos if no.dispositivo is not None}
     fim = relogio() + segundos
     while por_fd and relogio() < fim:
@@ -401,7 +377,6 @@ def fechar(nos: list[NoVigiado]) -> None:
 
 
 def relatorio(nos: list[NoVigiado], segundos: float) -> list[str]:
-    """Uma linha por NÓ (o caminho), e o contexto de cada um logo abaixo."""
     linhas = [f"EVENTOS DE ENTRADA EM {segundos:g} s, POR NÓ:"]
     for no in nos:
         porta = no.porta or "não abriu"
@@ -442,7 +417,6 @@ def veredito(
     sumiram: Iterable[str] = (),
     nasceram_sem_leitura: Iterable[str] = (),
 ) -> tuple[int, str]:
-    """`(rc, frase)`: 2 inválida, 1 alguém mexeu, 3 não sei, 0 zero."""
     sumiram = list(sumiram)
     nasceram_sem_leitura = list(nasceram_sem_leitura)
     total = sum(no.entradas for no in nos)
@@ -493,7 +467,6 @@ def classes_dos_que_nasceram(
     nasceram: Iterable[str],
     propriedades: Callable[[str], dict[str, str] | None] | None = None,
 ) -> list[str]:
-    """Os nós que nasceram no meio e cuja classe segura o veredito."""
     propriedades = propriedades or propriedades_do_udev
     return [
         caminho
@@ -503,7 +476,6 @@ def classes_dos_que_nasceram(
 
 
 def importar_evdev() -> Any:
-    """O `evdev`, importado ANTES do cabeçalho, para que ele diga de onde veio."""
     try:
         import evdev
     except ImportError:

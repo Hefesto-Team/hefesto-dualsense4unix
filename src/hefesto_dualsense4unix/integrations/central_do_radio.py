@@ -1,127 +1,3 @@
-"""central_do_radio.py — mover, parear, equilibrar e conferir (MOVER-UM-POR-VEZ-01).
-
-A especificação, de 23/09/2026 (MOVER-UM-POR-VEZ-01): move-se um controle por
-vez. O produto apaga esse controle no adaptador de origem, quem usa aperta os
-botões de parear, e o controle chega ao novo adaptador. Os outros controles
-ficam onde estão: nada se apaga em lote.
-
-O QUE O ESTUDO DE 23/09 DERRUBOU, e por isso o mover é este
-===========================================================
-* Copiar a chave do bond entre adaptadores NÃO move: a chave é presa aos dois
-  endereços, e o controle guarda UM host. Mover é re-parear (R1).
-* O host não liga o controle (``ReconnectMode="device"``): o adaptador só se
-  escolhe no PAREAR (D8). Por isso o «Conectar» também passa por aqui.
-
-LER → DECIDIR → APLICAR → CONFERIR
-==================================
-* **LER** pelo dono do BlueZ (``bluez_dbus``): em que adaptadores o aparelho
-  tem objeto e bond, e quais adaptadores a mesa tem. Onde o controle ESTÁ vem
-  do kernel — o ``HID_PHYS`` do hidraw (``radio_da_mesa.adaptador_por_uniq``).
-* **DECIDIR**: o destino pedido, ou o da D8 (``plano_de_radio.ordem_dos_destinos``
-  — uma regra só para «onde parear» e para o «Equilibrar»).
-* **APLICAR**, TUDO dentro da trava comum (``diario_do_radio.trava_do_radio``,
-  pela borda do dono): a conexão velha que o aparelho tenha no DESTINO sai
-  primeiro (é dele — a R6 revista permite); o aparelho é DESLIGADO e a conexão
-  dele em cada ORIGEM é esquecida — pelo ``RemoveDevice`` do dono e pelo verbo
-  ``esquecer`` da ponte root (bond em disco, cache da origem e a LÁPIDE que impede o
-  autorestore de ressuscitá-lo); só então a janela de pareamento abre SÓ no
-  destino, com ``Powered`` ligado se preciso e ``Pairable`` ligado SÓ durante a
-  janela; o ``Pair`` é atendido pelo agente próprio (R5), e sem ele pelo piso;
-  depois o nome escolhido (o ``Alias``) vai junto, e ``Connect``.
-* **CONFERIR** — o coração: até :data:`CONFERIR_S` lendo o ``HID_PHYS`` no
-  adaptador pretendido e o movimento chegando. Só com os dois o estado vira
-  :data:`CHEGOU`.
-
-A ORDEM É DESLIGAR → ESQUECER A ORIGEM → PAREAR → CONFERIR, e é a R1 ao pé
-da letra: apagar a conexão no adaptador antigo, pedir PS + Create, e parear
-só no destino. FATO SUBSTITUÍDO (A-CONEXOES-O-QUE-A-LISTA-DO-USUARIO-ACHOU-01,
-25/09/2026): de 23/09 a 25/09 a ordem foi parear → conferir → esquecer, por
-decisão registrada, para que um parear que falhasse não perdesse a
-conexão velha. A lista de 25/09 mediu o preço (passos c1 e c2): com o
-controle LIGADO na origem, o DualSense não entra em modo de parear, e a
-instrução de segurar PS + Create não faz sentido com ele ligado; o controle
-que ainda tem a chave na origem volta para lá sozinho. O produto faz a parte
-dele antes de pedir o gesto: desliga o controle e esquece a origem. Um parear
-que falha deixa o controle sem casa, e o «Conectar» o traz de volta em qualquer
-adaptador, com o mesmo PS + Create.
-
-OS TRÊS ESTADOS que a tela lê
-=============================
-:data:`ESPERANDO` (o gesto em curso, ou aplicado e ainda não conferido),
-:data:`CHEGOU` e :data:`NAO_CHEGOU`. **Sem conferência o estado nunca é
-«chegou»**: um aplicar que o BlueZ disse que deu, e que o ``HID_PHYS`` não
-confirma, fica em «esperando» — e é vigiado, sem a trava, até
-:data:`PRAZO_DO_PENDENTE_S`. Se o controle aparece no destino, vira «chegou»;
-se o prazo acaba, «não chegou» — e a MEIA CHAVE que o ``Pair`` deixou no
-destino sai antes do veredito (:meth:`CentralDoRadio._fechar_sem_chegar`), em
-TODA saída sem chegada; sem a trava, a saída fica devida e sai na primeira vez em
-que a central a tem (:meth:`CentralDoRadio._pagar_as_meias_chaves`). O
-prazo é UM, o da tela também, e o pedido seguinte não espera a vigia para
-encontrá-lo vencido (:meth:`CentralDoRadio._vencer_os_prazos`).
-
-O NOME DO USUÁRIO mora pelo endereço do controle, e não na chave
-(:meth:`CentralDoRadio.cuidar_dos_nomes`, O-RADIO-CONECTA-ONDE-O-USUARIO-MANDA-02).
-
-IDEMPOTÊNCIA É REQUISITO
-========================
-Rodar duas vezes não move nada duas vezes: o mover em curso devolve o mesmo
-movimento, e o aparelho que já está no destino, sem bond em outro lugar, volta
-«chegou» sem uma escrita no rádio. Nada aqui cria nó de som.
-
-UM POR VEZ, TAMBÉM NO ARRASTAR (A-COSTURA-DA-ONDA-2-01)
-======================================================
-Com um movimento em curso — no gesto, ou aplicado e ainda «esperando» a
-conferência, já sem a trava —, nenhum outro começa: o pedido volta
-:data:`MOTIVO_OCUPADO`, e o botão treme. A conferida é feita duas vezes, antes
-e DEPOIS de pegar a trava, porque o outro pode nascer enquanto este espera.
-
-O DESTINO SEGUE A CAIXA QUE O USUÁRIO ABRIU (O-CONECTAR-SEGUE-A-CAIXA-QUE-O-USUARIO-ABRIU-01):
-o pedido para o MESMO movimento, ainda antes de o aparelho aparecer na janela
-(:data:`PASSOS_EM_QUE_O_DESTINO_MUDA`), não é outro movimento — é o chip escolhido
-levando a busca junto. A janela fecha onde estava e recomeça no destino novo
-(:meth:`CentralDoRadio._mudar_o_destino`), e um «Mover» segue «Mover» do
-mesmo controle.
-
-O «CONECTAR» (D8) é o mesmo caminho sem alvo: a janela abre no destino com
-mais vaga de ponte (:func:`plano_de_radio.ordem_dos_destinos`), e NADA PAREIA
-SEM O CLIQUE DO USUÁRIO (O-PAREAR-ESPERA-O-CLIQUE-01, D-3009-O-PAREAR-E-O-CLIQUE-DO-USUARIO,
-30/09/2026): a janela pareia o aparelho que
-o usuário escolheu no «Parear» da linha dele (:meth:`CentralDoRadio._a_escolha_do_usuario`),
-e só um que a janela viu (o «Parear de Novo» escolhe antes). Até 30/09 a janela pareava o primeiro
-controle que aparecesse, em meio segundo, antes de a tela o mostrar. E O CONTROLE QUE VOLTA PELO
-PAREAMENTO ANTIGO também chega (a foto 2 da lista de 25/09: o controle conectou, mas
-não apareceu na lista): o controle ligado só com o PS reconecta no
-adaptador que já tinha a chave dele, sem passar pela janela. O controle que se
-conecta durante a janela e não estava conectado quando a janela se abriu é o escolhido; o
-«Conectar» acaba «chegou» ONDE ele chegou (:data:`MOTIVO_PELO_PAREAMENTO_ANTIGO`),
-e a tela o mostra chegando.
-
-O «EQUILIBRAR» (R12) é :func:`plano_de_radio.ordem_de_redistribuicao` — dona
-desde 20/09. Esta central só a chama, e só quando nenhum movimento está
-«esperando»: um de cada vez.
-
-A FAXINA (A-SOBRA-DO-BOND-SAI-SOZINHA-01, 25/09/2026)
-======================================================
-O mover desta central esquece a origem no fim. Um mover feito à mão, ou antes
-de a central existir, deixa a chave velha para trás: o controle fica com bond em dois
-adaptadores, e no ensaio o P2 ficou assim de 19/09 a 25/09, com o ``doctor``
-acusando e ninguém arrumando. A pergunta de 25/09 foi se a interface não
-deveria corrigir isso sozinha. Deveria, e a decisão é de quem
-coordena: o controle guarda UM host, e quando o kernel o diz conectado num
-adaptador (``HID_PHYS``) ele mesmo respondeu qual chave vale. A do outro
-adaptador é sobra, e sai como sai a origem de um mover: ``RemoveDevice`` mais o
-verbo ``esquecer`` da ponte, com lápide. :meth:`CentralDoRadio.esquecer_as_sobras`
-faz UMA por volta, dentro da trava, e nunca com um movimento «esperando» (o mover
-cuida da própria origem). Controle desligado, ou no cabo, não diz qual chave
-vale, e aí nada sai: a sobra espera ele conectar pelo rádio.
-
-O QUE ESTE MÓDULO NÃO FAZ
-=========================
-Não fala com a tela (nada de recado, R8), não move a webcam (não é do rádio)
-e nunca apaga em lote. No «Conectar» pareia UM aparelho — o que o usuário escolheu
-na lista —, e nenhum sem o clique do usuário.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -272,8 +148,6 @@ NA_VOLTA_DA_FAXINA = "na volta da faxina"
 
 @dataclass(frozen=True)
 class Movimento:
-    """UM aparelho sendo movido para UM adaptador. Imutável: cada passo é outro."""
-
     aparelho: str
     destino: str
     estado: str
@@ -298,12 +172,9 @@ class Movimento:
 
     @property
     def prazo_desde(self) -> float:
-        """O prazo da chave nova conta do ``Pair``, não da janela: no diário de 06/10 veio o
-        PS + Create 16 s depois de a janela abrir, e a chave viveu só os 42 s que sobravam."""
         return self.pareou_em or self.comecou
 
     def publicar(self) -> dict[str, Any]:
-        """O que viaja no ``state_full`` — só tipos de JSON."""
         return {
             "aparelho": self.aparelho,
             "destino": self.destino,
@@ -329,20 +200,14 @@ EsquecerNaPonte = Callable[[str, str], "tuple[bool, str]"]
 
 
 class GuardaDosNomes(Protocol):
-    """Onde mora o nome que o usuário deu a cada controle, pelo ENDEREÇO dele."""
-
     def ler(self) -> Mapping[str, str] | None:
-        """``{endereço aa:bb:…: nome}``; ``None`` = não deu para ler (não é «não há»)."""
         ...
 
     def gravar(self, aparelho: str, nome: str | None) -> bool:
-        """Grava o nome (``None`` esquece). ``False`` = não gravou."""
         ...
 
 
 class NomesNaMaquina:
-    """O nome escolhido no ``maquina.json`` (``ControleDeclarado.nome``) — o dono é"""
-
     def __init__(self) -> None:
         self._lido: tuple[tuple[int, int] | None, dict[str, str]] | None = None
 
@@ -373,8 +238,6 @@ class NomesNaMaquina:
 
 
 class Janela(Protocol):
-    """O que a central usa de uma :class:`gesto_de_pareamento.JanelaDeBusca`."""
-
     @property
     def aberta(self) -> bool: ...
 
@@ -391,18 +254,15 @@ AbrirJanela = Callable[[str, int, bluez_dbus.LeitorDoBluez], Janela]
 
 
 def _hex12(endereco: str) -> str:
-    """``aa:bb:…`` → ``aabb…`` — a forma do ``uniq`` do estado do daemon."""
     return endereco.replace(":", "").lower()
 
 
 def _entrada(dono: bluez_dbus.LeitorDoBluez, objeto: bluez_dbus.AparelhoDoBluez) -> int:
-    """Quantas vezes o objeto ENTROU no BlueZ desde a foto — o dono vivo conta"""
     contar = getattr(dono, "entrada", None)
     return int(contar(objeto.caminho)) if callable(contar) else 0
 
 
 def endereco_de(valor: object) -> str | None:
-    """O endereço do aparelho, pelas duas formas que circulam: com ``:`` ou 12 hex."""
     if not isinstance(valor, str):
         return None
     texto = valor.strip().lower()
@@ -412,7 +272,6 @@ def endereco_de(valor: object) -> str | None:
 
 
 def _onde_esta_pelo_hid_phys(uniq: str) -> str:
-    """O adaptador em que o kernel diz que o controle está — pelo dono do número."""
     from hefesto_dualsense4unix.integrations.radio_da_mesa import adaptador_por_uniq
 
     return adaptador_por_uniq([uniq]).get(uniq, "")
@@ -425,7 +284,6 @@ def esquecer_pela_ponte(
     caminho: str = PONTE_INSTALADA,
     correr: Callable[[PedidoAPonte], tuple[int, str]] | None = None,
 ) -> tuple[bool, str]:
-    """O verbo ``esquecer`` da ponte root: bond em disco, cache da origem e a lápide."""
     try:
         pedido = pedido_a_ponte("esquecer", adaptador, aparelho, caminho=caminho)
     except ValueError:
@@ -441,7 +299,6 @@ def esquecer_pela_ponte(
 
 
 def _correr_a_ponte(pedido: PedidoAPonte) -> tuple[int, str]:
-    """Roda o pedido até o fim, com os dados pelo stdin — nunca o de quem chamou."""
     try:
         feito = subprocess.run(
             list(pedido.argv),
@@ -459,7 +316,6 @@ def _correr_a_ponte(pedido: PedidoAPonte) -> tuple[int, str]:
 def _janela_de_busca(
     destino: str, segundos: int, dono: bluez_dbus.LeitorDoBluez
 ) -> Janela:
-    """A janela no destino: a do dono vivo, ou a da ponte root quando ele não há."""
     if not dono.atende_o_proprio_pareamento and bluez_dbus.a_suite_esta_rodando():
         return JanelaDeBusca(
             destino, segundos, abrir=_recusar_a_ponte_sob_a_suite, correr=_nao_correr_sob_a_suite
@@ -476,7 +332,6 @@ def _nao_correr_sob_a_suite(_pedido: PedidoAPonte) -> tuple[int, str]:
 
 
 def _o_bluez_diz_controle(objetos: Iterable[bluez_dbus.AparelhoDoBluez]) -> bool | None:
-    """A CLASSE decide quando algum objeto a tem; sem a classe, o ``Icon`` que o"""
     vistos = tuple(objetos)
     for objeto in vistos:
         if objeto.classe is not None:
@@ -489,8 +344,6 @@ def _o_bluez_diz_controle(objetos: Iterable[bluez_dbus.AparelhoDoBluez]) -> bool
 
 @dataclass
 class _Chamada:
-    """A janela do religador para um controle: desde quando e a próxima tentativa."""
-
     inicio: float
     proxima: float
     passo: int = 0
@@ -509,7 +362,6 @@ class _Foto:
 
 
 def _ler(dono: bluez_dbus.LeitorDoBluez, aparelho: str) -> _Foto | None:
-    """A mesa pelo dono. ``None`` = não deu para perguntar — nunca «não há»."""
     adaptadores = dono.adaptadores()
     if adaptadores is None:
         return None
@@ -528,7 +380,6 @@ def _ler(dono: bluez_dbus.LeitorDoBluez, aparelho: str) -> _Foto | None:
 def _controles_pelo_endereco(
     aparelhos: Iterable[bluez_dbus.AparelhoDoBluez],
 ) -> dict[str, list[bluez_dbus.AparelhoDoBluez]]:
-    """Os objetos de cada CONTROLE, pelo endereço — um por adaptador que o conhece."""
     grupos: dict[str, list[bluez_dbus.AparelhoDoBluez]] = {}
     for objeto in aparelhos:
         grupos.setdefault(objeto.endereco, []).append(objeto)
@@ -541,7 +392,6 @@ def _o_nome_que_vale(
     vistos_antes: Mapping[str, str],
     guardado: str,
 ) -> tuple[str, bool]:
-    """``(o nome que vale depois desta volta, a volta apagou?)`` — ver"""
     conhecidos = [o for o in objetos if o.caminho in vistos_antes]
     renomeados = [o for o in conhecidos
                   if dados[o.caminho] and vistos_antes[o.caminho] != _alias_de(o)]
@@ -565,14 +415,6 @@ def _alias_de(objeto: bluez_dbus.AparelhoDoBluez) -> str:
 
 @dataclass(frozen=True)
 class PedidoDePareamento:
-    """Um controle CONHECIDO que pede um par novo (O-CONTROLE-QUE-PEDE-PARA-PAREAR-…-01).
-
-    Medido em 05/10/2026: quem testa segurou PS + Create no «vermelho», e o BlueZ o tinha no ar no
-    adaptador da Esquerda (RSSI de -56 a -62) com ``Paired``/``Bonded`` verdadeiros e
-    ``Connected`` falso. O controle em modo de parear perdeu a chave; o BlueZ guarda a dele;
-    nenhum dos dois conecta. O sinal é esse: conhecido + desconectado + ouvido na varredura.
-    """
-
     aparelho: str
     adaptador: str
     rssi: int
@@ -592,12 +434,6 @@ def pedidos_de_pareamento(
     *,
     fora: Iterable[str] = (),
 ) -> tuple[PedidoDePareamento, ...]:
-    """Os controles conhecidos que pedem para parear, pela foto do BlueZ.
-
-    Conhecido = pareado em algum adaptador; desconectado em todos; e com ``RSSI`` em ao
-    menos um (o BlueZ só o tem enquanto a varredura ouve o aparelho). Sem o ``RSSI`` é o
-    controle desligado, e ele não aparece. ``fora`` são os que a central já está movendo.
-    """
     por_caminho = {a.caminho: a.endereco for a in adaptadores}
     excluidos = {endereco_de(e) for e in fora}
     pedidos = []
@@ -622,8 +458,6 @@ def pedidos_de_pareamento(
 
 
 class CentralDoRadio:
-    """O motor do mover, do parear e do «Equilibrar». Um por processo (o daemon)."""
-
     def __init__(
         self,
         *,
@@ -715,7 +549,6 @@ class CentralDoRadio:
         return dono
 
     def _ouvir(self, dono: bluez_dbus.LeitorDoBluez) -> None:
-        """Assina os avisos do dono (o :class:`bluez_dbus.DonoVivo`): o controle"""
         with self._tranca_da_limpeza:
             if dono is self._ouvindo:
                 return
@@ -725,7 +558,6 @@ class CentralDoRadio:
             ouvir(self._ao_aviso_do_dono)
 
     def _ao_aviso_do_dono(self, aviso: str, dados: Mapping[str, Any]) -> None:
-        """Chega no fio do barramento: só anota e pede — nada de D-Bus aqui."""
         if aviso == bluez_dbus.AVISO_DESLIGOU:
             self._pedir_a_limpeza(QUANDO_O_CONTROLE_DESLIGOU)
             self._anotar_a_queda(dados)
@@ -740,7 +572,6 @@ class CentralDoRadio:
                     self._saidas_de_fora.append(pendente)
 
     def _anotar_a_queda(self, dados: Mapping[str, Any]) -> None:
-        """Onde o controle estava no ar, e o pedido ao religador se a queda não foi um gesto."""
         aparelho = endereco_de(dados.get("aparelho"))
         adaptador = endereco_de(dados.get("adaptador"))
         if aparelho is None:
@@ -761,37 +592,27 @@ class CentralDoRadio:
                         por_que="saiu sem razão do BlueZ e parado")
 
     def pedir_o_religador(self, *aparelhos: str) -> None:
-        """Abre a janela destes controles na volta seguinte; quem não foi nomeado não é chamado."""
         with self._tranca_da_limpeza:
             self._religar_pedidos.update(aparelhos)
             self._largados.difference_update(aparelhos)
 
     def _esquecer_o_perdido(self, aparelho: str) -> None:
-        """Saiu por vontade para outro aparelho: deixa de ser deste PC, e a janela fecha."""
         self._no_ar_aqui.pop(aparelho, None)
         self._perdidos_pelo_radio.pop(aparelho, None)
         self._religar_pedidos.discard(aparelho)
         self._largados.add(aparelho)
 
     def _pedir_a_limpeza(self, por_que: str) -> None:
-        """Pede UMA volta da limpeza ao fio da faxina (:meth:`limpar`)."""
         with self._tranca_da_limpeza:
             if not self._por_que_limpar:
                 self._por_que_limpar = por_que
         self._limpeza_pedida.set()
 
     def _dono_sem_abrir(self) -> bluez_dbus.LeitorDoBluez | None:
-        """O último dono visto, se ainda pergunta — ``None`` sem abrir nada.
-
-        É o do tique: sem dono vivo, ``bluez_dbus.dono()`` tenta o Gio de novo
-        de forma síncrona (até ~5 s num barramento mudo), e o ``state_full``
-        roda no laço do daemon.
-        """
         visto = self._dono_visto
         return visto if visto is not None and visto.pode_perguntar() else None
 
     def ligar(self) -> bool:
-        """Abre o dono do BlueZ — no arranque do daemon, fora de qualquer fio de tela."""
         dono = self._dono()
         vivo = dono.pode_perguntar()
         self._ligada = True
@@ -799,7 +620,6 @@ class CentralDoRadio:
         return vivo
 
     def fechar(self, *, espera: float = 3.0) -> None:
-        """Pede para os fios pararem e espera. Idempotente, nunca levanta."""
         self._parar.set()
         self._limpeza_pedida.set()
         with self._tranca:
@@ -822,7 +642,6 @@ class CentralDoRadio:
 
     @property
     def em_curso(self) -> bool:
-        """Algum movimento está «esperando»? Então o «Equilibrar» não propõe nada."""
         return any(m.em_curso for m in self.movimentos())
 
     def _guardar(self, movimento: Movimento) -> Movimento:
@@ -833,14 +652,12 @@ class CentralDoRadio:
         return movimento
 
     def _mudou_o_movimento(self, movimento: Movimento) -> None:
-        """COM A ``_tranca`` NA MÃO. O movimento que começa tira a lembrança de"""
         if movimento.em_curso:
             self._lembrancas.pop(movimento.aparelho, None)
         else:
             self._pedir_a_limpeza(DEPOIS_DE_UMA_TROCA)
 
     def _comecar(self, movimento: Movimento) -> Movimento:
-        """O «esperando» de um movimento novo — e nenhum destino pedido para o de antes."""
         with self._tranca:
             self._destino_pedido = None
             self._escolha, self._vistos_na_janela = None, frozenset()
@@ -848,7 +665,6 @@ class CentralDoRadio:
         return self._guardar(movimento)
 
     def _sair_do_gesto(self, movimento: Movimento, **mudancas: Any) -> Movimento | None:
-        """O movimento deixa a espera do gesto — para o ``Pair`` ou para o «não"""
         feito = replace(movimento, **mudancas)
         with self._tranca:
             if self._destino_pedido is not None and not self._parar.is_set():
@@ -861,7 +677,6 @@ class CentralDoRadio:
         return feito
 
     def _falhou(self, chave: str) -> Movimento:
-        """Um erro no meio do mover: o movimento deste fio acaba «não chegou»."""
         logger.warning("central_mover_levantou", aparelho=mascarar(chave), exc_info=True)
         atual = self._pela_chave(getattr(self._no_fio_atual, "chave", chave))
         if atual is None or not atual.em_curso:
@@ -880,11 +695,6 @@ class CentralDoRadio:
         *,
         ar: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """``state_full["radio_central"]``: os movimentos e a proposta do «Equilibrar».
-
-        Nunca levanta: a tela lê isto a cada volta, e uma falha aqui não pode
-        apagar o resto do estado.
-        """
         proposta: dict[str, Any] | None = None
         if controles is not None:
             self.conhecer(controles)
@@ -901,10 +711,6 @@ class CentralDoRadio:
         }
 
     def _pedidos_publicados(self) -> tuple[PedidoDePareamento, ...]:
-        """Os controles que pedem para parear, pela foto do dono vivo (memória, sem D-Bus).
-
-        Pelo caminho de reserva a foto custaria subprocessos no tique: ali não há pedido.
-        """
         vivo = self._dono_sem_abrir()
         if vivo is None or not vivo.atende_o_proprio_pareamento:
             return ()
@@ -917,13 +723,6 @@ class CentralDoRadio:
         return ()
 
     def _ouvidos_publicados(self) -> dict[str, dict[str, int]]:
-        """O que cada adaptador ouve de cada controle, pela foto do dono vivo (memória, sem D-Bus).
-
-        ``{controle (12 hex): {adaptador (12 hex): dBm}}``, do ``RSSI`` que o BlueZ guarda por
-        aparelho enquanto a varredura do adaptador o ouve. É a entrada do «Equilibrar» pelo sinal
-        (:func:`plano_de_radio.ordem_de_redistribuicao`). Sem dono vivo, ou pelo caminho de
-        reserva, não há leitura: ``{}`` e a conta por contagem segue como era.
-        """
         vivo = self._dono_sem_abrir()
         if vivo is None or not getattr(vivo, "atende_o_proprio_pareamento", False):
             return {}
@@ -941,7 +740,6 @@ class CentralDoRadio:
         return saida
 
     def _quem_pede_aqui(self, dono: bluez_dbus.LeitorDoBluez, destino: str) -> str:
-        """O controle conhecido que pede para parear e que o ``destino`` ouve agora, ou ``""``."""
         adaptadores, aparelhos = dono.adaptadores(), dono.aparelhos()
         if adaptadores is None or aparelhos is None:
             return ""
@@ -951,10 +749,6 @@ class CentralDoRadio:
     def _refazer_o_par_no_destino(
         self, dono: bluez_dbus.LeitorDoBluez, aparelho: str, destino: str
     ) -> None:
-        """O par velho NO destino sai, e espera o controle voltar a aparecer na varredura.
-
-        Sem isto o ``Pair`` responde «já pareado» sobre a chave que o controle perdeu.
-        """
         foto = _ler(dono, aparelho)
         velho = foto.do_aparelho.get(destino) if foto is not None else None
         if velho is None or velho.pareado is not True:
@@ -967,7 +761,6 @@ class CentralDoRadio:
             self._dormir(PASSO_S)
 
     def _busca_publicada(self) -> dict[str, Any] | None:
-        """A busca do «Procurar» como a tela a lê, ou ``None``: com o chip escolhido"""
         with self._tranca:
             conectando = self._movimentos.get(CONECTANDO)
             if self._busca is None or (conectando is not None and not conectando.em_curso):
@@ -978,7 +771,6 @@ class CentralDoRadio:
             return busca
 
     def ligar_a_busca(self, ligada: bool, destino: str | None = None) -> dict[str, Any]:
-        """O «Procurar»: liga ou desliga a busca, com valor absoluto."""
         if not ligada:
             with self._tranca:
                 janela = self._janela_da_busca
@@ -1034,7 +826,6 @@ class CentralDoRadio:
     def _esperar_a_busca(
         self, pronta: Callable[[dict[str, Any] | None], bool]
     ) -> dict[str, Any] | None:
-        """Espera, no relógio de verdade, a busca publicada ficar como pedida —"""
         fim = time.monotonic() + self._prazo_da_trava_s + 1.0
         espera = threading.Event()
         while True:
@@ -1047,14 +838,12 @@ class CentralDoRadio:
             espera.wait(0.01)
 
     def _movimentos_publicados(self) -> tuple[Movimento, ...]:
-        """Os movimentos como a tela os lê: o destino que o usuário pediu, e que o fio"""
         with self._tranca:
             pedido = self._destino_pedido
             return tuple(self._com_o_destino_pedido(m, pedido) for m in self._movimentos.values())
 
     @staticmethod
     def _com_o_destino_pedido(movimento: Movimento, pedido: str | None) -> Movimento:
-        """O movimento no destino pedido — se ainda é um que muda de destino, e"""
         if (pedido is None or not movimento.em_curso
                 or movimento.passo not in PASSOS_EM_QUE_O_DESTINO_MUDA):
             return movimento
@@ -1065,13 +854,6 @@ class CentralDoRadio:
     def _adaptadores(
         self, *, esperar: bool = True
     ) -> tuple[bluez_dbus.AdaptadorDoBluez, ...] | None:
-        """Os adaptadores do dono, numa foto que vale :data:`VALIDADE_DOS_ADAPTADORES_S`.
-
-        ``esperar=False`` é o caminho do ``state_full``: com o dono vivo a foto
-        é memória e sai na hora; pelo caminho de reserva (``busctl``) a foto custa
-        subprocessos, e sem dono vivo abri-lo custa o Gio — nos dois casos a foto
-        se refaz num fio e o tique leva a última que havia.
-        """
         agora = self._relogio()
         cache = self._adaptadores_em_cache
         if cache is not None and agora - cache[0] < VALIDADE_DOS_ADAPTADORES_S:
@@ -1111,7 +893,6 @@ class CentralDoRadio:
     def _planos(
         self, ar: Mapping[str, Any] | None = None, *, esperar: bool = True
     ) -> tuple[Any, frozenset[str] | None]:
-        """Os planos por adaptador (o dono é ``plano_de_radio``) e quem varre."""
         from hefesto_dualsense4unix.integrations import plano_de_radio
 
         adaptadores = self._adaptadores(esperar=esperar)
@@ -1137,7 +918,6 @@ class CentralDoRadio:
         ar: Mapping[str, Any] | None = None,
         esperar: bool = True,
     ) -> Any:
-        """O «Equilibrar» (R12): UM movimento, ou ``None``."""
         from hefesto_dualsense4unix.integrations import plano_de_radio
 
         if controles is not None:
@@ -1150,7 +930,6 @@ class CentralDoRadio:
         )
 
     def conhecer(self, controles: Iterable[Mapping[str, Any]]) -> None:
-        """Guarda o ``state["controllers"]`` de agora — é dele que a D8 e o"""
         self._ultimos_controles = tuple(dict(c) for c in controles)
 
     def escolher_destino(
@@ -1159,7 +938,6 @@ class CentralDoRadio:
         *,
         controles: Iterable[Mapping[str, Any]] | None = None,
     ) -> str | None:
-        """A D8: onde parear. Mais vaga de ponte; no empate, menos controles; quem"""
         from hefesto_dualsense4unix.integrations import plano_de_radio
 
         if controles is not None:
@@ -1173,7 +951,6 @@ class CentralDoRadio:
 
 
     def comecar_a_mover(self, aparelho: str, destino: str | None = None) -> Movimento:
-        """O gesto da tela: começa o mover num fio e volta assim que a trava vier."""
         alvo = endereco_de(aparelho)
         if alvo is None:
             return Movimento(str(aparelho), destino or "", NAO_CHEGOU, PASSO_FIM,
@@ -1195,7 +972,6 @@ class CentralDoRadio:
         )
 
     def comecar_a_conectar(self, destino: str | None = None) -> Movimento:
-        """O «Conectar» da tela: o mesmo fio de :meth:`comecar_a_mover`, sem alvo."""
         self._vencer_os_prazos()
         mudou = self._mudar_o_destino(CONECTANDO, destino)
         if mudou is not None:
@@ -1210,11 +986,9 @@ class CentralDoRadio:
         )
 
     def _ocupada(self) -> bool:
-        """Há movimento em curso, ou a central já fechou — então nada começa."""
         return self._parar.is_set() or self.em_curso
 
     def _vencer_os_prazos(self) -> None:
-        """O «esperando» que já passou do prazo resolve AGORA, antes do pedido."""
         agora = self._relogio()
         for movimento in self.movimentos():
             if (movimento.em_curso and movimento.passo == PASSO_CONFERINDO
@@ -1226,7 +1000,6 @@ class CentralDoRadio:
                                    aparelho=mascarar(movimento.aparelho), exc_info=True)
 
     def _mudar_o_destino(self, chave: str, destino: str | None) -> Movimento | None:
-        """O chip de outro adaptador com a busca de pé: a busca vai junto."""
         novo = endereco_de(destino) if destino else None
         if novo is None or self._parar.is_set():
             return None
@@ -1250,15 +1023,6 @@ class CentralDoRadio:
         return self._com_o_destino_pedido(agora, novo)
 
     def _a_escolha_do_usuario(self, alvo: str, destino: str | None) -> Movimento | None:
-        """O «Parear» do usuário na lista do «Conectar»: a escolha, e não outro movimento.
-
-        O aparelho que a janela ainda não viu também se escolhe, para o «Parear de
-        Novo» ser UM clique (esquece o par velho, abre a busca e escolhe o mesmo
-        aparelho): com a janela aberta no destino escolhido e o aparelho fora do ar em
-        TODO adaptador. O ``Pair`` continua esperando a janela ver o endereço
-        escolhido, nenhum outro: o controle de outra pessoa, ou o que já está
-        no ar noutro adaptador (esse é um «Mover», e segue recusado), não entra.
-        """
         pedido = endereco_de(destino) if destino else None
         if pedido is None or self._parar.is_set():
             return None
@@ -1283,7 +1047,6 @@ class CentralDoRadio:
     def _tomar_o_destino_pedido(
         self, movimento: Movimento, *, recomecar: bool = False
     ) -> Movimento | None:
-        """O fio atende o destino que o usuário pediu: o movimento vai para ele."""
         with self._tranca:
             novo, self._destino_pedido = self._destino_pedido, None
             if novo is None or novo == movimento.destino:
@@ -1304,7 +1067,6 @@ class CentralDoRadio:
         return feito
 
     def _recusa_por_outro(self, chave: str, destino: str | None) -> Movimento:
-        """A recusa do um por vez — a mesma forma da trava ocupada, e não guardada."""
         logger.info("central_um_por_vez", aparelho=mascarar(chave), fechada=self._parar.is_set())
         return Movimento(chave, destino or "", NAO_CHEGOU, PASSO_FIM, MOTIVO_OCUPADO)
 
@@ -1340,7 +1102,6 @@ class CentralDoRadio:
         )
 
     def _guardar_o_fio(self, chave: str, fio: threading.Thread) -> None:
-        """Guarda o fio para o :meth:`fechar` — sem tirar da lista um que ainda vive."""
         with self._tranca:
             rotulo, n = chave, 1
             while (vivo := self._fios.get(rotulo)) is not None and vivo.is_alive():
@@ -1368,7 +1129,6 @@ class CentralDoRadio:
         *,
         _ao_pegar_a_trava: Callable[[], None] | None = None,
     ) -> Movimento:
-        """UM aparelho para UM adaptador — síncrono, e bloqueia pelo gesto do usuário."""
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         alvo = endereco_de(aparelho)
@@ -1413,7 +1173,6 @@ class CentralDoRadio:
         *,
         _ao_pegar_a_trava: Callable[[], None] | None = None,
     ) -> Movimento:
-        """O «Conectar» (D8): um aparelho no destino com mais vaga de ponte."""
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         self._vencer_os_prazos()
@@ -1515,7 +1274,6 @@ class CentralDoRadio:
         destino: str,
         velho: bluez_dbus.AparelhoDoBluez | None,
     ) -> None:
-        """O objeto velho do aparelho no DESTINO sai antes de a janela abrir (R6"""
         if velho is None:
             return
         if velho.pareado:
@@ -1527,7 +1285,6 @@ class CentralDoRadio:
     def _quem_e(
         self, foto: _Foto, dono: bluez_dbus.LeitorDoBluez, *, exceto: str = ""
     ) -> dict[str, Any]:
-        """A classe, o ``Modalias``, o ``Icon`` e o nome, lidos ANTES de a origem sair."""
         pares = sorted(foto.do_aparelho.items(), key=lambda par: par[1].conectado is not True)
         objetos = [o for _e, o in pares]
         classe = next((o.classe for o in objetos if o.classe is not None), None)
@@ -1541,7 +1298,6 @@ class CentralDoRadio:
 
     @staticmethod
     def _nome_dado(dono: bluez_dbus.LeitorDoBluez, objeto: bluez_dbus.AparelhoDoBluez) -> str:
-        """O ``Alias`` DESTE objeto quando é um nome que o usuário deu; ``""`` quando é"""
         alias = str(objeto.nome or "").strip()
         if not alias:
             return ""
@@ -1551,7 +1307,6 @@ class CentralDoRadio:
         return alias
 
     def _nome_guardado(self, aparelho: str) -> str:
-        """O nome que o usuário deu a este aparelho, pelo endereço; ``""`` sem nome ou sem ler."""
         try:
             return str((self._nomes.ler() or {}).get(aparelho) or "")
         except Exception:
@@ -1561,7 +1316,6 @@ class CentralDoRadio:
     def _desligar_e_esquecer_a_origem(
         self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez, foto: _Foto
     ) -> Movimento:
-        """A PARTE DO PRODUTO, antes de pedir o gesto — a R1 ao pé da letra."""
         movimento = self._guardar(replace(movimento, passo=PASSO_DESLIGANDO))
         alvo = movimento.aparelho
         for endereco in sorted(foto.do_aparelho):
@@ -1580,7 +1334,6 @@ class CentralDoRadio:
         return self._guardar(replace(movimento, origens_esquecidas=True))
 
     def _esperar_desligar(self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez) -> None:
-        """Até :data:`ESPERA_DO_DESLIGAR_S` pelo controle fora do ar: o"""
         fim = self._relogio() + ESPERA_DO_DESLIGAR_S
         while True:
             if movimento.e_controle:
@@ -1606,7 +1359,6 @@ class CentralDoRadio:
         conectar: bool = False,
         ligados_antes: frozenset[str] = frozenset(),
     ) -> Movimento:
-        """APLICAR e CONFERIR: a janela só no destino, o gesto, o ``Pair``, o"""
         fechou = False
         while True:
             pedido = self._tomar_o_destino_pedido(movimento, recomecar=fechou)
@@ -1643,7 +1395,6 @@ class CentralDoRadio:
         conectar: bool,
         ligados_antes: frozenset[str],
     ) -> Movimento | None:
-        """A janela num destino: o gesto, o ``Pair``, o nome escolhido e o ``Connect``."""
         restaurar = self._preparar_o_adaptador(dono, adaptador)
         with self._tranca:
             self._escolha, self._vistos_na_janela = None, frozenset()
@@ -1713,7 +1464,6 @@ class CentralDoRadio:
 
     def _sem_gesto(self, movimento: Movimento, janela: Janela, comeco: float,
                    segundos: float) -> Movimento | None:
-        """A espera do gesto voltou sem o aparelho. Se a janela ainda estava de"""
         if self._desligar:
             return self._sem_chegar_do_gesto(movimento, MOTIVO_DESLIGADA)
         if not (self._parar.is_set() or not janela.aberta
@@ -1722,7 +1472,6 @@ class CentralDoRadio:
         return self._sem_chegar_do_gesto(movimento, MOTIVO_SEM_GESTO)
 
     def _sem_chegar_do_gesto(self, movimento: Movimento, motivo: str) -> Movimento | None:
-        """O «não chegou» de uma janela sem gesto — ou ``None``, com o pedido de"""
         feito = self._sair_do_gesto(movimento, estado=NAO_CHEGOU, passo=PASSO_FIM, motivo=motivo)
         if feito is not None:
             self._no_diario_do_nao_chegou(feito)
@@ -1731,8 +1480,6 @@ class CentralDoRadio:
     def _ir_para(
         self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez, *, conectar: bool
     ) -> Movimento | tuple[Movimento, bluez_dbus.AdaptadorDoBluez]:
-        """O destino que o usuário pediu (:meth:`_tomar_o_destino_pedido`), antes da janela de
-        lá."""
         novo = movimento.destino
         adaptador = next((a for a in dono.adaptadores() or () if a.endereco == novo), None)
         if adaptador is None:
@@ -1748,7 +1495,6 @@ class CentralDoRadio:
     def _quem_chegou(
         self, movimento: Movimento, achado: str, dono: bluez_dbus.LeitorDoBluez
     ) -> Movimento | None:
-        """O «Conectar» ganha o endereço e vai para o ``Pair``: sai a chave"""
         foto = _ler(dono, achado)
         origens = tuple(sorted(
             e for e, a in (foto.do_aparelho.items() if foto is not None else ())
@@ -1762,7 +1508,6 @@ class CentralDoRadio:
     def _voltou_pelo_antigo(
         self, movimento: Movimento, achado: str, dono: bluez_dbus.LeitorDoBluez
     ) -> Movimento:
-        """O «Conectar» que acaba porque o controle voltou pelo pareamento antigo."""
         onde = self._onde_esta(_hex12(achado))
         foto = _ler(dono, achado)
         quem = self._quem_e(foto, dono) if foto is not None else {}
@@ -1783,7 +1528,6 @@ class CentralDoRadio:
         return feito
 
     def _dar_o_nome(self, dono: bluez_dbus.LeitorDoBluez, movimento: Movimento) -> None:
-        """O nome escolhido vai junto: o ``Alias`` do objeto NOVO no destino."""
         if not movimento.nome:
             return
         no = dono.caminho_do_aparelho(movimento.aparelho, adaptador=movimento.destino)
@@ -1794,19 +1538,6 @@ class CentralDoRadio:
 
 
     def _e_controle(self, foto: _Foto, alvo: str) -> bool:
-        """Pergunta à CLASSE do aparelho, nunca ao nome. Sem classe, ao ``Icon``
-        que o próprio BlueZ deriva (da ``Appearance``, no de baixo consumo); sem
-        os dois, ao daemon — o controle que ele publica é controle.
-
-        FATO SUBSTITUÍDO (o conferente da A-CONEXOES-O-QUE-A-LISTA-DO-USUARIO-ACHOU-01,
-        25/09/2026): sem classe, a pergunta ia ao kernel — *«o aparelho que tem
-        hidraw no rádio é controle»*. Todo aparelho HID pelo rádio tem hidraw, e
-        o ``HID_PHYS`` dele é o adaptador: o teclado de baixo consumo, que não
-        publica ``Class`` (o «BT5.0 Keyboard» da lista de conferência, passos b7 e c3),
-        virava controle. A tela o vestia de DualSense com «Segure PS + Create»,
-        e o CONFERIR esperava um movimento que teclado não tem até o prazo — com
-        a origem já esquecida e a central ocupada por dois minutos.
-        """
         pelo_bluez = _o_bluez_diz_controle(foto.do_aparelho.values())
         if pelo_bluez is not None:
             return pelo_bluez
@@ -1814,14 +1545,6 @@ class CentralDoRadio:
         return any(_hex12(str(c.get("uniq") or "")) == alvo12 for c in self._ultimos_controles)
 
     def _o_daemon_mede(self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez) -> bool:
-        """O daemon mede o movimento DESTE controle? Só o do DualSense (Sony
-        ``054C``, produtos ``0CE6`` e ``0DF2``), que é o controle que ele lê.
-
-        O ``Modalias`` é o lido antes de a origem sair ou, no «Conectar» (que
-        acha o controle ANTES de parear, quando o BlueZ ainda não tem o
-        ``Modalias`` dele), o do objeto no destino. Sem ``Modalias`` nenhum é
-        «não sei», e «não sei» não afrouxa o CONFERIR: vale o movimento.
-        """
         modalias = movimento.modalias
         if not modalias:
             no = dono.caminho_do_aparelho(movimento.aparelho, adaptador=movimento.destino)
@@ -1834,7 +1557,6 @@ class CentralDoRadio:
     def _preparar_o_adaptador(
         self, dono: bluez_dbus.LeitorDoBluez, adaptador: bluez_dbus.AdaptadorDoBluez
     ) -> Callable[[], None]:
-        """``Powered`` se preciso e ``Pairable`` SÓ durante a janela."""
         caminho = adaptador.caminho
         if adaptador.ligado is False:
             dono.escrever_propriedade(caminho, bluez_dbus.ADAPTADOR, "Powered", "b", True,
@@ -1856,7 +1578,6 @@ class CentralDoRadio:
         return devolver
 
     def _esperar_o_gesto(self, janela: Janela, alvo: str, *, comeco: float) -> bool:
-        """Espera o aparelho aparecer na janela — com PS + Create segurado."""
         fim = comeco + self._segundos
         while True:
             if any(getattr(c, "endereco", "") == alvo for c in janela.candidatos()):
@@ -1876,12 +1597,6 @@ class CentralDoRadio:
         segundos: float,
         destino: str = "",
     ) -> tuple[str, bool] | None:
-        """O «Conectar»: ``(endereço, pelo_antigo)`` do aparelho do usuário, ou ``None``.
-
-        Com a janela aberta pelo usuário, o controle CONHECIDO que pede para parear no destino é
-        a escolha dele (O-CONTROLE-QUE-PEDE-PARA-PAREAR-…-01): ele já disse o que quer ao apertar
-        PS + Create e abrir a janela, e outro clique seria custo para quem joga.
-        """
         fim = comeco + segundos
         while True:
             vistos = frozenset(str(getattr(c, "endereco", "") or "")
@@ -1907,7 +1622,6 @@ class CentralDoRadio:
             self._dormir(PASSO_S)
 
     def _controles_conectados(self, dono: bluez_dbus.LeitorDoBluez) -> frozenset[str]:
-        """Os controles (pela classe) que o BlueZ diz conectados agora, em qualquer adaptador."""
         return frozenset(
             o.endereco for o in (dono.aparelhos() or ())
             if o.conectado is True and e_controle(o.classe)
@@ -1916,14 +1630,12 @@ class CentralDoRadio:
     def _quem_voltou_sozinho(
         self, dono: bluez_dbus.LeitorDoBluez, ligados_antes: frozenset[str]
     ) -> str:
-        """O controle que se conectou depois de a janela abrir — com o kernel confirmando."""
         for endereco in sorted(self._controles_conectados(dono) - ligados_antes):
             if self._onde_esta(_hex12(endereco)):
                 return endereco
         return ""
 
     def _conectar(self, dono: bluez_dbus.LeitorDoBluez, alvo: str, destino: str) -> None:
-        """``Connect`` no destino se o BlueZ ainda não o diz conectado."""
         no = dono.caminho_do_aparelho(alvo, adaptador=destino)
         if no is None:
             return
@@ -1934,9 +1646,6 @@ class CentralDoRadio:
     def _provocar_a_chave_nova(
         self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez
     ) -> None:
-        """A chave que ESTE movimento fez no destino e que ainda não conectou: ``Trusted`` e
-        ``Connect`` de novo, a cada :data:`REPROVOCAR_S`, até o prazo. Quem está no ar noutro
-        adaptador não é chamado: o ``Connect`` dele não é desta chave."""
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         if not movimento.pareou_no_destino or not movimento.destino:
@@ -1969,7 +1678,6 @@ class CentralDoRadio:
             dono.conectar(no, espera=min(bluez_dbus.ESPERA_DO_CONNECT_S, resta), quem=QUEM)
 
     def _chegou(self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez) -> bool:
-        """A pergunta do CONFERIR, UMA vez. Controle: ``HID_PHYS`` no destino E o"""
         if movimento.e_controle:
             uniq = _hex12(movimento.aparelho)
             if self._onde_esta(uniq) != movimento.destino:
@@ -1988,7 +1696,6 @@ class CentralDoRadio:
         ) is True
 
     def _conferir(self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez) -> bool:
-        """Até :data:`CONFERIR_S` perguntando — e nunca além do"""
         fim = min(self._relogio() + self._conferir_s,
                   movimento.prazo_desde + self._prazo_do_pendente_s)
         while True:
@@ -1999,7 +1706,6 @@ class CentralDoRadio:
             self._dormir(PASSO_S)
 
     def _esquecer(self, dono: bluez_dbus.LeitorDoBluez, adaptador: str, aparelho: str) -> bool:
-        """Esquece UM aparelho em UM adaptador: ``RemoveDevice`` do dono mais o"""
         no = dono.caminho_do_aparelho(aparelho, adaptador=adaptador)
         if no is not None:
             dono.remover_aparelho(no, quem=QUEM)
@@ -2024,7 +1730,6 @@ class CentralDoRadio:
     def _esquecer_as_origens(
         self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez
     ) -> Movimento:
-        """O fim do mover: a conexão de cada ORIGEM sai, uma por uma, com lápide."""
         if not movimento.origens and not movimento.pareou_no_destino:
             return self._guardar(replace(
                 movimento, estado=CHEGOU, passo=PASSO_FIM, motivo=MOTIVO_JA_ESTAVA
@@ -2044,7 +1749,6 @@ class CentralDoRadio:
         return feito
 
     def _acabou(self, movimento: Movimento, estado: str, motivo: str) -> Movimento:
-        """O fim do movimento. O «não chegou» que chega aqui depois do ``Pair``"""
         feito = self._guardar(replace(movimento, estado=estado, passo=PASSO_FIM, motivo=motivo))
         if estado == NAO_CHEGOU:
             self._dever_a_meia_chave(feito)
@@ -2052,13 +1756,11 @@ class CentralDoRadio:
         return feito
 
     def _dever_a_meia_chave(self, movimento: Movimento) -> None:
-        """A chave que ESTE movimento pode ter deixado no destino entra na fila"""
         if movimento.pareou_no_destino and movimento.destino:
             with self._tranca:
                 self._meias_chaves.add((movimento.destino, movimento.aparelho))
 
     def _pagar_as_meias_chaves(self, dono: bluez_dbus.LeitorDoBluez) -> tuple[tuple[str, str], ...]:
-        """COM A TRAVA NA MÃO: cada meia chave devida sai — se ainda é meia chave."""
         with self._tranca:
             devidas = sorted(self._meias_chaves)
         pagas: list[tuple[str, str]] = []
@@ -2080,7 +1782,6 @@ class CentralDoRadio:
         return tuple(pagas)
 
     def tirar_as_meias_chaves(self) -> tuple[tuple[str, str], ...]:
-        """UMA volta da faxina sobre as meias chaves devidas: pega a trava e as tira."""
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         with self._tranca:
@@ -2121,7 +1822,6 @@ class CentralDoRadio:
     def _fechar_sem_chegar(
         self, movimento: Movimento, motivo: str, dono: bluez_dbus.LeitorDoBluez
     ) -> Movimento:
-        """O «não chegou» da vigia e do prazo — com a MEIA CHAVE saindo antes."""
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         try:
@@ -2139,7 +1839,6 @@ class CentralDoRadio:
     def _esquecer_as_origens_mortas(
         self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez
     ) -> Movimento:
-        """O «Conectar» que PAREOU no destino e não conferiu: o ``Pair`` trocou o"""
         if (not movimento.pareou_no_destino or movimento.origens_esquecidas
                 or not movimento.origens or self._onde_esta(_hex12(movimento.aparelho))):
             return movimento
@@ -2150,7 +1849,6 @@ class CentralDoRadio:
     def _acabou_se_ainda(
         self, movimento: Movimento, motivo: str, *, meia_chave: bool, devida: bool = False
     ) -> Movimento:
-        """«Não chegou» só se o movimento guardado ainda é ESTE — conferido e"""
         feito = replace(movimento, estado=NAO_CHEGOU, passo=PASSO_FIM, motivo=motivo)
         with self._tranca:
             atual = self._movimentos.get(movimento.aparelho)
@@ -2166,7 +1864,6 @@ class CentralDoRadio:
     def _esquecer_a_meia_chave(
         self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez
     ) -> bool | None:
-        """A chave que ESTE movimento criou no destino e que nunca conectou sai"""
         if not movimento.pareou_no_destino or not movimento.destino:
             return False
         return self._esquecer_se_meia_chave(dono, movimento.destino, movimento.aparelho)
@@ -2174,7 +1871,6 @@ class CentralDoRadio:
     def _esquecer_se_meia_chave(
         self, dono: bluez_dbus.LeitorDoBluez, adaptador: str, aparelho: str
     ) -> bool | None:
-        """A meia chave de ``aparelho`` em ``adaptador`` sai — se ainda é meia chave."""
         adaptadores = dono.adaptadores()
         if adaptadores is None or adaptador not in {a.endereco for a in adaptadores}:
             return None
@@ -2204,7 +1900,6 @@ class CentralDoRadio:
     def _no_diario(
         self, o_que: str, por_que: str, movimento: Movimento, *, depois: Mapping[str, Any]
     ) -> None:
-        """Uma linha no diário comum. Nunca levanta: o gesto já aconteceu."""
         try:
             from hefesto_dualsense4unix.integrations import diario_do_radio
 
@@ -2222,7 +1917,6 @@ class CentralDoRadio:
 
 
     def vigiar(self) -> None:
-        """UMA volta sobre os movimentos aplicados e ainda não confirmados."""
         pendentes = [
             m for m in self.movimentos()
             if m.em_curso and m.passo == PASSO_CONFERINDO
@@ -2262,7 +1956,6 @@ class CentralDoRadio:
         self._provocar_a_chave_nova(movimento, dono)
 
     def _vigiar_ate_resolver(self, alvo: str) -> None:
-        """O fio do gesto, depois do mover: vigia o «esperando» até resolver."""
         while not self._parar.is_set():
             atual = self.movimento_de(alvo)
             if atual is None or not atual.em_curso or atual.passo != PASSO_CONFERINDO:
@@ -2272,7 +1965,6 @@ class CentralDoRadio:
 
 
     def sobras(self, dono: bluez_dbus.LeitorDoBluez) -> tuple[tuple[str, str, str], ...] | None:
-        """``(adaptador que sai, controle, adaptador em que ele está)``, em ordem."""
         chaves = self._chaves_dobradas(dono)
         if chaves is None:
             return None
@@ -2296,7 +1988,6 @@ class CentralDoRadio:
     def _chaves_dobradas(
         self, dono: bluez_dbus.LeitorDoBluez
     ) -> dict[str, dict[str, bluez_dbus.AparelhoDoBluez]] | None:
-        """``{controle: {adaptador: objeto}}`` de quem tem CHAVE (``Paired``) em dois"""
         adaptadores = dono.adaptadores()
         aparelhos = dono.aparelhos()
         if adaptadores is None or aparelhos is None:
@@ -2311,7 +2002,6 @@ class CentralDoRadio:
                 if len(onde_tem) >= 2 and any(e_controle(o.classe) for o in onde_tem.values())}
 
     def _lembrar_onde_estao(self) -> None:
-        """Onde cada controle com a chave dobrada está no ar AGORA, e as chaves"""
         try:
             dono = self._dono_sem_abrir()
             if dono is None or not dono.atende_o_proprio_pareamento:
@@ -2341,7 +2031,6 @@ class CentralDoRadio:
         onde_tem: Mapping[str, bluez_dbus.AparelhoDoBluez],
         dono: bluez_dbus.LeitorDoBluez,
     ) -> tuple[str, frozenset[tuple[str, int]]] | None:
-        """A lembrança de onde ``aparelho`` estava no ar — se ainda vale."""
         with self._tranca:
             lembrada = self._lembrancas.get(aparelho)
         if lembrada is None:
@@ -2356,7 +2045,6 @@ class CentralDoRadio:
         return lembrada
 
     def esquecer_as_sobras(self, por_que: str = NA_VOLTA_DA_FAXINA) -> tuple[str, str] | None:
-        """Esquece UMA sobra e devolve ``(adaptador, controle)``."""
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         if self._ocupada():
@@ -2414,19 +2102,12 @@ class CentralDoRadio:
         return sai, aparelho
 
     def _esquecer_se_a_ponte_deixa(self, adaptador: str, aparelho: str) -> tuple[bool, str]:
-        """O verbo ``esquecer`` da ponte, só se a ponte deixa: sem a regra do sudo, nem tenta."""
         motivos = self._impedimentos_do_esquecer(adaptador, aparelho)
         if motivos:
             return False, "; ".join(motivos)
         return esquecer_pela_ponte(adaptador, aparelho)
 
     def _impedimentos_do_esquecer(self, adaptador: str, aparelho: str) -> list[str]:
-        """Os impedimentos da ponte para o ``esquecer``, perguntados de novo só quando a firma muda.
-
-        A firma é a da ponte e da pasta da regra do sudoers: o instalador que corrige o impedimento
-        a muda. A pergunta é a mesma dos gestos da tela (``PontePrivilegiada``); sob a suíte, sem
-        ponte injetada, não se pergunta ao sudo de verdade.
-        """
         ponte = self._ponte
         if ponte is None:
             if bluez_dbus.a_suite_esta_rodando():
@@ -2449,7 +2130,6 @@ class CentralDoRadio:
         return list(motivos)
 
     def _nao_limpou(self, sai: str, aparelho: str, fica: str, motivo: str) -> None:
-        """A ponte não enterrou a sobra: nada sai, e o log e o diário dizem UMA vez por par."""
         with self._tranca:
             if (sai, aparelho) in self._sem_lapide_dito:
                 return
@@ -2468,7 +2148,6 @@ class CentralDoRadio:
             logger.warning("central_diario_nao_gravou", exc_info=True)
 
     def limpar(self, por_que: str = NA_VOLTA_DA_FAXINA) -> tuple[tuple[str, str], ...]:
-        """UMA volta da limpeza: as sobras, um par por vez, até não haver"""
         feitas: list[tuple[str, str]] = []
         for _ in range(PARES_POR_LIMPEZA):
             feito = self.esquecer_as_sobras(por_que)
@@ -2479,7 +2158,6 @@ class CentralDoRadio:
         return tuple(feitas)
 
     def _no_ar(self, aparelho: str, dono: bluez_dbus.LeitorDoBluez | None) -> bool:
-        """``aparelho`` está no ar por algum transporte: o ``HID_PHYS`` no rádio,"""
         u = _hex12(aparelho)
         if self._onde_esta(u):
             return True
@@ -2492,7 +2170,6 @@ class CentralDoRadio:
         return False
 
     def _tirar_os_acabados(self) -> tuple[Movimento, ...]:
-        """Os movimentos acabados que não dizem mais nada saem da publicação: o"""
         try:
             dono = self._dono_sem_abrir()
             agora = time.time()
@@ -2511,7 +2188,6 @@ class CentralDoRadio:
             return ()
 
     def dispensar(self, aparelho: str) -> Movimento | None:
-        """O X do «Não Conectou»: o movimento ACABADO de ``aparelho`` sai da"""
         alvo = endereco_de(aparelho)
         if alvo is None:
             return None
@@ -2527,7 +2203,6 @@ class CentralDoRadio:
         return atual
 
     def gravar_as_lapides_de_fora(self) -> tuple[tuple[str, str], ...]:
-        """A LÁPIDE DE QUEM SAIU POR FORA (cura 5 da ESQUECER-E-LIMPAR-AS-CONEXOES-01)."""
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         with self._tranca_da_limpeza:
@@ -2581,7 +2256,6 @@ class CentralDoRadio:
     def comecar_a_faxina(
         self, intervalo_s: float = INTERVALO_DA_FAXINA_S, *, passo_s: float | None = None
     ) -> None:
-        """Sobe o fio da faxina — uma volta a cada ``intervalo_s``. Idempotente."""
         with self._tranca:
             vivo = self._fios.get(_FIO_DA_FAXINA)
             if vivo is not None and vivo.is_alive():
@@ -2623,15 +2297,6 @@ class CentralDoRadio:
                 self.limpar(NA_VOLTA_DA_FAXINA)
 
     def religar(self) -> str | None:
-        """Uma volta do religador: chama no máximo UM controle, e diz qual. Nunca levanta.
-
-        O controle pareado e confiável, fora da mesa, sem cabo e sem conexão no BlueZ que ESTE PC
-        perdeu, na queda (:data:`SAIDAS_QUE_RELIGAM`) ou no rádio que o derrubou, volta chamado,
-        um ``Connect`` por vez, sob a trava comum; o de outro host fica lá. A janela cala em
-        :data:`JANELA_DO_RELIGADOR_S`, e antes para quem sai por vontade
-        (:data:`SAIDAS_POR_VONTADE`) ou responde ligado noutro aparelho. Nenhuma chave muda aqui: a
-        chave velha para a chamada e fica com a cura de pareamento.
-        """
         try:
             dono = self._dono_sem_abrir()
             if dono is None:
@@ -2652,7 +2317,6 @@ class CentralDoRadio:
             return None
 
     def _perceber_a_volta_do_radio(self, dono: bluez_dbus.LeitorDoBluez, agora: float) -> None:
-        """Quem o rádio perdeu (no ar aqui até ele mudar), e a janela só deles quando ele volta."""
         adaptadores = dono.adaptadores()
         if adaptadores is None:
             return
@@ -2685,11 +2349,6 @@ class CentralDoRadio:
                         por_que="não estava no ar aqui quando o rádio mudou")
 
     def _os_caidos(self, dono: bluez_dbus.LeitorDoBluez) -> frozenset[str] | None:
-        """Os controles pareados e confiáveis fora do ar, por endereço. ``None`` = não sei.
-
-        Quem responde é o BlueZ e o kernel, de agora. A lista de controles que a janela pede fica
-        de fora: só anda com a janela aberta, e guardaria no ar quem já caiu.
-        """
         aparelhos = dono.aparelhos()
         if aparelhos is None:
             return None
@@ -2712,7 +2371,6 @@ class CentralDoRadio:
         return frozenset(caidos)
 
     def _abrir_as_chamadas(self, dono: bluez_dbus.LeitorDoBluez, agora: float) -> bool:
-        """Abre o que foi pedido e fecha quem voltou ou venceu. Diz se sobrou chamada."""
         with self._tranca_da_limpeza:
             pedidos, self._religar_pedidos = self._religar_pedidos, set()
             largados, self._largados = self._largados, set()
@@ -2741,7 +2399,6 @@ class CentralDoRadio:
         return bool(self._chamadas)
 
     def _onde_esteve(self, aparelho: str) -> str:
-        """O adaptador em que o controle esteve no ar por último, pelo kernel ou pela queda."""
         with self._tranca:
             lembrada = self._lembrancas.get(aparelho)
         if lembrada is not None:
@@ -2750,7 +2407,6 @@ class CentralDoRadio:
             return self._onde_caiu.get(aparelho, "")
 
     def _um_connect(self, dono: bluez_dbus.LeitorDoBluez, no: str) -> str | None:
-        """Um ``Connect`` sob a trava comum: o motivo, ou ``None`` se a vez não veio."""
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         try:
@@ -2768,7 +2424,6 @@ class CentralDoRadio:
     def _chamar_de_volta(
         self, dono: bluez_dbus.LeitorDoBluez, aparelho: str, agora: float
     ) -> bool:
-        """Tenta os candidatos, em sequência, e marca o próximo passo. Diz se tentou."""
         candidatos = dono.caminhos_para_conectar(aparelho, primeiro=self._onde_esteve(aparelho))
         if not candidatos:
             self._chamadas[aparelho].adiantar(agora)
@@ -2800,7 +2455,6 @@ class CentralDoRadio:
         return True
 
     def _o_dono_e_a_foto_viva(self) -> bool:
-        """O dono de agora lê da foto em memória (o Gio), e não de subprocessos."""
         visto = self._dono_sem_abrir()
         return visto is not None and visto.atende_o_proprio_pareamento
 
@@ -2814,7 +2468,6 @@ class CentralDoRadio:
         caminho: str | None = None,
         sumiu: bool = False,
     ) -> None:
-        """A central tirou ou recriou o objeto: a volta dos nomes fica sabendo."""
         no = caminho or dono.caminho_do_aparelho(aparelho, adaptador=adaptador)
         if no is None:
             return
@@ -2827,7 +2480,6 @@ class CentralDoRadio:
             self._geracao_dos_nomes += 1
 
     def cuidar_dos_nomes(self) -> tuple[tuple[str, str], ...] | None:
-        """UMA volta do NOME DO USUÁRIO: guarda o que o usuário deu, e o devolve a todo objeto."""
         if self._ocupada():
             return None
         try:

@@ -1,52 +1,4 @@
 #!/usr/bin/env python3
-"""O pacote da aba `04` Iluminação — a que MAIS tem dono das dez.
-
-O que o daemon devolve (medido em 01/09/2026, DualSense no cabo), tudo com dono:
-
-    lightbar_rgb       [0, 0, 255]   a cor ACESA agora (PÓS-escala de brilho)
-    lightbar_on        bool          a barra está acesa
-    lightbar_source    str           quem pediu a cor
-    lightbar_disputada bool          a Steam abriu o controle
-    player             1             o número, das cinco lâmpadas
-    leds.lightbar_brightness         o brilho, DO PERFIL (`LedsConfig`, `ge=0.0, le=1.0`)
-
-E desde 25/09/2026 (A-04-PERGUNTA-AO-DAEMON-VIVO-01) o `state_full` publica o brilho que o merge
-acendeu:
-
-    brilho_da_barra    0.0-1.0       (lido como `brilho_aceso`)
-    brilho_das_luzes   "fraco"…      (lido como `brilho_das_luzes_acesas`)
-
-Quando o vivo e o disco discordam, manda o vivo; o perfil em disco é só a queda quando o daemon não
-diz.
-
-**`lightbar_rgb` é PÓS-escala de brilho** (03/09/2026; contrato do daemon, "Contrato de cor (D8)" em
-`ipc_handlers._enrich_controllers_per_controller`: `_DesiredOutput.led` já é pós-escala). Lê-lo como
-PRÉ-escala mostrava, com brilho abaixo de 100%, uma cor nunca pedida, apagava a marca dos
-oito tons e escurecia a tira duas vezes. Quem separa as escalas é `cor_escolhida` (lá a medição, e
-por que a inversão é uma varredura, não uma divisão).
-
-Publicação: o `.players` e o trilho (`data-hef-alvo="largura"`) já estão no HTML publicado
-(02/09/2026, `6f289554`). Falta UM par, o `.aceso`: o mockup diz `data-campo="luz"
-data-hef-alvo="html"`, o publicado ainda `data-campo="aceso"` (ver `desenho_da_luz`).
-
-**`players` e `brilho-pct` NÃO são endereço morto**, embora a régua do mockup diga (02/09/2026, dois
-controles, foto lida): a fileira É pintada e a largura É escrita. O defeito é da régua, da família
-que `_declarado_neste_elemento` documenta para `classe` e `cor`: entre o emitido e o mostrado há
-tradução (`el.style.width = t + '%'` compara `100` com `'100%'`; o alvo `html` cai no ramo padrão e
-lê `textContent`, `'1 2 3 4'`). RELATADO; a cura é de `interface/regua_do_mockup.py` e
-`interface/hefesto_vivo.py`. Emitir `"100%"` daqui poria `width:100%%` na tela.
-
-Dois endereços mortos morreram aqui (02/09/2026):
-
-    recado   emitido num `data-campo="recado"` que nenhuma das páginas tem (só o `casamento.py` o
-    acusava). A frase viaja no `title` das três peças de `luz`, dentro da `dica_da_luz`. rgb
-    uma LISTA, e o pintor pula lista em coluna (`hefesto_vivo.py`) e o `casamento.py` também a
-    ignora. O `hex` leva a mesma cor na forma que a tela mostra.
-
-**`lightbar_disputada` é o valor mais importante da aba:** com a Steam de posse do controle a cor
-publicada é a **pedida**, não a **acesa**. Pintar o hex sem dizer isso afirma uma cor que pode não
-estar no plástico.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -74,13 +26,6 @@ SEM_DONO: dict[str, str] = {}
 
 
 def _hex(rgb: Any) -> str:
-    """`(0, 0, 255)` → `#0000FF`, e `—` quando não há cor.
-
-    O travessão é a marca de "não há valor" dos lugares vazios das seis abas; `#000000` diria PRETO,
-    que é uma cor. Só formata: a validação de canais é de `cor_do_swatch`
-    (`interface/cartao_do_controle.py`), o dono, que recusa lista de quatro canais e grampeia
-    0..255.
-    """
     if not rgb:
         return "—"
     return "#{:02X}{:02X}{:02X}".format(*rgb)
@@ -94,7 +39,6 @@ ALVO_DO_PLASTICO = "plastico"
 
 
 def endereco_do_anel(n: int) -> str:
-    """O endereço do anel do dono do número ``n``, dentro de UMA coluna."""
     return f"{ANEL_DO_DONO}.{int(n)}"
 
 
@@ -112,7 +56,6 @@ _PINTA_O_DESENHO: bool | None = None
 
 
 def a_pintura_alcanca_o_desenho() -> bool:
-    """Dá para pintar o colorway do desenho HOJE, nesta árvore?"""
     global _PINTA_O_DESENHO
     if _PINTA_O_DESENHO is None:
         from hefesto_dualsense4unix.interface import onde
@@ -131,26 +74,11 @@ def a_pintura_alcanca_o_desenho() -> bool:
 
 
 def colorway_do_aparelho(casa: dict[str, Any]) -> str:
-    """O `colorway` daquele controle, ou `""` quando ninguém o leu.
-
-    O `""` é metade da regra: campo sem informação não mostra nada. O alvo `atributo` APAGA o
-    `data-colorway` num valor vazio e o desenho cai nos `fill` crus do `ds_limpo.svg` (um DualSense
-    sem identidade, o honesto quando a cor não se lê naquele transporte). Deixar o atributo manteria
-    o colorway do MOCKUP sobre um aparelho que é outro. Sem tabela nova: `mesa_viva.CORES` já
-    traduziu o código de fábrica do broker para o slug do desenho, e a mesa o carrega em `cor`.
-    """
     return str(casa.get("cor") or "")
 ANEL_INCERTO = "border:2px dashed var(--comment)"
 
 
 def _tinta(rgb: Any) -> str:
-    """A cor da tira NO TOM DESTA JANELA — ou `""`, que quer dizer APAGADA.
-
-    Duas escalas da mesma cor: `#0000FF` vai ao plástico; `#7EB8D4` é o azul que esta janela desenha
-    (a paleta da casa não tem azul puro). `monta.tom_da_casa` é o dono da tradução, o MESMO que
-    pinta a guia de oito botões; o hex CRU poria na tira uma cor que a guia não mostra. O `""` não é
-    "sem estilo": manda `desenho_da_luz` desenhar a tira APAGADA, com estilo explícito.
-    """
     if not rgb:
         return ""
     import monta
@@ -159,15 +87,6 @@ def _tinta(rgb: Any) -> str:
 
 
 def chave_do_override(uniq: str) -> str:
-    """O `uniq` na forma em que o DISCO guarda a chave de `controllers`.
-
-    Um dono para o endereço do controle no perfil: o `norm_mac` do backend, o MESMO de
-    `profiles/schema._validate_controllers_keys`. Escrever `d4:2f:…` onde o disco guarda `d42f…`
-    criaria um segundo dono do mesmo controle. Existe desde 03/09/2026, porque o trilho passou a
-    ESCREVER; ler numa forma e gravar noutra deixaria o brilho gravado no `aabbcc000001` e a coluna
-    lendo o global, para sempre. `""` volta `""`: quem decide sem alvo é o chamador (`_uniq`, que
-    recusa dizendo); inventar chave gravaria no controle errado.
-    """
     if not uniq:
         return ""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -176,18 +95,6 @@ def chave_do_override(uniq: str) -> str:
 
 
 def brilho_do_controle(p: dict[str, Any] | None, uniq: str) -> float | None:
-    """O brilho da barra DAQUELE controle: o override, ou o do perfil.
-
-    Um dono, três chamadores (saiu do `pacote()` em 03/09/2026): a pintura e os gestos que ESCREVEM
-    a cor (ver `_escrever_a_cor`); uma segunda leitura do par de campos faria a coluna mostrar um
-    número e o fio levar outro. A ordem é a do merge: `ControllerOverrides.leds` vence o
-    `LedsConfig` global (`profiles/schema.py`). Aqui só se lê o disco; as cinco camadas quem resolve
-    é o daemon.
-
-    `None` = "não sei", não 1.0: a tela mostra `—` e o `led.set` recebe `brightness=None`, que o
-    `_payload_led_set` OMITE (o daemon assume 1.0, o retrocompatível). Mandar `1.0` diria "escolheu
-    cheio" onde ninguém escolheu.
-    """
     if not isinstance(p, dict):
         return None
     leds = p.get("leds")
@@ -207,18 +114,6 @@ def brilho_do_controle(p: dict[str, Any] | None, uniq: str) -> float | None:
 
 def brilho_aceso(c: dict[str, Any] | None, p: dict[str, Any] | None,
                  uniq: str) -> float | None:
-    """O brilho em que a barra DESTE controle acende agora — pergunte ao daemon vivo.
-
-    A-04-PERGUNTA-AO-DAEMON-VIVO-01 (25/09/2026). Antes o trilho, a caixa `#RRGGBB`, a marca da
-    fileira e os gestos liam o DISCO do perfil ativo (`brilho_do_controle`), mas a camada da usuária
-    (R-20) atravessa o autoswitch: medido na mesa de quatro, o P1 solto a 60% seguia a 60% depois da
-    troca para um perfil de 82%, e o trilho dizia 82%. O dono é `c["brilho_da_barra"]`
-    (`ipc_handlers._brilhos_acesos`); sem ele (daemon de outra versão, cor sem brilho, perfil que
-    não o publicou), o disco. Não se inventa.
-
-    :param c: a entrada do daemon deste controle (`ctx.por_uniq`), ou `None`.
-    :param p: o perfil ativo, CRU (`perfil.ativo`).
-    """
     vivo = (c or {}).get("brilho_da_barra")
     if isinstance(vivo, (int, float)) and not isinstance(vivo, bool):
         return max(0.0, min(1.0, float(vivo)))
@@ -229,7 +124,6 @@ GESTO_DO_MODO = "modo-da-luz"
 
 
 def automatico_do_perfil(p: dict[str, Any] | None) -> bool:
-    """O `leds.auto_player_colors` do perfil ativo: a paleta automática vale quando ligado."""
     if not isinstance(p, dict):
         return True
     leds = p.get("leds")
@@ -239,13 +133,6 @@ def automatico_do_perfil(p: dict[str, Any] | None) -> bool:
 
 
 def _tem_cor_propria(p: dict[str, Any]) -> bool:
-    """Algum controle do perfil guarda uma cor escolhida (não preta)?
-
-    Só a de controle conta: no merge do backend a paleta automática vence a cor GLOBAL (`base =
-    merge(default, auto)`) e só perde para a do próprio controle (o override). A global num perfil
-    com as cores automáticas ligadas não muda o plástico, e a tela não pode dizer Personalizado
-    sobre um aparelho no Automático.
-    """
     from hefesto_dualsense4unix.core.led_control import cor_escolhida as a_cor_nao_e_o_preto
 
     def _vale(leds: Any) -> bool:
@@ -260,12 +147,6 @@ def _tem_cor_propria(p: dict[str, Any]) -> bool:
 
 
 def modo_da_luz_do_perfil(p: dict[str, Any] | None) -> str:
-    """O modo da aba (Automático ou Personalizado), lido do perfil CRU.
-
-    A regra é a do esquema (`decidir_o_modo_da_luz`), a mesma do `ProfileManager`. Sem perfil, a
-    vista do computador (`perfil.ativo_que_vale`, sem `name`) só diz o modo que está escrito;
-    deduzir do perfil pintava Automático no primeiro efeito.
-    """
     from hefesto_dualsense4unix.profiles.schema import decidir_o_modo_da_luz, extensao_do_modo
 
     if not isinstance(p, dict) or not p:
@@ -281,7 +162,6 @@ def modo_da_luz_do_perfil(p: dict[str, Any] | None) -> str:
 
 
 def _o_modo_escrito_e_automatico(p: dict[str, Any] | None) -> bool:
-    """O perfil traz o modo automático ESCRITO em `leds.modo` (e não deduzido)?"""
     leds = p.get("leds") if isinstance(p, dict) else None
     return isinstance(leds, dict) and leds.get("modo") == MODO_AUTOMATICO
 
@@ -292,18 +172,11 @@ RECADO_DO_AUTOMATICO_PARADO = (
 
 
 def _nao_no_automatico(ctx: Contexto) -> None:
-    """A guarda de cada gesto que escolhe a luz de um controle (ver `_recusar_no_automatico`)."""
     nome = perfil.nome_do_ativo(ctx.state).strip()
     _recusar_no_automatico(perfil.ativo_que_vale(nome))
 
 
 def _recusar_no_automatico(cru: dict[str, Any] | None) -> None:
-    """A recusa dos gestos de cor, brilho e números quando o Automático está ESCRITO.
-
-    A tela já deixa a coluna parada, então o clique não chega; esta é a porta de quem fala com o
-    gesto sem a tela. Só o modo escrito recusa: o perfil sem `leds.modo` segue aceitando o que
-    sempre aceitou.
-    """
     if _o_modo_escrito_e_automatico(cru):
         raise RuntimeError(RECADO_DO_AUTOMATICO_PARADO)
 
@@ -315,12 +188,6 @@ DICA_DO_BRILHO = ("Brilho da barra deste controle. Grava no perfil ao "
 
 
 def _com_o_brilho(rgb: tuple[int, int, int], brilho: float) -> tuple[int, int, int]:
-    """`rgb` escalado pelo brilho — **pela função do produto**, nunca por conta.
-
-    O dono é `core/led_control.LedSettings.apply_brightness`, que passa pelo PISO
-    (`fator_do_brilho`, D-2909-O-BRILHO-TEM-PISO); o `_handle_led_set` e o provider da cor
-    automática (D11) chamam o mesmo, e por ser a mesma conta a varredura de `cor_escolhida` é exata.
-    """
     from hefesto_dualsense4unix.core.led_control import LedSettings
 
     return LedSettings(lightbar=rgb).apply_brightness(brilho).lightbar
@@ -333,25 +200,6 @@ SAI_DA_GUIA = 6
 
 
 def tons_da_guia() -> tuple[tuple[int, int, int], ...]:
-    """Os tons que a guia desta aba oferece, na ordem do desenho: o branco e as cores de jogador.
-
-    Nenhum se digita: os OITO são `core/led_control.player_slot_color(1..8)` (a paleta das cinco
-    lâmpadas e a cor automática de cada número, o atalho para a cor do jogador); sobram as chaves de
-    `monta.TOM_DA_CASA` que os oito não cobrem e :data:`FORA_DA_GUIA` não tirou (hoje nenhuma).
-    Eram oito até 09/09/2026, catorze até 11/09 e onze até 14/10 (decisão de produto; a poda é de
-    espaço).
-
-    Quem filtra é esta função, não o dono dos tons: `TOM_DA_CASA` segue com os catorze e
-    `player_slot_color` com os oito (os dois em `nao_toca` da sprint: a cor automática do jogador é
-    do daemon). Recusa dizendo, porque um erro em :data:`FORA_DA_GUIA` seria mudo:
-
-    1. um hex que não está em `TOM_DA_CASA` não tira nada (linha morta parecendo decisão);
-    2. um hex que é cor automática de jogador quebraria `titulo_da_casa`, que promete *"Cor
-    automática do Player i"* às oito primeiras casas pela POSIÇÃO.
-
-    A ordem importa: quem procura a cor do próprio número a acha onde sempre esteve; o novo entra
-    depois.
-    """
     import monta
 
     from hefesto_dualsense4unix.core.led_control import player_slot_color
@@ -380,7 +228,6 @@ def tons_da_guia() -> tuple[tuple[int, int, int], ...]:
 
 
 def titulo_da_casa(i: int) -> str:
-    """A frase de cada casa da guia: o branco, e depois a cor de cada número, pelo tom da casa."""
     from hefesto_dualsense4unix.core.led_control import player_slot_color
 
     tons = tons_da_guia()
@@ -392,7 +239,6 @@ def titulo_da_casa(i: int) -> str:
 
 def _acende_em_alguma_intensidade(tom: tuple[int, int, int],
                                   alvo: tuple[int, int, int]) -> bool:
-    """`tom`, escalado por algum fator de (0, 1], acende exatamente `alvo`?"""
     from hefesto_dualsense4unix.core.led_control import _escala_crua
 
     baixo, alto = 0.0, float("inf")
@@ -410,7 +256,6 @@ def _acende_em_alguma_intensidade(tom: tuple[int, int, int],
 
 
 def _as_luzes_do_plastico() -> frozenset[tuple[int, int, int]]:
-    """Os tons de luz que a tabela do plástico dá: a cor automática de cada casco."""
     from hefesto_dualsense4unix.integrations.cor_do_plastico import TABELA, tom_da_luz
 
     luzes = (tom_da_luz(cor) for cor in TABELA.values())
@@ -418,19 +263,6 @@ def _as_luzes_do_plastico() -> frozenset[tuple[int, int, int]]:
 
 
 def a_casa_da_cor(rgb: Any) -> str | None:
-    """A CASA da guia de uma cor pedida: o tom que a acende, ou o mais perto.
-
-    A escada: o tom exato; o mesmo tom em outro brilho (se for UM só); e, sem nenhum dos dois,
-    quando a cor é **a luz de algum plástico**, o tom da guia mais perto no RGB (empate, o
-    primeiro). O último degrau existe porque a cor automática é o tom do plástico (`tom_da_luz`,
-    D-2909-A-COR-AUTOMATICA-VEM-DO-PLASTICO), que cai fora dos onze (Cosmic Red `(255, 0, 82)`,
-    Starlight Blue `(0, 172, 255)`): a barra acende a cor do plástico e só a fileira marca o tom
-    vizinho.
-
-    Sem casa: o preto; a cor acesa IGUAL por mais de um tom (0,4% a 0,7% de brilho: escolher seria
-    escolher pelo uso); e a cor posta fora da guia que não é luz de plástico (o global `#2850B4`,
-    A-PALETA-MARCA-A-COR-DE-CADA-CONTROLE-01): marcar o vizinho inventaria um dono.
-    """
     if not rgb or len(tuple(rgb)) < 3:
         return None
     r, g, b = tuple(rgb)[:3]
@@ -450,20 +282,12 @@ def a_casa_da_cor(rgb: Any) -> str | None:
 
 
 def a_chave_da_cor(rgb: Any) -> str | None:
-    """Onde a cor pousa na mesa das casas: a casa, ou a própria cor sem casa."""
     if not rgb or len(tuple(rgb)) < 3 or tuple(rgb)[:3] == (0, 0, 0):
         return None
     return a_casa_da_cor(rgb) or _hex(tuple(int(c) for c in tuple(rgb)[:3]))
 
 
 def as_casas_da_mesa(pecas: Any) -> dict[str, list[dict[str, Any]]]:
-    """A MESA DAS CASAS: `{casa: [donos na ordem do número]}`, uma vez por tique.
-
-    Uma mesa para as três perguntas (o X, a marca própria e a recusa); duas peças no mesmo tom (o
-    «Todos», ou o global de vários) ficam as duas na casa. A entrada é dado puro, uma peça por
-    controle (`quem`, `cor`, `nome`, `numero`, `plastico`), para o pacote e o mockup chamarem a
-    mesma função (`quem` = `uniq` no produto, o lugar no mockup).
-    """
     casas: dict[str, list[dict[str, Any]]] = {}
     for peca in sorted(pecas, key=lambda p: int(p.get("numero") or 0)):
         chave = a_chave_da_cor(peca.get("cor"))
@@ -474,14 +298,12 @@ def as_casas_da_mesa(pecas: Any) -> dict[str, list[dict[str, Any]]]:
 
 def os_outros_donos(casas: dict[str, list[dict[str, Any]]], chave: str | None,
                     meu: str) -> list[dict[str, Any]]:
-    """A pergunta UMA: quem, além deste controle, tem esta casa?"""
     if chave is None:
         return []
     return [d for d in casas.get(chave, ()) if d.get("quem") != meu]
 
 
 def _os_nomes(donos: list[dict[str, Any]]) -> str:
-    """«P2», «P2 e P3», «P2, P3 e P4» — na ordem em que vieram."""
     nomes = [str(d.get("nome") or "") for d in donos if d.get("nome")]
     if len(nomes) <= 1:
         return "".join(nomes)
@@ -493,19 +315,12 @@ LINHA_INCERTA = ("repeating-linear-gradient(90deg,var(--comment) 0 3px,"
 
 
 def plastico_da_linha(slug: str) -> str:
-    """A tinta do plástico que a linha do dono veste, ou `""` se não se sabe.
-
-    Dois chamadores: o pacote (`_as_pecas_da_mesa`) e o mockup do `aba04.py`. É o casco por
-    `cor_de_css` (`_cor_do_plastico`) passado pelo piso de contraste do card (`tom_para_a_borda`),
-    como a borda da 02: a linha mora no painel escuro e o Midnight Black cru sumiria.
-    """
     from hefesto_dualsense4unix.integrations.cor_do_plastico import tom_para_a_borda
 
     return tom_para_a_borda(_cor_do_plastico(slug))
 
 
 def tinta_da_linha(donos: list[dict[str, Any]]) -> str:
-    """O valor de `--dono`: a linha embaixo da casa, em partes iguais por dono."""
     def tinta(d: dict[str, Any]) -> str:
         cor = str(d.get("plastico") or "")
         return f"linear-gradient({cor},{cor})" if cor else LINHA_INCERTA
@@ -521,40 +336,6 @@ def tinta_da_linha(donos: list[dict[str, Any]]) -> str:
 
 def fileira_de_tons(meu: str, casas: dict[str, list[dict[str, Any]]],
                     recuo: str = "", *, ligado: bool = True) -> str:
-    """Os tons de uma coluna (as oito cores de jogador), em HTML — o miolo da `.guia`.
-
-    COR-X-01 (09/09/2026): em volta da cor escolhida fica a borda da cor do plástico do
-    controle, e um X marca a cor já tomada por outro controle, de forma que não se escolha a cor
-    de outro jogador.
-
-
-    D-2909-A-LINHA-DA-COR-DO-DONO (29/09/2026): toda casa com dono ganha embaixo a linha do plástico
-    de quem a usa, nas quatro colunas (`--dono`, ver `tinta_da_linha`). A borda da escolhida saiu:
-    era a cor de texto do `<button>` (quase preta) e sumia no Starlight Blue sobre a casa azul e no
-    White sobre a casa branca. O pedido: uma linha abaixo do quadradinho de cada cor contendo
-    a cor do
-    plástico daquele controle.
-
-    A fileira inteira, não um endereço por botão (como `fileira_de_players`): o alvo `classe` do
-    pintor compara por IGUALDADE (`hefesto_vivo.escrever`, `aceso = (t === quando)`), e "esta cor
-    está entre as que os OUTROS tomaram" não é igualdade. Quem vê a mesa inteira é o pacote.
-
-    Cada casa responde «de quem é?» pela mesa das casas (`as_casas_da_mesa`;
-    A-PALETA-MARCA-A-COR-DE-CADA-CONTROLE-01):
-
-    * `on` quando a casa tem este controle; * X quando a casa tem outro dono e não tem este (preto
-    com contorno branco, porque a cor do plástico sumia no tom pastel); no «Todos» a casa de todos
-    não ganha X em coluna nenhuma;
-    * `data-gesto` só onde a recusa passa: a casa sem dono e a casa só dele. A que ele divide com
-      outros (o «Todos», o global num tom) fica `on`, sem X nem gesto, com `aria-disabled` (o clique
-      piscava a recusa); * a `data-dica` da casa com dono alheio nomeia os donos (um X mudo obriga a
-      adivinhar); * a linha: toda casa com dono, a dele também; a casa dele é a que tem a linha da
-      cor da moldura e não tem X.
-
-    :param meu: quem é esta coluna (`uniq` no produto, o lugar no mockup).
-    :param casas: a mesa das casas (`as_casas_da_mesa`), com este controle.
-    :param ligado: há controle neste lugar? Lugar vazio não ganha `on` nem X.
-    """
     import monta
 
     linhas = []
@@ -584,40 +365,6 @@ def fileira_de_tons(meu: str, casas: dict[str, list[dict[str, Any]]],
 
 
 def cor_escolhida(efetiva: Any, brilho: float | None) -> Any:
-    """A cor que o usuário PEDIU, a partir da que está ACESA e do brilho.
-
-    O `lightbar_rgb` do daemon é PÓS-escala de brilho (contrato D8,
-    `ipc_handlers._enrich_controllers_per_controller`: o `_DesiredOutput.led` já é pós-escala). Lido
-    como ESCOLHIDA, com brilho abaixo de 100% quebrava três coisas (medido em 03/09/2026,
-    `brilho=0.5`, azul do P1):
-
-        a caixa `#RRGGBB`   dizia `#00007F`, cor nunca pedida
-        a marca dos 8 tons  apagava em todos (`data-hef-quando` compara com `#0000FF`)
-        a tira              pintava o hex CRU e ainda aplicava `opacity:0.5`: o brilho
-                            escurecia DUAS vezes
-
-    A cura é a INVERSÃO pela fórmula do produto, não uma divisão (`127/0.5` dá 254 e a marca
-    seguiria apagada por um): aplica-se a conta do dono (`_com_o_brilho`) aos tons e vê-se qual
-    produz a cor acesa, como `lightbar_actions.nome_do_desenho` faz com os oito padrões.
-
-    A varredura é de `monta.TOM_DA_CASA`, OS CATORZE, não os onze da guia: inverte *o que o produto
-    pode ter ACESO*, não *o que a guia oferece hoje*. Um perfil salvo no `#0080FF` a 50% acende
-    `#004080`; varrer só os onze devolveria o escuro e a caixa mostraria uma cor nunca pedida por
-    causa de uma poda de tela (:data:`FORA_DA_GUIA`, 11/09/2026).
-
-    Sem casamento a efetiva volta inteira (cor que não é tom da casa, como o global `#2850B4`, que a
-    82% acende outro hexa): mostra-se o que está no plástico; inventar um pedido seria afirmar
-    escolha que ninguém fez.
-
-    O preto não casa e o casamento tem de ser ÚNICO (A-MARCA-DA-COR-NAO-SOME-01, 24/09/2026):
-    devolver o PRIMEIRO tom que casasse fazia, a 0% (todos acendem `(0, 0, 0)`), a coluna de quem
-    apagou pelo trilho dizer azul, o X da cor dele sumir dos outros três e o P1 ganhar X na PRÓPRIA
-    cor (medido no piloto, com o clique). Ver `_o_tom_que_acende`.
-
-    :param efetiva: o `lightbar_rgb` do daemon, ou `None`/vazio quando não há.
-    :param brilho: `brilho_aceso`. `None` ou `1.0` devolvem a efetiva sem varrer (a 100% as escalas
-    são a mesma).
-    """
     if not efetiva:
         return efetiva
     if brilho is None or brilho >= 1.0:
@@ -628,26 +375,6 @@ def cor_escolhida(efetiva: Any, brilho: float | None) -> Any:
 
 def _o_tom_que_acende(efetiva: Any,
                       brilho: float | None) -> tuple[int, int, int] | None:
-    """O tom da casa que, COM ESTE BRILHO, acende a cor publicada — ou `None`.
-
-    É a varredura de `cor_escolhida` com a conta do dono (`_com_o_brilho`). Devolve `None` em vez da
-    efetiva porque o chamador precisa saber se a luz acesa DISSE a cor: é aí que a escada de
-    `_a_cor_de_agora` desce um degrau. `None` em três casos (os dois primeiros medidos no piloto,
-    com o clique, em 24/09/2026):
-
-    * **nenhum tom casa**: a luz publicada é de OUTRO brilho. O gesto `brilho` grava no disco antes
-    de o daemon publicar a luz nova (o `state_full` guarda a leitura do nó por 1 s), e por meio
-    segundo cada tique invertia a luz velha com o brilho novo;
-    * **a luz está apagada**: a 0% os catorze acendem preto, e acima de 0% o `#000000` é o único que
-      acende preto; subindo o trilho a partir de 0% a coluna inteira virava preta por meio segundo.
-      Luz apagada não diz cor (o preto é banido como cor, ordem de 22/09 que
-      `led_control.cor_escolhida` guarda); a de quem apagou pelo «Desligar» está GRAVADA com brilho
-      0%, e o degrau seguinte da escada a devolve;
-    * **mais de um tom casa**: de 0,4% a 0,7% o vermelho, o rosa e o laranja acendem `(1, 0, 0)`, e
-      há trios iguais no azul e no verde. Devolver o primeiro da tabela seria escolher pelo usuário.
-
-    A 100% (ou sem brilho) não há conta a desfazer: a luz é o tom, se for um dos catorze.
-    """
     import monta
 
     if not efetiva:
@@ -676,26 +403,6 @@ CLASSE_DA_INCERTA = "incerta"
 
 
 def estado_da_tira(recado: str | None) -> str:
-    """Qual dos três estados a tira desenha — **perguntado ao motor**.
-
-    O discriminador é o PRIMEIRO retorno de `interface/cartao_do_controle.rotulo_lightbar`, não o
-    segundo: a cor devolvida é a BASE do accent e vem PREENCHIDA no ramo em que o motor avisa que
-    a luz pode não estar no plástico (Steam); lê-la como "há luz?" colapsa dois estados (defeito que
-    a `a02_controles` mediu em 02/09/2026). Os quatro ramos (`controller_card.rotulo_lightbar`):
-
-        (None, rgb)                        cor conhecida e acesa      → acesa
-        "Lightbar: apagada"                fonte NOSSA, desligada     → apagada
-        "A Steam tem este controle aberto" quem segura o `fd`         → incerta
-        "Lightbar: cor desconhecida"       sem fonte, ou sem rgb      → incerta
-
-    O modo Nativo não é ramo (D-2409-NO-NATIVO-A-TELA-MOSTRA-A-COR): a barra é do Hefesto e a tira
-    desenha a cor como em todo modo.
-
-    A frase da apagada não se digita, se PERGUNTA (só `ROTULO_LIGHTBAR_SEGURADA` é constante
-    exportada; `a02_controles.ROTULO_DA_LUZ_APAGADA` já faz isto na aba irmã): a entrada mínima que
-    só o ramo "apagada" atende. Uma segunda derivação envelheceria calada se o motor trocasse a
-    frase, e a aba voltaria a colapsar "apagada" com "não sei".
-    """
     from .a02_controles import ROTULO_DA_LUZ_APAGADA
 
     if recado is None:
@@ -704,22 +411,6 @@ def estado_da_tira(recado: str | None) -> str:
 
 
 def o_coop_manda(state: dict[str, Any]) -> bool:
-    """O co-op está DE FATO numerando mais de um controle?
-
-    Não se lê `coop.enabled`: `status_actions.texto_do_coop_derrubado` registra que
-    `CoopManager.disable()` não zera `coop_enabled`, então o `state_full` segue com
-    `coop.enabled=True` e `coop.players=1`, indistinguível de 'co-op desligado' (medido em
-    02/09/2026, co-op parado e dois controles: `"coop": {"enabled": true, "players": 1, "mesa": [uma
-    entrada]}`).
-
-    Quem manda nas cinco lâmpadas é a CAMADA de co-op do merge
-    (`backend_pydualsense._merged_desired_for_key`, a segunda de cinco), que só opina com mais de um
-    jogador. Ler o booleano mandaria o `player` pedir um `coop.sync` inútil numa mesa de um jogador
-    e deixaria sem escrever o override que acende ali (`_acender_o_numero`). Em 25/09/2026
-    (O-CO-OP-LOCAL-SAI-01) o ramo seguiu de pé: o Hefesto publica o número da mesa
-    (`CoopManager._apply_coop_player_leds`, só com `players > 1`) e o co-op não é modo que se liga
-    (D-2409-O-CO-OP-LOCAL-SAI); esta função responde «há mais de um jogador».
-    """
     coop = state.get("coop")
     if not isinstance(coop, dict):
         return False
@@ -730,47 +421,12 @@ def o_coop_manda(state: dict[str, Any]) -> bool:
 
 
 def dica_da_luz(nome: str, via: str, recado: str) -> str:
-    """A dica da célula LEDs: o controle VIVO, e só o que este pacote MEDE.
-
-    Decisões de 02/09/2026: «a palavra ACESO sai do texto» e «a interface mostra o que tá conectado
-    e não o controle do mockup». O desenho trazia `title="O Cosmic Red aceso: as duas tiras na cor
-    escolhida, e as cinco lâmpadas no padrão do Player 1."`: o nome era o do mockup (a mesma coluna
-    escrevia `P1 • White • USB` no rótulo e `Cosmic Red` na dica), e `aceso` afirma estado do
-    aparelho que ninguém confere (a GTK já a tirou em 25/08, `lightbar_actions._PREFIXO_DESENHO`).
-
-    A frase do desenho das 5 luzes saiu junto: *"Desenho que mandamos: desenho do PN — automático"*
-    afirma o MERGE do backend (`_merged_desired_for_key`: default global < AUTOMÁTICA < override
-    por-uniq < co-op < jogo), e **este pacote não vê o override por-uniq**. O `state_full` publica
-    por controle as chaves de `ipc_handlers._enrich_controllers_per_controller` (`lightbar_rgb`,
-    `lightbar_on`, `lightbar_source`, `player_slot`, `inputs`…), nenhum do desejado
-    (ele publica `player_slot`, NÃO `player_leds`); e o override é onde a GTK escreve
-    ao aplicar um desenho (`lightbar_actions._enviar_player_leds` → `player_leds_set_detalhado(…,
-    uniq=…)` → `_apply_por_uniq` → `apply_output_for`). Reproduzido em 02/09/2026 com o merge real e
-    nenhum aparelho (dublê de `test_troca_de_player_01_a_escolha_sobrepoe.py`): com override
-    `[T,F,F,F,T]` a tela dizia "desenho do P2 — automático" e o fio levava `[T,F,F,F,T]`. Regra de
-    produto: se não está mostrando agora, não há informação para mostrar no produto.
-
-    O que sobra é o que se mede: a frase da BARRA é o primeiro retorno de
-    `controller_card.rotulo_lightbar` (a dos cards da GTK, que sabe os quatro estados em que a cor
-    publicada **não** está no plástico). `""` quando não há ressalva.
-
-    A frase do co-op saiu (O-CO-OP-LOCAL-SAI-01, 25/09/2026, D-2409-O-CO-OP-LOCAL-SAI): tratava o
-    co-op como modo que se liga, mas o Hefesto dá um controle virtual a cada jogador sempre e numera
-    as lâmpadas até o jogo numerar (D-0211-A-LUZ-DE-JOGADOR-E-DO-JOGO); e o que explicava (escolher
-    desenho à mão não adianta) perdeu o assunto em 07/09, quando a botoeira saiu. **A dica é a mesma
-    com um jogador ou quatro**; régua: `tests/unit/test_o_co_op_local_saiu.py`.
-
-    :param nome: o modelo VIVO, o que a mesa sabe, nunca o do desenho.
-    :param via: `USB`/`BT` de agora; `—` ou vazio some da frase (um travessão entre parênteses não
-    diz nada). :param recado: o primeiro retorno de `rotulo_lightbar`, ou `""`.
-    """
     frases = [recado] if recado else []
     quem = f"{nome} ({via})" if via and via != "—" else nome
     return (f"{quem} · " + " · ".join(frases)) if frases else quem
 
 
 def _da_mesa(ctx: Contexto, uniq: str) -> dict[str, Any]:
-    """O item da MESA daquele controle, ou `{}`."""
     for m in ctx.mesa:
         if str(m.get("uniq") or "") == uniq:
             return m
@@ -778,16 +434,6 @@ def _da_mesa(ctx: Contexto, uniq: str) -> dict[str, Any]:
 
 
 def _numero(ctx: Contexto, c: dict[str, Any]) -> int:
-    """O número deste controle, pela regra do MOTOR — que tem UM dono.
-
-    `app/actions/base.numero_do_controle` (COR-01/D6): o `player_slot` de sessão, que sobrevive a
-    desconectar e reconectar, com queda para a posição (uma cópia por tela dava duas verdades sobre
-    qual é o 'Controle 1'). Esta aba tinha a terceira cópia, errada: o rótulo lia só `player`,
-    `None` para quem não joga co-op, e escrevia `Modelo: P—` com o botão `2` ACESO logo abaixo (D2,
-    02/09/2026); a quarta estava no gesto `auto` (`player_slot or player or 1`). A mesa já chama o
-    motor (`mesa_viva.mesa_do_estado` põe `numero_do_controle(entrada)` em `jogador`): ler dali
-    concorda com a fita e o cabeçalho; perguntar ao motor é a queda para o controle fora da mesa.
-    """
     da_mesa = _da_mesa(ctx, str(c.get("uniq") or "")).get("jogador")
     if isinstance(da_mesa, int) and not isinstance(da_mesa, bool):
         return da_mesa
@@ -797,7 +443,6 @@ def _numero(ctx: Contexto, c: dict[str, Any]) -> int:
 
 
 def _cor_do_plastico(slug: str) -> str:
-    """O hex da casca daquele modelo, ou `""` quando ninguém sabe ainda."""
     if not slug:
         return ""
     try:
@@ -810,30 +455,6 @@ def _cor_do_plastico(slug: str) -> str:
 
 def um_botao_de_player(nome: str, meu: int, n: int,
                        dono: dict[str, Any] | None, *, quantos: int) -> str:
-    """Um número, na coluna de UM controle: dá-lo a este troca-o com o dono.
-
-    Dois chamadores, um dono: o gerador `aba04.py` (mockup) e o pacote (a cada tique, a fileira
-    viva). Duas escritas deixariam o botão do desenho e o do produto divergirem sem ninguém ver.
-
-    O dono só existe se estiver na mesa (31/08/2026): o `title` dizia *"o Galactic Purple, que tem o
-    3 hoje"* com ele DESCONECTADO.
-
-    Quatro estados (ver `ANEL_INCERTO`); a tela mostrava dois, e o terceiro caía no primeiro:
-
-        livre            ninguém tem este número                  sem anel
-        tomado           a cor do dono é conhecida                anel cheio, na cor do plástico
-        tomado, sem cor  o dono está aqui, a cor não chegou       anel TRACEJADO
-        fora da mesa     não há controles bastante                apagado, e a dica diz o número
-
-    O quarto nasceu de um clique (03/09/2026, produto instalado, UM controle): a dica dizia "Player
-    3 — livre.", o botão era idêntico ao 1 e clicar devolvia `RuntimeError: Esse número é maior do
-    que a quantidade de controles ligados`. Com `quantos=1` valia para TRÊS dos quatro botões.
-
-    `quantos` é a MESA, não os donos: o daemon compara o número com **quantos controles estão
-    ligados**, e `donos` só tem os com item de mesa; contar `donos` diria "fora da mesa" a um número
-    que o produto aceitaria. KEYWORD-ONLY e SEM PADRÃO de propósito: com padrão, quem esquecesse
-    voltaria calado a um dos estados acima.
-    """
     cor = _cor_do_plastico(str(dono.get("cor") or "")) if dono else ""
     onde = (f'data-hef="{endereco_do_anel(n)}" '
             f'data-hef-alvo="{ALVO_DO_PLASTICO}"')
@@ -861,15 +482,6 @@ def um_botao_de_player(nome: str, meu: int, n: int,
 
 def fileira_de_players(nome: str, meu: int, donos: dict[int, dict[str, Any]],
                        recuo: str = "", *, quantos: int) -> str:
-    """Os quatro botões de uma coluna, em HTML — o miolo de `.players`.
-
-    A fileira inteira, não um endereço por botão: o que muda é **qual botão fica `on`** e **o texto
-    da dica**, e o pintor (`hefesto_vivo.escrever`) escreve texto, largura, fundo, valor e HTML,
-    **classe não**. Com um `data-campo` por botão só entraria texto, e texto num `<button>` apaga o
-    anel do dono dentro dele. O alvo `html` é o degrau da fita e do mapa do gabinete: bloco cujo
-    conteúdo muda com a mesa se troca inteiro (o ouvinte de clique é delegado no documento, trocar o
-    HTML não desliga botão). `quantos` atravessa: ver `um_botao_de_player`.
-    """
     return "\n".join(recuo + um_botao_de_player(nome, meu, n, donos.get(n),
                                                 quantos=quantos)
                      for n in NUMEROS)
@@ -879,13 +491,12 @@ ENDERECO_DO_BRILHO_DAS_LUZES = "brilho-luzes"
 GESTO_DO_BRILHO_DAS_LUZES = "brilho-luzes"
 ROTULO_DO_BRILHO_DAS_LUZES = {
     "fraco": "Fraco",
-    "medio": "Médio",  # (noqa-acento)
+    "medio": "Médio",
     "forte": "Forte",
 }
 
 
 def fileira_de_brilhos_das_luzes(escolhido: str, recuo: str = "") -> str:
-    """As três pílulas de UM controle, em HTML — o miolo da `.brilhos`."""
     from hefesto_dualsense4unix.core.led_control import BRILHOS_DAS_LUZES
 
     botoes = []
@@ -902,7 +513,6 @@ _TEM_AS_PILULAS: bool | None = None
 
 
 def a_pagina_tem_as_pilulas() -> bool:
-    """A página PUBLICADA tem onde pôr as três pílulas do brilho das luzes?"""
     global _TEM_AS_PILULAS
     if _TEM_AS_PILULAS is None:
         from hefesto_dualsense4unix.interface import onde
@@ -916,13 +526,6 @@ def a_pagina_tem_as_pilulas() -> bool:
 
 
 def brilho_das_luzes_do_controle(p: dict[str, Any] | None, uniq: str) -> str:
-    """A palavra do brilho das luzes de número DAQUELE controle, lida do perfil.
-
-    A ordem do `brilho_do_controle`: o override por controle vence a seção global, que vence o
-    padrão do esquema (`LedsConfig.player_led_brightness`, o Fraco). Aqui só se lê o disco; no
-    aparelho quem resolve é o daemon. Sem perfil lido devolve o padrão, não `""`: todo controle
-    nasce no Fraco (decisão de produto).
-    """
     from hefesto_dualsense4unix.core.led_control import (
         BRILHO_DAS_LUZES_PADRAO,
         BRILHOS_DAS_LUZES,
@@ -942,7 +545,6 @@ def brilho_das_luzes_do_controle(p: dict[str, Any] | None, uniq: str) -> str:
 
 def brilho_das_luzes_acesas(c: dict[str, Any] | None, p: dict[str, Any] | None,
                             uniq: str) -> str:
-    """A palavra do brilho que as luzes de número DESTE controle acendem agora."""
     from hefesto_dualsense4unix.core.led_control import BRILHOS_DAS_LUZES
 
     vivo = (c or {}).get("brilho_das_luzes")
@@ -953,37 +555,6 @@ def brilho_das_luzes_acesas(c: dict[str, Any] | None, p: dict[str, Any] | None,
 
 def desenho_da_luz(tinta: str, brilho: float, jogador: int, dica: str = "",
                    recuo: str = "", estado: str = "") -> str:
-    """O miolo do `.aceso`: as duas tiras e as cinco lâmpadas, VIVAS.
-
-    Antes (02/09/2026, dois controles) o pacote escrevia a palavra `Aceso` por um `data-campo` de
-    alvo `texto`; `escrever()` faz `el.textContent = t`, que **apaga os filhos**, e as tiras e
-    lâmpadas sumiam no primeiro tique (a régua do mockup contava como PRODUTO, porque o valor MUDOU;
-    mesma família do `balanceado` dentro dos botões da Vibração e da contagem dentro do `<tbody>` da
-    Perfis). A pergunta que vale para toda aba: *isto é um DADO ou é o DESENHO?* Desenho cujo
-    conteúdo muda com o dado se troca INTEIRO, pelo alvo `html`, como a fita, o mapa do gabinete e a
-    fileira de players.
-
-    Um dono, dois chamadores: o gerador `aba04.py` (mockup) e o pacote (produto, a cada tique).
-    Tudo tem dono no motor: as lâmpadas saem de `monta.luzinhas`
-    (`core/led_control.player_led_pattern`, o MESMO padrão do daemon); a tinta é `_tinta`; se HÁ cor
-    a afirmar quem decide é `controller_card.rotulo_lightbar` (o chamador passa `""` quando não há);
-    a `dica` é `dica_da_luz`.
-
-    A dica viaja nas TRÊS peças, não na célula: `title` é atributo e o piloto não tem alvo de
-    pintura para atributo (os alvos são `texto`, `largura`, `fundo`, `valor`, `html`, `classe` e
-    `cor`), então o da célula ficava CONGELADO (dizia *"O Cosmic Red aceso…"* na coluna de um
-    controle branco). Nas peças entra pelo alvo `html` e muda com a mesa. RELATO: um alvo `titulo`
-    no piloto curaria as dezenove dicas congeladas desta aba de uma vez.
-
-    :param tinta: o hex JÁ no tom da casa. `""` desenha a tira APAGADA (`TIRA_APAGADA`), nunca uma
-    tira sem estilo. Com `estado=INCERTA` não é olhada: quem não sabe não pinta. :param brilho: de
-    0.0 a 1.0, a opacidade das duas tiras ACESAS (a apagada não tem brilho). :param jogador: o
-    número deste controle, a ÚNICA fonte das cinco lâmpadas desde 07/09/2026: espelham a linha
-    `Jogador`, e a célula `LEDs` não diverge do número da célula de cima. :param dica: a frase de
-    `dica_da_luz`, ou `""` (sem dica, peças sem `title`). :param estado: `ACESA`, `APAGADA` ou
-    `INCERTA`, o que `estado_da_tira` respondeu. `""` = **sem estado declarado**, e aí a tinta
-    decide: é o que o MOCKUP sabe, sem motor a perguntar. Nunca vale `INCERTA` por omissão.
-    """
     import monta
 
     incerta = estado == INCERTA
@@ -1010,13 +581,6 @@ CAIXA_DA_COLUNA = ".ctrl"
 
 
 def _folha_do_plastico(mesa: list[dict[str, Any]], caixa: str) -> str:
-    """A folha viva do casco, com o dono que a aba Navegação já tem.
-
-    Importa tarde de propósito, como o `import monta` das outras funções: os pacotes das dez abas se
-    registram no import, e uma dependência no topo entre dois amarraria a ordem de carga. Um dono,
-    dois chamadores (como `fileira_de_players` e `desenho_da_luz`): copiá-la daria duas leituras do
-    `ds_limpo.svg` que divergem no primeiro modelo novo.
-    """
     from . import a06_navegacao
 
     return a06_navegacao.folha_do_plastico(mesa, caixa)
@@ -1027,13 +591,11 @@ ALVO_DAS_LAMPADAS = '[id*="-led-jogador-"]'
 
 BARRA_APAGADA = "initial"
 
-LUZ_APAGADA = "#3f4350"
 
 ESCOPO_DO_DESENHO = ".luz-grade"
 
 
 def token_das_luzinhas(nome: str) -> str:
-    """O valor de um token do `CSS_LUZINHAS` — PERGUNTADO a ele, nunca digitado."""
     import re
 
     import monta
@@ -1047,13 +609,6 @@ def token_das_luzinhas(nome: str) -> str:
 
 
 def tokens_da_luz() -> str:
-    """As duas cores das lâmpadas, declaradas onde o DESENHO as alcança.
-
-    Um dono, dois chamadores (como `fileira_de_players`): o gerador as põe na folha da página (a
-    o mockup se vê sem daemon); o pacote as põe na folha VIVA, porque a página PUBLICADA ainda não
-    as tem. Duas escritas dariam dois brancos na mesma célula. O `--luz-apagada` NÃO entra, a
-    mordida decidiu: ver `LUZ_APAGADA`.
-    """
     return (f"{ESCOPO_DO_DESENHO}{{"
             f"--led-apagado:{token_das_luzinhas('--led-apagado')};"
             f"--led-aceso:{token_das_luzinhas('--led-aceso')}}}")
@@ -1061,33 +616,6 @@ def tokens_da_luz() -> str:
 
 def folha_da_luz(luzes: dict[str, tuple[str, int | None]],
                  caixa: str = CAIXA_DA_COLUNA) -> str:
-    """A folha viva da LUZ: a barra e as cinco lâmpadas do DESENHO GRANDE.
-
-    Medido no DOM vivo (03/09/2026, UM controle no cabo,
-    ``ensaios/a_luz_do_desenho_e_a_luz_do_aparelho.py``): o aparelho dizia (0, 0, 255) e o desenho
-    acendia (126, 184, 212), e o número 1 pedia a lâmpada 3 e o desenho não acendia nenhuma. O
-    `#7EB8D4` é o `--luz` que o GERADOR crava no `<g>`, a cor do MOCKUP parada sob um hex que já
-    dizia `#0000FF`.
-
-    Uma folha, não um campo (como `folha_do_plastico`): o pintor escreve texto, largura, fundo,
-    valor, `innerHTML`, classe, cor, atributo e `--plastico`, **nenhum escreve `--luz`**. Reescrever
-    o SVG por `innerHTML` custaria as 370 linhas do desenho a cada meio segundo e nunca sossegaria
-    (o navegador normaliza a marcação); o `innerHTML` de um `<style>` é TEXTO e volta como foi
-    escrito.
-
-    O `!important` é o único caminho: o `--luz` do mockup mora no atributo `style` do `<g>` e
-    declaração de linha vence folha; a marca `led-on` é cravada nos `<rect>` que o MOCKUP escolheu e
-    só some do cálculo com regra `!important` de igual especificidade. A ORDEM das duas regras de
-    lâmpada decide: as cinco apagam primeiro, as do padrão acendem depois (as duas valem (0,3,0) e
-    `!important`, o último ganha; na ordem inversa a lâmpada recém-acesa apagaria).
-
-    Sem cor a afirmar, a barra apaga (se não está mostrando agora, não há informação para mostrar no
-    produto), nos quatro lugares: um lugar sem controle recebe as regras de apagado, senão o
-    `--luz` do mockup fica aceso num lugar que diz "Desconectado".
-
-    :param luzes: por lugar (`p1`…`p4`), o par `(hexadecimal da barra, número)`. Hex vazio ou `—`
-    apaga a barra; número `None` apaga as cinco lâmpadas; lugar ausente é tratado como apagado.
-    """
     from hefesto_dualsense4unix.core.led_control import player_led_pattern
 
     from . import TODOS_OS_LUGARES, TRAVESSAO
@@ -1114,22 +642,6 @@ def folha_da_luz(luzes: dict[str, tuple[str, int | None]],
 
 
 def o_lugar_vazio() -> dict[str, str]:
-    """O que a coluna SEM controle mostra nos dois desenhos da aba.
-
-    Pedido de 21/09/2026, zero controles: os LEDs da linha do P3 e do P4 aparecem, mas
-    apagados, diferentes do P1 e do P2 (o P1 e o P2 mostravam as duas tiras ACESAS no
-    azul e no vermelho do mockup, porque o alvo `html` fica fora do travessão e ninguém repintava; o
-    P3 e o P4 um travessão seco).
-
-    * Linha LEDs = o desenho apagado: as duas tiras em `TIRA_APAGADA` e as cinco lâmpadas sem
-    nenhuma acesa (`monta.luzinhas(0)`); lugar vazio não tem número, acender o padrão do P1 diria
-    um. * Linha Jogador = o travessão (não há número a escolher, e é a palavra que o próprio desenho
-    usa ali); antes o P1 e o P2 a deixavam em branco (a folha esconde os botões do lugar esvaziado)
-    e o P3 e o P4 escreviam `—`. * O estilo vai NO travessão: a tinta cinza e o centro de
-    `.ctrl.vazia[data-conectado="nao"] .nada` não valem para o lugar que ESVAZIOU (não é `.vazia`);
-    medido na foto de 21/09 o traço do P1 saía branco e à esquerda do cinza centrado do P3. Regra
-    nova na folha seria pixel da página publicada; esta é a mesma, no elemento.
-    """
     pilulas = ({ENDERECO_DO_BRILHO_DAS_LUZES: ""} if a_pagina_tem_as_pilulas() else {})
     return {
         "luz": desenho_da_luz("", 1.0, 0, estado=APAGADA),
@@ -1212,12 +724,10 @@ _exigir_o_catalogo_da_luz_inteiro()
 
 
 def token_da_base(base: str) -> str:
-    """O valor da lista para uma base: `base:respirar`."""
     return f"{PREFIXO_DA_BASE}{base}"
 
 
 def base_do_token(valor: str) -> str | None:
-    """A base de um valor `base:<nome>` da lista, ou `None` (não é token, ou a base é de fora)."""
     if not valor.startswith(PREFIXO_DA_BASE):
         return None
     base = valor[len(PREFIXO_DA_BASE):]
@@ -1225,14 +735,12 @@ def base_do_token(valor: str) -> str | None:
 
 
 def rotulo_da_opcao(valor: str) -> str:
-    """O rótulo da lista para o nenhum efeito («—») ou `base:<nome>`."""
     if valor == SEM_EFEITO:
         return _sem_efeito.ROTULO
     return ROTULO_DA_BASE[base_do_token(valor) or ""]
 
 
 def dica_do_efeito(valor: str) -> str:
-    """A frase de uma linha sob a lista: a da opção escolhida; um efeito criado diz o que é."""
     if valor == SEM_EFEITO or not valor:
         return DICA_SEM_EFEITO
     base = base_do_token(valor)
@@ -1240,26 +748,16 @@ def dica_do_efeito(valor: str) -> str:
 
 
 def valores_da_biblioteca(biblioteca: dict[str, Any] | None = None) -> frozenset[str]:
-    """Os textos de perfil dos efeitos que a pessoa criou (o que a lista põe em «Seus efeitos»)."""
     guardados = meus_efeitos("luz") if biblioteca is None else biblioteca
     return frozenset(v for v in (efeito_do_item(i) for i in guardados.values()) if v is not None)
 
 
 def cor_da_base(cor: tuple[int, int, int]) -> tuple[int, int, int]:
-    """A cor com que uma base da lista nasce: a do controle; a barra preta vira branca."""
     return cor if cor != (0, 0, 0) else (255, 255, 255)
 
 
 def valor_da_lista_para(texto: str | None, proprios: frozenset[str] = frozenset(),
                         cor: tuple[int, int, int] | None = None) -> str:
-    """O que a lista mostra para o texto que o perfil guarda.
-
-    Um efeito que a pessoa criou aparece pelo texto dele. Um texto que não é de nenhum criado, tem o
-    ritmo com que a base nasce na lista e a cor que o controle acende agora (o arco-íris não leva
-    cor) é a própria base (`base:respirar`): a lista a escolheu. Qualquer outro texto fica como está
-    (a lista o oferece com o nome da base, em «Seus efeitos»): a barra faz o que o texto diz, não o
-    que a base diria, e a lista não mente.
-    """
     from hefesto_dualsense4unix.profiles.schema import ler_o_efeito_da_luz
 
     if not texto:
@@ -1277,7 +775,6 @@ def valor_da_lista_para(texto: str | None, proprios: frozenset[str] = frozenset(
 
 
 def efeito_do_item(item: Any) -> str | None:
-    """O texto de perfil de um efeito da biblioteca (`{nome, base, parametros}`), ou `None`."""
     from hefesto_dualsense4unix.profiles.schema import (
         RITMO_PADRAO_DA_LUZ,
         escrever_o_efeito_da_luz,
@@ -1300,12 +797,6 @@ def efeito_do_item(item: Any) -> str | None:
 def opcoes_do_efeito(biblioteca: dict[str, Any] | None = None,
                      escolhido: str | None = None,
                      cor: tuple[int, int, int] | None = None) -> str:
-    """As opções da lista: os grupos «Parado», «Que respira», «Que se move» e «Seus efeitos».
-
-    `escolhido` é o efeito do perfil quando nem a lista nem a biblioteca o dizem (um perfil
-    importado, ou um efeito que a pessoa apagou da biblioteca): ele entra com o nome da base, para a
-    lista nunca ficar em branco nem mentir que a luz está parada.
-    """
     import html as _html
 
     guardados = meus_efeitos("luz") if biblioteca is None else biblioteca
@@ -1338,7 +829,6 @@ def opcoes_do_efeito(biblioteca: dict[str, Any] | None = None,
 
 
 def efeito_do_controle(p: dict[str, Any] | None, uniq: str) -> str | None:
-    """O efeito do controle no perfil CRU: o do override, senão o do perfil. `None` = sem efeito."""
     if not isinstance(p, dict):
         return None
     leds = p.get("leds")
@@ -1353,11 +843,6 @@ def efeito_do_controle(p: dict[str, Any] | None, uniq: str) -> str | None:
 
 
 def perfil_da_lista_de_efeito(p: dict[str, Any] | None) -> dict[str, Any] | None:
-    """O perfil de onde a lista de efeitos lê: o ativo, ou, SEM perfil ativo, o do computador.
-
-    O efeito que a pessoa escolheu sem perfil ativo vai ao ``maquina.json`` (o padrão do
-    computador); ler o perfil vazio ali mostrava «—» sobre um efeito guardado.
-    """
     if p:
         return p
     try:
@@ -1374,8 +859,6 @@ def perfil_da_lista_de_efeito(p: dict[str, Any] | None) -> dict[str, Any] | None
 def escolha_da_lista(p: dict[str, Any] | None, uniq: str,
                      proprios: frozenset[str] = frozenset(),
                      cor: tuple[int, int, int] | None = None) -> str:
-    """O que a lista de efeitos mostra: o efeito guardado, ou «—» sem efeito. A barra apagada é
-    o Brilho em 0%, e a lista continua dizendo o efeito que volta com a luz."""
     return valor_da_lista_para(
         efeito_do_controle(perfil_da_lista_de_efeito(p), uniq), proprios, cor)
 
@@ -1475,25 +958,10 @@ from . import gesto  # noqa: E402
 
 
 def _uniq(o: dict[str, Any]) -> str:
-    """O `uniq` do controle onde o usuário clicou. Vazio = clique solto, e recusa."""
     return str(o.get("uniq") or "")
 
 
 def sem_resposta_do_daemon() -> RuntimeError:
-    """O erro de "o Hefesto não respondeu" — e a frase é do MOTOR, não daqui.
-
-    Até 02/09/2026 os botões `cor`, `apagar` e `auto` jogavam fora o booleano de
-    `p.led_set(...)`/`p.chamar(...)`. `ipc_bridge._safe_call` devolve `(False, None)` para daemon
-    offline, socket ausente, timeout e erro JSON-RPC, e o clique sumia sem uma palavra (o quarto
-    gesto, `player`, já lia `(ok, motivo)`).
-
-    A frase é `lightbar_actions._AVISO_HEFESTO_DESLIGADO`, a da janela GTK no mesmo evento (duas
-    telas dizendo coisas diferentes do mesmo daemon desligado seria a segunda verdade). É privada
-    por convenção de nome, como o `lightbar_actions` lê `footer_actions._lista_de_secoes`; RELATADO:
-    merece nome público, em `app/actions/lightbar_actions.py`, fora deste arquivo. Já vem hedged
-    (*"o Hefesto **pode** estar desligado"*): o `bool` do bridge colapsa quatro causas, e afirmar
-    uma seria inventar diagnóstico.
-    """
     from hefesto_dualsense4unix.app.actions import lightbar_actions
     from hefesto_dualsense4unix.app.ipc_bridge import erro_sem_resposta
 
@@ -1501,27 +969,11 @@ def sem_resposta_do_daemon() -> RuntimeError:
 
 
 def _so_abriu_o_seletor(o: dict[str, Any]) -> bool:
-    """O clique é a ABERTURA de um `<input>`, e não uma escolha do usuário.
-
-    `tipo` (o `tagName`) e `evento` (o `ev.type`) vêm do BOOTSTRAP em todo clique. Um `<input
-    type="color">` dispara `click` ao abrir, com o valor VELHO, e `change` ao confirmar; só o
-    segundo é pedido. Sem `evento` no clique nada muda (as provas do contrato chamam o gesto com a
-    carga mínima): só fecha quando os DOIS campos dizem abertura.
-
-    Vale para o trilho (03/09/2026) com o tempo invertido: um `<input type="range">` clicado na
-    pista dispara `input`, `change` e depois `click`; o BOOTSTRAP escuta `change` e `click`, e sem o
-    guarda cada clique viraria DUAS gravações no perfil e DUAS escritas no rádio. Nos dois casos o
-    pedido é o `change` e a resposta certa é sair calado (recusar dizendo poria erro na tela por um
-    gesto feito uma vez). O seletor de cor saiu da guia (:data:`FORA_DA_GUIA`, 11/09/2026) e o
-    guarda FICA, chamado hoje pelo `brilho`; a medição do caso de cor explica por que ele existe
-    (não é só para `range`).
-    """
     return (str(o.get("tipo") or "").lower() == "input"
             and str(o.get("evento") or "").lower() == "click")
 
 
 def _o_dono_da_frase() -> Any:
-    """`LightbarActionsMixin`, importado TARDE — e a demora é obrigatória."""
     from hefesto_dualsense4unix.app.actions.lightbar_actions import (
         LightbarActionsMixin,
     )
@@ -1530,18 +982,6 @@ def _o_dono_da_frase() -> Any:
 
 
 class _Janela:
-    """O "host" mínimo que `app/textos_de_aplicacao.py` sabe interrogar.
-
-    Não é uma janela e não precisa ser. As leituras que decidem a frase de um desfecho
-    (`alvo_fora_da_mesa`, `modo_nativo_manda_no_output`, `mesa_vazia`) perguntam por `getattr` a um
-    objeto qualquer; a GUI estável passa a si mesma e a aba Status as publica a cada tique do
-    `state_full` (`status_actions.py`: `_target_uniq_by_index` em `_update_target_maps`,
-    `_modo_nativo_ligado` em `_sync_modo_nativo_manda_no_output`, `_coop_ligado` em
-    `_sync_coop_governa_luzes`). Esta interface tem os MESMOS dados (`ctx.state` é o `state_full`);
-    falta o objeto com os nomes que o dono da frase conhece. Nenhuma regra de texto se reescreve
-    deste lado.
-    """
-
     _alvo_de_edicao: Any
     _edit_target_uniq: str | None
     _edit_target_label: str | None
@@ -1553,20 +993,16 @@ class _Janela:
                  "_edit_target_uniq", "_modo_nativo_ligado", "_target_uniq_by_index")
 
     def _edit_uniq(self) -> Any:
-        """O alvo de edição — EMPRESTADO do dono, não reescrito aqui."""
         return _o_dono_da_frase()._edit_uniq(self)
 
     def _uniqs_conectados(self) -> list[str]:
-        """Os MACs da mesa na ordem do índice — EMPRESTADO do dono (R-14)."""
         return list(_o_dono_da_frase()._uniqs_conectados(self))
 
     def _quantos_recebem_o_desenho(self) -> int:
-        """Quantos controles este clique atinge — PERGUNTADO ao dono."""
         return int(_o_dono_da_frase()._quantos_recebem_o_desenho(self))
 
 
 def _janela_do_desfecho(ctx: Contexto, uniq: str, rotulo: str = "") -> Any:
-    """Um `_Janela` com o estado DESTA mesa, para a frase do desfecho."""
     from hefesto_dualsense4unix.app.alvo_de_edicao import definir_alvo
 
     janela = _Janela()
@@ -1580,13 +1016,11 @@ def _janela_do_desfecho(ctx: Contexto, uniq: str, rotulo: str = "") -> Any:
 
 
 def _nome_da_coluna(ctx: Contexto, uniq: str) -> str:
-    """O rótulo daquele controle para a frase de guardado — o nome VIVO da mesa."""
     casa = _da_mesa(ctx, uniq)
     return str(casa.get("nome") or "")
 
 
 def _textos_do_desfecho(brilho: float | None) -> tuple[str, str]:
-    """O par (assunto, frase feliz) daquele gesto — e os dois saem da GTK."""
     from hefesto_dualsense4unix.app.actions import lightbar_actions
 
     pct = 100 if brilho is None else round(brilho * 100)
@@ -1601,52 +1035,6 @@ def _escrever_a_cor(ctx: Contexto, p: Any, uniq: str,
                     rgb: tuple[int, int, int], *,
                     escolha: bool = False,
                     brilho: Any = _DO_PERFIL) -> str | None:
-    """O CAMINHO ÚNICO de escrita de cor desta aba — com o brilho e com a frase.
-
-    É o `_aplicar_cor_no_controle` da GTK (`app/actions/lightbar_actions.py`) no que esta tela pode
-    ter.
-
-    **Guarda de cor única** (desde 08/09/2026). `escolha=True` a liga no gesto que ESCOLHE um tom
-    (`cor`). `brilho` reenvia a cor que o controle JÁ TEM com outro fator, e deslocá-la trocaria a
-    cor da barra num arraste.
-
-    :return: o RECADO quando a cor pedida foi deslocada, senão `None`.
-
-    **`brilho` chega pronto ou se pergunta ao perfil** (03/09/2026, o trilho que grava). Os gestos
-    de COR pintam com o guardado: o default `_DO_PERFIL` lê `brilho_aceso`, o MESMO número que a
-    coluna imprime. O `brilho` passa o valor porque precisa aplicar o que ACABOU de ser escolhido,
-    sem depender de a gravação em disco ter acontecido (um disco que recusasse a escrita levaria
-    junto a aplicação).
-
-    **1. O brilho viaja junto.** `p.led_set(rgb, uniq=uniq)` sem o argumento fazia o `led.set` cair
-    no default *"Ausente ou inválido -> assume 1.0"* (`ipc_handlers._handle_led_set`; o
-    `_payload_led_set` só põe o campo se passado): a coluna com `50%` no trilho mandava a cor a
-    100%, desfazendo o brilho calada. A GTK manda `brightness=self._current_brightness` em toda
-    escrita; aqui sai de `brilho_aceso`.
-
-    **2. O desfecho se lê do corpo do daemon.** `led_set` (`bool`) `True` só diz *"o daemon
-    respondeu"*. O corpo do `led.set` publica `aplicado_em`/`guardado_em` (APLICAR-VERDADE-01;
-    `led_set_detalhado` os entrega). Sem eles, com o modo nativo ligado (o backend muta toda escrita
-    de output) ou com o controle recém-saído da mesa, o clique saía **calado**: o piloto anotava
-    "aplicou" e a barra não mudava.
-
-    A frase é só de `textos_de_aplicacao.frase_do_desfecho`: `frase_do_envio` a chama e troca
-    *"aplicado"* por *"enviada"* no ramo feliz, porque por Bluetooth o firmware ACEITA E IGNORA
-    escritas de cor (medição em `_TOAST_COR_ENVIADA`, 330 mil escritas ignoradas com a barra
-    apagada). O `RuntimeError` no ramo do guardado não é "recusa": entre a frase no cartão e o
-    silêncio, o silêncio é a mentira; a GTK diz a mesma frase num toast neutro.
-
-    Por que o desfecho não escolhe o tom (fato substituído em 04/09/2026: o canal de aviso existe,
-    `{"recado": …}` pousa no cartão com tom de sucesso e vida de 6 s, o `brilho` o usa; desde
-    13/09/2026 a frase vai ao diário da janela, TELA-CALADA-01 e FRASES-E-DICAS-01): este caminho
-    não sabe QUAL dos desfechos aconteceu, `frase_do_desfecho` devolve UMA frase com as quatro
-    razões (recusa explicada, aplicado, guardado, nada aconteceu) já colapsadas, e reler
-    `destinos_da_aplicacao` aqui seria a segunda verdade sobre o payload (a ELO-MUDO-01 a inverteu:
-    *"antes a janela deduzia e o daemon era ignorado"*). O laranja é o erro mais barato. RELATO: um
-    segundo retorno de `frase_do_desfecho` dizendo qual destino venceu fecharia isto para as dez
-    abas (`app/textos_de_aplicacao.py`, fora deste arquivo). Por isso a comparação é com a frase
-    FELIZ, não com `aplicado_em`, e cala quando é a do caminho feliz.
-    """
     from hefesto_dualsense4unix.app.actions.lightbar_actions import frase_do_envio
 
     recado: str | None = None
@@ -1675,16 +1063,6 @@ def _escrever_a_cor(ctx: Contexto, p: Any, uniq: str,
 
 
 def _o_brilho_de_religar(cru: dict[str, Any] | None, uniq: str) -> float:
-    """O brilho em que a cor escolhida acende uma barra apagada.
-
-    A-04-PERGUNTA-AO-DAEMON-VIVO-01. É o que o perfil ATIVO dá ao controle (`brilho_do_controle`: o
-    próprio ou o do perfil) e o que o disco guarda depois do gesto (`_com_a_cor_gravada`). Quem
-    apagou pelo «Desligar» tem 0% gravado, e vale o do perfil, que ele herda quando o 0% sai.
-    Conferência de 25/09/2026: o «Desligar» atravessa a troca automática pela camada viva e o perfil
-    do jogo pode ter brilho próprio para o controle; ler só o do perfil acendia no brilho errado e
-    APAGAVA do disco o brilho gravado ali. Perfil a 0% (mesa inteira apagada) ou sem o campo legível
-    acende cheio: a cor escolhida tem de aparecer.
-    """
     leds = (cru or {}).get("leds") if isinstance(cru, dict) else None
     try:
         do_perfil = float(leds.get("lightbar_brightness", 1.0)) if isinstance(
@@ -1700,43 +1078,6 @@ def _o_brilho_de_religar(cru: dict[str, Any] | None, uniq: str) -> float:
 def _guardar_a_cor_no_perfil(ctx: Contexto, uniq: str,
                              rgb: tuple[int, int, int], *,
                              religar: bool = False) -> None:
-    """A cor que o usuário ESCOLHEU vai ao disco, no override daquele controle.
-
-    Medido no ensaio em 09/09/2026, duas caras vistas como uma: o controle branco ficava
-    oscilando entre a cor selecionada e
-    a cor azul, e o trilho ainda estava estranho.
-
-        no disco, o override do branco  {"leds": {"lightbar_brightness": 0.49}}
-        a cor que o usuário escolheu           em lugar NENHUM
-
-    `_escrever_a_cor` mandava a cor só ao daemon (`led_set_detalhado`), na camada VIVA por-uniq:
-    acende e some no primeiro evento que faça o resolvedor reler o perfil (replug, `profile.switch`,
-    reaplicação). Embaixo fica a camada automática, `player_slot_color(1)` = `#0000FF`, ou o global
-    do global, `#2850B4`: os dois são azuis, e é o azul que voltava. Mesma raiz do trilho: sem cor
-    no disco o gesto `brilho` só adivinhava a cor pela luz ACESA, já escalada (D8), e reescalava:
-    `#2850B4` a 80% -> 60% -> 70% -> 80% desceu para `(19,38,86)`, `(13,26,60)`, `(10,20,48)`;
-    **subindo o brilho, a cor escurecia** até o preto (ver a escada em `brilho`).
-
-    `_com_a_cor_gravada` já carimba a PROCEDÊNCIA (`lightbar_para_o_numero`) que `cores_sem_colisao`
-    lê para não fossilizar a escolha, e só tinha UM chamador (desligar o automático); a escolha de
-    um tom nunca passou por ele (fechado em 08/09/2026).
-
-    Quem grava a cor é quem a escolhe: um tom (`cor`, `escolha=True`). Apagar é o trilho em 0%
-    (o preto não é cor desde 22/09), e o `brilho` passa por fora: gravar ali congelaria no perfil
-    uma cor não pedida. `religar` é a cor escolhida numa barra em 0%: o 0% do controle sai do
-    override e ele volta ao brilho do perfil, o mesmo em que o `_escrever_a_cor` a acendeu.
-
-    Sem perfil no disco não há onde guardar e o gesto sai calado: a cor JÁ está no aparelho e um
-    cartão de recusa depois do ato diria que o produto não fez o que fez (o gesto `brilho` recusa na
-    ENTRADA, onde ainda dá). São dois estados: `active_profile` vazio, e o que nomeia um perfil que
-    o disco não tem (`FileNotFoundError: perfil não encontrado`; sete réguas caíram nele ao montar
-    contexto com perfil ativo sem semear arquivo). **A gravação é a SEGUNDA metade do gesto e não
-    pode derrubar a primeira**, já no plástico do controle.
-
-    O `except` é estreito de propósito, só `OSError`: um `except Exception` engoliria o
-    `ValidationError` de um perfil malformado e a cor sumiria do arquivo em silêncio, o defeito que
-    a função existe para matar.
-    """
     nome = perfil.nome_do_ativo(ctx.state).strip()
     dele = next((c for c in ctx.conectados
                  if str(c.get("uniq") or "") == uniq), None)
@@ -1755,13 +1096,6 @@ def _guardar_a_cor_no_perfil(ctx: Contexto, uniq: str,
 
 def _a_base_na_cor_nova(ctx: Contexto, nome: str, c: dict[str, Any],
                         rgb: tuple[int, int, int]) -> str | None:
-    """O texto da base da lista que este controle anima, reescrito na cor nova; `None` se não há.
-
-    A base nasce com a cor do controle daquele instante (`efeito_da_luz`). Trocar a cor depois sem
-    reescrever o efeito deixava a barra animando a cor velha, com a linha Cor dizendo a nova e a
-    lista mudando para «Seus efeitos». O arco-íris não leva cor, e um efeito que a pessoa criou
-    é do usuário: nenhum dos dois muda.
-    """
     from hefesto_dualsense4unix.profiles.schema import escrever_o_efeito_da_luz
 
     cru = perfil.ativo_que_vale(nome)
@@ -1777,7 +1111,6 @@ def _a_base_na_cor_nova(ctx: Contexto, nome: str, c: dict[str, Any],
 
 def _a_cor_guardada(cru: dict[str, Any] | None,
                     uniq: str) -> tuple[int, int, int] | None:
-    """A cor que o PERFIL guarda para este controle, ou `None` se não há."""
     dono = ((cru or {}).get("controllers") or {}).get(chave_do_override(uniq))
     rgb = ((dono or {}).get("leds") or {}).get("lightbar")
     if not rgb or len(tuple(rgb)) < 3:
@@ -1790,7 +1123,6 @@ def _a_cor_guardada(cru: dict[str, Any] | None,
 
 def _a_cor_guardada_que_vale(ctx: Contexto, cru: dict[str, Any] | None,
                              c: dict[str, Any]) -> tuple[int, int, int] | None:
-    """A cor gravada DESTE controle — ou `None` quando é FÓSSIL."""
     from hefesto_dualsense4unix.core.led_control import (
         LEGADO,
         PecaDaMesa,
@@ -1827,13 +1159,6 @@ def _a_cor_guardada_que_vale(ctx: Contexto, cru: dict[str, Any] | None,
 
 
 def _tom_do_plastico(c: dict[str, Any]) -> tuple[int, int, int] | None:
-    """O tom de luz do plástico deste controle — o mesmo dono do daemon.
-
-    O `state_full` publica o `modelo` (nome de fábrica respondido pelo aparelho) e a mesa da tela
-    carrega a `cor` (o `id` da linha do mapa); qualquer um vai a `cor_do_plastico.tom_da_luz`, a
-    regra do provider do daemon. `None` quando o plástico não foi lido ou não tem tom, e a cor
-    automática é a do número.
-    """
     from hefesto_dualsense4unix.integrations.cor_do_plastico import (
         tom_da_luz_do_nome,
     )
@@ -1846,7 +1171,6 @@ def _tom_do_plastico(c: dict[str, Any]) -> tuple[int, int, int] | None:
 
 
 def _a_cor_do_global(cru: dict[str, Any] | None) -> tuple[int, int, int] | None:
-    """A cor GLOBAL do perfil (`leds.lightbar`), antes do brilho — ou `None`."""
     from hefesto_dualsense4unix.core.led_control import (
         cor_escolhida as a_cor_nao_e_o_preto,
     )
@@ -1864,38 +1188,6 @@ def _a_cor_do_global(cru: dict[str, Any] | None) -> tuple[int, int, int] | None:
 
 @gesto("04-iluminacao.html", "cor", grava="gravar_pelo_gesto")
 def cor(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O usuário clicou num tom. A cor vai AO CONTROLE NA HORA.
-
-    Decisão de 01/09/2026 (clicar na cor aplica a cor no controle), que vale para a
-    interface inteira: **o gesto age na hora**, sem rascunho à espera de "Aplicar". A cor chega pelo
-    `led.set` direto; o "Salvar perfil" continua sendo o que grava.
-
-    A conversão não mora aqui (até 02/09/2026 era `tuple(int(hexa[i:i + 2], 16) …)`): é
-    `core/led_control.hex_to_rgb`, que RECUSA DIZENDO (`ValueError`: *"hex_to_rgb espera formato
-    RRGGBB"*, *"componente não numérico"*).
-
-    Uma porta só, desde 11/09/2026: a segunda era o seletor de cores do sistema (casa hachurada no
-    fim da fileira, sem `data-hex`, com a cor no `valor`), que saiu por ordem de produto
-    (:data:`FORA_DA_GUIA`) com a queda pelo `valor`: peça sem chamador o portão `casa-sabe` acusa, e
-    **peça com chamador e sem tela é pior**, aceita calada carga que ninguém desenhou. Sem `hex`,
-    RECUSA DIZENDO: todo botão da fileira nasce com `data-hex`, o pedido sem ele é carga inventada
-    ou endereço envelhecido; sair calado esconderia o defeito e adivinhar pelo `valor` ressuscitaria
-    a porta fechada.
-
-    A guarda `_so_abriu_o_seletor` era chamada aqui porque o campo de cor dispara `click` ao ABRIR
-    (valor velho) e `change` ao confirmar (medido com o BOOTSTRAP real num Chrome, 02/09/2026:
-    `{gesto:'cor', hex:'', valor:'#0000ff', tipo:'input', evento:'click'}` ao abrir,
-    `valor:'#12ab34', evento:'change'` ao escolher); sem isso abrir e CANCELAR deixava a barra numa
-    cor nunca pedida. Continua viva (o `brilho` a chama, com o tempo invertido), mas um botão da
-    guia não abre nada.
-
-    O desfecho se lê (02/09/2026, ver `sem_resposta_do_daemon`) e o brilho viaja junto (03/09/2026,
-    ver `_escrever_a_cor`: este gesto DESFAZIA o brilho a cada clique). Duas peças nunca ficam da
-    mesma cor (08/09/2026): o alvo é UM controle, então o tom do vizinho é uma escolha e não um
-    broadcast, e `_escrever_a_cor(..., escolha=True)` devolve a frase que diz DE QUEM é a cor.
-    Clicar na amostra já acesa reenvia a mesma cor: desde 16/10/2026 é este o reenvio (a caixa do
-    hexadecimal, que era o botão dele, saiu da tela).
-    """
     _nao_no_automatico(ctx)
     from hefesto_dualsense4unix.core.led_control import hex_to_rgb
 
@@ -1915,7 +1207,6 @@ def cor(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
 def _sem_repetir_a_cor_do_vizinho(
     ctx: Contexto, uniq: str, rgb: tuple[int, int, int]
 ) -> tuple[tuple[int, int, int], str | None]:
-    """A cor que ESTE controle recebe, e a frase quando não é a pedida."""
 
     cru = perfil.ativo_que_vale(ctx.state.get("active_profile"))
     casas = as_casas_da_mesa(_as_pecas_da_mesa(ctx, cru))
@@ -1929,7 +1220,6 @@ def _sem_repetir_a_cor_do_vizinho(
 
 def _as_pecas_da_mesa(ctx: Contexto, cru: dict[str, Any]
                       ) -> list[dict[str, Any]]:
-    """Uma peça por controle ligado, na forma que `as_casas_da_mesa` lê."""
     pecas = []
     for c in ctx.conectados:
         uniq = str(c.get("uniq") or "")
@@ -1945,21 +1235,12 @@ def _as_pecas_da_mesa(ctx: Contexto, cru: dict[str, Any]
 
 
 def _quem_e(ctx: Contexto, c: dict[str, Any]) -> str:
-    """Como a tela chama ESTE controle numa frase — "P2", ou o modelo dele."""
     modelo = str(_da_mesa(ctx, str(c.get("uniq") or "")).get("nome") or "").strip()
     numero = f"P{_numero(ctx, c)}"
     return f"{numero} ({modelo})" if modelo else numero
 
 
 def _pct_pedido(o: dict[str, Any]) -> int:
-    """Os 0-100 que o trilho mandou, validados PELO ESQUEMA e não por uma conta local.
-
-    A faixa é de `app/draft_config.LedsDraft.lightbar_brightness` (`int, ge=0, le=100`, o campo que
-    o `GtkScale` da janela estável alimenta); digitar `0 <= n <= 100` aqui seria a segunda
-    declaração. Aqui só se traduz a recusa do pydantic para frase de tela. `valor` é a porta: o
-    BOOTSTRAP o manda de todo elemento com `value` (num `<input type="range">`, a posição do
-    polegar, como string).
-    """
     from hefesto_dualsense4unix.app.draft_config import LedsDraft
 
     cru = str(o.get("valor") or "").strip()
@@ -1972,14 +1253,6 @@ def _pct_pedido(o: dict[str, Any]) -> int:
 
 
 def _fracao_do_disco(pct: int) -> float:
-    """Os 0-100 da TELA na escala em que o PERFIL guarda o brilho (0.0-1.0).
-
-    A conta é de `app/draft_config._leds_draft_to_config` (o `/100.0` do "Salvar perfil" da janela
-    estável). As escalas convivem de propósito: `LedsDraft` `int 0-100` (a tela) e `LedsConfig`
-    `float 0.0-1.0` (o disco). Privado por convenção de nome, como
-    `lightbar_actions._AVISO_HEFESTO_DESLIGADO`; RELATADO: merece nome público em
-    `app/draft_config.py`, fora deste arquivo.
-    """
     from hefesto_dualsense4unix.app.draft_config import (
         LedsDraft,
         _leds_draft_to_config,
@@ -1991,23 +1264,6 @@ def _fracao_do_disco(pct: int) -> float:
 
 
 def _com_o_brilho_gravado(prof: Any, uniq: str, pct: int) -> Any:
-    """O perfil com o brilho DESTE controle trocado, ou `None` se nada mudou.
-
-    `None` evita o barulho (regra do `_com_os_gatilhos` da aba Gatilhos): regravar um perfil
-    idêntico troca a data do arquivo e cria um backup em `.historico/` por um arraste que voltou ao
-    mesmo lugar.
-
-    O alvo é o override do controle, não a seção global (`ControllerOverrides.leds` desde a
-    PERFIL-02; `manager._controllers_to_led_scales` distribui o brilho por MAC). Esta aba não tem
-    outro alvo: a fita do topo é INERTE aqui desde 28/08 (os quatro controles lado a lado, *"não há
-    escolhido"*), cada trilho pertence a UMA coluna; no global o trilho do P2 mudaria o brilho do P1
-    (a contradição que o `_janela_do_desfecho` anota sobre o ramo "Todos").
-
-    A fusão é por campo (PERFIL-01: override PARCIAL nunca apaga o global no replug), por isso o
-    ramo do `model_copy`: os overrides do disco são `{"lightbar": [255, 0, 0]}` e nada mais, e
-    trocar a seção inteira apagaria a cor escolhida. `save_profile` serializa com `exclude_unset`, o
-    não tocado segue ausente do arquivo.
-    """
     from hefesto_dualsense4unix.profiles.schema import ControllerOverrides
 
     fracao = _fracao_do_disco(pct)
@@ -2033,46 +1289,6 @@ def _com_o_brilho_gravado(prof: Any, uniq: str, pct: int) -> Any:
 
 @gesto("04-iluminacao.html", "brilho", grava="gravar_pelo_gesto")
 def brilho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O usuário arrastou o trilho. O brilho vai AO APARELHO e AO DISCO, na hora.
-
-    Decisão de 03/09/2026 ("Grava na hora"). O trilho já era desenhado como slider (`.cheio::after`
-    põe um knob de 12px) e não fazia nada (*"a maior falta desta aba"* em
-    `docs/data/paridade-gtk-html.csv`). Gravar é a única saída coerente: a interface não tem
-    rascunho (decisão de 01/09) e o disco é o que a troca de perfil reaplica; sem gravar o valor
-    voltaria ao velho no primeiro perfil reaplicado. O número que a coluna imprime é o que o daemon
-    acende (`brilho_aceso`, desde 25/09/2026); o do disco é a queda.
-
-    Os três tempos, nesta ordem:
-
-        1. a COR PEDIDA sai da tela com o brilho VELHO: `_a_cor_de_agora` inverte a escala do daemon
-        (D8, `lightbar_rgb` PÓS-escala), e invertê-la com o NOVO devolveria uma cor nunca pedida; 2.
-        o DISCO recebe o número novo (a promessa do gesto, o que sobrevive a um `profile.switch`);
-        3. o APARELHO recebe a mesma cor com o brilho NOVO, pelo parâmetro e não relido do disco: um
-        disco cheio não apaga a barra.
-
-    Escreve no disco do usuário e por isso entra em `hefesto_vivo.PERIGOSOS` (a prova botão a botão
-    arrastaria o trilho e gravaria no perfil ATIVO; molde do `("*", "salvar")` e do `guardar` da aba
-    Gatilhos). Não é `perfil.gravar_e_reaplicar`: termina em `profile_switch`, que reaplica o perfil
-    INTEIRO e reacende a barra que o usuário DESLIGOU (medido em 03/09 em
-    `a03_gatilhos._gravar_so_o_gatilho`).
-
-    O `click` que vem depois do `change` não é um segundo pedido: `<input type="range">` clicado na
-    pista dispara `input`, `change` e `click` e o BOOTSTRAP escuta os dois últimos; sem
-    `_so_abriu_o_seletor` gravaria DUAS vezes e mandaria DUAS escritas ao rádio.
-
-    Sem cor conhecida (a Steam com o `fd`, cor desconhecida) não há cor a reescalar e mandar preto
-    APAGARIA a barra por um arraste: o número vai ao disco e o cartão diz que a barra não mudou
-    agora (entre a frase e o silêncio, o silêncio é a mentira). A frase é curta, decisão [04] de
-    04/09/2026 entre a inteira, a curta e o silêncio: a longa gastava três linhas *"repetindo com
-    palavras o que a tira tracejada já mostra sem palavra nenhuma"*; fica quanto foi guardado e a
-    causa, que vem do MOTOR, palavra por palavra. Sai como `{"recado": …}` (canal de aviso da
-    ONDA0-P/D-01, tom de sucesso, 6 s), não `RuntimeError`, que no piloto é a RECUSA (laranja, 30 s)
-    e mentiria: o brilho ESTÁ no disco. Desde 13/09/2026 a frase vai ao diário da janela
-    (TELA-CALADA-01 e FRASES-E-DICAS-01).
-
-    :return: `{"recado": …}` quando o número foi guardado e a barra não pôde mudar; `None` no
-    caminho feliz (cartão com a frase padrão).
-    """
     _nao_no_automatico(ctx)
     uniq = _uniq(o)
     if not uniq:
@@ -2107,7 +1323,6 @@ def brilho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
 
 
 def _com_o_brilho_das_luzes_gravado(prof: Any, uniq: str, palavra: str) -> Any:
-    """O perfil com o brilho das luzes DESTE controle trocado, ou `None`."""
     from hefesto_dualsense4unix.profiles.schema import ControllerOverrides, LedsConfig
 
     chave = chave_do_override(uniq)
@@ -2127,7 +1342,6 @@ def _com_o_brilho_das_luzes_gravado(prof: Any, uniq: str, palavra: str) -> Any:
 
 @gesto("04-iluminacao.html", GESTO_DO_BRILHO_DAS_LUZES, grava="gravar_pelo_gesto")
 def brilho_luzes(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O usuário clicou numa pílula da linha LEDs: Fraco, Médio ou Forte."""
     _nao_no_automatico(ctx)
     from hefesto_dualsense4unix.core.led_control import BRILHOS_DAS_LUZES
 
@@ -2153,42 +1367,6 @@ def brilho_luzes(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | N
 
 def _a_cor_de_agora(ctx: Contexto, cru: dict[str, Any],
                     c: dict[str, Any]) -> tuple[int, int, int]:
-    """A cor que ESTE controle está acendendo agora — a que o desligamento grava.
-
-    É a PEDIDA, não a publicada: `lightbar_rgb` vem PÓS-escala (D8), e gravá-lo escureceria a cor do
-    perfil a cada volta (a 50%, `#0000FF` viraria `#00007F` no disco e seria escalado de novo).
-    `cor_escolhida` inverte a escala, o caminho da caixa `#RRGGBB`.
-
-    É o dono da marca da fileira (A-MARCA-DA-COR-NAO-SOME-01, 24/09/2026), queixa: ao baixar
-    o brilho da barra de luz, o X não permanecia no seletor dos demais controles.
-
-    A borda do controle, o X dos outros, a recusa do tom tomado e a cor que o trilho reenvia saem
-    daqui, pela escada:
-
-        1. a luz acesa, quando diz o tom (`_o_tom_que_acende`);
-        2. a cor que o usuário escolheu para ESTE controle, no perfil, menos a FÓSSIL que o daemon
-        trocou pela do número (`_a_cor_guardada_que_vale`); 3. com a paleta automática desligada, a
-        cor GLOBAL do perfil, antes do brilho (`_a_cor_do_global`); sem global, a luz como está; 4.
-        a cor automática (`led_control.cor_automatica`): a do plástico, e a do número sem o plástico
-        (D-2909-A-COR-AUTOMATICA-VEM-DO-PLASTICO).
-
-    O degrau 1 sozinho não segurava a marca (o piloto mediu os três buracos com o clique): meio
-    segundo depois de SOLTAR o trilho o disco tem o brilho novo e o daemon ainda publica a luz
-    velha; a 0% todo tom acende preto; subindo de 0% a luz velha ainda é o preto. A cor do controle
-    não mudou (brilho não é cor): quem sabe é o disco ou a paleta. A luz vem PRIMEIRO porque é o que
-    o plástico mostra, inclusive quando a gravada é fóssil.
-
-    O degrau 3 lê o GLOBAL e não a luz (conferência de 24/09/2026): devolver a luz acesa fazia, com
-    as «Cores automáticas por controle» desligadas, os buracos voltarem (medido na mesa de quatro: o
-    controle sem cor gravada perdia borda e X ao soltar, a 0% a marca pulava para a cor do NÚMERO, e
-    subir de 0% acendia nessa cor; com global fora da guia, `#2850B4`, o trilho reenviava a luz já
-    escalada e a barra escurecia a cada arraste). Regra de produto: *"nunca é pensada só em um
-    modo"*.
-
-    :param cru: o perfil como DICIONÁRIO (`perfil.ativo`), não o `Profile` do pydantic:
-    `brilho_do_controle` lê o JSON cru e um modelo devolveria `None` em silêncio, sumindo da
-    inversão de escala e escurecendo a cor gravada.
-    """
     from hefesto_dualsense4unix.interface.cartao_do_controle import cor_do_swatch
 
     uniq = str(c.get("uniq") or "")
@@ -2214,27 +1392,6 @@ def _a_cor_de_agora(ctx: Contexto, cru: dict[str, Any],
 def _com_a_cor_gravada(prof: Any, uniq: str, rgb: tuple[int, int, int],
                        numero: int | None = None, *, religar: bool = False,
                        efeito: str | None = None) -> Any:
-    """O perfil com a cor DESTE controle escrita no override dele.
-
-    **A cor vai com procedência** (decisão de 08/09/2026): `LedsConfig.lightbar_para_o_numero` =
-    *para qual número esta cor foi escolhida*. Aqui o produto CONGELA no arquivo a cor que cada
-    controle acende, e é a do NÚMERO dele agora; sem o carimbo o arquivo guarda "azul" e perde
-    "azul porque ele era o 1", a diferença entre escolha e fóssil (o número é de SESSÃO e gira com a
-    ordem de conexão; assim os ranks 2 e 4 ficaram com as cores dos slots 1 e 2 e dois DualSense
-    acenderam o mesmo `#0000FF`).
-
-    Irmão de `_com_o_brilho_gravado`, campo por campo (a fusão é POR CAMPO: trocar a seção inteira
-    por uma que só fale de cor apagaria o brilho próprio; `save_profile` usa `exclude_unset`). Ao
-    contrário do irmão NÃO devolve `None` quando nada muda: aqui a escrita é a **consequência** do
-    pedido e tem de acontecer nas duas hipóteses; uma cor que já é a do override precisa continuar
-    lá depois de o automático sair.
-
-    `religar=True` é a cor escolhida numa barra em 0% (A-04-PERGUNTA-AO-DAEMON-VIVO-01): o brilho
-    próprio de 0% SAI do override e o controle volta ao do perfil (mesma conta de
-    `_o_brilho_de_religar`). Brilho próprio ACIMA de 0 fica (é escolha do usuário, de outro perfil
-    que a camada viva atravessou apagada). Com o perfil em 0% e sem brilho próprio, fica cheio,
-    explícito.
-    """
     from hefesto_dualsense4unix.profiles.schema import ControllerOverrides, LedsConfig
 
     chave = chave_do_override(uniq)
@@ -2277,7 +1434,6 @@ ABA_DO_MODO = "04"
 
 
 def _monta() -> Any:
-    """O `monta`, importado na hora do uso, como nos outros pacotes."""
     import monta
 
     return monta
@@ -2285,24 +1441,6 @@ def _monta() -> Any:
 
 @gesto("04-iluminacao.html", GESTO_DO_MODO, grava="gravar_pelo_gesto")
 def modo_da_luz(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O par «Modo automático | Modo personalizado» — e ele MUDA o perfil.
-
-    Tomou o lugar do interruptor `auto-cores` (D-13, 04/09/2026) e levou o contrato: o Automático é
-    o interruptor ligado (`leds.auto_player_colors`); o Personalizado é ele desligado, com a cor de
-    cada controle gravada no ato. Pedido de 06/10/2026: par de botões no alto da aba; o Automático
-    deixa PARADO o que a coluna escolhe (cor, brilho, número e luzes).
-
-    Nada se apaga ao ir para o Automático: `leds.modo` escrito como Automático é o que o
-    `ProfileManager` lê para mandar ao aparelho a cor do plástico, e a cor de cada controle fica no
-    disco para o Personalizado devolver. A paleta ligada sozinha não bastava: a cor própria de um
-    controle VENCE a automática na aplicação, e a tela diria Automático sobre um controle aceso na
-    cor escolhida. Ao ir para o Personalizado, o controle com cor guardada (e não fóssil) a mantém;
-    o sem cor recebe a que acende agora (D-13).
-
-    A leitura de volta é do DISCO: o `data-modo` do botão diz o que o usuário PEDIU, e pedir o modo
-    em que o perfil já está não grava nada. Reaplicar é metade do gesto: o modo só entra em vigor na
-    ativação do perfil (`perfil.reaplicar`, como o `auto-cores` que a precedeu).
-    """
     pedido = str(o.get("modo") or "")
     if not _monta().pedido_da_aba(pedido, ABA_DO_MODO):
         raise ValueError(
@@ -2339,13 +1477,6 @@ def modo_da_luz(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | No
 
 def _com_o_efeito_gravado(prof: Any, uniq: str, efeito: str | None, *,
                           religar: bool = False) -> Any:
-    """O perfil com o efeito DESTE controle escrito no override dele (`None` = sem efeito).
-
-    O `None` é escrito, e não tirado: o controle diz «sem efeito» mesmo quando o perfil todo tem um
-    efeito. `religar` tira o 0% do controle (e põe 100% se o perfil todo está em 0%), porque um
-    efeito escolhido numa barra apagada tem de aparecer; é a mesma conta da cor escolhida em
-    `_com_a_cor_gravada`.
-    """
     from hefesto_dualsense4unix.profiles.schema import ControllerOverrides, LedsConfig
 
     chave = chave_do_override(uniq)
@@ -2369,15 +1500,6 @@ def _com_o_efeito_gravado(prof: Any, uniq: str, efeito: str | None, *,
 
 @gesto("04-iluminacao.html", GESTO_DO_EFEITO, grava="gravar_pelo_gesto")
 def efeito_da_luz(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """A lista «Efeito» da coluna: «—», uma base da lista ou um efeito criado.
-
-    O efeito é do controle da coluna e vai ao perfil (`leds.efeito` no override dele); quem anima é
-    o `luz_animada` do daemon, que cala quando o jogo pinta a barra. O «—» tira o efeito e deixa a
-    cor do controle parada; apagar a barra é o Brilho em 0%. Uma base da lista (`base:respirar`)
-    vira o texto `base;cor do controle;ritmo` neste ato, com a cor que a barra acende agora e o
-    ritmo com que a base nasce (`RITMO_DA_BASE`); o arco-íris não leva cor. Um valor que não é
-    nenhum dos três é recusado.
-    """
     from hefesto_dualsense4unix.profiles.schema import (
         escrever_o_efeito_da_luz,
         ler_o_efeito_da_luz,
@@ -2421,20 +1543,6 @@ _RECONCILIAR_O_COOP = "coop.sync"
 
 
 def _pares_da_troca(ctx: Contexto, uniq: str, n: int) -> list[tuple[str, int]]:
-    """Quem fica com que número DEPOIS da troca — o alvo e o parceiro dele.
-
-    `identity.number.set` **PERMUTA**: o alvo vai para o número pedido, quem o tinha fica com o do
-    alvo e mais ninguém se mexe (daemon `_set_number_locked`; desenho aprovado: *"Os dois trocam, os
-    outros não se mexem"*). O parceiro entra porque as cinco lâmpadas de um controle preso num
-    override velho ficariam no número que o OUTRO acabou de receber: dois controles com o mesmo
-    desenho, a colisão que a numeração única (R-24) mata.
-
-    A conta é daqui porque a resposta não a traz (`changed` existe no daemon, mas
-    `ipc_bridge.identity_number_set` reduz a `(ok, motivo)`; ler o `state_full` depois custa uma
-    volta e um dublê). RELATADO: uma `identity_number_set_detalhado` que entregue o `changed` é
-    `app/ipc_bridge.py`, fora deste arquivo. Números saem de `_numero` (dono único,
-    `app/actions/base`, o que pinta a fileira). Sem parceiro (número livre) a lista tem um par só.
-    """
     velho = 0
     parceiro = ""
     for c in ctx.conectados:
@@ -2453,54 +1561,6 @@ def _pares_da_troca(ctx: Contexto, uniq: str, n: int) -> list[tuple[str, int]]:
 
 
 def _acender_o_numero(ctx: Contexto, p: Any, uniq: str, n: int) -> str:
-    """As cinco lâmpadas SEGUEM o número que o usuário acabou de escolher.
-
-    Defeito de 04/09/2026: a escolha do jogador na Iluminação não funcionava. O gesto renumerava e
-    parava; renumerar não move lâmpada. Medido no ensaio (dois DualSense, daemon vivo,
-    `/sys/class/leds` a cada passo):
-
-        estado de partida            slot=2 → lâmpadas do 2 · slot=1 → do 1
-        1. identity.number.set       slot=1 → lâmpadas do 2 · slot=2 → do 1   ✗
-        2. + led.player_set por uniq slot=1 → lâmpadas do 2 · slot=2 → do 1   ✗
-        3. + coop.sync               slot=1 → lâmpadas do 1 · slot=2 → do 2   ✓
-
-    A linha 2 é o achado: o daemon respondeu `{"status":"ok","aplicado_em":["<o
-    controle>"],"guardado_em":[]}` às duas escritas e nenhuma lâmpada se mexeu. A camada do co-op
-    repintou por cima: no merge por campo (`backend_pydualsense._merged_desired_for_key`) o co-op
-    está ACIMA do override por-uniq: default global < AUTOMÁTICA < override por-uniq < CO-OP < jogo.
-    Ler `aplicado_em` como sucesso poria "aplicado" sobre duas lâmpadas paradas (a mentira da
-    MESA-CHEIA-09 na janela GTK).
-
-    Por que a camada do co-op fica velha: é um mapa PUBLICADO (`coop._apply_coop_player_leds`
-    calcula `numeros_de_jogador()`, do mesmo `identity_registry`, e publica em
-    `_desired_coop_by_uniq`) e só roda no fim de um ciclo CHEIO do co-op, que pede `/dev/input` ter
-    mudado, grab degradado ou `force`; renumerar não é nenhum. O `reassert_resolved_outputs()` do
-    handler reafirma a camada VELHA até o próximo hotplug. RELATADO, cura estrutural de uma linha no
-    daemon: o `_handle_identity_number_set` já adianta `reassert_resolved_outputs` e
-    `_schedule_external_tick` no ramo `changed`; falta `get_coop_manager(daemon).sync(force=True)`
-    (ou `_apply_coop_player_leds`), em `daemon/ipc_handlers.py`, fora daqui; com a função o ramo
-    daqui vira redundância barata.
-
-    Os dois ramos, cada um com o dono das lâmpadas naquele momento:
-
-    * **o co-op manda** (`o_coop_manda`): quem escreve as luzes é a camada dele e só recalculá-la a
-    move. `coop.sync` já existe para isso (*"Não liga nem desliga nada"*, *"reconciliar nunca
-    ressuscita o que o jogo suspendeu"*); escrever o override seria escrever debaixo de quem manda;
-    * **o co-op não manda**: a camada automática SEGUE o número no `reassert` do handler, a menos
-      que um override por-uniq esteja preso acima (o que a janela GTK deixa ao usar "Desenho do PN",
-      `lightbar_actions._enviar_player_leds`). O override é reescrito com o padrão do número de
-      AGORA, do dono da tabela (`core/led_control.player_led_pattern`, a mesma de `luzinhas`).
-
-    Preço do segundo ramo: um override por-uniq PRENDE as lâmpadas acima da camada automática, e
-    depois um controle que saia da mesa não faz os outros reacenderem sozinhos (a GTK paga o mesmo
-    desde sempre; nenhum IPC limpa o override, `lightbar.reset` é da barra). Só se paga com o co-op
-    fora.
-
-    A ordem é renumerar PRIMEIRO (o padrão é função do número NOVO). Se a renumeração passar e a
-    lâmpada não, **a renumeração VALE**: desfazê-la seria outra escrita que também pode falhar, e o
-    cartão diz o que houve com as luzes (calar seria o silêncio que esta casa nomeia como a
-    mentira).
-    """
     from hefesto_dualsense4unix.core.led_control import player_led_pattern
 
     if o_coop_manda(ctx.state):
@@ -2521,30 +1581,10 @@ def _acender_o_numero(ctx: Contexto, p: Any, uniq: str, n: int) -> str:
 
 
 def _o_recado(frase: str) -> dict[str, Any] | None:
-    """A porta do canal verde: `{"recado": …}` quando há frase, `None` quando não.
-
-    UMA para os quatro gestos de desenho (`luzes`, `desenho-de`, `reenviar-desenho` e `player`):
-    quando a cura conhece a causa, cobre TODOS os chamadores (regra de 05/09); quatro `if frase:`
-    copiados divergiriam no gesto em que ninguém repara. `None` é o silêncio de sempre e não é
-    ausência de resposta: quem responde é a piscada de 1,5 s do piloto
-    (`hefesto_vivo.MS_DA_PISCADA`, decisão `03-Q4`).
-    """
     return {"recado": frase} if frase else None
 
 
 def _o_aviso_dos_n(janela: Any) -> str:
-    """A frase do dono para o clique que foi para N controles — "" se N < 2.
-
-    Nenhuma sílaba nasce aqui: o texto é `lightbar_actions._AVISO_MESMO_DESENHO_NOS_QUATRO` (dono
-    único desde a L12, 25/08/2026) e a conta é `_quantos_recebem_o_desenho`; a função só junta os
-    dois, como o `_msg_do_desenho` no fim dele.
-
-    Compõe de novo, embora a frase do dono já venha com o aviso colado, porque não é o texto que vai
-    à tela: é a SONDA de *"este desfecho carrega o aviso dos N?"*, a única pergunta que separa um
-    recibo de um aviso. Sem a régua, no dia em que o dono parasse de colar o aviso o canal verde
-    receberia um recibo comum. `_cobrar_a_frase_do_desenho` confere que a sonda está DENTRO da frase
-    antes de devolvê-la.
-    """
     quantos = int(janela._quantos_recebem_o_desenho())
     if quantos < 2:
         return ""
@@ -2557,40 +1597,6 @@ def _o_aviso_dos_n(janela: Any) -> str:
 
 def _cobrar_a_frase_do_desenho(ctx: Contexto, uniq: str,
                                bits: tuple[bool, ...], corpo: Any) -> str:
-    """Levanta com a frase da GTK quando o desenho NÃO foi para o aparelho.
-
-    Nenhum texto nasce deste lado (contrato de `_escrever_a_cor`): quem compõe é
-    `lightbar_actions._msg_do_desenho`, o dono ÚNICO da frase das cinco luzes (MESA-CHEIA-09/E3;
-    três caminhos da GTK passam por ele), chamado DESLIGADO da instância com o `_Janela` da frase da
-    cor (lê o estado por funções de `app/textos_de_aplicacao` via `getattr`; o degrau a mais é
-    `_quantos_recebem_o_desenho`, zero nesta aba).
-
-    Os três argumentos de texto são os do gêmeo (`_set_player_leds` da GTK, onde vão os botões
-    "Desenho do PN"):
-    `descricao` de `_descreve_player_leds`,  # (argumento) noqa-acento
-    `feito="atualizado"`, `fazer="atualizar"`; outros fariam duas telas contarem o mesmo evento com
-    palavras diferentes.
-
-    A frase feliz é PERGUNTADA, nunca digitada (diferente de `_escrever_a_cor`, onde o par existe
-    como constante na GTK): aqui é montada DENTRO do `_msg_do_desenho`, sem nome público, e
-    digitá-la seria a segunda escrita (RADAR-01). Pergunta-se ao MESMO método com corpo
-    sinteticamente feliz (`aplicado_em` com um destino): *"a frase que saiu é a do caminho feliz?"*
-    sem saber uma sílaba do aviso. O corpo não é dublê do daemon (nunca vai ao aparelho nem é lido
-    como resposta) e as duas chamadas usam o MESMO `_Janela`, então toda pendência (Modo nativo,
-    alvo fora da mesa) vale igual e não some na comparação.
-
-    Só corre com o co-op fora: com ele ligado `_acender_o_numero` volta antes (o ramo do co-op
-    responde a mesma frase aos dois corpos e a comparação ficaria cega).
-
-    **Devolve a frase quando tem aviso** (ILUMINACAO-O-AVISO-DOS-N-01): o `_msg_do_desenho` cola
-    `_AVISO_MESMO_DESENHO_NOS_QUATRO` em **toda** frase com N ≥ 2, a do corpo real e a do feliz, que
-    ficam iguais, o `!=` cala e o aviso morria aqui (o clique pegaria N controles sem a tela dizer:
-    o "nada na tela avisava" da L12). Quem tem aviso devolve a frase inteira do dono e o chamador a
-    manda como `{"recado": …}` (desde 13/09/2026 ao diário da janela, TELA-CALADA-01 e
-    FRASES-E-DICAS-01). Sem aviso, `""`: o silêncio de antes.
-
-    :return: a frase do dono quando carrega o aviso dos N; `""` quando não.
-    """
     dono = _o_dono_da_frase()
     janela = _janela_do_desfecho(ctx, uniq, _nome_da_coluna(ctx, uniq))
     descricao = dono._descreve_player_leds(bits)
@@ -2616,22 +1622,6 @@ def _cobrar_a_frase_do_desenho(ctx: Contexto, uniq: str,
 
 @gesto("04-iluminacao.html", "player")
 def player(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """"Dar o Player N a este controle" — o número E as cinco lâmpadas.
-
-    Não é `identity.renumber` (COMPACTA todos preservando a ordem relativa e mora na aba Início,
-    `interface/pacotes/a01_jogar.py:1623`); "este controle é o 2" foi o comando que faltou até
-    25/07.
-
-    Devolve `(ok, motivo)` com o motivo já em frase (`_MOTIVOS_NUMERO`); levantar com ele faz o
-    botão RECUSAR em vez de falhar calado (desde 13/09/2026, FRASES-E-DICAS-01, o botão pisca a
-    recusa e a frase vai ao diário da janela). Era meio gesto até 04/09/2026: o número exibido
-    trocava e as cinco lâmpadas não; ver `_acender_o_numero` (inclusive por que escrever o desenho
-    por `uniq` não funciona com o co-op ligado).
-
-    :return: `{"recado": …}` quando o desenho pegou em N > 1 controles
-    (ILUMINACAO-O-AVISO-DOS-N-01); `None` no resto. **A troca escrever em DOIS controles não é esse
-    caso**: cada um recebe o desenho do NÚMERO dele e o aviso do dono fala de um MESMO desenho.
-    """
     _nao_no_automatico(ctx)
     uniq = _uniq(o)
     try:
@@ -2648,8 +1638,6 @@ def player(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     return _o_recado(_acender_o_numero(ctx, p, uniq, n))
 
 
-
-
 PONTE = {"led_set_detalhado", "identity_number_set",
          "player_leds_set_detalhado", "player_led_brightness_set_detalhado",
          "chamar", "profile_switch"}
@@ -2659,10 +1647,10 @@ METODOS = {"coop.sync"}
 PAGINA = "04-iluminacao.html"
 PISO_DA_ABA = 6
 PROVAS = [
-    {"pagina": PAGINA, "gesto": "cor", "clique": {"hex": "#FF8000"},  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "cor", "clique": {"hex": "#FF8000"},
      "chama": [("led_set_detalhado", [(255, 128, 0)],
                 {"uniq": "aa:bb:cc:00:00:01"})]},
-    {"pagina": PAGINA, "gesto": "player", "clique": {"player": "2"},  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "player", "clique": {"player": "2"},
      "chama": [("identity_number_set", ["aa:bb:cc:00:00:01", 2], {}),
                ("player_leds_set_detalhado", [(False, True, False, True, False)],
                 {"uniq": "aa:bb:cc:00:00:01"})]},
@@ -2671,11 +1659,6 @@ PROVAS = [
 
 def _a_cor_automatica(ctx: Contexto, cru: dict[str, Any] | None,
                       c: dict[str, Any]) -> tuple[int, int, int]:
-    """A cor automática deste controle: a do estilo do perfil no lugar dele, ou a do plástico.
-
-    O dono é ``estilos_de_jogo.luz_automatica``, o mesmo do provider do daemon: a tela diz a cor
-    que o controle acende.
-    """
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import luz_automatica
 
     estilo = (cru or {}).get("estilo") if isinstance(cru, dict) else None

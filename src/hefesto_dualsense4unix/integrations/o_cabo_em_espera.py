@@ -1,5 +1,3 @@
-"""o_cabo_em_espera.py — o controle do rádio que ganhou cabo, e o kernel deixou esperando."""
-
 from __future__ import annotations
 
 import os
@@ -71,22 +69,12 @@ QUEM = "o-cabo-assume"
 
 @dataclass(frozen=True)
 class CaboEmEspera:
-    """Um HID de DualSense no cabo, sem driver: o que o kernel deixou esperando.
-
-    ``uniq`` é o ``HID_UNIQ`` que o ``uevent`` do HID mostra: o endereço do
-    controle que o driver leu antes de recusar a probe por endereço repetido, e
-    portanto o do GÊMEO no rádio. ``None`` = não deu para ler (não sei); ``""`` =
-    o driver nunca chegou a ler (não há gêmeo a derrubar).
-    """
-
     instancia: str
     uniq: str | None = None
 
 
 @dataclass(frozen=True)
 class Decisao:
-    """O par de um cabo no rádio — ou por que não há par."""
-
     par: str | None = None
     fonte: str = ""
     motivo: str = ""
@@ -94,7 +82,6 @@ class Decisao:
 
 
 def mac_de_12(valor: object) -> str | None:
-    """O endereço em 12 hex minúsculos (a forma do backend), ou ``None``."""
     if not isinstance(valor, str):
         return None
     hexa = re.sub(r"[^0-9a-fA-F]", "", valor).lower()
@@ -102,12 +89,10 @@ def mac_de_12(valor: object) -> str | None:
 
 
 def mac_com_dois_pontos(uniq: str) -> str:
-    """``aabbcc0000ff`` → ``aa:bb:cc:00:00:ff`` (a forma do BlueZ)."""
     return ":".join(uniq[i : i + 2] for i in range(0, 12, 2))
 
 
 def mascarar(uniq: str | None) -> str | None:
-    """A máscara da casa para o diário: os octetos 4 e 5 zerados, sem os dois-pontos."""
     if not uniq:
         return None
     mascarado = _formas.mascarar_endereco(uniq)
@@ -117,14 +102,6 @@ def mascarar(uniq: str | None) -> str | None:
 
 
 def cabos_em_espera(raiz: str | os.PathLike[str] | None = None) -> list[CaboEmEspera]:
-    """Os HID de DualSense no cabo que estão SEM driver agora.
-
-    Custo: um ``listdir`` e um ``stat`` por HID da Sony no cabo — microssegundos.
-    O vpad do produto nasce por ``uhid`` com barramento 0003 também, mas mora em
-    ``/devices/virtual/`` e fica fora por construção: ele não tem cabo nenhum.
-    O pad em USB (o gadget sob o ``vhci_hcd``) também é 0003:054C:0DF2 e
-    também não tem cabo: quem diz que é pad nosso é o ``pad_usb.e_pad_nosso``.
-    """
     base = Path(RAIZ_DO_BARRAMENTO_HID if raiz is None else raiz)
     try:
         nomes = sorted(os.listdir(base))
@@ -145,14 +122,6 @@ def cabos_em_espera(raiz: str | os.PathLike[str] | None = None) -> list[CaboEmEs
 
 
 def _uniq_do_hid(caminho: Path) -> str | None:
-    """O ``HID_UNIQ`` do ``uevent`` do HID, ou ``None`` se o arquivo não se lê.
-
-    O ``hid-playstation`` grava o endereço em ``hdev->uniq`` ANTES de registrar o
-    aparelho na lista (e é essa lista que recusa o gêmeo, com ``-EEXIST``), então
-    o HID recusado continua mostrando o endereço no ``uevent`` sem driver nenhum.
-    É o mesmo ``uevent`` que a regra do udev e o ``sinal_da_barra`` já leem; nada
-    do texto do diário do kernel é preciso.
-    """
     try:
         texto = (caminho / "uevent").read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -162,7 +131,6 @@ def _uniq_do_hid(caminho: Path) -> str | None:
 
 
 def impedimentos_da_troca(regras: Iterable[str] | None = None) -> list[str]:
-    """Por que o produto não pode derrubar o rádio agora. Vazio = pode."""
     alvos = REGRAS_QUE_RELIGAM if regras is None else regras
     if any(Path(regra).exists() for regra in alvos):
         return []
@@ -175,7 +143,6 @@ def impedimentos_da_troca(regras: Iterable[str] | None = None) -> list[str]:
 
 
 def derrubar_o_radio(uniq: str, leitor: Any = None) -> tuple[bool, str]:
-    """``Disconnect`` do controle ``uniq`` em todo adaptador onde ele está ligado."""
     if leitor is None:
         from hefesto_dualsense4unix.integrations import bluez_dbus
 
@@ -207,8 +174,6 @@ def derrubar_o_radio(uniq: str, leitor: Any = None) -> tuple[bool, str]:
 
 @dataclass
 class VigiaDoCabo:
-    """Guarda desde quando cada cabo espera e a borda da carga de cada controle."""
-
     visto_em: dict[str, float] = field(default_factory=dict)
     resolvidos: set[str] = field(default_factory=set)
     carga_de_fora_desde: dict[str, float | None] = field(default_factory=dict)
@@ -222,7 +187,6 @@ class VigiaDoCabo:
     _cargas_vistas: dict[str, str | None] = field(default_factory=dict)
 
     def observar_a_carga(self, no_radio: Mapping[str, str | None], agora: float) -> None:
-        """Anota a borda da energia de fora de cada controle no rádio."""
         for uniq, estado in no_radio.items():
             de_fora = estado in CARGA_DE_FORA
             if not de_fora:
@@ -236,7 +200,6 @@ class VigiaDoCabo:
             self.carga_de_fora_desde.pop(uniq, None)
 
     def observar_os_cabos(self, cabos: Iterable[CaboEmEspera], agora: float) -> list[CaboEmEspera]:
-        """Os cabos a decidir agora. Quem sumiu é esquecido; quem já foi resolvido, pulado."""
         vivos = {cabo.instancia: cabo for cabo in cabos}
         self.ultima_olhada = agora
         for instancia in [i for i in self.visto_em if i not in vivos]:
@@ -257,7 +220,6 @@ class VigiaDoCabo:
         return pendentes
 
     def quer_olhar_de_novo(self, agora: float) -> bool:
-        """Algum cabo pendente ficou maduro DEPOIS da última olhada?"""
         desde = self.ultima_olhada
         if desde is None:
             return False
@@ -278,7 +240,6 @@ class VigiaDoCabo:
         no_radio: Mapping[str, str | None],
         agora: float,
     ) -> Decisao:
-        """O par do cabo no rádio. Função do estado; não escreve em nada fora da função."""
         maduro = agora - self.visto_em.get(cabo.instancia, agora) >= ESPERA_PARA_SER_ORFAO_S
         if cabo.uniq is not None:
             endereco = mac_de_12(cabo.uniq)
@@ -322,10 +283,6 @@ class VigiaDoCabo:
         self.reolhar_em.pop(instancia, None)
 
     def adiar(self, instancia: str, motivo: str, agora: float) -> None:
-        """Este cabo não passa agora: o motivo fica à vista, e toda volta refaz a decisão.
-
-        A volta seguinte vem de qualquer evento; sem evento, do prazo.
-        """
         self.motivos[instancia] = motivo
         espera = (
             REOLHAR_O_MODO_NATIVO_S if motivo == MOTIVO_MODO_NATIVO else REOLHAR_QUEM_ESPERA_S
@@ -333,7 +290,6 @@ class VigiaDoCabo:
         self.reolhar_em[instancia] = agora + espera
 
     def recusado(self, instancia: str, agora: float) -> bool:
-        """O BlueZ não derrubou o rádio deste cabo. ``True`` = tenta de novo."""
         vezes = self.recusas.get(instancia, 0) + 1
         self.recusas[instancia] = vezes
         if vezes >= RECUSAS_ANTES_DE_DESISTIR:
@@ -346,11 +302,9 @@ class VigiaDoCabo:
         return True
 
     def esperando(self) -> dict[str, str]:
-        """``{instância: motivo}`` de todo cabo sem driver que ainda não passou."""
         return dict(self.motivos)
 
     def para_a_tela(self) -> list[dict[str, str]]:
-        """A espera de cada cabo, na forma que a tela lê: a instância e o porquê em uma palavra."""
         return [
             {"instancia": instancia, "motivo": _PORQUE_DA_TELA.get(motivo, "")}
             for instancia, motivo in sorted(self.motivos.items())
@@ -360,12 +314,10 @@ class VigiaDoCabo:
         self.derrubado_em[uniq] = agora
 
     def observar_quem_esta_no_cabo(self, no_cabo: Iterable[str]) -> None:
-        """A troca que DEU CERTO solta o teto daquele controle."""
         for uniq in no_cabo:
             self.derrubado_em.pop(uniq, None)
 
     def primeira_vez(self, frase: str) -> bool:
-        """``True`` só na primeira vez que a frase aparece — o diário não vira tapete."""
         if frase in self.avisados:
             return False
         self.avisados.add(frase)
@@ -391,7 +343,7 @@ __all__ = [
     "REOLHAR_QUEM_ESPERA_S",
     "TETO_POR_CONTROLE_S",
     "CaboEmEspera",
-    "Decisao",  # (noqa-acento)
+    "Decisao",
     "VigiaDoCabo",
     "cabos_em_espera",
     "derrubar_o_radio",

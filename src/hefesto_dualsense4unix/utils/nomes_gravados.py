@@ -1,11 +1,3 @@
-"""nomes_gravados.py — os nomes que o disco de quem usa guardava até 30/10/2026, e o de hoje.
-
-Cada nome antigo se lê uma vez só, na leitura do arquivo que o guarda: o leitor troca o
-nome antigo pelo novo e regrava o arquivo, e dali em diante o disco só tem o nome novo.
-Os nomes antigos se montam por partes, para que o portão do texto sem pessoa não precise
-de isenção para este arquivo.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -33,7 +25,6 @@ VALORES_DO_GABINETE: dict[str, str] = {
 
 
 def renomear(dado: Any, chaves: dict[str, str], valores: dict[str, str]) -> tuple[Any, bool]:
-    """``(dado com os nomes novos, se algum nome antigo foi trocado)``, em toda a árvore."""
     if isinstance(dado, dict):
         novo: dict[Any, Any] = {}
         trocou = False

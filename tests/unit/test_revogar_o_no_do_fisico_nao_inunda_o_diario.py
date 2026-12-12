@@ -1,16 +1,3 @@
-"""Revogar o nó do físico não inunda o diário: o aparelho revogado volta, e só ele.
-
-REVOGAR-O-NO-DO-FISICO-NAO-INUNDA-O-DIARIO-01 (D-2811-O-REVOGADO-RELIGA-SO-O-APARELHO-SEM-DONO):
-o ``EVIOCREVOKE`` no descritor do ``cosmic-osk`` deixa o ``gilrs`` dele recebendo ``ENODEV`` a cada
-tique de 50 ms até o nó sumir: em 06/11/2026, 379.767 linhas no diário de usuário. Quem fecha o
-físico de volta (``retomar_o_esconderijo``, antes do pedido que o anunciou) religa o driver HID do
-aparelho cujo nó foi revogado, e só dele; o nó some, o ``gilrs`` o larga, e o nó novo nasce fechado.
-Não religa com lease, com cliente do Hefesto ou o broker no aparelho, com segurador que o revoke não
-alcança (o jogo no ``jsN``), nem duas vezes dentro da janela. Tudo num ``/proc``, ``/dev`` e
-``/sys`` de mentira, com o ``unbind``/``bind`` anotados: a medida no aparelho fica para a prova
-com o controle de verdade.
-"""
-
 from __future__ import annotations
 
 import errno
@@ -32,8 +19,6 @@ DRIVER = "playstation"
 
 
 class _Mundo:
-    """O ``/dev``, o ``/sys`` e o ``/proc`` de mentira, com os físicos e quem os segura."""
-
     def __init__(self, raiz: Path) -> None:
         self.raiz = raiz
         self.dev = raiz / "dev"
@@ -48,7 +33,6 @@ class _Mundo:
         self.aparelhos: dict[int, str] = {}
 
     def fisico(self, n: int, bus: str, produto: str) -> str:
-        """Um DualSense físico (``0005`` rádio, ``0003`` cabo); devolve o hidraw."""
         id_hid = f"{bus}:054C:{produto}.000{n}"
         hid = self.raiz / "devices" / f"usb{n}" / id_hid
         entrada = hid / "input" / f"input{n}"
@@ -96,8 +80,6 @@ class _Mundo:
 
 
 class _Ops(hb.FsAclOps):
-    """O ``FsAclOps`` de verdade, o ``0660`` no lugar da ACL, o kernel e o sysfs anotados."""
-
     _e_char_device = staticmethod(stat.S_ISREG)
 
     def __init__(self, mundo: _Mundo) -> None:
@@ -148,8 +130,6 @@ class _Ops(hb.FsAclOps):
 
 
 class _Cena:
-    """Um broker sobre o mundo de mentira, o relógio dele e o diário."""
-
     def __init__(self, tmp_path: Path, fisicos: tuple[tuple[str, str], ...]) -> None:
         self.mundo = _Mundo(tmp_path / "mundo")
         self.nos = [self.mundo.fisico(n, bus, produto)
@@ -170,7 +150,6 @@ class _Cena:
         )
 
     def a_janela(self, *, osk_nos: tuple[int, ...]) -> None:
-        """O físico entregue ao Linux, e o teclado da tela abre o ``eventN`` dos ``osk_nos``."""
         m = self.mundo
         m.abrir_a_sessao()
         self.estado.entregue = True

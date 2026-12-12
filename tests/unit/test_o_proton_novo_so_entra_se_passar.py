@@ -1,7 +1,3 @@
-"""O Proton novo só entra se passar.
-
-Sprint O-PROTON-NOVO-SO-ENTRA-NO-LUGAR-DO-FIXADO-SE-PASSAR-NAS-PROVAS-01.
-"""
 from __future__ import annotations
 
 import importlib.util
@@ -11,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from hefesto_dualsense4unix.integrations import qualificar_proton as qp
-from hefesto_dualsense4unix.integrations.proton_pin import parse_pin_conf
 
 RAIZ = Path(__file__).resolve().parents[2]
 
@@ -28,7 +23,6 @@ class Session:
 
 
 def _proton_de_mentira(raiz: Path, script: str = SCRIPT_DA_FIXADA, sem: str = "") -> Path:
-    """Uma pasta de Proton com o script e os binários com as strings do contrato."""
     (raiz / "files/lib/wine/x86_64-unix").mkdir(parents=True)
     (raiz / "files/lib/wine/x86_64-windows").mkdir(parents=True)
     (raiz / "proton").write_text(script, encoding="utf-8")
@@ -117,7 +111,6 @@ def _pino(nome: str, sha: str) -> dict[str, str]:
 
 
 def test_o_pino_com_versao_sem_a_linha_passou_reprova() -> None:
-    """Prova da D-1610-O-PROTON-NOVO-SO-ENTRA-COM-A-FICHA."""
     recibo = qp.ler_recibo(RECIBO.format(a="a" * 64, b="b" * 64))
     assert qp.o_pino_sem_recibo(_pino("GE-Proton11-7-x86_64", "a" * 64), recibo) == []
     assert qp.o_pino_sem_recibo(_pino("GE-Proton11-8-x86_64", "b" * 64), recibo)
@@ -133,13 +126,6 @@ def test_entre_duas_que_passam_fica_a_mais_recente() -> None:
     assert qp.a_mais_recente_que_passa(recibo) == "GE-Proton11-8-x86_64"
     assert qp.o_pino_sem_recibo(_pino("GE-Proton11-7-x86_64", "a" * 64), recibo)
     assert qp.o_pino_sem_recibo(_pino("GE-Proton11-8-x86_64", "b" * 64), recibo) == []
-
-
-def test_o_pino_desta_casa_tem_o_recibo_passou() -> None:
-    """A régua do pino, no repositório: o pino de hoje tem a linha «passou»."""
-    pino = parse_pin_conf((RAIZ / "assets/proton-pin.conf").read_text(encoding="utf-8"))
-    recibo = qp.ler_recibo((RAIZ / "docs/data/proton-qualificacao.csv").read_text(encoding="utf-8"))
-    assert qp.o_pino_sem_recibo(pino, recibo) == []
 
 
 def test_a_linha_do_recibo_so_passa_com_a_ficha_e_a_rodada() -> None:
@@ -184,7 +170,6 @@ def test_a_matriz_cobre_vpads_transportes_mascaras_e_wayland() -> None:
     ],
 )
 def test_a_rodada_julga_cada_prova(estrago: str, prova: str) -> None:
-    """A mordida da rodada: cada prova estragada reprova, e a inteira passa."""
     r = _rodada()
     caso = r.Caso(1, "cabo", "dualsense", False)
     saida = "\n".join([

@@ -1,4 +1,3 @@
-"""DaemonContext — dataclass compartilhado entre subsystems."""
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
@@ -12,8 +11,6 @@ from hefesto_dualsense4unix.daemon.state_store import StateStore
 
 @dataclass
 class DaemonContext:
-    """Container de dependências injetado nos subsystems."""
-
     controller: IController
     bus: EventBus
     store: StateStore

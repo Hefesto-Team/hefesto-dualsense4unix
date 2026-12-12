@@ -1,5 +1,3 @@
-"""TRIGGER-CANON-01 — os modos de gatilho contra a enum oficial da Sony."""
-
 from __future__ import annotations
 
 import pytest
@@ -20,11 +18,6 @@ FABRICAS_DE_01_08 = frozenset({"SemiAutoGun", "AutoGun", "Pulse"})
 
 
 def _efeito_com_os_padroes(nome: str, *, pela_fabrica: bool = False):
-    """O preset como a tela do usuário o aplica: com os defaults dos controles.
-
-    `pela_fabrica` chama a função antiga direto, sem a tradução do perfil gravado: é como os
-    bytes de 01/08 seguem presos depois que a chave passou a abrir outra linha.
-    """
     spec = _SPEC_POR_NOME[nome]
     padroes = [p.default for p in spec.params]
     if pela_fabrica:
@@ -44,7 +37,6 @@ SENSACAO_APROVADA: dict[str, tuple[int, tuple[int, ...]]] = {
 
 @pytest.mark.parametrize("nome", sorted(SENSACAO_APROVADA))
 def test_a_sensacao_que_o_usuario_aprovou_nao_muda_um_byte(nome: str) -> None:
-    """A prova de regressão da E0-bis, e a mais importante do arquivo."""
     esperado_modo, esperado_forces = SENSACAO_APROVADA[nome]
     efeito = _efeito_com_os_padroes(nome, pela_fabrica=nome in FABRICAS_DE_01_08)
 
@@ -68,7 +60,6 @@ BLOCOS_DE_08_10: dict[str, tuple[int, tuple[int, ...]]] = {
 
 @pytest.mark.parametrize("nome", sorted(BLOCOS_DE_08_10))
 def test_o_disparo_e_os_pulsos_mandam_o_modo_que_o_controle_le(nome: str) -> None:
-    """Mordida: devolver o `weapon()` ao `PULSE_B` (`06 02 05 C8`)."""
     esperado_modo, esperado_forces = BLOCOS_DE_08_10[nome]
     efeito = _efeito_com_os_padroes(nome)
     assert int(efeito.mode) == esperado_modo, nome
@@ -76,7 +67,6 @@ def test_o_disparo_e_os_pulsos_mandam_o_modo_que_o_controle_le(nome: str) -> Non
 
 
 def test_a_enum_carrega_os_nomes_da_sony_sobre_os_mesmos_valores() -> None:
-    """`RIGID_B` é OFF, e o nome escondia isso."""
     assert TriggerMode.RIGID_B == 0x05
     assert TriggerMode.DESLIGADO_OFICIAL == 0x05
     assert TriggerMode.RIGID_B is TriggerMode.DESLIGADO_OFICIAL
@@ -95,7 +85,6 @@ def test_a_enum_carrega_os_nomes_da_sony_sobre_os_mesmos_valores() -> None:
 
 
 def test_os_modos_de_depuracao_sao_recusados() -> None:
-    """`0xFC`-`0xFE` CORROMPEM o estado do gatilho, e estavam expostos."""
     assert frozenset({0xFC, 0xFD, 0xFE}) == MODOS_DE_DEPURACAO
     assert not hasattr(TriggerMode, "CALIBRATION")
 
@@ -119,24 +108,6 @@ MODO_ESPERADO_DOS_MORTOS: dict[str, int] = {
 
 @pytest.mark.parametrize("nome", sorted(MODO_ESPERADO_DOS_MORTOS))
 def test_os_sete_mortos_deixam_de_mandar_off_ou_lixo(nome: str) -> None:
-    """Nenhum dos sete pode continuar mandando `0x05` (OFF) nem `0x22` (Bow).
-
-    O quadro medido:
-
-    * `Rigid`, `SimpleRigid`, `Feedback` mandavam **`0x05`, que É o OFF**;
-    * `Resistance`, `SlopeFeedback`, `MultiPositionFeedback` mandavam `0x25`
-      (Weapon oficial) com parâmetros que o firmware recusa — o Weapon espera
-      `(1<<início)|(1<<fim)` e uma força `-1`, e o que chegava não formava
-      nada válido;
-    * `MultiPositionVibration` mandava `0x22` (Bow) com o mesmo problema.
-
-    Todos os sete são, semanticamente, **feedback** — resistência posicional —
-    menos o último, que é vibração. É esse o modo oficial que cada um passa a
-    mandar.
-
-    Mordida: devolver `TriggerMode.RIGID_B` a qualquer uma das três primeiras
-    factories.
-    """
     efeito = _efeito_com_os_padroes(nome)
     modo = int(efeito.mode)
 
@@ -149,7 +120,6 @@ def test_os_sete_mortos_deixam_de_mandar_off_ou_lixo(nome: str) -> None:
 
 @pytest.mark.parametrize("nome", sorted(MODO_ESPERADO_DOS_MORTOS))
 def test_os_modos_oficiais_recebem_bitmask_de_zonas_nao_vazio(nome: str) -> None:
-    """O segundo erro, ORTOGONAL ao modo — e o que a medição no aparelho provou."""
     efeito = _efeito_com_os_padroes(nome)
     zonas = int(efeito.forces[0]) | (int(efeito.forces[1]) << 8)
 
@@ -161,7 +131,6 @@ def test_os_modos_oficiais_recebem_bitmask_de_zonas_nao_vazio(nome: str) -> None
 
 
 def test_a_forca_e_codificada_como_forca_menos_um_em_tres_bits() -> None:
-    """E os 8 níveis SÃO expressáveis — o que refuta o `FORCA8-01`."""
     from hefesto_dualsense4unix.core.trigger_effects import multi_position_feedback
 
     efeito = multi_position_feedback([8] + [0] * 9)
@@ -185,7 +154,6 @@ def test_a_forca_e_codificada_como_forca_menos_um_em_tres_bits() -> None:
 
 
 def test_a_frequencia_da_vibracao_vai_para_o_byte_9() -> None:
-    """`forces[6]` é o byte 9 do bloco, que é onde mora a frequência."""
     from hefesto_dualsense4unix.core.trigger_effects import multi_position_vibration
 
     efeito = multi_position_vibration(97, [4] + [0] * 9)
@@ -199,7 +167,6 @@ def test_a_frequencia_da_vibracao_vai_para_o_byte_9() -> None:
 
 @pytest.mark.parametrize("nome", sorted(_SPEC_POR_NOME))
 def test_todo_preset_aceita_os_proprios_parametros_pelo_nome(nome: str) -> None:
-    """Os nomes de `trigger_specs` têm de ser os kwargs das factories."""
     spec = _SPEC_POR_NOME[nome]
     if not spec.params:
         return
@@ -208,7 +175,6 @@ def test_todo_preset_aceita_os_proprios_parametros_pelo_nome(nome: str) -> None:
 
 
 def test_o_raw_recusa_quando_o_daemon_esta_vivo(monkeypatch, capsys) -> None:
-    """*"o instrumento pode estar brigando com o produto"* — em código."""
     import typer
 
     from hefesto_dualsense4unix.cli import cmd_test
@@ -238,7 +204,6 @@ def test_o_raw_recusa_quando_o_daemon_esta_vivo(monkeypatch, capsys) -> None:
 
 
 def test_o_raw_funciona_com_o_daemon_parado(monkeypatch) -> None:
-    """E o ensaio cru continua existindo — é para isso que ele serve."""
     from hefesto_dualsense4unix.cli import cmd_test
 
     monkeypatch.setattr(
@@ -256,11 +221,6 @@ def test_o_raw_funciona_com_o_daemon_parado(monkeypatch) -> None:
 
 
 def test_a_metralhadora_antiga_de_seis_valores_continua_abrindo() -> None:
-    """Perfil gravado, mod do DSX e linha de comando mandam os seis valores de
-    antes; a amplitude A vira a força, a frequência fica e o resto sai.
-
-    Mordida: apagar o ramo dos seis valores do `build_from_name`.
-    """
     esperado = build_from_name("Machine", [0, 9, 3, 50])
     assert build_from_name("Machine", [0, 9, 3, 3, 50, 8]) == esperado
     nomeado = {"start": 0, "end": 9, "amp_a": 3, "amp_b": 3, "frequency": 50, "period": 8}
@@ -271,7 +231,6 @@ def test_a_metralhadora_antiga_de_seis_valores_continua_abrindo() -> None:
 
 
 def test_a_metralhadora_da_tela_nao_tem_mais_o_que_o_efeito_nao_le() -> None:
-    """Quatro ajustes (início, fim, força, frequência), com a faixa do efeito."""
     spec = _SPEC_POR_NOME["Machine"]
     assert [(p.name, p.min_value, p.max_value) for p in spec.params] == [
         ("start", 0, 8), ("end", 1, 9), ("strength", 1, 8), ("frequency", 1, 255),

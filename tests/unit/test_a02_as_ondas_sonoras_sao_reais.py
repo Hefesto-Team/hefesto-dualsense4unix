@@ -1,5 +1,3 @@
-"""As ondas sonoras da aba 02 mostram ÁUDIO, e não o desenho."""
-
 from __future__ import annotations
 
 import re
@@ -21,8 +19,6 @@ PAGINA = a02.PAGINA
 
 
 class _FluxoDeMentira:
-    """Um `parec` de mentira: um par de fds em que o teste escreve os picos."""
-
     def __init__(self) -> None:
         import os
 
@@ -53,7 +49,6 @@ class _FluxoDeMentira:
 
 @pytest.fixture
 def medidor() -> Any:
-    """Um medidor com relógio e fluxo nas mãos do teste — zero `parec`."""
     fluxos: dict[str, _FluxoDeMentira] = {}
     relogio = [1000.0]
 
@@ -73,7 +68,6 @@ def medidor() -> Any:
 
 
 def test_o_medidor_traduz_o_pico_em_altura(medidor: Any) -> None:
-    """Um pico medido vira uma barra mais alta que o piso."""
     m, fluxos, _ = medidor
     m.seguir({"no": "uniq"})
     m.bombear(timeout_s=0)
@@ -95,7 +89,6 @@ def test_o_medidor_traduz_o_pico_em_altura(medidor: Any) -> None:
 
 
 def test_o_medidor_desligado_nao_abre_nada() -> None:
-    """Com o módulo desligado nenhum fluxo nasce — é a trava da suíte."""
     abriu: list[str] = []
 
     def abrir(no: str, uniq: str) -> None:
@@ -111,7 +104,6 @@ def test_o_medidor_desligado_nao_abre_nada() -> None:
 
 
 def test_sem_leitura_nunca_vira_silencio(medidor: Any) -> None:
-    """Nó pedido e sem amostra responde ``None`` — nunca uma fila de zeros."""
     m, fluxos, relogio = medidor
     m.seguir({"no": "uniq"})
     m.bombear(timeout_s=0)
@@ -126,7 +118,6 @@ def test_sem_leitura_nunca_vira_silencio(medidor: Any) -> None:
 
 
 def test_o_que_sai_da_lista_e_fechado(medidor: Any) -> None:
-    """`seguir` sem um nó fecha o fluxo dele no mesmo instante."""
     m, fluxos, _ = medidor
     m.seguir({"a": "u", "b": "u"})
     m.bombear(timeout_s=0)
@@ -138,8 +129,6 @@ def test_o_que_sai_da_lista_e_fechado(medidor: Any) -> None:
 
 
 def test_o_leitor_que_morre_com_o_no_reabre_no_mesmo_no(medidor: Any) -> None:
-    """AS-ONDAS-DO-MICROFONE-NUNCA-LEEM-O-MIC-DO-PC-01: o `parec` que não cai em outra fonte morre
-    quando o canal renasce, e as ondas reabrem no mesmo nó depois da espera, sem congelar."""
     import os
 
     m, fluxos, relogio = medidor
@@ -165,7 +154,6 @@ def _publicado() -> str:
 
 
 def test_cada_barrinha_tem_endereco_e_o_alvo_altura() -> None:
-    """As catorze barras de cada medidor são endereçáveis, com o alvo certo."""
     doc = _publicado()
     for lado in (a02.LADO_MIC, a02.LADO_ALTO):
         for i in range(ondas_de_som.BARRAS):
@@ -175,7 +163,6 @@ def test_cada_barrinha_tem_endereco_e_o_alvo_altura() -> None:
 
 
 def test_o_selo_da_leitura_acende_a_classe_sem_leitura() -> None:
-    """O contêiner sabe dizer "não medi", e a folha sabe desenhar isso."""
     doc = _publicado()
     assert 'data-hef-classe="sem-leitura"' in doc
     assert 'data-hef-quando="nao"' in doc
@@ -185,15 +172,6 @@ def test_o_selo_da_leitura_acende_a_classe_sem_leitura() -> None:
 
 
 def test_o_lugar_vazio_nao_mostra_onda_do_desenho() -> None:
-    """Um assento sem controle não desenha onda sonora nenhuma.
-
-    O molde do lugar vazio NÃO escreve nas barras (`altura` está em
-    `ALVOS_QUE_O_TRAVESSAO_NAO_ATENDE`), então quem apaga é a folha — a mesma
-    cura, e a mesma regra, que a barra de bateria já usa.
-
-    MORDE: apagar a regra `.ctl[data-conectado="nao"] .onda i` faz o P2 vazio
-    exibir a onda cheia do desenho.
-    """
     doc = _publicado()
     assert re.search(
         r'\.ctl\[data-conectado="nao"\] \.onda i\{[^}]*height:16% !important', doc
@@ -201,14 +179,12 @@ def test_o_lugar_vazio_nao_mostra_onda_do_desenho() -> None:
 
 
 def test_altura_esta_entre_os_alvos_que_o_travessao_nao_atende() -> None:
-    """`altura` sofre a MESMA recusa do CSSOM que tirou `largura` do molde."""
     assert "altura" in ALVOS_QUE_O_TRAVESSAO_NAO_ATENDE
 
 
 def test_sem_leitura_emite_o_piso_e_nunca_o_vazio() -> None:
-    """Sem medição as catorze saem no PISO, e o selo diz que não leu."""
     campos = a02.campos_da_onda(a02.LADO_MIC, None)
-    assert campos["mic-onda-lida"] == "nao"  # (noqa-acento)
+    assert campos["mic-onda-lida"] == "nao"
     for i in range(ondas_de_som.BARRAS):
         valor = campos[f"mic-onda-{i}"]
         assert valor == ondas_de_som.PISO_PCT, (
@@ -218,7 +194,6 @@ def test_sem_leitura_emite_o_piso_e_nunca_o_vazio() -> None:
 
 
 def test_com_leitura_o_selo_diz_sim_e_as_alturas_passam() -> None:
-    """Medido é medido: as catorze alturas chegam como vieram."""
     lidas = tuple(range(16, 16 + ondas_de_som.BARRAS))
     campos = a02.campos_da_onda(a02.LADO_ALTO, lidas)
     assert campos["alto-onda-lida"] == "sim"
@@ -226,7 +201,6 @@ def test_com_leitura_o_selo_diz_sim_e_as_alturas_passam() -> None:
 
 
 def test_o_alto_falante_mudo_achata_a_onda_sem_apagar_a_leitura() -> None:
-    """Com o alto-falante mudo no firmware, a onda vai ao piso — e o selo fica."""
     lidas = tuple([90] * ondas_de_som.BARRAS)
     campos = a02.campos_da_onda(a02.LADO_ALTO, lidas, mudo=True)
     assert campos["alto-onda-lida"] == "sim"
@@ -237,7 +211,6 @@ def test_o_alto_falante_mudo_achata_a_onda_sem_apagar_a_leitura() -> None:
 
 
 def test_o_no_de_saida_e_o_monitor_do_sink_do_controle(monkeypatch: Any) -> None:
-    """"O que sai" mora no `.monitor` do sink — e o sink tem dono."""
     class _Lida:
         sink_do_controle = "alsa_output.um_sink"
 
@@ -247,7 +220,6 @@ def test_o_no_de_saida_e_o_monitor_do_sink_do_controle(monkeypatch: Any) -> None
 
 
 def test_o_no_de_entrada_vem_do_daemon_e_nao_e_inventado() -> None:
-    """O nó do microfone é o que o daemon publica — ou nada."""
     com = {"audio": {"canal_fonte": "alsa_input.um_mic"}}
     assert a02.no_do_microfone(com) == "alsa_input.um_mic"
     assert a02.no_do_microfone({"audio": {}}) == ""
@@ -255,7 +227,6 @@ def test_o_no_de_entrada_vem_do_daemon_e_nao_e_inventado() -> None:
 
 
 def test_o_gerador_sem_lado_continua_sem_endereco() -> None:
-    """A peça `onda()` sem `lado` é o desenho puro — nada de endereço."""
     import importlib.util
 
     caminho = (

@@ -1,16 +1,3 @@
-"""A escolha da tela não se queima sem monitor (11/11/2026).
-
-Medido no diário de 11/11: o projetor (a única tela) reiniciou às 16h58, o portal respondeu
-``No output`` e o ``PermissionStore`` passou a dizer ``No entry`` para a ficha guardada. O portal
-consome a ficha no ``SelectSources`` e só grava outra quando o ``Start`` dá certo; a reabertura
-feita sem monitor a queimava, e o diálogo voltava. Aqui o portal de mentira FAZ ISSO (consome a
-ficha do armazém de mentira a cada ``SelectSources`` que a leva), o ``/sys/class/drm`` é uma pasta
-do teste e o relógio é o da ``Cena``: nenhuma prova chama o portal de verdade nem abre diálogo.
-
-MORDIDA: arrancar a conferência da saída (o ``_conferir_a_tela`` e a guarda de antes do barramento),
-trocar a saída da ficha por «qualquer saída ligada», tirar o ``_esquecer`` da ficha perdida ou
-o aviso próprio da ``Captura``, e a régua reprova.
-"""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -21,13 +8,13 @@ import pytest
 import structlog.testing
 
 from hefesto_dualsense4unix.integrations import tela_do_jogo as tj
-from tests.unit.test_a_captura_nao_acorda_o_portal_antes_da_sessao import (
+from tests.unit.apoio_a_captura_nao_acorda_o_portal_antes_da_sessao import (  # noqa: F401
     _PRECISA_DO_PORTAL,
     Atendente,
     Barramento,
     Cena,
     PortalDeTeste,
-    barramento,  # noqa: F401
+    barramento,
 )
 
 _DESLIGADA = "a tela escolhida está desligada"
@@ -40,8 +27,6 @@ def _sessao_do_cosmic(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class Drm:
-    """Um ``/sys/class/drm`` de mentira: uma pasta ``card0-<saída>/status`` por saída."""
-
     def __init__(self, raiz: Path, monkeypatch: pytest.MonkeyPatch, **estados: str) -> None:
         self.raiz = raiz
         raiz.mkdir()
@@ -60,14 +45,11 @@ def _drm(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **estados: str) -> Drm
 
 
 def _dados_da_ficha(saida: str) -> tuple[str, tuple[Any, ...]]:
-    """Os dados que o armazém devolve: o compositor guarda o que quiser dentro do ``v``."""
     detalhes = {"output": ("s", saida), "tamanho": ("(uu)", (1920, 1080))}
     return "(suv)", ("COSMIC", 1, ("a(ua{sv})", [(1, detalhes)]))
 
 
 class ArmazemDeMentira(Atendente):
-    """O ``PermissionStore``: o ``Lookup`` lê sem tirar nada, e ``No entry`` se a entrada falta."""
-
     def __init__(self, endereco: str, entradas: dict[str, tuple[str, Any]]) -> None:
         self.entradas = entradas
         super().__init__(endereco, tj._ARMAZEM)
@@ -88,8 +70,6 @@ class ArmazemDeMentira(Atendente):
 
 
 class PortalQueConsome(PortalDeTeste):
-    """O portal de verdade: o ``SelectSources`` que leva uma ficha a consome do armazém."""
-
     def __init__(self, endereco: str, armazem: ArmazemDeMentira, **jeitos: Any) -> None:
         self.armazem = armazem
         super().__init__(endereco, **jeitos)
@@ -114,10 +94,8 @@ def _ausentes(diario: Sequence[Mapping[str, Any]]) -> list[str]:
 
 @_PRECISA_DO_PORTAL
 def test_com_a_saida_escolhida_desligada_nada_sai_ao_portal_e_a_ficha_fica_no_armazem(
-    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-1111-A-ESCOLHA-DA-TELA-NAO-SE-QUEIMA-SEM-MONITOR: HDMI-A-1 é a tela da ficha e está
-    desligada; DP-1 está ligada e não basta."""
     drm = _drm(tmp_path, monkeypatch, HDMI_A_1="disconnected", DP_1="connected")
     ficha = tmp_path / "ficha"
     ficha.write_text("ficha-boa", encoding="utf-8")
@@ -144,7 +122,7 @@ def test_com_a_saida_escolhida_desligada_nada_sai_ao_portal_e_a_ficha_fica_no_ar
 
 @_PRECISA_DO_PORTAL
 def test_sem_nenhuma_saida_ligada_a_fonte_nem_acorda_o_portal(
-    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _drm(tmp_path, monkeypatch, HDMI_A_1="disconnected", DP_1="disconnected")
     ficha = tmp_path / "ficha"
@@ -171,7 +149,7 @@ def test_sem_nenhuma_saida_ligada_a_fonte_nem_acorda_o_portal(
 
 @_PRECISA_DO_PORTAL
 def test_sem_dado_legivel_na_ficha_vale_qualquer_saida_ligada(
-    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _drm(tmp_path, monkeypatch, HDMI_A_1="disconnected", DP_1="connected")
     ficha = tmp_path / "ficha"
@@ -188,7 +166,7 @@ def test_sem_dado_legivel_na_ficha_vale_qualquer_saida_ligada(
 
 @_PRECISA_DO_PORTAL
 def test_o_armazem_fora_do_ar_deixa_a_ficha_valer(
-    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _drm(tmp_path, monkeypatch, HDMI_A_1="connected")
     ficha = tmp_path / "ficha"
@@ -203,7 +181,7 @@ def test_o_armazem_fora_do_ar_deixa_a_ficha_valer(
 
 @_PRECISA_DO_PORTAL
 def test_a_ficha_que_o_portal_perdeu_sai_do_disco_e_o_pedido_volta_uma_vez(
-    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(tj, "PRAZO_DA_ESCOLHA_S", 0.2)
     _drm(tmp_path, monkeypatch, HDMI_A_1="connected")
@@ -248,7 +226,7 @@ def test_sem_drm_legivel_a_pergunta_nao_trava_a_captura(
 
 @_PRECISA_DO_PORTAL
 def test_o_install_sem_tela_ligada_nao_pergunta_e_deixa_para_o_primeiro_jogo(
-    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     _drm(tmp_path, monkeypatch, HDMI_A_1="disconnected")
@@ -262,10 +240,8 @@ def test_o_install_sem_tela_ligada_nao_pergunta_e_deixa_para_o_primeiro_jogo(
 
 @_PRECISA_DO_PORTAL
 def test_o_writeback_da_placa_nao_conta_como_tela_ligada(
-    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    barramento: Barramento, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A placa com conector de gravação (``Writeback-1``, que diz ``unknown`` ou ``connected``) e
-    a única tela desligada: a fonte não pergunta ao portal."""
     _drm(tmp_path, monkeypatch, HDMI_A_1="disconnected", Writeback_1="connected")
     ficha = tmp_path / "ficha"
     ficha.write_text("ficha-boa", encoding="utf-8")
@@ -278,8 +254,6 @@ def test_o_writeback_da_placa_nao_conta_como_tela_ligada(
 
 
 class _FonteDoProjetor:
-    """A fonte que cai com a tela, fica desligada e volta: cada ``abrir`` faz o próximo da fila."""
-
     def __init__(self, *jeitos: bool | BaseException) -> None:
         self.jeitos = list(jeitos)
         self.quadros = 0
@@ -302,7 +276,6 @@ class _FonteDoProjetor:
 
 
 def test_a_captura_diz_a_tela_desligada_mesmo_depois_de_dizer_que_a_fonte_parou() -> None:
-    """O diário de 16h58: a fonte parou de entregar quadro, e o resto da espera ficava mudo."""
     fonte = _FonteDoProjetor(True, tj.TelaDesligadaError(_DESLIGADA),
                              tj.TelaDesligadaError(_DESLIGADA), True)
     cena = Cena(fonte)

@@ -1,61 +1,3 @@
-"""CANAL-SEM-VOZ-01 (17/09/2026) — a amputação para de cair calada.
-
-A QUEIXA QUE ORIGINOU ESTE ARQUIVO, e é do usuário
-------------------------------------------------
-    *"joguei um jogo com controle por movimento e na hora do vamos ver o
-    controle não deu resposta"*
-
-O perfil do jogo não tem a chave ``caminho``. Ele herdou o
-``config.gamepad_caminho`` que o jogo anterior deixou de pé, e o jogo anterior
-era um em que o usuário escolheu Xbox — de propósito, e funcionou lá. Com o caminho
-Xbox o vpad nasce em ``uinput``, e em ``uinput`` não há giroscópio: dez linhas
-do ``docs/data/mapa-controles.csv`` saem do ar de uma vez.
-
-NADA AQUI MUDA O CANAL. Este módulo não decide nem conserta nada — quem decide
-o canal é `integrations/virtual_pad.quer_uhid`, e a herança do caminho é frente
-de outra leva. O que ele faz é UMA coisa: dar VOZ ao que já acontecia em
-silêncio.
-
-POR QUE ISTO PRECISOU DE ARQUIVO, e a lição é cara
---------------------------------------------------
-O preço já estava escrito, medido, e palavra por palavra, desde 19/08/2026 —
-em `integrations/ponte_escada.py`, na justificativa do primeiro degrau:
-
-    *"Errar aqui custa um aperto de botão; errar para Xbox custa as dez, e
-    custa em silêncio."*
-
-Estava num COMENTÁRIO. Aviso em comentário ninguém lê, e um mês depois quem usa
-jogou um jogo de movimento e o controle não respondeu. Um canal que alguém lê
-— o journal do launch e o ``daemon.state_full`` — é a diferença entre o produto
-saber e o produto contar.
-
-O QUE ESTE MÓDULO NÃO É, e as duas recusas são decisão de produto
------------------------------------------------------------
-1. **NÃO é degradação.** PS-L3-MASCARA-01 (14/09/2026): *o uinput do caminho
-   Xbox é ESCOLHA do usuário, não degradação*. Por isso este campo tem dono NOVO e
-   não reaproveita `gamepad.dedup_status` nem `gamepad.notify_vpad_degradado`
-   — pendurar a voz naqueles dois reabriria uma decisão medida, e decisão
-   medida não se apaga. Com o caminho Xbox de pé o ``dedup_ok`` continua
-   ``True``, como o usuário decidiu, **e é exatamente esse "integra" que este campo
-   existe para acompanhar**: o canal está íntegro para o que ele entrega, e
-   entrega dez linhas a menos.
-
-2. **NÃO é frase na tela.** Ordem de 07/09/2026, com portão
-   (`scripts/check_a_tela_nao_confessa.py`): a tela nunca confessa dívida
-   nossa. Aqui não é dívida nossa — é o PREÇO de uma escolha do usuário —, e por
-   isso a redação de qualquer frase é DO USUÁRIO. Este módulo entrega o DADO; quem
-   escreve a frase é a tela.
-
-NÃO EXISTE "XBOX COM GIROSCÓPIO", e ninguém deve gastar trabalho ali
---------------------------------------------------------------------
-Publicar um segundo nó evdev de movimento no vpad ``uinput`` não devolve IMU a
-jogo nenhum: sob Proton o evdev não atravessa o winebus (o único fio é o hidraw
-com o descritor do DualSense), e mesmo em jogo nativo o SDL casa sensor com
-gamepad por ``EVIOCGUNIQ`` — e o kernel **não tem** ``UI_SET_UNIQ`` (medido em
-``/usr/include/linux/uinput.h``, 17/09/2026). Não há canal novo a inventar; há
-um canal a não desligar sozinho.
-"""
-
 from __future__ import annotations
 
 import csv
@@ -95,16 +37,6 @@ DEZ_LINHAS_CONGELADAS: tuple[str, ...] = (
 
 
 def linhas_do_mapa() -> tuple[str, ...]:
-    """As linhas do DualSense que declaram chegar ao jogo pela ponte DualSense.
-
-    LÊ a coluna `ponte_alcanca`, que nasceu em 20/08/2026 exatamente para
-    guardar esta afirmação no dado em vez de na prosa (PONTE-NO-MAPA-01). Não
-    há lista digitada aqui: no dia em que uma feature nova nascer `uhid` no
-    DualSense e declarar a ponte, a feature entra nesta conta sozinha.
-
-    Tupla VAZIA quando o mapa não está no disco — é o caso do produto
-    instalado, e quem trata é :func:`chaves_fora_do_ar`.
-    """
     try:
         with MAPA.open(encoding="utf-8", newline="") as arq:
             return tuple(
@@ -120,12 +52,6 @@ def linhas_do_mapa() -> tuple[str, ...]:
 
 
 def chaves_fora_do_ar() -> tuple[str, ...]:
-    """As linhas que o caminho Xbox tira do ar — do mapa, ou da cópia congelada.
-
-    Ordem estável (alfabética pela chave) porque a lista vai para o journal e para
-    o `state_full`: uma lista que muda de ordem a cada leitura faz duas linhas
-    iguais parecerem diferentes para quem estiver comparando.
-    """
     return _DO_DISCO or DEZ_LINHAS_CONGELADAS
 
 
@@ -133,33 +59,6 @@ _DO_DISCO: tuple[str, ...] = linhas_do_mapa()
 
 
 def canal_sem_imu(*, mascara: object, caminho: object, backend: object) -> bool:
-    """O jogo vê um DualSense por um canal que não carrega as dez linhas?
-
-    AS TRÊS METADES, e cada uma exclui um caso que NÃO é este:
-
-    - **`mascara == "dualsense"`** — o jogo está vendo o par VID/PID da Sony,
-      ou seja, o produto prometeu um DualSense. Com a máscara Xbox o jogo vê um
-      controle de Xbox, a tela diz «Xbox», e o preço daquele degrau já está
-      declarado na `ESCADA` (segundo degrau: *"Não carrega nenhuma das dez
-      linhas `uhid`"*) — é escolha coerente, não silêncio, e não é este evento;
-    - **caminho resolvido `== "xbox"`** — o canal escolhido é o comum. É a
-      metade que a herança de `config.gamepad_caminho` liga sem ninguém pedir
-      NAQUELE jogo, e é por essa metade que o jogo caiu;
-    - **`backend == "uinput"`** — o vpad de pé é mesmo o evdev. Sem esta, um
-      vpad `uhid` que ainda não sabe dizer o caminho responderia "sem IMU" com
-      a IMU no ar, que é a mentira cara num painel de diagnóstico.
-
-    `caminho_resolvido` é chamada e não reimplementada: a regra de *"sem
-    escolha, o caminho sai da máscara"* tem um dono, e é ele.
-
-    NOTA DATADA — 28/09/2026 (NO-MODO-XBOX-TUDO-FUNCIONA-01): no modo Xbox
-    escolhido o pad deixou de ser o Edge no `uinput`, que o jogo sob o Proton
-    não usava, e passou a vestir o Xbox 360 (`virtual_pad.mascara_no_jogo`).
-    A `mascara` daqui é a do cartão (o `flavor` do pad), e o evento continua
-    dizendo o mesmo fato: o cartão pediu DualSense, e as dez linhas não chegam
-    ao jogo pelo pad. O que as entrega no modo Xbox é a camada de tradução (a
-    Mira Virtual, o gatilho do perfil no físico), não este canal.
-    """
     if str(mascara or "") != MASCARA_QUE_PROMETE:
         return False
     if str(backend or "") != "uinput":
@@ -168,7 +67,6 @@ def canal_sem_imu(*, mascara: object, caminho: object, backend: object) -> bool:
 
 
 def canal_sem_imu_do_vpad(vpad: object) -> bool:
-    """A mesma pergunta, feita ao vpad que está DE PÉ. Nunca levanta."""
     from hefesto_dualsense4unix.integrations.virtual_pad import caminho_do_vpad
 
     if vpad is None:

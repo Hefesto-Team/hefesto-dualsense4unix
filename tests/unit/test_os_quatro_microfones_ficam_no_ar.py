@@ -1,5 +1,3 @@
-"""OS-QUATRO-NO-AR-01 — os quatro microfones ficam no ar ao mesmo tempo."""
-
 from __future__ import annotations
 
 import asyncio
@@ -38,7 +36,6 @@ def _n(uniq: str) -> str:
 
 
 def _canal(uniq: str) -> str:
-    """O nó por controle, com a mesma grafia que `canal_do_microfone` publica."""
     return f"hefesto_mic_{_n(uniq)[-6:]}"
 
 
@@ -55,8 +52,6 @@ def _ninguem_roda_processo(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 class _PipeWire:
-    """O `pactl` que a eleição vê. O eleitor por cima dele é o do produto."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.publicados: dict[str, str] = {_n(u): _canal(u) for u, _ in MESA_DO_USUARIO}
         self.ativo: str | None = PLACA
@@ -78,7 +73,6 @@ class _PipeWire:
         monkeypatch.setattr(hotkey, "_fonte_esta_muda", lambda _fonte: False)
 
     def _outra_captura(self) -> str | None:
-        """O que `--outra-captura-elegivel` responde sobre ESTA lista."""
         for nome in [PLACA, *self.publicados.values()]:
             baixa = nome.lower()
             if (
@@ -117,8 +111,6 @@ class _PipeWire:
 
 
 class _Backend:
-    """O backend dos quatro. As chaves são normalizadas, como no produto."""
-
     def __init__(self) -> None:
         self.mudo: dict[str, bool] = {_n(u): True for u, _ in MESA_DO_USUARIO}
         self.leds: dict[str, bool] = {}
@@ -153,7 +145,6 @@ class _Daemon:
         return self._parando
 
     async def _run_blocking(self, fn: Any, *args: Any) -> Any:
-        """Sem `**kwargs` — a assinatura do daemon real."""
         return fn(*args)
 
 
@@ -210,13 +201,11 @@ def mesa(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def _apertar(m: Any, uniq: str, *, ligado: bool) -> Any:
-    """O botão do plástico: o kernel já alternou o bit quando a borda chega."""
     m.backend.mudo[_n(uniq)] = not ligado
     return asyncio.run(hotkey.ligar_o_microfone(m.daemon, uniq, ligado=ligado))
 
 
 def _voltas_do_canal(m: Any, voltas: int) -> None:
-    """Roda o `canal_do_microfone_loop` DE PRODUÇÃO por `voltas` varreduras."""
     reais = hotkey._uniqs_conectados
     contagem = {"n": 0}
 
@@ -239,7 +228,6 @@ def _eleito(m: Any) -> str | None:
 
 
 def test_liga_um_liga_outro_e_os_dois_ficam_no_ar(mesa: Any) -> None:
-    """Liga A, liga B: A e B no ar, as duas luzes acesas, o padrão é B."""
     assert _apertar(mesa, P1, ligado=True).feito
     assert _apertar(mesa, P4, ligado=True).feito
 
@@ -257,7 +245,6 @@ def test_liga_um_liga_outro_e_os_dois_ficam_no_ar(mesa: Any) -> None:
 def test_os_quatro_da_mesa_do_usuario_no_ar_e_cada_ponte_de_radio_recebe_o_sim(
     mesa: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Os quatro no ar, e o `_loop` do supervisor entrega o SIM às duas pontes."""
     for uniq, _ in MESA_DO_USUARIO:
         assert _apertar(mesa, uniq, ligado=True).feito, uniq
 
@@ -286,7 +273,6 @@ def test_os_quatro_da_mesa_do_usuario_no_ar_e_cada_ponte_de_radio_recebe_o_sim(
 
 
 def test_desligar_o_padrao_passa_o_padrao_ao_ultimo_que_continua_no_ar(mesa: Any) -> None:
-    """Liga A, B e C; desliga C (o padrão): o padrão é B, e A e B seguem no ar."""
     for uniq in (P1, P2, P3):
         assert _apertar(mesa, uniq, ligado=True).feito
     ato = _apertar(mesa, P3, ligado=False)
@@ -302,7 +288,6 @@ def test_desligar_o_padrao_passa_o_padrao_ao_ultimo_que_continua_no_ar(mesa: Any
 
 
 def test_desligar_quem_nao_e_o_padrao_tira_so_ele_do_ar(mesa: Any) -> None:
-    """Liga A e B; desliga A: A sai, B continua no ar e continua o padrão."""
     _apertar(mesa, P1, ligado=True)
     _apertar(mesa, P4, ligado=True)
     escritas = list(mesa.pipewire.escritas)
@@ -324,7 +309,6 @@ def test_desligar_quem_nao_e_o_padrao_tira_so_ele_do_ar(mesa: Any) -> None:
 def test_desligar_todos_o_padrao_volta_para_a_maquina(
     mesa: Any, ordem: tuple[str, str]
 ) -> None:
-    """Desliga todos: o padrão volta ao microfone da máquina, como hoje."""
     _apertar(mesa, P1, ligado=True)
     _apertar(mesa, P4, ligado=True)
     primeiro, segundo = ordem
@@ -342,7 +326,6 @@ def test_desligar_todos_o_padrao_volta_para_a_maquina(
 
 
 def test_perder_o_padrao_para_um_terceiro_nao_tira_do_ar(mesa: Any) -> None:
-    """A no ar; B liga, a escrita passa e o WirePlumber reelege um TERCEIRO."""
     _apertar(mesa, P1, ligado=True)
     mesa.pipewire.reeleger_para = TERCEIRO
 
@@ -356,7 +339,6 @@ def test_perder_o_padrao_para_um_terceiro_nao_tira_do_ar(mesa: Any) -> None:
 
 
 def test_o_mesmo_controle_em_duas_grafias_e_um_controle_so(mesa: Any) -> None:
-    """A tela manda `aa:bb:…`; o plástico, `aabb…`. É o mesmo controle."""
     _apertar(mesa, P1, ligado=True)
     ato = _apertar(mesa, _n(P1), ligado=False)
 
@@ -367,7 +349,6 @@ def test_o_mesmo_controle_em_duas_grafias_e_um_controle_so(mesa: Any) -> None:
 
 
 def test_a_ponte_de_um_cai_a_luz_dele_apaga_e_o_outro_nao_e_tocado(mesa: Any) -> None:
-    """A e B no ar; o canal de A some. A luz de A apaga, e B não é tocado."""
     _apertar(mesa, P1, ligado=True)
     _apertar(mesa, P4, ligado=True)
     _voltas_do_canal(mesa, 1)
@@ -391,21 +372,6 @@ def test_a_ponte_de_um_cai_a_luz_dele_apaga_e_o_outro_nao_e_tocado(mesa: Any) ->
 
 
 def test_quem_nasce_antes_do_canal_nao_sai_do_ar_esperando_por_ele(mesa: Any) -> None:
-    """O segundo controle nasce no ar, e o canal dele sobe segundos depois.
-
-    MEDIDO NO JOURNAL DO ENSAIO em 22/09/2026, com dois DualSense no rádio: o P2
-    nasceu no ar às 13:51:53, o laço do canal contou duas faltas e o tirou às
-    13:51:56 (`mic_da_mesa_saiu_do_ar_de_fato`), e a fonte dele foi publicada
-    às 13:52:01. A palavra foi esquecida, a ponte passou a seguir o ouvinte da
-    fonte, e o selo do cartão pintou DESLIGADO — em todo controle que não era
-    o padrão.
-
-    E A GUARDA NÃO O FAZ IMORTAL: depois de visto, o canal que some tira do ar
-    em duas voltas, como sempre.
-
-    MORDIDA: tire de `MicrofonesNoAr.anotar_leitura` a linha que devolve
-    `False` para o canal ainda não visto — B sai do ar na segunda volta.
-    """
     _apertar(mesa, P1, ligado=True)
     del mesa.pipewire.publicados[_n(P4)]
     mesa.backend.mudo[_n(P4)] = False
@@ -428,7 +394,6 @@ def test_quem_nasce_antes_do_canal_nao_sai_do_ar_esperando_por_ele(mesa: Any) ->
 
 
 def test_nao_saber_se_o_canal_existe_nunca_tira_do_ar(mesa: Any) -> None:
-    """O servidor de som parou de responder: ninguém sai do ar por isso."""
     _apertar(mesa, P1, ligado=True)
     _apertar(mesa, P4, ligado=True)
     mesa.pipewire.responde = False
@@ -441,7 +406,6 @@ def test_nao_saber_se_o_canal_existe_nunca_tira_do_ar(mesa: Any) -> None:
 
 
 def test_a_aba_controles_mostra_cada_microfone_no_ar(mesa: Any) -> None:
-    """Dois no ar, um deles padrão: o selo de OS DOIS diz ATIVO."""
     raiz = pathlib.Path(__file__).resolve().parents[2]
     interface = raiz / "src" / "hefesto_dualsense4unix" / "interface"
     if str(interface) not in sys.path:

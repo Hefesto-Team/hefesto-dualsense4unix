@@ -1,5 +1,3 @@
-"""AS-SOLUCOES-NOS-LANCADORES-01 — as réguas."""
-
 from __future__ import annotations
 
 import json
@@ -9,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from hefesto_dualsense4unix.integrations import cura_por_estrada as cpe
-from tests.unit.test_o_censo_responde_como_o_lancador_responde import plantar_o_registro
+from tests.unit.apoio_o_censo_responde_como_o_lancador_responde import plantar_o_registro
 from tests.unit import a_exclusao_de_antes as antiga
 
 _APP = "63a665088eb1480298f1e57943b225d8"
@@ -46,7 +44,6 @@ def _ponte(tmp_path: Path, pares: tuple[tuple[str, str], ...] = _PONTE) -> Path:
 
 
 def _heroic(*, copia: tuple[tuple[str, str], ...] | None = _COPIA_VELHA) -> Path:
-    """O Heroic flatpak com o Guardiões instalado; devolve a cópia do jogo."""
     casa = Path.home() / ".var/app/com.heroicgameslauncher.hgl/config/heroic"
     (casa / "store_cache").mkdir(parents=True)
     (casa / "config.json").write_text(json.dumps(
@@ -76,7 +73,6 @@ def _carona(tmp_path: Path, amb: Path) -> tuple[str, ...]:
 
 
 def test_a_carona_leva_o_ambiente_a_copia_do_jogo(tmp_path: Path) -> None:
-    """ARRANQUE o `_por_o_nosso_nas_copias` do `curar_todas_as_estradas` e"""
     copia = _heroic()
     _carona(tmp_path, _ponte(tmp_path))
     pares = _pares(copia)
@@ -88,7 +84,6 @@ def test_a_carona_leva_o_ambiente_a_copia_do_jogo(tmp_path: Path) -> None:
 
 
 def test_no_modo_nativo_o_ignore_sai_da_copia(tmp_path: Path) -> None:
-    """O Modo Nativo não publica o `IGNORE`. A cópia perde o nosso como a"""
     copia = _heroic()
     _carona(tmp_path, _ponte(tmp_path))
     assert _IGNORE[0] in _pares(copia)
@@ -97,7 +92,6 @@ def test_no_modo_nativo_o_ignore_sai_da_copia(tmp_path: Path) -> None:
 
 
 def test_o_jogo_sem_lista_propria_segue_a_global(tmp_path: Path) -> None:
-    """Uma cópia sem `enviromentOptions` (o `{}` que o Heroic grava ao abrir a"""
     copia = _heroic(copia=None)
     copia.parent.mkdir(parents=True)
     copia.write_text(json.dumps({_APP: {}, "version": "v0", "explicit": True}))
@@ -106,7 +100,6 @@ def test_o_jogo_sem_lista_propria_segue_a_global(tmp_path: Path) -> None:
 
 
 def test_o_uninstall_tira_da_copia_o_que_a_carona_pos(tmp_path: Path) -> None:
-    """A escrita nas cópias continua reversível: o desfazer do uninstall a lê"""
     copia = _heroic()
     amb = _ponte(tmp_path)
     _carona(tmp_path, amb)
@@ -117,7 +110,6 @@ def test_o_uninstall_tira_da_copia_o_que_a_carona_pos(tmp_path: Path) -> None:
 
 
 def test_a_copia_do_excluido_nem_e_reescrita(tmp_path: Path) -> None:
-    """O jogo excluído não recebe nada — e a cópia dele nem é regravada."""
     copia = _heroic()
     amb = _ponte(tmp_path)
     assert antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões") == "adicionado"
@@ -131,7 +123,6 @@ def test_a_copia_do_excluido_nem_e_reescrita(tmp_path: Path) -> None:
 
 
 def test_onde_falta_mede_a_copia_e_nao_so_a_global(tmp_path: Path) -> None:
-    """ARRANQUE a leitura das cópias do `onde_falta_o_ambiente` e este teste"""
     _heroic()
     amb = _ponte(tmp_path)
     (Path.home() / ".var/app/com.heroicgameslauncher.hgl/config/heroic/config.json").write_text(
@@ -147,7 +138,6 @@ def test_onde_falta_mede_a_copia_e_nao_so_a_global(tmp_path: Path) -> None:
 
 
 def test_o_excluido_nao_conta_como_falta(tmp_path: Path) -> None:
-    """O jogo excluído está sem o ambiente de propósito."""
     _heroic()
     amb = _ponte(tmp_path)
     _carona(tmp_path, amb)
@@ -159,7 +149,6 @@ def test_o_excluido_nao_conta_como_falta(tmp_path: Path) -> None:
 
 def test_onde_falta_mede_a_caixa_do_emulador(tmp_path: Path,
                                             monkeypatch: pytest.MonkeyPatch) -> None:
-    """A caixa do Flatpak sem uma variável da ponte acusa falta; a carona a"""
     from tests.unit.as_caixas_das_extensoes import ligar
 
     ligar(monkeypatch)
@@ -186,7 +175,6 @@ def test_onde_falta_mede_a_caixa_do_emulador(tmp_path: Path,
 
 
 def test_sem_a_ponte_nao_ha_o_que_cobrar(tmp_path: Path) -> None:
-    """Sem o ambiente publicado (serviço nunca ligado) não há com o que"""
     copia = _heroic(copia=None)
     copia.parent.parent.joinpath("config.json").write_text("{ torto")
     assert cpe.onde_falta_o_ambiente("heroic", ("com.heroicgameslauncher.hgl",),
@@ -195,7 +183,6 @@ def test_sem_a_ponte_nao_ha_o_que_cobrar(tmp_path: Path) -> None:
 
 
 def test_o_cartao_diz_onde_o_ambiente_falta() -> None:
-    """A forma da Steam quando o atalho falta: o contador abre o corpo, a"""
     from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
 
     heroic = next(x for x in desenho.SEM_FONTE if x.chave == "heroic")
@@ -216,7 +203,6 @@ def test_o_cartao_diz_onde_o_ambiente_falta() -> None:
 
 def test_a_vigia_pergunta_ao_dono_da_estrada(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A vigia da aba 07 mede pelo dono da estrada, só nos cartões ACHADOS."""
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.pacotes`, que carrega o GTK")

@@ -1,21 +1,3 @@
-"""A extensão instalada pelo Hefesto roda o próprio preparo.
-
-A sprint é a A-EXTENSAO-INSTALADA-PELO-HEFESTO-RODA-O-PREPARO-DO-USUARIO-01: o campo ``preparar``
-do manifesto é um comando, relativo à pasta da extensão, que o instalador roda fora da caixa,
-como quem usa, depois de trocar o código e antes de ligar. Tudo num lar de mentira (``HOME`` e
-``XDG_*`` em pasta temporária), com uma extensão de mentira cujo preparo grava um arquivo na
-pasta de dados: nenhuma prova fala com o serviço da extensão, com a rede nem com extensão real.
-
-MORDIDAS (24/10/2026, executadas sobre a cura e devolvidas):
-
-- o preparo só na instalação nova (``and anterior is None`` no ``if manifesto.preparar``
-  do ``instalar``, o que o ``atualizar`` deixa de fazer) reprova
-  ``test_atualizar_para_a_versao_nova_roda_o_preparo_de_novo``;
-- o preparo novo tirado do ``_o_que_segura_a_atualizacao`` reprova
-  ``test_o_preparo_novo_numa_atualizacao_sozinha_espera_o_atualizar``;
-- a falha que não desliga (``entrada.ligada = False`` tirado do ``_rodar_o_preparo``) reprova
-  ``test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo``.
-"""
 from __future__ import annotations
 
 import json
@@ -71,14 +53,13 @@ def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
 
 
 def _fonte(base: Path, versao: str = "0.1.0", modo: str = "fica", **mais: Any) -> Path:
-    """A pasta da extensão de mentira; chamar de novo reescreve a mesma pasta."""
     pasta = base / "fonte-exemplo"
     pasta.mkdir(parents=True, exist_ok=True)
     corpo: dict[str, Any] = {
-        "id": "exemplo", "nome": "Exemplo", "versao": versao,  # (noqa-acento)
+        "id": "exemplo", "nome": "Exemplo", "versao": versao,
         "api": ">=1,<3", "licenca": "MIT", "tipos": ["processo"],
         "processo": {"executar": ["python3", "mod.py"]},
-        "permissoes": [],  # (noqa-acento)
+        "permissoes": [],
         "preparar": _PREPARAR,
     }
     corpo.update(mais)
@@ -139,7 +120,6 @@ def test_o_preparo_roda_fora_da_caixa_como_quem_usa(lar: Lugares, tmp_path: Path
 
 
 def test_a_primeira_instalacao_deixa_o_preparo_para_o_ligar(lar: Lugares, tmp_path: Path) -> None:
-    """Sem aviso nem permissão, colar o endereço não roda nada fora da caixa: a chave é o «sim»."""
     instalar(str(_fonte(tmp_path)), lugares=lar)
     assert not _preparado(lar).exists(), "o preparo rodou na instalação, antes do «sim»"
     entrada = _entrada(lar)
@@ -151,10 +131,6 @@ def test_a_primeira_instalacao_deixa_o_preparo_para_o_ligar(lar: Lugares, tmp_pa
 def test_atualizar_para_a_versao_nova_roda_o_preparo_de_novo(
     lar: Lugares, tmp_path: Path
 ) -> None:
-    """O defeito da 2.2.0: a cópia na pasta de dados sumiu, e atualizar a devolve.
-
-    Prova da D-2410-A-EXTENSAO-SE-PREPARA-AO-INSTALAR-E-AO-ATUALIZAR.
-    """
     fonte = _fonte(tmp_path)
     instalar(str(fonte), lugares=lar)
     _ligar(lar)
@@ -199,7 +175,6 @@ def test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo(
 def test_o_preparo_novo_numa_atualizacao_sozinha_espera_o_atualizar(
     lar: Lugares, tmp_path: Path
 ) -> None:
-    """Prova da D-2410-O-PREPARO-NOVO-ESPERA-O-ATUALIZAR."""
     fonte = _fonte(tmp_path, preparar=None)
     instalar(str(fonte), lugares=lar)
     _ligar(lar)
@@ -227,10 +202,6 @@ def test_o_preparo_novo_numa_atualizacao_sozinha_espera_o_atualizar(
 def test_o_preparo_espera_o_aviso_e_as_permissoes_e_roda_no_ligar(
     lar: Lugares, tmp_path: Path
 ) -> None:
-    """Nada da extensão roda fora da caixa antes do «sim» ao aviso e às permissões.
-
-    Prova da D-2410-O-PREPARO-RODA-SO-DEPOIS-DO-SIM.
-    """
     aviso = "Conteúdo de teste."
     instalar(str(_fonte(tmp_path, aviso=aviso, permissoes=["ler:estado"])), lugares=lar)
 
@@ -246,7 +217,6 @@ def test_o_preparo_espera_o_aviso_e_as_permissoes_e_roda_no_ligar(
 def test_o_preparo_que_passa_do_prazo_e_parado_pelo_pid(
     lar: Lugares, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Prova da D-2410-O-PREPARO-DA-EXTENSAO-TEM-DEZ-MINUTOS."""
     monkeypatch.setattr(instalador, "PRAZO_DO_PREPARO_S", 0.5)
     instalar(str(_fonte(tmp_path, modo="demora")), lugares=lar)
     with pytest.raises(InstalacaoRecusadaError, match="passou de"):

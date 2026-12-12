@@ -1,99 +1,3 @@
-"""O motor do alto-falante virtual — o encoder, o sink, os arranjos e a ponte.
-
-SOM-QUE-SAI-01, rota corrigida em 06/09/2026. Espelho de saída do
-:mod:`integrations.dualsense_bt_audio`, que é a metade de ENTRADA e **não é
-tocada por este módulo** — ele importa dessa metade, nunca a edita.
-
-O SOM SAI PELO RÁDIO DESDE 10/09/2026, E A LIÇÃO FICA
-------------------------------------------------------
-Pelo ``0x35`` de 334 B, com UM quadro Opus por report (:data:`ARRANJO_035`):
-70 s contínuos pelo alto-falante, com a orelha do usuário, e o som CALA com o CRC
-invertido. Desde 03/10/2026 o produto escreve o ``0x36`` combinado
-(:func:`montar_relatorio_combinado`): o mesmo quadro Opus, o bloco da háptica e
-o ``0x10``, num relatório só, provado no ensaio. Quem escreve no
-controle é a :class:`PonteDeSomPorRadio`, uma por controle no rádio, e quem a
-sobe é o subsystem (``daemon/subsystems/alto_falante._casar_as_pontes``).
-
-A lição que o mapa guarda tem nome (``audio.saida_dedicada@dualsense``):
-a FALÁCIA DO CANAL QUE RESPONDE — concluir que, porque um canal responde, ele
-FAZ o que se esperava dele. A lição segurou o som em ``não`` até a orelha do usuário
-ouvir o CONTEÚDO, em 10/09, e segura o degrau do produto em ``MONTOU`` até a
-orelha ouvir o caminho inteiro: o nó, a ponte e o controle. Quem conta o som
-pelo rádio conta pelo degrau e pela data, que estão no :data:`ARRANJO_035`.
-
-O QUE FALTAVA, E ERA NOMEADO PELO PRÓPRIO MAPA
------------------------------------------------
-``audio.alto_falante@dualsense``.radio_codigo_ref listava três dívidas com
-endereço, e as três estão pagas neste arquivo:
-
-1. **o ENCODER** — ``dualsense_bt_audio.py`` prototipa só o decodificador;
-   ``opus_encoder_create`` e ``opus_encode`` não apareciam em linha nenhuma
-   de ``src/``. Ver :class:`CodificadorOpus`;
-2. **o SINK** — a ponte de entrada publica uma SOURCE de captura
-   (``module-pipe-source``) e não existia caminho de SAÍDA nenhum. Ver
-   :class:`SinkVirtualPipeWire`;
-3. **o ARRANJO** — as duas fontes publicadas descrevem o ``0x39`` e DIVERGEM
-   (:data:`ARRANJOS`); o que tocou foi um terceiro, :data:`ARRANJO_035`. O
-   parágrafo abaixo diz os três.
-
-OS DOIS ARRANJOS DE FORA, E O QUE TOCOU
----------------------------------------
-As duas fontes descrevem o MESMO report — id ``0x39``, 547 bytes, CRC nos
-quatro últimos — e discordam sobre onde, dentro dele, mora o áudio:
-
-===================  ==========================  ==========================
-                     (A) DS5Dongle               (B) Senshi
-===================  ==========================  ==========================
-AudioControl         tag em [2], ``len`` 6       tag em [2], ``len`` 7
-háptico              [10..139] (dois de 64 B)    [413..542], no FIM
-áudio                [140..541] (dois de 200 B)  [11..412] (400 B)
-CRC-32               [543..546]                  [543..546]
-===================  ==========================  ==========================
-
-**O Senshi não é testemunha independente:** ele cita o DS5Dongle
-(``DualSenseBtReportBuilder.kt:76``) — leu a mesma fonte e chegou a outro
-arranjo. **E NENHUM DOS DOIS TOCOU:** o ensaio de 10/09, com a orelha do usuário,
-achou o ``0x35`` de 334 B com um quadro só. Os dois ficam montáveis pelo mesmo
-PCM, para ensaio (`scripts/ensaios/o_som_que_sai.py` os monta lado a lado); o
-produto não os usa.
-
-AS TRÊS RESSALVAS QUE VIAJAM COM O ACHADO
-------------------------------------------
-Do mapa, ``audio.alto_falante@dualsense``.radio_ressalva, e nenhuma é enfeite:
-
-(a) **o alto-falante interno é MONO**, medido em 16/08/2026 no ensaio
-    ``sfx-tres-saidas-quatro-canais``: canal 0 → fone L, canal 1 → fone R ou
-    alto-falante interno sem fone, canais 2 e 3 → nada. O encoder do
-    DS5Dongle é ESTÉREO (``opus_encoder_create(48000, 2, …)``), e o estéreo
-    casa com a rota de FONE (tag ``0x16``), não com o alto-falante interno
-    (tag ``0x13``). Por isso :data:`CANAIS_DO_ENCODER` é 2 **e a tag é
-    argumento**: os 200 bytes por quadro são o que o formato exige, e a ponte
-    manda a tag do alto-falante (``BLOCO_SPEAKER``, a do report que tocou);
-(b) **o byte [2] tem três leituras** — o DS5Dongle o lê como tag TLV
-    ``0x11|0x80`` (= 0x91), e ``plataforma.escada_de_output@dualsense`` mediu
-    o ``common`` de 47 B obedecendo em [3..49] com ``report[2] = 0x10``, SEM
-    o bit 7. No ``0x35`` a disputa ficou respondida em 10/09: o ``[2]`` é a
-    tag ``0x91``. Fora dele a disputa continua aberta, e o ``common`` fica fora;
-(c) **o DS5Dongle é um DONGLE** — fala L2CAP direto e nunca toca
-    ``/dev/hidraw``. Ele prova "report HID de saída", não "hidraw".
-
-O QUE ESTE MÓDULO **NÃO** FAZ, E TEM DONO
-------------------------------------------
-* **não decide quando escrever.** O caminho dele até o aparelho é UM, a
-  :class:`PonteDeSomPorRadio`, e quem a sobe é o subsystem; o resto monta;
-* **não mexe em rota, volume nem pré-amplificador** — isso é de
-  ``core/backend_pydualsense.py`` e de ``app/audio_saida.py``, e o segundo
-  está em ``nao_toca:`` desta sprint. O nó virtual é **por onde o áudio
-  entra**; o que o firmware faz com ele depois tem dono, e não é este;
-* **não escolhe o degrau para regime.** A decisão de produto
-  (``D-0609-O-NO-DE-SOM-VIVE-COM-O-CONTROLE``) deixava ``0x32`` contra
-  ``0x39`` para *depois do D5*, e a orelha do usuário achou o ``0x35`` em 10/09; o
-  ``0x36`` combinado o sucedeu em 03/10. A escolha do degrau pelo tamanho do
-  payload desceu para o ensaio que a usava (``scripts/ensaios/o_som_que_sai.py``,
-  O-ALTO-FALANTE-TEM-UM-CAMINHO-SO-01, 28/09/2026): o produto escreve um degrau
-  só, o ``0x36``.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -160,7 +64,6 @@ TAMANHO_DO_DEGRAU: dict[int, int] = {
     0x39: 547,
 }
 
-DEGRAU_DO_KERNEL = BT_REPORT_ID
 
 ENVELOPE_BYTES = 3
 
@@ -172,7 +75,6 @@ OFFSET_APOS_O_COMMON = OFFSET_DO_COMMON + COMMON_LEN
 
 
 def orcamento_do_degrau(degrau: int) -> int:
-    """Quantos bytes de payload cabem NESTE degrau depois do ``common``."""
     return TAMANHO_DO_DEGRAU[degrau] - ENVELOPE_BYTES - COMMON_LEN - CRC_BYTES
 
 
@@ -205,7 +107,6 @@ _LOCK_OPUS_ENC = threading.Lock()
 
 
 def _carregar_libopus_encoder() -> ctypes.CDLL:
-    """Carrega e prototipa os símbolos de ENCODER da libopus, uma vez."""
     global _LIB_OPUS_ENC
     if _LIB_OPUS_ENC is not None:
         return _LIB_OPUS_ENC
@@ -246,8 +147,6 @@ def _carregar_libopus_encoder() -> ctypes.CDLL:
 
 
 class CodificadorOpus:
-    """PCM ``s16le`` de 10 ms → um quadro Opus de tamanho FIXO."""
-
     def __init__(
         self,
         *,
@@ -273,7 +172,6 @@ class CodificadorOpus:
         self._saida = ctypes.create_string_buffer(4000)
 
     def _ctl(self, request: int, valor: int) -> int:
-        """`opus_encoder_ctl` com o ponteiro ENVELOPADO — dono único da chamada."""
         return int(
             self._lib.opus_encoder_ctl(
                 ctypes.c_void_p(self._enc), int(request), ctypes.c_int32(int(valor))
@@ -282,11 +180,9 @@ class CodificadorOpus:
 
     @property
     def bytes_de_pcm_por_quadro(self) -> int:
-        """Quantos bytes de PCM ``s16le`` um quadro consome."""
         return self.amostras_por_quadro * self.canais * 2
 
     def codificar(self, pcm: bytes) -> bytes | None:
-        """Um quadro de PCM → um quadro Opus. None quando a libopus recusa."""
         if self._enc is None:
             return None
         if len(pcm) != self.bytes_de_pcm_por_quadro:
@@ -305,7 +201,6 @@ class CodificadorOpus:
         return bytes(self._saida.raw[:n])
 
     def close(self) -> None:
-        """Libera o codificador. Idempotente."""
         if self._enc is not None:
             with contextlib.suppress(Exception):
                 self._lib.opus_encoder_destroy(self._enc)
@@ -318,11 +213,7 @@ class CodificadorOpus:
         self.close()
 
 
-BLOCO_FONE = 0x16
-
-
 def tag_tlv(tag: int, *, duplo: bool = False) -> int:
-    """O byte de tag da cadeia TLV: ``tag | presente [| duplo]``."""
     valor = tag | BLOCO_PRESENTE
     if duplo:
         valor |= BLOCO_DUPLO
@@ -331,8 +222,6 @@ def tag_tlv(tag: int, *, duplo: bool = False) -> int:
 
 @dataclass(frozen=True)
 class Arranjo:
-    """Um dos dois candidatos ao corpo do ``0x39``, com a procedência colada."""
-
     nome: str
     fonte: str
     degrau: int
@@ -353,7 +242,6 @@ class Arranjo:
 
     @property
     def bytes_de_audio(self) -> int:
-        """Quantos bytes de Opus o arranjo carrega no total."""
         return self.len_audio * self.quadros_de_audio
 
     @property
@@ -370,7 +258,6 @@ class Arranjo:
         haptico: bytes = b"",
         common: bytes | None = None,
     ) -> bytes:
-        """O report inteiro, com o CRC-32 já no lugar. Levanta em vez de mentir."""
         if len(quadros) != self.quadros_de_audio:
             raise ValueError(
                 f"{self.nome} quer {self.quadros_de_audio} quadros, veio {len(quadros)}"
@@ -502,7 +389,6 @@ TAXA_DA_FONTE_POR_PAPEL: dict[str, int] = {
 
 
 def taxa_da_fonte(papel: str) -> int:
-    """A taxa em que a fonte deste ``papel`` tem de entregar. 48 kHz se o papel é outro."""
     return TAXA_DA_FONTE_POR_PAPEL.get(papel, TAXA_DO_ENCODER)
 
 
@@ -512,7 +398,6 @@ def controle_de_audio_035(
     com_microfone: bool = False,
     buffer: bytes = BUFFER_QUE_TOCOU,
 ) -> bytes:
-    """Os sete bytes do bloco `0x11` do `0x35`, prontos para `Arranjo.montar`."""
     if len(buffer) != 5:
         raise ValueError(f"o audio_buffer_length tem 5 bytes, veio {len(buffer)}")
     return bytes(
@@ -550,10 +435,7 @@ ARRANJO_035 = Arranjo(
 
 DEGRAU_COMBINADO = 0x36
 POS_TAG_CONTROLE_COMBINADO = 2
-POS_TAG_ESTADO_COMBINADO = 11
 LEN_ESTADO_COMBINADO = 63
-POS_TAG_HAPTICO_COMBINADO = 76
-POS_TAG_SOM_COMBINADO = 142
 
 
 def montar_relatorio_combinado(
@@ -565,18 +447,6 @@ def montar_relatorio_combinado(
     quadro_de_som: bytes | None = None,
     tag_som: int = BLOCO_SPEAKER,
 ) -> bytes:
-    """O ``0x36`` combinado, com o CRC no lugar. Função pura; levanta em vez de mentir.
-
-    ``controle`` são os 7 bytes do ``0x11`` (:func:`controle_de_audio_035`,
-    com o contador do quadro). Os blocos vão em CADEIA, cada um logo depois do
-    anterior, na ordem ``0x11``, ``0x10``, ``0x12``, ``0x13``; com os quatro,
-    as posições são as do layout (:data:`POS_TAG_ESTADO_COMBINADO` e as
-    irmãs). O bloco que não veio (``None``) não entra, e os seguintes sobem:
-    a cadeia não tem buraco, como no ``0x32`` e no ``0x35`` que tocaram
-    (``0x11`` em [2] e o bloco seguinte em [11]). ``common`` tem os 47 B
-    medidos e vai no começo dos 63 do ``0x10``; ``haptico`` tem 64 B;
-    ``quadro_de_som``, até 200 B.
-    """
     tamanho = TAMANHO_DO_DEGRAU[DEGRAU_COMBINADO]
     if len(controle) != BYTES_DO_CONTROLE_035:
         raise ValueError(
@@ -618,14 +488,6 @@ def montar_relatorio_combinado(
 
 @dataclass
 class RelatorioCombinado:
-    """UM escritor por controle: um contador só no ``0x11``, um relatório por quadro.
-
-    É o estado do escritor único da ponte (:class:`BombaDeSomPeloRadio`):
-    :meth:`relatorio_do_quadro` monta o quadro com o som e a háptica que
-    existirem nele e o ``0x10``, e anda o contador e a sequência UMA vez por
-    relatório.
-    """
-
     com_microfone: bool = False
     contador: int = 0
     seq: int = 0
@@ -638,7 +500,6 @@ class RelatorioCombinado:
         common: bytes | None = None,
         tag_som: int = BLOCO_SPEAKER,
     ) -> bytes:
-        """O relatório deste quadro. O contador e a sequência andam um."""
         relatorio = montar_relatorio_combinado(
             seq=self.seq,
             controle=controle_de_audio_035(
@@ -654,11 +515,6 @@ class RelatorioCombinado:
         return relatorio
 
 
-ARRANJO_POR_NOME: dict[str, Arranjo] = {
-    a.nome: a for a in (*ARRANJOS, ARRANJO_COMMON_PRIMEIRO, ARRANJO_035)
-}
-
-
 def montar_com_o_common_preservado(
     quadros: Sequence[bytes],
     common: bytes,
@@ -668,7 +524,6 @@ def montar_com_o_common_preservado(
     tag_audio: int = BLOCO_SPEAKER,
     len_audio: int = BYTES_POR_QUADRO_OPUS,
 ) -> bytes:
-    """O corpo do degrau com o ``[2] = 0x10`` e o ``common`` em [3..49] INTACTO."""
     if len(common) != COMMON_LEN:
         raise ValueError(
             f"o `common` tem de ter {COMMON_LEN} B medidos, veio com {len(common)}"
@@ -708,7 +563,6 @@ def common_de_audio(
     rota: int = rep.SAIDA_SO_NO_ALTO_FALANTE,
     preamp: int = rep.SP_PREAMP_GAIN_PADRAO,
 ) -> bytes:
-    """O ``common`` de 47 B que PEDE rota, volume e pré-amp. Para o ENSAIO."""
     common = bytearray(COMMON_LEN)
     common[0] = rep.VALID_FLAG0_SPEAKER_VOLUME | rep.VALID_FLAG0_AUDIO_PATH
     common[1] = rep.VALID_FLAG1_AUDIO_CONTROL2_ENABLE
@@ -726,7 +580,6 @@ _MODULO_NULL_SINK = "module-null-sink"
 
 PREFIXO_SINK_DO_SOM = "hefesto_som_"
 
-HEX_DO_SUFIXO = 6
 
 PRIORIDADE_SESSAO_DO_SOM = 10
 
@@ -742,12 +595,10 @@ relogio_do_orcamento: Callable[[], float] = time.monotonic
 
 
 def fim_do_orcamento_do_stop(segundos: float = ORCAMENTO_DO_STOP_S) -> float:
-    """O instante em que o orçamento aberto agora vence."""
     return relogio_do_orcamento() + segundos
 
 
 def no_orcamento_do_stop(fim: float, passo: Callable[[], object]) -> None:
-    """Roda ``passo`` com todo ``pactl`` dele dentro do orçamento que vence em ``fim``."""
     marca = _FIM_DO_ORCAMENTO.set(fim)
     try:
         passo()
@@ -756,7 +607,6 @@ def no_orcamento_do_stop(fim: float, passo: Callable[[], object]) -> None:
 
 
 def _prazo_do_pactl() -> float | None:
-    """O ``timeout`` do próximo ``pactl``; ``None`` = o orçamento do stop venceu."""
     fim = _FIM_DO_ORCAMENTO.get()
     if fim is None:
         return _TIMEOUT_PACTL_S
@@ -765,12 +615,6 @@ def _prazo_do_pactl() -> float | None:
 
 
 def _fica_para_a_varredura(sink: str, module_id: str | None = None) -> bool:
-    """O servidor calou (o recuo) ou o orçamento do stop venceu: não se manda nada.
-
-    O mesmo desenho do microfone (``_descarregar_ou_deixar``): servidor que não
-    responde não tem módulo a descarregar nem a conferir, e o que ficou é da
-    varredura de órfãos do próximo início.
-    """
     if not _o_recuo().mudo() and _prazo_do_pactl() is not None:
         return False
     logger.warning("som_ficou_para_a_varredura", sink=sink, module_id=module_id or "-")
@@ -778,11 +622,6 @@ def _fica_para_a_varredura(sink: str, module_id: str | None = None) -> bool:
 
 
 def nome_do_sink(uniq: str) -> str:
-    """``hefesto_som_<marca>`` a partir do ``uniq`` do controle. "" se ilegível.
-
-    OS-NOS-DE-SOM-SEM-O-ENDERECO-NO-NOME-01 (02/10/2026): o nome leva a marca
-    do aparelho, e não o rabo do endereço.
-    """
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
         marca_do_aparelho,
     )
@@ -792,7 +631,6 @@ def nome_do_sink(uniq: str) -> str:
 
 
 def sufixo_do_sink_do_som(nome: str) -> str:
-    """A identidade no nome do nó de som (a marca, ou o rabo hex da forma velha) — ""."""
     from hefesto_dualsense4unix.integrations.fontes_de_captura import (
         identidade_depois_do_prefixo,
     )
@@ -801,7 +639,6 @@ def sufixo_do_sink_do_som(nome: str) -> str:
 
 
 def propriedades_do_sink(descricao: str, controle: str | None = None) -> str:
-    """O argumento ``sink_properties=`` do ``load-module`` — ENTRE ASPAS DUPLAS."""
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import campo_do_controle
     from hefesto_dualsense4unix.integrations.vestido_de_dualsense import campos_do_nome
     return (
@@ -820,7 +657,6 @@ def propriedades_do_sink(descricao: str, controle: str | None = None) -> str:
 
 
 def _rodar(argv: list[str]) -> str | None:
-    """Roda um comando curto e devolve o stdout (None em qualquer falha)."""
     from hefesto_dualsense4unix.integrations import retrato_do_som
 
     prazo = _prazo_do_pactl()
@@ -851,7 +687,6 @@ def _rodar(argv: list[str]) -> str | None:
 
 
 def rodar_pactl(argv: list[str]) -> str | None:
-    """Porta pública de :func:`_rodar`, para o ensaio perguntar ao servidor."""
     return _rodar(argv)
 
 
@@ -863,16 +698,6 @@ ModuloDeSom = tuple[str, str, str]
 def modulos_do_servidor(
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> list[ModuloDeSom] | None:
-    """Os módulos que o SERVIDOR tem de pé agora. ``None`` = não sei (a pergunta falhou).
-
-    **O servidor de som é a verdade, a memória do daemon é cache.** Um módulo
-    tirado por fora (``pactl unload-module``, um daemon que morreu sem
-    ``stop``) some daqui e não da memória; quem decide «o nó está de pé» pergunta
-    isto. ``None`` não é resposta, e quem o recebe não derruba nada por causa
-    dele. **Saída sem nenhum módulo também é ``None``**: um servidor de pé sempre
-    tem os seus (o protocolo nativo, o ``rt``), então texto vazio é o ``pactl``
-    que respondeu sem dizer nada, e «não sei» não pode virar «sumiu».
-    """
     saida = (runner or _rodar)(["pactl", "list", "short", "modules"])
     if saida is None:
         return None
@@ -887,11 +712,6 @@ def modulos_do_servidor(
 
 
 def _nome_do_sink_do_som_no(modulo: str, argumentos: str) -> str:
-    """O nó ``hefesto_som_*`` a que este módulo pertence, ou ``""``.
-
-    O ``module-null-sink`` é o próprio nó (``sink_name=``); os ``module-loopback``
-    da rota levam o nó numa ponta (``source=<nó>.monitor`` ou ``sink=<nó>``).
-    """
     for pedaco in argumentos.split():
         chave, _, valor = pedaco.partition("=")
         if modulo == _MODULO_NULL_SINK and chave == "sink_name":
@@ -908,13 +728,11 @@ def _nome_do_sink_do_som_no(modulo: str, argumentos: str) -> str:
 
 
 def _as_pontas(argumentos: str) -> tuple[str, str]:
-    """``(source, sink)`` dos argumentos de um ``module-loopback``."""
     pontas = dict(p.partition("=")[::2] for p in argumentos.split() if "=" in p)
     return pontas.get("source", ""), pontas.get("sink", "")
 
 
 def modulos_do_no(modulos: Iterable[ModuloDeSom], nome: str) -> list[ModuloDeSom]:
-    """Os módulos do nó ``nome`` (ele e as rotas), as rotas primeiro — a ordem de derrubar."""
     seus = [m for m in modulos if nome and _nome_do_sink_do_som_no(m[1], m[2]) == nome]
     return sorted(seus, key=lambda m: m[1] == _MODULO_NULL_SINK)
 
@@ -925,15 +743,6 @@ def varrer_nos_orfaos(
     *,
     modulos: Sequence[ModuloDeSom] | None = None,
 ) -> list[str]:
-    """Derruba todo nó de som desta casa que o daemon de agora não tem na mão.
-
-    ``vivos`` são os NOMES (``hefesto_som_<marca>``) dos nós que este processo
-    sustenta. O resto, com a rota inclusive, é de um daemon que morreu sem
-    ``stop`` (ou de um ``stop`` que não chegou ao fim) e entra na lista de saídas
-    de som da pessoa duplicado com o bom. O último parâmetro é a resposta de
-    :func:`modulos_do_servidor` que quem chama já tem. Devolve os ``module_id``
-    derrubados.
-    """
     chamar = runner or _rodar
     if modulos is None and _fica_para_a_varredura("orfaos"):
         return []
@@ -957,8 +766,6 @@ def varrer_nos_orfaos(
 
 
 class SinkVirtualPipeWire:
-    """O nó de saída de UM controle, publicado no PipeWire por ``pactl``."""
-
     def __init__(
         self,
         *,
@@ -989,18 +796,9 @@ class SinkVirtualPipeWire:
 
     @property
     def module_id(self) -> str | None:
-        """O id do módulo carregado, ou None se o nó não está de pé."""
         return self._module_id
 
     def iniciar(self) -> bool:
-        """Carrega o ``module-null-sink`` E a rota dele. False = não deu.
-
-        **O servidor é a verdade, a memória é cache:** com o módulo na memória,
-        só devolve ``True`` se o servidor ainda o tem (ou não soube dizer); módulo
-        sumido por fora zera a memória e o nó sobe de novo. E antes de carregar,
-        derruba o que um daemon anterior deixou com este mesmo nome, em vez de
-        publicar um segundo ao lado.
-        """
         if self._module_id is not None:
             if self.no_ar() is not False:
                 return True
@@ -1038,12 +836,6 @@ class SinkVirtualPipeWire:
         return True
 
     def no_ar(self, modulos: Sequence[ModuloDeSom] | None = None) -> bool | None:
-        """O módulo deste nó existe no SERVIDOR? ``None`` = não sei (e então nada se derruba).
-
-        Sem módulo na memória a resposta é ``False`` sem perguntar nada.
-        O argumento é a resposta de :func:`modulos_do_servidor` que quem chama
-        já tem (a volta pergunta uma vez para todos os nós).
-        """
         if self._module_id is None:
             return False
         lidos = modulos_do_servidor(self.runner) if modulos is None else modulos
@@ -1056,7 +848,6 @@ class SinkVirtualPipeWire:
         )
 
     def _esquecer_o_que_sumiu(self) -> None:
-        """O módulo saiu por fora: a memória zera, e as rotas dele (que ficaram) descem."""
         self._descer_a_caixa()
         for module_id in reversed(self._rotas):
             self.runner(["pactl", "unload-module", module_id])
@@ -1065,14 +856,12 @@ class SinkVirtualPipeWire:
         self._module_id = None
 
     def _derrubar_o_que_sobrou(self) -> None:
-        """Módulos com o nome deste nó que este processo não carregou: de um daemon anterior."""
         lidos = modulos_do_servidor(self.runner)
         for module_id, _modulo, _args in modulos_do_no(lidos or (), self.nome):
             self.runner(["pactl", "unload-module", module_id])
             logger.info("som_orfao_derrubado", sink=self.nome, module_id=module_id)
 
     def _passar_a_escolha_do_usuario(self) -> None:
-        """A saída padrão gravada no nome velho deste nó passa ao nome novo. Nunca levanta."""
         from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
             passar_a_escolha_gravada_ao_nome_novo,
         )
@@ -1083,7 +872,6 @@ class SinkVirtualPipeWire:
             )
 
     def _ligar_a_rota(self) -> None:
-        """Carrega os ``module-loopback`` desta rota. Silencioso quando não há."""
         rota = self._casar_a_caixa(self.rota)
         if rota is None or not rota.tem_rota:
             return
@@ -1091,12 +879,10 @@ class SinkVirtualPipeWire:
             self._subir_o_fio(argv)
 
     def caixa_de_pe(self) -> bool:
-        """A caixa separada que este nó subiu segue viva (ou não há caixa)?"""
         caixa = self._caixa
         return caixa is None or bool(caixa.viva())
 
     def prazo(self) -> float | None:
-        """Quando a caixa recusada pode tentar de novo (:data:`RECUSA_DA_CAIXA_S`), ou ``None``."""
         recusada = self._caixa_recusada_em
         return None if recusada is None else recusada + RECUSA_DA_CAIXA_S
 
@@ -1108,13 +894,6 @@ class SinkVirtualPipeWire:
         logger.info("som_caixa_separada_desceu", sink=self.nome)
 
     def _casar_a_caixa(self, rota: RotaDoNo | None) -> RotaDoNo | None:
-        """A rota que vale de fato no cabo: com a caixa separada de pé, ou com o loopback.
-
-        «Só efeitos» no cabo pede a :class:`CaixaQueSeparaNoCabo` no lugar do
-        ``module-loopback`` da saída. Caixa que não sobe ou que caiu devolve a rota sem
-        a chave, e o loopback de sempre toca por :data:`RECUSA_DA_CAIXA_S`, sem piscar
-        entre os dois a cada volta: a caixa muda é pior que a caixa com música.
-        """
         quer = rota is not None and rota.tem_rota and bool(rota.sink) and rota.so_efeitos
         caixa = self._caixa
         if rota is None or not quer:
@@ -1143,7 +922,6 @@ class SinkVirtualPipeWire:
         return replace(rota, so_efeitos=False)
 
     def _subir_o_fio(self, argv: Sequence[str]) -> bool:
-        """Um ``module-loopback`` da rota. ``True`` = o servidor deu o id."""
         saida = self.runner(list(argv))
         linhas = [ln.strip() for ln in (saida or "").splitlines() if ln.strip()]
         if not linhas or not linhas[-1].isdigit():
@@ -1158,12 +936,6 @@ class SinkVirtualPipeWire:
     def _fios_de_pe(
         self, modulos: Sequence[ModuloDeSom] | None
     ) -> dict[str, tuple[str, str]]:
-        """``{module_id: (source, sink)}`` dos loopbacks DESTE nó que estão de pé.
-
-        Do nó são o fio de saída (``<nó>.monitor`` → uma placa) e o do mix
-        (qualquer fonte → ``<nó>``); ``<nó>.monitor`` → outro nó é o mix daquele.
-        Sem a leitura do servidor, vale a memória do que este processo subiu.
-        """
         if modulos is None:
             return {i: self._fios[i] for i in self._rotas if i in self._fios}
         meus: dict[str, tuple[str, str]] = {}
@@ -1181,16 +953,6 @@ class SinkVirtualPipeWire:
     def religar(
         self, rota: RotaDoNo | None, modulos: Sequence[ModuloDeSom] | None = None
     ) -> bool:
-        """Deixa de pé a fiação que ``rota`` pede **sem tirar o nó do lugar**. ``True`` = mexeu.
-
-        Compara os ``module-loopback`` que :func:`argv_das_rotas` pede com os
-        que estão DE PÉ (o segundo parâmetro é a leitura do servidor que a volta já fez;
-        sem a leitura, a memória do que este processo subiu): desce o que sobra, sobe o
-        que falta, e o ``module-null-sink`` fica com o mesmo id. Loopback recusado,
-        cortado pelo recuo ou descarregado por fora sobe na volta seguinte; o mix
-        segue a saída padrão de agora. Com ``monitor_do_mix=None`` (a saída padrão
-        não se soube) o mix de pé fica como está; com o recuo mudo, nada se escreve.
-        """
         if rota is None:
             return False
         if self._module_id is None:
@@ -1246,11 +1008,6 @@ class SinkVirtualPipeWire:
         self._fios.pop(module_id, None)
 
     def parar(self) -> None:
-        """Descarrega a rota e o módulo, nessa ordem. Idempotente.
-
-        Com o servidor calado ou o orçamento do stop vencido não manda nada: a
-        memória zera e o que ficou no servidor é da varredura do próximo início.
-        """
         self._descer_a_caixa()
         rotas, self._rotas = list(self._rotas), []
         self._fios.clear()
@@ -1266,7 +1023,6 @@ class SinkVirtualPipeWire:
         self._conferir_que_saiu()
 
     def _conferir_que_saiu(self) -> None:
-        """Pergunta ao servidor se algo deste nó ficou; o que ficou desce de novo."""
         if _fica_para_a_varredura(self.nome):
             return
         restou = modulos_do_no(modulos_do_servidor(self.runner) or (), self.nome)
@@ -1277,7 +1033,6 @@ class SinkVirtualPipeWire:
 
 
     def estado(self) -> str | None:
-        """``RUNNING`` / ``IDLE`` / ``SUSPENDED`` do nó, PERGUNTADO ao servidor."""
         if self._module_id is None or _o_recuo().mudo():
             return None
         saida = self.runner(["pactl", "list", "sinks", "short"])
@@ -1288,7 +1043,6 @@ class SinkVirtualPipeWire:
         return None
 
     def monitor(self) -> str:
-        """O nome do monitor deste nó — de onde o PCM é lido."""
         return f"{self.nome}.monitor" if self.nome else ""
 
     def __enter__(self) -> SinkVirtualPipeWire:
@@ -1326,7 +1080,6 @@ LATENCIA_DO_GRAVADOR_MS = 40
 
 
 def serial_do_no(nome: str) -> int | None:
-    """O ``object.serial`` do nó chamado ``nome``, ou ``None``."""
     if not nome:
         return None
     alvo = nome[: -len(".monitor")] if nome.endswith(".monitor") else nome
@@ -1346,7 +1099,6 @@ def serial_do_no(nome: str) -> int | None:
 def o_servidor_e_o_pipewire(
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> bool:
-    """Quem responde ao ``pactl`` é o ``pipewire-pulse``? ``False`` se não sei."""
     correr: Any = runner or rodar_pactl
     for linha in (correr(["pactl", "info"]) or "").splitlines():
         chave, _, valor = linha.partition(":")
@@ -1356,7 +1108,6 @@ def o_servidor_e_o_pipewire(
 
 
 def rotulo_do_gravador(*, uniq: str, papel: str = "som") -> str:
-    """O nome que damos ao NOSSO nó de gravação. Único por controle E POR PAPEL."""
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
         marca_do_aparelho,
     )
@@ -1375,7 +1126,6 @@ def argv_do_gravador(
     rotulo: str = "hefesto-ponte",
     propriedades: Sequence[str] = (),
 ) -> list[str]:
-    """O comando que lê PCM cru do monitor de um nó. `[]` se não há tocador."""
     if not fonte:
         return []
     for binario, modelo in GRAVADORES_DO_MONITOR:
@@ -1403,14 +1153,6 @@ def argv_do_gravador(
 
 @dataclass(frozen=True)
 class OrigemDoGravador:
-    """O nó de ORIGEM a que um gravador se ligou, como o grafo do PipeWire o diz.
-
-    O-NOME-DO-JOGO-COM-ACENTO-NAO-SE-PERDE-NO-PACTL-01 (24/10/2026): a identidade
-    (``ident`` é o id do grafo, que o ``pactl`` chama ``object.id``; ``serial`` é o
-    ``object.serial``) é o que a conferência compara com o fluxo pedido. O nome vem
-    inteiro daqui, em UTF-8, e o do ``pactl`` pode ter chegado ``(null)``.
-    """
-
     ident: int
     serial: int | None
     nome: str
@@ -1427,7 +1169,6 @@ def _serial_do_grafo(props: Mapping[str, Any]) -> int | None:
 
 
 def origem_no_grafo(objetos: object, rotulo: str) -> OrigemDoGravador | None:
-    """A origem do gravador chamado ``rotulo`` num ``pw-dump`` já lido. Pura."""
     if not rotulo or not isinstance(objetos, list):
         return None
     nos: dict[int, OrigemDoGravador] = {}
@@ -1459,11 +1200,6 @@ def origem_no_grafo(objetos: object, rotulo: str) -> OrigemDoGravador | None:
 def origem_do_gravador(
     rotulo: str, ler_o_grafo: Callable[[], str | None] | None = None
 ) -> OrigemDoGravador | None:
-    """A que nó de ORIGEM o gravador chamado ``rotulo`` se ligou. ``None`` = não sei.
-
-    O grafo vem do dono dele (:func:`porta_do_som.ler_o_grafo`), com a guarda da suíte
-    e o prazo dele; sem grafo, ou ilegível, «não sei».
-    """
     if not rotulo:
         return None
     objetos = porta_do_som.lista_do_json((ler_o_grafo or porta_do_som.ler_o_grafo)())
@@ -1471,12 +1207,6 @@ def origem_do_gravador(
 
 
 def conferir_o_alvo_do_gravador(rotulo: str) -> str | None:
-    """O ``node.name`` do nó de ORIGEM do gravador ``rotulo``. ``None`` = não sei.
-
-    Serve a quem confere contra um nó desta casa (o monitor do ``hefesto_som_*``, o
-    endpoint), cujo nome é ASCII. Quem confere contra o fluxo de um PROGRAMA compara a
-    identidade (:func:`origem_do_gravador`): o nome dele pelo ``pactl`` pode ter-se perdido.
-    """
     origem = origem_do_gravador(rotulo)
     return (origem.nome or None) if origem is not None else None
 
@@ -1492,8 +1222,6 @@ MOTIVO_FILA_PARADA = "o Bluetooth não drena o adaptador deste controle"
 
 @dataclass
 class ContagemDaBomba:
-    """O que a bomba mediu. **Nenhum destes números é "saiu som".**"""
-
     pcm_lido: int = 0
     pcm_curto: int = 0
     quadros_opus: int = 0
@@ -1514,16 +1242,13 @@ class ContagemDaBomba:
 
     @property
     def reports_por_segundo(self) -> float:
-        """A cadência REAL, medida — não a nominal de 100 Hz do encoder."""
         return (self.reports_montados / self.segundos) if self.segundos > 0 else 0.0
 
     @property
     def bytes_por_segundo(self) -> float:
-        """A banda que este arranjo pede do rádio. É o número do D5."""
         return (self.bytes_escritos / self.segundos) if self.segundos > 0 else 0.0
 
     def linhas(self) -> list[str]:
-        """O relatório, com a ressalva colada no número que protege."""
         return [
             f"  PCM lido do nó ............. {self.pcm_lido} B",
             f"  leituras curtas (completadas com silêncio) {self.pcm_curto}",
@@ -1546,13 +1271,6 @@ class ContagemDaBomba:
 
 
 class BombaDeSomPeloRadio:
-    """Do monitor dos nós ao fio: o som e a háptica num ``0x36`` por quadro, um escritor.
-
-    O ``0x10`` vai com o :attr:`common` dado, ou neutro só junto da háptica: sem ele a
-    háptica cala, e o neutro solta o motor que o ``0x31`` do jogo acendeu. A fonte da
-    háptica é lida mesmo quando ``leva_a_haptica`` a tira do fio.
-    """
-
     def __init__(
         self,
         *,
@@ -1605,7 +1323,6 @@ class BombaDeSomPeloRadio:
         self.separador_do_som = separador_do_som
 
     def quer_o_microfone(self) -> bool:
-        """O bit 0 dos enables DESTE report. Nunca levanta."""
         quer = self.com_microfone
         if not callable(quer):
             return bool(quer)
@@ -1616,7 +1333,6 @@ class BombaDeSomPeloRadio:
             return False
 
     def a_haptica_vai(self) -> bool:
-        """O bloco da háptica deste quadro vai ao fio? Nunca levanta."""
         leva = self.leva_a_haptica
         if not callable(leva):
             return bool(leva)
@@ -1628,37 +1344,24 @@ class BombaDeSomPeloRadio:
 
     @property
     def bytes_de_pcm_por_report(self) -> int:
-        """Quanto PCM cru do nó de som um relatório consome: um quadro Opus."""
         return BYTES_DE_PCM_POR_QUADRO
 
     @property
     def ms_por_report(self) -> int:
-        """Quantos milissegundos de som um relatório carrega."""
         return MS_POR_QUADRO
 
     @property
     def relogio(self) -> Callable[[], float]:
-        """O relógio desta bomba: o do teto de ceder e o da linha de saída da ponte."""
         return self._relogio
 
-    @property
-    def taxa_da_fonte_hz(self) -> int:
-        """A taxa em que a fonte do som tem de entregar para andar no ritmo do controle."""
-        return TAXA_DA_FONTE_DO_SOM
 
     def _codificar(self, pcm: bytes) -> bytes | None:
-        """O quadro Opus, ou None se a libopus recusou. Encoder preguiçoso."""
         if self._codificador is None:
             self._codificador = CodificadorOpus()
         quadro = self._codificador.codificar(pcm)
         return quadro if quadro is None else bytes(quadro)
 
     def um_report(self) -> bytes | None:
-        """Lê o quadro das fontes, monta o relatório combinado e devolve os bytes.
-
-        ``None`` quando uma fonte secou; ``b""`` quando nada vai ao fio neste
-        quadro (o silêncio, ou o encoder que recusou).
-        """
         haptico: bytes | None = None
         if self.fonte_haptica is not None:
             haptico = self._bloco_haptico()
@@ -1701,17 +1404,11 @@ class BombaDeSomPeloRadio:
         return report
 
     def _o_estado_do_quadro(self, bloco: bytes | None) -> bytes | None:
-        """O ``0x10`` deste relatório: o dado ou o neutro com a háptica, sem o motor; ou nenhum."""
         if bloco is not None:
             return estado_da_haptica(self.common)
         return self.common
 
     def _so_o_efeito(self, pcm: bytes) -> bytes:
-        """O PCM do nó pelo separador da caixa (A-CAIXA-DO-CONTROLE-TOCA-SO-O-SFX-01).
-
-        Só o nó passa por ele: a frente, que o jogo já manda ao controle, é somada
-        depois, inteira. Separador que falha devolve o PCM como veio. Nunca levanta.
-        """
         separador = self.separador_do_som
         if separador is None:
             return pcm
@@ -1722,16 +1419,6 @@ class BombaDeSomPeloRadio:
             return pcm
 
     def _com_a_frente(self, pcm: bytes) -> bytes:
-        """Soma ao PCM do alto-falante a frente do endpoint deste quadro, saturando.
-
-        O-SOM-QUE-O-JOGO-MANDA-AO-CONTROLE-TOCA-TAMBEM-PELO-RADIO-01: o jogo
-        manda o som do controle pelos canais 1-2 do endpoint de quatro canais
-        (o Wine abre o sink do Hefesto e toca ali), e antes só os 3-4, os
-        motores, chegavam ao rádio. A frente é som, não vibração: **não passa
-        pelo ganho nem pelo portão da vibração** (com a vibração em 0 a frente
-        toca), e o volume e o mudo são os do próprio alto-falante, que
-        valem no aparelho.
-        """
         frente, self._frente_do_quadro = self._frente_do_quadro, b""
         if not frente:
             return pcm
@@ -1741,13 +1428,6 @@ class BombaDeSomPeloRadio:
         return somado
 
     def _o_som_vai(self, pcm: bytes) -> bool:
-        """O quadro de som vai neste relatório? Sinal, ou o silêncio que fecha o último.
-
-        **SILÊNCIO É ZERO EXATO**, e isso é medido: o jogo no menu manda
-        RMS e pico 0 (27/09). Depois do último sinal vai UM quadro mudo, e o
-        alto-falante para no zero. Sem ``so_com_sinal`` (o ensaio) o som vai
-        sempre.
-        """
         if not self.so_com_sinal:
             return True
         if pcm.count(0) < len(pcm):
@@ -1759,15 +1439,6 @@ class BombaDeSomPeloRadio:
         return False
 
     def _o_bloco_da_haptica(self, haptico: bytes | None) -> bytes | None:
-        """O bloco da háptica deste relatório, ou ``None`` quando ele não vai.
-
-        O critério é o mesmo do som, nos canais 3-4 do endpoint (os motores,
-        já convertidos por :mod:`haptica_bt`): vai com sinal, e depois do
-        último sinal vai o :func:`haptica_bt.bloco_de_silencio`, para o motor
-        parar no zero em vez de ficar no último valor. O mesmo silêncio vai
-        quando ``leva_a_haptica`` cai com o motor ainda andando (o jogo largou
-        este controle, ou quem usa pôs a háptica em 0).
-        """
         if haptico is None:
             return None
         from hefesto_dualsense4unix.integrations.haptica_bt import bloco_de_silencio
@@ -1787,11 +1458,9 @@ class BombaDeSomPeloRadio:
 
     @property
     def bytes_de_pcm_da_haptica(self) -> int:
-        """O PCM cru de UM bloco háptico: 512 quadros de 4 canais s16le."""
         return QUADROS_POR_BLOCO_HAPTICO * 2 * CANAIS_DA_HAPTICA
 
     def _bloco_haptico(self) -> bytes | None:
-        """O próximo bloco de 64 B, ou None quando a fonte secou."""
         if self._conversor is None:
             from hefesto_dualsense4unix.integrations.haptica_bt import ConversorDeHaptica
 
@@ -1820,11 +1489,9 @@ class BombaDeSomPeloRadio:
 
     @property
     def intervalo_de_envio_s(self) -> float:
-        """O intervalo entre relatórios, em segundos: o medido do rádio."""
         return INTERVALO_DE_ENVIO_035
 
     def escrever(self, report: bytes) -> bool:
-        """Entrega o report ao escritor. **Seco, devolve True sem escrever.**"""
         if self.seco or self.escritor is None:
             return True
         vaga = self.vaga
@@ -1883,7 +1550,6 @@ class BombaDeSomPeloRadio:
         agora: Callable[[], float] | None = None,
         dormir: Callable[[float], None] | None = None,
     ) -> ContagemDaBomba:
-        """O laço, por `segundos` de relógio. Devolve a contagem."""
         relogio = agora or time.monotonic
         comeco = relogio()
         limite = comeco + max(0.0, float(segundos))
@@ -1900,8 +1566,6 @@ class BombaDeSomPeloRadio:
 
 
 def fonte_de_arquivo(fd: int) -> Callable[[int], bytes]:
-    """Uma fonte de PCM que lê de um descritor já aberto (pipe, arquivo)."""
-
     def _ler(quantos: int) -> bytes:
         pedacos: list[bytes] = []
         faltam = quantos
@@ -1926,7 +1590,6 @@ def fonte_com_ritmo(
     agora: Callable[[], float] | None = None,
     dormir: Callable[[float], None] | None = None,
 ) -> Callable[[int], bytes]:
-    """Dá RITMO a uma fonte que não tem — e sem ritmo o ensaio vira uma inundação."""
     relogio = agora or time.monotonic
     esperar = dormir or time.sleep
     intervalo = max(0.0, ms_por_report / 1000.0)
@@ -1946,8 +1609,6 @@ def fonte_com_ritmo(
 
 
 def escritor_de_hidraw(fd: int) -> Callable[[bytes], int]:
-    """Um escritor que entrega no hidraw aberto em `fd`."""
-
     def _escrever(dados: bytes) -> int:
         return os.write(fd, dados)
 
@@ -1956,8 +1617,6 @@ def escritor_de_hidraw(fd: int) -> Callable[[bytes], int]:
 
 @dataclass(frozen=True)
 class Diagnostico:
-    """Um fato por linha. O molde do *"ausência é resposta"* da entrada."""
-
     controles: list[str]
     libopus: str | None
     pactl: bool
@@ -1994,7 +1653,6 @@ class Diagnostico:
 
 
 def _tem_modulo_pulse(nome: str) -> bool:
-    """O nome do módulo está na camada de compatibilidade Pulse do PipeWire?"""
     alvo = nome.encode("ascii")
     for pasta in porta_do_som.diretorios_de_modulos():
         so = Path(pasta) / "libpipewire-module-protocol-pulse.so"
@@ -2011,7 +1669,6 @@ def _tem_so_pipewire(arquivo: str) -> bool:
 
 
 def versao_libopus() -> str | None:
-    """Versão da libopus, ou None se não estiver no sistema."""
     try:
         lib = _carregar_libopus_encoder()
         lib.opus_get_version_string.restype = ctypes.c_char_p
@@ -2022,7 +1679,6 @@ def versao_libopus() -> str | None:
 
 
 def diagnosticar(uniqs: Sequence[str] | None = None) -> Diagnostico:
-    """Fotografa as pré-condições do nó sem mexer em nada (só leitura)."""
     if uniqs is None:
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             nos_dualsense_bluetooth,
@@ -2045,7 +1701,6 @@ _DIZEDOR_DA_FONTE: Callable[[str], str] | None = None
 def registrar_dizedor_da_fonte(
     dizedor: Callable[[str], str] | None,
 ) -> Callable[[str], str] | None:
-    """Instala quem sabe a `fonte` de um `uniq`. Devolve o anterior."""
     global _DIZEDOR_DA_FONTE
     anterior = _DIZEDOR_DA_FONTE
     _DIZEDOR_DA_FONTE = dizedor
@@ -2053,14 +1708,6 @@ def registrar_dizedor_da_fonte(
 
 
 def fonte_publicada(uniq: str) -> str:
-    """A `fonte` deste controle para a TELA — `""` quando ninguém sabe dizer.
-
-    `""` não é `sfx`: é *"não perguntei a ninguém"*, e a tela o traduz em
-    "nenhum botão aceso" em vez de acender o padrão. Acender `sfx` sem saber
-    seria a tela afirmando uma escolha que o usuário não fez.
-
-    Nunca levanta: quem chama é o `state_full`.
-    """
     dizedor = _DIZEDOR_DA_FONTE
     if dizedor is None or not uniq:
         return ""
@@ -2079,18 +1726,15 @@ FONTE_PADRAO = FONTE_SFX
 
 
 def a_ponte_do_radio_sabe_montar() -> bool:
-    """O Hefesto sabe montar o pacote de áudio que o controle entende sem fio?"""
     return True
 
 
 def ha_gravador_de_monitor() -> bool:
-    """Existe NESTA MÁQUINA um programa capaz de ler o monitor de um nó?"""
     return any(shutil.which(binario) is not None
                for binario, _modelo in GRAVADORES_DO_MONITOR)
 
 
 def a_ponte_do_radio_pode_subir() -> tuple[bool, str]:
-    """Esta máquina consegue subir a ponte AGORA? `(pode, por quê não)`."""
     try:
         _carregar_libopus_encoder()
     except OpusIndisponivelError as erro:
@@ -2104,7 +1748,6 @@ def sink_esta_tocando(
     *,
     na_duvida: bool = False,
 ) -> bool:
-    """O sink tem stream tocando AGORA? É por aqui que se sabe se o jogo usa."""
     if not nome:
         return False
     tocando = sinks_que_tocam([nome], runner, na_duvida=None)
@@ -2119,7 +1762,6 @@ SURDO_S = 0.5
 
 
 def tem_sinal_no_pcm(pcm: bytes, *, canais: int = CANAIS_DO_ENCODER) -> bool:
-    """O bloco de PCM s16le tem sinal nos canais que o controle toca?"""
     if canais != CANAIS_DA_HAPTICA:
         return pcm.count(0) < len(pcm)
     quadro = 2 * CANAIS_DA_HAPTICA
@@ -2132,8 +1774,6 @@ def tem_sinal_no_pcm(pcm: bytes, *, canais: int = CANAIS_DO_ENCODER) -> bool:
 
 
 class OuvidoDosNos:
-    """O DONO de «este nó tem sinal agora?» — um só, para todo chamador."""
-
     def __init__(self, relogio: Callable[[], float] | None = None) -> None:
         self._relogio = relogio or time.monotonic
         self._trava = threading.Lock()
@@ -2143,7 +1783,6 @@ class OuvidoDosNos:
         self._quem_ouve: list[Any] = []
 
     def escutar(self, aviso: Callable[[str], Any]) -> None:
-        """Inscreve ``aviso(nó)`` para a troca de sinal. Método entra por referência fraca."""
         import weakref
 
         ref: Any
@@ -2158,7 +1797,6 @@ class OuvidoDosNos:
             self._quem_ouve.append(ref)
 
     def ouvir(self, no: str, com_sinal: bool) -> None:
-        """Um bloco do monitor de ``no`` foi lido. Nunca levanta."""
         if not no:
             return
         agora = self._relogio()
@@ -2187,7 +1825,6 @@ class OuvidoDosNos:
                 self._quem_ouve = [r for r in self._quem_ouve if r() is not None]
 
     def tem_sinal(self, no: str) -> bool | None:
-        """``True`` com sinal agora, ``False`` escutado e mudo, ``None`` ninguém escuta."""
         if not no:
             return None
         agora = self._relogio()
@@ -2205,19 +1842,12 @@ OUVIDO = OuvidoDosNos()
 
 
 def no_da_frente(no: str) -> str:
-    """A chave do :data:`OUVIDO` para a FRENTE (canais 1-2) do endpoint de ``no``.
-
-    O endpoint de quatro canais carrega duas coisas: os traseiros são os
-    motores (a chave é o próprio nome do nó) e a frente é o som que o jogo
-    manda ao controle (esta chave). Perguntas diferentes, sinais diferentes.
-    """
     return f"{no}#frente" if no else ""
 
 
 def fonte_que_ouve(
     fonte: Callable[[int], bytes], no: str, *, canais: int = CANAIS_DO_ENCODER
 ) -> Callable[[int], bytes]:
-    """A mesma fonte, e cada bloco que a fonte entrega passa pelo :data:`OUVIDO`."""
     if not no:
         return fonte
 
@@ -2243,14 +1873,6 @@ TAXA_DO_OUVIDO_DA_PLACA = 8_000
 
 
 class OuvidoDoNo:
-    """Escuta o monitor de UM nó, só para o :data:`OUVIDO`: sem hidraw, sem vaga, sem escrever.
-
-    É o ouvido de quem ainda não tem ponte: o :data:`OUVIDO` fica sabendo se o
-    nó tem sinal, e a troca de sinal acorda quem o escuta. ``canais`` é o
-    formato do nó (dois no alto-falante, quatro no endpoint da háptica) e
-    ``papel`` separa o rótulo do gravador do da ponte do mesmo controle.
-    """
-
     propriedades: tuple[str, ...] = RECUO_PROIBIDO_DO_OUVIDO
 
     def __init__(
@@ -2278,7 +1900,6 @@ class OuvidoDoNo:
         return fio is not None and fio.is_alive()
 
     def subir(self) -> bool:
-        """Sobe o gravador e o fio que o lê. Idempotente; ``False`` diz o motivo."""
         if self.vivo:
             return True
         fonte, proc, motivo = fonte_do_monitor_do_no(
@@ -2314,7 +1935,6 @@ class OuvidoDoNo:
         return True
 
     def descer(self) -> None:
-        """Para o fio e colhe o gravador. Idempotente, nunca levanta."""
         from hefesto_dualsense4unix.integrations.filho_de_som import (
             derrubar_leitor_de_pipe,
         )
@@ -2328,8 +1948,6 @@ class OuvidoDoNo:
 
 
 class OuvidoDaPlaca(OuvidoDoNo):
-    """Escuta, com captura passiva, o monitor da placa de UM controle no cabo."""
-
     propriedades = (*RECUO_PROIBIDO_DO_OUVIDO, *CAPTURA_PASSIVA)
 
     def __init__(
@@ -2353,7 +1971,6 @@ _TRAVA_DAS_PLACAS = threading.Lock()
 
 def volumes_do_sink(nome: str, runner: Callable[[list[str]], str | None] | None = None
                     ) -> list[int] | None:
-    """Os volumes por canal deste sink, em por cento. ``None`` = não se sabe."""
     correr: Any = runner or rodar_pactl
     return porta_do_som.volumes_do_no("sinks", nome, correr)
 
@@ -2361,7 +1978,6 @@ def volumes_do_sink(nome: str, runner: Callable[[list[str]], str | None] | None 
 def garantir_a_placa_cheia(
     nome: str, runner: Callable[[list[str]], str | None] | None = None
 ) -> bool:
-    """Os quatro canais do sink voltam a 100 %. True = havia o que acertar."""
     volumes = volumes_do_sink(nome, runner)
     if not volumes or len(volumes) < 4:
         return False
@@ -2379,12 +1995,6 @@ def garantir_a_placa_cheia(
 def devolver_as_placas(
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> list[str]:
-    """No ``stop``: cada placa que o Hefesto encheu volta ao que o sistema tinha. Devolve as
-    placas escritas.
-
-    Servidor calado (o recuo) não recebe a placa seguinte: um estouro e nada mais. O registro
-    se esvazia antes, e um segundo ``stop`` não reescreve nada.
-    """
     with _TRAVA_DAS_PLACAS:
         placas = dict(_PLACAS_COMO_ESTAVAM)
         _PLACAS_COMO_ESTAVAM.clear()
@@ -2405,25 +2015,6 @@ def devolver_as_placas(
 
 def sinks_com_motores(runner: Callable[[list[str]], str | None] | None = None
                       ) -> list[str]:
-    """Os sinks de QUATRO canais do DualSense que estão no servidor de som.
-
-    HAPTICA-CABO-VOLUME-01, 19/09/2026 — e esta varredura existe porque a
-    primeira volta da cura chamou `nome_do_sink(uniq)`, que devolve
-    ``hefesto_som_<uniq>``: o null-sink de SOM por rádio, de DOIS canais. Ele
-    não tem motor nenhum, e a cura não mexeu em nada. **O nome do sink que tem
-    motores não é derivável do `uniq`** — são dois, de origens diferentes:
-
-    ===================================  ==========================================
-    sink                                 quem o cria
-    ===================================  ==========================================
-    ``alsa_output.usb-Sony_…-00…sink``   o ALSA, quando o controle chega pelo CABO
-    ``alsa_output.usb-…HEFESTO…-00…``    o produto (`EndpointDeHaptica`), para o Wine
-    ===================================  ==========================================
-
-    Perguntar ao SERVIDOR quais têm quatro canais alcança os dois sem adivinhar
-    nome, e é a regra desta casa: *quando um valor tem dono, a régua pergunta ao
-    dono*.
-    """
     correr: Any = runner or rodar_pactl
     saida = correr(["pactl", "list", "short", "sinks"])
     if not saida:
@@ -2447,7 +2038,6 @@ def sinks_que_tocam(
     *,
     na_duvida: set[str] | None = None,
 ) -> set[str] | None:
-    """Quais destes sinks têm stream tocando AGORA — **numa passada só**."""
     fluxos = fluxos_por_sink(nomes, runner)
     if fluxos is None:
         return na_duvida
@@ -2461,7 +2051,6 @@ def fluxos_por_sink(
     nomes: Iterable[str],
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> dict[str, tuple[str, ...]] | None:
-    """``{sink: (cliente de cada fluxo que toca nele, …)}`` — numa passada de dois `pactl`."""
     alvos = {n for n in nomes if n}
     if not alvos:
         return {}
@@ -2494,7 +2083,6 @@ def donos_dos_fluxos(
     nomes: Iterable[str],
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> frozenset[str] | None:
-    """Os clientes do servidor que tocam nestes sinks — a partida do jogo."""
     fluxos = fluxos_por_sink(nomes, runner)
     if fluxos is None:
         return None
@@ -2516,7 +2104,6 @@ def fonte_do_monitor_do_no(
     canais: int = CANAIS_DO_ENCODER,
     propriedades: Sequence[str] = (),
 ) -> tuple[Callable[[int], bytes] | None, Any, str]:
-    """`(fonte de PCM, processo, motivo)` lendo o monitor do nó DAQUELE controle."""
     from hefesto_dualsense4unix.integrations.filho_de_som import (
         derrubar_leitor_de_pipe,
         lancar_leitor,
@@ -2592,11 +2179,6 @@ def argv_do_tocador_da_caixa(
     achar: Callable[[str], str | None] = shutil.which,
     serial_de: Callable[[str], int | None] | None = None,
 ) -> list[str]:
-    """O comando que toca o PCM da caixa nos canais do alto-falante da placa. ``[]`` = não há como.
-
-    Só os canais da frente: os de trás da placa do controle são os motores, e o
-    ``channelmix.upmix=false`` impede que o som da caixa vaze para eles.
-    """
     if not sink or not rotulo:
         return []
     if achar("pw-cat") is not None and o_servidor_e_o_pipewire():
@@ -2625,7 +2207,6 @@ def argv_do_tocador_da_caixa(
 
 
 def lancar_tocador(argv: Sequence[str]) -> subprocess.Popen[bytes]:
-    """O ``Popen`` de um tocador de som: cano no ``stdin``, e preso ao pai pelo dono dos filhos."""
     from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
 
     return lancar_filho(
@@ -2633,15 +2214,6 @@ def lancar_tocador(argv: Sequence[str]) -> subprocess.Popen[bytes]:
 
 
 class CaixaQueSeparaNoCabo:
-    """A caixa de UM controle no cabo, com o separador no meio: só o efeito chega à placa.
-
-    A-CAIXA-DO-CONTROLE-TOCA-SO-O-SFX-01. No cabo a caixa era um ``module-loopback``
-    do monitor do nó para a placa, sem Python no caminho; com «Só efeitos» ligado ele
-    dá lugar a esta caixa: o gravador do monitor do nó (o mesmo da ponte do rádio, com
-    a conferência do alvo), o :class:`~integrations.separador_do_som.SeparadorDoSom` e
-    um tocador nos canais da frente da placa. Os dois filhos morrem com o daemon.
-    """
-
     def __init__(
         self,
         *,
@@ -2667,12 +2239,10 @@ class CaixaQueSeparaNoCabo:
         self.motivo = ""
 
     def viva(self) -> bool:
-        """O laço da caixa ainda corre? Nunca levanta."""
         thread = self._thread
         return thread is not None and thread.is_alive() and not self._parar.is_set()
 
     def subir(self) -> bool:
-        """Sobe o gravador, o tocador e o laço. ``False`` = não deu, e nada fica de pé."""
         from hefesto_dualsense4unix.integrations.filho_de_som import derrubar_leitor_de_pipe
 
         if self.viva():
@@ -2749,7 +2319,6 @@ class CaixaQueSeparaNoCabo:
             logger.info("som_caixa_separada_saiu", uniq=self.uniq, por_que=por_que)
 
     def descer(self) -> None:
-        """Derruba o laço e os dois filhos. Idempotente."""
         from hefesto_dualsense4unix.integrations.filho_de_som import (
             ESPERA_PELO_FIM_S,
             derrubar_leitor_de_pipe,
@@ -2775,11 +2344,6 @@ class CaixaQueSeparaNoCabo:
 
 
 def separador_da_caixa(taxa_hz: int, so_efeitos: bool | Callable[[], bool]) -> Any:
-    """O separador da caixa deste caminho, ou ``None`` (chave fora, ou sem numpy). Nunca levanta.
-
-    ``so_efeitos`` é a chave «Só efeitos» do controle: ``False`` fixo é o caminho sem
-    separador; quem a diz (um callable) liga o separador, que segue a chave viva.
-    """
     if so_efeitos is False:
         return None
     from hefesto_dualsense4unix.integrations.separador_do_som import (
@@ -2798,15 +2362,6 @@ def separador_da_caixa(taxa_hz: int, so_efeitos: bool | Callable[[], bool]) -> A
 
 
 class PonteDeSomPorRadio:
-    """Do monitor dos nós ao controle, por rádio: o som e a háptica. Uma por controle.
-
-    O-SOM-E-A-HAPTICA-NUM-RELATORIO-SO-01 (03/10/2026): a ponte tem UM
-    escritor, a :class:`BombaDeSomPeloRadio` com o relatório combinado, e uma
-    thread que lê as duas fontes no mesmo laço. O som e a háptica chegam juntos
-    ao mesmo controle; ``leva_a_haptica`` liga e desliga o bloco da háptica sem
-    derrubar a ponte.
-    """
-
     RELATORIO = f"0x{DEGRAU_COMBINADO:02x}"
 
     def __init__(
@@ -2857,21 +2412,17 @@ class PonteDeSomPorRadio:
 
     @property
     def le_a_haptica(self) -> bool:
-        """A ponte lê o endpoint da háptica (a fonte existe), leve ou não ao fio."""
         return self._fonte_da_haptica is not None
 
     def esta_de_pe(self) -> bool:
-        """A ponte está no ar para ESTE controle, **e continuará**?"""
         parar = self._parar
         return self._corrida_viva() and (parar is None or not parar.is_set())
 
     def _corrida_viva(self) -> bool:
-        """A thread da última corrida ainda respira? (Mesmo já mandada parar.)"""
         thread = self._thread
         return thread is not None and thread.is_alive()
 
     def subir(self) -> bool:
-        """Abre o hidraw, monta a bomba e põe o laço numa thread. Idempotente."""
         if self.esta_de_pe():
             return True
         if self._corrida_viva():
@@ -2933,18 +2484,6 @@ class PonteDeSomPorRadio:
         return True
 
     def _laco(self, fd: int, parar: threading.Event) -> None:
-        """O laço da bomba, até mandarem parar ou uma fonte secar.
-
-        **O ritmo é o das FONTES, e o laço não dorme**: o monitor de cada nó
-        entrega no tempo real, e pedir um quadro bloqueia até o nó ter tocado
-        as amostras dele na taxa do gravador (:data:`TAXA_DA_FONTE_DO_SOM` no
-        som, 48 kHz na háptica, as duas a 93,75 quadros/s). Um `sleep` aqui
-        somaria um segundo relógio ao do jogo.
-
-        **AO SAIR, ELE DIZ O QUE FEZ** (`som_radio_ponte_saiu`): os segundos
-        de pé, as leituras por segundo (os relatórios calados inclusive), as
-        escritas que o kernel aceitou e os quadros cedidos.
-        """
         bomba = self._bomba
         if bomba is None:
             os.close(fd)
@@ -2982,7 +2521,6 @@ class PonteDeSomPorRadio:
     def _dizer_o_que_fez(
         self, bomba: BombaDeSomPeloRadio, por_que: str, comeco: float, leituras: int
     ) -> None:
-        """A linha de saída da ponte, com o que se contou. Nunca levanta."""
         try:
             segundos = bomba.relogio() - comeco
             contagem = bomba.contagem
@@ -3008,7 +2546,6 @@ class PonteDeSomPorRadio:
             logger.debug("som_radio_saida_nao_contada", uniq=self.uniq, exc_info=True)
 
     def _soltar_a_vaga(self, por_que: str) -> None:
-        """Devolve a vaga ao governador. Idempotente, nunca levanta."""
         vaga = self._vaga
         if vaga is None:
             return
@@ -3018,7 +2555,6 @@ class PonteDeSomPorRadio:
             logger.debug("som_radio_vaga_nao_saiu", uniq=self.uniq, exc_info=True)
 
     def terminou_sozinha(self) -> bool:
-        """A corrida acabou SEM que alguém mandasse descer?"""
         thread = self._thread
         parar = self._parar
         return (
@@ -3028,12 +2564,6 @@ class PonteDeSomPorRadio:
         )
 
     def descer(self, *, esperar_s: float = 1.0) -> bool:
-        """Para o laço, colhe os dois gravadores e espera a thread juntar. Idempotente.
-
-        Os dois pipes são lidos pela MESMA thread: cada gravador morre com a thread
-        como leitora, e o seu ``stdout`` só se fecha depois que a thread saiu (o
-        gravador morto dá fim de arquivo, e o laço sai na leitura seguinte).
-        """
         from hefesto_dualsense4unix.integrations.filho_de_som import (
             derrubar_leitor_de_pipe,
         )
@@ -3075,7 +2605,6 @@ class PonteDeSomPorRadio:
 
     @property
     def contagem(self) -> ContagemDaBomba | None:
-        """A contagem da bomba — `None` se a bomba nunca subiu."""
         return self._bomba.contagem if self._bomba is not None else None
 
 
@@ -3111,7 +2640,6 @@ _PALAVRAS_DE_RADIO = frozenset({"bt", "radio", "rádio", "bluetooth"})
 
 
 def e_radio(transporte: str) -> bool:
-    """Este transporte é o rádio? Aceita as quatro palavras da casa."""
     return str(transporte or "").strip().lower() in _PALAVRAS_DE_RADIO
 
 CANAIS_DO_ALTO_FALANTE = "front-left,front-right"
@@ -3119,8 +2647,6 @@ CANAIS_DO_ALTO_FALANTE = "front-left,front-right"
 
 @dataclass(frozen=True)
 class RotaDoNo:
-    """Para onde o nó entrega — e, quando não entrega, a frase que diz por quê."""
-
     tem_rota: bool
     sink: str = ""
     por_onde: str = ""
@@ -3131,7 +2657,6 @@ class RotaDoNo:
 
 
 def _sink_proprio_vivo(uniq: str, saida_curta: str) -> str:
-    """``hefesto_som_<marca>`` deste controle, se ele estiver na lista viva."""
     nome = nome_do_sink(uniq)
     if not nome:
         return ""
@@ -3148,7 +2673,6 @@ def sink_do_controle(
     *,
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> str:
-    """O sink de SAÍDA deste controle — ``""`` quando não dá para saber."""
     from hefesto_dualsense4unix.integrations.fontes_de_captura import (
         CasamentoUSB,
         escolher_sink,
@@ -3188,7 +2712,6 @@ def saida_muda_do_controle(
     *,
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> bool | None:
-    """O sink de :func:`sink_do_controle` está mudo no servidor de som? ``None`` = não sei."""
     ler = runner if runner is not None else _rodar
     sink = sink_do_controle(uniq, uniqs_na_mesa, runner=ler)
     if not sink:
@@ -3199,11 +2722,6 @@ def saida_muda_do_controle(
 def monitor_da_saida_padrao(
     *, runner: Callable[[list[str]], str | None] | None = None
 ) -> str | None:
-    """O monitor da saída padrão do sistema — a fonte do «HDMI completo».
-
-    ``None`` = não sei (servidor em recuo, resposta vazia ou um ``@`` sem nome):
-    quem recebe não derruba o mix que está de pé por causa disso.
-    """
     if _o_recuo().mudo():
         return None
     ler = runner if runner is not None else _rodar
@@ -3214,27 +2732,6 @@ def monitor_da_saida_padrao(
 
 
 def o_mix_fecha_laco(id_do_no: str, sink: str, monitor: str | None) -> bool:
-    """Ligar o mix deste monitor ao nó realimentaria o próprio som? PURA.
-
-    O «No controle e na TV» é um ``module-loopback`` do monitor da SAÍDA PADRÃO
-    para o nó. Na máquina do usuário a saída padrão é o HDMI e o fio é inofensivo;
-    numa máquina em que a saída padrão é o PRÓPRIO controle, o fio fecha um
-    laço de realimentação, e não havia trava em lugar nenhum:
-
-    * no rádio, ``hefesto_som_X.monitor → hefesto_som_X`` — a saída padrão é o
-      nó (o usuário escolheu «Alto-falante do Controle N» nas configurações de som);
-    * no cabo, ``D.monitor → hefesto_som_X → D`` — a saída padrão é a placa USB
-      do controle, que o WirePlumber elege sozinho (``priority.session`` 1109,
-      acima do HDMI e da placa-mãe) ou que vence quando o fone está plugado nele.
-
-    **SÓ ESSES DOIS FECHAM CICLO**, e a trava não vai além deles: o monitor do
-    nó ou da placa de OUTRO controle termina no alto-falante DESTE, sem voltar.
-    Recusar ``hefesto_som_*`` ou qualquer placa de DualSense tiraria o mix de
-    quem joga com a saída num controle e o som no outro.
-
-    Inferido da leitura do código, não medido na orelha — o ensaio não
-    reproduz o caso, porque a saída padrão lá é o HDMI.
-    """
     if not monitor:
         return False
     if id_do_no and monitor == f"{id_do_no}.monitor":
@@ -3246,7 +2743,6 @@ _LACO_AVISADO: dict[str, str] = {}
 
 
 def _mix_sem_laco(uniq: str, sink: str, monitor: str | None) -> str | None:
-    """O monitor do mix, ``""`` quando ele fecharia laço com este nó, ``None`` = não sei."""
     chave = so_hex(str(uniq)) or str(uniq)
     if monitor is None or not o_mix_fecha_laco(nome_do_sink(uniq), sink, monitor):
         _LACO_AVISADO.pop(chave, None)
@@ -3269,12 +2765,6 @@ def rota_do_no(
     runner: Callable[[list[str]], str | None] | None = None,
     so_efeitos: bool = False,
 ) -> RotaDoNo:
-    """Onde este nó entrega o áudio — ou a frase de por que ele não entrega.
-
-    ``so_efeitos`` é a chave «Só efeitos» do controle: no cabo, ligada, a saída do
-    nó para a placa é a :class:`CaixaQueSeparaNoCabo` em vez do ``module-loopback``.
-    Sem numpy nesta máquina a chave não vale, e o loopback segue como sempre.
-    """
     from hefesto_dualsense4unix.integrations.separador_do_som import o_separador_cabe_aqui
 
     fonte = fonte if fonte in (FONTE_MIX, FONTE_SFX) else FONTE_PADRAO
@@ -3313,7 +2803,6 @@ def rota_do_no(
 
 
 def argv_para_ligar_o_no(id_do_no: str, sink: str) -> tuple[str, ...]:
-    """O comando que leva o que entrar no nó até o alto-falante do controle."""
     return (
         "pactl",
         "load-module",
@@ -3325,7 +2814,6 @@ def argv_para_ligar_o_no(id_do_no: str, sink: str) -> tuple[str, ...]:
 
 
 def argv_para_ligar_o_mix(id_do_no: str, monitor: str) -> tuple[str, ...]:
-    """O comando que faz o mix inteiro do PC cair TAMBÉM neste controle."""
     return (
         "pactl",
         "load-module",
@@ -3336,11 +2824,6 @@ def argv_para_ligar_o_mix(id_do_no: str, monitor: str) -> tuple[str, ...]:
 
 
 def argv_das_rotas(id_do_no: str, rota: RotaDoNo) -> tuple[tuple[str, ...], ...]:
-    """Os ``module-loopback`` desta rota, na ordem em que sobem — () se não há.
-
-    Com «Só efeitos» no cabo a saída para a placa não é loopback: é a
-    :class:`CaixaQueSeparaNoCabo`, que o :class:`SinkVirtualPipeWire` sobe.
-    """
     if not id_do_no or not rota.tem_rota:
         return ()
     comandos: list[tuple[str, ...]] = []
@@ -3356,31 +2839,6 @@ def argv_das_rotas(id_do_no: str, rota: RotaDoNo) -> tuple[tuple[str, ...], ...]
 
 
 def descricao_do_alto_falante(uniq: str) -> str:
-    """«Alto-falante do Controle N (DualSense Wireless Controller)», sem o endereço do controle.
-
-    A forma — com o sufixo da Sony desde 23/09/2026 — é de
-    :func:`rotulo_do_alto_falante`; aqui só se resolve o assento.
-
-    Gêmea de ``dualsense_bt_audio.descricao_do_microfone``, e o gêmeo não é
-    coincidência: o assento vem do MESMO numerador
-    (``dualsense_bt_audio.numero_do_assento``), instalado por gancho pelo
-    subsystem que estiver de pé. Escrever um segundo numerador aqui poria o
-    mesmo controle no assento 2 na lista de entrada e no 3 na de saída.
-
-    **Sem número não se inventa número.** Uma lista com dois «Alto-falante do
-    Controle 1» mente sobre qual é qual; uma com dois «Alto-falante do
-    Controle» só diz que o assento ainda não é sabido.
-
-    **ISTO RESPONDE «AGORA», E O NÓ GUARDA «QUANDO NASCEU»** — e confundir as
-    duas coisas foi o defeito ouvido em 20/09/2026, em teste cego: o
-    «Alto-falante do Controle 3» saía no Player 1. O ``device.description`` de
-    um ``module-null-sink`` é fixado no ``load-module`` e **não se reescreve**
-    (não há ``update-sink-proplist`` no ``pactl`` do PipeWire — medido). Quem
-    mantém o rótulo do nó VIVO igual ao que esta função responde é
-    ``daemon/subsystems/alto_falante.GerenciadorDeNosDeSom._o_rotulo_envelheceu``,
-    que republica o nó; a regra de quando isso vale está em
-    ``dualsense_bt_audio.rotulo_envelheceu``.
-    """
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
         numero_do_assento,
     )
@@ -3390,24 +2848,6 @@ def descricao_do_alto_falante(uniq: str) -> str:
 
 
 def rotulo_do_alto_falante(numero: int | None) -> str:
-    """A FORMA A — «Alto-falante do Controle N (DualSense Wireless Controller)».
-
-    **Decisão de 23/09/2026** (A-FORJA-VALIDA-O-SOM-01, E6): o nome do nó
-    fica na frente, e o sufixo é o ``iProduct`` da Sony, a string que um jogo
-    procura. Sob Proton esta string É o nome do endpoint
-    (``winepulse.drv/pulse.c``, ``get_device_name``); sem o sufixo o nó existe e
-    jogo nenhum o reconhece. A mesma forma vale para o microfone
-    (``dualsense_bt_audio.descricao_do_microfone``), os quatro controles, o
-    cabo e o BT.
-
-    UM DONO da grafia: quem nomeia o nó é :func:`descricao_do_alto_falante`
-    (o daemon, pelo ``uniq``). O segundo caminho, o da janela pelo assento
-    (``app/audio_saida.nome_do_alto_falante``), saiu em 28/09/2026 com o plano
-    que ninguém executava; duas grafias seriam dois nomes para o mesmo nó.
-
-    ``None``, ``bool`` e número que não seja positivo valem como *"não sei o
-    assento"*: sem número não se inventa número.
-    """
     from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
         com_o_nome_da_sony,
     )
@@ -3425,25 +2865,21 @@ _SONDAGEM = ("pactl", "info")
 
 
 def _o_recuo() -> RecuoDoPactl:
-    """O recuo do SERVIDOR de som — o MESMO objeto do microfone, lido na hora."""
     from hefesto_dualsense4unix.integrations import dualsense_bt_audio
 
     return dualsense_bt_audio.PACTL
 
 
 def _e_pactl(argv: Sequence[str]) -> bool:
-    """O recuo é do servidor de som: só o ``pactl`` entra nele."""
     return bool(argv) and argv[0] == "pactl"
 
 
 def _anotar_o_prazo(argv: Sequence[str], exc: BaseException) -> None:
-    """O `_rodar` viu uma exceção: se foi o PRAZO de um `pactl`, o recuo fica sabendo."""
     if _e_pactl(argv) and isinstance(exc, subprocess.TimeoutExpired):
         _o_recuo().estourou()
 
 
 def _anotar_a_resposta(argv: Sequence[str]) -> None:
-    """Um `pactl` saiu com rc=0: o servidor atende, e o recuo acaba."""
     if _e_pactl(argv):
         _o_recuo().respondeu()
 
@@ -3451,7 +2887,6 @@ def _anotar_a_resposta(argv: Sequence[str]) -> None:
 def _com_o_recuo(
     runner: Callable[[list[str]], str | None],
 ) -> Callable[[list[str]], str | None]:
-    """O `runner` de um nó, contando ao recuo do servidor o que houve com cada pergunta."""
 
     def _perguntar(argv: list[str]) -> str | None:
         return _o_recuo().perguntar(runner, argv)
@@ -3460,7 +2895,6 @@ def _com_o_recuo(
 
 
 def _o_servidor_atende(runner: Callable[[list[str]], str | None], nome: str) -> bool:
-    """Pode sair um `load-module` agora? O mesmo desenho do microfone."""
     if shutil.which("pactl") is None:
         logger.info("som_sem_pactl")
         return False
@@ -3477,7 +2911,6 @@ def _o_servidor_atende(runner: Callable[[list[str]], str | None], nome: str) -> 
 def _enquanto_o_servidor_atende(
     comandos: Iterable[tuple[str, ...]],
 ) -> Iterator[tuple[str, ...]]:
-    """Os comandos da rota, um a um, até um prazo estourado pôr o servidor em recuo."""
     for argv in comandos:
         if _o_recuo().mudo():
             logger.debug("som_rota_espera_o_pactl", argv=" ".join(argv))
@@ -3492,13 +2925,6 @@ BYTES_DO_MOTOR_NO_COMMON = (2, 3)
 
 
 def estado_da_haptica(common: bytes | None = None) -> bytes:
-    """O ``0x10`` do quadro com háptica: o ``common`` sem o que é do motor do jogo.
-
-    A háptica pede o ``0x10`` e não pede o motor: os dois bits de vibração do
-    ``valid_flag0``, o ``COMPATIBLE_VIBRATION2`` do ``valid_flag2`` e os dois bytes de
-    motor saem, de modo que o quadro nunca diz o estado que o ``0x31`` do jogo pôs. Sem
-    ``common`` o ``0x10`` é neutro (zeros). Rota, volume e pré-amp dados seguem como vêm.
-    """
     if common is None:
         return bytes(COMMON_LEN)
     if len(common) != COMMON_LEN:
@@ -3519,10 +2945,8 @@ __all__ = [
     "ARRANJO_035",
     "ARRANJO_COMMON_PRIMEIRO",
     "ARRANJO_DS5DONGLE",
-    "ARRANJO_POR_NOME",
     "ARRANJO_SENSHI",
     "BITRATE_DO_ENCODER",
-    "BLOCO_FONE",
     "BUFFER_QUE_TOCOU",
     "BYTES_DE_PCM_POR_QUADRO",
     "BYTES_POR_QUADRO_OPUS",
@@ -3531,7 +2955,6 @@ __all__ = [
     "CAPTURA_PASSIVA",
     "CRC_BYTES",
     "DEGRAU_COMBINADO",
-    "DEGRAU_DO_KERNEL",
     "ENABLES_COM_MIC",
     "ENABLES_SEM_MIC",
     "ENVELOPE_BYTES",
@@ -3540,7 +2963,6 @@ __all__ = [
     "FONTE_PADRAO",
     "FONTE_SFX",
     "GRAVADORES_DO_MONITOR",
-    "HEX_DO_SUFIXO",
     "INTERVALO_DE_ENVIO_035",
     "JANELA_DO_SINAL_S",
     "LATENCIA_DO_GRAVADOR_MS",

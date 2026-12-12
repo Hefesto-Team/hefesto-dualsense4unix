@@ -1,19 +1,3 @@
-"""O renderizador das units systemd de usuário: UM dono para todo formato de instalação.
-
-As units de `assets/` são modelos. O `ExecStart` do daemon e da janela aponta para
-`%h/.local/bin/` (o que o `install.sh` nativo cria) e a da presença pede o Python
-por `__PYTHON__`. Cada formato (`.deb`, Arch, Fedora, Nix, `daemon install-service`)
-tem o seu próprio lugar para os binários, e cada um vestia o modelo à sua maneira:
-a lista fechada com `sed` do `.deb`, a cópia às cegas do Fedora e do Nix (a unit
-chegava com um caminho que não existe), a lista curta do Arch (sem a presença, que
-a unit do daemon chama no `OnFailure`). Aqui a vestimenta é uma só, e RECUSA
-entregar uma unit com marcador sobrando.
-
-Só biblioteca padrão: os empacotadores o rodam como arquivo
-(`python3 src/hefesto_dualsense4unix/utils/units_de_usuario.py --assets assets ...`),
-sem o pacote instalado.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -40,11 +24,10 @@ _CAMINHO_DO_NATIVO = "%h/.local/"
 
 
 class UnitComMarcadorSobrandoError(ValueError):
-    """A unit renderizada ainda carrega um marcador ou o caminho do install nativo."""
+    ...
 
 
 def sobras(texto: str) -> list[str]:
-    """O que ficou sem vestir: marcadores `__X__` e `%h/.local/` fora de comentário."""
     achadas: list[str] = []
     for linha in texto.splitlines():
         if linha.lstrip().startswith("#"):
@@ -64,10 +47,6 @@ def _palavra_da_unit(palavra: str) -> str:
 
 
 def renderizar(texto: str, *, bin_dir: str | Path, python: str | Path) -> str:
-    """Veste o modelo: os binários em `bin_dir` e o Python em `python`.
-
-    O prefixo `%h/.local/bin/hefesto-dualsense4unix` casa o CLI e o `-gui`.
-    """
     base = str(bin_dir).rstrip("/") or "/"
     produto = f"{base}/{NOME_DO_PRODUTO}".replace("//", "/")
     saida = _PALAVRA_DO_BIN_NATIVO.sub(lambda m: _palavra_da_unit(produto + m.group(1)), texto)
@@ -88,7 +67,6 @@ def renderizar_para(
     python: str | Path,
     nomes: Iterable[str] = UNITS_DE_PACOTE,
 ) -> list[Path]:
-    """Renderiza cada unit de `nomes` de `assets/` para `saida/`. Falta de modelo é erro."""
     saida.mkdir(parents=True, exist_ok=True)
     escritas: list[Path] = []
     for nome in nomes:

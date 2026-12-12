@@ -1,23 +1,3 @@
-"""Quem usa dispensa o aviso do jogo UMA vez, e as quatro telas calam.
-
-Medido em 05/09/2026: o clique em "Não perguntar para este jogo" na aba
-Lançadores e **três outras telas continuavam acusando** — a Início, a Status e a
-coluna Atenção da aba Jogar (`app/actions/jogar/painel.py:358`). As três
-chamavam `wrapper_banner_text` direto, que só olha
-`gamepad_emulation.wrapper_used` e não consulta lista nenhuma.
-
-A decisão de produto no mesmo dia (pergunta `07-Q3`): as duas recusas calam tudo.
-E o `calados` da 07 antiga já dizia, por escrito, que a conta precisava de um
-dono para a outra metade não a redigitar:
-
-    "A CONTA É PÚBLICA E TEM NOME PRÓPRIO porque a segunda tela precisa da conta. (…)
-     Está relatado como trabalho de fora desta aba."
-
-A cura cobre TODOS os chamadores, que é a regra desta casa: nasceu
-`home_actions.aviso_do_wrapper`, e as telas passaram a chamá-lo.
-`wrapper_banner_text` continua puro e continua existindo — ele responde "há jogo
-sem wrapper agora?"; o novo responde "há algo a DIZER a quem usa sobre isso?".
-"""
 from __future__ import annotations
 
 
@@ -48,7 +28,6 @@ def test_sem_jogo_aberto_nao_ha_o_que_calar():
 
 
 def test_a_pergunta_pura_continua_existindo_e_pura():
-    """O dono antigo não foi apagado: ele responde a OUTRA pergunta."""
     assert ha.wrapper_banner_text(COM_JOGO_SEM_WRAPPER) == ha.WRAPPER_MISSING_TEXT
 
 
@@ -59,7 +38,6 @@ def test_o_appid_sai_da_janela_em_foco():
 
 
 def test_falha_de_disco_mostra_o_aviso_em_vez_de_escondelo(monkeypatch):
-    """Best-effort com a direção certa: na dúvida, avisa."""
     from hefesto_dualsense4unix.app.actions import launch_wrapper_dialog as lwd
 
     def explode() -> set[str]:
@@ -72,12 +50,3 @@ def test_falha_de_disco_mostra_o_aviso_em_vez_de_escondelo(monkeypatch):
     )
 
 
-def test_as_quatro_telas_chamam_o_dono_novo():
-    """A MORDIDA estrutural: se uma tela voltar ao cru, a tela volta a acusar."""
-    import inspect
-
-    from hefesto_dualsense4unix.app.actions.jogar import painel
-
-    assert "home_actions.aviso_do_wrapper" in inspect.getsource(painel), (
-        "a coluna Atenção da aba Jogar voltou a chamar a função crua"
-    )

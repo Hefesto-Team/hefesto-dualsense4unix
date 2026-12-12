@@ -1,14 +1,3 @@
-"""O-ESTADO-DA-EXTENSAO-NAO-TEM-FORMA-DE-ACESSORIO-01: o estado de toda extensão e o de acessório.
-
-A extensão sem ``aparelhos`` e sem ``ler:acessorios.gesto`` manda o ``acessorios.estado`` sem o
-``ligado`` e segue ligada: a escrita da extensão fica na memória da janela e as ``linhas``
-chegam à coluna «Agora». O ``ligado: false`` dito apaga a memória em toda extensão; no canal de
-acessório, o ``ligado`` que falta segue valendo falso; o pulso da barra, só no estilo com ``pulso``.
-
-MORDIDA (05/12/2026, md5 conferido): o ``ligado`` que falta de volta a falso para todas reprova o
-caso da extensão de luz; o pulso liberado fora do estilo declarado reprova o caso do Terror, e o
-estilo declarado sem ``pulso`` que libera o pulso reprova o mesmo caso.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -23,7 +12,7 @@ from hefesto_dualsense4unix.mods.manifesto import Manifesto
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 from tests.unit.estilo_trazido_de_mentira import DECLARADO, trazidos
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
     P1,
     _Extensao,
     curto,
@@ -71,8 +60,7 @@ def _depois_do_estado(pasta: pathlib.Path, permissoes: list[str],
     return asyncio.run(corrida())
 
 
-def test_a_extensao_de_luz_sem_o_ligado_mantem_a_escrita_e_mostra_as_linhas(curto) -> None:  # noqa: F811
-    """D-0512-O-ESTADO-SEM-LIGADO-DE-TODA-EXTENSAO-VALE-LIGADO: quem fala está de pé."""
+def test_a_extensao_de_luz_sem_o_ligado_mantem_a_escrita_e_mostra_as_linhas(curto) -> None:
     escritas, guardado = _depois_do_estado(
         curto, ["escrever:luz", "publicar:acessorios.estado"], {"linhas": LINHAS})
     assert escritas == 1, "o estado sem o ligado apagou a escrita da extensão"
@@ -80,14 +68,14 @@ def test_a_extensao_de_luz_sem_o_ligado_mantem_a_escrita_e_mostra_as_linhas(curt
     assert guardado["linhas"] == LINHAS
 
 
-def test_o_ligado_falso_dito_apaga_a_escrita_em_toda_extensao(curto) -> None:  # noqa: F811
+def test_o_ligado_falso_dito_apaga_a_escrita_em_toda_extensao(curto) -> None:
     escritas, guardado = _depois_do_estado(
         curto, ["escrever:luz", "publicar:acessorios.estado"], {"ligado": False, "linhas": LINHAS})
     assert (escritas, guardado["ligado"]) == (0, False)
 
 
 @pytest.mark.parametrize("canal", ["aparelhos", "ler:acessorios.gesto"])
-def test_no_canal_de_acessorio_o_ligado_que_falta_segue_falso(curto, canal: str) -> None:  # noqa: F811
+def test_no_canal_de_acessorio_o_ligado_que_falta_segue_falso(curto, canal: str) -> None:
     escritas, guardado = _depois_do_estado(
         curto, ["escrever:luz", "publicar:acessorios.estado", canal], {"nivel": 3})
     assert (escritas, guardado["ligado"]) == (0, False)
@@ -96,9 +84,9 @@ def test_no_canal_de_acessorio_o_ligado_que_falta_segue_falso(curto, canal: str)
 def test_a_extensao_que_declara_o_estilo_com_pulso_pulsa_so_nele() -> None:
     manifesto = Manifesto.model_validate({
         "id": "exemplo", "nome": "Exemplo", "api": ">=2,<3", "estilos": [DECLARADO],
-        "versao": "1.0.0",  # (noqa-acento)
+        "versao": "1.0.0",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "x.py"]},
-        "permissoes": ["pedir:luz.pulso", "ler:acessorios.gesto"]})  # (noqa-acento)
+        "permissoes": ["pedir:luz.pulso", "ler:acessorios.gesto"]})
     assert [e.pulso for e in manifesto.estilos] == [True]
     sem_pulso = {**DECLARADO, "chave": "calmo", "rotulo": "Calmo", "cor": [40, 120, 255],
                  "pulso": False}

@@ -1,17 +1,9 @@
-"""O soltar do tato zera o motor no report (O-SOLTAR-DO-TATO-ZERA-O-MOTOR-NO-REPORT-01).
-
-O padrão de pé no motor de cada controle da mesa misturada (um a quatro, cabo e rádio, com e sem
-ponte, Pro e 8BitDo em qualquer posição, na máscara DualSense e na Xbox) e, no meio dele, o modo
-que cala (Nativo) ou o jogo que fecha: a última escrita de cada controle, em toda saída que o
-padrão ligou, é o zero. Roda o ``TatoVivo``, o ``AtuadorDosMotores``, a saída de produção e o
-``AltoFalanteSubsystem`` do produto; só o tocador, o report e o motor do nó são dublês.
-"""
 from __future__ import annotations
 
 import pytest
 
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
-from tests.unit.test_o_gatilho_toca_o_tipo_no_lado_dele import (
+from tests.unit.apoio_o_gatilho_toca_o_tipo_no_lado_dele import (
     CABO,
     NATIVO,
     OITO_BITDO,
@@ -42,7 +34,6 @@ MESAS = {
 
 
 def _ultimas(mesa: _Mesa, uniq: str) -> list[tuple[int, int]]:
-    """A última escrita de cada saída que tocou este controle."""
     tocador = mesa.tocadores.get(uniq)
     saidas = [
         list(tocador.lados) if tocador is not None else [],

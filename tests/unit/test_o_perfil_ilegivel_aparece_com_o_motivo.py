@@ -1,9 +1,3 @@
-"""D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO.
-
-O arquivo de perfil que não abre aparece na lista e no `doctor --perfis` com o motivo em uma
-frase, nenhum comando de perfil termina em traceback, e o `delete` apaga o arquivo pedido
-(nunca o do `name` que o conteúdo diz), ilegível ou não, com a cópia no histórico.
-"""
 from __future__ import annotations
 
 import json
@@ -19,7 +13,7 @@ from hefesto_dualsense4unix.profiles import loader as loader_module
 
 runner = CliRunner()
 
-RUINS = ("quebrado", "vazio", "lista", "binario")  # (noqa-acento)
+RUINS = ("quebrado", "vazio", "lista", "binario")
 
 
 @pytest.fixture
@@ -79,7 +73,6 @@ def _sem_traceback(res: Result) -> None:
 @pytest.mark.parametrize("ruim", [*RUINS, "futuro"])
 def test_cada_comando_com_arquivo_ruim_sai_com_a_frase_e_rc_1(
         comando: str, ruim: str, pasta: Path) -> None:
-    """D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO: sem traceback."""
     _com_os_ruins(pasta)
     res = runner.invoke(app, ["profile", comando, ruim])
     _sem_traceback(res)
@@ -89,7 +82,6 @@ def test_cada_comando_com_arquivo_ruim_sai_com_a_frase_e_rc_1(
 
 
 def test_o_apply_de_arquivo_binario_sai_com_a_frase(tmp_path: Path, pasta: Path) -> None:
-    """D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO: apply binário."""
     binario = tmp_path / "binario.json"
     binario.write_bytes(b"\xff\xfe\x00\x01")
     res = runner.invoke(app, ["profile", "apply", "--file", str(binario)])
@@ -100,17 +92,15 @@ def test_o_apply_de_arquivo_binario_sai_com_a_frase(tmp_path: Path, pasta: Path)
 
 @pytest.mark.parametrize("argumentos", [
     ["show", "a/b"], ["create", "!!!"], ["delete", "a/b", "--yes"],
-    ["historico", "a/b"],  # (noqa-acento)
+    ["historico", "a/b"],
 ])
 def test_o_nome_que_nao_serve_sai_com_a_frase(argumentos: list[str], pasta: Path) -> None:
-    """D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO: nome torto."""
     res = runner.invoke(app, ["profile", *argumentos])
     _sem_traceback(res)
     assert res.exit_code == 1, res.output
 
 
 def test_a_lista_mostra_cada_ilegivel_com_o_motivo(pasta: Path) -> None:
-    """D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO: a lista."""
     _com_os_ruins(pasta)
     res = runner.invoke(app, ["profile", "list"])
     assert res.exit_code == 0, res.output
@@ -128,7 +118,6 @@ def test_a_lista_mostra_cada_ilegivel_com_o_motivo(pasta: Path) -> None:
 
 
 def test_o_doctor_de_perfis_da_um_fail_por_ilegivel_e_rc_1(pasta: Path) -> None:
-    """D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO: o doctor."""
     _com_os_ruins(pasta)
     res = runner.invoke(app, ["doctor", "--perfis"])
     _sem_traceback(res)
@@ -140,7 +129,6 @@ def test_o_doctor_de_perfis_da_um_fail_por_ilegivel_e_rc_1(pasta: Path) -> None:
 
 
 def test_o_doctor_de_perfis_sem_ilegivel_nao_inventa_falha(pasta: Path) -> None:
-    """D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO: nada a acusar."""
     (pasta / "bom.json").write_text(json.dumps(_perfil("Bom")), encoding="utf-8")
     res = runner.invoke(app, ["doctor", "--perfis"])
     assert "ilegível" not in res.output
@@ -149,7 +137,6 @@ def test_o_doctor_de_perfis_sem_ilegivel_nao_inventa_falha(pasta: Path) -> None:
 @pytest.mark.parametrize("ruim", RUINS)
 def test_o_ilegivel_se_apaga_pelo_arquivo_com_a_copia_no_historico(
         ruim: str, pasta: Path) -> None:
-    """D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO: apaga o ruim."""
     _com_os_ruins(pasta)
     bom = (pasta / "bom.json").read_bytes()
     bruto = (pasta / f"{ruim}.json").read_bytes()
@@ -164,7 +151,6 @@ def test_o_ilegivel_se_apaga_pelo_arquivo_com_a_copia_no_historico(
 
 
 def test_apagar_a_copia_deixa_o_original_byte_a_byte(pasta: Path) -> None:
-    """D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO: o pedido, só ele."""
     original = pasta / "corrida.json"
     original.write_text(json.dumps(_perfil("Corrida")), encoding="utf-8")
     copia = pasta / "corrida_copia.json"
@@ -177,11 +163,6 @@ def test_apagar_a_copia_deixa_o_original_byte_a_byte(pasta: Path) -> None:
 
 
 def test_o_delete_nao_apaga_o_estilo_de_jogo_guardado_na_subpasta(pasta: Path) -> None:
-    """D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO: só a pasta dos perfis.
-
-    O estilo de jogo que a migração dos gêneros guardou em ``estilos-de-jogo/`` não é perfil da
-    lista: o ``delete`` pelo nome dele diz que o perfil não existe e o arquivo fica.
-    """
     estilos = pasta / loader_module.ESTILOS_DE_JOGO_DIR_NAME
     estilos.mkdir()
     estilo = estilos / "esportes.json"
@@ -197,7 +178,6 @@ def test_o_delete_nao_apaga_o_estilo_de_jogo_guardado_na_subpasta(pasta: Path) -
 
 
 def test_o_restore_cura_o_arquivo_cortado_pelo_historico(pasta: Path) -> None:
-    """D-2611-O-PERFIL-ILEGIVEL-APARECE-COM-O-MOTIVO-E-SE-APAGA-PELO-ARQUIVO: a cura do doctor."""
     from hefesto_dualsense4unix.profiles.loader import load_profile, save_profile
     from hefesto_dualsense4unix.profiles.schema import Profile
 

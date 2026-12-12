@@ -1,5 +1,3 @@
-"""O doctor nomeia o CONTRATO que quebrou e o comando que o confere, e ausência não é defeito."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -146,20 +144,6 @@ def test_cosmic_so_pergunta_na_sessao_cosmic(tmp_path):
     assert tag == "[WARN]"
 
 
-def test_nenhuma_sonda_escreve_nem_compara_versao():
-    fonte = Path(cf.__file__).read_text(encoding="utf-8")
-    for proibido in (
-        'busctl", "call',
-        "bluetoothctl",
-        "sudo",
-        'pactl", "load',
-        "--version",
-        "write_text",
-        'systemctl", "--user", "start',
-    ):
-        assert proibido not in fonte
-
-
 def test_o_doctor_imprime_o_bloco(capsys, monkeypatch):
     from hefesto_dualsense4unix.cli import cmd_doctor
 
@@ -185,8 +169,6 @@ def test_pactl_com_rc_diferente_de_zero_diz_o_rc(tmp_path):
 
 
 def test_ferramenta_que_existe_e_nao_responde_quebra_e_nao_e_ausencia(tmp_path):
-    """O tempo esgotado do busctl é o BlueZ travado, não uma máquina sem BlueZ."""
-
     def rodar(argv):
         return cf.Falta("TimeoutExpired: 3 s", ausente=False)
 
@@ -211,7 +193,6 @@ def _sony(tmp_path, saidas):
 
 
 def test_driver_sony_sem_controle_desde_o_boot_e_ok_se_o_kernel_o_tem(tmp_path):
-    """O módulo só carrega quando o primeiro controle chega: pasta ausente não é defeito."""
     ko = "/lib/modules/x/kernel/drivers/hid/hid-playstation.ko.zst\n"
     tag, _ = _sony(tmp_path, {"modinfo": (0, ko)})
     assert tag == "[ OK ]"

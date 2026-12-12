@@ -1,13 +1,3 @@
-# hefesto-dualsense4unix — o computador no modo desempenho (perfil de energia).
-#
-# Gravado pelo install quando a pessoa pede o modo desempenho (--desempenho, ou
-# a resposta «sim» à pergunta). Pede o perfil Performance ao gerenciador de
-# energia da máquina a cada boot; o gerenciador (system76-power ou
-# power-profiles-daemon) é o que o install achou, e os dois marcadores abaixo
-# são trocados na hora de gravar. O sucesso é o perfil lido de volta, não o
-# código de saída do pedido (o system76-power sai 1 quando uma peça do perfil
-# falha, mesmo com o perfil aplicado).
-# REVERSÍVEL: ./uninstall.sh, ou systemctl disable --now + apagar este arquivo.
 [Unit]
 Description=Hefesto: o computador no modo desempenho (perfil de energia)
 After=__SERVICO_DO_GERENCIADOR__
@@ -21,8 +11,6 @@ RemainAfterExit=yes
 ExecStart=__COMANDO__
 Restart=on-failure
 RestartSec=5
-# A cerca de quem roda como root no boot só para pedir um perfil de energia pelo barramento:
-# disco só leitura, sem casa, sem privilégio algum e só com socket local.
 NoNewPrivileges=yes
 ProtectHome=yes
 PrivateTmp=yes

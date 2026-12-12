@@ -1,14 +1,3 @@
-"""A porta das modificações: ``$XDG_RUNTIME_DIR/hefesto-dualsense4unix/mods.sock``.
-
-Nunca o socket principal: o enquadramento é o do IPC (um JSON-RPC 2.0 por linha), e a
-tabela de métodos é pequena e fechada. ``mod.ola`` confere a ficha e o ``SO_PEERCRED``;
-cada leitura pede ``ler:<tópico>``, cada publicação ``publicar:<tópico>``, cada escrita
-``escrever:<canal>`` com o ``uniq`` de um controle e nunca num canal que o jogo escreve;
-``lancador.jogos`` pede ``lancador``, e ``lancador.abrir``, ``pedir:lancador.abrir``. Cada
-assinatura é uma fila do barramento que descarta o mais antigo quando enche; a de ``botoes``
-junta as bordas de um botão e nunca perde a última. O contrato inteiro, com a vibração que se
-solta na queda, está em ``docs/protocol/porta-das-modificacoes.md``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -161,9 +150,6 @@ AbrirOJogo = Callable[[str, Sequence[str]], str]
 
 
 def abrir_pelo_lancador(mod_id: str, argv: Sequence[str]) -> str:
-    """Abre o jogo da extensão fora da caixa e fora do serviço, pelo ``hefesto-launch`` da
-    Steam quando ele está instalado (o mesmo ambiente do jogo), com o ambiente limpo. Devolve o
-    caminho que a abertura tomou."""
     from hefesto_dualsense4unix.integrations import fora_do_servico
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
     from hefesto_dualsense4unix.integrations.steam_launch_options import WRAPPER_HOME_RELPATH
@@ -214,21 +200,16 @@ def _nunca_fora_da_caixa(nome: str) -> bool:
 
 
 def termos_do_abrir(termos: Sequence[str]) -> bool:
-    """Os termos depois do comando são o id do jogo: sem «/», sem espaço (que faria de um termo
-    uma linha de shell para um lançador que a roda) e nenhum é ele mesmo um comando recusado
-    (que um lançador genérico fora da lista rodaria)."""
     return all(_TERMO_DO_ABRIR.fullmatch(t) and not _nunca_fora_da_caixa(t) for t in termos)
 
 
 def pastas_que_a_caixa_escreve() -> tuple[Path, ...]:
-    """O código e os dados de toda extensão, e o que a caixa monta por cima do sistema."""
     from hefesto_dualsense4unix.utils import xdg_paths
 
     return (xdg_paths.mods_codigo_dir(), xdg_paths.mods_dados_dir(), Path("/dev"), Path("/proc"))
 
 
 def caminho_da_sessao() -> str:
-    """O ``PATH`` com que o jogo abre: o do serviço, limpo como o ambiente do jogo."""
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
 
     return ambiente_limpo(os.environ).get("PATH") or os.defpath
@@ -242,11 +223,6 @@ def _de_um_lancador_conhecido(nome: str, real: Path, caminho: str) -> bool:
 
 
 def comando_fora_da_caixa(nome: str, caminho: str, pastas: Sequence[Path]) -> str:
-    """O arquivo que ``nome`` abre fora da caixa, ou ``ValueError`` com o motivo (que fica no
-    diário). ``nome`` é nu, achado no ``caminho`` num executável de verdade que não é shell nem
-    interpretador (pelo nome e pelo alvo do link), que não mora em nenhuma das ``pastas`` e que é
-    de um lançador conhecido: o comando de um lançador de fábrica, ou o mesmo arquivo do ``Exec``
-    de um atalho de jogo ou de emulador."""
     if not nome or "/" in nome or nome.startswith((".", "-")):
         raise ValueError("o comando não é um nome nu")
     if _nunca_fora_da_caixa(nome):
@@ -270,8 +246,6 @@ def comando_fora_da_caixa(nome: str, caminho: str, pastas: Sequence[Path]) -> st
 
 
 class RecusaError(Exception):
-    """Um pedido recusado, com o código e a frase da resposta."""
-
     def __init__(self, codigo: int, frase: str, dados: dict[str, Any] | None = None) -> None:
         super().__init__(frase)
         self.codigo = codigo
@@ -281,8 +255,6 @@ class RecusaError(Exception):
 
 @dataclass
 class _Credencial:
-    """Quem o supervisor deixou entrar: a modificação, o PID que ele criou e as permissões."""
-
     mod_id: str
     pid: int
     permissoes: frozenset[str]
@@ -293,8 +265,6 @@ class _Credencial:
 
 @dataclass(eq=False)
 class _Assinatura:
-    """O que um tópico assinado abriu na conexão: o ``eventos.desassinar`` fecha tudo isto."""
-
     barramento: list[tuple[str, asyncio.Queue[Any]]] = field(default_factory=list)
     filas: list[asyncio.Queue[Any]] = field(default_factory=list)
     tarefas: list[asyncio.Task[None]] = field(default_factory=list)
@@ -303,14 +273,6 @@ class _Assinatura:
 
 
 class _FilaDosBotoes(asyncio.Queue[dict[str, Any]]):
-    """O tópico ``botoes`` de uma conexão: o aperto e a soltura numa fila só, na ordem do tique.
-
-    No teto, as duas bordas seguidas mais antigas de um mesmo botão (o aperto e a soltura, ou
-    a soltura e o reaperto) saem juntas, porque se anulam: nenhum botão perde a última borda.
-    Sem par para juntar, cada borda na fila é de um botão diferente, e a fila passa do teto só até
-    uma borda por botão de cada controle.
-    """
-
     _queue: deque[dict[str, Any]]
 
     def __init__(self, teto: int = DEFAULT_QUEUE_MAXSIZE) -> None:
@@ -318,13 +280,11 @@ class _FilaDosBotoes(asyncio.Queue[dict[str, Any]]):
         self.teto = teto
 
     def por(self, carga: dict[str, Any]) -> None:
-        """Nunca espera: quem publica é o tique."""
         if self.qsize() >= self.teto and self._juntou_a(carga):
             return
         self.put_nowait(carga)
 
     def _juntou_a(self, carga: dict[str, Any]) -> bool:
-        """Tira o par mais antigo; ``True`` quando a própria ``carga`` era a segunda borda dele."""
         primeira: dict[tuple[Any, Any], int] = {}
         segunda: dict[tuple[Any, Any], int] = {}
         for indice, borda in enumerate([*self._queue, carga]):
@@ -377,7 +337,6 @@ class _Conexao:
         return tarefa
 
     def desassinar(self, publico: str, bus: EventBus) -> None:
-        """Tira as filas, cancela o encaminhamento e as quedas de ``publico``: nada dele sobra."""
         feito = self.assinados.pop(publico)
         for tarefa in feito.tarefas:
             tarefa.cancel()
@@ -396,12 +355,10 @@ class _Conexao:
             self.quer_os_dedos = False
 
     def acessorio_preso(self) -> bool:
-        """Alguma função ficou acima de zero: se a conexão cair, o serviço publica o zero."""
         return any(v > 0 for v in self.funcoes_do_acessorio.values())
 
 
 def credencial_do_par(sock: socket.socket | None) -> tuple[int, int, int] | None:
-    """``(pid, uid, gid)`` do outro lado do socket Unix, pelo ``SO_PEERCRED``."""
     if sock is None:
         return None
     cru = sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
@@ -410,10 +367,6 @@ def credencial_do_par(sock: socket.socket | None) -> tuple[int, int, int] | None
 
 
 def entregar_com_o_fd(transporte: Any, linha: bytes, fd: int) -> None:
-    """Manda ``linha`` com o ``fd`` (``SCM_RIGHTS``) pelo socket do transporte, que está vazio.
-
-    O socket do ``asyncio`` não tem ``sendmsg``: a cópia do descritor fala pelo mesmo socket.
-    """
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM,
                        fileno=os.dup(transporte.fileno())) as sock:
         sock.settimeout(PRAZO_PARA_FECHAR_S)
@@ -422,11 +375,6 @@ def entregar_com_o_fd(transporte: Any, linha: bytes, fd: int) -> None:
 
 
 def _pai_de(pid: int) -> int | None:
-    """O pai de ``pid`` pelo ``/proc``; ``None`` quando o processo já não existe.
-
-    Um processo que some entre a pergunta e a leitura levanta, e a conexão
-    dele fecha: na dúvida, a porta não abre.
-    """
     stat = Path(f"/proc/{pid}/stat")
     if not stat.is_file():
         return None
@@ -434,7 +382,6 @@ def _pai_de(pid: int) -> int | None:
 
 
 def descende_de(pid: int, criado: int, *, limite: int = 64) -> bool:
-    """``pid`` é ``criado`` ou descende dele? (o ``bwrap`` põe um andar entre os dois)"""
     atual: int | None = pid
     for _ in range(limite):
         if atual is None or atual <= 1:
@@ -460,7 +407,6 @@ def _jsonavel(valor: Any) -> Any:
 
 
 def _por_na_fila(fila: asyncio.Queue[Any], carga: Any) -> None:
-    """Como o barramento: a fila cheia descarta o mais antigo, e quem publica nunca espera."""
     try:
         fila.put_nowait(carga)
     except asyncio.QueueFull:
@@ -503,7 +449,6 @@ TETO_DO_EFEITO = 30
 
 
 def _efeito_do_pedido(params: dict[str, Any]) -> str | None:
-    """O ``efeito`` da escrita (texto de uma linha); o que não serve se ignora, nunca recusa."""
     bruto = params.get("efeito")
     if not isinstance(bruto, str):
         return None
@@ -543,9 +488,8 @@ def _numero(valor: Any) -> bool:
 
 
 def _funcoes_do_acessorio(dados: Any) -> dict[str, float]:
-    """O campo de funções do ``jogo.acessorio`` validado: nome curto, minúsculo, valor de 0 a 1."""
     corpo = dados if isinstance(dados, dict) else {}
-    pedidas = corpo.get("funcoes")  # (noqa-acento)
+    pedidas = corpo.get("funcoes")
     if not isinstance(pedidas, dict) or not pedidas:
         raise RecusaError(
             CODE_INVALID_PARAMS, "eventos.publicar pede dados.funcoes com ao menos uma função."
@@ -561,7 +505,6 @@ def _funcoes_do_acessorio(dados: Any) -> dict[str, float]:
 
 
 def _pedido_do_pulso(params: dict[str, Any]) -> dict[str, Any]:
-    """O ``luz.pulso`` validado: ``{parar}`` ou ``{cor, cor_quente?, fundo, periodo_s}``."""
     if params.get("parar") is True:
         return {"parar": True}
     pedido: dict[str, Any] = {}
@@ -587,7 +530,6 @@ def _pedido_do_pulso(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _anotar_a_vibracao(con: _Conexao, params: dict[str, Any]) -> None:
-    """Guarda o controle que ficou vibrando por esta conexão; o zero o tira da lista."""
     uniq = str(params.get("uniq") or "").strip()
     forca: list[Any] = [params.get("fraco"), params.get("forte")]
     if any(_numero(v) and v > 0 for v in forca):
@@ -603,11 +545,6 @@ def _texto(valor: Any, onde: str, maximo: int, *, vazio: bool = False) -> str:
 
 
 def jogos_do_lancador(params: dict[str, Any], comandos: frozenset[str]) -> list[dict[str, Any]]:
-    """A lista de ``lancador.jogos`` validada: ``[{chave, nome, abrir, janela}]``.
-
-    ``abrir`` é o argv do jogo, e o primeiro termo é um dos ``comandos`` do manifesto;
-    ``janela`` é o app-id da janela do jogo (vazio quando a extensão não sabe).
-    """
     jogos = params.get("jogos")
     if not isinstance(jogos, list) or len(jogos) > JOGOS_POR_LANCADOR:
         raise RecusaError(CODE_INVALID_PARAMS,
@@ -661,8 +598,6 @@ def _jogador_do_ao_vivo(jogador: Any) -> int | None:
 
 
 def _pedido_da_memoria(params: dict[str, Any]) -> dict[str, Any]:
-    """O ``memoria`` da assinatura de ``jogo.memoria``: as linhas que a receita declara e a faixa
-    do ``buildid``, conferidas antes de chegar ao leitor."""
     memoria = params.get("memoria")
     if not isinstance(memoria, dict):
         raise RecusaError(CODE_INVALID_PARAMS, "jogo.memoria pede as entradas da receita")
@@ -677,7 +612,6 @@ def _pedido_da_memoria(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _regioes_do_pedido(params: dict[str, Any]) -> tuple[Regiao, ...]:
-    """As regiões que a receita declara em ``tela: {regioes: [...]}``; sem ``tela``, nenhuma."""
     tela = params.get("tela")
     if tela is None:
         return ()
@@ -735,7 +669,6 @@ def _prazo_do_pedido(params: dict[str, Any], metodo: str) -> float | None:
 
 
 def _vagas_do_pedido(canal: str, params: dict[str, Any]) -> dict[str, float]:
-    """A força de cada vaga do canal, de 0 a 1: a régua do mais forte."""
     from hefesto_dualsense4unix.core.trigger_effects import bloco_do_efeito, build_from_name
     from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import brilho_da_luz, forca_do_bloco
 
@@ -794,10 +727,9 @@ def _bits_da_mascara(params: dict[str, Any]) -> list[bool]:
 
 
 def estado_vazio_dos_acessorios(mod_id: str) -> dict[str, Any]:
-    """O estado de quem não tem acessório nem conexão: os gestos do PS voltam a ser os de sempre."""
     return {
         "mod": mod_id, "ligado": False, "nivel": 0, "perfil": None, "aparelhos": [],
-        "conexoes": [], "ajustes": {},  # (noqa-acento)
+        "conexoes": [], "ajustes": {},
     }
 
 
@@ -820,13 +752,6 @@ def _estado_do_item(bruto: dict[str, Any], onde: str,
 
 
 def _aparelho(bruto: Any, ids_das_acoes: frozenset[str] = frozenset()) -> dict[str, Any]:
-    """``{nome, tipo, estado, bateria, forca}``; o texto solto (o formato antigo) é só o nome.
-
-    ``id`` (até 40 letras, o que a ação do aparelho leva como ``alvo``), ``ligado`` (a chave do
-    cartão), ``barra`` (o valor da barra do cartão, um número) e ``controles`` (os que só este
-    aparelho tem) só saem quando a extensão os manda.
-    ``ids_das_acoes`` são os das ações dos aparelhos, que nenhum controle repete.
-    """
     if isinstance(bruto, str):
         bruto = {"nome": bruto}
     if not isinstance(bruto, dict):
@@ -863,10 +788,6 @@ def _aparelho(bruto: Any, ids_das_acoes: frozenset[str] = frozenset()) -> dict[s
 
 def _controles_do_aparelho(bruto: Any, tem_id: bool,
                            ids_das_acoes: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
-    """Os ``controles`` de um aparelho: até ``CONTROLES_DO_APARELHO``, ids sem repetição, e só
-    no aparelho com ``id`` (o clique volta com ele como ``alvo``). Nenhum repete o id de uma das
-    ações dos aparelhos (``ids_das_acoes``): o clique dos dois chega à extensão com a mesma forma
-    (a ação e o alvo), e o serviço o tomaria pela ação."""
     if not tem_id:
         raise _recusa_do_estado("o aparelho com controles tem id.")
     if not isinstance(bruto, list) or len(bruto) > CONTROLES_DO_APARELHO:
@@ -883,12 +804,9 @@ def _controles_do_aparelho(bruto: Any, tem_id: bool,
 
 
 def _controle(bruto: Any) -> dict[str, Any]:
-    """Um controle do aparelho: a chave leva o valor verdadeiro ou falso; a paleta e a escolha levam
-    as opções e, no valor, o ``id`` de uma das opções (ou nulo). O rótulo, a dica e o ícone (um de
-    ``ICONES_DO_CONTROLE``, o glifo do que a chave controla) são opcionais."""
     if not isinstance(bruto, dict):
         raise _recusa_do_estado(
-            "cada controle é um objeto {id, tipo, valor, opcoes, dica}.")  # (noqa-acento)
+            "cada controle é um objeto `{id, tipo, valor, opcoes, dica}`.")
     tipo = bruto.get("tipo")
     if tipo not in TIPOS_DO_CONTROLE:
         raise _recusa_do_estado(f"o tipo de um controle é um de {', '.join(TIPOS_DO_CONTROLE)}.")
@@ -898,9 +816,9 @@ def _controle(bruto: Any) -> dict[str, Any]:
         if not isinstance(valor, bool):
             raise _recusa_do_estado("o valor da chave é verdadeiro ou falso.")
     else:
-        saida["opcoes"] = _opcoes_do_controle(bruto.get("opcoes"), tipo)  # (noqa-acento)
+        saida["opcoes"] = _opcoes_do_controle(bruto.get("opcoes"), tipo)
         if valor is not None and valor not in {
-            o["id"] for o in saida["opcoes"]}:  # (noqa-acento)
+            o["id"] for o in saida["opcoes"]}:
             raise _recusa_do_estado(f"o valor da {tipo} é o id de uma das opções, ou nulo.")
     saida["valor"] = valor
     if bruto.get("rotulo") is not None:
@@ -917,8 +835,6 @@ def _controle(bruto: Any) -> dict[str, Any]:
 
 
 def _opcoes_do_controle(bruto: Any, tipo: str) -> list[dict[str, Any]]:
-    """As opções da paleta (``{id, cor, rotulo?}``, o rótulo é a dica do ponto) ou da escolha
-    (``{id, rotulo}``), de 1 a ``OPCOES_DO_CONTROLE``, ids sem repetição."""
     if not isinstance(bruto, list) or not 1 <= len(bruto) <= OPCOES_DO_CONTROLE:
         raise _recusa_do_estado(f"a {tipo} de um aparelho leva de 1 a {OPCOES_DO_CONTROLE} opções.")
     saida = []
@@ -941,7 +857,6 @@ def _opcoes_do_controle(bruto: Any, tipo: str) -> list[dict[str, Any]]:
 
 
 def _cor_do_ponto(cor: Any) -> str | list[str]:
-    """A cor de um ponto da paleta: ``#rrggbb``, ou uma lista de até ``CORES_DO_PONTO`` cores."""
     cores = cor if isinstance(cor, list) else [cor]
     if not 1 <= len(cores) <= CORES_DO_PONTO or not all(
             isinstance(c, str) and _COR_DO_PONTO.fullmatch(c) for c in cores):
@@ -951,8 +866,6 @@ def _cor_do_ponto(cor: Any) -> str | list[str]:
 
 
 def _escolhas_da_conexao(bruto: dict[str, Any]) -> dict[str, Any]:
-    """``escolhas`` (até ``ESCOLHAS_DA_CONEXAO`` nomes curtos) e ``escolha`` (um deles): os nomes
-    que a linha da conexão oferece, como os adaptadores do computador."""
     escolhas, escolha = bruto.get("escolhas"), bruto.get("escolha")
     if escolhas is None and escolha is None:
         return {}
@@ -966,8 +879,6 @@ def _escolhas_da_conexao(bruto: dict[str, Any]) -> dict[str, Any]:
 
 
 def _conexao_do_estado(bruto: Any) -> dict[str, Any]:
-    """``{id, tipo, transporte, estado, motivo}``: uma ponte da extensão (um adaptador, a rede),
-    com ``escolhas`` e ``escolha`` quando a linha oferece nomes."""
     if not isinstance(bruto, dict):
         raise _recusa_do_estado("cada conexão é um objeto {id, tipo, transporte, estado, motivo}.")
     transporte, motivo = bruto.get("transporte"), bruto.get("motivo")
@@ -987,19 +898,11 @@ def _conexao_do_estado(bruto: Any) -> dict[str, Any]:
 def estado_dos_acessorios(mod_id: str, params: dict[str, Any], *,
                           acoes_dos_aparelhos: frozenset[str] = frozenset(),
                           de_acessorio: bool = True) -> dict[str, Any]:
-    """O ``acessorios.estado`` validado, com o ``mod`` de quem o mandou.
-
-    Cada aparelho sai ``{nome, tipo, estado, bateria, forca}`` (o texto solto vira o nome) e cada
-    conexão ``{id, tipo, transporte, estado, motivo}``, até ``ITENS_DO_ESTADO`` de cada. ``ajustes``
-    leva só o que a modificação declara e o Hefesto entende (``AJUSTES_DO_ACESSORIO``); o resto
-    cai. Nenhum controle de aparelho repete um dos ``acoes_dos_aparelhos``. O ``ligado`` que falta
-    vale falso no canal de acessório (``de_acessorio``) e verdadeiro no estado de toda extensão.
-    """
     ligado = params.get("ligado", not de_acessorio)
     nivel = params.get("nivel", 0)
     perfil = params.get("perfil")
     aparelhos = params.get("aparelhos", [])
-    conexoes = params.get("conexoes", [])  # (noqa-acento)
+    conexoes = params.get("conexoes", [])
     opcoes = params.get("ajustes", {})
     if not isinstance(ligado, bool):
         raise RecusaError(CODE_INVALID_PARAMS, "acessorios.estado pede ligado verdadeiro ou falso.")
@@ -1020,19 +923,13 @@ def estado_dos_acessorios(mod_id: str, params: dict[str, Any], *,
         "nivel": nivel,
         "perfil": perfil,
         "aparelhos": [_aparelho(a, acoes_dos_aparelhos) for a in aparelhos[:ITENS_DO_ESTADO]],
-        "conexoes": as_conexoes,  # (noqa-acento)
+        "conexoes": as_conexoes,
         "ajustes": {k: v for k, v in opcoes.items() if k in AJUSTES_DO_ACESSORIO},
         **_linhas_e_presentes(params),
     }
 
 
 def _linhas_e_presentes(params: dict[str, Any]) -> dict[str, Any]:
-    """``linhas`` (o pedaço «linhas» do «Agora»: até ``LINHAS_DO_AGORA`` pares ``{rotulo,
-    valor}``, o resto cai), ``presentes`` (os nomes que o ``aparece_com`` de ``@presente`` lê, até
-    ``ITENS_DO_ESTADO``), ``limiar`` (de 0 a 10, a linha tracejada do pedaço «clima»),
-    situação (a faixa do alto da janela), ``leituras`` (o que cada sentido lê agora, até
-    ``ITENS_DO_ESTADO``) e as ações pedidas (:func:`_acoes_do_estado`); cada um só sai quando a
-    extensão o manda."""
     saida: dict[str, Any] = {}
     if params.get("linhas") is not None:
         linhas = params["linhas"]
@@ -1053,22 +950,19 @@ def _linhas_e_presentes(params: dict[str, Any]) -> dict[str, Any]:
         if isinstance(limiar, bool) or not isinstance(limiar, int) or not 0 <= limiar <= 10:
             raise _recusa_do_estado("o limiar do clima é um número de 0 a 10.")
         saida["limiar"] = limiar
-    if params.get("situacao") is not None:  # (noqa-acento)
-        saida["situacao"] = _situacao_do_estado(params["situacao"])  # (noqa-acento)
+    if params.get("situacao") is not None:
+        saida["situacao"] = _situacao_do_estado(params["situacao"])
     if params.get("leituras") is not None:
         leituras = params["leituras"]
         if not isinstance(leituras, list):
             raise _recusa_do_estado("as leituras são uma lista de {opcao, nivel, frase}.")
         saida["leituras"] = [_leitura_do_estado(x) for x in leituras[:ITENS_DO_ESTADO]]
-    if params.get("acoes") is not None:  # (noqa-acento)
-        saida["acoes"] = _acoes_do_estado(params["acoes"])  # (noqa-acento)
+    if params.get("acoes") is not None:
+        saida["acoes"] = _acoes_do_estado(params["acoes"])
     return saida
 
 
 def _acoes_do_estado(bruto: Any) -> dict[str, str]:
-    """``{id da ação: texto}``: as ações ``pedida`` que aparecem agora e o texto ao lado de cada
-    botão. O texto vem de fora (o endereço de uma página, por exemplo) e se corta em
-    ``TEXTO_DA_ACAO`` letras em vez de recusar o estado inteiro."""
     if not isinstance(bruto, dict) or not all(isinstance(t, str) for t in bruto.values()):
         raise _recusa_do_estado("as ações do estado são um objeto {id da ação: texto}.")
     return {_curto(k, "o id de uma ação do estado", 40): t[:TEXTO_DA_ACAO]
@@ -1076,9 +970,6 @@ def _acoes_do_estado(bruto: Any) -> dict[str, str]:
 
 
 def _situacao_do_estado(bruto: Any) -> dict[str, Any]:
-    """``{estado, frase}``: a faixa do alto da janela. ``estado`` é ``tocando``, ``calado`` ou
-    ``esperando``; ``frase`` (até ``FRASE_DA_SITUACAO`` letras, ou nula) é o jogo de agora, ou o
-    motivo do calado."""
     if not isinstance(bruto, dict) or bruto.get("estado") not in SITUACOES:
         raise _recusa_do_estado(
             f"a situação é um objeto {{estado, frase}}, com o estado um de {', '.join(SITUACOES)}.")
@@ -1089,9 +980,6 @@ def _situacao_do_estado(bruto: Any) -> dict[str, Any]:
 
 
 def _leitura_do_estado(bruto: Any) -> dict[str, Any]:
-    """O que um sentido lê agora, ao lado da opção que a leitura nomeia: ``nivel`` vai de 0 a
-    100, ou nulo; ``frase`` (até ``FRASE_DA_LEITURA`` letras) diz o que ele lê; ``cego`` marca o
-    sentido que não lê nada agora."""
     if not isinstance(bruto, dict):
         raise _recusa_do_estado("cada leitura é um objeto {opcao, nivel, frase}.")
     nivel, frase, cego = bruto.get("nivel"), bruto.get("frase"), bruto.get("cego", False)
@@ -1100,10 +988,10 @@ def _leitura_do_estado(bruto: Any) -> dict[str, Any]:
         raise _recusa_do_estado("o nível de uma leitura vai de 0 a 100, ou nulo.")
     if not isinstance(cego, bool):
         raise _recusa_do_estado("o cego de uma leitura é verdadeiro ou falso.")
-    opcao = _curto(bruto.get("opcao"), "a opção de uma leitura", 40)  # (noqa-acento)
+    opcao = _curto(bruto.get("opcao"), "a opção de uma leitura", 40)
     if not _CHAVE_DE_LANCADOR.match(opcao):
         raise _recusa_do_estado("a opção de uma leitura é o id de uma opção do manifesto.")
-    return {"opcao": opcao,  # (noqa-acento)
+    return {"opcao": opcao,
             "nivel": nivel,
             "frase": None if frase in (None, "") else _curto(frase, "a frase de uma leitura",
                                                               FRASE_DA_LEITURA),
@@ -1122,8 +1010,6 @@ _PONTAS = ((0, 128, 255),) * 4 + ((0, 255),) * 2
 
 
 def _mudou(antes: _Valores | None, agora: _Valores) -> bool:
-    """``agora`` sai? Um eixo passou da faixa morta ou chegou a uma ponta; um dedo chegou, saiu
-    ou andou além da faixa dele. Com ``antes`` ``None`` (quem acabou de assinar), sai sempre."""
     if antes is None:
         return agora != REPOUSO_DAS_ENTRADAS
     for velho, novo, pontas in zip(antes[:6], agora[:6], _PONTAS, strict=True):
@@ -1150,8 +1036,6 @@ REPOUSO_DO_MOVIMENTO: _Movimento = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
 
 
 def _o_movimento_mudou(antes: _Movimento | None, agora: _Movimento) -> bool:
-    """``agora`` sai? Um eixo do giro ou da aceleração passou da faixa morta dele, contada do
-    último que saiu. Com ``antes`` ``None`` (quem acabou de assinar), sai o que não é repouso."""
     if antes is None:
         return agora != REPOUSO_DO_MOVIMENTO
     return any(
@@ -1191,13 +1075,6 @@ def _estilo_com_o_jogo(dito: dict[str, Any]) -> str | None:
 
 
 def carga_do_estilo(carga: Any) -> dict[str, Any] | None:
-    """O ``jogo.estilo`` que sai do ``perfil.trocou``: ``{estilo, jogo, controles: [{jogador,
-    estilo}]}``, a chave do catálogo dos estilos (ou ``None``), sem o ``t``.
-
-    O estilo do perfil só vale com o jogo aberto, pelo ``em_cena`` (o do serviço, ou o de cada
-    controle), a mesma pergunta do modo: o jogo nativo sem appid também está em cena. Sem jogo, o
-    estilo sai ``None``, mesmo com o perfil do jogo fechado ainda em vigor. A carga que não traz o
-    ``em_cena`` está em cena quando traz ``jogo``."""
     if not isinstance(carga, dict):
         return None
     jogo = carga.get("jogo")
@@ -1213,8 +1090,6 @@ def carga_do_estilo(carga: Any) -> dict[str, Any] | None:
 
 
 async def _traduzir_o_estilo(entrada: asyncio.Queue[Any], saida: asyncio.Queue[Any]) -> None:
-    """Do ``perfil.trocou`` ao ``jogo.estilo``: só sai quando o estilo, o jogo ou o estilo de um
-    controle muda; o primeiro é o de agora, que o barramento guarda."""
     antes: dict[str, Any] | None = None
     while True:
         agora = carga_do_estilo(await entrada.get())
@@ -1226,8 +1101,6 @@ async def _traduzir_o_estilo(entrada: asyncio.Queue[Any], saida: asyncio.Queue[A
 
 @dataclass
 class _Compasso:
-    """O compasso do arrastar de um ``livre``: o valor que espera e o relógio que o solta."""
-
     pendente: dict[str, Any] | None = None
     relogio: asyncio.TimerHandle | None = None
 
@@ -1254,7 +1127,6 @@ TAMANHO_DA_CHAVE_DOS_APELIDOS = 32
 
 
 def _achadores(padrao: bytes) -> tuple[re.Pattern[bytes], re.Pattern[bytes]]:
-    """O achador da linha sem escape e o da que tem: o segundo consome cada escape inteiro."""
     return re.compile(padrao), re.compile(padrao + b"|" + _ESCAPE)
 
 
@@ -1262,14 +1134,12 @@ _SO_O_ENDERECO = _achadores(_ENDERECO)
 
 
 def sem_endereco(linha: bytes) -> bytes:
-    """A linha a quem não se apresentou: todo endereço sai como :data:`APELIDO_SEM_EXTENSAO`."""
     marca = APELIDO_SEM_EXTENSAO.encode()
     return _SO_O_ENDERECO[b"\\" in linha].sub(
         lambda achado: marca if achado.lastgroup in ("e", "h") else achado.group(), linha)
 
 
 def chave_dos_apelidos(caminho: Path) -> bytes:
-    """A chave dos apelidos em ``caminho`` (``0600``): nasce uma vez e se refaz se não se lê."""
     try:
         chave = caminho.read_bytes()
         if len(chave) == TAMANHO_DA_CHAVE_DOS_APELIDOS:
@@ -1291,10 +1161,6 @@ def chave_dos_apelidos(caminho: Path) -> bytes:
 
 
 class Apelidos:
-    """O apelido estável de cada controle, por extensão: HMAC-SHA256 do ``uniq``, da chave e do
-    id. A porta traduz de volta o que chega; ``""``, ``"todos"`` e apelidos passam como estão, e
-    :meth:`na_linha` tira da linha todo controle já visto e todo trecho com forma de endereço."""
-
     def __init__(self, chave: bytes | Callable[[], bytes],
                  controles: Callable[[], Sequence[str]] = tuple) -> None:
         self._chave = chave
@@ -1318,7 +1184,6 @@ class Apelidos:
         return PREFIXO_DO_APELIDO + marca.hexdigest()[:20]
 
     def _reler(self) -> None:
-        """Junta os controles de agora aos já vistos e refaz o achador dos sem forma de endereço."""
         self._lido_em = time.monotonic()
         try:
             agora = [u for u in self._controles() if isinstance(u, str)
@@ -1339,8 +1204,6 @@ class Apelidos:
         ) if soltos else _SO_O_ENDERECO
 
     def uniq_de(self, mod_id: str, apelido: str) -> str:
-        """O ``uniq`` do apelido, pelos controles já vistos (o guardado antes do reinício também);
-        o texto que a extensão põe num ``uniq`` não faz a volta crescer."""
         if not apelido.startswith(PREFIXO_DO_APELIDO):
             return apelido
         if (mod_id, apelido) not in self._de_volta:
@@ -1350,7 +1213,6 @@ class Apelidos:
         return self._de_volta.get((mod_id, apelido), apelido)
 
     def _apelido(self, mod_id: str, texto: str) -> bytes:
-        """O apelido de ``texto`` na linha; só o de controle já visto (em qualquer caixa) fica."""
         uniq = self._conhecidos.get(texto.lower())
         if uniq is None:
             return json.dumps(self.de(mod_id, texto), ensure_ascii=False)[1:-1].encode()
@@ -1359,8 +1221,6 @@ class Apelidos:
         return self._apelidados[(mod_id, uniq)]
 
     def na_linha(self, mod_id: str, linha: bytes) -> bytes:
-        """A linha à extensão com todo ``uniq``, controle já visto e endereço trocados pelo apelido;
-        os controles se releem a cada :data:`VALIDADE_DOS_CONTROLES_S`."""
         if time.monotonic() - self._lido_em > VALIDADE_DOS_CONTROLES_S:
             self._reler()
 
@@ -1395,7 +1255,6 @@ class Apelidos:
         return self._achadores[b"\\" in linha].sub(do_resto, linha)
 
     def no_pedido(self, mod_id: str, valor: Any) -> Any:
-        """O que a extensão mandou, com o apelido de cada chave ``uniq`` trocado pelo ``uniq``."""
         if isinstance(valor, dict):
             return {k: (self.uniq_de(mod_id, v) if k == "uniq" and isinstance(v, str)
                         else self.no_pedido(mod_id, v)) for k, v in valor.items()}
@@ -1412,8 +1271,6 @@ TETO_DA_FRASE_DA_RECUSA = 160
 
 @dataclass(frozen=True)
 class RecusasDaExtensao:
-    """O que a porta recusou a uma extensão na janela: quantas, por código, a última e quando."""
-
     total: int
     por_motivo: dict[int, int]
     ultima: str
@@ -1422,8 +1279,6 @@ class RecusasDaExtensao:
 
 
 def recusas_da_linha(bruto: Any, agora: float) -> RecusasDaExtensao | None:
-    """A conta gravada na linha da extensão, acima do :data:`PISO_DAS_RECUSAS` e com a última
-    na :data:`JANELA_DAS_RECUSAS_S` de ``agora`` (parede); senão, ou ilegível, ``None``."""
     if not isinstance(bruto, dict):
         return None
     total, em = bruto.get("total"), bruto.get("em")
@@ -1441,8 +1296,6 @@ def recusas_da_linha(bruto: Any, agora: float) -> RecusasDaExtensao | None:
 
 
 class Porta:
-    """O servidor da porta das modificações, dentro do laço do serviço."""
-
     def __init__(
         self,
         caminho: Path,
@@ -1521,7 +1374,6 @@ class Porta:
                   *, comandos: tuple[str, ...] = (),
                   acoes_dos_aparelhos: tuple[str, ...] = (),
                   abrir_o_aparelho: Callable[[Any], int] | None = None) -> None:
-        """O supervisor diz: esta ficha é da modificação ``mod_id``, no PID ``pid``."""
         self._recusas.pop(mod_id, None)
         self._apresentadas[ficha] = asyncio.Event()
         self._fichas[ficha] = _Credencial(
@@ -1533,13 +1385,10 @@ class Porta:
         self._apresentadas.pop(ficha, None)
 
     def apresentou(self, ficha: str) -> bool:
-        """O processo desta ficha já se apresentou (a ficha e o ``SO_PEERCRED`` conferiram)?"""
         evento = self._apresentadas.get(ficha)
         return evento is not None and evento.is_set()
 
     async def esperar_a_apresentacao(self, ficha: str, prazo_s: float | None) -> bool:
-        """Espera a ficha se apresentar até ``prazo_s`` (sem prazo, até a tarefa ser cancelada);
-        ``False`` passado o prazo ou se a ficha já foi esquecida."""
         evento = self._apresentadas.get(ficha)
         if evento is None:
             return False
@@ -1550,7 +1399,6 @@ class Porta:
         return True
 
     def _contar_a_recusa(self, mod_id: str, recusa: RecusaError) -> None:
-        """Um pedido recusado a ``mod_id`` entra na conta da janela, qualquer que seja o código."""
         fila = self._recusas.setdefault(mod_id, deque(maxlen=GUARDA_DAS_RECUSAS))
         fila.append((self._relogio(), self._parede(), recusa.codigo,
                      " ".join(recusa.frase.split())[:TETO_DA_FRASE_DA_RECUSA]))
@@ -1561,7 +1409,6 @@ class Porta:
                 logger.warning("mods_porta_recusa_sem_aviso", mod=mod_id, exc_info=True)
 
     def recusas_de(self, mod_id: str) -> RecusasDaExtensao | None:
-        """As recusas de ``mod_id`` na janela, ou ``None``: a conta única da tela e do doctor."""
         fila = self._recusas.get(mod_id)
         if not fila:
             return None
@@ -1577,13 +1424,9 @@ class Porta:
         return RecusasDaExtensao(len(fila), por_motivo, frase, codigo, em)
 
     def vivas(self) -> frozenset[str]:
-        """As extensões com a sessão aberta agora: o modo de aba de cada uma vale."""
         return frozenset(con.sessao.mod_id for con in self._conexoes if con.sessao is not None)
 
     def _mudaram_as_vivas(self) -> None:
-        """Quem entra ou sai pode mudar o efeito fixo de uma seção: o perfil que nomeia o modo
-        de quem mudou volta ao aparelho, e o tato vivo e a luz acordam na hora (o caderno do
-        tique é avisado no mesmo gesto, sem esperar a volta dele)."""
         if not isinstance(self._escritor, EscritorDoServico):
             return
         from hefesto_dualsense4unix.daemon.caderno_do_tique import acordar_quem_espera
@@ -1603,7 +1446,6 @@ class Porta:
         tarefa.add_done_callback(_sem_recusa_solta)
 
     def assinaturas_de(self, mod_id: str) -> list[asyncio.Queue[Any]]:
-        """As filas do barramento abertas por ``mod_id`` (para a régua e o diagnóstico)."""
         return [
             fila
             for con in self._conexoes
@@ -1692,8 +1534,6 @@ class Porta:
                 await writer.wait_closed()
 
     async def _limpar_a_conexao(self, con: _Conexao) -> None:
-        """A conexão que sai: cada passo roda mesmo quando o de antes falha, para que a vibração
-        nunca fique presa nem a conexão fique na porta."""
         sessao = con.sessao
 
         def soltar_a_vibracao() -> Any:
@@ -1801,7 +1641,7 @@ class Porta:
                 return _resposta(req_id, {
                     "id": con.sessao.mod_id,
                     "api": API_DAS_MODIFICACOES,
-                    "permissoes": sorted(con.sessao.permissoes),  # (noqa-acento)
+                    "permissoes": sorted(con.sessao.permissoes),
                 })
             if metodo == "eventos.assinar":
                 return _resposta(req_id, self._assinar(con, writer, params))
@@ -1861,8 +1701,6 @@ class Porta:
             return _erro(req_id, recusa.codigo, recusa.frase, recusa.dados)
 
     def _cobrar_o_pedido(self, con: _Conexao) -> RecusaError | None:
-        """O balde da conexão: até :data:`TETO_DE_PEDIDOS_POR_SEGUNDO` na janela de 1 s, e o pedido
-        recusado não entra na janela. A porta escreve uma linha por :data:`JANELA_DAS_RECUSAS_S`."""
         agora = self._relogio()
         janela = con.pedidos
         while janela and agora - janela[0] >= 1.0:
@@ -1881,8 +1719,6 @@ class Porta:
             "conexão.")
 
     def _caber_mais_uma_conexao(self, credencial: _Credencial) -> None:
-        """A ficha tem até :data:`CONEXOES_POR_FICHA` conexões vivas; a seguinte recusa e entra
-        na conta de recusas da extensão."""
         vivas = sum(1 for c in self._conexoes if c.sessao is credencial)
         if vivas < CONEXOES_POR_FICHA:
             return
@@ -1894,11 +1730,6 @@ class Porta:
 
     async def _abrir_o_aparelho(self, con: _Conexao, params: dict[str, Any],
                                 par: tuple[int, int, int] | None) -> dict[str, Any]:
-        """A primeira e única palavra da conexão: o fd do nó declarado vai junto da resposta.
-
-        O nó abre fora da caixa, na hora do pedido: o aparelho que reiniciou e voltou com outro
-        nó se pede de novo, sem reabrir a caixa.
-        """
         credencial = self._apresentar(params, par)
         if credencial.abrir_o_aparelho is None:
             raise RecusaError(CODE_SEM_PERMISSAO,
@@ -2028,8 +1859,6 @@ class Porta:
 
     def _atualizar_a_assinatura(self, con: _Conexao, publico: str,
                                 memoria: dict[str, Any] | None) -> None:
-        """A assinatura repetida não abre fila, tarefa nem assinante: só a memória pedida de
-        outro jeito troca o leitor, e a mesma fila segue encaminhada ao soquete."""
         feito = con.assinados[publico]
         if publico != TOPICO_DA_MEMORIA or memoria is None or memoria == feito.memoria:
             return
@@ -2044,9 +1873,6 @@ class Porta:
                                   f"mods-{con.sessao.mod_id}-memoria-leitor")
 
     def _ver_a_tela(self, con: _Conexao, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
-        """O ``tela.ver`` do clique em «Ver a tela» abre a captura (sem ficha, a escolha do portal
-        sai neste clique) para quem assina ``jogo.tela`` e fecha no ``tela.parar``, no jogo que
-        fecha e na extensão que sai. A captura é uma só para a máquina."""
         assert con.sessao is not None
         if f"ler:{TOPICO_DA_TELA}" not in con.sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, f"falta a permissão ler:{TOPICO_DA_TELA}")
@@ -2065,8 +1891,6 @@ class Porta:
 
     async def _pesar_a_mira(self, sessao: _Credencial,
                             params: dict[str, Any]) -> dict[str, Any]:
-        """O ``mira.peso``: o ganho do giro de um controle (ou de ``todos``) por ``ate_ms``. Num
-        jogo com anticheat, só com a chave «Peso da mira» do jogo ligada."""
         if "escrever:mira" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão escrever:mira")
         alvo = params.get("uniq")
@@ -2114,8 +1938,6 @@ class Porta:
         return self._anticheat_por_appid[appid]
 
     async def _anticheat_que_barra(self, jogo: str | None) -> str:
-        """O anticheat de ``jogo`` quando a chave «Peso da mira» dele está desligada; vazio quando
-        nada barra o peso e o giro desligado."""
         if jogo is None:
             return ""
         anticheat = await asyncio.to_thread(self._anticheat_do_jogo, jogo)
@@ -2155,10 +1977,6 @@ class Porta:
                 self._soltar_o_peso_quando_preciso(), name="mods-porta-peso-da-mira")
 
     async def _soltar_o_peso_quando_preciso(self) -> None:
-        """O peso volta a 1 quando o jogo fecha; o peso, o giro desligado e a escala da vibração
-        saem quando a seção Controles de um controle deixa o modo de quem pediu; o peso e o giro
-        saem quando o jogo troca para um com anticheat e a chave dele está desligada. A vigia
-        acaba quando nada disso tem dono (o prazo, a queda da extensão), pelo aviso dele."""
         loop = asyncio.get_running_loop()
         vazio = asyncio.Event()
         self._acordar_o_vigia = vazio
@@ -2227,10 +2045,6 @@ class Porta:
                 self._capturar_a_tela(), name="mods-porta-tela")
 
     async def _capturar_a_tela(self) -> None:
-        """Um passo da :class:`Captura` por vez, fora do laço: a fonte abre só com quem pediu
-        ``tela.ver`` e assina ``jogo.tela``; sem nenhum, ou com o jogo que fecha, fecha. O jogo que
-        fecha e a escolha cancelada apagam o pedido de todos, e a tarefa acaba quando ninguém
-        mais pediu."""
         laco = asyncio.get_running_loop()
         fonte = self._fonte_da_tela()
         fechou = self.bus.subscribe(EventTopic.JOGO_FECHOU)
@@ -2274,8 +2088,6 @@ class Porta:
                 fonte.fechar()
 
     def _desassinar(self, con: _Conexao, params: dict[str, Any]) -> dict[str, Any]:
-        """Larga cada tópico: sem fila de ``movimento`` (ou de dedos), o tique para de pedir o
-        leitor e o prazo da demanda o fecha. Um tópico não assinado recusa tudo, sem efeito."""
         topicos = params.get("topicos")
         if not isinstance(topicos, list) or not topicos:
             raise RecusaError(CODE_INVALID_PARAMS, "eventos.desassinar pede a lista topicos")
@@ -2288,22 +2100,14 @@ class Porta:
         return {"desassinados": largados}
 
     async def _ligar_a_chave_de(self, sessao: _Credencial) -> dict[str, Any]:
-        """O ``chave.ligar``: a extensão liga a própria chave, gravada como o clique da janela.
-        Só a da extensão que pede, e só com a ``chave`` no manifesto instalado."""
         if self._ligar_a_chave is None or not await self._ligar_a_chave(sessao.mod_id):
             raise RecusaError(CODE_SEM_PERMISSAO, "a extensão não declara a chave")
         return {"ligada": True}
 
     def _lista_dos_controles(self, sessao: _Credencial) -> dict[str, Any]:
-        """Os controles ligados agora, ``{controles: [{uniq, jogador, cor?, luz?, tom?, modelo,
-        transporte}]}``, a quem lê a conexão; ``cor`` é o plástico, ``luz`` e ``tom`` os números
-        dele (:func:`numeros_do_plastico`) e ``transporte`` o ``usb`` ou ``bt`` (nulo, sem saber).
-
-        Sem a lista do serviço, vale o controle do posto. Nunca levanta: a lista que falha é vazia.
-        """
-        if "ler:conexao" not in sessao.permissoes:  # (noqa-acento)
+        if "ler:conexao" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO,
-                              "falta a permissão ler:conexao")  # (noqa-acento)
+                              "falta a permissão ler:conexao")
         try:
             if self._controles is not None:
                 brutos = self._controles()
@@ -2328,7 +2132,6 @@ class Porta:
         return {"controles": controles}
 
     def _publicar(self, con: _Conexao, params: dict[str, Any]) -> dict[str, Any]:
-        """O ``eventos.publicar``: confere a permissão e os dados, e põe ``origem`` e ``t``."""
         assert con.sessao is not None
         topico = params.get("topico")
         if not isinstance(topico, str) or topico not in TOPICOS_DE_PUBLICACAO:
@@ -2352,25 +2155,19 @@ class Porta:
                 f"eventos.publicar aceita até {PUBLICACOES_POR_SEGUNDO} por segundo por extensão.",
             )
         janela.append(agora)
-        evento = {"funcoes": pedidas, "origem": mod_id, "t": agora}  # (noqa-acento)
+        evento = {"funcoes": pedidas, "origem": mod_id, "t": agora}
         self.bus.publish(TOPICOS_DE_PUBLICACAO[topico], evento)
         con.funcoes_do_acessorio.update(pedidas)
         return {"publicado": True}
 
     def _soltar_o_acessorio(self, mod_id: str, funcoes: dict[str, float]) -> None:
-        """Quem publicou saiu: o serviço publica, em nome dele, o zero de cada função usada."""
         self.bus.publish(EventTopic.JOGO_ACESSORIO, {
-            "funcoes": dict.fromkeys(funcoes, 0.0),  # (noqa-acento)
+            "funcoes": dict.fromkeys(funcoes, 0.0),
             "origem": mod_id,
             "t": self._relogio(),
         })
 
     def _estado_dos_acessorios(self, con: _Conexao, params: dict[str, Any]) -> dict[str, Any]:
-        """O estado que a extensão devolve: a janela da extensão e a aba Conexões o mostram.
-
-        Só com ``ler:acessorios.gesto`` ele vai ao barramento e liga os gestos do PS; com
-        ``publicar:acessorios.estado`` ele só se mostra, e os gestos ficam os de sempre.
-        """
         assert con.sessao is not None
         if not con.sessao.permissoes & set(PERMISSOES_DO_ESTADO):
             raise RecusaError(
@@ -2390,7 +2187,6 @@ class Porta:
         return {"recebido": True}
 
     def _jogos_do_lancador(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
-        """O ``lancador.jogos``: a lista inteira substitui a anterior desta extensão."""
         if "lancador" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão lancador")
         if not sessao.comandos:
@@ -2402,8 +2198,6 @@ class Porta:
 
     async def _abrir_do_lancador(self, sessao: _Credencial,
                                  params: dict[str, Any]) -> dict[str, Any]:
-        """O ``lancador.abrir {chave}``: o jogo que a própria extensão entregou no
-        ``lancador.jogos`` abre fora da caixa, pelo ``hefesto-launch``; nunca o de outra."""
         if "pedir:lancador.abrir" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão pedir:lancador.abrir")
         chave = params.get("chave")
@@ -2442,10 +2236,6 @@ class Porta:
 
     async def _ligar_a_mira(self, sessao: _Credencial,
                             params: dict[str, Any]) -> dict[str, Any]:
-        """O ``mira.ligada {uniq|"todos", ligada}``: o giroscópio de um controle cuja seção
-        Controles está no modo da extensão, desligado enquanto a extensão vale; num jogo com
-        anticheat, só com a chave «Peso da mira» do jogo ligada. Volta no ``ligada: true``, quando
-        a seção sai do modo, na saída da extensão e no «Parar tudo»."""
         if "escrever:mira" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão escrever:mira")
         alvo, ligada = params.get("uniq"), params.get("ligada")
@@ -2474,10 +2264,6 @@ class Porta:
 
     def _escalar_a_vibracao(self, sessao: _Credencial,
                             params: dict[str, Any]) -> dict[str, Any]:
-        """O ``vibracao.escala {uniq, escala}``: de 0 a 1, multiplica a força de tudo o que vai
-        ao motor daquele controle, o jogo e as extensões; 1 devolve a força inteira. Abaixo de 1,
-        só no controle cuja seção Controles está no modo da extensão, e sai quando a seção deixa o
-        modo."""
         if "escrever:vibracao" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão escrever:vibracao")
         uniq = _uniq_do_pedido(params, "vibracao.escala")
@@ -2497,15 +2283,6 @@ class Porta:
         return {"status": "ok", "escala": float(escala)}
 
     def _ligar_o_corpo(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
-        """O ``corpo.ligar {uniq, som_no_corpo?, gatilhos?: {tipo, forca}, ate_ms}``: o Som no
-        corpo e o padrão dos motores no L2 e no R2 do tato vivo, num controle, até ``ate_ms``; o
-        pedido se renova pedindo de novo, e o vazio solta. O que o perfil liga segue valendo, e
-        o mais forte vale; no Modo Nativo e no Steam Input o jogo fala direto com o controle.
-
-        Com o Som no corpo pedido, a resposta diz o desfecho de agora em ``corpo``: ``tocando``, ou
-        ``cedeu`` com o ``motivo`` (``sem_aparelho``, ``forca_zero``, ``sem_endpoint``,
-        ``jogo_no_endpoint``, ``radio_cede``). O Modo Nativo e o Steam Input recusam com
-        ``CODE_O_JOGO_ESCREVE``."""
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
             PedidoDoCorpo,
             o_modo_cala_a_extensao,
@@ -2552,11 +2329,6 @@ class Porta:
         return resposta
 
     def _ligar_o_acessivel(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
-        """O ``acessivel.ligar``: o estado inteiro do Modo acessível até ``ate_ms`` (renova-se
-        pedindo de novo; ``desligada`` solta). Um modo para todos: o pedido não leva ``uniq``.
-        Responde o ``cps_maximo``, o ``valendo`` (botões físicos) e o ``estado`` do último
-        tique (o analógico e cada controle); ``desligada`` diz se atende.
-        Nativo, Steam Input e outra extensão no modo recusam com ``CODE_O_JOGO_ESCREVE``."""
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import o_modo_cala_a_extensao
 
         if acessivel.PERMISSAO not in sessao.permissoes:
@@ -2584,7 +2356,7 @@ class Porta:
         if outro not in (None, sessao.mod_id):
             raise RecusaError(
                 CODE_O_JOGO_ESCREVE, "outra extensão já tem o Modo acessível valendo",
-                {"canal": acessivel.CANAL, "vence": f"extensao:{outro}"})  # (noqa-acento)
+                {"canal": acessivel.CANAL, "vence": f"extensao:{outro}"})
         if not servico.abrir(pedido):
             raise RecusaError(CODE_NAO_ESCREVEU, "o mouse e o teclado virtuais não abriram")
         acessivel.ACESSIVEL.pedir(sessao.mod_id, pedido)
@@ -2592,11 +2364,6 @@ class Porta:
                 **(servico.publicar() or {})}
 
     def _ligar_o_alto_falante(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
-        """O ``alto_falante.ligar {uniq, fonte?: jogo|tudo, volume?, ate_ms}``: a fonte e o volume
-        (0 a 1) do alto-falante de um controle, até ``ate_ms``; renova-se pedindo de novo e o
-        vazio solta. Soltar, vencer o prazo e a saída da extensão devolvem o que era; o volume
-        que a tela mexeu no meio fica. Responde ``alto_falante``: ``valendo``, ou ``cedeu`` com o
-        ``motivo``; o Modo Nativo e o Steam Input recusam com ``CODE_O_JOGO_ESCREVE``."""
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
             FONTES_DO_ALTO_FALANTE,
             PedidoDoAltoFalante,
@@ -2648,7 +2415,6 @@ class Porta:
             self._acordar_o_vigia.set()
 
     async def _soltar_a_vibracao(self, sessao: _Credencial, uniqs: set[str]) -> None:
-        """Quem vibrou saiu: os motores que ele deixou ligados param, se o jogo não os tem."""
         fonte = self._fonte()
         for uniq in sorted(uniqs):
             if fonte is None and self._o_jogo_escreve(uniq, "vibracao"):
@@ -2664,19 +2430,12 @@ class Porta:
                                err=type(exc).__name__)
 
     def jogos_de(self, mod_id: str) -> list[dict[str, Any]]:
-        """O último ``lancador.jogos`` de ``mod_id``; sem conexão viva, a lista vazia."""
         viva = any(
             con.sessao is not None and con.sessao.mod_id == mod_id for con in self._conexoes
         )
         return [dict(j) for j in self._jogos_dos_lancadores.get(mod_id, [])] if viva else []
 
     def agora_de(self, mod_id: str) -> dict[str, Any]:
-        """O último ``acessorios.estado`` de ``mod_id``; sem conexão viva, o estado vazio.
-
-        A coluna «Agora» da janela lê daqui: extensão parada ou que nunca devolveu o estado
-        mostra a coluna vazia, sem número inventado. Com um jogo em cena, ``jogo`` é a chave
-        dele, a da linha «Memória neste jogo».
-        """
         estado = self.ultimo_estado_de(mod_id)
         saida = estado_vazio_dos_acessorios(mod_id) if estado is None else dict(estado)
         jogo = self._jogo_aberto()
@@ -2686,8 +2445,6 @@ class Porta:
 
     def _anotar_a_escrita(self, mod_id: str, canal: str, uniq: str,
                           efeito: str | None = None) -> None:
-        """O que chegou ao controle aceso da janela (nem a recusa, nem o coberto); ``uniq`` vazio é
-        o de todos: a última escrita por canal e ``efeito``, de até ``CONTROLES_DO_AO_VIVO``."""
         porcontrole = self._escritas.setdefault(mod_id, {})
         if uniq not in porcontrole and uniq and sum(
                 1 for u in porcontrole if u) >= CONTROLES_DO_AO_VIVO:
@@ -2703,7 +2460,6 @@ class Porta:
             nomes[canal] = efeito
 
     def _esquecer_as_escritas(self, mod_id: str) -> None:
-        """A extensão desligou ou saiu: o controle da janela fica apagado."""
         self._escritas.pop(mod_id, None)
         self._efeitos.pop(mod_id, None)
 
@@ -2718,10 +2474,6 @@ class Porta:
         return [c for c in brutos if isinstance(c, dict) and isinstance(c.get("uniq"), str)]
 
     def ao_vivo_de(self, mod_id: str) -> dict[str, Any]:
-        """O ``ao_vivo`` do ``mods.agora``: os controles ligados (``{jogador, cor}``) e o que a
-        extensão escreveu há no máximo ``ACESO_DO_AO_VIVO_S``, uma ``escrita`` por canal e
-        controle, ``{canal, controle, ha_ms, todos?, efeito?}``; ``controle`` é o lugar na lista
-        (nulo se está fora). Nunca leva o ``uniq``."""
         agora = self._relogio()
         porcontrole = self._escritas.get(mod_id) or {}
         controles = self._controles_do_ao_vivo()
@@ -2742,21 +2494,12 @@ class Porta:
                 "escritas": escritas}
 
     def ultimo_estado_de(self, mod_id: str) -> dict[str, Any] | None:
-        """O ``acessorios.estado`` guardado de ``mod_id`` (o próprio objeto), com conexão viva."""
         viva = any(
             con.sessao is not None and con.sessao.mod_id == mod_id for con in self._conexoes
         )
         return self._estados_dos_acessorios.get(mod_id) if viva else None
 
     def parar_tudo(self, mod_id: str) -> bool:
-        """O «Parar tudo» da janela, só para ``mod_id``.
-
-        A conexão que não lê o gesto recebe o evento ``extensao.parar`` pelo próprio socket, sem
-        assinatura. O gesto ``para`` sai sempre no tópico do gesto do PS (``acessorios.gesto``),
-        com ``mod`` dizendo a quem ele vai e sem controle (``uniq`` nulo): a extensão que o lê o
-        recebe por ali, o supervisor confere o parar da extensão, e a outra extensão não o recebe.
-        ``False`` quando a extensão não está conectada à porta (nada a parar).
-        """
         conexoes_do_mod = [con for con in self._conexoes
                  if con.sessao is not None and con.sessao.mod_id == mod_id]
         if not conexoes_do_mod:
@@ -2773,7 +2516,6 @@ class Porta:
 
     def _avisar(self, con: _Conexao, writer: asyncio.StreamWriter, nome: str,
                 dados: dict[str, Any]) -> None:
-        """Um ``evento`` fora de assinatura (``topico`` = ``nome``), sem esperar o socket."""
         linha = json.dumps({
             "jsonrpc": PROTOCOL_VERSION, "method": "evento",
             "params": {"topico": nome, "nome": nome, "uniq": None, "dados": dados},
@@ -2788,7 +2530,6 @@ class Porta:
                 and con.escritor is not None]
 
     def _avisar_a(self, mod_id: str, nome: str, dados: dict[str, Any]) -> bool:
-        """O evento ``nome`` a cada conexão de ``mod_id``, e a nenhuma outra."""
         conexoes_do_mod = self._conexoes_de(mod_id)
         for con in conexoes_do_mod:
             assert con.escritor is not None
@@ -2797,27 +2538,17 @@ class Porta:
 
     def acao(self, mod_id: str, acao: str, *, alvo: str | None = None,
              valor: bool | str | None = None) -> bool:
-        """O clique numa ação da janela: ``extensao.acao`` só para as conexões de ``mod_id``.
-
-        ``alvo`` é o ``id`` do aparelho (as ``aparelhos_acoes`` e os ``controles`` dele); ``valor``
-        é a chave ``ligar`` ou a de um controle (``True`` liga), ou o ``id`` da opção escolhida
-        numa paleta ou numa escolha. ``False`` quando a extensão não está conectada à porta.
-        """
-        dados: dict[str, Any] = {"mod": mod_id, "acao": acao, "alvo": alvo}  # (noqa-acento)
+        dados: dict[str, Any] = {"mod": mod_id, "acao": acao, "alvo": alvo}
         if valor is not None:
             dados["valor"] = valor
         return self._avisar_a(mod_id, EVENTO_DA_ACAO, dados)
 
     def barra(self, mod_id: str, barra_id: str, alvo: str, valor: float, *,
               soltou: bool) -> bool:
-        """A barra de um aparelho: ``extensao.acao`` com o ``alvo``, o ``valor`` e o ``soltou``,
-        só para ``mod_id``. O arrastar vai no compasso do ``livre`` (o valor mais novo a cada
-        ``1 / LIVRE_POR_SEGUNDO`` s); o soltar sai na hora, cancela o que esperava e leva o valor
-        final, que a extensão grava. ``False`` sem a extensão na porta."""
         if not self._conexoes_de(mod_id):
             return False
         numero: int | float = int(valor) if float(valor).is_integer() else float(valor)
-        dados: dict[str, Any] = {"mod": mod_id, "acao": barra_id, "alvo": alvo,  # (noqa-acento)
+        dados: dict[str, Any] = {"mod": mod_id, "acao": barra_id, "alvo": alvo,
                                  "valor": numero, "soltou": soltou}
         chave = (mod_id, f"{barra_id}:{alvo}")
         if soltou:
@@ -2835,13 +2566,9 @@ class Porta:
 
     async def acao_com_resposta(self, mod_id: str, acao: str, *, alvo: str | None = None,
                                 valor: bool | str | None = None) -> dict[str, Any]:
-        """A ação que o manifesto declara com ``responde``: o ``extensao.acao`` leva o ``id`` e a
-        porta espera a ``extensao.resposta {para: id, dados}`` por até
-        :data:`PRAZO_DA_RESPOSTA_S`. ``{enviada, respondeu, resposta}``: ``enviada`` falso sem a
-        extensão na porta; ``respondeu`` falso sem a resposta no prazo."""
         if not self._conexoes_de(mod_id):
             return {"enviada": False, "respondeu": False, "resposta": None}
-        dados: dict[str, Any] = {"mod": mod_id, "acao": acao, "alvo": alvo}  # (noqa-acento)
+        dados: dict[str, Any] = {"mod": mod_id, "acao": acao, "alvo": alvo}
         if valor is not None:
             dados["valor"] = valor
         respondeu, resposta = await self._esperar_a_resposta(mod_id, EVENTO_DA_ACAO, dados, "a")
@@ -2849,8 +2576,6 @@ class Porta:
 
     async def _esperar_a_resposta(self, mod_id: str, evento: str, dados: dict[str, Any],
                                   prefixo: str) -> tuple[bool, Any]:
-        """Avisa ``mod_id`` com um ``id`` novo nos ``dados`` e espera a ``extensao.resposta``
-        dele: ``(respondeu, resposta)``."""
         self._serie_da_mensagem += 1
         ident = f"{prefixo}{self._serie_da_mensagem}"
         espera: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
@@ -2866,13 +2591,6 @@ class Porta:
 
     def livre(self, mod_id: str, opcao_id: str, valor: float, *, soltou: bool,
               modo: str | None = None) -> bool:
-        """O arrastar do ``livre``: ``extensao.livre {mod, id, valor, soltou, modo?}`` só para
-        ``mod_id``; ``modo`` vai só quando o ``livre`` declara ``modos``.
-
-        No máximo ``LIVRE_POR_SEGUNDO`` eventos por segundo: o primeiro arrastar abre um compasso
-        de ``1 / LIVRE_POR_SEGUNDO`` s, e ao fim dele sai o valor mais novo. O soltar sai na hora,
-        cancela o que esperava e leva o valor final. ``False`` sem a extensão na porta.
-        """
         if not self._conexoes_de(mod_id):
             return False
         dados: dict[str, Any] = {"mod": mod_id, "id": opcao_id,
@@ -2902,9 +2620,6 @@ class Porta:
             self._avisar_a(chave[0], evento, dados)
 
     def opcao_viva(self, mod_id: str, opcao_id: str, valor: float) -> bool:
-        """O arrastar de um deslizante da janela: ``extensao.opcao {mod, id, valor}`` só para
-        ``mod_id``, no compasso do ``livre`` (o valor mais novo a cada ``1 / LIVRE_POR_SEGUNDO``
-        s). Quem grava é o soltar, no ``opcoes.json``. ``False`` sem a extensão na porta."""
         if not self._conexoes_de(mod_id):
             return False
         chave = (mod_id, opcao_id)
@@ -2917,14 +2632,6 @@ class Porta:
         return True
 
     async def mensagem(self, mod_id: str, dados: Any) -> dict[str, Any]:
-        """O que a página da janela de ``mod_id`` mandou: ``extensao.mensagem {mod, id, dados}``
-        só para ``mod_id``, que responde com ``extensao.resposta {para: id, dados}`` em até
-        :data:`PRAZO_DA_RESPOSTA_S`. ``dados`` cabe em :data:`TETO_DA_MENSAGEM` bytes, e passam
-        até :data:`MENSAGENS_POR_SEGUNDO` por segundo por extensão (o resto é recusado).
-
-        ``{enviada, respondeu, resposta}``: ``enviada`` falso sem a extensão na porta;
-        ``respondeu`` falso quando a extensão não respondeu a tempo.
-        """
         if _tamanho_da_mensagem(dados) > TETO_DA_MENSAGEM:
             raise RecusaError(CODE_INVALID_PARAMS, "a mensagem da página passa de 64 KB")
         if not self._conexoes_de(mod_id):
@@ -2943,8 +2650,6 @@ class Porta:
         return {"enviada": True, "respondeu": respondeu, "resposta": resposta}
 
     def _responder(self, mod_id: str, params: dict[str, Any]) -> dict[str, Any]:
-        """``extensao.resposta {para, dados}``: a resposta à mensagem ``para`` volta à página; só a
-        extensão a quem a mensagem foi pode respondê-la, e uma vez."""
         para = params.get("para")
         achada = self._esperas.get(para) if isinstance(para, str) else None
         if achada is None or achada[0] != mod_id or achada[1].done():
@@ -2957,7 +2662,6 @@ class Porta:
         return {"entregue": True}
 
     def le_os_botoes(self) -> bool:
-        """Alguma extensão assinou o tópico ``botoes``? Sem assinante, o tique não lê controle."""
         return any(con.filas_dos_botoes for con in self._conexoes)
 
     def botoes_do_tique(
@@ -2965,12 +2669,6 @@ class Porta:
         apertados: dict[str | None, frozenset[str]],
         jogador_de: Callable[[str | None], int | None],
     ) -> None:
-        """As bordas deste tique, de cada controle: ``button.down`` e ``button.up`` com o dele.
-
-        ``apertados`` é ``{uniq: botões}`` de todo controle lido no tique. O controle que
-        sumiu solta o que segurava. Roda no laço do serviço; nunca espera o socket (a fila
-        cheia junta as bordas de um botão, :class:`_FilaDosBotoes`).
-        """
         filas = [f for con in self._conexoes for f in con.filas_dos_botoes]
         antes, self._botoes_antes = self._botoes_antes, dict(apertados) if filas else None
         if not filas or antes is None:
@@ -2989,21 +2687,12 @@ class Porta:
                         fila.por(carga)
 
     def le_as_entradas(self) -> bool:
-        """Alguma extensão assinou o tópico ``entradas``? Sem assinante, o tique não lê controle."""
         return any(con.filas_das_entradas for con in self._conexoes)
 
     def pede_os_dedos(self) -> bool:
-        """Alguma extensão inscrita em ``entradas`` pediu os dedos (``dedos: true``)?"""
         return any(con.quer_os_dedos and con.filas_das_entradas for con in self._conexoes)
 
     def entradas_do_tique(self, leituras: dict[str | None, dict[str, Any]]) -> None:
-        """As ``entradas`` deste tique: ``{uniq: {jogador, transporte, valores}}`` de todo controle.
-
-        Cada controle sai quando algo passou da faixa morta (:func:`_mudou`), no máximo
-        :data:`ENTRADAS_POR_SEGUNDO` vezes por segundo; o que o teto segura sai num tique
-        seguinte, então o último valor sempre chega. O controle que sumiu fora do repouso sai
-        uma vez em repouso. Roda no laço do serviço e nunca espera o socket.
-        """
         filas = [f for con in self._conexoes for f in con.filas_das_entradas]
         if not filas:
             self._entradas_enviadas = {}
@@ -3029,7 +2718,6 @@ class Porta:
                 _por_na_fila(fila, carga)
 
     def _repouso_de(self, uniq: str | None) -> None:
-        """Quem saiu fora do repouso sai uma vez em repouso: o aparelho não fica preso."""
         antes = self._entradas_enviadas.pop(uniq, None)
         if antes is None or antes[0] == REPOUSO_DAS_ENTRADAS:
             return
@@ -3038,7 +2726,6 @@ class Porta:
             _por_na_fila(fila, carga)
 
     async def _repousar_quem_sai(self, saidas: asyncio.Queue[Any]) -> None:
-        """Cada ``controller.disconnected`` leva o repouso daquele controle, com tique ou sem."""
         while True:
             carga = await saidas.get()
             uniq = carga.get("uniq") if isinstance(carga, dict) else None
@@ -3067,8 +2754,6 @@ class Porta:
         return fila
 
     def luz_do_tique(self, leituras: dict[str, tuple[Any, tuple[int, int, int] | None]]) -> None:
-        """``{uniq: (jogador, rgb)}``: cada cor que mudou sai, até :data:`LUZ_POR_SEGUNDO` por
-        segundo por controle; a desconhecida (``None``) não sai."""
         filas = [f for con in self._conexoes for f in con.filas_da_luz]
         conhecidas: dict[str, tuple[Any, tuple[int, int, int]]] = {}
         for uniq, (jogador, cor) in leituras.items():
@@ -3086,11 +2771,9 @@ class Porta:
                 _por_na_fila(fila, {"uniq": uniq, "jogador": jogador, "rgb": list(rgb)})
 
     def le_o_movimento(self) -> bool:
-        """Alguma extensão assinou o tópico ``movimento``? Sem assinante, ninguém pede o leitor."""
         return any(con.filas_do_movimento for con in self._conexoes)
 
     def _assinar_o_movimento(self, con: _Conexao, feito: _Assinatura) -> asyncio.Queue[Any]:
-        """A fila do ``movimento`` desta conexão, e a queda de um controle levando o repouso."""
         assert con.sessao is not None
         self._movimento_enviado = {
             uniq: (None, quando, jogador, via)
@@ -3106,12 +2789,6 @@ class Porta:
         return fila
 
     def movimento_do_tique(self, leituras: dict[str | None, dict[str, Any]]) -> None:
-        """O ``movimento`` deste tique: ``{uniq: {jogador, transporte, valores}}`` de todo controle.
-
-        Cada controle sai quando um eixo passou da faixa morta (:func:`_o_movimento_mudou`), no
-        máximo :data:`MOVIMENTO_POR_SEGUNDO` vezes por segundo; o que o teto segura sai num tique
-        seguinte. O controle que sumiu sai uma vez em repouso. Nunca espera o socket.
-        """
         filas = [f for con in self._conexoes for f in con.filas_do_movimento]
         if not filas:
             self._movimento_enviado = {}
@@ -3137,7 +2814,6 @@ class Porta:
                 _por_na_fila(fila, carga)
 
     def _repouso_do_movimento(self, uniq: str | None) -> None:
-        """Quem saiu sai uma vez em repouso: o aparelho que segue o movimento não fica preso."""
         antes = self._movimento_enviado.pop(uniq, None)
         if antes is None or antes[0] == REPOUSO_DO_MOVIMENTO:
             return
@@ -3146,14 +2822,12 @@ class Porta:
             _por_na_fila(fila, carga)
 
     async def _repousar_o_movimento_de_quem_sai(self, saidas: asyncio.Queue[Any]) -> None:
-        """Cada ``controller.disconnected`` leva o repouso do movimento daquele controle."""
         while True:
             carga = await saidas.get()
             uniq = carga.get("uniq") if isinstance(carga, dict) else None
             self._repouso_do_movimento(uniq if isinstance(uniq, str) and uniq else None)
 
     def _pulsar(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
-        """O pulso da barra: a porta valida e recusa, e o motor da luz decide e escreve."""
         if "pedir:luz.pulso" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão pedir:luz.pulso")
         uniq = _uniq_do_pedido(params, "luz.pulso")
@@ -3178,7 +2852,6 @@ class Porta:
         topico: str,
         fila: asyncio.Queue[Any],
     ) -> None:
-        """Da fila do barramento ao socket. Bloquear aqui nunca bloqueia o tique."""
         while True:
             carga = await fila.get()
             if (
@@ -3217,9 +2890,6 @@ class Porta:
         return self._arbitro() if self._arbitro is not None else None
 
     async def _ler_a_memoria(self, fila: asyncio.Queue[Any], pedido: dict[str, Any]) -> None:
-        """Pede ao leitor, pai do jogo, os valores declarados. Sem jogo em cena, espera a
-        identidade de um; sem leitor ou com a recusa (a chave desligada), espera a identidade
-        seguinte ou o recuo (1, 2, 4 … 30 s), sem nada publicar."""
         passo = 1.0 / max(float(e.get("hz", 30)) for e in pedido["entradas"])
         identidades = self.bus.subscribe(EventTopic.JOGO_IDENTIDADE)
         with contextlib.suppress(asyncio.QueueEmpty):
@@ -3241,7 +2911,6 @@ class Porta:
     @staticmethod
     async def _ler_do_leitor(fila: asyncio.Queue[Any], pedido: dict[str, Any],
                              passo: float) -> bool:
-        """Uma conexão ao leitor, lendo até cair ou recusar; True = chegou valor."""
         chegou = False
         try:
             reader, writer = await asyncio.open_unix_connection(str(caminho_do_soquete()))
@@ -3264,8 +2933,6 @@ class Porta:
 
     async def _varrer(self, sessao: _Credencial, metodo: str,
                       params: dict[str, Any]) -> dict[str, Any]:
-        """O caçador: ``memoria.varrer`` e ``memoria.refinar`` vão ao leitor, que guarda os
-        candidatos; volta ``{token, contagem}``, e o ``endereco`` só quando sobra um."""
         if f"ler:{TOPICO_DA_MEMORIA}" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, f"falta a permissão ler:{TOPICO_DA_MEMORIA}")
         pedido: dict[str, Any] = {
@@ -3346,9 +3013,6 @@ class Porta:
     def _soltar_a_camada_da_extensao(
         canal: str, uniq: str, params: dict[str, Any],
     ) -> dict[str, Any] | None:
-        """O pedido que devolve ao controle o que a extensão tomou na luz ou num gatilho: o mesmo
-        método do serviço, com ``soltar``, no controle e no lado do pedido. Os outros canais não
-        têm camada própria."""
         from hefesto_dualsense4unix.daemon.ipc_handlers import CAMADA_DA_EXTENSAO
 
         if canal == "luz":
@@ -3359,7 +3023,6 @@ class Porta:
         return None
 
     def _reescrever(self, metodo: str, metodo_do_servico: str, pedido: dict[str, Any]) -> None:
-        """O pedido com prazo que voltou a ser o mais forte sai de novo, no laço do serviço."""
         try:
             laco = asyncio.get_running_loop()
         except RuntimeError:
@@ -3369,7 +3032,6 @@ class Porta:
         tarefa.add_done_callback(_sem_recusa_solta)
 
     async def _de_fora(self, sessao: _Credencial, metodo: str, params: dict[str, Any]) -> Any:
-        """A háptica, o som e as luzes de jogador: só pelo tato vivo, que divide o teto."""
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import padrao_de
 
         canal = _DE_FORA[metodo]
@@ -3470,11 +3132,6 @@ class Porta:
         return [False] * 5
 
 class EscritorDoServico:
-    """As escritas vão pelos MESMOS handlers do IPC (``led.set``, ``rumble.set``,
-    ``trigger.set``, ``led.player_set``), com ``uniq``: a política de cada canal (Modo Nativo,
-    alvo fora da mesa, teto da vibração) tem um dono só, e a porta não a copia. O árbitro é a
-    fonte de fora do tato vivo do mesmo serviço."""
-
     def __init__(self, daemon: Any) -> None:
         self._daemon = daemon
 
@@ -3493,7 +3150,6 @@ class EscritorDoServico:
         return None if motor is None else motor.de_fora
 
     def acessivel(self) -> Any:
-        """Quem responde pelo motor do Modo acessível neste serviço."""
         from hefesto_dualsense4unix.daemon.subsystems.mouse import ServicoAcessivel
 
         return ServicoAcessivel(self._daemon)
@@ -3503,7 +3159,6 @@ class EscritorDoServico:
         return ler(uniq) if callable(ler) else None
 
     def perfil_que_nomeia(self, extensoes: frozenset[str]) -> str | None:
-        """O perfil ativo, quando alguma seção dele está no modo de uma destas extensões."""
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import modos_do_perfil_ativo
 
         nome, secoes = modos_do_perfil_ativo(self._daemon)
@@ -3515,7 +3170,6 @@ _A_PORTA: dict[str, Porta | None] = {"viva": None}
 
 
 def extensoes_vivas() -> frozenset[str]:
-    """As extensões com a sessão aberta na porta do serviço; sem porta, nenhuma."""
     porta = _A_PORTA["viva"]
     return porta.vivas() if porta is not None else frozenset()
 
@@ -3525,8 +3179,6 @@ def escritor_do_servico(daemon: Any) -> Escritor:
 
 
 def pulsar_no_servico(daemon: Any) -> Pulsador:
-    """O pulso da barra vai ao motor do tato vivo, que o anda no relógio dele."""
-
     def pulsar(uniq: str, pedido: dict[str, Any]) -> dict[str, Any]:
         import time
 
@@ -3549,15 +3201,6 @@ def _chave(uniq: object) -> str | None:
 
 
 def o_jogo_escreve_no_servico(daemon: Any) -> OJogoEscreve:
-    """O canal ``canal`` do controle ``uniq`` está com o jogo agora?
-
-    A luz e o gatilho: o que o jogo pintou no vpad daquele controle e o
-    backend retém como camada do jogo (``_game_output_by_uniq``,
-    ``_game_triggers_by_uniq``). A vibração: o Modo Nativo (o jogo manda nos
-    motores de todos) ou o vpad daquele controle com vibração do jogo há menos
-    de :data:`JANELA_DA_VIBRACAO_DO_JOGO_S`.
-    """
-
     def o_jogo_escreve(uniq: str, canal: str) -> bool:
         chave = _chave(uniq)
         controle = getattr(daemon, "controller", None)
@@ -3604,9 +3247,6 @@ def _vibrou_ha_pouco(vpad: Any) -> bool:
 
 
 def controles_no_servico(daemon: Any) -> Controles:
-    """Os controles que o backend adotou e estão ligados, com o número que cada um acende e o
-    nome do plástico, quando se sabe."""
-
     def controles() -> list[dict[str, Any]]:
         from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
 
@@ -3629,11 +3269,10 @@ def controles_no_servico(daemon: Any) -> Controles:
 
 
 def arte_do_controle(sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
-    """O ``arte.controle {modelo?}``: ``{modelo, svg, pecas, barra}``, o desenho do Mapa."""
     from hefesto_dualsense4unix.core.nomes_dos_botoes import DO_EIXO, PECA_DO_BOTAO, pecas
 
-    if "ler:conexao" not in sessao.permissoes:  # (noqa-acento)
-        raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão ler:conexao")  # (noqa-acento)
+    if "ler:conexao" not in sessao.permissoes:
+        raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão ler:conexao")
     modelo = params.get("modelo", MODELO_DO_CONTROLE)
     if modelo != MODELO_DO_CONTROLE:
         raise RecusaError(CODE_INVALID_PARAMS, f"arte.controle não conhece o modelo {modelo}")
@@ -3649,7 +3288,6 @@ def arte_do_controle(sessao: _Credencial, params: dict[str, Any]) -> dict[str, A
 
 
 def numeros_do_plastico(nome: str) -> dict[str, Any]:
-    """``{luz?, tom?}`` do plástico ``nome``, pelas mesmas contas das telas."""
     from hefesto_dualsense4unix.integrations import cor_do_plastico as cp
 
     cor = cp.cor_do_nome(nome) or cp.cor_do_codigo_por_id(nome)
@@ -3659,8 +3297,6 @@ def numeros_do_plastico(nome: str) -> dict[str, Any]:
 
 
 def cor_do_plastico_no_servico(daemon: Any, uniq: str) -> str:
-    """O nome do plástico que a interface mostra: o que quem usa declarou e, sem ele, o de
-    fábrica já lido; vazio quando não se sabe. Só leitura, sem perguntar ao aparelho."""
     declaracao = getattr(getattr(getattr(daemon, "_maquina", None), "controles", None),
                          "get", lambda _u: None)(uniq)
     declarado = getattr(declaracao, "cor", None)
@@ -3674,8 +3310,6 @@ def cor_do_plastico_no_servico(daemon: Any, uniq: str) -> str:
 
 
 def uniq_do_posto_no_servico(daemon: Any) -> UniqDoPosto:
-    """O ``uniq`` do controle do posto: o dono do estado que o tique publica."""
-
     def uniq_do_posto() -> str | None:
         return _primario(getattr(daemon, "controller", None))
 
@@ -3685,13 +3319,6 @@ def uniq_do_posto_no_servico(daemon: Any) -> UniqDoPosto:
 def botoes_de_todo_controle_no_servico(
     daemon: Any, botoes_do_posto: frozenset[str], botoes_do_leitor: frozenset[str]
 ) -> None:
-    """O tópico ``botoes`` do tique: a borda de cada controle, cabo ou rádio, do P1 ao P4.
-
-    O dono do posto entra com ``botoes_do_posto`` (o mesmo estado do ``button.down`` do
-    barramento); os outros, com o leitor que os atalhos do PS já leem
-    (:func:`~hefesto_dualsense4unix.daemon.subsystems.poll.botoes_de_cada_controle`). Sem
-    extensão que assine ``botoes``, não lê nada. Nunca levanta: o tique segue.
-    """
     porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
     if not isinstance(porta, Porta) or not porta.le_os_botoes():
         return
@@ -3710,26 +3337,12 @@ def topicos_de_todo_controle_no_servico(
     daemon: Any, estado_do_posto: Any, botoes_do_posto: frozenset[str],
     botoes_do_leitor: frozenset[str],
 ) -> None:
-    """Os tópicos ``botoes`` e ``entradas`` do tique, nos dois ramos do laço (um dono só).
-
-    O tique comum e o congelado (o Modo Nativo, a pausa, a carência) chamam daqui: a extensão
-    que reage ao controle não emudece quando o jogo fala com ele. ``estado_do_posto`` é o
-    ``ControllerState`` do tique, ``botoes_do_posto`` os botões dele e ``botoes_do_leitor`` o
-    que os atalhos do PS leem.
-    """
     botoes_de_todo_controle_no_servico(daemon, botoes_do_posto, botoes_do_leitor)
     entradas_de_todo_controle_no_servico(daemon, estado_do_posto)
     luz_de_todo_controle_no_servico(daemon)
 
 
 def entradas_de_todo_controle_no_servico(daemon: Any, estado_do_posto: Any) -> None:
-    """O tópico ``entradas`` do tique: os analógicos, os gatilhos e os dedos de cada controle.
-
-    O posto entra com ``estado_do_posto`` (o ``ControllerState`` do tique, ou ``None``); os
-    outros, pelas fontes dos atalhos (``poll.entradas_de_cada_controle``). Os dedos são os do
-    ``SensorHub`` (``toque_visto``); o leitor de toque vive pela tela ou por ``pedir_os_dedos``.
-    Todo modo, o Nativo também; sem quem assine ``entradas``, não lê nada. Nunca levanta.
-    """
     porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
     if not isinstance(porta, Porta) or not porta.le_as_entradas():
         return
@@ -3778,7 +3391,6 @@ VIAS_PUBLICAS = {"usb": "usb", "bt": "bt"}
 
 
 def via_publica(via: Any) -> str | None:
-    """O transporte que a porta publica: ``usb`` ou ``bt``; ``None`` quando o serviço não sabe."""
     return VIAS_PUBLICAS.get(str(via))
 
 
@@ -3790,7 +3402,6 @@ def _vias_sem_levantar(daemon: Any) -> dict[str | None, Any]:
 
 
 def _transportes_por_controle(daemon: Any) -> dict[str | None, Any]:
-    """``{uniq: 'usb' | 'bt'}`` dos controles na mesa, pelo backend (sem E/S)."""
     from hefesto_dualsense4unix.daemon.connection import (
         alvos_conectados_de,
         transportes_dos_alvos_de,
@@ -3802,7 +3413,6 @@ def _transportes_por_controle(daemon: Any) -> dict[str | None, Any]:
 
 
 def _o_hub(daemon: Any) -> Any:
-    """O ``SensorHub`` da sessão, se ele sabe ver o toque sem pedi-lo; ``None`` sem ele."""
     garantir = getattr(daemon, "_garantir_sensor_hub", None)
     if not callable(garantir):
         return None
@@ -3811,7 +3421,6 @@ def _o_hub(daemon: Any) -> Any:
 
 
 def _dedos(hub: Any, uniq: str | None) -> tuple[tuple[float, float], ...]:
-    """Os dedos que o hub já lê no touchpad de ``uniq``, de 0 a 1 pela área; nenhum sem leitor."""
     if hub is None or not uniq:
         return ()
     try:
@@ -3834,7 +3443,6 @@ def _dedos(hub: Any, uniq: str | None) -> tuple[tuple[float, float], ...]:
 
 
 def luz_de_todo_controle_no_servico(daemon: Any) -> None:
-    """O tópico ``luz`` do tique, pelo ``luz_acesa_de`` do IPC (a cor do estado completo)."""
     porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
     if not isinstance(porta, Porta) or not porta.hora_de_ler_a_luz():
         return
@@ -3852,13 +3460,6 @@ def luz_de_todo_controle_no_servico(daemon: Any) -> None:
 
 
 def movimento_de_todo_controle_no_servico(daemon: Any, estado_do_posto: Any) -> None:
-    """O tópico ``movimento`` do tique: o giroscópio e o acelerômetro de cada controle.
-
-    Os controles são os da mesa (``alvos_conectados``) e o dono do posto. Só com extensão em
-    ``movimento`` o serviço pede o leitor de cada um (``pedir_o_movimento``, sem touchpad nem
-    grab) e lê o que ele vê (``movimento_visto``), nos dois ramos do laço: todo modo, o Nativo e
-    a pausa. ``estado_do_posto`` dá o transporte que o backend não diz. Nunca levanta.
-    """
     porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
     if not isinstance(porta, Porta) or not porta.le_o_movimento():
         return
@@ -3887,7 +3488,6 @@ def movimento_de_todo_controle_no_servico(daemon: Any, estado_do_posto: Any) -> 
 
 
 def _o_hub_do_movimento(daemon: Any) -> Any:
-    """O ``SensorHub`` da sessão, se ele sabe pedir e ver o movimento; ``None`` sem ele."""
     garantir = getattr(daemon, "_garantir_sensor_hub", None)
     if not callable(garantir):
         return None
@@ -3898,7 +3498,6 @@ def _o_hub_do_movimento(daemon: Any) -> Any:
 
 
 def _primario(controle: Any) -> str | None:
-    """O ``primary_uniq`` do backend (uma propriedade; num dublê, pode ser método)."""
     valor = getattr(controle, "primary_uniq", None)
     if callable(valor):
         valor = valor()
@@ -3906,9 +3505,6 @@ def _primario(controle: Any) -> str | None:
 
 
 def _tamanho_da_mensagem(dados: Any) -> int:
-    """O tamanho de ``dados`` na linha mais larga que ele atravessa: o ``json.dumps`` padrão, com os
-    espaços dos separadores e o escape de todo caractere fora do ASCII: o teto da linha da
-    interface até o serviço, na ida e na volta."""
     try:
         return len(json.dumps(dados))
     except (TypeError, ValueError):

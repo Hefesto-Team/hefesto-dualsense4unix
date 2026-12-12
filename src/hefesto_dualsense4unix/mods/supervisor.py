@@ -1,12 +1,3 @@
-"""O supervisor das modificações: abre, vigia, reabre e para os processos.
-
-O registro (``mods.json``) diz o que está ligado; o supervisor obedece. Cada extensão ligada
-do tipo ``processo`` vira um filho do serviço num grupo próprio, que morre com ele, e na caixa
-do ``bwrap`` (:func:`comando_na_caixa`). Sem ``bwrap``, fica «recusada» (:data:`FALTA_O_BWRAP`),
-a não ser com a chave «Rodar sem caixa» do registro (``Entrada.sem_caixa``). Volta com espera
-crescente (:data:`ESPERAS_PARA_VOLTAR`) e para pelo PID que criou, nunca por nome. O estado
-vivo vai para ``mods-estado.json``; o porquê de cada regra está no ADR-021.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -198,13 +189,11 @@ _OUVINDO = "0A"
 
 
 def _prctl() -> Callable[..., int] | None:
-    """O ``prctl`` da libc já carregada no processo (a do próprio Python)."""
     funcao: Callable[..., int] | None = getattr(ctypes.CDLL(None, use_errno=True), "prctl", None)
     return funcao
 
 
 def _comandos_do_lancador(manifesto: Manifesto) -> tuple[str, ...]:
-    """Os ``lancador.comandos`` do manifesto: os únicos que um jogo de ``lancador.jogos`` abre."""
     if "lancador" not in manifesto.tipos or not isinstance(manifesto.lancador, dict):
         return ()
     comandos = manifesto.lancador.get("comandos")
@@ -214,15 +203,11 @@ def _comandos_do_lancador(manifesto: Manifesto) -> tuple[str, ...]:
 
 
 def _acoes_dos_aparelhos(manifesto: Manifesto) -> tuple[str, ...]:
-    """Os ids das ``aparelhos_acoes`` e da ``barra``: o controle de aparelho não repete um deles."""
     geridos = manifesto.aparelhos_acoes
     return geridos.ids if geridos else ()
 
 
 def _subir_o_oom_score(alvo: int) -> None:
-    """Põe o ``oom_score_adj`` do processo em ``alvo`` se ele estiver abaixo: a extensão é a
-    primeira a morrer por falta de memória. Subir não pede privilégio; o que não grava fica como
-    está, porque no filho não há a quem dizer."""
     with contextlib.suppress(OSError, ValueError), open("/proc/self/oom_score_adj", "r+") as f:
         if int(f.read() or 0) < alvo:
             f.seek(0)
@@ -230,12 +215,6 @@ def _subir_o_oom_score(alvo: int) -> None:
 
 
 def _morre_com_o_pai(prctl: Callable[..., int] | None) -> Callable[[], None]:
-    """O ``preexec_fn`` do filho: ``PR_SET_PDEATHSIG`` com ``SIGKILL`` e o ``oom_score_adj``
-    acima do do serviço (:data:`OOM_SCORE_DA_EXTENSAO`).
-
-    A função da libc é resolvida ANTES do ``fork``: no filho só a chamada roda.
-    """
-
     def antes_de_executar() -> None:
         if prctl is not None:
             prctl(_PR_SET_PDEATHSIG, int(signal.SIGKILL), 0, 0, 0)
@@ -248,12 +227,6 @@ def systemd_run_com_teto(
     *, raiz: Path = Path("/sys/fs/cgroup"), uid: int | None = None,
     achar: Callable[[str], str | None] = shutil.which, execucao: str | None = None,
 ) -> str | None:
-    """O ``systemd-run`` que abre a extensão numa unidade própria com teto, ou ``None``.
-
-    Só com o barramento do gerenciador de usuário à vista e ``cpu memory pids`` delegados a ele
-    (``cgroup.controllers`` do ``user@<uid>.service``); sem isso a unidade nasceria sem teto, ou
-    nem nasceria, e a extensão cairia na abertura.
-    """
     programa = achar("systemd-run")
     pasta = os.environ.get("XDG_RUNTIME_DIR") if execucao is None else execucao
     dono = os.getuid() if uid is None else uid
@@ -268,11 +241,6 @@ def systemd_run_com_teto(
 
 
 def comando_com_teto(comando: list[str], systemd_run: str | None, mod_id: str) -> list[str]:
-    """``comando`` aberto por ``systemd-run --user --scope`` com os tetos de fábrica de memória
-    (sem trocar para o disco), de tarefas e de CPU; sem ``systemd_run``, o próprio ``comando``.
-
-    O ``--scope`` troca o processo pelo ``comando``: o PID, o cano do diário e o ``wait`` de quem
-    abre seguem os mesmos."""
     if systemd_run is None:
         return comando
     return [
@@ -285,8 +253,6 @@ def comando_com_teto(comando: list[str], systemd_run: str | None, mod_id: str) -
 
 @dataclass
 class EstadoDaModificacao:
-    """A linha de uma modificação no ``mods-estado.json``."""
-
     estado: str
     pid: int | None = None
     caixa: str = ""
@@ -325,7 +291,6 @@ _A_HORA_DA_LINHA = re.compile(r"^(?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2}:\d{2} ")
 
 
 def diario_da_extensao(lugares: Lugares, mod_id: str) -> Path:
-    """Onde mora o diário de ``mod_id``: toda leitura e toda escrita nascem deste caminho."""
     return lugares.pasta_do_diario(mod_id) / DIARIO_DA_MODIFICACAO
 
 
@@ -334,10 +299,6 @@ def _abrir_o_diario(caminho: Path, modo: str) -> IO[bytes]:
 
 
 def ultima_linha_do_diario(caminho: Path, *, teto: int = 200, hora: bool = False) -> str:
-    """A última linha não vazia do diário (o que a tela mostra quando parou).
-
-    Com ``hora``, o diário é o que :func:`_copiar_para_o_diario` escreve, e a hora do começo sai.
-    """
     try:
         with _abrir_o_diario(caminho, "rb") as arquivo:
             arquivo.seek(0, os.SEEK_END)
@@ -354,10 +315,6 @@ def ultima_linha_do_diario(caminho: Path, *, teto: int = 200, hora: bool = False
 
 
 def _aparar_o_diario(caminho: Path, chegando: int = 0) -> None:
-    """Com ``chegando`` bytes a mais passaria do teto: fica só a metade nova, de linha inteira.
-
-    O diário é do supervisor: ninguém mais o abre, e só a cópia dele escreve.
-    """
     with contextlib.suppress(FileNotFoundError), _abrir_o_diario(caminho, "r+b") as arquivo:
         tamanho = arquivo.seek(0, os.SEEK_END)
         corte = tamanho - TETO_DO_DIARIO_BYTES // 2
@@ -372,14 +329,6 @@ def _aparar_o_diario(caminho: Path, chegando: int = 0) -> None:
 
 
 class _AHoraDeCadaLinha:
-    """Põe ``AAAA-MM-DD HH:MM:SS`` no começo de cada linha.
-
-    A data vai em toda linha: com a data só na primeira e na troca do dia, a poda do teto levava a
-    linha da data, e o resto do diário ficava sem dia (medido em 28/10/2026).
-    Só a linha inteira sai; o pedaço sem quebra espera a quebra, até ``teto`` bytes ou o fim.
-    As linhas de um mesmo pedaço do cano chegaram juntas e levam a mesma hora, lida uma vez.
-    """
-
     def __init__(self, relogio: Callable[[], time.struct_time], teto: int) -> None:
         self.relogio = relogio
         self.teto = teto
@@ -418,11 +367,6 @@ _TRAVAS_DOS_DIARIOS: dict[str, threading.Lock] = {}
 
 
 def _mudar_o_diario_velho(velho: Path, diario: Path) -> None:
-    """O diário da pasta que a caixa escreve vem para a do supervisor, uma vez.
-
-    Vem o conteúdo, até o teto, pelo descritor: o link e o FIFO se recusam ao abrir, e o inode que
-    a caixa conheceu fica para trás.
-    """
     if os.path.lexists(diario):
         return
     with contextlib.suppress(FileNotFoundError, FileExistsError):
@@ -435,11 +379,6 @@ def _mudar_o_diario_velho(velho: Path, diario: Path) -> None:
 
 
 def _preparar_na_vez_do_arquivo(velho: Path, diario: Path, prazo: float) -> None:
-    """A mudança e a poda da abertura, nunca junto com o escritor que sobrou da abertura anterior.
-
-    Passado o ``prazo`` sem a vez, pula: o escritor poda a cada gravação. A recusa fica no registro
-    e não segura a abertura.
-    """
     trava = _TRAVAS_DOS_DIARIOS.setdefault(str(diario), threading.Lock())
     if not trava.acquire(timeout=prazo):
         logger.warning("mods_diario_sem_a_vez", diario=str(diario))
@@ -455,10 +394,6 @@ def _preparar_na_vez_do_arquivo(velho: Path, diario: Path, prazo: float) -> None
 
 
 async def _preparar_com_teto(velho: Path, diario: Path, prazo: float) -> None:
-    """:func:`_preparar_na_vez_do_arquivo` num fio próprio, com a espera até ``prazo``.
-
-    Fora do executor padrão: um disco preso seguraria aquele fio e, com ele, a saída do serviço.
-    """
     laco = asyncio.get_running_loop()
     feito = asyncio.Event()
 
@@ -476,14 +411,6 @@ async def _preparar_com_teto(velho: Path, diario: Path, prazo: float) -> None:
 
 
 class _EscritorDoDiario:
-    """O fio que grava o diário de uma extensão, atrás de uma fila com teto em bytes.
-
-    O laço só enfileira: nem ``stat``, nem ``open``, nem ``write``. O teto da fila é o maior
-    pedaço do diário, para a poda nunca levar junto a conta: acima dele sai a linha mais velha,
-    e o diário diz quantas saíram, no ponto em que saíram. A trava é do arquivo: o escritor da
-    abertura anterior pode ainda estar no disco quando a extensão reabre.
-    """
-
     def __init__(self, caminho: Path, pedaco_max: int, hora: _AHoraDeCadaLinha,
                  ao_terminar: Callable[[], None]) -> None:
         self.caminho = caminho
@@ -501,7 +428,6 @@ class _EscritorDoDiario:
                          daemon=True).start()
 
     def por(self, dados: bytes) -> None:
-        """Enfileira sem tocar no disco. Nunca espera: o cano não para."""
         with self._vez:
             for linha in BytesIO(dados):
                 self._linhas.append(linha)
@@ -512,7 +438,6 @@ class _EscritorDoDiario:
             self._vez.notify()
 
     def fechar(self) -> None:
-        """Não entra mais nada: o fio escoa o que está na fila e sai."""
         with self._vez:
             self._fechou = True
             self._vez.notify()
@@ -562,13 +487,6 @@ async def _copiar_para_o_diario(
     relogio: Callable[[], time.struct_time] = time.localtime,
     ao_abrir: Callable[[_EscritorDoDiario], None] | None = None,
 ) -> None:
-    """A saída e o erro do processo vão para o diário com a hora de cada linha, sem passar do teto.
-
-    O cano é lido até o fim, e o disco fica no :class:`_EscritorDoDiario`: um cano parado trava
-    o processo no ``print`` seguinte, e a recusa do disco vai ao log uma vez. O pedaço sem quebra
-    que sobra entra quando o cano fecha, ou quando a cópia é cancelada. Nos dois casos a cópia
-    espera o escritor escoar a fila, até :data:`ESPERA_DO_DIARIO_S`.
-    """
     pedaco_max = max(1, TETO_DO_DIARIO_BYTES // 4)
     hora = _AHoraDeCadaLinha(relogio, pedaco_max)
     laco = asyncio.get_running_loop()
@@ -591,11 +509,6 @@ async def _copiar_para_o_diario(
 
 
 async def _esvaziar_a_copia(copia: asyncio.Task[None] | None, prazo: float) -> None:
-    """Espera a cópia ler o que sobrou no cano e escoar a fila.
-
-    Quem segura o cano além do prazo perde a cópia; o disco preso além do prazo perde a espera, e
-    o escritor segue sozinho até esvaziar a fila.
-    """
     if copia is None:
         return
     await asyncio.wait({copia}, timeout=prazo)
@@ -614,7 +527,6 @@ OPCOES_NA_CAIXA = "/var/hefesto-opcoes"
 
 def _uniqs_de_agora(controles: Callable[[], Any] | None,
                     uniq_do_posto: Callable[[], str | None]) -> list[str]:
-    """Os ``uniq`` dos controles ligados agora, para achar o apelido guardado pela extensão."""
     brutos = controles() if controles is not None else []
     uniqs = [c["uniq"] for c in brutos if isinstance(c, dict) and isinstance(c.get("uniq"), str)]
     posto = uniq_do_posto()
@@ -641,16 +553,6 @@ def comando_na_caixa(
     hid: dict[str, str] | None = None,
     bluez: str | None = None,
 ) -> list[str]:
-    """A linha do ``bwrap`` para ``comando``; com rede e com o ``pasta``, dentro dele.
-
-    Entra só :data:`ENTRAM_NA_CAIXA`, com :data:`COBERTOS_NA_CAIXA` vazios; ``/var``, ``/sys``, a
-    ``HOME`` e a execução nascem vazios; o ``/dev`` traz só os ``aparelhos``, o ``/sys`` só eles e
-    os ``pela_porta`` (``retrato`` recebe os hubs vivos), o :data:`PASTA_DO_HID` só o ``hid``. O
-    ``--unshare-pid`` leva junto TUDO o que a modificação abriu; dentro do ``pasta`` o ``bwrap``
-    devolve o ``uid`` e o ``gid`` de quem roda. O barramento do sistema nunca entra: ``bluez`` é
-    o soquete do proxy (:data:`FILTRO_DO_BLUEZ`), montado onde o barramento mora. ``da_pessoa``
-    entra só de leitura em :data:`OPCOES_NA_CAIXA`, sem mostrar a configuração da casa.
-    """
     entram = ENTRAM_NA_CAIXA
     propria = pasta is not None and manifesto.rede != "nenhuma"
     argv = [bwrap]
@@ -713,7 +615,6 @@ def _ler(arquivo: Path) -> str:
 
 
 def _vid_pid_do_usb(dispositivo: Path) -> tuple[str, str] | None:
-    """O ``idVendor``/``idProduct`` do aparelho USB acima de ``dispositivo`` no ``/sys``."""
     atual = Path(os.path.realpath(dispositivo))
     for pasta in (atual, *atual.parents):
         vid, pid = _ler(pasta / "idVendor"), _ler(pasta / "idProduct")
@@ -723,7 +624,6 @@ def _vid_pid_do_usb(dispositivo: Path) -> tuple[str, str] | None:
 
 
 def _vid_pid_do_hid(dispositivo: Path) -> tuple[str, str] | None:
-    """O ``HID_ID`` do ``uevent`` (``0003:00001A86:0000E429``): vale no USB e no Bluetooth."""
     for linha in _ler(dispositivo / "uevent").splitlines():
         if linha.startswith("HID_ID="):
             partes = linha.split("=", 1)[1].split(":")
@@ -772,7 +672,6 @@ CLASSE_HID_DO_USB = "03"
 
 
 def colecoes_de_aplicacao(descritor: bytes) -> set[tuple[int, int]]:
-    """As coleções de aplicação de primeiro nível do descritor HID, como ``(página, uso)``."""
     pagina = uso = fundo = i = 0
     achadas: set[tuple[int, int]] = set()
     while i < len(descritor):
@@ -821,11 +720,6 @@ _DE_GENTE_POR_CLASSE: dict[str, Callable[[Path], bool]] = {
 
 
 def _e_entrada_de_gente(classe: str, onde: Path) -> bool:
-    """O nó é de um teclado, de um mouse ou de um controle: nenhuma extensão o abre.
-
-    O ``hidraw`` se lê pelo descritor (o que não se lê recusa); o ``usb`` cru, por qualquer
-    interface HID; o ``tty`` é só a serial.
-    """
     ler = _DE_GENTE_POR_CLASSE.get(classe)
     return ler is not None and ler(onde)
 
@@ -850,29 +744,16 @@ def _casam(manifesto: Manifesto, aceitos: Collection[str], sys_raiz: Path, *,
 
 def aparelhos_que_casam(manifesto: Manifesto, aceitos: Collection[str],
                         sys_raiz: Path = Path("/sys")) -> tuple[str, ...]:
-    """Os nós de ``/dev`` dos aparelhos declarados e aceitos que estão ligados agora e entram na
-    caixa.
-
-    Só ``hidraw``, ``tty`` e ``usb``: o ``uinput``, o ``uhid`` e o ``input/`` nunca entram, nem o
-    teclado, o mouse e o controle (:func:`_e_entrada_de_gente`). ``aceitos`` são os
-    ``classe:vid:pid`` que tiveram o «sim» (o registro, não o manifesto de agora). O declarado
-    ``pela_porta`` também fica fora: a extensão o pede à porta (:func:`abrir_o_aparelho`).
-    """
     return tuple(_casam(manifesto, aceitos, sys_raiz, so_os_da_caixa=True))
 
 
 def nos_pela_porta(manifesto: Manifesto, aceitos: Collection[str],
                    sys_raiz: Path = Path("/sys")) -> dict[str, Path]:
-    """Os nós ``hidraw`` e ``tty`` dos aparelhos declarados e aceitos ligados agora, com a pasta
-    do ``/sys`` de cada um: só eles saem pela porta, nunca o ``usb`` cru."""
     return _casam(manifesto, aceitos, sys_raiz, so_os_da_caixa=False, classes=CLASSES_PELA_PORTA)
 
 
 def pastas_pela_porta(manifesto: Manifesto, aceitos: Collection[str],
                       sys_raiz: Path = Path("/sys")) -> dict[str, str]:
-    """Os nós dos aparelhos declarados ``pela_porta`` e aceitos ligados agora, com a pasta do
-    aparelho de cada um (:func:`_o_aparelho_do_sys`): o nó fica fora da caixa, e o ``/sys`` dele
-    entra, para a extensão o achar."""
     casam = _casam(manifesto, aceitos, sys_raiz, so_os_da_caixa=False,
                    classes=CLASSES_PELA_PORTA, so_pela_porta=True)
     return {no: _o_aparelho_do_sys(os.path.realpath(onde))[0] for no, onde in casam.items()}
@@ -880,13 +761,6 @@ def pastas_pela_porta(manifesto: Manifesto, aceitos: Collection[str],
 
 def abrir_o_aparelho(manifesto: Manifesto, no: Any, aceitos: Collection[str],
                      sys_raiz: Path = Path("/sys"), dev_raiz: Path = Path("/dev")) -> int:
-    """Abre, fora da caixa, o nó ``no`` (``hidraw7``) de um aparelho declarado e aceito.
-
-    Só ``hidraw`` e ``tty``, e a classe vem do ``/sys``: o nó tem de estar na pasta da classe,
-    com o VID:PID declarado e aceito, neste instante. O que abriu (sem seguir link) tem de ser o
-    dispositivo de caractere com o número que o ``/sys`` dá a ele: o nó que renasceu com outro
-    aparelho no meio recusa. Levanta ``ValueError`` com a frase da recusa.
-    """
     if not isinstance(no, str) or not no or "/" in no or no in (".", ".."):
         raise ValueError("aparelho.abrir: o no é o nome do nó, como hidraw7")
     onde = nos_pela_porta(manifesto, aceitos, sys_raiz).get(f"/dev/{no}")
@@ -905,12 +779,6 @@ def abrir_o_aparelho(manifesto: Manifesto, no: Any, aceitos: Collection[str],
 
 def nome_no_sys(classe: str, vid: str, pid: str, sys_raiz: Path = Path("/sys"), *,
                 ler_o_usb: bool = False) -> str:
-    """O nome que o aparelho ligado agora dá a si mesmo; vazio desligado.
-
-    O ``hidraw`` diz o ``HID_NAME`` do ``uevent``, que não toma a trava do USB. O ``product`` do
-    USB toma (``usb_lock_device``) e pode esperar a enumeração: só com ``ler_o_usb``, fora da
-    janela.
-    """
     for ids, _no, onde in _NOS_POR_CLASSE[classe](sys_raiz):
         if ids != (vid, pid):
             continue
@@ -928,11 +796,6 @@ def nome_no_sys(classe: str, vid: str, pid: str, sys_raiz: Path = Path("/sys"), 
 
 def frase_do_pedido(palavra: str, manifesto: Manifesto, sys_raiz: Path = Path("/sys"), *,
                     ler_o_usb: bool = False) -> str:
-    """A linha do «sim» de ``palavra`` (de :func:`pedidos_do_sim`).
-
-    O aparelho diz o rótulo do autor e, ao lado, o que o autor não escolhe: a classe, o VID:PID
-    e, ligado agora, o nome que o próprio aparelho dá.
-    """
     classe, _, vid_pid = palavra.removeprefix("aparelho:").partition(":")
     vid, _, pid = vid_pid.partition(":")
     declarado = next((a for a in manifesto.aparelhos
@@ -946,8 +809,6 @@ def frase_do_pedido(palavra: str, manifesto: Manifesto, sys_raiz: Path = Path("/
 
 def frase_dos_aparelhos(manifesto: Manifesto, sys_raiz: Path = Path("/sys"), *,
                         ler_o_usb: bool = True) -> str:
-    """Os aparelhos que a caixa abre, com a classe e o VID:PID ao lado do rótulo; sem a
-    permissão, nada."""
     if "aparelhos" not in manifesto.permissoes:
         return ""
     linhas = [frase_do_pedido(p, manifesto, sys_raiz, ler_o_usb=ler_o_usb).removeprefix(
@@ -958,16 +819,10 @@ def frase_dos_aparelhos(manifesto: Manifesto, sys_raiz: Path = Path("/sys"), *,
 
 
 def rede_propria_da_caixa() -> str | None:
-    """O ``pasta``, que dá à caixa com rede um espaço de rede próprio; ``None`` sem ele."""
     return shutil.which("pasta")
 
 
 def ocupada_na_casa(porta: int, udp: bool) -> bool:
-    """Outro programa já escuta em ``127.0.0.1:porta`` da casa.
-
-    O ``pasta`` não abre com uma ponte ocupada, e a extensão inteira ficaria fechada: a porta
-    ocupada fica de fora, como ficava quando a própria extensão a abria no espaço da casa.
-    """
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM if udp else socket.SOCK_STREAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
@@ -979,13 +834,6 @@ def ocupada_na_casa(porta: int, udp: bool) -> bool:
 
 def linha_do_pasta(pasta: str, manifesto: Manifesto,
                    ocupada: Callable[[int, bool], bool]) -> list[str]:
-    """O ``pasta`` com as ``portas`` do manifesto e nenhuma outra.
-
-    ``-T``/``-U`` levam a porta do ``127.0.0.1`` da caixa à da casa (``da_casa``); ``-t``/``-u``
-    trazem a do ``127.0.0.1`` da casa, e só dele, à da caixa (``para_a_casa``). O que não se
-    declara fica em ``none``: o padrão do ``pasta`` encaminha toda porta que se escuta, e o
-    ``--no-map-gw`` tira o caminho do gateway até o loopback da casa.
-    """
     portas = manifesto.portas
     da_casa = portas.da_casa if portas else []
     para_a_casa = [p for p in (portas.para_a_casa if portas else []) if not ocupada(p.porta, p.udp)]
@@ -1032,10 +880,6 @@ SO_A_REDE_DA_CASA = (
 
 
 def linha_da_rede_da_casa() -> list[str]:
-    """O que roda entre o ``pasta`` e o ``bwrap`` na caixa com ``rede:local``: tira toda rota do
-    espaço de rede da caixa e põe de volta só as :data:`FAIXAS_DA_CASA` (privadas e link-local),
-    pelo gateway que o ``pasta`` deu; sem ``ip``, ou com rota que não sai, a extensão não liga.
-    O ``bwrap`` abre depois, num espaço de usuário sem poder sobre a rede."""
     return ["sh", "-c", SO_A_REDE_DA_CASA, "rede-da-casa"]
 
 
@@ -1054,7 +898,6 @@ SO_A_MAQUINA = (
 
 
 def linha_so_da_maquina() -> list[str]:
-    """O filtro da ``rede:maquina``: sem rota de fora, só o loopback e as ``portas``."""
     return ["sh", "-c", SO_A_MAQUINA, "so-a-maquina"]
 
 
@@ -1066,7 +909,6 @@ A_REDE_INCLUI_A_INTERNET = "A rede da extensão inclui a internet."
 
 
 def frase_da_ponte_calada(porta: int) -> str:
-    """A linha do diário para a ponte declarada em que a extensão não ouve, no ``pasta`` bom."""
     return (f"A ponte {porta} não atende: a extensão não ouve nessa porta, e os programas desta "
             f"máquina não a alcançam.")
 
@@ -1123,8 +965,6 @@ def _porta_livre_da_casa() -> int:
 
 
 def sondar_o_pasta(pasta: str, prazo: float = PRAZO_DA_SONDA_S) -> bool:
-    """O ``pasta`` entrega o ``-t``? Um ouvinte do supervisor, sem extensão nenhuma, responde um
-    byte no ``127.0.0.1`` de dentro, e a casa liga no próprio ``127.0.0.1``."""
     porta = _porta_livre_da_casa()
     argv = [pasta, *PASTA_DA_CAIXA, "-t", f"127.0.0.1/{porta}", "-u", "none", "-T", "none",
             "-U", "none", "--", sys.executable, "-I", "-c", _O_OUVINTE_DA_SONDA, str(porta),
@@ -1152,8 +992,6 @@ def sondar_o_pasta(pasta: str, prazo: float = PRAZO_DA_SONDA_S) -> bool:
 
 
 def o_pasta_entrega_a_ponte(pasta: str) -> bool:
-    """A sonda do supervisor, uma vez por binário: guardada pelo caminho real, a hora e o tamanho
-    do ``pasta``, na memória e no estado do produto."""
     chave = _a_chave_do_pasta(pasta)
     if chave is None:
         return False
@@ -1172,12 +1010,6 @@ def o_pasta_entrega_a_ponte(pasta: str) -> bool:
 
 
 def pasta_da_caixa(manifesto: Manifesto) -> str | None:
-    """O ``pasta`` da caixa com rede, escolhido antes de abrir e igual para toda extensão.
-
-    Com ponte declarada (``para_a_casa``), só o ``pasta`` que a sonda do supervisor provou
-    entregar; sem ele, a caixa fica no espaço de rede da casa. O que a extensão faz dentro da
-    caixa nunca troca o caminho.
-    """
     pasta = rede_propria_da_caixa()
     portas = manifesto.portas
     if pasta is None or manifesto.rede == "nenhuma" or not (portas and portas.para_a_casa):
@@ -1187,7 +1019,6 @@ def pasta_da_caixa(manifesto: Manifesto) -> str | None:
 
 def pontes_que_o_pasta_traz(manifesto: Manifesto,
                             ocupada: Callable[[int, bool], bool]) -> tuple[int, ...]:
-    """As pontes TCP (``para_a_casa``) que o ``pasta`` traz: a ocupada na casa fica de fora."""
     portas = manifesto.portas
     if manifesto.rede == "nenhuma" or portas is None:
         return ()
@@ -1203,11 +1034,6 @@ def _filhos(pid: int) -> list[int]:
 
 
 def portas_no_loopback_da_caixa(pid: int) -> dict[int, set[str]]:
-    """As portas TCP do ``127.0.0.1`` da caixa, com os estados de cada uma.
-
-    ``pid`` é o do ``pasta``: o filho dele roda no espaço de rede da caixa, e o
-    ``/proc/<filho>/net/tcp`` é a tabela desse espaço.
-    """
     portas: dict[int, set[str]] = {}
     for filho in _filhos(pid)[:1]:
         with contextlib.suppress(OSError):
@@ -1223,7 +1049,6 @@ async def as_pontes_caladas(
     pid: int, pontes: Sequence[int],
     ler: Callable[[int], dict[int, set[str]]] = portas_no_loopback_da_caixa,
 ) -> list[int]:
-    """As pontes em que a extensão não ouve no prazo; a extensão segue na caixa mesmo assim."""
     fim = time.monotonic() + PRAZO_PARA_A_PONTE_OUVIR_S
     caladas = list(pontes)
     while caladas and time.monotonic() < fim:
@@ -1241,15 +1066,6 @@ def _as_portas_pelo_nome(lista: Sequence[Any]) -> str:
 
 
 def frase_da_rede(manifesto: Manifesto) -> str:
-    """O que a rede do «sim» abre de fato.
-
-    Com o ``pasta``, a internet (só no ``rede:internet``: o ``rede:local`` alcança as
-    :data:`FAIXAS_DA_CASA`) e, do ``127.0.0.1`` da casa, só as ``portas`` declaradas, pelo nome
-    de cada uma. Sem ele, a caixa fica no espaço de rede da casa, e a frase diz que a rede
-    inclui os serviços desta máquina: um espaço próprio sem as portas tirava das extensões a ponte
-    que o jogo alcança e o app que a pessoa abriu na máquina (medido em 14/11/2026); a
-    ``rede:maquina`` sem ele fica sem rede nenhuma.
-    """
     if manifesto.rede == "nenhuma":
         return ""
     if pasta_da_caixa(manifesto) is None:
@@ -1266,8 +1082,6 @@ def frase_da_rede(manifesto: Manifesto) -> str:
 
 
 def _o_que_entra(entram: Sequence[str]) -> list[str]:
-    """As raízes que existem entram como estão; a que é link entra como link, e só quando o
-    alvo resolvido mora numa raiz que entra de verdade."""
     reais = [p for p in entram if os.path.isdir(p) and not os.path.islink(p)]
     argv: list[str] = []
     for raiz in reais:
@@ -1279,9 +1093,6 @@ def _o_que_entra(entram: Sequence[str]) -> list[str]:
 
 
 def _o_aparelho_do_sys(real: str) -> tuple[str, bool]:
-    """A pasta do aparelho dono de ``real`` (a pasta de um nó no ``/sys``) e se o aparelho é USB:
-    o aparelho USB inteiro; fora do USB (o HID do rádio), a pasta dona da classe do nó, e nunca um
-    balde inteiro de ``/sys/devices`` (o ``/dev/null`` traz só a pasta dele)."""
     pasta = real
     while pasta not in ("/sys/devices", os.path.dirname(pasta)):
         if os.path.isfile(os.path.join(pasta, "idVendor")):
@@ -1296,9 +1107,6 @@ _NOME_DO_USB = re.compile(r"\d+-\d+(?:\.\d+)*")
 
 
 def _aparelhos_do_hub(hub: str) -> dict[str, int]:
-    """Os aparelhos USB filhos de ``hub``, com o ``inode`` que a listagem dá: pelo nome que o
-    kernel dá (``3-1.4``) ou pelo ``idVendor``, também o que ainda nasce; nunca a interface
-    (``3-1:1.0``) nem um link. Levanta ``OSError`` quando o hub saiu."""
     with os.scandir(hub) as filhos:
         return {f.path: f.inode() for f in sorted(filhos, key=lambda f: f.name)
                 if not f.is_symlink() and (_NOME_DO_USB.fullmatch(f.name)
@@ -1316,14 +1124,6 @@ def _filhos_do_hub_vivo(hub: str) -> dict[str, int] | None:
 
 
 def irmaos_a_vista(retrato: RetratoDosHubs) -> tuple[dict[str, int], list[str]]:
-    """Os aparelhos USB dos hubs vivos que a caixa não cobre, com o ``inode`` de cada um (o ligado
-    depois da abertura e o coberto que saiu e voltou: a montagem sai com o nó que morreu), e os
-    hubs que saíram, cuja montagem a caixa perdeu.
-
-    ``retrato`` vem de :func:`_o_sys_dos_achados`: o coberto segue coberto enquanto o ``inode`` é o
-    mesmo; o declarado à vista segue aceito enquanto o VID:PID é o mesmo (o ``RESET;`` volta na
-    mesma porta), ou enquanto ainda nasce sem ele.
-    """
     a_vista: dict[str, int] = {}
     sairam: list[str] = []
     for hub in sorted({os.path.dirname(p) for p in retrato}):
@@ -1342,9 +1142,6 @@ def irmaos_a_vista(retrato: RetratoDosHubs) -> tuple[dict[str, int], list[str]]:
 
 def hid_da_caixa(manifesto: Manifesto, aceitos: Collection[str],
                  sys_raiz: Path = Path("/sys")) -> dict[str, str]:
-    """Os links que a pasta sintética :data:`PASTA_DO_HID` leva, com o alvo de cada um: com
-    ``bluetooth``, os HID do rádio (barramento :data:`BARRAMENTO_DO_RADIO`) e os do VID:PID
-    declarado e aceito; nenhum outro nome, nem o do teclado ou do controle pelo cabo."""
     if PASTA_DO_HID not in _sinteticas(manifesto):
         return {}
     declarados = {(a.vid, a.pid) for a in manifesto.aparelhos
@@ -1364,7 +1161,6 @@ def hid_da_caixa(manifesto: Manifesto, aceitos: Collection[str],
 
 
 def a_pasta_do_hid(hid: dict[str, str]) -> list[str]:
-    """A pasta sintética :data:`PASTA_DO_HID` na linha do ``bwrap``, com os links ``hid``."""
     argv = ["--dir", PASTA_DO_HID]
     for nome, alvo in sorted(hid.items()):
         argv += ["--symlink", alvo, f"{PASTA_DO_HID}/{nome}"]
@@ -1372,15 +1168,12 @@ def a_pasta_do_hid(hid: dict[str, str]) -> list[str]:
 
 
 def a_caixa_quer_saber(campos: dict[str, str]) -> bool:
-    """Um aparelho USB inteiro entrou, ou um HID entrou ou saiu: a vigia confere na hora."""
     acao, sistema = campos.get("ACTION"), campos.get("SUBSYSTEM")
     return ((sistema == "usb" and campos.get("DEVTYPE") == "usb_device" and acao == "add")
             or (sistema == "hid" and acao in ("add", "remove")))
 
 
 def _os_da_caixa(pid: int, dentro: int) -> list[int]:
-    """Os processos que descendem de ``pid`` e moram no espaço de PID de ``dentro``, ou num mais
-    fundo: a caixa. O ``bwrap`` de fora e o ``pasta``, cada um no seu espaço, não contam."""
     fundo = len(_campo(dentro, "NSpid"))
     fila, caixa = _filhos(pid), []
     while fila:
@@ -1392,9 +1185,6 @@ def _os_da_caixa(pid: int, dentro: int) -> list[int]:
 
 
 def a_caixa_escapa(pid: int, dentro: int) -> bool:
-    """Algum processo da caixa de ``pid`` mora noutro espaço de montagem que o de ``dentro``: a
-    cobertura feita ali não chega nele. É a reserva do ``bwrap`` sem ``--disable-userns``
-    (:func:`bwrap_fecha_o_userns`); a caixa que não se lê conta como escape."""
     try:
         montagem = os.readlink(f"/proc/{dentro}/ns/mnt")
     except OSError:
@@ -1408,10 +1198,6 @@ def a_caixa_escapa(pid: int, dentro: int) -> bool:
 
 @functools.lru_cache(maxsize=4)
 def bwrap_fecha_o_userns(bwrap: str) -> bool:
-    """O ``bwrap`` aceita ``--disable-userns`` (0.8.0 em diante) e não é setuid: a caixa nasce
-    sem poder abrir espaço de usuário, e com ele um espaço de montagem que a cobertura por dentro
-    não alcança. O setuid fica fora porque nele o ``--unshare-user`` que a opção pede pode
-    falhar."""
     try:
         if os.stat(bwrap).st_mode & stat.S_ISUID:
             return False
@@ -1424,9 +1210,6 @@ def bwrap_fecha_o_userns(bwrap: str) -> bool:
 
 @functools.lru_cache(maxsize=4)
 def bwrap_aceita_o_tamanho(bwrap: str) -> bool:
-    """O ``bwrap`` aceita ``--size`` antes do ``--tmpfs`` (0.8.0 em diante): o ``/tmp`` da caixa
-    nasce com teto. O que não responde à ajuda fica sem a opção, porque uma opção que ele não
-    conhece o impediria de abrir."""
     try:
         ajuda = subprocess.run([bwrap, "--help"], capture_output=True, text=True, check=False)
     except OSError as exc:
@@ -1436,8 +1219,6 @@ def bwrap_aceita_o_tamanho(bwrap: str) -> bool:
 
 
 async def mudar_por_dentro_da_caixa(pid: int, pedido: dict[str, Any]) -> dict[str, Any] | None:
-    """Roda :data:`POR_DENTRO_DA_CAIXA` no espaço de montagem de ``pid`` com ``pedido``; a
-    resposta, ou ``None`` quando ele não respondeu no :data:`PRAZO_POR_DENTRO_S`."""
     processo = await asyncio.create_subprocess_exec(
         sys.executable, "-I", "-S", str(POR_DENTRO_DA_CAIXA), str(pid),
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
@@ -1459,7 +1240,6 @@ async def mudar_por_dentro_da_caixa(pid: int, pedido: dict[str, Any]) -> dict[st
 
 
 def _o_sys_dos_aparelhos(nos: Sequence[str], retrato: RetratoDosHubs | None = None) -> list[str]:
-    """Do ``/sys``, só o aparelho de cada nó (:func:`_o_sys_dos_achados`)."""
     achados: list[tuple[str, str]] = []
     for no in dict.fromkeys(nos):
         try:
@@ -1476,16 +1256,6 @@ def _o_sys_dos_aparelhos(nos: Sequence[str], retrato: RetratoDosHubs | None = No
 
 def _o_sys_dos_achados(achados: Sequence[tuple[str, str]],
                        retrato: RetratoDosHubs | None = None) -> list[str]:
-    """O aparelho de cada ``(link, pasta do nó)`` e os links que o acham: o
-    ``/sys/dev/char/<maior>:<menor>``, o ``/sys/class/<classe>/<nó>`` e, no USB, o
-    ``/sys/bus/usb/devices/<aparelho>``.
-
-    O aparelho USB vem pelo hub dele, vivo, com os outros aparelhos do hub cobertos: o que sai do
-    USB e volta na mesma porta (o ``RESET;`` do adaptador) segue à vista da caixa. Fora do USB
-    vem a pasta de :func:`_o_aparelho_do_sys`. ``retrato`` recebe, de cada filho dos hubs, o
-    ``inode`` do coberto e o VID:PID do que fica à vista: a vigia (:func:`irmaos_a_vista`) reabre
-    a caixa quando o hub mostra o que a caixa não cobre.
-    """
     donos = [(liga, real, *_o_aparelho_do_sys(real)) for liga, real in achados]
     usb = {pasta for _, _, pasta, e_usb in donos if e_usb}
     argv: list[str] = []
@@ -1513,13 +1283,11 @@ def _o_sys_dos_achados(achados: Sequence[tuple[str, str]],
 
 
 def _sinteticas(manifesto: Manifesto) -> list[str]:
-    """As pastas sintéticas que a permissão pede (:data:`SINTETICA_COM_A_PERMISSAO`)."""
     return [pasta for permissao, pasta in SINTETICA_COM_A_PERMISSAO.items()
             if permissao in manifesto.permissoes]
 
 
 def _devolvidos(manifesto: Manifesto, entram: Sequence[str]) -> list[str]:
-    """O que volta do que não entra: o barramento com ``bluetooth``, o DNS com rede."""
     caminhos = [c for permissao, lista in DEVOLVIDO_COM_A_PERMISSAO.items()
                 if permissao in manifesto.permissoes for c in lista]
     if manifesto.rede not in ("nenhuma", "maquina"):
@@ -1536,8 +1304,6 @@ def _sob(caminho: str, raizes: Sequence[str]) -> bool:
 
 def _executavel_a_vista(comando: list[str], entram: Sequence[str],
                         argv: list[str]) -> list[str]:
-    """O executável fora das raízes que entram (o ``python3`` de um venv) roda pelo alvo real;
-    o alvo que também fica fora entra sozinho, ou com a pasta dele no ``/opt``."""
     if not comando or not comando[0].startswith("/") or _sob(comando[0], entram):
         return comando
     real = os.path.realpath(comando[0])
@@ -1551,7 +1317,6 @@ def _executavel_a_vista(comando: list[str], entram: Sequence[str],
 
 
 def pastas_dos_jogos(manifesto: Manifesto, casa: Path) -> tuple[Path, ...]:
-    """As pastas ``steamapps`` reais de toda biblioteca da casa, só com a permissão ``jogos``."""
     if "jogos" not in manifesto.permissoes:
         return ()
     from hefesto_dualsense4unix.integrations.steam_launch_options import pastas_steamapps
@@ -1566,14 +1331,6 @@ def pastas_dos_jogos(manifesto: Manifesto, casa: Path) -> tuple[Path, ...]:
 
 
 def _execucao_da_sessao(xdg: str | None, porta: Path) -> tuple[Path, ...]:
-    """Os diretórios de execução que a caixa esconde.
-
-    A porta mora em ``<execução da sessão>/<produto>/mods.sock``, ao lado do
-    socket principal. Sem ``XDG_RUNTIME_DIR`` no ambiente, o ``platformdirs``
-    ainda resolve ``/run/user/<uid>``, e não a ``HOME``: o avô da porta é o
-    diretório que guarda o socket principal e os da sessão (barramento,
-    servidor de som, Wayland), e ele se esconde junto com o ``XDG_RUNTIME_DIR``.
-    """
     pastas: list[Path] = []
     for pasta in (Path(xdg) if xdg else None, porta.parent.parent):
         if pasta is not None and pasta != Path(pasta.anchor) and pasta not in pastas:
@@ -1603,7 +1360,6 @@ def pasta_de_dados_fechada(dados: Path) -> None:
 
 
 def _ha_jogo_aberto() -> bool:
-    """A pergunta que a troca no fim do jogo faz; na dúvida, há jogo."""
     from hefesto_dualsense4unix.app.actions.troca_no_fim_do_jogo import _jogo_aberto
 
     return _jogo_aberto()
@@ -1618,8 +1374,6 @@ def _acordar_com(evento: asyncio.Event) -> Callable[[object], None]:
 
 
 def _registrar_o_termino_da_vigia(tarefa: asyncio.Task[None]) -> None:
-    """A vigia do registro só termina cancelada, por :meth:`Supervisor.parar`; qualquer outro fim
-    entra no diário: sem a vigia, ligar, desligar, instalar e atualizar deixam de valer."""
     if tarefa.cancelled():
         return
     erro = tarefa.exception()
@@ -1627,8 +1381,6 @@ def _registrar_o_termino_da_vigia(tarefa: asyncio.Task[None]) -> None:
 
 
 class Supervisor:
-    """Obedece ao registro: abre o que está ligado, para o que não está."""
-
     def __init__(
         self,
         bus: EventBus,
@@ -1720,7 +1472,6 @@ class Supervisor:
         self._gravar_estado()
 
     def _linha_do_estado(self, mod_id: str, estado: EstadoDaModificacao) -> dict[str, Any]:
-        """A linha da extensão no arquivo: o estado do processo e a conta das recusas da porta."""
         linha: dict[str, Any] = asdict(estado)
         recusas = self.porta.recusas_de(mod_id)
         if recusas is not None:
@@ -1732,7 +1483,6 @@ class Supervisor:
         return linha
 
     def _avisar_a_recusa(self, mod_id: str) -> None:
-        """A conta vai ao arquivo a cada :data:`PISO_DA_GRAVACAO_DAS_RECUSAS_S`; a última grava."""
         if mod_id not in self._estados:
             return
         espera = self._gravou_as_recusas_em + PISO_DA_GRAVACAO_DAS_RECUSAS_S - time.monotonic()
@@ -1809,7 +1559,6 @@ class Supervisor:
                 self.lugares.estado.unlink()
 
     async def _ouvir_o_parar(self, fila: asyncio.Queue[Any]) -> None:
-        """O gesto ``para`` abre uma conferência de :attr:`prazo_do_parar_curto_s`."""
         try:
             while True:
                 gesto = await fila.get()
@@ -1824,8 +1573,6 @@ class Supervisor:
             self.bus.unsubscribe(EventTopic.ACESSORIOS_GESTO, fila)
 
     async def _ouvir_o_jogo(self, fila: asyncio.Queue[Any]) -> None:
-        """O jogo em cena muda: cada extensão aberta recebe a cópia das opções com o valor
-        próprio dele por cima (:func:`opcoes.deixar_o_em_cena`); sem jogo, o padrão."""
         try:
             while True:
                 carga = await fila.get()
@@ -1840,13 +1587,6 @@ class Supervisor:
             self.bus.unsubscribe(EventTopic.JOGO_IDENTIDADE, fila)
 
     async def conferir_o_parar(self, mod: str | None = None) -> bool:
-        """Depois do ``para``, a modificação devolveu ``ligado: false`` a tempo? Senão, é encerrada.
-
-        Devolve ``True`` quando o supervisor a encerrou. Quem já estava desligada (``ligado: false``
-        antes do gesto) ou não tem processo do supervisor fica como está. Sempre pelo PID que o
-        supervisor criou, nunca por nome; a vigia reabre a modificação como reabre qualquer queda.
-        ``mod`` é o alvo do «Parar tudo» da janela: o estado de outra extensão não é conferido.
-        """
         antes = self._estado_para_o_parar(mod)
         if not isinstance(antes, dict) or antes.get("ligado") is False:
             return False
@@ -1863,7 +1603,6 @@ class Supervisor:
         return True
 
     def _estado_para_o_parar(self, mod: str | None) -> Any:
-        """O último estado que o parar confere: o do barramento, ou o da extensão ``mod``."""
         if mod is None:
             return self.bus.ultimo(EventTopic.ACESSORIOS_ESTADO)
         return self.porta.ultimo_estado_de(mod)
@@ -1890,7 +1629,6 @@ class Supervisor:
         self, laco: asyncio.AbstractEventLoop, acordar: asyncio.Event,
         ouvida: tuple[int, Callable[[], None]] | None,
     ) -> tuple[int, Callable[[], None]] | None:
-        """A pasta do registro sob o dono do evento (de novo a cada dono novo); None = sem ele."""
         from hefesto_dualsense4unix.core import o_dono_do_evento as ode
 
         dono = ode.dono_armado()
@@ -1907,7 +1645,6 @@ class Supervisor:
         return dono.epoca, dono.ouvir_a_pasta(pasta, avisar)
 
     def _ate_o_proximo_prazo(self) -> float:
-        """A troca em curso, a próxima conferência do git ou a rede; o piso é uma volta."""
         agora = time.monotonic()
         prazos = [agora + REDE_DO_REGISTRO_S]
         if any(e.estado == "atualizando" for e in self._estados.values()):
@@ -1927,8 +1664,6 @@ class Supervisor:
             logger.error("mods_vigia_falhou", err=str(exc), exc_info=True)
 
     async def _ouvir_o_barramento(self) -> None:
-        """Cada aparelho USB que entra e cada HID que entra ou sai acorda a vigia na hora
-        (:meth:`_conferir_os_aparelhos`); sem o uevent do kernel, fica a volta do registro."""
         from hefesto_dualsense4unix.daemon.subsystems.ouvido_do_usb import (
             abrir_o_netlink,
             eventos_de,
@@ -1948,21 +1683,11 @@ class Supervisor:
             sock.close()
 
     async def _conferir_os_aparelhos(self) -> None:
-        """A caixa aberta segue o que o ``/sys`` mostra, e a cada volta só um passa por aqui.
-
-        Por dentro, sem reabrir (:meth:`_mudar_por_dentro`): cobre o aparelho que o hub vivo
-        mostra e refaz a pasta sintética do HID. Se não dá, reabre. O declarado que entrou
-        depois reabre em duas voltas seguidas com o nó novo; o ``pela_porta``, só fora do
-        ``/sys`` da caixa; a segunda antes de :data:`JANELA_DO_LACO_DOS_APARELHOS_S` não sai.
-        """
         async with self._vez_da_vigia:
             for mod_id, vigiada in list(self._vigiadas.items()):
                 await self._conferir_uma(mod_id, vigiada)
 
     async def _mudar_por_dentro(self, mod_id: str, vigiada: _Vigiada) -> str | None:
-        """Cobre os irmãos à vista e refaz os links do HID na caixa aberta; devolve o motivo de
-        reabrir (``hub_saiu``, ``cobertura_falhou``, ``escape``: :func:`a_caixa_escapa`), ou
-        ``None`` quando a caixa segue aberta."""
         manifesto, processo = vigiada.manifesto, vigiada.processo
         assert manifesto is not None and processo is not None
         irmaos, sairam = ((await asyncio.to_thread(irmaos_a_vista, vigiada.retrato))
@@ -2027,11 +1752,6 @@ class Supervisor:
             await self._comecar(entrada)
 
     def _talvez_atualizar(self) -> None:
-        """Abre a conferência da primeira extensão do git cujo intervalo passou.
-
-        Uma por vez, numa tarefa à parte: o ``atualizar`` desliga a extensão viva e espera
-        a vigia pará-la, e a vigia é esta volta, que não pode esperar por ele.
-        """
         if self._atualizando is not None and not self._atualizando.done():
             return
         registro = self._registro_lido
@@ -2051,19 +1771,10 @@ class Supervisor:
             return
 
     def _espera_curta(self, entrada: Entrada) -> float:
-        """A volta que a conferência faz depois de uma falha ou de um jogo aberto."""
         intervalo = max(float(entrada.intervalo_da_atualizacao_s), self.piso_da_atualizacao_s)
         return min(intervalo, max(self.espera_depois_da_falha_s, self.piso_da_atualizacao_s))
 
     async def atualizar_sozinha(self, entrada: Entrada) -> bool:
-        """Pergunta ao endereço se há commit novo e, havendo, atualiza como o «Atualizar».
-
-        Devolve ``True`` quando o código trocou. Sem rede, sem novidade ou com a versão nova
-        esperando o «Atualizar» (permissão nova, tag que deixou de ser a oficial), a extensão
-        fica na versão de agora, viva como estava. A extensão com processo vivo não troca com
-        jogo aberto (a pergunta roda fora do laço, só quando há commit novo): a conferência volta
-        na espera de depois de uma falha. A recusa do manifesto volta no intervalo da extensão.
-        """
         intervalo = max(float(entrada.intervalo_da_atualizacao_s), self.piso_da_atualizacao_s)
         espera = self._espera_curta(entrada)
         self._proxima_conferencia[entrada.id] = time.monotonic() + intervalo
@@ -2101,8 +1812,6 @@ class Supervisor:
         return False
 
     async def _conferir_o_registro(self) -> None:
-        """Uma volta da vigia: o registro mudou (outro mtime ou outro inode), ou a troca que
-        segurava uma extensão parada acabou sem ele mudar?"""
         try:
             if self._marca() != self._marca_do_registro or self._troca_que_acabou():
                 await self.reconciliar()
@@ -2123,7 +1832,6 @@ class Supervisor:
         return (st.st_mtime_ns, st.st_ino)
 
     async def reconciliar(self) -> None:
-        """Lê o registro, traz os estilos das extensões e põe os processos de acordo com ele."""
         self._marca_do_registro = self._marca()
         try:
             registro = ler_registro(self.lugares.registro)
@@ -2295,12 +2003,9 @@ class Supervisor:
                 )
 
     def _o_degrau(self, degrau: int) -> float:
-        """A espera do ``degrau`` (de 0): :attr:`espera_longa_s`, dobrando até o teto."""
         return min(self.espera_longa_s * float(2 ** degrau), self.teto_da_espera_longa_s)
 
     async def _esperar_o_degrau_longo(self, vigiada: _Vigiada, espera_s: float) -> bool:
-        """Depois da rajada de quedas, espera ``espera_s`` para tentar de novo; ``False`` quando a
-        parada chegou. A mudança do registro desta extensão acorda a espera e zera a conta."""
         vigiada.acordar.clear()
         vigiada.na_espera_longa = True
         parar = asyncio.create_task(vigiada.quer_parar.wait())
@@ -2317,8 +2022,6 @@ class Supervisor:
 
     async def _conferir_a_apresentacao(self, vigiada: _Vigiada, pid: int, diario: Path,
                                        caixa: str, sem_caixa: str, quedas: int) -> None:
-        """O processo vivo só vira «rodando» quando a ficha dele se apresenta à porta; sem a
-        apresentação no prazo fica «sem_resposta», sem matar, e a tardia leva a «rodando»."""
         assert self.prazo_da_apresentacao_s is not None
         if await self.porta.esperar_a_apresentacao(vigiada.ficha, self.prazo_da_apresentacao_s):
             self._marcar(vigiada.mod_id, EstadoDaModificacao(
@@ -2337,7 +2040,6 @@ class Supervisor:
                 "rodando", pid=pid, caixa=caixa, motivo=sem_caixa, quedas=quedas))
 
     async def _provar_depois_de_estavel(self, entrada: Entrada | None, ficha: str = "") -> None:
-        """A versão trocada que fica estável, e com ``ficha`` se apresentou, deixa de voltar."""
         if entrada is None or not entrada.em_prova:
             return
         await asyncio.sleep(self.estavel_s)
@@ -2349,8 +2051,6 @@ class Supervisor:
             logger.warning("mods_prova_nao_gravou", mod=entrada.id, err=str(exc))
 
     async def _voltar_para_a_anterior(self, mod_id: str) -> str:
-        """A versão recém-trocada que caiu até parar volta para a guardada; devolve o motivo,
-        ou vazio quando não havia para onde voltar. A vigia reabre a extensão pelo registro."""
         entrada = self._registro_lido.get(mod_id)
         if entrada is None or not entrada.em_prova:
             return ""
@@ -2378,7 +2078,6 @@ class Supervisor:
     async def _abrir(
         self, vigiada: _Vigiada, manifesto: Manifesto, diario: Path
     ) -> asyncio.subprocess.Process | None:
-        """O processo, ou ``None`` quando a parada chegou no meio: nada fica aberto."""
         assert manifesto.processo is not None
         codigo = self.lugares.codigo / manifesto.id
         dados = self.lugares.dados / manifesto.id
@@ -2501,13 +2200,9 @@ class Supervisor:
         return processo
 
     def _pede_o_filtro(self, manifesto: Manifesto) -> bool:
-        """A extensão com ``bluetooth`` na caixa fala com o BlueZ pelo proxy, nunca pelo
-        barramento do sistema inteiro."""
         return bool(self.bwrap) and "bluetooth" in manifesto.permissoes
 
     async def _abrir_o_proxy(self, vigiada: _Vigiada, mod_id: str) -> None:
-        """Abre o ``xdg-dbus-proxy`` de ``mod_id`` com o :data:`FILTRO_DO_BLUEZ` e espera o aviso
-        de pronto. A ponta de leitura do cano fica aberta: ao fechar, o proxy sai."""
         assert self.proxy_dbus is not None
         soquete = self.porta.caminho.parent / f"bluez-{mod_id}.sock"
         soquete.unlink(missing_ok=True)
@@ -2542,7 +2237,6 @@ class Supervisor:
             raise OSError("o xdg-dbus-proxy saiu antes de abrir o soquete")
 
     async def _soltar_o_proxy(self, vigiada: _Vigiada) -> None:
-        """Fecha o cano, para o proxy e apaga o soquete; sem proxy aberto, não faz nada."""
         proxy, vigiada.proxy = vigiada.proxy, None
         sincronia, vigiada.sincronia = vigiada.sincronia, None
         soquete, vigiada.soquete = vigiada.soquete, None
@@ -2562,8 +2256,6 @@ class Supervisor:
 
     def _abridor_dos_aparelhos(self, manifesto: Manifesto,
                                ficha: str) -> Callable[[Any], int] | None:
-        """O que a porta chama no ``aparelho.abrir`` desta execução; ``None`` sem aparelho
-        declarado. A cada pedido, o «sim» e a chave se conferem de novo (:meth:`_o_sim_vale`)."""
         if "aparelhos" not in manifesto.permissoes or not manifesto.aparelhos:
             return None
 
@@ -2572,9 +2264,6 @@ class Supervisor:
         return abrir
 
     def _o_sim_vale(self, mod_id: str, ficha: str) -> list[str]:
-        """O registro de agora diz que a extensão está ligada e que ``aparelhos`` tem o «sim», e
-        a execução que pede é a que está de pé; devolve os aparelhos aceitos. Senão,
-        ``ValueError`` com a frase da recusa."""
         try:
             entrada = ler_registro(self.lugares.registro).get(mod_id)
         except InstalacaoRecusadaError as exc:
@@ -2589,8 +2278,6 @@ class Supervisor:
         return list(entrada.aparelhos_aceitos or [])
 
     async def _ligar_a_chave(self, mod_id: str) -> bool:
-        """A chave da extensão ``mod_id`` gravada ligada, como o clique da janela; ``False`` sem a
-        ``chave`` no manifesto instalado."""
         try:
             manifesto = await asyncio.to_thread(manifesto_instalado, mod_id, lugares=self.lugares)
             if not manifesto.chave:
@@ -2642,9 +2329,6 @@ def _desce_de(pid: int, alvo: int) -> bool:
 
 
 def a_extensao_na_caixa(pid: int) -> int | None:
-    """Na caixa, ``pid`` é o ``bwrap`` (ou o ``pasta``) de fora, e a extensão é o primeiro
-    descendente, em largura, que mora num espaço de PID mais fundo sem ser o ``init`` dele.
-    Sem caixa, nenhum."""
     fila = _filhos(pid)
     while fila:
         atual = fila.pop(0)
@@ -2675,11 +2359,6 @@ def _avisar_o_grupo_preso(pid: int, alvo: int) -> bool:
 
 
 def avisar_o_grupo_da_extensao(pid: int) -> None:
-    """``SIGTERM`` ao grupo da extensão na caixa (:func:`a_extensao_na_caixa`), que o
-    ``--new-session`` pôs fora do grupo de ``pid``. O alvo fica preso por ``pidfd`` antes do
-    sinal: com o descritor aberto, ele ainda desce de ``pid``, ainda mora no espaço mais fundo
-    e ainda vive; o grupo de quem sinaliza nunca é alvo. Sem caixa, ou se uma conferência
-    falha, o ``SIGTERM`` vai ao grupo de ``pid``."""
     alvo = a_extensao_na_caixa(pid)
     if alvo is not None and _avisar_o_grupo_preso(pid, alvo):
         return
@@ -2688,8 +2367,6 @@ def avisar_o_grupo_da_extensao(pid: int) -> None:
 
 
 async def parar_o_grupo(processo: asyncio.subprocess.Process, prazo: float) -> int | None:
-    """``SIGTERM`` ao grupo da extensão (:func:`avisar_o_grupo_da_extensao`); ``SIGKILL`` ao
-    grupo do PID criado no fim do prazo."""
     pid = processo.pid
     avisar_o_grupo_da_extensao(pid)
     espera = asyncio.ensure_future(processo.wait())
@@ -2705,13 +2382,6 @@ async def parar_o_grupo(processo: asyncio.subprocess.Process, prazo: float) -> i
 
 
 def supervisor_do_servico(daemon: Any) -> Supervisor | None:
-    """O supervisor ligado ao serviço vivo (barramento, IPC e estado do jogo).
-
-    ``None`` na instância isolada (o ``--fake`` e todo socket de nome próprio):
-    a instância divide a casa com o serviço de verdade, e abrir as modificações dali
-    trocaria a porta dele pela sua e abriria cada modificação duas vezes. É a
-    mesma regra que já isola o socket e a trava de instância do ``--fake``.
-    """
     if ipc_socket_name() != IPC_SOCKET_DEFAULT_NAME:
         logger.info("mods_fora_da_instancia_isolada", socket=ipc_socket_name())
         return None

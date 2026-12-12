@@ -1,4 +1,3 @@
-"""Tray icon do HefestoApp: close-to-tray + atalhos rápidos."""
 # ruff: noqa: E402
 from __future__ import annotations
 
@@ -59,7 +58,6 @@ _EVENTOS_QUE_MUDAM = frozenset({
 
 
 def _desktop_is_cosmic() -> bool:
-    """True se XDG_CURRENT_DESKTOP/XDG_SESSION_DESKTOP indicam COSMIC."""
     desktops = (
         os.environ.get("XDG_CURRENT_DESKTOP", "")
         + ":"
@@ -68,10 +66,6 @@ def _desktop_is_cosmic() -> bool:
     return "cosmic" in desktops
 
 def _bandeja_xembed_de_pe() -> bool | None:
-    """A bandeja XEmbed do X11 mostra o ícone (o AppIndicator a usa sem o watcher)?
-
-    ``False`` fora do X11, onde não há XEmbed; ``None`` quando o servidor X não responde.
-    """
     tela = Gdk.Display.get_default()
     if tela is None or "X11" not in type(tela).__name__:
         return False
@@ -95,7 +89,6 @@ def _bandeja_xembed_de_pe() -> bool | None:
 
 ShowFn = Callable[[], None]
 def _painel_recolore_simbolico() -> bool:
-    """O painel desta sessão sabe desenhar o ícone SIMBÓLICO em SVG?"""
     sessao = (
         os.environ.get("XDG_CURRENT_DESKTOP", "")
         + " "
@@ -118,8 +111,6 @@ ServicoFn = Callable[[str], bool]
 
 @dataclass
 class AppTray:
-    """Controla o tray; ao clicar abre janela, 'Sair' encerra o processo."""
-
     on_show_window: ShowFn
     on_quit: QuitFn
     on_list_profiles: ListProfilesFn
@@ -180,7 +171,6 @@ class AppTray:
         return self._start_deferred()
 
     def _start_deferred(self) -> bool:
-        """Cria o indicator de fato. Roda imediatamente em GNOME/KDE/etc"""
         import gi as _gi
 
         indicator_cls, category = self._resolve_indicator(_gi)
@@ -244,16 +234,6 @@ class AppTray:
         return True
 
     def _probe_watcher_with_retries(self, attempt: int) -> bool:
-        """Probe StatusNotifierWatcher com retries, em toda sessão.
-
-        As tentativas cobrem o login: o painel pode registrar o watcher segundos depois da bandeja
-        do autostart (5,5 s medidos em 25/11/2026 numa sessão COSMIC), e o veredito só sai depois
-        de `_WATCHER_PROBE_RETRIES` sondas, uma a cada `_WATCHER_PROBE_RETRY_MS`.
-
-        Só avisa se TODAS falharem com a certeza de que o ícone não aparece, e então diz a quem
-        chamou (`on_sem_hospedeiro`). Não sabe quem não conseguiu perguntar ao D-Bus, e quem tem a
-        bandeja XEmbed do X11 mostra o ícone sem o watcher: nos dois, o ícone fica e nada se avisa.
-        """
         ha_watcher = statusnotifierwatcher_available()
         if ha_watcher:
             logger.debug("statusnotifierwatcher_disponivel_apos_retry", attempt=attempt)
@@ -278,10 +258,6 @@ class AppTray:
 
     @staticmethod
     def _maybe_notify_tray_missing() -> None:
-        """Emite notify de tray indisponível só se ainda não avisou (flag persistente).
-
-        A frase é a do ambiente da sessão (`app/ambiente.py`): o que ligar muda do COSMIC ao GNOME.
-        """
         from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
 
         try:
@@ -392,7 +368,6 @@ class AppTray:
             self._tick_refresh()
 
     def _ouvir_as_telas(self) -> None:
-        """Uma tela que volta aplica a troca de perfis que chegou enquanto não havia nenhuma."""
         tela = Gdk.Display.get_default()
         if tela is None or tela is self._tela:
             return
@@ -406,12 +381,10 @@ class AppTray:
 
     @staticmethod
     def _ha_tela_para_perguntar() -> bool:
-        """Cada widget novo pergunta ao GTK a escala da tela 0; sem tela, vira aviso."""
         tela = Gdk.Display.get_default()
         return tela is None or tela.get_n_monitors() > 0
 
     def _montar_os_atos_do_jogo(self) -> None:
-        """«Ligado/Desligado» e «Reconectar controles» — os da aba Jogar."""
         if self._menu is None:
             return
         if self.on_set_modo is None and self.on_reconectar is None:
@@ -438,7 +411,6 @@ class AppTray:
             self._menu.append(item)
 
     def _montar_os_atos_do_servico(self) -> None:
-        """«Reiniciar o serviço» e o par «Parar»/«Ativar» — os da aba Sistema."""
         if self._menu is None or self.on_servico is None:
             return
 
@@ -456,7 +428,6 @@ class AppTray:
         self._menu.append(self._servico_item)
 
     def _ao_escolher_o_modo(self, item: Any, ligado: bool) -> None:
-        """Só age no rádio que ACABOU de ser marcado, e nunca no eco da pintura."""
         if self._pintando_o_modo or not item.get_active():
             return
         definir = self.on_set_modo
@@ -465,17 +436,6 @@ class AppTray:
                 lambda: definir(ligado), "apptray_modo_nao_pegou", ligado=ligado))
 
     def _ao_sair(self) -> None:
-        """«Sair» PARA o serviço e só então fecha o ícone.
-
-        DESLIGAR-O-HEFESTO-DEVOLVE-O-CONTROLE-AO-LINUX-01 (08/10/2026): o item
-        só chamava o ``on_quit`` (``Gtk.main_quit``), então o ícone sumia e o
-        daemon seguia de pé segurando o controle: quem clica em «Sair» acredita
-        que o Hefesto acabou. O ato é o MESMO do «Parar o serviço» (e da aba
-        Sistema): ``on_servico("stop")``, fora do fio da janela. Se a parada
-        falha, o ícone FICA e o aviso vai ao registro e à tela — sumir com o ícone de um
-        serviço que segue rodando é o defeito que este ato cura. Sem
-        ``on_servico`` (um tray sem serviço para parar) só sai.
-        """
         if self.on_servico is None:
             self.on_quit()
             return
@@ -506,18 +466,12 @@ class AppTray:
         )
 
     def _ao_mexer_no_servico(self, _item: Any) -> None:
-        """Para quando está de pé; liga quando está parado."""
         if self.on_servico is None:
             return
         self._chamar_sem_cair(
             lambda: self._mexer_no_servico("stop" if self._servico_de_pe else "start"))
 
     def _mexer_no_servico(self, verbo: str) -> None:
-        """`restart`, `start` e `stop` fora do fio da janela, como o «Sair» (`_ao_sair`).
-
-        A unit é `Type=notify`: o `start` e o `restart` só voltam com o IPC de pé (até o
-        `TimeoutStartSec` da unit), e chamar na thread do GTK congelaria a bandeja nesse tempo.
-        """
         servico = self.on_servico
         if servico is None:
             return
@@ -528,8 +482,6 @@ class AppTray:
 
     @staticmethod
     def _com_aviso(ato: Any, aviso: str) -> Any:
-        """O `ato` que, ao dar `False` ou levantar, diz `aviso` a quem usa (na thread worker)."""
-
         def _avisar() -> None:
             notify(
                 summary=identidade.atual().nome_longo,
@@ -551,7 +503,6 @@ class AppTray:
         return _com_o_aviso
 
     def _ao_escolher_o_perfil(self, nome: str) -> None:
-        """O clique num perfil: a troca vai à thread worker, e a que não pegou avisa."""
         trocar = self.on_switch_profile
         aviso = _("Não consegui trocar para o perfil «{nome}».").format(nome=nome)
         self._chamar_sem_cair(lambda: self._fora_do_fio(
@@ -560,7 +511,6 @@ class AppTray:
 
     @staticmethod
     def _fora_do_fio(ato: Any, evento: str, **campos: Any) -> None:
-        """Roda ``ato`` na thread worker; o que não pegou vira ``evento`` no diário."""
         from hefesto_dualsense4unix.app.ipc_bridge import run_in_thread
 
         def _terminou(deu_certo: Any) -> bool:
@@ -576,14 +526,12 @@ class AppTray:
 
     @staticmethod
     def _chamar_sem_cair(acao: Any) -> None:
-        """O tray NUNCA cai por causa de um clique — nem por IPC, nem por bug."""
         try:
             acao()
         except Exception as erro:
             logger.warning("apptray_acao_falhou", erro=str(erro))
 
     def _pintar_o_estado_dos_atos(self, state: dict[str, Any] | None) -> None:
-        """Põe os rótulos e as posições no estado de AGORA, a cada tique."""
         de_pe = isinstance(state, dict)
         self._servico_de_pe = de_pe
         if self._servico_item is not None:
@@ -606,7 +554,6 @@ class AppTray:
 
     @staticmethod
     def _modo_de_agora(state: dict[str, Any] | None) -> bool | None:
-        """`True` Ligado · `False` Desligado · `None` não se sabe."""
         if not isinstance(state, dict):
             return None
         try:
@@ -623,7 +570,6 @@ class AppTray:
         return False
 
     def _tick_da_conferencia(self) -> bool:
-        """A conferência sem a janela, num fio próprio: o prazo é do atualizador."""
         def _conferir() -> None:
             try:
                 from hefesto_dualsense4unix.app.actions.atualizador import conferir_sem_a_janela
@@ -636,7 +582,6 @@ class AppTray:
         return True
 
     def _tick_refresh(self) -> bool:
-        """Dispara a coleta de perfis + estado em thread worker (não bloqueia GTK)."""
         if self._refresh_inflight:
             self._refazer_ao_fim = True
             return True
@@ -653,7 +598,6 @@ class AppTray:
     def _collect_refresh_data(
         self,
     ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
-        """Coleta perfis e estado no worker (bloqueante, FORA da thread GTK)."""
         profiles = self.on_list_profiles()
         state: dict[str, Any] | None = None
         if self.on_state is not None:
@@ -664,7 +608,6 @@ class AppTray:
         return profiles, state
 
     def _on_refresh_done(self, data: Any) -> bool:
-        """Callback de sucesso (thread GTK via GLib.idle_add): renderiza tudo."""
         self._refresh_inflight = False
         profiles, state = data
         self._render_profiles(profiles)
@@ -673,7 +616,6 @@ class AppTray:
         return False
 
     def _on_refresh_failed(self, _exc: Exception) -> bool:
-        """Callback de falha (thread GTK): só libera o guard; mantém UI estável."""
         self._refresh_inflight = False
         self._refazer_se_pediram()
         return False
@@ -694,7 +636,6 @@ class AppTray:
         )
 
     def _render_profiles(self, profiles: list[dict[str, Any]]) -> None:
-        """Refaz o submenu só quando a lista ou o perfil ativo mudou, e só com tela."""
         if self._profiles_submenu is None:
             return
         desejado = self._o_que_o_submenu_mostra(profiles)
@@ -731,7 +672,6 @@ class AppTray:
         self._perfis_no_menu = desejado
 
     def _ensinar_o_caminho_do_icone(self, icone: str) -> None:
-        """Diz ao PAINEL onde o arquivo do ícone mora, em vez de só o nome."""
         definir_caminho = getattr(self._indicator, "set_icon_theme_path", None)
         if definir_caminho is None:
             return
@@ -752,7 +692,6 @@ class AppTray:
 
     @staticmethod
     def _preferred_icon() -> str:
-        """Nome do ícone a pedir ao painel, em ordem de preferência."""
         theme = Gtk.IconTheme.get_default()
         if theme is None:
             return TRAY_ICON_FALLBACK
@@ -783,7 +722,6 @@ class AppTray:
 
 
 def probe_gi_availability() -> tuple[bool, str]:
-    """Verifica se GTK3 + AppIndicator estão importáveis."""
     try:
         import gi
     except ImportError:

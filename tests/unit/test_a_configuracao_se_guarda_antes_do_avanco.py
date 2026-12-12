@@ -1,14 +1,3 @@
-"""D-2011-A-CONFIGURACAO-SE-GUARDA-ANTES-DO-AVANCO: o avanço que muda perfis guarda a cópia.
-
-O avanço do ``dev`` que muda ``profiles/`` ou ``mods/`` guarda antes uma cópia datada da
-configuração de quem usa, com o commit de origem no nome, e mantém as três mais novas; o que não
-os toca não copia nada, e a cópia que não coube segura o avanço. Repositório e lar de mentira.
-
-AS MORDIDAS (feitas com a cura devolvida): sem a cópia reprova o caso do perfil byte a byte; a
-faixa que copia sempre reprova o caso do avanço que não toca; sem a poda reprova o caso da quarta
-cópia; o avanço que segue sem a cópia e a metade da cópia que fica no lugar reprovam o caso da
-cópia que não coube.
-"""
 from __future__ import annotations
 
 import shutil
@@ -19,7 +8,7 @@ import pytest
 
 from hefesto_dualsense4unix.app.actions import atualizador as at
 from hefesto_dualsense4unix.app.actions import versao_ao_abrir as va
-from tests.unit import test_o_app_abre_na_versao_mais_recente_do_dev as base
+from tests.unit import apoio_o_app_abre_na_versao_mais_recente_do_dev as base
 
 Casa = base.Casa
 casa = base.casa
@@ -56,7 +45,6 @@ def _avancar(casa: Casa, caminho: str, **ganchos: Any) -> bool:
 @pytest.mark.parametrize("caminho", [PERFIS, EXTENSOES])
 def test_o_avanco_que_muda_perfis_ou_extensoes_guarda_a_copia_byte_a_byte(
         casa: Casa, lar: Path, caminho: str) -> None:
-    """D-2011-A-CONFIGURACAO-SE-GUARDA-ANTES-DO-AVANCO: a cópia nasce antes do avanço."""
     antes = casa.topo()
     assert _avancar(casa, caminho)
     [copia] = _copias(casa)

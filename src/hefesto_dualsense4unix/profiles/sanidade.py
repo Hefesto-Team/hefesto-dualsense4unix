@@ -1,4 +1,3 @@
-"""Verificador SEMÂNTICO dos perfis — o que o schema aceita mas machuca."""
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -21,7 +20,7 @@ MAX_CATCH_ALL_TOLERADOS = 1
 VOCABULARIO_GENERICO: frozenset[str] = frozenset(
     {
         "fallback",
-        "padrao",  # (noqa-acento)
+        "padrao",
         "default",
         "geral",
         "generico",
@@ -34,7 +33,7 @@ VOCABULARIO_GENERICO: frozenset[str] = frozenset(
         "leitura",
         "video",
         "filme",
-        "musica",  # (noqa-acento)
+        "musica",
         "meu_perfil",
         "personalizado", "freestyle",
         "perfil_padrao",
@@ -45,8 +44,6 @@ VOCABULARIO_GENERICO: frozenset[str] = frozenset(
 
 @dataclass(frozen=True)
 class Achado:
-    """Um problema semântico, com o conserto junto."""
-
     regra: str
     gravidade: str
     mensagem: str
@@ -54,7 +51,6 @@ class Achado:
     perfis: tuple[str, ...] = field(default=())
 
     def linha(self) -> str:
-        """Uma linha de terminal: o problema e o que fazer, nesta ordem."""
         return f"{self.mensagem} — Cura: {self.cura}"
 
 
@@ -66,17 +62,14 @@ def _slug(profile: Profile) -> str:
 
 
 def _e_catch_all(profile: Profile) -> bool:
-    """Catch-all pelo schema (`MatchAny` ou criteria vazio), salvo o perfil só de evento."""
     return bool(profile.e_catch_all) and not profile.so_entra_por_evento
 
 
 def _e_manual(profile: Profile) -> bool:
-    """Perfil só-manual ou só de evento: nunca é candidato do autoswitch, nunca disputa."""
     return isinstance(profile.match, MatchManual) or profile.so_entra_por_evento
 
 
 def _tem_dispensa(profile: Profile) -> bool:
-    """True para o catch-all legítimo AINDA no fundo da escala."""
     return (
         _slug(profile) in CATCH_ALL_LEGITIMOS
         and profile.priority <= PRIORIDADE_DE_FUNDO
@@ -84,7 +77,6 @@ def _tem_dispensa(profile: Profile) -> bool:
 
 
 def _catch_all_vence_especifico(perfis: Sequence[Profile]) -> list[Achado]:
-    """PERFIL-NASCE-CERTO-01/E4: catch-all com prioridade >= a de um específico."""
     catch_all = [p for p in perfis if _e_catch_all(p) and not _tem_dispensa(p)]
     especificos = [
         p for p in perfis if not _e_catch_all(p) and not _e_manual(p)
@@ -116,7 +108,6 @@ def _catch_all_vence_especifico(perfis: Sequence[Profile]) -> list[Achado]:
 
 
 def _catch_all_com_cara_de_jogo(perfis: Sequence[Profile]) -> list[Achado]:
-    """Perfil com cara de jogo e ``match.type == "any"``, menos o Freestyle (é de toda janela)."""
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import e_o_freestyle
     achados: list[Achado] = []
     for p in perfis:
@@ -161,7 +152,6 @@ def _catch_all_com_cara_de_jogo(perfis: Sequence[Profile]) -> list[Achado]:
 
 
 def _alvos(perfil: Profile) -> tuple[frozenset[str], frozenset[str], bool] | None:
-    """Os endereços de janela de um perfil: `(classes, processos, tem_regex)`."""
     match = perfil.match
     classes = getattr(match, "window_class", None)
     processos = getattr(match, "process_name", None)
@@ -176,7 +166,6 @@ def _alvos(perfil: Profile) -> tuple[frozenset[str], frozenset[str], bool] | Non
 
 
 def _podem_disputar(a: Profile, b: Profile) -> bool:
-    """Existe alguma janela do mundo que case com os DOIS?"""
     alvo_a, alvo_b = _alvos(a), _alvos(b)
     if alvo_a is None or alvo_b is None:
         return True
@@ -188,7 +177,6 @@ def _podem_disputar(a: Profile, b: Profile) -> bool:
 
 
 def _prioridades_empatadas(perfis: Sequence[Profile]) -> list[Achado]:
-    """Perfis que DISPUTAM A MESMA JANELA na mesma prioridade."""
     disputantes = [p for p in perfis if not _e_manual(p)]
     por_prioridade: dict[int, list[Profile]] = {}
     for p in disputantes:
@@ -228,7 +216,6 @@ def _prioridades_empatadas(perfis: Sequence[Profile]) -> list[Achado]:
 
 
 def _prioridade_fora_da_faixa(perfis: Sequence[Profile]) -> list[Achado]:
-    """`priority` fora de 0-200, a faixa que a própria janela oferece."""
     achados: list[Achado] = []
     for p in perfis:
         if PRIORIDADE_MINIMA <= p.priority <= PRIORIDADE_MAXIMA:
@@ -245,7 +232,7 @@ def _prioridade_fora_da_faixa(perfis: Sequence[Profile]) -> list[Achado]:
                 cura=(
                     f"reabra '{p.name}' na aba Perfis e escolha a preferência de "
                     "novo; se você não editou o JSON à mão, confira o histórico "
-                    f"com `hefesto-dualsense4unix profile historico {_slug(p)}`"  # (noqa-acento)
+                    f"com `hefesto-dualsense4unix profile historico {_slug(p)}`"
                 ),
                 perfis=(p.name,),
             )
@@ -254,7 +241,6 @@ def _prioridade_fora_da_faixa(perfis: Sequence[Profile]) -> list[Achado]:
 
 
 def _catch_all_demais(perfis: Sequence[Profile]) -> list[Achado]:
-    """Mais de `MAX_CATCH_ALL_TOLERADOS` catch-all sem dispensa no diretório."""
     coringas = [p for p in perfis if _e_catch_all(p) and not _tem_dispensa(p)]
     if len(coringas) <= MAX_CATCH_ALL_TOLERADOS:
         return []
@@ -288,7 +274,6 @@ REGRAS: tuple[Callable[[Sequence[Profile]], list[Achado]], ...] = (
 
 
 def verificar_perfis(perfis: Sequence[Profile]) -> list[Achado]:
-    """Roda TODAS as regras sobre um conjunto de perfis já carregados."""
     achados: list[Achado] = []
     for regra in REGRAS:
         achados.extend(regra(perfis))
@@ -296,31 +281,6 @@ def verificar_perfis(perfis: Sequence[Profile]) -> list[Achado]:
 
 
 def verificar_perfis_do_disco() -> list[Achado]:
-    """Conveniência: carrega o diretório de perfis do XDG e verifica.
-
-    Import local do loader para manter este módulo importável em contexto de
-    teste sem tocar disco algum.
-
-    NOTA DATADA — 26/08/2026. Esta função NÃO deve ganhar chamador de produção,
-    e a razão substitui a que estava escrita no portão de lápides (que a
-    chamava de *"a lacuna mais barata desta lista de fechar — uma chamada"*).
-    MEDIDO: o `doctor` já faz o trabalho inteiro, e faz MELHOR —
-    `cli/cmd_doctor.py::_linhas_perfis` chama `load_all_profiles()` dentro de um
-    `try/except OSError` e só então roda `verificar_perfis` e
-    `linhas_de_relatorio`. Esta conveniência **não tem** o `except OSError`:
-    fiá-la no doctor trocaria a linha *"não deu para ler os perfis: <erro>"* por
-    um traceback na cara de quem foi justamente pedir diagnóstico. Seria piorar
-    o produto para fechar uma lápide.
-    A função fica de pé como atalho de teste — e quem precisar da corrente em
-    produção usa as duas metades separadas, como o doctor usa.
-
-    NOTA DATADA — 28/09/2026 (A-TELA-PERGUNTA-AO-DONO-01): o que caducou é o
-    "não deve ganhar chamador de produção". A razão era o traceback no lugar da
-    linha do doctor, e a razão vale para um chamador SEM guarda. O exame da aba
-    Sistema (`interface/pacotes/a09_sistema.linhas_dos_perfis`) a chama com o
-    `except OSError` do lado de quem chama, como o doctor faz com as duas
-    metades, e a frase de leitura que falhou continua sendo uma linha do exame.
-    """
     from hefesto_dualsense4unix.profiles.loader import load_all_profiles
 
     return verificar_perfis(load_all_profiles())
@@ -329,7 +289,6 @@ def verificar_perfis_do_disco() -> list[Achado]:
 def linhas_de_relatorio(
     achados: Sequence[Achado], *, total_perfis: int | None = None
 ) -> list[tuple[str, str]]:
-    """Formata os achados no par ``(tag, mensagem)`` que o doctor imprime."""
     if not achados:
         quantos = "" if total_perfis is None else f" ({total_perfis} no disco)"
         return [("[ OK ]", f"perfis coerentes entre si{quantos}")]

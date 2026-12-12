@@ -1,21 +1,13 @@
-"""OS-QUATRO-EM-HARMONIA-01, item 6: cada borda do som e da háptica diz o controle.
-
-Em 14/10/2026, com quatro controles, o journal não dizia qual deles saiu do
-``HAPTICS_SELECT``, quanto cada um levava no fio nem a quem o alto-falante
-respondia. Cada borda vira uma linha com o ``uniq`` (a máscara cobre), uma vez
-por mudança e nunca por volta, nos quatro controles.
-"""
-
 from __future__ import annotations
 
 import pytest
 import structlog
 
 from hefesto_dualsense4unix.daemon.subsystems import alto_falante as mod
-from tests.unit import test_a_haptica_chega_a_quem_entra_depois as h
-from tests.unit.test_a_haptica_chega_a_quem_entra_depois import mesa  # noqa: F401
-from tests.unit.test_o_ganho_da_haptica_tem_dono import BRANCO, PRETO, _CaboDeMentira, _dono
-from tests.unit.test_o_mudo_do_microfone_sobrevive_a_reconexao import (
+from tests.unit import apoio_a_haptica_chega_a_quem_entra_depois as h
+from tests.unit.apoio_a_haptica_chega_a_quem_entra_depois import mesa  # noqa: F401
+from tests.unit.apoio_o_ganho_da_haptica_tem_dono import BRANCO, PRETO, _CaboDeMentira, _dono
+from tests.unit.apoio_o_mudo_do_microfone_sobrevive_a_reconexao import (
     KEY_1,
     KEY_2,
     _ctl_com,
@@ -28,7 +20,6 @@ def _eventos(diario: list[dict], nome: str) -> list[dict]:
 
 
 def test_a_borda_do_haptics_select_diz_o_controle_uma_vez() -> None:
-    """MORDIDA: tire o ``haptics_select_borda`` de ``set_haptica_de_audio_for``."""
     ctl = _ctl_com(_handle_recem_nascido(radio=True))
     ctl._handles[KEY_2] = _handle_recem_nascido(radio=False)
     with structlog.testing.capture_logs() as diario:
@@ -42,11 +33,6 @@ def test_a_borda_do_haptics_select_diz_o_controle_uma_vez() -> None:
 
 
 def test_o_volume_do_alto_falante_diz_o_controle_que_o_recebeu() -> None:
-    """Sem ``uniq``, o volume vai ao alvo de saída, e o log diz qual controle ele é.
-
-    MORDIDA: devolva o ``uniq=uniq or ""`` ao ``speaker_volume_set`` e a linha
-    sem endereço sai com o controle em branco.
-    """
     ctl = _ctl_com(_handle_recem_nascido(radio=True))
     ctl._handles[KEY_2] = _handle_recem_nascido(radio=False)
     with structlog.testing.capture_logs() as diario:
@@ -57,7 +43,6 @@ def test_o_volume_do_alto_falante_diz_o_controle_que_o_recebeu() -> None:
 
 
 def test_o_portao_do_cabo_diz_o_controle_dono() -> None:
-    """MORDIDA: tire o ``uniq=dono`` do ``haptica_do_cabo_portao``."""
     cabo = _CaboDeMentira()
     with structlog.testing.capture_logs() as diario:
         cabo.volta(_dono(branco=25, preto=75), [BRANCO, PRETO])
@@ -69,7 +54,6 @@ def test_o_portao_do_cabo_diz_o_controle_dono() -> None:
 def test_o_ganho_do_radio_e_dito_por_controle_na_borda(
     monkeypatch: pytest.MonkeyPatch, quantos: int
 ) -> None:
-    """MORDIDA: tire o ``_dizer_o_ganho_do_radio`` da volta do rádio."""
     uniqs = [f"aabbcc0000{n:02x}" for n in range(1, quantos + 1)]
     pcts = dict(zip(uniqs, (40, 80, 120, 150), strict=False))
     monkeypatch.setattr(mod.GANHO, "pct_que_vale", lambda u: pcts.get(u, 100))
@@ -100,12 +84,8 @@ def test_o_ganho_do_radio_volta_a_ser_dito_quando_o_controle_reentra(
 
 @pytest.mark.parametrize("quantos", [1, 2, 3, 4])
 def test_a_volta_do_radio_diz_o_ganho_de_cada_controle(
-    mesa: h._Mesa, monkeypatch: pytest.MonkeyPatch, quantos: int  # noqa: F811
+    mesa: h._Mesa, monkeypatch: pytest.MonkeyPatch, quantos: int
 ) -> None:
-    """A volta inteira das pontes, de 1 a 4 no rádio: cada um diz o seu ganho, uma vez.
-
-    MORDIDA: tire o ``_dizer_o_ganho_do_radio`` da volta do rádio e o diário cala.
-    """
     radio = (h._P1, h._P2, h._P3, h._P4)[:quantos]
     pcts = dict(zip(radio, (40, 80, 120, 150), strict=False))
     monkeypatch.setattr(mod.GANHO, "pct_que_vale", lambda u: pcts.get(u, 100))

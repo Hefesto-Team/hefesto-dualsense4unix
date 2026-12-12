@@ -1,9 +1,3 @@
-"""D-O-GESTO-DA-PONTE-E-UNIVERSAL-NAO-APRENDE-POR-JOGO (29/08/2026).
-
-NOTA DATADA, 01/12/2026: o PS + R3 gira a barra inteira da aba Jogar (Sony DualSense, Xbox,
-Navegação, Nativo, Steam Input, Nintendo Pro); a sequência de cada jogo é essa, com ou sem
-carimbo.
-"""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -40,8 +34,6 @@ class _FakeStore:
 
 
 class _Daemon:
-    """Daemon dublado. Não toca aparelho, não toca disco, não toca perfil."""
-
     def __init__(self, flavor: str) -> None:
         self.controller = SimpleNamespace()
         self.store = _FakeStore()
@@ -100,13 +92,11 @@ class _Daemon:
 
 @pytest.fixture(autouse=True)
 def _sem_relogio(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Zera a lightbar: estes testes medem DECISÃO, não relógio de pulso."""
     monkeypatch.setattr(hk, "PULSO_SEG", 0.0)
 
 
 @pytest.fixture(autouse=True)
 def _appid_fixo(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O gesto sozinho não sabe em que jogo está; quem sabe é o wrapper. A lista é de mentira."""
     monkeypatch.setattr(hk, "_appid_do_jogo_da_vez", lambda _d: APPID)
     lista: set[str] = set()
     monkeypatch.setattr(hk, "_o_jogo_na_lista_do_steam_input",
@@ -120,7 +110,6 @@ def _appid_fixo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _abrir_como_no_lancamento(daemon: _Daemon, flavor: str, *, carimbo: bool) -> None:
-    """Põe o daemon no estado em que `arm_launch_profile` o deixaria."""
     if carimbo:
         return
     pt.comecar(
@@ -135,7 +124,6 @@ def _abrir_como_no_lancamento(daemon: _Daemon, flavor: str, *, carimbo: bool) ->
 
 
 async def _apertar(daemon: _Daemon, vezes: int) -> list[str]:
-    """Aperta `PS + R3` e devolve a ponte de pé depois de cada aperto."""
     cb = hk.build_next_bridge_callback(daemon)  # type: ignore[arg-type]
     saida = []
     for _ in range(vezes):
@@ -147,7 +135,6 @@ async def _apertar(daemon: _Daemon, vezes: int) -> list[str]:
 class TestOGestoSeComportaIgual:
     @pytest.mark.asyncio
     async def test_as_quatro_sequencias_convergem(self) -> None:
-        """Os quatro jogos do usuário, quatro apertos cada, a MESMA sequência."""
         sequencias: dict[str, list[str]] = {}
         for nome, flavor, carimbo in QUATRO_JOGOS:
             d = _Daemon(flavor)
@@ -166,15 +153,6 @@ class TestOGestoSeComportaIgual:
 
     @pytest.mark.asyncio
     async def test_nenhum_aperto_e_comido(self) -> None:
-        """Toda apertada troca o modo. Seis apertos, seis trocas.
-
-        É a régua direta do que o gesto serve para fazer: testar a ponte sem
-        fechar o jogo. Um aperto que não troca nada é um teste que quem usa não
-        consegue fazer.
-
-        MORDE qualquer `return` antecipado em `_ciclar_ponte` antes do
-        `_aplicar_ponte` — inclusive o ramo `PASSO_PAROU` que existia até hoje.
-        """
         for nome, flavor, carimbo in QUATRO_JOGOS:
             d = _Daemon(flavor)
             _abrir_como_no_lancamento(d, flavor, carimbo=carimbo)
@@ -188,7 +166,6 @@ class TestOPuloSeAnuncia:
     async def test_sem_jogo_o_steam_input_pulado_pisca_a_cor_dele(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Sem jogo da vez o Steam Input não vale para ninguém: o gesto o pula e diz pela luz."""
         pintadas: list[tuple[int, int, int]] = []
 
         async def _espiao(daemon: Any, cores: list[Any]) -> None:
@@ -210,7 +187,6 @@ class TestOPuloSeAnuncia:
     async def test_o_journal_diz_qual_degrau_e_quanto_ele_custa(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """`ponte_escada_pulou_o_degrau_caro`, com o preço de cada um."""
         avisos: list[tuple[str, dict[str, Any]]] = []
         monkeypatch.setattr(
             pt.logger,
@@ -227,7 +203,7 @@ class TestOPuloSeAnuncia:
             "native/-",
             "gamepad/dualsense+steam_input",
         ], f"o journal não anunciou os dois degraus pulados: {avisos}"
-        assert [kw["preco"] for kw in pulados] == [  # (noqa-acento)
+        assert [kw["preco"] for kw in pulados] == [
             pe.SUBIR_REABRINDO_O_JOGO,
             pe.SUBIR_FECHANDO_A_STEAM,
         ], "não disse quanto cada degrau custa"
@@ -235,7 +211,6 @@ class TestOPuloSeAnuncia:
 
 class TestONativoNaoSePerdeEleMudaDeLugar:
     def test_a_escada_do_lancamento_nao_foi_tocada(self) -> None:
-        """A cura mexe no GESTO e em nada mais. A prova, degrau a degrau."""
         assert [d.ponte.chave for d in pe.ESCADA] == [
             "gamepad/dualsense",
             "gamepad/xbox",
@@ -257,7 +232,6 @@ class TestONativoNaoSePerdeEleMudaDeLugar:
         ).armar == pe.ESCADA[0], "o lançamento parou de armar o primeiro degrau"
 
     def test_achado_o_nativo_nao_e_armado_por_caminho_nenhum(self) -> None:
-        """MEDIDO em 30/08/2026, e NÃO consertado: o registro do buraco."""
         armados = []
         for ponte in (
             pe.Ponte(pe.KIND_GAMEPAD, pe.MASCARA_DUALSENSE),
@@ -283,7 +257,6 @@ class TestONativoNaoSePerdeEleMudaDeLugar:
 
     @pytest.mark.asyncio
     async def test_a_ponte_de_pe_e_guardada_para_o_lancamento_seguinte(self) -> None:
-        """É ISTO que torna o pulo seguro, e é a metade de `50f2c9c6` que fica."""
         d = _Daemon("dualsense")
         _abrir_como_no_lancamento(d, "dualsense", carimbo=False)
         await _apertar(d, 2)
@@ -301,7 +274,6 @@ class TestARéguaViveNoTempo:
     async def test_o_pulo_alinha_o_modo_e_nao_carimba_nem_depois_dos_181s(
         self,
     ) -> None:
-        """O tique roda até t+181 s, e o carimbo NÃO pode nascer."""
         d = _Daemon("dualsense")
         _abrir_como_no_lancamento(d, "dualsense", carimbo=False)
         await _apertar(d, 2)

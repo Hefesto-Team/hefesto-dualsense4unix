@@ -1,16 +1,3 @@
-"""UM-GADGET-QUE-NAO-ENUMERA-NAO-CONDENA-OS-OUTROS-01 (12/10/2026).
-
-Medido no diário do daemon de 12/10: às 14h26, 14h31 e 20h02 o P3 e o P4 deram
-``pad_usb_nao_enumerou_fica_o_uhid``, a falha virou um contrato do PROCESSO, e
-dali em diante todo pad nasceu em ``pad_usb_sem_contrato_fica_o_uhid``. A
-leitura do gadget que caiu girou 22.155 vezes em um segundo
-(``pad_usb_leitura_falhou err='[Errno 12]'``), uma linha por volta.
-
-A régua usa a pergunta de VERDADE do contrato (``pad_usb.contrato_que_falta``,
-com os módulos de mentira todos presentes), e não a lista fixa do ensaio: é
-essa lista que lia a falha da enumeração e condenava os pads seguintes.
-"""
-
 from __future__ import annotations
 
 import errno
@@ -32,7 +19,7 @@ from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import (
     EnsaioDoGadget,
     _EspiaoDoDiario,
 )
-from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import TRAVA_S
+from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import TRAVA_S
 
 IDENTIDADE_P3 = "aa:bb:cc:00:00:33"
 IDENTIDADE_P4 = "aa:bb:cc:00:00:44"
@@ -41,8 +28,6 @@ APP_ID = "hefesto-dualsense4unix"
 
 
 class Mesa:
-    """O ensaio do gadget com a pergunta real do contrato e o hidraw por serial."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         self.b = EnsaioDoGadget(monkeypatch, tmp_path)
         self.ug = self.b.ug
@@ -72,21 +57,18 @@ class Mesa:
         return pad_usb.serial_do_pad(pad.mac, pad.player)
 
     def nao_enumera(self, pad: Any) -> None:
-        """O prazo da enumeração vence sem o hidraw, e o tique devolve o pad ao uhid."""
         self.relogio[0] += 16.0 * (1 + len(self.ug._FILA_DA_ENUMERACAO))
         assert self.ate(lambda: pad._gadget_falhou)
         pad.pump_ff()
         assert pad._gadget is None and pad.is_active
 
     def ate(self, condicao: Callable[[], bool]) -> bool:
-        """O encontro com o que o código emite; o prazo é só a trava contra suíte parada."""
         return self.b.esperar(condicao, segundos=TRAVA_S)
 
     def eventos(self, nome: str) -> int:
         return sum(1 for _nivel, evento in self.espiao.eventos if evento == nome)
 
     def tentar(self, pad: Any) -> None:
-        """O tique da nova tentativa pede o gadget fora dele, e o tique seguinte lê a resposta."""
         pad.pump_ff()
         pedido = pad._pedido_ao_broker
         if pedido is not None:
@@ -101,7 +83,6 @@ def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Mesa:
 
 class TestAFalhaDeUmNaoViraAFalhaDeTodos:
     def test_o_p3_que_nao_enumera_volta_ao_uhid_e_o_p4_nasce_em_usb(self, mesa: Mesa) -> None:
-        """Mordida: devolver o ``anotar_contrato_que_faltou`` da enumeração condena o P4."""
         p3 = mesa.pad(3, IDENTIDADE_P3)
         p4 = mesa.pad(4, IDENTIDADE_P4)
         try:
@@ -193,7 +174,6 @@ class TestALeituraQueFalhaPerguntaEDorme:
     def test_vinte_enomem_dao_uma_linha_e_o_fio_dorme(
         self, mesa: Mesa, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Mordida: tirar a espera do fio volta a rajada; tirar a contagem volta as 20 linhas."""
         mesa.enumerados["*"] = ("hidraw9", INTERFACE_DO_GADGET)
         monkeypatch.setattr(mesa.ug, "HIDRAW_DO_GADGET", lambda _s: mesa.enumerados["*"])
         monkeypatch.setattr(mesa.ug, "_GADGET_VIGIA_S", 0.05)
@@ -228,10 +208,6 @@ class TestALeituraQueFalhaPerguntaEDorme:
     def test_a_rajada_que_nao_acaba_se_diz_durante_e_nao_so_no_fim(
         self, mesa: Mesa, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Mordida: sem a janela da rajada longa, o ENOMEM sem fim fica calado até o stop.
-
-        Medido em 15/10/2026: uma rajada de mais de dois minutos com o gadget de pé.
-        """
         monkeypatch.setattr(
             mesa.ug, "HIDRAW_DO_GADGET", lambda _s: ("hidraw9", INTERFACE_DO_GADGET)
         )
@@ -268,17 +244,6 @@ class TestALeituraQueFalhaPerguntaEDorme:
     def test_a_leitura_que_falha_com_o_gadget_sumido_derruba_o_pad(
         self, mesa: Mesa, monkeypatch: pytest.MonkeyPatch, erro: int, linhas: int
     ) -> None:
-        """Mordida: tirar a pergunta da leitura deixa o pad mudo num gadget que não existe.
-
-        O ENOMEM da queda é o host que desligou a função do f_hid (medido em 22/10/2026:
-        as 48 linhas de 18/10 a 21/10 caíram todas no `USB disconnect` do broker que
-        reinicia). A queda tem a linha própria; a da leitura, com `vezes=1`, repetia a mesma
-        notícia. Mordida: devolver o `_fechar_a_rajada` incondicional volta a linha. Um
-        errno que a queda não explica (o EIO) continua escrevendo a dele: mordida, tirar
-        o teste do errno cala o EIO.
-
-        Prova da D-2210-O-ENOMEM-DA-QUEDA-E-O-HOST.
-        """
         achado: dict[str, tuple[str, str]] = {"*": ("hidraw9", INTERFACE_DO_GADGET)}
         monkeypatch.setattr(mesa.ug, "HIDRAW_DO_GADGET", lambda _s: achado.get("*"))
         monkeypatch.setattr(mesa.ug, "_GADGET_VIGIA_S", 0.02)
@@ -308,7 +273,6 @@ class TestALeituraQueFalhaPerguntaEDorme:
 
 
 def _linha(evento: str, campos: str = "", nivel: str = "info") -> str:
-    """Uma linha do daemon no ``journalctl -o short-iso-precise``."""
     return (
         "2026-10-12T14:20:46.008817-03:00 maquina hefesto-dualsense4unix[1]: "
         f"2026-10-12T14:20:46.008729 [{nivel:<9}] {evento:<30} {campos}"
@@ -401,7 +365,6 @@ def _doctor(lar: Path, diario: list[str]) -> str:
 
 @pytest.fixture
 def lar(tmp_path: Path) -> Path:
-    """O lar de mentira do doctor, dentro do `tmp_path` curto do caso."""
     pasta = tmp_path / "lar"
     pasta.mkdir()
     return pasta
@@ -419,7 +382,6 @@ class TestODoctorLeOQueODaemonViu:
         assert "jogador 1" not in saida, saida
 
     def test_o_diario_vazio_e_nao_sei(self, lar: Path) -> None:
-        """Mordida: o ramo do «não sei» trocado por ``pass`` reprova aqui."""
         saida = _doctor(lar, [])
         assert "não sei" in saida, saida
         assert "[ OK ]" not in saida and "[WARN]" not in saida, saida
@@ -432,7 +394,6 @@ class TestODoctorLeOQueODaemonViu:
         assert "[ OK ]" in saida and "[WARN]" not in saida, saida
 
     def test_o_pad_que_parou_nao_fica_no_uhid_do_doctor(self, lar: Path) -> None:
-        """Mordida: o filtro do diário sem o ``vpad_parou`` deixa o P3 que saiu no uhid."""
         saida = _doctor(lar, [
             SUBIDA,
             _linha("pad_usb_nao_enumerou_fica_o_uhid", "player=3 prazo_s=15.0", "warning"),

@@ -1,9 +1,3 @@
-"""O pin alcança o Bottles e o umu avulso (O-PIN-ALCANCA-O-BOTTLES-E-O-UMU-AVULSO-01).
-
-D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO: a garrafa do Bottles pelo Proton vai ao pino, extraído
-na ``runners/`` da casa; a que roda pelo Wine fica e é dita; o atalho do umu avulso não tem
-configuração a fixar e é dito. A casa, a Steam, o Bottles e os atalhos são de mentira.
-"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,11 +7,11 @@ import pytest
 from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 from hefesto_dualsense4unix.integrations import proton_pin as pp
 from tests.unit import test_o_pin_do_proton_alcanca_todo_jogo as irmao
-from tests.unit.test_o_pino_chega_a_qualquer_computador import (
+from tests.unit.apoio_o_pino_chega_a_qualquer_computador import (  # noqa: F401
     PINO,
     _pino_na,
     _steam_de_verdade,
-    trava_da_rede,  # noqa: F401
+    trava_da_rede,
 )
 from tests.unit.test_o_proton_novo_so_entra_se_passar import _proton_de_mentira
 
@@ -56,7 +50,6 @@ def _runner(arquivo: Path) -> str:
 @pytest.mark.parametrize("rel", [NATIVO, FLATPAK], ids=["nativo", "flatpak"])
 def test_a_garrafa_pelo_proton_vai_ao_pino_na_runners_da_casa(
         lar: Path, conf: dict[str, str], rel: str) -> None:
-    """Mordida: sem o laço do Bottles no dono único, a garrafa fica no Proton velho."""
     _pino_na(_steam_de_verdade(lar))
     casa = lar / rel
     runners = _runners(casa)
@@ -76,7 +69,6 @@ def test_a_garrafa_pelo_proton_vai_ao_pino_na_runners_da_casa(
 
 def test_a_garrafa_pelo_wine_fica_e_e_dita_sem_extrair_o_pino(
         lar: Path, conf: dict[str, str]) -> None:
-    """Mordida: o runner Wine tratado como Proton troca o runner e estraga o prefixo."""
     _pino_na(_steam_de_verdade(lar))
     casa = lar / NATIVO
     runners = _runners(casa)
@@ -96,7 +88,6 @@ def test_a_garrafa_pelo_wine_fica_e_e_dita_sem_extrair_o_pino(
 
 def test_o_segundo_lancadores_nao_reescreve_nada(
         lar: Path, conf: dict[str, str], tmp_path: Path) -> None:
-    """Mordida: comparar o runner sem o nome do pino reescreve a garrafa a cada volta."""
     casa = lar / FLATPAK
     _runners(casa)
     arquivo = _garrafa(casa, "Jogo-Velho", VELHO)
@@ -117,7 +108,6 @@ def test_o_segundo_lancadores_nao_reescreve_nada(
 
 def test_o_bottles_aberto_nao_e_escrito_e_e_dito(
         lar: Path, conf: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
-    """Mordida: escrever com o Bottles aberto perde a troca quando ele regrava a garrafa."""
     _pino_na(_steam_de_verdade(lar))
     casa = lar / NATIVO
     _runners(casa)
@@ -149,7 +139,6 @@ def test_so_medir_nao_escreve_nem_extrai(lar: Path, conf: dict[str, str]) -> Non
 
 def test_o_runner_entre_aspas_e_o_runner_que_saiu_do_disco(
         lar: Path, conf: dict[str, str]) -> None:
-    """O ``bottle.yml`` com aspas e a garrafa cujo runner Proton já saiu da ``runners/``."""
     casa = lar / NATIVO
     _runners(casa)
     aspas = _garrafa(casa, "Aspas", f"'{VELHO}'", "'Com Aspas'")
@@ -179,7 +168,6 @@ def test_o_runner_entre_aspas_e_o_runner_que_saiu_do_disco(
 ], ids=["nativo", "script", "script-com-opcao", "outro-programa", "outro-script", "a-cli"])
 def test_o_bottles_aberto_e_o_processo_do_bottles(
         tmp_path: Path, argv: list[str], aberto: bool) -> None:
-    """Mordida: casar ``bottles`` em qualquer argumento trava o pin com um editor na pasta."""
     proc = tmp_path / "proc"
     (proc / "self").mkdir(parents=True)
     (proc / "41").mkdir()
@@ -196,7 +184,6 @@ def _atalho(pasta: Path, nome: str, exec_: str, *extra: str) -> None:
 
 def test_o_atalho_do_umu_avulso_e_dito_e_o_de_outro_programa_nao(
         lar: Path, conf: dict[str, str]) -> None:
-    """Mordida: sem o atalho do umu no ``fora``, o jogo pelo umu avulso some em silêncio."""
     _pino_na(_steam_de_verdade(lar))
     meus = lar / ".local/share/applications"
     sistema = lar / "sistema/applications"
@@ -226,7 +213,6 @@ def test_sem_bottles_nem_umu_nada_muda(lar: Path, conf: dict[str, str]) -> None:
 
 def test_o_bottles_e_o_umu_sem_cartao_aparecem_na_linha_outros(
         lar: Path, conf: dict[str, str]) -> None:
-    """D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO: Bottles e umu sem cartão vão a «Outros»."""
     from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
     from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
     from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
@@ -256,7 +242,6 @@ def test_o_bottles_e_o_umu_sem_cartao_aparecem_na_linha_outros(
 
 
 def test_sem_nada_de_fora_nao_ha_linha_outros_e_o_exemplo_e_o_que_o_produto_pinta() -> None:
-    """D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO: o desenho de «Outros» é o do produto."""
     from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
     from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
     from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
@@ -271,7 +256,6 @@ def test_sem_nada_de_fora_nao_ha_linha_outros_e_o_exemplo_e_o_que_o_produto_pint
 
 
 def test_quem_virou_extensao_sem_te_la_entra_em_outros_pelo_nome_da_fila() -> None:
-    """D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO: o Lutris sem extensão entra pelo nome."""
     from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
 
     lida = desenho.Leitura(

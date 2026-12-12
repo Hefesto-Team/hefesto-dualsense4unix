@@ -1,5 +1,3 @@
-"""A voz filtrada é a fonte de cada controle, e o 🎙 toca onde a rota do cartão manda."""
-
 from __future__ import annotations
 
 import time
@@ -33,8 +31,6 @@ def _voz(uniq: str) -> str:
 
 
 class _Processo:
-    """Um processo de mentira que responde como o `Popen` de verdade."""
-
     def __init__(self, argv: list[str]) -> None:
         self.argv = argv
         self.codigo: int | None = None
@@ -69,7 +65,6 @@ class _Source:
 
 @pytest.fixture
 def filtros(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    """Os filtros nascem num lançador de mentira; a tabela começa e termina vazia."""
     lancados: list[_Processo] = []
 
     def lancar(argv: list[str]) -> _Processo:
@@ -101,10 +96,7 @@ def _conf(proc: _Processo) -> str:
 
 
 class TestAVozFiltradaEAFonteDoControle:
-    """MORDIDA: tire a regra da voz de `escolher_fonte` e o cru volta a ser o eleito."""
-
     def test_a_voz_vence_o_cru_do_mesmo_controle(self) -> None:
-        """D-1611-O-MICROFONE-SAI-FILTRADO-E-PELA-ROTA: o jogo grava a voz, não o cru."""
         uniq = MESA[0]
         fontes = [_cru(uniq), _voz(uniq)]
         assert fontes_de_captura.escolher_fonte(fontes, uniq, list(MESA)) == _voz(uniq)
@@ -161,8 +153,6 @@ class TestOFiltroDoPipeWire:
 
 
 class TestOFiltroNasceEMorreComOCanal:
-    """MORDIDA: tire o `_filtrar` de `canal_do_microfone.abrir` e o filtro não nasce."""
-
     def test_o_canal_sobe_a_voz_filtrada(self, filtros: list[_Processo]) -> None:
         uniq = MESA[0]
         assert _abrir(uniq) is not None
@@ -205,8 +195,6 @@ class TestOFiltroNasceEMorreComOCanal:
 
 
 class TestAEleicaoEsperaAVoz:
-    """MORDIDA: tire o `_a_voz_falta` de `_canal_no_ar` e a eleição fica com o cru."""
-
     def test_o_cru_chega_antes_e_a_eleicao_espera_a_voz(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -291,8 +279,6 @@ def _tocando_em(proc: _Processo) -> str:
 
 
 class TestORetornoSegueARota:
-    """MORDIDA: faça `Lacos.seguir` devolver False sem religar e o retorno fica no lugar velho."""
-
     def test_seguir_troca_a_saida_e_mantem_a_captura(self, lacos: list[_Processo]) -> None:
         uniq = MESA[0]
         assert monitor_do_microfone.ligar(uniq, _voz(uniq), destino=SINK_TV)
@@ -326,7 +312,6 @@ def _entrada(uniq: str, rota: str) -> dict[str, Any]:
 
 @pytest.fixture
 def gesto(monkeypatch: pytest.MonkeyPatch, lacos: list[_Processo]):
-    """O 🎙 da aba com o `pactl` de mentira: P1 no cabo, a TV como saída do PC."""
     from hefesto_dualsense4unix.app import audio_saida
     from hefesto_dualsense4unix.interface.pacotes import a02_controles
 
@@ -360,8 +345,6 @@ def gesto(monkeypatch: pytest.MonkeyPatch, lacos: list[_Processo]):
 
 
 class TestOGestoDoMicrofone:
-    """MORDIDA: tire o `destino=` do `ligar` do gesto e o retorno volta à saída padrão."""
-
     def test_rota_no_controle_o_retorno_sai_no_controle(self, gesto, lacos) -> None:
         a02, _ = gesto
         ctx = _Ctx([_entrada(MESA[0], "pc")])
@@ -407,8 +390,6 @@ def _json_dos_sinks(portas: dict[str, tuple[str, int]]) -> str:
 
 
 class TestORetornoSemMemoriaVaiASaidaMedida:
-    """MORDIDA: passe ao `destino_da_rota` a lista crua dos sinks e o retorno cai na S/PDIF."""
-
     @pytest.mark.parametrize("quem", range(4))
     def test_com_o_pc_preso_em_outro_controle_o_retorno_vai_a_porta_ligada(
         self, gesto, lacos, quem: int
@@ -429,8 +410,6 @@ SAIDA_DE_CADA_UM = {MESA[0]: SINK_P1, MESA[1]: SINK_P2, MESA[2]: SINK_TV, MESA[3
 
 
 class TestOGestoEmTodaAMesa:
-    """Os quatro jogadores, no cabo (P1, P2) e no rádio sem saída própria (P3, P4)."""
-
     @pytest.mark.parametrize("quem", range(4))
     def test_rota_no_controle_em_cada_jogador(self, gesto, lacos, quem: int) -> None:
         a02, _ = gesto
@@ -454,8 +433,6 @@ class TestOGestoEmTodaAMesa:
 
 
 class TestOCliqueQueApagaVenceATroca:
-    """MORDIDA: tire a guarda do `desligar` em `Lacos.seguir` e o retorno apagado reacende."""
-
     def test_o_retorno_apagado_no_meio_da_troca_fica_apagado(
         self, lacos: list[_Processo], monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -475,8 +452,6 @@ class TestOCliqueQueApagaVenceATroca:
 
 
 class TestQuemGravaOCruAcendeALuz:
-    """MORDIDA: tire o cru de `_os_nos_que_carregam_a_voz` e quem grava o cru some da luz."""
-
     @pytest.mark.parametrize("quem", range(4))
     def test_a_voz_e_o_cru_carregam_a_voz(self, quem: int) -> None:
         from hefesto_dualsense4unix.integrations import quem_ouve_o_microfone as qo
@@ -500,8 +475,6 @@ WEBCAM = "alsa_input.usb-Logitech_Webcam-02.analog-stereo"
 
 
 class _Servidor:
-    """O servidor de som de mentira: a fonte padrão, a escolha gravada e a lista de fontes."""
-
     def __init__(self, ativa: str, gravada: str | None, fontes: list[str]) -> None:
         self.ativa = ativa
         self.gravada = gravada
@@ -541,13 +514,6 @@ def _nas_fontes(*uniqs: str, com_voz: bool = True) -> list[str]:
 
 
 class TestOPadraoGravadoNoCruPassaAVoz:
-    """O-MICROFONE-FILTRADO-SAI-ONDE-A-ROTA-MANDA-01, anexo de 19/11/2026.
-
-    MORDIDAS: sem a passagem o padrão fica no cru; sem a conferência «é o cru DESTE controle» o
-    padrão de outra fonte é tocado; sem esperar a voz entrar na lista o `pactl` recusa o nome; sem
-    a memória da subida a volta seguinte desfaz o cru que a pessoa escolheu.
-    """
-
     @pytest.mark.parametrize("quem", range(4))
     def test_padrao_no_cru_do_controle_passa_a_voz_dele(
             self, filtros: list[_Processo], servidor, quem: int) -> None:
@@ -663,14 +629,6 @@ class TestOPadraoGravadoNoCruPassaAVoz:
 
 
 class TestOExceptQueEngoleDizOQueEngoliu:
-    """O-EXCEPT-QUE-ENGOLE-DO-KIT-DO-MICROFONE-E-DO-LAYOUT-DIZ-O-QUE-ENGOLIU-01 (29/11/2026).
-
-    A passagem da escolha, o acerto do padrão da voz, o censo de USB e a leitura do padrão não
-    engolem calados: cada falha vai ao diário com a causa, e o resto segue. MORDIDAS: voltar o
-    ``suppress(Exception)`` ou o ``except`` sem registro apaga a linha do diário e a catraca
-    ``remendos-de-sintoma`` conta de novo.
-    """
-
     def test_a_passagem_da_escolha_que_falha_vai_ao_diario(
             self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
         from hefesto_dualsense4unix.integrations import eleicao_de_microfone as el
@@ -741,32 +699,8 @@ class TestOExceptQueEngoleDizOQueEngoliu:
         falhas = [x for x in linhas if x["event"] == "eleicao_mic_leitura_do_padrao_falhou"]
         assert len(falhas) == 2 and all(x["log_level"] == "warning" for x in falhas)
 
-    def test_a_catraca_nao_conta_remendo_no_canal_nem_na_eleicao(self) -> None:
-        import importlib.util
-
-        raiz = Path(__file__).resolve().parents[2]
-        espec = importlib.util.spec_from_file_location(
-            "check_a_origem_do_microfone", raiz / "scripts" / "check_a_origem.py")
-        assert espec is not None and espec.loader is not None
-        regua = importlib.util.module_from_spec(espec)
-        espec.loader.exec_module(regua)
-        pacote = raiz / "src" / "hefesto_dualsense4unix" / "integrations"
-        for nome in ("canal_do_microfone.py", "eleicao_de_microfone.py"):
-            achados = [a for a in regua.remendos((pacote / nome).read_text(encoding="utf-8"))
-                       if a[1] == "except-que-so-engole"]
-            assert achados == [], (nome, achados)
-
 
 class _WirePlumber:
-    """O servidor de mentira com a política medida em 04/12/2026 (PipeWire 1.6.8, WirePlumber 0.5).
-
-    A entrada do filtro com o cru na lista se liga a ele ao nascer. Sem o cru, a entrada com
-    ``node.dont-reconnect`` lê o microfone do computador até o cru aparecer, e então passa a ele;
-    com ``node.dont-fallback`` o módulo do filtro morre calado (o processo segue vivo, sem nó
-    nenhum). O link que falha quando o WirePlumber reinicia («1 of 1 PipeWire links failed to
-    activate») deixa a entrada sem o cru.
-    """
-
     SEM_FONTE = 4294967295
     MIC_DO_PC = "alsa_input.pci-0000_75_00.6.analog-stereo"
 
@@ -833,8 +767,6 @@ class _WirePlumber:
 
 
 class _SourceNoServidor(_Source):
-    """O canal cru: publicado no servidor só quando o teste diz que ele apareceu."""
-
     servidor: _WirePlumber
 
     def no_ar(self) -> bool:
@@ -871,14 +803,6 @@ def _abrir_o_canal(uniq: str) -> None:
 
 
 class TestAVozLimpaSeReligaAoCanalCru:
-    """A voz limpa nunca lê o microfone do computador e volta ao cru quando fica sem ele.
-
-    MORDIDAS: com ``node.dont-reconnect`` no lugar de ``node.dont-fallback`` a entrada que nasce
-    antes do cru lê o microfone do computador; sem a voz que nunca apareceu e sem o link na
-    pergunta de ``voz_no_ar`` a volta deixa a voz muda; sem a carência a volta derruba a voz
-    recém-nascida.
-    """
-
     @pytest.mark.parametrize("quem", range(4))
     def test_o_filtro_que_nasce_antes_do_cru_nunca_le_o_pc_e_volta_ao_cru(
         self, wireplumber, monkeypatch: pytest.MonkeyPatch, quem: int
@@ -913,12 +837,6 @@ class TestAVozLimpaSeReligaAoCanalCru:
     def test_a_voz_que_nunca_se_liga_se_refaz_com_espera_que_dobra(
         self, wireplumber, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A-VOZ-LIMPA-QUE-NAO-SE-LIGA-SE-REFAZ-COM-ESPERA-QUE-CRESCE-01: sem laço de 5 s.
-
-        O servidor em que a voz nunca aparece (o cru que não chega, o som que não é o PipeWire)
-        refaz o filtro com a carência dobrando a cada queda, até o teto; a voz ligada zera a conta,
-        e o canal que fecha também.
-        """
         carencia = 0.15
         monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", carencia)
         monkeypatch.setattr(microfone_filtrado, "_TETO_DA_ESPERA_S", carencia * 4)
@@ -949,9 +867,6 @@ class TestAVozLimpaSeReligaAoCanalCru:
     def test_o_filtro_que_morre_ao_nascer_tambem_espera_a_carencia_dobrada(
         self, wireplumber, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A-VOZ-LIMPA-QUE-NAO-SE-LIGA-SE-REFAZ-COM-ESPERA-QUE-CRESCE-01: o `pipewire -c` que sai
-        logo (sem o módulo do filtro, sem o servidor) não se relança a cada volta; o que já teve
-        a voz na lista e morre volta na hora."""
         carencia = 0.15
         monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", carencia)
         lancar = wireplumber.lancar

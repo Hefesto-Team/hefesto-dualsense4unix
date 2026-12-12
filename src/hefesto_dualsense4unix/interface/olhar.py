@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Abre a aba num Chrome de verdade (Playwright) e fotografa o que aparece."""
 from __future__ import annotations
 
 import argparse
@@ -37,8 +36,6 @@ DOIS_QUADROS = ("() => new Promise(r => requestAnimationFrame("
 
 
 class PaginaNaoFicouProntaError(RuntimeError):
-    """O sinal que a página não deu dentro do prazo, com o nome dele."""
-
     def __init__(self, endereco: str, sinal: str, prazo_ms: int) -> None:
         self.endereco, self.sinal, self.prazo_ms = endereco, sinal, prazo_ms
         super().__init__(
@@ -57,12 +54,6 @@ def _esperar(endereco: str, passos: list[tuple[str, Any]], prazo_ms: int) -> Non
 
 def abrir_pronta(pg: Any, endereco: str, ir: Callable[..., Any], *,
                  seletor: str | None = None, prazo_ms: int = PRAZO_DE_CADA_SINAL_MS) -> None:
-    """Navega por ``ir`` (o ``goto`` do chamador, que decide o que se abre) e só volta com a
-    página desenhada: o ``load``, o ``document.fonts.ready``, dois quadros pintados (o que o
-    motor da página faz depois do ``load`` roda antes do quadro) e, pedido, o ``seletor`` no
-    DOM. Nenhuma página pede nada à rede depois do ``load``: a rede quieta só somava espera e
-    estourava com a máquina carregada. Cada sinal tem prazo; o que não vem sai em
-    ``PaginaNaoFicouProntaError``, com ``endereco`` no texto."""
     passos: list[tuple[str, Any]] = [
         ("o load do documento",
          lambda: ir(wait_until="load", timeout=prazo_ms)),
@@ -95,7 +86,6 @@ MEDIDA_NA_VISTA = """() => {
 
 def _gravar_prova_da_foto(destino: pathlib.Path, modo: str, origem: str,
                           vista: str = "") -> pathlib.Path:
-    """O recibo do ensaio: quando, quantas, de que pasta, e a soma de cada PNG."""
     import datetime
     import hashlib
 
@@ -130,7 +120,6 @@ def _gravar_prova_da_foto(destino: pathlib.Path, modo: str, origem: str,
 
 
 def _meu_endereco() -> str:
-    """Como o recibo se refere a quem o escreveu."""
     meu = pathlib.Path(__file__).resolve()
     try:
         return str(meu.relative_to(onde.RAIZ))
@@ -150,11 +139,6 @@ def _retratar(navegador, alvo: pathlib.Path, saida: pathlib.Path,
               so_a_janela: bool = False,
               vista: tuple[int, int] | None = None, tema: str = "",
               prazo_ms: int = PRAZO_DE_CADA_SINAL_MS) -> dict:
-    """Uma página, assentada pelos próprios sinais, medida e fotografada; sem um sinal no
-    prazo, o erro com o nome dele e nenhuma foto. Na foto, a animação e a transição que
-    acabam (a cor do tema transita) saem no fim, e a que não acaba (um pulso) sai no estado
-    de base, o mesmo que a página declara para o movimento reduzido: a foto não depende do
-    instante em que foi tirada."""
     larg, alt = vista or (LARG, ALT)
     pg = navegador.new_page(viewport={"width": larg, "height": alt}, device_scale_factor=1)
     try:
@@ -206,7 +190,6 @@ def _uma(arq: str, publicado: bool, vista: tuple[int, int] | None = None,
 
 
 def destino_das_fotos(para_a_doc: bool, vista: tuple[int, int] | None) -> pathlib.Path:
-    """Onde as fotos desta execução caem — e por que a vista tem pasta PRÓPRIA."""
     if not para_a_doc:
         return pathlib.Path("/tmp")
     return DESTINO_DOC / SUBPASTA_DA_VISTA if vista is not None else DESTINO_DOC
@@ -269,7 +252,6 @@ def _fontes() -> list[pathlib.Path]:
 
 
 def _de_onde(trecho: str) -> str:
-    """O arquivo:linha do gerador que escreveu ``trecho``, ou por que não achei."""
     for tamanho in (60, 40, 24, 14):
         alvo = trecho[:tamanho].strip()
         if len(alvo) < 8:
@@ -287,7 +269,6 @@ def _de_onde(trecho: str) -> str:
 
 
 def _palavra(alvo: str, publicado: bool) -> int:
-    """A palavra que uma pessoa LÊ, página por página, com origem e contexto."""
     from hefesto_dualsense4unix.interface.frases_banidas import (
         _borda,
         texto_visivel,
@@ -320,7 +301,6 @@ def _palavra(alvo: str, publicado: bool) -> int:
 
 
 def _vista_pedida(texto: str) -> tuple[int, int]:
-    """`1918x840` -> `(1918, 840)`, e recusa qualquer outra forma."""
     if texto.strip().lower() == "maximizada":
         return VISTA_DO_USUARIO
     m = re.fullmatch(r"\s*(\d{3,5})\s*[xX×]\s*(\d{3,5})\s*", texto)
@@ -333,8 +313,6 @@ def _vista_pedida(texto: str) -> tuple[int, int]:
 
 
 def _tema_pedido(caminho: str) -> str:
-    """A folha do ``--tema``, conferida pela MESMA régua que liga o tema de uma modificação
-    (`mods.tema.validar`): o retratista não fotografa um tema que o produto recusaria."""
     from hefesto_dualsense4unix.mods import tema as _tema
 
     try:
@@ -347,7 +325,7 @@ def _tema_pedido(caminho: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="fotografa a interface nova")
-    p.add_argument("pagina", nargs="?",  # (noqa-acento)
+    p.add_argument("pagina", nargs="?",
                    help="uma página, com extensão: 05-vibracao.html")
     p.add_argument("--publicado", action="store_true", help="o que o produto renderiza")
     p.add_argument("--todas", action="store_true", help="as abas do produto de uma vez")

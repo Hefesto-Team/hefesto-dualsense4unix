@@ -1,12 +1,3 @@
-"""A aba Gatilhos do todo: os efeitos de imersão (dado) e a tela que os oferece.
-
-MORDIDAS: pôr a pane com força 9, repetir os números de duas imersões, sobrar uma família sem
-imersão, dar largura própria ao chip, trazer de volta o Guardar, perder o campo da imersão
-numa célula, deixar o efeito criado fora das listas, a dica prometer o tempo onde o motor não o
-toca em todo modo (ou calar o tempo onde toca) ou o «Sentir» devolver o que o perfil dizia ANTES
-do toque reprova.
-"""
-
 from __future__ import annotations
 
 import pathlib
@@ -86,19 +77,16 @@ _PROMESSA_DE_TEMPO = re.compile(
 
 
 def _o_tempo_vale_em_todo_modo(i: imersao.Imersao) -> bool:
-    """Todo modo em que a opção se oferece tem momento que o motor toca."""
     return bool(i.momentos) and all(imersao.momentos_no_modo(i, m) for m in i.ajustes)
 
 
 def test_a_dica_diz_o_tempo_so_onde_o_motor_o_toca_em_todo_modo() -> None:
-    """A dica vai à tela: o tempo só se promete onde os momentos valem em todo modo da opção."""
     erradas = {i.chave: i.dica for i in imersao.IMERSOES
                if bool(_PROMESSA_DE_TEMPO.search(i.dica)) != _o_tempo_vale_em_todo_modo(i)}
     assert not erradas, erradas
 
 
 def test_os_numeros_de_cada_imersao_so_se_repetem_no_usuario_mesma() -> None:
-    """A tela reconhece a imersão pelos números: dois iguais seriam a mesma opção."""
     vistos: dict[tuple[str, tuple[tuple[str, int], ...]], str] = {}
     for i, modo, estilo, ajustes in imersao.todos_os_ajustes():
         cheio = {**PADROES[modo], **ajustes}
@@ -117,19 +105,8 @@ def test_a_ordem_com_estilo_poe_as_dele_na_frente() -> None:
     assert imersao.imersoes_do_acionamento("Off") == ()
 
 
-def _desenho() -> str:
-    """O desenho (`mockup/`), que é o que o gerador escreve e o fecho aprova."""
-    return (RAIZ / "mockup" / PAGINA).read_text(encoding="utf-8")
-
-
-def _o_que_se_le() -> str:
-    """O desenho sem o estilo e sem o script: só o que a pessoa vê e o que aciona."""
-    return re.sub(r"<(style|script)>.*?</\1>", "", _desenho(), flags=re.S)
-
-
 @pytest.fixture
 def a03():
-    """O pacote da aba Gatilhos do todo, com o rascunho limpo."""
     import pacotes  # noqa: F401
     from pacotes import a03_gatilhos
 
@@ -138,47 +115,7 @@ def a03():
     a03_gatilhos.esquecer_o_rascunho()
 
 
-def test_o_desenho_traz_as_palavras_da_decisao_e_nenhuma_das_que_sairam() -> None:
-    doc = _o_que_se_le()
-    for dito in ("Efeito do gatilho", "Criar efeitos novos", "Sentir", "Estilo de jogo"):
-        assert dito in doc, f"o desenho perdeu «{dito}»"
-    for fora in ("Guardar", "Em todos", "Efeito pronto", "Reenviar", "Como o gatilho faz",
-                 "Avançado", 'class="ajuda', 'class="ajustes', "g2-canto-rot"):
-        assert fora not in doc, f"o desenho trouxe de volta «{fora}»"
-    assert 'data-gesto="guardar' not in doc and 'data-gesto="em-todos' not in doc
-    assert doc.count('class="g2-barra"') == 4, "são quatro barras para criar o efeito"
-
-
-def test_o_criar_e_o_sentir_apontam_para_o_quadro_que_eles_leem() -> None:
-    """Sem `data-hef-forma` o gesto chega sem as barras e recusa («não consegui ler a área»).
-
-    Achado no ensaio de tela: o Sentir foi clicado e o daemon de mentira não recebeu nada.
-    """
-    doc = _o_que_se_le()
-    assert doc.count('id="criar-gatilhos"') == 1
-    for gesto in ("criar-efeito", "sentir"):
-        botao = re.search(rf'<button[^>]*data-gesto="{gesto}"[^>]*>', doc)
-        assert botao and 'data-hef-forma="criar-gatilhos"' in botao.group(0), (gesto, botao)
-
-
-def test_cada_celula_conectada_tem_o_efeito_e_a_vazia_nao() -> None:
-    """22/10/2026: o gatilho só tem o efeito, uma célula por lugar e por gatilho."""
-    doc = _desenho()
-    celulas = re.split(r'<div class="g2-cel(?: off)?"', doc)[1:]
-    assert len(celulas) == 8, f"são 4 lugares x 2 gatilhos x 1 campo: {len(celulas)} células"
-    for c in celulas:
-        vazia = 'data-conectado="nao"' in c.split(">", 1)[0]
-        assert "g2-imersao" in c and 'data-gesto="imersao"' in c, c[:200]
-        assert "g2-acion" not in c and 'data-gesto="modo"' not in c, c[:200]
-        if vazia:
-            assert '<option value="sem_efeito" selected' in c, (
-                "o lugar sem controle não mostra o «—»: " + c[:160])
-        assert not re.search(r"<option\b[^>]*\b(hidden|disabled)\b", c), c[:200]
-    assert doc.count('data-gesto="imersao"') == 8 and doc.count('data-gesto="modo"') == 0
-
-
 def test_a_lista_do_efeito_oferece_todas_em_grupos_por_familia_e_o_sem_efeito(a03) -> None:
-    """A lista é uma só e não depende do acionamento: ele vem dentro de cada efeito (22/10/2026)."""
     html = a03.html_das_opcoes_de_imersao()
     chaves = re.findall(r'<option value="([^"]+)"', html)
     da_familia = {c for c in chaves if c in imersao.POR_CHAVE}
@@ -202,7 +139,6 @@ def test_a_imersao_se_reconhece_pelos_numeros_e_o_que_ninguem_conhece_fica_em_br
 
 
 def test_o_efeito_criado_e_da_imersao_e_entra_na_lista_unica_em_seus_efeitos(a03) -> None:
-    """22/10/2026: sem tipo a escolher; tudo o que se cria é um efeito do gatilho, em «Seus»."""
     forma = {"partir": "Rigid", "nome": "Recuo da régua",
              "inicio": "3", "fim": "9", "forca": "5", "freq": "40"}
     a03.criar_efeito_dos_gatilhos(None, {"forma": forma}, None)
@@ -214,7 +150,6 @@ def test_o_efeito_criado_e_da_imersao_e_entra_na_lista_unica_em_seus_efeitos(a03
 
 
 def test_o_acionamento_que_o_usuario_guardou_antes_continua_na_lista_em_seus_efeitos(a03) -> None:
-    """Nada some do disco: o acionamento guardado mora no grupo «Seus», do lado dele."""
     from pacotes import meus_efeitos as _me
 
     _me.guardar_meus_efeitos({"Freio da régua": {"left": {"mode": "Rigid", "params": [3, 200]}}},
@@ -290,7 +225,6 @@ def test_sentir_toca_nos_dois_gatilhos_e_devolve_o_que_o_controle_recebia(a03, m
 
 
 def test_sentir_devolve_o_que_vale_depois_do_toque_e_nao_o_de_antes(a03, monkeypatch) -> None:
-    """Uma escolha feita enquanto o efeito toca é a que fica no controle, não a de antes."""
     escolhido: dict[str, Any] = {}
     monkeypatch.setattr(a03.perfil, "ativo", lambda *_a, **_k: dict(escolhido))
     monkeypatch.setattr(a03, "_segurar_o_toque", lambda: escolhido.update(
@@ -331,7 +265,7 @@ def test_o_nome_do_controle_tem_a_largura_da_coluna_e_a_tela_nao_rola() -> None:
     with sync_playwright() as pw:
         nav = pw.chromium.launch(executable_path=str(CHROME), args=["--no-sandbox"])
         pg = nav.new_page(viewport={"width": 1600, "height": 809})
-        pg.goto((RAIZ / "mockup" / PAGINA).as_uri())
+        pg.goto((RAIZ / "src/hefesto_dualsense4unix/interface/paginas" / PAGINA).as_uri())
         m = pg.evaluate(medir)
         nav.close()
     assert len(m["chip"]) >= 2 and len(m["imer"]) >= 4

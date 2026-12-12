@@ -1,4 +1,3 @@
-"""O controle cuja leitura morreu com o nó ainda no disco se reabre na volta seguinte."""
 from __future__ import annotations
 
 import errno
@@ -68,7 +67,6 @@ def _mesa(de_pe: tuple[str, ...]) -> tuple[PyDualSenseController, list[_Handle]]
 
 @pytest.mark.parametrize("mesa", sorted(MESAS))
 def test_o_handle_morto_se_troca_e_os_vizinhos_ficam(mesa: str) -> None:
-    """D-1911-O-CONTROLE-CUJA-LEITURA-MORREU-SE-REABRE: o morto se reabre, cada um na vez."""
     ctl, abertos = _mesa(MESAS[mesa])
     ctl.connect()
     assert ctl.is_connected()
@@ -93,7 +91,6 @@ def test_o_handle_morto_se_troca_e_os_vizinhos_ficam(mesa: str) -> None:
 
 
 def test_o_handle_que_esta_fechando_nao_se_troca() -> None:
-    """D-1911-O-CONTROLE-CUJA-LEITURA-MORREU-SE-REABRE: quem fecha não ganha outro."""
     ctl, abertos = _mesa(MESAS["um-cabo"])
     ctl.connect()
     handle = next(iter(ctl._handles.values()))
@@ -120,8 +117,6 @@ class _Diario:
 
 
 class _NoQueTropeca(bp._DispositivoPorFd):
-    """O fd do broker de verdade; a primeira escrita dá ``EPROTO``, como o hidraw passageiro."""
-
     def __init__(self, fd: int) -> None:
         super().__init__(fd)
         self.tropecou = threading.Event()
@@ -171,7 +166,6 @@ def _girar(h: bp._PinnedPyDualSense) -> threading.Thread:
 def test_o_tropeco_no_hidraw_vai_ao_diario(
     monkeypatch: pytest.MonkeyPatch, no_do_disco: tuple[bytes, socket.socket, int]
 ) -> None:
-    """D-1911-O-CONTROLE-CUJA-LEITURA-MORREU-SE-REABRE: a volta que sai deixa a linha."""
     diario = _Diario()
     monkeypatch.setattr(bp, "logger", diario)
     caminho, _kernel, fd = no_do_disco
@@ -191,7 +185,6 @@ def test_o_fecho_e_o_no_que_saiu_ficam_calados(
     monkeypatch: pytest.MonkeyPatch, no_do_disco: tuple[bytes, socket.socket, int],
     tmp_path: Path,
 ) -> None:
-    """D-1911-O-CONTROLE-CUJA-LEITURA-MORREU-SE-REABRE: o fecho e o nó que saiu não falam."""
     diario = _Diario()
     monkeypatch.setattr(bp, "logger", diario)
     caminho, _kernel, fd = no_do_disco

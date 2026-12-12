@@ -1,23 +1,3 @@
-"""A linha de comando das extensões responde com frase (29/11/2026).
-
-A sprint A-LINHA-DE-COMANDO-DAS-EXTENSOES-RESPONDE-COM-FRASE-01. Dois caminhos do ``mod`` acabavam
-em traceback: o nome «Tema [/b]» instalava e saía com ``MarkupError`` (a marcação do rich ligada
-sobre texto de terceiro), e a pasta sem ``hefesto-mod.json``, ou com um arquivo sem leitura,
-copiava tudo antes da recusa ou saía com ``shutil.Error`` cru. Aqui, com o ``CliRunner``, o
-instalador, o registro e o manifesto de verdade num lar de mentira:
-
-1. ``mod instalar``, ``permissões``, ``ligar``, ``desligar``, ``listar`` e ``remover`` com
-   «Tema [/b]» saem com código 0 e o nome literal;
-2. o manifesto com ``ESC c``, quebra de linha ou separador de linha em nome, descrição, aviso,
-   rótulo ou termo do preparo recusa com frase;
-3. a pasta sem manifesto recusa com o ``copytree`` contado em zero;
-4. a pasta com arquivo de modo 000 recusa com frase, sem sobra da cópia;
-5. a recusa e a linha do diário de terceiro saem sem marcação nem controle.
-
-MORDIDA: sem o ``escape`` do ``_t`` volta o ``MarkupError``; sem a leitura do manifesto antes do
-``_copiar_a_pasta`` o contador de ``copytree`` vai a 1; sem o ``except shutil.Error`` sai o
-traceback; sem o ``Texto`` do manifesto o ``ESC c`` entra.
-"""
 from __future__ import annotations
 
 import json
@@ -50,10 +30,10 @@ def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
 
 
 def _fonte(raiz: Path, nome: str = NOME, **mais: Any) -> Path:
-    corpo = {"id": ID, "nome": nome, "versao": "1.0.0", "api": ">=2,<3",  # (noqa-acento)
-             "licenca": "MIT", "tipos": ["tema"], "permissoes": ["tema"],  # (noqa-acento)
-             "tema": {"botoes": "esquerda"}, "descricao": "Muda um detalhe.",  # (noqa-acento)
-             "opcoes": [], **mais}  # (noqa-acento)
+    corpo = {"id": ID, "nome": nome, "versao": "1.0.0", "api": ">=2,<3",
+             "licenca": "MIT", "tipos": ["tema"], "permissoes": ["tema"],
+             "tema": {"botoes": "esquerda"}, "descricao": "Muda um detalhe.",
+             "opcoes": [], **mais}
     pasta = raiz / "fonte"
     shutil.rmtree(pasta, ignore_errors=True)
     pasta.mkdir(parents=True)
@@ -81,7 +61,7 @@ def test_o_nome_com_colchete_instala_e_sai_com_o_nome_literal(
 def test_cada_comando_do_ciclo_diz_o_nome_literal(lar: Lugares, tmp_path: Path) -> None:
     assert _rodar("instalar", str(_fonte(tmp_path))).exit_code == 0
     for args, esperado in (
-        (("permissoes", ID), f"«{NOME}» pede:"),  # (noqa-acento)
+        (("permissoes", ID), f"«{NOME}» pede:"),
         (("ligar", ID, "--sim"), f"«{NOME}» ligada."),
         (("desligar", ID), f"«{NOME}» desligada."),
         (("sem-caixa", ID), f"«{NOME}» roda sem caixa"),
@@ -107,7 +87,7 @@ def test_o_nome_com_emoji_de_dois_pontos_sai_literal(lar: Lugares, tmp_path: Pat
 
 
 @pytest.mark.parametrize(
-    "onde", ["nome", "descricao", "aviso", "rotulo", "preparar"])  # (noqa-acento)
+    "onde", ["nome", "descricao", "aviso", "rotulo", "preparar"])
 @pytest.mark.parametrize(
     "controle", ["\x1bc", "\x1bM", "a\nb", "a" + chr(0x2028) + "b", "a\x07b"])
 def test_o_manifesto_recusa_caractere_de_controle(
@@ -118,8 +98,8 @@ def test_o_manifesto_recusa_caractere_de_controle(
     if onde == "nome":
         nome = texto
     elif onde == "rotulo":
-        mais["opcoes"] = [  # (noqa-acento)
-            {"id": "x", "rotulo": texto, "tipo": "ligado", "padrao": False}]  # (noqa-acento)
+        mais["opcoes"] = [
+            {"id": "x", "rotulo": texto, "tipo": "ligado", "padrao": False}]
     elif onde == "preparar":
         mais.update(tipos=["tema", "processo"], processo={"executar": ["sh", "x.sh"]},
                     preparar=["sh", f"p{controle}.sh"])

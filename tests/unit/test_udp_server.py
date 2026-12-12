@@ -1,4 +1,3 @@
-"""Testes do UDP server compat DSX."""
 from __future__ import annotations
 
 import asyncio
@@ -21,8 +20,6 @@ UNIQ_DO_DESTINO = "aabbcc000001"
 
 
 class _FakeComCamadaDoJogo(FakeController):
-    """O `FakeController` com a camada do jogo por MAC que o backend real tem."""
-
     def uniqs_do_destino(self) -> list[str]:
         return [UNIQ_DO_DESTINO]
 
@@ -40,7 +37,6 @@ class _FakeComCamadaDoJogo(FakeController):
 
 
 def _gatilhos(fc: FakeController) -> list[tuple[str, bytes]]:
-    """`(lado, bloco)` de cada gatilho que o DSX pintou na camada do jogo."""
     return [
         (c.payload[1], c.payload[2])
         for c in fc.commands
@@ -202,7 +198,6 @@ def test_rate_limit_drop_conta_em_store():
 
 
 def test_player_led_propaga_bitmask_ao_controller():
-    """PlayerLED decodifica bitmask em tuple[bool x5] e chama set_player_leds."""
     handler, fc, store = _mk_handler()
     payload = {
         "version": 1,
@@ -218,7 +213,6 @@ def test_player_led_propaga_bitmask_ao_controller():
 
 
 def test_mic_led_propaga_estado_ao_controller():
-    """MicLED decodifica bool e chama set_mic_led."""
     handler, fc, store = _mk_handler()
     payload = {
         "version": 1,
@@ -234,7 +228,6 @@ def test_mic_led_propaga_estado_ao_controller():
 
 
 def test_rgb_update_clampa_valores_fora_de_range():
-    """RGBUpdate faz clamp silencioso em [0, 255] (achado 19 auditoria V23)."""
     handler, fc, _ = _mk_handler()
     payload = {
         "version": 1,
@@ -258,7 +251,6 @@ def test_trigger_threshold_grava_limiar_no_store():
 
 
 def test_trigger_threshold_aceita_layout_canonico_do_dsx():
-    """`[controllerIndex, side, value]` com side no ordinal do enum `Trigger`."""
     handler, _, store = _mk_handler()
     payload = {
         "version": 1,
@@ -284,7 +276,6 @@ def test_trigger_threshold_clampa_e_rejeita_lado_invalido():
 
 
 def test_reset_to_user_settings_zera_a_deadzone():
-    """A deadzone é parte do que o mod mudou — "voltar ao do usuário" a inclui."""
     handler, _, store = _mk_handler()
     payload = {
         "version": 1,
@@ -299,7 +290,6 @@ def test_reset_to_user_settings_zera_a_deadzone():
 
 
 def test_envelope_dsx_autentico_sem_version_e_type_inteiro():
-    """O pacote que o SDK do DSX emite de verdade, byte a byte."""
     handler, fc, store = _mk_handler()
     pkt = {
         "instructions": [
@@ -327,7 +317,6 @@ def test_envelope_dsx_autentico_sem_version_e_type_inteiro():
 
 
 def test_trigger_update_dsx_traduz_modos_com_assinatura_identica():
-    """Ordinais 13-18 do `TriggerMode` do DSX -> presets do Hefesto."""
     from hefesto_dualsense4unix.core.trigger_effects import (
         bloco_do_efeito,
         galloping,
@@ -349,7 +338,6 @@ def test_trigger_update_dsx_traduz_modos_com_assinatura_identica():
 
 
 def test_trigger_update_dsx_custom_value_vira_custom_do_hefesto():
-    """`CustomTriggerValue` (12): o 1º param é o `CustomTriggerValueMode`."""
     handler, fc, _ = _mk_handler()
     pkt = {"instructions": [{"type": 1, "parameters": [0, 1, 12, 3, 10, 200]}]}
     handler.handle_datagram(_datagram(pkt), ("127.0.0.1", 12345))
@@ -358,7 +346,6 @@ def test_trigger_update_dsx_custom_value_vira_custom_do_hefesto():
 
 
 def test_trigger_update_dsx_modo_pronto_se_aproxima_em_vez_de_falhar():
-    """`Hard`, `Soft`, `Rigid` & cia pintam o preset mais próximo, e o contador conta."""
     from hefesto_dualsense4unix.core.trigger_effects import bloco_do_efeito, resistance
 
     handler, fc, store = _mk_handler()
@@ -370,7 +357,6 @@ def test_trigger_update_dsx_modo_pronto_se_aproxima_em_vez_de_falhar():
 
 
 def test_ordinal_ambiguo_do_racingdsx_nao_age_errado():
-    """O fork RacingDSX usa 6=TriggerThreshold; a maioria usa 6=PlayerLEDNew."""
     handler, fc, store = _mk_handler()
     pkt = {"instructions": [{"type": 6, "parameters": [0, 1, 128]}]}
     handler.handle_datagram(_datagram(pkt), ("127.0.0.1", 12345))
@@ -388,7 +374,6 @@ def test_mic_led_pulse_degrada_com_contador_proprio():
 
 
 def test_indice_sem_jogador_e_descartado_e_contado():
-    """Um backend de controle único só tem o índice 0: o 1 não vira «todos»."""
     handler, fc, store = _mk_handler()
     pkt = {"instructions": [{"type": 2, "parameters": [1, 10, 20, 30]}]}
     handler.handle_datagram(_datagram(pkt), ("127.0.0.1", 12345))
@@ -399,7 +384,6 @@ def test_indice_sem_jogador_e_descartado_e_contado():
 
 
 def test_dialeto_do_hefesto_intacto_com_version_e_type_string():
-    """Regressão dura: a GUI, o CLI e os testes existentes usam este dialeto."""
     handler, fc, store = _mk_handler()
     payload = {
         "version": 1,
@@ -437,7 +421,6 @@ def test_parse_side_cobre_os_dois_dialetos():
 
 
 def test_deadzone_corta_o_gatilho_no_gamepad_virtual():
-    """Prova o efeito REAL: o limiar muda o que o jogo recebe do pad virtual."""
     from types import SimpleNamespace
 
     from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
@@ -487,7 +470,6 @@ def test_deadzone_corta_o_gatilho_no_gamepad_virtual():
 
 
 def test_connection_made_nao_levanta_assertion_com_mock_transport():
-    """Regressão BUG-UDP-01: em Python 3.10 o objeto real é"""
     handler, _, _ = _mk_handler()
     proto = DsxProtocol(handler)
 
@@ -538,7 +520,6 @@ async def test_udp_server_recebe_datagrama_real(tmp_path):
 
 
 def test_trigger_update_sem_camada_do_jogo_nao_vira_gesto():
-    """Controle sem a camada do jogo por MAC: o efeito do mod é descartado e contado."""
     fc = FakeController(transport="usb")
     fc.connect()
     store = StateStore()

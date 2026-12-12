@@ -1,16 +1,3 @@
-"""O movimento do físico chega ao jogo pelo cabo: giro, acelerômetro e calibração, byte a byte.
-
-O-MOVIMENTO-CHEGA-AO-JOGO-PELO-CABO-01. A cadeia medida no aparelho (o físico manda ao daemon, o
-pad virtual leva o giro e o acelerômetro, a calibração 0x05 do jogo é a do físico) vira régua: um
-report cru do cabo (0x01) e um do rádio (0x31, com CRC) entram no `PhysicalReportReader` de
-verdade, e o `UhidDualSense` de verdade entrega ao jogo os doze bytes de giro e acelerômetro
-iguais aos do físico, andando de um report para o outro, do P1 ao P4 (o leitor e o pad são os
-mesmos para o P1 e para cada secundário do co-op). O fio do uhid é um pipe.
-
-MORDIDAS: sem espelhar a janela de movimento no corpo do report o jogo lê o neutro e a régua
-reprova; com a calibração do físico trocada pela canônica a régua reprova.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -48,7 +35,6 @@ class _Relogio:
 
 
 def _report(transporte: str, contador: int, giro_e_acel: bytes, carimbo: int) -> bytes:
-    """Report cru com o contador do aparelho, os 12 bytes de movimento e o carimbo do sensor."""
     janela = bytearray(MOTION_WINDOW_LEN)
     janela[0:12] = giro_e_acel
     janela[12:16] = carimbo.to_bytes(4, "little")
@@ -69,8 +55,6 @@ def _report(transporte: str, contador: int, giro_e_acel: bytes, carimbo: int) ->
 
 
 class _Fio:
-    """O pad virtual no pipe do uhid, o leitor do físico e o que o jogo leu."""
-
     def __init__(self, produto: int, calibracao: bytes | None = None, jogador: int = 1) -> None:
         self.relogio = _Relogio()
         self._leitura, self._escrita = os.pipe()

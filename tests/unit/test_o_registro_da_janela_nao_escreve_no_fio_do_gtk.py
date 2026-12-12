@@ -1,10 +1,3 @@
-"""O-REGISTRO-DA-JANELA-NAO-ESCREVE-NO-FIO-DO-GTK-01 — as réguas.
-
-Todo ``print`` da janela só enfileira, e o disco é de um fio próprio. Com o disco preso 2 s, o
-``print`` volta em menos de 8 ms, a linha chega quando o disco volta, e nada se perde na saída.
-MORDIDA: ``diario_da_janela`` devolver o arquivo direto, ou ``_FilaDoDiario.write`` gravar no
-fio de quem chama, reprova a primeira régua.
-"""
 from __future__ import annotations
 
 import io
@@ -30,8 +23,6 @@ _TIQUE_S = 0.008
 
 
 class _Arquivo:
-    """O arquivo de verdade, com o ``write`` que passa pelo disco dublado."""
-
     def __init__(self, real: Any, ao_escrever: Callable[[], None]) -> None:
         self.real = real
         self.ao_escrever = ao_escrever
@@ -53,7 +44,6 @@ def estado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def disco(monkeypatch: pytest.MonkeyPatch) -> list[Callable[[], None]]:
-    """O que o ``write`` do ``interface.log`` faz antes de escrever."""
     atraso: list[Callable[[], None]] = [lambda: None]
     abrir = Path.open
 
@@ -271,7 +261,6 @@ def test_a_rotacao_e_o_teto_seguem_iguais(estado: Path, disco: list[Callable[[],
 def test_os_gestos_de_cada_jogador_saem_com_hora(
     estado: Path, fluxo: Any, de_pe: tuple[str, ...],
 ) -> None:
-    """O diário não olha controle, transporte nem modo: a linha é a do gesto de quem apertou."""
     for jogador in de_pe:
         print(f"[gesto] 08-conexoes.html · {jogador} → aplicado", file=fluxo)
     _escoar(fluxo)

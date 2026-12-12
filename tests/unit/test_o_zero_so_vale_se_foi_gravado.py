@@ -1,21 +1,3 @@
-"""O ZERO SÓ VALE SE FOI GRAVADO.
-
-A sprint: A-CALIBRAR-GRAVA-O-ZERO-DESCONTA-EM-TODO-CAMINHO-E-CABE-A-940-PX-01.
-
-O defeito medido em 08/10/2026: `_medir_o_zero` ignorava o retorno de `gravar_os_zeros`.
-Com o disco sem escrita a tela dizia «Calibrado» e `zero.guardado: true`, e o zero sumia no
-próximo início do serviço, que carrega do disco.
-
-O contrato: se a gravação falha, o zero em memória volta ao que era (nenhum, ou o anterior),
-o estado é «parado» (o selo que já existe) e `guardado` reflete a memória restaurada. A chave
-do sensor é o endereço, igual no cabo e no rádio, então vale do P1 ao P4.
-
-MORDIDA (08/10/2026, devolvida): sem o teste do retorno, o estado volta a «pronto» e o zero
-novo fica na memória; as duas primeiras réguas reprovam.
-
-Endereços: faixa SINTÉTICA da casa (``aa:bb:cc``).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -35,8 +17,6 @@ _ANTES = (0.1, 0.2, 0.3)
 
 
 class _Hub:
-    """Os dois controles parados, cada um com o seu viés."""
-
     def velocidade_do_movimento(self, u: str) -> tuple[float, float, float] | None:
         return _VIES if u in (_P1, _P2) else None
 
@@ -45,7 +25,6 @@ class _Hub:
 
 
 def _servidor(casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """O `Daemon` e o `IpcServer` do produto, com a configuração em `casa`."""
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
@@ -69,8 +48,6 @@ def _servidor(casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> An
 
 
 def _medir(servidor: Any, uniq: str) -> dict[str, Any]:
-    """Pede a medida, espera a medida acabar e devolve o `zero` do `state_full` do controle."""
-
     async def _a_medida() -> None:
         await servidor._handlers["motion.calibrate"]({"uniq": uniq})
         await asyncio.gather(*list(servidor._medidas_do_zero_em_voo))
@@ -92,7 +69,6 @@ def _casa_sem_escrita(tmp_path: Path) -> Path:
 
 def test_disco_sem_escrita_deixa_o_estado_parado_e_nenhum_zero(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O defeito: o estado ia a «pronto» e o zero ficava na memória, sem arquivo."""
     casa = _casa_sem_escrita(tmp_path)
     try:
         servidor = _servidor(casa, tmp_path, monkeypatch)
@@ -107,7 +83,6 @@ def test_disco_sem_escrita_deixa_o_estado_parado_e_nenhum_zero(
 
 def test_disco_sem_escrita_devolve_o_zero_anterior_intacto(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O zero que já estava guardado não é trocado por um que não foi gravado."""
     casa = _casa_sem_escrita(tmp_path)
     try:
         servidor = _servidor(casa, tmp_path, monkeypatch)
@@ -123,7 +98,6 @@ def test_disco_sem_escrita_devolve_o_zero_anterior_intacto(
 
 def test_o_zero_de_um_controle_nao_mexe_no_do_outro_quando_o_disco_falha(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """P1 a P4: a falha de um controle desfaz só o dele."""
     casa = _casa_sem_escrita(tmp_path)
     try:
         servidor = _servidor(casa, tmp_path, monkeypatch)
@@ -138,7 +112,6 @@ def test_o_zero_de_um_controle_nao_mexe_no_do_outro_quando_o_disco_falha(
 
 def test_com_o_disco_bom_o_zero_vai_ao_arquivo_e_o_estado_e_pronto(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A cura não pode desligar o caminho que já funcionava."""
     casa = tmp_path / "config"
     servidor = _servidor(casa, tmp_path, monkeypatch)
     zero = _medir(servidor, _P1)

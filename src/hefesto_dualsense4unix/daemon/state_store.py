@@ -1,4 +1,3 @@
-"""Estado atual do daemon, compartilhado entre threads (poll) e loop (consumers)."""
 from __future__ import annotations
 
 import threading
@@ -23,8 +22,6 @@ CONTADOR_ACIMA_DO_TETO = "contadores.acima_do_teto"
 
 @dataclass(frozen=True)
 class StoreSnapshot:
-    """Snapshot consistente do estado do daemon num instante."""
-
     controller: ControllerState | None
     active_profile: str | None
     last_battery_pct: int | None
@@ -32,8 +29,6 @@ class StoreSnapshot:
 
 
 class StateStore:
-    """Repositório thread-safe do estado do daemon."""
-
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._controller_state: ControllerState | None = None
@@ -67,30 +62,10 @@ class StateStore:
                 self._last_battery_pct = state.battery_pct
 
     def clear_controller_state(self) -> None:
-        """Limpa `controller` — mesa vazia, sem repetir a última leitura boa.
-
-        ONDA0-Z5/T1: chamado pelo `lifecycle` na BORDA de queda
-        (conectado → desconectado), uma vez por borda, nunca a cada tick.
-        Antes desta chamada existir, `_controller_state` guardava a última
-        `ControllerState` para sempre — sem escrita nenhuma na queda — e a
-        bateria/transporte de um controle que já saiu da mesa continuavam
-        respondendo como se ele estivesse lá (medido: `connected: true,
-        transport: "bt", battery_pct: 75` com ZERO controles no ensaio,
-        ONDA0-Z5 §2.2-2.3). `None` aqui é o "não sei" honesto — diferente de
-        escrever um `ControllerState` com campos obrigatórios (`battery_pct`,
-        `transport`) sem valor honesto para "sem controle" (§3 da sprint).
-        `_last_battery_pct` (debounce de `BATTERY_CHANGE`) fica de fora: é
-        estado interno do detector de delta, não o fato publicado.
-        """
         with self._lock:
             self._controller_state = None
 
     def set_active_profile(self, name: str | None) -> None:
-        """Publica o perfil ativo, de qualquer origem (`ProfileManager.activate`).
-
-        O nome que mudou avisa o caderno do tique (`ao_mudar_o_perfil`, fora da trava, de
-        qualquer thread): quem repousa acorda no mesmo gesto, sem esperar a volta do caderno.
-        """
         with self._lock:
             mudou = self._active_profile != name
             self._active_profile = name
@@ -102,17 +77,6 @@ class StateStore:
                 logger.debug("state_store_aviso_do_perfil_falhou", exc_info=True)
 
     def set_steam_jogo_appid(self, appid: int | None) -> None:
-        """Publica o resultado de UMA sonda por jogo da Steam aberto.
-
-        ABA-DO-JOGO-01. `appid` inteiro = há jogo, e é este; `None` = **sondei e
-        não há jogo**. Os dois marcam `_lido`, e é essa marcação que transforma o
-        `None` de "ainda não sei" em resposta — quem não conseguiu sondar
-        simplesmente NÃO chama isto (`lifecycle._sync_steam_jogo_aberto` engole a
-        falha), e o último fato conhecido continua valendo.
-
-        Quem escreve é o tique lento do daemon, quem lê é o `state_full` a 10 Hz —
-        duas threads que só se encontram pelo store, então a escrita é sob lock.
-        """
         with self._lock:
             self._steam_jogo_appid = (
                 int(appid) if isinstance(appid, int) and not isinstance(appid, bool)
@@ -121,7 +85,6 @@ class StateStore:
             self._steam_jogo_lido = True
 
     def bump(self, counter: str, delta: int = 1) -> int:
-        """Soma `delta` ao contador; nome novo além do teto conta em `contadores.acima_do_teto`."""
         with self._lock:
             if counter not in self._counters and len(self._counters) >= TETO_DE_CONTADORES:
                 counter = CONTADOR_ACIMA_DO_TETO
@@ -129,13 +92,8 @@ class StateStore:
             self._counters[counter] = value
             return value
 
-    def reset_counters(self) -> None:
-        with self._lock:
-            self._counters.clear()
-
 
     def set_udp_trigger_threshold(self, uniq: str, side: str, value: int) -> None:
-        """Grava o limiar do lado `side` ("left"|"right") do controle `uniq`, em 0-255."""
         if side not in ("left", "right"):
             raise ValueError(f"lado de gatilho desconhecido: {side!r}")
         chave = norm_mac(uniq)
@@ -146,12 +104,10 @@ class StateStore:
             limiar[side] = max(0, min(255, int(value)))
 
     def clear_udp_trigger_thresholds(self) -> None:
-        """Volta todo controle ao padrão "sem deadzone"."""
         with self._lock:
             self._udp_trigger_thresholds = {}
 
     def udp_trigger_threshold_de(self, uniq: str | None) -> tuple[int, int]:
-        """Par `(esquerdo, direito)` do limiar do controle `uniq`. Lido a cada tique."""
         chave = norm_mac(uniq)
         with self._lock:
             limiar = self._udp_trigger_thresholds.get(chave) if chave else None
@@ -159,7 +115,6 @@ class StateStore:
 
     @property
     def udp_trigger_thresholds_por_controle(self) -> dict[str, tuple[int, int]]:
-        """`{MAC: (esquerdo, direito)}` de quem tem limiar: o que o diário e a régua leem."""
         with self._lock:
             return {
                 mac: (limiar["left"], limiar["right"])
@@ -167,7 +122,6 @@ class StateStore:
             }
 
     def set_window_detect_backend(self, backend: str | None, healthy: bool) -> None:
-        """Semeia o diagnóstico do detector na partida do autoswitch."""
         with self._lock:
             self._window_detect_backend = backend
             self._window_detect_healthy = healthy
@@ -190,7 +144,6 @@ class StateStore:
         wm_name: str | None = None,
         exe_basename: str | None = None,
     ) -> None:
-        """Registra uma leitura do detector de janela (poll do autoswitch)."""
         moment = now if now is not None else time.monotonic()
         useful = bool(wm_class) and wm_class != "unknown"
         entra_no_sticky = False
@@ -231,43 +184,26 @@ class StateStore:
 
 
     def mark_manual_profile_lock(self, until: float) -> None:
-        """Arma o lock de supressão do autoswitch até `until` (monotonic).
-
-        Setado pelo handler IPC `profile.switch` com
-        `time.monotonic() + MANUAL_PROFILE_LOCK_SEC`. Renovado a cada chamada
-        (escolha mais recente vence; não acumula). NÃO é setado por
-        autoswitch interno (recursão evitada), `daemon.reload`, nem
-        `restore_last_profile` no boot — apenas entrada manual do usuário.
-        """
         with self._lock:
             self._manual_profile_lock_until = until
 
     def manual_profile_lock_active(self, now: float) -> bool:
-        """Retorna True se o lock manual ainda está ativo em `now`."""
         with self._lock:
             return now < self._manual_profile_lock_until
 
 
     @property
-    def controller_state(self) -> ControllerState | None:
-        with self._lock:
-            return self._controller_state
-
-    @property
     def active_profile(self) -> str | None:
-        """O perfil EM VIGOR agora, no daemon vivo."""
         with self._lock:
             return self._active_profile
 
     @property
     def steam_jogo_appid(self) -> int | None:
-        """Appid do jogo da Steam aberto AGORA. Só vale com `steam_jogo_lido`."""
         with self._lock:
             return self._steam_jogo_appid
 
     @property
     def steam_jogo_lido(self) -> bool:
-        """True depois da PRIMEIRA sonda bem-sucedida por jogo da Steam."""
         with self._lock:
             return self._steam_jogo_lido
 
@@ -278,12 +214,10 @@ class StateStore:
 
     @property
     def freestyle_ligado(self) -> bool:
-        """True quando o Modo Freestyle está ligado: o Freestyle manda em tudo."""
         with self._lock:
             return self._freestyle_ligado
 
     def set_freestyle_ligado(self, ligado: bool) -> None:
-        """Só a memória. O escritor é `profiles.manager.ligar_o_freestyle`."""
         with self._lock:
             self._freestyle_ligado = bool(ligado)
 
@@ -294,32 +228,27 @@ class StateStore:
 
     @property
     def native_mode_origin(self) -> str | None:
-        """Origem do Modo Nativo ativo: "manual" | "profile" | None (inativo)."""
         with self._lock:
             return self._native_mode_origin
 
     def set_native_mode_active(
         self, active: bool, origin: str | None = None
     ) -> None:
-        """Liga/desliga o gate do Modo Nativo (FEAT-NATIVE-MODE-01)."""
         with self._lock:
             self._native_mode_active = bool(active)
             self._native_mode_origin = origin if active else None
 
     @property
     def window_detect_backend(self) -> str | None:
-        """Backend ativo do detector de janela (FEAT-WINDOW-DETECT-DIAG-01)."""
         with self._lock:
             return self._window_detect_backend
 
     @property
     def window_detect_healthy(self) -> bool:
-        """Detecção de janela saudável? (FEAT-WINDOW-DETECT-DIAG-01)."""
         with self._lock:
             return self._window_detect_healthy
 
     def window_detect_useful_age(self, now: float | None = None) -> float | None:
-        """Idade, em segundos, da última leitura ÚTIL — None se nunca houve."""
         with self._lock:
             carimbo = self._window_detect_last_useful_monotonic
         if carimbo is None:
@@ -328,7 +257,6 @@ class StateStore:
         return max(0.0, momento - carimbo)
 
     def window_detect_seeing(self, now: float | None = None) -> bool:
-        """O detector enxergou janela nos últimos `WINDOW_DETECT_BLIND_AFTER_SEC`?"""
         idade = self.window_detect_useful_age(now)
         if idade is None:
             return False
@@ -336,37 +264,31 @@ class StateStore:
 
     @property
     def window_detect_reason(self) -> str | None:
-        """Motivo da última leitura NÃO-útil do detector (JANELA-CEGA-01)."""
         with self._lock:
             return self._window_detect_reason
 
     @property
     def window_detect_last_class(self) -> str | None:
-        """Última wm_class ÚTIL vista pelo detector (FEAT-WINDOW-DETECT-DIAG-01)."""
         with self._lock:
             return self._window_detect_last_class
 
     @property
     def window_detect_current_class(self) -> str | None:
-        """wm_class CRUA da ÚLTIMA leitura (NUMA-01) — inclusive "unknown"/None."""
         with self._lock:
             return self._window_detect_current_class
 
     @property
     def window_detect_current_name(self) -> str | None:
-        """Título CRU da última leitura (SINAL-DE-JOGO-01) — None se vazio."""
         with self._lock:
             return self._window_detect_current_name
 
     @property
     def window_detect_current_exe(self) -> str | None:
-        """Basename do executável da última leitura (SINAL-DE-JOGO-01)."""
         with self._lock:
             return self._window_detect_current_exe
 
     @property
     def game_window_seen_at(self) -> float | None:
-        """Monotonic da ÚLTIMA leitura cuja classe casou `steam_app_\\d+`."""
         with self._lock:
             return self._game_window_seen_at
 

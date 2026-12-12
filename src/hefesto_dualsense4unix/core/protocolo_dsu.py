@@ -1,22 +1,3 @@
-"""O pacote DSU (cemuhook) que o emulador aceita, montado e lido sem I/O.
-
-Só bytes: nada aqui abre socket, lê relógio ou fala com o hub. O servidor
-(`daemon/servidor_dsu.py`) escolhe QUANDO mandar; este módulo sabe COMO é cada
-pacote. O formato, com a fonte de cada fato, está em
-`docs/protocol/o-protocolo-dsu.md`.
-
-Dois lados:
-
-- ``interpretar_pedido`` lê o que o emulador manda (``DSUC``). Pedido malformado
-  devolve ``None``, nunca levanta: a porta está aberta a qualquer processo local.
-- ``montar_*`` monta o que o servidor responde (``DSUS``). Valor fora do campo
-  levanta ``ValueError`` com o nome do campo (e nunca ``struct.error``), porque
-  quem chama é código nosso e o erro tem de dizer qual contador estourou.
-
-``validar_saida``, o inverso de cada ``montar_*``, é dos testes: recusa o pacote
-que o Azahar recusaria (o ensaio do emulador tem leitor próprio).
-"""
-
 from __future__ import annotations
 
 import struct
@@ -49,12 +30,6 @@ CONEXAO_USB: Final = 1
 CONEXAO_BLUETOOTH: Final = 2
 
 _ANALOGICO_NEUTRO: Final = 128
-
-_TAMANHO_POR_TIPO: Final = {
-    TIPO_VERSAO: TAMANHO_DA_VERSAO,
-    TIPO_PORTAS: TAMANHO_DA_PORTA,
-    TIPO_DADOS: TAMANHO_DOS_DADOS,
-}
 
 
 @dataclass(frozen=True)
@@ -89,8 +64,6 @@ Pedido = PedidoDeVersao | PedidoDePortas | PedidoDeDados
 
 @dataclass(frozen=True)
 class Toque:
-    """Um contato do touchpad; x e y crus (0..1919 e 0..1079 no DualSense)."""
-
     ativo: bool = False
     identidade: int = 0
     x: int = 0
@@ -101,7 +74,6 @@ TOQUE_INATIVO: Final = Toque()
 
 
 def crc_do_pacote(pacote: bytes | bytearray) -> int:
-    """CRC-32 do zlib sobre o pacote inteiro, com os bytes 8..11 zerados."""
     copia = bytearray(pacote)
     copia[8:12] = b"\x00\x00\x00\x00"
     return zlib.crc32(bytes(copia)) & 0xFFFFFFFF
@@ -114,7 +86,6 @@ def _u(nome: str, valor: int, bits: int) -> int:
 
 
 def mac_em_bytes(mac: str | bytes) -> bytes:
-    """``02:fe:00:00:00:01`` ou 6 bytes crus; vazio ou ``None`` viram zeros."""
     if isinstance(mac, bytes):
         if len(mac) != 6:
             raise ValueError(f"mac com {len(mac)} bytes, esperava 6")
@@ -129,7 +100,6 @@ def mac_em_bytes(mac: str | bytes) -> bytes:
 
 
 def _fechar(corpo: bytearray, server_id: int) -> bytes:
-    """Grava magic, versão, comprimento, id e CRC num pacote que já tem o tipo."""
     corpo[0:4] = MAGIC_DO_SERVIDOR
     struct.pack_into("<HH", corpo, 4, VERSAO_DO_PROTOCOLO, len(corpo) - TAMANHO_DO_CABECALHO)
     struct.pack_into("<I", corpo, 8, 0)
@@ -139,7 +109,6 @@ def _fechar(corpo: bytearray, server_id: int) -> bytes:
 
 
 def montar_versao(server_id: int) -> bytes:
-    """Resposta de versão: 22 bytes, comprimento 6."""
     corpo = bytearray(TAMANHO_DA_VERSAO)
     struct.pack_into("<IH", corpo, 16, TIPO_VERSAO, VERSAO_DO_PROTOCOLO)
     return _fechar(corpo, server_id)
@@ -149,7 +118,6 @@ _CONEXAO_POR_TRANSPORTE: Final = {"usb": CONEXAO_USB, "bt": CONEXAO_BLUETOOTH}
 
 
 def conexao_do_transporte(transporte: str | None) -> int:
-    """O byte 23 do transporte do controle: `usb` é 1, `bt` é 2, o resto é 0."""
     return _CONEXAO_POR_TRANSPORTE.get(transporte or "", CONEXAO_NENHUMA)
 
 
@@ -163,7 +131,6 @@ def _escrever_o_estado(
     mac: bytes,
     bateria: int,
 ) -> None:
-    """Os 11 bytes que a porta e os dados têm em comum (offset 20..30)."""
     _u("slot", slot, 8)
     _u("estado", estado, 8)
     _u("modelo", modelo, 8)
@@ -184,10 +151,6 @@ def montar_porta(
     mac: str | bytes = b"\x00" * 6,
     bateria: int = 0,
 ) -> bytes:
-    """Resposta de portas para UM slot: 32 bytes, comprimento 16.
-
-    Slot vazio leva o número e zeros: ``montar_porta(i, slot=2)``.
-    """
     corpo = bytearray(TAMANHO_DA_PORTA)
     struct.pack_into("<I", corpo, 16, TIPO_PORTAS)
     _escrever_o_estado(
@@ -218,11 +181,6 @@ def montar_dados(
     conexao: int = CONEXAO_USB,
     bateria: int = 0,
 ) -> bytes:
-    """Resposta de dados: 100 bytes, comprimento 84, botões e analógicos neutros.
-
-    ``contador`` é u32 e ``timestamp_us`` é u64; quem chama aplica a máscara do
-    contador (``& 0xFFFFFFFF``), e o excesso aqui levanta ``ValueError``.
-    """
     corpo = bytearray(TAMANHO_DOS_DADOS)
     struct.pack_into("<I", corpo, 16, TIPO_DADOS)
     _escrever_o_estado(
@@ -251,7 +209,6 @@ def montar_dados(
 
 
 def _cabecalho_valido(pacote: bytes, magic: bytes) -> tuple[int, int] | None:
-    """(comprimento, tipo) se magic, versão e comprimento do cabeçalho valem."""
     if len(pacote) < TAMANHO_DO_CABECALHO + 4 or pacote[0:4] != magic:
         return None
     versao, comprimento = struct.unpack_from("<HH", pacote, 4)
@@ -261,11 +218,6 @@ def _cabecalho_valido(pacote: bytes, magic: bytes) -> tuple[int, int] | None:
 
 
 def interpretar_pedido(datagrama: bytes) -> Pedido | None:
-    """Lê um pedido do emulador; ``None`` para qualquer coisa que não seja um.
-
-    Nunca levanta. Datagrama menor que ``16 + comprimento`` cai; o excesso é
-    truncado e o CRC cobre só ``16 + comprimento`` bytes.
-    """
     cab = _cabecalho_valido(datagrama, MAGIC_DO_CLIENTE)
     if cab is None:
         return None
@@ -294,26 +246,6 @@ def interpretar_pedido(datagrama: bytes) -> Pedido | None:
             return None
         return PedidoDeDados(client_id, pacote[20], pacote[21], bytes(pacote[22:28]))
     return None
-
-
-def validar_saida(pacote: bytes) -> int | None:
-    """Tipo do pacote se o Azahar o aceitaria; ``None`` se algo não confere.
-
-    Confere magic ``DSUS``, versão, comprimento igual ao resto do pacote, o
-    tamanho exato do tipo (22, 32 ou 100) e o CRC.
-    """
-    cab = _cabecalho_valido(pacote, MAGIC_DO_SERVIDOR)
-    if cab is None:
-        return None
-    comprimento, tipo = cab
-    esperado = _TAMANHO_POR_TIPO.get(tipo)
-    if esperado is None or len(pacote) != esperado:
-        return None
-    if comprimento != esperado - TAMANHO_DO_CABECALHO:
-        return None
-    if struct.unpack_from("<I", pacote, 8)[0] != crc_do_pacote(pacote):
-        return None
-    return tipo
 
 
 __all__ = [
@@ -346,5 +278,4 @@ __all__ = [
     "montar_dados",
     "montar_porta",
     "montar_versao",
-    "validar_saida",
 ]

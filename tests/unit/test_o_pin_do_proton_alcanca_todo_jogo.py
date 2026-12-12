@@ -1,8 +1,3 @@
-"""O pin do Proton alcança todo jogo instalado (O-PIN-DO-PROTON-ALCANCA-TODO-JOGO-INSTALADO-01).
-
-D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO: o dono é `proton_pin.apontar_os_lancadores_para_o_pino`,
-e o que não se fixa vai à aba Lançadores. A casa, a Steam, o Heroic e a extensão são de mentira.
-"""
 from __future__ import annotations
 
 import json
@@ -17,14 +12,14 @@ from hefesto_dualsense4unix.integrations import jogos_locais
 from hefesto_dualsense4unix.integrations import proton_pin as pp
 from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
-from tests.unit.test_o_pino_chega_a_qualquer_computador import (
+from tests.unit.apoio_o_pino_chega_a_qualquer_computador import (  # noqa: F401
     PINO,
     _config_vdf,
     _jogo,
     _pino_na,
     _steam_de_verdade,
     _tarball,
-    trava_da_rede,  # noqa: F401
+    trava_da_rede,
 )
 from tests.unit.test_o_proton_novo_so_entra_se_passar import _proton_de_mentira
 from tests.conftest import exigir_caixa_do_bwrap
@@ -99,7 +94,6 @@ def _apontar(lar: Path, conf: dict[str, str], **k: object) -> censo.FixadoNoLanc
 
 
 def test_o_minimo_e_o_11_7_e_o_conf_do_produto_o_cumpre() -> None:
-    """D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO: o mínimo é o GE-Proton 11.7."""
     assert pp.PROTON_MINIMO == (11, 7)
     vendido = pp.parse_pin_conf((RAIZ / "assets" / "proton-pin.conf").read_text(encoding="utf-8"))
     assert qp.ordem_da_versao(vendido["name"]) >= pp.PROTON_MINIMO, vendido["name"]
@@ -120,7 +114,6 @@ def test_steam_todo_jogo_e_o_atalho_de_fora_vao_ao_pino(lar: Path, conf: dict[st
 
 def test_o_heroic_nativo_vai_ao_pino_mesmo_com_o_proton_proprio(
         lar: Path, conf: dict[str, str]) -> None:
-    """D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO. Mordida: trocar só o Proton da Steam reprova."""
     raiz = _steam_de_verdade(lar)
     pino = _pino_na(raiz)
     heroic = lar / NATIVO
@@ -141,7 +134,6 @@ def test_o_heroic_nativo_vai_ao_pino_mesmo_com_o_proton_proprio(
 
 def test_o_heroic_do_flatpak_ganha_o_pino_dentro_da_caixa(
         lar: Path, conf: dict[str, str]) -> None:
-    """Mordida: a caixa do Flatpak não enxerga a pasta da Steam; o pino nasce dentro da caixa."""
     raiz = _steam_de_verdade(lar)
     _pino_na(raiz)
     caixa = lar / FLATPAK
@@ -166,7 +158,6 @@ def test_sem_steam_o_heroic_recebe_o_pino_do_cache(lar: Path, conf: dict[str, st
 @pytest.mark.parametrize("rel", [NATIVO, FLATPAK], ids=["nativo", "flatpak"])
 def test_o_ge_mais_novo_da_casa_do_heroic_que_passa_na_ficha_e_o_pino_da_casa(
         lar: Path, conf: dict[str, str], rel: str) -> None:
-    """O-PINO-DO-HEROIC-E-O-MAIS-NOVO-DA-CASA-DELE-01. Mordida: o pino só da Steam rebaixa."""
     _pino_na(_steam_de_verdade(lar))
     casa = lar / rel
     novo = _proton_de_mentira(casa / "tools" / "proton" / MAIS_NOVO)
@@ -187,7 +178,6 @@ def test_o_ge_mais_novo_da_casa_do_heroic_que_passa_na_ficha_e_o_pino_da_casa(
 @pytest.mark.parametrize("rel", [NATIVO, FLATPAK], ids=["nativo", "flatpak"])
 def test_o_ge_mais_novo_da_casa_que_reprova_na_ficha_vai_ao_pino(
         lar: Path, conf: dict[str, str], rel: str) -> None:
-    """Mordida: aceitar o GE da casa sem a ficha deixa o jogo num Proton que reprova."""
     raiz = _steam_de_verdade(lar)
     pino = _pino_na(raiz)
     casa = lar / rel
@@ -202,7 +192,6 @@ def test_o_ge_mais_novo_da_casa_que_reprova_na_ficha_vai_ao_pino(
 
 
 def test_o_jogo_pelo_wine_fica_e_e_dito(lar: Path, conf: dict[str, str]) -> None:
-    """Trocar o Wine por Proton estragaria o prefixo do jogo: ele fica, e a aba diz."""
     _pino_na(_steam_de_verdade(lar))
     heroic = lar / NATIVO
     wine = {"bin": "/opt/wine/bin/wine", "name": "Wine - 9", "type": "wine"}
@@ -216,7 +205,6 @@ def test_o_jogo_pelo_wine_fica_e_e_dito(lar: Path, conf: dict[str, str]) -> None
 
 
 def test_a_dica_diz_o_titulo_do_jogo_e_nao_a_chave(lar: Path, conf: dict[str, str]) -> None:
-    """MORDIDA: devolva a chave crua ao ``ForaDoPino`` do ``fixar_o_heroic``."""
     _pino_na(_steam_de_verdade(lar))
     heroic = lar / NATIVO
     _jogo_do_heroic(heroic, "k9f2", {"bin": "/opt/wine/bin/wine", "name": "W", "type": "wine"})
@@ -255,7 +243,6 @@ def test_o_heroic_aberto_nao_e_escrito_e_e_dito(
 
 
 def test_so_medir_nao_escreve_e_diz_quem_esta_fora(lar: Path, conf: dict[str, str]) -> None:
-    """É o que a aba lê: `escrever=False` não toca arquivo nem extrai o pino."""
     _pino_na(_steam_de_verdade(lar))
     caixa = lar / FLATPAK
     jogo = _jogo_do_heroic(lar / NATIVO, "abc", _proton("/outro"))
@@ -273,7 +260,6 @@ def test_so_medir_nao_escreve_e_diz_quem_esta_fora(lar: Path, conf: dict[str, st
 
 def test_o_que_nao_se_le_ou_nao_se_extrai_e_dito(lar: Path, conf: dict[str, str],
                                                  monkeypatch: pytest.MonkeyPatch) -> None:
-    """Mordida: a pasta que não se lê e a extração que falha não somem da aba em silêncio."""
     _jogo_do_heroic(lar / NATIVO, "abc", _proton("/outro"))
 
     def _sem_disco(*_a: object, **_k: object) -> None:
@@ -328,7 +314,6 @@ def _extensao_do_lutris(lar: Path, monkeypatch: pytest.MonkeyPatch, *,
 @pytest.mark.parametrize("caixa", [False, True], ids=["sem-bwrap", "na-caixa-do-bwrap"])
 def test_o_lutris_pela_extensao_fixa_pelo_manifesto(
         lar: Path, conf: dict[str, str], monkeypatch: pytest.MonkeyPatch, caixa: bool) -> None:
-    """D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO. Mordida: tire o laço das extensões."""
     if caixa:
         exigir_caixa_do_bwrap()
     _pino_na(_steam_de_verdade(lar))
@@ -368,7 +353,6 @@ def test_o_fixador_do_manifesto_e_conferido() -> None:
 
 def test_o_jogo_instalado_depois_entra_na_volta_do_vigia(
         lar: Path, conf: dict[str, str], tmp_path: Path) -> None:
-    """Mordida: o `--manter` que para sem Steam deixa o jogo novo do Heroic no Proton antigo."""
     heroic = lar / NATIVO
     _jogo_do_heroic(heroic, "primeiro", _proton("/outro"))
     arquivo_conf = tmp_path / "proton-pin.conf"
@@ -383,7 +367,6 @@ def test_o_jogo_instalado_depois_entra_na_volta_do_vigia(
 
 
 def test_o_cartao_diz_quantos_jogos_ficaram_fora_e_por_que() -> None:
-    """Mordida: sem a linha, o jogo fora do pino some em silêncio da aba Lançadores."""
     item = next(x for x in desenho.procurados(()) if x.chave == "heroic")
     fora = (("w", censo.PORQUE_PELO_WINE), ("", censo.PORQUE_HEROIC_ABERTO))
     cartao = desenho.cartao_sem_censo(item, "/casa/.config/heroic",
@@ -396,7 +379,6 @@ def test_o_cartao_diz_quantos_jogos_ficaram_fora_e_por_que() -> None:
 
 
 def test_a_linha_do_lancador_na_aba_mostra_o_que_ficou_fora() -> None:
-    """Mordida: a fila sem o `fora_do_pino` esconde o jogo fora, porque a aba mostra só a linha."""
     from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
     from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 

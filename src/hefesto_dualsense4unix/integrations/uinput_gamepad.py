@@ -1,43 +1,3 @@
-"""Gamepad virtual via python-evdev (W6.3 + FEAT-DSX-GAMEPAD-FLAVOR-01).
-
-Cria `/dev/input/js*` que o kernel registra como um gamepad padrão,
-permitindo que jogos recebam o input do DualSense já traduzido/filtrado
-pelo daemon (combos sagrados removidos).
-
-Dois **flavors** (a "máscara" que o jogo vê):
-  - ``dualsense``: VID Sony + PID do DualSense **Edge** (054c:0df2) → prompts
-    PlayStation. O PID é DE PROPÓSITO distinto do físico (0ce6) — invariante
-    VPAD-04/VPAD-06, que vale para ESTE backend: o uinput nunca divide VID/PID
-    com o físico, senão o ``IGNORE_DEVICES=0x054c/0x0ce6`` da Steam esconde os
-    dois e o jogo fica com ZERO controles (117 corridas de estudo). No uhid e
-    no pad USB quem separa o pad do físico é a posse (``pad_usb.e_pad_nosso``).
-  - ``xbox``: VID/PID Xbox 360 (045e:028e) → **prompts Xbox**. Fallback
-    para jogos "XInput-only" (Windows-ports via Proton) que ignoram Sony.
-
-Fluxo do daemon:
-  - Controle físico lê input via `EvdevReader` (HOTFIX-2).
-  - Daemon decide: combo sagrado (HotkeyManager) consome, resto repassa.
-  - `UinputGamepad.forward_*()` aplica os eventos no device virtual.
-  - Jogo lê o device virtual com a máscara escolhida.
-
-A tabela de botões segue o VID que o nó mostra: o SDL lê o quadrado e o triângulo
-em códigos diferentes conforme o VID. DualSense e Nintendo (VID Sony e Nintendo)
-escrevem a posicional do `hid-playstation`; o Xbox escreve a do `xpad`.
-
-FEAT-VPAD-FF-PASSTHROUGH-01 — force-feedback (rumble do JOGO):
-  O device virtual anuncia EV_FF (FF_RUMBLE + FF_PERIODIC), então jogos/SDL
-  fazem upload de efeitos de vibração NELE. O handshake do kernel
-  (UI_FF_UPLOAD/UI_FF_ERASE via EV_UINPUT) e os eventos de play/stop (EV_FF)
-  chegam no fd do uinput; `pump_ff()` — chamado a cada tick do poll loop —
-  drena tudo isso e entrega o rumble resultante ao `rumble_sink` injetado
-  (que escreve nos motores do DualSense físico certo). Por isso o backend
-  migrou de python-uinput para python-evdev: o python-uinput não expõe
-  `ff_effects_max` nem o handshake de upload — sem eles o kernel recusa
-  device com EV_FF, e era exatamente essa a razão de os jogos nunca
-  vibrarem o DualSense em "Jogar pelo Hefesto". Ambos os flavors ganham FF
-  (o Xbox 360 real também tem rumble; jogos esperam). Ambiente sem suporte
-  a FF degrada para o vpad sem EV_FF, sem crash.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -76,7 +36,6 @@ XBOX360_NAME = "Microsoft X-Box 360 pad (Hefesto - Dualsense4Unix virtual)"
 
 DUALSENSE_VENDOR = VENDOR_SONY
 DUALSENSE_PRODUCT = PID_DUALSENSE
-DUALSENSE_NAME = "Sony Interactive Entertainment DualSense Wireless Controller"
 
 DUALSENSE_EDGE_PRODUCT = PID_DUALSENSE_EDGE
 DUALSENSE_EDGE_NAME = (
@@ -102,8 +61,6 @@ _FF_FIO_ACORDA_S = 0.25
 
 @functools.cache
 def _uinput_sem_no_proprio(base: type) -> type:
-    """A classe do `UInput` que NÃO abre o próprio nó depois de criar."""
-
     class _UInputSemNoProprio(base):  # type: ignore[misc]
         def _find_device(self, _fd: int) -> None:
             return None
@@ -138,8 +95,6 @@ DEVICE_NAME = XBOX360_NAME
 
 
 def _uinput_herdado(fd: int, nome: str) -> Any | None:
-    """O `UInput` do python-evdev em volta de um fd que já tem o device criado (o herdado do
-    depósito do systemd): escreve, lê o FF e fecha como o criado aqui."""
     try:
         import ctypes
 
@@ -162,11 +117,6 @@ def _uinput_herdado(fd: int, nome: str) -> Any | None:
 
 
 def _fechar_o_no(device: Any, no_deposito: str | None) -> None:
-    """O `close` do nó, que o destrói no kernel; o guardado no depósito sai dele antes.
-
-    Com o serviço parando, o nó guardado só fecha o fd daqui, sem `UI_DEV_DESTROY`: o
-    depósito o segura até o systemd decidir (o `stop` o fecha, o reinício o devolve).
-    """
     if no_deposito and sd_notify.esta_parando() and sd_notify.no_deposito(no_deposito):
         fd = getattr(device, "fd", -1)
         if isinstance(fd, int) and fd >= 0:
@@ -182,7 +132,6 @@ def _fechar_o_no(device: Any, no_deposito: str | None) -> None:
 
 
 def _sysname_do_uinput(device: Any) -> str | None:
-    """O `inputN` que o kernel deu ao pad (`UI_GET_SYSNAME`), sem abrir o nó dele."""
     fd = getattr(device, "fd", None)
     if not isinstance(fd, int) or fd < 0:
         return None
@@ -195,7 +144,6 @@ def _sysname_do_uinput(device: Any) -> str | None:
 
 
 def _nos_do_uinput(pad: UinputGamepad) -> list[str]:
-    """Os nós pelos quais um jogo lê o pad: os `event` e `js` do `inputN` dele."""
     if not pad._sysname:
         return []
     from hefesto_dualsense4unix.integrations import no_do_vpad
@@ -238,7 +186,6 @@ FLAVOR_SINONIMOS: dict[str, str] = {
 
 
 def resolver_flavor(flavor: object) -> str | None:
-    """A máscara canônica de `flavor`, ou **None** quando ninguém a reconhece."""
     if not isinstance(flavor, str):
         return None
     key = flavor.strip().lower()
@@ -248,12 +195,10 @@ def resolver_flavor(flavor: object) -> str | None:
 
 
 def nomes_de_flavor_aceitos() -> tuple[str, ...]:
-    """Todo nome que :func:`resolver_flavor` reconhece, ordenado."""
     return tuple(sorted(set(FLAVORS) | set(FLAVOR_SINONIMOS)))
 
 
 def normalize_flavor(flavor: str | None) -> str:
-    """Resolve um flavor válido; cai no default se desconhecido/None."""
     if flavor is None:
         return DEFAULT_FLAVOR
     return resolver_flavor(flavor) or DEFAULT_FLAVOR
@@ -276,14 +221,6 @@ _GATILHOS_DIGITAIS = frozenset({"l2_btn", "r2_btn"})
 
 
 def botoes_posicionais(mapa: dict[str, str] | None = None) -> dict[str, str]:
-    """A tabela posicional da Sony: o nome do botão -> o `BTN_*` que o kernel usa.
-
-    Nasce do leitor do físico (`evdev_reader.BOTOES_DO_LEITOR`, invertido), não
-    digitada: o pad com VID Sony é, nos botões, o que o `hid-playstation`
-    escreve, e o leitor é quem lê o que o driver escreve. Ficam de fora só os
-    gatilhos digitais (:data:`_GATILHOS_DIGITAIS`). `mapa` existe para a régua
-    provar que a tabela acompanha o leitor.
-    """
     if mapa is None:
         from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_LEITOR
 
@@ -322,19 +259,6 @@ BOTOES_POR_FLAVOR: dict[str, dict[str, str]] = {
 
 
 def _capacidades_ff(ecodes: Any) -> list[Any]:
-    """Os bits de EV_FF, iguais nas três máscaras.
-
-    FF_RUMBLE (motores weak/strong 0-65535), FF_PERIODIC + formas de onda (o
-    kernel valida a waveform contra os bits do device; SDL usa efeito periódico
-    como fallback de rumble em alguns jogos) e FF_GAIN (ganho global 0-65535
-    que a SDL manda por padrão).
-
-    RESSALVA DECLARADA na máscara nintendo: o Pro de verdade anuncia **só**
-    `FF_RUMBLE` (`joycon_config_rumble`, `hid-nintendo.c:2321-2322`, um
-    `input_ff_create_memless`). O nosso anuncia mais. É superconjunto — nenhum
-    jogo perde caminho por isso, e um jogo que só sabe pedir periódico ganha um
-    que o Pro real não teria.
-    """
     return [
         ecodes.FF_RUMBLE,
         ecodes.FF_PERIODIC,
@@ -346,20 +270,6 @@ def _capacidades_ff(ecodes: Any) -> list[Any]:
 
 
 def _capacidades_padrao(*, with_ff: bool) -> dict[int, Any]:
-    """Capabilities das máscaras `dualsense` e `xbox` (formato python-evdev).
-
-    Eixos 0-255 (igual ao evdev do DualSense) e HAT digital -1..1.
-
-    Este conjunto é uma imitação byte a byte do `xpad`, e é por isso que a
-    máscara Xbox funciona: MEDIDO em 07/09/2026, a libSDL2 aplica a este nó o
-    mapeamento `a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,back:b6,
-    start:b7,guide:b8,leftstick:b9,rightstick:b10,lefttrigger:a2,leftx:a0,
-    lefty:a1,rightx:a3,righty:a4,righttrigger:a5` — os onze botões e os seis
-    eixos caem, na ordem de código, exatamente onde a tabela os espera.
-
-    Import local — evita custo no import do módulo e permite ambientes sem a
-    lib (o chamador trata ImportError).
-    """
     from evdev import AbsInfo, ecodes
 
     axis = AbsInfo(value=0, min=0, max=255, fuzz=0, flat=0, resolution=0)
@@ -388,51 +298,6 @@ def _capacidades_padrao(*, with_ff: bool) -> dict[int, Any]:
 
 
 def _capacidades_procon(*, with_ff: bool) -> dict[int, Any]:
-    """Capabilities da máscara `nintendo` — e NÃO é a de cima.
-
-    O TERCEIRO SABOR NÃO CABE NO CONJUNTO FIXO, e a prova é uma medição, não
-    uma leitura. Com um nó `057e:2009` de pé usando as capabilities do
-    `_capacidades_padrao`, a libSDL2 desta máquina aplicou (07/09/2026):
-
-        a:b1,b:b0,back:b9,dpdown:h0.4,...,guide:b11,leftshoulder:b5,
-        leftstick:b12,lefttrigger:b7,leftx:a0,lefty:a1,misc1:b4,
-        rightshoulder:b6,rightstick:b13,righttrigger:b8,rightx:a2,righty:a3,
-        start:b10,x:b2,y:b3
-
-    A SDL casa a própria tabela pelo par VID/PID e **ignora os bytes de versão**
-    do GUID — a hipótese de que a versão `0x3` do nosso nó nos deixaria fora do
-    catálogo da SDL é FALSA, e foi medida como falsa. Com onze botões e seis
-    eixos, aquela tabela lê o nó errado inteiro: `b11`, `b12` e `b13` não
-    existem, `lefttrigger:b7` cai no `BTN_START`, e `rightx:a2` cai no
-    **gatilho esquerdo**. O analógico direito ficaria colado no dedo do L2.
-
-    O conjunto abaixo é o do aparelho de verdade, lido no fonte C em
-    `assets/dkms/hid-nintendo/hid-nintendo.c` (`joycon_input_create:2432-2436`
-    para o ramo `procon`):
-
-    * **14 botões**, `procon_button_mappings:494-509` — e os 14 têm de ser
-      DECLARADOS mesmo quando nunca são pressionados, porque `bN` é a POSIÇÃO
-      na ordem de código: faltar um empurra todos os seguintes;
-    * **`BTN_Z` (b4)** é o botão Capture, o `misc1` da tabela da SDL. Um
-      DualSense não tem equivalente; ele nasce declarado e mudo, e é essa
-      declaração que mantém `leftshoulder` em b5 e não em b4;
-    * **sem `ABS_Z`/`ABS_RZ`** (`joycon_config_left_stick`/`_right_stick`
-      registram só X/Y/RX/RY) — no Pro os gatilhos são digitais, e é por isso
-      que a tabela da SDL diz `lefttrigger:b7`;
-    * **HAT** (`joycon_config_dpad`), igual ao das outras duas máscaras.
-
-    O PREÇO, DECLARADO E NÃO ESCONDIDO: **sob esta máscara o L2/R2 deixa de
-    ser analógico.** O aparelho imitado não tem esse eixo; um jogo que leia
-    aceleração progressiva do gatilho recebe ligado/desligado. Quem quer o
-    gatilho adaptativo e a curva escolhe `dualsense` ou `xbox`.
-
-    A ÚNICA divergência de propósito é o domínio dos eixos: 0-255 aqui, contra
-    `-32767..32767` do Pro real (`JC_MAX_STICK_MAG`, `hid-nintendo.c:213`). A
-    SDL normaliza pelo min/max que o próprio nó declara — foi assim que a
-    máscara Xbox sempre funcionou com 0-255 contra o `xpad`, que usa signed —,
-    e manter 0-255 evita mexer no domínio de valor do `forward_analog`, que é
-    partilhado pelas três máscaras.
-    """
     from evdev import AbsInfo, ecodes
 
     axis = AbsInfo(value=0, min=0, max=255, fuzz=0, flat=0, resolution=0)
@@ -469,8 +334,6 @@ def _capacidades_procon(*, with_ff: bool) -> dict[int, Any]:
 
 
 class _FabricaDeCapacidades(Protocol):
-    """A forma dos dois construtores de capabilities — `(*, with_ff)`."""
-
     def __call__(self, *, with_ff: bool) -> dict[int, Any]: ...
 
 
@@ -482,14 +345,6 @@ CAPACIDADES_POR_FLAVOR: dict[str, _FabricaDeCapacidades] = {
 
 
 def _build_capabilities(*, with_ff: bool, flavor: str = DEFAULT_FLAVOR) -> dict[int, Any]:
-    """Capabilities da máscara `flavor`, com as traseiras e os Fn do Edge no fim.
-
-    Os quatro vão aos botões extras de `TRASEIRAS_POR_FLAVOR`: a tabela Sony (DualSense e
-    Nintendo) segue o Edge do `hid-playstation` do 7.2 (`BTN_TRIGGER_HAPPY1` a `4`); o Xbox, as
-    paddles do Elite no `xpad` (`HAPPY5` a `8`). Os códigos vêm depois de todo botão que o SDL
-    conta por posição, e nenhum `bN` se desloca. Sabor desconhecido cai no padrão, sem os quatro;
-    o código que a `python-evdev` não traz fica de fora, como no `_resolve_evdev`.
-    """
     from evdev import ecodes
 
     construtor = CAPACIDADES_POR_FLAVOR.get(flavor, _capacidades_padrao)
@@ -504,7 +359,6 @@ def _build_capabilities(*, with_ff: bool, flavor: str = DEFAULT_FLAVOR) -> dict[
 
 
 def _forma_do_periodico(periodico: Any, ec: Any) -> classe_do_rumble.FormaDoPeriodico:
-    """A onda, o período e o envelope de um ``ff_periodic_effect`` (níveis de 0 a 255)."""
     envelope = getattr(periodico, "envelope", None)
 
     def _campo(fonte: Any, nome: str) -> int:
@@ -524,8 +378,6 @@ def _forma_do_periodico(periodico: Any, ec: Any) -> classe_do_rumble.FormaDoPeri
 
 
 class EfeitoDoJogo(NamedTuple):
-    """Um efeito que o jogo subiu: os motores em 16 bits, a duração e, no periódico, a forma."""
-
     fraco: int
     forte: int
     duracao_ms: int
@@ -534,8 +386,6 @@ class EfeitoDoJogo(NamedTuple):
 
 @dataclass
 class UinputGamepad:
-    """Wrapper do device virtual. Lazy-creates no `start()`."""
-
     name: str = DEVICE_NAME
     vendor: int = XBOX360_VENDOR
     product: int = XBOX360_PRODUCT
@@ -585,12 +435,6 @@ class UinputGamepad:
         *,
         rumble_sink: Callable[[int, int], None] | None = None,
     ) -> UinputGamepad:
-        """Constrói o gamepad com a máscara (VID/PID/nome) do flavor dado.
-
-        A chave já chega resolvida: quem decide a máscara de cada jogador é a
-        fábrica (`virtual_pad.make_virtual_pad`), e este construtor não relê o
-        registro de máscaras.
-        """
         key = normalize_flavor(flavor)
         spec = FLAVORS[key]
         return cls(
@@ -603,21 +447,9 @@ class UinputGamepad:
 
     @property
     def mascara_no_jogo(self) -> str:
-        """O aparelho que o jogo vê: o `aparelho` vestido, ou a própria máscara.
-
-        É por ele, e não pelo `flavor`, que o nó nasce (nome, VID/PID e
-        capacidades) e que os botões e gatilhos saem: um Xbox 360 com a tabela
-        do Pro trocaria o X e o Y de lugar e mandaria o L2 como botão.
-        """
         return self.aparelho or self.flavor
 
     def vestir(self, aparelho: str) -> None:
-        """Veste este pad, ainda não criado, com o aparelho de outra máscara.
-
-        NO-MODO-XBOX-TUDO-FUNCIONA-01. O `flavor` fica: é a escolha do cartão,
-        que o daemon compara para decidir se recria. Muda o que o kernel
-        registra, e só antes do `start()`: um nó já de pé não troca de VID/PID.
-        """
         if self._device is not None:
             raise RuntimeError("o pad já nasceu; vestir é antes do start()")
         spec = FLAVORS[aparelho]
@@ -627,10 +459,6 @@ class UinputGamepad:
         self.product = spec["product"]
 
     def start(self) -> bool:
-        """Cria o device. Retorna False se /dev/uinput indisponível.
-
-        O nó nasce depois de sair o de quem parou antes (`esperar_os_nos_que_saem`).
-        """
         if self._device is not None:
             return True
         try:
@@ -667,7 +495,6 @@ class UinputGamepad:
         return True
 
     def _nome_no_deposito(self, com_ff: bool) -> str | None:
-        """O ``FDNAME`` do nó deste pad: a roupa, o FF e o aparelho; None sem a identidade."""
         so_hex = re.sub(r"[^0-9a-f]", "", (self.identidade or "").lower())
         if len(so_hex) != 12:
             return None
@@ -677,9 +504,6 @@ class UinputGamepad:
         )
 
     def _adotar_o_herdado(self) -> tuple[Any, bool] | None:
-        """O nó que o serviço anterior guardou no depósito vira o deste pad, sem
-        `UI_DEV_CREATE`: o jogo segue com o mesmo `event`. Devolve ``(device, com_ff)``.
-        OS-PADS-VIRTUAIS-SOBREVIVEM-A-QUEDA-DO-SERVICO-01."""
         for com_ff in (True, False):
             nome = self._nome_no_deposito(com_ff)
             fd = sd_notify.tomar_herdado(nome)
@@ -698,14 +522,12 @@ class UinputGamepad:
         return None
 
     def _guardar_no_deposito(self, device: Any) -> None:
-        """Guarda o nó recém-criado no depósito do systemd (sem identidade, não guarda)."""
         fd = getattr(device, "fd", None)
         nome = self._nome_no_deposito(self._ff_supported)
         if isinstance(fd, int) and fd >= 0 and nome and sd_notify.guardar_descritor(fd, nome):
             self.__dict__["_no_deposito"] = nome
 
     def _iniciar_o_fio_da_vibracao(self) -> None:
-        """Sobe o fio que responde a vibração na hora (só com fd de verdade)."""
         fd = getattr(self._device, "fd", None)
         if not isinstance(fd, int) or fd < 0:
             return
@@ -725,7 +547,6 @@ class UinputGamepad:
             self._ff_fio = None
 
     def _atender_a_vibracao(self, device: Any, fd: int, pare: threading.Event) -> None:
-        """O laço do fio: acorda quando o fd tem evento e atende na hora."""
         while not pare.is_set():
             try:
                 prontos = prontos_para_ler([fd], _FF_FIO_ACORDA_S)
@@ -747,7 +568,6 @@ class UinputGamepad:
                         logger.warning("vpad_ff_event_failed", err=str(exc))
 
     def _create_device(self, *, with_ff: bool) -> Any | None:
-        """Cria o UInput do python-evdev; None em falha (o start decide o fallback)."""
         from evdev import UInput
 
         fabrica = _uinput_sem_no_proprio(UInput) if isinstance(UInput, type) else UInput
@@ -766,19 +586,11 @@ class UinputGamepad:
             return None
 
     def stop(self) -> None:
-        """Fecha o pad UMA vez, mesmo com dois `stop()` ao mesmo tempo."""
         resto = self.parar_sem_esperar()
         if resto is not None:
             resto()
 
     def parar_sem_esperar(self) -> Callable[[], None] | None:
-        """O pad deixa de aceitar escrita agora; o que é lento volta para quem o rodar.
-
-        Aqui fica só a memória: o aviso de parada ao fio do rumble e o nó que sai do pad
-        (`is_active` já é falso). Devolve o resto, o `join` do fio do rumble, o rumble zerado
-        no físico, o `close` do nó que destrói o dispositivo no kernel e a limpeza do estado,
-        ou `None` se o pad já estava fechado. O `stop` roda o resto na hora.
-        """
         fio = getattr(self, "_ff_fio", None)
         if self._device is None and fio is None:
             return None
@@ -793,7 +605,6 @@ class UinputGamepad:
     def _terminar_a_parada(
         self, fio: threading.Thread | None, device: Any, no_deposito: str | None = None
     ) -> None:
-        """O resto do :meth:`parar_sem_esperar`, no fio de quem o recebeu."""
         if fio is not None:
             fio.join(timeout=2 * _FF_FIO_ACORDA_S + 0.5)
             if self._ff_fio is fio:
@@ -837,58 +648,47 @@ class UinputGamepad:
 
     @property
     def ff_supported(self) -> bool:
-        """True se o device virtual nasceu com EV_FF (rumble do jogo roteável)."""
         return self._ff_supported
 
     @property
     def ff_play_count(self) -> int:
-        """Nº de play de FF que o JOGO pediu neste vpad (diagnóstico de rumble)."""
         return self._ff_play_count
 
     @property
     def ff_nao_nulo_count(self) -> int:
-        """Nº de pedidos com FORÇA — os que fariam o motor mexer."""
         return self._ff_nao_nulo_count
 
     @property
     def ff_maior_pedido(self) -> tuple[int, int]:
-        """Maior par (weak, strong) pedido pelo jogo — "dava para sentir?"."""
         return self._ff_maior_pedido
 
     @property
     def ff_descartado_count(self) -> int:
-        """Nº de play de efeito que NÃO tínhamos no catálogo (perdido por nós)."""
         return self._ff_descartado_count
 
     @property
     def onda_do_periodico(self) -> str | None:
-        """A onda do ``FF_PERIODIC`` que soa agora (quadrada, triângulo…); ``None`` sem ele."""
         return self._ff_onda
 
     @property
     def ff_forma_do_periodico(self) -> dict[str, Any] | None:
-        """A última forma de ``FF_PERIODIC`` que o jogo subiu, para o IPC; ``None`` sem nenhuma."""
         forma = self._ff_ultima_forma
         return None if forma is None else asdict(forma)
 
     @property
     def ff_por_classe(self) -> dict[str, int]:
-        """Quantos rumbles do jogo de cada classe acabaram neste pad (``classe_do_rumble``)."""
         return dict(self._ff_linha.contagem)
 
     @property
     def ff_ultimos_trechos(self) -> list[tuple[str, int, int, int]]:
-        """Os últimos rumbles que acabaram: ``(classe, duração em ms, fraco, forte)``."""
         return list(self._ff_linha.ultimos)
 
     @property
     def ff_last_sent(self) -> tuple[int, int]:
-        """Último par (weak, strong) 0-255 entregue ao sink (rumble do jogo)."""
         return self._ff_last_sent
 
     @property
     def backend(self) -> str:
-        """Sempre "uinput": device de evdev (sem hidraw). É o backend da máscara"""
         return "uinput"
 
     def forward_analog(
@@ -901,7 +701,6 @@ class UinputGamepad:
         l2: int,
         r2: int,
     ) -> None:
-        """Aplica valores analógicos no device virtual (só o que MUDOU), um escritor por vez."""
         with self._escrita_trava:
             self._forward_analog(lx, ly, rx, ry, l2, r2)
 
@@ -932,7 +731,6 @@ class UinputGamepad:
         last: tuple[int, int, int, int, int, int] | None,
         ec: Any,
     ) -> None:
-        """O mesmo trabalho sob a máscara `nintendo`: 4 eixos + 2 botões."""
         emitido = False
         for idx, code in enumerate((ec.ABS_X, ec.ABS_Y, ec.ABS_RX, ec.ABS_RY)):
             if last is None or axes[idx] != last[idx]:
@@ -950,17 +748,11 @@ class UinputGamepad:
 
     @staticmethod
     def _gatilho_apertado(valor: int, antes: bool) -> bool:
-        """O gatilho analógico (0-255) como bit, com histerese."""
         if antes:
             return valor > LIMIAR_DO_GATILHO_SOLTO
         return valor >= LIMIAR_DO_GATILHO
 
     def forward_buttons(self, pressed: frozenset[str]) -> None:
-        """Aplica set de botões pressionados (diff com o último), um escritor por vez.
-
-        O pad tem dois escritores, o fio da entrada e o tique do laço: a trava fecha o report
-        inteiro (as teclas, o direcional e o ``syn``) antes de o outro escrever.
-        """
         with self._escrita_trava:
             self._forward_buttons(pressed)
 
@@ -993,10 +785,6 @@ class UinputGamepad:
         self._last_buttons = frozenset(pressed)
 
     def _largar_o_no(self, device: Any) -> None:
-        """O nó que fica no depósito do systemd fica largado: nada apertado, eixos no centro.
-
-        Sem isto, o botão e o eixo do último envio seguiriam no jogo até o serviço voltar.
-        """
         ec = self._ecodes
         if ec is None:
             return
@@ -1028,7 +816,6 @@ class UinputGamepad:
 
 
     def pump_ff(self) -> None:
-        """Drena o protocolo de FF do vpad e repassa o rumble do jogo ao sink."""
         device = self._device
         if device is None or not self._ff_supported:
             return
@@ -1051,7 +838,6 @@ class UinputGamepad:
         self._refresh_ff()
 
     def _handle_ff_event(self, event: Any) -> None:
-        """Trata UM evento vindo do fd do uinput (handshake FF ou play/stop)."""
         ec = self._ecodes
         etype = int(event.type)
         code = int(event.code)
@@ -1084,7 +870,6 @@ class UinputGamepad:
                 self._parar_o_efeito(code)
 
     def _parse_ff_effect(self, effect: Any) -> EfeitoDoJogo:
-        """Extrai (weak16, strong16, duração_ms, forma do periódico) de um efeito FF do kernel."""
         ec = self._ecodes
         duration_ms = int(effect.ff_replay.length)
         etype = int(effect.type)
@@ -1102,7 +887,6 @@ class UinputGamepad:
 
     @staticmethod
     def _atraso_do_efeito(effect: Any) -> float:
-        """O `replay.delay` do efeito, em segundos (o `ff-memless` do kernel o honra)."""
         try:
             atraso_ms = int(getattr(effect.ff_replay, "delay", 0) or 0)
         except (TypeError, ValueError):
@@ -1110,11 +894,6 @@ class UinputGamepad:
         return max(0, atraso_ms) / 1000.0
 
     def _start_ff_effect(self, effect_id: int, *, repeats: int) -> None:
-        """Marca o efeito como tocando: começa em agora + atraso, dura duração x repetições.
-
-        O efeito tocado fica DEVIDO até um tique somá-lo: o toque mais curto que o
-        intervalo entre dois tiques chega ao controle, em vez de vencer antes da soma.
-        """
         params = self._ff_effects.get(effect_id)
         if params is None:
             self._ff_descartado_count += 1
@@ -1130,19 +909,12 @@ class UinputGamepad:
         self._ff_play_count += 1
 
     def _parar_o_efeito(self, effect_id: int) -> None:
-        """O jogo parou o efeito: o que já começou ainda conta o tique devido."""
         inicio = self._ff_inicio.pop(effect_id, None)
         self._ff_playing.pop(effect_id, None)
         if inicio is not None and self.time_fn() < inicio:
             self._ff_devidos.discard(effect_id)
 
     def _soltar_o_motor_do_jogo_morto(self) -> None:
-        """Solta os efeitos quando nenhum jogo lê mais este pad, pelo veredito do uhid.
-
-        O efeito de duração 0 toca até o jogo mandar parar, sem teto de tempo. A pergunta
-        «o jogo ainda lê este controle?» sai num fio curto a cada `_CONFERE_O_LEITOR_S`, só
-        com motor ligado; duas consultas seguidas sem jogo soltam todo efeito que toca.
-        """
         if self._ff_last_sent == (0, 0):
             with self._leitor_trava:
                 self._leitor_mortos = 0
@@ -1180,7 +952,6 @@ class UinputGamepad:
         fio.start()
 
     def _consultar_o_leitor(self) -> None:
-        """O veredito de `CONSULTAR_O_LEITOR`: o morto soma; o vivo e o «não sei» zeram."""
         try:
             vivo, motivo = CONSULTAR_O_LEITOR(self)
         except Exception as exc:
@@ -1195,7 +966,6 @@ class UinputGamepad:
                 self._leitor_mortos = 0
 
     def _refresh_ff(self) -> None:
-        """Soma os efeitos que tocam e os devidos, expira os vencidos e entrega ao sink."""
         self._soltar_o_motor_do_jogo_morto()
         now = self.time_fn()
         contam = {
@@ -1257,7 +1027,6 @@ class UinputGamepad:
 
     @property
     def eixos_no_jogo(self) -> tuple[int, int, int, int] | None:
-        """Os quatro eixos do último envio ao nó (`_last_axes`); `None` sem nó ou sem envio."""
         if self._device is None:
             return None
         ultimo = self._last_axes
@@ -1282,7 +1051,6 @@ __all__ = [
     "DEVICE_VERSION",
     "DUALSENSE_EDGE_NAME",
     "DUALSENSE_EDGE_PRODUCT",
-    "DUALSENSE_NAME",
     "DUALSENSE_PRODUCT",
     "DUALSENSE_VENDOR",
     "FLAVORS",

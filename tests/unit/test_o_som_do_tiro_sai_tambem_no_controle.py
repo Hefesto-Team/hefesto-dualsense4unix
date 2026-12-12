@@ -1,12 +1,3 @@
-"""O som do tiro sai também no controle (O-SOM-DO-TIRO-SAI-TAMBEM-NO-CONTROLE-01).
-
-O detector recorta o estalo do som do jogo (de 30 a 80 ms, fim em silêncio); o
-motor do tato vivo leva o recorte ao controle de quem atirou; o alto-falante o
-toca no nó de som daquele controle, com o volume que ele já escolheu, e cede
-no rádio sem fatia livre; o tocador cala quando o jogo toca no nó. Tudo por
-dublê: PCM sintético (semente fixa), relógio injetado, um cano de verdade no
-lugar do processo de som, e o servidor de som de mentira.
-"""
 from __future__ import annotations
 
 import math
@@ -43,7 +34,6 @@ def _som(segundos: float, nivel: float = 0.02, semente: int = 5) -> list[list[fl
 
 
 def _estalo(quadros: list[list[float]], em_s: float, dura_s: float, forca: float = 0.7) -> None:
-    """Um estalo que decai em ``dura_s``; com ``dura_s`` longo, um som que não acaba."""
     sorteio = random.Random(13)
     inicio = int(em_s * TAXA)
     duracao = int(dura_s * TAXA)
@@ -132,8 +122,6 @@ class _Relogio:
 
 
 class _Servidor:
-    """O servidor de som de mentira: a resposta de «o jogo toca no nó?» e quantas vezes."""
-
     def __init__(self, resposta: bool | None = False) -> None:
         self.resposta = resposta
         self.perguntas = 0
@@ -148,7 +136,6 @@ def _nenhum_processo(*_a: Any, **_k: Any) -> Any:
 
 
 def _tocador(servidor: _Servidor, relogio: _Relogio | None = None) -> tj.TocadorDoEstalo:
-    """Parado antes do primeiro estalo: sem fio, as decisões se leem bloco a bloco aqui."""
     tocador = tj.TocadorDoEstalo(
         "hefesto_som_APARELHOTESTE",
         o_jogo_toca=servidor,
@@ -215,13 +202,6 @@ def test_a_guarda_do_jogo_pergunta_uma_vez_por_segundo() -> None:
 
 
 class _ProcDeMentira:
-    """O processo de som de mentira: lê o cano até fechar, e anota tudo o que chegou.
-
-    Lê no passo de um tocador de verdade, um cano por vez: sem o passo, o laço de
-    escrita do silêncio e o de leitura giram soltos e, com a máquina carregada,
-    deixam a conferência do destino sem vez por mais que o prazo do teste.
-    """
-
     def __init__(self) -> None:
         leitura, escrita = os.pipe()
         self.stdin = os.fdopen(escrita, "wb", buffering=0)
@@ -363,8 +343,6 @@ class _TocadorAnotando:
 
 
 class _Som:
-    """O subsistema de produção com os nós de mentira e o tocador anotando por nó."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, com_no: tuple[str, ...]) -> None:
         self.sub = AltoFalanteSubsystem(gerenciador=SimpleNamespace())
         self.sub._gerenciador = SimpleNamespace(nos={u.replace(":", ""): object() for u in com_no})
@@ -455,8 +433,6 @@ class _AltoFalante:
 
 
 class _Mesa:
-    """O daemon de mentira com o motor de produção: P1 e o co-op de P2 a P4."""
-
     def __init__(
         self, monkeypatch: pytest.MonkeyPatch, jogadores: tuple[str, ...], receita: tv.Receita
     ) -> None:

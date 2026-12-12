@@ -1,8 +1,3 @@
-"""O perfil de jogo cujo jogo saiu do disco: quem o reconhece e quem o troca pelo padrão.
-
-Leitura única para a aba Perfis (que esconde) e para o serviço (que troca o ativo), e o dono de
-«a biblioteca mudou»: cada assinatura se guarda pelo dono do evento até uma pasta lida mudar.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -25,14 +20,11 @@ _FORA_DO_DISCO: tuple[object, frozenset[str]] | None = None
 
 
 class FotoDoCatalogo(NamedTuple):
-    """O catálogo de jogos desta máquina, perguntado UMA vez por tique."""
-
     nomes: dict[str, str]
     ofertas: list[Any]
 
 
 def nomes_dos_jogos() -> dict[str, str]:
-    """``{appid: nome}`` do disco, relido só quando a biblioteca muda."""
     global _NOMES_DOS_JOGOS
     from hefesto_dualsense4unix.integrations.jogos_locais import (
         catalogo_de_jogos,
@@ -48,7 +40,6 @@ def nomes_dos_jogos() -> dict[str, str]:
 
 
 def ofertas_de_jogos(nomes: dict[str, str]) -> list[Any]:
-    """Os jogos DESTA máquina, das duas origens; nunca levanta."""
     try:
         from hefesto_dualsense4unix.integrations.jogos_locais import (
             JogoLocal,
@@ -64,7 +55,6 @@ def ofertas_de_jogos(nomes: dict[str, str]) -> list[Any]:
 
 
 def foto_do_catalogo() -> FotoDoCatalogo:
-    """As duas perguntas ao catálogo, uma vez cada; nunca levanta."""
     try:
         nomes = nomes_dos_jogos()
     except Exception:
@@ -73,7 +63,6 @@ def foto_do_catalogo() -> FotoDoCatalogo:
 
 
 def chaves_fora_do_disco() -> frozenset[str]:
-    """Os jogos que o censo sabe desinstalados, relidos só quando a biblioteca muda."""
     global _FORA_DO_DISCO
     try:
         from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
@@ -87,11 +76,6 @@ def chaves_fora_do_disco() -> frozenset[str]:
 
 
 def appids_da_steam_lidos() -> frozenset[str] | None:
-    """Os appids com manifesto em TODA biblioteca; ``None`` se alguma não se alcançou.
-
-    A biblioteca de um disco desmontado, o `libraryfolders.vdf` ilegível e a pasta que não se
-    lista dizem ``None``: sem a biblioteca inteira lida, nenhum jogo da Steam sai.
-    """
     try:
         from hefesto_dualsense4unix.integrations.jogos_locais import appids_instalados_na_steam
 
@@ -102,7 +86,6 @@ def appids_da_steam_lidos() -> frozenset[str] | None:
 
 def jogo_fora_do_disco(prof: Any, foto: FotoDoCatalogo, instalados: frozenset[str] | None,
                        fora: frozenset[str]) -> bool:
-    """O perfil é de jogo que o censo sabe desinstalado; ``instalados`` ``None``: Steam não lida."""
     from hefesto_dualsense4unix.integrations.jogos_locais import jogo_da_janela
     from hefesto_dualsense4unix.profiles.simple_match import (
         detect_simple_preset,
@@ -127,7 +110,6 @@ def jogo_fora_do_disco(prof: Any, foto: FotoDoCatalogo, instalados: frozenset[st
 
 
 def casa_a_janela(prof: Any, janela: str) -> bool:
-    """O perfil casa a janela de outro app em cena: o jogo dele está aberto, e o censo erra."""
     try:
         return bool(janela) and bool(prof.matches({"wm_class": janela}))
     except Exception:
@@ -135,7 +117,6 @@ def casa_a_janela(prof: Any, janela: str) -> bool:
 
 
 def fora_do_disco(todos: list[Any], foto: FotoDoCatalogo, janela: str = "") -> list[Any]:
-    """Os perfis de jogo que o censo sabe desinstalado; sem a Steam lida inteira, nenhum."""
     instalados = appids_da_steam_lidos() if foto.nomes else None
     fora = chaves_fora_do_disco()
     return [p for p in todos
@@ -157,8 +138,6 @@ def _linhas_com_caminho(valor: object) -> Iterator[tuple[str, object]]:
 
 
 def _olhar(dono: _ode.DonoDoEvento, caminho: str, impressao: object) -> str | None:
-    """A pasta olhada por ``caminho`` (o arquivo e o ausente, pela pasta mais próxima que existe);
-    None = não se deixou olhar."""
     alvo = Path(caminho)
     if isinstance(impressao, frozenset):
         from hefesto_dualsense4unix.integrations.jogos_locais import filtro_dos_manifestos
@@ -180,7 +159,6 @@ _ode.ao_desarmar(_OUVIDAS.clear)
 
 
 def ao_mexer_na_biblioteca(ouvinte: Callable[[], None]) -> Callable[[], None]:
-    """Chama ``ouvinte`` (de qualquer fio, sem demora) quando uma pasta lida muda."""
     with _OUVIDAS_TRAVA:
         _AO_MEXER.append(ouvinte)
 
@@ -209,9 +187,6 @@ def _ouvir(dono: _ode.DonoDoEvento, pastas: Iterable[str]) -> None:
 
 
 class PeloEvento:
-    """Um valor caro do disco, guardado enquanto as pastas dele (as linhas com caminho do valor, ou
-    ``caminhos``) não mudam; sem dono armado ou sem olhar, calcula a cada pergunta."""
-
     def __init__(self, calcular: Callable[[], Any],
                  caminhos: Callable[[], Iterable[str]] | None = None) -> None:
         self._calcular = calcular
@@ -298,30 +273,19 @@ def esquecer_as_assinaturas() -> None:
 
 
 def assinatura_das_bibliotecas() -> tuple[object, ...]:
-    """A impressão barata das bibliotecas: muda quando um jogo entra ou sai."""
     return (_DA_STEAM(), _DOS_LANCADORES())
 
 
 def assinatura_da_semeadura() -> tuple[object, ...]:
-    """O que decide semear: as bibliotecas, os atalhos e os lançadores sem perfil por jogo."""
     return (*assinatura_das_bibliotecas(), _DOS_ATALHOS(), _DA_MAQUINA())
 
 
 class VigiaDoPadrao:
-    """O serviço troca o perfil ativo de jogo desinstalado pelo padrão, uma vez, sem laço.
-
-    ``decidir`` só olha o disco quando a assinatura das bibliotecas, o perfil ativo ou a janela em
-    cena mudam; com o dono do evento armado, a pergunta repetida custa a ficha das pastas e a
-    comparação da chave. Uma troca recusada volta a sair
-    `ESPERA_DEPOIS_DA_FALHA_S` segundos depois.
-    """
-
     def __init__(self) -> None:
         self._chave: tuple[object, ...] | None = None
         self._falhou_em: float | None = None
 
     def decidir(self, ativo: str, perfis: list[Any], janela: str = "") -> bool:
-        """O perfil ativo é de jogo fora do disco e não há janela dele em cena."""
         if not ativo:
             self._chave = None
             return False
@@ -347,6 +311,5 @@ class VigiaDoPadrao:
         return self._falhou_em + ESPERA_DEPOIS_DA_FALHA_S
 
     def falhou(self) -> None:
-        """A troca não assumiu: a chave se esquece e a próxima tentativa sai depois da espera."""
         self._chave = None
         self._falhou_em = time.monotonic()

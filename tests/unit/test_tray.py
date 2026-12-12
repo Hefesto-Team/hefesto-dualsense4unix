@@ -1,4 +1,3 @@
-"""Testes da bandeja (`app/tray.py`) e do `probe_gi_availability`, com gi mockado."""
 from __future__ import annotations
 
 import sys
@@ -27,7 +26,6 @@ def test_probe_gi_availability_sem_gi(monkeypatch: pytest.MonkeyPatch):
 
 
 def _setup_fake_gi(monkeypatch: pytest.MonkeyPatch) -> tuple[MagicMock, MagicMock]:
-    """Instala mocks de `gi` e `gi.repository` no sys.modules."""
     fake_gtk = MagicMock()
     fake_indicator_enum = MagicMock()
 
@@ -80,7 +78,6 @@ class _GdkDeMentira:
 
 
 def _setup_fake_gi_for_apptray(monkeypatch: pytest.MonkeyPatch):
-    """Aparelha mocks de gi para `app/tray.py`."""
     fake_gtk = MagicMock()
 
     created_menu_items: list[MagicMock] = []
@@ -135,7 +132,6 @@ def _setup_fake_gi_for_apptray(monkeypatch: pytest.MonkeyPatch):
 
 
 def _make_apptray():
-    """Importa AppTray ja aparelhado com os mocks instalados."""
     from hefesto_dualsense4unix.app.tray import AppTray
 
     tray = AppTray(
@@ -170,7 +166,6 @@ def _patch_apptray_module(
 
 
 def test_apptray_render_profiles_remove_placeholder_inicial(monkeypatch: pytest.MonkeyPatch):
-    """TRAY-LOADING-ZOMBIE-01: nenhum item residual com label '(carregando)'."""
     fake_gtk, created = _setup_fake_gi_for_apptray(monkeypatch)
     _patch_apptray_module(monkeypatch, fake_gtk, MagicMock())
 
@@ -207,7 +202,6 @@ def test_apptray_sem_display_nenhum_a_troca_se_aplica(monkeypatch: pytest.Monkey
 
 
 def test_apptray_render_profiles_aplica_use_underline_false(monkeypatch: pytest.MonkeyPatch):
-    """TRAY-UNDERSCORE-MNEMONIC-01: perfil com `_` recebe set_use_underline(False)."""
     fake_gtk, _created = _setup_fake_gi_for_apptray(monkeypatch)
     _patch_apptray_module(monkeypatch, fake_gtk, MagicMock())
 
@@ -224,7 +218,6 @@ def test_apptray_render_profiles_aplica_use_underline_false(monkeypatch: pytest.
 
 
 def test_apptray_render_perfil_vazio_aplica_use_underline_false(monkeypatch: pytest.MonkeyPatch):
-    """TRAY-UNDERSCORE-MNEMONIC-01 (defensivo): '(nenhum perfil)' também recebe."""
     fake_gtk, _created = _setup_fake_gi_for_apptray(monkeypatch)
     _patch_apptray_module(monkeypatch, fake_gtk, MagicMock())
 
@@ -242,7 +235,6 @@ def test_apptray_render_perfil_vazio_aplica_use_underline_false(monkeypatch: pyt
 def test_apptray_em_cosmic_difere_indicator_via_glib_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """Em XDG_CURRENT_DESKTOP=COSMIC, start() registra GLib.timeout_add em vez"""
     fake_gtk, _created = _setup_fake_gi_for_apptray(monkeypatch)
     fake_glib = MagicMock()
     _patch_apptray_module(monkeypatch, fake_gtk, fake_glib)
@@ -259,7 +251,6 @@ def test_apptray_em_cosmic_difere_indicator_via_glib_timeout(
 
 
 def test_apptray_em_gnome_cria_indicator_imediato(monkeypatch: pytest.MonkeyPatch):
-    """Em GNOME (não-COSMIC), start() cria o indicator na hora e agenda só a sonda do hospedeiro."""
     fake_gtk, _created = _setup_fake_gi_for_apptray(monkeypatch)
     fake_glib = MagicMock()
     _patch_apptray_module(monkeypatch, fake_gtk, fake_glib)
@@ -278,7 +269,6 @@ def test_apptray_cosmic_emite_notification_se_watcher_ausente(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
 ):
-    """Em COSMIC sem watcher StatusNotifier, emite notification orientadora."""
     fake_gtk, _created = _setup_fake_gi_for_apptray(monkeypatch)
     fake_glib = MagicMock()
     _patch_apptray_module(monkeypatch, fake_gtk, fake_glib)
@@ -308,7 +298,6 @@ def test_apptray_cosmic_emite_notification_se_watcher_ausente(
 def test_apptray_cosmic_nao_emite_notification_se_watcher_ok(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """Em COSMIC com watcher disponível, NÃO emite notification."""
     fake_gtk, _created = _setup_fake_gi_for_apptray(monkeypatch)
     fake_glib = MagicMock()
     _patch_apptray_module(monkeypatch, fake_gtk, fake_glib)

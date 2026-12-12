@@ -1,10 +1,3 @@
-"""Cada fio do serviço leva o nome Python dele ao kernel, e o doctor diz o custo de cada um.
-
-OS-FIOS-DO-SERVICO-TEM-NOME-E-CUSTO-MEDIDO-01: medido em 25/11/2026, 58 dos 61 fios do serviço
-saíam em ``/proc/<pid>/task/*/comm`` como ``hefesto-dualsen``. Os fios aqui são do próprio pytest;
-nada fala com o serviço de verdade.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -47,7 +40,6 @@ def _nome_do_processo() -> str:
 
 
 def test_com_o_dono_o_fio_novo_le_o_proprio_nome_no_kernel(dono_instalado: None) -> None:
-    """D-2611-CADA-FIO-LEVA-O-NOME-AO-KERNEL."""
     assert _nome_lido_pelo_fio("tato-do-p1") == "tato-do-p1"
 
 
@@ -98,7 +90,6 @@ class _InstalouError(Exception):
 
 
 def test_o_servico_instala_o_dono_antes_de_qualquer_fio(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O ``run_daemon`` para no primeiro passo de mentira: nunca chega à instância única."""
     ordem: list[str] = []
 
     def _passo(nome: str) -> Any:
@@ -144,10 +135,6 @@ def test_o_doctor_sem_servico_de_pe_so_informa() -> None:
 
 
 def test_o_doctor_em_json_leva_o_bloco_dos_fios(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O bloco entra no doctor de verdade, não só na função que monta as linhas.
-
-    MORDIDA: o ``_rodar_o_doctor`` sem o ``_print_bloco_fios`` deixa o bloco fora.
-    """
     from typer.testing import CliRunner
 
     from hefesto_dualsense4unix.cli.app import app

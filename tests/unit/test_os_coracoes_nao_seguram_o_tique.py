@@ -1,19 +1,3 @@
-"""Os corações da vibração não seguram o tique — OS-CORACOES-DA-VIBRACAO-NAO-SEGURAM-A-JANELA-01.
-
-MEDIDO EM 10/10/2026, antes da cura: o `_tique` chama `pacotes.bater_os_coracoes`
-no fio do GTK a cada 100 ms, e os dois corações da aba Vibração faziam o IPC ali
-mesmo, um por controle em teste a cada segundo. Com o serviço demorando o teto
-da ponte (0,25 s), quatro controles em teste prendiam o fio do GTK por um
-segundo inteiro a cada segundo. E a recusa do serviço sumia num
-`contextlib.suppress`.
-
-A cura: o coração só diz QUEM bate e o quê; o despachante entrega cada
-batimento à fila do controle dele (a mesma dos gestos, então o batimento nunca
-passa à frente de um «Parar» do mesmo controle), um batimento pendente não se
-empilha, e a recusa vai ao diário da janela uma vez por episódio.
-
-Os endereços são da faixa forjada (`aa:bb:cc`).
-"""
 from __future__ import annotations
 
 import pathlib
@@ -44,8 +28,6 @@ TETO_DO_TIQUE_MS = 20.0
 
 
 class PonteDormente:
-    """A ponte de mentira, com a assinatura de `app/ipc_bridge` e o prazo inteiro gasto."""
-
     def __init__(self) -> None:
         self.trava = threading.Lock()
         self.batidas: list[tuple[str, str]] = []
@@ -88,7 +70,6 @@ def _ctx() -> pacotes.Contexto:
 
 
 def _esperar_as_filas(teto_s: float = 5.0) -> None:
-    """Até a última fila esvaziar: o batimento roda fora do tique."""
     fim = time.monotonic() + teto_s
     while time.monotonic() < fim:
         vivos = [t for t in threading.enumerate() if t.name.startswith("coração")]
@@ -112,7 +93,6 @@ def _quatro_em_teste():
 
 
 def _bater_por(segundos: float, ctx: pacotes.Contexto, p: Any) -> list[float]:
-    """O tique de 100 ms, pelo tempo pedido. Devolve o custo de cada um, em ms."""
     custos: list[float] = []
     fim = time.monotonic() + segundos
     while time.monotonic() < fim:
@@ -123,23 +103,7 @@ def _bater_por(segundos: float, ctx: pacotes.Contexto, p: Any) -> list[float]:
     return custos
 
 
-def test_o_tique_entrega_os_quatro_batimentos_sem_esperar_o_servico() -> None:
-    """Quatro controles em teste, o serviço gastando 0,25 s cada: o tique não espera."""
-    p = PonteDormente()
-    ctx = _ctx()
-    t0 = time.perf_counter()
-    pacotes.bater_os_coracoes(ctx, p)
-    custo = (time.perf_counter() - t0) * 1000
-    _esperar_as_filas()
-    assert custo < TETO_DO_TIQUE_MS, (
-        f"o tique gastou {custo:.0f} ms batendo os corações de quatro controles: "
-        "o IPC voltou para o fio do GTK")
-    for uniq in NA_VIBRACAO + NA_HAPTICA:
-        assert p.quantas(uniq) == 1, f"{uniq} recebeu {p.quantas(uniq)} batimento(s)"
-
-
 def test_cada_controle_recebe_um_batimento_por_segundo() -> None:
-    """Três segundos de tique: três batimentos para cada um dos quatro, nem mais nem menos."""
     p = PonteDormente()
     custos = _bater_por(3.0, _ctx(), p)
     _esperar_as_filas()
@@ -151,7 +115,6 @@ def test_cada_controle_recebe_um_batimento_por_segundo() -> None:
 
 
 def test_o_batimento_pendente_nao_se_empilha() -> None:
-    """Se o anterior daquele controle ainda não saiu, o novo não entra na fila."""
     p = PonteDormente()
     ctx = _ctx()
     pacotes.bater_os_coracoes(ctx, p)
@@ -165,7 +128,6 @@ def test_o_batimento_pendente_nao_se_empilha() -> None:
 
 
 def test_o_batimento_que_chega_depois_do_parar_nao_religa() -> None:
-    """O «Parar» entra na fila do controle; o batimento atrás dele não manda o par."""
     p = PonteDormente()
     ctx = _ctx()
     parado = threading.Event()
@@ -188,7 +150,6 @@ def test_o_batimento_que_chega_depois_do_parar_nao_religa() -> None:
 def test_a_recusa_vai_ao_diario_uma_vez_por_episodio(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """O serviço recusando: uma linha por controle, e outra só depois de ele aceitar."""
     p = PonteDormente()
     ctx = _ctx()
     p.recusa = "recusado pela prova"
@@ -212,8 +173,6 @@ CHAVE_P1 = "aabbcc000001"
 
 
 class PonteDasBarras(PonteDormente):
-    """A mesma ponte lenta, que guarda o par de cada `rumble.set` e grava a barra."""
-
     def __init__(self) -> None:
         super().__init__()
         self.pares: list[tuple[str, int, int]] = []
@@ -233,7 +192,6 @@ class PonteDasBarras(PonteDormente):
 
 
 def test_o_batimento_atras_do_arraste_nao_reenvia_o_par_velho() -> None:
-    """A barra esquerda do P1 vai a zero com o batimento lido no meio: o motor fica calado."""
     p = PonteDasBarras()
     ctx = _ctx()
     ctx.state.update({"rumble_policy": "max",

@@ -45,7 +45,7 @@ O controle entra em modo de pareamento pelo PS + Create porque ninguém construi
 a alternativa, e não porque o controle a proíba. O DualSense tem uma porta para
 gravar o pareamento pelo cabo, o feature report `0x0A` («Set Bluetooth
 Pairing»), descrito em
-[dualsense-plataforma-e-identidade.md](../protocol/dualsense-plataforma-e-identidade.md),
+dualsense-plataforma-e-identidade.md,
 §3. Três ressalvas:
 
 1. o grau do documento é `afirmado-no-doc`: nenhum byte foi mandado ao controle;

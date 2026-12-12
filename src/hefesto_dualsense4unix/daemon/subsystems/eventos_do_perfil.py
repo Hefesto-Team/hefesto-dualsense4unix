@@ -1,14 +1,3 @@
-"""O perfil de evento entra quando o evento chega.
-
-OS-EVENTOS-DO-PERFIL-ENTRAM-PELO-QUE-O-DAEMON-JA-SABE-01: «Controle conectado» entra ao
-`controller.connected` (cabo ou rádio); «Programa aberto» é o `match` pelo autoswitch; «Meu
-comando» entra quando o comando escrito passa a sair com 0 (sem shell, a cada 15 s, prazo de 5 s);
-o comando é o que este computador guarda para o perfil (`maquina.comando_do_evento`), nunca o
-que veio no arquivo do perfil.
-Cena, Menu, Pausa e Hora marcada gravam sem motor: falta a fonte. Nenhum evento tira o perfil de
-um jogo em cena, a escolha manual dos últimos 30 s nem o Modo Nativo; o motor sobe depois do
-controle, e a conexão do boot é a da sessão restaurada.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -34,17 +23,12 @@ MEU_COMANDO = "meu_comando"
 
 
 def perfis_do_momento(momento: str, perfis: Iterable[Any]) -> list[Any]:
-    """Os perfis de evento deste momento, do que vale primeiro (prioridade, depois o nome)."""
     achados = [p for p in perfis
                if getattr(p, "alvo", None) == "eventos" and getattr(p, "evento", None) == momento]
     return sorted(achados, key=lambda p: (-int(getattr(p, "priority", 0) or 0), p.name))
 
 
 def argv_do_comando(texto: str) -> list[str]:
-    """O comando do usuário em argumentos, sem shell; lista vazia quando nada foi escrito nada.
-
-    Aspas abertas levantam o `ValueError` do `shlex`, e quem roda diz o porquê.
-    """
     partes = shlex.split(texto or "")
     if partes and os.path.isabs(partes[0]) and partes[0].endswith(".sh"):
         return ["bash", *partes]
@@ -52,7 +36,6 @@ def argv_do_comando(texto: str) -> list[str]:
 
 
 async def rodar_o_comando(texto: str, prazo: float = PRAZO_DO_COMANDO_S) -> tuple[bool, str]:
-    """Roda o comando uma vez: `(saiu com 0, o porquê)`. Nunca levanta."""
     try:
         argv = argv_do_comando(texto)
     except ValueError as exc:
@@ -81,13 +64,10 @@ async def rodar_o_comando(texto: str, prazo: float = PRAZO_DO_COMANDO_S) -> tupl
 
 
 def comandos_do_computador() -> Mapping[str, str]:
-    """``{slug do perfil: comando}`` que este computador guarda. Nunca levanta."""
     return carregar_maquina().comandos_dos_eventos
 
 
 class EventosDoPerfil:
-    """O motor: ouve o barramento, pergunta os comandos e ativa o perfil do evento."""
-
     def __init__(
         self,
         daemon: Any,
@@ -106,7 +86,6 @@ class EventosDoPerfil:
         self._comandos: dict[tuple[str, str], tuple[bool, str]] = {}
 
     def _recusa(self) -> str | None:
-        """Por que um evento não pode trocar o perfil agora, ou `None`."""
         appid = getattr(self._daemon, "appid_em_cena", None)
         if isinstance(appid, int) and not isinstance(appid, bool) and appid > 0:
             return "jogo_em_cena"
@@ -119,7 +98,6 @@ class EventosDoPerfil:
         return None
 
     def pode_entrar(self, nome: str) -> bool:
-        """O perfil `nome` ainda pode entrar: não é o que já vale e nenhuma recusa o segura."""
         ativo = getattr(getattr(self._daemon, "store", None), "active_profile", None)
         return ativo != nome and self._recusa() is None
 
@@ -148,7 +126,6 @@ class EventosDoPerfil:
         return True
 
     def _perfis_do(self, momento: str) -> list[Any]:
-        """Os perfis deste momento; a leitura do disco que falha vale como nenhum, e diz por quê."""
         try:
             return perfis_do_momento(momento, self._ler_perfis())
         except Exception as exc:
@@ -156,7 +133,6 @@ class EventosDoPerfil:
             return []
 
     def _perfis_com_comando(self) -> list[tuple[Any, str]]:
-        """Os perfis do «Meu comando» que têm comando neste computador, com o comando."""
         perfis = self._perfis_do(MEU_COMANDO)
         if not perfis:
             return []
@@ -165,15 +141,10 @@ class EventosDoPerfil:
         return [(p, comando) for p, comando in com_comando if comando]
 
     async def ao_conectar(self) -> bool:
-        """Um controle conectou: entra o primeiro perfil de «Controle conectado»."""
         perfis = await asyncio.to_thread(self._perfis_do, CONTROLE_CONECTADO)
         return bool(perfis) and await self._entrar(perfis[0], CONTROLE_CONECTADO)
 
     async def ver_os_comandos(self) -> list[str]:
-        """Pergunta cada «Meu comando»; entra o primeiro que PASSOU a sair com 0 (devolve quem).
-
-        Nunca levanta: a leitura e a ativação dizem a própria falha, e o laço segue no tempo dele.
-        """
         perfis = await asyncio.to_thread(self._perfis_com_comando)
         vistos: set[tuple[str, str]] = set()
         entraram: list[str] = []
@@ -212,7 +183,6 @@ class EventosDoPerfil:
 
 
 def start_eventos_do_perfil(daemon: Any) -> None:
-    """Sobe os dois laços; as tarefas caem com as do serviço (`tarefas` na lista de parada)."""
     from hefesto_dualsense4unix.profiles.loader import perfis_para_consulta
     from hefesto_dualsense4unix.profiles.manager import gerente_do_daemon
 

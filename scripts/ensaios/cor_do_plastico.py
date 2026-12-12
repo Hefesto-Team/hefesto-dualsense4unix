@@ -1,104 +1,4 @@
 #!/usr/bin/env python3
-"""cor_do_plastico.py — de que cor é o plástico deste controle, perguntado a ELE.
-
-A PERGUNTA
-----------
-A D-15 foi respondida em 15/08/2026: *a cor física é a cor do
-PLÁSTICO, lida do aparelho, por cabo E por rádio*. E a D-16: *a cor mora no
-APARELHO* — sem arquivo por endereço, sem escolha numa lista.
-
-O serial de fábrica de 17 caracteres carrega a cor nos caracteres 5 e 6. Ele
-não está em report nenhum de graça: é preciso PEDIR, e pedir é escrever.
-
-O QUE ESTE INSTRUMENTO TEM DE DIFERENTE DE TODOS OS OUTROS DESTA PASTA
-----------------------------------------------------------------------
-Os outros não escrevem no aparelho. **Este escreve.** É o único, e por isso
-ele carrega o dobro de trava.
-
-`SET_FEATURE 0x80` é a família de comandos de FÁBRICA do DualSense. Na mesma
-família, mudando DOIS bytes do payload:
-
-    [1, 1]      RESETA o controle
-    [3, 2, ...] destrava a NVS
-    [12, 1, ...] GRAVA calibração de stick na memória NÃO-VOLÁTIL
-
-O nosso `[1, 19]` é leitura pura — ele pede um bloco de informação de sistema e
-o firmware responde no `0x81`. Mas um byte errado no payload escreve onde não
-devia, **e não há desfazer**. A máquina de teste tem quatro controles e nenhum
-deles é reposição.
-
-As travas, todas exercidas em código e não em recomendação:
-
-1. O payload é montado UMA VEZ, por uma função sem parâmetro
-   (`montar_payload`), e conferido byte a byte por outra (`conferir_payload`)
-   imediatamente antes de sair. Byte fora do lugar levanta e o programa morre
-   sem tocar no aparelho.
-2. O payload é IMPRESSO em hexadecimal antes de qualquer escrita, sempre —
-   inclusive na rodada seca.
-3. A rodada é SECA por omissão. Sem `--escrever` nada sai no fio: o
-   instrumento mostra o comando exato e para. Escrever é decisão explícita de
-   quem roda.
-4. UM alvo por execução, obrigatoriamente (`--alvo hidrawN`). Não existe modo
-   "todos": a disciplina de um de cada vez é estrutural, não é lembrete.
-5. A família `0xF0`-`0xF7` — por onde o firmware é atualizado — é recusada por
-   uma trava própria, que nem sabe escrever. A D-32 foi explícita: *ler a
-   família inteira, só leitura, NUNCA escrever*.
-6. Antes e depois de cada escrita o instrumento PROVA que o controle continua
-   são: o feature `0x20` sai igual byte a byte, o `hardware_version` do sysfs
-   não mudou, e o aparelho continua entregando reports de entrada. A prova
-   aparece na tela — não é uma frase do instrumento, é uma medida.
-
-A PROCEDÊNCIA DO PAYLOAD (é isto que autoriza a escrita)
---------------------------------------------------------
-Conferido contra o fonte de `dualshock-tools.github.io`,
-`js/controllers/ds5-controller.js`, em 15/08/2026, literalmente:
-
-    async getSystemInfo(base, num, length, decode = true) {
-      await this.sendFeatureReport(128, [base, num])
-      const pcba_id = await this.receiveFeatureReport(129);
-      if (pcba_id.getUint8(1) != base || pcba_id.getUint8(2) != num ||
-          pcba_id.getUint8(3) != 2) { return l("error"); }
-      ...
-      return new TextDecoder().decode(pcba_id.buffer.slice(4, 4 + length));
-    }
-
-    // o serial: getSystemInfo(1, 19, 17)
-    // a cor:    serialNumber.slice(4, 6)
-
-`128` e `129` são `0x80` e `0x81`; `[base, num]` é `[1, 19]`, que em hexadecimal
-é `01 13`. No WebHID o id do report NÃO entra no vetor de dados; no `hidraw`
-ele é o byte 0 do buffer. Daí o nosso buffer começar em `80 01 13`.
-
-ELE FUNCIONA NOS DOIS TRANSPORTES — e o rádio custou uma semente
-----------------------------------------------------------------
-Medido em 27/08/2026: cabo e rádio, os dois entregam o serial.
-
-    hidraw7  cabo    M65A05...  05  Starlight Blue
-    hidraw8  rádio   F55602...  02  Cosmic Red
-
-**FATO ERRADO, SUBSTITUÍDO.** Este cabeçalho dizia *"por rádio, o APARELHO
-recusa (…) ele não funciona, e a razão é o firmware"*, a partir do ensaio de
-23/08. **Não era o firmware: era a semente do nosso CRC.**
-
-O `0xA3` é a semente de `HIDP DATA|FEATURE` — o feature que CHEGA, a resposta
-do `0x81`, que esta casa já validava certo. Um `SET_FEATURE` não é `DATA`, é
-`SET_REPORT`: semente `0x53` (`0x50 | 0x03`). Ver `SEMENTE_SET_FEATURE_BT`.
-
-O experimento, mesmo controle e mesmo comando, um byte diferente:
-
-    --semente feature      (0xA3, a de 23/08)   errno 5   <- reproduziu a falha
-    --semente output       (0xA2, candidato)    errno 5
-    --semente set-feature  (0x53)               ACEITO    <- Cosmic Red
-
-O antigo cabeçalho listava `0xA2`, `0xA1` e buffer curto como o que faltava
-tentar. **Nenhum dos três era o certo.** Fica a lição: o galho estava escrito e
-com os candidatos errados — escrever que falta medir não basta, é preciso
-medir.
-
-O que continua verdade do ensaio de 23/08: o `-EIO` que o Python vê é máscara
-do uhid (`hid-playstation.c:901`), não a causa; e o `GET_FEATURE 0x20` no mesmo
-canal responde em ~6 ms, o que sempre descartou o fio.
-"""
 
 from __future__ import annotations
 
@@ -167,7 +67,6 @@ _TABELA_DAS_CORES = os.path.join(
 
 
 def _ler_as_cores(caminho: str = _TABELA_DAS_CORES) -> dict[str, str]:
-    """``{código: nome}`` do mapa, na ordem dele. Vazio sem o arquivo."""
     import csv
 
     try:
@@ -198,7 +97,6 @@ SEMENTES = {
 
 
 def conferir_a_semente() -> str:
-    """A semente daqui é a MESMA do pacote? Confere, e diz de onde."""
     try:
         from hefesto_dualsense4unix.core.ds_output_report import BT_FEATURE_CRC_SEED
     except ImportError as erro:
@@ -243,11 +141,10 @@ def _hidiocsfeature(tamanho: int) -> int:
 
 
 class PayloadRecusadoError(Exception):
-    """O payload não é o que este arquivo autoriza. Nada foi ao aparelho."""
+    ...
 
 
 def montar_payload(tamanho: int) -> bytearray:
-    """O ÚNICO payload que este instrumento sabe montar: `80 01 13 00 ... 00`."""
     buffer = bytearray(tamanho)
     buffer[0] = FEATURE_COMANDO
     buffer[1] = BASE_DO_SERIAL
@@ -256,7 +153,6 @@ def montar_payload(tamanho: int) -> bytearray:
 
 
 def conferir_payload(buffer: bytes | bytearray) -> None:
-    """Confere byte a byte, e levanta se qualquer um estiver fora do lugar."""
     if len(buffer) < 3:
         raise PayloadRecusadoError(f"payload curto demais: {len(buffer)} bytes")
     if buffer[0] != FEATURE_COMANDO:
@@ -284,7 +180,6 @@ def conferir_payload(buffer: bytes | bytearray) -> None:
 
 
 def recusar_familia_do_firmware(report_id: int) -> None:
-    """Trava da D-32: nada da família `0xF0`-`0xF7` sai daqui, nunca."""
     if report_id in FAMILIA_DO_FIRMWARE:
         raise PayloadRecusadoError(
             f"0x{report_id:02x} está na família do FIRMWARE (0xf0-0xf7). "
@@ -293,7 +188,6 @@ def recusar_familia_do_firmware(report_id: int) -> None:
 
 
 def sem_o_serial(dados: bytes | bytearray) -> bytes:
-    """A resposta `0x81` com o número de série trocado por `#`, para o hex dump."""
     saida = bytearray(dados)
     inicio = 4 + CARACTERES_PUBLICOS_DO_SERIAL
     fim = 4 + TAMANHO_DO_SERIAL
@@ -303,7 +197,6 @@ def sem_o_serial(dados: bytes | bytearray) -> bytes:
 
 
 def em_hexadecimal(dados: bytes | bytearray, *, por_linha: int = 16) -> str:
-    """O buffer em hexadecimal, para o olho conferir antes de o fio levar."""
     linhas = []
     for inicio in range(0, len(dados), por_linha):
         pedaco = dados[inicio : inicio + por_linha]
@@ -312,13 +205,10 @@ def em_hexadecimal(dados: bytes | bytearray, *, por_linha: int = 16) -> str:
 
 
 def mascarar(mac: str) -> str:
-    """`aa:bb:cc:dd:ee:ff` -> `aa:bb:cc:00:00:ff` — a máscara da casa."""
     return _mascarar_pelo_dono(mac)
 
 
 def mascarar_serial(serial: str) -> str:
-    """`AB1C05D1234567890` -> `AB1C05###########` — a mesma lógica da do MAC.  # serial-de-mentira: prefixo forjado
-    """
     mascarado = _mascarar_pelo_dono(serial, conhecidos=[serial])
     if mascarado == serial and len(serial) > CARACTERES_PUBLICOS_DO_SERIAL:
         return "#" * len(serial)
@@ -327,8 +217,6 @@ def mascarar_serial(serial: str) -> str:
 
 @dataclass
 class Resposta:
-    """O que voltou de um `GET_FEATURE` — com a falha como campo, não exceção."""
-
     report_id: int
     dados: bytes = b""
     erro: str = ""
@@ -341,8 +229,6 @@ class Resposta:
 
 @dataclass
 class Prova:
-    """A prova de que o controle continua são, medida e não afirmada."""
-
     firmware: bytes = b""
     hardware_version: str = ""
     reports_lidos: int = 0
@@ -356,7 +242,6 @@ class Prova:
 
 
 def estado_da_lightbar(aparelho: Aparelho) -> str:
-    """`brightness` e `multi_intensity` da lightbar, lidos do sysfs — só leitura."""
     raiz = os.path.join(aparelho.dir_device, "leds")
     if not os.path.isdir(raiz):
         return "sem nó de led no sysfs"
@@ -371,7 +256,6 @@ def estado_da_lightbar(aparelho: Aparelho) -> str:
 
 
 def pedir_feature(fd: int, report_id: int, tamanho: int, *, tentativas: int = 4) -> Resposta:
-    """`GET_FEATURE` com validação de id e retry — leitura pura, sempre."""
     resposta = Resposta(report_id)
     inicio = time.monotonic()
     for _ in range(tentativas):
@@ -409,7 +293,6 @@ def mandar_o_comando(
     bytes_de_crc: int = 0,
     semente: int = SEMENTE_FEATURE_BT,
 ) -> str:
-    """A ÚNICA escrita deste arquivo. Confere, e só então solta."""
     recusar_familia_do_firmware(payload[0])
     if bytes_de_crc:
         miolo = payload[: len(payload) - bytes_de_crc]
@@ -433,7 +316,6 @@ def mandar_o_comando(
 
 
 def provar_que_vive(fd: int, aparelho: Aparelho, tamanho_do_firmware: int) -> Prova:
-    """Três perguntas ao aparelho, e nenhuma opinião: ele responde, ou não."""
     prova = Prova()
     resposta = pedir_feature(fd, FEATURE_FIRMWARE, tamanho_do_firmware)
     if resposta.ok:
@@ -468,8 +350,6 @@ def provar_que_vive(fd: int, aparelho: Aparelho, tamanho_do_firmware: int) -> Pr
 
 @dataclass
 class Serial:
-    """O que se conseguiu tirar do `0x81`, e o que faltou."""
-
     bruto: bytes = b""
     texto: str = ""
     codigo_da_cor: str = ""
@@ -482,7 +362,6 @@ class Serial:
 
 
 def decodificar(dados: bytes) -> Serial:
-    """`buf[1]=1, buf[2]=19, buf[3]=2` e então 17 caracteres ASCII."""
     serial = Serial(bruto=dados)
     if len(dados) < 4 + TAMANHO_DO_SERIAL:
         serial.erro = f"resposta curta: {len(dados)} bytes"
@@ -509,41 +388,6 @@ def decodificar(dados: bytes) -> Serial:
 def envelope_de_radio(
     payload: bytes | bytearray, semente: int = SEMENTE_FEATURE_BT
 ) -> bytearray:
-    """O mesmo comando com o envelope de Bluetooth: CRC-32 nos 4 últimos bytes.
-
-    **GRAU: DESENHO. Não medido.** O que se sabe, e de onde:
-
-    - O canal EXISTE: `0x80` e `0x81` estão no `report_descriptor` destes
-      controles também no rádio, com os mesmos 64 bytes. Conferido pelo parser
-      de `comum.py` em 15/08/2026, nos quatro.
-    - Por Bluetooth os feature reports do DualSense levam CRC-32 nos quatro
-      últimos bytes, com a semente `0xA3` prefixada ao buffer — é o
-      `ps_check_crc32` do `hid-playstation`, e é o que esta casa já usa para
-      VALIDAR o `0x05`, o `0x09`, o `0x20` e o `0x22` lidos de um físico BT.
-    - O `seq` e o tag `0x10` do envelope de OUTPUT (report `0x31`) **não se
-      aplicam aqui**: aquele envelope é do canal de interrupção, e o feature
-      report sai pelo canal de CONTROLE, com o id no byte 0 e mais nada de
-      cabeçalho. Confundir os dois envelopes é o defeito que a BTREPORT-02
-      fechou — a `pydualsense` montava um `0x31` malformado e o firmware o
-      descartava calado.
-
-    O QUE FALTA PARA RODAR, e é curto:
-
-    1. Reconectar os dois controles de rádio (botão PS).
-    2. Rodar SECO primeiro, com `--alvo <hidraw do rádio> --radio-a-serio`, e
-       conferir na tela o buffer com o CRC.
-    3. Rodar com `--escrever`. Se o firmware recusar, a assinatura importa e
-       tem de ser lida antes de tentar variação: `EPIPE` na hora é "não tenho
-       esse report neste transporte"; ~3 s e timeout é o `REPORT_REQ_TIMEOUT`
-       do BlueZ, que é o rádio se perdendo; eco errado no `0x81` é o firmware
-       respondendo outra coisa.
-    4. A DÚVIDA HONESTA, que só a medição resolve: não se sabe se o firmware
-       exige o CRC num `SET_REPORT` de feature ou se ele só o EMITE nas
-       respostas. Por isso `--sem-crc` existe — é a segunda tentativa, e
-       tem de ser feita depois da primeira, não em vez da primeira. Nenhuma das duas
-       muda os bytes do COMANDO: `01 13` continua sendo `01 13`, e a trava de
-       `conferir_payload` roda igual nos dois casos.
-    """
     nome = next((n for n, v in SEMENTES.items() if v == semente), "?")
     if semente == SEMENTE_FEATURE_BT:
         print(f"    semente do CRC ... {conferir_a_semente()}")
@@ -562,8 +406,6 @@ def envelope_de_radio(
 
 @dataclass
 class Medida:
-    """Tudo que uma execução apurou sobre UM controle."""
-
     aparelho: Aparelho
     porta: str = ""
     motivo_da_porta: str = ""
@@ -577,7 +419,6 @@ class Medida:
 
     @property
     def continua_sao(self) -> bool:
-        """São = respondia antes, responde depois, e responde a MESMA coisa."""
         if not self.antes.vivo or not self.depois.vivo:
             return False
         if self.antes.firmware != self.depois.firmware:
@@ -586,7 +427,6 @@ class Medida:
 
 
 def escolher_alvo(alvos: list[Aparelho], pedido: str, *, exigir_mac: str = "") -> Aparelho:
-    """UM alvo, nomeado. Não existe modo "todos", e isso é a trava número 4."""
     nome = pedido.strip().removeprefix("/dev/")
     for aparelho in alvos:
         if aparelho.hidraw != nome:
@@ -616,7 +456,6 @@ def medir(
     com_crc: bool,
     semente: int = SEMENTE_FEATURE_BT,
 ) -> Medida:
-    """A rodada inteira num controle: prova, comando, resposta, prova de novo."""
     medida = Medida(aparelho=aparelho)
     tamanhos = tamanhos_do_descritor(aparelho.dir_device)["feature"]
     tamanho_comando = tamanhos.get(FEATURE_COMANDO, 64)
@@ -759,7 +598,6 @@ def imprimir_veredito(medida: Medida) -> None:
 
 
 def nos_de_evdev(aparelho: Aparelho) -> list[str]:
-    """Os `/dev/input/eventN` deste controle — só para DECLARAR o grab."""
     raiz = os.path.join(aparelho.dir_device, "input")
     achados: list[str] = []
     if not os.path.isdir(raiz):
@@ -790,8 +628,6 @@ def listar(alvos: list[Aparelho], *, sem_mascara: bool) -> None:
 
 
 class Transcrito:
-    """Copia para a tela e guarda, para que o arquivo saia MASCARADO."""
-
     def __init__(self, saida: object) -> None:
         self.saida = saida
         self.pedacos: list[str] = []

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""giro_e_buraco.py — o giroscópio mede zero? e some report na janela? (E-8)"""
 
 from __future__ import annotations
 
@@ -77,14 +76,6 @@ FAIXA_DE_1G = (0.90, 1.10)
 
 
 def alimentacao(aparelho: Aparelho) -> tuple[str, str]:
-    """(`status`, `capacity`) da bateria deste controle, do sysfs. Leitura pura.
-
-    Entra no ensaio porque em 15/08/2026, às 22h17, dois DualSense no MESMO
-    rádio, no MESMO host e na MESMA janela deram 352,5 Hz e ZERO Hz. O que os
-    separava não era o enlace: um estava `Charging` e o outro `Discharging`. Um
-    instrumento que não imprimisse isto teria oferecido "o rádio às vezes cala"
-    como se fosse propriedade do transporte.
-    """
     raiz = os.path.join(aparelho.dir_device, "power_supply")
     if not os.path.isdir(raiz):
         return ("?", "?")
@@ -99,8 +90,6 @@ def alimentacao(aparelho: Aparelho) -> tuple[str, str]:
 
 @dataclass
 class Calibracao:
-    """A régua do giroscópio DESTA unidade, lida do seu feature 0x05."""
-
     ok: bool = False
     motivo: str = ""
     speed_2x: int = 0
@@ -109,7 +98,6 @@ class Calibracao:
 
     @property
     def dps_por_lsb(self) -> tuple[float, float, float]:
-        """Quantos graus/s vale UM LSB cru, por eixo. Zero se não pude ler."""
         if not self.ok:
             return (0.0, 0.0, 0.0)
         return tuple(  # type: ignore[return-value]
@@ -118,13 +106,11 @@ class Calibracao:
 
     @property
     def lsb_por_dps(self) -> float:
-        """A régua em uma linha: LSB crus por grau/s, no eixo X. Para a tabela."""
         f = self.dps_por_lsb[0]
         return (1.0 / f) if f else 0.0
 
 
 def ler_calibracao(aparelho: Aparelho) -> Calibracao:
-    """O feature 0x05 desta unidade -> a régua do seu giroscópio."""
     try:
         no = abrir_no_hidraw(aparelho.caminho_hidraw, escrita=False)
     except (PortaFechadaError, OSError) as erro:
@@ -169,8 +155,6 @@ def ler_calibracao(aparelho: Aparelho) -> Calibracao:
 
 @dataclass
 class Medida:
-    """O que se acumulou de UM controle numa janela. Nada de opinião aqui."""
-
     aparelho: Aparelho
     calib: Calibracao = field(default_factory=Calibracao)
     porta: str = ""
@@ -193,7 +177,6 @@ class Medida:
     modulos_g: list[float] = field(default_factory=list)
 
     def finalizar(self) -> None:
-        """Converte o cru guardado para graus/s, com a régua já lida."""
         fator = self.calib.dps_por_lsb
         for gx, gy, gz in self.giros_crus:
             self.giros_ingenuos.append(
@@ -264,7 +247,6 @@ class Medida:
 
     @property
     def eixos_giro_dps(self) -> list[float]:
-        """A média por eixo, na régua boa — é o bias de repouso da unidade."""
         if not self.aproveitados or not self.calib.ok:
             return [0.0, 0.0, 0.0]
         fator = self.calib.dps_por_lsb
@@ -280,20 +262,17 @@ class Medida:
 
     @property
     def silencio_maximo_ms(self) -> float:
-        """O maior silêncio da janela, JÁ INCLUINDO a cauda que nunca fechou."""
         entre = max(self.intervalos_host_ms) if self.intervalos_host_ms else 0.0
         return max(entre, self.cauda_muda_ms)
 
     @property
     def fracao_da_janela_medida(self) -> float:
-        """Quanto da janela está coberto por intervalo medido, de 0 a 1."""
         if self.segundos <= 0:
             return 0.0
         return min(1.0, sum(self.intervalos_host_ms) / 1000.0 / self.segundos)
 
     @property
     def cadencia_do_controle_hz(self) -> float:
-        """A taxa pelo relógio DO CONTROLE — independente do relógio do host."""
         mediano = self._percentil(self.deltas_ts_us, 0.5)
         return (1e6 / mediano) if mediano > 0 else 0.0
 
@@ -303,7 +282,6 @@ class Medida:
 
 
 def _consumir(medida: Medida, bruto: bytes, agora_ns: int) -> None:
-    """Um report cru -> giroscópio nas três réguas, e o par de perda."""
     medida.lidos += 1
     if not bruto:
         return
@@ -359,7 +337,6 @@ def _consumir(medida: Medida, bruto: bytes, agora_ns: int) -> None:
 
 
 def _abrir_evdev(medida: Medida) -> int | None:
-    """O nó *Motion Sensors* deste controle, em `O_RDONLY` e SEM `EVIOCGRAB`."""
     caminho = _no_de_movimento(medida.aparelho)
     medida.evdev_no = caminho
     if not caminho:
@@ -384,7 +361,6 @@ def _abrir_evdev(medida: Medida) -> int | None:
 
 
 def _consumir_evdev(medida: Medida, dados: bytes, atual: dict[int, int]) -> None:
-    """Eventos crus do nó de movimento -> |w| pela conta DO KERNEL."""
     resolucao = medida.evdev_resolucao_giro or DS_GYRO_RES_PER_DEG_S
     for i in range(0, len(dados) - 23, 24):
         _s, _us, tipo, codigo, valor = struct.unpack_from("QQHHi", dados, i)
@@ -398,7 +374,6 @@ def _consumir_evdev(medida: Medida, dados: bytes, atual: dict[int, int]) -> None
 
 
 def medir(medidas: list[Medida], segundos: float) -> float:
-    """Lê hidraw E evdev dos quatro físicos na MESMA janela; devolve a parada do laço."""
     seletor = selectors.DefaultSelector()
     de_hidraw: dict[int, Medida] = {}
     de_evdev: dict[int, tuple[Medida, dict[int, int]]] = {}
@@ -485,7 +460,6 @@ def _nome(medida: Medida, *, sem_mascara: bool) -> str:
 
 
 def _escrever_csv(caminho: str, medidas: list[Medida], quando: str, laco_ms: float) -> None:
-    """A tabela que vira lembrança. MAC sempre mascarado, mesmo com --sem-mascara."""
     with open(caminho, "w", encoding="utf-8", newline="") as arquivo:
         escritor = csv.writer(arquivo, lineterminator="\n")
         escritor.writerow(
@@ -573,7 +547,6 @@ def _escrever_csv(caminho: str, medidas: list[Medida], quando: str, laco_ms: flo
 
 
 def veredicto(medidas: list[Medida], laco_ms: float) -> str:
-    """A linha final — e reprova o INSTRUMENTO antes de julgar o aparelho."""
     com_amostra = [m for m in medidas if m.aproveitados]
     if not com_amostra:
         return (

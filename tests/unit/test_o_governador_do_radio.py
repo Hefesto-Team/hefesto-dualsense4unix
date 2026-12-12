@@ -1,29 +1,3 @@
-"""O governador do rádio — GOVERNADOR-DO-RADIO-01 (23/09/2026), R2, R3 e R4.
-
-Em 22/09 a terceira ponte num adaptador derrubou os quatro controles do ensaio em 11 a 89
-segundos. O governador é quem dá a vaga de cada ponte e quem
-manda ceder na fonte quando o adaptador não escoa. Esta régua cobra:
-
-1. **O TEMPO REAL:** com o ``acl_tx`` do adaptador preso (o dublê do ioctl) e a
-   bomba escrevendo, a bomba cede na primeira janela — em até 250 ms. **A
-   mordida:** sem o ramo da vaga na bomba, a bomba escreve os quadros todos.
-2. **«NÃO SEI» NUNCA É ZERO:** ``saida_por_s`` ``None`` não vira déficit.
-3. **O TETO:** o escritor que devolve ``EAGAIN`` para sempre derruba a ponte
-   em dois segundos, com o motivo certo e o diário dizendo o adaptador; e o
-   adaptador que não escoa pelo governador também cai no mesmo teto.
-4. **A ADMISSÃO:** a terceira ponte num adaptador com duas volta «cheio, há
-   vaga em X» — uma entrada só no diário —, e «Ligar aqui» a sobe marcada.
-   Sem vaga em lugar nenhum (R4), a ponte sobe marcada sozinha.
-5. **O DIÁRIO:** ``PONTE_SUBIU``/``PONTE_DESCEU`` com controle, adaptador e
-   tipo — sem eles, ``diario_do_radio.pontes_de_pe`` não acha a ponte de pé.
-6. **UM DONO:** o limite é o ``PONTES_POR_ADAPTADOR_MEDIDO`` do ``radio_da_mesa``, e o
-   ``state_full`` lê a amostra do governador.
-
-Nada aqui abre socket de Bluetooth, lê o sysfs real ou escreve no diário real:
-o ioctl é um dublê com o layout do kernel escrito à mão, e o diário mora em
-``tmp_path``.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -61,8 +35,6 @@ def _bdaddr(endereco: str) -> bytes:
 
 
 class _Kernel:
-    """Os três ioctls de leitura do medidor, com os contadores na mão da régua."""
-
     def __init__(self) -> None:
         self.adaptadores: dict[int, dict[str, Any]] = {}
 
@@ -161,7 +133,6 @@ def _bomba(vaga: Any, relogio: _Relogio, escritor: Any = None) -> af.BombaDeSomP
 
 def _uma_janela(bomba: af.BombaDeSomPeloRadio, relogio: _Relogio, dado: dict[str, Any],
                 *, tx_por_quadro: int, rx_por_quadro: int = 8) -> list[bool]:
-    """250 ms de ponte: um quadro a cada 10,667 ms, e o kernel contando."""
     saidas: list[bool] = []
     fim = relogio.agora + gov.PERIODO_S
     while relogio.agora < fim:
@@ -173,7 +144,6 @@ def _uma_janela(bomba: af.BombaDeSomPeloRadio, relogio: _Relogio, dado: dict[str
 
 
 def test_o_acl_tx_preso_faz_a_bomba_ceder_em_ate_250_ms() -> None:
-    """O crédito do controlador parou: a fila do host cresce, e a bomba cede."""
     relogio, registro, kernel = _Relogio(), _Diario(), _Kernel()
     dado = kernel.por(0, ADAPTADOR_A)
     governador = _governador(kernel, relogio, registro)
@@ -223,8 +193,6 @@ def test_o_adaptador_que_volta_a_escoar_devolve_a_escrita_e_a_borda_sai_uma_vez(
 
 
 class _AdaptadorQueEscoaDuas:
-    """O medidor de um adaptador que põe no ar até ``capacidade`` pacotes por"""
-
     def __init__(self, capacidade: int = 47) -> None:
         self.capacidade = capacidade
         self.fila = 0
@@ -245,7 +213,6 @@ class _AdaptadorQueEscoaDuas:
 
 
 def test_tres_pontes_que_alternam_nao_enchem_o_diario() -> None:
-    """A R4 de verdade: três pontes num adaptador que escoa duas."""
     relogio, registro = _Relogio(), _Diario()
     medidor = _AdaptadorQueEscoaDuas()
     governador = gov.GovernadorDoRadio(
@@ -301,7 +268,6 @@ class _MedidorQueNaoSabe:
 
 
 def test_saida_que_nao_se_sabe_nao_vira_deficit() -> None:
-    """O contador parado com enlace de pé é «não sei», e não «zero pacotes»."""
     relogio, registro = _Relogio(), _Diario()
     governador = gov.GovernadorDoRadio(
         n_max=2,
@@ -325,8 +291,6 @@ def test_saida_que_nao_se_sabe_nao_vira_deficit() -> None:
 
 @dataclass
 class _MedidorQueTroca:
-    """Mede o adaptador parado (saída zero) ou diz «não sei», conforme a régua."""
-
     endereco: str = ADAPTADOR_A
     sabe: bool = True
 
@@ -342,7 +306,6 @@ class _MedidorQueTroca:
 
 
 def test_nao_sei_nao_anda_o_relogio_do_teto() -> None:
-    """Conferência de 23/09/2026: «não sei» depois de ceder não é parada."""
     relogio, registro = _Relogio(), _Diario()
     medidor = _MedidorQueTroca()
     governador = gov.GovernadorDoRadio(
@@ -379,7 +342,6 @@ def test_nao_sei_nao_anda_o_relogio_do_teto() -> None:
 
 
 def test_o_adaptador_que_nao_escoa_cai_no_teto_e_espera_para_religar() -> None:
-    """Ceder mais que o teto sobre um adaptador parado derruba a ponte."""
     relogio, registro, kernel = _Relogio(), _Diario(), _Kernel()
     dado = kernel.por(0, ADAPTADOR_A)
     governador = _governador(kernel, relogio, registro)
@@ -411,7 +373,6 @@ def test_o_adaptador_que_nao_escoa_cai_no_teto_e_espera_para_religar() -> None:
 
 
 def _cano_que_enche() -> tuple[int, int]:
-    """Um hidraw de mentira cuja fila enche e NUNCA drena: EAGAIN para sempre."""
     leitura, escrita = os.pipe()
     with contextlib.suppress(OSError):
         fcntl.fcntl(escrita, 1031, 4096)
@@ -420,8 +381,6 @@ def _cano_que_enche() -> tuple[int, int]:
 
 
 class _CodificadorDeMentira:
-    """Um quadro Opus de tamanho certo, sem a libopus. O laço é o de verdade."""
-
     def __init__(self, **_kw: Any) -> None:
         pass
 
@@ -432,7 +391,6 @@ class _CodificadorDeMentira:
 def test_o_escritor_que_so_devolve_eagain_derruba_a_ponte_em_dois_segundos(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """De ponta a ponta, com a ponte de verdade: o `bluetoothd` que não drena."""
     monkeypatch.setattr(af, "a_ponte_do_radio_pode_subir", lambda: (True, ""))
     monkeypatch.setattr(af, "CodificadorOpus", _CodificadorDeMentira)
     caminho = tmp_path / "diario.jsonl"
@@ -490,7 +448,6 @@ def _dois_adaptadores_de_pe(relogio: _Relogio, registro: _Diario,
 
 
 def test_a_terceira_ponte_pergunta_e_ligar_aqui_a_sobe_marcada() -> None:
-    """R3: sempre pedir mover antes de subir a 3ª ponte. R4: se quem usa escolher"""
     relogio, registro = _Relogio(), _Diario()
     onde = {CONTROLE_1: ADAPTADOR_A, CONTROLE_2: ADAPTADOR_A, CONTROLE_3: ADAPTADOR_A}
     governador = _dois_adaptadores_de_pe(relogio, registro, onde)
@@ -524,7 +481,6 @@ def test_a_terceira_ponte_pergunta_e_ligar_aqui_a_sobe_marcada() -> None:
 
 
 def test_sem_vaga_em_lugar_nenhum_a_ponte_sobe_marcada_e_o_diario_diz() -> None:
-    """R4: os adaptadores cheios — degrada e avisa. Nada é recusado."""
     relogio, registro = _Relogio(), _Diario()
     onde = {
         CONTROLE_1: ADAPTADOR_A, CONTROLE_2: ADAPTADOR_A, CONTROLE_3: ADAPTADOR_A,
@@ -562,7 +518,6 @@ def test_a_ponte_que_desce_devolve_a_vaga() -> None:
 
 
 def test_as_pontes_no_diario_dizem_controle_adaptador_e_tipo(tmp_path: Path) -> None:
-    """Sem o `PONTE_SUBIU` com controle, adaptador e tipo, o diário não acha a ponte."""
     caminho = tmp_path / "diario.jsonl"
     relogio = _Relogio()
     governador = gov.GovernadorDoRadio(
@@ -580,12 +535,10 @@ def test_as_pontes_no_diario_dizem_controle_adaptador_e_tipo(tmp_path: Path) -> 
 
 
 def test_o_limite_de_pontes_tem_um_dono_so() -> None:
-    """O governador e o orçamento leem o MESMO número."""
     assert gov.GovernadorDoRadio().n_max == radio_da_mesa.PONTES_POR_ADAPTADOR_MEDIDO
 
 
 def test_no_modo_falso_o_governador_nao_mede_o_ar() -> None:
-    """A suíte nunca pergunta ao rádio de ninguém: sem medidor, sem thread."""
     governador = gov.GovernadorDoRadio.de_producao()
     governador.iniciar()
     try:
@@ -610,11 +563,6 @@ class _SubsystemComGovernador:
 
 @pytest.mark.asyncio
 async def test_o_state_full_le_a_amostra_do_governador() -> None:
-    """UM dono do amostrador: o `state_full` não abre um segundo medidor.
-
-    MORDIDA: tire do `_ar_por_adaptador` a leitura de `ultima_amostra()` e o
-    `radio_ar` sai sem taxa — a tela sem o ar que o governador mediu.
-    """
     from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
     from hefesto_dualsense4unix.testing import FakeController
@@ -715,7 +663,6 @@ def som(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def test_a_terceira_espera_a_resposta_sem_gravador_e_sem_derrubar_o_no(som: Any) -> None:
-    """A pergunta está com quem usa: a ponte não sobe, o `pw-record` não nasce, e o"""
     sub, gravadores = som
     sub._casar_as_pontes([_Controle(u) for u in (CONTROLE_1, CONTROLE_2, CONTROLE_3)])
     assert sorted(sub._pontes) == [CONTROLE_1, CONTROLE_2]
@@ -729,7 +676,6 @@ def test_a_terceira_espera_a_resposta_sem_gravador_e_sem_derrubar_o_no(som: Any)
 def test_quem_espera_vaga_nao_acorda_a_volta_e_a_resposta_acorda(
     som: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A pergunta está com quem usa: esperar a vaga não acorda a volta, e a resposta sim."""
     sub, _ = som
     monkeypatch.setattr(
         af, "sinks_que_tocam", lambda nomes: {n for n in nomes if n == af.nome_do_sink(CONTROLE_3)}
@@ -757,7 +703,6 @@ def test_a_ponte_que_terminou_sozinha_sai_e_a_sob_demanda_religa(som: Any) -> No
 
 @pytest.mark.asyncio
 async def test_o_ipc_ligar_aqui_responde_pelo_governador() -> None:
-    """O IPC ``radio.ponte.ligar_aqui`` é a resposta de produto à pergunta da R3."""
     from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
     relogio, registro = _Relogio(), _Diario()
@@ -793,13 +738,6 @@ async def test_o_ipc_ligar_aqui_responde_pelo_governador() -> None:
 def test_o_start_liga_o_aviso_e_o_ligar_aqui_acaba_a_espera(
     som: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O ``start()`` entrega ao governador quem acordar quando vier a resposta.
-
-    O casamento corre com o subsistema no ar, como no daemon: depois do
-    ``stop`` nenhuma ponte se guarda (O-NO-E-A-PONTE-DO-SOM-NAO-NASCEM-DEPOIS-DO-STOP-01).
-    A volta própria fica de fora, para não casar a lista vazia da fixture junto
-    com o teste.
-    """
     sub, _ = som
     governador = sub.governador
     sub.governador = None
@@ -826,7 +764,6 @@ def test_o_start_liga_o_aviso_e_o_ligar_aqui_acaba_a_espera(
 
 
 def test_a_ponte_que_nao_subiu_devolve_a_vaga_ao_descer(monkeypatch: pytest.MonkeyPatch) -> None:
-    """``subir()`` falhou antes da thread: é o ``descer()`` que devolve a vaga."""
     relogio, registro = _Relogio(), _Diario()
     governador = gov.GovernadorDoRadio(
         n_max=2,
@@ -846,7 +783,6 @@ def test_a_ponte_que_nao_subiu_devolve_a_vaga_ao_descer(monkeypatch: pytest.Monk
 
 
 def test_sem_fonte_o_subsystem_devolve_a_vaga(som: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O som não teve fonte: a vaga pedida volta, e o adaptador segue com lugar."""
     sub, _ = som
     fonte_de_verdade = af.fonte_do_monitor_do_no
 

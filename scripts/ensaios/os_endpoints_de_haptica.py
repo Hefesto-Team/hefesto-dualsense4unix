@@ -1,85 +1,5 @@
 #!/usr/bin/env python3
 """Os endpoints de háptica — o laudo do que o GE-Proton leria, e o que cada canal toca.
-
-**O NOME MUDOU EM 28/09/2026** (O-BASICO-MEDIDO-01, A5 do protocolo do
-básico): este ensaio se chamava ``o_endpoint_de_mentira.py``, e o nome
-enganava. Sem argumento ele nunca listou só o endpoint de mentira: o
-``status`` lê TODO sink com ``HEFESTO`` no nome, e isso inclui os endpoints do
-PRODUTO (``integrations/endpoint_de_haptica.py``, que usa o mesmo molde). Sem
-argumento, então, ele é a leitura do produto: um laudo por endpoint vivo, que o
-``o_basico.py retrato`` pede com ``--json``. Montar um de mentira continua
-existindo, atrás de ``--montar --marca``; o ``--desmontar`` derruba só o que
-ele mesmo montou, e nunca um endpoint do produto.
-
-**OS ENDPOINTS DO PRODUTO SÃO POR LUGAR DESDE 28/09/2026**
-(A-HAPTICA-CHEGA-A-QUEM-ENTRA-DEPOIS-01): quatro nós, ``…HEFESTOLUGAR1-00…`` a
-``…LUGAR4…``, de pé desde o primeiro DualSense da mesa, nos dois transportes. O
-laudo lê os quatro, e o que o curador vai gravar sai do dono da lista
-(``audio_ks_dualsense.controles_do_registro``).
-
-**A GRAVAÇÃO POR CANAL** (``--gravar SEGUNDOS``) nasce aqui, versionada: o
-``medidas/grava_endpoints.sh`` que a auditoria de 27/09 e a
-A-HAPTICA-DO-RADIO citam morava no ``/tmp`` e não existe mais (procurado em
-28/09). A gravação lê o monitor de cada endpoint ao mesmo tempo e diz o RMS de cada
-um dos quatro canais — a frente é o alto-falante, os traseiros são os motores
-—, que é como se vê, sem a mão do usuário, se o jogo espelha a vibração nos quatro
-lugares ou manda a cada um a sua. Ler o monitor não escreve nada em lugar
-nenhum.
-
-O desenho abaixo é o de HAPTICA-POR-RADIO-01, P3, que o ensaio mediu em 18/09.
-
-PELO CABO o jogo acha a háptica porque existe uma placa de áudio de verdade no
-controle. PELO RÁDIO não existe: o DualSense não publica endpoint nenhum, e o
-jogo não tem onde tocar os canais 3 e 4. Este ensaio monta o endpoint que falta
-— um ``module-null-sink`` do PipeWire vestido de DualSense — e MEDE, campo a
-campo, o que o GE-Proton leria dele.
-
-POR QUE ISTO BASTA (lido no fonte, 18/09/2026)
------------------------------------------------
-``wine/dlls/winepulse.drv/pulse.c``:
-
-* ``fill_device_info`` (:668) lê barramento, fabricante e produto **do proplist
-  do sink** — ``device.bus``, ``device.vendor.id``, ``device.product.id``. Não
-  pergunta ao sysfs;
-* ``get_container_id`` (:608) só é chamado quando o proplist traz
-  ``sysfs.path``; ele sobe ao pai ``usb_device`` no udev e compõe o GUID com
-  ``PRODUCT``, ``BUSNUM``, ``DEVNUM`` e ``USEC_INITIALIZED`` **daquele pai**.
-  Sem pai USB, devolve ``GUID_NULL``.
-
-Patches ``proton-ds5-haptic``:
-
-* ``is_dualsense_audio_device`` (0063): ``bus == usb && vid == 0x054c && pid in
-  (0x0ce6, 0x0df2)`` — tudo do proplist;
-* ``is_dualsense_haptic_format`` (0063): ``eRender``, ``FLOAT32LE``, 48 kHz,
-  **4 canais**;
-* ``pulse_name_looks_like_dualsense_speaker_sink`` (0060): o NOME tem de conter
-  ``alsa_output.usb-Sony_Interactive_Entertainment_``, ``Wireless_Controller``
-  e ``Speaker__sink``;
-* ``is_dualsense_backend_name`` (mmdevapi): ``Sony_Interactive_Entertainment``
-  no nome.
-
-**Nada disso pergunta pelo transporte do CONTROLE.** O que o GE inspeciona é o
-SINK — e um sink é coisa que o PipeWire monta sem root, sem módulo de kernel e
-sem gadget USB. É por isso que o gadget (``usbip-vudc``) deixa de ser
-necessário: ele existia para produzir estes mesmos campos.
-
-A ÂNCORA, E POR QUE NÃO SE DEIXA O ``ContainerId`` ZERADO
-----------------------------------------------------------
-Zerado *funciona* do ponto de vista do casamento — basta o device KS do
-prefixo declarar zero também. Mas zero **não é único**: toda saída que não é
-USB tem o ``ContainerId`` zerado, e um device KS declarando zero casaria também
-com a caixa de som da pessoa. O jogo abriria a háptica no aparelho errado.
-
-Então o sink aponta o ``sysfs.path`` para um ``usb_device`` REAL que não tem
-placa de som — uma ÂNCORA. O GUID que sai dali é real, é único e é calculável
-dos dois lados: aqui, e no ``audio_ks_dualsense.py``, que grava o device KS.
-A âncora é só um endereço de onde tirar quatro números; nada é escrito na âncora.
-
-O QUE ESTE ENSAIO NÃO DECIDE
------------------------------
-Se a RE Engine ACEITA este endpoint. Isso é medida no aparelho, com o jogo
-aberto e o controle no rádio, e está escrita na sprint. Aqui se mede só o que é
-medível sem o jogo: que os campos chegam ao nó como o GE os lê.
 """
 
 from __future__ import annotations
@@ -137,8 +57,6 @@ MARCA_DO_ENSAIO = _MARCA_DO_ENSAIO_DO_PRODUTO
 
 @dataclass(frozen=True)
 class Ancora:
-    """Um ``usb_device`` de onde o ``winepulse`` tira o ``ContainerId``."""
-
     syspath: str
     declarado: str
     vid: int
@@ -149,7 +67,6 @@ class Ancora:
     nome: str
 
     def container_id(self) -> str:
-        """A conta do ``create_usb_dev_container_id`` (pulse.c:597)."""
         data1 = ((self.pid & 0xFFFF) << 16) | (self.vid & 0xFFFF)
         d4 = (self.usec & 0xFFFFFFFFFFFFFFFF).to_bytes(8, "little")
         bus, dev = self.bus & 0xFF, self.dev & 0xFF
@@ -164,7 +81,6 @@ def _ler(caminho: Path) -> str:
 
 
 def _usec(dev: Path) -> int:
-    """O ``USEC_INITIALIZED`` do nó do dispositivo, perguntado à ``libudev`` (0 = não sei)."""
     maj, sep, men = _ler(dev / "dev").partition(":")
     if not (sep and maj.isdigit() and men.isdigit()):
         return 0
@@ -173,7 +89,6 @@ def _usec(dev: Path) -> int:
 
 
 def ancoras(sysfs: Path = Path("/sys")) -> list[Ancora]:
-    """Os ``usb_device`` que servem de âncora, na ordem do barramento."""
     raiz = sysfs / "bus" / "usb" / "devices"
     achadas: list[Ancora] = []
     try:
@@ -211,7 +126,6 @@ def ancoras(sysfs: Path = Path("/sys")) -> list[Ancora]:
 
 
 def nome_do_endpoint(marca: str) -> str:
-    """``marca`` são os seis hex do rabo do ``uniq`` — a identidade do controle."""
     nome = _MOLDE_DO_NOME.format(marca=marca)
     if len(nome) > _MAX_NOME:
         raise ValueError(f"nome de {len(nome)} bytes; o servidor recusa acima de {_MAX_NOME}")
@@ -219,7 +133,6 @@ def nome_do_endpoint(marca: str) -> str:
 
 
 def propriedades(ancora: Ancora, marca: str) -> str:
-    """O ``sink_properties=``, ENTRE ASPAS DUPLAS."""
     campos = (
         "device.bus=usb",
         f"device.vendor.id={VID_SONY}",
@@ -235,7 +148,6 @@ def propriedades(ancora: Ancora, marca: str) -> str:
 
 
 def nossos_sinks() -> list[dict[str, str]]:
-    """Os sinks com ``HEFESTO`` no nome, lidos pela porta do servidor de som (JSON)."""
     nos = porta_do_som.ler_nos("sinks", rodar_pactl) or ()
     return [
         {
@@ -254,7 +166,6 @@ def nossos_sinks() -> list[dict[str, str]]:
 
 
 def _laudo(sink: dict[str, str]) -> list[tuple[bool, str]]:
-    """As perguntas do GE, uma linha por pergunta. Nenhuma é opinião."""
     nome = sink["nome"]
     return [
         (sink["bus"] == "usb", f'device.bus == "usb"  (é "{sink["bus"]}")'),
@@ -303,7 +214,6 @@ def montar(marca: str, ancora: Ancora) -> int:
 
 
 def desmontar() -> int:
-    """Derruba só o que ESTE ensaio montou (a :data:`MARCA_DO_ENSAIO`)."""
     saida = rodar_pactl(["pactl", "list", "short", "modules"]) or ""
     ids = [
         ln.split("\t", 1)[0]
@@ -317,12 +227,10 @@ def desmontar() -> int:
 
 
 def _dizer(texto: str) -> None:
-    """Toda linha pelo dono da máscara: o nome do endpoint carrega o rabo do endereço."""
     print(mascarar(texto))
 
 
 def leitura() -> dict[str, object]:
-    """O laudo de cada endpoint vivo, na forma que o ``o_basico.py`` lê (``--json``)."""
     endpoints = []
     for sink in nossos_sinks():
         laudo = _laudo(sink)
@@ -344,7 +252,6 @@ def leitura() -> dict[str, object]:
 
 
 def status() -> int:
-    """A leitura do produto: um laudo por endpoint vivo, o do produto e o de mentira."""
     achados = nossos_sinks()
     if not achados:
         _dizer("nenhum endpoint de háptica no servidor de som")
@@ -364,7 +271,6 @@ _LATENCIA_MS = 40
 
 
 def rms_por_canal(pcm: bytes, canais: int = CANAIS) -> list[float]:
-    """O RMS de cada canal de um PCM ``float32le`` intercalado. Função pura."""
     amostras = array.array("f")
     inteiro = len(pcm) - len(pcm) % (4 * canais)
     amostras.frombytes(pcm[:inteiro])
@@ -379,7 +285,6 @@ def rms_por_canal(pcm: bytes, canais: int = CANAIS) -> list[float]:
 
 
 def argv_da_gravacao(nome: str) -> list[str]:
-    """O ``parec`` que lê o monitor de um endpoint, em quatro canais."""
     return [
         "parec", f"--device={nome}.monitor", "--format=float32le", f"--rate={TAXA}",
         f"--channels={CANAIS}", f"--latency-msec={_LATENCIA_MS}", "--raw",
@@ -387,7 +292,6 @@ def argv_da_gravacao(nome: str) -> list[str]:
 
 
 def gravar(segundos: float) -> dict[str, object]:
-    """Grava o monitor de TODOS os endpoints ao mesmo tempo e diz o RMS de cada canal."""
     if shutil.which("parec") is None:
         return {"veredito": "sem parec: não há como ler o monitor", "endpoints": []}
     sinks = nossos_sinks()

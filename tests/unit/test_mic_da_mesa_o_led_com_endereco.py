@@ -1,5 +1,3 @@
-"""MIC-DA-MESA-ELEICAO-01 — o LED do microfone, POR CONTROLE."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -27,7 +25,6 @@ class _LockFalso:
 
 
 def _handle() -> Any:
-    """Handle da pydualsense sem device — só o estado que o builder lê."""
     from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
 
     h = _PinnedPyDualSense.__new__(_PinnedPyDualSense)
@@ -49,7 +46,6 @@ def _handle() -> Any:
 
 @pytest.fixture()
 def mesa_de_quatro() -> Any:
-    """Backend com quatro handles endereçáveis e overrides por-uniq vivos."""
     from hefesto_dualsense4unix.core.backend_pydualsense import _DesiredOutput
 
     ctrl = PyDualSenseController.__new__(PyDualSenseController)
@@ -65,7 +61,6 @@ def mesa_de_quatro() -> Any:
 
 
 def test_o_led_com_uniq_escreve_so_no_handle_daquele_controle(mesa_de_quatro: Any) -> None:
-    """`set_mic_led(True, uniq=B)`: o byte sai no B e em mais ninguém."""
     mesa_de_quatro.set_mic_led(True, uniq=_B)
 
     for mac, handle in mesa_de_quatro._handles.items():
@@ -78,7 +73,6 @@ def test_o_led_com_uniq_escreve_so_no_handle_daquele_controle(mesa_de_quatro: An
 
 
 def test_o_led_com_uniq_nao_apaga_o_estado_dos_outros_tres(mesa_de_quatro: Any) -> None:
-    """A segunda metade, e é a que mais dói."""
     mesa_de_quatro.set_mic_led(True, uniq=_B)
 
     assert mesa_de_quatro._desired_by_uniq[_B].mic_led is True
@@ -91,7 +85,6 @@ def test_o_led_com_uniq_nao_apaga_o_estado_dos_outros_tres(mesa_de_quatro: Any) 
 
 
 def test_o_led_sem_uniq_continua_valendo_para_o_alvo(mesa_de_quatro: Any) -> None:
-    """A metade que prova que a cura não é "parar de funcionar"."""
     mesa_de_quatro.set_mic_led(True)
     for handle in mesa_de_quatro._handles.values():
         comum = handle._build_common(rumble_asserted=False)
@@ -100,7 +93,6 @@ def test_o_led_sem_uniq_continua_valendo_para_o_alvo(mesa_de_quatro: Any) -> Non
 
 
 def test_apply_output_defaults_com_mic_led_acende_o_byte(mesa_de_quatro: Any) -> None:
-    """O LED do perfil em broadcast tem de acender `common[8]`, não só o espelho."""
     from hefesto_dualsense4unix.core.controller import OutputSpec
 
     mesa_de_quatro._reassert_task = None
@@ -115,7 +107,6 @@ def test_apply_output_defaults_com_mic_led_acende_o_byte(mesa_de_quatro: Any) ->
 
 
 def test_devolver_a_posse_limpa_o_bit_e_o_byte(mesa_de_quatro: Any) -> None:
-    """`set_microphone_led(None)` devolve `common[8]` ao kernel."""
     mesa_de_quatro.set_microphone_led(True, uniq=_A)
     comum = mesa_de_quatro._handles[_A]._build_common(rumble_asserted=False)
     assert comum[1] & rep.VALID_FLAG1_MIC_MUTE_LED_CONTROL_ENABLE
@@ -132,7 +123,6 @@ def test_devolver_a_posse_limpa_o_bit_e_o_byte(mesa_de_quatro: Any) -> None:
 
 
 def test_a_borda_muda_o_report_montado(mesa_de_quatro: Any) -> None:
-    """Reafirmar o mesmo valor NÃO chega ao aparelho — o report tem de MUDAR."""
     handle = mesa_de_quatro._handles[_A]
 
     mesa_de_quatro.set_mic_led(True, uniq=_A)

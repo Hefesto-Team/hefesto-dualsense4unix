@@ -1,9 +1,3 @@
-"""A caixa da extensão só enxerga o que entra na lista: nada do diário, da identidade do computador
-nem dos endereços dos controles.
-
-A sonda roda pela linha que o produto monta (``comando_na_caixa``), com permissões vazias, e só
-CONTA o que acha: nenhum endereço nem identidade sai da sonda.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -21,9 +15,8 @@ import pytest
 from hefesto_dualsense4unix.mods import supervisor as sup
 from hefesto_dualsense4unix.mods.manifesto import Manifesto, aparelhos_do_sim
 from tests.conftest import exigir_caixa_do_bwrap
-from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import curto
+from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import curto  # noqa: F401
 
-__all__ = ["curto"]
 
 _SONDA = r"""
 import glob, json, os
@@ -66,9 +59,9 @@ _DA_FABRICANTE = bytes.fromhex("06a0ff0901a1010901150026ff00750895408102c0")
 
 def _manifesto(*permissoes: str, aparelhos: tuple[dict[str, object], ...] = ()) -> Manifesto:
     return Manifesto.model_validate({
-        "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",  # (noqa-acento)
+        "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "m.py"]},
-        "permissoes": list(permissoes), "aparelhos": list(aparelhos),  # (noqa-acento)
+        "permissoes": list(permissoes), "aparelhos": list(aparelhos),
     })
 
 
@@ -98,7 +91,6 @@ def _de_dentro(base: Path, manifesto: Manifesto) -> dict[str, object]:
     ("rede:nenhuma",), ("rede:internet",), ("aparelhos", "bluetooth", "rede:internet")])
 def test_a_sonda_pela_linha_do_produto_nao_acha_nada_da_maquina(
         curto: Path, pedidas: tuple[str, ...]) -> None:
-    """D-1911-A-CAIXA-SO-ENXERGA-O-QUE-ENTRA-NA-LISTA: a sonda conta zero do que é da máquina."""
     exigir_caixa_do_bwrap()
     hci, hid = _do_computador("bluetooth" in pedidas)
     visto = _de_dentro(curto, _manifesto(*pedidas))
@@ -138,7 +130,6 @@ def test_do_sys_volta_so_o_aparelho_do_no() -> None:
 
 
 def test_o_pela_porta_entra_so_no_sys(curto: Path) -> None:
-    """D-1911-A-CAIXA-SO-ENXERGA-O-QUE-ENTRA-NA-LISTA: o nó pela porta fica fora, o /sys entra."""
     real = os.path.realpath("/sys/dev/char/5:0")
     if not real.startswith("/sys/devices/"):
         pytest.skip("sem o /sys do /dev/tty")
@@ -154,7 +145,6 @@ def test_o_pela_porta_entra_so_no_sys(curto: Path) -> None:
 
 def _usb(hub: Path, nome: str, hid: str, hidraw: str,
          ids: tuple[str, str] = ("1a86", "e429"), uniq: str = "forjado") -> Path:
-    """Um aparelho USB ``nome`` no ``hub``, com um HID e o ``hidraw`` dele, como no ``/sys``."""
     pasta = hub / nome
     no = pasta / f"{nome}:1.0" / hid / "hidraw" / hidraw
     no.mkdir(parents=True)
@@ -182,7 +172,6 @@ print(json.dumps({'antes': antes, 'depois': ver()}))
 
 
 def test_o_aparelho_usb_vem_pelo_hub_vivo_com_os_vizinhos_cobertos(curto: Path) -> None:
-    """D-1911-A-CAIXA-SO-ENXERGA-O-QUE-ENTRA-NA-LISTA: o USB que volta do RESET segue à vista."""
     exigir_caixa_do_bwrap()
     hub = curto / "sys" / "devices" / "usb3" / "3-1"
     real = _usb(hub, "3-1.4", "0003:1A86:E429.0001", "hidraw7")
@@ -247,7 +236,6 @@ def _ligar(sys_: Path, hid: str, hidraw: str, *, de_novo: bool = False) -> None:
 
 def test_o_pela_porta_reabre_so_quando_o_aparelho_nao_estava_no_sys_da_caixa(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-A-CAIXA-SO-ENXERGA-O-QUE-ENTRA-NA-LISTA: o ligado depois reabre; o RESET, não."""
     sys_ = tmp_path / "sys"
     (sys_ / "class" / "hidraw").mkdir(parents=True)
     manifesto = _manifesto("aparelhos", aparelhos=(_E429,))
@@ -274,8 +262,6 @@ _O_CONTROLE = ("054c", "0ce6")
 
 
 def _irmao(hub: Path, nome: str, hid: str, bus: Path) -> None:
-    """Um controle USB ``nome`` no ``hub``, com o link dele em ``bus``. O que já existe sai depois
-    de o novo nascer ao lado: o kernfs nunca repete o ``inode`` (o ext4 repetiria)."""
     hub.mkdir(parents=True, exist_ok=True)
     ao_lado = hub.parent / f"ao-lado-{nome}"
     _usb(ao_lado, nome, hid, "hidraw0", ids=_O_CONTROLE, uniq="02:fe:00:00:00:01")
@@ -321,8 +307,6 @@ for linha in sys.stdin:
 def _caixa_no_hub(hub: Path, e429: Path, retrato: sup.RetratoDosHubs,
                   hid: dict[str, str], *, fecha: bool = True,
                   por_fora: bool = False) -> subprocess.Popen[str]:
-    """A caixa pela linha do produto (o hub vivo e a pasta sintética do HID), no /sys forjado.
-    ``por_fora`` a abre dentro de outro espaço de usuário e de PID, como o ``pasta`` faz."""
     real = next(e429.glob("*/*/hidraw/*"))
     bwrap = shutil.which("bwrap") or "bwrap"
     fechada = ["--unshare-user", "--disable-userns"] if fecha and sup.bwrap_fecha_o_userns(
@@ -351,9 +335,6 @@ def _ver(caixa: subprocess.Popen[str], pedido: str = "") -> dict[str, Any]:
 
 
 def test_o_irmao_que_o_hub_vivo_mostra_entra_na_vigia(curto: Path) -> None:
-    """D-1911-A-CAIXA-SO-ENXERGA-O-QUE-ENTRA-NA-LISTA: o controle ligado depois e o coberto que
-    sai e volta aparecem pelo hub vivo; a vigia acha os dois, e quatro RESET; seguidos do
-    adaptador nunca entram na vigia."""
     exigir_caixa_do_bwrap()
     hub = curto / "sys" / "devices" / "usb3" / "3-1"
     bus = curto / "bus-hid"
@@ -383,8 +364,6 @@ _DA_MAQUINA = ("0003:046D:C52B.0001", "0018:04F3:3125.0002", "0005:054C:0CE6.000
 
 
 def test_a_pasta_do_hid_leva_so_o_radio_e_o_declarado(tmp_path: Path) -> None:
-    """D-1911-A-CAIXA-SO-ENXERGA-O-QUE-ENTRA-NA-LISTA: com bluetooth, a pasta sintética leva os
-    HID do rádio (0005) e os do VID:PID declarado e aceito; o teclado e o touchpad ficam fora."""
     devices = tmp_path / "bus" / "hid" / "devices"
     devices.mkdir(parents=True)
     for nome in _DA_MAQUINA:
@@ -402,8 +381,6 @@ def test_a_pasta_do_hid_leva_so_o_radio_e_o_declarado(tmp_path: Path) -> None:
 
 
 class _Vigia:
-    """O supervisor do produto vigiando uma caixa de verdade sobre o /sys forjado."""
-
     def __init__(self, curto: Path, cascata: str, monkeypatch: pytest.MonkeyPatch,
                  *, fecha: bool = True, por_fora: bool = False) -> None:
         exigir_caixa_do_bwrap()
@@ -440,8 +417,6 @@ class _Vigia:
         self.abrir()
 
     def ligar(self, numero: int) -> None:
-        """O adaptador liga (ou volta do RESET;) na mesma porta; o novo nasce ao lado antes de o
-        velho sair, porque o kernfs nunca repete o ``inode``."""
         ao_lado = self.hub.parent / "ao-lado-do-adaptador"
         _usb(ao_lado, self.e429.name, f"0003:1A86:E429.{numero:04d}", f"hidraw{numero}")
         if self.e429.exists():
@@ -485,10 +460,6 @@ class _Vigia:
     ("3-1", False), ("3-1/3-1.1", False), ("3-1", True)])
 def test_a_vigia_cobre_o_irmao_por_dentro_sem_reabrir(
         curto: Path, monkeypatch: pytest.MonkeyPatch, cascata: str, por_fora: bool) -> None:
-    """D-1911-A-CAIXA-SO-ENXERGA-O-QUE-ENTRA-NA-LISTA: no hub do adaptador (também o segundo hub
-    da cascata, e com a caixa dentro de outro espaço de PID, como no ``pasta``), liga A, liga B,
-    tira A, religa A, o rádio sai e volta e o adaptador faz quatro RESET;: a caixa nunca mostra
-    irmão nem endereço, a pasta do HID segue o rádio, e nada reabre."""
     vigia = _Vigia(curto, cascata, monkeypatch, por_fora=por_fora)
     nome = vigia.hub.name
     try:
@@ -525,10 +496,6 @@ class _Diario:
     ("fugir", "escape"), ("hub", "hub_saiu"), ("falha", "cobertura_falhou")])
 def test_a_caixa_reabre_quando_a_cobertura_nao_vale_e_diz_por_que(
         curto: Path, monkeypatch: pytest.MonkeyPatch, como: str, motivo: str) -> None:
-    """D-1911-A-CAIXA-SO-ENXERGA-O-QUE-ENTRA-NA-LISTA: a caixa reabre, com o motivo no diário do
-    serviço, quando um processo da caixa mora noutro espaço de montagem (o bwrap sem
-    --disable-userns), quando o hub sai e quando a mudança por dentro falha; a nova caixa não
-    mostra o irmão."""
     vigia = _Vigia(curto, "3-1", monkeypatch, fecha=como != "fugir")
     diario = _Diario()
     monkeypatch.setattr(sup, "logger", diario)
@@ -563,8 +530,6 @@ except OSError as exc:
 
 
 def test_a_caixa_nasce_sem_poder_abrir_espaco_de_usuario(curto: Path) -> None:
-    """D-1911-A-CAIXA-SO-ENXERGA-O-QUE-ENTRA-NA-LISTA: pela linha do produto, com o bwrap que
-    aceita --disable-userns, a extensão não abre espaço de usuário (nem de montagem) próprio."""
     exigir_caixa_do_bwrap()
     bwrap = shutil.which("bwrap") or "bwrap"
     if not sup.bwrap_fecha_o_userns(bwrap):
@@ -585,8 +550,6 @@ def test_a_caixa_nasce_sem_poder_abrir_espaco_de_usuario(curto: Path) -> None:
 
 
 def test_o_uevent_do_aparelho_usb_acorda_a_vigia_na_hora(monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-A-CAIXA-SO-ENXERGA-O-QUE-ENTRA-NA-LISTA: o aparelho USB que entra acorda a vigia
-    pelo uevent, sem esperar a volta; a interface USB não acorda."""
     from hefesto_dualsense4unix.daemon.subsystems import ouvido_do_usb
 
     de_fora, do_kernel = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)

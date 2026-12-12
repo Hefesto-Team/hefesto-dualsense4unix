@@ -1,87 +1,3 @@
-"""conexao_zumbi.py — o controle que conecta e NÃO vira controle.
-
-CONEXAO-ZUMBI-01 (18/09/2026). O produto foi aberto com dois DualSense ligados e
-mostrou quatro coisas: com dois ou mais controles conectados, a interface parava
-de funcionar; a barra de luz ficava sem a cura; a mudança das lâmpadas e afins
-não chegava aos demais controles; e os dois, conectados, viravam jogador 1 com a
-barra azul.
-
-As quatro são UMA causa só, medida às 11h55::
-
-    hcitool con        -> dois ACL de pé
-    /sys/class/hidraw  -> UM DualSense
-    bluetoothctl       -> o BlueZ conhece UM
-
-O segundo controle tinha **conexão de rádio de pé e nenhum registro no
-BlueZ**: sem device, sem HID, sem ``hidraw``, sem nó de LED, sem bateria, sem
-microfone, sem placa de som. O controle fica no padrão de fábrica — barra azul
-e jogador 1 —, que é exatamente o que foi relatado. E a interface estava viva
-(250 voltas em 25 s): o que morreu foi o CONTROLE.
-
-A ordem de produto é o que este módulo existe para cumprir:
-
-    *"apresentei um sintoma de algo que deve ser tratado na origem como produto
-    como um todo. isso não é a ação esperada e o produto precisa ser inteligente
-    pra evitar problemas como esse."*
-
-AS TRÊS CONDIÇÕES, E AS TRÊS SÃO NECESSÁRIAS
----------------------------------------------
-
-Um link só é ZUMBI quando, ao mesmo tempo:
-
-1. **há um ACL de pé** naquele adaptador (:func:`links_de_pe`);
-2. **nenhum ``hidraw`` tem esse endereço** em ``HID_UNIQ``
-   (:func:`uniqs_com_hid`);
-3. **o BlueZ não tem objeto ``org.bluez.Device1``** para esse endereço naquele
-   adaptador (:func:`enderecos_que_o_bluez_conhece`).
-
-A TERCEIRA É A TRAVA DE SEGURANÇA, e é a trava que torna a cura barata. Um ACL sem
-objeto no BlueZ **não serve a ninguém**: não há perfil, não há áudio, não há
-entrada, não há bateria — nenhum consumidor da máquina alcança aquele link.
-Derrubá-lo não pode interromper nada que esteja funcionando, porque nada está
-funcionando por ele. O fone, o mouse, o celular e o teclado do usuário têm objeto no
-BlueZ enquanto conectados, e por isso ficam FORA por construção — sem lista de
-OUI, sem casar por nome, sem depender de uma máquina.
-
-A terceira é também o que separa este defeito do **"conectado sem hidraw"** que
-o ``scripts/doctor.sh`` já pega (``check_bt_connected_sem_hidraw``): lá o BlueZ
-CONHECE o device, e a cura é outra — o pareamento sem registro SDP (o cache sem
-``[ServiceRecords]``), que não se resolve derrubando link nenhum.
-
-POR QUE SE LÊ NO KERNEL (lido no fonte do BlueZ 5.86, 07/10/2026): o zumbi é
-um ACL SEM ``Device1``. O ``bluetoothd`` cria o objeto para todo ACL que o kernel
-anuncia (``connected_callback``, ``src/adapter.c:9558``), e o ``Adapter1`` não tem
-método que liste conexões (a tabela ``adapter_methods``, ``src/adapter.c:3945-3959``):
-o link sem objeto só se lê abaixo do D-Bus, no ``HCIGETCONNLIST`` do ``LeitorDoKernel``,
-o ioctl do ``hcitool con`` sem a ferramenta depreciada, que o Arch e o Fedora não instalam.
-
-O TEMPO É PARTE DA REGRA
--------------------------
-
-Uma régua que olha UMA vez mede um instante, não um comportamento: todo
-controle passa alguns instantes com ACL de pé e sem HID enquanto o perfil sobe.
-Por isso :class:`VigiaDeZumbis` só chama de zumbi o link que se mantém nas três
-condições por :data:`SEGUNDOS_PARA_ZUMBI` **seguidos**, medidos em observações
-sucessivas — e o relógio entra por argumento, para a régua poder viajar no
-tempo sem dormir.
-
-A CURA TEM TETO
-----------------
-
-No máximo uma derrubada por controle a cada :data:`JANELA_DO_TETO_S`. Sem teto,
-um controle que não consegue parear em adaptador nenhum entra em laço de
-reconexão com o produto empurrando — e um laço que o produto alimenta é pior
-que o zumbi parado.
-
-AUSÊNCIA É RESPOSTA, NUNCA AÇÃO ÀS CEGAS
------------------------------------------
-
-Sem leitor de ACL, sem a ponte privilegiada instalada ou sem ``sudo -n``, o
-vigia **não age e diz por quê** (:class:`Veredito.impedimentos`). É a mesma
-regra do resto da casa: a recusa com motivo vai ao diário, e a tela tem de
-mostrar o gesto — nunca uma recusa seca.
-"""
-
 from __future__ import annotations
 
 import os
@@ -117,7 +33,6 @@ _FORMA_MAC = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
 _FORMA_HCI = re.compile(r"^hci[0-9]+$")
 
 def mac_limpo(valor: str | None) -> str | None:
-    """MAC em ``aa:bb:cc:dd:ee:ff`` minúsculo, ou ``None``."""
     if not valor:
         return None
     texto = str(valor).strip().lower()
@@ -136,8 +51,6 @@ _ENDERECOS_DO_VERBO: dict[str, int] = {
 
 @dataclass(frozen=True)
 class PedidoAPonte:
-    """Um pedido à ponte root, montado por :func:`pedido_a_ponte`."""
-
     argv: tuple[str, ...]
     entrada: str
     sonda: tuple[str, ...]
@@ -150,7 +63,6 @@ def pedido_a_ponte(
     nome: str | None = None,
     caminho: str = PONTE_INSTALADA,
 ) -> PedidoAPonte:
-    """O pedido à ponte root — o ÚNICO lugar do ``src/`` que escreve ``sudo`` para a ponte."""
     esperados = _ENDERECOS_DO_VERBO.get(verbo)
     if esperados is None:
         raise ValueError(f"a ponte não tem o verbo {verbo!r} com dado pelo stdin")
@@ -178,8 +90,6 @@ def pedido_a_ponte(
 
 @dataclass(frozen=True)
 class LinkDeRadio:
-    """Um ACL de pé: em QUAL adaptador, com QUAL endereço."""
-
     hci: str
     adaptador: str
     controle: str
@@ -187,8 +97,6 @@ class LinkDeRadio:
 
 @dataclass(frozen=True)
 class Veredito:
-    """O que o vigia viu nesta volta, e o que fez — ou por que não fez."""
-
     suspeitos: tuple[LinkDeRadio, ...] = ()
     zumbis: tuple[LinkDeRadio, ...] = ()
     derrubados: tuple[LinkDeRadio, ...] = ()
@@ -206,7 +114,6 @@ def adaptadores_na_mesa(
     *,
     leitor: LeitorDoKernel | None = None,
 ) -> dict[str, str]:
-    """``{hciN: MAC do adaptador}``, do sysfs e, quando ele cala, do kernel."""
     achados: dict[str, str] = {}
     try:
         entradas = sorted(Path(raiz).iterdir())
@@ -241,7 +148,6 @@ def links_de_pe(
     *,
     leitor: LeitorDoKernel | None = None,
 ) -> tuple[list[LinkDeRadio], list[str]]:
-    """Os ACL de pé, POR ADAPTADOR, pelo ``HCIGETCONNLIST``, e os impedimentos encontrados."""
     if not adaptadores:
         return [], ["nenhum adaptador de Bluetooth na mesa"]
     kernel = leitor if leitor is not None else LeitorDoKernel()
@@ -263,12 +169,10 @@ def links_de_pe(
 
 
 def uniqs_com_hid(raiz: str | os.PathLike[str] = RAIZ_HIDRAW) -> set[str]:
-    """Os endereços que TÊM um ``hidraw`` vivo, normalizados; vazio quando a raiz não abre."""
     return quem_tem_hid(raiz) or set()
 
 
 def quem_tem_hid(raiz: str | os.PathLike[str] | None = None) -> set[str] | None:
-    """Os endereços que TÊM um ``hidraw`` vivo, normalizados, ou ``None`` = não sei."""
     achados: set[str] = set()
     try:
         entradas = sorted(Path(RAIZ_HIDRAW if raiz is None else raiz).iterdir())
@@ -291,7 +195,6 @@ def quem_tem_hid(raiz: str | os.PathLike[str] | None = None) -> set[str] | None:
 
 
 def enderecos_que_o_bluez_conhece(*, executor: object = None) -> set[tuple[str, str]]:
-    """``{(hciN, MAC)}`` dos objetos ``org.bluez.Device1`` que existem."""
     from hefesto_dualsense4unix.integrations import bluez_dbus
 
     leitor = (
@@ -313,7 +216,6 @@ def zumbis(
     uniqs_hid: Iterable[str],
     conhecidos_do_bluez: Iterable[tuple[str, str]],
 ) -> list[LinkDeRadio]:
-    """Os links que estão nas TRÊS condições. Função PURA."""
     conhecidos = {(hci, endereco) for hci, endereco in conhecidos_do_bluez}
     if not conhecidos:
         return []
@@ -330,27 +232,17 @@ def zumbis(
 
 @dataclass
 class PontePrivilegiada:
-    """O único caminho de root desta cura — ``bt_ponte_privilegiada.sh``."""
-
     caminho: str = PONTE_INSTALADA
     executor: object = None
     pasta_da_regra: str = PASTA_DA_REGRA
 
     def impedimentos(self) -> list[str]:
-        """Por que esta porta não pode ser usada agora. Vazio = pode."""
         return self.impedimentos_do_pedido(pedido_a_ponte("desconectar", caminho=self.caminho))
 
     def firma(self) -> tuple[int, int, int, int]:
-        """A firma da ponte instalada e a da pasta da regra do sudoers.
-
-        O instalador grava a ponte e, depois do ``visudo -c``, a regra: são dois
-        passos. Com a firma só da ponte, a volta que caísse entre eles guardava
-        «sem a regra» com a firma nova e não perguntava mais no episódio.
-        """
         return _firma_do_caminho(self.caminho) + _firma_do_caminho(self.pasta_da_regra)
 
     def impedimentos_do_pedido(self, *pedidos: PedidoAPonte) -> list[str]:
-        """Os impedimentos, com a sonda de CADA pedido perguntada à regra."""
         if self.executor is not None:
             return []
         motivos: list[str] = []
@@ -391,7 +283,6 @@ class PontePrivilegiada:
         return resultado.returncode == 0
 
     def desconectar(self, link: LinkDeRadio) -> tuple[bool, str]:
-        """Pede à ponte que derrube ESTE link. ``(agiu, motivo)``."""
         try:
             pedido = pedido_a_ponte(
                 "desconectar", link.adaptador, link.controle, caminho=self.caminho
@@ -418,7 +309,6 @@ class PontePrivilegiada:
 
 
 def _firma_do_caminho(caminho: str) -> tuple[int, int]:
-    """``(st_ino, st_ctime_ns)``; sem o arquivo, ``(0, errno)``: a ausência também é firma."""
     try:
         estado = os.stat(caminho)
     except OSError as erro:
@@ -428,8 +318,6 @@ def _firma_do_caminho(caminho: str) -> tuple[int, int]:
 
 @dataclass
 class VigiaDeZumbis:
-    """Guarda DESDE QUANDO cada link está suspeito, e aplica o teto da cura."""
-
     ponte: PontePrivilegiada = field(default_factory=PontePrivilegiada)
     segundos_para_zumbi: float = SEGUNDOS_PARA_ZUMBI
     janela_do_teto_s: float = JANELA_DO_TETO_S
@@ -440,7 +328,6 @@ class VigiaDeZumbis:
     _impedimentos_da_ponte: list[str] = field(default_factory=list, init=False)
 
     def _impedimentos_lidos(self, maduros: Sequence[LinkDeRadio]) -> list[str]:
-        """A resposta da ponte, perguntada só no episódio novo ou na firma nova."""
         chaves = {(link.hci, link.controle) for link in maduros}
         ler_firma = getattr(self.ponte, "firma", None)
         firma = ler_firma() if callable(ler_firma) else None
@@ -459,7 +346,6 @@ class VigiaDeZumbis:
         *,
         impedimentos: Sequence[str] = (),
     ) -> Veredito:
-        """Uma volta do vigia. Nunca levanta; devolve o que viu e o que fez."""
         suspeitos = zumbis(links, uniqs_hid, conhecidos_do_bluez)
         chaves_agora = {(link.hci, link.controle) for link in suspeitos}
         for chave in list(self._desde):
@@ -538,7 +424,6 @@ def olhar_a_mesa(
     executor: object = None,
     leitor: LeitorDoKernel | None = None,
 ) -> tuple[list[LinkDeRadio], set[str], set[tuple[str, str]], list[str]]:
-    """Uma leitura completa da mesa. Não age, não decide — só olha."""
     kernel = leitor if leitor is not None else LeitorDoKernel()
     adaptadores = adaptadores_na_mesa(raiz_adaptadores, leitor=kernel)
     links, impedimentos = links_de_pe(adaptadores, leitor=kernel)

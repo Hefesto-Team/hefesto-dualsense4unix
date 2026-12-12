@@ -1,5 +1,3 @@
-"""O dono da GRAFIA do nome de uma entrada — «Entrada 3», «Meio», «na Entrada 3»."""
-
 from __future__ import annotations
 
 import re
@@ -24,7 +22,6 @@ def _aparado(texto: str | None) -> str:
 
 
 def nome_que_vale(numero: str | None, nome: str | None) -> str | None:
-    """O nome da entrada, ou ``None`` quando ele não é nome."""
     limpo = _aparado(nome)
     if not limpo:
         return None
@@ -40,7 +37,6 @@ def nome_que_vale(numero: str | None, nome: str | None) -> str | None:
 
 
 def rotulo(numero: str | None, nome: str | None = None) -> str:
-    """«Meio» quando o usuário deu nome; «Entrada 3» quando não deu."""
     vale = nome_que_vale(numero, nome)
     if vale:
         return vale
@@ -48,7 +44,6 @@ def rotulo(numero: str | None, nome: str | None = None) -> str:
 
 
 def na_frase(numero: str | None, nome: str | None = None) -> str:
-    """O sintagma sem artigo, para o meio da frase: «entrada Meio» ou «Entrada 3»."""
     vale = nome_que_vale(numero, nome)
     if vale:
         return f"{PALAVRA_NA_FRASE} {vale}"
@@ -56,7 +51,6 @@ def na_frase(numero: str | None, nome: str | None = None) -> str:
 
 
 def na_frase_do_rotulo(rotulo_pronto: str) -> str:
-    """O sintagma de um rótulo que já veio pronto do dono (``nome_da_porta``)."""
     limpo = _aparado(rotulo_pronto)
     if not limpo or limpo.startswith(f"{PALAVRA_DA_ENTRADA} "):
         return limpo
@@ -66,7 +60,6 @@ def na_frase_do_rotulo(rotulo_pronto: str) -> str:
 def com_artigo(
     frase: str, *, em: bool = False, de: bool = False, maiuscula: bool = False
 ) -> str:
-    """«a Entrada 3», «na entrada Meio», «da Entrada 3» — sempre feminino."""
     if em and de:
         raise ValueError("o artigo contrai com «em» ou com «de», não com os dois")
     artigo = "na" if em else ("da" if de else "a")
@@ -76,12 +69,10 @@ def com_artigo(
 
 
 def titulo_do_hub(numero: str, nome: str | None = None) -> str:
-    """O cabeçalho da face de um hub: «Hub na Entrada 3», «Hub na entrada Meio»."""
     return f"Hub {com_artigo(na_frase(numero, nome), em=True)}"
 
 
 def frase_do_hub_lido(numero: str, nome: str | None = None) -> str:
-    """A divergência, sem culpa: «O computador lê este hub na Entrada 5.»"""
     return f"O computador lê este hub {com_artigo(na_frase(numero, nome), em=True)}."
 
 

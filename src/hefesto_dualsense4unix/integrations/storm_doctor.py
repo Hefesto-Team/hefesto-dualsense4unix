@@ -1,21 +1,3 @@
-"""Diagnóstico do storm -71 do DualSense (FEAT-DSX-UNIFY-01).
-
-Checks READ-ONLY do estado anti-storm, integrados ao hefesto (o launcher
-standalone dsx.sh foi removido — teoria de HW refutada; a cura de raiz do storm
-é o quirk do snd_usb_audio). NÃO muta nada; NÃO precisa de root. Cada função
-recebe os paths por parâmetro (default = sistema real) para testes com fixtures.
-
-Fronteira: o quirk `054c:0ce6:gn` do cmdline e as regras 99-usb são de quem
-administra a máquina — aqui só REPORTAMOS o estado, não mexemos.
-
-A PALAVRA «STORM» TEM QUATRO FAMÍLIAS (O-DIARIO-DO-RADIO-01, 23/09/2026). A
-frase acima — «a cura de raiz do storm é o quirk» — vale só para a família 1a
-(o -71 do áudio USB no cabo). O rádio tem outras três físicas, e o
-:func:`classificar_o_historico` separa as quatro a partir do ``kernel.log`` do
-kernel-watch: 1 (porta USB), 2A e 2B (o rádio afogado: o bluetoothd que leva
-EAGAIN, a fila do uhid parada), 3 (o controlador travado em laço) e 4 (a
-entrada descartada por CRC).
-"""
 from __future__ import annotations
 
 import os
@@ -52,7 +34,6 @@ _ROTULOS_DE_RESERVA: dict[str, str] = {}
 
 
 def rotulos_de_reserva() -> dict[str, str]:
-    """`{id do widget: rótulo}` de todo rótulo que a FONTE não soube dar."""
     return dict(_ROTULOS_DE_RESERVA)
 
 
@@ -62,7 +43,6 @@ _NA_TELA_VIVA: dict[str, tuple[str, str]] = {
 
 
 def _rotulo_na_tela_viva(widget_id: str) -> str | None:
-    """O rótulo daquele botão NA PÁGINA QUE O PRODUTO RENDERIZA, ou `None`."""
     alvo = _NA_TELA_VIVA.get(widget_id)
     if alvo is None:
         return None
@@ -85,7 +65,6 @@ def _rotulo_na_tela_viva(widget_id: str) -> str | None:
 
 
 def rotulo_do_botao(widget_id: str, se_faltar: str) -> str:
-    """O rótulo VIVO daquele botão — na TELA DE QUEM USA, pelo id dele."""
     if widget_id in _ROTULOS_EM_CACHE:
         return _ROTULOS_EM_CACHE[widget_id]
     da_tela = _rotulo_na_tela_viva(widget_id)
@@ -159,11 +138,6 @@ def _dono_pelo(comando: Callable[[Sequence[str]], str | None], caminho: str) -> 
 
 
 def _dono_do_arquivo(caminho: str) -> str | None:
-    """Qual gerenciador de pacotes diz ser dono deste caminho, ou ``None``.
-
-    Roda o ``pacman``, o ``dpkg`` e o ``rpm`` pelo ``comando`` da ``curas_da_casa.MAQUINA``, o
-    dono único dos comandos que leem a máquina: o lar de mentira responde por ele.
-    """
     from hefesto_dualsense4unix.integrations import curas_da_casa
 
     return _dono_pelo(curas_da_casa.MAQUINA.comando, caminho)
@@ -176,7 +150,6 @@ def formato_desta_instalacao(
     raiz_do_codigo: Path | None = None,
     consultar_dono: Callable[[str], str | None] | None = None,
 ) -> str:
-    """Como este Hefesto foi instalado — em uma palavra."""
     if e_checkout is None:
         e_checkout = esta_instalacao_e_um_checkout()
     if e_checkout:
@@ -201,7 +174,6 @@ def gesto_de_atualizar(
     raiz_do_codigo: Path | None = None,
     consultar_dono: Callable[[str], str | None] | None = None,
 ) -> str:
-    """O gesto de atualizar que serve para ESTA instalação, sem jargão."""
     return GESTO_DE_ATUALIZAR[
         formato_desta_instalacao(
             e_checkout=e_checkout,
@@ -250,7 +222,6 @@ def gesto_de_instalar(
     raiz_do_codigo: Path | None = None,
     consultar_dono: Callable[[str], str | None] | None = None,
 ) -> str:
-    """O gesto de INSTALAR esta biblioteca, com o nome que tem AQUI."""
     formato = formato_desta_instalacao(
         e_checkout=e_checkout,
         marca_flatpak=marca_flatpak,
@@ -275,7 +246,6 @@ _STEAM_INPUT_RE = re.compile(
 )
 
 def _allowlist_path() -> Path:
-    """Caminho da allowlist, resolvido A CADA CHAMADA."""
     from hefesto_dualsense4unix.integrations.steam_launch_options import (
         steam_input_allowlist_path,
     )
@@ -289,7 +259,6 @@ _VDF_BLOCK_NAME_RE = re.compile(r'^\s*"([^"]*)"\s*$')
 
 
 def steam_input_allowlist(path: Path | None = None) -> set[str]:
-    """AppIDs com Steam Input per-app deliberado (uma linha por id; # comenta)."""
     caminho = path or _allowlist_path()
     out: set[str] = set()
     try:
@@ -303,19 +272,6 @@ def steam_input_allowlist(path: Path | None = None) -> set[str]:
 
 
 def steam_input_fora_da_allowlist(text: str, allow: set[str]) -> tuple[list[str], bool]:
-    """`(appids per-app ligados fora da allowlist, chave GLOBAL ligada?)`.
-
-    Anda a pilha de blocos do VDF (linha `"nome"` seguida de `{` abre bloco):
-    `UseSteamControllerConfig` dentro de `apps/<appid>` da allowlist é opt-in
-    deliberado e não conta; qualquer outro `UseSteamControllerConfig` é um
-    JOGO, e o appid dele volta na lista. As chaves GLOBAIS
-    (PSSupport/SwitchSupport) não pertencem a jogo nenhum — essas voltam no
-    segundo termo, e por isso a mensagem pode falar dessas chaves sem inventar jogo.
-
-    D-33 (05/08/2026): quem chamava sabia só que "havia algo ligado"; a
-    mensagem então contava ARQUIVOS `vdf`. Aqui nasce o dado que faltava para
-    a tela poder dizer o NOME do jogo.
-    """
     appids: list[str] = []
     global_ligado = False
     stack: list[str] = []
@@ -351,7 +307,6 @@ def steam_input_fora_da_allowlist(text: str, allow: set[str]) -> tuple[list[str]
 
 
 def check_quirk(quirks_text: str | None = None) -> tuple[str, str]:
-    """O quirk anti-storm (DELAY_CTRL_MSG) está ativo? (preserva o áudio do controle)."""
     if quirks_text is None:
         try:
             quirks_text = Path(
@@ -377,7 +332,6 @@ def check_quirk(quirks_text: str | None = None) -> tuple[str, str]:
 
 
 def find_localconfig_vdfs(home: Path) -> list[Path]:
-    """localconfig.vdf per-user em layouts comuns de Steam no Linux (dedup)."""
     from hefesto_dualsense4unix.integrations.steam_launch_options import (
         RAIZES_STEAM_RELATIVAS,
     )
@@ -395,10 +349,6 @@ def find_localconfig_vdfs(home: Path) -> list[Path]:
 
 
 def check_steam_input(home: Path | None = None) -> tuple[str, str]:
-    """Steam Input (PSSupport/UseSteamControllerConfig) ON para o DualSense?
-
-    ON é RUIM neste contexto (incompatível no Linux p/ Grim; e o storm/duplo-input).
-    """
     from hefesto_dualsense4unix.integrations.steam_launch_options import (
         lista_de_jogos,
     )
@@ -452,7 +402,6 @@ def check_steam_input(home: Path | None = None) -> tuple[str, str]:
 
 
 def check_wireplumber(dropin_dir: Path | None = None) -> tuple[str, str]:
-    """Drop-in do WirePlumber (DualSense não-default / só-HID) instalado?"""
     if dropin_dir is None:
         from hefesto_dualsense4unix.utils.xdg_paths import wireplumber_config_dir
 
@@ -474,7 +423,6 @@ def check_wireplumber(dropin_dir: Path | None = None) -> tuple[str, str]:
 
 
 def check_authorized_rule(rules_dir: Path | None = None) -> tuple[str, str]:
-    """Regra udev authorized=0 (rota áudio-off agressiva) instalada?"""
     rules_dir = rules_dir or Path("/etc/udev/rules.d")
     rule = rules_dir / "75-ps5-controller-disable-usb-audio.rules"
     if rule.is_file():
@@ -493,7 +441,6 @@ def check_authorized_rule(rules_dir: Path | None = None) -> tuple[str, str]:
 def check_snd_quirk(
     quirk_flags_text: str | None = None, conf_path: Path | None = None
 ) -> tuple[str, str]:
-    """A CURA DE RAIZ do storm (snd_usb_audio quirk_flags) está ativa?"""
     if quirk_flags_text is None:
         try:
             quirk_flags_text = Path(
@@ -523,18 +470,6 @@ def check_snd_quirk(
 
 
 def contar_placas_dualsense(cards_text: str | None) -> int:
-    """Quantas PLACAS de áudio DualSense o `/proc/asound/cards` traz — função pura.
-
-    MESA-CHEIA-11/E3 (14/08/2026). A régua vem antes do veredito, e esta erra
-    fácil: cada placa ocupa DUAS linhas no arquivo, e o nome "DualSense" aparece
-    nas duas — contar ocorrências da palavra dá o DOBRO das placas. O que
-    identifica uma placa é a linha de cabeçalho, que começa com o índice da placa::
-
-         1 [Controller     ]: USB-Audio - DualSense Wireless Controller
-                              Sony ... DualSense Wireless Controller at usb-...
-
-    Então só as linhas `^<n> [` contam.
-    """
     total = 0
     for linha in (cards_text or "").splitlines():
         if _CARD_HEADER_RE.match(linha) and "dualsense" in linha.lower():
@@ -543,26 +478,6 @@ def contar_placas_dualsense(cards_text: str | None) -> int:
 
 
 def controles_no_cabo(state: object) -> int | None:
-    """Quantos controles do `state_full` estão no CABO; ``None`` = não dá pra saber.
-
-    MESA-CHEIA-11/E3 — este é o denominador honesto, e ele NÃO é "quantos
-    controles há". Medido no ensaio em 14/08/2026 com quatro controles (dois
-    USB e dois BT): o `/proc/asound/cards` trazia DUAS placas DualSense. A
-    PLACA de áudio USB do controle só existe no cabo — por rádio o aparelho não
-    anuncia A2DP/HFP/HSP e não há placa ALSA nenhuma a contar. Cobrar quatro
-    placas de uma mesa com dois no rádio seria alarme falso permanente.
-
-    "SEM PLACA" NÃO É "SEM MICROFONE", e a diferença é a cura de 03/09/2026: o
-    microfone por rádio chega por FORA do ALSA, tunelado em Opus dentro do
-    relatório HID (`integrations/dualsense_bt_audio.py`, BT-MIC-01, medido ao
-    vivo em 25/07/2026). O denominador continua CERTO — ele conta placas, e
-    ponte não é placa —, mas o conselho que saía daqui mandava a pessoa pegar
-    o cabo para ter um microfone que o rádio já lhe dava.
-
-    ``None`` (state ausente, daemon offline, payload sem `controllers`) é
-    diferente de ``0``: sem denominador o check volta a responder só
-    presente/ausente, em vez de inventar uma fração.
-    """
     if not isinstance(state, dict):
         return None
     controles = state.get("controllers")
@@ -580,14 +495,12 @@ def controles_no_cabo(state: object) -> int | None:
 
 
 def _frase_do_cabo(quantos: int) -> str:
-    """"no único controle no cabo" ou "nos N controles no cabo"."""
     if quantos == 1:
         return "no único controle no cabo"
     return f"nos {quantos} controles no cabo"
 
 
 def _frase_das_placas(quantas: int) -> str:
-    """"1 placa DualSense" ou "N placas DualSense" — sem o "(s)" de formulário."""
     if quantas == 1:
         return "1 placa DualSense"
     return f"{quantas} placas DualSense"
@@ -596,17 +509,6 @@ def _frase_das_placas(quantas: int) -> str:
 def check_snd_audio_healthy(
     cards_text: str | None = None, *, controles_no_cabo: int | None = None
 ) -> tuple[str, str]:
-    """O áudio do controle (mic+fone) está presente? Prova que a cura não o quebrou.
-
-    MESA-CHEIA-11/E3: era um `re.search(r"DualSense")` no texto INTEIRO — com a
-    mesa cheia, UM controle com áudio respondia "presente" pelos quatro, e o
-    check existe justamente para provar que a cura do storm não comeu o áudio
-    de alguém. Agora ele CONTA, e o veredito muda quando falta.
-
-    ``controles_no_cabo`` é o denominador (ver a função de mesmo nome). Sem ele
-    — daemon offline, chamada antiga — a resposta continua sendo presente/
-    ausente, sem fração inventada.
-    """
     if cards_text is None:
         cards_text = _safe_read(Path("/proc/asound/cards"))
     placas = contar_placas_dualsense(cards_text)
@@ -657,8 +559,6 @@ def check_snd_audio_healthy(
 
 
 def check_curas_da_casa(curas: Sequence[Any] | None = None) -> tuple[str, str]:
-    """As curas da casa que uma atualização do sistema desfaz, pelo dono das curas
-    (:mod:`curas_da_casa`): o aviso com a frase da que caiu e a cura."""
     from hefesto_dualsense4unix.integrations import curas_da_casa as cc
 
     total = cc.resumo(cc.curas_de_agora() if curas is None else curas)
@@ -682,20 +582,6 @@ def storm_report(
     controles_no_cabo: int | None = None,
     curas: Sequence[Any] | None = None,
 ) -> list[tuple[str, str]]:
-    """Bloco de diagnóstico storm para o `doctor` (read-only).
-
-    ``controles_no_cabo`` (MESA-CHEIA-11/E3) é o denominador do check de áudio;
-    quem tem o `state_full` à mão o calcula com a função de mesmo nome. ``None``
-    = sem daemon, e aí o check volta a responder só presente/ausente.
-
-    **A LINHA DA RESERVA — 06/09/2026, GTK-2.** Se algum dos checks acima citou
-    um botão cujo nome saiu da RESERVA (:func:`rotulos_de_reserva`), o laudo
-    diz isso em vez de calar: as linhas acima estão mandando clicar num nome que
-    o produto não conseguiu conferir. A linha é CONDICIONAL e hoje nunca aparece —
-    e é assim que se pretende. A linha nasce no dia em que o XML da janela sair
-    sem que ninguém tenha dado dono ao rótulo, e some no dia em que o dono
-    aparecer.
-    """
     home = home or Path.home()
     achados = [
         check_snd_quirk(snd_quirk_text, snd_conf_path),
@@ -756,8 +642,6 @@ _LINHA_DO_VIGIA = re.compile(
 
 @dataclass(frozen=True)
 class EventoDoRadio:
-    """Uma linha do kernel-watch que é de uma das quatro famílias."""
-
     quando: str
     carimbo: float
     tag: str
@@ -769,8 +653,6 @@ class EventoDoRadio:
 
 @dataclass
 class ContagemDaFamilia:
-    """Quantas vezes uma família apareceu, e quando."""
-
     familia: str
     nome: str
     rajadas: int = 0
@@ -789,7 +671,6 @@ _VISTA_PELA_TAG_GENERICA = {"2": "BT-HCI", "3": "BT-HCI"}
 
 
 def _desde_quando_se_mede(linhas: Iterable[str]) -> dict[str, str]:
-    """``{família: primeiro banner do kernel-watch que a procurava}``."""
     desde: dict[str, str] = {}
     for linha in linhas:
         casou = _BANNER_DO_VIGIA.match(linha)
@@ -813,7 +694,6 @@ def _carimbo(ts: str) -> float | None:
 
 
 def ler_eventos_do_radio(linhas: Iterable[str]) -> list[EventoDoRadio]:
-    """As linhas das quatro famílias, na ordem em que vieram."""
     eventos: list[EventoDoRadio] = []
     for linha in linhas:
         casou = _LINHA_DO_VIGIA.match(linha.rstrip("\n"))
@@ -847,7 +727,6 @@ def ler_eventos_do_radio(linhas: Iterable[str]) -> list[EventoDoRadio]:
 
 
 def classificar_o_historico(linhas: Iterable[str]) -> dict[str, ContagemDaFamilia]:
-    """``{família: contagem}`` de tudo o que o kernel-watch viu."""
     linhas = list(linhas)
     medida_desde = _desde_quando_se_mede(linhas)
     contagens: dict[str, ContagemDaFamilia] = {}
@@ -877,7 +756,6 @@ def classificar_o_historico(linhas: Iterable[str]) -> dict[str, ContagemDaFamili
 
 
 def quedas(eventos: Iterable[EventoDoRadio]) -> list[EventoDoRadio]:
-    """As bordas da família que derruba os controles (:data:`FAMILIA_DA_QUEDA`)."""
     return [e for e in eventos if e.familia == FAMILIA_DA_QUEDA and e.borda]
 
 
@@ -886,8 +764,6 @@ JANELA_DOS_RESETS_DIAS = 7
 
 @dataclass(frozen=True)
 class ResetsDaPorta:
-    """Os resets do kernel numa porta, na janela: quantos, quando o último, atrás de que hubs."""
-
     lugar: str
     porta: str
     quantos: int
@@ -934,11 +810,6 @@ def contar_os_resets(
     agora: float,
     dias: int = JANELA_DOS_RESETS_DIAS,
 ) -> list[ResetsDaPorta]:
-    """Os ``resetou`` do ``usb-diario`` dos últimos ``dias``, por porta, do mais frequente ao menos.
-
-    A porta é o lugar físico (controladora e caminho), não o número do barramento, que muda de boot
-    para boot. Cada porta conta só os resets da própria porta, seja qual for o aparelho encaixado.
-    """
     return _contar_por_porta(entradas, "resetou", agora=agora, dias=dias)
 
 
@@ -948,11 +819,6 @@ def contar_as_quedas_do_cabo(
     agora: float,
     dias: int = JANELA_DOS_RESETS_DIAS,
 ) -> list[ResetsDaPorta]:
-    """Os ``caiu`` do ``usb-diario`` dos últimos ``dias``, por porta, do mais frequente ao menos.
-
-    A queda é o aparelho que sai e volta à mesma porta em menos de um segundo, sem reset. Conta
-    como o reset: pelo lugar físico, seja qual for o aparelho encaixado.
-    """
     return _contar_por_porta(entradas, "caiu", agora=agora, dias=dias)
 
 
@@ -977,10 +843,6 @@ def _laudo_por_porta(
 
 
 def laudo_dos_resets(contagem: Sequence[ResetsDaPorta]) -> list[tuple[str, str]]:
-    """``(marca, texto)``: ``total``, ``porta`` (uma por porta), ``hub`` ou ``vazio``.
-
-    O ``hub`` só sai quando há reset atrás de hub e nenhum em porta do computador.
-    """
     return _laudo_por_porta(
         contagem,
         vazio=f"nenhum reset de aparelho USB registrado nos últimos {JANELA_DOS_RESETS_DIAS} dias",
@@ -991,7 +853,6 @@ def laudo_dos_resets(contagem: Sequence[ResetsDaPorta]) -> list[tuple[str, str]]
 
 
 def laudo_das_quedas_do_cabo(contagem: Sequence[ResetsDaPorta]) -> list[tuple[str, str]]:
-    """O mesmo laudo para as quedas sem reset: ``total``, ``porta``, ``hub`` ou ``vazio``."""
     return _laudo_por_porta(
         contagem,
         vazio="nenhuma queda de aparelho USB registrada nos últimos "
@@ -1006,11 +867,6 @@ def laudo_das_quedas_do_cabo(contagem: Sequence[ResetsDaPorta]) -> list[tuple[st
 def laudo_dos_resets_do_diario(
     caminho: Path | None = None, *, agora: float | None = None
 ) -> list[tuple[str, str]]:
-    """O laudo dos resets e das quedas lido do ``usb-diario`` (com o girado).
-
-    Os resets saem com as marcas ``total``, ``porta``, ``hub`` e ``vazio``; as quedas, com as
-    mesmas marcas prefixadas por ``queda-``.
-    """
     from hefesto_dualsense4unix.integrations import diario_do_usb
 
     entradas = diario_do_usb.ler(caminho)

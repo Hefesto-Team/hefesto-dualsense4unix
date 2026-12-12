@@ -1,4 +1,3 @@
-"""Testes de call_async em ipc_bridge."""
 from __future__ import annotations
 
 import threading
@@ -11,13 +10,10 @@ import pytest
 
 
 class _FakeGLib:
-    """Substituto de gi.repository.GLib para testes sem display."""
-
     recorded_calls: ClassVar[list[tuple]] = []
 
     @classmethod
     def idle_add(cls, fn, *args):
-        """Executa o callback imediatamente (sem loop GTK) e registra."""
         cls.recorded_calls.append((fn, args))
         fn(*args)
         return 0
@@ -28,7 +24,6 @@ class _FakeGLib:
 
 
 def _make_fake_glib_module() -> types.ModuleType:
-    """Retorna um módulo stub com GLib."""
     mod = types.ModuleType("gi.repository")
     mod.GLib = _FakeGLib
     return mod
@@ -36,7 +31,6 @@ def _make_fake_glib_module() -> types.ModuleType:
 
 @pytest.fixture(autouse=True)
 def _reset_glib_and_executor():
-    """Reseta estado compartilhado entre testes."""
     _FakeGLib.reset()
     import hefesto_dualsense4unix.app.ipc_bridge as bridge
     bridge._EXECUTOR = None
@@ -47,7 +41,6 @@ def _reset_glib_and_executor():
 
 
 def test_call_async_nao_bloqueia():
-    """call_async retorna imediatamente sem bloquear a thread chamadora."""
     import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     bloqueio = threading.Event()
@@ -72,7 +65,6 @@ def test_call_async_nao_bloqueia():
 
 
 def test_call_async_callback_sucesso():
-    """on_success é chamado com o resultado do RPC."""
     import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     resultado_esperado = {"connected": True, "transport": "USB"}
@@ -94,7 +86,6 @@ def test_call_async_callback_sucesso():
 
 
 def test_call_async_callback_falha_ipc_error():
-    """on_failure é chamado quando _run_call levanta IpcError."""
     import hefesto_dualsense4unix.app.ipc_bridge as bridge
     from hefesto_dualsense4unix.cli.ipc_client import IpcError
 
@@ -128,7 +119,6 @@ def test_call_async_callback_falha_ipc_error():
 
 
 def test_call_async_callback_falha_file_not_found():
-    """on_failure é chamado quando _run_call levanta FileNotFoundError."""
     import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     erros: list = []
@@ -158,7 +148,6 @@ def test_call_async_callback_falha_file_not_found():
 
 
 def test_call_async_timeout_honrado():
-    """Worker com timeout curto retorna rapidamente via on_failure."""
     import hefesto_dualsense4unix.app.ipc_bridge as bridge
     from hefesto_dualsense4unix.cli.ipc_client import IpcError
 
@@ -192,7 +181,6 @@ def test_call_async_timeout_honrado():
 
 
 def test_run_in_thread_entrega_resultado():
-    """run_in_thread roda fn() em worker e entrega o resultado via on_success."""
     import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     recebido: list = []
@@ -209,7 +197,6 @@ def test_run_in_thread_entrega_resultado():
 
 
 def test_run_in_thread_on_failure_em_excecao():
-    """run_in_thread chama on_failure quando fn levanta exceção."""
     import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     erros: list = []

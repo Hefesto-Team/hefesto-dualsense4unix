@@ -426,7 +426,7 @@ _sem_systemd_logind() {
     [[ ! -d "${raiz}/run/systemd/system" && ! -e "${raiz}/.dockerenv" && ! -e "${raiz}/run/.containerenv" ]]
 }
 if _sem_systemd_logind; then
-    die "distro sem systemd-logind (Alpine/Void/Gentoo OpenRC, Devuan): este setup não funciona. Ver docs/adr/009-systemd-logind-scope.md. Nada foi instalado."
+    die "distro sem systemd-logind (Alpine/Void/Gentoo OpenRC, Devuan): este setup não funciona. Ver docs/usage/instalacao.md. Nada foi instalado."
 fi
 
 _ENSAIO_MUDANCAS=0
@@ -1078,7 +1078,6 @@ _register_cmdline_owner() {
     mv "${CMDLINE_OWNERS_FILE}.tmp" "${CMDLINE_OWNERS_FILE}"
 }
 
-
 SUDO_KEEPALIVE_PID=""
 
 _start_sudo_keepalive() {
@@ -1574,7 +1573,6 @@ elif [[ "${NO_DKMS}" -eq 0 ]] && [[ "$(_familia_pacotes)" != "nenhum" ]]; then
     fi
     unset _dkms_faltando
 fi
-
 
 if [[ "${FORMAT}" != "native" ]]; then
     case "${FORMAT}" in
@@ -3289,13 +3287,6 @@ fi
 mkdir -p "${BIN_DIR}"
 _RUN_DO_LANCADOR="$(printf '%q' "${ROOT_DIR}/run.sh")"
 cat > "${LAUNCHER}" <<LAUNCH
-#!/usr/bin/env bash
-# O console script do mesmo nome (pyproject.toml) abre a MESMA interface, por
-# interface.abrir:entrada. Este arquivo o SOBRESCREVE de propósito: ele
-# desprende a janela do terminal (setsid+nohup) e passa pelo run.sh, que
-# cuida do XWayland e do pixbuf antes de o Python subir. HEFESTO_NA_TELA nasce
-# 1 (a janela vai para a tela de quem clicou); HEFESTO_NA_TELA=0 no ambiente
-# devolve a guarda, para quem chama este lançador sem tela.
 HEFESTO_NA_TELA="\${HEFESTO_NA_TELA:-1}" setsid nohup ${_RUN_DO_LANCADOR} --gui "\$@" </dev/null >/dev/null 2>&1 &
 disown 2>/dev/null || true
 LAUNCH
@@ -3654,9 +3645,6 @@ instalar_a_partida() {
     py="$(_python_absoluto_do_sistema)"
     mkdir -p "${DAEMON_DROPIN_DIR}"
     cat > "${DAEMON_DROPIN}" <<DROPIN
-# A-JANELA-QUE-NAO-SOBE-DIZ-POR-QUE-NA-TELA-01: com a .venv doente (o Python da distribuição
-# subiu, o link quebrou) o serviço não sobe nem queima as tentativas: a condição grava o motivo
-# na pasta de estado do produto, avisa o broker e pula a partida.
 [Service]
 ExecCondition=/bin/bash -c '[ -r "\$\$1" ] || exit 0; . "\$\$1"; shift; venv_condicao_da_partida "\$\$@"' -- $(_palavras_para_a_unit "${SAUDE_TARGET}" "${VENV_DIR:-${ROOT_DIR}/.venv}" "${py}" "${PARTIDA_TARGET}" "${PING_TARGET}")
 DROPIN

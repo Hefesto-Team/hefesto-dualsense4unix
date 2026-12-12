@@ -1,23 +1,3 @@
-"""O ganho da háptica no cabo chega ao fluxo do laço, e quem confirma é a leitura do fluxo.
-
-O servidor de mentira guarda o que o ``module-stream-restore`` guarda (o volume por
-``media.name``) e devolve esse volume a cada fluxo que nasce, como o servidor faz
-com o laço que sobe de novo. Os ``126 %`` do fluxo são o fator linear ``2.0000``
-pela raiz cúbica: tanto a escrita de agora quanto a restauração os deixam, e por
-isso só a leitura do fluxo diz se o ganho pedido é o que está lá.
-
-MORDIDAS:
-
-* o ``casar`` sem a conferência do fluxo a cada passada: a restauração que chega
-  depois da escrita fica, e a régua reprova;
-* a confirmação pelo ``rc`` (sem reler o fluxo): o ``pactl`` que responde sem
-  aplicar passa por aplicado, e a régua reprova;
-* a passada logo depois de o laço subir dizendo a falha em ``info``: a falha
-  ``sem_fluxo_do_laco`` volta ao diário a cada laço que sobe, e a régua reprova;
-* a escrita sem olhar o fluxo antes: o laço que já nasce no ganho é reescrito, e a
-  régua reprova.
-"""
-
 from __future__ import annotations
 
 from collections.abc import MutableMapping, Sequence
@@ -43,7 +23,6 @@ _CANAIS = ("front-left", "front-right", "rear-left", "rear-right")
 
 
 def _bruto(fator: float) -> int:
-    """O valor que o ``pactl`` 16.1 manda por um fator linear (``pa_sw_volume_from_linear``)."""
     return 0 if fator <= 0 else round(fator ** (1 / 3) * _NORMA)
 
 
@@ -52,8 +31,6 @@ def _nome_da_midia() -> str:
 
 
 class _Servidor:
-    """Os fluxos de saída, o que o ``stream-restore`` guarda, e o ``pactl`` que os lê e escreve."""
-
     def __init__(self, *, aplica: bool = True) -> None:
         self.fluxos: dict[int, dict[str, Any]] = {}
         self.guardado: dict[str, list[int]] = {}
@@ -114,7 +91,6 @@ class _Lacos:
 
 @pytest.fixture
 def servidor(monkeypatch: pytest.MonkeyPatch) -> _Servidor:
-    """O servidor de mentira atrás do executor do produto: nada de injeção na háptica."""
     s = _Servidor()
     monkeypatch.setattr(afb, "_rodar", s)
     return s
@@ -127,7 +103,6 @@ def _linhas(
 
 
 def test_os_126_por_cento_sao_o_fator_dois() -> None:
-    """O fluxo a 126 % nos motores é o ``2.0000`` linear: o valor do ganho a 200 %."""
     assert _bruto(2.0) == 82570
     assert round(_bruto(2.0) * 100 / _NORMA) == 126
 
@@ -212,7 +187,6 @@ def test_o_laco_que_nao_nasce_diz_a_falha_uma_vez(servidor: _Servidor) -> None:
 
 
 def test_quatro_no_cabo_cada_um_no_seu_ganho(servidor: _Servidor) -> None:
-    """Quatro no cabo: cada laço leva o ganho do dono, e a restauração de um não mexe nos outros."""
     ganhos = {"APARELHOGHJKMN": 2.0, "APARELHOPQRSTU": 1.0, "APARELHOVWXYZG": 0.5,
               "APARELHOHJKMNP": 0.0}
     rotas = {marca: RotaDoCabo(captura=f"{611 + n}", destino=f"{603 + n}",

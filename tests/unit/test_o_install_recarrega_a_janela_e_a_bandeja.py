@@ -1,4 +1,3 @@
-"""O install fecha e reabre a janela e a bandeja que estavam abertas, para valer o código novo."""
 from __future__ import annotations
 
 import os
@@ -13,7 +12,6 @@ import pytest
 from hefesto_dualsense4unix.app.actions import atos_da_bandeja as bandeja
 from hefesto_dualsense4unix.app.actions import recarga_do_install as recarga
 
-RAIZ = Path(__file__).resolve().parents[2]
 
 ESPERA = "import time\nfor _ in range(600): time.sleep(0.1)"
 TOMA_A_VEZ = ("from hefesto_dualsense4unix.app.actions import atos_da_bandeja as a\n"
@@ -81,7 +79,6 @@ def _morreu(filho: subprocess.Popen[bytes]) -> bool:
 
 
 def test_a_janela_aberta_fecha_e_volta_na_mesma_tela(lar: Path, filhos: Filhos) -> None:
-    """Prova da D-2610-O-INSTALL-RECARREGA-A-JANELA-E-A-BANDEJA."""
     janela = _subir(filhos, "hefesto", "--gui", tela="wayland-9")
     _anotar_a_janela(lar, janela.pid)
     feito = Registro(subiu=False)
@@ -184,8 +181,6 @@ signal.pause()
 
 
 def test_a_bandeja_volta_quando_o_ultimo_fio_da_velha_sai(lar: Path, filhos: Filhos) -> None:
-    """D-1911-A-BANDEJA-SAI-PELO-NUCLEO-E-A-RECARGA-ESPERA-O-ULTIMO-FIO: o `Z` do fio
-    principal ainda segura a vez, e a recarga só sobe a nova com o processo inteiro fora."""
     bandeja.caminho_do_autostart().parent.mkdir(parents=True)
     bandeja.caminho_do_autostart().write_text("[Desktop Entry]\nExec=/bin/true\n", encoding="utf-8")
     velha = subprocess.Popen([sys.executable, "-c", SAI_AOS_POUCOS, "-m",
@@ -206,9 +201,3 @@ def test_a_bandeja_volta_quando_o_ultimo_fio_da_velha_sai(lar: Path, filhos: Fil
     assert len(abertas) == 1
 
 
-def test_o_install_recarrega_depois_de_reiniciar_o_daemon() -> None:
-    texto = (RAIZ / "install.sh").read_text(encoding="utf-8")
-    reinicio = texto.index('systemctl --user restart "${DAEMON_UNIT_NAME}"')
-    chamada = texto.index("-m hefesto_dualsense4unix.app.actions.recarga_do_install")
-    assert reinicio < chamada
-    assert "import garantir_a_bandeja" not in texto

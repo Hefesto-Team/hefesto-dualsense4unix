@@ -1,8 +1,3 @@
-"""A abertura que falha espera o recuo: só a abertura deixada em voo que abriu acorda a volta.
-
-O ensaio roda o `reconnect_loop` e o `PyDualSenseController` de verdade; o dublê faz só o papel
-do `init` do pydualsense, que falha na hora como o broker fora do ar ou a recusa da tela de entrada.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -132,8 +127,6 @@ async def _girar(ctl: PyDualSenseController, ate: Callable[[], bool], prazo_s: f
 
 @pytest.mark.parametrize("mesa", list(MESAS))
 def test_a_abertura_que_falha_espera_o_recuo_e_vai_ao_diario_uma_vez(mesa: str) -> None:
-    """D-1911-A-ABERTURA-QUE-FALHA-ESPERA-O-RECUO: a falha espera o recuo e cala no diário."""
-
     def recusa() -> _Handle | None:
         raise OSError("peer_rejected")
 

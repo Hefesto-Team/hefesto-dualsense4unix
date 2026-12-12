@@ -1,4 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix tray` — o ícone de bandeja do produto."""
 from __future__ import annotations
 
 import asyncio
@@ -28,7 +27,6 @@ console = Console()
 
 
 def _chamar(metodo: str, argumentos: dict[str, Any] | None = None) -> Any:
-    """Uma chamada de IPC ao daemon, com o silêncio certo quando ele não está."""
     from hefesto_dualsense4unix.cli.ipc_client import IpcClient, IpcError
 
     async def _ir() -> Any:
@@ -50,7 +48,6 @@ def _listar_perfis() -> list[dict[str, Any]]:
 
 
 def _trocar_de_perfil(nome: str) -> bool:
-    """Troca pelo IPC; só com o serviço comprovadamente parado a CLI faz a troca por fora."""
     from hefesto_dualsense4unix.app.ipc_bridge import ATENDEU, PARADO, pedir_ao_servico
 
     desfecho = pedir_ao_servico("profile.switch", {"name": nome})
@@ -69,13 +66,11 @@ def _trocar_de_perfil(nome: str) -> bool:
 
 
 def _estado() -> dict[str, Any] | None:
-    """O estado completo do daemon, que pinta o «Ligado/Desligado» e o «Parar/Ativar»."""
     resposta = _chamar("daemon.state_full")
     return resposta if isinstance(resposta, dict) else None
 
 
 def _definir_o_modo(ligado: bool) -> bool:
-    """O interruptor da aba Jogar, pelo mesmo plano de IPC que a aba despacha."""
     from hefesto_dualsense4unix.app.actions.jogar.painel import plano_do_interruptor
 
     if ligado:
@@ -92,18 +87,12 @@ def _definir_o_modo(ligado: bool) -> bool:
 
 
 def _reconectar_os_controles() -> bool:
-    """O «Reconectar controles» da aba Jogar — os MESMOS dois passos."""
     primeiro = _chamar("coop.sync") is not None
     segundo = _chamar("identity.renumber") is not None
     return primeiro and segundo
 
 
 def _sem_hospedeiro() -> None:
-    """A sessão ainda não tem quem hospede o ícone: diz, e o processo fica.
-
-    O AppIndicator se registra sozinho quando o `org.kde.StatusNotifierWatcher` nasce, e o painel
-    pode nascer depois da bandeja do login: sair aqui apagaria o ícone pela sessão inteira.
-    """
     console.print(
         "[yellow]o ícone ainda não tem onde aparecer[/] — "
         "não há quem hospede o `org.kde.StatusNotifierWatcher` nesta sessão; "
@@ -111,7 +100,6 @@ def _sem_hospedeiro() -> None:
 
 
 def tray_cmd() -> None:
-    """Sobe o ícone de bandeja e fica em primeiro plano até `Sair`."""
     from hefesto_dualsense4unix.app.tray import AppTray, probe_gi_availability
 
     if bandeja_desligada_pela_escolha():

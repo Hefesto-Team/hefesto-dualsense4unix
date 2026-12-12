@@ -1,5 +1,3 @@
-"""O leitor único de texto do ``/sys``, e o guardado do que se lê dele fora do fio do laço."""
-
 from __future__ import annotations
 
 import threading
@@ -15,7 +13,6 @@ VALIDADE_NO_LACO_S = 2.0
 
 
 def ler_texto(caminho: str) -> str:
-    """Lê um arquivo de ``/sys``; ``""`` em qualquer erro (o nó some entre o listdir e o open)."""
     try:
         with open(caminho, encoding="utf-8", errors="replace") as arquivo:
             return arquivo.read()
@@ -24,9 +21,6 @@ def ler_texto(caminho: str) -> str:
 
 
 class LidoForaDoLaco:
-    """O lido do kernel com selo: fora do laço, de agora; no laço, o guardado (ou ``vazio``),
-    e o selo novo ou a validade vencida pedem a leitura num fio, uma por vez."""
-
     def __init__(
         self,
         ler: Callable[[], Any],

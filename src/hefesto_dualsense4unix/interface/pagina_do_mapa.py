@@ -1,30 +1,4 @@
 #!/usr/bin/env python3
-"""O molde do `mapa-das-portas.html`: a página de hoje, com os dados do produto no lugar.
-
-A página nasce do molde (`mockup/moldes/mapa-das-portas.html`), que é a própria página: o que
-se muda na tela se muda ali, à mão, e o gerador só preenche o que o produto sabe e a página não
-deve digitar:
-
-- `__EXEMPLO__`: o censo de exemplo (`dados_do_mapa.CENSO_DE_EXEMPLO`), que o mockup mostra fora do
-  produto;
-- `__TIPOS_DO_APARELHO__`, `__COR_DO_TIPO__`, `__LUGARES_DA_ENTRADA__`: os tipos, as cores e os
-  lugares que o dono escolhe no painel;
-- `__BASE_COMUM_CSS__`, `__BASE_COMUM_JS__`: a base comum das dez abas.
-
-O resto dos dados da página (as frases de «sem leitura», a palavra «Entrada», o limite do nome) mora
-no molde e é conferido contra o código por `test_o_molde_do_mapa_leva_os_dados_do_produto.py`. O
-produto lê `dados_do_mapa`, nunca este arquivo.
-
-    mockup/moldes/mapa-das-portas.html
-              │   `pagina_do_mapa.py`
-    mockup/mapa-das-portas.html            ← o MOCKUP, o que se olha
-              │   `check_o_desenho_aprovado.py --publicar mapa-das-portas.html`
-    src/.../interface/paginas/mapa-das-portas.html   ← o que o produto renderiza
-
-Uso::
-
-    python3 -m hefesto_dualsense4unix.interface.pagina_do_mapa
-"""
 
 from __future__ import annotations
 
@@ -52,7 +26,7 @@ from hefesto_dualsense4unix.interface.dados_do_mapa import (  # noqa: F401
     TIPOS_DO_APARELHO_NA_PAGINA,
 )
 
-MOLDE = onde.RAIZ / "mockup" / "moldes" / "mapa-das-portas.html"
+MOLDE = onde.MOLDES / "mapa-das-portas.html"
 
 DESTINO = onde.ENSAIO / "mapa-das-portas.html"
 
@@ -62,11 +36,6 @@ _BASE_JS = pathlib.Path(__file__).with_name("base-comum.js")
 
 
 def _exemplo_em_js(recuo: str = "  ") -> str:
-    """O censo de exemplo como um literal JavaScript legível.
-
-    Cada aparelho, cada face e cada controle ocupa UMA linha, que é a forma em que o censo sempre
-    esteve escrito nesta página; `json.dumps(indent=2)` quebrava cada aparelho em nove linhas.
-    """
     def compacto(valor: Any) -> str:
         return json.dumps(valor, ensure_ascii=False, separators=(", ", ": "))
 
@@ -87,7 +56,6 @@ def _exemplo_em_js(recuo: str = "  ") -> str:
 
 
 def _com_os_dados(texto: str) -> str:
-    """O molde com o censo, os tipos, as cores, os lugares do dono, a letra e a base comum."""
     cores = {**CORES_POR_CLASSE, **COR_POR_TIPO_DECLARADO}
     dados = {
         "__EXEMPLO__": _exemplo_em_js(),
@@ -109,7 +77,6 @@ def _com_os_dados(texto: str) -> str:
 
 
 def pagina() -> str:
-    """A página: o molde com os dados no lugar. Todo marcador tem de ter achado o seu dado."""
     texto = _com_os_dados(MOLDE.read_text(encoding="utf-8"))
     sobrou = sorted({m for m in ("__EXEMPLO__", "__TIPOS_DO_APARELHO__", "__COR_DO_TIPO__",
                                  "__LUGARES_DA_ENTRADA__", "__LETRA_DA_CASA__",
@@ -120,7 +87,6 @@ def pagina() -> str:
 
 
 def com_a_csp_da_pagina(doc: str) -> str:
-    """O ``doc`` com a CSP da página (``monta.com_a_csp``), a mesma das dez abas."""
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
     import monta
     com_a_politica: str = monta.com_a_csp(doc)
@@ -128,8 +94,6 @@ def com_a_csp_da_pagina(doc: str) -> str:
 
 
 def pagina_com_a_csp() -> str:
-    """A saída do gerador com a CSP, que é o que o ``mockup/`` leva e o produto publica; o texto
-    sem a política fica para quem mede só o desenho."""
     return com_a_csp_da_pagina(pagina())
 
 

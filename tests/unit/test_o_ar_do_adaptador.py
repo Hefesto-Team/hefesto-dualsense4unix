@@ -1,5 +1,3 @@
-"""O medidor de ar — AR-MEDIDO-01 (23/09/2026)."""
-
 from __future__ import annotations
 
 import socket
@@ -20,8 +18,6 @@ def _bdaddr(endereco: str) -> bytes:
 
 
 class KernelDeMentira:
-    """Os três ioctls de leitura, com o layout do kernel escrito à mão."""
-
     def __init__(self) -> None:
         self.adaptadores: dict[int, dict] = {}
         self.falhar: set[int] = set()
@@ -112,7 +108,6 @@ def test_a_lista_de_conexoes_traz_handle_endereco_papel_e_saida() -> None:
 
 
 def test_o_endereco_sai_na_forma_do_hid_phys() -> None:
-    """Minúsculo com dois-pontos — senão não casa com ``adaptador_por_uniq``."""
     assert ar.endereco_do_kernel(_bdaddr("AA:BB:CC:00:00:0F")) == "aa:bb:cc:00:00:0f"
 
 
@@ -146,7 +141,6 @@ def test_o_contador_de_32_bits_que_da_a_volta_continua_sendo_taxa() -> None:
 
 
 def test_o_contador_de_bytes_que_da_a_volta_nao_vira_adaptador_reiniciado() -> None:
-    """O de BYTES dá a volta a cada ~17 h com um controle no rádio (~70 kB/s)."""
     kernel, relogio = KernelDeMentira(), Relogio()
     dado = kernel.por(0, ADAPTADOR_A)
     dado["enlaces"] = [(12, CONTROLE_1, ar.TIPO_ACL)]
@@ -162,7 +156,6 @@ def test_o_contador_de_bytes_que_da_a_volta_nao_vira_adaptador_reiniciado() -> N
 
 
 def test_sem_a_lista_de_conexoes_o_contador_parado_e_nao_sei() -> None:
-    """Sem o ``HCIGETCONNLIST`` o parado não separa «ninguém» de «instrumento parado»."""
     kernel, relogio = KernelDeMentira(), Relogio()
     kernel.por(0, ADAPTADOR_A)["c"]["acl_rx"] = 40_000
     kernel.falhar.add(ar.HCIGETCONNLIST)
@@ -190,7 +183,6 @@ def test_o_contador_que_zerou_e_nao_sei_e_nunca_uma_volta_inventada() -> None:
 
 
 def test_contador_congelado_com_conexao_viva_responde_nao_sei() -> None:
-    """A MORDIDA da sprint: congelado com enlace de pé NUNCA é «0 Hz»."""
     kernel, relogio = KernelDeMentira(), Relogio()
     dado = kernel.por(0, ADAPTADOR_A)
     dado["enlaces"] = [(12, CONTROLE_1, ar.TIPO_ACL)]
@@ -311,7 +303,6 @@ def _resposta_afh(handle: int, evitados: set[int], *, modo: int = 1) -> bytes:
 
 
 def test_o_comando_do_afh_e_o_que_o_filtro_do_kernel_deixa_sem_root() -> None:
-    """``hci_sec_filter``: ``OGF_STATUS_PARAM`` = ``0x000000ea``, bit do OCF."""
     ogf, ocf = ar.OPCODE_LER_MAPA_AFH >> 10, ar.OPCODE_LER_MAPA_AFH & 0x3FF
     assert (ogf, ocf) == (0x05, 0x0006)
     assert (0x000000EA >> ocf) & 1 == 1
@@ -338,8 +329,6 @@ def test_a_resposta_de_erro_medida_na_maquina_do_usuario_e_nao_sei() -> None:
 
 
 class _SocketDeMentira:
-    """Uma ponta de ``socketpair`` vestida de socket HCI."""
-
     def __init__(self, resposta: bytes | None) -> None:
         self._nosso, self._deles = socket.socketpair()
         self._resposta = resposta
@@ -394,7 +383,6 @@ def test_ler_mapa_afh_que_nao_abre_o_socket_e_nao_sei() -> None:
 def test_no_modo_falso_o_afh_nunca_pergunta_ao_radio_de_verdade(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O único comando ao controlador tem a trava NELE, não só em quem chama."""
     monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_FAKE", "1")
 
     def recusa(*_a: object, **_k: object) -> None:
@@ -414,7 +402,6 @@ def test_os_canais_que_o_adaptador_evita_sao_os_evitados_em_todos_os_enlaces() -
 
 
 def test_sem_enlace_o_afh_e_nao_sei() -> None:
-    """AFH só existe com conexão: adaptador vazio não «evita zero canais»."""
     assert ar.canais_evitados_pelo_adaptador({}) is None
     assert ar.canais_evitados_pelo_adaptador({
         CONTROLE_1: ar.EnlaceLido(le=False, canais_evitados=None),
@@ -439,7 +426,6 @@ def test_os_enlaces_do_adaptador_so_perguntam_o_mapa_pelos_enlaces_acl() -> None
 
 
 def test_a_suite_nunca_abre_o_socket_de_verdade(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O leitor padrão só abre socket na PRIMEIRA chamada — nunca ao nascer."""
     abertos: list[tuple] = []
     monkeypatch.setattr(socket, "socket", lambda *a, **k: abertos.append(a))
     ar.LeitorDoKernel()
@@ -451,7 +437,6 @@ def test_a_suite_nunca_abre_o_socket_de_verdade(monkeypatch: pytest.MonkeyPatch)
 def test_o_python_sem_bluetooth_e_nao_sei_e_nunca_excecao(
     monkeypatch: pytest.MonkeyPatch, ausente: str
 ) -> None:
-    """O Python de quem compilou sem os cabeçalhos do Bluetooth não tem a família no ``socket``."""
     abertos: list[tuple] = []
     monkeypatch.setattr(socket, "socket", lambda *a, **k: abertos.append(a))
     monkeypatch.delattr(socket, ausente, raising=False)

@@ -1,4 +1,3 @@
-"""O mapa das conexões, a mesa e os adaptadores valem só na placa-mãe em que nasceram."""
 from __future__ import annotations
 
 import json

@@ -1,132 +1,3 @@
-"""governador_do_radio.py — duas pontes por adaptador, e o adaptador que não escoa.
-
-GOVERNADOR-DO-RADIO-01 (23/09/2026), decisões R2, R3 e R4. O estudo de
-23/09 mediu que o que transborda um adaptador são as saídas de RITMO FIXO — a
-ponte de som (``0x35``) e a de vibração (``0x32``), 93,75 relatórios por
-segundo cada, que não cedem sozinhas. A entrada do controle é elástica e não
-entra nesta conta. Em 22/09 a terceira ponte num adaptador derrubou os quatro
-controles em 11 a 89 segundos.
-
-Todo escritor de ritmo fixo pede VAGA aqui, com o adaptador resolvido pelo
-``HID_PHYS`` do controle. O governador faz duas coisas:
-
-A ADMISSÃO (R3 e R4)
-====================
-Até :data:`~hefesto_dualsense4unix.integrations.radio_da_mesa.PONTES_POR_ADAPTADOR_MEDIDO`
-pontes por adaptador — o número tem UM dono, o ``radio_da_mesa``. A terceira
-não é recusada calada:
-
-* há vaga em outro adaptador → :class:`Recusa` com a frase «A Entrada 3 já
-  tem 2 controles com som ou vibração. Há vaga na Entrada 5.», e o pedido
-  fica publicado para a tela PERGUNTAR (R3: sempre pedir mover). Quem usa escolhe
-  «Ligar aqui» (:meth:`GovernadorDoRadio.ligar_aqui`) e a ponte sobe marcada
-  «além do limite»;
-* não há vaga em adaptador nenhum → a ponte sobe marcada «além do limite» e o
-  diário diz o fato (R4: degrada e avisa). Nada é desligado;
-* NÃO SEI se há vaga em outro adaptador (O-GOVERNADOR-COM-UM-ADAPTADOR-SO-01,
-  28/09/2026) → :class:`Recusa` com :data:`MOTIVO_SEM_MEDIDA`, sem pedido
-  publicado: a tela não pergunta nada, e a ponte espera a primeira janela do
-  medidor, que acorda a volta do som (:attr:`GovernadorDoRadio.ao_autorizar`).
-  «Não sei» é o daemon que acabou de subir (o medidor ainda sem amostra), o
-  medidor que falhou, ou outro adaptador cuja leitura falhou. Passado
-  :data:`TETO_DO_NAO_SEI_S` sem medida, vale a R4, e o diário diz «não sei se
-  há vaga em outro adaptador» — nunca «não há», que seria um fato que ninguém
-  mediu. Sem medidor (o modo falso) não há medida a esperar.
-
-O TEMPO REAL, a cada :data:`PERIODO_S`
-=====================================
-O déficit é a FILA DO HOST crescendo: as escritas nossas aceitas pelo kernel
-menos o que o adaptador pôs no ar (o Δ``acl_tx`` do ``ar_do_adaptador``, que só
-sobe DEPOIS de haver crédito do controlador). Acima do limiar
-(:data:`JANELAS_DO_LIMIAR` janelas de escrita de uma ponte, com
-:data:`LIMIAR_DO_DEFICIT` pacotes de piso) começa um episódio de ceder NA
-FONTE, antes da fila do kernel, se alguma ponte não couber; abaixo
-de :data:`FOLGA_PARA_VOLTAR`, todas voltam a escrever. O diário registra só a
-BORDA do episódio — e no máximo um por adaptador a cada
-:data:`INTERVALO_DAS_BORDAS_NO_DIARIO_S`, com os calados contados.
-
-CEDE SÓ QUEM NÃO CABE, E CADA UM NA SUA VEZ (O-GOVERNADOR-COM-UM-ADAPTADOR-SO-01,
-28/09/2026). No episódio, a cada janela medida, o governador conta quantas
-pontes COM ESCRITA cabem na saída da janela (a saída vezes a janela, dividida
-pelo que uma ponte escreve — :meth:`GovernadorDoRadio._a_vez`) e cede o resto,
-e só o resto: quando todas cabem, nenhuma cede, e uma ponte sozinha não cede a
-si mesma enquanto o adaptador põe no ar pelo menos meia ponte
-(O-GOVERNADOR-NAO-FAZ-UMA-PONTE-SO-CEDER-01, 03/10/2026);
-a vez de ceder gira pela ORDEM DA VAGA, nunca pelo número do jogador. Três
-pontes num adaptador que escoa duas cediam e voltavam juntas, e cada uma
-ficava com metade; agora cada uma fica com dois terços. A ponte sem escrita na
-janela (a bomba não escreve o silêncio) e que não estava cedendo fica fora da
-vez. Quando não cabe nenhuma (o adaptador parado, o 2B: menos de
-:data:`FRACAO_DO_ENGASGO` de uma ponte no ar na janela, ou a fila além de
-:data:`FILA_DO_ENGASGO_EM_LIMIARES` limiares), cede o
-adaptador inteiro, como antes, e só essas janelas andam o relógio do teto.
-
-**«NÃO SEI» NUNCA É ZERO.** ``saida_por_s`` ``None`` é o medidor dizendo que a
-janela não deu taxa (o contador parado com enlace de pé, o adaptador que
-reiniciou). Tratar como zero seria inventar um déficit do tamanho das nossas
-escritas; tratar como folga seria inventar escoamento. O governador não muda
-de ideia sem medida, e as escritas daquela janela não entram na conta.
-
-E o relógio do teto também não anda sem medida (conferência de 23/09/2026):
-ele soma só as janelas MEDIDAS em que as pontes seguiram cedendo. Contado no
-relógio de parede, dois segundos de «não sei» logo depois de ceder derrubavam
-as pontes e escreviam no diário «não drena» — a mesma conclusão de zero pacote
-no ar, tirada de nenhum pacote medido.
-
-E CEDER TEM O MESMO TETO DA FILA CHEIA (:data:`~hefesto_dualsense4unix.
-integrations.alto_falante_bt.TETO_DE_CEDER_S`): um adaptador que não escoa por
-mais que isso não está congestionado, está parado. As pontes dele caem com o
-motivo dito, e o adaptador espera :data:`ESPERA_DA_FILA_PARADA_S` antes de
-aceitar ponte de novo — a ponte sob demanda religa sozinha. A espera cresce a
-cada queda seguida, até :data:`TETO_DA_ESPERA_DA_FILA_S` (o item 3 abaixo).
-
-UM DONO DO AMOSTRADOR
-=====================
-O medidor de ar (``MedidorDeAr(janela_s=0.25)``) mora AQUI, e o ``state_full``
-lê a amostra dele (:meth:`GovernadorDoRadio.ultima_amostra`) em vez de manter
-um segundo medidor. No modo falso (a suíte, o smoke) o medidor não nasce, e
-nada pergunta ao rádio de ninguém.
-
-QUEM O LIGA
-===========
-O ``AltoFalanteSubsystem``, que é o dono das pontes: ele pede a vaga antes de
-subir a ponte e a entrega à ponte; a ponte diz ao governador quando subiu e
-quando desceu (é o que o diário conta, e o que o ``storm_doctor`` lê no
-instante de cada queda).
-
-OS CINCO ACERTOS DA CONFERÊNCIA (GOVERNADOR-DO-RADIO-02, 23/09/2026)
-====================================================================
-1. **«Ligar aqui» vale enquanto o CONTROLE ficar naquele adaptador.** REVISTO
-   em 23/09 pela A-COSTURA-DA-ONDA-2-01, decisão registrada: a
-   GOVERNADOR-02 dizia «enquanto a ponte estiver de pé», e o preço medido na
-   conferência foi perguntar a quem usa no meio da partida — cada controle tem uma
-   ponte só, a troca som → vibração derruba e sobe a ponte, e a ponte do som
-   sob demanda desce sempre que o som para. A R3 (*sempre pedir mover*) vale a
-   cada vez que o controle CHEGA ao adaptador cheio; a resposta de produto cai quando
-   ele SAI — desconecta ou é movido (:meth:`GovernadorDoRadio.conferir_as_autorizacoes`).
-2. **A marca «além do limite» sai quando o adaptador volta a caber.** A cada
-   descida, as :attr:`GovernadorDoRadio.n_max` primeiras vagas do adaptador,
-   na ordem em que chegaram, cabem; só o resto segue marcado.
-3. **Num 2B longo, a religação espera cada vez mais** — 5, 10, 20, 40 e 60 s
-   (:data:`TETO_DA_ESPERA_DA_FILA_S`), e volta a 5 s quando a fila ANDA
-   (:meth:`GovernadorDoRadio._a_fila_andou`). O diário diz a ESPERA, uma linha
-   por degrau e uma quando a fila volta a andar; as tentativas do meio são
-   contadas, não escritas.
-4. **A frase da recusa diz o NOME, nunca o endereço.** O adaptador é dito como
-   a tela o diz, por :func:`nome_da_porta`, que pergunta ao DONO do nome da
-   porta — o ``entrada_a_entrada`` (A-COSTURA-DA-ONDA-2-01). A porta que a tela não
-   nomeou é «Entrada 4.1.4», pelo dono (TRANSPLANTE-DA-SECAO-01); sem porta
-   nenhuma — o adaptador embutido —, a frase diz «este adaptador».
-5. **Ponte fantasma não conta.** O daemon que morre sem ``stop()`` deixa no
-   diário ``PONTE_SUBIU`` sem ``PONTE_DESCEU``. No arranque o governador fecha
-   essas pontes com :data:`MOTIVO_DO_REINICIO`
-   (:meth:`GovernadorDoRadio.fechar_as_pontes_fantasmas`). Ele é o único que
-   escreve ponte no diário, e é por isso que o fecho é dele: o
-   ``pontes_de_pe`` continua uma dobra pura de SUBIU e DESCEU, e todo leitor do
-   diário — o sino, o ``storm_doctor``, quem vier — lê a mesma verdade sem
-   precisar saber quando o daemon subiu.
-"""
-
 from __future__ import annotations
 
 import math
@@ -218,7 +89,6 @@ _ENDERECO_DE_RADIO = re.compile(r"(?i)(?<![0-9a-f])[0-9a-f]{2}(?::[0-9a-f]{2}){5
 
 
 def nome_da_porta(endereco: str, *, amostra: Mapping[str, Any] | None = None) -> str:
-    """O nome que a tela dá a este adaptador — o que o usuário deu, «Entrada 3» ou"""
     try:
         from hefesto_dualsense4unix.integrations import bluez_dbus
 
@@ -253,14 +123,6 @@ def nome_da_porta(endereco: str, *, amostra: Mapping[str, Any] | None = None) ->
 
 
 def _o_lugar(nome: str, *, com_em: bool = False, maiuscula: bool = False) -> str:
-    """O nome com o artigo: «a Entrada 3», «na entrada Meio».
-
-    O ARTIGO É SEMPRE FEMININO, porque concorda com «entrada» e não com o nome
-    (O-MAPA-QUE-O-USUARIO-CORRIGE-01, D-2609-O-NOME-E-DA-POSICAO). Aqui se adivinhava
-    o gênero pelo nome, e a tela dizia «O 13 já tem…» e «no Meio». A frase e
-    o artigo são do dono da grafia (``utils/rotulo_da_entrada``); este
-    governador não compõe nada.
-    """
     from hefesto_dualsense4unix.utils.rotulo_da_entrada import (
         com_artigo,
         na_frase_do_rotulo,
@@ -270,33 +132,28 @@ def _o_lugar(nome: str, *, com_em: bool = False, maiuscula: bool = False) -> str
 
 
 def _chave(uniq: str) -> str:
-    """O ``uniq`` só em hex minúsculo — a mesma chave do ``state_full``."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     return norm_mac(uniq) or str(uniq or "").lower()
 
 
 def _nada_a_listar(_raiz: str) -> list[str]:
-    """A ordem das vagas não relê o sysfs: todo controle chega com o adaptador."""
     return []
 
 
 def _nenhum_diario() -> list[dict[str, Any]]:
-    """O leitor do governador de régua: não há diário do governador para ler."""
     return []
 
 
 def _tipo(tipo: str) -> str:
-    """``som`` ou ``vibracao`` — o subsystem diz ``haptica``, o diário não."""
     return TIPO_VIBRACAO if tipo in ("haptica", "háptica", TIPO_VIBRACAO) else TIPO_SOM
 
 
 class _HidrawIlegivelError(RuntimeError):
-    """A raiz do ``hidraw`` no ``/sys`` não se leu: onde o controle está é «não sei»."""
+    ...
 
 
 def _listar_o_hidraw(raiz: str) -> list[str]:
-    """``os.listdir`` que não engole o erro — ver :class:`_HidrawIlegivelError`."""
     try:
         return os.listdir(raiz)
     except OSError as erro:
@@ -304,7 +161,6 @@ def _listar_o_hidraw(raiz: str) -> list[str]:
 
 
 def _adaptador_pelo_hid_phys(uniq: str) -> str:
-    """O endereço do adaptador do controle, pelo ``HID_PHYS`` — ``""`` = não está no rádio."""
     from hefesto_dualsense4unix.integrations import dualsense_bt_audio, usb_pai
     from hefesto_dualsense4unix.integrations.radio_da_mesa import adaptador_por_uniq
 
@@ -314,8 +170,6 @@ def _adaptador_pelo_hid_phys(uniq: str) -> str:
 
 @dataclass(eq=False)
 class Vaga:
-    """A licença de UMA ponte para escrever num adaptador."""
-
     uniq: str
     adaptador: str
     tipo: str
@@ -336,7 +190,6 @@ class Vaga:
 
     @property
     def cedendo(self) -> bool:
-        """A ponte não escreve agora: a fila do adaptador pede, ou o enlace está fraco."""
         return self._cedendo_pela_fila or self.longe
 
     @cedendo.setter
@@ -352,25 +205,20 @@ class Vaga:
                 logger.debug("governador_fila_andou_falhou", exc_info=True)
 
     def subiu(self, tipo: str | None = None) -> None:
-        """A ponte está no ar. Registra :data:`diario_do_radio.PONTE_SUBIU`."""
         if self._dono is not None:
             self._dono._subiu(self, tipo)
 
     def soltar(self, por_que: str = "a ponte desceu") -> None:
-        """A ponte saiu do ar. Idempotente."""
         if self._dono is not None:
             self._dono._soltar(self, por_que)
 
     def fila_parada(self, cedendo_s: float) -> None:
-        """A bomba bateu no teto da fila cheia do kernel."""
         if self._dono is not None:
             self._dono._fila_parada(self.adaptador, [self], cedendo_s, pelo="kernel")
 
 
 @dataclass(frozen=True)
 class Recusa:
-    """A ponte não sobe agora. ``vagas`` são os adaptadores onde caberia."""
-
     uniq: str
     adaptador: str
     tipo: str
@@ -380,7 +228,6 @@ class Recusa:
     nomear: Callable[[str], str] | None = field(default=None, repr=False, compare=False)
 
     def nome_de(self, endereco: str) -> str:
-        """O nome de tela deste adaptador, ou ``""``. NUNCA o endereço: um nome"""
         if self.nomear is None or not endereco:
             return ""
         try:
@@ -393,7 +240,6 @@ class Recusa:
 
     @property
     def frase(self) -> str:
-        """O que a tela diz — curto, sem culpa, e só o que foi medido."""
         if self.motivo == MOTIVO_PARADO:
             return FRASE_DA_FILA_PARADA
         nome = self.nome_de(self.adaptador)
@@ -412,8 +258,6 @@ class Recusa:
 
 @dataclass
 class _Estado:
-    """O que o governador sabe de UM adaptador entre dois tiques."""
-
     fila: float = 0.0
     cedendo: bool = False
     cedendo_desde: float | None = None
@@ -428,8 +272,6 @@ class _Estado:
 
 @dataclass
 class _JanelaMedida:
-    """O que uma janela medida disse de um adaptador — a entrada da vez."""
-
     com_escrita: list[Any]
     no_ar: float
     janela_s: float
@@ -438,11 +280,6 @@ class _JanelaMedida:
 
 @dataclass
 class _BordasNoDiario:
-    """Quando a última borda de um adaptador entrou no diário, e quantos
-    episódios ficaram calados desde então. Fora do :class:`_Estado` de
-    propósito: o estado sai quando o adaptador fica sem ponte, e a ponte que
-    cai e religa não pode zerar a conta do diário a cada volta."""
-
     escrita_em: float | None = None
     calados: int = 0
 
@@ -458,8 +295,6 @@ class _Pedido:
 
 @dataclass
 class _EsperaDaMedida:
-    """Uma ponte que ouviu :data:`MOTIVO_SEM_MEDIDA` e espera a medida."""
-
     uniq: str
     adaptador: str
     renovada_em: float
@@ -467,16 +302,12 @@ class _EsperaDaMedida:
 
 @dataclass
 class _EpisodioDaFila:
-    """Um adaptador que parou de escoar e ainda não provou que voltou a andar."""
-
     espera_s: float
     desde: float
     tentativas: int = 0
 
 
 class GovernadorDoRadio:
-    """Admissão por adaptador e contrapressão pelo contador ``acl_tx``."""
-
     def __init__(
         self,
         *,
@@ -531,7 +362,6 @@ class GovernadorDoRadio:
 
     @classmethod
     def de_producao(cls) -> GovernadorDoRadio:
-        """O governador do daemon: com o medidor de ar, fora do modo falso."""
         from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
         medidor = None
@@ -542,20 +372,11 @@ class GovernadorDoRadio:
         return cls(medidor=medidor)
 
     def ultima_amostra(self) -> dict[str, Any] | None:
-        """``{endereço: ArDoAdaptador}`` da última janela — ``None`` = não medi.
-
-        Com o tique em repouso, a pergunta mede na hora quando a amostra passou de um período.
-        """
         self._medir_se_em_repouso()
         with self._trava:
             return None if self._amostra is None else dict(self._amostra)
 
     def iniciar(self) -> None:
-        """Liga o governador: um fio fecha as pontes fantasmas e o tique anda enquanto houver
-        ponte, pedido, espera ou autorização; sem nenhum, o fio sai e volta no pedido seguinte.
-
-        Sem controle no rádio não há fio (O-SERVICO-EM-REPOUSO-ESPERA-QUEM-CONSOME-01).
-        """
         if self._medidor is None:
             return
         self._parar.clear()
@@ -572,7 +393,6 @@ class GovernadorDoRadio:
             thread.join(timeout=esperar_s)
 
     def em_repouso(self) -> bool:
-        """Ligado e sem fio: nada a governar agora."""
         with self._trava:
             return self._ligado and not self._fio_vivo()
 
@@ -580,7 +400,6 @@ class GovernadorDoRadio:
         return self._thread is not None and self._thread.is_alive()
 
     def _garantir_o_fio(self) -> bool:
-        """Sobe o fio do tique se o governador está ligado e o fio não anda. Devolve se subiu."""
         with self._trava:
             if not self._ligado or self._parar.is_set() or self._fio_vivo():
                 return False
@@ -591,18 +410,12 @@ class GovernadorDoRadio:
             return True
 
     def _tem_trabalho(self) -> bool:
-        """Há ponte, pedido, espera da medida, autorização ou estado a andar. Chamado com a trava.
-
-        O episódio da fila e o adaptador parado são memória lida no pedido seguinte: não pedem
-        tique.
-        """
         return bool(
             self._vagas or self._pedidos or self._esperando_medida or self._autorizados
             or self._estados or self._pausas
         )
 
     def _repousar_se_ocioso(self) -> bool:
-        """O fio sai quando não há o que governar; o próximo pedido o sobe de novo."""
         with self._trava:
             if self._tem_trabalho():
                 return False
@@ -612,7 +425,6 @@ class GovernadorDoRadio:
         return True
 
     def _medir_se_em_repouso(self) -> None:
-        """Mede o ar na hora quando o fio repousa e a amostra passou de um período."""
         medidor = self._medidor
         if medidor is None:
             return
@@ -640,7 +452,6 @@ class GovernadorDoRadio:
 
 
     def fechar_as_pontes_fantasmas(self) -> int:
-        """``PONTE_DESCEU`` «o daemon reiniciou» por ponte que o diário diz de pé"""
         with self._trava:
             if self._fantasmas_fechadas:
                 return 0
@@ -672,7 +483,6 @@ class GovernadorDoRadio:
 
 
     def _adaptadores_com_vaga(self, exceto: str) -> tuple[str, ...]:
-        """Os adaptadores de pé onde uma ponte a mais ainda cabe."""
         conhecidos: set[str] = {v.adaptador for v in self._vagas if v.adaptador}
         for endereco, ar in (self._amostra or {}).items():
             if endereco and str(getattr(ar, "motivo", "") or "") not in _ADAPTADOR_FORA:
@@ -688,20 +498,12 @@ class GovernadorDoRadio:
         return self._na_ordem_da_d8(livres, exceto)
 
     def _n_max_de(self, adaptador: str) -> int:
-        """O limite de pontes DESTE adaptador. Chamado com a trava.
-
-        A-PONTE-SE-OTIMIZA-ATE-QUATRO-NO-ULTRA-NUM-ADAPTADOR-01: com
-        ``radio_da_mesa.N_MAX_PELA_CAPACIDADE`` ligado, sai da capacidade pelos enlaces ACL que o
-        medidor viu no adaptador e pelo ar da porta dele, nunca acima de :attr:`n_max`; desligado,
-        é o :attr:`n_max`.
-        """
         ar = (self._amostra or {}).get(adaptador)
-        enlaces = getattr(ar, "conexoes", None) or ()  # (noqa-acento)
+        enlaces = getattr(ar, "conexoes", None) or ()
         controles = sum(1 for e in enlaces if getattr(e, "tipo", None) == TIPO_ACL)
         return n_max_do_adaptador(controles, endereco=adaptador, teto=self.n_max)
 
     def _nao_sei_se_ha_vaga(self, exceto: str) -> bool:
-        """«Não sei» se há vaga em outro adaptador. Chamado com a trava."""
         if self._medidor is None:
             return False
         if self._amostra is None or not self._lista_lida:
@@ -712,27 +514,11 @@ class GovernadorDoRadio:
         )
 
     def _na_ordem_da_d8(self, livres: list[str], exceto: str) -> tuple[str, ...]:
-        """As vagas na ordem de ``plano_de_radio.ordem_dos_destinos`` — a D8.
-
-        A-COSTURA-DA-ONDA-2-01, item 5: a tela pergunta «Mover para ...?» pela
-        PRIMEIRA vaga, e a central escolhe o destino pela mesma função. Por
-        endereço, as duas divergiam sobre «para onde» na primeira mesa em que o
-        endereço menor não fosse o de mais vaga.
-
-        Os planos saem do mesmo ``plano_de_radio.plano_por_adaptador`` que a
-        central usa, com o que o governador sabe sem ler nada: as pontes são as
-        vagas dele, e os controles de cada adaptador são os enlaces ACL que o
-        kernel mede (a amostra do medidor de ar). DUAS DIFERENÇAS DECLARADAS com a
-        central, que lê o ``state_full``: um fone no rádio conta aqui como
-        controle, e quem VARRE não é sabido (``varrendo=None`` — a função não
-        penaliza ninguém, em vez de chutar). Chamado com a trava, sem sysfs:
-        todo controle chega com o adaptador dito.
-        """
         from hefesto_dualsense4unix.integrations import plano_de_radio
 
         controles: dict[str, dict[str, Any]] = {}
         for endereco, ar in (self._amostra or {}).items():
-            enlaces = getattr(ar, "conexoes", None)  # (noqa-acento)
+            enlaces = getattr(ar, "conexoes", None)
             for enlace in enlaces or ():
                 chave = _chave(str(getattr(enlace, "endereco", "") or ""))
                 if chave and getattr(enlace, "tipo", None) == TIPO_ACL:
@@ -759,10 +545,6 @@ class GovernadorDoRadio:
         return (*ordem, *(e for e in livres if e not in ordem))
 
     def pedir_vaga(self, uniq: str, tipo: str) -> Vaga | Recusa:
-        """Uma vaga para a ponte deste controle, ou a :class:`Recusa` dita.
-
-        Com o tique em repouso, o ar se mede antes de decidir e o fio sobe depois da decisão.
-        """
         self._medir_se_em_repouso()
         try:
             return self._decidir_a_vaga(uniq, tipo)
@@ -865,7 +647,6 @@ class GovernadorDoRadio:
         return vaga
 
     def ligar_aqui(self, uniq: str) -> bool:
-        """«Ligar aqui» (R3 → R4): a ponte deste controle sobe além do limite."""
         chave = _chave(uniq)
         with self._trava:
             pedido = self._pedidos.pop(chave, None)
@@ -890,7 +671,6 @@ class GovernadorDoRadio:
         return True
 
     def conferir_as_autorizacoes(self) -> int:
-        """O «Ligar aqui» cai do controle que SAIU do adaptador. Devolve quantos."""
         with self._trava:
             autorizados = dict(self._autorizados)
         if not autorizados:
@@ -937,11 +717,9 @@ class GovernadorDoRadio:
             self._escrever_a_subida(vaga, no_adaptador)
 
     def _pontes_no_adaptador(self, adaptador: str) -> int:
-        """Quantas vagas o adaptador tem agora. Chamado com a trava."""
         return sum(1 for v in self._vagas if v.adaptador == adaptador and v.adaptador)
 
     def _escrever_a_subida(self, vaga: Vaga, no_adaptador: int) -> None:
-        """O ``PONTE_SUBIU`` de uma vaga — na subida, ou quando a fila andou."""
         campos: dict[str, Any] = {}
         if vaga.alem_do_limite:
             campos["alem_do_limite"] = True
@@ -987,7 +765,6 @@ class GovernadorDoRadio:
                 )
 
     def _recalcular_o_limite(self, adaptador: str) -> None:
-        """ITEM 2: a marca «além do limite» sai de quem voltou a caber."""
         if not adaptador:
             return
         no_adaptador = [v for v in self._vagas if v.adaptador == adaptador]
@@ -997,7 +774,6 @@ class GovernadorDoRadio:
                 logger.info("governador_voltou_a_caber", adaptador=adaptador, uniq=vaga.uniq)
 
     def _recolher(self, agora: float) -> None:
-        """Vagas esquecidas e pedidos velhos saem. Chamado com a trava."""
         esquecidas = [
             v
             for v in self._vagas
@@ -1021,7 +797,6 @@ class GovernadorDoRadio:
             self._esperando_medida.pop(chave, None)
 
     def _quem_a_medida_acorda(self, agora: float) -> list[str]:
-        """As pontes que esperavam a medida e já têm resposta. Chamado com a trava."""
         teto_passou = (
             self._nao_sei_desde is not None
             and agora - self._nao_sei_desde >= TETO_DO_NAO_SEI_S
@@ -1035,7 +810,6 @@ class GovernadorDoRadio:
 
 
     def tique(self) -> None:
-        """Uma janela: amostra o ar e decide, por adaptador, ceder ou escrever."""
         crua: dict[str, Any] | None = None
         if self._medidor is not None:
             try:
@@ -1088,7 +862,6 @@ class GovernadorDoRadio:
             self.conferir_as_autorizacoes()
 
     def _guardar_a_amostra(self, crua: dict[str, Any]) -> dict[str, Any]:
-        """Guarda a amostra crua do medidor e devolve a dos endereços. Chamado com a trava."""
         lista_lida = not any(
             str(getattr(a, "motivo", "") or "") == SEM_BLUETOOTH for a in crua.values()
         )
@@ -1105,15 +878,6 @@ class GovernadorDoRadio:
     def _o_sinal_protege_o_botao(
         self, agora: float, bordas: list[tuple[str, dict[str, Any]]]
     ) -> None:
-        """O enlace fraco protege o botão (SINAL-DE-CADA-CONTROLE-01, item 5).
-
-        O sinal de cada controle com ponte de pé se lê a cada segundo (o rádio ouve uma pergunta por
-        enlace, no máximo). Abaixo do que atrasa, a ponte de som e a de vibração DAQUELE controle
-        cedem a vez ao relatório de entrada, que é o que perde aperto; voltam quando o sinal volta
-        (:class:`~hefesto_dualsense4unix.integrations.radio_da_mesa.PausaPeloSinal`). Só o
-        controle longe cede: o vizinho no mesmo adaptador segue. Sem leitura do sinal («não sei») a
-        ponte NÃO pausa. Chamado com a trava.
-        """
         no_ar = [v for v in self._vagas if v.subiu_em is not None]
         por_controle: dict[str, list[Vaga]] = {}
         for vaga in no_ar:
@@ -1159,7 +923,6 @@ class GovernadorDoRadio:
         agora: float,
         bordas: list[tuple[str, dict[str, Any]]],
     ) -> bool:
-        """O déficit de uma janela e as duas bordas. Chamado com a trava."""
         if ar is None or ar is estado.ultimo_ar:
             if ar is None:
                 for vaga in vagas:
@@ -1211,37 +974,12 @@ class GovernadorDoRadio:
 
     @staticmethod
     def _limiar(estado: _Estado, janela: _JanelaMedida) -> float:
-        """A fila que abre um episódio: :data:`JANELAS_DO_LIMIAR` janelas de uma ponte.
-
-        A janela que não pôs no ar nem a :data:`FRACAO_DO_ENGASGO` de uma ponte
-        fica com o piso, :data:`LIMIAR_DO_DEFICIT`: o ``acl_tx`` preso cede na
-        primeira janela, como sempre (a folga é para o engasgo, não para o
-        adaptador parado).
-        """
         por_ponte = estado.por_ponte or 0.0
         if janela.no_ar < FRACAO_DO_ENGASGO * por_ponte or por_ponte <= 0:
             return float(LIMIAR_DO_DEFICIT)
         return max(float(LIMIAR_DO_DEFICIT), JANELAS_DO_LIMIAR * por_ponte)
 
     def _a_vez(self, estado: _Estado, vagas: list[Vaga], janela: _JanelaMedida) -> None:
-        """Cede só quem não cabe, e cada um na sua vez. Chamado com a trava.
-
-        O-GOVERNADOR-NAO-FAZ-UMA-PONTE-SO-CEDER-01 (03/10/2026): cede
-        ``n - cabem``, e não ``max(1, n - cabem)``. O ``max(1, …)`` fazia uma
-        ponte ceder em todo episódio mesmo quando todas cabiam, e uma ponte
-        sozinha no adaptador cedia a si mesma. E a janela que pôs algum pacote
-        no ar :data:`FRACAO_DO_ENGASGO` de uma ponte, mas não uma inteira,
-        deixa UMA de pé enquanto a fila não passa de
-        :data:`FILA_DO_ENGASGO_EM_LIMIARES` limiares: é engasgo. Menos no ar,
-        ou a fila além disso, é o adaptador parado, e cede inteiro.
-
-        O episódio que cedeu inteiro segue inteiro até a fila escoar
-        (:data:`FOLGA_PARA_VOLTAR`): sem isso, o adaptador que põe no ar só
-        2/3 de uma ponte, sempre, ficava com a fila parada perto do teto do
-        engasgo (perto de um segundo de som atrasado), o episódio nunca
-        fechava, o relógio do teto nunca zerava, e a ponte sozinha caía, onde
-        o código de antes a deixava de pé, cedendo em rodízio consigo mesma.
-        """
         com_escrita = janela.com_escrita
         na_vez = [
             v for v in vagas
@@ -1280,7 +1018,6 @@ class GovernadorDoRadio:
         agora: float,
         bordas: list[tuple[str, dict[str, Any]]],
     ) -> None:
-        """Ceder e voltar, pela fila da janela medida. Chamado com a trava."""
         if estado.cedendo and estado.fila > FOLGA_PARA_VOLTAR:
             por_ponte = estado.por_ponte or 0.0
             if estado.inteiro:
@@ -1348,7 +1085,6 @@ class GovernadorDoRadio:
     def _fila_parada(
         self, adaptador: str, vagas: Iterable[Vaga], cedendo_s: float, *, pelo: str
     ) -> None:
-        """Ceder passou do teto: as pontes caem e o adaptador espera."""
         vagas = list(vagas)
         agora = self._relogio()
         escrever = not adaptador
@@ -1407,7 +1143,6 @@ class GovernadorDoRadio:
         )
 
     def _a_fila_andou(self, adaptador: str) -> None:
-        """A fila do adaptador ANDA: acaba a espera crescente dele (item 3)."""
         if not adaptador:
             return
         agora = self._relogio()
@@ -1443,11 +1178,6 @@ class GovernadorDoRadio:
 
 
     def publicar(self) -> dict[str, Any]:
-        """``state_full["radio_governador"]``: o que o governador decidiu agora.
-
-        Por adaptador: as pontes com a marca «além do limite», se está cedendo,
-        se parou de escoar, e os pedidos que a tela tem de PERGUNTAR (R3).
-        """
         agora = self._relogio()
         with self._trava:
             self._recolher(agora)

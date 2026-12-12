@@ -1,20 +1,3 @@
-"""O aparelho que o plano não sabe arrumar fica onde está — nas duas gêmeas do motor.
-
-AS-DICAS-SAO-CARTOES-COM-UM-GESTO-01 (04/10/2026), item 6, absorvido da
-AS-SUGESTOES-NAO-MANDAM-PARA-ENTRADA-NENHUMA-01: um pendrive, uma placa de captura ou um Wi-Fi que
-ninguém classificou tem classe fora de ``ORDEM_DE_DECISAO``. Antes, o plano o ignorava, a entrada
-dele valia como livre, outro aparelho a recebia e o mapa dizia «sai daqui» sem destino. Como cada
-cartão de dica leva o botão «Mostrar a entrada boa», nenhum cartão pode apontar para entrada
-nenhuma.
-
-TUDO É DE MENTIRA: a mesa do mockup (``tests/unit/mesa_do_mockup``) mais um pendrive sem classe na
-entrada 2.
-
-AS MORDIDAS: tirar ``_o_que_o_plano_nao_sabe_arrumar_fica`` do ``planejar`` Python reprova a
-régua 1;
-tirar a ``Edicao`` da gêmea JS (a reserva no ``planejar`` da página) reprova a régua 2.
-"""
-
 from __future__ import annotations
 
 import json
@@ -56,7 +39,6 @@ def test_o_plano_python_deixa_o_pendrive_na_entrada_dele_nas_quatro_variantes() 
 
 
 def test_a_entrada_do_pendrive_nao_vira_a_vaga_de_ninguem() -> None:
-    """Sem a reserva, a entrada 2 (de uma face perto) é livre e outro aparelho a toma."""
     mesa = _mesa()
     plano = motor.planejar(mesa).plano
     assert [n for n, quem in plano.items() if quem == "pen"] == [ENTRADA_DO_PENDRIVE]
@@ -137,7 +119,6 @@ def test_o_motor_da_pagina_tambem_deixa_o_pendrive_e_concorda_com_o_python(
 
 
 def test_a_pagina_publicada_tem_a_reserva() -> None:
-    """Publicada em 05/10/2026: o desenho e o produto têm a mesma cura do JavaScript."""
     marca = "AS-DICAS-SAO-CARTOES-COM-UM-GESTO-01"
     reserva = "if (ordem.indexOf(a.classe) !== -1) return;"
     assert reserva in pagina_do_mapa.pagina()

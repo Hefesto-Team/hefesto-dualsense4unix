@@ -1,31 +1,3 @@
-"""O-ASSENTO-GUARDADO-NAO-ANDA-01 — enquanto o lugar está guardado, ninguém troca de número.
-
-A linha 17 das 21 de 06/09/2026 é o critério de aceitação: *"o P2 sai por
-20 segundos, volta como P2, e os outros três não trocam de número"*. Decidida
-em 24/09/2026 (``D-2409-O-ASSENTO-GUARDADO-NAO-ANDA``): dentro
-do prazo do lugar guardado ninguém anda; passado o prazo, a NUM-01 volta (um
-até N entre quem está na mesa).
-
-As classes são as de produção: o registro de identidade, o backend com quatro
-handles (o P1 e o P2 no cabo, o P3 e o P4 no rádio, como no ensaio), o
-provider da camada automática, a leitura do IPC, o registro dos externos com a
-ponte de presença de verdade, o co-op e o plano do jogo. O único dublê é o
-handle do ``pydualsense`` (o mesmo ``_FakeHandle`` da suíte) e o relógio.
-
-As três medidas que a sprint pede, e onde cada uma morde:
-
-1. **os quatro com o P2 fora a 20 s** — na tela (``numeros_da_mesa`` e o
-   ``player_slot`` do IPC) e no aparelho (o padrão de lâmpadas e a cor que o
-   backend resolve), com o P2 no cabo e no rádio;
-2. **a volta dele**, como P2;
-3. **depois do prazo**, a NUM-01 de volta: os três fecham 1..3.
-
-A MORDIDA: com ``_guardar_o_lugar_locked`` arrancado (a saída não guarda
-nada), :class:`TestALinha17` reprova já na primeira asserção do P3.
-
-Nenhum endereço real: faixa forjada ``aa:bb:cc:…`` com os octetos 4 e 5
-zerados, a mesma allowlist de ``tests/unit/test_anonimato_de_fixtures.py``.
-"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -61,7 +33,7 @@ from hefesto_dualsense4unix.daemon.subsystems.identity import (
     make_auto_output_provider,
     prazo_do_lugar_guardado,
 )
-from tests.unit.test_backend_multi_controller import _FakeHandle, _null_evdev
+from tests.unit.apoio_backend_multi_controller import _FakeHandle, _null_evdev
 
 KEYS = (
     "AA:BB:CC:00:00:01",
@@ -80,8 +52,6 @@ VINTE_SEGUNDOS = 20.0
 
 
 class Relogio:
-    """Relógio monotônico de mentira — o prazo sem `sleep`."""
-
     def __init__(self) -> None:
         self.agora = 1000.0
 
@@ -97,7 +67,6 @@ class Relogio:
 
 @pytest.fixture
 def config_isolado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """`config_dir` em tmp — nada aqui toca o `controllers.json` real."""
     from hefesto_dualsense4unix.utils import xdg_paths
 
     def fake_config_dir(ensure: bool = False) -> Path:
@@ -112,8 +81,6 @@ def config_isolado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 class Mesa:
-    """A mesa de quatro com as peças de produção, e os gestos do usuário."""
-
     def __init__(self, transportes: tuple[str, ...] = TRANSPORTE) -> None:
         self.transportes = transportes
         self.relogio = Relogio()
@@ -133,7 +100,6 @@ class Mesa:
         self.reg.liberar_as_lampadas()
 
     def tique(self) -> None:
-        """O `_sync_identity_registry` do lifecycle, pela descrição do backend."""
         self.reg.sync_connected(
             [
                 str(info["uniq"])
@@ -143,7 +109,6 @@ class Mesa:
         )
 
     def sai(self, indice: int) -> None:
-        """O controle sai: no cabo o handle fecha; no rádio ele fica, sem link."""
         key = KEYS[indice]
         if self.transportes[indice] == "USB":
             del self.backend._handles[key]  # type: ignore[attr-defined]
@@ -158,17 +123,14 @@ class Mesa:
         self.tique()
 
     def tela(self) -> dict[str, int]:
-        """O que a TELA lê: a mesa de agora."""
         return self.reg.numeros_da_mesa()
 
     def player_slot(self, uniq: str) -> int | None:
-        """O `player_slot` que o `state_full` publica — o chip da fita."""
         handlers = IpcHandlersMixin.__new__(IpcHandlersMixin)
         handlers.daemon = SimpleNamespace(identity_registry=self.reg)  # type: ignore[attr-defined]
         return handlers._player_slot_for(uniq)
 
     def aparelho(self) -> dict[str, tuple[object, object]]:
-        """O que o backend resolve para cada aparelho: (lâmpadas, cor da barra)."""
         fora: dict[str, tuple[object, object]] = {}
         for key in self.backend._handles:  # type: ignore[attr-defined]
             if not self.handles[key].connected:
@@ -189,8 +151,6 @@ TRANSPORTES_DO_P2 = pytest.mark.parametrize(
 
 @pytest.mark.usefixtures("config_isolado")
 class TestALinha17:
-    """A linha 17, literal: o P2 sai por 20 s, volta P2, ninguém anda."""
-
     @staticmethod
     def _mesa(transporte_do_p2: str) -> Mesa:
         return Mesa(("USB", transporte_do_p2, "BT", "BT"))
@@ -241,7 +201,6 @@ class TestALinha17:
         assert mesa.tela() == {P1: 1, P2: 2, P3: 3, P4: 4}
 
     def test_o_prazo_e_o_do_posto_de_primario(self) -> None:
-        """UM dono: o posto do P1 e o lugar dos quatro são a mesma promessa."""
         assert prazo_do_lugar_guardado() == PRIMARIO_RESERVA_SEC
         assert prazo_do_lugar_guardado() > VINTE_SEGUNDOS, (
             "a linha 17 mede 20 s — o prazo tem de cobrir o gesto")
@@ -249,8 +208,6 @@ class TestALinha17:
 
 @pytest.mark.usefixtures("config_isolado")
 class TestOsQuatroLugares:
-    """Nunca só o P2: quem quer que saia, no cabo ou no rádio, ninguém anda."""
-
     @pytest.mark.parametrize("quem_sai", [0, 1, 2, 3], ids=["p1", "p2", "p3", "p4"])
     def test_dentro_do_prazo_ninguem_anda_e_depois_a_fila_fecha(
         self, quem_sai: int
@@ -269,7 +226,6 @@ class TestOsQuatroLugares:
         assert mesa.tela() == {u: n for n, u in enumerate(ficaram, start=1)}
 
     def test_quatro_saem_e_o_primeiro_a_voltar_nao_rouba_o_1(self) -> None:
-        """A mesa inteira desligada: quem volta dentro do prazo volta ao seu."""
         mesa = Mesa()
         for indice in range(4):
             mesa.sai(indice)
@@ -280,8 +236,6 @@ class TestOsQuatroLugares:
 
 @pytest.mark.usefixtures("config_isolado")
 class TestAMesaMista:
-    """A fila é uma só: DualSense e externos guardam o lugar um do outro."""
-
     @staticmethod
     def _mista(relogio: Relogio) -> tuple[ControllerIdentityRegistry, ExternalIdentityRegistry]:
         ds = ControllerIdentityRegistry(clock=relogio)
@@ -320,8 +274,6 @@ class TestAMesaMista:
 
 @pytest.mark.usefixtures("config_isolado")
 class TestQuemNaoGuardaLugar:
-    """Sem identidade estável não há promessa a honrar (D9/MODO-01)."""
-
     def test_o_controle_sem_mac_nao_guarda_lugar(self) -> None:
         relogio = Relogio()
         reg = ControllerIdentityRegistry(clock=relogio)
@@ -336,8 +288,6 @@ class TestQuemNaoGuardaLugar:
 
 @pytest.mark.usefixtures("config_isolado")
 class TestOGestoDoUsuarioTrocaSobreOQueOUsuarioVe:
-    """O clique do usuário é TROCA sobre o que se vê — e se vê o buraco."""
-
     def test_o_3_para_o_p4_troca_o_p3_e_o_p4_e_mais_ninguem(self) -> None:
         mesa = Mesa()
         mesa.sai(1)
@@ -349,7 +299,6 @@ class TestOGestoDoUsuarioTrocaSobreOQueOUsuarioVe:
         assert P2 in mesa.reg.guardados(), "o clique fechou o lugar de quem saiu"
 
     def test_o_4_que_um_ligado_tem_e_troca_e_nao_recusa(self) -> None:
-        """A aba desenha o 4 do P4 como troca; o daemon não pode recusá-lo."""
         mesa = Mesa()
         mesa.sai(1)
 
@@ -358,7 +307,6 @@ class TestOGestoDoUsuarioTrocaSobreOQueOUsuarioVe:
         assert mesa.tela() == {P1: 1, P3: 4, P4: 3}
 
     def test_o_lugar_vazio_e_troca_com_quem_saiu(self) -> None:
-        """O 2 vazio: o P4 senta nele, o P3 não anda, e o P2 volta com o 4."""
         mesa = Mesa()
         mesa.sai(1)
 
@@ -371,7 +319,6 @@ class TestOGestoDoUsuarioTrocaSobreOQueOUsuarioVe:
     def test_o_numero_que_so_o_lugar_guardado_tem_acima_da_conta_e_recusado(
         self,
     ) -> None:
-        """O mesmo cinza da aba: acima dos ligados e sem ligado que o tenha."""
         mesa = Mesa()
         mesa.sai(3)
 
@@ -382,7 +329,6 @@ class TestOGestoDoUsuarioTrocaSobreOQueOUsuarioVe:
         assert P4 in mesa.reg.guardados()
 
     def test_quem_saiu_nao_e_alvo_do_clique(self) -> None:
-        """O lugar guardado é assento, não coluna: quem saiu não recebe número."""
         mesa = Mesa()
         mesa.sai(1)
 
@@ -392,7 +338,6 @@ class TestOGestoDoUsuarioTrocaSobreOQueOUsuarioVe:
         assert mesa.tela() == {P1: 1, P3: 3, P4: 4}
 
     def test_a_troca_sobrevive_ao_congelamento_da_mesa(self) -> None:
-        """A mesa estável congela 4 s depois; a escolha do usuário fica."""
         mesa = Mesa()
         mesa.sai(1)
         IpcHandlersMixin._set_number_locked(mesa.reg, None, P4, 3)
@@ -403,7 +348,6 @@ class TestOGestoDoUsuarioTrocaSobreOQueOUsuarioVe:
         assert mesa.tela() == {P1: 1, P3: 4, P4: 3}
 
     def test_a_troca_com_o_externo_guardado(self) -> None:
-        """A fila é uma só: o lugar guardado de um externo também é assento."""
         relogio = Relogio()
         ds, ext = TestAMesaMista._mista(relogio)
         ds.sync_connected([P1, P2, P3])
@@ -419,7 +363,6 @@ class TestOGestoDoUsuarioTrocaSobreOQueOUsuarioVe:
     def test_a_troca_de_dois_nao_mexe_em_quem_esta_atras_do_externo_guardado(
         self,
     ) -> None:
-        """O P1 e o P2 trocam; o P3, atrás do lugar guardado do externo, fica."""
         relogio = Relogio()
         ds, ext = TestAMesaMista._mista(relogio)
         ds.sync_connected([P1, P2, P3])
@@ -431,7 +374,6 @@ class TestOGestoDoUsuarioTrocaSobreOQueOUsuarioVe:
         assert ds.numeros_da_mesa() == {P1: 2, P2: 1, P3: 4}, "o P3 andou"
 
     def test_renumerar_solta_o_lugar_guardado(self) -> None:
-        """O "Renumerar agora" é fechar a fila por vontade de quem usa."""
         mesa = Mesa()
         mesa.sai(1)
 
@@ -454,8 +396,6 @@ class TestOGestoDoUsuarioTrocaSobreOQueOUsuarioVe:
 
 @pytest.mark.usefixtures("config_isolado")
 class TestGenteNovaRefazAMesa:
-    """Quem chega e não é dono de lugar guardado refaz a mesa (um até N)."""
-
     NOVO_KEY = "AA:BB:CC:00:00:05"
     NOVO = "aabbcc000005"
 
@@ -480,7 +420,6 @@ class TestGenteNovaRefazAMesa:
         assert mesa.aparelho()[self.NOVO] == lampada(4)
 
     def test_o_novo_que_o_provider_poe_antes_do_tique_que_ve_a_saida(self) -> None:
-        """A troca de controle entre dois tiques: o provider de cor põe o novo"""
         mesa = Mesa()
         del mesa.backend._handles[KEYS[1]]  # type: ignore[attr-defined]
         self._chega_o_novo(mesa, tique=False)
@@ -491,7 +430,6 @@ class TestGenteNovaRefazAMesa:
         assert mesa.reg.guardados() == {}
 
     def test_o_novo_que_o_provider_poe_com_o_lugar_ja_guardado(self) -> None:
-        """O hotplug do novo pinta antes do tique: a mesa se refaz ali mesmo."""
         mesa = Mesa()
         mesa.sai(1)
         assert P2 in mesa.reg.guardados()
@@ -503,7 +441,6 @@ class TestGenteNovaRefazAMesa:
         assert mesa.reg.guardados() == {}
 
     def test_o_controle_sem_serial_que_volta_nao_e_gente_nova(self) -> None:
-        """O crachá (O-CONTROLE-SEM-MAC-01) só se resolve no tique lento: o"""
         relogio = Relogio()
         reg = ControllerIdentityRegistry(clock=relogio)
         cru = "/dev/hidraw9"
@@ -564,8 +501,6 @@ class TestGenteNovaRefazAMesa:
 
 @pytest.mark.usefixtures("config_isolado")
 class TestOJogoNaoPerdeOControleDeQuemFicou:
-    """O que a NUM-01 podia proteger, medido antes de mudar: o vpad do jogo."""
-
     VPAD_DO_P1 = "vpad-do-p1"
 
     @staticmethod
@@ -588,7 +523,6 @@ class TestOJogoNaoPerdeOControleDeQuemFicou:
             "o P2 volta no lugar dele sem derrubar o P3 nem o P4")
 
     def test_o_p1_sai_e_o_vpad_do_p1_segue_com_quem_ficou(self) -> None:
-        """Com o P1 fora o backend passa o vpad do P1 ao P2 (COOP-QUE-NAO-"""
         mesa = Mesa()
         mesa.sai(0)
         cartas = self._cartas(mesa.reg, P2, P3, P4)

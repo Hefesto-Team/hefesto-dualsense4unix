@@ -1,10 +1,3 @@
-"""O analógico chega ao jogo no ritmo do controle (O-ANALOGICO-CHEGA-AO-JOGO-...-01).
-
-O `EV_ABS` que anda duas contagens ou mais acorda a entrega no `EV_SYN` que fecha o quadro, e a
-volta do aperto lê o snapshot fresco do leitor também para a cor que carrega o primário. Leitor,
-pad e laço de mentira; nada toca o aparelho.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +19,7 @@ from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.daemon.subsystems import coop as co
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
-from tests.unit.test_o_aperto_acorda_o_tique import (
+from tests.unit.apoio_o_aperto_acorda_o_tique import (
     _apertar,
     _Evento,
     _gerente,
@@ -41,8 +34,6 @@ CHEGADA_MAXIMA_S = 0.030
 
 
 class _Relogio:
-    """Os eventos do `EV_SYN` que o kernel manda: uma hora só por quadro."""
-
     def __init__(self) -> None:
         self.agora = 100.0
 
@@ -58,8 +49,6 @@ class _Relogio:
 
 
 class _PadDoJogo:
-    """O pad virtual de mentira (uhid DualSense ou uinput Xbox: o mesmo `forward_analog`)."""
-
     def __init__(self) -> None:
         self.analogicos: list[tuple[float, dict[str, int]]] = []
 
@@ -77,7 +66,6 @@ class _PadDoJogo:
 
 
 def _mexer(leitor: EvdevReader, **eixos: int) -> None:
-    """Um quadro: os `EV_ABS` dos eixos e o `EV_SYN` que o fecha."""
     codigos = {
         "lx": ecodes.ABS_X,
         "ly": ecodes.ABS_Y,
@@ -93,7 +81,6 @@ def _mexer(leitor: EvdevReader, **eixos: int) -> None:
 
 @pytest.fixture(autouse=True)
 def _o_laco_sem_a_maquina(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """O que o laço faz e toca a máquina fica de fora, como no teste do aperto."""
     monkeypatch.setattr(co.CoopManager, "sync", lambda self: None)
     monkeypatch.setattr(co.CoopManager, "_recolher_os_cedidos", lambda self: None)
     monkeypatch.setattr(co.CoopManager, "_promote_pending", lambda self: None)
@@ -106,7 +93,6 @@ def _o_laco_sem_a_maquina(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 @pytest.fixture
 def despertares() -> list[float]:
-    """Cada acordar do leitor, com a hora."""
     horas: list[float] = []
     er.definir_o_despertador(lambda: horas.append(time.monotonic()))
     return horas
@@ -133,7 +119,6 @@ def _daemon_do_primario(
 
 
 def test_o_eixo_que_anda_acorda_a_entrega_no_fim_do_quadro(despertares: list[float]) -> None:
-    """Prova da D-1610-A-ENTREGA-DO-EIXO-ANDA-NO-RITMO-DO-CONTROLE."""
     leitor = _leitor(1)
     leitor._handle_event(_Evento(ecodes.EV_ABS, ecodes.ABS_X, 168), ecodes)
     assert despertares == [], "acordou antes de o quadro fechar"
@@ -142,14 +127,12 @@ def test_o_eixo_que_anda_acorda_a_entrega_no_fim_do_quadro(despertares: list[flo
 
 
 def test_um_despertar_por_quadro_nunca_por_eixo(despertares: list[float]) -> None:
-    """Os seis eixos andam no mesmo quadro: uma volta só."""
     leitor = _leitor(1)
     _mexer(leitor, lx=200, ly=60, rx=10, ry=250, l2=90, r2=40)
     assert len(despertares) == 1
 
 
 def test_o_ruido_de_uma_contagem_no_stick_parado_nao_acorda(despertares: list[float]) -> None:
-    """Mil quadros alternando ±1 em volta do repouso: nenhuma volta."""
     leitor = _leitor(1)
     for quadro in range(1000):
         _mexer(leitor, lx=128 + (1 if quadro % 2 == 0 else -1), ry=127 + quadro % 2)
@@ -157,7 +140,6 @@ def test_o_ruido_de_uma_contagem_no_stick_parado_nao_acorda(despertares: list[fl
 
 
 def test_duas_contagens_acordam_e_a_ancora_anda(despertares: list[float]) -> None:
-    """O limiar é de 2: 128 a 130 acorda; 130 a 131 não; 130 a 132 acorda."""
     leitor = _leitor(1)
     _mexer(leitor, lx=130)
     assert len(despertares) == 1
@@ -168,7 +150,6 @@ def test_duas_contagens_acordam_e_a_ancora_anda(despertares: list[float]) -> Non
 
 
 def test_a_deriva_lenta_acorda_quando_soma_duas_contagens(despertares: list[float]) -> None:
-    """Uma contagem por quadro, sempre para o mesmo lado: o segundo quadro acorda."""
     leitor = _leitor(1)
     _mexer(leitor, rx=129)
     assert despertares == []
@@ -190,7 +171,6 @@ def test_o_botao_segue_acordando_no_proprio_evento(despertares: list[float]) -> 
 
 @pytest.mark.parametrize("transporte", ["usb", "bt"])
 def test_o_p1_recebe_o_eixo_fresco_na_volta_acordada(transporte: str) -> None:
-    """Laço de 1 s parado: o stick de 40 contagens chega ao pad do P1 antes do tique."""
     leitor = _leitor(1)
     pad = _PadDoJogo()
     daemon = _daemon_do_primario(leitor, pad, transporte=transporte)
@@ -245,7 +225,6 @@ def test_os_jogadores_2_a_4_recebem_o_eixo_no_ritmo_do_controle(jogador: int) ->
 
 
 def test_o_p1_le_o_snapshot_do_leitor_e_nao_o_estado_do_ultimo_tique() -> None:
-    """A volta do aperto devolve o stick de AGORA, com o `_last_state` ainda no 128 do tique."""
     leitor = _leitor(1)
     pad = _PadDoJogo()
     daemon = _daemon_do_primario(leitor, pad)
@@ -263,7 +242,6 @@ def test_o_p1_le_o_snapshot_do_leitor_e_nao_o_estado_do_ultimo_tique() -> None:
 
 
 def test_orcamento_do_stick_girando_a_250_hz(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Stick contínuo a um quadro a cada 4 ms: voltas por segundo e CPU por volta ao relatório."""
     leitores = {n: _leitor(n) for n in (2, 3, 4)}
     pads = {n: _PadDoJogo() for n in (2, 3, 4)}
     daemon = _LacoForaDaMesa(_gerente(leitores, pads), poll_hz=1)  # type: ignore[arg-type]
@@ -399,7 +377,6 @@ def test_sem_store_a_pergunta_do_movimento_responde_nao() -> None:
 
 
 def test_o_laco_liga_a_pergunta_do_movimento_ao_despertador() -> None:
-    """Pela espera de produção: o quadro de movimento de uma peça que mira acorda a volta."""
     leitor = _leitor(1)
     pad = _PadDoJogo()
     daemon = _daemon_do_primario(leitor, pad)
@@ -423,8 +400,6 @@ def test_o_laco_liga_a_pergunta_do_movimento_ao_despertador() -> None:
 
 
 def test_o_despertador_nao_empilha_chamadas_enquanto_a_volta_nao_come_a_anterior() -> None:
-    """Três quadros seguidos: o despertador acorda o fio da entrada, nunca o laço asyncio, e o
-    fio não empilha uma volta por quadro."""
     leitor = _leitor(1)
     daemon = _daemon_do_primario(leitor, _PadDoJogo())
     chamadas: list[int] = []

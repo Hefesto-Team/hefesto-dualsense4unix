@@ -1,20 +1,8 @@
-## RPM spec para o Hefesto - DualSense4Unix.
-## v3.4.0 (FEAT-PACKAGING-FEDORA-01).
-##
-## Estrategia: empacotamento Python 3 padrao (pyproject.toml + hatchling
-## PEP 517). pydualsense vem do PyPI durante build (sem RPM no Fedora 40
-## ainda). Outras deps Python ficam em RPMs python3-* nativos onde
-## disponiveis.
-
 %global pypi_name hefesto-dualsense4unix
 %global app_id    hefesto-dualsense4unix
 %global debug_package %{nil}
 
 Name:           %{pypi_name}
-# PACKAGING-EPOCH-DOWNGRADE-01: a numeracao voltou de 4.0.0 para 0.1.0 em
-# 2026-07-24. Para o rpm/dnf, 0.3.0 e DOWNGRADE de qualquer 3.x/4.0 ja
-# instalado e o upgrade e RECUSADO. O Epoch vence a comparacao de Version e e
-# o unico jeito de a serie 0.x suceder a 4.0. Mesmo valor do .deb e do PKGBUILD.
 Epoch:          1
 Version:        0.9.5.4
 Release:        1%{?dist}
@@ -36,26 +24,13 @@ BuildRequires:  gcc
 BuildRequires:  systemd-devel
 BuildRequires:  gettext
 
-# Runtime deps — packages no Fedora 40+.
 Requires:       python3 >= 3.10
 Requires:       python3-gobject
 Requires:       gtk3
-# O WEBKIT E A INTERFACE: interface/janela.py exige o WebKit2 4.1 (GTK 3) sem
-# alternativa. No Fedora o typelib vem dentro do proprio webkit2gtk4.1.
 Requires:       webkit2gtk4.1
 Requires:       libayatana-appindicator-gtk3
 Requires:       hidapi
 Requires:       libnotify
-# LOADER SVG DO GDK-PIXBUF (19/08/2026) — dependencia DURA, e nao Recommends.
-# O icone da bandeja e um SVG simbolico (app/tray.py). Sem o loader o pixbuf
-# sai None EM SILENCIO: o icone some da barra, sem erro no log
-# (BUG-TRAY-ICONE-INVISIVEL-01, descrito em app/arranque.py). Nao remova por
-# parecer superfluo — o sintoma nao aponta para a causa.
-#
-# ARMADILHA DE NOME: no Fedora quem entrega o modulo de execucao
-# (libpixbufloader-svg.so) e o `librsvg2`; `librsvg2-tools` e o rsvg-convert,
-# ferramenta de BUILD, e o errado aqui. Mesmo pacote que o install.sh nativo
-# instala pelo dnf, e paridade com librsvg2-common (.deb) e librsvg (Arch).
 Requires:       librsvg2
 Requires:       python3-pydantic >= 2.0
 Requires:       python3-typer
@@ -73,31 +48,10 @@ Requires:       python3-cffi
 Requires:       bubblewrap
 Requires:       passt
 Requires:       xdg-dbus-proxy
-# pydualsense, hidapi-usb e python-uinput puxados via pip no %install (sem RPM
-# no Fedora): o hidapi-usb e CFFI (o cffi vem do RPM) e o python-uinput liga
-# na libudev (o rpm acha a dependencia pelo .so).
 
 Recommends:     wlrctl
-# Onda T: modulo hid-nintendo patchado via DKMS (cura de raiz do probe BT
-# dos controles Nintendo/8BitDo) — o install-host-udev.sh roda o build.
 Recommends:     dkms
-# INSTALL-UNIVERSAL (18/09/2026): o UCM do sistema. O ucm.conf dele é quem lê
-# o gancho do DualSense no cabo que o install.sh grava; sem ele a vibração dos
-# jogos da Sony pelo cabo não chega. Dependência fraca pelo mesmo critério do
-# censo do install.sh (importante, não obrigatória), e o nome é o do
-# `_pkg_nome alsa-ucm dnf`.
 Recommends:     alsa-ucm
-# TECLADO-QUE-NAO-DIGITA-01: o teclado na tela que o L3 do controle abre.
-# Sem ele nenhum atalho de fabrica digita LETRA (os nove sao Super,
-# PrintScreen, Alt+Tab, Alt+Shift+Tab, Enter, Delete, Backspace e os dois
-# tokens de OSK) — o unico caminho para ESCREVER TEXTO com o controle.
-#
-# wvkbd primeiro porque digita pelo zwp_virtual_keyboard_manager_v1 (Wayland
-# nativo); onboard digita por XTEST, que em sessao Wayland so alcanca janelas
-# XWayland. Weak dependency de proposito: o produto inteiro funciona sem, e
-# `Recommends` do RPM e IGNORADO em silencio quando o pacote nao existe nos
-# repositorios habilitados — nao trava a instalacao em nenhuma spin. Quem diz
-# a verdade sobre a maquina depois e o scripts/doctor.sh.
 Recommends:     wvkbd
 Suggests:       onboard
 
@@ -124,22 +78,15 @@ Recommended optional packages:
 %autosetup -n %{pypi_name}-%{version}
 
 %build
-# Compila catalogos i18n (.mo) antes do wheel — o include do
-# pyproject.toml.[tool.hatch.build.targets.wheel] pega os arquivos
-# em src/hefesto_dualsense4unix/locale/.
 bash scripts/i18n_compile.sh
 
-# PEP 517 wheel build (sem isolacao para reusar deps BuildRequires).
 python3 -m build --wheel --no-isolation
 
 %install
-# Instala o wheel via python-installer (canonico no Fedora).
 python3 -m installer --destdir=%{buildroot} \
     --prefix=%{_prefix} \
     dist/*.whl
 
-# pydualsense, o hidapi-usb que ele importa e o python-uinput via pip (sem RPM
-# Fedora). --no-deps porque deps Python core ja vieram via RPM Requires.
 pip3 install --root=%{buildroot} \
     --prefix=%{_prefix} \
     --no-deps \
@@ -149,41 +96,18 @@ pip3 install --root=%{buildroot} \
     "hidapi-usb>=0.3.2,<0.4.0" \
     "python-uinput>=0.11"
 
-# Desktop entry.
 bash scripts/atalho_do_pacote.sh packaging/hefesto-dualsense4unix.desktop \
     %{buildroot}%{_datadir}/applications/%{app_id}.desktop \
     %{_bindir}/hefesto-dualsense4unix-gui > /dev/null
 
-# Icone. PACKAGING-ICON-NAME-MISMATCH-01: o nome do arquivo TEM de casar o
-# `Icon=hefesto` do packaging/hefesto-dualsense4unix.desktop (compartilhado por
-# todos os formatos) — instalar como %{app_id}.png deixava o lancador sem
-# icone. Paridade com o build_deb.sh, que ja usava hefesto.png.
-# Os DOIS nomes: o .desktop pede Icon=hefesto e o codigo pede o nome longo
-# (scripts/abrir_interface.py set_default_icon_name, app/tray.py
-# TRAY_ICON_NAME). So um deles
-# troca o lancador sem icone pela bandeja com joystick generico.
 install -Dm644 assets/appimage/Hefesto-Dualsense4Unix.png \
     %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/hefesto.png
 install -Dm644 assets/appimage/Hefesto-Dualsense4Unix.png \
     %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/hefesto-dualsense4unix.png
 
-# APPLET-MONOCROMÁTICO-01 (07/08/2026): o ícone SIMBÓLICO da bandeja. O código
-# pede `hefesto-dualsense4unix-symbolic` (app/tray.py), e esse nome NÃO se
-# satisfaz com PNG: PNG nunca é recolorido pelo tema, e o ícone ficaria o único
-# cromático do painel. Destino `symbolic/apps/`.
 install -Dm644 assets/simbolico/hefesto-dualsense4unix-symbolic.svg \
     %{buildroot}%{_datadir}/icons/hicolor/symbolic/apps/hefesto-dualsense4unix-symbolic.svg
 
-# Udev rules — conjunto canônico (paridade com scripts/install_udev.sh).
-# 73/74 (hotplug-GUI) descontinuadas e removidas do repo em 2026-07-18.
-# As 82/83/84 (no-sniff do Pro, snapshot de bond, variante do clone 8BitDo)
-# faltavam aqui: o install-host-udev.sh exige TODAS as 14 no pre-flight.
-#
-# O-BROKER-SERVE-QUEM-ESTA-NA-FRENTE-01: a regra do no (a 73-hefesto) vai
-# FECHADA (TAG-="uaccess", 0600 root) para o diretorio VIVO, porque este rpm
-# leva o broker junto (mais abaixo, como unit de sistema sem uid nem grupo por
-# maquina) e o %%post o liga. As duas metades da cura saem juntas. (Ate
-# 13/10/2026 a variante era a ABERTA, por falta do broker.)
 install -Dm644 -t %{buildroot}%{_udevrulesdir} \
     assets/73-hefesto-ps5-controller.rules \
     assets/71-uhid.rules \
@@ -201,17 +125,12 @@ install -Dm644 -t %{buildroot}%{_udevrulesdir} \
     assets/83-hefesto-bond-snapshot.rules \
     assets/84-nintendo-pro-variant.rules \
     assets/85-hefesto-o-cabo-assume.rules
-# Onda PLATAFORMA 2026-07-18: modprobe.d (cura do storm + btusb sem autosuspend).
 install -Dm644 assets/modprobe/hefesto-dualsense-storm.conf \
     %{buildroot}/usr/lib/modprobe.d/hefesto-dualsense-storm.conf
 install -Dm644 assets/modprobe.d/hefesto-btusb-no-autosuspend.conf \
     %{buildroot}/usr/lib/modprobe.d/hefesto-btusb-no-autosuspend.conf
-# Onda T (2026-07-20): opções do hid-nintendo patchado (bt_probe_retries=3).
-# Sem o módulo DKMS o in-tree ignora o parâmetro e sobe normal (fail-safe).
 install -Dm644 assets/modprobe.d/hefesto-hid-nintendo.conf \
     %{buildroot}/usr/lib/modprobe.d/hefesto-hid-nintendo.conf
-# Contencao BT (2026-07-25): opcoes do hid-playstation patchado
-# (o feature_retries, no valor que a conf declara). Mesmo fail-safe: sem o modulo DKMS o in-tree ignora.
 install -Dm644 assets/modprobe.d/hefesto-hid-playstation.conf \
     %{buildroot}/usr/lib/modprobe.d/hefesto-hid-playstation.conf
 install -Dm644 scripts/dkms_lib.sh \
@@ -224,7 +143,6 @@ for _conf in assets/dkms/*/dkms.conf; do
     cp -a "assets/dkms/${_modulo}/." "%{buildroot}%{_datadir}/%{app_id}/dkms/${_modulo}/"
 done
 # CR-05 (07/08/2026): a GPL-2.0, secao 1, exige que a copia do texto da licenca
-# viaje JUNTO com o fonte. Os diretorios acima sao GPL (o rtw88-usb e
 # GPL-2.0 OR BSD-3-Clause, licenca dupla), e ate 07/08 nenhum texto os
 # acompanhava. Procedencia em LICENSES/README.md.
 mkdir -p %{buildroot}%{_datadir}/%{app_id}/dkms/LICENSES
@@ -233,16 +151,10 @@ cp -a LICENSES/. \
 install -Dm644 assets/hefesto-dualsense4unix.conf \
     %{buildroot}%{_modulesloaddir}/hefesto-dualsense4unix.conf
 
-# Systemd user units: o renderizador unico (utils/units_de_usuario.py) veste so as
-# que funcionam num pacote (daemon, janela no hotplug e presenca), com o binario em
-# /usr/bin e o Python do sistema. As demais de assets/ (storm-watch,
-# steam-input-guard) dependem de scripts e marcadores que so o install.sh nativo
-# resolve.
 %{__python3} src/hefesto_dualsense4unix/utils/units_de_usuario.py \
     --assets assets --out "%{buildroot}%{_userunitdir}" \
     --bin-dir %{_bindir} --python %{__python3} > /dev/null
 
-# Catalogos i18n compilados.
 if [ -d locale ]; then
     for lang_dir in locale/*/; do
         [ -d "$lang_dir" ] || continue
@@ -253,7 +165,6 @@ if [ -d locale ]; then
     done
 fi
 
-# Helper de re-aplicacao de regras udev (para usuario rodar manualmente).
 install -Dm755 scripts/install-host-udev.sh \
     %{buildroot}%{_datadir}/%{app_id}/scripts/install-host-udev.sh
 install -Dm755 scripts/disparo_do_udev.sh \
@@ -261,11 +172,6 @@ install -Dm755 scripts/disparo_do_udev.sh \
 install -Dm644 src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py \
     %{buildroot}%{_datadir}/%{app_id}/scripts/quem_o_jogo_le.py
 
-# BROKER-01 (Onda S — fd-injection): o broker root hide-hidraw como unit de
-# SISTEMA do rpm (O-BROKER-SERVE-QUEM-ESTA-NA-FRENTE-01). Ele atende quem esta
-# na frente do seat, perguntando ao logind, entao a unit nao tem uid nem grupo
-# por maquina e o %%post a liga. Os modelos em %{_datadir} seguem para o
-# install-host-udev.sh (modulos DKMS e o resto).
 install -Dm755 src/hefesto_dualsense4unix/broker/hidraw_broker.py \
     %{buildroot}/usr/lib/%{app_id}/hefesto-hidraw-broker
 bash scripts/broker_do_pacote.sh %{buildroot}%{_unitdir} \
@@ -280,11 +186,6 @@ install -Dm644 -t %{buildroot}%{_datadir}/%{app_id}/systemd/ \
     assets/systemd/hefesto-hidraw-broker.service \
     assets/systemd/hefesto-hidraw-broker.socket
 
-# ALVOS DO RUN+= DAS REGRAS 82 E 83 (22/08/2026). As duas sao REGRAS-COLA: sem o
-# alvo no disco o TEST== as deixa INERTES, e o spec levava as regras (acima) sem
-# levar os alvos — o install-host-udev.sh caia em BTRES_INSTALL_OK=0 e so
-# avisava. Estes sao os dois diretorios que ele procura; a remocao fica no
-# %preun, como a do broker.
 install -Dm755 -t %{buildroot}%{_datadir}/%{app_id}/scripts/ \
     scripts/bt_nosniff_now.sh \
     scripts/bt_active_mode.sh \
@@ -297,18 +198,6 @@ install -Dm755 -t %{buildroot}%{_datadir}/%{app_id}/scripts/ \
 install -Dm644 -t %{buildroot}%{_datadir}/%{app_id}/systemd/ \
     assets/systemd/hefesto-bt-bonds-snapshot.service
 
-# OS CINCO SCRIPTS QUE O PRODUTO EXECUTA (25/08/2026, BG-04). Ate aqui so o
-# .deb os levava (build_deb.sh:234): quem instalava por aqui apertava "Deixar
-# tudo pronto" ou o botao do microfone e recebia "Script do WirePlumber nao
-# encontrado", com um unico conselho — rodar um ./install.sh que nao existe na
-# maquina de quem nao clonou o repositorio.
-#
-# O DESTINO NAO E ESCOLHA LIVRE: %{_datadir}/%{app_id} resolve para
-# /usr/share/hefesto-dualsense4unix, uma das bases que BASES_DE_INSTALACAO
-# (app/actions/daemon_actions.py) procura. Quem consome cada um esta escrito no
-# manifesto do Flatpak, dono unico dessa lista. Os cinco tambem entram no
-# %files logo abaixo — sem isso o rpmbuild ABORTA com "Installed (but
-# unpackaged) file(s) found", a mesma cicatriz das fontes do hid-playstation.
 install -Dm755 -t %{buildroot}%{_datadir}/%{app_id}/scripts/ \
     scripts/doctor.sh \
     scripts/bluez_config.sh \
@@ -320,11 +209,6 @@ install -Dm644 -t %{buildroot}%{_datadir}/%{app_id}/ucm/ \
     assets/ucm/DualSense-gancho.conf \
     assets/ucm/DualSense-HiFi.conf
 
-# O PROTOCOLO DO BASICO (O-BASICO-MEDIDO-01, 28/09/2026): o comando do basico
-# acha o scripts/o_basico.py pelas mesmas bases do doctor, e ele roda os
-# ensaios de scripts/ensaios/ (e o que eles importam) e as sondas de
-# scripts/sondas/. Um nome por linha, aqui e no %files: a regua 8 de
-# tests/unit/test_o_basico_o_contrato.py le cada um nos dois lugares.
 install -Dm755 -t %{buildroot}%{_datadir}/%{app_id}/scripts/ \
     scripts/o_basico.py \
     scripts/identidade_do_vpad.py
@@ -349,12 +233,6 @@ install -Dm644 -t %{buildroot}%{_datadir}/%{app_id}/scripts/sondas/ \
     scripts/sondas/uhid-raw-request.bt
 
 %post
-# A REGRA DO NO TROCOU DE NOME em 25/09/2026 (70-ps5-controller ->
-# 73-hefesto-ps5-controller). A copia em /etc e do install-host-udev.sh, fora
-# do manifesto do rpm, e so sombreia a do pacote com o MESMO nome: a 70
-# fechada que ficou em /etc deixava a 73 ABERTA deste pacote falar por ultimo,
-# e o no do DualSense voltava a nascer aberto. O mv leva a escolha de quem
-# instalou (fechada ou aberta) para o nome de hoje.
 if [ -e /etc/udev/rules.d/70-ps5-controller.rules ]; then
     if [ -e /etc/udev/rules.d/73-hefesto-ps5-controller.rules ]; then
         rm -f /etc/udev/rules.d/70-ps5-controller.rules
@@ -363,8 +241,6 @@ if [ -e /etc/udev/rules.d/70-ps5-controller.rules ]; then
             /etc/udev/rules.d/73-hefesto-ps5-controller.rules
     fi
 fi
-# BROKER-01: a unit que o helper renderizava antes, com o uid GRAVADO, ficou em
-# /etc e vence a do rpm: sai, porque o broker novo nao precisa dessa unit.
 for _u in service socket; do
     if grep -qs -e '^Environment=HEFESTO_BROKER_ALLOWED_UID=' \
             -e '__[A-Z_]*__' \
@@ -374,13 +250,10 @@ for _u in service socket; do
 done
 /usr/bin/systemctl enable hefesto-hidraw-broker.socket \
     hefesto-hidraw-broker.service >/dev/null 2>&1 || :
-# Sem systemd rodando (chroot, conteiner) o enable acima basta: o broker sobe no
-# proximo boot.
 if [ -d /run/systemd/system ]; then
     /usr/bin/systemctl daemon-reload >/dev/null 2>&1 || :
     /usr/bin/systemctl start hefesto-hidraw-broker.socket >/dev/null 2>&1 || :
 fi
-# Recarrega udev rules + carrega uinput. Idempotente.
 /usr/sbin/udevadm control --reload-rules || :
 %{_datadir}/%{app_id}/scripts/disparo_do_udev.sh || :
 /usr/sbin/modprobe uinput 2>/dev/null || :
@@ -400,18 +273,7 @@ MSG
 if [ $1 -eq 0 ]; then
     %{_datadir}/%{app_id}/scripts/disparo_do_udev.sh --preparar-a-remocao || :
 fi
-# BROKER-01 (achado #21): purge nao pode deixar a unit ROOT do broker orfa
-# habilitada. disable+stop dispara o ExecStopPost --restore-all-and-exit da
-# propria unit (nenhum hidraw fisico fica 0600 orfao); o belt explicito roda
-# o MESMO restore ANTES do rpm apagar o binario (arquivos saem DEPOIS do
-# %preun). So na remocao final ($1 -eq 0), nunca em upgrade.
 if [ $1 -eq 0 ]; then
-    # Alvos do RUN+= das regras 82 e 83 (22/08/2026): o rpm passou a levar as
-    # fontes, e quem as GRAVA e o install-host-udev.sh, FORA do manifesto do
-    # rpm (/usr/local/lib + /etc/systemd/system). Sem este bloco eles
-    # sobrevivem ao dnf remove — e como o helper tambem copia as regras para
-    # /etc/udev/rules.d, a cura continuaria armada sem o pacote. Os snapshots
-    # de bonds em /var/lib NAO sao apagados: sao o salva-vidas dos pareamentos.
     rm -f /usr/local/lib/hefesto-dualsense4unix/bt_nosniff_now.sh \
           /usr/local/lib/hefesto-dualsense4unix/bt_bonds_snapshot.sh \
           /etc/systemd/system/hefesto-bt-bonds-snapshot.service
@@ -421,7 +283,6 @@ if [ $1 -eq 0 ]; then
         /usr/local/lib/hefesto-dualsense4unix/hefesto-hidraw-broker \
             --restore-all-and-exit >/dev/null 2>&1 || :
     fi
-    # O broker do rpm: o rpm apaga o binario e as units depois do %%preun.
     if [ -x /usr/lib/%{app_id}/hefesto-hidraw-broker ]; then
         /usr/lib/%{app_id}/hefesto-hidraw-broker \
             --restore-all-and-exit >/dev/null 2>&1 || :
@@ -429,16 +290,8 @@ if [ $1 -eq 0 ]; then
     rm -f /etc/systemd/system/hefesto-hidraw-broker.service \
           /etc/systemd/system/hefesto-hidraw-broker.socket
     /usr/bin/systemctl daemon-reload >/dev/null 2>&1 || :
-    # A regra do no FECHADA que o helper gravou em /etc sai junto com o
-    # broker (25/09/2026): sem quem o abra, o DualSense fisico nasceria
-    # 0600 root para sempre. Os dois nomes: o de hoje e o de ate 25/09/2026.
     rm -f /etc/udev/rules.d/73-hefesto-ps5-controller.rules \
           /etc/udev/rules.d/70-ps5-controller.rules
-    # Onda T (corretor, achado #9): o modulo DKMS hefesto-hid-nintendo e
-    # construido FORA do manifesto do rpm (install-host-udev.sh) — sem este
-    # bloco, dnf remove deixava o modulo patchado registrado vencendo o
-    # in-tree para sempre. NUNCA descarrega modulo em uso; o in-tree volta
-    # sozinho no proximo boot.
     if command -v dkms >/dev/null 2>&1 \
             && dkms status hefesto-hid-nintendo 2>/dev/null | grep -q .; then
         dkms status hefesto-hid-nintendo 2>/dev/null \
@@ -452,11 +305,6 @@ if [ $1 -eq 0 ]; then
     fi
     rm -f /etc/modprobe.d/hefesto-hid-nintendo.conf
     rm -f /etc/modprobe.d/hefesto-hid-playstation.conf
-    # Onda W: o modulo DKMS hefesto-rtw88-usb tambem nasce FORA do manifesto
-    # do rpm (install-host-udev.sh) — mesma simetria: sem este bloco, dnf
-    # remove deixava o patchado registrado vencendo o in-tree para sempre.
-    # NUNCA descarrega modulo em uso (o WiFi cairia); o in-tree volta
-    # sozinho no proximo boot.
     if command -v dkms >/dev/null 2>&1 \
             && dkms status hefesto-rtw88-usb 2>/dev/null | grep -q .; then
         dkms status hefesto-rtw88-usb 2>/dev/null \
@@ -467,17 +315,10 @@ if [ $1 -eq 0 ]; then
                 rm -rf "/usr/src/hefesto-rtw88-usb-${_v}"
             done
         depmod -a >/dev/null 2>&1 || :
-        # belt (simetrico ao uninstall.sh nativo): desarma o reset agressivo a
-        # quente se o patchado ainda estiver carregado (o modulo em uso nunca
-        # e descarregado — o WiFi cairia).
         if [ -e /sys/module/rtw88_usb/parameters/hang_reset ]; then
             printf '0' > /sys/module/rtw88_usb/parameters/hang_reset 2>/dev/null || :
         fi
     fi
-    # Contencao BT: o modulo DKMS hefesto-hid-playstation tambem nasce FORA do
-    # manifesto do rpm (install-host-udev.sh) — mesma simetria. NUNCA
-    # descarrega o modulo em uso: derrubaria TODOS os DualSense, inclusive os
-    # por Bluetooth; o in-tree volta sozinho no proximo boot.
     if command -v dkms >/dev/null 2>&1 \
             && dkms status hefesto-hid-playstation 2>/dev/null | grep -q .; then
         dkms status hefesto-hid-playstation 2>/dev/null \
@@ -488,16 +329,10 @@ if [ $1 -eq 0 ]; then
                 rm -rf "/usr/src/hefesto-hid-playstation-${_v}"
             done
         depmod -a >/dev/null 2>&1 || :
-        # belt (simetrico ao uninstall.sh nativo): devolve o feature_retries a
-        # 0 se o patchado ainda estiver carregado. E lido a cada probe, entao
-        # a proxima conexao ja e vanilla — sem recarregar nada.
         if [ -e /sys/module/hid_playstation/parameters/feature_retries ]; then
             printf '0' > /sys/module/hid_playstation/parameters/feature_retries 2>/dev/null || :
         fi
     fi
-    # O-F-HID-FECHA-A-RESPOSTA: o modulo DKMS hefesto-usb-f-hid tambem nasce
-    # FORA do manifesto do pacote (install-host-udev.sh) — mesma simetria. Nao
-    # descarrega o modulo em uso: o de fabrica volta no proximo carregamento.
     if command -v dkms >/dev/null 2>&1 \
             && dkms status hefesto-usb-f-hid 2>/dev/null | grep -q .; then
         dkms status hefesto-usb-f-hid 2>/dev/null \
@@ -520,9 +355,6 @@ if [ $1 -eq 0 ]; then
             done
         depmod -a >/dev/null 2>&1 || :
     fi
-    # INITRAMFS-01: os `dkms remove` acima limpam /lib/modules, mas o initramfs
-    # guarda uma COPIA dos .ko e seguiria entregando os modulos do hefesto no
-    # boot. Regenera uma vez, best-effort (nunca falha a transacao do rpm).
     if command -v dracut >/dev/null 2>&1; then
         dracut --force >/dev/null 2>&1 || :
     elif command -v update-initramfs >/dev/null 2>&1; then
@@ -532,7 +364,6 @@ fi
 
 %postun
 if [ $1 -eq 0 ]; then
-    # Remocao final — recarrega udev sem nossas regras.
     /usr/sbin/udevadm control --reload-rules || :
     _remocao=/run/hefesto-dualsense4unix-remocao
     if [ ! -L "${_remocao}" ] && [ ! -L "${_remocao}/disparo_do_udev.sh" ] \
@@ -606,8 +437,6 @@ fi
 %{_datadir}/%{app_id}/scripts/bt_rebind_orphans.sh
 %{_datadir}/%{app_id}/scripts/bt_bonds_snapshot.sh
 %{_datadir}/%{app_id}/systemd/hefesto-bt-bonds-snapshot.service
-# Os cinco scripts que o produto EXECUTA (25/08/2026, BG-04) — ver o bloco no
-# %install. Um instalado e nao listado aqui aborta o rpmbuild inteiro.
 %{_datadir}/%{app_id}/scripts/doctor.sh
 %{_datadir}/%{app_id}/scripts/bluez_config.sh
 %{_datadir}/%{app_id}/scripts/disable_steam_input.sh
@@ -616,7 +445,6 @@ fi
 %{_datadir}/%{app_id}/scripts/install_ucm_dualsense.sh
 %{_datadir}/%{app_id}/ucm/DualSense-gancho.conf
 %{_datadir}/%{app_id}/ucm/DualSense-HiFi.conf
-# O protocolo do basico (O-BASICO-MEDIDO-01) — ver o bloco no %install.
 %{_datadir}/%{app_id}/scripts/o_basico.py
 %{_datadir}/%{app_id}/scripts/identidade_do_vpad.py
 %{_datadir}/%{app_id}/scripts/ensaios/a_entrada_que_nasce_sozinha.py
@@ -636,10 +464,6 @@ fi
 %{_datadir}/%{app_id}/scripts/sondas/nucleo-por-processo.bt
 %{_datadir}/%{app_id}/scripts/sondas/trava-por-pad.bt
 %{_datadir}/%{app_id}/scripts/sondas/uhid-raw-request.bt
-# O shared-data do wheel (pyproject.toml): a fabrica de perfis, os modelos das units,
-# o pino do Proton e o recibo que o qualifica (o `hefesto doctor` os acha aqui). O
-# installer os grava no %install junto com o wheel; um instalado e nao listado
-# aborta o rpmbuild inteiro.
 %{_datadir}/%{app_id}/assets/
 %{_datadir}/%{app_id}/docs/
 
@@ -722,7 +546,7 @@ fi
 - Mascara Xbox passa a dizer o que custa: sem giroscopio e sem touchpad no
   jogo (a API do controle de Xbox nao tem os dois)
 - Metricas ganham chave de usuario (`hefesto-dualsense4unix metrics ligar`
-  e HEFESTO_DUALSENSE4UNIX_METRICS_PORT), cumprindo a decisao registrada na ADR-016
+  e HEFESTO_DUALSENSE4UNIX_METRICS_PORT)
 - Quadrado vermelho ao lado dos interruptores curado (icone quebrado do GTK)
 
 * Sat Aug 01 2026 Vitoria Maria <[REDACTED]> - 1:0.6.0-1

@@ -1,11 +1,3 @@
-"""A luz do mic pisca com quem ouve de fora, no canal OU na placa que o alimenta.
-
-No cabo o mesmo microfone tem dois nós: o canal `hefesto_mic_<marca>` e a placa
-física que o alimenta. Um app que grava a placa ouve a voz do controle, e a peça
-A (`ler_quem_ouve`) somava um nó só. A mesa é toda de mentira: o `pactl` é texto,
-o casamento USB é um dublê (o real lê o /sys) e o /proc é uma árvore em `tmp_path`.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -25,7 +17,7 @@ from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     fontes_dualsense,
 )
 from tests.unit import pactl_json_de_mentira as pj
-from tests.unit.test_a_luz_do_mic_diz_quem_te_escuta import _Controle, _Daemon, _MedidorFalso
+from tests.unit.apoio_a_luz_do_mic_diz_quem_te_escuta import _Controle, _Daemon, _MedidorFalso
 
 UM = "aabbcc0000f1"
 OUTRO = "aabbcc0000f2"
@@ -47,14 +39,12 @@ USB_DA_MESA = CasamentoUSB(
 
 
 def _short(nos: dict[int, str]) -> str:
-    """`pactl list sources short` com a forma medida: índice, nome, driver, formato, estado."""
     return "".join(
         f"{indice}\t{nome}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING\n" for indice, nome in nos.items()
     )
 
 
 def _bloco(indice: int, fonte: int, props: dict[str, str], *, corked: bool = False) -> str:
-    """Um `Source Output` do texto longo, com a forma medida."""
     linhas = [
         f"Source Output #{indice}",
         "\tDriver: PipeWire",
@@ -67,7 +57,6 @@ def _bloco(indice: int, fonte: int, props: dict[str, str], *, corked: bool = Fal
 
 
 def _de_fora(nome: str, pid: int) -> dict[str, str]:
-    """As propriedades de um gravador alheio ao Hefesto."""
     return {
         "client.api": "pipewire-pulse",
         "application.name": nome,
@@ -78,7 +67,6 @@ def _de_fora(nome: str, pid: int) -> dict[str, str]:
 
 
 def _o_alimentador(uniq: str, pid: int) -> dict[str, str]:
-    """O gravador do próprio Hefesto: o `pacat` que enche o canal, com as propriedades dele."""
     return {
         **canal.propriedades_do_canal(uniq),
         "application.name": "hefesto-canal-do-microfone",
@@ -89,7 +77,6 @@ def _o_alimentador(uniq: str, pid: int) -> dict[str, str]:
 
 @pytest.fixture
 def proc(tmp_path: Path) -> Path:
-    """Um /proc de mentira: cada pid filho do 1, com a linha de comando do gravador."""
     raiz = tmp_path / "proc"
     for pid in (4001, 4002, 4003):
         pasta = raiz / str(pid)
@@ -105,7 +92,6 @@ def _mesa_de_mentira(
     streams: list[str],
     usb: CasamentoUSB | None,
 ) -> None:
-    """Põe o servidor de som e o casamento USB de mentira atrás do `pactl` e do /sys."""
 
     def pactl(argv: list[str]) -> tuple[int, str]:
         chave = " ".join(argv[1:])
@@ -132,7 +118,6 @@ NOS_DOS_DOIS = {
 def test_o_gravador_na_placa_do_a_acende_o_a_e_so_o_a(
     monkeypatch: pytest.MonkeyPatch, proc: Path
 ) -> None:
-    """Régua 1: o canal de pé, o gravador de fora na PLACA do A. Pausado entra no pausados."""
     _mesa_de_mentira(
         monkeypatch,
         NOS_DOS_DOIS,
@@ -154,7 +139,6 @@ def test_o_gravador_na_placa_do_a_acende_o_a_e_so_o_a(
 def test_o_gravador_no_canal_do_b_nao_acende_o_a(
     monkeypatch: pytest.MonkeyPatch, proc: Path
 ) -> None:
-    """Régua 2: ouvinte alheio não acende este controle, em qualquer dos dois nós."""
     _mesa_de_mentira(
         monkeypatch,
         NOS_DOS_DOIS,
@@ -170,7 +154,6 @@ def test_o_gravador_no_canal_do_b_nao_acende_o_a(
 def test_o_alimentador_do_canal_na_placa_nao_acende_ninguem(
     monkeypatch: pytest.MonkeyPatch, proc: Path
 ) -> None:
-    """Régua 3: o `hefesto-canal-do-microfone` lê a placa do A e não conta como ouvinte."""
     _mesa_de_mentira(
         monkeypatch,
         NOS_DOS_DOIS,
@@ -187,12 +170,6 @@ def test_o_alimentador_do_canal_na_placa_nao_acende_ninguem(
 def test_o_laco_inteiro_pisca_o_a_pelo_gravador_da_placa(
     monkeypatch: pytest.MonkeyPatch, proc: Path
 ) -> None:
-    """Régua 4: `luz_do_mic_loop` com a peça A de verdade: o A pisca e a tela diz quem o ouve.
-
-    No cabo o pisca é o som captado, com ou sem ouvinte
-    (O-MICROFONE-GANHA-O-MODO-E-A-LUZ-QUE-PULSA-01): o som entra só no A, e o gravador da placa
-    chega à tela pela peça A.
-    """
     _mesa_de_mentira(
         monkeypatch,
         NOS_DOS_DOIS,
@@ -238,7 +215,6 @@ def test_o_laco_inteiro_pisca_o_a_pelo_gravador_da_placa(
 def test_no_radio_o_canal_e_o_unico_no_e_a_conta_e_a_de_sempre(
     monkeypatch: pytest.MonkeyPatch, proc: Path
 ) -> None:
-    """Régua 5: sem placa nenhuma, o gravador no canal acende o controle como antes."""
     _mesa_de_mentira(
         monkeypatch,
         {700: CANAL_RADIO},
@@ -255,7 +231,6 @@ def test_no_radio_o_canal_e_o_unico_no_e_a_conta_e_a_de_sempre(
 def test_a_placa_de_outro_aparelho_nao_acende_o_do_radio(
     monkeypatch: pytest.MonkeyPatch, proc: Path
 ) -> None:
-    """Régua 6a: o veto do USB. A placa de um aparelho que não está na mesa não é do rádio."""
     _mesa_de_mentira(
         monkeypatch,
         {700: CANAL_RADIO, 710: PLACA_DE_FORA_DA_MESA},
@@ -271,7 +246,6 @@ def test_a_placa_de_outro_aparelho_nao_acende_o_do_radio(
 def test_dois_nos_do_kernel_sem_dono_nao_acendem_um_controle_so(
     monkeypatch: pytest.MonkeyPatch, proc: Path
 ) -> None:
-    """Régua 6b: sem USB e sem identidade no nome, dois nós do kernel não casam com ninguém."""
     nos = {700: CANAL_RADIO, 710: f"{_ALSA}-00.a", 711: f"{_ALSA}-00.b"}
     _mesa_de_mentira(
         monkeypatch,
@@ -291,7 +265,6 @@ def test_dois_nos_do_kernel_sem_dono_nao_acendem_um_controle_so(
 def test_antes_do_canal_subir_a_placa_entra_uma_vez_so(
     monkeypatch: pytest.MonkeyPatch, proc: Path
 ) -> None:
-    """Régua 7: só a placa (o «Nativo», ou o canal ainda não subiu). Um gravador, uma vez."""
     _mesa_de_mentira(
         monkeypatch,
         {710: PLACA_UM},

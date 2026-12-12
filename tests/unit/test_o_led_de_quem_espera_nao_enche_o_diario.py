@@ -1,11 +1,3 @@
-"""O-LED-DE-QUEM-ESPERA-NO-LUGAR-NAO-ENCHE-O-DIARIO-01: quem espera no lugar não enche o diário.
-
-Enquanto um jogador espera no lugar guardado (D-2410-O-LUGAR-GUARDADO-ESPERA-NOS-QUATRO),
-o `_retry_spawn` faz o ciclo cheio a cada tique, e o ciclo cheio termina no
-`_apply_coop_player_leds`. No caminho do sysfs (sem a camada do co-op), o ausente
-não tem nó, e o aviso `coop_player_led_indisponivel` saía uma vez por tique.
-A régua roda a mesa mista, de dois a quatro jogadores, e conta as linhas.
-"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -78,8 +70,6 @@ class _Vpad:
 
 
 class _No:
-    """O nó de LED do sysfs de um controle presente: guarda o que lhe escreveram."""
-
     def __init__(self, escritas: list[tuple[str, tuple[bool, ...]]], mac: str) -> None:
         self.escritas = escritas
         self.mac = mac
@@ -107,8 +97,6 @@ class _Registro:
 
 
 class _Mesa:
-    """Os nós de evdev e de LED de cada controle, e um watch que só dispara na mudança."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, nos: dict[str, str]) -> None:
         self.nos = dict(nos)
         self.leds = set(nos)
@@ -229,7 +217,6 @@ def test_quem_volta_ao_lugar_acende_o_numero_dele(monkeypatch: pytest.MonkeyPatc
 
 
 def test_na_troca_de_transporte_o_aviso_sai_uma_vez(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A troca de transporte, sem o nó novo ainda, segura o vpad e tem o mesmo padrão."""
     m = _Mesa(monkeypatch, QUATRO)
     m.em_troca.add(P2)
     with structlog.testing.capture_logs() as registros:
@@ -253,7 +240,6 @@ def test_na_troca_de_transporte_o_aviso_sai_uma_vez(monkeypatch: pytest.MonkeyPa
 
 
 def _a_lampada_do_registro(m: _Mesa) -> None:
-    """O `numero_da_lampada` do registro de verdade: o ausente não tem número a acender."""
     m.registro.numero_da_lampada = (  # type: ignore[attr-defined]
         lambda uniq, assign=True: m.registro.slots.get(uniq)
         if uniq in m.registro.ligados else None
@@ -279,7 +265,6 @@ def _planos(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 def test_a_ordem_segue_enquanto_alguem_espera_no_lugar(
     monkeypatch: pytest.MonkeyPatch, mesa: str, nos: dict[str, str], esperam: tuple[str, ...]
 ) -> None:
-    """Com a carta do ausente em ``None``, o `_ordenar` saía cedo e ninguém se ordenava."""
     m = _Mesa(monkeypatch, nos)
     _a_lampada_do_registro(m)
     m.sai(*esperam)
@@ -291,7 +276,6 @@ def test_a_ordem_segue_enquanto_alguem_espera_no_lugar(
 def test_o_vpad_de_quem_espera_nunca_e_recriado_pela_ordem(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Quem espera fica parado e vivo no lugar dele no jogo, mesmo com a ordem fora."""
     m = _Mesa(monkeypatch, QUATRO)
     _a_lampada_do_registro(m)
     m.sai(P2)
@@ -307,11 +291,6 @@ def test_o_vpad_de_quem_espera_nunca_e_recriado_pela_ordem(
 def test_sem_o_jogo_na_autoridade_a_ordem_nao_recria_quem_espera(
     monkeypatch: pytest.MonkeyPatch, p3_slot: int
 ) -> None:
-    """O jogo soltou a autoridade com o P2 à espera, antes do `sync` soltá-lo.
-
-    Sem a autoridade os `fixos` ficam vazios, como o posto vago do P1; a carta
-    de quem espera também não vale, e a ordem sai cedo em vez de recriar o vpad.
-    """
     m = _Mesa(monkeypatch, QUATRO)
     _a_lampada_do_registro(m)
     m.sai(P2)

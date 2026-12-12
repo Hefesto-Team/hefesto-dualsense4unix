@@ -1,17 +1,3 @@
-"""O rumble que o jogo segura não expira em três segundos — O-RUMBLE-QUE-O-JOGO-SEGURA.
-
-Medido em 02/11/2026 no diário: sete `uhid_rumble_preso_expirado` em uma hora de jogo, todos
-aos 3,0 s de silêncio, em P1, P2 e P3, seis deles com o motor fraco sustentado `(40, 0)`. O
-vpad cortava a vibração que o jogo vivo segurava sem repetir o pedido.
-
-A régua: com um leitor vivo, o motor dura 60 s de silêncio em P1 a P4 juntos, no DualSense e
-no Edge, pelo uhid e pelo gadget; sem leitor (nenhum, só um zumbi ou só um parado) por duas
-consultas, o físico recebe `(0, 0)` uma vez, com o motivo no diário; o `UHID_CLOSE` segue
-soltando na hora; e a consulta que dorme não segura a bomba. No Xbox, o pad uinput mantém o
-pedido pelo tempo que o jogo declarou. Os pads leem e escrevem num `pipe`, e o `/proc` da
-consulta é uma árvore de mentira.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -43,8 +29,6 @@ class _Relogio:
 
 
 class _Diario:
-    """O `logger` do módulo: guarda o evento e os campos de cada linha."""
-
     def __init__(self) -> None:
         self.linhas: list[tuple[str, dict[str, Any]]] = []
 
@@ -74,8 +58,6 @@ def _evento_uhid(report: bytes) -> bytes:
 
 
 class _Mesa:
-    """Quatro pads de um caminho, cada um com o seu `pipe` e o seu motor."""
-
     def __init__(self, caminho: str, modo: int, relogio: _Relogio) -> None:
         self.caminho = caminho
         self.pads: list[uhid.UhidDualSense] = []
@@ -153,8 +135,6 @@ def mesa_de(monkeypatch: pytest.MonkeyPatch, relogio: _Relogio) -> Iterator[Any]
 
 
 class _ProcDeMentira:
-    """Um `/proc` com um jogo por pad: o descritor no nó dele e o estado no `stat`."""
-
     def __init__(self, raiz: Path) -> None:
         self.raiz = raiz / "proc"
         self.raiz.mkdir()
@@ -198,7 +178,6 @@ def test_o_motor_que_o_jogo_segura_dura_enquanto_o_jogo_le(
     mesa_de: Any, proc: _ProcDeMentira, relogio: _Relogio, diario: _Diario,
     caminho: str, modo: int,
 ) -> None:
-    """`D-0311-O-TEMPO-NAO-SOLTA-O-MOTOR-QUE-O-JOGO-PEDIU`: o tempo não solta o motor."""
     mesa = mesa_de(caminho, modo)
     for pad in mesa.pads:
         proc.jogo(100 + pad.player, [proc.no(pad.player)])
@@ -252,7 +231,6 @@ def test_o_jogo_morto_solta_o_motor_uma_vez_com_o_motivo(
 def test_uma_consulta_sem_leitor_entre_duas_com_leitor_nao_solta(
     mesa_de: Any, proc: _ProcDeMentira, relogio: _Relogio, caminho: str, modo: int,
 ) -> None:
-    """O jogo que troca de descritor some numa consulta e volta na seguinte."""
     mesa = mesa_de(caminho, modo)
     pad = mesa.pads[0]
     proc.jogo(101, [proc.no(1)])
@@ -382,7 +360,6 @@ def test_o_nao_sei_mantem_o_motor(
     mesa_de: Any, relogio: _Relogio, diario: _Diario, monkeypatch: pytest.MonkeyPatch,
     caminho: str, modo: int, duvida: str,
 ) -> None:
-    """O pad sem nó, o `/proc` ilegível, o orçamento estourado e a consulta que cai não soltam."""
 
     def consulta(_pad: uhid.UhidDualSense) -> tuple[bool | None, str]:
         if duvida == "a_consulta_cai":
@@ -408,7 +385,6 @@ def test_o_nao_sei_mantem_o_motor(
 def test_o_event_do_pad_conta_como_leitor(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, relogio: _Relogio, caminho: str,
 ) -> None:
-    """O jogo que lê o pad só pelo evdev (o FF do `event`) segura o motor como o do `hidraw`."""
     from hefesto_dualsense4unix.integrations import no_do_vpad
 
     dev, dev_input = tmp_path / "dev", tmp_path / "dev-input"

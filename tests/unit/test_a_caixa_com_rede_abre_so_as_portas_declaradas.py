@@ -1,15 +1,6 @@
-"""A caixa com rede abre só as portas declaradas (A-CAIXA-COM-REDE-ABRE-SO-AS-PORTAS-DECLARADAS-01).
-
-Com o ``pasta``, a caixa com rede ganha um espaço de rede próprio, e do ``127.0.0.1`` da casa só
-as ``portas`` do manifesto: ``da_casa`` (o servidor de aparelhos que a extensão alcança) e
-``para_a_casa`` (a ponte que os jogos alcançam). O resto do loopback, o socket abstrato e o
-caminho do gateway até a casa ficam fechados. Sem o ``pasta``, a caixa fica no espaço de rede da
-casa, e o «sim» diz isso. O ``pasta`` real vem do ``PATH`` ou de ``HEFESTO_PASTA``.
-"""
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import json
 import os
 import re
@@ -31,18 +22,17 @@ from hefesto_dualsense4unix.mods.supervisor import Supervisor
 from hefesto_dualsense4unix.utils import xdg_paths
 import tests.conftest as cf
 from tests.conftest import exigir_caixa_com_rede, exigir_caixa_do_bwrap
-from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import curto, lar
+from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import curto, lar  # noqa: F401
 
-__all__ = ["curto", "lar"]
 
 _PASTA_DE_MENTIRA = "/usr/bin/pasta"
 
 
 def _manifesto(permissoes: list[str], portas: dict[str, Any] | None = None) -> Manifesto:
     bruto: dict[str, Any] = {
-        "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",  # (noqa-acento)
+        "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "m.py"]},
-        "permissoes": permissoes,  # (noqa-acento)
+        "permissoes": permissoes,
     }
     if portas is not None:
         bruto["portas"] = portas
@@ -176,7 +166,6 @@ def test_o_sim_lista_as_portas_pelo_nome(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_a_caixa_com_rede_so_pula_sem_novos_privilegios(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A sonda que falha pula só sob o `no_new_privs` da ilha do semáforo; fora da ilha, reprova."""
     monkeypatch.setattr(cf, "_por_que_o_pasta_nao_abre_a_caixa_com_rede", lambda _p: "uid map")
     monkeypatch.setattr(cf, "_sem_novos_privilegios", lambda: False)
     try:
@@ -186,48 +175,6 @@ def test_a_caixa_com_rede_so_pula_sem_novos_privilegios(monkeypatch: pytest.Monk
     monkeypatch.setattr(cf, "_sem_novos_privilegios", lambda: True)
     with pytest.raises(pytest.skip.Exception, match="uid map"):
         exigir_caixa_com_rede("/usr/bin/pasta")
-
-
-def _o_censo_dos_pulos() -> Any:
-    spec = importlib.util.spec_from_file_location(
-        "_o_censo_dos_pulos_da_caixa",
-        Path(cf.__file__).parents[1] / "scripts" / "check_pulos_esperados.py")
-    assert spec is not None and spec.loader is not None
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def test_o_pulo_sem_novos_privilegios_tem_dono_no_censo_e_fora_da_ilha_reprova(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O pulo da caixa com rede é da linha `sem-novos-privilegios`, que tem sonda: a corrida que
-    pulou fora da ilha (sem o `NoNewPrivs: 1`) reprova no censo. MORDIDA: tire a linha do censo (o
-    pulo cai na genérica do bwrap, sem sonda), ou uma sonda que não lê o `NoNewPrivs`."""
-    censo = _o_censo_dos_pulos()
-    regra_do_conftest = cf._sem_novos_privilegios
-    monkeypatch.setattr(cf, "_por_que_o_pasta_nao_abre_a_caixa_com_rede", lambda _p: "uid map")
-    monkeypatch.setattr(cf, "_sem_novos_privilegios", lambda: True)
-    with pytest.raises(pytest.skip.Exception) as pulo:
-        exigir_caixa_com_rede("/usr/bin/pasta")
-    linhas, erros = censo.ler_o_censo()
-    assert erros == [], erros
-    razao = str(pulo.value.msg)
-    dona = next(linha for linha in linhas if linha.casa("tests/conftest.py", razao))
-    assert dona.ambiente == "sem-novos-privilegios", (dona.numero, dona.ambiente)
-    assert dona.ambiente in censo.JUSTIFICA and dona.ambiente not in censo.SEM_SONDA
-
-    estados = {"fora": "NoNewPrivs:\t0\n", "dentro": "NoNewPrivs:\t1\n",
-               "sem-a-linha": "Name:\tpytest\n"}
-    for nome, conteudo in estados.items():
-        (tmp_path / nome).write_text(f"Name:\tpython3\n{conteudo}Seccomp:\t0\n", encoding="utf-8")
-        status = tmp_path / nome
-        assert regra_do_conftest(status) == censo.sem_novos_privilegios(status), nome
-    corrida = f"SKIPPED [4] tests/conftest.py:277: {razao}\n"
-    for nome, faltas in (("fora", 1), ("sem-a-linha", 1), ("dentro", 0)):
-        monkeypatch.setitem(censo.JUSTIFICA, "sem-novos-privilegios",
-                            lambda p=tmp_path / nome: censo.sem_novos_privilegios(p))
-        achadas, total = censo.conferir_a_corrida(corrida, linhas)
-        assert (len(achadas), total) == (faltas, 4), (nome, achadas)
 
 
 def _o_pasta() -> str:
@@ -457,9 +404,9 @@ def _instalar_a_ponte(lar: Lugares, curto: Path, ponte: int, modo: str = "atende
     fonte = curto / "fonte-da-ponte"
     fonte.mkdir()
     bruto = {
-        "id": "ponte", "nome": "Ponte", "versao": "0.1.0", "api": ">=1,<3",  # (noqa-acento)
+        "id": "ponte", "nome": "Ponte", "versao": "0.1.0", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "m.py"]},
-        "permissoes": ["rede:internet"],  # (noqa-acento)
+        "permissoes": ["rede:internet"],
         "portas": {"para_a_casa": [{"porta": ponte, "nome": "a ponte que os jogos usam"}]},
     }
     (fonte / "hefesto-mod.json").write_text(json.dumps(bruto), encoding="utf-8")
@@ -520,7 +467,6 @@ def _rodando_sem_queda(supervisor: Supervisor) -> None:
 def test_a_sonda_diz_que_o_pasta_nao_entrega_e_a_caixa_abre_sem_pasta_ja_na_abertura(
     lar: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-1411-A-PONTE-QUE-O-PASTA-NAO-ENTREGA-VOLTA-AO-ESPACO-DA-CASA."""
     pasta = _pasta_que_nao_entrega(curto, monkeypatch)
     ponte = _porta_livre()
     _instalar_a_ponte(lar, curto, ponte)

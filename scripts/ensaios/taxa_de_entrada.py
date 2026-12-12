@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""taxa_de_entrada.py — a taxa real de reports de entrada, cabo x rádio."""
 
 from __future__ import annotations
 
@@ -38,8 +37,6 @@ EIXOS_DO_ACELEROMETRO = {ecodes.ABS_X, ecodes.ABS_Y, ecodes.ABS_Z}
 
 
 class Contagem:
-    """Quantos eventos de cada canal saíram de um nó, e por quanto tempo."""
-
     def __init__(self, caminho: str, nome: str, dono: Aparelho) -> None:
         self.caminho = caminho
         self.nome = nome
@@ -56,7 +53,6 @@ class Contagem:
 
 
 def _nos_de_entrada(aparelho: Aparelho) -> list[tuple[str, str]]:
-    """Os `/dev/input/eventN` que pertencem a este hidraw, achados por sysfs."""
     achados: list[tuple[str, str]] = []
     raiz = os.path.join(aparelho.dir_device, "input")
     if not os.path.isdir(raiz):
@@ -73,7 +69,6 @@ def _nos_de_entrada(aparelho: Aparelho) -> list[tuple[str, str]]:
 
 
 def medir(contagens: list[Contagem], segundos: float) -> list[str]:
-    """Conta eventos por canal durante `segundos`. Devolve as falhas de abertura."""
     seletor = selectors.DefaultSelector()
     falhas: list[str] = []
     abertos: dict[int, Contagem] = {}
@@ -127,7 +122,6 @@ def medir(contagens: list[Contagem], segundos: float) -> list[str]:
 
 
 def _valor(contagem: Contagem, quantos: int, grab: str) -> str:
-    """O texto de uma célula — e o zero DEPENDE do grab, medido, não inferido."""
     if quantos == 0:
         return leitura_de_zero(grab)
     return f"{contagem.hz(quantos):.1f} Hz"

@@ -1,11 +1,3 @@
-"""O-REGISTRO-DO-PREFIXO-PERDE-O-SOM-QUE-NAO-EXISTE-MAIS-01 (15/10/2026).
-
-O prefixo guarda toda saída e entrada de som que o Wine já viu (medido em 12/10:
-de 9 a 17 Render por prefixo, até 13 ausentes), e o jogo com a biblioteca da Sony
-varre todas. O curador do lançamento poda, com as mesmas travas: a chave ausente
-(`DeviceState=4`) e a do nó da casa que não está vivo no `pactl`, achada pelo mapa
-do `user.reg`. Os registros de mentira têm o formato real do prefixo.
-"""
 from __future__ import annotations
 
 import uuid
@@ -166,24 +158,20 @@ class TestAPodaTiraSoOQueNaoExisteMais:
             assert fica in poda.usuario
 
     def test_a_chave_fora_do_som_com_devicestate_4_fica(self) -> None:
-        """MORDIDA: apague pelo `DeviceState` sem olhar o caminho, e a chave de fora sai."""
         poda = ks.podar_o_som(SISTEMA, _usuario(), VIVOS)
         assert _fora() in poda.sistema
 
     def test_o_no_vivo_da_casa_fica(self) -> None:
-        """MORDIDA: pode sem a lista do `pactl`, e o nó vivo some do registro."""
         poda = ks.podar_o_som(SISTEMA, _usuario(), VIVOS)
         assert _com_guid(poda.sistema, CASA_VIVO)
         assert poda.usuario is not None and NO_VIVO in poda.usuario
 
     def test_os_nos_mortos_se_acham_pelo_mapa_do_user_reg(self) -> None:
-        """MORDIDA: ignore o mapa do `user.reg`, e os dois nós mortos ficam no registro."""
         poda = ks.podar_o_som(SISTEMA, _usuario(), VIVOS)
         assert _com_guid(poda.sistema, CASA_MORTO) == []
         assert _com_guid(poda.sistema, CASA_MORTO_CAPTURA) == []
 
     def test_o_servidor_calado_poda_so_os_ausentes(self) -> None:
-        """Não saber quem está vivo não é saber que morreu."""
         poda = ks.podar_o_som(SISTEMA, _usuario(), None)
         assert poda.podados == 3
         assert _com_guid(poda.sistema, CASA_MORTO) and _com_guid(poda.sistema, CASA_VIVO)
@@ -238,7 +226,6 @@ class TestOCuradorPodaComAsMesmasTravas:
         assert not list((compat / "pfx").glob("*.bak.hefesto-audio-ks"))
 
     def test_sem_podar_o_registro_do_som_fica_como_estava(self, tmp_path: Path) -> None:
-        """O uninstall e a carona do daemon chamam sem `podar`: só os blocos do KS mudam."""
         compat = _prefixo(tmp_path)
         r = ks.aplicar(compat, controles=[], proc=tmp_path / "proc", carimbo=1)
         assert r.podados == 0
@@ -266,8 +253,6 @@ class TestOCuradorPodaComAsMesmasTravas:
 
 
 class TestOData4VelhoNaoMandaNoControleNovo:
-    """O GE-Proton11-8 (0207) guarda os endpoints Sony; o par bus/dev se repete."""
-
     @staticmethod
     def _com_container(d4: bytes) -> str:
         g = (0x0CE6054C).to_bytes(4, "little") + (3).to_bytes(2, "little")
@@ -280,7 +265,6 @@ class TestOData4VelhoNaoMandaNoControleNovo:
         )
 
     def test_a_entrada_velha_do_mesmo_par_nao_e_colhida(self) -> None:
-        """MORDIDA: tire o filtro, e o Data4 do aparelho que saiu vira o do novo."""
         novo = ks.Controle(pid=0x0CE6, bus=3, dev=28, usec=222)
         texto = _sistema(self._com_container((111).to_bytes(8, "little")))
         assert ks.data4_do_dono(texto, novo) == []

@@ -1,36 +1,3 @@
-"""O doctor olha as extensões.
-
-Sprint O-DOCTOR-OLHA-AS-EXTENSOES-01. Decisão D-2911-O-DOCTOR-OLHA-AS-EXTENSOES.
-
-Medido em 06/11/2026: o doctor não dizia nada de extensão, o ``mod listar`` dizia ``desligada``
-com o motivo vazio («você desligou» e «falta aceitar» liam-se igual) e os contadores da fonte de
-fora, que só existem dentro do serviço, não chegavam ao doctor. A cura: um dono da frase de cada
-estado (``cmd_mod.situacao_da_extensao``), lido pelo ``mod listar`` e pelo bloco «extensões» do
-doctor (ligada e viva, parada, desligada por gesto em tal data, à espera do «sim», a conta de
-recusas da porta por motivo); o laço do tato sobe ao store a conta da fonte de fora (o mesmo
-caminho da conta do corpo) e o doctor a diz, do serviço todo; e o bloco traz a caixa (bwrap,
-pasta, xdg-dbus-proxy), com o comando que instala quando falta. O doctor só lê: nada de escrita,
-nem de sudo.
-
-MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
-
-- o ``mod listar`` com a conta repetida noutro dono (o ``situacao_da_extensao`` trocado por um
-  texto fixo ali) reprova ``test_o_listar_e_o_doctor_leem_do_mesmo_dono``;
-- o ``quando_foi_o_gesto`` que devolve vazio reprova
-  ``test_a_desligada_por_gesto_diz_quando_nos_dois``;
-- o ``entrada.espera_o_sim or`` e a conta do manifesto tirados reprovam
-  ``test_a_que_espera_o_sim_diz_que_espera_nos_dois``;
-- a linha da fonte de fora fora do ``_daemon_checks`` reprova
-  ``test_o_doctor_diz_a_conta_da_fonte_de_fora_que_o_servico_subiu``;
-- o laço do tato sem a subida (o ``andar`` direto da fonte de fora) reprova
-  ``test_o_laco_do_tato_sobe_a_conta_da_fonte_de_fora_ao_store``;
-- a subida que soma o total em vez da diferença reprova
-  ``test_a_subida_leva_so_a_diferenca_ao_store``;
-- a linha do ``pasta`` tirada reprova ``test_a_caixa_sem_pasta_vem_em_aviso_com_o_comando``;
-- o ``sudo apt install`` fixo no lugar do ``gesto_de_instalar`` reprova
-  ``test_o_gesto_de_instalar_a_caixa_e_o_desta_instalacao`` (dnf, pacman e o genérico);
-- o ``_limpo`` arrancado reprova ``test_o_nome_e_a_linha_de_fora_saem_sem_caractere_de_controle``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -81,7 +48,6 @@ def _instalada(a07: Any, ctx: Any, tmp_path: Any, mod_id: str = "toque", **mais:
 
 
 def test_a_ligada_e_viva_diz_viva_nos_dois(lar, ctx, tmp_path) -> None:
-    """D-2911-O-DOCTOR-OLHA-AS-EXTENSOES."""
     a07 = _a07()
     _instalada(a07, ctx, tmp_path)
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
@@ -143,7 +109,6 @@ def test_o_preparo_que_falhou_vira_aviso(lar, ctx, tmp_path) -> None:
 
 
 def test_a_conta_da_porta_sai_por_motivo_e_sem_endereco(lar, ctx, tmp_path) -> None:
-    """Mesa mista: o pedido recusado de um controle no rádio não leva o endereço dele."""
     a07 = _a07()
     _instalada(a07, ctx, tmp_path)
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
@@ -170,7 +135,6 @@ def test_a_conta_velha_ou_abaixo_do_piso_nao_vira_linha(lar, ctx, tmp_path) -> N
 
 def test_o_listar_e_o_doctor_leem_do_mesmo_dono(
         lar, ctx, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Trocar a frase no dono troca nos dois: nenhum repete a conta."""
     a07 = _a07()
     _instalada(a07, ctx, tmp_path)
     monkeypatch.setattr(cm, "situacao_da_extensao",
@@ -209,8 +173,6 @@ def test_a_caixa_sem_pasta_vem_em_aviso_com_o_comando(monkeypatch: pytest.Monkey
 ])
 def test_o_gesto_de_instalar_a_caixa_e_o_desta_instalacao(
         monkeypatch: pytest.MonkeyPatch, formato: str, gesto: str) -> None:
-    """Qualquer computador: o comando é o da distribuição que instalou o Hefesto, pelo dono da
-    frase (``storm_doctor.gesto_de_instalar``), e nunca o ``apt`` de uma só."""
     import shutil
 
     from hefesto_dualsense4unix.integrations import storm_doctor

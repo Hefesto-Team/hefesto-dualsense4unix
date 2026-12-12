@@ -15,7 +15,6 @@ Uso:
       e roda assets/pipewire-backport/prova/reproduzir.sh nos dois. Com a cura, 0 pendurados;
       sem a cura, todos. Precisa de meson, ninja e gcc, e do wireplumber e do wpctl no PATH.
   scripts/construir_pipewire_backport.sh --conferir-metadata ARQ
-      # só a pergunta do passo 3, sobre ARQ
   HEFESTO_PIPEWIRE_CACHE=/outro scripts/construir_pipewire_backport.sh
   HEFESTO_PIPEWIRE_JOBS=4 scripts/construir_pipewire_backport.sh
 AJUDA

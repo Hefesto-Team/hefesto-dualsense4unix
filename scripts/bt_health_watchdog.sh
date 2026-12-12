@@ -393,7 +393,6 @@ while IFS= read -r OBJ; do
     fi
 done <<<"${DEVICE_PATHS}"
 
-
 vigia_sdp_cache
 
 vigia_rebind_orfaos

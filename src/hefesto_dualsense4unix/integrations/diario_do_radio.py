@@ -1,5 +1,3 @@
-"""diario_do_radio.py — o diário comum e a trava de quem mexe no rádio."""
-
 from __future__ import annotations
 
 import contextlib
@@ -49,7 +47,6 @@ PONTE_DESCEU = "ponte desceu"
 
 
 def _a_suite_esta_rodando() -> bool:
-    """A mesma pergunta de ``gesto_de_reconexao._a_suite_esta_rodando``."""
     return bool(os.environ.get("PYTEST_CURRENT_TEST")) or "pytest" in sys.modules
 
 
@@ -60,7 +57,6 @@ def _lar_de_estado() -> Path:
 
 
 def caminho_do_diario() -> Path:
-    """O diário do usuário que roda o produto."""
     desvio = os.environ.get(ENV_DIARIO, "").strip()
     if desvio:
         return Path(desvio)
@@ -68,7 +64,6 @@ def caminho_do_diario() -> Path:
 
 
 def caminho_do_diario_do_root() -> Path | None:
-    """O diário dos motores root, ou ``None`` com a suíte no ar sem desvio."""
     desvio = os.environ.get(ENV_DIARIO_DO_ROOT, "").strip()
     if desvio:
         return Path(desvio)
@@ -78,7 +73,6 @@ def caminho_do_diario_do_root() -> Path | None:
 
 
 def caminho_da_trava() -> Path:
-    """A trava que este processo vai disputar."""
     desvio = os.environ.get(ENV_TRAVA, "").strip()
     if desvio:
         return Path(desvio)
@@ -92,7 +86,6 @@ def caminho_da_trava() -> Path:
 
 
 def a_trava_e_comum(caminho: Path) -> bool:
-    """A trava em ``caminho`` é a que o root também disputa?"""
     return caminho == TRAVA_COMUM
 
 
@@ -101,7 +94,6 @@ def _agora_iso(carimbo: float) -> str:
 
 
 def _anexar(caminho: Path, dado: bytes) -> None:
-    """Uma linha no fim do arquivo, com rotação, sem intercalar escritores."""
     caminho.parent.mkdir(parents=True, exist_ok=True)
     bandeiras = os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW
     for _ in range(5):
@@ -139,7 +131,6 @@ def registrar(
     agora: float | None = None,
     **campos: Any,
 ) -> dict[str, Any]:
-    """Uma ação de rádio no diário. Devolve a entrada, escrita ou não."""
     if not quem or not o_que:
         raise ValueError("uma entrada do diário precisa de quem e do quê")
     carimbo = time.time() if agora is None else agora
@@ -204,7 +195,6 @@ def ler(
     desde: float | None = None,
     limite: int | None = None,
 ) -> list[dict[str, Any]]:
-    """As entradas dos dois diários, em ordem de hora. Nunca levanta."""
     if caminhos is None:
         fontes = _com_o_girado(caminho_do_diario())
         do_root = caminho_do_diario_do_root()
@@ -226,7 +216,6 @@ def ler(
 def pontes_de_pe(
     entradas: Iterable[dict[str, Any]], instante: float
 ) -> dict[str, set[tuple[str, str]]]:
-    """``{adaptador: {(controle, tipo)}}`` das pontes de pé em ``instante``."""
     de_pe: dict[tuple[str, str], str] = {}
     for entrada in entradas:
         if float(entrada.get("carimbo", 0.0)) > instante:
@@ -250,8 +239,6 @@ def pontes_de_pe(
 
 
 class TravaOcupadaError(RuntimeError):
-    """O prazo acabou e a trava continuou com outro motor."""
-
     def __init__(self, dono: str, espera_s: float) -> None:
         self.dono = dono
         self.espera_s = espera_s
@@ -262,7 +249,6 @@ class TravaOcupadaError(RuntimeError):
 
 
 def dono_da_trava(caminho: Path) -> str:
-    """Quem pegou a trava por último, como ele se escreveu na trava. ``""`` = não sei."""
     try:
         texto = caminho.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -271,7 +257,6 @@ def dono_da_trava(caminho: Path) -> str:
 
 
 def _abrir_a_trava(caminho: Path) -> tuple[int, bool]:
-    """``(fd, dá para escrever o dono)``. O ``flock`` vale em fd só de leitura."""
     with contextlib.suppress(OSError):
         caminho.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -298,7 +283,6 @@ def trava_do_radio(
     relogio: Callable[[], float] = time.monotonic,
     dormir: Callable[[float], None] = time.sleep,
 ) -> Iterator[float]:
-    """Segura a trava do rádio enquanto o bloco roda. Entrega quanto esperou."""
     alvo = caminho or caminho_da_trava()
     fd, escreve = _abrir_a_trava(alvo)
     try:

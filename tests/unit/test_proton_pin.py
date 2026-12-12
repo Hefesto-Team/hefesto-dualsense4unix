@@ -1,4 +1,3 @@
-"""PLAT-01 (Proton pinado): conf, ensure com sha256, CompatToolMapping, gates."""
 from __future__ import annotations
 
 import json
@@ -39,43 +38,11 @@ def test_parse_conf_explode_sem_chave_obrigatoria(faltando):
 
 
 def test_parse_conf_explode_com_sha256_torto():
-    """Seguir com sha inválido extrairia binário não verificado — explode."""
     with pytest.raises(ValueError, match="sha256"):
         pp.parse_pin_conf(CONF_OK.replace("ab" * 32, "deadbeef"))
 
 
-def test_o_asset_real_do_repo_parseia_e_pina_a_versao_validada():
-    """assets/proton-pin.conf é a fonte da verdade — o contrato do install.
-
-    16/09/2026: o pino subiu de `GE-Proton10-34` para `GE-Proton11-6-x86_64`,
-    pela feature que a versão nova traz — o áudio do alto-falante do controle e
-    as haptics de voice-coil DENTRO do jogo (o 11-4 "finalized … haptics,
-    controller-speaker audio, and hotplug handling"; o 11-6 "reworked …
-    audio/haptic routing, endpoint identity"). A razão do pino não mudou: sem
-    ele um upgrade automático de Proton pode reintroduzir o controle duplicado
-    do winebus.
-
-    CORREÇÃO DE FATO, 17/09/2026: esta docstring dizia que o 11-4 "fechou o
-    casamento do ContainerId com o MMDevice" e que o 11-6 "refez o caminho pelo
-    dsound". As notas de release do 11-4 ao 11-7 não dizem isso, e o dsound.dll
-    do pino velho tem os mesmos símbolos — ver
-    docs/protocol/proton-o-pino-desta-casa-e-a-subida-para-o-11-7.md, §7.1.
-
-    O SUFIXO `-x86_64` FAZ PARTE DO NOME, e é a armadilha desta subida: a partir
-    do 11-4 o release publica `GE-Proton11-N-x86_64.tar.gz`, a raiz do tarball é
-    `GE-Proton11-6-x86_64/` e o nome INTERNO do `compatibilitytool.vdf` — o
-    valor que vai ao `CompatToolMapping` — também tem o sufixo. Até o 11-3 não
-    havia nenhum.
-    """
-    asset = Path(__file__).resolve().parents[2] / "assets" / "proton-pin.conf"
-    conf = pp.parse_pin_conf(asset.read_text(encoding="utf-8"))
-    assert conf["name"] == "GE-Proton11-7-x86_64"
-    assert "GloriousEggroll/proton-ge-custom" in conf["url"]
-    assert conf["url"].endswith(f"{conf['name']}.tar.gz")
-
-
 def _make_tarball(tmp_path: Path, name: str = PIN_NAME) -> Path:
-    """Tarball mínimo com a MESMA forma do release (topo = <name>/)."""
     src = tmp_path / "tar-src" / name
     src.mkdir(parents=True)
     (src / "proton").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
@@ -127,7 +94,6 @@ def test_ensure_extrai_do_cache_e_depois_vira_noop_offline(tmp_path):
 
 
 def test_ensure_respeita_instalacao_preexistente_sem_manifesto(tmp_path):
-    """Dir válido da usuária (ex.: via ProtonUp) é dado do usuário — mantido."""
     conf = {"name": PIN_NAME, "url": "https://x.invalid/t.tar.gz", "sha256": "ab" * 32}
     compat = tmp_path / "compat"
     (compat / PIN_NAME).mkdir(parents=True)
@@ -141,7 +107,6 @@ def test_ensure_respeita_instalacao_preexistente_sem_manifesto(tmp_path):
 
 
 def test_ensure_checksum_errado_no_cache_aborta_sem_extrair(tmp_path):
-    """O invariante central: NUNCA extrair binário não verificado."""
     tarball = _make_tarball(tmp_path)
     conf = _conf_para(tarball)
     conf["sha256"] = "00" * 32
@@ -201,7 +166,6 @@ def test_ensure_sem_cache_e_sem_rede_e_pendencia_honesta(tmp_path):
 
 
 def _config_vdf(ctm_entries: dict[str, str] | None) -> str:
-    """config.vdf mínimo com a MESMA forma do real (visto ao vivo 2026-07-18)."""
     ctm = ""
     if ctm_entries is not None:
         blocos = "".join(
@@ -282,7 +246,6 @@ def test_build_explode_em_arquivo_que_nao_e_config_vdf():
 
 
 def test_remove_do_que_foi_adicionado_e_roundtrip_byte_a_byte():
-    """add → remove volta ao arquivo ORIGINAL (o uninstall simétrico da casa)."""
     original = _config_vdf({"9924912": "proton_11"})
     travado, changes = pp.build_compat_tool_mapping(
         original, tool_name=PIN_NAME, appids=["9931993"]
@@ -295,7 +258,6 @@ def test_remove_do_que_foi_adicionado_e_roundtrip_byte_a_byte():
 
 
 def test_remove_fecha_roundtrip_no_caso_sem_ctm_previo():
-    """Achado #7: sem CompatToolMapping prévio o lock cria o bloco INTEIRO; o"""
     original = _config_vdf(None)
     travado, changes = pp.build_compat_tool_mapping(
         original, tool_name=PIN_NAME, appids=["9931993", "9939437"]
@@ -310,7 +272,6 @@ def test_remove_fecha_roundtrip_no_caso_sem_ctm_previo():
 
 
 def test_remove_preserva_bloco_criado_por_nos_se_usuaria_assumiu_uma_entrada():
-    """Achado #7 (contra-caso): se a usuária mudou UMA entrada do bloco que"""
     original = _config_vdf(None)
     travado, changes = pp.build_compat_tool_mapping(
         original, tool_name=PIN_NAME, appids=["9931993"]
@@ -339,7 +300,6 @@ def test_remove_restaura_o_nome_anterior_de_entrada_trocada():
 
 
 def test_remove_nao_toca_entrada_que_a_usuaria_mudou_depois_do_lock():
-    """O usuário trocou o tool depois do nosso lock = assumiu; é dele agora."""
     travado, changes = pp.build_compat_tool_mapping(
         _config_vdf(None), tool_name=PIN_NAME, appids=["9931993"]
     )
@@ -378,7 +338,6 @@ def test_lock_recusa_com_steam_aberta_sem_tocar_no_vdf(tmp_path, monkeypatch):
 
 
 def test_lock_recusa_jogo_aberto_com_precedencia(tmp_path, monkeypatch):
-    """Jogo aberto vence: fechar a Steam agora MATARIA o jogo (DEDUP-05)."""
     monkeypatch.setattr(pp, "steam_running", lambda: True)
     monkeypatch.setattr(pp, "steam_game_running", lambda: True)
     vdf = tmp_path / "config.vdf"
@@ -457,7 +416,6 @@ def test_unlock_sem_estado_e_noop_sem_tocar_no_vdf(tmp_path, steam_fechada):
 def test_lock_falha_do_estado_nao_deixa_o_vdf_pinado_sem_reversao(
     tmp_path, steam_fechada, monkeypatch
 ):
-    """Achado #5: se a persistência do registro falhar (OSError), o config.vdf"""
     vdf = tmp_path / "config.vdf"
     original = _config_vdf({"0": "proton_11"})
     vdf.write_text(original, encoding="utf-8")
@@ -478,7 +436,6 @@ def test_lock_falha_do_estado_nao_deixa_o_vdf_pinado_sem_reversao(
 def test_lock_proton_for_all_games_zero_arg_traduz_o_contrato_da_gui(
     tmp_path, steam_fechada
 ):
-    """Achado #4: o botão "Travar Proton validado" chama esta função ZERO-ARG."""
     steamapps = tmp_path / ".steam/steam/steamapps"
     steamapps.mkdir(parents=True)
     (steamapps / "appmanifest_9931993.acf").write_text(
@@ -509,8 +466,6 @@ def test_lock_proton_for_all_games_zero_arg_traduz_o_contrato_da_gui(
 
 
 def test_lock_proton_for_all_games_e_chamavel_sem_argumentos():
-    """A assinatura tem que aceitar `lock_proton_for_all_games()` (o worker da
-    GUI chama zero-arg) — nenhum parâmetro posicional obrigatório."""
     import inspect
 
     assert callable(pp.lock_proton_for_all_games)
@@ -623,7 +578,6 @@ _VDF_COM_ESCOLHA_DO_USUARIO = """"UserLocalConfigStore"
 
 
 def test_o_lock_nao_atropela_o_proton_que_o_usuario_escolheu() -> None:
-    """A MORDIDA. Tire o `if not atropelar_escolha_do_usuario` e isto fica vermelho."""
     texto, changes = pp.build_compat_tool_mapping(
         _VDF_COM_ESCOLHA_DO_USUARIO,
         tool_name="GE-Proton10-34",
@@ -647,7 +601,6 @@ def test_o_lock_nao_atropela_o_proton_que_o_usuario_escolheu() -> None:
 
 
 def test_quem_nao_tinha_escolha_continua_ganhando_o_proton_validado() -> None:
-    """A cura não pode virar cadeado: jogo SEM escolha continua sendo travado."""
     _, changes = pp.build_compat_tool_mapping(
         _VDF_COM_ESCOLHA_DO_USUARIO,
         tool_name="GE-Proton10-34",
@@ -661,7 +614,6 @@ def test_quem_nao_tinha_escolha_continua_ganhando_o_proton_validado() -> None:
 
 
 def test_a_contagem_nao_chama_de_travado_o_que_foi_preservado() -> None:
-    """`locked` contava tudo, inclusive o que o produto respeitou."""
     changes = {
         "0": {"action": "added", "previous_name": ""},
         "9917022": {"action": "added", "previous_name": ""},

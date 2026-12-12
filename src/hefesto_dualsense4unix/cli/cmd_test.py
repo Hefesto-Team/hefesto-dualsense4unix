@@ -1,4 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix test ...`."""
 from __future__ import annotations
 
 import contextlib
@@ -49,7 +48,6 @@ MSG_RAW_COM_DAEMON = (
 
 
 def _recusar_raw_com_daemon_vivo() -> None:
-    """Recusa o `--raw` quando o daemon está no ar: só o socket ausente prova que ele parou."""
     from hefesto_dualsense4unix.app.ipc_bridge import PARADO, pedir_ao_servico
 
     if pedir_ao_servico("daemon.status").estado != PARADO:
@@ -58,7 +56,6 @@ def _recusar_raw_com_daemon_vivo() -> None:
 
 
 def _montar_o_efeito(mode: str, params_list: list[int]) -> TriggerEffect:
-    """O efeito do preset; nome ou parâmetros que não servem saem com rc 2, antes do serviço."""
     from hefesto_dualsense4unix.core.trigger_effects import PRESET_FACTORIES, build_from_name
 
     try:
@@ -162,12 +159,6 @@ def cmd_led(
 
 
 def _apply_via_ipc(rgb: tuple[int, int, int], brightness: int | None) -> bool:
-    """Envia `led.set` via IPC; True se o serviço atendeu, False só com ele comprovadamente parado.
-
-    Recusa e serviço mudo saem do comando (rc 2 e rc 1): o aparelho segue com o serviço.
-    `--brightness` chega em porcentagem (0-100) e vai ao daemon como fração (0.0-1.0), o contrato
-    do `led.set`; a história do erro de unidade está em `docs/research/o-porque-dos-modulos.md`.
-    """
     from hefesto_dualsense4unix.app.ipc_bridge import ATENDEU, pedir_ao_servico
     from hefesto_dualsense4unix.cli.chamada_ao_servico import sair_se_o_servico_vive
 
@@ -180,7 +171,6 @@ def _apply_via_ipc(rgb: tuple[int, int, int], brightness: int | None) -> bool:
 
 
 def _scale_rgb(rgb: tuple[int, int, int], brightness: int) -> tuple[int, int, int]:
-    """Escala linear do RGB pela luminosidade (0-100%%)."""
     factor = max(0, min(100, brightness)) / 100.0
     return (
         round(rgb[0] * factor),
@@ -211,7 +201,6 @@ _FORMATO_DA_COR = "cor: #RRGGBB ou R,G,B"
 
 
 def _parse_cor(value: str) -> tuple[int, int, int]:
-    """``#RRGGBB``/``RRGGBB`` ou ``R,G,B``; o que não for isso é erro de uso (rc 2)."""
     from hefesto_dualsense4unix.core.led_control import hex_to_rgb
 
     if value.startswith("#") or len(value) == 6:

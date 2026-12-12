@@ -1,14 +1,3 @@
-"""Instalação e gestão da unidade systemd --user `hefesto-dualsense4unix.service`.
-
-Unidade única (SIMPLIFY-UNIT-01). A dualidade histórica normal/headless foi
-eliminada porque o Hefesto - DualSense4Unix é inerentemente um daemon desktop com DualSense.
-
-Path canônico: `~/.config/systemd/user/`. O modelo do `.service` vem do `assets/`
-que a instalação traz (`utils/repo_files.bases_de_instalacao`: o checkout, o `share/`
-do venv ou do pipx, o do usuário, `/usr/share`) e é vestido pelo renderizador único
-(`utils/units_de_usuario`) com o executável que está rodando, não com um caminho
-que só o `install.sh` nativo cria.
-"""
 from __future__ import annotations
 
 import os
@@ -36,7 +25,6 @@ SYSTEM_UNIT_DIRS: list[Path] = [
 
 
 def user_unit_dir() -> Path:
-    """`~/.config/systemd/user/` — só RESPONDE o caminho."""
     base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
     return base / "systemd" / "user"
 
@@ -51,7 +39,6 @@ _SEM_SYSTEMD_DE_USUARIO = (
 
 
 def _systemctl_de_usuario_disponivel() -> bool:
-    """``systemctl`` existe no ``PATH`` E responde por uma instância de usuário?"""
     if shutil.which("systemctl") is None:
         return False
     try:
@@ -68,7 +55,6 @@ def _systemctl_de_usuario_disponivel() -> bool:
 
 
 def find_assets_dir() -> Path:
-    """Localiza `assets/` contendo a unidade `.service` em qualquer forma de instalação."""
     override = os.environ.get("HEFESTO_DUALSENSE4UNIX_ASSETS_DIR")
     if override:
         return Path(override)
@@ -82,15 +68,10 @@ def find_assets_dir() -> Path:
 
 
 class UnitNaoInstalavelError(RuntimeError):
-    """Não há como gerar a unit nesta instalação; a mensagem diz o porquê e o que fazer."""
+    ...
 
 
 def executavel_do_produto() -> Path | None:
-    """O `hefesto-dualsense4unix` desta instalação, para o `ExecStart` da unit.
-
-    Ordem: o que o `PATH` resolve; o `argv[0]` se é o próprio executável; o que mora ao
-    lado do Python que roda (um venv fora do `PATH`). `None` = sem caminho para escrever.
-    """
     nome = units_de_usuario.NOME_DO_PRODUTO
     achado = shutil.which(nome)
     if achado and Path(achado).name == nome:
@@ -107,14 +88,11 @@ def executavel_do_produto() -> Path | None:
 
 @dataclass
 class ServiceInstaller:
-    """Instala/remove a unidade `hefesto-dualsense4unix.service`."""
-
     dry_run: bool = False
     quem: str = "instalacao-do-servico"
     motivo: str = ""
 
     def install(self, *, enable: bool = False) -> Path:
-        """Gera a unit para o diretório do usuário, vestida com o executável em uso."""
         try:
             assets = find_assets_dir()
         except FileNotFoundError as exc:
@@ -175,22 +153,18 @@ class ServiceInstaller:
         self._systemctl("restart", SERVICE_NORMAL)
 
     def _anotar_o_pedido(self, verbo: str) -> None:
-        """Deixa o nome de quem pede no diário do serviço, antes do pedido ao systemd."""
         if not self.dry_run:
             pedido_ao_servico.anotar(verbo, self.quem, self.motivo)
 
     def enable(self) -> None:
-        """Habilita o auto-start no boot e inicia o daemon (FEAT-DAEMON-DISABLE-CONTROL-01)."""
         self._systemctl("enable", SERVICE_NORMAL, check=False)
         self.start()
 
     def disable(self) -> None:
-        """Para o daemon e desabilita o auto-start, mantendo a unit instalada."""
         self._disable_if_installed(SERVICE_NORMAL)
         self.stop()
 
     def status_text(self) -> str:
-        """Retorna o output de `systemctl --user status <unit>`."""
         if not _systemctl_de_usuario_disponivel():
             return _SEM_SYSTEMD_DE_USUARIO
         if self.detect_installed_unit() is None:
@@ -207,7 +181,6 @@ class ServiceInstaller:
         return stdout or stderr
 
     def detect_installed_unit(self) -> str | None:
-        """Retorna `"hefesto-dualsense4unix"` se a unit está em algum path"""
         candidates = [user_unit_dir() / SERVICE_NORMAL]
         candidates.extend(d / SERVICE_NORMAL for d in SYSTEM_UNIT_DIRS)
         for path in candidates:
@@ -238,7 +211,7 @@ class ServiceInstaller:
             )
         except FileNotFoundError as exc:
             raise RuntimeError(
-                "systemctl não encontrado — distro sem systemd (ver ADR-009)"
+                "systemctl não encontrado — distro sem systemd"
             ) from exc
 
 

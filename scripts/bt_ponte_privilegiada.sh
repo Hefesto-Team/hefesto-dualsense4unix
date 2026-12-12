@@ -812,16 +812,6 @@ verbo_religar_orfaos() {
 verbo_regra_sudo() {
     local principal
     cat <<FIM
-# /etc/sudoers.d/49-hefesto-bt-ponte — gerado por
-# ${ALVO_INSTALADO} regra-sudo $*
-#
-# A ponte privilegiada do Bluetooth: o sudo é do install e vale para o app
-# inteiro. NÃO editar à mão: o install regrava.
-#
-# A regra é estreita de propósito — caminho absoluto, verbos nomeados um a um e
-# NENHUM curinga. O endereço e o nome novo entram pelo STDIN, não por argv:
-# assim não sobra argumento livre a casar aqui, e o registro do sudo diz o
-# verbo e nenhum aparelho.
 Cmnd_Alias HEFESTO_BT_PONTE = \\
     ${ALVO_INSTALADO} adaptadores, \\
     ${ALVO_INSTALADO} bonds, \\

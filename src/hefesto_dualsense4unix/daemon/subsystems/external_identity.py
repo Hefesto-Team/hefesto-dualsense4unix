@@ -1,75 +1,3 @@
-"""Identidade e LED dos controles EXTERNOS (EXT-04, sprint 2026-07-18).
-
-Bug grave provado ao vivo (estudo §P3-BÔNUS): `_external_inventory` escrevia
-os LEDs como efeito colateral de TODA leitura `controller.list{external:true}`
-e a GUI polla a cada 4s sem comparar estado → bombardeio de subcomandos BT no
-firmware clone → `joycon_enforce_subcmd_rate: exceeded max attempts` em loop →
-o hid-nintendo DESREGISTROU o 8BitDo (a "morte por BT" era agravada por nós).
-E o slot era `ds_count + índice-do-poll + 1`, recalculado a cada enumeração —
-o LED mudava sozinho a cada poll/replug (ao vivo: o 8BitDo foi 2 de madrugada
-e 4 à noite sem ninguém pedir).
-
-A cura, em três peças:
-
-1. :class:`ExternalIdentityRegistry` — lugares ESTÁVEIS por ``uniq`` (MAC),
-   análogo ao ``ControllerIdentityRegistry`` dos DualSense: entra no FIM da
-   fila, sempre ACIMA da reserva dos DualSense; o lugar FICA com o uniq no
-   disconnect (replug recupera o número), com persistência que ATRAVESSA O
-   BOOT (R-23 — era "por boot", e o reboot renumerando era metade da queixa
-   "nunca sei o que é o quê") no MESMO ``controllers.json`` (as entradas de
-   ``kind`` ``external`` da fila ÚNICA — cada registro preserva as do outro
-   no read-modify-write, serializado pelo ``CONTROLLERS_FILE_LOCK``
-   COMPARTILHADO de ``identity.py`` — NUMA-04, fecha o lost-update entre os
-   dois escritores independentes). Cross-check UNILATERAL no ``load``:
-   colisão de LUGAR entre os dois ``kind`` do mesmo arquivo (corrupção
-   por lost-update pretérito) é resolvida a favor do DualSense — a entrada
-   externa colidente é DROPADA, nunca realocada.
-
-   NUM-01 (25/07): o número EXIBIDO deixou de ser esse lugar. Ele passa a ser
-   a colocação do externo entre os controles PRESENTES da mesa — DualSense
-   inclusive, porque a contagem 1..N é uma só. O lugar na fila continua sendo
-   o que sobrevive ao desligar; o que ele já não faz é segurar um número
-   enquanto o aparelho está fora (era assim que o controle sozinho na mesa
-   exibia 2). A parte DualSense dessa contagem chega por
-   :meth:`ExternalIdentityRegistry.set_dualsense_presence_provider`, fiado
-   por :class:`ExternalLedSync` — o único componente que enxerga os dois
-   registros. HIERARQUIA DE LOCKS (ver ``identity.py``): este lado resolve
-   tudo o que precisa do lado DualSense ANTES de adquirir o próprio
-   ``_lock``, porque o lado de lá chama providers daqui já segurando o dele.
-2. :class:`ExternalLedSync` — o LED é aplicado pelo TICK do daemon (poll
-   lento ~2s do lifecycle), com cache por-VALOR (escreve SÓ em mudança) +
-   rate-limit de ``LED_MIN_INTERVAL_SEC`` por dispositivo + telemetria INFO
-   ``external_led_written`` (antes era silencioso via contextlib.suppress).
-3. A leitura IPC (`_external_inventory`) vira PURA: consulta ``peek`` (nunca
-   atribui, nunca escreve LED).
-
-Hermeticidade: a fiação do daemon (`_wire_external_registry`) só liga isto
-quando o ``identity_registry`` dos DualSense existe (backend real) — com o
-FakeController nada de /dev/input é enumerado e nenhum LED é tocado.
-
-MODO-01 (2026-07-25) — um controle, DUAS identidades. O 8BitDo Pro se
-apresenta conforme o MODO em que é ligado: em modo Switch no cabo o
-``hid-nintendo`` degrada (``usb_probe_degrade``) e SINTETIZA um "MAC"
-``0x02`` + VID + PID + bus; em modo PS4 por Bluetooth ele chega pelo
-``hid-playstation`` com o MAC de verdade. O kernel vê dois aparelhos e o
-registro também via: as duas entradas foram parar no ``controllers.json``, e
-a do modo ausente segurava um slot — com 4 jogadores na mesa, o controle
-CONECTADO caiu no slot 5 (medido ao vivo; o DualSense só tem 5 LEDs de
-player, então empurrar alguém para lá é bug visível). A cura NÃO é adivinhar
-que os dois são o mesmo plástico (não há nada em comum entre eles: OUI,
-VID/PID e driver diferem) — é reconhecer que a identidade sintética não é
-identidade: ver :data:`_SYNTHESIZED_MAC_FIRST_OCTET` e
-:meth:`ExternalIdentityRegistry._prune_volatile_locked`.
-
-GYRO-02 (2026-07-19, FASEADO): :class:`ExternalImuEnabler` reusa o MESMO
-tick/inventário para mandar o Enable-IMU ao Nintendo Pro genuíno
-(:func:`~hefesto_dualsense4unix.core.linhagem_nintendo.e_pro_genuino`). Mesmo
-território de subcomando do incidente acima — por isso a disciplina é
-ainda mais estrita: só ``bus == "usb"`` (fase 1), envio único por adoção,
-backoff de :data:`IMU_ENABLE_MAX_ATTEMPTS` tentativas ≥
-:data:`IMU_ENABLE_BACKOFF_SEC` segundos, nunca loop. Dizia-se aqui que o
-hid-nintendo «deixa em STANDBY» a IMU: fato substituído em 03/09/2026 — ver `core/external_leds`.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -127,7 +55,6 @@ IMU_ENABLE_BACKOFF_SEC = 2.0
 
 
 def _read_boot_id() -> str | None:
-    """boot_id do kernel (None se ilegível). R-23: anotação, não mais gate."""
     try:
         with open("/proc/sys/kernel/random/boot_id", encoding="utf-8") as fh:
             value = fh.read().strip()
@@ -137,28 +64,10 @@ def _read_boot_id() -> str | None:
 
 
 def _is_synthesized_mac(key: str) -> bool:
-    """True quando a key 12-hex é endereço SINTETIZADO por software (MODO-01)."""
     return key[:2] == _SYNTHESIZED_MAC_FIRST_OCTET
 
 
 def _present_ranks_of(registry: Any) -> set[int]:
-    """Lugares da fila ocupados AGORA por um registro qualquer (NUM-01).
-
-    Usado para ler o lado DualSense sem acoplar a classe concreta (dublês de
-    teste entregam ``SimpleNamespace``). Ordem de degradação:
-
-    1. ``present_ranks()`` — a resposta exata (só os presentes);
-    2. ``snapshot()`` + ``snapshot_connected()`` — a mesma conta feita fora;
-    3. só ``snapshot()`` — registro de versão anterior, que não sabe dizer
-       quem está ligado: conta TODOS. Conservador de propósito (buraco na
-       numeração é aceitável; dois controles com o mesmo número, não).
-
-    Nunca levanta: sem nada legível devolve conjunto vazio.
-
-    O-ASSENTO-GUARDADO-NAO-ANDA-01: antes dos três, ``lugares_da_mesa()`` — os
-    presentes E os guardados. Um DualSense que saiu dentro do prazo continua
-    segurando o lugar, e o externo depois dele não anda.
-    """
     for nome in ("lugares_da_mesa", "present_ranks"):
         fn = getattr(registry, nome, None)
         if callable(fn):
@@ -185,7 +94,6 @@ def _present_ranks_of(registry: Any) -> set[int]:
 
 
 def _session_anchor() -> str | None:
-    """Âncora resiliente boot_id → machine-id (R-23) — espelho de ``identity``."""
     valor = _read_boot_id()
     if valor:
         return valor
@@ -197,7 +105,6 @@ EXTERNAL_IDENTITY_FIELD = "identity"
 
 
 def _vid_pid_de(entry: dict[str, Any]) -> tuple[int, int] | None:
-    """``(vendor, product)`` inteiros da entrada, ou ``None`` se ilegíveis."""
     try:
         return int(str(entry["vid"]), 16), int(str(entry["pid"]), 16)
     except (KeyError, TypeError, ValueError):
@@ -205,43 +112,6 @@ def _vid_pid_de(entry: dict[str, Any]) -> tuple[int, int] | None:
 
 
 def identity_for_entry(entry: dict[str, Any]) -> str:
-    """Identidade de APARELHO de uma entrada do inventário de externos.
-
-    FONTE ÚNICA da string com que este projeto numera um controle externo. Os
-    consumidores são três e precisam enxergar exatamente a MESMA coisa, senão o
-    número que a GUI exibe deixa de ser o número que o LED acende:
-
-    - :meth:`ExternalLedSync.tick` — quem ATRIBUI o slot e acende o LED;
-    - ``ipc_handlers._external_inventory`` — quem responde o ``player_slot`` à
-      GUI (leitura pura, via ``peek``);
-    - ``app.actions.external_controllers.external_key`` — quem casa o botão do
-      seletor com a entrada, do outro lado do JSON-RPC.
-
-    Ordem de resolução:
-
-    1. o campo :data:`EXTERNAL_IDENTITY_FIELD`, quando a entrada já o carrega —
-       calcular DE NOVO é o que faz duas camadas divergirem, e a GUI nem teria
-       como (o cálculo lê o sysfs do aparelho, que é do daemon, não da GUI);
-    2. :func:`~hefesto_dualsense4unix.core.evdev_reader._external_dedup_key` —
-       a MESMA função com que a enumeração deduplica o inventário: MAC quando
-       ele identifica o aparelho, ``dev:<instância HID>`` quando o ``uniq``
-       falta ou é o endereço SINTÉTICO que o ``hid-nintendo`` degradado fabrica
-       (``02`` + VID + PID + bus, igual para dois clones — CLONE-01), e
-       ``path:<node>`` de último recurso;
-    3. sem VID/PID legíveis não há como julgar se o ``uniq`` é sintético (a
-       fórmula do kernel É o VID+PID): vale o MAC canônico e, sem ele, o node.
-
-    CLONE-01 é o motivo de o degrau 2 não ser mais "``uniq`` ou ``path:``": dois
-    Nintendo-class degradados no cabo (Pro genuíno + 8BitDo, ambos 057e:2009)
-    entregam o MESMO ``uniq`` ao kernel. Os dois já APARECEM no inventário desde
-    a correção da enumeração, mas aqui recebiam a mesma chave — logo o mesmo
-    slot e o mesmo LED de jogador. Com o dono no sysfs eles são dois.
-
-    A identidade continua VOLÁTIL nesse caso (``dev:``/``path:`` não casam com
-    :data:`_MAC_RE`, e o endereço sintético que sobreviva ao degrau 3 casa
-    :func:`_is_synthesized_mac`): ganha número na sessão, some do disco na
-    ausência. O que muda é que agora são DOIS voláteis distintos, não um.
-    """
     pronta = entry.get(EXTERNAL_IDENTITY_FIELD)
     if isinstance(pronta, str) and pronta:
         return pronta
@@ -260,31 +130,6 @@ def identity_for_entry(entry: dict[str, Any]) -> str:
 
 
 class ExternalIdentityRegistry:
-    """``uniq`` de externo → slot GLOBAL de co-op, com reserva de sessão.
-
-    Espelha o desenho do ``ControllerIdentityRegistry`` (D1/D2/D9), com duas
-    diferenças de domínio:
-
-    - o menor slot livre respeita a RESERVA dos DualSense (``reserve``):
-      externos continuam a contagem (1º externo = reserva+1) — mas um slot já
-      atribuído NUNCA é renumerado quando a reserva muda depois (estabilidade
-      vence: é o fim do "LED muda sozinho");
-    - sem expiração por sessão-esvaziou: a persistência ATRAVESSA o boot
-      (R-23) e o disconnect apenas RESERVA o slot — para MAC de HARDWARE.
-      MODO-01: identidade VOLÁTIL (endereço sintetizado, key ``path:...``)
-      não ganha essa promessa; ausente, solta o slot.
-
-    Thread-safety: os métodos são chamados pelo tick do lifecycle (via
-    executor) e pela leitura IPC (``asyncio.to_thread``) — RLock próprio.
-    O save é read-modify-write no ``controllers.json``: preserva ``slots``
-    (namespace dos DualSense) e grava só ``externals``. NUMA-04: ``load`` e
-    ``_save_locked`` adquirem o ``CONTROLLERS_FILE_LOCK`` de ``identity.py``
-    (o MESMO lock, importado — nunca um novo) em volta do read→
-    ``os.replace`` — o ``RLock`` de instância protege só ESTE objeto; sem o
-    lock de módulo, o RMW deste registro podia intercalar com o do
-    ``ControllerIdentityRegistry`` e um dos dois namespaces sumia do disco.
-    """
-
     def __init__(self, *, clock: Callable[[], float] | None = None) -> None:
         self._lock = threading.RLock()
         self._clock: Callable[[], float] = clock or relogio_do_lugar_guardado
@@ -303,17 +148,6 @@ class ExternalIdentityRegistry:
 
     @staticmethod
     def _canonical(uniq: str) -> tuple[str, bool]:
-        """``(key, persistível)`` — MAC 12-hex canônico ou key volátil crua.
-
-        MODO-01: persistível = MAC de HARDWARE. Um endereço SINTETIZADO
-        (:func:`_is_synthesized_mac`) é bem-formado, mas não é identidade de
-        aparelho nenhum — entra como VOLÁTIL, na mesma classe da key
-        ``path:...`` de firmware sem serial. Isto sozinho já expulsa do disco a
-        entrada fantasma que o :meth:`load` encontrar (o filtro
-        ``if not persistable: continue`` já existia lá): não há migração de
-        schema a escrever, e nenhum controle de verdade perde o número por
-        causa de um bump de versão que não precisou acontecer.
-        """
         value = uniq.strip()
         if _MAC_RE.match(value):
             key = value.lower().replace(":", "").replace("-", "")
@@ -323,40 +157,16 @@ class ExternalIdentityRegistry:
     def set_dualsense_presence_provider(
         self, provider: Callable[[], set[int]] | None
     ) -> None:
-        """Injeta os lugares dos DualSense PRESENTES agora (NUM-01).
-
-        A contagem 1..N é da MESA, não de cada registro: se dois DualSense
-        estão ligados, o primeiro externo é o jogador 3. Antes de NUM-01 esse
-        deslocamento vinha embutido no próprio número gravado (o externo
-        nascia acima da reserva e ficava lá); agora ele é recalculado a cada
-        consulta, senão um DualSense desligado continuaria empurrando o
-        externo para cima — o mesmo defeito, do outro lado da mesa.
-
-        Fiado por :class:`ExternalLedSync`. ``None`` = sem fiação: cai no
-        último ``reserve`` visto (ver :meth:`_ds_present_ranks`).
-        """
         with self._lock:
             self._ds_presence = provider
 
     def set_dualsense_release_provider(
         self, provider: Callable[[], object] | None
     ) -> None:
-        """Injeta quem solta o lugar guardado dos DualSense (O-ASSENTO-GUARDADO-NAO-ANDA-01).
-
-        Espelho de ``ControllerIdentityRegistry.set_external_release_provider``:
-        gente nova chegando por ESTE lado refaz a mesa inteira, e o DualSense
-        com o lugar guardado também cede. Chamado SEMPRE fora do ``_lock``
-        (a hierarquia é DualSense → externos).
-        """
         with self._lock:
             self._soltar_os_dualsense = provider
 
     def present_ranks(self) -> set[int]:
-        """Lugares da fila ocupados por externos PRESENTES agora (NUM-01).
-
-        Espelho de ``ControllerIdentityRegistry.present_ranks`` — é o que o
-        lado DualSense consome para contar a mesa inteira.
-        """
         with self._lock:
             return {
                 rank
@@ -365,7 +175,6 @@ class ExternalIdentityRegistry:
             }
 
     def _guardados_locked(self) -> set[str]:
-        """Quem tem o lugar guardado AGORA (sob o lock). Espelho do DualSense."""
         agora = self._agora_do_prazo_locked()
         return {
             key
@@ -374,16 +183,10 @@ class ExternalIdentityRegistry:
         }
 
     def _agora_do_prazo_locked(self) -> float:
-        """O agora do lugar guardado, parado enquanto o jogo tem a autoridade (D-3009)."""
         seguro = self._prazos_seguros_desde
         return self._clock() if seguro is None else seguro
 
     def segurar_os_prazos(self, segura: bool) -> None:
-        """Espelho de ``ControllerIdentityRegistry.segurar_os_prazos`` (D-3009).
-
-        Quem chama é o registro dos DualSense, pela ponte do ``ExternalLedSync``,
-        SEMPRE fora do ``_lock`` dele. Idempotente.
-        """
         segura = bool(segura)
         with self._lock:
             seguro = self._prazos_seguros_desde
@@ -399,22 +202,11 @@ class ExternalIdentityRegistry:
             self._prazos_seguros_desde = None
 
     def lugares_da_mesa(self) -> set[int]:
-        """Lugares que CONTAM na mesa: os presentes e os guardados.
-
-        Espelho de ``ControllerIdentityRegistry.lugares_da_mesa`` — é o que o
-        lado DualSense conta (O-ASSENTO-GUARDADO-NAO-ANDA-01).
-        """
         with self._lock:
             chaves = self._connected | self._guardados_locked()
             return {self._ordem[k] for k in chaves if k in self._ordem}
 
     def soltar_os_lugares_guardados(self) -> bool:
-        """Solta todo lugar guardado — a mesa se refez do lado dos DualSense.
-
-        Quem chama é a ponte do ``ExternalLedSync``, pelo DualSense: o
-        "Renumerar agora" ou gente nova chegando por lá. NUNCA chama o outro
-        lado de volta (a hierarquia é DualSense → externos).
-        """
         with self._lock:
             havia = bool(self._guardados)
             self._guardados.clear()
@@ -423,22 +215,6 @@ class ExternalIdentityRegistry:
         return havia
 
     def _ds_present_ranks(self, reserve: int = 0) -> set[int]:
-        """Lugares dos DualSense que contam na exibição (NUM-01).
-
-        NUNCA chamar com ``self._lock`` tomado: esta função consulta o
-        registro dos DualSense, e a hierarquia de locks é DualSense →
-        externos → arquivo (ver docstring de ``identity.py``). Inverter aqui
-        fecharia um ciclo com o ``identity.renumber``, que toma os dois na
-        ordem canônica.
-
-        Sem provider de presença, o piso é o ``reserve`` mais recente (o
-        maior lugar que os DualSense detêm, vindo de ``_ds_reserve``): supõe
-        que todos os lugares até ele estão na mesa. É a suposição
-        CONSERVADORA — deixa um buraco na numeração quando um DualSense está
-        desligado, em vez de arriscar dois controles com o mesmo número.
-        Lugares que são DESTE registro saem da conta: a fila é uma só, então
-        sobreposição é corrupção (ou dublê), nunca gente de verdade à frente.
-        """
         prov = self._ds_presence
         brutos: set[int] | None = None
         if prov is not None:
@@ -454,12 +230,6 @@ class ExternalIdentityRegistry:
         return brutos - meus
 
     def _posicao_locked(self, key: str, ds_presentes: set[int]) -> int | None:
-        """Colocação de ``key`` entre os PRESENTES da mesa (sob ``self._lock``).
-
-        Empate de lugar com um DualSense (só possível por corrupção) resolve
-        a favor do DualSense — mesma regra do cross-check do ``load`` e da
-        gravação da fila, para a ordem exibida nunca discordar da gravada.
-        """
         rank = self._ordem.get(key)
         if rank is None:
             return None
@@ -474,19 +244,6 @@ class ExternalIdentityRegistry:
     def slot_for(
         self, uniq: str | None, *, reserve: int = 0, assign: bool = True
     ) -> int | None:
-        """Número EXIBIDO do externo ``uniq``; entra no FIM da fila na 1ª vez.
-
-        NUM-01: o que se guarda é o lugar na fila (sempre acima de
-        ``reserve``, o piso dos DualSense — EXT-04); o que se devolve é a
-        colocação entre os controles PRESENTES da mesa, DualSense inclusive.
-        Com dois DualSense ligados o primeiro externo exibe 3; com um deles
-        desligado além do prazo do lugar guardado (O-ASSENTO-GUARDADO-NAO-
-        ANDA-01), exibe 2 — sem que o lugar dele na fila mude.
-
-        ``assign=False`` é leitura pura (não atribui, não marca conectado) —
-        é o modo da rota IPC. SEM I/O de disco (a persistência fica com
-        ``sync_connected``, no tick lento).
-        """
         if not uniq or not isinstance(uniq, str):
             return None
         key, persistable = self._canonical(uniq)
@@ -517,24 +274,9 @@ class ExternalIdentityRegistry:
             return self._posicao_locked(key, ds_presentes)
 
     def peek(self, uniq: str | None) -> int | None:
-        """Leitura PURA do número exibido (rota IPC): nunca atribui/persiste."""
         return self.slot_for(uniq, assign=False)
 
     def sync_connected(self, uniqs: Iterable[str]) -> None:
-        """Reconcilia com os uniqs presentes AGORA (tick ~2s) e persiste.
-
-        Quem saiu vira RESERVA (slot preso ao uniq — replug recupera o
-        número) e, pelo prazo do lugar guardado, segura o assento. Sem
-        expiração por sessão-esvaziou, ao contrário do DualSense: um
-        externo BT que dorme não pode perder o número (era exatamente o
-        sintoma). ÚNICO ponto de escrita em disco fora do ``load()``.
-
-        MODO-01 (25/07): a reserva eterna vale para MAC de HARDWARE. Uma
-        identidade VOLÁTIL ausente solta o slot (ver
-        :meth:`_prune_volatile_locked`) — não é aparelho nenhum, então
-        não há promessa de estabilidade a honrar, e segurar slot era
-        exatamente o que empurrava o controle CONECTADO para o número 5.
-        """
         vivos: set[str] = set()
         for uniq in uniqs:
             if not uniq or not isinstance(uniq, str):
@@ -576,7 +318,6 @@ class ExternalIdentityRegistry:
                 soltar_os_dualsense()
 
     def _prune_volatile_locked(self, vivos: set[str]) -> None:
-        """Solta o slot de identidade VOLÁTIL ausente (já sob ``self._lock``)."""
         for key in list(self._volatile):
             if key in vivos:
                 self._volatile_absences.pop(key, None)
@@ -593,41 +334,17 @@ class ExternalIdentityRegistry:
             )
 
     def snapshot(self) -> dict[str, int]:
-        """Cópia do mapa key→LUGAR NA FILA (presentes + ausentes). Leitura pura.
-
-        NUM-01: o valor NÃO é o número exibido (esse é ``slot_for``/``peek``,
-        que contam os presentes) — é o posto na fila global compartilhada com
-        os DualSense. Quem consome: o plano do "Renumerar agora" e o
-        cross-check de colisão.
-        """
         with self._lock:
             return dict(self._ordem)
 
     def snapshot_connected(self) -> set[str]:
-        """Keys presentes no último ``sync_connected``. Leitura pura (R-15)."""
         with self._lock:
             return set(self._connected)
 
     def lock_for_renumber(self) -> threading.RLock:
-        """Expõe o `RLock` de instância — SÓ para `identity.renumber` (fix TOCTOU)."""
         return self._lock
 
     def compact(self, mapping: dict[str, int]) -> None:
-        """Reordena a FILA conforme ``mapping`` (``identity.renumber``, ONDA-U).
-
-        Espelho do ``ControllerIdentityRegistry.compact`` — mesma
-        justificativa (reescrita EXPLÍCITA, gate de sessão vazia é do
-        CHAMADOR; só troca chaves já presentes NESTE registro). O
-        ``ExternalLedSync.tick()`` seguinte repinta o LED sozinho: o cache
-        por-valor (``_last_value``) compara contra ``slot_for``, que passa a
-        devolver o número novo já aqui — sem precisar limpar cache.
-
-        NUM-01: os valores de ``mapping`` são LUGARES NA FILA, não números
-        exibidos (o exibido pode nem mudar — ele já contava só os presentes).
-        O-ASSENTO-GUARDADO-NAO-ANDA-01: NÃO solta o lugar guardado — a troca
-        do ``identity.number.set`` passa por aqui e é sobre o que quem usa vê, com
-        o buraco; quem solta no "Renumerar agora" é o ``compact`` do DualSense.
-        """
         with self._lock:
             changed = False
             for key, novo_rank in mapping.items():
@@ -641,26 +358,6 @@ class ExternalIdentityRegistry:
 
 
     def load(self) -> None:
-        """Carrega as entradas EXTERNAS da fila — ATRAVESSA o boot (R-23).
-
-        Espelha ponto a ponto o ``ControllerIdentityRegistry.load``: o gate
-        deixou de ser o ``boot_id`` (que renumerava o 8BitDo/Pro a cada
-        reboot, e a cada restart do daemon sem ``/proc``) e passou a ser o
-        :data:`CONTROLLERS_SCHEMA_VERSION`. A simetria é obrigatória — os
-        dois lados dividem uma fila só (R-24/NUM-01); se um restaurasse e o
-        outro não, o que sobrasse escolheria lugares por cima de reservas
-        invisíveis e nasceriam as duplicatas de novo.
-
-        NUMA-04: a leitura roda sob ``CONTROLLERS_FILE_LOCK`` (compartilhado
-        com ``identity.py``). Cross-check UNILATERAL contra as entradas
-        ``kind`` :data:`KIND_DUALSENSE` da MESMA fila: um LUGAR que aparece
-        nos dois lados só pode ter chegado lá por um lost-update pretérito (o
-        bug que o lock agora fecha) — o DualSense VENCE, a entrada externa
-        colidente é DROPADA (nunca realocada, nunca poda o lado DualSense) +
-        log WARN ``controllers_json_colisao_descartada``; o externo ganha
-        lugar novo na próxima atribuição, ainda com a sessão vazia (D2
-        permite).
-        """
         with self._lock:
             if self._loaded:
                 return
@@ -718,23 +415,11 @@ class ExternalIdentityRegistry:
 
     @staticmethod
     def _path() -> Path:
-        """Path do ``controllers.json`` — import LAZY (monkeypatch dos testes)."""
         from hefesto_dualsense4unix.utils.xdg_paths import config_dir
 
         return config_dir(ensure=True) / _CONTROLLERS_FILE
 
     def _save_locked(self) -> None:
-        """Read-modify-write atômico: grava a fatia EXTERNA da fila (NUM-01).
-
-        O ``ControllerIdentityRegistry`` (DualSense) grava ``boot_id`` + as
-        entradas ``kind`` :data:`KIND_DUALSENSE` do MESMO campo
-        :data:`ORDER_FIELD` — cada lado preserva as entradas do outro via
-        :func:`merged_order_payload`. Nunca propaga exceção: perder um save =
-        renumerar no próximo boot. NUMA-04: o span INTEIRO
-        read→``os.replace`` roda sob o ``CONTROLLERS_FILE_LOCK`` de
-        ``identity.py`` (importado, nunca um lock novo) — fecha o
-        lost-update com o save do lado DualSense.
-        """
         try:
             with CONTROLLERS_FILE_LOCK:
                 path = self._path()
@@ -766,19 +451,10 @@ class ExternalIdentityRegistry:
 
     @property
     def fila_nao_gravada(self) -> bool:
-        """``True`` enquanto a última gravação da fila de fora falhou."""
         return self._cartorio.nao_gravado
 
 
 class ExternalImuEnabler:
-    """Liga a IMU do Nintendo Pro REAL na ADOÇÃO (GYRO-02, FASEADO — só USB).
-
-    O aparelho aceita pelos DOIS transportes: o `hid-nintendo` manda o `ENABLE_IMU` no
-    `joycon_init` em todo barramento. Quem recusa o rádio é o nosso `if`, porque lá o envio é
-    redundante, custa 60 ms entre subcomandos contra 20 ms no cabo e é o território do EXT-04,
-    que desregistrou o 8BitDo.
-    """
-
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._attempts: dict[str, int] = {}
@@ -786,7 +462,6 @@ class ExternalImuEnabler:
         self._done: set[str] = set()
 
     def tick(self, inventory: Iterable[dict[str, Any]], *, now: float | None = None) -> None:
-        """Percorre ``inventory`` (o MESMO do tick de LED) e tenta o enable-IMU."""
         from hefesto_dualsense4unix.core.external_leds import enable_imu
 
         agora = time.monotonic() if now is None else now
@@ -849,82 +524,6 @@ class ExternalImuEnabler:
 
 
 class ExternalLedSync:
-    """Aplica o LED de posição dos externos no TICK do daemon (EXT-04, item 3).
-
-    **CALADO desde 07/08/2026** (E0 da LUGAR-À-MESA-01, DECISÃO DE PRODUTO): o
-    interruptor de módulo :data:`EXTERNAL_PLAYER_LED_ENABLED` está ``False``, e
-    com ele o tick faz ZERO escritas de LED — enquanto o externo não for
-    jogador de verdade no jogo, o produto não acende número nele. **Tudo o que
-    esta docstring descreve abaixo continua implementado, testado e intacto**,
-    esperando a `E3`; é o gate que muda, e voltar é trocar aquela constante para
-    ``True``. A ATRIBUIÇÃO de slot, a reconciliação do registro e o enable-IMU
-    seguem rodando normalmente.
-
-    ``tick()`` é BLOQUEANTE (enumeração evdev de 10-40 ms + sysfs) — o
-    lifecycle a despacha via ``_run_blocking`` (executor), nunca no event
-    loop. Disciplina de escrita, na ordem:
-
-    a. cache por-VALOR: escreve SÓ quando o slot a exibir mudou para aquele
-       dispositivo (a chave inclui o hidraw — replug ganha nó novo e o LED
-       renasce naturalmente);
-    b. rate-limit ``LED_MIN_INTERVAL_SEC`` entre escritas no MESMO
-       dispositivo (mesmo quando o valor mudou);
-    c. telemetria INFO ``external_led_written slot=N uniq=...`` a cada
-       escrita EFETIVA (nunca mais silencioso).
-
-    Falha de escrita (sem a regra udev 79) não entra no cache — o retry
-    natural do tick fica limitado pelo rate-limit e custa só um
-    ``os.path.exists`` False (nenhum tráfego HID).
-
-    NUMA-03 (autoridade de exibição, sprint 2026-07-19): o tick consulta
-    ``daemon.display_authority`` ('game'|'daemon'|'unknown'; atributo ausente
-    = sem fiação = comportamento HEAD):
-
-    - ``daemon``: antes do skip por-valor, RE-LÊ o padrão via classe LED
-      (:func:`read_player_pattern` — memória do kernel, zero subcomando BT);
-      padrão ≠ slot ⇒ repinta DENTRO do rate-limit de 2s + log
-      ``external_led_repintado`` (o cache por-VALOR sozinho era o ponto cego
-      S5: terceiro escrevia o LED e o daemon não repintava). **O rótulo
-      "escritor estrangeiro" desta divergência CADUCOU — ver a nota datada no
-      fim deste docstring;**
-    - ``game``/``unknown``: device já cacheado NÃO é corrigido (externos não
-      são disputados em jogo), mas device NOVO sem cache ainda recebe a
-      numeração 1x (atribuição ≠ disputa — 8BitDo chegando mid-game não
-      fica apagado);
-    - queda para ``daemon``: re-arm (caches limpos) — o próximo tick
-      reacende os slots do daemon.
-
-    Simetria com o provider DualSense, agora no eixo CERTO (R-14): quem
-    governa este LED é ``auto_numbers_enabled`` (numeração), não
-    ``auto_player_colors`` (cor) — o que se escreve aqui é o NÚMERO do
-    jogador. OFF ⇒ PARA DE AFIRMAR (zero escritas, sem apagar ativamente —
-    simétrico ao provider, que deixa de emitir ``player_leds``) + cache
-    limpo; OFF→ON reescreve os slots. A ATRIBUIÇÃO de slot roda sempre,
-    antes do gate.
-
-    .. warning::
-
-       **NOTA DATADA — 07/08/2026 21h04: ``external_led_repintado`` NÃO
-       significa "escritor estrangeiro".** Em **11 de 11** ocorrências do lado
-       A de 07/08, o "intruso" que este tick acusou era **a nossa própria
-       escrita anterior** — as repinturas são o daemon perseguindo o próprio
-       eco.
-
-       **O mecanismo:** :func:`read_player_pattern` lê o ``brightness`` da
-       classe LED, que é memória do valor **PEDIDO**; o kernel o grava antes de
-       tentar o hardware e nunca o reverte na falha. Uma escrita que morreu no
-       rádio (``-110``) continua sendo relida como o número pedido. Logo esta
-       comparação **não pode** distinguir firmware de terceiro: só enxerga
-       escrita de **outro processo** pelo mesmo ``sysfs`` (a Steam pintando
-       "player 1+3"), que é tudo o que sempre pôde enxergar.
-
-       **Quem for contar repinturas em qualquer janela do journal precisa ler
-       isto antes:** o número não mede disputa de LED. A medição, e a correção
-       de uma linha que devolveria o nome ao log (S3), estão em
-       a sprint `A-LUZ-QUE-CUROU-01`,
-       seções 2.1 a 2.3 e 6. GRAU: MEDIDO.
-    """
-
     def __init__(self, daemon: Any, registry: ExternalIdentityRegistry) -> None:
         self._daemon = daemon
         self._registry = registry
@@ -935,7 +534,6 @@ class ExternalLedSync:
         self._imu_enabler = ExternalImuEnabler()
 
     def _wire_presence_providers(self) -> None:
-        """Casa os DOIS registros na EXIBIÇÃO — mão dupla de presença (NUM-01)."""
         ds = getattr(self._daemon, "identity_registry", None)
         if ds is None:
             return
@@ -963,42 +561,6 @@ class ExternalLedSync:
                 set_ds(lambda: _present_ranks_of(ds))
 
     def _ds_reserve(self) -> int:
-        """Piso dos externos: maior slot DualSense **ou** o alcance do co-op.
-
-        R-13 item 2 (auditoria 23/07): considerar só os slots do registry
-        deixava os externos colidirem com a numeração que o CO-OP acende.
-
-        O co-op numera 1..N sobre os DualSense (primário = 1, secundários
-        2..N) e escreve isso direto nos nós sysfs de player-LED. Se o piso dos
-        externos ignora esse alcance, um Pro Nintendo ou 8BitDo pode receber um
-        número que o co-op também está acendendo em outro controle — os "dois
-        player 1 / dois player 2" que se vê.
-
-        Tomar o máximo dos dois empurra os externos para depois do último
-        jogador de co-op. `player_count()` é leitura de um dict em memória
-        (`1 + len(self._players)`), sem I/O — barato para o tick.
-
-        R-24 (auditoria 25/07) — quem garante que este piso não seja 0 no
-        primeiro tick: o `ControllerIdentityRegistry.sync_connected` passou a
-        ATRIBUIR slot a todo DualSense conectado, e o poll loop o chama ANTES
-        de agendar este tick no MESMO ciclo. Antes, a atribuição do lado
-        DualSense era só LAZY (via provider de cor), o registro estava vazio
-        no boot e o piso lido aqui era 0: o Pro Nintendo USB abocanhava o
-        slot 1 e os dois DualSense nasciam 2 e 3 — "não existe Controle 1",
-        medido no `controllers.json` do ensaio. A ordem daquele laço é, portanto,
-        parte do contrato desta função.
-
-        NOTA: isto governa atribuições NOVAS. Lugares já persistidos em
-        `controllers.json` só mudam com "Renumerar agora" — a fila é
-        deliberadamente estável entre replugs (COR-01/D6) e agora também
-        entre BOOTS (R-23).
-
-        NUM-01: o que este piso devolve é o maior LUGAR NA FILA que os
-        DualSense detêm — incluindo os desligados, e é isso mesmo: o piso
-        serve para ATRIBUIR sem colidir, e um lugar reservado a quem está
-        fora continua ocupado. Quem conta a EXIBIÇÃO é outro caminho
-        (`_wire_presence_providers`), que só olha para quem está na mesa.
-        """
         piso = 0
         registry = getattr(self._daemon, "identity_registry", None)
         snap = getattr(registry, "snapshot", None) if registry is not None else None
@@ -1017,43 +579,18 @@ class ExternalLedSync:
                     piso = max(piso, jogadores)
         return piso
 
-    @staticmethod
-    def _identity_for(entry: dict[str, Any]) -> str:
-        """Identidade com que ESTE tick numera o externo — FONTE ÚNICA (MODO-01)."""
-        return identity_for_entry(entry)
 
     def _display_authority(self) -> str:
-        """Autoridade CORRENTE ('game'/'daemon'/'unknown'), com fail-safe."""
         valor = getattr(self._daemon, "display_authority", "unknown")
         return valor if valor in ("game", "daemon", "unknown") else "unknown"
 
     def _auto_numbers_enabled(self) -> bool:
-        """Eixo NUMERAÇÃO do automático (R-14) — é o que rege o LED daqui.
-
-        O LED que este tick escreve é ``apply_player_number``: o NÚMERO do
-        jogador, não uma cor. Ele era gateado por ``auto_enabled``
-        (``auto_player_colors``), então um clique de cor na GUI — que desliga
-        aquele flag — congelava a numeração dos externos junto com a paleta
-        dos DualSense (a queixa "dois player 1, dois player 2", com o
-        ``fps.json`` do ensaio salvo com ``auto_player_colors:false``). Agora lê
-        ``identity_registry.auto_numbers_enabled``.
-
-        Ausência do registro/atributo (FakeController, daemon sem fiação,
-        registro de versão anterior) preserva o default ``True`` do próprio
-        ``ControllerIdentityRegistry``: fail-safe, sem o registro nada muda.
-        """
         registry = getattr(self._daemon, "identity_registry", None)
         if registry is None:
             return True
         return bool(getattr(registry, "auto_numbers_enabled", True))
 
     def tick(self, *, now: float | None = None) -> None:
-        """Enumera, reconcilia o registro e aplica LEDs (com cache/rate-limit).
-
-        NUMA-03.4: a disciplina de escrita agora é MODULADA pela autoridade de
-        exibição corrente (ver docstring da classe) — sem fiação (autoridade
-        ausente/``'unknown'``) o comportamento é o de HEAD, byte a byte.
-        """
         from hefesto_dualsense4unix.core.evdev_reader import (
             discover_external_gamepads,
         )

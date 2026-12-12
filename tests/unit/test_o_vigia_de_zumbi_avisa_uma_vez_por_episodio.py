@@ -1,17 +1,3 @@
-"""O vigia de zumbi pergunta e avisa uma vez por episódio.
-
-Um link de rádio que conecta e não vira controle fica de pé enquanto o
-vigia roda, uma volta a cada 5 s. Antes desta régua, cada volta perguntava
-de novo ao ``sudo`` (``impedimentos()``), mesmo sem nada ter mudado, e cada
-volta repetia no journal o mesmo aviso: perto de 17 mil linhas por dia
-com um zumbi de pé.
-
-Aqui o relógio é de mentira, a ponte conta as perguntas e as derrubadas e
-devolve uma firma que a régua controla, e o journal se lê por
-``structlog.testing.capture_logs``. Nenhum ``sudo`` de verdade roda, e os
-endereços são da faixa sintética da casa.
-"""
-
 from __future__ import annotations
 
 import json
@@ -31,7 +17,6 @@ from hefesto_dualsense4unix.integrations.conexao_zumbi import (
     VigiaDeZumbis,
 )
 
-DONGLE_A = "aa:bb:cc:00:00:11"
 DONGLE_B = "aa:bb:cc:00:00:33"
 SAO = "aa:bb:cc:00:00:22"
 ZUMBI = "aa:bb:cc:00:00:44"
@@ -44,8 +29,6 @@ INTERVALO = 5.0
 
 
 class PonteQueConta:
-    """Ponte de mentira: conta perguntas e derrubadas, e a firma é da régua."""
-
     def __init__(self) -> None:
         self.impede: list[str] = []
         self.funciona = True
@@ -67,8 +50,6 @@ class PonteQueConta:
 
 
 class Mesa:
-    """O que o olhador devolve; a régua troca os links entre as voltas."""
-
     def __init__(self) -> None:
         self.links: list[LinkDeRadio] = [LINK_ZUMBI]
 
@@ -98,7 +79,6 @@ def _avisos(registros: Sequence[Mapping[str, Any]]) -> list[str]:
 
 
 def test_o_impedimento_se_pergunta_uma_vez_e_se_avisa_uma_vez(diario: Path) -> None:
-    """Item 1: 60 s de zumbi com impedimento — uma pergunta, um aviso, o JSON em toda volta."""
     ponte = PonteQueConta()
     ponte.impede = ["o sudo sem senha para a ponte não está no lugar"]
     subsystem = _subsystem(ponte, Mesa())
@@ -116,7 +96,6 @@ def test_o_impedimento_se_pergunta_uma_vez_e_se_avisa_uma_vez(diario: Path) -> N
 
 
 def test_a_firma_nova_da_ponte_faz_perguntar_e_agir_na_mesma_volta(diario: Path) -> None:
-    """Item 2: o install no meio do episódio troca a firma, e o vigia age na volta."""
     ponte = PonteQueConta()
     ponte.impede = ["a ponte privilegiada não está instalada"]
     subsystem = _subsystem(ponte, Mesa())
@@ -132,7 +111,6 @@ def test_a_firma_nova_da_ponte_faz_perguntar_e_agir_na_mesma_volta(diario: Path)
 
 
 def test_o_episodio_novo_pergunta_de_novo_uma_vez(diario: Path) -> None:
-    """Item 3: o link some e volta — uma pergunta a mais, não uma por volta."""
     ponte = PonteQueConta()
     ponte.impede = ["o sudo sem senha para a ponte não está no lugar"]
     mesa = Mesa()
@@ -154,11 +132,6 @@ def test_o_episodio_novo_pergunta_de_novo_uma_vez(diario: Path) -> None:
 
 
 def test_o_segurado_pelo_teto_avisa_uma_vez(diario: Path) -> None:
-    """Item 4: doze voltas seguradas pelo teto, um aviso.
-
-    A derrubada fecha o episódio: o link que volta abre outro, e a ponte é
-    perguntada uma vez a mais, não uma por volta.
-    """
     ponte = PonteQueConta()
     subsystem = _subsystem(ponte, Mesa(), janela_do_teto_s=600.0)
     primeiro = subsystem.uma_volta(100.0)
@@ -173,7 +146,6 @@ def test_o_segurado_pelo_teto_avisa_uma_vez(diario: Path) -> None:
 
 
 def test_a_ponte_que_falha_tenta_toda_volta_e_avisa_por_motivo(diario: Path) -> None:
-    """Item 5: a decisão de 20/09 continua (tenta toda volta); o aviso, só por motivo novo."""
     ponte = PonteQueConta()
     ponte.funciona = False
     subsystem = _subsystem(ponte, Mesa())
@@ -194,7 +166,6 @@ def test_a_ponte_que_falha_tenta_toda_volta_e_avisa_por_motivo(diario: Path) -> 
 
 
 def test_a_firma_da_ponte_e_o_inode_e_o_ctime(tmp_path: Path) -> None:
-    """A firma muda quando o instalador grava ou regrava a ponte."""
     alvo = tmp_path / "bt_ponte_privilegiada.sh"
     pasta = tmp_path / "sudoers.d"
     pasta.mkdir()
@@ -210,8 +181,6 @@ def test_a_firma_da_ponte_e_o_inode_e_o_ctime(tmp_path: Path) -> None:
 
 
 class PonteDaMaquina(PontePrivilegiada):
-    """Responde como a de verdade: sem a regra na pasta, o ``sudo -n`` pede senha."""
-
     perguntas = 0
 
     def impedimentos(self) -> list[str]:
@@ -230,11 +199,6 @@ class PonteDaMaquina(PontePrivilegiada):
 def test_o_install_em_dois_passos_nao_prende_a_resposta_velha(
     tmp_path: Path, diario: Path
 ) -> None:
-    """A volta que cai entre a ponte e a regra não prende o «sem a regra» no episódio.
-
-    O instalador grava a ponte e só depois do ``visudo -c`` grava a regra
-    (``install_bt_ponte_privilegiada_host``). A firma lê as duas pontas.
-    """
     pasta = tmp_path / "sudoers.d"
     pasta.mkdir()
     alvo = tmp_path / "bt_ponte_privilegiada.sh"

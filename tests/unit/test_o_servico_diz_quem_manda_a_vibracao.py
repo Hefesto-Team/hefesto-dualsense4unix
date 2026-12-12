@@ -1,9 +1,3 @@
-"""O serviço diz quem manda a vibração (D-2511-O-SERVICO-DIZ-QUEM-MANDA-A-VIBRACAO).
-
-O servidor do IPC lê o PID do par do soquete uma vez por conexão; os handlers de vibração escrevem
-no diário quem pediu, uma linha quando o par muda e a contagem das repetições, nunca uma linha por
-pedido.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -25,7 +19,7 @@ from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.mods.porta import Porta
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.testing import FakeController
-from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
+from tests.unit import apoio_as_modificacoes_rodam_fora_do_daemon as _base
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 curto = _base.curto
@@ -93,9 +87,6 @@ def _linhas_de_vibracao(diario: list[Any]) -> list[Mapping[str, Any]]:
 async def test_o_diario_diz_os_dois_chamadores_e_a_contagem_sem_crescer(
     servidor: IpcServer, proc_de_mentira: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-2511-O-SERVICO-DIZ-QUEM-MANDA-A-VIBRACAO: dois clientes pedem o zero de dois controles
-    (cabo e rádio) por 200 pedidos (dez minutos a cada 3 s): o diário diz os dois nomes e a
-    contagem, e as linhas não crescem com os pedidos."""
     monkeypatch.setattr(ipc_server, "_o_par_do_soquete", _pares_em_ordem([4001, 4002]))
     with capture_logs() as diario:
         async with (
@@ -124,7 +115,6 @@ async def test_o_diario_diz_os_dois_chamadores_e_a_contagem_sem_crescer(
 async def test_mudar_o_par_escreve_outra_linha_e_fecha_a_contagem(
     servidor: IpcServer, proc_de_mentira: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Zero repetido seis vezes e depois um par novo: a contagem fecha na linha seguinte."""
     monkeypatch.setattr(ipc_server, "_o_par_do_soquete", _pares_em_ordem([4001]))
     with capture_logs() as diario:
         async with IpcClient.connect(servidor.socket_path) as jogo:
@@ -150,7 +140,6 @@ async def test_mudar_o_par_escreve_outra_linha_e_fecha_a_contagem(
 async def test_par_ilegivel_vale_desconhecido_e_nao_atrasa(
     servidor: IpcServer, proc_de_mentira: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Sem PID ou sem entrada no /proc o chamador é «desconhecido», sem erro."""
     monkeypatch.setattr(ipc_server, "_o_par_do_soquete", _pares_em_ordem([None, 999_999]))
     with capture_logs() as diario:
         for _ in range(2):
@@ -166,7 +155,6 @@ async def test_par_ilegivel_vale_desconhecido_e_nao_atrasa(
 
 
 async def test_o_par_de_verdade_do_soquete_e_este_processo(servidor: IpcServer) -> None:
-    """Sem dublê: o ``SO_PEERCRED`` do soquete real devolve o PID de quem conectou."""
     with capture_logs() as diario:
         async with IpcClient.connect(servidor.socket_path) as cliente:
             await cliente.call("rumble.set", {"weak": 0, "strong": 0, "uniq": CABO})
@@ -179,9 +167,6 @@ async def test_o_par_de_verdade_do_soquete_e_este_processo(servidor: IpcServer) 
 async def test_a_extensao_pela_porta_sai_com_o_pid_do_par(
     servidor: IpcServer, curto: Path
 ) -> None:
-    """D-2511-O-SERVICO-DIZ-QUEM-MANDA-A-VIBRACAO: a extensão pede a vibração pela porta das
-    modificações, que chama o handler em processo; o diário nomeia a extensão pelo PID do par
-    da conexão da extensão na porta, nunca «interno»."""
 
     async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
         return await servidor._handlers[metodo](pedido)
@@ -207,7 +192,6 @@ async def test_a_extensao_pela_porta_sai_com_o_pid_do_par(
 
 
 async def test_o_pedido_de_dentro_do_servico_se_chama_interno(servidor: IpcServer) -> None:
-    """O handler chamado em processo, fora de toda conexão (sem par nenhum): «interno»."""
     with capture_logs() as diario:
         await servidor._handlers["rumble.set"]({"weak": 0, "strong": 0, "uniq": RADIO})
     (linha,) = _linhas_de_vibracao(diario)
@@ -226,7 +210,6 @@ def test_o_nome_do_interpretador_e_o_script_ou_o_modulo(
 
 
 def test_o_par_do_soquete_ilegivel_vale_none_sem_levantar() -> None:
-    """Sem soquete no transporte, ou com o soquete já fechado, o par é None e nada levanta."""
     import socket
     from types import SimpleNamespace
 

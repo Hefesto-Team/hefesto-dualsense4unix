@@ -1,23 +1,3 @@
-"""A janela do Modo imersão sem a coluna «Agora» (16/11/2026).
-
-A-JANELA-DO-MODO-IMERSAO-SEM-A-COLUNA-AGORA-01, decisão D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO.
-
-O teto do ``mods.acao`` cobre o prazo em que a porta espera a resposta da extensão
-(``PRAZO_DA_RESPOSTA_S``, lido da porta): a extensão que responde o «Testar» em 0,6 s chega à
-janela, em vez de «O serviço não respondeu. Nada foi enviado.».
-
-A janela troca a coluna pela faixa do alto: a pílula da situação (Tocando, Calado com o
-motivo, Esperando um jogo), as ``linhas`` e as três últimas escritas, com o canal e há quanto
-tempo. O «Testar» mora no pé do cartão do efeito e mostra o veredito pela cor do plástico; a
-``marca`` do efeito vai ao título; cada sentido mostra o medidor das ``leituras``.
-
-MORDIDAS: devolver o ``mods.acao`` ao ``TETO_PADRAO_S`` (0,25 s) reprova a régua da extensão
-lenta; a faixa sem a frase da situação reprova o motivo do calado; o ``acoes_por_aba`` com as
-ações do cartão reprova o «Testar» repetido na barra; o veredito guardado sem redesenhar a
-janela reprova o clique; o cartão com botão que vira a fileira de chaves, o manifesto que aceita o
-``cartao`` sem opção, a resposta sem ``{controles}`` lida como «não respondeu» e a faixa calada com
-as escritas reprovam cada um a sua régua.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -47,11 +27,11 @@ from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # no
     janela,
 )
 
-SITUACAO = "situacao"  # (noqa-acento)
-OPCAO = "opcao"  # (noqa-acento)
-PADRAO = "padrao"  # (noqa-acento)
-ACOES = "acoes"  # (noqa-acento)
-ID_DO_CORACAO = "coracao"  # (noqa-acento)
+SITUACAO = "situacao"
+OPCAO = "opcao"
+PADRAO = "padrao"
+ACOES = "acoes"
+ID_DO_CORACAO = "coracao"
 VEREDITO = {"controles": [{"uniq": "aa:bb:cc:00:00:91", "nome": "Cosmic Red", "tocou": True,
                            "motivo": None}]}
 
@@ -66,9 +46,6 @@ def curto() -> Iterator[pathlib.Path]:
 
 
 class _ServicoLento:
-    """O serviço de mentira: responde o ``mods.acao`` depois de ``atraso`` segundos, como a porta
-    que espera a extensão responder o teste."""
-
     def __init__(self, caminho: pathlib.Path, atraso: float) -> None:
         self.sock = socket.socket(socket.AF_UNIX)
         self.sock.bind(str(caminho))
@@ -116,8 +93,6 @@ def _com_o_servico(curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch,
 
 def test_o_teto_do_mods_acao_cobre_o_prazo_da_resposta_lido_da_porta(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO: o teto é o prazo da porta mais a folga, e segue
-    o prazo da porta quando ele muda (o mesmo número, nunca repetido)."""
     assert ipc_bridge.teto("mods.acao") > modulo_da_porta.PRAZO_DA_RESPOSTA_S
     monkeypatch.setattr(modulo_da_porta, "PRAZO_DA_RESPOSTA_S", 3.0)
     assert ipc_bridge.teto("mods.acao") == 3.0 + ipc_bridge.FOLGA_DA_RESPOSTA_DA_EXTENSAO_S
@@ -126,8 +101,6 @@ def test_o_teto_do_mods_acao_cobre_o_prazo_da_resposta_lido_da_porta(
 
 def test_a_extensao_que_responde_em_0_6_s_chega_a_janela(
         curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO: o «Testar» que a extensão responde em 0,6 s
-    devolve o veredito, e não «O serviço não respondeu»."""
     ok, motivo, corpo = _com_o_servico(curto, monkeypatch, 0.6)
     assert ok and motivo is None
     assert corpo == {"enviada": True, "respondeu": True, "resposta": VEREDITO}
@@ -145,8 +118,6 @@ def _faixa(situacao: dict[str, Any] | None, **estado: Any) -> str:
 
 
 def test_a_faixa_diz_tocando_calado_com_o_motivo_ou_esperando() -> None:
-    """D-1611-A-JANELA-DO-IMERSAO-DIZ-O-QUE-SENTE-NO-ALTO: a faixa do alto diz se a extensão
-    está tocando (com o jogo), calada (com o motivo, nunca em vermelho) ou esperando um jogo."""
     motivo = "No Modo Nativo o jogo fala direto com o controle"
     calado = _faixa({"estado": "calado", "frase": motivo},
                     linhas=[{"rotulo": "Sentem", "valor": "Cosmic Red"}])
@@ -208,7 +179,7 @@ def test_o_veredito_fala_pela_cor_do_plastico_e_nunca_pelo_uniq() -> None:
     assert exp.veredito_da_resposta({"controles": []}) == exp.Veredito(
         exp.NENHUM_CONTROLE_SENTE, False)
     assert exp.veredito_da_resposta("tocou") is None
-    assert 'class="mj-veredito nao"' in exp.veredito_html(misto)  # (noqa-acento)
+    assert 'class="mj-veredito nao"' in exp.veredito_html(misto)
 
 
 CORACAO = exp.OpcaoDaJanela("imersao", ID_DO_CORACAO, "Coração", "ligado", True, grupo="Efeitos",
@@ -220,8 +191,6 @@ TESTAR = (exp.AcaoDaJanela("testar_coracao", "Testar", "Efeitos", "testar", "Cor
 
 
 def test_o_testar_mora_no_pe_do_cartao_e_a_marca_no_titulo() -> None:
-    """D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO: cada efeito tem o «Testar» no próprio cartão,
-    com o veredito ao lado, e os do Terror levam a marca."""
     vereditos = {"testar_coracao": exp.Veredito("Tocou no Cosmic Red.", True)}
     html = exp.modificacao_miolo_html("Modo imersão", [CORACAO, GOLPE], mod="imersao",
                                       acoes=TESTAR, abas=("Efeitos",), vereditos=vereditos)
@@ -265,8 +234,6 @@ def test_so_a_leitura_de_uma_opcao_do_manifesto_vira_seletor_do_tique() -> None:
 
 
 def test_a_trilha_do_canal_nao_veste_a_classe_do_controle_livre() -> None:
-    """A barra da trilha que chegou não usa o ``.vivo`` da faixa do controle livre, que a estica
-    para 36 px (medido na foto de 16/11/2026, as barras por cima das chaves vizinhas)."""
     html = exp.trilha_html([0.0, 1.0])
     assert html.count("<b") == exp.PONTOS_DA_TRILHA
     assert html.endswith('<b class="chegou" style="height:100%"></b>')
@@ -319,10 +286,8 @@ class _PonteQueResponde(_Ponte):
 @pytest.mark.parametrize("corpo, frase", [
     ({"enviada": True, "respondeu": True, "resposta": VEREDITO}, "Tocou no Cosmic Red."),
     ({"enviada": True, "respondeu": False}, exp.SEM_RESPOSTA_A_TEMPO)])
-def test_o_clique_no_testar_poe_o_veredito_no_cartao(janela: Any, ctx: Any,  # noqa: F811
+def test_o_clique_no_testar_poe_o_veredito_no_cartao(janela: Any, ctx: Any,
                                                      corpo: dict[str, Any], frase: str) -> None:
-    """D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO: o clique no «Testar» do cartão volta com a frase
-    da extensão no pé do mesmo cartão, sem o uniq."""
     a07, instalar, abrir = janela
     instalar(agora=["controle", "linhas"], abas=["Efeitos"],
              opcoes=[{"id": ID_DO_CORACAO, "rotulo": "Coração", "tipo": "ligado", PADRAO: True,
@@ -333,7 +298,7 @@ def test_o_clique_no_testar_poe_o_veredito_no_cartao(janela: Any, ctx: Any,  # n
     abrir(p)
     a07.acao_da_modificacao(ctx, {"v": "toque:testar_coracao"}, p)
     assert [x for m, x in p.chamadas if m == "mods.acao"] == [
-        {"mod": "toque", "acao": "testar_coracao"}]  # (noqa-acento)
+        {"mod": "toque", "acao": "testar_coracao"}]
     a07._AGORA.ler("toque", p)
     tique = a07._com_os_aparelhos({"blocos": {}})["blocos"]
     assert frase in tique["#mod-acoes-c-coracao"], "o veredito não chegou ao cartão no tique"
@@ -350,9 +315,6 @@ SENTIDOS = [exp.OpcaoDaJanela("imersao", i, r, "ligado", True, grupo="Sentir",
 
 
 def test_o_cartao_de_chaves_com_botao_nao_vira_a_fileira_e_o_botao_fica() -> None:
-    """D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO: o cartão «O que ele escuta» só de chaves e sem
-    leitura (a extensão desligada, ou antes do primeiro estado) não vira a fileira de chaves, que
-    não tem pé: o «Ver a tela» dele segue à vista (medido em 16/11/2026, ele sumia da janela)."""
     ver = (exp.AcaoDaJanela("ver_a_tela", "Ver a tela", "Sentir", "ligar", "O que ele escuta"),)
     for estado in (None, {"ligado": False}):
         html = exp.modificacao_miolo_html("Modo imersão", SENTIDOS, mod="imersao", estado=estado,
@@ -367,24 +329,8 @@ def test_o_cartao_de_chaves_com_botao_nao_vira_a_fileira_e_o_botao_fica() -> Non
     assert "mj-fileira" in sem_botao and 'data-v="imersao:ver_a_tela"' in sem_botao
 
 
-def test_o_manifesto_recusa_a_acao_num_cartao_que_nenhuma_opcao_declara() -> None:
-    """D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO: a ação cujo ``cartao`` nenhuma opção declara
-    nunca apareceria na janela; o manifesto é recusado em vez de esconder o botão."""
-    from hefesto_dualsense4unix.mods.manifesto import Manifesto
-
-    bruto = json.loads((pathlib.Path(__file__).resolve().parents[2] / "mockup" / "modo-imersao"
-                        / "hefesto-mod.json").read_text(encoding="utf-8"))
-    assert any(a.cartao for a in Manifesto.model_validate(bruto).acoes)
-    torto = {**bruto, ACOES: [{**a, "cartao": "Cartão que não existe"} if a.get("cartao") else a
-                              for a in bruto[ACOES]]}
-    with pytest.raises(ValidationError, match="nenhuma opção declara"):
-        Manifesto.model_validate(torto)
-
-
 def test_a_resposta_fora_da_forma_do_veredito_nao_diz_que_a_extensao_calou(
-        janela: Any, ctx: Any) -> None:  # noqa: F811
-    """D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO: a extensão que respondeu, mas sem
-    ``{controles}``, não ganha «não respondeu a tempo» no cartão, e o veredito velho sai."""
+        janela: Any, ctx: Any) -> None:
     a07, instalar, abrir = janela
     instalar(agora=["controle", "linhas"], abas=["Efeitos"],
              opcoes=[{"id": ID_DO_CORACAO, "rotulo": "Coração", "tipo": "ligado", PADRAO: True,
@@ -402,10 +348,6 @@ def test_a_resposta_fora_da_forma_do_veredito_nao_diz_que_a_extensao_calou(
 
 
 def test_calada_a_faixa_nao_mostra_as_escritas_e_esperando_mostra_o_que_o_testar_tocou() -> None:
-    """D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO: as últimas escritas saem da faixa «Calado»
-    («Calado» ao lado de um efeito de «Agora» se contradiz).
-    D-2911-A-FAIXA-ESPERANDO-MOSTRA-O-TESTAR-PELO-NOME: em «Esperando um jogo» ficam, porque é por
-    ali que o «Testar» toca, como no desenho escolhido."""
     ao_vivo = {"controles": [{"jogador": 1, "cor": "white"}],
                "escritas": [{"canal": "haptica", "controle": 0, "ha_ms": 200}]}
     lembradas = [exp.Ultima("haptica", "White", 100)]

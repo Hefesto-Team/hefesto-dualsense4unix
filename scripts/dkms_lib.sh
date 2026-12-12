@@ -726,7 +726,6 @@ import base64
 import re
 import sys
 
-
 def corpo(dados, i):
     tag = dados[i]
     tamanho = dados[i + 1]
@@ -738,7 +737,6 @@ def corpo(dados, i):
     if tamanho <= 0 or i + tamanho > len(dados):
         raise ValueError("tamanho fora do arquivo")
     return tag, i, tamanho
-
 
 try:
     with open(sys.argv[1], "rb") as arquivo:

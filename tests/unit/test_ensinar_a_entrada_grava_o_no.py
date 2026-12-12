@@ -1,5 +1,3 @@
-"""Ensinar grava o nó — O-MAPA-QUE-O-USUARIO-CORRIGE-01, passo 7 (D-2609-ENSINAR-GRAVA-O-NO)."""
-
 from __future__ import annotations
 
 import json
@@ -23,8 +21,8 @@ from hefesto_dualsense4unix.utils.maquina import (
     carregar_maquina,
     migrar_o_documento,
 )
-from tests.unit.test_a_entrada_declarada_vence_o_firmware import _clicar, _na_pagina
-from tests.unit.test_o_nome_da_entrada_e_da_posicao import (
+from tests.unit.apoio_a_entrada_declarada_vence_o_firmware import _clicar, _na_pagina
+from tests.unit.apoio_o_nome_da_entrada_e_da_posicao import (
     _a_maquina_do_usuario,
     gravar_o_arquivo_de_antes,
 )
@@ -51,7 +49,6 @@ def _censo(*aparelhos: Aparelho) -> Censo:
 
 
 def _lidas(documento: MaquinaConfig, **plugados: str) -> tuple[NoDeEntrada, ...]:
-    """Os nós do ``/sys``: os das entradas, mais o ``usb2-port3`` do pendrive."""
     dentro = {"usb2-port3": _PENDRIVE, **plugados}
     nos = [no for porta in documento.mapa.portas.values() for no in porta.nos]
     lidas = []
@@ -79,14 +76,12 @@ def _usb(dado: dict[str, Any], numero: str) -> tuple[int, str]:
 
 
 def _pendente(dado: dict[str, Any], caminho: str = _PENDRIVE) -> bool:
-    """O aparelho neste caminho está «fora do mapa»? — a pergunta do ``semEntrada``."""
     lidos = dado["leituras"]["agora"]["caminho"].values()
     return caminho in lidos and caminho not in dado["mapa"].values()
 
 
 @pytest.fixture()
 def disco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A máquina sintética no ``tmp_path``, e o barramento de mentira com o"""
     alvo = gravar_o_arquivo_de_antes(tmp_path, _a_maquina_do_usuario())
     documento = carregar_maquina()
     monkeypatch.setattr(censo_do_barramento, "ler_o_barramento",
@@ -97,7 +92,6 @@ def disco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_o_pendrive_ensinado_na_2_e_lido_na_2(disco: Path) -> None:
-    """Pendente → ensinado na 2 → o nó é da 2, e o arranjo o lê lá."""
     com_ele = _censo(_aparelho(_PENDRIVE))
     antes = _arranjo(com_ele)
     assert _pendente(antes), "o pendrive de fora do mapa não aparece pendente"
@@ -121,7 +115,6 @@ def test_o_pendrive_ensinado_na_2_e_lido_na_2(disco: Path) -> None:
 
 
 def test_a_entrada_sem_caminho_ganha_o_do_lado_20() -> None:
-    """Uma entrada do desenho sem nada gravado: o pendrive tem ``peer`` agora"""
     from dataclasses import replace
 
     from hefesto_dualsense4unix.integrations.lugar_declarado import Recibo
@@ -172,7 +165,6 @@ def test_as_recusas_dizem_a_frase_do_dono(
 
 
 def test_ligacoes_demais_recusa(disco: Path) -> None:
-    """O teto de nós é do ``PortaDeclarada``: a quinta ligação recusa."""
     dado = _a_maquina_do_usuario()
     dado["mapa"]["portas"]["2"]["nos"] = ["usb1-port3", "usb1-port7", "usb1-port8",
                                           "usb1-port9"]
@@ -221,7 +213,6 @@ def _entregar(censo: Censo) -> str:
 
 
 def test_o_clique_no_plugue_ensina_pelo_disco(disco: Path) -> None:
-    """Chip do pendrive na mão → plugue 2: a mensagem vai ao dono, e a página"""
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.pacotes`, que carrega o GTK")
@@ -258,7 +249,7 @@ def test_o_clique_no_plugue_ensina_pelo_disco(disco: Path) -> None:
     pedidos = [m for m in mensagens if m.get("gesto") == "entrada-ensinar"]
     assert [(m.get("entrada"), m.get("caminho")) for m in pedidos] == [("2", _PENDRIVE)], (
         f"o clique no plugue não chegou ao piloto: {mensagens}")
-    dono = pacotes.gesto_da_pagina(pedidos[0]["pagina"], "entrada-ensinar")  # (noqa-acento)
+    dono = pacotes.gesto_da_pagina(pedidos[0]["pagina"], "entrada-ensinar")
     assert dono is not None
     dono(None, pedidos[0], None)
 

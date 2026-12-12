@@ -1,11 +1,3 @@
-"""Quem joga: o processo com a assinatura de jogo no ambiente, ou o que lê um pad virtual.
-
-Só a biblioteca padrão: o ``--ha-jogo`` roda com ``python3 -I``, sem o pacote. Quem segura o nó
-de um pad se acha por ``readlink`` e ``os.stat`` do descritor, nunca ``open``; quem não é jogo
-se reconhece por propriedade (`por_que_conta`): o Hefesto, a Steam, o dono do soquete Wayland, o
-serviço de fundo e, por função, os lançadores, os remapeadores e os teclados da tela.
-"""
-
 from __future__ import annotations
 
 import os
@@ -103,8 +95,6 @@ RAIZ_RUNTIME: str | None = None
 
 @dataclass(frozen=True)
 class Segurador:
-    """Um processo que segura o nó de um pad virtual."""
-
     pid: int
     nome: str
     no: str
@@ -123,7 +113,6 @@ def _texto(caminho: str) -> str:
 
 
 def _entradas(pasta: str) -> list[str]:
-    """O ``listdir``; ``[]`` quando o processo saiu entre a lista e a leitura."""
     try:
         return os.listdir(pasta)
     except OSError:
@@ -131,7 +120,6 @@ def _entradas(pasta: str) -> list[str]:
 
 
 def _alvo_do_link(link: str) -> str:
-    """O ``readlink``; ``""`` quando o descritor fechou no meio da varredura."""
     try:
         return os.readlink(link)
     except OSError:
@@ -139,7 +127,6 @@ def _alvo_do_link(link: str) -> str:
 
 
 def _inode(caminho: str) -> int:
-    """O inode por ``os.stat``, que não abre o nó; ``0`` (nenhum inode válido) quando ele sumiu."""
     try:
         return os.stat(caminho).st_ino
     except OSError:
@@ -151,12 +138,6 @@ _LIDOS_POR_PROGRAMA: dict[str, dict[int, tuple[str, bool]]] = {}
 
 
 def pids_de_jogo(raiz_proc: pathlib.Path | str | None = None) -> set[int]:
-    """Os processos que são JOGO, pelo ambiente e não pelo nome.
-
-    O ambiente de um processo só muda no ``exec``: cada pid se lê uma vez por programa (o alvo
-    do ``exe``), e a varredura seguinte só abre o ambiente do processo novo ou do que trocou de
-    programa. Guarda só os pids da última varredura da mesma raiz.
-    """
     raiz = raiz_dos_processos() if raiz_proc is None else os.fspath(raiz_proc)
     antes = _LIDOS_POR_PROGRAMA.get(raiz, {})
     agora: dict[int, tuple[str, bool]] = {}
@@ -175,7 +156,6 @@ def pids_de_jogo(raiz_proc: pathlib.Path | str | None = None) -> set[int]:
 
 
 def e_avaliador_do_install_script(cmd: str) -> bool:
-    """A cmdline é o avaliador do install script da Steam, e não um jogo?"""
     achado = _STEAM_LAUNCH_APPID_RE.search(cmd)
     if achado is None:
         return False
@@ -199,7 +179,6 @@ def _pai(raiz_proc: str, pid: int) -> int:
 
 
 def _reaper_da_steam_acima(raiz_proc: str, pid: int) -> str | None:
-    """A linha de comando do reaper da Steam mais perto acima de ``pid``; ``None`` sem nenhum."""
     vistos = {pid}
     atual = _pai(raiz_proc, pid)
     while atual > 1 and atual not in vistos:
@@ -239,7 +218,6 @@ def _modo_e_inode(caminho: str) -> tuple[int, int]:
 
 
 def _dono_do_soquete(caminho: str) -> int:
-    """O pid do processo que escuta no soquete, pelo ``SO_PEERCRED``; ``0`` sem resposta."""
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as cliente:
             cliente.setblocking(False)
@@ -253,7 +231,6 @@ def _dono_do_soquete(caminho: str) -> int:
 
 
 def pids_dos_compositores(raiz_runtime: str | None = None) -> set[int]:
-    """Os donos dos soquetes Wayland da sessão (``$WAYLAND_DISPLAY`` e todo ``wayland-*``)."""
     raiz = raiz_runtime or RAIZ_RUNTIME or os.environ.get("XDG_RUNTIME_DIR") or ""
     nomes = {nome for nome in _entradas(raiz) if nome.startswith("wayland-")}
     nomes.add(os.environ.get("WAYLAND_DISPLAY", ""))
@@ -282,7 +259,6 @@ def _funcao(nome: str, cmdline: str) -> str | None:
 
 
 def _unidade(raiz_proc: str, pid: int) -> str | None:
-    """A unidade do systemd mais funda no ``cgroup`` do processo; ``None`` sem leitura."""
     linhas = _texto(os.path.join(raiz_proc, str(pid), "cgroup")).splitlines()
     linha = next((x for x in linhas if x.startswith("0::")), linhas[0] if linhas else "")
     partes = [p for p in linha.partition("::")[2].split("/") if p.endswith((".service", ".scope"))]
@@ -298,7 +274,6 @@ def por_que_conta(
     raiz_proc: str | None = None,
     compositores: Callable[[], set[int]] = pids_dos_compositores,
 ) -> tuple[bool, str]:
-    """``(é jogo, por quê)`` do processo que segura o nó de um pad virtual."""
     raiz = raiz_dos_processos() if raiz_proc is None else raiz_proc
     if pid == meu_pid or any(agulha in cmdline for agulha in AGULHAS_DO_HEFESTO):
         return False, "o Hefesto"
@@ -333,14 +308,12 @@ def por_que_conta(
 def conta_como_jogo(
     nome: str, cmdline: str, *, pid: int, meu_pid: int, raiz_proc: str | None = None
 ) -> bool:
-    """O processo que segura o nó é um jogo? (`por_que_conta`)."""
     return por_que_conta(nome, cmdline, pid=pid, meu_pid=meu_pid, raiz_proc=raiz_proc)[0]
 
 
 def _varrer(
     alvos: dict[int, str], raiz_proc: str, todos_os_nos: bool
 ) -> tuple[list[Segurador], bool]:
-    """Os seguradores de ``alvos`` e se a varredura chegou ao fim dentro do orçamento."""
     nomes_dos_nos = {os.path.basename(caminho) for caminho in alvos.values()}
     achados: list[Segurador] = []
     prazo = time.monotonic() + ORCAMENTO_DA_VARREDURA_S
@@ -370,10 +343,6 @@ def _varrer(
 def seguradores(
     alvos: dict[int, str], *, raiz_proc: str | None = None, todos_os_nos: bool = False
 ) -> list[Segurador]:
-    """Todo processo com um descritor num dos ``alvos`` (``{inode: caminho}``), sem abrir o nó.
-
-    Com ``todos_os_nos``, um processo entra uma vez por nó que segura; sem, só pelo primeiro.
-    """
     if not alvos:
         return []
     return _varrer(alvos, raiz_dos_processos() if raiz_proc is None else raiz_proc, todos_os_nos)[0]
@@ -391,7 +360,6 @@ def _e_do_hefesto(phys: str, uniq: str, nome: str) -> bool:
 def nos_dos_pads_virtuais(
     raiz_sys: str | None = None, raiz_dev: str | None = None
 ) -> dict[int, str]:
-    """``{inode: nó}`` de todo ``hidraw``, ``event`` e ``js`` de um pad virtual do Hefesto."""
     sys_ = RAIZ_SYS if raiz_sys is None else raiz_sys
     dev = RAIZ_DEV if raiz_dev is None else raiz_dev
     nos: list[str] = []
@@ -419,11 +387,10 @@ def raiz_dos_processos() -> str:
 
 
 class NaoSeiError(Exception):
-    """A pergunta do jogo ficou sem resposta: «não sei» é jogo para quem pergunta."""
+    ...
 
 
 def _pids_da_raiz(raiz: str) -> list[int]:
-    """Os pids da raiz do ``/proc``; ``NaoSeiError`` quando a raiz não se lê."""
     try:
         nomes = os.listdir(raiz)
     except OSError as erro:
@@ -432,8 +399,6 @@ def _pids_da_raiz(raiz: str) -> list[int]:
 
 
 class _MemoriaDosPads:
-    """A última varredura dos pads, refeita só no evento do nó; sem ``inotify``, sempre."""
-
     def __init__(self) -> None:
         self._trava = threading.Lock()
         self._vigia: object = None
@@ -477,12 +442,6 @@ def ha_jogo_aberto(
     meu_pid: int | None = None,
     levanta_na_duvida: bool = False,
 ) -> bool:
-    """Há jogo: a assinatura de jogo no ambiente, ou quem segura um pad virtual e conta como jogo.
-
-    «Não sei» é jogo: a raiz do ``/proc`` que não se lê e a varredura que estoura o orçamento.
-    Com ``levanta_na_duvida``, o «não sei» levanta ``NaoSeiError``. Sem raiz explícita, a
-    varredura dos pads sai da memória (:class:`_MemoriaDosPads`).
-    """
     memoria = raiz_proc is None and raiz_sys is None and raiz_dev is None
     raiz = raiz_dos_processos() if raiz_proc is None else raiz_proc
     eu = os.getpid() if meu_pid is None else meu_pid
@@ -512,7 +471,6 @@ def ha_jogo_aberto(
 
 
 def descendentes(pids: Iterable[int], raiz_proc: str | None = None) -> list[int]:
-    """Os processos abaixo de ``pids`` pela cadeia de ``PPid``, sem os próprios ``pids``."""
     raiz = raiz_dos_processos() if raiz_proc is None else raiz_proc
     filhos: dict[int, list[int]] = {}
     for entrada in _entradas(raiz):
@@ -536,13 +494,6 @@ NAO_SEI = 3
 
 
 def main(argv: list[str] | None = None) -> int:
-    """``--ha-jogo [--proc RAIZ] [--sys RAIZ] [--dev RAIZ]``: o que a saída diz.
-
-    ``COM_JOGO`` (0) com jogo em cena, ``SEM_JOGO`` (10) sem jogo, ``USO`` (2) para argumento
-    inválido e ``NAO_SEI`` (3) quando a leitura levantou ou não soube (``NaoSeiError``). Só o
-    ``SEM_JOGO`` exato libera quem pergunta: qualquer outra saída, inclusive o 1 de um
-    interpretador que morreu antes do ``main``, é jogo aberto.
-    """
     args = list(sys.argv[1:] if argv is None else argv)
     raizes = dict(zip(args[1::2], args[2::2], strict=False))
     if not args or args[0] != "--ha-jogo" or set(raizes) - {"--proc", "--sys", "--dev"}:

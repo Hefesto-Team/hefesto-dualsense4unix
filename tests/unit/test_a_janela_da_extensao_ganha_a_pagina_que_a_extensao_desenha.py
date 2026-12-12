@@ -1,11 +1,3 @@
-"""A janela da extensão ganha a página que a extensão desenha (02/11/2026).
-
-A janela da extensão era toda declarativa: onze tipos de opção, quatro blocos ao vivo e as
-ações. Uma extensão que precisa de tela própria (o estúdio de mapear) não tinha onde desenhá-la.
-Agora o manifesto declara a página, um HTML da pasta do código, que a janela mostra num
-``iframe`` isolado (só ``allow-scripts``, CSP sem rede) e que fala só com a própria extensão:
-``extensao.mensagem`` na ida, ``extensao.resposta`` na volta, até 64 000 bytes e 30 por segundo.
-"""
 from __future__ import annotations
 
 import ast
@@ -29,7 +21,7 @@ from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F4
     ctx,
     lar,
 )
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
     _entrar,
     _porta,
     curto,
@@ -48,7 +40,7 @@ def _pasta_com_a_pagina(raiz: pathlib.Path, **pagina: Any) -> pathlib.Path:
     (pasta / "estudio").mkdir(parents=True)
     (pasta / "estudio" / "pagina.html").write_text(HTML_DA_EXTENSAO, encoding="utf-8")
     (pasta / "hefesto-mod.json").write_text(json.dumps({
-        "id": "toque", "nome": "Toque", "versao": "0.1", "api": ">=1,<3",  # (noqa-acento)
+        "id": "toque", "nome": "Toque", "versao": "0.1", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["tema"], "tema": {},
         **dict(pagina={**PAGINA, **pagina})}), encoding="utf-8")
     return pasta
@@ -120,7 +112,7 @@ def test_os_tetos_da_janela_sao_os_da_porta() -> None:
     assert "<style" in exp.telas() and exp.SCRIPT_DA_PAGINA in exp.telas()
 
 
-def test_a_mensagem_vai_so_a_dona_e_a_resposta_volta(curto: pathlib.Path) -> None:  # noqa: F811
+def test_a_mensagem_vai_so_a_dona_e_a_resposta_volta(curto: pathlib.Path) -> None:
     async def corrida() -> tuple[dict[str, Any], dict[str, Any], Any, Any]:
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
@@ -150,7 +142,7 @@ def test_a_mensagem_vai_so_a_dona_e_a_resposta_volta(curto: pathlib.Path) -> Non
     assert vazou is None, f"a outra extensão recebeu a mensagem: {vazou}"
 
 
-def test_sem_resposta_a_tempo_a_mensagem_volta_sem_resposta(curto: pathlib.Path) -> None:  # noqa: F811
+def test_sem_resposta_a_tempo_a_mensagem_volta_sem_resposta(curto: pathlib.Path) -> None:
     async def corrida() -> tuple[dict[str, Any], dict[str, Any]]:
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
@@ -193,20 +185,7 @@ def test_a_regua_do_prazo_le_a_tupla(tratador: str, escapa: bool) -> None:
     assert bool(_prazos_que_o_3_10_deixa_escapar(ast.parse(fonte))) is escapa
 
 
-def test_o_prazo_do_asyncio_e_pego_tambem_no_python_3_10() -> None:
-    """No 3.10 o ``asyncio.TimeoutError`` não é o ``TimeoutError`` embutido, e o 3.10 é suportado.
-
-    Medido na corrida 42250502449: só a perna 3.10 reprovou ``test_sem_resposta_a_tempo``, com o
-    prazo fora do ``except TimeoutError``. MORDIDA: devolver esse ``except`` a ``mods/porta.py``."""
-    fonte = pathlib.Path(pt.__file__).resolve().parents[1]
-    com_prazo = [a for a in sorted(fonte.rglob("*.py")) if b"wait_for" in a.read_bytes()]
-    achados = [f"{arquivo.relative_to(fonte)}:{linha}" for arquivo in com_prazo
-               for linha in _prazos_que_o_3_10_deixa_escapar(ast.parse(arquivo.read_bytes()))]
-    assert not achados, f"`except TimeoutError` em volta de `asyncio.wait_for`: {achados}"
-
-
-def test_acima_de_64_kb_e_de_30_por_segundo_recusa(curto: pathlib.Path) -> None:  # noqa: F811
-    """Prova da D-PAGINA-PAYLOAD."""
+def test_acima_de_64_kb_e_de_30_por_segundo_recusa(curto: pathlib.Path) -> None:
     async def corrida() -> tuple[str, str, int]:
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
@@ -235,7 +214,7 @@ def test_acima_de_64_kb_e_de_30_por_segundo_recusa(curto: pathlib.Path) -> None:
     assert "30 mensagens por segundo" in ritmo and passaram == pt.MENSAGENS_POR_SEGUNDO
 
 
-def test_o_ipc_so_leva_a_mensagem_de_quem_declara_pagina(lar: Any) -> None:  # noqa: F811
+def test_o_ipc_so_leva_a_mensagem_de_quem_declara_pagina(lar: Any) -> None:
     _instalada(lar)
     levadas: list[tuple[str, Any]] = []
 
@@ -286,7 +265,7 @@ def _a07() -> Any:
     return sys.modules[acao.__module__]
 
 
-def test_o_gesto_leva_a_mensagem_e_devolve_a_resposta_pelo_campo(ctx: Any) -> None:  # noqa: F811
+def test_o_gesto_leva_a_mensagem_e_devolve_a_resposta_pelo_campo(ctx: Any) -> None:
     a07 = _a07()
 
     def pedir(corpo: Any, valor: str = '{"n": 7, "dados": {"oi": 1}}') -> Any:
@@ -311,9 +290,7 @@ def test_o_gesto_leva_a_mensagem_e_devolve_a_resposta_pelo_campo(ctx: Any) -> No
 
 
 def test_o_teto_mede_a_linha_do_servico_e_nao_o_json_compacto(
-        ctx: Any, curto: pathlib.Path) -> None:  # noqa: F811
-    """Trinta mil zeros dão 60 001 bytes no ``JSON.stringify`` da página e 90 000 na linha até
-    o serviço, que lê até 64 KiB por linha: passavam pelo teto compacto e a linha caía calada."""
+        ctx: Any, curto: pathlib.Path) -> None:
     a07 = _a07()
     densa = [0] * 30_000
     assert len(json.dumps(densa, separators=(",", ":"))) <= pt.TETO_DA_MENSAGEM

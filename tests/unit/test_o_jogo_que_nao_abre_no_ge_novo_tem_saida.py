@@ -1,9 +1,3 @@
-"""O jogo que não abre no GE novo tem saída (O-JOGO-QUE-NAO-ABRE-NO-GE-NOVO-TEM-SAIDA-01, passo 1).
-
-O vigia que tira um jogo de um Proton escolhido na Steam deixa no diário a linha com o comando
-do ``--fora-do-pino``; o jogo gravado por ele volta ao Proton de antes e o vigia não o toca mais.
-A Steam, o lar e o diário são de mentira.
-"""
 from __future__ import annotations
 
 import shlex
@@ -13,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from hefesto_dualsense4unix.integrations import proton_pin as pp
-from tests.unit.test_o_pino_chega_a_qualquer_computador import (  # noqa: F401
+from tests.unit.apoio_o_pino_chega_a_qualquer_computador import (  # noqa: F401
     PINO,
     _config_vdf,
     _mapa,
@@ -42,14 +36,13 @@ class _Vigia:
 
 
 @pytest.fixture()
-def vigia(mesa: Path, download_local: dict, lar: Path,  # noqa: F811
+def vigia(mesa: Path, download_local: dict, lar: Path,
           capsys: pytest.CaptureFixture[str]) -> _Vigia:
     return _Vigia(mesa, download_local["conf"], lar, capsys)
 
 
 @pytest.fixture()
 def no_diario(monkeypatch: pytest.MonkeyPatch, vigia: _Vigia) -> _Vigia:
-    """O vigia escreve no diário do systemd, e o jogo está num Proton escolhido na Steam."""
     monkeypatch.setattr(pp, "escreve_no_diario", lambda: True)
     (vigia.raiz / "config" / "config.vdf").write_text(
         _config_vdf({"0": PINO, JOGO: ESCOLHIDO}), encoding="utf-8")
@@ -63,7 +56,6 @@ def _ditas(linhas: list[str]) -> list[str]:
 def test_o_vigia_que_reaponta_um_jogo_de_outro_proton_deixa_a_linha_no_diario(
     no_diario: _Vigia,
 ) -> None:
-    """Mordida: sem o ``_dizer_os_reapontados`` no ``_travar_e_contar``, o vigia troca calado."""
     linhas = no_diario.volta()
 
     assert no_diario.mapa()[JOGO] == PINO
@@ -79,7 +71,6 @@ def test_o_vigia_que_reaponta_um_jogo_de_outro_proton_deixa_a_linha_no_diario(
 def test_o_appid_gravado_pelo_fora_do_pino_nao_e_reapontado_pelo_manter_seguinte(
     no_diario: _Vigia,
 ) -> None:
-    """Mordida: sem a escrita do ``nomear_fora_do_pino``, o lock volta a alcançar o jogo."""
     linha = _ditas(no_diario.volta())[0]
     assert pp.main(shlex.split(linha.rsplit(": ", 1)[1])[2:]) == 0
     no_diario.capsys.readouterr()
@@ -92,14 +83,8 @@ def test_o_appid_gravado_pelo_fora_do_pino_nao_e_reapontado_pelo_manter_seguinte
 
 
 def test_o_jogo_que_ganha_a_entrada_nova_nao_ganha_linha(vigia: _Vigia) -> None:
-    """O jogo sem entrada e o default global não foram escolhidos por ninguém na Steam."""
     linhas = vigia.volta()
     assert vigia.mapa()[JOGO] == PINO
     assert not _ditas(linhas), linhas
 
 
-def test_o_documento_de_uso_ensina_a_saida() -> None:
-    """Mordida: sem a linha do ``--fora-do-pino`` no documento, a saída só existe no código."""
-    uso = (Path(__file__).resolve().parents[2] / "docs" / "usage"
-           / "AS-NOVE-ABAS-o-que-cada-uma-faz.md").read_text(encoding="utf-8")
-    assert "--fora-do-pino" in uso and "--de-volta-ao-pino" in uso

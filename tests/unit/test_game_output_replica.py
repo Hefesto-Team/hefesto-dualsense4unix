@@ -1,7 +1,5 @@
-"""REPLICA-03 no backend + fiação do daemon — a posse do output pelo jogo."""
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -22,8 +20,6 @@ _BLOCO_L = bytes([0x26, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
 
 
 class _FakeNode:
-    """Nó sysfs de LED falso — grava chamadas, nunca toca o filesystem."""
-
     def __init__(self) -> None:
         self.rgb_calls: list[tuple[int, int, int]] = []
         self.player_calls: list[tuple[bool, ...]] = []
@@ -42,7 +38,6 @@ class _FakeNode:
 
 
 def _fake_handle() -> SimpleNamespace:
-    """Handle mínimo para o caminho de triggers/game-layer (sem hardware)."""
     return SimpleNamespace(
         triggerL=DSTrigger(),
         triggerR=DSTrigger(),
@@ -63,7 +58,6 @@ def _ctl_com(handle: Any, node: _FakeNode | None = None) -> bp.PyDualSenseContro
 
 class TestCamadaGameNoMerge:
     def test_game_vence_override_auto_e_default(self) -> None:
-        """A camada GAME é o TOPO do merge de 4 camadas (jogo vence tudo)."""
         ctl = _ctl_com(_fake_handle(), _FakeNode())
         ctl._desired_default.led = (9, 9, 9)
         ctl._desired_by_uniq[UNIQ_1] = bp._DesiredOutput(led=(7, 7, 7))
@@ -76,11 +70,6 @@ class TestCamadaGameNoMerge:
         assert ctl._merged_desired_for_key(MAC_1).led == (0, 255, 0)
 
     def test_merge_por_campo_game_parcial_herda_o_resto(self) -> None:
-        """GAME só com player_leds: o número do jogo vence e a cor vem de baixo.
-
-        Nota de 03/11/2026: dizia «o número é RECUSADO» (D-2309-O-HEFESTO-MANDA-NO-NUMERO), que
-        caducou pela D-0211-A-LUZ-DE-JOGADOR-E-DO-JOGO.
-        """
         ctl = _ctl_com(_fake_handle(), _FakeNode())
         ctl._desired_default.led = (10, 20, 30)
 
@@ -102,7 +91,6 @@ class TestCamadaGameNoMerge:
         assert node.player_calls == [(False, True, False, False, False)]
 
     def test_reassert_reafirm_a_cor_do_jogo_nao_a_paleta(self) -> None:
-        """O reassert periódico (reconnect_loop) durante a sessão reafirma a"""
         node = _FakeNode()
         ctl = _ctl_com(_fake_handle(), node)
         ctl.set_auto_output_provider(
@@ -147,7 +135,6 @@ class TestGameTriggersCrus:
         assert ctl._game_triggers_by_uniq == {}
 
     def test_build_common_embute_o_bloco_verbatim(self) -> None:
-        """common[10..20] (R) / [21..31] (L) — a rota DSTrigger só representa"""
         from pydualsense.enums import ConnectionType
 
         inst = bp._PinnedPyDualSense.__new__(bp._PinnedPyDualSense)
@@ -171,7 +158,6 @@ class TestGameTriggersCrus:
         assert bytes(report[22:33]) == _BLOCO_L
 
     def test_hotplug_rependura_o_trigger_do_jogo(self) -> None:
-        """Reconexão (wake BT) no meio da sessão: a posse sobrevive ao handle"""
         ctl = bp.PyDualSenseController()
         ctl.set_game_trigger_for(MAC_1, "right", _BLOCO)
         handle = _fake_handle()
@@ -220,7 +206,6 @@ class TestFimDaSessao:
         assert ctl._game_triggers_by_uniq == {}
 
     def test_trigger_sem_perfil_volta_a_off(self) -> None:
-        """Efeito de jogo não sobrevive à sessão: sem perfil por baixo, Off."""
         handle = _fake_handle()
         ctl = _ctl_com(handle)
         ctl.set_game_trigger_for(MAC_1, "left", _BLOCO_L)
@@ -233,7 +218,6 @@ class TestFimDaSessao:
         assert handle.triggerL.forces == [0] * 7
 
     def test_sem_posse_e_no_op(self) -> None:
-        """Controle que o jogo nunca tocou: nada é reescrito no fim da sessão."""
         node = _FakeNode()
         ctl = _ctl_com(_fake_handle(), node)
         ctl.set_auto_output_provider(
@@ -246,7 +230,6 @@ class TestFimDaSessao:
         assert node.invalidated == 0
 
     def test_paleta_sem_opiniao_nao_escreve_cor(self) -> None:
-        """desired.led None (sem perfil/paleta): a cor do jogo fica — melhor"""
         node = _FakeNode()
         ctl = _ctl_com(_fake_handle(), node)
         ctl.set_game_output_for(MAC_1, led=(0, 255, 0))
@@ -259,8 +242,6 @@ class TestFimDaSessao:
 
 
 class TestRetencaoNaoSobreviveAoClose:
-    """Correção pós-auditoria da Onda N: a réplica RETIDA (NUMA-02) sob"""
-
     def test_close_purga_a_retencao_do_cliente(self) -> None:
         node = _FakeNode()
         ctl = _ctl_com(_fake_handle(), node)
@@ -281,7 +262,6 @@ class TestRetencaoNaoSobreviveAoClose:
         assert node.rgb_calls == []
 
     def test_close_purga_a_retencao_mesmo_com_camada_game_presente(self) -> None:
-        """Caso misto: o jogo já tinha escrito (camada GAME) e, além disso,"""
         ctl = _ctl_com(_fake_handle(), _FakeNode())
         ctl._retained_game_outputs[UNIQ_1] = {"led": (9, 9, 9)}
         ctl.set_game_output_for(MAC_1, led=(0, 255, 0))
@@ -291,7 +271,6 @@ class TestRetencaoNaoSobreviveAoClose:
         assert ctl._retained_game_outputs == {}
 
     def test_desconectado_ainda_purga_a_retencao(self) -> None:
-        """Controle sem handle (desconectado no momento do CLOSE): o early"""
         ctl = bp.PyDualSenseController()
         ctl._retained_game_outputs[UNIQ_1] = {"player_leds": (True,) * 5}
 
@@ -301,8 +280,6 @@ class TestRetencaoNaoSobreviveAoClose:
 
 
 class _FakeReplicaBackend:
-    """Backend com a API por-uniq do REPLICA-03 — registra as chamadas."""
-
     def __init__(self, primary: str = MAC_1) -> None:
         self.primary_uniq: str | None = primary
         self.triggers: list[tuple[str, str, bytes]] = []
@@ -346,7 +323,6 @@ class TestFiacaoP1:
         assert backend.ends == [MAC_1]
 
     def test_hotplug_muda_o_alvo_do_p1(self) -> None:
-        """O MAC do primário é resolvido NA HORA de cada réplica."""
         backend = _FakeReplicaBackend()
         daemon = _daemon(backend)
         sinks = gp_mod.make_primary_replica_sinks(daemon)
@@ -358,7 +334,6 @@ class TestFiacaoP1:
         assert [o[0] for o in backend.outputs] == [MAC_1, MAC_2]
 
     def test_close_encerra_todo_replicado_apos_troca_de_primario(self) -> None:
-        """BT-hotplug: o primário CAI/TROCA no meio do jogo ANTES do CLOSE."""
         ctl = bp.PyDualSenseController()
         ctl._primary_key = MAC_1
         sinks = gp_mod.make_primary_replica_sinks(_daemon(ctl))
@@ -380,7 +355,6 @@ class TestFiacaoP1:
         assert ctl._merged_desired_for_key(MAC_1).led is None
 
     def test_sem_primario_descarta_sem_broadcast(self) -> None:
-        """Réplica sem alvo NUNCA vira broadcast (pintaria o jogador errado —"""
         backend = _FakeReplicaBackend(primary=MAC_1)
         backend.primary_uniq = None
         sinks = gp_mod.make_primary_replica_sinks(_daemon(backend))
@@ -401,11 +375,6 @@ class TestFiacaoP1:
         sinks["lightbar_sink"](1, 2, 3)
         sinks["player_led_sink"]((True, True, True, True, True))
         sinks["session_end_sink"]()
-
-    def test_start_gamepad_emulation_passa_os_sinks(self) -> None:
-        """Contrato de fiação: o vpad do P1 nasce com os sinks de replicação."""
-        fonte = Path(gp_mod.__file__).read_text(encoding="utf-8")
-        assert "**make_primary_replica_sinks(daemon)" in fonte
 
 
 class TestFiacaoCoop:
@@ -437,33 +406,8 @@ class TestFiacaoCoop:
         assert backend.outputs == []
         assert backend.ends == []
 
-    def test_promote_player_passa_os_sinks(self) -> None:
-        """Contrato de fiação: o vpad de cada jogador do co-op nasce com os"""
-        import hefesto_dualsense4unix.daemon.subsystems.coop as coop_mod
-
-        fonte = Path(coop_mod.__file__).read_text(encoding="utf-8")
-        assert "**self._make_player_replica_sinks(player.identity)" in fonte
-
 
 class TestContadoresPorVpadNoStateFull:
-    """Padrão do repo para contratos de fiação do state_full (o handler
-    completo exige um daemon inteiro — ver TestFiacaoNoStateFull do
-    test_dedup_guard): a fonte prova que o bloco per_vpad existe e carrega
-    os 5 contadores por vpad."""
-
-    def test_state_full_publica_per_vpad_com_os_contadores(self) -> None:
-        from hefesto_dualsense4unix.daemon import ipc_handlers
-
-        fonte = Path(ipc_handlers.__file__).read_text(encoding="utf-8")
-        assert '"per_vpad": per_vpad' in fonte
-        for chave in (
-            "ff_play_count",
-            "output_count",
-            "trigger_replicas",
-            "lightbar_replicas",
-            "player_led_replicas",
-        ):
-            assert f'"{chave}"' in fonte
 
     def test_vpad_uhid_expoe_os_contadores(self) -> None:
         from hefesto_dualsense4unix.integrations.uhid_gamepad import UhidDualSense

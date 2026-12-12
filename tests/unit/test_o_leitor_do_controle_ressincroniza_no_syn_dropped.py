@@ -1,9 +1,3 @@
-"""O leitor do controle ressincroniza no ``SYN_DROPPED``.
-
-Quando a fila do nó transborda, o kernel descarta eventos: o soltar perdido não volta sozinho, e o
-botão fica preso no retrato até um novo aperto. A régua conduz o laço de leitura de verdade
-(``_read_until_signaled``) com um nó que entrega lotes prontos e guarda o estado como o kernel.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -54,8 +48,6 @@ BURACO = _evento(ecodes.EV_SYN, ecodes.SYN_DROPPED)
 
 
 class _No:
-    """O nó aberto: lotes de eventos e o estado que o ``input_dev`` guarda à parte da fila."""
-
     def __init__(self, eixos: dict[int, tuple[int, int]], lotes: Iterable[list[Any]],
                  leitor: Any, *, teclas_falham: bool = False) -> None:
         self.eixos = eixos
@@ -93,7 +85,6 @@ class _No:
 
 
 def _conduzir(leitor: Any, no: _No) -> None:
-    """O laço de leitura de verdade, até o nó acabar."""
     leitor._wait_ready = lambda dev: [dev]
     leitor._stop_flag.clear()
     assert leitor._read_until_signaled(no, ecodes) == "stop"
@@ -127,8 +118,6 @@ def test_o_soltar_perdido_sai_solto_pelo_kernel() -> None:
 
 
 def test_o_lote_lido_antes_da_releitura_nao_prende_o_botao() -> None:
-    """O ``EVIOCGKEY`` esvazia as teclas da fila: o soltar que estava ali não chega mais, e o
-    aperto já lido no mesmo lote não pode voltar por cima do que o kernel acabou de dizer."""
     leitor, no = _aberto(EIXOS_DO_DUALSENSE)
 
     no.lotes = [[BURACO, FIM_DO_QUADRO, _tecla(ecodes.BTN_SOUTH, 1), FIM_DO_QUADRO]]

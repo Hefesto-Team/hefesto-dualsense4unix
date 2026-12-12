@@ -1,12 +1,3 @@
-"""Os comandos `lightbar-reset`, `player-leds` e `native` falam com o daemon pelo dublê.
-
-Em 19/11/2026 o piso de cobertura de 70% passava com `cli/cmd_lightbar_reset.py` em 0% e
-`cli/cmd_native.py` em 32%: nenhum teste exercia o que os comandos dizem a quem os roda. Aqui o
-`IpcClient.connect` é trocado por um cliente de mentira (nunca o socket de verdade) e cada comando
-é rodado pela linha de comando do produto, com a mesa de controles no cabo, no rádio e nos dois, de
-P1 a P4: as chaves são `aa:bb:cc:00:00:0N` e o corpo da resposta é o que o handler devolve.
-"""
-
 from __future__ import annotations
 
 import json
@@ -40,8 +31,6 @@ MESAS = {
 
 
 class _Daemon:
-    """O daemon de mentira: guarda cada chamada e responde pelo que o teste combinou."""
-
     def __init__(
         self, respostas: dict[str, Any] | None = None, erro: BaseException | None = None
     ) -> None:

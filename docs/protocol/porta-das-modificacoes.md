@@ -1,6 +1,6 @@
 # A porta das modificações
 
-O contrato entre uma modificação ([ADR-021](../adr/021-modificacoes-por-processo.md)) e o serviço.
+O contrato entre uma modificação e o serviço.
 Versão da porta: **2** (`API_DAS_MODIFICACOES`, em `src/hefesto_dualsense4unix/mods/__init__.py`). A faixa
 `">=1,<3"` aceita a 1 e a 2. O que entrou na 2 sem mudar a faixa: a extensão que o pede declara a permissão nova, e o
 Hefesto que não a conhece recusa o manifesto com a frase.

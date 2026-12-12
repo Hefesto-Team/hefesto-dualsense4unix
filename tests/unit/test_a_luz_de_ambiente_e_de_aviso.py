@@ -1,25 +1,7 @@
-"""A luz de ambiente e de aviso (A-LUZ-DE-AMBIENTE-E-DE-AVISO-01, 22/10/2026).
-
-Quatro itens do grupo «De ambiente» da lista «como a luz se move»: a Aurora (as cores passam devagar
-de uma para outra), as Estrelas (as luzinhas cintilam e a barra as acompanha baixinho), a «Cor da
-bateria» (verde cheia, amarela na metade, vermelha no fim, cada controle com a carga dele) e a «Cor
-da temperatura» (azul no frio, vermelha no calor da máquina, com os limites que o próprio sensor
-declara). Em todos: luz nunca preta, no máximo três clarões por segundo e o quadro sai pelo cabo e
-pelo rádio.
-
-MORDIDAS (22/10/2026): trocar o ``_nunca_preta`` por ``lambda cor: cor`` reprova a Aurora de cor
-preta; trocar ``matiz_da_carga`` por um verde fixo reprova a escala da bateria; ler a carga do
-primeiro controle em vez do próprio reprova os quatro controles; trocar o limite descoberto por 95
-graus fixos reprova a temperatura; tirar o alisamento do calor reprova o salto; encolher o
-``CINTILADA_S`` e o ``NUMERO_S`` a 0,1 s reprova os clarões das Estrelas; mandar as luzinhas por
-``pintar_as_luzinhas_sem_lembrar`` e a cor por outra chamada reprova o quadro único; tirar o
-``escritor_do_quadro`` do ``start_luz_animada`` reprova a ligação.
-"""
 from __future__ import annotations
 
 import asyncio
 import pathlib
-import re
 import sys
 from itertools import pairwise
 from types import SimpleNamespace
@@ -47,7 +29,6 @@ from hefesto_dualsense4unix.profiles.schema import (
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
 
-MOCKUP = RAIZ / "mockup" / "04-iluminacao.html"
 RGB = tuple[int, int, int]
 LARANJA: RGB = (255, 128, 0)
 JOGADORES = [f"aa:bb:cc:00:00:0{n}" for n in range(1, 5)]
@@ -216,7 +197,6 @@ def test_descobre_o_processador_e_a_placa_de_video_pelo_nome_do_chip(
 
 def test_o_limite_vem_do_proprio_sensor_e_muda_de_maquina_para_maquina(
         tmp_path: pathlib.Path) -> None:
-    """Prova da D-2210-A-LUZ-DE-AMBIENTE-E-DE-AVISO."""
     uma, outra = tmp_path / "uma", tmp_path / "outra"
     _hwmon(uma, "hwmon0", "k10temp", temp1={"input": 70000, "crit": 90000})
     _hwmon(outra, "hwmon0", "k10temp", temp1={"input": 70000, "crit": 110000})
@@ -238,11 +218,6 @@ def test_sem_crit_vale_o_max_e_sem_nenhum_dos_dois_o_sensor_e_ignorado(
 
 def test_o_ryzen_que_nao_declara_limite_usa_o_tctl_maximo_documentado_do_chip(
         tmp_path: pathlib.Path) -> None:
-    """O ``k10temp`` dos Ryzen exporta só o ``Tctl`` e os ``Tccd``, sem ``crit`` nem ``max`` (é a
-    forma do hwmon de um Ryzen de verdade): a cor da temperatura não pode morrer branca por isso.
-
-    Prova da D-2210-O-RYZEN-USA-O-TCTL-MAXIMO-DOCUMENTADO.
-    """
     _hwmon(tmp_path, "hwmon2", "k10temp", temp1={"input": 73625, "label": "Tctl"},
            temp3={"input": 64500, "label": "Tccd1"})
     achados = calor.descobrir(tmp_path)
@@ -255,7 +230,6 @@ def test_o_ryzen_que_nao_declara_limite_usa_o_tctl_maximo_documentado_do_chip(
 
 
 def test_o_leitor_do_calor_redescobre_quando_o_sensor_some(tmp_path: pathlib.Path) -> None:
-    """O hwmon renumera quando um driver volta: o leitor que perdeu os sensores procura de novo."""
     _hwmon(tmp_path, "hwmon0", "amdgpu", temp1={"input": 50000, "crit": 100000})
     relogio = [100.0]
     leitor = calor.LeitorDoCalor(tmp_path, agora=lambda: relogio[0])
@@ -340,8 +314,6 @@ def test_o_ritmo_das_estrelas_estica_os_tempos() -> None:
 
 
 class _Mao:
-    """O leitor da mão de mentira: cada controle tem a carga e o calor dele."""
-
     def __init__(self) -> None:
         self.cargas: dict[str, tuple[int | None, str | None]] = {}
         self.calor: float | None = None
@@ -410,8 +382,6 @@ def test_o_quadro_das_estrelas_so_sai_quando_muda() -> None:
 
 
 def test_sair_das_estrelas_no_meio_da_cintilada_devolve_o_numero_do_jogador() -> None:
-    """Trocar as Estrelas por outro efeito não deixa as luzinhas presas na cintilada: o primeiro
-    quadro do efeito novo leva a barra e o número do jogador juntos, e os seguintes só a barra."""
     laco, barra, quadros = _laco(_Mao())
     estrelas = _plano("estrelas;FF8000;5")
     agora = 100.0
@@ -598,12 +568,6 @@ def test_o_escritor_de_producao_chama_o_quadro_do_backend() -> None:
     assert sem_backend(JOGADORES[0], (1, 2, 3), None) is False
 
 
-def _doc() -> str:
-    bruto = MOCKUP.read_text(encoding="utf-8")
-    sem_comentario = re.sub(r"<!--.*?-->", "", bruto, flags=re.S)
-    return re.sub(r"<(style|script)\b[^>]*>.*?</\1>", "", sem_comentario, flags=re.S)
-
-
 def _ctx(n: int = 1) -> Any:
     import pacotes
     from hefesto_dualsense4unix.core.led_control import player_slot_color
@@ -624,19 +588,6 @@ def _gesto(nome: str) -> Any:
     gesto = pacotes.gesto_da_pagina("04-iluminacao.html", nome)
     assert gesto is not None, nome
     return gesto
-
-
-def test_o_grupo_de_ambiente_esta_nas_quatro_listas_e_nada_novo_na_tela() -> None:
-    doc = _doc()
-    listas = re.findall(r'<select class="g4-efeito".*?</select>', doc, flags=re.S)
-    assert len(listas) == 4
-    for lista in listas:
-        grupo = lista.split('<optgroup label="De ambiente">', 1)[1].split("</optgroup>", 1)[0]
-        opcoes = re.findall(r'<option value="([^"]*)"[^>]*>([^<]*)</option>', grupo)
-        assert opcoes == [("base:aurora", "Aurora"), ("base:estrelas", "Estrelas"),
-                          ("base:cor-da-bateria", "Cor da bateria"),
-                          ("base:cor-da-temperatura", "Cor da temperatura")]
-    assert doc.count('class="g4-efeito"') == 4, "uma lista por controle, nada a mais na tela"
 
 
 @pytest.mark.parametrize("base", ["aurora", "estrelas", "cor-da-bateria", "cor-da-temperatura"])

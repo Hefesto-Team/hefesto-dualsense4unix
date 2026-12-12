@@ -1,9 +1,3 @@
-"""O retrato de uma extensão de tema para a janela da extensão: cada tema escolhível, já pintado, o
-papel de cada opção, a paleta que o tema pinta e o que se exporta.
-
-Tudo sai do bloco ``tema`` do manifesto e das escolhas guardadas: o produto não conhece o nome de
-extensão nenhuma. Nada aqui escreve, salvo :func:`exportar`, que só devolve o texto.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -29,8 +23,6 @@ IMPORTADO = "importado"
 
 @dataclass(frozen=True)
 class Papeis:
-    """O id da opção de cada papel do bloco ``tema`` (vazio: o bloco não tem o papel)."""
-
     cor: str = ""
     importado: str = ""
     destaque: str = ""
@@ -44,9 +36,6 @@ class Papeis:
 
 @dataclass(frozen=True)
 class Carta:
-    """Um tema que a extensão escolhe: a escolha, de onde vem e as cores que ele pinta (vazias:
-    importado sem arquivo, ou um tema que não passa na régua)."""
-
     escolha: str
     origem: str
     cores: dict[str, str]
@@ -159,9 +148,6 @@ def _primeiras_linhas(mod_id: str, lugares: Any) -> tuple[str, ...]:
 
 def retratar(manifesto: Any, lugares: Any, *, casa: dict[str, str] | None = None,
              apelidos: dict[str, str] | None = None, pinta: bool = True) -> Retrato | None:
-    """O retrato da extensão de tema (``None`` sem bloco ``tema``), pelas escolhas guardadas.
-    Com ``pinta`` falso (a extensão desligada ou sem a permissão), o que a tela pinta é a casa:
-    as cartas continuam, e as cores, o destaque, o lado, a logo e o CSS em uso são os da casa."""
     if not manifesto.tema:
         return None
     from hefesto_dualsense4unix.mods import opcoes
@@ -193,7 +179,6 @@ def retratar(manifesto: Any, lugares: Any, *, casa: dict[str, str] | None = None
 
 
 def exportar(retrato: Retrato) -> str:
-    """O tema que a extensão pinta, como um arquivo que a régua aceita de volta no «Importar»."""
     tokens = dict(retrato.cores)
     if not tokens:
         raise tema.TemaRecusadoError("Não há tema para exportar.")
@@ -204,14 +189,12 @@ def exportar(retrato: Retrato) -> str:
 
 
 def escolha_do_importado(manifesto: Any, opcao_id: str) -> tuple[str, str] | None:
-    """A opção e a escolha que passam a valer quando se importa um tema em ``opcao_id``."""
     p = papeis(manifesto)
     escolha = next((e for e, alvo in p.importados.items() if alvo == opcao_id), None)
     return (p.cor, escolha) if p.cor and escolha else None
 
 
 def ligar_o_destaque(manifesto: Any, opcao_id: str) -> str | None:
-    """A opção ``ligado`` do destaque, que liga quando se escolhe a cor dele."""
     p = papeis(manifesto)
     if p.destaque and opcao_id == p.destaque and p.destaque_ligado:
         return p.destaque_ligado
@@ -219,7 +202,6 @@ def ligar_o_destaque(manifesto: Any, opcao_id: str) -> str | None:
 
 
 def destaques_legiveis(cores: dict[str, str]) -> tuple[str, ...]:
-    """As cores prontas de destaque que se leem sobre os fundos do tema em uso."""
     fundos = [cores[f] for f in tema.FUNDOS if f in cores]
     if not fundos:
         return ()

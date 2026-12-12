@@ -1,134 +1,3 @@
-"""A cura por estrada — o ambiente entra nos outros lançadores. §5.3, 09/09/2026.
-
-**O QUE ESTA CURA É, em uma frase:** o mesmo ambiente que o atalho de
-inicialização entrega a um jogo da Steam, entregue a um jogo de OUTRO lançador
-pela estrada que aquele lançador tem.
-
-O ATALHO DA STEAM NÃO ALCANÇA NINGUÉM MAIS, e a razão é dura
---------------------------------------------------------------
-
-`assets/hefesto-launch.sh` é ambiente e só ambiente: lê o `SteamAppId`, abre
-`~/.local/state/hefesto-dualsense4unix/launch_env/steam_app_<id>.env` e exporta
-o que estiver lá. **Sem `SteamAppId` ele não faz nada** — e nenhum jogo do
-Heroic, do Lutris, do RetroArch, do Dolphin ou do mGBA tem um.
-
-Então «chegar» a um jogo de outro lançador é entregar as MESMAS variáveis por
-outra estrada. A conta é a mesma (`daemon/launch_env.py` já a fez e já a
-escreveu no disco); o que muda é o arquivo em que a conta é escrita.
-
-AS DUAS ESTRADAS, e por que são duas
--------------------------------------
-
-======================  ====================================================
-`heroic`                `…/config/heroic/config.json`, em
-                        `defaultSettings.enviromentOptions` — a lista de
-                        `{key, value}` que o Heroic passa a TODO jogo que ele
-                        lança. **Medido no disco do usuário em 09/09/2026: a chave
-                        existe e está vazia.** (A grafia sem o segundo `n` é
-                        do Heroic, não um erro de digitação daqui.)
-os demais               `<lar>/.local/share/flatpak/overrides/<app-id>`,
-                        seção `[Environment]` — o mesmo arquivo, byte a byte
-                        no mesmo formato, que `flatpak override --user
-                        --env=NOME=VALOR <app-id>` escreve
-======================  ====================================================
-
-**O QUE CAIU DA SPRINT, e a razão é medida.** A §4 da sprint previa o Lutris por
-jogo (`system: env:` no `.yml` de cada jogo). Duas coisas derrubaram esse
-caminho no dia:
-
-1. **não há dependência de YAML nesta casa** — o `pyproject.toml` não declara
-   `pyyaml`, e `censo_dos_lancadores._lutris` já tinha recusado importá-la só
-   para ler um nome de arquivo. Escrever YAML à mão num arquivo de configuração
-   do usuário é o tipo de aposta que esta casa não faz;
-2. **o Lutris nunca foi aberto na máquina do usuário** — medido em 09/09/2026,
-   `~/.var/app/net.lutris.Lutris` não existe. Não há um `.yml` de jogo em que
-   escrever, e a pasta de configuração inteira ainda não nasceu.
-
-O override do Flatpak alcança o mesmo destino: o Lutris DO USUÁRIO é um flatpak, e o
-jogo que ele lança roda dentro da caixa dele, herdando o ambiente. É por
-lançador e não por jogo — e por jogo não faria diferença, porque **a conta é a
-mesma para todos**: o ambiente vem da ponte, não do título.
-
-**NOTA DE 02/10/2026 — O QUE CADUCOU (A-EXCLUSAO-MORA-NA-CAMADA-DO-JOGO-01).**
-A lista de exclusão (21/09, fora da Steam desde 01/10) é o caso em que a conta
-deixa de ser a mesma para todos: o jogo excluído do Lutris Flatpak herdava da
-caixa o `SDL_GAMECONTROLLER_IGNORE_DEVICES` e o `PROTON_DISABLE_HIDRAW`, com o
-Modo Nativo ligado em foco — zero controles. A caixa continua sendo a estrada
-da carona; o `system.env` do `.yml` do jogo passou a ser a camada da EXCLUSÃO
-(«A CAMADA DO JOGO DO LUTRIS», mais abaixo). O motivo 1 caiu: o PyYAML passou a
-dependência de execução, o mesmo leitor do
-Lutris, e nenhum YAML se escreve à mão. O motivo 2 continua medido: um Lutris
-sem jogo segue sem o que medir.
-
-O QUE ESTE MÓDULO NUNCA FAZ
-----------------------------
-
-* **nunca inventa o ambiente.** Sem o `default.env` no disco — daemon nunca
-  ligado, ou desligado desde sempre — a cura RECUSA dizendo. Escrever um
-  `SDL_GAMECONTROLLER_IGNORE_DEVICES` deduzido aqui seria uma segunda conta ao
-  lado da do daemon, e a segunda conta envelhece calada;
-* **nunca apaga o que é do usuário.** As duas estradas leem, fundem e regravam: um
-  `MANGOHUD=1` que o usuário pôs no Heroic continua lá depois da cura — e a
-  PERMISSÃO do arquivo volta como estava, que é parte do que estava lá (ver
-  :func:`_escrever_atomico`);
-* **nunca escreve fora da allowlist** (`daemon.launch_env.ENV_ALLOWLIST`) e
-  das correções que não dependem de controle (:data:`CORRECOES_DA_CARONA`). O
-  arquivo do daemon é lido por um wrapper `sh` que filtra por essa lista
-  justamente contra arquivo adulterado; a mesma lista filtra aqui.
-
-O QUE É NOSSO TEM UM DONO, E É ESTE MÓDULO — 25/09/2026
---------------------------------------------------------
-
-O-UNINSTALL-NAO-DEIXA-RASTRO-01. A auditoria da ESQUECER-OS-CONTROLES-01
-mediu, num lar de mentira: depois do `uninstall.sh --purge-config`, o
-`config.json` do Heroic e o override do Flatpak de cada lançador continuavam
-com `SDL_GAMECONTROLLER_IGNORE_DEVICES` e `PROTON_DISABLE_HIDRAW` — os jogos
-ficavam sem o DualSense físico e sem o Hefesto para servi-lo.
-
-Quem escreve é quem sabe o que escreveu. A cada escrita, o **registro das
-estradas** (`estradas.json`, ao lado do `default.env`, dentro do
-`launch_env/` que o daemon materializa) anota, por arquivo: cada chave nossa,
-os valores que já pusemos no arquivo, o valor que estava lá ANTES da primeira vez, e
-o que o arquivo não tinha (o próprio arquivo, a seção `[Environment]`, a lista
-`enviromentOptions`). O desfazer (:func:`desfazer_as_estradas`, que o
-`uninstall.sh` roda por `--desfazer`) lê esse registro e tira exatamente isso:
-
-* uma chave nossa sai só se o valor ainda for um dos NOSSOS — se o usuário o mudou
-  depois, ele é do usuário e fica;
-* o valor que o usuário tinha antes volta; o que não existia volta a não existir;
-* o que é do usuário e nunca foi nosso (`MANGOHUD`, a `[Context]`) não é tocado.
-
-**A MESMA CONTA SERVE A ESCRITA.** Uma chave nossa que saiu do ambiente (o
-Modo Nativo não tem `IGNORE` nem `DISABLE_HIDRAW`) sai do arquivo na escrita
-seguinte, pela mesma regra — antes a chave ficava lá, congelada, e o jogo do
-Heroic no Modo Nativo abria sem o controle que o Modo Nativo existe para
-mostrar.
-
-**O HEROIC COPIA A LISTA GLOBAL PARA DENTRO DE CADA JOGO** (conferência de
-25/09/2026, medido no fonte dele e no disco do usuário): quando o usuário muda qualquer
-opção de um jogo, o `GamesConfig/<jogo>.json` ganha uma cópia inteira do
-`enviromentOptions` global, e dali em diante é A CÓPIA que vale para aquele jogo.
-O desfazer passa por essas cópias com o registro do `config.json` da mesma
-casa (:func:`copias_por_jogo_do_heroic`), e tira das cópias só o valor nosso. A
-ESCRITA não entra nas cópias — um jogo com cópia fica com o ambiente do dia em
-que a cópia foi tirada enquanto o Hefesto está instalado; é dívida aberta, não
-desta leva.
-
-**O NOME DO PRODUTO, quando o registro não sabe.** Uma instalação anterior a
-este registro escreveu sem anotar. Ali vale a regra do espaço de nomes: as
-variáveis que só o produto usa (:data:`_DO_PRODUTO_SEM_REGISTRO`) são
-presumidas nossas; as duas que uma pessoa costuma pôr sozinha
-(:data:`PODEM_SER_DO_USUARIO`) não são. O erro mais barato para quem joga é esse: um
-`IGNORE` esquecido deixa o jogo com ZERO controles; um `PROTON_DISABLE_HIDRAW`
-que o usuário tivesse posto já tinha sido sobrescrito pelo produto enquanto ele
-estava instalado.
-
-**SÓ BIBLIOTECA PADRÃO NO CAMINHO DO DESFAZER, e é estrutural:** o
-`uninstall.sh` o roda depois de a `.venv` sair, com o `python3` do sistema,
-como faz com o `proton_pin` e o `camadas_vulkan`. Por isso o import de
-`utils/xdg_paths` (que puxa o `platformdirs`) é tardio, e o pacote se acha pelo
-caminho deste arquivo quando não está instalado.
-"""
 from __future__ import annotations
 
 import argparse
@@ -187,7 +56,6 @@ _VALORES_LEMBRADOS = 16
 
 
 def _pasta_do_ambiente(pasta: Path | None) -> Path:
-    """A pasta `launch_env` — a pedida, ou a do daemon (import tardio)."""
     if pasta is not None:
         return pasta
     from hefesto_dualsense4unix.utils.xdg_paths import launch_env_dir
@@ -196,7 +64,6 @@ def _pasta_do_ambiente(pasta: Path | None) -> Path:
 
 
 def ambiente_da_ponte(pasta: Path | None = None) -> dict[str, str]:
-    """O ambiente que o daemon publicou para ESTA sessão — ou `{}`."""
     from hefesto_dualsense4unix.daemon.launch_env import ENV_ALLOWLIST
 
     alvo = _pasta_do_ambiente(pasta) / "default.env"
@@ -217,15 +84,12 @@ def ambiente_da_ponte(pasta: Path | None = None) -> dict[str, str]:
 
 
 def ambiente_da_carona(pasta: Path | None = None) -> dict[str, str]:
-    """O que a carona leva a cada estrada: a ponte e as :data:`CORRECOES_DA_CARONA`."""
     ponte = ambiente_da_ponte(pasta)
     return {**ponte, **dict(CORRECOES_DA_CARONA)} if ponte else {}
 
 
 @dataclass(frozen=True)
 class Estrada:
-    """Por onde o ambiente entra NESTE lançador."""
-
     cartao: str
     tipo: str
     arquivo: Path
@@ -234,8 +98,6 @@ class Estrada:
 
 @dataclass(frozen=True)
 class Plano:
-    """O que a cura FARIA, antes de fazer."""
-
     cartao: str
     estradas: tuple[Estrada, ...] = ()
     ambiente: dict[str, str] = field(default_factory=dict)
@@ -245,21 +107,18 @@ class Plano:
 
     @property
     def rotulo(self) -> str:
-        """O que a TELA chama este cartão. A chave interna é a queda."""
         return self.nome or self.cartao
 
 
 _PASTA_DOS_OVERRIDES = ".local/share/flatpak/overrides"
 
 def _pastas_do_heroic(lar: Path | None) -> tuple[Path, ...]:
-    """As casas do Heroic em que a carona escreve: as que o censo lê."""
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     return censo.pastas_lidas("Heroic", lar)
 
 
 def _pasta_do_heroic(lar: Path | None) -> Path | None:
-    """A primeira casa do Heroic que o censo lê (a do Flatpak, quando são duas)."""
     pastas = _pastas_do_heroic(lar)
     return pastas[0] if pastas else None
 
@@ -267,7 +126,6 @@ def _pasta_do_heroic(lar: Path | None) -> Path | None:
 def estradas_do_cartao(chave: str, atalhos: tuple[str, ...],
                        lar: Path | None = None,
                        raiz_sistema: Path | None = None) -> tuple[Estrada, ...]:
-    """Por onde a cura entra neste cartão. Vazio = não há estrada aqui."""
     if chave == "steam":
         return ()
     if chave == "heroic":
@@ -282,7 +140,6 @@ def estradas_do_cartao(chave: str, atalhos: tuple[str, ...],
 def planejar(chave: str, atalhos: tuple[str, ...], lar: Path | None = None,
              pasta_do_ambiente: Path | None = None,
              raiz_sistema: Path | None = None, nome: str = "") -> Plano:
-    """O que a cura faria neste cartão — sem escrever um byte."""
     estradas = estradas_do_cartao(chave, atalhos, lar, raiz_sistema)
     if not estradas:
         return Plano(chave, (), {}, "não há por onde entrar neste lançador",
@@ -294,7 +151,6 @@ def planejar(chave: str, atalhos: tuple[str, ...], lar: Path | None = None,
 
 
 def _modo_de_nascimento(pasta: Path) -> int:
-    """O modo de um arquivo que NASCE nesta pasta — herdado da pasta."""
     try:
         return stat.S_IMODE(pasta.stat().st_mode) & 0o666
     except OSError:  # pragma: no cover
@@ -302,7 +158,6 @@ def _modo_de_nascimento(pasta: Path) -> int:
 
 
 def _ja_esta_gravado(alvo: Path, texto: str) -> bool:
-    """O alvo já tem este texto, byte a byte. Quem não se lê não está gravado."""
     try:
         return alvo.read_bytes() == texto.encode("utf-8")
     except OSError:
@@ -310,11 +165,6 @@ def _ja_esta_gravado(alvo: Path, texto: str) -> bool:
 
 
 def _escrever_atomico(alvo: Path, texto: str) -> None:
-    """Grava por arquivo temporário no MESMO diretório, e então renomeia.
-
-    Com o texto igual não faz nada: o ``mtime`` do arquivo do lançador entra na assinatura das
-    bibliotecas, e regravar o mesmo texto a cada materialização dispara uma releitura à toa.
-    """
     if _ja_esta_gravado(alvo, texto):
         return
     alvo.parent.mkdir(parents=True, exist_ok=True)
@@ -345,7 +195,6 @@ def _escrever_atomico(alvo: Path, texto: str) -> None:
 
 
 def _ler_heroic(alvo: Path) -> dict[str, object] | None:
-    """O `config.json` do Heroic, `{}` se ele não existe, `None` se ILEGÍVEL."""
     if not alvo.exists():
         return {}
     try:
@@ -357,16 +206,12 @@ def _ler_heroic(alvo: Path) -> dict[str, object] | None:
 
 @dataclass
 class Marca:
-    """Uma chave nossa num arquivo do usuário."""
-
     valores: list[str]
     antes: str | None = None
 
 
 @dataclass
 class Entrada:
-    """O que o Hefesto pôs num arquivo de lançador."""
-
     tipo: str
     nasceu: bool = False
     moldura: list[str] = field(default_factory=list)
@@ -377,12 +222,10 @@ Pares = list[tuple[str, str]]
 
 
 def caminho_do_registro(pasta_do_ambiente: Path | None = None) -> Path:
-    """O registro mora AO LADO do `default.env`, dentro do `launch_env/`."""
     return _pasta_do_ambiente(pasta_do_ambiente) / "estradas.json"
 
 
 def _entrada_de(dado: object) -> Entrada | None:
-    """Uma entrada lida do disco; torta = ``None`` (o registro nunca levanta)."""
     if not isinstance(dado, dict):
         return None
     tipo = dado.get("tipo")
@@ -405,7 +248,6 @@ def _entrada_de(dado: object) -> Entrada | None:
 
 
 def ler_registro(pasta_do_ambiente: Path | None = None) -> dict[str, Entrada]:
-    """``{arquivo: entrada}``. Ausente ou torto = ``{}`` — NUNCA levanta."""
     try:
         dado = json.loads(caminho_do_registro(pasta_do_ambiente).read_text(
             encoding="utf-8"))
@@ -422,7 +264,6 @@ def ler_registro(pasta_do_ambiente: Path | None = None) -> dict[str, Entrada]:
 
 def gravar_registro(registro: dict[str, Entrada],
                     pasta_do_ambiente: Path | None = None) -> None:
-    """Grava o registro — e, vazio, o apaga: nada nosso, nada a lembrar."""
     alvo = caminho_do_registro(pasta_do_ambiente)
     if not registro:
         alvo.unlink(missing_ok=True)
@@ -436,7 +277,6 @@ def gravar_registro(registro: dict[str, Entrada],
 
 
 def _entrada_para(alvo: Path, tipo: str, entrada: Entrada | None) -> Entrada:
-    """A entrada que a escrita atualiza — nova quando o arquivo não existe."""
     if not alvo.exists():
         return Entrada(tipo, nasceu=True)
     if entrada is None or entrada.tipo != tipo:
@@ -451,7 +291,6 @@ def _anotar_moldura(entrada: Entrada, *pecas: str) -> None:
 
 
 def _por_por_cima(pares: Pares, ambiente: dict[str, str]) -> Pares:
-    """As nossas no lugar em que já estavam; as que faltam, no fim, em ordem."""
     fora: Pares = []
     vistas: set[str] = set()
     for chave, valor in pares:
@@ -473,7 +312,6 @@ class _Contas:
 
 def _devolver_chaves(pares: Pares, chaves: Iterable[str], entrada: Entrada,
                      contas: _Contas) -> Pares:
-    """Tira as chaves nossas pedidas — só onde o valor ainda é NOSSO."""
     for chave in list(chaves):
         marca = entrada.chaves.pop(chave)
         nossos = set(marca.valores)
@@ -500,7 +338,6 @@ def _devolver_chaves(pares: Pares, chaves: Iterable[str], entrada: Entrada,
 
 def _as_que_o_usuario_pos(pares: Pares, ambiente: dict[str, str],
                     entrada: Entrada) -> frozenset[str]:
-    """As :data:`DO_USUARIO_MANDA` do ambiente que o usuário já pôs neste arquivo."""
     do_usuario: set[str] = set()
     for chave in DO_USUARIO_MANDA & ambiente.keys():
         marca = entrada.chaves.get(chave)
@@ -511,7 +348,6 @@ def _as_que_o_usuario_pos(pares: Pares, ambiente: dict[str, str],
 
 
 def _tomar(pares: Pares, ambiente: dict[str, str], entrada: Entrada) -> Pares:
-    """A ESCRITA sobre os pares do arquivo, anotando no registro o que é nosso."""
     do_usuario = _as_que_o_usuario_pos(pares, ambiente, entrada)
     atual = dict(pares)
     pares = _devolver_chaves(
@@ -530,7 +366,6 @@ def _tomar(pares: Pares, ambiente: dict[str, str], entrada: Entrada) -> Pares:
 
 
 def _desfazer_pares(pares: Pares, entrada: Entrada) -> tuple[Pares, _Contas]:
-    """O DESFAZER sobre os pares: as do registro, e as do produto sem registro."""
     contas = _Contas()
     sem_registro = sorted({a for a, _ in pares
                            if a in _DO_PRODUTO_SEM_REGISTRO and a not in entrada.chaves})
@@ -541,7 +376,6 @@ def _desfazer_pares(pares: Pares, entrada: Entrada) -> tuple[Pares, _Contas]:
 
 
 def _pares_da_lista(lista: object) -> Pares:
-    """Os pares de uma lista `enviromentOptions` do Heroic (a global ou a de um jogo)."""
     return [(str(x.get("key", "")), str(x.get("value", "")))
             for x in (lista if isinstance(lista, list) else []) if isinstance(x, dict)]
 
@@ -553,7 +387,6 @@ def _pares_do_heroic(raiz: dict[str, object]) -> Pares:
 
 def _heroic_fundido(alvo: Path, ambiente: dict[str, str],
                     entrada: Entrada | None = None) -> tuple[str, Entrada]:
-    """O `config.json` do Heroic com o ambiente fundido, e o registro dele."""
     nova = _entrada_para(alvo, HEROIC_CONFIG, entrada)
     raiz = _ler_heroic(alvo) or {}
     padroes = raiz.get("defaultSettings")
@@ -570,14 +403,12 @@ def _heroic_fundido(alvo: Path, ambiente: dict[str, str],
 
 def _escrever_no_heroic(alvo: Path, ambiente: dict[str, str],
                         entrada: Entrada | None = None) -> Entrada:
-    """Funde o ambiente em `defaultSettings.enviromentOptions` e grava."""
     texto, nova = _heroic_fundido(alvo, ambiente, entrada)
     _escrever_atomico(alvo, texto)
     return nova
 
 
 def _render_ini(cfg: configparser.ConfigParser) -> str:
-    """O arquivo de override como o Flatpak o escreve — `chave=valor`, sem espaço."""
     partes: list[str] = []
     for secao in cfg.sections():
         partes.append(f"[{secao}]")
@@ -587,7 +418,6 @@ def _render_ini(cfg: configparser.ConfigParser) -> str:
 
 
 def _ler_override(alvo: Path) -> configparser.ConfigParser | None:
-    """O override deste aplicativo, vazio se não existe, `None` se ILEGÍVEL."""
     cfg = configparser.ConfigParser(strict=False, interpolation=None)
     cfg.optionxform = str  # type: ignore[method-assign,assignment]
     if not alvo.exists():
@@ -600,7 +430,6 @@ def _ler_override(alvo: Path) -> configparser.ConfigParser | None:
 
 
 def _repor_secao(cfg: configparser.ConfigParser, secao: str, pares: Pares) -> None:
-    """A seção com estes pares, nesta ordem — sem mudar o lugar da seção no arquivo."""
     for chave in list(cfg.options(secao)):
         cfg.remove_option(secao, chave)
     for chave, valor in pares:
@@ -609,7 +438,6 @@ def _repor_secao(cfg: configparser.ConfigParser, secao: str, pares: Pares) -> No
 
 def _override_fundido(alvo: Path, ambiente: dict[str, str],
                       entrada: Entrada | None = None) -> tuple[str, Entrada]:
-    """O override com o ambiente em `[Environment]`, e o registro dele. Não escreve."""
     nova = _entrada_para(alvo, FLATPAK_OVERRIDE, entrada)
     cfg = _ler_override(alvo)
     if cfg is None:  # pragma: no cover
@@ -624,14 +452,12 @@ def _override_fundido(alvo: Path, ambiente: dict[str, str],
 
 def _escrever_no_override(alvo: Path, ambiente: dict[str, str],
                           entrada: Entrada | None = None) -> Entrada:
-    """Põe o ambiente em `[Environment]`, preservando todo o resto do arquivo."""
     texto, nova = _override_fundido(alvo, ambiente, entrada)
     _escrever_atomico(alvo, texto)
     return nova
 
 
 def frase_do_feito(plano: Plano) -> str:
-    """O recibo que a tela mostra — e ele diz o que mudou, onde e o que fazer."""
     n = len(plano.ambiente)
     k = len(plano.estradas)
     quantos = f"os {k} programas " if k > 1 else ""
@@ -642,7 +468,6 @@ def frase_do_feito(plano: Plano) -> str:
 
 
 def escrever_a_estrada(plano: Plano) -> str:
-    """Escreve o ambiente nas estradas do plano e diz o que escreveu."""
     if plano.impedimento:
         raise RuntimeError(plano.impedimento)
     if not plano.estradas:
@@ -671,11 +496,6 @@ def escrever_a_estrada(plano: Plano) -> str:
 
 
 def _extensoes_com_caixa() -> tuple[tuple[str, str, tuple[str, ...]], ...]:
-    """``[(chave, rótulo, app ids)]`` dos lançadores das extensões ligadas que têm Flatpak.
-
-    O app id é o atalho com ponto (``net.lutris.Lutris``): é o nome da caixa, e o seu override
-    é a estrada. A extensão declara; a carona escreve, como no lançador de fábrica. Nunca levanta.
-    """
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     try:
@@ -691,8 +511,6 @@ def _extensoes_com_caixa() -> tuple[tuple[str, str, tuple[str, ...]], ...]:
 
 
 def cartoes_com_estrada() -> tuple[tuple[str, tuple[str, ...]], ...]:
-    """`[(chave, atalhos)]` dos lançadores que podem receber a cura: os de fábrica e os das
-    extensões ligadas com caixa do Flatpak (:func:`_extensoes_com_caixa`)."""
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import _ONDE
 
     de_fabrica = tuple(
@@ -704,13 +522,10 @@ def cartoes_com_estrada() -> tuple[tuple[str, tuple[str, ...]], ...]:
 
 
 def caixas_que_viraram_extensao() -> frozenset[str]:
-    """Os app ids (em minúsculas) das caixas dos lançadores que eram de fábrica e viraram
-    extensão (``mods/viraram_extensao.json``): a carona de antes escreveu nessas caixas."""
     return frozenset(a.casefold() for a in _app_ids_que_viraram_extensao())
 
 
 def _app_ids_que_viraram_extensao() -> tuple[str, ...]:
-    """Os mesmos app ids, na grafia do Flatpak: é o nome do arquivo do override no disco."""
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     return tuple(str(x["flatpak"]) for x in censo._os_que_viraram_extensao()
@@ -719,13 +534,6 @@ def _app_ids_que_viraram_extensao() -> tuple[str, ...]:
 
 def _soltar_as_caixas_que_sairam(pasta_do_ambiente: Path | None,
                                  da_carona: frozenset[str]) -> list[str]:
-    """Desfaz o override da caixa de um lançador que virou extensão e não está na carona.
-
-    A carona de antes escreveu no override do Lutris (e do RetroArch, do Dolphin, do mGBA). Sem
-    a extensão ligada, ninguém o mantém: o ambiente velho ficaria lá, parado. O registro diz o
-    que é nosso; o desfazer devolve o que estava antes e a linha sai do registro. Os app ids que
-    soltou; nunca levanta.
-    """
     saidas = caixas_que_viraram_extensao() - da_carona
     if not saidas:
         return []
@@ -747,18 +555,11 @@ def _soltar_as_caixas_que_sairam(pasta_do_ambiente: Path | None,
     return soltas
 
 
-QUEM_SERVICO = "servico"  # (noqa-acento)
+QUEM_SERVICO = "servico"
 QUEM_JANELA = "janela"
 
 
 class EstradasEscritas(tuple[str, ...]):
-    """O que a carona devolve: os lançadores onde a carona escreveu.
-
-    É uma tupla, e quem a lê como sequência (o `list(...)` do diário do serviço)
-    não muda. O `sem_a_trava` separa os dois vazios que a tupla sozinha confunde:
-    «não havia lançador» e «a trava da lista não veio no prazo» (nada se escreveu).
-    """
-
     sem_a_trava: bool
 
     def __new__(cls, escritos: Iterable[str] = (), *,
@@ -775,12 +576,6 @@ def curar_todas_as_estradas(
     exclusao: NaExclusao | None = None,
     espera: float | None = None,
 ) -> EstradasEscritas:
-    """Escreve o ambiente da ponte em TODA estrada que existir. O que escreveu.
-
-    `espera=None` é o prazo do SERVIÇO (1 s); a janela passa o próprio
-    (`ESPERA_DA_JANELA_S`). Sem a trava no prazo nada se escreve e o retorno traz
-    `sem_a_trava`; o diário diz quem desistiu (`quem=servico` ou `quem=janela`).
-    """
     prazo = ESPERA_DO_SERVICO_S if espera is None else espera
     with trava_da_lista(espera=prazo) as na_mao:
         if not na_mao:
@@ -800,7 +595,6 @@ def _curar_na_trava(
     lar: Path | None, pasta_do_ambiente: Path | None, raiz_sistema: Path | None,
     exclusao: NaExclusao | None, quem: str = QUEM_SERVICO,
 ) -> tuple[str, ...]:
-    """O corpo de :func:`curar_todas_as_estradas`, com a trava na mão."""
     fora = _a_exclusao() if exclusao is None else exclusao
     escritos: list[str] = []
     cartoes = cartoes_com_estrada()
@@ -839,7 +633,6 @@ def _ambiente_da_copia(ambiente: dict[str, str]) -> dict[str, str]:
 
 
 def _unir(*entradas: Entrada | None) -> Entrada:
-    """Os valores nossos que QUALQUER uma destas entradas conhece, por chave."""
     fora = Entrada(HEROIC_CONFIG)
     for entrada in entradas:
         for chave, marca in (entrada.chaves.items() if entrada is not None else ()):
@@ -852,7 +645,6 @@ def _por_o_nosso_nas_copias(
     casa: Path, ambiente: dict[str, str], pasta_do_ambiente: Path | None,
     excluidas: frozenset[str], antes: Entrada | None = None,
 ) -> int:
-    """O ambiente de agora em cada cópia com lista própria desta casa."""
     entrada = _unir(antes, ler_registro(pasta_do_ambiente).get(str(casa / "config.json")))
     nosso = _ambiente_da_copia(ambiente)
     mudaram = 0
@@ -891,7 +683,6 @@ FRASE_DA_TRAVA_QUE_NAO_VEIO = (
 
 
 def frase_das_estradas(escritos: Iterable[str]) -> str:
-    """O recibo da carona, para o diário: os lançadores que receberam o ambiente."""
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import _ONDE
 
     if getattr(escritos, "sem_a_trava", False):
@@ -911,7 +702,6 @@ def onde_falta_o_ambiente(
     pasta_do_ambiente: Path | None = None, raiz_sistema: Path | None = None,
     exclusao: NaExclusao | None = None,
 ) -> tuple[str, ...]:
-    """Onde o ambiente de agora NÃO está neste cartão — para a aba Lançadores."""
     plano = planejar(chave, atalhos, lar, pasta_do_ambiente, raiz_sistema)
     if plano.impedimento or not plano.estradas or not plano.ambiente:
         return ()
@@ -964,8 +754,6 @@ def onde_falta_o_ambiente(
 
 @dataclass
 class Desfeito:
-    """O que o desfazer fez num arquivo de lançador."""
-
     arquivo: Path
     tiradas: list[str] = field(default_factory=list)
     devolvidas: list[str] = field(default_factory=list)
@@ -976,7 +764,6 @@ class Desfeito:
 
 
 def _casas_do_heroic_na_rede(lar: Path) -> list[Path]:
-    """Toda casa do Heroic que existe, instalado ou não — a rede do desfazer."""
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     casas = list(censo.pastas_que_existem("Heroic", lar))
@@ -989,7 +776,6 @@ def _casas_do_heroic_na_rede(lar: Path) -> list[Path]:
 
 
 def estradas_possiveis(lar: Path) -> list[tuple[Path, str]]:
-    """Todo arquivo de lançador em que a cura pode ter escrito, e que existe."""
     achados: list[tuple[Path, str]] = []
     for casa in _casas_do_heroic_na_rede(lar):
         alvo = casa / "config.json"
@@ -1014,20 +800,6 @@ _PASTA_DOS_JOGOS_DO_HEROIC = "GamesConfig"
 
 
 def copias_por_jogo_do_heroic(lar: Path) -> list[tuple[Path, Path]]:
-    """``[(config.json da casa, cópia de um jogo)]`` em toda casa do Heroic.
-
-    **O HEROIC COPIA O AMBIENTE GLOBAL PARA DENTRO DO JOGO — conferência de
-    25/09/2026, medido no fonte dele e no disco do usuário.** O `GameConfigV0` monta
-    as opções de um jogo como `{...globais, ...do jogo}`, com
-    `enviromentOptions: [...enviromentOptions]` — uma CÓPIA da lista global —,
-    e grava tudo em `GamesConfig/<jogo>.json` na primeira vez que o usuário muda
-    qualquer opção daquele jogo (o `setSetting` chama o `flush`). Dali em
-    diante a lista do jogo vale SOZINHA: a global não entra mais nele. No disco
-    do usuário, em 25/09, um dos três jogos com configuração própria carregava o
-    `SDL_GAMECONTROLLER_IGNORE_DEVICES` e o `PROTON_DISABLE_HIDRAW` copiados em
-    22/09 — um uninstall que só limpa a lista global deixa AQUELE jogo sem o
-    DualSense físico, que é o defeito que esta sprint existe para fechar.
-    """
     achados: list[tuple[Path, Path]] = []
     for casa in _casas_do_heroic_na_rede(lar):
         pasta = casa / _PASTA_DOS_JOGOS_DO_HEROIC
@@ -1040,7 +812,6 @@ def copias_por_jogo_do_heroic(lar: Path) -> list[tuple[Path, Path]]:
 
 
 def _entrada_da_copia(entrada: Entrada) -> Entrada:
-    """O registro do `config.json` da casa, como vale para a cópia de um jogo."""
     chaves: dict[str, Marca] = {}
     for k, m in entrada.chaves.items():
         if k in PODEM_SER_DO_USUARIO:
@@ -1055,7 +826,6 @@ def _entrada_da_copia(entrada: Entrada) -> Entrada:
 
 
 def _desfazer_na_copia_do_jogo(alvo: Path, entrada: Entrada, feito: Desfeito) -> str | None:
-    """A cópia de um jogo sem o que é nosso; ``None`` = igual (ou não é para mexer)."""
     try:
         texto = alvo.read_text(encoding="utf-8")
     except OSError:
@@ -1087,7 +857,6 @@ def _desfazer_na_copia_do_jogo(alvo: Path, entrada: Entrada, feito: Desfeito) ->
 
 
 def _desfazer_no_heroic(alvo: Path, entrada: Entrada, feito: Desfeito) -> str | None:
-    """O texto novo do `config.json` sem o que é nosso; ``""`` = apagar; ``None`` = igual."""
     raiz = _ler_heroic(alvo)
     if raiz is None:
         feito.erro = "não consegui ler — não reescrevo por cima"
@@ -1114,7 +883,6 @@ def _desfazer_no_heroic(alvo: Path, entrada: Entrada, feito: Desfeito) -> str | 
 
 
 def _desfazer_no_override(alvo: Path, entrada: Entrada, feito: Desfeito) -> str | None:
-    """O override sem o que é nosso; ``""`` = apagar; ``None`` = igual."""
     cfg = _ler_override(alvo)
     if cfg is None:
         feito.erro = "não consegui ler — não reescrevo por cima"
@@ -1161,7 +929,6 @@ RELPATH_DA_LISTA = "hefesto-dualsense4unix/lista_de_exclusao.json"
 
 
 def caminho_da_lista(config_home: Path | None = None) -> Path:
-    """``$XDG_CONFIG_HOME/hefesto-dualsense4unix/lista_de_exclusao.json``."""
     if config_home is None:
         xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
         config_home = Path(xdg) if xdg else Path.home() / ".config"
@@ -1176,8 +943,6 @@ ESPERA_DO_SERVICO_S = 1.0
 
 @dataclass
 class _Trava:
-    """A trava de UM arquivo, neste processo."""
-
     fio: threading.RLock = field(default_factory=threading.RLock)
     fd: int = -1
     contagem: int = 0
@@ -1188,7 +953,6 @@ _TRAVAS_DO_PROCESSO = threading.Lock()
 
 
 def _esquecer_as_travas_no_filho() -> None:
-    """O filho de um `fork` nasce sem trava: o descritor herdado só se fecha."""
     global _TRAVAS_DO_PROCESSO
     for trava in _TRAVAS.values():
         if trava.fd >= 0:
@@ -1203,7 +967,6 @@ if hasattr(os, "register_at_fork"):
 
 
 def _travar_o_arquivo(alvo: Path, prazo: float, criar: bool) -> int | None:
-    """O descritor com o `flock` exclusivo; ``-1`` = segue sem; ``None`` = o prazo passou."""
     try:
         import fcntl
     except ImportError:  # pragma: no cover
@@ -1231,7 +994,6 @@ def _travar_o_arquivo(alvo: Path, prazo: float, criar: bool) -> int | None:
 
 
 def _esperar_na_fila(fcntl: ModuleType, fd: int, prazo: float) -> int | None:
-    """Espera o `flock` na fila do núcleo, com prazo; ``fd`` / ``-1`` / ``None``."""
     pegou = threading.Event()
     guarda = threading.Lock()
     desistiu = [False]
@@ -1262,7 +1024,6 @@ def _esperar_na_fila(fcntl: ModuleType, fd: int, prazo: float) -> int | None:
 
 
 def _soltar(fd: int) -> None:
-    """Solta o `flock` e fecha. O `LOCK_UN` vem antes: um filho de `fork` que"""
     with contextlib.suppress(OSError, ImportError):
         import fcntl
 
@@ -1274,7 +1035,6 @@ def _soltar(fd: int) -> None:
 @contextlib.contextmanager
 def trava_da_lista(lista: Path | None = None, *, espera: float | None = None,
                    criar: bool = True) -> Iterator[bool]:
-    """Um escritor por vez na lista de exclusão e no que a lista anota."""
     alvo = (caminho_da_lista() if lista is None else lista).parent / NOME_DA_TRAVA
     chave = os.path.realpath(alvo)
     with _TRAVAS_DO_PROCESSO:
@@ -1305,7 +1065,6 @@ def trava_da_lista(lista: Path | None = None, *, espera: float | None = None,
 
 
 def _ler_a_lista_crua(arquivo: Path) -> tuple[list[CopiaDoJogo], list[YmlDoJogo]] | None:
-    """As cópias do Heroic e os `.yml` do Lutris que a lista anotou, lida como JSON cru."""
     try:
         texto = arquivo.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -1333,7 +1092,6 @@ def _ler_a_lista_crua(arquivo: Path) -> tuple[list[CopiaDoJogo], list[YmlDoJogo]
 
 
 def _sem_o_cache_que_a_exclusao_copiou(copia: CopiaDoJogo, entrada: Entrada) -> list[str]:
-    """A cópia que a exclusão CRIOU da lista global perde o cache de shader nosso."""
     alvo = Path(copia.arquivo)
     try:
         raiz = cast("object", json.loads(alvo.read_text(encoding="utf-8")))
@@ -1361,7 +1119,6 @@ def _sem_o_cache_que_a_exclusao_copiou(copia: CopiaDoJogo, entrada: Entrada) -> 
 
 def _devolver_os_excluidos(listas: Iterable[Path],
                            registro: dict[str, Entrada]) -> list[Desfeito]:
-    """A volta de cada jogo excluído fora da Steam, antes de tirar o nosso."""
     feitos: list[Desfeito] = []
     for arquivo in dict.fromkeys(listas):
         lido = _ler_a_lista_crua(arquivo)
@@ -1400,7 +1157,6 @@ def desfazer_as_estradas(pastas_do_ambiente: Iterable[Path],
                          lar: Path | None = None,
                          listas_de_exclusao: Iterable[Path] = (),
                          ) -> tuple[list[Desfeito], bool]:
-    """Tira de todo lançador o que o Hefesto escreveu. ``(o que fez, completo)``."""
     with trava_da_lista(criar=False) as na_mao:
         if not na_mao:
             return [Desfeito(caminho_da_lista(), erro=(
@@ -1411,7 +1167,6 @@ def desfazer_as_estradas(pastas_do_ambiente: Iterable[Path],
 
 def _desfazer_na_trava(pastas_do_ambiente: Iterable[Path], lar: Path | None,
                        listas_de_exclusao: Iterable[Path]) -> tuple[list[Desfeito], bool]:
-    """O corpo de :func:`desfazer_as_estradas`, com a trava na mão."""
     lar = Path.home() if lar is None else lar
     pastas = list(pastas_do_ambiente)
     registro: dict[str, Entrada] = {}
@@ -1441,7 +1196,6 @@ def _desfazer_na_trava(pastas_do_ambiente: Iterable[Path], lar: Path | None,
 
 
 def frase_do_desfeito(feito: Desfeito) -> str:
-    """A linha que o uninstall diz sobre um arquivo — ``""`` quando não houve nada."""
     partes: list[str] = []
     if feito.erro:
         partes.append(feito.erro)
@@ -1461,8 +1215,6 @@ def frase_do_desfeito(feito: Desfeito) -> str:
 
 @dataclass(frozen=True)
 class CopiaDoJogo:
-    """O que a exclusão fez na cópia de UM jogo do Heroic — e como voltar."""
-
     arquivo: str
     app: str
     nasceu: bool = False
@@ -1473,7 +1225,6 @@ class CopiaDoJogo:
     prefixo: str = ""
 
     def como_dado(self) -> dict[str, object]:
-        """O dicionário que vai ao JSON da lista de exclusão."""
         return {"arquivo": self.arquivo, "app": self.app, "nasceu": self.nasceu,
                 "sem_jogo": self.sem_jogo, "sem_lista": self.sem_lista,
                 "antes": [list(p) for p in self.antes],
@@ -1481,7 +1232,6 @@ class CopiaDoJogo:
 
     @classmethod
     def de_dado(cls, dado: object) -> CopiaDoJogo | None:
-        """A cópia lida do JSON; torta = ``None``."""
         if not isinstance(dado, dict):
             return None
         arquivo, app = dado.get("arquivo"), dado.get("app")
@@ -1500,8 +1250,6 @@ class CopiaDoJogo:
 
 @dataclass(frozen=True)
 class YmlDoJogo:
-    """O que a exclusão fez no `.yml` de UM jogo do Lutris Flatpak — e como voltar."""
-
     arquivo: str
     antes: str | None
     depois: str
@@ -1509,13 +1257,11 @@ class YmlDoJogo:
     moldura: tuple[str, ...] = ()
 
     def como_dado(self) -> dict[str, object]:
-        """O dicionário que vai ao JSON da lista de exclusão."""
         return {"arquivo": self.arquivo, "antes": self.antes, "depois": self.depois,
                 "pares": [list(p) for p in self.pares], "moldura": list(self.moldura)}
 
     @classmethod
     def de_dado(cls, dado: object) -> YmlDoJogo | None:
-        """O registro lido do JSON; torto = ``None``."""
         if not isinstance(dado, dict):
             return None
         arquivo, depois, antes = dado.get("arquivo"), dado.get("depois"), dado.get("antes")
@@ -1531,15 +1277,12 @@ class YmlDoJogo:
 
 @dataclass(frozen=True)
 class NaExclusao:
-    """O que a carona pula: as caixas excluídas e as cópias a manter limpas."""
-
     caixas: frozenset[str] = frozenset()
     copias: tuple[CopiaDoJogo, ...] = ()
     ymls: tuple[YmlDoJogo, ...] = ()
 
 
 def _a_exclusao() -> NaExclusao:
-    """A lista do dono (`lista_de_exclusao`), lida tarde. Nunca levanta."""
     try:
         from hefesto_dualsense4unix.integrations import lista_de_exclusao as lx
 
@@ -1551,7 +1294,6 @@ def _a_exclusao() -> NaExclusao:
 def _sem_o_nosso_no_jogo(
     alvo: Path, app: str, pasta_do_ambiente: Path | None = None,
 ) -> tuple[str, CopiaDoJogo | None]:
-    """A cópia do jogo `app` com a lista própria, sem nada do que é nosso."""
     casa = alvo.parent.parent
     nasceu = not alvo.exists()
     try:
@@ -1595,7 +1337,6 @@ def _sem_o_nosso_no_jogo(
 
 
 def devolver_ao_jogo_do_heroic(copias: Iterable[CopiaDoJogo]) -> str:
-    """A volta: a cópia de cada jogo como estava antes da exclusão."""
     status = "nada"
     for copia in copias:
         alvo = Path(copia.arquivo)
@@ -1661,7 +1402,6 @@ _PAR_DO_XALIA: frozenset[str] = frozenset(
 
 
 def nao_veio(chave: str) -> str | None:
-    """O valor que o leitor de `chave` lê como «não veio»; ``None`` = sem medida."""
     if chave in _SEM_NAO_VEIO:
         return None
     for prefixo, valor in _NAO_VEIO:
@@ -1677,7 +1417,6 @@ def _sha(texto: str) -> str:
 
 
 def _yaml() -> ModuleType | None:
-    """O PyYAML, ou ``None`` — o desfazer roda com o `python3` do sistema."""
     try:
         import yaml
     except ImportError:
@@ -1693,7 +1432,6 @@ _STEAMS_DO_PROTON = (".steam/steam", ".local/share/Steam",
 
 
 def _versao_do_wine_no_yml(texto: str) -> str | None:
-    """`wine.version` de um `.yml` do Lutris, ou ``None`` (também a seção `wine:` sem versão)."""
     achado = _SECAO_DO_WINE.search(texto)
     if achado is None:
         return None
@@ -1714,15 +1452,6 @@ def _ler_o_texto(alvo: Path) -> str | None:
 
 
 def _pelo_proton_do_yml(alvo: Path, lar: Path | None = None) -> bool:
-    """O jogo deste `.yml` abre pelo Proton? A resposta sai do `.yml` e da pasta dele, sem o censo.
-
-    O leitor do Lutris saiu do Hefesto (virou a extensão `hefesto-mod-lutris`, 19/10/2026). O
-    `.yml` que a carona mantém é o que a lista de exclusão anotou, achado pela janela
-    `steam_app_<N>` do umu, que só o jogo do runner `wine` anuncia. A regra é a do Lutris: o
-    jogo sem a seção `wine:` não passa pelo Wine; a versão é a do jogo, senão a do
-    `runners/wine.yml`; sem versão, ou a padrão (`ge-proton`), é o umu com o Proton; outra
-    versão só é Proton se a pasta da versão traz o script `proton`. Ilegível é «não». Nunca levanta.
-    """
     texto = _ler_o_texto(alvo)
     if texto is None or _SECAO_DO_WINE.search(texto) is None:
         return False
@@ -1748,7 +1477,6 @@ def _pelo_proton_do_yml(alvo: Path, lar: Path | None = None) -> bool:
 
 def _com_o_padrao_do_jogo(base: dict[str, str], por_jogo: frozenset[str], *,
                           pelo_proton: bool) -> dict[str, str]:
-    """A camada da caixa com o «não veio» das chaves que dependem do jogo."""
     fora = dict(base)
     if pelo_proton:
         for chave in sorted(por_jogo):
@@ -1759,7 +1487,6 @@ def _com_o_padrao_do_jogo(base: dict[str, str], por_jogo: frozenset[str], *,
 def _a_camada_da_caixa(
     lar: Path | None, pasta_do_ambiente: Path | None,
 ) -> tuple[dict[str, str], frozenset[str]]:
-    """``(os pares de todo jogo, as chaves nossas da caixa que dependem do jogo)``."""
     lar = Path.home() if lar is None else lar
     caixa = _override_da_caixa(_LUTRIS_APP_ID, lar)
     cfg = _ler_override(caixa)
@@ -1784,7 +1511,6 @@ def _a_camada_da_caixa(
 
 
 def _dizer_o_par(alvo: Path, par: int) -> None:
-    """A linha do diário: o `.yml` deste jogo recebeu (1) ou perdeu (0) o par do xalia."""
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -1795,7 +1521,6 @@ def _com_o_nosso_no_yml(
     texto: str, pares: dict[str, str], moldura: tuple[str, ...] = (),
     ja_nossos: tuple[tuple[str, str], ...] = (),
 ) -> tuple[str, tuple[tuple[str, str], ...], tuple[str, ...]] | None:
-    """O `.yml` com os pares em `system.env`, sem passar por cima de chave do usuário."""
     yaml = _yaml()
     if yaml is None:
         return None
@@ -1833,8 +1558,6 @@ def _com_o_nosso_no_yml(
 
 @dataclass(frozen=True)
 class _PlanoDoYml:
-    """O que a carona fará no `.yml` de um excluído: o registro e o texto, ainda sem gravar."""
-
     registro: YmlDoJogo
     texto: str | None
     velho: YmlDoJogo
@@ -1844,7 +1567,6 @@ class _PlanoDoYml:
 
 def _o_xalia_que_o_registro_nao_conhece(
         texto: str, ja_nossos: tuple[tuple[str, str], ...]) -> bool:
-    """O `.yml` tem par do Xalia que o registro da volta não anotou?"""
     yaml = _yaml()
     if yaml is None:
         return False
@@ -1862,12 +1584,6 @@ def _o_xalia_que_o_registro_nao_conhece(
 
 def _o_registro_velho_provado(
         yml: YmlDoJogo, texto: str, pares: dict[str, str]) -> _PlanoDoYml | None:
-    """Registro que ficou sem os pares do Xalia, curado só com prova byte a byte.
-
-    O texto do disco é exatamente o que a carona escreveria sobre o `antes` do
-    registro com os pares de agora (mesmo `sha`): o par é nosso, e o registro é
-    reanotado. Qualquer diferença deixa o par como do usuário, e a volta não o toca.
-    """
     if yml.antes is None:
         return None
     mantidos = {k: v for k, v in yml.pares if k not in _PAR_DO_XALIA}
@@ -1882,7 +1598,6 @@ def _o_registro_velho_provado(
 
 
 def _planejar_o_yml(yml: YmlDoJogo, pares: dict[str, str]) -> _PlanoDoYml | None:
-    """A carona sobre o `.yml` do excluído, sem gravar nada: o texto e o registro novos."""
     alvo = Path(yml.arquivo)
     try:
         texto = alvo.read_text(encoding="utf-8")
@@ -1914,7 +1629,6 @@ def _planejar_o_yml(yml: YmlDoJogo, pares: dict[str, str]) -> _PlanoDoYml | None
 
 
 def _sem_os_pares_no_yml(texto: str, yml: YmlDoJogo) -> str | None:
-    """O `.yml` sem os pares da exclusão que ainda estão lá com o valor do usuário."""
     yaml = _yaml()
     if yaml is None:
         return None
@@ -1937,7 +1651,6 @@ def _sem_os_pares_no_yml(texto: str, yml: YmlDoJogo) -> str | None:
 
 
 def devolver_ao_jogo_do_lutris(ymls: Iterable[YmlDoJogo]) -> str:
-    """A volta: o `.yml` de cada jogo como estava antes da exclusão."""
     status = "nada"
     for yml in ymls:
         if not yml.pares:
@@ -1974,7 +1687,6 @@ def devolver_ao_jogo_do_lutris(ymls: Iterable[YmlDoJogo]) -> str:
 
 
 def _dizer_que_nao_anotou(status: str, arquivos: int, quem: str) -> None:
-    """O diário: a carona não pôde anotar o que ia pôr nos `.yml`, e não os tocou."""
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -1983,12 +1695,6 @@ def _dizer_que_nao_anotou(status: str, arquivos: int, quem: str) -> None:
 
 
 def _dizer_que_nao_gravou(causa: str, reanotou: str, arquivos: int, quem: str) -> None:
-    """O diário: o `.yml` não se gravou depois de o registro anotar, e o registro voltou.
-
-    `status=` é a causa da gravação; `reanotou=` é o que a reanotação do registro de
-    antes respondeu (só `feito` fecha a conta: qualquer outro deixa o registro à frente
-    do disco).
-    """
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -2000,15 +1706,6 @@ def _dizer_que_nao_gravou(causa: str, reanotou: str, arquivos: int, quem: str) -
 def _manter_os_ymls(ymls: Iterable[YmlDoJogo], lar: Path | None,
                     pasta_do_ambiente: Path | None,
                     quem: str = QUEM_SERVICO) -> list[YmlDoJogo]:
-    """A carona sobre os `.yml` dos excluídos: os registros que mudaram.
-
-    O REGISTRO ANDA ANTES DO ARQUIVO: sem a anotação em `"feito"` nenhum `.yml` é
-    tocado, e a falha vai ao diário. Registro ⊇ disco em todo caminho. O `.yml` que
-    não se grava depois devolve o registro ao de antes: o `depois` novo não casaria
-    com o disco, e a passada seguinte perderia o `antes` que a volta devolve inteiro.
-    A gravação que falha também vai ao diário (`carona_nao_gravou_o_yml`), com o que a
-    reanotação respondeu.
-    """
     lista = list(ymls)
     if not lista:
         return []
@@ -2059,7 +1756,6 @@ def _manter_os_ymls(ymls: Iterable[YmlDoJogo], lar: Path | None,
 
 
 def _pastas_do_ambiente_padrao(lar: Path) -> list[Path]:
-    """As `launch_env` desta casa pela regra do XDG — e a do lar, se for outra."""
     from hefesto_dualsense4unix.utils import identidade
 
     slug = identidade.atual().slug
@@ -2075,7 +1771,6 @@ def _pastas_do_ambiente_padrao(lar: Path) -> list[Path]:
 
 
 def _listas_de_exclusao_padrao(lar: Path) -> list[Path]:
-    """A lista de exclusão pela regra do XDG — e a do lar, se for outra."""
     xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
     casas = [Path(xdg)] if os.path.isabs(xdg) else []
     casas.append(lar / ".config")
@@ -2083,7 +1778,6 @@ def _listas_de_exclusao_padrao(lar: Path) -> list[Path]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """`--desfazer`: o passo do `uninstall.sh`. Sai 0 completo, 1 com sobra."""
     p = argparse.ArgumentParser(
         prog="cura_por_estrada.py",
         description="Tira dos lançadores (Heroic, overrides do Flatpak) o "

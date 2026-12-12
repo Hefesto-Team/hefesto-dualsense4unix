@@ -1,20 +1,4 @@
 #!/usr/bin/env python3
-"""O pacote da aba `08` Conexões.
-
-Tem dono a contagem da mesa por transporte, o que o cabeçalho promete (`2 controles • 1 USB • 1
-BT`): sai de `controllers[]`, contando os CONECTADOS. O exame não tem dono no `state_full`: as
-linhas do Check-up saem de `integrations/exame_da_mesa`, que lê o sistema por outro caminho,
-resultado de um exame que alguém mandou rodar; pintá-las do `state_full` seria inventar.
-
-Esta aba tem três fontes, o que a faz diferente das outras nove:
-
-    state_full          o daemon, a 500 ms — a mesa, o transporte, a bateria
-    maquina.json        a DECLARAÇÃO do usuário — o que barramento nenhum responde
-    /sys + busctl       o exame e os rádios vizinhos — lidos SOB DEMANDA
-
-As duas últimas ficam fora do tique de propósito (ver "O QUE SE LÊ DA MÁQUINA, E QUANDO"), o que dá
-trabalho ao botão **Examinar Portas** e um sujeito ao ⊘ de cada linha do Check-up.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -87,7 +71,6 @@ _DONGLES: Any = None
 
 
 def _declaracao(recarregar: bool = False) -> Any:
-    """O `maquina.json` já validado (`None` só se o import falhar: `carregar_maquina`"""
     global _DECLARACAO, _SELO_DA_DECLARACAO
     selo = _selo_da_declaracao()
     if _DECLARACAO is None or recarregar or selo != _SELO_DA_DECLARACAO:
@@ -102,7 +85,6 @@ def _declaracao(recarregar: bool = False) -> Any:
 
 
 def _mesa_do_radio(recarregar: bool = False) -> Any:
-    """Adaptadores e vizinhos do `/sys` (no fundo, `None` até chegar), com o censo relido antes."""
     global _MESA_DO_RADIO
     if _MESA_DO_RADIO is None and not recarregar:
         return em_fundo.em_fundo("mesa-do-radio", lambda: _mesa_do_radio(recarregar=True), 0.0)
@@ -119,7 +101,6 @@ def _mesa_do_radio(recarregar: bool = False) -> Any:
 
 
 def _dongles(recarregar: bool = False) -> Any:
-    """Os adaptadores pela ótica do BlueZ — endereço, alias e o nome DO USUÁRIO."""
     global _DONGLES
     if _DONGLES is None or recarregar:
         try:
@@ -138,7 +119,6 @@ _CENSO: Any = None
 
 
 def _censo(recarregar: bool = False) -> Any:
-    """Tudo que o barramento tem, para o motor julgar as entradas."""
     if recarregar:
         return _ler_o_censo_agora()
     if _CENSO is None:
@@ -147,7 +127,6 @@ def _censo(recarregar: bool = False) -> Any:
 
 
 def _logica_do_mapa() -> Any:
-    """O rascunho do gabinete DO USUÁRIO — `LogicaDoMapa` sobre o que o usuário declarou."""
     global _LOGICA
     if _LOGICA is None:
         perfil._com_o_src()
@@ -164,19 +143,16 @@ _LOGICA: Any = None
 
 
 def esquecer_o_rascunho_do_mapa() -> None:
-    """O mapa mudou no disco por outro gesto (o editor do mapa das conexões):"""
     global _LOGICA
     _LOGICA = None
     _reler_a_declaracao()
 
 
 def _chave_do_radio(r: Any) -> str:
-    """`vid:pid` — a chave do `maquina.json`, e não o nó do sysfs."""
     return f"{getattr(r, 'vid', '')}:{getattr(r, 'pid', '')}"
 
 
 def _tipos_de_radio() -> tuple[dict[str, str], dict[str, str]]:
-    """`(rótulo → id, id → rótulo)` das respostas do "— O que é? —"."""
     try:
         perfil._com_o_src()
         from hefesto_dualsense4unix.app.actions.config.secao_mesa import _TIPOS_DE_RADIO
@@ -188,7 +164,6 @@ def _tipos_de_radio() -> tuple[dict[str, str], dict[str, str]]:
 
 
 def _a_pergunta() -> str:
-    """A primeira opção do "— O que é? —" — a pergunta em si."""
     try:
         perfil._com_o_src()
         from hefesto_dualsense4unix.interface.conexoes import RESPOSTAS_DO_VIZINHO
@@ -205,8 +180,6 @@ _SUGESTAO_DO_KERNEL: dict[str, str] = {
 
 
 def _lido_do_kernel(no: str) -> str:
-    """A palavra do KERNEL para este nó (`GRAU_LIDO` do censo pela tripla da interface), ou `""`:
-    o grau `desconhecido` deixa a pergunta como a única resposta honesta."""
     try:
         perfil._com_o_src()
         from hefesto_dualsense4unix.integrations.censo_do_barramento import GRAU_LIDO
@@ -220,21 +193,18 @@ def _lido_do_kernel(no: str) -> str:
 
 
 def _produto_do_no(no: str) -> str:
-    """O nome que o aparelho dá de si (o `produto` do censo), ou `""`: é NOME, nunca tipo."""
     censo = _censo()
     aparelho = censo.aparelho(no) if censo is not None and no else None
     return str(getattr(aparelho, "produto", "") or "").strip()
 
 
 def _e_um_receptor(no: str) -> bool:
-    """O censo reconheceu este nó como receptor 2.4G de teclado e mouse?"""
     censo = _censo()
     aparelho = censo.aparelho(no) if censo is not None and no else None
     return bool(getattr(aparelho, "receptor", False))
 
 
 def _sugestao_do_vizinho(no: str, rotulos: Any) -> str:
-    """A palavra da LISTA DO USUÁRIO que o kernel sugere para este rádio, ou `""`."""
     lido = _lido_do_kernel(no)
     if not lido:
         return ""
@@ -245,7 +215,6 @@ def _sugestao_do_vizinho(no: str, rotulos: Any) -> str:
 
 
 def _moldura_da_pergunta(pergunta: str) -> tuple[str, str]:
-    """O «— … —» da pergunta, LIDO da pergunta e não digitado."""
     inicio = 0
     while inicio < len(pergunta) and not pergunta[inicio].isalnum():
         inicio += 1
@@ -256,30 +225,17 @@ def _moldura_da_pergunta(pergunta: str) -> tuple[str, str]:
 
 
 def _pergunta_sugerida(palavra: str, pergunta: str) -> str:
-    """`"— Teclado? —"` — a sugestão vestida de PERGUNTA, nunca de resposta."""
     abre, fecha = _moldura_da_pergunta(pergunta)
     return f"{abre}{palavra}{fecha}"
 
 
 def _perguntas_sugeridas() -> frozenset[str]:
-    """Toda pergunta que esta tela pode fazer com uma sugestão dentro.
-
-    Pergunta aos dois donos (a lista de rótulos é `_TIPOS_DE_RADIO`, a moldura é a própria
-    pergunta), então não envelhece quando a lista ganha uma opção. Digitá-las faria o clique na
-    sugestão nova cair no `raise ValueError` do gesto, que nesta aba é recusa **calada**
-    (`hefesto_vivo._recusou_dizendo` só leva `RuntimeError` à tela).
-    """
     pergunta = _a_pergunta()
     para_id, _ = _tipos_de_radio()
     return frozenset(_pergunta_sugerida(r, pergunta) for r in para_id)
 
 
 def _mesa_declarada(declaracao: Any) -> dict[str, Any]:
-    """As duas respostas que barramento nenhum dá: a altura e a visada.
-
-    Alimentam `exame_da_mesa.vizinhanca_das_portas` e fecham o laço dos gestos `sala-altura` e
-    `sala-visada`: o que o usuário declarou muda a linha do Check-up desta MESMA aba.
-    """
     try:
         mesa = declaracao.mesa
         return {"altura_da_antena": mesa.altura_da_antena,
@@ -292,22 +248,6 @@ _ID_NAO_SEI = "nao_sei"
 
 
 def _sala_na_tela(declaracao: Any) -> dict[str, str]:
-    """O que o usuário JÁ RESPONDEU sobre a sala, na língua do `data-hef-quando`.
-
-    A GTK mostra isso desde sempre (`secao_mesa._linha_declarada` lê `_mesa_em_vigor()` e
-    pré-seleciona o botão gravado ANTES de ligar o sinal). Esta tela não mostrava (medido em
-    03/09/2026: o `maquina.json` dizia `altura_da_antena='acima'` e `linha_de_visada='com_gente'` e
-    os TRÊS botões da VISADA estavam apagados, com o "Sim" da ALTURA aceso por coincidência do
-    mockup, um acerto sem leitura que erra no primeiro clique). Sem eco o segundo clique parece o
-    primeiro, e gesto que grava sem dizer é indistinguível de gesto que não fez nada.
-
-    O `None` não acende nada (regra do dono: `secao_mesa` só chama `set_active_id` com `gravado is
-    not None`): o produto **não distingue** "nunca respondeu" de "respondeu Não sei", as duas gravam
-    `None` (`sala_altura`: `escolha or None`; `secao_mesa._valor_do_seletor` converte igual).
-    Acender "Não sei" no `None` poria na boca do usuário uma resposta que pode não ter dado.
-    :data:`_ID_NAO_SEI` existe no DESENHO e nunca é emitido aqui: só tira o terceiro botão do modo
-    booleano do `escrever()`.
-    """
     mesa = _mesa_declarada(declaracao)
     fora: dict[str, str] = {}
     for campo, chave in (("sala-altura", "altura_da_antena"),
@@ -320,7 +260,6 @@ def _sala_na_tela(declaracao: Any) -> dict[str, str]:
 
 
 def _radios_declarados(declaracao: Any) -> dict[str, str]:
-    """`{vid:pid: tipo}` — o que o usuário já respondeu sobre cada rádio vizinho."""
     try:
         return {str(k): str(v.tipo or "")
                 for k, v in (declaracao.mesa.radios or {}).items()}
@@ -329,14 +268,6 @@ def _radios_declarados(declaracao: Any) -> dict[str, str]:
 
 
 def _mic_declarado(declaracao: Any, uniq: str) -> bool:
-    """O microfone DESTE controle está ligado?
-
-    A regra inverteu em 18/09/2026 (*"todos os controles tem que nascer com tudo mic, giroscopio e
-    afins"*): antes só `True` contava; agora só `False` desliga e a ausência LIGA, como o daemon
-    (`bt_mic.uniqs_recusados`). Seguem DOIS estados na tela, e o controle sobre o qual ninguém disse
-    nada cai para o lado do aparelho (um DualSense tem microfone). Erro de leitura responde `True`:
-    com o default invertido, o lado seguro é não calar um microfone por engano.
-    """
     try:
         chave = _so_hex(uniq)
         declarado = (declaracao.controles or {}).get(chave)
@@ -346,12 +277,10 @@ def _mic_declarado(declaracao: Any, uniq: str) -> bool:
 
 
 def _so_hex(uniq: str) -> str:
-    """`d4:2f:…` → `d42f…` — a forma que o `maquina.json` exige por schema."""
     return norm_mac(uniq) or ""
 
 
 def _dispensadas_do_disco(declaracao: Any) -> None:
-    """Recarrega `{chave: arranjo}` do que o usuário mandou calar."""
     global _DISPENSADAS
     with contextlib.suppress(Exception):
         _DISPENSADAS = {
@@ -360,21 +289,14 @@ def _dispensadas_do_disco(declaracao: Any) -> None:
 
 
 def _reler_a_declaracao() -> Any:
-    """O disco de novo, depois de um gesto que escreveu nele.
-
-    O daemon grava sob lock e só então responde `{"ok": true}` (`_handle_machine_declare`); reler
-    aqui faz a tela mostrar no tique seguinte o que o usuário escolheu, não o padrão do desenho.
-    """
     return _declaracao(recarregar=True)
 
 
 def _conferencias() -> list[Any]:
-    """As três conferências, lidas no fundo; o `modinfo` do driver só roda quando o módulo muda."""
     return list(em_fundo.em_fundo("conferencias", _ler_as_conferencias, CONFERENCIAS_S) or [])
 
 
 def _ler_as_conferencias() -> list[Any]:
-    """As três, no `/sys` e no `/proc` — num fio de `em_fundo`, nunca no da janela."""
     try:
         perfil._com_o_src()
         from hefesto_dualsense4unix.integrations import exame_da_mesa
@@ -397,8 +319,6 @@ def _ler_as_conferencias() -> list[Any]:
 
 
 def _pedir_o_exame_de_entrada() -> None:
-    """O exame COMPLETO uma vez a cada entrada na aba, como a janela estável faz; com um exame
-    ainda no ar, o seguinte espera a vez."""
     global _EXAME_PEDIDO
     if _EXAME_PEDIDO:
         return
@@ -413,9 +333,6 @@ def _pedir_o_exame_de_entrada() -> None:
 
 @ao_abrir("08-conexoes.html")
 def _a_aba_abriu() -> None:
-    """A aba abriu de novo: o exame completo, os nomes do BlueZ e o rascunho do mapa das portas
-    se releem, como o «Examinar entradas» fazia até sair da fileira em 02/12/2026
-    (D-2609-O-ATUALIZAR-ENTRA-NO-EXAMINAR)."""
     global _EXAME_PEDIDO, _LOGICA
     em_fundo.esquecer("bluez")
     _LOGICA = None
@@ -423,7 +340,6 @@ def _a_aba_abriu() -> None:
 
 
 def _ordem_calada(ordem: Any) -> bool:
-    """A mesma pergunta, feita sobre a ORDEM — é o que o gesto `ignorar` tem na mão."""
     if ordem is None:
         return False
     arranjo = str(getattr(ordem, "arranjo", "") or "")
@@ -431,7 +347,6 @@ def _ordem_calada(ordem: Any) -> bool:
 
 
 def _itens_da_tela() -> list[Any]:
-    """As linhas do Check-up: as três do tique mais o que o exame completo trouxe."""
     conferidas = _conferencias()
     vistas = {getattr(i, "chave", "") for i in conferidas}
     for item in _EXTRAS:
@@ -446,38 +361,13 @@ def _itens_da_tela() -> list[Any]:
 
 ENDERECO_DO_VEREDITO = {
     "certo": "veredito-certo",
-    "atencao": "veredito-atencao",  # (noqa-acento)
+    "atencao": "veredito-atencao",
     "problema": "veredito-problema",
     "nao_sei": "veredito-nao-sei",
 }
 
 
 def _veredito_do_exame(vivos: list[Any]) -> dict[str, Any]:
-    """A resposta em UMA linha: *"está tudo certo?"* — e a cor do pior achado.
-
-    D-16: o topo do Check-up só dizia QUANDO foi examinado; saber se havia algo errado exigia ler as
-    cinco pílulas, e a segunda ordem de serviço (que não cabe nas cinco) não entrava na leitura.
-
-    Nenhuma frase nem conta nasce aqui. As quatro frases são de `ordens_da_mesa.cabecalho()` (*"a
-    chave de estado vem CALCULADA AQUI, num lugar só: um segundo lugar decidindo a cor do topo é
-    exatamente como o verde volta a conviver com o vermelho (cicatriz de 6fffd547)"*). As duas
-    contagens são de `secao_exame.contagens_do_cabecalho`, SEPARADAS de propósito: *"conferi 5
-    coisas"* e *"5 coisas não deram resposta"* são afirmações opostas, e a tela que as colapsa mente
-    de verde.
-
-    Duas perguntas respondem sobre esta linha e nenhuma vê a outra; `secao_exame.o_mais_grave` as
-    concilia: `exame_da_mesa.veredito()` lê as linhas e conhece `problema`, `cabecalho()` lê ordens
-    e contagens e **não** conhece. Escalar não inventa estado (é sempre um dos dois que entraram) e
-    o empate devolve o do cabeçalho, que tem a frase.
-
-    O que o usuário calou não segura a cor (regra do `_escrever_o_cabecalho` da janela estável): o
-    veredito conta os itens NÃO dispensados, senão uma ordem dispensada prenderia o topo em
-    laranja e o ⊘ seria botão morto.
-
-    Devolve o dicionário para o :func:`pacote`: a frase em `veredito` e um interruptor por estado.
-    VAZIO quando o produto não pôde responder, o que difere de frase vazia (o `escrever()` do piloto
-    a traduziria em travessão, a tela afirmando um nada).
-    """
     try:
         perfil._com_o_src()
         from hefesto_dualsense4unix.app.actions.config.secao_exame import (
@@ -521,7 +411,6 @@ def _veredito_do_exame(vivos: list[Any]) -> dict[str, Any]:
 
 
 def _frase_do_selo(estado: str) -> str:
-    """A frase do selo quando o estado das LINHAS venceu o do cabeçalho."""
     with contextlib.suppress(Exception):
         perfil._com_o_src()
         from hefesto_dualsense4unix.app.actions.config.secao_exame import FRASE_DO_SELO
@@ -531,7 +420,6 @@ def _frase_do_selo(estado: str) -> str:
 
 
 def _a_entrada_na_frase(numero: str, *, em: bool = False, maiuscula: bool = False) -> str:
-    """«a Entrada 3», «na entrada Meio» — o nome pelo dono da leitura e a"""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations.entrada_a_entrada import nome_da_entrada
     from hefesto_dualsense4unix.utils.rotulo_da_entrada import com_artigo, na_frase
@@ -559,7 +447,6 @@ def _a_entrada_de_quem_ocupa(cena: dict[str, Any], quem: str) -> str:
 
 
 def _a_ordem_na_tela(ordem: Any) -> tuple[str, str]:
-    """``(de, para)`` de uma ordem com destino: «Entrada 3» e «Entrada 9», pelo dono do rótulo."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import mapa_das_portas
     from hefesto_dualsense4unix.integrations.entrada_a_entrada import rotulo_do_numero
@@ -578,12 +465,10 @@ def _a_ordem_na_tela(ordem: Any) -> tuple[str, str]:
 
 
 def _dbm(valor: object) -> int | None:
-    """O dBm que a central publicou, ou `None`."""
     return valor if isinstance(valor, int) and not isinstance(valor, bool) else None
 
 
 def _o_movimento_da_central(cena: dict[str, Any] | None) -> Any:
-    """A proposta da central (`radio_central.proposta`) como :class:`Movimento`, ou `None`."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import ar_do_adaptador, dicas_da_conexao
 
@@ -615,7 +500,6 @@ def _o_movimento_da_central(cena: dict[str, Any] | None) -> Any:
 
 
 def _perto_de(lug: dict[str, Any]) -> str:
-    """«da Entrada 4» pela entrada da caixa; sem entrada numerada, «do adaptador Meio»."""
     entrada = str(lug.get("entrada") or "")
     if entrada.startswith("Entrada "):
         return f"da {entrada}"
@@ -624,7 +508,6 @@ def _perto_de(lug: dict[str, Any]) -> str:
 
 
 def _as_dicas_do_pedido(cena: dict[str, Any] | None) -> list[Any]:
-    """Um cartão por controle conhecido que pede para parear (``cena["pedindo"]``)."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import dicas_da_conexao
 
@@ -635,7 +518,6 @@ def _as_dicas_do_pedido(cena: dict[str, Any] | None) -> list[Any]:
 
 
 def _a_dica_do_wifi(cena: dict[str, Any] | None) -> list[Any]:
-    """O Wi-Fi que o diário do kernel viu cair: um cartão por rede, com a causa se for conhecida."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import dicas_da_conexao
 
@@ -655,7 +537,6 @@ def _a_dica_do_wifi(cena: dict[str, Any] | None) -> list[Any]:
 
 
 def _a_dica_do_receptor(cena: dict[str, Any] | None) -> list[Any]:
-    """O receptor 2.4G que sofre: um cartão por receptor cuja saúde passou do aperto."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import dicas_da_conexao
 
@@ -673,7 +554,6 @@ def _a_dica_do_receptor(cena: dict[str, Any] | None) -> list[Any]:
 
 
 def _a_dica_do_cabo(cena: dict[str, Any] | None) -> list[Any]:
-    """Um cartão por cabo plugado que ainda não virou controle (``cena["cabos_esperando"]``)."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import dicas_da_conexao
 
@@ -682,7 +562,6 @@ def _a_dica_do_cabo(cena: dict[str, Any] | None) -> list[Any]:
 
 
 def _a_cura(texto: str) -> str:
-    """«O que fazer: …» pela frase do dono (`secao_exame.PREFIXO_DA_CURA`); vazio sem texto."""
     if not texto.strip():
         return ""
     perfil._com_o_src()
@@ -692,11 +571,6 @@ def _a_cura(texto: str) -> str:
 
 
 def _o_painel_das_dicas(vivos: list[Any], cena: dict[str, Any] | None) -> Any:
-    """As dicas da aba: o movimento da central, o Wi-Fi que cai e cada achado do exame.
-
-    Cada ``Item`` do exame vira um cartão (ou, se deu certo, uma palavra da linha «✓ …»); a ordem
-    que o usuário calou continua, apagada e no fim, com o mesmo botão para voltar a mostrá-la.
-    """
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import dicas_da_conexao as dicas
 
@@ -717,7 +591,7 @@ def _o_painel_das_dicas(vivos: list[Any], cena: dict[str, Any] | None) -> Any:
             de, para = _a_ordem_na_tela(ordem)
             cartoes.append(dicas.dica_da_ordem(
                 ordem, estado, slot=slot, calada=_ordem_calada(ordem), de=de, para=para,
-                cura=_a_cura(str(getattr(ordem, "acao", "") or "")),  # (noqa-acento)
+                cura=_a_cura(str(getattr(ordem, "acao", "") or "")),
                 dica_de_ignorar=DICA_DO_IGNORAR, dica_de_voltar=DICA_DO_DESFAZER,
                 entrada=_a_entrada_do_caminho(
                     str(getattr(getattr(ordem, "alvo", None), "caminho", "") or ""))))
@@ -730,10 +604,6 @@ def _o_painel_das_dicas(vivos: list[Any], cena: dict[str, Any] | None) -> Any:
 
 
 def _html_das_dicas(vivos: list[Any] | None = None, cena: dict[str, Any] | None = None) -> str:
-    """As dicas inteiras, em HTML: o que o ``data-campo="dicas"`` repinta a cada tique.
-
-    Sem ``vivos`` (o ensaio, os testes) saem as ordens que o tique pintou por último.
-    """
     from hefesto_dualsense4unix.interface.conexoes import html_das_dicas
 
     if vivos is None:
@@ -743,10 +613,8 @@ def _html_das_dicas(vivos: list[Any] | None = None, cena: dict[str, Any] | None 
 
 @_dataclasses.dataclass(frozen=True)
 class _ItemDeOrdem:
-    """Uma ordem sozinha na forma de ``Item`` — o que o ensaio e as réguas entregam."""
-
     ordem: Any
-    estado: str = "atencao"  # (noqa-acento)
+    estado: str = "atencao"
     chave: str = ""
     rotulo: str = ""
     porque: str = ""
@@ -756,7 +624,6 @@ class _ItemDeOrdem:
 
 
 def _monta() -> Any:
-    """O módulo `interface/monta.py`, importável de dentro do pacote."""
     import sys
 
     from hefesto_dualsense4unix.interface import onde as _onde
@@ -768,7 +635,6 @@ def _monta() -> Any:
 
 
 def _leitura_das_ordens_da_maquina(declaracao: Any) -> Any:
-    """O `leitura_das_ordens` do exame: com a declaração, a do exame da janela"""
     from hefesto_dualsense4unix.app.actions.config.secao_exame import leitura_das_ordens
     from hefesto_dualsense4unix.integrations import exame_da_mesa
 
@@ -779,7 +645,6 @@ def _leitura_das_ordens_da_maquina(declaracao: Any) -> Any:
 
 
 def _ensaio() -> Any:
-    """A mesa do motor montada sobre o rascunho DO USUÁRIO — ou `None` sem censo."""
     censo = _censo()
     if censo is None:
         return None
@@ -798,29 +663,10 @@ ROTULO_DA_CONTA = "Sem conferir neste desenho:"
 
 
 def palavra_da_conta(quantas: int) -> str:
-    """`3` → "três coisas". Fora da tabela, o número cru — nunca uma palavra errada."""
     return PALAVRA_DA_CONTA.get(int(quantas), str(int(quantas)))
 
 
 def _confissao_do_mapa() -> dict[str, str]:
-    """Os campos da confissão — o que o desenho DO USUÁRIO não consegue conferir.
-
-    O dono das frases é `mapa_da_mesa.confissao_do_desenho` (o da janela do desenho). Aqui só a
-    CONTA vai à tela, por extenso, depois de :data:`ROTULO_DA_CONTA`; os itens saíram do `title` em
-    13/09/2026 (FRASES-E-DICAS-02, eram confissão em primeira pessoa numa dica flutuante) e seguem
-    no `?` do topo do mapa.
-
-    Medido em 03/09/2026: a `.mm-conf-linha` está FORA do bloco `.mm-faces` que o pacote troca,
-    ninguém a repintava e dizia **"três coisas"** (a cena do mockup) com `title` listando três,
-    quando o ensaio tem **UMA** lacuna (`especie`). Confissão a mais é tão falsa quanto a que cala.
-
-    `confissao-nada` é o interruptor do sumiço (regra da GTK): a linha SOME quando o desenho
-    responde por tudo; zero lacuna viraria *"O que eu não consegui conferir neste desenho: nada."*.
-    O dicionário VAZIO é resposta (por isso não é tupla): sem censo não se sabe quantas lacunas há e
-    emitir `""` seria PIOR que não emitir, porque o `escrever()` troca vazio por travessão (*"…neste
-    desenho: —."*); não emitir deixa a linha como o desenho a escreveu, o único estado honesto
-    quando a leitura do barramento falhou.
-    """
     ensaio = _ensaio()
     if ensaio is None:
         return {}
@@ -840,14 +686,6 @@ def _confissao_do_mapa() -> dict[str, str]:
 
 
 def _html_do_mapa() -> str:
-    """As faces do gabinete DO USUÁRIO, desenhadas pelo produto.
-
-    O desenho é um só (`interface/conexoes.html_do_mapa`), o do gerador do mockup também; muda o
-    dado (lá a cena de ensaio, aqui o que o usuário declarou), e a extração se provou fiel: página
-    regerada byte a byte igual à aprovada. O veredito vem do MOTOR: `veredito_do_quadrado` chama
-    `arranjo_da_mesa.julgar` (entrada azul, folga na fileira, extensor; CONFESSA o que não sabe),
-    não a reescrita à mão com cinco vereditos digitados que o gerador tinha.
-    """
     perfil._com_o_src()
     from hefesto_dualsense4unix.interface import conexoes as _tela
     from hefesto_dualsense4unix.interface import logica_do_mapa as mm
@@ -892,7 +730,6 @@ def _html_do_mapa() -> str:
 
 
 def _html_dos_aparelhos() -> str:
-    """O que o censo achou — o PRIMEIRO tempo do gesto de dois tempos."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.interface import logica_do_mapa as mm
     from hefesto_dualsense4unix.interface.conexoes import _e
@@ -922,18 +759,6 @@ _FACE_DO_EXTERNO = ("cross", "circle", "square", "triangle")
 
 def a_declaracao_do_externo(entrada: dict[str, Any],
                             declaracao: Any = None) -> dict[str, str]:
-    """A cor e a família dos botões que o usuário declarou deste controle externo.
-
-    O-CARTAO-DO-EXTERNO-MOSTRA-O-QUE-O-USUARIO-DECLAROU-01 (08/10/2026). A fonte é a da mesa das dez
-    abas (`mesa_viva.cor_declarada` e `mesa_viva.familia_dos_botoes`): o externo e o DualSense não
-    discordam sobre `controles.cor`, `controles.botoes` e `controles.modo`. A chave é a do
-    `maquina.json` (`chave_de_maquina`: o `identity` do daemon, e o `uniq` sem ele); sem endereço
-    fixo não há onde declarar e devolve vazio, que não mostra nada.
-
-    ``cor`` é o hex do plástico (``""`` para nome que o mapa não conhece, escrito à mão no
-    `maquina.json`: a tela o lista e não o pinta), ``cor_nome`` o nome do mapa e ``botoes``
-    ``"xbox"``, ``"nintendo"`` ou ``""`` (nada declarado: o cartão não afirma desenho nenhum).
-    """
     vazio = {"cor": "", "cor_nome": "", "botoes": ""}
     try:
         from hefesto_dualsense4unix.app.actions.external_controllers import (
@@ -958,13 +783,6 @@ def a_declaracao_do_externo(entrada: dict[str, Any],
 
 
 def marcas_do_externo(entrada: dict[str, Any], elemento: str) -> tuple[str, str]:
-    """``(atributos da raiz do cartão, a peça dos botões)`` do que o usuário declarou.
-
-    Os DOIS cartões (Jogar e Conexões) chamam só esta função: a cor vira a borda do cartão (a do
-    assento é a cor do plástico; a do externo segue tracejada, o «só vê») e a família vira as quatro
-    letras da face (sul, leste, oeste, norte). Sem declaração, ``("", "")``: campo sem informação
-    não mostra nada.
-    """
     a_declaracao = a_declaracao_do_externo(entrada)
     atributos = ""
     if a_declaracao["cor"]:
@@ -990,7 +808,6 @@ ROTULO_DA_CHAVE_DO_EXTERNO = "Chave"
 
 
 def _nomes_de_cor_do_externo() -> list[str]:
-    """Os nomes de fábrica que a tela oferece, sem repetir e na ordem do mapa."""
     from hefesto_dualsense4unix.integrations.cor_do_plastico import NOMES_DE_FABRICA
 
     return list(dict.fromkeys(NOMES_DE_FABRICA.values()))
@@ -998,7 +815,6 @@ def _nomes_de_cor_do_externo() -> list[str]:
 
 def _lista_do_externo(gesto: str, quem: str, titulo: str, vazio: str,
                       opcoes: list[tuple[str, str]], atual: str) -> str:
-    """Um ``<select>`` da declaração do externo: a primeira opção é «não sei»."""
     itens = [("", vazio), *opcoes]
     if atual and atual not in {v for v, _ in itens}:
         itens.append((atual, atual))
@@ -1012,13 +828,6 @@ def _lista_do_externo(gesto: str, quem: str, titulo: str, vazio: str,
 
 
 def declaracao_do_externo_para_editar(entrada: dict[str, Any]) -> str:
-    """As três listas (modo, botões, cor) do cartão do externo na Conexões.
-
-    O-CARTAO-DO-EXTERNO-MOSTRA-O-QUE-O-USUARIO-DECLAROU-01, item 2.
-
-    Só o cartão da Conexões escreve (o da Jogar só mostra), e só quando o controle tem chave no
-    `maquina.json`; a escolha vale para o desenho da tela, nada é remapeado no controle.
-    """
     try:
         from hefesto_dualsense4unix.app.actions.external_controllers import (
             chave_de_maquina,
@@ -1058,7 +867,6 @@ SIMBOLO_GENERICO = "ext-generico"
 
 
 def simbolo_do_externo(entrada: dict[str, Any]) -> str:
-    """O símbolo do desenho deste controle de fora: o da forma dele, ou o contorno genérico."""
     from hefesto_dualsense4unix.app.actions.external_controllers import (
         brand_of,
         friendly_type,
@@ -1071,12 +879,6 @@ def simbolo_do_externo(entrada: dict[str, Any]) -> str:
 
 
 def desenho_do_externo(entrada: dict[str, Any]) -> str:
-    """O quadrado da linha do externo: o desenho do modelo, com o nome dele na dica.
-
-    A-08-MOSTRA-O-DESENHO-DO-CONTROLE-01 (08/10/2026). O modelo vem de `friendly_type`, o mesmo
-    dono do título da linha; o texto do modelo não mora na linha, só na dica do quadrado. Todo
-    controle de fora tem quadrado, para a coluna dos nomes não mudar de lugar de uma linha à outra.
-    """
     from hefesto_dualsense4unix.app.actions.external_controllers import friendly_type
 
     modelo = html.escape(friendly_type(entrada), quote=True)
@@ -1089,12 +891,6 @@ VALIDADE_DO_AGORA_DAS_EXTENSOES_S = 2.0
 
 
 def _ler_o_agora_das_extensoes() -> list[tuple[str, dict[str, Any]]]:
-    """``(nome, estado)`` de cada extensão ligada que publica o ``acessorios.estado``.
-
-    BLOQUEIA (um ``mods.agora`` por extensão): só num fio de ``em_fundo``. A extensão desligada
-    ou sem a permissão do estado fica de fora; sob a suíte, nada (a régua injeta). Nunca
-    levanta.
-    """
     from hefesto_dualsense4unix.integrations.bluez_dbus import a_suite_esta_rodando
 
     if a_suite_esta_rodando():
@@ -1134,20 +930,12 @@ def _ler_o_agora_das_extensoes() -> list[tuple[str, dict[str, Any]]]:
 
 
 def html_do_agora_das_extensoes(lidos: list[tuple[str, dict[str, Any]]]) -> str:
-    """Uma linha por conexão e por aparelho que cada extensão ligada publica, «via <nome>».
-
-    O desenho de cada peça (o ícone do transporte, a pílula do estado, a pilha) é o da coluna
-    «Agora» da janela da extensão (`desenho_da_experimental`), para as duas telas não discordarem.
-    A linha mora na moldura dos controles, como a do externo, e não é assento: não tem rádio de
-    alvo nem corpo que abre. A conexão desligada (a que ninguém escolheu) fica só na janela da
-    extensão. ``""`` sem nenhuma.
-    """
     from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 
     linhas: list[str] = []
     for nome, estado in lidos:
         via = f'<span class="ext-via">via {html.escape(nome)}</span>'
-        for c in exp.itens_do_estado(estado, "conexoes"):  # (noqa-acento)
+        for c in exp.itens_do_estado(estado, "conexoes"):
             est = str(c.get("estado") or "ligado")
             if est == "desligado":
                 continue
@@ -1172,35 +960,12 @@ def html_do_agora_das_extensoes(lidos: list[tuple[str, dict[str, Any]]]) -> str:
 
 
 def _html_do_agora_das_extensoes() -> str:
-    """O que a última leitura em fundo trouxe; a pintura nunca pergunta ao serviço no tique."""
     lidos = em_fundo.em_fundo("agora-das-extensoes", lambda: _ler_o_agora_das_extensoes(),
                               VALIDADE_DO_AGORA_DAS_EXTENSOES_S)
     return html_do_agora_das_extensoes(list(lidos or []))
 
 
 def _html_dos_externos(ctx: Contexto) -> str:
-    """Uma linha por controle que o Hefesto VÊ e NÃO adota — ``""`` sem nenhum.
-
-    Linha 305 do CSV da paridade: *"uma aba chamada Conexões que não lista metade dos controles
-    conectados"*. Quem pergunta é o piloto, depois do evento (`hefesto_vivo._pedir_os_externos`),
-    e a resposta chega por `ctx.externos`, campo PRÓPRIO do contexto.
-
-    O conteúdo é o mesmo da aba 01, de propósito: as três frases têm UM dono cada
-    (`_format_external_title`, `_format_external_subtitle`,
-    `external_controllers.nintendo_bt_warning`), e assim as duas abas não discordam sobre o mesmo
-    aparelho (*"a tela afirmando o que não é"*, visto quatro vezes em 31/08). O aviso do
-    `hid-nintendo` não acusa o Hefesto nem promete cura: a morte é do driver do kernel com firmware
-    clone em modo Switch, a saída estável é o cabo, e nasce só com VID Nintendo E rádio.
-
-    A lista mora dentro da moldura `.gc` (escolha de 06/09/2026, EXTERNOS-01): o CSS do ensaio
-    (`aba08.py`, `.gc .ext-vaga{display:contents}`) faz a linha virar item; este pacote só devolve
-    linhas. Mas NÃO é um `.gc-item`: cada um tem `data-controle="pN"`, um rádio de alvo de saída
-    e um corpo que se abre, e um externo não tem assento nem o que abrir; um sexto rádio apontaria
-    para um aparelho em que o daemon não escreve. Mesma moldura é escolha de DESENHO; ser assento é
-    afirmação sobre o aparelho, que esta função não faz. Quem a distingue é a MARCA (o assento diz o
-    nome do controle, o externo *"Controle 4 — Nintendo"*), de ``external_controllers.brand_of`` por
-    ``_format_external_title``; nenhuma marca se digita aqui.
-    """
     if not ctx.externos:
         return ""
     from hefesto_dualsense4unix.app.actions.external_controllers import (
@@ -1212,13 +977,6 @@ def _html_dos_externos(ctx: Contexto) -> str:
         externos_na_mesa,
     )
     def _e(x: object) -> str:
-        """Escapa para HTML pelo `html.escape` da biblioteca, não pelo `_e` da janela GTK.
-
-        `interface.conexoes._e` é esta mesma linha, mas importá-lo seria citação NOVA a uma janela
-        que está saindo (`D-0609-GTK-LEVA-INTEIRA`; o portão `nada-aponta-para-a-janela` reprovou a
-        primeira volta da sprint, e a lista só diminui). Da janela se reusa o MOTOR (as frases, de
-        `app/actions/`), nunca a janela (escolha de `a09_sistema.py`).
-        """
         return html.escape(str(x), quote=True)
 
     fora = []
@@ -1253,21 +1011,16 @@ def _cor_desconhecida() -> str:
 
 
 def rotulo_do_controle(c: Any, completo: bool = True) -> str:
-    """A ordem, 26/08: marca • player • plástico • transporte."""
     marca = 'Sony <span class="pt">•</span> ' if completo else ""
     jogador = f'Player {c["jogador"]}' if completo else f'P{c["jogador"]}'
     return f'{marca}{jogador} <span class="pt">•</span> {rotulo_curto_do_controle(c)}'
 
 
 def rotulo_curto_do_controle(c: Any) -> str:
-    """«Cosmic Red • USB» — o rótulo da linha do Check-up, sem a marca e sem o jogador."""
     nome = str(c.get("nome") or "")
     plastico = (f'{html.escape(nome, quote=False)} <span class="pt">•</span> '
                 if nome and nome != _cor_desconhecida() else "")
     return f'{plastico}{html.escape(str(c.get("via") or ""), quote=False)}'
-
-
-_PONTO = ' <span class="pt">•</span> '
 
 
 FALA_DO_BOTAO_DO_MIC = {
@@ -1277,25 +1030,11 @@ FALA_DO_BOTAO_DO_MIC = {
 
 
 def escopo_do_botao_do_mic(estado: Any) -> str:
-    """O que o botão FÍSICO do microfone cala — lido do daemon, um por máquina.
-
-    A chave é `mic_button_toggles_system`, publicada desde o `MIC-EXPOSE-01` (*"o botão de mic deixa
-    de ser campo secreto do lifecycle — a GUI/CLI leem o estado efetivo daqui"*; medido em
-    04/09/2026: `True`). Ausência devolve vazio, não o padrão do `DaemonConfig`: daemon que não
-    respondeu não é daemon que respondeu `True`; o `escrever()` traduz vazio em travessão.
-    """
     valor = (estado or {}).get("mic_button_toggles_system")
     return "" if valor is None else FALA_DO_BOTAO_DO_MIC[bool(valor)]
 
 
 def _texto_da_bateria(bruto: Any) -> str:
-    """`100%`, ou o travessão do produto quando ninguém leu.
-
-    O dono é `interface.conexoes.Controle.texto_da_bateria`: a ausência vira **travessão**, não zero
-    (*"sem fonte, escreve `— %` em vez de um número herdado"*, regra de
-    `status_actions._set_battery_text`). O `Controle` é construído só para isso, com o resto neutro,
-    porque `f"{n}%"` aqui seria a segunda grafia e perderia justamente o caso do `None`.
-    """
     perfil._com_o_src()
     from hefesto_dualsense4unix.interface.conexoes import Controle
 
@@ -1304,7 +1043,6 @@ def _texto_da_bateria(bruto: Any) -> str:
 
 
 def _hex_do_plastico(slug: str) -> str:
-    """O hex da casca daquele modelo, ou `""` quando ninguém leu a cor."""
     if not slug:
         return ""
     try:
@@ -1317,7 +1055,6 @@ def _hex_do_plastico(slug: str) -> str:
 
 
 def colorway_do_controle(m: Any) -> str:
-    """O modelo do mapa do usuário para aquele controle, ou `""` quando ninguém leu."""
     return str(m.get("cor") or "")
 
 
@@ -1325,19 +1062,6 @@ TODOS_NA_TELA = "todos"
 
 
 def _pref_do_alvo(ctx: Contexto) -> str:
-    """Qual lugar da mesa a saída está mirando — `p1`..`p4`, ou `todos`.
-
-    A conversão tem duas ordens: o daemon guarda `output_target_index`, a POSIÇÃO em `controllers`
-    ("0 = primário", `ipc_handlers.py:3201`); o desenho endereça por `pref`, o NÚMERO do jogador
-    desde 20/09/2026 (`mesa_viva._lugares_da_mesa`). Com o P1 fora, o índice 0 é o P2 e o `pref`
-    dele é `p2`; divergem sempre que um lugar fica vazio ou o primário não é o de menor número (a
-    armadilha de `_indice`, do lado do gesto); a ponte é o `uniq`.
-
-    `None` no daemon é "TODOS", não "não sei" (o campo nasce nulo e é o broadcast). Alvo que o
-    `state` não traduz (índice fora da lista, entrada sem `uniq`, controle que saiu entre dois
-    tiques) devolve `""`, que **não marca nada**: desmarcar os cinco não afirma, marcar "todos"
-    afirmaria um broadcast que o daemon não disse.
-    """
     st = ctx.state
     if "output_target_index" not in st:
         return ""
@@ -1365,35 +1089,16 @@ def _pref_do_alvo(ctx: Contexto) -> str:
 
 
 def _alvo_de_saida(ctx: Contexto) -> list[str]:
-    """`sim`/`""` para os CINCO rádios do acordeão, na ordem em que eles nascem.
-
-    A ordem é a do DOM e é o contrato: o piloto distribui uma lista pelos elementos de mesmo
-    `data-campo` na ordem em que os acha (`hefesto_vivo.pintar`, passo 1); o gerador escreve
-    `#gc-todos` e depois um por lugar da mesa, logo `[todos, p1, p2, p3, p4]`. Vai em todo tique,
-    inclusive toda vazia (regra do botão cinza da ONDA0-F e das listas do ⊘): chave que só aparece
-    quando há o que dizer deixa a marca do tique anterior, e um acordeão que abrisse sozinho num
-    lugar sem dono afirmaria o que não é.
-    """
     onde = _pref_do_alvo(ctx)
     lugares = [TODOS_NA_TELA, *sorted(TODOS_OS_LUGARES)]
     return ["sim" if onde and lugar == onde else "" for lugar in lugares]
 
 
 def _sem_valor() -> str:
-    """`monta.NADA_A_DIZER` — o marcador que faz a `.ressalva` SUMIR."""
     return str(_monta().NADA_A_DIZER)
 
 
 def _frase_do_sem_driver(st: dict[str, Any]) -> str:
-    """*"Um controle está ligado, mas o sistema não conseguiu entregá-lo…"*.
-
-    O dono é `status_actions.texto_de_controle_nao_adotado`, que já devolve `""` quando não há o que
-    dizer (daemon sem resposta, payload torto, daemon antigo sem a chave, quantidade zero); repetir
-    as guardas seria a segunda grafia da regra. Substitui uma emissão morta em dois níveis (medido
-    em 04/09): `"sem_driver": st.get("controles_sem_driver")` é um `dict`, que `pacotes.normalizar`
-    descarta, para um endereço que página nenhuma tinha; o defeito (dois DualSense ligados, a janela
-    mostrando um, sem pista do porquê) voltava inteiro no HTML.
-    """
     with contextlib.suppress(Exception):
         perfil._com_o_src()
         from hefesto_dualsense4unix.app.actions.status_actions import (
@@ -1405,14 +1110,6 @@ def _frase_do_sem_driver(st: dict[str, Any]) -> str:
 
 
 def _frase_do_radio_fragil(st: dict[str, Any]) -> str:
-    """O aviso do Bluetooth nativo frágil, **com os números** dos controles.
-
-    Dois donos: `home_actions.controles_bt_frageis` lê a lista publicada e `texto_native_bt_fragil`
-    a vira frase. *"lista vazia não quer dizer 'nenhum frágil' — quer dizer 'não sei quais'"*, por
-    isso quem chama olha TAMBÉM o booleano `native_bt_fragil`, e o aviso acende sem nomes em vez de
-    calar. O `fragil` por controle diria QUAL, não O QUE FAZER; a frase do dono diz quem é e a saída
-    (o cabo, ou voltar à emulação), e é essa que a aba Início acende.
-    """
     with contextlib.suppress(Exception):
         perfil._com_o_src()
         from hefesto_dualsense4unix.app.actions.home_actions import (
@@ -1431,7 +1128,6 @@ _GABINETE: Any = None
 
 
 def _entradas(recarregar: bool = False) -> Any:
-    """Os nós de entrada do gabinete, **inclusive os vazios** — ou `()`."""
     global _ENTRADAS
     if _ENTRADAS is None or recarregar:
         try:
@@ -1447,7 +1143,6 @@ def _entradas(recarregar: bool = False) -> Any:
 
 
 def _gabinete(recarregar: bool = False) -> Any:
-    """O `gabinete.json` que o install gravou — `{}` quando não há."""
     global _GABINETE
     if _GABINETE is None or recarregar:
         try:
@@ -1468,7 +1163,6 @@ _COMECO_DA_COLETA: dict[int, float] = {}
 
 
 def _olho_da_coleta(fase: str, _info: dict[str, Any]) -> None:
-    """``gc.callbacks``: soma o tempo de cada coleta, em qualquer fio."""
     if fase == "start":
         _COMECO_DA_COLETA[threading.get_ident()] = time.perf_counter()
         return
@@ -1481,8 +1175,6 @@ _MEDIDA_DO_TIQUE: ContextVar[Any] = ContextVar("medida_do_tique", default=None)
 
 
 class _MedidaDoTique:
-    """O relógio do :func:`pacote` e das partes dele — e a linha ``[08 lento]``."""
-
     PARTES = ("rádio", "exame", "mapa", "gestão")
     SUBPARTES = ("cena", "bluez", "máquina", "wifi", "mesa", "seção", "cerimônia", "acionador")
 
@@ -1509,7 +1201,6 @@ class _MedidaDoTique:
         self.coleta = (_COLETA[0] - coleta) * 1000
 
     def somar(self, nome: str, desde: float) -> None:
-        """Soma à parte ``nome`` o tempo desde ``desde`` (``time.perf_counter``)."""
         self.partes[nome] = self.partes.get(nome, 0.0) + (time.perf_counter() - desde) * 1000
 
     @contextlib.contextmanager
@@ -1521,7 +1212,6 @@ class _MedidaDoTique:
             self.somar(nome, comeco)
 
     def linha(self) -> str:
-        """``[08 lento] 312 ms · cpu 20 · rádio 12 · exame 3 · mapa 2 · gestão 4 · resto 11"""
         partes = [f"{nome} {round(self.partes.get(nome, 0.0))}" for nome in self.PARTES]
         resto = max(0.0, self.total - sum(self.partes.get(n, 0.0) for n in self.PARTES))
         dentro = [f"{nome} {round(self.partes[nome])}" for nome in self.SUBPARTES
@@ -1532,14 +1222,12 @@ class _MedidaDoTique:
                            *rotulo])
 
     def dizer(self) -> None:
-        """A linha vai ao ``stderr`` da janela (o ``interface.log``), logo antes"""
         if self.total > TIQUE_LENTO_DA_08_MS:
             print(self.linha(), file=sys.stderr, flush=True)
 
 
 @registrar("08-conexoes.html")
 def pacote(ctx: Contexto) -> dict[str, Any]:
-    """O tique da 08, medido por partes (:class:`_MedidaDoTique`)."""
     with _MedidaDoTique() as medida:
         campos = _o_pacote(ctx, medida)
     medida.dizer()
@@ -1613,21 +1301,10 @@ SEM_GESTO: dict[str, str] = {}
 
 
 def _uniq(o: dict[str, Any]) -> str:
-    """O `uniq` do controle onde o usuário clicou. Vazio = clique solto, e recusa."""
     return str(o.get("uniq") or "")
 
 
 def _indice(ctx: Contexto, uniq: str) -> int | None:
-    """A posição daquele controle em `controllers` — o que o daemon numera.
-
-    **Não é o número do jogador.** `controller.target.set` pede `index`, "posição em `controllers`,
-    0 = primário" (`ipc_handlers.py:3201`); `status_actions._controller_target_rows:1579` ORDENA a
-    lista pelo número de identidade e CARREGA o `index` da enumeração em cada linha (*"a usuária
-    clicaria no chip do 1 e editaria outro controle"*). O `index` vem publicado por entrada (o campo
-    de `ipc_handlers._numero_de_exibicao:526`); sem ele, a posição na lista é a mesma conta, e
-    `None` quando nem isso: o gesto recusa dizendo, em vez de mirar o 0 e trocar o controle do
-    usuário.
-    """
     dele = ctx.por_uniq(uniq)
     i = dele.get("index")
     if isinstance(i, int) and not isinstance(i, bool):
@@ -1640,14 +1317,6 @@ def _indice(ctx: Contexto, uniq: str) -> int | None:
 
 
 def _resposta(r: Any) -> tuple[bool, str]:
-    """`(ok, motivo)` do `machine_declare`, tolerando ponte que devolva só `bool`.
-
-    `ipc_bridge.machine_declare:861` devolve `(ok, motivo)` com o motivo já em frase de tela
-    (`_MOTIVOS_MAQUINA`), o que faz o botão RECUSAR DIZENDO em vez de gravar calado. O guarda existe
-    porque o dublê da régua (`tests/unit/test_os_botoes_tem_dono.PonteDeMentira`) devolve `True`
-    para todo nome que não seja `identity…_set`: desempacotar às cegas levantaria `TypeError` dentro
-    do teste.
-    """
     if isinstance(r, tuple):
         ok, motivo = [*r, None, None][:2]
         return bool(ok), str(motivo or "")
@@ -1655,23 +1324,6 @@ def _resposta(r: Any) -> tuple[bool, str]:
 
 
 def _declarar(p: Any, mesa: dict[str, Any]) -> None:
-    """Grava um pedaço da declaração da mesa, na hora.
-
-    Decisão de 01/09/2026: **clicar já aplica**, sem rascunho à espera de "Aplicar". A GUI estável
-    acumula em `_maquina_pendente` (`secao_mesa._ao_declarar:1467`) porque lá o rodapé grava e
-    `machine.declare` daria um segundo dono do gesto; aqui o dono é o clique.
-
-    A declaração é parcial, o que a torna segura: o daemon funde contra o disco sob lock
-    (`ipc_handlers._handle_machine_declare:5254`), então `{"mesa": {"altura_da_antena": …}}` não
-    apaga `linha_de_visada`, rádios nem o mapa do gabinete.
-
-    Com o Hefesto desligado, a resposta desce ao disco (28/09/2026): a ponte devolve `(False, None)`
-    sem serviço e o gesto recusava, perdendo altura da antena, visada e nome de vizinho sobre um
-    arquivo que não depende dele. Grava `lugar_declarado.declarar_a_mesa` (mesmo lock e fusão,
-    `gravar_rascunho_da_mesa`; o daemon lê o arquivo ao ligar), o desvio do «Aplicar» do rodapé
-    (`footer_actions._gravar_declaracao_de_maquina`), só quando o serviço NÃO respondeu: serviço que
-    respondeu e recusou segue recusando, ou a memória dele divergiria do arquivo.
-    """
     ok, motivo = _resposta(p.machine_declare({"mesa": mesa}))
     if ok:
         return
@@ -1691,10 +1343,6 @@ SEM_RESPOSTA_PARA_MIRAR = (
 
 @gesto("08-conexoes.html", "alvo")
 def alvo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Só este»: a luz, os gatilhos e a vibração passam a mirar só este controle
-    (`controller.target.set` com o `index` dele). O segundo clique no cartão que já é o alvo
-    devolve a todos (`index: None`); o cartão aceso é o `:checked` que :func:`_alvo_de_saida`
-    marca pelo alvo que o serviço guarda."""
     uniq = _uniq(o)
     if not uniq:
         raise ValueError("alvo: o clique não disse em qual controle")
@@ -1713,16 +1361,6 @@ def alvo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "sala-altura")
 def sala_altura(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"O dongle fica acima da cabeça de quem joga sentado?" — grava a resposta.
-
-    Uma das duas coisas que barramento nenhum responde, logo DECLARADA:
-    `MesaDeclarada.altura_da_antena` (`utils/maquina.py:198`), só `"acima"`, `"abaixo"` ou `None`.
-    `exame_da_mesa.vizinhanca_das_portas` a recebe e muda a linha do Check-up desta aba.
-
-    O `data-modo` traz o id do esquema e `""` ("Não sei") vira `None` aqui: a string `"nao_sei"`
-    faria o pydantic recusar o documento INTEIRO (`extra="forbid"` + `Literal`) e a tela diria "não
-    consegui gravar" em vez de "valor inválido" (razão de `secao_mesa._valor_do_seletor:1498`).
-    """
     escolha = str(o.get("modo") or "")
     if escolha not in ("acima", "abaixo", ""):
         raise ValueError(f"sala-altura: {escolha!r} não é resposta desta pergunta")
@@ -1731,42 +1369,13 @@ def sala_altura(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "sala-visada")
 def sala_visada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"Tem gente sentada entre o dongle e o sofá?" — grava a resposta.
-
-    O par da altura: `MesaDeclarada.linha_de_visada` (`utils/maquina.py:205`), `"com_gente"` /
-    `"livre"` / `None`. Corpo humano absorve 2,4 GHz e nenhum barramento sabe. É gesto separado
-    porque são duas perguntas: um gesto único mandaria as duas chaves e a não respondida iria como
-    `None`, que na fusão é uma ESCOLHA ("voltei para 'Não sei'"), não ausência
-    (`utils/maquina.fundir_declaracao:650`); responder "Sim" na altura apagaria a visada, calado.
-    """
     escolha = str(o.get("modo") or "")
     if escolha not in ("com_gente", "livre", ""):
         raise ValueError(f"sala-visada: {escolha!r} não é resposta desta pergunta")
     _declarar(p, {"linha_de_visada": escolha or None})
 
 
-def _chave_de_maquina(ctx: Contexto, uniq: str) -> str:
-    """A chave deste controle no `maquina.json` — doze hexa, ou `""`."""
-    try:
-        perfil._com_o_src()
-        from hefesto_dualsense4unix.app.actions.external_controllers import (
-            chave_de_maquina,
-        )
-
-        entrada = dict(ctx.por_uniq(uniq) or {})
-        entrada.setdefault("uniq", uniq)
-        return chave_de_maquina(entrada) or ""
-    except Exception:
-        return ""
-
-
 def _sem_endereco() -> str:
-    """A frase do produto para "não há onde guardar isto".
-
-    É do `secao_controles` e separada da do cabo de propósito: *"no cabo não FAZ FALTA, sem endereço
-    não TEM ONDE ser guardada. Uma frase só para os dois mandaria a pessoa procurar cabo onde o
-    problema é endereço."*
-    """
     try:
         perfil._com_o_src()
         from hefesto_dualsense4unix.app.actions.config.secao_controles import (
@@ -1780,7 +1389,6 @@ def _sem_endereco() -> str:
 
 
 def _slot(o: dict[str, Any], quantos: int, quem: str) -> int:
-    """A POSIÇÃO em que o usuário clicou, conferida contra o que foi pintado."""
     bruto = str(o.get("v") or "")
     if not bruto.isdigit():
         raise ValueError(
@@ -1795,14 +1403,6 @@ def _slot(o: dict[str, Any], quantos: int, quem: str) -> int:
 
 def _declarar_do_externo(ctx: Contexto, o: dict[str, Any], p: Any, campo: str,
                          validos: set[str]) -> None:
-    """Grava ``controles[chave].<campo>`` de um controle externo, pelo `machine.declare`.
-
-    O-CARTAO-DO-EXTERNO-MOSTRA-O-QUE-O-USUARIO-DECLAROU-01, item 2 (08/10/2026). O caminho é o do
-    `machine.declare` (o daemon funde contra o disco sob lock, relê e responde). A chave NÃO vem do
-    clique: sai do controle que a tela tem agora (`data-externo`: o `identity` ou o `uniq`), e
-    controle que não está mais aqui recusa, em vez de gravar sob endereço que ninguém escolheu.
-    Lista em branco = «não sei» e grava ``None``, que apaga o campo.
-    """
     from hefesto_dualsense4unix.app.actions.external_controllers import chave_de_maquina
 
     nome = GESTOS_DO_EXTERNO[campo]
@@ -1828,19 +1428,16 @@ def _declarar_do_externo(ctx: Contexto, o: dict[str, Any], p: Any, campo: str,
 
 @gesto("08-conexoes.html", "externo-modo", grava="machine_declare")
 def externo_modo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"Modo: XInput / DInput / Switch" — a chave física do controle externo."""
     _declarar_do_externo(ctx, o, p, "modo", {v for v, _ in _MODOS_DO_EXTERNO})
 
 
 @gesto("08-conexoes.html", "externo-botoes", grava="machine_declare")
 def externo_botoes(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"Botões: A B X Y / B A Y X" — só o desenho da tela; nada é remapeado."""
     _declarar_do_externo(ctx, o, p, "botoes", set(_FAMILIAS_DO_EXTERNO))
 
 
 @gesto("08-conexoes.html", "externo-cor", grava="machine_declare")
 def externo_cor(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"Cor" do controle externo, pelos nomes de fábrica que a tela oferece."""
     _declarar_do_externo(ctx, o, p, "cor", set(_nomes_de_cor_do_externo()))
 
 
@@ -1849,7 +1446,6 @@ GESTO_DO_APELIDO = "adaptador-renomear"
 
 @gesto("08-conexoes.html", "vizinho-o-que-e", grava="machine_declare")
 def vizinho_o_que_e(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """"— O que é? —": responde o que é aquele rádio vizinho."""
     chave = str(o.get("alvo") or "")
     vizinhos = {v["id"] for v in _CENA_NA_TELA.get("vizinhos", ())}
     if chave not in vizinhos:
@@ -1875,11 +1471,6 @@ def vizinho_o_que_e(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] 
 
 @gesto("08-conexoes.html", "aparelho-tipo", grava="machine_declare")
 def aparelho_tipo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«O que é este aparelho?»: a pessoa diz o tipo de um aparelho do Bluetooth sem tipo.
-
-    A chave é o endereço do aparelho que a tela tem agora (nunca um texto do clique), e o valor, uma
-    das nove palavras da grade. O que se guarda vence a adivinhação a cada leitura.
-    """
     ap = _aparelho_na_tela(str(o.get("alvo") or ""))
     chave = _so_hex(str(ap["id"])).lower()
     if not chave:
@@ -1906,7 +1497,6 @@ def aparelho_tipo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
 
 @gesto("08-conexoes.html", "usar-como-botoes")
 def usar_como_botoes(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Usar como botões de…»: arma a janela do acionador com o que o `maquina.json` já diz dele."""
     global _RASCUNHO
     pedido = str(o.get("alvo") or o.get("valor") or "")
     if not pedido:
@@ -1924,7 +1514,6 @@ def usar_como_botoes(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]
 
 @gesto("08-conexoes.html", "acionador-nova-tecla")
 def acionador_nova_tecla(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Esperar a próxima tecla»: a tecla chega numa thread e entra na lista, já escolhida."""
     global _RASCUNHO
     r = _o_rascunho()
     if r.esperando:
@@ -1961,7 +1550,6 @@ def acionador_nova_tecla(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, 
 
 @gesto("08-conexoes.html", "acionador-botao")
 def acionador_botao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Um botão do desenho: a tecla escolhida na lista passa a cair nele."""
     global _RASCUNHO
     r = _o_rascunho()
     bruta = o.get("forma")
@@ -1989,7 +1577,6 @@ def acionador_botao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "acionador-guardar", grava="machine_declare")
 def acionador_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Guardar»: o controle e as teclas vão ao `maquina.json`, pela chave do kernel."""
     global _RASCUNHO
     r = _o_rascunho()
     bruta = o.get("forma")
@@ -2018,7 +1605,6 @@ def acionador_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _declarar_o_acionador(p: Any, declaracao: dict[str, Any]) -> None:
-    """O `machine.declare` do acionador; com o Hefesto desligado, desce ao disco (`_declarar`)."""
     ok, motivo = _resposta(p.machine_declare(declaracao))
     if not ok and not motivo:
         perfil._com_o_src()
@@ -2032,14 +1618,6 @@ def _declarar_o_acionador(p: Any, declaracao: dict[str, Any]) -> None:
 
 @gesto("08-conexoes.html", "receptor-descobrir")
 def receptor_descobrir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Descobrir» a faixa de um receptor 2.4G: o único clique é o que COMEÇA.
-
-    O passo da vez mora em :data:`_DESCOBERTA` e quem o anda é o censo no tique
-    (:func:`_andar_a_descoberta`): o receptor some da porta → mede os adaptadores sem ele; volta
-    → mede com ele, e a diferença dos canais que os adaptadores evitam é a banda dele. Ninguém
-    pede «já tirei» a quem acabou de tirar o próprio teclado e mouse. Nada é escrito no aparelho
-    nem no rádio.
-    """
     chave = str(o.get("alvo") or "")
     receptores = {str(v["id"]) for v in _CENA_NA_TELA.get("vizinhos", ()) if _se_descobre(v)}
     if chave not in receptores:
@@ -2051,12 +1629,10 @@ def receptor_descobrir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "receptor-cancelar")
 def receptor_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Fechar a janela do «Descobrir a faixa»: o gesto em curso se desfaz, e nada foi escrito."""
     _DESCOBERTA.cancelar()
 
 
 def _correr_o_exame_completo() -> None:
-    """As CINCO conferências mais as ordens de serviço, sobre a máquina do usuário."""
     global _EXTRAS
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import exame_da_mesa
@@ -2088,7 +1664,6 @@ ROTULO_DA_LEITURA = "Leitura dos controles"
 
 
 def _nos_dos_controles() -> dict[str, str]:
-    """``{endereço: /dev/input/eventN}`` de cada DualSense físico, pelo dono da descoberta."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.core.evdev_reader import discover_dualsense_evdevs
 
@@ -2096,7 +1671,6 @@ def _nos_dos_controles() -> dict[str, str]:
 
 
 def _abridor(porta: str) -> Callable[..., int]:
-    """Por onde o exame abre o nó do controle: a porta do broker, se houver"""
     import os
 
     perfil._com_o_src()
@@ -2118,7 +1692,6 @@ def _abridor(porta: str) -> Callable[..., int]:
 
 
 def _o_porque_e_a_cura_do_dono() -> tuple[str, str]:
-    """``(o porquê, o que fazer)`` do aviso de grab, as duas metades da frase do dono."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.app.actions.home_actions import AVISO_DE_GRAB_PORQUE
 
@@ -2131,7 +1704,6 @@ def _o_porque_e_a_cura_do_dono() -> tuple[str, str]:
 def _o_aviso_do_grab(
     state: dict[str, Any] | None,
 ) -> tuple[tuple[str, str], dict[str, Any]] | None:
-    """``((linha, porquê), o principal)`` quando o aviso do dono acende; ``None`` quando não."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.app.actions import home_actions
 
@@ -2153,19 +1725,6 @@ def _conferencia_da_leitura(state: dict[str, Any] | None, *,
                             porta: Callable[[], tuple[str, str]] | None = None,
                             grab: Callable[..., str] | None = None,
                             nos: Callable[[], dict[str, str]] | None = None) -> Any:
-    """A linha do Check-up do controle que o Hefesto NÃO segura só para ele.
-
-    O resultado é do daemon (``primary_grab_state``), a condição é do dono
-    (`home_actions.aviso_de_grab`: principal conectado, controle do Hefesto de pé e grab que
-    FALHOU), e a frase da linha e a do `?` também (:func:`_o_porque_e_a_cura_do_dono`). Sem aviso
-    não há linha.
-
-    A causa é do exame (28/09/2026): pergunta à porta do broker (`porta_provavel`) e ao nó
-    (`estado_do_grab`) e escreve no diário as duas linhas de cabeçalho da casa (`linha_da_porta`,
-    `linha_do_grab`) com a leitura que um zero valeria (`leitura_de_zero`): «PEGO por outro
-    processo» não é «não posso ler». Só pergunta ao nó quando o daemon JÁ disse que não conseguiu o
-    grab, ou seja outro processo o segura.
-    """
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import hidraw_broker_client as broker
     from hefesto_dualsense4unix.integrations.exame_da_mesa import Item
@@ -2189,46 +1748,12 @@ def _conferencia_da_leitura(state: dict[str, Any] | None, *,
               f"{broker.linha_do_grab('o nó do controle principal', broker.GRAB_SEM_NO)}",
               file=sys.stderr)
     return Item(chave=CHAVE_DA_LEITURA, rotulo=ROTULO_DA_LEITURA,
-                estado="atencao",  # (noqa-acento)
+                estado="atencao",
                 porque=f"{linha}.", cura=_o_porque_e_a_cura_do_dono()[1] or None)
 
 
 @gesto("08-conexoes.html", "ignorar", grava="machine_declare")
 def ignorar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"⊘": cala ESTA ordem de serviço — e o MESMO botão a traz de volta.
-
-    Interruptor desde 06/09/2026 (decisão 08-Q5): a recomendação calada continua no mesmo lugar, em
-    cinza, e o mesmo botão desfaz. Antes só calava: o único escritor de `ordens_dispensadas` era
-    este gesto (*"Hoje não há caminho de volta nenhum"*).
-
-    | estado da linha | grava | memória |
-    | --- | --- | --- |
-    | falando | `{"quando": hoje, "arranjo": ordem.arranjo}` | `_DISPENSADAS[chave] = arranjo` |
-    | calada | `{"quando": "", "arranjo": ""}` | `_DISPENSADAS[chave] = ""` |
-
-    Desfazer é escrever `arranjo=""`, não remover a chave: `machine.declare` não tem verbo de
-    remoção (nota de :data:`_DISPENSADAS`). O esquema aceita os dois vazios
-    (`OrdemDispensada._so_a_data` só cobra a forma do que NÃO é vazio) e arranjo vazio não casa com
-    arranjo algum, logo a ordem volta a falar; a marca fica no registro e a REGRA decide se a ordem
-    cala. O "deu certo" é a própria linha mudando de cor, sem o pisca-verde de 1,5 s da 03-Q4
-    (aquele é para gesto cuja resposta não se vê).
-
-    Tem dono: `MesaDeclarada.ordens_dispensadas[chave] = {quando, arranjo}` (`utils/maquina.py`), o
-    que `secao_exame._gravar_a_dispensa` escreve. A chave é o ARRANJO, não a recomendação:
-    `ordens_da_mesa.ordens_novas` compara o arranjo GUARDADO com o de agora, a dispensa vale para o
-    FATO e, mudando o cabo, a ordem volta sozinha (sem isso o botão viraria "grava e não cala"; o
-    que destravou o ⊘ da primeira leva foi existir `Item.ordem` na tela, pois o **Examinar Portas**
-    traz o catálogo). Uma CONFERÊNCIA não se dispensa (`energia_do_radio`, `pareamentos`,
-    `suporte_ao_controle`… respondem *"está certo?"*, só a ORDEM responde *"faça isto"* e tem
-    arranjo): o ⊘ ali recusa dizendo, pois gravaria chave que regra nenhuma consulta.
-
-    `quando` é só a data: a hora não decide nada e seria dado a mais sobre a rotina num arquivo
-    colado em relato de defeito (`OrdemDispensada._so_a_data` reprova outra forma). A linha
-    muda na hora: a decisão entra em `_DISPENSADAS` antes de o próximo tique montar a tira. **A
-    ordem das duas escritas não se inverte**: `_declarar` LEVANTA quando o daemon recusa e a memória
-    só muda depois; invertido, a tela ficaria num estado que o disco não tem e a linha cinza
-    voltaria sozinha no tique seguinte, sem uma palavra (perder trabalho do usuário em silêncio).
-    """
     from datetime import date
 
     posicao = _slot(o, len(_ORDENS_NA_TELA), "ignorar")
@@ -2248,7 +1773,6 @@ def ignorar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _gravar_o_mapa(p: Any) -> None:
-    """Manda ao daemon o rascunho inteiro do mapa, e RECUSA DIZENDO se não deu."""
     ok, motivo = _resposta(p.machine_declare({"mapa": _logica_do_mapa().como_documento()}))
     if not ok:
         raise RuntimeError(motivo or "não consegui gravar o desenho do gabinete")
@@ -2256,15 +1780,6 @@ def _gravar_o_mapa(p: Any) -> None:
 
 @gesto("08-conexoes.html", "escolher-aparelho")
 def escolher_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Primeiro tempo: o aparelho vai para a mão do usuário. Clicar de novo desescolhe.
-
-    Não grava nada, único dos seis: escolher é estado de tela e o que vai ao disco é o segundo
-    tempo. Está no `SEM_ECO` por razão diferente dos outros cinco (que não ecoam porque o
-    `state_full` não publica o `mapa`): este não chama a ponte (medido com dublê em 02/09/2026, o
-    clique dirigido `caminho="3-1.1.4"` fez ZERO chamadas). O endereço é o CAMINHO do kernel
-    (`data-caminho`), não o rótulo: os dois adaptadores Bluetooth do ensaio são o mesmo modelo e só
-    o caminho os distingue (`rotulo_do_aparelho`).
-    """
     caminho = str(o.get("caminho") or "").strip()
     if not caminho:
         raise ValueError(
@@ -2275,7 +1790,6 @@ def escolher_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "escolher-entrada", grava="machine_declare")
 def escolher_entrada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Segundo tempo: põe nesta entrada o aparelho que está na mão."""
     numero = str(o.get("entrada") or "").strip()
     if not numero:
         raise ValueError("o clique não disse qual entrada.")
@@ -2293,7 +1807,6 @@ def escolher_entrada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "tirar-daqui", grava="machine_declare")
 def tirar_daqui(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Esvazia a entrada. A entrada CONTINUA no desenho — só fica sem aparelho."""
     numero = str(o.get("entrada") or "").strip()
     if not numero:
         raise ValueError("o clique não disse de qual entrada tirar.")
@@ -2304,7 +1817,6 @@ def tirar_daqui(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "nova-entrada", grava="machine_declare")
 def nova_entrada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Acrescenta a esta face o menor número que ainda não existe em face nenhuma."""
     face = str(o.get("face") or "").strip()
     if not face.isdigit():
         raise ValueError("o clique não disse em qual face acrescentar.")
@@ -2315,7 +1827,6 @@ def nova_entrada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "nova-extensao", grava="machine_declare")
 def nova_extensao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Cria a entrada-filha desta: a `10` vira `10a`, depois `10b`. Não há neta."""
     numero = str(o.get("entrada") or "").strip()
     if not numero:
         raise ValueError("o clique não disse em qual entrada há a extensão.")
@@ -2328,10 +1839,6 @@ def nova_extensao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "novo-hub")
 def novo_hub(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Abre a pergunta curta do hub: em qual entrada ele está, e o nome, se o usuário quiser.
-
-    Não grava (abrir é estado de tela); o que vai ao disco é o `novo-hub-gravar`.
-    """
     if not _logica_do_mapa().perguntar_o_hub():
         raise RuntimeError(
             "não há entrada no desenho do gabinete onde ligar um hub — acrescente "
@@ -2340,13 +1847,11 @@ def novo_hub(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "novo-hub-cancelar")
 def novo_hub_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Fecha a pergunta do hub sem acrescentar nada."""
     _logica_do_mapa().desistir_do_hub()
 
 
 @gesto("08-conexoes.html", "novo-hub-gravar", grava="machine_declare")
 def novo_hub_gravar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Liga o hub na entrada escolhida: nasce a filha da entrada, com o nome, e vai ao disco."""
     from hefesto_dualsense4unix.utils.rotulo_da_entrada import MAXIMO_DO_NOME_DA_ENTRADA
 
     forma_lida = o.get("forma")
@@ -2367,7 +1872,6 @@ def novo_hub_gravar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "nova-face", grava="machine_declare")
 def nova_face(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Cria uma face com o nome que o usuário escreveu. Sem nome, não cria."""
     nome = str(o.get("valor") or "").strip()
     if not nome:
         raise ValueError(
@@ -2453,11 +1957,8 @@ FRASE_DA_CAUSA = {
 
 
 def dica_do_movimento(nivel: str, causa: str = "") -> str:
-    """A frase do nível; com a causa, a frase da causa (os dois números juntos)."""
     return FRASE_DA_CAUSA.get(causa) or DICA_DO_MOVIMENTO[nivel]
 
-
-PISO_DOS_CANAIS = ". Usa o mínimo que o rádio aceita"
 
 SEGURE = "Segure PS + Create"
 NOMEAR = "Nomear"
@@ -2465,7 +1966,6 @@ ADAPTADOR_SEM_NOME = "Adaptador"
 MARCA_VARRENDO = ("Outro programa está procurando aparelhos por aqui. "
                   "Controle novo vai para outro adaptador.")
 USB3_AO_LADO = "Entrada USB 3.0: faz ruído no rádio. Prefira uma 2.0."
-SEM_RADIO = "Sem rádio"
 ESPERANDO_O_CONTROLE = "Esperando o controle chegar."
 PROCURAR_LIGADO = "LIGADO"
 PROCURAR_DESLIGADO = "DESLIGADO"
@@ -2526,7 +2026,6 @@ SEM_NOME = "Aparelho sem nome"
 
 
 def html_da_grade_de_tipos() -> str:
-    """A janela «O que é este aparelho?»: nove ícones grandes; o alvo chega no clique do «?»."""
     opcoes = "".join(
         f'<button class="tipo-op" data-gesto="aparelho-tipo" data-alvo="" value="{_x(guarda)}">'
         f'{_ic(glifo, "ds" if glifo == "ds" else "")}<span>{_x(rotulo)}</span></button>'
@@ -2566,11 +2065,6 @@ _CHAVE_DE_CONTROLE = re.compile(r"^[0-9a-f]{12}$")
 
 
 def _botoes_do_desenho() -> tuple[tuple[str, str, str], ...]:
-    """``(peça do desenho, botão do pad, nome na tela)`` dos botões que a troca conhece.
-
-    O dono é a aba Mapa do controle (`a13_mapa_do_controle.BOTOES_DA_PAGINA`): a mesma peça do
-    mesmo desenho, com o mesmo nome. O PS, o microfone e o touchpad ficam de fora, como lá.
-    """
     from hefesto_dualsense4unix.core.remapeamento_de_botao import REMAPEAVEIS
 
     from . import a13_mapa_do_controle as a13
@@ -2609,8 +2103,6 @@ _MODELO_DO_SIMBOLO = {"ext-pro": "pro", "ext-8bitdo": "8bitdo"}
 
 
 def _evdev_do_botao(botao: str) -> str | None:
-    """O ``BTN_*`` ou o eixo do ``hat`` em que o botão posicional cai no kernel, pelo mapa que o
-    leitor do físico já tem (``evdev_reader.BOTOES_DO_LEITOR``, lido de trás para a frente)."""
     from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_LEITOR
 
     if botao in _DIRECOES_DO_DPAD:
@@ -2620,8 +2112,6 @@ def _evdev_do_botao(botao: str) -> str | None:
 
 
 def peca_do_botao(botao: str, modelo: str = MODELO_DUALSENSE) -> str:
-    """A peça do desenho do modelo em que o botão gravado acende; o 8BitDo, sem as quatro
-    direções, acende o contorno do ``dpad`` inteiro."""
     tabela = ENTRADAS_DO_MODELO.get(modelo)
     if tabela is None:
         return next((peca for peca, motor, _ in _botoes_do_desenho() if motor == botao), botao)
@@ -2632,7 +2122,6 @@ def peca_do_botao(botao: str, modelo: str = MODELO_DUALSENSE) -> str:
 
 
 def botao_da_peca(peca: str, modelo: str = MODELO_DUALSENSE) -> str | None:
-    """O botão que a peça clicada grava (o nome do DualSense, que o `maquina.json` guarda)."""
     tabela = ENTRADAS_DO_MODELO.get(modelo)
     if tabela is None:
         return next((motor for p, motor, _ in _botoes_do_desenho() if p == peca), None)
@@ -2642,7 +2131,6 @@ def botao_da_peca(peca: str, modelo: str = MODELO_DUALSENSE) -> str | None:
 
 
 def nome_do_botao(botao: str | None, modelo: str = MODELO_DUALSENSE) -> str:
-    """O nome do botão na tela: o que está escrito no controle escolhido (B, A, ZL no Pro)."""
     tabela = ENTRADAS_DO_MODELO.get(modelo)
     achada = tabela.get(_evdev_do_botao(botao or "") or "") if tabela else None
     if achada is not None:
@@ -2652,15 +2140,12 @@ def nome_do_botao(botao: str | None, modelo: str = MODELO_DUALSENSE) -> str:
 
 
 def _modelo_de(cena: dict[str, Any], chave: str) -> str:
-    """O modelo do controle de destino (``dualsense`` quando a cena não diz outro)."""
     modelo = (cena.get("modelo_de") or {}).get(chave)
     return modelo if modelo in ENTRADAS_DO_MODELO else MODELO_DUALSENSE
 
 
 @_dataclasses.dataclass
 class _Rascunho:
-    """O que a janela do acionador mostra: o aparelho, o controle e as teclas, até o «Guardar»."""
-
     alvo: str
     chave: str
     nome: str
@@ -2688,7 +2173,6 @@ def _acionadores_da_cena(cena: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _rascunho_na_tela(cena: dict[str, Any]) -> _Rascunho | None:
-    """O rascunho armado, se o aparelho dele está na tela; senão, o primeiro acionador."""
     linhas = _acionadores_da_cena(cena)
     r = _RASCUNHO
     if r is not None and any(str(a["id"]) == r.alvo for a in linhas):
@@ -2697,7 +2181,6 @@ def _rascunho_na_tela(cena: dict[str, Any]) -> _Rascunho | None:
 
 
 def _quem_recebe(cena: dict[str, Any]) -> list[tuple[str, str]]:
-    """``(chave do controle, nome do plástico)`` de quem pode receber as teclas."""
     return [(str(k), str(n)) for k, n in cena.get("quem_recebe") or ()]
 
 
@@ -2705,8 +2188,6 @@ SUFIXO_DO_NOME = ((MODELO_DUALSENSE, "ds"), ("pro", "pro"), ("8bitdo", "8bitdo")
 
 
 def _os_nomes_do_botao(botao: str | None) -> str:
-    """O nome do botão em cada modelo; o CSS da janela mostra o do controle escolhido no seletor,
-    no mesmo instante da escolha."""
     return "".join(f'<span class="ac-n ac-n-{sufixo}">{_x(nome_do_botao(botao, modelo))}</span>'
                    for modelo, sufixo in SUFIXO_DO_NOME)
 
@@ -2725,8 +2206,6 @@ def html_das_teclas(r: _Rascunho | None) -> str:
 
 def html_de_quem_recebe(r: _Rascunho | None, quem: list[tuple[str, str]],
                         modelos: dict[str, str] | None = None) -> str:
-    """As opções do seletor; a do controle de fora leva o `data-modelo`, que o CSS da janela lê
-    (`:has(option:checked)`) para mostrar o desenho dele no mesmo instante da escolha."""
     escolhido = r.controle if r is not None else ""
     opcoes = []
     for chave, nome in quem:
@@ -2738,11 +2217,6 @@ def html_de_quem_recebe(r: _Rascunho | None, quem: list[tuple[str, str]],
 
 
 def css_do_brilho(r: _Rascunho | None, modelos: tuple[str, ...] = (MODELO_DUALSENSE,)) -> str:
-    """Os botões que já recebem uma tecla acendem, uma regra por desenho; a janela só mostra o
-    desenho do controle escolhido no seletor. No DualSense a peça acesa se pinta como o visto da
-    janela que testa o controle (`pintura_dos_vistos`); no controle de fora, como a ``g.marcada``
-    do próprio arquivo (`MARCADA_DO_MODELO`). D-0512-A-PECA-DO-ACIONADOR-ACENDE-PELO-PREENCHIMENTO.
-    """
     regras = []
     for modelo in modelos:
         pecas = [] if r is None else list(dict.fromkeys(
@@ -2776,7 +2250,6 @@ DICA_SEM_ACIONADOR = f"{SEM_ACIONADOR}: ligue um para usar as teclas como botõe
 
 
 def opcoes_de_acionador(cena: dict[str, Any], r: _Rascunho | None) -> str:
-    """As opções de «qual aparelho» da janela: uma por aparelho de entrada, e vazio com um só."""
     linhas = _acionadores_da_cena(cena)
     if len(linhas) < 2:
         return ""
@@ -2786,8 +2259,6 @@ def opcoes_de_acionador(cena: dict[str, Any], r: _Rascunho | None) -> str:
 
 
 def botao_do_usar_como(cena: dict[str, Any]) -> str:
-    """O botão «Pedal e botões USB» da Gestão: abre a janela no aparelho de entrada armado, ou no
-    primeiro; sem aparelho de entrada, fica apagado, e a dica diz por que e o que o acende."""
     nenhum = not _acionadores_da_cena(cena)
     return (f'<a class="btn usar-como{" apagado" if nenhum else ""}" href="#acionador" '
             f'aria-disabled="{str(nenhum).lower()}" data-gesto="usar-como-botoes" '
@@ -2799,7 +2270,6 @@ def botao_do_usar_como(cena: dict[str, Any]) -> str:
 
 
 def html_do_acionador(cena: dict[str, Any], desenho: str) -> str:
-    """A janela «Usar como botões de»; o miolo vivo são os quatro campos do acionador."""
     c = campos_do_acionador(cena)
     alvo = _x(next((str(a["id"]) for a in _acionadores_da_cena(cena)), ""))
     return (
@@ -2832,7 +2302,6 @@ def html_do_acionador(cena: dict[str, Any], desenho: str) -> str:
 
 def _os_acionadores_declarados(declaracao: Any, lugares: list[dict[str, Any]]
                                ) -> list[dict[str, Any]]:
-    """A linha de cada acionador do `maquina.json`, no primeiro adaptador (como no desenho)."""
     declarados = getattr(declaracao, "acionadores", None)
     if not lugares or not isinstance(declarados, dict):
         return []
@@ -2851,9 +2320,6 @@ def _os_acionadores_declarados(declaracao: Any, lugares: list[dict[str, Any]]
 
 def _os_acionadores_nao_declarados(declaracao: Any, lugares: list[dict[str, Any]]
                                    ) -> list[dict[str, Any]]:
-    """A linha de cada aparelho de entrada USB presente que ainda não está no `maquina.json`,
-    com o nome que o próprio aparelho diz, ao lado dos declarados. A varredura do `/sys` é a
-    última lida num fio de `em_fundo`, nunca no da janela."""
     declarados = getattr(declaracao, "acionadores", None)
     if not lugares:
         return []
@@ -2866,14 +2332,11 @@ def _os_acionadores_nao_declarados(declaracao: Any, lugares: list[dict[str, Any]
 
 
 def _os_acionadores(declaracao: Any, lugares: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Os acionadores da cena: os declarados e, ao lado, os aparelhos USB presentes ainda sem
-    declaração."""
     return (_os_acionadores_declarados(declaracao, lugares)
             + _os_acionadores_nao_declarados(declaracao, lugares))
 
 
 def _quem_recebe_da_mesa(ctx: Contexto, declaracao: Any) -> list[tuple[str, str]]:
-    """Os controles na mesa, pelo plástico; o que o acionador já declarou entra mesmo fora."""
     quem: list[tuple[str, str]] = []
     for m in ctx.mesa:
         chave = _so_hex(str(m.get("uniq") or "")).lower()
@@ -2890,8 +2353,6 @@ def _quem_recebe_da_mesa(ctx: Contexto, declaracao: Any) -> list[tuple[str, str]
 
 
 def _os_externos_que_recebem(ctx: Contexto) -> list[tuple[str, dict[str, Any]]]:
-    """Os controles de fora da mesa que ganham controle virtual (o Pro e o 8BitDo), com a chave
-    deles no `maquina.json`: o acionador entrega a eles como ao DualSense."""
     from hefesto_dualsense4unix.app.actions.home_actions import externos_na_mesa
 
     return [(chave, e) for e in externos_na_mesa(None, getattr(ctx, "externos", None) or ())
@@ -2899,20 +2360,16 @@ def _os_externos_que_recebem(ctx: Contexto) -> list[tuple[str, dict[str, Any]]]:
 
 
 def _nome_do_externo_que_recebe(entrada: dict[str, Any]) -> str:
-    """O modelo do controle de fora, o mesmo `friendly_type` do desenho da linha dele."""
     return _maiuscula(_marcas.friendly_type(entrada).partition(" (")[0])
 
 
 def _modelos_da_mesa(ctx: Contexto) -> dict[str, str]:
-    """O modelo do desenho de cada controle de fora que recebe (o DualSense fica de fora)."""
     return {chave: _MODELO_DO_SIMBOLO[simbolo]
             for chave, e in _os_externos_que_recebem(ctx)
             if (simbolo := simbolo_do_externo(e)) in _MODELO_DO_SIMBOLO}
 
 
 def _nome_de_quem_recebe(m: dict[str, Any]) -> str:
-    """O plástico do controle; sem cor lida nem declarada, o modelo e a via (USB ou BT), para dois
-    controles sem cor não virarem duas opções iguais no seletor."""
     nome = str(m.get("nome") or "")
     if not nome or nome == _cor_desconhecida():
         nome = "DualSense"
@@ -2921,7 +2378,6 @@ def _nome_de_quem_recebe(m: dict[str, Any]) -> str:
 
 
 def _colorways_da_mesa(ctx: Contexto) -> dict[str, str]:
-    """O modelo do mapa do usuário de cada controle na mesa (`""` quando ninguém leu)."""
     return {_so_hex(str(m.get("uniq") or "")).lower(): colorway_do_controle(m) for m in ctx.mesa}
 
 
@@ -2930,7 +2386,6 @@ ACIONADORES_S = 2.0
 
 
 def _ler_os_acionadores_possiveis() -> list[Any]:
-    """Os aparelhos de entrada USB que podem ser acionador, lidos do `/sys` num fio."""
     from hefesto_dualsense4unix.utils.maquina import acionadores_possiveis
 
     return acionadores_possiveis(_RAIZ_DAS_ENTRADAS)
@@ -2949,7 +2404,6 @@ def _evento_do_acionador(chave: str) -> str | None:
 
 def _esperar_a_tecla(r: _Rascunho, dispositivo: Any, prazo_s: float = ESPERA_DA_TECLA_S
                      ) -> None:
-    """Lê o aparelho já aberto (sem prender) e guarda a primeira tecla apertada; fecha no fim."""
     try:
         fim = time.monotonic() + prazo_s
         while (restante := fim - time.monotonic()) > 0:
@@ -2984,7 +2438,6 @@ def _o_rascunho() -> _Rascunho:
 BOTOES_DE_PAREAR = {PID_DUALSENSE_TEXTO: "PS + Create", PID_DUALSENSE_EDGE_TEXTO: "PS + Create",
                     **dict.fromkeys(sorted(PIDS_DUALSHOCK_4_TEXTO), "PS + Share")}
 ICONE_DO_CUSTO = {"mic": "mic", "som": "som", "haptica": "vibra"}
-NOME_DO_CUSTO = {"mic": "microfone", "som": "som", "haptica": "vibração"}
 COR_DO_TIPO = {
     tipo: f"var(--sala-{tipo})"
     for tipo in ("teclado", "mouse", "webcam", "caixa", "fone", "outro", "celular", "relogio",
@@ -3003,7 +2456,6 @@ PASSAGEIROS = (("giro", "Giroscópio e acelerômetro"), ("touch", "Touchpad"),
                ("botoes", "Botões, sticks e gatilhos"))
 
 
-
 def _x(texto: object) -> str:
     return html.escape("" if texto is None else str(texto), quote=True)
 
@@ -3018,7 +2470,6 @@ CONTROLE_SEM_NOME = "Controle"
 
 
 def icone_da_dica(nome: str) -> str:
-    """O símbolo de um cartão: o do sprite, ou o ponto verde que pulsa do controle que pede."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations.dicas_da_conexao import ICONE_PULSO
 
@@ -3028,13 +2479,6 @@ def icone_da_dica(nome: str) -> str:
 
 
 def _silhueta(ap: dict[str, Any], classe: str = "ds") -> str:
-    """O DualSense na cor do plástico, pelo `color` (o sprite é `currentColor`).
-
-    Sem o `data-colorway` do desenho: a folha das zonas (`svg[data-colorway] .z-casca`) não alcança
-    o que mora atrás de um `<use>` (o seletor casa o SÍMBOLO no sprite, que aqui nem tem classes de
-    zona), o atributo seria cor cravada sem efeito e o portão da cor
-    (`check_a_cor_vem_do_aparelho.py`) o acusa.
-    """
     cor = ap.get("cor") or "var(--texto-mudo)"
     return (f'<svg class="i {classe}" aria-hidden="true" style="color:{_x(cor)}">'
             f'<use href="#rd-ds"/></svg>')
@@ -3050,27 +2494,13 @@ def _cor_de(ap: dict[str, Any]) -> str:
                or COR_DO_TIPO.get(COR_EMPRESTADA.get(tipo, tipo), "var(--texto-mudo)"))
 
 
-def _veu(cor: str, alfa: float) -> str:
-    """A cor com transparência: o hex do plástico vira `rgba`, e o token da sala se mistura
-    com o transparente no próprio motor, sem que o Python saiba o valor que o tema pôs."""
-    if (cor or "").startswith("var("):
-        return f"color-mix(in srgb, {cor} {round(alfa * 100)}%, transparent)"
-    m = re.fullmatch(r"#?([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", cor or "")
-    if not m:
-        return cor
-    r, g, b = (int(p, 16) for p in m.groups())
-    return f"rgba({r},{g},{b},{alfa})"
-
-
 def _hz(valor: Any) -> str:
-    """O Hz de agora, inteiro; vazio = não sei (o piloto põe o travessão)."""
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         return ""
     return f"{round(valor)} Hz"
 
 
 def nome_na_conexoes(ap: dict[str, Any]) -> str:
-    """O nome do aparelho na aba Conexões: o nome dado; no controle sem nome, a cor do plástico."""
     nome = str(ap.get("nome") or "")
     if ap.get("tipo") != "controle":
         return nome or str(ap.get("rotulo") or "")
@@ -3078,7 +2508,6 @@ def nome_na_conexoes(ap: dict[str, Any]) -> str:
 
 
 def como_se_chama(ap: dict[str, Any]) -> str:
-    """«<b>Sala</b>» — o controle pelo nome da aba Conexões."""
     if ap.get("tipo") == "controle":
         return f"<b>{_x(nome_na_conexoes(ap))}</b>"
     nome = str(ap.get("nome") or "")
@@ -3087,19 +2516,11 @@ def como_se_chama(ap: dict[str, Any]) -> str:
 
 
 def _produto_do_modalias(modalias: object) -> str:
-    """``bluetooth:v054Cp0CE6d0100`` → ``0ce6``; ``""`` quando não é Sony."""
     m = re.search("v" + VID_SONY_TEXTO.upper() + r"p([0-9A-F]{4})", str(modalias or ""), re.I)
     return m.group(1).lower() if m else ""
 
 
 def gesto_de_parear(ap: dict[str, Any]) -> str:
-    """«Segure PS + Create» — o gesto que ESTE aparelho pede, ou ``""``.
-
-    Cada tipo diz o próprio gesto, ou não pede o que não sabe (25/09, passo c3: mover um TECLADO
-    pedia «segure PS + Create» e mostrava o DualSense). O controle que o daemon publica é DualSense;
-    sem ``Modalias`` é ele, com ``Modalias`` vale o modelo (:data:`BOTOES_DE_PAREAR`). Teclado, fone
-    ou controle de outra marca não têm gesto conhecido e a linha não inventa um.
-    """
     if ap.get("tipo") != "controle":
         return ""
     modelo = _produto_do_modalias(ap.get("modalias"))
@@ -3110,7 +2531,6 @@ def gesto_de_parear(ap: dict[str, Any]) -> str:
 
 
 def _desenho_de(ap: dict[str, Any], classe: str = "ds") -> str:
-    """O DualSense na cor dele, ou o ícone do tipo — nunca o DualSense de um teclado."""
     if ap.get("tipo") == "controle":
         return _silhueta(ap, classe)
     return (f'<svg class="i ico" aria-hidden="true" style="color:{_x(_cor_de(ap))}">'
@@ -3121,8 +2541,6 @@ DENTRO_DA_MAQUINA = "Dentro da máquina"
 
 
 def como_se_chama_o_lugar(lug: dict[str, Any]) -> str:
-    """«o <b>Sala</b>», «a <b>Entrada 4.4</b>» ou «o adaptador <b>dentro da
-    máquina</b>» — o nome do aparelho primeiro."""
     if lug.get("nome"):
         return f"o <b>{_x(lug['nome'])}</b>"
     entrada = str(lug.get("entrada") or "")
@@ -3140,7 +2558,6 @@ def _moradores(cena: dict[str, Any], lid: str) -> list[dict[str, Any]]:
 
 
 def _no_ar(ap: dict[str, Any]) -> bool:
-    """A linha é de quem está no ar (ou chegando) — e não o «Não Conectou» nem o"""
     return not ap.get("nao_conectou") and not ap.get("desligado")
 
 
@@ -3148,8 +2565,6 @@ TIPOS_QUE_DIVIDEM_O_AR = ("controle", "gamepad")
 
 
 def _controles_no_radio(cena: dict[str, Any], lid: str) -> list[dict[str, Any]]:
-    """Quem divide o ar deste adaptador, DualSense ou de fora: o cabo não gasta, e quem espera
-    ainda não chegou."""
     return [a for a in _moradores(cena, lid)
             if a.get("tipo") in TIPOS_QUE_DIVIDEM_O_AR and _no_ar(a)
             and not a.get("usb") and not a.get("esperando")]
@@ -3161,21 +2576,18 @@ def _ar_do_lugar(cena: dict[str, Any], lid: str) -> float:
 
 
 def n_max_do_lugar(cena: dict[str, Any], lid: str) -> int:
-    """Quantas pontes este adaptador comporta, pelo dono da conta e pela porta dele."""
     return n_max_do_adaptador(
         len(_controles_no_radio(cena, lid)), ar=_ar_do_lugar(cena, lid),
         teto=PONTES_POR_ADAPTADOR)
 
 
 def _a_conta_fecha(cena: dict[str, Any], lid: str) -> bool:
-    """As pontes cabem e todo controle fica acima do piso da mira, pela conta do adaptador."""
     return cabe_no_adaptador(
         _ar_do_lugar(cena, lid), controles=len(_controles_no_radio(cena, lid)),
         pontes=len(_pontes(cena, lid)), teto=n_max_do_lugar(cena, lid))
 
 
 def reparticao_da_cena(cena: dict[str, Any]) -> Any:
-    """A conta da formação pelo que a sala mostra: a de `plano_de_radio`, nunca outra."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import plano_de_radio
 
@@ -3199,7 +2611,6 @@ def reparticao_da_cena(cena: dict[str, Any]) -> Any:
 
 def _fala_do_assento(assento: Any, conta: Any, frases: tuple[str, str, str],
                      cena: dict[str, Any]) -> tuple[str, str]:
-    """`(fala, dica)` da linha de quem não senta onde está."""
     pedidos = conta.pedidos or len(conta.assentos)
     dica = DICA_DA_FALTA.format(
         pedidos=f"{pedidos} adaptador{'es' if pedidos != 1 else ''}")
@@ -3213,13 +2624,10 @@ def _fala_do_assento(assento: Any, conta: Any, frases: tuple[str, str, str],
 
 
 def dica_da_fala(fala: tuple[str, str]) -> str:
-    """A dica da linha sem ponte: a frase inteira e depois a explicação, para a frase cortada
-    com reticência não perder o nome do lugar."""
     return f"{fala[0]}. {fala[1]}"
 
 
 def com_a_falta(cena: dict[str, Any], opcao: str | None = None) -> dict[str, Any]:
-    """A cena com a fala de cada linha sem ponte; sem opção escolhida, a cena volta intacta."""
     escolhida = OPCAO_DA_FALTA if opcao is None else opcao
     if not escolhida:
         return cena
@@ -3233,7 +2641,6 @@ def com_a_falta(cena: dict[str, Any], opcao: str | None = None) -> dict[str, Any
 
 
 def _pontes(cena: dict[str, Any], lid: str) -> list[dict[str, Any]]:
-    """As pontes deste adaptador NA ORDEM DAS VAGAS — a «N de 2» de cada linha."""
     moradores = [a for a in _moradores(cena, lid)
                  if a.get("tipo") == "controle" and a.get("ponte")]
     return sorted(moradores, key=lambda a: (bool(a.get("alem")),
@@ -3241,7 +2648,6 @@ def _pontes(cena: dict[str, Any], lid: str) -> list[dict[str, Any]]:
 
 
 def _ocupado(cena: dict[str, Any]) -> bool:
-    """Um movimento esperando PS + Create segura «Mover» e «Conectar» (item 6)."""
     return bool(cena.get("ocupado"))
 
 
@@ -3253,7 +2659,6 @@ def _canais_de(cena: dict[str, Any], lid: str) -> int | None:
 
 
 def _nivel_da_linha(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool) -> str:
-    """O nível do movimento desta linha: o do Hz no desenho (que não tem tique),"""
     if com_hz:
         return nivel_do_movimento(ap.get("hz_mov"))
     return str((cena.get("niveis") or {}).get(str(ap.get("id")), ""))
@@ -3264,8 +2669,6 @@ def _dica_do_movimento_da_linha(ap: dict[str, Any], cena: dict[str, Any], nivel:
 
 
 def _hz_da_ponte(ap: dict[str, Any]) -> str:
-    """A taxa que a ponte escreve AGORA: vazio quando a ponte cede (pela fila ou pelo sinal) ou
-    sem medida (o piloto põe o travessão); `HZ_DA_PONTE` é só o alvo de projeto, do desenho."""
     if "hz_ponte" not in ap:
         return _hz(HZ_DA_PONTE)
     if ap.get("ponte_pausada") or ap.get("ponte_cedendo"):
@@ -3277,12 +2680,6 @@ _PONTE_CEDEU_EM: dict[str, float] = {}
 
 
 def _hz_da_ponte_seguro(ap: dict[str, Any], agora: float) -> str:
-    """:func:`_hz_da_ponte` que PIORA NA HORA E MELHORA DEVAGAR, como a cor (`_nivel_seguro`).
-
-    O rodízio da fila troca quem cede a cada janela de 0,25 s: lida pelo ``state_full``, a
-    ponte alternaria «62 Hz» e vazio, e a caixa piscaria. Cedeu, a caixa esvazia na hora; o
-    número só volta depois de :data:`SEGURA_O_NIVEL_S` sem ceder.
-    """
     uid = str(ap.get("id"))
     texto = _hz_da_ponte(ap)
     if "hz_ponte" not in ap:
@@ -3298,13 +2695,11 @@ def _hz_da_ponte_seguro(ap: dict[str, Any], agora: float) -> str:
 
 
 def leva_a_vibracao(ap: dict[str, Any]) -> bool:
-    """A ponte deste controle leva vibração agora: a da vibração, ou a do som com a háptica."""
     return ap.get("ponte") == "haptica" or (
         ap.get("ponte") == "som" and bool(ap.get("haptica_no_ar")))
 
 
 def colunas_ligadas(ap: dict[str, Any]) -> frozenset[str]:
-    """As colunas acesas da linha, pelo que o aparelho faz agora; fora do ar, nenhuma."""
     if not _no_ar(ap) or ap.get("esperando"):
         return frozenset()
     if ap.get("tipo") != "controle":
@@ -3376,23 +2771,18 @@ def _linha_do_controle(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool) -
 
 
 def _tem_menu(ap: dict[str, Any]) -> bool:
-    """Toda linha tem o X (02/12/2026; antes, o «⋮»), menos a que espera o gesto."""
     return not ap.get("esperando") and ap.get("tipo") not in SO_OCUPA_A_PORTA
 
 
 def _pode_esquecer(ap: dict[str, Any]) -> bool:
-    """O «Esquecer» do X (ESQUECER-E-LIMPAR-AS-CONEXOES-01): a linha que não conectou só
-    se tira (o «Tirar esta linha» do mesmo menu)."""
     return _tem_menu(ap) and not ap.get("nao_conectou")
 
 
 def _tem_x(ap: dict[str, Any]) -> bool:
-    """O X fica só onde fecha um aviso: a linha «Não Conectou» (item 2 da lista, a"""
     return bool(ap.get("nao_conectou")) and not ap.get("esperando")
 
 
 def _o_menu(ap: dict[str, Any]) -> str:
-    """O X da linha: abre o balão curto do «Esquecer» (ou do «Tirar esta linha»)."""
     if not _tem_menu(ap):
         return ""
     nome = _quem_se_esquece(ap)
@@ -3404,7 +2794,6 @@ def _o_menu(ap: dict[str, Any]) -> str:
 
 
 def html_da_linha(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool = False) -> str:
-    """Uma linha do adaptador: o desenho, o nome dado, as cinco colunas fixas e o X."""
     aid = _x(ap["id"])
     esperando = bool(ap.get("esperando"))
     arrasta = not ap.get("fixo") and not esperando and ap.get("tipo") not in SO_OCUPA_A_PORTA
@@ -3462,11 +2851,6 @@ def html_da_linha(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool = False
 
 def _linha_sem_tipo(ap: dict[str, Any], abre: str, le: str, nome: str, rotulo: str,
                     aid: str) -> str:
-    """O aparelho do Bluetooth que nem o ``Icon``, nem a ``Class``, nem a ``Appearance`` nomeiam.
-
-    No lugar do ícone vai o «?»: clicar abre a grade «O que é este aparelho?», e a escolha,
-    guardada pelo endereço, vence a adivinhação. As cinco colunas ficam apagadas até lá.
-    """
     quem = _x(f"{nome or 'Aparelho'}, sem tipo")
     abre = abre.replace(f'aria-label="{le}', f'aria-label="{quem}', 1)
     pergunta = (f'<a class="tipo-qual" href="#tipo-do-aparelho" data-alvo="{aid}" '
@@ -3515,7 +2899,6 @@ def _marcas_de_onde(lug: dict[str, Any], cena: dict[str, Any]) -> str:
 
 
 def fala_da_lotacao(lug: dict[str, Any], cena: dict[str, Any]) -> str:
-    """«3 de 4 com som e vibração · 62 de 79 canais»: os números do adaptador, ditos na dica."""
     lid = str(lug["id"])
     partes = [f"{len(_pontes(cena, lid))} de {n_max_do_lugar(cena, lid)} com som e vibração"]
     canais = _canais_de(cena, lid)
@@ -3548,7 +2931,6 @@ NADA_NO_ADAPTADOR = "Nenhum aparelho neste adaptador"
 
 
 def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = False) -> str:
-    """O cartão de um adaptador: a faixa de título na cor dele e, embaixo, quem está pareado ali."""
     lid = _x(lug["id"])
     pontes = _pontes(cena, str(lug["id"]))
     moradores = [a for a in _moradores(cena, str(lug["id"]))
@@ -3609,7 +2991,6 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
 
 
 def _como_se_pareia(ap: dict[str, Any]) -> str:
-    """O que o usuário faz com a mão, pelo tipo — o gesto do modelo, ou o genérico."""
     gesto = gesto_de_parear(ap)
     if gesto:
         return f"Depois, segure <b>{_x(gesto.removeprefix('Segure '))}</b> até a luz piscar."
@@ -3620,7 +3001,6 @@ def _como_se_pareia(ap: dict[str, Any]) -> str:
 
 
 def pergunta_de_mover(ap: dict[str, Any], destino: dict[str, Any], cena: dict[str, Any]) -> str:
-    """A pergunta ANTES de mover (R7): só ele sai, e o que o usuário faz com a mão."""
     feminino = ARTIGO_DO_TIPO.get(str(ap.get("tipo"))) == "a"
     cheio = (ap.get("tipo") == "controle" and ap.get("ponte")
              and len(_pontes(cena, str(destino["id"])))
@@ -3679,18 +3059,11 @@ def _quem_se_esquece(ap: dict[str, Any]) -> str:
 
 
 def pergunta_de_esquecer(ap: dict[str, Any]) -> str:
-    """«Esquecer Branco?»: o título do balão do X, e mais nada."""
     nome = _quem_se_esquece(ap)
     return f"{ESQUECER} {nome}?" if nome else f"{ESQUECER}?"
 
 
 def _moldes_de_esquecer(cena: dict[str, Any]) -> str:
-    """O balão do X de cada linha: «Esquecer Branco?» e um botão só.
-
-    O balão é um painel (``data-painel="menu"``, pelo par ``linha|adaptador``). O botão já é o
-    ``confirmar-esquecer`` (o X pergunta, o botão responde); a linha que não conectou tem só o
-    «Tirar esta linha», que não esquece nada.
-    """
     lugares = {str(lug["id"]): lug for lug in cena.get("lugares", ()) if lug.get("sabido", True)}
     moldes = []
     for ap in cena.get("aparelhos", ()):
@@ -3717,7 +3090,6 @@ def _moldes_de_esquecer(cena: dict[str, Any]) -> str:
 
 
 def _botoes(itens: list[tuple[str, str, str]], classe: str = "btn") -> str:
-    """`(ícone, rótulo, atributos)` → a lista de botões de um painel."""
     return ('<div class="escolha">' + "".join(
         f'<button class="{classe}" {attrs}>{_ic(ic) if ic else ""}{_x(rot)}</button>'
         for ic, rot, attrs in itens) + "</div>")
@@ -3801,7 +3173,6 @@ BARRAS_DO_SINAL = len(DEGRAUS_DO_SINAL) + 1
 
 
 def barras_do_sinal(dbm: object) -> str:
-    """O sinal do achado em quatro barras; o número em dBm mora na dica."""
     if not isinstance(dbm, (int, float)) or isinstance(dbm, bool):
         return ""
     acesas = 1 + sum(dbm > degrau for degrau in DEGRAUS_DO_SINAL)
@@ -3813,9 +3184,6 @@ def barras_do_sinal(dbm: object) -> str:
 
 
 def desenho_do_achado(a: dict[str, Any]) -> tuple[str, str, str]:
-    """``(glifo, como se diz, grupo)`` do achado do «Conectar»: pelo desenho fino
-    (:func:`desenho_do_aparelho`) e, sem ele, pelo tipo; quando nada diz o tipo, o símbolo do
-    Bluetooth e «Sem tipo»."""
     desenho = str(a.get("desenho") or a.get("tipo") or "outro")
     grupo = next((g for g, _, tipos in GRUPOS_DO_PAREAR if desenho in tipos), "outros")
     if desenho in DESENHOS_DO_PAREAR:
@@ -3842,9 +3210,6 @@ def _html_do_achado(a: dict[str, Any]) -> str:
 
 
 def html_dos_achados(perto: list[dict[str, Any]]) -> str:
-    """Os aparelhos por perto do «Conectar», em grupos (Controles, Som, Entrada, Outros
-    aparelhos), cada um com o desenho do tipo e o sinal em barras; grupo vazio não aparece e,
-    dentro do grupo, a ordem é a da chegada."""
     saida = []
     for grupo, rotulo, _tipos in GRUPOS_DO_PAREAR:
         do_grupo = [a for a in perto if desenho_do_achado(a)[2] == grupo]
@@ -3856,8 +3221,6 @@ def html_dos_achados(perto: list[dict[str, Any]]) -> str:
 
 
 def _molde_do_conectar(cena: dict[str, Any], chips: str = "", achados: str = "") -> str:
-    """A gaveta do «Conectar». Com o rádio parado, nasce sem adaptador nenhum: o clique abre a
-    gaveta com o pulso, e a resposta do Bluetooth chega ali."""
     resposta = cena.get("acordar") or {}
     frase = str(resposta.get("frase") or "")
     if frase:
@@ -3880,7 +3243,6 @@ _O_DESTINO_CHEGOU = threading.Event()
 
 
 def html_da_sala(cena: dict[str, Any], com_hz: bool = False) -> str:
-    """Os cartões dos adaptadores, e só eles."""
     if not cena.get("lugares"):
         if not cena.get("lido", True):
             return str(_monta().NADA_A_DIZER)
@@ -3889,7 +3251,6 @@ def html_da_sala(cena: dict[str, Any], com_hz: bool = False) -> str:
 
 
 def html_dos_moldes(cena: dict[str, Any]) -> str:
-    """As perguntas, os painéis e o balão prontos, em `<template>` — a página os abre."""
     if not cena.get("lugares"):
         return _molde_do_conectar(cena) if cena.get("acordar") else ""
     perguntas = "" if _ocupado(cena) else _moldes_de_pergunta(cena)
@@ -3897,7 +3258,6 @@ def html_dos_moldes(cena: dict[str, Any]) -> str:
 
 
 def _molde_do_balao(cena: dict[str, Any]) -> str:
-    """A sugestão da central (`radio_central.proposta`), atrás da lâmpada do destino."""
     proposta = cena.get("proposta") or {}
     ap = next((a for a in cena.get("aparelhos", ()) if a["id"] == proposta.get("controle")), None)
     destino = next((lug for lug in cena.get("lugares", ())
@@ -3922,8 +3282,6 @@ NOME_DO_WIFI = "Wi-Fi"
 
 
 def cor_do_adaptador(cena: dict[str, Any], lid: str) -> str:
-    """O token de cor da POSIÇÃO do adaptador na ordem de produto: caixa, pista e porta leem
-    daqui."""
     ids = [str(lug["id"]) for lug in cena.get("lugares") or ()]
     posicao = ids.index(str(lid)) if str(lid) in ids else len(ids)
     return (CORES_DOS_ADAPTADORES[posicao] if posicao < len(CORES_DOS_ADAPTADORES)
@@ -3931,13 +3289,6 @@ def cor_do_adaptador(cena: dict[str, Any], lid: str) -> str:
 
 
 def nome_do_grupo(viz: dict[str, Any]) -> tuple[str, str, str]:
-    """`(nome, procedência, glifo)` de um rádio vizinho — a ordem da mais forte à mais fraca.
-
-    A palavra de produto vence; a do kernel IDÊNTICA à da lista sai sem interrogação (a
-    procedência `lido` põe o selo à vista); a equivalência (Câmera → Webcam) fica
-    com a interrogação; depois o nome que o aparelho dá de si; por fim a palavra do censo.
-    Nada disto grava: o `maquina.json` só recebe o gesto do usuário.
-    """
     tipo = str(viz.get("tipo") or "")
     sugestao = str(viz.get("sugestao") or "")
     if tipo:
@@ -3954,7 +3305,6 @@ def nome_do_grupo(viz: dict[str, Any]) -> tuple[str, str, str]:
 
 
 def _faixa_da_rede(rede: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    """`(faixa, largura informada)` da rede, pela conta do padrão."""
     conta = faixa_do_wifi.faixa_no_bluetooth(faixa_do_wifi.RedeSemFio(
         no=str(rede.get("no") or ""), frequencia_mhz=int(rede["mhz"]),
         largura_mhz=rede.get("largura")))
@@ -3971,13 +3321,11 @@ LEGENDA_DE_OUTRO_TIPO = {"gamepad": "controle", "fone": TIPO_ACESSORIO, "caixa":
 
 
 def tipo_na_legenda(tipo: str) -> str:
-    """A pílula da legenda que diz o que é a faixa de `tipo`; vazio quando nenhuma diz."""
     pilula = LEGENDA_DE_OUTRO_TIPO.get(tipo, tipo)
     return pilula if any(pilula == t for t, _rotulo in LEGENDA_DAS_FAIXAS) else ""
 
 
 def _evitados_do_lugar(cena: dict[str, Any], lid: str) -> frozenset[int] | None:
-    """Os canais que o adaptador evita; ``None`` = não se mede (e zero evitado é um fato)."""
     faixas = [v for v in cena.get("evitados", ()) if v.get("lugar") == lid]
     if not faixas and not cena.get("canais_medidos", {}).get(lid, False):
         return None
@@ -3985,7 +3333,6 @@ def _evitados_do_lugar(cena: dict[str, Any], lid: str) -> frozenset[int] | None:
 
 
 def _a_faixa_do_aparelho(cena: dict[str, Any], lid: str, ap: dict[str, Any]) -> Any:
-    """O aparelho como a régua o lê: o enlace dele (mapa, a qualidade, LE) pelo endereço."""
     lido = _dicionario(_dicionario(cena.get("enlaces")).get(lid)).get(_so_hex(str(ap["id"])))
     lido = _dicionario(lido)
     evitados = lido.get("canais_evitados")
@@ -4015,7 +3362,6 @@ def _a_regua_dos_adaptadores(cena: dict[str, Any]) -> list[Any]:
 
 
 def _canal_do_wifi(mhz: int) -> str:
-    """«2.4 GHz · canal 11»: a banda e o canal, pela frequência que a rede anuncia."""
     if mhz < 2500:
         return f"2,4 GHz · canal {14 if mhz == 2484 else (mhz - 2407) // 5}"
     if mhz < 5925:
@@ -4029,7 +3375,6 @@ def _usb_da_porta(cena: dict[str, Any], quem: str) -> str:
 
 
 def _vizinhos_sem_rede(cena: dict[str, Any]) -> list[dict[str, Any]]:
-    """Os rádios vizinhos que NÃO são uma rede Wi-Fi lida (essa tem a própria linha, sem botão)."""
     vizinhos = list(cena.get("vizinhos") or ())
     das_redes = {str(v["id"]) for r in cena.get("wifi") or ()
                  if (v := _o_vizinho_da_rede(r, vizinhos)) is not None}
@@ -4045,8 +3390,6 @@ DICA_DO_USB_3_NO_2_4 = (
 def _o_vizinho_da_rede(
     rede: dict[str, Any], vizinhos: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
-    """O rádio vizinho que É esta rede: pelo `vid:pid` (que sobrevive à queda) e, sem ele,
-    pelo nó USB."""
     chave = str(rede.get("chave") or "")
     if chave.startswith("usb:"):
         achado = next((v for v in vizinhos if str(v["id"]) == chave[4:]), None)
@@ -4057,7 +3400,6 @@ def _o_vizinho_da_rede(
 
 
 def _id_da_rede(rede: dict[str, Any], viz: dict[str, Any] | None, i: int) -> str:
-    """O id da linha: o do vizinho (`vid:pid`), senão o da chave; o nome da interface nunca."""
     if viz is not None:
         return str(viz["id"])
     chave = re.sub(r"[^0-9a-z]+", "-", str(rede.get("chave") or "").lower()).strip("-")
@@ -4065,8 +3407,6 @@ def _id_da_rede(rede: dict[str, Any], viz: dict[str, Any] | None, i: int) -> str
 
 
 def _a_saude_do_wifi(rede: dict[str, Any], usb3: bool) -> tuple[Any, str, str]:
-    """`(selo, nota, dica)` do Wi-Fi conectado: as quedas que o diário contou e a causa
-    conhecida (USB 3.0 colado no 2.4 GHz)."""
     q = rede.get("quedas")
     selo = None
     if isinstance(q, dict) and int(q.get("n") or 0) > 0:
@@ -4083,12 +3423,7 @@ _VISTO_NO_GESTO: dict[str, dict[str, Any]] = {}
 _GRAVAR_A_BANDA: Callable[[Any], Any] | None = None
 
 
-def _a_descoberta() -> Any:
-    return _DESCOBERTA
-
-
 def _evitados_dos_adaptadores(ar: dict[str, Any]) -> dict[str, tuple[int, ...] | None]:
-    """`{adaptador: canais que ele evita agora}`; `None` quando o adaptador não mede."""
     saida: dict[str, tuple[int, ...] | None] = {}
     for fim, publicado in ar.items():
         lista = publicado.get("canais_evitados") if isinstance(publicado, dict) else None
@@ -4098,7 +3433,6 @@ def _evitados_dos_adaptadores(ar: dict[str, Any]) -> dict[str, tuple[int, ...] |
 
 
 def _o_receptor_tirado(vizinhos: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """O vizinho do gesto em curso quando ele não está na porta agora; senão, `None`."""
     d = _DESCOBERTA
     if not d.ativa or any(v["id"] == d.chave for v in vizinhos):
         return None
@@ -4106,8 +3440,6 @@ def _o_receptor_tirado(vizinhos: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def _andar_a_descoberta(ar: dict[str, Any], agora: float, presente: bool | None = None) -> None:
-    """O tique do «Descobrir a faixa»: o censo anda os passos (``presente``: o receptor está na
-    porta agora; ``None``: o censo não leu), fecha a medida e, achada a banda, guarda-a."""
     d = _DESCOBERTA
     if not d.ativa:
         return
@@ -4118,7 +3450,6 @@ def _andar_a_descoberta(ar: dict[str, Any], agora: float, presente: bool | None 
 
 
 def _guardar_a_banda(chave: str, banda: tuple[int, int]) -> None:
-    """A faixa medida vai ao `maquina.json`, com o dia: é o que a pinta nas próximas vezes."""
     declaracao = {"radios": {chave: {"banda": [banda[0], banda[1]],
                                      "banda_em": time.strftime("%Y-%m-%d")}}}
     perfil._com_o_src()
@@ -4132,14 +3463,12 @@ def _guardar_a_banda(chave: str, banda: tuple[int, int]) -> None:
 
 
 def _banda_declarada(declaracao: Any, chave: str) -> list[int] | None:
-    """`[ini, fim)` que o «Descobrir» mediu para este `vid:pid`, ou `None`."""
     radios = getattr(getattr(declaracao, "mesa", None), "radios", None) or {}
     banda = getattr(radios.get(chave), "banda", None)
     return [int(banda[0]), int(banda[1])] if banda else None
 
 
 def _passo_da_linha(chave: str) -> str:
-    """O passo do «Descobrir» DESTE receptor, ou `""` quando ele não está em curso."""
     d = _DESCOBERTA
     return d.passo if d.chave == chave else ""
 
@@ -4152,7 +3481,6 @@ def _o_fim_da_descoberta(chave: str) -> str:
 
 
 def _o_botao_da_descoberta(linha: Any) -> tuple[str, str]:
-    """`(texto, rótulo do botão)` da linha sem faixa de um receptor; `("", "")` se não é dele."""
     if linha.sem_faixa != faixas_do_ar.NAO_DESCOBERTA:
         return "", ""
     passo = _passo_da_linha(linha.id)
@@ -4166,7 +3494,6 @@ def _o_botao_da_descoberta(linha: Any) -> tuple[str, str]:
 
 
 def _os_outros_radios(cena: dict[str, Any]) -> list[tuple[Any, str]]:
-    """`(ocupante, rótulo html)` do Wi-Fi conectado e de cada rádio vizinho, na ordem da tela."""
     vizinhos = list(cena.get("vizinhos") or ())
     saida: list[tuple[Any, str]] = []
     da_rede: set[str] = set()
@@ -4224,9 +3551,6 @@ NAO_SAO_SEM_FIO = frozenset({"webcam", "caixa_de_som", "caixa"})
 
 
 def _nao_e_sem_fio(viz: dict[str, Any]) -> bool:
-    """A webcam, a caixa de som no cabo e o que o kernel leu como aparelho só de cabo (pendrive,
-    impressora) dividem o barramento, não o ar; o tipo declarado e o receptor do censo vencem a
-    leitura do kernel (D-0312-O-APARELHO-SO-DE-CABO-NAO-ENTRA-NO-AR)."""
     if str(viz.get("tipo") or viz.get("sugestao_tipo") or "") in NAO_SAO_SEM_FIO:
         return True
     return (not viz.get("tipo") and not viz.get("receptor")
@@ -4234,7 +3558,6 @@ def _nao_e_sem_fio(viz: dict[str, Any]) -> bool:
 
 
 def _rotulo_do_ocupante(nome: str, tipo: str, sub: str) -> str:
-    """Só o ícone; o nome (e a banda) no tooltip — desenho aprovado de 05/10/2026."""
     dica = " · ".join(t for t in (nome, sub) if t)
     return (f'<div class="ar-rot" title="{_x(dica)}" role="img" aria-label="{_x(dica)}">'
             f'{_ic(glifo_do_tipo(tipo))}</div>')
@@ -4242,7 +3565,6 @@ def _rotulo_do_ocupante(nome: str, tipo: str, sub: str) -> str:
 
 def _rotulo_do_vizinho(viz: dict[str, Any], nome: str, procedencia: str, glifo: str,
                        sub: str = "") -> str:
-    """Só o ícone, botão do «O que é?»; a banda e o nome no tooltip, o nome no `aria-label`."""
     dica = (f"{sub} · " if sub else "") + ({
         "do_usuario": f"{nome}: canal que o sistema não diz. Toque para trocar.",
         "lido": f"{nome}, lido pelo computador. Toque para trocar.",
@@ -4261,7 +3583,6 @@ def _cor_na_regua(tipo: str, cor: str = "") -> str:
 
 
 def _o_canal_le(c: Any) -> str:
-    """A célula de um canal de baixa energia: o canal LE e a frequência dele, «não medido»."""
     k = faixas_do_ar.canal_le_da_celula(c.canal)
     anuncio = c.estado == faixas_do_ar.ANUNCIO
     classe = "n a" if anuncio else "n"
@@ -4270,7 +3591,6 @@ def _o_canal_le(c: Any) -> str:
 
 
 def _trechos_perdidos(celulas: Any) -> dict[int, tuple[int, int]]:
-    """`{canal: (primeiro, último)}` do trecho de canais perdidos seguidos para o mesmo dono."""
     trechos: dict[int, tuple[int, int]] = {}
     seguidos: list[Any] = []
     for c in [*celulas, None]:
@@ -4310,14 +3630,6 @@ def _o_canal(c: Any, cores: dict[str, str], nomes: dict[str, str],
     return f'<i title="{onde} · livre para os outros"></i>'
 
 
-def _o_selo(selo: Any, titulo: str = "") -> str:
-    if selo is None:
-        return ""
-    nivel = _x(str(selo.nivel).replace(" ", "-"))
-    dica = f' title="{_x(titulo)}"' if titulo else ""
-    return f'<span class="ar-selo {nivel}"{dica}>{_x(selo.texto)}</span>'
-
-
 TUDO_CERTO = "Tudo certo"
 FAIXA_NAO_DESCOBERTA = "Faixa ainda não descoberta · clique para descobrir"
 FAIXA_NAO_ENCONTRADA = "Precisa de um aparelho no Bluetooth"
@@ -4341,13 +3653,6 @@ DICA_DO_FIM_DA_DESCOBERTA = {
 
 
 def _o_ponto(linha: Any) -> str:
-    """O estado da linha num ponto: verde = bom, laranja ou vermelho = problema, vazado = sem selo.
-
-    O texto do problema («3 teclas presas em 1 h») vai só no tooltip; o verde diz «Tudo certo».
-    Para o leitor de tela o ponto diz a palavra inteira («Boa 74/79»): a cor nunca vai sozinha.
-    O ponto é sempre o estado (no receptor, as falhas lidas); o «Descobrir» mora na faixa
-    (desenho de 06/10/2026: o vazado que era botão escondia o «sem falhas» do mouse e do teclado).
-    """
     selo = linha.selo
     ruim = selo is not None and selo.nivel != "boa"
     nivel = _x(str(selo.nivel).replace(" ", "-")) if selo is not None else ""
@@ -4370,7 +3675,6 @@ def _o_ponto(linha: Any) -> str:
 
 
 def quem_tira_canais(linha: Any, nomes: dict[str, str], subs: dict[str, str]) -> dict[str, str]:
-    """`{dono: «Wi-Fi canal 6 tira 8 canais»}`: quem rouba canais desta linha, e quantos."""
     perdas: dict[str, int] = {}
     for c in linha.celulas or ():
         if c.estado == faixas_do_ar.PERDIDO:
@@ -4388,7 +3692,6 @@ DEGRAUS_DO_RESPIRO_HZ = (1.0, 60.0, 125.0, 250.0)
 
 
 def nivel_do_respiro(hz: Any) -> int:
-    """De 0 a 4: quanto a barra do controle respira, pelo Hz de entrada medido agora."""
     if not isinstance(hz, int | float) or isinstance(hz, bool):
         return 0
     return sum(1 for degrau in DEGRAUS_DO_RESPIRO_HZ if hz >= degrau)
@@ -4455,7 +3758,6 @@ LINHAS_NUMA_COLUNA = 3
 
 
 def _em_colunas(linhas: list[str]) -> list[str]:
-    """Até três linhas, uma coluna; mais, duas colunas com metade de cada lado."""
     if len(linhas) <= LINHAS_NUMA_COLUNA:
         return linhas
     linhas_da_grade = (len(linhas) + 1) // 2
@@ -4464,12 +3766,6 @@ def _em_colunas(linhas: list[str]) -> list[str]:
 
 
 def html_dos_canais(cena: dict[str, Any]) -> str:
-    """Uma faixa por aparelho, os mesmos 79 canais, e embaixo, sem título, os outros rádios.
-
-    Cada linha é ícone · faixa · ponto (desenho aprovado de 05/10/2026). A entrada sem aparelho
-    no ar não ganha linha. O Wi-Fi conectado tem linha sempre, também em 5 GHz, com o trilho
-    dizendo a banda e o canal (desenho de 06/10/2026, item 1).
-    """
     if not cena.get("lugares"):
         return ""
     regua = faixas_do_ar.montar(_a_regua_dos_adaptadores(cena),
@@ -4509,7 +3805,6 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
 
 
 def faixa_achada(banda: tuple[int, int] | None, tipo: str = "") -> str:
-    """A faixa que o «Descobrir» mediu, nos mesmos 79 canais, e os canais ditos por extenso."""
     if not banda:
         return ""
     ini, fim = int(banda[0]), int(banda[1])
@@ -4522,7 +3817,6 @@ def faixa_achada(banda: tuple[int, int] | None, tipo: str = "") -> str:
 
 
 def campos_da_descoberta(cena: dict[str, Any]) -> dict[str, str]:
-    """O passo do «Descobrir a faixa» em curso, de quem é o receptor e o que se achou no fim."""
     d = _DESCOBERTA
     viz = next((v for v in [*(cena.get("vizinhos") or ()), cena.get("descobrindo_ausente") or {}]
                 if v and str(v.get("id")) == d.chave), None)
@@ -4538,7 +3832,6 @@ def campos_da_descoberta(cena: dict[str, Any]) -> dict[str, str]:
 
 
 def html_da_descoberta(campos: dict[str, str], giro: str) -> str:
-    """A janela «Descobrir a faixa», um passo por vez; o passo da vez chega em `data-passo`."""
     trilha = "".join(
         f'<span class="df-passo" data-passo="{chave}"><i class="n">{n}</i>{_x(rotulo)}</span>'
         for n, (chave, rotulo) in enumerate(receptor_sem_fio.TRILHA_DOS_PASSOS, 1))
@@ -4578,14 +3871,12 @@ _SALA_NA_TELA: dict[str, str] = {}
 
 
 def _sem_o_que_pisca(cena: dict[str, Any]) -> dict[str, Any]:
-    """A cena sem a varredura, a busca, o «ocupado» e o nível do movimento — o"""
     return {**cena, "ocupado": False, "niveis": {}, "dicas": {},
             "lugares": [{**lug, "varrendo": False, "conectando": False}
                         for lug in cena.get("lugares") or ()]}
 
 
 def _sala_estavel(cena: dict[str, Any]) -> str:
-    """A sala, que SÓ MUDA quando mudam as caixas ou os aparelhos dentro das caixas."""
     chave = html_da_sala(_sem_o_que_pisca(cena))
     if _SALA_NA_TELA.get("chave") != chave:
         _SALA_NA_TELA.update(chave=chave, html=html_da_sala(cena))
@@ -4598,7 +3889,6 @@ _ORDEM_DO_NIVEL = {"": -1, NIVEL_ENGASGA: 0, NIVEL_MEDIO: 1, NIVEL_LISO: 2}
 
 
 def _nivel_seguro(uniq: str, nivel: str, agora: float) -> str:
-    """A COR PIORA NA HORA E MELHORA DEVAGAR (O-HZ-TEM-A-COR-DA-DISTANCIA-01)."""
     antes = _NIVEL_NA_TELA.get(uniq)
     if (antes is None or not nivel or not antes[0]
             or _ORDEM_DO_NIVEL[nivel] <= _ORDEM_DO_NIVEL[antes[0]]
@@ -4614,7 +3904,6 @@ _CAUSA_NA_TELA: dict[str, tuple[str, str]] = {}
 
 def _diagnostico_do_controle(a: dict[str, Any], controles: list[dict[str, Any]],
                              cena: dict[str, Any], segurar: bool, agora: float) -> Diagnostico:
-    """O nível e a causa do movimento de UM controle: o Hz contra o que ELE dava ali, e o sinal."""
     lugar = str(a.get("lugar") or "")
     uid = str(a["id"])
     referencia = a.get("hz_referencia")
@@ -4635,7 +3924,6 @@ def _diagnostico_do_controle(a: dict[str, Any], controles: list[dict[str, Any]],
 
 def _niveis_e_dicas(controles: list[dict[str, Any]], cena: dict[str, Any], segurar: bool,
                     agora: float) -> tuple[list[str], list[str]]:
-    """`(níveis, frases)` na ordem dos controles; a cor segura o pior e a frase vai junto."""
     niveis: list[str] = []
     dicas: list[str] = []
     for a in controles:
@@ -4656,7 +3944,6 @@ def _niveis_e_dicas(controles: list[dict[str, Any]], cena: dict[str, Any], segur
 
 
 def campos_da_secao(cena: dict[str, Any], *, segurar: bool = False) -> dict[str, Any]:
-    """O que o pacote emite para a seção, NA ORDEM: a sala antes dos Hz e das"""
     controles = [a for lug in cena.get("lugares", ()) for a in _moradores(cena, str(lug["id"]))
                  if a.get("tipo") == "controle" and not a.get("esperando") and _no_ar(a)]
     lugares = list(cena.get("lugares") or ())
@@ -4698,7 +3985,6 @@ def campos_da_secao(cena: dict[str, Any], *, segurar: bool = False) -> dict[str,
 
 
 def _ler_o_wifi() -> list[dict[str, Any]] | None:
-    """As redes sem fio ativas e a faixa de cada uma; `None` quando nada se lê."""
     perfil._com_o_src()
     redes = faixa_do_wifi.ler_as_redes()
     if redes is None:
@@ -4708,7 +3994,6 @@ def _ler_o_wifi() -> list[dict[str, Any]] | None:
 
 
 def _ler_as_quedas() -> dict[str, Any] | None:
-    """As quedas do barramento deste boot, por `usb:vid:pid` (o diário do kernel, em fundo)."""
     perfil._com_o_src()
     return queda_do_wifi.ler_as_quedas()
 
@@ -4716,7 +4001,6 @@ def _ler_as_quedas() -> dict[str, Any] | None:
 def _o_wifi_com_as_quedas(
     redes: list[dict[str, Any]], quedas: dict[str, Any] | None
 ) -> list[dict[str, Any]]:
-    """Cada rede lida, com o que o diário diz da placa de cada rede (`quedas`: `{n, min}`)."""
     saida = []
     for rede in redes:
         q = (quedas or {}).get(str(rede.get("chave") or ""))
@@ -4726,7 +4010,6 @@ def _o_wifi_com_as_quedas(
 
 
 def _ler_a_maquina() -> tuple[Any, dict[int, str]]:
-    """O `maquina.json` e os barramentos DESTE boot — os dois que o nome da porta pede."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations.mesa_de_radio import controladores_dos_barramentos
     from hefesto_dualsense4unix.utils.maquina import carregar_maquina
@@ -4764,9 +4047,6 @@ _SUBCATEGORIA_HID = {0x01: "teclado", 0x02: "mouse", 0x03: "controle", 0x04: "co
 
 
 def _tipo_pela_aparencia(aparencia: int | None) -> str:
-    """O tipo pela ``Appearance`` do GAP (a categoria são os 10 bits de cima): é o que um
-    relógio, uma pulseira, um teclado ou um mouse LE tem quando o BlueZ não lhes dá ``Icon`` nem
-    ``Class``."""
     if not isinstance(aparencia, int) or isinstance(aparencia, bool):
         return "outro"
     categoria = aparencia >> 6
@@ -4807,10 +4087,6 @@ def _desenho_pela_classe(classe: int | None) -> str:
 
 def desenho_do_aparelho(tipo: str, classe: int | None, aparencia: int | None,
                         nome: object) -> str:
-    """O desenho do aparelho no «Conectar», mais fino que o tipo: TV, computador, pulseira,
-    balança, saúde e lâmpada. Lê a classe do Bluetooth, depois a aparência do GAP e, por fim, a
-    palavra comum que o aparelho anuncia no nome («Band», «Scale», «TV»), nunca a marca. Só afina
-    o tipo que não diz o que o aparelho é; sem nada a ler, devolve o próprio tipo."""
     if tipo not in TIPOS_QUE_O_DESENHO_AFINA:
         return tipo
     palavras = set(re.findall(r"[a-zà-ú]+", str(nome or "").lower()))
@@ -4822,7 +4098,6 @@ def desenho_do_aparelho(tipo: str, classe: int | None, aparencia: int | None,
 
 
 def _tipo_do_aparelho(icone: str, classe: int | None, aparencia: int | None = None) -> str:
-    """O tipo pelo ``Icon`` do BlueZ primeiro, depois pela classe e pela aparência."""
     pelo_icone = TIPO_PELO_ICONE.get(str(icone or ""))
     if pelo_icone:
         return pelo_icone
@@ -4831,11 +4106,6 @@ def _tipo_do_aparelho(icone: str, classe: int | None, aparencia: int | None = No
 
 
 def _tipo_que_o_usuario_disse(endereco: str) -> str:
-    """O tipo que a pessoa deu a este aparelho do Bluetooth (``""`` quando não deu).
-
-    Lido do ``maquina.json`` pelo ENDEREÇO: a escolha da pessoa vence a adivinhação do ``Icon``, da
-    ``Class`` e da ``Appearance`` e sobrevive à releitura e ao reinício.
-    """
     do_disco = getattr(_declaracao(), "aparelhos", None)
     dado = do_disco.get(_so_hex(endereco).lower()) if isinstance(do_disco, dict) else None
     tipo = str(getattr(dado, "tipo", "") or "")
@@ -4844,13 +4114,6 @@ def _tipo_que_o_usuario_disse(endereco: str) -> str:
 
 def _com_a_categoria_do_enlace(aparelhos: list[dict[str, Any]],
                                enlaces: dict[str, dict[str, Any]]) -> None:
-    """O aparelho conectado que não é controle, com enlace de baixa energia e sem tipo nos três
-    leitores (``Icon``, ``Class``, ``Appearance``) é «Acessório».
-
-    A regra é por fato, nunca por nome ou marca: o enlace LE vem do rádio (``radio_ar``, a chave
-    ``enlaces``), e o tipo, do BlueZ. A junção mora aqui porque é o único lugar em que os dois se
-    encontram (:func:`_tipo_do_aparelho` não vê o enlace).
-    """
     for ap in aparelhos:
         if ap.get("tipo") != "outro" or ap.get("tipo_do_usuario"):
             continue
@@ -4860,7 +4123,6 @@ def _com_a_categoria_do_enlace(aparelhos: list[dict[str, Any]],
 
 
 def _cor_declarada_de(aparelho: str) -> str:
-    """O nome do plástico que a pessoa declarou para este aparelho, ou `""`."""
     try:
         from hefesto_dualsense4unix.integrations.cor_do_plastico import nome_do_aparelho
         from hefesto_dualsense4unix.interface import mesa_viva
@@ -4873,11 +4135,6 @@ def _cor_declarada_de(aparelho: str) -> str:
 
 def _quem_pede_para_parear(central: dict[str, Any], lugares: list[dict[str, Any]],
                            aparelhos_bz: tuple[Any, ...]) -> list[dict[str, str]]:
-    """Os controles conhecidos que pedem para parear (``radio_central.pedindo``), na tela.
-
-    O dono do sinal é a central (conhecido + desconectado + ouvido na varredura); aqui só se
-    dá o nome do controle e o adaptador que o ouve. O nome de fábrica vira «Controle».
-    """
     ids = {str(lug["id"]) for lug in lugares}
     nomes = nome_do_jogador.nomes_dos_aparelhos(aparelhos_bz)
     saida = []
@@ -4899,7 +4156,6 @@ def _quem_pede_para_parear(central: dict[str, Any], lugares: list[dict[str, Any]
 
 
 def _modelo_do_radio(radio: Any) -> str:
-    """`vid:pid` do rádio USB (a chave do que o mapa das portas sabe dele), ou `""`."""
     vid, pid = str(getattr(radio, "vid", "") or ""), str(getattr(radio, "pid", "") or "")
     return f"{vid}:{pid}" if vid or pid else ""
 
@@ -4911,7 +4167,6 @@ _SELO_DA_MAQUINA: list[object] = [None]
 
 
 def _a_maquina_pelo_selo() -> Any:
-    """O `maquina.json` relido quando o arquivo muda (o selo do `stat`), não a cada 5 s."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
 
@@ -4933,12 +4188,10 @@ class _SemMedida:
 
 
 def _a_medida() -> Any:
-    """A medida do tique que monta o pacote agora; fora dele, nenhuma."""
     return _MEDIDA_DO_TIQUE.get() or _SemMedida()
 
 
 def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
-    """A cena da seção pela máquina do usuário — os donos, e nada estimado (R10)."""
     medir = _a_medida()
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import entrada_a_entrada
@@ -5129,7 +4382,6 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
 
 
 def _ler_se_o_radio_parou() -> bool | None:
-    """O ``org.bluez`` está sem dono? Perguntar não o acorda. Sob a suíte, nada: a régua injeta."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import bluez_dbus
 
@@ -5139,9 +4391,6 @@ def _ler_se_o_radio_parou() -> bool | None:
 
 
 def _a_resposta_do_acordar(parado: bool, ha_lugar: bool) -> dict[str, Any]:
-    """O que a gaveta do «Conectar» mostra enquanto o rádio parado acorda: o pulso até o adaptador
-    chegar, e a frase quando ele não liga, quando ligou e caiu, ou quando ligou e não há adaptador
-    nenhum."""
     if not parado:
         _O_ACORDAR["falhou"] = False
         if ha_lugar:
@@ -5158,8 +4407,6 @@ def _a_resposta_do_acordar(parado: bool, ha_lugar: bool) -> dict[str, Any]:
 
 
 def _acordar_o_radio() -> bool:
-    """O clique é o gesto que autoriza acordar o rádio parado, e a leitura nunca o faz. Verdadeiro
-    quando acordou agora; a falha levanta, e a gaveta a diz (:func:`_a_resposta_do_acordar`)."""
     if _ler_se_o_radio_parou() is not True:
         return False
     perfil._com_o_src()
@@ -5177,21 +4424,18 @@ def _acordar_o_radio() -> bool:
 
 
 def _destino_depois_de_acordar(acordou: bool) -> str:
-    """O destino que a tela mostra; o rádio que acordou agora o traz nas próximas voltas."""
     if acordou:
         _O_DESTINO_CHEGOU.wait(PRAZO_DOS_ADAPTADORES_S)
     return str(_CENA_NA_TELA.get("destino_do_conectar") or "")
 
 
 def _onde_espera(lugares: list[dict[str, Any]], aparelhos: list[dict[str, Any]]) -> str | None:
-    """O adaptador em que um movimento espera o gesto do usuário — onde a busca ESTÁ."""
     return next((str(a["lugar"]) for a in aparelhos if a.get("esperando") and a.get("lugar")),
                 None) or next((str(lug["id"]) for lug in lugares if lug.get("conectando")), None)
 
 
 def _o_aberto(lugares: list[dict[str, Any]], aparelhos: list[dict[str, Any]],
               proposta: dict[str, Any] | None = None) -> str | None:
-    """O adaptador aberto no acordeão."""
     if len(lugares) == 1:
         return str(lugares[0]["id"])
     escolhido = _ABERTO.get("lugar", "")
@@ -5204,7 +4448,6 @@ def _o_aberto(lugares: list[dict[str, Any]], aparelhos: list[dict[str, Any]],
 
 
 def _chave_da_ordem(endereco: object) -> str:
-    """A chave do adaptador na ordem gravada: o ENDEREÇO, a chave dele em"""
     perfil._com_o_src()
     from hefesto_dualsense4unix.utils.maquina import chave_do_adaptador
 
@@ -5212,14 +4455,6 @@ def _chave_da_ordem(endereco: object) -> str:
 
 
 def _na_ordem_do_usuario(lugares: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Os adaptadores na ORDEM QUE O USUÁRIO ARRASTOU, gravada no adaptador pelo endereço.
-
-    Decisão de 25/09/2026 (``utils/maquina.AdaptadorDeclarado.ordem``).
-    O adaptador nunca arrastado vem depois, na ordem de sempre.
-
-    A ordem anterior a 28/09/2026 morava no ``gui_prefs``, pela chave do lugar, e vale (traduzida
-    pelos adaptadores da tela) até o usuário arrastar de novo (:func:`_a_ordem_de_antes`).
-    """
     try:
         ordem = [_chave_da_ordem(chave) for chave in _ordem_gravada()]
         ordem = [chave for chave in ordem if chave] or _a_ordem_de_antes(lugares)
@@ -5233,7 +4468,6 @@ def _na_ordem_do_usuario(lugares: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _ordem_gravada() -> list[str]:
-    """A ordem do dono, lida NA HORA: o arrastar reordena a sala no tique"""
     perfil._com_o_src()
     from hefesto_dualsense4unix.utils.maquina import carregar_maquina, ordem_dos_adaptadores
 
@@ -5241,10 +4475,6 @@ def _ordem_gravada() -> list[str]:
 
 
 def _a_ordem_de_antes(lugares: list[dict[str, Any]]) -> list[str]:
-    """A lista do ``gui_prefs`` de antes de 28/09/2026 — pelo LUGAR de cada
-    adaptador (ou pelo endereço do que não tem porta) —, traduzida para o
-    endereço de quem está na tela. Só leitura: quem a leva ao dono é o
-    arrastar (:func:`adaptador_reordenar`)."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.app.gui_prefs import a_ordem_dos_adaptadores_de_antes
 
@@ -5261,7 +4491,6 @@ def _a_ordem_de_antes(lugares: list[dict[str, Any]]) -> list[str]:
 
 
 def _faixas(canais: list[Any]) -> list[tuple[int, int]]:
-    """`[20, 21, 22, 30]` → `[(20, 23), (30, 31)]` — o mapa AFH em faixas."""
     faixas: list[tuple[int, int]] = []
     for c in sorted({int(c) for c in canais if isinstance(c, int) and 0 <= c < CANAIS_DO_BT}):
         if faixas and faixas[-1][1] == c:
@@ -5272,13 +4501,11 @@ def _faixas(canais: list[Any]) -> list[tuple[int, int]]:
 
 
 def _grupo_da_porta(caminho: str) -> str:
-    """As portas que dividem o mesmo hub — é a proximidade física que conta."""
     pai = caminho.rsplit(".", 1)[0] if "." in caminho else ""
     return pai or "Direto no computador"
 
 
 def _ainda_espera(m: dict[str, Any], agora: float, busca_em: str = "") -> bool:
-    """Este movimento ainda segura a tela: «esperando», e há menos de"""
     if m.get("estado") != "esperando":
         return False
     if not m.get("aparelho") and busca_em:
@@ -5287,7 +4514,6 @@ def _ainda_espera(m: dict[str, Any], agora: float, busca_em: str = "") -> bool:
 
 
 def _prazo_desde(m: dict[str, Any]) -> float:
-    """O começo do prazo, o mesmo da central: o ``Pair`` que deu, senão o começo do movimento."""
     return float(m.get("prazo_desde") or m.get("quando") or 0.0)
 
 
@@ -5301,28 +4527,6 @@ def _os_que_nao_conectaram(ctx: Contexto, movimentos: list[dict[str, Any]], agor
                            no_ar: frozenset[str] = frozenset(),
                            pareados: frozenset[tuple[str, str]] = frozenset(),
                            ) -> list[dict[str, Any]]:
-    """A linha «Não Conectou» de cada APARELHO que não chegou e não está no ar.
-
-    Não chegou é a central dizendo «não chegou» (qualquer motivo, menos a recusa do um-por-vez, que
-    não começou nada, e a busca que o usuário desligou), ou o «esperando» que passou de
-    :data:`ESPERA_NA_TELA_S`.
-
-    A linha tem aparelho (ESQUECER-E-LIMPAR-AS-CONEXOES-01, D-3009-A-LINHA-TEM-APARELHO,
-    30/09/2026): a busca que ninguém respondeu (movimento sem endereço) virava «DualSense · Não
-    Conectou», com o desenho do controle, a borda laranja e a caixa que abria:
-    o «controle fantasma».
-
-    Agora a linha só existe enquanto há aparelho de verdade que não chegou e não está no ar em
-    adaptador nenhum, por transporte nenhum (``no_ar``: o ``Connected`` do BlueZ e o ``uniq`` do
-    daemon, o cabo também), e some no tique em que ele aparece. Uma por aparelho, como a central
-    guarda: o «Conectar» seguinte no mesmo adaptador não apaga a linha de quem ficou sem casa. O fim
-    da busca sem ninguém é dito no «Procurar».
-
-    A meia chave é da central e a tela só mostra (achado 8 da auditoria de 26/09,
-    A-CAIXA-FICA-ONDE-O-USUARIO-ABRIU-01): quem tira a chave do ``Pair`` que não conectou é a
-    central, antes do «não chegou» (``central_do_radio._esquecer_a_meia_chave``), e quem tira a
-    linha é o X da linha (``radio.dispensar``).
-    """
     da_mesa = {_so_hex(str(e.get("uniq") or "")): e for e in ctx.mesa}
     linhas: list[dict[str, Any]] = []
     for m in movimentos:
@@ -5356,7 +4560,6 @@ def _os_que_nao_conectaram(ctx: Contexto, movimentos: list[dict[str, Any]], agor
 
 
 def _ler_os_zumbis() -> dict[str, Any]:
-    """O último veredito do vigia de zumbis, do arquivo que ele grava quando o veredito muda."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.daemon.subsystems.conexoes import ler_o_diario
 
@@ -5365,7 +4568,6 @@ def _ler_os_zumbis() -> dict[str, Any]:
 
 def _os_que_nao_viraram_controle(diario: dict[str, Any] | None, enderecos: list[str],
                                  falhas: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """A linha «Não Conectou» do controle que conectou no rádio e NÃO virou controle."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.daemon.subsystems.conexoes import o_diario_e_fresco
 
@@ -5402,8 +4604,6 @@ def _os_que_nao_viraram_controle(diario: dict[str, Any] | None, enderecos: list[
 
 
 def _a_cara_do_controle(eu: dict[str, Any]) -> dict[str, Any]:
-    """A cor do plástico, o nome e o jogador do controle na mesa: a linha dele na sala os
-    leva igual, no rádio ou no cabo (a identidade é do controle, não do transporte)."""
     cor = _hex_do_plastico(str(eu.get("cor") or ""))
     nome_da_cor = str(eu.get("nome") or "")
     return {
@@ -5417,7 +4617,6 @@ def _os_desligados(aparelhos_bz: tuple[Any, ...], endereco_do_caminho: dict[str,
                    ja: list[dict[str, Any]],
                    no_usb: frozenset[str] = frozenset(),
                    da_mesa: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-    """Os aparelhos com pareamento NESTE adaptador e fora do ar — o item 3: o"""
     no_ar = {_so_hex(a.endereco) for a in aparelhos_bz if a.conectado is True}
     vivos = {_so_hex(str(a["id"])) for a in ja if not a.get("nao_conectou")}
     falhas = {(_so_hex(str(a.get("aparelho") or "")), a["lugar"])
@@ -5458,13 +4657,11 @@ def _os_desligados(aparelhos_bz: tuple[Any, ...], endereco_do_caminho: dict[str,
 
 
 def _com_dois_pontos(valor: object) -> str:
-    """``AABBCC0000A1`` ou ``aa:bb:…`` → ``aa:bb:cc:00:00:a1``; ``""`` sem forma."""
     h = _so_hex(str(valor or ""))
     return ":".join(h[i:i + 2] for i in range(0, 12, 2)) if len(h) == 12 else ""
 
 
 def _esquecer_o_pareamento(lugar: str, aparelho: str) -> Any:
-    """O pareamento de ``aparelho`` em ``lugar`` sai — pelo dono do «Esquecer»"""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import gesto_de_pareamento
 
@@ -5474,7 +4671,6 @@ def _esquecer_o_pareamento(lugar: str, aparelho: str) -> Any:
 
 def _a_taxa_da_ponte(da_ponte: dict[tuple[str, str], dict[str, Any]], uniq: str,
                      ponte: object) -> dict[str, Any]:
-    """`hz_ponte` e `ponte_cedendo` da ponte que o controle tem de pé (som ou vibração)."""
     tipo = {"som": "som", "haptica": "vibracao"}.get(str(ponte), "")
     publicada = da_ponte.get((_so_hex(uniq), tipo)) if tipo else None
     if publicada is None:
@@ -5487,8 +4683,6 @@ def _a_taxa_da_ponte(da_ponte: dict[tuple[str, str], dict[str, Any]], uniq: str,
 def _a_proposta_da_cena(
     publicada: object, aparelhos: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
-    """`radio_central.proposta` na forma da cena: o controle pelo id da tela e o destino; pelo
-    sinal, também a marca e os dois dBm (o Equilibrar diz «sinal fraco»)."""
     if not isinstance(publicada, dict) or not publicada:
         return None
     dono = next((a for a in aparelhos
@@ -5505,7 +4699,6 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
                        esperando: list[dict[str, Any]], aparelhos_bz: tuple[Any, ...],
                        endereco_do_caminho: dict[str, str],
                        enderecos: list[str]) -> list[dict[str, Any]]:
-    """Os controles pelo `state_full` (as quatro chaves por controle) e o resto pelo BlueZ."""
     da_mesa = {str(m.get("uniq") or ""): m for m in ctx.mesa}
     alem = {_so_hex(str(p.get("uniq") or "")): (p.get("tipo"), bool(p.get("alem_do_limite")))
             for publicado in governador.values()
@@ -5601,7 +4794,6 @@ _NUMERO_DA_CHEGADA = [0]
 
 def _na_ordem_da_chegada(vistos: dict[tuple[str, str], dict[str, Any]],
                          buscas: dict[str, object]) -> list[dict[str, Any]]:
-    """As linhas de ``vistos`` na ordem em que cada adaptador as viu chegar."""
     for onde in set(_CHEGADAS) | {onde for onde, _ in vistos} | set(buscas):
         guardada = _CHEGADAS.get(onde)
         if guardada is None or guardada[0] != buscas.get(onde):
@@ -5623,23 +4815,6 @@ def _na_ordem_da_chegada(vistos: dict[tuple[str, str], dict[str, Any]],
 def _perto(aparelhos_bz: tuple[Any, ...], adaptadores_bz: tuple[Any, ...],
            ja: list[dict[str, Any]],
            buscas: dict[str, object] | None = None) -> list[dict[str, Any]]:
-    """O que CADA rádio está vendo e não está ligado — as listas do «Conectar».
-
-    Uma linha por adaptador que viu o aparelho, com o sinal medido POR ELE
-    (D-3009-A-LISTA-E-DO-ADAPTADOR-ACESO, 30/09/2026, a validar pelo usuário). A lista antiga era
-    por endereço só: o mesmo aparelho visto por dois ficava com o sinal do último que o BlueZ listou
-    e o «Parear» mandava o chip aceso como destino de um aparelho que ele talvez nunca tivesse
-    visto. O painel desenha só as do adaptador do chip aceso (:func:`_moldes_de_painel`).
-
-    ``buscas`` é ``{adaptador: quem busca ali}`` (a identidade da busca do Hefesto em cada
-    adaptador); quando muda, a ordem daquele adaptador recomeça (:func:`_na_ordem_da_chegada`).
-
-    Quem é controle e o nome da linha (O-PAREAR-ESPERA-O-CLIQUE-01): o tipo pergunta à classe, ao
-    ``Icon`` e só então ao ``Modalias`` (:func:`em_fundo.e_controle_do_bluez`, o dono da central);
-    antes de parear o BlueZ não tem o ``Modalias`` do DualSense e a linha caía no desenho genérico.
-    O nome é o que o usuário deu ou o aparelho anuncia (:func:`nome_do_jogador.nomes_por_endereco`);
-    sem ele, «DualSense» ou a palavra do tipo, nunca o endereço.
-    """
     ligados = {_so_hex(a["id"]) for a in ja}
     adaptador_de = {str(getattr(a, "caminho", "")): nome_do_jogador.mac(a.endereco)
                     for a in adaptadores_bz}
@@ -5665,15 +4840,10 @@ def _perto(aparelhos_bz: tuple[Any, ...], adaptadores_bz: tuple[Any, ...],
 
 
 def _os_que_o_bluez_conhece(cena: dict[str, Any]) -> list[dict[str, Any]]:
-    """Os adaptadores da lista que o BlueZ descreve: a central só aceita destino que está em
-    `dono.adaptadores()`, e o endereço que só apareceu no `radio_ar` ou no `radio_governador`
-    recebe `sem_destino`."""
     return [lug for lug in cena["lugares"] if lug.get("no_bluez", True)]
 
 
 def _destino_do_conectar(cena: dict[str, Any]) -> str:
-    """O destino do «Conectar»: o adaptador ABERTO na lista, e nenhum outro; só entre os que o
-    BlueZ conhece, e vazio quando nenhum (a central escolhe)."""
     conhecidos = _os_que_o_bluez_conhece(cena)
     if not conhecidos:
         return ""
@@ -5683,7 +4853,6 @@ def _destino_do_conectar(cena: dict[str, Any]) -> str:
 
 
 def _destino_da_central(cena: dict[str, Any], st: dict[str, Any]) -> str:
-    """A D8 (`plano_de_radio.ordem_dos_destinos`): o destino quando nenhum"""
     conhecidos = _os_que_o_bluez_conhece(cena)
     if not conhecidos:
         return ""
@@ -5708,7 +4877,6 @@ _FECHADOS: set[str] = set()
 
 
 def _abrir_na_tela(lid: str | None) -> None:
-    """Abre ``lid`` (ou fecha todos, com ``None``) e move o destino junto, na"""
     _ABERTO["lugar"] = lid
     _CENA_NA_TELA["aberto"] = lid
     if lid:
@@ -5725,12 +4893,10 @@ def _laco() -> Any:
 
 
 def contador_da_cerimonia(passo: object, total: object) -> str:
-    """«Entrada 3 de 7»: conta passos da cerimônia, e o desenho da aba o lê daqui."""
     return f"Entrada {passo} de {total}"
 
 
 def _campos_da_cerimonia() -> dict[str, Any]:
-    """As três telas do «Mapear entrada a entrada», pelo laço (ENTRADA-A-ENTRADA-02)."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import entrada_a_entrada as ee
     from hefesto_dualsense4unix.interface import calibracao_das_entradas as calib
@@ -5752,7 +4918,6 @@ def _campos_da_cerimonia() -> dict[str, Any]:
 
 
 def campos_do_radio(ctx: Contexto) -> dict[str, Any]:
-    """Os campos da seção rádio e adaptadores, pela cena da máquina do usuário."""
     global _CENA_NA_TELA
     medir = _a_medida()
     with medir.parte("cena"):
@@ -5786,7 +4951,6 @@ def _aparelho_na_tela(alvo: str) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "abrir-adaptador")
 def abrir_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """A seta do adaptador: fecha ou reabre as linhas dele, sem mexer nos outros."""
     lid = str(_lugar_na_tela(o)["id"])
     if len(_CENA_NA_TELA.get("lugares") or ()) == 1:
         return {"armou": True}
@@ -5800,18 +4964,6 @@ def abrir_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "adaptador-reordenar", grava="guardar_ordem_dos_adaptadores")
 def adaptador_reordenar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A ordem das caixas que o usuário arrastou — gravada, e a sala nasce nessa ordem.
-
-    Decisão de 25/09/2026:
-    segurar a área do conector e arrastar para mudar a ordem entre eles.
-
-
-    O roteiro da página solta a caixa no lugar e manda a ordem NOVA, de cima para baixo, pelos
-    ``data-id`` (o endereço de cada adaptador), que vai para o adaptador pelo dono do nome dele
-    (``utils/maquina.guardar_ordem_dos_adaptadores``, desde 28/09/2026; antes ia para o
-    ``gui_prefs``, pelo lugar, e a lista de lá sai aqui). Id que não está na tela recusa: a ordem
-    nunca inventa adaptador.
-    """
     ids = str(o.get("valor") or "").split()
     na_tela = {str(lug["id"]): lug for lug in _CENA_NA_TELA.get("lugares") or ()}
     if not ids or any(i not in na_tela for i in ids):
@@ -5829,7 +4981,6 @@ def adaptador_reordenar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _gravar_o_nome(endereco: str, nome: str) -> Any:
-    """O nome é do ADAPTADOR, pelo endereço, e mora no `maquina.json`; o `Alias`"""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations.entrada_a_entrada import dar_nome_ao_adaptador
 
@@ -5840,13 +4991,11 @@ def _gravar_o_nome(endereco: str, nome: str) -> Any:
 
 
 def _so_o_foco(o: dict[str, Any]) -> bool:
-    """O clique que só POSICIONA o cursor num campo de nome: o ouvinte do piloto"""
     return str(o.get("evento") or "") == "click"
 
 
 @gesto("08-conexoes.html", GESTO_DO_APELIDO, grava="dar_nome_ao_adaptador")
 def adaptador_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O nome que o usuário dá ao adaptador — dele, pelo endereço, e vai com ele."""
     if _so_o_foco(o):
         return {"armou": True}
     lug = _lugar_na_tela(o)
@@ -5860,16 +5009,6 @@ def adaptador_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, An
 
 
 def _alias_do_aparelho(endereco: str, nome: str) -> Any:
-    """O `Alias` de um APARELHO no BlueZ, pelo dono (`bluez_dbus`), em TODOS os objetos dele.
-
-    O nome é do aparelho e o BlueZ o guarda por adaptador. A função escrevia no PRIMEIRO objeto da
-    árvore: com o controle pareado em dois adaptadores o nome ia para o de onde ele não estava e a
-    tela lia o outro (lista de 25/09, passo a2: o nome renomeado não aparecia). Agora vai
-    para todos e vale onde ele reconectar. Nome vazio devolve o de fábrica (o BlueZ faz isso com o
-    ``Alias`` em branco) e a tela volta
-    ao «Player N».
-    Devolve a primeira escrita que deu, ou a primeira recusa quando nenhuma deu.
-    """
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import bluez_dbus
 
@@ -5884,13 +5023,6 @@ def _alias_do_aparelho(endereco: str, nome: str) -> Any:
 
 
 def _dar_o_nome_ao_controle(endereco: str, nome: str) -> None:
-    """O nome do jogador mora no `maquina.json`, por endereço; o `Alias` do BlueZ o espelha.
-
-    Vale no cabo e sem Bluetooth: o espelho só sai quando o BlueZ conhece o aparelho, e a recusa
-    dele não desfaz o nome gravado. Nome vazio devolve antes o `Alias` de fábrica e só então
-    esquece o nome: o BlueZ que conhece o aparelho e recusa recusa o gesto, porque o `Alias`
-    herdado voltaria a ser o nome.
-    """
     perfil._com_o_src()
     from hefesto_dualsense4unix.utils.maquina import gravar_o_nome_do_controle
 
@@ -5912,7 +5044,6 @@ def _dar_o_nome_ao_controle(endereco: str, nome: str) -> None:
 
 @gesto("08-conexoes.html", "aparelho-renomear", grava="escrever_propriedade")
 def aparelho_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O nome de um aparelho — Sala, Caixa de som — no `Alias`; o do controle, no `maquina.json`."""
     if _so_o_foco(o):
         return {"armou": True}
     ap = _aparelho_na_tela(str(o.get("alvo") or ""))
@@ -5938,7 +5069,6 @@ def aparelho_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any
 
 
 def _mover(p: Any, aparelho: str | None, destino: str) -> dict[str, Any]:
-    """`radio.mover` pelo dono (a central) — SEMPRE com o destino que a tela mostrou."""
     if _CENA_NA_TELA.get("ocupado"):
         raise RuntimeError("outro movimento está esperando PS + Create")
     _acordar_o_radio()
@@ -5946,7 +5076,6 @@ def _mover(p: Any, aparelho: str | None, destino: str) -> dict[str, Any]:
 
 
 def _pedir_ao_radio(p: Any, aparelho: str | None, destino: str) -> dict[str, Any]:
-    """O pedido do `radio.mover`, sem a trava da tela: a resposta é da central."""
     parametros: dict[str, Any] = {"destino": destino}
     if aparelho:
         parametros["aparelho"] = aparelho
@@ -5959,7 +5088,6 @@ def _pedir_ao_radio(p: Any, aparelho: str | None, destino: str) -> dict[str, Any
 
 @gesto("08-conexoes.html", "confirmar-mudanca", grava="radio.mover")
 def confirmar_mudanca(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Mover» (e «Mover e ligar»): o aparelho vai para o destino da pergunta."""
     alvo, destino = str(o.get("alvo") or ""), str(o.get("destino") or "")
     if not alvo or not destino:
         raise ValueError("a pergunta não disse quem vai nem para onde")
@@ -5976,7 +5104,6 @@ def _ligar_aqui(p: Any, uniq: str) -> None:
 
 @gesto("08-conexoes.html", "ligar-mesmo-assim", grava="radio.ponte.ligar_aqui")
 def ligar_mesmo_assim(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Ligar aqui»: a terceira ponte sobe no adaptador cheio, marcada além do limite (R4)."""
     alvo = str(o.get("alvo") or "")
     if not alvo:
         raise ValueError("a pergunta não disse qual controle")
@@ -5985,8 +5112,6 @@ def ligar_mesmo_assim(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "conectar-aparelho", grava="radio.mover")
 def conectar_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Conectar»: sem alvo, abre o painel, acorda o rádio parado e liga a busca no adaptador da
-    tela (sem adaptador, ou com o rádio acordando agora, só abre); com alvo, conecta o achado."""
     alvo = str(o.get("alvo") or "")
     if not alvo:
         acordou = _acordar_o_radio()
@@ -6007,7 +5132,6 @@ def conectar_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any
 
 
 def _escolher_na_busca(p: Any, alvo: str) -> dict[str, Any] | None:
-    """O clique do usuário numa linha do «Conectar» com a busca de pé: a ESCOLHA."""
     busca = _onde_espera(_CENA_NA_TELA.get("lugares") or [], _CENA_NA_TELA.get("aparelhos") or [])
     if not busca:
         return None
@@ -6018,7 +5142,6 @@ def _escolher_na_busca(p: Any, alvo: str) -> dict[str, Any] | None:
 
 @gesto("08-conexoes.html", "parear-aparelho", grava="radio.mover")
 def parear_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Parear» um aparelho que o rádio achou: com a busca de pé, a escolha"""
     alvo = str(o.get("alvo") or "")
     if not alvo:
         raise ValueError("o clique não disse qual aparelho")
@@ -6030,7 +5153,6 @@ def parear_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "escolher-adaptador", grava="radio.mover")
 def escolher_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O chip do «Conectar»: ABRE o adaptador escolhido, que é o destino."""
     lug = _lugar_na_tela(o)
     lid = str(lug["id"])
     busca = _onde_espera(_CENA_NA_TELA.get("lugares") or [], _CENA_NA_TELA.get("aparelhos") or [])
@@ -6043,7 +5165,6 @@ def escolher_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, An
 
 
 def _linha_na_tela(o: dict[str, Any]) -> dict[str, Any]:
-    """A linha do clique pelo par ``(alvo, lugar)``: o mesmo controle desligado"""
     alvo = str(o.get("alvo") or "")
     lugar = str(o.get("lugar") or o.get("destino") or "")
     ap = next((a for a in _CENA_NA_TELA.get("aparelhos", ())
@@ -6055,7 +5176,6 @@ def _linha_na_tela(o: dict[str, Any]) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "tentar-de-novo", grava="radio.mover")
 def tentar_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Tentar de Novo»: o mesmo «Conectar», no MESMO adaptador da linha — e em"""
     lug = _lugar_na_tela(o)
     lid = str(lug["id"])
     linhas = [ap for ap in _CENA_NA_TELA.get("aparelhos", ())
@@ -6074,9 +5194,6 @@ def tentar_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "parear-de-novo", grava="esquecer_o_pareamento")
 def parear_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Parear de Novo»: o controle que o BlueZ ainda tem pareado aqui e não conectou
-    (a chave dele foi apagada, ele está em modo de parear): o pareamento velho sai
-    e a busca abre neste adaptador, onde ele chega como novo."""
     lug = _lugar_na_tela(o)
     lid = str(lug["id"])
     linhas = [ap for ap in _CENA_NA_TELA.get("aparelhos", ())
@@ -6102,9 +5219,6 @@ def parear_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "parear-o-pedido", grava="radio.mover")
 def parear_o_pedido(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O «Parear» do cartão do controle que pede para parear: o mesmo ``radio.mover`` do
-    «Mover», no adaptador que o ouve — a central tira o par velho do destino, espera o
-    controle (ele já está em modo de parear), pareia, confere e esquece a origem."""
     alvo, destino = nome_do_jogador.mac(o.get("alvo")), nome_do_jogador.mac(o.get("destino"))
     pedido = next((x for x in _CENA_NA_TELA.get("pedindo") or ()
                    if x.get("aparelho") == alvo and x.get("lugar") == destino), None)
@@ -6116,7 +5230,6 @@ def parear_o_pedido(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 
 def _tirar_a_linha(p: Any, ap: dict[str, Any]) -> dict[str, Any]:
-    """A linha «Não Conectou» sai — na CENTRAL (``radio.dispensar``,"""
     if not ap.get("aparelho"):
         _DISPENSADOS.add(str(ap.get("chave") or ""))
         return {"armou": True}
@@ -6129,7 +5242,6 @@ def _tirar_a_linha(p: Any, ap: dict[str, Any]) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "dispensar-linha", grava="radio.dispensar")
 def dispensar_linha(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O X da linha «Não Conectou»: tira a linha, e só essa — não esquece nada"""
     ap = _linha_na_tela(o)
     if not _tem_x(ap):
         raise ValueError("só a linha «Não Conectou» tem o X")
@@ -6137,7 +5249,6 @@ def dispensar_linha(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 
 def _o_adaptador_foi_descrito(ap: dict[str, Any]) -> bool:
-    """O balão do X só nasce no adaptador que o BlueZ já descreveu (``sabido``,"""
     lug = next((lug for lug in _CENA_NA_TELA.get("lugares", ())
                 if str(lug.get("id")) == str(ap.get("lugar"))), None)
     return lug is not None and bool(lug.get("sabido", True))
@@ -6145,7 +5256,6 @@ def _o_adaptador_foi_descrito(ap: dict[str, Any]) -> bool:
 
 @gesto("08-conexoes.html", "aparelho-menu")
 def aparelho_menu(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O X da linha: a página abre o balão (o «Esquecer»), e nada muda aqui."""
     ap = _linha_na_tela(o)
     if not _tem_menu(ap):
         raise ValueError("esta linha não tem menu")
@@ -6155,7 +5265,6 @@ def aparelho_menu(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 
 def _por_que_o_radio_esta_ocupado() -> str:
-    """A razão de a escrita no BlueZ esperar: a busca ligada, ou um controle que chega."""
     if _CENA_NA_TELA.get("procurando") == PROCURAR_LIGADO:
         return DESLIGUE_O_PROCURAR
     return "esperando um controle chegar"
@@ -6163,7 +5272,6 @@ def _por_que_o_radio_esta_ocupado() -> str:
 
 @gesto("08-conexoes.html", "confirmar-esquecer", grava="esquecer_o_pareamento")
 def confirmar_esquecer(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Esquecer» do balão do X: o pareamento DESTE aparelho NESTE adaptador"""
     ap = _linha_na_tela(o)
     if not _pode_esquecer(ap):
         raise ValueError("esta linha não tem o que esquecer")
@@ -6178,7 +5286,6 @@ def confirmar_esquecer(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "equilibrar-radio")
 def equilibrar_radio(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Equilibrar»: a proposta da central abre a pergunta; sem proposta, treme (R8)."""
     if _CENA_NA_TELA.get("ocupado"):
         raise RuntimeError("esperando um controle chegar")
     if not _CENA_NA_TELA.get("proposta"):
@@ -6187,7 +5294,6 @@ def equilibrar_radio(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]
 
 
 def _ligar_a_busca(p: Any, ligada: bool, destino: str) -> dict[str, Any]:
-    """O ``radio.busca.set`` com valor absoluto, e o verde só com a resposta"""
     if ligada:
         _acordar_o_radio()
     parametros: dict[str, Any] = {"ligada": ligada}
@@ -6209,7 +5315,6 @@ def _ligar_a_busca(p: Any, ligada: bool, destino: str) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "radio-procurar", grava="radio.busca.set")
 def radio_procurar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O «Procurar»: liga e desliga a busca do rádio (O-CONECTAR-E-UM-INTERRUPTOR-01)."""
     if str(o.get("evento") or "click") != "click":
         return None
     agora = str(_CENA_NA_TELA.get("procurando") or TRAVESSAO_DO_PROCURAR)
@@ -6225,19 +5330,16 @@ def radio_procurar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] |
 
 
 def _so_abre() -> dict[str, Any]:
-    """Os gestos que só ABREM o que já veio pintado: a página abre, o Python"""
     return {"armou": True}
 
 
 @gesto("08-conexoes.html", "cancelar-mudanca")
 def cancelar_mudanca(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Cancelar» a pergunta: nada muda no rádio."""
     return _so_abre()
 
 
 @gesto("08-conexoes.html", "sugerir-alocacao")
 def sugerir_alocacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """A lâmpada: a proposta da central para este adaptador (a página a mostra)."""
     lug = _lugar_na_tela(o)
     proposta = _CENA_NA_TELA.get("proposta") or {}
     if proposta.get("destino") != lug["id"]:
@@ -6247,13 +5349,11 @@ def sugerir_alocacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]
 
 @gesto("08-conexoes.html", "aceitar-sugestao")
 def aceitar_sugestao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Mover» do balão: abre a MESMA pergunta de todo mover (R7)."""
     return _so_abre()
 
 
 @gesto("08-conexoes.html", "custo-mic", grava="mic_canal_set_detalhado")
 def custo_mic(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O microfone de um controle: o MESMO ato do 🎙 da aba Controles (D-12)."""
     uniq = str(o.get("alvo") or "")
     if not uniq or not ctx.por_uniq(uniq):
         raise ValueError("o clique não disse em qual controle")
@@ -6262,14 +5362,12 @@ def custo_mic(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "entrada-comecar")
 def entrada_comecar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """Abrir a âncora começa o laço, no lugar que a âncora trouxe."""
     _laco().comecar(str(o.get("alvo") or "") or None)
     return {"armou": True}
 
 
 @gesto("08-conexoes.html", "entrada-face", grava="responder")
 def entrada_face(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A resposta de produto — uma das quatro faces do produto —, gravada na hora."""
     face = str(o.get("face") or o.get("valor") or "")
     gravacao = _laco().responder(face)
     em_fundo.esquecer("maquina")
@@ -6279,28 +5377,24 @@ def entrada_face(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "entrada-pular")
 def entrada_pular(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Não sei onde fica»: não grava, e não pergunta de novo nesta vez."""
     _laco().pular()
     return {"armou": True}
 
 
 @gesto("08-conexoes.html", "entrada-levantar")
 def entrada_levantar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Vou mostrar agora»: a fase em pé."""
     _laco().levantar()
     return {"armou": True}
 
 
 @gesto("08-conexoes.html", "entrada-nao-alcanco", grava="nao_alcanco")
 def entrada_nao_alcanco(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Não alcanço»: a vaga sai da conta de vez."""
     _laco().nao_alcanco()
     em_fundo.esquecer("maquina")
 
 
 @gesto("08-conexoes.html", "entrada-parar")
 def entrada_parar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Já chega por hoje»: fecha, e nada se perde — cada resposta já foi."""
     _laco().parar()
     return {"armou": True}
 
@@ -6314,21 +5408,21 @@ METODOS = {"controller.target.set", "radio.mover", "radio.ponte.ligar_aqui",
 PAGINA = "08-conexoes.html"
 PISO_DA_ABA = 59
 PROVAS = [
-    {"pagina": PAGINA, "gesto": "alvo", "clique": {},  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "alvo", "clique": {},
      "chama": [("chamar_detalhado", ["controller.target.set"], {"index": 0})]},
-    {"pagina": PAGINA, "gesto": "sala-altura", "clique": {"modo": "acima"},  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "sala-altura", "clique": {"modo": "acima"},
      "chama": [("machine_declare", [{"mesa": {"altura_da_antena": "acima"}}], {})]},
-    {"pagina": PAGINA, "gesto": "sala-visada", "clique": {"modo": ""},  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "sala-visada", "clique": {"modo": ""},
      "chama": [("machine_declare", [{"mesa": {"linha_de_visada": None}}], {})]},
-    {"pagina": PAGINA, "gesto": "externo-modo",  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "externo-modo",
      "clique": {"externo": "aa:bb:cc:00:00:01", "valor": "switch"},
      "chama": [("machine_declare",
                 [{"controles": {"aabbcc000001": {"modo": "switch"}}}], {})]},
-    {"pagina": PAGINA, "gesto": "externo-botoes",  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "externo-botoes",
      "clique": {"externo": "aa:bb:cc:00:00:01", "valor": "nintendo"},
      "chama": [("machine_declare",
                 [{"controles": {"aabbcc000001": {"botoes": "nintendo"}}}], {})]},
-    {"pagina": PAGINA, "gesto": "externo-cor",  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "externo-cor",
      "clique": {"externo": "aa:bb:cc:00:00:01", "valor": "Cosmic Red"},
      "chama": [("machine_declare",
                 [{"controles": {"aabbcc000001": {"cor": "Cosmic Red"}}}], {})]},
@@ -6374,7 +5468,6 @@ RAZAO_DO_SEM_ECO: dict[str, str] = {
 SEM_ECO = tuple(RAZAO_DO_SEM_ECO)
 
 
-CERTO = "✓"
 _SVG_DO_SELO = (
     '<svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" '
     'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '
@@ -6423,13 +5516,6 @@ MODO_PELO_HEFESTO = "Pelo Hefesto"
 
 
 def modo_da_fileira(st: dict[str, Any]) -> str:
-    """O «Modo de conexão» da linha: o nome do chip aceso na aba Jogar.
-
-    O pedido diz *«Modo de conexão (DualSense)»*, o modo escolhido na fileira da Jogar, não a
-    posição do interruptor. O dono do chip aceso é `a01_jogar._estado_da_tela` e o nome vem de
-    `painel.CHIPS_DA_ESCADA`. Com o Hefesto desligado a palavra é a do interruptor (``Nativo``); sem
-    leitura, ``Pelo Hefesto``, verdade enquanto o daemon responde.
-    """
     if st.get("native_mode"):
         return MODO_NATIVO
     try:
@@ -6451,11 +5537,6 @@ def modo_da_fileira(st: dict[str, Any]) -> str:
 def itens_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
                     declaracao: Any, modo: str | None = None,
                     ) -> tuple[ItemDoDiagnostico, ItemDoDiagnostico]:
-    """O microfone e o «Visto como» de UM controle, linhas do Diagnóstico desde 01/12/2026.
-
-    `c` é a entrada do daemon, `eu` a da mesa, `st` o estado inteiro; todo transporte e todo modo.
-    Do microfone, só o estado (D-O-ESCOPO-DO-MIC-SAIU-DA-08).
-    """
     uniq = str(c.get("uniq") or "")
     via = str(c.get("transport") or "").lower()
     audio_lido = c.get("audio")
@@ -6480,7 +5561,6 @@ def itens_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
 
 
 def html_dos_selos(selos: list[tuple[str, bool, str]]) -> str:
-    """Os ícones de estado do cartão: sempre os mesmos, apagados, e acesos quando ligados agora."""
     return '<span class="gc-selos">' + "".join(
         f'<span class="gc-selo{" on" if aceso else ""}" role="img" '
         f'aria-label="{html.escape(dica, quote=True)}" '
@@ -6496,15 +5576,12 @@ SOM_SEM_LEITURA = "Sem leitura"
 
 
 def fala_da_via(via: str) -> str:
-    """«Pelo USB», «Pelo BT»: o transporte na palavra do dono (``palavra_do_transporte``)."""
     from hefesto_dualsense4unix.app.actions.home_actions import palavra_do_transporte
     return f"Pelo {palavra_do_transporte(via)}"
 
 
 def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
                     declaracao: Any, modo: str | None = None) -> str:
-    """A bateria, o microfone, o alto-falante e o modo de UM controle, em ícones; na frente, a via
-    quando é cabo ou rádio (`VIAS_COM_SELO`)."""
     via = str(c.get("transport") or eu.get("via") or "").upper()
     bateria = _texto_da_bateria(c.get("battery_pct"))
     lida = bool(bateria) and bateria != TRAVESSAO_DA_LINHA
@@ -6530,7 +5607,6 @@ _SO_O_NUMERO = re.compile(r"\s*p\s*\d+\s*", re.IGNORECASE)
 
 @gesto("08-conexoes.html", "dono-renomear", grava="escrever_propriedade")
 def dono_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O nome do jogador dono do controle: grava no ``maquina.json`` e espelha no `Alias`."""
     uniq = _uniq(o)
     if not uniq:
         raise ValueError("dono-renomear: o clique não disse em qual controle")
@@ -6564,7 +5640,6 @@ def _o_mapa() -> Any:
 
 
 def _ler_o_censo_agora() -> Any:
-    """`ler_o_barramento`, guardado em `_CENSO` quando responde. BLOQUEIA:"""
     global _CENSO
     try:
         perfil._com_o_src()
@@ -6579,7 +5654,6 @@ def _ler_o_censo_agora() -> Any:
 
 
 def html_da_porta_medida(porta: dict[str, Any] | None) -> str:
-    """O que o Hefesto mediu da porta da vez, em pares «o quê · valor»."""
     if not porta:
         return '<i class="nada"></i>'
     fatos = [("Entrada", str(porta.get("rotulo") or ""))]
@@ -6598,12 +5672,10 @@ def html_da_porta_medida(porta: dict[str, Any] | None) -> str:
 
 
 def _mapeadas(portas: Any) -> list[dict[str, Any]]:
-    """As entradas do mapa que já têm número, na ordem do dono (`ler_o_mapa`:"""
     return [p for p in (portas or []) if isinstance(p, dict) and p.get("numero")]
 
 
 def html_das_entradas_mapeadas(portas: Any) -> str:
-    """As entradas já mapeadas, uma por linha: o nome e onde fica."""
     mapeadas = _mapeadas(portas)
     if not mapeadas:
         return '<li class="vazio">Nenhuma ainda.</li>'
@@ -6626,7 +5698,6 @@ def html_das_entradas_mapeadas(portas: Any) -> str:
 
 
 def conta_das_mapeadas(portas: Any) -> str:
-    """«15 entradas mapeadas.» — a conta da MESMA lista do disco."""
     quantas = len(_mapeadas(portas))
     if not quantas:
         return ""
@@ -6634,7 +5705,6 @@ def conta_das_mapeadas(portas: Any) -> str:
 
 
 def campos_do_mapear(foto: dict[str, Any] | None = None) -> dict[str, str]:
-    """Os campos da tela do Mapear, a partir da foto do dono."""
     if foto is None:
         try:
             foto = _o_mapa().foto_sem_esperar()
@@ -6656,7 +5726,6 @@ def campos_do_mapear(foto: dict[str, Any] | None = None) -> dict[str, str]:
 
 @gesto("08-conexoes.html", "mapear-comecar")
 def mapear_comecar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A tela do Mapear abriu: o dono começa a esperar a porta da vez."""
     global _LOGICA
     _LOGICA = None
     _o_mapa().abrir()
@@ -6665,7 +5734,6 @@ def mapear_comecar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 @gesto("08-conexoes.html", "mapear-gravar",
        grava="a porta da vez no mapa das portas do maquina.json, pelo dono do mapa")
 def mapear_gravar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Salvar esta entrada»: o nome e o lugar da porta da vez, pelo dono."""
     global _LOGICA
     forma_lida = o.get("forma")
     forma: dict[str, Any] = forma_lida if isinstance(forma_lida, dict) else {}
@@ -6678,12 +5746,10 @@ def mapear_gravar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "mapear-parar")
 def mapear_parar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A tela do Mapear fechou: o dono para de olhar as portas."""
     _o_mapa().parar()
 
 
 def _selo_da_declaracao() -> tuple[int, int, int] | None:
-    """`(inode, mtime_ns, tamanho)` do `maquina.json`, ou `None` sem ele."""
     try:
         perfil._com_o_src()
         from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
@@ -6717,8 +5783,6 @@ PECA_DO_BOTAO_DO_TESTE = {"l2_btn": "l2", "r2_btn": "r2", "create": "share", "l3
 
 @_dataclasses.dataclass
 class _Medida:
-    """O que o teste viu de um controle desde que a janela o escolheu."""
-
     uniq: str
     desde: float
     repouso_e: list[tuple[int, int]] = _dataclasses.field(default_factory=list)
@@ -6735,14 +5799,12 @@ _TRAVA_DO_TESTE = threading.Lock()
 
 
 def comecar_o_teste(uniq: str, agora: float | None = None) -> None:
-    """A medida do controle `uniq` começa do zero; o repouso conta a partir daqui."""
     global _TESTE
     with _TRAVA_DO_TESTE:
         _TESTE = _Medida(uniq=uniq, desde=time.monotonic() if agora is None else agora)
 
 
 def acumular_o_teste(entrada: dict[str, Any], agora: float) -> None:
-    """Uma leitura do `inputs` do controle em teste entra na medida (o repouso só nos 3 s)."""
     with _TRAVA_DO_TESTE:
         _acumular(_TESTE, entrada, agora)
 
@@ -6773,8 +5835,6 @@ def _acumular(m: _Medida | None, entrada: dict[str, Any], agora: float) -> None:
 
 @_dataclasses.dataclass(frozen=True)
 class LinhaDoTeste:
-    """Uma linha da ficha: o rótulo, o valor (o travessão quando ainda não se sabe) e o estado."""
-
     rotulo: str
     valor: str
     certo: bool = False
@@ -6786,8 +5846,6 @@ class LinhaDoTeste:
 
 @_dataclasses.dataclass(frozen=True)
 class FichaDoTeste:
-    """O que a janela mostra e o «Copiar a ficha» copia, de um dono só."""
-
     nome: str
     linhas: tuple[LinhaDoTeste, ...]
     zona_morta: int | None
@@ -6804,7 +5862,6 @@ def _desvio_da_medida(amostras: list[tuple[int, int]], m: _Medida, agora: float)
 
 def ficha_do_teste(m: _Medida | None, entrada: dict[str, Any], nome: str, agora: float,
                    zona_atual: int = 0) -> FichaDoTeste:
-    """A ficha do controle em teste. O que não se mediu ainda é travessão, nunca zero."""
     from hefesto_dualsense4unix.core import curva_do_analogico as curva
 
     nada = TRAVESSAO_DA_LINHA
@@ -6857,13 +5914,11 @@ def ficha_do_teste(m: _Medida | None, entrada: dict[str, Any], nome: str, agora:
 
 
 def texto_da_ficha(ficha: FichaDoTeste) -> str:
-    """A ficha copiável: o plástico e cada medida, sem endereço nem serial."""
     corpo = [f"{ln.rotulo}: {ln.valor}" for ln in ficha.linhas if ln.rotulo and ln.valor]
     return "\n".join([f"{TITULO_DO_TESTE} · {ficha.nome}", *corpo])
 
 
 def html_da_ficha(ficha: FichaDoTeste) -> str:
-    """As linhas da janela, no molde do resumo do cartão."""
     partes: list[str] = []
     aberta = False
     for ln in ficha.linhas:
@@ -6897,7 +5952,6 @@ def html_da_ficha(ficha: FichaDoTeste) -> str:
 
 
 def css_dos_vistos(vistos: frozenset[str]) -> str:
-    """Os botões já apertados acendem no desenho da janela, com o brilho do acionador."""
     from hefesto_dualsense4unix.core.curva_do_analogico import BOTOES_DO_TESTE
 
     pecas = [PECA_DO_BOTAO_DO_TESTE.get(b, b) for b in BOTOES_DO_TESTE if b in vistos]
@@ -6909,7 +5963,6 @@ def css_dos_vistos(vistos: frozenset[str]) -> str:
 
 
 def pintura_dos_vistos(raiz: str, prefixo: str, pecas: list[str]) -> str:
-    """A peça acesa do DualSense desenhado: o preenchimento de `COR_DO_VISTO`, e o PS pelo glifo."""
     pintadas = [p for p in pecas if p not in PECAS_SO_DE_ALVO]
     cor = (",".join(f"{raiz} #{prefixo}{p} .peca" for p in pintadas)
            + COR_DO_VISTO) if pintadas else ""
@@ -6918,7 +5971,6 @@ def pintura_dos_vistos(raiz: str, prefixo: str, pecas: list[str]) -> str:
 
 
 def _quem_se_testa(ctx: Contexto) -> list[tuple[str, str, dict[str, Any]]]:
-    """Os controles ligados que o seletor oferece: a chave, o plástico e a entrada do daemon."""
     quem: list[tuple[str, str, dict[str, Any]]] = []
     for m in ctx.mesa:
         uniq = str(m.get("uniq") or "")
@@ -6930,7 +5982,6 @@ def _quem_se_testa(ctx: Contexto) -> list[tuple[str, str, dict[str, Any]]]:
 
 
 def _zona_morta_de_agora(ctx: Contexto, uniq: str) -> int:
-    """A zona morta que vale hoje para o controle: a da peça por cima da do perfil."""
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
     vale = perfil.ativo_que_vale(ctx.state.get("active_profile"))
@@ -6943,7 +5994,6 @@ def _zona_morta_de_agora(ctx: Contexto, uniq: str) -> int:
 
 
 def campos_do_teste(ctx: Contexto, agora: float | None = None) -> dict[str, str]:
-    """Os campos vivos da janela do teste: o seletor, as linhas, o brilho e a cor do desenho."""
     agora = time.monotonic() if agora is None else agora
     quem = _quem_se_testa(ctx)
     m = _TESTE
@@ -6971,7 +6021,6 @@ def campos_do_teste(ctx: Contexto, agora: float | None = None) -> dict[str, str]
 
 
 def medida_do_ensaio() -> tuple[_Medida, dict[str, Any]]:
-    """A medida que o desenho mostra: o esquerdo a 6 %, doze botões e o firmware lido."""
     from hefesto_dualsense4unix.core import curva_do_analogico as curva
 
     apertos = [frozenset(curva.BOTOES_DO_TESTE[:12])]
@@ -6982,7 +6031,6 @@ def medida_do_ensaio() -> tuple[_Medida, dict[str, Any]]:
 
 
 def desenho_do_teste(desenho_do_acionador: str) -> str:
-    """O desenho do acionador com o prefixo do teste, sem gesto nos botões e numa linha só."""
     sem_gesto = desenho_do_acionador.replace(
         ' data-gesto="acionador-botao" data-hef-forma="acionador"', "")
     trocado = re.sub(r'(\sid="|#)ac-', lambda m: m.group(1) + PREFIXO_DO_TESTE, sem_gesto)
@@ -6991,7 +6039,6 @@ def desenho_do_teste(desenho_do_acionador: str) -> str:
 
 
 def html_do_teste(cena: dict[str, Any], desenho_do_acionador: str) -> str:
-    """A janela «Testar o controle», no molde da do acionador, numa linha só da página."""
     desenho = desenho_do_teste(desenho_do_acionador)
     opcoes = _quem_recebe(cena)
     m, entrada = medida_do_ensaio()
@@ -7024,12 +6071,10 @@ def html_do_teste(cena: dict[str, Any], desenho_do_acionador: str) -> str:
 
 
 def _dormir_no_teste(segundos: float) -> None:
-    """O tempo de cada motor no «Vibrar». Isolado para a régua não esperar."""
     time.sleep(segundos)
 
 
 def _uniq_do_teste(ctx: Contexto) -> str:
-    """O controle que a janela está medindo, se ele ainda está ligado."""
     m = _TESTE
     if m is None or not ctx.por_uniq(m.uniq):
         raise RuntimeError("escolha um controle ligado no topo da janela")
@@ -7047,7 +6092,6 @@ def _o_controle_escolhido(ctx: Contexto, chave: str) -> str:
 
 @gesto("08-conexoes.html", "testar-controle")
 def testar_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Testar à mão»: o teste abre no controle do Diagnóstico, do zero; sem controle, recusa."""
     m = _DIAGNOSTICO
     uniq = _uniq(o) or (m.uniq if m is not None and ctx.por_uniq(m.uniq) else "")
     if not uniq:
@@ -7057,19 +6101,16 @@ def testar_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "teste-quem")
 def teste_quem(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O seletor da janela: o controle escolhido passa a ser medido, do zero."""
     comecar_o_teste(_o_controle_escolhido(ctx, str(o.get("valor") or "")))
 
 
 @gesto("08-conexoes.html", "teste-de-novo")
 def teste_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Medir de novo»: o mesmo controle, com os 3 s de repouso e as contas do zero."""
     comecar_o_teste(_uniq_do_teste(ctx))
 
 
 @gesto("08-conexoes.html", "teste-zona-morta", grava="perfil.analogicos.set")
 def teste_zona_morta(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Usar zona morta de N%»: a zona da medida (nunca a do clique) vai à peça (D-2409)."""
     uniq = _uniq_do_teste(ctx)
     ficha = ficha_do_teste(_TESTE, ctx.por_uniq(uniq), "", time.monotonic(),
                            _zona_morta_de_agora(ctx, uniq))
@@ -7084,7 +6125,6 @@ def teste_zona_morta(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "teste-motores")
 def teste_motores(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Vibrar»: o motor esquerdo, depois o direito, e a vibração volta ao jogo."""
     _vibrar_os_dois(_uniq_do_teste(ctx), p)
 
 
@@ -7105,7 +6145,6 @@ def _vibrar_os_dois(uniq: str, p: Any) -> None:
 
 @gesto("08-conexoes.html", "teste-copiar", grava="põe a ficha do teste na área de transferência")
 def teste_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Copiar a ficha»: as medidas, com o plástico e sem endereço nem serial."""
     from hefesto_dualsense4unix.core import formas_do_endereco as _formas
     from hefesto_dualsense4unix.utils import area_de_transferencia
 
@@ -7140,8 +6179,6 @@ ICONES_DO_DIAGNOSTICO = {k: _SVG_DO_SELO.format(v) for k, v in _TRACOS_DO_DIAGNO
 
 @_dataclasses.dataclass(frozen=True)
 class ItemDoDiagnostico:
-    """Uma linha da janela: o que se olhou, o que se achou, o estado e o botão que resolve."""
-
     titulo: str
     texto: str
     estado: str
@@ -7152,8 +6189,6 @@ class ItemDoDiagnostico:
 
 @_dataclasses.dataclass(frozen=True)
 class FichaDoDiagnostico:
-    """O que a janela mostra e o «Copiar o resultado» copia, de um dono só."""
-
     nome: str
     itens: tuple[ItemDoDiagnostico, ...]
     zona_morta: int | None
@@ -7168,20 +6203,17 @@ _DIAGNOSTICO: _Medida | None = None
 
 
 def comecar_o_diagnostico(uniq: str, agora: float | None = None) -> None:
-    """O Diagnóstico do controle `uniq` procura do zero; o repouso conta a partir daqui."""
     global _DIAGNOSTICO
     with _TRAVA_DO_TESTE:
         _DIAGNOSTICO = _Medida(uniq=uniq, desde=time.monotonic() if agora is None else agora)
 
 
 def acumular_o_diagnostico(entrada: dict[str, Any], agora: float) -> None:
-    """Uma leitura do `inputs` do controle examinado entra na procura."""
     with _TRAVA_DO_TESTE:
         _acumular(_DIAGNOSTICO, entrada, agora)
 
 
 def _item_do_firmware(entrada: dict[str, Any]) -> ItemDoDiagnostico:
-    """A versão que a conexão leu e mais nada: nenhum aviso, nenhuma comparação."""
     versao = entrada.get("firmware")
     if not isinstance(versao, int) or isinstance(versao, bool):
         return ItemDoDiagnostico("Firmware", "Não lido neste controle", A_CONFERIR)
@@ -7295,11 +6327,6 @@ def _itens_da_saida(entrada: dict[str, Any]) -> list[ItemDoDiagnostico]:
 def ficha_do_diagnostico(m: _Medida | None, entrada: dict[str, Any], nome: str, agora: float,
                          zona_atual: int = 0,
                          do_cartao: tuple[ItemDoDiagnostico, ...] = ()) -> FichaDoDiagnostico:
-    """O que o Hefesto já mede de um controle, em todo modo; o não lido fica «Para conferir».
-
-    `do_cartao` são as linhas que saíram do cartão (o `itens_do_cartao`): o microfone e o «Visto
-    como».
-    """
     analogicos, zona, procurando = _itens_dos_analogicos(m, agora, zona_atual)
     itens = [_item_do_firmware(entrada), *analogicos,
              _item_da_bateria(entrada), _item_da_conexao(entrada), *_itens_da_saida(entrada),
@@ -7311,7 +6338,6 @@ def ficha_do_diagnostico(m: _Medida | None, entrada: dict[str, Any], nome: str, 
 
 
 def resumo_do_diagnostico(ficha: FichaDoDiagnostico) -> str:
-    """A frase do topo: quantas coisas pedem atenção, ou que ainda se procura."""
     n = len(ficha.avisos)
     if n:
         return "1 coisa pede atenção" if n == 1 else f"{n} coisas pedem atenção"
@@ -7319,7 +6345,6 @@ def resumo_do_diagnostico(ficha: FichaDoDiagnostico) -> str:
 
 
 def texto_do_diagnostico(ficha: FichaDoDiagnostico) -> str:
-    """O resultado copiável: o plástico e cada linha, sem endereço nem serial."""
     corpo = [f"{i.titulo}: {i.texto}" for i in ficha.itens]
     return "\n".join([f"{TITULO_DO_DIAGNOSTICO} · {ficha.nome}", resumo_do_diagnostico(ficha),
                       *corpo])
@@ -7339,7 +6364,6 @@ def _html_do_item(i: ItemDoDiagnostico) -> str:
 
 
 def html_do_diagnostico_da_ficha(ficha: FichaDoDiagnostico | None) -> str:
-    """O corpo da janela: o resumo, o que pede atenção e os dois grupos de baixo."""
     if ficha is None:
         return f'<div class="dg-resumo sem">{SEM_CONTROLE_NO_DIAGNOSTICO}</div>'
     classe = "" if ficha.avisos else (" sem" if ficha.procurando else " ok")
@@ -7372,7 +6396,6 @@ def _ficha_de_agora(ctx: Contexto, agora: float) -> FichaDoDiagnostico | None:
 
 
 def _o_cartao_de_agora(ctx: Contexto, entrada: dict[str, Any]) -> tuple[ItemDoDiagnostico, ...]:
-    """O microfone e o «Visto como» do controle examinado, do daemon, da mesa e da declaração."""
     uniq = str(entrada.get("uniq") or "")
     eu = next((m for m in ctx.mesa if str(m.get("uniq") or "") == uniq), {})
     st = ctx.state if isinstance(ctx.state, dict) else {}
@@ -7380,7 +6403,6 @@ def _o_cartao_de_agora(ctx: Contexto, entrada: dict[str, Any]) -> tuple[ItemDoDi
 
 
 def campos_do_diagnostico(ctx: Contexto, agora: float | None = None) -> dict[str, str]:
-    """Os campos vivos da janela do Diagnóstico: o seletor e o corpo."""
     agora = time.monotonic() if agora is None else agora
     examinado = _o_examinado(ctx)
     if examinado is not None:
@@ -7393,14 +6415,12 @@ def campos_do_diagnostico(ctx: Contexto, agora: float | None = None) -> dict[str
 
 
 def entrada_do_ensaio_do_diagnostico() -> dict[str, Any]:
-    """O controle que o desenho mostra: o firmware lido, USB, carregando e o esquerdo a 6 %."""
     return {"firmware": FIRMWARE_DO_ENSAIO, "transport": "usb", "battery_pct": 100,
             "battery_state": "carregando", "hz_movimento": 250.0, "haptica_alcanca": True,
             "lightbar_rgb": [255, 0, 0], "speaker": {"muted": False}}
 
 
 def itens_do_cartao_do_ensaio() -> tuple[ItemDoDiagnostico, ItemDoDiagnostico]:
-    """O microfone e o «Visto como» do controle que o desenho mostra, no modo DualSense aceso."""
     from hefesto_dualsense4unix.app.actions.jogar import painel
 
     modo = next(str(ch.rotulo) for ch in painel.CHIPS_DA_ESCADA if ch.chave == "dualsense")
@@ -7409,7 +6429,6 @@ def itens_do_cartao_do_ensaio() -> tuple[ItemDoDiagnostico, ItemDoDiagnostico]:
 
 
 def html_do_diagnostico(cena: dict[str, Any]) -> str:
-    """A janela «Diagnóstico» (D-3011-A-JANELA-DO-DIAGNOSTICO-COMO-DESENHADA), numa linha só."""
     opcoes = _quem_recebe(cena)
     m, _ = medida_do_ensaio()
     ficha = ficha_do_diagnostico(m, entrada_do_ensaio_do_diagnostico(),
@@ -7445,7 +6464,6 @@ def _uniq_do_diagnostico(ctx: Contexto) -> str:
 
 @gesto("08-conexoes.html", "diagnostico")
 def diagnostico(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Diagnóstico» no cartão: a janela abre procurando naquele controle, do zero."""
     uniq = _uniq(o)
     if not uniq:
         raise ValueError("diagnostico: o clique não disse em qual controle")
@@ -7454,19 +6472,16 @@ def diagnostico(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "diagnostico-quem")
 def diagnostico_quem(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O seletor da janela: o controle escolhido passa a ser examinado, do zero."""
     comecar_o_diagnostico(_o_controle_escolhido(ctx, str(o.get("valor") or "")))
 
 
 @gesto("08-conexoes.html", "diagnostico-de-novo")
 def diagnostico_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Procurar de novo»: o mesmo controle, com os 3 s de repouso e as contas do zero."""
     comecar_o_diagnostico(_uniq_do_diagnostico(ctx))
 
 
 @gesto("08-conexoes.html", "diagnostico-corrigir", grava="perfil.analogicos.set")
 def diagnostico_corrigir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Corrigir»: a zona morta que cobre o desvio medido vai à peça do controle (D-2409)."""
     uniq = _uniq_do_diagnostico(ctx)
     ficha = ficha_do_diagnostico(_DIAGNOSTICO, ctx.por_uniq(uniq), "", time.monotonic(),
                                  _zona_morta_de_agora(ctx, uniq))
@@ -7481,14 +6496,12 @@ def diagnostico_corrigir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "diagnostico-motores")
 def diagnostico_motores(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Vibrar» do Diagnóstico: o motor esquerdo, depois o direito, e a vibração volta ao jogo."""
     _vibrar_os_dois(_uniq_do_diagnostico(ctx), p)
 
 
 @gesto("08-conexoes.html", "diagnostico-copiar",
        grava="põe o resultado do diagnóstico na área de transferência")
 def diagnostico_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Copiar o resultado»: cada linha, com o plástico e sem endereço nem serial."""
     from hefesto_dualsense4unix.core import formas_do_endereco as _formas
     from hefesto_dualsense4unix.utils import area_de_transferencia
 
@@ -7499,7 +6512,6 @@ def diagnostico_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     texto = _formas.mascarar(texto_do_diagnostico(ficha), [uniq])
     if not area_de_transferencia.por(texto):
         raise RuntimeError("Não consegui usar a área de transferência.")
-
 
 
 PONTE |= {"rumble_set_checked", "rumble_stop_checked", "rumble_passthrough"}

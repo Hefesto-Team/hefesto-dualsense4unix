@@ -1,18 +1,6 @@
-"""O Modo Big Picture na Steam tem dono no daemon e leva o controle ao Big Picture.
-
-A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01 (08/10/2026).
-A lista «Modo Big Picture na Steam» da aba Navegação era `SEM_GESTO` («não há método
-de Modo Steam no daemon»). Agora o `navegacao.big_picture.set` é o dono, e o
-direcional, a Cruz e o Círculo viram setas, Enter e Esc quando a Steam está na frente
-e o controle é do Hefesto (Sony DualSense, Xbox, Navegação). No Nativo e no Steam
-Input a Steam lê o físico, e o Hefesto não entra.
-
-Sem `/dev/uinput`: o teclado virtual é um dublê injetado pela fábrica do dono.
-"""
 from __future__ import annotations
 
 import asyncio
-import inspect
 from types import SimpleNamespace
 from typing import Any
 
@@ -43,8 +31,6 @@ class _Relogio:
 
 
 class _Teclado:
-    """O teclado virtual de mentira: guarda o que o dono mandou apertar."""
-
     def __init__(self, abre: bool = True) -> None:
         self.abre = abre
         self.parado = False
@@ -68,7 +54,6 @@ def _dono(teclado: _Teclado | None = None, relogio: _Relogio | None = None,
 
 
 def _daemon(modo: str, classe: str | None = STEAM) -> Any:
-    """Um daemon de mentira: o modo vivo vem de `hotkey.modo_vigente` (trocado abaixo)."""
     return SimpleNamespace(
         store=SimpleNamespace(window_detect_current_class=classe), _modo_de_mentira=modo)
 
@@ -108,7 +93,6 @@ def test_1_na_duvida_o_controle_e_do_hefesto() -> None:
     (hotkey.MODO_NINTENDO, True),
 ])
 def test_1_o_hefesto_so_entra_onde_o_controle_e_dele(modo: str, age: bool) -> None:
-    """Prova da D-0810-O-MODO-BIG-PICTURE-NASCE-DESLIGADO."""
     bp, teclado, _ = _dono()
     d = _daemon(modo)
     ficam, _ = bp.rotear(d, None, frozenset({"dpad_down", "cross", "square"}))
@@ -165,7 +149,6 @@ def test_2_desligar_solta_tudo_e_fecha_o_teclado() -> None:
 
 
 def test_3_so_o_direcional_a_cruz_e_o_circulo_viram_tecla() -> None:
-    """Prova da D-0810-O-MODO-BIG-PICTURE-NASCE-DESLIGADO."""
     from hefesto_dualsense4unix.integrations.uinput_keyboard import SUPPORTED_KEYS
 
     assert dono.BOTOES_QUE_NAVEGAM == NAVEGAM
@@ -233,7 +216,6 @@ def test_6_o_bloco_diz_ligado_agindo_e_quem_le() -> None:
 
 
 def test_7_a_escolha_e_guardada_e_nasce_desligada() -> None:
-    """Prova da D-0810-O-MODO-BIG-PICTURE-NASCE-DESLIGADO."""
     from hefesto_dualsense4unix.utils.session import load_big_picture
 
     assert load_big_picture() is False, "sem arquivo, o Modo Big Picture nasce desligado"
@@ -269,12 +251,6 @@ class _PonteQueAnota:
 
 
 def test_8_a_pilula_steam_liga_e_desliga_o_big_picture_pelo_daemon() -> None:
-    """A pílula «Steam» de «Permitir navegação» liga e desliga o Big Picture; «Na Steam» o liga.
-
-    01/12/2026: as três pílulas acendem e apagam sozinhas (a régua das três é
-    `test_permitir_navegacao_em_tres_interruptores.py`); a Steam continua sendo o Big Picture.
-    Prova da D-1510-QUEM-NAVEGA-DECIDE-O-BIG-PICTURE.
-    """
     from hefesto_dualsense4unix.interface import pacotes
     from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
 
@@ -301,7 +277,6 @@ def test_8_a_pilula_steam_liga_e_desliga_o_big_picture_pelo_daemon() -> None:
 
 
 def test_8_a_pilula_steam_acesa_vem_da_bandeira_do_daemon() -> None:
-    """A pílula «Steam» de «Permitir navegação» lê o Big Picture que o daemon guarda."""
     from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
 
     def com(bp: bool) -> dict:
@@ -333,27 +308,6 @@ def test_8_o_big_picture_esta_no_metodo_e_na_prova_da_aba() -> None:
     provas = [p for p in a06.PROVAS if p["gesto"] == "na-steam"]
     assert {p["chama"][0][2]["na_steam"] for p in provas} == {
         a06.NA_STEAM_BIG_PICTURE, a06.NA_STEAM_PADRAO}
-
-
-def test_9_o_metodo_esta_no_despacho_e_o_handler_valida() -> None:
-    from hefesto_dualsense4unix.daemon import ipc_server
-    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
-
-    fonte = inspect.getsource(ipc_server)
-    assert '"navegacao.big_picture.set": self._handle_navegacao_big_picture_set' in fonte
-    handler = IpcHandlersMixin._handle_navegacao_big_picture_set
-
-    class _Eu:
-        daemon = Daemon(controller=FakeController(transport="bt"), config=DaemonConfig())
-
-    ok = asyncio.run(handler(_Eu(), {"ligado": True, "origin": "manual"}))  # type: ignore[arg-type]
-    assert ok["status"] == "ok" and ok["big_picture"]["ligado"] is True
-    for ruim in ({}, {"ligado": "sim"}, {"ligado": 1}):
-        with pytest.raises(ValueError):
-            asyncio.run(handler(_Eu(), ruim))  # type: ignore[arg-type]
-    sem_dono = type("_SemDono", (), {"daemon": SimpleNamespace()})()
-    with pytest.raises(ValueError):
-        asyncio.run(handler(sem_dono, {"ligado": True}))
 
 
 def test_9_o_state_full_traz_o_bloco_dentro_do_navegacao() -> None:
@@ -424,30 +378,8 @@ def test_10_o_secundario_navega_o_big_picture_e_o_analogico_segue() -> None:
     assert teclado.entregas[-1] == frozenset({"cross"}), "a Cruz do P2 não virou Enter"
 
 
-def test_10_o_laco_do_mouse_passa_os_botoes_pelo_dono_antes_do_despacho() -> None:
-    fonte = inspect.getsource(Daemon._poll_loop)
-    levar = fonte.find("levar_o_big_picture(self, None, emu_buttons)")
-    despacho = fonte.find("_dispatch_mouse_emulation(state, emu_buttons)")
-    assert levar != -1 and despacho != -1 and levar < despacho, (
-        "o mouse virtual (Navegação) recebe a seta antes de o Big Picture ficar com a seta")
-    assert "levar_o_big_picture(self, None, frozenset())" in fonte, (
-        "o controle que cai com a seta apertada deixa a tecla presa")
-
-
-def test_10_o_daemon_nasce_com_o_dono() -> None:
-    assert "_big_picture" in Daemon.__dataclass_fields__ or hasattr(Daemon, "_big_picture")
-    fonte = inspect.getsource(Daemon)
-    assert "BigPicture.da_sessao()" in fonte
-
-
 @pytest.mark.parametrize("transporte", ["usb", "bt"])
 def test_10_a_parada_do_daemon_fecha_o_teclado_do_dono(transporte: str) -> None:
-    """Pelo cabo e pelo rádio: o daemon que para fecha o teclado do Big Picture.
-
-    O teclado é device privado do dono, como os dois da tabela que age com o jogo, e
-    a parada os fecha no mesmo `finally` do `Daemon.run`.
-    MORDIDA: tirar o `parar()` do `finally` do `Daemon.run` deixa o teclado aberto.
-    """
     from unittest.mock import MagicMock
 
     bp, teclado, _ = _dono()

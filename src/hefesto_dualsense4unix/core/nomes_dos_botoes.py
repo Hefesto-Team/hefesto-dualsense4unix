@@ -1,4 +1,3 @@
-"""O nome de cada botão, das colunas `nome` e `curto` de `docs/data/pecas-do-dualsense.csv`."""
 from __future__ import annotations
 
 import csv
@@ -45,7 +44,6 @@ DO_CLIQUE_DO_ANALOGICO = frozenset({"l3", "r3"})
 
 @lru_cache(maxsize=1)
 def pecas() -> dict[str, dict[str, str]]:
-    """As linhas do CSV por id de peça; vazio quando a instalação não o trouxe."""
     texto = ler_arquivo_do_repo(CAMINHO_DAS_PECAS)
     if texto is None:
         return {}
@@ -71,7 +69,6 @@ def _sufixo(botao: str) -> str:
 
 
 def nome(botao: str) -> str:
-    """O nome de um botão do motor, por extenso, como a frase o diz."""
     peca = PECA_DO_BOTAO.get(botao)
     if peca is None or peca not in pecas():
         return botao
@@ -84,7 +81,6 @@ def nome(botao: str) -> str:
 
 
 def na_linha(botao: str) -> str:
-    """O nome de um botão numa linha ao lado do glifo da peça."""
     peca = PECA_DO_BOTAO.get(botao)
     if peca is None or peca not in pecas():
         return botao
@@ -95,7 +91,6 @@ def na_linha(botao: str) -> str:
 
 
 def na_grade(botao: str) -> str:
-    """O nome de um botão na grade de destinos: o curto da peça, sem sufixo."""
     peca = PECA_DO_BOTAO.get(botao)
     if peca is None or peca not in pecas():
         return botao

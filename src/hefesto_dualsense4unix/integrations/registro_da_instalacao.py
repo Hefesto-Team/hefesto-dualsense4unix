@@ -1,14 +1,3 @@
-"""O registro da instalação: o que o install deixou pronto, o que espera o reinício e o que pulou.
-
-O ``install.sh`` grava o ``instalacao.json`` na pasta de estado do usuário no fim de toda
-instalação de verdade, de qualquer família de pacotes, com ou sem a senha; a tela dos primeiros
-passos só o lê. Só a biblioteca padrão: o install o chama com ``python3 -I``. Uso::
-
-    python3 -I registro_da_instalacao.py gravar --grupo pronto|reiniciar|fora \
-        [--regra /etc/sudoers.d/49-hefesto-<id>: …]… [--reinicio TEXTO]… [--pulos ARQUIVO]
-        [--raiz /]
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -40,7 +29,6 @@ BOOT_ID = "proc/sys/kernel/random/boot_id"
 
 
 def pasta_de_estado() -> pathlib.Path:
-    """A pasta de estado do produto, resolvida como o install a resolve."""
     base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local",
                                                             "state")
     return pathlib.Path(base) / APP
@@ -51,7 +39,6 @@ def caminho() -> pathlib.Path:
 
 
 def boot_de_agora(raiz: pathlib.Path | None = None) -> str:
-    """O ``boot_id`` do kernel: muda a cada boot, e é o que diz que o reinício aconteceu."""
     try:
         return ((raiz or pathlib.Path("/")) / BOOT_ID).read_text(encoding="ascii").strip()
     except OSError:
@@ -60,8 +47,6 @@ def boot_de_agora(raiz: pathlib.Path | None = None) -> str:
 
 @dataclass
 class Registro:
-    """O que a última instalação deixou, lido do disco."""
-
     regras: dict[str, str] = field(default_factory=dict)
     reinicio: list[str] = field(default_factory=list)
     pulados: list[str] = field(default_factory=list)
@@ -75,7 +60,6 @@ class Registro:
         return frozenset(r for r, estado in self.regras.items() if estado == GRAVADA)
 
     def reinicio_pendente(self, boot: str | None = None) -> list[str]:
-        """O que espera o reinício, enquanto o boot é o da instalação; depois dele, nada."""
         agora = boot_de_agora() if boot is None else boot
         if self.boot and agora and agora != self.boot:
             return []
@@ -94,7 +78,6 @@ def _lista_de_textos(valor: object) -> list[str]:
 
 
 def ler(arquivo: pathlib.Path | None = None) -> Registro | None:
-    """O registro gravado, ou ``None`` sem arquivo (instalação de antes dele, ou de pacote)."""
     destino = arquivo or caminho()
     if not destino.is_file():
         return None
@@ -122,7 +105,6 @@ def ler(arquivo: pathlib.Path | None = None) -> Registro | None:
 
 
 def regra_da_linha(linha: str) -> str | None:
-    """O id da regra numa linha do ``_REGRAS_DO_SUDO_GRAVADAS`` do install, ou ``None``."""
     caminho_da_regra = linha.split(":", 1)[0].strip()
     if not caminho_da_regra.startswith(PREFIXO_DA_REGRA):
         return None
@@ -133,9 +115,6 @@ def regra_da_linha(linha: str) -> str | None:
 def montar(linhas_das_regras: Sequence[str], reinicio: Sequence[str], pulados: Sequence[str],
            grupo: str, anterior: Registro | None = None, raiz: pathlib.Path | None = None,
            agora: float | None = None) -> Registro:
-    """O registro desta instalação. A regra que esta instalação não gravou (pulada pela falta da
-    senha, ou pela escolha de instalar sem as regras) fica como a anterior: o arquivo da regra segue
-    em ``/etc/sudoers.d`` até o desinstalar, que apaga também este registro."""
     base = raiz or pathlib.Path("/")
     gravadas = {r for r in (regra_da_linha(x) for x in linhas_das_regras) if r}
     antes = anterior.regras if anterior is not None else {}
@@ -154,7 +133,6 @@ def montar(linhas_das_regras: Sequence[str], reinicio: Sequence[str], pulados: S
 
 
 def gravar(registro: Registro, arquivo: pathlib.Path | None = None) -> pathlib.Path:
-    """Grava inteiro, por troca atômica, com a pasta do produto fechada (``0700``)."""
     destino = arquivo or caminho()
     destino.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     descritor, temporario = tempfile.mkstemp(prefix=".instalacao-", dir=destino.parent)

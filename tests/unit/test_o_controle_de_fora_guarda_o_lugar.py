@@ -1,18 +1,3 @@
-"""O controle de fora guarda o lugar como o DualSense.
-
-O assento é do jogador, não do tipo de controle (D-3009-COM-O-JOGO-O-LUGAR-GUARDADO-ESPERA):
-
-1. com o jogo aberto, o Pro (ou o 8BitDo) que dirige o pad do P1 segue no boneco 1 quando um
-   DualSense chega, e o DualSense senta no primeiro lugar livre; sem jogo, a carta manda;
-2. o de fora sentado no P2 assume o P1 que ficou vago só quando o lugar guardado do número 1
-   vence (com o jogo, o prazo para e só o «Renumerar agora» solta); o guardado de outro número
-   não o atrasa;
-3. o quadro neutro do pad que o de fora larga sai antes do primeiro despacho do DualSense.
-
-O backend é o real no ensaio de queda (``MesaDoJogo``), no cabo e no rádio; o co-op é o real
-com o Pro da mesa do acionador, e o lugar guardado é o do ``ControllerIdentityRegistry`` de
-verdade. Nenhum endereço real: faixa forjada ``aa:bb:cc``.
-"""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -27,7 +12,7 @@ from hefesto_dualsense4unix.daemon.subsystems.identity import (
     ControllerIdentityRegistry,
     prazo_do_lugar_guardado,
 )
-from tests.unit.test_o_acionador_entrega_a_um_controle_de_fora import (
+from tests.unit.test_o_acionador_entrega_a_um_controle_de_fora import (  # noqa: F401
     P1,
     PRO,
     _Broker,
@@ -35,14 +20,13 @@ from tests.unit.test_o_acionador_entrega_a_um_controle_de_fora import (
     _PadDoP1,
     mesa,
 )
-from tests.unit.test_o_jogo_espera_a_carta_do_lugar_guardado import (
+from tests.unit.apoio_o_jogo_espera_a_carta_do_lugar_guardado import (  # noqa: F401
     UNIQS,
     MesaDoJogo,
     Relogio,
     config_isolado,
 )
 
-__all__ = ["config_isolado", "mesa"]
 
 MASCARAS = pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
 VIAS = pytest.mark.parametrize("via", ["usb", "bt"])
@@ -51,8 +35,6 @@ QUADRO_DO_DUALSENSE = {"lx": 7, "ly": 128, "rx": 128, "ry": 128, "l2": 0, "r2": 
 
 
 class _Backend(SimpleNamespace):
-    """O que o co-op lê do backend: o primário e as perguntas penduradas."""
-
     def set_o_p1_com_o_de_fora(self, pergunta: Any) -> None:
         self.p1_com_o_de_fora = pergunta
 
@@ -88,7 +70,6 @@ def _mesa_com_o_pro(
 
 
 def _chega_o_dualsense(mgr: CoopManager, dualsenses: dict[str, str]) -> None:
-    """O hotplug: o backend senta o DualSense no posto só se a pergunta pendurada deixa."""
     ctrl: Any = mgr._daemon.controller
     dualsenses[P1] = "/dev/input/event20"
     if not ctrl.p1_com_o_de_fora():
@@ -98,8 +79,6 @@ def _chega_o_dualsense(mgr: CoopManager, dualsenses: dict[str, str]) -> None:
 
 @pytest.mark.usefixtures("config_isolado")
 class TestOBackendDeixaOPostoComODeFora:
-    """O backend real: a pergunta pendurada segura o posto, no cabo e no rádio."""
-
     @VIAS
     def test_o_dualsense_que_chega_nao_senta_no_posto_enquanto_o_de_fora_segue(
         self, monkeypatch: pytest.MonkeyPatch, via: str
@@ -151,8 +130,6 @@ class TestOBackendDeixaOPostoComODeFora:
 
 @pytest.mark.usefixtures("mesa")
 class TestComOJogoQuemJogaFicaNoLugar:
-    """Item 1: o Pro no P1 com o jogo aberto, e chega um DualSense."""
-
     @MASCARAS
     def test_o_pro_segue_no_p1_e_o_dualsense_senta_no_p2(
         self, monkeypatch: pytest.MonkeyPatch, mascara: str
@@ -227,8 +204,6 @@ class TestComOJogoQuemJogaFicaNoLugar:
 
 @pytest.mark.usefixtures("mesa")
 class TestOQuadroNeutroVemAntes:
-    """Item 3: o pad do P1 não recebe quadro neutro depois do primeiro do DualSense."""
-
     @MASCARAS
     def test_nenhum_neutro_depois_do_primeiro_quadro_do_dualsense(
         self, monkeypatch: pytest.MonkeyPatch, mascara: str
@@ -253,7 +228,6 @@ P3 = "aabbcc000005"
 
 
 def _registro(relogio: Relogio, outros: tuple[str, ...]) -> ControllerIdentityRegistry:
-    """O registro de verdade: o P1 no lugar 1 da fila, o Pro no 2 e os ``outros`` depois."""
     registro = ControllerIdentityRegistry(clock=relogio)
     registro.slot_for(P1)
     registro.set_external_reserve_provider(lambda: {RANK_DO_PRO})
@@ -271,8 +245,6 @@ def _o_prazo_passa(relogio: Relogio) -> None:
 
 @pytest.mark.usefixtures("mesa", "config_isolado")
 class TestOP1VagoSoDepoisDoPrazo:
-    """Item 2: o DualSense do P1 sai de vez, e o Pro sentado no P2 espera o prazo."""
-
     @MASCARAS
     def test_o_pro_do_p2_assume_o_p1_quando_o_lugar_vence(
         self, monkeypatch: pytest.MonkeyPatch, mascara: str
@@ -440,8 +412,6 @@ def _mesa_com_o_dualsense_no_p1(
 
 @pytest.mark.usefixtures("mesa", "config_isolado")
 class TestOP1GuardadoNaoSeTomaNaVolta:
-    """Item 2 na volta do de fora: com o lugar do P1 guardado, quem volta não toma o pad do P1."""
-
     @MASCARAS
     @pytest.mark.parametrize("jogo", [False, True], ids=["sem-jogo", "com-jogo"])
     def test_o_pro_que_volta_com_o_p1_guardado_senta_no_pad_proprio(
@@ -479,8 +449,6 @@ class TestOP1GuardadoNaoSeTomaNaVolta:
 
 @pytest.mark.usefixtures("mesa")
 class TestOAvisoDoHotplugNaoDesmontaNinguem:
-    """O aviso de troca de primário pode vir do fio do hotplug: quem espera só sai no ``sync``."""
-
     @MASCARAS
     def test_o_de_fora_que_espera_no_p1_sai_no_sync_e_nao_no_aviso(
         self, monkeypatch: pytest.MonkeyPatch, mascara: str

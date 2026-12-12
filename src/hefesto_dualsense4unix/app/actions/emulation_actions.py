@@ -1,4 +1,3 @@
-"""Aba Emulação: status do gamepad virtual Xbox360 + config."""
 from __future__ import annotations
 
 import contextlib
@@ -16,7 +15,6 @@ _RESULTADO_RE = re.compile(r"^\[steam-input\] resultado=(\S+)\s*$", re.MULTILINE
 
 
 def steam_input_result_tag(saida: str) -> str | None:
-    """Tag `resultado=` da saída do script (a ÚLTIMA, se houver mais de uma)."""
     achados = _RESULTADO_RE.findall(saida or "")
     return achados[-1] if achados else None
 
@@ -47,7 +45,6 @@ TECLADO_SEM_ESTADO = (
 
 
 def descrever_teclado_emulado(bloco: object) -> tuple[bool | None, str]:
-    """(posição do interruptor, frase embaixo dele) a partir do bloco do daemon."""
     if not isinstance(bloco, dict) or not isinstance(bloco.get("enabled"), bool):
         return None, TECLADO_SEM_ESTADO
     ligado = bool(bloco["enabled"])
@@ -63,17 +60,8 @@ def descrever_teclado_emulado(bloco: object) -> tuple[bool | None, str]:
 
 
 class EmulationActionsMixin(WidgetAccessMixin):
-    """Controla a aba Emulação."""
-
-
     @staticmethod
     def _wp_dropin_dir() -> Path:
-        """Diretório dos drop-ins do WirePlumber, resolvido a cada chamada.
-
-        T-05 (ONDA0-Z7, 24/08): dono único em `xdg_paths.wireplumber_config_dir`
-        — honra `XDG_CONFIG_HOME`, que o WirePlumber em si honra e este ponto
-        ignorava calado.
-        """
         from hefesto_dualsense4unix.utils.xdg_paths import wireplumber_config_dir
 
         return wireplumber_config_dir()
@@ -96,12 +84,6 @@ class EmulationActionsMixin(WidgetAccessMixin):
 
     @staticmethod
     def _placas_de_microfone() -> int:
-        """Quantas placas ALSA de DualSense este computador tem AGORA.
-
-        Zero também quando `/proc/asound/cards` não dá para ler — e é honesto
-        chamar isso de zero na frase que a tela mostra, porque a frase diz que o
-        Hefesto **não encontrou** placa nenhuma, não que não exista nenhuma.
-        """
         from hefesto_dualsense4unix.integrations.storm_doctor import (
             contar_placas_dualsense,
         )
@@ -115,7 +97,6 @@ class EmulationActionsMixin(WidgetAccessMixin):
         return contar_placas_dualsense(texto)
 
     def _mic_state(self) -> str:
-        """O que os drop-ins do WirePlumber dizem sobre o mic, em quatro estados."""
         from hefesto_dualsense4unix.utils.xdg_paths import wireplumber_nome_do_dropin
 
         dropins = self._wp_dropin_dir()
@@ -177,7 +158,6 @@ class EmulationActionsMixin(WidgetAccessMixin):
 
     @staticmethod
     def _steam_input_appids_ligados() -> list[str]:
-        """AppIDs com Steam Input per-app ligado FORA da allowlist, sem repetir."""
         from hefesto_dualsense4unix.integrations.storm_doctor import (
             find_localconfig_vdfs,
             steam_input_allowlist,

@@ -1,13 +1,3 @@
-"""O Hefesto mantém o atalho no menu de cada jogo da extensão de lançador.
-
-Sprint O-HEFESTO-MANTEM-O-ATALHO-NO-MENU-DE-CADA-JOGO-DA-EXTENSAO-DE-LANCADOR-01. O dono é
-``integrations/atalhos_dos_lancadores``, chamado na releitura da biblioteca
-(``censo.leitura_das_chaves_de_janela``) e no ``ligar``, ``desligar`` e ``remover``. A casa, o
-registro, o instalador, o comando e o leitor são de mentira; o leitor roda de verdade, sem a caixa.
-
-D-2911-O-CAMPO-DOS-ATALHOS-DE-MENU-SE-CHAMA-ATALHOS-DOS-JOGOS: o campo é ``atalhos_dos_jogos``,
-porque ``atalhos`` já é a lista de nomes do ``.desktop`` do lançador.
-"""
 from __future__ import annotations
 
 import json
@@ -28,7 +18,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     o_que_a_permissao_deixa,
     pedidos_do_sim,
 )
-from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import curto  # noqa: F401
+from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import curto  # noqa: F401
 
 LEITOR = """\
 import json, os, pathlib, sys
@@ -40,7 +30,7 @@ print((lar / "jogos.json").read_text())
 
 
 @pytest.fixture
-def casa(curto: Path, monkeypatch: pytest.MonkeyPatch) -> Path:  # noqa: F811
+def casa(curto: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     lar = curto / "casa"
     lar.mkdir()
     for nome, valor in (("HOME", lar), ("XDG_CONFIG_HOME", lar / ".config"),
@@ -94,8 +84,8 @@ def _extensao(casa: Path, *, com_o_campo: bool = True) -> None:
     if com_o_campo:
         bloco["atalhos_dos_jogos"] = True
     (fonte / "hefesto-mod.json").write_text(json.dumps({
-        "id": "emu", "nome": "Emu", "versao": "0.1.0", "api": ">=1,<3",  # (noqa-acento)
-        "licenca": "MIT", "tipos": ["lancador"], "permissoes": ["lancador"],  # (noqa-acento)
+        "id": "emu", "nome": "Emu", "versao": "0.1.0", "api": ">=1,<3",
+        "licenca": "MIT", "tipos": ["lancador"], "permissoes": ["lancador"],
         "lancador": bloco}), encoding="utf-8")
     instalar(str(fonte), lugares=None)
 
@@ -129,7 +119,6 @@ def _os_dele(casa: Path) -> list[str]:
 
 
 def test_o_jogo_que_entra_ganha_o_atalho_na_releitura_sem_ligar(casa: Path) -> None:
-    """D-2911-O-CAMPO-DOS-ATALHOS-DE-MENU-SE-CHAMA-ATALHOS-DOS-JOGOS."""
     _extensao(casa)
     _ligar()
     assert _os_dele(casa) == []
@@ -175,7 +164,6 @@ def test_o_nome_novo_do_jogo_reescreve_o_atalho_que_e_dele(casa: Path) -> None:
 
 
 def test_o_atalho_editado_fica_e_deixa_de_ser_dele(casa: Path) -> None:
-    """Mordida: apague sem conferir o sha256 e o editado some."""
     _extensao(casa)
     _ligar()
     _biblioteca(casa, _jogo("a", "Antigo"))
@@ -194,7 +182,6 @@ def test_o_atalho_editado_fica_e_deixa_de_ser_dele(casa: Path) -> None:
 
 
 def test_o_atalho_apagado_nao_volta_enquanto_o_jogo_esta_na_lista(casa: Path) -> None:
-    """Mordida: sem o estado «apagado», a releitura recria o que a pessoa tirou."""
     _extensao(casa)
     _ligar()
     _biblioteca(casa, _jogo("a"))
@@ -211,7 +198,6 @@ def test_o_atalho_apagado_nao_volta_enquanto_o_jogo_esta_na_lista(casa: Path) ->
 
 
 def test_o_arquivo_alheio_de_mesmo_nome_nunca_e_tocado(casa: Path) -> None:
-    """Mordida: escreva por cima, ou apague na saída, e o arquivo da pessoa muda."""
     _extensao(casa)
     _ligar()
     alvo = _atalho(casa, "a")
@@ -237,7 +223,6 @@ def test_o_link_de_mesmo_nome_nao_e_seguido(casa: Path) -> None:
 
 
 def test_a_leitura_torta_nao_apaga_nada(casa: Path) -> None:
-    """Mordida: tire a guarda do ``estado`` e a falha do leitor leva todos os atalhos."""
     _extensao(casa)
     _ligar()
     _biblioteca(casa, _jogo("a"), _jogo("b"))
@@ -248,7 +233,6 @@ def test_a_leitura_torta_nao_apaga_nada(casa: Path) -> None:
 
 
 def test_a_linha_que_nao_serviu_nao_tira_o_atalho_do_jogo_que_faltou(casa: Path) -> None:
-    """Mordida: tire a guarda dos ``erros`` e a linha torta apaga o atalho do jogo do usuário."""
     _extensao(casa)
     _ligar()
     _biblioteca(casa, _jogo("a"), _jogo("b"))
@@ -259,7 +243,6 @@ def test_a_linha_que_nao_serviu_nao_tira_o_atalho_do_jogo_que_faltou(casa: Path)
 
 
 def test_desligar_e_remover_levam_so_os_atalhos_que_sao_dele(casa: Path) -> None:
-    """Mordida: tire a chamada do ``desligar`` ou do ``remover`` e o atalho fica."""
     _extensao(casa)
     _biblioteca(casa, _jogo("a"), _jogo("b"))
     _ligar()
@@ -278,8 +261,6 @@ def test_desligar_e_remover_levam_so_os_atalhos_que_sao_dele(casa: Path) -> None
 
 
 def test_o_remover_leva_os_atalhos_da_extensao_ja_desligada(casa: Path) -> None:
-    """Mordida: tire a chamada do ``remover``; só o ``desligar`` interno não cobre a extensão que
-    já estava desligada por um Hefesto sem a chamada."""
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar()
@@ -314,7 +295,6 @@ def test_o_jogo_cujo_comando_nao_e_da_extensao_nao_ganha_atalho(casa: Path) -> N
 
 
 def test_o_nome_com_separador_de_linha_escondido_fica_numa_linha_so(casa: Path) -> None:
-    """Mordida: sem a limpeza, ``Categories=`` do nome vira linha do atalho."""
     _extensao(casa)
     _ligar()
     _biblioteca(casa, _jogo("a", "Jogo\u2028Categories=Game;Emulator;\nExec=/bin/sh\x01\x1b[0m"))
@@ -331,7 +311,6 @@ def test_o_nome_com_separador_de_linha_escondido_fica_numa_linha_so(casa: Path) 
 @pytest.mark.parametrize("estado", [censo.NUNCA_ABERTO, censo.ILEGIVEL, censo.SEM_BIBLIOTECA])
 def test_a_biblioteca_que_nao_foi_lida_nao_mexe_em_nada_nem_sem_erro_dito(
         casa: Path, estado: str) -> None:
-    """Mordida: tire a guarda do ``estado``; o ``erros`` vazio sozinho deixaria tirar tudo."""
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar()
@@ -341,7 +320,6 @@ def test_a_biblioteca_que_nao_foi_lida_nao_mexe_em_nada_nem_sem_erro_dito(
 
 
 def test_o_remover_leva_os_atalhos_de_quem_ja_saiu_do_registro(casa: Path) -> None:
-    """Mordida: tire a chamada do ``remover``; o ``desligar`` interno só roda se há linha."""
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar()
@@ -353,7 +331,6 @@ def test_o_remover_leva_os_atalhos_de_quem_ja_saiu_do_registro(casa: Path) -> No
 
 
 def _desfazer_o_exec(valor: str) -> list[str]:
-    """O inverso mínimo do ``Exec``: o escape de string, depois as aspas e a barra do argumento."""
     texto = valor.replace("\\\\", "\0")
     termos: list[str] = []
     atual, dentro, tem = "", False, False
@@ -425,8 +402,6 @@ def test_a_linha_do_leitor_traz_o_abrir_opcional() -> None:
 
 
 def test_o_atalho_que_o_hefesto_pos_nao_vira_jogo_de_fora_dos_lancadores(casa: Path) -> None:
-    """Mordida: tire a marca da terceira origem; o jogo sem janela vira um jogo fantasma
-    «Instalado aqui» de chave ``hefesto-emu-…``, que janela nenhuma anuncia."""
     from hefesto_dualsense4unix.integrations import jogos_locais
 
     _extensao(casa)
@@ -441,8 +416,6 @@ def test_o_atalho_que_o_hefesto_pos_nao_vira_jogo_de_fora_dos_lancadores(casa: P
 
 
 def test_o_atalho_que_o_hefesto_pos_nao_atesta_o_proprio_comando(casa: Path) -> None:
-    """Mordida: tire a marca do ``executaveis_dos_atalhos_de_jogo``; o atalho que o Hefesto
-    escreveu passa a provar que o comando é de um lançador conhecido."""
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar()
@@ -456,8 +429,6 @@ def test_o_atalho_que_o_hefesto_pos_nao_atesta_o_proprio_comando(casa: Path) -> 
 
 def test_a_extensao_desligada_por_fora_do_desligar_perde_os_atalhos_na_releitura(
         casa: Path) -> None:
-    """A atualização que espera o «sim» e o preparo que falhou desligam pelo registro, sem o
-    ``desligar``. Mordida: tire a varredura da releitura; os atalhos ficam."""
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar()
@@ -486,8 +457,6 @@ def test_o_manifesto_que_perde_o_campo_leva_os_atalhos_na_releitura(casa: Path) 
 
 
 def test_o_registro_das_extensoes_ilegivel_nao_leva_atalho_nenhum(casa: Path) -> None:
-    """Sem o registro nem a cópia dele legíveis, a releitura não sabe quem saiu. Mordida: tire a
-    guarda do registro da varredura; os atalhos saem."""
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar()

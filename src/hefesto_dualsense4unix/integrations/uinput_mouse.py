@@ -1,53 +1,3 @@
-"""Emulação de mouse+teclado via python-uinput a partir do DualSense (FEAT-MOUSE-01/02).
-
-Cria um device virtual uinput expondo:
-  - BTN_LEFT, BTN_RIGHT, BTN_MIDDLE
-  - REL_X, REL_Y (movimento) e REL_WHEEL, REL_HWHEEL (rolagem)
-  - KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT (D-pad → setas)
-  - KEY_ENTER, KEY_ESC (Circle → Enter, Square → Esc — FEAT-MOUSE-02)
-
-Mapeamento canônico (FEAT-MOUSE-01/02, decidido pelo usuário):
-
-| DualSense                | Saída emulada          | evdev code    |
-|--------------------------|------------------------|---------------|
-| Cross (X) e L2           | Botão esquerdo         | BTN_LEFT      |
-| Triangle () e R2        | Botão direito          | BTN_RIGHT     |
-| R3                       | Botão do meio          | BTN_MIDDLE    |
-| Circle ()               | Enter                  | KEY_ENTER     |
-| Square (□)               | Esc                    | KEY_ESC       |
-| D-pad up/down/left/right | Setas do teclado       | KEY_*         |
-| Analógico esquerdo       | Movimento              | REL_X/REL_Y   |
-| Analógico direito        | Rolagem                | REL_WHEEL/REL_HWHEEL |
-
-Política:
-  - `dispatch()` é chamado a cada tick do poll loop (default 60 Hz) com o
-    snapshot dos sticks + triggers analógicos + conjunto de botões canônicos.
-    O período do tick vem de `poll_hz` (passado pelo daemon na criação — não
-    é hardcodado aqui).
-  - Botões têm edge-trigger (press/release só no delta). Estado anterior
-    guardado na instância POR CÓDIGO (`_codigos_apertados`, `_setas_apertadas`).
-  - Movimento (FEAT-MOUSE-CURSOR-FEEL-01): pipeline float com normalização
-    radial, deadzone radial REESCALADA (dz=20/128, resposta contínua a partir
-    de zero na borda), curva expo (`m ** MOUSE_EXPO`) e velocidade-alvo em
-    px/s reais (`curved * mouse_speed * MOUSE_PX_PER_SEC_STEP`). O delta por
-    tick é acumulado com carry fracionário (`_stick_carry_*`) — sub-pixel
-    nunca é truncado fora, então toda velocidade > 0 eventualmente move.
-
-    Tabela nível → px/s máximos (deflexão total):
-
-    | speed |  px/s | speed |  px/s |
-    |-------|-------|-------|-------|
-    |   1   |   125 |   7   |   875 |
-    |   2   |   250 |   8   |  1000 |
-    |   3   |   375 |   9   |  1125 |
-    |   4   |   500 |  10   |  1250 |
-    |   5   |   625 |  11   |  1375 |
-    |   6   |   750 |  12   |  1500 |
-
-  - Rolagem usa deadzone maior (40/128) e é rate-limited a 1 evento por 50ms
-    (via `time.monotonic`, imune a NTP jumps).
-  - Device só é criado via `start()` quando toggle explícito é ligado. Default OFF.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -75,9 +25,6 @@ _M = TypeVar("_M", bound=Callable[..., Any])
 
 
 def _um_escritor_por_vez(metodo: _M) -> _M:
-    """O método roda sob a trava de escrita do nó: o report inteiro (eixos, botões e `syn`) e o
-    fechamento do nó são de um fio só por vez (o fio da entrada e o tique do laço)."""
-
     @functools.wraps(metodo)
     def sob_a_trava(self: Any, *args: Any, **kwargs: Any) -> Any:
         with self._escrita_trava:
@@ -131,7 +78,6 @@ EDGE_KEY_MAP: dict[str, str] = {
 
 
 def gatilho_apertado(bruto: int) -> bool:
-    """O gatilho de curso `bruto` (0-255) conta como apertado? O DONO da pergunta."""
     return bruto >= LIMIAR_DO_GATILHO
 
 
@@ -143,8 +89,6 @@ _ATRIBUTO_DO_AJUSTE = "_ajuste_do_cursor_da_mesa"
 
 @dataclass(frozen=True, slots=True)
 class AjusteDoCursor:
-    """O que o perfil muda no cursor. O padrão é o de hoje: zona morta 20, curva 1,6, nada mais."""
-
     zona_morta: int = MOVE_DEADZONE
     curva: float = MOUSE_EXPO
     precisao_botao: str | None = None
@@ -162,7 +106,6 @@ class AjusteDoCursor:
 
 
 def montar_o_ajuste(secao: Any) -> AjusteDoCursor | None:
-    """A seção `cursor` do perfil como ajuste. ``None`` = o cursor de sempre."""
     if secao is None:
         return None
     padrao = AjusteDoCursor()
@@ -170,7 +113,7 @@ def montar_o_ajuste(secao: Any) -> AjusteDoCursor | None:
         zona_morta=int(getattr(secao, "zona_morta", padrao.zona_morta)),
         curva=float(getattr(secao, "curva", padrao.curva)),
         precisao_botao=getattr(secao, "precisao_botao", None) or None,
-        precisao=int(getattr(secao, "precisao", 30)) / 100.0,  # (noqa-acento)
+        precisao=int(getattr(secao, "precisao", 30)) / 100.0,
         permanencia_s=int(getattr(secao, "permanencia_ms", 0) or 0) / 1000.0,
         clique_travado=getattr(secao, "clique_travado", None) or None,
     )
@@ -178,7 +121,6 @@ def montar_o_ajuste(secao: Any) -> AjusteDoCursor | None:
 
 
 def definir_ajuste_ativo(dono: Any, ajuste: AjusteDoCursor | None) -> None:
-    """Guarda o ajuste ATIVO no dono (o ``StateStore``); cada ativação de perfil conta uma época."""
     if dono is None:
         return
     _, epoca = ajuste_ativo(dono)
@@ -186,7 +128,6 @@ def definir_ajuste_ativo(dono: Any, ajuste: AjusteDoCursor | None) -> None:
 
 
 def ajuste_ativo(dono: Any) -> tuple[AjusteDoCursor | None, int]:
-    """O ajuste que vale AGORA e a época dele (muda a cada ativação de perfil)."""
     valor = getattr(dono, _ATRIBUTO_DO_AJUSTE, None)
     if isinstance(valor, tuple) and len(valor) == 2:
         return valor
@@ -194,10 +135,6 @@ def ajuste_ativo(dono: Any) -> tuple[AjusteDoCursor | None, int]:
 
 
 def botoes_do_cursor(dono: Any) -> frozenset[str]:
-    """Os botões que o ajuste ativo prende ao cursor (a precisão e o clique travado).
-
-    São do cursor: não clicam, não viram seta e, com o mouse virtual de pé, não viram tecla.
-    """
     ajuste, _ = ajuste_ativo(dono)
     if ajuste is None:
         return frozenset()
@@ -205,12 +142,6 @@ def botoes_do_cursor(dono: Any) -> frozenset[str]:
 
 
 def _build_capabilities() -> list[tuple[Any, ...]]:
-    """Lista de eventos que o uinput device expõe. Import lazy.
-
-    `REL_X`/`REL_Y` ficam SEMPRE declarados, mesmo quando nenhuma linha move o
-    cursor: sem eles o udev não classifica o nó como mouse e o clique não chega a
-    lugar nenhum. Declarar não é emitir — quem decide emitir é :meth:`UinputMouseDevice.dispatch`.
-    """
     import uinput
 
     rels = [
@@ -239,7 +170,6 @@ def _compute_move_px_per_sec(
     lx: int, ly: int, speed: int,
     zona_morta: int = MOVE_DEADZONE, expoente: float = MOUSE_EXPO,
 ) -> tuple[float, float]:
-    """Converte o stick esquerdo (0-255 por eixo) em velocidade-alvo (px/s)."""
     nx = (lx - STICK_CENTER) / STICK_CENTER
     ny = (ly - STICK_CENTER) / STICK_CENTER
     mag = math.hypot(nx, ny)
@@ -255,7 +185,6 @@ def _compute_move_px_per_sec(
 def _eixos_que_fazem(
     token: str, do_mouse: dict[str, str], mudos: frozenset[str],
 ) -> tuple[str, ...]:
-    """Os analógicos cuja linha vale `token`; sem escolha no perfil, vale o de fábrica."""
     return tuple(
         eixo for eixo in EIXOS
         if eixo not in mudos
@@ -263,7 +192,6 @@ def _eixos_que_fazem(
 
 
 def _compute_scroll_step(raw: int) -> int:
-    """Converte valor 0-255 de um analógico em passo de rolagem discreto."""
     offset = raw - STICK_CENTER
     if abs(offset) < SCROLL_DEADZONE:
         return 0
@@ -272,8 +200,6 @@ def _compute_scroll_step(raw: int) -> int:
 
 @dataclass
 class UinputMouseDevice:
-    """Wrapper do device virtual de mouse+teclado. Lazy-creates no `start()`."""
-
     name: str = DEVICE_NAME
     mouse_speed: int = DEFAULT_MOUSE_SPEED
     scroll_speed: int = DEFAULT_SCROLL_SPEED
@@ -318,7 +244,6 @@ class UinputMouseDevice:
 
     @_um_escritor_por_vez
     def start(self) -> bool:
-        """Cria o device. Retorna False se /dev/uinput indisponível ou módulo ausente."""
         if self._device is not None:
             return True
         try:
@@ -367,7 +292,6 @@ class UinputMouseDevice:
 
     def set_speed(self, mouse_speed: int | None = None,
                   scroll_speed: int | None = None) -> None:
-        """Ajusta velocidades em runtime (sem recriar device)."""
         if mouse_speed is not None:
             self.mouse_speed = max(MOUSE_SPEED_MIN, min(MOUSE_SPEED_MAX,
                                                         int(mouse_speed)))
@@ -377,7 +301,6 @@ class UinputMouseDevice:
 
     @_um_escritor_por_vez
     def definir_ajuste(self, ajuste: AjusteDoCursor | None, epoca: int = 0) -> None:
-        """Troca o ajuste do cursor. Cada ativação de perfil (época nova) solta o clique travado."""
         if ajuste == self._ajuste and epoca == self._epoca:
             return
         self._ajuste = ajuste
@@ -389,7 +312,6 @@ class UinputMouseDevice:
 
     @_um_escritor_por_vez
     def soltar_o_clique_travado(self) -> None:
-        """Solta o clique que o travador prendeu (a soltura é garantida: perfil, jogo, queda)."""
         if not self._preso:
             return
         self._preso = False
@@ -410,8 +332,6 @@ class UinputMouseDevice:
         do_mouse: dict[str, str] | None,
         calados: frozenset[str] | None = None,
     ) -> None:
-        """Troca o que os botões fazem NESTE device (`None` volta ao de fábrica). Os três mapas se
-        refazem do zero, um botão fica num mapa só, e `calados` cala o botão em «— Nada —»."""
         self.soltar_o_que_segura()
         self._stick_carry_x = 0.0
         self._stick_carry_y = 0.0
@@ -439,7 +359,6 @@ class UinputMouseDevice:
     def definir_os_eixos(
         self, do_cursor: tuple[str, ...], da_rolagem: tuple[str, ...],
     ) -> None:
-        """Os eixos do cursor e da rolagem, sem soltar o que se segura; a troca zera o resto."""
         if (do_cursor, da_rolagem) == (self._eixos_do_cursor, self._eixos_da_rolagem):
             return
         self._eixos_do_cursor, self._eixos_da_rolagem = tuple(do_cursor), tuple(da_rolagem)
@@ -451,26 +370,12 @@ class UinputMouseDevice:
     def ceder_ao_teclado(
         self, do_teclado: Iterable[str], quem_emite_o_teclado: Callable[[], Iterable[str]]
     ) -> None:
-        """Os botões de `do_teclado` deixam o de fábrica do d-pad e do tap que o teclado emite.
-
-        `quem_emite_o_teclado` devolve os botões que o teclado virtual de pé emite agora (vazio
-        sem teclado): o device que nasce depois, com o de fábrica dele, não leva o botão.
-
-        Vale para a tabela entregue por último em :meth:`set_button_actions`, que a zera.
-        """
         self.soltar_o_que_segura()
         self._cedidos = frozenset(do_teclado)
         self._quem_emite_o_teclado = quem_emite_o_teclado
         self._montar_o_dpad_e_o_tap(self._o_teclado_emite())
 
     def _o_teclado_emite(self) -> frozenset[str]:
-        """Os botões cedidos que o teclado virtual emite agora. Sem a pergunta, nenhum.
-
-        D-2511-O-BOTAO-COM-ACAO-DE-TECLADO-CALA-O-DE-FABRICA-DO-MOUSE: o dono único da conta. O
-        d-pad e o tap de fábrica do botão em `do_teclado` saem do mouse só enquanto o teclado de pé
-        tem a ação dele; sem teclado, ou com um teclado sem a tabela, o de fábrica segue. Lida a
-        cada `dispatch`; o jogo aberto passa `calados | do_teclado`.
-        """
         if self._quem_emite_o_teclado is None:
             return frozenset()
         try:
@@ -479,7 +384,6 @@ class UinputMouseDevice:
             return frozenset()
 
     def _montar_o_dpad_e_o_tap(self, teclado_emite: frozenset[str]) -> None:
-        """O d-pad e o tap de fábrica, sem o do mouse, o calado e o que o teclado emite."""
         fora = self._mudos | teclado_emite
         self._mapa_dpad = {b: k for b, k in DPAD_TO_KEY.items()
                            if b not in self._escolha_do_mouse and b not in fora}
@@ -488,7 +392,6 @@ class UinputMouseDevice:
         self._teclado_emitia = teclado_emite
 
     def _acompanhar_o_teclado(self) -> None:
-        """O teclado ligou, desligou ou trocou de tabela: o d-pad e o tap refazem a conta."""
         if self._quem_emite_o_teclado is None or not self._cedidos:
             return
         emite = self._o_teclado_emite()
@@ -498,7 +401,6 @@ class UinputMouseDevice:
 
     @_um_escritor_por_vez
     def soltar_o_que_segura(self) -> None:
-        """Solta todo clique e toda seta que segura: a tabela trocou ou o laço o largou."""
         segurados = self._codigos_apertados | self._setas_apertadas
         self._codigos_apertados = frozenset()
         self._codigos_reais = frozenset()
@@ -527,21 +429,6 @@ class UinputMouseDevice:
         maos: Sequence[tuple[int, int, int, int]] | None = None,
         rolam: frozenset[int] = frozenset(),
     ) -> None:
-        """Aplica um snapshot de estado no device virtual.
-
-        Args:
-            lx, ly, rx, ry: sticks esquerdo e direito (0-255); cada um faz o que a linha dele
-                    diz (`__CURSOR__` move, `__ROLAGEM__` rola; os dois na mesma ação somam).
-            l2, r2: trigger analógico (0-255) — a partir do LIMIAR_DO_GATILHO
-                    o botão `l2`/`r2` conta como apertado, e a LINHA dele
-                    na tabela diz o que sai (cada gatilho tem a sua).
-            buttons: conjunto canônico Hefesto - DualSense4Unix pressionado agora.
-            now: timestamp monotônico opcional (injetável em testes). Default
-                 usa `time.monotonic()`.
-            maos: os `(lx, ly, rx, ry)` de cada controle, que movem o mesmo cursor e somam; sem
-                 a lista, a mão é a de `lx`, `ly`, `rx` e `ry`.
-            rolam: as mãos (pelo índice) cujos eixos do cursor rolam; quando muda, o resto zera.
-        """
         if self._device is None or self._uinput_mod is None:
             return
         if now is None:
@@ -578,11 +465,6 @@ class UinputMouseDevice:
         self, ajuste: AjusteDoCursor, buttons: frozenset[str], emulated: frozenset[str],
         l2: int, r2: int, now: float,
     ) -> tuple[frozenset[str], frozenset[str]]:
-        """A precisão e o clique travado deste tique. Devolve os botões que SOBRAM para a tabela.
-
-        O botão da precisão e o do travador são do cursor: um botão tem um modo só, então
-        eles não clicam nem viram seta ao mesmo tempo.
-        """
         if self._preso and (now - self._ultimo_dispatch) > TRAVA_SEM_NOTICIA_S:
             self.soltar_o_clique_travado()
         self._ultimo_dispatch = now
@@ -606,12 +488,10 @@ class UinputMouseDevice:
         return buttons - consumidos, emulated - consumidos
 
     def _notou_movimento(self, now: float) -> None:
-        """O cursor foi pedido a andar neste instante (a permanência conta daqui)."""
         self._andou = True
         self._ultimo_movimento = now
 
     def _conferir_a_permanencia(self, ajuste: AjusteDoCursor, now: float) -> None:
-        """Parado por `permanencia_s` depois de andar: um clique; outro só andando de novo."""
         if not self._andou or (now - self._ultimo_movimento) < ajuste.permanencia_s:
             return
         self._andou = False
@@ -624,11 +504,6 @@ class UinputMouseDevice:
     def _resolve_emulated_set(
         self, buttons: frozenset[str], l2: int, r2: int
     ) -> frozenset[str]:
-        """Os botões apertados agora, com os gatilhos analógicos já viraram `l2`/`r2`.
-
-        Cada gatilho é uma LINHA própria da tabela (`l2`, `r2`), sem espelho no
-        Cruz ou no Triângulo: o que ele faz é o que o perfil escolheu para ele.
-        """
         resolved = set(buttons)
         if gatilho_apertado(l2):
             resolved.add("l2")
@@ -637,7 +512,6 @@ class UinputMouseDevice:
         return frozenset(resolved)
 
     def _emit_buttons(self, emulated: frozenset[str]) -> None:
-        """Edge-triggered press/release dos botões do mouse, POR CÓDIGO `BTN_*`."""
         u = self._uinput_mod
         reais = frozenset(
             self._mapa_botoes[b] for b in emulated if b in self._mapa_botoes)
@@ -662,7 +536,6 @@ class UinputMouseDevice:
             self._device.syn()
 
     def _emit_dpad(self, buttons: frozenset[str]) -> None:
-        """Edge-triggered D-pad → KEY_UP/DOWN/LEFT/RIGHT, POR CÓDIGO `KEY_*`."""
         u = self._uinput_mod
         agora = frozenset(self._mapa_dpad[b] for b in buttons if b in self._mapa_dpad)
         antes = self._setas_apertadas
@@ -684,7 +557,6 @@ class UinputMouseDevice:
             self._device.syn()
 
     def _emit_edge_keys(self, buttons: frozenset[str]) -> None:
-        """O Círculo e o Quadrado como toque: cada borda de subida aperta e solta a tecla."""
         u = self._uinput_mod
         edge_now = {b for b in buttons if b in self._mapa_tap}
         newly_pressed = edge_now - self._prev_edge_keys
@@ -703,8 +575,6 @@ class UinputMouseDevice:
     def _emit_move(
         self, pares: list[tuple[int, int]], now: float | None = None,
     ) -> None:
-        """Os `(x, y)` que movem o cursor → REL_X/REL_Y: as velocidades somam e o resto da fração
-        vai ao tique seguinte; parado, o resto zera."""
         ajuste = self._ajuste
         vx = vy = 0.0
         for x, y in pares:
@@ -738,7 +608,6 @@ class UinputMouseDevice:
         self._device.syn()
 
     def _emit_scroll(self, pares: list[tuple[int, int]], now: float) -> None:
-        """Os sticks da rolagem → REL_WHEEL/REL_HWHEEL com deadzone e rate-limit 50ms."""
         step_v = sum(_compute_scroll_step(y) for _x, y in pares)
         step_h = sum(_compute_scroll_step(x) for x, _y in pares)
         if step_v == 0 and step_h == 0:
@@ -756,7 +625,6 @@ class UinputMouseDevice:
 
     @_um_escritor_por_vez
     def emit_touchpad_move(self, raw_dx: int, raw_dy: int, now: float | None = None) -> None:
-        """Move o cursor a partir de um delta bruto do touchpad (B4)."""
         if self._device is None or self._uinput_mod is None:
             return
         if raw_dx == 0 and raw_dy == 0:
@@ -781,7 +649,6 @@ class UinputMouseDevice:
 
     @_um_escritor_por_vez
     def emit_gyro_move(self, px_x: float, px_y: float, now: float | None = None) -> None:
-        """Move o cursor a partir de um deslocamento já em PIXELS float."""
         if self._device is None or self._uinput_mod is None:
             return
         if px_x == 0.0 and px_y == 0.0:
@@ -811,16 +678,6 @@ CLIQUE_SEM_NOTICIA_S = 0.5
 
 @dataclass
 class CursorDoToque:
-    """O ponteiro que o touchpad move com o controle virtual de pé (nó próprio, com o esquerdo).
-
-    Quem o cria é o daemon (`Daemon._garantir_cursor_do_toque`); quem o move é o tique
-    (`gamepad.aplicar_o_toque`), em pixels float, com o carry sub-pixel daqui. O clique é
-    dividido entre as peças: fica apertado enquanto uma o segurar e der notícia
-    (:data:`CLIQUE_SEM_NOTICIA_S`, :meth:`conferir`). O ajuste é o do cursor dos analógicos
-    (:class:`AjusteDoCursor`): precisão por peça, clique travado e permanência
-    (:meth:`definir_ajuste`, :meth:`ajudar`).
-    """
-
     name: str = NOME_DO_CURSOR_DO_TOQUE
     _device: Any = None
     _uinput_mod: Any = None
@@ -841,7 +698,6 @@ class CursorDoToque:
 
     @_um_escritor_por_vez
     def start(self) -> bool:
-        """Cria o nó. False sem `/dev/uinput` ou sem o módulo — o tique segue."""
         if self._device is not None:
             return True
         try:
@@ -862,7 +718,6 @@ class CursorDoToque:
 
     @_um_escritor_por_vez
     def stop(self) -> None:
-        """Solta o botão, se estava apertado, e destrói o nó. Idempotente."""
         if self._device is None:
             return
         if self._botao and self._uinput_mod is not None:
@@ -883,7 +738,6 @@ class CursorDoToque:
 
     @_um_escritor_por_vez
     def definir_ajuste(self, ajuste: AjusteDoCursor | None, epoca: int = 0) -> None:
-        """Troca o ajuste do cursor. Cada ativação de perfil (época nova) solta o clique travado."""
         if ajuste == self._ajuste and epoca == self._epoca:
             return
         self._ajuste = ajuste
@@ -898,11 +752,6 @@ class CursorDoToque:
     def ajudar(
         self, peca: str, botoes: frozenset[str], l2: int, r2: int, agora: float | None = None
     ) -> None:
-        """A precisão e o clique travado deste tique, de quem aperta o botão (a `peca`).
-
-        O botão da precisão e o do travador são lidos como o cursor dos analógicos os lê: o
-        gatilho vale a partir da metade do curso. Não tira o botão do jogo: quem manda é o jogo.
-        """
         ajuste = self._ajuste
         if ajuste is None:
             self._fatores.pop(peca, None)
@@ -933,10 +782,6 @@ class CursorDoToque:
     def mover(
         self, px_x: float, px_y: float, peca: str | None = None, agora: float | None = None
     ) -> None:
-        """Anda o cursor em pixels float, guardando o resto sub-pixel.
-
-        A precisão da `peca` (o botão da peça apertado) reduz o passo; a permanência conta daqui.
-        """
         if self._device is None or self._uinput_mod is None:
             return
         fator = self._fatores.get(peca, 1.0) if peca is not None else 1.0
@@ -960,7 +805,6 @@ class CursorDoToque:
 
     @_um_escritor_por_vez
     def clicar(self, peca: str, apertado: bool, agora: float | None = None) -> None:
-        """O clique do touchpad da `peca`; o botão só muda na borda da mesa."""
         agora = time.monotonic() if agora is None else agora
         if apertado:
             self._clicando[peca] = agora
@@ -970,7 +814,6 @@ class CursorDoToque:
 
     @_um_escritor_por_vez
     def conferir(self, agora: float | None = None) -> None:
-        """Solta o clique de quem parou de dar notícia, e acerta o botão."""
         agora = time.monotonic() if agora is None else agora
         if self._clicando:
             self._clicando = {
@@ -988,7 +831,6 @@ class CursorDoToque:
             self._conferir_a_permanencia(ajuste, agora)
 
     def _conferir_a_permanencia(self, ajuste: AjusteDoCursor, agora: float) -> None:
-        """Parado por `permanencia_s` depois de andar: um clique; outro só andando de novo."""
         if not self._andou or (agora - self._ultimo_movimento) < ajuste.permanencia_s:
             return
         self._andou = False

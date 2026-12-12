@@ -1,15 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix mouse ...` (FEAT-CLI-PARITY-01).
-
-Paridade CLI com a aba Mouse da GUI. Tudo via IPC (`mouse.emulation.set`
-e `daemon.state_full`), não duplica lógica do daemon.
-
-Subcomandos:
-    hefesto-dualsense4unix mouse on  [--speed N] [--scroll-speed N]
-    hefesto-dualsense4unix mouse off
-    hefesto-dualsense4unix mouse status [--json]
-
-Erros de IPC (daemon offline, timeout) viram mensagem clara sem traceback.
-"""
 from __future__ import annotations
 
 from typing import Any

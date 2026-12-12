@@ -1,4 +1,3 @@
-"""Subsystem Autoswitch — gerencia troca automática de perfis por janela ativa."""
 from __future__ import annotations
 
 import asyncio
@@ -23,11 +22,6 @@ _VARIAVEIS_DO_DISPLAY: tuple[str, ...] = ("WAYLAND_DISPLAY", "DISPLAY", "XAUTHOR
 
 
 def _ensure_display_env() -> None:
-    """Completa o que faltar de DISPLAY/WAYLAND_DISPLAY/XAUTHORITY pelo `systemctl --user`.
-
-    Só pergunta ao `systemctl` quando alguma das três falta, e importa só a que falta: o resgate
-    de 15 s traz a autorização que chegou depois do display.
-    """
     if all(os.environ.get(chave) for chave in _VARIAVEIS_DO_DISPLAY):
         return
     import shutil
@@ -62,15 +56,6 @@ def _appid_valido(appid: object) -> int | None:
 
 
 def _o_jogo_em_cena_do_servico(daemon: object) -> Callable[[], int | None]:
-    """O leitor do jogo em cena, lido a cada tique (memória).
-
-    O jogo do lançamento que trava o pad vale primeiro enquanto o sinal ainda não teve tempo de
-    vê-lo: o arme grava a trava na hora, e o `appid_em_cena` do sinal só o vê no tique seguinte
-    (até 2 s depois), com o jogo de antes no lugar. O prazo conta do `epoch` do lançamento: o arme
-    (`LAUNCH_ARM_WINDOW_SEC`) e alguns tiques do sinal. Depois dele vale o `appid_em_cena`, porque
-    a trava dura enquanto a autoridade fica em `game`, e o jogo que entra pela janela nesse meio é
-    o que está em cena.
-    """
     from hefesto_dualsense4unix.daemon.launch_env import LAUNCH_ARM_WINDOW_SEC
 
     prazo = LAUNCH_ARM_WINDOW_SEC + _TIQUES_DO_SINAL_DEPOIS_DO_ARME_SEC
@@ -93,17 +78,6 @@ def _o_jogo_em_cena_do_servico(daemon: object) -> Callable[[], int | None]:
 
 
 class AnunciadorDoJogo:
-    """Diz no barramento o perfil que mudou (`perfil.trocou`) e o jogo que fechou (`jogo.fechou`).
-
-    O `perfil.trocou` diz QUAL jogo é, e nunca leva marca: `perfil`, `jogo` (`steam_app_<N>`,
-    ou `None` fora de jogo e no jogo sem appid), `em_cena` (a pergunta do modo, `ha_jogo_em_cena`:
-    há jogo aberto, com appid ou sem), `estilo` e `controles` (jogador, perfil, jogo, `em_cena` e
-    estilo de cada um).
-    Publica só quando o dito muda; a primeira leitura é a carga inicial, que o barramento guarda.
-    Quando o jogo fecha, sai o zero de quem vibrava, depois `jogo.fechou`, depois o perfil sem jogo.
-    `jogo_de(uniq)` dá o appid de UM controle; sem ele, todos estão no jogo em cena do serviço.
-    """
-
     _NUNCA: object = object()
 
     def __init__(
@@ -123,7 +97,6 @@ class AnunciadorDoJogo:
         self._appid: int | None = None
 
     def ver(self) -> None:
-        """Compara com o que disse da última vez e diz a diferença. Nunca levanta."""
         for passo in (self._ver_o_jogo, self._ver_o_perfil):
             try:
                 passo()
@@ -169,11 +142,6 @@ class AnunciadorDoJogo:
     def _controles(
         self, nome: str | None, em_cena: bool
     ) -> tuple[tuple[tuple[str, Any], ...], ...]:
-        """Um item por controle, na ordem do serviço; cada item é um mapa congelado (comparável).
-
-        Sem `jogo_de`, todo controle está no jogo em cena do serviço. Com ele, o controle está em
-        cena pelo appid dele; o jogo sem appid, que nenhum controle reclama, é de todos.
-        """
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import controles_do_daemon
         from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
 
@@ -210,11 +178,6 @@ class AnunciadorDoJogo:
 
 
 def _carimbo_do_perfil(nome: str | None) -> int | None:
-    """O `st_mtime_ns` do arquivo do perfil: um `stat` por leitura, sem decodificar o JSON.
-
-    O arquivo que some entre o `exists` e o `stat` levanta, e o `ver` do anunciador o registra e
-    tenta de novo na leitura seguinte.
-    """
     if nome is None:
         return None
     from hefesto_dualsense4unix.profiles.slug import slugify
@@ -225,7 +188,6 @@ def _carimbo_do_perfil(nome: str | None) -> int | None:
 
 
 def _estilo_do_perfil(nome: str | None) -> str | None:
-    """O estilo que o arquivo do perfil guarda agora, sem semear nem varrer o disco."""
     if nome is None:
         return None
     from hefesto_dualsense4unix.profiles.loader import perfil_em_disco
@@ -235,12 +197,10 @@ def _estilo_do_perfil(nome: str | None) -> str | None:
 
 
 def _chave_do_jogo(appid: int | None) -> str | None:
-    """A chave do jogo no evento: a classe de janela da Steam, ou `None` fora de jogo."""
     return f"steam_app_{appid}" if appid is not None and appid > 0 else None
 
 
 def _memoria_ligada(jogo: str | None) -> bool:
-    """A chave «Memória» do jogo em cena, a mesma que o leitor lê; fora de jogo, desligada."""
     if not jogo:
         return False
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
@@ -252,7 +212,6 @@ def _memoria_ligada(jogo: str | None) -> bool:
 
 
 def _anunciador_do(bus: object, store: Any, daemon: object) -> AnunciadorDoJogo | None:
-    """O anunciador do serviço, ou `None` sem barramento (um dublê enxuto de teste)."""
     publicar = getattr(bus, "publish", None)
     return AnunciadorDoJogo(bus, store, daemon) if callable(publicar) else None  # type: ignore[arg-type]
 
@@ -260,7 +219,6 @@ def _anunciador_do(bus: object, store: Any, daemon: object) -> AnunciadorDoJogo 
 def _anunciando(
     leitor: Callable[[], dict[str, Any]], anunciador: AnunciadorDoJogo | None
 ) -> Callable[[], dict[str, Any]]:
-    """O leitor de janela do autoswitch, que a cada leitura deixa o anunciador olhar o serviço."""
     if anunciador is None:
         return leitor
 
@@ -273,8 +231,6 @@ def _anunciando(
 
 
 class _LeitorDaJanela:
-    """O leitor da janela com diagnóstico e os avisos do backend."""
-
     def __init__(self, ler: Callable[[], dict[str, Any]], reader: Any) -> None:
         self._ler = ler
         self._reader = reader
@@ -297,7 +253,6 @@ class _LeitorDaJanela:
 
 
 def _build_diag_window_reader(store: StateStore) -> _LeitorDaJanela:
-    """Constrói o window reader e o instrumenta com diagnóstico no store."""
     from hefesto_dualsense4unix.integrations.window_detect import build_window_reader
 
     reader = build_window_reader()
@@ -307,7 +262,6 @@ def _build_diag_window_reader(store: StateStore) -> _LeitorDaJanela:
         return name if isinstance(name, str) else None
 
     def _saude_com_prova(backend: str | None) -> bool:
-        """`healthy` inicial de um backend recém-escolhido, com PROVA."""
         if backend != "xlib":
             return False
         reader()
@@ -357,7 +311,6 @@ def _build_diag_window_reader(store: StateStore) -> _LeitorDaJanela:
 
 
 def _o_que_o_tique_le_do_servico(daemon: Any, jogo_em_cena: Callable[[], int | None]) -> object:
-    """A memória do serviço que o `_tick` e o anunciador leem; mudou, a troca automática acorda."""
     from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import controles_do_daemon
     from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
 
@@ -382,7 +335,6 @@ def _avisar_a_troca_automatica(daemon: Any, autoswitch: Any) -> None:
 
 
 async def start_autoswitch(daemon: DaemonProtocol) -> None:
-    """Inicia o AutoSwitcher; a prova da primeira conexão da janela (o Xlib frio) corre num fio."""
     from hefesto_dualsense4unix.integrations import lista_de_exclusao
     from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
     from hefesto_dualsense4unix.profiles.manager import gerente_do_daemon

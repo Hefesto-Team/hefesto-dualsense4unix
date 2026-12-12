@@ -1,4 +1,3 @@
-"""Aplicação da política global de rumble sobre pares (weak, strong)."""
 from __future__ import annotations
 
 import contextlib
@@ -12,12 +11,6 @@ logger = get_logger(__name__)
 
 
 class EscalaDaVibracao:
-    """A escala que uma extensão pede para a vibração de um controle, de 0 a 1, enquanto vale.
-
-    Multiplica a força de tudo o que vai ao motor daquele controle (o jogo e as extensões) no
-    funil único (:func:`forca_para`); com mais de uma extensão, vale a menor. Sem pedido, 1.
-    """
-
     def __init__(self) -> None:
         self._trava = threading.Lock()
         self._pedidos: dict[tuple[str, str], float] = {}
@@ -55,7 +48,6 @@ ESCALA_DA_VIBRACAO = EscalaDaVibracao()
 
 
 def memoria_viva_do_auto(daemon: Any) -> tuple[float, float]:
-    """O estado de debounce do "auto" que vale AGORA: (mult, instante)."""
     mult = getattr(daemon, "_last_auto_mult", None)
     quando = getattr(daemon, "_last_auto_change_at", None)
     if isinstance(mult, bool) or not isinstance(mult, (int, float)):
@@ -66,7 +58,6 @@ def memoria_viva_do_auto(daemon: Any) -> tuple[float, float]:
 
 
 def _uniq_do_primario(controller: Any) -> str | None:
-    """O MAC do primário, normalizado, ou ``None``."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     primario = getattr(controller, "primary_uniq", None)
@@ -83,14 +74,6 @@ def _uniq_do_primario(controller: Any) -> str | None:
 def _bateria_para_a_forca(
     daemon: Any, uniq: str | None, *, do_primario: bool = False
 ) -> int | None:
-    """A bateria do controle ``uniq``, lida da memória do backend, sem I/O.
-
-    Backend que lê por controle (``bateria_de``): a daquele controle, e
-    ``None`` quando ele ainda não reportou. Backend sem essa leitura (o
-    ``FakeController``, que é um controle só): a do estado publicado, que é
-    a dele. O primário sem leitura viva (o posto guardado, com o dono fora)
-    também lê o estado publicado, que segue com a carga do dono do posto.
-    """
     controller = getattr(daemon, "controller", None)
     ler = getattr(controller, "bateria_de", None)
     if callable(ler):
@@ -118,7 +101,6 @@ def _bateria_para_a_forca(
 
 
 def memoria_do_auto_por_controle(daemon: Any) -> dict[str, tuple[float, float]]:
-    """O debounce do ``auto`` de cada controle: ``{uniq: (âncora, instante)}``."""
     memoria = getattr(daemon, "_auto_por_controle", None)
     if not isinstance(memoria, dict):
         memoria = {}
@@ -130,16 +112,6 @@ def memoria_do_auto_por_controle(daemon: Any) -> dict[str, tuple[float, float]]:
 
 
 def forca_para(daemon: Any, uniq: str | None, agora: float | None = None) -> float:
-    """A força de vibração de ``uniq`` agora: o funil único, com as entradas dele.
-
-    Junta o que :func:`core.rumble.forca_do_controle` pede — a bateria DE
-    ``uniq`` (:func:`_bateria_para_a_forca`), o fator da peça dele
-    (``escala_de`` do backend) e a memória do ``auto`` por controle — e
-    devolve a fração. ``uniq`` ``None`` é o primário.
-
-    O ``state_full.rumble_mult_applied`` segue dizendo o do primário: a
-    política dele, sob o teto e sem a peça, vai a ``daemon._last_auto_mult``.
-    """
     daemon_cfg = getattr(daemon, "config", None) if daemon else None
     if daemon_cfg is None:
         return 1.0
@@ -188,7 +160,6 @@ def forca_para(daemon: Any, uniq: str | None, agora: float | None = None) -> flo
 def apply_rumble_policy(
     daemon: Any, weak: int, strong: int, uniq: str | None = None
 ) -> tuple[int, int]:
-    """O par ``(weak, strong)`` com a força de ``uniq`` (``None``: o primário)."""
     daemon_cfg = getattr(daemon, "config", None) if daemon else None
     if daemon_cfg is None:
         return weak, strong
@@ -199,14 +170,6 @@ def apply_rumble_policy(
 
 
 def quem_recebe_sem_dono(controller: Any) -> list[str]:
-    """Os MACs que o ``set_rumble`` sem endereço alcançaria, para escrever um a um.
-
-    É o alvo de output quando há um (a rota sem endereço segue o seletor), e
-    senão cada controle conectado. Vazio quando o backend não escreve por
-    controle (``set_rumble_for``), não diz quem está conectado, ou tem um
-    conectado sem MAC (o handle guardado pelo caminho): quem chama volta ao
-    ``set_rumble`` de sempre, que alcança todos, em vez de calar esse.
-    """
     describe = getattr(controller, "describe_controllers", None)
     if not callable(describe) or not callable(getattr(controller, "set_rumble_for", None)):
         return []
@@ -231,7 +194,6 @@ def quem_recebe_sem_dono(controller: Any) -> list[str]:
 
 
 def uniq_do_alvo_de_output(controller: Any) -> str | None:
-    """MAC do alvo de output NESTE instante, ou None para "a mesa inteira"."""
     getter = getattr(controller, "get_output_target_uniq", None)
     if not callable(getter):
         return None

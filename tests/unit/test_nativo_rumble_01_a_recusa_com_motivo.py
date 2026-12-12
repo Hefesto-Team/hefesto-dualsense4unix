@@ -1,4 +1,3 @@
-"""NATIVO-RUMBLE-01 — no Modo Nativo o daemon RECUSA fixar vibração, com motivo."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -22,7 +21,6 @@ from hefesto_dualsense4unix.testing import FakeController
 
 @pytest.fixture
 async def servidor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """IpcServer + Daemon com FakeController. Devolve (server, daemon, fc)."""
     fc = FakeController(transport="usb")
     fc.connect()
     store = StateStore()
@@ -62,7 +60,6 @@ def _rumbles(fc: FakeController) -> list[tuple[int, int]]:
 async def test_rumble_set_no_modo_nativo_e_recusado_com_motivo(
     servidor: Any,
 ) -> None:
-    """A porta 1 das três: "Testar motores"/"Aplicar" da aba Rumble."""
     server, daemon, fc = servidor
     daemon.set_native_mode(True, origin="manual")
     fc.commands.clear()
@@ -80,7 +77,6 @@ async def test_rumble_set_no_modo_nativo_e_recusado_com_motivo(
 
 @pytest.mark.asyncio
 async def test_a_recusa_e_distinguivel_do_aplicado(servidor: Any) -> None:
-    """VERDADE-01 aplicada ao rumble: um `status: "ok"` que valia para tudo foi"""
     server, daemon, _fc = servidor
 
     fora = await server._handle_rumble_set({"weak": 160, "strong": 220})
@@ -96,7 +92,6 @@ async def test_a_recusa_e_distinguivel_do_aplicado(servidor: Any) -> None:
 async def test_fora_do_modo_nativo_o_rumble_set_continua_fixando(
     servidor: Any,
 ) -> None:
-    """A guarda não pode cobrar pedágio de quem nunca entrou no modo."""
     server, daemon, _fc = servidor
 
     r = await server._handle_rumble_set({"weak": 50, "strong": 100})
@@ -110,7 +105,6 @@ async def test_fora_do_modo_nativo_o_rumble_set_continua_fixando(
 async def test_a_recusa_mantem_a_harm_16_armada_para_a_saida(
     servidor: Any,
 ) -> None:
-    """O pedaço destrutivo, e a razão de a recusa existir."""
     server, daemon, fc = servidor
     daemon.set_native_mode(True, origin="manual")
     await server._handle_rumble_set({"weak": 160, "strong": 220})
@@ -125,7 +119,6 @@ async def test_a_recusa_mantem_a_harm_16_armada_para_a_saida(
 async def test_parar_no_modo_nativo_solta_o_par_em_vez_de_fixar_zero(
     servidor: Any,
 ) -> None:
-    """A porta mais traiçoeira das três: `(0,0)` não é `None`."""
     server, daemon, _fc = servidor
     daemon.set_native_mode(True, origin="manual")
     daemon.config.rumble_active = (120, 200)
@@ -143,7 +136,6 @@ async def test_parar_no_modo_nativo_solta_o_par_em_vez_de_fixar_zero(
 async def test_parar_no_modo_nativo_deixa_a_saida_zerar_o_hardware(
     servidor: Any,
 ) -> None:
-    """O corolário do teste acima, e o que ele existe para proteger."""
     server, daemon, fc = servidor
     daemon.set_native_mode(True, origin="manual")
     daemon.config.rumble_active = (120, 200)
@@ -159,7 +151,6 @@ async def test_parar_no_modo_nativo_deixa_a_saida_zerar_o_hardware(
 async def test_fora_do_modo_nativo_o_parar_continua_fixando_o_silencio(
     servidor: Any,
 ) -> None:
-    """O silêncio DELIBERADO fora do modo é `(0,0)` e continua sendo."""
     server, daemon, _fc = servidor
     await server._handle_rumble_set({"weak": 120, "strong": 200})
 

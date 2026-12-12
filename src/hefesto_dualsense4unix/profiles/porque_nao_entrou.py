@@ -1,5 +1,3 @@
-"""Por que o perfil DAQUELE jogo não entrou — a pergunta que ninguém respondia."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -31,8 +29,6 @@ _CHAVE_OBSERVADA = {
 
 @dataclass(frozen=True)
 class CampoReprovado:
-    """Um critério que o perfil exigiu e a janela em foco não satisfez."""
-
     campo: str
     exigido: list[str]
     observado: str
@@ -44,8 +40,6 @@ class CampoReprovado:
 
 @dataclass(frozen=True)
 class PerfilQueNaoEntrou:
-    """Um perfil que reprovou, e por quais campos."""
-
     nome: str
     reprovados: list[CampoReprovado]
     e_regra_deste_jogo: bool
@@ -59,7 +53,6 @@ def _observado(window_info: dict[str, Any], campo: str) -> str:
 def campos_reprovados(
     match: MatchCriteria, window_info: dict[str, Any]
 ) -> list[CampoReprovado]:
-    """Quais campos preenchidos do critério NÃO casaram com esta janela."""
     reprovados: list[CampoReprovado] = []
     for campo in ("window_class", "window_title_regex", "process_name"):
         exigido = getattr(match, campo, None)
@@ -81,7 +74,6 @@ def campos_reprovados(
 def perfis_que_nao_entraram(
     window_info: dict[str, Any], perfis: list[Profile]
 ) -> list[PerfilQueNaoEntrou]:
-    """Os perfis que reprovaram nesta janela, com o motivo de cada um."""
     appid_em_foco = steam_appid_from_wm_class(str(window_info.get("wm_class") or ""))
     achados: list[PerfilQueNaoEntrou] = []
     for perfil in perfis:
@@ -118,7 +110,6 @@ def _lista_humana(valores: list[str]) -> str:
 
 
 def frase_do_perfil_que_nao_entrou(achado: PerfilQueNaoEntrou) -> str:
-    """A frase que a janela mostra. Factual: o exigido e o observado, lado a lado."""
     partes: list[str] = []
     for r in achado.reprovados:
         if r.observado:

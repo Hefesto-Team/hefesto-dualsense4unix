@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""escrita_pelo_broker.py — a porta de ESCRITA dos instrumentos de ensaio de 09/09."""
 
 from __future__ import annotations
 
@@ -48,19 +47,16 @@ COLUNAS_DO_CADERNO = (
 
 
 def mascarar(mac: str) -> str:
-    """A máscara da casa, pelo dono (`core/formas_do_endereco`): nenhuma conta à mão. Toda saída daqui é versionável."""
     from hefesto_dualsense4unix.core.formas_do_endereco import mascarar as pelo_dono
 
     return pelo_dono(mac)
 
 
 def alvos_da_mesa() -> list[Aparelho]:
-    """Os DualSense FÍSICOS da mesa, nos dois transportes. O vpad fica de fora."""
     return fisicos(descobrir_aparelhos())
 
 
 def escolher_alvo(aparelhos: list[Aparelho], chave: str) -> Aparelho | None:
-    """O alvo pela MAC (inteira ou mascarada) ou pelo nome do hidraw."""
     chave = (chave or "").strip().lower()
     for a in aparelhos:
         if chave in (a.mac.lower(), mascarar(a.mac).lower(), a.hidraw.lower()):
@@ -69,12 +65,10 @@ def escolher_alvo(aparelhos: list[Aparelho], chave: str) -> Aparelho | None:
 
 
 def common_vazio() -> bytearray:
-    """Os 47 bytes zerados. Nenhum flag, nenhum estado — só o que o passo puser."""
     return bytearray(COMMON_LEN)
 
 
 def report_para(transporte: str, common: bytes | bytearray, seq: int = 0) -> bytes:
-    """O report do transporte, montado pelo produto."""
     if transporte == CABO:
         return bytes(build_usb_report(common))
     if transporte == RADIO:
@@ -88,8 +82,6 @@ def tamanho_esperado(transporte: str) -> int:
 
 @dataclass
 class Escritor:
-    """Uma porta aberta para UM aparelho, que sabe montar e contar o que escreveu."""
-
     alvo: Aparelho
     escritas: int = 0
     bytes_no_fio: int = 0
@@ -97,12 +89,10 @@ class Escritor:
     _no: object = field(default=None, repr=False)
 
     def abrir(self) -> str:
-        """Abre pelo broker e devolve a linha de relatório da porta usada."""
         self._no = abrir_no_hidraw(self.alvo.caminho_hidraw, escrita=True)
         return getattr(self._no, "linha_de_relatorio", "porta: broker")
 
     def escrever(self, common: bytes | bytearray) -> int:
-        """Uma escrita. Devolve os bytes que o `os.write` aceitou — que NÃO é a medição."""
         if self._no is None:
             raise RuntimeError("Escritor.abrir() antes de escrever")
         self._seq = (self._seq + 1) & 0x0F
@@ -113,7 +103,6 @@ class Escritor:
         return escritos
 
     def martelar(self, common: bytes | bytearray, segundos: float, hz: float = 10.0) -> int:
-        """Repete a escrita a `hz` durante `segundos`. Devolve quantas escritas fez."""
         intervalo = 1.0 / max(hz, 0.1)
         fim = time.monotonic() + max(segundos, 0.0)
         feitas = 0
@@ -133,7 +122,6 @@ class Escritor:
 
 
 def listar(aparelhos: list[Aparelho], *, so_transporte: str | None = None) -> str:
-    """A mesa que este instrumento ENCONTROU, uma linha por controle físico."""
     linhas = []
     for a in aparelhos:
         if so_transporte and a.transporte != so_transporte:
@@ -145,7 +133,6 @@ def listar(aparelhos: list[Aparelho], *, so_transporte: str | None = None) -> st
 
 
 def linha_do_caderno(**campos: str) -> str:
-    """UMA linha CSV na ordem do caderno, com aspas onde há vírgula. Só proposta."""
     campos.setdefault("quando", datetime.now().strftime("%Y-%m-%dT%H:%M:%S"))
     valores = []
     for coluna in COLUNAS_DO_CADERNO:
@@ -155,7 +142,6 @@ def linha_do_caderno(**campos: str) -> str:
 
 
 def perguntar(texto: str) -> str:
-    """A pergunta a quem usa, e a resposta como veio, sem limpar."""
     try:
         return input(texto).strip()
     except EOFError:

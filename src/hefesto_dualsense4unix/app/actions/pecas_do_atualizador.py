@@ -1,13 +1,3 @@
-"""As peças do atualizador: de onde cada uma lê a versão, e como baixa, instala e aplica.
-
-O que pede root passa pelo ajudante do install (``AJUDANTE``), por ``sudo -n``, com verbo de lista
-fechada e sem argumento livre: sem a regra, a etapa falha com o porquê, e nada pede senha. O resto
-roda como quem usa. A reinstalação refaz a versão da máquina pelo caminho da subida, com verbos
-fechados no ajudante.
-
-O que só pode depois (a Steam aberta, o voo, um install em curso) levanta ``EsperaError``, com a
-pergunta que diz quando passou; a receita da casa cuja cura já está em cima é «Atualizado».
-"""
 from __future__ import annotations
 
 import codecs
@@ -57,11 +47,6 @@ RAIZ_DO_REPOSITORIO = Path(__file__).resolve().parents[4]
 
 
 def _arquivo_do_repo(relpath: str) -> Path:
-    """Onde ESTA instalação tem o arquivo: a raiz do clone, ou o ``share/`` que o pacote põe.
-
-    Sem o arquivo em base nenhuma devolve o caminho da raiz do clone, que não se abre e cai no
-    ramo do arquivo ausente.
-    """
     candidato = RAIZ_DO_REPOSITORIO / relpath
     if candidato.is_file():
         return candidato
@@ -111,11 +96,6 @@ def _encerrar(processo: subprocess.Popen[bytes]) -> None:
 def _comando(argv: Sequence[str], *, linha: Callable[[str], None] | None = None,
              env: dict[str, str] | None = None,
              teto_s: float = TETO_DO_COMANDO_S) -> tuple[int, str]:
-    """Roda ``argv`` sem terminal, linha a linha. Devolve o código e a última linha não vazia.
-
-    O teto vale com ou sem saída, e a leitura para no teto mesmo que um processo fora do alcance
-    de quem chama (o root atrás do ``sudo``) ainda segure a saída: a fila nunca se prende.
-    """
     try:
         processo = subprocess.Popen(
             list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -184,7 +164,6 @@ def _ler(url: str) -> bytes:
 
 
 def _baixar(url: str, destino: Path, passo: Passo, sha256: str = "") -> None:
-    """Baixa com a barra andando; com ``sha256`` (o ``digest`` do GitHub), só fica se bater."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     parcial = destino.with_name(f"{destino.name}.hefesto-download")
     soma = hashlib.sha256()
@@ -230,19 +209,15 @@ def _release(repo: str) -> dict[str, Any]:
 
 
 def publicada_em(release: dict[str, Any]) -> float:
-    """O ``published_at`` da release do GitHub, em segundos; 0 se não veio."""
     return data_do_github(str(release.get("published_at") or ""))
 
 
 def _corte(dados: dict[str, Any]) -> float | None:
-    """O corte da quarentena que a subida automática traz nos dados da peça; ``None``: na hora."""
     corte = dados.get("corte")
     return float(corte) if isinstance(corte, (int, float)) else None
 
 
 def _release_da_vez(repo: str, dados: dict[str, Any]) -> dict[str, Any]:
-    """A release que o download leva: a última; na subida automática, só a publicada antes do
-    corte, e a peça fica como está nesta vez se a última ainda está na quarentena."""
     release = _release(repo)
     if not passou_a_quarentena(publicada_em(release), _corte(dados)):
         _anotar(f"{repo}: {release.get('tag_name') or '?'} na quarentena; fica para a próxima")
@@ -251,7 +226,6 @@ def _release_da_vez(repo: str, dados: dict[str, Any]) -> dict[str, Any]:
 
 
 def _ativo(release: dict[str, Any], casa: Callable[[str], bool]) -> tuple[str, str, str]:
-    """(nome, url, sha256) do primeiro ativo que casa; o sha256 vem do ``digest`` do GitHub."""
     for ativo in release.get("assets") or []:
         if not isinstance(ativo, dict):
             continue
@@ -271,8 +245,6 @@ def _sem_v(tag: str) -> str:
 
 
 class RaizSaiuError(EtapaFalhouError):
-    """O ajudante saiu com um código que não é zero: o código vai junto do porquê."""
-
     def __init__(self, motivo: str, codigo: int) -> None:
         super().__init__(motivo)
         self.codigo = codigo
@@ -280,8 +252,6 @@ class RaizSaiuError(EtapaFalhouError):
 
 def _raiz(acao: str, *args: str, passo: Passo | None = None,
           teto_s: float = TETO_DO_COMANDO_S) -> str:
-    """O ajudante root, sem senha: falha com o porquê se a regra do install não está lá. A trava
-    do dpkg que outro instalador segura além do prazo do apt é espera, não falha."""
     if not AJUDANTE.is_file():
         raise EtapaFalhouError(
             "o ajudante do install não está instalado: "
@@ -304,7 +274,6 @@ def _raiz(acao: str, *args: str, passo: Passo | None = None,
 
 
 def _resposta_da_raiz(acao: str, *args: str) -> tuple[str, str]:
-    """O ajudante responde sem mexer em nada: o porquê (vazio se sim) e a última linha."""
     try:
         return "", _raiz(acao, *args, teto_s=TETO_DA_PERGUNTA_S) or ""
     except EtapaFalhouError as erro:
@@ -343,7 +312,6 @@ def _atualizar_a_lista_do_apt(rede: bool) -> None:
 
 
 def _atualizaveis() -> dict[str, tuple[str, str]]:
-    """``apt list --upgradable``, fora o segurado e o da casa: pacote -> (instalada, candidata)."""
     texto = _saida(["apt", "list", "--upgradable"])
     segurados = set((_saida(["apt-mark", "showhold"]) or "").split())
     saida: dict[str, tuple[str, str]] = {}
@@ -433,7 +401,6 @@ def versoes_do_kernel(rede: bool) -> Versoes:
 
 
 def _metas_do_kernel() -> list[str]:
-    """As metas instaladas do kernel, pelo ajudante: as do Pop, do Ubuntu e do Debian."""
     try:
         texto = subprocess.run([str(AJUDANTE), "kernel-metas"], check=False, text=True,
                                capture_output=True, timeout=TETO_DA_PERGUNTA_S).stdout
@@ -448,8 +415,6 @@ def _pacotes(n: int) -> str:
 
 
 def _os_release() -> dict[str, str]:
-    """Os campos do os-release do sistema: o do host visto de dentro do Flatpak (``/run/host``),
-    senão o do ``/etc``."""
     for caminho in OS_RELEASE:
         with contextlib.suppress(OSError):
             linhas = caminho.read_text(encoding="utf-8").splitlines()
@@ -471,9 +436,6 @@ def _ids_da_distro() -> list[str]:
 
 
 def _gesto_do_sistema() -> str:
-    """O gesto de quem usa onde o Hefesto não sobe os pacotes: o gerenciador da distribuição, com o
-    comando lido do ``ID`` e do ``ID_LIKE`` do os-release; o sistema de imagem (ostree, SteamOS)
-    não leva comando."""
     ids = _ids_da_distro()
     comando = "" if MARCA_DO_OSTREE.exists() else next(
         (c for nomes, c in GERENCIADORES_DA_DISTRO if any(i in nomes for i in ids)), "")
@@ -550,8 +512,6 @@ def _voltar_o_kernel(_anterior: dict[str, Any]) -> None:
 
 
 def _anterior_do_kernel() -> dict[str, Any] | None:
-    """A anterior do kernel que a fila guardou, se o carregador deixa voltar: sem ``bootctl`` o
-    ajudante recusa a volta, e a peça não a oferece."""
     if shutil.which("bootctl") is None:
         return None
     from hefesto_dualsense4unix.app.actions.atualizador import ler_as_anteriores
@@ -561,9 +521,6 @@ def _anterior_do_kernel() -> dict[str, Any] | None:
 
 
 def kernel_do_padrao_trocado() -> str:
-    """O kernel pelo qual o computador inicia enquanto o «Voltar» tem o padrão do carregador
-    trocado; vazio com o padrão de fábrica. A marca é do ajudante, que a apaga ao devolver o
-    padrão."""
     with contextlib.suppress(OSError):
         linhas = MARCA_DO_PADRAO_TROCADO.read_text(encoding="utf-8").splitlines()
         if linhas and re.fullmatch(r"[A-Za-z0-9._+-]+", linhas[0]):
@@ -582,7 +539,6 @@ def _steam_livre() -> bool:
 
 
 def _esperar_a_steam(barra: str) -> EsperaError:
-    """A Steam lê a pasta dos Protons ao abrir: aberta, a peça espera o fecho e segue sozinha."""
     pp = _proton()
     return EsperaError(pp._PORQUE_A_STEAM_BARRA.get(barra, barra), _steam_livre)
 
@@ -658,7 +614,6 @@ def _aplicar_o_proton(passo: Passo, _dados_: dict[str, Any]) -> None:
 
 
 def _conf_da_reinstalacao() -> dict[str, str] | None:
-    """O pino que vale, com a url e o sha256 que o conf ou o registro da última guardaram."""
     pp = _proton()
     conf = pp._load_conf(None)
     vale = pp.pino_que_vale(conf, pp.default_compat_dir())
@@ -710,7 +665,6 @@ def _reinstalar_o_proton(passo: Passo, dados: dict[str, Any]) -> None:
 
 
 def _anterior_do_proton() -> dict[str, Any] | None:
-    """A anterior que quem instalou guardou no registro do cache, se ainda volta."""
     pp = _proton()
     compat, cache = pp.default_compat_dir(), pp.default_cache_dir()
     registro = pp._ler_registro(cache)
@@ -727,9 +681,6 @@ def _anterior_do_proton() -> dict[str, Any] | None:
 
 
 def _voltar_o_proton(_anterior: dict[str, Any]) -> None:
-    """Volta à anterior do registro (o jogo, quem pergunta é o ``atualizador.voltar``): com a
-    Steam e a nova livres, sob a trava; os jogos vão para a velha antes de a nova sair, e o que
-    barra devolve o porquê sem mexer em nada."""
     pp = _proton()
     compat, cache = pp.default_compat_dir(), pp.default_cache_dir()
     registro = pp._ler_registro(cache)
@@ -998,7 +949,6 @@ def _pip(*args: str, linha: Callable[[str], None] | None = None) -> tuple[int, s
 
 
 def _so_antes_de(corte: float | None) -> list[str]:
-    """O ``--uploaded-prior-to`` da quarentena: a subida automática só vê o que saiu antes."""
     if corte is None:
         return []
     quando = datetime.fromtimestamp(corte, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1006,8 +956,6 @@ def _so_antes_de(corte: float | None) -> list[str]:
 
 
 def _atrasadas(corte: float | None = None) -> dict[str, tuple[str, str]]:
-    """As bibliotecas do produto com versão nova, fora a versão que já não montou aqui; com
-    ``corte``, só as publicadas antes dele."""
     texto = _saida([sys.executable, "-m", "pip", "--disable-pip-version-check", "list",
                     "--outdated", "--format=json", *_so_antes_de(corte)])
     if texto is None:
@@ -1064,9 +1012,6 @@ def _rodas(pasta: Path, alvo: Sequence[str], corte: float | None = None) -> None
 
 
 def _roda_de_um(pasta: Path, pedido: str, corte: float | None = None) -> str:
-    """A roda de um pacote só: com o build isolado, e senão com as ferramentas de build do próprio
-    ambiente (o setuptools que já está nele); com ``corte``, o pip só vê o que saiu antes. Vazio
-    se montou; o porquê senão."""
     antes = _so_antes_de(corte)
     rc, ultima = _pip("wheel", "--no-deps", *antes, "--wheel-dir", str(pasta), pedido)
     if rc == 0:
@@ -1099,9 +1044,6 @@ ARQUIVO_DAS_PROVADAS = "python-provado.txt"
 
 
 def _anotar_as_que_provou() -> None:
-    """Grava as versões das bibliotecas do produto que acabaram de provar que o Hefesto sobe, como
-    piso de trava do pip (``nome>=versão``): o install as lê como ``-c`` e nunca rebaixa o que se
-    provou, e a árvore nova que pedir mais que a versão provada ainda instala."""
     linhas = [f"{nome}>={versao}" for nome, versao in sorted(_rodas_de_agora().items())]
     if linhas:
         with contextlib.suppress(OSError):
@@ -1115,15 +1057,11 @@ def _instalar_rodas(pasta: Path, alvo: Sequence[str]) -> tuple[int, str]:
 
 
 def _o_produto_sobe() -> str:
-    """Um processo novo importa o serviço e a linha de comando: vazio se sobe, senão o porquê."""
     rc, ultima = _comando([sys.executable, "-c", PROVA_DO_PRODUTO], teto_s=TETO_DA_PERGUNTA_S)
     return "" if rc == 0 else (ultima or f"o Hefesto não importou ({rc})")
 
 
 def _baixar_o_python(passo: Passo, dados: dict[str, Any]) -> dict[str, Any]:
-    """As rodas das versões novas e das de agora. Se o conjunto não monta, cada pacote se monta
-    sozinho; o que não monta (nem a nova nem a de agora, para voltar) fica na versão de agora e
-    não se oferece de novo nessa versão. A subida automática leva o corte da quarentena."""
     corte = _corte(dados)
     atrasadas = _atrasadas(corte)
     if not atrasadas:
@@ -1163,7 +1101,6 @@ def _voltar_as_de_antes(pacotes: dict[str, Any],
 
 
 def _a_volta(pacotes: dict[str, Any], corte: float | None = None) -> str:
-    """Volta às rodas de antes e confere que o produto sobe: a frase do que se viu."""
     rc, ultima = _voltar_as_de_antes(pacotes, corte)
     if rc != 0:
         return f"e não voltou: {ultima}"
@@ -1177,8 +1114,6 @@ def _canonico(nome: str) -> str:
 
 
 def _instalar_o_python(passo: Passo, dados: dict[str, Any]) -> None:
-    """As rodas novas ficam prontas no cache, uma por biblioteca; a troca na venv é a da fila,
-    logo antes do reinício (:func:`_trocar_o_python`)."""
     prontas = {(_canonico(r.name.split("-")[0]), r.name.split("-")[1])
                for r in _pasta_do_python().glob("*.whl") if r.name.count("-") >= 2}
     for nome, (_v, nova) in sorted((dados.get("pacotes") or {}).items()):
@@ -1188,8 +1123,6 @@ def _instalar_o_python(passo: Passo, dados: dict[str, Any]) -> None:
 
 
 def _trocar_o_python(dados: dict[str, Any]) -> None:
-    """A troca das rodas na venv, logo antes do reinício do serviço: o pip que falha no meio e o
-    produto que não sobe voltam às de antes, e a volta também se prova."""
     pacotes, corte = dados.get("pacotes") or {}, _corte(dados)
     if not pacotes:
         return
@@ -1247,8 +1180,6 @@ def _reinstalar_o_python(passo: Passo, dados: dict[str, Any]) -> None:
 
 
 def _voltar_o_python(anterior: dict[str, Any]) -> None:
-    """Volta às rodas de antes, prova que o produto sobe e reinicia o serviço; a versão recusada
-    de cada biblioteca não se oferece de novo (a seguinte, sim)."""
     from hefesto_dualsense4unix.app.actions.atualizador import _reiniciar_o_servico
 
     pacotes = (anterior.get("dados") or {}).get("pacotes") or {}
@@ -1277,7 +1208,6 @@ def _vao() -> Any:
 
 
 def _versao_instalada() -> str:
-    """A versão desta instalação: a do ``pyproject.toml`` do clone, ou a do pacote instalado."""
     from importlib import metadata
 
     instalada = ""
@@ -1291,8 +1221,6 @@ def _versao_instalada() -> str:
 
 
 def _versoes_do_hefesto_sem_clone(rede: bool, forma: str) -> Versoes:
-    """Sem clone, a última release publicada diz a versão nova, e o gesto da forma de instalação
-    diz como instalá-la; o Hefesto não a sobe."""
     instalada = _versao_instalada()
     if not rede:
         return Versoes(instalada, None)
@@ -1327,8 +1255,6 @@ def pagina_da_tag_do_hefesto(vao: Any, raiz: Path, commit: str, versao: str) -> 
 
 
 def _o_que_a_baixada_conferiu(vao: Any, raiz: Path, instalada: str) -> Versoes:
-    """A peça Hefesto lê o que a última baixada conferiu, não o ``FETCH_HEAD``, que é o último
-    ``fetch`` de qualquer um: sem baixada deste ``HEAD`` a peça não sabe (``publicada=None``)."""
     baixa = vao.ler_a_baixa()
     topo = vao._git(raiz, "rev-parse", "HEAD") or ""
     commit, veredito = str(baixa.get("commit") or ""), baixa.get("veredito")
@@ -1349,7 +1275,6 @@ def _o_que_a_baixada_conferiu(vao: Any, raiz: Path, instalada: str) -> Versoes:
 
 
 def _o_hefesto_pode(motivo: str) -> None:
-    """O voo, o jogo aberto e o install em curso passam: a peça espera; o resto é falha."""
     vao = _vao()
     if not motivo:
         return
@@ -1402,8 +1327,6 @@ def _aplicar_o_hefesto(passo: Passo, dados: dict[str, Any]) -> dict[str, Any]:
 
 
 def _anterior_do_hefesto() -> dict[str, Any] | None:
-    """A anterior do clone, só no canal das versões publicadas: no canal do ``dev`` o próximo avanço
-    a desfaria. ``None``: sem clone, no outro canal ou sem avanço que volte."""
     vao = _vao()
     if repo_files.forma_da_instalacao(RAIZ_DO_REPOSITORIO) != repo_files.FORMA_CLONE \
             or vao.o_canal() != CANAL_PUBLICADO:
@@ -1416,9 +1339,6 @@ def _anterior_do_hefesto() -> dict[str, Any] | None:
 
 
 def _voltar_o_hefesto(_anterior: dict[str, Any]) -> None:
-    """Devolve o clone ao commit de antes do último avanço, pela guarda do avanço (jogo, voo,
-    árvore limpa) e com a cópia da configuração; o que a faixa pede (install ou o serviço) roda
-    como na subida."""
     from hefesto_dualsense4unix.app.actions.atualizador import _reiniciar_o_servico
 
     vao = _vao()
@@ -1483,7 +1403,6 @@ def _dpkg_maior(a: str, b: str) -> bool:
 
 
 def ultima_do_bluez(indice: str) -> str | None:
-    """A versão mais nova no índice do kernel.org, por partes (``5.9`` antes de ``5.10``)."""
     versoes = set(re.findall(r"bluez-(\d+\.\d+)\.tar\.xz", indice))
     return max(versoes, key=ordem) if versoes else None
 
@@ -1514,7 +1433,6 @@ def _tags_do_gitlab(projeto: str) -> list[str]:
 
 
 def mesma_serie(tags: Sequence[str], atual: str) -> tuple[str, str | None]:
-    """(a mais nova da série de ``atual``, a mais nova de uma série acima, se houver)."""
     serie = [tag for tag in tags if ordem(tag)[:2] == ordem(atual)[:2]]
     acima = [tag for tag in tags if ordem(tag)[:2] > ordem(atual)[:2]]
     return (max([*serie, atual], key=ordem), max(acima, key=ordem) if acima else None)
@@ -1656,7 +1574,6 @@ REPO_DO_PRODUTO = "Hefesto-Team/hefesto-dualsense4unix"
 
 
 def _compilar_a_gdk(pasta: Path, arquivo: str, sha: str) -> tuple[Path | None, str]:
-    """A peça compilada aqui, se bate com o pino; senão, o porquê de não ter dado."""
     if not shutil.which(COMPILADOR_DA_GDK):
         return None, f"sem o {COMPILADOR_DA_GDK} para compilar aqui"
     receita = _arquivo_do_repo("assets/gdk-runtime/construir.sh")
@@ -1677,7 +1594,6 @@ def _compilar_a_gdk(pasta: Path, arquivo: str, sha: str) -> tuple[Path | None, s
 
 
 def _ja_na_maquina(arquivo: str, sha: str, destino: tuple[str, ...]) -> Path | None:
-    """Uma cópia que já bate com o pino: a instalada, a baixada antes ou a guardada."""
     cache = _cache() / "gdk"
     for caminho in (_pasta_da_gdk().joinpath(*destino), cache / "nova" / arquivo,
                     cache / "anterior" / arquivo):
@@ -1687,7 +1603,6 @@ def _ja_na_maquina(arquivo: str, sha: str, destino: tuple[str, ...]) -> Path | N
 
 
 def _da_release_com_a_soma(arquivo: str, sha: str) -> str:
-    """O endereço do ``arquivo`` em qualquer release publicada cuja soma é a do pino."""
     with contextlib.suppress(OSError, ValueError):
         lancamentos = json.loads(_ler(
             f"https://api.github.com/repos/{REPO_DO_PRODUTO}/releases?per_page=20"
@@ -1701,8 +1616,6 @@ def _da_release_com_a_soma(arquivo: str, sha: str) -> str:
 
 
 def _baixar_a_gdk(passo: Passo, _dados_: dict[str, Any]) -> None:
-    """Cada arquivo do pino, da cópia que já bate, do release da versão, de outro release com a
-    mesma soma, ou compilado aqui; o porquê de cada caminho que não deu vai junto da falha."""
     pino = _pino_da_gdk()
     versao = _versao_instalada()
     pasta = _cache() / "gdk"
@@ -1757,7 +1670,6 @@ LICENCA_DA_GDK = "LICENCA-DA-ORIGEM.txt"
 
 
 def _gravar_a_licenca_da_gdk(pasta: Path) -> None:
-    """O aviso MIT da origem ao lado das DLL: a licença pede o texto em toda cópia."""
     origem = _arquivo_do_repo(f"assets/gdk-runtime/{LICENCA_DA_GDK}")
     if origem.is_file():
         _por_no_lugar(origem, pasta / LICENCA_DA_GDK)
@@ -1842,16 +1754,6 @@ def _reinstalacao_do_apt(grupo: str, aplicar: Etapa | None) -> Reinstalacao:
 
 
 def registro() -> list[Peca]:
-    """As peças, na ordem da fila: o kernel antes dos módulos, o repositório por último.
-
-    ``reinicia_o_servico``: o padrão é verdadeiro, e só a peça cuja medida provou que o serviço
-    não a lê enquanto vive declara falso, com a prova aqui. ``umu`` é falso: o ``_aplicar_o_umu``
-    só aponta o elo ``atual`` e apaga pasta e pacote velhos (``pecas_do_atualizador.py:911``), e o
-    serviço só conhece ``umu-run`` como nome de processo (``identidade_do_jogo.py:56``) e como
-    texto de atalho no censo (``censo_dos_lancadores.py:2561`` (``_CHAMA_O_UMU``)); quem executa
-    o ``umu-run`` é o lançador, na hora do jogo, e nada do pacote ``daemon`` o importa ou o abre
-    ao subir. As outras ficam verdadeiras até o ``grep`` do que o serviço abre de cada uma.
-    """
     return [
         Peca("bluetooth", "Bluetooth", "BlueZ, com as correções do Hefesto",
              "O serviço do Bluetooth", versoes_do_bluetooth,

@@ -1,12 +1,3 @@
-"""O cliente mudo não prende as métricas nem a parada (O-CLIENTE-MUDO-NAO-PRENDE-AS-METRICAS-01).
-
-O servidor das métricas atendia um pedido por vez, sem prazo de leitura, e o ``stop()`` chamava
-``shutdown()`` direto no laço do serviço: um processo local que abre a porta e não diz nada
-tirava as métricas do ar e prendia a parada do serviço até o SIGKILL. Agora o servidor é
-``ThreadingTCPServer`` de threads de fundo, o handler tem prazo de leitura e o ``stop()`` roda o
-``shutdown()`` fora do laço, com teto. Tudo em porta efêmera de 127.0.0.1.
-"""
-
 from __future__ import annotations
 
 import asyncio

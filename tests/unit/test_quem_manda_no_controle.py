@@ -1,9 +1,3 @@
-"""D-0112-QUEM-MANDA-NO-CONTROLE: a ordem de quem manda no controle, de cima para baixo.
-
-O Freestyle ligado sobrepõe tudo; o modo escolhido na aba Jogar vence o do perfil do jogo até
-quem usa escolher outro; o perfil do jogo vence o padrão do computador; sem perfil ativo vale o
-computador, e é nele que o Salvar grava.
-"""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -38,10 +32,6 @@ def _computador_com_o_modo(modo: dict[str, Any]) -> Any:
 
 
 def test_o_modo_escolhido_vence_o_do_jogo_e_o_freestyle_vence_os_dois() -> None:
-    """D-0112-QUEM-MANDA-NO-CONTROLE: Freestyle > modo da aba Jogar > modo do jogo.
-
-    MORDIDA: tire o `o_modo_que_vale` do `perfil_que_vale` e o jogo volta a desfazer a escolha.
-    """
     computador = _computador_com_o_modo(XBOX)
     vale = opc.perfil_que_vale(_jogo(mode=DUALSENSE), computador)
     assert vale.mode is not None and vale.mode.gamepad_flavor == "xbox"
@@ -55,11 +45,6 @@ def test_o_modo_escolhido_vence_o_do_jogo_e_o_freestyle_vence_os_dois() -> None:
 
 
 def test_o_escritor_do_modo_grava_no_computador_e_com_o_freestyle_so_nele() -> None:
-    """D-0112-QUEM-MANDA-NO-CONTROLE: o escritor único do modo leva a escolha ao computador.
-
-    MORDIDA: tire a chamada de `gravar_o_modo_escolhido_no_computador` do escritor do daemon e
-    o computador fica sem a escolha.
-    """
     from hefesto_dualsense4unix.daemon.lifecycle import _gravar_o_modo_sob_a_trava
 
     save_profile(_jogo(mode=DUALSENSE))
@@ -101,10 +86,6 @@ class _DaemonFalso:
 def test_o_jogo_nao_desfaz_ao_abrir_o_modo_escolhido(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, escolhido: Any, esperado: str
 ) -> None:
-    """D-0112-QUEM-MANDA-NO-CONTROLE: o arme do lançamento aplica o modo escolhido, não o do jogo.
-
-    MORDIDA: devolva ao `_armar_o_jogo` o `leitura.perfil` cru e o Xbox vira DualSense ao abrir.
-    """
     from hefesto_dualsense4unix.profiles import manager
 
     if escolhido is not None:
@@ -133,12 +114,6 @@ def _foto_do_lancamento(computador: Any, freestyle: bool = False) -> Any:
 
 @pytest.mark.parametrize("jogadores", [1, 2, 4])
 def test_o_ambiente_do_jogo_sai_do_modo_escolhido_e_o_do_freestyle_vence(jogadores: int) -> None:
-    """D-0112-QUEM-MANDA-NO-CONTROLE: o ambiente do lançamento (o `steam_app_<id>.env` e o do
-    `daemon.status {appid}`) sai do modo que o arme aplica, não do `mode` cru do jogo.
-
-    MORDIDA: devolva ao `_o_modo_do_jogo` o perfil do jogo cru e o ambiente diz DualSense ao
-    jogo enquanto o arme veste o Xbox.
-    """
     computador = _computador_com_o_modo(XBOX)
     jogo = _jogo(mode=DUALSENSE)
     foto = _foto_do_lancamento(computador)
@@ -168,12 +143,6 @@ def _solto_apontado_pelo_computador() -> Path:
 
 
 def test_o_solto_que_o_computador_aponta_vira_o_arranjo_do_computador() -> None:
-    """D-0112-QUEM-MANDA-NO-CONTROLE: o ponteiro do computador para um solto vira o próprio arranjo.
-
-    O solto sai (com a cópia no histórico e a do `maquina.json`), o computador guarda os botões
-    dele num arranjo próprio e passa a apontá-lo; a tabela da Navegação do computador fica.
-    MORDIDA: tire a chamada da `migrar_uma_vez` e o solto fica, com o computador apontando-o.
-    """
     from hefesto_dualsense4unix.profiles.schema import ESCOLHA_DO_COMPUTADOR
 
     caminho = _solto_apontado_pelo_computador()
@@ -191,7 +160,6 @@ def test_o_solto_que_o_computador_aponta_vira_o_arranjo_do_computador() -> None:
 
 
 def test_o_solto_que_um_perfil_tambem_aponta_fica() -> None:
-    """D-0112-QUEM-MANDA-NO-CONTROLE: o solto que um jogo também aponta não sai pelo computador."""
     caminho = _solto_apontado_pelo_computador()
     save_profile(Profile.model_validate({
         "name": "Jogo de clicar", "match": {"type": "manual"},
@@ -202,10 +170,6 @@ def test_o_solto_que_um_perfil_tambem_aponta_fica() -> None:
 
 
 def test_o_arranjo_do_computador_e_o_que_o_aparelho_e_as_telas_leem() -> None:
-    """D-0112-QUEM-MANDA-NO-CONTROLE: o serviço, a 13 e a 06 leem o arranjo do computador.
-
-    MORDIDA: tire o ramo `computador` do `_tabelas_do_arranjo` e o serviço aplica o molde.
-    """
     import sys
 
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
@@ -257,12 +221,6 @@ def _sem_perfil() -> Any:
 
 
 def test_sem_perfil_o_mapa_mostra_e_guarda_o_padrao_do_computador() -> None:
-    """D-0112-QUEM-MANDA-NO-CONTROLE: sem perfil ativo, o topo do mapa é o padrão do computador.
-
-    A linha mostra o que o computador faz (e não o de fábrica), e o Guardar grava no computador,
-    sem recado e sem perfil novo. MORDIDAS: devolva ao `_cru_da_chave` o `perfil.ativo` cru e a
-    linha volta ao de fábrica; devolva a recusa do topo sem perfil e o Guardar levanta.
-    """
     from hefesto_dualsense4unix.profiles import loader
 
     a13 = _a13()

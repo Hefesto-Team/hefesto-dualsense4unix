@@ -1,11 +1,3 @@
-"""A vitrine: as extensões que existem, de um catálogo assinado, para instalar com um clique.
-
-O ``vitrine.json`` do repositório ``hefesto-vitrine`` vem com a assinatura ao lado (minisign, o
-motor das receitas da comunidade). A :class:`Vitrine` o baixa de tempos em tempos e só o guarda se
-a assinatura fecha com a :data:`CHAVE_PUBLICA`; a de outra chave, o corpo trocado e o catálogo mais
-velho que o guardado recusam, e sem catálogo conferido a vitrine vem vazia. A entrada torta sai
-sozinha. Instalar é o instalador de sempre, do endereço da entrada, e não liga.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -49,8 +41,6 @@ Origem = Literal["oficial", "comunidade"]
 
 
 class EntradaDaVitrine(BaseModel):
-    """Uma extensão do catálogo, do jeito que o cartão a mostra."""
-
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str
@@ -69,7 +59,7 @@ class EntradaDaVitrine(BaseModel):
             raise ValueError("id fora da forma")
         return valor
 
-    @field_validator("nome", "versao", "toca")  # (noqa-acento)
+    @field_validator("nome", "versao", "toca")
     @classmethod
     def _uma_linha(cls, valor: str) -> str:
         valor = valor.strip()
@@ -102,16 +92,10 @@ def _data_assinada(confianca: str) -> datetime:
 
 
 def ler_o_catalogo(bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLICA) -> Catalogo:
-    """As entradas e a data assinada, só depois de a assinatura fechar com o arquivo.
-
-    Sem a data na forma ``vitrine AAAA-MM-DDTHH:MM:SSZ`` no comentário de confiança, ou com o
-    corpo fora da forma, recusa com :class:`AssinaturaRecusadaError`. A entrada torta é
-    descartada, e as demais, de id único, ficam, até :data:`ENTRADAS_NO_MAXIMO`.
-    """
     data = _data_assinada(conferir_minisign(bruto, minisig, chave_publica))
     try:
         dados = json.loads(bruto)
-        itens = dados["extensoes"] if dados.get("formato") == 1 else None  # (noqa-acento)
+        itens = dados["extensoes"] if dados.get("formato") == 1 else None
     except (ValueError, AttributeError, KeyError, TypeError) as exc:
         raise AssinaturaRecusadaError("o catálogo assinado não está no formato") from exc
     if not isinstance(itens, list):
@@ -126,7 +110,6 @@ def ler_o_catalogo(bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBL
 
 
 def baixar_da_internet(endereco: str, teto: int) -> bytes:
-    """O arquivo do repositório da vitrine, até ``teto`` bytes; passar do teto recusa."""
     if not endereco.startswith(ENDERECO):
         raise ValueError("a vitrine só baixa do repositório da vitrine")
     pedido = urllib.request.Request(endereco, headers={"User-Agent": "hefesto-dualsense4unix"})
@@ -145,13 +128,6 @@ def _gravar(arquivo: Path, bruto: bytes) -> None:
 
 
 class Vitrine:
-    """O catálogo guardado numa pasta e a busca de um novo, sem nunca bloquear a tela.
-
-    ``entradas`` só lê o que já foi conferido e guardado, e confere de novo a cada mudança do
-    arquivo; ``pedir_a_busca`` dispara a busca numa thread, uma por vez, no máximo a cada dia
-    (a hora seguinte a uma busca que falhou).
-    """
-
     def __init__(self, pasta: Path, baixar: Callable[[str, int], bytes] | None = None,
                  chave_publica: str | None = None,
                  agora: Callable[[], float] = time.time) -> None:
@@ -175,7 +151,6 @@ class Vitrine:
         return (a.st_mtime_ns, a.st_size, b.st_mtime_ns, b.st_size)
 
     def catalogo(self) -> Catalogo | None:
-        """O catálogo guardado e conferido, ou ``None`` sem ele ou sem assinatura que feche."""
         marca = self._marca()
         if self._lido is not None and self._lido[0] == marca:
             return self._lido[1]
@@ -195,15 +170,12 @@ class Vitrine:
         return achado.entradas if achado is not None else ()
 
     def para_instalar(self, instaladas: Collection[str]) -> tuple[EntradaDaVitrine, ...]:
-        """As entradas de que ainda não há uma extensão com o mesmo id instalada."""
         return tuple(e for e in self.entradas() if e.id not in instaladas)
 
     def entrada(self, mod_id: str) -> EntradaDaVitrine | None:
         return next((e for e in self.entradas() if e.id == mod_id), None)
 
     def atualizar(self) -> Catalogo:
-        """Baixa, confere e guarda o catálogo; o que não fecha ou é mais velho que o guardado
-        recusa com :class:`AssinaturaRecusadaError`, e o guardado fica como estava."""
         baixar = self._baixar or baixar_da_internet
         bruto = baixar(ENDERECO + ARQUIVO_DO_CATALOGO, TETO_DO_CATALOGO)
         minisig = baixar(ENDERECO + ARQUIVO_DA_ASSINATURA, TETO_DA_ASSINATURA)
@@ -228,7 +200,6 @@ class Vitrine:
             self._fio = None
 
     def pedir_a_busca(self) -> bool:
-        """Dispara a busca se já é hora e não há outra em curso; devolve se disparou."""
         with self._tranca:
             if self._fio is not None or self._agora() < self._proxima_busca:
                 return False

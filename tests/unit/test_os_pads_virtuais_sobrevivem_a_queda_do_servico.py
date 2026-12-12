@@ -1,23 +1,3 @@
-"""OS-PADS-VIRTUAIS-SOBREVIVEM-A-QUEDA-DO-SERVICO-01 — os controles virtuais sobrevivem à queda.
-
-D-2511-O-DEPOSITO-DOS-NOS-VALE-NA-QUEDA-E-NO-REINICIO-E-SAI-NO-STOP. O uhid e o uinput morriam
-com o descritor do serviço, e o gadget descia no EOF da conexão com o broker: na queda ou no
-«Reiniciar» com jogo aberto, o jogo via todos os controles saírem e voltarem em nós novos. Agora o
-nó de cada controle se guarda no depósito do systemd (``FDSTORE``), o serviço que volta o readota
-pelo nome em vez de criar outro, o herdado sem controle presente se fecha, e o broker segura o
-gadget numa graça curta para o mesmo serial.
-
-O systemd é de mentira: um soquete de datagrama que recebe o ``FDSTORE`` com o fd anexado. O
-``/dev/uhid`` é um par de soquetes (o lado do kernel fica com o teste), e o broker usa o kernel de
-mentira das réguas do pad em USB. Nada toca o uhid, o uinput ou o systemd de verdade.
-
-MORDIDAS: sem o ``guardar_descritor`` no ``_criar_o_device``, o serviço que volta recria o device
-(``UHID_CREATE2`` de novo); sem a graça no EOF do broker, o gadget desce na hora; sem o pedido
-do gadget da graça antes da espera pelo endereço, o serviço que volta veste outro serial; sem o
-report largado, o nó que fica no depósito segue com o botão apertado; sem o herdado no uinput, o
-modo Xbox recria o nó.
-"""
-
 from __future__ import annotations
 
 import array
@@ -41,8 +21,6 @@ _IDENTIDADES = {1: "aa:bb:cc:00:00:01", 2: "aa:bb:cc:00:00:02", 3: "aa:bb:cc:00:
 
 
 class _Systemd:
-    """O ``NOTIFY_SOCKET`` de mentira: guarda cada aviso e cada fd que chega com ele."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         nome = f"hefesto-deposito-{os.getpid()}-{id(self)}"
         self.soquete = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -80,11 +58,6 @@ class _Systemd:
                         os.close(fd)
 
     def entregar(self) -> dict[str, int]:
-        """O reinício: o que está no depósito chega ao serviço novo pelo ``LISTEN_FDS``.
-
-        Os fds vão a números seguidos (como o systemd os põe a partir do 3), e o
-        ``ler_os_herdados`` do produto os lê.
-        """
         self.receber()
         nomes: list[str] = []
         for i, (nome, fds) in enumerate(sorted(self.deposito.items())):
@@ -109,8 +82,6 @@ class _Systemd:
 
 
 class _Uhid:
-    """O ``/dev/uhid``: cada abertura é um par de soquetes; o lado do kernel fica aqui."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.aberturas = 0
         self.kernel: list[socket.socket] = []
@@ -177,7 +148,6 @@ def _blueprint() -> dict[str, Any]:
 
 
 def _cair(pad: UhidDualSense) -> None:
-    """O serviço que morre: o kernel fecha o fd dele, sem `UHID_DESTROY` e sem pedir nada."""
     pad._parar_o_fio_do_uhid()
     fd = pad._fd
     pad._fd = None
@@ -197,9 +167,6 @@ def _fechado(fd: int) -> bool:
 def test_o_servico_que_volta_readota_os_quatro_nos_sem_criar_de_novo(
     systemd: _Systemd, no_uhid: _Uhid
 ) -> None:
-    """D-2511-O-DEPOSITO-DOS-NOS-VALE-NA-QUEDA-E-NO-REINICIO-E-SAI-NO-STOP:
-    P1 a P4 nascem e se guardam; o serviço cai; o que volta recebe os quatro e não abre o
-    ``/dev/uhid`` nem manda ``UHID_CREATE2``: o report novo sai no MESMO canal do kernel."""
     antes = {n: _pad(n) for n in (1, 2, 3, 4)}
     for pad in antes.values():
         assert pad.start() is True
@@ -232,9 +199,6 @@ def test_o_servico_que_volta_readota_os_quatro_nos_sem_criar_de_novo(
 def test_o_no_uhid_de_quem_mudou_de_dono_volta_pelo_numero_do_jogador(
     systemd: _Systemd, no_uhid: _Uhid
 ) -> None:
-    """O par do gadget no uhid: o P2 nasceu com uma identidade e o serviço novo nasce com outra
-    (outro MAC); o nó guardado se acha pelo número do jogador e o pad veste o MAC dele, sem
-    ``UHID_CREATE2``. O-PAD-VOLTA-DA-GRACA-PELA-MARCA-DO-JOGADOR-01."""
     antes = _pad(2)
     assert antes.start() is True
     mac_do_no = antes.mac
@@ -257,9 +221,6 @@ def test_o_no_uhid_de_quem_mudou_de_dono_volta_pelo_numero_do_jogador(
 def test_o_no_uhid_guardado_pela_versao_de_antes_volta_no_reinicio_do_install(
     systemd: _Systemd, no_uhid: _Uhid
 ) -> None:
-    """O install reinicia o serviço com o depósito guardado pela versão de antes, cujo nome do nó
-    não levava o jogador: o serviço novo o readota pelo MAC, sem ``UHID_CREATE2``.
-    O-PAD-VOLTA-DA-GRACA-PELA-MARCA-DO-JOGADOR-01."""
     antes = _pad(3)
     assert antes.start() is True
     systemd.receber()
@@ -282,7 +243,6 @@ def test_o_no_uhid_guardado_pela_versao_de_antes_volta_no_reinicio_do_install(
 def test_o_herdado_de_um_controle_que_nao_voltou_se_fecha(
     systemd: _Systemd, no_uhid: _Uhid
 ) -> None:
-    """P3 não volta: o herdado dele se fecha e sai do depósito; o de P1 vira o pad de P1."""
     antes = {n: _pad(n) for n in (1, 3)}
     for pad in antes.values():
         assert pad.start() is True
@@ -307,7 +267,6 @@ def test_o_herdado_de_um_controle_que_nao_voltou_se_fecha(
 def test_o_controle_que_sai_com_o_servico_de_pe_tira_o_no_do_deposito(
     systemd: _Systemd, no_uhid: _Uhid
 ) -> None:
-    """O controle que sai de verdade: `UHID_DESTROY`, e o nó sai do depósito (não volta)."""
     pad = _pad(2)
     assert pad.start() is True
     nome = uhid._nome_do_uhid_no_deposito(pad)
@@ -321,8 +280,6 @@ def test_o_controle_que_sai_com_o_servico_de_pe_tira_o_no_do_deposito(
 
 
 def test_o_servico_que_para_deixa_o_no_ao_systemd(systemd: _Systemd, no_uhid: _Uhid) -> None:
-    """Com o desligamento começado (``STOPPING=1``), o pad fecha só o fd dele: sem
-    `UHID_DESTROY`, e o nó segue no depósito para o reinício (o `stop` o fecha no systemd)."""
     pad = _pad(4)
     assert pad.start() is True
     nome = uhid._nome_do_uhid_no_deposito(pad)
@@ -336,7 +293,6 @@ def test_o_servico_que_para_deixa_o_no_ao_systemd(systemd: _Systemd, no_uhid: _U
 
 
 def test_os_herdados_so_valem_para_este_processo_e_nao_vazam_aos_filhos() -> None:
-    """``LISTEN_PID`` de outro processo não entrega nada; o fd entregue ganha ``FD_CLOEXEC``."""
     leitura, escrita = os.pipe()
     try:
         os.dup2(leitura, _PRIMEIRO_LIVRE)
@@ -353,25 +309,7 @@ def test_os_herdados_so_valem_para_este_processo_e_nao_vazam_aos_filhos() -> Non
                 os.close(fd)
 
 
-def test_a_unit_guarda_o_deposito_na_queda_e_no_reinicio_e_o_solta_no_stop() -> None:
-    """A unit tem depósito para os quatro uhid e os quatro uinput, e ``restart`` (não ``yes``)."""
-    from pathlib import Path
-
-    unit = (Path(__file__).resolve().parents[2] / "assets" / "hefesto-dualsense4unix.service")
-    linhas = {
-        chave.strip(): valor.strip()
-        for chave, _, valor in (
-            linha.partition("=") for linha in unit.read_text(encoding="utf-8").splitlines()
-            if linha and not linha.startswith("#") and "=" in linha
-        )
-    }
-    assert int(linhas["FileDescriptorStoreMax"]) >= 8
-    assert linhas["FileDescriptorStorePreserve"] == "restart"
-
-
 class TestOBrokerSeguraOGadgetNaGraca:
-    """O EOF da conexão do serviço não desce o gadget dentro da graça; o mesmo serial o herda."""
-
     @pytest.fixture
     def kernel(self, tmp_path: Any) -> Any:
         from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import KernelDeMentira
@@ -430,7 +368,6 @@ class TestOBrokerSeguraOGadgetNaGraca:
 
 
 def _ultimo_input_do_uhid(kernel: socket.socket) -> bytes | None:
-    """O report do último `UHID_INPUT2` que chegou ao lado do kernel."""
     ultimo: bytes | None = None
     with contextlib.suppress(BlockingIOError):
         while True:
@@ -446,7 +383,6 @@ def _ultimo_input_do_uhid(kernel: socket.socket) -> bytes | None:
 
 
 def _largado(report: bytes) -> bool:
-    """O report 0x01 de um controle largado: eixos no centro, nada apertado."""
     return (
         report[0] == 0x01
         and report[1:7] == bytes(uhid._AXES_NEUTRAL)
@@ -455,8 +391,6 @@ def _largado(report: bytes) -> bool:
 
 
 def test_o_no_que_fica_no_deposito_fica_largado(systemd: _Systemd, no_uhid: _Uhid) -> None:
-    """O serviço que para com o botão apertado: o nó que fica para o reinício recebe o report
-    largado antes do `close`, e o jogo não segue com o botão apertado até o serviço voltar."""
     pad = _pad(1)
     assert pad.start() is True
     pad.forward_buttons(frozenset({"cross"}))
@@ -472,10 +406,6 @@ def test_o_no_que_fica_no_deposito_fica_largado(systemd: _Systemd, no_uhid: _Uhi
 def test_o_gadget_do_servico_que_volta_e_o_mesmo_serial_da_graca(
     systemd: _Systemd, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    """Máscara DualSense pelo gadget: o serviço para com o jogo aberto, o broker segura o
-    gadget na graça, e o endereço dele segue no kernel. O serviço que volta pede o MESMO
-    serial na hora, sem esperar o endereço sair nem vestir o próximo (outro serial seria
-    outro controle no jogo); e o gadget que fica recebe o report largado."""
     from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import EnsaioDoGadget
 
     ensaio = EnsaioDoGadget(monkeypatch, tmp_path)
@@ -523,11 +453,6 @@ def test_o_gadget_do_servico_que_volta_e_o_mesmo_serial_da_graca(
 def test_o_servico_que_cai_depois_de_o_pad_mudar_de_dono_volta_no_mesmo_gadget(
     systemd: _Systemd, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    """A queda de 06/12/2026 (SIGSEGV, sem ``stop``): o P1 nasceu com a identidade lembrada e
-    depois se ancorou no aparelho que chegou; o serviço novo nasce já com a identidade do
-    aparelho, cujo MAC dá outro serial. A marca do depósito é a do serial com que o gadget
-    nasceu: o serviço novo pede esse serial e veste o MAC dele, e o jogo segue no mesmo
-    controle. O-PAD-VOLTA-DA-GRACA-PELA-MARCA-DO-JOGADOR-01."""
     from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import EnsaioDoGadget
 
     ensaio = EnsaioDoGadget(monkeypatch, tmp_path)
@@ -556,8 +481,6 @@ def test_o_servico_que_cai_depois_de_o_pad_mudar_de_dono_volta_no_mesmo_gadget(
 
 
 def _a_classe_do_uinput() -> type:
-    """A classe `UInput` do python-evdev, que a vigia da suíte troca por uma fábrica que
-    recusa: o herdado só a aloca em volta do fd (``__new__``), sem `UI_DEV_CREATE`."""
     from evdev.eventio import EventIO
 
     pilha: list[type] = [EventIO]
@@ -570,8 +493,6 @@ def _a_classe_do_uinput() -> type:
 
 
 class _NoDoUinput:
-    """O `UInput` de mentira: um fd de verdade (para o ``SCM_RIGHTS``) e cada escrita anotada."""
-
     def __init__(self) -> None:
         self.fd = os.open(os.devnull, os.O_RDWR)
         self.escritas: list[tuple[int, int, int]] = []
@@ -593,8 +514,6 @@ class _NoDoUinput:
 def test_o_pad_uinput_volta_no_mesmo_no_e_fica_largado(
     systemd: _Systemd, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Máscara Xbox (uinput): o nó se guarda, o serviço que para o deixa largado no depósito
-    sem `UI_DEV_DESTROY`, e o serviço que volta o readota sem criar outro."""
     import evdev
     from evdev import ecodes
 

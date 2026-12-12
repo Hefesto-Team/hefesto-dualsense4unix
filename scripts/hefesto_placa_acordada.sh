@@ -215,14 +215,6 @@ verbo_regra_sudo() {
     [[ "${usuaria}" != "ALL" ]] \
         || _recusar "'ALL' é palavra reservada do sudoers (concederia a TODO MUNDO), não um nome de usuária"
     cat <<FIM
-# /etc/sudoers.d/49-hefesto-placa — gerado por
-# ${ALVO_INSTALADO} regra-sudo ${usuaria}
-#
-# A placa de vídeo acordada enquanto um jogo vive. O sudo é do install e vale
-# para o lançador. NÃO editar à mão: o install regrava.
-#
-# Caminho absoluto, os três verbos nomeados e NENHUM curinga: o PID do jogo
-# entra pelo STDIN.
 Cmnd_Alias HEFESTO_PLACA = \\
     ${ALVO_INSTALADO} acordar, \\
     ${ALVO_INSTALADO} devolver, \\

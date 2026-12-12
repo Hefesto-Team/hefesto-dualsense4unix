@@ -1,24 +1,3 @@
-"""O editor da aba Perfis só grava no perfil que mostra — 09/10/2026.
-
-Com o Modo Freestyle ligado, o perfil que vale é o Freestyle, e ele não está na lista
-de escolher (decisão de 02/10: a tela dele é o botão). Quem PINTA o editor lia a lista
-de escolher e abria no primeiro da lista; quem GRAVA lia a lista inteira e mirava o
-Freestyle. Medido antes da cura, com «Freestyle» e «Corrida» no disco:
-
-    pacote(ctx)["perfis.renomear"]        -> "Corrida"
-    editor_nome(valor="Corrida 2")    -> "Perfil renomeado: Freestyle → Corrida 2",
-                                         e o freestyle.json some do disco
-
-Desde 15/10 o `pacote()` não manda mais o `editor.nome` (a tela nova não tem o campo Nome): o perfil
-que o editor mostra é a linha MARCADA da lista (`aria-selected`), e a régua lê dali.
-
-A régua junta o que nenhuma outra juntava: `freestyle_ligado` com os gestos do
-editor. Para cada gesto, o perfil que ele LÊ do disco é o que o `pacote()` pinta, e o
-`freestyle.json` sai byte a byte igual.
-
-MORDIDA: volte `_perfil_do_editor` para `_ESCOLHIDO or _valendo(ctx)` e o renomear
-apaga o `freestyle.json`.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -39,8 +18,6 @@ AVATAR = "Avatar Legends"
 
 
 class PonteDeMentira:
-    """O daemon calado que confirma: nada do aparelho entra na régua."""
-
     def __init__(self) -> None:
         self.chamadas: list[str] = []
 
@@ -63,18 +40,12 @@ class PonteDeMentira:
 
 @pytest.fixture(autouse=True)
 def _memoria_limpa(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Estado de MÓDULO herdado de outro teste não é prova de nada."""
     monkeypatch.setattr(a10_perfis, "_ESCOLHIDO", "", raising=False)
     monkeypatch.setattr(a10_perfis, "_ARMADO", None, raising=False)
     monkeypatch.setattr(a10_perfis, "_PROCURA", "", raising=False)
 
 
 def _o_disco(*, so_o_freestyle: bool = False) -> Path:
-    """O Freestyle e a Corrida; a Corrida gravada duas vezes, diferente, e há «ontem».
-
-    A gravação byte a byte igual não arquiva a anterior (`save_profile`), então a
-    primeira da Corrida tem outra prioridade.
-    """
     loader.save_profile(Profile(name=FREESTYLE, match=MatchAny()), origem="régua")
     if not so_o_freestyle:
         for prioridade in (59, 60):
@@ -96,7 +67,6 @@ def _estilo_que_grava() -> str:
 
 
 def _aberto_no_editor() -> str:
-    """O perfil que o editor mostra: a linha marcada da lista que o `pacote()` pinta."""
     html = a10_perfis.pacote(_ctx())["blocos"].get(a10_perfis.SELETOR_DA_LISTA, "")
     marcadas = [x.split('data-hef-perfil="')[1].split('"')[0]
                 for x in html.splitlines() if 'aria-selected="true"' in x]
@@ -115,7 +85,6 @@ GESTOS: dict[str, tuple[Any, dict[str, Any]]] = {
 
 @pytest.fixture
 def alvos(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Os nomes que os gestos LEEM ou RESTAURAM no disco, na ordem em que leem."""
     lidos: list[str] = []
     ler, restaurar = loader.load_profile, loader.restaurar_do_historico
 
@@ -134,7 +103,6 @@ def alvos(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 @pytest.mark.parametrize("gesto", list(GESTOS))
 def test_o_gesto_mira_o_perfil_que_o_editor_pinta(gesto: str, alvos: list[str]) -> None:
-    """O alvo de cada gesto é o perfil que o editor mostra, e o Freestyle não muda."""
     arquivo = _o_disco()
     antes = arquivo.read_bytes()
     pintado = _aberto_no_editor()
@@ -154,7 +122,6 @@ def test_o_gesto_mira_o_perfil_que_o_editor_pinta(gesto: str, alvos: list[str]) 
 
 
 def test_renomear_renomeia_a_corrida_e_o_freestyle_fica() -> None:
-    """O caso medido: «Corrida 2» é a Corrida renomeada, e o Freestyle segue no disco."""
     arquivo = _o_disco()
     antes = arquivo.read_bytes()
 
@@ -168,7 +135,6 @@ def test_renomear_renomeia_a_corrida_e_o_freestyle_fica() -> None:
 
 
 def test_a_linha_clicada_continua_sendo_o_alvo(alvos: list[str]) -> None:
-    """Com a linha escolhida, editor e gesto miram a linha, e não o primeiro da lista."""
     _o_disco()
     loader.save_profile(Profile(name=AVATAR, match=MatchCriteria(window_class=["avatar"])),
                         origem="régua")
@@ -182,7 +148,6 @@ def test_a_linha_clicada_continua_sendo_o_alvo(alvos: list[str]) -> None:
 
 
 def test_so_o_freestyle_no_disco_e_recusa(alvos: list[str]) -> None:
-    """Lista de escolher vazia: o editor não abre, e o gesto recusa sem tocar o Freestyle."""
     arquivo = _o_disco(so_o_freestyle=True)
     antes = arquivo.read_bytes()
 

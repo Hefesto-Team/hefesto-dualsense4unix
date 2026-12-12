@@ -1,4 +1,3 @@
-"""FEAT-VPAD-FF-PASSTHROUGH-01 — force-feedback do vpad → rumble físico."""
 from __future__ import annotations
 
 import sys
@@ -18,8 +17,6 @@ MAC_2 = "aabbcc001122"
 
 
 class _EC:
-    """Constantes evdev mínimas (valores reais do linux/input-event-codes.h)."""
-
     EV_SYN = 0x00
     EV_KEY = 0x01
     EV_ABS = 0x03
@@ -70,7 +67,6 @@ def _event(etype: int, code: int, value: int) -> SimpleNamespace:
 def _rumble_effect(
     effect_id: int, *, strong: int, weak: int, duration_ms: int = 0
 ) -> SimpleNamespace:
-    """Efeito FF_RUMBLE como o kernel entrega no upload (campos do ctypes)."""
     return SimpleNamespace(
         type=_EC.FF_RUMBLE,
         id=effect_id,
@@ -95,8 +91,6 @@ def _periodic_effect(effect_id: int, *, magnitude: int, duration_ms: int = 0) ->
 
 
 class _FakeUInput:
-    """UInput falso com o handshake de FF (begin/end upload/erase) e fd scriptável."""
-
     instances: ClassVar[list[_FakeUInput]] = []
     fail_with_ff = False
 
@@ -175,7 +169,6 @@ def _install_fake_evdev(monkeypatch: pytest.MonkeyPatch) -> type[_FakeUInput]:
 def _make_vpad(
     monkeypatch: pytest.MonkeyPatch,
 ) -> tuple[UinputGamepad, _FakeUInput, list[tuple[int, int]], list[float]]:
-    """Vpad iniciado com evdev falso, sink gravador e relógio injetado."""
     _install_fake_evdev(monkeypatch)
     sink_calls: list[tuple[int, int]] = []
     clock = [100.0]
@@ -227,7 +220,6 @@ class TestVpadFF:
     def test_duracao_zero_toca_ate_o_jogo_mandar_parar(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Duração 0 = "toca até mandar parar": sem teto de tempo, o stop do jogo solta."""
         gp, dev, sink, clock = _make_vpad(monkeypatch)
         dev.game_uploads(
             _rumble_effect(0, strong=0x8000, weak=0, duration_ms=0), request_id=1
@@ -376,8 +368,6 @@ class TestVpadFF:
 
 
 class _FakeBackend:
-    """Backend multi-controle com a API por-uniq (PERFIL-01): registra rumbles."""
-
     def __init__(self, uniqs: tuple[str, ...] = (MAC_1, MAC_2)) -> None:
         self._uniqs = list(uniqs)
         self._target: int | None = None
@@ -410,7 +400,6 @@ def _make_daemon(
     battery: int = 80,
     controller: Any | None = None,
 ) -> Any:
-    """Daemon de mentira para os testes de TARGETING do FF."""
     ctrl_state = SimpleNamespace(battery_pct=battery)
     return SimpleNamespace(
         config=SimpleNamespace(
@@ -438,7 +427,6 @@ class TestApplyGameRumble:
         assert daemon.controller.rumbles == [(None, 100, 50)]
 
     def test_target_por_mac_via_api_por_uniq_sem_flip(self) -> None:
-        """PERFIL-01: o FF do jogo mira por `set_rumble_for` — o seletor"""
         backend = _FakeBackend()
         daemon = _make_daemon(controller=backend)
         gp_mod.apply_game_rumble(daemon, 255, 255, target_uniq=MAC_2)
@@ -459,7 +447,6 @@ class TestApplyGameRumble:
         assert backend.target_calls == []
 
     def test_mac_pedido_e_nao_casado_nao_vira_broadcast(self) -> None:
-        """BROADCAST-PROIBIDO-01, 24/08/2026: endereço PEDIDO e que não casa"""
         backend = _FakeBackend()
         daemon = _make_daemon(controller=backend)
         gp_mod.apply_game_rumble(daemon, 90, 90, target_uniq="ffffffffffff")
@@ -467,7 +454,6 @@ class TestApplyGameRumble:
         assert backend.target_calls == []
 
     def test_sem_endereco_pedido_broadcast_continua_legitimo(self) -> None:
-        """Contra-classe de `test_mac_pedido_e_nao_casado_nao_vira_broadcast`:"""
         rumbles: list[tuple[int, int]] = []
         controller = SimpleNamespace(
             set_rumble=lambda weak, strong: rumbles.append((weak, strong))

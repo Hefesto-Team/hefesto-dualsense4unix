@@ -1,10 +1,3 @@
-"""A volta dos acessórios no controle: o toque do gesto, as luzinhas medidor e o pulso da barra.
-
-Roda no laço do tato vivo, sem depender da receita nem de haver jogo. Toda escrita passa pelas
-guardas de quem escreve: o Modo Nativo cala, o jogo que pinta a barra vence e o toque nunca deixa
-os motores presos. O relógio é injetado em cada chamada.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -51,8 +44,6 @@ Luzinhas = tuple[bool, bool, bool, bool, bool]
 
 @dataclass
 class Ligacoes:
-    """As pontas de fora: o que escreve e o que pergunta. Em produção, o backend e o daemon."""
-
     motores: Callable[[str, int, int], object]
     ler_luzinhas: Callable[[str], tuple[Luzinhas, int] | None]
     luzinhas: Callable[[str, Luzinhas, int], object]
@@ -94,14 +85,12 @@ class _Pulso:
 
 
 def estilo_com_pulso(chave: object) -> bool:
-    """O estilo em que o ``luz.pulso`` vale: o que a extensão traz com ``pulso`` no manifesto."""
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
 
     return isinstance(chave, str) and getattr(POR_CHAVE.get(chave), "pulso", False) is True
 
 
 def lampadas_do_nivel(nivel: int) -> int:
-    """Quantas lâmpadas o nível acende: ``ceil(nível / 2)``, de 0 a 5."""
     return max(0, min(LAMPADAS, (max(0, nivel) + 1) // 2))
 
 
@@ -129,8 +118,6 @@ def _escurecer(cor: RGB, fracao: float) -> RGB:
 
 
 class VoltaDosAcessorios:
-    """O que o controle devolve a cada gesto dos acessórios, e o pulso da barra."""
-
     def __init__(
         self, ligacoes: Ligacoes, *, teto: Teto | None = None, store: Any = None,
     ) -> None:
@@ -147,7 +134,6 @@ class VoltaDosAcessorios:
         self.escritas = 0
 
     def ao_estado(self, carga: Any, agora: float) -> None:
-        """O ``acessorios.estado``: o nível, os ajustes e se a modificação está de pé."""
         if not isinstance(carga, dict):
             return
         with self._trava:
@@ -160,7 +146,6 @@ class VoltaDosAcessorios:
                 self.soltar_tudo(agora)
 
     def ao_gesto(self, carga: Any, agora: float) -> None:
-        """O ``acessorios.gesto``: toca, abre o medidor e, na camada, o segura enquanto vale."""
         if not isinstance(carga, dict):
             return
         uniq, gesto = carga.get("uniq"), carga.get("gesto")
@@ -186,7 +171,6 @@ class VoltaDosAcessorios:
     def drenar(
         self, gestos: asyncio.Queue[Any], estados: asyncio.Queue[Any], agora: float
     ) -> None:
-        """Trata o que as duas filas trazem, os gestos antes do estado que vem depois deles."""
         for fila, do_gesto in ((gestos, True), (estados, False)):
             while True:
                 try:
@@ -249,8 +233,6 @@ class VoltaDosAcessorios:
         self._andar_o_medidor(uniq, agora)
 
     def _devolver_as_luzinhas(self, uniq: str, medidor: _Medidor) -> None:
-        """O medidor fecha: volta o número de AGORA (o medidor não o grava, e a troca automática
-        pode tê-lo mudado no meio); o lido na abertura só vale se a leitura falhar."""
         lido = self._l.ler_luzinhas(uniq) or (medidor.luzinhas0, medidor.degrau0)
         self._l.luzinhas(uniq, *lido)
         self.escritas += 1
@@ -284,7 +266,6 @@ class VoltaDosAcessorios:
         return None
 
     def pulsar(self, uniq: str, pedido: dict[str, Any], agora: float) -> dict[str, Any]:
-        """O ``luz.pulso`` da porta: começa, retoca ou solta o pulso da barra deste controle."""
         with self._trava:
             if pedido.get("parar") is True:
                 tinha = uniq in self._pulsos
@@ -324,7 +305,6 @@ class VoltaDosAcessorios:
         return LUZ_MINIMA_SEM_PISCA + (1.0 - LUZ_MINIMA_SEM_PISCA) * self._calor()
 
     def _calor(self) -> float:
-        """Onde o nível está entre o 1 e o 10, de 0 a 1."""
         return (max(self._nivel, 1) - 1) / (NIVEL_DO_TETO - 1)
 
     def _soltar_o_pulso(self, uniq: str) -> None:
@@ -358,7 +338,6 @@ class VoltaDosAcessorios:
         self.escritas += 1
 
     def tique(self, agora: float) -> int:
-        """Anda o toque, o medidor e o pulso de cada controle; devolve quantas escritas saíram."""
         antes = self.escritas
         with self._trava:
             for nome, andar, em_curso in (
@@ -372,17 +351,14 @@ class VoltaDosAcessorios:
         return self.escritas - antes
 
     def segurando_a_barra(self) -> frozenset[str]:
-        """Os controles cuja barra o pulso segura: o efeito do perfil espera por eles."""
         with self._trava:
             return frozenset(self._pulsos)
 
     def segurando_as_luzinhas(self) -> frozenset[str]:
-        """Os controles cujas luzinhas o medidor mostra: o efeito com luzinhas fica só na barra."""
         with self._trava:
             return frozenset(self._medidores)
 
     def soltar_tudo(self, agora: float) -> None:
-        """A modificação parou ou a conexão caiu: o pulso solta, o medidor volta, o toque zera."""
         with self._trava:
             for uniq in list(self._pulsos):
                 self._soltar_o_pulso(uniq)
@@ -397,12 +373,10 @@ class VoltaDosAcessorios:
 
 
 def somar_ao_par_do_jogo(toque: tuple[int, int], jogo: tuple[int, int]) -> tuple[int, int]:
-    """O ``(fraco, forte)`` do toque somado ao do jogo, com teto 255: o toque nunca cala o jogo."""
     return (min(255, toque[0] + jogo[0]), min(255, toque[1] + jogo[1]))
 
 
 def volta_de_producao(daemon: Any) -> VoltaDosAcessorios:
-    """A volta ligada ao serviço vivo: o backend escreve, o daemon responde às guardas."""
     from hefesto_dualsense4unix.core.events import EventTopic
     from hefesto_dualsense4unix.daemon.lifecycle import o_hefesto_fala_no_modo
     from hefesto_dualsense4unix.daemon.subsystems.luz_animada import escritor_de_producao
@@ -451,7 +425,7 @@ def volta_de_producao(daemon: Any) -> VoltaDosAcessorios:
 
     def estilo() -> str | None:
         bus = getattr(daemon, "bus", None)
-        ultimo = getattr(bus, "ultimo", None)  # (noqa-acento)
+        ultimo = getattr(bus, "ultimo", None)
         carga = ultimo(EventTopic.PERFIL_TROCOU) if callable(ultimo) else None
         nome = carga.get("perfil") if isinstance(carga, dict) else None
         if not isinstance(nome, str):

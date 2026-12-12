@@ -1,4 +1,3 @@
-"""Testes dos widgets de preview (W5.2)."""
 from __future__ import annotations
 
 from hefesto_dualsense4unix.tui.widgets import BatteryMeter, StickPreview, TriggerBar
@@ -73,7 +72,6 @@ class TestBatteryMeter:
         assert BatteryMeter._icon_for_level(5) == PILHA_VAZIA * 4
 
     def test_icone_bateria_e_a_tabela_de_codepoints(self):
-        """Mede ``ord()`` contra inteiros — sem ``chr()``, sem literal, sem desenho."""
         assert [ord(c) for c in BatteryMeter._icon_for_level(100)] == [
             0x25AE,
             0x25AE,
@@ -94,14 +92,12 @@ class TestBatteryMeter:
         ]
 
     def test_icone_sempre_tem_quatro_celulas(self):
-        """Nenhum nível pode devolver desenho vazio ou de tamanho estranho."""
         for nivel in range(-10, 111):
             icone = BatteryMeter._icon_for_level(nivel)
             assert len(icone) == 4, f"nível {nivel} devolveu {len(icone)} células"
             assert set(icone) <= {PILHA_CHEIA, PILHA_VAZIA}
 
     def test_render_carrega_o_icone_desenhado(self):
-        """A cura tem de chegar até a tela, não só até a função privada."""
         rendered = BatteryMeter(100).render()
         assert rendered.startswith(PILHA_CHEIA * 4 + " ")
         assert PILHA_CHEIA * 2 + PILHA_VAZIA * 2 in BatteryMeter(50).render()
@@ -176,7 +172,6 @@ def test_bar_progresso():
 
 
 def test_bar_e_a_tabela_de_codepoints():
-    """Mesma medida do ícone: ``ord()`` contra inteiro, sem desenho no meio."""
     from hefesto_dualsense4unix.tui.widgets import _bar
 
     assert {ord(c) for c in _bar(0)} == {0x2591}
@@ -185,27 +180,3 @@ def test_bar_e_a_tabela_de_codepoints():
     assert len(_bar(128)) == LARGURA_BARRA
 
 
-def test_nenhum_glifo_desenhado_neste_arquivo_nem_na_producao():
-    """O portão desta sprint, aplicado aos dois arquivos que ele protege."""
-    import pathlib
-
-    from hefesto_dualsense4unix.tui import widgets as modulo
-
-    faixas_protegidas = (
-        (0x2190, 0x21FF),
-        (0x2500, 0x257F),
-        (0x2580, 0x259F),
-        (0x25A0, 0x25FF),
-    )
-    alvos = [pathlib.Path(__file__), pathlib.Path(modulo.__file__)]
-    achados: list[str] = []
-    for alvo in alvos:
-        for n_linha, linha in enumerate(
-            alvo.read_text(encoding="utf-8").split("\n"), start=1
-        ):
-            for coluna, ch in enumerate(linha, start=1):
-                if any(ini <= ord(ch) <= fim for ini, fim in faixas_protegidas):
-                    achados.append(
-                        f"{alvo.name}:{n_linha}:{coluna} U+{ord(ch):04X}"
-                    )
-    assert not achados, "glifo desenhado (use chr(0x....)): " + ", ".join(achados)

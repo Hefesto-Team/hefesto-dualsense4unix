@@ -1,31 +1,3 @@
-"""ONDA0-Z5/T2+T3 — as três rotas, com a mesma mesa vazia, no mesmo daemon.
-
-Antes desta sprint, `daemon.status` e o topo de `daemon.state_full` liam a
-última leitura do laço de poll (que só ESCREVIA enquanto havia controle),
-enquanto `controller.list` já lia certo, direto dos handles abertos do
-backend. Duas fontes para o mesmo fato — medido em 23/08/2026 (ONDA0-Z5
-§2.2): `connected: true, transport: "bt", battery_pct: 75` em `daemon.status`
-e no topo de `state_full`, com ZERO controles na máquina.
-
-**Achado durante a execução, registrado por transparência**: o T2 original
-propunha uma função `mesa_do_daemon()`, dona única, lendo os handles abertos
-para os TRÊS handlers. Implementada e testada, essa troca reprovou TRÊS testes já
-medidos: `test_conserto_1_7_o_ramo_sem_mesa_e_o_plural_do_doctor.py` (duas
-vezes) e `test_ipc_state_full_live.py::test_state_full_neutro_quando_ambos_none`.
-O motivo: o topo de `state_full` tem propósito PRÓPRIO, testado — é a leitura
-do PRIMÁRIO no último tick do poll (`daemon._last_state`), e pode DIVERGIR de
-`controllers` (que vem dos handles) DE PROPÓSITO: `native_bt_fragil` usa essa
-divergência para saber quando confiar na lista por-controle e quando cair na
-regra antiga (só o primário, sem `describe_controllers`). Colapsar as duas
-fontes teria apagado essa distinção sem nota — o oposto da regra da casa.
-
-A cura real é só a T1 (`lifecycle.py` escreve `None` na BORDA de queda, uma
-vez): com `store.controller` e `daemon._last_state` corretamente `None`
-depois da queda, `daemon.status` e o topo de `state_full` JÁ respondem
-`connected: false` — o código dos dois handlers não mudou nesta sprint.
-Este arquivo prova que as três rotas concordam numa queda REAL, com o mesmo
-daemon (poll loop de verdade), não com um estado montado à mão.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -59,9 +31,6 @@ PRAZO_S = 5.0
 
 
 async def _esperar(condicao: Callable[[], bool], o_que: str, prazo_s: float = PRAZO_S) -> None:
-    """Espera a CONDIÇÃO, não o relógio: sob carga o laço de poll chega tarde, e 0,2 s fixos
-    desmentiam o teste (6 de 10 corridas com a CPU saturada). Estourou o prazo, a mensagem
-    diz o que não aconteceu."""
     limite = time.monotonic() + prazo_s
     while not condicao():
         if time.monotonic() >= limite:
@@ -73,7 +42,6 @@ async def _esperar(condicao: Callable[[], bool], o_que: str, prazo_s: float = PR
 async def test_as_tres_rotas_concordam_depois_da_queda_real(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A mordida do aceite §9.1 da ONDA0-Z5, com uma queda de verdade."""
     target = tmp_path / "perfis"
 
     def fake_profiles_dir(ensure: bool = False) -> Path:

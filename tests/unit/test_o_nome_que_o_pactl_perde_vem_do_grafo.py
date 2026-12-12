@@ -1,12 +1,3 @@
-"""O nome que o pactl perde vem do grafo, num dono só, e nome vazio nunca casa com vazio.
-
-O-NOME-QUE-O-PACTL-PERDE-VEM-DO-GRAFO-01 (24/10/2026). O JSON de mentira do `pactl` tem a forma
-medida no ensaio do Jogo Fictício 07 (`r1-cabo-2410b/si-C.json`): o índice é o serial, o
-`object.id` e o
-`object.serial` chegam inteiros, e `application.name`, `node.name` e `module-stream-restore.id`
-chegam «(null)». O grafo de mentira (`pw-dump`) tem o UTF-8 inteiro e o serial como número.
-"""
-
 from __future__ import annotations
 
 import json
@@ -45,7 +36,6 @@ def _perdido(texto: str) -> str:
 
 
 def _fluxo(ident: int, serial: int, alvo: int, nome: str, *, tipo: str = "sink") -> dict[str, Any]:
-    """Um fluxo do `pactl --format=json`, com o texto fora do ASCII já perdido."""
     return {
         "index": serial, tipo: alvo, "client": 718, "corked": False, "mute": False,
         "properties": {
@@ -70,8 +60,6 @@ def _grafo_de(*nos: dict[str, Any]) -> str:
 
 
 class _Grafo:
-    """O `pw-dump` de mentira, que conta quantas vezes foi lido."""
-
     def __init__(self, texto: str | None) -> None:
         self.texto = texto
         self.lidas = 0
@@ -109,7 +97,6 @@ def test_ler_fluxos_devolve_o_nome_inteiro_pelo_grafo(nome: str) -> None:
 
 
 def test_a_mesa_mista_le_o_grafo_uma_vez_e_cada_fluxo_ganha_o_proprio_nome() -> None:
-    """Quatro controles, cabo e rádio, quatro jogos de nome perdido: um `pw-dump` só."""
     pactl, grafo = _mesa_mista()
     fluxos = ps.ler_fluxos("sink-inputs", _leitor({"--format=json list sink-inputs": pactl}),
                            grafo)
@@ -146,12 +133,6 @@ def test_ler_nos_devolve_o_nome_e_a_descricao_inteiros() -> None:
 @pytest.mark.parametrize("nome_da_saida", ["alsa_output.pci-0000_0b_00.4.iec958-stereo",
                                            "alsa_output.Fone do João™"])
 def test_o_monitor_da_saida_nao_ganha_o_nome_nem_a_descricao_do_usuario(nome_da_saida: str) -> None:
-    """O monitor tem o serial da saída: do nó vêm as propriedades, e o nome e a descrição não.
-
-    A forma medida em 24/10/2026 nesta máquina: o monitor 74 tem `object.serial` 74, o
-    `node.name` da saída e `device.class=monitor`, e a descrição «(null)» (era «Monitor of …
-    Estéreo digital»); o grafo só tem o nó da saída, com a descrição DO USUÁRIO.
-    """
     descricao = "Starship/Matisse HD Audio Controller Estéreo digital (IEC958)"
     perfil = "Estéreo digital (IEC958)"
     props = {"node.name": _perdido(nome_da_saida), "object.id": "61", "object.serial": "74",
@@ -188,7 +169,6 @@ def test_o_completar_e_idempotente_e_nao_pede_o_grafo_de_novo() -> None:
 
 
 def test_a_identidade_decide_e_o_nome_do_vizinho_nao_entra() -> None:
-    """Serial que o grafo não tem não cai no nome; serial do grafo com outro nome inteiro desfaz."""
     sumiu = _fluxo(171, 719, 76, NOMES[0])
     outro = _fluxo(179, 739, 77, NOMES[1])
     grafo = _Grafo(_grafo_de(_no_do_grafo(900, 9000, NOMES[0]),
@@ -205,7 +185,6 @@ def test_a_identidade_decide_e_o_nome_do_vizinho_nao_entra() -> None:
 
 
 def test_nome_vazio_nunca_casa_com_o_no_sem_nome_do_grafo() -> None:
-    """Sem identidade e com o nome perdido, nada no grafo é o mesmo nó."""
     sem_identidade = {"index": 4, "name": NULO, "description": NULO,
                       "properties": {"node.name": NULO}}
     grafo = _Grafo(json.dumps([
@@ -216,11 +195,6 @@ def test_nome_vazio_nunca_casa_com_o_no_sem_nome_do_grafo() -> None:
 
 
 def test_com_o_nome_inteiro_o_alvo_errado_de_verdade_ainda_cala_o_ouvido() -> None:
-    """O nome que o grafo devolve não decide: dois fluxos do MESMO jogo, e o serial manda.
-
-    Medido em 24/10/2026: um jogo do Proton abre dois fluxos com o mesmo `node.name`. O nome
-    inteiro de volta não pode fazer o gravador ligado ao fluxo vizinho passar por certo.
-    """
     nome = NOMES[0]
     fluxos_crus = [_fluxo(171, 719, 76, nome), _fluxo(179, 739, 76, nome)]
     for f in fluxos_crus:
@@ -302,7 +276,6 @@ FONTES_CURTAS = (
 def test_quem_ouve_o_microfone_nomeia_o_jogo_inteiro(
     no_cabo: str, no_radio: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Cabo e rádio, um jogo de nome perdido em cada: a luz nomeia os dois pelo nome inteiro."""
     capturas = [_fluxo(171, 719, 700, no_cabo, tipo="source"),
                 _fluxo(179, 739, 701, no_radio, tipo="source")]
     respostas = {

@@ -1,5 +1,3 @@
-"""Testar o microfone como o Discord: fala três segundos e ouve de volta."""
-
 from __future__ import annotations
 
 import os
@@ -14,7 +12,6 @@ __all__ = ["fonte_do_controle"]
 
 
 def fonte_do_controle(uniq: str, *, saida_pactl: str = "") -> str | None:
-    """O nó de captura DAQUELE controle — ``None`` quando não dá para saber."""
     from hefesto_dualsense4unix.integrations import retrato_do_som
     from hefesto_dualsense4unix.integrations.fontes_de_captura import (
         escolher_fonte,

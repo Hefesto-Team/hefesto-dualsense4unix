@@ -1,11 +1,3 @@
-"""A prévia do «Do estilo» toca no gatilho, pelo mesmo atuador do jogo.
-
-O pedido ``rumble.padrao.provar {uniq}`` (``tato_vivo.provar_o_padrao``) monta um evento de prova
-e o entrega ao ``AtuadorDoPadraoNoGatilho`` pelo tique do motor: o mesmo padrão, os mesmos
-passos, os mesmos lados (``padroes.lados_do_padrao``, menos a arma do ritmo) e a mesma volta ao
-perfil que o jogo teria. Roda o ``PyDualSenseController`` do produto (0x02 no cabo, 0x31 no
-rádio) e lê o report montado, de P1 a P4, nos modos DualSense e Xbox.
-"""
 from __future__ import annotations
 
 import pytest
@@ -13,7 +5,7 @@ import pytest
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as pv
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
-from tests.unit.test_o_do_estilo_dos_motores_vai_ao_gatilho import (
+from tests.unit.apoio_o_do_estilo_dos_motores_vai_ao_gatilho import (
     CABO,
     MODOS,
     P,
@@ -25,8 +17,6 @@ from tests.unit.test_o_do_estilo_dos_motores_vai_ao_gatilho import (
 
 
 class _MesaDaPrevia(_Mesa):
-    """A mesa em que o pedido de prova acha os controles, o estilo e a escolha da lista."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, estilo: str, conexoes: dict[str, str],
                  modo: str = tv.MODO_DUALSENSE, externos: tuple[str, ...] = ()) -> None:
         super().__init__(monkeypatch, estilo, conexoes, modo, pv.DO_ESTILO)
@@ -65,17 +55,12 @@ ESTILOS = sorted(pv.POR_ESTILO)
 def test_a_previa_toca_o_padrao_do_estilo_no_gatilho_e_volta_ao_perfil(
     transporte: str, modo: str, estilo: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Cada lado em que o padrão do estilo cai recebe os passos dele e volta ao perfil; os lados
-    fora (o R2 da arma) e os motores ficam como estavam.
-
-    MORDIDA: tirar o evento de prova do ``o_padrao_toca`` de produção e nenhum gatilho vibra.
-    """
     mac = P[0]
     mesa = _MesaDaPrevia(monkeypatch, estilo, {mac: transporte}, modo)
     resposta = mesa.provar(mac)
     assert resposta["status"] == "ok", resposta
     ritmo = [lado for lado in (tv.LADO_ESQUERDO, tv.LADO_DIREITO) if mesa.ritmo_no_lado(mac, lado)]
-    padrao = resposta["padrao"]  # (noqa-acento)
+    padrao = resposta["padrao"]
     lados = pv.lados_do_padrao(padrao, estilo, ritmo)  # type: ignore[arg-type]
     assert list(lados) == resposta["lados"]
     assert lados, "a prévia não tem onde tocar"
@@ -101,7 +86,6 @@ def test_a_previa_toca_o_padrao_do_estilo_no_gatilho_e_volta_ao_perfil(
 def test_a_previa_de_um_controle_so_toca_nele(
     modo: str, transportes: tuple[str, ...], quem: int, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """P1 a P4: a prévia pedida na coluna de um controle não toca nos outros três."""
     mesa = _MesaDaPrevia(monkeypatch, "esportes", dict(zip(P, transportes, strict=True)), modo)
     assert mesa.provar(P[quem])["status"] == "ok"
     mesa.correr(0.0, 2.0)
@@ -116,7 +100,6 @@ def test_a_previa_de_um_controle_so_toca_nele(
 def test_a_previa_cede_ao_jogo_ao_nativo_e_ao_radio_sem_cota(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O jogo que escreve o gatilho, o Nativo e o rádio que cede ao governador calam a prévia."""
     for como in ("jogo", "nativo", "radio"):
         mac = P[0]
         modo = tv.MODO_NATIVO if como == "nativo" else tv.MODO_DUALSENSE
@@ -144,7 +127,6 @@ def test_o_controle_sem_gatilho_e_o_estilo_sem_padrao_nao_tocam(
 
 
 def test_a_previa_liga_o_motor_so_enquanto_toca() -> None:
-    """Fora do jogo a receita pode estar desligada: a prova a liga até o padrão acabar."""
     passo = object.__new__(tv.Passo)
     passo.motor = tv.TatoVivo()
     assert not passo._com_os_pedidos(tv.DESLIGADA, 0.0).ligada

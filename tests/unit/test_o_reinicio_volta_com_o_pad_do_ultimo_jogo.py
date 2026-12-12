@@ -1,13 +1,3 @@
-"""D-1410-O-PERFIL-FICA-NO-ULTIMO-JOGO: o reinício volta ao último jogo COM o gamepad dele.
-
-Medido em 14/10/2026: depois do reinício do serviço, o daemon subiu com
-`gamepad_emulation.enabled=false`, e os pads só subiram quando o jogo abriu de
-novo. O nome do perfil voltar não basta: o restore do boot não aplica o modo
-(BUG-BOOT-RESTORE-FLIPS-EMULATION-01), e o flag em disco é o da escolha de fora
-do jogo, porque o modo que o jogo liga não grava o flag. Esta régua sobe o
-`Daemon` REAL num lar de mentira (o `_lar` da régua do reinício com o jogo
-aberto) e mede o pad que nasce, não o campo do perfil.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -28,18 +18,17 @@ from hefesto_dualsense4unix.profiles.schema import (
 )
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import session
-from tests.unit.test_o_reinicio_com_o_jogo_aberto_nasce_no_modo_do_jogo import (
+from tests.unit.apoio_o_reinicio_com_o_jogo_aberto_nasce_no_modo_do_jogo import (  # noqa: F401
     APPID,
     DO_USUARIO,
     FREESTYLE,
     JOGO,
     _config,
-    _lar,  # noqa: F401
+    _lar,
 )
 
 
 def _o_disco(*, ultimo_jogo: bool) -> None:
-    """O jogo em Xbox, a escolha de fora do jogo em DualSense, e o flag do gamepad desligado."""
     loader.save_profile(Profile(
         name=FREESTYLE, match=MatchAny(),
         mode=ProfileModeConfig(kind="gamepad", caminho="dualsense"),
@@ -60,7 +49,6 @@ def _o_disco(*, ultimo_jogo: bool) -> None:
 
 
 async def _o_reinicio(nome: str) -> lifecycle.Daemon:
-    """O `Daemon` REAL até o restauro e o primeiro tique; nenhum autoswitch depois."""
     store = StateStore()
     estado = ControllerState(
         battery_pct=80, l2_raw=0, r2_raw=0, connected=True,
@@ -85,13 +73,8 @@ async def _o_reinicio(nome: str) -> lifecycle.Daemon:
 
 
 def test_o_reinicio_depois_do_jogo_sobe_o_pad_dele_com_o_flag_desligado(
-    _lar: list[str],  # noqa: F811
+    _lar: list[str],
 ) -> None:
-    """Sem jogo aberto, o perfil do último jogo volta, e o pad nasce no caminho dele.
-
-    MORDIDA: tire a chamada do ``_o_pad_do_jogo_volta_no_boot`` no boot do
-    ``Daemon.run`` e nenhum pad nasce, com o perfil do jogo ativo.
-    """
     _o_disco(ultimo_jogo=True)
 
     daemon = asyncio.run(_o_reinicio(JOGO))
@@ -103,13 +86,8 @@ def test_o_reinicio_depois_do_jogo_sobe_o_pad_dele_com_o_flag_desligado(
 
 
 def test_sem_ultimo_jogo_o_flag_desligado_governa_o_boot(
-    _lar: list[str],  # noqa: F811
+    _lar: list[str],
 ) -> None:
-    """A escolha de fora do jogo segue nos flags: com o gamepad desligado, nenhum pad.
-
-    MORDIDA: faça o ``connection.o_jogo_que_o_boot_restaura`` devolver todo perfil
-    restaurado, não só o de jogo, e a escolha liga o pad por cima do flag.
-    """
     _o_disco(ultimo_jogo=False)
 
     asyncio.run(_o_reinicio(DO_USUARIO))
@@ -118,19 +96,9 @@ def test_sem_ultimo_jogo_o_flag_desligado_governa_o_boot(
 
 
 def test_o_tique_que_chega_antes_do_restauro_tambem_sobe_o_pad_do_ultimo_jogo(
-    _lar: list[str],  # noqa: F811
+    _lar: list[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A CORRIDA no `Daemon` REAL: o tique do autoswitch vem antes do restauro do boot.
-
-    Medido às 20h52 de 14/10/2026: com o terminal em foco, o primeiro tique
-    (crença ``None``) pôs a escolha à mão 1,8 s antes de o restauro chegar, e o
-    pad do jogo morreu. O tique roda aqui pelo gerente do daemon (o mesmo do
-    autoswitch, com o applier do modo), logo antes do restauro de verdade.
-
-    MORDIDA: faça o ``AutoSwitcher._o_ultimo_jogo_que_vale`` devolver ``None`` e o
-    boot abre na escolha (``DO USUÁRIO``), com o disco regravado na escolha.
-    """
     from hefesto_dualsense4unix.daemon import connection
     from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
     from hefesto_dualsense4unix.profiles.manager import gerente_do_daemon

@@ -1,4 +1,3 @@
-"""Auto-switch de perfil conforme janela X11 ativa."""
 from __future__ import annotations
 
 import asyncio
@@ -91,8 +90,6 @@ DESPERTAR_DE_CADA_ENTRADA: dict[str, str] = {
 
 
 def _pastas_das_entradas() -> list[str]:
-    """As pastas de onde o `_tick` lê: os perfis, a configuração (a sessão, a escolha, a lista de
-    exclusão) e o lançamento (o jogo do wrapper)."""
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.utils import xdg_paths
 
@@ -109,7 +106,6 @@ def _pastas_das_entradas() -> list[str]:
 def _ligar_os_fds(
     laco: asyncio.AbstractEventLoop, fds: Any, avisar: Callable[[], None]
 ) -> list[int]:
-    """Pendura cada descritor no laço enquanto se dorme; o que não se pendura fica de fora."""
     ligados: list[int] = []
     for fd in fds:
         try:
@@ -124,7 +120,6 @@ def _ligar_os_fds(
 def _cmdline_confirma_appid(
     pid: int, appid: int, proc_dir: Path | None = None
 ) -> bool:
-    """A linha de comando de `pid` anuncia `AppId=<appid>`? (FOCO-ERRANTE-01)"""
     base = proc_dir if proc_dir is not None else Path("/proc")
     try:
         bruto = (base / str(pid) / "cmdline").read_bytes()
@@ -148,7 +143,6 @@ def jogo_do_wrapper_vivo(
     proc_dir: Path | None = None,
     now: float | None = None,
 ) -> int | None:
-    """Appid do jogo do wrapper que ainda está RODANDO agora, ou None."""
     from hefesto_dualsense4unix.daemon.launch_env import (
         pid_is_alive,
         read_last_exit_marker,
@@ -182,7 +176,6 @@ def jogo_do_wrapper_vivo(
 
 
 def _appids_de_jogo_do_perfil(profile: object) -> frozenset[int]:
-    """Os appids de que este perfil é a regra PRÓPRIA (FOCO-ERRANTE-01)."""
     match = getattr(profile, "match", None)
     classes = getattr(match, "window_class", None)
     if not isinstance(classes, (list, tuple, set, frozenset)):
@@ -197,16 +190,12 @@ def _appids_de_jogo_do_perfil(profile: object) -> frozenset[int]:
 
 @dataclass(frozen=True)
 class _ODesinstaladoSai:
-    """O perfil ativo de jogo fora do disco e o que o sistema devolve no lugar dele."""
-
     perfil: str
     o_que_volta: str | None
 
 
 @dataclass(frozen=True)
 class _OQueOTiqueLeu:
-    """O que o `_tick` pergunta ao disco, lido antes dele, no executor do `run()`."""
-
     perfis: list[Profile]
     janela: str
     na_exclusao: bool
@@ -309,7 +298,6 @@ class AutoSwitcher:
             executor.shutdown(wait=False, cancel_futures=True)
 
     def acordar(self) -> None:
-        """Uma entrada do `_tick` mudou: a volta seguinte sai já. De qualquer fio, sem demora."""
         laco, acordou = self._laco, self._acordou
         if laco is None or acordou is None or laco.is_closed():
             return
@@ -322,7 +310,6 @@ class AutoSwitcher:
         return [ao_mexer_na_biblioteca(self.acordar)]
 
     def _ouvir_as_pastas(self) -> bool:
-        """As pastas do `_tick` acordam, religadas a cada dono novo; False = sem dono (sonda)."""
         dono = _ode.dono_armado()
         if dono is not None and self._ouvidas is not None and self._ouvidas[0] == dono.epoca:
             return True
@@ -337,7 +324,6 @@ class AutoSwitcher:
         return True
 
     def _drenar_e_os_fds(self) -> tuple[bool, list[int] | None]:
-        """Roda no executor: consome os avisos da janela e diz os descritores de agora."""
         from hefesto_dualsense4unix.integrations.window_detect import drenar_o, fds_de
 
         if self.despertar is None:
@@ -345,7 +331,6 @@ class AutoSwitcher:
         return drenar_o(self.despertar), fds_de(self.despertar)
 
     def _proximo_prazo(self) -> float | None:
-        """O próximo instante (relógio monotônico) em que o `_tick` decide sem evento novo."""
         from hefesto_dualsense4unix.profiles.loader import prazo_da_semeadura
 
         prazos = [p for p in (self._prazo_do_debounce, self._vigia_do_padrao.prazo(),
@@ -355,11 +340,6 @@ class AutoSwitcher:
     async def _esperar(
         self, loop: asyncio.AbstractEventLoop, executor: ThreadPoolExecutor
     ) -> None:
-        """Dorme até uma entrada do `_tick` mudar, o próximo prazo dele ou a rede.
-
-        O backend que avisa a troca de janela entra pelo descritor; o aviso que não muda a janela
-        nem o título volta a dormir. O backend sem descritor se sonda a `poll_interval_sec`.
-        """
         assert self._stop_event is not None and self._acordou is not None
         legivel = asyncio.Event()
         while not (self._stop_event.is_set() or self._acordou.is_set()):
@@ -393,12 +373,6 @@ class AutoSwitcher:
                 return
 
     def _ler_fora_do_laco(self) -> dict[str, Any]:
-        """O passo do tique que bloqueia: a janela e tudo o que o `_tick` pergunta ao disco.
-
-        Roda no executor do `run()`. A leitura dos perfis daqui é a que semeia os jogos quando é a
-        vez (no serviço, a leitura feita no laço não semeia) e a que decodifica o arquivo mudado;
-        o `_tick` que vem depois, no laço, só lê memória.
-        """
         from hefesto_dualsense4unix.profiles.loader import perfis_para_consulta
 
         perfis = perfis_para_consulta()
@@ -413,10 +387,6 @@ class AutoSwitcher:
     def _o_desinstalado_que_sai(
         self, perfis: list[Profile], janela: str
     ) -> _ODesinstaladoSai | None:
-        """O perfil ativo de jogo fora do disco sai das memórias do boot (leitura do disco).
-
-        O que volta é o que o restore devolveria: o último jogo e, sem ele, a escolha do usuário.
-        """
         store = self._store_de_estado()
         ativo = getattr(store, "active_profile", None)
         if not isinstance(ativo, str) or not ativo or e_o_freestyle(ativo):
@@ -446,11 +416,6 @@ class AutoSwitcher:
         return _ODesinstaladoSai(ativo, volta)
 
     def _o_desinstalado_sai(self, sai: _ODesinstaladoSai) -> None:
-        """O sistema devolve o que o restore devolveria; sem nada, nenhum perfil fica ativo.
-
-        A origem é a do restore: não liga o Modo Freestyle, não arma a trava da mão e não grava
-        a escolha, e o próximo jogo que abrir troca o perfil.
-        """
         store = self._store_de_estado()
         if store is not None and getattr(store, "native_mode_active", False):
             self._vigia_do_padrao.falhou()
@@ -471,18 +436,14 @@ class AutoSwitcher:
                     volta=sai.o_que_volta or "")
 
     def freestyle_ligado(self) -> bool:
-        """True quando o Modo Freestyle está ligado: o tique não casa a janela."""
         return o_freestyle_manda(self._store_de_estado())
 
     def _store_de_estado(self) -> Any | None:
-        """O store onde mora o perfil REALMENTE ativo (nunca `None` em produção)."""
         if self.store is not None:
             return self.store
         return getattr(self.manager, "store", None)
 
     def _perfil_corrente(self) -> str | None:
-        """O perfil ativo de verdade (`store.active_profile`); a crença do autoswitch se acerta
-        por ele, e a crença divergente vira específica. O porquê: `o-porque-dos-modulos.md`."""
         store = self._store_de_estado()
         if store is None:
             return self._current_profile
@@ -505,7 +466,6 @@ class AutoSwitcher:
         return self._current_profile
 
     def _outra_janela_invalida_o_negativo(self, info: dict[str, Any]) -> None:
-        """Outra janela em foco joga fora o «não há jogo» da varredura de `/proc`."""
         if not _ode.armado():
             return
         wm_class = str(info.get("wm_class") or "")
@@ -523,7 +483,6 @@ class AutoSwitcher:
         invalidar_varredura_de_proc()
 
     def _tick(self, info: dict[str, Any], now: float) -> None:
-        """Um ciclo de decisão do autoswitch (leitura já feita pelo caller)."""
         from hefesto_dualsense4unix.profiles.loader import com_os_perfis_lidos
 
         self._prazo_do_debounce = None
@@ -651,15 +610,6 @@ class AutoSwitcher:
             )
 
     def _o_ultimo_jogo_que_vale(self) -> Profile | None:
-        """O perfil do último jogo, que vale antes da escolha quando a janela não tem perfil.
-
-        O dono da queda do «sem candidato» (D-1410-O-PERFIL-FICA-NO-ULTIMO-JOGO):
-        só sem último jogo a escolha entra, também com a crença ``None``. A memória
-        espelha o disco (`utils.session.o_ultimo_jogo`), relido no primeiro tique
-        e quando outro troca o perfil; o disco vale com a crença vazia ou quando
-        aponta o perfil que vale. Nunca levanta. O porquê está em
-        `docs/research/o-porque-dos-modulos.md` («o boot e o último jogo»).
-        """
         if not self._ultimo_jogo_lido:
             self._ultimo_jogo_lido = True
             from hefesto_dualsense4unix.utils.session import o_ultimo_jogo
@@ -690,13 +640,6 @@ class AutoSwitcher:
         return perfil
 
     def _fica_no_ultimo_jogo(self, info: dict[str, Any], corrente: str) -> None:
-        """O perfil do último jogo, que é o que vale, FICA com a janela sem perfil próprio.
-
-        OS-QUATRO-EM-HARMONIA-01, item 4 (14/10/2026): o perfil fica no último
-        jogo até o usuário mudar ou outro jogo iniciar. Quem o tira é o usuário (a crença
-        sincroniza pelo store), outro jogo (a regra dele ou o jogo em cena) ou a
-        janela com perfil próprio que não é de jogo nem de lançador.
-        """
         self._last_candidate = None
         if not self._suppression_active():
             self._suppress_log_key = None
@@ -706,13 +649,6 @@ class AutoSwitcher:
             logger.info("autoswitch_fica_no_ultimo_jogo", wm_class=chave, current=corrente)
 
     def _o_ultimo_jogo_passa_a(self, nome: str | None) -> None:
-        """O perfil do último jogo muda, e a memória do disco muda junto (só na troca).
-
-        D-1410-O-PERFIL-FICA-NO-ULTIMO-JOGO: o reinício do serviço volta a ele
-        (`utils.session.o_ultimo_jogo`); sem a gravação, o boot subia na escolha
-        à mão. Perfil que não é de jogo, posto por regra de janela, tira a memória,
-        também a que o boot restaurou sem a crença do autoswitch saber da restauração.
-        """
         anterior = self._perfil_do_ultimo_jogo if self._ultimo_jogo_lido else None
         self._ultimo_jogo_lido = True
         if nome is not None and nome == anterior:
@@ -729,14 +665,6 @@ class AutoSwitcher:
             esquecer_o_ultimo_jogo()
 
     def _o_lancador_nao_ativa(self, info: dict[str, Any]) -> bool:
-        """A janela em foco é de lançador? Então nada muda: nem perfil, nem modo.
-
-        D-1410-O-PERFIL-FICA-NO-ULTIMO-JOGO (14/10/2026): a janela da Steam, do
-        Heroic, do Lutris… não ativa perfil nenhum, nem o Navegação, nem a volta
-        à escolha do usuário, e não solta o modo jogo padrão. Fica o que vale agora: o
-        do último jogo, o que o usuário ativou à mão ou o do boot. O jogo em cena
-        (``veio_do_jogo``) não passa por aqui: outro jogo que inicia leva o perfil.
-        """
         wm_class = str(info.get("wm_class") or "")
         if not e_janela_de_lancador(wm_class):
             return False
@@ -753,12 +681,6 @@ class AutoSwitcher:
         return True
 
     def _perfil_do_jogo_em_cena(self) -> Profile | None:
-        """O perfil PRÓPRIO do jogo que o serviço diz estar em cena, ou ``None``.
-
-        É a contraparte da recusa: a prova que segura o perfil do jogo quando o foco sai dele
-        também o faz entrar quando a janela não o aponta (leitura vazia, janela sem regra de jogo).
-        Nunca levanta, e não toca o disco fora do cache de consulta.
-        """
         leitor = self.jogo_em_cena_reader
         if leitor is None:
             return None
@@ -783,7 +705,6 @@ class AutoSwitcher:
     def _selecionar_com_motivo(
         self, info: dict[str, Any]
     ) -> tuple[Profile | None, str]:
-        """Seleciona o perfil da janela e traz junto o MOTIVO (MODO-01/B3)."""
         seletor = getattr(self.manager, "select_for_window_ex", None)
         if callable(seletor):
             resultado = seletor(info)
@@ -794,7 +715,6 @@ class AutoSwitcher:
         return perfil_legado, MOTIVO_SEM_CANDIDATO
 
     def _na_exclusao(self, info: dict[str, Any]) -> bool:
-        """A janela em foco está na lista de exclusão? Aplica ou solta (E3)."""
         wm_class = str(info.get("wm_class") or "").strip()
         lido = self._lido
         excluida = (
@@ -822,7 +742,6 @@ class AutoSwitcher:
         return False
 
     def _na_lista_de_exclusao(self, wm_class: str) -> bool:
-        """A pergunta à lista de exclusão. Nunca levanta."""
         reader = self.exclusao_reader
         if not wm_class or reader is None:
             return False
@@ -835,7 +754,6 @@ class AutoSwitcher:
     def _sincronizar_modo_jogo_padrao(
         self, motivo: str, info: dict[str, Any]
     ) -> None:
-        """Liga/solta o MODO JOGO PADRÃO conforme o motivo da seleção (B3)."""
         wm_class = str(info.get("wm_class") or "")
         if motivo == MOTIVO_JOGO_SEM_PERFIL_PROPRIO:
             applier = self.modo_jogo_padrao_applier
@@ -861,7 +779,6 @@ class AutoSwitcher:
             logger.warning("modo_jogo_padrao_revert_falhou", err=str(exc))
 
     def _modo_jogo_padrao_sob_o_freestyle(self, info: dict[str, Any]) -> None:
-        """O modo jogo padrão com o Freestyle ligado: só quando ele não diz o modo."""
         lido = self._lido
         if self._o_freestyle_diz_o_modo() if lido is None else lido.freestyle_diz_o_modo:
             return
@@ -874,7 +791,6 @@ class AutoSwitcher:
 
     @staticmethod
     def _o_freestyle_diz_o_modo() -> bool:
-        """O Freestyle do disco tem a seção `mode`? Sem o arquivo, não diz."""
         from hefesto_dualsense4unix.profiles.loader import NOME_DO_PADRAO, perfil_em_disco
 
         freestyle = perfil_em_disco(NOME_DO_PADRAO)
@@ -883,13 +799,11 @@ class AutoSwitcher:
     def _saida_para_a_escolha(
         self, profile: Profile | None, veio_da_escolha: bool
     ) -> bool:
-        """True quando a troca é SAÍDA de um perfil específico rumo à escolha do usuário."""
         if profile is None or not veio_da_escolha or not self._current_especifico:
             return False
         return self._current_profile is not None and profile.name != self._current_profile
 
     def _perfil_da_escolha(self) -> Profile | None:
-        """O perfil da escolha do usuário, pelo dono (`a_escolha_do_usuario`). Nunca levanta."""
         from hefesto_dualsense4unix.utils.session import a_escolha_do_usuario
 
         nome = a_escolha_do_usuario(freestyle_ligado=self.freestyle_ligado())
@@ -921,7 +835,6 @@ class AutoSwitcher:
         *,
         veio_da_escolha: bool = False,
     ) -> bool:
-        """A troca de perfil tem de ser RECUSADA neste tique? (FOCO-ERRANTE-01)"""
         corrente = self._current_profile
         if candidate is None or corrente is None or candidate == corrente:
             return False
@@ -939,7 +852,6 @@ class AutoSwitcher:
         return True
 
     def _appid_do_jogo_vivo(self) -> int | None:
-        """Appid do jogo do wrapper vivo agora, pelo leitor injetado ou o real."""
         leitor = self.jogo_vivo_reader
         try:
             return jogo_do_wrapper_vivo() if leitor is None else leitor()
@@ -948,7 +860,6 @@ class AutoSwitcher:
             return None
 
     def _appids_do_perfil_corrente(self, nome: str) -> frozenset[int]:
-        """Appids de que o perfil CORRENTE é a regra própria, com cache por nome."""
         if self._appids_do_perfil_nome == nome:
             return self._appids_do_perfil_valor
         getter = getattr(self.manager, "get", None)
@@ -966,7 +877,6 @@ class AutoSwitcher:
     def _log_recusa_uma_vez(
         self, candidate: str, corrente: str, appid: int, info: dict[str, Any]
     ) -> None:
-        """Loga a recusa 1x por episódio (candidato, perfil corrente)."""
         key = (candidate, corrente)
         if self._recusa_log_key == key:
             return
@@ -980,7 +890,6 @@ class AutoSwitcher:
         )
 
     def _log_freestyle_uma_vez(self, info: dict[str, Any]) -> None:
-        """Loga a parada pelo Freestyle 1x por janela em foco."""
         chave = str(info.get("wm_class") or "")
         if self._freestyle_log_key == chave:
             return
@@ -993,7 +902,6 @@ class AutoSwitcher:
 
     @staticmethod
     def _tick_sem_informacao(info: dict[str, Any]) -> bool:
-        """True quando a leitura de janela não carrega NENHUMA evidência."""
         if not info:
             return True
         wm_class = str(info.get("wm_class") or "")
@@ -1005,7 +913,6 @@ class AutoSwitcher:
 
     @staticmethod
     def _janela_propria(info: dict[str, Any]) -> bool:
-        """True quando a janela em foco é a própria interface do hefesto."""
         wm_class = str(info.get("wm_class") or "").strip().casefold()
         return wm_class in OWN_GUI_WM_CLASSES
 
@@ -1016,7 +923,6 @@ class AutoSwitcher:
 
     @staticmethod
     def _registrar_o_fim_da_tarefa(tarefa: asyncio.Task[Any]) -> None:
-        """Registra a morte da tarefa por exceção; o fim pedido (stop ou cancelamento) é calado."""
         if tarefa.cancelled():
             return
         erro = tarefa.exception()
@@ -1030,7 +936,6 @@ class AutoSwitcher:
             self._stop_event.set()
 
     def _acompanhar_a_trava_da_mao(self) -> None:
-        """Guarda, a cada troca à mão, o jogo em cena; e solta a trava quando ele fecha."""
         store = self.store
         if store is None:
             return
@@ -1057,7 +962,6 @@ class AutoSwitcher:
         soltar_a_trava_da_mao(store, "o_jogo_em_cena_fechou", jogo=jogo, candidato="")
 
     def _guardar_o_jogo_em_cena(self, jogo: str | None) -> None:
-        """O perfil que a mão tirou é o de um jogo ABERTO? Só então ele é guardado."""
         appids = self._appids_do_perfil_corrente(jogo) if jogo else frozenset()
         if not appids:
             return
@@ -1085,7 +989,6 @@ class AutoSwitcher:
         veio_da_escolha: bool,
         veio_do_jogo: bool = False,
     ) -> bool:
-        """A trava da troca à mão segura ESTA troca? Solta-a no evento, com a linha."""
         store = self.store
         if store is None or not store.manual_profile_lock_active(time.monotonic()):
             return False
@@ -1114,7 +1017,6 @@ class AutoSwitcher:
         return True
 
     def _suppression_active(self) -> bool:
-        """True se alguma fonte de supressão do autoswitch está ativa agora."""
         if self.store is None:
             return False
         return self.store.manual_profile_lock_active(time.monotonic())
@@ -1186,7 +1088,6 @@ class AutoSwitcher:
     def _log_suppressed_once(
         self, event: str, name: str, info: dict[str, Any]
     ) -> None:
-        """Loga a supressão do autoswitch 1x por (motivo, candidato)."""
         key = (event, name)
         if self._suppress_log_key == key:
             return

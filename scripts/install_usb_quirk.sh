@@ -55,7 +55,6 @@ as_root() {
     fi
 }
 
-
 _sem_a_entrada_velha() {
     local entrada saida=()
     local -a entradas

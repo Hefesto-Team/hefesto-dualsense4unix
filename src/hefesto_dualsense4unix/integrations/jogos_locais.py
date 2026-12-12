@@ -1,4 +1,3 @@
-"""Os jogos que JÁ ESTÃO nesta máquina, para o campo "Nome do jogo:"."""
 from __future__ import annotations
 
 import asyncio
@@ -38,7 +37,6 @@ PASTAS_DE_ATALHOS: tuple[str, ...] = (
 
 
 def pastas_de_atalhos() -> list[Path]:
-    """Os diretórios de `.desktop` DESTA máquina, na ordem da spec XDG."""
     def real(caminho: Path) -> Path:
         try:
             return caminho.resolve()
@@ -85,8 +83,6 @@ _FERRAMENTA_RE = re.compile(
 
 @dataclass(frozen=True)
 class JogoLocal:
-    """Um jogo achado no disco: o número, o nome e de onde veio o nome."""
-
     appid: str
     nome: str
     fonte: str
@@ -95,42 +91,30 @@ class JogoLocal:
 
     @property
     def rotulo(self) -> str:
-        """Como ele aparece na lista da completação: nome e endereço juntos."""
         if self.lancador:
             return f"{self.nome} ({self.lancador})"
         return f"{self.nome} (appid {self.appid})"
 
     @property
     def valor(self) -> str:
-        """O que o CAMPO grava quando o usuário escolhe esta linha."""
         return self.chave or self.appid
 
     @property
     def forma(self) -> str:
-        """A chave de `simple_match.from_simple_choice` para esta linha.
-
-        ``"steam_game"`` guarda ``steam_app_<id>``; ``"janela"`` guarda a
-        `wm_class` crua — a sexta forma, nascida na ONDA5-10-01 para o jogo de
-        fora da Steam. **São o MESMO campo do perfil** (`window_class`), que é
-        o que o critério de pronto desta sprint exige: *"nunca um campo novo"*.
-        """
         return "janela" if self.chave else "steam_game"
 
 
 def e_ferramenta_da_steam(nome: str) -> bool:
-    """O `.acf` é de infraestrutura (Proton, runtime, redistribuíveis)?"""
     return _FERRAMENTA_RE.match(nome.strip()) is not None
 
 
 def chave_de_busca(texto: str) -> str:
-    """Texto achatado para comparar: sem acento, sem caixa, sem espaço em volta."""
     decomposto = unicodedata.normalize("NFD", texto)
     sem_acento = "".join(c for c in decomposto if not unicodedata.combining(c))
     return sem_acento.casefold().strip()
 
 
 def _campos_do_acf(texto: str) -> dict[str, str]:
-    """Os pares `"chave" "valor"` de PRIMEIRO nível úteis aqui (appid, name)."""
     campos: dict[str, str] = {}
     for linha in texto.splitlines():
         par = _PAR_ACF.match(linha)
@@ -143,7 +127,6 @@ def _campos_do_acf(texto: str) -> dict[str, str]:
 
 
 def jogos_da_biblioteca_steam(home: Path | None = None) -> list[JogoLocal]:
-    """Os jogos dos `appmanifest_*.acf` de toda biblioteca e os de fora adicionados à Steam."""
     vistas: set[Path] = set()
     achados: dict[str, JogoLocal] = {}
     for pasta in pastas_steamapps(home):
@@ -182,13 +165,6 @@ _MANIFESTO_DA_STEAM_RE = re.compile(r"^appmanifest_(\d+)\.acf$")
 
 
 def appids_instalados_na_steam(home: Path | None = None) -> frozenset[str] | None:
-    """Os appids com `appmanifest_<N>.acf` em toda biblioteca, pelo NOME do arquivo.
-
-    ``None`` diz que a biblioteca não se leu: nenhuma `steamapps` existe, alguma não se lista
-    (o `glob` devolve vazio calado na pasta sem permissão; o `listdir` levanta), ou o
-    `libraryfolders.vdf` não se lê ou lista uma biblioteca fora do disco. O manifesto que não
-    se lê ainda conta como instalado.
-    """
     pastas, alcancadas = leitura_das_pastas_steamapps(home)
     if not alcancadas:
         return None
@@ -206,9 +182,6 @@ def appids_instalados_na_steam(home: Path | None = None) -> frozenset[str] | Non
 
 
 class OsManifestosDaPasta:
-    """O filtro do dono do evento numa `steamapps`: o manifesto que entra ou sai e o arquivo que
-    lista as bibliotecas contam; o manifesto regravado e as subpastas, não."""
-
     def __init__(self) -> None:
         self._nomes: set[str] = set()
 
@@ -237,7 +210,6 @@ _FILTROS_DOS_MANIFESTOS: dict[str, OsManifestosDaPasta] = {}
 
 
 def filtro_dos_manifestos(pasta: str) -> OsManifestosDaPasta:
-    """O filtro único de cada `steamapps`."""
     return _FILTROS_DOS_MANIFESTOS.setdefault(os.path.normpath(pasta), OsManifestosDaPasta())
 
 
@@ -249,8 +221,6 @@ def _mtime(caminho: Path) -> tuple[str, int]:
 
 
 def assinatura_da_biblioteca(home: Path | None = None) -> tuple[tuple[str, object], ...]:
-    """Impressão BARATA da biblioteca da Steam: as `steamapps`, os nomes dos manifestos de cada uma
-    (o mtime da pasta muda a cada manifesto regravado) e o mtime dos atalhos; ``-1`` no ausente."""
     linhas: list[tuple[str, object]] = []
     for pasta in pastas_steamapps(home):
         try:
@@ -266,16 +236,10 @@ def assinatura_da_biblioteca(home: Path | None = None) -> tuple[tuple[str, objec
 
 
 def _linhas_do_desktop(texto: str) -> list[str]:
-    """As linhas de um `.desktop`: o fim de linha é só o LF, e o CR do fim sai.
-
-    O `splitlines` parte também em VT, FF, FS, GS, RS, NEL, U+2028 e U+2029, que a especificação
-    não conhece: o título de um jogo com um deles abriria uma linha nova.
-    """
     return [linha.removesuffix("\r") for linha in texto.split("\n")]
 
 
 def _nome_do_desktop(texto: str) -> str:
-    """O `Name=` do grupo `[Desktop Entry]`, sem as variantes de idioma."""
     for linha in _linhas_do_desktop(texto):
         crua = linha.strip()
         if crua.startswith("Name="):
@@ -289,7 +253,6 @@ _NAO_E_JOGO = frozenset({"TerminalEmulator"})
 
 
 def _campo_do_desktop(texto: str, campo: str) -> str:
-    """O valor de `campo=` no `.desktop`, sem as variantes de idioma."""
     alvo = f"{campo}="
     for linha in _linhas_do_desktop(texto):
         crua = linha.strip()
@@ -299,13 +262,11 @@ def _campo_do_desktop(texto: str, campo: str) -> str:
 
 
 def _categorias(texto: str) -> frozenset[str]:
-    """As `Categories` deste `.desktop`, como CONJUNTO de itens inteiros."""
     cru = _campo_do_desktop(texto, "Categories")
     return frozenset(p.strip() for p in cru.split(";") if p.strip())
 
 
 def e_lancador_de_jogos(texto: str) -> bool:
-    """Este `.desktop` se declara um lançador de jogos?"""
     cats = _categorias(texto)
     if cats & _NAO_E_JOGO:
         return False
@@ -319,7 +280,6 @@ def e_lancador_de_jogos(texto: str) -> bool:
 def lancadores_por_conteudo(
     pastas: Sequence[Path] | None = None,
 ) -> dict[str, str]:
-    """`{stem do .desktop: Name=}` de todo lançador de jogos DESTA máquina."""
     achados: dict[str, str] = {}
     for pasta in (pastas if pastas is not None else pastas_de_atalhos()):
         try:
@@ -341,8 +301,6 @@ def lancadores_por_conteudo(
 def jogos_dos_atalhos_desktop(
     pastas: Sequence[Path] | None = None,
 ) -> list[JogoLocal]:
-    """Os jogos dos `.desktop` que apontam para `steam://rungameid/<id>` no `Exec=` ou no `URL=`
-    (o mesmo endereço no `Name=` não conta), ou que declaram `X-SteamAppId=`."""
     alvos = list(pastas) if pastas is not None else pastas_de_atalhos()
     achados: dict[str, JogoLocal] = {}
     for pasta in alvos:
@@ -380,7 +338,6 @@ def catalogo_de_jogos(
     home: Path | None = None,
     pastas_de_atalhos: Sequence[Path] | None = None,
 ) -> list[JogoLocal]:
-    """As duas fontes juntas, em ordem alfabética e sem appid repetido."""
     por_appid: dict[str, JogoLocal] = {}
     for jogo in jogos_da_biblioteca_steam(home):
         por_appid.setdefault(jogo.appid, jogo)
@@ -391,14 +348,11 @@ def catalogo_de_jogos(
 
 @dataclass(frozen=True)
 class LeituraDosJogos:
-    """Os jogos de uma origem e se a origem se leu inteira (``lida`` falso: algo tropeçou)."""
-
     jogos: list[JogoLocal]
     lida: bool
 
 
 def _leitura_dos_lancadores(lar: Path | None) -> LeituraDosJogos:
-    """A SEGUNDA ORIGEM — os jogos dos cinco lançadores que não são a Steam."""
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
         leitura_das_chaves_de_janela,
     )
@@ -439,7 +393,6 @@ _ENDERECO_COM_ESQUEMA = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]+:")
 
 
 def _e_atalho_para_outro_programa(comando: str) -> bool:
-    """O `Exec=` só pede a OUTRO programa que abra o jogo (`xdg-open heroic://…`)?"""
     try:
         partes = shlex.split(comando)
     except ValueError:
@@ -455,17 +408,6 @@ def _e_atalho_para_outro_programa(comando: str) -> bool:
 def _chave_do_atalho_sem_classe(
     arquivo: Path, texto: str, categorias: frozenset[str], comando: str
 ) -> str:
-    """A chave de janela de um jogo cujo `.desktop` NÃO traz `StartupWMClass`.
-
-    É o **id do atalho** (o nome do arquivo sem `.desktop`): o que o compositor
-    usa para casar a janela com o atalho quando o atalho não declara a classe, e
-    a classe de janela é comparada sem distinguir maiúscula (`forja` casa a
-    janela `FORJA`). Nunca é um nome inventado: é o que o atalho já se chama.
-
-    Devolve `""` quando o atalho não é um jogo com janela própria: ferramenta
-    (`Utility`…), lançador (`Emulator`/`PackageManager`, que têm a aba deles),
-    cliente de loja ou um atalho que só manda OUTRO programa abrir o jogo.
-    """
     if categorias & _CATEGORIAS_DE_FERRAMENTA:
         return ""
     if e_lancador_de_jogos(texto):
@@ -479,13 +421,6 @@ def _chave_do_atalho_sem_classe(
 
 
 def _leitura_dos_atalhos(pastas: Sequence[Path] | None) -> LeituraDosJogos:
-    """A TERCEIRA ORIGEM — o jogo que não é de lançador nenhum, pelo `.desktop`.
-
-    O atalho que declara `StartupWMClass` entra com essa classe. O que não declara (o
-    jogo nativo comum) entra com o id do atalho como chave
-    (:func:`_chave_do_atalho_sem_classe`). O atalho que o Hefesto escreveu para o jogo de uma
-    extensão (`CAMPO_DO_ATALHO_DO_HEFESTO`) não entra: o jogo já vem da segunda origem.
-    """
     alvos = list(pastas) if pastas is not None else pastas_de_atalhos()
     achados: dict[str, JogoLocal] = {}
     lida = True
@@ -547,7 +482,6 @@ def jogos_com_janela(
     lar: Path | None = None,
     pastas: Sequence[Path] | None = None,
 ) -> list[JogoLocal]:
-    """**AS TRÊS ORIGENS DE FORA DA STEAM, numa lista só** — o motor da sprint."""
     return leitura_das_janelas(lar, pastas).jogos
 
 
@@ -555,7 +489,6 @@ def leitura_das_janelas(
     lar: Path | None = None,
     pastas: Sequence[Path] | None = None,
 ) -> LeituraDosJogos:
-    """Os jogos de :func:`jogos_com_janela` e se as três origens se leram inteiras."""
     lancadores = _leitura_dos_lancadores(lar)
     atalhos = _leitura_dos_atalhos(pastas)
     jogos = list(lancadores.jogos)
@@ -570,7 +503,6 @@ def jogo_da_janela(
     classe: str | None,
     jogos: Iterable[JogoLocal],
 ) -> JogoLocal | None:
-    """**A FUNÇÃO QUE O «DETECTAR» PRECISAVA**: de uma `wm_class`, QUE JOGO É."""
     alvo = (classe or "").strip().casefold()
     if not alvo or alvo == "unknown":
         return None
@@ -596,7 +528,6 @@ def assinatura_das_janelas(
     lar: Path | None = None,
     pastas: Sequence[Path] | None = None,
 ) -> tuple[object, ...]:
-    """Impressão BARATA das três origens de fora da Steam — o freio do caderno."""
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
         assinatura_das_bibliotecas,
     )
@@ -605,7 +536,6 @@ def assinatura_das_janelas(
 
 
 def assinatura_dos_atalhos(pastas: Sequence[Path] | None = None) -> tuple[tuple[str, int], ...]:
-    """``(pasta, mtime_ns)`` de cada pasta de `.desktop`, ``-1`` na que não existe."""
     alvos = list(pastas) if pastas is not None else pastas_de_atalhos()
     return tuple(_mtime(pasta) for pasta in alvos)
 
@@ -627,7 +557,6 @@ def _reler_o_caderno(
     lar: Path | None,
     pastas: Sequence[Path] | None,
 ) -> tuple[list[JogoLocal], dict[str, str]]:
-    """A leitura das três origens neste fio, freada pela assinatura."""
     global _relido_em
     _relido_em = time.monotonic()
     try:
@@ -641,10 +570,6 @@ def _reler_o_caderno(
 
 
 def _reler_em_fundo() -> None:
-    """A releitura do relógio lento, em fio próprio e com teto conjunto.
-
-    Teto estourado deixa o caderno anterior valendo, e a mesma assinatura não tenta de novo.
-    """
     global _assinatura_que_estourou, _relendo
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import teto_conjunto
 
@@ -665,7 +590,6 @@ def _reler_em_fundo() -> None:
 
 
 def _pedir_a_releitura() -> None:
-    """Dispara a releitura de fundo, no máximo uma por relógio. Não toca o disco."""
     global _relendo, _relido_em
     agora = time.monotonic()
     if agora - _relido_em < RELOGIO_DO_CADERNO_S:
@@ -691,10 +615,6 @@ def _caderno_das_janelas(
     lar: Path | None,
     pastas: Sequence[Path] | None,
 ) -> tuple[list[JogoLocal], dict[str, str]]:
-    """A LISTA e o índice do caderno; o último pronto, com a releitura no relógio lento de fundo.
-
-    Lê neste fio só quem nomeia o lar ou chega antes do primeiro caderno, fora do laço do serviço.
-    """
     if lar is not None or pastas is not None:
         return _reler_o_caderno(lar, pastas)
     if _NOMES_DAS_JANELAS is None and not _no_laco_asyncio():
@@ -712,7 +632,6 @@ def nomes_das_janelas(
     lar: Path | None = None,
     pastas: Sequence[Path] | None = None,
 ) -> dict[str, str]:
-    """``{wm_class: nome}`` das três origens — **o que o RÓTULO consulta**."""
     return _caderno_das_janelas(lar, pastas)[1]
 
 
@@ -720,12 +639,10 @@ def jogos_de_janela(
     lar: Path | None = None,
     pastas: Sequence[Path] | None = None,
 ) -> list[JogoLocal]:
-    """A MESMA leitura na forma de LISTA — o que o `<datalist>` oferece."""
     return _caderno_das_janelas(lar, pastas)[0]
 
 
 def jogos_de_janela_prontos() -> list[JogoLocal]:
-    """A LISTA do último caderno pronto, sem ler neste fio: o que o laço do serviço consulta."""
     return _caderno_pronto()[0]
 
 
@@ -733,7 +650,6 @@ def ofertas_do_campo_do_jogo(
     da_steam: Iterable[JogoLocal],
     dos_lancadores: Iterable[JogoLocal],
 ) -> list[JogoLocal]:
-    """AS DUAS ORIGENS JUNTAS — o que o campo «Nome do Jogo» oferece."""
     jogos = list(da_steam)
     vistos = {chave_de_busca(j.nome) for j in jogos}
     jogos += [j for j in dos_lancadores
@@ -742,7 +658,6 @@ def ofertas_do_campo_do_jogo(
 
 
 def nomes_por_appid(jogos: Iterable[JogoLocal]) -> dict[str, str]:
-    """``{"9900010": "Jogo um"}`` — o que a frase da tela consulta."""
     return {jogo.appid: jogo.nome for jogo in jogos}
 
 
@@ -756,7 +671,6 @@ def frase_do_campo_do_jogo(
     nomes: Mapping[str, str],
     chaves: Mapping[str, str] | None = None,
 ) -> tuple[str, bool] | None:
-    """O que fica ao lado do campo: ``(frase, é_alerta)``, ou ``None`` p/ esconder."""
     if not isinstance(texto, str) or not texto.strip():
         return None
     do_lancador = (chaves or {}).get(texto.strip().casefold())

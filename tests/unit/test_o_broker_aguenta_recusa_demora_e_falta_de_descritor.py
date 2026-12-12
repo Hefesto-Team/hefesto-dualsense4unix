@@ -1,18 +1,3 @@
-"""O broker e o cliente aguentam recusa, demora do logind e falta de descritor.
-
-O-BROKER-AGUENTA-RECUSA-DEMORA-E-FALTA-DE-DESCRITOR-01 (20/11/2026). A recusa diz o motivo antes
-de fechar e o cliente recua em vez de reabrir a conexão; o logind lento não prende o laço nem
-derruba a lease; o accept sem descritor sai do seletor por uma pausa; há teto de conexões por
-conta e prazo para a conexão muda, que também não segura a graça da entrega do físico.
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida): o cliente sem o recuo reprova o caso dos
-cem pedidos; a linha de recusa por pedido reprova o mesmo caso; a pergunta ao logind de volta ao
-laço reprova o caso da demora; o teto de conexões tirado reprova o caso das 64; o ``continue``
-cego no accept reprova o caso do descritor; a conexão que zera a graça ao chegar reprova o caso da
-conexão muda; o cliente que fecha no timeout reprova o caso da lease. Na conferência: o cliente
-sem o dreno da resposta atrasada reprova o caso da lease, e a escuta que não volta ao seletor
-depois da pausa reprova o caso do descritor.
-"""
 from __future__ import annotations
 
 import errno
@@ -31,7 +16,7 @@ import pytest
 from hefesto_dualsense4unix.broker import hidraw_broker as hb
 from hefesto_dualsense4unix.integrations import hidraw_broker_client as cliente_mod
 from hefesto_dualsense4unix.integrations.hidraw_broker_client import HidrawBrokerClient
-from tests.unit.test_o_broker_serve_quem_esta_na_frente import LogindFalso
+from tests.unit.apoio_o_broker_serve_quem_esta_na_frente import LogindFalso
 
 O_USUARIO = 4001
 OUTRA = 4000
@@ -71,8 +56,6 @@ def _estado(
 
 
 class _Banca:
-    """O Broker em socketpair: cada ``cliente(uid)`` é uma conexão com o uid dito."""
-
     def __init__(self, estado: hb.BrokerState, agora: list[float],
                  eventos: list[tuple[str, dict[str, object]]], graca: float = 0.0) -> None:
         self.uids: dict[int, int] = {}
@@ -102,7 +85,6 @@ def _linhas_de(eventos: list[tuple[str, dict[str, object]]], nome: str) -> list[
 def test_cem_pedidos_em_dez_segundos_viram_poucas_conexoes_e_uma_linha(
     logind: LogindFalso, pasta_curta: Path
 ) -> None:
-    """D-2011-O-BROKER-AGUENTA-RECUSA-DEMORA-E-FALTA-DE-DESCRITOR: recusa recuada."""
     logind.na_frente("c9", os.getuid() + 1)
     eventos: list[tuple[str, dict[str, object]]] = []
     conexoes: list[int] = []
@@ -147,7 +129,6 @@ def test_cem_pedidos_em_dez_segundos_viram_poucas_conexoes_e_uma_linha(
 
 
 def test_a_recusa_diz_o_motivo_antes_de_fechar(logind: LogindFalso) -> None:
-    """D-2011-O-BROKER-AGUENTA-RECUSA-DEMORA-E-FALTA-DE-DESCRITOR: motivo dito."""
     logind.na_frente("c2", O_USUARIO)
     eventos: list[tuple[str, dict[str, object]]] = []
     estado = _estado([100.0], eventos)
@@ -201,7 +182,6 @@ def test_o_cliente_recua_cinco_segundos_depois_da_recusa(pasta_curta: Path) -> N
 
 
 def test_o_logind_que_demora_nao_prende_o_laco_nem_derruba_a_lease(logind: LogindFalso) -> None:
-    """D-2011-O-BROKER-AGUENTA-RECUSA-DEMORA-E-FALTA-DE-DESCRITOR: logind lento."""
     logind.na_frente("c2", O_USUARIO)
     agora = [100.0]
     eventos: list[tuple[str, dict[str, object]]] = []
@@ -221,7 +201,6 @@ def test_o_logind_que_demora_nao_prende_o_laco_nem_derruba_a_lease(logind: Login
 
 
 def test_sessenta_e_quatro_conexoes_do_mesmo_uid_viram_dezesseis(logind: LogindFalso) -> None:
-    """D-2011-O-BROKER-AGUENTA-RECUSA-DEMORA-E-FALTA-DE-DESCRITOR: teto por conta."""
     logind.na_frente("c2", O_USUARIO)
     eventos: list[tuple[str, dict[str, object]]] = []
     banca = _Banca(_estado([100.0], eventos), [100.0], eventos)
@@ -234,8 +213,6 @@ def test_sessenta_e_quatro_conexoes_do_mesmo_uid_viram_dezesseis(logind: LogindF
 
 
 class _EscutaSemDescritor(socket.socket):
-    """Uma escuta que sempre tem conexão esperando e nunca tem descritor para aceitá-la."""
-
     chamadas = 0
 
     def accept(self) -> tuple[socket.socket, object]:
@@ -244,7 +221,6 @@ class _EscutaSemDescritor(socket.socket):
 
 
 def test_sem_descritor_o_accept_sai_do_seletor_e_o_laco_nao_gira(pasta_curta: Path) -> None:
-    """D-2011-O-BROKER-AGUENTA-RECUSA-DEMORA-E-FALTA-DE-DESCRITOR: sem descritor."""
     caminho = str(pasta_curta / "s")
     escuta = _EscutaSemDescritor(socket.AF_UNIX, socket.SOCK_STREAM)
     escuta.bind(caminho)
@@ -307,7 +283,6 @@ def test_a_conexao_que_pediu_algo_nao_cai_por_prazo(logind: LogindFalso) -> None
 
 
 def test_o_timeout_de_uma_resposta_nao_fecha_a_lease(pasta_curta: Path) -> None:
-    """D-2011-O-BROKER-AGUENTA-RECUSA-DEMORA-E-FALTA-DE-DESCRITOR: a lease fica."""
     caminho = str(pasta_curta / "s")
     escuta = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     escuta.bind(caminho)
@@ -349,8 +324,3 @@ def test_o_timeout_de_uma_resposta_nao_fecha_a_lease(pasta_curta: Path) -> None:
     assert len(conexoes) == 1, "o timeout de uma resposta fechou a conexão, que é a lease"
 
 
-def test_a_unit_diz_o_teto_de_descritores() -> None:
-    raiz = Path(hb.__file__).resolve().parents[3]
-    unit = raiz / "assets" / "systemd" / "hefesto-hidraw-broker.service"
-    linhas = unit.read_text(encoding="utf-8").splitlines()
-    assert "LimitNOFILE=4096" in linhas

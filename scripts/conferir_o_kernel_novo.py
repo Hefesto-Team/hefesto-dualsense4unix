@@ -1,27 +1,5 @@
 #!/usr/bin/env python3
 """Confere um kernel novo contra os drivers patchados do Hefesto, antes de ele chegar.
-
-O passo 1 do ritual de cada `assets/dkms/<pacote>/patch/BASELINE` é perguntar se o
-arquivo de fábrica do kernel novo é a base da série. Este script responde por pacote:
-
-- «confere»: o sha256 do arquivo de fábrica é o de uma base conhecida (a raiz do pacote
-  ou uma pasta de `fonte-por-kernel/`); falta só o build contra os headers;
-- «aplica limpa»: o sha muda, e a série aplica sem fuzz (`patch -F0`); o rebase é uma
-  pasta nova em `fonte-por-kernel/` com a série sobre o arquivo novo;
-- «pede rebase à mão»: algum patch deixa pedaços de fora, ou um arquivo que o build lê e
-  o patch não toca (o `rx.h` do rtw88) mudou; a saída diz qual.
-
-As bases saem do que o pacote guarda no disco: a raiz e cada pasta de `fonte-por-kernel/`
-valem pelos seus arquivos de fábrica (o que a pasta guarda, com a sua série desfeita), mais as
-chaves `SHA256_VANILLA_C|H[_<kernel>]` do BASELINE; build novo no BASELINE não pede edição aqui.
-
-O fonte é um diretório com a árvore do kernel ou `--pop <commit>`, que baixa só os
-arquivos que os pacotes patcham, de `raw.githubusercontent.com/pop-os/linux`, para um
-diretório temporário vazio. Sai com 0 só quando todos os pacotes conferem. Nunca
-escreve em `assets/`, nos BASELINE nem no sistema: a série roda em cópias temporárias.
-
-    scripts/conferir_o_kernel_novo.py /caminho/para/linux
-    scripts/conferir_o_kernel_novo.py --pop 8b969b992b134ea1103abf368be2dc3913d677a7
 """
 
 from __future__ import annotations
@@ -108,7 +86,6 @@ _CHAVE_DE_FABRICA = re.compile(
 
 
 def _chaves_de_fabrica(linhas: list[str], prefixos: tuple[str, ...]) -> list[tuple[str, str]]:
-    """As chaves de fábrica do BASELINE pelo padrão: `(kernel, sha)`, com kernel vazio na da raiz."""
     saida: list[tuple[str, str]] = []
     for linha in linhas:
         achado = _CHAVE_DE_FABRICA.fullmatch(linha.strip())
@@ -118,7 +95,6 @@ def _chaves_de_fabrica(linhas: list[str], prefixos: tuple[str, ...]) -> list[tup
 
 
 def _serie_da_raiz(linhas: list[str]) -> list[str]:
-    """`PATCH=` na ordem do arquivo, ou `PATCH_<n>=` na ordem do número (o rtw88)."""
     simples = [ln.partition("=")[2].strip() for ln in linhas if ln.startswith("PATCH=")]
     numeradas = sorted(
         (int(m.group(1)), m.group(2).strip())
@@ -136,7 +112,6 @@ def _pastas_por_kernel(pacote: str) -> list[Path]:
 
 
 def _camadas(pasta: Path) -> list[Path]:
-    """A pasta e as de que herda pelo `herda.txt`, da mais própria à mais longe."""
     camadas = [pasta]
     while (herda := camadas[-1] / "herda.txt").is_file():
         proxima = pasta.parent / herda.read_text(encoding="utf-8").strip()
@@ -147,17 +122,14 @@ def _camadas(pasta: Path) -> list[Path]:
 
 
 def _patches_da_pasta(pasta: Path) -> Path:
-    """O `patch/` da pasta, ou o da primeira herdada quando não guarda o seu."""
     return next((c / "patch" for c in _camadas(pasta) if (c / "patch").is_dir()), pasta / "patch")
 
 
 def _serie_da_pasta(pasta: Path) -> list[str]:
-    """Os patches que a pasta guarda em `patch/`, na ordem do nome (o número manda)."""
     return sorted(p.name for p in _patches_da_pasta(pasta).glob("*.patch"))
 
 
 def _kernel_da_chave(pasta: Path, kernel: str) -> bool:
-    """A chave `..._7_2_6` é da pasta `7.2.6-76070206`: o kernel da chave abre o nome da pasta."""
     nome = re.sub(r"[.-]", "_", pasta.name)
     return nome == kernel or nome.startswith(kernel + "_")
 
@@ -170,12 +142,6 @@ def _comando_do_patch(texto: str, arvore: Path, arquivos: list[str]) -> list[str
 
 
 def _fabrica_dos_arquivos(pacote: str, pastas: list[Path], serie: Serie) -> dict[str, str]:
-    """O sha de fábrica de cada arquivo: o que as pastas guardam, com a série desfeita.
-
-    O arquivo vem da primeira pasta que o guarda (a do kernel, depois a raiz): o `usb.h` do
-    7.2.6 é o da raiz. Com a série impossível de desfazer, só os arquivos que a série não toca
-    (as chaves vazias do PACOTES) entram, porque os outros já não se sabem de fábrica.
-    """
     arquivos = list(PACOTES[pacote])
     with tempfile.TemporaryDirectory(prefix="conferir-base-") as tmp:
         arvore = Path(tmp)
@@ -211,12 +177,6 @@ def _fabrica_dos_arquivos(pacote: str, pastas: list[Path], serie: Serie) -> dict
 
 
 def _bases(pacote: str) -> list[tuple[str, dict[str, set[str]]]]:
-    """As bases conhecidas: a da raiz e uma por pasta de `fonte-por-kernel/`.
-
-    Cada uma vale pelos arquivos de fábrica que o disco guarda (com a sua série desfeita) e pelas
-    chaves de fábrica do BASELINE. Uma chave `_<kernel>` de pasta que existe é da pasta, nunca
-    da raiz: a raiz construída num kernel que mudou é o verde falso que esta régua cura.
-    """
     linhas = _linhas_do_baseline(pacote)
     arquivos = PACOTES[pacote]
     raiz_dir = DKMS / pacote
@@ -244,7 +204,6 @@ def _bases(pacote: str) -> list[tuple[str, dict[str, set[str]]]]:
 
 
 def _series(pacote: str) -> list[Serie]:
-    """A série da raiz (a do BASELINE) e a de cada pasta por kernel (a que a pasta guarda)."""
     nomes = _serie_da_raiz(_linhas_do_baseline(pacote))
     series = [Serie("da raiz", DKMS / pacote / "patch", nomes, "da raiz")]
     for pasta in _pastas_por_kernel(pacote):
@@ -261,7 +220,6 @@ def _sha(caminho: Path) -> str:
 
 
 def _aplica(patch: Path, arvore: Path, arquivos: list[str]) -> str:
-    """Aplica um patch na cópia, sem fuzz, e diz o que aconteceu com ele."""
     texto = patch.read_text(encoding="utf-8", errors="replace")
     comando = [*_comando_do_patch(texto, arvore, arquivos), "--forward"]
     resultado = subprocess.run(
@@ -329,7 +287,6 @@ def conferir(pacote: str, fonte: Path, *, so_a_raiz: bool = False) -> Resposta:
 
 
 def baixar_do_pop(commit: str, destino: Path) -> None:
-    """Baixa só os arquivos que os pacotes patcham, do `pop-os/linux` naquele commit."""
     if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
         raise ValueError(f"commit inválido: {commit!r}")
     for arquivos in PACOTES.values():

@@ -1,16 +1,3 @@
-"""O volume do microfone é do CONTROLE: o nó que renasce recebe de volta o do perfil ou o da tela.
-
-O servidor de som é o de mentira e guarda o volume de cada nó. O canal e a voz são os reais
-(``canal_do_microfone`` e ``microfone_filtrado``), com o ``pipewire`` e o ``parec`` de mentira.
-Renomear o canal derruba e sobe o filtro, e o nó novo nasce no volume de nascença (100): o dono
-em ``audio_control`` guarda o último pedido de cada controle e, avisado do nó que nasce, escreve
-o valor nele.
-
-MORDIDAS: tirar o ``avisar_no_de_pe`` de ``microfone_filtrado.abrir`` reprova o renascimento, a
-ativação que chega antes do nó e o cru sem voz; tirar o ``guardar_o_volume_do_controle`` do
-``pedir`` reprova a ativação que chega antes do nó; tirar o do ``mic.volume.set`` reprova o valor
-da tela.
-"""
 from __future__ import annotations
 
 import io
@@ -54,8 +41,6 @@ def _voz(uniq: str) -> str:
 
 
 class _Som:
-    """O `pactl` de mentira: nós com volume e o nó fantasma que a lista traz e a escrita recusa."""
-
     def __init__(self) -> None:
         self.nos: dict[str, int] = {}
         self.fantasmas: set[str] = set()
@@ -316,7 +301,6 @@ class TestOsQuatroNosDePe:
                     and n not in {_voz(u) for u in MESA}]
 
     def test_quatro_renascem_em_ordem_trocada_e_cada_um_volta_ao_seu(self, mundo: _Mundo) -> None:
-        """D-2211-O-VOLUME-DO-MICROFONE-E-DO-CONTROLE."""
         mundo.sobe_a_mesa(MESA)
         for uniq, volume in zip(MESA, VOLUMES, strict=True):
             mundo.perfil(uniq, volume)

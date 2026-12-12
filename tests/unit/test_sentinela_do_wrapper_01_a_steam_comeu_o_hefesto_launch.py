@@ -1,4 +1,3 @@
-"""SENTINELA-WRAPPER-01: a Steam guarda UMA linha por jogo, e comeu a nossa."""
 from __future__ import annotations
 
 import json
@@ -24,7 +23,6 @@ LINHA_FORA_DO_ALCANCE = (
 
 
 def _vdf(apps: dict[str, str | None]) -> str:
-    """localconfig.vdf mínimo. Valor `None` = app SEM a linha LaunchOptions."""
     blocos = []
     for appid, valor in apps.items():
         linha = (
@@ -56,7 +54,6 @@ def _escrever(tmp_path: Path, apps: dict[str, str | None]) -> Path:
 
 
 def _registro(tmp_path: Path, appids: list[str]) -> Path:
-    """Registro de 'já foi visto com o wrapper' — a memória que separa"""
     alvo = tmp_path / "wrapper-visto.json"
     alvo.write_text(
         json.dumps({"schema": 1, "appids": {a: "1786000000" for a in appids}}),
@@ -67,13 +64,6 @@ def _registro(tmp_path: Path, appids: list[str]) -> Path:
 
 @pytest.fixture
 def steam_fechada(monkeypatch):
-    """Sem Steam e sem jogo — o único estado em que a escrita é permitida.
-
-    Precisa valer nos DOIS módulos: a sentinela consulta as suas próprias
-    referências importadas, e o `apply_wrapper_to_all_games` consulta as do
-    `steam_launch_options`. Patchar só um lado deixaria o outro perguntando à
-    máquina de verdade.
-    """
     for mod in (sw, slo):
         monkeypatch.setattr(mod, "steam_running", lambda: False)
         monkeypatch.setattr(mod, "steam_game_running", lambda: False)
@@ -81,21 +71,16 @@ def steam_fechada(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def optout_isolado(monkeypatch, tmp_path):
-    """Nenhum teste enxerga o `jogos_sem_wrapper.txt` da máquina real — e o
-    caminho default aponta para o `tmp_path`, que é onde os testes da recusa
-    escrevem."""
     alvo = tmp_path / "jogos_sem_wrapper.txt"
     monkeypatch.setattr(slo, "sem_wrapper_path", lambda *a, **k: alvo)
 
 
 @pytest.fixture(autouse=True)
 def sem_nome_de_jogo(monkeypatch):
-    """Sem `appmanifest` de mentira, o rótulo é o appid cru — e é honesto."""
     monkeypatch.setattr(sw, "rotulo_do_jogo", lambda a, home=None: f"appid {a}")
 
 
 def test_censo_separa_o_que_perdeu_do_que_nunca_teve(tmp_path: Path, steam_fechada):
-    """Os quatro casos do defeito, no mesmo vdf."""
     vdf = _escrever(
         tmp_path,
         {
@@ -116,7 +101,6 @@ def test_censo_separa_o_que_perdeu_do_que_nunca_teve(tmp_path: Path, steam_fecha
 
 
 def test_censo_nao_escreve_no_vdf_nem_com_a_steam_aberta(tmp_path: Path, monkeypatch):
-    """A detecção é a camada que vale COM a Steam viva — é quando se joga."""
     for mod in (sw, slo):
         monkeypatch.setattr(mod, "steam_running", lambda: True)
         monkeypatch.setattr(mod, "steam_game_running", lambda: True)
@@ -132,7 +116,6 @@ def test_censo_nao_escreve_no_vdf_nem_com_a_steam_aberta(tmp_path: Path, monkeyp
 
 
 def test_vdf_pego_no_meio_da_regravacao_nao_vira_alarme(tmp_path: Path, steam_fechada):
-    """Um vdf sem bloco `apps` legível é ERRO, nunca 'nenhum jogo tem wrapper'."""
     vdf = tmp_path / "localconfig.vdf"
     vdf.write_text('"UserLocalConfigStore"\n{\n}\n', encoding="utf-8")
 
@@ -144,7 +127,6 @@ def test_vdf_pego_no_meio_da_regravacao_nao_vira_alarme(tmp_path: Path, steam_fe
 
 
 def test_a_lista_estendida_a_mao_entra_no_reparo(tmp_path: Path, steam_fechada):
-    """ERA `test_linha_com_ignore_estendido_e_intocavel`, e o nome dele era a"""
     vdf = _escrever(tmp_path, {"999": LINHA_ESTENDIDA})
 
     censo = sw.censo_do_wrapper(vdfs=[vdf], registro=_registro(tmp_path, []))
@@ -159,7 +141,6 @@ def test_a_lista_estendida_a_mao_entra_no_reparo(tmp_path: Path, steam_fechada):
 def test_o_que_a_subtracao_nao_alcanca_continua_intocavel(
     tmp_path: Path, steam_fechada
 ):
-    """A frase de reparo manual NÃO morreu — deixou de ser o caso comum."""
     vdf = _escrever(tmp_path, {"999": LINHA_FORA_DO_ALCANCE})
 
     censo = sw.censo_do_wrapper(vdfs=[vdf], registro=_registro(tmp_path, []))
@@ -172,7 +153,6 @@ def test_o_que_a_subtracao_nao_alcanca_continua_intocavel(
 def test_o_reparo_da_lista_estendida_preserva_o_device_do_usuario(
     tmp_path: Path, steam_fechada
 ):
-    """A prova NO ARQUIVO, que é onde a subtração é a diferença entre curar e"""
     vdf = _escrever(tmp_path, {"999": LINHA_ESTENDIDA})
 
     status, _censo, _res = sw.reparar_ou_adiar(vdfs=[vdf],
@@ -186,7 +166,6 @@ def test_o_reparo_da_lista_estendida_preserva_o_device_do_usuario(
 
 
 def test_o_aviso_nomeia_o_jogo_e_o_sintoma(tmp_path: Path, steam_fechada):
-    """'1 jogo com problema' não ajuda ninguém a agir. O nome, sim."""
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
     censo = sw.censo_do_wrapper(vdfs=[vdf], registro=_registro(tmp_path, [FICTICIO03]))
 
@@ -201,7 +180,6 @@ def test_o_aviso_nomeia_o_jogo_e_o_sintoma(tmp_path: Path, steam_fechada):
 def test_com_a_steam_aberta_o_aviso_pede_para_fechar_e_explica(
     tmp_path: Path, monkeypatch
 ):
-    """Adiar calado é o defeito que a HONESTIDADE-STEAM-01 já curou uma vez."""
     monkeypatch.setattr(sw, "steam_running", lambda: True)
     monkeypatch.setattr(sw, "steam_game_running", lambda: False)
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
@@ -214,14 +192,12 @@ def test_com_a_steam_aberta_o_aviso_pede_para_fechar_e_explica(
 
 
 def test_sem_faltante_nao_ha_frase(tmp_path: Path, steam_fechada):
-    """Aviso que aparece à toa é aviso que se aprende a ignorar."""
     vdf = _escrever(tmp_path, {"111": slo.WRAPPER_LAUNCH})
 
     assert sw.frase_do_aviso(sw.censo_do_wrapper(vdfs=[vdf], registro=tmp_path / "r.json")) == ""
 
 
 def test_o_reparo_repoe_o_wrapper_preservando_o_vkd3d(tmp_path: Path, steam_fechada):
-    """A asserção mais cara deste arquivo."""
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03, "111": slo.WRAPPER_LAUNCH})
     registro = _registro(tmp_path, [FICTICIO03, "111"])
 
@@ -239,7 +215,6 @@ def test_o_reparo_repoe_o_wrapper_preservando_o_vkd3d(tmp_path: Path, steam_fech
 
 
 def test_o_reparo_e_idempotente(tmp_path: Path, steam_fechada):
-    """Rodar duas vezes não pode duplicar o wrapper — nem no `sh -c`, nem no"""
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
     registro = _registro(tmp_path, [FICTICIO03])
 
@@ -254,7 +229,6 @@ def test_o_reparo_e_idempotente(tmp_path: Path, steam_fechada):
 
 
 def test_ha_backup_antes_de_escrever(tmp_path: Path, steam_fechada):
-    """O `localconfig.vdf` guarda a biblioteca inteira do usuário."""
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
     antes = vdf.read_text(encoding="utf-8")
 
@@ -266,7 +240,6 @@ def test_ha_backup_antes_de_escrever(tmp_path: Path, steam_fechada):
 
 
 def test_com_jogo_aberto_adia_antes_de_olhar_a_steam(tmp_path: Path, monkeypatch):
-    """A ordem dos portões não é negociável: fechar a Steam com um jogo aberto"""
     monkeypatch.setattr(sw, "steam_running", lambda: True)
     monkeypatch.setattr(sw, "steam_game_running", lambda: True)
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
@@ -283,7 +256,6 @@ def test_com_jogo_aberto_adia_antes_de_olhar_a_steam(tmp_path: Path, monkeypatch
 
 
 def test_com_a_steam_aberta_adia_sem_tocar_no_vdf(tmp_path: Path, monkeypatch):
-    """A Steam regrava o vdf ao sair: editar por baixo é edição perdida."""
     monkeypatch.setattr(sw, "steam_running", lambda: True)
     monkeypatch.setattr(sw, "steam_game_running", lambda: False)
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
@@ -299,7 +271,6 @@ def test_com_a_steam_aberta_adia_sem_tocar_no_vdf(tmp_path: Path, monkeypatch):
 
 
 def test_adiado_hoje_reparado_quando_o_usuario_fechar(tmp_path: Path, monkeypatch):
-    """Não há marcador de pendência: o censo é uma leitura de arquivo, então o"""
     aberta = {"steam": True}
     for mod in (sw, slo):
         monkeypatch.setattr(mod, "steam_running", lambda: aberta["steam"])
@@ -314,12 +285,6 @@ def test_adiado_hoje_reparado_quando_o_usuario_fechar(tmp_path: Path, monkeypatc
 
 
 def test_jogo_recusado_pelo_usuario_nao_avisa_nem_repara(tmp_path: Path, steam_fechada):
-    """'Não quero o wrapper neste jogo' tem de ser respeitado — e o produto
-    não pode brigar com a dona da máquina.
-
-    Intenção nunca é INFERIDA da ausência (a Steam apaga sozinha, e é o caso
-    comum): quem fala é o `jogos_sem_wrapper.txt`.
-    """
     lista = tmp_path / "jogos_sem_wrapper.txt"
     assert slo.marcar_jogo_sem_wrapper(FICTICIO03, path=lista) == "adicionado"
     assert slo.ler_jogos_sem_wrapper(lista) == [FICTICIO03]
@@ -343,7 +308,6 @@ def test_jogo_recusado_pelo_usuario_nao_avisa_nem_repara(tmp_path: Path, steam_f
 
 
 def test_a_recusa_do_usuario_sobrevive_ao_install(tmp_path: Path, steam_fechada, capsys):
-    """O passo sem flag do install roda `--apply` em TODOS os jogos."""
     lista = tmp_path / "jogos_sem_wrapper.txt"
     slo.marcar_jogo_sem_wrapper(FICTICIO03, path=lista)
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03, "111": None})
@@ -358,7 +322,6 @@ def test_a_recusa_do_usuario_sobrevive_ao_install(tmp_path: Path, steam_fechada,
 
 
 def test_o_censo_anota_quem_tem_o_wrapper_hoje(tmp_path: Path, steam_fechada):
-    """É assim que a regressão de amanhã fica detectável: sem a passada de"""
     registro = tmp_path / "wrapper-visto.json"
     vdf = _escrever(tmp_path, {"111": slo.WRAPPER_LAUNCH})
 
@@ -371,7 +334,6 @@ def test_o_censo_anota_quem_tem_o_wrapper_hoje(tmp_path: Path, steam_fechada):
 
 
 def test_registro_corrompido_nao_inventa_regressao(tmp_path: Path, steam_fechada):
-    """Sem memória, toda ausência é 'novo'. O produto ainda repara; só não"""
     registro = tmp_path / "wrapper-visto.json"
     registro.write_text("{ não é json", encoding="utf-8")
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
@@ -382,7 +344,6 @@ def test_registro_corrompido_nao_inventa_regressao(tmp_path: Path, steam_fechada
 
 
 def test_roda_avulso_com_o_python3_do_sistema(tmp_path: Path):
-    """O install e o doctor rodam este módulo como SCRIPT, sem o `.venv`."""
     import subprocess
     import sys
 
@@ -412,7 +373,6 @@ def test_roda_avulso_com_o_python3_do_sistema(tmp_path: Path):
 
 
 def test_read_apps_enxerga_o_app_sem_a_linha(tmp_path: Path):
-    """A `read_launch_options_by_appid` só devolve quem TEM a linha — logo não"""
     texto = _vdf({"111": slo.WRAPPER_LAUNCH, "222": None})
 
     assert slo.read_apps_by_appid(texto) == {"111": slo.WRAPPER_LAUNCH, "222": None}

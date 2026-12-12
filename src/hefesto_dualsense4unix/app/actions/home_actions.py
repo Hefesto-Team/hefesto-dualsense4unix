@@ -1,28 +1,3 @@
-"""Aba Início — comutador de MODO do sistema + controles + desligar de verdade.
-
-FEAT-GUI-HOME-TAB-01. A primeira aba responde as três perguntas que a interface
-antiga espalhava por quatro lugares:
-
-1. "Em que modo o sistema está?" — comutador Desktop / Jogo (gamepad) / Jogo
-   nativo, com a máscara (DualSense/Xbox) quando faz sentido. Reflete também o
-   modo ligado POR PERFIL (FEAT-PROFILE-MODE-01). LEIGO-01: não há mais toggle
-   de co-op — cada controle é um jogador, sempre; a aba só INFORMA quantos.
-2. "Quais controles estão conectados?" — um card por controle físico, com
-   transporte, jogador (P1/P2…, o número que o JOGO vê — LEIGO-01b), bateria e o
-   aviso de grab degradado (input dobrado). LEIGO-02: o fim do MAC saiu do card
-   — quem usa distingue os controles pela COR da luz e pelo LED de jogador, não por
-   um hash que não está escrito em lugar nenhum do aparelho.
-2b. "Por onde o jogo está recebendo o controle, e a minha escolha chegou?" —
-   PONTE-NA-TELA-01, a linha "Ponte com o jogo" e o aviso de divergência de
-   máscara, os dois logo abaixo de "O jogo vê o controle como:".
-3. "Como desligo o hefesto DE VERDADE?" — botão dedicado que para o daemon e
-   NÃO o religa ao reabrir/atualizar a GUI (diferente do "Desligar o Hefesto"
-   da aba Sistema, que o `ensure_daemon_running` ressuscitava sem avisar).
-
-Todo widget é montado em código dentro de `tab_home_box` (Glade só reserva o
-container) — padrão dos widgets dinâmicos, imune ao bug de popup do cosmic-comp
-(botões sempre visíveis, sem dropdown).
-"""
 from __future__ import annotations
 
 import contextlib
@@ -63,14 +38,12 @@ TEXTO_EM_PAUSA: Final[str] = (
 
 
 def texto_da_pausa(state: dict[str, Any] | None) -> str | None:
-    """O produto está PARADO? — função pura (I4, 25/08/2026)."""
     if not isinstance(state, dict):
         return None
     return TEXTO_EM_PAUSA if state.get("paused") is True else None
 
 
 def autoswitch_lock_text(state: dict[str, Any] | None) -> str:
-    """Frase do Modo Freestyle ligado — função PURA (UX-05)."""
     if not state or not state.get("freestyle_ligado"):
         return ""
     from hefesto_dualsense4unix.app.actions.profiles_actions import (
@@ -90,14 +63,12 @@ TEXTO_DETECTOR_CEGO: Final[str] = (
 
 
 def texto_do_cadeado_cego(state: dict[str, Any] | None) -> str:
-    """O mecanismo do cadeado está cego? — função PURA (I11, 25/08/2026)."""
     if not isinstance(state, dict) or "window_detect_seeing" not in state:
         return ""
     return "" if state.get("window_detect_seeing") else TEXTO_DETECTOR_CEGO
 
 
 def _flavor_label(flavor_id: object) -> str:
-    """Idem para a aparência do controle no jogo ("xbox" → "Xbox")."""
     return dict(_FLAVOR_ITEMS).get(str(flavor_id), str(flavor_id))
 
 
@@ -127,7 +98,6 @@ _JOGADOR_DEGRADADO_RE = re.compile(r"\bjogador_(\d+)_uinput\b")
 
 
 def jogadores_degradados(motivo: object) -> list[int]:
-    """Números dos jogadores citados no ``dedup_motivo`` — função pura."""
     if not isinstance(motivo, str):
         return []
     vistos: set[int] = set()
@@ -137,11 +107,6 @@ def jogadores_degradados(motivo: object) -> list[int]:
 
 
 def texto_coop_degradado(jogadores: Sequence[int]) -> str:
-    """Banner do co-op NOMEANDO quem caiu; genérico quando não há número.
-
-    MESA-CHEIA-11/E2 — a entrega mais barata da onda: o dado já viajava no
-    `state_full`, e a janela dizia "um dos jogadores" para uma mesa de quatro.
-    """
     numeros = [n for n in jogadores if isinstance(n, int) and not isinstance(n, bool)]
     if not numeros:
         return VPAD_COOP_DEGRADED_TEXT
@@ -169,25 +134,6 @@ _NATIVE_BT_FRAGIL_VARIOS = (
 
 
 def controles_bt_frageis(state: dict[str, Any] | None) -> list[int]:
-    """Números dos controles frágeis por BT no Modo Nativo, do ``state_full``.
-
-    MESA-CHEIA-11/E1. Quem decide QUAIS é o daemon
-    (`daemon/ipc_handlers.controles_bt_frageis`), porque é ele que enxerga a
-    mesa inteira; aqui só se lê a lista publicada, com a mesma defesa dos
-    outros leitores de payload.
-
-    **Lista vazia não quer dizer "nenhum frágil"** — quer dizer "não sei quais",
-    e é o que um daemon antigo (sem a chave) ou um backend sem
-    `describe_controllers` devolve. Por isso quem chama continua olhando também
-    o booleano `native_bt_fragil`: o aviso acende, só que sem nomes.
-
-    Ordena de novo o que o daemon já ordenou (`sorted(numeros)`, no fim do
-    `daemon/ipc_handlers.controles_bt_frageis`). Não é desconfiança do daemon: é
-    que esta é a ÚLTIMA parada antes do olho de quem confere, e a regra "os números saem
-    crescentes" tem de valer mesmo quando quem publicou o payload for um daemon
-    diferente do que está no fonte de hoje (install editable: o daemon vivo é
-    mais velho que o código). Custo: uma ordenação de no máximo quatro números.
-    """
     if not isinstance(state, dict):
         return []
     numeros = state.get("native_bt_fragil_controles")
@@ -197,7 +143,6 @@ def controles_bt_frageis(state: dict[str, Any] | None) -> list[int]:
 
 
 def texto_native_bt_fragil(numeros: Sequence[int]) -> str:
-    """Banner do BT frágil NOMEANDO os controles; genérico sem número."""
     validos = [n for n in numeros if isinstance(n, int) and not isinstance(n, bool)]
     if not validos:
         return NATIVE_BT_FRAGIL_TEXT
@@ -214,19 +159,6 @@ WRAPPER_MISSING_TEXT = (
 
 
 def wrapper_banner_text(state: dict[str, Any] | None) -> str | None:
-    """Texto do banner "jogo sem wrapper"; ``None`` quando não há aviso.
-
-    Contrato do `state_full.gamepad_emulation.wrapper_used` (produzido pelo
-    daemon cruzando o marker do `hefesto-launch` com a janela steam_app):
-
-    - ``False`` = há jogo aberto E ele NÃO passou pelo wrapper → banner;
-    - ``True`` = o jogo abriu pelo wrapper → sem banner;
-    - ``None``/ausente = sem jogo aberto, ou daemon antigo sem o campo →
-      sem banner (nunca alarme falso por payload incompleto).
-
-    Só o ``False`` LITERAL acende — função pura, consumida pelas abas Início
-    e Status (mesmo desenho do `vpad_degradation_text`).
-    """
     if not isinstance(state, dict):
         return None
     gamepad = state.get("gamepad_emulation")
@@ -238,7 +170,6 @@ def wrapper_banner_text(state: dict[str, Any] | None) -> str | None:
 
 
 def appid_do_jogo_em_foco(state: dict[str, Any] | None) -> str:
-    """O appid da Steam do jogo que está na frente, ou "" — função pura."""
     if not isinstance(state, dict):
         return ""
     from hefesto_dualsense4unix.app.actions import launch_wrapper_dialog as _lwd
@@ -250,29 +181,6 @@ def appid_do_jogo_em_foco(state: dict[str, Any] | None) -> str:
 
 
 def o_usuario_ja_respondeu_sobre(appid: str) -> bool:
-    """O usuário já recusou o aviso sobre este jogo? — as DUAS recusas.
-
-    São duas listas e as duas contam, porque as duas são o usuário dizendo a mesma
-    coisa: `launch_dialog_dismissed.json` ("Não perguntar para este jogo") e
-    `jogos_sem_wrapper.txt` ("Tirar daqui").
-
-    Best-effort de propósito: qualquer falha de disco devolve ``False`` — na
-    dúvida, o aviso aparece. Esconder um aviso por causa de um erro de leitura
-    é pior que mostrá-lo duas vezes.
-
-    A FUNÇÃO TOCA O DISCO, E O CUSTO ESTÁ MEDIDO — 06/09/2026, ONDA5-07-03. Duas
-    leituras de arquivo por chamada, e quem chama é a pintura da aba Jogar, dez
-    vezes por segundo (`jogar/painel.AVISOS_DA_TELA`). O
-    `calados` da 07 antiga avisava, por escrito, que reler duas listas a cada
-    tique é *"disco na thread da janela"* — e o número diz que este caminho não
-    o sente: **0,050 ms por tique** com os dois arquivos existindo e povoados,
-    contra 2,85 ms de mediana do tique inteiro. Duas razões, e as duas são de
-    desenho: `aviso_do_wrapper` só chega aqui quando há **jogo aberto sem o
-    atalho** (o caso raro), e sem appid a função devolve na primeira linha, sem
-    abrir nada. Trocar isto por uma vigia em segundo plano custaria uma thread e
-    um TTL para poupar 0,05 ms — e deixaria a Início e a Status, que não têm
-    tique, dependendo de um relógio da janela.
-    """
     if not appid:
         return False
     from hefesto_dualsense4unix.app.actions import launch_wrapper_dialog as _lwd
@@ -289,34 +197,6 @@ def o_usuario_ja_respondeu_sobre(appid: str) -> bool:
 
 
 def aviso_do_wrapper(state: dict[str, Any] | None) -> str | None:
-    """O banner "jogo sem wrapper", CALADO quando quem usa já respondeu. **UM dono.**
-
-    Nasceu em 05/09/2026, e a razão é um defeito medido: quem usa dispensava o aviso
-    na aba Lançadores e **três outras telas continuavam acusando** — a Início, a
-    Status e a coluna Atenção da aba Jogar
-    (`app/actions/jogar/painel.py:572`), porque as três chamavam
-    `wrapper_banner_text` direto, sem consultar lista nenhuma.
-
-    A decisão, 05/09/2026 (pergunta `07-Q3`), é que as duas recusas calam
-    tudo. E o `calados` da 07 antiga já dizia, por escrito, que a conta
-    precisava de um dono para a outra metade não a redigitar.
-
-    `wrapper_banner_text` continua puro e continua existindo: ele responde
-    *"há jogo sem wrapper agora?"*. Esta função responde a pergunta que as telas
-    de fato fazem — *"há algo a dizer sobre isso?"* — e é a função que as
-    telas chamam.
-
-    O SILÊNCIO MORA AQUI, E NÃO NO PACOTE DA ABA — ONDA5-07-03, 06/09/2026. A
-    sprint desenhava a cura como um parâmetro nomeado em
-    `jogar/painel.avisos_do_estado`, com a aba Jogar entregando a lista lida
-    pela vigia da aba Lançadores. **O caminho que ficou é melhor por uma razão
-    medida:** com a conta dentro da função dona, o ENSAIO
-    (`scripts/tela/jogar_vivo.py`, que chama `avisos_do_estado` em dois pontos)
-    mede exatamente o que o produto mostra, sem ninguém ter de lembrar de
-    passar a lista. Um dublê mais frouxo que a função real já envenenou outro
-    arquivo por ordem de teste, em 04/09; um parâmetro que o ensaio esquece de
-    passar seria a mesma família de defeito.
-    """
     texto = wrapper_banner_text(state)
     if texto is None:
         return None
@@ -326,21 +206,6 @@ def aviso_do_wrapper(state: dict[str, Any] | None) -> str | None:
 
 
 def texto_do_radio_fragil(state: dict[str, Any] | None) -> str | None:
-    """O aviso de rádio frágil no Modo Nativo, ou ``None``. **UM dono.**
-
-    Extraído de `vpad_degradation_text` em 25/08/2026
-    (PERFIS-ABRE-O-QUE-GUARDA-01/§P8) porque ganhou a **segunda** aba: a Perfis
-    é quem OFERECE o Modo Nativo (um dos quatro botões do editor) e não dizia
-    uma palavra sobre a fragilidade — `native_bt_fragil` tinha leitor num
-    arquivo só, medido com `grep -rln` em 24/08. Duas leitoras e uma frase
-    escrita duas vezes é exatamente como esta casa ganhou os oito pares da F5;
-    então a decisão virou função com nome, e as duas a chamam.
-
-    O comportamento é o mesmo, byte a byte: a LISTA manda quando existe (nomeia
-    quem está frágil) e o booleano continua acendendo o aviso genérico, que é o
-    que um daemon mais VELHO que esta janela sabe dizer — install editable
-    deixa os dois convivendo até o próximo start (MESA-CHEIA-11/E1).
-    """
     if not isinstance(state, dict):
         return None
     frageis = controles_bt_frageis(state)
@@ -350,27 +215,6 @@ def texto_do_radio_fragil(state: dict[str, Any] | None) -> str | None:
 
 
 def vpad_degradation_text(state: dict[str, Any] | None) -> str | None:
-    """Texto do banner de degradação do vpad; ``None`` quando não há aviso.
-
-    UX-03: o `state_full.gamepad_emulation` expõe `backend` ("uhid" = DualSense
-    Edge real com hidraw; "uinput" = fallback sem hidraw). Máscara DualSense no
-    backend uinput significa vibração in-game morta e separação do controle
-    físico não garantida — sem o banner, a usuária conclui que "o hefesto não
-    funciona". Função pura (padrão `_flavor_label`), consumida pelas abas
-    Início e Status.
-
-    DEDUP-06 (o guard anti-veneno): o banner também fala pelos jogadores do
-    co-op — `dedup_ok=False` com motivo `jogador_N_uinput` acende o aviso
-    mesmo com o vpad primário saudável — e pelo estado BT+Nativo
-    (`native_bt_fragil` do state_full, hoje acompanhado da lista
-    `native_bt_fragil_controles`), que tem aviso próprio e NOMEIA quais.
-
-    Sem alarme falso: backend ausente/"" é transitório real (vpad subindo, o
-    `_gamepad_device` ainda None — o `ipc_handlers` só emite a chave com device
-    vivo) e NÃO acende o banner; `dedup_motivo="vpad_ausente"` idem (mesmo
-    transitório visto pelo guard); máscara xbox em uinput é o desenho normal;
-    fora do modo gamepad não há vpad a avaliar.
-    """
     if not isinstance(state, dict):
         return None
     do_radio = texto_do_radio_fragil(state)
@@ -402,17 +246,6 @@ RECONCILIAR_JOGO_ABERTO_TEXT = (
 
 
 def jogo_com_autoridade(state: dict[str, Any] | None) -> bool:
-    """O jogo está com a autoridade de exibição AGORA? — função pura.
-
-    Uma fonte só (``state_full.game_signal.authority == "game"``) para as três
-    coisas desta aba que dependem dessa fonte: o aviso do "Reconciliar jogadores", o
-    motivo da divergência de máscara (PONTE-NA-TELA-01) e o ``_jogo_aberto``
-    que a aba Perfis lê. É o MESMO critério que o daemon usa no gate R-04
-    (`subsystems/gamepad._recriacao_bloqueada_por_jogo` → `_autoridade_do_jogo`)
-    e no handler de ``identity.renumber``: nunca uma segunda fonte da verdade.
-
-    Sinal ausente/desconhecido devolve ``False`` — sem alarme falso.
-    """
     if not isinstance(state, dict):
         return False
     game_signal = state.get("game_signal")
@@ -422,15 +255,6 @@ def jogo_com_autoridade(state: dict[str, Any] | None) -> bool:
 
 
 def _reconciliar_gate_text(state: dict[str, Any] | None) -> str | None:
-    """Aviso do "Reconciliar jogadores"; ``None`` = nada a dizer — função pura
-    (padrão ``vpad_degradation_text``/``wrapper_banner_text``).
-
-    Espelha o MESMO critério do handler de ``identity.renumber``
-    (``display_authority == 'game'`` via ``state_full.game_signal.
-    authority``, lido por `jogo_com_autoridade`) — nunca uma segunda fonte da
-    verdade; se o daemon ainda não fiou o sinal (``game_signal`` ausente/
-    authority desconhecida), não há aviso (sem alarme falso).
-    """
     if not isinstance(state, dict):
         return None
     return RECONCILIAR_JOGO_ABERTO_TEXT if jogo_com_autoridade(state) else None
@@ -460,38 +284,6 @@ def texto_do_desktop_sem_emulacao(
     modo_exibido: object = None,
     modo_mudou_agora: bool = False,
 ) -> str | None:
-    """Aviso do "Controlar o PC" calado; ``None`` = nada a dizer — função pura.
-
-    MODO-QUE-NAO-CONTROLA-01. Mesmo desenho de `vpad_degradation_text` e
-    `wrapper_banner_text`: quem decide é uma função sem GTK e sem daemon, e a
-    aba só escreve o que a função devolve.
-
-    As três condições, e cada uma existe para não acender alarme falso:
-
-    1. **o modo VIGENTE é desktop** (`mode_of_state`) — em "Jogar pelo Hefesto"
-       e no Modo Nativo o mouse está desligado pela exclusão mútua do daemon, o
-       que é o desenho normal e não tem nada de errado;
-    2. **o modo EXIBIDO também é desktop** — com uma escolha pendente de SAIR do
-       desktop, avisar sobre o modo que se está deixando responderia a pergunta
-       errada (a caixa mostra a escolha do usuário, não o vigente: AGORA-E-DEPOIS-01);
-    3. **o modo não mudou NESTE tique** — a transição para desktop dispara três
-       IPCs e o `desktop.arranjo.apply`, que liga o mouse, é o ÚLTIMO deles. Julgar a emulação no
-       mesmo tique em que o modo mudou acenderia o aviso enquanto a cura ainda
-       está em voo, e ele sumiria sozinho 2 s depois. Um aviso que pisca é
-       ruído; este espera um tique e só fala do que ficou de pé.
-
-    Só o ``False`` LITERAL acende, para mouse e teclado: bloco ausente (daemon
-    antigo, payload incompleto) ou chave ausente não viram aviso — a mesma
-    disciplina do ``wrapper_used``.
-
-    O teclado entra aqui pela mesma razão que o mouse: "Controlar o PC" promete
-    mouse E teclado (`_MODE_DESCRIPTIONS["desktop"]`), e o teclado emulado tem
-    interruptor próprio na mesma aba Navegação desde a EMULACAO-NO-JOGO-01. A
-    diferença é que o "off" do teclado é SEMPRE gesto do usuário — nenhum caminho
-    automático escreve `keyboard_emulation_enabled` (só o boot, lendo o flag
-    do teclado, e o `keyboard.emulation.set`) —, então aqui não há nem a dúvida que o
-    mouse tem.
-    """
     if not isinstance(state, dict):
         return None
     if modo_mudou_agora:
@@ -519,7 +311,6 @@ DIVERGENCIA_PREFIXO = "Sua escolha: "
 
 
 def _escapar(texto: object) -> str:
-    """Escapa markup Pango. Os rótulos de máscara são literais, mas o"""
     return (
         str(texto)
         .replace("&", "&amp;")
@@ -529,28 +320,6 @@ def _escapar(texto: object) -> str:
 
 
 def mascara_viva(state: dict[str, Any] | None) -> str | None:
-    """A máscara que o gamepad virtual VIVO está usando; ``None`` = não sei.
-
-    Duas fontes, nesta ordem:
-
-    1. um campo explícito do daemon, se ele existir. A leitura é por
-       ``getattr``/``get`` tolerante porque a lane do daemon publica esse campo
-       em paralelo a esta: com um daemon que ainda não o traz, a função
-       simplesmente cai no item 2 em vez de estourar;
-    2. o ``backend``, que já existe e já é publicado. ``backend == "uhid"``
-       implica máscara DualSense e não pode ser outra coisa: o
-       `virtual_pad._try_uhid` recusa o uhid para Xbox de saída ("Xbox não é
-       trabalho do uhid" — o `hid_playstation` só faz bind em produto Sony).
-
-    ``backend == "uinput"`` é AMBÍGUO de propósito (Xbox normal ou DualSense
-    degradado usam o mesmo backend) e devolve ``None``: dizer "não sei" é o
-    comportamento honesto, e quem chama trata o ``None`` como "sem divergência
-    a afirmar". Enquanto o campo explícito não existir, a divergência é medida
-    contra `gamepad_emulation.flavor` — que serve, porque o daemon só grava
-    `config.gamepad_flavor` DEPOIS de o vpad novo nascer
-    (`subsystems/gamepad.py:2165`); uma troca recusada pelo gate volta com a
-    máscara antiga no payload.
-    """
     if not isinstance(state, dict):
         return None
     gamepad = state.get("gamepad_emulation")
@@ -566,7 +335,6 @@ def mascara_viva(state: dict[str, Any] | None) -> str | None:
 
 
 def mascara_do_aparelho(state: dict[str, Any] | None) -> str | None:
-    """A máscara que o JOGO vê agora; ``None`` = não sei (offline/sem vpad)."""
     viva = mascara_viva(state)
     if viva:
         return viva
@@ -588,7 +356,6 @@ DIVERGENCIA_DO_PERFIL_PREFIXO: Final[str] = "O perfil ativo: "
 def mascara_divergente_do_daemon(
     state: dict[str, Any] | None,
 ) -> dict[str, Any] | None:
-    """A divergência que o daemon apontou para o jogo EM CENA; ``None`` se não há."""
     if not isinstance(state, dict):
         return None
     gamepad = state.get("gamepad_emulation")
@@ -606,7 +373,6 @@ def texto_da_divergencia(
     fonte: object = FONTE_GESTO_DO_USUARIO,
     perfil: object = None,
 ) -> str | None:
-    """A frase da divergência entre o que o usuário escolheu e o que o jogo vê."""
     if not isinstance(escolhida, str) or not escolhida:
         return None
     if not isinstance(no_aparelho, str) or not no_aparelho:
@@ -651,7 +417,6 @@ PALAVRA_DE_TRANSPORTE_DESCONHECIDO: Final[str] = "não sei por onde"
 
 
 def palavra_do_transporte(transporte: object) -> str:
-    """O transporte na língua do mapa de canais — função pura (I9)."""
     if transporte is None or transporte == "":
         return PALAVRA_DE_TRANSPORTE_DESCONHECIDO
     bruto = str(transporte).strip()
@@ -672,18 +437,6 @@ AVISO_DE_GRAB_PORQUE: Final[str] = (
 def aviso_de_grab(
     grab_state: object, *, is_primary: bool, gamepad_on: bool
 ) -> tuple[str, str] | None:
-    """A linha e o porquê do aviso de duplicação — função pura (I9).
-
-    Devolve ``(linha, porquê)`` ou ``None`` quando não há o que avisar. A
-    CONDIÇÃO mora aqui junto do texto de propósito: é a parte que já estava
-    certa (`is_primary and gamepad_on and grab_state == "failed"`) e tirá-la do
-    meio do montador de widgets é o que torna a frase testável sem GTK.
-
-    Só ``"failed"`` acende. ``"pending"`` é o estado de quem ainda não abriu o
-    dispositivo — acender ali seria alarme na partida inteira de quem acabou de
-    ligar o controle. E o aviso é do PRIMÁRIO com o gamepad de pé: sem gamepad
-    do Hefesto no caminho não há segundo dispositivo para dobrar com o físico.
-    """
     if not is_primary or not gamepad_on:
         return None
     if grab_state != "failed":
@@ -692,11 +445,6 @@ def aviso_de_grab(
 
 
 def _format_external_title(entry: dict[str, Any]) -> str:
-    """Título do card de um externo — "Controle 3 — 8BitDo" (I5, 25/08/2026).
-
-    Só o externo com número de jogador ganha cartão (:func:`externos_na_mesa`, a
-    A-TELA-MOSTRA-NO-MAXIMO-QUATRO-CONTROLES-01): o título não tem ramo sem número.
-    """
     from hefesto_dualsense4unix.app.actions.external_controllers import (
         brand_of,
         slot_label,
@@ -707,15 +455,6 @@ def _format_external_title(entry: dict[str, Any]) -> str:
 
 
 def _format_external_subtitle(entry: dict[str, Any]) -> str:
-    """Linha secundária do card de um externo, no MESMO formato do adotado.
-
-    Mesma pontuação e mesmo vocabulário de transporte do card do DualSense — é
-    o mesmo frame, e dois dialetos lado a lado é o defeito de forma que a I9
-    fecha. A segunda metade diz o que o Hefesto NÃO faz com este aparelho, que
-    é a informação que a pessoa procura ao ver um controle que não acende.
-
-    PROVISÓRIO — decisão de produto.
-    """
     bus = entry.get("bus")
     return "  ·  ".join([palavra_do_transporte(bus), "o Hefesto só vê"])
 
@@ -723,14 +462,6 @@ def _format_external_subtitle(entry: dict[str, Any]) -> str:
 def externos_na_mesa(
     state: dict[str, Any] | None, cache: Sequence[dict[str, Any]] = ()
 ) -> list[dict[str, Any]]:
-    """Os externos com número de jogador que a tela desenha (no máximo quatro com os DualSense).
-
-    A fonte é ``state_full["external"]`` quando o payload o traz, senão o inventário que a aba
-    pediu no tique lento (``cache``). O externo sem número (``player_slot: null``, com os quatro
-    DualSense ligados) não ganha cartão (A-TELA-MOSTRA-NO-MAXIMO-QUATRO-CONTROLES-01); o número é
-    o de :func:`external_controllers.slot_of`. Lista vazia é «não há» ou «ainda não perguntei», e
-    as duas não desenham nada. A história: ``docs/research/o-porque-dos-modulos.md``.
-    """
     from hefesto_dualsense4unix.app.actions.external_controllers import slot_of
 
     lista = cache or ()
@@ -740,7 +471,6 @@ def externos_na_mesa(
 
 
 def reconciliar_pendente(janela: Any) -> dict[str, str]:
-    """A escolha do usuário MENOS o que o daemon já alcançou. Devolve o que sobra."""
     pendente = dict(getattr(janela, "_escolha_pendente", None) or {})
     if "modo" in pendente and pendente["modo"] == getattr(
         janela, "_modo_vigente_do_daemon", None

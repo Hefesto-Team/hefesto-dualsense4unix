@@ -1,104 +1,4 @@
 #!/usr/bin/env python3
-"""quem_e_quem.py — a correspondência MAC ↔ hidraw ↔ evdev ↔ vpad ↔ placa ALSA.
-
-A PERGUNTA QUE ELE RESPONDE
-----------------------------
-*Qual controle físico é qual jogador?* Este instrumento nasceu em 15/08/2026
-porque isso **não era observável pelo estado publicado**: o `state_full` trazia
-`coop.players` como um NÚMERO (4), não como lista, e a pergunta "o vpad e o
-físico correspondem?" só pôde ser respondida apertando botão em cada controle —
-quatro vezes, à mão.
-
-FATO SUBSTITUÍDO (15/08/2026, QUEM-ALIMENTA-QUEM-01): o produto passou a
-publicar `coop.jogadores` — uma LISTA com, por jogador, o MAC do físico, o
-`vpad_uniq` (o MAC forjado `02:fe:…` que o `HID_UNIQ` do vpad carrega) e o
-backend. **Com um daemon novo, `hefesto coop status --json` responde a ligação
-vpad↔MAC sem apertar nada.** Este instrumento continua valendo por outra razão:
-ele mede o aparelho por FORA (sysfs, LED aceso), e é assim que se confere se o
-que o daemon PUBLICA bate com o que o kernel MOSTRA.
-
-Este instrumento resolve por sysfs **tudo o que sysfs resolve**, e diz com todas
-as letras o que sobra — em vez de deixar o buraco calado, que é o defeito que
-ele existe para não repetir.
-
-O QUE ELE RESOLVE SOZINHO, E COMO
-----------------------------------
-  MAC ↔ hidraw ..... `HID_UNIQ` do `uevent` do device HID pai;
-  hidraw ↔ evdev ... os `input*/event*` pendurados no mesmo device;
-  hidraw ↔ placa ... o dispositivo USB em comum (interface `:1.0` é o áudio,
-                     `:1.3` é o HID; as duas penduram no mesmo `usbN/X-Y`).
-                     Só existe no cabo, por construção;
-  hidraw ↔ bateria . o nome do `power_supply` carrega o MAC;
-  vpad ↔ jogador ... o `HID_NAME`/`HID_UNIQ` que o produto carimba no vpad.
-
-O QUE ELE MEDE E QUASE NINGUÉM PERCEBE QUE DÁ PARA MEDIR
----------------------------------------------------------
-**O desenho do player LED sai do sysfs.** O `hid_playstation` publica cada um
-dos cinco LEDs em `leds/<...>:white:player-N/brightness`, e o padrão aceso
-decodifica direto para o número do jogador que o APARELHO está mostrando:
-
-    00100 = P1     01010 = P2     10101 = P3     11011 = P4
-
-Isso transforma "olhar o controle com o olho e contar as luzinhas" numa
-**medição**, e é como este instrumento enxerga, sem pedir nada a ninguém, a
-divergência entre o número que o daemon diz e o desenho que ele de fato
-escreve — o defeito medido em 15/08/2026, que outra frente está curando em
-`src/`. Aqui ele só é OBSERVADO; este instrumento não conserta nada.
-
-O ENSAIO DO APERTO: FÍSICO ↔ PAD ↔ CARTÃO (`--apertar`)
---------------------------------------------------------
-Nenhum arquivo de `/sys` liga o pad ao controle que o alimenta (o vpad nasce
-por `/dev/uhid` ou `/dev/uinput` sem ponteiro para o físico; quem carrega a
-ligação é o daemon, em `coop.jogadores`). O `--apertar` a mede por fora, e
-mede junto a pergunta que o ensaio de 29/09/2026 fez: *o botão apertado
-naquele controle acende o cartão dele na aba Controles?*
-
-Ele lê DUAS fontes, e quem diz «houve aperto» nunca sai do estado:
-
-  a testemunha ... o nó que o JOGO lê, com a hora do kernel: o pad uhid (modo
-                   DualSense, e o nó diz o jogador), o pad uinput (modo Xbox,
-                   achado pelo dono, `identidade_do_vpad.e_pad_uinput_do_hefesto`;
-                   o nó não diz o jogador) ou, sem pad nenhum (Nativo), o
-                   físico, aberto pela porta da casa (`abrir_input_device`). O
-                   nó que não falou sai pelo dono do zero (`leitura_de_zero`):
-                   «o controle não emitiu» e «eu não posso ler» não saem iguais;
-  a tela ......... o `state_full`, lido a cada `hefesto_vivo.TIQUE_MS`, com o
-                   aceso de cada cartão pela conta da aba Controles
-                   (`a02_controles.leitura_viva`). Nenhuma regra de «aceso»
-                   mora aqui.
-
-Cada aperto testemunhado dá uma linha: «acendeu só o cartão Pn» (e, onde o nó
-diz o jogador, o Pn tem de ser o dele), ou FALHA («não acendeu cartão nenhum»,
-«acendeu mais de um cartão», «o de outro jogador»), ou «curto demais para o
-tique da tela», que não é FALHA e também não é medida; o botão que a grade não
-desenha (o L3, o R3: quem diz é o `leitura_viva`) e não acendeu nada também
-não é medida. A linha diz o nome que o jogo viu e o que a tela acendeu: com uma
-troca de botão ligada, os dois diferem.
-
-O LIMITE, dito também na saída: o ensaio prova o canal que a grade lê, não a
-pintura. Ele não sabe se a aba 02 está na tela; quem prova a pintura são as
-réguas da aba e o olho de quem confere.
-
-O RC do `--apertar`: 2 com uma FALHA, 3 com nada medido (sem aperto
-testemunhado, só apertos curtos, a tela que não respondeu, ou a tela que não
-se lê aqui). Quando todo aperto medido acendeu o cartão dele, vale o rc da
-tabela, com o aviso do LED de jogador. A interface é importada SÓ no
-`--apertar`: a tabela e o `--json`, que o `o_basico.py` lê, não dependem do Gtk.
-
-PRECISA DO DAEMON PARADO? Não. A tabela é sysfs, e o `--apertar` lê o daemon.
-
-O ENDEREÇO NUNCA SAI CRU (O-BASICO-MEDIDO-01, 28/09/2026). A coluna «MAC»
-imprimia o `HID_UNIQ` inteiro, e o MAC forjado do vpad é derivado do endereço
-do controle. Toda linha passa pelo dono da máscara da casa
-(`core/formas_do_endereco.mascarar`), com os endereços desta mesa como
-conhecidos. O `--json` é a forma que o `o_basico.py` lê: o LED aceso, a cor
-do sysfs e o transporte de cada físico, com o endereço mascarado.
-
-USO
-    quem_e_quem.py
-    quem_e_quem.py --json
-    quem_e_quem.py --apertar
-"""
 
 from __future__ import annotations
 
@@ -133,7 +33,6 @@ CONHECIDOS: list[str] = []
 
 
 def dizer(texto: str = "") -> None:
-    """Toda linha que sai daqui passa pelo dono da máscara."""
     print(mascarar(texto, CONHECIDOS))
 
 try:
@@ -174,7 +73,6 @@ def _dispositivo_usb_pai(caminho: str) -> str:
 
 
 def _nos_de_entrada(aparelho: Aparelho) -> dict[str, str]:
-    """{"principal": "/dev/input/eventN", "movimento": ..., ...} deste aparelho."""
     achados: dict[str, str] = {}
     raiz = os.path.join(aparelho.dir_device, "input")
     if not os.path.isdir(raiz):
@@ -199,7 +97,6 @@ def _nos_de_entrada(aparelho: Aparelho) -> dict[str, str]:
 
 
 def _player_led(aparelho: Aparelho) -> tuple[str, str]:
-    """(desenho aceso, jogador que o desenho significa) lido do sysfs."""
     dir_leds = os.path.join(aparelho.dir_device, "leds")
     if not os.path.isdir(dir_leds):
         return "-", "-"
@@ -216,7 +113,6 @@ def _player_led(aparelho: Aparelho) -> tuple[str, str]:
 
 
 def _luz_do_sysfs(aparelho: Aparelho) -> tuple[list[int] | None, int | None]:
-    """A cor que o kernel publica na barra (``multi_intensity``) e o brilho."""
     dir_leds = os.path.join(aparelho.dir_device, "leds")
     if not os.path.isdir(dir_leds):
         return None, None
@@ -231,7 +127,6 @@ def _luz_do_sysfs(aparelho: Aparelho) -> tuple[list[int] | None, int | None]:
 
 
 def retrato_json(alvos: list[Aparelho], saidas: list[Aparelho]) -> dict[str, object]:
-    """A forma que o `o_basico.py` lê: um físico por linha, o endereço mascarado."""
     fisicos_json = []
     for aparelho in alvos:
         desenho, jogador = _player_led(aparelho)
@@ -273,7 +168,6 @@ def _bateria(aparelho: Aparelho) -> str:
 
 
 def tabela_dos_fisicos(alvos: list[Aparelho]) -> list[str]:
-    """Imprime a tabela dos controles físicos. Devolve os avisos que achou."""
     cabecalho = [
         "MAC",
         "transporte",
@@ -358,8 +252,6 @@ FISICO = "físico"
 
 @dataclass(frozen=True)
 class Testemunha:
-    """Um nó evdev que diz, com a hora do kernel, que um botão desceu."""
-
     caminho: str
     tipo: str
     jogador: str = ""
@@ -385,8 +277,6 @@ class Aperto:
 
 @dataclass(frozen=True)
 class Leitura:
-    """Uma pergunta ao `state_full`, com a hora em que a resposta chegou."""
-
     hora: float
     acesos: dict[int, frozenset[str]] | None
     enderecos: dict[int, str] = field(default_factory=dict)
@@ -399,7 +289,6 @@ class Veredito:
 
 
 def _nome_do_botao(codigo: int) -> str:
-    """O nome que o jogo vê, pelo dono (o mesmo mapa do leitor do daemon)."""
     from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
     for nome_evdev, nome in EvdevReader.BUTTON_MAP.items():
@@ -410,15 +299,6 @@ def _nome_do_botao(codigo: int) -> str:
 
 
 def testemunhas_da_mesa(aparelhos: list[Aparelho], raiz_sys: str = "/sys") -> list[Testemunha]:
-    """Os nós que o JOGO lê, em todo modo; o físico só quando não há pad.
-
-    - uhid (DualSense): o nó principal de cada vpad, e o vpad diz o jogador;
-    - uinput (Xbox): os nós que o dono já reconhece
-      (`identidade_do_vpad.e_pad_uinput_do_hefesto`), achados em
-      `/sys/class/input`. O nó não diz o jogador;
-    - Nativo (sem pad): o nó principal de cada físico, e o endereço dele
-      diz de quem é o cartão.
-    """
     achadas: list[Testemunha] = []
     for vpad in vpads(aparelhos):
         caminho = _nos_de_entrada(vpad).get("principal")
@@ -448,13 +328,6 @@ def testemunhas_da_mesa(aparelhos: list[Aparelho], raiz_sys: str = "/sys") -> li
 
 
 def _a_tela() -> tuple[Any, Any, Any, int]:
-    """Os donos da leitura da tela, importados SÓ no `--apertar`.
-
-    O `hefesto_vivo` sobe o Gtk e o WebKit no import, e este ensaio vai no
-    pacote e roda com `--json` pelo `o_basico.py`: a tabela e o `--json` não
-    podem depender da interface. Devolve (`mesa_viva`, `leitura_viva`,
-    `mesa_do_estado`, `TIQUE_MS`), ou levanta `ImportError`.
-    """
     import hefesto_dualsense4unix
 
     interface = os.path.join(os.path.dirname(hefesto_dualsense4unix.__file__), "interface")
@@ -468,13 +341,6 @@ def _a_tela() -> tuple[Any, Any, Any, int]:
 
 def ler_a_tela(estado: dict[str, Any], leitura_viva: Any, mesa_do_estado: Any,
                hora: float) -> Leitura:
-    """Os glifos acesos de cada cartão, pela conta que a aba Controles faz.
-
-    O cartão é o item da mesa (`mesa_viva.mesa_do_estado`, o número que o
-    cabeçalho do cartão imprime), e o aceso é o `leitura_viva` da aba 02 sobre
-    a entrada do controle com o mesmo endereço. Nenhuma regra de «aceso» mora
-    aqui: seria uma segunda régua, que envelhece calada.
-    """
     numero_do_uniq = {
         str(item.get("uniq") or ""): int(item.get("jogador") or 0)
         for item in mesa_do_estado(estado, {})
@@ -498,13 +364,6 @@ def ler_a_tela(estado: dict[str, Any], leitura_viva: Any, mesa_do_estado: Any,
 
 
 def acende_algum_glifo(leitura_viva: Any, nome: str) -> bool:
-    """A grade tem glifo para este nome? Perguntado ao dono do aceso.
-
-    A grade tem dezesseis glifos, e o L3, o R3 e o botão do microfone não estão
-    entre eles; o L2 e o R2 acendem pelo gatilho, não pelo botão. Em vez de uma
-    lista escrita aqui, o `leitura_viva` recebe o nome apertado e diz se algum
-    glifo acende (o `create` acende o `share`, por exemplo).
-    """
     campos = leitura_viva({"inputs": {"buttons": [nome]}})
     return any(valor for chave, valor in campos.items() if chave.startswith("glifo-"))
 
@@ -516,7 +375,6 @@ def julgar(
     fim: float,
     tem_glifo: Any = None,
 ) -> Veredito:
-    """O veredito de UM aperto testemunhado."""
     subida = aperto.subida if aperto.subida is not None else fim
     duracao = subida - aperto.descida
     janela = [x for x in leituras if aperto.descida <= x.hora <= subida + 2 * tique_s]
@@ -564,7 +422,6 @@ def _colher(
     relogio: Any,
     novo_seletor: Any,
 ) -> tuple[list[Aperto], list[Leitura], set[Testemunha], float]:
-    """O laço: o pad pela hora do kernel, a tela a cada tique."""
     seletor = novo_seletor()
     dono_do_no: dict[int, Testemunha] = {}
     for dispositivo, testemunha in abertos:
@@ -626,7 +483,6 @@ def ensaio_de_aperto(
     relogio: Any = time.time,
     novo_seletor: Any = selectors.DefaultSelector,
 ) -> int | None:
-    """Físico ↔ pad ↔ cartão: cada aperto testemunhado pelo pad, e o cartão"""
     dizer()
     dizer("  ENSAIO DO APERTO — físico ↔ pad ↔ cartão")
     dizer()

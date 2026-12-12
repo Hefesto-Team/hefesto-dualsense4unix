@@ -1,9 +1,3 @@
-"""O Edge físico entrega as traseiras e os Fn ao pad do Hefesto, de P1 a P4, no cabo e no rádio.
-
-O relatório é forjado e lido pela `pydualsense` instalada; o pad é o `UhidDualSense` de verdade
-com o fd no `/dev/null`. O kernel não mapeia os bits 4 a 7 do `buttons[2]` no evdev
-(`assets/dkms/hid-playstation/hid-playstation.c:191-193`), então eles só chegam pelo hidraw.
-"""
 from __future__ import annotations
 
 import os
@@ -43,7 +37,6 @@ def _nomes(mascara: int) -> frozenset[str]:
 
 
 def _edge(mascara: int, *, radio: bool, edge: bool = True) -> pydualsense:
-    """Um Edge da `pydualsense` instalada que acabou de ler um relatório forjado."""
     ds = pydualsense()
     ds.state = DSState()
     ds.battery = DSBattery()

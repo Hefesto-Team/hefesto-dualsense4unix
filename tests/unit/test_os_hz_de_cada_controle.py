@@ -1,5 +1,3 @@
-"""Os Hz de verdade de cada controle — AR-MEDIDO-01 (23/09/2026), resposta R10."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -25,14 +23,11 @@ class Relogio:
 
 
 class _NoDeMovimento:
-    """O nó recém-aberto: sem ``absinfo`` legível, como num kernel antigo."""
-
     def absinfo(self, _codigo: int) -> object:
         raise OSError(22, "Invalid argument")
 
 
 def _leitor(relogio: Relogio) -> MotionSensorReader:
-    """O leitor ABERTO pelo mesmo gancho que o laço de reconexão chama."""
     leitor = MotionSensorReader(device_path=Path("/nao/existe"), target_uniq="aabbcc000011")
     leitor._relogio_da_taxa = relogio
     no = _NoDeMovimento()
@@ -48,7 +43,6 @@ def _syn(leitor: MotionSensorReader, carimbo: float, *, codigo: int = 0) -> None
 
 
 def _pacotes(leitor: MotionSensorReader, inicio: float, hz: float, quantos: int) -> float:
-    """``quantos`` pacotes a ``hz``; o relógio do processo anda junto."""
     relogio = leitor._relogio_da_taxa
     carimbo = inicio
     for _ in range(quantos):
@@ -67,7 +61,6 @@ def test_o_no_que_recebe_250_pacotes_por_segundo_diz_250() -> None:
 
 
 def test_o_pacote_que_o_nosso_buffer_perdeu_nao_derruba_os_hz() -> None:
-    """O ``SYN_DROPPED`` é perda NOSSA, não do rádio: o buraco não entra."""
     relogio = Relogio()
     leitor = _leitor(relogio)
     fim = _pacotes(leitor, 1_000.0, 800.0, 400)
@@ -79,7 +72,6 @@ def test_o_pacote_que_o_nosso_buffer_perdeu_nao_derruba_os_hz() -> None:
 
 
 def test_o_silencio_do_radio_derruba_os_hz() -> None:
-    """Sem ``SYN_DROPPED``, o buraco é do enlace — e ele TEM de aparecer."""
     relogio = Relogio()
     leitor = _leitor(relogio)
     fim = _pacotes(leitor, 1_000.0, 800.0, 400)
@@ -279,7 +271,6 @@ async def test_o_state_full_publica_o_orcamento_de_ar_por_adaptador(
 
 
 def test_controle_desconectado_nao_pede_hz_a_ninguem(monkeypatch: object) -> None:
-    """Perguntar abriria um leitor para um controle que não está na mesa."""
     _daemon, handlers = _handlers(monkeypatch)
     entradas = [{"uniq": UNIQ_1, "transport": "bt", "connected": False}]
     handlers._merge_radio(entradas)  # type: ignore[attr-defined]
@@ -288,7 +279,6 @@ def test_controle_desconectado_nao_pede_hz_a_ninguem(monkeypatch: object) -> Non
 
 
 def test_o_adaptador_do_controle_e_relido_depois_do_prazo(monkeypatch: object) -> None:
-    """O cache do ``HID_PHYS`` vence: o controle que mudou de adaptador aparece."""
     import time
 
     _daemon, handlers = _handlers(monkeypatch)

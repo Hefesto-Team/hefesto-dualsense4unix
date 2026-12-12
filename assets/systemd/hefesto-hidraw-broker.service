@@ -1,30 +1,5 @@
-# hefesto-hidraw-broker.service — broker root que esconde o hidraw do DualSense
-# físico do jogo E serve fd O_RDWR ao daemon via SCM_RIGHTS (cmd open —
-# fd-injection, Onda S). BROKER-01 / FUT-01 / PLAT-02. PRIMEIRO serviço de
-# SISTEMA do projeto (os demais são --user). Instalado pelo install.sh sem uid
-# gravado: quem ele atende é a sessão ativa do seat, perguntada ao logind.
-# instalado por hefesto-dualsense4unix (install.sh) — remoção: uninstall.sh
-#
-# HARDENING — diretivas que NÃO PODEM entrar (quebrariam hide/restore/open):
-#   PrivateDevices=yes   -> /dev esfregado SEM /dev/hidraw* (chmod/open → ENOENT).
-#   RuntimeDirectory=... -> apagado em TODO stop/crash do serviço: levaria o
-#                           broker.sock junto e a lease do daemon nunca
-#                           renasceria (lição 4/#10 da auditoria). A DONA do
-#                           diretório e do socket é a SOCKET UNIT.
-#   udevadm no restore   -> escreveria em /sys; conflita com ProtectKernelTunables.
-#
-# DeviceAllow=char-hidraw rw é NECESSÁRIO (mudou vs desenho de 2026-07-18: "o
-# broker nunca abre device" morreu com o cmd open): o broker faz open(2) O_RDWR
-# real de /dev/hidrawN e o device cgroup governa exatamente esse open.
-# `char-hidraw` resolve o GRUPO de char devices pelo NOME em /proc/devices —
-# à prova do major dinâmico do hidraw (237 hoje, outro amanhã).
-# Desenho: docs/process/estudos/2026-07-20-desenho-onda-s-broker-fd-injection.md §5.
 [Unit]
 Description=Hefesto — esconde o DualSense físico do jogo, que passa a ver só o controle entregue pelo Hefesto
-# Sem Documentation=: o formato file: exige caminho absoluto (o relativo do
-# repo gerava warning no boot) e URL do fork carrega identidade (sanitizer).
-# O desenho está referenciado no comentário do cabeçalho acima.
-# O serviço só faz sentido com o socket; se o socket cair, o serviço para junto.
 Requires=hefesto-hidraw-broker.socket
 After=hefesto-hidraw-broker.socket
 
@@ -32,47 +7,16 @@ After=hefesto-hidraw-broker.socket
 Type=notify
 NotifyAccess=main
 ExecStart=/usr/local/lib/hefesto-dualsense4unix/hefesto-hidraw-broker
-# SEM uid na unit (O-BROKER-SERVE-QUEM-ESTA-NA-FRENTE-01): o broker atende a
-# conta que está na frente do seat — `ActiveSession` do seat0 e o `User` dessa sessão,
-# no logind — a cada pedido, e devolve o nó a essa conta. O broker RECUSA uid 0.
-# O-NO-NASCE-FECHADO-01 (decisão de 20/09/2026): "1" quando o
-# 73-hefesto-ps5-controller.rules instalado FECHA o nó do DualSense físico
-# (TAG-="uaccess", 0600 root) e o broker é quem o abre sob pedido. Renderizado
-# pelo install; `--no-fechar-o-no` instala a regra aberta e renderiza 0.
-# É este env que acopla as duas metades: a udev decide o NASCIMENTO do nó, e o
-# broker precisa saber qual é o REPOUSO para onde devolve o nó no restore/EOF.
 Environment=HEFESTO_BROKER_NO_NASCE_FECHADO=__NO_NASCE_FECHADO__
-# Baseline no start, e a DIREÇÃO depende da cura. Com o nó nascendo fechado, um
-# `--restore-all-and-exit` aqui DESFARIA a cura a cada start/restart do broker,
-# para todo controle conectado naquele instante — a colisão medida em 20/09. O
-# `--fechar-tudo-e-sair` fecha o que a regra udev não alcançou (o controle que
-# já estava conectado) e, sem a cura instalada, cai sozinho no comportamento
-# histórico: uma unit só serve às duas máquinas, sem branch no systemd.
 ExecStartPre=/usr/local/lib/hefesto-dualsense4unix/hefesto-hidraw-broker --fechar-tudo-e-sair
-# O-PAD-VIRTUAL-E-O-SOM-DELE-NASCEM-NO-MESMO-USB-01 (07/10/2026): o pad virtual
-# nasce DualSense USB (um gadget só HID no `usbip-vudc`, ligado pelo `vhci_hcd`).
-# O `+` roda SÓ esta linha fora do sandbox (o `ProtectKernelModules` do broker
-# fica intacto); o `-` faz o kernel sem os módulos cair no pad uhid, sem
-# derrubar o broker. `num=8`: um `vudc` por pad, até as oito portas de alta
-# velocidade do `vhci_hcd.0` (o pad sem porta fica uhid, sem par, e faz o jogo
-# da Sony varrer o áudio). O `modprobe` não troca o `num` de um módulo já
-# carregado: com menos de oito e nenhum gadget preso a um `vudc` (o
-# `--fechar-tudo-e-sair` acima já desmontou os órfãos), o módulo sai e volta.
 ExecStartPre=-+/sbin/modprobe -qa libcomposite usb_f_hid vhci-hcd
 ExecStartPre=-+/bin/sh -c 'n=$$(cat /sys/module/usbip_vudc/parameters/num 2>/dev/null) && [ "$$n" -lt 8 ] && ! grep -qs . /sys/kernel/config/usb_gadget/*/UDC && /sbin/modprobe -qr usbip-vudc; exit 0'
 ExecStartPre=-+/sbin/modprobe -q usbip-vudc num=8
-# Se o broker cai/é parado, RESTAURA todo físico escondido (belt final). Este
-# ABRE mesmo com a cura, e é de propósito: broker fora do ar é broker que
-# deixou de ser a porta, e um nó 0600 sem porta só volta com sudo. Num app de
-# acessibilidade o piso de recuperação vale mais que a janela de risco.
 ExecStopPost=/usr/local/lib/hefesto-dualsense4unix/hefesto-hidraw-broker --restore-all-and-exit
 Restart=on-failure
 RestartSec=1
-# Teto de descritores dito na unit: 16 conexões por conta, os nós servidos e os pads montados cabem
-# folgados, e a falta de descritor vira pausa do accept no broker, não laço.
 LimitNOFILE=4096
 
-# --- HARDENING (cada diretiva revisada na matriz §5.3 do desenho) ---
 User=root
 NoNewPrivileges=yes
 ProtectSystem=strict
@@ -87,8 +31,6 @@ ProtectControlGroups=yes
 ProtectClock=yes
 ProtectHostname=yes
 ProtectProc=invisible
-# ProcSubset=pid mantém /proc/self/fd/ acessível — as operações de ACL/chmod
-# são pinadas por inode via /proc/self/fd/N (lição 5, minor-reuse).
 ProcSubset=pid
 RestrictNamespaces=yes
 RestrictRealtime=yes
@@ -101,37 +43,13 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources @mount @debug @cpu-emulation @obsolete @raw-io @reboot @swap @clock
 SystemCallFilter=pidfd_getfd
-# Capabilities: uid 0 com bounding set mínimo. FOWNER = modo/ACL do nó;
-# DAC_OVERRIDE = open(2) do nó 0600 (cmd open) + robustez;
-# DAC_READ_SEARCH = atravessar/ler /sys mesmo com bits restritivos;
-# SYS_PTRACE = ler o /proc/<pid>/fd de quem segura o físico fechado e tomar o
-# descritor (pidfd_getfd, que o ~@debug tira) para o EVIOCREVOKE.
 CapabilityBoundingSet=CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_SYS_PTRACE
 AmbientCapabilities=
-# Device cgroup: closed + allow SÓ o grupo hidraw. `rw` e não `r`: o fd
-# servido pelo cmd open é O_RDWR — `r` faria o open falhar com EPERM.
 DevicePolicy=closed
 DeviceAllow=char-hidraw rw
-# HIDE-SO-O-HIDRAW-02 (24/09/2026): os nós de ENTRADA do DualSense físico
-# (`/dev/input/eventN`) nascem `0600 root` como o hidraw, e o daemon lê o
-# gamepad, o touchpad e os sensores de movimento pelo fd que o broker serve.
-# Sem esta linha o open(2) do broker volta EPERM e o controle fica mudo. O
-# `char-input` é o grupo do major 13 em /proc/devices, pelo nome.
 DeviceAllow=char-input rw
-# O pad em USB: o broker monta o gadget no configfs e liga o `vudc` ao `vhci`
-# pelo sysfs. O `ProtectKernelTunables` deixa o /sys só de leitura; estes dois
-# ramos voltam a ser graváveis, e nada além deles. O `/dev/hidgN` NÃO entra no
-# `DeviceAllow`: o grupo `hidg` só aparece no /proc/devices com o primeiro
-# gadget (medido em 07/10), e o broker o cede por O_PATH, sem abri-lo.
 ReadWritePaths=-/sys/kernel/config -/sys/devices/platform
-# DESLIGAR-COM-A-STEAM-ABERTA-DEVOLVE-O-CONTROLE-AO-USUARIO-01 (23/10/2026): na
-# primeira entrega o broker solta e prende o driver HID de cada DualSense físico
-# (`unbind`/`bind` com o id do aparelho), porque a Steam aberta não reabre o
-# controle que já conhecia fechado. O `ProtectKernelTunables` deixa o /sys só de
-# leitura; este ramo volta a ser gravável, e nada além dele.
 ReadWritePaths=-/sys/bus/hid/drivers
-# A marca da entrega (MARCA_DA_ENTREGA_PATH): o broker reiniciado com o
-# Hefesto parado herda o controle entregue em vez de fechá-lo.
 ReadWritePaths=-/run/hefesto-hidraw-broker
 StateDirectory=hefesto-dualsense4unix/acionadores
 StateDirectoryMode=0755

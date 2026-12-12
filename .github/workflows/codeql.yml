@@ -1,12 +1,4 @@
 name: CodeQL
-
-# O CodeQL deste repositório roda aqui, e não na configuração padrão do GitHub: a padrão não lê o
-# `.github/codeql/codeql-config.yml` (o `paths-ignore` dele) e, desde 22/10/2026, lia só `python` e `actions`,
-# deixando de fora o JavaScript das páginas que o WebKit renderiza (O-CODEQL-VOLTA-A-LER-O-JAVASCRIPT-01).
-# O gatilho é o dos outros fluxos de segurança da casa: a tag e o disparo manual. A configuração padrão do
-# repositório fica desligada (`varredura_de_codigo: false` no `.github/repositorio.yml`), porque o GitHub
-# recusa a análise de um fluxo avançado enquanto a padrão está ligada. A release só sai sem alerta alto
-# aberto: o `guarda-ci` do `release.yml` lê `code-scanning/alerts` antes de entregar qualquer arquivo.
 on:
   push:
     tags: ['v*']

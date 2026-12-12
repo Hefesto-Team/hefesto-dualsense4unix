@@ -1,27 +1,3 @@
-"""O pedido de luz do UDP e da extensão não escreve no fio do laço.
-
-O-PEDIDO-DE-LUZ-DO-UDP-E-DA-EXTENSAO-NAO-ESCREVE-NO-FIO-DO-LACO-01, o resto da
-D-2211-A-LUZ-SE-ESCREVE-FORA-DO-FIO-DO-LACO. Medido em 25/11: 60 RGBUpdate por segundo no
-`UdpHandler`, com o nó e o `writeReport` de dois controles dormindo 500 ms, pararam o laço por
-1496 ms; o `led.set` da camada da extensão pelo IPC, 1495 ms. Os dois passavam por
-`agora=True`, que escreve no fio de quem chama.
-
-Quatro controles (P1 e P2 no cabo, P3 e P4 no rádio); P1 e P3 dormem 500 ms em cada escrita,
-P2 e P4 escrevem na hora. O backend, o `UdpHandler` e o mixin do IPC são os do produto; só o
-handle e o nó são dublês. O atraso do laço é o do `_MedidorDoTique` (o acordar real contra o
-previsto, tique de 5 ms).
-
-MORDIDA: `_write_partial_output_em_futuro` de volta a `escritor.agora(...)` reprova pela frase
-«a luz parou o laço».
-
-O-LED-DE-TODOS-DO-BACKEND-PEDE-PELA-FILA-DO-CONTROLE-01, o resto do mesmo defeito: o `set_led`,
-o `set_player_leds` e o «Todos» do `apply_output_defaults` (o UDP sem endereço, o co-op e a
-extensão por `plugin_api`) escreviam cada controle pelo `_led_na_vez`, no fio de quem chama. Agora
-cada controle recebe o pedido na fila dele. MORDIDA: o `_for_each_led` de volta ao `_led_na_vez`
-reprova pela frase «a luz parou o laço» e o aviso de modo perde a ordem se a fila juntar o aceso
-e o apagado.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -51,8 +27,6 @@ ESPERA_DA_FILA_S = 8.0
 
 
 class _NoDeLed:
-    """A classe LED do kernel de um controle: cada escrita dorme e guarda a cor com a hora."""
-
     def __init__(self, atraso: float, *, quebrado: bool = False) -> None:
         self.atraso = atraso
         self.quebrado = quebrado
@@ -147,7 +121,6 @@ class _Handlers(IpcHandlersMixin):
 
 
 async def _medir_o_laco(mandar: Any) -> float:
-    """Roda `mandar` por `DURACAO_S` com o tique de 5 ms ao lado; devolve o pior atraso."""
     store = StateStore()
     medidor = lc._MedidorDoTique(store)
     fim = time.monotonic() + DURACAO_S
@@ -182,8 +155,6 @@ def _udp(mesa: _Mesa, store: StateStore) -> UdpHandler:
 
 @pytest.mark.asyncio
 async def test_sessenta_rgbupdate_por_segundo_nao_param_o_laco(mesa: _Mesa) -> None:
-    """60 RGBUpdate/s para os quatro jogadores: o laço não espera o nó lento de P1 e P3, e a cor
-    de P2 e P4 (que escrevem na hora) não espera a de P1 e P3."""
     store = StateStore()
     udp = _udp(mesa, store)
     ultimas: dict[str, tuple[int, int, int]] = {}
@@ -218,8 +189,6 @@ async def test_sessenta_rgbupdate_por_segundo_nao_param_o_laco(mesa: _Mesa) -> N
 async def test_o_led_da_extensao_pelo_ipc_nao_para_o_laco_e_responde_o_que_saiu(
     mesa: _Mesa,
 ) -> None:
-    """O `led.set` da camada da extensão em P1 (cabo) e P3 (rádio), lentos: o laço segue, e a
-    resposta espera a escrita e diz onde a cor saiu."""
     handlers = _Handlers(mesa.ctl)
     respostas: list[dict[str, Any]] = []
 
@@ -246,12 +215,6 @@ async def test_o_led_da_extensao_pelo_ipc_nao_para_o_laco_e_responde_o_que_saiu(
 async def test_a_cor_de_todos_pela_janela_nao_para_o_laco_e_chega_aos_quatro(
     mesa: _Mesa,
 ) -> None:
-    """O `led.set` sem `uniq` (o «Todos» da janela) registra a cor em cada controle e espera as
-    quatro escritas juntas pela fila de cada um: o laço segue com P1 (cabo) e P3 (rádio) lentos,
-    e a resposta diz os quatro.
-
-    MORDIDA: o `set_led` ou o `_registrar_em_todos` de volta ao fio do laço o param.
-    """
     handlers = _Handlers(mesa.ctl)
     handlers._uniqs_conectados = lambda: list(MACS)  # type: ignore[method-assign]
     respostas: list[dict[str, Any]] = []
@@ -273,11 +236,6 @@ async def test_a_cor_de_todos_pela_janela_nao_para_o_laco_e_chega_aos_quatro(
 async def test_o_registro_de_todos_espera_as_quatro_escritas_sem_parar_o_laco(
     mesa: _Mesa,
 ) -> None:
-    """O registro da cor de «Todos» em cada controle (`_registrar_em_todos`, também do número)
-    espera as quatro escritas juntas pela fila de cada uma: o laço segue com P1 e P3 lentos.
-
-    MORDIDA: o `apply_output_for` síncrono no `_registrar_em_todos` para o laço.
-    """
     handlers = _Handlers(mesa.ctl)
     handlers._uniqs_conectados = lambda: list(MACS)  # type: ignore[method-assign]
     aplicados: list[list[str]] = []
@@ -296,7 +254,6 @@ async def test_o_registro_de_todos_espera_as_quatro_escritas_sem_parar_o_laco(
 
 @pytest.mark.asyncio
 async def test_o_soltar_da_extensao_espera_a_escrita_sem_parar_o_laco(mesa: _Mesa) -> None:
-    """Soltar a cor da extensão devolve a do perfil pela fila, e o laço segue durante a escrita."""
     handlers = _Handlers(mesa.ctl)
     await asyncio.to_thread(mesa.ctl.apply_output_for, MACS[0], OutputSpec(led=(9, 9, 9)))
     await handlers._handle_led_set(
@@ -316,8 +273,6 @@ async def test_o_soltar_da_extensao_espera_a_escrita_sem_parar_o_laco(mesa: _Mes
 
 @pytest.mark.asyncio
 async def test_a_cor_que_nao_saiu_conta_o_erro_do_udp_e_a_resposta_do_ipc_nao_afirma() -> None:
-    """O nó quebrado de P1: o UDP conta `udp.error.RGBUpdate` quando a palavra chega, e o IPC
-    responde sem `aplicado_em`. P2, sem defeito, segue escrevendo."""
     mesa = _Mesa(quebrados=(True, False, False, False))
     try:
         store = StateStore()
@@ -336,8 +291,6 @@ async def test_a_cor_que_nao_saiu_conta_o_erro_do_udp_e_a_resposta_do_ipc_nao_af
 
 
 def test_o_vigia_reafirma_os_controles_em_paralelo_fora_do_laco() -> None:
-    """`reafirmar_barra_e_numero` (o vigia, que roda no pool) pede pela fila de cada controle e
-    espera todas juntas: P3 e P4 (rádio), lentos, custam um atraso, não a soma dos dois."""
     mesa = _Mesa(atrasos=(0.5,) * 4)
 
     def _cronometrar(alvos: tuple[str, ...]) -> tuple[float, dict[str, bool]]:
@@ -360,7 +313,6 @@ def test_o_vigia_reafirma_os_controles_em_paralelo_fora_do_laco() -> None:
 
 
 def test_o_aviso_de_modo_devolve_a_cor_pela_fila(mesa: _Mesa) -> None:
-    """`restaurar_lightbar_do_perfil` só usa o resultado no diário: pede pela fila e volta."""
     inicio = time.monotonic()
     devolvidos = mesa.ctl.restaurar_lightbar_do_perfil()
     assert time.monotonic() - inicio < 0.2, "o aviso de modo esperou a escrita"
@@ -371,9 +323,6 @@ def test_o_aviso_de_modo_devolve_a_cor_pela_fila(mesa: _Mesa) -> None:
 
 @pytest.mark.asyncio
 async def test_o_led_de_todos_do_backend_nao_para_o_laco_e_chega_aos_quatro(mesa: _Mesa) -> None:
-    """60 `set_led` e 60 `set_player_leds` por segundo no fio do laço (o que o UDP sem endereço, o
-    co-op e o `plugin_api` fazem), P1 e P3 lentos: o laço segue, e a última cor e o último número
-    chegam aos quatro controles quando a fila esvazia."""
     bits = (True, False, True, False, True)
 
     async def mandar(fim: float) -> None:
@@ -396,7 +345,6 @@ async def test_o_led_de_todos_do_backend_nao_para_o_laco_e_chega_aos_quatro(mesa
 
 @pytest.mark.asyncio
 async def test_o_padrao_de_todos_do_backend_nao_para_o_laco(mesa: _Mesa) -> None:
-    """O «Todos» do `apply_output_defaults` (cor e número) pelo laço, P1 e P3 lentos."""
     bits = (False, True, False, True, False)
 
     async def mandar(fim: float) -> None:
@@ -413,7 +361,6 @@ async def test_o_padrao_de_todos_do_backend_nao_para_o_laco(mesa: _Mesa) -> None
 
 
 def test_o_aceso_e_o_apagado_do_aviso_de_modo_saem_os_dois_pela_fila(mesa: _Mesa) -> None:
-    """A fila não junta o aceso e o apagado do aviso de modo: o nó vê a cor e depois o preto."""
     mesa.ctl.pintar_lightbar_sem_lembrar((200, 0, 0))
     mesa.ctl.pintar_lightbar_sem_lembrar((0, 0, 0))
     mesa.esperar_a_luz()
@@ -431,9 +378,6 @@ def test_a_cor_de_todos_com_o_nó_lento_volta_antes_da_escrita(mesa: _Mesa) -> N
 
 @pytest.mark.asyncio
 async def test_o_rgbupdate_e_o_playerled_sem_endereco_do_udp_nao_param_o_laco(mesa: _Mesa) -> None:
-    """O jogo que manda cor e número sem jogador casado (o `sem_endereco` do UDP vai ao «Todos»
-    do backend): 60 por segundo pelo laço, P1 e P3 lentos, o laço segue e os quatro recebem o
-    último. MORDIDA: o `_for_each_led` de volta ao fio de quem chama reprova aqui também."""
     store = StateStore()
     udp = UdpHandler(
         controller=mesa.ctl, store=store, rate_limiter=RateLimiter(10_000, 10_000),

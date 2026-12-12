@@ -1,4 +1,3 @@
-"""STEAM-FORA-DO-SERVICO-01 — o aplicativo da pessoa nasce fora do serviço do Hefesto."""
 from __future__ import annotations
 
 import ast
@@ -36,8 +35,6 @@ _DENTRO_DO_SERVICO = fds.Contexto(
 
 
 class _Executar:
-    """O ``systemd-run`` de mentira: anota a linha e devolve o que mandarem."""
-
     def __init__(self, *codigos: int, erro: str = "") -> None:
         self.codigos = list(codigos) or [0]
         self.erro = erro
@@ -58,7 +55,6 @@ def _popen_proibido(*_a: Any, **_k: Any) -> object:
 def _a_steam_pelo_gerenciador(
     monkeypatch: pytest.MonkeyPatch, executar: _Executar, *, de_pe_antes: bool = False
 ) -> None:
-    """O PS de dentro do serviço: o dono reabre, e a Steam fica de pé quando o pedido sai."""
     monkeypatch.setattr(slo.shutil, "which", lambda n: f"/usr/bin/{n}")
     monkeypatch.setattr(slo, "processos_da_steam", lambda *a, **k: [])
     monkeypatch.setattr(slo, "steam_running", lambda: de_pe_antes or bool(executar.chamadas))
@@ -72,8 +68,6 @@ def _depois_do_traco(cmd: list[str]) -> list[str]:
 
 
 class TestADoDaemonNasceFora:
-    """MORDE: troque o ``fora_do_servico.abrir`` do ``reopen_steam`` pelo ``Popen``."""
-
     @pytest.mark.parametrize("de_pe_antes", [False, True], ids=["fechada", "de_pe"])
     def test_a_steam_do_botao_ps_nasce_numa_unidade(
         self, de_pe_antes: bool, monkeypatch: pytest.MonkeyPatch
@@ -98,7 +92,6 @@ class TestADoDaemonNasceFora:
     def test_o_comando_proprio_do_ps_nasce_fora(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O ``custom`` do PS é o programa DO USUÁRIO, e mora no mesmo serviço."""
         chamadas: list[dict[str, Any]] = []
 
         def _abrir(argv: Sequence[str], **kwargs: Any) -> fds.Abertura:
@@ -123,7 +116,6 @@ class TestADoDaemonNasceFora:
         assert "VIRTUAL_ENV" not in chamadas[0]["env"]
 
     def test_o_servico_do_daemon_herda_e_o_painel_nao(self) -> None:
-        """A pergunta que decide, com os três números medidos em 26/09."""
         assert fds.motivo_de_herdar(
             cgroup=_CGROUP_DO_DAEMON, nice=5, oom=200, oom_do_gerenciador=100
         ) == "dentro do serviço hefesto-dualsense4unix.service"
@@ -138,7 +130,6 @@ class TestADoDaemonNasceFora:
         ) == "oom_score_adj 200"
 
     def test_o_contexto_le_o_proc_e_o_piso_do_gerenciador(self, tmp_path: Path) -> None:
-        """``contexto_atual`` lê ``/proc/self`` e acha o oom do gerenciador."""
         proc = tmp_path / "proc"
         (proc / "self").mkdir(parents=True)
         (proc / "self" / "cgroup").write_text(f"0::{_CGROUP_DO_DAEMON}\n")
@@ -168,7 +159,6 @@ class TestADoDaemonNasceFora:
 
 
 def _ambiente_do_filho(cmd: list[str], do_gerenciador: Mapping[str, str]) -> dict[str, str]:
-    """O ambiente que o gerenciador monta para a unidade (``systemd.exec(5)``)."""
     env = dict(do_gerenciador)
     env["INVOCATION_ID"] = "da-unidade-nova"
     for arg in cmd[: cmd.index("--")]:
@@ -183,8 +173,6 @@ def _ambiente_do_filho(cmd: list[str], do_gerenciador: Mapping[str, str]) -> dic
 
 
 class TestOAmbienteChegaAoFilho:
-    """MORDE: mande ``os.environ`` em vez de ``ambiente_limpo(os.environ)`` no"""
-
     @pytest.fixture()
     def daemon_sujo(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, str]:
         venv = tmp_path / "venv"
@@ -232,7 +220,6 @@ class TestOAmbienteChegaAoFilho:
         assert filho["COM_DOLAR"] == "a$b"
 
     def test_variavel_que_o_systemd_run_recusaria_fica_de_fora(self) -> None:
-        """Uma só recusada derrubaria a abertura inteira (medido:"""
         mantidas, fora = fds.ambiente_da_unidade(
             {
                 "BASH_FUNC_x%%": "() { :; }",
@@ -246,7 +233,6 @@ class TestOAmbienteChegaAoFilho:
         assert fora == ("BASH_FUNC_x%%", "COM_QUEBRA", "SURROGATE")
 
     def test_o_dolar_do_comando_nao_vira_variavel(self) -> None:
-        """O gerenciador expande ``$NOME`` no ``ExecStart``; ``$$`` é o ``$``."""
         cmd = fds.argv_da_unidade(
             ["prog", "a$b", "${HOME}"], {}, unidade="u.service", forma="ExitType=cgroup", oom=None
         )
@@ -254,7 +240,6 @@ class TestOAmbienteChegaAoFilho:
         assert not any(a.startswith("--property=OOMScoreAdjust") for a in cmd)
 
     def test_a_pasta_de_trabalho_vem_so_de_quem_a_passa(self, tmp_path: Path) -> None:
-        """MORDIDA: tirar o ``--working-directory`` da linha."""
         sem = fds.argv_da_unidade(["prog"], {}, unidade="u.service", forma="ExitType=cgroup",
                                   oom=None)
         com = fds.argv_da_unidade(["prog"], {}, unidade="u.service", forma="ExitType=cgroup",
@@ -293,7 +278,6 @@ class TestOPopenDeSempre:
         assert executar.chamadas == []
 
     def test_systemd_antigo_cai_no_killmode_process(self) -> None:
-        """Antes do systemd 250 o ``ExitType`` não existe (``Unknown"""
         executar = _Executar(1, 0, erro="Unknown assignment: ExitType=cgroup")
         ab = fds.abrir(["steam"], env={}, contexto=_DENTRO_DO_SERVICO,
                        executar=executar, popen=_popen_proibido)
@@ -322,7 +306,6 @@ class TestOPopenDeSempre:
     def test_o_systemd_run_de_verdade_espera_o_teto_do_dono(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O botão PS chama o ``abrir`` no fio do gesto: a espera é a do dono, com teto."""
         esperas: dict[str, float] = {}
 
         def _run(cmd: Sequence[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
@@ -335,14 +318,6 @@ class TestOPopenDeSempre:
         assert esperas["systemd-run"] == fds.ESPERA_DO_SYSTEMD_RUN_S
 
     def test_o_programa_numa_str_nao_se_parte_em_letras(self) -> None:
-        """O ``Popen`` aceita o programa sozinho numa ``str`` (sem ``shell``),
-        e o ``ps_button_command`` chega assim quando um ``daemon.reload``
-        manda texto: o ``replace`` do ``config_overrides`` não confere tipo
-        (``ipc_handlers.py``). ``list("steam")`` daria cinco argumentos.
-
-        MORDE: tire a normalização do começo do ``abrir`` e as duas
-        comparações reprovam com ``['s', 't', 'e', 'a', 'm']``.
-        """
         executar = _Executar(0)
         fds.abrir("steam", env={}, contexto=_DENTRO_DO_SERVICO,
                   executar=executar, popen=_popen_proibido)
@@ -358,7 +333,6 @@ class TestASuiteNaoAbreUnidade:
     def test_o_systemd_run_de_verdade_recusa_sob_a_suite(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """MORDE: tire a pergunta ``_a_suite_esta_rodando`` do"""
 
         def _run_proibido(*_a: Any, **_k: Any) -> Any:
             raise AssertionError("a suíte chegou ao gerenciador de verdade")
@@ -381,7 +355,6 @@ _PEDEM_AO_DONO = frozenset({_INTEGRACOES / "steam_launcher.py"})
 
 @pytest.mark.parametrize("arquivo", list(_DONOS), ids=lambda p: p.name)
 def test_nenhum_aplicativo_nasce_por_popen_fora_do_dono(arquivo: Path) -> None:
-    """Um ``Popen`` novo num destes módulos reprova aqui: quem abre aplicativo"""
     arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
     popens = [
         no for no in ast.walk(arvore)

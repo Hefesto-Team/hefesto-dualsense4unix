@@ -1,4 +1,3 @@
-"""O ``battery.change`` de cada controle, com um debouncer cada; os plugins, o do primário."""
 from __future__ import annotations
 
 from typing import Any

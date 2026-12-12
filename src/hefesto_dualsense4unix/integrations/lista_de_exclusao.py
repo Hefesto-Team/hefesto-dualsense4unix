@@ -1,72 +1,3 @@
-"""A lista de exclusão do Hefesto — OS-LANCADORES-IGUAIS-E-A-LISTA-DE-EXCLUSAO-01.
-
-**O QUE A LISTA É, em uma frase (a do §3 da sprint):** o jogo que está aqui vê o
-controle como se o Hefesto não estivesse instalado.
-
-O pedido do produto, de 21/09/2026, olhando a aba Lançadores: adicionar o jogo à
-lista de exclusão do Hefesto, cujo objetivo é garantir que tal jogo não use
-nenhuma feature do Hefesto.
-
-ESTA LISTA É UM GUARDA-CHUVA, e não um nono leitor
---------------------------------------------------
-Duas listas por feature já existiam, cada uma com dono, leitor e régua (medido
-na E0, §10.1 da sprint):
-
-- ``pino`` — o Proton pinado; dono: ``proton_pin.nomear_fora_do_pino``;
-- ``atalho`` — o atalho de inicialização; dono:
-  ``steam_launch_options.marcar_jogo_sem_wrapper``.
-
-**A LISTA DO STEAM INPUT NÃO ENTRA, e chegou a entrar.** A primeira redação
-deste módulo punha o jogo excluído também no ``steam_input_apps.txt``, lendo o
-rótulo ``launch_env.ESTADO_ALLOWLIST_STEAM_INPUT`` («físico é o único
-dispositivo»). O rótulo é anterior à decisão de 09/08/2026
-(ESCONDER-EM-VEZ-DE-SAIR-01): desde então a marca **esconde o físico e mantém os
-virtuais de pé** — *"a allowlist do Steam Input NÃO tira o Hefesto da frente"*
-(`gamepad.set_steam_input_exception`). Escrever na allowlist deixaria o Hefesto NA
-FRENTE do jogo que o usuário excluiu. Esta lista não toca na do Steam Input, em
-nenhum sentido.
-
-Desde 19/10/2026 ninguém escreve na lista: o «Excluir» saiu com a aba antiga
-(O-QUE-A-07-ANTIGA-FAZIA-SEM-TELA-VOLTA-OU-SAI-01). Os leitores seguem lendo a
-lista do disco, e o ``tirar`` sai das listas em que a entrada escreveu.
-
-FORA DA STEAM, O AMBIENTE (01/10/2026). O jogo do Heroic com a mesma janela
-ganha a lista própria de ambiente sem o que é nosso (o Heroic monta
-`{...globais, ...do jogo}`), e a entrada guarda o «antes» do jogo em ``heroic``;
-a caixa do Flatpak de um emulador excluído perde o ambiente inteiro. A carona
-de cada transição (`cura_por_estrada.curar_todas_as_estradas`) pergunta a esta
-lista o que pular (:func:`o_que_a_carona_pula`), e a do device KS também
-(:func:`prefixos_excluidos`). Desde 02/10/2026 (A-EXCLUSAO-MORA-NA-CAMADA-DO-JOGO-01)
-o jogo do Lutris Flatpak com a mesma janela ganha a camada dele (o
-`system.env` do `.yml`, cobrindo a caixa, que é de todos os jogos), com o
-«antes» em ``lutris``; e o prefixo do Heroic que outro jogo divide fica com o
-que é nosso (:func:`prefixos_excluidos`). Os donos dos arquivos continuam sendo os de
-sempre; esta lista só diz QUAIS jogos. A alternativa (cada feature aprender a
-perguntar a esta lista) faria oito donos lerem um arquivo novo, e o primeiro que
-esquecesse deixaria uma feature viva num jogo que o usuário excluiu.
-
-TIRAR DEVOLVE SÓ O QUE ESTA LISTA ESCREVEU
-------------------------------------------
-Se o jogo já estava numa das duas por escolha do usuário antes de ser excluído, ele
-continua lá depois do «Tirar». Quem diz de quem era a linha é o próprio dono:
-``"adicionado"`` quer dizer que a escrita foi nossa; ``"ja_estava"`` quer dizer
-que era do usuário. A entrada guarda só as listas em que NÓS escrevemos
-(``escritas``), e o «Tirar» só sai dessas. Sem isso, excluir e tirar apagaria uma
-escolha anterior do usuário, calado — a exclusão viraria borracha.
-
-A CHAVE É A IDENTIDADE DA JANELA
---------------------------------
-``steam_app_<N>`` para a Steam e para todo jogo pelo umu, que é o que
-``identidade_de_janela`` devolve e o endereço que o daemon vê em foco. As duas
-listas falam só dígitos, então só uma chave com ``N`` as alcança; o atalho e o
-pino são features só da Steam, e um jogo sem ``N`` não tem o que tirar ali. Os
-emuladores entram com a chave do PROCESSO — um processo para todas as ROMs, e a
-exclusão vale para o emulador inteiro (§4.3 da sprint).
-
-NUNCA LEVANTA. Um arquivo torto não é sobrescrito: é recusado com ``"erro"``,
-porque sobrescrevê-lo apagaria a lista inteira.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -88,7 +19,6 @@ from hefesto_dualsense4unix.utils.leitura_pela_assinatura import LeituraPelaAssi
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import BibliotecaDoLancador
 
-RELPATH = "hefesto-dualsense4unix/lista_de_exclusao.json"
 FORMATO = 1
 
 LISTAS: tuple[str, ...] = ("pino", "atalho")
@@ -99,20 +29,16 @@ PREFIXO_DO_EMULADOR = "emulador:"
 
 
 def caminho(config_home: Path | None = None) -> Path:
-    """``$XDG_CONFIG_HOME/hefesto-dualsense4unix/lista_de_exclusao.json``."""
     return cpe.caminho_da_lista(config_home)
 
 
 def appid_da_chave(chave: str) -> str | None:
-    """O ``N`` de ``steam_app_<N>``, ou ``None`` — e só então as duas listas."""
     m = _STEAM_APP.match(chave.strip())
     return m.group(1) if m else None
 
 
 @dataclass(frozen=True)
 class Entrada:
-    """UM jogo excluído."""
-
     chave: str
     lancador: str
     nome: str
@@ -131,7 +57,7 @@ _TIRAR: dict[str, Callable[[str], str]] = {
 
 
 class _ArquivoTortoError(Exception):
-    """O JSON existe e não se lê — recusa, nunca sobrescreve."""
+    ...
 
 
 def _ler_cru(destino: Path) -> list[Entrada]:
@@ -163,7 +89,6 @@ def _ler_cru(destino: Path) -> list[Entrada]:
 
 
 def _como_dado(e: Entrada) -> dict[str, object]:
-    """A entrada como vai ao JSON — sem a chave ``heroic`` quando vazia."""
     dado: dict[str, object] = asdict(e)
     dado.pop("heroic", None)
     dado.pop("lutris", None)
@@ -197,7 +122,6 @@ _ode.ao_desarmar(_LISTA_PELA_ASSINATURA.esquecer)
 
 
 def _ler_para_o_tique(config_home: Path | None = None) -> list[Entrada]:
-    """A lista que o `contem` consulta: pela assinatura com o dono armado."""
     if not _ode.armado():
         return ler(config_home)
     try:
@@ -207,7 +131,6 @@ def _ler_para_o_tique(config_home: Path | None = None) -> list[Entrada]:
 
 
 def ler(config_home: Path | None = None) -> list[Entrada]:
-    """Os jogos excluídos. Arquivo ausente ou torto = lista vazia. Nunca levanta."""
     try:
         return _ler_cru(caminho(config_home))
     except (_ArquivoTortoError, OSError):
@@ -215,12 +138,10 @@ def ler(config_home: Path | None = None) -> list[Entrada]:
 
 
 def e_caixa(chave: str) -> bool:
-    """A chave é de um emulador (``emulador:<cartão>``): um processo, uma caixa."""
     return chave.strip().startswith(PREFIXO_DO_EMULADOR)
 
 
 def o_que_a_carona_pula(config_home: Path | None = None) -> cpe.NaExclusao:
-    """O que `cura_por_estrada.curar_todas_as_estradas` não escreve."""
     entradas = ler(config_home)
     return cpe.NaExclusao(
         caixas=frozenset(j.casefold() for e in entradas if e_caixa(e.chave)
@@ -230,11 +151,6 @@ def o_que_a_carona_pula(config_home: Path | None = None) -> cpe.NaExclusao:
 
 
 def anotar_os_ymls(ymls: Iterable[cpe.YmlDoJogo], config_home: Path | None = None) -> str:
-    """A carona escreveu de novo nestes `.yml`: o registro da volta acompanha.
-
-    Status: ``"nada"`` | ``"feito"`` | ``"ocupada"`` (a trava não veio no prazo) |
-    ``"erro"``.
-    """
     novos = {y.arquivo: y for y in ymls}
     if not novos:
         return "nada"
@@ -277,7 +193,6 @@ def _resolvido(caminho: str | Path) -> Path | None:
 
 
 def _o_censo_do_heroic(casa: Path) -> BibliotecaDoLancador | None:
-    """A biblioteca que o censo lê nesta casa do Heroic; ``None`` = o censo levantou."""
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     try:
@@ -287,17 +202,14 @@ def _o_censo_do_heroic(casa: Path) -> BibliotecaDoLancador | None:
 
 
 def _responde_pelo_instalado(biblioteca: BibliotecaDoLancador | None) -> bool:
-    """O censo leu jogo e voltou sem erro: só então ele TIRA morador."""
     return biblioteca is not None and bool(biblioteca.jogos) and not biblioteca.erros
 
 
 def _moradores(prefixo: Path, casa: Path) -> set[str]:
-    """Os `app_name` dos jogos do Heroic que moram neste prefixo (resolvido)."""
     return _moradores_e_o_censo(prefixo, casa)[0]
 
 
 def _moradores_e_o_censo(prefixo: Path, casa: Path) -> tuple[set[str], bool]:
-    """``(os moradores deste prefixo, o censo leu)``."""
     biblioteca = _o_censo_do_heroic(casa)
     leu = _responde_pelo_instalado(biblioteca)
     desinstalados = ({j.chave for j in biblioteca.jogos if not j.instalado}
@@ -340,7 +252,6 @@ def _moradores_e_o_censo(prefixo: Path, casa: Path) -> tuple[set[str], bool]:
 
 
 def prefixos_excluidos(config_home: Path | None = None) -> frozenset[Path]:
-    """Os prefixos dos jogos excluídos do Heroic em que TODO morador está excluído."""
     excluidos: dict[Path, set[str]] = {}
     candidatos: dict[Path, Path] = {}
     for e in ler(config_home):
@@ -372,12 +283,10 @@ def prefixos_excluidos(config_home: Path | None = None) -> frozenset[Path]:
 
 
 def appids(config_home: Path | None = None) -> list[str]:
-    """Os appids da Steam (e do umu) excluídos — o que os donos por appid leem."""
     return [a for a in (appid_da_chave(e.chave) for e in ler(config_home)) if a]
 
 
 def contem(chave: str, config_home: Path | None = None) -> bool:
-    """Esta classe de janela está excluída — pela chave ou por uma das janelas?"""
     alvo = chave.strip()
     if not alvo:
         return False
@@ -389,12 +298,6 @@ def contem(chave: str, config_home: Path | None = None) -> bool:
 
 
 def tirar(chave: str, *, config_home: Path | None = None, lar: Path | None = None) -> str:
-    """Devolve o jogo ao Hefesto.
-
-    Status: ``"removido"`` | ``"nao_estava"`` | ``"ocupada"`` (a trava não veio no
-    prazo da janela) | ``"ilegivel"`` (a lista existe e não se lê) | ``"erro"``
-    (o resto). ``"ocupada"`` e ``"ilegivel"`` voltam antes de qualquer escrita.
-    """
     alvo = chave.strip()
     destino = caminho(config_home)
     with cpe.trava_da_lista(destino) as na_mao:
@@ -402,7 +305,6 @@ def tirar(chave: str, *, config_home: Path | None = None, lar: Path | None = Non
 
 
 def _tirar_na_trava(alvo: str, destino: Path, lar: Path | None) -> str:
-    """O corpo de :func:`tirar`, com a trava na mão (a carona entra na trava)."""
     try:
         atuais = _ler_cru(destino)
     except _ArquivoTortoError:

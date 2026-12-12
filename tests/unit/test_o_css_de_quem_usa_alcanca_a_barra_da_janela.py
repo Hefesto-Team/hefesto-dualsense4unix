@@ -1,19 +1,3 @@
-"""O CSS de quem usa alcança a barra da janela, que é GTK e fica fora da página.
-
-A regra que começa por ``headerbar`` vale na barra; a régua não a deixa esconder nem empurrar
-os botões, a declaração que o GTK não entende fica de fora sozinha, e o CSS desligado devolve a
-barra ao padrão.
-
-Mordidas:
-- o ``vestir_a_barra_de_quem_usa`` que carrega vazio reprova
-  ``test_o_css_pinta_o_botao_e_desligar_devolve_o_padrao``;
-- o ``_conferir_na_janela`` que não confere reprova ``test_a_regua_nao_deixa_a_barra_sem_saida``;
-- o ``_VAR`` que não troca reprova
-  ``test_o_token_do_tema_vira_a_cor_e_o_que_o_gtk_nao_entende_sai``;
-- o ``trocar_o_tema`` sem o ``vestir_a_barra_de_quem_usa`` reprova
-  ``test_ligar_e_desligar_o_css_repinta_a_barra_sem_reabrir``.
-"""
-
 from __future__ import annotations
 
 import time
@@ -45,7 +29,6 @@ headerbar .title { font-weight: bold !important; }
     ("\nheaderbar { min-height: 200px; }", "Linha 2: grande demais"),
 ])
 def test_a_regua_nao_deixa_a_barra_sem_saida(css: str, curta: str) -> None:
-    """A prova da D-3010-O-CSS-DE-QUEM-USA-ALCANCA-A-JANELA-INTEIRA."""
     with pytest.raises(meu_css.CssRecusadoError) as recusa:
         meu_css.aplicar(css)
     assert recusa.value.curta == curta
@@ -94,7 +77,6 @@ def _fundo(botao: object) -> str:
 
 
 def test_o_css_pinta_o_botao_e_desligar_devolve_o_padrao(barra: tuple) -> None:
-    """A prova da D-3010-O-CSS-DE-QUEM-USA-ALCANCA-A-JANELA-INTEIRA."""
     _barra, botoes, provedor = barra
     fechar, minimizar = botoes["fechar"], botoes["minimizar"]
     assert fechar.get_style_context().has_class("fechar")

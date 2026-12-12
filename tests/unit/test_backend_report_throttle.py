@@ -1,20 +1,3 @@
-"""BUG-MULTI-CONTROLLER-BT-CRC-CONTENTION-01 — o loop sendReport da pydualsense
-roda sem pausa (na taxa do controle), e com 2+ controles as threads saturam o
-controlador USB compartilhado, degradando o link Bluetooth (CRC fails → output do
-BT morre). `_PinnedPyDualSense` sobrescreve sendReport para throttlar o ciclo
-read+write a ~125Hz (REPORT_THREAD_THROTTLE_SEC), o que basta para o output e
-elimina a contenção.
-
-O throttle marca a SAÍDA. A entrada (o botão do microfone e o bit de mudo, que
-só chegam por este laço) não envelhece com ele porque a volta esvazia a fila do
-hidraw (O-BOTAO-DO-MIC-CHEGA-NA-HORA-01, 29/09/2026; a régua da idade é
-`test_o_botao_do_mic_chega_na_hora.py`). Esta linha dizia que a entrada vinha do
-evdev e que throttlar não custava nada: com UMA leitura por volta, custava 63
-voltas de idade (2,1 s com os quatro no rádio).
-
-Estes testes garantem que o throttle não regrida (o flush de output continua
-acontecendo, o sleep usa a constante, e o loop encerra ao baixar ds_thread).
-"""
 from __future__ import annotations
 
 import types
@@ -26,8 +9,6 @@ from hefesto_dualsense4unix.core import backend_pydualsense as bp
 
 
 class _HidDevice:
-    """O `hid_device` do C: só o modo do `hid_read` (nasce bloqueante)."""
-
     def __init__(self) -> None:
         self.bloqueante = True
 
@@ -39,15 +20,12 @@ def _trocar_o_modo(dev: _HidDevice, nonblock: int) -> int:
 
 @pytest.fixture(autouse=True)
 def _o_c_do_hidapi(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O lado C do `hidapi`: o laço troca o modo do handle na primeira volta."""
     monkeypatch.setattr(
         hidapi, "hidapi", types.SimpleNamespace(hid_set_nonblocking=_trocar_o_modo)
     )
 
 
 class _DevComFila:
-    """Um `hidapi.Device` com a fila sempre cheia: todo `read` tem report."""
-
     def __init__(self) -> None:
         self._device = _HidDevice()
 
@@ -56,13 +34,10 @@ class _DevComFila:
 
 
 def test_throttle_default_positivo() -> None:
-    """O throttle vem ligado por default (>0) para já proteger o caso multi."""
     assert bp.REPORT_THREAD_THROTTLE_SEC > 0
 
 
 def test_pinned_override_de_sendreport() -> None:
-    """`_PinnedPyDualSense` sobrescreve o sendReport do upstream (não herda o
-    loop sem pausa)."""
     import pydualsense
 
     assert (
@@ -88,7 +63,6 @@ def _make_inst() -> bp._PinnedPyDualSense:
 def test_sendreport_throttla_e_escreve_so_quando_muda(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Cada ciclo lê e dorme `_throttle_sec`; o write OUT só acontece quando o"""
     inst = _make_inst()
 
     calls = {"read": 0, "write": 0, "sleep": 0}
@@ -126,7 +100,6 @@ def test_sendreport_throttla_e_escreve_so_quando_muda(
 def test_sendreport_keepalive_reescreve_report_identico(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sem mudança no report, o write ainda acontece a cada"""
     inst = _make_inst()
 
     calls = {"write": 0, "sleep": 0}
@@ -157,7 +130,6 @@ def test_sendreport_keepalive_reescreve_report_identico(
 def test_sendreport_mutado_nao_escreve_nem_keepalive(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """FEAT-NATIVE-OUTPUT-MUTE-01: mutado (Modo Nativo), ZERO writes — nem o"""
     inst = _make_inst()
     inst._output_muted = True
 
@@ -189,7 +161,6 @@ def test_sendreport_mutado_nao_escreve_nem_keepalive(
 
 
 def test_set_output_mute_propaga_e_forca_reassert_ao_desmutar() -> None:
-    """Backend propaga o mute a todos os handles; desmutar limpa o dirty-flag"""
     ctl = bp.PyDualSenseController()
 
     class _FakeHandle:
@@ -211,7 +182,6 @@ def test_set_output_mute_propaga_e_forca_reassert_ao_desmutar() -> None:
 
 
 def test_sendreport_encerra_em_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
-    """OSError (device sumiu) marca desconectado e sai do loop sem vazar a thread."""
     inst = bp._PinnedPyDualSense.__new__(bp._PinnedPyDualSense)
     inst.input_report_length = 64
     inst.connected = True

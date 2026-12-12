@@ -1,15 +1,3 @@
-"""O «Excluir» da aba Lançadores antiga, guardado só para os testes semearem o disco.
-
-O-QUE-A-07-ANTIGA-FAZIA-SEM-TELA-VOLTA-OU-SAI-01 (19/10/2026, decidido que saem do produto): o
-``lista_de_exclusao.adicionar`` saiu do produto, sem chamador desde a aba antiga. A lista que ele
-escreveu continua no disco de quem a usou, e os leitores (a carona, o device KS, o ``tirar``, o
-uninstall) continuam lendo-a. Para provar esses leitores, os testes precisam de uma entrada IGUAL à
-que a aba antiga deixava, com as cópias do Heroic e os ``.yml`` do Lutris: por isso a função mora
-aqui, byte a byte a de antes, e não num dublê mais pobre.
-
-Nenhum código de ``src/`` importa este módulo.
-"""
-
 from __future__ import annotations
 
 import json
@@ -43,14 +31,6 @@ def adicionar(
     janelas: tuple[str, ...] = (),
     lar: Path | None = None,
 ) -> str:
-    """Exclui o jogo.
-
-    Status: ``"adicionado"`` | ``"ja_estava"`` | ``"chave_invalida"`` |
-    ``"ocupada"`` (a trava não veio no prazo da janela) | ``"ilegivel"`` (a lista
-    existe e não se lê) | ``"erro"`` (o resto). ``"ocupada"`` e ``"ilegivel"`` voltam
-    antes de qualquer escrita; no ``"erro"`` a Steam, o Heroic ou o Lutris já podem
-    ter recebido a escrita.
-    """
     alvo = chave.strip()
     if not alvo:
         return "chave_invalida"
@@ -67,7 +47,6 @@ def _adicionar_na_trava(
     alvo: str, destino: Path, *, lancador: str, nome: str, nota: str,
     escritas_herdadas: tuple[str, ...], janelas: tuple[str, ...], lar: Path | None,
 ) -> str:
-    """O corpo de :func:`adicionar`, com a trava na mão."""
     try:
         atuais = lx._ler_cru(destino)
     except lx._ArquivoTortoError:
@@ -132,7 +111,6 @@ def _adicionar_na_trava(
 
 
 def jogos_do_heroic_pela_janela(classe: str, lar: Path | None = None) -> list[Path]:
-    """As cópias (`GamesConfig/<app>.json`) dos jogos do Heroic com esta janela."""
     alvo = classe.strip()
     if not alvo:
         return []
@@ -151,11 +129,9 @@ def jogos_do_heroic_pela_janela(classe: str, lar: Path | None = None) -> list[Pa
     return vistos
 
 
-
 def tirar_o_nosso_do_jogo_do_heroic(
     classe: str, *, lar: Path | None = None, pasta_do_ambiente: Path | None = None,
 ) -> tuple[tuple[cpe.CopiaDoJogo, ...], str]:
-    """O jogo do Heroic com esta janela passa a ter a lista própria sem o nosso."""
     feitas: list[cpe.CopiaDoJogo] = []
     status = "nada"
     for alvo in jogos_do_heroic_pela_janela(classe, lar):
@@ -169,12 +145,10 @@ def tirar_o_nosso_do_jogo_do_heroic(
     return tuple(feitas), status
 
 
-
 def tirar_o_nosso_da_caixa(
     app_ids: Iterable[str], *, lar: Path | None = None,
     pasta_do_ambiente: Path | None = None,
 ) -> str:
-    """A caixa do Flatpak destes `app-id` sem o ambiente que é nosso."""
     lar = Path.home() if lar is None else lar
     try:
         registro = cpe.ler_registro(pasta_do_ambiente)
@@ -203,18 +177,11 @@ def tirar_o_nosso_da_caixa(
     return status
 
 
-
 _LUTRIS_FLATPAK = ".var/app/net.lutris.Lutris"
 
 
 def _janela_do_jogo_do_lutris(dados: Path, runner: str, servico: str, numero: str,
                               yml: Path) -> str:
-    """A janela que a aba antiga via no jogo do Lutris: o número da Steam ou o do umu.
-
-    O leitor do Lutris saiu do produto (virou a extensão ``hefesto-mod-lutris``, 19/10/2026); a
-    aba antiga perguntava a ele. Aqui fica só o pedaço que semeia o disco: o serviço ``steam``
-    dá o número direto; o runner ``wine`` (que abre pelo Proton) dá o do ``umu-games.json``.
-    """
     if servico == "steam" and numero.isdigit():
         return f"steam_app_{numero}"
     if runner != "wine" or not yml.is_file():
@@ -232,7 +199,6 @@ def _janela_do_jogo_do_lutris(dados: Path, runner: str, servico: str, numero: st
 
 
 def jogos_do_lutris_pela_janela(classe: str, lar: Path | None = None) -> list[Path]:
-    """Os `.yml` dos jogos do Lutris FLATPAK que anunciam esta janela."""
     alvo = classe.strip()
     raiz = (Path.home() if lar is None else lar) / _LUTRIS_FLATPAK
     dados, config = raiz / "data/lutris", raiz / "config/lutris"
@@ -257,9 +223,7 @@ def jogos_do_lutris_pela_janela(classe: str, lar: Path | None = None) -> list[Pa
     return vistos
 
 
-
 def _cobrir_no_yml(alvo: Path, pares: dict[str, str]) -> cpe.YmlDoJogo | None:
-    """Escreve os pares no `.yml` e devolve o registro da volta. ``None`` = erro."""
     try:
         texto = alvo.read_text(encoding="utf-8")
     except OSError:
@@ -278,11 +242,9 @@ def _cobrir_no_yml(alvo: Path, pares: dict[str, str]) -> cpe.YmlDoJogo | None:
     return cpe.YmlDoJogo(str(alvo), texto, cpe._sha(novo), postos, moldura)
 
 
-
 def tirar_o_nosso_do_jogo_do_lutris(
     classe: str, *, lar: Path | None = None, pasta_do_ambiente: Path | None = None,
 ) -> tuple[tuple[cpe.YmlDoJogo, ...], str]:
-    """O jogo do Lutris Flatpak com esta janela passa a cobrir a caixa."""
     ymls = jogos_do_lutris_pela_janela(classe, lar)
     if not ymls:
         return (), "nada"

@@ -1,32 +1,3 @@
-"""O diário da extensão se lê no menu ⋮.
-
-Sprint O-DIARIO-DA-EXTENSAO-SE-LE-NO-MENU-01. Decisão D-2911-O-DIARIO-DA-EXTENSAO-SE-LE-NO-MENU.
-
-Medido em 06/11/2026: só a última linha do diário aparecia, na dica da chave vermelha; a extensão
-desligada às 23:44 não dizia quem nem quando, e o ``gestos-das-extensoes.log`` ninguém lia na
-tela. A cura: «Diário» entre «Ver permissões» e «Remover», que abre uma janela com uma linha por
-registro (a hora à esquerda, a mais nova em cima): a saída do processo da extensão e os gestos
-que a tocaram, na máscara da casa. Genérico: nenhuma prova cita extensão de verdade.
-
-MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
-
-- a máscara trocada pela identidade reprova
-  ``test_o_endereco_de_cada_controle_sai_mascarado_na_mesa_mista``;
-- o ramo ``diario`` tirado do ``mais_da_modificacao`` reprova
-  ``test_o_clique_em_diario_abre_a_janela_com_o_que_a_extensao_registrou``;
-- o ``("diario", ...)`` tirado do ``ACOES_DO_MENU`` reprova
-  ``test_o_menu_ganha_o_diario_entre_as_permissoes_e_o_remover``;
-- o ``reversed`` tirado do ``ler_o_diario_da_extensao`` reprova
-  ``test_a_mais_nova_vem_primeiro_e_o_teto_corta_as_velhas``;
-- o filtro de ``mod_id`` tirado do ``_a_frase_do_gesto`` reprova
-  ``test_o_gesto_de_outra_extensao_nao_entra_no_diario``;
-- o ``por`` tirado da linha do gesto (``anotar_o_gesto``) reprova
-  ``test_o_diario_diz_quem_desligou_a_tela_a_linha_de_comando_ou_o_hefesto`` e
-  ``test_o_gesto_de_ligar_e_desligar_aparece_em_frase``;
-- a máscara da 07 sem a lista de conhecidos do dono (``a09_sistema.mascarar_com_o_que_a_tela_sabe``
-  trocado por ``formas_do_endereco.mascarar(texto)``) reprova
-  ``test_o_endereco_em_bytes_soltos_sai_mascarado_pelo_dono`` (29/11/2026).
-"""
 from __future__ import annotations
 
 import re
@@ -67,14 +38,13 @@ def _linhas(folha: str) -> list[tuple[str, str]]:
 
 
 def test_o_menu_ganha_o_diario_entre_as_permissoes_e_o_remover() -> None:
-    """D-2911-O-DIARIO-DA-EXTENSAO-SE-LE-NO-MENU."""
     html = exp.menu_html("toque")
     rotulos = re.findall(r">([^<]+)</(?:a|button)>", html)
     assert rotulos == ["Atualizar", "Ver permissões", "Diário", "Remover"]
     assert (f'<a class="btn mini" href="{exp.JANELA_DO_DIARIO}" '
             'data-gesto="mais-da-modificacao" data-v="toque:diario">Diário</a>') in html
     acoes = [a for a, _ in exp.ACOES_DO_MENU]
-    assert acoes[1:4] == ["permissoes", "diario", "remover"]  # (noqa-acento)
+    assert acoes[1:4] == ["permissoes", "diario", "remover"]
 
 
 def test_o_menu_do_configurar_e_o_do_lancador_de_fabrica_tambem_o_trazem() -> None:
@@ -85,7 +55,6 @@ def test_o_menu_do_configurar_e_o_do_lancador_de_fabrica_tambem_o_trazem() -> No
 
 
 def test_a_janela_do_desenho_tem_a_forma_escolhida() -> None:
-    """A opção A de 19/11/2026: a hora à esquerda, uma linha por registro, Fechar no rodapé."""
     janela = exp.janela_do_diario(exp.diario_miolo_html("Minha extensão", exp.DIARIO_DO_DESENHO))
     assert janela.startswith('<div class="tela-nova" id="diario">')
     assert f'id="{exp.ID_DA_JANELA_DO_DIARIO}"' in janela
@@ -97,7 +66,7 @@ def test_a_janela_do_desenho_tem_a_forma_escolhida() -> None:
 
 
 def test_o_clique_em_diario_abre_a_janela_com_o_que_a_extensao_registrou(
-        lar, ctx, tmp_path) -> None:  # noqa: F811
+        lar, ctx, tmp_path) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path))
     _escrever_o_diario(lar, "toque", [
@@ -111,7 +80,7 @@ def test_o_clique_em_diario_abre_a_janela_com_o_que_a_extensao_registrou(
     assert a07._MEXIDA.menu == "toque" and a07._MEXIDA.remover == "", "o menu segue como o desenho"
 
 
-def test_o_gesto_de_ligar_e_desligar_aparece_em_frase(lar, ctx, tmp_path) -> None:  # noqa: F811
+def test_o_gesto_de_ligar_e_desligar_aparece_em_frase(lar, ctx, tmp_path) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path))
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
@@ -123,9 +92,7 @@ def test_o_gesto_de_ligar_e_desligar_aparece_em_frase(lar, ctx, tmp_path) -> Non
     assert not any("→" in t or "[gesto]" in t or "por=" in t for t in textos)
 
 
-def test_o_diario_diz_quem_desligou_a_tela_a_linha_de_comando_ou_o_hefesto(lar) -> None:  # noqa: F811
-    """O defeito medido em 06/11: a desligada não dizia quem. A chave da tela, o comando e o
-    próprio Hefesto (a troca na atualização, o remover) se leem diferentes."""
+def test_o_diario_diz_quem_desligou_a_tela_a_linha_de_comando_ou_o_hefesto(lar) -> None:
     from hefesto_dualsense4unix.mods.instalador import anotar_o_gesto, ler_o_diario_da_extensao
 
     anotar_o_gesto(lar, "desligar", ["toque"], por="tela")
@@ -137,7 +104,7 @@ def test_o_diario_diz_quem_desligou_a_tela_a_linha_de_comando_ou_o_hefesto(lar) 
                       "Desligada na chave da aba Experimental"], textos
 
 
-def test_o_gesto_de_outra_extensao_nao_entra_no_diario(lar, ctx, tmp_path) -> None:  # noqa: F811
+def test_o_gesto_de_outra_extensao_nao_entra_no_diario(lar, ctx, tmp_path) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path))
     _instalar(a07, ctx, _fonte(tmp_path, "luz", nome="Luz"))
@@ -148,8 +115,7 @@ def test_o_gesto_de_outra_extensao_nao_entra_no_diario(lar, ctx, tmp_path) -> No
 
 
 def test_o_endereco_de_cada_controle_sai_mascarado_na_mesa_mista(
-        lar, ctx, tmp_path) -> None:  # noqa: F811
-    """P1 a P4, cabo e rádio: o diário traz o que veio de cada controle, sem endereço de nenhum."""
+        lar, ctx, tmp_path) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path))
     ctx.mesa[:] = [{"uniq": u, "via": via} for u, via in _MESA]
@@ -164,10 +130,8 @@ def test_o_endereco_de_cada_controle_sai_mascarado_na_mesa_mista(
     assert sum("00:00" in t.lower().replace("-", ":") for t in textos) == 4
 
 
-
 def test_o_endereco_em_bytes_soltos_sai_mascarado_pelo_dono(
-        lar, ctx, tmp_path) -> None:  # noqa: F811
-    """Os bytes soltos por espaço o padrão não pega: só a lista de conhecidos do dono do serial."""
+        lar, ctx, tmp_path) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path))
     ctx.mesa[:] = [{"uniq": u, "via": via} for u, via in _MESA]
@@ -179,7 +143,7 @@ def test_o_endereco_em_bytes_soltos_sai_mascarado_pelo_dono(
     for solto in soltos:
         assert solto.lower() not in folha, "a 07 mascarou sem a lista de conhecidos do dono"
 
-def test_a_mais_nova_vem_primeiro_e_o_teto_corta_as_velhas(lar, tmp_path) -> None:  # noqa: F811
+def test_a_mais_nova_vem_primeiro_e_o_teto_corta_as_velhas(lar, tmp_path) -> None:
     from hefesto_dualsense4unix.mods.instalador import ler_o_diario_da_extensao
 
     _escrever_o_diario(lar, "toque", [
@@ -189,7 +153,7 @@ def test_a_mais_nova_vem_primeiro_e_o_teto_corta_as_velhas(lar, tmp_path) -> Non
     assert lidas[0].hora == "05/11 10:29"
 
 
-def test_a_pilha_sem_hora_herda_a_da_linha_de_cima(lar) -> None:  # noqa: F811
+def test_a_pilha_sem_hora_herda_a_da_linha_de_cima(lar) -> None:
     from hefesto_dualsense4unix.mods.instalador import ler_o_diario_da_extensao
 
     _escrever_o_diario(lar, "toque", [
@@ -198,7 +162,7 @@ def test_a_pilha_sem_hora_herda_a_da_linha_de_cima(lar) -> None:  # noqa: F811
         'File "x.py", line 1', "Traceback (most recent call last):"]
 
 
-def test_sem_diario_a_janela_abre_vazia_e_nao_levanta(lar, ctx, tmp_path) -> None:  # noqa: F811
+def test_sem_diario_a_janela_abre_vazia_e_nao_levanta(lar, ctx, tmp_path) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path))
     lar.diario_dos_gestos.unlink(missing_ok=True)
@@ -206,7 +170,7 @@ def test_sem_diario_a_janela_abre_vazia_e_nao_levanta(lar, ctx, tmp_path) -> Non
     assert "lc-linha" not in folha and "Diário · Toque" in folha
 
 
-def test_diario_que_e_link_para_fora_nao_e_lido(lar, tmp_path) -> None:  # noqa: F811
+def test_diario_que_e_link_para_fora_nao_e_lido(lar, tmp_path) -> None:
     from hefesto_dualsense4unix.mods.instalador import ler_o_diario_da_extensao
     from hefesto_dualsense4unix.mods.supervisor import DIARIO_DA_MODIFICACAO
 
@@ -218,7 +182,7 @@ def test_diario_que_e_link_para_fora_nao_e_lido(lar, tmp_path) -> None:  # noqa:
     assert ler_o_diario_da_extensao("toque", lugares=lar) == []
 
 
-def test_id_que_nao_e_de_extensao_recusa(lar) -> None:  # noqa: F811
+def test_id_que_nao_e_de_extensao_recusa(lar) -> None:
     from hefesto_dualsense4unix.mods.instalador import (
         InstalacaoRecusadaError,
         ler_o_diario_da_extensao,

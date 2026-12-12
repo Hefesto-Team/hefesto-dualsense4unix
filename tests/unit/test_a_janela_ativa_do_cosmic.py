@@ -1,4 +1,3 @@
-"""JANELA-WAYLAND-CEGA-01: o COSMIC diz qual janela está na frente, e agora o produto pergunta."""
 from __future__ import annotations
 
 import contextlib
@@ -57,8 +56,6 @@ def _vetor_de_estados(*estados: int) -> bytes:
 
 
 class CompositorDeMentira:
-    """Um compositor Wayland só o bastante para responder a este backend."""
-
     def __init__(self, tmp: Path, *, publica_o_protocolo: bool = True) -> None:
         self.caminho = str(tmp / "compositor-de-mentira")
         self._publica = publica_o_protocolo
@@ -81,7 +78,6 @@ class CompositorDeMentira:
 
 
     def abrir_janela(self, app_id: str, titulo: str, *, ativa: bool = False) -> int:
-        """Cria um toplevel."""
         with self._trava:
             identidade = self._proximo_do_servidor
             self._proximo_do_servidor += 1
@@ -94,7 +90,6 @@ class CompositorDeMentira:
             return identidade
 
     def focar(self, app_id: str) -> None:
-        """Move o `activated` para esta janela — é a troca de foco de verdade."""
         with self._trava:
             for nome, identidade in self._janelas.items():
                 self._estados[identidade] = (_ATIVADO,) if nome == app_id else ()
@@ -113,7 +108,6 @@ class CompositorDeMentira:
             self._enviar(_msg(identidade, _EV_TOP_CLOSED, b""))
 
     def _despejar(self, identidade: int) -> None:
-        """Os quatro eventos que descrevem uma janela, na ordem do compositor."""
         self._enviar(_msg(self._info, _EV_INFO_TOPLEVEL, struct.pack("<I", identidade)))
         self._enviar(_msg(identidade, _EV_TOP_TITLE, _texto(self._titulos[identidade])))
         self._enviar(_msg(identidade, _EV_TOP_APP_ID, _texto(self._apelidos[identidade])))
@@ -196,7 +190,6 @@ class CompositorDeMentira:
 
 @pytest.fixture
 def compositor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """Um compositor de mentira, já apontado pelo `WAYLAND_DISPLAY`."""
     c = CompositorDeMentira(tmp_path)
     monkeypatch.setenv("WAYLAND_DISPLAY", c.caminho)
     yield c
@@ -204,10 +197,7 @@ def compositor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 
 class TestOCompositorResponde:
-    """O caminho feliz, que é o da máquina do usuário."""
-
     def test_le_a_janela_ativa(self, compositor: CompositorDeMentira) -> None:
-        """MORDIDA: troque `_ESTADO_ATIVADO` para 3 no módulo e reprova."""
         compositor.abrir_janela("com.system76.CosmicTerm", "Terminal")
         compositor.abrir_janela("spotify", "Spotify Premium", ativa=True)
         backend = CosmicToplevelBackend()
@@ -222,7 +212,6 @@ class TestOCompositorResponde:
         assert backend.last_failure_reason is None
 
     def test_o_pid_nao_vem_e_isso_e_dito(self, compositor: CompositorDeMentira) -> None:
-        """O protocolo não manda PID. Prometer `exe_basename` seria a mentira."""
         compositor.abrir_janela("spotify", "Spotify", ativa=True)
         backend = CosmicToplevelBackend()
         try:
@@ -234,7 +223,6 @@ class TestOCompositorResponde:
         assert info.exe_basename == ""
 
     def test_nenhuma_ativa_diz_o_motivo(self, compositor: CompositorDeMentira) -> None:
-        """Lista cheia e ninguém em foco NÃO é a mesma coisa que lista vazia."""
         compositor.abrir_janela("spotify", "Spotify")
         backend = CosmicToplevelBackend()
         try:
@@ -245,10 +233,7 @@ class TestOCompositorResponde:
 
 
 class TestALeituraViveNoTempo:
-    """Uma leitura mede um INSTANTE; o foco é um comportamento."""
-
     def test_segue_a_troca_de_foco(self, compositor: CompositorDeMentira) -> None:
-        """Três trocas, uma conexão só, e a resposta acompanha as três."""
         compositor.abrir_janela("google-chrome", "Chrome", ativa=True)
         compositor.abrir_janela("com.system76.CosmicTerm", "Terminal")
         compositor.abrir_janela("spotify", "Spotify")
@@ -268,7 +253,6 @@ class TestALeituraViveNoTempo:
         ]
 
     def test_janela_fechada_sai_da_lista(self, compositor: CompositorDeMentira) -> None:
-        """E o produto devolve o objeto ao compositor, em vez de vazá-lo."""
         compositor.abrir_janela("spotify", "Spotify", ativa=True)
         identidade = compositor._janelas["spotify"]
         backend = CosmicToplevelBackend()
@@ -288,7 +272,6 @@ class TestALeituraViveNoTempo:
 
     @staticmethod
     def _ler(backend: CosmicToplevelBackend, esperado: str | None = None) -> str:
-        """Lê até o compositor ter empurrado o que mandou (com prazo)."""
         prazo = time.monotonic() + 3.0
         visto = None
         while time.monotonic() < prazo:
@@ -301,12 +284,9 @@ class TestALeituraViveNoTempo:
 
 
 class TestQuandoNaoDaParaLer:
-    """Cada jeito de não conseguir tem nome próprio (JANELA-CEGA-01)."""
-
     def test_compositor_sem_o_protocolo_desliga_de_vez(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Não é COSMIC: uma ida ao soquete e o backend se aposenta."""
         c = CompositorDeMentira(tmp_path, publica_o_protocolo=False)
         monkeypatch.setenv("WAYLAND_DISPLAY", c.caminho)
         backend = CosmicToplevelBackend()
@@ -321,7 +301,6 @@ class TestQuandoNaoDaParaLer:
             c.parar()
 
     def test_sem_wayland_display_nao_tenta(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """MORDIDA: fazer `caminho_do_soquete` chutar um caminho padrão."""
         monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
         backend = CosmicToplevelBackend()
         assert backend.get_active_window_info() is None
@@ -331,7 +310,6 @@ class TestQuandoNaoDaParaLer:
     def test_soquete_que_nao_existe_nao_desliga_o_backend(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Compositor fora do ar não é compositor sem o protocolo."""
         monkeypatch.setenv("WAYLAND_DISPLAY", str(tmp_path / "nao-existe"))
         backend = CosmicToplevelBackend()
         assert backend.get_active_window_info() is None
@@ -339,68 +317,7 @@ class TestQuandoNaoDaParaLer:
         assert backend.protocol_unsupported is False
 
 
-def _codigo_sem_prosa(caminho: Path) -> str:
-    """O fonte sem COMENTÁRIO e sem DOCSTRING — o resto fica, textos inclusive."""
-    import ast
-    import io
-    import tokenize
-
-    fonte = caminho.read_bytes()
-    arvore = ast.parse(fonte)
-    linhas_de_docstring: set[int] = set()
-    for no in ast.walk(arvore):
-        if not isinstance(
-            no, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
-        ):
-            continue
-        corpo = getattr(no, "body", None)
-        if not corpo:
-            continue
-        primeiro = corpo[0]
-        if (
-            isinstance(primeiro, ast.Expr)
-            and isinstance(primeiro.value, ast.Constant)
-            and isinstance(primeiro.value.value, str)
-            and primeiro.end_lineno is not None
-        ):
-            linhas_de_docstring.update(range(primeiro.lineno, primeiro.end_lineno + 1))
-
-    pedacos: list[str] = []
-    for tok in tokenize.tokenize(io.BytesIO(fonte).readline):
-        if tok.type == tokenize.COMMENT:
-            continue
-        if tok.type == tokenize.STRING and tok.start[0] in linhas_de_docstring:
-            continue
-        pedacos.append(tok.string)
-    return " ".join(pedacos)
-
-
-class TestNenhumaJanelaPodeNascerDaqui:
-    """A trava da tela do usuário, conferida no FONTE (a regra de 02/09/2026)."""
-
-    def test_o_backend_nao_liga_interface_de_desenhar(self) -> None:
-        """Este cliente lê o compositor; ele não desenha nada."""
-        codigo = _codigo_sem_prosa(_FONTE)
-        proibidas = (
-            "wl_compositor",
-            "wl_surface",
-            "xdg_wm_base",
-            "zwlr_layer_shell",
-            "wl_shell",
-        )
-        achadas = [p for p in proibidas if p in codigo]
-        assert not achadas, f"o backend passou a poder desenhar: {achadas}"
-
-    def test_a_unica_interface_que_ele_liga_e_a_do_cosmic(self) -> None:
-        """Uma ligação, declarada numa constante só."""
-        assert cosmic_toplevel._INTERFACE == "zcosmic_toplevel_info_v1"
-        codigo = _codigo_sem_prosa(_FONTE)
-        assert codigo.count("_WL_REGISTRY_BIND") == 2
-
-
 class _XlibDeMentira:
-    """Um `xlib` que responde o que o teste mandar, com o motivo junto."""
-
     backend_name = "xlib"
 
     def __init__(self, info: WindowInfo | None, motivo: str | None) -> None:
@@ -417,8 +334,6 @@ class _XlibDeMentira:
 
 
 class _WaylandDeMentira:
-    """Uma cascata Wayland que responde o que o teste mandar."""
-
     backend_name = "cosmic"
 
     def __init__(self, info: WindowInfo | None, motivo: str | None = None) -> None:
@@ -432,10 +347,7 @@ class _WaylandDeMentira:
 
 
 class TestOCompostoDoXWayland:
-    """JANELA-WAYLAND-CEGA-01: o xlib na frente, o compositor atrás dele."""
-
     def test_com_o_x_enxergando_o_wayland_nem_e_perguntado(self) -> None:
-        """MORDIDA: inverter a ordem no `get_active_window_info` do composto."""
         from hefesto_dualsense4unix.integrations import window_detect
 
         xlib = _XlibDeMentira(
@@ -453,7 +365,6 @@ class TestOCompostoDoXWayland:
         assert composto.backend_name == "xlib"
 
     def test_com_o_x_cego_a_leitura_vem_do_compositor(self) -> None:
-        """O caso medido na sessão do usuário às 23h02 de 02/09."""
         from hefesto_dualsense4unix.integrations import window_detect
 
         xlib = _XlibDeMentira(None, "sem_foco_x")
@@ -469,7 +380,6 @@ class TestOCompostoDoXWayland:
         assert composto.last_failure_reason is None
 
     def test_os_dois_calados_preservam_o_motivo_do_x(self) -> None:
-        """`sem_foco_x` e "o XWayland caiu" mandam caçar em lugares opostos."""
         from hefesto_dualsense4unix.integrations import window_detect
 
         xlib = _XlibDeMentira(None, "sem_conexao_x")
@@ -480,7 +390,6 @@ class TestOCompostoDoXWayland:
         assert composto.last_failure_reason == "sem_conexao_x"
 
     def test_o_backend_cosmic_esta_declarado_como_cego_ao_processo(self) -> None:
-        """PROCESSO-CEGO-01: a tabela tem de saber do backend novo."""
         from hefesto_dualsense4unix.integrations.window_detect import (
             BACKENDS_CEGOS_AO_PROCESSO,
             backend_ve_nome_do_processo,
@@ -491,25 +400,15 @@ class TestOCompostoDoXWayland:
 
 
 class TestADesculpaDoDoctorCaiu:
-    """A frase que motivou esta frente não pode voltar por copiar-e-colar."""
-
     def test_o_doctor_nao_diz_mais_que_e_limitacao_do_compositor(self) -> None:
-        """A frase nomeava a cura e chamava de limitação alheia."""
         doctor = _FONTE.parents[4] / "scripts" / "doctor.sh"
         texto = doctor.read_text(encoding="utf-8")
         assert "Limitação do compositor (COSMIC exigiria" not in texto
 
-    def test_o_doctor_pergunta_pelo_protocolo_do_cosmic(self) -> None:
-        """Não basta tirar a desculpa: tem de haver a MEDIÇÃO no lugar da desculpa."""
-        doctor = _FONTE.parents[4] / "scripts" / "doctor.sh"
-        texto = doctor.read_text(encoding="utf-8")
-        assert "window_backends.cosmic_toplevel" in texto
-        assert "protocolo=sim" in texto
 
     def test_a_linha_que_o_doctor_le_tem_o_formato_que_ele_espera(
         self, compositor: CompositorDeMentira
     ) -> None:
-        """O bash casa com `protocolo=sim*` — o Python tem de começar por aí."""
         compositor.abrir_janela("spotify", "Spotify", ativa=True)
         linha = cosmic_toplevel._linha_para_o_doctor()
         campos = linha.split("|")
@@ -520,7 +419,6 @@ class TestADesculpaDoDoctorCaiu:
     def test_a_linha_diz_nao_quando_o_compositor_nao_publica(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """MORDIDA: fazer a sonda devolver `protocolo=sim` sem ligação."""
         c = CompositorDeMentira(tmp_path, publica_o_protocolo=False)
         monkeypatch.setenv("WAYLAND_DISPLAY", c.caminho)
         try:

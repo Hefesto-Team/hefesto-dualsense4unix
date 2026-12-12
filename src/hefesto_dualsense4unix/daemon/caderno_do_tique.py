@@ -1,4 +1,3 @@
-"""O caderno do tique: as portas do laço leem memória, e o disco fica com um fio próprio."""
 from __future__ import annotations
 
 import asyncio
@@ -23,8 +22,6 @@ _TRAVA_DA_VISTA = threading.Lock()
 
 @dataclass
 class _Aviso:
-    """Quem dorme sem prazo e o que o caderno olha por ele: a `assinatura` de agora acorda."""
-
     acordar: Callable[[], Any]
     assinatura: Callable[[], Hashable] | None
     vista: Hashable = None
@@ -54,16 +51,6 @@ class _Porta:
 
 
 class CadernoDoTique:
-    """O fio que relê cada porta no período próprio; a pergunta nova acorda o fio na hora.
-
-    Até a leitura voltar, a porta responde o que tinha. A leitura que falha mantém a resposta de
-    antes, e um disco preso atrasa só o caderno: o laço segue na memória.
-
-    Quem dorme sem prazo se registra em `avisos` (`avisar_quem_espera`): a resposta nova ou
-    mudada de uma porta acorda o dono da porta, e a assinatura que ele deixou, olhada a cada
-    volta do fio, acorda quando muda. O laço em repouso não tem relógio; o fio do caderno olha.
-    """
-
     def __init__(
         self, laco: asyncio.AbstractEventLoop, avisos: dict[str, _Aviso] | None = None,
     ) -> None:
@@ -78,7 +65,6 @@ class CadernoDoTique:
         self._fio.start()
 
     def atende_aqui(self) -> bool:
-        """Quem pergunta está no laço deste caderno, e o fio segue lendo?"""
         try:
             return asyncio.get_running_loop() is self._laco and self._fio.is_alive()
         except RuntimeError:
@@ -88,7 +74,6 @@ class CadernoDoTique:
         self, porta: str, pergunta: Hashable, ler: Callable[[], Any], periodo_s: float, vazio: Any,
         muda_com: tuple[str, ...] = (),
     ) -> Any:
-        """A última resposta da `porta`, ou `vazio` antes da primeira."""
         atual = self._portas.get(porta)
         if atual is None:
             self._portas[porta] = _Porta(pergunta, ler, periodo_s, vazio, muda_com=muda_com)
@@ -101,7 +86,6 @@ class CadernoDoTique:
         return atual.resposta
 
     def respondeu(self, porta: str) -> bool:
-        """A pergunta nova da `porta` acabou de ter resposta? Diz uma vez só."""
         atual = self._portas.get(porta)
         if atual is None or not atual.chegou:
             return False
@@ -119,7 +103,6 @@ class CadernoDoTique:
             self._acordar.wait(self._a_espera())
 
     def _ficha(self, porta: _Porta) -> tuple[object, ...] | None:
-        """A geração das pastas de que a porta depende, pelo dono do evento; None = o período."""
         dono = _ode.dono_armado()
         if dono is None or not porta.muda_com:
             return None
@@ -182,8 +165,6 @@ def _chamar(aviso: _Aviso | None) -> None:
 
 
 def _acordar_se_mudou(aviso: _Aviso) -> bool:
-    """Olha a assinatura de `aviso` agora; mudada, guarda a vista e acorda o dono uma vez só (o
-    fio e quem avisa na hora dividem a vista, e a mudança acorda por quem chegar primeiro)."""
     if aviso.assinatura is None:
         return False
     agora = _assinar(aviso.assinatura)
@@ -212,8 +193,6 @@ def no_caderno(
     vazio: Any = None,
     muda_com: tuple[str, ...] = (),
 ) -> Any:
-    """A resposta da `porta` para o tique (sem laço, lê na hora); com `muda_com` (as pastas de
-    `ler`) e o dono do evento armado, relê quando as pastas mudam e na rede de 30 s."""
     try:
         laco = asyncio.get_running_loop()
     except RuntimeError:
@@ -239,8 +218,6 @@ def avisar_quem_espera(
     acordar: Callable[[], Any],
     assinatura: Callable[[], Hashable] | None = None,
 ) -> Callable[[], None]:
-    """Registra o dono da `porta`: o caderno chama `acordar` (de qualquer thread) quando a resposta
-    de produto chega ou muda e quando `assinatura()` muda. Devolve o que tira o registro."""
     avisos = _avisos_do(daemon)
     aviso = _Aviso(acordar, assinatura, _assinar(assinatura))
     avisos[porta] = aviso
@@ -254,10 +231,6 @@ def avisar_quem_espera(
 
 
 def acordar_quem_espera(daemon: Any) -> int:
-    """O dono que sabe na hora (a sessão da extensão que abre ou fecha, o perfil que troca) avisa
-    no mesmo gesto: quem repousa e deixou a assinatura mudada acorda já, sem esperar a volta do
-    fio do caderno, que segue como rede para o que não tem dono que avise. A releitura que não
-    mudou a assinatura não acorda ninguém. Devolve quantos acordaram; de qualquer thread."""
     avisos = getattr(daemon, "_avisos_do_tique", None)
     if not isinstance(avisos, dict):
         return 0
@@ -265,15 +238,12 @@ def acordar_quem_espera(daemon: Any) -> int:
 
 
 def _ligar_o_perfil_ao_caderno(daemon: Any) -> None:
-    """O `set_active_profile` do store do serviço avisa o caderno deste daemon, de todo controle."""
     store = getattr(daemon, "store", None)
     if isinstance(store, StateStore) and store.ao_mudar_o_perfil is None:
         store.ao_mudar_o_perfil = lambda: acordar_quem_espera(daemon)
 
 
 def a_resposta_chegou(daemon: Any, porta: str) -> bool:
-    """A pergunta nova da `porta` foi respondida, ou a resposta mudou? A porta relê agora, sem
-    esperar o período."""
     caderno = getattr(daemon, "_caderno_do_tique", None)
     return isinstance(caderno, CadernoDoTique) and caderno.respondeu(porta)
 

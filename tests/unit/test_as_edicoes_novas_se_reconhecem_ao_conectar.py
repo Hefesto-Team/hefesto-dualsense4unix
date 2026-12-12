@@ -1,11 +1,3 @@
-"""As edições de 2025 e 2026 se reconhecem ao conectar, e o código sem nome não quebra.
-
-``Z5``, ``Z7`` e ``Z8`` saíam «DualSense» sem cor, e ``ZC`` saía com o nome de outro controle.
-De P1 a P4, no cabo e no rádio, com o DualSense e o Edge juntos, o nome é o da edição (escrito
-AQUI, não lido do CSV) e o desenho tem a regra do modelo. O código que ninguém nomeou (``ZJ``)
-dá o nome do modelo e nenhuma página cai; o DualShock 4, que não guarda cor, se diz pelo
-modelo no contorno neutro. As fontes estão no cabeçalho de ``docs/data/cores-do-dualsense.csv``.
-"""
 from __future__ import annotations
 
 import json
@@ -25,7 +17,7 @@ from hefesto_dualsense4unix.app.actions import external_controllers as ec
 from hefesto_dualsense4unix.integrations import cor_do_plastico as cp
 from hefesto_dualsense4unix.interface import controle_vivo, pacotes
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
-from tests.unit.test_o_controle_nunca_visto_tem_nome_e_cor import (
+from tests.unit.apoio_o_controle_nunca_visto_tem_nome_e_cor import (
     NAO_SEI,
     Aparelhos,
     _estado,
@@ -68,7 +60,6 @@ def test_a_edicao_nova_tem_o_nome_e_o_desenho_do_modelo(
 
 
 def test_o_zc_e_o_astro_bot_joyful_e_nao_o_ghost_of_yotei() -> None:
-    """O fato substituído: os dois seriais publicados com ``ZC`` são do Astro Bot Joyful."""
     cor = cp.cor_do_codigo("ZC")
     assert cor is not None and cor.nome == "Astro Bot Joyful Limited Edition"
     assert "yotei" not in cor.id
@@ -77,7 +68,6 @@ def test_o_zc_e_o_astro_bot_joyful_e_nao_o_ghost_of_yotei() -> None:
 
 
 def test_a_declaracao_do_ghost_de_antes_vira_o_gold() -> None:
-    """Quem declarou à mão o nome que o mapa dava ao ``ZC`` não perde a cor declarada."""
     for gravado in ("Ghost of Yōtei Limited Edition", "ghost of yotei limited edition"):
         achada = cp.cor_do_nome(gravado)
         assert achada is not None and achada.codigo == "Z7", (gravado, achada)
@@ -130,19 +120,16 @@ def test_o_dualshock_4_se_diz_pelo_modelo_no_desenho_neutro(pid: str, bus: str) 
 def test_o_clone_em_modo_ds4_continua_pela_marca_do_endereco(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O nome do modelo vem depois do OUI: o 8BitDo que repete ``054c:05c4`` não vira DS4."""
     monkeypatch.setitem(ec._BRAND_BY_OUI, "02fe00", ec.MARCA_8BITDO)
     clone = {"name": "Wireless Controller", "vid": "054c", "pid": "05c4",
              "bus": "bluetooth", "uniq": "02:fe:00:00:00:07"}
     assert ec.friendly_type(clone) == ec.MARCA_8BITDO
 
 
-
 @pytest.mark.parametrize("bus", ["usb", "bluetooth"])
 def test_o_dualshock_4_ao_lado_do_dualsense_e_do_edge_sem_nome(
     bus: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O modelo sem cor e o código sem nome na mesma mesa: cada um com o nome do seu modelo."""
     from hefesto_dualsense4unix.interface import mesa_viva
     from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
 

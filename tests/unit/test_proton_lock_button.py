@@ -1,21 +1,3 @@
-"""PLAT-01 (lado GUI) — botão "Travar Proton validado" com confirmação.
-
-O botão chama `lock_proton_for_all_games()` da lane do pin
-(`integrations/proton_pin`, lane paralela P-A). A GUI codifica CONTRA O
-CONTRATO — retorno ``{locked, skipped, errors}`` (contagens ou listas;
-``applied`` como sinônimo; ``tool`` opcional com o nome da versão pinada) —
-com import lazy DENTRO do worker e o MÓDULO INTEIRO stubado nos testes (a
-lane pode ainda não ter aterrissado; `sys.modules` decide, nunca o disco):
-
-- diálogo de confirmação TEMADO e NÃO-bloqueante ANTES de tocar em qualquer
-  arquivo (a ação mexe no config.vdf global da Steam);
-- Steam aberta → instrui e NÃO toca em nada;
-- módulo/função ausentes → recusa honesta apontando ./install.sh;
-- resposta fora do contrato → recusa honesta, nunca "Pronto".
-
-Padrão `_install_gi_stubs` (test_rumble_actions.py): roda sem PyGObject no
-venv e, com o gi REAL disponível, NÃO instala stubs (GATE-SKIP-MASK-01).
-"""
 from __future__ import annotations
 
 from tests.conftest import exigir_gi_real
@@ -25,8 +7,6 @@ exigir_gi_real("o botão da trava do Proton")
 import contextlib
 import sys
 import types
-from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
@@ -90,7 +70,6 @@ def _install_gi_stubs() -> None:
 
 _install_gi_stubs()
 
-from hefesto_dualsense4unix.app.actions import daemon_actions
 from hefesto_dualsense4unix.app.actions.daemon_actions import (
     format_proton_lock_result,
 )
@@ -110,7 +89,6 @@ class TestFormatDoResultado:
         assert "falharam" not in msg
 
     def test_listas_no_lugar_de_contagens(self) -> None:
-        """O contrato aceita listas de itens — a GUI conta, não explode."""
         msg = format_proton_lock_result(
             {"locked": ["42", "77"], "skipped": [], "errors": ["99"]}
         )
@@ -155,56 +133,7 @@ class TestFormatDoResultado:
         assert "10" not in msg.replace("1 jogo", "")
 
 
-@pytest.fixture()
-def sincrono(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Executor e idle_add síncronos — o worker roda inline no teste."""
-    monkeypatch.setattr(
-        daemon_actions,
-        "_get_executor",
-        lambda: SimpleNamespace(submit=lambda fn: fn()),
-    )
-    monkeypatch.setattr(
-        daemon_actions,
-        "GLib",
-        SimpleNamespace(idle_add=lambda fn, *args: fn(*args)),
-    )
-
-
-@pytest.fixture()
-def pp_fake(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """Módulo proton_pin FAKE injetado em sys.modules (contrato PLAT-01)."""
-    caixa: dict[str, Any] = {
-        "running": False,
-        "result": {"locked": 2, "skipped": 0, "errors": 0,
-                   "tool": "GE-Proton10-34"},
-        "chamadas": 0,
-    }
-
-    mod = types.ModuleType(_PP_MODNAME)
-
-    def fake_lock(**kwargs: Any) -> Any:
-        caixa["chamadas"] += 1
-        caixa["kwargs"] = kwargs
-        resultado = caixa["result"]
-        if isinstance(resultado, Exception):
-            raise resultado
-        return resultado
-
-    mod.lock_proton_for_all_games = fake_lock  # type: ignore[attr-defined]
-    mod.steam_running = lambda: caixa["running"]  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, _PP_MODNAME, mod)
-    caixa["mod"] = mod
-    return caixa
-
-
 class TestModuloRealExpoeOSimbolo:
-    """Achado #4: o worker faz `getattr(pp, "lock_proton_for_all_games")` e o
-    chama ZERO-ARG. O `pp_fake` injeta o símbolo em sys.modules e mascarava a
-    ausência dele no módulo REAL — com isso a suíte ficava verde enquanto o
-    botão estava 100% morto (getattr → None → recusa "rode ./install.sh").
-    Aqui importamos o proton_pin DE VERDADE e travamos o contrato do getattr.
-    """
-
     def test_proton_pin_real_expoe_lock_proton_for_all_games(self) -> None:
         import importlib
 
@@ -212,14 +141,6 @@ class TestModuloRealExpoeOSimbolo:
         lock_fn = getattr(pp_real, "lock_proton_for_all_games", None)
         assert lock_fn is not None, "o botão da GUI chama exatamente este nome"
         assert callable(lock_fn)
-
-
-class _FakeDialog:
-    def __init__(self) -> None:
-        self.destroyed = False
-
-    def destroy(self) -> None:
-        self.destroyed = True
 
 
 _DISPLAY_OK = False

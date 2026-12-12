@@ -1,4 +1,3 @@
-"""As seis regras de topologia — o que cada uma acusa, e o que CALA."""
 from __future__ import annotations
 
 from tests.unit import ensaio_das_ordens as ensaio
@@ -9,7 +8,6 @@ from hefesto_dualsense4unix.integrations.censo_do_barramento import Censo
 
 
 def leitura(**campos: object) -> ordens.Leitura:
-    """A máquina de teste inteira como `Leitura`, com o que o teste quiser por cima."""
     base: dict[str, object] = {
         "censo": ensaio.censo(),
         "entradas": ensaio.entradas(),
@@ -23,7 +21,6 @@ def chaves(catalogo: tuple[ordens.Ordem, ...]) -> tuple[str, ...]:
 
 
 def test_o_catalogo_dispara_exatamente_o_que_foi_medido() -> None:
-    """R1, R3 e R4 acusam; R2, R5 e R6 calam — e o silêncio é o resultado."""
     achadas = chaves(ordens.catalogo(leitura()))
     assert achadas == (
         ordens.R1_RADIO_LARGO_NO_MESMO_HUB,
@@ -33,13 +30,11 @@ def test_o_catalogo_dispara_exatamente_o_que_foi_medido() -> None:
 
 
 def test_uma_regra_produz_no_maximo_uma_ordem() -> None:
-    """Duas ordens da mesma regra dariam duas dispensas para a mesma decisão."""
     achadas = chaves(ordens.catalogo(leitura()))
     assert len(achadas) == len(set(achadas))
 
 
 def test_r1_ve_atraves_do_busnum() -> None:
-    """O aparelho de 5 Gbps e o dongle estão em `busnum` 3 e 4, e R1 os vê."""
     ordem = ordens.radio_largo_no_mesmo_hub(leitura())
     assert ordem is not None
     assert "4-1.1.2" in ordem.arranjo
@@ -47,7 +42,6 @@ def test_r1_ve_atraves_do_busnum() -> None:
 
 
 def test_r1_ve_o_hub_cujos_dois_lados_tem_numeros_diferentes() -> None:
-    """A MORDIDA DA ORDEM-1: quem costura os dois lados é o `peer`, não a conta."""
     censo, entradas = ensaio.ensaio_do_hub_em_numeros_diferentes()
     ordem = ordens.radio_largo_no_mesmo_hub(
         ordens.Leitura(censo=censo, entradas=entradas)
@@ -59,7 +53,6 @@ def test_r1_ve_o_hub_cujos_dois_lados_tem_numeros_diferentes() -> None:
 
 
 def test_r1_cala_quando_o_peer_nao_costura_nada() -> None:
-    """Sem `peer`, o produto não SABE que os dois hubs são um só — e cala."""
     sem_peer = tuple(
         no_de_entrada
         for no_de_entrada in ensaio.entradas()
@@ -69,7 +62,6 @@ def test_r1_cala_quando_o_peer_nao_costura_nada() -> None:
 
 
 def test_r1_nao_chuta_wifi() -> None:
-    """Classe `ff` e sem declaração do usuário: a ordem NÃO escreve "Wi-Fi"."""
     ordem = ordens.radio_largo_no_mesmo_hub(leitura())
     assert ordem is not None
     todo_o_texto = " ".join(
@@ -82,7 +74,6 @@ def test_r1_nao_chuta_wifi() -> None:
 
 
 def test_r1_chama_pelo_nome_que_o_usuario_declarou() -> None:
-    """Declarado pelo usuário, o aparelho passa a ter nome — e é o nome DO USUÁRIO."""
     ordem = ordens.radio_largo_no_mesmo_hub(
         leitura(nomes_declarados={"2357:012d": "o adaptador de rede"})
     )
@@ -91,7 +82,6 @@ def test_r1_chama_pelo_nome_que_o_usuario_declarou() -> None:
 
 
 def test_r2_nao_acusa_a_webcam() -> None:
-    """Webcam de cabo colada a um dongle: ZERO ordens."""
     webcam = ensaio.aparelho(
         "3-3", pai="usb3", busnum=3, devpath="3", pci=ensaio.PCI_DO_HUB,
         classe="0e", subclasse="01", protocolo="00", vid="046d", pid="082d",
@@ -108,7 +98,6 @@ def test_r2_nao_acusa_a_webcam() -> None:
 
 
 def test_r2_acusa_quando_os_dois_lados_irradiam() -> None:
-    """Dois adaptadores Bluetooth colados no desenho do usuário: uma ordem."""
     ordem = ordens.dois_radios_colados(
         leitura(
             vizinhas=(("7", "8"),),
@@ -120,12 +109,10 @@ def test_r2_acusa_quando_os_dois_lados_irradiam() -> None:
 
 
 def test_r2_cala_sem_o_desenho_do_usuario() -> None:
-    """Sem desenho não há vizinhança, e isso NÃO é "está tudo certo"."""
     assert ordens.dois_radios_colados(leitura(vizinhas=())) is None
 
 
 def test_r3_nao_acusa_dongle_de_dongle() -> None:
-    """Três adaptadores no mesmo hub é o arranjo que o GUIA manda comprar."""
     ordem = ordens.dongle_atras_de_hub(leitura())
     assert ordem is not None
     texto = " ".join(linha.texto for linha in ordem.linhas).lower()
@@ -135,7 +122,6 @@ def test_r3_nao_acusa_dongle_de_dongle() -> None:
 
 
 def test_r3_diz_uma_frase_de_portugues_inteira() -> None:
-    """A frase MONTADA, palavra por palavra — e nasceu de um defeito."""
     for quantos, esperada in (
         (3, "2 de 3 adaptadores BT passam por um hub."),
         (1, "1 de 1 adaptador BT passa por um hub."),
@@ -153,7 +139,6 @@ def test_r3_diz_uma_frase_de_portugues_inteira() -> None:
 
 
 def test_r3_nao_tem_verbo_dobrado_na_frase_que_vai_para_a_tela() -> None:
-    """A MORDIDA de verdade: a ordem montada pelo produto, sem verbo repetido."""
     ordem = ordens.dongle_atras_de_hub(leitura())
     assert ordem is not None
     texto = " ".join(linha.texto for linha in ordem.linhas)
@@ -167,7 +152,6 @@ def test_r3_nao_tem_verbo_dobrado_na_frase_que_vai_para_a_tela() -> None:
 
 
 def test_r3_calada_sem_buraco_livre() -> None:
-    """Sem entrada livre, a ordem nasce SEM AÇÃO — e diz por quê."""
     ordem = ordens.dongle_atras_de_hub(
         leitura(entradas=ensaio.entradas(sem=ensaio.NOS_LIVRES))
     )
@@ -179,7 +163,6 @@ def test_r3_calada_sem_buraco_livre() -> None:
 
 
 def test_r3_nao_oferece_destino_dentro_do_proprio_hub() -> None:
-    """O buraco vazio do hub externo NÃO é destino: `unknown` não é `hotplug`."""
     ordem = ordens.dongle_atras_de_hub(
         leitura(entradas=ensaio.entradas(sem=ensaio.NOS_LIVRES))
     )
@@ -189,7 +172,6 @@ def test_r3_nao_oferece_destino_dentro_do_proprio_hub() -> None:
 
 
 def test_r4_cala_com_teclado_direto() -> None:
-    """Um teclado fora do hub e R4 cala: a casa não fica sem teclado."""
     direto = ensaio.aparelho(
         "1-1", pai="usb1", busnum=1, devpath="1", pci=ensaio.PCI_DA_PLACA,
         classe="03", subclasse="01", protocolo="01", vid="04d9", pid="0169",
@@ -200,7 +182,6 @@ def test_r4_cala_com_teclado_direto() -> None:
 
 
 def test_r4_nao_promete_radio() -> None:
-    """R4 é a única que não fala de rádio, e a terceira linha diz isso."""
     ordem = ordens.teclado_so_no_hub(leitura())
     assert ordem is not None
     assert "não muda o rádio" in ordem.ganho_esperado.texto
@@ -213,7 +194,6 @@ def test_r4_cala_sem_teclado_nenhum() -> None:
 
 
 def test_r5_r6_calam_neste_ensaio() -> None:
-    """Tudo `on` e `over_current_count` zero: nenhuma das duas nasce."""
     assert ordens.dongle_dorme(leitura()) is None
     assert ordens.entrada_reclamou_de_corrente(leitura()) is None
 
@@ -233,7 +213,6 @@ def test_r5_r6_calam_neste_ensaio() -> None:
 def test_r5_r6_falam_quando_o_numero_muda(
     regra: object, campo: str, valor: object, chave: str
 ) -> None:
-    """A prova de que o silêncio de R5/R6 é medição, e não regra morta."""
     doente = ensaio.aparelho(
         "3-1.1.4", pai="3-1.1", busnum=3, devpath="1.1.4",
         pci=ensaio.PCI_DO_HUB, atras_de_hub=True, classe="e0", subclasse="01",
@@ -250,7 +229,6 @@ def test_r5_r6_falam_quando_o_numero_muda(
 
 
 def test_nenhuma_ordem_publica_serial() -> None:
-    """O serial identifica a unidade tão bem quanto o MAC, e a tela é PNG."""
     seriais = set(ensaio.SERIAIS.values())
     for ordem in ordens.catalogo(leitura()):
         texto = " ".join([ordem.acao, ordem.arranjo] + [
@@ -261,7 +239,6 @@ def test_nenhuma_ordem_publica_serial() -> None:
 
 
 def test_nenhuma_ordem_cita_milimetro_nem_altura() -> None:
-    """O GUIA é raciocínio, e quem usa já disse que não sabe o que isso quer dizer."""
     proibidas = ("mm", "milímetro", "centímetro", "altura da antena", "visada")
     for ordem in ordens.catalogo(leitura()):
         texto = " ".join(
@@ -272,16 +249,12 @@ def test_nenhuma_ordem_cita_milimetro_nem_altura() -> None:
 
 
 def test_nao_medi_e_nao_declarado_sao_frases_diferentes() -> None:
-    """F7: "olhei e não sei" não é "só você sabe, e você não me disse".
-    (D-O-QUE-O-PRODUTO-DIZ-SEM-SABER)
-    """
     assert ordens.NAO_MEDI != ordens.NAO_DECLARADO
     assert ordens.NAO_MEDI not in ordens.NAO_DECLARADO
     assert ordens.NAO_DECLARADO not in ordens.NAO_MEDI
 
 
 def test_sem_desenho_a_acao_diz_o_que_falta_para_apontar() -> None:
-    """Sem mapa a ordem MANDA, e diz exatamente o que falta para a ordem apontar."""
     ordem = ordens.radio_largo_no_mesmo_hub(leitura())
     assert ordem is not None
     assert ordens.NAO_DECLARADO in ordem.acao
@@ -289,7 +262,6 @@ def test_sem_desenho_a_acao_diz_o_que_falta_para_apontar() -> None:
 
 
 def test_com_desenho_a_acao_aponta_o_numero_do_usuario() -> None:
-    """Declarado o mapa, a ordem troca a contagem pelo número que o usuário escreveu."""
     ordem = ordens.radio_largo_no_mesmo_hub(
         leitura(entradas_livres_declaradas=("4",))
     )
@@ -300,14 +272,12 @@ def test_com_desenho_a_acao_aponta_o_numero_do_usuario() -> None:
 
 
 def test_a_terceira_linha_existe_sempre() -> None:
-    """`D-LINHA-DO-GANHO-NAO-MEDIDO`: a linha nunca mora só no tooltip."""
     for ordem in ordens.catalogo(leitura()):
         assert ordem.ganho_esperado.texto.strip()
         assert len(ordem.linhas) == 3
 
 
 def test_o_destino_e_uma_entrada_livre_de_outra_controladora() -> None:
-    """A MORDIDA: devolva o `_destino_declarado` à primeira declarada, sem o"""
     ordem = ordens.dongle_atras_de_hub(leitura(
         entradas_livres_declaradas=("9", "2"),
         ocupante_da_entrada={"9": "3-1.1.3", "2": "1-2"},
@@ -318,7 +288,6 @@ def test_o_destino_e_uma_entrada_livre_de_outra_controladora() -> None:
 
 
 def test_duas_ordens_nao_mandam_para_a_mesma_entrada() -> None:
-    """A MORDIDA: tire o `replace` do `catalogo` — as três ordens apontam a 1."""
     catalogo = ordens.catalogo(leitura(
         entradas_livres_declaradas=("1", "2"),
         ocupante_da_entrada={"1": "1-1", "2": "1-2"},
@@ -327,7 +296,6 @@ def test_duas_ordens_nao_mandam_para_a_mesma_entrada() -> None:
 
 
 def test_com_desenho_e_sem_numero_que_sirva_a_acao_nao_cobra_o_desenho() -> None:
-    """O usuário já desenhou: o «use o Mapear Entradas» não volta à ordem."""
     ordem = ordens.dongle_atras_de_hub(leitura(
         entradas_livres_declaradas=("9",),
         ocupante_da_entrada={"9": "3-1.1.3"},

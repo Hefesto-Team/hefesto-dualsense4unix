@@ -289,22 +289,3 @@ O comportamento dos emuladores foi conferido LENDO o fonte do Azahar, do
 Dolphin, do evdevhook2 e do DS4Windows (todos GPL) e do Cemu (MPL-2.0), e nada
 desse código foi copiado, traduzido ou adaptado. A cada fato,
 docs/protocol/o-protocolo-dsu.md aponta a fonte pelo endereço completo.
-
-A licença das curvas próprias
------------------------------
-
-GPL-3.0-or-later no código, CC0-1.0 nas curvas. O código do Hefesto é
-GPL-3.0-or-later, e é o que o LICENSE diz. Qualquer curva de gatilho que o
-projeto venha a medir sai sob CC0-1.0, separada da licença do código, para ser
-usável por qualquer projeto sem dúvida de atribuição.
-
-Onde as curvas vivem:
-
-  - docs/protocol/curvas-proprias.md: o registro de proveniência de cada valor
-    (quem mediu, em que controle, com que nota). Hoje sem nenhuma curva;
-  - o catálogo em disco, no formato de
-    src/hefesto_dualsense4unix/profiles/curva_propria.py, que recusa efeito sem
-    proveniência completa;
-  - o artefato publicado, se um dia houver: um arquivo de dados independente
-    do esquema de perfil, com a licença CC0-1.0 declarada dentro dele e o texto
-    da CC0-1.0 em LICENSES/CC0-1.0.txt.

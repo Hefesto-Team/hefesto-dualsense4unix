@@ -1,44 +1,3 @@
-"""Hotkey Manager: os gestos do PS a partir da mão de cada controle, a cada tique.
-
-Política (V2-4 + V3-2 + FEAT-HOTKEY-STEAM-01):
-  - Os combos next/prev (PS + D-pad) estão LIGADOS desde o
-    FEAT-HOTKEY-PROFILE-CYCLE-01 — trocam o perfil ativo via
-    `ProfileManager.activate` (ver daemon/subsystems/hotkey.py). NÃO há
-    leitura de `daemon.toml`; config efetiva vem de env vars + IPC
-    daemon.reload.
-  - Modo jogo: PS + Options suspende a emulação.
-  - Buffer de 150ms (V3-2): pressionar PS solo atrasa repasse ao uinput
-    pra aguardar possível segundo botão; se passou o buffer, libera.
-  - Em modo emulação (uinput gamepad virtual ativo), os outros membros do
-    combo sagrado não chegam ao gamepad virtual daquele controle enquanto o
-    PS está apertado: `combo_buttons_active(..., de=<MAC>)`, chamado pelo
-    `dispatch_gamepad` (P1) e pelo `forward_all` do co-op (P2 a P4).
-  - PS solo (FEAT-HOTKEY-STEAM-01): se PS é pressionado e solto sem
-    combo em `buffer_ms`, dispara `on_ps_solo` (default: abrir/focar
-    Steam). Detecção: após o release do PS sem combo ter disparado.
-  - TETO do toque curto (PS-TOQUE-CURTO-01): o release só é toque se o
-    hold couber em `ps_toque_curto_teto_ms` (700 ms); acima disso a
-    soltura não dispara (`ps_solo_ignorado_hold_longo`).
-  - PS + R3 (FEAT-HOTKEY-PONTE-CYCLE-01): o próximo MODO da barra da aba
-    Jogar, os seis na ordem da barra. Ver
-    `daemon/subsystems/hotkey.py:build_next_bridge_callback` para o que o
-    gesto pode e o que NÃO pode prometer.
-
-Vocabulário completo dos gestos:
-    PS sozinho          abre/foca a Steam (toque de até 700 ms)
-    PS + cima / baixo   perfil seguinte / anterior
-    PS + L3             livre: nada de fábrica, a aba Navegação lhe dá um ato
-    PS + R3             o modo à direita na barra da aba Jogar, para todos os controles
-    PS + Options        modo jogo
-    PS solto de 2 a 5 s a saída: o «Suspender»; segurado até o rádio desligar, nada
-    PS segurado 10 s   desliga aquele controle (backend)
-R1, L1, R2, L2 e `dpad_left`/`dpad_right` comandam os acessórios (`gestos_dos_acessorios.py`).
-
-Todos valem em QUALQUER um dos quatro controles (`D-2709-O-PS-R3-EM-QUALQUER-
-CONTROLE`, O-MODO-XBOX-NAO-E-QUEDA-02, item 5): cada controle tem o aperto dele
-(`observe(..., de=<MAC>)`), e o ato pergunta de quem é o gesto por
-`quem_faz_o_gesto`.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -70,7 +29,6 @@ ENV_PS_TOQUE_CURTO_TETO_MS = "HEFESTO_DUALSENSE4UNIX_PS_TOQUE_CURTO_TETO_MS"
 
 
 def _teto_do_toque_curto_do_ambiente() -> int:
-    """Resolve o teto do toque curto: env var se legível, senão o default."""
     return numero_do_ambiente(ENV_PS_TOQUE_CURTO_TETO_MS, DEFAULT_PS_TOQUE_CURTO_TETO_MS, piso=0)
 
 
@@ -85,19 +43,16 @@ _QUEM_FAZ_O_GESTO: ContextVar[str | None] = ContextVar(
 
 
 def quem_faz_o_gesto() -> str | None:
-    """O MAC do controle que fez o gesto em curso, ou None fora de um gesto."""
     return _QUEM_FAZ_O_GESTO.get()
 
 
 def _de(uniq: str | None) -> dict[str, str]:
-    """O campo `de` do diário: o controle do gesto, quando se sabe qual."""
     return {"de": uniq} if uniq else {}
 
 
 def _o_gesto_acabou(
     nome: str, de: str | None, tarefas: set[asyncio.Task[Any]], tarefa: asyncio.Task[Any]
 ) -> None:
-    """O fim da corrotina de um gesto: sai do conjunto e a falha vai ao diário com a pilha."""
     tarefas.discard(tarefa)
     if tarefa.cancelled():
         return
@@ -112,11 +67,6 @@ def _o_gesto_acabou(
 def lancar_a_corrotina_do_gesto(
     nome: str, corrotina: Any, tarefas: set[asyncio.Task[Any]], *, de: str | None = None
 ) -> asyncio.Task[Any] | None:
-    """Põe a corrotina do gesto no laço de agora, com dono: `tarefas` guarda a referência forte.
-
-    A falha sai como `hotkey_callback_failed` com o `combo`, o `de` e a pilha. Sem laço rodando,
-    a corrotina é fechada e o diário diz `hotkey_callback_sem_laco`.
-    """
     try:
         tarefa = asyncio.get_running_loop().create_task(corrotina)
     except RuntimeError:
@@ -130,8 +80,6 @@ def lancar_a_corrotina_do_gesto(
 
 @dataclass
 class _Aperto:
-    """O aperto de UM controle: os combos em formação e o ciclo do PS dele."""
-
     first_seen_at: dict[frozenset[str], float] = field(default_factory=dict)
     last_fired: frozenset[str] | None = None
     ps_pressed_at: float | None = None
@@ -163,8 +111,6 @@ class HotkeyConfig:
 
 @dataclass
 class HotkeyManager:
-    """Detecta combos a partir do snapshot atual de botões pressionados."""
-
     on_next: Any | None = None
     on_prev: Any | None = None
     on_ps_solo: Any | None = None
@@ -194,24 +140,9 @@ class HotkeyManager:
             )
 
     def gestos_valem_agora(self) -> bool:
-        """Há modificação de acessórios com aparelho: os gestos do PS valem (barato, por tique)."""
         return self._gestos is not None and self._gestos.valem()
 
     def _combos_configurados(self) -> dict[str, frozenset[str]]:
-        """Mapa nome→botões dos combos LIGADOS. Tupla vazia = combo desligado.
-
-        FONTE ÚNICA dos combos: `observe` e `combo_buttons_active` leem daqui.
-        Antes cada um repetia a lista de tuplas na mão, e um combo novo entrava
-        num e faltava nos outros — o gesto disparava e ainda deixava vazar o
-        membro (dpad→seta, options→Meta) para o desktop, que é exatamente o
-        defeito que o FEAT-HOTKEY-COMBO-NO-LEAK-01/02 curou para os combos que
-        existiam na época.
-
-        O filtro por tupla não-vazia vale para TODOS: `frozenset()` vazio é
-        subconjunto de qualquer coisa e dispararia a cada tick (antes só o
-        `gamemode` tinha essa guarda, e `next_profile=()` — o estado
-        disabled_until_wired de outrora — disparava sem parar).
-        """
         bruto: dict[str, tuple[str, ...]] = {
             "next": self.config.next_profile,
             "prev": self.config.prev_profile,
@@ -230,11 +161,6 @@ class HotkeyManager:
     def _com_a_tabela_da_maquina(
         self, bruto: dict[str, tuple[str, ...]]
     ) -> dict[str, tuple[str, ...]]:
-        """Tira os de fábrica que o usuário removeu e acrescenta os novos, pela mesma tabela.
-
-        Um combo removido sai daqui, e por isso nem dispara nem cala o botão no jogo: o
-        `combo_buttons_active` lê a mesma lista. Tabela ilegível deixa os de fábrica valendo.
-        """
         from hefesto_dualsense4unix.core.acoes_do_gesto import GESTOS
 
         try:
@@ -259,11 +185,6 @@ class HotkeyManager:
         gatilhos: tuple[int, int] | None = None,
         lido: bool = True,
     ) -> str | None:
-        """Processa snapshot de botões. Retorna nome do evento disparado.
-
-        ``gatilhos`` = ``(L2, R2)`` de 0 a 255 do mesmo controle: sem eles os gestos dos acessórios
-        só leem o botão digital dos gatilhos. ``lido``: a mão veio de leitura (arma a saída).
-        """
         t = now if now is not None else self.relogio()
         aperto = self._aperto_de(de)
         marca = _QUEM_FAZ_O_GESTO.set(de)
@@ -281,7 +202,6 @@ class HotkeyManager:
             return aperto
 
     def soltar_quem_saiu(self, ficam: Iterable[str | None]) -> None:
-        """Esquece o aperto de quem não foi lido neste tique; o fio da entrada também o cria."""
         manter = set(ficam)
         with self._trava_dos_apertos:
             for chave in [c for c in self._apertos if c not in manter]:
@@ -299,7 +219,6 @@ class HotkeyManager:
         gatilhos: tuple[int, int] | None = None,
         lido: bool = True,
     ) -> str | None:
-        """O corpo do :meth:`observe`, sobre o aperto de um controle."""
         buttons = frozenset(str(b).lower() for b in pressed)
         ps_now = PS_BUTTON in buttons
         reais = buttons
@@ -360,11 +279,6 @@ class HotkeyManager:
         return combo_fired or ps_event or da_janela or espera_vencida
 
     def _o_ps_ja_estava(self, aperto: _Aperto, combo: frozenset[str], t: float) -> bool:
-        """O PS do combo estava segurado há `buffer_ms` ou mais: o segundo botão dispara na borda.
-
-        O amortecedor existe para dois botões que chegam juntos; com o PS segurado antes, o toque
-        curto no outro botão do atalho já é o gesto.
-        """
         return (
             PS_BUTTON in combo
             and aperto.ps_pressed_at is not None
@@ -381,7 +295,6 @@ class HotkeyManager:
         de: str | None,
         virtual: bool,
     ) -> None:
-        """Roda a máquina dos gestos neste tique e acerta o PS: com gesto, ele não abre a Steam."""
         gestos = self._gestos
         if gestos is None:
             return
@@ -398,7 +311,6 @@ class HotkeyManager:
                 aperto.ps_virtual_ate = t
 
     def _pedir_o_ps_solo(self, aperto: _Aperto, *, t: float, de: str | None, **campos: Any) -> str:
-        """O PS sozinho: abre a Steam já ou, com a camada, espera 0,4 s pelo segundo toque."""
         espera = self._gestos.ps_espera_s(de) if self._gestos is not None else 0.0
         if espera > 0:
             aperto.ps_solo_ate = t + espera
@@ -409,7 +321,6 @@ class HotkeyManager:
         return "ps_solo"
 
     def _ps_travado_s(self, de: str | None) -> float:
-        """A espera do PS travado deste controle, em segundos; zero = desligado. Nunca levanta."""
         pergunta = self.ps_travado_de
         if pergunta is None:
             return 0.0
@@ -428,12 +339,6 @@ class HotkeyManager:
         t: float,
         de: str | None,
     ) -> tuple[bool, str | None]:
-        """A janela do PS travado deste tique: ``(o PS vale como apertado, evento da janela)``.
-
-        Aberta pelo toque curto do PS (ver :meth:`_observe_ps_solo`). Dura a espera escolhida e
-        se estende enquanto um parceiro do gesto estiver segurado. Fecha sem gesto: o toque do PS
-        era um PS sozinho, e ele dispara agora (ou o PS apertado de verdade tomou o lugar dele).
-        """
         ate = aperto.ps_virtual_ate
         if ate is None:
             return False, None
@@ -462,7 +367,6 @@ class HotkeyManager:
         combo_fired: str | None,
         de: str | None = None,
     ) -> str | None:
-        """Detecta o pattern press-then-release do PS sem combo, e a saída na soltura."""
         if ps_now:
             if aperto.ps_pressed_at is None:
                 aperto.ps_pressed_at = t
@@ -522,7 +426,6 @@ class HotkeyManager:
         return self._pedir_o_ps_solo(aperto, t=t, de=de, held_ms=round(held_ms, 1)) or None
 
     def _a_saida(self, armada: bool, held_ms: float, *, de: str | None) -> bool:
-        """A soltura do PS entre ``ps_saida_ms`` e o desligar do rádio faz a saída; acima, nada."""
         prazo_ms = self.config.ps_saida_ms
         if prazo_ms <= 0 or not armada or not prazo_ms <= held_ms < PS_DESLIGA_PELO_RADIO_MS:
             return False
@@ -546,12 +449,6 @@ class HotkeyManager:
         gatilhos: tuple[int, int] | None = None,
         now: float | None = None,
     ) -> frozenset[str]:
-        """Os membros do combo PS+X que o controle `de` segura: não vão à emulação.
-
-        O latch é do aperto DAQUELE controle (D-2809-OS-ATALHOS-TEM-UM-APERTO-POR-
-        CONTROLE): o PS + R3 do P2 não cala o R3 do P1. Entra quem aperta junto
-        com o PS e sai quando o próprio botão solta, mesmo que o PS solte antes.
-        """
         buttons = frozenset(str(b).lower() for b in pressed)
         aperto = self._aperto_de(de)
         latch = aperto.latch
@@ -577,7 +474,6 @@ class HotkeyManager:
         de: str | None = None,
         now: float | None = None,
     ) -> frozenset[str]:
-        """Os eixos de gatilho (``l2``, ``r2``) que o gesto de ``de`` cala ao jogo, por controle."""
         gestos = self._gestos
         if gestos is None:
             return frozenset()
@@ -592,17 +488,6 @@ class HotkeyManager:
         return gestos.eixos_calados(de)
 
     def _callback_do_combo(self, name: str) -> tuple[bool, Any | None]:
-        """Resolve o callback de um combo. Devolve (conhecido, callback).
-
-        DESPACHO POR DICIONÁRIO, e não cadeia de ifs. A cadeia anterior
-        terminava num `else: cb = self.on_prev` — ou seja, QUALQUER combo que
-        não fosse "gamemode" nem "next" caía no perfil ANTERIOR. Um combo novo
-        (o da ponte, por exemplo) trocaria o perfil do usuário para trás no meio da
-        partida, silenciosamente. Aqui, nome desconhecido é `(False, None)`:
-        não dispara nada e deixa rastro no journal.
-
-        `gamemode` é o PS + Options (FEAT-EMULATION-GAMEMODE-COMBO-01): alterna a supressão.
-        """
         despacho: dict[str, Any | None] = {
             "next": self.on_next,
             "prev": self.on_prev,

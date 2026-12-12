@@ -1,23 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix controller ...` (FEAT-DSX-CONTROLLER-SELECTOR-01).
-
-Escolhe o ALVO das ações de output (lightbar, gatilhos, player-LED, rumble,
-mic-LED) quando há 2+ controles conectados. Por padrão o output é broadcast (vai
-para TODOS) — por isso, com 2 controles, ambos mostram o Player 1. Com um alvo
-selecionado, as ações miram SÓ aquele controle (seleciono o Controle 2 → seto o
-LED dele como Player 2).
-
-    hefesto-dualsense4unix controller list
-    hefesto-dualsense4unix controller target 2      # mira o Controle 2
-    hefesto-dualsense4unix controller target all    # volta ao broadcast (padrão)
-
-A numeração é 1-based e bate com a coluna "Controle N" da listagem. COR-01
-(D6): "Controle N" é o SLOT DE SESSÃO do controle (`player_slot` do payload —
-estável a replug; o mesmo número da GUI e do applet), com fallback para a
-posição+1 quando o daemon ainda não expõe o campo. O contrato IPC
-`controller.target.set` continua POSICIONAL (0-based): o mapeamento
-slot→índice acontece AQUI, na borda de exibição. Erros de IPC (daemon
-offline) viram mensagem clara sem traceback.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -36,12 +16,6 @@ console = Console()
 
 
 def _slot_of(controller: dict[str, Any]) -> int | None:
-    """`player_slot` do payload IPC, ou None (daemon antigo / sem slot).
-
-    Defensivo por contrato (COR-01): o campo é exposto por daemons novos;
-    ausência = fallback posicional. `bool` é excluído (True é int em Python
-    e viraria "Controle 1" fantasma num payload malformado).
-    """
     slot = controller.get("player_slot")
     if isinstance(slot, int) and not isinstance(slot, bool) and slot >= 1:
         return slot
@@ -49,7 +23,6 @@ def _slot_of(controller: dict[str, Any]) -> int | None:
 
 
 def _numero_exibido(controller: dict[str, Any]) -> int:
-    """Número "Controle N" exibido: o slot de sessão, ou posição+1 (fallback)."""
     slot = _slot_of(controller)
     if slot is not None:
         return slot
@@ -57,7 +30,6 @@ def _numero_exibido(controller: dict[str, Any]) -> int:
 
 
 def _conectados() -> list[dict[str, Any]]:
-    """Lista de controles CONECTADOS do `daemon.state_full` (defensiva)."""
     state = chamar_o_daemon(console, "daemon.state_full")
     controllers = state.get("controllers") if isinstance(state, dict) else None
     if not isinstance(controllers, list):

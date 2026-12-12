@@ -1,55 +1,3 @@
-"""ar_do_adaptador.py — o ar de cada adaptador Bluetooth, lido do kernel, sem root.
-
-AR-MEDIDO-01 (23/09/2026), decisões R10 e R11: os Hz reais, as pontes e a
-régua de 79 canais com o que cada adaptador DE FATO evita. Nada estimado.
-
-O QUE ESTE MÓDULO LÊ, e por que nada disto pede root
-=====================================================
-Três leituras, as três como usuário comum, sem subprocesso:
-
-* ``HCIGETDEVINFO`` — os contadores do adaptador (``acl_rx``, ``acl_tx``,
-  ``byte_rx``, ``byte_tx``, ``err_*``) e os créditos ``acl_mtu:acl_pkts``.
-  ``acl_rx`` sobe em ``hci_acldata_packet``; ``acl_tx`` em ``btusb_send_frame``,
-  isto é, DEPOIS de haver crédito do controlador. Leitura pura do kernel: não
-  sai comando nenhum para o rádio.
-* ``HCIGETCONNLIST`` — as conexões: handle, endereço, papel e ``out``.
-* ``Read AFH Channel Map`` (OGF 0x05, OCF 0x0006), por handle, pelo socket HCI
-  cru. ESTE é um comando ao controlador, e é de LEITURA. O kernel o deixa
-  passar sem ``CAP_NET_RAW`` pelo ``hci_sec_filter`` de ``net/bluetooth/
-  hci_sock.c``: a linha ``OGF_STATUS_PARAM`` é ``0x000000ea``, e o bit 6 (OCF
-  0x0006) está ligado. O mesmo filtro deixa o evento ``Command Complete``
-  (0x0E) chegar ao socket sem privilégio (``event_mask[0]`` = ``0x1000d9fe``,
-  bit 14). Conferido no fonte em 23/09/2026 e MEDIDO no ensaio no mesmo
-  dia — ver ``docs/data/orcamento-de-ar.csv``.
-
-AUSÊNCIA É RESPOSTA — o contrato do ``varredura_do_radio.py``
-==============================================================
-«Não sei» é diferente de «zero», e a diferença viaja em :attr:`ArDoAdaptador.sei`:
-
-* o ioctl falhou, o adaptador sumiu, está desligado, o contador recomeçou, ou
-  é a primeira leitura → ``sei`` falso, taxas ``None``, :attr:`motivo` dito;
-* **contador congelado com conexão de pé** → «não sei». Um DualSense no rádio
-  manda centenas de relatórios por segundo mesmo parado na mesa; ``acl_rx`` que
-  não anda com enlace vivo é o instrumento (ou o adaptador) parado, e dizer
-  «0 Hz» ali seria o medidor respondendo sobre outra coisa que não o ar;
-* adaptador SEM conexão e contador parado → ``0.0``. Isso é «ninguém no
-  rádio», que é verdade, e não «rádio ruim». Mas só quando a lista de
-  conexões VEIO: sem a lista, contador parado é «não sei» (``CONEXOES_ILEGIVEIS``).
-
-O contador é de 32 bits e dá a volta. Um salto negativo é VOLTA quando a taxa
-que ele implica é possível (:data:`TETO_DE_PACOTES_POR_S` para pacotes,
-:data:`TETO_DE_BYTES_POR_S` para bytes); fora disso é o adaptador que
-reiniciou e zerou, e a janela vira «não sei».
-
-O QUE ELE NÃO É
-================
-Não é o orçamento: quem junta pontes, ``n_max`` e Hz por adaptador é
-``integrations/radio_da_mesa.py``, o dono. Este módulo só entrega o que o
-kernel e o rádio dizem. E o contador é do ADAPTADOR inteiro — mistura todos
-os aparelhos dele; a taxa por controle vem do nó de movimento de cada um
-(``core/evdev_reader.MotionSensorReader.hz_do_movimento``).
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -96,7 +44,7 @@ CANAIS_DO_BT = 79
 CANAIS_MINIMOS_DO_AFH = 20
 CANAIS_CALMOS = 60
 NIVEL_LISO = "liso"
-NIVEL_MEDIO = "medio"  # (noqa-acento)
+NIVEL_MEDIO = "medio"
 NIVEL_ENGASGA = "engasga"
 PRAZO_DO_AFH_S = 0.5
 
@@ -121,8 +69,6 @@ Ioctl = Callable[[int, bytearray], None]
 
 @dataclass(frozen=True)
 class Contadores:
-    """Os dez ``__u32`` de ``struct hci_dev_stats``, na ordem do kernel."""
-
     err_rx: int = 0
     err_tx: int = 0
     cmd_tx: int = 0
@@ -137,8 +83,6 @@ class Contadores:
 
 @dataclass(frozen=True)
 class LeituraDoAdaptador:
-    """Uma foto do ``HCIGETDEVINFO``. ``instante`` é ``time.monotonic``."""
-
     hci: int
     endereco: str
     ligado: bool
@@ -150,8 +94,6 @@ class LeituraDoAdaptador:
 
 @dataclass(frozen=True)
 class Enlace:
-    """Uma linha do ``HCIGETCONNLIST``."""
-
     handle: int
     endereco: str
     tipo: int
@@ -161,14 +103,11 @@ class Enlace:
 
     @property
     def mestre(self) -> bool:
-        """O adaptador é o mestre do enlace (``HCI_LM_MASTER``)."""
         return bool(self.link_mode & LINK_MODE_MESTRE)
 
 
 @dataclass(frozen=True)
 class MapaAFH:
-    """O mapa de canais que o rádio USA num enlace. ``True`` = canal usado."""
-
     handle: int
     modo: int
     canais: tuple[bool, ...]
@@ -184,8 +123,6 @@ class MapaAFH:
 
 @dataclass(frozen=True)
 class ArDoAdaptador:
-    """O ar de UM adaptador numa janela. Taxas por segundo; ``None`` = não sei."""
-
     hci: int
     endereco: str
     entrada_por_s: float | None = None
@@ -201,17 +138,14 @@ class ArDoAdaptador:
 
     @property
     def sei(self) -> bool:
-        """``False`` quando a janela não deu taxa — «não sei», nunca «zero»."""
         return self.entrada_por_s is not None
 
 
 def endereco_do_kernel(bdaddr: bytes) -> str:
-    """``bdaddr_t`` (6 bytes, ordem invertida) → ``aa:bb:cc:dd:ee:ff``."""
     return ":".join(f"{b:02x}" for b in bytes(bdaddr)[::-1])
 
 
 def _socket_hci() -> socket.socket:
-    """O socket HCI cru. O Python sem Bluetooth compilado responde como o kernel sem ele."""
     familia = getattr(socket, "AF_BLUETOOTH", None)
     protocolo = getattr(socket, "BTPROTO_HCI", None)
     if familia is None or protocolo is None:
@@ -220,7 +154,6 @@ def _socket_hci() -> socket.socket:
 
 
 def _ioctl_do_kernel() -> Ioctl:
-    """O ioctl de verdade, num socket HCI aberto na primeira chamada."""
     guardado: list[socket.socket] = []
 
     def chamar(pedido: int, buf: bytearray) -> None:
@@ -232,8 +165,6 @@ def _ioctl_do_kernel() -> Ioctl:
 
 
 class LeitorDoKernel:
-    """Os três ioctls de leitura. Todo erro vira ``None`` — «não sei»."""
-
     def __init__(
         self, *, ioctl: Ioctl | None = None, relogio: Callable[[], float] = time.monotonic
     ) -> None:
@@ -241,7 +172,6 @@ class LeitorDoKernel:
         self._relogio = relogio
 
     def adaptadores(self) -> list[int] | None:
-        """Os ``hci`` que o kernel conhece, ou ``None`` se ele não respondeu."""
         buf = bytearray(struct.pack("<H2x", MAX_ADAPTADORES) + bytes(8 * MAX_ADAPTADORES))
         try:
             self._ioctl(HCIGETDEVLIST, buf)
@@ -251,7 +181,6 @@ class LeitorDoKernel:
         return sorted(struct.unpack_from("<H", buf, 4 + 8 * i)[0] for i in range(quantos))
 
     def ler(self, hci: int) -> LeituraDoAdaptador | None:
-        """``HCIGETDEVINFO`` de um adaptador, ou ``None``."""
         tamanho = struct.calcsize(FORMATO_DEV_INFO)
         buf = bytearray(struct.pack("<H", hci) + bytes(tamanho - 2))
         try:
@@ -272,7 +201,6 @@ class LeitorDoKernel:
         )
 
     def conexoes(self, hci: int) -> tuple[Enlace, ...] | None:
-        """``HCIGETCONNLIST`` — tupla vazia é «nenhuma conexão», não erro."""
         buf = bytearray(
             struct.pack("<HH", hci, MAX_CONEXOES) + bytes(TAMANHO_CONN_INFO * MAX_CONEXOES)
         )
@@ -302,7 +230,6 @@ class LeitorDoKernel:
 def _delta(
     antes: int, depois: int, janela_s: float, teto_por_s: float = TETO_DE_PACOTES_POR_S
 ) -> int | None:
-    """``depois - antes`` com a volta dos 32 bits; ``None`` = o contador zerou."""
     if depois >= antes:
         return depois - antes
     volta = depois + VOLTA_DO_CONTADOR - antes
@@ -316,7 +243,6 @@ def conferir(
     depois: LeituraDoAdaptador | None,
     conexoes: tuple[Enlace, ...] | None,
 ) -> ArDoAdaptador:
-    """O ar de uma janela entre duas fotos — o CONFERIR do medidor."""
     if depois is None:
         base = antes
         return ArDoAdaptador(
@@ -370,14 +296,6 @@ def conferir(
 
 
 class MedidorDeAr:
-    """As taxas de todos os adaptadores, janela a janela.
-
-    Pode ser chamado mais depressa que a janela (o ``state_full`` roda a
-    10 Hz): entre duas janelas ele devolve o último resultado, e a foto de
-    referência só anda quando a janela fecha. Referência mais velha que
-    :data:`JANELA_MAXIMA_S` recomeça a conta em vez de publicar média velha.
-    """
-
     def __init__(
         self,
         leitor: LeitorDoKernel | None = None,
@@ -392,7 +310,6 @@ class MedidorDeAr:
         self._ultimo: dict[str, ArDoAdaptador] = {}
 
     def amostrar(self) -> dict[str, ArDoAdaptador]:
-        """``{endereço do adaptador: ArDoAdaptador}`` de agora."""
         hcis = self._leitor.adaptadores()
         if hcis is None:
             self._referencia.clear()
@@ -438,7 +355,6 @@ class MedidorDeAr:
 
 
 def mapa_afh_da_resposta(evento: bytes, handle: int) -> MapaAFH | None:
-    """O ``Command Complete`` do ``Read AFH Channel Map`` → :class:`MapaAFH`."""
     if len(evento) < 20 or evento[0] != _HCI_EVENT_PKT or evento[1] != _EVT_CMD_COMPLETE:
         return None
     opcode = struct.unpack_from("<H", evento, 4)[0]
@@ -453,7 +369,6 @@ def mapa_afh_da_resposta(evento: bytes, handle: int) -> MapaAFH | None:
 
 
 def rssi_da_resposta(evento: bytes, handle: int) -> int | None:
-    """O ``Command Complete`` do ``Read RSSI`` → o RSSI do enlace, assinado."""
     if len(evento) < 10 or evento[0] != _HCI_EVENT_PKT or evento[1] != _EVT_CMD_COMPLETE:
         return None
     opcode = struct.unpack_from("<H", evento, 4)[0]
@@ -465,7 +380,6 @@ def rssi_da_resposta(evento: bytes, handle: int) -> int | None:
 
 
 def qualidade_da_resposta(evento: bytes, handle: int) -> int | None:
-    """O ``Command Complete`` do ``Read Link Quality`` → a qualidade do enlace (0 a 255)."""
     if len(evento) < 10 or evento[0] != _HCI_EVENT_PKT or evento[1] != _EVT_CMD_COMPLETE:
         return None
     opcode = struct.unpack_from("<H", evento, 4)[0]
@@ -477,7 +391,6 @@ def qualidade_da_resposta(evento: bytes, handle: int) -> int | None:
 
 
 def _erro_do_comando(evento: bytes, opcode_esperado: int) -> int | None:
-    """O status de erro do NOSSO comando (``Command Complete`` ou ``Status``)."""
     if len(evento) < 7 or evento[0] != _HCI_EVENT_PKT:
         return None
     if evento[1] == _EVT_CMD_COMPLETE:
@@ -509,11 +422,6 @@ def _perguntar_ao_hci(
     abrir: Callable[[int], socket.socket] | None,
     relogio: Callable[[], float],
 ) -> Any:
-    """Um comando de leitura de UM enlace ao rádio cru; ``entender`` lê a resposta.
-
-    ``None`` = não sei. Dono único do socket cru, do filtro e do prazo: o AFH e o
-    RSSI perguntam por aqui.
-    """
     if abrir is None:
         from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
@@ -563,7 +471,6 @@ def ler_mapa_afh(
     abrir: Callable[[int], socket.socket] | None = None,
     relogio: Callable[[], float] = time.monotonic,
 ) -> MapaAFH | None:
-    """Pergunta ao rádio o mapa AFH de um enlace. ``None`` = não sei."""
     achado = _perguntar_ao_hci(
         hci, handle, OPCODE_LER_MAPA_AFH, lambda e: mapa_afh_da_resposta(e, handle),
         prazo_s=prazo_s, abrir=abrir, relogio=relogio)
@@ -578,7 +485,6 @@ def ler_rssi(
     abrir: Callable[[int], socket.socket] | None = None,
     relogio: Callable[[], float] = time.monotonic,
 ) -> int | None:
-    """O RSSI do enlace (``HCI_Read_RSSI``, sem root). ``None`` = não sei."""
     achado = _perguntar_ao_hci(
         hci, handle, OPCODE_LER_RSSI, lambda e: rssi_da_resposta(e, handle),
         prazo_s=prazo_s, abrir=abrir, relogio=relogio)
@@ -593,11 +499,6 @@ def ler_qualidade(
     abrir: Callable[[int], socket.socket] | None = None,
     relogio: Callable[[], float] = time.monotonic,
 ) -> int | None:
-    """A qualidade do enlace (``HCI_Read_Link_Quality``, sem root). ``None`` = não sei.
-
-    O comando é opcional no controlador: um chip que não o tem responde «Unknown HCI
-    Command», e isso volta como ``None`` (o mesmo «não sei» do AFH), sem pergunta à parte.
-    """
     achado = _perguntar_ao_hci(
         hci, handle, OPCODE_LER_QUALIDADE, lambda e: qualidade_da_resposta(e, handle),
         prazo_s=prazo_s, abrir=abrir, relogio=relogio)
@@ -606,12 +507,6 @@ def ler_qualidade(
 
 @dataclass(frozen=True)
 class EnlaceLido:
-    """O que se leu de UM enlace: o mapa dele (clássico), a qualidade_do_enlace, ou ``le``.
-
-    ``canais_evitados`` é ``None`` quando o mapa não veio (enlace LE, comando recusado ou o
-    primeiro tique): «não sei», nunca «nenhum evitado».
-    """
-
     le: bool
     canais_evitados: tuple[int, ...] | None = None
     qualidade_do_enlace: int | None = None
@@ -623,11 +518,6 @@ def enlaces_do_adaptador(
     ler_mapa: Callable[[int, int], MapaAFH | None] = ler_mapa_afh,
     ler_qual: Callable[[int, int], int | None] = ler_qualidade,
 ) -> dict[str, EnlaceLido]:
-    """``{endereço do aparelho: EnlaceLido}`` de TODO enlace do adaptador, o aparelho que for.
-
-    O enlace clássico (ACL) leva o mapa AFH e a qualidade; o LE só diz que é LE. Um aparelho
-    com os dois (um celular) fica com o clássico.
-    """
     saida: dict[str, EnlaceLido] = {}
     for conexao in ar.conexoes or ():
         if conexao.tipo == TIPO_ACL:
@@ -644,11 +534,6 @@ def enlaces_do_adaptador(
 def canais_evitados_pelo_adaptador(
     enlaces: Mapping[str, EnlaceLido],
 ) -> tuple[int, ...] | None:
-    """Os canais que o adaptador evita em TODOS os enlaces dele que tiveram o mapa lido.
-
-    ``None`` = nenhum mapa lido (sem conexão clássica, ou o rádio não respondeu): adaptador
-    vazio não «evita zero canais».
-    """
     lidos = [e.canais_evitados for e in enlaces.values() if e.canais_evitados is not None]
     if not lidos:
         return None
@@ -659,12 +544,10 @@ def canais_evitados_pelo_adaptador(
 
 
 def _mascarar(endereco: str) -> str:
-    """A máscara da casa: octetos 4 e 5 zerados, na grafia que chegou."""
     return _formas.mascarar(endereco)
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Ensaio, só leitura: ``python -m …ar_do_adaptador [segundos]``."""
     import sys
 
     args = list(sys.argv[1:] if argv is None else argv)
@@ -701,7 +584,6 @@ if __name__ == "__main__":  # pragma: no cover
 
 
 def nivel_dos_canais(usados: object) -> str:
-    """O nível do «N/79» de um adaptador, pelo piso do salto"""
     if isinstance(usados, bool) or not isinstance(usados, int):
         return ""
     if usados >= CANAIS_CALMOS:

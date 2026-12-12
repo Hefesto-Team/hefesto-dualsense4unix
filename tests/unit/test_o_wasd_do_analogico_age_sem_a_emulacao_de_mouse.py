@@ -1,18 +1,3 @@
-"""O WASD do analógico age sem a emulação de mouse.
-
-Sprint O-WASD-DO-ANALOGICO-AGE-SEM-A-EMULACAO-DE-MOUSE-01.
-
-Medido antes de curar (17/10/2026): com a emulação de mouse desligada e «Teclas WASD» no
-analógico esquerdo, o laço de produção não emitia tecla nenhuma, porque a chamada de
-`teclas_do_analogico_no_desktop` morava dentro do `dispatch_mouse`, e o laço só o chama com o
-`_mouse_device` de pé.
-
-A régua roda o `Daemon.run` de verdade (o laço), sobre o `uinput` de mentira que grava o que o
-teclado privado do analógico emite. MORDIDAS (arrancadas e devolvidas): a chamada de volta para
-dentro do `dispatch_mouse` e fora do laço reprova as de «sem mouse»; tirar a condição de
-`emu_active` reprova a da supressão; tirar o `_keyboard_device`/`_teclado_so_no_jogo` de
-`teclas_do_analogico_no_desktop` reprova as do teclado.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -28,7 +13,7 @@ from hefesto_dualsense4unix.core import acoes_de_botao as acoes
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 from hefesto_dualsense4unix.daemon.subsystems import mouse as sub_mouse
 from hefesto_dualsense4unix.testing import FakeController
-from tests.unit.test_o_gatilho_vira_clique_sem_ligar_o_cursor import (
+from tests.unit.apoio_o_gatilho_vira_clique_sem_ligar_o_cursor import (
     _estado,
     _saidas,
     _UinputPorDevice,
@@ -40,8 +25,6 @@ TIQUES_DA_PROVA = 60
 
 
 class _MouseDoDesktop:
-    """O `_mouse_device` do desktop, de pé: só o que o `dispatch_mouse` e a soltura tocam."""
-
     def dispatch(self, **_kw: Any) -> None:
         pass
 
@@ -77,7 +60,6 @@ async def _rodar_o_laco(
     suspensa: bool = False,
     token: str = acoes.TOKEN_WASD,
 ) -> list[tuple[str, int]]:
-    """Sobe o laço com o analógico esquerdo à esquerda e devolve as teclas que saíram."""
     monkeypatch.setattr("hefesto_dualsense4unix.daemon.lifecycle.INPUT_GRACE_SEC", 0.0)
     monkeypatch.setattr(
         "hefesto_dualsense4unix.daemon.subsystems.poll.gatilhos_de_cada_controle",
@@ -183,8 +165,6 @@ async def test_a_linha_sem_wasd_nao_abre_teclado_nem_digita(
 def test_o_dispatch_mouse_nao_atende_mais_as_teclas_do_analogico(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A origem: o atendente é do laço, e o `dispatch_mouse` (que só roda com o mouse de pé)
-    não o chama. MORDIDA: a chamada de volta no `dispatch_mouse` reprova."""
     chamadas: list[Any] = []
     monkeypatch.setattr(
         sub_mouse, "teclas_do_analogico_no_desktop", lambda *a, **k: chamadas.append(a))
@@ -198,8 +178,6 @@ def test_o_dispatch_mouse_nao_atende_mais_as_teclas_do_analogico(
 def test_parar_a_emulacao_de_mouse_nao_solta_a_tecla_do_analogico(
     monkeypatch: pytest.MonkeyPatch, uinput: _UinputPorDevice,
 ) -> None:
-    """A tecla é do analógico, não do mouse: desligar a emulação com o analógico empurrado
-    não solta a tecla (soltá-la e reapertá-la no tique seguinte repetiria a tecla)."""
     monkeypatch.setattr(
         "hefesto_dualsense4unix.daemon.subsystems.poll.gatilhos_de_cada_controle",
         lambda d: {})

@@ -1,11 +1,3 @@
-"""O dono único da falha de passo em todo laço do serviço.
-
-Cada laço isola os passos por um :class:`PassosDoLaco` com o nome do laço: a falha soma
-``<laço>.erro.<passo>`` no store e o ``warning`` com o traceback sai UMA vez por episódio; o
-aviso volta só depois de um acerto do mesmo passo. O estado do episódio anda sob trava, porque
-há laço em fio próprio. O laço sem store à mão conta no store do processo, o que o daemon
-registra ao subir (:func:`registrar_o_store_do_processo`); sem daemon, num store próprio.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -26,14 +18,12 @@ _store_do_processo: Any = None
 
 
 def registrar_o_store_do_processo(store: Any) -> None:
-    """O store em que os laços sem store próprio contam a falha (o do daemon que subiu)."""
     global _store_do_processo
     with _trava_do_processo:
         _store_do_processo = store
 
 
 def store_do_processo() -> Any:
-    """O store registrado pelo daemon; sem registro, um store próprio do processo."""
     global _store_do_processo
     with _trava_do_processo:
         if _store_do_processo is None:
@@ -44,11 +34,6 @@ def store_do_processo() -> Any:
 
 
 class PassosDoLaco:
-    """O embrulho dos passos de UM laço: uma falha não derruba o laço nem some.
-
-    ``store`` ``None`` conta no :func:`store_do_processo` da hora da falha.
-    """
-
     __slots__ = ("_em_erro", "_laco", "_store", "_trava")
 
     def __init__(self, store: Any = None, laco: str = LACO_DO_POLL) -> None:
@@ -62,7 +47,6 @@ class PassosDoLaco:
         return self._laco
 
     def falhou(self, nome: str, exc: BaseException) -> bool:
-        """Conta a falha de ``nome``; ``True`` se a falha abre um episódio novo."""
         store = self._store if self._store is not None else store_do_processo()
         store.bump(f"{self._laco}.erro.{nome}")
         with self._trava:
@@ -79,7 +63,6 @@ class PassosDoLaco:
 
     @contextlib.contextmanager
     def isolado(self, nome: str) -> Iterator[None]:
-        """O bloco que levanta conta como falha de ``nome``, e o laço segue depois do bloco."""
         try:
             yield
         except Exception as exc:
@@ -88,7 +71,6 @@ class PassosDoLaco:
         self.deu_certo(nome)
 
     def passo(self, nome: str, fn: Callable[[], Any]) -> Any:
-        """Roda ``fn``; devolve o resultado de ``fn``, ou :data:`FALHOU`."""
         try:
             resultado = fn()
         except Exception as exc:
@@ -98,7 +80,6 @@ class PassosDoLaco:
         return resultado
 
     async def passo_async(self, nome: str, fn: Callable[[], Awaitable[Any]]) -> Any:
-        """O mesmo de :meth:`passo` para uma corrotina."""
         try:
             resultado = await fn()
         except Exception as exc:
@@ -109,7 +90,6 @@ class PassosDoLaco:
 
 
 def passos_do_daemon(daemon: Any, laco: str) -> PassosDoLaco:
-    """O :class:`PassosDoLaco` do laço ``laco`` deste daemon, sobre o store do daemon."""
     with _trava_do_processo:
         por_laco = getattr(daemon, _ATRIBUTO_NO_DAEMON, None)
         if not isinstance(por_laco, dict):

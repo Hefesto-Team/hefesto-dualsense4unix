@@ -1,18 +1,3 @@
-"""A telemetria da corrida chega ao gatilho (A-TELEMETRIA-DA-CORRIDA-CHEGA-AO-GATILHO-01).
-
-Os pacotes são sintéticos, montados byte a byte nos deslocamentos de
-``docs/protocol/telemetria-da-corrida.md`` (não pela função que o produto usa para ler). A porta é
-um socket UDP de verdade no localhost, numa porta livre; o motor do tato é o de produção, com o
-perfil de mentira e um backend que anota cada bloco, cada fim de sessão e cada toque. Nada toca o
-aparelho, o jogo ou o Proton.
-
-MORDIDAS: tirar o portão de parado de ``em_movimento`` reprova
-``test_o_mesmo_pacote_com_o_carro_parado_nao_da_nada``; trocar o ``ENDERECO`` da porta por
-``0.0.0.0`` reprova ``test_a_porta_so_abre_no_localhost_e_so_com_a_corrida_ou_a_simulacao``; tirar o
-teto de subidas de ``LuzDaRotacao.andar`` reprova
-``test_a_arrancada_ate_o_corte_sobe_tres_degraus_no_primeiro_segundo``; tirar o ``decidir`` do
-gatilho do atuador reprova ``test_o_jogo_que_escreve_o_gatilho_decide_naquele_controle``.
-"""
 from __future__ import annotations
 
 import math
@@ -37,7 +22,7 @@ from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 P1 = "aa:bb:cc:00:00:41"
 QUATRO = (P1, "aa:bb:cc:00:00:42", "aa:bb:cc:00:00:43", "aa:bb:cc:00:00:44")
 TIQUE = 1.0 / 60.0
-AUTOMATICO = {"modo": "automatico"}  # (noqa-acento)
+AUTOMATICO = {"modo": "automatico"}
 
 
 _TAMANHO = {"sled": 232, "dash": 311, "horizon": 324, "motorsport_2023": 331}
@@ -75,7 +60,6 @@ def _ler(dados: bytes) -> tc.EstadoDaCorrida:
 
 
 def _travando(**mais: Any) -> bytes:
-    """A roda travada sob freio, a 20 m/s."""
     return _pacote(**{"velocidade": 20.0, "freio": 230, "razao": -1.4, "giro": 0.0, **mais})
 
 
@@ -124,7 +108,6 @@ def test_a_roda_travada_sob_freio_da_o_pulso_do_abs_no_l2() -> None:
 
 
 def test_o_mesmo_pacote_com_o_carro_parado_nao_da_nada() -> None:
-    """Prova da D-2210-OS-VALORES-DE-PARTIDA-DA-CORRIDA."""
     parado = _ler(_travando(velocidade=0.0, giro=0.0))
     assert not tj.em_movimento(parado)
     assert tj.pedido_da_corrida(parado) == tj.SEM_PEDIDO
@@ -168,7 +151,6 @@ def test_a_troca_de_marcha_da_um_toque_e_a_batida_um_impacto_que_vence_a_marcha(
 
 
 def test_a_porta_so_abre_no_localhost_e_so_com_a_corrida_ou_a_simulacao() -> None:
-    """Prova da D-2210-A-TELEMETRIA-SO-NO-LOCALHOST-E-SO-NA-CORRIDA."""
     tel = tj.TelemetriaDoJogo(porta=0)
     try:
         assert tel.andar(0.0, "fps") == 0 and not tel.aberta
@@ -188,7 +170,7 @@ def test_a_porta_so_abre_no_localhost_e_so_com_a_corrida_ou_a_simulacao() -> Non
         assert lidos == 2
         assert tel.contadores["pacotes"] == 1 and tel.contadores["ignorados"] == 1
         assert tel.pedido(0.02).l2 is not None
-        tel.andar(0.03, "acao")  # (noqa-acento)
+        tel.andar(0.03, "acao")
         assert not tel.aberta and tel.ultimo is None, "o estilo saiu: a porta fecha"
     finally:
         tel.fechar()
@@ -269,8 +251,6 @@ def test_a_barra_de_cada_controle_ganha_a_cor_da_rotacao_no_brilho_do_perfil(
 
 
 class _Backend:
-    """O backend fiel ao de produção: o lado só se solta se ainda é o bloco dado."""
-
     def __init__(self) -> None:
         self.blocos: list[tuple[str, str, bytes]] = []
         self.sessoes: list[str] = []
@@ -354,7 +334,6 @@ class _Mesa:
 
 def _mesa(monkeypatch: pytest.MonkeyPatch, *, estilo: str = "corrida", backend: str = "uinput",
           economia: set[str] | None = None) -> _Mesa:
-    """``backend``: ``uinput`` é o modo Xbox, ``uhid`` o DualSense; ``economia`` é mutável."""
     na_economia = set() if economia is None else economia
     perfil = Profile.model_validate(
         {"name": "Corrida", "match": {"type": "any"}, "estilo": estilo, "triggers": AUTOMATICO})

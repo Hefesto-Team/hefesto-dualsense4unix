@@ -21,39 +21,11 @@ _listar_para_varredura_binaria() {
 MAC_BIN=$(_listar_para_varredura_binaria | python3 -c '
 import sys
 
-# ESPELHO de tests/unit/test_docs_mac_anonimato.py::_OUIS_REAIS_OCTETOS e de
-# scripts/mascarar_btsnoop.py. tests/unit/test_mascarar_btsnoop.py reprova a
-# divergência entre as três cópias.
 OUIS = ("d84489", "a0fa9c", "e417d8", "e0f6b5",
         "48b25d", "143a9a", "d42f4b", "444648",
         "aca7f1")
-# Imagem e catálogo compilado ficam de fora: três bytes casam por acaso em dado
-# comprimido, e PNG que muda a cada captura de tela geraria alarme intermitente.
-# `.svg` SAIU daqui em 26/08/2026, e a razão é a mesma que tirou o `.svg` do
-# `EXCLUIR_SUFIXO` do irmão no mesmo dia: SVG é XML de TEXTO PURO, e o motivo
-# escrito para os outros desta lista ("três bytes casam por acaso em dado
-# comprimido") não vale para ele. Medido: um serial de fábrica de 17 caracteres
-# dentro de um `<text>` de SVG COMMITADO saía rc=0; o mesmo conteúdo, byte a
-# byte, num `.md` saía rc=1. São 49 SVGs versionados, todos texto (46 utf-8,
-# 3 us-ascii). Duas réguas independentes é o que revela — e as duas estavam cegas.
 PULA = (".png", ".mo", ".ico", ".gif", ".jpg", ".jpeg")
 
-# 23/08/2026 — o portão passou a DESCOMPRIMIR em vez de pular o comprimido.
-#
-# Medido no dia em que os logs de frametime do Ficticio07 entraram na árvore
-# (`docs/process/estudos/dados/2026-08-23-frametime-ficticio07/*.csv.gz`): o
-# portão acusou TRÊS MACs em dois `.gz`, e os arquivos descomprimidos não têm
-# MAC nenhum — são só números de frametime e um cabeçalho de máquina. Eram os
-# três bytes do OUI casando por acaso no envelope comprimido, exatamente o que
-# o comentário do `PULA` acima já previa para dado de alta entropia.
-#
-# A cura NÃO é acrescentar ".gz" ao `PULA`: isso cegaria o portão para um MAC
-# de verdade dentro de um comprimido, que é justamente o caso que ele existe
-# para pegar. A cura é olhar o CONTEÚDO. Assim o portão fica mais forte nas
-# duas pontas — sem o falso positivo do envelope, e enxergando dentro do
-# arquivo.
-#
-# `.btsnoop.gz` (se um dia existir) cai aqui e é varrido como btsnoop cru.
 def _conteudo(nome, caminho):
     """Bytes a varrer: o arquivo, ou o que ele contém quando é comprimido."""
     try:
@@ -67,8 +39,6 @@ def _conteudo(nome, caminho):
         import gzip
         return gzip.decompress(dados)
     except (OSError, EOFError, ValueError):
-        # Comprimido ilegível: varre o envelope mesmo, que é o lado seguro do
-        # erro — melhor um alarme falso que um MAC entrando escondido.
         return dados
 
 achados = []
@@ -125,8 +95,6 @@ SERIAL_HITS=$(_listar_para_varredura_binaria | python3 -c '
 import re
 import sys
 
-# ESPELHO de tests/unit/test_docs_mac_anonimato.py::PADRAO_DE_SERIAL.
-# test_o_check_anonymity_usa_o_mesmo_padrao_de_serial reprova a divergência.
 PADRAO = (
     r"(?<![A-Z0-9])"
     r"[A-Z][0-9]{2}[A-Z0-9][0-9]{2}"
@@ -136,20 +104,11 @@ PADRAO = (
 SERIAL = re.compile(PADRAO)
 PAR_HEX = re.compile(rb"(?<![0-9A-Fa-f])([0-9A-Fa-f]{2})(?![0-9A-Fa-f])")
 HEX_COLADO = re.compile(rb"(?<![0-9A-Fa-f])((?:[0-9A-Fa-f]{2}){17,})(?![0-9A-Fa-f])")
-# `.svg` SAIU daqui em 26/08/2026, e a razão é a mesma que tirou o `.svg` do
-# `EXCLUIR_SUFIXO` do irmão no mesmo dia: SVG é XML de TEXTO PURO, e o motivo
-# escrito para os outros desta lista ("três bytes casam por acaso em dado
-# comprimido") não vale para ele. Medido: um serial de fábrica de 17 caracteres
-# dentro de um `<text>` de SVG COMMITADO saía rc=0; o mesmo conteúdo, byte a
-# byte, num `.md` saía rc=1. São 49 SVGs versionados, todos texto (46 utf-8,
-# 3 us-ascii). Duas réguas independentes é o que revela — e as duas estavam cegas.
 PULA = (".png", ".mo", ".ico", ".gif", ".jpg", ".jpeg")
 PUBLICOS = 6
 
-
 def mascarar(achado):
     return achado[:PUBLICOS] + "#" * (len(achado) - PUBLICOS)
-
 
 achados = []
 for nome in sys.stdin.buffer.read().split(b"\0"):

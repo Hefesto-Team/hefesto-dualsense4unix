@@ -1,39 +1,4 @@
 #!/usr/bin/env python3
-"""O pacote da aba `03` Gatilhos — e ele nasceu ERRADO, corrigido em 01/09/2026.
-
-O QUE ESTAVA ESCRITO AQUI, e estava errado:
-
-    "o modo escolhido      NÃO EXISTE no state    ← sem dono
-     o efeito pronto       NÃO EXISTE no state    ← sem dono
-     os ajustes do modo    NÃO EXISTEM no state   ← sem dono"
-
-A parte factual continua verdadeira: o `state_full` do daemon **não** publica
-`triggers`, e o DualSense não devolve o modo em que está — gatilho adaptativo é
-comando de ida. O que estava errado era a CONCLUSÃO: dali se tirou "não tem
-dono" e pintei quatro travessões.
-
-A PERGUNTA QUE DESFEZ O ERRO: o dado tem dono, e são dois, os dois já no
-produto:
-
-    profiles/schema.py       `triggers.left/right` → `mode` e `params`
-    app/actions/trigger_specs.py   `PRESETS`: `name` (disco) → `label` (tela)
-                                   e cada `param` com nome, faixa e padrão
-
-MEDIDO NO DISCO DO USUÁRIO, perfil "Ação", em 01/09/2026::
-
-    triggers.left  = {"mode": "Rigid",     "params": [0, 180]}
-    triggers.right = {"mode": "Vibration", "params": [3, 8, 20]}
-
-Cinco dos 33 perfis do usuário têm gatilho configurado. Mostrar `—` ali era apagar da
-tela uma escolha que o usuário salvou.
-
-O QUE AINDA NÃO TEM DONO, e agora a lista é honesta: nada desta aba. O que muda
-é a NATUREZA do valor — ele é o que o **perfil manda ao controle**, não o que
-está **aceso no plástico**, e essas são coisas diferentes. Como o aparelho não
-devolve a segunda, a primeira é a melhor verdade disponível, e a tela diz de
-qual está falando. No lado que o perfil não escreve, o que ele manda é o
-nascimento do esquema (24/09/2026, ver `_o_que_o_controle_recebe`).
-"""
 from __future__ import annotations
 
 import html
@@ -67,7 +32,6 @@ CAMPO_DA_FORCA = {"l2": "forca-l2", "r2": "forca-r2"}
 
 
 def nivel_da_forca(cru: Any) -> int:
-    """Quantos degraus o aperto acende: `0..255` vira `0..8`; sem leitura é o repouso."""
     if not isinstance(cru, int) or isinstance(cru, bool):
         return 0
     return max(0, min(cru, 255)) * DEGRAUS_DA_FORCA // 255
@@ -86,7 +50,6 @@ _VAZIOS: frozenset[str] | None = None
 
 
 def _pagina_publicada() -> str:
-    """O HTML que o produto renderiza AGORA, ou `''` se não der para ler."""
     from hefesto_dualsense4unix.interface import onde
 
     try:
@@ -96,18 +59,14 @@ def _pagina_publicada() -> str:
 
 
 def sem_comentarios_de_css(doc: str) -> str:
-    """O documento sem os `/* … */` — e sem espaço, para casar declaração."""
     return _COMENTARIO_CSS.sub(" ", doc).replace(" ", "").replace("\n", "")
 
 
 def _a_pagina_diz_o_estilo() -> bool:
-    """A página publicada já tem o endereço do texto do «Do estilo»: até publicar, a lista segue
-    com o «Do estilo» seco."""
     return f"{CAMPO_DO_DO_ESTILO}-e" in _enderecos_da_pagina()
 
 
 def _enderecos_da_pagina() -> frozenset[str]:
-    """Todo `data-campo` que a página publicada tem. Vazio se não abrir."""
     global _ENDERECOS
     if _ENDERECOS is None:
         _ENDERECOS = frozenset(re.findall(r'data-campo="([^"]+)"', _pagina_publicada()))
@@ -115,33 +74,6 @@ def _enderecos_da_pagina() -> frozenset[str]:
 
 
 def _lugares_que_o_desenho_da_por_vazios() -> frozenset[str]:
-    """Os `pref` que a página publicada já marca `data-conectado="nao"`.
-
-    POR QUE O PACOTE PRECISA SABER DISSO, e é o defeito D4, medido em
-    02/09/2026: os quatro `<select>` das colunas P3 e P4 são **endereço morto**.
-    O piloto preenche todo lugar que a mesa não tem com `dict.fromkeys(chaves,
-    "—")` (`pacotes/__init__.py:512`), e `escrever()` **recusa** escrever um
-    valor que o `<select>` não oferece (`hefesto_vivo.py:199-203`) — a recusa é
-    CERTA, porque escrever qualquer outra coisa deixaria o campo em branco
-    somando +1 por tique para sempre. O desfecho é que o travessão nunca pousa e
-    a coluna vazia continua mostrando o que o gerador escreveu.
-
-    Enquanto o valor cravado é `Off`/`custom`, isso passa por inofensivo. **Ele
-    não é**: o dia em que um controle sai do P3 com `Rígido` aplicado, o
-    `Rígido` FICA na tela — a coluna de um lugar sem aparelho afirmando um
-    efeito. É a nona aparição do defeito que esta casa nomeia, *a tela afirmando
-    o que não é*, e a única cura é o pacote escrever ali um valor que o
-    `<select>` aceite.
-
-    POR QUE SÓ OS LUGARES QUE O DESENHO JÁ DÁ POR VAZIOS, e não todo lugar
-    vazio: quem emite uma coluna SAI da conta `TODOS_OS_LUGARES - vivos` do
-    piloto, e com isso perde o `data-conectado="nao"` que o piloto escreveria —
-    que é o que segura o `pointer-events:none` do lugar vazio. Nas colunas que a
-    página já dá por vazias isso não custa nada (a marca está no arquivo); numa
-    que a página dá por conectada — o P2 com um controle só na mesa — custaria a
-    trava. O acoplamento é do piloto (ele deduz "vazio" de "quem não emitiu", em
-    vez de perguntar à mesa) e a cura é lá; aqui fica a metade que não regride.
-    """
     global _VAZIOS
     if _VAZIOS is None:
         _VAZIOS = frozenset(_LUGAR_VAZIO.findall(_pagina_publicada()))
@@ -149,7 +81,6 @@ def _lugares_que_o_desenho_da_por_vazios() -> frozenset[str]:
 
 
 def _todos_os_lugares_da_pagina() -> frozenset[str]:
-    """Os `pref` de TODAS as colunas da página publicada, cheias ou vazias."""
     return frozenset(_QUALQUER_LUGAR.findall(_pagina_publicada()))
 
 
@@ -157,13 +88,11 @@ TRAVESSAO = "—"
 
 
 def _escapar(texto: str) -> str:
-    """O mínimo para um texto de dado caber num atributo e num nó de texto."""
     return (texto.replace("&", "&amp;").replace("<", "&lt;")
             .replace(">", "&gt;").replace('"', "&quot;"))
 
 
 def _modulo_do_src(nome: str) -> Any:
-    """Um módulo do produto, importado do `src/`, ou `None` se ele não abrir."""
     try:
         perfil._com_o_src()
         return importlib.import_module(f"hefesto_dualsense4unix.{nome}")
@@ -172,7 +101,6 @@ def _modulo_do_src(nome: str) -> Any:
 
 
 def _specs() -> Any:
-    """A tabela de presets do produto, ou `None` se o `src/` não abrir."""
     return _modulo_do_src("app.actions.trigger_specs")
 
 
@@ -180,7 +108,6 @@ SEM_APARELHO_AQUI = "Nenhum controle neste lugar."
 
 
 def descricao_do_modo(chave: str) -> str:
-    """A frase do modo: a `description` do spec em `trigger_specs.PRESETS`, ou vazia."""
     specs = _specs()
     spec = specs.get_spec(chave) if specs else None
     return str(getattr(spec, "description", "") or "")
@@ -192,7 +119,6 @@ GESTO_DO_MODO = "modo-dos-gatilhos"
 
 
 def _rotulo_do_modo(chave: str) -> str:
-    """O rótulo de tela de um modo (`Rigid` → `Rígido`), ou a chave crua."""
     specs = _specs()
     spec = specs.get_spec(chave) if specs else None
     return str(getattr(spec, "label", "") or chave)
@@ -203,22 +129,14 @@ _RASCUNHO: dict[tuple[str, str], dict[str, Any]] = {}
 
 
 def _chave_do_rascunho(uniq: str, disco: str) -> tuple[str, str]:
-    """O endereço de uma metade do rascunho: `uniq` NORMALIZADO e o lado.
-
-    O `uniq` do clique vem da mesa (`d4:2f:…`) e o do perfil vem do disco
-    (`d42f…`). Normalizar aqui é o que impede o mesmo controle de ter duas
-    entradas — a mesma razão que `_com_os_gatilhos` já escreve.
-    """
     return (uniq.replace(":", "").lower(), disco)
 
 
 def esquecer_o_rascunho() -> None:
-    """Joga fora o que esta sessão lembrava de ter aplicado."""
     _RASCUNHO.clear()
 
 
 def _o_rascunho_e_deste_perfil(perfil: str) -> None:
-    """Poda o rascunho quando o perfil ativo mudou. Ver a nota da seção."""
     global _PERFIL_DO_RASCUNHO
     if perfil != _PERFIL_DO_RASCUNHO:
         _PERFIL_DO_RASCUNHO = perfil
@@ -226,14 +144,12 @@ def _o_rascunho_e_deste_perfil(perfil: str) -> None:
 
 
 def _o_rascunho_e_de_quem_esta_na_mesa(uniqs: set[str]) -> None:
-    """Poda o rascunho dos controles que saíram. Ver a nota da seção."""
     for chave in [k for k in _RASCUNHO if k[0] not in uniqs]:
         _RASCUNHO.pop(chave, None)
 
 
 def _lembrar_o_aplicado(perfil: str, uniq: str, disco: str,
                         cfg: dict[str, Any]) -> None:
-    """Grava no rascunho o que acabou de ir para o aparelho."""
     _o_rascunho_e_deste_perfil(perfil)
     _RASCUNHO[_chave_do_rascunho(uniq, disco)] = {
         "mode": str(cfg.get("mode") or "Off"),
@@ -242,19 +158,16 @@ def _lembrar_o_aplicado(perfil: str, uniq: str, disco: str,
 
 
 def _do_rascunho(uniq: str, disco: str) -> dict[str, Any] | None:
-    """O que esta sessão aplicou naquele gatilho, ou `None` se não aplicou nada."""
     return _RASCUNHO.get(_chave_do_rascunho(uniq, disco))
 
 
 def _chave_no_perfil(uniq: str) -> str:
-    """O `uniq` na grafia do mapa `controllers` — doze hexa, ou `""`."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     return norm_mac(str(uniq or "").strip()) or ""
 
 
 def _o_lado_que_o_perfil_cala(disco: str) -> dict[str, Any]:
-    """O gatilho com que o esquema preenche o lado que o perfil não escreve."""
     try:
         perfil._com_o_src()
         from hefesto_dualsense4unix.profiles.schema import TriggersConfig
@@ -266,11 +179,6 @@ def _o_lado_que_o_perfil_cala(disco: str) -> dict[str, Any]:
 
 
 def _modo_do_lado(lado: Any) -> str:
-    """A chave do modo de um lado do perfil CRU; sem nada escrito vale o de nascimento.
-
-    É o que o modelo faz (`TriggersConfig` nasce com `MODO_DE_NASCIMENTO_DO_GATILHO`): a tela e
-    o aparelho leem o mesmo perfil e têm de dizer o mesmo modo.
-    """
     from hefesto_dualsense4unix.profiles.schema import MODO_DE_NASCIMENTO_DO_GATILHO
 
     if isinstance(lado, dict) and lado:
@@ -279,7 +187,6 @@ def _modo_do_lado(lado: Any) -> str:
 
 
 def _todos_os_gatilhos_sem_efeito(p: dict[str, Any]) -> bool:
-    """Os dois lados globais e todo lado escrito de cada controle são «—» (`Off`)?"""
     from hefesto_dualsense4unix.profiles.schema import MODO_SEM_EFEITO_DO_GATILHO
 
     globais = p.get("triggers")
@@ -295,11 +202,6 @@ def _todos_os_gatilhos_sem_efeito(p: dict[str, Any]) -> bool:
 
 
 def modo_dos_gatilhos_do_perfil(p: dict[str, Any] | None) -> str:
-    """O modo da aba (Automático ou Personalizado), lido do perfil CRU.
-
-    A regra é a do esquema (`decidir_o_modo_dos_gatilhos`), a mesma que o `ProfileManager`
-    usa para decidir o que vai ao aparelho. Sem perfil, o Personalizado.
-    """
     from hefesto_dualsense4unix.profiles.schema import (
         MODO_PERSONALIZADO,
         decidir_o_modo_dos_gatilhos,
@@ -318,7 +220,6 @@ def modo_dos_gatilhos_do_perfil(p: dict[str, Any] | None) -> str:
 
 
 def _o_modo_escrito_e_automatico(p: dict[str, Any] | None) -> bool:
-    """O perfil traz o modo automático ESCRITO em `triggers.modo` (e não deduzido)?"""
     globais = p.get("triggers") if isinstance(p, dict) else None
     return isinstance(globais, dict) and globais.get("modo") == MODO_AUTOMATICO
 
@@ -329,12 +230,6 @@ RECADO_DO_AUTOMATICO_PARADO = (
 
 
 def _nao_no_automatico(ctx: Contexto) -> None:
-    """A guarda de cada gesto que escolhe um efeito: recusa com o Automático ESCRITO.
-
-    A tela já deixa as colunas paradas (a folha da aba), então o clique não chega; esta é a
-    porta de quem fala com o gesto sem a tela. O perfil de antes, sem `triggers.modo`, segue
-    aceitando o que sempre aceitou.
-    """
     nome = perfil.nome_do_ativo(ctx.state).strip()
     if _o_modo_escrito_e_automatico(perfil.ativo_que_vale(nome)):
         raise RuntimeError(RECADO_DO_AUTOMATICO_PARADO)
@@ -342,12 +237,6 @@ def _nao_no_automatico(ctx: Contexto) -> None:
 
 def _o_que_o_controle_recebe(p: dict[str, Any] | None, uniq: str,
                              disco: str) -> dict[str, Any]:
-    """O gatilho que aquele controle RECEBE daquele lado — `{"mode", "params"}`.
-
-    No modo automático ESCRITO a tela mostra «—» nos dois lados de cada controle,
-    antes de olhar o rascunho: o aparelho recebe `Off` (a vista do `ProfileManager`), e as
-    escolhas guardadas ficam no disco para o Personalizado devolver.
-    """
     if _o_modo_escrito_e_automatico(p):
         return {"mode": "Off", "params": []}
     seu = _do_rascunho(uniq, disco)
@@ -359,7 +248,6 @@ def _o_que_o_controle_recebe(p: dict[str, Any] | None, uniq: str,
 
 
 def _o_lado_da_peca(p: dict[str, Any] | None, uniq: str, disco: str) -> dict[str, Any] | None:
-    """O lado que a peça daquele controle escreve no perfil CRU, ou `None` (ele segue o perfil)."""
     alvo = _chave_no_perfil(uniq)
     controles = (p or {}).get("controllers")
     for chave, dele in (controles.items() if isinstance(controles, dict) else ()):
@@ -373,7 +261,6 @@ def _o_lado_da_peca(p: dict[str, Any] | None, uniq: str, disco: str) -> dict[str
 
 
 def _receita_do_lado(estilo: str, disco: str) -> dict[str, Any] | None:
-    """O gatilho que o estilo põe no lado do perfil (o que a aba Perfis grava), ou `None`."""
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import (
         POR_CHAVE,
         chave_do_catalogo,
@@ -398,11 +285,6 @@ def _o_mesmo_gatilho(um: dict[str, Any] | None, outro: dict[str, Any] | None) ->
 
 
 def _o_que_o_perfil_da(p: dict[str, Any] | None, disco: str) -> dict[str, Any]:
-    """O gatilho que o perfil dá a todo controle daquele lado: a seção global `triggers`.
-
-    Com um estilo escolhido, é a receita dele (`a10_perfis._com_o_estilo` a escreve ali), e é
-    o que o lado sem escolha do controle herda (`model_fields_set`).
-    """
     globais = (p or {}).get("triggers")
     escrito = globais.get(disco) if isinstance(globais, dict) else None
     if isinstance(escrito, dict) and escrito:
@@ -411,8 +293,6 @@ def _o_que_o_perfil_da(p: dict[str, Any] | None, disco: str) -> dict[str, Any]:
 
 
 def _a_escolha_e_do_estilo(p: dict[str, Any] | None, uniq: str, disco: str) -> bool:
-    """O lado segue o estilo: há estilo, nem a peça nem a sessão o escrevem, e o lado do perfil não
-    está escrito ou é a receita; no automático ESCRITO, «—» (`_o_que_o_controle_recebe`)."""
     if not p or not _formas.tem_estilo(_estilo_do_perfil(p)) or _o_modo_escrito_e_automatico(p):
         return False
     if _do_rascunho(uniq, disco) or _o_lado_da_peca(p, uniq, disco):
@@ -424,12 +304,10 @@ def _a_escolha_e_do_estilo(p: dict[str, Any] | None, uniq: str, disco: str) -> b
 
 
 def meus_efeitos() -> dict[str, Any]:
-    """Os efeitos dos gatilhos que o usuário guardou. O dono da biblioteca é `meus_efeitos.py`."""
     return _meus_efeitos_da("gatilhos")
 
 
 def _meia_do_efeito(efeito: Any, disco: str) -> dict[str, Any] | None:
-    """A metade `left`/`right` de um efeito salvo, ou `None` se ele não a tem."""
     if not isinstance(efeito, dict):
         return None
     meia = efeito.get(disco)
@@ -439,7 +317,6 @@ def _meia_do_efeito(efeito: Any, disco: str) -> dict[str, Any] | None:
 
 
 def _meu_efeito_que_casa(disco: str, cfg: dict[str, Any]) -> str:
-    """O nome do efeito salvo que É esta configuração, ou `""`."""
     modo_agora = str((cfg or {}).get("mode") or "Off")
     params_agora = list((cfg or {}).get("params") or [])
     for nome, efeito in meus_efeitos().items():
@@ -452,7 +329,6 @@ def _meu_efeito_que_casa(disco: str, cfg: dict[str, Any]) -> str:
 
 
 def _na_lista_da_tela(modo: str, params: list[int], specs: Any) -> tuple[str, list[int]]:
-    """O gatilho do perfil como a lista de onze o mostra (`Rigid` abre como Resistência)."""
     if specs is None:
         return modo, params
     nome, ajustes = specs.na_lista_de_onze(modo, params)
@@ -460,11 +336,6 @@ def _na_lista_da_tela(modo: str, params: list[int], specs: Any) -> tuple[str, li
 
 
 def _do_lado(cfg: dict[str, Any], specs: Any) -> dict[str, Any]:
-    """Um lado do gatilho, do perfil para a tela: o rótulo do modo, a chave dele e os ajustes.
-
-    Perfil antigo abre com o acionamento certo selecionado: a chave que saiu da lista de onze
-    (`Rigid`, `AutoGun`…) aparece pela linha nova, com os ajustes já postos na ordem da linha nova.
-    """
     nome, params = _na_lista_da_tela(
         str((cfg or {}).get("mode") or "Off"), _params_inteiros(cfg or {}), specs)
     spec = specs.get_spec(nome) if specs else None
@@ -475,7 +346,6 @@ def _do_lado(cfg: dict[str, Any], specs: Any) -> dict[str, Any]:
 SEUS_EFEITOS = "Seus efeitos"
 
 SEM_IMERSAO = _sem_efeito.VALOR
-ROTULO_DO_SEM_IMERSAO = _sem_efeito.ROTULO
 
 PREFIXO_DO_ACIONAMENTO = "acionamento:"
 PREFIXO_DO_SEU_ACIONAMENTO = "meu-acionamento:"
@@ -483,17 +353,14 @@ GRUPO_DO_PERFIL = "Do perfil"
 
 
 def _imersoes() -> Any:
-    """Os efeitos de imersão do produto (`profiles/efeitos_de_imersao.py`), ou `None`."""
     return _modulo_do_src("profiles.efeitos_de_imersao")
 
 
 def _estilo_do_perfil(p: dict[str, Any] | None) -> str:
-    """A chave do estilo de jogo que o perfil ativo escolheu, ou `""`."""
     return str((p or {}).get("estilo") or "")
 
 
 def _rotulo_do_estilo(chave: str) -> str:
-    """O nome do estilo na tela, ou `""` quando o perfil não tem estilo."""
     if not chave:
         return ""
     estilos = _modulo_do_src("profiles.estilos_de_jogo")
@@ -502,7 +369,6 @@ def _rotulo_do_estilo(chave: str) -> str:
 
 
 def _grupo_dos_seus(itens: list[tuple[str, str]]) -> str:
-    """O `<optgroup>` «Seus efeitos» com um item por `(valor, nome)`, ou nada se não há nenhum."""
     if not itens:
         return ""
     dentro = "".join(f'<option value="{_escapar(valor)}">{_escapar(nome)}</option>'
@@ -511,7 +377,6 @@ def _grupo_dos_seus(itens: list[tuple[str, str]]) -> str:
 
 
 def _seus_efeitos_do_gatilho(disco: str) -> list[tuple[str, str]]:
-    """O que o usuário guardou para o gatilho `disco`: a imersão criada e o acionamento de antes."""
     seus = [(PREFIXO_DO_MEU + n, n) for n in _meus_efeitos_da("imersao")]
     if disco:
         seus += [(PREFIXO_DO_SEU_ACIONAMENTO + n, n) for n, e in meus_efeitos().items()
@@ -520,7 +385,6 @@ def _seus_efeitos_do_gatilho(disco: str) -> list[tuple[str, str]]:
 
 
 def _params_da_imersao(imersao: Any, modo: str, estilo: str) -> list[int] | None:
-    """Os ajustes da imersão, postos na ordem do modo; `None` se não vale nesse modo."""
     imer, specs = _imersoes(), _specs()
     spec = specs.get_spec(modo) if specs else None
     if imer is None or spec is None:
@@ -532,7 +396,6 @@ def _params_da_imersao(imersao: Any, modo: str, estilo: str) -> list[int] | None
 
 
 def _metade_da_imersao_criada(item: Any) -> dict[str, Any] | None:
-    """`{"mode", "params"}` de uma imersão que a pessoa criou, ou `None` se o item não lê."""
     specs = _specs()
     if specs is None or not isinstance(item, dict):
         return None
@@ -563,11 +426,6 @@ SELETOR_DOS_SEUS = "#criar-gatilhos .meus"
 
 
 def rotulo_do_do_estilo(estilo: str, disco: str) -> str:
-    """O texto da opção «Do estilo» de um gatilho: «Do estilo · <o efeito que o estilo dá a ele>».
-
-    O efeito é o do ``Lado`` do estilo (`estilos_de_jogo`): a imersão como «Família variante», o
-    acionamento sem imersão pelo nome dele, e o gatilho solto como «livre». Sem estilo, «Do estilo».
-    """
     estilos = _modulo_do_src("profiles.estilos_de_jogo") if estilo and disco else None
     dele = estilos.POR_CHAVE.get(str(estilos.chave_do_catalogo(estilo))) if estilos else None
     lado = (getattr(dele, "l2" if disco == "left" else "r2", None)
@@ -592,8 +450,6 @@ SIGLA_DO_DISCO = {"left": "e", "right": "d"}
 
 
 def opcao_do_do_estilo(estilo: str, disco: str, diz_o_que_e: bool = False) -> str:
-    """A opção «Do estilo» da lista de um gatilho; com `diz_o_que_e`, o texto diz o efeito do estilo
-    (`rotulo_do_do_estilo`) e a opção ganha o endereço do pintor, um por lado."""
     if not diz_o_que_e or disco not in SIGLA_DO_DISCO:
         return f'<option value="{DO_ESTILO}">{ROTULO_DO_ESTILO}</option>'
     campo = f"{CAMPO_DO_DO_ESTILO}-{SIGLA_DO_DISCO[disco]}"
@@ -603,7 +459,6 @@ def opcao_do_do_estilo(estilo: str, disco: str, diz_o_que_e: bool = False) -> st
 
 
 def _params_inteiros(cfg: dict[str, Any]) -> list[int]:
-    """Os ajustes de um lado como inteiros, ou `[]` quando algum não é número simples."""
     fora: list[int] = []
     for v in (cfg or {}).get("params") or []:
         if isinstance(v, bool) or not isinstance(v, (int, float)):
@@ -613,11 +468,6 @@ def _params_inteiros(cfg: dict[str, Any]) -> list[int]:
 
 
 def dica_da_imersao(chave: str) -> str:
-    """A dica da caixa do efeito do gatilho: «Nome. frase». A frase mora SÓ aqui e no `title`.
-
-    A das criadas e a do nenhum efeito («—») são fixas. O nome leva a família
-    («Golpe · rearme»), que a caixa também mostra como etiqueta.
-    """
     imer = _imersoes()
     feita = imer.POR_CHAVE.get(chave) if imer else None
     if feita is not None:
@@ -633,14 +483,12 @@ def dica_da_imersao(chave: str) -> str:
 
 
 def familia_da_imersao(chave: str) -> str:
-    """A etiqueta de família da caixa («Golpe»); vazio no «—», nos criados e no vazio."""
     imer = _imersoes()
     feita = imer.POR_CHAVE.get(chave) if imer else None
     return str(imer.familia_da_pagina(feita)) if imer and feita is not None else ""
 
 
 def html_dos_seus_efeitos() -> str:
-    """Os chips do que a pessoa guardou, numa lista só: o acionamento de antes e as imersões."""
     return "".join(
         f'<span class="meu" data-dica="Efeito do gatilho"><i style="--cor:var(--pink)"></i>'
         f"{_escapar(n)}</span>"
@@ -650,14 +498,6 @@ def html_dos_seus_efeitos() -> str:
 def _imersao_que_casa(
     modo: str, params: list[int], cru: tuple[str, list[int]] | None = None,
 ) -> str:
-    """A imersão cujos números SÃO estes (`meu:<nome>` se é uma criada).
-
-    `cru` é o gatilho como o perfil o guarda quando a chave dele saiu da lista de onze
-    (`Rigid`…): a imersão salva com os números de lá segue valendo, e o campo a mostra.
-
-    `sem_efeito` quando são os padrões do modo; vazio (o campo fica em branco) quando o perfil
-    guarda números próprios que nenhuma da lista conhece: dizer «Nenhum» seria mentir.
-    """
     for nome, item in _meus_efeitos_da("imersao").items():
         meia = _metade_da_imersao_criada(item)
         if meia and meia["mode"] == modo and meia["params"] == params:
@@ -682,14 +522,6 @@ def _imersao_que_casa(
 
 def _efeito_da_lista(modo_: str, params: list[int], cru: tuple[str, list[int]] | None,
                      disco: str, cfg: dict[str, Any]) -> str:
-    """O que a lista «Efeito do gatilho» mostra para o gatilho desse jeito.
-
-    Nunca «—» se ele resiste.
-
-    A ordem: o efeito (do produto ou criado) cujos números são estes; o acionamento guardado
-    (`meu-acionamento:<nome>`); o acionamento pelo nome dele (`acionamento:<modo>`, o perfil antigo
-    que só tinha o acionamento). `Off` segue sendo «—»: ali o gatilho está solto.
-    """
     feita = _imersao_que_casa(modo_, params, cru)
     if feita not in (SEM_IMERSAO, "") or modo_ in ("Off", ""):
         return feita
@@ -700,22 +532,11 @@ def _efeito_da_lista(modo_: str, params: list[int], cru: tuple[str, list[int]] |
 
 
 def _com_maiuscula(texto: str) -> str:
-    """A primeira letra maiúscula, sem mexer no resto («rajada que sobe» vira «Rajada que sobe»)."""
     return texto[:1].upper() + texto[1:]
 
 
 def html_das_opcoes_de_imersao(estilo: str = "", disco: str = "", do_perfil: str = "",
                                diz_o_estilo: bool = False) -> str:
-    """As opções do «Efeito do gatilho»: «—», Do estilo, as famílias e «Seus efeitos».
-
-    O texto da opção é a variante e o grupo é a família; a frase de cada efeito mora SÓ no
-    `title`. Com um estilo no perfil, os efeitos dele vão na frente. O «—» é o nenhum efeito,
-    a mesma opção de toda lista (`profiles/sem_efeito.py`), e o lugar sem controle o mostra.
-    `disco` (`left`/`right`) põe em «Seus efeitos» o acionamento que o usuário guardou para
-    aquele gatilho. `do_perfil` (`acionamento:<modo>`) abre o grupo «Do perfil» com
-    o acionamento de um perfil antigo que nenhum efeito da lista descreve. `diz_o_estilo` põe no
-    «Do estilo» o efeito que o estilo dá ao gatilho (`opcao_do_do_estilo`).
-    """
     partes = [_sem_efeito.opcao(DICA_DO_SEM_IMERSAO),
               opcao_do_do_estilo(estilo, disco, diz_o_estilo)]
     if do_perfil.startswith(PREFIXO_DO_ACIONAMENTO):
@@ -746,53 +567,12 @@ PONTO = ' <span class="pt">•</span> '
 
 
 def cor_de_borda(tinta: str) -> str:
-    """A tinta da zona quando É cor, e `""` quando o mapa não tem hex.
-
-    O QUE O MAPA DO USUÁRIO RESPONDE, e são TRÊS formas — `gerar_cores_do_dualsense.
-    _tinta` é quem as escreve, a partir de `docs/data/cores-do-dualsense.csv`:
-
-        `#rrggbb`                 o hexadecimal daquela zona
-        `url(#casca-<modelo>)`    a casca partida em duas, num gradiente
-        `url(#hachura-sem-hex)`   a AUSÊNCIA DECLARADA — *"o acabamento não cabe
-                                  num hexadecimal (iridescente, metálico,
-                                  camuflado, arte)"*
-
-    Só a primeira é uma cor. E a terceira não é caso raro: **OITO dos vinte e
-    oito modelos** respondem hachura na `casca-solida`, que é justamente a zona
-    do chip — Grey Camouflage, Chroma Teal, Chroma Indigo, Chroma Pearl, Ghost
-    of Yōtei, Marathon, Genshin Impact e 007 First Light.
-
-    MEDIDO NO WEBKIT DESTA MÁQUINA, 03/09/2026, com a regra que o `topo.html`
-    declara (`.chip.plastico{border-color:var(--plastico, var(--border-forte))}`)::
-
-        --plastico:#ae335a                → rgb(174, 51, 90)   a cor do plástico
-        --plastico ausente                → rgb(98, 114, 164)  a QUEDA declarada
-        --plastico:url(#hachura-sem-hex)  → rgb(139, 233, 253) a cor do TEXTO
-
-    A terceira linha é o defeito, e ele é do CSS e não do desenho: uma `var()`
-    que resolve para algo que a propriedade não aceita fica **inválida no tempo
-    de valor computado**, e nesse caso o navegador NÃO usa a queda escrita ao
-    lado — ele volta ao valor herdado, que numa `border-color` é o
-    `currentColor`. O chip vestia a cor da LETRA e a dica ao lado dizia, com
-    todas as letras, que aquela era a cor do plástico daquele aparelho.
-
-    A REGRA É A DO USUÁRIO: *sem cor lida, sem cor na tela.* Sem `--plastico` a queda
-    do `topo.html` vale, a borda fica neutra, e a dica diz por quê.
-
-    O TESTE DO `#` NÃO É NOVO: é o mesmo que `gerar_cores_do_dualsense.legivel`
-    já usa, pela mesma razão — *"gradiente, hachura: não são cor"*. Não há
-    tabela de cor aqui; quem sabe a cor continua sendo o CSV do mapa.
-    """
     tinta = (tinta or "").strip()
     return tinta if tinta.startswith("#") else ""
 
 
 def miolo_do_chip(jogador: int, nome: str, via: str,
                   conectado: bool = True) -> str:
-    """O texto do chip: `P1 • White • USB`, e cada pedaço só entra se existir.
-
-    O nome é livre (quem usa o escreve) e o miolo vai à página pelo alvo `html`: sai escapado.
-    """
     if not conectado:
         return f"P{jogador}{PONTO}Desconectado"
     pedacos = [f"P{jogador}"]
@@ -805,45 +585,6 @@ def miolo_do_chip(jogador: int, nome: str, via: str,
 
 def chip_do_controle(jogador: int, nome: str, via: str, plastico: str,
                      conectado: bool = True) -> str:
-    """O `<span>` do cabeçalho da coluna, com endereço e sem cor inventada.
-
-    `plastico` é o HEX JÁ RESOLVIDO, e não o *slug*, de propósito: o gerador
-    resolve por `monta.cor_da_zona`, que **levanta** num colorway que o desenho
-    não tem (é portão, e está certo em levantar); o pacote resolve por
-    `_cor_do_plastico`, que devolve `""` — derrubar a pintura da aba por causa
-    de um modelo novo seria trocar uma borda que falta por uma tela congelada.
-    A política de resolução é de quem chama; a MARCAÇÃO é daqui, e é a marcação que não
-    pode divergir.
-
-    A COR NÃO SAI DAQUI NO DESENHO — 03/09/2026, e é a mudança desta frente. O
-    `--plastico` subiu para o EMBRULHO (:func:`_cabeca_do_controle`), que tem
-    endereço e alvo próprios; este `<span>` é o miolo que o alvo `html` refaz.
-    O parâmetro `plastico` fica porque é ele que decide A DICA, e a dica tem de
-    saber separar as duas ausências. Quem julga o que é hex é
-    :func:`cor_de_borda`, que recusa o que o mapa responde quando não há
-    hex. A borda não some: `topo.html` declara
-    `.chip.plastico{border-color:var(--plastico, var(--border-forte))}`, com a
-    queda já escrita.
-
-    **E A DICA ACOMPANHA A COR — 03/09/2026.** A dica dizia «a borda é a cor do
-    plástico» nos TRÊS casos, e nos dois últimos era mentira: sem hex a borda é
-    a neutra do tema, não o plástico de ninguém. São duas ausências diferentes, e
-    a tela tem de saber dizer qual é qual — porque uma se conserta lendo o
-    aparelho e a outra não se conserta:
-
-        o mapa RESPONDEU e não é cor  o acabamento não cabe num hexadecimal
-                                      (:func:`cor_de_borda`, oito dos 28 modelos)
-        ninguém leu a cor             pelo rádio a cor pode não chegar nunca, hoje
-
-    É a metade que faltava da regra de produto: *sem cor lida, sem cor na tela* — e,
-    quando não há, dizer POR QUE não há.
-
-    **A SEGUNDA AUSÊNCIA PAROU DE SE EXPLICAR — FRASES-E-DICAS-02, 13/09/2026.**
-    A dica de quem ninguém leu confessava que a cor ainda não tinha sido lida:
-    confissão sobre um estado nosso numa dica flutuante, e a ordem de 13/09
-    a tira da tela. A tira diz só o nome — e, sem nome, o `<span>` não tem dica.
-    A do acabamento fica: a dica diz o que o modelo É, não o que nós não fizemos.
-    """
     cor = cor_de_borda(plastico)
     classe = "chip plastico" if conectado else "chip vazio"
     if not conectado:
@@ -864,36 +605,6 @@ def chip_do_controle(jogador: int, nome: str, via: str, plastico: str,
 
 def _cabeca_do_controle(jogador: int, nome: str, via: str, plastico: str,
                         conectado: bool = True) -> str:
-    """O cabeçalho INTEIRO da coluna: o embrulho que veste a cor e o miolo.
-
-    ELE É PRIVADO, e o nome diz um fato: **só o gerador monta este elemento**. O
-    produto escreve nos dois endereços que ele deixa; nunca refaz a `.cabeca`.
-    Público, ele seria uma promessa ao produto sem chamador em produção — e o
-    `portao_a_casa_sabe_e_o_produto_nao_faz` acusa isso, com razão: os dez
-    `interface/abaNN.py` são ENSAIO e saem da conta pela poda dele.
-
-    MORA AQUI E NÃO NO GERADOR porque a MARCAÇÃO tem um dono só. Se o desenho a
-    escrevesse por conta própria, a estrutura que ele emite e a que
-    :func:`seletor_do_chip` procura divergiriam no primeiro dia em que alguém
-    mexesse numa só — e o produto passaria a escrever no lugar errado, calado.
-
-    DOIS ELEMENTOS, DOIS ENDEREÇOS, e a divisão é o ponto:
-
-        .cabeca   `data-campo="plastico"`  alvo `plastico`  → a COR do aparelho
-          span    `data-campo="chip-do-controle"` alvo `html` → o CHIP inteiro
-
-    Só o gerador emite esta função — o produto escreve nos dois endereços que
-    a outra deixa. Aninhá-los é o que permite as duas escritas conviverem: o selo do
-    embrulho fica FORA do `innerHTML` que o miolo compara, e o selo do miolo fica
-    no elemento que o escreve. Com a cor dentro do miolo (como era até hoje) uma
-    das duas tinha de ser sacrificada, e a sacrificada era a cor.
-
-    O EMBRULHO TEM ENDEREÇO NAS QUATRO COLUNAS, inclusive nas vazias, e isso é
-    deliberado: a página é estática e o piloto não cria endereço. Sem ele, o dia
-    em que um controle entra no P3 a coluna mostra o nome do plástico e uma borda
-    neutra — a cor não teria por onde chegar. Onde não há leitura o produto
-    escreve o vazio, que APAGA a variável.
-    """
     cor = cor_de_borda(plastico) if conectado else ""
     estilo = f' style="--plastico:{cor}"' if cor else ""
     return (f'<div class="{CLASSE_DO_CHIP}" data-campo="{CAMPO_DO_PLASTICO}"'
@@ -904,7 +615,6 @@ def _cabeca_do_controle(jogador: int, nome: str, via: str, plastico: str,
 
 
 def _cor_do_plastico(slug: str) -> str:
-    """A TINTA da casca daquele modelo, como o mapa a escreve — ou `""`."""
     if not slug:
         return ""
     try:
@@ -916,7 +626,6 @@ def _cor_do_plastico(slug: str) -> str:
 
 
 def _casa_na_mesa(ctx: Contexto, uniq: str) -> dict[str, Any]:
-    """A entrada da MESA daquele controle — a mesma que a FITA DO TOPO desenha."""
     for m in ctx.mesa:
         if str(m.get("uniq") or "") == uniq:
             return m
@@ -924,18 +633,15 @@ def _casa_na_mesa(ctx: Contexto, uniq: str) -> dict[str, Any]:
 
 
 def seletor_do_chip(pref: str) -> str:
-    """O endereço de bloco do cabeçalho daquela coluna."""
     return f'[data-controle="{pref}"] [data-campo="{CAMPO_DO_CHIP}"]'
 
 
 def _numero_da_posicao(pref: str) -> int:
-    """`p3` → 3. O número do lugar VAZIO, que é posição e não identidade."""
     digitos = "".join(ch for ch in pref if ch.isdigit())
     return int(digitos) if digitos else 0
 
 
 def _identidade_viva(ctx: Contexto, c: dict[str, Any]) -> tuple[int, str, str, str]:
-    """`(jogador, nome, via, plástico)` de um controle que está na mesa AGORA."""
     from . import VIA_DO_TRANSPORTE, identidade_de
 
     casa = _casa_na_mesa(ctx, str(c.get("uniq") or ""))
@@ -951,34 +657,17 @@ def _identidade_viva(ctx: Contexto, c: dict[str, Any]) -> tuple[int, str, str, s
 
 
 def _cabecalho_vivo(ctx: Contexto, c: dict[str, Any]) -> tuple[str, str]:
-    """`(chip, cor)` de um controle que está na mesa AGORA — de UMA leitura.
-
-    Os dois valores vão para endereços diferentes (o miolo pelo alvo `html`, a
-    cor pelo alvo `plastico`) e por isso saem juntos daqui: lidos em duas
-    chamadas, `_identidade_viva` podia responder duas mesas no mesmo tique — e a
-    coluna vestiria a borda de um controle com o nome de outro, que é a família
-    de defeito desta frente.
-
-    A COR VAI PENEIRADA por :func:`cor_de_borda`, e não crua: em oito dos 28
-    modelos o mapa responde a hachura do SEM-HEX, que não é cor. Escrevê-la
-    em `--plastico` deixa a `var()` inválida no tempo de valor computado, e a
-    borda vira o `currentColor` — o chip vestindo a cor da LETRA com a dica ao
-    lado dizendo que aquela é a cor do plástico. Vazio APAGA a variável, e a
-    queda do `topo.html` assume.
-    """
     identidade = _identidade_viva(ctx, c)
     chip = chip_do_controle(*identidade)
     return chip, cor_de_borda(identidade[3])
 
 
 def _chip_do_lugar_vazio(pref: str) -> str:
-    """O chip de um lugar sem aparelho: a posição e o estado, e mais nada."""
     return chip_do_controle(_numero_da_posicao(pref), "", "", "", conectado=False)
 
 
 @registrar("03-gatilhos.html")
 def pacote(ctx: Contexto) -> dict[str, Any]:
-    """Endereço → valor, por controle da mesa. E as listas de acionamento e imersão, em bloco."""
     specs = _specs()
     p = perfil.ativo(ctx.state.get("active_profile"))
     vale = perfil.ativo_que_vale(ctx.state.get("active_profile"))
@@ -1077,14 +766,6 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
 
 def _blocos_da_coluna(pref: str, deste: dict[str, dict[str, Any]],
                       estilo: str = "") -> dict[str, str]:
-    """A lista «Efeito do gatilho» de cada lado de uma coluna, com o que é daquele gatilho.
-
-    O seletor é CSS e tem de achar UM elemento: o piloto usa `document.querySelector`, e
-    `[data-controle="p1"] select.g2-imersao[data-lado="e"]` é único na página. Os blocos são
-    pintados antes dos campos, então o `imersao-<lado>` reescolhe a opção depois da troca da
-    lista. Os efeitos são os mesmos nos dois lados: o estilo do perfil muda a ordem, e o
-    acionamento guardado e o do perfil antigo (`feita`) são de cada gatilho.
-    """
     fora: dict[str, str] = {}
     if not pref:
         return fora
@@ -1099,33 +780,10 @@ from . import gesto  # noqa: E402
 
 
 def _uniq(o: dict[str, Any]) -> str:
-    """O `uniq` da coluna onde o usuário clicou. Vazio = recusa, nunca "todos".
-
-    ESTA ABA TEM UMA COLUNA POR CONTROLE, e o alcance é a diferença entre um
-    ajuste e um estrago: o `trigger.reset` sem `uniq` vai em BROADCAST e zera o
-    gatilho dos quatro. Foi o defeito ABAS-06 (25/07), descrito no próprio
-    `ipc_bridge.trigger_reset_detalhado`: *"com 'Controle 2' selecionado,
-    'Desligar' zerava o gatilho dos QUATRO"*. Aqui ele não pode voltar.
-    """
     return str(o.get("uniq") or "")
 
 
 def _exigir_controle(o: dict[str, Any], gesto_: str) -> str:
-    """O `uniq` da coluna, ou uma recusa que DIZ QUAL é o caso. Nunca inventa.
-
-    SÃO DOIS CASOS, e tratá-los pela mesma frase foi um defeito medido em
-    02/09/2026. O `hefesto_vivo._gesto` resolve `uniq` percorrendo a mesa por
-    `pref`; um clique numa coluna VAZIA não acha nada e chega aqui igualzinho a
-    um clique que não trouxe controle nenhum. A frase única — *"o clique não
-    disse em qual controle"* — culpa o instrumento quando quem está errado é a
-    tela: a página publicada deixa os quatro `<select>` e o "Guardar esse
-    efeito" das colunas P3 e P4 CLICÁVEIS, com `data-conectado="nao"` ao lado.
-
-    Fotografado no mesmo dia: as colunas P3 e P4 dizem `Desconectado` no
-    cabeçalho e mostram `Desligado` · `— Nenhum —` em campos que abrem. A cura
-    de forma é o `disabled` no gerador (`aba03.py`), e publicá-la é ato do usuário;
-    a cura de FUNDO é esta — o gesto recusa, e a frase vai para a tela.
-    """
     uniq = _uniq(o)
     if uniq:
         return uniq
@@ -1138,7 +796,6 @@ def _exigir_controle(o: dict[str, Any], gesto_: str) -> str:
 
 
 def _lado(o: dict[str, Any]) -> str:
-    """`e`/`d` da tela → `left`/`right` do daemon, pela tradução que já existe."""
     sigla = str(o.get("lado") or "").strip()
     if sigla not in LADOS:
         raise ValueError(
@@ -1148,34 +805,10 @@ def _lado(o: dict[str, Any]) -> str:
 
 
 def _escolhido(o: dict[str, Any]) -> str:
-    """O que o usuário escolheu no campo, sem inventar nada quando não veio."""
     return str(o.get("modo") or o.get("v") or o.get("valor") or "").strip()
 
 
 def _desfecho(resposta: Any) -> tuple[bool, str, dict[str, Any] | None]:
-    """`(ok, motivo, corpo)` de uma resposta da ponte, que tem TRÊS formas.
-
-    `trigger_set` devolve `bool`, `trigger_set_checked` devolve `(ok, motivo)` e
-    `trigger_set_detalhado` devolve `(ok, motivo, corpo)`. Normalizar aqui é o
-    que permite o gesto RECUSAR DIZENDO sem depender de qual das três a ponte
-    entregou — e um `ok, motivo = ...` rígido rebentaria com um `TypeError` na
-    primeira troca de porta, que é erro sobre erro.
-
-    O CORPO DEIXOU DE SER JOGADO FORA — 03/09/2026, e era a terceira mentira
-    desta aba. Esta função reduzia a resposta a `(ok, motivo)`, e com isso três
-    desfechos diferentes chegavam à tela como o mesmo silêncio de sucesso:
-
-    * `{status: ok, aplicado_em: [], guardado_em: []}` — **nada aconteceu**, e é
-      a rota que o ensaio mediu em 23/08 com a aba dizendo "aplicado";
-    * `guardado_em` com alguém — a intenção ficou guardada e o gatilho correspondente
-      **não mudou**;
-    * `status: ok` COM `motivo` — a recusa que vem dentro de uma resposta
-      bem-sucedida (`ipc_bridge._recusa_no_corpo`), que `trigger_set_detalhado`
-      entrega com `ok=True`.
-
-    `None` quer dizer *"não há corpo a ler"* — a ponte antiga, ou o dublê da
-    régua. Nesse caso quem decide continua sendo o `ok`, exatamente como antes.
-    """
     if isinstance(resposta, tuple):
         motivo = resposta[1] if len(resposta) > 1 else ""
         corpo = resposta[2] if len(resposta) > 2 else None
@@ -1185,32 +818,6 @@ def _desfecho(resposta: Any) -> tuple[bool, str, dict[str, Any] | None]:
 
 
 def _na_lingua_da_tela(motivo: str, modo: str) -> str:
-    """A recusa do daemon na língua dos rótulos desta aba. Sem dono novo.
-
-    O TRADUTOR JÁ EXISTIA E NINGUÉM O CHAMAVA. `triggers_actions.
-    humanizar_erro_gatilho` (`app/actions/triggers_actions.py`) é a HARM-19,
-    escrita e testada para a aba Gatilhos da GUI estável: o daemon fala a língua
-    do `core/trigger_effects` — *"end (3) deve ser > start (5)"* — e a função devolve
-    *"Fim (3) precisa ser maior que Início (5)"*, com os MESMOS rótulos que o
-    `<select>` desta tela mostra, porque tira os dois do mesmo `spec.params`.
-    Conferido em 02/09/2026: zero pacotes da interface nova a chamavam, e a
-    recusa chegava CRUA à tela do usuário.
-
-    O `_rotulo_do_param` (`:45`) FICA PRIVADO, e é decisão escrita: quem precisa
-    dele é esta função, que já o usa por dentro. Torná-lo público criaria uma
-    segunda porta para a mesma tradução — e a próxima pessoa teria de escolher
-    entre duas, que é o defeito que a regra do dono único existe para matar.
-
-    O MOTIVO CRU VOLTA INTEIRO quando não há tradução, e é deliberado: o
-    `humanizar_erro_gatilho` devolve `None` para todo formato que não conhece
-    (*"aí o chamador mostra o texto cru do daemon, que ainda diz mais que
-    'daemon offline?'"*, palavras do próprio docstring dele). Calar aqui seria
-    trocar uma frase feia por nenhuma.
-
-    E ELE NÃO PODE DERRUBAR O GESTO. O módulo do tradutor importa `Gtk` no topo;
-    numa árvore sem PyGObject o import levanta, e um `except` que virasse erro
-    faria a interface recusar um clique VÁLIDO por causa da tradução da recusa.
-    """
     if not motivo:
         return motivo
     try:
@@ -1226,21 +833,6 @@ def _na_lingua_da_tela(motivo: str, modo: str) -> str:
 
 
 def _padroes(nome: str) -> list[int]:
-    """Os ajustes PADRÃO daquele modo, na ordem em que o daemon os lê.
-
-    NÃO SE DIGITA NENHUM NÚMERO. `preset_to_positional_params(spec, {})` devolve
-    `[p.default for p in spec.params]`, que é a mesma lista que a GUI estável
-    monta nos sliders ao trocar de modo (`triggers_actions._rebuild_params` →
-    `_apply_trigger`), e a mesma ordem que `_persist_params_to_draft` grava —
-    *"usa SEMPRE a lista posicional plana na ordem do spec"*.
-
-    E A FUNÇÃO JÁ É O FORMATO DO FIO PARA OS TRÊS MODOS "ESPECIAIS", conferido contra
-    `triggers_actions._send_trigger_named`: `MultiPositionFeedback` tem
-    `pos_0..pos_9` (= `strengths`), `MultiPositionVibration` tem
-    `frequency, pos_0..pos_9` (= `[freq, *strengths]`) e `Custom` tem
-    `mode, force_0..force_6` (= `[mode, *forces]`). Os três casos que aquela
-    função trata à mão saem prontos daqui — não há caso especial a reescrever.
-    """
     specs = _specs()
     if specs is None:
         raise RuntimeError(
@@ -1259,105 +851,6 @@ _E_TAMBEM = " · "
 
 def _aplicar(p: Any, lado: str, modo_: str, params: list[int],
              uniq: str, ctx: Contexto | None = None) -> tuple[bool, str, str]:
-    """Manda o efeito ao daemon pela porta CERTA, e a certa depende do modo.
-
-    "DESLIGADO" É `trigger.reset` (a R-19): ele grava `Off`, carimbado com a
-    camada `usuaria` daquele controle, e o jogo que mandar efeito depois vence.
-
-    A FUNÇÃO EXISTE PORQUE HÁ MAIS DE UM CHAMADOR — o `modo`, a `imersao` e a régua.
-    Escrito em cada um, o `if chave == "Off"` some num deles no dia em que alguém mexer.
-
-    E A FUNÇÃO É O CHOKE POINT DO RASCUNHO — 03/09/2026. Toda escrita no gatilho
-    passa por aqui, então é aqui que a tela aprende o que foi aplicado. É o
-    lugar da GTK: `_persist_params_to_draft` é chamado ANTES de todo envio
-    (`triggers_actions.py`), pela mesma razão — quatro chamadores gravando
-    o draft por conta própria seria o quarto que esquece.
-
-    O RASCUNHO SÓ RECEBE O QUE O DAEMON ACEITOU. Guardar antes faria a tela
-    afirmar um efeito que o aparelho recusou — trocaria a mentira de hoje (a
-    escolha some) por uma pior (a escolha fica, e é falsa).
-
-    E ELE DEVOLVE O RECIBO — 04/09/2026, a D-01. A terceira casa é a frase de
-    SUCESSO daquele envio, e o sucesso sai daqui porque é aqui que o CORPO do daemon
-    existe: montá-la nos quatro chamadores seria o quarto que esquece, que é o
-    mesmo argumento pelo qual o rascunho já mora nesta função.
-
-    **A TERCEIRA CASA DEIXOU DE SER O RECIBO E PASSOU A SER A NOTÍCIA —
-    06/09/2026, a `03-Q4`.** Com as quatro formas lado a lado,
-    o usuário escolheu *"O campo pisca em verde"*, e a opção que descrevia o que esta
-    função fazia até aqui — a tarja verde no cartão com a frase do recibo — foi
-    a recusada, com a regra de que nenhuma palavra nova entra na
-    tela. A regra que isso escreve vale para a aba inteira:
-
-        *quando o gesto só repete o que o usuário acabou de fazer, a tela pisca;
-        quando ele tem NOTÍCIA, a tela fala.*
-
-    Então a terceira casa passa a responder **"o que o usuário precisa saber e não
-    está vendo"**, e são dois casos só:
-
-    * aparelho recebeu **e** perfil guardou → `""`. A piscada do campo
-      (`hefesto_vivo.MS_DA_PISCADA`) é a resposta inteira, e o cartão fica
-      calado. Um `""` cai no MESMO ramo de um `{}` porque
-      `_deu_certo_dizendo` testa `bruto.strip()` antes de aceitar a frase —
-      conferido no fonte do piloto, não suposto.
-    * aparelho recebeu **e** o disco não guardou → as duas metades, somadas
-      pelo :data:`_E_TAMBEM`, com o recibo NA FRENTE. É a `AS-DUAS-ABAS-FALAM-01`
-      inteira, e não se desfaz aqui: é justamente por essa existir que o
-      corte é entre *sucesso pleno* e *meio ato*, e não entre *sucesso* e
-      *recusa*.
-
-    **A ESCOLHA MORA NESTA FUNÇÃO, e não nos gestos**, pela razão de sempre:
-    escrita nos quatro, o quarto é o que esquece — e o defeito seria mudo,
-    porque um gesto que manda recibo a mais não quebra nada, só devolve à tela
-    a palavra que o usuário mandou tirar. É o defeito de forma que esta casa pagou
-    duas vezes em 05/09.
-
-    **`_recibo` NÃO se apagou**, e continua dono da frase: o que mudou é QUANDO
-    ele é chamado — só quando há uma segunda metade para prefixar.
-
-    ``recibo_sempre`` SAIU EM 08/09/2026, COM O `reenviar`. Ele era a exceção e
-    tinha um dono só: o reenvio decidia pelo **par** e não pelo lado, então
-    pedia o recibo sempre e escolhia depois. Com o botão fora da tela por
-    decisão de produto, o sinalizador ficou sem chamador — e um parâmetro que ninguém
-    passa é um ramo que ninguém mede. Se a faixa de reenvio voltar, ele volta
-    com essa porta; a razão está guardada na lápide. **Sem aquela porta, a frase da
-    recusa perderia o nome do gatilho que
-    FUNCIONOU** — medido: a régua `test_um_lado_que_recusa_nao_cala_o_outro`
-    reprovou com a frase *"Gatilho esquerdo (L2): Rigid — end (3)… · "*, com o
-    separador pendurado e o R2 sumido. É a cura TRG-01 de novo, pelo avesso.
-
-    **E O RECIBO PASSOU A DIZER AS DUAS METADES — 06/09/2026, a decisão D-17**
-    (a sprint `AS-DUAS-ABAS-FALAM-01`). Quando o
-    efeito FOI para o aparelho e o DISCO não recebeu, a terceira casa sai como
-    *«… aplicado · o efeito FOI para o aparelho, mas não consegui ABRIR o
-    perfil …»*, somada pelo :data:`_E_TAMBEM`. A frase continua sendo a frase de
-    SUCESSO — o canal é o `{"recado": …}` do verde de 6 s, e não o `RuntimeError`
-    do laranja de 30 s, porque um gesto que fez o que prometeu no aparelho **não
-    é recusa**. É a mesma escolha que `a06_navegacao._guardar_no_perfil` já
-    tinha feito, com a razão escrita lá.
-
-    E ELE PASSOU A GRAVAR NO PERFIL — 05/09/2026, a **decisão D2**
-    (o registro «AS-TRES-DECISOES-DO-PERFIL-medidas-e-decididas» de 05/09/2026):
-    *"persistência no clique em toda parte, com o rodapé como rede de
-    segurança"*. O pedido: ao passar de aba em aba, o perfil guarda cada ajuste de cada
-    aba para cada controle, e o Salvar o mantém para o jogo e para o dia
-    seguinte.
-
-    **O QUE FALTAVA, MEDIDO:** `controllers[uniq].triggers` não persistia por
-    clique nenhum. O `_RASCUNHO` guardava o gatilho aplicado NESTA SESSÃO e o
-    rodapé não o alcançava — `pacotes/rodape.py` não importa este módulo. Clicar
-    `Rígido` no L2 e depois "Salvar perfil" gravava o gatilho DE ONTEM, porque o
-    rodapé monta o rascunho a partir do PERFIL NO DISCO. É o mesmo defeito que
-    o reenvio nomeava pela outra ponta, antes de o botão sair da tela.
-
-    **O RASCUNHO CONTINUA, e não é redundância:** ele é a memória entre o clique
-    e o tique seguinte (500 ms), e é ele que impede a coluna de voltar ao valor
-    velho enquanto o disco não chega. O disco é a memória do dia seguinte.
-
-    **A GUARDA É A MESMA DO RASCUNHO** — `ok and _chegou_ao_aparelho(corpo)`.
-    Gravar no perfil um efeito que o aparelho recusou seria a tela prometendo
-    amanhã o que não fez hoje.
-    """
     if modo_ == "Off":
         params = []
     seguem = _os_que_seguem_o_perfil(ctx, uniq, lado)
@@ -1386,7 +879,6 @@ def _mandar(p: Any, disco: str, modo_: str, params: list[int],
 
 
 def _os_que_seguem_o_perfil(ctx: Contexto | None, uniq: str, disco: str) -> list[str]:
-    """Os vizinhos cujo lado mostra o perfil, quando o do clique também (sem perfil, nenhum)."""
     nome = perfil.nome_do_ativo(getattr(ctx, "state", None)).strip() if ctx else ""
     if not nome:
         return []
@@ -1410,58 +902,6 @@ def _levar_aos_que_seguem(p: Any, nome: str, seguem: list[str], disco: str,
 
 def _guardar_no_perfil(ctx: Contexto | None, p: Any, uniq: str, disco: str,
                        cfg: dict[str, Any]) -> str:
-    """Grava no perfil ATIVO o gatilho que acabou de chegar ao aparelho.
-
-    :return: `""` quando gravou — e também quando não havia o que gravar, ou
-        quando não há perfil ativo. A frase do que NÃO deu quando havia perfil
-        NOMEADO e o arquivo não abriu. É a mesma assinatura de
-        `a06_navegacao._guardar_no_perfil`, e usar a mesma não é gosto: são os
-        dois únicos escritores de perfil por clique que não podem levantar.
-
-    **SÓ O LADO TOCADO.** :func:`_com_os_gatilhos` recebe um dicionário
-    de um item só, e o esquema faz o resto: `model_fields_set` decide o que é
-    opinião do controle e o que herda a seção global do perfil
-    (`profiles/manager._controllers_to_specs` lê os dois lados separados). Se
-    este caminho escrevesse os DOIS, clicar `Rígido` no L2 gravaria um `Off`
-    explícito no R2 e silenciaria o gatilho direito que o perfil dava a todo
-    mundo — um efeito do usuário apagado por um clique no outro lado.
-
-    **NÃO ABRIU O PERFIL, NÃO GRAVA — E NÃO LEVANTA.** São dois casos: não há
-    `active_profile`, ou o nome que
-    o daemon publica não existe para ESTE leitor. O segundo não é hipótese: as
-    réguas desta aba rodam com `active_profile` de mentira, e na máquina do usuário o
-    daemon pode nomear um perfil que a pasta lida aqui não tem (apagado,
-    renomeado, outra pasta). Nos dois, o gatilho FOI para o aparelho e o
-    `_RASCUNHO` o segura na tela — levantar diria "não deu" sobre um efeito que
-    o usuário está sentindo na mão. **Esta metade vale, e é essa que escolhe o CANAL:**
-    o do `{"recado": …}` verde, nunca o do `RuntimeError` laranja.
-
-    **NÃO ABRIU O PERFIL, NÃO FALA — CADUCOU EM 05/09/2026, decisão D-17**
-    (as duas abas falam). Até aqui esta função sumia neste ramo, e o
-    argumento acima era usado para as duas coisas — mas ele é verdadeiro sobre
-    o CANAL e falso sobre o SILÊNCIO. **A frase não diz "não deu": diz as duas
-    metades** — *o aparelho recebeu · o perfil não guardou* —, e é o ramo irmão
-    logo abaixo que já a escrevia. E o caso que justificava o silêncio é
-    justamente o caso em que o usuário precisa saber: perfil apagado, renomeado ou
-    noutra pasta quer dizer que **cada gatilho ajustado a partir dali morre na
-    próxima troca de perfil**, com o produto SABENDO e não dizendo.
-
-    **MAS A GRAVAÇÃO QUE FALHA FALA.** Perfil aberto e escrita recusada é a
-    promessa de amanhã que não se cumpre — o defeito exato que a decisão D2 veio
-    matar. A frase diz as duas metades: o aparelho recebeu, o perfil não
-    guardou. Sem isso, o usuário descobriria a perda no dia seguinte, longe do clique.
-
-    **E A FUNÇÃO AINDA FALA PELO CANAL DA RECUSA — declarado, não esquecido.** Os
-    dois ramos desta função dizem as duas metades desde a D-17, mas por canais
-    diferentes: o de ABRIR devolve frase (verde de 6 s) e o de GRAVAR levanta
-    `RuntimeError` (laranja de 30 s). Alinhá-los é outra sprint, e precisa
-    das réguas do outro ramo relidas uma a uma — a mesma divergência que a
-    §5 da D-17 mede entre a aba 02 e a aba 06 e deixa declarada.
-
-    O CAMINHO DE DISCO É :func:`_gravar_so_o_gatilho`, e não
-    `perfil.gravar_e_reaplicar`. A razão está medida lá: reaplicar o perfil
-    inteiro acende de volta a barra de luz que o usuário desligou noutra aba.
-    """
     nome = perfil.nome_do_ativo(getattr(ctx, "state", None)).strip()
     perfil._com_o_src()
     if not nome:
@@ -1493,7 +933,6 @@ def _a_peca_escreve(prof: Any, uniq: str, disco: str) -> bool:
 
 
 def _com_o_lado_do_perfil(prof: Any, disco: str, cfg: dict[str, Any]) -> Any:
-    """O perfil com o lado `disco` global trocado, ou `None` se nada mudou."""
     from hefesto_dualsense4unix.profiles.schema import TriggerConfig
 
     novo = TriggerConfig(**cfg)
@@ -1505,12 +944,6 @@ def _com_o_lado_do_perfil(prof: Any, disco: str, cfg: dict[str, Any]) -> Any:
 
 
 def _guardar_no_computador(nome: str, uniq: str, disco: str, cfg: dict[str, Any]) -> str:
-    """Sem perfil ativo, o efeito de UM lado de UM controle vai ao padrão do computador.
-
-    Mesmo caminho do cartão «gatilho» (`gravar_pelo_gesto`): o computador guarda o efeito pela
-    identidade do controle, e o perfil ativo que escolhe o gatilho (o do jogo, ou o Freestyle
-    ligado) o sobrepõe.
-    """
     chave = _chave_no_perfil(uniq)
     if not chave:
         return ("o efeito foi para o aparelho, mas este controle não tem endereço fixo. "
@@ -1533,12 +966,10 @@ _CAMPOS_DE_DESTINO = ("aplicado_em", "guardado_em")
 
 
 def _fala_de_destino(corpo: dict[str, Any] | None) -> bool:
-    """O corpo diz alguma coisa sobre ONDE a escrita foi parar?"""
     return isinstance(corpo, dict) and any(c in corpo for c in _CAMPOS_DE_DESTINO)
 
 
 def _chegou_ao_aparelho(corpo: dict[str, Any] | None) -> bool:
-    """O byte SAIU no fio para alguém — a pergunta que decide o rascunho."""
     if not _fala_de_destino(corpo):
         return True
     try:
@@ -1551,24 +982,6 @@ def _chegou_ao_aparelho(corpo: dict[str, Any] | None) -> bool:
 
 
 def _como_a_janela_pergunta(ctx: Contexto | None, uniq: str) -> Any:
-    """O `host` que `frase_do_desfecho` interroga, com o que ESTA aba sabe.
-
-    A GTK lê três coisas do objeto da janela para explicar um "guardado": o
-    alvo de edição, o mapa de conectados e o modo nativo. Esta aba SABE as três,
-    e melhor do que a GTK — não tem alvo de edição, tem uma COLUNA POR
-    CONTROLE, e a coluna clicada é o alvo sem ambiguidade nenhuma.
-
-    POR QUE UM DUBLÊ E NÃO UMA SEGUNDA FRASE: `app/textos_de_aplicacao.py` é o
-    dono único do vocabulário de aplicado/guardado/nada-aconteceu, e a D-9 diz
-    com todas as letras por que ele é um só — *"para que trocá-lo seja uma
-    linha, e não uma caçada por strings"*. Escrever aqui "guardado, vai valer
-    quando…" seria a sexta cópia.
-
-    OS TRÊS ATRIBUTOS SÃO OS DO CONTRATO, e não inventados:
-    `_alvo_de_edicao` (o canônico de `app/alvo_de_edicao.py`),
-    `_target_uniq_by_index` (o mapa que a aba Status recalcula do `state_full`)
-    e `_modo_nativo_ligado` (o `native_mode` do mesmo `state_full`).
-    """
     from hefesto_dualsense4unix.app.alvo_de_edicao import AlvoDeEdicao, EstadoDoAlvo
 
     conectados = list((ctx.conectados if ctx else []) or [])
@@ -1591,52 +1004,11 @@ def _como_a_janela_pergunta(ctx: Contexto | None, uniq: str) -> Any:
 
 
 def _assunto(lado: str, modo_: str) -> str:
-    """`"Gatilho esquerdo (L2): Rigid"` — o assunto de toda frase desta aba."""
     return f"{NOME_DO_LADO.get(lado, lado)}: {modo_}"
 
 
 def _recibo(lado: str, modo_: str, corpo: dict[str, Any] | None,
             ctx: Contexto | None, uniq: str) -> str:
-    """A frase de SUCESSO que vai ao CARTÃO daquele controle — a D-01 em ato.
-
-    **O DEFEITO FECHADO AQUI**, e ele é a queixa de origem desta casa: quando
-    dava certo, a tela não dizia nada. O piloto imprimia `[gesto] … → aplicado`
-    no terminal de quem lançou a janela, e quem clica não lê terminal. A decisão, 04/09/2026: no
-    próprio cartão, como a recusa.
-
-    **NÃO HÁ CANAL NOVO AQUI, e é o ponto inteiro do conflito C-3.** A lista
-    desta aba propunha *o campo que pisca*; o cartão é a mesma peça das outras
-    quatro abas. Esta função só ESCREVE a frase — quem a leva ao cartão é o
-    `hefesto_vivo._deu_certo_dizendo`, lendo o `recado` que o gesto devolve.
-
-    **QUEM ESCOLHEU O CARTÃO FOI O PO, E A ESCOLHA CADUCOU — 06/09/2026.** Este
-    parágrafo dizia *"o usuário escolheu o cartão"*, e a atribuição estava errada nas
-    duas metades. Quem recusou o campo que pisca foi o PO, em 04/09, lendo a
-    D-01 (no próprio cartão, como a recusa) como se fechasse a FORMA —
-    o conflito C-3 de `2026-09-04-O-PO-DECIDE-as-54-e-os-sete-conflitos.md` é
-    dele. Em 05/09 a resposta à `03-Q4`, com as quatro formas lado a lado,
-    escolheu **o campo que pisca**, com *"nenhuma palavra nova entra na tela"*.
-    A palavra de produto vence a leitura que o PO fez da palavra de produto.
-
-    **O QUE ISSO FAZ COM ESTA FUNÇÃO: sai do caminho do sucesso pleno, e
-    não do produto.** O `_aplicar` só a chama quando há uma segunda metade a
-    prefixar (a `AS-DUAS-ABAS-FALAM-01`), e aí a frase abre pelo que o usuário fez.
-    As três frases que contam esta história — esta, a do `_aplicar` e a do
-    `hefesto_vivo._deu_certo_dizendo` — têm de dizer o mesmo, ou a próxima
-    pessoa acredita na que ler primeiro.
-
-    A FRASE É DO DONO DO ASSUNTO: `app/textos_de_aplicacao.frase_do_desfecho`,
-    a mesma que a barra da GTK usa, com o CORPO do daemon como autoridade — é
-    é a função que sabe dizer *"aplicado em 2 controles"* em vez de um "aplicado" que
-    não conta.
-
-    **O CORPO QUE NÃO FALA DE DESTINO NÃO PASSA POR AQUI**, e essa guarda é a
-    lição de 04/09: o dublê da régua devolve `{}`, e `frase_do_desfecho` leria
-    as duas listas vazias como *"nenhum controle recebeu"* — um recibo de
-    SUCESSO afirmando que nada aconteceu. É a mesma armadilha que
-    `_fala_de_destino` já documenta do outro lado, e a resposta é a mesma
-    pergunta.
-    """
     assunto = _assunto(lado, modo_)
     if not _fala_de_destino(corpo):
         return f"{assunto} aplicado"
@@ -1652,40 +1024,6 @@ def _recibo(lado: str, modo_: str, corpo: dict[str, Any] | None,
 def _conferir_o_desfecho(lado: str, modo_: str, ok: bool, motivo: str,
                          corpo: dict[str, Any] | None,
                          ctx: Contexto | None, uniq: str) -> tuple[bool, str]:
-    """Levanta quando o gatilho correspondente NÃO mudou, com a frase do dono do assunto.
-
-    A DÍVIDA QUE ISTO PAGA é a feature 19 da medição de 03/09: *"dizer
-    na tela o desfecho — aplicado, guardado para depois, nada aconteceu"*. A
-    GTK escreve na barra de status a cada Aplicar, lendo o CORPO do daemon
-    (`_toast_trigger` → `frase_do_desfecho`, ELO-MUDO-01/T3). O HTML jogava o
-    corpo fora, e três desfechos diferentes viravam o mesmo nada.
-
-    O CANAL É O `RuntimeError`, e é o único que esta tela tem: o piloto leva a
-    frase de um `RuntimeError` ao CARTÃO daquele controle
-    (`hefesto_vivo._recusou_dizendo`) e não tem por onde levar a de um sucesso.
-    Então a regra é a honesta: **cala quando o byte saiu, fala quando não
-    saiu.** O "aplicado" na tela — a outra metade da feature 19 — precisa de um
-    lugar na página, e lugar na página é do usuário.
-
-    SÃO DOIS OS CASOS QUE FALAM, e o segundo é o mais fino:
-
-    * nada saiu no fio (as duas listas vazias, ou só `guardado_em`);
-    * o corpo traz `motivo` COM `status: ok` — sucesso PARCIAL
-      (`ipc_bridge._recusa_no_corpo`). O `ok` continua `True` e o byte pode até
-      ter saído, mas o daemon disse alguma coisa e essa coisa é do usuário.
-
-    A RECUSA SECA (`ok=False`) NÃO PASSA POR AQUI: quem a trata é o chamador,
-    que sabe nomear o que tentou aplicar ("o seu efeito 'Recuo do MK'", "a curva
-    'stop_hard'"). Repetir a decisão aqui daria duas frases para a mesma recusa.
-
-    SEM CORPO NÃO HÁ O QUE CONFERIR: a ponte antiga e o dublê da régua não
-    devolvem corpo, e nesse caso o `ok` decide, palavra por palavra como antes.
-
-    O ASSUNTO É A FRASE DA GTK, e não uma escrita aqui: `_toast_trigger` monta
-    `"Gatilho esquerdo (L2): <modo>"` — a cura TRG-01, que existe porque a barra
-    dizia `"LEFT -> Off"`, trocando a fala do usuário por id interno mais o lado em
-    inglês. A tela nova não vai reintroduzir o defeito com outro atalho.
-    """
     assunto = _assunto(lado, modo_)
     if not ok or corpo is None:
         return ok, motivo
@@ -1704,7 +1042,6 @@ def _conferir_o_desfecho(lado: str, modo_: str, ok: bool, motivo: str,
 
 
 def _metade_do_meu(nome: str, lado: str) -> tuple[str, list[int]]:
-    """`(modo, ajustes)` da metade deste gatilho num efeito que a pessoa guardou."""
     meia = _meia_do_efeito(meus_efeitos().get(nome), lado)
     if meia is None:
         raise RuntimeError(
@@ -1715,12 +1052,6 @@ def _metade_do_meu(nome: str, lado: str) -> tuple[str, list[int]]:
 
 
 def _ajustes_de_agora(ctx: Contexto, uniq: str, disco: str, modo_: str) -> list[int]:
-    """Os números do gatilho quando ele já está em `modo_`; senão, os padrões do modo.
-
-    A opção «Do perfil» é o acionamento que o perfil antigo guardava: escolhê-la de novo (pela
-    escolha «Todos» ou por uma página que ainda não repintou) não troca os números dele pelos de
-    nascença.
-    """
     p = perfil.ativo_que_vale(ctx.state.get("active_profile"))
     cfg = _o_que_o_controle_recebe(p, uniq, disco)
     agora, params = _na_lista_da_tela(str(cfg.get("mode") or "Off"), _params_inteiros(cfg),
@@ -1730,16 +1061,6 @@ def _ajustes_de_agora(ctx: Contexto, uniq: str, disco: str, modo_: str) -> list[
 
 @gesto("03-gatilhos.html", "imersao", grava="_gravar_so_o_gatilho")
 def imersao_escolhida(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """Escolher um efeito do gatilho põe os números dele no gatilho, na hora.
-
-    Ele é a receita que o `PRESETS` aceita (`profiles/efeitos_de_imersao.py`), com a variante
-    do estilo do perfil. O acionamento fica o que o gatilho tem agora quando o efeito vale nele;
-    senão vai ao de nascença do efeito (22/10/2026: o gatilho só tem o efeito, e a linha «Como o
-    gatilho faz» saiu). O «—» solta o gatilho (`trigger.reset`). `meu:<nome>` leva o
-    acionamento de onde a pessoa partiu. `acionamento:<modo>` (o perfil antigo) segue com os
-    números do gatilho (`_ajustes_de_agora`); `meu-acionamento:<nome>`, com a metade guardada.
-    «Do estilo» apaga a escolha daquele controle e lado (`_seguir_o_estilo`).
-    """
     _nao_no_automatico(ctx)
     uniq, lado = _exigir_controle(o, "imersão"), _lado(o)
     chave = str(_sem_efeito.do_clique(_escolhido(o)))
@@ -1803,11 +1124,6 @@ SENTIR_S = 1.5
 
 
 def _ajustes_da_criacao(modo_: str, forma: dict[str, Any]) -> dict[str, int]:
-    """Os parâmetros do modo que as barras mexem, em escala proporcional à faixa de cada um.
-
-    Uma barra que o modo não tem não faz nada: a Metralhadora não tem «Início» de posição
-    fixa, e o Pulso não tem «Frequência».
-    """
     specs = _specs()
     spec = specs.get_spec(modo_) if specs else None
     if spec is None:
@@ -1830,7 +1146,6 @@ def _ajustes_da_criacao(modo_: str, forma: dict[str, Any]) -> dict[str, int]:
 
 
 def _da_area_de_criar(o: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-    """`(o modo de onde parte, a forma)` da área «Criar efeitos novos», ou recusa dizendo."""
     forma = o.get("forma")
     if not isinstance(forma, dict) or not forma:
         raise RuntimeError("não consegui ler a área de criar efeitos. Nada foi feito.")
@@ -1842,14 +1157,6 @@ def _da_area_de_criar(o: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 
 @gesto("03-gatilhos.html", "criar-efeito", grava="guardar_meus_efeitos")
 def criar_efeito_dos_gatilhos(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Criar um efeito: ele entra na lista «Efeito do gatilho», no grupo «Seus efeitos».
-
-    Parte de um modo e das quatro barras (Início, Fim, Força, Frequência), postas na faixa
-    de cada parâmetro. Tudo o que se cria é um efeito da biblioteca de imersões, com o modo de
-    onde partiu (22/10/2026: o tipo Acionamento saiu do «Criar efeitos novos»; os que o usuário já
-    guardou nos gatilhos seguem na lista). Só a caixa de preferências da interface é gravada:
-    nenhum perfil e nenhum aparelho.
-    """
     partir, forma = _da_area_de_criar(o)
     apelido = str(forma.get("nome") or "").strip()
     if not apelido:
@@ -1861,7 +1168,6 @@ def criar_efeito_dos_gatilhos(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _controle_do_sentir(ctx: Contexto, o: dict[str, Any]) -> str:
-    """O `uniq` do controle em que o «Sentir» toca: o do clique, o escolhido, o primeiro vivo."""
     if _uniq(o):
         return _uniq(o)
     lugar = str(o.get("controle") or getattr(ctx, "escolhido", "") or "").strip()
@@ -1875,7 +1181,6 @@ def _controle_do_sentir(ctx: Contexto, o: dict[str, Any]) -> str:
 
 
 def _tocar(p: Any, disco: str, modo_: str, params: list[int], uniq: str) -> None:
-    """Manda ao aparelho, sem lembrar no rascunho nem no perfil. Recusa dizendo."""
     if modo_ == "Off":
         ok, motivo, _ = _desfecho(p.trigger_reset_detalhado(disco, uniq=uniq))
     else:
@@ -1887,22 +1192,11 @@ def _tocar(p: Any, disco: str, modo_: str, params: list[int], uniq: str) -> None
 
 
 def _segurar_o_toque() -> None:
-    """O tempo em que a pessoa sente o efeito antes de o controle voltar ao que tinha."""
     time.sleep(SENTIR_S)
 
 
 @gesto("03-gatilhos.html", "sentir")
 def sentir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Toca o efeito da área de criar nos dois gatilhos do controle escolhido, sem guardar.
-
-    Passado o tempo, cada gatilho volta ao que o controle recebe AGORA (`Off` vira
-    `trigger.reset`), lido depois do toque: uma escolha feita durante ele vale. Não grava
-    perfil, não mexe no rascunho e não cria efeito.
-
-    Cada barra e a lista «Partir de» também mandam este gesto, no `change` (ao soltar). O
-    `click` que o mesmo arrasto entrega, e o que abre a lista, não tocam: levariam o valor de
-    antes e repetiriam o toque.
-    """
     if (str(o.get("tipo") or "").lower() in ("input", "select")
             and str(o.get("evento") or "").lower() == "click"):
         return
@@ -1926,33 +1220,6 @@ def sentir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _gravar_so_o_gatilho(novo: Any, p: Any) -> None:
-    """Grava o perfil no disco — e NÃO reaplica o perfil inteiro no aparelho.
-
-    ELE NÃO PODE SER O `perfil.gravar_e_reaplicar`, e o motivo foi MEDIDO em
-    03/09/2026, clicando este botão no produto instalado com um DualSense no
-    cabo. `gravar_e_reaplicar` termina em `p.profile_switch(...)`, que manda o
-    daemon aplicar o perfil INTEIRO — barra de luz, LEDs de jogador, tudo. A
-    prova, com um gesto só (`--prova-clique guardar`) e a barra apagada antes:
-
-        antes   lightbar_on: false · lightbar_rgb: [0, 0, 0]
-        depois  lightbar_on: true  · lightbar_rgb: [0, 0, 255]
-
-    Ou seja: o usuário desliga a barra na aba Iluminação, vai aos Gatilhos, clica
-    "Guardar esse efeito" — e a barra ACENDE de novo, sem nada na tela dizendo
-    que isso ia acontecer. É *a tela afirmando o que não é*, na forma mais cara:
-    um botão de escopo estreito ("esse efeito") desfazendo escolha viva do usuário em
-    OUTRA aba.
-
-    E A REAPLICAÇÃO NÃO ERA NECESSÁRIA PARA NADA. Esta aba aplica NA HORA — é a
-    decisão de 01/09, *"clicar já aplica"*: cada escolha da coluna já mandou o
-    efeito ao aparelho por `_aplicar`. O
-    `profile_switch` reaplicava por cima um gatilho que já estava lá, e levava
-    junto nove seções que ninguém pediu.
-
-    O `launch_env.refresh` FICA, e é a metade que tem de sobreviver: sem ele o
-    perfil novo só chega ao jogo no próximo start do daemon. Ele relê o que os
-    jogos vão receber e não escreve no aparelho.
-    """
     loader = perfil._com_o_src()
     loader.save_profile(novo, origem="interface-nova")
     p.chamar("launch_env.refresh")
@@ -1962,7 +1229,6 @@ ABA_DO_MODO = "03"
 
 
 def _monta() -> Any:
-    """O `monta`, importado na hora do uso, como nos outros pacotes."""
     import monta
 
     return monta
@@ -1970,20 +1236,6 @@ def _monta() -> Any:
 
 @gesto("03-gatilhos.html", GESTO_DO_MODO, grava="gravar_pelo_gesto")
 def modo_dos_gatilhos(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O par «Modo automático | Modo personalizado» — e ele MUDA o perfil.
-
-    **O Automático** deixa os gatilhos em «—» (a chave `Off`) em todos os controles: é o
-    `triggers.modo` escrito como Automático, que o `ProfileManager` lê para mandar `Off` ao
-    aparelho. **Nada se apaga:** as escolhas guardadas ficam no disco, e o **Personalizado** as
-    devolve. O jogo que comanda o gatilho vence nos dois modos (a saída do jogo chega ao
-    controle; o Hefesto só potencializa, nunca veta).
-
-    **A LEITURA DE VOLTA É DO DISCO**, não do clique: o `data-modo` do botão diz o que o usuário
-    PEDIU, e pedir o modo em que o perfil já está não grava nada.
-
-    **REAPLICAR É METADE DO GESTO:** o modo só entra em vigor na ativação do perfil, e
-    `perfil.reaplicar` é o dono desse tempo. O `_gravar_so_o_gatilho` sozinho só grava.
-    """
     pedido = str(o.get("modo") or "")
     if not _monta().pedido_da_aba(pedido, ABA_DO_MODO):
         raise ValueError(
@@ -2010,7 +1262,6 @@ def modo_dos_gatilhos(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any
 
 
 def _modo_de_agora(ctx: Contexto, uniq: str, disco: str) -> str:
-    """O modo em que aquele gatilho está, pela MESMA função que a tela pinta."""
     p = perfil.ativo_que_vale(ctx.state.get("active_profile"))
     cfg = _o_que_o_controle_recebe(p, uniq, disco)
     return _na_lista_da_tela(
@@ -2018,28 +1269,6 @@ def _modo_de_agora(ctx: Contexto, uniq: str, disco: str) -> str:
 
 
 def _com_os_gatilhos(prof: Any, uniq: str, dos_lados: dict[str, Any]) -> Any:
-    """O perfil com o gatilho DESTE controle trocado, ou `None` se nada mudou.
-
-    `None` evita o barulho: regravar um perfil idêntico troca a data do arquivo
-    e faz o daemon reaplicar — e um `profile.switch` no meio de uma partida não
-    é de graça.
-
-    A CHAVE DO OVERRIDE É O `uniq` NORMALIZADO, e é o que o esquema espera
-    (`_validate_controllers_keys`). Escrever `d4:2f:…` onde o disco guarda
-    `d42f…` criaria um segundo dono para o mesmo controle.
-
-    LADO NÃO TOCADO NÃO VIRA OPINIÃO — 05/09/2026, e é o que faz a persistência
-    no clique caber aqui. Antes desta linha, um `dos_lados` com uma metade só
-    densificava a outra: sem override anterior a metade virava um `Off` EXPLÍCITO, e
-    `profiles/manager._controllers_to_specs` lê exatamente `model_fields_set`
-    para decidir o que herda a seção global do perfil. Ou seja: clicar `Rígido`
-    no L2 gravava um `Off` no R2 e silenciava, só naquele controle, o gatilho
-    direito que o perfil dava a todos.
-
-    Agora o lado ausente do pedido só entra se o override JÁ o tinha escrito —
-    a metade que o usuário nunca tocou continua herdando o global, que é o contrato do
-    esquema (*"`None` = sem opinião"*).
-    """
     from hefesto_dualsense4unix.profiles.schema import (
         ControllerOverrides,
         TriggerConfig,
@@ -2066,8 +1295,6 @@ def _com_os_gatilhos(prof: Any, uniq: str, dos_lados: dict[str, Any]) -> Any:
 
 
 def _seguir_o_estilo(ctx: Contexto, p: Any, uniq: str, disco: str) -> dict[str, Any]:
-    """«Do estilo» no lugar que a coluna mostra: a peça perde o lado (depois do byte), ou o
-    perfil volta à receita, levada a quem o segue (D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA)."""
     cru = perfil.ativo(ctx.state.get("active_profile"))
     seguem = _os_que_seguem_o_perfil(ctx, uniq, disco)
     receita = (_receita_do_lado(_estilo_do_perfil(cru), disco)
@@ -2096,7 +1323,6 @@ def _seguir_o_estilo(ctx: Contexto, p: Any, uniq: str, disco: str) -> dict[str, 
 
 
 def _tirar_do_perfil(ctx: Contexto, p: Any, uniq: str, disco: str) -> str:
-    """Apaga do perfil ativo o lado escolhido daquele controle; a frase do que não deu, ou `""`."""
     nome = perfil.nome_do_ativo(ctx.state).strip()
     if not nome:
         return ""
@@ -2117,12 +1343,6 @@ def _tirar_do_perfil(ctx: Contexto, p: Any, uniq: str, disco: str) -> str:
 
 
 def _sem_o_lado(prof: Any, uniq: str, disco: str) -> Any:
-    """O perfil sem o lado `disco` no gatilho daquele controle, ou `None` se ele não o escrevia.
-
-    Sair é deixar o `model_fields_set`, que o disco grava (`exclude_unset`), como o
-    `a10_perfis._sem_o_ajuste_do_estilo`: o gatilho sem nada escrito sai do controle, e o controle
-    sem nada escrito sai do perfil.
-    """
     from hefesto_dualsense4unix.profiles.schema import ControllerOverrides, TriggersConfig
 
     alvo = _chave_no_perfil(uniq)
@@ -2152,7 +1372,6 @@ CARTAO_DA_INTENSIDADE = "gatilho"
 
 
 def _intensidade_no_perfil(p: dict[str, Any] | None, uniq: str) -> int:
-    """A intensidade daquele controle em porcento, lida do perfil; sem escolha, 100."""
     alvo = _chave_no_perfil(uniq)
     controles = (p or {}).get("controllers")
     for chave, dele in (controles.items() if isinstance(controles, dict) else ()):
@@ -2166,30 +1385,16 @@ def _intensidade_no_perfil(p: dict[str, Any] | None, uniq: str) -> int:
 
 
 def _intensidade_da_coluna(p: dict[str, Any] | None, uniq: str) -> dict[str, Any]:
-    """Os dois campos do trilho de uma coluna viva: o cursor e o número ao lado.
-
-    O lugar vazio fica como o gerador o desenha (cursor no zero, travessão no número): a coluna
-    vazia só recebe `<select>` e a força (`test_o_lugar_vazio_recebe_desligado_e_nenhum`).
-    """
     pct = _intensidade_no_perfil(p, uniq)
     return {CAMPO_DA_INTENSIDADE: pct, f"{CAMPO_DA_INTENSIDADE}-pct": pct}
 
 
 def _a_intensidade_que_fica(antes: Any) -> dict[str, Any]:
-    """A intensidade já escrita, para o efeito novo não a apagar ao trocar o `TriggersConfig`."""
     escala = getattr(antes, "intensidade", None)
     return {} if escala is None else {"intensidade": escala}
 
 
 def _com_a_intensidade(prof: Any, uniq: str, pontos: int, *, cem_por_cima: bool = False) -> Any:
-    """O perfil com a intensidade DESTE controle trocada, ou `None` se nada mudou.
-
-    100% não vira opinião (`None`): é o que o firmware faz sem o byte, e o dump do controle fica o
-    de antes. A exceção é `cem_por_cima`: o jogo que volta a 100% por cima de outra intensidade do
-    computador grava o 1,0, porque sem ele a do computador voltaria a valer. O efeito dos dois
-    lados não muda: o trilho multiplica o que o estilo e o jogo escolheram, e a chave é o `uniq`
-    normalizado, como em :func:`_com_os_gatilhos`.
-    """
     from hefesto_dualsense4unix.profiles.schema import ControllerOverrides, TriggersConfig
 
     chave = uniq.replace(":", "").lower()
@@ -2208,7 +1413,6 @@ def _com_a_intensidade(prof: Any, uniq: str, pontos: int, *, cem_por_cima: bool 
 
 
 def _cem_por_cima(nome: str, uniq: str) -> bool:
-    """O jogo ativo grava por cima de uma intensidade do computador diferente de 100%?"""
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
     loader = perfil._com_o_src()
@@ -2222,14 +1426,6 @@ def _cem_por_cima(nome: str, uniq: str) -> bool:
 
 @gesto("03-gatilhos.html", GESTO_DA_INTENSIDADE, grava="gravar_pelo_gesto")
 def intensidade_do_gatilho(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O trilho «Intensidade do gatilho» de UM controle: 0 a 200%, e grava na hora.
-
-    Grava só `controllers[uniq].triggers.intensidade` (0 a 2) pelo `gravar_pelo_gesto`, como a
-    «Força da vibração» da 05: com um jogo, no perfil dele; sem jogo, no padrão do computador.
-    O `ProfileManager` a publica (`set_trigger_scales`) lida do perfil com o computador por baixo,
-    e multiplica também o efeito do Modo automático. O segundo evento do mesmo arrasto
-    (`change` e `click`) acha o número já gravado e não grava.
-    """
     uniq = _exigir_controle(o, "intensidade do gatilho")
     bruto = str(o.get("valor") or "").strip()
     if not bruto:
@@ -2272,12 +1468,12 @@ _IMERSAO_DE_PROVA = _imersoes().imersoes_do_acionamento("Machine")[0]
 
 
 PROVAS = [
-    {"pagina": PAGINA,  # (noqa-acento)
+    {"pagina": PAGINA,
      "gesto": "imersao", "clique": {"lado": "e", "valor": _IMERSAO_DE_PROVA.chave},
      "chama": [("trigger_set_detalhado",
                 ["left", "Machine", _params_da_imersao(_IMERSAO_DE_PROVA, "Machine", "")],
                 {"uniq": _UNIQ}), _GUARDOU]},
-    {"pagina": PAGINA,  # (noqa-acento)
+    {"pagina": PAGINA,
      "gesto": "imersao", "clique": {"lado": "d", "valor": SEM_IMERSAO},
      "chama": [("trigger_reset_detalhado", ["right"], {"uniq": _UNIQ})]},
 ]

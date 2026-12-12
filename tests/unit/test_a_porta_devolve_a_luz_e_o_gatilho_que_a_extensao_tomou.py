@@ -1,22 +1,3 @@
-"""A porta devolve a luz e o gatilho que a extensão tomou, por controle.
-
-A escrita de uma extensão em ``luz.set`` e ``gatilho.set`` vai a uma camada própria do controle,
-acima do perfil e da escolha de quem usa: some no prazo, no zero ou com a saída da extensão, e o
-controle volta ao seu valor resolvido. O hotplug não traz o valor da extensão, e a troca de
-transporte no meio do jogo não é saída: a camada atravessa e devolve uma vez só.
-
-A mesa é a do produto (backend, servidor de IPC e porta reais) com handles sem hidraw: quatro
-controles, dois por cabo e dois por rádio, os dois do rádio no mesmo adaptador. O que se lê é o
-bloco de gatilho que o handle mandaria ao fio e a cor da barra que ele guarda.
-
-MORDIDAS: sem o ``ao_vencer`` da porta o gatilho fica no impacto e a cor no dano; sem o ``vaga`` do
-``_devolver_o_que_venceu`` o lado que vence antes não devolve com o outro vivo; sem a camada no
-``_merged_desired_for_key`` a troca de transporte perde o que a extensão tem; sem o largar da
-camada no ``_close_handles`` a saída não leva a camada; sem o ``_troca_valida_locked`` no largar a
-troca de transporte vira saída; sem a rota ``camada`` do ``trigger.set`` o gatilho da extensão cai
-na camada de quem usa; sem o ``devolve`` na resposta da escrita que entra na camada, a
-extensão manda o ``Off`` no fim de todo impacto.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -59,7 +40,7 @@ OFF = te.bloco_do_efeito(te.off())
 DANO = (255, 0, 0)
 R2 = slice(10, 21)
 L2 = slice(21, 32)
-EXT = "extensao:imersao"  # (noqa-acento)
+EXT = "extensao:imersao"
 
 
 def _handle(transporte: ConnectionType) -> Any:
@@ -277,8 +258,6 @@ def test_o_hotplug_nao_traz_o_valor_da_extensao_e_a_troca_de_transporte_atravess
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     transportes: tuple[ConnectionType, ...],
 ) -> None:
-    """D-2111-A-CAMADA-DA-EXTENSAO-SOME-NA-SAIDA-E-ATRAVESSA-A-TROCA: o controle que sai de verdade
-    leva o que a extensão tomou; a troca de transporte mantém e devolve uma vez."""
     async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
         for i in range(4):
             await pedir("gatilho.set", _golpe(i, ate_ms=60000))
@@ -341,10 +320,6 @@ ADAPTADORES = {PLANOS[0]: "hci0", PLANOS[1]: "hci0", PLANOS[2]: "hci1", PLANOS[3
 def test_quatro_no_radio_em_tres_adaptadores_o_cabo_no_meio_e_a_volta_pelo_caminho_do_servico(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Quatro no rádio, dois no mesmo adaptador. O P3 passa ao cabo e o prazo vence com ele fora
-    da mesa: o cabo chega com o perfil e nada se devolve de novo. O P4 vai ao cabo e volta ao
-    rádio pela marca que o cabo que sai deixa, sem marca à mão: atravessa e devolve uma vez. O P1
-    e o P2 seguem com o que a extensão pediu e voltam cada um ao seu quando a extensão cai."""
     from hefesto_dualsense4unix.integrations import radio_da_mesa
 
     async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:

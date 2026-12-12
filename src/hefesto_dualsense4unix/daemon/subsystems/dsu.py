@@ -1,11 +1,3 @@
-"""Subsystem DSU: a tabela de slots que o servidor (``daemon/servidor_dsu.py``) lê.
-
-A tabela se monta no laço (o ``resolve_player_numbers`` e o ``_garantir_sensor_hub`` não são
-seguros fora dele) e só enquanto um emulador pede: quando um controle entra ou sai e, de rede, a
-cada ``INTERVALO_DA_TABELA_S`` (O-DSU-SEM-CLIENTE-DORME-01). Slot é o número que o jogo vê menos
-um; controle sem número não tem slot, e o MAC que o emulador vê é o do vpad (``vpad_mac``).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -38,13 +30,6 @@ SLOTS: Final = JOGADORES_NA_MESA
 def montar_a_tabela(
     daemon: Any, entradas: Sequence[Mapping[str, object]] | None = None
 ) -> dict[int, SlotDsu]:
-    """Slot (0..3) -> controle, pelos números que o jogo vê. Roda no laço.
-
-    Co-op desligado: o ``resolve_player_numbers`` devolve 1 para todos, e o slot
-    0 fica com o primário; os outros ficam sem slot. Com o Modo acessível valendo,
-    nenhum controle tem slot: o toque e o movimento não vão ao emulador
-    (D-0312-O-MODO-ACESSIVEL-CALA-O-CONTROLE-PARA-O-JOGO).
-    """
     from hefesto_dualsense4unix.core.acessivel import ACESSIVEL
     from hefesto_dualsense4unix.daemon.subsystems.coop import resolve_player_numbers
     from hefesto_dualsense4unix.integrations.uhid_gamepad import vpad_mac
@@ -75,7 +60,6 @@ def montar_a_tabela(
 
 
 def hub_do_laco(daemon: Any) -> Any:
-    """O ``SensorHub`` da sessão (o mesmo do IPC), ou o hub ausente."""
     from hefesto_dualsense4unix.daemon.lifecycle import HUB_AUSENTE
 
     garantir = getattr(daemon, "_garantir_sensor_hub", None)
@@ -92,9 +76,6 @@ def _publicar_uma_vez(daemon: Any, servidor: ServidorDsu) -> None:
 
 
 class TabelaDoDsu:
-    """A tarefa da tabela, viva só com emulador: um cliente inscrito ou um pedido sem cliente há
-    menos de ``PRAZO_DA_INSCRICAO_S``. ``ouvir`` recebe o aviso do servidor, no laço."""
-
     def __init__(self, daemon: Any) -> None:
         self._daemon = daemon
         self.servidor: ServidorDsu | None = None
@@ -169,8 +150,6 @@ def _porta_ocupada(porta: int, exc: OSError) -> OSError:
 
 
 async def start_dsu(daemon: DaemonProtocol) -> None:
-    """Abre a porta, publica a tabela uma vez e deixa a tarefa da tabela à espera do emulador. Porta
-    ocupada levanta ``OSError``."""
     porta = int(daemon.config.dsu_port)
     laco = asyncio.get_running_loop()
     tabela = TabelaDoDsu(daemon)
@@ -191,7 +170,6 @@ async def start_dsu(daemon: DaemonProtocol) -> None:
 
 
 async def stop_dsu(daemon: DaemonProtocol) -> None:
-    """Para a tarefa da tabela e o servidor (com o pacote neutro). Idempotente."""
     tabela, daemon._tarefa_dsu = getattr(daemon, "_tarefa_dsu", None), None
     if isinstance(tabela, TabelaDoDsu):
         await tabela.fechar()

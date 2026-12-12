@@ -1,10 +1,4 @@
 name: Triagem
-
-# A issue que quem mantém marca com «aceito» entra na fila de trabalho, e a pessoa que a abriu é avisada
-# (uma vez só). É o único trabalho deste fluxo. O que acontece quando a issue ABRE ou é EDITADA (o rótulo
-# da área do PR, a saída do `doctor` e a entrada no quadro Roteiro) é do `rotulos.yml`: os dois fluxos
-# ouvem eventos diferentes (`opened` e `edited` lá, `labeled` aqui) e nenhum deles faz o que o outro faz.
-# O rótulo «aceito» é um dos de `.github/repositorio.yml`: a lista é uma só.
 on:
   issues:
     types: [labeled]
@@ -28,9 +22,6 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Idempotente: rotular de novo, ou tirar e pôr o rótulo, não repete o aviso. Os comentários são lidos
-          # inteiros antes da busca: num cano, o `grep -q` sai no primeiro achado, o `gh` morre escrevendo
-          # (SIGPIPE), o `pipefail` torna o achado em falha e o aviso se repetia. Leitura que falha derruba o job.
           corpos="$(gh api "repos/${REPO}/issues/${NUMERO}/comments" --paginate --jq '.[].body')"
           if grep -qF '<!-- aceito -->' <<<"${corpos}"; then
             echo "A issue ${NUMERO} já foi avisada."

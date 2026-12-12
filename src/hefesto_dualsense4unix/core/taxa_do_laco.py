@@ -1,5 +1,3 @@
-"""A taxa do laço de leitura: o padrão em Hz e o orçamento de um tique, derivado da taxa."""
-
 from __future__ import annotations
 
 DEFAULT_POLL_HZ = 60

@@ -1,4 +1,3 @@
-"""O ensaio de mentira das ordens de serviço — nenhum caminho de `/sys` real."""
 from __future__ import annotations
 
 from hefesto_dualsense4unix.integrations.censo_do_barramento import (
@@ -39,7 +38,6 @@ def aparelho(
     excesso: int | None = 0,
     produto: str = "",
 ) -> Aparelho:
-    """Um `Aparelho` do censo, com o `no` derivado do nome do kernel."""
     return Aparelho(
         no=f"{RAIZ}/{nome}",
         nome_do_kernel=nome,
@@ -71,7 +69,6 @@ def no_de_entrada(
     par: str = "",
     dispositivo: str = "",
 ) -> NoDeEntrada:
-    """Um nó de entrada do `/sys`, já com o `peer` e o `device` resolvidos."""
     return NoDeEntrada(
         no=nome,
         caminho_sysfs=f"{RAIZ}/{hub}/{nome}",
@@ -160,20 +157,13 @@ SERIAIS = {
 }
 
 
-def ler_serial(no: str) -> str:
-    """O dublê de leitura de serial — devolve `""` para quem não tem."""
-    return SERIAIS.get(no, "")
-
-
 def censo(*, sem: tuple[str, ...] = (), mais: tuple[Aparelho, ...] = ()) -> Censo:
-    """O ensaio inteiro, opcionalmente sem alguns nós e com outros a mais."""
     return Censo(
         aparelhos=tuple(a for a in APARELHOS if a.nome_do_kernel not in sem) + mais
     )
 
 
 def entradas(*, sem: tuple[str, ...] = ()) -> tuple[NoDeEntrada, ...]:
-    """Os nós de entrada, opcionalmente sem alguns."""
     return tuple(e for e in ENTRADAS if e.no not in sem)
 
 
@@ -188,7 +178,6 @@ NOS_LIVRES = (
 
 
 def ensaio_do_hub_em_numeros_diferentes() -> tuple[Censo, tuple[NoDeEntrada, ...]]:
-    """Um hub num buraco cujos dois lados têm NÚMEROS diferentes."""
     aparelhos = (
         aparelho("usb1", busnum=1, devpath="0", pci=PCI_DA_PLACA, e_hub=True,
                  e_raiz=True, classe="09", vid="1d6b", pid="0002"),

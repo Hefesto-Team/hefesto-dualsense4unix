@@ -13,8 +13,8 @@ DualSense entendem.**
   medido" para "medido no cabo, sem medição no rádio"), o aviso de `sysfs` da
   3.6, a `P-2` respondida na 8.2 e a dívida de doutrina da 7.3, que ficou paga.
   As medições daquele dia estão em
-  [`externos-firmware-e-modos.md`](externos-firmware-e-modos.md) e em
-  [`driver-hid-nintendo-por-dentro.md`](driver-hid-nintendo-por-dentro.md), e
+  `externos-firmware-e-modos.md` e em
+  [`driver-hid-nintendo.md`](driver-hid-nintendo.md), e
   não se repetem aqui.
 - **Leitura pura.** Nenhuma escrita em `hidraw`, nenhum serviço reiniciado,
   nenhum controle derrubado. O que só fecha escrevendo no aparelho está na
@@ -968,7 +968,7 @@ do Pro. **A doutrina de escopo por OUI está certa e agora está medida.**
 O que resta aberto é outra coisa, e menor: o clone **por rádio em modo Switch**
 nunca esteve entre os aparelhos de teste, então a regra nunca foi **observada** com ele naquele
 estado. Isso é a `P-2` do
-[`driver-hid-nintendo-por-dentro.md`](driver-hid-nintendo-por-dentro.md), seção
+[`driver-hid-nintendo.md`](driver-hid-nintendo.md), seção
 8, item 4 — e vive em 5.2, não na fila de perguntas abertas desta página.
 
 ---
@@ -1404,18 +1404,18 @@ varredura acrescentou:
 
 - [a referência canônica do DualSense](dualsense-referencia-canonica.md) — o
   molde desta página, e o contraste em cada tabela
-- [paridade Bluetooth versus cabo](paridade-bluetooth-versus-cabo.md)
+- paridade Bluetooth versus cabo
 - o estudo dos externos de 07/08
   — o método, o E-1 fechado e os cinco itens de protocolo que esta página **não**
   repete
 - [a página de uso do 8BitDo](../usage/troubleshooting-8bitdo.md) — e a nota 3
   daquela página, que **continua aberta** (ver 4.8). É também quem mediu, em 25/07, os
   dois endereços de rádio do clone — a resposta da `P-2`
-- [firmware e modos dos externos](externos-firmware-e-modos.md) — a mesa de
+- firmware e modos dos externos — a mesa de
   11/08 com o clone no cabo: a identidade real, a IMU provada por valor, o mapa
   dos cinco modos e o caminho do `fwupd`. Toda linha `MEDIDO 11/08` desta página
   vem de lá ou da página abaixo
-- [o `hid-nintendo` por dentro](driver-hid-nintendo-por-dentro.md) — o C que
+- [o `hid-nintendo` por dentro](driver-hid-nintendo.md) — o C que
   governa os dois `057E:2009`, com `arquivo.c:linha`, e a probe completa do
   clone pelo cabo
 

@@ -1,10 +1,3 @@
-"""O sinal de cada controle diz se ele está longe — SINAL-DE-CADA-CONTROLE-01.
-
-O ensaio de 03/10/2026: o Hz mistura «adaptador dividido» com «distância», e só o sinal (o
-RSSI do enlace, lido sem root) segue quem se afasta. A cor e a frase saem dos dois números
-JUNTOS, e o Hz se mede contra o que o controle dava naquele adaptador.
-"""
-
 from __future__ import annotations
 
 import socket
@@ -34,7 +27,6 @@ def _resposta_rssi(handle: int, rssi: int, *, status: int = 0) -> bytes:
 
 
 def test_o_read_rssi_e_o_que_o_filtro_do_kernel_deixa_sem_root() -> None:
-    """``hci_sec_filter``: ``OGF_STATUS_PARAM`` = ``0x000000ea``, bit do OCF."""
     ogf, ocf = ar.OPCODE_LER_RSSI >> 10, ar.OPCODE_LER_RSSI & 0x3FF
     assert (ogf, ocf) == (0x05, 0x0005)
     assert (0x000000EA >> ocf) & 1 == 1
@@ -170,7 +162,6 @@ def test_sinal_no_limiar_que_atrasa_ja_e_longe() -> None:
 
 
 def test_o_x_perdido_mora_abaixo_do_limiar_que_perde_aperto() -> None:
-    """A medida de 18h33: os X perdidos moram em -52 a -58, com o Hz de 0 a 15."""
     assert rm.SINAL_QUE_PERDE_APERTO_DBM < rm.SINAL_QUE_ATRASA_DBM
     d = rm.diagnosticar_o_movimento(10, sinal_dbm=-55, referencia_hz=REFERENCIA_DE_DOIS)
     assert (d.nivel, d.causa) == (rm.NIVEL_ENGASGA, rm.CAUSA_LONGE)
@@ -230,8 +221,6 @@ def test_quando_chega_o_segundo_a_referencia_do_primeiro_recomeca(tela_limpa: li
 
 
 def test_o_controle_que_muda_de_adaptador_recomeca_a_referencia(tela_limpa: list[float]) -> None:
-    """A referência é do controle NAQUELE adaptador: o 650 que ele dava sozinho no L1 não
-    vale no L2, onde ele também está sozinho (a conta de quem divide não muda)."""
     for _ in range(3):
         tela_limpa[0] += 1.0
         a08.campos_da_secao(_cena({"a": {"hz_mov": 650.0, "sinal": -30}}), segurar=True)
@@ -273,7 +262,6 @@ def test_o_mergulho_de_um_segundo_fica_na_tela_com_a_frase_dele(tela_limpa: list
 def test_so_o_controle_que_se_afastou_muda_o_vizinho_no_mesmo_adaptador_nao(
     tela_limpa: list[float],
 ) -> None:
-    """O teste com testemunha: P3 longe, P4 parado perto, no mesmo adaptador."""
     for _ in range(3):
         tela_limpa[0] += 1.0
         a08.campos_da_secao(_cena({"p3": {"hz_mov": 282.0, "sinal": -30},
@@ -299,7 +287,6 @@ LIMIAR = rm.SINAL_QUE_ATRASA_DBM
 
 
 def test_a_pausa_comeca_na_primeira_leitura_fraca_e_so_acaba_com_folga_e_duas_leituras() -> None:
-    """Prova da D-0810-O-ENLACE-FRACO-PAUSA-A-PONTE-DO-CONTROLE-LONGE."""
     pausa = rm.PausaPeloSinal()
     assert pausa.ver(-31, 1.0, 1) is False
     assert pausa.ver(LIMIAR, 2.0, 2) is True, "no limiar que atrasa a ponte já cede"
@@ -310,7 +297,6 @@ def test_a_pausa_comeca_na_primeira_leitura_fraca_e_so_acaba_com_folga_e_duas_le
 
 
 def test_a_leitura_boa_que_o_tique_relê_nao_conta_duas_vezes() -> None:
-    """O governador olha a cada 250 ms; a leitura é de 1 s. O número da leitura é quem conta."""
     pausa = rm.PausaPeloSinal()
     pausa.ver(-60, 1.0, 1)
     for tique in range(4):
@@ -337,8 +323,6 @@ def test_nao_sei_nunca_pausa_e_nao_segura_a_pausa_para_sempre() -> None:
 
 
 class _Controles:
-    """O governador de pé com dois controles no mesmo adaptador e o sinal na mão da régua."""
-
     def __init__(self) -> None:
         from tests.unit.test_o_governador_do_radio import (
             ADAPTADOR_A,
@@ -375,7 +359,6 @@ class _Controles:
                 self.vagas[(uniq, tipo)] = vaga
 
     def um_segundo(self) -> None:
-        """Passa um segundo, o leitor pergunta (a thread acaba) e o governador olha."""
         self.relogio.agora += 1.0
         self.leitor.talvez_ler(self.governador.ultima_amostra() or {})
         prazo = time.monotonic() + 2.0
@@ -433,7 +416,6 @@ def test_sem_leitura_do_sinal_a_ponte_nao_pausa() -> None:
 
 
 def test_a_pausa_pelo_sinal_nao_entra_na_conta_da_fila_do_adaptador() -> None:
-    """``cedendo`` é o que a ponte lê; a fila do governador só vê o que mandou ceder."""
     mesa = _Controles()
     mesa.sinal[12] = -60
     mesa.um_segundo()
@@ -476,7 +458,6 @@ def test_o_controle_pelo_cabo_nunca_pausa_porque_nao_tem_sinal() -> None:
 
 
 def test_um_leitor_so_pergunta_uma_vez_por_segundo_por_enlace() -> None:
-    """O governador e o ``state_full`` dividem o leitor: não dobram a pergunta."""
     mesa = _Controles()
     mesa.um_segundo()
     antes = len(mesa.perguntas)
@@ -506,7 +487,6 @@ def test_o_leitor_do_servico_e_o_do_governador_quando_ele_existe(
 
 
 def test_a_bomba_de_verdade_cala_com_o_controle_longe_e_volta_a_escrever_perto() -> None:
-    """A régua do governador lê ``vaga.cedendo``; quem cala é a bomba que o lê. Esta é a ponta."""
     from tests.unit.test_o_governador_do_radio import _bomba
 
     mesa = _Controles()
@@ -584,7 +564,6 @@ def _ordem(planos: Any, ouvidos: Any = None) -> Any:
 
 
 def _mesa_equilibrada() -> Any:
-    """Dois na Sala e um no Quarto: pela contagem (diferença 1) ninguém se move."""
     return _mesa((_controle(FRACO, -55), _controle(FORTE, -30)), (_controle(OUTRO, -30),))
 
 
@@ -600,7 +579,6 @@ def test_sem_ninguem_que_ouca_o_fraco_a_conta_por_contagem_segue_como_era() -> N
 
 
 def test_o_fraco_que_o_outro_adaptador_ouve_bem_melhor_e_o_que_se_propoe_mover() -> None:
-    """Prova da D-0810-O-EQUILIBRAR-MOVE-O-FRACO-PELO-SINAL."""
     ordem = _ordem(_mesa_equilibrada(), {FRACO: {QUARTO.replace(":", ""): -40}})
     assert ordem is not None
     assert (ordem.controle, ordem.origem, ordem.destino, ordem.modo) == (
@@ -610,7 +588,6 @@ def test_o_fraco_que_o_outro_adaptador_ouve_bem_melhor_e_o_que_se_propoe_mover()
 
 
 def test_a_melhora_pequena_e_ruido_e_nao_move() -> None:
-    """O fraco está a -55: 7 dB de melhora é ruído entre duas leituras; 8 dB já compensa."""
     quarto = QUARTO.replace(":", "")
     assert _ordem(_mesa_equilibrada(), {FRACO: {quarto: -48}}) is None
     assert _ordem(_mesa_equilibrada(), {FRACO: {quarto: -47}}) is not None
@@ -699,8 +676,6 @@ def test_o_equilibrar_da_central_propoe_pelo_sinal_que_o_dono_ouviu() -> None:
 
 
 def test_o_sinal_que_o_state_full_publica_chega_ao_equilibrar_sem_dubles_no_meio() -> None:
-    """A central pesa o ``state["controllers"]`` depois do ``_merge_radio``: o ``sinal_dbm`` de
-    cada controle passa pelo ``plano_por_adaptador`` até a conta do «Equilibrar»."""
     from hefesto_dualsense4unix.integrations import plano_de_radio as plano
 
     def entrada(uniq: str, adaptador: str, sinal: int | None, slot: int) -> dict[str, Any]:

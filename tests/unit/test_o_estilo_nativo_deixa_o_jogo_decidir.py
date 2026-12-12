@@ -1,17 +1,3 @@
-"""O-ESTILO-NATIVO-DEIXA-O-JOGO-DECIDIR-01 — o «Nativo» da lista de estilos.
-
-Medido antes de curar (15/10/2026): a lista de estilos não tinha o «Nativo»; quem queria que o jogo
-decidisse gatilho, vibração e luz tinha de pôr as três abas em Automático na mão, e a receita do
-estilo anterior seguia tocando por baixo. Os esperados são escritos à mão, e a prova olha a VISTA
-que vai ao aparelho (`perfil_no_modo`) e a receita do tato, não só o que ficou no arquivo.
-
-MORDIDAS (cada uma foi feita e viu reprovar):
-
-* dar ao Nativo o gatilho do Aventura -> `test_o_nativo_nao_tem_receita_nenhuma`;
-* tirar o `modo` Automático dos gatilhos em `_com_o_nativo` -> o gatilho do Ação chega ao aparelho;
-* deixar a `receita_do_tato` no Nativo -> o tato do Terror segue tocando;
-* tirar o `_sai_do_nativo` -> o Personalizado fica neutralizado para sempre.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -73,7 +59,6 @@ def _aplicar(rotulo: str) -> None:
 
 
 def test_o_nativo_nao_tem_receita_nenhuma() -> None:
-    """MORDIDA: dar ao Nativo o gatilho do Aventura reprova aqui."""
     nativo = estilos_de_jogo.POR_CHAVE["nativo"]
     assert nativo.rotulo == "Nativo"
     assert nativo.gatilho is None and nativo.vibracao == ""
@@ -84,7 +69,6 @@ def test_o_nativo_nao_tem_receita_nenhuma() -> None:
 def test_aplicar_o_nativo_poe_o_gatilho_a_luz_e_a_vibracao_no_automatico(
     disco: dict[str, Any],
 ) -> None:
-    """Prova da D-1510-OS-ESTILOS-NATIVO-VISUAL-NOVEL-E-SERENO."""
     _aplicar("Ação")
     com_gatilho = disco["perfil"]
     assert com_gatilho.triggers.left.mode != "Off", "o Ação traz gatilho; sem isso a prova é vazia"
@@ -97,7 +81,6 @@ def test_aplicar_o_nativo_poe_o_gatilho_a_luz_e_a_vibracao_no_automatico(
 
 
 def test_o_que_vai_ao_aparelho_no_nativo_e_sem_efeito_e_sem_cor(disco: dict[str, Any]) -> None:
-    """MORDIDA: tirar o `modo` Automático em `_com_o_nativo` deixa o gatilho do Ação chegar."""
     _aplicar("Ação")
     _aplicar("Nativo")
     vista = perfil_no_modo(disco["perfil"])
@@ -107,7 +90,6 @@ def test_o_que_vai_ao_aparelho_no_nativo_e_sem_efeito_e_sem_cor(disco: dict[str,
 
 
 def test_o_tato_do_estilo_anterior_para_de_tocar(disco: dict[str, Any]) -> None:
-    """MORDIDA: deixar a `receita_do_tato`/o `estilo` antigo faz o tato do Terror seguir."""
     _aplicar("Terror")
     disco["perfil"] = disco["perfil"].model_copy(
         update={"receita_do_tato": {"vibracao_por_tiro": True}})
@@ -125,7 +107,6 @@ def test_o_nativo_nao_pinta_nem_pergunta_cor_de_controle(disco: dict[str, Any]) 
 
 
 def test_sair_do_nativo_devolve_o_personalizado(disco: dict[str, Any]) -> None:
-    """MORDIDA: sem `_sai_do_nativo` o Personalizado herda o Automático e o gatilho segue mudo."""
     _aplicar("Nativo")
     _aplicar("Personalizado")
     perfil = disco["perfil"]

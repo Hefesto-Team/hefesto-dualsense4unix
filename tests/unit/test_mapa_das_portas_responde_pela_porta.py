@@ -1,4 +1,3 @@
-"""O número que o usuário escreveu no gabinete responde pelo aparelho."""
 from __future__ import annotations
 
 from hefesto_dualsense4unix.integrations.mapa_das_portas import (
@@ -9,14 +8,13 @@ from hefesto_dualsense4unix.integrations.mapa_das_portas import (
     vizinhas_de_verdade,
 )
 from hefesto_dualsense4unix.utils.maquina import MapaDaMesa
-from tests.unit.test_mapa_o_ensaio_de_mentira import (
+from tests.unit.apoio_mapa_o_ensaio_de_mentira import (
     ensaio_de_agora,
     mapa_do_usuario,
 )
 
 
 def test_o_caminho_vira_numero_e_o_numero_vira_caminho() -> None:
-    """As duas pontas da mesma amarração, incluindo a entrada por extensão."""
     mapa = mapa_do_usuario()
 
     assert porta_de(mapa, "3-1.1.4") == "15a"
@@ -28,7 +26,6 @@ def test_o_caminho_vira_numero_e_o_numero_vira_caminho() -> None:
 
 
 def test_caminho_que_o_usuario_nao_declarou_devolve_nada() -> None:
-    """Sem declaração não há número — e a tela volta a falar como fala hoje."""
     mapa = mapa_do_usuario()
 
     assert porta_de(mapa, "9-9") is None
@@ -40,7 +37,6 @@ def test_caminho_que_o_usuario_nao_declarou_devolve_nada() -> None:
 
 
 def test_as_entradas_vazias_sao_as_que_o_usuario_pode_usar() -> None:
-    """A resposta que a ordem de serviço consome: onde ainda cabe um dongle."""
     livres = portas_livres(mapa_do_usuario(), ensaio_de_agora().censo())
 
     assert livres == ("3", "5", "6", "8", "10", "11", "12", "14"), (
@@ -52,7 +48,6 @@ def test_as_entradas_vazias_sao_as_que_o_usuario_pode_usar() -> None:
 
 
 def test_as_duas_entradas_da_frente_sao_vizinhas_e_o_sysfs_nao_sabe() -> None:
-    """O par que só o desenho DO USUÁRIO enxerga — e é o ponto do mapa inteiro."""
     from hefesto_dualsense4unix.integrations.mesa_de_radio import (
         vizinhancas_apertadas,
     )
@@ -72,7 +67,6 @@ def test_as_duas_entradas_da_frente_sao_vizinhas_e_o_sysfs_nao_sabe() -> None:
 
 
 def test_a_entrada_por_extensao_nao_e_vizinha_da_fileira() -> None:
-    """Uma entrada por extensão está a três metros de quem ficou na fileira."""
     mapa = MapaDaMesa.model_validate(
         {
             "faces": [{"nome": "Hub", "portas": ["13", "14", "15"]}],

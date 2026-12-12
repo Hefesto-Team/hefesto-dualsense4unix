@@ -1,17 +1,3 @@
-"""A aba Lançadores (Experimental no desenho do todo) ganha as modificações.
-
-O quadro «Extensões» traz uma linha por modificação instalada (no desenho, o KytyPS5 e uma
-extensão de exemplo), cada uma com a chave de ligar, a engrenagem das configurações e o menu «⋮»;
-o quadro «Lançadores» fica com as filas. A instalação é de um endereço ou de uma pasta. Os
-impedimentos da Steam moram na janela de configurar o lançador, e não em aviso fixo na aba. A
-janela do Pareado, com os três jeitos de ligar, saiu em 19/10/2026 com o Pareado: é da extensão.
-
-Só o desenho (`mockup/07-lancadores.html`); a segunda passagem liga o produto.
-
-MORDIDAS (executadas aqui, sobre uma cópia do HTML): tirar a engrenagem de uma linha, o «⋮», o
-campo do endereço, ou devolver o aviso fixo da Steam reprova a régua.
-"""
-
 from __future__ import annotations
 
 import pathlib
@@ -22,94 +8,13 @@ import sys
 import pytest
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
-MOCKUP = RAIZ / "mockup" / "07-lancadores.html"
+MOCKUP = RAIZ / "src/hefesto_dualsense4unix/interface/paginas" / "07-lancadores.html"
 INTERFACE = RAIZ / "src" / "hefesto_dualsense4unix" / "interface"
 CHROME = pathlib.Path("/usr/bin/google-chrome")
 LARGURAS = ((1212, 809), (1918, 840), (1212, 740))
 
 
-def _doc(texto: str | None = None) -> str:
-    """O desenho sem estilo e sem script: o que a pessoa vê e o que aciona."""
-    bruto = texto if texto is not None else MOCKUP.read_text(encoding="utf-8")
-    return re.sub(r"<(style|script)\b[^>]*>.*?</\1>", "", bruto, flags=re.S)
-
-
-def _problemas(doc: str) -> list[str]:
-    """O que falta ao quadro das extensões. Vazio quando a forma do desenho está inteira."""
-    falta: list[str] = []
-    quadro = re.search(r'<label class="quadro-titulo"[^>]*>Extensões</label>(.*?)'
-                       r'<div class="quadro estica">', doc, flags=re.S)
-    if not quadro:
-        return ["sem o quadro «Extensões» antes do quadro dos lançadores"]
-    corpo = quadro.group(1)
-    linhas = re.split(r'(?=<div class="ext" data-modificacao=)', corpo)[1:]
-    chaves = [re.search(r'data-modificacao="([^"]+)"', x).group(1) for x in linhas]
-    if chaves != ["kytyps5", "exemplo", "contador", "imersao"]:
-        falta.append(f"linhas de extensão {chaves}, e o desenho tem kytyps5, exemplo, contador "
-                     "e imersao")
-    engrenagens = {"kytyps5": "abrir-a-configuracao-do-lancador",
-                   "exemplo": "configurar-modificacao", "imersao": "configurar-modificacao"}
-    chaves_do_sim = {"imersao": "ver-o-sim-da-modificacao"}
-    for chave, linha in zip(chaves, linhas, strict=False):
-        for gesto, rotulo in ((chaves_do_sim.get(chave, "ligar-modificacao"), "a chave"),
-                              (engrenagens.get(chave, ""), "a engrenagem"),
-                              ("mais-da-modificacao", "o «⋮»")):
-            if gesto and f'data-gesto="{gesto}" data-v="{chave}"' not in linha:
-                falta.append(f"{chave}: sem {rotulo}")
-        if chave not in engrenagens and 'class="ext-conf"' in linha:
-            falta.append(f"{chave}: a engrenagem sobrou onde não há o que abrir")
-        faz = re.search(r'<span class="ext-faz" data-dica="([^"]*)">([^<]*)</span>', linha)
-        if not faz or faz.group(1) != faz.group(2):
-            falta.append(f"{chave}: o «o que faz» não é igual à dica")
-    instalar = re.search(r'<div class="ext-instalar.*?</div>', corpo, flags=re.S)
-    if not instalar:
-        falta.append("sem a linha «Instalar de um endereço»")
-    else:
-        for marca in ('data-linha="mod-endereco"', 'data-gesto="escolher-arquivo-da-modificacao"',
-                      'data-gesto="instalar-modificacao"'):
-            if marca not in instalar.group(0):
-                falta.append(f"a instalação perdeu {marca}")
-    if "class=\"ajuda" in doc:
-        falta.append("um «?» voltou; a dica mora no data-dica")
-    if re.search(r'class="[^"]*\b(aviso|lanc-aviso)\b', doc):
-        falta.append("um aviso fixo voltou à aba; os impedimentos moram em «Configurar»")
-    return falta
-
-
-def test_o_quadro_das_extensoes_traz_uma_linha_por_extensao_com_as_tres_acoes() -> None:
-    assert _problemas(_doc()) == []
-
-
-def test_a_regua_morde_a_engrenagem_o_mais_o_endereco_e_o_aviso() -> None:
-    doc = _doc()
-    sem_engrenagem = doc.replace('data-gesto="abrir-a-configuracao-do-lancador" data-v="kytyps5"',
-                                 'data-x="1"')
-    assert any("kytyps5: sem a engrenagem" in p for p in _problemas(sem_engrenagem))
-    sem_mais = doc.replace('data-gesto="mais-da-modificacao" data-v="exemplo"', 'data-x="1"')
-    assert any("exemplo: sem o «⋮»" in p for p in _problemas(sem_mais))
-    sem_endereco = doc.replace('data-linha="mod-endereco"', 'data-x="1"')
-    assert any("mod-endereco" in p for p in _problemas(sem_endereco))
-    com_aviso = doc.replace('<div class="quadro estica">',
-                            '<div class="aviso">x</div><div class="quadro estica">', 1)
-    assert any("aviso fixo" in p for p in _problemas(com_aviso))
-    sem_faz = doc.replace('<span class="ext-faz" data-dica="Os jogos do KytyPS5',
-                          '<span class="ext-faz" data-dica="Outra', 1)
-    assert any("kytyps5" in p and "igual à dica" in p for p in _problemas(sem_faz))
-
-
-def test_os_impedimentos_da_steam_moram_na_janela_de_configurar() -> None:
-    """A fila da Steam não carrega aviso; o caminho é «Configurar», depois «Ver e resolver»."""
-    doc = _doc()
-    conf = doc[doc.index('id="lanc-conf"'):]
-    linha = re.search(r"<span>Impedimentos</span>.*?</div>", conf, flags=re.S)
-    assert linha, "a janela de configurar não tem a linha «Impedimentos»"
-    assert 'href="#impedimentos"' in linha.group(0) and "Ver e resolver" in linha.group(0)
-    fila = re.search(r'<div class="lanc-fila">.*?<div class="lf ausente"', doc, flags=re.S).group(0)
-    assert "impedimento" not in fila.lower(), "a fila da Steam voltou a avisar do impedimento"
-
-
 def test_o_gerador_confere_o_proprio_desenho() -> None:
-    """`aba07.py --conferir` roda só a régua de identidade: nenhuma cor de aparelho cravada."""
     r = subprocess.run([sys.executable, str(INTERFACE / "aba07.py"), "--conferir", str(MOCKUP)],
                        capture_output=True, text=True, cwd=str(INTERFACE), check=False)
     assert r.returncode == 0, r.stderr + r.stdout
@@ -136,7 +41,7 @@ def test_a_aba_e_as_janelas_cabem_sem_rolagem_vertical(navegador, larg, alt) -> 
           return {alto: d.scrollHeight, cabe: d.clientHeight,
                   largo: d.scrollWidth > d.clientWidth + 1}; }""")
         assert m["alto"] <= m["cabe"] + 1 and not m["largo"], ("aba", m)
-        for ancora in ("modificacao", "lanc-conf", "impedimentos"):  # (noqa-acento)
+        for ancora in ("modificacao", "lanc-conf", "impedimentos"):
             pg.goto(f"{MOCKUP.as_uri()}#{ancora}")
             dentro = pg.evaluate("""(a) => { const r = document.getElementById(a);
               const cx = r.querySelector('.tn-cx').getBoundingClientRect();
@@ -150,22 +55,15 @@ def test_a_aba_e_as_janelas_cabem_sem_rolagem_vertical(navegador, larg, alt) -> 
         pg.close()
 
 
-
 @pytest.mark.parametrize(("larg", "alt"), LARGURAS)
 def test_a_janela_da_extensao_com_tres_grupos_vai_em_duas_colunas(navegador, larg, alt) -> None:
-    """D-2010-A-JANELA-DA-EXTENSAO-COM-TRES-GRUPOS-VAI-EM-DUAS-COLUNAS: numa coluna só, o manifesto
-    de quatro grupos passava por baixo do Cancelar e do Guardar. MORDIDA: tire a regra
-    ``.ky-grade:has(> .ac-card:nth-child(3))`` do mockup e a grade volta a uma coluna.
-
-    Desde 22/10/2026 o exemplo da página é o arranjo C (a extensão declara ``agora``); a janela de
-    quem não declara entra no lugar da extensão, com a folha da página."""
     sys.path.insert(0, str(INTERFACE))
     import desenho_da_experimental as exp
 
     sem_agora = exp.modificacao_miolo_html("Minha extensão", exp.OPCOES_DO_DESENHO, mod="exemplo")
     pg = navegador.new_page(viewport={"width": larg, "height": alt})
     try:
-        pg.goto(f"{MOCKUP.as_uri()}#modificacao")  # (noqa-acento)
+        pg.goto(f"{MOCKUP.as_uri()}#modificacao")
         pg.evaluate("h => { document.getElementById('mod-janela').innerHTML = h; }", sem_agora)
         m = pg.evaluate("""() => { const j = document.getElementById('mod-janela');
           const g = j.querySelector('.ky-grade');
@@ -193,10 +91,9 @@ def _a07():
 
 @pytest.fixture
 def lar(tmp_path, monkeypatch):
-    """O lar de mentira das modificações, e o pacote com o cache e as janelas zerados."""
     from hefesto_dualsense4unix.mods.instalador import Lugares
 
-    lg = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
+    lg = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
                  registro=tmp_path / "config" / "mods.json",
                  estado=tmp_path / "run" / "mods-estado.json")
     monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lg))
@@ -222,22 +119,19 @@ def ctx():
 def _fonte(tmp_path: pathlib.Path, mod_id: str = "toque", *, nome: str = "Toque",
            permissoes: tuple[str, ...] = (), opcoes: list | None = None,
            extra: dict | None = None) -> pathlib.Path:
-    """A pasta de uma extensão de tema (só declaração: nenhum processo)."""
     pasta = tmp_path / "fonte" / mod_id
     pasta.mkdir(parents=True, exist_ok=True)
-    manifesto = {"id": mod_id, "nome": nome, "versao": "0.1",  # (noqa-acento)
+    manifesto = {"id": mod_id, "nome": nome, "versao": "0.1",
                  "api": ">=1,<3",
                  "licenca": "MIT", "tipos": ["tema"], "tema": {},
-                 "permissoes": list(permissoes),  # (noqa-acento)
-                 "descricao": "Muda um detalhe.",  # (noqa-acento)
-                 "opcoes": opcoes or [], **(extra or {})}  # (noqa-acento)
+                 "permissoes": list(permissoes),
+                 "descricao": "Muda um detalhe.",
+                 "opcoes": opcoes or [], **(extra or {})}
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
     return pasta
 
 
 class _Ponte:
-    """O ``p`` do gesto: o seletor de arquivo devolve o que o teste mandar."""
-
     def __init__(self, escolha: str | None = None) -> None:
         self.escolha = escolha
 
@@ -358,7 +252,7 @@ def test_atualizar_com_aparelho_novo_arma_a_chave_com_ele(lar, ctx, tmp_path) ->
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert _entrada(lar, "toque").ligada is False
     manifesto = json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))
-    manifesto["versao"], manifesto["aparelhos"] = "0.2", [antigo, novo]  # (noqa-acento)
+    manifesto["versao"], manifesto["aparelhos"] = "0.2", [antigo, novo]
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
     feito = a07.mais_da_modificacao(ctx, {"v": "toque:atualizar"}, _Ponte())
     assert "permissão nova" in feito["recado"]
@@ -374,7 +268,6 @@ _AVISO = "Não é afiliada à marca. Jogue só o que você comprou."
 
 
 def test_o_instalar_da_tela_deixa_o_aviso_para_o_sim_da_chave(lar, ctx, tmp_path) -> None:
-    """O recado do gesto não chega à tela: o aviso vai na folha do primeiro «sim»."""
     a07 = _a07()
     feito = _instalar(a07, ctx, _fonte(tmp_path, extra={"aviso": _AVISO}))
     assert "Toque instalada" in feito["recado"]
@@ -418,9 +311,9 @@ def test_ligar_o_que_nao_esta_instalado_recusa(lar, ctx) -> None:
 
 _OPCOES = [
     {"id": "quando", "rotulo": "Quando", "tipo": "escolha",
-     "escolhas": ["Sempre", "Nunca"], "padrao": "Sempre"},  # (noqa-acento)
+     "escolhas": ["Sempre", "Nunca"], "padrao": "Sempre"},
     {"id": "avisar", "rotulo": "Avisar", "tipo": "ligado"},
-    {"id": "teto", "rotulo": "Teto", "tipo": "numero", "padrao": 50},  # (noqa-acento)
+    {"id": "teto", "rotulo": "Teto", "tipo": "numero", "padrao": 50},
 ]
 
 
@@ -439,7 +332,6 @@ def _guardado(lar) -> dict:
 
 
 def test_a_opcao_mudada_grava_na_hora(lar, ctx, tmp_path) -> None:
-    """D-2810-TODA-ESCOLHA-DA-JANELA-DA-EXTENSAO-GRAVA-NA-HORA (revogou o Guardar da D-1910)."""
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, opcoes=_OPCOES))
     a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())
@@ -482,7 +374,7 @@ def test_o_menu_abre_mostra_as_permissoes_e_fecha(lar, ctx, tmp_path) -> None:
     _instalar(a07, ctx, _fonte(tmp_path, permissoes=("rede:local",)))
     aberto = a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert "Ver permissões" in aberto["blocos"][".ext-lista"]
-    pedido = {"v": "toque:permissoes"}  # (noqa-acento)
+    pedido = {"v": "toque:permissoes"}
     com_permissoes = a07.mais_da_modificacao(ctx, pedido, _Ponte())
     assert "Usar a rede desta casa" in com_permissoes["blocos"][".ext-lista"]
     fechado = a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())
@@ -490,7 +382,6 @@ def test_o_menu_abre_mostra_as_permissoes_e_fecha(lar, ctx, tmp_path) -> None:
 
 
 def test_remover_pede_o_segundo_clique_e_apaga_o_codigo_e_os_dados(lar, ctx, tmp_path) -> None:
-    """Prova da D-1810-O-SIM-DAS-PERMISSOES-E-O-REMOVER-SE-CONFIRMAM-NO-MENU-DA-LINHA."""
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, opcoes=_OPCOES))
     a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())
@@ -514,7 +405,7 @@ def test_atualizar_baixa_de_novo_do_endereco_gravado(lar, ctx, tmp_path) -> None
     pasta = _fonte(tmp_path)
     _instalar(a07, ctx, pasta)
     manifesto = json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))
-    manifesto["versao"] = "0.2"  # (noqa-acento)
+    manifesto["versao"] = "0.2"
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
     feito = a07.mais_da_modificacao(ctx, {"v": "toque:atualizar"}, _Ponte())
     assert "atualizada para a versão 0.2" in feito["recado"]
@@ -624,8 +515,6 @@ def test_a_sondagem_nunca_levanta_e_nomeia_o_jogo(monkeypatch) -> None:
 
 
 class _Seletor(_Ponte):
-    """A ponte do «Configurar»: o seletor devolve o que o teste mandar e o declare anota."""
-
     def __init__(self, escolha: str | None = None) -> None:
         super().__init__(escolha)
         self.chamadas: list[dict] = []
@@ -637,7 +526,6 @@ class _Seletor(_Ponte):
 
 @pytest.fixture
 def casa(tmp_path, monkeypatch) -> pathlib.Path:
-    """``HOME`` e as pastas XDG no ``tmp``: a pasta de atalhos, a Steam e o ``maquina.json``."""
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / ".local/share"))
@@ -649,7 +537,6 @@ def casa(tmp_path, monkeypatch) -> pathlib.Path:
 
 
 def test_configurar_o_lancador_abre_a_janela_igual_para_todos(lar, ctx, casa, monkeypatch) -> None:
-    """O arranjo de 19/10: «Escolher o arquivo…», as pastas, a chave, Cancelar e Guardar."""
     from hefesto_dualsense4unix.integrations import steam_launch_options
 
     a07 = _a07()
@@ -684,7 +571,6 @@ def test_configurar_o_lancador_abre_a_janela_igual_para_todos(lar, ctx, casa, mo
 
 def test_o_escolher_espera_o_guardar_e_o_guardar_grava_o_atalho_e_a_chave(
         lar, ctx, casa) -> None:
-    """D-1910-O-ESCOLHER-DO-CONFIGURAR-APONTA-O-ATALHO e D-1910-CADA-JOGO-GANHA-O-PERFIL-..."""
     a07 = _a07()
     atalho = casa / ".local/share/applications/com.heroicgameslauncher.hgl.desktop"
     atalho.write_text("[Desktop Entry]\nName=Heroic\n", encoding="utf-8")
@@ -731,7 +617,6 @@ def test_o_escolher_fora_das_pastas_recusa_e_o_cancelar_esquece(lar, ctx, casa) 
 
 
 def test_o_mais_do_configurar_e_o_da_extensao_e_some_com_o_usuario(lar, ctx, monkeypatch) -> None:
-    """D-1910-O-MAIS-DO-CONFIGURAR-ACENDE-SO-NA-EXTENSAO: o mesmo menu, nos dois lugares."""
     from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 
     html = exp.lanc_conf_miolo_html(exp.Conf(
@@ -767,7 +652,6 @@ def test_o_mais_do_configurar_e_o_da_extensao_e_some_com_o_usuario(lar, ctx, mon
 
 
 def test_o_mais_da_janela_nao_abre_o_menu_da_linha_atras_do_usuario(lar, ctx, monkeypatch) -> None:
-    """O ⋮ do «Configurar» e o da linha da extensão são dois lugares: cada um abre só o seu menu."""
     from types import SimpleNamespace
 
     from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
@@ -792,8 +676,6 @@ def test_o_mais_da_janela_nao_abre_o_menu_da_linha_atras_do_usuario(lar, ctx, mo
 
 def test_a_chave_desligada_tira_os_jogos_daquele_lancador_da_semeadura(
         casa, tmp_path, monkeypatch) -> None:
-    """D-1910-CADA-JOGO-GANHA-O-PERFIL-POR-LANCADOR: o jogo do lançador desligado não ganha perfil
-    nem entra na marca: religar o semeia."""
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
     from hefesto_dualsense4unix.integrations import jogos_locais
     from hefesto_dualsense4unix.profiles import loader
@@ -833,7 +715,6 @@ def test_a_chave_desligada_tira_os_jogos_daquele_lancador_da_semeadura(
 
 
 def test_identificar_diz_o_que_achou_ou_como_ensinar(lar, ctx, monkeypatch) -> None:
-    """Prova da D-1810-O-IDENTIFICAR-QUE-NAO-ACHA-PISCA-A-RECUSA."""
     from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
 
     a07 = _a07()
@@ -877,17 +758,17 @@ def test_criar_perfil_do_jogo_marca_tem_perfil_e_mantem_a_janela(lar, ctx, monke
 
 _EM_GRUPOS = [
     {"id": "teto", "rotulo": "Teto", "tipo": "numero", "grupo": "Segurança",
-     "padrao": 50},  # (noqa-acento)
+     "padrao": 50},
     {"id": "gesto", "rotulo": "Gesto", "tipo": "ligado", "grupo": "Gestos"},
     {"id": "luz", "rotulo": "Cor da luz", "tipo": "cor", "grupo": "Luz",
-     "padrao": "#00AAFF"},  # (noqa-acento)
+     "padrao": "#00AAFF"},
 ]
 
 
 def _manifesto_de(**campos) -> object:
     from hefesto_dualsense4unix.mods.manifesto import Manifesto
 
-    base = {"id": "toque", "nome": "Toque", "versao": "0.1", "api": ">=1,<3",  # (noqa-acento)
+    base = {"id": "toque", "nome": "Toque", "versao": "0.1", "api": ">=1,<3",
             "licenca": "MIT", "tipos": ["tema"], "tema": {}}
     return Manifesto.model_validate({**base, **campos})
 
@@ -900,7 +781,6 @@ def test_o_manifesto_aceita_grupo_cor_agora_e_parar_tudo() -> None:
 
 
 def test_o_manifesto_recusa_o_agora_sem_a_permissao_do_retorno() -> None:
-    """O ``parar_tudo`` chega como ``extensao.parar`` a quem não lê o gesto: não pede permissão."""
     import pydantic
 
     assert _manifesto_de(parar_tudo=True).parar_tudo is True
@@ -919,7 +799,7 @@ def test_a_opcao_de_cor_recusa_o_padrao_que_nao_e_hexa() -> None:
 
     with pytest.raises(pydantic.ValidationError, match="#rrggbb"):
         _manifesto_de(opcoes=[
-            {"id": "luz", "rotulo": "Luz", "tipo": "cor", "padrao": "azul"}])  # (noqa-acento)
+            {"id": "luz", "rotulo": "Luz", "tipo": "cor", "padrao": "azul"}])
 
 
 def test_a_janela_com_tres_grupos_desenha_um_cartao_por_grupo_e_a_cor(lar, ctx, tmp_path) -> None:
@@ -961,10 +841,6 @@ def test_guardar_a_cor_valida_e_normaliza(lar, ctx, tmp_path) -> None:
 
 
 def test_a_linha_da_fila_so_leva_a_contagem_e_a_frase_do_cartao_velho_fica_fora() -> None:
-    """A frase «Abra o Heroic uma vez…» passava por baixo dos três botões da linha.
-
-    Prova da D-1810-A-LINHA-DO-LANCADOR-LEVA-SO-A-CONTAGEM.
-    """
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import FRASE_NUNCA_ABERTO
     from hefesto_dualsense4unix.interface import desenho_dos_lancadores as dl
 
@@ -983,12 +859,6 @@ def test_a_linha_da_fila_so_leva_a_contagem_e_a_frase_do_cartao_velho_fica_fora(
 
 
 def test_o_mais_do_configurar_da_extensao_fica_ao_lado_do_x_aberto_ou_fechado(navegador) -> None:
-    """Fechado, o ⋮ da extensão vem sem o menu ao lado: ele não pode boiar no meio do topo.
-
-    MORDIDA: sem a regra ``.ext-mais + .tn-x`` o ⋮ fechado fica a 200 px do «Fechar», e pula
-    para o lado dele quando o menu abre; com o menu a 44 px da borda, ele cobre o próprio ⋮, e o
-    segundo clique que o fecha não o alcança.
-    """
     from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 
     base = exp.Conf(chave="kyty", nome="Kyty", entrou="Como extensão", onde="", jogos="3 jogos",

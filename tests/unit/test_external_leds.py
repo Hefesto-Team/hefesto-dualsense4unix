@@ -1,4 +1,3 @@
-"""8BIT-02 — escrita do LED de player dos controles externos (Nintendo/8BitDo)."""
 from __future__ import annotations
 
 import os
@@ -8,7 +7,6 @@ from hefesto_dualsense4unix.core import external_leds
 
 
 def _mk_player_nodes(root: Path, inst: str, *, blue5: bool = True) -> None:
-    """Cria os nós de LED (verde 1..4 [+ azul 5]) de um controle no sysfs falso."""
     for i in range(1, 5):
         node = root / f"{inst}:green:player-{i}"
         node.mkdir(parents=True)
@@ -58,7 +56,6 @@ class TestWritePlayerNumber:
         ]
 
     def test_slot_5_acende_so_o_azul(self, tmp_path: Path) -> None:
-        """R-25: o 5º LED (azul) é o bit "+5" — slot 5 = azul sozinho."""
         _mk_player_nodes(tmp_path, _INST)
         external_leds.write_player_number(_INST, 5, leds_root=str(tmp_path))
         assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == [
@@ -70,14 +67,6 @@ class TestWritePlayerNumber:
         assert _read(tmp_path, _INST, "blue", 5) == "1"
 
     def test_slot_7_nao_pode_ser_igual_ao_4(self, tmp_path: Path) -> None:
-        """R-25 — TROCA DELIBERADA de contrato (`test_capa_acima_de_4`).
-
-        Este caso assertava que o slot 7 acendia EXATAMENTE o mesmo padrão do
-        slot 4 (capping em 4). Com o espaço de numeração único (R-24) o slot
-        7 é alcançável de verdade (2 DualSense + Pro + 8BitDo + …), e dois
-        controles idênticos na barra é a queixa "nunca sei o que é o quê"
-        chegando ao hardware. Agora 7 = azul + 2 verdes.
-        """
         _mk_player_nodes(tmp_path, _INST)
         external_leds.write_player_number(_INST, 7, leds_root=str(tmp_path))
         sete = [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] + [
@@ -92,7 +81,6 @@ class TestWritePlayerNumber:
         assert quatro != sete
 
     def test_padroes_de_1_a_9_sao_todos_distintos(self, tmp_path: Path) -> None:
-        """R-25: a barra (4 verdes + azul) codifica 9 números SEM repetir."""
         _mk_player_nodes(tmp_path, _INST)
         vistos: list[tuple[str, ...]] = []
         for slot in range(1, 10):
@@ -106,7 +94,6 @@ class TestWritePlayerNumber:
         assert len(set(vistos)) == 9
 
     def test_sem_o_azul_capa_em_4_por_limite_fisico(self, tmp_path: Path) -> None:
-        """Hardware sem a 5ª lâmpada não tem como exibir 5+: capa em 4 (o"""
         _mk_player_nodes(tmp_path, _INST, blue5=False)
         external_leds.write_player_number(_INST, 7, leds_root=str(tmp_path))
         assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == [
@@ -150,8 +137,6 @@ class TestWritePlayerNumber:
 
 
 class TestReadPlayerPattern:
-    """R-25: o reader tem de decodificar EXATAMENTE o que o writer escreve."""
-
     def _escreve(self, tmp: Path, slot: int) -> None:
         external_leds.write_player_number(_INST, slot, leds_root=str(tmp))
 
@@ -172,7 +157,6 @@ class TestReadPlayerPattern:
         assert external_leds.read_player_pattern(_INST, leds_root=str(tmp_path)) == 0
 
     def test_buraco_nos_verdes_e_estrangeiro(self, tmp_path: Path) -> None:
-        """O 'player 1+3' que a Steam pinta segue sendo -1 (não é padrão nosso)."""
         _mk_player_nodes(tmp_path, _INST)
         for i, aceso in enumerate(["1", "0", "1", "0"], start=1):
             (tmp_path / f"{_INST}:green:player-{i}" / "brightness").write_text(
@@ -181,13 +165,11 @@ class TestReadPlayerPattern:
         assert external_leds.read_player_pattern(_INST, leds_root=str(tmp_path)) == -1
 
     def test_sem_o_azul_le_como_sem_mais_5(self, tmp_path: Path) -> None:
-        """Nó azul ausente = "sem +5" (é o mesmo hardware em que o writer capa"""
         _mk_player_nodes(tmp_path, _INST, blue5=False)
         self._escreve(tmp_path, 3)
         assert external_leds.read_player_pattern(_INST, leds_root=str(tmp_path)) == 3
 
     def test_verde_ausente_e_none(self, tmp_path: Path) -> None:
-        """Barra verde inexistente (device sumiu, modo DS4) = sem leitura."""
         assert external_leds.read_player_pattern(_INST, leds_root=str(tmp_path)) is None
 
 
@@ -218,7 +200,6 @@ class TestHidInstanceForHidraw:
 
 
 def _mk_lightbar_nodes(root: Path, prefix: str) -> None:
-    """Cria a lightbar RGB de um DS4 no sysfs falso (red/green/blue/global)."""
     for ch in ("red", "green", "blue", "global"):
         node = root / f"{prefix}:{ch}"
         node.mkdir(parents=True)
@@ -230,8 +211,6 @@ def _read_lb(root: Path, prefix: str, ch: str) -> str:
 
 
 class TestWriteLightbarSlot:
-    """8BitDo por BT (modo DS4): pinta a lightbar com a COR do slot."""
-
     def test_slot_3_pinta_verde(self, tmp_path: Path) -> None:
         _mk_lightbar_nodes(tmp_path, "input111")
         assert (
@@ -292,8 +271,6 @@ class TestResolveExternalLeds:
 
 
 class TestApplyPlayerNumber:
-    """Despacha o indicador de posição pelo MODO — cabo (verde) OU BT (lightbar)."""
-
     def test_despacha_nintendo(self, tmp_path: Path, monkeypatch) -> None:
         _mk_player_nodes(tmp_path, _INST)
         monkeypatch.setattr(
@@ -333,8 +310,6 @@ class TestApplyPlayerNumber:
 
 
 class TestBuildEnableImuPacket:
-    """Golden bytes do subcomando Enable-IMU (protocolo Switch, hid-nintendo)."""
-
     def test_pacote_padrao_packet_num_zero(self) -> None:
         pacote = external_leds.build_enable_imu_packet()
         assert pacote == bytes(
@@ -350,20 +325,16 @@ class TestBuildEnableImuPacket:
         assert len(pacote) == 12
 
     def test_packet_num_capado_em_4_bits(self) -> None:
-        """O contador do firmware é 0..0xF — valores fora capam por máscara."""
         pacote = external_leds.build_enable_imu_packet(packet_num=0x1F)
         assert pacote[1] == 0x0F
 
     def test_e_funcao_pura_sem_hidraw_nenhum(self) -> None:
-        """Duas chamadas com o mesmo argumento dão o MESMO pacote (sem estado)."""
         a = external_leds.build_enable_imu_packet(packet_num=3)
         b = external_leds.build_enable_imu_packet(packet_num=3)
         assert a == b
 
 
 class TestEnableImu:
-    """``enable_imu`` escreve o pacote CRU no hidraw — best-effort, nunca levanta."""
-
     def test_escreve_o_pacote_exato_no_device(self, tmp_path: Path) -> None:
         no = tmp_path / "hidraw7"
         no.write_bytes(b"")

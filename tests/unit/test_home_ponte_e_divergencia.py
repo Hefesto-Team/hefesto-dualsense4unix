@@ -1,122 +1,14 @@
-"""PONTE-NA-TELA-01 — a aba Início não pode esconder a divergência nem a ponte.
-
-Os dois defeitos de tela medidos na noite de 18→19/08/2026, com FICTICIO04
-aberto:
-
-1. o usuário escolheu "Xbox 360" em "O jogo vê o controle como:", e a janela seguiu
-   dizendo que estava tudo certo enquanto o aparelho continuava DualSense — o
-   gate R-04 do daemon havia RECUSADO a troca. O rodapé chegou a anunciar
-   desfecho de sucesso sobre a recusa, porque `set_gamepad_emulation` devolve o
-   mesmo ``True`` para "apliquei", "já estava" e "recusei";
-2. a janela não dizia por ONDE o jogo recebia o controle. Sob a exceção de
-   Steam Input o vpad é suspenso, ``gamepad_emulation.enabled`` cai para False e
-   `mode_of_state` chama isso de "Controlar o PC" — a aba mostrava modo desktop
-   com o jogo jogando pelo espelho da Steam.
-
-Tudo hermético: as funções puras não tocam GTK, e os testes de render usam o
-mesmo dublê de widget do `test_home_render_state`.
-"""
 from __future__ import annotations
 
 from tests.conftest import exigir_gi_real
 
 exigir_gi_real("test_home_ponte_e_divergencia: importa código da janela GTK")
 
-import sys
-import types
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from hefesto_dualsense4unix.app.actions import home_actions
-
-
-class _StyleCtx:
-    def __init__(self) -> None:
-        self.classes: list[str] = []
-
-    def add_class(self, name: str) -> None:
-        if name not in self.classes:
-            self.classes.append(name)
-
-    def remove_class(self, name: str) -> None:
-        if name in self.classes:
-            self.classes.remove(name)
-
-
-class _FakeWidget:
-    def __init__(self, label: str | None = None, **_kwargs: object) -> None:
-        self.label = label
-        self.markup: str | None = None
-        self.children: list[_FakeWidget] = []
-        self.style = _StyleCtx()
-        self.sensitive = True
-        self.visible = True
-        self.active_id: str | None = None
-
-    def get_style_context(self) -> _StyleCtx:
-        return self.style
-
-    def set_xalign(self, _value: float) -> None:
-        pass
-
-    def set_margin_end(self, _value: int) -> None:
-        pass
-
-    def set_markup(self, markup: str) -> None:
-        self.markup = markup
-        self.label = markup
-
-    def set_text(self, text: str) -> None:
-        self.label = text
-
-    def set_label(self, text: str) -> None:
-        self.label = text
-
-    def get_label(self) -> str:
-        return str(self.label or "")
-
-    def get_text(self) -> str:
-        return str(self.label or "")
-
-    def set_sensitive(self, value: bool) -> None:
-        self.sensitive = value
-
-    def set_visible(self, value: bool) -> None:
-        self.visible = value
-
-    def set_no_show_all(self, _value: bool) -> None:
-        pass
-
-    def set_active(self, _value: bool) -> None:
-        pass
-
-    def set_active_id(self, value: str) -> None:
-        self.active_id = value
-
-    def pack_start(self, child: _FakeWidget, *_args: object) -> None:
-        self.children.append(child)
-
-    def get_children(self) -> list[_FakeWidget]:
-        return list(self.children)
-
-    def remove(self, child: _FakeWidget) -> None:
-        self.children.remove(child)
-
-    def show_all(self) -> None:
-        pass
-
-
-@pytest.fixture()
-def fake_gtk(monkeypatch: pytest.MonkeyPatch) -> None:
-    repo = types.ModuleType("gi.repository")
-    repo.Gtk = SimpleNamespace(  # type: ignore[attr-defined]
-        Label=_FakeWidget,
-        Box=_FakeWidget,
-        Orientation=SimpleNamespace(VERTICAL=0, HORIZONTAL=1),
-    )
-    monkeypatch.setitem(sys.modules, "gi.repository", repo)
 
 
 _UM_CONTROLE: dict[str, Any] = {
@@ -166,7 +58,6 @@ class TestTextoDaDivergencia:
         assert "não chegou ao aparelho" in frase
 
     def test_a_cor_vem_por_markup_e_nao_por_classe_de_css(self) -> None:
-        """A armadilha que a foto offscreen pegou nesta leva."""
         frase = home_actions.texto_da_divergencia(
             "xbox", "dualsense", jogo_aberto=True
         )
@@ -187,7 +78,6 @@ class TestTextoDaDivergencia:
     def test_meia_informacao_nunca_acusa(
         self, escolhida: object, no_aparelho: object
     ) -> None:
-        """Sem as duas pontas não há divergência a afirmar (nada de alarme falso)."""
         assert (
             home_actions.texto_da_divergencia(
                 escolhida, no_aparelho, jogo_aberto=True
@@ -198,7 +88,6 @@ class TestTextoDaDivergencia:
 
 class TestMascaraDoAparelho:
     def test_backend_uhid_significa_dualsense_vivo(self) -> None:
-        """`virtual_pad._try_uhid` recusa o uhid para Xbox — uhid é DualSense."""
         estado = _estado(flavor="xbox")
         estado["gamepad_emulation"]["backend"] = "uhid"
 

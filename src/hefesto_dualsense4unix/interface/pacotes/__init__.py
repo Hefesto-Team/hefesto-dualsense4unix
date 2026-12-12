@@ -1,38 +1,4 @@
 #!/usr/bin/env python3
-"""O DESPACHANTE: uma função de pacote por aba, e um contrato só para as dez.
-
-DECISÃO DE 01/09/2026: as dez abas se ligam numa mão só, aba a aba, e não por
-um pacote de trabalho independente por aba. A razão é medida, e são três:
-
-1. **O plano era anterior à leva que mudou as dez abas.** Os pilotos de cada aba
-   apontavam endereços que essa leva moveu (a mesa virou dois conectados e dois
-   lugares vazios, os rótulos mudaram, a fita virou "Selecionar:" e a janela foi
-   para 777px): oito pacotes escritos em paralelo sobre premissa velha não pintam,
-   e a régua só acusaria no fim.
-2. **O teto de sessão.** Em 31/08, **37 de 40 execuções paralelas morreram** por
-   isso, e a auditoria mais importante do dia ficou 3/39.
-3. **O defeito mais comum do dia atravessava abas.** "Frase que nomeia um
-   controle fora da mesa" apareceu QUATRO vezes — na Iluminação, na Navegação, na
-   Conexões e na Sistema — e só foi visto olhando as abas irmãs juntas.
-
-O CONTRATO, e ele é o que impede a integração de virar um segundo projeto:
-
-    def pacote(ctx: Contexto) -> dict[str, object]
-
-Uma função por página. A função recebe o que o daemon respondeu, já mastigado, e
-devolve **endereço → valor**: o que a pintura consome. Nenhuma função de pacote
-toca GTK, WebView ou IPC — são puras, e é por isso que dá para testá-las
-sem abrir janela.
-
-DE ONDE VEM O ENDEREÇO DE CADA VALOR, e é a parte que o usuário apontou: o
-`docs/data/mapa-controles.csv` (308 linhas, o mesmo que gera o `specs.html`) diz,
-para cada peça do controle, o canal, o `report_id` e o comando **por transporte**
-— e se ACIONA no cabo e no rádio. Quem o pergunta em tempo de execução é
-`mesa_viva.aciona(chave, transporte)`, o leitor que o produto usa para a cor, o
-giroscópio e o alto-falante. O segundo leitor (`pacotes/mapa.py`) saiu em
-28/09/2026 (A-TELA-PERGUNTA-AO-DONO-01): nasceu em 01/09, nenhuma aba o chamou,
-e ele respondia a primeira linha da chave sem olhar o controle.
-"""
 from __future__ import annotations
 
 import functools
@@ -56,8 +22,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 @dataclass
 class Contexto:
-    """O que toda função de pacote recebe. É o mesmo para as dez."""
-
     state: dict[str, Any]
     mesa: list[dict[str, Any]] = field(default_factory=list)
     conectados: list[dict[str, Any]] = field(default_factory=list)
@@ -66,7 +30,6 @@ class Contexto:
     escolhido: str = ""
 
     def por_uniq(self, uniq: str) -> dict[str, Any]:
-        """A entrada do daemon daquele controle, ou `{}` — nunca levanta."""
         for e in self.conectados:
             if str(e.get("uniq") or "") == uniq:
                 return e
@@ -77,7 +40,6 @@ PACOTES: dict[str, Pintura] = {}
 
 
 def registrar(pagina: str) -> Callable[[Pintura], Pintura]:
-    """Decorador: `@registrar("01-jogar.html")` põe a função na tabela."""
     def dentro(fn: Pintura) -> Pintura:
         if pagina in PACOTES:
             raise SystemExit(f"ERRO: {pagina} já tem pacote ({PACOTES[pagina].__module__}). "
@@ -99,10 +61,6 @@ AO_ABRIR: dict[str, Callable[[], None]] = {}
 
 
 def ao_abrir(pagina: str) -> Callable[[Callable[[], None]], Callable[[], None]]:
-    """Decorador: a função roda toda vez que a página carrega, antes da primeira pintura.
-
-    É o que separa «a aba abriu de novo» de «o tique seguinte»: o estado do módulo sobrevive à
-    troca de aba, e a página volta do zero, com os valores do desenho."""
     def dentro(fn: Callable[[], None]) -> Callable[[], None]:
         AO_ABRIR[pagina] = fn
         return fn
@@ -110,7 +68,6 @@ def ao_abrir(pagina: str) -> Callable[[Callable[[], None]], Callable[[], None]]:
 
 
 def a_aba_abriu(pagina: str) -> None:
-    """Avisa o dono da página: a carga acabou."""
     fn = AO_ABRIR.get(pagina)
     if fn is not None:
         fn()
@@ -118,37 +75,6 @@ def a_aba_abriu(pagina: str) -> None:
 
 def gesto(pagina: str | tuple[str, ...], nome: str, *,
           grava: str = "", um_por_vez: bool = False) -> Callable[[Gesto], Gesto]:
-    """Decorador: `@gesto("04-iluminacao.html", "cor")` liga um botão.
-
-    A função recebe `(ctx, o, ipc)`:
-
-    * `ctx` — o mesmo `Contexto` da pintura: mesa, conectados, estado do daemon;
-    * `o` — o clique como o JS o mandou (`texto`, `campo`, `player`, `lado`…);
-    * `ipc` — o carimbo para falar com o daemon: `ipc("profile.switch", name=…)`.
-
-    O `ipc` É INJETADO, e não importado: sem ele a função abriria um socket, e
-    uma função que abre socket não se testa sem daemon. Com ele, a régua passa
-    um `ipc` de mentira e cobra QUAL método foi chamado e com quais parâmetros —
-    que é a única forma de provar que o botão faz o que promete, em vez de
-    provar que ele existe.
-
-    `grava=` — O QUE ESTE GESTO MUDA NA MÁQUINA DO USUÁRIO, e quem o declara é quem o
-    escreve. Duas formas, e a diferença decide quem confere:
-
-    * **o nome da porta**, quando existe uma chamada que a árvore enxerga —
-      `grava="save_profile"`, `grava="gravar_e_reaplicar"`,
-      `grava="marcar_jogo_sem_wrapper"`. `test_todo_gesto_que_grava_esta_
-      protegido` LÊ a árvore do gesto e cobra que a porta declarada esteja lá:
-      declaração errada ou envelhecida reprova nomeando;
-    * **uma frase**, quando o perigo não é uma chamada — `grava="para o serviço
-      e fica sem controle"`. Aí a árvore não tem o que confirmar, e quem
-      assembla é a régua, no próprio `FORA_DA_ARVORE`, com a medição do lado.
-
-    NÃO É "grava no disco", é **"muda algo do usuário que ele não mandou mudar"** — a
-    área de transferência da 07 e o cursor da 06 estão aqui pela mesma razão que
-    o `save_profile`. O que sai daqui é `hefesto_vivo.PERIGOSOS`, a lista do que
-    a prova botão a botão NÃO clica sozinha.
-    """
     paginas = (pagina,) if isinstance(pagina, str) else tuple(pagina)
     limpo = grava.strip()
     if grava and not limpo:
@@ -176,8 +102,6 @@ def gesto(pagina: str | tuple[str, ...], nome: str, *,
 
 
 def _guardado_na_pagina(pagina: str, nome: str, fn: Gesto) -> Gesto:
-    """O gesto com a recusa do Nativo daquela página na frente."""
-
     @functools.wraps(fn)
     def guardado(ctx: Contexto, o: dict[str, Any], ipc: Any) -> Any:
         recusa = recusa_no_nativo(pagina, nome, getattr(ctx, "state", None))
@@ -198,13 +122,11 @@ LARGADAS: list[Callable[[Any], None]] = []
 
 
 def coracao(fn: Coracao) -> Coracao:
-    """Registra um coração. A aba decide quem bate; o despachante entrega."""
     CORACOES.append(fn)
     return fn
 
 
 def largada(fn: Callable[[Any], None]) -> Callable[[Any], None]:
-    """Registra quem larga o que a aba segurava, ao sair da página ou da janela."""
     LARGADAS.append(fn)
     return fn
 
@@ -215,32 +137,16 @@ _NA_MESA_ANTES: list[frozenset[str]] = [frozenset()]
 
 
 def poda(fn: Callable[[frozenset[str]], None]) -> Callable[[frozenset[str]], None]:
-    """Registra quem esquece um controle que saiu. Recebe quem FICOU."""
     PODAS.append(fn)
     return fn
 
 
 def na_mesa_agora(ctx: Contexto) -> frozenset[str]:
-    """Os `uniq` que estão de fato aqui, neste tique."""
     return frozenset(str(c.get("uniq") or "") for c in ctx.conectados
                      if c.get("uniq"))
 
 
 def podar_o_que_saiu(ctx: Contexto) -> frozenset[str]:
-    """Quem saiu da mesa desde o tique anterior — e já esquecido por todos.
-
-    **Nunca levanta**, pela mesma razão de `bater_os_coracoes`: a função roda DENTRO
-    do tique, e um tique que levanta para de pintar a aba inteira.
-
-    **A PODA SÓ ACONTECE QUANDO ALGUÉM SAI**, e não a cada tique: varrer seis
-    caches dez vezes por segundo para não achar nada é trabalho por nada, e o
-    evento que a queixa de uso nomeia é raro — é a mão do usuário tirando o cabo.
-
-    A FUNÇÃO NÃO PODA QUEM CHEGA. Um controle que entra não deixa lixo em cache
-    nenhum; o que ele encontra é a própria entrada, da sessão anterior dele, e
-    quem a tirou foi a poda da SAÍDA. Curar na chegada seria curar tarde: entre
-    a saída e a volta a tela já teria mostrado o dado velho.
-    """
     agora = na_mesa_agora(ctx)
     antes, _NA_MESA_ANTES[0] = _NA_MESA_ANTES[0], agora
     saiu = antes - agora
@@ -262,7 +168,6 @@ _RECUSA_NO_DIARIO: set[tuple[str, str]] = set()
 
 
 def _anotar_a_recusa(chave: tuple[str, str], uniq: str, recusa: str) -> None:
-    """Uma linha no diário por episódio: a recusa abre, o primeiro aceite fecha."""
     with _TRAVA_DOS_BATIMENTOS:
         if not recusa:
             _RECUSA_NO_DIARIO.discard(chave)
@@ -275,7 +180,6 @@ def _anotar_a_recusa(chave: tuple[str, str], uniq: str, recusa: str) -> None:
 
 
 def _entregar_o_batimento(nome: str, uniq: str, batida: Batimento) -> None:
-    """O batimento vai à fila do controle; o pendente não se empilha."""
     fila = fila_do_controle(uniq)
     chave = (nome, fila)
     with _TRAVA_DOS_BATIMENTOS:
@@ -298,14 +202,6 @@ def _entregar_o_batimento(nome: str, uniq: str, batida: Batimento) -> None:
 
 
 def bater_os_coracoes(ctx: Contexto, p: Any) -> None:
-    """O que o despachante faz a cada tique: PODAR o que saiu e BATER os corações.
-
-    OS-CORACOES-DA-VIBRACAO-NAO-SEGURAM-A-JANELA-01 (10/10/2026): o batimento
-    fazia o IPC aqui, no fio do GTK, e quatro controles em teste com o serviço
-    lento prendiam a janela um segundo a cada segundo. Agora o coração só diz
-    quem bate, e cada batimento vai à fila do controle dele, a mesma dos gestos:
-    ele nunca passa à frente de um «Parar» daquele controle.
-    """
     podar_o_que_saiu(ctx)
     for bate in CORACOES:
         try:
@@ -318,7 +214,6 @@ def bater_os_coracoes(ctx: Contexto, p: Any) -> None:
 
 
 def _largar_agora(p: Any) -> None:
-    """Roda cada largada registrada. **Nunca levanta.**"""
     for larga in LARGADAS:
         try:
             larga(p)
@@ -328,17 +223,6 @@ def _largar_agora(p: Any) -> None:
 
 def largar_o_que_as_abas_seguram(p: Any, *, esperar_s: float = 0.0,
                                  mesa: Any = None) -> threading.Thread | None:
-    """Devolve ao jogo/à máquina tudo o que as abas seguravam. **Nunca levanta.**
-
-    A LARGADA É UM «PARAR» DE TODOS, e anda na fila de cada controle: com um
-    gesto ou um batimento ainda no ar, a função entra atrás deles e só larga quando
-    eles terminam. Sem isso, um «Testar» lento deixado na troca de página
-    marcava o controle em teste DEPOIS da largada, e o coração o rebatia na aba
-    seguinte; e um batimento já conferido mandava o par depois do `rumble.stop`.
-    Sem `mesa` e com as filas vazias, roda no fio de quem chamou (`_na_fila_da_mesa`). `esperar_s` é
-    o quanto quem chama espera a largada na fila (o fim da janela espera; a
-    troca de página, não).
-    """
     with _TRAVA_DAS_FILAS:
         filas = tuple(f for f in _O_ULTIMO_DA_FILA if f.startswith(_PREFIXO_DO_CONTROLE))
     if not filas and mesa is None:
@@ -361,19 +245,11 @@ _PREFIXO_DO_CONTROLE = "controle:"
 
 
 def fila_do_controle(uniq: str) -> str:
-    """A fila de um controle: a chave é o endereço, igual por cabo e por rádio."""
     return f"{_PREFIXO_DO_CONTROLE}{_so_hex(str(uniq or '').strip())}"
 
 
 def na_fila(filas: Iterable[str], trabalho: Callable[[], Any], *,
             nome: str = "") -> threading.Thread:
-    """Roda `trabalho` fora do fio do GTK, depois de tudo o que entrou antes nas `filas`.
-
-    A ORDEM É A DA ENTREGA, e a entrega acontece no fio do GTK, na ordem do
-    clique. Cada trabalho guarda o sinal do último de cada fila dele e espera
-    esses sinais; filas diferentes não se esperam. Sem fila, ele sai na hora.
-    Um trabalho que levanta solta a fila do mesmo jeito.
-    """
     minhas = tuple(dict.fromkeys(f for f in filas if f))
     meu = threading.Event()
     with _TRAVA_DAS_FILAS:
@@ -397,7 +273,6 @@ def na_fila(filas: Iterable[str], trabalho: Callable[[], Any], *,
 
 
 def filas_do_gesto(pagina: str, nome: str, o: dict[str, Any]) -> tuple[str, ...]:
-    """As filas de um clique: a do controle onde ele caiu e, se grava, a de quem grava."""
     filas: list[str] = []
     uniq = str(o.get("uniq") or "").strip()
     if uniq:
@@ -409,26 +284,15 @@ def filas_do_gesto(pagina: str, nome: str, o: dict[str, Any]) -> tuple[str, ...]
 
 def despachar(pagina: str, nome: str, o: dict[str, Any],
               trabalho: Callable[[], Any]) -> threading.Thread:
-    """Roda o gesto fora do fio do GTK, NA ORDEM DO CLIQUE.
-
-    O-PARAR-CALA-O-TESTE-QUE-AINDA-ESTAVA-NO-AR-01 (10/10/2026): uma thread solta
-    por clique deixava a ordem ser a do IPC. Um «Testar» lento e o «Parar» do
-    mesmo controle terminavam ao contrário, e o teste ficava no ar até a janela
-    fechar; dois gestos que gravam o mesmo perfil escreviam um por cima do
-    outro. Dois gestos do mesmo `uniq` nunca se cruzam, dois que declaram
-    `grava=` nunca se cruzam, e controles diferentes seguem juntos.
-    """
     return na_fila(filas_do_gesto(pagina, nome, o), trabalho,
                    nome=f"gesto {pagina}:{nome}")
 
 
 def perigosos() -> set[tuple[str, str]]:
-    """Os gestos que mexem na máquina do usuário — DERIVADOS, nunca digitados."""
     return set(GESTOS_QUE_MEXEM)
 
 
 def gesto_da_pagina(pagina: str, nome: str) -> Gesto | None:
-    """Quem atende aquele botão, ou `None`; o da própria aba recusa enquanto a aba espera."""
     proprio = GESTOS.get((pagina, nome))
     if proprio is not None:
         return _com_a_espera(pagina, proprio) if pagina in MESA_EM_ESPERA else proprio
@@ -447,7 +311,6 @@ def gesto_da_pagina(pagina: str, nome: str) -> Gesto | None:
 
 
 def pacote_da_pagina(pagina: str, ctx: Contexto) -> dict[str, Any] | None:
-    """O pacote daquela página, ou `None` se ainda não tem quem a pinte."""
     fn = PACOTES.get(pagina)
     if fn is None:
         return None
@@ -484,7 +347,6 @@ _BLOCO_DE_UM_CAMPO = re.compile(
 
 
 def _o_que_o_bloco_ja_escreveu(carga: dict[str, Any]) -> dict[str, set[str]]:
-    """`{pref: {campo, …}}` — o que a aba já pôs naquele lugar por BLOCO."""
     fora: dict[str, set[str]] = {}
     for seletor in (carga.get("blocos") or {}):
         achado = _BLOCO_DE_UM_CAMPO.search(str(seletor))
@@ -497,7 +359,6 @@ def apagar_os_lugares_sem_dono(
         carga: dict[str, Any],
         com_dono: Iterable[str] | None = None,
         pagina: str | None = None) -> dict[str, Any]:
-    """Escreve travessão em todo lugar do desenho que a mesa de agora não tem."""
     colunas = carga.setdefault("colunas", {})
     chaves: set[str] = set()
     for campos in colunas.values():
@@ -536,14 +397,6 @@ _PINTA: dict[tuple[str, str], frozenset[str]] = {}
 
 
 def _chave_do_molde(pagina: str, ctx: Contexto) -> tuple[str, str]:
-    """`(página, perfil ativo)` — a chave do `_MOLDE` e do `_PINTA`.
-
-    O NOME SE PERGUNTA AO DONO, e aqui ele é CHAVE DE CACHE — 19/09/2026. Com o
-    `ctx.state.get("active_profile")` cru a chave era `None` em toda volta na
-    máquina do usuário (o daemon não publica o perfil de janela), e trocar de perfil
-    NÃO invalidava o molde: a página seguia com o molde do perfil anterior. Ver
-    `perfil.nome_do_ativo`.
-    """
     from hefesto_dualsense4unix.interface.pacotes import perfil as _perfil_
 
     return (pagina, _perfil_.nome_do_ativo(ctx.state))
@@ -570,8 +423,6 @@ _SEM_FECHO = frozenset({
 
 
 class _OlhoNaPagina(html.parser.HTMLParser):
-    """A página publicada, lida UMA vez, para as duas perguntas do molde."""
-
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.alvos: dict[str, set[str]] = {}
@@ -622,7 +473,6 @@ _LUGARES: dict[str, frozenset[str]] = {}
 
 
 def lugares_da_pagina(pagina: str) -> frozenset[str]:
-    """Os `data-controle="pN"` da página PUBLICADA — os lugares do desenho."""
     lembrado = _LUGARES.get(pagina)
     if lembrado is not None:
         return lembrado
@@ -640,7 +490,6 @@ _ALVOS: dict[str, _OlhoNaPagina] = {}
 
 
 def _olhar_a_pagina(pagina: str) -> _OlhoNaPagina | None:
-    """A página publicada, lida e lembrada. `None` quando não abre."""
     lembrado = _ALVOS.get(pagina)
     if lembrado is not None:
         return lembrado
@@ -658,23 +507,11 @@ def _olhar_a_pagina(pagina: str) -> _OlhoNaPagina | None:
 
 
 def alvos_da_pagina(pagina: str) -> dict[str, set[str]]:
-    """Com que alvo cada endereço da página PUBLICADA é escrito.
-
-    LER A PÁGINA AQUI NÃO É O MESMO que tirar daí a LISTA de campos — e a
-    diferença é o que separa esta cura da destruição que `molde_do_lugar`
-    descreve. A lista de campos sai da aba, que sabe o que é dado; a página só
-    responde **como** cada endereço é escrito, que é informação que só a página tem
-    (`data-hef-alvo` é atributo do desenho).
-
-    Vazio quando a página não abre — e aí `molde_do_lugar` desiste, porque sem
-    saber como a página escreve o molde escreveria travessão numa barra.
-    """
     olho = _olhar_a_pagina(pagina)
     return olho.alvos if olho is not None else {}
 
 
 def enderecos_que_o_texto_apaga(pagina: str) -> frozenset[str]:
-    """Os endereços cujo elemento tem um filho que o TEXTO não sabe dizer."""
     olho = _olhar_a_pagina(pagina)
     return frozenset(olho.mudos) if olho is not None else frozenset()
 
@@ -683,14 +520,11 @@ _E_LUGAR = re.compile(r"p\d+")
 
 
 def _o_numero_trocado(valor: str, de: int, para: int) -> str:
-    """O número do jogador `de` vira `para` onde ele É o número: `P3`, `Player 3`."""
     return re.sub(rf"(?<![0-9A-Za-z#_.-])([Pp]?){de}(?![0-9A-Za-z_%-])",
                   lambda m: f"{m.group(1)}{para}", valor)
 
 
 class _OLugarNoDesenho(html.parser.HTMLParser):
-    """Os lugares da página publicada, campo a campo — com o miolo CRU do `html`."""
-
     def __init__(self, doc: str) -> None:
         super().__init__(convert_charrefs=True)
         self._doc = doc
@@ -707,7 +541,7 @@ class _OLugarNoDesenho(html.parser.HTMLParser):
         d = {k: (v or "") for k, v in attrs}
         lugar = d.get("data-controle", "")
         lugar = lugar if _E_LUGAR.fullmatch(lugar) else ""
-        vazio = d.get("data-conectado") == "nao"  # (noqa-acento)
+        vazio = d.get("data-conectado") == "nao"
         if lugar and vazio and lugar not in self.vazios:
             self.vazios.append(lugar)
         dentro = next((q["lugar"] for q in reversed(self._pilha) if q["lugar"]), "")
@@ -751,7 +585,6 @@ class _OLugarNoDesenho(html.parser.HTMLParser):
 
 
 def _a_palavra_do_desenho(alvo: str, por_lugar: dict[int, list[str]]) -> Callable[[int], str]:
-    """O que o desenho diz daquele campo num lugar vazio de número `n`."""
     if alvo == "cor":
         return lambda _n: ""
     valores: dict[int, str] = {}
@@ -778,7 +611,6 @@ _DESENHO_DO_VAZIO: dict[str, dict[str, dict[str, str]]] = {}
 
 
 def o_que_o_desenho_diz_do_lugar_vazio(pagina: str) -> dict[str, dict[str, str]]:
-    """`{pref: {campo: valor}}` — o lugar vazio do desenho, para os QUATRO lugares."""
     lembrado = _DESENHO_DO_VAZIO.get(pagina)
     if lembrado is None:
         lembrado = _ler_o_lugar_vazio_do_desenho(pagina)
@@ -818,7 +650,6 @@ def _ler_o_lugar_vazio_do_desenho(pagina: str) -> dict[str, dict[str, str]]:
 
 
 def chaves_por_controle(pacote: dict[str, Any]) -> set[str]:
-    """Os campos que este pacote emite POR CONTROLE, nas três palavras."""
     fora: set[str] = set()
     for nome in POR_CONTROLE:
         for campos in (pacote.get(nome) or {}).values():
@@ -832,7 +663,6 @@ def chaves_por_controle(pacote: dict[str, Any]) -> set[str]:
 def molde_do_lugar(
     pagina: str, ctx: Contexto, pacote: dict[str, Any] | None = None
 ) -> dict[str, str]:
-    """Quais campos um lugar de controle desta aba tem, todos no travessão."""
     if ctx.conectados:
         return {}
     pacote = pacote if pacote is not None else {}
@@ -869,18 +699,6 @@ def molde_do_lugar(
 
 
 def topo(ctx: Contexto) -> dict[str, Any]:
-    """Os valores do CABEÇALHO, que são iguais nas dez abas.
-
-    A contagem de controles e o nome do perfil ativo vivem no `topo.html`, que é
-    um só para as dez páginas — logo não pertencem a pacote nenhum. Medido em
-    01/09/2026: `conta`, `conta-b` e `perfil` apareciam como campos VAZIOS em
-    todas as abas, porque cada função de pacote cuidava da sua aba e ninguém
-    cuidava do que era de todas.
-
-    A contagem sai do `mesa_viva.texto_da_contagem`, que já é dona da contagem e
-    devolve as duas metades separadas — o desenho põe a segunda em `<b>`, e
-    escrever a frase inteira num `textContent` apagaria a tag.
-    """
     from hefesto_dualsense4unix.interface import mesa_viva
 
     from . import a06_navegacao as _a06
@@ -892,8 +710,8 @@ def topo(ctx: Contexto) -> dict[str, Any]:
     do_rodape = ativo or _o_perfil_do_rodape()
     em_uso = ativo if servico_do_menu(ctx.state) != "parado" else ""
     return {
-        "nativo": "sim" if no_nativo(ctx.state) else "nao",  # (noqa-acento)
-        "servico": servico_do_menu(ctx.state),  # (noqa-acento)
+        "nativo": "sim" if no_nativo(ctx.state) else "nao",
+        "servico": servico_do_menu(ctx.state),
         "navegacao-travada": _a_navegacao_travada(ctx.state),
         "navegacao-trava-dica": _a06.dica_da_trava_agora(),
         "conta-b": conta_b or _o_que_o_topo_diz_da_mesa_vazia(ctx.state),
@@ -905,25 +723,16 @@ def topo(ctx: Contexto) -> dict[str, Any]:
 
 
 def _a_navegacao_travada(state: dict[str, Any] | None) -> str:
-    """``true`` quando o daemon diz a Interna desligada; sem o bloco dele, ``false``."""
     bloco = (state or {}).get("navegacao")
     travada = isinstance(bloco, dict) and bloco.get("interna_ligada") is False
     return "true" if travada else "false"
 
 
 def _o_que_o_topo_diz_da_mesa_vazia(state: dict[str, Any] | None) -> str:
-    """O topo com a mesa vazia: «Nenhum controle» se o serviço respondeu, senão nada.
-
-    Estado vazio é serviço que não respondeu (o piloto entrega `{}` depois da folga), e «Nenhum
-    controle» ao lado do ponto verde lia-se como controle ligado e tela vazia (15/10/2026). Com o
-    serviço parado o topo não escreve nada (D-2010-O-SERVICO-PARADO-NAO-GANHA-FRASE): o Status
-    marcado em Desligado é o único sinal, e a página esconde o ponto (`data-servico="parado"`).
-    """
     return SEM_CONTROLE_NA_MESA if state else ""
 
 
 def servico_do_menu(state: dict[str, Any] | None) -> str:
-    """`de-pe`, `pausado` ou `parado`: o daemon que não respondeu o `state` conta como parado."""
     if not state:
         return "parado"
     return "pausado" if state.get("paused") else "de-pe"
@@ -944,18 +753,12 @@ CAUDA_DO_FREESTYLE = "Vale em todo jogo enquanto o Modo Freestyle estiver ligado
 
 
 def _dica_do_aplicar(state: dict[str, Any] | None) -> str:
-    """A dica do Aplicar: com o Modo Freestyle ligado, ele vale em todo jogo.
-
-    Com o daemon calado (`state` None) o Aplicar não alcança controle nenhum, e
-    a dica é a de sempre.
-    """
     if (state or {}).get("freestyle_ligado") is True:
         return f"{DICA_DO_APLICAR} {CAUDA_DO_FREESTYLE}"
     return DICA_DO_APLICAR
 
 
 def _tipo_do_perfil(nome: str) -> str:
-    """`freestyle`, `jogo`, `manual` ou `""` — a identidade, depois o `match` do disco."""
     from hefesto_dualsense4unix.interface.pacotes import perfil as _perfil
     from hefesto_dualsense4unix.profiles.manager import e_o_freestyle
 
@@ -978,7 +781,6 @@ def _tipo_do_perfil(nome: str) -> str:
 
 
 def _dica_do_salvar(ativo: str) -> str:
-    """A dica do botão que GRAVA: o perfil que vai receber, ou o computador sem perfil ativo."""
     if not ativo:
         return DICA_DO_SALVAR_SEM_PERFIL
     onde = f"no perfil {ativo}"
@@ -989,54 +791,18 @@ def _dica_do_salvar(ativo: str) -> str:
 
 
 def _o_perfil_do_rodape() -> str:
-    """O perfil dos gestos do rodapé sem perfil ativo — do dono."""
     from hefesto_dualsense4unix.interface.pacotes.rodape import perfil_do_rodape
 
     return perfil_do_rodape({})
 
 
 def _dica_do_exportar(ativo: str) -> str:
-    """A dica do botão que leva o perfil para um arquivo, com o nome certo."""
     qual = f"o perfil {ativo}" if ativo else "o perfil ativo"
     return (f"Escreve {qual} num arquivo .json, para guardar ou levar para "
             "outra máquina.")
 
 
 def jogador_de(c: dict[str, Any]) -> int | None:
-    """Que jogador é este controle — o NÚMERO que a tela mostra, ou ``None``.
-
-    O daemon publica DUAS chaves: ``player_slot`` (a posição de sessão, que o
-    PRODUTO decide e que sobrevive a desconectar e reconectar) e ``player`` (o
-    número do jogador que o JOGO vê). A GTK sempre leu a primeira para o número
-    do card (``app/actions/base.numero_do_controle``); o HTML lia só a segunda.
-
-    **CORREÇÃO DE FATO, medida em 02/09/2026 com os dois controles na mesa.** O
-    MAPA e a ROTA-C diziam *"no rádio o `player` volta None"*. **Não é o
-    transporte.** O que se mediu foi:
-
-        uniq 444648000003 · bt  · player 1    · player_slot 1 · is_primary TRUE
-        uniq d42f4b0000d8 · usb · player None · player_slot 2 · is_primary false
-
-    O ``None`` está no controle do CABO. A condição real está escrita em
-    ``daemon/subsystems/coop.CoopManager.player_indexes``: *"Só entra quem o
-    jogo enxerga: um secundário ainda aguardando o grab não tem vpad —
-    reservou o índice, mas não é jogador nenhum até ser promovido."* Confirmado
-    no estado vivo: ``coop.enabled=true``, ``coop.players=1``, e a ``coop.mesa``
-    tem UMA entrada — a do primário. **Quem volta ``None`` é quem não é jogador
-    do co-op**, em qualquer transporte. Com o co-op DESLIGADO
-    (``resolve_player_numbers``) todos os conectados são o jogador 1.
-
-    **A ORDEM DAS CHAVES É A DA GTK** — ``player_slot`` primeiro. A régua
-    ``test_os_donos_de_fato.py`` confere isso contra ``base.numero_do_controle``
-    e reprova se aquela função deixar de ler ``player_slot`` na frente: as duas
-    têm de mudar no mesmo commit.
-
-    **O QUE ESTA FUNÇÃO NÃO HERDA DA GTK, e é deliberado:** o
-    ``numero_do_controle`` cai em ``index + 1`` quando não há slot, e daí em 1.
-    Isso é a POSIÇÃO — exatamente o que fez o mesmo controle mudar de nome
-    quando o segundo entrou na mesa. Aqui a resposta é ``None``, e ``None`` vira
-    travessão. Melhor calar que numerar por ordem de chegada.
-    """
     for chave in ("player_slot", "player"):
         valor = c.get(chave)
         if valor is None:
@@ -1058,7 +824,6 @@ VIA_DO_TRANSPORTE = {"usb": "USB", "bt": "BT"}
 def identidade_de(
     c: dict[str, Any], mesa: list[dict[str, Any]] | None = None
 ) -> str:
-    """O nome deste controle na tela, ou o travessão."""
     declarado = c.get("nome_declarado")
     if isinstance(declarado, str) and declarado.strip():
         return declarado.strip()
@@ -1086,7 +851,6 @@ def identidade_de(
 
 
 def normalizar(pacote: dict[str, Any], para_pref: dict[str, str] | None = None) -> dict[str, Any]:
-    """O pacote na forma que a tela consome: `{mesa, colunas, blocos}`."""
     para_pref = para_pref or {}
     colunas: dict[str, dict[str, Any]] = {}
     for nome in POR_CONTROLE:
@@ -1128,7 +892,6 @@ def normalizar(pacote: dict[str, Any], para_pref: dict[str, str] | None = None) 
 
 
 def _so_hex(chave: str) -> str:
-    """`d42f4b0000d8` → o mesmo, e `d4:2f:00:00:…` → `d42f…`. Uma forma só para casar."""
     return chave.replace(":", "").lower()
 
 
@@ -1137,8 +900,6 @@ FRASE_DA_ESPERA = "Termine os Primeiros passos"
 
 
 def _com_a_espera(pagina: str, fn: Gesto) -> Gesto:
-    """O clique e o teclado na aba que espera (`MESA_EM_ESPERA`) recusam; o menu chama direto."""
-
     @functools.wraps(fn)
     def esperando(ctx: Contexto, o: dict[str, Any], ipc: Any) -> Any:
         espera = MESA_EM_ESPERA.get(pagina)
@@ -1150,7 +911,6 @@ def _com_a_espera(pagina: str, fn: Gesto) -> Gesto:
 
 
 def contexto_da_aba(pagina: str, ctx: Contexto) -> Contexto:
-    """O contexto que a aba pinta: sem controle nenhum enquanto a aba espera (`MESA_EM_ESPERA`)."""
     espera = MESA_EM_ESPERA.get(pagina)
     if espera is None or not espera():
         return ctx
@@ -1179,7 +939,6 @@ from . import (  # noqa: E402
 
 
 def _carregar_tudo() -> None:
-    """Importa os módulos de pacote, que é o que os registra."""
     import importlib
     aqui = pathlib.Path(__file__).resolve().parent
     for f in sorted(aqui.glob("a[0-9][0-9]_*.py")):
@@ -1194,14 +953,5 @@ _carregar_tudo()
 
 
 def _na_fila_da_mesa(filas: tuple[str, ...], mesa: Any) -> tuple[str, ...]:
-    """As filas da largada: as que estão no ar e a de cada controle da `mesa`.
-
-    Nota de 21/10/2026 (O-FIO-DA-JANELA-NUNCA-ESPERA-01): com as filas vazias, a largada da
-    troca de página rodava no fio do GTK, e com um teste no ar isso eram dois IPC por
-    controle (`rumble.stop` e `rumble.passthrough`) com a janela parada. Quem passa a
-    `mesa` (a troca de página) larga sempre num fio, e na fila de cada controle do usuário: o
-    gesto que o usuário der na aba seguinte entra atrás da largada, como entrava quando havia
-    fila. A saída da janela não passa `mesa` e continua como era.
-    """
     return (*filas, *(fila_do_controle(str(c.get("uniq") or "")) for c in mesa or ()
                       if isinstance(c, dict) and c.get("uniq")))

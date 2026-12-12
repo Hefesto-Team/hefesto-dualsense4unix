@@ -1,13 +1,3 @@
-"""A semeadura dos perfis de jogo roda quando um jogo entra ou sai, não a cada manifesto regravado.
-
-A assinatura da Steam é o conjunto dos nomes `appmanifest_<N>.acf`, guardada pelo dono do evento
-até uma das pastas lidas mudar (fundo-04, 06/12/2026: 21 semeaduras sem efeito em 2 h de jogo,
-e as assinaturas calculadas duas vezes por segundo pelo `VigiaDoPadrao`).
-
-MORDIDAS: a assinatura pelo mtime da pasta semeia a cada manifesto regravado; o filtro sem a conta
-dos nomes recalcula a cada `rename`; a `PeloEvento` sem a ficha recalcula a cada pergunta; o 300 s
-de volta no serviço confere a biblioteca a cada leitura dos perfis.
-"""
 from __future__ import annotations
 
 import os
@@ -46,7 +36,6 @@ def _regravar(pasta: Path, appid: int) -> None:
 
 @pytest.fixture
 def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
-    """Uma `steamapps` de mentira, o dono do evento armado em pastas de mentira e as contas."""
     steamapps = tmp_path / "Steam" / "steamapps"
     steamapps.mkdir(parents=True)
     _manifesto(steamapps, 9900010)
@@ -81,7 +70,6 @@ def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleName
 
 @pytest.fixture
 def semeadura(casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
-    """O gatilho do serviço com o relógio na mão e a semeadura que conta."""
     relogio = _Relogio()
     falso = types.SimpleNamespace(
         **{n: getattr(time, n) for n in dir(time) if not n.startswith("_")})

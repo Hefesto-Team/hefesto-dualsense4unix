@@ -1,5 +1,3 @@
-"""agente_de_pareamento.py — o ``org.bluez.Agent1`` NOSSO (R5)."""
-
 from __future__ import annotations
 
 import contextlib
@@ -62,8 +60,6 @@ def _mascara(caminho: str) -> str:
 
 
 class AgenteDePareamento:
-    """Um ``Agent1`` exportado na conexão do dono, sem virar o padrão."""
-
     def __init__(
         self,
         barramento: Barramento,
@@ -84,7 +80,6 @@ class AgenteDePareamento:
         return self._registrado
 
     def registrar(self) -> bool:
-        """Exporta o objeto e pede ``RegisterAgent`` — nunca ``RequestDefaultAgent``."""
         with self._tranca:
             if self._registrado:
                 return True
@@ -107,7 +102,6 @@ class AgenteDePareamento:
             return self._registrado
 
     def desregistrar(self) -> None:
-        """``UnregisterAgent`` e retira o objeto. Idempotente, nunca levanta."""
         with self._tranca:
             if self._registrado:
                 self._barramento.chamar(
@@ -124,13 +118,11 @@ class AgenteDePareamento:
                 self._barramento.retirar(self.caminho)
 
     def invalidar(self) -> None:
-        """O ``bluetoothd`` saiu, e o registro saiu com ele."""
         with self._tranca:
             self._registrado = False
 
     @contextlib.contextmanager
     def esperando(self, caminho_do_aparelho: str) -> Iterator[None]:
-        """Durante o bloco, ESTE aparelho é o que se pareia — e só ele é aceito."""
         with self._tranca:
             self._esperado = caminho_do_aparelho
         try:
@@ -140,7 +132,6 @@ class AgenteDePareamento:
                 self._esperado = ""
 
     def _atender(self, remetente: str, metodo: str, argumentos: tuple[Any, ...]) -> tuple[Any, ...]:
-        """O BlueZ chamando. Devolve os argumentos de saída, ou levanta a recusa."""
         dono = self._dono_do_bluez()
         if not dono or remetente != dono:
             self.historico.append((metodo, False))

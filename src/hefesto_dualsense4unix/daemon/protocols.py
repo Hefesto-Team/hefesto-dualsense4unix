@@ -1,4 +1,3 @@
-"""Protocols estruturais para o Daemon e seus handlers/subsystems."""
 from __future__ import annotations
 
 import asyncio
@@ -20,8 +19,6 @@ GravaOModo = Literal[False, "ipc", "controle"]
 
 
 class DaemonProtocol(Protocol):
-    """Superfície pública/privada do Daemon usada por handlers e subsystems."""
-
     controller: IController
     bus: EventBus
     store: StateStore
@@ -74,39 +71,30 @@ class DaemonProtocol(Protocol):
     _cursor_do_toque: Any
 
     async def _run_blocking(self, fn: Callable[..., _T], *args: Any) -> _T:
-        """Executa `fn` no executor compartilhado, mantendo a loop GTK livre."""
         ...
 
     async def _run_fundo(self, fn: Callable[..., _T], *args: Any) -> _T:
-        """Executa `fn` no pool `hefesto-fundo` das sondas, que a entrada nunca espera."""
         ...
 
     def _is_stopping(self) -> bool:
-        """True se `stop()` já foi chamado e a shutdown está em andamento."""
         ...
 
     def _arm_input_grace(self) -> None:
-        """Rearma o settling/grace pós-conexão (BUG-DAEMON-CONNECT-GHOST-INPUT-01)."""
         ...
 
     def stop(self) -> None:
-        """Sinaliza o stop_event para encerrar `run()` graciosamente."""
         ...
 
     def pause(self) -> None:
-        """Pausa o despacho de input em runtime (FEAT-DAEMON-PAUSE-RESUME-01)."""
         ...
 
     def resume(self) -> None:
-        """Retoma o despacho de input em runtime."""
         ...
 
     def is_paused(self) -> bool:
-        """True se o despacho de input está pausado."""
         ...
 
     def reload_config(self, new_config: DaemonConfig) -> None:
-        """Substitui a config em runtime (usado pelo IPC `daemon.set_config`)."""
         ...
 
     def set_mouse_emulation(
@@ -117,7 +105,6 @@ class DaemonProtocol(Protocol):
         *,
         origin: Literal["manual", "profile"],
     ) -> bool:
-        """Liga/desliga emulação de mouse e ajusta velocidades."""
         ...
 
     def set_mouse_speed(
@@ -125,16 +112,9 @@ class DaemonProtocol(Protocol):
         speed: int | None = None,
         scroll_speed: int | None = None,
     ) -> bool:
-        """Ajusta velocidades SEM ligar/desligar a emulação (BUG-MOUSE-GUI-SYNC-01)."""
         ...
 
     def set_keyboard_emulation(self, enabled: bool, *, persist: bool = True) -> bool:
-        """Liga/desliga a emulação de TECLADO (EMULACAO-NO-JOGO-01).
-
-        Desligar destrói o device virtual (o gate do poll loop fecha por
-        consequência) e persiste a escolha em `keyboard_emulation.flag`, salvo
-        `persist=False` (restore de boot / testes). Retorna o estado efetivo.
-        """
         ...
 
     def set_gamepad_emulation(
@@ -147,23 +127,19 @@ class DaemonProtocol(Protocol):
         caminho_e_escolha: bool = True,
         grava_o_modo: GravaOModo = False,
     ) -> bool:
-        """Liga/desliga o gamepad virtual e define a máscara (FEAT-DSX-GAMEPAD-FLAVOR-01)."""
         ...
 
     def set_coop_enabled(
         self, enabled: bool, *, origin: Literal["manual", "profile"]
     ) -> bool:
-        """Liga/desliga o co-op local (FEAT-DSX-COOP-LOCAL-01)."""
         ...
 
     def set_emulation_suppressed(self, value: bool | None = None, *, motor: bool = False) -> bool:
-        """Alterna/define a supressão da emulação mouse/teclado (modo jogo)."""
         ...
 
     def apply_profile_suppression(
         self, desired: bool, *, profile: Any | None = None, origin: str = "autoswitch"
     ) -> str:
-        """Aplica `suppress_desktop_emulation` de um perfil (FEAT-POINT-AND-CLICK-01)."""
         ...
 
     def aplicar_o_arranjo_do_desktop(
@@ -173,24 +149,6 @@ class DaemonProtocol(Protocol):
         grava_o_modo: GravaOModo = False,
         arranjo: str | None = None,
     ) -> dict[str, str]:
-        """O arranjo do `desktop` (a Navegação ou o Point and click) sobre o PERFIL ATIVO.
-
-        Mouse, `key_bindings`, `button_actions`, `teclado_emulado` e a queda da supressão — as
-        cinco coisas que a aba Navegação grava e que o `mouse.emulation.restore` descartava,
-        porque ele lê a flag de sessão da máquina e não abre perfil nenhum.
-
-        Entrar na Navegação LIGA o mouse, pelas duas portas (o chip e o PS +
-        R3), com as velocidades do perfil (D-2909-A-NAVEGACAO-LIGA-O-MOUSE,
-        O-MOUSE-SEGUE-A-NAVEGACAO-01); o socorro `forcar_mouse` saiu com a navegação.
-
-        `grava_o_modo`: a porta da escolha do usuário; o modo `desktop` vai ao perfil ativo depois
-        do arranjo, com o `mouse.enabled` que a entrada ligou (O-MODO-SE-GRAVA-ONDE-ELE-MUDA-01).
-        `arranjo`: ``navegacao`` ou ``point_and_click``; sem ele, o último guardado na sessão.
-
-        Devolve `seção → estado` no vocabulário de `apply_profile_suppression`.
-        Declarado aqui porque o GESTO o chama — o `hotkey.py` fala com o daemon
-        por este Protocol, e sem a linha o mypy reprovaria a chamada.
-        """
         ...
 
     def definir_o_status_da_navegacao(
@@ -200,12 +158,6 @@ class DaemonProtocol(Protocol):
         origin: Literal["manual", "profile"],
         grava: GravaOModo = False,
     ) -> dict[str, Any]:
-        """O «Status do Modo» da aba Navegação: o mouse, depois o teclado.
-
-        Com `grava`, ``mouse.enabled`` e ``teclado_emulado`` vão ao perfil
-        ativo numa gravação só, depois do aparelho
-        (O-MOUSE-SEGUE-A-NAVEGACAO-01). O `desktop.status.set` o chama.
-        """
         ...
 
     def definir_a_navegacao_interna(
@@ -217,10 +169,6 @@ class DaemonProtocol(Protocol):
         uso_geral: bool | None = None,
         origin: Literal["manual", "profile"] = "manual",
     ) -> dict[str, Any]:
-        """Liga a Interna, troca o tipo ou as pílulas; devolve o bloco ``navegacao``
-        (A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01).
-        O `navegacao.interna.set` o chama.
-        """
         ...
 
     def definir_o_big_picture(
@@ -230,15 +178,9 @@ class DaemonProtocol(Protocol):
         na_steam: str | None = None,
         origin: Literal["manual", "profile"] = "manual",
     ) -> dict[str, Any]:
-        """Liga ou desliga o Modo Big Picture na Steam; devolve o bloco
-        ``{ligado, agindo, quem_le, na_steam}``
-        (A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01).
-        O `navegacao.big_picture.set` o chama.
-        """
         ...
 
     def is_native_mode(self) -> bool:
-        """True se o Modo Nativo está ativo (FEAT-NATIVE-MODE-01)."""
         ...
 
     def set_native_mode(
@@ -249,7 +191,6 @@ class DaemonProtocol(Protocol):
         origin: Literal["manual", "profile", "exclusão"],
         grava_o_modo: GravaOModo = False,
     ) -> bool:
-        """Liga/desliga o Modo Nativo — solta o controle para o jogo nativo."""
         ...
 
     def apply_profile_mouse(
@@ -261,13 +202,11 @@ class DaemonProtocol(Protocol):
         origin: str = "autoswitch",
         profile: Any | None = None,
     ) -> str:
-        """Aplica a seção `mouse` de um perfil (BUG-PROFILE-MOUSE-KILLS-GAMEPAD-01)."""
         ...
 
     def apply_profile_mode(
         self, mode: Any | None, *, profile: Any | None = None, origin: str = "autoswitch"
     ) -> str:
-        """Aplica a seção `mode` de um perfil (FEAT-PROFILE-MODE-01)."""
         ...
 
     def apply_profile_speaker(
@@ -279,11 +218,9 @@ class DaemonProtocol(Protocol):
         origin: str = "autoswitch",
         rota: int | None = None,
     ) -> str:
-        """Aplica a seção `speaker` de um perfil (SOM-02/E4)."""
         ...
 
     def escolher_o_modo_unico(self, modo: object, *, porta: PortaQueGrava) -> str:
-        """O modo único de todos os controles (D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES)."""
         ...
 
 

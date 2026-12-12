@@ -1,36 +1,4 @@
 #!/usr/bin/env python3
-"""OS SETE DA ABA CONEXÕES: eles RECUSARAM, e a régua é que leu "mentiu".
-
-**02/09/2026.** O mapa daquele dia listou dezesseis gestos que *"dizem aplicado
-e não mudam nada"*, e sete deles são desta aba:
-
-    escolher-aparelho · escolher-entrada · luz-nao-acende · nova-entrada ·
-    nova-extensao · nova-face · tirar-daqui
-
-**Nenhum dos sete disse "aplicado".** Medido com dublê da ponte, sem tocar o
-daemon vivo: os sete LEVANTAM com o clique que o instrumento deu — o clique
-automático não levava o argumento do próprio botão (`caminho`, `entrada`,
-`face`, `uniq`), e cada um recusou com a frase que o desenho promete.
-
-O QUE PRODUZIU A ACUSAÇÃO, e é defeito de RÉGUA, não de gesto:
-`_depois_do_gesto`, em `interface/hefesto_vivo.py`, compara o estado do daemon
-antes e depois do clique e **não pergunta se o gesto levantou**. Quando ele
-levanta, o piloto imprime `[gesto falhou]` no stderr e `self.aplicados` não
-recebe nada — mas a prova já foi guardada como "sem efeito". Um gesto que
-RECUSOU DIZENDO cai na mesma lista de um que mentiu.
-
-A CLASSIFICAÇÃO QUE ESTA RÉGUA TRAVA, e é o que a régua existe para não deixar
-regredir:
-
-    monte              gestos                          o que a régua cobra
-    (b) não ecoa       os SEIS do mapa do gabinete     DENTRO, com razão escrita
-    (c) mentiu         nenhum                          —
-
-O sétimo, `luz-nao-acende`, saiu em 19/10/2026 com o botão «A luz não acende»
-(D-1910-A-LUZ-NAO-ACENDE-SAI).
-
-A MORDIDA: tire `escolher-entrada` do `SEM_ECO` do pacote e a régua reprova.
-"""
 from __future__ import annotations
 
 import pathlib
@@ -80,8 +48,6 @@ DO_GABINETE = ("escolher-aparelho", "escolher-entrada", "tirar-daqui",
 
 
 class PonteDeMentira:
-    """Guarda o que foi pedido à ponte. Responde a qualquer nome, de propósito."""
-
     def __init__(self) -> None:
         self.chamadas: list[tuple[str, tuple, dict]] = []
 
@@ -108,7 +74,6 @@ def a08():
 
 @pytest.fixture(autouse=True)
 def gabinete_de_ensaio(a08, monkeypatch):
-    """Um rascunho novo por caso, e NUNCA o `maquina.json` de quem roda."""
     from hefesto_dualsense4unix.interface.logica_do_mapa import LogicaDoMapa
     from hefesto_dualsense4unix.utils.maquina import MapaDaMesa
 
@@ -130,7 +95,6 @@ def _ctx(pac):
 
 @pytest.mark.parametrize("nome", DO_GABINETE)
 def test_o_clique_sem_o_argumento_do_botao_recusa_dizendo(pac, nome) -> None:
-    """A prova de que a acusação de 02/09 mediu recusa, não mentira."""
     p = PonteDeMentira()
     with pytest.raises((ValueError, RuntimeError)) as caiu:
         _gesto(pac, nome)(_ctx(pac), dict(CEGO), p)
@@ -146,12 +110,6 @@ def test_o_clique_sem_o_argumento_do_botao_recusa_dizendo(pac, nome) -> None:
 
 
 def test_escolher_aparelho_guarda_na_mao_e_nao_fala_com_o_daemon(pac, a08) -> None:
-    """O primeiro tempo do gesto de dois: guardar é tudo o que ele faz.
-
-    É por isso que a razão dele no `SEM_ECO` é DIFERENTE da dos outros cinco:
-    eles não ecoam porque o `state_full` não publica o mapa; este não ecoa
-    porque não chama a ponte de forma nenhuma.
-    """
     p = PonteDeMentira()
     _gesto(pac, "escolher-aparelho")(
         _ctx(pac), {**CEGO, **DIRIGIDO["escolher-aparelho"]}, p)
@@ -167,12 +125,6 @@ def test_escolher_aparelho_guarda_na_mao_e_nao_fala_com_o_daemon(pac, a08) -> No
 @pytest.mark.parametrize("nome", ["tirar-daqui", "nova-entrada",
                                   "nova-extensao", "nova-face"])
 def test_os_quatro_que_gravam_mandam_o_gabinete_inteiro(pac, nome) -> None:
-    """Cada um chama `machine_declare` UMA vez, com o mapa INTEIRO dentro.
-
-    O inteiro, e não um pedaço: as faces são uma LISTA e `fundir_declaracao`
-    troca lista inteira em vez de fundir. Meia lista apagaria do disco as faces
-    que quem usa já tinha.
-    """
     p = PonteDeMentira()
     _gesto(pac, nome)(_ctx(pac), {**CEGO, **DIRIGIDO[nome]}, p)
 
@@ -189,7 +141,6 @@ def test_os_quatro_que_gravam_mandam_o_gabinete_inteiro(pac, nome) -> None:
 
 
 def test_o_gesto_de_dois_tempos_grava_no_segundo(pac) -> None:
-    """Escolher não grava; pôr grava — e o que vai é o aparelho escolhido."""
     p = PonteDeMentira()
     _gesto(pac, "escolher-aparelho")(
         _ctx(pac), {**CEGO, "caminho": "3-1.1.4"}, p)
@@ -206,7 +157,6 @@ def test_o_gesto_de_dois_tempos_grava_no_segundo(pac) -> None:
 
 
 def test_escolher_entrada_sem_o_primeiro_tempo_recusa_dizendo(pac) -> None:
-    """Clicar a entrada sem ter escolhido o aparelho não tem o que fazer."""
     p = PonteDeMentira()
     with pytest.raises(RuntimeError) as caiu:
         _gesto(pac, "escolher-entrada")(_ctx(pac), {**CEGO, "entrada": "1"}, p)
@@ -217,20 +167,12 @@ def test_escolher_entrada_sem_o_primeiro_tempo_recusa_dizendo(pac) -> None:
 
 @pytest.mark.parametrize("nome", DO_GABINETE)
 def test_os_seis_do_gabinete_estao_declarados_sem_eco(a08, nome) -> None:
-    """Medido em 02/09: o `state_full` não publica `mapa` nem `maquina`.
-
-    As chaves de topo do daemon vivo eram 47, e nenhuma é o desenho do
-    gabinete. O caminho é `machine_declare` → `_handle_machine_declare` →
-    `maquina.json`, e ali ele para. Sem esta declaração, a régua do piloto
-    acusa os seis a cada rodada e a lista de defeitos nunca esvazia.
-    """
     assert nome in a08.SEM_ECO, (
         f"{nome} saiu do `SEM_ECO`. Ele grava no `maquina.json` e o daemon não "
         f"republica isso — a régua do piloto vai chamá-lo de mudo para sempre.")
 
 
 def test_todo_sem_eco_desta_aba_tem_razao_escrita(a08) -> None:
-    """`SEM_ECO` sem razão escrita é lápide para esconder defeito: a razão é DADO."""
     razoes = a08.RAZAO_DO_SEM_ECO
     assert set(a08.SEM_ECO) == set(razoes), (
         "o `SEM_ECO` e o dicionário das razões divergem: "
@@ -244,7 +186,6 @@ def test_todo_sem_eco_desta_aba_tem_razao_escrita(a08) -> None:
 
 
 def test_nenhum_dos_sete_e_o_monte_c(pac, a08) -> None:
-    """O fecho da classificação: nenhum dos sete MENTIU, e isso é verificável."""
     mentirosos = []
     for nome in DO_GABINETE:
         p = PonteDeMentira()

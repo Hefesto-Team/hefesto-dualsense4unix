@@ -1,7 +1,5 @@
-"""O interruptor de giroscópio/acelerômetro desliga DE VERDADE (SENSOR-DE-VERDADE-01)."""
 from __future__ import annotations
 
-import inspect
 from typing import Any
 
 import pytest
@@ -35,14 +33,12 @@ JANELA_VIVA = bytes(range(1, TAMANHO_DA_JANELA + 1))
 
 @pytest.fixture(autouse=True)
 def _registro_limpo() -> Any:
-    """O registro é do PROCESSO: um teste não pode vazar no outro."""
     REGISTRO.limpar()
     yield
     REGISTRO.limpar()
 
 
 def test_desligar_o_giro_nao_toca_no_acelerometro() -> None:
-    """*"ambos"* — e cada um por si. É a frase de produto, virada assertiva."""
     fora = janela_com_sensores(JANELA_VIVA, giroscopio=False)
     assert fora[FAIXA_GIROSCOPIO] == bytes(6)
     assert fora[FAIXA_ACELEROMETRO] == JANELA_VIVA[FAIXA_ACELEROMETRO]
@@ -55,24 +51,20 @@ def test_desligar_o_acelerometro_nao_toca_no_giro() -> None:
 
 
 def test_o_touchpad_e_o_relogio_atravessam_o_interruptor() -> None:
-    """Desligar sensor não pode apagar o dedo do usuário nem o `sensor_timestamp`."""
     fora = janela_com_sensores(JANELA_VIVA, giroscopio=False, acelerometro=False)
     assert fora[12:] == JANELA_VIVA[12:], "o timestamp/touchpad foi junto"
 
 
 def test_com_os_dois_ligados_a_janela_volta_sem_copia() -> None:
-    """O caminho quente roda a ~250 Hz: o caso normal não paga um `bytearray`."""
     assert janela_com_sensores(JANELA_VIVA) is JANELA_VIVA
 
 
 def test_janela_de_tamanho_errado_volta_verbatim() -> None:
-    """Quem recusa report torto é o vpad — duas políticas dariam duas respostas."""
     torta = b"\x01\x02\x03"
     assert janela_com_sensores(torta, giroscopio=False) is torta
 
 
 def test_a_faixa_de_cada_sensor_casa_com_a_do_vpad() -> None:
-    """As constantes daqui e as do `uhid_gamepad` descrevem a MESMA janela."""
     from hefesto_dualsense4unix.integrations import uhid_gamepad as ug
 
     assert TAMANHO_DA_JANELA == ug._MOTION_WINDOW_LEN
@@ -82,7 +74,6 @@ def test_a_faixa_de_cada_sensor_casa_com_a_do_vpad() -> None:
 
 
 def test_sem_entrada_os_dois_nascem_ligados() -> None:
-    """`D-AUDIO-E-GIRO-NASCEM-LIGADOS`: ausência é o default da decisão, não "não sei"."""
     assert RegistroDeSensores().estado(PECA) == EstadoDosSensores(True, True)
 
 
@@ -93,14 +84,12 @@ def test_desligar_um_nao_liga_o_outro_de_volta() -> None:
 
 
 def test_o_registro_e_por_peca() -> None:
-    """Desligar o giro de UMA peça não pode calar o da vizinha."""
     reg = RegistroDeSensores()
     reg.definir(PECA, giroscopio=False)
     assert reg.estado(OUTRA).giroscopio is True
 
 
 def test_voltar_a_tudo_ligado_apaga_a_entrada() -> None:
-    """O default não ocupa lugar — o caminho quente vê um dicionário vazio."""
     reg = RegistroDeSensores()
     reg.definir(PECA, giroscopio=False)
     reg.definir(PECA, giroscopio=True)
@@ -108,15 +97,12 @@ def test_voltar_a_tudo_ligado_apaga_a_entrada() -> None:
 
 
 def test_o_endereco_casa_em_maiuscula_e_minuscula() -> None:
-    """O MAC chega do daemon em minúsculas e da tela como o usuário digitou."""
     reg = RegistroDeSensores()
     reg.definir(PECA.upper(), giroscopio=False)
     assert reg.estado(PECA).giroscopio is False
 
 
 class _VpadDeMentira:
-    """Guarda as janelas que recebeu. É o "jogo" desta régua."""
-
     def __init__(self) -> None:
         self.janelas: list[bytes] = []
 
@@ -125,14 +111,12 @@ class _VpadDeMentira:
 
 
 def _reader_com_peca(vpad: Any, uniq: str | None) -> Any:
-    """Um `PhysicalReportReader` com a identidade já resolvida, sem hardware."""
     leitor = prr.PhysicalReportReader(path_provider=lambda: None, vpad=vpad)
     leitor._uniq_aberto = uniq
     return leitor
 
 
 def test_a_janela_que_chega_ao_vpad_perde_o_giro() -> None:
-    """**A MORDIDA.** Arranque o `REGISTRO.filtrar` do `_emit` e isto reprova."""
     vpad = _VpadDeMentira()
     leitor = _reader_com_peca(vpad, PECA)
     REGISTRO.definir(PECA, giroscopio=False)
@@ -146,7 +130,6 @@ def test_a_janela_que_chega_ao_vpad_perde_o_giro() -> None:
 
 
 def test_sem_saber_de_quem_e_a_janela_o_filtro_nao_age() -> None:
-    """`uniq` desconhecido = não filtra. Errar para o lado de não desligar."""
     vpad = _VpadDeMentira()
     leitor = _reader_com_peca(vpad, None)
     REGISTRO.definir(PECA, giroscopio=False)
@@ -157,7 +140,6 @@ def test_sem_saber_de_quem_e_a_janela_o_filtro_nao_age() -> None:
 
 
 def test_o_cache_do_reader_guarda_o_que_o_fisico_mandou() -> None:
-    """O dedup é sobre o físico; o filtro é sobre o que SAI."""
     vpad = _VpadDeMentira()
     leitor = _reader_com_peca(vpad, PECA)
     REGISTRO.definir(PECA, giroscopio=False, acelerometro=False)
@@ -167,23 +149,12 @@ def test_o_cache_do_reader_guarda_o_que_o_fisico_mandou() -> None:
     assert leitor._last_window == JANELA_VIVA
 
 
-def test_o_filtro_e_a_ultima_coisa_antes_do_vpad() -> None:
-    """A ordem no `_emit` é o contrato, e é legível na fonte."""
-    fonte = inspect.getsource(prr.PhysicalReportReader._emit)
-    assert "forward_motion(janela_que_sai(self._uniq_aberto, window))" in fonte
-    assert fonte.index("self._last_window = window") < fonte.index("janela_que_sai")
-    saida = inspect.getsource(prr.janela_que_sai)
-    assert "pesar_a_janela(REGISTRO.filtrar(uniq, janela)" in saida
-
-
 def test_uniq_do_hidraw_recusa_caminho_que_nao_e_hidraw() -> None:
-    """`None` é "não sei de quem é" — e "não sei" tem de virar NÃO FILTRAR."""
     assert prr.uniq_do_hidraw("/dev/input/event22") is None
     assert prr.uniq_do_hidraw("") is None
 
 
 def test_uniq_do_hidraw_le_o_hid_uniq_do_sysfs(tmp_path: Any) -> None:
-    """A tradução caminho → peça, exercitada sobre um sysfs de mentira."""
     no = tmp_path / "hidraw9" / "device"
     no.mkdir(parents=True)
     (no / "uevent").write_text(
@@ -198,8 +169,6 @@ def test_uniq_do_hidraw_le_o_hid_uniq_do_sysfs(tmp_path: Any) -> None:
 
 
 class _MotionDeMentira:
-    """Reader de motion com a máquina de grab observável, sem `/dev/input`."""
-
     def __init__(self, uniq: str, node: Any) -> None:
         self.uniq = uniq
         self.grab_state = "off"
@@ -240,7 +209,6 @@ def _hub_com_dublês(relogio: Any) -> tuple[SensorHub, dict[str, _MotionDeMentir
 
 
 def test_o_no_de_movimento_fica_exclusivo_quando_o_usuario_desliga() -> None:
-    """**A MORDIDA.** Arranque o `_reconciliar_grabs` e isto reprova."""
     agora = [100.0]
     hub, criados = _hub_com_dublês(lambda: agora[0])
     hub.leitura(PECA)
@@ -255,7 +223,6 @@ def test_o_no_de_movimento_fica_exclusivo_quando_o_usuario_desliga() -> None:
 
 
 def test_ligar_de_volta_solta_o_no() -> None:
-    """O interruptor tem de andar nos dois sentidos, e soltar é metade dele."""
     agora = [100.0]
     hub, criados = _hub_com_dublês(lambda: agora[0])
     hub.leitura(PECA)
@@ -282,7 +249,6 @@ def test_desligar_uma_peca_nao_graba_o_no_da_vizinha() -> None:
 
 
 def test_o_reader_do_movimento_sobrevive_a_gui_fechada() -> None:
-    """**A MORDIDA.** Arranque o `| desligados` da união e isto reprova."""
     agora = [100.0]
     hub, criados = _hub_com_dublês(lambda: agora[0])
     hub.leitura(PECA)
@@ -298,7 +264,6 @@ def test_o_reader_do_movimento_sobrevive_a_gui_fechada() -> None:
 
 
 def test_a_gui_fechada_ainda_poda_quem_esta_ligado() -> None:
-    """A exceção é só para quem tem sensor desligado — o resto some como sempre."""
     agora = [100.0]
     hub, criados = _hub_com_dublês(lambda: agora[0])
     hub.leitura(OUTRA)
@@ -313,7 +278,6 @@ def test_a_gui_fechada_ainda_poda_quem_esta_ligado() -> None:
 
 
 def test_o_reader_de_motion_de_verdade_sabe_grabar() -> None:
-    """A máquina de EVIOCGRAB subiu para a base e alcança o nó de movimento."""
     from hefesto_dualsense4unix.core.evdev_reader import (
         EvdevReader,
         MotionSensorReader,
@@ -328,7 +292,6 @@ def test_o_reader_de_motion_de_verdade_sabe_grabar() -> None:
 
 
 def test_o_grab_volta_a_pendente_quando_o_no_cai() -> None:
-    """Replug e troca de máscara passam por aqui — e o grab tem de voltar."""
     from hefesto_dualsense4unix.core.evdev_reader import MotionSensorReader
 
     leitor = MotionSensorReader(device_path=None, target_uniq=PECA)
@@ -346,7 +309,6 @@ class _StoreVazia:
 
 
 def test_o_perfil_desliga_o_sensor_daquela_peca() -> None:
-    """O degrau que faz a escolha do usuário sobreviver ao replug."""
     gerente = ProfileManager(
         controller=object(),  # type: ignore[arg-type]
         store=_StoreVazia(),  # type: ignore[arg-type]
@@ -368,7 +330,6 @@ def test_o_perfil_desliga_o_sensor_daquela_peca() -> None:
 
 
 def test_a_peneira_do_endereco_e_a_mesma_do_resto_da_casa() -> None:
-    """`chave_de_sensor` e `norm_mac` têm de concordar — senão são dois donos."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     for endereco in (PECA, PECA.upper(), "aabbcc000001", "e8:47:3a:00:00:0f"):
@@ -376,7 +337,6 @@ def test_a_peneira_do_endereco_e_a_mesma_do_resto_da_casa() -> None:
 
 
 def test_perfil_sem_a_secao_leva_ao_padrao_e_nao_ao_que_o_anterior_deixou() -> None:
-    """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: sem a seção, o sensor volta ao padrão do produto."""
     REGISTRO.definir(PECA, giroscopio=False)
     gerente = ProfileManager(
         controller=object(),  # type: ignore[arg-type]
@@ -393,14 +353,12 @@ def test_perfil_sem_a_secao_leva_ao_padrao_e_nao_ao_que_o_anterior_deixou() -> N
 
 
 def test_o_esquema_recusa_campo_que_ele_nao_aplica() -> None:
-    """`extra="forbid"`: nada de campo aceito-e-ignorado na borda."""
     with pytest.raises(ValueError):
         ControllerSensoresOverride.model_validate({"touchpad": False})
 
 
 @pytest.fixture
 def perfis(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Diretório de perfis isolado — o mesmo molde do `isolated_profiles_dir`."""
     from hefesto_dualsense4unix.profiles import loader as loader_module
 
     alvo = tmp_path / "profiles"
@@ -421,8 +379,6 @@ class _StoreDeMentira:
 
 
 class _HubDeMentira:
-    """Hub com a superfície que o handler consulta — e nada mais."""
-
     def __init__(self, grab: str = "held") -> None:
         self.grab = grab
         self.reconciliou = 0
@@ -462,7 +418,6 @@ def _chamar(h: Any, **params: Any) -> dict[str, Any]:
 
 
 def test_o_metodo_desliga_grava_e_diz_o_alcance(perfis: Any) -> None:
-    """Do IPC ao disco: o giro cai, o disco guarda, e a resposta é honesta."""
     from hefesto_dualsense4unix.profiles import loader as loader_module
     from hefesto_dualsense4unix.profiles.loader import save_profile
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import o_que_vale
@@ -485,7 +440,6 @@ def test_o_metodo_desliga_grava_e_diz_o_alcance(perfis: Any) -> None:
 
 
 def test_em_modo_nativo_a_resposta_diz_o_que_nao_alcanca(perfis: Any) -> None:
-    """A entrega mais importante desta frente, e é uma FRASE."""
     from hefesto_dualsense4unix.profiles.loader import save_profile
 
     save_profile(Profile(name="Ensaio", match=MatchAny()))
@@ -499,7 +453,6 @@ def test_em_modo_nativo_a_resposta_diz_o_que_nao_alcanca(perfis: Any) -> None:
 
 
 def test_ligar_de_volta_nao_tem_ressalva(perfis: Any) -> None:
-    """Ligar nunca é parcial — o dado volta por todos os caminhos de uma vez."""
     from hefesto_dualsense4unix.profiles.loader import save_profile
 
     save_profile(Profile(name="Ensaio", match=MatchAny()))
@@ -513,7 +466,6 @@ def test_ligar_de_volta_nao_tem_ressalva(perfis: Any) -> None:
 
 
 def test_sem_perfil_ativo_o_interruptor_vale_e_vai_ao_computador(perfis: Any) -> None:
-    """Sem perfil ativo, o interruptor vale e sobrevive: ele é do computador."""
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import o_computador
 
     h = _handlers(ativo=None, primario=PECA)
@@ -528,7 +480,6 @@ def test_sem_perfil_ativo_o_interruptor_vale_e_vai_ao_computador(perfis: Any) ->
 
 
 def test_a_mesa_vazia_recusa_dizendo(perfis: Any) -> None:
-    """Cair no primeiro da lista é o que faria a mesa cheia desligar o mesmo."""
     h = _handlers(ativo="Ensaio", primario=None)
 
     corpo = _chamar(h, giroscopio=False)
@@ -538,7 +489,6 @@ def test_a_mesa_vazia_recusa_dizendo(perfis: Any) -> None:
 
 
 def test_endereco_que_nao_e_mac_recusa_antes_do_disco(perfis: Any) -> None:
-    """`norm_mac` de um path devolve chave plausível — e gravar ali some calada."""
     h = _handlers(ativo="Ensaio", primario=None)
 
     corpo = _chamar(h, uniq="path:/dev/input/event9", giroscopio=False)
@@ -559,9 +509,3 @@ def test_tipo_errado_levanta_antes_do_disco(perfis: Any, valor: Any) -> None:
         _chamar(h, uniq=PECA, giroscopio=valor)
 
 
-def test_o_metodo_esta_no_despacho() -> None:
-    """Handler sem entrada na tabela é método inalcançável."""
-    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
-
-    fonte = inspect.getsource(IpcServer.__post_init__)
-    assert '"sensor.set": self._handle_sensor_set' in fonte

@@ -24,12 +24,9 @@
 
 ## Antes de pedir a revisão
 
-- [ ] O autor dos commits está no `.mailmap` e os commits estão assinados (veja o [CONTRIBUTING](CONTRIBUTING.md)).
-- [ ] `.venv/bin/ruff check src/ tests/` sem apontamentos.
-- [ ] `.venv/bin/mypy src/hefesto_dualsense4unix` sem erros.
-- [ ] `bash scripts/rodar-a-suite.sh` sem falhas.
-- [ ] A mudança vale para o cabo e para o Bluetooth, e para um a quatro controles.
-- [ ] O pre-commit rodou, sem `--no-verify`.
+- [ ] `bash scripts/portoes.sh` e `.venv/bin/python -m pytest -q tests` verdes.
+- [ ] Commits assinados, com o autor no `.mailmap`.
+- [ ] Vale para o cabo e para o Bluetooth, e para um a quatro controles.
 
 ## Como testei
 

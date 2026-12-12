@@ -1,9 +1,3 @@
-"""Backend wlr-foreign-toplevel-management via `wlrctl` (Sway, Hyprland, niri, river).
-
-O COSMIC é do `cosmic_toplevel.py`. O `wlrctl` 0.2.2 não tem `--json` nem `--state`: o filtro é o
-`state:active` e cada janela sai como `app_id: título`. Sem o binário, ou sem resposta, devolve
-`None` e recua com teto (de 1 s a 30 s) em vez de repetir o processo a cada leitura.
-"""
 from __future__ import annotations
 
 import shutil
@@ -30,10 +24,6 @@ def _agora() -> float:
 
 
 def _linha_da_janela(saida: str) -> tuple[str, str] | None:
-    """``(app_id, título)`` da primeira linha ``app_id: título``; ``None`` se a saída é vazia.
-
-    O título pode ter ``: `` dentro; o ``app_id`` não, e o primeiro separador é o dele.
-    """
     for linha in saida.splitlines():
         linha = linha.strip()
         if not linha:
@@ -46,14 +36,6 @@ def _linha_da_janela(saida: str) -> tuple[str, str] | None:
 
 
 class WlrctlBackend:
-    """Backend de detecção de janela ativa via `wlrctl toplevel list state:active`.
-
-    O ``wlrctl`` que falha (rc diferente de zero, tempo esgotado) recua: a próxima chamada ao
-    processo só nasce depois de ``RECUO_INICIAL_S`` dobrando a cada falha seguida, até o teto
-    ``RECUO_TETO_S``. Sem o recuo, a cascata sem outro leitor abria um processo a cada tique do
-    autoswitch. Uma leitura que responde zera o recuo.
-    """
-
     backend_name: str = "wlrctl"
 
     def __init__(self) -> None:
@@ -67,16 +49,13 @@ class WlrctlBackend:
 
     @property
     def available(self) -> bool:
-        """True se o backend ainda pode produzir leituras."""
         return self._available
 
     @property
     def protocol_unsupported(self) -> bool:
-        """True se o compositor declarou não expor o protocolo wlr."""
         return self._protocol_unsupported
 
     def get_active_window_info(self) -> WindowInfo | None:
-        """Retorna WindowInfo do toplevel ativo, ou None se indisponível."""
         if not self._available:
             return None
         if _agora() < self._so_depois_de:
@@ -144,7 +123,6 @@ class WlrctlBackend:
         )
 
     def _recuar(self) -> None:
-        """Marca uma falha e adia a próxima chamada ao processo, com teto."""
         self._falhas_seguidas += 1
         espera = min(RECUO_TETO_S, RECUO_INICIAL_S * 2 ** (self._falhas_seguidas - 1))
         self._so_depois_de = _agora() + espera

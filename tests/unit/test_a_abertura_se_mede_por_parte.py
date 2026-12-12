@@ -1,14 +1,3 @@
-"""A-PRIMEIRA-PINTURA-SE-MEDE-POR-PARTE-E-ENCURTA-01: a abertura se mede por marco.
-
-A linha `[abertura]` traz os seis marcos (o `committed` da página, as abas importadas, a carga
-terminada, o bootstrap instalado, o primeiro estado e a pintura), cada um em ms desde o piloto e
-em ordem de chegada. O primeiro `state_full` é pedido quando a janela nasce, junto com a carga da
-página, e não depois do bootstrap.
-
-Mordida: tirar o `self._estado_vivo.comecar()` do fim de `Piloto.__init__` faz a segunda régua
-reprovar (nenhuma leitura do serviço antes de a página carregar); tirar um `_marcar_a_abertura` do
-piloto, ou devolver a montagem ao tique, faz a terceira reprovar.
-"""
 from __future__ import annotations
 
 import pathlib
@@ -33,7 +22,6 @@ MARCOS = ("committed", "abas", "carga", "bootstrap", "estado", "pintura")
 
 def test_a_linha_da_abertura_traz_os_seis_marcos_em_ordem(
         capsys: pytest.CaptureFixture[str]) -> None:
-    """Os seis marcos saem na linha, na ordem em que chegaram, em ms desde o piloto."""
     relogio = [100.0]
     piloto: Any = SimpleNamespace(_relogio=lambda: relogio[0], _abertura={"piloto": 100.0})
     for passo, marco in zip((0.05, 0.2, 0.3, 3.4, 0.01, 0.02), (
@@ -54,7 +42,6 @@ def test_a_linha_da_abertura_traz_os_seis_marcos_em_ordem(
 
 def test_o_primeiro_estado_e_pedido_quando_a_janela_nasce(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sem rodar o laço do GTK (a página não carrega, o bootstrap não instala), o leitor já leu."""
     leu = threading.Event()
 
     def estado(*_a: Any, **_k: Any) -> dict[str, Any]:
@@ -82,8 +69,6 @@ def publicado_de_hoje(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
 
 def test_a_janela_de_verdade_anota_os_seis_marcos_e_pinta_o_que_o_fio_montou(
         publicado_de_hoje: pathlib.Path) -> None:
-    """A janela oculta de verdade, com a chave do processo da janela ligada como no produto: os
-    seis marcos se anotam sozinhos e a primeira pintura leva a carga montada no `hefesto-pacote`."""
     montaram: list[str] = []
 
     def como_no_produto(mp: pytest.MonkeyPatch, vivo: Any) -> None:

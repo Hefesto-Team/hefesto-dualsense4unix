@@ -1,4 +1,3 @@
-"""``hefesto-dualsense4unix esquecer-controles`` — a primeira vez, de novo."""
 from __future__ import annotations
 
 import contextlib
@@ -10,8 +9,6 @@ from hefesto_dualsense4unix.utils import memoria_dos_controles as memoria
 
 
 class SistemaDoProduto(memoria.Sistema):
-    """O :class:`memoria.Sistema`, com o daemon pelo dono de sempre."""
-
     def daemon_ativo(self) -> bool:
         return not self.ensaio and self._pid_vivo() is not None
 
@@ -56,7 +53,6 @@ class SistemaDoProduto(memoria.Sistema):
 
 
 def esquecer_cmd(*, restaurar: bool, pasta: str | None, seco: bool) -> None:
-    """Esquece (ou devolve) a memória dos controles."""
     raizes = memoria.Raizes.do_ambiente()
     sistema = SistemaDoProduto()
     try:

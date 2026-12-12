@@ -1,17 +1,3 @@
-"""A-VALIDACAO-DO-TEMA-CUSTA-LINEAR-01 — as réguas.
-
-Medido em 07/11/2026, no teto de 16 KB: a regex do comentário custava 243 ms, e o mesmo quadrático
-morava em mais três (a vírgula de fora dos parênteses, 195 ms; a posição da parada, 2073 ms; o
-``!important``, 262 ms). O tempo se mede contra ``tema.validar``, na régua da própria função: oito
-vezes a entrada pede até 24 vezes o tempo, e o quadrático dá mais de 60. O comportamento se mede
-contra as regex velhas, guardadas aqui, sobre texto sorteado com semente fixa; as duas diferenças
-que um sorteio mais largo achou ficam escritas em ``test_o_que_mudou_de_proposito``.
-
-MORDIDAS (07/11/2026, executadas sobre a cura e devolvidas): cada regex velha de volta reprova o
-seu ``test_o_tempo_cresce_junto_com_a_entrada``; ``abre + 1`` no fim do comentário, ``rstrip``
-tirado do ``!important``, o ``seguinte`` que não olha o ``(`` e a janela de quatro caracteres na
-parada reprovam, cada um, o seu ``test_diz_o_mesmo_que_a_regex_velha``.
-"""
 from __future__ import annotations
 
 import random

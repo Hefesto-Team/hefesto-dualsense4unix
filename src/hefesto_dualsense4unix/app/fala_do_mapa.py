@@ -1,4 +1,3 @@
-"""fala_do_mapa.py — o número medido que a tela mostra e a célula do mapa que o diz."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -6,8 +5,6 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Numero:
-    """Amarra uma constante Python MEDIDA a uma célula em prosa do mapa (Z6-08)."""
-
     constante: str
     valor: float
     chave: str
@@ -21,5 +18,4 @@ class Numero:
 
 
 def formata_pt_br(valor: float) -> str:
-    """`260.4` → `"260,4"` — uma casa decimal, vírgula. **O DONO ÚNICO.**"""
     return f"{valor:.1f}".replace(".", ",")

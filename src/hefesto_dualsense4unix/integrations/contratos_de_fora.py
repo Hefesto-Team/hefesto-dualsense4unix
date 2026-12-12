@@ -1,12 +1,3 @@
-"""Os contratos de fora no doctor: o que o Hefesto assume do mundo do outro, por capacidade.
-
-O censo é ``docs/data/contratos-de-fora.csv``. A regra é **a capacidade, nunca a versão**: a
-sonda pergunta se a porta existe e responde do jeito que o Hefesto usa. O GE se lê no script
-instalado (com o piso ``GE_COM_A_PILHA_DO_CONTROLE``) e o SDL tem o teto ``SDL_DO_EDGE``. A
-linha que não converge nomeia o contrato e o comando para conferir; dono ausente é
-``[INFO]``. Só leitura: nenhuma sonda escreve no BlueZ, no som, na Steam nem no kernel.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -30,13 +21,6 @@ AUSENTE = "ausente"
 
 @dataclass(frozen=True)
 class Falta:
-    """A ferramenta não respondeu. ``ausente`` separa as duas causas, que não são a mesma coisa.
-
-    ``ausente=True``: a ferramenta não existe nesta máquina (o dono não está aqui, ``[INFO]``).
-    ``ausente=False``: existe e não respondeu (o tempo esgotou, a permissão faltou): o
-    contrato quebrou, e isso nunca se lê como ausência.
-    """
-
     motivo: str
     ausente: bool = True
 
@@ -45,7 +29,6 @@ Rodar = Callable[[Sequence[str]], "tuple[int, str] | Falta"]
 
 
 def rodar_de_verdade(argv: Sequence[str]) -> tuple[int, str] | Falta:
-    """``(rc, saída)``, ou a ``Falta`` quando a ferramenta não existe (ou não respondeu a tempo)."""
     ambiente = dict(os.environ)
     ambiente["LC_ALL"] = "C"
     try:
@@ -60,7 +43,6 @@ def rodar_de_verdade(argv: Sequence[str]) -> tuple[int, str] | Falta:
 
 
 def _sem_resposta(falta: Falta, ferramenta: str) -> Resultado:
-    """Ferramenta que não existe é ``[INFO]``; ferramenta que existe e não respondeu quebrou."""
     if falta.ausente:
         return Resultado(AUSENTE, f"sem {ferramenta} nesta máquina")
     return Resultado(QUEBROU, f"o {ferramenta} não respondeu ({falta.motivo})")
@@ -68,8 +50,6 @@ def _sem_resposta(falta: Falta, ferramenta: str) -> Resultado:
 
 @dataclass(frozen=True)
 class Ambiente:
-    """O que as sondas enxergam do mundo. Cada campo se troca por um dublê nos testes."""
-
     rodar: Rodar = rodar_de_verdade
     home: Path = field(default_factory=Path.home)
     env: dict[str, str] = field(default_factory=lambda: dict(os.environ))
@@ -87,8 +67,6 @@ class Resultado:
 
 @dataclass(frozen=True)
 class Contrato:
-    """Uma promessa do outro lado. ``id`` é o que o censo cita em ``contrato:<id>``."""
-
     id: str
     dono: str
     promessa: str
@@ -167,12 +145,6 @@ def _sonda_nos_do_kernel(amb: Ambiente) -> Resultado:
 
 
 def _sonda_driver_sony(amb: Ambiente) -> Resultado:
-    """O kernel TEM o driver: ligado ao barramento agora, ou disponível para carregar.
-
-    O ``hid_playstation`` é módulo que o kernel carrega quando o primeiro controle Sony chega;
-    numa máquina sem controle desde o boot a pasta do driver não existe, e isso não é defeito.
-    A pergunta à porta oficial (o ``modinfo`` do kmod) é se o kernel em uso sabe carregá-lo.
-    """
     if amb.caminho("/sys/bus/hid/drivers/playstation").is_dir():
         return Resultado(OK)
     saida = amb.rodar(["modinfo", "-F", "filename", "hid_playstation"])
@@ -188,7 +160,6 @@ def _sonda_driver_sony(amb: Ambiente) -> Resultado:
 
 
 def _raizes_da_steam(amb: Ambiente) -> list[Path]:
-    """Cada raiz uma vez só: ``~/.steam/steam`` costuma ser link de ``~/.local/share/Steam``."""
     raizes: list[Path] = []
     for r in (amb.home / ".steam" / "steam", amb.home / ".local" / "share" / "Steam"):
         if r.is_dir() and all(r.resolve() != vista.resolve() for vista in raizes):
@@ -197,20 +168,11 @@ def _raizes_da_steam(amb: Ambiente) -> list[Path]:
 
 
 def _pasta_xdg(amb: Ambiente, variavel: str, padrao: str) -> Path:
-    """A pasta XDG do lar que a sonda enxerga: a variável do ambiente dele, ou o padrão no lar."""
     valor = amb.env.get(variavel, "").strip()
     return Path(valor) if valor else amb.home / padrao
 
 
 def _perderam_o_wrapper(amb: Ambiente, conf: Path) -> list[str]:
-    """Os jogos que o Hefesto JÁ viu com o wrapper e que a Steam devolveu sem ele.
-
-    A pergunta é a da sentinela (``censo_do_wrapper``, a ``regressao`` do censo), e não uma segunda
-    cópia da regra: a Steam é a dona do arquivo e já apagou o ``hefesto-launch`` de um jogo sem
-    aviso (17/09/2026). Jogo recusado, arquivo da Steam Flatpak/Snap (onde o wrapper não se
-    escreve) e linha com o par estendido ficam de fora como lá; leitura sem nenhum app (a Steam no
-    meio da regravação) não conclui nada. Só leitura: o registro não é anotado daqui.
-    """
     from .sentinela_do_wrapper import REGISTRO_BASENAME, censo_do_wrapper
     from .steam_launch_options import ler_jogos_sem_wrapper, sem_wrapper_path
 
@@ -227,12 +189,6 @@ def _perderam_o_wrapper(amb: Ambiente, conf: Path) -> list[str]:
 
 
 def _opcoes_desfeitas(amb: Ambiente, confs: list[Path]) -> list[str]:
-    """As opções por jogo da tabela do Hefesto que a Steam não guarda onde a lê.
-
-    A pergunta é a do ``conferir`` do dono da tabela (``opcoes_por_jogo``), e não uma segunda
-    cópia da regra: o ``aplicar`` já disse «aplicado» sobre uma linha que a Steam não leu
-    (06/10/2026) e já foi desfeito pela própria Steam sem aviso. Só leitura; sem tabela, vazio.
-    """
     from .opcoes_por_jogo import AVISO_DO_DEFEITO, conferir
 
     config = _pasta_xdg(amb, "XDG_CONFIG_HOME", ".config")
@@ -341,7 +297,6 @@ def _versao_do_runtime_instalado(appid: int, bibliotecas: list[Path]) -> str | N
 
 
 def _o_recibo_do_proton() -> list[dict[str, str]]:
-    """As linhas do recibo dos Protons, pelo dono (``qualificar_proton``); vazio se não se lê."""
     from .qualificar_proton import caminho_do_recibo, ler_recibo
 
     try:
@@ -351,7 +306,6 @@ def _o_recibo_do_proton() -> list[dict[str, str]]:
 
 
 def _sonda_runtime_do_proton(amb: Ambiente) -> Resultado:
-    """O buildid do runtime que cada GE pede, contra o ``runtime`` da linha «passou» do recibo."""
     from hefesto_dualsense4unix.daemon.subsystems.identidade_do_jogo import buildid_do_appid
 
     from .steam_launch_options import pastas_steamapps, raizes_de_jogos
@@ -419,7 +373,6 @@ UCM_DO_HEFESTO = "USB-Audio/Hefesto/DualSense-HiFi.conf"
 
 
 def _texto_do_arquivo(caminho: Path, teto: int | None = None) -> str:
-    """O texto do arquivo, ou vazio se ele não abre: a sonda pergunta, e ausência não é defeito."""
     try:
         return caminho.read_text(encoding="utf-8", errors="replace")[:teto]
     except OSError:
@@ -427,7 +380,6 @@ def _texto_do_arquivo(caminho: Path, teto: int | None = None) -> str:
 
 
 def _versao_do_ge(pasta: Path) -> tuple[int, int] | None:
-    """``(11, 7)`` de ``GE-Proton11-7-x86_64``, ou do arquivo ``version`` quando o nome não diz."""
     achou = _GE_RX.search(pasta.name) or _GE_RX.search(_texto_do_arquivo(pasta / "version", 200))
     return (int(achou.group(1)), int(achou.group(2))) if achou else None
 
@@ -444,11 +396,6 @@ def _nome_da_env_tocada(no: ast.AST) -> str | None:
 
 
 def _valores_por_padrao(script: str, env: str) -> list[tuple[str, bool]] | str:
-    """``[(valor, por_appid)]`` de cada lugar do script que põe a ``env``, ou por que não se lê.
-
-    ``por_appid`` é o lugar dentro de um ``if`` que pergunta pelo ``appid``: vale só para os
-    jogos da lista, e não para todo jogo.
-    """
     try:
         arvore = ast.parse(textwrap.dedent(script))
     except SyntaxError as erro:
@@ -487,7 +434,6 @@ def _valores_por_padrao(script: str, env: str) -> list[tuple[str, bool]] | str:
 
 
 def _fala_da_versao_do_ge(pasta: Path, versao: tuple[int, int]) -> str | None:
-    """O que o script do GE instalado liga por padrão para o controle, lido no disco."""
     nome = pasta.name
     if versao < GE_COM_A_PILHA_DO_CONTROLE:
         return (
@@ -516,10 +462,6 @@ def _fala_da_versao_do_ge(pasta: Path, versao: tuple[int, int]) -> str | None:
 
 
 def _o_mapa_dos_jogos(amb: Ambiente) -> dict[str, str]:
-    """``{appid: ferramenta}`` do ``CompatToolMapping``, pelo dono (``proton_pin``).
-
-    O appid ``"0"`` é o padrão da Steam, que vale para todo jogo sem escolha própria.
-    """
     from .proton_pin import default_config_vdf, extract_compat_tool_mapping
 
     texto = _texto_do_arquivo(default_config_vdf(amb.home))
@@ -535,7 +477,6 @@ def _nome_do_jogo(appid: str, amb: Ambiente) -> str:
 
 
 def _jogos_na_ferramenta(nomes: set[str], mapa: dict[str, str], amb: Ambiente) -> set[str]:
-    """Os appids que rodam na ferramenta: os mapeados e, se é o padrão, os sem escolha."""
     jogos = {a for a, f in mapa.items() if f in nomes and a != "0"}
     if mapa.get("0") in nomes:
         from .proton_pin import list_installed_appids
@@ -545,7 +486,6 @@ def _jogos_na_ferramenta(nomes: set[str], mapa: dict[str, str], amb: Ambiente) -
 
 
 def _trocas_por_appid(script: str) -> dict[str, set[str]]:
-    """``{appid: {"XInput", ...}}``: as listas ``if appid in [...]`` do script do GE."""
     trocas: dict[str, set[str]] = {}
     for bloco in _LISTA_POR_APPID_RX.finditer(re.sub(r"#[^\n]*", "", script)):
         envs = {a or b for a, b in _ENV_LIGADA_RX.findall(bloco.group("corpo"))}
@@ -556,7 +496,6 @@ def _trocas_por_appid(script: str) -> dict[str, set[str]]:
 
 
 def _fala_das_trocas_do_ge(pasta: Path, mapa: dict[str, str], amb: Ambiente) -> str | None:
-    """O jogo nesse GE que a lista por appid do script troca de controle, pelo nome."""
     trocas = _trocas_por_appid(_texto_do_arquivo(pasta / "proton"))
     interno = re.search(
         r'"compat_tools"\s*\{\s*"([^"]+)"', _texto_do_arquivo(pasta / "compatibilitytool.vdf")
@@ -577,8 +516,6 @@ def _fala_das_trocas_do_ge(pasta: Path, mapa: dict[str, str], amb: Ambiente) -> 
 
 
 def _pastas_dos_ge(amb: Ambiente) -> tuple[list[Path], list[Path]]:
-    """``(da Steam, do Heroic)``: a ``compatibilitytools.d`` de toda raiz da Steam e a
-    ``tools/proton`` de toda casa do Heroic, pelos donos."""
     from .censo_dos_lancadores import pastas_que_existem
     from .steam_launch_options import raizes_de_jogos
 
@@ -625,22 +562,12 @@ def _sonda_ge_por_versao(amb: Ambiente) -> Resultado:
 
 
 def _chave_do_proton_da_valve(pasta: str) -> str:
-    """O nome que o ``CompatToolMapping`` usa: ``Proton 10.0`` é ``proton_10``, e ``Proton 5.13``
-    é ``proton_513``."""
     nome = re.sub(r"\s*\(.*?\)", "", pasta.lower()).strip()
     nome = re.sub(r"\.0$", "", nome).replace(".", "")
     return re.sub(r"[^a-z0-9]+", "_", nome).strip("_")
 
 
 def _sonda_proton_da_valve(amb: Ambiente) -> Resultado:
-    """O jogo que a Steam manda a um Proton da Valve perde a pilha de som do controle.
-
-    A pergunta é ao script ``proton`` da pasta: sem a env do som do controle ele não sabe
-    entregar o alto-falante nem a vibração pelo som. Só quem tem um jogo MAPEADO num desses
-    Protons é avisado; um Proton da Valve sem jogo nenhum não tira nada de ninguém. As pastas da
-    Steam, o mapa dos jogos e o nome de cada um vêm dos donos (``steam_launch_options``,
-    ``proton_pin``): aqui não há leitura própria de ``steamapps`` nem de ``config.vdf``.
-    """
     from .steam_launch_options import pastas_steamapps
 
     if not _raizes_da_steam(amb):
@@ -676,7 +603,6 @@ def _sonda_proton_da_valve(amb: Ambiente) -> Resultado:
 
 
 def _versoes_do_sdl(amb: Ambiente) -> list[tuple[str, tuple[int, int, int]]]:
-    """``[(onde, (3, minor, micro))]`` das libSDL3 que um jogo pode carregar, lidas pelo nome."""
     pastas = [
         amb.caminho("/usr/lib/x86_64-linux-gnu"),
         amb.caminho("/usr/lib64"),
@@ -719,11 +645,6 @@ def _sonda_sdl_por_versao(amb: Ambiente) -> Resultado:
 
 
 def _sonda_ucm_de_um_dono_so(amb: Ambiente) -> Resultado:
-    """O do sistema abre o alto-falante em mono e esconde os canais 3 e 4, que são a háptica.
-
-    Com os dois no disco o dono é o do Hefesto: o ``ucm.conf`` lê o gancho de ``conf.d/`` antes
-    do ``USB-Audio.conf`` do pacote (o ``UseCasePath.confd1``, igual no 1.2.10 e no 1.2.15).
-    """
     raiz = amb.caminho("/usr/share/alsa") / "ucm2"
     if not raiz.is_dir():
         return Resultado(AUSENTE, "sem alsa-ucm-conf nesta máquina")
@@ -896,7 +817,6 @@ CONTRATOS: tuple[Contrato, ...] = (
 def linhas_do_doctor(
     amb: Ambiente | None = None, contratos: Sequence[Contrato] = CONTRATOS
 ) -> list[tuple[str, str]]:
-    """``[(tag, mensagem)]`` no formato do doctor. Quebrou nomeia o contrato e o comando."""
     amb = amb or Ambiente()
     linhas: list[tuple[str, str]] = []
     for c in contratos:

@@ -1,24 +1,3 @@
-"""O ouvido do USB reabre o netlink que caiu, com recuo, e o ``comecar`` não mata a tarefa calado.
-
-O socket de uevent é um ``socketpair`` de datagrama; o erro que derruba o socket e o ``abrir`` que
-falha são de mentira. O ``acordar_a_volta`` e o relógio da conexão são dublês que só anotam.
-
-Vale para todo controle no cabo: o ``add`` da Sony de cada porta chega ao relógio com a própria
-porta, antes e depois da queda do socket, e o que o ouvido guarda é só o socket e o recuo, nunca
-um controle, um adaptador ou um jogador. O estado por controle é de quem ouve o ``acordar_a_volta``.
-
-Mordidas:
-
-* tirar a reabertura do laço (o ``elif sock is None and relogio() >= tentar_em``): o socket que
-  caiu nunca volta e :func:`test_o_netlink_que_caiu_se_reabre_e_o_add_da_sony_acorda_a_volta`
-  reprova;
-* trocar ``min(recuo * 2, recuo_maximo)`` por ``recuo``: o recuo não dobra e
-  :func:`test_o_recuo_dobra_ate_o_teto` reprova;
-* trocar o mesmo por ``recuo * 2``: o recuo passa do teto e o mesmo teste reprova;
-* tirar o ``try`` do ``comecar``: :func:`test_o_comecar_com_o_censo_que_falha_nao_mata_o_ouvido`
-  reprova.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -39,7 +18,6 @@ from tests.fixtures.cadeia_usb.montar import SysDeMentira
 
 PORTA_A = "3-1.1.1"
 PORTA_B = "3-2"
-ADAPTADOR = "3-1.1.3"
 
 
 class _Daemon:
@@ -83,7 +61,6 @@ def _ouvido(sys_usb: SysDeMentira, tmp_path: Path) -> ou.Ouvido:
 
 
 def _que_cai_uma_vez(monkeypatch: pytest.MonkeyPatch, falha: int) -> list[OSError]:
-    """O ``_esperar_evento`` que levanta o erro posto na fila e, fora isso, é o de verdade."""
     pendentes: list[OSError] = []
     verdadeiro = ou._esperar_evento
 
@@ -99,11 +76,6 @@ def _que_cai_uma_vez(monkeypatch: pytest.MonkeyPatch, falha: int) -> list[OSErro
 
 def test_o_netlink_que_caiu_se_reabre_e_o_add_da_sony_acorda_a_volta(
         sys_usb: SysDeMentira, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O ``add`` depois da queda do socket chega ao sino da volta.
-
-    A primeira reabertura falha e a segunda dá o socket; o ``add`` de dois controles em portas
-    diferentes, e o ``remove`` de um deles, chegam ao sino da volta e ao relógio de cada porta.
-    """
     acordou: list[str] = []
     monkeypatch.setattr(
         connection, "acordar_a_volta", lambda _daemon, pelo="": acordou.append(pelo))
@@ -153,7 +125,6 @@ def test_o_netlink_que_caiu_se_reabre_e_o_add_da_sony_acorda_a_volta(
 
 
 def test_o_recuo_dobra_ate_o_teto(sys_usb: SysDeMentira, tmp_path: Path) -> None:
-    """Aberturas que falham em seguida: 0,1, 0,2, 0,4, 0,4 e 0,4 s, nunca mais que o teto."""
     chamadas: list[float] = []
     ao_fim, kernel = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
     ao_fim.setblocking(False)
@@ -189,7 +160,6 @@ def test_o_recuo_dobra_ate_o_teto(sys_usb: SysDeMentira, tmp_path: Path) -> None
 
 def test_o_comecar_com_o_censo_que_falha_nao_mata_o_ouvido(
         tmp_path: Path, sys_usb: SysDeMentira) -> None:
-    """A primeira releitura que levanta vai ao log e o ouvido segue ouvindo."""
     leituras: list[int] = []
 
     def censo() -> Censo:

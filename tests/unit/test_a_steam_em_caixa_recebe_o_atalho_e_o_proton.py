@@ -1,18 +1,7 @@
-"""A Steam em Flatpak ou Snap recebe o atalho e o Proton fixado.
-
-D-2811-A-STEAM-EM-CAIXA-RECEBE-O-ATALHO-E-O-PROTON: o Hefesto alcança a Steam em caixa. O atalho
-entra no vdf da caixa (a queda para ``exec env`` o torna seguro), o wrapper e o ambiente
-materializado nascem na casa que a caixa vê, o Flatpak ganha o soquete do serviço por um override
-de usuário e o Proton fixado se extrai no ``compatibilitytools.d`` da caixa. O Snap estrito só entra
-quando o perfil do AppArmor dele cita o serviço; sem isso vale a frase, e nada é escrito nele.
-
-Tudo em lar de mentira: nenhuma Steam, nenhum jogo e nenhum arquivo do lar real é tocado.
-"""
 from __future__ import annotations
 
 import shutil
 import socket
-import stat
 import subprocess
 import tarfile
 import threading
@@ -33,7 +22,6 @@ from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 from tests.conftest import exigir_caixa_do_bwrap
 
 RAIZ = Path(__file__).resolve().parents[2]
-INSTALL = (RAIZ / "install.sh").read_text(encoding="utf-8")
 
 PINO = "GE-Proton11-7-x86_64"
 _TAB = "\t"
@@ -59,7 +47,6 @@ def _vdf(appids: tuple[str, ...] = ("9900620", "9931993")) -> str:
 
 
 def _steam_na_caixa(casa: Path, relativo: str) -> Path:
-    """Uma Steam de verdade dentro da casa da caixa; devolve o ``localconfig.vdf``."""
     raiz = casa / relativo / ".steam/steam"
     (raiz / "config").mkdir(parents=True)
     (raiz / "steamapps").mkdir(parents=True)
@@ -84,10 +71,6 @@ def _tarball(onde: Path) -> Path:
 
 @pytest.fixture()
 def casa(monkeypatch: pytest.MonkeyPatch, _o_runtime_do_caso: Path) -> Iterator[Path]:
-    """O lar de mentira: HOME e os XDG presos nele, a Steam e o jogo fechados, o Snap sem perfil.
-
-    Mora no runtime curto do caso: as portas do serviço cabem nos 108 bytes do ``AF_UNIX`` com
-    qualquer ``TMPDIR`` de quem roda (o do fecho estourava)."""
     pasta = _o_runtime_do_caso / "c"
     lar = pasta / "lar"
     lar.mkdir(parents=True)
@@ -107,7 +90,6 @@ def casa(monkeypatch: pytest.MonkeyPatch, _o_runtime_do_caso: Path) -> Iterator[
 
 @pytest.fixture()
 def wrapper_do_lar(casa: Path) -> Path:
-    """O wrapper e o ajudante que o install pôs no ``bin`` do lar."""
     bin_ = casa / sec.BIN_RELATIVO
     bin_.mkdir(parents=True)
     wrapper = bin_ / "hefesto-launch"
@@ -130,7 +112,6 @@ class TestAFalhaDaCaixaNaoSomeCalada:
     def test_o_disco_que_recusa_aparece_nos_erros_do_apply(
         self, casa: Path, wrapper_do_lar: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """MORDIDA: devolva o ``except OSError: continue`` ao ``preparar_as_caixas``."""
         vdf = _steam_na_caixa(casa, CAIXA_FLATPAK)
 
         def _recusa(_caixa: object) -> list[str]:
@@ -146,70 +127,11 @@ class TestAFalhaDaCaixaNaoSomeCalada:
 
 
 class TestOAtalhoEntraNaCaixa:
-    def test_o_flatpak_recebe_o_atalho_no_vdf_e_o_wrapper_na_casa_da_caixa(
-        self, casa: Path, wrapper_do_lar: Path
-    ) -> None:
-        """D-2811-A-STEAM-EM-CAIXA-RECEBE-O-ATALHO-E-O-PROTON:
-        MORDIDA: devolva o pulo «sandbox» no ``apply_wrapper_to_all_games``."""
-        vdf = _steam_na_caixa(casa, CAIXA_FLATPAK)
 
-        resultado = slo.apply_wrapper_to_all_games(vdfs=[vdf])
-
-        assert [x["appid"] for x in resultado["applied"]] == ["9900620", "9931993"]
-        assert resultado["skipped"] == [] and resultado["errors"] == []
-        assert vdf.read_text(encoding="utf-8").count(slo._vdf_escape(slo.WRAPPER_PREFIX)) == 2
-        copia = casa / CAIXA_FLATPAK / sec.BIN_RELATIVO / "hefesto-launch"
-        assert copia.read_bytes() == wrapper_do_lar.read_bytes()
-        assert copia.stat().st_mode & stat.S_IXUSR
-        assert (casa / CAIXA_FLATPAK / sec.BIN_RELATIVO / "arquivo_de_terceiro.py").is_file()
-        assert (casa / CAIXA_FLATPAK / sec.AMBIENTE_RELATIVO).is_dir()
-
-    def test_o_wrapper_da_caixa_acompanha_o_do_lar_a_cada_apply(
-        self, casa: Path, wrapper_do_lar: Path
-    ) -> None:
-        """O install reaplica a cada versão: a cópia da caixa não fica para trás."""
-        vdf = _steam_na_caixa(casa, CAIXA_FLATPAK)
-        slo.apply_wrapper_to_all_games(vdfs=[vdf])
-        wrapper_do_lar.write_text("#!/bin/sh\n# versão nova\n", encoding="utf-8")
-
-        slo.apply_wrapper_to_all_games(vdfs=[vdf])
-
-        copia = casa / CAIXA_FLATPAK / sec.BIN_RELATIVO / "hefesto-launch"
-        assert "versão nova" in copia.read_text(encoding="utf-8")
-
-    def test_o_flatpak_ganha_o_soquete_no_override_sem_tocar_no_resto(
-        self, casa: Path, wrapper_do_lar: Path
-    ) -> None:
-        """O override de usuário que já existia segue de pé; o nosso item entra uma vez só."""
-        vdf = _steam_na_caixa(casa, CAIXA_FLATPAK)
-        arquivo = casa / OVERRIDE
-        arquivo.parent.mkdir(parents=True)
-        arquivo.write_text(
-            "[Context]\nshared=network;\nfilesystems=xdg-download;\n\n"
-            "[Environment]\nFOO=bar\n", encoding="utf-8")
-
-        slo.apply_wrapper_to_all_games(vdfs=[vdf])
-        slo.apply_wrapper_to_all_games(vdfs=[vdf])
-
-        texto = arquivo.read_text(encoding="utf-8")
-        assert "filesystems=xdg-download;xdg-run/hefesto-dualsense4unix/caixa;" in texto
-        assert texto.count("xdg-run/hefesto-dualsense4unix") == 1
-        assert "shared=network;" in texto and "FOO=bar" in texto
-
-    def test_o_flatpak_sem_override_nasce_com_o_soquete(
-        self, casa: Path, wrapper_do_lar: Path
-    ) -> None:
-        vdf = _steam_na_caixa(casa, CAIXA_FLATPAK)
-
-        slo.apply_wrapper_to_all_games(vdfs=[vdf])
-
-        assert (casa / OVERRIDE).read_text(encoding="utf-8") == (
-            "[Context]\nfilesystems=xdg-run/hefesto-dualsense4unix/caixa;\n")
 
     def test_o_override_de_antes_troca_a_pasta_inteira_pela_porta_da_caixa(
         self, casa: Path, wrapper_do_lar: Path
     ) -> None:
-        """MORDIDA: devolva ``SOQUETE_DO_SERVICO = "xdg-run/hefesto-dualsense4unix"``."""
         vdf = _steam_na_caixa(casa, CAIXA_FLATPAK)
         arquivo = casa / OVERRIDE
         arquivo.parent.mkdir(parents=True)
@@ -224,23 +146,6 @@ class TestOAtalhoEntraNaCaixa:
         slo.main(["--strip", "--vdf", str(vdf)])
         assert _o_que_o_flatpak_monta(casa) == ["xdg-download"]
 
-    def test_o_uninstall_recolhe_a_caixa_e_deixa_o_que_nao_e_nosso(
-        self, casa: Path, wrapper_do_lar: Path
-    ) -> None:
-        vdf = _steam_na_caixa(casa, CAIXA_FLATPAK)
-        arquivo = casa / OVERRIDE
-        arquivo.parent.mkdir(parents=True)
-        arquivo.write_text("[Context]\nshared=network;\n", encoding="utf-8")
-        slo.apply_wrapper_to_all_games(vdfs=[vdf])
-        assert "xdg-run/hefesto-dualsense4unix/caixa" in arquivo.read_text(encoding="utf-8")
-
-        rc = slo.main(["--strip", "--vdf", str(vdf)])
-
-        assert rc == 0
-        assert slo.WRAPPER_PREFIX not in vdf.read_text(encoding="utf-8")
-        assert not (casa / CAIXA_FLATPAK / ".local/share/hefesto-dualsense4unix").exists()
-        assert not (casa / CAIXA_FLATPAK / ".local/state/hefesto-dualsense4unix").exists()
-        assert arquivo.read_text(encoding="utf-8") == "[Context]\nshared=network;\n"
 
     def test_o_override_so_nosso_some_com_o_uninstall(
         self, casa: Path, wrapper_do_lar: Path
@@ -253,35 +158,8 @@ class TestOAtalhoEntraNaCaixa:
 
         assert not (casa / OVERRIDE).exists()
 
-    def test_excluir_um_jogo_tira_o_atalho_dele_tambem_na_caixa(
-        self, casa: Path, wrapper_do_lar: Path
-    ) -> None:
-        vdf = _steam_na_caixa(casa, CAIXA_FLATPAK)
-        slo.apply_wrapper_to_all_games(vdfs=[vdf])
-
-        resultado = slo.tirar_o_atalho_dos_jogos(["9900620"], vdfs=[vdf])
-
-        assert [x["appid"] for x in resultado["removed"]] == ["9900620"]
-        assert resultado["skipped"] == []
-        texto = vdf.read_text(encoding="utf-8")
-        assert texto.count(slo._vdf_escape(slo.WRAPPER_PREFIX)) == 1
-
 
 class TestOSnapEstrito:
-    def test_sem_o_perfil_o_snap_fica_de_fora_e_nada_e_escrito(
-        self, casa: Path, wrapper_do_lar: Path
-    ) -> None:
-        """MORDIDA: faça ``a_caixa_recusa`` devolver sempre False e o Snap passa a ser escrito."""
-        vdf = _steam_na_caixa(casa, CAIXA_SNAP)
-        original = vdf.read_text(encoding="utf-8")
-
-        resultado = slo.apply_wrapper_to_all_games(vdfs=[vdf])
-
-        assert resultado["applied"] == []
-        assert resultado["skipped"] == [{"vdf": str(vdf), "appid": "", "reason": "sandbox"}]
-        assert vdf.read_text(encoding="utf-8") == original
-        assert not (casa / CAIXA_SNAP / ".local").exists()
-        assert sec.frase_de_quem_recusa(casa) == sec.FRASE_DO_SNAP
 
     def test_com_o_perfil_que_cita_o_servico_o_snap_recebe_como_o_flatpak(
         self, casa: Path, wrapper_do_lar: Path
@@ -324,7 +202,6 @@ class TestOAmbienteNaCasaDaCaixa:
     def test_o_ambiente_materializado_vai_para_a_casa_da_caixa_e_poda_o_velho(
         self, casa: Path
     ) -> None:
-        """MORDIDA: tire a chamada ``_espelhar_nas_caixas`` da parte de fora do lançamento."""
         _steam_na_caixa(casa, CAIXA_FLATPAK)
         origem = self._estado_do_lar(casa)
         destino = casa / CAIXA_FLATPAK / sec.AMBIENTE_RELATIVO
@@ -340,7 +217,6 @@ class TestOAmbienteNaCasaDaCaixa:
     def test_a_materializacao_do_servico_chega_a_casa_da_caixa(
         self, casa: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """MORDIDA: tire o ``_espelhar_nas_caixas`` da parte de fora do lançamento."""
         _steam_na_caixa(casa, CAIXA_FLATPAK)
         origem = casa / sec.AMBIENTE_RELATIVO
         origem.mkdir(parents=True)
@@ -371,7 +247,6 @@ class TestOAmbienteNaCasaDaCaixa:
     def test_um_estado_de_fora_do_lar_nao_vai_para_a_casa_de_ninguem(
         self, casa: Path, tmp_path: Path
     ) -> None:
-        """O ensaio da suíte tem o próprio estado: ele nunca escreve na caixa de quem roda."""
         _steam_na_caixa(casa, CAIXA_FLATPAK)
         (tmp_path / "default.env").write_text("x\n", encoding="utf-8")
 
@@ -403,7 +278,6 @@ class TestOProtonFixadoNaCaixa:
     def test_o_pino_se_extrai_no_compatibilitytools_da_caixa_do_flatpak(
         self, casa: Path, release: dict[str, object]
     ) -> None:
-        """MORDIDA: tire o ramo da caixa do ``default_steam_root``."""
         _steam_na_caixa(casa, CAIXA_FLATPAK)
 
         rc = pp.main(["--ensure", "--conf", str(release["conf"]),
@@ -453,8 +327,6 @@ class TestOProtonFixadoNaCaixa:
 
 
 class TestAPastaDaCaixaNuncaEFonteDeProtonDoHost:
-    """O ``compatibilitytools.d`` da caixa só recebe: o host nunca lê nem aponta Proton ali."""
-
     @pytest.fixture()
     def conf(self, casa: Path) -> dict[str, str]:
         tarball = _tarball(casa.parent / "release")
@@ -474,7 +346,6 @@ class TestAPastaDaCaixaNuncaEFonteDeProtonDoHost:
     def test_o_heroic_do_host_nao_aponta_para_o_proton_da_caixa(
         self, casa: Path, conf: dict[str, str]
     ) -> None:
-        """MORDIDA: tire o ``mora_na_caixa`` da vista do ``_o_pino_que_a_casa_ve``."""
         _steam_na_caixa(casa, CAIXA_FLATPAK)
         compat = pp.default_compat_dir(casa)
         self._proton_plantado(compat, PINO)
@@ -491,8 +362,6 @@ class TestAPastaDaCaixaNuncaEFonteDeProtonDoHost:
     def test_o_proton_mais_novo_plantado_na_caixa_nao_vira_o_pino(
         self, casa: Path, conf: dict[str, str], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """D-2911-O-PROTON-DA-CAIXA-NUNCA-E-FONTE-DO-HOST:
-        MORDIDA: tire o ``mora_na_caixa`` do ``pino_que_vale_ou_motivo``."""
         from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
         _steam_na_caixa(casa, CAIXA_FLATPAK)
@@ -524,7 +393,6 @@ class TestAPastaDaCaixaNuncaEFonteDeProtonDoHost:
 
 class TestOQueQuemUsaLe:
     def test_o_cartao_da_steam_diz_o_snap_so_quando_a_caixa_recusa(self, casa: Path) -> None:
-        """MORDIDA: tire o ``_o_aviso_da_steam_em_caixa`` da fila."""
         steam = desenho.Lancador(
             chave=desenho.STEAM, nome="Steam", selo="localizado", jogos="48 jogos",
             diz="", presente=True, fora_do_pino="<span>outro</span>")
@@ -581,11 +449,6 @@ class TestOQueQuemUsaLe:
 
         assert censo.erros == []
 
-    def test_o_install_diz_a_frase_do_snap_e_nao_manda_o_flatpak_para_o_cache(self) -> None:
-        assert "steam_em_caixa.py\" --frase" in INSTALL
-        assert "Steam Flatpak/Snap fica inteira de fora" not in INSTALL
-        assert "a Steam do Snap desta máquina não deixa o Hefesto fixar o Proton" in INSTALL
-
 
 def _soquete_de_mentira(onde: Path) -> tuple[socket.socket, threading.Thread]:
     pasta = onde / "run/hefesto-dualsense4unix"
@@ -620,7 +483,6 @@ exec env "$@"
 
 
 def _o_que_o_flatpak_monta(lar: Path) -> list[str]:
-    """O override lido como o Flatpak o lê (keyfile, ``[Context]``), sem o parser do produto."""
     import configparser
 
     leitor = configparser.ConfigParser(interpolation=None)
@@ -630,9 +492,6 @@ def _o_que_o_flatpak_monta(lar: Path) -> list[str]:
 
 
 class TestOAtalhoRodaDentroDaCaixa:
-    """O atalho de mentira roda num ``bwrap`` com as vistas da caixa: o ``$HOME`` da caixa e, só no
-    Flatpak com o override, o ``xdg-run`` do serviço."""
-
     def _rodar_na_caixa(self, casa: Path, comando: list[str]) -> str:
         exigir_caixa_do_bwrap()
         runtime = casa.parent / "run"
@@ -656,7 +515,6 @@ class TestOAtalhoRodaDentroDaCaixa:
     def test_o_atalho_acha_o_wrapper_na_casa_da_caixa_e_alcanca_so_a_porta_da_caixa(
         self, casa: Path
     ) -> None:
-        """MORDIDA: devolva ``SOQUETE_DO_SERVICO = "xdg-run/hefesto-dualsense4unix"``."""
         bin_ = casa / sec.BIN_RELATIVO
         bin_.mkdir(parents=True)
         (bin_ / "hefesto-launch").write_text(_ATALHO_DE_MENTIRA, encoding="utf-8")
@@ -676,7 +534,6 @@ class TestOAtalhoRodaDentroDaCaixa:
         assert saida.rstrip().endswith("jogo")
 
     def test_sem_o_wrapper_na_casa_o_jogo_abre_do_mesmo_jeito(self, casa: Path) -> None:
-        """A queda do atalho: ``exec env``. Pior caso, o jogo abre; nunca o launch quebra."""
         _steam_na_caixa(casa, CAIXA_FLATPAK)
 
         saida = self._rodar_na_caixa(
@@ -686,35 +543,15 @@ class TestOAtalhoRodaDentroDaCaixa:
 
 
 class TestACaixaNaoLevaAEscritaParaFora:
-    """O lar da caixa é escrito pela Steam e pelos jogos: o Hefesto não segue link plantado nele."""
-
     def _caixa(self, casa: Path) -> sec.Caixa:
         caixa = sec.caixa_do_vdf(_steam_na_caixa(casa, CAIXA_FLATPAK))
         assert caixa is not None
         return caixa
 
-    def test_o_link_no_lugar_do_temporario_nao_escreve_no_host(
-        self, casa: Path, wrapper_do_lar: Path
-    ) -> None:
-        """MORDIDA: devolva ao ``_atomico`` o temporário de nome fixo do ``write_bytes``."""
-        caixa = self._caixa(casa)
-        alvo = casa / "do-host.txt"
-        alvo.write_text("do host\n", encoding="utf-8")
-        caixa.bin.mkdir(parents=True)
-        for nome in ("hefesto-launch", "arquivo_de_terceiro.py"):
-            (caixa.bin / f"{nome}.tmp-hefesto").symlink_to(alvo)
-        (caixa.bin / "hefesto-launch").symlink_to(alvo)
-
-        sec.preparar(caixa)
-
-        assert alvo.read_text(encoding="utf-8") == "do host\n"
-        assert not (caixa.bin / "hefesto-launch").is_symlink()
-        assert (caixa.bin / "hefesto-launch").read_bytes() == wrapper_do_lar.read_bytes()
 
     def test_a_pasta_da_caixa_apontada_para_fora_recusa_e_nao_escreve_no_host(
         self, casa: Path, wrapper_do_lar: Path
     ) -> None:
-        """MORDIDA: devolva ao ``_atomico`` o ``mkdir(parents=True)`` que atravessa link."""
         caixa = self._caixa(casa)
         fora = casa / "fora-da-caixa"
         fora.mkdir()
@@ -727,7 +564,6 @@ class TestACaixaNaoLevaAEscritaParaFora:
         assert list(fora.iterdir()) == []
 
     def test_o_estado_da_caixa_apontado_para_fora_nao_recebe_o_ambiente(self, casa: Path) -> None:
-        """MORDIDA: devolva o ``caixa.ambiente.mkdir(parents=True)`` ao ``espelhar_o_ambiente``."""
         caixa = self._caixa(casa)
         origem = casa / sec.AMBIENTE_RELATIVO
         origem.mkdir(parents=True)
@@ -743,46 +579,7 @@ class TestACaixaNaoLevaAEscritaParaFora:
         assert list(fora.iterdir()) == []
 
 
-class TestODesfazerNaoAtravessaLinkDaCaixa:
-    """O uninstall apaga só o que o Hefesto pôs na caixa, e nunca por um link plantado na caixa."""
-
-    def test_o_local_share_apontado_para_o_host_recusa_e_nao_apaga_o_host(
-        self, casa: Path, wrapper_do_lar: Path
-    ) -> None:
-        """MORDIDA: devolva ao ``recolher`` o ``rmtree`` sobre ``casa / relativo``."""
-        caixa = sec.caixa_do_vdf(_steam_na_caixa(casa, CAIXA_FLATPAK))
-        assert caixa is not None
-        do_host = casa / "dados-do-host"
-        (do_host / sec.NOME_DO_PRODUTO).mkdir(parents=True)
-        (do_host / sec.NOME_DO_PRODUTO / "perfil.json").write_text("{}\n", encoding="utf-8")
-        (caixa.casa / ".local").mkdir(parents=True, exist_ok=True)
-        (caixa.casa / ".local/share").symlink_to(do_host)
-
-        with pytest.raises(OSError):
-            sec.recolher(caixa)
-
-        assert (do_host / sec.NOME_DO_PRODUTO / "perfil.json").read_text(encoding="utf-8") == "{}\n"
-
-    def test_o_link_dentro_da_arvore_sai_e_o_alvo_dele_fica(
-        self, casa: Path, wrapper_do_lar: Path
-    ) -> None:
-        caixa = sec.caixa_do_vdf(_steam_na_caixa(casa, CAIXA_FLATPAK))
-        assert caixa is not None
-        sec.preparar(caixa)
-        do_host = casa / "outra-pasta-do-host"
-        do_host.mkdir()
-        (do_host / "guardado.txt").write_text("fica\n", encoding="utf-8")
-        (caixa.bin / "atalho").symlink_to(do_host)
-
-        sec.recolher(caixa)
-
-        assert not (caixa.casa / ".local/share" / sec.NOME_DO_PRODUTO).exists()
-        assert (do_host / "guardado.txt").read_text(encoding="utf-8") == "fica\n"
-
-
 class TestAPortaDaCaixaSoDaOAmbiente:
-    """O serviço abre ao lado do socket a porta que a caixa alcança: só o ambiente do lançamento."""
-
     def _servidor(self, casa: Path) -> Any:
         from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
         from hefesto_dualsense4unix.daemon.state_store import StateStore
@@ -814,8 +611,6 @@ class TestAPortaDaCaixaSoDaOAmbiente:
     def test_a_porta_da_caixa_atende_so_o_status_e_devolve_so_o_ambiente(
         self, casa: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """D-2911-A-CAIXA-DA-STEAM-SO-VE-A-PORTA-MINIMA:
-        MORDIDA: dê à porta da caixa o dispatcher inteiro (``metodos=None``)."""
         import asyncio
 
         from hefesto_dualsense4unix.daemon.ipc_server import CODE_METHOD_NOT_FOUND

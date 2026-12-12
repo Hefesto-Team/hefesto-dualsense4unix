@@ -1,26 +1,4 @@
 #!/usr/bin/env python3
-"""O pacote da aba `05` Vibração.
-
-CORRIGIDO EM 01/09/2026. O que estava aqui:
-
-    "motor-esq: o valor por motor — o daemon publica a política da mesa, não o
-     motor"
-
-Está errado, e o próprio daemon desmente: `rumble_ff.per_vpad[]` traz
-`last_weak` e `last_strong` — **os dois motores, por gamepad virtual** — além de
-`ff_maior_pedido: [weak, strong]`, `rumble_no_fisico` e a contagem de plays.
-Medido no daemon do usuário, com o DualSense no cabo.
-
-O DualSense tem DOIS motores e eles não são "esquerdo e direito" por acaso: o
-`strong` é o motor pesado e o `weak` o leve — a nomenclatura vem do protocolo de
-force-feedback do evdev, e é a que o produto usa de ponta a ponta. A tela fala
-"esquerdo/direito" porque é onde eles ficam no plástico.
-
-O QUE DE FATO NÃO TEM DONO: nada. O que a aba mostra é o pedido que o JOGO fez
-(o que chegou ao gamepad virtual), e não a corrente que passou no motor — isso o
-aparelho não devolve. É uma ressalva sobre o SIGNIFICADO do número, não sobre a
-existência dele, e a tela a carrega no `title`.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -49,24 +27,6 @@ SEM_DONO: dict[str, str] = {}
 
 
 def _plastico_do_item(controle: dict[str, Any]) -> str:
-    """O `#hex` da cor do plástico daquele controle, ou `""` quando não se sabe.
-
-    O item de mesa traz o SLUG (`mesa_viva.mesa_do_estado`, campo `cor`), e o
-    dono da tradução slug → cor é `monta.cor_da_zona`, que LÊ o `<style>` que o
-    `gerar_cores_do_dualsense.py` escreveu no SVG. Digitar um hexadecimal aqui
-    seria a segunda lista de cores que o `docs/data/cores-do-dualsense.csv`
-    existe para não ter.
-
-    VAZIO É RESPOSTA, e é a mais comum no ensaio: pelo rádio o mapa de canais
-    diz `identidade.cor_do_aparelho = não`, o `LeitorDeCor` guarda `None`, e o
-    item chega com `cor = ""`. Devolver `""` faz o pintor APAGAR a variável — a
-    moldura cai no tom neutro em vez de ficar com a cor do desenho.
-
-    `cor_da_zona` LEVANTA `SystemExit` num slug que não existe, e `SystemExit`
-    não é `Exception`: os dois entram no `except` de propósito. Um colorway novo
-    no aparelho do usuário não pode derrubar a aba inteira — ele deixa a moldura sem
-    cor, que é o mesmo caminho do "não sei".
-    """
     slug = str(controle.get("cor") or "")
     if not slug:
         return ""
@@ -79,43 +39,13 @@ def _plastico_do_item(controle: dict[str, Any]) -> str:
 
 
 def teto_da_barra() -> int:
-    """O 100% da barra "Personalizado", em pontos percentuais. Hoje: **200**.
-
-    **DECISÃO, 03/09/2026:** *"0 a 200%, e grava na hora."* A barra deixou
-    de ser leitura e virou um `<input type=range>` que o usuário arrasta
-    (:func:`intensidade`), e o teto do que se pode PEDIR é o do multiplicador
-    personalizado — não o do degrau `Máximo`.
-
-    O NÚMERO NÃO SE DIGITA, e o dono é o esquema do perfil:
-    `RUMBLE_CUSTOM_MULT_MAX` = 2,0 é quem RECUSA o que passa dele, nas duas
-    bordas (`RumbleConfig` e `ControllerRumbleOverride`). Escrever `200` aqui
-    seria a segunda verdade, e o `150` que a aba usava até ontem já era
-    exatamente isso: a segunda cópia de `RUMBLE_POLICY_MULT["max"]`.
-
-    **NÃO É `app/telas/vibracao.teto_da_barra()`, e a diferença é o ponto.**
-    Aquela função é o teto da ESCADA — o quanto o degrau mais alto pede —, e
-    continua sendo o que a janela estável desenha. Esta é o teto do que se pode
-    ARRASTAR. Enquanto a barra era leitura os dois coincidiam; a partir do
-    momento em que o usuário arrasta, deixaram de coincidir, e usar o da escada faria
-    a barra encher aos 150% e ficar cheia até os 200 — escondendo um quarto do
-    que o produto aceita.
-
-    O MESMO DONO ESTÁ NO GERADOR (`aba05.TETO`), e é de propósito: um lê para
-    desenhar o `max` do `<input>`, o outro para calcular a largura e o `Máx`.
-    Dois leitores, uma fonte.
-    """
     from hefesto_dualsense4unix.profiles.schema import RUMBLE_CUSTOM_MULT_MAX
 
     return round(RUMBLE_CUSTOM_MULT_MAX * 100)
 
 
-
 def _escolha_da_lista(overrides: dict[str, Any], uniq: str, campo: str,
                       lista: tuple[str, ...], estilo: object) -> str:
-    """O que uma das duas listas vale para ESTE controle, pelo dono (`escolha_que_vale`).
-
-    A escolha guardada vale como está; sem escolha, «Do estilo» num perfil com estilo e «—» sem.
-    """
     dele = overrides.get(_chave_no_perfil(uniq)) or overrides.get(uniq) or {}
     seu = dele.get("rumble") if isinstance(dele, dict) else None
     valor = seu.get(campo) if isinstance(seu, dict) else None
@@ -123,21 +53,12 @@ def _escolha_da_lista(overrides: dict[str, Any], uniq: str, campo: str,
 
 
 def _chave_no_perfil(uniq: str) -> str:
-    """O `uniq` na grafia com que o PERFIL o guarda — doze hexa, ou `""`."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     return norm_mac(str(uniq or "").strip()) or ""
 
 
 def _haptica_do_controle(state: dict[str, Any], uniq: str) -> tuple[int, bool]:
-    """``(haptica_pct, alcança)`` deste controle, do `state_full`.
-
-    A-LINHA-DA-HAPTICA-POR-AUDIO-NA-VIBRACAO-01, 29/09/2026. O número é o do
-    dono do ganho (`daemon.ganho_da_haptica`), que o daemon publica por
-    controle; sem ele vale o `haptica_pct_padrao` publicado ao lado, e só o
-    daemon velho, que não publica nenhum dos dois, cai no padrão do esquema.
-    ``alcança`` é falso onde o Hefesto não está no caminho do controle.
-    """
     padrao = state.get("haptica_pct_padrao")
     if not isinstance(padrao, int) or isinstance(padrao, bool):
         from hefesto_dualsense4unix.profiles.schema import HAPTICA_PCT_PADRAO
@@ -158,7 +79,6 @@ def _haptica_do_controle(state: dict[str, Any], uniq: str) -> tuple[int, bool]:
 
 
 def _haptica_no_ar(state: dict[str, Any], uniq: str) -> bool:
-    """O `haptica_no_ar` deste controle no `state_full`; sem ele, apagada."""
     chave = _chave_no_perfil(uniq)
     for c in state.get("controllers") or ():
         if not isinstance(c, dict):
@@ -170,50 +90,10 @@ def _haptica_no_ar(state: dict[str, Any], uniq: str) -> bool:
 
 
 def _perfil_ativo(ctx: Contexto) -> dict[str, Any]:
-    """O perfil ATIVO inteiro, cru do disco. `{}` quando não há.
-
-    CRU E SEM PYDANTIC de propósito — é o que `pacotes/perfil.ativo` entrega, e
-    a razão está escrita lá: validar aqui só serviria para LEVANTAR a aba
-    inteira por causa de um campo que o esquema ainda não conhece, e a tela
-    congelaria sem dizer por quê.
-
-    LÊ O DISCO A CADA TIQUE, e é o que a aba Conexões já faz para o mesmo dado
-    (`a08_conexoes._teto_do_controle`). O `state_full` **não publica override
-    por controle nenhum** — nem o de vibração, nem o dos LEDs —, então o disco é
-    a única fonte que existe. Um perfil é um JSON de alguns kB; dois tiques por
-    segundo cabem.
-
-    **DEVOLVE O ARQUIVO INTEIRO, E NÃO SÓ O `controllers` — 04/09/2026.** A função
-    era `_overrides_do_perfil`, e devolvia só aquele bloco; a ressalva da mesa
-    em `Auto` (:func:`_ressalva_da_mesa`) precisa do bloco `rumble` do MESMO
-    arquivo, e duas funções abrindo o mesmo JSON no mesmo tique seriam duas
-    leituras de disco por tique para responder o que uma já tinha na mão.
-
-    O NOME SE PERGUNTA AO DONO — costura da ONDA D, 06/09/2026, e é a metade
-    que a `PERFIL-MODO-01` não alcançou. Aqui estava::
-
-        nome = ctx.state.get("active_profile") or ""
-        return _perfil.ativo(nome) if nome else {}
-
-    O `if nome else {}` DECIDIA ANTES DO DONO: com o daemon respondendo
-    ``active_profile: null`` — o estado da máquina do usuário — a guarda saía com `{}`
-    sem nunca chamar `perfil.ativo`, então a cura que ensinou o dono a olhar
-    também o marcador em disco não chegava a esta aba. `nome_do_ativo` resolve as
-    duas pernas (o daemon primeiro, o disco depois) e devolve `""` só quando
-    ninguém está valendo — e `perfil.ativo("")` já responde `{}` por si.
-    """
     return _perfil.ativo_que_vale(_perfil.nome_do_ativo(getattr(ctx, "state", None)))
 
 
 def _ressalva_da_mesa(perfil: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
-    """A linha que diz a força própria GRAVADA que não chega ao motor; ``""`` quando não há.
-
-    Acende só com a força do perfil em ``auto`` e ao menos uma peça da mesa com força própria
-    (:func:`profiles.manager.peca_com_forca_propria`, o mesmo predicado com que o produto a pula
-    em ``_controllers_to_rumble_scales``). Conta só os ``uniq`` da mesa de agora, nas duas grafias
-    do endereço, e fica na tela enquanto a condição existir, ao lado do recado do clique
-    (:func:`_aplicar_a_forca`).
-    """
     from hefesto_dualsense4unix.profiles.manager import peca_com_forca_propria
 
     if str((perfil.get("rumble") or {}).get("policy") or "") != "auto":
@@ -237,19 +117,6 @@ def _ressalva_da_mesa(perfil: dict[str, Any], mesa: list[dict[str, Any]]) -> str
 
 
 def _quanto_multiplica(pct: dict[str, Any], barra: int | None) -> str:
-    """A frase que diz o efetivo deste motor — `barra x degrau`.
-
-    **VIBRA-MULT-01, 09/09/2026.** A leitura responde, sem um clique, a pergunta que
-    a queixa de uso fazia: o motor esquerdo está multiplicando pela força?
-
-    CALA QUANDO NÃO SABE, que é a regra desta casa para campo sem informação:
-    sem degrau conhecido (uma política fora das cinco) não há produto a
-    afirmar, e uma frase com `—` no meio é pior que silêncio.
-
-    O NÚMERO SAI INTEIRO quando é redondo — `75%`, não `75.0%`: a tela desta
-    aba imprime porcentagem sem casa em toda parte, e uma casa decimal aqui
-    faria a dica parecer mais precisa do que o degrau que a origina.
-    """
     if not pct.get("sabe") or barra is None:
         return ""
     degrau = float(str(pct.get("n", "")).rstrip("%") or 0)
@@ -269,35 +136,12 @@ FRASE_DO_PADRAO = (
 
 
 def _texto_da_barra(valor: int, padrao: bool) -> str:
-    """O que o número da barra diz: «Padrão» travado, «Desligado» no zero, ou o valor."""
     if padrao:
         return PALAVRA_DO_PADRAO
     return PALAVRA_DO_ZERO if int(valor) <= 0 else str(valor)
 
 
 def _barras_dos_motores(state: dict[str, Any], uniq: str) -> dict[str, int]:
-    """``{"e": forte_pct, "d": fraco_pct}`` DESTE controle, do `state_full`.
-
-    **É A METADE QUE LÊ DE VOLTA** o que :func:`motor` grava — e sem essa a aba
-    desenha a barra onde o motor ESTAVA, não onde está. A fonte é
-    `state_full.rumble_motores`, publicada pela ONDA1-D2 em 04/09/2026, e é
-    **o mesmo mapa que `apply_game_rumble` multiplica**
-    (`gamepad._motores_do_perfil_ativo`, memoizado pelo nome do perfil). Ler o
-    disco aqui por conta própria poderia pintar um número que o motor não está
-    usando — que é o "aplicado" falso que esta casa passou 04/09 arrancando.
-
-    **O PADRÃO NÃO SE DIGITA:** a peça sem opinião **não entra no mapa** (mesma
-    disciplina do `set_rumble_scales`), e o valor da escrita chega ao lado, em
-    `rumble_motor_pct_padrao`. Escrever `100` aqui seria a segunda cópia do
-    `MOTOR_PCT_PADRAO` do esquema — e a segunda diverge no dia em que a primeira
-    mudar.
-
-    AS DUAS GRAFIAS DE CHAVE, como em :func:`_forca_da_coluna`: o daemon chaveia
-    pelo MAC normalizado (`gamepad._chave_da_peca`), e a mesa pode trazer o
-    endereço com dois-pontos. Sem as duas, o mapa fica **mudo em silêncio** —
-    que é o defeito que o próprio `_chave_da_peca` nasceu para evitar do outro
-    lado da ponte.
-    """
     padrao = state.get("rumble_motor_pct_padrao")
     if not isinstance(padrao, int) or isinstance(padrao, bool):
         from hefesto_dualsense4unix.profiles.schema import MOTOR_PCT_PADRAO
@@ -319,18 +163,6 @@ def _barras_dos_motores(state: dict[str, Any], uniq: str) -> dict[str, int]:
 
 
 def _forca_propria(overrides: dict[str, Any], uniq: str) -> tuple[str, Any] | None:
-    """A força que ESTE controle guarda só para ele, ou ``None`` quando herda.
-
-    **É O QUE A DECISÃO [05] PRECISA E NÃO EXISTIA** — 04/09/2026: a
-    coluna sem ajuste próprio deixa de acender degrau e passa a apontar para
-    essa linha, e o herdado fica óbvio sem uma palavra a mais. Até hoje as duas
-    coisas tinham a MESMA cara na tela: um degrau que o usuário escolheu para aquele
-    controle e um degrau que o Hefesto está usando porque a mesa manda.
-
-    A REGRA É A DO PRODUTO, e é um campo só: `policy` escrita no override vence;
-    sem a escrita, herda. É o desvio de `profiles/manager._controllers_to_rumble_scales`
-    (:func:`profiles.manager.peca_com_forca_propria`).
-    """
     dele = overrides.get(_chave_no_perfil(uniq)) or overrides.get(uniq) or {}
     seu = dele.get("rumble") if isinstance(dele, dict) else None
     if isinstance(seu, dict) and seu.get("policy"):
@@ -338,54 +170,8 @@ def _forca_propria(overrides: dict[str, Any], uniq: str) -> tuple[str, Any] | No
     return None
 
 
-def _forca_da_coluna(overrides: dict[str, Any], uniq: str,
-                     state: dict[str, Any]) -> tuple[str, Any]:
-    """`(policy, custom_mult)` que ESTA coluna está pedindo — a própria, ou a da mesa.
-
-    **É A METADE QUE PINTA da decisão de 03/09/2026** — *"construir por
-    controle"*. A outra é :func:`_gravar_a_forca`, e sem esta a tela mentiria
-    logo depois do primeiro clique: o override vai para o PERFIL, o
-    `state_full` continua publicando só o `rumble_policy` da mesa, e as quatro
-    colunas voltariam a acender o mesmo degrau um tique depois de o usuário escolher
-    quatro diferentes.
-
-    A PRECEDÊNCIA É A DO PRODUTO, campo por campo: override com `policy`
-    escrita vence; sem a escrita, herda o global. É a mesma regra de
-    `profiles/manager._controllers_to_rumble_scales`, que desvia por
-    `cfg.rumble is None` e pela `policy` legível
-    (:func:`profiles.manager.peca_com_forca_propria`).
-
-    AS DUAS GRAFIAS DE CHAVE, e a segunda não é paranoia: `perfil.ativo` lê o
-    JSON **sem** o pydantic, então um arquivo editado à mão pode trazer
-    `aa:bb:…` — que o loader só canoniza quando alguém o CARREGA. É o mesmo
-    cuidado do `a08_conexoes._teto_do_controle`.
-    """
-    politica, custom, _ = _forca_em_vigor(overrides, uniq, state)
-    return politica, custom
-
-
 def _forca_em_vigor(overrides: dict[str, Any], uniq: str,
                     state: dict[str, Any]) -> tuple[str, Any, bool]:
-    """`(policy, custom_mult, é própria?)` — **o dono único de "qual degrau vale"**.
-
-    **NASCEU DA VIBRA-ACESA-01, 17/09/2026, e o defeito que fecha é de
-    DUPLICIDADE.** A mesma pergunta tinha duas bocas: `pacote_da_coluna`
-    repetia o desvio de :func:`_forca_propria` na própria linha em que montava a
-    coluna, e :func:`_forca_da_coluna` o montava de novo para o gesto. As duas
-    respondiam a mesma coisa por caminhos separados, e
-    :func:`_aplicar_a_forca` comparava UMA com a OUTRA — que é a forma clássica
-    desta casa de fabricar um buraco.
-
-    A TERCEIRA CASA DA TUPLA É O QUE FALTAVA À TELA: a precedência já era
-    conhecida, mas a PROCEDÊNCIA morria dentro da função. Quem pinta precisa
-    saber se aquele degrau é escolha do usuário para este controle ou herança do
-    ajuste geral — são coisas diferentes e tinham a mesma cara.
-
-    A REGRA É A DO PRODUTO, e continua sendo um campo só: override com `policy`
-    escrita vence; sem a escrita, herda o global. É o mesmo desvio de
-    `profiles/manager._controllers_to_rumble_scales`
-    (:func:`profiles.manager.peca_com_forca_propria`).
-    """
     propria = _forca_propria(overrides, uniq)
     if propria is not None:
         politica, custom = propria
@@ -395,53 +181,6 @@ def _forca_em_vigor(overrides: dict[str, Any], uniq: str,
 
 
 def _pct_da_coluna(policy: str, custom: Any) -> dict[str, str]:
-    """A barra do multiplicador DESTA coluna: largura, número e o `sabe`.
-
-    A CONTA NÃO NASCE AQUI. `app/telas/vibracao._pedido_da_politica` é a mesma
-    linha da janela estável (`rumble_actions._pintar_a_linha_do_teto:537`) —
-    `custom_mult if policy == "custom" else _POLICY_MULT.get(policy)` — e a conta
-    recebe um dicionário com as duas chaves. Passar `{"rumble_policy": …,
-    "rumble_mult_applied": …}` **não é forjar um estado**: são os nomes que o
-    daemon dá aos mesmos dois valores, e para `custom` o `rumble_mult_applied`
-    do daemon É o multiplicador personalizado. Redigitar `_POLICY_MULT[policy]
-    * 100` aqui seria a segunda tabela de degraus que `_escada()` existe para
-    não ter.
-
-    ESTA FUNÇÃO SUCEDE A `_pct_do_pedido`, e herda a medição que a decidiu —
-    a nota sai daqui inteira porque é decisão medida, não número errado.
-
-    **O NÚMERO ESTAVA MORTO, e a medição é de 03/09/2026, contra o daemon
-    do usuário.** `pacote_da_coluna` montava esta barra a partir de
-    `state_full.rumble_mult_applied`, que é o `daemon._last_auto_mult`. Cliquei
-    os QUATRO degraus pela mesma porta que o botão da coluna usava então
-    (`rumble_policy_set_checked`), esperei meio segundo e reli o `state_full`::
-
-        policy_set(max       ) → policy='max'        applied=0.7
-        policy_set(economia  ) → policy='economia'   applied=0.7
-        policy_set(auto      ) → policy='auto'       applied=0.7
-        policy_set(balanceado) → policy='balanceado' applied=0.7
-
-    O daemon obedeceu as quatro vezes — a política mudou —, e o número que a
-    tela mostra **não se moveu uma vez**. Com `rumble_policy='balanceado'`
-    (multiplicador 1,0) a aba escrevia `70%`, pintava o trilho em 46,7% e
-    deixava o `Máx` apagado no `max`. A própria dica do degrau, duas linhas acima na
-    mesma tela, promete o contrário: *"Economia 30% · Balanceado 100% · Máximo
-    150%"*.
-
-    O PRODUTO JÁ SABIA, por escrito: `daemon/lifecycle.py:3451-3457` conta que
-    `_last_auto_mult` fica **preso no default 0.7** em passthrough ocioso e que,
-    ao vivo, `policy=max` com `rumble_mult_applied=0.7` *"parecia atenuação real
-    do rumble do jogo"*. A aba publicava exatamente essa aparência.
-
-    `None` — política fora das cinco, ou `custom` sem multiplicador lido —
-    atravessa como o `—` de sempre: `_barra(None, …)` devolve `sabe = ""`, e
-    campo sem informação não acende o `Máx` nem afirma largura.
-
-    O QUE ISTO NÃO RESOLVE, e fica dito: no degrau `Auto` a barra diz **100%**,
-    que é o TETO dele — o mesmo número da janela estável — e não os 70% que a
-    cena do mockup ensina para uma bateria no meio. O valor vivo do Auto exige
-    um campo que o daemon não publica com honestidade hoje.
-    """
     pedido = _tela._pedido_da_politica(
         {"rumble_policy": policy, "rumble_mult_applied": custom})
     return _tela._barra(
@@ -456,22 +195,6 @@ CHEGADAS = ("haptica", "motores")
 
 @registrar("05-vibracao.html")
 def pacote(ctx: Contexto) -> dict[str, Any]:
-    """DELEGA para `app/telas/vibracao.pacote_da_mesa` — a camada do PRODUTO.
-
-    O produto devolve a barra em `%`, o número, o `sabe`, o plástico e o `treme` por motor; a
-    história da delegação está em docs/research/o-porque-dos-modulos.md, «o pacote da aba Vibração».
-
-    O QUE SOBRA AQUI é o ACHATAMENTO: o produto devolve `{"pct": {"w": "66.7%"}}`
-    e a tela endereça `data-campo="forca-pct"`. Traduzir a forma é da interface;
-    calcular o valor é do produto.
-
-    A ÚNICA CONTA QUE NÃO VEM DO `pacote_da_mesa` é a barra do multiplicador, e
-    vem de outra função do MESMO módulo do produto — ver
-    :func:`_pct_da_coluna`, com as quatro medições que a decidiram.
-
-    O nome `forca` não sai daqui (o número é `mult`): o porquê está em
-    docs/research/o-porque-dos-modulos.md, «o pacote da aba Vibração».
-    """
     import mesa_viva
 
 
@@ -504,7 +227,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
                          if pct.get("sabe") else ""),
             "forca-pct": str(pct.get("w", "")).rstrip("%"),
             "em-teste": "1" if uniq and uniq in em_teste() else "",
-            "padrao": "1" if padrao else "",  # (noqa-acento)
+            "padrao": "1" if padrao else "",
         }
         for lado, m in (col.get("motores") or {}).items():
             plano[f"motor-{lado}"] = m.get("n", "—")
@@ -568,7 +291,6 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
 
 
 def _identidade_do_modelo(item: dict[str, Any] | None, nomes: dict[str, str], pronta: str) -> str:
-    """A linha «Modelo» com o nome que o usuário deu (o `Alias`); sem nome, a que já vinha."""
     quem = o_nome_de(nomes, (item or {}).get("uniq"))
     if not item or not quem:
         return pronta
@@ -576,7 +298,6 @@ def _identidade_do_modelo(item: dict[str, Any] | None, nomes: dict[str, str], pr
 
 
 def _sem_marcacao(texto: str) -> str:
-    """Tira o HTML do produto: a tela nova escreve `textContent`, não `innerHTML`."""
     import re as _re
 
     sem_tags = _re.sub(r"<[^>]+>", "", texto)
@@ -587,13 +308,11 @@ from . import Batimento, coracao, gesto, largada  # noqa: E402
 
 PAR_DE_TESTE = (160, 220)
 
-_O_PULSO_SAIU = "07/09/2026 — o Testar virou estado; ver `_EM_TESTE`"
 
 _EM_TESTE: set[str] = set()
 
 
 def em_teste() -> frozenset[str]:
-    """Os `uniq` em teste agora. Leitura pura, para a tela e a régua."""
     return frozenset(_EM_TESTE)
 
 
@@ -601,12 +320,10 @@ _EM_TESTE_DA_HAPTICA: set[str] = set()
 
 
 def em_teste_da_haptica() -> frozenset[str]:
-    """Os `uniq` com o teste da háptica ligado agora. Leitura pura."""
     return frozenset(_EM_TESTE_DA_HAPTICA)
 
 
 def parar_o_teste_da_haptica(uniq: str | None = None) -> None:
-    """Apaga a marca do teste da háptica de `uniq`, ou de todos sem argumento."""
     if uniq is None:
         _EM_TESTE_DA_HAPTICA.clear()
         _BATEU_A_HAPTICA_EM.clear()
@@ -616,16 +333,6 @@ def parar_o_teste_da_haptica(uniq: str | None = None) -> None:
 
 
 def parar_o_teste(uniq: str | None = None) -> None:
-    """Apaga a marca do teste de `uniq`, ou de todos sem argumento.
-
-    DUAS PORTAS PRECISAM DISTO, e as duas são risco de verdade:
-
-    * a suíte, que roda os gestos no MESMO processo — um "Testar" de um caso
-      deixava a marca ligada e o arraste de barra do caso seguinte mandava
-      vibração que ninguém pediu (medido em 07/09/2026);
-    * o controle que SAI da mesa com o teste ligado. Sem apagar a marca, o
-      próximo arraste de barra tentaria vibrar um aparelho que não está aqui.
-    """
     if uniq is None:
         for um in list(_REPIQUE_DO_PADRAO):
             _cortar_o_repique(um)
@@ -644,7 +351,6 @@ _PONTOS_AO_VIVO: dict[str, tuple[int, int]] = {}
 
 
 def _cortar_o_repique(uniq: str) -> None:
-    """O padrão em repetição deste controle para, e o último passo já saiu quando volta."""
     repique = _REPIQUE_DO_PADRAO.pop(uniq, None)
     _PONTOS_AO_VIVO.pop(uniq, None)
     if repique is None:
@@ -656,7 +362,6 @@ def _cortar_o_repique(uniq: str) -> None:
 
 
 def _repetir_o_padrao(ctx: Contexto, p: Any, uniq: str, padrao: str, motores: str) -> None:
-    """O padrão volta do começo até o «Parar», com as barras de agora em cada passo."""
     _calar_o_teste_da_haptica(p, uniq)
     parar_o_teste(uniq)
     fim = threading.Event()
@@ -694,22 +399,6 @@ _BATEU_EM: dict[str, float] = {}
 
 @coracao
 def _bater_o_coracao_do_teste(ctx: Contexto, p: Any) -> dict[str, Batimento]:
-    """Diz ao daemon, a cada segundo, que a janela ainda segura os motores DE CADA teste.
-
-    NASCEU DA ORDEM, 15/09/2026: o testar e o parar são sobre o teste naquele
-    momento, e isso não interfere no jogo. O
-    "Testar" tira os motores do jogo e os devolve no "Parar" — e fechar a
-    janela, trocar de aba ou a janela morrer deixava o jogo mudo até a janela voltar
-    e clicar. O daemon solta o par que ninguém rebate
-    (`TETO_DO_RUMBLE_FIXADO_S`); o batimento é o que diz *"ainda estou aqui"*.
-
-    ELE NÃO MANDA VIBRAÇÃO NOVA. O par vem de :func:`_par_das_barras`, o mesmo
-    que o arraste reenvia, e cada controle em teste bate com o endereço dele.
-
-    ELE NÃO FALA COM O SERVIÇO (10/10/2026, OS-CORACOES-DA-VIBRACAO-NAO-SEGURAM-
-    A-JANELA-01): devolve um batimento por controle, e o despachante o roda na
-    fila daquele controle, fora do fio do GTK.
-    """
     batidas: dict[str, Batimento] = {}
     agora = _monotonic()
     for uniq in sorted(_EM_TESTE):
@@ -727,12 +416,6 @@ def _bater_o_coracao_do_teste(ctx: Contexto, p: Any) -> dict[str, Batimento]:
 
 
 def _rebater_o_teste(p: Any, uniq: str, weak: int, strong: int, lido_em: float) -> str:
-    """O batimento da vibração, já na fila do controle. Devolve a recusa, ou `""`.
-
-    O «Parar» que entrou na fila antes dele já tirou a marca: aí ele não manda nada.
-    E o gesto de barra que entrou antes dele já mandou o par novo depois que este
-    foi lido (`lido_em`): reenviar o velho desfaria o arraste até o próximo batimento.
-    """
     if uniq not in _EM_TESTE or _O_GESTO_MANDOU_O_PAR_EM.get(uniq, 0.0) > lido_em:
         return ""
     ok, motivo = _resposta(p.rumble_set_checked(weak, strong, uniq=uniq))
@@ -746,7 +429,6 @@ _BATEU_A_HAPTICA_EM: dict[str, float] = {}
 
 @coracao
 def _bater_o_coracao_da_haptica(ctx: Contexto, p: Any) -> dict[str, Batimento]:
-    """Rebate o teste da háptica de cada controle a cada segundo, pela fila dele."""
     batidas: dict[str, Batimento] = {}
     agora = _monotonic()
     for uniq in sorted(_EM_TESTE_DA_HAPTICA):
@@ -761,7 +443,6 @@ def _bater_o_coracao_da_haptica(ctx: Contexto, p: Any) -> dict[str, Batimento]:
 
 
 def _rebater_a_haptica(p: Any, uniq: str) -> str:
-    """O batimento da háptica, já na fila do controle. Devolve a recusa, ou `""`."""
     if uniq not in _EM_TESTE_DA_HAPTICA:
         return ""
     ok, corpo = p.haptica_testar(uniq, True)
@@ -775,13 +456,11 @@ def _rebater_a_haptica(p: Any, uniq: str) -> str:
 
 @largada
 def _largar_o_teste_da_haptica(p: Any) -> None:
-    """Cala os testes da háptica ao trocar de página e ao fim da janela."""
     for uniq in sorted(_EM_TESTE_DA_HAPTICA):
         _calar_o_teste_da_haptica(p, uniq)
 
 
 def _calar_o_teste_da_haptica(p: Any, uniq: str) -> None:
-    """O teste da háptica DESTE controle cala, e a marca cai. Os outros seguem."""
     if uniq not in _EM_TESTE_DA_HAPTICA:
         return
     parar_o_teste_da_haptica(uniq)
@@ -790,12 +469,6 @@ def _calar_o_teste_da_haptica(p: Any, uniq: str) -> None:
 
 
 def _devolver_ao_jogo(p: Any, uniq: str) -> None:
-    """Para os motores DESTE controle e devolve a mão dele ao jogo.
-
-    São os dois passos que o «Parar» sempre deu: parar sozinho fixa `(0, 0)` e o
-    laço do daemon re-afirma o silêncio, e o jogo ficaria mudo depois de um teste
-    (SPRINT-GAME-RUMBLE-01). Com `uniq`, nenhum dos dois toca no par dos outros.
-    """
     with contextlib.suppress(Exception):
         p.rumble_stop(uniq)
     with contextlib.suppress(Exception):
@@ -804,70 +477,18 @@ def _devolver_ao_jogo(p: Any, uniq: str) -> None:
 
 @largada
 def _largar_o_teste(p: Any) -> None:
-    """Devolve os motores ao jogo. Chamado ao trocar de página, ao esconder e ao fim da janela."""
     for uniq in sorted(_EM_TESTE):
         parar_o_teste(uniq)
         _devolver_ao_jogo(p, uniq)
 
 
 def _reduzido_pela_barra(valor: int, pontos: int) -> int:
-    """`valor` (0-255) reduzido pela barra daquele motor, e nunca fora da faixa."""
     return max(0, min(255, round(valor * int(pontos) / 100.0)))
 
 
 def _par_das_barras(
     ctx: Contexto, uniq: str, *, acabou_de_gravar: tuple[str, int] | None = None
 ) -> tuple[int, int]:
-    """`(weak, strong)` do teste DAQUELE controle, **reduzido pela barra de cada motor**.
-
-    **MEDIDO EM 09/09/2026 — VIBRA-MULT-01, e é a queixa de uso inteira:** na aba Vibração os
-    controles deslizantes não se multiplicavam (motor esquerdo vezes força, por controle). Duas
-    coisas estavam erradas, e a
-    segunda é a razão de a primeira nunca ter aparecido:
-
-    1. **Esta função lia duas chaves que o daemon não publica no bloco de onde
-       a função lia.** `last_weak` e `last_strong` moram no TOPO do `rumble_ff`
-       (`daemon/ipc_handlers.py:2386`), e o que chegava aqui era um bloco de
-       `per_vpad`, que não tem nem uma nem outra. As duas leituras davam `0`
-       sempre, o `if` caía sempre no :data:`PAR_DE_TESTE`, e o "Testar" mandava
-       `(160, 220)` **fizesse o usuário o que fizesse com as barras**. Medido com a
-       barra esquerda em ZERO: `rumble.set(160, 220)` — o motor que o usuário mandou
-       calar tremia igual ao outro.
-    2. **O caminho do rumble FIXADO não aplica a barra.**
-       `gamepad._mults_por_motor` — o dono da conta `degrau x barra` — tem UM
-       chamador, `gamepad.apply_game_rumble`, que é o FF do JOGO. O `rumble.set`
-       desta aba vai por `daemon/ipc_handlers._handle_rumble_set` ->
-       `apply_rumble_policy`, e o reassert de 5 Hz por
-       `daemon/subsystems/rumble.reassert_rumble` -> `_effective_mult`: os dois
-       aplicam **um fator só, o degrau, igual nos dois motores**. Mesmo com a
-       leitura curada, arrastar a barra não mudaria uma vírgula na mão do usuário.
-
-    **O QUE ESTA FUNÇÃO FAZ, e o que NÃO faz.** Reduz o par de teste
-    pela barra de cada motor, e **só isso**. O degrau continua sendo do daemon
-    nos três andares em que ele já morava — a política global em
-    `apply_rumble_policy`, a escala por controle em
-    `profiles/manager._controllers_to_rumble_scales` e o teto do card do cabo no
-    backend. O que a mão do usuário sente passa a ser `base x barra x degrau`: o mesmo
-    produto que `_mults_por_motor` monta para o jogo, com cada metade aplicada
-    por quem já a aplicava.
-
-    **É PROVISÓRIO — decisão de produto.** A cura que cobre TODOS os chamadores é do
-    lado do daemon (`_handle_rumble_set` e `reassert_rumble` passando por
-    `_mults_por_motor`), e os dois arquivos não são da posse desta sprint. Sem
-    a função, `hef test rumble` e o "Testar" da janela GTK continuam sem a barra —
-    está na entrega, com as linhas nomeadas.
-
-    A INVERSÃO É A ARMADILHA DESTE ASSUNTO: `weak` é o motor da DIREITA (`d`) e
-    `strong` o da ESQUERDA (`e`) — `core/backend_pydualsense.py:4295` faz
-    `setLeftMotor(strong)`. A tradução não se digita aqui: é de
-    `app/telas/vibracao.LADO_PARA_MOTOR`, e :func:`_barras_dos_motores` já
-    devolve o mapa na língua da tela.
-
-    `acabou_de_gravar` É O ARRASTE QUE AINDA NÃO VOLTOU: o `ctx` de um gesto é
-    o tique ANTERIOR à gravação, então reenviar lendo só o `state` faria a função
-    sentir o valor de antes do arraste — o "ao vivo" atrasado em um tique. Quem
-    grava sabe o que gravou e diz.
-    """
     weak, strong = PAR_DE_TESTE
     perfil = _perfil_ativo(ctx).get("controllers")
     politica, _, _ = _forca_em_vigor(perfil if isinstance(perfil, dict) else {}, uniq, ctx.state)
@@ -888,7 +509,6 @@ def _refrescar_o_teste(
     ctx: Contexto, p: Any, uniq: str, *,
     acabou_de_gravar: tuple[str, int] | None = None,
 ) -> None:
-    """Reenvia o par ao controle em teste — é o "ao vivo" que o usuário pediu."""
     if not uniq or uniq not in _EM_TESTE:
         return
     if not any(str(c.get("uniq") or "") == uniq for c in ctx.mesa):
@@ -913,38 +533,6 @@ FRASE_DO_CONTROLE_QUE_SAIU = (
 
 
 def _uniq(o: dict[str, Any]) -> str:
-    """O `uniq` do controle onde o usuário clicou. Vazio = clique solto, e recusa.
-
-    `""` NÃO vira "todos": sem alvo o `rumble.set` faz BROADCAST, e um "Testar"
-    sem dono sacudiria a mesa inteira. O desenho promete o contrário — *"Testar
-    faz este controle tremer até o Parar"*.
-
-    **ELE PASSOU A SABER A DIFERENÇA ENTRE DOIS FATOS — 05/09/2026, e a decisão
-    é de produto na `05-Q6`:** *"Parece erro. Não deveria ocorrer ajuste de gambiarra
-    sobre falha de produto nosso"*. Até aqui ele devolvia `""` para os dois, e
-    quem chamava escrevia a frase de UM — a do clique solto. O outro fato é o
-    controle que caiu, e a tela acusava o clique do usuário por ele.
-
-    O CAMINHO MEDIDO, e ele tem quatro degraus: o ouvinte manda `controle` = o
-    assento (`p1`..`p4`), lido do `dataset.controle` da coluna
-    (`hefesto_vivo.py`); o despachante traduz assento em `uniq` contra
-    `self._mesa_de_agora`; essa mesa é `ctx.mesa`, montada **só com quem está
-    conectado** (`mesa_viva.mesa_do_estado` → `app/mesa.py`, que filtra
-    `connected`); logo, para um controle que caiu, a tradução não acha nada e o
-    gesto chega com o assento e **sem** `uniq`. **O clique DISSE em qual
-    controle** — a coluna existe na tela, e o usuário clicou dentro.
-
-    A CURA MORA AQUI, e não dentro de um gesto, porque são TRÊS os
-    chamadores: :func:`_mirar` (que serve `testar` e `parar`),
-    :func:`intensidade` e :func:`motor`. Uma cura escrita dentro de um gesto
-    deixa a próxima pessoa remedindo o mesmo defeito nos outros — foi o que
-    esta casa pagou duas vezes em 05/09.
-
-    O CLIQUE SOLTO CONTINUA COM A FRASE DE SEMPRE: sem `controle` não há coluna,
-    e é a frase de quem chama que ensina o que fazer ("clique o botão dentro da
-    coluna…"). A frase varia por gesto de propósito — a do `forca` fala em degrau, a
-    do `motor` fala em barra —, e por isso continua com eles.
-    """
     uniq = str(o.get("uniq") or "")
     if uniq:
         return uniq
@@ -954,7 +542,6 @@ def _uniq(o: dict[str, Any]) -> str:
 
 
 def _resposta(r: Any) -> tuple[bool, str | None]:
-    """`(ok, motivo)` seja qual for a forma que a função da ponte devolveu."""
     if isinstance(r, tuple):
         ok = bool(r[0]) if r else False
         motivo = r[1] if len(r) > 1 else None
@@ -962,11 +549,8 @@ def _resposta(r: Any) -> tuple[bool, str | None]:
     return bool(r), None
 
 
-TETO_DA_LINHA_DA_FAIXA = 180
-
 SEPARADOR_DA_FAIXA = " · "
 
-TOM_DO_RECIBO = "recibo"
 
 FATO_DO_AJUSTE_GERAL = "voltou ao ajuste geral"
 
@@ -983,10 +567,8 @@ FRASE_DO_QUE_A_COLUNA_MOSTRA = (
 FRASE_DO_AJUSTE_GERAL = FATO_DO_AJUSTE_GERAL + ", e esta coluna vai mostrar %s."
 
 
-
 def _fator_no_motor(global_do_perfil: Any, policy: str | None,
                     custom: float | None) -> float | None:
-    """O fator que esta escolha registra contra o global do PERFIL. `None` = nenhum."""
     from hefesto_dualsense4unix.profiles.manager import fator_da_unidade
 
     return fator_da_unidade(
@@ -997,86 +579,6 @@ def _fator_no_motor(global_do_perfil: Any, policy: str | None,
 def _aplicar_a_forca(ctx: Contexto, p: Any, uniq: str,
                      policy: str, custom: float | None = None
                      ) -> dict[str, Any] | None:
-    """Grava a força daquele controle **e diz o que aconteceu com a força**.
-
-    **É A CURA DO SILÊNCIO DE 04/09/2026**, e o defeito tinha esta forma: o
-    gesto gravava no perfil, voltava sem levantar, e o piloto anotava
-    `("aplicou", "")`. Nos casos em que a escolha **não vira nada** — ou vira
-    algo que a coluna não vai mostrar — o usuário clicava, nada mudava na tela, e não
-    havia uma letra explicando. É a família de defeito que esta casa persegue:
-    *grava e não aplica, sem uma palavra*.
-
-    OS QUATRO DESFECHOS, e o quarto é a queixa de 17/09/2026:
-
-    1. **a escolha vira escala** (o caso comum) — silêncio, que é o certo: o
-       tique seguinte acende o degrau e a barra, e uma frase por clique bem
-       sucedido é ruído crônico. **O silêncio só é resposta quando a TELA
-       responde** — e era essa condição que faltava até 17/09: o desfecho 4
-       caía aqui, num tique que não acendia nada;
-    2. **a mesa está em `Auto`** — o produto PULA a peça, com log e razão
-       escrita, e a escolha fica esperando no disco. :data:`FRASE_DA_MESA_EM_AUTO`;
-    3. **a coluna vai mostrar OUTRO degrau** — e este só aparece LENDO DE VOLTA.
-       `with_controller_rumble` limpa o override em três casos (igual ao global
-       do perfil, `policy=None`, `auto`), e a coluna sem override cai no
-       `rumble_policy` da MESA (:func:`_forca_em_vigor`). Clicar "Auto" no P2
-       apagava o `max` dele e acendia "Balanceado" um tique depois, calado — o
-       botão que o usuário clicou não é o que fica aceso;
-    4. o clique no degrau que já valia (17/09/2026) saiu com os degraus em 20/10/2026
-       (O-GESTO-FORCA-DOS-DEGRAUS-DA-VIBRACAO-SAI-01): o trilho só manda `custom`, e o
-       arraste repetido é o desfecho 1 (o perfil não muda e a tela já mostra o número).
-
-    A CONFERÊNCIA É POR LEITURA DE VOLTA, e não por uma segunda cópia das regras
-    do produto: depois de gravar, esta função relê o mapa RESULTANTE pela MESMA
-    :func:`_forca_da_coluna` que pinta a tela, e compara com o que o usuário pediu.
-    Enquanto as três regras do `with_controller_rumble` estiverem escritas lá e
-    a leitura for a mesma da pintura, esta guarda não envelhece — nem no dia em
-    que o produto acrescentar a quarta.
-
-    DUAS FRASES PARA O MESMO DESFECHO, e a diferença é a CAUSA. Quando o degrau
-    clicado foi o `Auto`, a razão de a coluna mostrar outra coisa tem dono e
-    nome no produto — `rumble_actions.TEXTO_A_PECA_VOLTOU_AO_AJUSTE_GERAL`, a
-    oração RUM-3 que a janela estável diz desde 25/08 no MESMO caso. O que a
-    faixa mostra é a metade do FATO do ajuste (:data:`FATO_DO_AJUSTE_GERAL`, as
-    palavras de produto na `05-Q4`), e a régua exige que essa metade continue DENTRO
-    da oração do produto — o dia em que ele renomear o "ajuste geral", a faixa
-    reprova. Para os outros degraus a causa é outra — a escolha não DIVERGE da
-    força geral —, e essa frase nasce aqui porque só este caminho a produz.
-
-    **O RAMO DO `Auto` NÃO É ALCANÇÁVEL PELO CLIQUE DO USUÁRIO — medido em
-    06/09/2026, e a data importa.** O botão `Auto` saiu da tela em 05/09
-    (`aba05.FORCA` tem três, e `RUMBLE_POLICY_MULT` também), então
-    `policy == "auto"` não chega aqui pela tela. Ele FICA, pela
-    mesma razão do `raise` de :func:`_indice`: um perfil antigo, a janela
-    estável ou qualquer chamador que não seja a tela ainda produzem o caso, e
-    devolver a coluna ao ajuste geral calado é o silêncio que esta função
-    existe para curar. Inalcançável pelo piloto não é o mesmo que enfeite.
-
-    **A FRASE SAIU DO CARTÃO E FOI PARA A FAIXA — 05-Q4, 06/09/2026:**
-    uma linha embaixo da grade nomeando a coluna (`P2 · voltou ao ajuste
-    geral`), que some logo depois; nada se mexe dentro das colunas. Fora do
-    cartão a frase perde o endereço — uma linha embaixo da grade fala das
-    quatro colunas ao mesmo tempo —, e por isso as três passam por
-    :func:`_na_faixa`, que põe o `P{jogador}` na frente. O prefixo é de UM
-    lugar só: escrevê-lo nos três ramos deixaria o quarto ramo sem ele no dia
-    em que alguém acrescentasse um.
-
-    **OS TRÊS AVISOS DEIXARAM DE SER `RuntimeError` — 04/09/2026, decisão [04]
-    (D-01), e é uma correção de SIGNIFICADO, não de forma.** Até esta manhã
-    eles subiam como recusa, com a nota escrita aqui de que *"o `RuntimeError`
-    não quer dizer 'recusei' — é o único canal que chega ao cartão hoje"*.
-    A frase estava certa e caducou no mesmo dia: a ONDA0-P construiu o canal de
-    SUCESSO (`hefesto_vivo._deu_certo_dizendo`), e um gesto que devolva
-    ``{"recado": "…"}`` manda a própria frase.
-
-    O QUE MUDA NA TELA DO USUÁRIO, e é o ponto: a tarja passa a nascer **verde** e a
-    viver 6 s em vez de 30, porque isto é um RECIBO — a gravação aconteceu, e é
-    o que o usuário pediu. Uma tarja laranja de meio minuto sobre um clique que deu
-    certo ensina que o botão falha; era o defeito, com o canal certo faltando.
-
-    E O `piloto` PASSA A ANOTAR `("aplicou", "")` em vez de
-    `("recusou dizendo", …)` — o desfecho que a régua lê deixa de contradizer o
-    disco.
-    """
     global_do_perfil, depois, _mudou = _gravar_a_forca(ctx, p, uniq, policy, custom)
     _refrescar_o_teste(ctx, p, uniq)
     mostra, _, _ = _forca_em_vigor(depois, uniq, ctx.state)
@@ -1091,7 +593,6 @@ def _aplicar_a_forca(ctx: Contexto, p: Any, uniq: str,
 
 
 def _na_faixa(ctx: Contexto, uniq: str, frase: str) -> str:
-    """A frase pronta para a FAIXA: `P2 · …`, com a coluna nomeada."""
     chave = _chave_no_perfil(uniq)
     for c in ctx.mesa:
         dele = str(c.get("uniq") or "")
@@ -1105,24 +606,6 @@ def _na_faixa(ctx: Contexto, uniq: str, frase: str) -> str:
 
 
 def _nome_do_degrau(chave: str) -> str:
-    """O nome que o usuário LÊ no botão, a partir da chave do produto.
-
-    OS RÓTULOS NÃO SE DIGITAM: `rumble_actions.ROTULOS_DO_ORCAMENTO` é a cópia
-    pública do `_POLICY_LABEL` que a janela estável usa nos toasts desta mesma
-    aba, e o gerador escreve os quatro botões com as mesmas palavras
-    (`aba05.FORCA`). Uma terceira lista aqui viraria "Máximo" na tela e "Max" na
-    frase no primeiro dia em que alguém renomeasse um degrau.
-
-    **NÃO SE IMPORTA O `aba05` PARA ISTO**, e a razão é medida: o gerador roda
-    `_conferir()` no corpo do módulo (`aba05.py`, última linha) — importá-lo
-    aqui faria toda carga do pacote LER o desenho do mockup e, num desenho em
-    trabalho, levantar `SystemExit` no meio da aba. O dono do rótulo é o
-    produto, e o produto não tem esse efeito colateral.
-
-    `custom` NÃO É DEGRAU e por isso não está no mapa do produto: ele é a barra.
-    O nome que sai aqui é o que a linha se chama na tela do usuário, e o gerador
-    escreve a mesma palavra no rótulo da linha (`aba05.LINHAS`, "Personalizado").
-    """
     from hefesto_dualsense4unix.app.actions.rumble_actions import (
         ROTULOS_DO_ORCAMENTO,
     )
@@ -1133,7 +616,6 @@ def _nome_do_degrau(chave: str) -> str:
 
 
 def _como_a_tela_le(mapa: Any) -> dict[str, Any]:
-    """O mapa `controllers` do rascunho na forma CRUA que a pintura lê."""
     if not isinstance(mapa, dict):
         return {}
     fora: dict[str, Any] = {}
@@ -1146,64 +628,6 @@ def _como_a_tela_le(mapa: Any) -> dict[str, Any]:
 def _gravar_a_forca(ctx: Contexto, p: Any, uniq: str, policy: str | None,
                     custom: float | None = None
                     ) -> tuple[Any, dict[str, Any], bool]:
-    """Grava a força DAQUELE controle onde a marca do cartão diz, e manda reaplicar.
-
-    Devolve `(global_do_perfil, overrides_depois, mudou)`:
-
-    * o **global de vibração do PERFIL** que serviu de denominador — o
-      `draft.rumble`. Quem chama precisa dele para saber se a escolha vira
-      escala ou é PULADA (ver :func:`_fator_no_motor`), e relê-lo do disco
-      depois seria abrir o mesmo JSON uma segunda vez para responder o que esta
-      função já sabia;
-    * o mapa `controllers` **depois** da mudança, na forma que a pintura lê
-      (:func:`_como_a_tela_le`) — para que quem chama possa conferir, com a
-      MESMA função que pinta, o que a coluna vai mostrar;
-    * **se alguma coisa foi escrita** — 17/09/2026, VIBRA-ACESA-01. A guarda que
-      pula o `profile.switch` quando o mapa não mudou é de 03/09 e sempre soube
-      disto; o que faltava era CONTAR. Sem este item, quem chama não distingue
-      "gravei o que você pediu" de "não havia o que gravar", e os dois desfechos
-      saíam iguais: calados.
-
-    **É A DECISÃO DE 03/09/2026** — *"construir por controle"* — e a
-    cadeia inteira já existia (`POR-UNIDADE-01`, 10/08): o que este gesto
-    escreve é `controllers[chave].rumble` no PERFIL, e daí em diante o produto
-    faz sozinho — `profiles/manager._controllers_to_rumble_scales` converte em
-    fator RELATIVO ao global, `ProfileManager.apply` publica o mapa com
-    `set_rumble_scales`, e `core/backend_pydualsense._escalar_rumble`
-    multiplica o que vai ao motor. Nenhum payload novo, nenhum IPC novo.
-
-    **QUEM DECIDE O QUE VIRA OVERRIDE É O PRODUTO**, e não este arquivo:
-    `app/draft_config.with_controller_rumble` já tem as três regras escritas, e
-    reescrevê-las aqui seria a segunda cópia que esta casa persegue:
-
-    * igual ao global **não vira override** — a conta do produto descarta o
-      fator 1,0, e guardar a opinião só deixaria no disco o que o motor ignora;
-    * `policy=None` **limpa**;
-    * `auto` **limpa também**, porque o esquema o recusa por unidade (ele
-      escala pela bateria do controle PRIMÁRIO) — e o produto chama isso, com
-      todas as letras, de *"a leitura honesta do gesto, e não um erro
-      silencioso"*.
-
-    O CAMINHO DE DISCO É O DA ABA PERFIS (`pacotes/rodape.salvar`):
-    `load_profile` → `DraftConfig.from_profile` → o método acima →
-    `to_profile(nome, priority=…)` → `perfil.gravar_e_reaplicar`. A `priority`
-    vai junto porque `to_profile` a recebe de fora; sem a escala o perfil do usuário
-    perderia a ordem de casamento — é o `BUG-FOOTER-SAVE-DROPS-SECTIONS-01`,
-    nomeado no próprio `to_profile`.
-
-    NADA MUDOU = NADA GRAVA, e não é economia: regravar um perfil idêntico
-    troca a data do arquivo e faz o daemon reaplicá-lo, e um `profile.switch`
-    no meio de uma partida não é de graça. É a mesma guarda do
-    `a08_conexoes._com_o_teto`. A régua também é o que torna inócuo o clique DOBRADO
-    da barra arrastável — ver :func:`intensidade`.
-
-    A BORDA RECUSA, E A FRASE DE PRODUTO VAI PARA A TELA. Um `uniq` degenerado
-    (`000000…`, o broadcast, o MAC forjado que dois clones compartilham) ou um
-    multiplicador fora de `[0, RUMBLE_CUSTOM_MULT_MAX]` faz o esquema levantar
-    com a razão escrita — e é essa que sobe como `RuntimeError`, em vez de um
-    traço de pydantic. Repetir a lista de recusas aqui a faria envelhecer na
-    primeira que o produto acrescentasse.
-    """
     from hefesto_dualsense4unix.app.draft_config import DraftConfig, RumbleDraft
 
     nome = _perfil.nome_do_ativo(getattr(ctx, "state", None)).strip()
@@ -1251,33 +675,6 @@ def _gravar_a_forca(ctx: Contexto, p: Any, uniq: str, policy: str | None,
 
 @gesto("05-vibracao.html", "intensidade", grava="_gravar_a_forca")
 def intensidade(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """A barra "Personalizado", arrastada: **0 a 200%, e grava na hora.**
-
-    DECISÃO, 03/09/2026, e são as palavras de produto. Até ontem esta linha era
-    LEITURA: um `<div>` sem `value`, e o gesto dos degraus a recusava com um
-    `ValueError` que **não chegava à tela** — para o usuário, arrastar não fazia nada
-    e não explicava nada.
-
-    O TETO É DO ESQUEMA (:func:`teto_da_barra`, do `RUMBLE_CUSTOM_MULT_MAX`), e
-    o `<input type=range>` do desenho já nasce com `max` igual a ele
-    (`aba05._trilho_arrastavel`). Aqui ele não se confere de novo: quem recusa
-    o que passa do teto é a BORDA do esquema, e :func:`_gravar_a_forca` sobe a
-    frase de produto. Uma segunda checagem aqui seria a segunda régua do mesmo
-    número, e é esse que envelhece.
-
-    A DIVISÃO POR 100 É A ÚNICA CONTA, e é de unidade: a tela fala em
-    pontos percentuais (o que o usuário lê ao lado da barra) e o perfil guarda o
-    multiplicador (`custom_mult`, 0 a 2). É a mesma tradução que
-    `_pedido_da_politica` faz na volta.
-
-    O CLIQUE CHEGA DUAS VEZES, e é inócuo de propósito. O ouvinte do piloto
-    escuta `change` **e** `click`, e soltar o polegar de um `<input type=range>`
-    dispara os dois com o MESMO valor. A segunda passagem encontra o perfil já
-    com aquele número e :func:`_gravar_a_forca` volta sem gravar — a mesma
-    guarda que impede um `profile.switch` no meio de uma partida. Filtrar por
-    `evento` aqui seria escrever, neste arquivo, uma regra sobre o ouvinte que
-    mora em outro; a guarda que já existe cobre o caso sem saber dele.
-    """
     uniq = _uniq(o)
     if not uniq:
         raise RuntimeError(
@@ -1297,7 +694,6 @@ def intensidade(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | No
 
 @gesto("05-vibracao.html", "motor", grava="rumble_motores_set")
 def motor(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A barra de UM motor daquele controle: **0 a 100, e MULTIPLICA o degrau.**"""
     uniq = _uniq(o)
     if not uniq:
         raise RuntimeError(
@@ -1350,7 +746,6 @@ NOME_DO_GATILHO = {_padroes.ESQUERDO: "L2", _padroes.DIREITO: "R2"}
 
 
 def do_estilo_dos_motores(estilo: object, lados_do_ritmo: tuple[str, ...] = ()) -> tuple[str, str]:
-    """O texto e a dica da opção «Do estilo» do «Padrão dos motores»: o padrão e o gatilho dele."""
     if not _formas.tem_estilo(estilo):
         return ROTULO_DO_DO_ESTILO, _padroes.DICAS[_padroes.DO_ESTILO]
     padrao = _padroes.padrao_no_gatilho(_padroes.DO_ESTILO, estilo)
@@ -1409,7 +804,6 @@ def _o_do_estilo_da_coluna(
 
 
 def do_estilo_do_haptico(estilo: object) -> tuple[str, str]:
-    """O texto e a dica da opção «Do estilo» do «Efeito háptico»: a forma que o estilo pede."""
     if not _formas.tem_estilo(estilo):
         return ROTULO_DO_DO_ESTILO, _formas.DICAS[_formas.DO_ESTILO]
     nome = _formas.ROTULOS[_formas.forma_do_estilo(estilo)]
@@ -1418,7 +812,6 @@ def do_estilo_do_haptico(estilo: object) -> tuple[str, str]:
 
 @gesto("05-vibracao.html", "lado", grava="rumble_motores_set")
 def lado(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O interruptor de punho: liga e desliga AQUELE motor, naquele controle."""
     uniq = _uniq(o)
     if not uniq:
         raise RuntimeError(
@@ -1444,18 +837,6 @@ def lado(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("05-vibracao.html", "haptica", grava="rumble_motores_set")
 def haptica(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A linha «Háptica por áudio»: o trilho grava o ganho, o interruptor liga e desliga.
-
-    UM GESTO para as duas peças da linha, e o que as separa é o `valor`: o
-    trilho manda o número (0 a 100); o interruptor é um botão, e chega sem
-    número. É o par das linhas dos motores, sem campo booleano à parte:
-    desligar grava 0, ligar devolve o padrão do dono (`haptica_pct_padrao`, do
-    `state_full`), e o aceso é a leitura da barra acima de zero.
-
-    Um gesto próprio, e não o `motor`/`lado` com uma terceira sigla: as réguas
-    das barras dos motores contam dois por lugar, e a háptica tem dono de ganho próprio.
-    A faixa quem recusa é a borda do esquema (`HAPTICA_PCT_MAX`).
-    """
     uniq = _uniq(o)
     if not uniq:
         raise RuntimeError(
@@ -1490,11 +871,6 @@ def haptica(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _gravar_a_escolha(o: dict[str, Any], p: Any, campo: str, lista: tuple[str, ...]) -> None:
-    """Grava a escolha de uma das duas listas pelo `rumble.motores.set`, no controle do clique.
-
-    Valor que a lista não tem é recusado aqui, antes de ir ao daemon; ele recusa de novo.
-    «Do estilo» e o «—» ficam guardados como escolhas; a chave ausente segue o estilo do perfil.
-    """
     uniq = _uniq(o)
     if not uniq:
         raise RuntimeError(
@@ -1514,22 +890,12 @@ def _gravar_a_escolha(o: dict[str, Any], p: Any, campo: str, lista: tuple[str, .
 
 @gesto("05-vibracao.html", GESTO_DO_EFEITO_HAPTICO, grava="rumble_motores_set")
 def efeito_haptico(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A lista «Efeito háptico» da coluna: a forma do toque deste controle (ou Do estilo).
-
-    Gravada, a forma toca uma vez no controle da coluna, como o gatilho e a luz aplicam na hora
-    (D-2310-ESCOLHER-NA-VIBRACAO-JA-TOCA).
-    """
     _gravar_a_escolha(o, p, "efeito_haptico", _formas.ESCOLHAS)
     _tocar_a_forma_uma_vez(p, _uniq(o))
 
 
 @gesto("05-vibracao.html", GESTO_DO_EFEITO_IMERSAO, grava="rumble_motores_set")
 def efeito_imersao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A lista «Padrão dos motores» da coluna: o padrão deste controle (ou Do estilo).
-
-    Gravado, o padrão escolhido toca uma vez nos motores e devolve ao jogo; o «Do estilo» toca a
-    prévia no gatilho (`rumble.padrao.provar`) quando a página publicada diz o que ele é.
-    """
     _gravar_a_escolha(o, p, "efeito_imersao", _padroes.ESCOLHAS)
     uniq = _uniq(o)
     valor = str(_sem_efeito.do_clique(str(o.get("valor") or "").strip()))
@@ -1553,11 +919,6 @@ SEGUNDOS_DA_FORMA_UNICA = 1.0
 
 
 def _tocar_a_forma_uma_vez(p: Any, uniq: str) -> None:
-    """O tocador de `uniq` toca a forma que vale uma vez e cala; o que estava em teste para.
-
-    O daemon resolve «Do estilo»; o «—» e o som fora do ar não tocam nada, e a escolha
-    já gravada não vira recusa.
-    """
     if uniq in _EM_TESTE:
         parar_o_teste(uniq)
         _devolver_ao_jogo(p, uniq)
@@ -1580,23 +941,12 @@ def _a_escolha_dos_motores(ctx: Contexto, uniq: str) -> str:
 
 
 def _padrao_escolhido(ctx: Contexto, uniq: str) -> str:
-    """O padrão dos motores que este controle guarda, ou `""` quando não há um para tocar.
-
-    «Do estilo» e o «—» não são um padrão dos motores: o «Testar» os trata à parte.
-    """
     escolha = _a_escolha_dos_motores(ctx, uniq)
     return escolha if escolha in _padroes.PADROES else ""
 
 
 @gesto("05-vibracao.html", "testar")
 def testar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"Testar": AQUELE controle treme até o «Parar», com o par das barras dele.
-
-    O pedido leva o `uniq` dele; a aba não mira o seletor global (`controller.target.set`).
-    Com um padrão de `padroes_de_vibracao.PADROES` no Padrão dos motores da coluna, o padrão se
-    repete até o «Parar», com as barras ao vivo; com o «Do estilo», toca a prévia no gatilho. O
-    porquê está em docs/research/o-porque-dos-modulos.md, «o Testar da aba Vibração».
-    """
     uniq = _uniq(o)
     if not uniq:
         raise RuntimeError(
@@ -1618,12 +968,10 @@ def testar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _segurar(segundos: float) -> None:
-    """O tempo de um passo do padrão. Isolado para a régua não esperar."""
     _dormir(segundos)
 
 
 def _pontos_das_barras(ctx: Contexto, uniq: str) -> tuple[int, int]:
-    """`(esquerdo, direito)` em pontos de 0 a 100. No Padrão as barras não se aplicam."""
     perfil = _perfil_ativo(ctx).get("controllers")
     politica, _, _ = _forca_em_vigor(perfil if isinstance(perfil, dict) else {}, uniq, ctx.state)
     if vale_o_padrao(politica):
@@ -1635,7 +983,6 @@ def _pontos_das_barras(ctx: Contexto, uniq: str) -> tuple[int, int]:
 def _padrao_neste_controle(
     ctx: Contexto, p: Any, uniq: str, padrao: str, motores: str
 ) -> None:
-    """O padrão em `uniq`, já na vez dele: para o que estava ligado, toca e devolve ao jogo."""
     _calar_o_teste_da_haptica(p, uniq)
     parar_o_teste(uniq)
     esquerdo, direito = _pontos_das_barras(ctx, uniq)
@@ -1654,23 +1001,6 @@ def _padrao_neste_controle(
 
 @gesto("05-vibracao.html", "parar")
 def parar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"Parar": corta a vibração DAQUELE controle AGORA e devolve a mão dele ao jogo.
-
-    SÃO DUAS COISAS, e nesta aba são um botão só — a dica publicada diz
-    *"Parar corta a vibração dele agora e devolve a mão ao jogo"*. O pedido leva
-    o `uniq`: o par dos outros controles em teste segue de pé (03/10/2026).
-
-    O NOME DO MÉTODO DO DONO **NÃO** SE ESCREVE AQUI, e não é descuido: ele é o
-    `sinal` da linha 177 do `docs/data/paridade-gtk-html.csv`, e
-    `scripts/check_paridade_gtk_html.py` reprova quando um sinal declarado
-    AUSENTE no lado HTML aparece num arquivo de `interface/`.
-
-    O SEGUNDO PASSO NÃO É ENFEITE: esta aba não tem o botão de devolver, e sem
-    ele o "Parar" deixaria o controle num estado MORTO — mudo para o jogo, sem
-    caminho de volta na tela. A CHECADA, e não a crua: dentro do modo nativo o
-    `rumble.stop` não trava silêncio, ele SOLTA o par e diz que não alcança o
-    motor que o jogo toca pelo hidraw — NATIVO-RUMBLE-01, segunda metade.
-    """
     uniq = _uniq(o)
     if not uniq:
         raise RuntimeError(
@@ -1693,7 +1023,6 @@ FRASE_SEM_HAPTICA_NESTE_CONTROLE = (
 
 @gesto("05-vibracao.html", "testar-haptica")
 def testar_haptica(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Háptica»: o tocador DAQUELE controle toca a forma que ele escolheu até o «Parar»."""
     uniq = _uniq(o)
     if not uniq:
         raise RuntimeError(
@@ -1716,18 +1045,12 @@ ABA_DO_MODO = "05"
 
 
 def _monta() -> Any:
-    """O `monta`, importado na hora do uso, como nos outros pacotes."""
     import monta
 
     return monta
 
 
 def modo_da_vibracao_do_perfil(p: dict[str, Any] | None) -> str:
-    """O modo da aba (Automático ou Personalizado), lido do perfil CRU.
-
-    Só o que está ESCRITO em ``rumble.modo`` vale: sem perfil, sem seção ou sem o campo, a aba segue
-    como sempre foi, no Personalizado — o Automático nunca se deduz.
-    """
     from hefesto_dualsense4unix.profiles.schema import (
         MODO_AUTOMATICO,
         MODO_PERSONALIZADO,
@@ -1743,13 +1066,6 @@ def modo_da_vibracao_do_perfil(p: dict[str, Any] | None) -> str:
 
 @gesto("05-vibracao.html", GESTO_DO_MODO, grava="gravar_pelo_gesto")
 def modo_da_vibracao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O botão «Modo automático» da aba: grava ``rumble.modo`` onde o cartão «vibracao» grava.
-
-    Com um jogo, no perfil dele; sem perfil de jogo, no padrão do computador. O ``data-modo`` do
-    botão diz o que o usuário PEDIU, e pedir o modo em que a aba já está não grava nada. Nada se
-    apaga: as escolhas da aba ficam guardadas, e o Personalizado as devolve. O modo só diz quem
-    manda; a receita do estilo que o Automático lê é do motor do tato.
-    """
     _perfil._com_o_src()
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import gravar_pelo_gesto
 
@@ -1778,9 +1094,9 @@ METODOS: set[str] = set()
 PAGINA = "05-vibracao.html"
 PISO_DA_ABA = 5
 PROVAS = [
-    {"pagina": PAGINA, "gesto": "testar", "clique": {},  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "testar", "clique": {},
      "chama": [("rumble_set_checked", [160, 220], {"uniq": "aa:bb:cc:00:00:01"})]},
-    {"pagina": PAGINA, "gesto": "parar", "clique": {},  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "parar", "clique": {},
      "chama": [("rumble_stop_checked", [], {"uniq": "aa:bb:cc:00:00:01"}),
                ("rumble_passthrough", [True], {"uniq": "aa:bb:cc:00:00:01"})]},
 ]
