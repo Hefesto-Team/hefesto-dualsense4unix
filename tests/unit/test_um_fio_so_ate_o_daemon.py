@@ -1,11 +1,3 @@
-"""Um fio só até o daemon — UM-FIO-SO-ATE-O-DAEMON-01.
-
-Medido em 06/12/2026, antes da cura: com a aba viva, 20 conexões novas ao daemon por segundo (o
-`state_full` abria e fechava um soquete por leitura e o `navegacao.foco` abria outro) e 10 laços
-asyncio por segundo (um `asyncio.run` por foco), com o foco declarado a cada leitura mesmo com a
-navegação travada. A cura: um canal que fica, o foco pelo mesmo canal, e no ritmo que importa: na
-borda, a cada leitura com a Interna agindo, e a renovação a cada 0,4 s com a janela na frente.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -28,8 +20,6 @@ AGINDO = {"navegacao": {"interna_ligada": True, "tipo": "interna", "interna": Tr
 
 
 class _Daemon:
-    """O daemon de mentira: conta as conexões aceitas e os métodos, uma linha por pedido."""
-
     def __init__(self, *, fechar_depois_de: int | None = None) -> None:
         self.pasta = tempfile.mkdtemp(prefix="fio")
         self.caminho = os.path.join(self.pasta, "s")
@@ -110,7 +100,6 @@ def test_dez_leituras_uma_conexao(daemon: _Daemon) -> None:
 
 
 def test_o_pedido_da_aba_vai_no_fio(daemon: _Daemon) -> None:
-    """O-ESTADO-QUE-A-ABA-PEDE-01 do lado do fio: o pedido da aba chega ao serviço no `params`."""
     hv = _hv()
     leitor = hv.LeitorDoEstado()
     pedido = {"entradas": False, "saude": True, "contadores": False}
@@ -163,7 +152,6 @@ def test_o_foco_vai_no_ritmo_que_importa() -> None:
 
 
 def test_a_aba_lenta_renova_o_foco_entre_as_leituras() -> None:
-    """A aba sem o aparelho vivo lê a cada 1 s; o foco travado renova sem esperar a leitura."""
     hv = _hv()
     mandados: list[float] = []
     leituras: list[float] = []

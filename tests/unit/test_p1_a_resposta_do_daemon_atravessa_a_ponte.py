@@ -1,34 +1,3 @@
-"""P1 / ELO-MUDO-01: a resposta do daemon ATRAVESSA a ponte de IPC.
-
-O que estes testes provam não é que a função foi chamada — é que o CORPO que o
-daemon montou chega inteiro do outro lado. Um dublê que responde "mesa vazia"
-tem de produzir "mesa vazia" na saída da ponte; um que recusa tem de produzir a
-recusa.
-
-**O dublê fica em ``_run_call``**, e isso é de propósito: ``_run_call`` é a
-única fronteira com o socket. Tudo acima dele — ``_safe_call``,
-``_corpo_do_daemon``, ``_call_checked_detalhado`` e os invólucros públicos — é
-código de produção rodando de verdade. Dublar ``_safe_call`` (como outros
-testes desta casa fazem, legitimamente, para outro fim) deixaria justamente o
-encanamento sob suspeita fora do exercício.
-
-Os payloads de resposta são LITERAIS: copiados dos handlers do daemon
-(``_handle_trigger_set``, ``_handle_led_set``, ``_handle_mic_volume_set`` …) e
-conferidos contra o daemon vivo da máquina de teste em 23/08/2026. O de mesa vazia é o medido:
-``{"status": "ok", "aplicado_em": [], "guardado_em": []}`` — ZERO destino, com a
-aba Gatilhos dizendo "aplicado".
-
-**COMO ESTES TESTES MORDEM.** Arranque o encanamento novo, das duas formas:
-
-1. em ``_call_checked_detalhado``, volte a linha do RPC para
-   ``_run_call(method, params, timeout=timeout)`` **sem atribuição** e devolva
-   ``return True, None, None``;
-2. em ``_corpo_do_daemon``, devolva ``None`` sempre.
-
-É exatamente o estado da árvore antes desta leva. A saída da reprovação está
-colada no relatório da leva.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -97,8 +66,6 @@ TRIGGER_RECUSADO: dict[str, Any] = {
 
 
 class _Espiao:
-    """Dublê de ``_run_call``: devolve o combinado e guarda o que foi pedido."""
-
     def __init__(self, resposta: Any) -> None:
         self.resposta = resposta
         self.chamadas: list[tuple[str, dict[str, Any] | None]] = []
@@ -114,7 +81,6 @@ class _Espiao:
 
 @pytest.fixture
 def daemon_diz(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
-    """Instala um daemon dublê no lugar do socket e devolve o espião."""
 
     def _instalar(resposta: Any) -> _Espiao:
         espiao = _Espiao(resposta)
@@ -155,7 +121,6 @@ class TestGatilhoEntregaOsDestinos:
         )
 
     def test_o_pedido_e_identico_ao_da_porta_antiga(self, daemon_diz) -> None:  # type: ignore[no-untyped-def]
-        """A porta nova não pode inventar rota nem payload."""
         espiao = daemon_diz(TRIGGER_MESA_VAZIA)
 
         ipc_bridge.trigger_set_detalhado("left", "Rigid", [1, 2], uniq="aa:bb:cc:00:00:ff")
@@ -247,7 +212,6 @@ class TestLightbarEntregaOsDestinos:
         assert ipc_bridge.destinos_da_aplicacao(corpo) == ([], ["e8:47:3a:00:00:f6"])
 
     def test_daemon_offline_volta_none_e_nao_dict_vazio(self, daemon_diz) -> None:  # type: ignore[no-untyped-def]
-        """``None`` é "não respondeu"; ``{}`` seria "respondeu nada" — diferente."""
         daemon_diz(ConnectionRefusedError("daemon fora"))
 
         assert ipc_bridge.led_set_detalhado((1, 2, 3)) is None
@@ -320,8 +284,6 @@ class TestMicrofoneEntregaAResposta:
 
 
 class TestOsInvolucrosDeHojeNaoMudaram:
-    """A leva é ADITIVA: quem já chamava continua recebendo o que recebia."""
-
     def test_trigger_set_checked_continua_dupla(self, daemon_diz) -> None:  # type: ignore[no-untyped-def]
         daemon_diz(TRIGGER_MESA_VAZIA)
         assert ipc_bridge.trigger_set_checked("left", "Rigid", [2, 8]) == (True, None)
@@ -333,7 +295,6 @@ class TestOsInvolucrosDeHojeNaoMudaram:
         )
 
     def test_trigger_set_checked_ignora_a_frase_do_corpo(self, daemon_diz) -> None:  # type: ignore[no-untyped-def]
-        """O invólucro antigo é NARROWING puro — não ganhou motivo novo."""
         daemon_diz(TRIGGER_RECUSADO)
         assert ipc_bridge.trigger_set_checked("left", "Off", []) == (True, None)
 
@@ -353,7 +314,6 @@ class TestOsInvolucrosDeHojeNaoMudaram:
     def test_led_set_continua_true_com_resposta_que_nao_e_dicionario(
         self, daemon_diz
     ) -> None:  # type: ignore[no-untyped-def]
-        """Contrato v1 do ``led_set``: o ``bool`` é do TRANSPORTE, não do corpo."""
         daemon_diz(None)
         assert ipc_bridge.led_set((1, 2, 3)) is True
         assert ipc_bridge.led_set_detalhado((1, 2, 3)) is None

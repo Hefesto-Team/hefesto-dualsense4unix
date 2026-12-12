@@ -1,11 +1,3 @@
-"""Testes unitários do subsystem Rumble (isolamento).
-
-Prova que:
-  - _effective_mult_inline retorna multiplicadores corretos por política.
-  - reassert_rumble chama controller.set_rumble com valores escalados.
-  - reassert_rumble é noop quando rumble_active is None.
-  - reassert_rumble aplica clamp [0, 255].
-"""
 from __future__ import annotations
 
 from unittest.mock import MagicMock
@@ -85,7 +77,6 @@ class TestReassertRumble:
         daemon.controller.set_rumble.assert_not_called()
 
     def test_chama_set_rumble_com_valores_escalados(self) -> None:
-        """No "Máximo" o rumble FIXADO também é amplificado — e saturado."""
         daemon = self._make_daemon(rumble_active=(100, 200), policy="max")
         reassert_rumble(daemon, 1.0)
         mult = RUMBLE_POLICY_MULT["max"]

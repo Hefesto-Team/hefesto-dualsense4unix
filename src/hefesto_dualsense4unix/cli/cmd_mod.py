@@ -1,8 +1,3 @@
-"""Subcomando ``hefesto-dualsense4unix mod ...``: as modificações (ADR-021).
-
-Nenhum comando daqui fala com o serviço pelo IPC: todos escrevem o registro
-(``mods.json``), e o supervisor do serviço o relê e obedece em um segundo.
-"""
 from __future__ import annotations
 
 import shutil
@@ -35,9 +30,6 @@ _ORIGENS = {
 
 
 class Situacao(NamedTuple):
-    """Como está uma extensão, dita igual no ``mod listar`` e no ``doctor``: ``tag`` é a do doctor
-    (``[ OK ]``, ``[INFO]`` ou ``[WARN]``) e ``recusas`` a linha da conta da porta, ou vazio."""
-
     tag: str
     frase: str
     recusas: str = ""
@@ -50,8 +42,6 @@ FALA_DO_CODIGO_DA_PORTA = {
 
 
 def _a_conta_da_porta(vivo: dict[str, Any], agora: float) -> str:
-    """A conta que o serviço grava na linha da extensão (``mods.porta.recusas_da_linha``, o dono
-    da conta): quantos pedidos a porta recusou no último minuto, por motivo, e o último."""
     from hefesto_dualsense4unix.mods.porta import recusas_da_linha
 
     conta = recusas_da_linha(vivo.get("recusas"), agora)
@@ -66,8 +56,6 @@ def _a_conta_da_porta(vivo: dict[str, Any], agora: float) -> str:
 
 def situacao_da_extensao(entrada: Any, vivo: dict[str, Any], manifesto: Any, *,
                          lugares: Any, agora: float) -> Situacao:
-    """O estado de uma extensão em uma frase: ligada e viva, ligada mas parada, desligada por
-    gesto (e quando) ou à espera do «sim». O ``mod listar`` e o ``doctor`` leem daqui."""
     from hefesto_dualsense4unix.mods.instalador import (
         aceitos_de,
         aviso_por_ver,
@@ -112,8 +100,6 @@ def situacao_da_extensao(entrada: Any, vivo: dict[str, Any], manifesto: Any, *,
 
 
 def _t(texto: object) -> str:
-    """O texto de fora (nome, aviso, endereço, linha do diário) pronto para entrar numa linha com
-    marcação: o caractere de controle vira ``�`` e os colchetes saem escapados."""
     limpo = "".join(
         "\ufffd" if unicodedata.category(c)[0] == "C" or c in "\u2028\u2029" else c
         for c in str(texto))
@@ -121,7 +107,6 @@ def _t(texto: object) -> str:
 
 
 def _dizer(texto: object, estilo: str | None = None) -> None:
-    """Todo texto de terceiro sai por aqui: sem marcação, sem realce, sem controle."""
     console.print(_t(texto), style=estilo, soft_wrap=True)
 
 
@@ -143,8 +128,6 @@ def _mostrar_permissoes(permissoes: list[str], manifesto: Any = None) -> None:
 
 
 def _nomes_das_instaladas() -> dict[str, str]:
-    """O nome de cada extensão instalada, lido ANTES de instalar: a que o ``substitui`` manda
-    embora sai do registro, e a frase do fim a conhece pelo nome (sem ele, pelo id)."""
     from hefesto_dualsense4unix.mods.instalador import (
         InstalacaoRecusadaError,
         Lugares,
@@ -158,7 +141,6 @@ def _nomes_das_instaladas() -> dict[str, str]:
 
 
 def frase_das_substituidas(ids: list[str], nomes: dict[str, str], entrou: str = "") -> str:
-    """«Saiu a «X».» (ou «Saíram a «X» e a «Y».»); vazia quando nenhuma saiu."""
     from hefesto_dualsense4unix.mods.instalador import nome_na_frase
 
     if not ids:
@@ -310,7 +292,6 @@ def cmd_listar() -> None:
 
 
 def _o_manifesto_ou_nada(lugares: Any, mod_id: str) -> Any:
-    """O manifesto instalado, ou ``None`` quando não se lê (o diário diz por quê)."""
     from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, ler_manifesto
     from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -334,7 +315,7 @@ def _dizer_a_rede(manifesto: Any) -> None:
         _dizer(frase)
 
 
-@app.command("permissoes")  # (noqa-acento)
+@app.command("permissoes")
 def cmd_permissoes(mod_id: str = typer.Argument(..., help="O id da modificação.")) -> None:
     """O que a modificação instalada pede, uma linha por permissão."""
     from hefesto_dualsense4unix.mods.instalador import (
@@ -356,7 +337,6 @@ def cmd_permissoes(mod_id: str = typer.Argument(..., help="O id da modificação
 
 
 def _fixar_o_proton_da_extensao(manifesto: Any) -> None:
-    """Depois do «ligar», a extensão de lançador com ``fixador`` já fica no Proton que vale."""
     lancador = getattr(manifesto, "lancador", None)
     if not isinstance(lancador, dict) or not lancador.get("fixador"):
         return
@@ -504,14 +484,12 @@ def _nome_do_molde(mod_id: str) -> str:
 
 def criar_a_pasta_da_extensao(mod_id: str, destino: Path, nome: str = "",
                               tipo: str = "processo") -> list[str]:
-    """Escreve a extensão de exemplo do ``tipo`` em ``destino`` (vazia ou nova) e devolve os
-    caminhos criados; o ``hefesto_mod.py`` vai byte a byte, o resto vem do molde do kit."""
     from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT, PASTA_DO_MOLDE
     from hefesto_dualsense4unix.mods.manifesto import Manifesto
 
     Manifesto.model_validate({
-        "id": mod_id, "nome": "x", "versao": "0.1.0", "api": ">=2,<3",  # (noqa-acento)
-        "licenca": "GPL-3.0-or-later", "tipos": ["tema"], "permissoes": ["tema"]})  # (noqa-acento)
+        "id": mod_id, "nome": "x", "versao": "0.1.0", "api": ">=2,<3",
+        "licenca": "GPL-3.0-or-later", "tipos": ["tema"], "permissoes": ["tema"]})
     destino.mkdir(parents=True, exist_ok=True)
     feitos: list[str] = []
     troca = {"{{id}}": mod_id, "{{nome}}": nome or _nome_do_molde(mod_id)}
@@ -557,10 +535,6 @@ def cmd_novo(
 
 
 def _o_kit_da_pasta(pasta: Path) -> int | None:
-    """A ``VERSAO_DO_KIT`` do ``hefesto_mod.py`` da pasta, sem executá-lo; ``None`` sem kit.
-
-    O arquivo que não se lê levanta ``OSError``.
-    """
     import re
 
     arquivo = pasta / "hefesto_mod.py"
@@ -572,8 +546,6 @@ def _o_kit_da_pasta(pasta: Path) -> int | None:
 
 
 def os_defeitos_da_pasta(pasta: Path) -> tuple[Any, list[str]]:
-    """O manifesto da pasta (recusa com :class:`ManifestoRecusadoError`) e as faltas: o
-    bloco ``lancador`` que o instalador recusa, o arquivo do processo e o kit velho."""
     from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, _conferir_o_lancador
     from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT
     from hefesto_dualsense4unix.mods.manifesto import ler_manifesto

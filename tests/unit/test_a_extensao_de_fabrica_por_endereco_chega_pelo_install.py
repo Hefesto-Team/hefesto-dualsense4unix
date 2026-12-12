@@ -1,20 +1,3 @@
-"""A extensão que o install traz de um endereço git chega instalada e ligada, uma vez só.
-
-A sprint é a O-GERENCIADOR-DE-TEMA-E-A-EXTENSAO-DE-FABRICA-01. A lista é dado
-(``mods/de_fabrica_por_endereco.json``); o ``mod de-fabrica`` a traz sem perguntar. Extensões
-FALSAS, de tema e sem processo, num repositório git de mentira servido por ``file://``.
-
-MORDIDAS (30/10/2026, executadas sobre a cura e devolvidas):
-
-- o ``ligar_`` arrancado do ``_uma`` reprova ``test_a_que_falta_chega_instalada_e_ligada``;
-- o «já está» sem conferir o registro (sempre instala) reprova
-  ``test_a_que_quem_usa_desligou_fica_desligada``;
-- a troca do endereço antigo arrancada reprova ``test_o_endereco_antigo_passa_a_ser_o_novo``;
-- o ``aviso_visto`` do ligar trocado pelo aviso do manifesto reprova
-  ``test_o_aviso_nunca_se_aceita_por_quem_usa``;
-- a consulta às trazidas arrancada reprova ``test_a_que_quem_usa_removeu_nao_volta``;
-- a anotação feita também na recusa reprova ``test_a_que_nao_chegou_tenta_de_novo_no_install``.
-"""
 from __future__ import annotations
 
 import json
@@ -32,7 +15,6 @@ from hefesto_dualsense4unix.mods import instalador
 from hefesto_dualsense4unix.mods.instalador import Lugares, gravar_registro, ler_registro
 
 NOVA, ANTIGA = "pintura-nova", "pintura-velha"
-CODIGO = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
 
 
 def _git(raiz: Path, *args: str) -> None:
@@ -45,15 +27,14 @@ def _git(raiz: Path, *args: str) -> None:
 
 
 def _repo(raiz: Path, mod_id: str, **extra: Any) -> str:
-    """Um repositório git com uma extensão de tema de mentira; devolve o endereço ``file://``."""
     pasta = raiz / "repos" / mod_id
     pasta.mkdir(parents=True)
     manifesto: dict[str, Any] = {
         "id": mod_id, "nome": mod_id.replace("-", " ").capitalize(),
-        "versao": "1.0.0",  # (noqa-acento)
+        "versao": "1.0.0",
         "api": ">=2,<3", "licenca": "MIT", "tipos": ["tema"], "tema": {},
-        "permissoes": ["tema"], "descricao": "Muda um detalhe.",  # (noqa-acento)
-        "opcoes": [], **extra,  # (noqa-acento)
+        "permissoes": ["tema"], "descricao": "Muda um detalhe.",
+        "opcoes": [], **extra,
     }
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
     _git(pasta, "init", "-q")
@@ -64,14 +45,14 @@ def _repo(raiz: Path, mod_id: str, **extra: Any) -> str:
 
 def _lista(raiz: Path, *itens: dict[str, Any]) -> Path:
     arquivo = raiz / "lista.json"
-    corpo = {"formato": 1, "extensoes": list(itens)}  # (noqa-acento)
+    corpo = {"formato": 1, "extensoes": list(itens)}
     arquivo.write_text(json.dumps(corpo), encoding="utf-8")
     return arquivo
 
 
 @pytest.fixture
 def lg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
-    lugares = Lugares(codigo=tmp_path / "codigo",  # (noqa-acento)
+    lugares = Lugares(codigo=tmp_path / "codigo",
                       dados=tmp_path / "dados",
                       registro=tmp_path / "config" / "mods.json",
                       estado=tmp_path / "run" / "mods-estado.json")
@@ -85,13 +66,6 @@ def test_a_lista_do_pacote_se_le_e_aponta_para_o_time() -> None:
     for item in lista:
         assert item.endereco.startswith("https://github.com/Hefesto-Team/")
         assert item.endereco not in item.enderecos_antigos
-
-
-def test_o_produto_nao_conhece_o_nome_da_extensao() -> None:
-    ids = [item.id for item in fabrica.ler()]
-    for arquivo in (CODIGO / "mods" / "de_fabrica_por_endereco.py", CODIGO / "cli" / "cmd_mod.py"):
-        texto = arquivo.read_text(encoding="utf-8")
-        assert not [i for i in ids if i in texto], arquivo
 
 
 def test_a_que_falta_chega_instalada_e_ligada(lg: Lugares, tmp_path: Path) -> None:

@@ -1,14 +1,3 @@
-"""Textual app principal do Hefesto - DualSense4Unix.
-
-`hefesto-dualsense4unix tui` abre essa app. Tela inicial (`MainScreen`) mostra:
-  - Cabeçalho com nome + versão.
-  - Bloco de estado do controle (bateria, transporte, perfil ativo).
-  - Lista de perfis disponíveis (do XDG).
-  - Rodapé com atalhos (`q`=sair, `r`=refresh).
-
-Comunica com daemon via IPC quando disponível; fallback: lê perfis
-direto do disco e mostra "daemon offline".
-"""
 from __future__ import annotations
 
 import contextlib
@@ -32,8 +21,6 @@ from hefesto_dualsense4unix.utils import identidade
 
 @dataclass
 class DaemonSnapshot:
-    """Snapshot imutável do estado consultado via IPC."""
-
     online: bool = False
     connected: bool = False
     transport: str | None = None
@@ -44,15 +31,11 @@ class DaemonSnapshot:
 
 
 class EloComOServico:
-    """Uma conexão com o serviço, mantida entre as chamadas e reaberta só depois da queda."""
-
     def __init__(self) -> None:
         self._pilha: contextlib.AsyncExitStack | None = None
         self._cliente: IpcClient | None = None
 
     async def chamar(self, metodo: str, params: dict[str, Any] | None = None) -> Any:
-        """O resultado do método. Queda de transporte solta a conexão e levanta; a recusa do
-        serviço levanta e mantém a conexão."""
         try:
             if self._cliente is None:
                 self._pilha = contextlib.AsyncExitStack()
@@ -75,7 +58,6 @@ class EloComOServico:
 
 
 async def fetch_daemon_snapshot(conexao: EloComOServico | None = None) -> DaemonSnapshot:
-    """Consulta o daemon via IPC; se offline, retorna snapshot vazio."""
     propria = conexao is None
     conexao = EloComOServico() if conexao is None else conexao
     try:
@@ -135,8 +117,6 @@ def _resumo_do_controle(c: dict[str, Any]) -> str:
 
 
 class StatusBar(Static):
-    """Barra de status inferior: bateria, transporte, perfil."""
-
     snapshot: reactive[DaemonSnapshot] = reactive(DaemonSnapshot, always_update=True)
 
     def render(self) -> str:
@@ -161,8 +141,6 @@ class StatusBar(Static):
 
 
 class MainScreen(Screen[None]):
-    """Tela inicial: estado + perfis."""
-
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("q", "app.quit", "Sair"),
         Binding("r", "refresh", "Atualizar"),
@@ -203,8 +181,6 @@ class MainScreen(Screen[None]):
         await self._elo.soltar()
 
     async def _tick_preview(self) -> None:
-        """Lê os valores vivos de cada controle (o `daemon.state_full`, o mesmo da janela), 10 vezes
-        por segundo, na conexão que o app mantém. Sem serviço, o tique espera o próximo."""
         try:
             estado = await self._elo.chamar("daemon.state_full")
         except (OSError, ValueError, IpcError):
@@ -284,7 +260,6 @@ class MainScreen(Screen[None]):
         await self._try_activate(name)
 
     async def _try_activate(self, name: str) -> None:
-        """Tenta ativar perfil via IPC; silencioso em erro."""
         try:
             await self._elo.chamar("profile.switch", {"name": name})
             await self.action_refresh()
@@ -296,8 +271,6 @@ class MainScreen(Screen[None]):
 
 
 class HefestoApp(App[None]):
-    """App principal Textual."""
-
     CSS = """
     Screen {
         layout: vertical;

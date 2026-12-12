@@ -23,7 +23,6 @@ for _p in (str(AQUI), str(RAIZ / "src")):
 
 
 def _pede_a_tela_de_mentira(argv: list[str], ambiente: Any) -> bool:
-    """O `--conta-tamanho` sem `--oculta` abre uma janela com barra: a janela nasce num Xvfb próprio."""
     conta = any(a == "--conta-tamanho" or a.startswith("--conta-tamanho=") for a in argv)
     return conta and "--oculta" not in argv and ambiente.get("HEFESTO_NA_TELA") != "1"
 
@@ -80,7 +79,6 @@ TIQUES_DO_TIQUE_LENTO = 10
 
 
 def _segundos_do_tique_lento() -> float:
-    """A cadência da aba sem o aparelho vivo: um tique lento a cada `TIQUES_DO_TIQUE_LENTO`."""
     return TIQUE_MS * TIQUES_DO_TIQUE_LENTO / 1000.0
 
 
@@ -90,13 +88,6 @@ MS_DA_PISCADA = 1500
 CHAVE_DO_CLIQUE_QUE_SO_ARMOU = "armou"
 
 def _a_pagina_pedida(pedido: str) -> str:
-    """Resolve o que veio no ``--abre`` para o nome de arquivo da página.
-
-    Aceita ``"10"``, ``"10-perfis"`` e ``"10-perfis.html"``: a string crua já
-    abriu a página de erro do WebKit com rc=0. A página que saiu do produto
-    (`monta.PAGINAS_QUE_SAIRAM`) cai na aba que a absorveu. O que não casar
-    volta intacto, e quem reprova é o `_ir`, que confere o arquivo.
-    """
     pedido = (pedido or "").strip()
     if not pedido:
         return pedido
@@ -114,11 +105,6 @@ CHAVES_QUE_O_VIVO_RECUSA = ("blocos", "fita", "recado", "recados")
 
 
 def _o_duplo_clique_do_sistema() -> str:
-    """O JavaScript que dá à página o intervalo do duplo clique do sistema, em ms.
-
-    É o `gtk-double-click-time` que o WebKit usa para contar o segundo clique: a aba que espera o
-    duplo clique antes de agir (o nome na aba Perfis) espera o mesmo tempo que quem usa ajustou.
-    """
     ajustes = Gtk.Settings.get_default()
     ms = int(ajustes.get_property("gtk-double-click-time")) if ajustes is not None else 0
     return f"(window.__hef = window.__hef || {{}}).duploCliqueMs = {ms};"
@@ -1138,23 +1124,6 @@ DICA_DA_CASA = r"""
 
 
 def _com_dono(ctx: pacotes.Contexto) -> list[str]:
-    """Os `pN` que têm controle DE VERDADE agora — QUEM-TEM-DONO-01, 03/09/2026.
-
-    NASCEU DE UMA REGRESSÃO, no mesmo dia. O passo `1c` do piloto (o que
-    REABRE o cartão de um controle que chega) lia `carga["ocupados"]`, e a
-    primeira versão daquela conta era `set(colunas)` — as colunas que a aba
-    emitiu. Medido no DOM vivo, com UM controle no ensaio: a `03-gatilhos`
-    manda coluna para os QUATRO lugares, porque as vazias levam travessão de
-    propósito, e o piloto passou a escrever `data-conectado="sim"` em dois
-    lugares onde não há aparelho nenhum.
-
-    **TER COLUNA NÃO É TER DONO.** A aba manda coluna para desenhar; quem diz
-    quem está aqui é a MESA. Esta função é essa pergunta, e tem um dono só.
-
-    A DECISÃO QUE A FUNÇÃO SUSTENTA é de 03/09/2026: o lugar aparece desligado
-    enquanto não tem nenhum controle e, a partir do momento em que tiver, mostra
-    o controle devidamente conectado.
-    """
     prefs: list[str] = []
     por_uniq = {str(c.get("uniq") or ""): c.get("pref") for c in ctx.mesa}
     for c in ctx.conectados:
@@ -1165,8 +1134,6 @@ def _com_dono(ctx: pacotes.Contexto) -> list[str]:
 
 
 class _EscolhaDaFita:
-    """O único estado que o chip muda. Nada de perfil, nada de daemon."""
-
     def __init__(self) -> None:
         self.uniq = ""
 
@@ -1175,14 +1142,6 @@ ESCOLHA_DA_FITA = _EscolhaDaFita()
 
 
 def _devolver_o_alvo_a_todos(ctx: pacotes.Contexto, ipc: Any) -> None:
-    """O «Todos» da fita desfaz o «só este»: `controller.target.set` com `index: null`, uma vez.
-
-    O serviço guarda UM alvo de saída (`output_target_index`); com um `index`, luz, gatilhos,
-    luzes do jogador, vibração e luz do microfone miram só aquele controle, posto pelo «só este»
-    da 08. Sem esta chamada o chip só escolhia o lugar da fita (medido no piloto em 20/10/2026).
-    Só quando o estado diz um número: `None` já é «todos», e a chave ausente é serviço mudo.
-    Se o serviço recusa, o clique recusa dizendo e a fita não muda.
-    """
     if ctx.state.get("output_target_index") is None:
         return
     if not ipc.chamar("controller.target.set", index=None):
@@ -1193,13 +1152,6 @@ def _devolver_o_alvo_a_todos(ctx: pacotes.Contexto, ipc: Any) -> None:
 
 def _escolher_na_fita(ctx: pacotes.Contexto, o: dict[str, Any],
                       ipc: Any) -> dict[str, Any]:
-    """O clique no chip do `Selecionar:` ou na aba da Jogar: ele ESCOLHE para onde a aba mira.
-
-    Só o «Todos» fala com o serviço; o `pref` que não está na mesa recusa dizendo, e a aba de
-    um lugar vazio não chega aqui, porque não se clica (D-2910-A-ABA-VAZIA-E-SO-O-NUMERO). O
-    recado vai ao diário da janela, não à tela. O porquê: docs/research/o-porque-dos-modulos.md,
-    «o gesto da fita».
-    """
     pref = str(o.get("pref") or "").strip()
     if pref == "todos":
         if not monta.cabe_o_todos(ctx.mesa):
@@ -1219,7 +1171,6 @@ def _escolher_na_fita(ctx: pacotes.Contexto, o: dict[str, Any],
 
 
 def _registrar_a_fita() -> None:
-    """O gesto da fita no despachante, uma vez só, por qualquer dos dois nomes."""
     if ("*", monta.GESTO_DA_FITA) not in pacotes.GESTOS:
         pacotes.gesto("*", monta.GESTO_DA_FITA)(_escolher_na_fita)
 
@@ -1244,12 +1195,6 @@ O_QUE_O_MENU_MEXE = {
 
 
 def o_pedido_de_um_por_vez(pagina: str, nome: str, alvo: str) -> tuple[str, str, str] | None:
-    """O pedido que o clique faz, se o gesto dele é de `pacotes.UM_POR_VEZ`; senão `None`.
-
-    Declara `um_por_vez=True` no registro o gesto cujo pedido, repetido antes da resposta, é o
-    mesmo pedido; fica de fora aquele em que cada clique conta. O item do menu do botão direito
-    é levado ao gesto da aba que ele chama: o botão e o item do menu fazem o mesmo pedido.
-    """
     if nome in ITENS_DO_MENU_NA_SISTEMA:
         pagina, nome = "09-sistema.html", ITENS_DO_MENU_NA_SISTEMA[nome]
     elif nome in ITENS_DO_MENU_NA_JOGAR:
@@ -1271,7 +1216,6 @@ def a_recusa_volta(piloto: Any, pagina: str, nome: str, alvo: str,
 
 def pousar_o_pedido(piloto: Any, pedido: tuple[str, str, str] | None, voo: str,
                     certo: bool | None) -> bool:
-    """Pousa o botão do gesto e os dos cliques do mesmo pedido que chegaram enquanto ele voava."""
     juntos: list[str] = []
     if pedido is not None:
         juntos = vars(piloto).get("_pedidos_no_ar", {}).pop(pedido, [])
@@ -1283,20 +1227,17 @@ def pousar_o_pedido(piloto: Any, pedido: tuple[str, str, str] | None, voo: str,
 
 def _gesto_do_menu(nome_na_aba: str, aba: str = "09-sistema.html",
                    ) -> Callable[[Any, dict[str, Any], Any], Any]:
-    """O gesto do menu que chama o de uma aba, procurado na hora (a tabela se enche ao importar)."""
     def agir(ctx: Any, o: dict[str, Any], ipc: Any) -> Any:
         return pacotes.GESTOS[(aba, nome_na_aba)](ctx, o, ipc)
     return agir
 
 
 def _fechar_pelo_menu(ctx: Any, o: dict[str, Any], ipc: Any) -> None:
-    """`Fechar` do menu do botão direito: fecha a janela, no fio do GTK."""
     if _FECHAR_A_JANELA:
         GLib.idle_add(_FECHAR_A_JANELA[0])
 
 
 def _registrar_o_menu() -> None:
-    """Os gestos do menu do botão direito no despachante, uma vez só e para toda página."""
     for gesto_do_menu, na_sistema in ITENS_DO_MENU_NA_SISTEMA.items():
         if ("*", gesto_do_menu) not in pacotes.GESTOS:
             pacotes.gesto("*", gesto_do_menu, grava=O_QUE_O_MENU_MEXE.get(gesto_do_menu, ""))(
@@ -1310,7 +1251,6 @@ def _registrar_o_menu() -> None:
 
 
 def _a_fita_desta_pagina_escolhe(pagina: str) -> bool:
-    """`monta.a_fita_escolhe`, sem derrubar a janela numa página que não é aba."""
     try:
         return monta.a_fita_escolhe(pagina)
     except SystemExit:
@@ -1318,7 +1258,6 @@ def _a_fita_desta_pagina_escolhe(pagina: str) -> bool:
 
 
 def _pref_escolhido(mesa: list[dict[str, Any]]) -> str:
-    """Que `pref` a fita acende AGORA, traduzido da escolha do usuário."""
     if not mesa:
         return "todos"
     se = ESCOLHA_DA_FITA.uniq
@@ -1335,7 +1274,6 @@ _PAGINAS_COM_FITA: dict[str, tuple[float, bool]] = {}
 
 
 def _a_pagina_tem_fita(pagina: str) -> bool:
-    """A página PUBLICADA traz a barra «Selecionar»? Responde o arquivo que a janela abre."""
     try:
         caminho = onde.pagina(pagina, publicado=True)
         mudou_em = caminho.stat().st_mtime
@@ -1350,7 +1288,6 @@ def _a_pagina_tem_fita(pagina: str) -> bool:
 
 
 def _fita(mesa: list[dict[str, Any]], pagina: str) -> str:
-    """A fita de chips com a mesa VIVA, pelo mesmo gerador do desenho."""
     try:
         return monta.fita(ativo=_pref_escolhido(mesa),
                           inerte=not _a_fita_desta_pagina_escolhe(pagina),
@@ -1915,7 +1852,6 @@ PERIGOSOS: set[tuple[str, str]]
 
 
 def _achatar(o: Any, prefixo: str = "") -> dict[str, Any]:
-    """O estado do daemon como `{caminho: valor}` — para comparar antes/depois."""
     fora = {}
     if isinstance(o, dict):
         for k, v in o.items():
@@ -1935,14 +1871,12 @@ RUIDO = ("visto_ha_s", "ha_s", "_count", "nascimento", "age_sec", "uptime",
 
 
 def _pagina_da_uri(uri: str | None) -> str:
-    """O nome do arquivo à vista, ou `""`."""
     if not uri:
         return ""
     return uri.rstrip("/").split("/")[-1].split("?")[0].split("#")[0]
 
 
 def _anotar_a_aba(pagina: str) -> None:
-    """A aba à vista vai para o runtime, para o install reabrir a janela ali."""
     from hefesto_dualsense4unix.app.actions.recarga_do_install import arquivo_da_aba
 
     with contextlib.suppress(OSError):
@@ -1957,7 +1891,6 @@ DESFECHO_DA_DEMORA = "demorou"
 
 
 def _o_servico_so_demorou(erro: BaseException) -> bool:
-    """O tique mudo foi DEMORA (o prazo vencido), e não serviço fora do ar?"""
     from hefesto_dualsense4unix.app.ipc_bridge import PRAZO_VENCIDO
 
     return (isinstance(erro, PRAZO_VENCIDO)
@@ -1965,9 +1898,6 @@ def _o_servico_so_demorou(erro: BaseException) -> bool:
 
 
 class UmaLinhaPorMudanca:
-    """O erro que se repete a cada leitura deixa uma linha quando o texto muda, e a volta deixa
-    uma linha com quantas leituras falharam e desde que hora."""
-
     def __init__(self, prefixo: str, anotar: Callable[[str], None] | None = None) -> None:
         self.prefixo = prefixo
         self._anotar = anotar or FolgaDoServicoMudo._ao_diario
@@ -1993,14 +1923,6 @@ class UmaLinhaPorMudanca:
 
 
 class FolgaDoServicoMudo:
-    """O estado que o tique pinta quando o serviço não respondeu — RECONECTAR-SAMBA-02.
-
-    Cada TRANSIÇÃO do que a tela mostra deixa uma linha no diário, para a foto da tela se cruzar
-    com a hora: `[tela] estado velho desde <hora>` (pintando o último estado bom), `[tela] vazio`
-    (a verdade, `{}`) e `[tela] novo` (voltou a resposta). Uma linha por transição, nunca por
-    tique; o que a tela mostra não muda.
-    """
-
     def __init__(
         self,
         folga: int = MUDOS_SEGUIDOS_QUE_VOLTARAM,
@@ -2023,13 +1945,11 @@ class FolgaDoServicoMudo:
             self._mostrando = estado
 
     def respondeu(self, estado: dict[str, Any]) -> None:
-        """O serviço respondeu: zera a conta e guarda o estado para a folga."""
         self.seguidos = 0
         self._ultimo_bom = estado
         self._passar_a("novo", "[tela] novo")
 
     def mudo(self, erro: BaseException) -> dict[str, Any]:
-        """O estado a pintar neste tique mudo: o último bom, ou a verdade (`{}`)."""
         self.seguidos += 1
         if (self._ultimo_bom is not None and self.seguidos <= self.folga
                 and _o_servico_so_demorou(erro)):
@@ -2045,7 +1965,6 @@ SO_ENVELHECEM = ("visto_ha_s",)
 
 
 def _o_que_muda_a_geracao(st: Any) -> Any:
-    """A resposta sem o que só envelhece e a janela não lê: o `visto_ha_s` de cada vpad."""
     ff = st.get("rumble_ff") if isinstance(st, dict) else None
     pads = ff.get("per_vpad") if isinstance(ff, dict) else None
     if not isinstance(ff, dict) or not isinstance(pads, list):
@@ -2056,9 +1975,6 @@ def _o_que_muda_a_geracao(st: Any) -> Any:
 
 
 class LeitorDoEstado:
-    """O `state_full` lido num fio próprio, fora do laço do GTK — A-TELA-QUE-TRAVA-01: cada resposta
-    diferente anda `_geracao` e chama o `avisar`; a cadência é a da aba, e parada não lê."""
-
     def __init__(
         self,
         ler: Callable[[], dict[str, Any]] | None = None,
@@ -2096,41 +2012,34 @@ class LeitorDoEstado:
         self._fio: threading.Thread | None = None
 
     def ultimo(self) -> tuple[dict[str, Any] | None, BaseException | None, int]:
-        """O estado, o erro e a geração de agora. Não espera por ninguém."""
         with self._trava:
             return self._estado, self._erro, self._geracao
 
     def ultima_viagem_ms(self) -> float:
-        """Quanto a última leitura do serviço custou, em ms."""
         with self._trava:
             return self._ultima_viagem_ms
 
     def definir_ativa(self, ativa: bool) -> None:
-        """A janela ganhou ou perdeu o foco: o fio lê já, e a leitura é o pulso."""
         with self._trava:
             mudou, self._ativa = self._ativa != bool(ativa), bool(ativa)
         if mudou:
             self._pulso.set()
 
     def ativa(self) -> bool:
-        """A janela está na frente, pelo último `notify::is-active`."""
         with self._trava:
             return self._ativa
 
     def definir_intervalo(self, intervalo: float) -> None:
-        """A cadência da leitura à vista; a mais curta que a de agora lê já."""
         with self._trava:
             mais_curta, self._intervalo = intervalo < self._intervalo, float(intervalo)
         if mais_curta:
             self._pulso.set()
 
     def intervalo(self) -> float:
-        """A cadência da leitura à vista, em segundos."""
         with self._trava:
             return self._intervalo
 
     def definir_pedido(self, pedido: dict[str, bool]) -> None:
-        """As partes do estado que a aba mostra (O-ESTADO-QUE-A-ABA-PEDE-01); o pedido novo lê já."""
         with self._trava:
             mudou, self._pedido = pedido != self._pedido, dict(pedido)
             self._esquecer_a_resposta = self._esquecer_a_resposta or mudou
@@ -2154,27 +2063,18 @@ class LeitorDoEstado:
             return {"recusa": str(erro)}
 
     def ler_ja(self) -> None:
-        """O fio lê já, fora da cadência: o gesto que voltou mostra o estado novo na hora."""
         self._pulso.set()
 
     def toques(self) -> dict[str, dict[str, int]]:
-        """Os contadores do último `navegacao.foco`, que só sobem."""
         with self._trava:
             return {u: dict(t) for u, t in self._toques.items()}
 
     def comecar(self) -> None:
-        """Sobe o fio, que lê JÁ e chama o `avisar`. Chamar duas vezes não sobe dois.
-
-        Nota de 21/10/2026 (O-FIO-DA-JANELA-NUNCA-ESPERA-01): a primeira leitura era
-        semeada aqui, no fio de quem chama, que é o do GTK — um IPC no `_instalado`. A semeadura
-        passou ao fio; o tique sem resposta não pinta, e o aviso traz a primeira pintura.
-        """
         if self._fio is not None:
             return
         self._fio = pacotes.fios.soltar("hefesto-estado", self._laco)
 
     def parar(self, esperar_s: float = 0.0) -> None:
-        """Pede o fim do fio e, com `esperar_s`, o espera até o prazo (nunca de dentro dele); sem prazo, o fio é `daemon`."""
         self._parar.set()
         self._acordar.set()
         self._pulso.set()
@@ -2183,12 +2083,10 @@ class LeitorDoEstado:
             fio.join(esperar_s)
 
     def pausar(self) -> None:
-        """A janela parou: o fio não lê até o `retomar`."""
         self._a_vista.clear()
         self._acordar.clear()
 
     def retomar(self) -> None:
-        """A janela voltou: o fio acorda, lê já e volta à cadência do tique."""
         with self._trava:
             self._esquecer_a_resposta = True
         self._a_vista.set()
@@ -2214,13 +2112,6 @@ class LeitorDoEstado:
                 self._ultima_viagem_ms = (time.perf_counter() - t0) * 1000
 
     def _declarar(self, st: Any) -> None:
-        """O foco vai ao daemon no ritmo que importa, e os toques voltam (UM-FIO-SO-ATE-O-DAEMON-01).
-
-        Na borda (o foco mudou); a cada leitura com a Interna agindo (os toques); com a janela na
-        frente e a navegação travada ou sem a Interna, só a renovação a cada `RENOVAR_O_FOCO_S`,
-        porque o gesto do PS que destrava vale só com o foco vivo
-        (`D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS`). Sem o bloco da navegação, nada vai.
-        """
         nav = st.get("navegacao") if isinstance(st, dict) else None
         if not isinstance(nav, dict) or not isinstance(nav.get("interna_ligada"), bool):
             self._renovar = False
@@ -2270,7 +2161,6 @@ class LeitorDoEstado:
         self._canal.fechar()
 
     def _esperar_a_leitura(self) -> bool:
-        """Espera a próxima leitura; True = acordou só para renovar o foco, que já foi."""
         agora = self._relogio()
         if self._proxima_leitura == float("-inf"):
             self._proxima_leitura = agora + self.intervalo()
@@ -2287,7 +2177,6 @@ class LeitorDoEstado:
 
 
 def _pintar_a_atualizacao(piloto: Any, ctx: Any) -> None:
-    """A pergunta da atualização e o andamento, por cima da aba aberta."""
     try:
         pacotes.atualizacoes.pintar(piloto.ponte, piloto.pagina, ctx)
     except (AttributeError, RuntimeError) as erro:
@@ -2295,7 +2184,6 @@ def _pintar_a_atualizacao(piloto: Any, ctx: Any) -> None:
 
 
 def _pintar_os_primeiros_passos(piloto: Any, ctx: Any) -> None:
-    """A janela e a página dos primeiros passos, por cima da aba aberta."""
     try:
         pacotes.primeiros_passos.pintar(piloto.ponte, piloto.pagina, ctx)
     except (AttributeError, RuntimeError) as erro:
@@ -2325,9 +2213,6 @@ PARCELAS_DE_DENTRO = (
 
 
 def _dentro_do_webkit(resposta: str | None) -> str:
-    """As parcelas da carga medidas pelo WebKit (`performance.timing`, em ms desde o início da
-    navegação): o arquivo até chegar, o parse até `domInteractive`, os roteiros até o fim do
-    `DOMContentLoaded`, os recursos até o fim do `load` e a primeira cor. Vazio sem leitura."""
     try:
         lido = json.loads(resposta or "")
     except ValueError:
@@ -2348,14 +2233,12 @@ def _dentro_do_webkit(resposta: str | None) -> str:
 
 
 def _marcar_a_abertura(piloto: Any, marco: str) -> None:
-    """Anota o primeiro instante de `marco` na abertura do `piloto`; os seguintes não contam."""
     abertura = vars(piloto).get("_abertura")
     if marco and abertura is not None and marco not in abertura:
         abertura[marco] = _agora(piloto)
 
 
 def _a_carga_na_hora(pagina: str, ctx: Any, para_pref: dict[str, str]) -> dict[str, Any] | None:
-    """A carga da aba montada por quem chama; `None` quando não há o que pintar."""
     try:
         pacote = pacotes.pacote_da_pagina(pagina, ctx := pacotes.contexto_da_aba(pagina, ctx))
     except Exception as e:
@@ -2372,7 +2255,6 @@ def _a_carga_na_hora(pagina: str, ctx: Any, para_pref: dict[str, str]) -> dict[s
 
 
 def a_aba_mostra_o_aparelho_vivo(piloto: Any, st: dict[str, Any]) -> bool:
-    """A aba pinta o aparelho vivo, ou a Navegação Interna anda a janela na frente pelo controle."""
     if piloto.pagina in ABAS_COM_O_APARELHO_VIVO:
         return True
     nav = st.get("navegacao") if isinstance(st, dict) else None
@@ -2382,7 +2264,6 @@ def a_aba_mostra_o_aparelho_vivo(piloto: Any, st: dict[str, Any]) -> bool:
 
 
 def _contar_os_instrumentos(piloto: Any) -> None:
-    """Os contadores por tique (`--conta-mutacoes`, `--conta-tamanho`), com ou sem carga nova."""
     for nome in ("_contar_mutacoes", "_contar_tamanho"):
         contar = getattr(piloto, nome, None)
         if contar is not None:
@@ -2390,7 +2271,6 @@ def _contar_os_instrumentos(piloto: Any) -> None:
 
 
 def _marcar_o_carregando(piloto: Any) -> None:
-    """A aba sem a primeira pintura e com o pacote no ar ganha `hef-carregando` (o gancho, sem desenho)."""
     montagem = vars(piloto).get("_montagem")
     if (montagem is None or vars(piloto).get("_carregando_marcado")
             or getattr(piloto, "_pintada", None) is not None
@@ -2401,7 +2281,6 @@ def _marcar_o_carregando(piloto: Any) -> None:
 
 
 def a_carga_e_devida(piloto: Any, estado_novo: bool) -> bool:
-    """A carga se pede com estado novo, pintura esquecida ou no tique lento."""
     if estado_novo or getattr(piloto, "_pintada", None) is None:
         return True
     pedida_em = getattr(piloto, "_carga_pedida_em", 0.0)
@@ -2410,11 +2289,6 @@ def a_carga_e_devida(piloto: Any, estado_novo: bool) -> bool:
 
 def _a_carga_montada_no_fundo(piloto: Any, ctx: Any, para_pref: dict[str, str],
                               pedir: bool = True) -> dict[str, Any] | None:
-    """A última carga pronta da aba do `piloto`, e, com `pedir`, a próxima ao fio `hefesto-pacote`.
-
-    O tique nunca espera o pacote: o que ele pinta é o que o fio já montou com o contexto de
-    um tique antes (O-PACOTE-DE-TODA-ABA-SE-MONTA-FORA-DO-FIO-DO-GTK-01).
-    """
     from hefesto_dualsense4unix.interface.pacotes import em_fundo
 
     montagem = vars(piloto).get("_montagem")
@@ -2446,7 +2320,6 @@ ENTRADAS_EM_REPOUSO: dict[str, Any] = {
 
 
 def _em_repouso(st: dict[str, Any]) -> dict[str, Any]:
-    """O estado com toda entrada solta: a última pintura antes de parar não deixa peça acesa."""
     solto = {**st, **{k: v for k, v in ENTRADAS_EM_REPOUSO.items() if k in st}}
     if isinstance(st.get("controllers"), list):
         controles = []
@@ -2460,8 +2333,6 @@ def _em_repouso(st: dict[str, Any]) -> dict[str, Any]:
 
 
 def a_janela_para_sem_foco(args: Any, tela: Any) -> bool:
-    """A janela de quem usa para sem foco; a dos instrumentos (`--oculta`, `--na-frente`, as
-    provas e as contas, que rodam sem gerente de janelas) não tem o sinal e anda sempre."""
     janela = getattr(tela, "janela", None)
     return bool(not getattr(args, "na_frente", False)
                 and not getattr(tela, "oculta", getattr(args, "oculta", False))
@@ -2472,14 +2343,6 @@ def a_janela_para_sem_foco(args: Any, tela: Any) -> bool:
 
 
 class AVistaDaJanela:
-    """A janela trabalha só com o foco — A-JANELA-QUE-NINGUEM-OLHA-PARA-01, decidido em 06/12/2026.
-
-    Parada: sem foco (`notify::is-active`), ou com a página escondida (`visibilitychange`, que
-    a janela `--oculta` dos instrumentos recebe quando some). A janela sem o sinal do foco
-    (`--oculta`, `--na-frente`) conta como focada. `mudou()` avisa quando `parada` muda; nada
-    aqui roda por relógio.
-    """
-
     def __init__(self, *, mudou: Callable[[], Any], com_foco: bool = True) -> None:
         self._mudou = mudou
         self.com_foco = com_foco
@@ -2523,7 +2386,6 @@ class Piloto:
         relogio: Callable[[], float] = time.monotonic,
         agendar: Callable[[int, Callable[[], bool]], Any] = GLib.timeout_add,
     ) -> None:
-        """O relógio e o agendador do tique são portas: o padrão é o do GLib."""
         from collections import deque
 
         self._relogio = relogio
@@ -2635,18 +2497,6 @@ class Piloto:
 
     def _dialogo(self, titulo: str, acao: Any, rotulo: str, *,
                  sugestao: str = "", padrao: str = "*") -> str | None:
-        """Um `FileChooserDialog` modal, e ele RODA NO LAÇO DO GTK.
-
-        POR QUE `Gtk.Dialog.run()` E NÃO UM CALLBACK: o gesto está numa thread
-        (os gestos correm fora do laço, porque `daemon.reload` leva 9,5 s), e
-        precisa do caminho para seguir. `run()` bombeia o laço do GTK por
-        dentro, então a janela continua viva enquanto o usuário escolhe.
-
-        COM A JANELA OCULTA NÃO HÁ DIÁLOGO: uma `Gtk.OffscreenWindow` não tem
-        onde pôr um modal, e abrir um sem pai o jogaria NA TELA DO USUÁRIO — que é
-        exatamente o que `--oculta` existe para impedir. Nesse caso devolve
-        `None`, e o gesto o lê como "cancelou".
-        """
         if self.args.oculta:
             print(f"[seletor] {titulo}: a janela está oculta, não abro diálogo",
                   file=sys.stderr)
@@ -2678,7 +2528,6 @@ class Piloto:
                              sugestao=sugestao)
 
     def _com_uniq(self, o: dict[str, Any]) -> dict[str, Any]:
-        """O clique com o `uniq` do controle resolvido contra a mesa de agora."""
         pref = str(o.get("controle") or "")
         for c in self._mesa_de_agora:
             if c.get("pref") == pref or str(c.get("uniq") or "") == pref:
@@ -2686,7 +2535,6 @@ class Piloto:
         return o
 
     def _gesto_vivo(self, o: dict[str, Any], pagina: str, nome: str) -> None:
-        """A quarta porta — o gesto que LÊ enquanto o usuário digita, e não grava."""
         serial = str(o.get("vivo") or "")
         chave = str(o.get("vivoChave") or f"{pagina}:{nome}")
         acao = pacotes.gesto_da_pagina(pagina, nome)
@@ -2722,7 +2570,6 @@ class Piloto:
 
     def _vivo_voltou(self, pagina: str, nome: str, chave: str, serial: str,
                      resposta: object) -> bool:
-        """A leitura chegou. Se ainda é a mais nova, a leitura pinta."""
         if self._vivos.get(chave) != serial:
             self.vivos_descartados += 1
             return False
@@ -2744,19 +2591,18 @@ class Piloto:
         return False
 
     def _gesto(self, o: dict[str, Any]) -> None:
-        """tela → Python, já em JSON. Quem recusa o que não é objeto é a ponte."""
         if "gesto" not in o and o.get("visibilidade") in ("escondida", "vista"):
             self._vista.pagina(o.get("visibilidade") == "escondida")
             return
         if "gesto" not in o and isinstance(o.get("lembrar"), dict):
-            self._lembrar_a_aba(str(o.get("pagina") or ""), o["lembrar"])  # (noqa-acento)
+            self._lembrar_a_aba(str(o.get("pagina") or ""), o["lembrar"])
             return
         if _so_abre_a_lista(o):
             return
         _esquecer_a_pintura(self)
         self.gestos.append(o)
         nome = str(o.get("gesto") or "")
-        pagina = str(o.get("pagina") or self.pagina)  # (noqa-acento)
+        pagina = str(o.get("pagina") or self.pagina)
         if str(o.get("vivo") or ""):
             self._gesto_vivo(o, pagina, nome)
             return
@@ -2826,7 +2672,6 @@ class Piloto:
             raise
 
     def _ligar_o_foco(self, args: Any, janela: Any) -> None:
-        """O `notify::is-active` da janela para e acorda a janela (A-JANELA-QUE-NINGUEM-OLHA-PARA-01)."""
         self._vista = AVistaDaJanela(mudou=self._a_vista_mudou,
                                      com_foco=a_janela_para_sem_foco(args, self.tela))
         if getattr(args, "na_frente", False):
@@ -2838,7 +2683,6 @@ class Piloto:
             self._a_vista_mudou()
 
     def _o_foco_mudou(self, janela: Any, _prop: Any) -> None:
-        """O `notify::is-active`: a Navegação Interna e quem decide se a janela trabalha."""
         ativa = bool(janela.is_active())
         self._estado_vivo.definir_ativa(ativa)
         self._vista.focou(ativa)
@@ -2847,12 +2691,6 @@ class Piloto:
         self._a_janela_mudou(self._vista.parada)
 
     def _a_janela_mudou(self, escondida: bool) -> None:
-        """A janela parou (sem foco ou escondida) ou voltou. Parada, não trabalha, e parar larga o teste.
-
-        Parada, o leitor não lê, o tique pinta uma última vez com as entradas em repouso e se
-        desarma (A-JANELA-QUE-NINGUEM-OLHA-PARA-01). A largada devolve ao jogo o que as abas
-        seguravam (o teste da vibração, o padrão em repetição e a háptica), por controle, cabo e
-        rádio: com a janela parada nada mais renova o teste. A volta lê já e rearma o tique."""
         if escondida == self._escondida:
             return
         self._escondida = escondida
@@ -2879,7 +2717,6 @@ class Piloto:
         print(f"[janela] à vista: o tique voltou · escondida por {ficou:.0f} s", file=sys.stderr)
 
     def _moldes_da_pagina(self) -> frozenset[str]:
-        """As chaves de lista que um `data-hef-molde` conta nesta página."""
         import re
 
         if self.pagina not in self._moldes:
@@ -2892,7 +2729,6 @@ class Piloto:
         return self._moldes[self.pagina]
 
     def _pousou(self, voo: str, certo: bool | None = None) -> bool:
-        """O botão volta do voo — a classe sai e o rótulo original é devolvido."""
         if not voo:
             return False
         _esquecer_a_pintura(self)
@@ -2903,21 +2739,6 @@ class Piloto:
         return False
 
     def _deu_certo(self, pagina: str, nome: str, resposta: object = None) -> bool:
-        """O gesto voltou. Se ele TROUXE ALGO, o que trouxe vai para a tela.
-
-        O CAMINHO DE VOLTA, e por que ele precisou existir (01/09/2026): o gesto
-        devolvia `None` e não havia por onde escrever um resultado na página.
-        Isso deixou sem dono os botões cuja promessa é MOSTRAR — "Ver os
-        plugins carregados" e "Ver detalhes" da aba Sistema. O daemon atende
-        `plugin.list` desde sempre; o que faltava era o retorno. Um gesto que
-        chamasse `plugin.list` e jogasse a lista fora seria o botão que responde
-        calado — o defeito que esta casa tem nome para.
-
-        A CARGA É A MESMA DA PINTURA, de propósito: `{"mesa": {...}}`,
-        `{"colunas": {...}}`. Nenhum segundo vocabulário nasce aqui, e um gesto
-        que devolve endereço escreve no mesmo lugar em que a pintura escreveria
-        — logo o tique seguinte não briga com ele, sobrescreve com o valor vivo.
-        """
         self.aplicados.append(f"{pagina}:{nome}")
         if isinstance(resposta, dict) and resposta:
             _esquecer_a_pintura(self)
@@ -2929,78 +2750,11 @@ class Piloto:
 
     def _recusou_dizendo(self, pagina: str, nome: str, uniq: str,
                          erro: BaseException) -> bool:
-        """A recusa só ao diário (D-1309); o botão pisca, e `a_recusa_volta` foca o `campo` pedido."""
         print(f"[gesto falhou] {pagina} · {nome}: {erro}", file=sys.stderr)
         return False
 
     def _deu_certo_dizendo(self, pagina: str, nome: str, uniq: str,
                            resposta: object = None) -> bool:
-        """O gesto voltou SEM levantar — e agora a tela do usuário sabe disso.
-
-        **O DEFEITO, e a decisão que o fecha.** Até 04/09/2026 a interface nova
-        só falava quando RECUSAVA: um gesto que dava certo imprimia
-        `[gesto] … → aplicado` no terminal de quem lançou a janela, e quem clica
-        não lê terminal. **Cinco linhas do CSV paravam neste mesmo buraco**, em
-        cinco abas (02, 03, 05, 06 e 09). A decisão de produto, no mesmo dia:
-
-            *"No próprio cartão, como a recusa."*   — D-01
-
-        DUAS RECOMENDAÇÕES PROPUNHAM OUTRO CANAL e as duas foram recusadas por
-        UM FATO, UM SINAL — e é o que faz esta peça fechar as cinco abas de uma
-        vez em vez de virar cinco peças que divergem. Esta metade continua
-        valendo inteira.
-
-        A OUTRA METADE CADUCOU EM 05/09/2026, e a data importa. Este parágrafo
-        dizia que o produto recusara *o campo que pisca* (aba 03) e *a faixa embaixo
-        da grade* (aba 05), e mandava: **"não construa nenhum dos dois"**. Quem
-        recusou foi o PO, lendo a D-01 (*"no próprio cartão, como a recusa"*)
-        como se a D-01 fechasse a FORMA — os conflitos C-3 e C-6 de
-        `2026-09-04-O-PO-DECIDE-as-54-e-os-sete-conflitos.md` são dele, não
-        do produto. Em 05/09 a `03-Q4` foi respondida vendo as quatro formas lado a
-        lado, e a escolha foi o campo que pisca. **A palavra de produto vence a leitura que
-        o PO fez da palavra de produto.**
-
-        E a piscada não é um segundo canal para o mesmo fato: é o mesmo fato num
-        sinal mais barato. O cartão passa a dizer só o que tem notícia, e as
-        duas peças deixam de disputar.
-
-        A FRASE É DO DONO DO ASSUNTO, e não deste arquivo: um gesto que devolva
-        `{"recado": "…"}` manda a própria, e o piloto a leva. O `recado`
-        SAI da carga antes de a resposta ir para a pintura: ele não é endereço de
-        página nenhuma, e deixá-lo entrar faria o `escrever()` procurar um
-        `data-campo="recado"` que não existe.
-
-        E QUANDO NÃO HÁ FRASE, A TELA NÃO FALA — 05/09/2026, decisão de produto na
-        `03-Q4`. Até aqui valia uma frase do piloto (*"Pronto."*), e a decisão tirou
-        a palavra nova da tela:
-
-            nada muda de lugar e nenhuma palavra nova entra na tela
-
-        A regra que isso escrevia — *"quando ele tem NOTÍCIA, a tela fala"* —
-        caducou em 13/09/2026 (nota abaixo). Quem pisca continua sendo o
-        `voltouDoVoo`, no pouso, e agora a piscada é a resposta inteira do
-        sucesso na tela.
-
-        ELE NÃO SUBSTITUI O `_deu_certo`, ele o EMBRULHA — e isso é de propósito:
-        `_deu_certo` é o caminho da carga de volta (`plugin.list`, "Ver
-        detalhes"), tem régua própria e não precisa saber que existe recado.
-
-        **A METADE DO SUCESSO DA D-01 CADUCOU EM 13/09/2026** — TELA-CALADA-01,
-        por pedido de produto, com a foto do rodapé: as frases de status do
-        rodapé saem, em todas as
-        abas da interface. O recado de sucesso chegava por três portas — o
-        cartão, as faixas `data-hef-recados` da 01 e da 05, e a aba seguinte —,
-        e as três passavam por um depósito de tom `sucesso` feito aqui. **A frase
-        continua vindo do dono e continua saindo da carga**; o que mudou é o
-        destino: o diário da janela, como `[relato] <página> · <gesto>: <frase>`
-        (o desenho que a aba 10 ganhou no mesmo dia, `a10_perfis._anotar`).
-        **A metade da recusa caducou no mesmo dia** (FRASES-E-DICAS-01): ver
-        `_recusou_dizendo`.
-
-        E A CHAVE `armou` SAI JUNTO COM O `recado` — 13/09/2026. A chave é sinal
-        para o POUSO (`CHAVE_DO_CLIQUE_QUE_SO_ARMOU`, lida em `_gesto`), e não
-        endereço de página.
-        """
         frase = ""
         if isinstance(resposta, dict):
             bruto = resposta.get("recado")
@@ -3015,7 +2769,6 @@ class Piloto:
         return self._deu_certo(pagina, nome, resposta)
 
     def _abrir_o_relato(self, em_prova: bool) -> None:
-        """As coleções do relato: com teto na janela aberta por horas, inteiras nos modos de prova."""
         teto = None if em_prova else TETO_DO_RELATO
         self._teto_do_relato = teto
         self.gestos: ListaComTeto = ListaComTeto(teto)
@@ -3025,19 +2778,16 @@ class Piloto:
         self.vivos_recusados: ListaComTeto = ListaComTeto(teto)
 
     def _contar_a_pintura(self, n: int) -> None:
-        """Uma pintura de `n` valores na aba de agora, no relato com teto."""
         teto = getattr(self, "_teto_do_relato", TETO_DO_RELATO)
         self.pinturas.setdefault(self.pagina, ListaComTeto(teto)).append(n)
 
     def _a_pagina_morreu(self, motivo: str) -> None:
-        """O processo web do WebKit caiu. A janela já está recarregando; aqui se DIZ."""
         print(f"[página morreu] {motivo} — a pintura pausou até a página voltar",
               file=sys.stderr)
         self.pronto = False
 
 
     def _navegou(self, titulo: str) -> None:
-        """O usuário clicou na tira. Aqui isso não pausa nada — é o ponto do piloto."""
         print(f"[navegou] {titulo}")
 
     def _carregou(self, _view: Any, evento: Any) -> None:
@@ -3063,7 +2813,6 @@ class Piloto:
         self._antes_de_instalar()
 
     def _a_mesma_recarregou(self, nova: str) -> None:
-        """O MAPA RECARREGADO VOLTA COM O ARRANJO — O-MAPA-QUE-O-USUARIO-CORRIGE-01."""
         from hefesto_dualsense4unix.interface import arranjo_desta_maquina
 
         if nova != arranjo_desta_maquina.PAGINA or nova != self.pagina or not self.pronto:
@@ -3079,7 +2828,6 @@ class Piloto:
     _ir_quando_confirmar = ""
 
     def _instalar(self) -> None:
-        """A página confirmou: a troca pedida durante a primeira carga sai agora, e a nova se instala."""
         pendente, self._ir_quando_confirmar = self._ir_quando_confirmar, ""
         if pendente and _a_pagina_pedida(pendente) != _pagina_da_uri(self.view.get_uri()):
             self._ir(pendente)
@@ -3087,7 +2835,6 @@ class Piloto:
         self._antes_de_instalar()
 
     def _antes_de_instalar(self) -> None:
-        """O DOM VIRGEM é lido AQUI, e é o único instante em que ele existe."""
         self._voltas_do_contador = 0
         if self.args.prova_de_mockup and self.pagina not in self.pristino:
             pagina = self.pagina
@@ -3100,7 +2847,6 @@ class Piloto:
         self.ponte.perguntar(BOOTSTRAP, self._instalado)
 
     def _lembrar_a_aba(self, pagina: str, visto: dict[str, Any]) -> None:
-        """Guarda, por aba e só na memória do processo, as seções abertas, a rolagem e o foco."""
         if not pagina or self._trocando or pagina != self.pagina:
             return
         memoria: dict[str, dict[str, Any]] = vars(self).setdefault("_memoria_das_abas", {})
@@ -3116,7 +2862,6 @@ class Piloto:
         self.ponte.rodar(MEMORIA_DA_ABA % json.dumps(memoria.get(self.pagina)))
 
     def _dica_instalada(self, valor: Any, erro: Any) -> None:
-        """A camada da dica respondeu — ou a página ficou com a dica do sistema."""
         if erro is not None:
             self.cegueiras.append(f"{self.pagina}: a camada da dica não instalou — {erro}")
             print(f"ERRO: a camada da dica não instalou em {self.pagina}: {erro}",
@@ -3131,8 +2876,6 @@ class Piloto:
     _leva_do_arranjo = 0
 
     def _entregar_o_arranjo(self) -> None:
-        """Entrega ao `mapa-das-portas` o gabinete de quem abriu a janela, com a mesa de agora; a
-        leitura que chega depois de uma mais nova não entra."""
         from hefesto_dualsense4unix.interface import arranjo_desta_maquina
 
         pagina = self.pagina
@@ -3150,8 +2893,6 @@ class Piloto:
         pacotes.fios.soltar("arranjo-desta-maquina", ler)
 
     def _a_mesa_chegou_ao_mapa(self) -> None:
-        """O mapa aberto antes da primeira mesa (a janela que nasce nele, como na volta do install)
-        recebe o arranjo de novo quando a mesa chega, para cada controle sair pela cor do plástico."""
         from hefesto_dualsense4unix.interface import arranjo_desta_maquina
 
         if (self._arranjo_sem_a_mesa and self._mesa_de_agora
@@ -3160,7 +2901,6 @@ class Piloto:
 
     def _entregar(self, pagina: str, dado: Any, *, reexame: bool = False,
                   como: str = "", porque: str = "") -> bool:
-        """O arranjo lido (ou o porquê de não haver) vai à página, no laço do GTK e se a página é a dele."""
         from hefesto_dualsense4unix.interface import arranjo_desta_maquina
 
         if self.pagina != pagina:
@@ -3170,7 +2910,6 @@ class Piloto:
         return False
 
     def _o_arranjo_relido(self, pagina: str, resposta: object) -> object:
-        """A resposta do «Examinar» traz um arranjo: ele sai da carga e vai à página."""
         from hefesto_dualsense4unix.interface import arranjo_desta_maquina as arranjo
 
         if pagina != arranjo.PAGINA or not isinstance(resposta, dict):
@@ -3240,7 +2979,6 @@ class Piloto:
 
     def _contexto(self, st: dict[str, Any], *,
                   perguntar: bool = True) -> tuple[pacotes.Contexto, dict[str, str]]:
-        """O contexto do tique, e o dicionário `uniq → pref` para traduzir."""
         ctx_conectados = [c for c in (st.get("controllers") or [])
                           if c.get("connected", True)]
         self.leitor.esquecer_ausentes(
@@ -3255,8 +2993,6 @@ class Piloto:
         return ctx, para_pref
 
     def _pedir_os_externos(self, motivo: str) -> None:
-        """`controller.list {external: true}` num fio, depois do evento (a aba, o nó, a Steam, o
-        gesto) e só nas abas que os mostram; parada ou com um pedido no ar, guarda para depois."""
         if self.pagina not in ABAS_COM_OS_EXTERNOS:
             return
         with Piloto._TRAVA_DOS_EXTERNOS:
@@ -3293,12 +3029,10 @@ class Piloto:
     _TRAVA_DOS_EXTERNOS = threading.Lock()
 
     def _pedir_os_externos_no_laco(self, motivo: str) -> bool:
-        """O evento pelo laço do GTK; o «no ar» e o «sujo» andam sob `_TRAVA_DOS_EXTERNOS`."""
         self._pedir_os_externos(motivo)
         return False
 
     def _vigiar_as_entradas(self) -> None:
-        """O inotify de `/dev/input` (o molde da bandeja): nó `event*`/`js*` que nasce ou sai."""
         if self._vigia_das_entradas is not None:
             return
         from gi.repository import Gio
@@ -3329,7 +3063,6 @@ class Piloto:
     def _da_resposta(
         self, st: dict[str, Any] | None, erro: BaseException | None
     ) -> dict[str, Any]:
-        """O estado a pintar a partir de UMA resposta do leitor — boa ou muda."""
         if erro is not None:
             self._mudo_no_diario.falhou(erro)
             return self._folga.mudo(erro)
@@ -3342,16 +3075,13 @@ class Piloto:
         self._estado_vivo.parar(esperar_s=SEGUNDOS_DO_LEITOR_NA_SAIDA)
 
     def _o_estado_mudou(self) -> None:
-        """No fio do leitor: cada geração nova pede o tique (O-ESTADO-QUE-A-ABA-PEDE-01, parte D)."""
         _marcar_a_abertura(self, "estado")
         _pedir_o_tique(self)
 
     def _a_carga_ficou_pronta(self) -> None:
-        """No fio do pacote: a carga pronta pinta já, sem esperar relógio."""
         _pedir_o_tique(self)
 
     def _estado_do_tique(self) -> dict[str, Any]:
-        """O estado que ESTE tique pinta — e ele não espera por ninguém."""
         st_lido, erro_lido, geracao = self._estado_vivo.ultimo()
         if geracao != self._geracao_vista:
             self._geracao_vista = geracao
@@ -3359,7 +3089,6 @@ class Piloto:
         return self._st_de_agora
 
     def _esperando_o_estado_novo(self) -> bool:
-        """A janela voltou e o leitor ainda não trouxe resposta depois disso?"""
         if self._geracao_na_volta is None:
             return False
         if self._estado_vivo.ultimo()[2] == self._geracao_na_volta:
@@ -3368,7 +3097,6 @@ class Piloto:
         return False
 
     def _o_que_mandar(self, carga: dict[str, Any]) -> dict[str, Any]:
-        """A carga que ESTE tique manda à página: inteira, só a diferença, ou nada."""
         agora = _achatar_a_carga(carga)
         antes, self._pintada = self._pintada, agora
         self._ate_a_inteira -= 1
@@ -3382,7 +3110,6 @@ class Piloto:
         return dif
 
     def _tique_do_relogio(self) -> bool:
-        """O tique do temporizador: o `False` do tique parado desarma o temporizador."""
         seguir = bool(self._tique())
         if not seguir:
             self._tique_armado = False
@@ -3526,7 +3253,6 @@ class Piloto:
         return True
 
     def _contar_a_abertura(self) -> None:
-        """A linha `[abertura]`, uma vez — O-APP-RESPONDE-NA-HORA-01, cura 3."""
         agora = _agora(self)
         self._abertura["pintura"] = agora
         vida = _segundos_de_vida()
@@ -3570,7 +3296,6 @@ class Piloto:
         GLib.timeout_add(ESPERA_DA_MEDIDA_DE_DENTRO_MS, sem_resposta)
 
     def _contar_mutacoes(self) -> None:
-        """Um passo do `--conta-mutacoes`, por tique. Fora dele, é um `if` falso."""
         quantos = int(getattr(self.args, "conta_mutacoes", 0) or 0)
         if quantos <= 0 or self._mutacoes_lidas:
             return
@@ -3584,11 +3309,6 @@ class Piloto:
             self.ponte.perguntar(LER_MUTACOES, self._leu_mutacoes)
 
     def _tornar_o_servico_mudavel(self) -> None:
-        """Cenário `mudo`: a leitura do estado passa a poder vencer o prazo, de propósito.
-
-        O erro é o mesmo que o IPC real dá quando o serviço demora (`TimeoutError`), então o
-        tique percorre o caminho inteiro: estado velho, depois vazio, depois novo.
-        """
         lida = self._estado_vivo._ler
 
         def ler() -> dict[str, Any]:
@@ -3599,12 +3319,6 @@ class Piloto:
         self._estado_vivo._ler = ler
 
     def _simular_um_estado_da_janela(self, n: int) -> bool:
-        """Cenário `rajada`: um `window-state-event` de maximizar/restaurar, SEM mudar o tamanho.
-
-        Entra pelos mesmos dois ouvintes que o GTK chama (`_a_barra_se_refaz`, que repinta a
-        decoração, e `_o_tamanho_mudou`). Num X sem gerenciador de janelas ninguém maximiza de
-        verdade, então o evento é montado; o que se mede é o que a PÁGINA faz com ele.
-        """
         import types
 
         from gi.repository import Gdk
@@ -3619,7 +3333,6 @@ class Piloto:
         return False
 
     def _andar_o_cenario(self, volta: int, tiques: int) -> None:
-        """Um passo do `--conta-tamanho`; o `mudo` cala 3/5 dos tiques, que a folga vença no lento."""
         cenario = getattr(self.args, "cenario", "parado")
         if cenario == "mudo":
             self._mudo_de_proposito = tiques // 5 <= volta < 4 * tiques // 5
@@ -3628,7 +3341,6 @@ class Piloto:
                 GLib.timeout_add(1 + n * TIQUE_MS, self._simular_um_estado_da_janela, n)
 
     def _contar_tamanho(self) -> None:
-        """Um passo do `--conta-tamanho`, por tique. Fora dele, é um `if` falso."""
         quantos = int(getattr(self.args, "conta_tamanho", 0) or 0)
         if quantos <= 0 or self._tamanho_lido:
             return
@@ -3649,7 +3361,6 @@ class Piloto:
             self.ponte.perguntar(LER_TAMANHO, self._leu_tamanho)
 
     def _leu_tamanho(self, valor: Any, erro: Any) -> None:
-        """Imprime a tabela do `--conta-tamanho` e SAI: a medição acabou."""
         import json
 
         if erro is not None:
@@ -3683,11 +3394,9 @@ class Piloto:
         self._sair("a contagem de tamanho acabou")
 
     def _sair(self, motivo: str) -> None:
-        """Encerra o laço dizendo o porquê, pelo `fechar`, que destrói a janela dentro do laço."""
         self.tela.fechar(motivo)
 
     def _leu_mutacoes(self, valor: Any, erro: Any) -> None:
-        """Imprime a tabela do observador — e SAI, porque a medição acabou."""
         import json
 
         if erro is not None:
@@ -3741,7 +3450,6 @@ class Piloto:
         GLib.timeout_add(total, fechar)
 
     def _provar_mockup(self) -> bool:
-        """Passa pelas abas de `monta.ABAS` e mede, em cada uma, o que é dado e o que é desenho."""
         self._fila_de_abas = monta.as_abas_do_produto()
         self.lugar_vazio_com_desenho: dict[str, list[str]] = {}
         print(f"[prova-de-mockup] {len(self._fila_de_abas)} abas · "
@@ -3761,7 +3469,6 @@ class Piloto:
         return False
 
     def _fechou_a_aba(self, pagina: str, valor: Any, erro: Any) -> None:
-        """A aba rodou o bastante. Classifica cada campo e segue para a próxima."""
         import json
 
         if erro is not None:
@@ -3832,7 +3539,6 @@ class Piloto:
         self._proxima_aba()
 
     def _relatar_mockup(self) -> None:
-        """A tabela das três contagens, e a lista NOMINAL do que ainda é desenho."""
         r = regua_do_mockup
         print("\n" + "=" * 74)
         print("A RÉGUA DO MOCKUP — o que a tela mostra é dado, ou é o desenho?")
@@ -3907,30 +3613,6 @@ class Piloto:
             raise SystemExit(1)
 
     def _provar_cliques(self) -> bool:
-        """Cliques SINTÉTICOS nos gestos INÓCUOS, para provar o caminho.
-
-        `el.click()` percorre o MESMO caminho de eventos do clique do rato — o
-        ouvinte delegado do bootstrap é o que responde. Clicar por coordenada é
-        a armadilha que esta casa já pagou duas vezes, e a janela é Offscreen.
-
-        SÓ OS INÓCUOS, e a lista é curta de propósito: `atualizar` é
-        `daemon.reload` e `retomar` é `daemon.resume` num daemon que não está
-        pausado. `desligar`, `restaurar-de-fabrica` e `refazer-proton` NÃO
-        entram — uma régua não mexe na máquina do usuário para provar que sabe clicar.
-
-        **E ATÉ 06/09/2026 ESSA FRASE ERA SÓ UMA FRASE.** Este caminho clicava o
-        que a bandeira nomeasse, sem consultar `PERIGOSOS` uma única vez — só o
-        `--prova-no-aparelho` a consultava. Achado pela `ONDA5-03-02`, que
-        mediu o próprio estrago: o clique do usuário **gravou no perfil real** da dona
-        (a gravação foi no-op — o valor já era o mesmo desde as 02:46, e nenhum
-        arquivo nasceu no `.historico/` — mas a porta estava aberta e ninguém
-        sabia). É a terceira vez em quatro dias que o comentário que
-        AVISA do risco fica ao lado do código que o comete.
-
-        A recusa é BARULHENTA e não um pulo em silêncio: uma régua que pula
-        calado ensina quem a roda que a régua cobriu o botão. `--incluir-perigosos`
-        continua sendo a porta, e aí é escolha de quem roda.
-        """
         proibidos = sorted(
             g for g in dict.fromkeys(x.strip().split("@")[0] for x in self.args.prova_clique.split(","))
             if (self.pagina, g) in PERIGOSOS or ("*", g) in PERIGOSOS)
@@ -3959,7 +3641,6 @@ class Piloto:
         self.ponte.rodar(script)
 
     def _provar_no_aparelho(self) -> bool:
-        """A PROVA BOTÃO A BOTÃO, no aparelho do usuário — pedido, 01/09/2026."""
         arquivo = onde.pagina(self.pagina, publicado=True)
         texto = arquivo.read_text(encoding="utf-8")
         da_pagina = regua_do_mockup._gestos_cravados(texto)
@@ -3998,13 +3679,11 @@ class Piloto:
         return False
 
     def _proximo_da_fila(self) -> bool:
-        """O próximo gesto da prova no aparelho."""
         if self._fila:
             self._um_botao(self._fila.pop(0))
         return False
 
     def _um_botao(self, nome: str) -> None:
-        """Um gesto: fotografa o daemon, clica NO ALVO CERTO, e mede o que mudou."""
         try:
             antes = _achatar(mesa_viva.estado_do_daemon())
         except Exception as e:
@@ -4075,7 +3754,6 @@ class Piloto:
         return self._proximo_da_fila()
 
     def _sem_eco_da_pagina(self) -> set[str]:
-        """Os gestos daquela aba cujo efeito o daemon não publica."""
         import importlib
 
         sem_eco = {monta.GESTO_DA_FITA}
@@ -4086,13 +3764,6 @@ class Piloto:
         return sem_eco
 
     def _navegar(self, st: dict[str, Any], ctx: pacotes.Contexto) -> None:
-        """A Navegação Interna, um passo por tique (A-NAVEGACAO-INTERNA-…-01).
-
-        Os toques do daemon viram atos; com atos ou molduras a desenhar, a
-        página mede o leiaute (`NAV_LER`) e a resposta vira as operações que o
-        `__hef.nav` executa. A janela fora da frente só ressincroniza a base:
-        o R1 dentro do jogo nunca anda uma aba escondida.
-        """
         nav = st.get("navegacao") if isinstance(st, dict) else None
         if not isinstance(nav, dict) or not nav.get("interna_ligada"):
             if self._com_molduras:
@@ -4145,14 +3816,13 @@ class Piloto:
     def _agir(self, atos: list[navegacao_interna.Ato], leiaute: dict[str, Any],
               ctx: pacotes.Contexto, pref_de: dict[str, str],
               cor_de: dict[str, str]) -> None:
-        """Os atos sobre o leiaute medido: a aba, o Start, a seleção e o X."""
         popup = bool(leiaute.get("popup"))
         ops = self._selecoes.aplicar(
             navegacao_interna.no_espaco_da_pagina(atos, leiaute),
             lambda uniq: navegacao_interna.caixas_do_leiaute(leiaute, pref_de.get(uniq, "")),
             pref_de=pref_de, popup=popup)
         if any(a.tipo == "salvar" for a in atos):
-            self._gesto({"gesto": GESTO_DO_START, "pagina": self.pagina, "texto": "Start"})  # (noqa-acento)
+            self._gesto({"gesto": GESTO_DO_START, "pagina": self.pagina, "texto": "Start"})
         for op in ops:
             if op.get("op") == "clicar" and op.get("pref") and \
                     _a_fita_desta_pagina_escolhe(self.pagina):
@@ -4167,15 +3837,6 @@ class Piloto:
             GLib.idle_add(self._ir, ir)
 
     def _ir(self, pagina: str) -> bool:
-        """Abre uma aba. `False` para o GLib — ver `_proximo_da_fila`.
-
-        Antes de a primeira carga confirmar, a troca espera por essa carga: a carga cortada no meio
-        dá um FINISHED com a página em branco, que a guarda da janela lê como carga errada e
-        fecha a janela.
-
-        A troca zera o `pronto` antes do `load_uri`: o `pronto` da aba que sai não vale para a que
-        carrega, e só a ponte instalada na aba pedida (`_instalado`) o devolve. Enquanto a carga
-        não termina, o `_instalado` atrasado da aba que saiu não o devolve."""
         alvo = onde.pagina(_a_pagina_pedida(pagina), publicado=True)
         if not alvo.exists():
             self.tela._morrer(f"não existe a página pedida: {alvo.name}")
@@ -4285,7 +3946,6 @@ _ENDERECO_NA_TAG = r'\bdata-(?:campo|papel|hef)="([^"]+)"'
 
 
 def _o_lugar_no_arquivo(texto: str) -> tuple[frozenset[str], frozenset[tuple[str, str]]]:
-    """Os lugares que o arquivo publica VAZIOS, e os endereços que SÃO o lugar."""
     import re
 
     vazios: set[str] = set()
@@ -4303,12 +3963,6 @@ def _o_desenho_cheio_no_lugar_vazio(
         vivos: list[str],
         vazios_agora: Iterable[str],
         texto: str) -> list[str]:
-    """Os campos de um lugar SEM controle que mostram o desenho de um lugar CHEIO.
-
-    O que o desenho diz do lugar vazio DAQUELE número não é vazamento: o número do jogador
-    (`jogador`, o «P1» de quem joga) é o mesmo cheio ou vazio, e o lugar vazio do desenho o
-    diz pela mesma troca de número que o molde usa (`pacotes._a_palavra_do_desenho`).
-    """
     do_desenho, proprios = _o_lugar_no_arquivo(texto)
     cheio: dict[tuple[str, str], set[str]] = {}
     vazio: dict[tuple[str, str], set[str]] = {}
@@ -4342,7 +3996,6 @@ _SECOES_POR_CHAVE: dict[str, int] = {"mesa": 1, "colunas": 2, "blocos": 1, "marc
 
 
 def _achatar_a_carga(carga: dict[str, Any]) -> dict[tuple[str, ...], tuple[Any, Any]]:
-    """`{caminho: (retrato, valor)}` de cada valor que o `pintar` lê sozinho."""
     import json
 
     fora: dict[tuple[str, ...], tuple[Any, Any]] = {}
@@ -4364,7 +4017,6 @@ def _achatar_a_carga(carga: dict[str, Any]) -> dict[tuple[str, ...], tuple[Any, 
 
 def _o_que_mudou(antes: dict[tuple[str, ...], tuple[Any, Any]],
                  agora: dict[tuple[str, ...], tuple[Any, Any]]) -> dict[str, Any]:
-    """A carga com só o que mudou entre as duas, na forma que o `pintar` lê."""
     dif: dict[str, Any] = {}
     for caminho, (retrato, valor) in agora.items():
         velho = antes.get(caminho)
@@ -4378,16 +4030,11 @@ def _o_que_mudou(antes: dict[tuple[str, ...], tuple[Any, Any]],
 
 
 def _a_diferenca_muda_a_forma(dif: dict[str, Any], moldes: frozenset[str]) -> bool:
-    """A diferença troca ou clona nós? A fita, os lugares, um bloco ou a lista de um molde."""
     return ("fita" in dif or "ocupados" in dif or "vazios" in dif or "blocos" in dif
             or any(k in moldes for k in (dif.get("mesa") or {})))
 
 
 def _so_abre_a_lista(o: dict[str, Any]) -> bool:
-    """O `click` de uma lista suspensa ou de uma barra só abre ou solta: o pedido é o `change`.
-
-    O dono da regra é o despachante do piloto, para as dez abas e todo gesto de lista ou de
-    barra, com ou sem a guarda do próprio gesto. O `click` de botão e de caixa de marcar passa."""
     if str(o.get("evento") or "").lower() != "click":
         return False
     tipo = str(o.get("tipo") or "").lower()
@@ -4396,13 +4043,11 @@ def _so_abre_a_lista(o: dict[str, Any]) -> bool:
 
 
 def _em_modo_de_prova(args: Any) -> bool:
-    """Os modos que leem o relato inteiro no fim: não podem perder entrada."""
     return bool(getattr(args, "prova_clique", "") or getattr(args, "prova_no_aparelho", False)
                 or getattr(args, "prova_de_mockup", False))
 
 
 def _esquecer_a_pintura(piloto: Any) -> None:
-    """O próximo tique do `piloto` manda a carga INTEIRA, montada depois deste instante."""
     piloto._pintada = None
     montagem = getattr(piloto, "_montagem", None)
     if montagem is not None:
@@ -4410,15 +4055,11 @@ def _esquecer_a_pintura(piloto: Any) -> None:
 
 
 def o_pedido_da_aba(pagina: str, viva: bool) -> dict[str, bool]:
-    """O que a aba pede ao `daemon.state_full`: as entradas onde se pintam (ou com a Navegação Interna
-    andando), a saúde do rádio onde se lê, e nunca os contadores."""
     return {"entradas": viva or pagina in ABAS_COM_AS_ENTRADAS,
             "saude": pagina in ABAS_COM_A_SAUDE, "contadores": False}
 
 
 def _a_steam_mudou(piloto: Any, st: dict[str, Any]) -> None:
-    """A Steam que abre, fecha ou troca o Steam Input muda quem segura o hidraw: os externos se
-    pedem de novo. A primeira leitura só guarda, e o estado sem a Steam (o serviço mudo) não conta."""
     if "jogo_steam" not in st and "steam_input" not in st:
         return
     agora = (json.dumps(st.get("jogo_steam"), sort_keys=True, default=str),
@@ -4431,7 +4072,6 @@ def _a_steam_mudou(piloto: Any, st: dict[str, Any]) -> None:
 
 
 def _armar_o_tique(piloto: Any) -> None:
-    """O temporizador do tique, se a página está de pé e ele não está armado."""
     if not getattr(piloto, "pronto", False) or getattr(piloto, "_tique_armado", True):
         return
     piloto._tique_armado = True
@@ -4439,7 +4079,6 @@ def _armar_o_tique(piloto: Any) -> None:
 
 
 def ms_do_relogio_do_tique(piloto: Any) -> int:
-    """O relógio do tique é a rede do tique lento; os instrumentos que contam tiques, `TIQUE_MS`."""
     args = getattr(piloto, "args", None)
     conta = (_em_modo_de_prova(args) or bool(getattr(args, "conta_mutacoes", 0))
              or bool(getattr(args, "conta_tamanho", 0)))
@@ -4447,7 +4086,6 @@ def ms_do_relogio_do_tique(piloto: Any) -> int:
 
 
 def _pedir_o_tique(piloto: Any, *, montar: bool = False) -> None:
-    """Um tique no laço do GTK, de qualquer fio, sem somar; `montar` pede a carga nova."""
     if montar:
         piloto._montagem_devida = True
     if getattr(piloto, "_tique_pedido", False):
@@ -4463,7 +4101,6 @@ def _pedir_o_tique(piloto: Any, *, montar: bool = False) -> None:
 
 
 def _soltar_as_ondas() -> None:
-    """As ondas sonoras soltam todo nó. Nunca levanta."""
     from hefesto_dualsense4unix.integrations import ondas_de_som
 
     with contextlib.suppress(Exception):
@@ -4471,7 +4108,6 @@ def _soltar_as_ondas() -> None:
 
 
 def _json(obj: Any, pagina: str = "") -> str:
-    """Serializa para o WebView — e DENUNCIA o que o usuário mandou tirar da tela."""
     import json
 
     from hefesto_dualsense4unix.interface.frases_banidas import (
@@ -4514,12 +4150,10 @@ def _json(obj: Any, pagina: str = "") -> str:
 
 
 def _onde_foi(pagina: str, campo: str) -> str:
-    """`09-sistema.html · registro-texto` — a página e o campo da denúncia."""
     return f"{pagina or 'página sem nome'} · {campo or 'campo sem nome'}"
 
 
 def _folhas_da_carga(obj: Any, campo: str = "") -> Iterable[tuple[str, Any]]:
-    """`(campo, valor)` de cada valor que pode ter letra — o campo é a chave."""
     if isinstance(obj, dict):
         for chave, valor in obj.items():
             yield from _folhas_da_carga(valor, str(chave))
@@ -4548,17 +4182,6 @@ INTERVALO_DO_GIL_DA_JANELA_S = 0.001
 
 @contextlib.contextmanager
 def _o_processo_da_janela() -> Iterator[None]:
-    """O que o processo da janela liga ao subir e desliga ao sair.
-
-    A LARGADA MORA AQUI porque todo fim da janela passa por este `finally`: o X
-    (`destroy` → `Gtk.main_quit`), o `agendar_saida` e o `_morrer`. O teste da
-    vibração e o da háptica de cada controle voltam ao jogo na saída, e o teto
-    do serviço fica como rede só para a janela que morre sem `finally`.
-
-    A saída ESPERA a largada na fila dos controles: um «Testar» ou um «Parar»
-    ainda no ar termina antes da saída, e as filas são de fios que morrem com o
-    processo. O prazo fica abaixo do teto do serviço, que é a rede de depois.
-    """
     from hefesto_dualsense4unix.profiles import loader
 
     loader.ligar_a_leitura_pela_assinatura()
@@ -4584,11 +4207,6 @@ def _o_processo_da_janela() -> Iterator[None]:
 
 
 def _recusar_a_tela_que_nao_foi_desviada(desviada: str | None) -> None:
-    """Sai se a tela que o GTK abriu não é o Xvfb do desvio.
-
-    O GTK abriu a tela ao ser importado: quem importou o piloto antes do desvio (ou o chamou
-    com `--conta-tamanho` abreviado) já está falando com a sessão de quem chamou, e o desvio
-    de agora só muda o ambiente."""
     from gi.repository import Gdk
 
     aberta = Gdk.Display.get_default()
@@ -4709,8 +4327,6 @@ def main() -> None:
     piloto = Piloto(args)
 
     def _quando_a_pagina_estiver_de_pe(tarefa: Callable[[], Any]) -> None:
-        """Agenda ``tarefa`` para o instante em que a PÁGINA confirmar — não o relógio."""
-
         def _tique() -> bool:
             if piloto.tela.morreu is not None:
                 return False
@@ -4756,7 +4372,6 @@ def _sair_se_o_alvo_faltou(piloto: Any) -> None:
 
 
 def _ligar_as_abas() -> None:
-    """O que depende das nove abas: o gesto da fita e a lista dos perigosos."""
     global PERIGOSOS, SELETOR_DO_DONO
     _registrar_a_fita()
     _registrar_o_menu()
@@ -4766,12 +4381,10 @@ def _ligar_as_abas() -> None:
 
 
 def _agora(piloto: Any) -> float:
-    """O relógio do piloto; o monotônico de sempre para quem não o recebeu."""
     return float(getattr(piloto, "_relogio", time.monotonic)())
 
 
 def _segundos_de_vida() -> float | None:
-    """Há quanto tempo este processo nasceu, pelo `/proc` (None fora do Linux)."""
     try:
         with open("/proc/self/stat", encoding="ascii") as arq:
             campos = arq.read().rsplit(")", 1)[1].split()
@@ -4787,7 +4400,6 @@ TETO_DA_ESPERA_DO_WEBKIT_S = 3.0
 
 
 def _esperar_o_webkit_comecar(tela: Any, teto_s: float = TETO_DA_ESPERA_DO_WEBKIT_S) -> None:
-    """Roda o laço do GTK até o WebKit começar a carregar a página (`committed`)."""
     from gi.repository import WebKit2
 
     fim: list[str] = []
@@ -4833,7 +4445,6 @@ MODULOS_DAS_ABAS = ("hefesto_dualsense4unix.interface.mesa_viva",
 
 
 def _importar_no_fio_das_abas() -> None:
-    """Os módulos das abas, fora do fio do GTK; a falha se repete no import de quem espera."""
     import importlib
 
     for nome in MODULOS_DAS_ABAS:
@@ -4841,7 +4452,6 @@ def _importar_no_fio_das_abas() -> None:
 
 
 def _importar_as_abas(tela: Any = None) -> None:
-    """As nove abas e a `mesa_viva`, importadas num fio enquanto o WebKit começa a página."""
     global _AS_ABAS_CHEGARAM, mesa_viva, pacotes, ponte
     if _AS_ABAS_CHEGARAM:
         return
@@ -4876,7 +4486,6 @@ exit 1
 
 
 def o_piloto_e_o_instrumento(oculta: bool, argv: list[str]) -> bool:
-    """Falso só na janela que `abrir.a_janela_vai_para_a_tela` manda à tela de quem usa."""
     from hefesto_dualsense4unix.interface.abrir import a_janela_vai_para_a_tela
 
     return oculta or not a_janela_vai_para_a_tela(argv)
@@ -4884,7 +4493,6 @@ def o_piloto_e_o_instrumento(oculta: bool, argv: list[str]) -> bool:
 
 def declarar_a_raiz_de_mentira(ambiente: Any = None, achar: Callable[[str], str | None] | None = None
                                ) -> pathlib.Path:
-    """O `sudo` e o ajudante do atualizador viram dublês que recusam e anotam; sai com `GUARDA:` sem o dublê."""
     import shutil
     import stat
     import tempfile
@@ -4906,7 +4514,6 @@ def declarar_a_raiz_de_mentira(ambiente: Any = None, achar: Callable[[str], str 
 
 
 def _relatar_a_raiz_recusada(pasta: pathlib.Path) -> None:
-    """Ao fim do processo: diz as consultas de root recusadas e some com a pasta."""
     import shutil
 
     try:

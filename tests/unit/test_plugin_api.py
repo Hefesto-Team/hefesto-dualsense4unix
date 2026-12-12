@@ -1,4 +1,3 @@
-"""Testes unitarios do sistema de plugins (FEAT-PLUGIN-01)."""
 from __future__ import annotations
 
 import time
@@ -66,7 +65,6 @@ class PluginTeste(Plugin):
 
 
 def test_load_plugins_from_dir_carrega_plugin(tmp_path: Path) -> None:
-    """load_plugins_from_dir deve retornar instancia do plugin."""
     (tmp_path / "meu_plugin.py").write_text(_plugin_py_content("meu_plugin"))
     plugins = load_plugins_from_dir(tmp_path)
     assert len(plugins) == 1
@@ -74,20 +72,17 @@ def test_load_plugins_from_dir_carrega_plugin(tmp_path: Path) -> None:
 
 
 def test_load_plugins_skip_underscore(tmp_path: Path) -> None:
-    """Arquivos com _ inicial sao ignorados."""
     (tmp_path / "_interno.py").write_text(_plugin_py_content("interno"))
     plugins = load_plugins_from_dir(tmp_path)
     assert plugins == []
 
 
 def test_load_plugins_dir_inexistente(tmp_path: Path) -> None:
-    """Diretório inexistente retorna lista vazia sem excecao."""
     plugins = load_plugins_from_dir(tmp_path / "nao_existe")
     assert plugins == []
 
 
 def test_load_plugins_arquivo_invalido_skipped(tmp_path: Path) -> None:
-    """Arquivo com SyntaxError eh ignorado; outros plugins seguem carregando."""
     (tmp_path / "invalido.py").write_text("def foo(")
     (tmp_path / "valido.py").write_text(_plugin_py_content("valido"))
     plugins = load_plugins_from_dir(tmp_path)
@@ -96,7 +91,6 @@ def test_load_plugins_arquivo_invalido_skipped(tmp_path: Path) -> None:
 
 
 def test_load_plugins_sem_name_skipped(tmp_path: Path) -> None:
-    """Plugin sem atributo name eh ignorado."""
     (tmp_path / "sem_name.py").write_text("""
 from hefesto_dualsense4unix.plugin_api import Plugin
 
@@ -108,14 +102,12 @@ class SemName(Plugin):
 
 
 def test_load_plugins_sem_subclasse_skipped(tmp_path: Path) -> None:
-    """Arquivo sem subclasse de Plugin eh ignorado."""
     (tmp_path / "sem_plugin.py").write_text("x = 42\n")
     plugins = load_plugins_from_dir(tmp_path)
     assert plugins == []
 
 
 def test_controller_proxy_delega_set_led() -> None:
-    """ControllerProxy.set_led deve chamar IController.set_led."""
     ctrl = _mk_controller_mock()
     proxy = ControllerProxy(ctrl)
     proxy.set_led((255, 0, 128))
@@ -141,7 +133,6 @@ def test_make_plugin_context_retorna_instancia() -> None:
 
 
 def test_on_load_chamado_com_ctx(tmp_path: Path) -> None:
-    """on_load deve ser chamado com PluginContext valido."""
     (tmp_path / "p.py").write_text(_plugin_py_content("p_load"))
     plugins = load_plugins_from_dir(tmp_path)
     assert len(plugins) == 1
@@ -157,7 +148,6 @@ def test_on_load_chamado_com_ctx(tmp_path: Path) -> None:
 
 
 def _mk_subsystem_with_plugin(plugin: Plugin) -> PluginsSubsystem:
-    """Cria PluginsSubsystem com plugin ja registrado (sem start())."""
     ps = PluginsSubsystem()
     entry = _PluginEntry(plugin)
     ps._entries.append(entry)
@@ -165,8 +155,6 @@ def _mk_subsystem_with_plugin(plugin: Plugin) -> PluginsSubsystem:
 
 
 class _SimplePlugin(Plugin):
-    """Plugin concreto mínimo para testes."""
-
     name = "simples"
     profile_match: ClassVar[list[str]] = []
     ticks: ClassVar[int] = 0
@@ -190,7 +178,6 @@ def _reset_simple_plugin() -> None:
 
 
 def test_tick_chama_on_tick() -> None:
-    """tick() deve chamar on_tick em plugin sem profile_match."""
     _reset_simple_plugin()
     plugin = _SimplePlugin()
     ps = _mk_subsystem_with_plugin(plugin)
@@ -199,7 +186,6 @@ def test_tick_chama_on_tick() -> None:
 
 
 def test_tick_respeita_profile_match() -> None:
-    """Plugin com profile_match não recebe tick de perfil fora da lista."""
     _reset_simple_plugin()
 
     class PluginFiltrado(Plugin):
@@ -222,7 +208,6 @@ def test_tick_respeita_profile_match() -> None:
 
 
 def test_dispatch_button_down() -> None:
-    """dispatch_button_down deve propagar para on_button_down do plugin."""
     _reset_simple_plugin()
     plugin = _SimplePlugin()
     ps = _mk_subsystem_with_plugin(plugin)
@@ -232,7 +217,6 @@ def test_dispatch_button_down() -> None:
 
 
 def test_dispatch_battery_change() -> None:
-    """dispatch_battery_change deve propagar para on_battery_change."""
     _reset_simple_plugin()
     plugin = _SimplePlugin()
     ps = _mk_subsystem_with_plugin(plugin)
@@ -241,8 +225,6 @@ def test_dispatch_battery_change() -> None:
 
 
 def test_watchdog_desativa_plugin_apos_3_ticks_lentos() -> None:
-    """Plugin cujo on_tick excede 5 ms por 3 vezes consecutivas deve ser desativado."""
-
     class PluginLento(Plugin):
         name = "lento"
         chamadas: int = 0
@@ -265,8 +247,6 @@ def test_watchdog_desativa_plugin_apos_3_ticks_lentos() -> None:
 
 
 def test_watchdog_tick_rapido_nao_apaga_os_lentos_da_janela() -> None:
-    """Tique rápido não zera a conta: os lentos ficam na janela de 20 chamadas."""
-
     ritmo = iter([True, True, False])
 
     class PluginHibrid(Plugin):
@@ -284,7 +264,6 @@ def test_watchdog_tick_rapido_nao_apaga_os_lentos_da_janela() -> None:
 
 
 def test_list_plugins_retorna_descricao() -> None:
-    """list_plugins deve retornar lista de dicts descritivos."""
     _reset_simple_plugin()
     plugin = _SimplePlugin()
     ps = _mk_subsystem_with_plugin(plugin)
@@ -296,7 +275,6 @@ def test_list_plugins_retorna_descricao() -> None:
 
 
 def test_plugin_desativado_nao_recebe_tick() -> None:
-    """Plugin com entry.disabled=True não deve receber nenhum hook."""
     _reset_simple_plugin()
     plugin = _SimplePlugin()
     ps = _mk_subsystem_with_plugin(plugin)
@@ -313,7 +291,6 @@ def test_plugin_desativado_nao_recebe_tick() -> None:
 
 @pytest.mark.asyncio
 async def test_start_carrega_plugins_e_chama_on_load(tmp_path: Path) -> None:
-    """PluginsSubsystem.start() deve carregar plugins e chamar on_load."""
     (tmp_path / "p_start.py").write_text(_plugin_py_content("p_start"))
 
     ctrl = _mk_controller_mock()
@@ -336,7 +313,6 @@ async def test_start_carrega_plugins_e_chama_on_load(tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_stop_chama_on_unload(tmp_path: Path) -> None:
-    """PluginsSubsystem.stop() deve chamar on_unload em todos os plugins."""
     unloaded: list[str] = []
 
     class PluginUnload(Plugin):

@@ -1,7 +1,3 @@
-"""vigia_do_laco.py — o laço do serviço que para se denuncia (O-CONECTAR-ABRE-INTEIRO-TODA-VEZ-01).
-
-A pilha mora no disco, que o reinício não apaga; os números, no ``/run``, se leem sem o IPC.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -57,7 +53,6 @@ def _no_diario(evento: str, **campos: Any) -> None:
 
 
 def nome_do_chamavel(chamavel: Any) -> str:
-    """O nome curto de quem roda: a função de um ``partial``, o método sem o endereço."""
     while isinstance(chamavel, functools.partial):
         chamavel = chamavel.func
     return getattr(chamavel, "__qualname__", None) or type(chamavel).__name__
@@ -71,7 +66,6 @@ def _nome_da_tarefa(tarefa: asyncio.Task[Any]) -> str:
 
 
 def _callback_em_curso(quadro: FrameType | None) -> str | None:
-    """O callback que o ``Handle._run`` da pilha está rodando: quem preso fora de tarefa."""
     atual = quadro
     while atual is not None:
         codigo = atual.f_code
@@ -92,7 +86,6 @@ def _linha(quadro: FrameType) -> str:
 
 
 def _onde(quadro: FrameType | None) -> str:
-    """A linha do produto mais funda da pilha; sem nenhuma, o quadro de cima."""
     atual = quadro
     while atual is not None:
         arquivo = atual.f_code.co_filename
@@ -103,7 +96,6 @@ def _onde(quadro: FrameType | None) -> str:
 
 
 def pilha_do_fio(fio: int, linhas: int = LINHAS_DA_PILHA) -> list[str]:
-    """As ``linhas`` de cima da pilha do produto no fio ``fio`` (sem produto, da pilha toda)."""
     quadro = sys._current_frames().get(fio)
     do_produto: list[str] = []
     todas: list[str] = []
@@ -119,7 +111,6 @@ def pilha_do_fio(fio: int, linhas: int = LINHAS_DA_PILHA) -> list[str]:
 
 
 def quem_prende(laco: asyncio.AbstractEventLoop, fio: int) -> tuple[str, str]:
-    """A tarefa (ou o callback) que está no fio do laço agora, e a linha onde está."""
     quadro = sys._current_frames().get(fio)
     tarefa = asyncio.current_task(laco)
     nome = _nome_da_tarefa(tarefa) if tarefa is not None else _callback_em_curso(quadro)
@@ -127,7 +118,6 @@ def quem_prende(laco: asyncio.AbstractEventLoop, fio: int) -> tuple[str, str]:
 
 
 def caminho_das_pilhas(*, ensure: bool = False) -> Path:
-    """Onde a pilha da parada fica: no disco do usuário, nunca no ``/run`` que o reinício apaga."""
     pasta = state_dir(ensure=ensure) / "pilhas"
     if ensure:
         pasta.mkdir(mode=0o700, exist_ok=True)
@@ -139,12 +129,6 @@ POOL_DE_FUNDO = "fundo"
 
 
 class PoolQueDizQuem(ThreadPoolExecutor):
-    """O pool que mede a fila de cada pedido e lembra quem ocupava os fios quando ele chegou.
-
-    Pedido nenhum escreve no store: o tique colhe a janela ao fechá-la. O ``rotulo`` diz de qual
-    pool veio a linha ``pool_lento`` e a medida (``entrada`` guarda os nomes de sempre).
-    """
-
     def __init__(self, max_workers: int, *, rotulo: str = POOL_DA_ENTRADA, **ajustes: Any) -> None:
         super().__init__(max_workers=max_workers, **ajustes)
         self.rotulo = rotulo
@@ -190,7 +174,6 @@ class PoolQueDizQuem(ThreadPoolExecutor):
             self._ocupantes.pop(fio, None)
 
     def colher_a_janela(self) -> dict[str, int]:
-        """A maior fila desde a última colheita e o que vale desde que o serviço subiu."""
         espera, prefixo = (
             ("poll.tique.espera_pool_pior_us", "poll.pool")
             if self.rotulo == POOL_DA_ENTRADA
@@ -205,8 +188,6 @@ class PoolQueDizQuem(ThreadPoolExecutor):
 
 
 async def rodar_no_fundo(daemon: Any, fn: Callable[..., T], *args: Any) -> T:
-    """Roda a sonda no pool ``hefesto-fundo``, que o ``connect`` e a escrita no controle nunca
-    esperam (O-POOL-DA-ENTRADA-SO-LEVA-ENTRADA-01); sem ele (um dublê), no ``_run_blocking``."""
     rodar = getattr(daemon, "_run_fundo", None)
     if not inspect.iscoroutinefunction(rodar):
         rodar = daemon._run_blocking
@@ -215,8 +196,6 @@ async def rodar_no_fundo(daemon: Any, fn: Callable[..., T], *args: Any) -> T:
 
 
 class VigiaDoLaco:
-    """A batida no laço, o olho num fio que nunca pede nada ao laço, e o ``faulthandler``."""
-
     def __init__(
         self,
         *,
@@ -254,7 +233,6 @@ class VigiaDoLaco:
 
 
     def _abrir_as_pilhas(self) -> None:
-        """A pilha vai a arquivo próprio no disco, que o reinício não apaga; sem ele, ao stderr."""
         if self._saida is not None:
             return
         with contextlib.suppress(OSError):
@@ -263,7 +241,6 @@ class VigiaDoLaco:
 
 
     def _girar_as_pilhas(self) -> None:
-        """Com o relógio de C desarmado, a pilha cheia vira ``.1`` e a nova nasce vazia."""
         velho = self._pilhas
         if velho is None:
             return
@@ -279,7 +256,6 @@ class VigiaDoLaco:
 
 
     def _armar(self) -> None:
-        """Rearma o relógio de C: a pilha sai se a próxima batida não vier no limite."""
         with contextlib.suppress(Exception):
             faulthandler.cancel_dump_traceback_later()
             faulthandler.dump_traceback_later(
@@ -300,7 +276,6 @@ class VigiaDoLaco:
 
 
     def olhar(self) -> None:
-        """UMA olhada na batida: diz a parada uma vez, e a volta quando a batida vem."""
         agora = self._relogio()
         idade = agora - self._batida
         if idade > self.passo_s * 1.1 and self._laco is not None:
@@ -318,7 +293,6 @@ class VigiaDoLaco:
 
 
     def _dizer_a_parada(self, idade: float) -> None:
-        """A parada vai ao diário e ao arquivo das pilhas com a hora, quem prende e a pilha."""
         hora = datetime.now().astimezone().isoformat(timespec="milliseconds")
         tarefa, onde, pilha = SEM_AMOSTRA, "", []
         if self._laco is not None and self._fio_do_laco is not None:
@@ -336,7 +310,6 @@ class VigiaDoLaco:
 
 
     def _dizer_as_voltas(self) -> None:
-        """Cada volta lenta vira uma linha, com a amostra tirada durante a parada."""
         while self._voltas:
             comeco, fim = self._voltas.popleft()
             amostra = self._amostra
@@ -359,7 +332,6 @@ class VigiaDoLaco:
 
 
     def medidas(self) -> dict[str, int]:
-        """O que vale desde que o serviço subiu: a janela do tique esquece, e isto não."""
         medidas = {"poll.laco.lentas": self._lentas,
                    "poll.laco.pior_us": round(self._pior_volta_s * 1e6)}
         for tarefa, intervalo in dict(self._por_tarefa).items():
@@ -368,12 +340,10 @@ class VigiaDoLaco:
 
 
     def publicar(self, do_tique: dict[str, int]) -> None:
-        """A janela do tique que o arquivo dos números leva; só troca a referência."""
         self._do_tique = do_tique
 
 
     def _escrever_os_numeros(self, agora: float) -> None:
-        """O arquivo pequeno que se lê sem IPC, trocado inteiro: quem lê nunca o vê pela metade."""
         if self._numeros is None or agora - self._retrato_em < RETRATO_S:
             return
         self._retrato_em = agora
@@ -393,13 +363,10 @@ class VigiaDoLaco:
 
 
     def tique(self) -> None:
-        """O ``_poll_loop`` fechou um tique; chamado do fio do laço, só troca um número."""
         self._ultimo_tique = self._relogio()
 
 
     def alimentar_o_watchdog(self, agora: float) -> None:
-        """``WATCHDOG=1`` a cada meio prazo, só com a batida do laço e o tique novos (laço preso
-        ou ``_poll_loop`` morto calam o aviso); sem watchdog na unit, nada."""
         prazo = sd_notify.prazo_do_watchdog()
         if prazo is None:
             return
@@ -426,7 +393,6 @@ class VigiaDoLaco:
 
 
     def ligar(self) -> None:
-        """Liga as três peças. Chamado DE DENTRO do laço que o vigia observa."""
         global _ativo
         self._laco = asyncio.get_running_loop()
         self._fio_do_laco = threading.get_ident()
@@ -443,7 +409,6 @@ class VigiaDoLaco:
         _ativo = self
 
     def desligar(self) -> None:
-        """Desliga as três. Idempotente; nunca levanta."""
         global _ativo
         if _ativo is self:
             _ativo = None
@@ -462,12 +427,10 @@ class VigiaDoLaco:
 
 
 def vigia_ativo() -> VigiaDoLaco | None:
-    """O vigia ligado neste processo; o medidor do tique lê daqui ao fechar a janela."""
     return _ativo
 
 
 async def vigiado(corrotina: Awaitable[T], **ajustes: Any) -> T:
-    """Roda ``corrotina`` com a vigia ligada em volta, e a desliga no fim."""
     vigia = VigiaDoLaco(**ajustes)
     vigia.ligar()
     try:

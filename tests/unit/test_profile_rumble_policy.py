@@ -1,4 +1,3 @@
-"""FEAT-RUMBLE-POLICY-PROFILE-01 — política de rumble persistível no perfil."""
 from __future__ import annotations
 
 import asyncio
@@ -97,7 +96,6 @@ def test_perfil_sem_opiniao_reverte_so_politica_de_perfil(daemon: Daemon) -> Non
 
 
 def test_reversao_volta_a_politica_pre_perfil_em_cadeia(daemon: Daemon) -> None:
-    """Perfil A → perfil B → sem-opinião volta à política PRÉ-A (não à de A)."""
     daemon.config.rumble_policy = "economia"
     daemon.apply_profile_rumble_policy("max", None)
     daemon.apply_profile_rumble_policy("custom", 0.5)
@@ -123,7 +121,6 @@ def test_lock_manual_congela_o_perfil(daemon: Daemon) -> None:
 
 
 def test_politica_invalida_no_applier_e_ignorada(daemon: Daemon) -> None:
-    """Defensivo: o schema já barra, mas o applier é público — não corrompe."""
     daemon.apply_profile_rumble_policy("turbo", None)
 
     assert daemon.config.rumble_policy == "balanceado"
@@ -131,7 +128,6 @@ def test_politica_invalida_no_applier_e_ignorada(daemon: Daemon) -> None:
 
 
 def test_applier_reaplica_rumble_ativo(daemon: Daemon) -> None:
-    """Com rumble fixado (rumble_active), a nova política re-escala na hora."""
     daemon.config.rumble_active = (100, 200)
     daemon.apply_profile_rumble_policy("economia", None)
 
@@ -142,7 +138,6 @@ def test_applier_reaplica_rumble_ativo(daemon: Daemon) -> None:
 
 
 def test_gesto_manual_ipc_carimba_lock_e_limpa_origem(daemon: Daemon) -> None:
-    """rumble.policy_set/policy_custom são gesto MANUAL: carimbam o lock de 30s."""
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
 
     server = IpcServer(
@@ -171,12 +166,6 @@ def test_gesto_manual_ipc_carimba_lock_e_limpa_origem(daemon: Daemon) -> None:
 def test_cenario_journal_policy_max_reporta_o_mult_da_politica(
     daemon: Daemon, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Cenário exato do journal 2026-07-18 19:59:48: perfil `viajante` com
-    `rumble.policy=max` ativado em passthrough ocioso. O log dizia
-    `profile_rumble_policy_applied mult=0.7 policy=max` (o campo carregava o
-    custom_mult default) e o state_full expunha `rumble_mult_applied=0.7`
-    (`_last_auto_mult` nunca sincronizado em política fixa). O mult do Máximo
-    tem de aparecer nos dois lugares."""
     from unittest.mock import MagicMock
 
     from hefesto_dualsense4unix.daemon import lifecycle as lifecycle_mod
@@ -202,8 +191,6 @@ def test_cenario_journal_policy_max_reporta_o_mult_da_politica(
 def test_state_full_reporta_o_mult_da_politica_com_policy_max(
     daemon: Daemon,
 ) -> None:
-    """A evidência do state_full ao vivo (`rumble_policy=max` +
-    `rumble_mult_applied=0.7`) vira regressão de ponta a ponta."""
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
 
     daemon.apply_profile_rumble_policy("max", None)
@@ -222,7 +209,6 @@ def test_state_full_reporta_o_mult_da_politica_com_policy_max(
 
 
 def test_seed_observavel_custom_e_reversao(daemon: Daemon) -> None:
-    """Custom seeda o mult observável com o custom_mult; perfil sem opinião"""
     daemon.apply_profile_rumble_policy("custom", 0.4)
     assert daemon._last_auto_mult == pytest.approx(0.4)
 
@@ -319,7 +305,6 @@ def test_roundtrip_draft_profile_draft_com_politica() -> None:
 
 
 def test_roundtrip_perfil_sem_opiniao_continua_sem_opiniao() -> None:
-    """Salvar um perfil sem política NÃO inventa opinião (policy=None persiste)."""
     draft = DraftConfig.from_profile(_profile(None))
     assert draft.rumble.policy is None
 

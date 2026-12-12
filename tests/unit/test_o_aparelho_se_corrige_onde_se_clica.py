@@ -1,18 +1,3 @@
-"""Clicar num aparelho abre o painel dele: nome, tipo, extensor, o que fazer — e o resto.
-
-O-APARELHO-SE-CORRIGE-ONDE-SE-CLICA-01 (04/10/2026), com a A-ENTRADA-SEM-LUGAR-APARECE-NO-MAPA-01
-absorvida. O defeito relatado: clicar num dispositivo não oferecia modificá-lo nem identificá-lo.
-
-A página sob prova é a do ENSAIO (``publicado=False``): o painel novo só vira o produto no
-``--publicar`` da costura, depois do olho de quem confere. TUDO É DE MENTIRA: barramento
-``usb9``,
-caminhos ``9-*``, ``maquina.json`` no ``tmp_path``.
-
-AS MORDIDAS (arrancando a cura e vendo reprovar): ``cuidarDoAviso`` sem o ``setTimeout`` (o aviso
-não some), o ``data-gesto`` do tipo, o ``modelo`` que ``_aparelho`` põe no dado, a exclusão da
-fileira «Sem Lugar» do plano.
-"""
-
 from __future__ import annotations
 
 import gc
@@ -117,7 +102,6 @@ def test_o_aparelho_chega_a_pagina_com_o_modelo_e_o_que_a_maquina_ve(disco: Path
 def test_o_tipo_que_o_usuario_diz_so_pesa_no_motor_quando_a_maquina_nao_leu_a_classe(
     disco: Path,
 ) -> None:
-    """QUEM VENCE: a máquina no que mede. A placa ``ff/ff/ff`` não tem classe; o teclado tem."""
     assert ee.declarar_o_aparelho("3333:0003", tipo="wifi").gravou
     assert ee.declarar_o_aparelho("1111:0001", tipo="mouse").gravou
     tipos = mapa_das_portas.tipos_declarados(carregar_maquina())
@@ -129,7 +113,6 @@ def test_o_tipo_que_o_usuario_diz_so_pesa_no_motor_quando_a_maquina_nao_leu_a_cl
 
 
 def test_a_velocidade_dita_so_vale_na_entrada_vazia(disco: Path) -> None:
-    """Com aparelho na entrada a máquina mede, e a medida vence o que o usuário declarou."""
     mapa = MapaDaMesa(
         faces=[FaceDeclarada(nome="Frente", portas=["1", "2"])],
         portas={"1": PortaDeclarada(caminho="9-1", usb=3), "2": PortaDeclarada(usb=3)},
@@ -141,7 +124,6 @@ def test_a_velocidade_dita_so_vale_na_entrada_vazia(disco: Path) -> None:
 
 
 def test_a_entrada_sem_lugar_aparece_fora_do_plano(disco: Path) -> None:
-    """O «Salvar» do Mapear com o lugar vazio numera a entrada, que não some mais do mapa."""
     assert gravar_maquina({"mapa": _mapa(sem_lugar=True).model_dump(mode="json")})
     dado = _ler(_teclado())
     fileira = next((f for f in dado["faces"] if f.get("semLugar")), None)
@@ -262,7 +244,6 @@ def _na_pagina(passos: list[str]) -> tuple[list[Any], list[dict[str, Any]]]:
 
 
 def _na_pagina_sem_recolher(passos: list[str]) -> tuple[list[Any], list[dict[str, Any]]]:
-    """A página do ENSAIO num WebKit fora da tela, com o BOOTSTRAP do piloto."""
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("abre a página num WebKit")
@@ -324,7 +305,6 @@ def _na_pagina_sem_recolher(passos: list[str]) -> tuple[list[Any], list[dict[str
 
 
 def _escolher(seletor: str, valor: str) -> str:
-    """Escolhe ``valor`` numa lista do painel, como a mão do usuário: muda e avisa a página."""
     return (f"(function(){{const s=document.querySelector({json.dumps(seletor)});"
             f"if(!s)return 'sem a lista';s.value={json.dumps(valor)};"
             "s.dispatchEvent(new Event('change',{bubbles:true}));return 'ok';})()")
@@ -335,8 +315,6 @@ def _js(dado: dict[str, Any], reexame: bool = False) -> str:
 
 
 def test_clicar_no_aparelho_abre_o_painel_no_exemplo() -> None:
-    """No exemplo (sem produto) o painel único abre, com a lista dos seis tipos, a chave do
-    extensor e o pé «Identificar» · «Automático» (desenho aprovado de 05/10/2026)."""
     lidas, mensagens = _na_pagina([
         _LER,
         _clicar(".ap-btn[data-ap-abre]"),
@@ -356,7 +334,6 @@ def test_clicar_no_aparelho_abre_o_painel_no_exemplo() -> None:
 
 
 def test_o_painel_no_produto_manda_o_gesto_de_cada_clique(disco: Path) -> None:
-    """Tipo, extensor e «Voltar ao automático» chegam ao piloto com o ``vid:pid`` e a entrada."""
     dado = _ler(_teclado())
     lidas, mensagens = _na_pagina([
         _js(dado),
@@ -394,7 +371,6 @@ def test_identificar_so_pede_para_tirar_e_por_e_nao_mexe_no_aparelho(disco: Path
 
 
 def test_o_aparelho_da_fileira_sem_lugar_fica_no_lugar_e_a_fileira_aparece(disco: Path) -> None:
-    """Sem lugar o motor não vê a entrada: o aparelho fica, e o painel diz porquê."""
     assert gravar_maquina({"mapa": _mapa(sem_lugar=True).model_dump(mode="json")})
     dado = _ler(_teclado("9-6"))
     lidas, _ = _na_pagina([
@@ -434,7 +410,6 @@ _DISPARAR_OS_10_S = """
 
 
 def test_o_aviso_de_mudou_de_lugar_some_em_dez_segundos_e_o_x_fecha_na_hora(disco: Path) -> None:
-    """O tempo é de mentira (o relógio da página é capturado): 10 s, ✕ e «Ver» que segura."""
     aberta = _ler(_teclado("9-1"))
     mudou = _ler(_teclado("9-2"), reexame=True)
     lidas, _ = _na_pagina([

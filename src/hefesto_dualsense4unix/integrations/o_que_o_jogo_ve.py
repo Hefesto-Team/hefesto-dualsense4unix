@@ -1,13 +1,3 @@
-"""O que o jogo vê de UM pad virtual: a forma, o canal e o que chega de cada função.
-
-A forma sai da regra da fábrica (`virtual_pad.mascara_no_jogo`), nunca de uma
-segunda; a tabela das doze funções é a medida de 13/10 (a máscara com três
-alvos). `nativo` = o jogo fala com a função; `pelo_hefesto` = chega convertida
-(o rumble que vira háptica, a Mira Virtual, o gatilho e a luz do perfil, o
-touchpad como mouse do PC, o microfone e o alto-falante do PC); `nao_chega` =
-a forma não tem o canal. Puro: nada toca o aparelho, e nada levanta.
-"""
-
 from __future__ import annotations
 
 from typing import Any, Final
@@ -48,11 +38,6 @@ def _texto(valor: object) -> str | None:
 
 
 def _o_giro(forma: str, movimento: object, *, giro_ligado: bool) -> str:
-    """O giroscópio, pelas mesmas portas do tique (`gamepad.aplicar_o_movimento`).
-
-    A Mira anda só com o sensor ligado; no DualSense, a Mira que anda tira o giro
-    do relatório do pad (`virtual_motion.REGISTRO.filtrar`), e o jogo o recebe convertido.
-    """
     mira = bool(getattr(movimento, "ligado", False)) and giro_ligado
     if forma == "dualsense":
         if mira:
@@ -62,7 +47,6 @@ def _o_giro(forma: str, movimento: object, *, giro_ligado: bool) -> str:
 
 
 def _o_toque(forma: str, movimento: object, *, toque_ligado: bool) -> str:
-    """O touchpad: o dedo que vai ao cursor ou às zonas sai do relatório do pad."""
     if not toque_ligado:
         return NAO_CHEGA
     if forma == "dualsense" and not getattr(movimento, "toca", False):
@@ -71,12 +55,6 @@ def _o_toque(forma: str, movimento: object, *, toque_ligado: bool) -> str:
 
 
 def _a_porta(vpad: object) -> str | None:
-    """Por que o pad DualSense está sem a porta USB própria; None = tem, ou não sabe dizer.
-
-    A háptica do jogo é áudio do controle, e o jogo acha o áudio pelo pai USB
-    do pad: sem a porta, a háptica não é nativa, e chega só o rumble que o
-    Hefesto converte. O motivo é o que o pad anotou (`pad_usb.anotar_sem_porta`).
-    """
     motivo = getattr(vpad, "porta_motivo", None)
     return motivo if isinstance(motivo, str) and motivo else None
 
@@ -89,13 +67,6 @@ def o_que_o_jogo_ve(
     giro_ligado: bool = True,
     toque_ligado: bool = True,
 ) -> dict[str, Any] | None:
-    """O que o jogo vê deste pad, ou ``None`` quando o pad não sabe dizer.
-
-    ``movimento`` é o arranjo de mira desta peça (`roteador_de_movimento.da_peca`);
-    ``transporte`` é o do plástico (`usb` ou `bt`); ``giro_ligado``
-    e ``toque_ligado`` são as chaves por controle
-    (`virtual_motion.REGISTRO`).
-    """
     mascara = _texto(getattr(vpad, "flavor", None))
     canal = _texto(getattr(vpad, "backend", None))
     if mascara not in FORMAS or canal not in ("uhid", "uinput"):
@@ -118,11 +89,11 @@ def o_que_o_jogo_ve(
     return {
         "forma": forma,
         "canal": canal,
-        "conexao": chave_da_conexao_no_ipc(transporte),  # (noqa-acento)
+        "conexao": chave_da_conexao_no_ipc(transporte),
         "troca_motivo": _texto(getattr(vpad, "troca_motivo", None)),
         "degradado_motivo": degradado,
         "porta_motivo": porta,
-        "funcoes": {nome: funcoes[nome] for nome in FUNCOES},  # (noqa-acento)
+        "funcoes": {nome: funcoes[nome] for nome in FUNCOES},
     }
 
 

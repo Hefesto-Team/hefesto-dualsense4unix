@@ -51,7 +51,6 @@ class Caso:
 
 
 def matriz() -> list[Caso]:
-    """Um e quatro vpads, cabo e rádio, as três máscaras, com e sem Wayland."""
     return [
         Caso(n, t, m, w)
         for n, t, m, w in itertools.product((1, 4), ("cabo", "radio"), MASCARAS, (False, True))
@@ -62,7 +61,6 @@ def na_vm_ou_no_ci(
     env: dict[str, str] | None = None,
     detectar: Sequence[str] = ("systemd-detect-virt", "--vm"),
 ) -> bool:
-    """Verdadeiro só no CI (`CI=true`) ou numa máquina virtual medida."""
     env = dict(os.environ) if env is None else env
     if env.get("CI", "").lower() == "true":
         return True
@@ -74,7 +72,6 @@ def na_vm_ou_no_ci(
 
 
 def ler_sonda(saida: str) -> dict[str, dict[str, object]]:
-    """As linhas JSON da sonda, por prova."""
     provas: dict[str, dict[str, object]] = {}
     for linha in saida.splitlines():
         linha = linha.strip()
@@ -91,15 +88,12 @@ def ler_sonda(saida: str) -> dict[str, dict[str, object]]:
 
 @dataclass(frozen=True)
 class MedidaDoOutroLado:
-    """O que a máquina de teste da VM mediu do lado do Linux enquanto a sonda rodava."""
-
     eco_rl_rr: float
     bytes_no_uhid: str
     tom_posto: bool
 
 
 def julgar(caso: Caso, sonda: dict[str, dict[str, object]], lado: MedidaDoOutroLado) -> list[str]:
-    """As provas que reprovaram neste caso; vazio é «passou»."""
     falhas: list[str] = []
     if "fim" not in sonda:
         return [f"{caso.nome()}: a sonda não terminou"]
@@ -129,11 +123,6 @@ def julgar(caso: Caso, sonda: dict[str, dict[str, object]], lado: MedidaDoOutroL
 
 
 class Ensaio(Protocol):
-    """A máquina de teste da VM ou do runner: o vpad, o endpoint e a fonte vestidos.
-
-    ``sustenta`` devolve ``None`` quando a perna se mede ali, ou o motivo de não se medir.
-    """
-
     def sustenta(self, caso: Caso) -> str | None: ...
     def montar(self, caso: Caso) -> dict[str, str]: ...
     def medir(self) -> MedidaDoOutroLado: ...
@@ -141,7 +130,6 @@ class Ensaio(Protocol):
 
 
 def comando_da_sonda(proton: Path, sonda: Path, runtime: Path | None) -> list[str]:
-    """`proton run sonda.exe`, por dentro do Steam Linux Runtime quando há a pasta dele."""
     if runtime is None:
         return [str(proton / "proton"), "run", str(sonda)]
     return [
@@ -153,7 +141,6 @@ def comando_da_sonda(proton: Path, sonda: Path, runtime: Path | None) -> list[st
 def rodar_a_sonda(
     proton: Path, sonda: Path, env_do_lancamento: dict[str, str], runtime: Path | None = None,
 ) -> str:
-    """A sonda num prefixo novo, sem a Steam."""
     with tempfile.TemporaryDirectory(prefix="hefesto-rodada-") as prefixo:
         env = dict(os.environ)
         env.update(env_do_lancamento)
@@ -179,15 +166,12 @@ def sha256(caminho: Path) -> str:
 
 @dataclass
 class Resultado:
-    """O que a matriz deu: as falhas, as pernas não medidas e o que a sonda contou por perna."""
-
     falhas: list[str]
     nao_medidas: dict[str, str]
     relato: dict[str, dict[str, object]]
     total: int
 
     def estado(self) -> str:
-        """A coluna `rodada` do recibo: «passou» só com toda perna medida e sem falha."""
         if self.falhas:
             return "; ".join(self.falhas)
         if self.nao_medidas:
@@ -204,15 +188,6 @@ def _vagas(prova: dict[str, object]) -> int:
 
 
 def os_casos_da_mascara(caso: Caso, sonda: dict[str, dict[str, object]]) -> dict[str, object]:
-    """Os casos (a) e (b) da máscara DualSense, como a sonda os viu nesta perna.
-
-    (b) é o jogo só XInput: a prova `contagem` abre o HID sem acesso, fecha e conta as vagas;
-    o controle aparece se há uma vaga XInput por vpad. (a) é o jogo que lê o nativo: a prova
-    `contagem-com-nativo` abre o HID com leitura e escrita, lê um input report e conta as vagas
-    com o handle aberto; o jogo já vê o controle pelo HID, e qualquer vaga XInput a mais é vaga
-    dupla. Prova ausente, HID não aberto ou nenhum input lido deixam o caso (a) «não medido»,
-    nunca «zero vagas».
-    """
     if caso.mascara != "dualsense":
         return {}
     c = sonda.get("contagem", {})
@@ -244,7 +219,6 @@ def rodada(
     proton: Path, sonda: Path, ensaio: Ensaio, casos: Iterable[Caso] | None = None,
     runtime: Path | None = None,
 ) -> Resultado:
-    """A matriz inteira: a perna que o ensaio não sustenta fica «não medida», nunca «passou»."""
     lista = list(casos if casos is not None else matriz())
     resultado = Resultado([], {}, {}, len(lista))
     for caso in lista:
@@ -263,7 +237,6 @@ def rodada(
 
 
 def buildid_do_runtime(runtime: Path | None) -> str:
-    """A versão do Steam Linux Runtime da pasta ``runtime`` (a do ``_v2-entry-point``): a linha ``depot`` do ``VERSIONS.txt``."""
     if runtime is None:
         return ""
     try:

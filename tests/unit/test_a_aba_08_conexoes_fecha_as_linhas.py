@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""As decisões do PO sobre a aba `08-conexoes`, medidas na SAÍDA do produto."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ import pytest
 
 @pytest.fixture()
 def pacote():
-    """O pacote da aba, importado uma vez por teste."""
     from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
 
     return a08_conexoes
@@ -19,7 +17,6 @@ def pacote():
 
 @pytest.fixture()
 def cena():
-    """Uma cena de exame com as DUAS formas que a coluna da direita desenha."""
     from hefesto_dualsense4unix.integrations.exame_da_mesa import Item
     from hefesto_dualsense4unix.integrations.ordens_da_mesa import (
         DERIVADO_DA_CONTA,
@@ -62,19 +59,16 @@ def cena():
 
 
 def _coluna(pacote, cena) -> str:
-    """A coluna da direita como o produto a emite, com a cena na mão."""
     pacote._ORDENS_NA_TELA = tuple(i.ordem for i in cena)
     return pacote._html_das_dicas(cena, None)
 
 
 def _com_destino(cena, destino: str):  # type: ignore[no-untyped-def]
-    """A mesma cena, com toda ordem apontando para `destino`."""
     return [dataclasses.replace(i, ordem=dataclasses.replace(i.ordem, destino=destino))
             if i.ordem is not None else i for i in cena]
 
 
 def test_a_coluna_nao_traz_procedencia_nem_ganho(pacote, cena) -> None:
-    """A cena tem cura, ganho e frase derivada — a cura vai ao ⓘ, o resto não sai na coluna."""
     from hefesto_dualsense4unix.integrations.exame_da_mesa import ESTADO_CERTO
     from hefesto_dualsense4unix.integrations.ordens_da_mesa import (
         MEDIDO_AQUI,
@@ -99,7 +93,6 @@ def test_a_coluna_nao_traz_procedencia_nem_ganho(pacote, cena) -> None:
 
 
 def test_toda_ordem_aberta_tem_a_sua_linha(pacote, cena) -> None:
-    """Decisão [07] — a segunda ordem de 03/09 deixa de sumir."""
     abertas = [i.ordem.acao for i in cena if i.ordem is not None]
     for destino in ("", "Entrada 9"):
         coluna = _coluna(pacote, _com_destino(cena, destino))
@@ -108,14 +101,11 @@ def test_toda_ordem_aberta_tem_a_sua_linha(pacote, cena) -> None:
 
 
 def test_o_mais_n_cala_quando_tudo_cabe(pacote, cena) -> None:
-    """*"Só custa linha no dia em que sobra."* — com três cartões ou menos não há «mais N»."""
     tres = [i for i in cena if i.estado != "certo"][:3]
     assert "mais-dicas" not in _coluna(pacote, tres)
 
 
 def test_os_quatro_que_mais_pesam_aparecem_e_o_resto_espera_sem_mais_n(pacote, cena) -> None:
-    """Os quatro que mais pesam aparecem; o próximo entra quando quem usa ignora ou resolve um
-    (desenho aprovado de 05/10/2026: sem «mais N»)."""
     nao_certos = [i for i in cena if i.estado != "certo"]
     assert len(nao_certos) == 4, "a cena precisa de quatro achados para medir a fileira"
     mais = [dataclasses.replace(i, chave=f"{i.chave}-2") for i in nao_certos]
@@ -125,14 +115,11 @@ def test_os_quatro_que_mais_pesam_aparecem_e_o_resto_espera_sem_mais_n(pacote, c
 
 
 def test_a_coluna_sem_a_lista_continua_sendo_so_o_card(pacote) -> None:
-    """`_html_das_dicas()` sem cena é o que sempre foi: só as ordens que o tique pintou."""
     pacote._ORDENS_NA_TELA = ()
     assert "cd-cura" not in pacote._html_das_dicas()
 
 
 def _a_dica_do_mapa(html: str) -> str:
-    """A dica da janela «Mapear entradas»: o hover do título desde 13/10/2026 (o «?» saiu). A
-    publicada guarda o «?» velho até o `--publicar` do fecho."""
     inicio = html.index('id="mapear-entradas"')
     achado = re.search(r'<span class="tn-tit" data-dica="([^"]*)"', html[inicio:])
     if not achado:
@@ -142,7 +129,6 @@ def _a_dica_do_mapa(html: str) -> str:
 
 
 def test_o_rodape_do_mapa_nao_manda_apertar_o_aplicar() -> None:
-    """Decisão [08] — *"Trocar pela verdade."*"""
     from hefesto_dualsense4unix.interface import onde
 
     html = onde.pagina("08-conexoes.html").read_text(encoding="utf-8")
@@ -151,7 +137,6 @@ def test_o_rodape_do_mapa_nao_manda_apertar_o_aplicar() -> None:
 
 
 def test_a_frase_do_clique_e_dica_e_nao_corpo_da_tela() -> None:
-    """Ordem (08/10): o texto explicativo das telas de mapear vira dica."""
     from hefesto_dualsense4unix.interface.logica_do_mapa import EXPLICACAO
     from hefesto_dualsense4unix.interface import aba08, onde
 
@@ -162,7 +147,6 @@ def test_a_frase_do_clique_e_dica_e_nao_corpo_da_tela() -> None:
 
 
 def test_o_rodape_do_mapa_vem_do_dono() -> None:
-    """A frase tem UM dono, e o gerador não guarda uma segunda cópia."""
     import pathlib
 
     from hefesto_dualsense4unix.interface.logica_do_mapa import GRAVA_NO_CLIQUE
@@ -185,7 +169,6 @@ def test_o_rodape_do_mapa_vem_do_dono() -> None:
 
 
 def test_o_exame_nao_manda_procurar_um_botao_que_nao_existe() -> None:
-    """*"Ver as ordens ignoradas"* saiu da tela em 31/08 e a frase ficou."""
     from hefesto_dualsense4unix.interface import aba08, onde
 
     def citam(html: str) -> list[str]:
@@ -203,7 +186,6 @@ def test_o_exame_nao_manda_procurar_um_botao_que_nao_existe() -> None:
 
 
 def test_a_frase_nova_diz_o_que_o_produto_faz() -> None:
-    """E o que entrou no lugar é o que `ordens_da_mesa.ordens_novas` faz."""
     from hefesto_dualsense4unix.interface import onde
     from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
 
@@ -213,13 +195,6 @@ def test_a_frase_nova_diz_o_que_o_produto_faz() -> None:
 
 
 def test_o_campo_do_nome_do_adaptador_tem_gesto(pacote) -> None:
-    """Quem usa digita e o produto tem onde ouvir — o defeito da §3 desta aba.
-
-    DESDE 23/09/2026 o campo é o `input.lugar-nome` do cartão de cada adaptador
-    (TRANSPLANTE-DA-SECAO-01), e o gesto grava pelo dono do nome do adaptador
-    (`grava="dar_nome_ao_adaptador"`, pelo endereço desde 26/09/2026). A RÉGUA
-    LÊ O CARTÃO QUE O PRODUTO EMITE, não o gerador.
-    """
     from hefesto_dualsense4unix.interface.pacotes import GESTOS
 
     assert ("08-conexoes.html", pacote.GESTO_DO_APELIDO) in GESTOS
@@ -233,7 +208,6 @@ def test_o_campo_do_nome_do_adaptador_tem_gesto(pacote) -> None:
 
 
 def test_renomear_recusa_dizendo_sem_o_alvo(pacote) -> None:
-    """*"Recusar dizendo é obrigatório."* — e o dublê tem de saber recusar."""
     from hefesto_dualsense4unix.interface.pacotes import GESTOS
 
     gesto = GESTOS[("08-conexoes.html", pacote.GESTO_DO_APELIDO)]
@@ -242,7 +216,6 @@ def test_renomear_recusa_dizendo_sem_o_alvo(pacote) -> None:
 
 
 def test_renomear_nao_escreve_quando_o_nome_nao_mudou(pacote, monkeypatch) -> None:
-    """O mesmo nome não é gravado de novo — a regra é a da janela estável."""
     from hefesto_dualsense4unix.interface.pacotes import GESTOS
 
     chamou: list[tuple[str, str]] = []
@@ -269,14 +242,6 @@ def test_renomear_nao_escreve_quando_o_nome_nao_mudou(pacote, monkeypatch) -> No
 def test_o_escritor_do_nome_chama_o_dono_com_a_assinatura_dele(
     pacote, monkeypatch
 ) -> None:
-    """A ASSINATURA, e não só o nome — a cicatriz de 04/09/2026.
-
-    *"Duas vezes em 04/09 um gesto passou VERDE sem gravar um byte: uma porque o
-    dicionário ia como `timeout` posicional, outra porque `_run_blocking` não
-    aceita keywords."* Aqui a régua fixa o contrato do escritor ÚNICO de
-    23/09/2026, pelo endereço desde 26/09/2026:
-    `entrada_a_entrada.dar_nome_ao_adaptador(endereco, nome)`, os dois posicionais.
-    """
     from hefesto_dualsense4unix.integrations import entrada_a_entrada
 
     visto: dict[str, object] = {}
@@ -294,7 +259,6 @@ def test_o_escritor_do_nome_chama_o_dono_com_a_assinatura_dele(
 
 @pytest.fixture()
 def mesa(pacote):
-    """Põe uma cena na tira e devolve a máquina ao que era. Sempre."""
     antes = (pacote._conferencias, pacote._EXTRAS, dict(pacote._DISPENSADAS),
              pacote._ORDENS_NA_TELA)
 
@@ -310,13 +274,11 @@ def mesa(pacote):
 
 
 def _dispensa_a_primeira(cena) -> dict[str, str]:
-    """`{chave: arranjo}` da primeira ordem da cena — LIDO da cena, não digitado."""
     ordem = next(i.ordem for i in cena if i.ordem is not None)
     return {ordem.chave: ordem.arranjo}
 
 
 def test_a_ordem_calada_continua_na_tira(pacote, cena, mesa) -> None:
-    """08-Q5 — a linha calada **não sai da lista**."""
     mesa(cena, _dispensa_a_primeira(cena))
     tira = pacote._itens_da_tela()
     assert len(tira) == len(cena), (
@@ -328,16 +290,6 @@ def test_a_ordem_calada_continua_na_tira(pacote, cena, mesa) -> None:
 
 
 def test_a_ordem_calada_com_arranjo_vazio_nao_cala(pacote, cena, mesa) -> None:
-    """A borda do arranjo vazio, e é o preço do desfazer.
-
-    O desfazer grava `arranjo=""` na mesma chave, e `Ordem.arranjo` tem `""` por
-    PADRÃO. Sem o `and arranjo` da guarda, uma ordem viva sem assinatura casaria
-    com o vazio guardado e nasceria calada — a tela apagando um achado que
-    ninguém dispensou.
-
-    MORDE: tire o `bool(arranjo) and` de `_ordem_calada` e este teste vê a linha
-    nascer cinza.
-    """
     import dataclasses
 
     item = next(i for i in cena if i.ordem is not None)
@@ -352,7 +304,6 @@ def test_a_ordem_calada_com_arranjo_vazio_nao_cala(pacote, cena, mesa) -> None:
 
 
 def test_a_ordem_que_voltou_deixa_de_estar_calada(pacote, cena, mesa) -> None:
-    """O desfazer devolve a ordem à lista: nenhuma fica calada e a tira não muda de tamanho."""
     dispensada = _dispensa_a_primeira(cena)
     mesa(cena, dispensada)
     antes = [pacote._ordem_calada(i.ordem) for i in pacote._itens_da_tela()]
@@ -366,14 +317,6 @@ def test_a_ordem_que_voltou_deixa_de_estar_calada(pacote, cena, mesa) -> None:
 
 
 def test_o_desenho_esmaece_a_dica_calada_e_o_botao_de_voltar_responde(pacote, cena, mesa) -> None:
-    """A ordem calada FICA no fim, apagada, e o caminho de volta não esmaece.
-
-    A folha tem de saber desenhar `.calada`, senão o cartão calado fica idêntico ao que fala; e o
-    botão do cartão calado é o MESMO gesto `ignorar` (que desfaz), com a dica do dono.
-
-    MORDE: tire a regra `.cartao-dica.calada` da folha e a primeira asserção reprova; tire o
-    `calada=` do `dica_da_ordem` e a segunda reprova.
-    """
     from hefesto_dualsense4unix.interface import onde
 
     html = onde.pagina("08-conexoes.html").read_text(encoding="utf-8")
@@ -391,7 +334,6 @@ def test_o_desenho_esmaece_a_dica_calada_e_o_botao_de_voltar_responde(pacote, ce
 
 
 def test_a_dica_do_ignorar_vem_do_produto() -> None:
-    """O ignorar muda de sentido (cala/desfaz), e a dica do botão vem do dono do verbo."""
     from hefesto_dualsense4unix.interface import onde
     from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as p
 
@@ -408,21 +350,12 @@ def test_a_dica_do_ignorar_vem_do_produto() -> None:
 
 
 def test_o_mesmo_gesto_desfaz(pacote, cena, mesa) -> None:
-    """Passo 5 — o ⊘ é um INTERRUPTOR, e o segundo clique traz de volta."""
     from hefesto_dualsense4unix.interface.pacotes import GESTOS
 
     mesa(cena, {})
     gravado: list[dict] = []
 
     class _Ponte:
-        """O que `ipc_bridge.machine_declare` devolve: `(ok, motivo)`.
-
-        NÃO um `{"ok": True}`: `_resposta` faz `bool(r)` num objeto que não é
-        tupla, e **todo dicionário não vazio é verdadeiro** — um dublê assim
-        aprova a recusa junto com o sucesso. É o dublê mais frouxo que o real,
-        que derrubou três réguas em 05/09.
-        """
-
         def machine_declare(self, carga):
             gravado.append(carga["mesa"]["ordens_dispensadas"])
             return (True, "")
@@ -451,7 +384,6 @@ def test_o_mesmo_gesto_desfaz(pacote, cena, mesa) -> None:
 
 
 def test_o_desfazer_passa_no_esquema_do_disco() -> None:
-    """E os dois vazios têm de sobreviver ao pydantic, senão o desfazer é teoria."""
     from hefesto_dualsense4unix.utils.maquina import MesaDeclarada
 
     mesa = MesaDeclarada.model_validate(
@@ -460,7 +392,6 @@ def test_o_desfazer_passa_no_esquema_do_disco() -> None:
 
 
 def test_a_recusa_do_disco_nao_cala_a_linha(pacote, cena, mesa) -> None:
-    """Passo 5 — a ordem disco→memória não se inverte."""
     from hefesto_dualsense4unix.interface.pacotes import GESTOS
 
     mesa(cena, {})
@@ -479,7 +410,6 @@ def test_a_recusa_do_disco_nao_cala_a_linha(pacote, cena, mesa) -> None:
 
 
 def test_o_ignorar_numa_conferencia_continua_recusando_dizendo(pacote, cena, mesa) -> None:
-    """Nada se perdeu: uma conferência não tem arranjo, e o ⊘ na conferência recusa."""
     from hefesto_dualsense4unix.interface.pacotes import GESTOS
 
     mesa(cena, {})
@@ -489,7 +419,6 @@ def test_o_ignorar_numa_conferencia_continua_recusando_dizendo(pacote, cena, mes
 
 
 def test_o_veredito_continua_cego_para_a_calada(pacote, cena, mesa) -> None:
-    """Nada se perdeu: a linha cinza não pinta o topo."""
     mesa(cena, {})
     falando = pacote._veredito_do_exame(pacote._itens_da_tela())
     mesa(cena, _dispensa_a_primeira(cena))
@@ -501,13 +430,6 @@ def test_o_veredito_continua_cego_para_a_calada(pacote, cena, mesa) -> None:
 
 
 def _ctx_de_alvo(pacote, indice, quantos=2):
-    """Um `Contexto` com `quantos` controles e o alvo de saída em `indice`.
-
-    A MESA É MONTADA PELO PRODUTO (`mesa_viva.mesa_do_estado`), e não à mão: é
-    ele que decide qual `uniq` vira `p1` — e a conversão que este teste mede é
-    exatamente a que atravessa as duas ordens. Uma mesa digitada aqui casaria
-    com o que o teste espera e nunca com o que o produto faz.
-    """
     from hefesto_dualsense4unix.interface import mesa_viva
     from hefesto_dualsense4unix.interface.pacotes import Contexto
 
@@ -522,18 +444,6 @@ def _ctx_de_alvo(pacote, indice, quantos=2):
 
 
 def test_o_alvo_de_saida_e_lido_de_volta_do_daemon(pacote) -> None:
-    """Um clique em "só este" no P2 e a tela passa a apontar para ele.
-
-    O DEFEITO QUE ISTO FECHA: o gesto `alvo` escrevia `controller.target.set`, o
-    daemon obedecia, e no tique seguinte o acordeão continuava aberto no P1 — o
-    `checked` do desenho. A fita do topo junto, porque o destaque da fita vem das
-    regras `body:has(#gc-pN:checked)` do gerador.
-
-    MORDE: devolva a leitura ao índice CRU (`lugares[indice + 1]`, sem passar
-    pelo `uniq`) e este teste reprova — o daemon numera por posição em
-    `controllers` e o desenho por posição na mesa ORDENADA POR IDENTIDADE, e
-    aqui as duas estão trocadas de propósito.
-    """
     ctx, mesa = _ctx_de_alvo(pacote, indice=0)
     esperado = next(m["pref"] for m in mesa
                     if m["uniq"] == ctx.state["controllers"][0]["uniq"])
@@ -548,7 +458,6 @@ def test_o_alvo_de_saida_e_lido_de_volta_do_daemon(pacote) -> None:
 
 
 def test_o_alvo_todos_marca_o_primeiro_radio(pacote) -> None:
-    """`index: null` é o broadcast, e ele marca o "todos" — nunca um controle."""
     ctx, _ = _ctx_de_alvo(pacote, indice=None)
     marcado = pacote._alvo_de_saida(ctx)
     assert marcado[0] == "sim", marcado
@@ -556,27 +465,12 @@ def test_o_alvo_todos_marca_o_primeiro_radio(pacote) -> None:
 
 
 def test_um_alvo_que_o_estado_nao_traduz_nao_marca_nada(pacote) -> None:
-    """Índice fora da lista desmarca os cinco — e isso NÃO é o "todos"."""
     ctx, _ = _ctx_de_alvo(pacote, indice=97)
     assert pacote._pref_do_alvo(ctx) == ""
     assert not any(pacote._alvo_de_saida(ctx)), pacote._alvo_de_saida(ctx)
 
 
 def test_a_lista_do_alvo_vai_em_todo_tique_inclusive_vazia(pacote) -> None:
-    """Sem a chave `output_target_index` a lista sai VAZIA — e sai.
-
-    É a regra do botão cinza da ONDA0-F: uma chave que só aparece quando há o
-    que dizer deixa na tela a marca do tique anterior, e um acordeão preso no
-    controle de antes é a tela mentindo sobre para onde a saída vai.
-
-    A RÉGUA PASSA PELO `pacote()`, E NÃO PELO HELPER — 06/09/2026, e a primeira
-    versão anterior não provava nada: perguntar direto a `_alvo_de_saida` deixa a
-    emissão de fora, que é justamente onde a chave pode sumir. A mordida que
-    embrulhou a linha do `pacote()` num condicional passou VERDE por isso.
-
-    MORDE: emita `alvo-aberto` só quando houver alvo e o `KeyError` aqui é a
-    reprovação.
-    """
     ctx, _ = _ctx_de_alvo(pacote, indice=0)
     ctx.state.pop("output_target_index")
     assert pacote._alvo_de_saida(ctx) == ["", "", "", "", ""]
@@ -588,7 +482,6 @@ def test_a_lista_do_alvo_vai_em_todo_tique_inclusive_vazia(pacote) -> None:
 
 
 def test_o_desenho_tem_um_endereco_por_radio_do_acordeao() -> None:
-    """Os cinco `<input>` do acordeão têm o endereço, e só um nasce `checked`."""
     from hefesto_dualsense4unix.interface import onde
     from hefesto_dualsense4unix.interface.pacotes import TODOS_OS_LUGARES
 
@@ -602,12 +495,6 @@ def test_o_desenho_tem_um_endereco_por_radio_do_acordeao() -> None:
 
 
 def test_o_aviso_do_controle_nao_adotado_vem_do_dono(pacote) -> None:
-    """A frase é `status_actions.texto_de_controle_nao_adotado`, palavra por palavra.
-
-    MORDE: escreva a frase aqui no pacote e a frase deixa de acompanhar o dono —
-    que é quem sabe de quantos em quantos minutos o produto tenta sozinho
-    (`MINUTOS_ENTRE_TENTATIVAS`, lido da unit do systemd).
-    """
     from hefesto_dualsense4unix.app.actions.status_actions import (
         texto_de_controle_nao_adotado,
     )
@@ -618,7 +505,6 @@ def test_o_aviso_do_controle_nao_adotado_vem_do_dono(pacote) -> None:
 
 
 def test_sem_controle_orfao_a_linha_do_aviso_some(pacote) -> None:
-    """Zero órfão vira `monta.NADA_A_DIZER`, e a folha esconde a linha."""
     nada = str(pacote._monta().NADA_A_DIZER)
     assert pacote._frase_do_sem_driver({}) == nada
     assert pacote._frase_do_sem_driver(
@@ -626,15 +512,6 @@ def test_sem_controle_orfao_a_linha_do_aviso_some(pacote) -> None:
 
 
 def test_o_aviso_do_radio_fragil_nomeia_os_controles(pacote) -> None:
-    """O aviso do Bluetooth nativo frágil sai do dono, COM os números.
-
-    A REGRA DOS DOIS DONOS É DELES: `controles_bt_frageis` lê a lista publicada
-    e `texto_native_bt_fragil` a vira frase — e lista vazia com o booleano ACESO
-    quer dizer *"não sei quais"*, não *"nenhum"*. O aviso acende sem nomes.
-
-    MORDE: acenda a linha pelo tamanho da lista (`if not numeros: return nada`)
-    e o segundo caso reprova — o aviso cala com o daemon dizendo que há frágil.
-    """
     from hefesto_dualsense4unix.app.actions.home_actions import (
         NATIVE_BT_FRAGIL_TEXT,
         texto_native_bt_fragil,
@@ -648,14 +525,12 @@ def test_o_aviso_do_radio_fragil_nomeia_os_controles(pacote) -> None:
 
 
 def test_sem_radio_fragil_a_linha_some(pacote) -> None:
-    """Booleano apagado é silêncio — e o silêncio não ocupa pixel."""
     nada = str(pacote._monta().NADA_A_DIZER)
     assert pacote._frase_do_radio_fragil({}) == nada
     assert pacote._frase_do_radio_fragil({"native_bt_fragil": False}) == nada
 
 
 def test_as_ressalvas_tem_endereco_na_pagina() -> None:
-    """As linhas existem no desenho, com o alvo `html`."""
     from hefesto_dualsense4unix.interface import onde
 
     html = onde.pagina("08-conexoes.html").read_text(encoding="utf-8")

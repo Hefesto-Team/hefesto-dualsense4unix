@@ -1,16 +1,3 @@
-"""O gatilho diz quando disparou (O-GATILHO-DIZ-QUANDO-DISPAROU-01, 08/10/2026).
-
-O nibble ALTO do status de cada gatilho, no relatório de entrada, diz o que o
-gatilho sente: com a arma oficial, 0 antes do início, 1 dentro e 2 depois
-(disparou). O leitor físico passou a ler os dois, no cabo (`0x01`, base 1:
-report[42] e [43]) e no rádio (`0x31`, base 2: report[43] e [44]), pelo mesmo
-`_struct_base` dos outros bytes, ou seja, com o CRC e o filtro do áudio.
-
-Os relatórios são sintéticos (nenhum aparelho é tocado): o que sustenta o
-deslocamento no controle de verdade é o ensaio no aparelho, e a referência canônica diz
-isso. Nenhum endereço de rádio aparece aqui.
-"""
-
 from __future__ import annotations
 
 import os
@@ -34,7 +21,6 @@ _BT_L2, _BT_R2 = 44, 43
 
 
 def _usb(l2: int = 0, r2: int = 0, *, baixo_l2: int = 0, baixo_r2: int = 0) -> bytes:
-    """Report `0x01` de 64 B com o nibble alto de cada gatilho."""
     raw = bytearray(64)
     raw[0] = 0x01
     raw[_USB_L2] = (l2 << 4) | baixo_l2
@@ -51,7 +37,6 @@ def _bt(
     corrompido: bool = False,
     audio: bool = False,
 ) -> bytes:
-    """Report `0x31` de 78 B com CRC de INPUT (semente 0xA1) válido."""
     raw = bytearray(INPUT_REPORT_BT_SIZE)
     raw[0] = 0x31
     raw[1] = 0x02 if audio else 0x01
@@ -72,8 +57,6 @@ class _Relogio:
 
 
 class _Vpad:
-    """Dublê mínimo: o gatilho não é encaminhado a ninguém, só lido."""
-
     def set_motion_streaming(self, _ligado: bool) -> None:
         return None
 
@@ -92,7 +75,6 @@ def _leitor() -> tuple[PhysicalReportReader, _Relogio, list[tuple[str, int, int,
 
 
 def _como_o_laco(leitor: PhysicalReportReader, report: bytes) -> None:
-    """O que o laço vivo faz com cada report: resolve a base e observa."""
     base = prr._struct_base(report)
     if base is not None:
         leitor._observe_gatilho(report, base)
@@ -109,7 +91,6 @@ def test_o_extrator_le_o_nibble_alto_de_cada_lado(
 
 @pytest.mark.parametrize("monta", [_usb, _bt], ids=["cabo", "radio"])
 def test_o_nibble_baixo_nao_entra_na_conta(monta: Callable[..., bytes]) -> None:
-    """Mordida: ler `& 0x0F` em vez do nibble alto reprova."""
     assert extract_estado_do_gatilho(monta(l2=0, r2=1, baixo_l2=0xF, baixo_r2=0x7)) == (
         0,
         1,
@@ -117,14 +98,12 @@ def test_o_nibble_baixo_nao_entra_na_conta(monta: Callable[..., bytes]) -> None:
 
 
 def test_o_lado_esquerdo_e_o_direito_nao_se_trocam() -> None:
-    """Mordida: trocar os dois deslocamentos reprova (R2 é o 41, L2 o 42)."""
     assert extract_estado_do_gatilho(_usb(l2=2, r2=0)) == (2, 0)
     assert extract_estado_do_gatilho(_bt(l2=0, r2=2)) == (0, 2)
     assert prr.TRIGGER_R2_STATUS_OFFSET + 1 == prr.TRIGGER_L2_STATUS_OFFSET
 
 
 def test_cabo_e_radio_apontam_para_o_mesmo_campo_do_struct() -> None:
-    """A base muda (1 e 2), o campo do struct é o mesmo."""
     assert _USB_R2 == 1 + prr.TRIGGER_R2_STATUS_OFFSET
     assert _BT_R2 == 2 + prr.TRIGGER_R2_STATUS_OFFSET
     assert _USB_L2 == 1 + prr.TRIGGER_L2_STATUS_OFFSET
@@ -132,12 +111,10 @@ def test_cabo_e_radio_apontam_para_o_mesmo_campo_do_struct() -> None:
 
 
 def test_radio_com_crc_corrompido_nao_vira_estado() -> None:
-    """Mordida: ignorar o CRC do `0x31` reprova."""
     assert extract_estado_do_gatilho(_bt(r2=2, corrompido=True)) is None
 
 
 def test_radio_com_audio_nao_vira_estado() -> None:
-    """O Opus do microfone tem o mesmo id, o mesmo tamanho e CRC válido."""
     assert extract_estado_do_gatilho(_bt(r2=2, audio=True)) is None
 
 
@@ -190,8 +167,6 @@ def test_cada_gatilho_conta_o_seu() -> None:
 
 
 def test_o_primeiro_relatorio_nao_e_um_disparo() -> None:
-    """O leitor abre com o gatilho já no estado 2 (dedo no fundo): não houve
-    borda nenhuma para contar."""
     leitor, _relogio, eventos = _leitor()
     _como_o_laco(leitor, _usb(r2=TRIGGER_ESTADO_DISPAROU))
     assert leitor.disparos_do_gatilho == {"L2": 0, "R2": 0}
@@ -232,8 +207,6 @@ def test_ouvinte_que_quebra_nao_derruba_o_leitor() -> None:
 
 
 def test_o_dado_e_so_de_leitura() -> None:
-    """Nada vai ao controle nem ao vpad por causa do estado: o leitor não toca
-    em nenhum método do vpad ao observar o gatilho."""
     tocados: list[str] = []
 
     class _VpadQueDenuncia:

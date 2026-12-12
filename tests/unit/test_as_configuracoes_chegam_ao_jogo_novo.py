@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""O jogo novo recebe as configurações quando a Steam fecha, sem a Steam o abrir antes."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -20,7 +19,6 @@ OPCOES = "DXVK_ASYNC=1 %command%"
 
 
 def _vdf(com_blocos: tuple[str, ...] = (VELHO,)) -> str:
-    """Um `localconfig.vdf` com a árvore canônica e a árvore de `UseSteamControllerConfig`."""
     blocos = "".join(
         f'\t\t\t\t\t"{a}"\n\t\t\t\t\t{{\n\t\t\t\t\t\t"LaunchOptions"\t\t"{slo._vdf_escape(slo.WRAPPER_LAUNCH)}"\n'
         "\t\t\t\t\t}\n"
@@ -44,8 +42,6 @@ def _manifesto(pasta: Path, appid: str, nome: str) -> None:
 
 
 class _Casa:
-    """Um HOME de mentira: Steam nativa, uma biblioteca fora do lar e o guarda instalado."""
-
     def __init__(self, raiz: Path) -> None:
         self.home = raiz / "casa"
         self.config = self.home / ".config"
@@ -101,12 +97,6 @@ def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Casa:
 
 
 def test_o_dropin_vigia_o_arquivo_da_conta_e_nunca_o_steamapps(casa: _Casa) -> None:
-    """O guarda acorda pelo `localconfig.vdf` de cada conta, e nunca por uma pasta.
-
-    ARRANQUE: volte o vigia a `userdata/` (a pasta do `.path` de hoje) e este teste cai. Devolva o
-    `steamapps` de cada biblioteca ao `caminhos_a_vigiar` e ele cai também: um manifesto regravado
-    em laço com a Steam aberta acordava o guarda duas vezes por minuto (06/12/2026).
-    """
     chamadas: list[int] = []
     assert vigia.garantir(casa.home, config_home=casa.config,
                           recarregar=lambda: chamadas.append(1) or True) == vigia.ESCRITO
@@ -147,7 +137,7 @@ def test_o_interruptor_e_ligado_por_padrao_e_uma_palavra_de_recusa_o_desliga(cas
     assert vigia.interruptor_ligado(casa.config)
     arquivo = vigia.caminho_do_interruptor(casa.config)
     arquivo.parent.mkdir(parents=True, exist_ok=True)
-    for palavra in ("nao", "não", "0", "off", "desligado"):  # (noqa-acento)
+    for palavra in ("nao", "não", "0", "off", "desligado"):
         arquivo.write_text(f"# comentário\n{palavra}\n", encoding="utf-8")
         assert not vigia.interruptor_ligado(casa.config), palavra
     for palavra in ("sim", "1", "ligado", ""):
@@ -164,7 +154,6 @@ def test_desligado_o_vigia_nao_escreve_nada_e_nenhum_jogo_novo_e_anunciado(casa:
 
 
 def test_desligar_depois_de_ligado_tira_os_dois_dropins_e_recarrega(casa: _Casa) -> None:
-    """Desligar devolve o guarda ao que era: sem isto o drop-in ficava acordando o guarda."""
     chamadas: list[int] = []
 
     def recarrega() -> bool:

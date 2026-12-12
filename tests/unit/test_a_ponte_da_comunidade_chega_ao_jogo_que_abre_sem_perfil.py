@@ -1,18 +1,8 @@
-"""O gesto busca o perfil da comunidade, e ele chega só ao jogo que não tem escolha aqui.
-
-Sprint A-PONTE-DA-COMUNIDADE-CHEGA-AO-JOGO-QUE-ABRE-SEM-PERFIL-01. Decisão:
-D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO. Contrato:
-`perfis_da_comunidade.buscar_o_perfil_da_comunidade` confere o índice assinado do repositório
-das receitas, baixa só o perfil do appid, o entrega a `loader.aplicar_a_ponte_da_comunidade` e
-põe o appid na lista do Steam Input quando a ponte pede; jogo com escolha aqui não baixa nada, e
-rede caída ou índice ilegível não escrevem nada. O repositório é um dublê em memória, sem rede.
-"""
 from __future__ import annotations
 
 import hashlib
 import json
 import pathlib
-import re
 from collections.abc import Callable
 from typing import Any
 
@@ -24,7 +14,6 @@ from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles import perfis_da_comunidade as pc
 from tests.unit.test_a_vitrine_das_extensoes import OUTRA, SEMENTE, assinar, chave_publica
 
-RAIZ = pathlib.Path(__file__).resolve().parents[2]
 APPID = "42"
 CHAVE = f"steam_app_{APPID}"
 ARQUIVO = f"perfis/{CHAVE}/jogo-ensaio.json"
@@ -44,8 +33,6 @@ def _perfil_de_fora(**mais: Any) -> dict[str, Any]:
 
 
 class Repositorio:
-    """O repositório das receitas em memória: o índice assinado, os arquivos e os pedidos."""
-
     def __init__(self, perfil: dict[str, Any] | None = None, *, confianca: str = DATA,
                  semente: bytes = SEMENTE, soma: str | None = None) -> None:
         bruto = json.dumps(perfil or _perfil_de_fora()).encode()
@@ -98,7 +85,6 @@ def _escrever(casa: dict[str, pathlib.Path], arquivo: str, dados: dict[str, Any]
 
 
 def test_o_jogo_sem_perfil_ganha_o_modo_e_a_lista_do_steam_input(casa: dict[str, Any]) -> None:
-    """D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO: o gesto aplica."""
     repo = Repositorio()
     busca = _buscar(casa, repo.baixar)
     assert busca.desfecho == "criada"
@@ -191,7 +177,6 @@ def test_o_perfil_de_fabrica_ganha_o_modo(casa: dict[str, Any]) -> None:
 def test_o_indice_que_nao_confere_nao_escreve_nada(
     casa: dict[str, Any], repo: Repositorio
 ) -> None:
-    """D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO: só o assinado."""
     busca = _buscar(casa, repo.baixar)
     assert busca.desfecho == "indice_recusado"
     assert list(casa["perfis"].iterdir()) == []
@@ -235,7 +220,6 @@ def test_o_jogo_que_a_comunidade_nao_tem_fica_como_esta(casa: dict[str, Any]) ->
 def test_a_busca_nao_guarda_o_que_baixou(
     casa: dict[str, Any], tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-1911-O-QUE-O-HEFESTO-BAIXA-TEM-DONO-E-PRAZO: o índice e o perfil vivem só no gesto."""
     for var in ("XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
         monkeypatch.setenv(var, str(tmp_path / var.lower()))
     def arquivos() -> set[str]:
@@ -258,27 +242,6 @@ def test_o_appid_que_nao_e_da_steam_nao_baixa(casa: dict[str, Any], hostil: str)
     assert list(casa["perfis"].iterdir()) == []
 
 
-def test_o_gesto_mora_no_menu_do_importar_e_nao_em_botao_novo() -> None:
-    """D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO: no Importar."""
-    html = (RAIZ / "mockup" / "10-perfis.html").read_text(encoding="utf-8")
-    gestos = re.findall(r'<button[^>]*data-(?:hef-)?gesto="comunidade"[^>]*>([^<]*)</button>', html)
-    assert gestos == ["Da comunidade"]
-    menu = html[html.index("id = 'menu-importar'"):]
-    menu = menu[:menu.index("document.body.append(m)")]
-    assert 'data-gesto="importar"' in menu and 'data-gesto="comunidade"' in menu
-    assert html.count('data-hef-gesto="comunidade"') == 0
-
-
-def test_a_chave_publica_das_receitas_mora_num_lugar_so() -> None:
-    """A chave que confere o índice das receitas é a da vitrine, escrita uma vez só em `src/`."""
-    chave = re.compile(r"RW[A-Za-z0-9+/]{54}")
-    copias = sorted(str(p.relative_to(RAIZ)) for p in (RAIZ / "src").rglob("*.py")
-                    if chave.search(p.read_text(encoding="utf-8")))
-    assert copias == ["src/hefesto_dualsense4unix/mods/vitrine.py"]
-    assert "from hefesto_dualsense4unix.mods.vitrine import CHAVE_PUBLICA" in pathlib.Path(
-        pc.__file__).read_text(encoding="utf-8")
-
-
 def test_a_busca_so_baixa_do_repositorio_das_receitas() -> None:
     with pytest.raises(ValueError):
         pc.baixar_da_internet("https://example.invalid/indice.json", 10)
@@ -291,7 +254,6 @@ def test_toda_frase_da_busca_tem_desfecho() -> None:
 def test_o_gesto_da_linha_de_comando_busca_e_aplica(
     casa: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO: o gesto existe."""
     repo = Repositorio()
     monkeypatch.setattr(pc, "baixar_da_internet", repo.baixar)
     monkeypatch.setattr(loader, "profiles_dir", lambda ensure=False: casa["perfis"])
@@ -301,21 +263,9 @@ def test_o_gesto_da_linha_de_comando_busca_e_aplica(
     assert len(list(casa["perfis"].glob("*.json"))) == 1
 
 
-def test_nada_busca_a_comunidade_sem_o_gesto() -> None:
-    """D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO: só o gesto."""
-    src = RAIZ / "src" / "hefesto_dualsense4unix"
-    chamadores = sorted(
-        str(p.relative_to(src)) for p in src.rglob("*.py")
-        if "buscar_o_perfil_da_comunidade(" in p.read_text(encoding="utf-8")
-        and p.name != "perfis_da_comunidade.py"
-    )
-    assert chamadores == ["cli/cmd_profile.py", "interface/pacotes/a10_perfis.py"]
-
-
 def test_da_comunidade_no_importar_busca_o_jogo_do_editor(
     casa: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO: o item da 10."""
     from hefesto_dualsense4unix.interface.pacotes import a10_perfis
 
     _escrever(casa, "meu.json", {

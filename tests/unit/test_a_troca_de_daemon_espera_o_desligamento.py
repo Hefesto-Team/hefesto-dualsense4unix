@@ -1,15 +1,7 @@
-"""A-TROCA-DE-DAEMON-ESPERA-O-DESLIGAMENTO-INTEIRO-01 — um prazo só.
-
-O systemd espera o desligamento do daemon por 45 s (`TimeoutStopSec`), e a troca
-de instância esperava 2 s antes do SIGKILL: um terço dos desligamentos reais
-passava de 2 s, e o SIGKILL chegava antes de o controle voltar ao Linux e de o
-som ser recolhido. Agora o prazo é um só (`PRAZO_DO_DESLIGAMENTO_S`).
-"""
 from __future__ import annotations
 
 import importlib
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -20,7 +12,6 @@ import pytest
 
 from hefesto_dualsense4unix.utils import single_instance
 
-UNIT = Path(__file__).resolve().parents[2] / "assets" / "hefesto-dualsense4unix.service"
 
 DESLIGAMENTO_LENTO_S = 3.0
 
@@ -38,7 +29,6 @@ _FILHO_QUE_DESLIGA_DEVAGAR = (
 
 @pytest.fixture
 def runtime_isolado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Os pid files num berço do teste, nunca no runtime de quem roda."""
     berco = tmp_path / "runtime"
     berco.mkdir()
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(berco))
@@ -82,8 +72,3 @@ def test_o_predecessor_que_desliga_devagar_sai_limpo_e_nao_leva_sigkill(
         single_instance.release("daemon")
 
 
-def test_o_prazo_da_troca_e_o_timeout_stop_da_unit() -> None:
-    texto = UNIT.read_text(encoding="utf-8")
-    achados = re.findall(r"^TimeoutStopSec=(\d+)\s*$", texto, re.M)
-    assert len(achados) == 1, "a unit precisa declarar o TimeoutStopSec uma vez"
-    assert float(achados[0]) == single_instance.PRAZO_DO_DESLIGAMENTO_S

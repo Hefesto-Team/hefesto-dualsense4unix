@@ -1,9 +1,3 @@
-"""O doctor julga as paradas do serviço e fecha com um veredito só.
-
-D-2511-O-DOCTOR-DA-UM-VEREDITO-SO: as paradas por minuto de vida do serviço acima do limiar viram
-aviso, e o veredito é uma linha só, impressa por último, que soma o script e os blocos e diz o
-código de saída.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -129,7 +123,6 @@ def test_a_vida_ilegivel_diz_o_motivo_e_nao_acusa(monkeypatch: pytest.MonkeyPatc
 
 
 def _o_sh_de_mentira(pasta: Path, falhas: int, avisos: int, rc: int) -> Path:
-    """Um `doctor.sh` que, ao fechar, anota a contagem ou imprime o veredito, como o de verdade."""
     sh = pasta / "doctor.sh"
     sh.write_text(
         "printf '[WARN] um aviso do script\\n'\n"
@@ -179,7 +172,6 @@ def _linhas(saida: str) -> list[str]:
 def test_o_veredito_e_uma_linha_so_no_fim_e_soma_o_script_e_os_blocos(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """D-2511-O-DOCTOR-DA-UM-VEREDITO-SO: uma linha só, a última, com o total e o código."""
     r = _o_doctor_com(
         monkeypatch, tmp_path, do_script=(0, 12, 0), do_daemon=[("[WARN]", "um aviso do bloco")]
     )
@@ -255,7 +247,6 @@ def test_o_json_segue_so_a_lista_dos_blocos(
 
 
 def test_o_script_so_imprime_o_veredito_dele_rodado_sozinho() -> None:
-    """O fecho do `doctor.sh`: com a variável da contagem anota e cala; sozinho, imprime."""
     texto = (RAIZ / "scripts" / "doctor.sh").read_text(encoding="utf-8")
     fecho = texto[texto.rindex('if [[ -n "${HEFESTO_DOCTOR_CONTAGEM:-}" ]]; then') :]
     fecho = fecho[: fecho.index("\n}\n")]

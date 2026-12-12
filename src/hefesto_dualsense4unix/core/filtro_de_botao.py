@@ -1,13 +1,3 @@
-"""O tremor e o aperto junto não decidem o botão: repique, aperto mínimo e botão que trava.
-
-Dono único e puro: quem chama passa o tempo do laço. Entra ANTES do remapeamento, nos dois
-caminhos do pad virtual (o do primeiro controle e o dos outros jogadores) e na tabela de
-teclas, para que o resto do produto já receba o botão limpo. O estado é por controle.
-Repique: o aperto que volta antes de N ms depois do anterior soltar é ignorado (o resto do
-aperto também). Aperto mínimo: só conta o aperto que dura N ms. Botão que trava: fica preso
-até o próximo aperto de outro botão, e os dois saem e soltam juntos. O PS travado (o gesto
-do PS sem apertar dois juntos) mora no ``HotkeyManager``; aqui só mora o número.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -30,8 +20,6 @@ from hefesto_dualsense4unix.core.remapeamento_de_botao import (
 
 FILTRAVEIS: Final[tuple[str, ...]] = REMAPEAVEIS
 
-REPIQUE_DE_FABRICA_MS: Final = 120
-APERTO_MINIMO_DE_FABRICA_MS: Final = 50
 PS_TRAVADO_DE_FABRICA_MS: Final = 600
 
 FAIXA_DO_REPIQUE_MS: Final = (20, 1000)
@@ -49,8 +37,6 @@ ESPACO_DA_JANELA: Final = "janela"
 
 @dataclass(frozen=True)
 class Filtro:
-    """O que a pessoa escolheu para o tremor e o aperto junto, já em segundos."""
-
     repique_s: float = 0.0
     aperto_minimo_s: float = 0.0
     travar: frozenset[str] = frozenset()
@@ -58,7 +44,6 @@ class Filtro:
 
     @property
     def liga(self) -> bool:
-        """Algo a fazer no caminho do pad virtual (o PS travado mora no gesto, não aqui)."""
         return self.repique_s > 0 or self.aperto_minimo_s > 0 or bool(self.travar)
 
     @property
@@ -67,7 +52,6 @@ class Filtro:
 
 
 def montar(secao: object, secao_da_peca: object = None) -> Filtro | None:
-    """O filtro do perfil, com a seção da peça por cima campo a campo. ``None`` = sem filtro."""
     campos = campos_juntos(secao, secao_da_peca)
     travar = [n for n in (campos.get("travar") or ()) if n in set(FILTRAVEIS)]
     filtro = Filtro(
@@ -80,7 +64,6 @@ def montar(secao: object, secao_da_peca: object = None) -> Filtro | None:
 
 
 def _ms(valor: object, faixa: tuple[int, int]) -> float:
-    """Zero (ou o que não é número) desliga; o resto fica na faixa."""
     if isinstance(valor, bool) or not isinstance(valor, int | float) or valor <= 0:
         return 0.0
     return min(max(int(valor), faixa[0]), faixa[1]) / 1000.0
@@ -88,8 +71,6 @@ def _ms(valor: object, faixa: tuple[int, int]) -> float:
 
 @dataclass
 class _Fio:
-    """Um botão: o que a mão faz e o que o filtro deixa passar."""
-
     mao: bool = False
     desde: float = 0.0
     soltou_em: float | None = None
@@ -99,15 +80,12 @@ class _Fio:
 
 @dataclass
 class FiltroDoControle:
-    """O estado de UM controle. Mora no dono (o store do daemon), pela identidade dele."""
-
     fios: dict[str, _Fio] = field(default_factory=dict)
     travados: set[str] = field(default_factory=set)
     parceiros: set[str] = field(default_factory=set)
     anterior: float | None = None
 
     def vazio(self) -> bool:
-        """Nada preso: nem botão travado, nem aperto esperando o mínimo."""
         return not self.travados and not any(f.mao or f.passa for f in self.fios.values())
 
     def passo(
@@ -119,11 +97,6 @@ class FiltroDoControle:
         agora: float,
         soltos: frozenset[str] = frozenset(),
     ) -> tuple[frozenset[str], int, int, frozenset[str]]:
-        """Um tique: o que a mão apertou → o que o resto do produto vai ver.
-
-        Devolve ``(botões, l2, r2, soltos)``; ``soltos`` são os apertos que subiram e
-        desceram entre dois tiques (contam como um toque).
-        """
         intervalo = 0.0
         if self.anterior is not None:
             if agora - self.anterior > PARADA_S:
@@ -159,7 +132,6 @@ class FiltroDoControle:
     def _um(
         filtro: Filtro, fio: _Fio, mao: bool, toque: bool, agora: float, intervalo: float
     ) -> bool:
-        """O botão passa neste tique? Atualiza o repique e o mínimo."""
         if toque:
             ruim = (
                 filtro.aperto_minimo_s > 0 and intervalo < filtro.aperto_minimo_s) or (
@@ -181,7 +153,6 @@ class FiltroDoControle:
     def _travar(
         self, filtro: Filtro, passam: dict[str, bool], subiram: list[str], toques: set[str]
     ) -> set[str]:
-        """Os botões que ficam apertados pela trava neste tique (além dos que a mão passa)."""
         if not filtro.travar and not self.travados:
             return set()
         for nome in [*subiram, *sorted(toques)]:
@@ -232,7 +203,6 @@ def definir_ativo(
     mesa: Filtro | None,
     por_peca: Mapping[str, Filtro | None] | None = None,
 ) -> None:
-    """Guarda o filtro ATIVO no dono (o ``StateStore``), e solta tudo o que estava preso."""
     if dono is None:
         return
     setattr(dono, _ATRIBUTO_DA_MESA, mesa)
@@ -242,7 +212,6 @@ def definir_ativo(
 
 
 def da_peca(dono: object, uniq: object) -> Filtro | None:
-    """O filtro que vale para o controle ``uniq`` AGORA, ou ``None``."""
     mapa = getattr(dono, _ATRIBUTO_POR_PECA, None)
     if isinstance(mapa, Mapping) and uniq:
         k = chave(uniq)
@@ -254,7 +223,6 @@ def da_peca(dono: object, uniq: object) -> Filtro | None:
 
 
 def alguma(dono: object) -> bool:
-    """Algum controle tem filtro de botão neste perfil? Custo de dois ``getattr`` no tique."""
     mesa = getattr(dono, _ATRIBUTO_DA_MESA, None)
     if isinstance(mesa, Filtro) and mesa.liga:
         return True
@@ -264,7 +232,6 @@ def alguma(dono: object) -> bool:
 
 
 def ps_travado_ms(dono: object, uniq: object) -> int:
-    """Quanto o PS espera pelo segundo botão do gesto neste controle; zero = desligado."""
     filtro = da_peca(dono, uniq)
     return round(filtro.ps_travado_s * 1000) if filtro is not None else 0
 
@@ -287,11 +254,6 @@ def traduzir(
     soltos: frozenset[str] = frozenset(),
     espaco: str = "",
 ) -> tuple[frozenset[str], int, int, frozenset[str]]:
-    """O tique do controle ``uniq`` pelo filtro que vale para ele. Sem filtro, passa intacto.
-
-    ``espaco`` separa quem lê o controle por um caminho próprio (a tabela de teclas): cada
-    um guarda o SEU estado, e a trava de um não prende o botão do outro.
-    """
     filtro = da_peca(dono, uniq)
     if filtro is None or not filtro.liga:
         return botoes, l2, r2, soltos
@@ -303,7 +265,6 @@ def traduzir(
 def apertos_das_bordas(
     dono: object, uniq: object, bordas: Iterable[tuple[str, bool, float]], agora: float
 ) -> dict[str, int] | None:
-    """Os apertos de cada botão que a regra do pad deixa contar das bordas; ``None`` sem filtro."""
     filtro = da_peca(dono, uniq)
     if filtro is None or not (filtro.repique_s > 0 or filtro.aperto_minimo_s > 0):
         return None
@@ -327,7 +288,6 @@ def apertos_das_bordas(
 
 
 def esquecer(dono: object, uniq: object = None, espaco: str | None = None) -> None:
-    """Solta o preso: de um controle (``uniq``) ou de todos, num ``espaco`` ou em todos."""
     if dono is None:
         return
     estados = getattr(dono, _ATRIBUTO_DOS_ESTADOS, None)
@@ -340,18 +300,15 @@ def esquecer(dono: object, uniq: object = None, espaco: str | None = None) -> No
 
 
 def preso(dono: object, uniq: object) -> bool:
-    """O controle ``uniq`` tem botão travado ou aperto esperando o mínimo? (testes e doctor)"""
     alvo = chave(uniq)
     return any(not e.vazio() for (_, k), e in _estados(dono).items() if k == alvo)
 
 
 __all__ = [
-    "APERTO_MINIMO_DE_FABRICA_MS",
     "CAMPOS",
     "ESPACO_DA_JANELA",
     "FILTRAVEIS",
     "PS_TRAVADO_DE_FABRICA_MS",
-    "REPIQUE_DE_FABRICA_MS",
     "Filtro",
     "FiltroDoControle",
     "alguma",

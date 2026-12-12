@@ -1,14 +1,3 @@
-"""A háptica do cabo passa pelo endpoint do aparelho — A-HAPTICA-E-POR-APARELHO-01.
-
-O jogo toca no endpoint do APARELHO (um por DualSense), e este módulo o leva à placa do
-controle: UM laço por controle no cabo, do monitor do endpoint à placa, nos quatro canais
-(``integrations/laco_de_audio.Lacos``). Não há portão de quem mexeu: os traseiros (os motores)
-levam o ganho do controle, ``1.0000 1.0000 G G``, e a frente passa cheia. O ganho se confirma
-pela leitura do fluxo, nunca pelo ``rc``: o servidor restaura no laço que nasce o último volume
-guardado para o nome dele (``module-stream-restore``). O alvo do laço é o ``object.serial``
-(:func:`alvo_do_no`), nunca o nome; a história está em ``docs/research/o-porque-dos-modulos.md``.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -40,17 +29,14 @@ _LACOS = Lacos(FAMILIA_DO_LACO_DO_CABO)
 
 
 def volume_dos_motores(ganho: float) -> str:
-    """O volume dos traseiros do fluxo do laço: o ganho linear do controle."""
     return f"{max(float(ganho), 0.0):.4f}"
 
 
 def bruto_do_fator(fator: float) -> int:
-    """O volume bruto que o ``pactl`` manda por um fator linear (a raiz cúbica do fator)."""
     return 0 if fator <= 0 else round(float(fator) ** (1 / 3) * VOLUME_NORMAL)
 
 
 def os_motores_estao_em(lidos: tuple[int, ...] | None, motores: str) -> bool:
-    """Os motores lidos no fluxo são os do fator ``motores``? Sem leitura, não estão."""
     if not lidos:
         return False
     alvo = bruto_do_fator(float(motores))
@@ -59,8 +45,6 @@ def os_motores_estao_em(lidos: tuple[int, ...] | None, motores: str) -> bool:
 
 @dataclass(frozen=True)
 class FluxoDoLaco:
-    """O fluxo do laço no servidor: o índice e o volume bruto dos motores (``None``, não sei)."""
-
     indice: str
     motores: tuple[int, ...] | None = None
 
@@ -81,11 +65,6 @@ def _motores_do_volume(volume: object) -> tuple[int, ...] | None:
 def ler_o_fluxo_do_laco(
     no_do_laco: str, correr: Callable[[list[str]], str | None] | None = None
 ) -> FluxoDoLaco | None:
-    """O fluxo que carrega ``no_do_laco``, pelo JSON do ``pactl``. ``None`` = não há.
-
-    Sem ``correr``, a pergunta vai pelo executor do som (:func:`alto_falante_bt.rodar_pactl`),
-    que responde pelo retrato do servidor quando ele está vivo, como todo outro leitor.
-    """
     from hefesto_dualsense4unix.integrations.alto_falante_bt import rodar_pactl
 
     ler = correr if correr is not None else rodar_pactl
@@ -102,19 +81,15 @@ def ler_o_fluxo_do_laco(
 
 
 def no_de_captura(marca: str) -> str:
-    """O ``node.name`` do lado de captura do laço do aparelho desta marca."""
     return f"input.{MARCA_DO_LACO_DO_CABO}{chave_do_aparelho(marca)}"
 
 
 def chave_do_aparelho(marca: str) -> str:
-    """A chave do laço no dono dos laços: a marca do aparelho, em minúsculas."""
     return str(marca).lower()
 
 
 @dataclass(frozen=True)
 class RotaDoCabo:
-    """De onde o laço de um aparelho lê e para onde ele toca — os dois por serial."""
-
     captura: str
     destino: str
     origem: str = ""
@@ -122,7 +97,6 @@ class RotaDoCabo:
 
 
 def alvo_do_no(nome: str) -> str:
-    """O alvo com que o ``pw-loopback`` acerta o nó: o ``object.serial``. "" = não há."""
     from hefesto_dualsense4unix.integrations.alto_falante_bt import (
         o_servidor_e_o_pipewire,
         serial_do_no,
@@ -135,13 +109,6 @@ def alvo_do_no(nome: str) -> str:
 
 
 class HapticaDoCabo:
-    """Os laços do cabo, um por DualSense no cabo, pela marca do aparelho.
-
-    O estado do laço é do PROCESSO (o dono dos laços pergunta ao ``poll()``); o
-    que se guarda aqui é só o que cada laço foi pedido para ligar e o volume
-    que já se aplicou — para não reescrevê-lo a cada volta.
-    """
-
     def __init__(
         self,
         lacos: Any = None,
@@ -164,11 +131,9 @@ class HapticaDoCabo:
         self._ganho_dito: set[str] = set()
 
     def aparelhos(self) -> dict[str, RotaDoCabo]:
-        """As marcas com laço pedido, e a rota de cada uma. Leitura."""
         return dict(self._rotas)
 
     def leva_os_motores(self, marca: str) -> bool:
-        """O volume dos motores se aplicou ao laço e é maior que 0 (com 0 a háptica não chega)."""
         try:
             return float(self._motores.get(marca, "0")) > 0
         except ValueError:
@@ -179,11 +144,6 @@ class HapticaDoCabo:
         rotas: Mapping[str, RotaDoCabo],
         ganhos: Mapping[str, float] | None = None,
     ) -> None:
-        """Os laços ficam os de ``rotas``, e os motores de cada um vão no ganho da marca.
-
-        ``ganhos`` é o fator linear da háptica de cada marca (o ``GANHO`` do dono
-        da marca); sem ele, os motores vão a 1,0.
-        """
         ganho_de = dict(ganhos or {})
         for marca in [n for n in self._rotas if n not in rotas]:
             self.soltar(marca)
@@ -215,7 +175,6 @@ class HapticaDoCabo:
         return MARCA_DO_LACO_DO_CABO + chave_do_aparelho(marca)
 
     def _ler_o_fluxo(self, marca: str) -> FluxoDoLaco | None:
-        """O fluxo do laço desta marca, com os motores lidos quando o servidor os diz."""
         no_do_laco = self._no_do_laco(marca)
         if self._ler_o_fluxo_injetado is not None:
             return self._ler_o_fluxo_injetado(no_do_laco)
@@ -225,7 +184,6 @@ class HapticaDoCabo:
         return ler_o_fluxo_do_laco(no_do_laco, self._pactl)
 
     def _seguem_no_fluxo(self, marca: str, motores: str) -> bool:
-        """Os motores aplicados seguem no fluxo? Só a leitura de outro valor diz que não."""
         try:
             fluxo = self._ler_o_fluxo(marca)
         except Exception as exc:
@@ -237,7 +195,6 @@ class HapticaDoCabo:
         return False
 
     def _conferir(self, marca: str, rota: RotaDoCabo) -> bool:
-        """O lado de captura do laço está no endpoint do aparelho? ``False`` = caiu."""
         if not rota.origem:
             return True
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
@@ -264,14 +221,6 @@ class HapticaDoCabo:
     def _aplicar_o_volume(
         self, marca: str, motores: str, *, dono: str = "", recem_ligado: bool = False
     ) -> bool:
-        """O volume do fluxo do laço na placa: a frente cheia, os motores pelo ganho.
-
-        É o único lugar do cabo onde mora o ganho da háptica (OS-QUATRO-EM-HARMONIA-01,
-        item 1): o volume por canal de um FLUXO é do conversor dele, e não do nó ALSA.
-        Aplicado é o que a leitura do fluxo mostra: o que já nasceu no ganho não se
-        reescreve, e a escrita que o ``pactl`` aceita sem aplicar não conta. Na passada
-        em que o laço acabou de subir, o fluxo ainda não existe: espera, sem falha.
-        """
         from hefesto_dualsense4unix.integrations.alto_falante_bt import rodar_pactl
 
         correr = self._pactl or rodar_pactl
@@ -304,13 +253,6 @@ class HapticaDoCabo:
     def _dizer_a_falha(
         self, marca: str, dono: str, motivo: str, motores: str, *, recem_ligado: bool = False
     ) -> bool:
-        """O volume que não se aplicou deixa rastro em ``info``, uma linha por mudança.
-
-        A volta tenta de novo a cada passada; sem esta linha, o volume preso
-        em zero (o de 14/10) não aparecia no diário. O laço que acabou de subir
-        ainda não tem fluxo (ou o retrato mostra o do laço que acabou de cair):
-        isso é espera, em ``debug``.
-        """
         if recem_ligado:
             logger.debug("haptica_do_cabo_espera_o_fluxo", controle=marca, motivo=motivo)
             return False
@@ -326,7 +268,6 @@ class HapticaDoCabo:
         return False
 
     def soltar(self, marca: str) -> None:
-        """O laço do aparelho cai. Idempotente — e vem ANTES de o endpoint cair."""
         self._lacos.desligar(chave_do_aparelho(marca))
         self._falhas.pop(marca, None)
         if self._rotas.pop(marca, None) is not None:
@@ -336,7 +277,6 @@ class HapticaDoCabo:
         self._ganho_dito.discard(marca)
 
     def parar(self) -> None:
-        """Todos os laços caem (o ``stop`` do subsystem)."""
         for marca in list(self._rotas):
             self.soltar(marca)
 

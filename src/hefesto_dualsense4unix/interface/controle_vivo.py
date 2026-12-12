@@ -1,11 +1,3 @@
-"""O controle vivo da janela de uma extensão: o desenho do Mapa dos controles com as peças que
-a extensão mexe acesas, e o clima da cena.
-
-O desenho é o MESMO do Mapa (``mapa.controle``, com as cores, os glifos e as ondas da háptica de lá,
-e as regras de tinta do ``mapa.CSS_BASE``): nenhuma cópia redesenhada. Ele entra uma vez na página
-publicada, num ``<template>``, e a janela o põe no lugar e acende as peças pelo que a extensão
-escreveu de fato.
-"""
 from __future__ import annotations
 
 import functools
@@ -49,7 +41,6 @@ def _marcar(x: str, gid: str, canal: str) -> str:
 
 
 def molde_svg() -> str:
-    """O desenho do Mapa, com cada peça marcada pelo canal que a acende (``data-canal``)."""
     import mapa
 
     x = mapa.controle_cheio(mapa.le_csv())
@@ -70,7 +61,6 @@ def molde_svg() -> str:
 
 
 def molde_html() -> str:
-    """O ``<template>`` que a página publicada leva uma vez: a janela o clona no lugar dele."""
     return f'<template id="{ID_DO_MOLDE}">{molde_svg()}</template>'
 
 
@@ -80,8 +70,6 @@ def _da_tinta(regra: str) -> bool:
 
 
 def css_do_molde(escopo: str = "#mod-janela") -> str:
-    """As regras de tinta do desenho do Mapa (as do ``mapa.CSS_BASE``, as da zona e as do
-    contraste dos glifos), no escopo da janela."""
     import mapa
 
     regras = []
@@ -118,8 +106,6 @@ def css_do_molde(escopo: str = "#mod-janela") -> str:
 
 
 class ControleDoVivo(NamedTuple):
-    """Um controle ligado: o número que acende, o nome do plástico, o modelo do desenho e a cor."""
-
     jogador: int | None
     nome: str
     colorway: str
@@ -127,9 +113,6 @@ class ControleDoVivo(NamedTuple):
 
 
 class Vivo(NamedTuple):
-    """O que o controle vivo desenha: os controles, o do desenho (o lugar dele na lista), as
-    peças acesas nele, e o clima e o limiar dele."""
-
     controles: tuple[ControleDoVivo, ...] = ()
     escolhido: int | None = None
     acesos: frozenset[str] = frozenset()
@@ -141,8 +124,6 @@ COR_SEM_PLASTICO = "var(--comment)"
 
 
 def colorway_do_nome(nome: str) -> str:
-    """O modelo do desenho para o nome do plástico (o da tabela das cores), ou vazio: o desenho
-    sem cor sabida, nunca a cor de outro controle."""
     alvo = nome.strip().casefold()
     return _colorway_do_nome(alvo) if alvo else ""
 
@@ -158,10 +139,6 @@ def _colorway_do_nome(alvo: str) -> str:
 
 @functools.lru_cache(maxsize=32)
 def pintura_do_modelo(colorway: str) -> tuple[str, tuple[str, ...], str]:
-    """O que pinta o desenho no modelo ``colorway``, dito pelo pacote no tique (a página nunca
-    traz a cor de um modelo): as variáveis das zonas, com as hachuras no endereço do desenho do
-    Mapa, os glifos que ficam escuros para contrastar com a tecla (os do ``mapa``) e o gradiente
-    da casca de duas cores, quando o modelo tem um."""
     if not colorway:
         return "", (), ""
     import mapa
@@ -197,16 +174,11 @@ def _inteiro(valor: Any) -> int | None:
 
 
 def nome_do_controle(jogador: int | None, cor: str, posicao: int) -> str:
-    """A cor do plástico; sem a cor, o número que o controle acende."""
     return cor.strip() or f"Jogador {jogador if jogador is not None else posicao}"
 
 
 def vivo_de(estado: Mapping[str, Any] | None, escolhido: int | None,
             clima: Sequence[int] = ()) -> Vivo:
-    """O ``Vivo`` do ``ao_vivo`` que o ``mods.agora`` devolve (os controles e as escritas
-    recentes): o do desenho é o ``escolhido`` (o lugar na lista) se ainda está ligado, senão o
-    primeiro. A escrita a todos acende em qualquer um; a de um controle fora da lista (o de fora,
-    que não tem este desenho) não acende nada."""
     estado = estado or {}
     bruto = estado.get("ao_vivo")
     ao: Mapping[str, Any] = bruto if isinstance(bruto, Mapping) else {}
@@ -232,9 +204,6 @@ def vivo_de(estado: Mapping[str, Any] | None, escolhido: int | None,
 
 
 def lugar_html(vivo: Vivo) -> str:
-    """O lugar do desenho: a página põe nele o ``<template>`` do Mapa, pintado no modelo do
-    controle escolhido (as variáveis das zonas e os glifos claros) e com as peças acesas que o
-    ``data-acesos`` diz."""
     atual = vivo.controles[vivo.escolhido] if vivo.escolhido is not None else None
     variaveis, claros, defs = pintura_do_modelo(atual.colorway if atual else "")
     acesos = " ".join(sorted(vivo.acesos))
@@ -244,8 +213,6 @@ def lugar_html(vivo: Vivo) -> str:
 
 
 def clima_html(pontos: Sequence[int], limiar: int | None, maximo: int = 10) -> str:
-    """O clima da cena: o nível dos últimos instantes numa curva, a linha tracejada no limiar
-    (quando a extensão o diz) e «Tenso» quando o agora passa dele."""
     pts = [min(max(int(p), 0), maximo) for p in pontos][-60:]
     if not pts:
         return '<span class="cv-clima-vazio">—</span>'
@@ -269,8 +236,6 @@ def clima_html(pontos: Sequence[int], limiar: int | None, maximo: int = 10) -> s
 
 
 def chips_html(vivo: Vivo, gesto: str, mod: str) -> str:
-    """Um chip por controle, na cor do plástico; o clique troca o controle do desenho. Com um
-    controle só, nenhum chip: não há o que escolher."""
     if len(vivo.controles) < 2:
         return ""
     itens = []

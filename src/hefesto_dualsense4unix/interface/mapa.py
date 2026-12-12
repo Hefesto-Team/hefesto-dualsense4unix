@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""O MAPA DO CONTROLE — a fonte da verdade das peças, funcional."""
 import csv, math, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -16,7 +15,6 @@ SAIDA = onde.pagina("mapa-do-controle.html")
 
 
 def _do_repo(relativo):
-    """O texto de um arquivo de `docs/data` desta instalação; a falta é erro de quem consulta."""
     texto = ler_arquivo_do_repo(relativo)
     if texto is None:
         raise FileNotFoundError(f"a instalação não trouxe {relativo}")
@@ -45,7 +43,6 @@ _FORA_DA_SILHUETA = ("grupo-invisiveis", "grupo-glifos", "grupo-luzes", "glifo-s
 
 
 def _sem_o_grupo(x, gid):
-    """O desenho sem o `<g id=gid>` inteiro, com os `<g>` de dentro contados."""
     ini = x.find(f'<g id="{gid}"')
     if ini < 0:
         raise SystemExit(f"ERRO: o grupo {gid!r} sumiu do ds_limpo.svg")
@@ -58,11 +55,6 @@ def _sem_o_grupo(x, gid):
 
 
 def silhueta_do_dualsense(tam=40, traco=0.9):
-    """O DualSense do mapa (o MESMO `ds_limpo.svg`) como ícone de uma cor só, `currentColor`.
-
-    Sem `id` nenhum, para não colidir com outro desenho na página, e sem as cores, as features,
-    as letras e as luzes. O `traco` engrossa o contorno, que no tamanho de ícone some.
-    """
     x = re.sub(r"<\?xml[^>]*\?>\s*", "", SVG.read_text())
     x = re.sub(r"<!--.*?-->", "", x, flags=re.S)
     x = re.sub(r"<defs\b.*?</defs>", "", x, flags=re.S)
@@ -79,8 +71,6 @@ def silhueta_do_dualsense(tam=40, traco=0.9):
 
 
 def glifo_do_controle():
-    """O ícone do controle inteiro, de uma cor só: a «Força da vibração» da 05 e a «Intensidade
-    do gatilho» da 03. Mora com a silhueta, fora do produto: só os geradores o leem."""
     return silhueta_do_dualsense(22, traco=1.4).replace("<svg ", '<svg class="gl gl-ctrl" ', 1)
 
 
@@ -90,7 +80,6 @@ CAIXAS_PROPRIAS = {
 
 
 def bloco_fim(s, i):
-    """O índice logo depois do </g> que fecha o <g> que abre em `i`."""
     prof, j = 0, i
     while True:
         n = re.search(r"<g\b|</g>", s[j:])
@@ -103,7 +92,6 @@ def bloco_fim(s, i):
 
 
 def forma_cheia(svg_txt, pid):
-    """O desenho da peça, com cada path reduzido ao seu contorno EXTERNO."""
     from monta import subpath_externo
 
     marca = f'id="mp-{pid}"'
@@ -186,7 +174,6 @@ HAPTICA = "feat-haptica"
 
 
 def ondas_da_haptica():
-    """O grupo `feat-haptica`: duas faixas onduladas logo acima do touchpad."""
     def faixa(base, x0=48.0, x1=80.0, onda=0.45, espessura=0.42, passos=32):
         xs = [x0 + (x1 - x0) * i / passos for i in range(passos + 1)]
         de_cima = [(x, base + onda * math.sin(2 * math.pi * (x - x0) / 16)) for x in xs]
@@ -197,16 +184,7 @@ def ondas_da_haptica():
             f'<path class="peca" d="{faixa(25.7)}"/>'
             f'<path class="peca" d="{faixa(24.2)}"/></g>')
 
-SO_O_GLIFO_ACENDE = {"ps"}
 
-AO_LADO = {"mic": (0, 3.4)}
-MESMA_LINHA = {"share": 31.4, "options": 31.4}
-DESLOCA_X = {"share": -1.4, "options": 1.4}
-
-TAMANHO = {"ps": 8.6, "stick_l": 14.0, "stick_r": 14.0,
-           "share": 3.4, "options": 3.4, "mic": 3.0,
-           "triangle": 4.2, "circle": 4.2, "square": 4.2, "cross": 4.2,
-           "dpad_up": 4.4, "dpad_down": 4.4, "dpad_left": 4.4, "dpad_right": 4.4}
 SEM_GLIFO_NO_DESENHO = set()
 
 
@@ -214,7 +192,6 @@ SOBE_A_LETRA = {"l1": "-0.2em", "r1": "-0.2em", "l2": "-0.2em", "r2": "-0.2em"}
 
 
 def sobe_a_letra(svg_txt):
-    """Acrescenta o `dy` ao `<text>` dos glifos que pedem, e a nenhum outro."""
     for pid, dy in SOBE_A_LETRA.items():
         alvo = f'id="glifo-{pid}"'
         if alvo not in svg_txt:
@@ -226,7 +203,6 @@ def sobe_a_letra(svg_txt):
                       bloco, count=1)
         svg_txt = svg_txt[:i] + novo + svg_txt[j:]
     return svg_txt
-
 
 
 TECLAS_CHEIAS = ("triangle", "circle", "square", "cross", "dpad_up", "dpad_right", "dpad_down",
@@ -242,9 +218,7 @@ GLIFO_FORA_DO_MAPA = ("mic",)
 FUNDO_ESCURO, FUNDO_CLARO = "var(--branco)", "var(--app-bg)"
 
 
-
 def _afim(texto):
-    """A matriz (a, b, c, d, e, f) de um atributo `transform` inteiro, na ordem do SVG."""
     m = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
     for nome, args in re.findall(r"(matrix|translate|scale|rotate)\s*\(([^)]*)\)", texto):
         v = [float(n) for n in re.findall(r"-?[\d.]+(?:e-?\d+)?", args)]
@@ -264,7 +238,6 @@ def _afim(texto):
 
 
 def _cadeia(svg_txt, marca):
-    """A matriz que leva o `<g>` de `marca` (com a dele) ao espaço da raiz do desenho."""
     i = svg_txt.index(marca)
     ini = svg_txt.rindex("<g ", 0, i)
     fim = bloco_fim(svg_txt, ini)
@@ -296,8 +269,6 @@ def _centro(peca):
 
 
 def teclas_cheias(x):
-    """Cada tecla pintada por inteiro (o contorno de fora), e não só o anel: a tecla tem miolo, e
-    nenhuma traz contorno de cor própria (o do touchpad era rosa em todo modelo)."""
     from monta import subpath_externo
 
     for pid in TECLAS_CHEIAS:
@@ -318,7 +289,6 @@ def teclas_cheias(x):
 
 
 def ps_entre_os_analogicos(x, pecas):
-    """A bola do PS no ponto do meio dos dois analógicos, nos dois eixos."""
     (lx, ly), (rx, ry) = _centro(pecas["stick_l"]), _centro(pecas["stick_r"])
     m = _cadeia(x, 'id="mp-ps"')
     bola = re.search(r'(<circle class="peca cheia"[^>]*?)cx="([\d.]+)" cy="([\d.]+)"', x)
@@ -330,7 +300,6 @@ def ps_entre_os_analogicos(x, pecas):
 
 
 def glifo_no_centro(pid, nome, cx, cy, lado):
-    """O glifo da linha (o mesmo arquivo), com o centro da tinta no centro da tecla."""
     tx, ty = TINTA.get(nome, (16, 16))
     corpo = re.sub(r"^<svg\b[^>]*>|</svg>$", "", glifo(nome)).strip()
     if not corpo:
@@ -341,8 +310,6 @@ def glifo_no_centro(pid, nome, cx, cy, lado):
 
 
 def sem_letra_solta(x):
-    """O grupo dos glifos sem a letra que não mora em glifo nenhum (o «R» solto do desenho, que
-    saía escuro por baixo do glifo do analógico direito)."""
     ini = x.index('<g id="mp-grupo-glifos"')
     fim = bloco_fim(x, ini)
     prof, soltas = 0, []
@@ -359,7 +326,6 @@ def sem_letra_solta(x):
 
 
 def glifos_do_mapa(x, pecas, centro_do_ps):
-    """Troca os glifos do direcional e do PS pelos da lista, centrados; tira o que sobra fora da tecla."""
     x = sem_letra_solta(x)
     novos = []
     for pid, (ox, oy, lado) in GLIFO_NO_CENTRO.items():
@@ -385,8 +351,6 @@ def _zonas():
 
 
 def css_da_zona(pecas):
-    """Cada peça da lista na cor da própria zona, e no plástico neutro quando o modelo não se sabe:
-    a cor que o desenho traz escrita na peça (o carmim do Share e dos analógicos) não vaza."""
     zona_de = _zonas()
     return "\n".join(
         f"  .mc svg.ds #mp-{p} :is(path,rect,circle,ellipse,polygon):not([fill=\"none\"])"
@@ -407,8 +371,6 @@ GLIFO_SOBRE_O_MIOLO = ("stick_l", "stick_r")
 
 
 def css_do_contraste():
-    """A cor de cada glifo contra a tecla que o carrega, em cada modelo: entre o claro e o escuro,
-    a de maior contraste com a pior faixa da tecla (a hachura do plástico sem cor sabida tem duas)."""
     svg = SVG.read_text()
     zona_de = _zonas()
     hachuras = {h: re.findall(r'fill="(#[0-9a-fA-F]{6})"', corpo) for h, corpo in
@@ -439,7 +401,6 @@ COLORWAY_DO_DESENHO = "cosmic-red"
 
 
 def controle(pecas):
-    """O desenho do controle na pintura dos cartões da Gestão, com os alvos do ponteiro por cima."""
     import monta
 
     x = monta.svg("mp", COLORWAY_DO_DESENHO, classes="ds ds-svg", todos_os_modelos=True)
@@ -450,7 +411,6 @@ def controle(pecas):
 
 
 def controle_cheio(pecas):
-    """O desenho de teclas cheias, de antes de 02/12/2026: o do `controle_vivo.molde_svg`."""
     x = sobe_a_letra(SVG.read_text())
     x = re.sub(r'\s*<g id="grupo-chassi">\s*<title>[^<]*</title>\s*</g>', "", x)
     for i in sorted(set(re.findall(r'id="([^"]+)"', x)), key=len, reverse=True):
@@ -710,9 +670,6 @@ def pecas_sem_tinta(desenho):
 
 
 def css_das_pecas(pecas, sem_tinta=()):
-    """A peça acende em rosa só enquanto é usada (apertada, escolhida, em foco ou sob o ponteiro);
-    a peça sem tinta acende o glifo, o glifo sobre o miolo aceso escurece, e o alvo do clique
-    nunca se pinta."""
     regras = []
     for i in pecas:
         quando = [f".mc .mapa:has(.item-{i}{g})" for g in
@@ -894,7 +851,6 @@ JS = r"""
 
 
 def _chips_de_exemplo():
-    """Os quatro controles do desenho, um por cor do plástico (o produto troca por `blocos`)."""
     import monta
     luzes = ("#0000ff", "#ff0000", "#00ff00", "#ff0080")
     return "".join(
@@ -905,7 +861,6 @@ def _chips_de_exemplo():
 
 
 def _linha_da_tela(x, pecas, valores, escolhida):
-    """Uma linha da lista: o glifo, o nome e o valor. O piloto escreve `data-estado` e o valor."""
     from pacotes import a13_mapa_do_controle as a13
 
     g = glifo(pecas[x.peca]["glifo"], tam=18) if pecas[x.peca]["glifo"] != "-" else ""
@@ -930,7 +885,6 @@ def _linha_da_tela(x, pecas, valores, escolhida):
 
 
 def _aba_da_sequencia():
-    """A aba Sequência do «vira», copiada do desenho final: gravar, os passos, o jeito e o ritmo."""
     from pacotes import a13_mapa_do_controle as a13
 
     exemplo = a13.passos_em_html([("cross", 80), ("circle", 120), ("r1", 60), ("dpad_up", 0)])

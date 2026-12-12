@@ -1,4 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix gamepad ...` (FEAT-DS-GAMEPAD-FLAVOR-01)."""
 from __future__ import annotations
 
 from typing import Any

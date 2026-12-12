@@ -1,30 +1,9 @@
-"""Helpers compartilhados por todos os mixins da GUI."""
 from __future__ import annotations
 
 from typing import Any
 
 
 def numero_do_controle(entry: dict[str, Any]) -> int:
-    """Número com que UM controle se identifica na interface inteira.
-
-    Fonte única da regra (COR-01/D6): é o ``player_slot`` de sessão — a
-    identidade ESTÁVEL, que sobrevive a desconectar e reconectar e que a CLI e o
-    applet também usam. Sem slot (controle sem MAC, registro ainda ausente) cai
-    na posição 1-based da lista.
-
-    Existia uma cópia dessa regra em cada tela, e a aba Início usava a POSIÇÃO no
-    loop em vez do slot: com um controle só, a aba dizia "Controle 1" enquanto o
-    cabeçalho, olhando o mesmo controle, dizia "Sony 3". Duas verdades na mesma
-    janela sobre qual é o "Controle 1".
-
-    ``player`` (o número do JOGADOR, que vem do daemon) responde uma pergunta
-    diferente — "este controle está jogando agora, e como quem?" —, e por isso
-    é ``None`` fora do co-op. Mas desde a MESA-CHEIA-12 (15/08/2026) ele já não
-    é outro NÚMERO: `CoopManager.numeros_de_jogador()` o tira da mesma fila de
-    chegada que dá o ``player_slot``, e é a mesma fila que escolhe o desenho
-    aceso na barra do controle. Quando os dois existem, eles são iguais — antes
-    disso divergiam, e o card dizia "jogador 2" no controle que acendia 4.
-    """
     slot = entry.get("player_slot")
     if isinstance(slot, int) and not isinstance(slot, bool):
         return slot
@@ -35,8 +14,6 @@ def numero_do_controle(entry: dict[str, Any]) -> int:
 
 
 class WidgetAccessMixin:
-    """Acesso comum ao `builder` via `self.builder`."""
-
     builder: Any
 
     _escolha_pendente: dict[str, str] | None = None
@@ -46,16 +23,6 @@ class WidgetAccessMixin:
 
     def _get(self, widget_id: str) -> Any:
         return self.builder.get_object(widget_id)
-
-
-    def _status_toast(self, context: str, msg: str) -> None:
-        """Mostra ``msg`` na statusbar, mantendo no máximo 1 mensagem por contexto."""
-        bar = self._get("status_bar")
-        if bar is None:
-            return
-        ctx_id = bar.get_context_id(context)
-        bar.pop(ctx_id)
-        bar.push(ctx_id, msg)
 
 
 __all__ = ["WidgetAccessMixin", "numero_do_controle"]

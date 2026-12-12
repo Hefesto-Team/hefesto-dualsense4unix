@@ -1,31 +1,5 @@
 #!/usr/bin/env python3
 """changelog.py — a seção da versão nasce do que foi fechado, e as notas da release saem da seção.
-
-  changelog.py montar VERSAO [--data D]   monta `## [VERSAO] — D` no CHANGELOG.md
-  changelog.py notas VERSAO [--repo R]    escreve as notas da release (a seção e como conferir o que se baixa)
-
-O QUE ENTRA na seção, nesta ordem e sem repetir linha (nem uma que uma versão anterior já tenha):
-  1. o que estiver escrito à mão em `## [Unreleased]` (a seção passa a ficar vazia);
-  2. o bloco `publico` de cada sprint fechada (`estado: feita`) desde a data da última tag da série; o
-     formato e a régua são do `publico.py`. Sprint fechada sem o bloco não entra, e a saída a avisa; a que
-     declara `# publico: em-casa` fica fora sem aviso; a que nomeia uma aba e fechou «sem tela» ou «sem
-     cartão» fica fora, e a saída a avisa (a tela chega em outra sprint, e essa é que a anuncia);
-  3. o título dos PRs que entraram desde a última tag (os commits `feat`, `fix` e `perf` que terminam em
-     `(#N)`), na mesma régua. Título com palavra da casa não entra, e a saída o avisa.
-
-Os itens saem agrupados pela `area` do bloco (sem área, em «Outras mudanças»), e a seção abre com o resumo de
-três a cinco linhas que quem fecha a versão escreve em `## [Unreleased]`, antes do primeiro `###`. Sem o
-resumo, `montar` recusa. Os títulos das áreas são os de `.github/release.yml`.
-
-Quem lê as sprints é a máquina de quem mantém o projeto: as sprints moram em `docs/process/sprints/` (e `arquivados/`),
-que não viaja ao GitHub. Sem essa pasta, entram só as duas outras fontes. A série e a última tag são as do
-`versao.py`; a data da seção é a do AppStream (`versao.py gravar --data`), e a régua
-`check_version_consistency.py` confere as duas.
-
-O CONTRATO: idempotente, `--conferir` (diz o que mudaria; sai 1 se mudaria), resumo numa linha, detalhe depois
-ou em `--detalhe ARQ`. Saída: 0 feito ou já feito; 1 `--conferir` com o que fazer; 2 uso; 3 a seção não existe
-(`notas`); 4 não há nada a dizer da versão (`montar`); 1 também quando falta o resumo ou ele não tem de três
-a cinco linhas.
 """
 from __future__ import annotations
 
@@ -66,7 +40,6 @@ EM_CICLO = re.compile(r"^#\s*ciclo:\s*feita\b.*\bem=(\d{2})/(\d{2})/(\d{4})")
 
 
 def partir(texto: str) -> tuple[str, list[tuple[str, list[str]]]]:
-    """(o que vem antes da primeira seção, [(linha do cabeçalho, linhas do corpo)])."""
     linhas = texto.split("\n")
     inicio = next((i for i, ln in enumerate(linhas) if ln.startswith("## [")), len(linhas))
     cabeca = "\n".join(linhas[:inicio])
@@ -80,7 +53,6 @@ def partir(texto: str) -> tuple[str, list[tuple[str, list[str]]]]:
 
 
 def itens(corpo: list[str]) -> dict[str, list[str]]:
-    """Os itens de uma seção por grupo (`### Adicionado`…), cada item com as linhas de continuação."""
     grupos: dict[str, list[str]] = {}
     atual: str | None = None
     for ln in corpo:
@@ -95,7 +67,6 @@ def itens(corpo: list[str]) -> dict[str, list[str]]:
 
 
 def resumo_de(corpo: list[str]) -> list[str]:
-    """As linhas de texto da seção antes do primeiro `###` (o resumo), sem as em branco das pontas."""
     antes: list[str] = []
     for ln in corpo:
         if ln.startswith("### "):
@@ -109,7 +80,6 @@ def resumo_de(corpo: list[str]) -> list[str]:
 
 
 def titulos_das_areas(raiz: Path) -> dict[str, str]:
-    """área -> título do grupo na nota: o de `.github/release.yml`, ou o nome da área com a inicial maiúscula."""
     arq = raiz / ".github" / "release.yml"
     do_arquivo = {a: t for t, a in TITULO_DA_AREA.findall(arq.read_text(encoding="utf-8"))} if arq.is_file() else {}
     return {a: do_arquivo.get(a, a[:1].upper() + a[1:]) for a in publico.areas_do_arquivo(raiz)}
@@ -158,7 +128,6 @@ def frontmatter_diz(texto: str, chave: str) -> str | None:
 
 
 def promete_tela_que_nao_veio(texto: str, bloco: dict[str, str]) -> bool:
-    """O `publico` nomeia uma aba e o relato do que foi feito diz «sem tela» ou «sem cartão»."""
     feito = O_QUE_FOI_FEITO.search(texto)
     if feito is None or not SEM_TELA.search(feito.group(0)):
         return False
@@ -166,7 +135,6 @@ def promete_tela_que_nao_veio(texto: str, bloco: dict[str, str]) -> bool:
 
 
 def do_sprints(raiz: Path, desde: dt.date | None, avisos: list[str]) -> list[tuple[str, str]]:
-    """[(grupo, texto)] dos blocos `publico` das sprints fechadas desde `desde`, o grupo sendo o título da área."""
     titulos = titulos_das_areas(raiz)
     achados: list[tuple[str, str]] = []
     pasta = raiz / "docs" / "process" / "sprints"
@@ -215,7 +183,7 @@ def do_prs(raiz: Path, tag: str | None, avisos: list[str]) -> list[tuple[str, st
 
 
 class ResumoRecusado(Exception):
-    """A seção da versão não tem o resumo que a abre, ou ele não serve."""
+    ...
 
 
 def conferir_o_resumo(resumo: list[str], raiz: Path, numero: str) -> None:

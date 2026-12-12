@@ -1,13 +1,3 @@
-"""Os efeitos que a pessoa cria: UM dono, uma chave por feature (A-BASE-COMUM-DAS-ABAS-01).
-
-A biblioteca mora em `app/gui_prefs.py`, a caixa de preferências da própria interface. Cada
-feature tem a sua chave, e a dos gatilhos (`gatilhos_meus_efeitos`) é a que já existia: mudar o
-nome do item perderia o que a pessoa guardou. O item dos gatilhos segue o seu formato antigo
-(`left`/`right`); o das outras features é `{nome, base, parametros}`.
-
-Ausente quer dizer «ainda não guardou nenhum», e é diferente de «guardou e apagou todos»: por isso
-as chaves não estão nos `_DEFAULTS` do `gui_prefs`.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -32,8 +22,6 @@ TETO_DO_NOME = 40
 
 TETO_DOS_PARAMETROS = 32
 
-CHAVE_DOS_GATILHOS = CHAVES["gatilhos"]
-
 
 def _chave(feature: str) -> str:
     if feature not in CHAVES:
@@ -44,11 +32,6 @@ def _chave(feature: str) -> str:
 
 
 def meus_efeitos(feature: str = "gatilhos") -> dict[str, Any]:
-    """Os efeitos que a pessoa guardou naquela feature, do disco. `{}` quando não há nenhum.
-
-    NUNCA LEVANTA por causa do arquivo: com ele ilegível, `load_gui_prefs` devolve a última cópia
-    boa (ou os padrões). Um arquivo corrompido não pode derrubar a pintura da aba inteira.
-    """
     chave = _chave(feature)
     try:
         from hefesto_dualsense4unix.app.gui_prefs import load_gui_prefs
@@ -63,11 +46,6 @@ def meus_efeitos(feature: str = "gatilhos") -> dict[str, Any]:
 
 
 def guardar_meus_efeitos(todos: dict[str, Any], feature: str = "gatilhos") -> None:
-    """Escreve a biblioteca de volta, PRESERVANDO o resto das preferências.
-
-    O `load` antes do `save` não é cerimônia: `save_gui_prefs` grava o dicionário INTEIRO, e
-    escrever só a nossa chave apagaria o `advanced_editor` e o `ambiente_corrigido` do perfil.
-    """
     from hefesto_dualsense4unix.app.gui_prefs import load_gui_prefs, save_gui_prefs
 
     chave = _chave(feature)
@@ -77,7 +55,6 @@ def guardar_meus_efeitos(todos: dict[str, Any], feature: str = "gatilhos") -> No
 
 
 def _parametros_limpos(cru: Any) -> dict[str, Any] | list[Any]:
-    """Os parâmetros do efeito: um dicionário ou uma lista de valores simples, e pequenos."""
     simples = (bool, int, float, str)
     if isinstance(cru, dict):
         limpo = {str(k): v for k, v in cru.items() if isinstance(v, simples)}
@@ -92,10 +69,6 @@ def _parametros_limpos(cru: Any) -> dict[str, Any] | list[Any]:
 
 
 def criar_efeito(feature: str, nome: str, base: str, parametros: Any) -> dict[str, Any]:
-    """Guarda um efeito novo na biblioteca da feature e devolve o item `{nome, base, parametros}`.
-
-    O mesmo nome sobrescreve o antigo: é a pessoa refinando o efeito que criou.
-    """
     if feature not in CRIAM_PELO_GESTO:
         raise ValueError(
             f"{GESTO_DE_CRIAR}: a feature {feature!r} não cria por aqui. "

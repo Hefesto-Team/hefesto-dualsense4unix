@@ -1,61 +1,3 @@
-"""O 🎙 confessa DE QUEM era o microfone, e o alto-falante volta a confirmar com som.
-
-A-CONFISSAO-NO-BOTAO-01 (06/09/2026). As duas linhas nasceram do laudo da
-paridade e vieram para hoje por causa do ensaio de QUATRO desta noite: com um
-controle na mesa, nenhuma das duas dói.
-
-AS DUAS METADES QUE ESTA RÉGUA MEDE
-------------------------------------
-
-1. **o mudo confessa o alvo.** O gesto `mudo` do microfone passa a perguntar ao
-   mesmo dono que o deslizante já pergunta — `frase_do_alvo_do_mic` sobre
-   `alvo_honrado` — e sobe a confissão pelo canal da recusa. O gesto não grava
-   no perfil desde a O-MUDO-E-DO-CONTROLE-01 (28/09/2026): o mudo é do
-   controle, e quem o grava é o ato, no daemon. `frase_do_ato_do_microfone`,
-   que já estava lá, responde outra pergunta: QUAL METADE do ato faltou;
-2. **o som de confirmação.** `app/audio_saida.tocar_confirmacao` tinha zero
-   chamadores em `interface/`, e a janela GTK o toca em quatro gestos do bloco
-   do alto-falante desde a SOM-04. Ele volta nos TRÊS que esta aba tem — o
-   deslizante, o ♪ e a rota —, com o motor reusado inteiro e o caminho novo
-   sendo só *quem sabe o sink daquele controle* e *onde a chamada entra*.
-
-O QUE FOI MEDIDO NA MÁQUINA, e é o que faz esta régua ser segura de rodar: com
-um `uniq` sintético (todos os desta casa), `audio_saida.sink_do_controle`
-devolve `""` — o casamento por dispositivo USB VETA o sink real que está na
-máquina. Nenhum som sai daqui, e o motor nunca toca no sink padrão.
-
-**E ISSO NÃO BASTAVA — o achado mais caro deste dia.**
-Numa régua que DUBLA o `pactl` (a irmã `test_a02_som_e_sensor_falam_quando_
-recusam.py` faz isso), o veto acima não existe: a lista viva é de mentira, o
-sink do DualSense casa pela regra do um-para-um, e o motor segue para o
-`paplay`, que **não** está dublado. Medido: `paplay --device=<o sink do controle
-do usuário>`. A cura é `ponte.dentro_da_janela` — sem janela de pé, ninguém clicou —
-e a `TestAGuardaDaMaquinaDoUsuario` é quem a segura.
-
-AS MORDIDAS DESTE ARQUIVO
---------------------------
-
-* **arrancar** as duas linhas da confissão do ramo `microfone` do gesto `mudo`
-  — reprova `test_o_mudo_confessa_quando_o_alvo_nao_foi_honrado`, dizendo que o
-  gesto voltou como SUCESSO;
-* **acusar sem ler o valor** (confessar com `alvo_honrado` valendo `True` ou
-  `None`) — reprova `test_o_mudo_nao_acusa_quando_honrou_nem_quando_nao_sabe`,
-  a mordida que separa a cura da superstição: *"não sei" não é "não honrei"*;
-* **gravar o mudo no perfil** (o escritor que saiu) — reprova o terceiro
-  `assert` da primeira, que lê os BYTES do perfil no disco;
-* **digitar a frase** em vez de perguntar ao dono — reprova
-  `test_a_frase_da_confissao_e_a_do_dono`;
-* **arrancar `_confirmar_com_som`** de qualquer um dos três gestos — reprova
-  `test_os_tres_gestos_do_alto_falante_confirmam_com_som`;
-* **chamar `tocar_confirmacao` direto no corpo do gesto**, sem `_fora_do_voo` —
-  reprova `test_o_som_nao_segura_o_botao_em_voo`;
-* **deixar a exceção do som subir** (tirar o `try` de `tocar`) — reprova
-  `test_o_som_que_falha_nao_derruba_o_volume`;
-* **inventar uma segunda chave para o som** — reprova
-  `test_a_chave_do_usuario_desliga_o_som_e_o_gesto_nao_recusa`;
-* **tirar o `dentro_da_janela` de `_fora_do_voo`** — reprovam as duas da
-  `TestAGuardaDaMaquinaDoUsuario`, e a segunda mostra o `paplay` que sairia.
-"""
 from __future__ import annotations
 
 import pathlib
@@ -84,8 +26,6 @@ SINK = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_"
 
 
 class PonteQueDizDeQuem:
-    """O dublê ESTRITO: devolve o CORPO do daemon, como a ponte real devolve."""
-
     def __init__(self, corpo: dict[str, Any] | None = None) -> None:
         self.corpo = corpo if corpo is not None else {"status": "ok"}
         self.chamadas: list[tuple[str, dict[str, Any]]] = []
@@ -108,7 +48,6 @@ class PonteQueDizDeQuem:
 
 @pytest.fixture
 def casa(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
-    """Um `XDG_CONFIG_HOME` só desta régua, com um perfil ativo dentro."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.profiles.schema import MatchManual, Profile
@@ -121,17 +60,6 @@ def casa(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Pat
 
 @pytest.fixture
 def som(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any]]:
-    """O som, medido sem tocar: o espião no motor e a linha própria desligada.
-
-    DUAS SUBSTITUIÇÕES, e cada uma tem razão própria:
-
-    * `tocar_confirmacao` vira espião — o motor tem dono e régua próprios
-      (`test_audio_saida*`), e o que se mede AQUI é o caminho até ele: com que
-      sink, com que `saida_muda`, em que ordem;
-    * `_fora_do_voo` vira chamada direta — o produto roda o som numa thread, e
-      uma régua que esperasse relógio seria corrida. Este é o ponto de injeção
-      declarado no próprio produto.
-    """
     import pacotes.a02_controles as a02
 
     tocados: list[tuple[str, Any]] = []
@@ -155,7 +83,6 @@ def _arquivo_do_perfil() -> pathlib.Path | None:
 
 
 def _bytes_do_perfil() -> bytes:
-    """O arquivo CRU — é assim que *"não gravou"* se mede, sem perguntar ao dublê."""
     from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
 
     alvo = _arquivo_do_perfil()
@@ -165,7 +92,6 @@ def _bytes_do_perfil() -> bytes:
 
 
 def _do_controle(uniq_chave: str) -> dict[str, Any]:
-    """O bloco que VALE daquele controle: o do perfil por cima do do computador."""
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
         carregar_o_que_vale,
     )
@@ -178,7 +104,6 @@ def _do_controle(uniq_chave: str) -> dict[str, Any]:
     return bloco.model_dump(mode="json", exclude_unset=True) if bloco is not None else {}
 
 def _dele(uniq: str = P1) -> dict[str, Any]:
-    """O que o daemon publica: sabe o mudo do microfone e o volume do alto-falante."""
     return {"uniq": uniq, "transport": "usb", "connected": True, "inputs": {},
             "audio": {"mic_mudo": False},
             "speaker": {"volume": 100, "muted": False, "rota": 2}}
@@ -203,7 +128,6 @@ def _gesto(nome: str) -> Any:
 
 
 def test_o_mudo_confessa_quando_o_alvo_nao_foi_honrado(casa: Any) -> None:
-    """MORDIDA: arranque as duas linhas da confissão e isto reprova."""
     antes = _bytes_do_perfil()
     p = PonteQueDizDeQuem({"status": "ok", "por_uniq": False})
 
@@ -234,17 +158,6 @@ def test_o_mudo_confessa_quando_o_alvo_nao_foi_honrado(casa: Any) -> None:
 def test_o_mudo_nao_acusa_quando_honrou_nem_quando_nao_sabe(
     casa: Any, rotulo: str, corpo: dict[str, Any]
 ) -> None:
-    """A MORDIDA QUE SEPARA A CURA DA SUPERSTIÇÃO — *"não sei" não é "não honrei"*.
-
-    `frase_do_alvo_do_mic` devolve `""` para `True` e para `None` de propósito, e
-    o terceiro caso é o daemon DESTA árvore: o corpo de `mic.canal.set` não traz
-    `por_uniq` (ver a régua-estopim, abaixo). Acusar por ausência de notícia
-    poria no cartão um erro que ninguém mediu — e calaria o botão do
-    microfone em todo clique, com o daemon fazendo a coisa certa.
-
-    MORDIDA: troque a condição por `alvo_honrado(corpo) is not True` e os três
-    casos reprovam.
-    """
     p = PonteQueDizDeQuem(corpo)
     _gesto("mudo")(_ctx(), {"uniq": P1, "mudo": "microfone"}, p)
 
@@ -258,19 +171,6 @@ def test_o_mudo_nao_acusa_quando_honrou_nem_quando_nao_sabe(
 
 
 def test_a_frase_da_confissao_e_a_do_dono(casa: Any) -> None:
-    """A frase não se digita: vem de `frase_do_alvo_do_mic`.
-
-    ESTA RÉGUA NÃO REPETE O TEXTO, e é a regra da casa: quem digita a frase mede
-    a PALAVRA e não o ATO, e passa a dar verde no dia em que o dono mudar de
-    opinião sem o gesto mudar junto. O que a régua cobra é a IDENTIDADE com o que o
-    dono devolve.
-
-    **E A RÉGUA GUARDA O CONFLITO QUE ESTA LEVA ACHOU:** a frase do dono começa
-    falando de VOLUME, porque nasceu para o deslizante. Dita depois de um clique
-    no 🎙, nomeia um gesto que quem usa não fez. Enquanto o daemon não responder
-    `por_uniq` neste caminho, a frase é inerte; o dia em que responder, a palavra
-    é de produto — e quem cobra isso é a régua-estopim abaixo.
-    """
     p = PonteQueDizDeQuem({"status": "ok", "por_uniq": False})
     with pytest.raises(RuntimeError) as erro:
         _gesto("mudo")(_ctx(), {"uniq": P1, "mudo": "microfone"}, p)
@@ -283,15 +183,6 @@ def test_a_frase_da_confissao_e_a_do_dono(casa: Any) -> None:
 
 
 def test_a_metade_do_ato_continua_falando_antes_da_confissao(casa: Any) -> None:
-    """As duas perguntas são diferentes, e a ordem entre as duas é medida.
-
-    `frase_do_ato_do_microfone` responde QUAL METADE faltou (o canal foi eleito e
-    o firmware ficou represado · o firmware obedeceu e não há canal);
-    `frase_do_alvo_do_mic` responde DE QUEM era o microfone. Com as duas
-    disponíveis quem fala é a primeira — a que descreve o que o daemon acabou de
-    relatar, e a segunda fala de um alvo que, nesse corpo, nem chegou a ser
-    tocado.
-    """
     motivo = "o canal deste controle não foi tocado"
     p = PonteQueDizDeQuem(
         {"status": "incompleto", "motivo": motivo, "por_uniq": False}
@@ -306,7 +197,6 @@ def test_a_metade_do_ato_continua_falando_antes_da_confissao(casa: Any) -> None:
 
 
 def test_o_ato_do_microfone_ainda_nao_diz_de_quem_e_o_microfone() -> None:
-    """A RÉGUA-ESTOPIM: o fato medido em 06/09/2026, e o dia em que ele mudar."""
     from hefesto_dualsense4unix.daemon.subsystems.hotkey import (
         AtoDoMicrofone,
         MetadeDoAto,
@@ -339,7 +229,6 @@ def test_o_ato_do_microfone_ainda_nao_diz_de_quem_e_o_microfone() -> None:
 def test_os_tres_gestos_do_alto_falante_confirmam_com_som(
     casa: Any, som: list[tuple[str, Any]], gesto: str, clique: dict[str, Any]
 ) -> None:
-    """MORDIDA: arranque `_confirmar_com_som` de qualquer um dos três e reprova."""
     _gesto(gesto)(_ctx(), {"uniq": P1, **clique}, PonteQueDizDeQuem())
 
     assert som == [(SINK, None)], (
@@ -351,17 +240,6 @@ def test_os_tres_gestos_do_alto_falante_confirmam_com_som(
 
 def test_o_som_nao_segura_o_botao_em_voo(casa: Any,
                                          monkeypatch: pytest.MonkeyPatch) -> None:
-    """MORDIDA: chame `tocar_confirmacao` no corpo do gesto e isto reprova.
-
-    O gesto já roda fora do laço do GTK (o piloto o despacha numa thread), então
-    a tela não congela — o que se paga chamando o som ali é a RESPOSTA VISUAL:
-    o botão só volta do voo, e o campo só pisca verde, quando o gesto retorna, e
-    o som custa 0,35 s medidos com teto de 5 s.
-
-    A régua desliga `_fora_do_voo` (ele não executa nada) e cobra que nenhum som
-    tenha saído no corpo do gesto: se algum saiu, a chamada não passou pelo
-    ponto de injeção.
-    """
     import pacotes.a02_controles as a02
 
     tocados: list[str] = []
@@ -388,7 +266,6 @@ def test_o_som_nao_segura_o_botao_em_voo(casa: Any,
 def test_o_som_que_falha_nao_derruba_o_volume(
     casa: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """MORDIDA 2 da sprint: ponha o motor para levantar e a gravação segue."""
     import pacotes.a02_controles as a02
 
     def explode(_sink: str, **_k: Any) -> Any:
@@ -410,20 +287,6 @@ def test_o_som_que_falha_nao_derruba_o_volume(
 def test_a_chave_do_usuario_desliga_o_som_e_o_gesto_nao_recusa(
     casa: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """MORDIDA 3 da sprint, e roda o motor DE VERDADE — sem tocar nada.
-
-    A chave é do motor (`audio_saida.som_ligado`, o primeiro dos sete degraus), e
-    o gesto não inventa uma segunda: ele chama `tocar_confirmacao` sem opinião
-    sobre `ligado`. Com a chave desligada o motor sai calado, e o clique continua
-    valendo.
-
-    OS DOIS ESPIÕES SÃO A REDE DE SEGURANÇA, e não enfeite: **o ensaio desta
-    sprint é `false`**. Se a cura deixasse de respeitar a chave, o `_rodar_tocador`
-    seria chamado — e aqui ele é um espião, não o `paplay`. Nenhum som sai da
-    suíte, nem por engano.
-
-    MORDIDA: passe `ligado=True` na chamada do gesto e isto reprova.
-    """
     import pacotes.a02_controles as a02
 
     passos: list[Any] = []
@@ -450,30 +313,13 @@ def test_a_chave_do_usuario_desliga_o_som_e_o_gesto_nao_recusa(
 
 
 def _seletor_do_piloto(*_a: Any, **_k: Any) -> None:
-    """O que o piloto põe em `ponte.escolher_arquivo` ao subir a janela."""
     return None
 
 
 class TestAGuardaDaMaquinaDoUsuario:
-    """**Sem a janela de pé, o som não nasce — e o defeito que isto cura foi medido.**
-
-    Medido no ensaio em 06/09/2026, com a cura do som já escrita: a régua irmã
-    `test_a02_som_e_sensor_falam_quando_recusam.py` dubla o `pactl` e devolve uma
-    lista com um sink de DualSense. O `escolher_sink` casa por REGRA (o
-    um-para-um: uma fonte, um controle na mesa), o motor encontra o sink "na
-    lista viva" — que é de mentira — e segue para o `paplay`, **que não está
-    dublado**. A suíte tocava som no alto-falante do controle do usuário, com a
-    trabalhando.
-
-    **A guarda-mãe do `audio_saida` não alcança este caso, e é de propósito:**
-    a escala confere o sink contra a lista viva, e numa régua a lista viva é de
-    mentira. Quem sabe que ninguém clicou é a camada de cima.
-    """
-
     def test_sem_a_janela_de_pe_o_som_nao_nasce(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """MORDIDA: tire o `dentro_da_janela` de `_fora_do_voo` e isto reprova."""
         import pacotes.a02_controles as a02
         from pacotes import ponte as _ponte
 
@@ -498,15 +344,6 @@ class TestAGuardaDaMaquinaDoUsuario:
     def test_o_cenario_que_tocava_som_de_verdade(
         self, casa: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O cenário EXATO da régua irmã, com o tocador espionado.
-
-        `pactl` dublado devolvendo o sink do DualSense, mesa de um, e o gesto
-        `rota` — que é o mesmo caminho que a irmã exercita três vezes. Com a
-        guarda, `_rodar_tocador` **não** é chamado.
-
-        MORDIDA: tire o `dentro_da_janela` de `_fora_do_voo` e o espião registra
-        um `paplay --device=<o sink do controle do usuário>`.
-        """
 
         def pactl(argv: list[str]) -> str:
             if argv[:2] == ["pactl", "get-default-sink"]:
@@ -533,7 +370,6 @@ class TestAGuardaDaMaquinaDoUsuario:
 def test_o_sink_sai_do_cache_da_camada_1_e_nunca_do_padrao(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """De onde vem o sink, e por que a resposta vazia é a certa."""
     import pacotes.a02_controles as a02
 
     monkeypatch.setitem(a02._CAMADA_1, P1, type("L", (), {

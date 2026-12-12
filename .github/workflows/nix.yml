@@ -1,12 +1,4 @@
 name: Nix
-
-# O-NIX-LEVA-AS-REGRAS-DO-HOST-01 (06/10/2026). O pacote Nix e o módulo NixOS moram num workflow
-# PRÓPRIO, e não no ci.yml, por duas razões medidas:
-#   1. o `scripts/ci-local.sh` só roda os jobs em modo offline se TODA action do arquivo está em
-#      cache, e a `cachix/install-nix-action` no ci.yml tiraria esse modo de todos os jobs de casa;
-#   2. a guarda do release (`guarda-ci`) exige o ci.yml inteiro verde na mesma SHA, e o `package.nix`
-#      nunca compilou antes de hoje (o hash do pydualsense era o placeholder): a primeira corrida
-#      dele pode vir vermelha, e isso não pode trancar uma release que não tem nada de Nix.
 on:
   push:
     tags: ['v*']
@@ -20,15 +12,6 @@ jobs:
     name: Nix (o pacote leva os alvos das regras, o módulo NixOS avalia)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # O-NIX-LEVA-AS-REGRAS-DO-HOST-01 (06/10/2026). A casa não tem Nix, e a prova do
-    # pacote e do módulo NixOS é este job: o único lugar onde o `nix build` roda.
-    # Três perguntas, em ordem, e cada uma reprova nomeando o que faltou:
-    #   1. o pacote COMPILA (o hash do pydualsense é o real desde hoje);
-    #   2. as regras 82 e 83 do pacote chamam os alvos DO PRÓPRIO PACOTE, e o
-    #      udev as aceita (`udevadm verify`) — caminho de host que sobra é a regra
-    #      inerte que o `TEST==` deixava calada;
-    #   3. o módulo NixOS avalia com `enable = true` e registra as regras, a unidade
-    #      do snapshot dos bonds e os módulos do kernel.
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5

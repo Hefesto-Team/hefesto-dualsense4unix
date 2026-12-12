@@ -1,5 +1,3 @@
-"""REPOR-O-LANCADOR-01 — o «Reiniciar o serviço» fecha e reabre o lançador."""
-
 from __future__ import annotations
 
 import subprocess
@@ -20,12 +18,10 @@ class _Saida:
 
 @pytest.fixture(autouse=True)
 def _sem_jogo(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Por padrão não há jogo aberto — quem mede o contrário diz."""
     monkeypatch.setattr(rl, "jogo_aberto", lambda: False)
 
 
 def test_ninguem_pergunta_por_pgrep_dash_f(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O DEFEITO VIVO DE 21/09/2026, preso por régua."""
     vistos: list[list[str]] = []
 
     def _espiao(args: list[str], **_k: Any) -> _Saida:
@@ -45,7 +41,6 @@ def test_ninguem_pergunta_por_pgrep_dash_f(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_o_flatpak_e_lido_por_instancia_e_nao_por_texto(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """`flatpak ps` lista instâncias; a coluna tem de casar o id INTEIRO."""
     saida = ("com.heroicgameslauncher.hgl\t4242\n"
              "net.lutris.Lutris\t99\n"
              "io.github.outro.Coisa\t7\n")
@@ -59,7 +54,6 @@ def test_o_flatpak_e_lido_por_instancia_e_nao_por_texto(
 
 def test_o_proprio_processo_nunca_entra_na_lista(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """O cinto de segurança antes do `os.kill`."""
     import os
 
     monkeypatch.setattr(rl, "_rodar", lambda *_a, **_k: _Saida(f"{os.getpid()}\n"))
@@ -69,7 +63,6 @@ def test_o_proprio_processo_nunca_entra_na_lista(
 
 
 def test_a_leitura_prende_o_idioma(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`LC_ALL=C` em toda leitura — o `flatpak` desta máquina fala português."""
     ambientes: list[dict[str, str]] = []
 
     def _espiao(*_a: Any, **kwargs: Any) -> _Saida:
@@ -83,7 +76,6 @@ def test_a_leitura_prende_o_idioma(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_com_jogo_aberto_nada_e_fechado(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fechar o lançador fecharia o jogo junto."""
     monkeypatch.setattr(rl, "jogo_aberto", lambda: True)
     monkeypatch.setattr(rl, "abertos", lambda: list(rl.LANCADORES))
     monkeypatch.setattr(rl, "fechar", lambda _x: pytest.fail(
@@ -97,7 +89,6 @@ def test_com_jogo_aberto_nada_e_fechado(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_a_pergunta_do_jogo_invalida_a_foto_antes(
         monkeypatch: pytest.MonkeyPatch, request: Any) -> None:
-    """Decidir um ato destrutivo sobre uma foto de 5 s atrás é decidir errado."""
     request.getfixturevalue("monkeypatch").undo()
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
@@ -114,7 +105,6 @@ def test_a_pergunta_do_jogo_invalida_a_foto_antes(
 
 def test_fecha_todos_antes_de_reabrir_qualquer_um(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fechar-e-reabrir um a um faria o segundo subir disputando o físico."""
     ordem: list[str] = []
     dois = [rl.LANCADORES[0], rl.LANCADORES[1]]
     monkeypatch.setattr(rl, "abertos", lambda: dois)
@@ -130,7 +120,6 @@ def test_fecha_todos_antes_de_reabrir_qualquer_um(
 
 
 def test_quem_nao_fecha_nao_e_reaberto(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Abrir um lançador que continua aberto criaria a segunda instância."""
     monkeypatch.setattr(rl, "abertos", lambda: list(rl.LANCADORES))
     monkeypatch.setattr(rl, "fechar", lambda x: x.chave != "heroic")
     abertos_de_novo: list[str] = []
@@ -155,7 +144,6 @@ def test_sem_lancador_aberto_nao_se_faz_nada(
 
 
 def test_a_steam_fecha_pelo_dono_do_usuario(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`stop_steam` salva a nuvem e fecha o runtime; TERM seria outro dono."""
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     chamou: list[str] = []
@@ -168,7 +156,6 @@ def test_a_steam_fecha_pelo_dono_do_usuario(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_a_steam_abre_pelo_dono_do_usuario(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`open_or_focus_steam` ainda FOCA a janela quando a janela já está de pé."""
     from hefesto_dualsense4unix.integrations import steam_launcher
 
     chamou: list[str] = []
@@ -181,7 +168,6 @@ def test_a_steam_abre_pelo_dono_do_usuario(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_o_lancador_abre_com_ambiente_limpo(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Herdar o interpretador de quem chamou contamina TODO jogo dali em diante."""
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import (
         VARIAVEIS_DO_INTERPRETADOR,
     )
@@ -206,7 +192,6 @@ def test_o_lancador_abre_com_ambiente_limpo(
 
 def test_o_reiniciar_da_aba_repoe_depois_do_restart(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """A ORDEM É A ENTREGA: o lançador nasce com o daemon já de pé."""
     from hefesto_dualsense4unix.interface.pacotes import a09_sistema
 
     passos: list[str] = []
@@ -222,7 +207,6 @@ def test_o_reiniciar_da_aba_repoe_depois_do_restart(
 
 def test_a_reposicao_que_falha_nao_derruba_o_reiniciar(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """O `restart` já deu `rc=0` — levantar aqui mentiria sobre ele."""
     from hefesto_dualsense4unix.interface.pacotes import a09_sistema
 
     monkeypatch.setattr(a09_sistema, "_trava", lambda *_a: "")
@@ -238,7 +222,6 @@ def test_a_reposicao_que_falha_nao_derruba_o_reiniciar(
 
 def test_a_trava_continua_vindo_antes_de_tudo(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Com o serviço desligado não há o que reiniciar — nem o que repor."""
     from hefesto_dualsense4unix.interface.pacotes import a09_sistema
 
     monkeypatch.setattr(a09_sistema, "_trava",
@@ -254,7 +237,6 @@ def test_a_trava_continua_vindo_antes_de_tudo(
 
 def test_o_reiniciar_do_tray_repoe_tambem(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Mesmo botão, mesmo ato — venha da aba ou da bandeja."""
     from hefesto_dualsense4unix.cli import cmd_tray
 
     class _Janela:
@@ -273,7 +255,6 @@ def test_o_reiniciar_do_tray_repoe_tambem(
 
 def test_parar_o_servico_nao_mexe_no_lancador(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """A decisão de produto é sobre o REINICIAR. Parar é outro ato."""
     from hefesto_dualsense4unix.cli import cmd_tray
 
     class _Janela:
@@ -300,7 +281,6 @@ def test_a_frase_diz_o_que_aconteceu() -> None:
 
 
 def _arvore_do_heroic(raiz: Any, filhos: list[tuple[str, str, str]]) -> None:
-    """O Heroic de flatpak (a caixa `bwrap` no pid 100) e os filhos dele num `/proc` de mentira."""
     for pid, pai, comm, cmdline, ambiente in [
         (100, 1, "bwrap", "bwrap --args 40 heroic", ""),
         (101, 100, "heroic", "/app/heroic/heroic", ""),
@@ -325,7 +305,6 @@ _AJUDANTES = [
 def test_o_heroic_com_jogo_debaixo_nao_e_fechado(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any, jogo: bool
 ) -> None:
-    """D-1911-O-JOGO-ABERTO-SE-VE-EM-QUALQUER-LANCADOR: o pid do flatpak é a caixa do jogo."""
     filhos = [*_AJUDANTES, *([("Jogo.x86_64", "/jogos/Jogo.x86_64", "")] if jogo else [])]
     _arvore_do_heroic(tmp_path / "proc", filhos)
     monkeypatch.setattr(rl, "RAIZ_PROC", str(tmp_path / "proc"))
@@ -350,7 +329,6 @@ def test_o_heroic_com_jogo_debaixo_nao_e_fechado(
 def test_o_jogo_do_heroic_sem_a_steam_e_jogo_aberto(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    """A pergunta antes de fechar não é só a da Steam: o jogo do umu também é jogo."""
     from hefesto_dualsense4unix.integrations import quem_o_jogo_le as qjl
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 

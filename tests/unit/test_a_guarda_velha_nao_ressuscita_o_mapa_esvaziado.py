@@ -1,4 +1,3 @@
-"""A guarda da renumeração não devolve a seção que o documento completo esvaziou depois."""
 from __future__ import annotations
 
 import json
@@ -85,7 +84,6 @@ def _guardas(casa: Path) -> list[str]:
 def test_a_secao_esvaziada_segue_vazia_com_a_guarda_viva(
     casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, secao: str
 ) -> None:
-    """D-1911-A-GUARDA-VELHA-NAO-RESSUSCITA-O-MAPA: a seção esvaziada segue vazia."""
     feito_depois = _secoes("0000:01:00.0", "0000:0b:00.3", nome="Nova")
     _gravar(casa, {"version": 1, "placa": _placa(), **feito_depois, "controles": QUATRO})
     _gravar(casa, {"version": 1, **_secoes(*DA_PLACA, nome="Velha")}, "maquina.json.de-outra-placa")

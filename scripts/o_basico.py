@@ -1,40 +1,10 @@
 #!/usr/bin/env python3
 """o_basico.py — o protocolo do básico: a conferência do APARELHO.
 
-O-BASICO-MEDIDO-01 (28/09/2026), a ação 8 da auditoria de 27/09. A meta é
-esta: *qualquer pessoa com um COSMIC, rádio, cabo e DualSense reproduz isso*.
-Por isso ele é versionado, o pacote o leva, e nenhum caminho que ele mesmo lê
-ou escreve fica sob a pasta de estudos (que o git ignora).
-
-Orquestra os instrumentos de ``scripts/ensaios/`` sem reescrevê-los. Todo
-subcomando segue o MESMO contrato:
-
-1. **abre a sessão:** a pasta de saída, o ``daemon.state_full`` e a fotografia
-   dos arquivos de quem usa (``sha256`` e a cópia byte a byte numa pasta privada,
-   0700, SEMPRE fora da pasta de saída — também quando a saída é a padrão);
-2. **mira por ``uniq`` e fala por jogador:** a tela e os arquivos dizem ``P1`` a
-   ``P4``, nunca o endereço;
-3. **declara o que mexe**, com o antes e o depois;
-4. **relista a mesa no fim** (os ``uniq``, o transporte, o adaptador e os pads)
-   e sai com ``rc=2`` se a mesa mudou no meio;
-5. **confere a volta:** os ``sha256`` e os campos do estado que um passo que
-   escreve pode deixar para trás. Diferença é ``rc=2``;
-6. **toda saída vai para arquivo por UM mascarador**, o dono da casa
-   (``core/formas_do_endereco.mascarar``), com os endereços e os seriais da
-   mesa como conhecidos;
-7. **grava o ``caderno-proposto.csv``** nas colunas de ``docs/data/ensaios.csv``.
-
-rc: ``0`` verde · ``1`` vermelho · ``2`` recusado (a mesa mudou, o estado não
-voltou, o aparelho está tomado, falta um pré-requisito) · ``3`` não sei (algum
-«não medido», ou nada verde nem vermelho).
-
-O QUE ELE NUNCA FAZ: abrir janela, jogo ou Steam; ``pkill``; pausar o daemon;
-``strace``, ``py-spy`` ou ``SIGSTOP`` no daemon.
-
 Uso::
 
     o_basico.py retrato                  # só lê
-    o_basico.py sessao [--bpftrace]      # só lê (a sonda pede sudo)  # (noqa-acento: o nome do subcomando é o do protocolo)
+    o_basico.py "sessao" [--bpftrace]      # só lê (a sonda pede sudo)
     o_basico.py eixos [--trocar-modo dualsense|xbox]
     o_basico.py entrada | movimento      # só leem
     o_basico.py saidas | som | haptica   # ESCREVEM; exigem a reserva; devolvem
@@ -136,7 +106,7 @@ VOLTA_FORA_DA_CONFIG: tuple[str, ...] = (
 )
 
 ORDEM: tuple[str, ...] = (
-    "retrato", "sessao", "eixos", "entrada", "saidas", "som", "haptica",  # (noqa-acento)
+    "retrato", "sessao", "eixos", "entrada", "saidas", "som", "haptica",
     "movimento", "tudo-junto",
 )
 ESCREVEM: frozenset[str] = frozenset({"saidas", "som", "haptica", "tudo-junto"})
@@ -168,13 +138,11 @@ _RESULTADO_DO_VEREDITO = {VERDE: "obedece", VERMELHO: "não obedece", NAO_SEI: "
 
 
 class Recusa(Exception):
-    """O subcomando não pode seguir sem mentir: sai com rc=2 e o porquê."""
+    ...
 
 
 @dataclasses.dataclass
 class Passo:
-    """Uma linha medida: por subcomando, jogador, transporte e modo."""
-
     sub: str
     linha: str
     jogador: str
@@ -190,7 +158,6 @@ class Passo:
 
 
 def rc_dos_passos(passos: Sequence[Passo], recusas: Sequence[str]) -> int:
-    """O rc de uma corrida: recusado > vermelho > não sei > verde."""
     if recusas:
         return RC_RECUSADO
     contam = [p.veredito for p in passos if p.veredito in VEREDITOS_QUE_CONTAM]
@@ -207,7 +174,6 @@ _ISO = re.compile(
 
 
 def _segundos_do_dia(achado: re.Match[str]) -> float:
-    """O instante de um carimbo ISO, em segundos desde uma origem fixa."""
     a, m, d, hh, mi, ss = (int(achado.group(i)) for i in range(1, 7))
     fracao = float("0." + (achado.group(7) or "0"))
     dias = a * 372 + m * 31 + d
@@ -215,7 +181,6 @@ def _segundos_do_dia(achado: re.Match[str]) -> float:
 
 
 def _instante_do_registro(linha: str) -> float | None:
-    """O carimbo do structlog (o segundo ISO da linha do journal) ou o primeiro."""
     achados = list(_ISO.finditer(linha))
     if not achados:
         return None
@@ -223,7 +188,6 @@ def _instante_do_registro(linha: str) -> float | None:
 
 
 def _desde_o_ultimo_boot(linhas: Sequence[str]) -> list[str]:
-    """As linhas do diário do daemon desde o último `daemon_starting`, ele incluso."""
     inicio = 0
     for i, linha in enumerate(linhas):
         if "daemon_starting" in linha:
@@ -232,7 +196,6 @@ def _desde_o_ultimo_boot(linhas: Sequence[str]) -> list[str]:
 
 
 def pads_no_boot(linhas_do_daemon: Sequence[str], janela_s: float = JANELA_DO_BOOT_S) -> int | None:
-    """Quantos pads o daemon criou no boot: da `daemon_starting` até ``janela_s``."""
     desde = _desde_o_ultimo_boot(linhas_do_daemon)
     if not desde or "daemon_starting" not in desde[0]:
         return None
@@ -252,7 +215,6 @@ _MOTIVO_DO_BLOQUEIO = re.compile(r"motivo=['\"]?troca_de_caminho:(?P<caminho>\w+
 
 
 def bloqueios_por_jogo(linhas_do_daemon: Sequence[str]) -> list[str]:
-    """Os caminhos que o R-04 recusou com o jogo vivo, desde o último boot."""
     achados: list[str] = []
     for linha in _desde_o_ultimo_boot(linhas_do_daemon):
         if not any(evento in linha for evento in MOTIVOS_QUE_NAO_ABSOLVEM):
@@ -273,8 +235,6 @@ def bloqueios_por_jogo(linhas_do_daemon: Sequence[str]) -> list[str]:
 
 @dataclasses.dataclass(frozen=True)
 class PadNoKernel:
-    """Um nó principal de pad do produto em `/proc/bus/input/devices`."""
-
     nome: str
     vendor: str
     product: str
@@ -290,7 +250,6 @@ _MARCA_DO_UHID = re.compile(r"\(Hefesto P(\d+)\)\s*$")
 
 
 def _nomes_dos_pads_uinput() -> dict[str, tuple[str, str, str]]:
-    """``{nome: (máscara, vendor, product)}`` das máscaras do `uinput`, lidos do produto."""
     try:
         from hefesto_dualsense4unix.integrations.uinput_gamepad import FLAVORS
     except Exception:
@@ -302,14 +261,6 @@ def _nomes_dos_pads_uinput() -> dict[str, tuple[str, str, str]]:
 
 
 def pads_do_produto(texto: str, nomes_uinput: Mapping[str, Any] | None = None) -> list[PadNoKernel]:
-    """Os pads do produto em `/proc/bus/input/devices` — só os nós PRINCIPAIS.
-
-    O pad `uhid` se reconhece pelo nome carimbado (``(Hefesto Pn)``); os nós de
-    movimento e de toque dele têm um sufixo depois do carimbo e ficam de fora.
-    O pad `uinput` se reconhece pelo nome de uma das máscaras do produto E por
-    não ter pai HID (mora direto em ``/devices/virtual/input/``): um DualSense
-    Edge de verdade tem o mesmo nome, e mora sob o HID dele.
-    """
     uinput = _nomes_dos_pads_uinput() if nomes_uinput is None else nomes_uinput
     pads: list[PadNoKernel] = []
     for bloco in re.split(r"\n\s*\n", texto):
@@ -357,7 +308,6 @@ _CHAVE_DO_HW = re.compile(r"@hw\[(?P<chave>[^\]]+)\]\s*=")
 
 
 def ordem_da_chave_do_hw(sonda: str) -> list[str]:
-    """Os campos da chave do `@hw` na sonda, na ordem em que a sonda os grava."""
     achado = _CHAVE_DO_HW.search(sonda)
     if achado is None:
         return []
@@ -382,7 +332,6 @@ def escritas_por_dono(
     ordem: Sequence[str],
     dono_do_pid: Callable[[int], str],
 ) -> Counter[tuple[str, str, int, int]]:
-    """``(dono, fio, minor, bytes) -> vezes`` de cada `hidraw_write`."""
     contagem: Counter[tuple[str, str, int, int]] = Counter()
     for achado in re.finditer(r"@hw\[(?P<chave>[^\]]+)\]:\s*(?P<n>\d+)", saida_da_sonda):
         partes = [p.strip() for p in achado.group("chave").split(", ")]
@@ -405,7 +354,6 @@ def dono_pela_arvore(
     daemon: Iterable[int] = (),
     teclado: Iterable[int] = (),
 ) -> Callable[[int], str]:
-    """O dono de um pid, subindo pela árvore: jogo, steam, daemon, teclado na tela."""
     papeis: dict[int, str] = {}
     for papel, pids in (("jogo", jogo), ("daemon", daemon), ("teclado_na_tela", teclado)):
         for pid in pids:
@@ -428,7 +376,6 @@ def dono_pela_arvore(
 
 
 def _hex12(valor: object) -> str | None:
-    """Os doze hex de um endereço em qualquer grafia (minúsculos), ou None."""
     if not isinstance(valor, str):
         return None
     limpo = re.sub(r"[:\-_. ]", "", valor.strip()).lower()
@@ -436,7 +383,6 @@ def _hex12(valor: object) -> str | None:
 
 
 def chave_mascarada(valor: object) -> str | None:
-    """O endereço na máscara da casa, com dois-pontos: a chave de casar sem expor."""
     doze = _hex12(valor)
     if doze is None:
         return None
@@ -450,7 +396,6 @@ _ENDERECO_EM_TEXTO = re.compile(
 
 
 def enderecos_em(dado: object) -> set[str]:
-    """Todo endereço de aparelho que aparece num JSON (valores e chaves)."""
     achados: set[str] = set()
     pilha: list[object] = [dado]
     while pilha:
@@ -480,7 +425,6 @@ def _textos(valor: object) -> list[str]:
 
 
 def controles_na_mesa(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Os controles conectados com número de jogador, em ordem de jogador."""
     fora = [
         c for c in _lista(estado.get("controllers"))
         if c.get("connected") is not False and isinstance(c.get("player"), int)
@@ -502,7 +446,6 @@ def modo_de(estado: Mapping[str, Any]) -> str:
 
 
 def mesa_de(estado: Mapping[str, Any], dispositivos: str) -> dict[str, Any]:
-    """A mesa: os controles por endereço, os pads por jogador, os pads no kernel."""
     controles = {
         str(c.get("uniq")): {
             "jogador": c.get("player"),
@@ -519,7 +462,6 @@ def mesa_de(estado: Mapping[str, Any], dispositivos: str) -> dict[str, Any]:
 
 
 def diferencas_da_mesa(inicio: Mapping[str, Any], fim: Mapping[str, Any]) -> list[str]:
-    """O que mudou na mesa entre o começo e o fim, por jogador e sem endereço."""
     difs: list[str] = []
     a, b = _dict(inicio.get("controles")), _dict(fim.get("controles"))
     for uniq in sorted(set(a) | set(b)):
@@ -540,7 +482,6 @@ def diferencas_da_mesa(inicio: Mapping[str, Any], fim: Mapping[str, Any]) -> lis
 
 
 def campos_da_volta(estado: Mapping[str, Any]) -> dict[str, Any]:
-    """Os :data:`CAMPOS_DA_VOLTA` do estado, por jogador."""
     emulacao = _dict(estado.get("gamepad_emulation"))
     fora: dict[str, Any] = {
         "output_target_index": estado.get("output_target_index"),
@@ -566,7 +507,6 @@ def campos_da_volta(estado: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def perfis_por_nome(copias: Mapping[str, bytes]) -> dict[str, dict[str, Any]]:
-    """``{nome do perfil: perfil}`` das cópias de `profiles/*.json`."""
     fora: dict[str, dict[str, Any]] = {}
     for rel, dado in copias.items():
         if not rel.startswith("profiles/") or not rel.endswith(".json"):
@@ -584,14 +524,6 @@ def caminho_do_perfil(perfil: Mapping[str, Any] | None) -> str | None:
 
 
 class Maquina:
-    """Tudo o que o protocolo lê ou escreve fora dele mesmo.
-
-    O dublê das réguas é uma subclasse que troca estes métodos, e publica o
-    que eles publicam: o ``state_full`` no formato do daemon, o diário no
-    formato do ``journalctl -o short-iso-precise``, o ``/proc/bus/input/devices``
-    como o kernel o escreve.
-    """
-
     TETO_DO_IPC_S = 8.0
 
 
@@ -639,7 +571,6 @@ class Maquina:
         return self.ler("/proc/bus/input/devices")
 
     def processos(self) -> dict[int, tuple[int, str]]:
-        """``{pid: (ppid, comm)}`` pelo `/proc`, sem `pgrep` (que casa o próprio shell)."""
         fora: dict[int, tuple[int, str]] = {}
         with contextlib.suppress(OSError):
             for nome in os.listdir("/proc"):
@@ -652,7 +583,6 @@ class Maquina:
         return fora
 
     def pids_do_jogo(self, appid: int | str) -> list[int]:
-        """Os pids com ``SteamAppId=<appid>`` no ambiente (a árvore do jogo)."""
         alvo = f"SteamAppId={appid}".encode()
         fora: list[int] = []
         for pid in self.processos():
@@ -670,7 +600,6 @@ class Maquina:
         return fora
 
     def baterias(self) -> dict[str, tuple[str, str]]:
-        """``{12 hex: (capacidade, estado)}`` das baterias que o kernel publica."""
         fora: dict[str, tuple[str, str]] = {}
         base = Path("/sys/class/power_supply")
         with contextlib.suppress(OSError):
@@ -686,7 +615,6 @@ class Maquina:
         return fora
 
     def adaptadores(self) -> list[dict[str, str]]:
-        """O chip de cada adaptador de rádio: ``vendor:product`` e o driver."""
         fora: list[dict[str, str]] = []
         base = Path("/sys/class/bluetooth")
         with contextlib.suppress(OSError):
@@ -722,7 +650,6 @@ class Maquina:
 
 
     def pactl(self, *argv: str) -> str | None:
-        """Uma leitura do `pactl` em C, pelo leitor do produto; None se não respondeu."""
         from hefesto_dualsense4unix.integrations.retrato_do_som import ler_do_servidor
 
         try:
@@ -735,7 +662,6 @@ class Maquina:
     def rodar(
         self, argv: Sequence[str], teto_s: float, ambiente: Mapping[str, str] | None = None
     ) -> tuple[int, str]:
-        """Roda um comando e devolve ``(rc, stdout+stderr)``. Nunca levanta."""
         env = {**os.environ, "LC_ALL": "C", **dict(ambiente or {})}
         try:
             feito = subprocess.run(
@@ -754,7 +680,6 @@ class Maquina:
         return shutil.which(programa) is not None
 
     def subir(self, argv: Sequence[str]) -> Any:
-        """Um processo em segundo plano (uma sonda, um tocador); ``colher`` o termina."""
         return subprocess.Popen(
             list(argv), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             env={**os.environ, "LC_ALL": "C"},
@@ -769,7 +694,6 @@ class Maquina:
         return saida or ""
 
     def steam_no_disco(self) -> dict[str, Any]:
-        """O wrapper e o Proton de cada jogo, pelos relatórios SÓ DE LEITURA do produto (C12)."""
         ambiente = {"PYTHONPATH": str(_SRC)} if (_SRC / "hefesto_dualsense4unix").is_dir() else {}
         fora: dict[str, Any] = {}
         rc, texto = self.rodar(
@@ -794,7 +718,6 @@ class Maquina:
         return fora
 
     def games_config_do_heroic(self) -> dict[str, str]:
-        """``{arquivo: sha256}`` do ``GamesConfig`` do Heroic, nativo e Flatpak (só se existir)."""
         fora: dict[str, str] = {}
         casa = Path.home()
         for rotulo, base in (
@@ -827,7 +750,6 @@ class Maquina:
         return None
 
     def escrever_no_pad(self, caminho: str, dados: bytes) -> bool:
-        """Um relatório de saída no hidraw do pad — o que um jogo mandaria."""
         try:
             fd = os.open(caminho, os.O_WRONLY)
         except OSError:
@@ -841,7 +763,6 @@ class Maquina:
         return True
 
     def pulso_de_ff(self, pad: PadNoKernel, segundos: float) -> bool:
-        """Um efeito FF_RUMBLE no evdev do pad, por ``segundos``, e o efeito apagado."""
         evento = next((h for h in pad.handlers.split() if h.startswith("event")), None)
         if evento is None:
             return False
@@ -871,7 +792,6 @@ class Maquina:
             dispositivo.close()
 
     def gravar_som(self, fonte: str, segundos: float) -> list[int]:
-        """Amostras mono de ``fonte``, com latência explícita (sem a latência o gravador atrasa 2 s)."""
         if not self.existe("parec"):
             return []
         try:
@@ -910,19 +830,16 @@ class Maquina:
 
 
 def pasta_privada() -> Path:
-    """``${XDG_STATE_HOME:-~/.local/state}/hefesto-dualsense4unix/o-basico``: a saída padrão."""
     from hefesto_dualsense4unix.utils.xdg_paths import state_dir
 
     return Path(state_dir()) / "o-basico"
 
 
 def pasta_das_copias() -> Path:
-    """Onde mora a cópia CRUA dos arquivos de quem usa: irmã da saída padrão, nunca dentro."""
     return pasta_privada().with_name("o-basico-copias")
 
 
 def caminhos_que_ele_mesmo_abre() -> dict[str, Path]:
-    """Todo caminho fixo que o protocolo lê ou escreve por conta própria."""
     fora: dict[str, Path] = {
         "ensaios": ENSAIOS, "sondas": SONDAS, "saida_padrao": pasta_privada(),
         "copias_cruas": pasta_das_copias(),
@@ -942,8 +859,6 @@ def _pasta_segura(caminho: Path) -> Path:
 
 
 class Sessao:
-    """Uma corrida de um subcomando, com o contrato do 01 §3."""
-
     def __init__(
         self,
         maquina: Maquina,
@@ -1024,7 +939,6 @@ class Sessao:
         return True
 
     def fotografar(self, *, copiar: bool = False) -> dict[str, str]:
-        """O ``sha256`` dos arquivos de quem usa; com ``copiar``, a cópia byte a byte na pasta privada."""
         base = self.maquina.config_do_usuario()
         achados: dict[str, str] = {}
         for padrao in ARQUIVOS_DO_USUARIO:
@@ -1047,7 +961,6 @@ class Sessao:
         return achados
 
     def campos_da_volta_agora(self, estado: Mapping[str, Any]) -> dict[str, Any]:
-        """Os :data:`CAMPOS_DA_VOLTA` do estado e a :data:`VOLTA_FORA_DA_CONFIG`."""
         fora = campos_da_volta(estado)
         fora["som.saida_padrao"] = (self.maquina.pactl("get-default-sink") or "").strip() or None
         fora["som.fonte_padrao"] = (self.maquina.pactl("get-default-source") or "").strip() or None
@@ -1057,7 +970,6 @@ class Sessao:
 
 
     def relistar_e_conferir(self) -> None:
-        """A mesa do fim contra a do começo. Mudou no meio: rc=2, sem verde."""
         estado = self.maquina.estado()
         if estado is None:
             self.recusar("o daemon não respondeu na relistagem do fim")
@@ -1070,7 +982,6 @@ class Sessao:
             self.recusar("a mesa mudou no meio da medida: " + "; ".join(difs))
 
     def conferir_a_volta(self) -> list[str]:
-        """Os ``sha256`` e os :data:`CAMPOS_DA_VOLTA` contra o começo."""
         difs: list[str] = []
         depois = self.fotografar()
         for rel in sorted(set(self.sha_antes) | set(depois)):
@@ -1111,12 +1022,10 @@ class Sessao:
             arquivo.write(self.mascarado(json.dumps(dataclasses.asdict(passo), ensure_ascii=False, default=str)) + "\n")
 
     def declarar(self, o_que: str, antes: object, depois: object = None, voltou: bool | None = None) -> None:
-        """O que o passo mexeu, com o antes e o depois (01 §3.4)."""
         self.mexeu.append({"o_que": o_que, "antes": antes, "depois": depois, "voltou": voltou})
 
 
     def rodar_ensaio(self, nome: str, *args: str, teto_s: float = 120.0) -> tuple[int, str]:
-        """Roda ``scripts/ensaios/<nome>``, grava a saída MASCARADA e a devolve crua em memória."""
         ambiente = {}
         if (_SRC / "hefesto_dualsense4unix").is_dir():
             ambiente["PYTHONPATH"] = os.pathsep.join(
@@ -1131,7 +1040,6 @@ class Sessao:
 
 
     def reservar_o_ensaio(self) -> None:
-        """Reserva o aparelho antes de escrever (01 §3.2); ocupada é recusa, nunca contorno."""
         if self.ensaio_reservado:
             return
         ensaio = RAIZ / "scripts" / "ensaio.sh"
@@ -1184,7 +1092,6 @@ class Sessao:
 
 
 def caderno(passos: Sequence[Passo], carimbo: str, comando: str) -> str:
-    """O ``caderno-proposto.csv``: uma linha por medida, nas colunas do caderno da casa."""
     saida = io.StringIO()
     escritor = csv.writer(saida, lineterminator="\n")
     escritor.writerow(COLUNAS_DO_CADERNO)
@@ -1230,7 +1137,6 @@ def _passo(s: Sessao, linha: str, jogador: str, transporte: str, veredito: str, 
 
 
 def _json_do_ensaio(texto: str) -> Any:
-    """O primeiro objeto JSON inteiro da saída de um ensaio, ou None."""
     inicio = min((i for i in (texto.find("{"), texto.find("[")) if i >= 0), default=-1)
     if inicio < 0:
         return None
@@ -1317,7 +1223,6 @@ def _conferir_o_esperado(s: Sessao, esperado: str, mesa: Sequence[Mapping[str, A
 
 
 def _linha_do_led(s: Sessao, mesa: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
-    """O LED de jogador aceso no sysfs contra o `player` do estado (dois donos)."""
     rc, texto = s.rodar_ensaio("quem_e_quem.py", "--json", teto_s=60.0)
     dado = _json_do_ensaio(texto)
     fisicos = _por_chave(_lista(_dict(dado).get("fisicos")), "uniq") if isinstance(dado, Mapping) else {}
@@ -1371,7 +1276,6 @@ def _linha_dos_nos_de_som(s: Sessao, mesa: Sequence[Mapping[str, Any]]) -> None:
 
 
 def _linha_dos_endpoints(s: Sessao, mesa: Sequence[Mapping[str, Any]]) -> None:
-    """O endpoint do APARELHO de cada controle, nos DOIS transportes."""
     rc, texto = s.rodar_ensaio("os_endpoints_de_haptica.py", "--json", teto_s=60.0)
     dado = _json_do_ensaio(texto)
     endpoints = _lista(_dict(dado).get("endpoints")) if isinstance(dado, Mapping) else []
@@ -1428,7 +1332,6 @@ def _linha_da_bateria(s: Sessao, mesa: Sequence[Mapping[str, Any]]) -> None:
 
 
 def _linhas_da_maquina(s: Sessao) -> None:
-    """As variáveis que mudam o resultado de uma medida de sessão e de vibração."""
     processos = s.maquina.processos()
     osk = [pid for pid, (_p, comm) in processos.items() if comm == "cosmic-osk"]
     pai = processos.get(processos.get(osk[0], (0, ""))[0], (0, "?"))[1] if osk else None
@@ -1528,7 +1431,6 @@ def sub_sessao(s: Sessao, a: argparse.Namespace) -> None:
 
 
 def _reiniciar_o_daemon(s: Sessao, motivo: str) -> None:
-    """Reinicia o daemon (mexe, declarado): nunca com jogo aberto."""
     estado = s.maquina.estado() or {}
     if _jogo_vivo(estado):
         raise Recusa(f"{motivo}: há jogo aberto, e o reinício recriaria os pads no meio da partida")
@@ -1554,7 +1456,6 @@ def _reiniciar_o_daemon(s: Sessao, motivo: str) -> None:
 def _subir_as_sondas(
     s: Sessao, a: argparse.Namespace, nomes: Sequence[str], segundos: float
 ) -> dict[str, Any]:
-    """Sobe as sondas pedidas com ``sudo -n`` (sem senha na tela). Sem sudo: «não medido»."""
     if not getattr(a, "bpftrace", False):
         return dict.fromkeys(nomes, "não medido (sem --bpftrace)")
     if not s.maquina.existe("bpftrace"):
@@ -1571,7 +1472,6 @@ def _subir_as_sondas(
 
 
 def _colher_sonda(s: Sessao, processo: Any, segundos: float) -> str | None:
-    """A saída de uma sonda; None quando não subiu (a razão é o seu texto)."""
     if isinstance(processo, str):
         return None
     return s.maquina.colher(processo, segundos + 30.0)
@@ -1617,13 +1517,6 @@ def linha_do_perfil_contra_o_ar(
     *,
     pedido_pela_sessao: str | None = None,
 ) -> tuple[str, str, dict[str, Any]]:
-    """O modo que o perfil ativo pede contra o do ar, também com o jogo aberto.
-
-    Devolve ``(veredito, porque, medida)``. É a linha que o L2 de 27/09 pediu:
-    o FICTICIO03 pediu o DualSense, o R-04 recusou recriar os pads com o jogo
-    vivo, e a partida inteira correu no Xbox. Um motivo em
-    :data:`MOTIVOS_QUE_NAO_ABSOLVEM` explica, e não absolve.
-    """
     perfil = perfis.get(str(estado.get("active_profile") or ""))
     pedido = pedido_pela_sessao or caminho_do_perfil(perfil)
     no_ar = _dict(estado.get("gamepad_emulation")).get("caminho")
@@ -1708,7 +1601,6 @@ def _medir_os_eixos(s: Sessao, estado: Mapping[str, Any], *, rotulo: str | None,
 
 
 def _esperado_do_pad(backend: str, mascara: str, jogador: int, nomes_uinput: Mapping[str, Any]) -> tuple[str, str] | None:
-    """``(vendor:product, nome)`` que o jogo deve ver, pela tabela da A3."""
     if backend == "uhid":
         return "054c:0df2", f"(Hefesto P{jogador})"
     for nome, (mascara_do_nome, vendor, product) in nomes_uinput.items():
@@ -1719,7 +1611,6 @@ def _esperado_do_pad(backend: str, mascara: str, jogador: int, nomes_uinput: Map
 
 def _linha_da_mascara_contra_o_pad(s: Sessao, estado: Mapping[str, Any], pads: Sequence[PadNoKernel],
                                    sufixo: str, modo: str) -> None:
-    """A máscara de cada jogador contra o pad que o kernel publica (01 A3)."""
     if _sem_pad_por_desenho(estado):
         _passo(s, "a máscara contra o pad" + sufixo, "todos", "—", NAO_SE_APLICA,
                f"o modo ({modo}) não cria pad: a máscara não chega ao jogo", modo=modo)
@@ -1754,12 +1645,10 @@ def _linha_da_mascara_contra_o_pad(s: Sessao, estado: Mapping[str, Any], pads: S
 
 
 def _sem_pad_por_desenho(estado: Mapping[str, Any]) -> bool:
-    """Conexão Nativa ou emulação desligada (a Navegação): o jogo lê o físico, e não há pad."""
     return modo_de(estado) in ("nativo", "desligado")
 
 
 def _linha_1a(s: Sessao, estado: Mapping[str, Any], pads: Sequence[PadNoKernel], sufixo: str, modo: str) -> None:
-    """1a, um pad por jogador AGORA: a contagem e o dono de cada um (01 A11)."""
     jogadores = len(controles_na_mesa(estado))
     per_vpad = _lista(_dict(estado.get("rumble_ff")).get("per_vpad"))
     if _sem_pad_por_desenho(estado):
@@ -1784,7 +1673,6 @@ def _linha_1a(s: Sessao, estado: Mapping[str, Any], pads: Sequence[PadNoKernel],
 
 
 def _trocar_o_modo_e_voltar(s: Sessao, destino: str) -> None:
-    """A passada C′: o outro modo SÓ na sessão do daemon, e a volta (01 §6)."""
     antes = _dict(s.estado_inicio.get("gamepad_emulation")).get("caminho")
     if antes not in ("dualsense", "xbox"):
         raise Recusa(f"o modo de agora é {antes!r}: a troca só vale entre dualsense e xbox")
@@ -1816,7 +1704,6 @@ def _trocar_o_modo_e_voltar(s: Sessao, destino: str) -> None:
 
 
 def _esperar_os_pads(s: Sessao, caminho: str, prazo_s: float = 30.0) -> dict[str, Any] | None:
-    """O estado depois da troca, quando o caminho e os pads assentaram."""
     jogadores = len(controles_na_mesa(s.estado_inicio))
     fim = s.maquina.agora() + prazo_s
     while s.maquina.agora() < fim:
@@ -1831,7 +1718,6 @@ def _esperar_os_pads(s: Sessao, caminho: str, prazo_s: float = 30.0) -> dict[str
 
 
 def _conferir_a_hora_da_troca(s: Sessao, marco: float, rotulo: str) -> None:
-    """Os pads `uinput` que nasceram na troca, cada um em até 2 s (a sessão de pé)."""
     horas = hora_do_pad(s.maquina.kernel_desde(marco), s.maquina.diario_do_daemon())
     medidos = [h for h in horas if h.veredito != AVISO]
     lentos = [h for h in medidos if h.veredito == FALHA]
@@ -1846,7 +1732,6 @@ def _conferir_a_hora_da_troca(s: Sessao, marco: float, rotulo: str) -> None:
 
 
 def _parar_se_o_1a_caiu(s: Sessao, a: argparse.Namespace) -> bool:
-    """O 1a vermelho tira o alvo de quem mede por jogador: para, a menos que --seguir."""
     estado = s.estado_inicio
     pads = pads_do_produto(s.maquina.dispositivos_de_entrada())
     jogadores = len(controles_na_mesa(estado))
@@ -1960,8 +1845,6 @@ def sub_entrada(s: Sessao, a: argparse.Namespace) -> None:
 
 
 class LeitorDosFisicos:
-    """O relatório de entrada de cada físico, num fio por nó, com a hora de cada quadro."""
-
     def __init__(self) -> None:
         self.quadros: dict[str, list[tuple[float, bytes]]] = {}
         self.marcas: dict[str, float] = {}
@@ -2025,7 +1908,6 @@ class LeitorDosFisicos:
 
 
 def corpo_do_quadro(quadro: bytes) -> bytes | None:
-    """O corpo comum do relatório de entrada: ``data[1:]`` no cabo, ``data[2:]`` no rádio."""
     if len(quadro) >= 64 and quadro[0] == 0x01:
         return quadro[1:64]
     if len(quadro) >= 65 and quadro[0] == 0x31:
@@ -2034,7 +1916,6 @@ def corpo_do_quadro(quadro: bytes) -> bytes | None:
 
 
 def modulo_da_aceleracao(corpo: bytes) -> float:
-    """O módulo do acelerômetro, ``corpo[21..26]`` em três ``int16`` little-endian."""
     x, y, z = (int.from_bytes(corpo[i : i + 2], "little", signed=True) for i in (21, 23, 25))
     return math.sqrt(x * x + y * y + z * z)
 
@@ -2052,7 +1933,6 @@ QUADROS_PARA_LER = 20
 def tremor_por_fisico(
     quadros: Mapping[str, Sequence[tuple[float, bytes]]], base: tuple[float, float], janela: tuple[float, float]
 ) -> dict[str, tuple[float, float]]:
-    """``{físico: (desvio na base, desvio na janela)}`` do módulo do acelerômetro."""
     fora: dict[str, tuple[float, float]] = {}
     for doze, lista in quadros.items():
         medidas: dict[str, list[float]] = {"base": [], "janela": []}
@@ -2072,7 +1952,6 @@ def tremor_por_fisico(
 def veredito_do_tremor(
     tremores: Mapping[str, tuple[float, float]], alvo: str, esperados: Iterable[str] = ()
 ) -> tuple[str, str]:
-    """Só o alvo treme: ele ≥ 5× a própria base e os vizinhos ≤ 2× (hipótese do limiar)."""
     if alvo not in tremores:
         return NAO_SEI, "o físico do alvo não se leu"
     nao_lidos = sorted(set(esperados) - set(tremores))
@@ -2091,18 +1970,15 @@ def veredito_do_tremor(
 
 
 def _fisicos_da_mesa(mesa: Sequence[Mapping[str, Any]]) -> set[str]:
-    """Os doze hex de cada físico da mesa: quem o leitor TEM de ter lido."""
     return {d for c in mesa if (d := _hex12(c.get("uniq")))}
 
 
 def estado_do_gatilho(corpo: bytes) -> tuple[int, int]:
-    """Os bytes de estado dos gatilhos direito e esquerdo, ``corpo[41]`` e ``corpo[47]``."""
     return corpo[41], corpo[47]
 
 
 def gatilho_mudou(quadros: Sequence[tuple[float, bytes]], antes: tuple[float, float],
                   depois: tuple[float, float]) -> bool | None:
-    """O estado do gatilho direito mudou entre as duas janelas? None se não há quadro."""
     def moda(janela: tuple[float, float]) -> int | None:
         valores = Counter(
             estado_do_gatilho(c)[0]
@@ -2150,7 +2026,6 @@ def sub_saidas(s: Sessao, a: argparse.Namespace) -> None:
 
 
 def _linha_da_luz(s: Sessao, mesa: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
-    """3a, a luz e o número: o estado e o sysfs concordam (dois donos). Só lê."""
     rc, texto = s.rodar_ensaio("quem_e_quem.py", "--json", teto_s=60.0)
     dado = _json_do_ensaio(texto)
     fisicos = _por_chave(_lista(_dict(dado).get("fisicos")), "uniq") if isinstance(dado, Mapping) else {}
@@ -2186,7 +2061,6 @@ def _linha_da_luz(s: Sessao, mesa: Sequence[Mapping[str, Any]]) -> dict[str, dic
 
 
 def _vibracao_do_produto(s: Sessao, mesa: Sequence[Mapping[str, Any]], leitor: LeitorDosFisicos) -> None:
-    """3b: o alvo do produto em cada jogador, e só ele treme."""
     alvo_antes = s.estado_inicio.get("output_target_index")
     for c in mesa:
         jogador = f"P{c['player']}"
@@ -2219,7 +2093,6 @@ def _vibracao_do_produto(s: Sessao, mesa: Sequence[Mapping[str, Any]], leitor: L
 
 
 def _vibracao_que_o_jogo_pede(s: Sessao, mesa: Sequence[Mapping[str, Any]], leitor: LeitorDosFisicos) -> None:
-    """3c: o pedido de vibração entra pelo pad do jogador, como o jogo o faria."""
     compositor = _pid_do_compositor(s.maquina)
     pads = pads_do_produto(s.maquina.dispositivos_de_entrada())
     uinput = [p for p in pads if p.backend == "uinput"]
@@ -2294,7 +2167,6 @@ def _nao_nulos_por_jogador(estado: Mapping[str, Any]) -> dict[int, int]:
 
 
 def relatorio_dos_motores(forca: int) -> bytes:
-    """Um ``0x02`` USB com os dois motores em ``forca`` — o que um jogo mandaria ao pad."""
     from hefesto_dualsense4unix.core import ds_output_report as saida
 
     comum = bytearray(saida.COMMON_LEN)
@@ -2304,7 +2176,6 @@ def relatorio_dos_motores(forca: int) -> bytes:
 
 
 def _o_gatilho(s: Sessao, mesa: Sequence[Mapping[str, Any]], leitor: LeitorDosFisicos) -> None:
-    """3d: o gatilho por controle muda só no alvo. A volta é o reinício declarado (C10)."""
     for c in mesa:
         jogador = f"P{c['player']}"
         leitor.marcar(f"{jogador}:gatilho:base")
@@ -2420,7 +2291,6 @@ def _tom_em_wav(caminho: Path, frequencia: float, segundos: float = 2.0, taxa: i
 
 
 def potencia_em(amostras: Sequence[int], frequencia: float, taxa: int = 48000) -> float:
-    """Goertzel: a potência de ``amostras`` numa frequência só."""
     if not amostras:
         return 0.0
     k = round(len(amostras) * frequencia / taxa)
@@ -2434,7 +2304,6 @@ def potencia_em(amostras: Sequence[int], frequencia: float, taxa: int = 48000) -
 
 
 def pico_em_db(amostras: Sequence[int], frequencia: float, taxa: int = 48000) -> float:
-    """Quantos dB o pico na frequência pedida fica acima da média de quatro vizinhas."""
     alvo = potencia_em(amostras, frequencia, taxa)
     vizinhas = [potencia_em(amostras, frequencia + d, taxa) for d in (-150.0, -80.0, 80.0, 150.0)]
     ruido = max(sum(vizinhas) / len(vizinhas), 1e-9)
@@ -2603,7 +2472,6 @@ def sub_movimento(s: Sessao, a: argparse.Namespace) -> None:
 
 
 def _a_posse_do_jogo(s: Sessao, mesa: Sequence[Mapping[str, Any]], per_vpad: Mapping[int, Mapping[str, Any]]) -> None:
-    """C5: o jogo no Proton lê o giro pelo `hidraw` do pad; a posse dele e o `motion_hz`."""
     appid = _dict(s.estado_inicio.get("jogo_steam")).get("appid")
     abertos: set[str] = set()
     for pid in s.maquina.pids_do_jogo(appid) if appid else ():
@@ -2622,14 +2490,12 @@ _GRAVIDADE = {NAO_COBERTO: 0, NAO_SE_APLICA: 0, REGISTRO: 1, VERDE: 2, NAO_SEI: 
 
 
 def sessoes_em(pasta: Path) -> list[Path]:
-    """As pastas de sessão (as que têm ``passos.jsonl``) sob ``pasta``, em ordem."""
     if (pasta / "passos.jsonl").is_file():
         return [pasta]
     return sorted(p.parent for p in pasta.rglob("passos.jsonl"))
 
 
 def veredito(pasta: Path | None) -> int:
-    """A matriz subcomando × jogador × transporte × modo, e a tabela «mexeu e voltou»."""
     if pasta is None:
         base = pasta_privada()
         todas = sorted(p for p in base.iterdir() if p.is_dir()) if base.is_dir() else []
@@ -2683,7 +2549,7 @@ def veredito(pasta: Path | None) -> int:
 
 SUBCOMANDOS: dict[str, Callable[[Sessao, argparse.Namespace], None]] = {
     "retrato": sub_retrato,
-    "sessao": sub_sessao,  # (noqa-acento)
+    "sessao": sub_sessao,
     "eixos": sub_eixos,
     "entrada": sub_entrada,
     "saidas": sub_saidas,
@@ -2705,7 +2571,7 @@ def analisador() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="sub")
     for nome in ORDEM:
         p = sub.add_parser(nome)
-        if nome == "sessao":  # (noqa-acento)
+        if nome == "sessao":
             p.add_argument("--segundos", type=float, default=60.0)
             p.add_argument("--boot", action="store_true", help="reinicia o daemon (mexe; nunca com jogo)")
             p.add_argument("--bpftrace", action="store_true", help="as sondas de scripts/sondas/ (sudo)")
@@ -2725,7 +2591,6 @@ def analisador() -> argparse.ArgumentParser:
 
 
 def executar(argv: Sequence[str], maquina: Maquina | None = None) -> int:
-    """O contrato inteiro de uma corrida. ``maquina`` é o dublê das réguas."""
     a = analisador().parse_args(list(argv))
     if a.veredito:
         return veredito(None if a.veredito == "*" else Path(a.veredito))

@@ -17,9 +17,6 @@ classify() {
         -v janela="${HEFESTO_KERNELWATCH_JANELA_S:-10}" \
         -v resumo="${HEFESTO_KERNELWATCH_RESUMO_S:-60}" \
         -v queda_s="${HEFESTO_KERNELWATCH_QUEDA_S:-1}" '
-    # "2026-09-22T16:46:32-03:00" -> segundos. O fuso é ignorado de propósito:
-    # só se compara hora com hora do MESMO fluxo. Aritmética de calendário
-    # (dias desde 1970) em vez de mktime(), que nem todo awk tem.
     function segundos(ts,   y, mo, d, yy, era, yoe, mm, doy, doe) {
         y = substr(ts, 1, 4) + 0; mo = substr(ts, 6, 2) + 0; d = substr(ts, 9, 2) + 0
         if (y < 1970 || mo < 1 || mo > 12 || d < 1) return -1
@@ -61,7 +58,6 @@ classify() {
         else if (low ~ /crc.s check failed/) { tag = "[CRC]"; borda = 1 }
         else if (low ~ /xhci_hcd.*(reset|died|timeout|halt)/) { tag = "[XHCI]"; borda = 1 }
         else if (low ~ /bluetooth: hci[0-9].*(timeout|failed|error)/) { tag = "[BT-HCI]"; borda = 1 }
-        # short-iso: "TS host identificador: msg" → "TS [TAG] msg"
         ts = $1
         tsp = ts
         sub(/\.[0-9]+/, "", ts)
@@ -70,10 +66,6 @@ classify() {
         sub(/^[^ ]+ +/, "", rest)     # remove o hostname
         sub(/^[^ ]+: +/, "", rest)    # remove "kernel:" / "bluetoothd[pid]:"
         t = segundos(ts)
-        # Rajadas de OUTRA chave que esfriaram também fecham aqui: sem timer,
-        # a chegada de qualquer linha é o relógio. A distância é em módulo: o
-        # journal intercala kernel e bluetoothd, e um salto para trás também é
-        # outra rajada.
         if (t >= 0) {
             for (j in ult) {
                 dist = t - ult[j]

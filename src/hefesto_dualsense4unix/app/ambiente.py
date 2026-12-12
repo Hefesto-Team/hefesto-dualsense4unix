@@ -1,4 +1,3 @@
-"""Qual é a área de trabalho desta sessão — e o que dizer sobre a barra do sistema."""
 from __future__ import annotations
 
 import os
@@ -21,14 +20,12 @@ _VARIAVEIS_DA_SESSAO = ("XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP")
 
 
 def ambiente_lido(*, variaveis: Mapping[str, str] | None = None) -> str:
-    """O que a sessão declara, cru: as duas variáveis da sessão, na ordem."""
     fonte = os.environ if variaveis is None else variaveis
     partes = [fonte.get(nome, "") for nome in _VARIAVEIS_DA_SESSAO]
     return ":".join(parte for parte in partes if parte)
 
 
 def ambiente_normalizado(bruto: str | None) -> str:
-    """Reduz a declaração crua a um dos três ids de `AMBIENTES`."""
     texto = (bruto or "").lower()
     if "cosmic" in texto:
         return "cosmic"
@@ -38,7 +35,6 @@ def ambiente_normalizado(bruto: str | None) -> str:
 
 
 def ambiente_efetivo(*, variaveis: Mapping[str, str] | None = None) -> str:
-    """O ambiente que vale para a tela: a correção de quem usa vence a detecção."""
     escolha = load_gui_prefs().get(CHAVE_AMBIENTE)
     if isinstance(escolha, str) and escolha in NOMES_DE_TELA:
         return escolha
@@ -46,7 +42,6 @@ def ambiente_efetivo(*, variaveis: Mapping[str, str] | None = None) -> str:
 
 
 def aviso_da_bandeja_ausente(ambiente: str | None = None) -> str:
-    """O aviso de quem não tem onde pôr o ícone da bandeja, com o que ligar neste ambiente."""
     qual = ambiente or ambiente_efetivo()
     if qual == "cosmic":
         return _(

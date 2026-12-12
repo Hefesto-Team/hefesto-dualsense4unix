@@ -1,5 +1,3 @@
-"""RADIO-AFOGADO-02 — a fila cheia CEDE o quadro, não derruba o controle."""
-
 from __future__ import annotations
 
 import errno
@@ -11,7 +9,6 @@ from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 
 
 def _bomba(escritor: Any) -> Any:
-    """Uma bomba molhada, com a fonte mais simples que existe."""
     return af.BombaDeSomPeloRadio(
         fonte=lambda n: b"\x00" * n,
         escritor=escritor,
@@ -21,8 +18,6 @@ def _bomba(escritor: Any) -> Any:
 
 
 class _EscritorQueEnche:
-    """O kernel com voz: aceita `folga` escritas e então diz que a fila encheu."""
-
     def __init__(self, folga: int, *, erro: int = errno.EAGAIN) -> None:
         self.folga = folga
         self.erro = erro
@@ -36,7 +31,6 @@ class _EscritorQueEnche:
 
 
 def test_a_fila_cheia_cede_o_quadro_e_a_ponte_segue() -> None:
-    """MORDIDA: tire o ramo `if erro.errno in FILA_CHEIA_DO_KERNEL` e o"""
     kernel = _EscritorQueEnche(folga=2)
     bomba = _bomba(kernel)
 
@@ -56,7 +50,6 @@ def test_a_fila_cheia_cede_o_quadro_e_a_ponte_segue() -> None:
     "errno_do_kernel", [errno.EAGAIN, errno.EWOULDBLOCK, errno.ENOBUFS]
 )
 def test_os_tres_errnos_da_fila_cheia_cedem(errno_do_kernel: int) -> None:
-    """`EWOULDBLOCK` é `EAGAIN` no Linux, e `ENOBUFS` é o mesmo recado vindo do"""
     bomba = _bomba(_EscritorQueEnche(folga=0, erro=errno_do_kernel))
     assert bomba.escrever(b"\x35" + b"\x00" * 333) is True
     assert bomba.contagem.quadros_cedidos_por_fila_cheia == 1
@@ -64,7 +57,6 @@ def test_os_tres_errnos_da_fila_cheia_cedem(errno_do_kernel: int) -> None:
 
 @pytest.mark.parametrize("errno_do_kernel", [errno.ENODEV, errno.EIO, errno.ENXIO])
 def test_o_aparelho_que_sumiu_derruba_a_ponte(errno_do_kernel: int) -> None:
-    """A cura não pode virar «nunca mais desisto»: o controle que caiu do rádio"""
     bomba = _bomba(_EscritorQueEnche(folga=0, erro=errno_do_kernel))
     assert bomba.escrever(b"\x35" + b"\x00" * 333) is False
     assert bomba.contagem.escritas_recusadas == 1
@@ -72,7 +64,6 @@ def test_o_aparelho_que_sumiu_derruba_a_ponte(errno_do_kernel: int) -> None:
 
 
 def test_o_aviso_sai_na_borda_e_nao_por_quadro(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A 93,75 escritas por segundo, um aviso por quadro seria a enxurrada de"""
     ditos: list[str] = []
     monkeypatch.setattr(
         af.logger, "info", lambda evento, **_k: ditos.append(str(evento))
@@ -98,8 +89,6 @@ def test_o_aviso_sai_na_borda_e_nao_por_quadro(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_a_fila_que_enche_de_novo_avisa_de_novo() -> None:
-    """A borda é borda nos DOIS sentidos: sem isto, um segundo afogamento"""
-
     class _DuasVezes:
         def __init__(self) -> None:
             self.n = 0
@@ -118,7 +107,6 @@ def test_a_fila_que_enche_de_novo_avisa_de_novo() -> None:
 
 
 def test_o_laco_da_bomba_atravessa_o_afogamento() -> None:
-    """De ponta a ponta: a bomba roda e entrega contagem, sem parar no engasgo."""
     kernel = _EscritorQueEnche(folga=5)
     bomba = _bomba(kernel)
     tiques = [0.0]
@@ -136,8 +124,6 @@ def test_o_laco_da_bomba_atravessa_o_afogamento() -> None:
 
 
 class _Relogio:
-    """O relógio da bomba, que anda um quadro (10,667 ms) por escrita."""
-
     def __init__(self) -> None:
         self.agora = 50.0
 
@@ -156,7 +142,6 @@ def _bomba_com_relogio(escritor: Any, relogio: _Relogio) -> Any:
 
 
 def test_o_escritor_que_so_devolve_eagain_derruba_a_ponte_em_dois_segundos() -> None:
-    """Consumidor parado não é congestão: a ponte cai no teto, com o motivo."""
     relogio = _Relogio()
     bomba = _bomba_com_relogio(_EscritorQueEnche(folga=0), relogio)
     inicio = relogio.agora
@@ -175,7 +160,6 @@ def test_o_escritor_que_so_devolve_eagain_derruba_a_ponte_em_dois_segundos() -> 
 
 
 def test_uma_escrita_aceita_no_meio_zera_o_relogio_do_teto() -> None:
-    """O teto é de ceder CONTÍNUO: engasgos separados por uma escrita aceita"""
     relogio = _Relogio()
 
     class _EngasgaEVolta:

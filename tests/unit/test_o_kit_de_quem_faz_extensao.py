@@ -1,16 +1,3 @@
-"""O kit de quem faz extensão (29/11/2026).
-
-A sprint O-KIT-DE-QUEM-FAZ-EXTENSAO-01. Num lar de mentira, só com o kit: ``mod novo`` cria a
-pasta, ``mod validar`` a confere, ``mod instalar`` e ``mod ligar`` a põem no registro,
-``mod diario`` mostra o que a extensão escreveu. O exemplo que o ``mod novo`` escreve pisca a luz
-de cada controle da lista, um por um, no cabo e no rádio, de P1 a P4, em qualquer ordem de
-chegada, com o processo de verdade aberto contra a porta de mentira do kit.
-
-MORDIDAS: manifesto com erro reprova o ``validar``; sem o arquivo do processo reprova; kit velho na
-pasta reprova; sem o laço do ``piscar_todos`` só o primeiro controle pisca; sem o ``try`` da recusa
-um controle recusado derruba os outros; sem o teto de bytes, de entradas ou de tempo o leitor passa
-do teto.
-"""
 from __future__ import annotations
 
 import ast
@@ -113,7 +100,7 @@ class TestONovoCriaAPastaQueAbre:
     def test_a_versao_do_kit_esta_no_topo_e_o_arquivo_a_diz(self) -> None:
         topo = ARQUIVO_DO_KIT.read_text(encoding="utf-8").splitlines()[:40]
         assert any(re.fullmatch(r"VERSAO_DO_KIT = \d+", linha) for linha in topo)
-        argv = [sys.executable, "-I", str(ARQUIVO_DO_KIT), "versao"]  # (noqa-acento)
+        argv = [sys.executable, "-I", str(ARQUIVO_DO_KIT), "versao"]
         saida = subprocess.run(argv, capture_output=True, text=True, check=True).stdout.strip()
         assert saida == str(kit.VERSAO_DO_KIT)
 
@@ -388,19 +375,7 @@ class TestAPortaDeMentiraFalaComoAPorta:
             kit.ambiente_do_hefesto({})
 
 
-class TestOGuiaEAsPalavras:
-    def test_o_guia_diz_os_tres_comandos_e_o_glossario_tem_a_palavra(self) -> None:
-        raiz = Path(__file__).resolve().parents[2]
-        guia = (raiz / "docs/usage/sua-primeira-extensao.md").read_text(encoding="utf-8")
-        for comando in ("mod novo", "mod validar", "mod instalar", "mod diario"):
-            assert comando in guia
-        glossario = next(raiz.glob("docs/A-LINGUA-DESTA-CASA-*.md")).read_text(encoding="utf-8")
-        assert "hefesto_mod.py" in glossario and "mod novo" in glossario
-
-
 class _LeitorQueCai:
-    """O leitor de um socket que cai no meio: ``readline`` levanta o erro dado."""
-
     def __init__(self, erro: BaseException) -> None:
         self._erro = erro
 
@@ -426,15 +401,6 @@ class _EscritorDeMentira:
 
 
 class TestOQueOKitEngoleChegaAQuemFazAExtensao:
-    """O-EXCEPT-QUE-ENGOLE-DO-KIT-DO-MICROFONE-E-DO-LAYOUT-DIZ-O-QUE-ENGOLIU-01 (29/11/2026).
-
-    O kit é biblioteca de quem faz extensão: a linha que a porta mandou e ele não entendeu, a
-    pasta que a varredura não abriu e a conexão que caiu ficam em ``perdas``, ``puladas``,
-    ``descartadas`` e ``quedas`` (e a primeira de cada vai ao diário), nunca somem. O ``validar``
-    diz o ``hefesto_mod.py`` que existe e não se lê. MORDIDAS: voltar o ``except ...: continue``
-    (ou ``pass``) deixa a lista vazia; a catraca ``remendos-de-sintoma`` conta de novo.
-    """
-
     def test_a_linha_que_a_porta_mandou_e_nao_se_entende_fica_em_perdas_e_no_diario(
             self, capsys: pytest.CaptureFixture[str]) -> None:
         async def cena() -> dict[str, int]:
@@ -579,14 +545,3 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         resultado = _rodar("validar", str(pasta))
         assert "não se lê" not in resultado.output
 
-    def test_a_catraca_nao_conta_remendo_no_kit_nem_no_comando(self) -> None:
-        raiz = Path(__file__).resolve().parents[2]
-        espec = importlib.util.spec_from_file_location(
-            "check_a_origem_do_kit", raiz / "scripts" / "check_a_origem.py")
-        assert espec is not None and espec.loader is not None
-        regua = importlib.util.module_from_spec(espec)
-        espec.loader.exec_module(regua)
-        for caminho in (ARQUIVO_DO_KIT, raiz / "src/hefesto_dualsense4unix/cli/cmd_mod.py"):
-            achados = [a for a in regua.remendos(caminho.read_text(encoding="utf-8"))
-                       if a[1] == "except-que-so-engole"]
-            assert achados == [], (caminho.name, achados)

@@ -1,40 +1,3 @@
-"""CONEXAO-ZUMBI-01 — o controle que conecta e NÃO vira controle.
-
-O usuário viu quatro coisas com dois DualSense ligados (18/09/2026), *"a mudança dos leds e afins
-não foram aplicadas pros demais
-controles"*, *"ambos conectados, ambos como player 1 e ambos com lightbar
-azul"*, *"com dois ou mais controles conectados a interface do app para de
-funcionar"*. As quatro são UMA causa: o segundo controle tinha conexão de rádio
-de pé e **nenhum registro no BlueZ** — sem HID, sem `hidraw`, sem nó de LED. O
-controle ficava no padrão de fábrica, que é literalmente barra azul e jogador 1.
-
-ESTE ARQUIVO COBRA AS DUAS METADES, e a segunda é a que importa mais:
-
-  1. o produto DERRUBA o link que não virou controle;
-  2. o produto **não toca** em nada que esteja funcionando.
-
-A segunda é a metade cara. *Derrubar quem está funcionando é pior que o
-defeito* — e um portão que só sabe acusar passa verde com o detector trocado
-por "tudo é zumbi".
-
-O TEMPO É PARTE DA REGRA, E POR ISSO ELE É MEDIDO AQUI DE DUAS FORMAS
-----------------------------------------------------------------------
-Uma régua que olha uma vez mede um INSTANTE, não um comportamento (em 29/08 uma
-regressão só apareceu aos 181 segundos, com 67 testes verdes). Então:
-
-* :func:`test_o_relogio_do_vigia_atravessa_minutos` viaja **quatro minutos** com
-  o relógio injetado, sem dormir — e prova que o mesmo link oscilando NÃO soma
-  instantes soltos até virar zumbi;
-* :func:`test_o_laco_do_subsystem_mede_o_tempo_de_verdade` roda o laço REAL, com
-  `time.monotonic` de verdade e uma thread de verdade, e exige que ele só cure
-  depois de a janela passar — o instante inicial tem de sair sem cura.
-
-A MÁQUINA NÃO É TOCADA. Todos os leitores entram por injeção, e os endereços
-são da faixa sintética da casa (`aa:bb:cc:…`). Nenhum teste chama `hcitool`,
-`busctl` ou `sudo` de verdade — o `desconectar` corta rádio, e cortar o rádio
-do usuário no meio de uma partida é exatamente o defeito que esta sprint cura.
-"""
-
 from __future__ import annotations
 
 import re
@@ -44,7 +7,6 @@ from typing import Any
 
 import pytest
 
-from hefesto_dualsense4unix.daemon.subsystems import SUBSYSTEM_REGISTRY
 from hefesto_dualsense4unix.daemon.subsystems.conexoes import (
     ConexoesSubsystem,
     ler_o_diario,
@@ -64,7 +26,6 @@ from hefesto_dualsense4unix.integrations.conexao_zumbi import (
 
 from tests.unit.test_o_ar_do_adaptador import KernelDeMentira
 
-RAIZ = Path(__file__).resolve().parents[2]
 
 DONGLE_A = "aa:bb:cc:00:00:11"
 DONGLE_B = "aa:bb:cc:00:00:33"
@@ -78,8 +39,6 @@ CONHECIDOS = {("hci0", SAO)}
 
 
 class PonteDeMentira:
-    """Uma ponte que ANOTA em vez de cortar o rádio de alguém."""
-
     def __init__(self, *, funciona: bool = True, impede: list[str] | None = None) -> None:
         self.pedidos: list[tuple[str, str, str]] = []
         self._funciona = funciona
@@ -98,34 +57,25 @@ def _vigia(ponte: Any, **kwargs: Any) -> VigiaDeZumbis:
 
 
 def test_o_link_sem_hid_e_sem_bluez_e_zumbi() -> None:
-    """As três condições juntas — o caso que o usuário viu."""
     achados = zumbis([LINK_SAO, LINK_ZUMBI], {SAO}, CONHECIDOS)
     assert [z.controle for z in achados] == [ZUMBI]
 
 
 def test_o_link_com_hidraw_nunca_e_zumbi() -> None:
-    """A MORDIDA que mais importa: quem virou controle não se toca.
-
-    Sem esta, o detector poderia acusar todo link do rádio — e a cura seria
-    derrubar os quatro DualSense da máquina de teste.
-    """
     assert zumbis([LINK_SAO], {SAO}, CONHECIDOS) == []
     assert zumbis([LINK_ZUMBI], {SAO, ZUMBI}, CONHECIDOS | {("hci1", ZUMBI)}) == []
 
 
 def test_o_conectado_que_o_bluez_conhece_e_outro_defeito() -> None:
-    """Sem `hidraw` mas COM objeto no BlueZ não é este defeito — é o cache SDP."""
     conhecidos = CONHECIDOS | {("hci1", ZUMBI)}
     assert zumbis([LINK_ZUMBI], {SAO}, conhecidos) == []
 
 
 def test_sem_a_leitura_do_bluez_ninguem_e_acusado() -> None:
-    """Ausência de leitura é *"não sei"*, e "não sei" nunca autoriza agir."""
     assert zumbis([LINK_SAO, LINK_ZUMBI], set(), set()) == []
 
 
 def test_o_adaptador_viaja_junto_com_o_endereco() -> None:
-    """O rádio é POR ADAPTADOR, e a cura precisa saber em qual dongle agir."""
     ponte = PonteDeMentira()
     vigia = _vigia(ponte, segundos_para_zumbi=0.0)
     vigia.observar(100.0, [LINK_ZUMBI], {SAO}, CONHECIDOS)
@@ -133,7 +83,6 @@ def test_o_adaptador_viaja_junto_com_o_endereco() -> None:
 
 
 def test_o_suspeito_novo_ainda_nao_e_zumbi() -> None:
-    """Todo controle passa instantes com link de pé e sem HID enquanto sobe."""
     ponte = PonteDeMentira()
     vigia = _vigia(ponte, segundos_para_zumbi=20.0)
     veredito = vigia.observar(0.0, [LINK_ZUMBI], {SAO}, CONHECIDOS)
@@ -142,7 +91,6 @@ def test_o_suspeito_novo_ainda_nao_e_zumbi() -> None:
 
 
 def test_o_relogio_do_vigia_atravessa_minutos() -> None:
-    """Quatro minutos de relógio, sem dormir — e o que oscila NÃO soma."""
     ponte = PonteDeMentira()
     vigia = _vigia(ponte, segundos_para_zumbi=20.0)
     momento = 0.0
@@ -159,7 +107,6 @@ def test_o_relogio_do_vigia_atravessa_minutos() -> None:
 
 
 def test_a_cura_tem_teto_por_controle() -> None:
-    """Uma derrubada por controle por janela — e o que sobra é um GESTO."""
     ponte = PonteDeMentira()
     vigia = _vigia(ponte, segundos_para_zumbi=0.0, janela_do_teto_s=600.0)
     primeiro = vigia.observar(100.0, [LINK_ZUMBI], {SAO}, CONHECIDOS)
@@ -180,7 +127,6 @@ def test_a_cura_tem_teto_por_controle() -> None:
 
 
 def test_sem_a_ponte_o_produto_nao_age_e_diz_por_que() -> None:
-    """Sem ponte, sem sudo ou sem `hcitool`: não age, e o diário diz o motivo."""
     ponte = PonteDeMentira(impede=["a ponte privilegiada não está instalada"])
     vigia = _vigia(ponte, segundos_para_zumbi=0.0)
     veredito = vigia.observar(10.0, [LINK_ZUMBI], {SAO}, CONHECIDOS)
@@ -220,7 +166,6 @@ def test_o_leitor_do_bluez_le_a_arvore_do_busctl() -> None:
 
 
 def test_o_no_de_link_nao_e_confundido_com_adaptador(tmp_path: Path) -> None:
-    """`hci0:5` é uma CONEXÃO, não um dongle — e o `uevent` dele não tem"""
     raiz = tmp_path / "bluetooth"
     (raiz / "hci0:5").mkdir(parents=True)
     (raiz / "hci0:5" / "address").write_text(SAO.upper(), encoding="utf-8")
@@ -243,12 +188,10 @@ def test_uniqs_com_hid_le_o_uevent(tmp_path: Path) -> None:
     ["", "path:/dev/input/event9", "/dev/hidraw4", "aa:bb:cc:00:00", "xyz", None],
 )
 def test_mac_limpo_recusa_o_que_nao_e_endereco(sujo: str | None) -> None:
-    """Estrita de propósito: o valor vira argumento de comando privilegiado."""
     assert mac_limpo(sujo) is None
 
 
 def test_a_ponte_monta_o_comando_com_o_adaptador_e_o_controle() -> None:
-    """O que vai ao `sudo` é só o verbo; os dois MACs vão pelo stdin."""
     capturado: list[PedidoAPonte] = []
 
     def espia(pedido: PedidoAPonte) -> tuple[bool, str]:
@@ -278,27 +221,7 @@ def test_a_ponte_nao_instalada_e_impedimento_declarado(monkeypatch: pytest.Monke
     assert sondas == [("sudo", "-n", "-l", "--", "/nao/existe/ponte.sh", "desconectar")]
 
 
-def test_o_verbo_desconectar_existe_no_script_e_na_regra_do_sudoers() -> None:
-    """A ponte é o único caminho de root desta cura — e ele tem de existir."""
-    texto = (RAIZ / "scripts" / "bt_ponte_privilegiada.sh").read_text(encoding="utf-8")
-    assert "verbo_desconectar" in texto
-    assert "desconectar)" in texto
-
-
-def test_o_subsystem_esta_na_lista_com_partida_e_parada() -> None:
-    """Uma entrada só na lista: a partida sobe o vigia e a parada o derruba."""
-    nome = "conexoes"  # (noqa-acento)
-    [passo] = [p for p in SUBSYSTEM_REGISTRY if p.nome == nome]
-    assert passo.partida is not None
-    assert passo.parada is not None
-    ciclo = RAIZ / "src" / "hefesto_dualsense4unix" / "daemon"
-    vida = (ciclo / "lifecycle.py").read_text(encoding="utf-8")
-    assert "async def _start_conexoes" in vida
-    assert "async def _stop_conexoes" in vida
-
-
 def test_o_vigia_nasce_ligado_e_a_chave_desliga(monkeypatch: Any) -> None:
-    """Ligado por padrão: o produto tem de agir sozinho, sem pedir o gesto."""
     vigia = ConexoesSubsystem()
     monkeypatch.delenv("HEFESTO_DUALSENSE4UNIX_CONEXAO_ZUMBI", raising=False)
     assert vigia.is_enabled(object()) is True  # type: ignore[arg-type]
@@ -307,7 +230,6 @@ def test_o_vigia_nasce_ligado_e_a_chave_desliga(monkeypatch: Any) -> None:
 
 
 def test_o_diario_chega_ao_disco_com_o_recado(tmp_path: Any) -> None:
-    """*"A recusa com motivo não é resposta"* — a aba precisa do que aconteceu."""
     ponte = PonteDeMentira()
     subsystem = ConexoesSubsystem(
         vigia=_vigia(ponte, segundos_para_zumbi=0.0),
@@ -323,7 +245,6 @@ def test_o_diario_chega_ao_disco_com_o_recado(tmp_path: Any) -> None:
 
 @pytest.mark.asyncio
 async def test_o_laco_do_subsystem_mede_o_tempo_de_verdade() -> None:
-    """O laço REAL, com relógio real e thread real."""
     ponte = PonteDeMentira()
     subsystem = ConexoesSubsystem(
         vigia=_vigia(ponte, segundos_para_zumbi=0.6),
@@ -346,8 +267,6 @@ async def test_o_laco_do_subsystem_mede_o_tempo_de_verdade() -> None:
 
 
 class _PonteDoServico:
-    """A ponte do pedido ao rádio: anota o pedido e a central aceita."""
-
     def __init__(self) -> None:
         self.pedidos: list[tuple[str, dict[str, Any]]] = []
 
@@ -362,7 +281,6 @@ class _PonteDoServico:
 
 @pytest.fixture()
 def a08(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """A aba 08 com dois adaptadores na tela, lidos na hora, sem BlueZ de verdade."""
     from hefesto_dualsense4unix.interface.pacotes import em_fundo
     from hefesto_dualsense4unix.integrations.bluez_dbus import AdaptadorDoBluez
     from hefesto_dualsense4unix.integrations.mesa_de_radio import Mesa
@@ -397,7 +315,6 @@ def _cena_da_aba(a08: Any) -> dict[str, Any]:
 
 
 def _na_tela(endereco: str) -> str:
-    """O adaptador como a aba o endereça: os doze dígitos, em maiúscula."""
     return endereco.replace(":", "").upper()
 
 
@@ -417,7 +334,6 @@ def _volta(ponte: Any, links: list[LinkDeRadio], *, quando: float | None = None,
 
 
 def test_o_zumbi_que_o_vigia_nao_cura_vira_nao_conectou_na_caixa_dele(a08: Any) -> None:
-    """Sem a ponte que corta o link, a linha «Não Conectou» nasce na caixa do"""
     _volta(PonteDeMentira(impede=["a ponte privilegiada não está instalada"]), [LINK_ZUMBI])
     cena = _cena_da_aba(a08)
     presos = _presos(cena)
@@ -436,7 +352,6 @@ def test_o_zumbi_que_o_vigia_nao_cura_vira_nao_conectou_na_caixa_dele(a08: Any) 
 
 
 def test_o_teto_e_a_derrubada_que_falha_tambem_deixam_a_linha(a08: Any) -> None:
-    """Os três jeitos de a cura não bastar dão a mesma linha: o impedimento"""
     _volta(PonteDeMentira(funciona=False), [LINK_ZUMBI])
     assert len(_presos(_cena_da_aba(a08))) == 1, "a derrubada falhou e a tela calou"
 
@@ -451,13 +366,11 @@ def test_o_teto_e_a_derrubada_que_falha_tambem_deixam_a_linha(a08: Any) -> None:
 
 
 def test_o_zumbi_derrubado_nao_ganha_linha(a08: Any) -> None:
-    """A cura andou: o controle volta a procurar o adaptador dele sozinho."""
     _volta(PonteDeMentira(), [LINK_ZUMBI])
     assert _presos(_cena_da_aba(a08)) == []
 
 
 def test_a_volta_velha_do_vigia_nao_vale(a08: Any) -> None:
-    """O diário de um processo que já não está vivo é passado: o daemon parou."""
     import json
     import subprocess
     import sys
@@ -483,7 +396,6 @@ def test_o_zumbi_de_adaptador_fora_da_tela_nao_aparece(a08: Any) -> None:
 
 
 def test_o_x_tira_a_linha_ate_o_episodio_acabar(a08: Any) -> None:
-    """O X (`dispensar-linha`) tira a linha sem esquecer nada, e a linha não volta"""
     from hefesto_dualsense4unix.interface.pacotes import Contexto
 
     ponte = PonteDeMentira(impede=["a ponte privilegiada não está instalada"])
@@ -500,7 +412,6 @@ def test_o_x_tira_a_linha_ate_o_episodio_acabar(a08: Any) -> None:
 
 
 def test_tentar_de_novo_abre_o_conectar_no_adaptador_do_preso(a08: Any) -> None:
-    """«Tentar de Novo» é o «Conectar» naquele adaptador: a busca ligada com o"""
     from hefesto_dualsense4unix.interface.pacotes import Contexto
 
     _volta(PonteDeMentira(impede=["a ponte privilegiada não está instalada"]), [LINK_ZUMBI])

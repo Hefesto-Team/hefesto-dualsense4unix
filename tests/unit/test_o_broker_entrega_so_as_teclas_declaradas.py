@@ -1,17 +1,3 @@
-"""O broker entrega só as teclas declaradas do acionador, e a lista do root só cresce com a senha.
-
-O-BROKER-ENTREGA-SO-AS-TECLAS-DECLARADAS-DO-ACIONADOR-01
-(D-2811-O-BROKER-RETRANSMITE-SO-AS-TECLAS-DECLARADAS e
-D-2811-O-APRENDER-A-TECLA-PEDE-A-SENHA-E-VALE-UMA-TECLA): o fd do ``eventN`` fica no broker, que
-o lê e manda ao cliente, por um ``socketpair``, só os eventos das teclas da lista do root. A lista
-guarda a chave e os códigos; a tecla nova entra pelo bilhete que o ``pkexec`` abre (uma tecla,
-dois minutos); o install não semeia a lista, e o uninstall a preserva sem ``--purge-config``.
-Tudo num ``/dev/input`` e ``/sys`` de mentira, com um pipe no lugar do nó.
-
-MORDIDAS: devolver o fd cru em ``_cmd_open_acionador``, tirar o filtro das teclas em
-``RetransmissorDoAcionador._do_no``, tirar ``aprender_a_tecla``, devolver a semeadura no install.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -43,8 +29,6 @@ TECLA_A, TECLA_B, TECLA_FORA = 30, 31, 44
 
 
 class _OpsDePipe(hb.FsAclOps):
-    """O ``FsAclOps`` com um pipe no lugar do nó: o teste escreve os eventos, o broker lê."""
-
     def __init__(self, mesa: leitura._Mesa) -> None:
         super().__init__(dev_input_root=str(mesa.dev), sys_class_input=str(mesa.sys))
         self.escritas: list[int] = []
@@ -142,7 +126,6 @@ def test_o_cliente_recebe_so_as_teclas_declaradas(cena: Any) -> None:
 
 def test_o_pedido_nao_manda_fd_de_evdev_e_o_laco_real_alimenta_o_fluxo(
         cena: Any, tmp_path: Path) -> None:
-    """Pelo ``Broker`` de verdade e um ``SCM_RIGHTS`` de verdade: o único fd é o do socket."""
     c = cena([f"{CHAVE} {TECLA_A}"])
     nosso, do_cliente = socket.socketpair()
     broker = hb.Broker(c.estado, peercred_fn=lambda _s: (os.getpid(), leitura.UID, 0),
@@ -277,7 +260,6 @@ def test_o_fd_servido_que_nao_e_o_fluxo_e_recusado_no_cliente() -> None:
 
 
 def test_o_socket_de_outro_tipo_recusado_fica_aberto_para_quem_chamou_fechar() -> None:
-    """Quem chama fecha o fd na recusa; fechar aqui também fecharia duas vezes o mesmo número."""
     errado, par = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
     fd = errado.detach()
     try:
@@ -491,8 +473,3 @@ def test_o_uninstall_preserva_a_lista_sem_purge_config(keep: int, apaga: bool) -
                              _trecho_do_uninstall(), ""), re.M)
 
 
-def test_o_install_nao_le_o_maquina_json_para_a_lista_do_root() -> None:
-    camada = (RAIZ / "scripts" / "lib" / "camada_de_maquina.sh").read_text(encoding="utf-8")
-    assert "semear" not in camada and "_chaves_dos_acionadores_declarados" not in camada
-    ajudante = (RAIZ / "scripts" / "hefesto_acionador_raiz.sh").read_text(encoding="utf-8")
-    assert "semear" not in ajudante

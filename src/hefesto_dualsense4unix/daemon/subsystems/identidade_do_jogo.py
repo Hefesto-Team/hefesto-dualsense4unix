@@ -1,9 +1,3 @@
-"""A identidade do jogo em cena, publicada como estado no barramento.
-
-`{chave, executavel, buildid, loja, emulador}`: a chave é a do `perfil.jogo`, o `buildid` sai do
-`appmanifest_<N>.acf` e o executável do `/proc` dos processos que a Steam abriu com aquele appid.
-O PID nunca entra na carga.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -80,7 +74,6 @@ def _texto(arquivo: pathlib.Path) -> str:
 
 
 def buildid_do_appid(appid: int, pastas: Iterable[pathlib.Path]) -> str | None:
-    """O `buildid` do `appmanifest_<appid>.acf` da primeira biblioteca que o tem."""
     for pasta in pastas:
         buildid = buildid_do_acf(_texto(pasta / f"appmanifest_{appid}.acf"))
         if buildid:
@@ -93,7 +86,6 @@ def _nome(caminho: str) -> str:
 
 
 def executavel_de(argvs: Iterable[Sequence[str]]) -> str | None:
-    """O arquivo do jogo entre os processos do appid: o `.exe` antes do nativo, sem invólucro."""
     candidatos: list[str] = []
     for argv in argvs:
         if not argv or not argv[0]:
@@ -133,7 +125,6 @@ def _argv(pid_dir: pathlib.Path) -> list[str]:
 
 
 def argvs_do_appid(appid: int, raiz_proc: pathlib.Path | str = "/proc") -> list[list[str]]:
-    """O argv de cada processo que a Steam abriu com este appid, pelo ambiente."""
     raiz = pathlib.Path(raiz_proc)
     marcas = tuple(f"\0{chave}={appid}\0" for chave in CHAVES_DO_APPID)
     try:
@@ -157,7 +148,6 @@ def identidade(
     raiz_proc: pathlib.Path | str = "/proc",
     pastas: Iterable[pathlib.Path] | None = None,
 ) -> dict[str, Any]:
-    """A carga de `jogo.identidade` para o appid em cena (ou a de fora de jogo)."""
     chave = chave_do_appid(appid)
     if chave is None or appid is None:
         return {"chave": None, "executavel": None, "buildid": None, "loja": None, "emulador": None}
@@ -176,8 +166,6 @@ def identidade(
 
 
 class Identificador:
-    """Republica só na mudança; com o executável ainda sem processo, tenta de novo por um tempo."""
-
     def __init__(self, publicar: Any, calcular: Any = identidade) -> None:
         self._publicar = publicar
         self._calcular = calcular

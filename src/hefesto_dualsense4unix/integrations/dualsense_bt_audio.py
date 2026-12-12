@@ -1,13 +1,3 @@
-"""Microfone do DualSense por BLUETOOTH: Opus tunelado em HID (BT-MIC-01).
-
-Por Bluetooth o DualSense não tem fonte de áudio (não fala A2DP/HFP/HSP): o áudio vai dentro do
-HID, como quadros Opus de 10 ms no input report 0x31 (bit 1 do byte 1 = áudio), e o mic liga e
-desliga pelo output report 0x32 (tag 0x11). Este módulo é a ponte em espaço de usuário,
-``hidraw`` -> source virtual do PipeWire: o áudio é o relógio (nada de busy-loop), a escrita de PCM
-nunca bloqueia e, sem ``libopus``, ``pactl`` ou controle em BT, ``disponivel()`` é False e nada
-sobe. O protocolo medido e a história: ``docs/research/o-porque-dos-modulos.md``, seção
-«dualsense_bt_audio».
-"""
 from __future__ import annotations
 
 import contextlib
@@ -85,7 +75,6 @@ STATUS_MIC_MUDO = 0x04
 
 
 def montar_pedido_de_mic(ligar: bool, *, seq: int = 0) -> bytes:
-    """Report 0x32 completo (142 B) que LIGA ou DESLIGA o microfone por BT."""
     pkt = bytearray(AUDIO_OUTPUT_REPORT_LEN)
     pkt[0] = AUDIO_OUTPUT_REPORT_ID
     pkt[1] = (int(seq) & 0x0F) << 4
@@ -98,7 +87,6 @@ def montar_pedido_de_mic(ligar: bool, *, seq: int = 0) -> bytes:
 
 
 def eh_report_de_audio(raw: bytes | bytearray) -> bool:
-    """True se este report de input BT carrega áudio em vez de estado de input."""
     return (
         len(raw) == INPUT_REPORT_BT_SIZE
         and raw[0] == INPUT_REPORT_BT
@@ -109,7 +97,6 @@ def eh_report_de_audio(raw: bytes | bytearray) -> bool:
 def frame_opus_do_report(
     raw: bytes | bytearray, *, validar_crc: bool = True
 ) -> bytes | None:
-    """Extrai os 71 bytes de Opus de um report 0x31 de áudio; None se não for."""
     if not eh_report_de_audio(raw):
         return None
     if validar_crc:
@@ -120,7 +107,6 @@ def frame_opus_do_report(
 
 
 def status_de_audio(raw: bytes | bytearray) -> int | None:
-    """Byte de estado do áudio de um report de INPUT normal (None se for áudio)."""
     if len(raw) != INPUT_REPORT_BT_SIZE or raw[0] != INPUT_REPORT_BT:
         return None
     if raw[1] & INPUT_FLAG_AUDIO or not raw[1] & INPUT_FLAG_HID:
@@ -138,15 +124,12 @@ _SYSFS_HIDRAW = RAIZ_HIDRAW
 
 @dataclass(frozen=True)
 class NoDualSenseBT:
-    """Um DualSense falando por Bluetooth, do jeito que o sysfs o descreve."""
-
     caminho: str
     uniq: str
     produto: int
 
     @property
     def nome_curto(self) -> str:
-        """A marca do aparelho — o que vai no nome da source do PipeWire, sem o endereço."""
         marca = marca_do_aparelho(self.uniq)
         if marca:
             return marca
@@ -167,19 +150,6 @@ def _uevent(diretorio: Path) -> dict[str, str]:
 
 
 def nos_dualsense_bluetooth(raiz: str | None = None) -> list[NoDualSenseBT]:
-    """Todos os DualSense conectados por BT, na ordem do sysfs.
-
-    Sem BT nenhum devolve lista vazia — é o caminho normal de quem só usa cabo,
-    não um erro.
-
-    A RAIZ SE RESOLVE NA CHAMADA, NUNCA NO `def` — cura de 10/09/2026. Esta
-    assinatura era ``raiz: str = _SYSFS_HIDRAW``, e um default de função é
-    avaliado no IMPORT: quem apontasse `_SYSFS_HIDRAW` para outro lugar depois
-    disso — a fixture `_nenhum_hidraw_vivo_na_varredura_de_som` do
-    `tests/conftest.py`, por exemplo — não alcançava esta função, que continuava
-    lendo `/sys/class/hidraw` de verdade. É a *régua que mede o mundo de
-    ontem*, e nesta casa essa régua já tem nome e reincidência.
-    """
     raiz = raiz or _SYSFS_HIDRAW
     achados: list[NoDualSenseBT] = []
     try:
@@ -218,8 +188,6 @@ OPUS_OK = 0
 
 
 class DecodadorOpus:
-    """Decodificador Opus mono 48 kHz — quadro de 71 B → 480 amostras s16le."""
-
     def __init__(self, *, taxa_hz: int = MIC_TAXA_HZ, canais: int = MIC_CANAIS) -> None:
         self._lib = _carregar_libopus()
         erro = ctypes.c_int(0)
@@ -231,7 +199,6 @@ class DecodadorOpus:
         self._pcm = (ctypes.c_int16 * (MIC_AMOSTRAS_POR_QUADRO * canais))()
 
     def decodificar(self, quadro: bytes) -> bytes | None:
-        """Quadro Opus → PCM s16le. None quando a libopus recusa o quadro."""
         if self._dec is None:
             return None
         n = self._lib.opus_decode(
@@ -247,7 +214,6 @@ class DecodadorOpus:
         return bytes(memoryview(self._pcm).cast("B")[: n * self._canais * 2])
 
     def close(self) -> None:
-        """Libera o decodificador. Idempotente."""
         if self._dec is not None:
             with contextlib.suppress(Exception):
                 self._lib.opus_decoder_destroy(self._dec)
@@ -261,7 +227,7 @@ class DecodadorOpus:
 
 
 class OpusIndisponivelError(RuntimeError):
-    """A libopus não está instalada (ou recusou criar o decodificador)."""
+    ...
 
 
 _LIB_OPUS: ctypes.CDLL | None = None
@@ -269,7 +235,6 @@ _LOCK_OPUS = threading.Lock()
 
 
 def _carregar_libopus() -> ctypes.CDLL:
-    """Carrega e prototipa a libopus uma vez por processo (sob lock)."""
     global _LIB_OPUS
     if _LIB_OPUS is not None:
         return _LIB_OPUS
@@ -311,7 +276,6 @@ def _carregar_libopus() -> ctypes.CDLL:
 
 
 def versao_libopus() -> str | None:
-    """Versão da libopus, ou None se não estiver no sistema (p/ o doctor)."""
     try:
         bruto = _carregar_libopus().opus_get_version_string()
         return str(bytes(bruto).decode("utf-8", "replace"))
@@ -355,7 +319,6 @@ _TRAVA_DA_CHAVE = threading.Lock()
 
 
 def _machine_id(arquivos: tuple[str, ...] = _ARQUIVOS_DO_MACHINE_ID) -> bytes | None:
-    """Os 16 bytes do machine-id desta máquina, ou None quando ele não se lê."""
     for caminho in arquivos:
         try:
             texto = Path(caminho).read_text(encoding="ascii").strip().lower()
@@ -367,7 +330,6 @@ def _machine_id(arquivos: tuple[str, ...] = _ARQUIVOS_DO_MACHINE_ID) -> bytes | 
 
 
 def _a_chave_do_arquivo(arquivo: Path) -> bytes | None:
-    """Os 32 bytes da chave guardada, ou None se o arquivo falta ou não se lê inteiro."""
     with contextlib.suppress(OSError, ValueError):
         guardada = bytes.fromhex(arquivo.read_text(encoding="ascii").strip())
         if len(guardada) == 32:
@@ -376,11 +338,6 @@ def _a_chave_do_arquivo(arquivo: Path) -> bytes | None:
 
 
 def _criar_a_chave_sem_vencedor(arquivo: Path, chave: bytes) -> None:
-    """Põe a chave no nome só se o nome está livre: o primeiro processo vence.
-
-    O temporário nasce 0600 na mesma pasta, é escrito inteiro e vai a disco; o `os.link` o dá
-    ao nome ou levanta `FileExistsError`, e o arquivo nunca aparece pela metade.
-    """
     fd, temporario = tempfile.mkstemp(prefix=f".{arquivo.name}.", suffix=".tmp", dir=arquivo.parent)
     try:
         try:
@@ -396,12 +353,6 @@ def _criar_a_chave_sem_vencedor(arquivo: Path, chave: bytes) -> None:
 
 
 def _chave_guardada() -> bytes:
-    """A chave aleatória do estado do produto, para a máquina sem machine-id legível.
-
-    O primeiro processo a criar o arquivo vence e os outros leem a chave dele. O arquivo
-    ilegível vai para o lado por `os.rename` e a criação roda de novo, em duas voltas no
-    máximo; sem disco, a chave fica só na memória do processo.
-    """
     import secrets
 
     from hefesto_dualsense4unix.utils.xdg_paths import state_dir
@@ -434,14 +385,6 @@ def _chave_guardada() -> bytes:
 
 
 def chave_da_marca() -> bytes:
-    """A chave desta máquina para a marca do aparelho. Lida uma vez por processo.
-
-    OS-NOS-DE-SOM-SEM-O-ENDERECO-NO-NOME-01 (02/10/2026): sem chave, a marca
-    era um SHA-256 dos 12 dígitos, e quem tinha a marca e a lista dos prefixos
-    da Sony tinha o endereço em 27 s (medido). Com a chave por aplicativo do
-    machine-id, a mesma máquina dá a mesma marca em toda volta, todo transporte
-    e todo reinstalar, e a marca não volta ao endereço fora da máquina.
-    """
     global _CHAVE_DA_MARCA
     with _TRAVA_DA_CHAVE:
         if _CHAVE_DA_MARCA is None:
@@ -456,13 +399,6 @@ def chave_da_marca() -> bytes:
 
 
 def marca_do_aparelho(uniq: str | None, *, chave: bytes | None = None) -> str:
-    """``APARELHO`` e seis letras: o resumo estável da chave de UM controle. "" = sem identidade.
-
-    O resumo é um HMAC-SHA-256 dos dígitos do endereço com a chave da máquina
-    (:func:`chave_da_marca`): igual no cabo e no rádio, e diferente em outra
-    máquina. A forma (nenhuma letra hexadecimal depois do prefixo) é a mesma de
-    antes, e as réguas de forma da casa não a leem como endereço.
-    """
     digitos = "".join(ch for ch in str(uniq or "").lower() if ch in "0123456789abcdef")
     if len(digitos) < _HEX_MINIMOS_DA_MARCA:
         return ""
@@ -479,7 +415,6 @@ def marca_do_aparelho(uniq: str | None, *, chave: bytes | None = None) -> str:
 
 
 def campo_do_controle(uniq: str | None) -> tuple[str, ...]:
-    """``hefesto.controle=<marca>``, a propriedade que diz de qual APARELHO o nó é."""
     from hefesto_dualsense4unix.integrations.quem_ouve_o_microfone import (
         PREFIXO_PROPRIEDADE_HEFESTO,
     )
@@ -489,38 +424,6 @@ def campo_do_controle(uniq: str | None) -> tuple[str, ...]:
 
 
 def propriedades_da_source(descricao: str, controle: str | None = None) -> str:
-    """O argumento `source_properties=` do `load-module` — ENTRE ASPAS DUPLAS.
-
-    **AS ASPAS SÃO A CURA, e sem as aspas a ponte perdia DOIS fatos em silêncio.**
-    O parser do `pipewire-pulse` corta o valor no primeiro ESPAÇO quando ele não
-    vem entre aspas duplas — e este argumento tem três propriedades separadas
-    por espaço, então só a primeira chegava, pela metade.
-
-    MEDIDO no ensaio em 06/09/2026 (PipeWire 1.6.8), carregando os dois
-    nós lado a lado e LENDO O NÓ com `pactl list sources`::
-
-        A) como a ponte montava até hoje (sem aspas):
-             description      = Microfone            ← era "Microfone DualSense BT (…)"
-             priority.session = 2000                 ← o padrão do pipewire-pulse
-        B) o MESMO, entre aspas duplas:
-             description      = Microfone DualSense BT (aa:bb:cc:00:00:01)
-             priority.session = 1500                 ← o nosso
-
-    O 2000 do caso A não é um número nosso: é o que o servidor dá a quem não
-    pede nada. Ou seja, :data:`PRIORIDADE_SESSAO_DA_PONTE` — com a medição de
-    03/09 por trás e um portão de dois sítios guardando o número — **nunca
-    chegou ao nó**, e o canal do rádio nascia ACIMA da captura real da placa
-    (2009 é o teto medido, 2000 encosta nele) em vez de na faixa que a
-    MONITOR-QUE-VENCE-01 fixou, acima do monitor mais alto medido (1109). A
-    constante estava certa desde 03/09; o que não viajava era o valor.
-
-    **E A RÉGUA QUE VIGIAVA ISSO DAVA VERDE**, porque a régua lia o ARGV e não o nó:
-    ``test_o_canal_do_radio_nao_perde_para_um_monitor.py::test_a_prioridade_
-    viaja_de_verdade_no_load_module`` afirma ``"priority.session=1500" in
-    props[0]`` — e a string ESTÁ no argv, dentro do pedaço que o servidor
-    descarta. É a forma de instrumento falso que esta casa já nomeou: *a régua
-    respondia sobre outra coisa que não o produto*.
-    """
     return (
         'source_properties="'
         + " ".join(
@@ -536,8 +439,6 @@ def propriedades_da_source(descricao: str, controle: str | None = None) -> str:
 
 
 class SourceVirtualPipeWire:
-    """Uma source de captura publicada no PipeWire, alimentada por um fifo."""
-
     def __init__(
         self,
         *,
@@ -561,7 +462,6 @@ class SourceVirtualPipeWire:
 
 
     def _modulos_do_servidor_com_este_nome(self) -> list[str]:
-        """Os `module-pipe-source` que o SERVIDOR já tem com este `source_name`."""
         return self._modulos_na_lista(self.runner(["pactl", "list", "modules", "short"]))
 
     def _modulos_na_lista(self, saida: str | None) -> list[str]:
@@ -578,37 +478,6 @@ class SourceVirtualPipeWire:
         return achados
 
     def iniciar(self) -> bool:
-        """Carrega o módulo e abre o fifo. False = não deu (e nada ficou de pé).
-
-        Ordem obrigatória: o módulo PRIMEIRO. É ele quem cria o fifo e mantém a
-        ponta de leitura aberta; abrir a ponta de escrita antes daria ENXIO.
-
-        E ANTES DE TUDO, O ÓRFÃO SAI (MIC-RADIO-ORFAO-01, 07/09/2026)
-        -------------------------------------------------------------
-        `canal_do_microfone._DE_PE` já impedia pedir duas vezes o mesmo canal —
-        mas ele é um dicionário DE PROCESSO, e por isso é cego para o módulo que
-        ficou no SERVIDOR quando o processo anterior morreu (ou quando quem
-        subiu foi outro: o daemon e o `mic bt` do CLI publicam o mesmo nome).
-
-        **Medido no ensaio em 07/09/2026, com um DualSense no rádio**, e o
-        modo de falha é o pior que existe — silêncio sem uma linha de log::
-
-            módulo órfão de pé  →  escritas ok: 8 · descartes: 1342 · 100,00% de zeros
-            servidor limpo      →  escritas ok: 988 · descartes: 0 · -34,8 dBFS
-
-        A mecânica das duas metades é uma só. `iniciar()` apaga o fifo e carrega
-        um SEGUNDO `module-pipe-source` com o mesmo `source_name`: o novo módulo
-        cria outro inode no mesmo caminho e lê dele, mas quem continua **dono do
-        nome** no grafo é o órfão, preso ao inode antigo que ninguém mais
-        enche. Então quem grava por nome (`parec --device=…`, a eleição, o
-        jogo) chupa o nó morto — zeros perfeitos — enquanto a ponte enche o
-        inode novo até os 8 KB do pipe (**8 quadros**) e descarta todo o resto.
-
-        Por isso a autoridade aqui é o SERVIDOR, não a tabela: perguntar a ele
-        quem já tem este `source_name` e **derrubar** o que achar. Órfão é nosso
-        por definição — o prefixo do nome é desta casa —, e um nó publicado que
-        não pode carregar um byte é pior que nó nenhum.
-        """
         if self._module_id is not None:
             return True
         orfaos = _orfaos_se_o_pactl_responde(self)
@@ -652,11 +521,6 @@ class SourceVirtualPipeWire:
         return True
 
     def no_ar(self) -> bool | None:
-        """O módulo desta source está no SERVIDOR agora, PERGUNTADO a ele.
-
-        ``False``: o servidor respondeu e não tem o módulo (reiniciou, ou o módulo caiu), ou a
-        source nunca subiu. ``None``: o servidor não respondeu: não se sabe, e nada se refaz.
-        """
         if self._module_id is None:
             return False
         if pactl_mudo():
@@ -667,7 +531,6 @@ class SourceVirtualPipeWire:
         return bool(self._modulos_na_lista(saida))
 
     def fonte_no_ar(self, nome: str) -> bool | None:
-        """O servidor lista a source ``nome`` agora. ``None``: ele não respondeu."""
         if pactl_mudo():
             return None
         saida = self.runner(["pactl", "list", "sources", "short"])
@@ -677,7 +540,6 @@ class SourceVirtualPipeWire:
         return any(len(c) > 1 and c[1].strip() == nome for c in campos)
 
     def renascer(self) -> bool:
-        """O servidor perdeu o módulo: sobe de novo pelo mesmo objeto, e quem o guarda segue."""
         if self._fd is not None:
             with contextlib.suppress(OSError):
                 os.close(self._fd)
@@ -686,7 +548,6 @@ class SourceVirtualPipeWire:
         return self.iniciar()
 
     def parar(self) -> None:
-        """Descarrega o módulo e fecha o fifo. Idempotente."""
         if self._fd is not None:
             with contextlib.suppress(OSError):
                 os.close(self._fd)
@@ -700,7 +561,6 @@ class SourceVirtualPipeWire:
 
 
     def estado(self) -> str | None:
-        """`RUNNING` / `IDLE` / `SUSPENDED` do nó, PERGUNTADO ao servidor."""
         if self._module_id is None or pactl_mudo():
             return None
         saida = self.runner(["pactl", "list", "sources", "short"])
@@ -712,7 +572,6 @@ class SourceVirtualPipeWire:
 
 
     def escrever(self, pcm: bytes) -> bool:
-        """Empurra PCM para o fifo SEM bloquear. False = quadro descartado."""
         if self._fd is None and not self._abrir_fifo():
             return False
         fd = self._fd
@@ -755,7 +614,6 @@ class SourceVirtualPipeWire:
 
 
 def _rodar(argv: list[str]) -> str | None:
-    """Roda um comando curto e devolve o stdout (None em qualquer falha)."""
     if (resposta := _pelo_retrato(argv)) is not None or shutil.which(argv[0]) is None:
         return resposta if isinstance(resposta, str) else None
     try:
@@ -792,8 +650,6 @@ _OLHAR_NA_SOURCE_S = 1.0
 
 @dataclass(frozen=True)
 class EstatisticaMic:
-    """Contadores da ponte — o que o `mic bt` e os testes olham."""
-
     quadros_audio: int = 0
     quadros_input: int = 0
     quadros_invalidos: int = 0
@@ -806,28 +662,12 @@ class EstatisticaMic:
 
     @property
     def mudo_pct(self) -> float:
-        """% dos reports de input em que o firmware declarou o mic MUDO."""
         if self.quadros_input <= 0:
             return 0.0
         return 100.0 * self.input_mudos / self.quadros_input
 
 
 class PonteMicBluetooth:
-    """Liga o mic de UM DualSense por BT e publica o áudio dele no PipeWire.
-
-    Uso::
-
-        ponte = PonteMicBluetooth(no)
-        if ponte.iniciar():          # False = faltou libopus/pactl/hidraw
-            ...                      # o áudio flui numa thread própria
-            ponte.parar()            # devolve o controle ao estado anterior
-
-    A thread fica bloqueada no `select` do hidraw: nenhum quadro é processado
-    sem que o rádio o entregue, e o custo em repouso é zero. `parar()` é
-    idempotente e SEMPRE manda o 0x32 de desligar — deixar o microfone de
-    alguém ligado depois de fechar o programa não é opção.
-    """
-
     def __init__(
         self,
         no: NoDualSenseBT,
@@ -865,16 +705,13 @@ class PonteMicBluetooth:
 
     @property
     def mic_no_ar(self) -> bool:
-        """O microfone deste controle está PEDIDO agora — 10/09/2026."""
         return self._mic_pedido is True
 
     def terminou_sozinha(self) -> bool:
-        """A thread do áudio morreu sem que ninguém pedisse (EIO, select falho, leitura vazia)."""
         thread = self._thread
         return thread is not None and not thread.is_alive() and not self._parar_evt.is_set()
 
     def estatistica(self) -> EstatisticaMic:
-        """Snapshot dos contadores (barato: só lê um dataclass sob lock)."""
         with self._lock:
             stats = self._stats
         source = self._source
@@ -893,11 +730,9 @@ class PonteMicBluetooth:
         )
 
     def dizer_o_pedido_do_usuario(self, ligado: bool | None) -> None:
-        """A palavra de produto sobre este microfone. `None` devolve a decisão ao ouvinte."""
         self._pedido_do_usuario = ligado
 
     def iniciar(self) -> bool:
-        """Sobe tudo: decodificador, source, fd do hidraw, thread e o 0x32."""
         if self._thread is not None and self._thread.is_alive():
             return True
         try:
@@ -947,7 +782,6 @@ class PonteMicBluetooth:
         return True
 
     def parar(self) -> None:
-        """Desliga o mic no controle, encerra a thread e remove a source."""
         self._parar_evt.set()
         thread = self._thread
         self._thread = None
@@ -962,7 +796,6 @@ class PonteMicBluetooth:
         self._encerrar_decodificador()
 
     def _fechar_a_source(self) -> None:
-        """Derruba o nó — pelo DONO dele, quando o dono é o canal por controle."""
         source = self._source
         if source is None:
             return
@@ -979,7 +812,6 @@ class PonteMicBluetooth:
         source.parar()
 
     def _abrir_o_canal_por_controle(self, descricao: str) -> Any:
-        """O nó `hefesto_mic_<marca>` DESTE controle — `None` quando não dá."""
         try:
             from hefesto_dualsense4unix.integrations import canal_do_microfone
         except Exception:  # pragma: no cover
@@ -1006,7 +838,6 @@ class PonteMicBluetooth:
 
 
     def _loop(self) -> None:
-        """O áudio é o relógio: bloqueia no `select`, nunca gira em falso."""
         while not self._parar_evt.is_set():
             fd = self._fd
             if fd is None:
@@ -1063,7 +894,6 @@ class PonteMicBluetooth:
         )
 
     def _talvez_seguir_a_source(self, agora: float | None = None) -> bool | None:
-        """O 0x32 segue O OUVINTE **OU** A PALAVRA DE PRODUTO — o que ficou pedido."""
         source = self._source
         if source is None:
             return self._mic_pedido
@@ -1096,7 +926,6 @@ class PonteMicBluetooth:
         return self._mic_pedido
 
     def _pedir_mic(self, ligar: bool) -> None:
-        """Escreve o 0x32 SÓ na borda — pedir o que já está pedido não é pedido."""
         if self._mic_pedido is ligar:
             return
         self._mic_pedido = ligar
@@ -1104,7 +933,6 @@ class PonteMicBluetooth:
         self._escrever_pedido(ligar=ligar)
 
     def _talvez_rearmar(self) -> None:
-        """Reenvia o 0x32 quando o áudio morre com a ponte ainda ligada."""
         if self._mic_pedido is not True:
             return
         agora = time.monotonic()
@@ -1152,12 +980,11 @@ class PonteMicBluetooth:
 
 
     def renomear_a_source(self) -> bool:
-        """O nó deste controle passa a dizer o assento de AGORA."""
         source = self._source
         if source is None or not self._canal_e_nosso:
             return False
         de_agora = descricao_do_microfone(self.no.uniq)
-        no_ar = getattr(source, "descricao", "")  # (noqa-acento)
+        no_ar = getattr(source, "descricao", "")
         if not rotulo_envelheceu(str(no_ar or ""), de_agora):
             return False
         try:
@@ -1173,7 +1000,7 @@ class PonteMicBluetooth:
             self._canal_e_nosso = False
             return False
         self._source = novo
-        do_novo = getattr(novo, "descricao", "")  # (noqa-acento)
+        do_novo = getattr(novo, "descricao", "")
         if str(do_novo or "") != de_agora:
             logger.warning(
                 "bt_mic_canal_voltou_com_o_rotulo_velho", no=self.no.caminho
@@ -1186,14 +1013,12 @@ class PonteMicBluetooth:
 
     @property
     def uniq_do_canal_proprio(self) -> str:
-        """O `uniq` cujo canal ESTA ponte abriu — `""` quando o canal é de outro."""
         if self._source is None or not self._canal_e_nosso:
             return ""
         return str(getattr(self.no, "uniq", "") or "")
 
 
 def _com(stats: EstatisticaMic, **campos: Any) -> EstatisticaMic:
-    """Novo snapshot: contadores SOMAM, flags SUBSTITUEM."""
     somaveis = (
         "quadros_audio",
         "quadros_input",
@@ -1222,7 +1047,6 @@ def _com(stats: EstatisticaMic, **campos: Any) -> EstatisticaMic:
 
 
 def abrir_hidraw_rw(caminho: str) -> int:
-    """Abre o hidraw em O_RDWR — via broker se ele estiver de pé."""
     fd: int | None = None
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
@@ -1236,15 +1060,13 @@ def abrir_hidraw_rw(caminho: str) -> int:
 
 
 class _TitularDaLease:
-    """Dono do cliente-lease do broker deste módulo."""
+    ...
 
 
 _TITULAR_DA_LEASE = _TitularDaLease()
 
 
 def _por_que_a_ponte_caiu(ponte: Any, no: NoDualSenseBT) -> str | None:
-    """A ponte da tabela já não serve ao nó que está neste caminho: a thread morreu sozinha, ou
-    o caminho foi reaproveitado por outro controle. ``None`` = segue valendo."""
     terminou = getattr(ponte, "terminou_sozinha", None)
     if callable(terminou) and terminou():
         return "terminou"
@@ -1256,24 +1078,6 @@ def _por_que_a_ponte_caiu(ponte: Any, no: NoDualSenseBT) -> str | None:
 
 
 class GerenciadorMicBluetooth:
-    """Sobe/derruba uma `PonteMicBluetooth` por DualSense conectado em BT.
-
-    É o objeto que o CLI e o subsystem do daemon usam. `reconciliar()` é
-    idempotente e barato (uma varredura do sysfs), então dá para chamá-lo de
-    tempos em tempos para pegar hotplug — mas ele NÃO tem thread própria: quem
-    o usa decide a cadência, e o `dormir()` bloqueia num Event, nunca num
-    sleep de laço apertado.
-
-    **A PORTA.** Quem cria (`reconciliar`, na volta de quem o usa) e quem
-    derruba (`parar`, no stop) correm em fios diferentes. Depois do `parar()`,
-    `reconciliar()` não sobe ponte nenhuma, e a ponte cujo `iniciar` termina
-    com a porta já fechada desce na hora (sai o 0x32 de desligar) e não entra
-    no dicionário. A trava cobre só o teste da porta e o dicionário, nunca o
-    `iniciar`, que fala com o rádio e pode demorar. É reentrante porque o
-    CLI chama `parar()` de dentro do tratador de sinal, no mesmo fio que
-    pode estar no meio de `reconciliar()`.
-    """
-
     def __init__(self, *, fabrica: Callable[[NoDualSenseBT], Any] | None = None) -> None:
         self._fabrica = fabrica or PonteMicBluetooth
         self._pontes: dict[str, Any] = {}
@@ -1286,7 +1090,6 @@ class GerenciadorMicBluetooth:
             return dict(self._pontes)
 
     def reconciliar(self, nos: list[NoDualSenseBT] | None = None) -> None:
-        """Casa as pontes vivas com os controles BT presentes agora."""
         if self._acordar.is_set():
             return
         atuais = nos if nos is not None else nos_dualsense_bluetooth()
@@ -1328,11 +1131,9 @@ class GerenciadorMicBluetooth:
                 return
 
     def dormir(self, segundos: float) -> bool:
-        """Espera bloqueando (nunca em laço apertado). True se pediram parada."""
         return self._acordar.wait(segundos)
 
     def parar(self) -> None:
-        """Fecha a porta e derruba todas as pontes. Idempotente."""
         with self._trava:
             self._acordar.set()
             saem = list(self._pontes.values())
@@ -1350,8 +1151,6 @@ class GerenciadorMicBluetooth:
 
 @dataclass(frozen=True)
 class Diagnostico:
-    """Por que a ponte sobe — ou por que não sobe. Um fato por linha."""
-
     controles: list[NoDualSenseBT]
     libopus: str | None
     pactl: bool
@@ -1382,7 +1181,6 @@ class Diagnostico:
 
 
 def diagnosticar() -> Diagnostico:
-    """Fotografa as pré-condições da ponte sem mexer em nada (só leitura)."""
     tem_pactl = shutil.which("pactl") is not None
     pipe_source = False
     if tem_pactl:
@@ -1416,7 +1214,6 @@ _OUVINTE_DO_MICROFONE: Callable[[str], bool] | None = None
 def registrar_ouvinte_do_microfone(
     ouvinte: Callable[[str], bool] | None,
 ) -> Callable[[str], bool] | None:
-    """Instala quem sabe se o microfone de um `uniq` está no ar. Devolve o anterior."""
     global _OUVINTE_DO_MICROFONE
     anterior = _OUVINTE_DO_MICROFONE
     _OUVINTE_DO_MICROFONE = ouvinte
@@ -1424,7 +1221,6 @@ def registrar_ouvinte_do_microfone(
 
 
 def o_microfone_esta_no_ar(uniq: str) -> bool:
-    """O microfone deste controle está pedido agora — `False` quando ninguém sabe."""
     ouvinte = _OUVINTE_DO_MICROFONE
     if ouvinte is None or not uniq:
         return False
@@ -1438,7 +1234,6 @@ def o_microfone_esta_no_ar(uniq: str) -> bool:
 def registrar_numerador_de_assento(
     numerador: Callable[[str], int | None] | None,
 ) -> Callable[[str], int | None] | None:
-    """Instala quem sabe o assento de um `uniq`. Devolve o anterior."""
     global _NUMERADOR_DE_ASSENTO
     anterior = _NUMERADOR_DE_ASSENTO
     _NUMERADOR_DE_ASSENTO = numerador
@@ -1446,7 +1241,6 @@ def registrar_numerador_de_assento(
 
 
 def numero_do_assento(uniq: str) -> int | None:
-    """P1..P4 deste controle, ou `None` quando ninguém sabe dizer."""
     numerador = _NUMERADOR_DE_ASSENTO
     if numerador is None or not uniq:
         return None
@@ -1461,43 +1255,6 @@ def numero_do_assento(uniq: str) -> int | None:
 
 
 def descricao_do_microfone(uniq: str) -> str:
-    """«Microfone do Controle N (DualSense Wireless Controller)», sem o endereço do controle.
-
-    **A FORMA A, decisão de 23/09/2026** (A-FORJA-VALIDA-O-SOM-01): o
-    nome do controle na frente e o ``iProduct`` da Sony atrás — a string que um jogo
-    procura quando pede o microfone do controle por nome. Igual ao
-    alto-falante (``alto_falante_bt.rotulo_do_alto_falante``), os quatro
-    controles, o cabo e o BT; quem monta o sufixo é
-    ``vestido_de_dualsense.com_o_nome_da_sony``.
-
-    **O QUE ISTO SUBSTITUIU, e eram dois defeitos numa linha só.** Até
-    09/09/2026 a ponte batizava o nó com
-    ``f"Microfone DualSense BT ({self.no.uniq or self.no.caminho})"``:
-
-    * o rótulo dizia **o transporte** — trocar o cabo pelo rádio trocava o nome
-      que a pessoa vê, que é o defeito inteiro que o canal por controle existe
-      para matar (`integrations/canal_do_microfone`, "o defeito é de NOME").
-      O nome INTERNO já tinha sido curado em 06/09; o rótulo LEGÍVEL, que é o
-      que quem usa lê no seletor de entrada de qualquer aplicativo, não veio junto;
-    * e ele publicava **o MAC do controle do usuário** na lista de dispositivos de
-      áudio da máquina — visível em todo aplicativo que abra um seletor de
-      microfone. A máscara da casa cobre arquivo versionado; esta linha
-      escapava por não ser arquivo.
-
-    **Sem número não se inventa número.** A lista da pessoa com dois
-    «Microfone do Controle 1» é pior que uma com dois «Microfone do Controle»:
-    o rótulo repetido com número MENTE sobre qual é qual, e o sem número só
-    diz que o assento ainda não é sabido.
-
-    **ISTO RESPONDE «AGORA», E O NÓ GUARDA «QUANDO NASCEU»** — e o gêmeo desta
-    função mentia PIOR que o do alto-falante em 20/09/2026: três dos quatro
-    rótulos estavam errados, um deles sem número nenhum. Quem mantém o
-    rótulo do nó vivo igual ao que esta função responde são os DONOS do canal —
-    :func:`~integrations.canal_do_microfone.renomear` para o cabo e
-    :meth:`PonteMicBluetooth.renomear_a_source` para o rádio —, chamados pelo
-    supervisor em ``daemon/subsystems/bt_mic``. A regra de quando isso vale
-    está em :func:`rotulo_envelheceu`.
-    """
     from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
         com_o_nome_da_sony,
     )
@@ -1509,24 +1266,6 @@ def descricao_do_microfone(uniq: str) -> str:
 
 
 def numero_do_rotulo(rotulo: str) -> int | None:
-    """O N de «… do Controle N» — `None` quando o rótulo não diz número.
-
-    A leitura é a INVERSA de :func:`descricao_do_microfone` e de
-    ``alto_falante_bt.descricao_do_alto_falante``, e existe porque o rótulo que
-    está no ar é a única memória do assento de quando o nó NASCEU: o servidor de
-    som não guarda o número em lugar nenhum além da prosa.
-
-    Só dígitos ASCII contam. Um dígito arábico-índico (``U+0661`` e os irmãos)
-    é dígito para o Python — ``isdigit()`` diz sim e ``int()`` aceita —, e um
-    rótulo assim viria de outro escritor, nunca desta casa.
-
-    **O SUFIXO DA SONY SAI ANTES DA CONTA** (forma A, 23/09/2026): com
-    «(DualSense Wireless Controller)» no fim, a última palavra seria
-    ``Controller)``, todo nó perderia o número, e :func:`rotulo_envelheceu`
-    nunca mais republicaria nada — o rótulo voltaria a ser a fotografia do
-    assento de quando o nó nasceu, que é o defeito de 20/09. Os nós que estão
-    no ar com a forma de antes (sem sufixo) continuam lidos igual.
-    """
     from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
         sem_o_nome_da_sony,
     )
@@ -1539,7 +1278,6 @@ def numero_do_rotulo(rotulo: str) -> int | None:
 
 
 def rotulo_envelheceu(no_ar: str, de_agora: str) -> bool:
-    """O rótulo que está NO AR ficou para trás do assento de agora?"""
     de_agora = str(de_agora or "")
     if numero_do_rotulo(de_agora) is None:
         return False
@@ -1552,8 +1290,6 @@ RECUO_TETO_S = 60.0
 
 
 class RecuoDoPactl:
-    """O servidor de som parou de responder: RECUO CRESCENTE, e não laço fixo."""
-
     def __init__(self, *, relogio: Callable[[], float] = time.monotonic) -> None:
         self._relogio = relogio
         self._lock = threading.Lock()
@@ -1562,12 +1298,10 @@ class RecuoDoPactl:
 
     @property
     def espera_s(self) -> float:
-        """A espera do recuo em curso — 0 quando o `pactl` está respondendo."""
         with self._lock:
             return self._espera_s
 
     def estourou(self) -> None:
-        """Um `pactl` estourou o prazo: entra em recuo, ou dobra o recuo em curso."""
         with self._lock:
             if self._espera_s <= 0:
                 self._espera_s = RECUO_PISO_S
@@ -1578,7 +1312,6 @@ class RecuoDoPactl:
         logger.warning("pactl_mudo", espera_s=espera)
 
     def respondeu(self) -> None:
-        """O `pactl` respondeu: o recuo acaba."""
         with self._lock:
             estava = self._espera_s > 0
             self._espera_s = 0.0
@@ -1587,19 +1320,16 @@ class RecuoDoPactl:
             logger.info("pactl_voltou")
 
     def mudo(self) -> bool:
-        """True enquanto o recuo não venceu."""
         with self._lock:
             return self._relogio() < self._ate
 
     def falta_s(self) -> float:
-        """Quanto falta para o recuo vencer. 0 fora do recuo."""
         with self._lock:
             return max(0.0, self._ate - self._relogio()) if self._ate else 0.0
 
     def perguntar(
         self, runner: Callable[[list[str]], str | None], argv: list[str]
     ) -> str | None:
-        """Uma pergunta ao servidor, contando a ESTE recuo o que houve com a pergunta."""
         try:
             saida = runner(argv)
         except subprocess.TimeoutExpired:
@@ -1610,7 +1340,6 @@ class RecuoDoPactl:
         return saida
 
     def zerar(self) -> None:
-        """Volta ao estado de nascença SEM dizer que o servidor voltou."""
         with self._lock:
             self._espera_s = 0.0
             self._ate = 0.0
@@ -1620,17 +1349,14 @@ PACTL = RecuoDoPactl()
 
 
 def pactl_mudo() -> bool:
-    """O `pactl` está em recuo agora — nada desta casa deve perguntar nada a ele."""
     return PACTL.mudo()
 
 
 def falta_do_recuo_do_pactl() -> float:
-    """Quanto falta para se poder perguntar ao `pactl` de novo. 0 fora do recuo."""
     return PACTL.falta_s()
 
 
 def _anotar_o_prazo(exc: BaseException) -> None:
-    """O `_rodar` viu uma exceção: se foi o PRAZO, o recuo fica sabendo."""
     if isinstance(exc, subprocess.TimeoutExpired):
         PACTL.estourou()
 
@@ -1638,7 +1364,6 @@ def _anotar_o_prazo(exc: BaseException) -> None:
 def _com_recuo(
     runner: Callable[[list[str]], str | None],
 ) -> Callable[[list[str]], str | None]:
-    """O `runner` de uma source, contando ao recuo o que aconteceu com cada pergunta."""
 
     def _perguntar(argv: list[str]) -> str | None:
         return PACTL.perguntar(runner, argv)
@@ -1647,7 +1372,6 @@ def _com_recuo(
 
 
 def _orfaos_se_o_pactl_responde(source: SourceVirtualPipeWire) -> list[str] | None:
-    """Os órfãos com o nome desta source — `None` quando não se deve carregar nada."""
     if shutil.which("pactl") is None:
         logger.info("bt_mic_sem_pactl")
         return None
@@ -1664,7 +1388,6 @@ def _orfaos_se_o_pactl_responde(source: SourceVirtualPipeWire) -> list[str] | No
 def _descarregar_ou_deixar(
     runner: Callable[[list[str]], str | None], nome: str, module_id: str
 ) -> str | None:
-    """Descarrega o módulo — ou o deixa para a varredura, com o `pactl` mudo."""
     if pactl_mudo():
         logger.warning("bt_mic_source_ficou_para_a_varredura", source=nome, module_id=module_id)
         return None
@@ -1675,8 +1398,6 @@ def _descarregar_ou_deixar(
 
 @dataclass(frozen=True)
 class ModuloDeCaptura:
-    """Um `module-pipe-source` desta casa, do jeito que o servidor o lista."""
-
     module_id: str
     nome: str
     fifo: str
@@ -1685,7 +1406,6 @@ class ModuloDeCaptura:
 def modulos_de_captura_da_casa(
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> list[ModuloDeCaptura] | None:
-    """Os `module-pipe-source` com nome desta casa — `None` se o servidor não respondeu."""
     from hefesto_dualsense4unix.integrations.fontes_de_captura import (
         PREFIXO_SOURCE_CANAL_DO_MIC,
     )
@@ -1716,7 +1436,6 @@ _MODO_DE_ACESSO = 0o3
 
 
 def alguem_escreve_no_fifo(caminho: str, *, raiz_proc: str = "/proc") -> bool | None:
-    """Algum processo segura este fifo ABERTO PARA ESCRITA? `None` = não sei."""
     if not caminho:
         return None
     alvos = {caminho, f"{caminho} (deleted)"}
@@ -1742,7 +1461,6 @@ def alguem_escreve_no_fifo(caminho: str, *, raiz_proc: str = "/proc") -> bool | 
 
 
 def _abre_para_escrita(base: str, fd: str, alvos: set[str]) -> bool:
-    """Este fd aponta para um dos `alvos` em ``O_WRONLY``? Ilegível vale não."""
     try:
         if os.readlink(os.path.join(base, "fd", fd)) not in alvos:
             return False
@@ -1758,21 +1476,18 @@ def _abre_para_escrita(base: str, fd: str, alvos: set[str]) -> bool:
 def descarregar_modulo(
     module_id: str, runner: Callable[[list[str]], str | None] | None = None
 ) -> bool:
-    """`pactl unload-module <id>` — False quando não deu, ou o servidor está mudo."""
     if not module_id or shutil.which("pactl") is None or pactl_mudo():
         return False
     return _com_recuo(runner or _rodar)(["pactl", "unload-module", module_id]) is not None
 
 
 def _pelo_retrato(argv: list[str]) -> object:
-    """A LEITURA PERGUNTA AO RETRATO ANTES (`integrations/retrato_do_som`)."""
     from hefesto_dualsense4unix.integrations import retrato_do_som
 
     return retrato_do_som.responder(argv)
 
 
 def _escreveu_no_retrato(argv: list[str]) -> None:
-    """Uma escrita marca no retrato os tipos que mexe; a leitura seguinte relê."""
     from hefesto_dualsense4unix.integrations import retrato_do_som
 
     retrato_do_som.escreveu(argv)

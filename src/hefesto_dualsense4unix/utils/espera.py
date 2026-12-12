@@ -1,20 +1,3 @@
-"""A espera por leitura num descritor, sem o teto de 1024 do `select`.
-
-`select.select` só aceita descritor abaixo de `FD_SETSIZE` (1024): acima dele
-levanta `ValueError: filedescriptor out of range in select()`. Os leitores do
-daemon tratavam esse erro como «o nó morreu», e um processo com mais de mil
-descritores abertos ficava com o fio da vibração, o leitor do hidraw e o do
-evdev saindo calados. Medido em 27/09/2026 no CI, onde a suíte roda num
-processo só e os pipes das réguas passam do 1023.
-
-`poll` não tem esse teto. Esta função tem a forma da pergunta que os leitores
-faziam ao `select` e responde o mesmo para os casos de antes:
-
-- descritor negativo levanta `ValueError`;
-- descritor fechado levanta `OSError(EBADF)`;
-- fim de linha (`POLLHUP`) e erro (`POLLERR`) contam como prontos, como no
-  `select`: quem lê recebe o fim ou o erro na leitura.
-"""
 from __future__ import annotations
 
 import errno
@@ -31,7 +14,6 @@ def _descritor(alvo: Any) -> int:
 
 
 def prontos_para_ler(alvos: Sequence[Any], prazo_s: float | None) -> list[Any]:
-    """Os `alvos` prontos para leitura em até `prazo_s` segundos."""
     espera = select.poll()
     por_descritor: dict[int, Any] = {}
     for alvo in alvos:

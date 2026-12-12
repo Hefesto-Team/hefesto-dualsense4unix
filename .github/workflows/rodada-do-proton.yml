@@ -1,10 +1,4 @@
 name: Rodada do Proton
-
-# A-RODADA-DO-PROTON-RODA-FORA-DA-MAQUINA-DE-QUEM-JOGA-01. Só à mão. O passo 0 (medir) diz o que o runner
-# sustenta: o banco de prova (rádio e cabo), /dev/kvm, uhid, uinput, o servidor de som, o Steam Linux Runtime
-# 4.0 (o pressure-vessel com o steamrt4, da imagem pública do repo.steampowered.com, sem Steam e sem login) e o
-# sha256 do sonda.exe compilado aqui. O steamcmd anônimo não baixa o appid 4183110 («Missing configuration»).
-# A rodada roda a matriz com o GE candidato; perna que o runner não sustenta sai «não medida».
 on:
   workflow_dispatch:
     inputs:
@@ -35,12 +29,6 @@ jobs:
         run: |
           sudo mkdir -p /etc/apt/apt.conf.d
           printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-prazo
-      - name: O banco de prova (o rádio e o cabo no runner)
-        continue-on-error: true
-        timeout-minutes: 45
-        env:
-          SONDA_PASTA: ${{ github.workspace }}/medida/banco
-        run: bash scripts/banco_de_prova/sonda.sh
       - name: O que o runner tem
         run: |
           mkdir -p "$MEDIDA"

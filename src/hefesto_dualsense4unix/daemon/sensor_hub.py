@@ -1,83 +1,3 @@
-"""sensor_hub.py — giroscópio, acelerômetro, touchpad e ENTRADAS por controle.
-
-Quem consome: o enriquecimento do `state_full` (`ipc_handlers`), que roda no
-event loop do daemon a 10 Hz enquanto a GUI está aberta. Quem produz: um
-`MotionSensorReader`, um `TouchpadReader` e — desde STATUS-04 — um
-`EvdevReader` PASSIVO por controle, cada um na sua thread de evdev.
-
-**O terceiro tipo nasceu em 04/09/2026 e é a entrega STATUS-04**, escrita em
-17/07/2026 e adiada com razão medida: *"co-op é DEFAULT ON (…) no estado
-normal da máquina do usuário, TODO secundário já tem reader e o card dele já terá
-inputs só com STATUS-01/02. O buraco real é o **modo Nativo** (…) e
-emulação-off"*. A aposta continua verdadeira — medido em 04/09/2026 com os
-dois DualSense do usuário em USB e co-op ligado, os DOIS controles publicam
-`inputs` com giro, acelerômetro e touchpad, e este hub não abre reader de
-gamepad NENHUM. O que o hub fecha é o buraco: nos modos em que o co-op está
-desmontado (Nativo, emulação off, suspensão por Steam Input) o secundário
-ficava com `inputs: None` e METADE DA MESA emudecia por desenho.
-
-As três regras que moldaram este desenho:
-
-1. **A descoberta é cara e o event loop é único.** Enumerar `/dev/input`
-   custa: a do gamepad abre cada nó de gamepad (a lição
-   PERF-MULTI-CONTROLLER-01), e a do touchpad e a do movimento leem dezenas
-   de arquivos do sysfs. Fazer isso no `state_full` congelaria o daemon inteiro
-   dez vezes por segundo.
-   Aqui `leitura()` só toca dicionários sob lock (µs) e TODA descoberta mora
-   na thread de manutenção.
-
-2. **Sensor sem consumidor não deve existir.** Os readers nascem quando
-   alguém pede o controle e morrem `_DEMANDA_TTL_S` depois do último pedido
-   — fechar a GUI (ou só sair da aba Status) apaga as threads sozinho. Sem
-   isso, um daemon de dias acumularia um reader por controle que já passou
-   pela máquina.
-
-3. **Ausência é resposta válida.** Controle sem node de motion (externo,
-   kernel antigo, BT em modo estranho) não é erro: entra na lista de "já
-   procurei e não achei" e só é reprocurado quando `/dev/input` muda de
-   verdade. O payload sai sem o campo e a interface não mostra sensor
-   nenhum — nunca um zero fingindo repouso.
-
-O touchpad é aberto com `acumular_movimento=False`: o mesmo node já é lido
-pelo `TouchpadReader` do cursor, e um segundo acumulador que ninguém drena
-viraria salto de cursor. Aqui só se OBSERVA (`touch_state()`), nunca se
-drena (`consume_motion()` continua sendo exclusividade do poll loop).
-
-**O reader do GAMEPAD nunca faz `set_grab`, e é onde isso deixa de ser
-detalhe.** Um `EVIOCGRAB` no node do CONTROLE tornaria o daemon leitor
-exclusivo e o JOGO pararia de ver o controle — seria trocar um card mudo por
-um controle morto. Observar um node que ninguém grabou não disputa nada: o
-evdev entrega o mesmo evento a todos os fds abertos, e isto não é hidraw
-(a armadilha nº 3 desta casa, o instrumento que briga com o produto, mora na
-outra camada).
-
-**O reader de MOTION é a exceção, e nasceu deliberada em 04/09/2026**
-(SENSOR-DE-VERDADE-01, decisão de produto: o sensor funciona de verdade,
-os dois, independente do modo e da máscara).
-O node "Motion Sensors" é SEPARADO do node do controle: grabá-lo esconde o
-giro e o acelerômetro de quem lê evdev **sem tocar um único botão** — os
-gatilhos, os analógicos e o d-pad continuam chegando ao jogo pelo outro node.
-É o oposto do caso acima, e é por isso que a mesma máquina de grab serve aos
-dois com sinais trocados. Só grabamos quando o USUÁRIO desligou um sensor; sem
-pedido, este hub continua sendo um observador que não disputa nada
-(:meth:`SensorHub._reconciliar_grabs`).
-
-**Quem grabou o node é que fica com os eventos, e por isso o `ipc_handlers`
-NÃO pede `entradas()` de um controle que o co-op já segura.** MEDIDO no
-hardware de teste em 04/09/2026, e o resultado é PIOR do que "o card fica em
-zero": abrindo um reader passivo sobre os dois nodes que o daemon já grabava,
-os dois abriram sem erro e publicaram
-
-    lx=129 ly=130 rx=127 ry=130   ·   lx=128 ly=129 rx=130 ry=126
-
-**parados, por 4 s.** Não são os `128` de fábrica, que se reconheceriam de
-longe: o `_on_device_opened` lê o `absinfo` no open, então a leitura nasce com
-a posição REAL de repouso de cada analógico daquele aparelho — um número
-plausível, específico do controle, e eternamente congelado. Um card alimentado
-por isso não parece quebrado; parece um controle que ninguém está tocando. É a
-mentira mais cara que este módulo poderia contar, e é por isso que a recusa
-mora em quem PERGUNTA (`_inputs_passivos`), não aqui.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -96,14 +16,6 @@ logger = get_logger(__name__)
 
 @dataclass(frozen=True)
 class AmostraDoDsu:
-    """O que o servidor DSU lê de UM controle num instante, sem arredondar.
-
-    ``carimbo_us`` e ``epoca`` são os do ``MotionSensorReader``
-    (``carimbo_us`` é ``None`` sem leitor de movimento ou antes do primeiro
-    carimbo). ``toques`` são os dedos do último quadro fechado do touchpad,
-    em ordem de slot; vazio sem dedo ou sem leitor de touchpad.
-    """
-
     giro: tuple[float, float, float] = (0.0, 0.0, 0.0)
     aceleracao: tuple[float, float, float] = (0.0, 0.0, 0.0)
     carimbo_us: int | None = None
@@ -114,8 +26,6 @@ class AmostraDoDsu:
 
 
 class SensorHub:
-    """Registro de leitores de sensores por controle, movido a demanda."""
-
     _DEMANDA_TTL_S: ClassVar[float] = 5.0
     _MANUTENCAO_INTERVALO_S: ClassVar[float] = 1.0
     _TIPOS: ClassVar[tuple[str, ...]] = ("motion", "touchpad", "gamepad")
@@ -135,11 +45,6 @@ class SensorHub:
         toque_proprio_do_jogo: Callable[[str], bool] | None = None,
         familia_do_no: Callable[[Any], str | None] | None = None,
     ) -> None:
-        """As fábricas e os descobridores são injetáveis para teste.
-
-        ``ha_jogo`` diz se há jogo aberto; ``toque_proprio_do_jogo(uniq)`` diz se o jogo em foco
-        tem configuração própria de toque para esta peça. Sem eles, não há jogo.
-        """
         self._relogio = relogio or time.monotonic
         self._passos = PassosDoLaco(laco="sensor_hub")
         self._ha_jogo = ha_jogo
@@ -176,11 +81,6 @@ class SensorHub:
         return familia() if callable(familia) else None
 
     def familia_do_movimento(self, uniq: str, *, idade_aceita: float = 0.0) -> str | None:
-        """A família do nó de movimento de `uniq`, perguntada à descoberta; `None` sem nó.
-
-        `idade_aceita` é de quem pergunta dentro do `state_full`: a resposta de até tantos
-        segundos atrás serve, e o tique da tela não paga o sysfs a cada volta.
-        """
         agora = self._relogio()
         lembrada = self._familias_lidas.get(uniq)
         if lembrada is not None and agora - lembrada[0] <= idade_aceita:
@@ -192,21 +92,6 @@ class SensorHub:
         return familia
 
     def velocidade_do_movimento(self, uniq: str) -> tuple[float, float, float] | None:
-        """Velocidade angular de `uniq` AGORA, em graus/s; `None` sem reader.
-
-        IRMÃ MAGRA DA `leitura()`, e a magreza é o ponto: esta é chamada pelo
-        TIQUE do jogo (60 Hz por controle), não pelo painel. Sem arredondar e
-        sem montar dicionário — uma tupla de três floats sob lock.
-
-        REGISTRA A DEMANDA, como a `leitura()`: é isto que mantém o reader de
-        motion vivo enquanto a mira estiver ligada. Sem o registro, o TTL
-        apagaria a thread no meio da partida e a mira morreria sozinha, que é a
-        forma de defeito mais difícil de diagnosticar que existe.
-
-        `None` é resposta honesta — *"não há reader para este controle"* — e
-        não `(0,0,0)`: zero é um controle parado, e um painel (ou uma mira)
-        alimentado por essa confusão descreve um aparelho que não está lá.
-        """
         agora = self._relogio()
         with self._lock:
             self._demanda[uniq] = agora
@@ -224,17 +109,6 @@ class SensorHub:
     def angulo_do_movimento(
         self, uniq: str
     ) -> tuple[tuple[float, float, float], float] | None:
-        """Ângulo percorrido por `uniq` desde a última chamada e os segundos dele — **DRENA**.
-
-        TEM UM DONO SÓ, e ele está escrito para ninguém acrescentar o segundo:
-        o roteador de movimento, no tique do jogo. Um segundo chamador
-        dividiria o movimento entre os dois e a mira andaria pela metade —
-        é a mesma regra do `TouchpadReader.consume_motion`, cujo dono é o poll
-        loop.
-
-        Quem quiser VER o giro sem consumir chama `velocidade_do_movimento` ou
-        `leitura`, que não drenam nada.
-        """
         agora = self._relogio()
         with self._lock:
             self._demanda[uniq] = agora
@@ -250,17 +124,6 @@ class SensorHub:
             return None
 
     def leitura(self, uniq: str) -> dict[str, Any]:
-        """Sensores conhecidos de `uniq` agora; `{}` enquanto não houver.
-
-        Registra a demanda (é o que mantém os readers vivos) e devolve só o
-        que EXISTE: sem reader de motion não há chave `gyro` nem `accel`, sem
-        reader de touchpad não há chave `touchpad`. Nunca levanta — o
-        `state_full` não pode cair por causa de um sensor.
-
-        `gyro` e `accel` saem do MESMO reader e do MESMO node evdev (os seis
-        eixos do "Motion Sensors"), mas são chaves independentes: um reader que
-        não saiba entregar o acelerômetro continua publicando o giro.
-        """
         agora = self._relogio()
         with self._lock:
             self._demanda[uniq] = agora
@@ -290,12 +153,6 @@ class SensorHub:
         return out
 
     def toque_visto(self, uniq: str) -> dict[str, Any] | None:
-        """O ``touchpad`` da :meth:`leitura` de `uniq`, só se o leitor já vive; ``None`` sem ele.
-
-        Só VÊ: não registra demanda nem sobe a manutenção. Quem lê a cada tique sem pedir o
-        touchpad (o tópico ``entradas`` das extensões) usa esta, e o leitor fica vivo só pela
-        tela, pelo toque roteado, pelo DSU ou por :meth:`pedir_os_dedos`.
-        """
         with self._lock:
             touch = self._touch.get(uniq)
         if touch is None:
@@ -307,18 +164,12 @@ class SensorHub:
             return None
 
     def pedir_os_dedos(self, uniq: str) -> None:
-        """Mantém vivo o leitor de toque de `uniq` pelo prazo da demanda, sem o de movimento.
-
-        Não graba o nó: o cursor do computador segue com o dedo (o grab é do
-        :meth:`toque_da_peca` e do DSU).
-        """
         with self._lock:
             self._demanda_dos_dedos[uniq] = self._relogio()
         self._garantir_manutencao()
 
     @staticmethod
     def _o_toque(touch: Any) -> dict[str, Any]:
-        """O ``touchpad`` de um leitor, na forma da :meth:`leitura`; levanta se o leitor falha."""
         estado = touch.touch_state()
         return {
             "touching": bool(estado.touching),
@@ -338,7 +189,6 @@ class SensorHub:
         }
 
     def entradas(self, uniq: str) -> dict[str, Any] | None:
-        """Analógicos, gatilhos e botões de `uniq` agora; `None` sem reader."""
         agora = self._relogio()
         with self._lock:
             self._demanda_entradas[uniq] = agora
@@ -363,12 +213,6 @@ class SensorHub:
             return None
 
     def apertos(self, uniq: str) -> dict[str, int] | None:
-        """Os contadores de aperto do reader de gamepad de `uniq`; `None` sem reader.
-
-        A Navegação Interna conta os toques de cada controle pela borda, e o
-        passivo é a fonte do secundário sem co-op (o Nativo). Leitura pura:
-        não registra demanda, quem mantém o reader vivo é a `entradas`.
-        """
         apertos = getattr(self._foto_do_gamepad(uniq), "apertos", None)
         return dict(apertos) if isinstance(apertos, dict) else None
 
@@ -388,7 +232,6 @@ class SensorHub:
             return None
 
     def hz_do_movimento(self, uniq: str) -> float | None:
-        """Pacotes por segundo que o nó de movimento de `uniq` recebe AGORA."""
         agora = self._relogio()
         with self._lock:
             self._demanda[uniq] = agora
@@ -406,7 +249,6 @@ class SensorHub:
         return float(hz)
 
     def stop_all(self) -> None:
-        """Para a manutenção e todos os readers. Idempotente."""
         self._parar.set()
         thread = self._thread
         self._thread = None
@@ -432,7 +274,6 @@ class SensorHub:
 
 
     def _garantir_manutencao(self) -> None:
-        """Sobe a thread de manutenção na primeira demanda (idempotente)."""
         if self._parar.is_set() or not self._auto_manutencao:
             return
         thread = self._thread
@@ -459,16 +300,13 @@ class SensorHub:
         ha_jogo: Callable[[], bool] | None,
         toque_proprio_do_jogo: Callable[[str], bool] | None,
     ) -> None:
-        """Liga o hub às duas perguntas que só o daemon sabe responder (ver ``__init__``)."""
         self._ha_jogo = ha_jogo
         self._toque_proprio_do_jogo = toque_proprio_do_jogo
 
     def vigiar(self) -> None:
-        """Sobe a manutenção sem esperar pedido: o touchpad Desligado vale com a tela fechada."""
         self._garantir_manutencao()
 
     def reconciliar(self) -> None:
-        """Casa os readers vivos com a demanda atual. Roda FORA do event loop."""
         agora = self._relogio()
         self._empurrar_o_jogo()
         mudou = self._input_dir_mudou()
@@ -536,7 +374,6 @@ class SensorHub:
 
 
     def _sensores_desligados(self, mudou: bool = False) -> set[str]:
-        """Os `uniq` (na grafia da DESCOBERTA) com algum sensor desligado."""
         from hefesto_dualsense4unix.core.virtual_motion import (
             REGISTRO,
             chave_de_sensor,
@@ -560,12 +397,6 @@ class SensorHub:
         return achados
 
     def _toque_sem_demanda(self, mudou: bool) -> set[str]:
-        """Os `uniq` cujo reader do touchpad tem de ficar vivo SEM ninguém o pedindo.
-
-        O Desligado que cala o toque no jogo e o toque que o jogo recebe pelo vpad seguram o nó
-        enquanto durarem, e o reader some sozinho 5 s depois do último pedido da tela. A
-        descoberta dos nós roda só quando alguma dessas duas demandas existe.
-        """
         from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
 
         jogo = REGISTRO.jogo_aberto()
@@ -584,7 +415,6 @@ class SensorHub:
         }
 
     def _reconciliar_grabs(self, desligados: set[str]) -> None:
-        """O nó "Motion Sensors" fica GRABADO enquanto houver sensor desligado."""
         with self._lock:
             readers = dict(self._motion)
         for uniq, reader in readers.items():
@@ -601,7 +431,6 @@ class SensorHub:
                 aplicar(querido)
 
     def grab_do_movimento(self, uniq: str) -> str:
-        """Estado do EVIOCGRAB no nó de movimento de `uniq`."""
         from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
 
         alvo = chave_de_sensor(uniq)
@@ -616,7 +445,6 @@ class SensorHub:
         return str(estado) if isinstance(estado, str) else "off"
 
     def _podar(self, registro: dict[str, float], agora: float) -> set[str]:
-        """Quem, neste registro de demanda, ainda está dentro do TTL."""
         return {
             uniq
             for uniq, visto in registro.items()
@@ -624,7 +452,6 @@ class SensorHub:
         }
 
     def _mapa(self, tipo: str) -> dict[str, Any]:
-        """Registro de readers do `tipo` ("motion" | "touchpad" | "gamepad")."""
         if tipo == "motion":
             return self._motion
         if tipo == "touchpad":
@@ -632,7 +459,6 @@ class SensorHub:
         return self._gamepad
 
     def _input_dir_mudou(self) -> bool:
-        """True se `/dev/input` mudou desde a última volta (barato, ~µs)."""
         watch = self._watch
         if watch is None:
             from hefesto_dualsense4unix.core.evdev_reader import InputDirWatch
@@ -645,7 +471,6 @@ class SensorHub:
         return bool(resultado)
 
     def _abrir_readers(self, pendentes: set[tuple[str, str]]) -> None:
-        """Cria e inicia os readers que faltam (descoberta cara mora aqui)."""
         descobridores = {
             "motion": self._descobrir_motion,
             "touchpad": self._descobrir_touch,
@@ -681,7 +506,6 @@ class SensorHub:
         nodes: dict[str, Any],
         factory: Callable[[str, Any], Any],
     ) -> bool:
-        """Abre UM reader; False quando este controle não tem esse node."""
         with self._lock:
             if uniq in self._mapa(tipo):
                 return True
@@ -711,7 +535,6 @@ class SensorHub:
 
     @staticmethod
     def _no_do_endereco(nodes: dict[str, Any], uniq: str) -> Any:
-        """O nó da peça: a descoberta devolve o endereço normalizado, e quem pede, o seu."""
         from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
 
         node = nodes.get(uniq)
@@ -736,7 +559,6 @@ class SensorHub:
 
     @staticmethod
     def _gamepad_reader_real(uniq: str, node: Any) -> Any:
-        """O reader PASSIVO de STATUS-04 — e `set_grab` nunca é chamado."""
         from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
         return EvdevReader(device_path=node, target_uniq=uniq)
@@ -763,7 +585,6 @@ class SensorHub:
 
     @staticmethod
     def _descobrir_gamepad_real() -> dict[str, Any]:
-        """MAC -> node de gamepad, reusando a descoberta ÚNICA da casa."""
         from hefesto_dualsense4unix.core.evdev_reader import discover_dualsense_evdevs
 
         return dict(discover_dualsense_evdevs())
@@ -773,7 +594,6 @@ class SensorHub:
     _DEDO_SEGURADO_TTL_S: ClassVar[float] = 5.0
 
     def aceleracao_do_movimento(self, uniq: str) -> tuple[float, float, float] | None:
-        """O acelerômetro de `uniq` AGORA, em g; `None` sem leitor."""
         agora = self._relogio()
         with self._lock:
             self._demanda[uniq] = agora
@@ -789,17 +609,6 @@ class SensorHub:
             return None
 
     def amostra_do_dsu(self, uniq: str) -> AmostraDoDsu | None:
-        """Giro, aceleração, carimbo, época e toques de `uniq` AGORA; `None` sem leitor.
-
-        IRMÃ MAGRA do servidor DSU, no molde da `velocidade_do_movimento`: sem
-        arredondar, sem montar dicionário, nunca levanta e NÃO DRENA nada
-        (nem o ângulo, nem o delta do cursor). Registra a demanda dos sensores,
-        e é isso que mantém os leitores vivos enquanto um emulador pede; sem
-        pedido, o TTL os apaga em 5 s.
-
-        Um leitor que levanta não derruba o outro: o toque some da amostra sem
-        levar o movimento, e vice-versa. Sem nenhum dos dois, `None`.
-        """
         agora = self._relogio()
         with self._lock:
             self._demanda[uniq] = agora
@@ -844,20 +653,11 @@ class SensorHub:
         )
 
     def segurar_o_dedo(self, uniq: str) -> None:
-        """Guarda o dedo de `uniq` para o emulador pelos próximos 5 s.
-
-        Enquanto o servidor DSU renova, o nó «Touchpad» do controle fica com
-        `EVIOCGRAB`: o libinput para de ver o dedo (o cursor do PC não anda) e
-        este hub segue lendo. O prazo vence sozinho; sem renovação o grab solta
-        na volta seguinte da manutenção. O grab do movimento e o do toque são
-        independentes.
-        """
         with self._lock:
             self._dedo_segurado[uniq] = self._relogio()
         self._garantir_manutencao()
 
     def toque_da_peca(self, uniq: str) -> tuple[Any, bool] | None:
-        """O dedo de `uniq` AGORA e o clique: `(TouchState, clicado)`; `None` sem leitor."""
         agora = self._relogio()
         with self._lock:
             self._demanda[uniq] = agora
@@ -876,7 +676,6 @@ class SensorHub:
         return estado, clicado
 
     def _empurrar_o_jogo(self) -> bool:
-        """Pergunta se há jogo e deposita a resposta no REGISTRO, que o report lê a ~250 Hz."""
         from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
 
         jogo = False
@@ -896,13 +695,6 @@ class SensorHub:
         segurados: dict[str, float],
         jogo: bool,
     ) -> bool:
-        """A UNIÃO das demandas pelo nó «Touchpad» de `uniq`; quem pede não solta o que outro pediu.
-
-        1. o toque roteado (cursor ou zonas), renovado a cada tique;
-        2. o dedo que o servidor DSU segura para o emulador;
-        3. o Desligado desta peça, com jogo aberto;
-        4. o Ligado com jogo aberto cuja configuração própria de toque recebe o dedo pelo vpad.
-        """
         from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
 
         roteado = uniq in vistos and agora - vistos[uniq] <= self._TOQUE_ROTEADO_TTL_S
@@ -917,7 +709,6 @@ class SensorHub:
         return roteado or dsu or calado or ao_jogo
 
     def _reconciliar_grabs_do_toque(self, agora: float) -> None:
-        """O nó do touchpad fica GRABADO enquanto alguma demanda (`_toque_querido`) o quiser."""
         from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
 
         jogo = REGISTRO.jogo_aberto()
@@ -945,7 +736,6 @@ class SensorHub:
                 aplicar(querido)
 
     def grab_do_toque(self, uniq: str) -> str:
-        """Estado do EVIOCGRAB no nó «Touchpad» de `uniq`: `off|pending|held|failed|sem_reader`."""
         from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
 
         alvo = chave_de_sensor(uniq)
@@ -957,11 +747,6 @@ class SensorHub:
         return str(estado) if isinstance(estado, str) else "off"
 
     def pedir_o_movimento(self, uniq: str) -> None:
-        """Mantém vivo o leitor de movimento de `uniq` pelo prazo da demanda, sem o de toque.
-
-        É o pedido do tópico ``movimento`` das extensões. Não graba o nó: o giro e o
-        acelerômetro seguem chegando ao jogo (o grab é só do sensor desligado).
-        """
         with self._lock:
             self._demanda_do_movimento[uniq] = self._relogio()
         self._garantir_manutencao()
@@ -969,11 +754,6 @@ class SensorHub:
     def movimento_visto(
         self, uniq: str
     ) -> tuple[tuple[float, float, float], tuple[float, float, float]] | None:
-        """``(giro, acel)`` de `uniq` agora, em °/s e em g, se o leitor já vive; ``None`` sem ele.
-
-        Só VÊ: não registra demanda (quem a registra é :meth:`pedir_o_movimento`) e não drena o
-        ângulo. O giro e o acelerômetro vêm do mesmo leitor: o que falha leva os dois.
-        """
         with self._lock:
             motion = self._motion.get(uniq)
         if motion is None:

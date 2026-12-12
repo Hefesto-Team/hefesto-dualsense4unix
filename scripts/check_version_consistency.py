@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Falha se algum alvo versionado não reflete a versão canônica de pyproject.toml."""
 from __future__ import annotations
 
 import re
@@ -48,14 +47,12 @@ _RE_PRIMEIRA_RELEASE = re.compile(
 
 
 def _data_no_changelog(texto: str, numero: str) -> str | None:
-    """Data da seção `## [X.Y.Z] — AAAA-MM-DD`, se existir e for datada."""
     padrao = rf"^##\s*\[{re.escape(numero)}\]\s*[—-]\s*(\d{{4}}-\d{{2}}-\d{{2}})\s*$"
     achado = re.search(padrao, texto, re.MULTILINE)
     return achado.group(1) if achado else None
 
 
 def _conferir_data_da_release(root: Path) -> tuple[bool, list[str]]:
-    """Devolve (conferiu, falhas). Arquivo ausente é ignorado, como nos alvos."""
     metainfo = root / _METAINFO_REL
     changelog = root / _CHANGELOG_REL
     if not metainfo.is_file() or not changelog.is_file():

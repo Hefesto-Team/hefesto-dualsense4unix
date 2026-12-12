@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""A montagem da rodada do Proton fora da máquina de quem joga: o que o runner sustenta, por perna.
-
-Cumpre o `Ensaio` de `a_rodada_do_proton_candidato.py`. O que o runner sustenta vem da
-`sonda.txt` do banco de prova (`scripts/banco_de_prova/sonda.sh`): o `casa_radio`, o `casa_cabo`
-e o servidor de som que o endpoint de háptica e a fonte do microfone pedem. A perna a que falta
-uma peça sai do recibo como «não medida», com o nome da peça, e nunca como «passou».
-
-Na perna que o runner sustenta, ``montar`` veste as três provas: o plástico que grava o report
-0x02 (um por vpad, no transporte do caso), o produto instalado com o vpad na máscara do caso, o
-endpoint de quatro canais ancorado no pad com o monitor dele gravado, e a fonte do microfone
-com o tom posto. ``medir`` devolve o eco nos canais 3-4, os bytes do report 0x02 que chegaram ao
-plástico e se o tom foi posto. Peça que não sobe aborta a rodada com o nome da peça.
-"""
 from __future__ import annotations
 
 import subprocess
@@ -46,8 +33,6 @@ Perguntar = Callable[[Sequence[str]], str]
 
 
 class Lancado(Protocol):
-    """Um comando que ficou de pé no fundo (o plástico, o daemon, a gravação do endpoint)."""
-
     def terminate(self) -> None: ...
     def wait(self, timeout: float | None = None) -> int | None: ...
 
@@ -56,7 +41,6 @@ Lancar = Callable[[Sequence[str], Path | None], Lancado]
 
 
 def rodar_de_verdade(argv: Sequence[str]) -> int:
-    """O código de saída do comando; o que não existe ou não responde a tempo é ``127``."""
     try:
         return subprocess.run(list(argv), capture_output=True, timeout=10, check=False).returncode
     except (OSError, subprocess.TimeoutExpired):
@@ -64,7 +48,6 @@ def rodar_de_verdade(argv: Sequence[str]) -> int:
 
 
 def perguntar_de_verdade(argv: Sequence[str]) -> str:
-    """A saída do comando; vazia quando ele não existe, falha ou não responde a tempo."""
     try:
         feito = subprocess.run(
             list(argv), capture_output=True, text=True, timeout=10, check=False)
@@ -74,7 +57,6 @@ def perguntar_de_verdade(argv: Sequence[str]) -> str:
 
 
 def lancar_de_verdade(argv: Sequence[str], saida: Path | None = None) -> Lancado:
-    """O comando no fundo, num grupo próprio, com a saída no arquivo (ou descartada)."""
     if saida is None:
         return subprocess.Popen(
             list(argv), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -85,7 +67,6 @@ def lancar_de_verdade(argv: Sequence[str], saida: Path | None = None) -> Lancado
 
 
 def ler_a_medida(caminho: Path | None) -> dict[str, str]:
-    """As linhas ``chave=valor`` da `sonda.txt`; sem o arquivo, nada foi medido."""
     if caminho is None or not caminho.is_file():
         return {}
     medida: dict[str, str] = {}
@@ -97,16 +78,10 @@ def ler_a_medida(caminho: Path | None) -> dict[str, str]:
 
 
 def mac_do_vpad(numero: int) -> str:
-    """O endereço sintético do plástico do vpad ``numero`` (1 a 4), da faixa ``aa:bb:cc``."""
     return f"aa:bb:cc:00:00:{numero:02x}"
 
 
 def eco_nos_canais_3_4(bruto: bytes, canais: int = CANAIS_DA_HAPTICA) -> float:
-    """A fração da energia gravada que está nos canais 3 e 4 (RL e RR) do endpoint.
-
-    ``bruto`` é PCM ``s16le`` intercalado. Sem amostra ou sem energia, ``0.0``: o eco que não
-    chegou nunca vira «chegou».
-    """
     amostras = array("h")
     amostras.frombytes(bruto[: len(bruto) // 2 * 2])
     if sys.byteorder == "big":
@@ -121,7 +96,6 @@ def eco_nos_canais_3_4(bruto: bytes, canais: int = CANAIS_DA_HAPTICA) -> float:
 
 
 def sink_da_haptica(listagem: str) -> str | None:
-    """O nome do sink de quatro canais do produto numa listagem ``pactl list short sinks``."""
     for linha in listagem.splitlines():
         campos = linha.split("\t")
         if len(campos) >= 4 and MARCA_DO_SINK in campos[1].lower() and (
@@ -132,11 +106,6 @@ def sink_da_haptica(listagem: str) -> str | None:
 
 
 def o_plastico_nao_subiu(veredito: dict[str, str], transporte: str) -> str | None:
-    """``None`` quando a saída do plástico diz «subiu»; senão o que faltou, como a saída diz.
-
-    No rádio, o kernel registrou o DualSense de mentira; no cabo, o gadget abriu e os três
-    feature reports foram entregues. O arquivo que existe sem isso nunca vale «subiu».
-    """
     if transporte == "radio":
         if veredito.get("registrou") == "sim":
             return None
@@ -150,14 +119,11 @@ def o_plastico_nao_subiu(veredito: dict[str, str], transporte: str) -> str | Non
 
 
 def o_report_0x02(linhas: str) -> str:
-    """O último payload gravado pelo plástico que é o report 0x02; vazio se nenhum chegou."""
     achados = [x.strip() for x in linhas.splitlines() if x.strip().startswith("02")]
     return achados[-1] if achados else ""
 
 
 class EnsaioDaVm:
-    """O ensaio do runner: diz por perna o que falta, monta o que a medida sustenta e mede."""
-
     def __init__(
         self,
         medida: Path | None = None,
@@ -182,7 +148,6 @@ class EnsaioDaVm:
         self._modulo_do_tom = ""
 
     def sustenta(self, caso: Caso) -> str | None:
-        """``None`` quando a perna se mede neste runner; senão a peça que falta."""
         if not self.medida:
             return "sem a sonda.txt do banco de prova: o runner não foi medido"
         chave = "casa_radio" if caso.transporte == "radio" else "casa_cabo"
@@ -197,7 +162,6 @@ class EnsaioDaVm:
         return None
 
     def _esperar(self, pronto: Callable[[], bool], peca: str) -> None:
-        """Espera a peça subir; a trava é só contra o runner parado, e estourá-la aborta a rodada."""
         for _ in range(max(1, int(self.trava_s / PASSO_DA_PECA_S))):
             if pronto():
                 return
@@ -228,10 +192,6 @@ class EnsaioDaVm:
             raise RuntimeError(f"a peça «{peca}» não subiu neste runner: {faltou}")
 
     def montar(self, caso: Caso) -> dict[str, str]:
-        """Veste as três provas da perna e devolve o ambiente que a sonda herda.
-
-        A peça que não sobe desfaz o que já subiu e aborta com o nome da peça.
-        """
         motivo = self.sustenta(caso)
         if motivo is not None:
             raise RuntimeError(motivo)
@@ -275,7 +235,6 @@ class EnsaioDaVm:
         return {"PULSE_SOURCE": FONTE_DO_TOM}
 
     def medir(self) -> MedidaDoOutroLado:
-        """O que se viu do lado do Linux enquanto a sonda rodava; peça muda dá zero, nunca «passou»."""
         from a_rodada_do_proton_candidato import MedidaDoOutroLado
 
         pasta = self._pasta
@@ -294,7 +253,6 @@ class EnsaioDaVm:
         return MedidaDoOutroLado(eco, bytes_no_plastico, bool(self._modulo_do_tom))
 
     def desmontar(self) -> None:
-        """Desfaz a perna: a gravação, o tom, o produto e os plásticos, nesta ordem."""
         if self._gravacao is not None:
             self._gravacao.terminate()
             self._gravacao = None

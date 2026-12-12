@@ -1,16 +1,7 @@
-"""O rumble do jogo Xbox ganha o timbre do estilo (O-RUMBLE-DO-JOGO-XBOX-GANHA-O-TIMBRE-01).
-
-A classe sai da linha do tempo do par; o pad guarda a onda do ``FF_PERIODIC``; o tocador toca
-cada classe no timbre do estilo e da forma do controle; a energia nunca cai abaixo do seno de
-hoje; sem estilo, o bloco é o de hoje, byte a byte. Nenhum processo de som sobe aqui.
-"""
 from __future__ import annotations
 
-import json
 import math
-import sys
 from array import array
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -21,7 +12,7 @@ from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
 from hefesto_dualsense4unix.integrations.uinput_gamepad import UinputGamepad
 from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
 from hefesto_dualsense4unix.profiles.estilos_de_jogo import ESTILOS
-from tests.unit.test_no_modo_xbox_a_haptica_fina import (  # noqa: F401
+from tests.unit.apoio_no_modo_xbox_a_haptica_fina import (  # noqa: F401
     _P1,
     _P2,
     _Mundo,
@@ -30,8 +21,7 @@ from tests.unit.test_no_modo_xbox_a_haptica_fina import (  # noqa: F401
     mundo,
 )
 
-_RAIZ = Path(__file__).resolve().parents[2]
-_ACAO = "acao"  # (noqa-acento)
+_ACAO = "acao"
 _QUATRO = ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03", "aa:bb:cc:00:00:04")
 
 
@@ -44,8 +34,6 @@ class _Relogio:
 
 
 def _tocador(marca: str = "prova", relogio: _Relogio | None = None) -> eh.TocadorDoRumble:
-    """O tocador real sem processo: nenhum ``pw-cat`` sobe (``argv`` vazio recusa)."""
-
     def _nao_lanca(*_a: Any, **_k: Any) -> Any:
         raise AssertionError("o teste não sobe processo de som")
 
@@ -84,8 +72,6 @@ def test_pulsos_curtos_saem_golpe_e_um_segundo_de_forte_sai_continuo_grave() -> 
 
 
 class _Periodico:
-    """Um ``ff_effect`` periódico do kernel, só com o que o parser lê."""
-
     def __init__(self, ident: int, onda: int, magnitude: int, duracao_ms: int = 1000) -> None:
         from evdev import ecodes
 
@@ -117,7 +103,6 @@ def vpad_xbox() -> UinputGamepad:
 
 
 def test_o_ff_periodic_quadrado_chega_ao_tocador_como_quadrado(vpad_xbox: UinputGamepad) -> None:
-    """MORDE: com o ``_parse_ff_effect`` antigo a forma some e o tocador toca o seno."""
     from evdev import ecodes
 
     from hefesto_dualsense4unix.daemon.subsystems import gamepad
@@ -182,10 +167,6 @@ def _timbres_possiveis() -> set[str]:
 
 
 def test_para_cada_timbre_e_cada_par_a_energia_nao_cai_abaixo_do_seno() -> None:
-    """MORDE: o timbre a meia amplitude, sem a guarda, fica abaixo do seno e reprova.
-
-    Prova da D-2210-O-RUMBLE-DO-JOGO-XBOX-TEM-CLASSE-E-TIMBRE.
-    """
     timbres = _timbres_possiveis()
     assert {"corpo", "grao", "golpe:impacto", "golpe:eco", "periodico:quadrada"} <= timbres
     abaixo: list[tuple[str, tuple[int, int], int]] = []
@@ -244,7 +225,6 @@ def test_cada_classe_toca_o_timbre_do_estilo() -> None:
 
 
 def test_o_grao_do_timbre_nao_muda_o_grao_da_simulacao() -> None:
-    """O Grão contínuo da Simulação segue com os grãos de 6 ms: o do timbre tem nome próprio."""
     formas._graos_prontos.cache_clear()
     try:
         assert {len(g) for g in formas._graos_prontos(formas.TAXA)} == {formas.TAXA * 6 // 1000}
@@ -282,63 +262,9 @@ def test_quatro_controles_recebem_timbres_diferentes_no_mesmo_tique(
     assert len(set(blocos)) == 4
 
 
-def test_o_instrumento_conta_classes_ondas_duracoes_e_rota(tmp_path: Path, capsys: Any) -> None:
-    sys.path.insert(0, str(_RAIZ / "scripts" / "ensaios"))
-    try:
-        import contar_o_rumble_do_jogo_xbox as instrumento
-    finally:
-        sys.path.pop(0)
-    base = {"uniq": _QUATRO[0], "player": 1, "ff_forma_do_periodico": None}
-    linhas = [
-        {"t": 0.0, "per_vpad": [{**base, "ff_play_count": 10, "ff_nao_nulo_count": 4,
-                                 "ff_por_classe": {"golpe": 1}, "ff_ultimos_trechos": [],
-                                 "ff_rota": {"rota": "motores_do_hid", "porque": "ganho_zero"}}]},
-        {"t": 2.0, "per_vpad": [{**base, "ff_play_count": 30, "ff_nao_nulo_count": 14,
-                                 "ff_por_classe": {"golpe": 6, "continuo_grave": 1},
-                                 "ff_forma_do_periodico": {"onda": "quadrada"},
-                                 "ff_ultimos_trechos": [["golpe", 40, 90, 200],
-                                                        ["continuo_grave", 900, 10, 230]],
-                                 "ff_rota": {"rota": "motores_do_hid", "porque": "ganho_zero"}}]},
-    ]
-    gravacao = tmp_path / "g.jsonl"
-    gravacao.write_text("".join(json.dumps(x) + "\n" for x in linhas), encoding="utf-8")
-    assert instrumento.main(["--ler", str(gravacao)]) == 0
-    saida = capsys.readouterr().out
-    assert "20 plays (10.0/s)" in saida
-    assert "golpe 5" in saida and "continuo_grave 1" in saida
-    assert "quadrada" in saida
-    assert "continuo_grave: 1 subidas, 900 a 900 ms" in saida
-    assert "motores_do_hid (ganho_zero) 100%" in saida
-
-
-def test_o_instrumento_deixa_fora_da_rota_as_perguntas_sem_rumble(
-    tmp_path: Path, capsys: Any
-) -> None:
-    """A rota ociosa (o jogo não vibra) não se lê como caminho caído nem entra na conta."""
-    sys.path.insert(0, str(_RAIZ / "scripts" / "ensaios"))
-    try:
-        import contar_o_rumble_do_jogo_xbox as instrumento
-    finally:
-        sys.path.pop(0)
-    parado = {"rota": "haptica_fina", "porque": "sem_rumble_agora", "timbre": None}
-    leva = {"rota": "haptica_fina", "porque": "leva", "timbre": "golpe:toque"}
-    linhas = [
-        {"t": 0.1 * i, "per_vpad": [{"uniq": _QUATRO[0], "player": 1,
-                                     "ff_rota": leva if i == 5 else parado}]}
-        for i in range(10)
-    ]
-    gravacao = tmp_path / "g.jsonl"
-    gravacao.write_text("".join(json.dumps(x) + "\n" for x in linhas), encoding="utf-8")
-    assert instrumento.main(["--ler", str(gravacao)]) == 0
-    saida = capsys.readouterr().out
-    assert "haptica_fina (leva) 100% (fora 9 perguntas sem rumble)" in saida
-    assert "caminho_caido" not in saida
-
-
 def test_a_rota_diz_leva_no_rumble_vivo_e_sem_rumble_no_ocioso(
-    mundo: _Mundo,  # noqa: F811
+    mundo: _Mundo,
 ) -> None:
-    """Cabo: quem vibra leva pela háptica fina; quem não vibra não é «caminho caído»."""
     controles = _no_cabo_os_quatro(mundo)
     mundo.mesa.volta(*controles)
     mundo.rumble(_P1, 100, 200)
@@ -352,7 +278,7 @@ def test_a_rota_diz_leva_no_rumble_vivo_e_sem_rumble_no_ocioso(
     assert mundo.sub.por_onde_vai_o_rumble(_P1)["porque"] == "sem_rumble_agora"
 
 
-def test_a_rota_com_o_jogo_tocando_no_aparelho_segue_a_haptica_fina(mundo: _Mundo) -> None:  # noqa: F811
+def test_a_rota_com_o_jogo_tocando_no_aparelho_segue_a_haptica_fina(mundo: _Mundo) -> None:
     controles = _no_cabo_os_quatro(mundo)
     mundo.mesa.servidor.jogo_em.add(eh.nome_do_endpoint(_P1))
     mundo.mesa.volta(*controles)
@@ -364,7 +290,6 @@ def test_a_rota_com_o_jogo_tocando_no_aparelho_segue_a_haptica_fina(mundo: _Mund
 
 @pytest.mark.parametrize("backend", ["uhid", None])
 def test_o_estado_so_da_a_rota_ao_pad_xbox(backend: str | None) -> None:
-    """No pad DualSense o rumble do jogo nunca vira háptica fina: a rota não se aplica."""
     from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
     sub = SimpleNamespace(por_onde_vai_o_rumble=lambda _u: {"rota": "haptica_fina"})

@@ -1,4 +1,3 @@
-"""Aba Mouse: liga/desliga emulação de mouse+teclado via DualSense (FEAT-MOUSE-01)."""
 from __future__ import annotations
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -21,17 +20,6 @@ RECUSA_SEM_MOTIVO = (
 
 
 def frase_da_recusa_do_mouse(resposta: object) -> str:
-    """Texto do toast quando o Hefesto RESPONDE que não vai ligar/desligar.
-
-    N6. `_on_ok` desviava toda resposta `status != "ok"` para o `_on_err` do
-    timeout, cujo texto era *"Falha ao comunicar com o daemon"* — a janela
-    acusando um defeito de comunicação que não houve. É a
-    [ELO-MUDO-01](2026-08-22-ELO-MUDO-01-o-ok-que-nao-sabe-dizer-nao.md) ao
-    contrário: em vez de comemorar o que não fez, culpar a rede.
-
-    Pura de propósito — é o miolo do que a tela lê, e precisa de teste sem montar
-    janela (mesma disciplina de `descrever_teclado_emulado`).
-    """
     bloqueio = resposta.get("bloqueio") if isinstance(resposta, dict) else None
     if not isinstance(bloqueio, str) or not bloqueio:
         return RECUSA_SEM_MOTIVO

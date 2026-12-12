@@ -1,5 +1,3 @@
-"""O agente de pareamento é NOSSO para o que o Hefesto inicia — R5, BLUEZ-UM-DONO-01."""
-
 from __future__ import annotations
 
 import threading
@@ -49,7 +47,6 @@ def _agente(barramento: bm.BarramentoDeMentira) -> AgenteDePareamento:
 def test_o_pair_que_nos_iniciamos_e_atendido_pelo_nosso_agente(
     vivo: bd.DonoVivo, barramento: bm.BarramentoDeMentira
 ) -> None:
-    """MORDIDA: faça ``DonoVivo.parear`` cair no ``parear`` da base (sem agente) —"""
     escrita = vivo.parear(DISPOSITIVO)
 
     assert escrita.feita, escrita
@@ -61,7 +58,6 @@ def test_o_pair_que_nos_iniciamos_e_atendido_pelo_nosso_agente(
 def test_o_padrao_continua_sendo_o_bt_agent(
     vivo: bd.DonoVivo, barramento: bm.BarramentoDeMentira
 ) -> None:
-    """R5: sem ``RequestDefaultAgent``. MORDIDA: pedi-lo em ``registrar`` reprova."""
     vivo.parear(DISPOSITIVO)
     assert "RequestDefaultAgent" not in barramento.metodos()
     assert barramento.padrao == ["bt-agent"]
@@ -70,7 +66,6 @@ def test_o_padrao_continua_sendo_o_bt_agent(
 def test_o_agente_so_aceita_o_aparelho_que_se_pareia_agora(
     barramento: bm.BarramentoDeMentira,
 ) -> None:
-    """MORDIDA: aceite qualquer aparelho em ``_atender`` — o fone da vizinha entra."""
     agente = _agente(barramento)
     tratador = barramento.exportados[CAMINHO_DO_AGENTE]
     dono = barramento.DONO_DO_BLUEZ
@@ -83,7 +78,6 @@ def test_o_agente_so_aceita_o_aparelho_que_se_pareia_agora(
 
 
 def test_o_agente_so_atende_o_bluetoothd(barramento: bm.BarramentoDeMentira) -> None:
-    """MORDIDA: tire a conferência do remetente — um terceiro confirma por nós."""
     agente = _agente(barramento)
     tratador = barramento.exportados[CAMINHO_DO_AGENTE]
     with agente.esperando(DISPOSITIVO), pytest.raises(bd.RecusaNoBarramento):
@@ -93,7 +87,6 @@ def test_o_agente_so_atende_o_bluetoothd(barramento: bm.BarramentoDeMentira) -> 
 def test_pin_e_chave_sao_recusados_e_o_que_so_mostra_passa(
     barramento: bm.BarramentoDeMentira,
 ) -> None:
-    """``NoInputNoOutput``: não há onde digitar, e a tela não ganha janela nova."""
     agente = _agente(barramento)
     tratador = barramento.exportados[CAMINHO_DO_AGENTE]
     dono = barramento.DONO_DO_BLUEZ
@@ -107,7 +100,6 @@ def test_pin_e_chave_sao_recusados_e_o_que_so_mostra_passa(
 def test_o_agente_atende_sem_pedir_a_trava(
     barramento: bm.BarramentoDeMentira, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Decisão de produto: o agente NUNCA pede a trava do rádio."""
     monkeypatch.setattr(diario_do_radio, "PRAZO_DA_TRAVA_S", 0.5)
     agente = _agente(barramento)
     tratador = barramento.exportados[CAMINHO_DO_AGENTE]
@@ -156,7 +148,6 @@ def test_o_bluetoothd_que_reinicia_leva_o_registro_e_o_proximo_parear_registra(
 
 
 def test_sem_conexao_viva_o_pareamento_fica_com_o_piso() -> None:
-    """Pelo ``busctl`` não há conexão onde o agente more: quem atende é o padrão."""
     chamadas: list[list[str]] = []
 
     def executar(argumentos: list[str]) -> str:
@@ -182,7 +173,6 @@ sem_barramento = pytest.mark.skipif(
 
 @sem_barramento
 def test_pelo_gio_o_pair_e_nosso_e_o_padrao_continua_o_bt_agent(tmp_path: Path) -> None:
-    """O caminho que o produto usa, de ponta a ponta: foto, sinal, agente, ``Pair``."""
     with bm.BluezParticular(tmp_path) as bluez:
         barramento = bd.BarramentoGio(bluez.endereco)
         assert barramento.abrir(), barramento.erro
@@ -213,7 +203,6 @@ def test_pelo_gio_o_pair_e_nosso_e_o_padrao_continua_o_bt_agent(tmp_path: Path) 
 
 @sem_barramento
 def test_pelo_gio_a_janela_de_busca_e_nossa(tmp_path: Path) -> None:
-    """A busca abre na NOSSA conexão, os candidatos vêm da foto, o parear é nosso."""
     with bm.BluezParticular(tmp_path) as bluez:
         barramento = bd.BarramentoGio(bluez.endereco)
         assert barramento.abrir(), barramento.erro

@@ -1,12 +1,3 @@
-"""A entrada do produto que abre a janela: a identidade veste o processo ANTES de a janela nascer.
-
-Dois chamadores: o console script (`entrada`) e o calço `scripts/abrir_interface.py` (`abrir`).
-Nada roda no import; o piloto roda por `runpy.run_module`, depois da identidade e da guarda da
-tela. Uma janela por tela (`tomar_a_vez`); o serviço parado volta com a janela
-(`trazer_o_servico`), salvo o Parar da aba Sistema (a marca de `utils/marca_do_parar`). A versão
-mais recente baixa num fio e entra no fecho (`app/actions/versao_ao_abrir`). O porquê de cada parte
-está em `docs/research/o-porque-dos-modulos.md`, seção `abrir`.
-"""
 from __future__ import annotations
 
 import atexit
@@ -39,7 +30,6 @@ ICONE_DO_REPO = "assets/appimage/Hefesto-Dualsense4Unix.png"
 
 
 def achar_o_piloto() -> str | None:
-    """O nome do módulo do piloto, se ele existir no disco, ou `None`: sem ele não há janela."""
     return next(
         (nome for nome in CANDIDATOS_DO_PILOTO if importlib.util.find_spec(nome) is not None),
         None,
@@ -47,12 +37,10 @@ def achar_o_piloto() -> str | None:
 
 
 def achar_o_icone() -> Path | None:
-    """O PNG da logo que esta instalação trouxe, ou `None`."""
     return encontrar_arquivo_do_repo(ICONE_DO_REPO)
 
 
 def vestir_a_identidade(casa: Identidade) -> list[str]:
-    """Põe nome, classe e ícone no PROCESSO, antes da primeira janela."""
     import gi
 
     gi.require_version("Gtk", "3.0")
@@ -84,18 +72,15 @@ def vestir_a_identidade(casa: Identidade) -> list[str]:
 
 
 def nome_da_vez() -> str:
-    """O nome do lock de instância única: um por TELA."""
     tela = os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY") or "sem-tela"
     return "gui-" + re.sub(r"[^A-Za-z0-9_.-]", "_", tela)
 
 
 def a_janela_vai_para_a_tela(args: list[str]) -> bool:
-    """A janela deste processo nasce numa tela de verdade?"""
     return os.environ.get("HEFESTO_NA_TELA") == "1" and "--oculta" not in args
 
 
 def tomar_a_vez(args: list[str]) -> str | None:
-    """Toma a vez de ser A janela desta tela, no modelo *primeira vence*."""
     if not a_janela_vai_para_a_tela(args):
         return ""
     from hefesto_dualsense4unix.utils import single_instance as si
@@ -129,7 +114,6 @@ def tomar_a_vez(args: list[str]) -> str | None:
 
 
 def janelas_de_frente(janelas: list[Any]) -> list[Any]:
-    """As janelas que um pedido de vir à frente apresenta."""
     from gi.repository import Gtk
 
     return [
@@ -143,7 +127,6 @@ def janelas_de_frente(janelas: list[Any]) -> list[Any]:
 
 
 def vir_a_frente(porta: Any) -> bool:
-    """Atende os pedidos da fila da porta: apresenta a janela, com o token de quem pediu."""
     from gi.repository import Gtk
 
     from hefesto_dualsense4unix.utils import single_instance as si
@@ -160,7 +143,6 @@ def vir_a_frente(porta: Any) -> bool:
 
 
 def armar_a_volta_a_frente(nome: str) -> None:
-    """Põe a porta da janela no laço do GLib, que roda na thread da janela."""
     from gi.repository import GLib
 
     from hefesto_dualsense4unix.utils import single_instance as si
@@ -185,13 +167,6 @@ def _a_hora() -> bytes:
 
 
 class _FilaDoDiario(io.RawIOBase):
-    """O fim do ``sys.stdout`` da janela: ``write`` só enfileira, e o disco é de um fio próprio.
-
-    Cada linha ganha a hora ao entrar, fora a que já nasce com hora, a do ``structlog``. O pedaço
-    sem quebra junta até a quebra. Acima do teto sai a linha mais velha, e o diário conta quantas
-    saíram, no ponto em que saíram.
-    """
-
     def __init__(self, arquivo: BinaryIO, caminho: Path | None = None) -> None:
         super().__init__()
         self.arquivo = arquivo
@@ -261,10 +236,6 @@ class _FilaDoDiario(io.RawIOBase):
             self._girar_se_passou_do_teto()
 
     def _girar_se_passou_do_teto(self) -> None:
-        """O arquivo aberto passou do teto: o caminho vira ``.1`` e um novo nasce no caminho.
-
-        O tamanho é o do arquivo aberto, não o do caminho: o diário apagado por fora cresce no
-        arquivo aberto, e no teto nasce de novo. O giro que falha deixa uma linha por erro."""
         if self.caminho is None or os.fstat(self.arquivo.fileno()).st_size <= TETO_DO_DIARIO:
             return
         try:
@@ -284,7 +255,6 @@ class _FilaDoDiario(io.RawIOBase):
             velho.close()
 
     def escoar(self, prazo: float) -> bool:
-        """Espera a fila chegar ao disco, com o pedaço sem quebra junto. Diz se chegou."""
         with self._vez:
             if self._resto:
                 self._por(self._resto)
@@ -304,7 +274,6 @@ class _FilaDoDiario(io.RawIOBase):
 
 
 def _escoar_o_diario(fluxo: TextIO, fila: _FilaDoDiario) -> None:
-    """O fim do processo espera o disco, e o fim do processo nunca para por causa dele."""
     with contextlib.suppress(ValueError):
         fluxo.flush()
     with contextlib.suppress(ValueError):
@@ -312,7 +281,6 @@ def _escoar_o_diario(fluxo: TextIO, fila: _FilaDoDiario) -> None:
 
 
 def diario_da_janela() -> TextIO | None:
-    """O fluxo onde a janela deixa rastro, ou ``None`` se há terminal."""
     fluxo = sys.stderr
     aberto = fluxo is not None and not getattr(fluxo, "closed", False)
     if aberto and hasattr(fluxo, "isatty") and fluxo.isatty():
@@ -337,7 +305,6 @@ def diario_da_janela() -> TextIO | None:
 
 
 def abrir(argv: list[str] | None = None, *, na_tela_por_padrao: bool = False) -> int:
-    """Abre a janela: guarda da tela, saneamento, diário, vez, identidade e, por fim, o piloto."""
     args = list(sys.argv[1:] if argv is None else argv)
 
     if na_tela_por_padrao:
@@ -393,12 +360,6 @@ def abrir(argv: list[str] | None = None, *, na_tela_por_padrao: bool = False) ->
 
 
 def trazer_o_servico() -> bool:
-    """Liga o serviço parado, num fio próprio para a janela não esperar a subida. Diz se tentou.
-
-    Quem decide se liga é `a09_sistema.ativar_o_servico`, o dono do ato (sem unit, de pé ou com
-    um avulso vivo, não liga); a marca do Parar da aba Sistema segura o serviço parado. As abas se
-    importam no fio: no de quem abre, atrasavam o começo da página.
-    """
     if marca_do_parar().exists():
         print("  o serviço foi parado na aba Sistema: segue parado")
         return False
@@ -417,7 +378,6 @@ def trazer_o_servico() -> bool:
 
 
 def entrada() -> int:
-    """O console script `hefesto-dualsense4unix-gui`: a janela vai para a tela de quem pediu."""
     return abrir(na_tela_por_padrao=True)
 
 

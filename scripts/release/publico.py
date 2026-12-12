@@ -1,34 +1,4 @@
 #!/usr/bin/env python3
-"""publico.py — o bloco `publico` da sprint: o que se escreve para quem usa, lido e conferido num lugar só.
-
-A sprint inteira fica em casa. O que chega ao GitHub (a issue, a nota da release, o CHANGELOG) é só este
-bloco, um trecho cercado no corpo da sprint:
-
-    ```publico
-    titulo: O microfone de cada controle liga sozinho
-    tipo: adicionado          # adicionado | mudado | removido | corrigido
-    area: tela                # opcional; uma das áreas do rótulo «área: …» de .github/repositorio.yml
-    marco: 0.9.5.2            # opcional; um dos marcos (`milestones`) de .github/repositorio.yml
-    muda: O botão do microfone liga e desliga só o microfone daquele controle.
-    pronto: Ao apertar o botão, só o microfone daquele controle muda.
-    ```
-
-(o frontmatter da sprint é estrito e não aceita campo novo; o corpo, sim). Uma linha que começa com espaço
-continua o campo anterior. `muda` vira a linha do CHANGELOG e o corpo da issue; `pronto` é o critério da issue.
-
-A RÉGUA: todo campo passa pelas palavras que o texto público não pode ter (as de `check_texto_publico.py`,
-mais as do trabalho em equipe: mesa, agente, leva, worktree, catraca, fecho, suíte, costura, roupa), pelo VAZAMENTO (`vazamentos`: endereço de
-rádio pela forma, caminho da máquina de quem desenvolve e rastro de ferramenta) e, quando o
-`check_autoria.py` existe na árvore, pelo `check_autoria.py texto`, que nunca imprime o termo que casou. Sem a
-lista de termos, ele sai «não medido» e o bloco é reprovado: o que não se mediu não se publica. O vazamento
-não depende de lista de fora da árvore: ele vale no clone limpo e diz só o tipo do que vazou, nunca o trecho.
-
-O `muda` que diz que nada muda para quem usa não é texto público: a sprint que não muda nada para quem usa leva
-`# publico: em-casa` no frontmatter, em vez do bloco. O nome de aba que o texto cita («Na aba Conexões») tem de ser
-um dos nomes da tira de abas das páginas publicadas.
-
-    publico.py ARQUIVO...          confere o bloco de cada sprint (saída 1 se algum reprova)
-"""
 from __future__ import annotations
 
 import importlib.util
@@ -73,7 +43,6 @@ ABA_DA_TIRA = re.compile(r'<a class="aba[^"]*" href="[^"]+">([^<]+)</a>')
 
 
 def vazamentos(texto: str) -> list[str]:
-    """O tipo de cada vazamento que o texto carrega (nunca o trecho, que repetiria o vazamento)."""
     achados = []
     for nome, padrao in VAZAMENTOS:
         if padrao.search(texto):
@@ -82,8 +51,7 @@ def vazamentos(texto: str) -> list[str]:
 
 
 def abas_das_paginas(raiz: Path) -> set[str]:
-    """Os nomes da tira de abas das páginas publicadas (vazio onde não há página)."""
-    pasta = raiz / "src" / "hefesto_dualsense4unix" / "interface" / "paginas"  # (noqa-acento)
+    pasta = raiz / "src" / "hefesto_dualsense4unix" / "interface" / "paginas"
     nomes: set[str] = set()
     for pagina in sorted(pasta.glob("*.html")) if pasta.is_dir() else []:
         nomes.update(ABA_DA_TIRA.findall(pagina.read_text(encoding="utf-8")))
@@ -91,7 +59,6 @@ def abas_das_paginas(raiz: Path) -> set[str]:
 
 
 def abas_que_nao_existem(texto: str, raiz: Path) -> list[str]:
-    """Os nomes de aba que o texto cita e a tira das páginas publicadas não tem."""
     existentes = abas_das_paginas(raiz)
     if not existentes:
         return []
@@ -100,7 +67,6 @@ def abas_que_nao_existem(texto: str, raiz: Path) -> list[str]:
 
 
 def extrair(texto: str) -> dict[str, str] | None:
-    """Os campos do primeiro bloco `publico` do texto (ou None se não há bloco)."""
     achado = BLOCO.search(texto)
     if not achado:
         return None
@@ -122,7 +88,6 @@ def extrair(texto: str) -> dict[str, str] | None:
 
 
 def areas_do_arquivo(raiz: Path) -> list[str]:
-    """As áreas que o arquivo do repositório declara (o que vem depois de «área: » nos rótulos)."""
     arq = raiz / ".github" / "repositorio.yml"
     if not arq.is_file():
         return []
@@ -143,7 +108,6 @@ def _expressoes_da_casa(raiz: Path) -> list[tuple[str, re.Pattern[str]]]:
 
 
 def passa_pela_autoria(raiz: Path, texto: str) -> str | None:
-    """None se a régua de autoria aceita o texto (ou não existe na árvore); senão, o motivo curto."""
     script = raiz / "scripts" / "check_autoria.py"
     if not script.is_file():
         return None
@@ -174,19 +138,15 @@ def _marcos(raiz: Path) -> list[dict[str, str]]:
 
 
 def marcos_do_arquivo(raiz: Path) -> list[str]:
-    """Os marcos que valem: os de `milestones` sem `sai: true`."""
     return [m["titulo"] for m in _marcos(raiz) if m.get("sai") != "true"]
 
 
 def marco_que_recebe(raiz: Path, estado: str) -> str | None:
-    """O marco em que nasce a issue de uma sprint neste estado (`recebe:` do arquivo do repositório): a feita
-    no da próxima versão, a espera-teste-no-aparelho no de quem espera o aparelho e as outras no da série aberta."""
     chave = estado if estado in {"feita", "espera-teste-no-aparelho"} else "aberta"
     return next((m["titulo"] for m in _marcos(raiz) if m.get("recebe") == chave and m.get("sai") != "true"), None)
 
 
 def erros_de_texto(texto: str, raiz: Path, autoria: bool = True) -> list[str]:
-    """Os defeitos de um texto solto que vai a quem usa (o comentário de entrega, por exemplo)."""
     erros: list[str] = [f"vaza {v}: tire-o do texto" for v in vazamentos(texto)]
     for nome, padrao in _expressoes_da_casa(raiz):
         if padrao.search(texto):
@@ -199,7 +159,6 @@ def erros_de_texto(texto: str, raiz: Path, autoria: bool = True) -> list[str]:
 
 
 def validar(bloco: dict[str, str], raiz: Path, autoria: bool = True) -> list[str]:
-    """Os defeitos do bloco; lista vazia quando ele pode ir a quem usa."""
     erros: list[str] = []
     if "_erro" in bloco:
         erros.append(bloco["_erro"])

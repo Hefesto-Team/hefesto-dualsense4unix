@@ -1,4 +1,3 @@
-"""Subcomandos `hefesto-dualsense4unix status` e `hefesto-dualsense4unix battery`."""
 from __future__ import annotations
 
 import contextlib
@@ -19,16 +18,10 @@ _ROTULOS_DE_CAMPO: dict[str, str] = {
 
 
 class DaemonNaoRespondeuError(RuntimeError):
-    """O serviço aceitou a conexão e não respondeu no prazo (parado ou travado)."""
+    ...
 
 
 def _daemon_status_via_ipc() -> dict[str, Any] | None:
-    """O ``daemon.state_full``; ``None`` só com o serviço comprovadamente parado.
-
-    Serviço que ATENDE a conexão e não responde não é «fora do ar»: levanta
-    :class:`DaemonNaoRespondeuError`, e quem chama diz isso (e não abre o aparelho,
-    que o serviço travado ainda segura). Serviço que recusa sai com o motivo, rc 2.
-    """
     from hefesto_dualsense4unix.app.ipc_bridge import ATENDEU, MUDO, pedir_ao_servico
     from hefesto_dualsense4unix.cli.chamada_ao_servico import sair_se_o_servico_vive
 
@@ -42,7 +35,6 @@ def _daemon_status_via_ipc() -> dict[str, Any] | None:
 
 
 def _status_ou_sair() -> dict[str, Any] | None:
-    """O status do serviço, ou ``None`` fora do ar; serviço mudo sai com rc 1."""
     try:
         return _daemon_status_via_ipc()
     except DaemonNaoRespondeuError as exc:
@@ -51,10 +43,6 @@ def _status_ou_sair() -> dict[str, Any] | None:
 
 
 def _os_controles(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Os controles conectados, na lista que o `controller list` lê (`daemon.state_full`).
-
-    Daemon que não publica a lista, e a leitura direta do aparelho, trazem um controle só, no topo.
-    """
     lista = data.get("controllers")
     if isinstance(lista, list):
         return [c for c in lista if isinstance(c, dict) and c.get("connected")]
@@ -62,7 +50,6 @@ def _os_controles(data: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _o_controle_em_dados(controle: dict[str, Any], posicao: int) -> dict[str, Any]:
-    """Um controle como a linha e o JSON o mostram: número, cor do plástico, transporte e carga."""
     from hefesto_dualsense4unix.cli.cmd_controller import _numero_exibido
 
     nome = controle.get("nome_declarado") or controle.get("modelo")
@@ -86,7 +73,6 @@ def _o_rotulo(dados: dict[str, Any]) -> str:
 
 
 def status_cmd(como_json: bool = False) -> None:
-    """Uma linha por controle conectado (cor do plástico, transporte, bateria) e o perfil."""
     data = _status_ou_sair()
     if data is None:
         if not como_json:
@@ -113,7 +99,6 @@ def status_cmd(como_json: bool = False) -> None:
 
 
 def battery_cmd(como_json: bool = False) -> None:
-    """A bateria de cada controle conectado, uma linha por controle."""
     data = _status_ou_sair()
     if data is None:
         data = _fallback_hardware_read()
@@ -136,9 +121,6 @@ def battery_cmd(como_json: bool = False) -> None:
 
 
 def _fallback_hardware_read() -> dict[str, Any]:
-    """A leitura direta do aparelho. Sem controle aberto, devolve ``None`` em tudo o que
-    o aparelho diria: o backend de um posto vago responde bateria 0 e transporte USB,
-    e repassar isso seria inventar um controle."""
     sem_controle: dict[str, Any] = {
         "connected": False, "transport": None, "active_profile": None, "battery_pct": None,
     }

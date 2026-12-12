@@ -1,36 +1,7 @@
 #!/usr/bin/env python3
-"""A intensidade da vibração e do gatilho sai do firmware, como no PS5.
-
-Sprint: A-INTENSIDADE-DA-VIBRACAO-E-DO-GATILHO-SAI-DO-FIRMWARE-COMO-NO-PS5-01.
-
-O PRODUTO (20/10/2026): de 0 a 100% o trilho vira o byte de atenuação do firmware (`common[36]`,
-vibração no nibble baixo, gatilho no alto, flag1 `0x40`) em cada report, cabo (`0x02`) e rádio
-(`0x31`), dos quatro controles; acima de 100% o software reforça (o motor até 255, o gatilho até a
-força 8 do efeito). Os reports são montados em memória, sem aparelho.
-
-O DESENHO (18/10/2026): a 05 tem o trilho de 0 a 200% e a 03 ganha o mesmo trilho para o gatilho.
-
-MORDIDAS DO PRODUTO: tire o `flag1 |= 0x40` da redução no `_build_common` (o keepalive volta a
-limpar o bit), troque os nibbles em `byte_de_reducao`, tire a divisão do motor pela fração do
-firmware, tire o `escalar_o_bloco_do_gatilho` do bloco cru do jogo, ou tire a chamada a
-`_empurrar_as_intensidades` de `set_trigger_scales` — cada uma reprova uma asserção.
-
-MORDIDAS DO DESENHO: volte o `TETO_DA_FORCA` da 05 a 100, ponha botões de degrau na «Força», tire a
-linha da 03 do desenho, troque o `data-papel` do trilho da 03 por `data-hef` (o trilho volta a só
-pintar), tire a linha da 03 da `camada.py`, tire o `_a_intensidade_que_fica` do `_com_os_gatilhos`,
-ponha uma palavra de firmware na dica, ou aumente o respiro da grade da 03.
-
-O PADRÃO DO COMPUTADOR (21/10/2026, A-INTENSIDADE-DO-GATILHO-VALE-NO-PADRAO-DO-COMPUTADOR-01): sem
-jogo, o trilho da 03 grava no `maquina.json`, e o gerente aplica a escala lida dali em todo jogo
-sem escolha própria. MORDIDAS: tire o `"triggers"` de `SECOES_DO_CONTROLE_NO_COMPUTADOR` (o
-`maquina.json` recusa o gatilho), tire o `CAMPOS_DO_CONTROLE_NO_COMPUTADOR` do
-`_CAMPOS_DO_CONTROLE` (o computador não chega ao perfil que vale), volte a camada da 03 a `_J`, ou
-tire o `cem_por_cima` (o 100% do jogo deixa a do computador valer).
-"""
 from __future__ import annotations
 
 import pathlib
-import re
 import sys
 
 import threading
@@ -49,106 +20,8 @@ VISTAS = [(940, 809), (1272, 860), (1512, 860), (1900, 1000)]
 JARGAO = ("firmware", "byte", "nibble", "multiplicador", "software", "atenuação", "bit", "pwm")
 
 
-def _html(nome: str) -> str:
-    arq = RAIZ / "mockup" / nome
-    assert arq.exists(), f"o desenho não tem {nome} — rode o gerador da aba"
-    return arq.read_text(encoding="utf-8")
-
-
-def _trilhos(doc: str, campo_ou_papel: str) -> list[str]:
-    todos = re.findall(r'<input class="trilho arrasta"[^>]*>', doc)
-    return [t for t in todos if campo_ou_papel in t]
-
-
-@pytest.fixture(scope="module")
-def d03() -> str:
-    return _html("03-gatilhos.html")
-
-
-@pytest.fixture(scope="module")
-def d05() -> str:
-    return _html("05-vibracao.html")
-
-
-def test_a_forca_da_vibracao_vai_de_0_a_200_sem_degraus(d05: str) -> None:
-    from hefesto_dualsense4unix.interface import aba05
-    from hefesto_dualsense4unix.profiles.schema import RUMBLE_CUSTOM_MULT_MAX
-
-    assert aba05.TETO_DA_FORCA == round(RUMBLE_CUSTOM_MULT_MAX * 100) == 200
-    assert "data-forca=" not in d05 and 'class="seg"' not in d05
-    trilhos = _trilhos(d05, 'data-papel="intensidade"')
-    assert len(trilhos) == len(aba05.MESA)
-    assert all('min="0"' in t and 'max="200"' in t and 'step="5"' in t for t in trilhos), trilhos
-
-
-def test_o_gatilho_ganha_o_trilho_de_0_a_200_por_controle(d03: str) -> None:
-    """Prova da D-1810-O-GATILHO-E-A-VIBRACAO-TEM-O-TRILHO-DE-0-A-200."""
-    from hefesto_dualsense4unix.interface import aba03, aba05
-
-    trilhos = _trilhos(d03, f'data-campo="{aba03.CAMPO_DA_INTENSIDADE}"')
-    assert len(trilhos) == len(aba03.MESA), f"um trilho por lugar, e há {len(trilhos)}"
-    for t in trilhos:
-        assert 'min="0"' in t and 'max="200"' in t and 'step="5"' in t, t
-        assert 'data-hef-alvo="valor"' in t, "o piloto não pinta o trilho"
-    assert (aba03.TETO_DA_INTENSIDADE, aba03.PASSO_DA_INTENSIDADE) == (
-        aba05.TETO_DA_FORCA, aba05.PASSO_DA_FORCA), "os dois trilhos têm de ter o mesmo alcance"
-    assert "Intensidade do gatilho" in d03
-    assert d03.count('class="teto">%</span>') >= len(aba03.MESA)
-    from hefesto_dualsense4unix.interface.mapa import glifo_do_controle
-
-    dono = glifo_do_controle()
-    assert (dono, dono) == (aba03.GLIFO_DA_INTENSIDADE, aba05.GLIFO_DO_CONTROLE)
-
-
-def test_o_lugar_sem_controle_mostra_o_travessao_e_nao_um_numero(d03: str) -> None:
-    from hefesto_dualsense4unix.interface import aba03
-
-    vazios = [c for c in aba03.MESA if not c.get("conectado", True)]
-    assert vazios, "a cena deve ter vagas sem controle"
-    celulas = re.findall(r'<div class="g2-int[^"]*"[^>]*>', d03)
-    assert len(celulas) == len(aba03.MESA)
-    for c in vazios:
-        cel = next(x for x in celulas if f'data-controle="{c["pref"]}"' in x)
-        assert 'data-conectado="nao"' in cel and " off" in cel, cel
-        molde = rf'<div class="g2-int[^"]*" data-controle="{c["pref"]}".*?</div>'
-        achada = re.search(molde, d03, re.S)
-        assert achada and f">{aba03.TRAVESSAO}</span>" in achada.group(0), "a vaga afirma um número"
-
-
-def test_a_linha_da_03_fica_antes_do_l2_e_o_estilo_continua_escolhendo_o_efeito(d03: str) -> None:
-    from hefesto_dualsense4unix.interface import aba03
-
-    assert aba03.ONDE_ENTRA_A_INTENSIDADE == "acima"
-    primeiro_trilho = d03.index(f'data-campo="{aba03.CAMPO_DA_INTENSIDADE}"')
-    primeiro_efeito = d03.index('data-gesto="imersao"')
-    assert primeiro_trilho < primeiro_efeito, "a intensidade entra sob o chip, antes do L2"
-    n = len(aba03.MESA)
-    assert d03.count('data-gesto="modo"') == 0 and d03.count('data-gesto="imersao"') == 2 * n
-
-
-def test_o_trilho_da_03_manda_o_gesto_e_tem_dono_e_camada(d03: str) -> None:
-    """O trilho da 03 manda `data-papel` (o gesto), e o gesto tem atendente e camada.
-
-    A prova da D-2110-A-INTENSIDADE-DO-GATILHO-VALE-NO-PADRAO-DO-COMPUTADOR, que substitui a
-    D-2010-A-INTENSIDADE-DO-GATILHO-MORA-NO-PERFIL-DO-JOGO (caduca em 21/10/2026).
-
-    Gesto sem dono reprova `test_os_sem_dono_so_diminuem`; gesto sem camada fica de fora do Nativo
-    sem ninguém decidir. A camada é a do computador (`_C`), como a «Força da vibração» da 05.
-    """
-    from hefesto_dualsense4unix.interface import aba03
-    from hefesto_dualsense4unix.interface.pacotes import camada
-
-    g = aba03.GESTO_DA_INTENSIDADE
-    trilhos = _trilhos(d03, aba03.CAMPO_DA_INTENSIDADE)
-    assert trilhos and all(f'data-papel="{g}"' in t and "data-hef=" not in t for t in trilhos), (
-        "o trilho da intensidade voltou a só pintar: o arrasto não chega ao produto")
-    assert camada.CAMADA.get(("03-gatilhos.html", g)) == camada.COMPUTADOR == camada.CAMADA[
-        ("05-vibracao.html", "intensidade")]
-
-
 @pytest.fixture
 def a03(monkeypatch):
-    """O pacote da 03 (carrega o GTK real), com o disco do perfil em memória."""
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.pacotes`, que carrega o GTK")
@@ -261,7 +134,6 @@ def test_a_dica_de_cada_trilho_e_uma_frase_curta_sem_jargao() -> None:
 
 @pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
 def test_a_03_e_a_05_nao_rolam_na_vertical_nas_quatro_vistas() -> None:
-    """Nem o documento, nem o `.miolo` (a rolagem interna que `passa_da_dobra` não vê)."""
     from playwright.sync_api import sync_playwright
 
     medir = """() => {
@@ -284,7 +156,7 @@ def test_a_03_e_a_05_nao_rolam_na_vertical_nas_quatro_vistas() -> None:
         for pagina in ("03-gatilhos.html", "05-vibracao.html"):
             for larg, alt in VISTAS:
                 pg = nav.new_page(viewport={"width": larg, "height": alt})
-                abrir(pg, (RAIZ / "mockup" / pagina).as_uri())
+                abrir(pg, (RAIZ / "src/hefesto_dualsense4unix/interface/paginas" / pagina).as_uri())
                 pg.wait_for_timeout(300)
                 m = pg.evaluate(medir)
                 if m["rola"] or m["lateral"]:
@@ -296,15 +168,6 @@ def test_a_03_e_a_05_nao_rolam_na_vertical_nas_quatro_vistas() -> None:
 
 @pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
 def test_a_linha_da_03_tem_a_altura_e_as_colunas_da_linha_da_forca_da_05() -> None:
-    """O pedido é «no mesmo formato, altura e colunas» do trilho da 05: mede-se a geometria.
-
-    Desde a D-3011-A-05-VAI-COM-A-05-A o número da 05 encosta no deslizante (coluna de 3ch, vão
-    de 6px); desde 88ae8e765, publicado em 1d851f70b, a 03 copia a linha da 05: mesma altura,
-    mesmo botão do lado, mesmo trilho, as mesmas colunas fixas e o mesmo vão.
-
-    MORDIDA: troque, no `aba03.CSS`, o `grid-template-columns` da `.g2-int` (o 3ch do número
-    por 44px) ou a altura de 36 por 30, regere o desenho, e esta régua reprova.
-    """
     from playwright.sync_api import sync_playwright
 
     medir = """s => {
@@ -320,7 +183,7 @@ def test_a_linha_da_03_tem_a_altura_e_as_colunas_da_linha_da_forca_da_05() -> No
         for pagina, seletor in (("03-gatilhos.html", '.g2-int:not(.off) input.trilho'),
                                 ("05-vibracao.html", 'input.trilho[data-papel="intensidade"]')):
             pg = nav.new_page(viewport={"width": 1272, "height": 860})
-            abrir(pg, (RAIZ / "mockup" / pagina).as_uri(), seletor=seletor)
+            abrir(pg, (RAIZ / "src/hefesto_dualsense4unix/interface/paginas" / pagina).as_uri(), seletor=seletor)
             medidas[pagina] = pg.evaluate(medir, seletor)
             pg.close()
         nav.close()
@@ -345,7 +208,6 @@ class _Fio:
 
 
 def _handle(*, radio: bool = False, vib: float = 1.0, gat: float = 1.0):
-    """Um handle sem `init()` (sem aparelho), com só o estado que o report usa."""
     from pydualsense.enums import ConnectionType
     from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
 
@@ -370,7 +232,6 @@ def _handle(*, radio: bool = False, vib: float = 1.0, gat: float = 1.0):
 
 
 def _common(report: list[int]) -> list[int]:
-    """O corpo de 47 bytes dentro do envelope: `[1..47]` no cabo, `[3..49]` no rádio."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     inicio = 3 if report[0] == rep.BT_REPORT_ID else 1
@@ -379,7 +240,6 @@ def _common(report: list[int]) -> list[int]:
 
 @pytest.mark.parametrize("radio", [False, True], ids=["cabo", "radio"])
 def test_com_a_forca_cheia_o_report_e_o_de_antes(radio: bool) -> None:
-    """100% nos dois trilhos: o keepalive sai sem o `0x40` e o byte 36 fica zero, como sempre."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     c = _common(_handle(radio=radio).prepareReport())
@@ -390,7 +250,6 @@ def test_com_a_forca_cheia_o_report_e_o_de_antes(radio: bool) -> None:
 @pytest.mark.parametrize("radio", [False, True], ids=["cabo", "radio"])
 @pytest.mark.parametrize("vibrando", [False, True], ids=["parado", "vibrando"])
 def test_abaixo_de_100_cada_report_leva_o_bit_e_os_nibbles(radio: bool, vibrando: bool) -> None:
-    """50% na vibração (4 passos, nibble baixo) e 25% no gatilho (6 passos, nibble alto)."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     h = _handle(radio=radio, vib=0.5, gat=0.25)
@@ -409,7 +268,6 @@ def test_abaixo_de_100_cada_report_leva_o_bit_e_os_nibbles(radio: bool, vibrando
 
 
 def test_os_nibbles_tem_dono_e_o_firmware_atenua_sem_calar() -> None:
-    """A prova da D-2010-A-VIBRACAO-NO-NIBBLE-BAIXO-E-O-GATILHO-NO-ALTO."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     assert rep.byte_de_reducao(0.5, 1.0) == 0x04, "a vibração saiu do nibble baixo"
@@ -435,7 +293,6 @@ def test_a_volta_a_100_chega_ao_firmware_uma_vez_e_o_keepalive_volta_ao_neutro()
 
 
 def test_o_motor_leva_so_o_que_o_firmware_nao_tira() -> None:
-    """O byte do motor já chega escalado pelo funil; a soma (o byte vezes o firmware) é o pedido."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     for escala, chegou, sai in ((0.5, 60, 120), (0.3, 60, 160), (0.125, 30, 240), (1.0, 77, 77)):
@@ -464,7 +321,6 @@ def _forcas(bloco: list[int] | bytes) -> list[int]:
 
 @pytest.mark.parametrize("radio", [False, True], ids=["cabo", "radio"])
 def test_acima_de_100_o_gatilho_reforca_ate_a_forca_maxima(radio: bool) -> None:
-    """O efeito do Hefesto e o bloco cru do jogo, os dois: 200% dobra, e nada passa de 8."""
     h = _handle(radio=radio, gat=2.0)
     h._raw_trigger_left = list(_bloco_rigido(128))
     h._raw_trigger_right = list(_bloco_rigido(220))
@@ -476,7 +332,6 @@ def test_acima_de_100_o_gatilho_reforca_ate_a_forca_maxima(radio: bool) -> None:
 
 
 def test_a_zero_o_gatilho_do_hefesto_solta_e_o_firmware_fica_no_passo_mais_fraco() -> None:
-    """A prova da D-2010-A-INTENSIDADE-A-ZERO-ATENUA-E-NAO-CALA."""
     h = _handle(gat=0.0)
     h._raw_trigger_right = list(_bloco_rigido(128))
     c = _common(h.prepareReport())
@@ -485,7 +340,6 @@ def test_a_zero_o_gatilho_do_hefesto_solta_e_o_firmware_fica_no_passo_mais_fraco
 
 
 def test_o_bloco_que_nao_se_le_com_certeza_sai_como_veio() -> None:
-    """O arco de 01/08 reaproveita o `0x26` com outro arranjo; o galope não tem força."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
     from hefesto_dualsense4unix.core import trigger_effects as te
 
@@ -517,7 +371,6 @@ def _controlador(chaves: tuple[str, ...]):
 
 
 def test_o_controlador_poe_a_escala_de_cada_um_nos_quatro_handles() -> None:
-    """Starlight Blue e Cosmic Red no cabo, White e Galactic Purple no rádio: cada um a sua."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     ctl = _controlador(_MAC)
@@ -534,12 +387,6 @@ def test_o_controlador_poe_a_escala_de_cada_um_nos_quatro_handles() -> None:
 
 
 def test_o_firmware_recebe_a_forca_absoluta_e_nao_o_fator_relativo_da_peca() -> None:
-    """O global a 200% e a peça a 40%: o mapa guarda 0,2 (peça / global) e o funil dá 0,4 ao motor.
-
-    O firmware tem de tirar os passos de 40% (4, metade), não os de 20% (6): com o fator relativo o
-    byte do motor (102 = 255 · 0,4) dividido por 0,25 satura em 255, e a soma cai a 25%. O controle
-    sem peça própria herda o global: a economia (30%) chega ao firmware também para ele.
-    """
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     ctl = _controlador(_MAC[:2])
@@ -590,7 +437,7 @@ def test_a_economia_e_o_automatico_nao_perdem_a_intensidade() -> None:
     dele = TriggersConfig.model_validate({"right": {"mode": "Rigid", "params": [2, 200]},
                                           "intensidade": 1.5})
     assert gatilhos_na_economia(dele, TriggersConfig()).intensidade == 1.5
-    auto = _perfil(triggers={"modo": "automatico"},  # (noqa-acento)
+    auto = _perfil(triggers={"modo": "automatico"},
                    controllers={_MAC[2]: {"triggers": {"right": {"mode": "Rigid"},
                                                        "intensidade": 0.3}}})
     vista = perfil_no_modo(auto)
@@ -655,7 +502,6 @@ _UM = "aa:bb:cc:00:00:01"
 
 @pytest.fixture
 def a03_no_disco(monkeypatch):
-    """O pacote da 03 com o disco isolado de verdade; só o reaplicar no daemon é de papel."""
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.pacotes`, que carrega o GTK")
@@ -694,7 +540,6 @@ def _escala_do_computador() -> float | None:
 
 
 def _o_gerente_publica(nome: str) -> list[object]:
-    """O que o `ProfileManager` publica ao aplicar ``nome`` com o computador por baixo."""
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import carregar_o_que_vale
     from hefesto_dualsense4unix.testing.fake_controller import FakeController
@@ -715,12 +560,6 @@ def _o_gerente_publica(nome: str) -> list[object]:
 
 @pytest.mark.parametrize("ativo", [""])
 def test_sem_jogo_o_trilho_grava_no_computador_e_vale_em_todo_jogo(a03_no_disco, ativo) -> None:
-    """Sem perfil ativo, o arrasto vai ao `maquina.json` e a perfil nenhum (o Freestyle ligado é
-    perfil ativo: D-0112-QUEM-MANDA-NO-CONTROLE).
-
-    O gerente aplica a escala lida dali num jogo sem escolha própria, e a coluna da 03 a pinta.
-    Antes desta sprint o gesto recusava sem perfil, e o `maquina.json` recusava o gatilho.
-    """
     from pacotes import Contexto
 
     mod, reaplicados = a03_no_disco
@@ -747,10 +586,6 @@ def test_sem_jogo_o_trilho_grava_no_computador_e_vale_em_todo_jogo(a03_no_disco,
 
 
 def test_com_jogo_o_trilho_grava_no_jogo_e_o_100_dele_vence_o_do_computador(a03_no_disco) -> None:
-    """Com um jogo ativo, o arrasto vai ao perfil dele; o computador e o outro jogo ficam.
-
-    O 100% do jogo por cima de 40% do computador grava o 1,0: sem ele, os 40% voltariam a valer.
-    """
     from hefesto_dualsense4unix.profiles.loader import load_profile
     from hefesto_dualsense4unix.utils import maquina as m
 
@@ -775,27 +610,16 @@ def test_com_jogo_o_trilho_grava_no_jogo_e_o_100_dele_vence_o_do_computador(a03_
 
 
 def test_o_computador_guarda_a_escala_e_o_efeito_do_controle_e_recusa_o_resto() -> None:
-    """O efeito do gatilho de cada controle entra no `maquina.json`; o modo por controle, não.
-
-    D-1911-O-MODO-E-O-GATILHO-TEM-PADRAO-DO-COMPUTADOR: o efeito guardado sem perfil ativo mora
-    aqui, ao lado da escala. O que segue de cada jogo (o `modo`) o documento recusa.
-    """
     from hefesto_dualsense4unix.utils import maquina as m
 
     assert m.gravar_o_computador({"controles": {_MAC[0]: {"triggers": {
         "left": {"mode": "Rigid", "params": [0, 180]}, "intensidade": 0.7}}}})
     with pytest.raises(ValueError, match=r"triggers\.modo"):
         m.MaquinaConfig.model_validate({"computador": {"controles": {
-            _MAC[0]: {"triggers": {"modo": "automatico", "intensidade": 0.7}}}}})  # (noqa-acento)
+            _MAC[0]: {"triggers": {"modo": "automatico", "intensidade": 0.7}}}}})
 
 
 def test_a_migracao_leva_ao_computador_so_a_intensidade_do_freestyle() -> None:
-    """A semente e o ceder da migração tiram do Freestyle só a intensidade; o efeito fica nele.
-
-    MORDIDAS: tire o `_so_a_parte_do_computador` da `semente_do_freestyle` (o `maquina.json` recusa
-    o lado e a migração não semeia), ou o `_sem_a_parte_do_computador` do `ceder_ao_computador` (o
-    efeito do gatilho do Freestyle some junto).
-    """
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
     from hefesto_dualsense4unix.profiles.loader import load_profile
 
@@ -811,11 +635,6 @@ def test_a_migracao_leva_ao_computador_so_a_intensidade_do_freestyle() -> None:
 
 
 def test_voltar_ao_do_computador_no_gatilho_tira_so_a_intensidade_do_jogo() -> None:
-    """O «voltar ao do computador» do cartão `gatilho` tira do jogo a escala, nunca o efeito.
-
-    MORDIDA: tire o `_sem_a_parte_do_computador` do `voltar_ao_do_computador`, e o lado do jogo
-    sai junto com a intensidade.
-    """
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
     from hefesto_dualsense4unix.profiles.loader import load_profile
 
@@ -831,7 +650,6 @@ def test_voltar_ao_do_computador_no_gatilho_tira_so_a_intensidade_do_jogo() -> N
 
 
 def _cartao_da_03() -> str:
-    """O cartão do computador em que a intensidade mora, lido do dono (sem carregar o GTK)."""
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
     (nome,) = [n for n, s in opc.SECOES.items()

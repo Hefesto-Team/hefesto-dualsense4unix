@@ -1,11 +1,3 @@
-"""Checks de infra read-only para auto-diagnóstico no boot.
-
-FEAT-SYSTEM-AUTOREPAIR-BOOT-01: espelha em Python parte do `scripts/doctor.sh`,
-focado no que vale AVISAR ao usuário no boot do daemon (udev de hotplug
-desatualizado, WirePlumber sequestrando o microfone do DualSense). NUNCA levanta
-e NUNCA roda sudo/reparo — apenas detecta e devolve mensagens com o comando
-sugerido. O reparo de fato fica a cargo do usuário (`doctor --fix`).
-"""
 from __future__ import annotations
 
 import contextlib
@@ -53,7 +45,6 @@ def _conselho_do_host(relpath: str, como_root: bool, reserva: str | None = None)
 
 
 def _udev_hotplug_outdated() -> bool:
-    """True se alguma regra 73/74 instalada cita a unit de hotplug ERRADA."""
     for rule in _UDEV_RULES:
         try:
             text = Path(rule).read_text(encoding="utf-8")
@@ -68,34 +59,10 @@ _CHAVE_DA_FONTE_CONFIGURADA = "default.configured.audio.source"
 
 
 def fonte_configurada_do_wireplumber() -> str | None:
-    """O microfone padrão que alguém ESCOLHEU e o WirePlumber gravou, ou `None`.
-
-    É o `default.configured.audio.source` do `default-nodes`: o que um
-    `pactl set-default-source` (nosso ou de qualquer outro programa) ou a
-    escolha nas configurações de som deixou gravado. O WirePlumber o devolve
-    sozinho quando aquele nó reaparece — é por isso que ele é a escolha do usuário,
-    e não o ativo de agora.
-
-    **UM LEITOR SÓ DESTE ARQUIVO no lado Python.** O aviso de boot
-    (`_wireplumber_hijacks_mic`) e o nascimento do microfone
-    (`daemon/subsystems/hotkey._a_escolha_gravada_e_de_outro_controle`) fazem
-    a mesma pergunta ao mesmo disco; duas leituras seriam duas réguas sobre o
-    mesmo estado. O caminho é o mesmo dos donos do shell (`doctor.sh`,
-    `fix_wireplumber_default_source.sh`: `${HOME}/.local/state/...`).
-
-    `None` quando não há escolha gravada (a máquina nova, que nunca escolheu),
-    ou quando o arquivo não se deixa ler. Nunca levanta.
-    """
     return escolha_configurada_do_wireplumber(_CHAVE_DA_FONTE_CONFIGURADA)
 
 
 def escolha_configurada_do_wireplumber(chave_pedida: str) -> str | None:
-    """O valor de ``chave_pedida`` no `default-nodes` do WirePlumber, ou `None`.
-
-    O leitor único do arquivo: a fonte (``default.configured.audio.source``,
-    :func:`fonte_configurada_do_wireplumber`) e a saída
-    (``default.configured.audio.sink``) que alguém escolheu. Nunca levanta.
-    """
     estado = Path.home() / ".local/state/wireplumber/default-nodes"
     try:
         linhas = estado.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -109,17 +76,11 @@ def escolha_configurada_do_wireplumber(chave_pedida: str) -> str | None:
 
 
 def _wireplumber_hijacks_mic() -> bool:
-    """True se o WirePlumber fixou o DualSense como fonte de áudio padrão."""
     fonte = fonte_configurada_do_wireplumber()
     return fonte is not None and "dualsense" in fonte.lower()
 
 
 def _dir_dos_dropins() -> Path:
-    """Onde o `fix_wireplumber_default_source.sh` põe os drop-ins 51/52/53/54.
-
-    O script grava em `$HOME/.config`, então esta pergunta também parte dali. Quem
-    decide a pasta e a forma (SPA-JSON ou Lua) é `xdg_paths`.
-    """
     from hefesto_dualsense4unix.utils.xdg_paths import (
         wireplumber_forma,
         wireplumber_pasta_da_forma,
@@ -129,38 +90,11 @@ def _dir_dos_dropins() -> Path:
 
 
 def _marca_do_gesto_do_mic() -> Path:
-    """O arquivo em que quem PEDIU o mic do controle deixou o gesto gravado."""
     estado = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
     return Path(estado) / "hefesto-dualsense4unix" / "mic-do-dualsense-pedido.conf"
 
 
 def _dualsense_mic_intended() -> bool:
-    """True quando o mic do DualSense ser a fonte padrão é o que a pessoa PEDIU.
-
-    **O DEFEITO, medido em 16/09/2026 na máquina do usuário.** Esta função perguntava
-    a UMA variável de ambiente, e só a essa — enquanto o `doctor.sh` responde à
-    MESMA pergunta com CINCO degraus (`_prefere_mic_do_dualsense`). Duas fontes
-    de verdade para a mesma decisão, e esta lia a mais fraca: o daemon sobe pelo
-    systemd com `Environment=PYTHONUNBUFFERED=1` e mais nada, então a variável
-    **nunca chega aqui** por esse caminho.
-
-    O estado em que os dois se contradizem não é hipotético — é o que o próprio
-    instalador produz. Quem roda `install.sh --keep-dualsense-mic` sai com a
-    marca do gesto gravada (`install.sh:4039`) e SEM o drop-in 51, e então:
-
-        doctor.sh ....... [OK] microfone ativo é o DualSense (foi pedido)
-        system_check .... WirePlumber fixou o DualSense — rode doctor.sh --fix
-
-    O produto mandava desfazer a escolha que a pessoa acabara de fazer no
-    instalador, a cada boot do daemon — e `--fix` instala o 51, que rebaixa
-    justamente o microfone pedido. **Quem usa o mic do controle por
-    acessibilidade seguiria a instrução do produto e perderia o microfone.**
-
-    A cura é a regra da casa, sem novidade: *quando um valor tem dono, a régua
-    PERGUNTA ao dono*. Os cinco degraus abaixo são os do `doctor.sh`, na mesma
-    ordem e pela mesma razão — a ordem é a hierarquia de quem manda, e o último
-    degrau é o que diz que **"não sei" nunca é "o usuário pediu"**.
-    """
     from hefesto_dualsense4unix.utils.xdg_paths import wireplumber_nome_do_dropin
 
     conf = _dir_dos_dropins()
@@ -176,14 +110,6 @@ def _dualsense_mic_intended() -> bool:
 
 
 def _dualsenses_no_cabo_sem_ucm() -> list[str]:
-    """Os nomes longos das placas de DualSense no cabo que o UCM não alcança.
-
-    O mesmo teste do `check_ucm_do_dualsense` do `doctor.sh`: o
-    `scripts/install_ucm_dualsense.sh` grava um gancho por controlador USB em
-    `conf.d/USB-Audio/<nome longo>.conf`, e uma placa sem o gancho abre sem o
-    sink `…HiFi__Speaker__sink` — o jogo da Sony pelo Proton não vibra. Uma
-    distro sem `ucm.conf` não tem o que armar, e fica calada.
-    """
     raiz = Path(_RAIZ_UCM)
     if not (raiz / "ucm.conf").is_file():
         return []
@@ -211,7 +137,6 @@ def _conselho_do_doctor() -> str:
 
 
 def system_warnings() -> list[str]:
-    """Avisos de infra para o boot. Read-only; nunca levanta, nunca usa sudo."""
     warnings: list[str] = []
     try:
         if _udev_hotplug_outdated():
@@ -242,7 +167,6 @@ LINHA_EMULACAO_SEM_MODULO = "emulação de mouse e teclado: módulo uinput ausen
 
 
 def emulacao_sem_modulo() -> str | None:
-    """A linha que diz a falta do módulo `uinput`, ou `None` com ele presente; nunca levanta."""
     try:
         presente = importlib.util.find_spec("uinput") is not None
     except (ImportError, ValueError):
@@ -264,13 +188,6 @@ def permissao_de_ler_a_entrada(
     abrir: Callable[[str], Any] | None = None,
     declarados: Any = None,
 ) -> tuple[str, str]:
-    """``(tag, mensagem)`` de «o Hefesto lê os aparelhos declarados no «Usar como botões de»?».
-
-    Só o aparelho declarado (o ``acionadores`` do ``maquina.json``) se mede, e pelo mesmo dono
-    da 08 e do daemon (``utils.maquina.abrir_o_aparelho_de_entrada``, que nunca prende e pede o
-    nó ao broker quando o sistema não deixa abrir). Sem declaração, ``[INFO]``; ``[WARN]`` só
-    quando um aparelho declarado e ligado não abre, com o nome dele e o que conferir.
-    """
     from hefesto_dualsense4unix.utils import maquina
 
     if declarados is None:
@@ -299,15 +216,6 @@ def permissao_de_ler_a_entrada(
 def contrato_do_pad_em_usb(
     *, raiz_modulos: str = "/sys/module", lib_modules: str | None = None
 ) -> list[str]:
-    """Os contratos do kernel que faltam para o pad nascer em USB; [] = nenhum.
-
-    O-PAD-VIRTUAL-E-O-SOM-DELE-NASCEM-NO-MESMO-USB-01 (07/10/2026). É a
-    pergunta de `pad_usb.contrato_que_falta`, importada e não redigitada: o
-    daemon (`uhid_gamepad.CONTRATO_QUE_FALTA`) e o `doctor.sh` a fazem por
-    aqui. Sem o contrato o pad nasce uhid, sem pai USB, e o jogo com a
-    biblioteca da Sony pode não casar o som com o controle. Nunca levanta: o
-    que não se lê volta como «não sei» (``["?"]``).
-    """
     try:
         from hefesto_dualsense4unix.integrations import pad_usb
 
@@ -317,12 +225,6 @@ def contrato_do_pad_em_usb(
 
 
 def vagas_do_pad_em_usb(*, raiz_modulos: str = "/sys/module") -> tuple[int | None, int]:
-    """``(vagas do usbip_vudc no ar, o teto do produto)``; None = o módulo fora do ar.
-
-    O ``modprobe num=8`` do broker não troca o ``num`` de um módulo já
-    carregado: com menos vagas que o teto, o pad que sobra nasce uhid, sem par.
-    Nunca levanta.
-    """
     try:
         import os
 
@@ -349,8 +251,6 @@ ESPERA_DO_AVISO_DAS_CURAS_S = 10.0
 
 
 def avisar_da_infra_no_boot(dormir: Callable[[float], Any] | None = None) -> None:
-    """O aviso de infra do boot, fora do laço do daemon: o diário e, para a cura da casa que
-    caiu, a notificação, que espera a sessão gráfica em até seis tentativas."""
     import time
 
     from hefesto_dualsense4unix.integrations import curas_da_casa

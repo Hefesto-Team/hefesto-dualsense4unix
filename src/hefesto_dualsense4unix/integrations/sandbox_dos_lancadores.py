@@ -1,4 +1,3 @@
-"""O que o Flatpak deixa entrar no lançador — LANCADORES-ZERO-01 §5.4, 09/09/2026."""
 from __future__ import annotations
 
 import configparser
@@ -17,7 +16,6 @@ _MARCA_DO_EXPORT = "flatpak/exports/"
 
 
 def app_id_do_atalho(onde: str | Path | None) -> str:
-    """O `app-id` do flatpak que publicou este `.desktop`, ou `""`."""
     if not onde:
         return ""
     texto = str(onde)
@@ -27,7 +25,6 @@ def app_id_do_atalho(onde: str | Path | None) -> str:
 
 
 def _ini(caminho: Path) -> configparser.ConfigParser | None:
-    """O arquivo lido, ou `None` — e NUNCA levanta."""
     cfg = configparser.ConfigParser(strict=False, interpolation=None)
     cfg.optionxform = str  # type: ignore[method-assign,assignment]
     try:
@@ -39,7 +36,6 @@ def _ini(caminho: Path) -> configparser.ConfigParser | None:
 
 def _lista(cfg: configparser.ConfigParser | None, secao: str, chave: str
            ) -> list[str]:
-    """Os itens de um valor `a;b;c;` do Flatpak, sem os vazios."""
     if cfg is None or not cfg.has_option(secao, chave):
         return []
     return [x.strip() for x in cfg.get(secao, chave).split(";") if x.strip()]
@@ -47,8 +43,6 @@ def _lista(cfg: configparser.ConfigParser | None, secao: str, chave: str
 
 @dataclass(frozen=True)
 class Permissao:
-    """O que a caixa de UM aplicativo deixa entrar."""
-
     app_id: str
     estado: str = NAO_INSTALADO
     dispositivos: tuple[str, ...] = ()
@@ -67,7 +61,6 @@ def _raizes(lar: Path, raiz_sistema: Path | None) -> tuple[Path, Path]:
 
 def permissao_de(app_id: str, lar: Path | None = None,
                  raiz_sistema: Path | None = None) -> Permissao:
-    """A caixa deste aplicativo: o que o pacote pede **mais** o que o usuário mudou."""
     lar = Path.home() if lar is None else lar
     usuario, sistema = _raizes(lar, raiz_sistema)
     meta = None
@@ -104,7 +97,6 @@ def permissao_de(app_id: str, lar: Path | None = None,
 
 def app_ids_instalados(atalhos: tuple[str, ...], lar: Path | None = None,
                        raiz_sistema: Path | None = None) -> tuple[str, ...]:
-    """Os `app-id` desta lista que o Flatpak instalou NESTA máquina."""
     fora: list[str] = []
     for a in atalhos:
         if "." not in a or a in fora:
@@ -117,7 +109,6 @@ def app_ids_instalados(atalhos: tuple[str, ...], lar: Path | None = None,
 def app_ids_do_cartao(atalhos: tuple[str, ...], onde: str | Path | None = None,
                       lar: Path | None = None,
                       raiz_sistema: Path | None = None) -> tuple[str, ...]:
-    """As caixas que UM cartão da aba 07 representa."""
     fora = [x for x in (app_id_do_atalho(onde),) if x]
     for a in app_ids_instalados(atalhos, lar, raiz_sistema):
         if a not in fora:
@@ -127,13 +118,10 @@ def app_ids_do_cartao(atalhos: tuple[str, ...], onde: str | Path | None = None,
 
 @dataclass(frozen=True)
 class RespostaDoFlatpak:
-    """O que o cartão «Flatpak» diz — a soma das caixas dos lançadores achados."""
-
     permissoes: tuple[Permissao, ...] = ()
 
     @property
     def dentro(self) -> tuple[Permissao, ...]:
-        """As que o Flatpak instalou — as únicas sobre as quais há o que dizer."""
         return tuple(p for p in self.permissoes if p.estado != NAO_INSTALADO)
 
     @property
@@ -142,7 +130,6 @@ class RespostaDoFlatpak:
 
     @property
     def resumo(self) -> str:
-        """A linha do cartão. Vazia quando não há lançador nenhum em caixa."""
         n = len(self.dentro)
         if not n:
             return ""
@@ -155,7 +142,6 @@ class RespostaDoFlatpak:
 
 def resposta_do_flatpak(app_ids: tuple[str, ...], lar: Path | None = None,
                         raiz_sistema: Path | None = None) -> RespostaDoFlatpak:
-    """As caixas dos lançadores que a aba ACHOU, na ordem em que os achou."""
     vistos: list[str] = []
     for a in app_ids:
         if a and a not in vistos:

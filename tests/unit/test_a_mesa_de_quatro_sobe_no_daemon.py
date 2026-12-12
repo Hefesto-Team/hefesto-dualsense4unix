@@ -1,35 +1,3 @@
-"""A cena de quatro jogadores no daemon, em cada mistura de `MISTURAS`, cada um com o SEU som.
-
-A CENA, com as palavras (10/09/2026)
-------------------------------------------
-    *"imagina que estejam jogando um fps com 4 players local (3 por bt … + um
-    no cabo) … o canal de som sfx (a cada tiro dado o som do tiro efeito
-    sonoro sai pra cada controle), e cada controle com seu microfone
-    individual funcionando."*
-
-Esta régua mede a metade de SAÍDA dessa cena no produto: sobe um `Daemon` de
-verdade com quatro DualSense no sysfs, e olha o que chegou ao `pactl` e às
-pontes de rádio. Não é ensaio — nenhum byte vai a aparelho nenhum — mas é o
-degrau que faltava depois de `MONTOU`: **existe linha de produção que constrói
-uma ponte por controle.**
-
-O QUE A RÉGUA TRAVA, e cada item já foi um defeito nesta casa
-----------------------------------------------------------
-1. **os QUATRO ganham nó** — não o primário, não "o que estiver no cabo";
-2. **cada nó tem nome próprio** (`hefesto_som_<hex6>` do `uniq`): quatro
-   entradas de nome igual na lista de som do usuário é o defeito de 07/09;
-3. **cada um do rádio ganha UMA ponte**, com o hidraw daquele controle —
-   uma ponte compartilhada manda o som do P2 no alto-falante do P1;
-4. **o do cabo NÃO ganha ponte de rádio**, e ainda assim tem rota;
-5. **nenhum nó nasce sumidouro**: todo `module-null-sink` publicado tem
-   loopback (cabo) ou ponte (rádio) ao lado.
-
-A MORDIDA
-----------
-Tire `self._casar_as_pontes(alvos)` de `AltoFalanteSubsystem._reconciliar` e o
-item 3 reprova. Tire a guarda *sem rota, sem nó* de
-`GerenciadorDeNosDeSom.reconciliar` e faça a ponte falhar: o item 5 reprova.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -72,7 +40,6 @@ _PRODUTO = 0x0CE6
 
 
 def _forjar_sysfs(raiz: Path, quatro: tuple[tuple[str, str], ...]) -> Path:
-    """Uma árvore `/sys/class/hidraw` com os quatro. Nada aqui existe no disco do usuário."""
     classe = raiz / "hidraw"
     classe.mkdir(parents=True)
     for n, (uniq, transporte) in enumerate(quatro):
@@ -108,7 +75,6 @@ def _config() -> DaemonConfig:
 @pytest.fixture(params=list(MISTURAS.values()), ids=list(MISTURAS))
 def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
          request: pytest.FixtureRequest) -> Iterator[dict[str, Any]]:
-    """Os quatro no sysfs, numa das misturas, o `pactl` gravado e o rádio sem tocar em aparelho."""
     from hefesto_dualsense4unix.integrations import alto_falante_bt as af
     from hefesto_dualsense4unix.integrations import dualsense_bt_audio as entrada
     from hefesto_dualsense4unix.integrations import hidraw_broker_client as broker
@@ -202,7 +168,6 @@ async def _subir_o_daemon(mesa: dict[str, Any]) -> tuple[Any, list[str]]:
 
 @pytest.mark.asyncio
 async def test_os_quatro_ganham_no_com_nome_proprio(mesa: dict[str, Any]) -> None:
-    """Item 1 e 2: quatro nós, quatro nomes — nenhum deles genérico."""
     from hefesto_dualsense4unix.integrations.alto_falante_bt import nome_do_sink
 
     daemon, run_task = await _subir_o_daemon(mesa)
@@ -226,7 +191,6 @@ async def test_os_quatro_ganham_no_com_nome_proprio(mesa: dict[str, Any]) -> Non
 
 @pytest.mark.asyncio
 async def test_cada_um_do_radio_tem_a_sua_ponte(mesa: dict[str, Any]) -> None:
-    """Item 3 e 4 — e é este que a fiação de SOM-FIADO-01 acende."""
     daemon, run_task = await _subir_o_daemon(mesa)
     try:
         pontes = daemon._alto_falante_subsystem._pontes
@@ -253,7 +217,6 @@ async def test_cada_um_do_radio_tem_a_sua_ponte(mesa: dict[str, Any]) -> None:
 
 @pytest.mark.asyncio
 async def test_nenhum_no_da_mesa_nasce_sumidouro(mesa: dict[str, Any]) -> None:
-    """Item 5, e é a invariante 4 de `app/audio_saida.py` com quatro na mesa."""
     daemon, run_task = await _subir_o_daemon(mesa)
     try:
         carregados = [
@@ -287,7 +250,6 @@ async def test_nenhum_no_da_mesa_nasce_sumidouro(mesa: dict[str, Any]) -> None:
 
 @pytest.mark.asyncio
 async def test_o_shutdown_leva_no_e_ponte_junto(mesa: dict[str, Any]) -> None:
-    """A terceira ponta da receita: quem sobe subsystem e não o para, vaza."""
     daemon, run_task = await _subir_o_daemon(mesa)
     sub = daemon._alto_falante_subsystem
     pontes = list(sub._pontes.values())
@@ -312,7 +274,6 @@ async def test_o_shutdown_leva_no_e_ponte_junto(mesa: dict[str, Any]) -> None:
 async def test_quem_nao_tem_ponte_nao_ganha_no_mudo(
     mesa: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A GUARDA *sem rota, sem nó*, com a máquina que não tem `pw-record`."""
     from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 
     monkeypatch.setattr(
@@ -340,7 +301,6 @@ async def test_quem_nao_tem_ponte_nao_ganha_no_mudo(
 async def test_o_mix_de_um_nao_vira_o_mix_do_vizinho(
     mesa: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """SFX-POR-CONTROLE-01 no DAEMON: a fonte é de cada um."""
     import json
 
     from hefesto_dualsense4unix.integrations import alto_falante_bt as af

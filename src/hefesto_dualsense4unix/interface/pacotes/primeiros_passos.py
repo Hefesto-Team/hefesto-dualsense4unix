@@ -1,10 +1,3 @@
-"""Os gestos e a pintura dos primeiros passos, válidos em toda aba.
-
-A janela passo a passo abre sozinha na primeira vez em que o registro da instalação aparece, e de
-novo só quando uma instalação traz permissão nova ou reinício novo pendente; «Fazer depois» liga a
-seção de abertura da Jogar, que some quando as entradas são medidas. A marca do que já se viu é o
-``primeiros-passos.json``, ao lado do registro. O passo das entradas é o Mapear da aba Conexões.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -44,8 +37,6 @@ TELA: dict[str, Any] = {"aberta": False, "decidido": False, "passo": 1, "calada"
 
 @dataclass
 class Marca:
-    """O que já se viu e escolheu: regras e reinícios vistos, o «Fazer depois» e as entradas."""
-
     regras: frozenset[str] = frozenset()
     reinicios: frozenset[str] = frozenset()
     faixa: bool = False
@@ -57,7 +48,6 @@ def caminho_da_marca() -> Path:
 
 
 def ler_a_marca() -> Marca | None:
-    """A marca gravada, ou ``None``: quem usa nunca passou pelos primeiros passos."""
     destino = caminho_da_marca()
     if not destino.is_file():
         return None
@@ -78,7 +68,6 @@ def ler_a_marca() -> Marca | None:
 
 
 def gravar_a_marca(marca: Marca) -> None:
-    """Grava a marca inteira, por troca atômica."""
     destino = caminho_da_marca()
     destino.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     corpo = {"regras": sorted(marca.regras), "reinicios": sorted(marca.reinicios),
@@ -95,7 +84,6 @@ def gravar_a_marca(marca: Marca) -> None:
 
 
 def deve_abrir(registro: rdi.Registro | None, marca: Marca | None, boot: str) -> bool:
-    """A janela abre na primeira vez, e de novo só com regra nova ou reinício novo pendente."""
     if registro is None:
         return False
     if marca is None:
@@ -110,8 +98,6 @@ FALTA_MEDIR_E_REINICIAR = "Falta medir as entradas USB e reiniciar"
 
 
 def falta_na_jogar() -> str:
-    """A frase da seção de abertura da Jogar, ou ``""``: do «Fazer depois» até as entradas serem
-    medidas; o reinício pendente entra na frase e não segura a seção."""
     marca = ler_a_marca()
     if marca is None or not marca.faixa or marca.entradas:
         return ""
@@ -122,7 +108,6 @@ def falta_na_jogar() -> str:
 
 def marcar(*, faixa: bool | None = None, entradas: bool | None = None,
            visto: bool = False) -> Marca:
-    """Muda só o que veio; com ``visto``, o registro de agora entra na marca."""
     nova = ler_a_marca() or Marca()
     if faixa is not None:
         nova.faixa = faixa
@@ -138,7 +123,6 @@ def marcar(*, faixa: bool | None = None, entradas: bool | None = None,
 
 
 def _entradas() -> tela.Entradas:
-    """O passo das entradas pelo dono do Mapear; parado, as entradas do disco."""
     foto: dict[str, Any] = {}
     if TELA["mapeando"]:
         try:
@@ -159,7 +143,6 @@ def _entradas() -> tela.Entradas:
 
 
 def _portas_do_disco() -> list[dict[str, Any]]:
-    """As entradas que o ``maquina.json`` já tem, na forma que a lista dos primeiros passos lê."""
     try:
         from hefesto_dualsense4unix.utils.maquina import carregar_maquina
 
@@ -190,7 +173,6 @@ def _extensoes() -> str:
 
 
 def vista(registro: rdi.Registro | None, boot: str, *, entradas: bool = True) -> tela.Vista:
-    """A vista das três telas: o registro, a escolha da atualização e as entradas."""
     escolha = at.ler_a_escolha()
     return tela.vista_do_registro(
         registro or rdi.Registro(), boot, sozinho=escolha.sozinho, dias=escolha.dias,
@@ -199,7 +181,6 @@ def vista(registro: rdi.Registro | None, boot: str, *, entradas: bool = True) ->
 
 
 def conteudo(pagina: str) -> tuple[str, str | None]:
-    """A caixa por cima da aba e, na página dos primeiros passos, o miolo da página."""
     registro = rdi.ler()
     marca = ler_a_marca()
     boot = rdi.boot_de_agora()
@@ -233,7 +214,6 @@ _VIGIA = VigiaDasPastas(_sujar)
 
 
 def _pastas_e_nomes() -> dict[str, frozenset[str]]:
-    """Os arquivos que a caixa lê, por pasta."""
     from hefesto_dualsense4unix.utils import xdg_paths
     from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
 
@@ -246,8 +226,6 @@ def _pastas_e_nomes() -> dict[str, frozenset[str]]:
 
 
 def pintar(ponte: Any, pagina: str, ctx: Contexto | None, *, em_fundo: bool = True) -> None:
-    """Entrega o conteúdo pronto e só calcula outro com a caixa suja (o arquivo lido que muda, o
-    gesto, a aba nova, que nasce sem a caixa); o Mapear aberto se relê a cada 0,5 s."""
     if not TELA.get("vigiado"):
         TELA["vigiado"] = True
         for pasta, nomes in _pastas_e_nomes().items():
@@ -293,7 +271,6 @@ def _o_mapear(nome: str, ctx: Contexto, o: dict[str, Any], p: Any) -> Any:
 
 
 def _mapear(ligado: bool, ctx: Contexto, p: Any) -> None:
-    """Abre ou fecha o Mapear junto com o passo das entradas, uma vez por troca."""
     if ligado == TELA["mapeando"]:
         return
     TELA["mapeando"] = ligado
@@ -316,7 +293,6 @@ def _fechar(ctx: Contexto, p: Any) -> None:
 
 @gesto("*", "bv-ir")
 def ir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Um número da trilha: leva direto àquele passo."""
     try:
         passo = int(str(o.get("v") or ""))
     except ValueError:
@@ -326,13 +302,11 @@ def ir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-voltar")
 def voltar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Voltar»: o passo anterior."""
     _ir(int(TELA["passo"]) - 1, ctx, p)
 
 
 @gesto("*", "bv-seguir", grava="gravar_a_marca")
 def seguir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Continuar» anda um passo (sair das entradas as mede); «Começar a jogar» fecha a janela."""
     passo = int(TELA["passo"])
     if passo >= ULTIMO:
         marcar(visto=True, faixa=False, entradas=True)
@@ -345,14 +319,12 @@ def seguir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-depois", grava="gravar_a_marca")
 def depois(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Fazer depois» e o fechar: a seção da Jogar lembra até as entradas serem medidas."""
     marcar(visto=True, faixa=True)
     _fechar(ctx, p)
 
 
 @gesto("*", "bv-canal", grava="mudar_a_escolha")
 def canal(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A linha «Versão»: a publicada ou a em teste, pelo caminho do ``--canal`` do terminal."""
     escolhido = str(o.get("v") or "")
     if escolhido not in at.CANAIS:
         raise ValueError(f"bv-canal: versão desconhecida {escolhido!r}")
@@ -362,14 +334,12 @@ def canal(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-calada")
 def calada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Esta entrada não responde»: o porquê mais comum e o conselho."""
     TELA["calada"] = True
     _repintar()
 
 
 @gesto("*", "bv-tentar")
 def tentar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Tentar de novo»: volta a esperar o controle, com o meio minuto de novo."""
     TELA["calada"] = False
     ee.o_mapa().esperar_de_novo()
     _repintar()
@@ -384,11 +354,10 @@ def _forma_da_entrada(o: dict[str, Any]) -> tuple[str | None, str | None]:
 
 @gesto("*", "bv-gravar-entrada", grava="mapear_gravar")
 def gravar_entrada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Salvar e ir para a próxima»: o nome e o lugar da entrada da vez, pelo Mapear da Conexões."""
     from . import a08_conexoes
 
     a08_conexoes.mapear_gravar(ctx, o, p)
-    ultima = ee.o_mapa().foto_sem_esperar().get("ultima") or {}  # (noqa-acento)
+    ultima = ee.o_mapa().foto_sem_esperar().get("ultima") or {}
     if not ultima.get("gravou"):
         raise RuntimeError("não consegui guardar esta entrada")
     TELA["calada"] = False
@@ -398,7 +367,6 @@ def gravar_entrada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-anotar-entrada", grava="anotar_sem_resposta")
 def anotar_entrada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Anotar e seguir»: a entrada que não respondeu fica no mapa, com nome e lugar."""
     nome, lugar = _forma_da_entrada(o)
     gravacao = ee.o_mapa().anotar_sem_resposta(nome=nome, lugar=lugar)
     if not gravacao.gravou:
@@ -409,7 +377,6 @@ def anotar_entrada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-medir")
 def medir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Medir as entradas», da página: a janela das entradas por cima da página."""
     TELA["entradas"] = True
     _mapear(True, ctx, p)
     _repintar()
@@ -417,13 +384,11 @@ def medir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-fechar-entradas")
 def fechar_entradas(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Fazer depois» e o fechar da janela das entradas."""
     _fechar(ctx, p)
 
 
 @gesto("*", "bv-medi-todas", grava="gravar_a_marca")
 def medi_todas(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Já medi todas»: as entradas contam como medidas, e a seção de abertura da Jogar some."""
     marcar(entradas=True)
     _fechar(ctx, p)
 

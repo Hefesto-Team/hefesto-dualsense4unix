@@ -1,4 +1,3 @@
-"""HIDE-SO-O-HIDRAW-03 — a conexão do Nativo que morre não deixa o físico à mostra."""
 from __future__ import annotations
 
 import contextlib
@@ -61,8 +60,6 @@ class Mesa:
 
 
 class _StatQueAceitaArquivo(ModuleType):
-    """O módulo `stat` com UMA troca: o `S_ISCHR` aceita arquivo comum."""
-
     def __init__(self) -> None:
         super().__init__("stat")
 
@@ -75,8 +72,6 @@ class _StatQueAceitaArquivo(ModuleType):
 
 
 class _OpsDeArquivo(FsAclOps):
-    """O `FsAclOps` de produção; o «é char device?» das entradas aceita arquivo."""
-
     _e_char_device = staticmethod(stat.S_ISREG)
     falhar_o_hide = False
 
@@ -87,7 +82,6 @@ class _OpsDeArquivo(FsAclOps):
 
 
 def _montar(raiz: Path) -> Mesa:
-    """Quatro DualSense com os nós de entrada, os dois do rádio sob o uhid."""
     mesa = Mesa(
         dev=raiz / "dev",
         dev_input=raiz / "dev" / "input",
@@ -151,7 +145,6 @@ def _montar(raiz: Path) -> Mesa:
 
 
 def _aberto_para_o_usuario(caminho: str | Path) -> bool:
-    """O estado canônico exposto, lido do fs: `0660` + ACL do uid de quem usa."""
     try:
         modo = stat.S_IMODE(os.stat(caminho).st_mode)
         acl = decode_acl_user_uids(os.getxattr(caminho, "system.posix_acl_access"))
@@ -161,7 +154,6 @@ def _aberto_para_o_usuario(caminho: str | Path) -> bool:
 
 
 def _fechado(caminho: str | Path) -> bool:
-    """`0600 root` no nosso mundo: ninguém além do dono, e ACL nenhuma."""
     modo = stat.S_IMODE(os.stat(caminho).st_mode)
     try:
         acl = os.getxattr(caminho, "system.posix_acl_access")
@@ -187,7 +179,6 @@ def mesa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Mesa:
 def _estado(
     mesa: Mesa, diario: list[tuple[str, dict[str, Any]]], *, no_nasce_fechado: bool = True
 ) -> BrokerState:
-    """O `BrokerState` de produção, com o validador e o `FsAclOps` de produção."""
     return BrokerState(
         allowed_uid=UID,
         ops=_OpsDeArquivo(
@@ -219,7 +210,6 @@ NATIVO, OUTRA = 1, 2
 
 class TestAConexaoDoNativoQueMorre:
     def test_a_validacao_e_a_de_producao_nos_dois_transportes(self, mesa: Mesa) -> None:
-        """A mesa é real para o validador: se ele recusasse um transporte, a"""
         st = _estado(mesa, [])
         for no in mesa.nos:
             assert _pede(st, NATIVO, {"cmd": "expose", "node": no, "entradas": True})["ok"], no
@@ -230,7 +220,6 @@ class TestAConexaoDoNativoQueMorre:
         ] == "reject_not_physical_dualsense"
 
     def test_os_quatro_voltam_a_esconder_na_hora(self, mesa: Mesa) -> None:
-        """A MORDIDA: devolva o `or canon in self.hidden` ao laço dos"""
         diario: list[tuple[str, dict[str, Any]]] = []
         st = _estado(mesa, diario)
         for no in mesa.nos:
@@ -253,7 +242,6 @@ class TestAConexaoDoNativoQueMorre:
         assert status["expostos"] == [] and status["entradas_expostas"] == []
 
     def test_a_outra_lease_segue_dona_do_no(self, mesa: Mesa) -> None:
-        """Depois do EOF o nó é da lease que o esconde: soltá-la devolve o"""
         st = _estado(mesa, [])
         no = mesa.no("hidraw7")
         _pede(st, NATIVO, {"cmd": "expose", "node": no, "entradas": True})
@@ -265,7 +253,6 @@ class TestAConexaoDoNativoQueMorre:
         assert st.hidden == {} and st.expostos == {}
 
     def test_o_nativo_com_hide_proprio_e_a_outra_lease(self, mesa: Mesa) -> None:
-        """A conexão do Nativo também escondera o nó (refcount 2): o primeiro"""
         st = _estado(mesa, [])
         no = mesa.no("hidraw3")
         _pede(st, NATIVO, {"cmd": "expose", "node": no, "entradas": True})
@@ -277,7 +264,6 @@ class TestAConexaoDoNativoQueMorre:
         assert st.hidden[no].refcount == 1
 
     def test_sem_a_regra_da_cura_tambem(self, mesa: Mesa) -> None:
-        """«Para qualquer computador»: no mundo histórico (`--no-fechar-o-no`)"""
         st = _estado(mesa, [], no_nasce_fechado=False)
         no = mesa.no("hidraw9")
         _pede(st, NATIVO, {"cmd": "expose", "node": no, "entradas": True})
@@ -288,7 +274,6 @@ class TestAConexaoDoNativoQueMorre:
 
 class TestACuraNaoFechaDemais:
     def test_outro_nativo_vivo_segura_o_no_aberto(self, mesa: Mesa) -> None:
-        """Dois pedidos explícitos: morrer um não fecha o nó do outro."""
         st = _estado(mesa, [])
         no = mesa.no("hidraw5")
         _pede(st, NATIVO, {"cmd": "expose", "node": no, "entradas": True})
@@ -301,7 +286,6 @@ class TestACuraNaoFechaDemais:
         assert _fechado(no)
 
     def test_quem_morre_primeiro_e_o_hide(self, mesa: Mesa) -> None:
-        """O Nativo segue de pé: o nó segue aberto para o jogo. Quando ele"""
         diario: list[tuple[str, dict[str, Any]]] = []
         st = _estado(mesa, diario)
         no = mesa.no("hidraw7")
@@ -314,7 +298,6 @@ class TestACuraNaoFechaDemais:
         assert not any(e == "hide_adiado_cumprido" for e, _ in diario)
 
     def test_o_orfao_que_o_nativo_expos_volta_ao_repouso(self, mesa: Mesa) -> None:
-        """Um nó ÓRFÃO — a lease que o escondeu morreu com o fs falho e ele"""
         diario: list[tuple[str, dict[str, Any]]] = []
         st = _estado(mesa, diario)
         ops = st._ops
@@ -333,7 +316,6 @@ class TestACuraNaoFechaDemais:
         assert not any(e == "hide_adiado_cumprido" for e, _ in diario)
 
     def test_o_no_que_sumiu_nao_vira_cumprido(self, mesa: Mesa) -> None:
-        """O controle saiu da mesa antes do EOF: não há o que fechar, e o"""
         diario: list[tuple[str, dict[str, Any]]] = []
         st = _estado(mesa, diario)
         no = mesa.no("hidraw9")
@@ -344,7 +326,6 @@ class TestACuraNaoFechaDemais:
         assert not any(e == "hide_adiado_cumprido" for e, _ in diario)
 
     def test_cada_no_vai_ao_repouso_uma_vez(self, mesa: Mesa) -> None:
-        """A MESMA conexão expôs e escondeu: o EOF devolve o nó UMA vez. A"""
         diario: list[tuple[str, dict[str, Any]]] = []
         st = _estado(mesa, diario)
         no = mesa.no("hidraw3")
@@ -392,7 +373,6 @@ class TestPontaAPonta:
     def test_o_cliente_do_nativo_cai_e_o_broker_esconde_no_tique_seguinte(
         self, mesa: Mesa, broker_vivo: Any
     ) -> None:
-        """O EOF de verdade: o `close()` do cliente do Nativo é o que o kernel"""
         caminho, _st, diario = broker_vivo
         nativo = HidrawBrokerClient(caminho)
         outra = HidrawBrokerClient(caminho)
@@ -423,7 +403,6 @@ class TestPontaAPonta:
     def test_o_diario_do_daemon_nao_diz_escondido_sobre_no_aberto(
         self, mesa: Mesa, broker_vivo: Any
     ) -> None:
-        """O `hide` adiado responde `ok` com `state: "exposed"`: o nó segue"""
         caminho, _st, _diario = broker_vivo
         nativo = HidrawBrokerClient(caminho)
         outra = HidrawBrokerClient(caminho)

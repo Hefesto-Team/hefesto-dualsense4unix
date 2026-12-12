@@ -1,114 +1,3 @@
-"""controller_card.py — card de UM controle na aba Status (STATUS-02/03 + BT-03).
-
-A aba Status deixou de ser single-controller: cada DualSense conectado ganha
-um card com identidade própria — título pelo ``player_slot`` de sessão,
-bateria própria, swatch da cor CRUA da lightbar — e os inputs ao vivo DAQUELE
-controle (barras L2/R2, dois ``StickPreviewGtk`` e o grid 4x4 de
-``ButtonGlyph``) com os traços pintados na cor da lightbar dele, ajustada para
-contrastar com o fundo (decisão D8: o swatch mostra a cor crua; só os TRAÇOS
-recebem a ajustada).
-
-O corpo do card ocupa DUAS linhas, montadas em código — não no Glade::
-
-    [ L2 / R2 ......  |  Giroscópio ......                        ]
-    [ Touchpad     |                | Microfone     |             ]
-    [ Lightbar     | L3 | R3        | Alto-falante  | botões 4x4  ]
-
-Antes eram seis blocos de largura total, empilhados: o card pedia 457px de
-altura e o giroscópio caía abaixo do corte da janela. Emparelhado, o que
-somava altura passou a dividir a mesma faixa.
-
-STATUS-SIMETRIA-01 fechou a faixa de baixo em três pontos, todos de produto,
-depois de olhar a tela:
-
-* o **microfone à direita dos analógicos**, em coluna própria e DENTRO do card
-  (a madrugada de 26/07 o mandou para o rodapé da aba e foi revertida);
-* os **dois analógicos alinhados pelo desenho**, com um ``Gtk.SizeGroup``
-  vertical amarrando as duas linhas de título — o degrau de 20px nascia do
-  rótulo da esquerda quebrar em 3 linhas e o da direita em 2;
-* o **glifo dos botões derivado da escala de fonte** (:func:`glyph_size`), que
-  era o único tamanho da interface fora do alcance do ajuste de escala.
-
-STATUS-SIMETRIA-02 é o veredito sobre aquela entrega: só distanciou as
-coisas. Espalhar os módulos pela largura resolveu o amontoamento e não
-produziu leitura. As seis mudanças desta rodada, todas medidas na tela do usuário:
-
-* **o microfone não sai mais da faixa** (MIC-PRESENTE-01). Os dois ``hide()``
-  viraram estado apagado com o motivo em palavras, e a largura do bloco é
-  reservada por construção — campo fixo do rótulo mais ``Gtk.SizeGroup``
-  horizontal. Sumir era indistinguível de "não existe", e fazia os analógicos
-  pularem 42px a cada vez que o sinal ia e voltava (por Bluetooth, o tempo
-  todo);
-* **as duas legendas de analógico têm o mesmo número de linhas**, agora por
-  construção: a quebra está ESCRITA no rótulo e o ``(L3)``/``(R3)`` desceu
-  para a linha dos números. O ``SizeGroup`` vertical da rodada anterior
-  igualava a altura do bloco, não o número de linhas do texto;
-* **cada sensor tem bloco com moldura** no card de um controle — a coluna da
-  esquerda era uma lista de seis itens sem separação entre dois assuntos. No
-  card compacto a moldura não cabe na largura, e o motivo está em `_bloco`;
-* **o alto-falante existe na tela** mesmo sem ninguém ter ajustado o volume;
-* **as barras e o giroscópio ganharam teto de largura**, e o card de um
-  controle também (:data:`LARGURA_CARD_UNICO`): o vazio deixou de ser buraco
-  entre os módulos e virou margem em volta de uma coluna de conteúdo;
-* **a bateria aparece uma vez só**: com um controle, quem fala é o frame
-  "Estado"; com 2+, quem fala é cada card.
-
-SOM-01 é a terceira rodada, e vem dos três pedidos feitos olhando a v2
-(quase perfeita): o alto-falante abaixo do microfone,
-os botões do controle (xis, quadrado, bola, triângulo e afins) maiores e mais
-espaçados, e a janela que se expande. As três mudanças:
-
-* **o alto-falante mudou de coluna**: saiu de baixo da lightbar (coluna da
-  esquerda) e passou a ficar imediatamente ABAIXO do microfone, numa coluna de
-  som própria (:meth:`_montar_coluna_audio`). Os dois são o mesmo assunto — o
-  áudio do controle — e estavam em pontas opostas da faixa;
-* **os glifos dos botões cresceram e ganharam respiro** no card de UM controle
-  (:func:`glyph_size_unico`, :data:`GLYPH_ESPACO_UNICO`). No card compacto eles
-  ficam com o tamanho de hoje, e o motivo está em :func:`glyph_size_unico`:
-  com 2+ cards lado a lado cada px soma direto no mínimo da janela;
-* **o teto de largura virou ELÁSTICO**: o card cresce com a janela do piso
-  (:data:`LARGURA_CARD_UNICO`) até :data:`LARGURA_CARD_ELASTICA`, em vez de
-  ficar travado num número só. O que impede o vazio de voltar não é o teto e
-  sim o CONTEÚDO crescer junto — desenhos maiores e a sobra repartida entre os
-  três blocos da faixa, medida em ``test_status_faixa_blocos``.
-
-SOM-02 é a rodada em que o alto-falante deixou de ser só leitura. O bloco
-ganhou um controle deslizante de volume (E1), um botão de mudo cuja primeira
-linha é INSENSÍVEL (E2) e o botão de devolução da posse (E3, do lado do IPC), e
-a barra continuou sendo LEITURA — quem repinta é o tique de 10 Hz relendo
-``daemon.state_full``, nunca o valor mandado. A insensibilidade da primeira
-linha é entrega, não detalhe: sem volume conhecido, um ``muted`` tranca o
-alto-falante em zero e o próprio botão não tem como soltá-lo (armadilha 2 da
-sprint, medida no backend real).
-
-Contratos honrados (sprint status-por-controle, itens 6-9 do desenho):
-
-* Rótulo da lightbar pela FONTE (``lightbar_source`` do ``state_full``):
-  fonte conhecida e apagada → "Lightbar: apagada"; ``"desconhecida"`` →
-  "Lightbar: cor desconhecida" (NUNCA "apagada" — o 0,0,0 da classe LED sem
-  escrita nossa pode ser o azul-kernel brilhando agora, refutação 1 do
-  sprint); o modo nativo segue as mesmas regras desde 24/09/2026 (a barra é
-  do Hefesto nele também). Sem cor conhecida, os traços usam o accent neutro
-  (#6272a4) ajustado.
-* BT-03: ``vpad_backend == "uinput"`` com ``vpad_motivo`` preenchido acende
-  uma linha visível de degradação com o motivo em palavras leigas
-  (``MOTIVOS_DEGRADACAO_LEIGOS``). O texto NUNCA crava o mecanismo do sono
-  BT como causa — diz o que aconteceu com o "modo completo", não por quê.
-* ``inputs is None`` → a área de inputs mostra "—" (sem leitor); o card
-  NUNCA congela o último valor como se fosse vivo.
-* ``update()`` tem DIFF interno por seção (título/bateria/cor/degradação/
-  inputs): repetir o mesmo estado a 10 Hz não re-renderiza nada.
-
-Sem timers RECORRENTES próprios (quem agenda o tique é a mixin de status, com
-os timers que a mixin JÁ tinha; o aceite do STATUS-02 é diff contra esse baseline)
-e sem popups (cosmic-epoch#2497): tudo inline, sempre visível. A ÚNICA exceção
-é o repouso do controle deslizante de volume (SOM-02/E1): um
-``GLib.timeout_add`` de UM disparo, armado por gesto humano e desarmado ao
-disparar ou ao soltar o botão do mouse — sem ele, arrastar o controle vira uma
-rajada de IPC bloqueante (um pedido por pixel). Como os demais widgets da casa,
-há a variante GTK real e um stub puro para ambiente sem GTK (testes/CI sem
-display).
-"""
 from __future__ import annotations
 
 from typing import Any, Final, NamedTuple
@@ -170,16 +59,10 @@ _XY_MARKUP: Final[str] = "X:{x:>3}\nY:{y:>3}"
 
 
 def _markup_xy(x: int, y: int) -> str:
-    """``"X:128" / "Y:128"`` — o par de eixos, em mono, sem a lateral."""
     return _XY_MARKUP.format(x=x, y=y)
 
 
 def _rgb3(valor: Any) -> RGB | None:
-    """Normaliza o ``lightbar_rgb`` do IPC (``[r, g, b]``/tuple) em tuple.
-
-    ``None`` para qualquer coisa fora do contrato (ausente, tamanho errado,
-    canal não numérico) — o chamador trata como "sem cor conhecida".
-    """
     if isinstance(valor, (list, tuple)) and len(valor) == 3:
         try:
             r, g, b = (max(0, min(255, int(c))) for c in valor)
@@ -190,7 +73,6 @@ def _rgb3(valor: Any) -> RGB | None:
 
 
 def _int_ou_none(valor: Any) -> int | None:
-    """int estrito (rejeita bool — blindagem contra payload malformado)."""
     if isinstance(valor, int) and not isinstance(valor, bool):
         return valor
     return None
@@ -202,7 +84,6 @@ DICA_TITULO_SEM_VPAD: Final[str] = (
 
 
 def dica_do_titulo(entry: dict[str, Any], state_global: dict[str, Any]) -> str | None:
-    """Dica do título: QUAL gamepad virtual este controle alimenta (função pura)."""
     uniq = uniq_do_entry(entry)
     if uniq is None:
         return None
@@ -238,38 +119,6 @@ ROTULO_LIGHTBAR_SEGURADA = "A Steam tem este controle aberto"
 def rotulo_lightbar(
     entry: dict[str, Any], state_global: dict[str, Any]
 ) -> tuple[str | None, RGB | None]:
-    """``(rótulo, cor_base_do_accent)`` da lightbar de UM controle.
-
-    Regras (STATUS-03 + refutação 1 do sprint — o dono da escrita decide):
-
-    * O modo nativo não tem ramo desde 24/09/2026 (`D-2409-NO-NATIVO-A-TELA-
-      MOSTRA-A-COR`): a barra é do Hefesto no Nativo também, e «Em Nativo o
-      jogo é dono do LED» virou fato errado; o Nativo cai nas regras abaixo.
-    * ``lightbar_disputada`` (ESCRITOR-CRU-01) → "a Steam tem este controle
-      aberto"; o accent segue a última cor NOSSA. Vem antes de tudo o mais
-      porque é um aviso sobre a CONFIANÇA no valor, não sobre o valor: com a
-      Steam segurando o hidraw, o que a classe LED devolve é o que o Hefesto
-      PEDIU — a madrugada de 16/08 leu ``[0 255 0]`` com a barra apagada e
-      ``[0 255 0]`` com a barra verde. Dizer "apagada" ou pintar a bolinha de
-      verde sem ressalva seria, nos dois casos, afirmar o que ninguém mediu.
-
-      LUZ-CEGA-01/F2 (22/08/2026) — a frase era *"a Steam também escreve
-      nesta barra"*, e isso é justamente o que o campo NÃO mede. O booleano
-      sai de quem SEGURA o ``fd`` (``fuser`` nos oito nós, medido). Quem
-      ESCREVE somos nós: no fio, 32 s com o daemon vivo deram **426** reports
-      de saída contra **1** com ele parado, a Steam aberta nos dois lados.
-      Segurar não é escrever — e a frase antiga mandava a pessoa procurar o
-      defeito na Steam, onde ele não está.
-    * ``lightbar_source == "desconhecida"`` (ou rgb ausente) → "Lightbar: cor
-      desconhecida" + accent neutro. NUNCA "apagada": o 0,0,0 do sysfs sem
-      escrita nossa pode ser o azul-kernel brilhando neste exato momento.
-    * fonte conhecida (``sysfs``/``desired`` — a escrita foi NOSSA) e apagada
-      (``lightbar_on`` False ou rgb preto) → "Lightbar: apagada" + neutro.
-    * cor conhecida e acesa → sem rótulo; o accent é a própria cor.
-
-    A cor devolvida é a BASE do accent (crua); ``None`` = usar o neutro.
-    O chamador ajusta o contraste antes de pintar traço.
-    """
     rgb = _rgb3(entry.get("lightbar_rgb"))
     if bool(entry.get("lightbar_disputada")):
         return (ROTULO_LIGHTBAR_SEGURADA, rgb)
@@ -287,14 +136,6 @@ ATIVIDADE_FRESCA_S: Final[float] = 3.0
 def _item_do_vpad(
     entry: dict[str, Any], state_global: dict[str, Any]
 ) -> dict[str, Any] | None:
-    """O bloco `rumble_ff.per_vpad` do vpad DESTE controle; ``None`` = não há.
-
-    O dono único do casamento controle→vpad, e o casamento é pelo endereço:
-    o serviço publica em cada item o `uniq` do controle físico que aquele vpad
-    serve. O número do jogador não serve, porque fora do co-op todos os
-    conectados vêm como jogador 1 e só o primário alimenta o vpad do P1.
-    Controle sem endereço, ou sem vpad próprio, não casa com nenhum.
-    """
     uniq = uniq_do_entry(entry)
     rumble_ff = state_global.get("rumble_ff")
     per_vpad = rumble_ff.get("per_vpad") if isinstance(rumble_ff, dict) else None
@@ -307,24 +148,6 @@ def _item_do_vpad(
 
 
 def motores_no_fisico(item: Any) -> tuple[int, int] | None:
-    """``(weak, strong)`` que chegou AOS MOTORES agora; ``None`` = nada a dizer.
-
-    MOTOR-QUE-NAO-SE-VE-01 (09/08/2026). Três respostas viram ``None``, e as
-    três de propósito:
-
-    * **daemon antigo / vpad uinput** — a chave não existe. Silêncio, como em
-      todo campo opcional deste payload;
-    * **nunca escreveu** (``rumble_no_fisico_ha_s`` ausente) — dizer 0/0 aqui
-      seria afirmar que os motores receberam uma parada, quando o que houve
-      foi ninguém ter escrito;
-    * **velho** — mais de `ATIVIDADE_FRESCA_S` sem escrita. É o mesmo teto que
-      governa o resto da linha, e pelo mesmo motivo: um número congelado de
-      três minutos atrás ao lado da palavra "chegando" é a mentira confortável
-      que esta tela existe para não contar.
-
-    O par ``(0, 0)`` fresco também some: ele é o pedido do jogo para PARAR, e a
-    parada não é o número que responde *"a vibração saiu do nosso lado?"*.
-    """
     if not isinstance(item, dict):
         return None
     idade = item.get("rumble_no_fisico_ha_s")
@@ -343,7 +166,6 @@ def motores_no_fisico(item: Any) -> tuple[int, int] | None:
 
 
 def gyro_do_inputs(inputs: Any) -> tuple[float, float, float] | None:
-    """``(x, y, z)`` em graus/s do bloco ``inputs.gyro``; None = sem sensor."""
     if not isinstance(inputs, dict):
         return None
     bloco = inputs.get("gyro")
@@ -360,7 +182,6 @@ def gyro_do_inputs(inputs: Any) -> tuple[float, float, float] | None:
 
 
 def accel_do_inputs(inputs: Any) -> tuple[float, float, float] | None:
-    """``(x, y, z)`` em **g** do bloco ``inputs.accel``; None = sem sensor."""
     if not isinstance(inputs, dict):
         return None
     bloco = inputs.get("accel")
@@ -377,7 +198,6 @@ def accel_do_inputs(inputs: Any) -> tuple[float, float, float] | None:
 
 
 def touchpad_do_inputs(inputs: Any) -> tuple[bool, float, float] | None:
-    """``(tocando, fx, fy)`` do bloco ``inputs.touchpad``; None = sem sensor."""
     if not isinstance(inputs, dict):
         return None
     bloco = inputs.get("touchpad")
@@ -396,22 +216,6 @@ def touchpad_do_inputs(inputs: Any) -> tuple[bool, float, float] | None:
 
 
 def dedos_do_inputs(inputs: Any) -> tuple[tuple[float, float], ...] | None:
-    """Os dedos apoiados AGORA, normalizados 0..1; ``None`` = sem sensor.
-
-    MULTITOQUE-01 (18/09/2026). O DualSense tem DOIS pontos de toque no
-    hardware (`ABS_MT_SLOT 0..1`, medido no aparelho do usuário), e o payload os
-    traz em ``touchpad.pontos``. Três respostas, e as três são diferentes:
-
-    - ``None`` — não há bloco de touchpad: **não sei**, o desenho some.
-    - ``()`` — há bloco e nenhum dedo: **ninguém está tocando**.
-    - N tuplas — os dedos, em ordem de slot do kernel.
-
-    **O caso do payload VELHO, e ele é o que evita o dedo fantasma:** um
-    daemon anterior a esta data publica ``touching``/``x``/``y`` e NÃO
-    publica ``pontos``. Aí o resumo vira um dedo só — a verdade que aquele
-    daemon sabe dizer —, em vez de "nenhum dedo", que apagaria o toque na
-    tela de quem ainda não atualizou o serviço.
-    """
     if not isinstance(inputs, dict):
         return None
     bloco = inputs.get("touchpad")
@@ -441,7 +245,6 @@ def dedos_do_inputs(inputs: Any) -> tuple[tuple[float, float], ...] | None:
 
 
 def speaker_do_entry(entry: Any) -> tuple[int, bool | None] | None:
-    """``(volume 0-255, muted)`` do alto-falante; ``None`` = sem dado."""
     bloco: Any = None
     if isinstance(entry, dict):
         bloco = entry.get("speaker")
@@ -461,8 +264,6 @@ def speaker_do_entry(entry: Any) -> tuple[int, bool | None] | None:
 
 
 class AcaoMic(NamedTuple):
-    """O que o botão do microfone diz e o que ele manda quando clicado."""
-
     rotulo: str
     valor: bool | None
     sensivel: bool
@@ -470,7 +271,6 @@ class AcaoMic(NamedTuple):
 
 
 def acao_mic(entry: Any) -> AcaoMic:
-    """Estado do botão de microfone a partir de ``entry['audio']``."""
     audio = entry.get("audio") if isinstance(entry, dict) else None
     if not isinstance(audio, dict):
         return AcaoMic(TEXTO_BOTAO_MIC_SEM_LEITURA, None, False, DICA_MIC_SEM_LEITURA)
@@ -485,41 +285,6 @@ def acao_mic(entry: Any) -> AcaoMic:
 
 
 def saida_muda_do_entry(entry: Any, mic: Any = None) -> bool | None:
-    """A CAMADA 1 (o sink do PipeWire) está muda? ``None`` = não dá para saber.
-
-    SENSOR-VIVO-01/E5 e SOM-02/E5, item 4 — são a mesma verdade vista dos dois
-    lados. Com o sink do controle mudo no PipeWire, mover o volume do
-    registrador HID (a camada 2, a única que a janela alcança nos dois
-    transportes) não produz som nenhum: o bloco ficaria dizendo uma
-    porcentagem enquanto nada sai.
-
-    Duas posições aceitas, nesta ordem, e nenhuma das duas inventada aqui:
-
-    1. o PAYLOAD do daemon, em ``speaker.saida_muda`` ou ``audio.saida_muda`` —
-       é onde a leitura mora quando quem lê o PipeWire é o daemon;
-    2. a leitura do microfone da própria janela (``LeituraMic.saida_muda``), lida
-       por ``getattr`` defensivo — é onde a posição mora se quem passar a ler o sink
-       for o ``app/mic_monitor.py``, que já é o leitor de PipeWire desta
-       interface e já roda fora da thread GTK.
-
-    **A posição 1 é a da interface nova desde 05/12/2026** (O-SELO-DA-SAIDA-MUDA-ACENDE-01):
-    o daemon publica ``audio.saida_muda`` por controle, lido pelo
-    `canal_do_microfone_loop` no retrato do som, e o ``speaker`` o herda. A posição 2
-    é a da janela GTK, que monta o ``MicMonitor``; a interface nova não o monta.
-
-    Isto **substitui** a afirmação anterior desta docstring ("hoje nenhuma das
-    duas existe", medida em 01/08/2026), que caducou sem que ninguém percebesse
-    e custou um ensaio: em 17/08 o JANELA-CORTADA-01 tentou revelar o selo
-    montando um card com ``speaker={"muted": True}`` e concluiu que ele "continua
-    escondido". Continua mesmo — ``muted`` é a camada 2 (o registrador HID) e
-    esta função lê a camada 1 (o sink do PipeWire). São chaves diferentes, de
-    camadas diferentes, e a docstring errada apontava para o lugar errado.
-    A chave que acende é ``speaker.saida_muda`` (ou ``audio.saida_muda``).
-
-    Só ``True`` acende o selo. ``False`` (a saída está aberta) e ``None`` (não
-    sabemos) mostram a mesma coisa — nada —, porque um selo "saída viva" seria
-    ruído em cima do que a barra já diz.
-    """
     inputs = entry.get("inputs") if isinstance(entry, dict) else None
     for dono in (entry, inputs):
         if not isinstance(dono, dict):
@@ -535,7 +300,6 @@ def saida_muda_do_entry(entry: Any, mic: Any = None) -> bool | None:
 
 
 def uniq_do_entry(entry: Any) -> str | None:
-    """O endereço DESTE controle, ou ``None`` — a regra, num lugar só."""
     uniq = entry.get("uniq") if isinstance(entry, dict) else None
     if isinstance(uniq, str) and uniq.strip():
         return uniq
@@ -543,12 +307,10 @@ def uniq_do_entry(entry: Any) -> str | None:
 
 
 def frase_do_alvo_do_mic(honrado: bool | None) -> str:
-    """O que dizer sobre DE QUEM foi o microfone que o daemon mexeu (função pura)."""
     return TEXTO_MIC_ALVO_NAO_HONRADO if honrado is False else ""
 
 
 def cor_do_swatch(entry: Any) -> RGB | None:
-    """A cor CRUA do quadradinho ao lado do título. ``None`` = desconhecida."""
     return _rgb3(entry.get("lightbar_rgb") if isinstance(entry, dict) else None)
 
 

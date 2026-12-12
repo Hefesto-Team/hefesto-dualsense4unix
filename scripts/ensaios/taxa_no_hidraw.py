@@ -1,93 +1,4 @@
 #!/usr/bin/env python3
-"""taxa_no_hidraw.py — a taxa de relatórios dos oito nós, na MESMA janela.
-
-A PERGUNTA QUE ELE RESPONDE
-----------------------------
-*Quantos relatórios por segundo cada DualSense entrega no fio, e cada vpad
-repassa, medidos todos ao mesmo tempo?* É o instrumento I-1 do
-o estudo «PLANO-DA-MESA-2-2-o-que-so-se-mede-com-quatro» de 15/08/2026,
-e dele saem os ensaios E-2 (taxa), E-3 (CRC de entrada) e E-6 (dose-resposta).
-
-POR QUE HIDRAW, E NÃO EVDEV
-----------------------------
-O irmão mais próximo deste instrumento, `taxa_de_entrada.py`, mede por
-**evdev** — o caminho que o jogo usa. Com o co-op ligado esse caminho fica
-**mudo nos nós físicos**: o daemon faz `EVIOCGRAB` neles, que é exclusivo, e um
-leitor externo conta zero. Isso é o produto funcionando, e não uma medida do
-aparelho.
-
-Aqui se mede um andar abaixo: o **hidraw**, que é o quadro do transporte antes
-de o `hid_playstation` decodificar. Três consequências, e as três são o motivo
-de este arquivo existir:
-
-1. **O `EVIOCGRAB` do evdev não alcança o hidraw.** Cada `open()` de hidraw tem
-   fila de entrada própria no kernel, e este instrumento não escreve nada — não
-   disputa com o daemon, não tira nada de ninguém. O estado do grab dos evdev
-   sai no cabeçalho assim mesmo, porque a pergunta *"então por que aqui não é
-   zero?"* merece resposta escrita, e não uma nota de rodapé em algum lugar.
-2. **O CRC de entrada é visível.** O `hidraw` recebe o quadro **antes** de o
-   driver validar o CRC-32 e descartá-lo. Um leitor de hidraw enxerga o que o
-   kernel depois joga fora, que é exatamente a corrupção que o E-3 quer contar.
-3. **A porta é o broker.** Os quatro físicos estão `0600` sem ACL — o Hefesto os
-   esconde do jogo de propósito. Quem bate por `open()` colhe `EACCES` e escreve
-   um zero convincente e falso.
-
-A RÉGUA, DECLARADA (`A-3`, na versão mais barata)
---------------------------------------------------
-**Um relatório = um `read()` que retornou no hidraw** = um quadro do
-transporte. **Não** é `SYN_REPORT` do evdev, que só sai quando um eixo muda e
-que num controle parado fica perto de zero. Os dois números são legítimos e
-medem coisas diferentes; confundi-los já produziu tabela errada nesta casa.
-
-A régua independente do braço do cabo, para conferir este instrumento sem
-acreditar nele: o `bInterval` do endpoint de interrupção do DualSense no USB é
-de **4 ms**, ou seja **250 Hz** cravados, e sai de
-`/sys/bus/usb/devices/3-N/3-N:1.3/ep_84/interval`. Se o cabo não der 250 Hz
-aqui, o réu é o instrumento.
-
-AS DUAS PORTAS, NO MESMO RELATÓRIO
------------------------------------
-Os quatro físicos entram pelo **broker** (`SCM_RIGHTS`); os quatro vpads, por
-**`open()` direto** — o broker recusa vpad de propósito
-(`reject_not_physical_dualsense`), porque é por ele que o jogo fala com o
-controle e escondê-lo seria o defeito. As duas portas aparecem na coluna
-`porta`, nó a nó: sem isso não dá para dizer se os dois braços do ensaio 2+2
-mediram pelo mesmo caminho.
-
-A MORDIDA DESTE INSTRUMENTO
-----------------------------
-Rode com os nós trocados de ordem na linha de comando (`--no`). Se o relatório
-não trocar de endereço junto, ele está lendo a ordem de enumeração e não o
-aparelho:
-
-    taxa_no_hidraw.py --segundos 5 --no /dev/hidraw4 --no /dev/hidraw9
-    taxa_no_hidraw.py --segundos 5 --no /dev/hidraw9 --no /dev/hidraw4
-
-ELE NÃO ESCREVE NADA NO APARELHO
----------------------------------
-Abre em `O_RDONLY` quando pode, lê, conta e fecha. Nenhum output report,
-nenhum `SET_FEATURE`, nenhuma mudança de cor, rumble ou gatilho.
-
-OS INTERVALOS DO PAD CONTRA OS DO FÍSICO (O-BASICO-MEDIDO-01, 28/09)
-----------------------------------------------------------------------
-A taxa média esconde o buraco: 250 Hz em média cabem com um vão de 80 ms no
-meio. Por isso cada quadro guarda a hora de chegada (relógio monotônico, o
-mesmo para os oito nós) e o `sensor_timestamp` do corpo. O pad `uhid` copia a
-janela do sensor do físico inteira, então o carimbo do sensor é o que casa o
-pad com o físico dele — pelo que o aparelho mandou, e não pela ordem de
-enumeração. Um vão do pad acima de 33 ms é NOVO quando o físico dele não teve
-vão nenhum que o cubra: o que o físico já não mandou o produto não inventa.
-
-O endereço sai pelo dono da máscara da casa
-(`core/formas_do_endereco.mascarar`), e o `--json` é o que o
-`o_basico.py entrada` lê.
-
-USO
-    taxa_no_hidraw.py                                  # 20 s, os oito nós
-    taxa_no_hidraw.py --json                           # a forma do o_basico
-    taxa_no_hidraw.py --segundos 60 --verificar-crc    # o E-3
-    taxa_no_hidraw.py --csv /tmp/taxa-2-2.csv          # o E-2
-"""
 
 from __future__ import annotations
 
@@ -147,12 +58,10 @@ _CARIMBO_NO_CORPO = 27
 
 
 def mascarar_mac(mac: str) -> str:
-    """A máscara da casa: octetos 4 e 5 zerados (`OUI:00:00:NN`), pelo dono."""
     return mascarar(mac, (mac,)) if mac else mac
 
 
 def carimbo_do_sensor(dados: bytes) -> int | None:
-    """O `sensor_timestamp` do quadro, ou None se o quadro não é entrada."""
     if not dados:
         return None
     inicio = _CORPO_POR_ID.get(dados[0])
@@ -163,7 +72,6 @@ def carimbo_do_sensor(dados: bytes) -> int | None:
 
 
 def apelido_mascarado(aparelho: Aparelho) -> str:
-    """Como o aparelho aparece na tabela — e nunca com o MAC inteiro."""
     if aparelho.e_vpad:
         return f"vpad {aparelho.rotulo}"
     if aparelho.mac:
@@ -172,7 +80,6 @@ def apelido_mascarado(aparelho: Aparelho) -> str:
 
 
 def evdev_principal(aparelho: Aparelho) -> str:
-    """O `/dev/input/eventN` principal deste hidraw, resolvido por sysfs AGORA."""
     raiz = os.path.join(aparelho.dir_device, "input")
     if not os.path.isdir(raiz):
         return ""
@@ -190,8 +97,6 @@ def evdev_principal(aparelho: Aparelho) -> str:
 
 
 class Medida:
-    """Quantos relatórios saíram de UM nó, por qual porta, e com que CRC."""
-
     def __init__(self, aparelho: Aparelho) -> None:
         self.aparelho = aparelho
         self.fd = -1
@@ -232,7 +137,6 @@ class Medida:
             self._conferir_crc(dados)
 
     def _conferir_crc(self, dados: bytes) -> None:
-        """O CRC-32 de entrada do rádio, semente `0xA1`, conforme o driver."""
         if len(dados) < 5 or dados[0] != BT_REPORT_ID:
             self.crc_sem_trailer += 1
             return
@@ -265,7 +169,6 @@ class Medida:
 
 
 def vaos(chegadas: list[tuple[int, int | None]], limite_ms: float) -> list[tuple[int, int]]:
-    """Os vãos acima do limite, como (início, fim) em ns monotônicos."""
     limite_ns = int(limite_ms * 1_000_000)
     horas = [h for h, _ in chegadas]
     return [(a, b) for a, b in itertools.pairwise(horas) if b - a > limite_ns]
@@ -274,7 +177,6 @@ def vaos(chegadas: list[tuple[int, int | None]], limite_ms: float) -> list[tuple
 def casar_pelo_carimbo(
     pads: list[Medida], fisicos: list[Medida], *, piso: int = 10
 ) -> dict[int, tuple[int, int]]:
-    """Cada pad ao físico com quem ele divide mais carimbos do sensor."""
     carimbos_f = [{c for _, c in f.chegadas if c} for f in fisicos]
     pares: dict[int, tuple[int, int]] = {}
     for i, pad in enumerate(pads):
@@ -293,7 +195,6 @@ def casar_pelo_carimbo(
 def vaos_novos(
     pad: Medida, fisico: Medida, limite_ms: float = LIMITE_DO_VAO_MS
 ) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
-    """Os vãos do pad separados em (NOVOS, HERDADOS do físico)."""
     do_fisico = vaos(fisico.chegadas, limite_ms)
     novos, herdados = [], []
     for a, b in vaos(pad.chegadas, limite_ms):
@@ -305,7 +206,6 @@ def vaos_novos(
 
 
 def pares_json(medidas: list[Medida], limite_ms: float = LIMITE_DO_VAO_MS) -> tuple[list[dict[str, object]], list[str]]:
-    """Os pares pad↔físico com os vãos, e os pads que não casaram."""
     pads = [m for m in medidas if m.aparelho.e_vpad and m.chegadas]
     fisicos = [m for m in medidas if not m.aparelho.e_vpad and m.chegadas]
     casados = casar_pelo_carimbo(pads, fisicos)
@@ -329,14 +229,6 @@ def pares_json(medidas: list[Medida], limite_ms: float = LIMITE_DO_VAO_MS) -> tu
 
 
 def escolher_nos(argumentos: argparse.Namespace) -> tuple[list[Aparelho], list[str]]:
-    """Os aparelhos a medir, na ORDEM pedida, e as recusas explicadas.
-
-    Quando `--no` é dado, a ordem da linha de comando é a ordem da tabela — é o
-    que torna a mordida verificável: trocar a ordem tem de trocar as linhas de
-    lugar SEM trocar o endereço de cada uma. Um nó pedido que o sysfs não
-    reconheça como DualSense (físico ou vpad) é RECUSADO, e não medido às
-    cegas: ler um hidraw de identidade desconhecida produz um número sem dono.
-    """
     aparelhos = descobrir_aparelhos()
     if not argumentos.no:
         escolhidos = [
@@ -361,7 +253,6 @@ def escolher_nos(argumentos: argparse.Namespace) -> tuple[list[Aparelho], list[s
 
 
 def abrir(medidas: list[Medida]) -> None:
-    """Abre cada nó pela porta que servir, e guarda QUAL serviu."""
     for medida in medidas:
         try:
             no = abrir_no_hidraw(medida.aparelho.caminho_hidraw, escrita=False)
@@ -378,7 +269,6 @@ def abrir(medidas: list[Medida]) -> None:
 def _drenar(
     seletor: selectors.BaseSelector, medida: Medida, *, contar: bool, conferir_crc: bool
 ) -> None:
-    """Lê tudo o que está na fila deste fd, até `EAGAIN`."""
     while True:
         try:
             dados = os.read(medida.fd, TAMANHO_DO_BUFFER)
@@ -398,7 +288,6 @@ def _drenar(
 def medir(
     medidas: list[Medida], segundos: float, *, conferir_crc: bool
 ) -> tuple[str, str, float]:
-    """Conta relatórios dos nós abertos numa janela só. Devolve T0, T1 e o vão."""
     seletor = selectors.DefaultSelector()
     abertos = [m for m in medidas if m.fd >= 0]
     for medida in abertos:
@@ -459,7 +348,6 @@ def linhas_da_tabela(medidas: list[Medida], conferir_crc: bool) -> list[list[str
 def escrever_csv(
     caminho: str, medidas: list[Medida], t0: str, t1: str, conferir_crc: bool
 ) -> None:
-    """Ensaio que não vira linha de tabela vira lembrança (exigência 8 do I-1)."""
     with open(caminho, "w", encoding="utf-8", newline="") as arquivo:
         escritor = csv.writer(arquivo, lineterminator="\n")
         escritor.writerow(
@@ -510,7 +398,6 @@ def escrever_csv(
 
 
 def _avisar_taxa_identica(medidas: list[Medida]) -> list[str]:
-    """O controle negativo embutido do E-2, e ele é de graça."""
     avisos = []
     vivas = [m for m in medidas if m.relatorios]
     for i, uma in enumerate(vivas):
@@ -723,7 +610,6 @@ def main() -> int:
 
 
 def main_json(argumentos: argparse.Namespace) -> int:
-    """A medida inteira numa forma só, com todo endereço pelo dono da máscara."""
     escolhidos, recusas = escolher_nos(argumentos)
     conhecidos = [a.mac for a in escolhidos if a.mac]
     medidas = [Medida(a) for a in escolhidos]

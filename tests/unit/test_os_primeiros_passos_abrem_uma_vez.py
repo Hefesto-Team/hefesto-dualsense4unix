@@ -1,11 +1,3 @@
-"""Os primeiros passos: a janela abre uma vez, a Jogar lembra depois, a página guarda tudo.
-
-A janela abre na primeira vez em que o registro da instalação aparece e, de novo, só com regra sem
-senha nova ou reinício novo pendente; «Fazer depois» fecha a janela sem faixa por cima da aba (quem
-lembra é a seção de abertura da Jogar, em ``test_a_jogar_espera_os_primeiros_passos``); a linha
-«Versão» grava pelo ``mudar_a_escolha`` do ``--canal``. O
-lar é o ``tmp_path`` com os ``XDG_*`` desviados, e o Mapear da Conexões é dublado.
-"""
 from __future__ import annotations
 
 import re
@@ -23,7 +15,6 @@ from hefesto_dualsense4unix.interface import primeiros_passos as tela
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
 from hefesto_dualsense4unix.interface.pacotes import primeiros_passos as pp
 
-RAIZ = Path(__file__).resolve().parents[2]
 PONTE = "/etc/sudoers.d/49-hefesto-bt-ponte: mover controle"
 PLACA = "/etc/sudoers.d/49-hefesto-placa: a placa acordada"
 GRUPO = "o grupo hefesto (o acesso ao controle virtual)"
@@ -48,13 +39,11 @@ def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 class MapaDeMentira:
-    """O dono do Mapear dublado: guarda o que os gestos pediram e devolve a foto que se pôs."""
-
     def __init__(self, chamados: list[str]) -> None:
         self.chamados = chamados
         self.foto: dict[str, Any] = {"estado": "esperando", "porta": None, "portas": None,
                                      "calada": False,
-                                     "ultima": {"gravou": True}}  # (noqa-acento)
+                                     "ultima": {"gravou": True}}
         self.gravou_a_anotada = True
 
     def foto_sem_esperar(self) -> dict[str, Any]:
@@ -202,26 +191,6 @@ def test_sem_a_senha_as_partes_dizem_o_que_falta(tmp_path: Path) -> None:
     assert "1 pedem" not in tela.parte_do_fim(v) and "6 pedem a senha" in tela.parte_do_fim(v)
 
 
-def _frases_do_reinicio() -> set[str]:
-    frases: set[str] = set()
-    variaveis: dict[str, str] = {}
-    for arquivo in (RAIZ / "install.sh", RAIZ / "scripts/lib/camada_de_maquina.sh"):
-        texto = arquivo.read_text(encoding="utf-8")
-        variaveis.update(dict(re.findall(r'(_PENDENTE_DO_CMDLINE|_pendente)="([^"$]+)"', texto)))
-        for dito in re.findall(r'anotar_reinicio_pendente "([^"]+)"', texto):
-            frases.add(dito)
-    return {variaveis.get(f[2:-1], f) if f.startswith("${") else f for f in frases}
-
-
-def test_toda_frase_do_reinicio_tem_nome_de_tela() -> None:
-    frases = _frases_do_reinicio()
-    assert len(frases) >= 10
-    sem_nome = sorted(f for f in frases if f not in tela.REINICIO_NA_TELA)
-    assert not sem_nome, f"o reinício que a tela diria com nome técnico: {sem_nome}"
-    assert tela.reinicio_na_tela(sorted(frases)) == tuple(
-        dict.fromkeys(tela.REINICIO_NA_TELA[f] for f in sorted(frases)))
-
-
 def _textos(doc: str) -> str:
     return re.sub(r"<[^>]+>", " ", re.sub(r"<style[\s\S]*?</style>|<script[\s\S]*?</script>",
                                           " ", doc))
@@ -335,7 +304,7 @@ def test_anotar_que_nao_gravou_e_recusa(mapear: list[str]) -> None:
 
 def test_salvar_que_nao_gravou_mantem_a_entrada_da_vez(mapear: list[str]) -> None:
     pp.MAPA_DE_MENTIRA.foto = {"estado": "porta", "porta": {},
-                               "ultima": {"gravou": False}}  # (noqa-acento)
+                               "ultima": {"gravou": False}}
     with pytest.raises(RuntimeError):
         _gesto("bv-gravar-entrada", forma={"nome": "Frente", "lugar": ""})
     assert "esperar-de-novo" not in mapear

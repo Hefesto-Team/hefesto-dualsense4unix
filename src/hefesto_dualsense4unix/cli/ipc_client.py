@@ -1,4 +1,3 @@
-"""Cliente JSON-RPC 2.0 sobre Unix socket para falar com o daemon."""
 from __future__ import annotations
 
 import asyncio
@@ -23,10 +22,6 @@ _LIMITE_DA_RESPOSTA_BYTES = 1024 * 1024
 
 
 def _prazo_do_metodo(method: str) -> float:
-    """O prazo do método: o dono é a tabela da ponte (`app/ipc_bridge.TETOS`).
-
-    O import é tardio porque a ponte importa este módulo.
-    """
     from hefesto_dualsense4unix.app.ipc_bridge import teto_da_linha_de_comando
 
     return teto_da_linha_de_comando(method)
@@ -52,10 +47,6 @@ class IpcClient:
         socket_path: Path | None = None,
         timeout: float | None = None,
     ) -> AsyncIterator[IpcClient]:
-        """Conecta ao socket Unix do daemon.
-
-        ``timeout=None`` vale o padrão (1 s): esperar para sempre não existe.
-        """
         path = socket_path or ipc_socket_path()
         prazo = _CONNECT_TIMEOUT_S if timeout is None else timeout
         try:
@@ -72,7 +63,6 @@ class IpcClient:
             await client.close()
 
     async def close(self, timeout: float | None = None) -> None:
-        """Fecha a conexão sem nunca ficar presa."""
         prazo = _CLOSE_TIMEOUT_S if timeout is None else timeout
         with contextlib.suppress(Exception):
             self.writer.close()
@@ -92,11 +82,6 @@ class IpcClient:
         params: dict[str, Any] | None = None,
         timeout: float | None = None,
     ) -> Any:
-        """Envia RPC e aguarda a resposta.
-
-        ``timeout=None`` vale o prazo do método (a tabela da ponte; padrão curto
-        para o que não está na tabela): esperar para sempre não existe.
-        """
         self._next_id += 1
         request = {
             "jsonrpc": PROTOCOL_VERSION,

@@ -1,12 +1,3 @@
-"""Aba Perfis: lista + editor de matcher com persistência em disco.
-
-Dois modos de editor:
-- simples   (default): radios "Aplica a" + slider Prioridade humanamente legíveis.
-- avancado  (toggle):  campos crus window_class / title_regex / process_name.
-
-A preferência de modo persiste em ~/.config/hefesto-dualsense4unix/gui_preferences.json via
-gui_prefs.load_gui_prefs / gui_prefs.set_pref.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -41,7 +32,6 @@ _MATCH_LABELS: dict[str, str] = {
 
 
 def _match_label(match: object) -> str:
-    """Rótulo da coluna "Quando usar" (função pura — testável sem GTK)."""
     tipo = getattr(match, "type", None)
     if tipo == "criteria" and not (
         getattr(match, "window_class", None)
@@ -57,7 +47,6 @@ def _match_label(match: object) -> str:
 def rotulo_quando_usar(
     profile: Any, perfis: list[Any], incumbente: str | None = None
 ) -> str:
-    """Texto da coluna "Quando usar" — função pura, testável sem GTK."""
     del perfis, incumbente
     return _match_label(getattr(profile, "match", None))
 
@@ -65,21 +54,11 @@ def rotulo_quando_usar(
 def explicacao_da_disputa(
     profile: Any, perfis: list[Any], incumbente: str | None = None
 ) -> str:
-    """Tooltip da linha: vazio desde 01/10/2026 — não há disputa a explicar."""
     del profile, perfis, incumbente
     return ""
 
 
 def perfil_que_o_usuario_ativou() -> str | None:
-    """O perfil que vale com o serviço calado, do disco (`session.o_nome_que_vale_sem_o_servico`).
-
-    A pergunta do boot: o Freestyle ligado, o jogo em cena, o último jogo e só então a escolha
-    do usuário; «sem perfil», `None`. Sobrevive ao daemon responder `active_profile: null` e a
-    fechar e reabrir a janela. Best-effort: falha de I/O vira `None`, nunca exceção na thread GTK.
-
-    NOTA DATADA — 22/11/2026: lia só a escolha, e o Aplicar do rodapé mandava a escolha de outro
-    jogo durante o reinício com um jogo aberto, porque o boot e a tela respondiam diferente.
-    """
     from hefesto_dualsense4unix.utils.session import o_nome_que_vale_sem_o_servico
 
     with contextlib.suppress(Exception):
@@ -93,36 +72,21 @@ ROTULO_NENHUM = "Nenhum"
 
 
 class PerfilQueVale(NamedTuple):
-    """Quem está valendo, de onde veio a resposta, e se houve resposta.
-
-    ``fonte`` é o que separa os quatro casos, e existe para a tela poder
-    escolher palavras diferentes para fatos diferentes:
-
-    - ``"daemon"`` — o daemon respondeu com um nome. É a verdade mais fresca.
-    - ``"disco"``  — o daemon respondeu ``null`` (ou não respondeu) e o
-      marcador em disco tem um nome. **É o caso VIVO da máquina do usuário.**
-    - ``"nenhum"`` — o daemon respondeu, ninguém tem nome: não há perfil ativo.
-    - ``"nao_sei"`` — não houve resposta e não há marcador. A tela não sabe.
-    """
-
     nome: str | None
     fonte: str
 
     @property
     def sabe(self) -> bool:
-        """Alguém soube responder? ``False`` só no ``nao_sei``."""
         return self.fonte != "nao_sei"
 
     @property
     def rotulo(self) -> str:
-        """O que a tela escreve quando precisa de UMA palavra."""
         if self.nome:
             return self.nome
         return ROTULO_NENHUM if self.fonte == "nenhum" else ROTULO_NAO_SEI
 
 
 def perfil_que_esta_valendo(state: Any = None) -> PerfilQueVale:
-    """O DONO da pergunta "qual perfil está valendo agora?"."""
     houve_resposta = isinstance(state, dict)
     if houve_resposta:
         do_daemon = state.get("active_profile")
@@ -146,7 +110,6 @@ _AVISO_DA_REMOCAO_DO_ATIVO = (
 
 
 def frase_da_remocao_do_perfil_ativo(nome: str, valendo: Any) -> str | None:
-    """O aviso extra do diálogo de Remover. ``None`` é silêncio, e é a regra."""
     if not nome:
         return None
     do_dono = getattr(valendo, "nome", None)
@@ -161,7 +124,6 @@ def frase_da_remocao_do_perfil_ativo(nome: str, valendo: Any) -> str | None:
 
 
 def ordem_de_exibicao(perfis: list[Any], ativo: str | None) -> list[Any]:
-    """A ordem em que as linhas aparecem: o ativo primeiro, o resto como veio."""
     if not ativo:
         return list(perfis)
     primeiro = [p for p in perfis if str(getattr(p, "name", "")) == ativo]
@@ -202,7 +164,6 @@ _SEM_CONTROLE = "ignorado_sem_controle"
 
 
 def nome_da_secao_da_ativacao(chave: str) -> str:
-    """A palavra de tela desta seção, ou a chave crua quando não há nome."""
     if chave in _NOMES_DAS_SECOES_DA_ATIVACAO:
         return _NOMES_DAS_SECOES_DA_ATIVACAO[chave]
     for prefixo, nome in _PECAS_POR_CONTROLE:
@@ -213,7 +174,6 @@ def nome_da_secao_da_ativacao(chave: str) -> str:
 
 
 def _e_falta(chave: str, estado: str) -> bool:
-    """Esta seção, com este valor, é algo que NÃO entrou no controle?"""
     for prefixo, so_estas in _PECAS_CUJO_VALOR_E_O_DADO.items():
         if chave.startswith(prefixo):
             return estado in so_estas
@@ -230,17 +190,6 @@ NAO_E_FALTA = frozenset(
 
 
 def relato_da_ativacao(result: Any) -> dict[str, Any] | None:
-    """O relatório do ``profile.switch`` no vocabulário que o rodapé já fala.
-
-    O daemon responde ``{"secoes": {seção: estado}}`` com o vocabulário do
-    `lifecycle` (``"aplicado"``, ``"adiado_lock_manual"``, ``"ignorado_*"``,
-    ``"falhou"``); o rodapé fala ``applied``/``failed`` (APLICAR-VERDADE-01/02).
-    São a MESMA informação em dois formatos, então esta função TRADUZ e deixa a
-    frase com quem já a tem.
-
-    Devolve ``None`` quando não há relatório (daemon antigo, ou o ``True`` cru
-    da ponte): sem informação não há do que desconfiar — a mesma regra do irmão.
-    """
     if not isinstance(result, dict):
         return None
     secoes = result.get("secoes")
@@ -264,12 +213,6 @@ def relato_da_ativacao(result: Any) -> dict[str, Any] | None:
 
 
 def mensagem_de_ativacao(name: str, result: Any = None) -> str:
-    """O que o rodapé diz depois de um ``profile.switch`` ACEITO.
-
-    Tudo aplicado (ou daemon sem relatório) mantém a frase de sempre. Com seção
-    de fora, o texto do que NÃO entrou é o do rodapé — reusado, não reescrito:
-    dois donos da mesma frase derivam, e esta casa tem a regra escrita.
-    """
     relato = relato_da_ativacao(result)
     if relato is None or not relato["failed"]:
         return f"Perfil ativado: {name}"
@@ -286,32 +229,6 @@ def mensagem_do_salvar(
     reaplicou: bool = False,
     result: Any = None,
 ) -> str:
-    """O que o rodapé diz depois do Salvar — e o que ele PARA de prometer.
-
-    PERFIS-ABRE-O-QUE-GUARDA-01/P3b (25/08/2026). O Salvar lia o booleano de
-    `profile_switch` — que a própria docstring dele declara ser "o daemon não
-    confirmou", nunca "as seções entraram" — e escrevia **"Perfil salvo e
-    reaplicado no controle"**. Com o jogo aberto, o gate R-04 recusa seções: o
-    daemon respondia, o booleano era `True`, nenhuma seção chegava ao controle,
-    e a janela comemorava. O botão vizinho — o **Ativar** — já sabia dizer a
-    verdade desde a ATIVAR-NAO-MENTE-01, cem linhas acima, no mesmo arquivo.
-
-    **Reuso, nunca frase nova.** A metade que nomeia o que ficou de fora é
-    `_mensagem_de_aplicacao` do rodapé — a MESMA função, com as MESMAS
-    palavras, que `mensagem_de_ativacao` usa. Dois donos da mesma frase
-    derivam, e esta casa tem a regra escrita.
-
-    Os três estados, e cada um diz só o que sabe:
-
-    - **nada a reaplicar** (o perfil salvo não era o ativo) → "Perfil salvo",
-      sem uma palavra sobre o controle;
-    - **reaplicado sem relatório ou com tudo dentro** → a frase de sempre, que
-      já aprovada;
-    - **reaplicado com seção de fora** → "Perfil salvo: X — Aplicado, menos:
-      …", no vocabulário do rodapé.
-
-    Função PURA: os testes leem o texto sem subir GTK nem daemon.
-    """
     cabeca = (
         f"Perfil renomeado: {renomeado_de} → {name}"
         if renomeado_de is not None
@@ -332,8 +249,6 @@ def mensagem_do_salvar(
 
 
 class ProfilesActionsMixin(CaronaDoWrapperMixin):
-    """Controla a aba Perfis."""
-
     _profiles_store: Any
     _mode_advanced: bool = False
     _profiles_cache: list[Profile]
@@ -359,7 +274,6 @@ class ProfilesActionsMixin(CaronaDoWrapperMixin):
     SEM_NOME_NO_DISCO = "nome não encontrado"
 
     def _nome_do_appid(self, appid: str) -> str | None:
-        """O nome do jogo pelo appid, do catálogo que a completação já leu."""
         mapa = getattr(self, "_nomes_dos_jogos", None)
         if not isinstance(mapa, dict):
             return None
@@ -368,7 +282,6 @@ class ProfilesActionsMixin(CaronaDoWrapperMixin):
 
 
     def _prioridade_acima_dos_catch_all(self) -> int:
-        """Prioridade que vence TODO perfil "vale sempre" hoje em disco."""
         cache: list[Profile] = getattr(self, "_profiles_cache", None) or []
         tetos = [p.priority for p in cache if p.e_catch_all]
         base = max(tetos) if tetos else 0

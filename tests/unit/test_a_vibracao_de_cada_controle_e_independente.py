@@ -1,28 +1,3 @@
-"""A-VIBRACAO-E-A-HAPTICA-DE-CADA-CONTROLE-SAO-INDEPENDENTES-01 — o serviço e a aba.
-
-Pedido de 03/10/2026, na validação da leva 1: vibração e háptica são de cada controle e
-funcionam de forma independente; clicar em um não pode fazer o outro controle parar
-de ter o efeito. O serviço guardava UM par fixado para a mesa inteira
-(`rumble_active`), e a aba mirava o serviço inteiro no controle clicado
-(`controller.target.set`): o «Testar» do P2 abandonava o P1.
-
-Duas metades, e cada uma tem a sua régua:
-
-1. o DAEMON guarda um par por controle (`pares_fixados`), e o «Parar» de um
-   (`rumble.stop {uniq}`) não toca no outro;
-2. a ABA não mira mais o seletor global, e o teste da vibração e o da háptica
-   são marcas por controle.
-
-AS MORDIDAS (executadas na implementação):
-
-* volte o par a um só (`fixar_par` apagando os outros donos mesmo com
-  `so_este=True`) → `test_os_dois_pares_ficam_no_servico` e
-  `test_o_parar_de_um_deixa_o_outro_tremendo` reprovam;
-* tire o `uniq` do `rumble_stop_checked` do gesto `parar` →
-  `test_o_parar_da_aba_leva_o_controle` reprova;
-* volte a marca da aba a um `uniq` só (o `testar` limpando as outras) →
-  `test_na_aba_os_dois_testes_ficam_ligados` reprova.
-"""
 from __future__ import annotations
 
 import pathlib
@@ -124,7 +99,6 @@ async def test_controle_fora_da_mesa_recusa_e_nao_arma_nada(mesa: _Mesa) -> None
 
 @pytest.mark.asyncio
 async def test_o_gesto_sem_controle_continua_sendo_o_par_da_mesa(mesa: _Mesa) -> None:
-    """A CLI e o «Aplicar» não mudam: um par só, e o dono antigo é abandonado."""
     p1, p2 = mesa.uniqs[0], mesa.uniqs[1]
     await _testar(mesa, p1, 160, 220)
     await mesa.server._handle_controller_target_set({"index": mesa.indice_de(p2)})
@@ -139,12 +113,6 @@ async def test_o_gesto_sem_controle_continua_sendo_o_par_da_mesa(mesa: _Mesa) ->
 
 @pytest.mark.asyncio
 async def test_o_teste_de_um_nao_cala_o_jogo_no_outro(mesa: _Mesa) -> None:
-    """O par fixado do P2 vence o jogo SÓ no P2: o FF do jogo segue chegando ao P1.
-
-    O caminho do jogo (`subsystems/gamepad.apply_game_rumble`) calava o FF de
-    TODOS os controles enquanto houvesse qualquer par fixado, e o «Testar» do P2
-    deixava o P1 sem a vibração do jogo que ele estava jogando.
-    """
     from hefesto_dualsense4unix.daemon.subsystems.gamepad import apply_game_rumble
 
     p1, p2 = mesa.uniqs[0], mesa.uniqs[1]
@@ -164,7 +132,6 @@ async def test_o_teste_de_um_nao_cala_o_jogo_no_outro(mesa: _Mesa) -> None:
 
 @pytest.mark.asyncio
 async def test_o_par_da_mesa_inteira_cala_o_jogo_em_todos(mesa: _Mesa) -> None:
-    """O gesto sem controle no alvo «Todos» (dono `None`) vale para os quatro."""
     from hefesto_dualsense4unix.daemon.subsystems.gamepad import apply_game_rumble
 
     daemon = mesa.daemon_de_verdade()
@@ -179,8 +146,6 @@ P2 = "aa:bb:cc:00:00:02"
 
 
 class _Ponte:
-    """A ponte de mentira: guarda cada pedido, com o endereço que ele levou."""
-
     def __init__(self) -> None:
         self.chamadas: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
 
@@ -232,8 +197,6 @@ def _clicar(aba: Any, gesto: str, uniq: str, ponte: _Ponte) -> None:
 
 
 def test_na_aba_os_dois_testes_ficam_ligados(aba: Any) -> None:
-    """O «Testar» do P2 não encerra o do P1. MORDIDA: o `testar` limpando as
-    outras marcas (um `uniq` só) reprova aqui."""
     _pacotes, a05 = aba
     ponte = _Ponte()
     _clicar(aba, "testar", P1, ponte)
@@ -244,7 +207,6 @@ def test_na_aba_os_dois_testes_ficam_ligados(aba: Any) -> None:
 
 
 def test_a_aba_nao_mira_o_seletor_global(aba: Any) -> None:
-    """O serviço inteiro não segue mais o último clique."""
     ponte = _Ponte()
     _clicar(aba, "testar", P1, ponte)
     _clicar(aba, "parar", P1, ponte)
@@ -254,8 +216,6 @@ def test_a_aba_nao_mira_o_seletor_global(aba: Any) -> None:
 
 
 def test_o_parar_da_aba_leva_o_controle(aba: Any) -> None:
-    """O «Parar» do P1 pede ao serviço só o P1. MORDIDA: tire o `uniq` do
-    `rumble_stop_checked` do gesto `parar` → reprova."""
     _pacotes, a05 = aba
     ponte = _Ponte()
     _clicar(aba, "testar", P1, ponte)
@@ -281,7 +241,6 @@ def test_o_coracao_rebate_cada_teste_com_o_endereco_dele(aba: Any) -> None:
 
 
 def test_a_haptica_dos_dois_controles_fica_ligada(aba: Any) -> None:
-    """O mesmo para a háptica: o do P2 não cala o do P1, e o «Parar» é de cada um."""
     _pacotes, a05 = aba
     ponte = _Ponte()
     _clicar(aba, "testar-haptica", P1, ponte)
@@ -296,10 +255,6 @@ def test_a_haptica_dos_dois_controles_fica_ligada(aba: Any) -> None:
 
 @pytest.mark.asyncio
 async def test_o_resumo_solto_de_fora_nao_ressuscita_o_par_velho(mesa: _Mesa) -> None:
-    """A troca de perfil e o Modo Nativo soltam o resumo direto (`rumble_active =
-    None`, `daemon/lifecycle.py`). O par de antes não volta com o próximo pedido,
-    nem no vão de 200 ms antes do tique que limparia o registro. MORDIDA: tire a
-    limpeza do começo de `fixar_par` → o P2 volta a tremer aqui."""
     p1, p2 = mesa.uniqs[0], mesa.uniqs[1]
     await _testar(mesa, p1, 160, 220)
     await _testar(mesa, p2, 100, 50)

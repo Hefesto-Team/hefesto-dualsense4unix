@@ -1,50 +1,3 @@
-"""O-NOME-DO-SOM-RENOMEIA-JUNTO-01 — o rótulo do nó segue o assento.
-
-O DEFEITO, ACHADO DE OUVIDO EM TESTE CEGO — 20/09/2026, 04:24
----------------------------------------------------------------------
-Dois gabaritos lacrados antes de qualquer som tocar, três rodadas de seis
-segundos, e quem ouvia sem saber o alvo nem o timbre de nenhuma. Acertou 3 de 3::
-
-    mandei para «Alto-falante do Controle 3» → ouviu-se no Player 1, verde
-    mandei para nada                          → «nada»
-    mandei para «Alto-falante do Controle 1» → ouviu-se no Player 3, azul
-
-**Os nomes do Player 1 e do Player 3 estavam trocados ENTRE SI**, e o
-«Microfone do Controle N» mentia junto — pior: três dos quatro, e um deles sem
-número nenhum.
-
-A CAUSA, MEDIDA DE DENTRO DO DAEMON — e o numerador está CERTO
----------------------------------------------------------------
-No mesmo instante em que os rótulos diziam ``2, 4, 1, 3``, o ``controller.list``
-do daemon do usuário respondia ``player_slot`` ``2, 4, 3, 1`` para os mesmos quatro
-``uniq``. O cálculo do assento nunca esteve errado: **o rótulo é a fotografia
-do assento de quando o nó nasceu**, e quando um controle entra na mesa e
-empurra o assento de OUTRO, o nó do outro não renasce.
-
-E NÃO HÁ RENOMEAR NO LUGAR — medido nesta máquina no mesmo dia: o ``pactl`` do
-``pipewire-pulse`` não tem ``update-sink-proplist`` nem
-``update-source-proplist``, e o ``pacmd``, que os teria, responde *"No
-PulseAudio daemon running"* sob o PipeWire. **Renomear é republicar** — o mesmo
-ato que o daemon já faz por rotina quando o controle pisca.
-
-A ORDEM, 20/09/2026: tudo que contém a informação incorreta se corrige,
-sobrescrito.
-
-POR QUE UMA RÉGUA DE «TEM NÚMERO» NÃO SERVE
---------------------------------------------
-No estado de 20/09 os quatro rótulos tinham número, e o CONJUNTO dos números
-era ``{1, 2, 3, 4}`` — completo, sem repetição. Uma régua que contasse número,
-ou que exigisse quatro números distintos, daria **verde sobre o defeito vivo**.
-O que morde é a BIJEÇÃO: para cada ``uniq``, o rótulo tem de dizer o assento
-DAQUELE ``uniq``. Ver :func:`test_a_regua_fraca_da_verde_sobre_a_troca`.
-
-O QUE ESTE ARQUIVO NÃO MEDE
-----------------------------
-Som. Nenhum ``pactl`` de verdade sai daqui — o servidor de som do usuário tem quatro
-DualSense em cima. Que o alto-falante do Player 3 toque o que entrou no nó do
-Player 3 é a orelha do usuário, e já está medido na sprint.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -73,7 +26,6 @@ _ASSENTOS_DO_NOME = {_P2: 2, _P4: 4, _P3: 1, _P1: 3}
 
 @pytest.fixture
 def numerador() -> Any:
-    """Instala um numerador de assento editável e o devolve ao fim."""
     assentos = dict(_ASSENTOS_DE_AGORA)
     anterior = mic.registrar_numerador_de_assento(lambda u: assentos.get(u))
     try:
@@ -83,7 +35,6 @@ def numerador() -> Any:
 
 
 def test_o_numero_sai_do_rotulo_nas_duas_familias() -> None:
-    """A leitura é a INVERSA das duas funções que escrevem o rótulo."""
     assert mic.numero_do_rotulo("Alto-falante do Controle 3") == 3
     assert mic.numero_do_rotulo("Microfone do Controle 1") == 1
     assert mic.numero_do_rotulo("Alto-falante do Controle") is None
@@ -93,7 +44,6 @@ def test_o_numero_sai_do_rotulo_nas_duas_familias() -> None:
 
 
 def test_perder_o_numero_nunca_conta_como_envelhecer() -> None:
-    """É esta metade que impede a cura de virar um nó piscando."""
     assert not mic.rotulo_envelheceu(
         "Alto-falante do Controle 3" + _SONY, "Alto-falante do Controle" + _SONY
     )
@@ -103,7 +53,6 @@ def test_perder_o_numero_nunca_conta_como_envelhecer() -> None:
 
 
 def test_a_troca_entre_dois_rotulos_e_envelhecimento() -> None:
-    """O defeito de 20/09 visto pela função: os dois lados acusam."""
     assert mic.rotulo_envelheceu(
         "Alto-falante do Controle 1" + _SONY, "Alto-falante do Controle 3" + _SONY
     )
@@ -116,7 +65,6 @@ def test_a_troca_entre_dois_rotulos_e_envelhecimento() -> None:
 
 
 def test_a_regua_fraca_da_verde_sobre_a_troca() -> None:
-    """O estado REAL da máquina de teste passaria por uma régua de «tem número»."""
     no_ar = {
         uniq: f"Alto-falante do Controle {n}" + _SONY
         for uniq, n in _ASSENTOS_DO_NOME.items()
@@ -133,11 +81,9 @@ def test_a_regua_fraca_da_verde_sobre_a_troca() -> None:
 
 
 class _SinkEspiao:
-    """Um `SinkVirtualPipeWire` de mentira que guarda o rótulo com que nasceu."""
-
     def __init__(self, **kw: Any) -> None:
         self.uniq = str(kw.get("uniq", ""))
-        self.descricao = kw.get("descricao")  # (noqa-acento)
+        self.descricao = kw.get("descricao")
         self.rota = kw.get("rota")
         self.parado = False
 
@@ -160,7 +106,6 @@ def _mesa(
     *,
     rota: Any = None,
 ) -> None:
-    """Põe a fábrica de nós e a rota sob dublê. Nenhum `pactl` sai daqui."""
     monkeypatch.setattr(som, "SinkVirtualPipeWire", sink)
     monkeypatch.setattr(
         som,
@@ -183,7 +128,6 @@ def _rotulos(ger: GerenciadorDeNosDeSom) -> dict[str, Any]:
 def test_o_no_nasce_dizendo_o_assento(
     monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
 ) -> None:
-    """A partida: os quatro nós dizem o assento dos quatro controles."""
     _mesa(monkeypatch)
     ger = GerenciadorDeNosDeSom()
     ger.reconciliar(_controles())
@@ -196,7 +140,6 @@ def test_o_no_nasce_dizendo_o_assento(
 def test_a_renumeracao_chega_ao_rotulo_do_no_vivo(
     monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
 ) -> None:
-    """A MORDIDA DA SPRINT: força a troca de 20/09 e o nome vai junto."""
     _mesa(monkeypatch)
     ger = GerenciadorDeNosDeSom()
     ger.reconciliar(_controles())
@@ -221,7 +164,6 @@ def test_a_renumeracao_chega_ao_rotulo_do_no_vivo(
 def test_rotulo_igual_nao_encosta_no_no(
     monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
 ) -> None:
-    """Varredura sem novidade não derruba nada — a varredura roda de 5 em 5 segundos."""
     _mesa(monkeypatch)
     ger = GerenciadorDeNosDeSom()
     ger.reconciliar(_controles())
@@ -234,7 +176,6 @@ def test_rotulo_igual_nao_encosta_no_no(
 def test_o_no_que_esta_tocando_espera_o_silencio(
     monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
 ) -> None:
-    """Renomear é republicar, e republicar tira o dispositivo debaixo do jogo."""
 
     class _Tocando(_SinkEspiao):
         def estado(self) -> str | None:
@@ -253,7 +194,6 @@ def test_o_no_que_esta_tocando_espera_o_silencio(
 def test_nao_sei_se_esta_tocando_vale_como_tocando(
     monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
 ) -> None:
-    """`estado()` devolve `None` com o servidor em recuo — e "não sei" recusa."""
 
     class _Mudo(_SinkEspiao):
         def estado(self) -> str | None:
@@ -271,7 +211,6 @@ def test_nao_sei_se_esta_tocando_vale_como_tocando(
 def test_o_numerador_calado_nao_derruba_nada(
     monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
 ) -> None:
-    """Com o numerador mudo o rótulo de agora perde o número — e nada acontece."""
     _mesa(monkeypatch)
     ger = GerenciadorDeNosDeSom()
     ger.reconciliar(_controles())
@@ -286,8 +225,6 @@ def test_o_numerador_calado_nao_derruba_nada(
 
 
 class _SourceEspia:
-    """Um `SourceVirtualPipeWire` de mentira, com o mesmo contrato de `abrir`."""
-
     def __init__(self, *, nome: str, descricao: str) -> None:
         self.nome = nome
         self.descricao = descricao
@@ -304,15 +241,6 @@ class _SourceEspia:
 
 @pytest.fixture(autouse=True)
 def sem_pactl(monkeypatch: pytest.MonkeyPatch) -> None:
-    """NENHUM `pactl` e NENHUM processo saem deste arquivo.
-
-    Quem usa tem quatro DualSense de pé e o som da máquina inteira passa pelo mesmo
-    servidor. Os dublês entram nos TRÊS pontos de saída do módulo — a fábrica
-    do nó, o `pactl` do `desmutar` e o `Popen` do alimentador — e não nos
-    argumentos de cada chamada, porque o caminho que esta sprint acrescenta
-    (`BtMicSubsystem._renomear_os_canais_velhos`) chama `renomear` com os
-    padrões de PRODUÇÃO, como o daemon chama.
-    """
     monkeypatch.setattr(canal, "SourceVirtualPipeWire", _SourceEspia)
     monkeypatch.setattr(canal, "_rodar_pactl", lambda argv: True)
     monkeypatch.setattr(canal, "_lancar_processo", lambda argv: None)
@@ -320,7 +248,6 @@ def sem_pactl(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def canal_limpo() -> Any:
-    """Esvazia as tabelas do dono antes e depois."""
     for tabela in (canal._DE_PE, canal._ALIMENTANDO, canal._FONTE_PEDIDA):
         tabela.clear()
     try:
@@ -337,7 +264,6 @@ def _abrir(uniq: str, descricao: str, fonte: str | None = None) -> Any:
 def test_o_canal_do_microfone_renasce_com_o_assento_de_agora(
     canal_limpo: None, numerador: dict[str, int]
 ) -> None:
-    """O gêmeo, e o caso REAL dele: três de quatro errados, um sem número."""
     _abrir(_P2, "Microfone do Controle" + _SONY)
     _abrir(_P4, "Microfone do Controle 2" + _SONY)
     _abrir(_P3, "Microfone do Controle 1" + _SONY)
@@ -360,7 +286,6 @@ def test_o_canal_do_microfone_renasce_com_o_assento_de_agora(
 def test_o_canal_certo_nao_e_republicado(
     canal_limpo: None, numerador: dict[str, int]
 ) -> None:
-    """Republicar sem motivo tira o microfone de quem estiver gravando."""
     antes = _abrir(_P2, "Microfone do Controle 2" + _SONY)
     assert canal.renomear(_P2, mic.descricao_do_microfone(_P2)) is antes
     assert canal._DE_PE[_P2] is antes
@@ -370,7 +295,6 @@ def test_o_canal_certo_nao_e_republicado(
 def test_a_fonte_do_cabo_volta_com_o_canal(
     canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O canal do cabo renasce LENDO O MESMO nó ALSA — ou renasce mudo."""
     _abrir(_P3, "Microfone do Controle 1" + _SONY, fonte="alsa_input.usb-DualSense")
     assert _P3 not in canal._ALIMENTANDO
 
@@ -387,8 +311,6 @@ def test_a_fonte_do_cabo_volta_com_o_canal(
 
 
 class _PonteFalsa:
-    """Uma ponte de rádio de mentira — só o que o supervisor pergunta à ponte."""
-
     def __init__(self, uniq: str) -> None:
         self.no = mic.NoDualSenseBT(caminho="/dev/hidraw9", uniq=uniq, produto=0x0CE6)
         self.chamada = 0
@@ -405,7 +327,6 @@ class _PonteFalsa:
 def test_o_supervisor_delega_o_canal_do_radio_a_ponte(
     canal_limpo: None, numerador: dict[str, int]
 ) -> None:
-    """A ponte guarda a referência viva; republicar por fora a deixa escrevendo"""
     from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
 
     class _GerenciadorFalso:
@@ -432,7 +353,6 @@ def test_o_supervisor_delega_o_canal_do_radio_a_ponte(
 def test_a_ponte_so_renomeia_o_canal_que_o_usuario_abriu(
     canal_limpo: None, numerador: dict[str, int]
 ) -> None:
-    """Um canal que já estava no ar tem outro dono — e é ele quem o renomeia."""
     do_outro = _abrir(_P1, "Microfone do Controle 3" + _SONY)
     no = mic.NoDualSenseBT(caminho="/dev/hidraw9", uniq=_P1, produto=0x0CE6)
     ponte = mic.PonteMicBluetooth(no)
@@ -447,8 +367,6 @@ def test_a_ponte_so_renomeia_o_canal_que_o_usuario_abriu(
 
 
 def _sink_que_recusa(pares: set[tuple[str, Any]]) -> Any:
-    """Um `_SinkEspiao` que se recusa a subir com certos `(uniq, rótulo)`."""
-
     class _Recusa(_SinkEspiao):
         def iniciar(self) -> bool:
             return (self.uniq, self.descricao) not in pares
@@ -459,7 +377,6 @@ def _sink_que_recusa(pares: set[tuple[str, Any]]) -> Any:
 def test_o_no_nao_some_quando_a_rota_nao_resolve(
     monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
 ) -> None:
-    """A rota some por uma varredura e o nó FICA — com o nome velho."""
     _mesa(monkeypatch)
     ger = GerenciadorDeNosDeSom()
     ger.reconciliar(_controles())
@@ -484,7 +401,6 @@ def test_o_no_nao_some_quando_a_rota_nao_resolve(
 def test_o_no_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(
     monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
 ) -> None:
-    """O nó novo não sobe — e a VOLTA reergue o nó com o rótulo que estava no ar."""
     _mesa(monkeypatch)
     ger = GerenciadorDeNosDeSom()
     ger.reconciliar(_controles())
@@ -515,7 +431,6 @@ def test_o_no_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(
 def test_o_canal_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(
     canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O gêmeo do teste acima: `fechar` e o `abrir` seguinte recusa."""
     _abrir(_P3, "Microfone do Controle 1" + _SONY)
 
     class _RecusaONomeNovo(_SourceEspia):
@@ -533,7 +448,6 @@ def test_o_canal_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(
 def test_o_canal_que_nem_a_volta_ergue_devolve_none(
     canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Nem a volta sobe — e o retorno diz isso, em vez do objeto morto."""
     velha = _abrir(_P3, "Microfone do Controle 1" + _SONY)
 
     class _NuncaSobe(_SourceEspia):
@@ -547,7 +461,6 @@ def test_o_canal_que_nem_a_volta_ergue_devolve_none(
 
 
 def _ponte_com_canal_proprio(uniq: str, descricao: str) -> Any:
-    """Uma `PonteMicBluetooth` de verdade com o canal aberto por QUEM USA."""
     no = mic.NoDualSenseBT(caminho="/dev/hidraw9", uniq=uniq, produto=0x0CE6)
     ponte = mic.PonteMicBluetooth(no)
     ponte._source = ponte._abrir_o_canal_por_controle(descricao)
@@ -557,7 +470,6 @@ def _ponte_com_canal_proprio(uniq: str, descricao: str) -> Any:
 def test_a_ponte_troca_a_referencia_para_o_canal_que_renasceu(
     canal_limpo: None, numerador: dict[str, int]
 ) -> None:
-    """O CAMINHO FELIZ DA PONTE, e ele estava sem régua nenhuma."""
     ponte = _ponte_com_canal_proprio(_P1, "Microfone do Controle 3" + _SONY)
     velha = ponte._source
     assert velha is not None
@@ -576,7 +488,6 @@ def test_a_ponte_troca_a_referencia_para_o_canal_que_renasceu(
 def test_a_ponte_solta_a_referencia_quando_o_canal_some(
     canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Nem a volta subiu: a ponte não pode continuar anunciando um objeto morto."""
     ponte = _ponte_com_canal_proprio(_P1, "Microfone do Controle 3" + _SONY)
     velha = ponte._source
 
@@ -594,7 +505,6 @@ def test_a_ponte_solta_a_referencia_quando_o_canal_some(
 def test_a_ponte_fica_com_o_canal_que_voltou_com_o_rotulo_velho(
     canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A volta trocou o OBJETO sem trocar o nome — e a ponte tem de saber disso."""
     ponte = _ponte_com_canal_proprio(_P1, "Microfone do Controle 3" + _SONY)
     velha = ponte._source
 
@@ -611,8 +521,6 @@ def test_a_ponte_fica_com_o_canal_que_voltou_com_o_rotulo_velho(
 
 
 class _BackendDeMesa:
-    """O `describe_controllers()` do backend, com os controles que a tela mostra."""
-
     def __init__(self, *uniqs: str) -> None:
         self._uniqs = uniqs
 
@@ -621,8 +529,6 @@ class _BackendDeMesa:
 
 
 class _GerenciadorSemPonte:
-    """O gerenciador de pontes do rádio, vazio: esta régua mede o CABO."""
-
     def __init__(self) -> None:
         self.pontes: dict[str, Any] = {}
 
@@ -640,7 +546,6 @@ class _GerenciadorSemPonte:
 def _uma_volta_do_laco(
     sub: Any, monkeypatch: pytest.MonkeyPatch, supervisor: Any
 ) -> list[str]:
-    """Roda UMA volta de `BtMicSubsystem._loop` e devolve o que ele engoliu."""
     engolidas: list[str] = []
     debug_de_verdade = supervisor.logger.debug
 
@@ -658,7 +563,6 @@ def _uma_volta_do_laco(
 def test_o_laco_do_daemon_renomeia_os_canais_velhos(
     canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A FIAÇÃO, e é o que o conferente arrancou sem a régua piscar."""
     from hefesto_dualsense4unix.daemon.subsystems import bt_mic as supervisor
 
     sub = supervisor.BtMicSubsystem(registro=supervisor.RegistroDePedidosDeCanal())
@@ -681,7 +585,6 @@ def test_o_laco_do_daemon_renomeia_os_canais_velhos(
 def test_o_canal_sem_dono_ainda_tem_quem_o_renomeie(
     canal_limpo: None, numerador: dict[str, int]
 ) -> None:
-    """O canal que NENHUMA ponte reclama — e que não tinha renomeador nenhum."""
     from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
 
     sub = BtMicSubsystem()
@@ -698,7 +601,6 @@ def test_o_canal_sem_dono_ainda_tem_quem_o_renomeie(
 def test_o_supervisor_solta_o_canal_do_cabo_que_sumiu(
     canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Nem a volta subiu: a tabela do supervisor não pode dizer que ele está de pé."""
     from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
 
     sub = BtMicSubsystem()

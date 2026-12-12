@@ -1,5 +1,3 @@
-"""Fixtures compartilhadas entre testes unit e integration."""
-
 import atexit
 import contextlib
 import datetime
@@ -53,7 +51,6 @@ os.environ[PLACA_ACORDADA_ENV] = PLACA_ACORDADA_DESVIADA
 
 
 def _desviar_a_placa(argumentos: dict[str, Any]) -> None:
-    """Ajusta, no lugar, o `env` de um `Popen` que alcançaria a placa instalada."""
     env = argumentos.get("env")
     base = os.environ if env is None else env
     if not hasattr(base, "get"):
@@ -76,12 +73,10 @@ _PREFIXO_GI = "gi"
 
 
 def _e_modulo_gi(nome: str) -> bool:
-    """True para ``gi`` e qualquer submódulo (``gi.repository.Gtk`` etc.)."""
     return nome == _PREFIXO_GI or nome.startswith(_PREFIXO_GI + ".")
 
 
 def _gtk_e_real(gtk: Any) -> bool:
-    """True quando ``gtk`` expõe widgets de VERDADE, não os do stub."""
     caixa = getattr(gtk, "Box", None)
     if caixa is None or caixa is object:
         return False
@@ -92,7 +87,6 @@ def _gtk_e_real(gtk: Any) -> bool:
 
 
 def gi_real_no_processo() -> bool:
-    """True quando o ``gi`` JÁ CARREGADO neste processo é o PyGObject real."""
     modulo_gi = sys.modules.get(_PREFIXO_GI)
     if modulo_gi is None:
         return False
@@ -105,12 +99,10 @@ def gi_real_no_processo() -> bool:
 
 
 def gi_stub_no_processo() -> bool:
-    """True quando há um ``gi`` carregado e ele é FALSO (stub de teste)."""
     return any(_e_modulo_gi(n) for n in sys.modules) and not gi_real_no_processo()
 
 
 def _remover_gi_do_processo() -> list[str]:
-    """Apaga todo ``gi*`` de ``sys.modules`` e devolve os nomes removidos."""
     removidos = [n for n in list(sys.modules) if _e_modulo_gi(n)]
     for nome in removidos:
         del sys.modules[nome]
@@ -121,14 +113,12 @@ _FOTO_GI_REAL: dict[str, Any] = {}
 
 
 def _atualizar_foto_gi_real() -> None:
-    """Guarda os módulos ``gi*`` atuais — só chamar com o ``gi`` REAL no ar."""
     for nome in list(sys.modules):
         if _e_modulo_gi(nome):
             _FOTO_GI_REAL[nome] = sys.modules[nome]
 
 
 def _restaurar_gi_real_da_foto() -> bool:
-    """Troca o stub pelos módulos reais fotografados. False se não há foto."""
     if not _FOTO_GI_REAL:
         return False
     _remover_gi_do_processo()
@@ -137,7 +127,6 @@ def _restaurar_gi_real_da_foto() -> bool:
 
 
 def _sondar_gtk_do_ambiente() -> tuple[bool, bool]:
-    """Pergunta a um SUBPROCESSO limpo o que o ambiente tem de GTK."""
     import subprocess
 
     codigo = (
@@ -196,7 +185,6 @@ _MODULOS_DESPOLUIDOS: list[str] = []
 
 
 def _carregar_gi_real() -> None:
-    """Importa o PyGObject real (Gtk 3.0) no processo, em silêncio se não der."""
     try:
         import gi
 
@@ -208,7 +196,6 @@ def _carregar_gi_real() -> None:
 
 
 def exigir_gi_real(motivo: str = "") -> None:
-    """Guarda de nível de módulo: exige o PyGObject REAL, reprovando o stub."""
     if gi_real_no_processo():
         return
 
@@ -245,7 +232,6 @@ def _por_que_o_bwrap_nao_abre_a_caixa() -> str:
 
 
 def exigir_caixa_do_bwrap() -> None:
-    """Pula sem o bwrap, ou no contêiner do `act`, onde ele existe e o `/proc` não deixa abrir."""
     motivo = _por_que_o_bwrap_nao_abre_a_caixa()
     if motivo and (shutil.which("bwrap") is None or os.environ.get("ACT") == "true"):
         pytest.skip(motivo)
@@ -271,8 +257,6 @@ def _por_que_o_pasta_nao_abre_a_caixa_com_rede(pasta: str) -> str:
 
 
 def exigir_caixa_com_rede(pasta: str) -> None:
-    """Pula só quando o processo corre sem novos privilégios (a ilha do `vez-do-pytest.sh`) e o
-    bwrap dentro do pasta não mapeia o uid por isso; sem o `no_new_privs`, a falha fica vermelha."""
     motivo = _por_que_o_pasta_nao_abre_a_caixa_com_rede(pasta)
     if motivo and _sem_novos_privilegios():
         pytest.skip(f"sem novos privilégios, o bwrap dentro do pasta não mapeia o uid: {motivo}")
@@ -283,7 +267,6 @@ def instalar_stubs_gi(
     *,
     widgets: tuple[str, ...] = (),
 ) -> types.ModuleType:
-    """Planta stubs de ``gi`` ISOLADOS, desfeitos ao fim do escopo do monkeypatch."""
     gi_mod = types.ModuleType("gi")
     gi_mod.require_version = lambda *_a, **_kw: None  # type: ignore[attr-defined]
     repo_mod = types.ModuleType("gi.repository")
@@ -298,7 +281,6 @@ def instalar_stubs_gi(
 
 
 def pytest_collectstart(collector: Any) -> None:
-    """Impede que o ``gi`` FALSO de um arquivo vaze para o arquivo seguinte."""
     if not isinstance(collector, pytest.Module):
         return
     if gi_real_no_processo():
@@ -314,7 +296,6 @@ def pytest_collectstart(collector: Any) -> None:
 
 
 def _falta_o_gtk(erro: BaseException | None) -> bool:
-    """O erro é a falta do GTK real: o `gi` ausente, ou o stub de outro arquivo."""
     vistos: set[int] = set()
     while erro is not None and id(erro) not in vistos:
         vistos.add(id(erro))
@@ -334,7 +315,6 @@ def _falta_o_gtk(erro: BaseException | None) -> bool:
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item: Any, call: Any) -> Any:
-    """Sem o GTK real, o teste que precisa dele PULA com o motivo, e não reprova."""
     resultado = yield
     if GI_REAL_DISPONIVEL or EXIGE_GTK_REAL or call.excinfo is None:
         return
@@ -349,14 +329,12 @@ def pytest_runtest_makereport(item: Any, call: Any) -> Any:
 
 
 def pytest_runtest_setup(item: Any) -> None:
-    """Diz à vigia QUEM está na mesa — sem isto o livro acusa sem endereço."""
     vigia = vigia_da_sessao()
     if vigia is not None:
         vigia.quem = str(getattr(item, "nodeid", item))
 
 
 def pytest_report_header(config: Any) -> list[str]:
-    """Diz, no cabeçalho do run, contra QUAL GTK a suíte vai rodar."""
     estado = "REAL (python3-gi + typelibs)" if GI_REAL_DISPONIVEL else "AUSENTE"
     extra = " | HEFESTO_EXIGE_GTK_REAL=1 (pulo vira reprovação)" if EXIGE_GTK_REAL else ""
     linhas = [f"guarda-gi-real-01: PyGObject {estado}{extra}"]
@@ -373,7 +351,6 @@ def pytest_report_header(config: Any) -> list[str]:
 
 
 def pytest_terminal_summary(terminalreporter: Any, exitstatus: int, config: Any) -> None:
-    """Torna VISÍVEL o pulo por falta de GTK — o pulo calado é parte do defeito."""
     escrever = terminalreporter.write_line
     if _MODULOS_PULADOS_SEM_GI:
         escrever("")
@@ -448,14 +425,12 @@ def _faixa_ligada() -> bool:
 
 
 def _faixa_config_dir_real() -> Path:
-    """O `config_dir()` de produção, resolvido do ambiente NA HORA da chamada."""
     base = os.environ.get("XDG_CONFIG_HOME", "").strip()
     raiz = Path(base) if base else Path(os.path.expanduser("~")) / ".config"
     return raiz / "hefesto-dualsense4unix"
 
 
 def _faixa_enderecos() -> set[str]:
-    """Endereços sintéticos hoje no `config_dir()` real. Vazio se algo faltar."""
     try:
         raiz_do_repo = Path(__file__).resolve().parents[1]
         pasta_de_scripts = str(raiz_do_repo / "scripts")
@@ -469,7 +444,6 @@ def _faixa_enderecos() -> set[str]:
 
 
 def _faixa_no_fim_da_sessao(session: Any) -> None:
-    """Reprova se um endereço de fixture APARECEU no `config_dir()` real."""
     if not _faixa_ligada() or not _FAIXA_ARMADA:
         return
     novos = sorted(_faixa_enderecos() - _FAIXA_NO_INICIO)
@@ -496,19 +470,16 @@ def _faixa_no_fim_da_sessao(session: Any) -> None:
 
 
 def _canario_raizes() -> list[Path]:
-    """Os alvos resolvidos contra o ``HOME`` REAL do processo."""
     lar = Path(os.path.expanduser("~"))
     return [lar / alvo for alvo in _CANARIO_ALVOS]
 
 
 def _canario_raizes_de_aviso() -> list[Path]:
-    """As árvores que só AVISAM, resolvidas contra o ``HOME`` VIVO."""
     lar = Path(os.path.expanduser("~"))
     return [lar / alvo for alvo in _CANARIO_ALVOS_AVISO]
 
 
 def _resumo_do_arquivo(caminho: Path, tamanho: int) -> str:
-    """sha256 do conteúdo — vazio para diretórios, ilegíveis e arquivos enormes."""
     if tamanho > _CANARIO_LIMITE_RESUMO:
         return ""
     try:
@@ -521,7 +492,6 @@ _Foto = dict[str, tuple[int, int, str]]
 
 
 def _entrada_de_link(caminho: str) -> tuple[int, int, str]:
-    """O link é UMA entrada, pelo `lstat`, com o alvo normalizado no lugar do resumo."""
     st = os.lstat(caminho)
     try:
         alvo = os.readlink(caminho)
@@ -532,12 +502,10 @@ def _entrada_de_link(caminho: str) -> tuple[int, int, str]:
 
 
 def _entrada_de_pesado() -> tuple[int, int, str]:
-    """A pasta que o canário não percorre: uma entrada só, sem conteúdo."""
     return (0, 0, _CANARIO_PESADO)
 
 
 def _caminhar_com_teto(raiz: str, foto: _Foto) -> bool:
-    """Anda sob `raiz` sem seguir link; False quando o teto estoura (foto incompleta)."""
     pilha = [raiz]
     entradas = 0
     gastos = 0
@@ -577,7 +545,6 @@ def _caminhar_com_teto(raiz: str, foto: _Foto) -> bool:
 def _primeiro_nivel(
     filhos: list[os.DirEntry[str]],
 ) -> tuple[_Foto, list[str]] | None:
-    """O primeiro nível inteiro e as pastas dele; None quando ele sozinho passa do teto."""
     foto: _Foto = {}
     pastas: list[str] = []
     gastos = 0
@@ -607,14 +574,6 @@ def _primeiro_nivel(
 
 
 def _fotografar_arvore(raiz: Path, pesados: frozenset[str] | None = None) -> _Foto:
-    """{caminho: (mtime_ns, tamanho, resumo)} sob `raiz`. Ausente = dict vazio.
-
-    O primeiro nível entra inteiro. Cada pasta de primeiro nível é andada até
-    o teto (`_CANARIO_TETO_ENTRADAS` / `_CANARIO_TETO_BYTES`); estourado, a vigia
-    vira UMA entrada `_CANARIO_PESADO`. `pesados` é a lista da foto do começo:
-    esses não são andados de novo, e um pesado que encolhe não vira chuva de
-    CRIADO. Link é entrada, nunca caminho.
-    """
     foto: _Foto = {}
     if not raiz.exists():
         return foto
@@ -649,12 +608,10 @@ def _fotografar_arvore(raiz: Path, pesados: frozenset[str] | None = None) -> _Fo
 
 
 def _pesados_da_foto(foto: _Foto) -> frozenset[str]:
-    """Os caminhos que a foto do começo não percorreu."""
     return frozenset(c for c, (_m, _t, r) in foto.items() if r == _CANARIO_PESADO)
 
 
 def _fotografar_tudo(antes: _Foto | None = None) -> _Foto:
-    """A foto das árvores que reprovam; `antes` é a do começo e fixa os pesados."""
     pesados = _pesados_da_foto(antes) if antes is not None else None
     foto: _Foto = {}
     for raiz in _canario_raizes():
@@ -663,7 +620,6 @@ def _fotografar_tudo(antes: _Foto | None = None) -> _Foto:
 
 
 def _fotografar_tudo_de_aviso(antes: _Foto | None = None) -> _Foto:
-    """A foto das árvores que só avisam; `antes` fixa os pesados, como acima."""
     pesados = _pesados_da_foto(antes) if antes is not None else None
     foto: _Foto = {}
     for raiz in _canario_raizes_de_aviso():
@@ -672,7 +628,6 @@ def _fotografar_tudo_de_aviso(antes: _Foto | None = None) -> _Foto:
 
 
 def _relato_do_canario(foto: _Foto, raizes: list[Path]) -> list[str]:
-    """Uma linha por árvore com pesado ou link para fora; vazio se não houver."""
     linhas: list[str] = []
     for raiz in raizes:
         prefixo = str(raiz)
@@ -702,11 +657,6 @@ def _relato_do_canario(foto: _Foto, raizes: list[Path]) -> list[str]:
 def _deltas_do_canario(
     antes: dict[str, tuple[int, int, str]], depois: dict[str, tuple[int, int, str]]
 ) -> list[str]:
-    """Lista legível do que mudou entre as duas fotos (vazia = nada mudou).
-
-    A pasta que passou do teto durante a sessão é UMA linha: o que mora dentro
-    não foi apagado, só deixou de ser fotografado.
-    """
     novos_pesados = [
         c + os.sep for c, (_m, _t, r) in depois.items()
         if r == _CANARIO_PESADO and antes.get(c, (0, 0, ""))[2] != _CANARIO_PESADO
@@ -754,12 +704,10 @@ def _berco_ligado() -> bool:
 
 
 def berco() -> Path | None:
-    """O berço desta sessão, ou None quando o desvio não está armado."""
     return _BERCO[0] if _BERCO else None
 
 
 def _pid_vivo(pid: int) -> bool:
-    """True quando existe processo com este pid."""
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -772,7 +720,6 @@ def _pid_vivo(pid: int) -> bool:
 
 
 def _pid_do_berco(nome: str) -> int | None:
-    """O pid gravado no nome do berço, ou None quando o nome NÃO é de berço."""
     if not nome.startswith(_BERCO_PREFIXO):
         return None
     resto = nome[len(_BERCO_PREFIXO) :]
@@ -782,7 +729,6 @@ def _pid_do_berco(nome: str) -> int | None:
 
 
 def _bercos_orfaos(raiz: Path) -> list[Path]:
-    """Berços de sessões MORTAS sob `raiz`, do mais antigo para o mais novo."""
     orfaos: list[Path] = []
     try:
         entradas = sorted(raiz.iterdir())
@@ -799,7 +745,6 @@ def _bercos_orfaos(raiz: Path) -> list[Path]:
 
 
 def _armar_berco(session: Any) -> None:
-    """Cria o berço e desvia `tempfile` + `TMPDIR` para dentro dele."""
     if not _berco_ligado() or _BERCO:
         return
     _fixar_basetemp_do_pytest(session)
@@ -826,7 +771,6 @@ def _armar_berco(session: Any) -> None:
 
 
 def _fixar_basetemp_do_pytest(session: Any) -> None:
-    """Resolve (e cacheia) o `basetemp` do pytest ANTES do desvio do `TMPDIR`."""
     fabrica = getattr(getattr(session, "config", None), "_tmp_path_factory", None)
     if fabrica is None:  # pragma: no cover
         return
@@ -835,7 +779,6 @@ def _fixar_basetemp_do_pytest(session: Any) -> None:
 
 
 def _nascidos_fora_do_berco() -> list[str]:
-    """Nomes de primeiro nível que apareceram no `/tmp` REAL durante a sessão."""
     if not _TMP_REAL:
         return []
     nosso = berco()
@@ -857,7 +800,6 @@ def _nascidos_fora_do_berco() -> list[str]:
 
 
 def _varrer_berco(session: Any, exitstatus: int) -> None:
-    """Fim de sessão: o berço inteiro sai, e o que havia nele é relatado."""
     nosso = berco()
     if nosso is None:
         return
@@ -951,24 +893,20 @@ def _lar_ligado() -> bool:
 
 
 def lar_real() -> Path:
-    """O `$HOME` de verdade — o de antes do desvio, quando ele está armado."""
     if _LAR_REAL:
         return _LAR_REAL[0]
     return Path(os.environ.get("HOME") or os.path.expanduser("~"))
 
 
 def lar_de_sessao() -> Path | None:
-    """O lar de mentira desta sessão, ou None quando o desvio não está armado."""
     return _LAR_DE_SESSAO[0] if _LAR_DE_SESSAO else None
 
 
 def _lares_orfaos(raiz: Path) -> list[Path]:
-    """Lares de sessões MORTAS — mesmo critério por pid do `_bercos_orfaos`."""
     return _orfaos_por_pid(raiz, _LAR_PREFIXO)
 
 
 def _orfaos_por_pid(raiz: Path, prefixo: str) -> list[Path]:
-    """As pastas `<prefixo><pid>` sob `raiz` cujo pid morreu."""
     orfaos: list[Path] = []
     with contextlib.suppress(OSError):
         for entrada in raiz.iterdir():
@@ -987,7 +925,6 @@ def _orfaos_por_pid(raiz: Path, prefixo: str) -> list[Path]:
 
 
 def _folhas_do_produto(real: Path) -> tuple[tuple[str, ...], ...]:
-    """As pastas do produto: as quatro de nome padrão e as que um `XDG_*` aponta em `real`."""
     folhas = dict.fromkeys(_DIRS_DO_PRODUTO)
     for var, _padrao in _VARS_DO_LAR[1:]:
         bruto = (os.environ.get(var) or "").strip()
@@ -1005,7 +942,6 @@ def _espelhar_o_lar(
     folhas: tuple[tuple[str, ...], ...] = _DIRS_DO_PRODUTO,
     prefixo: tuple[str, ...] = (),
 ) -> None:
-    """Espelha `real` em `destino`: link em tudo, menos nas `folhas` e nos ramos de cada folha."""
     ramos = {folha[:n] for folha in folhas for n in range(1, len(folha))}
     destino.mkdir(mode=0o700, parents=True, exist_ok=True)
     with contextlib.suppress(OSError):
@@ -1026,7 +962,6 @@ def _espelhar_o_lar(
 
 
 def _destino_no_duble(var: str, padrao: tuple[str, ...], duble: Path) -> str:
-    """Para onde `var` passa a apontar dentro do dublê."""
     real = lar_real()
     if not padrao:
         return str(duble)
@@ -1051,7 +986,6 @@ def _destino_no_duble(var: str, padrao: tuple[str, ...], duble: Path) -> str:
 
 
 def _aplicar_o_lar_de_sessao() -> None:
-    """Aponta `HOME` e os quatro `XDG_*` para dentro do lar de mentira."""
     destino = lar_de_sessao()
     if destino is None:
         return
@@ -1060,7 +994,6 @@ def _aplicar_o_lar_de_sessao() -> None:
 
 
 def _armar_lar_de_sessao(session: Any) -> None:
-    """Cria o lar de mentira e desvia `HOME` + os quatro `XDG_*` para dentro."""
     if not _lar_ligado() or _LAR_DE_SESSAO:
         return
     raiz = _TMP_REAL[0] if _TMP_REAL else Path(tempfile.gettempdir())
@@ -1085,7 +1018,6 @@ def _armar_lar_de_sessao(session: Any) -> None:
 
 
 def _devolver_o_ambiente_real() -> None:
-    """Repõe os seis valores de antes do desvio. Não apaga o lar de mentira."""
     for var, valor in _LAR_ENV_ANTES.items():
         if valor is None:
             os.environ.pop(var, None)
@@ -1095,7 +1027,6 @@ def _devolver_o_ambiente_real() -> None:
 
 @contextlib.contextmanager
 def _com_o_ambiente_real(session: Any) -> Iterator[None]:
-    """Devolve o `$HOME` real SÓ pelo tempo dos portões de fim de sessão."""
     if not _LAR_DE_SESSAO or id(session) not in _SESSAO_DO_LAR:
         yield
         return
@@ -1107,7 +1038,6 @@ def _com_o_ambiente_real(session: Any) -> Iterator[None]:
 
 
 def _fechar_o_lar_de_sessao() -> None:
-    """`atexit`: devolve o ambiente de verdade e leva o lar de mentira embora."""
     with contextlib.suppress(Exception):
         _devolver_o_ambiente_real()
     _LAR_ENV_ANTES.clear()
@@ -1131,7 +1061,6 @@ _CASOS_DO_TMP = itertools.count()
 
 
 def runtime_real() -> Path:
-    """O `XDG_RUNTIME_DIR` de verdade, o de antes do desvio, onde mora o socket do daemon vivo."""
     if _RUNTIME_REAL:
         return _RUNTIME_REAL[0]
     bruto = (os.environ.get("XDG_RUNTIME_DIR") or "").strip()
@@ -1139,7 +1068,6 @@ def runtime_real() -> Path:
 
 
 def _espelhar_o_runtime(destino: Path) -> Path:
-    """Um runtime de mentira: link para tudo do real, menos o que é do Hefesto."""
     destino.mkdir(mode=0o700, parents=True, exist_ok=True)
     with contextlib.suppress(OSError):
         for entrada in sorted(runtime_real().iterdir()):
@@ -1151,7 +1079,6 @@ def _espelhar_o_runtime(destino: Path) -> Path:
 
 
 def _raiz_do_runtime() -> Path:
-    """A raiz curta dos runtimes de mentira: o caminho do socket cabe nos 108 bytes."""
     if _RAIZ_DO_RUNTIME:
         return _RAIZ_DO_RUNTIME[0]
     base = _TMP_REAL[0] if _TMP_REAL else Path(tempfile.gettempdir())
@@ -1166,19 +1093,16 @@ def _raiz_do_runtime() -> Path:
 
 
 def _runtime_do_caso() -> Path:
-    """O runtime de mentira de um caso só, curto e novo."""
     return _espelhar_o_runtime(_raiz_do_runtime() / f"c{next(_CASOS_DO_RUNTIME)}")
 
 
 def _tmp_do_caso() -> Path:
-    """A pasta temporária de um caso só, irmã do runtime dele: sai com a raiz, no fim da sessão."""
     pasta = _raiz_do_runtime() / f"t{next(_CASOS_DO_TMP)}"
     pasta.mkdir(mode=0o700)
     return pasta
 
 
 def _apagar_a_raiz_curta(raiz: Path) -> None:
-    """Apaga a raiz com o `chmod` de volta em cada pasta: a que o caso fechou também sai."""
     pilha = [str(raiz)]
     while pilha:
         pasta = pilha.pop()
@@ -1211,7 +1135,6 @@ _ESCRITAS_PELO_SEGUNDO = frozenset({"os.symlink", "os.link"})
 
 
 def _as_duas_formas(caminhos: Iterable[str]) -> tuple[str, ...]:
-    """Cada caminho como foi escrito e como o disco o resolve, sem repetir."""
     formas: dict[str, None] = {}
     for caminho in caminhos:
         formas[os.path.normpath(caminho)] = None
@@ -1220,8 +1143,6 @@ def _as_duas_formas(caminhos: Iterable[str]) -> tuple[str, ...]:
 
 
 class GuardaDoReal:
-    """Recusa, e anota, o teste que conecta ao serviço real ou escreve no lar real de quem roda."""
-
     def __init__(self, pastas: list[Path], prefixos: list[str]) -> None:
         self.pastas = _as_duas_formas(str(p) for p in pastas)
         self.prefixos = _as_duas_formas(prefixos)
@@ -1287,20 +1208,12 @@ _SOCKET_PORTAO = "SOCKET-CURTO PORTÃO"
 
 
 class GuardaDoSocketCurto:
-    """Recusa, e anota, a ligação `AF_UNIX` de caminho que não cabe no pior arranjo de quem roda.
-
-    O pior arranjo: o que vem depois do `TMPDIR` da sessão, com o PID da pasta esticado a
-    `PID_ESTICADO` dígitos, somado a um `TMPDIR` de `TMPDIR_DO_PIOR_ARRANJO` bytes (ou ao real, se
-    for maior). O caminho de fora do `TMPDIR` se mede como está.
-    """
-
     def __init__(self, raiz: Path | None = None, pid: int | None = None) -> None:
         self._raiz = raiz
         self._pid = pid
         self.recusas: list[str] = []
 
     def conta(self, endereco: str | bytes) -> tuple[int, str]:
-        """Os bytes do caminho no pior arranjo e a conta escrita."""
         bruto = os.fsencode(endereco)
         raiz = self._raiz or (_TMP_REAL[0] if _TMP_REAL else Path(tempfile.gettempdir()))
         prefixo = os.fsencode(str(raiz)).rstrip(b"/")
@@ -1347,7 +1260,6 @@ def _auditar(evento: str, args: tuple[Any, ...]) -> None:
 
 
 def _pastas_reais_do_produto() -> list[Path]:
-    """As quatro pastas do produto no lar real, e as dos `XDG_*` reais quando apontam para fora."""
     pastas = {lar_real().joinpath(*folha) for folha in _DIRS_DO_PRODUTO}
     for var, _padrao in _VARS_DO_LAR[1:]:
         bruto = (os.environ.get(var) or "").strip()
@@ -1357,7 +1269,6 @@ def _pastas_reais_do_produto() -> list[Path]:
 
 
 def _armar_a_guarda_do_real() -> None:
-    """Liga a auditoria e, sem a escotilha, a guarda que cobre o lar e o serviço reais."""
     if not _AUDITORIA_ARMADA:
         sys.addaudithook(_auditar)
         _AUDITORIA_ARMADA.append(True)
@@ -1372,7 +1283,6 @@ def _armar_a_guarda_do_real() -> None:
 
 
 def _guarda_no_fim_da_sessao(session: Any) -> None:
-    """O portão da guarda: uma recusa durante a sessão reprova a sessão."""
     recusas = [r for guarda in _GUARDA_DA_SESSAO for r in guarda.recusas]
     if not recusas:
         return
@@ -1391,8 +1301,6 @@ def _guarda_no_fim_da_sessao(session: Any) -> None:
 
 
 def _recusas_do_caso(antes: list[tuple[GuardaDoSocketCurto, int]]) -> list[str]:
-    """Tira de cada guarda as recusas anotadas depois da contagem de `antes`: o caso as reprova, e
-    o fim da sessão fica só com as de fora de um caso."""
     novas = []
     for guarda, n in antes:
         novas += guarda.recusas[n:]
@@ -1401,7 +1309,6 @@ def _recusas_do_caso(antes: list[tuple[GuardaDoSocketCurto, int]]) -> list[str]:
 
 
 def _socket_no_fim_da_sessao(session: Any) -> None:
-    """O portão do socket curto: a ligação recusada fora de um caso reprova a sessão."""
     recusas = [r for guarda in _GUARDA_DO_SOCKET for r in guarda.recusas]
     if not recusas:
         return
@@ -1422,7 +1329,6 @@ _INTERFACE_LOG_INICIO: list[tuple[Path, int]] = []
 
 
 def _interface_log_real() -> Path:
-    """O diário da janela de quem roda a suíte, no state real."""
     bruto = (os.environ.get("XDG_STATE_HOME") or "").strip()
     base = Path(bruto) if bruto else lar_real() / ".local" / "state"
     return base / _NOME_DO_PRODUTO / "interface.log"
@@ -1438,7 +1344,6 @@ def _marcar_o_diario_da_janela() -> None:
 
 
 def _gestos_da_janela_do_usuario() -> list[str]:
-    """Os `[gesto]` que a janela de verdade anotou desde o começo da sessão."""
     if not _INTERFACE_LOG_INICIO:
         return []
     caminho, inicio = _INTERFACE_LOG_INICIO[0]
@@ -1461,13 +1366,11 @@ _Gesto = tuple[str, tuple[str, ...]]
 
 
 def _marcar_o_diario_dos_gestos() -> None:
-    """O diário em que o instalador das extensões do lar real anota cada gesto que o muda."""
     if not _DIARIO_DOS_GESTOS:
         _DIARIO_DOS_GESTOS.append(_interface_log_real().with_name(_NOME_DO_DIARIO_DOS_GESTOS))
 
 
 def gestos_das_extensoes(texto: str, desde: str) -> list[_Gesto]:
-    """Os ``[gesto]`` do diário das extensões anotados a partir de ``desde``, com os caminhos."""
     import json
     import re
 
@@ -1486,7 +1389,6 @@ def gestos_das_extensoes(texto: str, desde: str) -> list[_Gesto]:
 
 
 def _gestos_das_extensoes_na_sessao() -> list[_Gesto]:
-    """Os gestos que o lar real anotou desde o começo da sessão, inclusive no ``.1`` da volta."""
     if not _DIARIO_DOS_GESTOS or not _INICIO_DA_SESSAO:
         return []
     diario = _DIARIO_DOS_GESTOS[0]
@@ -1501,7 +1403,6 @@ def _gestos_das_extensoes_na_sessao() -> list[_Gesto]:
 
 
 def _o_gesto_cobre(caminho: str, alvos: tuple[str, ...]) -> bool:
-    """O caminho é um dos do gesto, mora dentro de um, ou é a pasta que o contém."""
     caminho = os.path.normpath(caminho)
     for alvo in alvos:
         if caminho == alvo or caminho.startswith(alvo + os.sep):
@@ -1514,7 +1415,6 @@ def _o_gesto_cobre(caminho: str, alvos: tuple[str, ...]) -> bool:
 def _pelos_gestos_das_extensoes(
     deltas: list[str], gestos: list[_Gesto]
 ) -> tuple[list[str], list[str]]:
-    """(as mudanças que um gesto anotado cobre, as que nenhum cobre)."""
     if not gestos or not deltas:
         return [], deltas
     diario = _DIARIO_DOS_GESTOS[0]
@@ -1546,7 +1446,6 @@ _MODULO_DA_IDENTIDADE = "hefesto_dualsense4unix.daemon.subsystems.identity"
 
 
 def _descartar_registro_de_identidade() -> None:
-    """Descarta `identity._registry`, se o módulo estiver carregado."""
     modulo = sys.modules.get(_MODULO_DA_IDENTIDADE)
     if modulo is None:
         return
@@ -1558,7 +1457,6 @@ def _descartar_registro_de_identidade() -> None:
 
 
 def pytest_sessionstart(session: Any) -> None:
-    """CANARIO-FS-01: primeira fotografia dos diretórios REAIS da usuária."""
     global _CANARIO_ARMADO, _FAIXA_ARMADA
     if not _LAR_REAL:
         _LAR_REAL.append(Path(os.environ.get("HOME") or os.path.expanduser("~")))
@@ -1585,7 +1483,6 @@ def pytest_sessionstart(session: Any) -> None:
 
 
 def _escrever_no_terminal(session: Any, linhas: list[str]) -> None:
-    """Imprime pelo terminalreporter quando ele existe; senão, no stdout."""
     relator = None
     config = getattr(session, "config", None)
     gerenciador = getattr(config, "pluginmanager", None)
@@ -1599,7 +1496,6 @@ def _escrever_no_terminal(session: Any, linhas: list[str]) -> None:
 
 
 def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
-    """Sob ``HEFESTO_EXIGE_GTK_REAL=1``, pulo por falta de GTK reprova o run."""
     _FIM_DA_SESSAO.append(True)
     try:
         with _com_o_ambiente_real(session):
@@ -1613,7 +1509,6 @@ _VIGIA_LIMITE_RELATO = 12
 
 
 def _vigia_no_fim_da_sessao(session: Any) -> None:
-    """O portão da vigia, cobrindo a sessão INTEIRA, e o aviso do kernel."""
     vigia = vigia_da_sessao()
     problemas = problemas_da_vigia(vigia)
     if problemas:
@@ -1656,7 +1551,6 @@ def _vigia_no_fim_da_sessao(session: Any) -> None:
 
 
 def _sessionfinish_das_guardas(session: Any) -> None:
-    """GUARDA-GI-REAL-01, ARVORE-CONGELADA-01, FAIXA-NO-BERCO-01, CANARIO-FS-01."""
     if EXIGE_GTK_REAL and _MODULOS_PULADOS_SEM_GI:
         session.exitstatus = 1
 
@@ -1786,7 +1680,6 @@ _CONGELAR_IGNORAR = ("__pycache__", "target", ".flatpak-builder", "build", "*.py
 
 
 def _e_lixo_de_build(relativo: Path) -> bool:
-    """O caminho cai em `_CONGELAR_IGNORAR`? Então não é produto, nos DOIS lados."""
     return any(
         fnmatch.fnmatch(parte, padrao)
         for parte in relativo.parts
@@ -1797,7 +1690,6 @@ _ARVORE_CONGELADA: list[Path] = []
 
 
 def arvore_congelada() -> Path:
-    """Cópia só-leitura da árvore, tirada UMA VEZ por sessão de `pytest`."""
     if _ARVORE_CONGELADA:
         return _ARVORE_CONGELADA[0]
 
@@ -1826,7 +1718,6 @@ _CONGELADA_LIMITE_RELATO = 20
 
 
 def _deltas_do_congelado() -> list[str]:
-    """O produto MUDOU entre a foto e o fim da sessão? Diga quais arquivos."""
     if not _ARVORE_CONGELADA:
         return []
     congelada = _ARVORE_CONGELADA[0]
@@ -1867,8 +1758,6 @@ _VIGIA_DESLIGADA_ENV = "HEFESTO_SEM_VIGIA_APARELHO"
 
 @dataclass(frozen=True)
 class NascimentoDeAparelho:
-    """Uma passagem pela porta: quem tentou, por onde, com que nome."""
-
     quem: str
     porta: str
     detalhe: str = ""
@@ -1879,12 +1768,10 @@ class NascimentoDeAparelho:
 
 
 class AparelhoRecusadoError(PermissionError):
-    """A porta fechada, e é ``OSError`` de propósito."""
+    ...
 
 
 class VigiaDeAparelho:
-    """Fica nas portas do kernel: registra quem passa e, por padrão, recusa."""
-
     def __init__(self, *, recusar: bool = True) -> None:
         self.livro: list[NascimentoDeAparelho] = []
         self.quem = "<coleta ou fixture de sessão>"
@@ -1897,8 +1784,6 @@ class VigiaDeAparelho:
         self.livro.append(NascimentoDeAparelho(self.quem, porta, detalhe))
 
     def envolver_fabrica(self, original: Any, porta: str) -> Callable[..., Any]:
-        """A fábrica guardada. Devolve um chamável com a MESMA assinatura."""
-
         def _porta(*args: Any, **kwargs: Any) -> Any:
             nome = kwargs.get("name")
             if not isinstance(nome, str):
@@ -1914,8 +1799,6 @@ class VigiaDeAparelho:
         return _porta
 
     def envolver_os_open(self, original: Callable[..., int]) -> Callable[..., int]:
-        """O `os.open` guardado — só olha os dois nós, o resto passa reto."""
-
         def _abrir(caminho: Any, flags: int, *args: Any, **kwargs: Any) -> int:
             try:
                 texto = os.fsdecode(caminho)
@@ -1934,7 +1817,6 @@ class VigiaDeAparelho:
 
 
     def instalar(self) -> "VigiaDeAparelho":
-        """Põe a vigia nas três portas que existirem neste ambiente."""
         self.originais["os.open"] = os.open
         os.open = self.envolver_os_open(os.open)  # type: ignore[assignment]
         self._desfazer.append(
@@ -1974,7 +1856,6 @@ def _vigia_ligada() -> bool:
 
 
 def vigia_da_sessao() -> VigiaDeAparelho | None:
-    """A vigia desta sessão, ou None quando não está armada."""
     return _VIGIA[0] if _VIGIA else None
 
 
@@ -1985,7 +1866,6 @@ def _armar_vigia_de_aparelho() -> None:
 
 
 def maior_no_de_entrada_vivo() -> int:
-    """O maior `inputN` VIVO agora (-1 quando não há nenhum)."""
     maior = -1
     try:
         entradas = os.listdir("/sys/class/input")
@@ -1999,7 +1879,6 @@ def maior_no_de_entrada_vivo() -> int:
 
 
 def nascimentos_no_journal(desde: str) -> list[str] | None:
-    """Os nomes dos aparelhos de entrada que o KERNEL registrou desde `desde`."""
     import subprocess
 
     try:
@@ -2023,7 +1902,6 @@ def nascimentos_no_journal(desde: str) -> list[str] | None:
 
 
 def nomes_de_aparelhos_vivos() -> list[str]:
-    """Os nomes dos aparelhos de entrada VIVOS agora, lidos do sysfs."""
     nomes: list[str] = []
     raiz = Path("/sys/class/input")
     try:
@@ -2039,7 +1917,6 @@ def nomes_de_aparelhos_vivos() -> list[str]:
 
 
 def problemas_da_vigia(vigia: VigiaDeAparelho | None) -> list[str]:
-    """A lista que o portão lê: uma linha por passagem na porta (vazia = limpo)."""
     if vigia is None:
         return []
     return [str(n) for n in vigia.livro]
@@ -2051,7 +1928,6 @@ def repo_root() -> Path:
 
 
 def _o_produto_nao_roda_neste_ambiente(erro: ModuleNotFoundError) -> bool:
-    """O job LEVE do CI: o produto não importa aqui, e não há o que blindar."""
     import importlib.util
 
     nome = (erro.name or "").split(".")[0]
@@ -2060,14 +1936,11 @@ def _o_produto_nao_roda_neste_ambiente(erro: ModuleNotFoundError) -> bool:
 
 @pytest.fixture
 def tmp_path() -> Path:
-    """O `tmp_path` do caso mora na raiz curta: o socket posto nele cabe no `AF_UNIX` com qualquer
-    `TMPDIR`, nome de quem roda e nome de caso. Não se apaga no fim do caso: sai com a raiz."""
     return _tmp_do_caso()
 
 
 @pytest.fixture(autouse=True)
 def _o_socket_do_caso_cabe_no_pior_arranjo() -> Iterator[None]:
-    """O caso que ligou socket em caminho longo reprova, mesmo se o produto engoliu a recusa."""
     antes = [(guarda, len(guarda.recusas)) for guarda in _GUARDA_DO_SOCKET]
     yield
     novas = _recusas_do_caso(antes)
@@ -2077,7 +1950,6 @@ def _o_socket_do_caso_cabe_no_pior_arranjo() -> Iterator[None]:
 
 @pytest.fixture
 def _o_runtime_do_caso() -> Iterator[Path]:
-    """O runtime do caso. O `monkeypatch` da suíte depende dele: nasce depois e desfaz antes."""
     runtime = _runtime_do_caso()
     yield runtime
     shutil.rmtree(runtime, ignore_errors=True)
@@ -2085,8 +1957,6 @@ def _o_runtime_do_caso() -> Iterator[Path]:
 
 @pytest.fixture
 def monkeypatch(_o_runtime_do_caso: Path) -> Iterator[pytest.MonkeyPatch]:
-    """O `monkeypatch` do pytest, pedindo o runtime do caso: o `os` que o teste trocou volta antes
-    de o runtime sair, em qualquer ordem de fixture automática."""
     troca = pytest.MonkeyPatch()
     yield troca
     troca.undo()
@@ -2098,27 +1968,6 @@ def _hefesto_fake_env(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """Ativa HEFESTO_DUALSENSE4UNIX_FAKE=1 e ISOLA os diretórios XDG em todo teste.
-
-    FAKE=1 — garantia defensiva: subsystems que fazem probing de hardware real
-    (TouchpadReader enumerando evdev, ex.) devem pular a inicialização quando o
-    flag está presente — caso contrário testes em ambiente dev com DualSense
-    conectado sofrem latência extra (>60ms) que empurra janelas de teste curtas
-    para fora do budget. FakeController já é o padrão nas suítes; o env var apenas
-    torna esse contrato explícito para outros módulos consumirem.
-
-    BUG-TEST-CONFIG-LEAK-01 — isola XDG_CONFIG_HOME (e data/cache/state/runtime)
-    num tmp por teste. `utils.xdg_paths.config_dir()` resolve via `platformdirs`,
-    que respeita `XDG_CONFIG_HOME`; sem isolamento, qualquer teste que sobe o
-    Daemon lia o `~/.config/hefesto-dualsense4unix` REAL do dev e herdava as flags
-    de sessão (gamepad/mouse/paused), o session.json e os profiles. Numa máquina
-    com a emulação de gamepad LIGADA de verdade, o daemon de teste nascia com o
-    gamepad ativo e os testes de dispatch de mouse/teclado/hotkey
-    (test_poll_loop_evdev_cache, test_keyboard_wire_up) falhavam — enquanto a CI
-    (HOME limpo) passava. Isolar torna a suíte hermética e independente do estado
-    real do dev. Testes que precisam de config própria continuam livres para
-    monkeypatchar `config_dir`/`XDG_CONFIG_HOME` por cima.
-    """
     if not os.environ.get("HEFESTO_DUALSENSE4UNIX_FAKE"):
         monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_FAKE", "1")
     monkeypatch.setenv("HEFESTO_EFIVARS_ROOT", str(tmp_path / ".efivars-sem-secure-boot"))
@@ -2174,12 +2023,6 @@ def _hefesto_fake_env(
 def _nenhum_controle_de_fora_da_mesa_do_usuario_entra_no_coop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O co-op de um caso não adota o Pro Controller nem o 8BitDo plugados na máquina.
-
-    D-3010-OS-EXTERNOS-GANHAM-CONTROLE-VIRTUAL: sem isto, o ``sync`` de qualquer caso de co-op
-    varria o ``/dev/input`` de verdade, pedia ao broker o esconderijo do hidraw do controle real
-    e o agarrava. O caso que mede o externo devolve a lista dele por cima desta.
-    """
     try:
         from hefesto_dualsense4unix.daemon.subsystems import coop
     except ModuleNotFoundError:
@@ -2189,11 +2032,6 @@ def _nenhum_controle_de_fora_da_mesa_do_usuario_entra_no_coop(
 
 @pytest.fixture(autouse=True)
 def _o_dono_do_bluez_de_verdade_nao_atravessa() -> Iterator[None]:
-    """O dono vivo do barramento real que um caso abriu fecha com o caso.
-
-    A porta de fuga ``HEFESTO_RADIO_DE_VERDADE`` é do caso que a pede; o dono aberto no global
-    ``_DONO`` ficava para o caso seguinte, que listava os controles reais da máquina.
-    """
     nome = "hefesto_dualsense4unix.integrations.bluez_dbus"
     modulo = sys.modules.get(nome)
     antes = getattr(modulo, "_DONO", None) if modulo else None
@@ -2210,7 +2048,6 @@ def _o_dono_do_bluez_de_verdade_nao_atravessa() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _nenhum_registro_de_identidade_atravessa() -> Iterator[None]:
-    """SINGLETON-QUE-ATRAVESSA-01 — o `identity._registry` morre com o caso."""
     _descartar_registro_de_identidade()
     yield
     _descartar_registro_de_identidade()
@@ -2218,11 +2055,6 @@ def _nenhum_registro_de_identidade_atravessa() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _nenhuma_placa_cheia_atravessa() -> Iterator[None]:
-    """O registro das placas que o Hefesto encheu morre com o caso.
-
-    Sem isto, a placa de mentira que um caso encheu chegava ao ``stop`` do caso seguinte, e o
-    ``devolver_as_placas`` mandava o ``pactl`` ao servidor de som de verdade.
-    """
     modulo = sys.modules.get("hefesto_dualsense4unix.integrations.alto_falante_bt")
     registro = getattr(modulo, "_PLACAS_COMO_ESTAVAM", None) if modulo else None
     if registro is not None:
@@ -2236,14 +2068,6 @@ def _nenhuma_placa_cheia_atravessa() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _nenhum_sensor_desligado_atravessa() -> Iterator[None]:
-    """O `virtual_motion.REGISTRO` morre com o caso, como o `identity._registry`.
-
-    Medido em 04/10/2026: o `reaplicar` de um perfil com o giroscópio desligado nos
-    quatro (test_o_aplicar_e_a_ativacao_sao_uma_so) deixava o registro sujo, e o
-    `SensorHub` de um caso seguinte fazia uma varredura a mais pelos desligados
-    (test_sensores_status::test_hub_nao_reprocura_node_inexistente_a_cada_volta,
-    vermelho só no lote, verde sozinho).
-    """
     try:
         from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
     except ModuleNotFoundError:
@@ -2256,14 +2080,6 @@ def _nenhum_sensor_desligado_atravessa() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _nenhum_gadget_a_caminho_atravessa() -> Iterator[None]:
-    """O gadget que um caso montou e não enumerou não segura o som do caso seguinte.
-
-    O-PAR-DO-PAD (12/10/2026): o som não cria o endpoint de háptica enquanto
-    houver gadget a caminho (``pad_usb.a_ancora_ou_a_espera``), e o pad sem dono
-    vale para todo aparelho até o prazo dele vencer. A porta registrada e o
-    motivo de quem ficou sem a porta (TODO-PAD-TEM-PORTA-PROPRIA-01) também não
-    atravessam de um caso ao outro.
-    """
     try:
         from hefesto_dualsense4unix.integrations import pad_usb
     except ModuleNotFoundError:
@@ -2279,7 +2095,6 @@ def _nenhum_gadget_a_caminho_atravessa() -> Iterator[None]:
 
 
 def _leitores_fisicos_vivos() -> dict[int, Any]:
-    """``{ident da thread: leitor}`` de todo ``PhysicalReportReader`` rodando."""
     vivos: dict[int, Any] = {}
     for fio in threading.enumerate():
         dono = getattr(getattr(fio, "_target", None), "__self__", None)
@@ -2290,7 +2105,6 @@ def _leitores_fisicos_vivos() -> dict[int, Any]:
 
 @pytest.fixture(autouse=True)
 def _nenhum_leitor_fisico_atravessa() -> Iterator[None]:
-    """O leitor de movimento que um caso ligou, o próprio caso desliga."""
     antes = set(_leitores_fisicos_vivos())
     yield
     for ident, leitor in _leitores_fisicos_vivos().items():
@@ -2300,7 +2114,6 @@ def _nenhum_leitor_fisico_atravessa() -> Iterator[None]:
 
 
 def _supervisoras_do_mic_vivas() -> dict[int, Any]:
-    """``{ident da thread: monitor}`` de toda ``hefesto-mic-monitor`` rodando."""
     vivas: dict[int, Any] = {}
     for fio in threading.enumerate():
         if fio.name != "hefesto-mic-monitor" or fio.ident is None:
@@ -2313,13 +2126,6 @@ def _supervisoras_do_mic_vivas() -> dict[int, Any]:
 
 @pytest.fixture(autouse=True)
 def _nenhuma_supervisora_do_mic_atravessa() -> Iterator[None]:
-    """O `MicMonitor` que um caso ligou com a supervisão, o próprio caso derruba.
-
-    OS-ULTIMOS-LEITORES-DE-TEXTO-DE-FORA-PERGUNTAM-AO-DONO-01: o construtor padrão
-    sobe a thread `hefesto-mic-monitor` no primeiro `set_ativo`, e só o `stop()` a
-    junta. Uma que sobrava pedia o `pactl` ao servidor de mentira do caso SEGUINTE.
-    Cobre todo construtor (teste, piloto, tela), não só quem escreve `MicMonitor(`.
-    """
     antes = set(_supervisoras_do_mic_vivas())
     yield
     for ident, monitor in _supervisoras_do_mic_vivas().items():
@@ -2338,20 +2144,12 @@ def _aposentar_os_avisos_do_volume() -> None:
 
 @pytest.fixture(autouse=True)
 def _nenhum_aviso_do_volume_atravessa() -> Iterator[None]:
-    """O fio que espera o nó do microfone nascer, e o volume guardado, morrem com o caso.
-
-    O-VOLUME-DO-MICROFONE-DO-PERFIL-VOLTA-QUANDO-O-CANAL-RENASCE-01 (22/11/2026): todo canal ou
-    voz que sobe lança um fio que pergunta ao `pactl` por até 8 s. Medido com uma sonda no lote
-    do microfone: até 18 fios vivos atravessando 411 começos de caso, cada um chamando o `pactl`
-    de mentira do caso SEGUINTE.
-    """
     _aposentar_os_avisos_do_volume()
     yield
     _aposentar_os_avisos_do_volume()
 
 
 def _hubs_de_sensores_vivos() -> dict[int, Any]:
-    """``{ident da thread: hub}`` de toda ``hefesto-sensor-hub`` rodando."""
     vivos: dict[int, Any] = {}
     for fio in threading.enumerate():
         if fio.name != "hefesto-sensor-hub" or fio.ident is None:
@@ -2364,14 +2162,6 @@ def _hubs_de_sensores_vivos() -> dict[int, Any]:
 
 @pytest.fixture(autouse=True)
 def _nenhum_hub_de_sensores_atravessa() -> Iterator[None]:
-    """O `SensorHub` que um caso ligou, o próprio caso desliga.
-
-    OS-TRES-VERMELHOS-DE-TEMPO-DO-LINT-TEST-NO-CI-01 (20/10/2026): o caso que pede o
-    `_garantir_sensor_hub` a um servidor que nunca sobe (o handler chamado direto) não passa
-    pelo `IpcServer.stop`. A manutenção dele seguia viva no processo, com o jogo do daemon de
-    mentira ligado, e no segundo ciclo (1 s cada) dentro de um caso SEGUINTE abria o
-    touchpad da mesa de mentira dele.
-    """
     antes = set(_hubs_de_sensores_vivos())
     yield
     for ident, hub in _hubs_de_sensores_vivos().items():
@@ -2382,14 +2172,6 @@ def _nenhum_hub_de_sensores_atravessa() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _nenhuma_ordem_do_mic_atravessa() -> Iterator[None]:
-    """A ordem da pessoa e a luz do jogo no microfone, que um caso gravou, o caso seguinte não lê.
-
-    As duas tabelas do `luz_do_mic` são do módulo: uma ordem gravada no relógio de agora
-    (`time.monotonic`) por um caso fazia o `o_jogo_pede_o_mudo` do caso seguinte, com
-    `em=1.0`, achar a ordem mais nova e não mutar (parte 20 da suíte, 17/10/2026). Módulo
-    que ninguém importou não tem tabela a limpar, e importá-lo aqui puxaria o `structlog` para
-    os jobs do CI que rodam sem as dependências do produto.
-    """
     luz_do_mic = sys.modules.get("hefesto_dualsense4unix.daemon.subsystems.luz_do_mic")
     if luz_do_mic is not None:
         luz_do_mic._A_PESSOA_MANDOU_EM.clear()
@@ -2409,7 +2191,6 @@ _EXCECOES_DO_FILHO: dict[str, type[BaseException]] = {
 
 
 def repassar_a_falta_do_gtk(filho: Any) -> None:
-    """O processo filho que morreu pela falta do GTK devolve a mesma exceção ao pai."""
     if filho.returncode == 0:
         return
     saida = filho.stderr
@@ -2433,7 +2214,6 @@ def repassar_a_falta_do_gtk(filho: Any) -> None:
 
 
 def pytest_itemcollected(item: Any) -> None:
-    """Quem empresta fixture de um módulo que PULOU pula com o motivo dele."""
     pedidos = getattr(getattr(item, "module", None), "pytest_plugins", ())
     if isinstance(pedidos, str):
         pedidos = (pedidos,)
@@ -2455,14 +2235,12 @@ TRANSPORTES: tuple[str, ...] = ("usb", "bt")
 
 
 def _montar_usb(common: bytes | bytearray, *, seq: int = 0) -> bytearray:
-    """Adaptador de assinatura: o 0x02 não tem sequência, e `seq` é inócuo."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     return rep.build_usb_report(common)
 
 
 def _medir_deslocamento_do_common(montar: Callable[..., bytearray]) -> int:
-    """Onde o common de 47 bytes CAI dentro do report que a produção monta."""
     from hefesto_dualsense4unix.core import ds_output_report as rep
 
     marcado = bytes(range(rep.COMMON_LEN))
@@ -2477,8 +2255,6 @@ def _medir_deslocamento_do_common(montar: Callable[..., bytearray]) -> int:
 
 @dataclass(frozen=True)
 class EnvelopeDeTransporte:
-    """Tudo que separa o cabo do rádio, do report id ao CRC."""
-
     nome: str
     nome_do_contype: str
     report_id: int
@@ -2491,13 +2267,11 @@ class EnvelopeDeTransporte:
 
     @property
     def tipo_de_conexao(self) -> Any:
-        """O membro de `ConnectionType` da pydualsense deste transporte."""
         from pydualsense.enums import ConnectionType
 
         return getattr(ConnectionType, self.nome_do_contype)
 
     def extrair_common(self, report: bytes | bytearray | list[int]) -> bytes:
-        """Os 47 bytes de payload de dentro do envelope deste transporte."""
         from hefesto_dualsense4unix.core import ds_output_report as rep
 
         bruto = bytes(report)
@@ -2505,19 +2279,16 @@ class EnvelopeDeTransporte:
         return bruto[inicio : inicio + rep.COMMON_LEN]
 
     def sequencia_de(self, report: bytes | bytearray | list[int]) -> int | None:
-        """O nibble de sequência do report, ou `None` onde ele não existe."""
         if not self.tem_nibble_de_sequencia:
             return None
         return (bytes(report)[1] >> 4) & 0x0F
 
     def crc_do_report(self, report: bytes | bytearray | list[int]) -> int | None:
-        """O CRC-32 que ESTÁ gravado no report, ou `None` sem CRC."""
         if self.semente_do_crc is None:
             return None
         return int.from_bytes(bytes(report)[-4:], "little")
 
     def crc_esperado(self, report: bytes | bytearray | list[int]) -> int | None:
-        """O CRC-32 que a receita de produção calcula, ou `None` sem CRC."""
         from hefesto_dualsense4unix.core import ds_output_report as rep
 
         if self.semente_do_crc is None:
@@ -2525,7 +2296,6 @@ class EnvelopeDeTransporte:
         return rep.bt_crc32(bytes(report)[:-4], seed=self.semente_do_crc)
 
     def problemas_do_envelope(self, report: bytes | bytearray | list[int]) -> list[str]:
-        """Lista legível do que está errado no envelope (vazia = está inteiro)."""
         from hefesto_dualsense4unix.core import ds_output_report as rep
 
         bruto = bytes(report)
@@ -2590,7 +2360,6 @@ def _medir_os_transportes() -> dict[str, EnvelopeDeTransporte]:
 
 
 def envelope_de(nome: str) -> EnvelopeDeTransporte:
-    """O envelope de UM transporte pelo nome (`"usb"` / `"bt"`)."""
     if not _ENVELOPES:
         _ENVELOPES.update(_medir_os_transportes())
     return _ENVELOPES[nome]
@@ -2598,37 +2367,16 @@ def envelope_de(nome: str) -> EnvelopeDeTransporte:
 
 @pytest.fixture(params=["usb", "bt"])
 def transporte(request: Any) -> EnvelopeDeTransporte:
-    """O transporte como DIMENSÃO do caso: todo teste que a pede roda 2x."""
     return envelope_de(str(request.param))
 
 
 @pytest.fixture()
 def transportes() -> tuple[EnvelopeDeTransporte, ...]:
-    """Os DOIS envelopes de uma vez, para o caso que os COMPARA entre si."""
     return tuple(envelope_de(nome) for nome in TRANSPORTES)
 
 
 @pytest.fixture()
 def fabrica_de_ensaio(monkeypatch: pytest.MonkeyPatch) -> Callable[..., Any]:
-    """Fábrica de `_PinnedPyDualSense` SEM device, num transporte escolhido.
-
-    O handle nasce pelo `__init__` de produção (que não toca em hardware) e
-    ganha à mão só o que o `init()` criaria DEPOIS de achar o device — as
-    quatro peças de estado (`light`, `audio`, `triggerL`, `triggerR`) e o
-    `conType`. Nada de estado privado escrito à mão: `_rumble_active`,
-    `_volumes_audio`, `_preamp_audio` e companhia vêm do construtor de verdade,
-    e é por isso que este handle não vira uma segunda implementação do produto.
-
-    A ARMADILHA Nº 1 DESTA CASA FICA FECHADA AQUI: `prepareReport` tem um
-    `except Exception` que cai no report do UPSTREAM (cujo 0x31 é malformado).
-    Um atributo faltando no dublê faria o teste medir a pydualsense e chamar
-    isso de produto — instrumento brigando com o produto, medição inventada.
-    Com este monkeypatch, o fallback EXPLODE em vez de mentir.
-
-    É fábrica, e não um handle pronto, porque há afirmação que só existe no
-    CRUZAMENTO: comparar o report do cabo com o do rádio exige os dois handles
-    vivos no mesmo caso.
-    """
     from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger, pydualsense
 
     from hefesto_dualsense4unix.core.backend_pydualsense import _PinnedPyDualSense
@@ -2659,48 +2407,11 @@ def fabrica_de_ensaio(monkeypatch: pytest.MonkeyPatch) -> Callable[..., Any]:
 def ds5_de_ensaio(
     transporte: EnvelopeDeTransporte, fabrica_de_ensaio: Callable[..., Any]
 ) -> Any:
-    """O handle de ensaio do transporte DESTE caso (ver `fabrica_de_ensaio`)."""
     return fabrica_de_ensaio(transporte)
 
 
 @pytest.fixture(autouse=True, scope="session")
 def _nenhum_uinput_de_verdade() -> Iterator[None]:
-    """A suíte NÃO cria aparelho de entrada no kernel de quem a roda.
-
-    **O defeito, medido em 20/08/2026, e ele saiu da máquina do usuário.** Ele relatou
-    janelas saindo de tela cheia sozinhas e suspeitou de tecla presa. O kernel
-    contava outra história: **1289 nós `Hefesto - DualSense4Unix Virtual
-    Keyboard` criados naquele dia**, 51 nos últimos trinta minutos, cada um
-    vivendo cerca de 0,4 ms. Eram da suíte: cada `pytest -q` cria centenas deles, e a
-    suíte rodou quinze vezes naquela sessão.
-
-    **Por que isso derrubava a tela cheia do usuário sem ninguém apertar nada:** para o
-    compositor Wayland cada add/remove de teclado é um re-assentamento de seat, e
-    superfície em tela cheia costuma largar o fullscreen numa troca de foco. Não
-    é preciso Esc nenhum — e foi atrás do Esc que se foi primeiro, ancorado em
-    duas linhas de log que depois se provaram falsas.
-
-    **A raiz não é a suíte ser desleixada — é a máquina do usuário ser a mesma.** Aqui
-    a máquina de desenvolvimento é a máquina em que o usuário joga, trabalha e assiste.
-    Uma suíte que mexe em `/dev/input` não está num ambiente isolado: está
-    escrevendo entrada de verdade, por cima da sessão de uma pessoa que está
-    usando o computador.
-
-    Esta fixture cobre os dois pontos que usam o **python-uinput**:
-    `integrations/uinput_keyboard.py` e `integrations/uinput_mouse.py`, ambos
-    fazendo `import uinput` DENTRO da função e chamando `uinput.Device(...)`.
-    Por isso a troca é em `sys.modules["uinput"].Device`: pega os dois sem que
-    nenhum deles precise saber que está sendo dublado.
-
-    **Eles NÃO são os únicos pontos de criação** (a versão de 20/08 desta
-    docstring dizia que sim; medido em 22/08, está errado):
-    `integrations/uinput_gamepad.py` cria o vpad com `evdev.UInput`, e
-    `integrations/uhid_gamepad.py` abre `/dev/uhid` com `os.open`. Nenhum dos
-    dois passa por aqui — quem fica nessas portas é a VIGIA-DE-APARELHO-01
-    acima, que registra e recusa.
-
-    Custo em produção: ZERO. Isto vive só na suíte.
-    """
     try:
         import uinput  # type: ignore[import-not-found]
     except ImportError:
@@ -2708,8 +2419,6 @@ def _nenhum_uinput_de_verdade() -> Iterator[None]:
         return
 
     class _AparelhoDeMentira:
-        """Aceita o que o `uinput.Device` aceita, e não fala com o kernel."""
-
         def __init__(self, capabilities: object, name: str = "", **_kw: object) -> None:
             self.capabilities = capabilities
             self.name = name
@@ -2742,24 +2451,6 @@ def _nenhum_uinput_de_verdade() -> Iterator[None]:
 def _nenhum_sysfs_vivo_na_varredura_de_vpad(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[None]:
-    """A varredura de `/sys/class/input` do `state_full` aponta para o VAZIO.
-
-    Irmã da `_nenhum_uinput_de_verdade` logo acima, e pela mesma razão: a
-    máquina de desenvolvimento é a de quem usa, e ali há vpads de VERDADE em
-    `/sys/class/input`. A `integrations/no_do_vpad.resolver_no_do_vpad` roda
-    dentro do `_handle_daemon_state_full`, que dezenas de testes chamam — sem
-    esta fixture, cada um deles leria o sysfs vivo e o payload sob teste
-    passaria a depender de quantos controles estavam ligados no momento.
-
-    Não é só hermetismo: um teste que casasse com um `event22` de verdade
-    estaria afirmando sobre o aparelho da máquina, e afirmação sobre aparelho nesta
-    casa se mede no ensaio no aparelho, nunca na suíte.
-
-    Vazio, e não um dublê: quem PRECISA de uma árvore forjada a monta e
-    aponta as constantes para a árvore com `monkeypatch` (escopo de função, que
-    desfaz por cima desta). O default da suíte é "não achei nó nenhum", que é
-    a resposta honesta de uma máquina sem vpad.
-    """
     vazio = tmp_path_factory.mktemp("sysfs-sem-vpad")
     try:
         from hefesto_dualsense4unix.integrations import no_do_vpad
@@ -2791,40 +2482,6 @@ def _nenhum_sysfs_vivo_na_varredura_de_vpad(
 def _nenhum_hidraw_vivo_na_varredura_de_som(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[None]:
-    """A varredura de `/sys/class/hidraw` do SOM e do MIC aponta para o VAZIO.
-
-    IRMÃ DA `_nenhum_sysfs_vivo_na_varredura_de_vpad`, E NASCEU DE UM SUSTO
-    ---------------------------------------------------------------------
-    Em 10/09/2026 o `AltoFalanteSubsystem` entrou no `SUBSYSTEM_REGISTRY`
-    (SOM-FIADO-01). Na primeira corrida depois disso,
-    `test_o_no_de_som_nao_nasce_sumidouro` imprimiu isto::
-
-        som_radio_ponte_de_pe   arranjo=0x35  uniq=<o DualSense da máquina>
-
-    **Aquele `uniq` era um controle de verdade, ligado** — o endereço real
-    saiu daqui de propósito (`scripts/check_endereco_de_radio.py` pega por
-    FORMA, e está certo). A suíte tinha aberto
-    o hidraw do aparelho real e subido uma ponte de som — porque
-    `controles_na_lista()` varre `/sys/class/hidraw` de verdade, e agora há
-    linha de produção chamando isso dentro de todo teste que sobe um `Daemon`.
-
-    Não é só hermetismo. Esta casa tem regra: *afirmação sobre aparelho se mede
-    no ensaio no aparelho, nunca na suíte* — e um teste que fala com um DualSense real
-    disputa o hidraw com o daemon vivo, que é exatamente a armadilha nº 3 de
-    `COMO-OLHAR-A-TELA.md`.
-
-    Vazio, e não um dublê, pelo mesmo motivo da irmã: o default é *"não achei
-    controle nenhum"*, que é a resposta honesta de uma máquina sem DualSense.
-    Quem precisa de uma árvore forjada a monta e aponta a constante para a árvore
-    com `monkeypatch` de escopo de função, que desfaz por cima desta.
-
-    O BACKEND É O TERCEIRO LEITOR (O-BACKEND-NAO-LE-O-HIDRAW-DA-MAQUINA-NA-SUITE-01,
-    28/09/2026): o dedupe do `_enumerate_device_keys` perguntava o barramento de
-    cada nó ao `/sys/class/hidraw` da máquina, e o «1º vence» do
-    `test_enumerate_device_keys_dedupe_e_filtra` caía conforme a ordem em que os
-    aparelhos da máquina nasceram no boot. A `backend_pydualsense.RAIZ_CLASS_HIDRAW`
-    aponta para a mesma pasta vazia.
-    """
     vazio = tmp_path_factory.mktemp("sysfs-sem-hidraw")
     (vazio / "hidraw").mkdir()
     try:
@@ -2859,16 +2516,6 @@ def _nenhum_hidraw_vivo_na_varredura_de_som(
 def _nenhuma_placa_de_som_viva_no_aviso_do_ucm(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[None]:
-    """O aviso do UCM no boot lê uma lista de placas VAZIA (HAPTICA-NATIVA-01).
-
-    `system_check._dualsenses_no_cabo_sem_ucm` lê `/proc/asound/cards` e a
-    árvore UCM da máquina. Sem esta fixture, `system_warnings() == []` passaria
-    ou reprovaria conforme o DualSense estivesse no cabo e o install tivesse
-    rodado — uma régua que mede a máquina, não o código. Vazio, pela razão das
-    irmãs acima: *"não achei placa nenhuma"* é a resposta de quem não tem
-    controle. Quem precisa de placas forjadas aponta as constantes com
-    `monkeypatch` de escopo de função.
-    """
     vazio = tmp_path_factory.mktemp("asound-sem-placa")
     (vazio / "cards").write_text("--- no soundcards ---\n", encoding="utf-8")
     try:
@@ -2891,13 +2538,6 @@ def _nenhuma_placa_de_som_viva_no_aviso_do_ucm(
 def _as_curas_da_casa_leem_um_lar_vazio(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[None]:
-    """As curas da casa leem um lar VAZIO: nenhuma se aplica (A-ABA-SISTEMA-DIZ-QUANDO-...-01).
-
-    `curas_da_casa.MAQUINA` lê o DKMS, o `bluetoothd`, o dpkg e o portal da máquina. Sem esta
-    fixture, `system_warnings() == []`, o `storm_report` e o «Suporte ao controle» mediriam se o
-    kernel desta máquina tem os módulos da casa. Quem precisa de uma máquina forjada passa a
-    dele por argumento ou aponta `MAQUINA` com `monkeypatch`.
-    """
     vazio = tmp_path_factory.mktemp("curas-sem-maquina")
     try:
         from hefesto_dualsense4unix.integrations import curas_da_casa
@@ -2937,28 +2577,6 @@ RAIZES_DO_BROKER = {
 def _nenhum_pad_em_usb_na_suite(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[None]:
-    """O vpad da suíte nasce uhid, sem perguntar ao kernel nem ao broker.
-
-    O-PAD-VIRTUAL-E-O-SOM-DELE-NASCEM-NO-MESMO-USB-01 (07/10/2026). Sem esta
-    fixture, cada ``UhidDualSense.start`` lia o ``/sys/module`` da máquina: com
-    os módulos do gadget carregados ele batia no socket do broker; sem eles,
-    avisava o contrato. A mesma régua daria um diário numa máquina e outro na
-    seguinte. Quem prova o gadget aponta os dois pontos com ``monkeypatch``
-    (``test_o_pad_nasce_no_mesmo_usb_do_som``).
-
-    O broker também: todo ``BrokerState()`` sem ``pad_ops`` nasceria com o
-    configfs, o vudc e o vhci da máquina, e o ``restore_all`` e o EOF da régua
-    listariam os gadgets do usuário e tentariam desmontá-los. As raízes do
-    pad apontam para uma pasta vazia da sessão.
-
-    E as raízes do físico (A-SUITE-NAO-ALCANCA-O-SYS-REAL-PELO-PADRAO-DO-BROKER-01,
-    25/10/2026): o broker lê cada raiz na chamada, da constante, e o ``chmod`` e a
-    ACL caem nos nós que ele valida. Todas apontam para a pasta vazia, e o
-    ``/proc`` também, uma pasta que existe e não tem processo
-    (O-NO-DO-FISICO-NAO-FICA-COM-QUEM-O-ABRIU-NA-JANELA-01): a varredura de quem
-    segura o físico nunca revoga um descritor da máquina, e não acusa um ``/proc``
-    que não se lê. O teste que precisa de uma raiz passa a dele.
-    """
     vazio = tmp_path_factory.mktemp("sem-pad-em-usb")
     try:
         from hefesto_dualsense4unix.broker import hidraw_broker
@@ -2987,7 +2605,6 @@ def _nenhum_pad_em_usb_na_suite(
 def _nenhum_cabo_em_espera_vivo_na_suite(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[None]:
-    """O barramento HID que o laço do daemon olha aponta para o VAZIO."""
     vazio = tmp_path_factory.mktemp("sysfs-sem-barramento-hid")
     try:
         from hefesto_dualsense4unix.integrations import o_cabo_em_espera
@@ -3009,7 +2626,6 @@ _NOMES_DE_VENV = (".venv", "venv")
 
 
 def _raizes_de_venv() -> list[Path]:
-    """A árvore de hoje, e depois a árvore PRINCIPAL do worktree."""
     raiz = Path(__file__).resolve().parents[1]
     raizes = [raiz]
     import subprocess as _sp
@@ -3030,7 +2646,6 @@ def _raizes_de_venv() -> list[Path]:
 
 
 def binario_do_venv(nome: str) -> Path | None:
-    """O caminho de `nome` no venv desta árvore, ou no da árvore principal."""
     for raiz in _raizes_de_venv():
         for venv in _NOMES_DE_VENV:
             candidato = raiz / venv / "bin" / nome
@@ -3066,12 +2681,10 @@ def _som_de_verdade() -> bool:
 
 
 def som_de_mentira() -> Path | None:
-    """O diretório dos dublês do som desta sessão, ou None sob o escape."""
     return _SOM_DE_MENTIRA[0] if _SOM_DE_MENTIRA else None
 
 
 def chamadas_ao_som_de_mentira() -> list[str]:
-    """Uma linha por chamada que chegou a um dublê: ``"<nome> <argv...>"``."""
     duble = som_de_mentira()
     if duble is None:
         return []
@@ -3095,7 +2708,6 @@ def _texto_do_duble(nome: str, registro: Path) -> str:
 
 
 def _som_orfaos(raiz: Path) -> list[Path]:
-    """Diretórios de dublê de sessões MORTAS — o critério por pid do berço."""
     orfaos: list[Path] = []
     with contextlib.suppress(OSError):
         for entrada in raiz.iterdir():
@@ -3111,7 +2723,6 @@ def _som_orfaos(raiz: Path) -> list[Path]:
 
 
 def _dirs_de_sistema(caminho: str) -> set[str]:
-    """Os diretórios de sistema de sempre, mais todo diretório em que o PATH de"""
     dirs = {os.path.realpath(d) for d in _DIRS_DE_SISTEMA_PADRAO}
     limpo = os.pathsep.join(
         e for e in caminho.split(os.pathsep)
@@ -3125,7 +2736,6 @@ def _dirs_de_sistema(caminho: str) -> set[str]:
 
 
 def _armar_som_de_mentira() -> None:
-    """Cria os dublês, põe o diretório na frente do PATH e instala o `Popen`."""
     if _som_de_verdade() or _SOM_DE_MENTIRA:
         return
     raiz = _TMP_REAL[0] if _TMP_REAL else Path(tempfile.gettempdir())
@@ -3152,7 +2762,6 @@ def _armar_som_de_mentira() -> None:
 
 
 def _path_com_o_duble(caminho: str, duble: Path) -> str:
-    """`caminho` com o dublê ANTES do primeiro diretório de sistema."""
     alvo = str(duble)
     entradas = caminho.split(os.pathsep)
     for i, entrada in enumerate(entradas):
@@ -3164,7 +2773,6 @@ def _path_com_o_duble(caminho: str, duble: Path) -> str:
 
 
 def _duble_no_lugar_de(programa: Any, caminho: str, duble: Path) -> str | None:
-    """O dublê que roda no lugar de `programa`, ou None se não há o que trocar."""
     try:
         texto = os.fsdecode(programa)
     except (TypeError, ValueError):
@@ -3181,7 +2789,6 @@ def _duble_no_lugar_de(programa: Any, caminho: str, duble: Path) -> str | None:
 
 
 def _desviar_para_o_duble(argumentos: dict[str, Any], duble: Path) -> None:
-    """Ajusta, no lugar, os argumentos de um `Popen` que alcançaria o servidor."""
     env = argumentos.get("env")
     base = os.environ if env is None else env
     caminho = base.get("PATH") if hasattr(base, "get") else None
@@ -3221,7 +2828,6 @@ def _desviar_para_o_duble(argumentos: dict[str, Any], duble: Path) -> None:
 
 
 def _instalar_popen_sem_som() -> None:
-    """A camada 2: o `Popen.__init__` da sessão desvia quem não herda o PATH."""
     if not _POPEN_COM_SOM:
         _POPEN_COM_SOM.append(True)
     _instalar_popen_da_sessao()
@@ -3232,7 +2838,6 @@ _VERBOS_QUE_ESCREVEM_NO_SOM = ("load-module", "unload-module")
 
 @pytest.fixture(autouse=True, scope="session")
 def _nenhum_modulo_de_som_de_verdade() -> Iterator[None]:
-    """`pactl load-module`/`unload-module` da suíte não chega ao PipeWire de verdade."""
     try:
         from hefesto_dualsense4unix.integrations import (
             alto_falante_bt,
@@ -3261,7 +2866,6 @@ def _nenhum_modulo_de_som_de_verdade() -> Iterator[None]:
 def _sem_escrever_no_som(
     real: Callable[[list[str]], str | None],
 ) -> Callable[[list[str]], str | None]:
-    """O `_rodar` de um módulo de som com a ESCRITA recusada e a leitura passando."""
 
     def _sem_escrever(argv: list[str]) -> str | None:
         if any(verbo in argv for verbo in _VERBOS_QUE_ESCREVEM_NO_SOM):
@@ -3273,7 +2877,6 @@ def _sem_escrever_no_som(
 
 @pytest.fixture(autouse=True)
 def _recuo_do_pactl_zerado() -> Iterator[None]:
-    """O recuo do `pactl` nasce ZERADO em cada teste (SOM-RECUO-01, 13/09/2026)."""
     try:
         from hefesto_dualsense4unix.integrations import dualsense_bt_audio
     except ModuleNotFoundError as erro:  # pragma: no cover
@@ -3297,15 +2900,12 @@ _GITIGNORE_POR_RAIZ: dict[str, list[tuple[int, str, bool, bool]]] = {}
 
 @dataclass(frozen=True)
 class InsumoDeclarado:
-    """Um caminho que uma régua versionada lê, olhado nesta árvore."""
-
     relativo: str
     existe: bool
     regra: str | None
 
     @property
     def nao_viaja(self) -> bool:
-        """Ausente **e** explicado pelo `.gitignore` — o único caso que pula."""
         return not self.existe and self.regra is not None
 
     @property
@@ -3316,7 +2916,6 @@ class InsumoDeclarado:
 
 
 def _padroes_do_gitignore(raiz: Path) -> list[tuple[int, str, bool, bool]]:
-    """`(número da linha, padrão, negado, só-pasta)`, na ordem do arquivo."""
     chave = str(raiz)
     lido = _GITIGNORE_POR_RAIZ.get(chave)
     if lido is not None:
@@ -3340,7 +2939,6 @@ def _padroes_do_gitignore(raiz: Path) -> list[tuple[int, str, bool, bool]]:
 
 
 def _regra_que_exclui(raiz: Path, relativo: str) -> str | None:
-    """A linha do `.gitignore` que exclui `relativo`, ou `None`."""
     alvo = relativo.strip("/")
     if not alvo:
         return None
@@ -3364,7 +2962,6 @@ def _regra_que_exclui(raiz: Path, relativo: str) -> str | None:
 
 
 def olhar_insumo(relativo: str, raiz: Path | None = None) -> InsumoDeclarado:
-    """Olha UM caminho nesta árvore: ele veio, e — se não veio — por quê."""
     raiz_real = _RAIZ_DESTA_ARVORE if raiz is None else Path(raiz)
     caminho = raiz_real / relativo
     existe = caminho.exists()
@@ -3378,7 +2975,6 @@ def olhar_insumo(relativo: str, raiz: Path | None = None) -> InsumoDeclarado:
 
 
 def motivo_do_pulo(*relativos: str, raiz: Path | None = None) -> str | None:
-    """A razão de pular, ou `None` quando não há razão para pular."""
     if not relativos:
         raise ValueError(
             "INSUMO-FORA-DO-GIT-01: marcador sem caminho nenhum é pulo calado — "
@@ -3400,14 +2996,12 @@ def motivo_do_pulo(*relativos: str, raiz: Path | None = None) -> str | None:
 
 
 def exigir_insumo_fora_do_git(*relativos: str, raiz: Path | None = None) -> None:
-    """Pula o MÓDULO INTEIRO com a razão, quando o insumo não veio."""
     motivo = motivo_do_pulo(*relativos, raiz=raiz)
     if motivo is not None:
         pytest.skip(motivo, allow_module_level=True)
 
 
 def pytest_configure(config: Any) -> None:
-    """Registra o marcador — sem isto ele vira aviso e morre sob `--strict-markers`."""
     config.addinivalue_line(
         "markers",
         f"{_MARCA_DO_INSUMO}(*relativos): a régua lê insumo que o git não "
@@ -3423,7 +3017,6 @@ def pytest_configure(config: Any) -> None:
 
 
 def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
-    """Converte o marcador em `skip` com a razão, na coleta."""
     for item in items:
         marcas = list(item.iter_markers(name=_MARCA_DO_INSUMO))
         if not marcas:
@@ -3440,18 +3033,6 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
 
 
 def pytest_collection_finish(session: Any) -> None:
-    """Congela no coletor de lixo o que a coleta deixou vivo.
-
-    Medido em 14/10/2026: a coleta de `tests/unit` deixa ~1 milhão de objetos,
-    e cada passada cheia do coletor custa 345 ms aqui e 1,2 a 2,3 s no runner
-    do CI, uma a cada poucos por cento da suíte. O servidor e o cliente do IPC
-    dos testes moram neste processo, e o cliente espera 1 s pelo
-    `daemon.state_full` desde 13/10: a pausa caía dentro do prazo e o teste de
-    contrato reprovava com «o daemon não respondeu em 1 s». O daemon de
-    verdade não carrega a coleta. Congelado, o que a coleta deixou sai da
-    varredura (a passada cheia cai a 0 ms); o que os testes criam depois
-    continua recolhido.
-    """
     import gc
 
     gc.collect()
@@ -3459,14 +3040,6 @@ def pytest_collection_finish(session: Any) -> None:
 
 
 def _congelar_o_que_o_arquivo_deixou(item: Any, nextitem: Any) -> bool:
-    """No fim de cada arquivo de teste, o que sobreviveu a ele sai da varredura do coletor.
-
-    Medido em 20/10/2026: depois da coleta, os ``functools.cache`` dos portões guardam árvores
-    de sintaxe do produto inteiro (1,28 milhão de nós do `portao_a_casa_sabe_e_o_produto_nao_faz`)
-    e o processo chega a 2 milhões de objetos vivos. A passada cheia custava 0,63 s aqui e 4,2 s
-    sob carga, dentro do prazo de 1 s do `daemon.state_full`. O que um arquivo deixou vivo
-    depois da desmontagem das fixtures dele vive o processo inteiro, como o que a coleta deixou.
-    """
     if nextitem is not None and getattr(nextitem, "path", None) == getattr(item, "path", None):
         return False
     import gc
@@ -3570,7 +3143,6 @@ _SIGLA_DO_LANCADOR = "A-SUITE-NAO-ABRE-NEM-FECHA-O-LANCADOR-DO-USUARIO-01"
 
 
 def lancador_de_mentira() -> Path | None:
-    """O diretório dos dublês dos lançadores desta sessão."""
     return _LANCADOR_DE_MENTIRA[0] if _LANCADOR_DE_MENTIRA else None
 
 
@@ -3580,7 +3152,6 @@ def _livro_do_lancador() -> Path | None:
 
 
 def _ler_o_livro(desde: int) -> tuple[list[tuple[int, str]], int]:
-    """As linhas INTEIRAS do livro a partir do byte `desde`, com o começo de"""
     livro = _livro_do_lancador()
     if livro is None:
         return [], desde
@@ -3601,19 +3172,16 @@ def _ler_o_livro(desde: int) -> tuple[list[tuple[int, str]], int]:
 
 
 def _partir_a_linha(linha: str) -> tuple[str, str]:
-    """``"<argv>\\t<PYTEST_CURRENT_TEST>"`` → (argv, quem o ambiente dizia)."""
     argv, _, quem = linha.partition("\t")
     return argv, quem
 
 
 def atos_no_livro() -> list[str]:
-    """Todo argv que chegou a um dublê de ato nesta sessão, na ordem."""
     linhas, _ = _ler_o_livro(0)
     return [_partir_a_linha(linha)[0] for _, linha in linhas]
 
 
 def _padrao_de_lancador() -> str:
-    """O `case` do shell que casa uma raiz de lançador, sem diferença de caixa."""
     def _sem_caixa(raiz: str) -> str:
         return "".join(
             f"[{c.upper()}{c.lower()}]" if c.isalpha() else c for c in raiz
@@ -3623,7 +3191,6 @@ def _padrao_de_lancador() -> str:
 
 
 def _texto_do_lancador(nome: str, livro: Path, real: str | None) -> str:
-    """O script de um dublê. `real` é o binário de verdade para o que não é"""
     forma = _FORMA_DO_DUBLE.get(nome, "ato")
     padrao = _padrao_de_lancador()
     cabeca = (
@@ -3680,7 +3247,6 @@ def _texto_do_lancador(nome: str, livro: Path, real: str | None) -> str:
 def escrever_os_dubles_dos_lancadores(
     destino: Path, livro: Path, reais: dict[str, str | None]
 ) -> None:
-    """Escreve em `destino` um dublê por nome de `BINARIOS_DE_LANCADOR`."""
     livro.touch()
     for nome in BINARIOS_DE_LANCADOR:
         duble = destino / nome
@@ -3691,7 +3257,6 @@ def escrever_os_dubles_dos_lancadores(
 
 
 def _lancador_orfaos(raiz: Path) -> list[Path]:
-    """Diretórios de dublê de sessões MORTAS — o critério por pid do berço."""
     orfaos: list[Path] = []
     with contextlib.suppress(OSError):
         for entrada in raiz.iterdir():
@@ -3707,7 +3272,6 @@ def _lancador_orfaos(raiz: Path) -> list[Path]:
 
 
 def _reais_dos_lancadores(caminho: str) -> dict[str, str | None]:
-    """Onde o PATH de ANTES do arme acha cada nome — sem o dublê de uma sessão"""
     limpo = os.pathsep.join(
         e for e in caminho.split(os.pathsep)
         if not os.path.basename(e.rstrip(os.sep)).startswith(_LANCADOR_PREFIXO)
@@ -3716,7 +3280,6 @@ def _reais_dos_lancadores(caminho: str) -> dict[str, str | None]:
 
 
 def _armar_lancador_de_mentira(session: Any) -> None:
-    """Cria os dublês, põe o diretório na frente do PATH e instala o `Popen`."""
     if _LANCADOR_DE_MENTIRA:
         return
     raiz = _TMP_REAL[0] if _TMP_REAL else Path(tempfile.gettempdir())
@@ -3749,7 +3312,6 @@ def _armar_lancador_de_mentira(session: Any) -> None:
 
 
 def _e_temporario_da_sessao(caminho: str) -> bool:
-    """`caminho` mora no berço, na `basetemp` ou na raiz curta desta sessão?"""
     real = os.path.realpath(caminho or os.curdir)
     return any(
         real == t or real.startswith(t.rstrip(os.sep) + os.sep)
@@ -3758,7 +3320,6 @@ def _e_temporario_da_sessao(caminho: str) -> bool:
 
 
 def _path_com_o_lancador(caminho: str, duble: Path) -> str:
-    """`caminho` com o dublê ANTES do primeiro diretório que não seja"""
     alvo = str(duble)
     entradas = caminho.split(os.pathsep)
     for i, entrada in enumerate(entradas):
@@ -3770,7 +3331,6 @@ def _path_com_o_lancador(caminho: str, duble: Path) -> str:
 
 
 def _lancador_no_lugar_de(programa: Any, caminho: str, duble: Path) -> str | None:
-    """O dublê que roda no lugar de `programa`, ou None se não há o que trocar."""
     try:
         texto = os.fsdecode(programa)
     except (TypeError, ValueError):
@@ -3787,7 +3347,6 @@ def _lancador_no_lugar_de(programa: Any, caminho: str, duble: Path) -> str | Non
 
 
 def _desviar_para_o_lancador(argumentos: dict[str, Any], duble: Path) -> None:
-    """Ajusta, no lugar, os argumentos de um `Popen` que alcançaria um lançador."""
     env = argumentos.get("env")
     base = os.environ if env is None else env
     caminho = base.get("PATH") if hasattr(base, "get") else None
@@ -3827,7 +3386,6 @@ def _desviar_para_o_lancador(argumentos: dict[str, Any], duble: Path) -> None:
 
 
 def _instalar_popen_da_sessao() -> None:
-    """O embrulho ÚNICO do `Popen.__init__` da sessão: a placa, o som e o lançador."""
     import functools
     import subprocess
 
@@ -3863,7 +3421,6 @@ def _instalar_popen_da_sessao() -> None:
 
 
 def _anotar_a_morte_dos_filhos(popen: Any) -> None:
-    """O `Popen` que colhe a saída do filho com o lar real anota a hora: fecha a janela dele."""
     real = getattr(popen, "_handle_exitstatus", None)
     if real is None or getattr(real, "_da_sessao", False):
         return
@@ -3882,7 +3439,6 @@ def _anotar_a_morte_dos_filhos(popen: Any) -> None:
 
 
 def _vai_ao_duble(argumentos: dict[str, Any], duble: Path) -> bool:
-    """O programa deste `Popen` é um dublê de lançador?"""
     programa: Any = argumentos.get("executable")
     if programa is None:
         bruto = argumentos.get("args")
@@ -3894,7 +3450,6 @@ def _vai_ao_duble(argumentos: dict[str, Any], duble: Path) -> bool:
 
 
 def _esperar_os_filhos_no_duble() -> None:
-    """Espera (com teto) os dublês que ainda estão rodando escreverem no livro."""
     import time
 
     limite = time.monotonic() + _ESPERA_DOS_FILHOS_S
@@ -3917,9 +3472,6 @@ def _e_chamada_do_sudo(linha: str) -> bool:
 
 
 def _registrar_o_sudo(linhas: list[str], nodeid: str) -> bool:
-    """Modo de registro: com ``HEFESTO_SUDO_REGISTRO=<arquivo>`` a chamada ao
-    ``sudo`` de mentira não reprova; vira uma linha ``nodeid<TAB>argv`` no
-    arquivo. Devolve se o modo estava ligado."""
     arquivo = os.environ.get(_SUDO_REGISTRO_ENV, "").strip()
     if not arquivo:
         return False
@@ -3931,7 +3483,6 @@ def _registrar_o_sudo(linhas: list[str], nodeid: str) -> bool:
 
 
 def _abrir_a_fase() -> None:
-    """O que chegou ao livro ENTRE fases não é de teste nenhum."""
     linhas, ate = _ler_o_livro(_LIVRO_LIDO[0])
     fora = [linha for inicio, linha in linhas if inicio not in _ATOS_DE_PROPOSITO]
     sudos = [linha for linha in fora if _e_chamada_do_sudo(linha)]
@@ -3942,7 +3493,6 @@ def _abrir_a_fase() -> None:
 
 
 def _fechar_a_fase(item: Any, fase: str) -> None:
-    """Reprova a fase que chamou um ato ou o ``sudo``, com o argv e o nodeid."""
     _esperar_os_filhos_no_duble()
     linhas, ate = _ler_o_livro(_LIVRO_LIDO[0])
     _LIVRO_LIDO[0] = ate
@@ -4014,8 +3564,6 @@ def pytest_runtest_teardown_do_lancador(item: Any, nextitem: Any) -> Iterator[No
 
 @pytest.fixture
 def ato_de_proposito() -> Callable[..., contextlib.AbstractContextManager[None]]:
-    """Declara o ato que a régua chama DE PROPÓSITO, para provar a guarda."""
-
     @contextlib.contextmanager
     def _declarar(*esperados: str) -> Iterator[None]:
         assert lancador_de_mentira() is not None, (
@@ -4036,7 +3584,6 @@ def ato_de_proposito() -> Callable[..., contextlib.AbstractContextManager[None]]
 
 
 def _lancador_no_fim_da_sessao(session: Any) -> None:
-    """O ato que chegou fora de qualquer fase reprova a SESSÃO, com o livro."""
     if _SESSAO_DO_LANCADOR and id(session) not in _SESSAO_DO_LANCADOR:
         return
     if lancador_de_mentira() is None:
@@ -4070,7 +3617,6 @@ _PID_DA_SESSAO_DO_JOGO: list[int] = []
 
 
 def _pai_de(pid: int, raiz_proc: str = "/proc") -> int | None:
-    """O ppid de `pid` pelo `stat` (o 4º campo, depois do `comm` entre parênteses)."""
     try:
         with open(f"{raiz_proc}/{pid}/stat", encoding="utf-8", errors="replace") as fh:
             texto = fh.read()
@@ -4084,7 +3630,6 @@ def _pai_de(pid: int, raiz_proc: str = "/proc") -> int | None:
 
 
 def descende_da_sessao(pid: Any, sessao: int | None = None) -> bool:
-    """`pid` é esta sessão de pytest ou um processo que a sessão fez nascer?"""
     try:
         atual: int | None = int(pid)
     except (TypeError, ValueError):
@@ -4102,7 +3647,6 @@ def descende_da_sessao(pid: Any, sessao: int | None = None) -> bool:
 
 
 def _cmdline_so_da_sessao(pid: Any) -> str:
-    """O leitor que o produto vê sob a suíte: o jogo de fora some."""
     leitor = _LEITOR_DO_JOGO_REAL[0]
     cmd = leitor(pid)
     modulo = sys.modules.get(_MODULO_DO_JOGO)
@@ -4116,7 +3660,6 @@ _cmdline_so_da_sessao._so_da_sessao = True  # type: ignore[attr-defined]
 
 
 def _armar_jogo_so_da_sessao() -> None:
-    """Põe o embrulho no `_cmdline_of` do módulo carregado (ou o carrega)."""
     modulo = sys.modules.get(_MODULO_DO_JOGO)
     if modulo is None:
         try:
@@ -4136,7 +3679,6 @@ def _armar_jogo_so_da_sessao() -> None:
 
 @pytest.fixture(autouse=True)
 def _o_jogo_de_fora_nao_entra() -> None:
-    """JOGO-SO-DA-SESSAO: confere o embrulho antes de cada teste."""
     _armar_jogo_so_da_sessao()
 
 
@@ -4144,15 +3686,6 @@ def _o_jogo_de_fora_nao_entra() -> None:
 def _nenhum_teclado_vivo_na_pergunta_da_permissao(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[None]:
-    """Os nós de evento da suíte saem de um ``/sys/class/input`` VAZIO.
-
-    ``system_check.permissao_de_ler_a_entrada`` (o bloco do doctor) abre um teclado de verdade.
-    Sem esta fixture, todo teste que roda o ``doctor_cmd`` inteiro abria o aparelho desta máquina
-    e o código de saída dependia de quem roda estar no grupo ``input``: medido em 25/10/2026, com
-    a abertura recusando como num runner sem o grupo, ``test_doctor_tudo_ok_sai_0`` e
-    ``test_o_doctor_imprime_o_bloco_do_proton_fixado`` reprovam. Quem precisa de nós forjados
-    passa a própria ``raiz``.
-    """
     vazio = tmp_path_factory.mktemp("input-sem-no")
     try:
         from hefesto_dualsense4unix.utils import maquina
@@ -4173,16 +3706,6 @@ def _nenhum_teclado_vivo_na_pergunta_da_permissao(
 def _nenhum_jogo_da_maquina_na_pergunta_do_jogo_aberto(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[None]:
-    """As raízes que ``quem_o_jogo_le`` lê saem de pastas VAZIAS: o jogo da máquina não entra.
-
-    ``ha_jogo_aberto`` (a pergunta do ``repor()``, do ``JOGO_ABERTO`` e do alto-falante) lê o
-    ``/proc``, o ``/sys`` e o ``/dev`` da máquina para ver jogo de qualquer lançador, e a guarda do
-    ``steam_game_running`` não a cobre: com um jogo aberto, todo teste que a chamasse sem dublê
-    passava a depender do que está aberto, e não do código. Medido em 29/11/2026 sobre os 56
-    arquivos de teste que tocam a pergunta (1.964 testes): 8 testes de 5 arquivos liam o ``/proc``
-    ou o ``/sys`` reais. Quem precisa de um jogo monta o seu de mentira e passa a raiz, ou
-    aponta a constante com o ``monkeypatch``.
-    """
     try:
         from hefesto_dualsense4unix.integrations import quem_o_jogo_le, reposicao_dos_lancadores
     except ModuleNotFoundError as erro:  # pragma: no cover
@@ -4259,7 +3782,6 @@ def escritas_do_servico_no_journal(desde: str) -> frozenset[str]:
 
 
 def o_servico_falou_desde(desde: str) -> bool:
-    """O serviço de quem roda deixou alguma linha no diário dele desde `desde`."""
     import subprocess
 
     try:
@@ -4289,12 +3811,6 @@ _FOLGA_DA_JANELA_DO_FILHO_NS = 1_000_000_000
 
 @dataclass
 class FilhoComOLarReal:
-    """O filho que nasceu com o lar real: o que ele rodou e a janela em que podia escrever.
-
-    A janela vai do nascimento à colheita da saída, com a folga do relógio dos dois lados; sem a
-    colheita (o filho ainda vivo, ou o `Popen` sem o gancho), a janela não se fecha.
-    """
-
     args: str
     nasceu_ns: int
     morreu_ns: int | None = None
@@ -4311,12 +3827,6 @@ _FILHOS_COM_O_LAR_REAL: list[FilhoComOLarReal] = []
 
 
 def _anotar_o_filho_que_alcanca_o_lar_real(argumentos: dict[str, Any]) -> FilhoComOLarReal | None:
-    """Anota o filho que a suíte lança com um ambiente que resolve as pastas reais do produto.
-
-    O `HOME` e os `XDG_*` da sessão são de mentira e o filho os herda; só quem monta o `env` por
-    fora (ou o deixa sem `HOME`, e o `getpwuid` devolve o lar real) chega às pastas reais. Os filhos
-    do próprio fim da sessão (o canário lê o diário com o ambiente real) não contam.
-    """
     if not _GUARDA_DA_SESSAO or _FIM_DA_SESSAO:
         return None
     env = argumentos.get("env")
@@ -4337,7 +3847,6 @@ def _anotar_o_filho_que_alcanca_o_lar_real(argumentos: dict[str, Any]) -> FilhoC
 
 
 def _mtime_do_delta(delta: str) -> int | None:
-    """A hora da última escrita do caminho do delta; `None` se ele não existe mais."""
     try:
         return os.lstat(_caminho_do_delta(delta)).st_mtime_ns
     except OSError:
@@ -4345,14 +3854,6 @@ def _mtime_do_delta(delta: str) -> int | None:
 
 
 def _escritas_que_a_suite_nao_podia_fazer(deltas: list[str]) -> list[str]:
-    """Os deltas em pasta da guarda que nenhum escrevente da suíte alcançou, com o serviço vivo.
-
-    O escrevente é medido nos dois lados. Do lado da suíte, a guarda vê todo `open`, `rename` e
-    `unlink` do processo dos testes (e recusa), e o filho com o lar real leva só o delta escrito
-    na janela dele (o apagado, sem hora, fica com ele). Do lado de fora, o serviço de quem roda
-    falou no diário durante a sessão. A guarda não vê a escrita em C, o filho lançado sem o
-    `Popen` nem o neto que sobrevive ao filho: sem o serviço vivo, nada se atribui a fora.
-    """
     if not _GUARDA_DA_SESSAO or not _INICIO_DA_SESSAO:
         return []
     guarda = _GUARDA_DA_SESSAO[0]
@@ -4405,7 +3906,6 @@ def _sem_a_escrita_do_servico(session: Any, deltas: list[str]) -> list[str]:
 
 @pytest.fixture(autouse=True)
 def _a_aba_perfis_nao_herda_o_ultimo_tique() -> None:
-    """`_VISTO` é estado de módulo: o par do teste anterior moveria a linha do seguinte."""
     modulo = sys.modules.get("hefesto_dualsense4unix.interface.pacotes.a10_perfis")
     if modulo is not None:
         modulo._VISTO = ("", "")
@@ -4413,7 +3913,6 @@ def _a_aba_perfis_nao_herda_o_ultimo_tique() -> None:
 
 @pytest.fixture(autouse=True)
 def _a_aba_sistema_nao_herda_a_faixa_lenta() -> None:
-    """`_LENTO` guarda por 2 s o que outro teste leu, com o dublê dele; o selo descarta o voo."""
     for nome in ("pacotes.a09_sistema", "hefesto_dualsense4unix.interface.pacotes.a09_sistema"):
         modulo = sys.modules.get(nome)
         if modulo is not None:
@@ -4431,12 +3930,6 @@ DIARIO_DE_MENTIRA_DA_SUITE = "O registro da unit de mentira da suíte."
 
 
 class _AchadorDaAbaDoDiario(importlib.abc.MetaPathFinder):
-    """Troca o `_diario` da aba 09 no instante em que o módulo é importado dentro do teste.
-
-    A aba tem dois nomes na suíte (o do pacote e o da pasta da interface no `sys.path`), e cada
-    um é um módulo à parte: o achador atende os dois.
-    """
-
     def __init__(self, trocar: Callable[[types.ModuleType], None]) -> None:
         self._trocar = trocar
 
@@ -4463,13 +3956,6 @@ class _AchadorDaAbaDoDiario(importlib.abc.MetaPathFinder):
 def _o_diario_da_maquina_nao_entra_no_teste(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[None]:
-    """O `_diario` da aba 09 devolve um texto fixo em todo teste de `tests/unit`.
-
-    Sem isto, pintar a aba 09 roda o registro da unit de verdade (teto de 8 s): a suíte
-    mede a máquina (medido em 11/11/2026: 14 chamadas reais em 8 réguas das dez abas).
-    Quem mede o `_diario` em si declara `@pytest.mark.o_diario_de_verdade`; quem precisa de outro
-    texto continua trocando o `_diario` à mão, por cima desta troca.
-    """
     caminho = Path(str(request.node.path))
     if (
         not caminho.is_relative_to(_RAIZ_DOS_TESTES_UNIT)
@@ -4503,7 +3989,6 @@ _PRAZO_DOS_FIOS_S = 10.0
 
 
 def _fios_da_interface_vivos() -> list[threading.Thread]:
-    """Os fios que a interface soltou e que correm; só olha o dono que o teste já importou."""
     vivos: list[threading.Thread] = []
     for nome in _NOMES_DO_DONO_DOS_FIOS:
         dono = sys.modules.get(nome)
@@ -4516,14 +4001,6 @@ def _fios_da_interface_vivos() -> list[threading.Thread]:
 def _os_fios_da_interface_morrem_com_o_teste(
     _hefesto_fake_env: None, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[None]:
-    """Todo fio que a interface solta durante um teste termina antes de o teste acabar.
-
-    O fio atravessava a fronteira do teste e corria em C (`libudev`, `/sys`) enquanto o teste
-    seguinte trocava o `os.environ`: o `getenv` contra o `setenv` derrubou a parte 07 com o sinal
-    11 (11/11/2026). A junção vem antes da volta do `monkeypatch` e do ambiente do caso, pois esta
-    fixture depende dos dois e o pytest desfaz na ordem inversa. O fio que passa do prazo reprova
-    o teste com o nome dele; o teste que solta fio de propósito o espera no próprio corpo.
-    """
     import time
 
     antes = _fios_da_interface_vivos()
@@ -4544,14 +4021,6 @@ def _os_fios_da_interface_morrem_com_o_teste(
 
 @pytest.fixture(autouse=True, scope="module")
 def _os_fios_da_interface_morrem_com_o_modulo() -> Iterator[None]:
-    """O fio da interface que nasce numa fixture de módulo termina antes de o módulo acabar.
-
-    A régua de cada caso não o vê: a fixture de módulo sobe antes, e o fio entra no `antes`.
-    O leitor do estado do piloto de `test_o_recado_de_sucesso_pousa_no_cartao` seguia lendo
-    depois do `finally` que devolve o `estado_do_daemon` de verdade, e a leitura criava a pasta
-    do serviço no `XDG_RUNTIME_DIR` da sessão, fora de um caso (07/12/2026). O fio que passa do
-    prazo reprova o último caso do módulo com o nome dele.
-    """
     import time
 
     antes = _fios_da_interface_vivos()
@@ -4578,16 +4047,6 @@ _FOLGA_DA_RELEITURA_S = 5.0
 def _a_releitura_do_caderno_morre_com_o_teste(
     _hefesto_fake_env: None, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[None]:
-    """A releitura de fundo do caderno das janelas que o teste disparou termina dentro dele.
-
-    Toda pergunta do serviço a `jogos_de_janela_prontos` (o tato, o ouvido, a troca automática)
-    solta a releitura num fio sem dono. Ele atravessava a fronteira do teste e publicava o
-    caderno da leitura real no módulo, por cima do que o teste seguinte tinha publicado: na
-    ordem do lote, `test_a_assinatura_roda_no_relogio_lento_e_fora_do_fio_do_laco` via a
-    resposta virar `False` no meio do segundo (07/12/2026). A espera vem antes da volta do
-    ambiente, pela mesma razão da dos fios da interface; o prazo é o teto conjunto da releitura
-    com folga, e o fio que passa dele reprova o teste com o nome dele.
-    """
     import time
 
     antes = set(threading.enumerate())
@@ -4612,12 +4071,6 @@ def _a_releitura_do_caderno_morre_com_o_teste(
 def _a_tela_da_suite_e_uma_so_e_esta_ligada(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[None]:
-    """As saídas de vídeo da suíte saem de um ``/sys/class/drm`` de mentira com UMA saída ligada.
-
-    A fonte do portal confere se a tela escolhida está ligada antes de reabrir (11/11/2026); com o
-    ``/sys/class/drm`` real, o resultado de todo teste que abre a fonte dependeria do que está
-    plugado na máquina de quem roda.
-    """
     drm = tmp_path_factory.mktemp("drm-ligado")
     saida = drm / "card0-HDMI-A-1"
     saida.mkdir()
@@ -4649,12 +4102,6 @@ def _o_matar_que_a_suite_nao_pode_usar(pid: int, sinal: int) -> None:
 def _a_varredura_de_orfaos_da_suite_nao_toca_a_maquina(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[None]:
-    """A varredura de laços da suíte lê uma raiz vazia e tem um ``matar`` que reprova.
-
-    A família de laços varre no primeiro contato com os padrões de produção; um teste que a usa
-    sem passar a raiz e o ``matar`` de mentira varreria os processos de quem roda a suíte (a sessão
-    caiu duas vezes por isso em 21/11/2026).
-    """
     vazia = tmp_path_factory.mktemp("proc-vazio-dos-lacos")
     try:
         from hefesto_dualsense4unix.integrations import laco_de_audio
@@ -4679,13 +4126,6 @@ MOTIVO_SEM_XVFB = "sem `Xvfb` não há tela de mentira para a sonda do WebKit"
 
 
 def a_sonda_do_webkit_subiu(filho: subprocess.CompletedProcess[str]) -> None:
-    """Julga o filho que roda a `PonteDaTela`: volta no rc 0 e só pula quando falta tela.
-
-    Pula, com a razão do censo, quando falta o GTK real, o servidor gráfico (nem `DISPLAY` nem
-    `WAYLAND_DISPLAY`) ou o `Xvfb` que a `tela_de_mentira` sobe. Qualquer outro rc diferente de 0
-    (ImportError, erro de JS, queda do WebKit) reprova com o fim do stderr, e sob
-    `HEFESTO_EXIGE_GTK_REAL=1` reprova até a falta de tela.
-    """
     if filho.returncode == 0:
         return
     motivo = ""
@@ -4706,12 +4146,6 @@ def a_sonda_do_webkit_subiu(filho: subprocess.CompletedProcess[str]) -> None:
 
 @pytest.fixture(autouse=True)
 def _a_vitrine_nao_busca_na_internet(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A-VITRINE-DAS-EXTENSOES-01 — nenhum caso baixa o catálogo da vitrine de verdade.
-
-    A busca roda numa thread que a aba dispara a cada tique; o caso que quer rede de mentira passa
-    o próprio ``baixar`` à :class:`Vitrine`. É a primeira fixture automática a pedir o
-    ``monkeypatch``, antes do ``_hefesto_fake_env``.
-    """
     try:
         from hefesto_dualsense4unix.mods import vitrine
     except ModuleNotFoundError as erro:  # pragma: no cover

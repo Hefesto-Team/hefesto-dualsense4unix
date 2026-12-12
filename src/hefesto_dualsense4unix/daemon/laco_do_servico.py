@@ -1,4 +1,3 @@
-"""O laço que confere o fio de quem agenda. O-LACO-DO-SERVICO-NAO-ACEITA-AGENDA-DE-OUTRO-FIO-01."""
 from __future__ import annotations
 
 import asyncio
@@ -25,12 +24,10 @@ _RAIZ_DO_PACOTE = "hefesto_dualsense4unix"
 
 
 class AgendaDeOutroFioError(RuntimeError):
-    """Agenda de outro fio no laço estrito."""
+    ...
 
 
 class LacoDoServico(asyncio.SelectorEventLoop):
-    """De outro fio, a agenda vai pelo threadsafe e o diário diz quem; ``estrito`` recusa."""
-
     estrito = False
     _thread_id: int | None
     _scheduled: list[asyncio.TimerHandle]

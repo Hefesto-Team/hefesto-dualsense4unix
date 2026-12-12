@@ -1,21 +1,3 @@
-"""ABC Plugin — interface base para todos os plugins do Hefesto - DualSense4Unix.
-
-Cada plugin Python em ~/.config/hefesto-dualsense4unix/plugins/*.py deve definir
-exatamente uma subclasse de Plugin. A subclasse é instanciada pelo
-loader; os hooks sao chamados pelo PluginsSubsystem no poll loop.
-
-Convencoes:
-  - `name` (str): identificador único do plugin (slug snake_case).
-  - `profile_match` (list[str]): lista de slugs de perfis em que o plugin
-    deve ser ativado. Lista vazia = ativo em todos os perfis.
-  - Todos os hooks tem implementação no-op por padrão; o plugin soh
-    precisa sobrescrever o que usar.
-
-Aviso de seguranca:
-    Plugins rodam com os mesmos privilegios do daemon (usuário comum).
-    Não ha sandbox forte. O usuário e responsavel pelo código que instalar
-    em ~/.config/hefesto-dualsense4unix/plugins/. Ver ADR-017.
-"""
 from __future__ import annotations
 
 from abc import ABC
@@ -27,38 +9,28 @@ if TYPE_CHECKING:
 
 
 class Plugin(ABC):
-    """Classe base para plugins do Hefesto - DualSense4Unix.
-
-    Atributos de classe obrigatórios:
-        name: slug único do plugin (snake_case, sem espacos).
-
-    Atributos de classe opcionais:
-        profile_match: lista de slugs de perfis. Se vazia, o plugin
-            recebe on_tick independente do perfil ativo.
-    """
-
     name: str
     profile_match: ClassVar[list[str]] = []
 
 
     def on_load(self, ctx: PluginContext) -> None:  # noqa: B027
-        """Chamado uma vez quando o plugin e carregado pelo daemon."""
+        ...
 
     def on_unload(self) -> None:  # noqa: B027
-        """Chamado quando o plugin e descarregado (shutdown do daemon"""
+        ...
 
 
     def on_tick(self, state: ControllerState) -> None:  # noqa: B027
-        """Chamado a cada tick do poll loop (~30-120 Hz por padrão)."""
+        ...
 
     def on_button_down(self, name: str) -> None:  # noqa: B027
-        """Chamado quando um botao e pressionado."""
+        ...
 
     def on_battery_change(self, pct: int) -> None:  # noqa: B027
-        """Chamado quando o nivel de bateria muda (apos debounce)."""
+        ...
 
     def on_profile_change(self, from_name: str | None, to_name: str) -> None:  # noqa: B027
-        """Chamado quando o perfil ativo muda (autoswitch ou manual)."""
+        ...
 
 
 __all__ = ["Plugin"]

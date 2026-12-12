@@ -1,29 +1,4 @@
 #!/usr/bin/env python3
-"""OS GESTOS DO CONTROLE FAZEM O QUE A TELA DIZ — OS-GESTOS-DO-CONTROLE-FAZEM-O-QUE-DIZEM-01.
-
-A pergunta (29/09): a aba está integrada e funciona de verdade? Medido
-no `dev` de 01/10: os seis gestos disparavam, cada um com o ato cravado em
-`start_hotkey_manager`, e a lista ao lado de cada um era desenho sem dono — o
-`maquina.json` recusava o campo, o pacote da 06 declarava `acao-do-gesto` em
-`SEM_GESTO`, e o PS sozinho abria a Steam com o jogo na frente (os 17 toques da
-noite de 01/10, a §14).
-
-Tudo aqui roda num lar de mentira (o `HOME` e os `XDG_*` da suíte), com
-endereços na faixa sintética da casa, e sem gerenciador nem processo de verdade:
-o `systemd-run`, o `Popen`, a Steam e o `notify` são de mentira.
-
-As réguas, na numeração da §6 da sprint (e as da §14 no fim):
-
-1. a lista é o vocabulário, e todo token tem atendente;
-2. o de fábrica pergunta ao dono (o gerente de atalhos e o ato de antes);
-3. escolher na tela muda o controle — pelo `machine.declare` de verdade;
-4. vale para os quatro controles, no cabo e no rádio;
-5. o script roda com as guardas, uma vez só;
-6. o perfil não carrega script;
-7. a bandeja e o controle chamam o mesmo ato;
-8. a tela pinta o que vale, e sobrevive a reabrir;
-§14. o PS sozinho na matriz inteira, e o «— Nada —» nos seis.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -64,8 +39,6 @@ CONTROLES = [
 
 
 class _Controle:
-    """O `describe_controllers` do backend, com os quatro da faixa sintética."""
-
     def __init__(self, controles: list[tuple[str, str, int]] = CONTROLES) -> None:
         self._lista = [
             {"connected": True, "transport": via, "is_primary": i == 0,
@@ -79,7 +52,6 @@ class _Controle:
 
 def _daemon(gestos: dict[str, Any] | None = None, *, autoridade: str = "daemon",
             acao_do_ps: str = "steam") -> Any:
-    """Um daemon com o que os gestos tocam, e a tabela da máquina em memória."""
     chamados: list[tuple[str, tuple[Any, ...]]] = []
     d = SimpleNamespace(
         config=SimpleNamespace(ps_button_action=acao_do_ps, ps_button_command=""),
@@ -95,7 +67,6 @@ def _daemon(gestos: dict[str, Any] | None = None, *, autoridade: str = "daemon",
 
 @pytest.fixture
 def atendentes(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
-    """Os atendentes de antes trocados por anotadores — o que muda é QUEM se chama."""
     feitos: dict[str, list[Any]] = {"chamou": []}
 
     def _corrotina(nome: str) -> Any:
@@ -123,7 +94,6 @@ def _rodar(resultado: Any) -> None:
 
 def _apertar(mgr: HotkeyManager, botoes: tuple[str, ...], *, de: str | None = None,
              t0: float = 0.0) -> None:
-    """Segura o combo além do buffer e solta — um gesto inteiro, de um controle."""
 
     async def _cena() -> None:
         mgr.observe(list(botoes), now=t0, de=de)
@@ -151,11 +121,6 @@ def _listas_do_ensaio() -> dict[str, list[str]]:
 
 
 def test_a_lista_do_ensaio_e_o_vocabulario_do_produto() -> None:
-    """As listas da tabela do mockup regerado oferecem EXATAMENTE os rótulos do dono.
-
-    Uma por gesto com combo, os de fábrica e os novos; o PS sozinho saiu da tabela e mora na
-    linha PS de «Os botões» (AS-TELAS-QUE-O-USUARIO-PEDIU-EM-16-10-01, N8, 16/10/2026).
-    """
     listas = _listas_do_ensaio()
     assert set(listas) == set(ag.TODOS_OS_GESTOS) - {ag.GESTO_DO_PS}, listas.keys()
     rotulos = [r for _g, ops in ag.por_grupo() for r in ops]
@@ -167,7 +132,6 @@ def test_a_lista_do_ensaio_e_o_vocabulario_do_produto() -> None:
 
 def test_todo_token_tem_atendente(atendentes: dict[str, list[Any]],
                                   monkeypatch: pytest.MonkeyPatch) -> None:
-    """Cada ato do vocabulário chega a QUEM o faz — nenhum cai no vazio."""
     rodados: list[str] = []
     monkeypatch.setattr(hotkey, "_rodar_o_script_do_gesto",
                         lambda _d, gesto, caminho, quem: rodados.append(caminho))
@@ -206,7 +170,6 @@ def test_todo_token_tem_atendente(atendentes: dict[str, list[Any]],
 
 
 def test_o_de_fabrica_e_o_ato_de_antes(atendentes: dict[str, list[Any]]) -> None:
-    """Sem declaração, cada gesto faz o que o `start_hotkey_manager` fazia."""
     assert {g.nome_no_gerente: g.botoes for g in ag.GESTOS.values()} == {
         "gamemode": hotkey_daemon.DEFAULT_COMBO_GAMEMODE,
         "next": hotkey_daemon.DEFAULT_COMBO_NEXT,
@@ -236,8 +199,6 @@ def test_o_de_fabrica_e_o_ato_de_antes(atendentes: dict[str, list[Any]]) -> None
 
 
 class _PonteDoDaemon:
-    """A ponte da janela com o `machine.declare` ligado ao handler de VERDADE."""
-
     def __init__(self, daemon: Any, *, arquivo: str | None = None) -> None:
         from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
@@ -271,7 +232,6 @@ def _clicar(ponte: Any, gesto: str, rotulo: str) -> Any:
 
 
 def test_escolher_na_tela_muda_o_controle(atendentes: dict[str, list[Any]]) -> None:
-    """A 06 grava pelo `machine.declare` de verdade, e o PS + Options passa a trocar de perfil."""
     d = _daemon()
     hotkey.start_hotkey_manager(d)
     _clicar(_PonteDoDaemon(d), "ps_options", "Próximo perfil")
@@ -284,7 +244,6 @@ def test_escolher_na_tela_muda_o_controle(atendentes: dict[str, list[Any]]) -> N
 
 
 def test_a_pagina_de_antes_recusa_como_antes() -> None:
-    """A página publicada antes da sprint não tem `data-linha`: o clique recusa, nada grava."""
     d = _daemon()
     ponte = _PonteDoDaemon(d)
     with pytest.raises(ValueError):
@@ -295,7 +254,6 @@ def test_a_pagina_de_antes_recusa_como_antes() -> None:
 @pytest.mark.parametrize("mac,via,numero", CONTROLES)
 def test_o_gesto_de_qualquer_controle_faz_o_escolhido(
         atendentes: dict[str, list[Any]], mac: str, via: str, numero: int) -> None:
-    """O PS + L3 em «Próximo perfil» troca de perfil, venha de P1 a P4, no cabo ou no rádio."""
     d = _daemon({"ps_l3": {"faz": "perfil_seguinte"}, "ps_cima": {"faz": "modo_seguinte"}})
     hotkey.start_hotkey_manager(d)
     _apertar(d._hotkey_manager, ("ps", "l3"), de=mac)
@@ -313,7 +271,6 @@ def _script(pasta: pathlib.Path, nome: str = "limpa.sh", *, corpo: bytes = b"#!/
 
 
 def test_as_guardas_do_arquivo(tmp_path: pathlib.Path) -> None:
-    """Cada regra recusa com o seu motivo; o arquivo bom passa."""
     bom = _script(tmp_path)
     assert ag.conferir_o_script(str(bom)) is None
     assert ag.conferir_o_script("limpa.sh") == ag.CAMINHO_INVALIDO
@@ -333,7 +290,6 @@ def test_as_guardas_do_arquivo(tmp_path: pathlib.Path) -> None:
 
 @pytest.fixture
 def gerenciador(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """O `systemd-run --wait` de mentira, e o `notify` anotado."""
     estado: dict[str, Any] = {"cmds": [], "recados": [], "rc": 0,
                               "fim": "Finished with result: success"}
 
@@ -354,7 +310,6 @@ def gerenciador(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 def test_o_script_roda_sem_shell_com_teto_e_diz_quem_fez(
         tmp_path: pathlib.Path, gerenciador: dict[str, Any]) -> None:
-    """Um argumento só depois do `--`, `RuntimeMaxSec=60`, `--wait`, e o jogador e o transporte."""
     arquivo = _script(tmp_path)
     d = _daemon()
     hotkey._rodar_o_script_do_gesto(d, "ps_l3", str(arquivo), "aa:bb:cc:00:00:02")
@@ -371,7 +326,6 @@ def test_o_script_roda_sem_shell_com_teto_e_diz_quem_fez(
 
 def test_o_script_que_sai_com_3_roda_uma_vez_e_da_o_recado(
         tmp_path: pathlib.Path, gerenciador: dict[str, Any]) -> None:
-    """O código do script não é recusa do gerenciador: uma chamada, e o recado com o 3."""
     gerenciador["rc"] = 3
     gerenciador["fim"] = ("Finished with result: exit-code\n"
                           "Main processes terminated with: code=exited/status=3")
@@ -390,7 +344,6 @@ def test_o_script_que_passa_do_teto_e_parado(
 
 def test_a_recusa_do_gerenciador_tenta_a_outra_forma(
         tmp_path: pathlib.Path, gerenciador: dict[str, Any]) -> None:
-    """Sem o resumo do fim, o rc é do gerenciador: a forma seguinte, como no `abrir`."""
     gerenciador["rc"] = 1
     gerenciador["fim"] = "Unknown assignment: ExitType=cgroup"
     resultado = fora_do_servico.rodar_e_esperar(
@@ -404,7 +357,6 @@ def test_a_recusa_do_gerenciador_tenta_a_outra_forma(
 def test_o_daemon_confere_de_novo_na_hora_de_rodar(
         tmp_path: pathlib.Path, gerenciador: dict[str, Any],
         monkeypatch: pytest.MonkeyPatch, estrago: str) -> None:
-    """O arquivo mudou entre a escolha e o gesto: não roda, e o recado diz o motivo."""
     arquivo = _script(tmp_path)
     if estrago == "sumiu":
         arquivo.unlink()
@@ -418,7 +370,6 @@ def test_o_daemon_confere_de_novo_na_hora_de_rodar(
 
 
 def test_a_tela_recusa_o_script_sem_permissao_e_nao_grava(tmp_path: pathlib.Path) -> None:
-    """Escolhido no seletor e conferido ao escolher: o sem `#!` não chega ao disco."""
     ruim = _script(tmp_path, "ruim.sh", corpo=b"echo oi\n")
     d = _daemon()
     ponte = _PonteDoDaemon(d, arquivo=str(ruim))
@@ -445,7 +396,6 @@ def test_o_script_escolhido_vai_para_a_maquina(tmp_path: pathlib.Path) -> None:
 
 
 def test_o_perfil_nao_carrega_gesto_nem_script() -> None:
-    """Um perfil importado de outra pessoa não traz script (`D-2909-OS-GESTOS-SAO-DA-MAQUINA`)."""
     from pydantic import ValidationError
 
     from hefesto_dualsense4unix.profiles.schema import Profile
@@ -473,7 +423,6 @@ def test_a_maquina_so_aceita_a_forma_certa() -> None:
 
 
 def test_a_bandeja_e_o_controle_chamam_o_mesmo_ato(atendentes: dict[str, list[Any]]) -> None:
-    """O `cmd_tray` usa os atos do dono (`is`), e o gesto os abre noutro processo."""
     from hefesto_dualsense4unix.app.actions import atos_da_bandeja as ab
     from hefesto_dualsense4unix.cli import cmd_tray
 
@@ -510,7 +459,6 @@ def _pintar() -> dict[str, Any]:
 
 
 def _o_ps_pintado() -> str:
-    """O que a linha PS de «Os botões» mostra com o perfil sem tecla no PS: o ato da máquina."""
     from pacotes import a06_navegacao
 
     a06_navegacao._A_MAQUINA = None
@@ -518,7 +466,6 @@ def _o_ps_pintado() -> str:
 
 
 def test_a_tela_pinta_o_que_a_maquina_diz(tmp_path: pathlib.Path) -> None:
-    """Com o `maquina.json` dizendo `ps_l3: abrir_o_hefesto`, a linha 5 diz «Abrir o Hefesto»."""
     bom = _script(tmp_path)
     assert mq.gravar_maquina({"gestos": {
         "ps_l3": {"faz": "abrir_o_hefesto"}, "ps": {"faz": "nada"},
@@ -536,7 +483,6 @@ def test_a_tela_pinta_o_que_a_maquina_diz(tmp_path: pathlib.Path) -> None:
 
 
 def test_a_escolha_sobrevive_a_reabrir_a_aba(atendentes: dict[str, list[Any]]) -> None:
-    """O «— Nada —» escolhido na 06 continua lá depois de a aba (ou a janela) reabrir."""
     d = _daemon()
     _clicar(_PonteDoDaemon(d), "ps", "— Nada —")
     assert _o_ps_pintado() == "— Nada —"
@@ -544,7 +490,6 @@ def test_a_escolha_sobrevive_a_reabrir_a_aba(atendentes: dict[str, list[Any]]) -
 
 
 def test_o_ensaio_tem_os_enderecos_da_pintura() -> None:
-    """Cada lista tem `data-campo` de valor, e a opção do script tem o seu."""
     import onde
 
     doc = onde.pagina(PAGINA, publicado=False).read_text(encoding="utf-8")
@@ -571,7 +516,6 @@ SEXTOS = {"nada": {"ps": {"faz": "nada"}}, "steam": {"ps": {"faz": "abrir_a_stea
 @pytest.mark.parametrize("modo", list(MODOS))
 def test_o_ps_sozinho_so_abre_a_steam_sem_jogo_e_com_o_sexto_na_steam(
         monkeypatch: pytest.MonkeyPatch, modo: str, jogo: str, sexto: str) -> None:
-    """A Steam abre se, e só se, não há jogo e o ⑥ diz Steam (declarado ou de fábrica)."""
     abertas: list[str | None] = []
     autoridade, appid = JOGOS[jogo]
     monkeypatch.setattr(steam_launcher, "open_or_focus_steam",
@@ -593,7 +537,6 @@ def test_o_ps_sozinho_so_abre_a_steam_sem_jogo_e_com_o_sexto_na_steam(
 @pytest.mark.parametrize("gesto", list(ag.GESTOS))
 def test_o_nada_cala_os_seis(atendentes: dict[str, list[Any]], gesto: str,
                              monkeypatch: pytest.MonkeyPatch) -> None:
-    """O «— Nada —» vale nos seis gestos (a §14): nenhum atendente é chamado."""
     no_fio: list[str] = []
     original = hotkey._AtosDoGesto._fio
 
@@ -613,7 +556,6 @@ def test_o_nada_cala_os_seis(atendentes: dict[str, list[Any]], gesto: str,
 
 def test_o_sexto_que_nao_e_a_steam_vai_ao_laco_com_quem_fez(
         atendentes: dict[str, list[Any]]) -> None:
-    """O ⑥ em «Próximo modo» anda a barra pelo laço do daemon, com QUEM fez."""
 
     async def _cena() -> None:
         d = _daemon({"ps": {"faz": "modo_seguinte"}})

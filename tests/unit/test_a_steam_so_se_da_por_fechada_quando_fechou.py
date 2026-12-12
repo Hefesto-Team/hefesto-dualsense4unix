@@ -1,5 +1,3 @@
-"""A-STEAM-SO-SE-DA-POR-FECHADA-QUANDO-FECHOU-01 — as réguas."""
-
 from __future__ import annotations
 
 import os
@@ -20,8 +18,6 @@ WEBHELPER = 101
 
 
 class Mesa:
-    """O `/proc` de mentira, com um relógio e as regras da Steam do usuário."""
-
     def __init__(self, raiz: Path, lar: Path) -> None:
         self.raiz = raiz
         self.lar = lar
@@ -105,7 +101,6 @@ def _parar(mesa: Mesa) -> bool:
 
 
 def test_o_stop_steam_nao_diz_fechada_com_o_cliente_vivo(mesa: Mesa) -> None:
-    """O caso medido: o cliente fica, e o webhelper volta 9 s depois de morto."""
     mesa.a_steam_do_usuario()
     mesa.cliente_teimoso = True
     mesa.volta_do_webhelper = 9.0
@@ -114,7 +109,6 @@ def test_o_stop_steam_nao_diz_fechada_com_o_cliente_vivo(mesa: Mesa) -> None:
 
 
 def test_o_fechar_tira_a_steam_inteira_pelo_pid(mesa: Mesa) -> None:
-    """A Steam que não atende o `-shutdown` sai pelo PID, o cliente primeiro,"""
     mesa.a_steam_do_usuario()
     assert _parar(mesa) is True
     assert mesa.sinais[:2] == [(CLIENTE, signal.SIGTERM), (WEBHELPER, signal.SIGTERM)]
@@ -122,7 +116,6 @@ def test_o_fechar_tira_a_steam_inteira_pelo_pid(mesa: Mesa) -> None:
 
 
 def test_com_o_home_trocado_nenhum_processo_leva_sinal(mesa: Mesa, tmp_path: Path) -> None:
-    """A Steam de outro `HOME` (a suíte, o `sudo`) não é de quem pede: nem"""
     mesa.a_steam_do_usuario(lar=tmp_path / "home-do-usuario")
     assert _parar(mesa) is True
     assert mesa.sinais == []
@@ -131,7 +124,6 @@ def test_com_o_home_trocado_nenhum_processo_leva_sinal(mesa: Mesa, tmp_path: Pat
 
 
 def test_o_pid_reciclado_nao_leva_o_tiro(mesa: Mesa, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Entre a leitura e o sinal o pid pode ter virado outro processo: o tiro"""
     mesa.processo(CLIENTE, "steam", ["/x/ubuntu12_32/steam"], inicio="novo")
     velho = slo.ProcessoDaSteam(CLIENTE, "cliente", str(mesa.lar), "velho")
     monkeypatch.setattr(slo, "steam_deste_lar", lambda *a, **k: [velho])
@@ -140,7 +132,6 @@ def test_o_pid_reciclado_nao_leva_o_tiro(mesa: Mesa, monkeypatch: pytest.MonkeyP
 
 
 def test_o_cliente_se_acha_pelo_steampid_do_webhelper(mesa: Mesa) -> None:
-    """O cliente num caminho que não é o do runtime (o flatpak, por exemplo)"""
     mesa.processo(CLIENTE, "steam", ["/app/bin/steam-wrapper"])
     mesa.webhelper()
     papeis = {x.pid: x.papel for x in slo.processos_da_steam(mesa.raiz)}
@@ -148,7 +139,6 @@ def test_o_cliente_se_acha_pelo_steampid_do_webhelper(mesa: Mesa) -> None:
 
 
 def test_o_pid_que_o_webhelper_cita_so_e_cliente_se_for_a_steam(mesa: Mesa) -> None:
-    """A Steam do Flatpak roda num espaço de PIDs próprio: o `-steampid=` do"""
     steam = f"{mesa.lar}/.local/share/Steam"
     mesa.processo(300, "steam", [f"{steam}/ubuntu12_32/steam", "-srt-logger-opened"])
     mesa.processo(301, "steamwebhelper",
@@ -162,7 +152,6 @@ def test_o_pid_que_o_webhelper_cita_so_e_cliente_se_for_a_steam(mesa: Mesa) -> N
 
 
 def test_o_lar_e_o_usuario_se_conferem(mesa: Mesa, tmp_path: Path) -> None:
-    """Deste lar: o mesmo usuário e o mesmo `HOME` (ou um dentro dele, a Snap)."""
     mesa.processo(200, "heroic", ["heroic"])
     mesa.processo(201, "heroic", ["heroic"], lar=tmp_path / "outro")
     mesa.processo(202, "steam", ["steam"], lar=mesa.lar / "snap/steam/common")
@@ -181,7 +170,6 @@ def _o_dono_reabre(monkeypatch: pytest.MonkeyPatch, abertos: list[list[str]]) ->
 
 def test_a_steam_de_outro_lar_nao_ganha_outra(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Com a Steam de pé num `HOME` que não é o de quem pede, o PS não abre outra."""
     abertos: list[list[str]] = []
     _o_dono_reabre(monkeypatch, abertos)
     monkeypatch.setattr(slo, "processos_da_steam", lambda *a, **k: [
@@ -191,7 +179,6 @@ def test_a_steam_de_outro_lar_nao_ganha_outra(
 
 
 def test_a_steam_deste_lar_na_bandeja_ainda_se_mostra(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A Steam deste lar sem janela (na bandeja): o pedido vai ao dono, que a mostra."""
     abertos: list[list[str]] = []
     _o_dono_reabre(monkeypatch, abertos)
     monkeypatch.setattr(slo, "processos_da_steam", lambda *a, **k: [
@@ -202,7 +189,6 @@ def test_a_steam_deste_lar_na_bandeja_ainda_se_mostra(monkeypatch: pytest.Monkey
 
 def test_o_abrir_o_lancador_mostra_a_steam_que_esta_na_bandeja(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """O «Abrir o lançador» do cartão da Steam (aba 07) chama o"""
     pedidos: list[list[str]] = []
     monkeypatch.setattr(slo, "steam_running", lambda: True)
     monkeypatch.setattr(slo.fora_do_servico, "abrir",
@@ -213,7 +199,6 @@ def test_o_abrir_o_lancador_mostra_a_steam_que_esta_na_bandeja(
 
 
 def test_a_foto_do_reiniciar_so_ve_o_lancador_deste_lar(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O «Reiniciar o serviço» só fecha (e reabre) o lançador deste lar."""
     monkeypatch.setattr(rl, "_rodar", lambda argv: __import__("subprocess").CompletedProcess(
         argv, 0, "300\n301\n", ""))
     monkeypatch.setattr(rl, "_pids_de_flatpak", lambda app: [])
@@ -223,7 +208,6 @@ def test_a_foto_do_reiniciar_so_ve_o_lancador_deste_lar(monkeypatch: pytest.Monk
 
 
 def test_o_webhelper_sem_home_e_do_lar_do_cliente(mesa: Mesa) -> None:
-    """O webhelper é Chromium e não traz `HOME` no `environ`: ele é do lar do"""
     mesa.a_steam_do_usuario()
     lares = {x.pid: x.lar for x in slo.processos_da_steam(mesa.raiz)}
     assert lares == {CLIENTE: str(mesa.lar), WEBHELPER: str(mesa.lar)}
@@ -231,7 +215,6 @@ def test_o_webhelper_sem_home_e_do_lar_do_cliente(mesa: Mesa) -> None:
 
 
 def test_sem_home_no_environ_o_lar_vem_da_pasta_do_binario(mesa: Mesa) -> None:
-    """O cliente sem `HOME` no `environ` é do lar em que a Steam mora"""
     mesa.processo(CLIENTE, "steam",
                   [f"{mesa.lar}/.steam/debian-installation/ubuntu12_32/steam"],
                   como_o_chromium=True)
@@ -240,7 +223,6 @@ def test_sem_home_no_environ_o_lar_vem_da_pasta_do_binario(mesa: Mesa) -> None:
 
 
 def test_a_steam_de_lar_que_nao_se_le_nao_e_fechada_nem_leva_sinal(mesa: Mesa) -> None:
-    """«Não sei» não é «fechada»: com o lar ilegível o `stop_steam` não devolve"""
     mesa.processo(CLIENTE, "steam", ["/opt/steam/ubuntu12_32/steam"], como_o_chromium=True)
     mesa.cliente_teimoso = True
     assert slo.steam_de_pe(mesa.raiz, mesa.lar)
@@ -249,7 +231,6 @@ def test_a_steam_de_lar_que_nao_se_le_nao_e_fechada_nem_leva_sinal(mesa: Mesa) -
 
 
 def test_o_ps_nao_recusa_a_steam_de_lar_que_nao_se_le(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Um lar que não se lê não é «de outro lar»: o PS da bandeja continua"""
     abertos: list[list[str]] = []
     _o_dono_reabre(monkeypatch, abertos)
     monkeypatch.setattr(slo, "processos_da_steam", lambda *a, **k: [

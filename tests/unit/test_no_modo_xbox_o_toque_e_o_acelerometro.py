@@ -1,5 +1,3 @@
-"""NO-MODO-XBOX-TUDO-FUNCIONA-01 — no modo Xbox, o toque e o giro chegam."""
-
 from __future__ import annotations
 
 import asyncio
@@ -58,7 +56,6 @@ _DEITADO = (0.0, 1.0, 0.0)
 
 @pytest.fixture(autouse=True)
 def _registro_limpo() -> Iterator[None]:
-    """O `REGISTRO` dos sensores é do processo: nada desta régua vaza dele."""
     REGISTRO.limpar()
     yield
     REGISTRO.limpar()
@@ -67,7 +64,6 @@ def _registro_limpo() -> Iterator[None]:
 def _inclinado(graus_para_a_frente: float = 0.0, graus_para_a_direita: float = 0.0) -> tuple[
     float, float, float
 ]:
-    """A gravidade de um controle inclinado: para a frente (o nariz desce) e para a direita."""
     import math
 
     frente = math.radians(graus_para_a_frente)
@@ -90,15 +86,12 @@ def _toque(*dedos: tuple[int, int]) -> TouchState:
 
 
 class TestOPerfil:
-    """A resposta de produto é por perfil de jogo, e a seção é a da Mira."""
-
     def test_nascem_sem_opiniao(self) -> None:
         secao = ProfileMovimentoConfig()
         assert secao.toque == "nenhum", "o touchpad nasceria longe do computador"
         assert "ProfileMovimentoConfig.toque" in NASCIMENTO_DOS_CAMPOS
 
     def test_o_perfil_de_ontem_sai_igual(self) -> None:
-        """Um hefesto antigo recusa o perfil INTEIRO ao ver chave que não conhece."""
         mira = ProfileMovimentoConfig(destino="analogico_direito", sensibilidade=9)
         dump = mira.model_dump()
         assert "toque" not in dump
@@ -106,7 +99,6 @@ class TestOPerfil:
         assert volta == mira
 
     def test_quem_escreveu_leva_a_chave_inclusive_o_nenhum(self) -> None:
-        """A peça que APAGOU o toque por cima do perfil tem opinião, e a opinião vai."""
         assert ProfileMovimentoConfig(toque="nenhum").model_dump()["toque"] == "nenhum"
 
     def test_valor_desconhecido_e_recusado(self) -> None:
@@ -114,7 +106,6 @@ class TestOPerfil:
             ProfileMovimentoConfig(toque="gestos")
 
     def test_a_peca_sobrepoe_so_o_que_escreveu(self) -> None:
-        """O chip do toque da peça não apaga a mira que a peça herda do perfil."""
         mesa = ProfileMovimentoConfig(destino="analogico_direito", sensibilidade=8)
         peca = ProfileMovimentoConfig(toque="zonas")
         arranjo = rot.arranjo_da_peca(mesa, peca)
@@ -123,8 +114,6 @@ class TestOPerfil:
 
 
 class TestAsZonas:
-    """O direcional nos dois terços da esquerda; L1 e L2 no terço da direita."""
-
     def _z(self, *dedos: tuple[int, int]) -> frozenset[str]:
         return rot.botoes_das_zonas(dedos, _LARGURA, _ALTURA)
 
@@ -153,8 +142,6 @@ class TestAsZonas:
 
 
 class TestODedo:
-    """A memória do dedo por peça, no `store`, e o silêncio que recomeça."""
-
     def test_o_dedo_so_ancora_na_chegada(self) -> None:
         store = SimpleNamespace()
         assert rot.delta_do_toque(store, _P2, [(5, 100, 100)], 1.0) == (0, 0)
@@ -186,8 +173,6 @@ class TestODedo:
 
 
 class TestORoteador:
-    """A peça que só toca entra no tique; a Mira segue sendo o giro."""
-
     def test_so_o_toque_entra_no_tique(self) -> None:
         store = SimpleNamespace()
         so_toque = rot.montar(ProfileMovimentoConfig(toque="zonas"))
@@ -210,11 +195,6 @@ class TestORoteador:
 
 
 class TestOReportDoUhid:
-    """No modo DualSense o dedo roteado sai da janela: o mesmo toque não chega duas vezes.
-
-    MORDIDA: tire o `toque` do `REGISTRO.filtrar` e `test_o_dedo_roteado_sai` reprova.
-    """
-
     def _janela(self) -> bytes:
         janela = bytearray(range(1, TAMANHO_DA_JANELA + 1))
         for contato in CONTATOS_DO_TOQUE:
@@ -251,8 +231,6 @@ class _Relogio:
 
 
 class _LeitorDeMovimento:
-    """Do tamanho do `MotionSensorReader` para o que o hub pergunta."""
-
     def __init__(self, acel: tuple[float, float, float] = _DEITADO) -> None:
         self.acel = acel
         self.giro = (0.0, 0.0, 0.0)
@@ -275,8 +253,6 @@ class _LeitorDeMovimento:
 
 
 class _LeitorDoToque:
-    """Do tamanho do `TouchpadReader` observador, com a máquina de grab."""
-
     def __init__(self) -> None:
         self.estado = _toque()
         self.clique = False
@@ -321,8 +297,6 @@ def _hub(
 
 
 class TestOHub:
-    """MORDIDA: tire a chamada de `_reconciliar_grabs_do_toque` do `reconciliar`"""
-
     def test_o_no_do_toque_fica_com_o_hefesto_enquanto_a_rota_anda(self) -> None:
         relogio = _Relogio()
         leitor = _LeitorDoToque()
@@ -366,8 +340,6 @@ class _AbsInfo(NamedTuple):
 
 
 class _EC:
-    """Os códigos reais de `linux/input-event-codes.h` do Xbox 360."""
-
     EV_SYN, EV_KEY, EV_ABS, EV_FF, EV_UINPUT = 0x00, 0x01, 0x03, 0x15, 0x0101
     UI_FF_UPLOAD, UI_FF_ERASE = 1, 2
     ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ = 0x00, 0x01, 0x02, 0x03, 0x04, 0x05
@@ -385,8 +357,6 @@ class _EC:
 
 
 class _NoGravado:
-    """O `evdev.UInput` sem kernel: guarda o que o kernel registraria e receberia."""
-
     criados: ClassVar[list[_NoGravado]] = []
 
     def __init__(self, events: dict[int, list[Any]], **kwargs: Any) -> None:
@@ -425,7 +395,6 @@ def _evdev_que_grava(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _mesa_de_verdade(tmp_path: Path, hub: SensorHub, perfil: Profile) -> tuple[Daemon, IpcServer]:
-    """O `Daemon` e o `IpcServer` do produto, com o hub injetado no servidor."""
     controle = FakeController(transport="bt")
     controle.primary_uniq = _P1  # type: ignore[attr-defined]
     daemon = Daemon(controller=controle)
@@ -472,8 +441,6 @@ class _CursorDeMentira:
 
 
 class TestOP1NoModoXbox:
-    """O P1 no modo Xbox: o pad é o Xbox 360 da fábrica, e o jogo recebe as rotas."""
-
     def _tiques(
         self, monkeypatch: pytest.MonkeyPatch, daemon: Daemon, hub: SensorHub
     ) -> _NoGravado:
@@ -535,7 +502,6 @@ class TestOP1NoModoXbox:
     def test_o_giro_no_analogico_direito(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, _evdev_que_grava: None
     ) -> None:
-        """O chip embaixo do analógico DIREITO move o direito, e só ele."""
         movimento = _LeitorDeMovimento(_DEITADO)
         hub = _hub({_P1: movimento}, {})
         perfil = Profile(
@@ -557,7 +523,6 @@ class TestOP1NoModoXbox:
     def test_o_cursor_do_toque_nasce_e_sai_com_o_controle_virtual(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, _evdev_que_grava: None
     ) -> None:
-        """O `Daemon` real cria o cursor na primeira vez; ele sai com o pad."""
         criados: list[_CursorDeMentira] = []
 
         def _fabrica() -> _CursorDeMentira:
@@ -647,8 +612,6 @@ def _mesa_dos_secundarios(
 
 
 class TestOsJogadores2a4:
-    """Nenhuma solução vale só para o P1 — vale aqui também."""
-
     def test_cada_jogador_aperta_a_propria_zona(self, monkeypatch: pytest.MonkeyPatch) -> None:
         dedos = {_P2: _toque(_DEDO_NO_CIMA), _P3: _toque(), _P4: _toque(_DEDO_NO_L1)}
 
@@ -666,7 +629,6 @@ class TestOsJogadores2a4:
 def test_o_l2_da_zona_liga_a_mira_de_quem_nao_alcanca_o_l2(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O toque entra na MÃO antes da Mira: a zona do L2 é o L2 do gatilho da peça."""
 
     class _Hub:
         def velocidade_do_movimento(self, uniq: str) -> Any:
@@ -704,7 +666,6 @@ def test_o_l2_da_zona_liga_a_mira_de_quem_nao_alcanca_o_l2(
 
 
 def test_na_navegacao_o_toque_e_o_do_computador(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sem controle virtual, o dedo segue sendo o ponteiro."""
     from hefesto_dualsense4unix.daemon.subsystems import mouse as mo
 
     perguntas: list[str] = []
@@ -769,8 +730,6 @@ def _mira_set(servidor: IpcServer, **params: Any) -> dict[str, Any]:
 
 
 class TestOIpc:
-    """MORDIDA: tire o `"toque"` de `_CAMPOS_DA_MIRA` e `test_o_chip_do_toque_grava_na_peca`."""
-
     def test_o_chip_do_toque_grava_na_peca(self, perfis: Path, tmp_path: Path) -> None:
         from hefesto_dualsense4unix.profiles.loader import load_profile
 
@@ -809,7 +768,6 @@ class TestOIpc:
 
 
 def test_um_perfil_com_o_toque_por_peca_chega_ao_tique() -> None:
-    """O perfil do jogo diz o toque de UMA peça, e só essa peça o leva."""
     store = SimpleNamespace()
     gerente = ProfileManager.__new__(ProfileManager)
     gerente.store = store  # type: ignore[attr-defined]
@@ -828,8 +786,6 @@ def test_um_perfil_com_o_toque_por_peca_chega_ao_tique() -> None:
 
 
 class _DispositivoDeMentira:
-    """O `uinput.Device` sem kernel: guarda o que o nó emitiria."""
-
     def __init__(self, eventos: list[Any], name: str = "") -> None:
         self.eventos_declarados = eventos
         self.name = name
@@ -856,8 +812,6 @@ def _uinput_que_grava(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
 
 
 class TestOCursorDoToque:
-    """MORDIDA: tire o resto sub-pixel de `CursorDoToque.mover` (trunque cada"""
-
     def test_o_dedo_devagar_ainda_anda(self, _uinput_que_grava: types.ModuleType) -> None:
         from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque
 
@@ -896,8 +850,6 @@ def _daemon_do_cursor(
 
 
 class TestOCliqueNaoPrende:
-    """MORDIDA: tire o `_largar_o_clique` de `aplicar_o_toque` e as duas"""
-
     def _cursor(self) -> Any:
         from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque
 

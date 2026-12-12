@@ -124,7 +124,6 @@ import socket
 import sys
 import time
 
-
 def teto(nome, sempre):
     try:
         valor = float(os.environ.get(nome, ""))
@@ -132,10 +131,8 @@ def teto(nome, sempre):
         return sempre
     return valor if 0 < valor <= sempre else sempre
 
-
 TETO_DO_AMBIENTE_S = teto("HEFESTO_TETO_DO_AMBIENTE_S", 5.0)
 TETO_DO_PING_S = min(teto("HEFESTO_TETO_DO_PING_S", 1.0), TETO_DO_AMBIENTE_S / 2)
-
 
 def pedir(params, teto):
     fim = time.monotonic() + teto
@@ -159,7 +156,6 @@ def pedir(params, teto):
             raise SystemExit(1)
         buf += chunk
     return json.loads(buf.decode("utf-8"))
-
 
 fim_do_ambiente = time.monotonic() + TETO_DO_AMBIENTE_S
 try:

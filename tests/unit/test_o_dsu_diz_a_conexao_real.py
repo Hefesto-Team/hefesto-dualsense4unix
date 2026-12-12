@@ -1,11 +1,3 @@
-"""O-SERVIDOR-DSU-DIZ-A-CONEXAO-QUE-O-CONTROLE-TEM-01: o byte 23 é a conexão do controle.
-
-O servidor anunciava todo controle como USB. Aqui um cabo e um rádio, lado a lado, chegam ao
-cliente de mentira com o byte 1 e o byte 2, na porta e nos dados, e o transporte que o backend
-não conhece sai 0. Socket UDP na porta 0 (nunca a 26760, que é do daemon do usuário); o hub é
-dublê; os pedidos são montados aqui com `struct` e `zlib`, sem o codec do produto.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -90,7 +82,6 @@ def mundo() -> Iterator[SimpleNamespace]:
 
 
 def test_a_porta_diz_cabo_radio_e_desconhecido(mundo: SimpleNamespace) -> None:
-    """Prova da D-2310-O-DSU-DIZ-A-CONEXAO-DO-CONTROLE."""
     mundo.envia(_pede_portas(0, 1, 2, 3))
     respostas = mundo.recebe(0.5)
     assert [r[20] for r in respostas] == [0, 1, 2, 3]
@@ -110,7 +101,6 @@ def test_os_dados_dizem_cabo_radio_e_desconhecido(mundo: SimpleNamespace) -> Non
 
 
 def test_o_pacote_de_despedida_nao_inventa_usb(mundo: SimpleNamespace) -> None:
-    """O slot que sai da tabela para de anunciar conexão: o último pacote sai desconectado, 0."""
     mundo.envia(_pede_dados(1))
     assert [p for p in mundo.recebe(0.3) if len(p) == 100 and p[20] == 1]
     mundo.servidor.publicar({0: mundo.tabela[0]}, _Hub())
@@ -126,7 +116,6 @@ def test_a_conversao_do_transporte_e_um_dono_so() -> None:
 
 
 def test_a_tabela_do_laco_leva_o_transporte_do_backend() -> None:
-    """`montar_a_tabela` leva o `transport` do `describe_controllers`, de P1 a P4."""
     cabo, radio = UNIQ_CABO, UNIQ_RADIO
     radio_p3, cabo_p4 = "aa:bb:cc:00:00:04", "aa:bb:cc:00:00:05"
 

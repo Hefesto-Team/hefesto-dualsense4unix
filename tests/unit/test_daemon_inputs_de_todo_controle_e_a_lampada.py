@@ -1,50 +1,3 @@
-"""A lâmpada de jogador segue o número — e a ORDEM das três repinturas.
-
-Segunda frente do mesmo arquivo (`daemon/ipc_handlers.py`), achada por outra
-onda e medida no aparelho: **renumerar trocava o `player_slot` e não movia
-lâmpada nenhuma.**
-
-A medição, com os dois DualSense do usuário e o daemon vivo, lendo
-`/sys/class/leds`:
-
-    identity.number.set sozinho ....... o `player_slot` troca, lâmpada
-                                        NENHUMA se move
-    + player_leds_set por uniq ........ o daemon responde "aplicado_em" — e
-                                        nenhuma lâmpada se move
-    + coop.sync ....................... as duas seguem o número
-
-A causa, lida no código: com `coop_enabled=True` a camada do co-op fica ACIMA
-do override por-uniq no merge do backend, e só é republicada por
-`_apply_coop_player_leds`, que roda no FIM de um ciclo CHEIO de `sync()`. E o
-`sync()` só faz o ciclo cheio quando `self._watch.poll() or activated or
-grab_degraded or vpad_morto or retry_needed or force` — **renumerar não é
-nenhum desses**, porque trocar um número não mexe em `/dev/input`. O
-`reassert_resolved_outputs()` do próprio handler reafirmava então a camada
-VELHA, e ficava assim até o próximo hotplug.
-
-**A cura mora no DONO, não em quem clica.** A aba 04 tinha ganhado um contorno
-próprio (um ramo que chama `coop.sync` quando o co-op está mandando); com a
-linha no handler, a **janela GTK antiga fica curada junto** — o seu cabeçalho
-tem exatamente o mesmo defeito e nenhum dos dois lados acendia.
-
-**E o defeito era GÊMEO:** `identity.renumber` escreve a MESMA fila e tinha o
-MESMO bloco de repintura incompleto. Curar só um dos dois deixaria metade do
-defeito vivo — e é por isso que os dois passaram a chamar
-`_repintar_apos_renumeracao`.
-
-O que estes testes travam:
-
-  * `coop.sync(force=True)` é chamado nos DOIS handlers quando algo mudou;
-  * ele vem **ANTES** do `reassert_resolved_outputs` — a ordem é o conserto,
-    não um detalhe: reafirmar antes de republicar reafirma o valor velho;
-  * `force=True` e não `sync()` seco — sem ele o ciclo cheio não roda;
-  * um no-op não repinta nada (não se paga uma varredura de `/dev/input` por
-    um gesto que não mudou fila nenhuma);
-  * nada disso pode derrubar a renumeração, que já aconteceu no disco.
-
-Hermético: `config_dir` em `tmp_path`, `boot_id` fixo, MACs forjados na faixa
-`aa:bb:cc` (regra da casa). Nenhum `/sys/class/leds` real é tocado.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -72,8 +25,6 @@ BOOT = "boot-teste-lampada"
 
 
 class _CoopEspiao:
-    """`CoopManager` de mentira que anota COMO foi chamado, e QUANDO."""
-
     def __init__(self, diario: list[str]) -> None:
         self._diario = diario
         self.chamadas: list[bool] = []
@@ -97,7 +48,6 @@ class _FakeDaemon:
 
 @pytest.fixture
 def config_isolado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """``config_dir`` em tmp + âncora fixa nos dois registros (mesmo arquivo)."""
     from hefesto_dualsense4unix.utils import xdg_paths
 
     def fake_config_dir(ensure: bool = False) -> Path:
@@ -114,7 +64,6 @@ def config_isolado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def _servidor(
     tmp_path: Path, ds: ControllerIdentityRegistry
 ) -> tuple[IpcServer, _FakeDaemon, _CoopEspiao, list[str]]:
-    """Servidor com os TRÊS passos instrumentados no MESMO diário."""
     diario: list[str] = []
     fc = FakeController(transport="usb")
     fc.connect()
@@ -143,7 +92,6 @@ def _mesa_de_dois(tmp_path: Path) -> tuple[IpcServer, _CoopEspiao, list[str]]:
 
 
 async def _esperar_repintura(server: IpcServer) -> None:
-    """Espera a repintura DESPACHADA terminar. Sem isto a régua mede o vazio."""
     for _ in range(50):
         em_voo = list(getattr(server, "_repinturas_em_voo", ()) or ())
         if em_voo:
@@ -160,7 +108,6 @@ class TestONumeroAcendeALampada:
     async def test_number_set_republica_a_camada_do_coop(
         self, config_isolado: Path
     ) -> None:
-        """Sem isto, o `player_slot` troca e a lâmpada não se move."""
         server, coop, _diario = _mesa_de_dois(config_isolado)
 
         resultado = await server._handle_identity_number_set(
@@ -176,7 +123,6 @@ class TestONumeroAcendeALampada:
 
     @pytest.mark.asyncio
     async def test_o_sync_e_forcado(self, config_isolado: Path) -> None:
-        """`sync()` seco volta na porta: renumerar não mexe em `/dev/input`."""
         server, coop, _diario = _mesa_de_dois(config_isolado)
 
         await server._handle_identity_number_set({"uniq": UNIQ_B, "number": 1})
@@ -188,7 +134,6 @@ class TestONumeroAcendeALampada:
 
     @pytest.mark.asyncio
     async def test_o_coop_vem_antes_do_reassert(self, config_isolado: Path) -> None:
-        """A ORDEM é o conserto, não um detalhe."""
         server, _coop, diario = _mesa_de_dois(config_isolado)
 
         await server._handle_identity_number_set({"uniq": UNIQ_B, "number": 1})
@@ -200,11 +145,6 @@ class TestONumeroAcendeALampada:
 
     @pytest.mark.asyncio
     async def test_o_numero_que_ja_tem_repinta_o_controle(self, config_isolado: Path) -> None:
-        """Pedir o número que o controle JÁ tem não muda a fila e repinta as lâmpadas.
-
-        D-2311-O-NUMERO-DO-JOGADOR-TROCA-PELA-TELA-COM-O-JOGO-ABERTO (23/11/2026): com a barra e
-        os LEDs apagados, o clique no 1 de quem já é o 1 tem de acender.
-        """
         server, coop, diario = _mesa_de_dois(config_isolado)
 
         resultado = await server._handle_identity_number_set(
@@ -219,7 +159,6 @@ class TestONumeroAcendeALampada:
 
     @pytest.mark.asyncio
     async def test_recusa_nao_repinta(self, config_isolado: Path) -> None:
-        """Pedido inválido não move lâmpada — não houve renumeração."""
         server, coop, diario = _mesa_de_dois(config_isolado)
 
         resultado = await server._handle_identity_number_set(
@@ -237,7 +176,6 @@ class TestOGemeoRenumber:
     async def test_renumber_republica_a_camada_do_coop_na_mesma_ordem(
         self, config_isolado: Path
     ) -> None:
-        """Ele escreve a MESMA fila; tinha o MESMO bloco incompleto."""
         ds = ControllerIdentityRegistry()
         ds.sync_connected([UNIQ_A, UNIQ_B, UNIQ_C])
         ds.sync_connected([UNIQ_A, UNIQ_C])
@@ -271,7 +209,6 @@ class TestARepinturaNaoDerrubaARenumeracao:
     async def test_coop_que_levanta_nao_perde_o_numero(
         self, config_isolado: Path
     ) -> None:
-        """Um co-op quebrado não pode reverter o que já foi gravado."""
         ds = ControllerIdentityRegistry()
         ds.sync_connected([UNIQ_A, UNIQ_B])
         server, daemon, _coop, diario = _servidor(config_isolado, ds)
@@ -296,7 +233,6 @@ class TestARepinturaNaoDerrubaARenumeracao:
     async def test_daemon_ausente_nao_quebra_o_handler(
         self, config_isolado: Path
     ) -> None:
-        """Sem daemon não há co-op a sincronizar, e isso não é erro."""
         ds = ControllerIdentityRegistry()
         ds.sync_connected([UNIQ_A, UNIQ_B])
         fc = FakeController(transport="usb")

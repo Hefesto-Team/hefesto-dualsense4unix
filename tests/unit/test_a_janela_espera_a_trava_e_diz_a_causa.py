@@ -1,10 +1,3 @@
-"""A-JANELA-ESPERA-A-TRAVA-E-DIZ-A-CAUSA-01 — as réguas.
-
-A trava da lista de exclusão que não veio no prazo é uma resposta, e quem chama
-a recebe com a causa: a carona diz «a trava não veio» (não «não havia
-lançador»), a janela espera o prazo da trava, e a lista devolve `"ocupada"` e
-`"ilegivel"` em vez de um `"erro"` só. Outro processo segura a trava de verdade.
-"""
 from __future__ import annotations
 
 import shutil
@@ -13,7 +6,6 @@ import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
 import pytest
 import structlog
@@ -21,7 +13,7 @@ import structlog
 from hefesto_dualsense4unix.integrations import cura_por_estrada as cpe
 from hefesto_dualsense4unix.integrations import lista_de_exclusao as lx
 from tests.unit.test_a_exclusao_mora_na_camada_do_jogo import _PONTE
-from tests.unit.test_a_lista_de_exclusao_tem_um_escritor_por_vez import (
+from tests.unit.apoio_a_lista_de_exclusao_tem_um_escritor_por_vez import (
     _SEGURA_A_TRAVA,
     _ambiente,
     _esperar_o_arquivo,
@@ -30,9 +22,6 @@ from tests.unit.test_a_lista_de_exclusao_tem_um_escritor_por_vez import (
 
 from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
-
-_CHAVE = "steam_app_9921777"
-_CAIXA = "processo:regua"
 
 
 @pytest.fixture(autouse=True)
@@ -72,7 +61,6 @@ time.sleep(segundos)
 
 
 def _prender(tmp_path: Path, lar: Path, *, segundos: float) -> subprocess.Popen[str]:
-    """Outro processo com a trava na mão por `segundos` (ou até `fim`, se negativo)."""
     pronto = tmp_path / f"pronto-{time.monotonic_ns()}"
     outro = subprocess.Popen(
         [sys.executable, "-c", _SEGURA_POR_UM_TEMPO,
@@ -84,7 +72,6 @@ def _prender(tmp_path: Path, lar: Path, *, segundos: float) -> subprocess.Popen[
 
 @pytest.fixture
 def _trava_presa(tmp_path: Path, _lar: Path) -> Iterator[subprocess.Popen[str]]:
-    """Outro escritor com a trava na mão até o teste terminar."""
     pronto, fim = tmp_path / "pronto", tmp_path / "fim"
     outro = subprocess.Popen(
         [sys.executable, "-c", _SEGURA_A_TRAVA,
@@ -98,15 +85,7 @@ def _trava_presa(tmp_path: Path, _lar: Path) -> Iterator[subprocess.Popen[str]]:
         outro.communicate(timeout=30)
 
 
-class _Ctx:
-    state: dict[str, Any] | None = None
-
-
-_CTX: Any = _Ctx()
-
-
 def _so_as_estradas(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O duplo clique das correções mudo, menos os outros lançadores."""
     from hefesto_dualsense4unix.integrations import camadas_vulkan as cv
 
     monkeypatch.setattr(a09._daemon, "medir_jogos_com_steam_input", lambda: [])
@@ -122,17 +101,12 @@ def _so_as_estradas(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _o_duplo_clique() -> None:
-    """O que o duplo clique faz: reaplica e deixa o recibo no diário."""
     a09._relatar_o_recibo(a09.CAMPO_DAS_CORRECOES, a09._reaplicar_as_correcoes())
 
 
 def test_o_duplo_clique_espera_a_trava_e_diz_heroic(
         tmp_path: Path, _lar: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
-    """Trava presa além do prazo do serviço e dentro do da janela: o recibo diz «Heroic».
-
-    A janela espera 5 s, o serviço 1 s (D-0810-A-LISTA-OCUPADA-DIZ-A-CAUSA).
-    """
     monkeypatch.setattr(cpe, "ESPERA_DO_SERVICO_S", 0.3)
     _so_as_estradas(monkeypatch)
     outro = _prender(tmp_path, _lar, segundos=1.5)
@@ -152,7 +126,6 @@ def test_o_duplo_clique_espera_a_trava_e_diz_heroic(
 def test_o_duplo_clique_com_a_trava_presa_alem_do_prazo_nao_diz_que_nao_havia_lancador(
         _lar: Path, _trava_presa: subprocess.Popen[str], monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
-    """Passar o prazo da janela não basta: o `()` de «a trava não veio» tem a frase própria."""
     monkeypatch.setattr(cpe, "ESPERA_DA_JANELA_S", 0.4)
     _so_as_estradas(monkeypatch)
     with structlog.testing.capture_logs() as diario:
@@ -178,7 +151,6 @@ def test_a_carona_sem_a_trava_diz_que_o_usuario_nao_veio(
 
 
 def test_a_carona_sem_lancador_nao_diz_que_a_trava_nao_veio(_lar: Path) -> None:
-    """O outro vazio: a trava veio e não havia lançador — a frase de sempre."""
     shutil.rmtree(_lar / ".config/heroic")
     escritos = cpe.curar_todas_as_estradas()
     assert escritos == ()
@@ -195,7 +167,6 @@ def test_a_carona_com_a_trava_escreve_e_diz_onde(_lar: Path) -> None:
 
 def test_o_servico_le_a_carona_como_sequencia(
         _lar: Path, _trava_presa: subprocess.Popen[str]) -> None:
-    """O `list(estradas)` do diário do serviço segue valendo, com a trava e sem a trava."""
     assert isinstance(cpe.curar_todas_as_estradas(espera=0.2), tuple)
     assert list(cpe.curar_todas_as_estradas()) == []
 
@@ -225,7 +196,6 @@ def test_o_anotar_sem_a_trava_diz_ocupada(
 
 
 def test_as_frases_da_tela_passam_pela_lingua_da_casa() -> None:
-    """Sem «mesa», sem vermelho: a frase da trava que não veio fala a língua da casa."""
     frase = cpe.FRASE_DA_TRAVA_QUE_NAO_VEIO
     assert frase[0].isupper() and frase.endswith("."), frase
     assert "mesa" not in frase.casefold()

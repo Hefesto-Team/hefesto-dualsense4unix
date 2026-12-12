@@ -1,11 +1,3 @@
-"""Os atos da bandeja que o controle também faz: abrir o painel e o serviço.
-
-E o dono da própria bandeja (AS-TELAS-QUE-O-USUARIO-PEDIU-EM-16-10-01, S3 e S4): a escolha de ter o
-ícone mora no autostart da sessão (`X-GNOME-Autostart-enabled` para o GNOME e `Hidden` para o
-gerador do systemd, que o COSMIC e o Plasma usam; qualquer uma dizendo desligado desliga), a bandeja
-viva é a que segura a vez da sessão (uma trava no runtime), e `garantir_a_bandeja` a sobe quando a
-escolha está ligada e ninguém segura a vez.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -40,7 +32,6 @@ MOTIVOS_DA_BANDEJA: dict[str, str] = {
 
 
 def abrir_o_painel() -> None:
-    """O «Abrir programa» — a diferença que mais pesa entre os dois trays."""
     try:
         subprocess.Popen(
             [LANCADOR_DO_PAINEL],
@@ -54,7 +45,6 @@ def abrir_o_painel() -> None:
 
 
 def mexer_no_servico(verbo: str) -> bool:
-    """`restart` · `stop` · `start` pela unit desta instalação."""
     from hefesto_dualsense4unix.app.actions import daemon_actions
 
     unit = identidade.atual().unit_daemon
@@ -71,7 +61,6 @@ def mexer_no_servico(verbo: str) -> bool:
 
 
 def repor_o_lancador() -> None:
-    """O «Reiniciar» da bandeja repõe o lançador, como o da aba Sistema."""
     from hefesto_dualsense4unix.integrations import reposicao_dos_lancadores as rl
 
     try:
@@ -87,7 +76,6 @@ def repor_o_lancador() -> None:
 
 
 def _avisar_no_desktop(frase: str) -> None:
-    """O recibo que falhou vai à notificação do desktop: o console da bandeja ninguém lê."""
     from hefesto_dualsense4unix.integrations.desktop_notifications import notify
 
     notify("Reiniciar o serviço", frase)
@@ -105,7 +93,6 @@ def _valor_da_chave(linha: re.Pattern[str], texto: str) -> str | None:
 
 
 def _escolha_do_texto(texto: str) -> bool:
-    """O dono da leitura: desligada se o GNOME diz `false` ou o gerador diz `Hidden=true`."""
     return not (_valor_da_chave(_LINHA_DA_CHAVE, texto) == "false"
                 or _valor_da_chave(_LINHA_DO_HIDDEN, texto) == "true")
 
@@ -117,19 +104,16 @@ def _com_a_chave(linha: re.Pattern[str], chave: str, valor: str, texto: str) -> 
 
 
 def _escolha_no_texto(texto: str, ligada: bool) -> str:
-    """O dono da escrita: as duas chaves juntas, para valer em toda sessão."""
     texto = _com_a_chave(_LINHA_DA_CHAVE, CHAVE_DO_AUTOSTART, "true" if ligada else "false", texto)
     return _com_a_chave(_LINHA_DO_HIDDEN, CHAVE_HIDDEN, "false" if ligada else "true", texto)
 
 
 def caminho_do_autostart() -> Path:
-    """O `.desktop` que a sessão lê ao entrar, o mesmo que o `install.sh` escreve."""
     base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
     return Path(base) / "autostart" / f"{identidade.atual().app_id}-tray.desktop"
 
 
 def caminho_da_vez() -> Path:
-    """A trava da bandeja da sessão: some com a sessão, como a bandeja."""
     return runtime_dir() / "bandeja.vez"
 
 
@@ -148,10 +132,6 @@ def _a_trava(tipo: int) -> bytes:
 
 
 def tomar_a_vez() -> bool:
-    """A bandeja que vai subir segura a vez da sessão; com outra de pé, diz que não.
-
-    A vez é uma trava de descrição de arquivo aberto (`F_OFD_SETLK`): a pergunta
-    (`bandeja_viva`) usa o `F_OFD_GETLK`, que não segura nada, e a tomada vale de primeira."""
     fd = _abrir_a_vez()
     try:
         fcntl.fcntl(fd, fcntl.F_OFD_SETLK, _a_trava(fcntl.F_WRLCK))
@@ -170,7 +150,6 @@ def soltar_a_vez() -> None:
 
 
 def bandeja_ligada() -> bool:
-    """A escolha «Ícone na bandeja»: o autostart existe e nenhuma das duas chaves o desliga."""
     try:
         texto = caminho_do_autostart().read_text(encoding="utf-8")
     except OSError:
@@ -179,7 +158,6 @@ def bandeja_ligada() -> bool:
 
 
 def bandeja_desligada_pela_escolha() -> bool:
-    """O autostart existe e diz desligado; sem arquivo não há escolha e a bandeja pedida sobe."""
     try:
         texto = caminho_do_autostart().read_text(encoding="utf-8")
     except OSError:
@@ -188,7 +166,6 @@ def bandeja_desligada_pela_escolha() -> bool:
 
 
 def bandeja_viva() -> int | None:
-    """O PID da bandeja que segura a vez da sessão, ou `None` se ninguém segura."""
     try:
         fd = _abrir_a_vez()
     except OSError as erro:
@@ -217,7 +194,6 @@ def _e_a_linha_da_bandeja(argv: list[bytes]) -> bool:
 
 
 def _e_bandeja_da_sessao(pasta: Path, sessao: bytes) -> bool:
-    """O processo de `pasta` é uma bandeja desta sessão; o que saiu no meio da leitura não é."""
     try:
         return (pasta.stat().st_uid == os.getuid()
                 and _e_a_linha_da_bandeja((pasta / "cmdline").read_bytes().split(b"\0"))
@@ -230,7 +206,6 @@ def _e_bandeja_da_sessao(pasta: Path, sessao: bytes) -> bool:
 
 
 def bandejas_da_sessao() -> list[int]:
-    """As bandejas desta sessão pelo `/proc`: o mesmo usuário e o mesmo `XDG_RUNTIME_DIR`."""
     sessao = f"XDG_RUNTIME_DIR={os.environ.get('XDG_RUNTIME_DIR', '')}".encode()
     return sorted(
         int(pasta.name) for pasta in Path("/proc").iterdir()
@@ -239,10 +214,6 @@ def bandejas_da_sessao() -> list[int]:
 
 
 def fechar_as_bandejas(pids: list[int], prazo: float) -> list[int]:
-    """SIGTERM a cada uma e uma espera só, sem SIGKILL. Devolve as que ficaram de pé.
-
-    A espera é pelo `pidfd`, que só acende com o último fio do processo fora: a vez solta com
-    ele, e o fio principal que sai antes dos outros (o `Z` do `/proc`) ainda a segura."""
     abertas: dict[int, int] = {}
     espera = select.poll()
     for pid in pids:
@@ -285,7 +256,6 @@ def _palavra_do_exec(palavra: str) -> str:
 
 
 def _linha_da_bandeja() -> list[str]:
-    """O `Exec=` do autostart, que é o jeito como a sessão a sobe; sem ele, o módulo."""
     try:
         texto = caminho_do_autostart().read_text(encoding="utf-8")
     except OSError:
@@ -299,10 +269,6 @@ def _linha_da_bandeja() -> list[str]:
 
 
 def garantir_a_bandeja(abrir: Callable[..., Any] | None = None) -> bool:
-    """Sobe a bandeja, fora da unidade de quem chama, se a escolha está ligada e nenhuma está viva.
-
-    Pelo `fora_do_servico`, como a janela da recarga: de dentro de uma unidade que termina, um
-    filho por `Popen` morre com a unidade. Diz se subiu."""
     if not bandeja_ligada() or bandeja_viva() is not None:
         return False
     from hefesto_dualsense4unix.integrations import fora_do_servico
@@ -336,12 +302,10 @@ def _o_autostart_de_fabrica() -> str:
 
 
 def _autostart_inteiro(texto: str) -> bool:
-    """O texto é um autostart de verdade: tem a entrada e o `Exec=`; o cortado vale como ausente."""
     return "[Desktop Entry]" in texto and re.search(r"^Exec=\S", texto, re.M) is not None
 
 
 def escolher_a_bandeja(ligada: bool) -> None:
-    """O interruptor «Ícone na bandeja»: grava a escolha no autostart e faz valer agora."""
     alvo = caminho_do_autostart()
     try:
         texto = alvo.read_text(encoding="utf-8")
@@ -357,12 +321,10 @@ def escolher_a_bandeja(ligada: bool) -> None:
 
 
 def argv_do_ato(ato: str) -> list[str]:
-    """A linha que roda ``ato`` (``abrir``, ``reiniciar``, ``parar``) noutro processo."""
     return [sys.executable, "-m", __name__, ato]
 
 
 def main(argv: list[str] | None = None) -> int:
-    """``python -m …atos_da_bandeja abrir|reiniciar|parar`` — o gesto do controle."""
     args = list(sys.argv[1:] if argv is None else argv)
     if len(args) != 1:
         console.print("uso: atos_da_bandeja abrir|reiniciar|parar")

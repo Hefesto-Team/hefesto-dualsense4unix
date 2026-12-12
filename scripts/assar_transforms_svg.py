@@ -10,7 +10,6 @@ _NUM = r"-?\d+\.?\d*(?:[eE][-+]?\d+)?"
 
 
 def _extremos_cubica(p0: float, p1: float, p2: float, p3: float) -> tuple[float, float]:
-    """Mínimo e máximo de uma cúbica num eixo, pelas raízes da derivada."""
     vals = [p0, p3]
     a = -p0 + 3 * p1 - 3 * p2 + p3
     b = 2 * (p0 - 2 * p1 + p2)
@@ -36,7 +35,6 @@ def _extremos_cubica(p0: float, p1: float, p2: float, p3: float) -> tuple[float,
 
 
 def bbox_do_path(d: str) -> tuple[float, float, float, float]:
-    """Caixa real de um `d`, com M, L e C absolutos (o que o Boxy emite)."""
     toks = re.findall(rf"[MmCcLlZz]|{_NUM}", d)
     i, cur, xs, ys = 0, (0.0, 0.0), [], []
     while i < len(toks):
@@ -77,7 +75,6 @@ def _assar_elemento(el: str, cx: float, cy: float) -> str | None:
 
 
 def assar(svg: str) -> tuple[str, int]:
-    """Devolve o SVG com os transforms assados e quantos foram."""
     n = 0
     for m in list(re.finditer(rf'<[a-z]+[^>]*transform-origin:\s*({_NUM})px\s+({_NUM})px[^>]*>', svg)):
         novo = _assar_elemento(m.group(0), float(m.group(1)), float(m.group(2)))

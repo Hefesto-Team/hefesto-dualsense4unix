@@ -1,13 +1,3 @@
-"""O servidor DSU (cemuhook): leva o toque e o movimento do controle ao emulador.
-
-Uma thread com um socket UDP em 127.0.0.1; os pacotes são do `core/protocolo_dsu.py`, e as regras
-de QUANDO e PARA QUEM mandar são as do §4 de `docs/protocol/o-protocolo-dsu.md`. A thread só LÊ:
-a tabela de slots e o hub vêm da tarefa do laço (`daemon/subsystems/dsu.py`) por
-:meth:`ServidorDsu.publicar`, e o ``avisar`` diz à tarefa quando o primeiro cliente entra, quando o
-último sai e quando chega um pedido sem cliente. Sem cliente, a thread dorme no socket sem prazo,
-e o `parar` a acorda pelo despertador (O-DSU-SEM-CLIENTE-DORME-01).
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -49,12 +39,6 @@ PEDIDO_SEM_CLIENTE: Final = "pedido"
 
 @dataclass(frozen=True)
 class SlotDsu:
-    """UM slot publicado: o controle (`uniq`), o MAC virtual que ele veste e o transporte dele.
-
-    `transport` é o que o backend publica (`usb` ou `bt`); a tabela real sempre o leva. Sem ele, o
-    byte 23 da conexão sai 0 (desconhecido): o servidor não adivinha um cabo que ninguém mediu.
-    """
-
     uniq: str
     mac: str
     transport: str | None = None
@@ -90,8 +74,6 @@ def _mac_em_bytes(mac: str) -> bytes:
 
 
 class ServidorDsu:
-    """O servidor DSU de um daemon. `iniciar()` abre a porta; `parar()` fecha."""
-
     def __init__(
         self,
         *,
@@ -130,12 +112,10 @@ class ServidorDsu:
 
     @property
     def porta(self) -> int:
-        """A porta em que o socket escuta (a real, mesmo quando se pediu a 0)."""
         sock = self._sock
         return int(sock.getsockname()[1]) if sock is not None else self._porta_pedida
 
     def iniciar(self) -> None:
-        """Abre o socket e sobe a thread. Levanta `OSError` com a porta ocupada."""
         if self._sock is not None:
             return
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -154,7 +134,6 @@ class ServidorDsu:
         logger.info("dsu_servidor_iniciado", host=self._host, porta=self.porta)
 
     def parar(self) -> None:
-        """Manda o pacote neutro de cada slot em uso, fecha a porta. Idempotente."""
         sock = self._sock
         if sock is None:
             return
@@ -180,7 +159,6 @@ class ServidorDsu:
         logger.info("dsu_servidor_parado")
 
     def publicar(self, tabela: Mapping[int, SlotDsu], hub: Any) -> None:
-        """Troca (tabela, hub) por atribuição: a thread lê um par sempre inteiro."""
         self._estado = (dict(tabela), hub)
 
     def _bump(self, nome: str, delta: int = 1) -> None:
@@ -427,7 +405,6 @@ class ServidorDsu:
         return cliente.contador & _MASCARA_DO_CONTADOR
 
     def _toques(self, est: _EstadoDoSlot, amostra: Any) -> tuple[dsu.Toque, dsu.Toque]:
-        """Os dois contatos mais antigos; o toque 1 é o ativo mais antigo."""
         pontos = [] if amostra is None else list(amostra.toques)
         vivos = {int(p.identidade) for p in pontos}
         for identidade in list(est.ordem):
@@ -448,7 +425,6 @@ class ServidorDsu:
     def _movimento(
         self, uniq: str, amostra: Any
     ) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
-        """(giro, aceleração) já nos sinais do protocolo, com o interruptor da peça."""
         zero = (0.0, 0.0, 0.0)
         if amostra is None or not amostra.com_movimento:
             return zero, zero
@@ -468,7 +444,6 @@ class ServidorDsu:
         return giro, aceleracao
 
     def _carimbo(self, est: _EstadoDoSlot, amostra: Any, agora: float) -> int:
-        """Timestamp em µs que só sobe: o do aparelho quando é confiável, senão o do relógio."""
         mono_us = int(agora * 1_000_000)
         proprio = amostra.carimbo_us if amostra is not None else None
         passo: int | None = None
@@ -495,12 +470,6 @@ class ServidorDsu:
         *,
         outro_segue: bool = False,
     ) -> None:
-        """O último pacote de um slot que para: neutro, com o contador seguinte.
-
-        O estado do slot (a ordem dos dedos, o carimbo) é de todos os clientes
-        dele: só se zera quando nenhum outro segue inscrito. Senão, o cliente que
-        fica veria os dois toques trocarem de lugar e o carimbo saltar.
-        """
         est = self._slots.setdefault(numero, _EstadoDoSlot())
         publicado = tabela.get(numero)
         if outro_segue:
@@ -549,7 +518,6 @@ def _u16(valor: Any) -> int:
 
 
 def _slots_da_inscricao(chave: Inscricao, tabela: Mapping[int, SlotDsu]) -> set[int]:
-    """Os slots publicados que esta inscrição alcança (flags: 0 todos, 1 slot, 2 MAC)."""
     slot, mac = chave
     achados: set[int] = set()
     for numero, publicado in tabela.items():

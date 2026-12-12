@@ -1,10 +1,3 @@
-"""O rumble do jogo chega ao dedo no gatilho (O-RUMBLE-DO-JOGO-CHEGA-AO-DEDO-NO-GATILHO-01).
-
-O lado com o dedo além do disparo vibra no modo ``0x26`` com o degrau (1 a 8) do par cru do jogo;
-a soltura, ou 150 ms sem rumble, devolve o efeito do estilo. Escreve só quando o degrau muda além
-da histerese, no máximo uma vez por ciclo do gatilho, e cede a quem já é dono do lado. Nada toca
-o aparelho: o controle e o alto-falante são de mentira, o motor é o de produção.
-"""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -20,15 +13,13 @@ from hefesto_dualsense4unix.profiles.estilos_de_jogo import ESTILOS, POR_CHAVE
 
 P1 = "aa:bb:cc:00:00:01"
 QUATRO = (P1, "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03", "aa:bb:cc:00:00:04")
-_ACAO = "acao"  # (noqa-acento)
+_ACAO = "acao"
 _GOLPE = {_ACAO, "luta", "souls", "terror", "aventura", "esportes"}
 DIREITO, ESQUERDO = tv.LADO_DIREITO, tv.LADO_ESQUERDO
 TIQUE_S = 1.0 / 60.0
 
 
 class _Mesa:
-    """O motor de produção com o atuador do dedo e as pontas de mentira."""
-
     def __init__(
         self,
         uniqs: tuple[str, ...] = (P1,),
@@ -52,7 +43,7 @@ class _Mesa:
             lambda u, disco, bloco: self.soltos_por_lado.append((u, disco, bloco)),
             radio_cede,
             tv.armas_do_gatilho_do_perfil(
-                {"estilo": estilo, "triggers": {"modo": "automatico"}}).de,  # (noqa-acento)
+                {"estilo": estilo, "triggers": {"modo": "automatico"}}).de,
         )
         self.motor = tv.TatoVivo([self.atuador])
         self.motor.ligado = True
@@ -218,7 +209,6 @@ def test_o_fps_nao_recebe_nada_o_ritmo_do_tiro_e_o_dono() -> None:
 
 
 def test_o_jogo_que_escreveu_o_gatilho_ha_menos_de_3_s_nao_recebe_nada() -> None:
-    """Prova da D-2210-O-RUMBLE-NO-DEDO-NOS-ESTILOS-DE-GOLPE."""
     mesa = _Mesa()
     mesa.estado[P1] = tv.EstadoDoCanal(tv.MODO_DUALSENSE, {"trigger": 1.0}, ha_jogo=True)
     mesa.dedo[(P1, DIREITO)] = True

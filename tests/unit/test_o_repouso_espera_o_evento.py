@@ -1,5 +1,3 @@
-"""O repouso espera o evento (O-REPOUSO-ESPERA-O-EVENTO-01, 29/09/2026)."""
-
 from __future__ import annotations
 
 import asyncio
@@ -43,7 +41,6 @@ if not getattr(sys, "_hefesto_gancho_do_repouso", False):
 
 @contextlib.contextmanager
 def contando() -> Iterator[list[tuple[str, str]]]:
-    """Liga a conta no fio de quem chama e a desliga na saída."""
     global _CONTA, _FIO_DA_CONTA
     conta: list[tuple[str, str]] = []
     _FIO_DA_CONTA = threading.get_ident()
@@ -56,7 +53,6 @@ def contando() -> Iterator[list[tuple[str, str]]]:
 
 
 def _sob(conta: list[tuple[str, str]], raiz: Path | str, *eventos: str) -> list[str]:
-    """Os caminhos contados sob ``raiz`` (e só dos ``eventos`` pedidos)."""
     prefixo = str(raiz)
     return [
         caminho
@@ -67,7 +63,6 @@ def _sob(conta: list[tuple[str, str]], raiz: Path | str, *eventos: str) -> list[
 
 @pytest.fixture
 def raizes(tmp_path: Path) -> Iterator[tuple[Path, Path]]:
-    """``(entradas, nós)`` de mentira, com o dono do processo armado nas entradas."""
     nos = tmp_path / "dev"
     entradas = nos / "input"
     entradas.mkdir(parents=True)
@@ -82,8 +77,6 @@ def raizes(tmp_path: Path) -> Iterator[tuple[Path, Path]]:
 
 
 class _LibcQueFalha:
-    """A ``libc`` sem ``inotify``: o ``inotify_init1`` devolve -1."""
-
     def inotify_init1(self, _flags: int) -> int:
         return -1
 
@@ -256,7 +249,6 @@ class TestODonoDoEvento:
     def test_o_reconnect_loop_de_producao_arma_e_desarma(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Só o caminho sem watch injetado arma; e o `finally` desarma."""
         while ode.armado():
             ode.desarmar()
         nos = tmp_path / "dev"
@@ -276,8 +268,6 @@ class TestODonoDoEvento:
 
 
 class _ControleQueContaOArme:
-    """Sempre online; anota se o dono estava armado a cada `connect()`."""
-
     def __init__(self) -> None:
         self.armado_no_connect: list[bool] = []
         self.parar: Any = None
@@ -295,8 +285,6 @@ class _ControleQueContaOArme:
 
 
 class _DaemonDeEnsaio:
-    """Superfície mínima do DaemonProtocol que o `reconnect_loop` toca."""
-
     def __init__(self, controller: Any) -> None:
         from hefesto_dualsense4unix.core.events import EventBus
 
@@ -349,7 +337,6 @@ def _uevent(uniq: str, phys: str) -> str:
 
 
 def _mesa_do_hidraw(sysfs: Path, dev: Path) -> None:
-    """12 nós: os quatro físicos no rádio, os quatro vpads e quatro de fora."""
     nos: list[tuple[str, str]] = []
     for i, uniq in enumerate(_UNIQS):
         nos.append((uniq, _ADAPTADOR_A if i < 2 else _ADAPTADOR_B))
@@ -427,7 +414,6 @@ class TestOAdaptadorPelaGeracaoDoHidraw:
     def test_a_raiz_de_mentira_da_suite_nao_herda_o_mapa(
         self, raizes: tuple[Path, Path], tmp_path: Path
     ) -> None:
-        """Dono do processo armado, raiz que não é a de produção: como hoje."""
         from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
 
         sysfs = tmp_path / "sys"
@@ -468,14 +454,6 @@ _EXTERNO = (0x2DC8, 0x6012)
 
 
 class _MesaDeEntrada:
-    """`/dev/input` e o sysfs de mentira, com o dono armado na pasta.
-
-    Os quatro DualSense (dois no cabo, dois no rádio) têm o nó de gamepad
-    fechado, como o `0600 root` do físico: a descoberta os classifica pelo
-    sysfs, sem abrir. O externo abre pelo caminho, pelo dublê do
-    `abrir_input_device`, que publica o que o real publica.
-    """
-
     def __init__(self, raiz: Path, entradas: Path) -> None:
         from tests.unit.sysfs_de_entrada_de_mentira import publicar_no
 
@@ -524,7 +502,6 @@ class _MesaDeEntrada:
         return caminho
 
     def listar(self, *_a: Any) -> list[str]:
-        """O `list_devices` da biblioteca: só o nó que o processo abre."""
         self.listagens += 1
         return [
             str(c)
@@ -608,7 +585,6 @@ class TestADescobertaPelaGeracao:
     def test_um_no_que_ganha_permissao_sem_nascer_e_achado(
         self, mesa_de_entrada: _MesaDeEntrada
     ) -> None:
-        """O udev põe a permissão DEPOIS de o nó nascer: o `IN_ATTRIB` conta."""
         from hefesto_dualsense4unix.core import evdev_reader as er
 
         caminho = mesa_de_entrada.externo("event9402", "aa:bb:cc:00:02:02", modo=0o000)
@@ -651,7 +627,6 @@ class TestADescobertaPelaGeracao:
     def test_o_broker_que_volta_poe_o_fisico_fechado_na_volta(
         self, mesa_de_entrada: _MesaDeEntrada, tmp_path: Path
     ) -> None:
-        """O socket do broker que some e volta não é evento de `/dev/input`."""
         from hefesto_dualsense4unix.core import evdev_reader as er
 
         socket_do_broker = tmp_path / "broker.sock"
@@ -675,7 +650,6 @@ class TestADescobertaPelaGeracao:
 
 
 def _envelhecer(caminho: Path, segundos: float = 100.0) -> None:
-    """O arquivo gravado há `segundos`: fora da janela do recém-gravado."""
     import time
 
     quando = time.time() - segundos
@@ -683,8 +657,6 @@ def _envelhecer(caminho: Path, segundos: float = 100.0) -> None:
 
 
 class TestALeituraPelaAssinatura:
-    """As duas regras finas, com o relógio de parede injetado."""
-
     def _leitor(self, relogio: list[float]) -> Any:
         from hefesto_dualsense4unix.utils.leitura_pela_assinatura import (
             LeituraPelaAssinatura,
@@ -701,7 +673,6 @@ class TestALeituraPelaAssinatura:
         return leitor
 
     def test_a_gravacao_no_mesmo_segundo_e_vista(self, tmp_path: Path) -> None:
-        """O `mtime` em nanossegundos: a segunda gravação no mesmo segundo muda a assinatura."""
         base = 1_900_000_000
         relogio = [float(base + 100)]
         arquivo = tmp_path / "perfil.json"
@@ -717,7 +688,6 @@ class TestALeituraPelaAssinatura:
         assert leitor.ler(arquivo) == "BBBB", "a gravação no mesmo segundo não foi vista"
 
     def test_o_arquivo_recem_gravado_se_rele_ate_envelhecer(self, tmp_path: Path) -> None:
-        """Duas gravações do mesmo tamanho com o MESMO `mtime_ns`: a regra do «racy»."""
         base = 1_900_000_000
         mtime = base * 10**9
         relogio = [float(base) + 0.5]
@@ -738,7 +708,6 @@ class TestALeituraPelaAssinatura:
         assert len(leitor.lidos) == antes
 
     def test_a_gravacao_durante_a_leitura_nao_se_guarda(self, tmp_path: Path) -> None:
-        """O wrapper grava o marker sem trava: a troca no meio da leitura não gruda."""
         from hefesto_dualsense4unix.utils.leitura_pela_assinatura import (
             LeituraPelaAssinatura,
         )
@@ -789,7 +758,6 @@ class TestALeituraPelaAssinatura:
 def perfis(
     raizes: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Path:
-    """Doze perfis gravados há 100 s, numa pasta de mentira, com o dono armado."""
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.profiles.schema import MatchCriteria, Profile
 
@@ -808,7 +776,6 @@ def perfis(
 
 
 def _classes(perfil: Any) -> list[str]:
-    """As classes de janela do `match` do perfil (o de mentira é sempre `MatchCriteria`)."""
     from hefesto_dualsense4unix.profiles.schema import MatchCriteria
 
     assert isinstance(perfil.match, MatchCriteria)
@@ -820,11 +787,6 @@ def _jsons(conta: list[tuple[str, str]], pasta: Path) -> list[str]:
 
 
 def _aberturas_por_trava(pasta: Path) -> int:
-    """Quantos ``open`` UM ``FileLock`` faz num ``.lock`` que já existe, como o dos perfis.
-
-    O filelock 4.1 tenta o ``O_EXCL`` antes e abre de novo quando o arquivo existe (dois
-    ``open``); o 4.0 abre uma vez. A régua conta leituras, não a receita da biblioteca.
-    """
     from filelock import FileLock
 
     trava = pasta / "regua.lock"
@@ -921,8 +883,6 @@ _REAPER = (
 
 
 class _ProcDeMentira:
-    """`/proc` de mentira: o mapa pid → cmdline, e a conta das varreduras."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         from hefesto_dualsense4unix.daemon import launch_env
         from hefesto_dualsense4unix.integrations import steam_launch_options as slo
@@ -948,7 +908,6 @@ class _ProcDeMentira:
         slo.invalidar_varredura_de_proc()
 
     def lancar(self, appid: int, pid: int) -> None:
-        """O wrapper regrava o marker `last_run` (um lançamento novo)."""
         (self.lancamento / "last_run").write_text(
             f"appid={appid}\nepoch=1900000000\npid={pid}\n"
         )
@@ -969,7 +928,6 @@ _RELOGIO_DA_FOTO: list[float] = [0.0]
 
 
 def _exibir(agora: float) -> int | None:
-    """A pergunta de exibição do poll loop, no instante `agora` do relógio injetado."""
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     _RELOGIO_DA_FOTO[0] = agora
@@ -977,7 +935,6 @@ def _exibir(agora: float) -> int | None:
 
 
 def _recusar(agora: float) -> bool:
-    """A pergunta de quem pensa em fechar a Steam, no instante `agora`."""
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     _RELOGIO_DA_FOTO[0] = agora
@@ -994,7 +951,6 @@ class TestONegativoDeProc:
         assert proc_de_mentira.varreduras == 1
 
     def test_aos_60_s_varre(self, proc_de_mentira: _ProcDeMentira) -> None:
-
         _exibir(0.0)
         _exibir(59.0)
         assert proc_de_mentira.varreduras == 1
@@ -1002,7 +958,6 @@ class TestONegativoDeProc:
         assert proc_de_mentira.varreduras == 2
 
     def test_o_marcador_que_muda_varre(self, proc_de_mentira: _ProcDeMentira) -> None:
-
         _exibir(0.0)
         _exibir(8.0)
         assert proc_de_mentira.varreduras == 1
@@ -1021,7 +976,6 @@ class TestONegativoDeProc:
     def test_a_pergunta_de_recusa_segue_nos_cinco_segundos(
         self, proc_de_mentira: _ProcDeMentira
     ) -> None:
-        """O jogo que nasce aos 10 s: a recusa o vê aos 16 s; a exibição, sozinha, no teto."""
 
         assert _exibir(0.0) is None
         proc_de_mentira.mapa["200"] = _REAPER
@@ -1033,7 +987,6 @@ class TestONegativoDeProc:
     def test_so_a_exibicao_ve_o_jogo_fora_do_lancador_no_teto(
         self, proc_de_mentira: _ProcDeMentira
     ) -> None:
-        """O caso do item 4, dito em voz alta: backend cego e sem lançador, até 60 s."""
 
         assert _exibir(0.0) is None
         proc_de_mentira.mapa["200"] = _REAPER
@@ -1075,8 +1028,6 @@ _QUATRO = ("aabbcc000001", "aabbcc000002", "aabbcc000003", "aabbcc000004")
 
 
 class _BrokerDeMentira:
-    """Esconde com `chmod`, como o broker: cada rehide mexe na firma do nó."""
-
     def __init__(self) -> None:
         self.hides: list[str] = []
 
@@ -1089,8 +1040,6 @@ class _BrokerDeMentira:
 
 
 class _ControleDoRepouso:
-    """Os quatro no rádio, sempre online; o `connect()` conta."""
-
     def __init__(self, dev: Path) -> None:
         self.connects = 0
         self.nos = {uniq: str(dev / f"hidraw{i}") for i, uniq in enumerate(_QUATRO)}
@@ -1112,8 +1061,6 @@ class _ControleDoRepouso:
 
 
 class _DaemonDoRepouso:
-    """O que o `reconnect_loop` e o rehide real usam, com o broker de mentira."""
-
     def __init__(self, controller: _ControleDoRepouso, *, nativo: bool = False) -> None:
         from hefesto_dualsense4unix.core.events import EventBus
 
@@ -1148,8 +1095,6 @@ class _DaemonDoRepouso:
 
 
 class _VoltaDeMentira:
-    """O relógio de mentira do laço: cada espera avança o relógio sem dormir."""
-
     def __init__(
         self,
         monkeypatch: pytest.MonkeyPatch,
@@ -1222,7 +1167,6 @@ class _VoltaDeMentira:
 
 @pytest.fixture
 def mesa_do_rádio(raizes: tuple[Path, Path]) -> tuple[Path, Path]:
-    """Os quatro `hidraw` do rádio, escondidos (0000), na `/dev` de mentira."""
     entradas, dev = raizes
     for i in range(len(_QUATRO)):
         no = dev / f"hidraw{i}"
@@ -1289,7 +1233,6 @@ class TestAVoltaPeloEvento:
     def test_a_firma_de_um_no_escondido_que_muda_roda_o_rehide(
         self, mesa_do_rádio: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A ACL que o udev devolve ao físico: um `chmod` de fora, no nó."""
         _entradas, dev = mesa_do_rádio
         daemon = _DaemonDoRepouso(_ControleDoRepouso(dev))
 
@@ -1306,7 +1249,6 @@ class TestAVoltaPeloEvento:
     def test_a_acl_devolvida_ao_no_de_entrada_roda_o_rehide(
         self, mesa_do_rádio: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O `udevadm trigger` de `input` devolve a ACL só aos nós de entrada."""
         entradas, dev = mesa_do_rádio
         no_de_entrada = entradas / "event7"
         no_de_entrada.write_text("")
@@ -1345,7 +1287,6 @@ class TestAVoltaPeloEvento:
     def test_desarmado_a_volta_de_trinta_segundos_de_sempre(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Sem `inotify` (o dono não arma): o relógio de 30 s de hoje."""
         while ode.armado():
             ode.desarmar()
         dev = tmp_path / "dev"
@@ -1379,8 +1320,6 @@ def _nome_do_vpad(jogador: int) -> str:
 
 
 class _MesaDoVpad:
-    """`/sys/class/input` e `/dev` de mentira, no formato do kernel."""
-
     def __init__(self, tmp_path: Path, entradas: Path, nos: Path) -> None:
         self.class_input = tmp_path / "sys" / "class" / "input"
         self.devices = tmp_path / "sys" / "devices"
@@ -1424,7 +1363,6 @@ class _MesaDoVpad:
         return dir_hid
 
     def uinput(self, nome: str) -> str:
-        """Um pad `uinput` (o modo Xbox): evdev puro, sem `uniq` e sem hidraw."""
         return self._no(self.devices / "virtual", nome, "")
 
     def hidraw(self, dir_hid: Path, hidraw: str) -> None:
@@ -1446,8 +1384,6 @@ class _MesaDoVpad:
 
 
 class _Relogio:
-    """O `time` do `ipc_handlers` com o `monotonic` de mentira; o resto, o de verdade."""
-
     def __init__(self) -> None:
         self.agora = 1_000.0
 
@@ -1459,8 +1395,6 @@ class _Relogio:
 
 
 class _SoOCache(IpcHandlersMixin):
-    """O mixin com o cache do nó: `_no_do_vpad_cached` não pede mais nada."""
-
     def __init__(self) -> None:
         pass
 
@@ -1469,7 +1403,6 @@ class _SoOCache(IpcHandlersMixin):
 def mesa_do_vpad(
     tmp_path: Path, raizes: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> _MesaDoVpad:
-    """A mesa de 29/09 (quatro vpads, 54 nós), com o produto apontado para a mesa."""
     entradas, nos = raizes
     mesa = _MesaDoVpad(tmp_path, entradas, nos)
     for jogador in range(1, 5):
@@ -1490,7 +1423,6 @@ def relogio(monkeypatch: pytest.MonkeyPatch) -> _Relogio:
 
 
 def _a_bandeja_pergunta(h: _SoOCache, relogio: _Relogio, voltas: int) -> list[dict[str, Any]]:
-    """`voltas` perguntas da bandeja (uma a cada 3 s), os quatro vpads em cada."""
     blocos: list[dict[str, Any]] = []
     for _ in range(voltas):
         for jogador in range(1, 5):
@@ -1500,7 +1432,6 @@ def _a_bandeja_pergunta(h: _SoOCache, relogio: _Relogio, voltas: int) -> list[di
 
 
 def _varreduras(conta: list[tuple[str, str]], mesa: _MesaDoVpad) -> int:
-    """Uma varredura é uma listagem de `/sys/class/input` (o `_candidatos`)."""
     return sum(
         1 for evento, caminho in conta
         if evento == "os.listdir" and caminho == str(mesa.class_input)
@@ -1511,7 +1442,6 @@ class TestONoDoVpadPelaGeracao:
     def test_quarenta_perguntas_em_120_s_varrem_uma_vez_por_vpad(
         self, mesa_do_vpad: _MesaDoVpad, relogio: _Relogio
     ) -> None:
-        """A sonda de 29/09: 80 varreduras e 4.320 `uniq` por minuto, por relógio."""
         h = _SoOCache()
         with contando() as conta:
             blocos = _a_bandeja_pergunta(h, relogio, 40)
@@ -1548,7 +1478,6 @@ class TestONoDoVpadPelaGeracao:
     def test_o_hidraw_que_nasce_depois_da_entrada_chega_na_pergunta_seguinte(
         self, mesa_do_vpad: _MesaDoVpad, relogio: _Relogio
     ) -> None:
-        """O `hid_connect` registra a entrada antes do hidraw."""
         h = _SoOCache()
         _a_bandeja_pergunta(h, relogio, 1)
         dir_hid = mesa_do_vpad.vpad(5, hidraw=None)
@@ -1563,7 +1492,6 @@ class TestONoDoVpadPelaGeracao:
         self, mesa_do_vpad: _MesaDoVpad, relogio: _Relogio, tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """O dono olha um `/dev`, e a varredura usa outro: nada se prende."""
         outro_dev = tmp_path / "outro" / "dev"
         (outro_dev / "input").mkdir(parents=True)
         outra = _MesaDoVpad(tmp_path / "outro", outro_dev / "input", outro_dev)
@@ -1580,7 +1508,6 @@ class TestONoDoVpadPelaGeracao:
         self, mesa_do_vpad: _MesaDoVpad, relogio: _Relogio,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A ficha se anota ANTES da varredura (`DonoDoEvento.ficha`)."""
         h = _SoOCache()
         dir_hid = mesa_do_vpad.vpad(5, hidraw=None)
         real = no_mod.resolver_no_do_vpad
@@ -1601,7 +1528,6 @@ class TestONoDoVpadPelaGeracao:
     def test_o_pad_do_xbox_casa_pelo_nome_e_o_segundo_desfaz_a_resposta(
         self, mesa_do_vpad: _MesaDoVpad, relogio: _Relogio
     ) -> None:
-        """O modo Xbox: o pad `uinput` não tem `uniq`, e casa pelo nome."""
         h = _SoOCache()
         evento = mesa_do_vpad.uinput(XBOX360_NAME)
         blocos: list[dict[str, Any]] = []
@@ -1618,7 +1544,6 @@ class TestONoDoVpadPelaGeracao:
     def test_desarmado_o_ttl_de_sempre(
         self, mesa_do_vpad: _MesaDoVpad, relogio: _Relogio
     ) -> None:
-        """Sem o dono (a janela, a CLI): cada pergunta a 3 s varre, como antes."""
         while ode.armado():
             ode.desarmar()
         h = _SoOCache()
@@ -1628,8 +1553,6 @@ class TestONoDoVpadPelaGeracao:
 
 
 class _VpadDoStateFull:
-    """O que o `per_vpad` do `state_full` lê de um vpad `uhid`."""
-
     def __init__(self, jogador: int) -> None:
         self.backend = "uhid"
         self.player = jogador
@@ -1649,12 +1572,6 @@ async def test_o_state_full_da_bandeja_nao_varre_a_cada_pergunta(
     mesa_do_vpad: _MesaDoVpad, relogio: _Relogio, tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O caminho de verdade: a bandeja pede o `state_full` a cada 3 s.
-
-    Dois jogadores (o P1 pelo `_gamepad_device`, o P2 pelo co-op), vinte
-    `state_full` em 60 s de relógio de mentira: duas varreduras, na primeira.
-    MORDIDA: a mesma do TTL (40 varreduras).
-    """
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
     from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager, _SecondaryPlayer
     from hefesto_dualsense4unix.testing import FakeController

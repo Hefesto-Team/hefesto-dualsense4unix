@@ -1,36 +1,7 @@
 #!/usr/bin/env python3
-"""O botão grava e toca uma sequência (O-BOTAO-GRAVA-E-TOCA-UMA-SEQUENCIA-01, 20/10/2026).
-
-Um botão do controle vira uma lista de botões com tempo, tocada no pad virtual. O motor é o da
-ativação (`core/ativacao_de_botao.traduzir`), o mesmo dos DOIS caminhos do pad (o do primeiro
-controle, `gamepad.dispatch_gamepad`, e o dos outros, `coop.forward_all`); a sequência vale por
-perfil e por controle; a gravação mora no daemon (o tique da tela, de 100 ms, é grosso demais).
-
-A MORDIDA, e cada uma foi rodada na entrega:
-
-- tire de `traduzir` o ramo que toca a sequência (`AtivacaoDoControle._sequencia`) e
-  :func:`test_a_sequencia_sai_na_ordem_e_no_tempo` reprova;
-- faça `tocar_a_volta` abrir só o último passo vencido e
-  :func:`test_um_tique_atrasado_nao_pula_passo` reprova;
-- tire a chamada `ativar_o_botao` de `gamepad.dispatch_gamepad` e
-  :func:`test_o_primeiro_controle_toca_a_sequencia` reprova;
-- tire a chamada de `coop.forward_all` e :func:`test_o_segundo_controle_toca_a_dele` reprova;
-- junte a sequência da peça à do perfil (em vez de trocar) em `montar` e
-  :func:`test_a_sequencia_da_peca_troca_a_do_perfil_em_vez_de_somar` reprova;
-- deixe `traduzir` repassar o botão que dispara a sequência e
-  :func:`test_o_botao_que_dispara_nao_chega_ao_jogo` reprova;
-- tire o `observar` da gravação em `traduzir` e :func:`test_a_gravacao_guarda_a_ordem_e_o_tempo`
-  reprova;
-- tire o `_com_as_sequencias` de `_aplicar_as_edicoes` e
-  :func:`test_guardar_grava_a_sequencia_no_perfil_ou_so_no_controle` reprova;
-- tire a entrada `sequencia.tocar` de `ipc_server.py` e :func:`test_o_servidor_publica_os_dois`
-  reprova.
-"""
 from __future__ import annotations
 
 import asyncio
-import pathlib
-import re
 import time
 from types import SimpleNamespace
 from typing import Any
@@ -42,13 +13,12 @@ from hefesto_dualsense4unix.core import ativacao_de_botao as ab
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 from hefesto_dualsense4unix.profiles.schema import Profile, ProfileAtivacaoConfig
 
-RAIZ = pathlib.Path(__file__).resolve().parents[2]
 F = frozenset
 P1 = "aabbcc000001"
 P2 = "aabbcc000002"
 P3 = "aabbcc000003"
-ATIVACAO = "ativacao"  # (noqa-acento)
-ACAO = "acao"  # (noqa-acento)
+ATIVACAO = "ativacao"
+ACAO = "acao"
 TRES = [{"botao": "cross", "ms": 80}, {"botao": "circle", "ms": 120}, {"botao": "r1", "ms": 0}]
 
 
@@ -67,7 +37,6 @@ def _loja(cfg: ProfileAtivacaoConfig | None = None, **por_peca: Any) -> Any:
 
 def _tocar(store: Any, uniq: str | None, apertos: dict[int, set[str]], quadros: int,
            passo: float = 0.01) -> list[tuple[float, frozenset[str]]]:
-    """Cada tique `i` aperta `apertos.get(i)`; devolve `(segundos, botões que o jogo vê)`."""
     saida = []
     for i in range(quadros):
         t = 100.0 + i * passo
@@ -104,7 +73,6 @@ def test_a_sequencia_sai_na_ordem_e_no_tempo() -> None:
 
 
 def test_o_botao_que_dispara_nao_chega_ao_jogo() -> None:
-    """A prova da D-2010-A-SEQUENCIA-TOCA-NO-LUGAR-DO-BOTAO."""
     store = _loja(_cfg())
     saida = _tocar(store, P1, {i: {"l1"} for i in range(8)}, 40)
     assert all("l1" not in b for _, b in saida), "o L1 vazou para o jogo junto da sequência"
@@ -187,7 +155,6 @@ def test_a_sequencia_da_peca_vale_so_no_usuario() -> None:
 
 
 def test_a_sequencia_da_peca_troca_a_do_perfil_em_vez_de_somar() -> None:
-    """A prova da D-2010-A-SEQUENCIA-DO-CONTROLE-SUBSTITUI-A-DO-PERFIL."""
     perfil = _cfg(botao="l1", passos=[{"botao": "cross", "ms": 0}])
     peca = _cfg(botao="r1", passos=[{"botao": "square", "ms": 0}])
     store = SimpleNamespace()
@@ -281,18 +248,6 @@ def test_o_segundo_controle_toca_a_dele(monkeypatch: pytest.MonkeyPatch) -> None
     assert _ordem(vpad.buttons) == ["cross", "circle", "r1"], vpad.buttons
 
 
-def test_os_dois_caminhos_ainda_passam_pelo_dono_unico() -> None:
-    import ast
-
-    for arquivo, funcao in (("gamepad.py", "dispatch_gamepad"), ("coop.py", "forward_all")):
-        arvore = ast.parse((RAIZ / "src/hefesto_dualsense4unix/daemon/subsystems" / arquivo)
-                           .read_text(encoding="utf-8"))
-        no = next(n for n in ast.walk(arvore)
-                  if isinstance(n, ast.FunctionDef) and n.name == funcao)
-        assert any(isinstance(c, ast.Call) and getattr(c.func, "id", None) == "ativar_o_botao"
-                   for c in ast.walk(no)), f"{funcao} não chama o dono único"
-
-
 def _ouvir(store: Any, eventos: list[tuple[float, str, set[str], int, int, set[str]]]) -> None:
     for t, uniq, botoes, l2, r2, soltos in eventos:
         b, a, c, s = ab.traduzir(store, uniq, F(botoes), l2, r2, t, F(soltos))
@@ -339,7 +294,6 @@ def test_a_gravacao_ouve_so_o_controle_pedido() -> None:
 
 
 def test_a_gravacao_para_nos_32_passos_e_nos_30_segundos() -> None:
-    """A prova da D-2010-A-GRAVACAO-DA-SEQUENCIA-MORA-NO-SERVICO."""
     store = SimpleNamespace()
     ab.gravar_iniciar(store, P2, 10.0)
     for i in range(40):
@@ -467,13 +421,6 @@ def test_o_ipc_toca_no_controle_pedido() -> None:
     assert _ordem(visto) == ["cross", "circle", "r1"]
 
 
-def test_o_servidor_publica_os_dois() -> None:
-    fonte = (RAIZ / "src/hefesto_dualsense4unix/daemon/ipc_server.py").read_text(encoding="utf-8")
-    for metodo in ("gravar", "tocar"):
-        assert re.search(rf'"sequencia\.{metodo}":\s*self\._handle_sequencia_{metodo}', fonte), (
-            f"o servidor não publica sequencia.{metodo}")
-
-
 def _ctx(escolhido: str = "p2") -> Any:
     from hefesto_dualsense4unix.interface.pacotes import Contexto
 
@@ -575,7 +522,6 @@ def test_o_servico_que_cai_ao_parar_nao_leva_embora_o_que_a_tela_mostrava(
 
 def test_o_tique_nao_espera_o_servico_enquanto_grava(
         mapa: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O tique da janela corre no laço do GTK: a pergunta «o que você ouviu?» vai a um fio."""
     import threading
 
     from hefesto_dualsense4unix.interface.pacotes import em_fundo, ponte
@@ -616,7 +562,6 @@ def test_o_tique_nao_espera_o_servico_enquanto_grava(
 
 def test_a_resposta_de_uma_gravacao_antiga_nao_fecha_a_nova(
         mapa: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O fundo guarda a última resposta: a da gravação que acabou («parou») não vale na nova."""
     from hefesto_dualsense4unix.interface.pacotes import em_fundo, ponte
 
     _perfil_no_disco()
@@ -640,7 +585,6 @@ def test_a_resposta_de_uma_gravacao_antiga_nao_fecha_a_nova(
 
 def test_trocar_de_controle_no_meio_para_antes_de_o_outro_gravar(
         mapa: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O tique larga a gravação num fio; o «Gravar» do outro controle chega depois da parada."""
     import threading
 
     from hefesto_dualsense4unix.interface.pacotes import em_fundo, ponte

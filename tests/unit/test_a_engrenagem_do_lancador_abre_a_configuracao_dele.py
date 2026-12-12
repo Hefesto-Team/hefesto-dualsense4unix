@@ -1,52 +1,3 @@
-"""A engrenagem do lançador abre a configuração dele.
-
-Sprint A-ENGRENAGEM-DO-LANCADOR-ABRE-A-CONFIGURACAO-DELE-01.
-
-O bloco ``lancador`` do manifesto ganha o comando de configuração, que a engrenagem abre. A
-extensão de lançador que não tem opções e declara a configuração ganha a engrenagem com a dica
-«Abrir a configuração do <nome>»; a que não tem nenhuma das duas, sem opções nem configuração,
-não ganha engrenagem. O comando entra no «sim» como «Abrir fora da caixa». Genérico: nenhuma
-prova cita extensão de verdade, e nenhum programa abre (o ``Popen`` é um dublê).
-
-MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
-
-- a engrenagem desenhada sempre (``if False`` no ``_engrenagem_da_extensao``) reprova
-  ``test_a_extensao_sem_opcoes_e_sem_configuracao_nao_tem_engrenagem``;
-- o ``_o_que_a_engrenagem_abre`` que devolve sempre ``(True, False)`` reprova
-  ``test_o_quadro_do_produto_so_traz_a_engrenagem_de_quem_tem_o_que_abrir``;
-- o comando de configuração tirado do ``alcances_do_sim`` reprova
-  ``test_o_comando_de_configuracao_entra_no_sim_como_abrir_fora_da_caixa``;
-- o ``_conferir_a_configuracao`` arrancado do ``censo_dos_lancadores`` reprova
-  ``test_o_censo_recusa_a_configuracao_que_nao_e_um_comando``;
-- o ``permissoes_novas`` arrancado do ``_o_que_impede_a_configuracao`` (o comando de configuração
-  é um dos pedidos do «sim», e o alcance aceito se confere por ele) reprova
-  ``test_a_extensao_sem_o_sim_nao_abre_a_configuracao``,
-  ``test_o_comando_que_mudou_depois_do_sim_nao_abre``,
-  ``test_o_alcance_que_falta_no_registro_nao_abre`` e a permissão nova de
-  ``test_o_sim_que_nao_esta_em_dia_nao_abre_e_fica_sem_a_engrenagem`` (o comando rodava fora da
-  caixa sem o «sim»);
-- o ``aviso_por_ver`` arrancado reprova o aviso de
-  ``test_o_sim_que_nao_esta_em_dia_nao_abre_e_fica_sem_a_engrenagem``; o ``espera_o_sim``
-  arrancado reprova ``test_a_extensao_esperando_o_sim_fica_sem_a_engrenagem``;
-- a conferência da entrada ligada arrancada reprova
-  ``test_a_extensao_desligada_nao_abre_e_fica_sem_a_engrenagem``;
-- o ``_conferir_a_configuracao`` arrancado do clique reprova
-  ``test_o_caminho_plantado_depois_do_sim_nao_abre`` (o ``..`` e o absoluto);
-- o ``resolver_a_configuracao`` que volta a achar o nome nu na pasta da extensão reprova
-  ``test_o_nome_nu_nunca_e_o_arquivo_da_extensao``; o que segue o link para fora reprova
-  ``test_o_arquivo_da_extensao_vem_so_pelo_caminho_explicito``;
-- o ``_conferir_a_configuracao`` sem a regra do ``./caminho`` reprova o ``bin/conf`` de
-  ``test_o_censo_recusa_a_configuracao_que_nao_e_um_comando``; sem o ``isprintable``, a quebra de
-  linha no argumento;
-- o ``env=dict(os.environ)`` de volta reprova
-  ``test_o_programa_de_configuracao_roda_com_o_ambiente_minimo``;
-- o desenho que esquece o ``_o_que_impede_a_configuracao`` reprova
-  ``test_a_extensao_desligada_nao_abre_e_fica_sem_a_engrenagem``;
-- o ``parar_tudo`` tirado do ``tem_o_que_ajustar`` reprova
-  ``test_o_parar_tudo_sozinho_conta_como_o_que_ajustar`` e
-  ``test_a_extensao_com_parar_tudo_e_sem_opcoes_segue_com_a_janela`` (a extensão sem opções e com
-  o «Parar tudo» perdia a engrenagem, e o «Parar tudo», que só a janela tem, ficava sem caminho).
-"""
 from __future__ import annotations
 
 import json
@@ -71,10 +22,10 @@ from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F4
     ctx,
     lar,
 )
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import _Ponte
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import _Ponte
 
 COMANDO = ["retroarch", "--menu"]
-JANELA = "#modificacao"  # (noqa-acento)
+JANELA = "#modificacao"
 
 
 def _fonte(base: pathlib.Path, mod_id: str, *, configuracao: Any = COMANDO,
@@ -83,12 +34,12 @@ def _fonte(base: pathlib.Path, mod_id: str, *, configuracao: Any = COMANDO,
     pasta.mkdir(parents=True, exist_ok=True)
     bloco: dict[str, Any] = {"rotulo": mod_id.capitalize(), "comandos": [mod_id]}
     if configuracao is not None:
-        bloco["configuracao"] = configuracao  # (noqa-acento)
-    manifesto = {"id": mod_id, "nome": mod_id.capitalize(), "versao": "0.1",  # (noqa-acento)
+        bloco["configuracao"] = configuracao
+    manifesto = {"id": mod_id, "nome": mod_id.capitalize(), "versao": "0.1",
                  "api": ">=1,<3", "licenca": "MIT", "tipos": ["lancador"],
-                 "permissoes": ["lancador"],  # (noqa-acento)
-                 "descricao": "Os jogos dele na fila.",  # (noqa-acento)
-                 "lancador": bloco, "opcoes": opcoes or []}  # (noqa-acento)
+                 "permissoes": ["lancador"],
+                 "descricao": "Os jogos dele na fila.",
+                 "lancador": bloco, "opcoes": opcoes or []}
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
     return pasta
 
@@ -111,7 +62,6 @@ def test_a_extensao_com_opcoes_segue_com_a_janela_das_opcoes() -> None:
 
 
 def test_a_extensao_sem_opcoes_e_sem_configuracao_nao_tem_engrenagem() -> None:
-    """D-2911-A-ENGRENAGEM-SO-EXISTE-ONDE-HA-O-QUE-ABRIR."""
     html = exp.extensao_html(_ext(ajustavel=False))
     assert "ext-conf" not in html and "configurar-modificacao" not in html
     assert "abrir-a-configuracao-do-lancador" not in html
@@ -143,7 +93,7 @@ def test_o_manifesto_sem_configuracao_nao_pede_comando_a_mais(tmp_path) -> None:
 def test_o_censo_recusa_a_configuracao_que_nao_e_um_comando(ruim, tmp_path) -> None:
     pasta = _fonte(tmp_path, "retroarch", configuracao=ruim)
     bloco = json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))["lancador"]
-    with pytest.raises(ValueError, match="configuracao"):  # (noqa-acento)
+    with pytest.raises(ValueError, match="configuracao"):
         lancador_da_modificacao("retroarch", bloco, pasta)
 
 
@@ -175,13 +125,13 @@ def test_o_parar_tudo_sozinho_conta_como_o_que_ajustar(tmp_path) -> None:
     assert tem_o_que_ajustar(manifesto), "o «Parar tudo» mora na janela das opções"
 
 
-def _quadro(a07: Any, ctx: Any) -> str:  # noqa: F811
+def _quadro(a07: Any, ctx: Any) -> str:
     blocos = a07._resposta(a07.VIGIA.agora(), ctx.state)["blocos"]
     return "".join(str(v) for v in blocos.values())
 
 
 def test_o_quadro_do_produto_so_traz_a_engrenagem_de_quem_tem_o_que_abrir(
-        lar, ctx, tmp_path) -> None:  # noqa: F811
+        lar, ctx, tmp_path) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _instalar(a07, ctx, _fonte(tmp_path, "lutris", configuracao=None))
@@ -201,7 +151,7 @@ def test_o_quadro_do_produto_so_traz_a_engrenagem_de_quem_tem_o_que_abrir(
 
 
 def test_a_extensao_com_parar_tudo_e_sem_opcoes_segue_com_a_janela(
-        lar, ctx, tmp_path) -> None:  # noqa: F811
+        lar, ctx, tmp_path) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte_com_parar_tudo(tmp_path, "lutris", configuracao=None))
     _instalar(a07, ctx, _fonte_com_parar_tudo(tmp_path, "retroarch"))
@@ -216,7 +166,7 @@ def test_a_extensao_com_parar_tudo_e_sem_opcoes_segue_com_a_janela(
             f"{mod}: sem a engrenagem da janela, o «Parar tudo» fica sem caminho")
 
 
-def _ligar(lar, mod_id: str) -> None:  # noqa: F811
+def _ligar(lar, mod_id: str) -> None:
     from hefesto_dualsense4unix.mods.instalador import ligar, manifesto_instalado
     from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim
 
@@ -233,7 +183,7 @@ class _Popen:
 
 
 def test_o_clique_na_engrenagem_abre_o_comando_da_extensao_solto_da_interface(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _ligar(lar, "retroarch")
@@ -249,7 +199,7 @@ def test_o_clique_na_engrenagem_abre_o_comando_da_extensao_solto_da_interface(
 
 
 def test_o_clique_numa_extensao_sem_configuracao_recusa_e_nada_abre(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "lutris", configuracao=None))
     _Popen.chamadas = []
@@ -260,7 +210,7 @@ def test_o_clique_numa_extensao_sem_configuracao_recusa_e_nada_abre(
 
 
 def test_o_programa_que_nao_existe_recusa_dizendo_qual(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch", configuracao=["nao-existe-aqui"]))
     _ligar(lar, "retroarch")
@@ -270,7 +220,7 @@ def test_o_programa_que_nao_existe_recusa_dizendo_qual(
 
 
 def test_a_extensao_sem_o_sim_nao_abre_a_configuracao(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _Popen.chamadas = []
@@ -282,13 +232,13 @@ def test_a_extensao_sem_o_sim_nao_abre_a_configuracao(
 
 
 def test_o_comando_que_mudou_depois_do_sim_nao_abre(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _ligar(lar, "retroarch")
     instalado = lar.codigo / "retroarch" / "hefesto-mod.json"
     manifesto = json.loads(instalado.read_text(encoding="utf-8"))
-    manifesto["lancador"]["configuracao"] = ["outro", "--tudo"]  # (noqa-acento)
+    manifesto["lancador"]["configuracao"] = ["outro", "--tudo"]
     instalado.write_text(json.dumps(manifesto), encoding="utf-8")
     _Popen.chamadas = []
     monkeypatch.setattr(subprocess, "Popen", _Popen)
@@ -306,14 +256,14 @@ def test_o_gesto_entra_na_lista_dos_que_gravam_e_dos_sem_eco() -> None:
     assert ("07-lancadores.html", exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR) in pacotes.perigosos()
 
 
-def _linha_do_quadro(a07: Any, ctx: Any, mod: str) -> str:  # noqa: F811
+def _linha_do_quadro(a07: Any, ctx: Any, mod: str) -> str:
     a07.REGISTRO.esquecer()
     quadro = _quadro(a07, ctx)
     i = quadro.index(f'data-modificacao="{mod}"')
     return quadro[i:quadro.index("ext-mais", i)]
 
 
-def _clique_que_recusa(a07: Any, ctx: Any, monkeypatch: Any, frase: str) -> None:  # noqa: F811
+def _clique_que_recusa(a07: Any, ctx: Any, monkeypatch: Any, frase: str) -> None:
     _Popen.chamadas = []
     monkeypatch.setattr(subprocess, "Popen", _Popen)
     monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
@@ -322,18 +272,18 @@ def _clique_que_recusa(a07: Any, ctx: Any, monkeypatch: Any, frase: str) -> None
     assert _Popen.chamadas == [], "o comando rodou fora da caixa"
 
 
-def _mudar_o_instalado(lar: Any, **campos: Any) -> None:  # noqa: F811
+def _mudar_o_instalado(lar: Any, **campos: Any) -> None:
     instalado = lar.codigo / "retroarch" / "hefesto-mod.json"
     manifesto = json.loads(instalado.read_text(encoding="utf-8"))
     for chave, valor in campos.items():
-        if chave == "configuracao":  # (noqa-acento)
+        if chave == "configuracao":
             manifesto["lancador"][chave] = valor
         else:
             manifesto[chave] = valor
     instalado.write_text(json.dumps(manifesto), encoding="utf-8")
 
 
-def _mudar_a_entrada(lar: Any, **campos: Any) -> None:  # noqa: F811
+def _mudar_a_entrada(lar: Any, **campos: Any) -> None:
     from hefesto_dualsense4unix.mods.instalador import mudar_o_registro
 
     def _muda(registro: dict[str, Any]) -> None:
@@ -344,7 +294,7 @@ def _mudar_a_entrada(lar: Any, **campos: Any) -> None:  # noqa: F811
 
 
 def test_a_extensao_desligada_nao_abre_e_fica_sem_a_engrenagem(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     from hefesto_dualsense4unix.mods.instalador import desligar
 
     a07 = _a07()
@@ -357,7 +307,7 @@ def test_a_extensao_desligada_nao_abre_e_fica_sem_a_engrenagem(
 
 
 def test_a_extensao_esperando_o_sim_fica_sem_a_engrenagem(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     assert "ext-conf" not in _linha_do_quadro(a07, ctx, "retroarch")
@@ -368,11 +318,11 @@ def test_a_extensao_esperando_o_sim_fica_sem_a_engrenagem(
 
 
 @pytest.mark.parametrize("mudanca", [
-    {"permissoes": ["lancador", "rede:local"]},  # (noqa-acento)
+    {"permissoes": ["lancador", "rede:local"]},
     {"aviso": "Esta versão apaga a configuração do programa."},
 ])
 def test_o_sim_que_nao_esta_em_dia_nao_abre_e_fica_sem_a_engrenagem(
-        mudanca, lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        mudanca, lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _ligar(lar, "retroarch")
@@ -382,7 +332,7 @@ def test_o_sim_que_nao_esta_em_dia_nao_abre_e_fica_sem_a_engrenagem(
 
 
 def test_o_alcance_que_falta_no_registro_nao_abre(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _ligar(lar, "retroarch")
@@ -392,7 +342,7 @@ def test_o_alcance_que_falta_no_registro_nao_abre(
 
 @pytest.mark.parametrize("plantado", [["../fora", "--x"], ["/usr/bin/fora"]])
 def test_o_caminho_plantado_depois_do_sim_nao_abre(
-        plantado, lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        plantado, lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _ligar(lar, "retroarch")
@@ -403,7 +353,7 @@ def test_o_caminho_plantado_depois_do_sim_nao_abre(
 
 
 def test_o_nome_nu_nunca_e_o_arquivo_da_extensao(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     fonte = _fonte(tmp_path, "retroarch")
     (fonte / "retroarch").write_text("#!/bin/sh\n", encoding="utf-8")
@@ -423,7 +373,7 @@ def test_o_nome_nu_nunca_e_o_arquivo_da_extensao(
 
 
 def test_o_arquivo_da_extensao_vem_so_pelo_caminho_explicito(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
 
     a07 = _a07()
@@ -453,7 +403,7 @@ def test_o_arquivo_da_extensao_vem_so_pelo_caminho_explicito(
 
 
 def test_o_programa_de_configuracao_roda_com_o_ambiente_minimo(
-        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+        lar, ctx, tmp_path, monkeypatch) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _ligar(lar, "retroarch")

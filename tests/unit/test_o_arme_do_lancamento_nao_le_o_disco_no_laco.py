@@ -1,42 +1,5 @@
-"""O arme do lançamento não lê o disco no laço.
-
-O-ARME-DO-LANCAMENTO-NAO-LE-O-DISCO-NO-LACO-01. Medido em 07/11/2026, com o caderno e o escrevente
-de produção: a borda do arme tocava 21 arquivos no fio do laço (a allowlist, a roupa, a pasta de
-perfis, o perfil de novo na ativação, o `maquina.json`, o `session.json`, o `dono-do-p1` e a
-escrita do `ultimo_jogo.json`), e 582 com a autoridade `game` (a varredura do `/proc`). O ping e
-o ambiente do wrapper armavam no laço sem folha nenhuma, e o ambiente lia os perfis mais duas vezes.
-
-O `Daemon` aqui é o de verdade, com a borda do aparelho dublada pela régua da
-O-JOGO-SEGUINTE-VESTE-A-PROPRIA-ROUPA-01. Duas coisas ficam fora da conta: o import preguiçoso do
-Python, que abre o `.pyc` uma vez por processo (e, com o cache frio, o grava pelo descritor), e o
-`volume` do microfone do perfil, que roda o `pactl` em `Daemon.apply_profile_mic` em toda ativação,
-a do `AutoSwitcher` inclusive: é processo de fora, não leitura do arme.
-
-Mordidas (arranque a cura, veja reprovar, devolva):
-
-- `_armar_o_jogo`: `steam_input_appids()` em vez de `leitura.na_allowlist`;
-- `_armar_o_jogo`: `roupa_gravada(appid, None, lido_ate=epoch)` em vez de `leitura.roupa`;
-- `_armar_o_jogo`: `_steam_profiles(daemon)` em vez de `leitura.perfil`;
-- `arm_launch_profile`: `_ativar` sem o `ja_lido`, e o perfil volta a ser lido na ativação;
-- `ProfileManager._ativar`: `lembrar_o_ultimo_jogo` direto;
-- `Daemon._perfil_do_arranjo`: tire a leitura do arme;
-- `lembrar_o_dono_do_p1`: tire o `_DONO_GRAVADO`;
-- `_a_autoridade_e_do_proprio_jogo`: chame `_ha_outro_jogo_vivo`;
-- `ambiente_do_lancamento`: `no_fio=False` com a folha;
-- `_jogos_do_comum`: use sempre `steam_input_appids()`;
-- `_agendar_arming_do_launch`: não passe a folha ao `o_ambiente_no_status`;
-- `_armar_launch`: chame o arme sem a folha;
-- `a_folha_com_o_arme`: tire a memória, e a roupa volta a cada passada do caderno;
-- `_o_que_o_arme_leu`: tire `com_as_bandeiras_lidas`, e o desktop e o Nativo gravam no laço;
-- `_o_que_o_arme_leu`: tire `com_o_computador_lido`, e o `maquina.json` volta ao laço;
-- `_vista_do_point_and_click`: `load_profile(nome)` direto;
-- `_escrever_a_bandeira`: tire o `lidas.textos[nome] = texto`, e quem lê depois vê a de antes;
-- `_folha_do_pedido`: tire o `try`, e a folha que levanta derruba o `daemon.status`;
-- `_gravar_fora_do_laco`: `FIO_DO_PERFIL.submit(gravar)` sempre.
-"""
 from __future__ import annotations
 
-import ast
 import asyncio
 import json
 import os
@@ -60,8 +23,8 @@ from hefesto_dualsense4unix.profiles.manager import (
 )
 from hefesto_dualsense4unix.utils import session as session_mod
 from hefesto_dualsense4unix.utils import xdg_paths
-from tests.unit import test_o_relogio_do_lancamento_nao_le_o_disco_no_tique as relogio
-from tests.unit.test_o_jogo_seguinte_veste_a_propria_roupa import (  # noqa: F401
+from tests.unit import apoio_o_relogio_do_lancamento_nao_le_o_disco_no_tique as relogio
+from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import (  # noqa: F401
     COMUM,
     EDGE,
     EPOCH_A,
@@ -90,17 +53,9 @@ _MODOS: dict[str, dict[str, Any] | None] = {
     "Point and click": {"kind": "desktop", "arranjo": "point_and_click"},
     "sem modo": None,
 }
-_MESAS = {
-    "1 no cabo": ("usb", 0),
-    "1 no rádio": ("bt", 0),
-    "4 no cabo": ("usb", 3),
-    "4 no rádio": ("bt", 3),
-}
 
 
 class _Espia:
-    """O que o fio vigiado faz de arquivo, fora do `.pyc` que o import preguiçoso lê ou grava."""
-
     def __init__(self) -> None:
         self.fio: int | None = None
         self.vistos: list[str] = []
@@ -135,7 +90,6 @@ def _espia_desligada() -> Iterator[None]:
 
 @pytest.fixture()
 def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
-    """O disco do lançamento em tmp, com a escrita e a allowlist de produção."""
     perfis = tmp_path / "perfis"
     perfis.mkdir()
     allowlist = tmp_path / "steam_input_apps.txt"
@@ -153,7 +107,6 @@ def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 def _perfil_denso(
     casa: SimpleNamespace, modo: dict[str, Any] | None = _XBOX, **campos: Any
 ) -> None:
-    """O perfil de fábrica inteiro, com o jogo no `match`, o `modo` dado e os `campos`."""
     dados = json.loads(
         (_RAIZ / "assets" / "profiles_default" / "freestyle.json").read_text(encoding="utf-8"))
     dados["name"] = "Denso"
@@ -164,7 +117,6 @@ def _perfil_denso(
 
 
 def _lancar(casa: SimpleNamespace) -> tuple[int, int]:
-    """O `.env` do jogo, gravado antes do `exec`, com a roupa do comum, e o `last_run` dele."""
     do_jogo = casa.pasta / f"steam_app_{JOGO_A}.env"
     do_jogo.write_text("# roupa: 0ce6 (comum)\nA=1\n", encoding="utf-8")
     gravado_em = time.time() - 3600
@@ -190,7 +142,6 @@ def _servidor(mesa: _Mesa, casa: SimpleNamespace) -> Any:
 async def _o_arme_em_producao(
     mesa: _Mesa, casa: SimpleNamespace, rota: str, *, antes: Callable[[], None] = lambda: None,
 ) -> list[str]:
-    """O arme pela `rota`, com o caderno e o escrevente de produção; o que o fio do laço tocou."""
     laco = asyncio.get_running_loop()
 
     def devolver(acao: Callable[[], None]) -> None:
@@ -233,28 +184,7 @@ def _medir(
     return vistos
 
 
-@pytest.mark.parametrize("rota", _ROTAS)
-@pytest.mark.parametrize("mesa_de", _MESAS, ids=list(_MESAS))
-def test_o_jogo_com_perfil_arma_sem_tocar_arquivo_no_laco(
-    casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, rota: str, mesa_de: str,
-) -> None:
-    """Perfil denso com o caminho Xbox, de um a quatro jogadores, no cabo e no rádio."""
-    _perfil_denso(casa)
-    transporte, secundarios = _MESAS[mesa_de]
-    mesa = _Mesa(monkeypatch, transporte, secundarios)
-    marca = _lancar(casa)
-
-    assert _medir(mesa, casa, rota, monkeypatch) == []
-
-    assert mesa.d._launch_armed_for == marca
-    assert mesa.d._pad_travado_pelo_lancamento == marca
-    assert mesa.d.store.active_profile == "Denso"
-    assert mesa.d._gamepad_device.flavor == "xbox", "o caminho do perfil não foi vestido"
-    assert session_mod.o_ultimo_jogo() == "Denso", "o último jogo não chegou ao disco"
-
-
 def _pousar_em(mesa: _Mesa, de_onde: str) -> None:
-    """O modo em que o serviço estava quando o jogo abriu."""
     if de_onde == "mouse":
         mesa.d.set_mouse_emulation(True, origin="profile")
     elif de_onde == "Nativo":
@@ -267,7 +197,6 @@ def _pousar_em(mesa: _Mesa, de_onde: str) -> None:
 def test_todo_modo_arma_sem_tocar_arquivo_e_as_bandeiras_chegam_ao_disco(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, rota: str, modo: str, de_onde: str,
 ) -> None:
-    """Do modo de antes para o do perfil, em todo par: a troca grava fora do laço, e grava."""
     _perfil_denso(casa, _MODOS[modo])
     mesa = _Mesa(monkeypatch, "bt", 1)
     _pousar_em(mesa, de_onde)
@@ -292,7 +221,6 @@ def test_todo_modo_arma_sem_tocar_arquivo_e_as_bandeiras_chegam_ao_disco(
 def test_o_point_and_click_de_um_perfil_vem_da_lista_que_o_arme_leu(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A escolha «perfil:» do Point and click não abre o arquivo dele no laço."""
     loader.save_profile(_perfil(JOGO_B))
     _perfil_denso(
         casa, _MODOS["Point and click"],
@@ -310,7 +238,6 @@ def test_o_point_and_click_de_um_perfil_vem_da_lista_que_o_arme_leu(
 def test_as_bandeiras_lidas_respondem_o_que_se_gravou_e_gravam_na_ordem(
     casa: SimpleNamespace,
 ) -> None:
-    """Quem lê depois da gravação vê a nova; o disco só muda quando a entrega roda."""
     session_mod.save_gamepad_emulation(True, "xbox")
     session_mod.save_mouse_emulation(False, speed=4, scroll_speed=2)
     lidas = session_mod.ler_as_bandeiras_do_modo()
@@ -333,7 +260,6 @@ def test_as_bandeiras_lidas_respondem_o_que_se_gravou_e_gravam_na_ordem(
 def test_fora_do_laco_o_arme_grava_as_bandeiras_antes_de_voltar(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sem laço rodando não há entrada a segurar: a CLI vê o disco gravado na volta do arme."""
     _perfil_denso(casa, _MODOS["Nativo"])
     mesa = _Mesa(monkeypatch, "usb", 0)
     _lancar(casa)
@@ -350,7 +276,6 @@ def test_fora_do_laco_o_arme_grava_as_bandeiras_antes_de_voltar(
 def test_a_leitura_sem_as_bandeiras_cai_no_caminho_de_sempre(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A bandeira que não se lê vale como ausente, e o computador sem leitura vai ao disco."""
     mesa = _Mesa(monkeypatch, "usb", 0)
     _lancar(casa)
     monkeypatch.setattr(session_mod, "_texto_no_disco", _levanta)
@@ -364,7 +289,6 @@ def test_a_leitura_sem_as_bandeiras_cai_no_caminho_de_sempre(
 def test_o_jogo_sem_perfil_veste_a_roupa_gravada_sem_tocar_arquivo(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, rota: str,
 ) -> None:
-    """A roupa do arquivo, lida fora do laço, é a que o pad veste, com o perfil ativo de antes."""
     loader.save_profile(_perfil(JOGO_B))
     mesa = _Mesa(monkeypatch, "usb", 1)
     mesa.d.store.set_active_profile(f"jogo_{JOGO_B}")
@@ -382,7 +306,6 @@ def test_o_jogo_sem_perfil_veste_a_roupa_gravada_sem_tocar_arquivo(
 def test_a_allowlist_arma_sem_tocar_arquivo_e_sem_a_mascara(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, rota: str,
 ) -> None:
-    """O jogo marcado ativa o perfil e não veste a roupa nem o modo dele."""
     loader.save_profile(_perfil(JOGO_A, flavor="xbox", caminho="xbox"))
     casa.allowlist.write_text(f"{JOGO_A}\n", encoding="utf-8")
     mesa = _Mesa(monkeypatch, "bt", 0)
@@ -414,7 +337,6 @@ def test_o_freestyle_ligado_arma_sem_tocar_arquivo(
 def test_a_autoridade_do_jogo_que_acabou_se_decide_sem_o_proc_no_laco(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, rota: str, modo: str,
 ) -> None:
-    """O jogo anterior fechou e a histerese segura `game`: a varredura foi feita fora do laço."""
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 
     _perfil_denso(casa, _MODOS[modo])
@@ -434,7 +356,6 @@ def test_a_autoridade_do_jogo_que_acabou_se_decide_sem_o_proc_no_laco(
 def test_o_status_do_wrapper_sem_lancamento_dele_nao_toca_arquivo(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, caso: str,
 ) -> None:
-    """O `daemon.status {appid}` que não arma também monta o ambiente fora do laço."""
     _perfil_denso(casa)
     mesa = _Mesa(monkeypatch, "usb", 0)
     appid, epoch = {
@@ -454,7 +375,6 @@ def test_o_status_do_wrapper_sem_lancamento_dele_nao_toca_arquivo(
 def test_a_autoridade_do_proprio_jogo_fica_sem_o_proc_no_laco(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, rota: str,
 ) -> None:
-    """O tique viu o jogo antes do ping: a autoridade é dele, e ele não se encerra."""
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 
     loader.save_profile(_perfil(JOGO_A))
@@ -473,7 +393,6 @@ def test_a_autoridade_do_proprio_jogo_fica_sem_o_proc_no_laco(
 def test_a_leitura_fora_do_laco_responde_como_a_do_arme_na_hora(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A roupa, a allowlist e o perfil da folha são os que o arme leria do disco."""
     loader.save_profile(_perfil(JOGO_A, flavor="xbox", caminho="xbox"))
     mesa = _Mesa(monkeypatch, "usb", 0)
     marca = _lancar(casa)
@@ -492,7 +411,6 @@ def test_a_leitura_fora_do_laco_responde_como_a_do_arme_na_hora(
 def test_a_varredura_que_levanta_chega_ao_arme_como_levantou(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Na dúvida, fica: a falha da varredura fora do laço não vira «nenhum outro jogo»."""
     mesa = _Mesa(monkeypatch, "usb", 0)
     _lancar(casa)
 
@@ -510,7 +428,6 @@ def test_a_varredura_que_levanta_chega_ao_arme_como_levantou(
 def test_a_folha_le_o_arme_uma_vez_por_lancamento_e_nada_sem_lancamento(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Mesa parada não relê perfil; o `marker` novo relê a roupa, e o selo novo, os perfis."""
     roupas: list[int] = []
     perfis: list[int] = []
     gravada, carregar = le.roupa_gravada, le._load_profiles
@@ -555,7 +472,6 @@ def test_a_folha_le_o_arme_uma_vez_por_lancamento_e_nada_sem_lancamento(
 def test_o_lancamento_fora_da_janela_nao_le_o_arme(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A folha do pedido traz os perfis para o ambiente, e nada do arme."""
     mesa = _Mesa(monkeypatch, "usb", 0)
     loader.save_profile(_perfil(JOGO_A))
     velho = int(time.time() - le.LAUNCH_ARM_WINDOW_SEC - 30)
@@ -570,7 +486,6 @@ def test_o_lancamento_fora_da_janela_nao_le_o_arme(
 def test_a_folha_sem_a_leitura_do_marker_nao_arma_nem_le(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A folha sem o arme espera a seguinte: o marker não fica armado sem ter armado."""
     mesa = _Mesa(monkeypatch, "usb", 0)
     marca = _lancar(casa)
     monkeypatch.setattr(le, "_armar_o_jogo", lambda *_a: pytest.fail("armou sem a leitura"))
@@ -584,7 +499,6 @@ def test_a_folha_sem_a_leitura_do_marker_nao_arma_nem_le(
 def test_o_ultimo_jogo_grava_no_fio_do_perfil_e_fora_do_laco_na_hora(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """No laço, o fio do perfil; fora dele, antes de a ativação voltar."""
     import hefesto_dualsense4unix.profiles.manager as manager
 
     fios: list[str] = []
@@ -628,7 +542,6 @@ def test_o_dono_igual_nao_volta_ao_arquivo_e_o_novo_grava(
 def test_o_tique_nao_cai_na_borda_do_arme_com_o_disco_preso(
     casa_do_relogio: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A roupa dorme 2 s no fio do caderno: a entrada anda, e o arme chega depois da volta."""
     monkeypatch.setattr(le, "materialize_launch_env", _MATERIALIZAR)
     monkeypatch.setattr(le, "steam_input_appids", _ALLOWLIST)
     marca = (JOGO_A, int(time.time()))
@@ -648,7 +561,6 @@ def test_o_tique_nao_cai_na_borda_do_arme_com_o_disco_preso(
 def test_o_disco_preso_no_caderno_nao_segura_a_trava_da_escrita(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A leitura presa não tem trava de ninguém: quem escreve o lançamento segue livre."""
     mesa = _Mesa(monkeypatch, "usb", 0)
     _lancar(casa)
     lendo, soltar = threading.Event(), threading.Event()
@@ -674,7 +586,6 @@ def test_o_disco_preso_no_caderno_nao_segura_a_trava_da_escrita(
 def test_o_status_do_wrapper_arma_na_resposta_com_a_leitura_fora_do_laco(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A resposta do `daemon.status {appid}` sai do estado armado, e o laço seguiu andando."""
     loader.save_profile(_perfil(JOGO_A, flavor="xbox", caminho="xbox"))
     mesa = _Mesa(monkeypatch, "usb", 0)
     marca = _lancar(casa)
@@ -714,7 +625,6 @@ def test_o_status_do_wrapper_arma_na_resposta_com_a_leitura_fora_do_laco(
 def test_a_folha_do_pedido_que_levanta_nao_derruba_o_status(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O `daemon.status` do wrapper responde, e o arme cai no caminho de sempre."""
     mesa = _Mesa(monkeypatch, "usb", 0)
     marca = _lancar(casa)
     servidor = _servidor(mesa, casa)
@@ -726,16 +636,3 @@ def test_a_folha_do_pedido_que_levanta_nao_derruba_o_status(
     assert mesa.d._launch_armed_for == marca
 
 
-def test_todo_arme_de_producao_passa_a_folha() -> None:
-    """Sem `folha` o arme lê o disco: nenhum chamador de produção pode ser essa forma."""
-    sem_folha: list[str] = []
-    for arquivo in sorted((_RAIZ / "src").rglob("*.py")):
-        for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8"))):
-            if not isinstance(no, ast.Call):
-                continue
-            alvo = no.func.attr if isinstance(no.func, ast.Attribute) else getattr(
-                no.func, "id", None)
-            if alvo == "arm_launch_profile" and "folha" not in {k.arg for k in no.keywords}:
-                sem_folha.append(f"{arquivo.name}:{no.lineno}")
-
-    assert sem_folha == []

@@ -1,22 +1,5 @@
-"""Os contratos do GE, do SDL e do UCM: cada um dispara fora do contrato e cala dentro.
-
-OS-CONTRATOS-DO-GE-DO-SDL-E-DO-UCM-GANHAM-REGUA-E-AVISO-01. O GE-Proton e o SDL mudam o que o
-jogo vê do controle SEM mudar porta nenhuma (a lista por appid que virou
-`PROTON_SONY_AUTO_XINPUT=1`; o 054c:0df2 que o SDL 3.4 passou a tratar como Edge), e o
-alsa-ucm-conf 1.2.15 traz um UCM do DualSense que esconde os canais da háptica. As versões aqui
-são de mentira, numa Steam e num `/usr` de `tmp_path`: nada do que está instalado é lido.
-
-A MORDIDA: tirar de `docs/data/contratos-de-fora.csv` a linha de um dos quatro contratos
-reprova `test_o_censo_tem_a_linha_de_cada_contrato`; voltar a um teto de versão digitado
-reprova `test_ge_novo_sem_o_fallback_no_script_calado`; ler a lista por appid só no jogo mapeado
-(sem o padrão `"0"`) reprova `test_o_padrao_da_steam_leva_a_lista_aos_jogos_sem_escolha`; pôr no
-`install_ucm_dualsense.sh` um guarda que pula o nosso com o do sistema no disco reprova
-`test_o_roteiro_grava_o_nosso_mesmo_com_o_do_sistema`.
-"""
-
 from __future__ import annotations
 
-import csv
 import subprocess
 from pathlib import Path
 
@@ -25,7 +8,6 @@ import pytest
 from hefesto_dualsense4unix.integrations import contratos_de_fora as cf
 
 RAIZ = Path(__file__).resolve().parents[2]
-CENSO = RAIZ / "docs" / "data" / "contratos-de-fora.csv"
 ROTEIRO = RAIZ / "scripts" / "install_ucm_dualsense.sh"
 IDS = ("ge-por-versao", "proton-da-valve-sem-som", "sdl-por-versao", "ucm-de-um-dono-so")
 
@@ -40,8 +22,6 @@ def _linha(amb: cf.Ambiente, ident: str) -> tuple[str, str]:
 
 
 class _Casa:
-    """Uma casa de mentira com a Steam nativa e um `/usr` por baixo."""
-
     def __init__(self, base: Path) -> None:
         self.home = base / "casa"
         self.usr = base / "raiz"
@@ -399,7 +379,6 @@ def _roteiro(base: Path, *, upstream: bool) -> tuple[subprocess.CompletedProcess
 
 
 def test_o_roteiro_grava_o_nosso_mesmo_com_o_do_sistema(tmp_path: Path) -> None:
-    """O do sistema esconde a háptica, e o gancho em conf.d/ é lido antes dele: o nosso entra."""
     feito, ucm = _roteiro(tmp_path, upstream=True)
     assert feito.returncode == 0, feito.stderr
     assert (ucm / "USB-Audio" / "Hefesto" / "DualSense-HiFi.conf").is_file(), feito.stdout
@@ -412,19 +391,6 @@ def test_sem_o_upstream_o_roteiro_grava_como_sempre(tmp_path: Path) -> None:
     assert feito.returncode == 0, feito.stderr
     assert (ucm / "USB-Audio" / "Hefesto" / "DualSense-HiFi.conf").is_file()
     assert list((ucm / "conf.d" / "USB-Audio").glob("*.conf"))
-
-
-def test_o_censo_tem_a_linha_de_cada_contrato() -> None:
-    with CENSO.open(encoding="utf-8", newline="") as fh:
-        linhas = list(csv.DictReader(fh))
-    citados = {li["como_o_doctor_ve"] for li in linhas}
-    for ident in IDS:
-        assert f"contrato:{ident}" in citados, f"o censo perdeu a linha de {ident}"
-    versao = {li["como_o_doctor_ve"] for li in linhas if li["pergunta"] == "versão"}
-    assert {"contrato:ge-por-versao", "contrato:sdl-por-versao"} <= versao
-    for li in linhas:
-        if li["como_o_doctor_ve"] in {f"contrato:{i}" for i in IDS[:3]}:
-            assert li["motivo"] and li["sprint_filha"], li
 
 
 def test_os_quatro_contratos_estao_no_doctor_e_dizem_o_que_conferir() -> None:

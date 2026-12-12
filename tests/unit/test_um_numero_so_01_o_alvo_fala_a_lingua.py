@@ -1,21 +1,3 @@
-"""UM-NUMERO-SO-01 — o daemon e as lâmpadas param de discordar sobre quem é quem.
-
-**A MEDIÇÃO QUE ORIGINOU ISTO, 18/09/2026, na máquina de teste com os quatro
-DualSense ligados pelo rádio.** Pintei um controle de cada cor pelo
-``controller.target.set {index}`` e perguntei o que se via. A resposta de quem olhou, e
-o instrumento que lê ``/sys/class/leds/*:white:player-N`` depois, concordaram::
-
-    índice do daemon   0=vermelho  1=azul   2=roxo   3=branco
-    lâmpada acesa      2=vermelho  1=azul   3=roxo   4=branco
-
-Duas listas sobre a mesma mesa. Quem traduzisse "o Controle 1" de quem usa para
-``index=0`` mandaria a cor para o controle que acende **jogador 2**.
-
-As três réguas deste arquivo travam as três pontas da cura, e cada uma MORDE:
-a faixa sintética que morava na fila de quem usa desde 22/08, o número que o
-``controller.list`` não publicava, e a língua que o ``target.set`` não falava.
-"""
-
 from __future__ import annotations
 
 import json
@@ -55,7 +37,6 @@ _FILA_PODRE = {
 
 
 def test_o_dono_conhece_as_faixas_locais_nas_duas_grafias() -> None:
-    """As três faixas continuam na lista; só as de endereço LOCAL são lixo."""
     assert FAIXAS_SINTETICAS == ("aabbcc", "02fe00", "e8473a")
     for faixa in ("aabbcc", "02fe00"):
         colada = f"{faixa}000001"
@@ -67,7 +48,6 @@ def test_o_dono_conhece_as_faixas_locais_nas_duas_grafias() -> None:
 
 
 def test_o_gesto_nao_tira_da_fila_o_endereco_universal(tmp_path) -> None:
-    """A MORDIDA da faixa universal: um controle em ``e8:47:3a`` sobrevive."""
     import json as _json
     import sys
 
@@ -93,7 +73,6 @@ def test_o_gesto_nao_tira_da_fila_o_endereco_universal(tmp_path) -> None:
 
 
 def test_endereco_real_nunca_e_lixo() -> None:
-    """Um DualSense que dormiu seis meses continua tendo lugar na fila."""
     for real in (f"{_REAL}01", f"{_REAL}fe", f"{_REAL}aa", f"{_REAL}bb"):
         assert not e_endereco_sintetico(real), real
     assert not e_endereco_sintetico("")
@@ -101,14 +80,12 @@ def test_endereco_real_nunca_e_lixo() -> None:
 
 
 def test_o_produto_nao_expurga_a_faixa_na_leitura_da_fila() -> None:
-    """O RECUO, travado: `order_entries` devolve tudo, inclusive a fixture."""
     assert len(order_entries(_FILA_PODRE)) == 8
     payload = merged_order_payload(_FILA_PODRE, "external", {f"{_REAL}e1": 1})
     assert len([e for e in payload if e["kind"] == KIND_DUALSENSE]) == 8
 
 
 def test_o_gesto_do_portao_tira_a_fixture_e_preserva_o_resto(tmp_path) -> None:
-    """A CURA, onde ficou: um gesto explícito, com dono."""
     import json as _json
     import sys
 
@@ -128,7 +105,6 @@ def test_o_gesto_do_portao_tira_a_fixture_e_preserva_o_resto(tmp_path) -> None:
 
 
 def test_o_gesto_nao_toca_arquivo_limpo(tmp_path) -> None:
-    """Sem sujeira, nenhuma escrita: um os.replace por boot perde arquivo."""
     import json as _json
     import sys
 
@@ -151,7 +127,6 @@ def test_o_gesto_nao_toca_arquivo_limpo(tmp_path) -> None:
 
 
 def test_mordida_da_ponta_1_sem_o_gesto_a_fila_podre_fica(tmp_path) -> None:
-    """Arranca o gesto: o arquivo continua com os oito, como estava na máquina de teste."""
     import json as _json
 
     alvo = tmp_path / "controllers.json"
@@ -161,8 +136,6 @@ def test_mordida_da_ponta_1_sem_o_gesto_a_fila_podre_fica(tmp_path) -> None:
 
 
 class _MesaDoUsuario:
-    """A mesa MEDIDA: quatro controles, índice e jogador em ordens diferentes."""
-
     MESA = (
         (f"{_REAL}01", 0, 2),
         (f"{_REAL}02", 1, 1),
@@ -194,7 +167,6 @@ class _RegistroDaFila:
 
 @pytest.fixture
 def handlers():
-    """Os handlers com o dublê, sem daemon nem aparelho."""
     from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
     class _Daemon:
@@ -210,7 +182,6 @@ def handlers():
 
 @pytest.mark.asyncio
 async def test_o_list_publica_o_mesmo_numero_que_a_lampada(handlers) -> None:
-    """A PONTA 2: quem lê a lista vê o número, não só o índice."""
     r = await handlers._handle_controller_list({})
     por_indice = {c["index"]: c for c in r["controllers"]}
     assert por_indice[0]["numero"] == 2, "o índice 0 acende jogador 2 na mesa"
@@ -222,7 +193,6 @@ async def test_o_list_publica_o_mesmo_numero_que_a_lampada(handlers) -> None:
 
 @pytest.mark.asyncio
 async def test_mordida_da_ponta_2_o_indice_sozinho_mente(handlers) -> None:
-    """Sem o carimbo, o único número publicado seria o índice — e ele mente."""
     r = await handlers._handle_controller_list({})
     indices_mais_um = [c["index"] + 1 for c in r["controllers"]]
     numeros = [c["numero"] for c in r["controllers"]]
@@ -233,7 +203,6 @@ async def test_mordida_da_ponta_2_o_indice_sozinho_mente(handlers) -> None:
 
 @pytest.mark.asyncio
 async def test_o_alvo_aceita_o_numero_que_o_usuario_ve(handlers) -> None:
-    """A PONTA 3: «Controle 1» mira o controle que ACENDE 1, não o índice 0."""
     r = await handlers._handle_controller_target_set({"jogador": 1})
     assert handlers.controller.alvo == 1, "o jogador 1 é o índice 1 nesta mesa"
     assert r["target_index"] == 1
@@ -247,7 +216,6 @@ async def test_o_alvo_aceita_o_endereco(handlers) -> None:
 
 @pytest.mark.asyncio
 async def test_o_indice_continua_valendo_byte_a_byte(handlers) -> None:
-    """Ninguém que já falava por índice pode quebrar."""
     r = await handlers._handle_controller_target_set({"index": 3})
     assert handlers.controller.alvo == 3
     assert r == {"status": "ok", "target_index": 3}
@@ -257,14 +225,12 @@ async def test_o_indice_continua_valendo_byte_a_byte(handlers) -> None:
 
 @pytest.mark.asyncio
 async def test_dois_alvos_juntos_recusam_em_vez_de_escolher(handlers) -> None:
-    """Escolher em silêncio é como um clique do usuário vai parar no aparelho errado."""
     with pytest.raises(ValueError, match="UM alvo só"):
         await handlers._handle_controller_target_set({"index": 0, "jogador": 1})
 
 
 @pytest.mark.asyncio
 async def test_numero_fora_da_mesa_recusa_e_nao_pinta_os_quatro(handlers) -> None:
-    """A recusa é a cura: cair no broadcast pintaria todos num gesto de um."""
     with pytest.raises(ValueError, match="não há Controle 9"):
         await handlers._handle_controller_target_set({"jogador": 9})
     assert handlers.controller.alvo is None, "o alvo não pode ter virado broadcast"
@@ -278,8 +244,7 @@ async def test_endereco_fora_da_mesa_recusa(handlers) -> None:
 
 
 def test_a_fila_podre_desta_regua_e_a_fila_medida() -> None:
-    """Guarda de anonimato: a prova usa a faixa sintética, nunca o MAC real."""
-    from tests.unit.test_docs_mac_anonimato import _OUIS_COLADOS
+    from tests.unit.apoio_docs_mac_anonimato import _OUIS_COLADOS
 
     bruto = json.dumps(_FILA_PODRE).lower()
     for oui in _OUIS_COLADOS:
@@ -289,8 +254,6 @@ def test_a_fila_podre_desta_regua_e_a_fila_medida() -> None:
 
 
 class _BackendDeMentira:
-    """O `_handle_for` real, com os handles e os locks de mentira."""
-
     def __init__(self) -> None:
         import threading
 
@@ -314,13 +277,11 @@ def _backend():
 
 
 def test_sem_endereco_e_sem_alvo_cai_no_primario() -> None:
-    """O caso de quem tem um controle só — e ele NÃO pode mudar."""
     b = _backend()
     assert b._handle_for(None) == "handle-do-1"
 
 
 def test_sem_endereco_o_alvo_de_saida_ganha_do_primario() -> None:
-    """A CURA: apontar para o jogador 2 e mandar `mic.set` mexe no 2."""
     b = _backend()
     b._output_target_key = "k2"
     assert b._handle_for(None) == "handle-do-2"
@@ -333,14 +294,12 @@ def test_o_endereco_explicito_continua_vencendo_tudo() -> None:
 
 
 def test_alvo_que_saiu_da_mesa_cai_no_primario_em_vez_de_sumir() -> None:
-    """O controle apontado caiu do rádio: o ato vai para o primário, não some."""
     b = _backend()
     b._output_target_key = "k9-que-nao-existe"
     assert b._handle_for(None) == "handle-do-1"
 
 
 def test_mordida_da_ponta_4_sem_o_alvo_o_ato_vai_para_o_primario() -> None:
-    """Arranca a consulta ao alvo: volta o defeito medido no aparelho."""
     b = _backend()
     b._output_target_key = "k2"
     antigo = b._handles.get(b._primary_key)

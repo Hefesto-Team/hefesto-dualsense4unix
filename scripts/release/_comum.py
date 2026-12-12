@@ -1,10 +1,3 @@
-"""O que os scripts de `scripts/release/` repartem: a raiz, o git e o fecho de cada corrida.
-
-O contrato de toda ferramenta da casa: idempotente (a segunda corrida não muda nada), `--conferir`
-(diz o que faria e sai 1 quando faria alguma coisa), o resumo numa linha na primeira linha da
-saída e o detalhe depois (ou em `--detalhe ARQ`). Se `HEFESTO_RECIBOS` aponta uma pasta, a corrida
-limpa grava ali um recibo `<passo>.<árvore>` com o resumo.
-"""
 from __future__ import annotations
 
 import os
@@ -22,7 +15,6 @@ def raiz_de(texto: str | None) -> Path:
 
 
 def git(raiz: Path, *args: str, ok: bool = False) -> str:
-    """A saída do git em `raiz`; falha com a mensagem dele, a não ser que `ok` aceite o erro."""
     r = subprocess.run(
         ["git", "-C", str(raiz), *args], capture_output=True, text=True, check=False
     )
@@ -36,13 +28,11 @@ def como_tupla(numero: str) -> tuple[int, ...]:
 
 
 def comparavel(numero: str) -> tuple[int, ...]:
-    """A versão com zeros à direita até quatro casas: `0.9.5` e `0.9.5.0` valem o mesmo."""
     t = como_tupla(numero)
     return t + (0,) * (4 - len(t))
 
 
 def tags_da_serie(raiz: Path, serie: str) -> list[str]:
-    """As versões (sem o `v`) das tags que começam pela série, da menor para a maior. A tag da própria série (`v0.9.5` na série «0.9.5») entra: é de onde a série parte."""
     prefixo = como_tupla(serie)
     achadas = []
     for linha in git(raiz, "tag", "--list", "v*").split():
@@ -53,7 +43,6 @@ def tags_da_serie(raiz: Path, serie: str) -> list[str]:
 
 
 def serie_do_arquivo(raiz: Path) -> str:
-    """A linha `serie:` do bloco `release:` de `.github/repositorio.yml` (a série é decisão de quem mantém)."""
     arq = raiz / ".github" / "repositorio.yml"
     if not arq.is_file():
         raise SystemExit(f"sem {arq}: a série da versão mora no bloco `release:` dele")
@@ -71,7 +60,6 @@ def serie_do_arquivo(raiz: Path) -> str:
 
 
 def encerrar(passo: str, raiz: Path, codigo: int, resumo: str, detalhe: list[str], arquivo: Path | None) -> int:
-    """O resumo numa linha; o detalhe em `arquivo` (ou depois do resumo); o recibo se a corrida foi limpa."""
     print(resumo)
     texto = "\n".join(detalhe)
     if arquivo is not None:

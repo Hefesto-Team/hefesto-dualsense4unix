@@ -1,5 +1,3 @@
-"""Os arquivos da casa pela assinatura do ``stat`` — O-REPOUSO-ESPERA-O-EVENTO-01."""
-
 from __future__ import annotations
 
 import contextlib
@@ -20,7 +18,6 @@ JANELA_DO_RECEM_GRAVADO_S = 2.0
 
 
 def assinatura(caminho: str | os.PathLike[str]) -> Assinatura | None:
-    """A assinatura do arquivo por ``stat``, sem abrir nada; None = ausente."""
     try:
         st = os.stat(caminho)
     except OSError:
@@ -40,8 +37,6 @@ def _sem_trava() -> AbstractContextManager[object]:
 
 
 class LeituraPelaAssinatura(Generic[T]):
-    """O conteúdo decodificado de cada arquivo, relido só quando a assinatura muda."""
-
     def __init__(
         self,
         decodificar: Callable[[Path], T],
@@ -64,11 +59,6 @@ class LeituraPelaAssinatura(Generic[T]):
         trava: Callable[[], AbstractContextManager[object]] | None = None,
         copiar: bool = True,
     ) -> T:
-        """O valor do arquivo: o guardado se a assinatura é a mesma, senão lê.
-
-        ``copiar=False`` devolve o próprio guardado, para quem só consulta e nunca o edita:
-        a cópia protege o guardado de quem muda o valor, e quem só lê não precisa pagar pela cópia.
-        """
         entregar = self._copiar if copiar else (lambda v: v)
         chave = os.fspath(caminho)
         agora = assinatura(chave)
@@ -88,14 +78,12 @@ class LeituraPelaAssinatura(Generic[T]):
         return entregar(valor)
 
     def manter_so(self, caminhos: Iterable[str | os.PathLike[str]]) -> None:
-        """Esquece os arquivos que não estão em ``caminhos`` (a pasta perdeu um)."""
         ficam = {os.fspath(c) for c in caminhos}
         with self._trava:
             for chave in [c for c in self._guardados if c not in ficam]:
                 del self._guardados[chave]
 
     def esquecer(self) -> None:
-        """Joga fora tudo o que se guardou."""
         with self._trava:
             self._guardados.clear()
 

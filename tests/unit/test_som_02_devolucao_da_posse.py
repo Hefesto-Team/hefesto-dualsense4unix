@@ -1,4 +1,3 @@
-"""SOM-02 (E3) — a devolução da posse do alto-falante, o irmão do `mic release`."""
 from __future__ import annotations
 
 import asyncio
@@ -29,7 +28,6 @@ MAC2 = "aabbcc000002"
 
 
 def _handle_real() -> Any:
-    """Handle da pydualsense sem device — só o estado que o builder lê."""
     from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
 
     from hefesto_dualsense4unix.core.backend_pydualsense import _PinnedPyDualSense
@@ -52,7 +50,6 @@ def _handle_real() -> Any:
 
 
 def _backend_com_dois() -> tuple[Any, Any, Any]:
-    """`PyDualSenseController` real com dois handles reais e sem hardware."""
     from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController
     from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
@@ -67,7 +64,6 @@ def _backend_com_dois() -> tuple[Any, Any, Any]:
 
 class TestBackendDevolveAPosse:
     def test_release_zera_os_bits_de_audio_do_report(self) -> None:
-        """A prova no FIO: depois da devolução o flag0 sai sem áudio nenhum."""
         inst, h1, _h2 = _backend_com_dois()
         assert inst.set_speaker_volume(180, uniq=MAC1) is True
         common = h1._build_common(rumble_asserted=False)
@@ -89,7 +85,6 @@ class TestBackendDevolveAPosse:
         assert h1._volumes_audio == [None, None, None, None]
 
     def test_muted_false_depois_do_release_nao_reabre_a_posse(self) -> None:
-        """A MORDIDA da entrega: sem a limpeza da preferência, isto reabre."""
         inst, h1, _h2 = _backend_com_dois()
         inst.set_speaker_volume(180, uniq=MAC1)
         inst.release_speaker_volume(uniq=MAC1)
@@ -101,7 +96,6 @@ class TestBackendDevolveAPosse:
         assert common[0] & rep.VALID_FLAG0_AUDIO_MASK == 0
 
     def test_mudo_como_primeira_escrita_e_recusado(self) -> None:
-        """Armadilha 2, na raiz: sem volume conhecido, `muted` não escreve nada."""
         inst, h1, _h2 = _backend_com_dois()
         assert inst.set_speaker_volume(muted=True, uniq=MAC1) is False
         assert inst.set_speaker_volume(muted=False, uniq=MAC1) is False
@@ -110,7 +104,6 @@ class TestBackendDevolveAPosse:
         assert inst.speaker_state_for(MAC1) is None
 
     def test_com_volume_conhecido_o_par_mudo_desmudo_funciona(self) -> None:
-        """O outro lado da guarda: com volume de verdade, o par sobrevive."""
         inst, _h1, _h2 = _backend_com_dois()
         inst.set_speaker_volume(180, uniq=MAC1)
         assert inst.set_speaker_volume(muted=True, uniq=MAC1) is True
@@ -136,7 +129,6 @@ class TestBackendDevolveAPosse:
         assert h2._volumes_audio[1] == 90
 
     def test_release_de_controle_inexistente_devolve_false(self) -> None:
-        """Pedido que cai no vazio tem de se declarar — não pode virar "ok"."""
         inst, _h1, _h2 = _backend_com_dois()
         assert inst.release_speaker_volume(uniq="aabbcc0000ff") is False
 
@@ -159,14 +151,6 @@ class TestBackendDevolveAPosse:
 
 
 class _ControllerComSpeaker(FakeController):
-    """Dublê de transporte com a ARITMÉTICA real do backend por dentro.
-
-    O que interessa provar aqui é a cadeia — IPC -> serviço -> handle -> estado
-    publicado —, e um dublê que só guardasse o pedido passaria com a cura
-    arrancada. Por isso os três métodos de áudio delegam a um
-    `PyDualSenseController` de verdade com handles reais.
-    """
-
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.real, self.h1, self.h2 = _backend_com_dois()
@@ -205,7 +189,6 @@ def isolated_profiles_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pa
 
 @pytest.fixture
 async def daemon_vivo(tmp_path: Path, isolated_profiles_dir: Path) -> Any:
-    """`IpcServer` real ouvindo num socket de teste, com dois controles."""
     fc = _ControllerComSpeaker(transport="usb")
     fc.connect()
     fc.describe_controllers = lambda: [  # type: ignore[method-assign]
@@ -243,8 +226,6 @@ async def daemon_vivo(tmp_path: Path, isolated_profiles_dir: Path) -> Any:
 
 
 async def _chamar(socket_path: Path, metodo: str, params: Any = None) -> Any:
-    """O prazo é o da suíte: o daemon em processo divide a CPU com as outras vagas, e o prazo curto
-    do produto (o do `IpcClient`) reprovava a chamada com a máquina cheia."""
     async with IpcClient.connect(socket_path, timeout=PRAZO_DA_SUITE_S) as client:
         return await client.call(metodo, params or {}, timeout=PRAZO_DA_SUITE_S)
 
@@ -257,14 +238,10 @@ def _entrada(payload: dict[str, Any], uniq: str) -> dict[str, Any]:
 
 
 class TestReleaseNoProtocolo:
-    """Entra pelo FIO: método não roteado é chamada que não existe."""
-
     @pytest.mark.asyncio
     async def test_a_chamada_do_teste_nao_usa_o_prazo_do_produto(
         self, daemon_vivo: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Com a CPU tomada, a resposta passa do prazo curto do produto; o teste não depende dele.
-        O prazo do método e o da conexão viram 1 µs e a chamada ainda chega."""
         from hefesto_dualsense4unix.cli import ipc_client
 
         monkeypatch.setattr(ipc_client, "_prazo_do_metodo", lambda _m: 1e-6)
@@ -273,7 +250,6 @@ class TestReleaseNoProtocolo:
 
     @pytest.mark.asyncio
     async def test_a_chave_speaker_some_do_estado(self, daemon_vivo: Any) -> None:
-        """MORDIDA da porta acima do handle."""
         env = daemon_vivo
         await _chamar(env.socket, "speaker.set", {"volume": 180, "uniq": MAC1})
         payload = await _chamar(env.socket, "daemon.state_full")
@@ -296,7 +272,6 @@ class TestReleaseNoProtocolo:
     async def test_muted_false_depois_do_release_e_recusado_com_o_caminho(
         self, daemon_vivo: Any
     ) -> None:
-        """MORDIDA da guarda no handler: sem a guarda não há recusa, só um status."""
         env = daemon_vivo
         await _chamar(env.socket, "speaker.set", {"volume": 180, "uniq": MAC1})
         await _chamar(env.socket, "speaker.set", {"release": True, "uniq": MAC1})
@@ -322,7 +297,6 @@ class TestReleaseNoProtocolo:
     async def test_release_com_volume_e_erro_de_validacao(
         self, daemon_vivo: Any
     ) -> None:
-        """A precedência decidida na sprint: a mistura NÃO tem vencedor."""
         env = daemon_vivo
         with pytest.raises(RuntimeError, match="não combina"):
             await _chamar(
@@ -336,7 +310,6 @@ class TestReleaseNoProtocolo:
 
     @pytest.mark.asyncio
     async def test_release_false_nao_devolve_nada(self, daemon_vivo: Any) -> None:
-        """`release: false` é ausência, e ausência combina com volume."""
         env = daemon_vivo
         res = await _chamar(
             env.socket, "speaker.set", {"release": False, "volume": 90, "uniq": MAC1}
@@ -356,7 +329,6 @@ class TestReleaseNoProtocolo:
     async def test_backend_sem_o_metodo_recusa_com_motivo(
         self, daemon_vivo: Any
     ) -> None:
-        """Backend antigo/dublê: a ausência do método é dita, não engolida."""
         env = daemon_vivo
         env.fc.release_speaker_volume = None  # type: ignore[assignment]
         with pytest.raises(RuntimeError, match="backend sem suporte a devolução"):
@@ -371,8 +343,6 @@ class TestReleaseNoProtocolo:
 
 
 class TestPonteDaJanela:
-    """`app/ipc_bridge.py` — a assinatura acordada com a frente da interface."""
-
     def test_release_manda_a_chave_e_o_uniq(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -391,7 +361,6 @@ class TestPonteDaJanela:
     def test_volume_continua_indo_explicito(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Armadilha 1: a ponte nunca pode mandar payload vazio."""
         from hefesto_dualsense4unix.app import ipc_bridge
 
         vistos: list[dict[str, Any]] = []
@@ -415,7 +384,6 @@ class TestPonteDaJanela:
 def cli_no_socket(
     daemon_vivo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> Any:
-    """Aponta o CLI para o socket do daemon de teste e espiona o despacho."""
     env = daemon_vivo
     monkeypatch.setattr(
         "hefesto_dualsense4unix.cli.ipc_client.ipc_socket_path",
@@ -452,7 +420,6 @@ class TestCliSpeaker:
 
     @pytest.mark.asyncio
     async def test_volume_em_porcentagem_vira_0_255(self, cli_no_socket: Any) -> None:
-        """60 % da linha de comando vira o MESMO cru que 60 % da janela."""
         from hefesto_dualsense4unix.cli import cmd_speaker
         from hefesto_dualsense4unix.core.speaker_scale import volume_do_percentual
 
@@ -484,7 +451,6 @@ class TestCliSpeaker:
     async def test_mute_sem_volume_conhecido_e_recusado_sem_ir_ao_fio(
         self, cli_no_socket: Any
     ) -> None:
-        """MORDIDA da guarda do CLI (a mesma da interface, armadilha 2)."""
         from hefesto_dualsense4unix.cli import cmd_speaker
 
         env = cli_no_socket
@@ -510,7 +476,6 @@ class TestCliSpeaker:
 
     @pytest.mark.asyncio
     async def test_status_nao_escreve_nada(self, cli_no_socket: Any) -> None:
-        """`status` é leitura: nenhum `speaker.set` pode sair dele."""
         from hefesto_dualsense4unix.cli import cmd_speaker
 
         env = cli_no_socket
@@ -529,7 +494,6 @@ class TestCliSpeaker:
     def test_daemon_offline_sai_com_erro(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Sem daemon não há como mexer no volume — dizer isso é a resposta."""
         from hefesto_dualsense4unix.cli import cmd_speaker
 
         monkeypatch.setattr(
@@ -541,7 +505,6 @@ class TestCliSpeaker:
         assert exc.value.exit_code == 3
 
     def test_o_comando_esta_registrado_no_cli(self) -> None:
-        """O verbo tem de existir no app Typer — sem isso nada acima é alcançável."""
         from hefesto_dualsense4unix.cli.app import app
 
         nomes = {
@@ -552,10 +515,7 @@ class TestCliSpeaker:
 
 
 class TestDocumentoDoProtocolo:
-    """Contrato de texto (padrão do repo): o que a sprint mediu tem de estar lá."""
-
     def _texto(self) -> str:
-        """O documento com o espaçamento NORMALIZADO."""
         raiz = Path(__file__).resolve().parents[2]
         bruto = (raiz / "docs" / "protocol" / "ipc-unix-socket.md").read_text(
             encoding="utf-8"

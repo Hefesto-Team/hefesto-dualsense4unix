@@ -1,18 +1,3 @@
-"""Microfone do DualSense na aba Status (S2): selo ATIVO/MUDO + medidor.
-
-Sem controle conectado não existe source de áudio para medir, então tudo é
-dublê: o `pactl` vira uma string de saída e o `parec`, um objeto com
-`stdout.read()`. O que estes testes travam:
-
-  * a atribuição source -> controle é CONSERVADORA: dois DualSense no cabo
-    publicam sources indistinguíveis pelo nome, e mostrar o mic do controle
-    errado é pior que não mostrar nenhum;
-  * o selo só existe com o mute LIDO — `None` não vira "ATIVO";
-  * sair da aba Status derruba a captura (o `parec` não fica segurando o
-    microfone da usuária com ninguém olhando);
-  * nada aqui levanta: sem `pactl`/`parec`/source, a leitura é None e o
-    módulo some, na linha do tema que abre sem CSS.
-"""
 from __future__ import annotations
 
 import array
@@ -50,7 +35,6 @@ def test_fontes_dualsense_pega_so_a_captura_do_controle() -> None:
 
 
 def test_monitor_de_saida_nunca_entra() -> None:
-    """`.monitor` é o áudio que SAI pelo alto-falante do controle."""
     saida = (
         "12\talsa_output.usb-Sony_Interactive_Entertainment_Wireless_Controller-00."
         "analog-stereo.monitor\tPipeWire\ts16le\tIDLE\n"
@@ -68,7 +52,6 @@ def test_um_controle_uma_fonte_casa() -> None:
 
 
 def test_dois_controles_no_cabo_nao_chutam() -> None:
-    """A string USB é a mesma nos dois; não há como distinguir pelo nome."""
     fontes = fontes_dualsense(_PACTL)
 
     assert escolher_fonte(fontes, "aabbcc010203", ["aabbcc010203", "aabbcc010204"]) is None
@@ -83,7 +66,6 @@ def test_fonte_bluez_casa_pelo_mac_mesmo_com_varios_controles() -> None:
 
 
 def test_nome_alsa_nunca_casa_por_acaso_com_um_mac() -> None:
-    """O "hex" que sobra de um nome ALSA é lixo de palavra, não MAC."""
     fontes = fontes_dualsense(_PACTL)
     assert escolher_fonte(fontes, "eae", ["eae", "outro"]) is None
 
@@ -93,7 +75,6 @@ def test_nome_alsa_nunca_casa_por_acaso_com_um_mac() -> None:
     [("Mute: yes", True), ("Mute: no", False), ("Mudo: não", None), ("", None)],
 )
 def test_muted_de_saida(saida: str, esperado: bool | None) -> None:
-    """A saída traduzida ("Mudo: não") vira None: é sinal de que o LC_ALL=C"""
     assert muted_de_saida(saida) is esperado
 
 
@@ -110,13 +91,11 @@ def test_rms_de_fundo_de_escala_e_um() -> None:
 
 
 def test_rms_de_bloco_truncado_nao_vira_pico() -> None:
-    """Um `read()` cortado no encerramento do `parec` não pode acender o"""
     assert rms_de_pcm_s16le(b"") == 0.0
     assert rms_de_pcm_s16le(b"\x01") == 0.0
 
 
 def test_escala_em_db_e_nao_linear() -> None:
-    """Escala linear é inútil num medidor de voz: fala normal ficaria em 3%"""
     meia_escala = nivel_para_fracao(rms_de_pcm_s16le(_pcm(16384)))
 
     assert 0.85 < meia_escala < 1.0
@@ -170,7 +149,6 @@ def test_captura_publica_nivel_e_mute() -> None:
 
 
 def test_captura_sem_parec_nao_levanta_e_nao_publica() -> None:
-    """Sem `parec` no PATH o módulo de microfone simplesmente não aparece."""
     publicados: list[Any] = []
     captura = _Captura(
         uniq="aa",
@@ -189,19 +167,16 @@ def test_captura_sem_parec_nao_levanta_e_nao_publica() -> None:
 
 @pytest.fixture(autouse=True)
 def _sem_conhecimento_de_usb(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Este arquivo NÃO sabe nada de USB — e agora diz isso em voz alta."""
     monkeypatch.setattr(mic_monitor, "usb_pai_por_uniq", lambda _uniqs, **_kw: {})
 
 
 def _esperar_capturas(abertos: list[str], quantas: int, limite_s: float = 5.0) -> None:
-    """Espera as capturas NASCEREM — abrem em thread, não no `reconciliar`."""
     limite = time.monotonic() + limite_s
     while len(abertos) < quantas and time.monotonic() < limite:
         time.sleep(0.002)
 
 
 def _monitor(saida_pactl: str = _PACTL) -> tuple[MicMonitor, list[str]]:
-    """Monitor com supervisora manual; `abertos` registra as sources pedidas."""
     abertos: list[str] = []
 
     def capturador(fonte: str) -> Any:
@@ -217,7 +192,6 @@ def _monitor(saida_pactl: str = _PACTL) -> tuple[MicMonitor, list[str]]:
 
 
 def test_aba_escondida_nao_captura_nada() -> None:
-    """A captura só existe com a aba Status à vista — não é otimização."""
     monitor, abertos = _monitor()
     monitor.set_controles(("aabbcc010203",))
 

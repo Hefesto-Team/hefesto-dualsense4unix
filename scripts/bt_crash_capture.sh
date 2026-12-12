@@ -74,16 +74,11 @@ case "${1:-}" in
         guardar_o_core_pattern
         install -d -m 755 "${SYSCTL_FILE%/*}"
         cat > "${SYSCTL_FILE}" <<'EOF'
-# hefesto-dualsense4unix — captura forense TEMPORÁRIA do crash do bluetoothd.
-# core_pattern é global do kernel; desligar com: bt_crash_capture.sh --off
 kernel.core_pattern=|/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h
 EOF
         sysctl --system >/dev/null 2>&1 || sysctl -p "${SYSCTL_FILE}" >/dev/null
         install -d -m 755 "${DROPIN_DIR}"
         cat > "${DROPIN_FILE}" <<'EOF'
-# hefesto-dualsense4unix — janela de diagnóstico do crash de heap (TEMPORÁRIO).
-# MALLOC_CHECK_=3 aborta limpo no ponto da corrupção; PERTURB_ suja memória
-# liberada para transformar use-after-free silencioso em crash visível.
 [Service]
 LimitCORE=infinity
 Environment=MALLOC_CHECK_=3
@@ -112,7 +107,7 @@ EOF
         printf 'POLÍTICA (RADIO-ABERTO-01/E7): o core do bluetoothd NUNCA sai desta máquina.\n'
         printf 'Ele contém todas as LinkKeys, LTKs e IRKs residentes, mais os MACs e nomes\n'
         printf 'de todos os aparelhos da casa. Para relatar upstream vai o BACKTRACE\n'
-        printf '(coredumpctl info), nunca o core. Ver docs/method/POLITICA-core-nunca-sai-da-maquina.md\n'
+        printf '(coredumpctl info), nunca o core.\n'
         ;;
     --off)
         rm -f "${SYSCTL_FILE}" "${DROPIN_FILE}"

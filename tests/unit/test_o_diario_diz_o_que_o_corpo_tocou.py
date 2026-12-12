@@ -1,9 +1,3 @@
-"""O diário diz o que o corpo tocou (O-DIARIO-DIZ-O-QUE-O-CORPO-TOCOU-01).
-
-A linha do minuto, a recusa com motivo, a borda do ouvido surdo e o ganho do cabo confirmado.
-Tudo com o ``Passo``, o ``AltoFalante`` e o ``DiarioDoCorpo`` do produto; só o relógio e o tocador
-são dublês.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -43,8 +37,6 @@ def _pcm(quadros: int, nivel: int = 12000) -> bytes:
 
 
 class _Alto:
-    """O ``tocar_o_corpo`` que responde o desfecho pedido para cada controle."""
-
     def __init__(self, recusas: dict[str, str] | None = None) -> None:
         self.recusas = recusas or {}
         self.tocados: list[str] = []
@@ -197,7 +189,6 @@ def test_a_continua_tambem_conta_a_recusa() -> None:
     ids=["os-quatro", "so-o-p3", "buraco-no-meio", "ordem-trocada"],
 )
 def test_a_linha_separa_cada_controle_com_o_proprio_motivo(mesa: tuple[str, ...]) -> None:
-    """A conexão não entra na conta: um motivo por controle, em qualquer lugar da mesa."""
     motivos = dict(zip(P, (dc.RECUSA_RADIO_CEDE, None, dc.RECUSA_SEM_ENDPOINT,
                            dc.RECUSA_FORCA_ZERO), strict=True))
     passo = _passo(_Alto({u: m for u, m in motivos.items() if m is not None}))
@@ -348,7 +339,6 @@ def test_o_ouvido_sem_fluxo_com_jogo_aberto_tambem_esta_surdo() -> None:
 
 
 def test_o_diario_escreve_fora_do_tique() -> None:
-    """O passo do diário é a tarefa dele: o tique de 60 Hz não fecha o minuto."""
     passo = _passo(_Alto())
     passo.jogo = True
     with structlog.testing.capture_logs() as linhas:
@@ -477,7 +467,6 @@ def test_o_doctor_sem_contas_nao_inventa_linha() -> None:
 async def test_o_laco_do_tato_anda_o_diario_fora_do_fio_dele(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O diário só escreve se alguém o anda: o laço de produção, em outro fio, até parar."""
     fios: list[threading.Thread] = []
     monkeypatch.setattr(tv, "PASSO_DO_DIARIO_S", 0.001)
     monkeypatch.setattr(

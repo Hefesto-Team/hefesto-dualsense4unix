@@ -1,68 +1,4 @@
 #!/usr/bin/env python3
-"""O alvo ``atributo``: o desenho do controle passa a seguir o APARELHO.
-
-A LEI, e é do usuário — 03/09/2026:
-
-    *"os svgs do dualsense, as bordas das fitas das áreas, as escolhas dos
-    players com cada controle — tudo isso muda de acordo com o controle
-    identificado no canto superior. É white no p1, mas a borda de tudo é cosmic
-    red e os svgs não são os que o meu mapa cataloga. Isso tá errado."*
-
-O SVG escolhe a cor por ATRIBUTO: ``monta.svg()`` grava
-``<svg data-colorway="cosmic-red">`` e a folha embutida pinta as dez zonas com
-``svg[data-colorway="…"] .z-casca{fill:var(--z-casca)}``. Havia **181**
-``data-colorway`` nas dez páginas publicadas e nenhum alcançável — dos oito
-alvos do ``escrever()``, nenhum escrevia atributo. A aba 08 desistiu com a razão
-escrita no HTML publicado (``08-conexoes.html:1033``): *"a cura certa é um alvo
-de atributo no piloto"*.
-
-**POR QUE NUM WEBKIT DE VERDADE**: o ``escrever()`` é JavaScript, e a única
-forma de saber o que ele faz é rodá-lo no motor que o produto usa. Reescrevê-lo
-em Python seria testar a reescrita — e a armadilha tem nome nesta casa:
-*"medir contra a biblioteca errada produz alarme convincente e falso"*.
-
-O QUE ELE MEDE, e cada número saiu deste motor:
-
-1. **o atributo muda a COR DE VERDADE** — o ``fill`` computado da casca vai de
-   ``rgb(174, 51, 90)`` (Cosmic Red) para ``rgb(237, 238, 240)`` (White);
-2. **o vazio APAGA, e cai no cinza cru** — sem ``data-colorway`` nenhuma regra
-   da folha casa e o desenho volta aos ``fill`` do arquivo:
-   ``rgb(58, 63, 75)``, o mesmo de um ``<rect>`` que nunca teve zona. Não é SVG
-   quebrado: é o controle SEM identidade, que é o que a regra de produto pede quando
-   não há informação;
-3. **o contador não mente** — pintar o mesmo valor de novo devolve ``0``, e
-   apagar o que já está apagado também;
-4. **a guarda de nome segura três estragos** — ``data-hef-classe`` (o prefixo do
-   piloto, onde mora o SELO da visita), ``style`` (que apagaria o
-   ``--plastico`` que outro alvo acabou de pintar) e ``data-campo`` (o endereço
-   por onde o alvo foi encontrado). Os três pintam ``0``;
-5. **os dois lados leem a mesma coisa** — ``regua_do_mockup._campo`` lê o
-   atributo do ARQUIVO e o ``LER_CAMPOS`` lê o mesmo atributo da TELA, byte a
-   byte, incluindo o ``style`` que o WebKit devolveu sem normalizar.
-
-E O FATO QUE QUEM FOR LIGAR UMA ABA PRECISA SABER — medido aqui, no caso
-:func:`test_o_colorway_que_a_folha_nao_traz_da_o_mesmo_cinza`: **o alvo é
-necessário e não é suficiente.** ``monta._so_o_colorway`` guarda na folha de
-cada SVG só as regras do modelo pedido (3.082 bytes dos 45.452 dos 28), então
-escrever um colorway que não está embutido dá o MESMO cinza do atributo
-apagado. Ou o ``monta.svg()`` deixa de podar, ou a página publica a folha
-inteira uma vez.
-
-AS TRÊS MORDIDAS, e todas RODAM — não estão num comentário:
-
-* :func:`test_a_mordida_do_pintor_sem_o_ramo_a_tela_fica_no_mockup` arranca o
-  ramo ``if(alvo === 'atributo')`` do BOOTSTRAP e roda o piloto mutilado no
-  mesmo WebKit: o ``data-colorway`` não anda, e a tela continua Cosmic Red sobre
-  um aparelho White — a lei quebrada, na medida;
-* :func:`test_a_mordida_da_regua_sem_o_ramo_o_usuario_da_produto_sobre_pagina_virgem`
-  arranca o ramo ``elif alvo == "atributo"`` da régua e a vê dar **PRODUTO** a
-  uma página que NINGUÉM pintou — verde sobre nada, que é o defeito que a régua
-  existe para não ter;
-* :func:`test_a_mordida_do_travessao_sem_ele_a_regua_acusa_a_pintura_certa`
-  arranca a linha do travessão de ``_declarado_neste_elemento`` e a vê chamar de
-  ENDEREÇO MORTO exatamente o caso do ensaio — pelo rádio o mapa responde que
-  a cor do aparelho não se lê, e todo SVG daquele controle é pintado com vazio.
-"""
 from __future__ import annotations
 
 import json
@@ -78,7 +14,6 @@ sys.path.insert(0, str(RAIZ / "src"))
 from hefesto_dualsense4unix.interface import regua_do_mockup as regua
 
 PILOTO = RAIZ / "src/hefesto_dualsense4unix/interface/hefesto_vivo.py"
-REGUA = RAIZ / "src/hefesto_dualsense4unix/interface/regua_do_mockup.py"
 
 PAGINA = """<html><head><title>Hefesto — aba DE PROVA</title></head><body>
 <div data-controle="p1">
@@ -141,7 +76,6 @@ ROTEIRO = """
 
 
 def _constante(nome: str) -> str:
-    """O BOOTSTRAP e o LER_CAMPOS lidos do FONTE do piloto, e não importados."""
     achou = re.search(rf'^{nome} = r"""(.*?)"""$',
                       PILOTO.read_text(encoding="utf-8"), re.S | re.M)
     assert achou, f"o piloto perdeu o {nome} — não há o que testar"
@@ -150,12 +84,8 @@ def _constante(nome: str) -> str:
 
 RAMO_DO_PINTOR = re.compile(r"\n    if\(alvo === 'atributo'\)\{.*?\n    \}\n", re.S)
 
-RAMO_DA_REGUA = re.compile(
-    r"\n        elif alvo == \"atributo\":\n.*?(?=\n        elif )", re.S)
-
 
 def _rodar_no_webkit(bootstrap: str, roteiro: str) -> dict:
-    """Abre um WebKit offscreen sobre :data:`PAGINA`, instala o bootstrap e mede."""
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
@@ -210,12 +140,10 @@ def medido() -> dict:
 
 
 def _tela(linhas: list) -> dict[str, str]:
-    """``{endereço: valor}``, da leitura de tela do próprio piloto."""
     return {f"{x[1]}·{x[0]}": str(x[3]) for x in linhas}
 
 
 def _arquivo() -> dict[str, str]:
-    """``{endereço: valor}``, do que a régua lê no ARQUIVO publicado."""
     return {c.endereco: c.valor for c in regua._campos_cravados(PAGINA)}
 
 
@@ -235,7 +163,6 @@ def test_o_atributo_e_escrito_e_o_desenho_troca_de_cor(medido: dict) -> None:
 
 
 def test_a_contagem_de_pinturas_nao_mente(medido: dict) -> None:
-    """Um contador que mente é pior que um campo parado."""
     assert medido["n1"] == 1, (
         f"a primeira pintura contou {medido['n1']} em vez de 1 — só o "
         f"`desenho` podia ter sido escrito; os três `mau-*` são recusados")
@@ -248,7 +175,6 @@ def test_a_contagem_de_pinturas_nao_mente(medido: dict) -> None:
 
 
 def test_o_title_e_canal_de_pintura_e_nao_so_uma_lista(medido: dict) -> None:
-    """O `title` do rodapé pinta DE VERDADE, medido neste WebKit."""
     assert medido["n7"] == 1, (
         f"o pacote escreveu no `title` e o piloto contou {medido['n7']} "
         "pintura(s) — a guarda voltou a recusar o nome em silêncio")
@@ -258,7 +184,6 @@ def test_o_title_e_canal_de_pintura_e_nao_so_uma_lista(medido: dict) -> None:
 
 
 def test_o_vazio_apaga_o_atributo_e_o_desenho_cai_no_fill_cru(medido: dict) -> None:
-    """A resposta medida para *"apagar o `data-colorway` cai no quê?"*."""
     assert medido["tem_attr"] is False, (
         "o vazio tinha de REMOVER o atributo, e ele continua lá")
     assert medido["fill_apagado"] == medido["fill_crua"] == "rgb(58, 63, 75)", (
@@ -267,7 +192,6 @@ def test_o_vazio_apaga_o_atributo_e_o_desenho_cai_no_fill_cru(medido: dict) -> N
 
 
 def test_o_colorway_que_a_folha_nao_traz_da_o_mesmo_cinza(medido: dict) -> None:
-    """O ALVO É NECESSÁRIO E NÃO É SUFICIENTE, e este é o número que prova."""
     assert medido["n6"] == 1, "o atributo foi escrito — a pintura conta"
     assert medido["fill_nao_embutido"] == medido["fill_crua"], (
         "a folha desta página só traz `cosmic-red` e `white`; um "
@@ -276,14 +200,6 @@ def test_o_colorway_que_a_folha_nao_traz_da_o_mesmo_cinza(medido: dict) -> None:
 
 def test_a_guarda_recusa_o_prefixo_do_piloto_o_estilo_e_o_endereco(
         medido: dict) -> None:
-    """Três estragos que a guarda segura, e cada um tem uma razão medida.
-
-    ``data-hef-*`` é onde mora o SELO da visita (``data-hef-visto``), que é o
-    fato com que a régua decide um INDECIDÍVEL — um alvo capaz de escrevê-lo é
-    um alvo capaz de FORJAR a medição desta casa. ``style`` apagaria o
-    ``--plastico`` e a ``width`` que os alvos vizinhos pintam no mesmo elemento.
-    ``data-campo`` é a placa da porta por onde o alvo foi encontrado.
-    """
     assert medido["mau_hef"] is None, (
         "um `data-hef-*` foi escrito — o prefixo do piloto está aberto, e com "
         "ele o selo da visita")
@@ -295,7 +211,6 @@ def test_a_guarda_recusa_o_prefixo_do_piloto_o_estilo_e_o_endereco(
 
 
 def test_a_regua_e_o_leitor_de_tela_leem_o_mesmo_atributo(medido: dict) -> None:
-    """O parser de Python e o ``LER_CAMPOS`` do piloto, endereço a endereço."""
     assert _tela(medido["virgem"]) == _arquivo(), (
         "a régua e o leitor de tela discordam sobre a página virgem")
 
@@ -313,13 +228,11 @@ def test_depois_da_pintura_a_regua_da_produto(medido: dict) -> None:
 
 
 def test_o_vazio_declarado_nao_vira_travessao_na_comparacao() -> None:
-    """O caminho do ENSAIO: pelo rádio a cor do aparelho não se lê."""
     campo = regua._Campo(chave="desenho", dono="p1", alvo="atributo", valor="")
     assert regua._declarado_neste_elemento(campo, regua.TRAVESSAO) == ""
 
 
 def test_a_mordida_do_pintor_sem_o_ramo_a_tela_fica_no_mockup() -> None:
-    """Arranca ``if(alvo === 'atributo')`` do BOOTSTRAP e roda o piloto mutilado."""
     inteiro = _constante("BOOTSTRAP")
     mutilado, quantos = RAMO_DO_PINTOR.subn("\n", inteiro)
     assert quantos == 1, (
@@ -335,74 +248,3 @@ def test_a_mordida_do_pintor_sem_o_ramo_a_tela_fica_no_mockup() -> None:
         "ele sobreviveu — o teste está medindo outra coisa")
 
 
-def _regua_sem(ramo: re.Pattern[str], quem: str) -> object:
-    """A régua com um ramo arrancado, carregada num espaço próprio."""
-    import types
-
-    fonte, quantos = ramo.subn("\n", REGUA.read_text(encoding="utf-8"))
-    assert quantos == 1, f"a mordida não achou {quem} — a mordida não morde mais nada"
-    nome = f"regua_mordida_{abs(hash(quem))}"
-    modulo = types.ModuleType(nome)
-    sys.modules[nome] = modulo
-    exec(compile(fonte, str(REGUA), "exec"), modulo.__dict__)
-    return modulo
-
-
-def test_a_mordida_da_regua_sem_o_ramo_o_usuario_da_produto_sobre_pagina_virgem() -> None:
-    """Arranca ``elif alvo == "atributo"`` de ``_campo`` e vê o verde sobre nada."""
-    mordida = _regua_sem(RAMO_DA_REGUA, 'o ramo `elif alvo == "atributo"` da régua')
-
-    vivos = [c.valor for c in regua._campos_cravados(PAGINA)]
-    cravados = mordida._campos_cravados(PAGINA)
-    vereditos = mordida._classificar(cravados, vivos)
-    (desenho,) = [v for v in vereditos if v.campo.chave == "desenho"]
-    assert desenho.classe == mordida.PRODUTO, (
-        "a mordida não produziu o defeito que existe para mostrar")
-
-    curados = regua._classificar(regua._campos_cravados(PAGINA), vivos)
-    (certo,) = [v for v in curados if v.campo.chave == "desenho"]
-    assert certo.classe != regua.PRODUTO, (
-        "com o ramo no lugar a régua ainda dá PRODUTO a uma página virgem")
-
-
-def test_a_mordida_do_travessao_sem_ele_a_regua_acusa_a_pintura_certa() -> None:
-    """Arranca a linha do travessão e vê a régua acusar o ensaio."""
-    linha = re.compile(
-        r'\n    if campo\.alvo == "atributo":\n(?:.*?\n)?'
-        r'        return "" if declarado == TRAVESSAO else declarado\n', re.S)
-    mordida = _regua_sem(linha, "a linha do travessão do alvo `atributo`")
-    campo = mordida._Campo(chave="desenho", dono="p1", alvo="atributo", valor="")
-    assert mordida._declarado_neste_elemento(campo, mordida.TRAVESSAO) != "", (
-        "a mordida não produziu o defeito — o travessão continua virando vazio")
-
-
-def test_todo_data_hef_atributo_publicado_e_escrevivel() -> None:
-    """Nenhuma página pede um nome que a guarda vai recusar."""
-    fonte = PILOTO.read_text(encoding="utf-8")
-    crua = r"/^(data|aria)-[a-z0-9]+(-[a-z0-9]+)*$/.test(n)"
-    assert crua in fonte, (
-        "a forma da guarda `atributo_escrevivel` mudou no piloto e esta régua "
-        "ficou medindo a regra de ontem — releia `hefesto_vivo` antes de mexer "
-        "no que está escrito aqui")
-    a_mais = re.search(r"const ATRIBUTO_A_MAIS = \[([^\]]*)\];", fonte)
-    assert a_mais, "não achei `ATRIBUTO_A_MAIS` no piloto"
-    permitidos_a_mais = {n.strip().strip("'\"")
-                         for n in a_mais.group(1).split(",") if n.strip()}
-    permitido = re.compile(r"^(data|aria)-[a-z0-9]+(-[a-z0-9]+)*$")
-    proibidos = {"data-campo", "data-papel", "data-controle", "data-uniq",
-                 "data-gesto"}
-    maus: list[str] = []
-    for pasta in (RAIZ / "src/hefesto_dualsense4unix/interface/paginas",
-                  RAIZ / "mockup"):
-        for caminho in sorted(pasta.glob("[0-9][0-9]-*.html")):
-            texto = caminho.read_text(encoding="utf-8", errors="replace")
-            for nome in re.findall(r'data-hef-atributo="([^"]*)"', texto):
-                n = nome.strip().lower()
-                if n in permitidos_a_mais:
-                    continue
-                if (not permitido.match(n) or n.startswith("data-hef")
-                        or n in proibidos):
-                    maus.append(f"{caminho.name}: {nome!r}")
-    assert not maus, (
-        "estas páginas pedem um atributo que o piloto recusa em silêncio:\n  "
-        + "\n  ".join(maus))

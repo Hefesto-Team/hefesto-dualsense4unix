@@ -1,20 +1,3 @@
-"""O atualizador atualiza tudo e não se prende: as seis medidas de 14/11/2026, cada uma com régua.
-
-O-ATUALIZADOR-ATUALIZA-TUDO-E-NAO-SE-PRENDE-01. TUDO É DE MENTIRA: o lar é ``tmp_path`` com
-``XDG_*`` desviados, as peças do motor são dublês, o git é um repositório de mentira e a rede é
-barrada (``trava_da_rede``). Nenhum caso roda o ajudante root nem toca a Steam.
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida e o md5 conferido): a marca que conta toda
-linha reprova o caso da árvore que sumiu; a espera tratada como falha reprova o caso da Steam; o
-código 9 lido como falha reprova o caso da cura de cima; a falha da GameInput sem o porquê da
-compilação reprova o caso do 404; o andamento lido sem encerrar o órfão reprova o caso do PID
-morto; a fila sem a conferência na vez da peça reprova o caso das duas rodadas; o ``__main__``
-sem entregar ao módulo de nome reprova o caso da classe da falha; o Python sem a roda por pacote
-reprova o caso do pacote que não monta; a volta da espera sem conferir de novo reprova o
-caso da peça que subiu por fora, e a conferência também em quem já começou reprova o do aplicar;
-a etapa sem a pergunta do jogo reprova o caso do jogo que abre no meio da peça, e a volta sem
-esperar o jogo fechar de vez reprova o mesmo caso no intervalo entre dois.
-"""
 from __future__ import annotations
 
 import dataclasses
@@ -116,7 +99,6 @@ def clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_a_linha_de_arvore_que_sumiu_nao_prende_e_sai_da_marca(clone: Path) -> None:
-    """Medida 1: a marca com três conjuntos que sumiram prendia o Hefesto («trabalho em voo»)."""
     marca = clone / ".git" / va.MARCA_DE_VOO
     marca.write_text("tela-portal\nfio-de-fundo\ntela-monitor\n", encoding="utf-8")
     assert va.por_que_nao(clone, lambda: False) == ""
@@ -130,7 +112,6 @@ def test_a_linha_de_arvore_que_sumiu_nao_prende_e_sai_da_marca(clone: Path) -> N
 
 
 def test_o_voo_e_espera_do_hefesto_e_nao_falha(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Medida 1: «em voo» é espera, com o motivo; o erro de verdade continua falha."""
     motivo = [va.TRABALHO_EM_VOO]
     monkeypatch.setattr(va, "por_que_nao", lambda _raiz, *_a: motivo[0])
     monkeypatch.setattr(va, "_install_em_curso", lambda: False)
@@ -146,9 +127,6 @@ def test_o_voo_e_espera_do_hefesto_e_nao_falha(monkeypatch: pytest.MonkeyPatch) 
 
 def test_a_steam_aberta_espera_a_fila_segue_e_a_peca_aplica_ao_fechar(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Medida 2: a Steam aberta deixa a peça «Esperando», as outras andam, e ao fechar a peça
-    volta da etapa em que parou (sem baixar de novo) e termina pronta. O serviço reinicia antes
-    da espera (o B novo não roda sob o serviço velho) e de novo quando o GE-Proton fica pronto."""
     d = _Diario()
     steam = {"aberta": True}
 
@@ -266,9 +244,6 @@ def _peca_que_muda(d: _Diario, ident: str, versao: dict[str, str], **etapas: Any
 
 
 def test_a_peca_que_subiu_por_fora_durante_a_espera_termina_atualizado() -> None:
-    """O voo segura o Hefesto antes de baixar; no meio da espera a versão nova chega por outro
-    caminho (o install da mesa). Ao passar, a peça se confere de novo: «Atualizado», sem baixar,
-    sem falha e sem reiniciar o serviço por nada."""
     d = _Diario()
     versao = {"de": "1.0"}
     voo = {"no_ar": True}
@@ -293,8 +268,6 @@ def test_a_peca_que_subiu_por_fora_durante_a_espera_termina_atualizado() -> None
 
 
 def test_a_peca_que_espera_no_aplicar_aplica_mesmo_ja_instalada() -> None:
-    """A conferência da volta vale só para quem ainda não começou: a peça que instalou e esperou
-    no aplicar (a Steam aberta) já diz a versão nova, e mesmo assim aplica ao passar."""
     d = _Diario()
     versao = {"de": "1.0"}
     steam = {"aberta": True}
@@ -323,11 +296,6 @@ def test_a_peca_que_espera_no_aplicar_aplica_mesmo_ja_instalada() -> None:
 
 @pytest.mark.parametrize("abre_no", ["baixar", "instalar"])
 def test_o_jogo_que_abre_no_meio_da_peca_segura_a_etapa_seguinte(abre_no: str) -> None:
-    """D-0811-O-HEFESTO-SE-ATUALIZA-INTEIRO-VOLTA-1: nada se instala com jogo aberto.
-
-    O jogo que abre durante o «baixar» (o backport do BlueZ leva horas) ou o «instalar» segura a
-    etapa seguinte: a linha espera «o jogo aberto» e, com ele fechado de vez (o intervalo entre
-    dois não conta), segue dali, sem refazer nada."""
     from hefesto_dualsense4unix.app.actions.troca_no_fim_do_jogo import ESPERA_SEM_JOGO_S
 
     d = _Diario()
@@ -366,7 +334,6 @@ def test_o_jogo_que_abre_no_meio_da_peca_segura_a_etapa_seguinte(abre_no: str) -
 
 
 def test_o_proton_espera_a_steam_nas_tres_etapas(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O instalar, o reinstalar e o aplicar do GE-Proton esperam a Steam; nenhum falha."""
     from hefesto_dualsense4unix.integrations import proton_pin as pp
 
     gate: list[str | None] = ["steam_aberta"]
@@ -391,8 +358,6 @@ def test_o_proton_espera_a_steam_nas_tres_etapas(monkeypatch: pytest.MonkeyPatch
 
 def test_a_versao_de_cima_que_ja_traz_a_cura_e_atualizado(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Medida 3: o ajudante sai com 9 («a versão de cima já traz a cura»): a peça fica
-    «Atualizado», o serviço não reinicia, e a mesma versão não se oferece de novo."""
     ajudante = tmp_path / "atualizador-raiz"
     ajudante.write_text("", encoding="utf-8")
     monkeypatch.setattr(pa, "AJUDANTE", ajudante)
@@ -423,8 +388,6 @@ def test_a_versao_de_cima_que_ja_traz_a_cura_e_atualizado(
 
 def test_o_404_da_gameinput_falha_com_o_porque_de_cada_caminho(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Medida 4: o release sem o arquivo dá 404, e sem o compilador a falha diz isso, em vez de
-    «a compilação aqui não deu o sha256 do pino»."""
     pino = {"name": "peca-gdk-1", "url": "https://x/v{versao}/xgameruntime.dll",
             "sha256": "1" * 64, "gameinput_url": "https://x/v{versao}/gameinput.dll",
             "gameinput_sha256": "2" * 64}
@@ -448,7 +411,6 @@ def test_o_404_da_gameinput_falha_com_o_porque_de_cada_caminho(
 
 def test_a_gameinput_que_ja_bate_com_o_pino_nao_baixa(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """A cópia instalada que já é a do pino serve: nada vai à rede, e a reinstalação se faz."""
     dados = {"xgameruntime.dll": b"MZ peca", "gameinput.dll": b"MZ gameinput"}
     pino = {"name": "peca-gdk-1", "url": "https://x/xgameruntime.dll",
             "sha256": hashlib.sha256(dados["xgameruntime.dll"]).hexdigest(),
@@ -468,11 +430,6 @@ def test_a_gameinput_que_ja_bate_com_o_pino_nao_baixa(
 
 def test_o_andamento_de_um_processo_morto_nao_prende_a_tela(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Medida 6: «espera o jogo» desde 04:52 com um PID que não existe: ao ler, o andamento se
-    encerra (parado, visto, o que estava em curso de volta à fila) e a tela não fica presa.
-
-    A caixa começa fechada, como a janela que acabou de abrir: o `TELA` do módulo é um só por
-    processo, e a vista que outro arquivo deixou aberta não é desta medida."""
     from hefesto_dualsense4unix.interface.pacotes import atualizacoes as gestos
 
     monkeypatch.setattr(gestos, "TELA", {"vista": "", "perguntou": False, "escondida": 0.0,
@@ -505,8 +462,6 @@ def test_o_andamento_de_um_processo_morto_nao_prende_a_tela(
 
 
 def test_duas_rodadas_seguidas_a_segunda_nao_faz_nada() -> None:
-    """Idempotente: depois da primeira, nada é novo; e a fila com a conferência velha confere a
-    peça na sua vez e não baixa o que já está na máquina, nem reinicia o serviço."""
     d = _Diario()
     versao = {"a": "1.0"}
 
@@ -538,9 +493,6 @@ def test_duas_rodadas_seguidas_a_segunda_nao_faz_nada() -> None:
 @pytest.mark.filterwarnings("ignore:.*found in sys.modules.*:RuntimeWarning")
 def test_a_falha_de_uma_peca_chega_ao_motor_rodado_por_python_m(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """``python -m …atualizador --rodar`` roda o módulo como ``__main__``: a falha que a peça
-    levanta (a classe do módulo de nome) não era a do ``__main__``, e toda falha virava «levantou».
-    O ``__main__`` entrega ao módulo de nome, e a classe é uma só."""
     monkeypatch.setattr(pa, "registro", lambda: [])
     pedidos: list[list[str]] = []
 
@@ -557,8 +509,6 @@ def test_a_falha_de_uma_peca_chega_ao_motor_rodado_por_python_m(
 
 def test_o_python_que_nao_monta_um_pacote_sobe_os_outros(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Medida 5: o pacote só em fonte que não monta aqui fica na versão de agora, com o porquê no
-    registro; os outros sobem, e a mesma versão dele não se oferece de novo."""
     atrasadas = {"evdev": ("1.9.3", "2.0.0"), "rich": ("13.0", "14.0")}
     monkeypatch.setattr(pa, "_saida", lambda _argv: "[" + ",".join(
         f'{{"name": "{n}", "version": "{v}", "latest_version": "{u}"}}'
@@ -585,8 +535,6 @@ def test_o_python_que_nao_monta_um_pacote_sobe_os_outros(
 
 
 def test_a_tela_diz_o_estado_por_glifo_e_o_porque_so_na_dica() -> None:
-    """A tela: uma linha por peça, o estado no glifo (Atualizado, Esperando, Aplicando, Falhou) e
-    o motivo na dica; o da espera também à vista; nenhum vermelho no selo da falha."""
     from hefesto_dualsense4unix.interface import atualizacoes as tela
 
     andamento = {"pecas": [
@@ -619,7 +567,6 @@ def test_a_tela_diz_o_estado_por_glifo_e_o_porque_so_na_dica() -> None:
 
 
 def test_depois_da_rodada_o_atualizar_tudo_se_apaga() -> None:
-    """Idempotente na tela: com tudo em dia, o «Atualizar tudo» não tem o que soltar."""
     from hefesto_dualsense4unix.interface import atualizacoes as tela
 
     d = _Diario()
@@ -641,9 +588,6 @@ def test_depois_da_rodada_o_atualizar_tudo_se_apaga() -> None:
 
 
 def test_sem_apt_as_pecas_do_apt_nao_aparecem(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Numa distro sem apt (Arch, CachyOS), o kernel e o driver saem do mapa em vez de dizer
-    «Atualizado» sobre o que o Hefesto não sobe ali; os pacotes do sistema ficam numa linha que
-    manda para o gerenciador da distribuição."""
     import shutil
 
     monkeypatch.setattr(shutil, "which", lambda nome: None if nome.startswith("apt") else nome)
@@ -694,7 +638,6 @@ def _pecas_da_steam(d: _Diario, steam: _Steam) -> list[at.Peca]:
 
 
 def test_a_fila_fecha_a_steam_uma_vez_e_a_reabre_no_fim() -> None:
-    """D-1911-A-FILA-TEM-A-POSSE-DA-STEAM: sem jogo, fecha uma vez e reabre no fim."""
     d, steam = _Diario(), _Steam()
     lista = _pecas_da_steam(d, steam)
     at.conferir(rede=True, lista=lista)
@@ -724,7 +667,6 @@ def test_a_fila_parada_reabre_a_steam_que_fechou() -> None:
 
 
 def test_com_jogo_aberto_nada_fecha_e_o_pedido_fecha_e_segue() -> None:
-    """D-1911-A-FILA-TEM-A-POSSE-DA-STEAM: com jogo, espera; o pedido fecha e segue."""
     d, steam = _Diario(), _Steam(jogo=True)
     lista = _pecas_da_steam(d, steam)[1:2]
     voltas, tempo = [0], [0.0]

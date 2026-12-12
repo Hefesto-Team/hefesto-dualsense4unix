@@ -1,4 +1,3 @@
-"""O aplicativo da pessoa nasce FORA do serviço do Hefesto — STEAM-FORA-DO-SERVICO-01."""
 from __future__ import annotations
 
 import contextlib
@@ -75,8 +74,6 @@ _PARTE_DO_NOME = re.compile(r"[^A-Za-z0-9_.]+")
 
 @dataclass(frozen=True)
 class Contexto:
-    """O que decide a forma: o que um filho direto herdaria, e a quem pedir."""
-
     gerenciador: bool
     herdaria: str | None
     oom_do_gerenciador: int | None
@@ -84,8 +81,6 @@ class Contexto:
 
 @dataclass(frozen=True)
 class Abertura:
-    """Como o aplicativo saiu. ``unidade`` só quando nasceu fora."""
-
     caminho: str
     motivo: str
     unidade: str | None = None
@@ -102,7 +97,6 @@ def _ler(caminho: str | Path) -> str | None:
 
 
 def _cgroup_de(texto: str | None) -> str | None:
-    """O caminho do cgroup v2 (linha ``0::``) de um ``/proc/<pid>/cgroup``."""
     for linha in (texto or "").splitlines():
         if linha.startswith("0::"):
             return linha[3:].strip()
@@ -110,7 +104,6 @@ def _cgroup_de(texto: str | None) -> str | None:
 
 
 def _nice_de(texto_do_stat: str | None) -> int | None:
-    """O campo ``nice`` (19º) de um ``/proc/<pid>/stat``."""
     if not texto_do_stat or ")" not in texto_do_stat:
         return None
     campos = texto_do_stat[texto_do_stat.rindex(")") + 2 :].split()
@@ -134,7 +127,6 @@ def oom_do_gerenciador(
     raiz_proc: str = "/proc",
     raiz_cgroup: str = "/sys/fs/cgroup",
 ) -> int | None:
-    """O ``oom_score_adj`` do gerenciador de usuário, ou None."""
     pid = _inteiro(environ.get("MANAGERPID"))
     if pid is not None:
         valor = _inteiro(_ler(f"{raiz_proc}/{pid}/oom_score_adj"))
@@ -167,7 +159,6 @@ def contexto_atual(
     raiz_proc: str = "/proc",
     raiz_cgroup: str = "/sys/fs/cgroup",
 ) -> Contexto:
-    """O contexto deste processo, lido de ``/proc/self``. Nunca levanta."""
     env = os.environ if environ is None else environ
     cgroup = _cgroup_de(_ler(f"{raiz_proc}/self/cgroup"))
     nice = _nice_de(_ler(f"{raiz_proc}/self/stat"))
@@ -191,7 +182,6 @@ def motivo_de_herdar(
     oom: int | None,
     oom_do_gerenciador: int | None,
 ) -> str | None:
-    """Por que um filho DIRETO deste processo herdaria o que não é da pessoa."""
     ultimo = (cgroup or "").rstrip("/").rsplit("/", 1)[-1]
     if ultimo.endswith(".service"):
         return f"dentro do serviço {ultimo}"
@@ -203,7 +193,6 @@ def motivo_de_herdar(
 
 
 def ambiente_da_unidade(env: Mapping[str, str]) -> tuple[dict[str, str], tuple[str, ...]]:
-    """O que vai por ``--setenv``, e os nomes que ficam de fora."""
     mantidas: dict[str, str] = {}
     fora: list[str] = []
     for nome, valor in env.items():
@@ -223,7 +212,6 @@ def ambiente_da_unidade(env: Mapping[str, str]) -> tuple[dict[str, str], tuple[s
 
 
 def nome_da_unidade(aplicativo: str, acaso: str | None = None) -> str:
-    """``app-hefesto-<aplicativo>-<acaso>.service``, só com caracteres seguros."""
     parte = _PARTE_DO_NOME.sub("_", os.path.basename(aplicativo)).strip("_.") or "app"
     return f"{PREFIXO_DA_UNIDADE}{parte}-{acaso or secrets.token_hex(6)}.service"
 
@@ -239,8 +227,6 @@ def argv_da_unidade(
     pasta_de_trabalho: Path | None = None,
     diario: bool = False,
 ) -> list[str]:
-    """A linha do ``systemd-run`` que abre ``argv`` numa unidade própria; sem
-    ``pasta_de_trabalho``, a unidade nasce na ``HOME``; com ``diario``, o stderr vai ao diário."""
     cmd = [
         "systemd-run",
         "--user",
@@ -270,7 +256,6 @@ def argv_da_unidade(
 
 
 def _a_suite_esta_rodando() -> bool:
-    """A mesma pergunta de ``bluez_dbus.a_suite_esta_rodando``, sem escape."""
     return bool(os.environ.get("PYTEST_CURRENT_TEST")) or "pytest" in sys.modules
 
 
@@ -304,8 +289,6 @@ def abrir(
     pasta_de_trabalho: Path | None = None,
     diario: bool = False,
 ) -> Abertura:
-    """Abre ``argv`` com o ambiente ``env``, fora do serviço quando é preciso, na
-    ``pasta_de_trabalho``, se vier; com ``diario``, o stderr da unidade vai ao diário."""
     argv = [argv] if isinstance(argv, str) else list(argv)
     ctx = contexto if contexto is not None else contexto_atual()
     abrir_direto = popen if popen is not None else subprocess.Popen
@@ -371,8 +354,6 @@ _O_FIM_DA_UNIDADE = re.compile(r"Finished with result:\s*(\S+)")
 
 @dataclass(frozen=True)
 class Desfecho:
-    """Como o programa esperado terminou."""
-
     rodou: bool
     saiu_com: int | None
     estourou: bool
@@ -406,7 +387,6 @@ def _esperar_pelo_popen(
     motivo: str,
     tentativas: tuple[str, ...],
 ) -> Desfecho:
-    """O caminho sem gerenciador: o ``Popen`` com o mesmo teto."""
     try:
         processo = abrir_direto(
             list(argv),
@@ -443,7 +423,6 @@ def rodar_e_esperar(
     executar: Executar | None = None,
     popen: Callable[..., Any] | None = None,
 ) -> Desfecho:
-    """Roda ``argv`` fora do serviço, ESPERA ele terminar, e diz como terminou."""
     argv = list(argv)
     ctx = contexto if contexto is not None else contexto_atual()
     if popen is None and _a_suite_esta_rodando():
@@ -496,7 +475,6 @@ RAIZ_DO_PROC = "/proc"
 
 
 def _base_do_gerenciador(raiz_proc: str) -> str:
-    """O cgroup do ``user@<uid>.service`` de quem chama, sem a barra inicial."""
     proprio = _cgroup_de(_ler(f"{raiz_proc}/self/cgroup")) or ""
     partes = proprio.strip("/").split("/")
     for i, parte in enumerate(partes):
@@ -507,7 +485,6 @@ def _base_do_gerenciador(raiz_proc: str) -> str:
 
 
 def _pids_de(arquivo: str) -> tuple[int, ...] | None:
-    """Os PIDs de um ``cgroup.procs``, ou None quando a pasta não existe."""
     texto = _ler(arquivo)
     if texto is None:
         return None
@@ -520,7 +497,6 @@ def pids_da_unidade(
     raiz_cgroup: str | None = None,
     raiz_proc: str | None = None,
 ) -> tuple[int, ...]:
-    """Quem está de pé na unidade que ``abrir`` criou, pergunta feita ao kernel."""
     if not unidade.startswith(PREFIXO_DA_UNIDADE) or "/" in unidade:
         return ()
     cgroup = RAIZ_DO_CGROUP if raiz_cgroup is None else raiz_cgroup
@@ -552,7 +528,6 @@ def pids_da_unidade(
 
 
 def _esta_na_unidade(texto: str | None, unidade: str) -> bool:
-    """Alguma hierarquia de um ``/proc/<pid>/cgroup`` termina na unidade."""
     for linha in (texto or "").splitlines():
         caminho = linha.split(":", 2)[-1].strip().rstrip("/")
         if caminho and caminho.rsplit("/", 1)[-1] == unidade:
@@ -561,8 +536,6 @@ def _esta_na_unidade(texto: str | None, unidade: str) -> bool:
 
 
 class FioDeTrabalho:
-    """O laço de leitura dispara, e quem espera o gerenciador é este fio."""
-
     def __init__(
         self,
         nome: str,
@@ -578,7 +551,6 @@ class FioDeTrabalho:
         self._fio: threading.Thread | None = None
 
     def disparar(self, alvo: Callable[[], object]) -> bool:
-        """Põe ``alvo`` no fio. False (e nada corre) quando não cabe."""
         with self._tranca:
             ocupado = self._fio is not None
             if ocupado and len(self._fila) >= self._espera:
@@ -606,18 +578,15 @@ class FioDeTrabalho:
                         self._ao_falhar(erro)
 
     def no_fio(self) -> bool:
-        """Quem pergunta é o próprio fio (e não pode esperar por si)."""
         return threading.current_thread() is self._fio
 
     def descartar(self) -> int:
-        """Tira da fila o que ainda não começou. Devolve quantos saíram."""
         with self._tranca:
             quantos = len(self._fila)
             self._fila.clear()
         return quantos
 
     def esperar(self, teto: float | None = None) -> bool:
-        """Espera o fio esvaziar. True = nada em voo nem na fila."""
         limite = None if teto is None else time.monotonic() + teto
         while True:
             with self._tranca:

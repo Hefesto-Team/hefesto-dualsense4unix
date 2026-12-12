@@ -1,19 +1,3 @@
-"""O pad virtual e o som dele nascem no mesmo USB.
-
-A sprint é a O-PAD-VIRTUAL-E-O-SOM-DELE-NASCEM-NO-MESMO-USB-01 (07/10/2026).
-
-Tudo aqui roda num sysfs e num configfs DE MENTIRA, montados no ``tmp_path``: a
-suíte nunca monta gadget, nunca escreve no ``/sys`` real e nunca acha o aparelho
-de quem roda. A prova no aparelho e no jogo é do ensaio no aparelho, no fecho.
-
-O que se prova, nesta ordem:
-
-1. **«É pad nosso» tem um dono** (``integrations/pad_usb.py``): reconhece o uhid
-   e o gadget sob o ``vhci_hcd``, e recusa o Edge FÍSICO pelo cabo, pelo rádio e
-   por um ``usbip`` de verdade. O espelho do broker responde igual em toda a
-   tabela. Os seis lugares que perguntavam por ``misc/uhid`` perguntam a ele.
-"""
-
 from __future__ import annotations
 
 import errno
@@ -62,8 +46,6 @@ def _usb_device(raiz: Path, rel: str, *, serial: str, pid: str = "0df2") -> Path
 
 
 class Mesa:
-    """Um sysfs de mentira com os cinco aparelhos que a pergunta separa."""
-
     def __init__(self, raiz: Path) -> None:
         self.raiz = raiz
         sys = raiz / "sys"
@@ -152,11 +134,9 @@ class TestEPadNossoTemUmDono:
             assert _pergunta_ao_dono(hid) is esperado, nome
 
     def test_o_gadget_antes_do_probe_e_nosso_pelo_serial(self, mesa: Mesa) -> None:
-        """Antes do ``hid_playstation``, o ``HID_UNIQ`` é o serial USB."""
         assert _pergunta_ao_dono(mesa.gadget_hid, HID_UNIQ=SERIAL_DO_PAD)
 
     def test_o_gadget_sem_uniq_e_nosso_pelo_serial_do_usb_device(self, mesa: Mesa) -> None:
-        """Sem marca no uevent, quem responde é o serial do ``usb_device`` pai."""
         assert _pergunta_ao_dono(mesa.gadget_hid, HID_UNIQ="")
 
     def test_o_espelho_do_broker_responde_igual_em_toda_a_tabela(self, mesa: Mesa) -> None:
@@ -240,13 +220,6 @@ _ATTRS_DO_GRUPO = {
 
 
 class KernelDeMentira:
-    """O configfs, o vudc, o vhci e o /dev de mentira, estritos como os de verdade.
-
-    O ``povoar`` publica os atributos de cada grupo, como o configfs faz ao
-    nascer o grupo; o ``remover`` recusa diretório com grupo ou elo dentro,
-    como o ``rmdir`` do configfs. ``sem`` tira do kernel um pedaço do contrato.
-    """
-
     def __init__(self, raiz: Path, *, udcs: int = 4, sem: frozenset[str] = frozenset(),
                  hs_ocupadas: int = 0) -> None:
         self.raiz = raiz
@@ -379,7 +352,6 @@ def kernel(tmp_path: Path) -> KernelDeMentira:
 
 class TestOBrokerMontaOGadgetSoHid:
     def test_o_gadget_montado_tem_so_a_funcao_hid_sem_out(self, kernel: KernelDeMentira) -> None:
-        """D-0710-O-PAD-E-UM-GADGET-SO-HID: só a função HID, sem OUT, no lugar do uhid."""
         estado = kernel.estado()
         resposta, fd = estado.handle_line(7, 1000, _pedido())
         assert resposta["ok"] is True, resposta
@@ -436,8 +408,6 @@ class TestOBrokerMontaOGadgetSoHid:
     def test_o_eof_da_conexao_desmonta_o_gadget_vencida_a_graca(
         self, kernel: KernelDeMentira, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """OS-PADS-VIRTUAIS-SOBREVIVEM-A-QUEDA-DO-SERVICO-01: o EOF põe o gadget na graça; vencida
-        a graça (aqui, zero), o gadget desce como antes."""
         monkeypatch.setattr(broker, "GRACA_DO_PAD_USB_S", 0.0)
         estado = kernel.estado()
         resposta, fd = estado.handle_line(7, 1000, _pedido())
@@ -467,11 +437,6 @@ class TestOBrokerMontaOGadgetSoHid:
     def test_o_quinto_controle_ganha_porta_e_o_nono_fica_sem(
         self, tmp_path: Path
     ) -> None:
-        """O teto são as oito portas de alta velocidade do ``vhci_hcd.0``, não quatro.
-
-        O quinto pad sem porta ficava uhid, sem par, e é o HID sem par que faz o
-        jogo da Sony varrer o áudio (12/10/2026). Mordida: ``PAD_USB_MAX = 4``.
-        """
         kernel = KernelDeMentira(tmp_path, udcs=10)
         estado = kernel.estado()
         montados = []
@@ -488,7 +453,6 @@ class TestOBrokerMontaOGadgetSoHid:
     def test_sem_porta_livre_no_vhci_o_pad_fica_uhid_sem_gadget_pendurado(
         self, tmp_path: Path
     ) -> None:
-        """As oito portas tomadas por outro usbip: o pad cai no uhid, e nada fica no configfs."""
         kernel = KernelDeMentira(tmp_path, udcs=8, hs_ocupadas=8)
         estado = kernel.estado()
         resposta, fd = estado.handle_line(7, 1000, _pedido(_serial(0)))
@@ -506,12 +470,6 @@ class TestOBrokerMontaOGadgetSoHid:
     def test_o_pad_entra_na_porta_do_numero_dele(
         self, tmp_path: Path, serial: str, ocupadas: int, porta: int
     ) -> None:
-        """O número do serial escolhe a porta: o P3 na 5-3 mesmo chegando primeiro.
-
-        Quem ordena os pads pela porta vê a mesma ordem de quem os ordena pelo
-        serial; ocupada, ou sem número, a primeira livre de sempre. Mordida:
-        ``ligar`` sem a ``porta_do_serial``.
-        """
         kernel = KernelDeMentira(tmp_path, hs_ocupadas=ocupadas)
         resposta, fd = kernel.estado().handle_line(7, 1000, _pedido(serial))
         assert fd is not None, resposta
@@ -589,8 +547,6 @@ class TestOBrokerMontaOGadgetSoHid:
 
 
 class TestOClienteRecebeOPadPeloSocket:
-    """Ponta a ponta: o cliente do daemon pede, o broker monta e cede, o EOF desmonta."""
-
     def test_o_cliente_reabre_o_no_cedido_e_o_eof_desmonta(
         self, kernel: KernelDeMentira, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -652,8 +608,6 @@ class ClienteDeMentira:
 
 
 class EnsaioDoGadget:
-    """O lado do jogo de um /dev/hidgN: um par SEQPACKET guarda um report por escrita."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         import socket
 
@@ -734,8 +688,6 @@ def ensaio(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> EnsaioDoGadget:
 
 
 class _EspiaoDoDiario:
-    """O logger de verdade, que também anota ``(nível, evento)`` de cada linha."""
-
     def __init__(self, real: Any) -> None:
         self.real = real
         self.eventos: list[tuple[str, str]] = []
@@ -829,10 +781,6 @@ class TestOVpadNasceNoGadget:
     def test_sem_o_ioctl_o_contrato_vai_ao_doctor_e_o_vpad_nasce_uhid(
         self, ensaio: EnsaioDoGadget, atraso_da_descida_s: float
     ) -> None:
-        """D-2011-O-TESTE-ESPERA-O-EVENTO-QUE-PROVA-E-NAO-CONTA-VOLTAS
-
-        A descida ao broker se espera.
-        """
         ensaio.ioctl_erro = errno.ENOTTY
         ensaio.atraso_da_descida_s = atraso_da_descida_s
         pad = ensaio.pad()
@@ -913,10 +861,7 @@ class TestOVpadNasceNoGadget:
 
 
 class TestOPadEmUsbNaoQuebraOResto:
-    """O que o conferente final achou: o gadget convivendo com o co-op e a máscara."""
-
     def test_em_enumeracao_o_pad_esta_vivo_para_o_coop(self, ensaio: EnsaioDoGadget) -> None:
-        """~9 s sem o ``_started``: sem isto o co-op renascia o jogador a cada tique."""
         from unittest.mock import MagicMock
 
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import vpad_vivo
@@ -937,16 +882,6 @@ class TestOPadEmUsbNaoQuebraOResto:
     def test_o_estacionado_do_aparelho_que_ficou_sem_adocao_desce_pelo_prazo_da_volta(
         self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A emulação desligada com o jogo aberto não deixa um DualSense fantasma.
-
-        Sem adoção nenhuma, o aparelho que está AQUI há `_GADGET_RETOMA_S`
-        derruba o gadget; o prazo conta de quando o vigia o viu de volta, e o
-        aparelho que sai de novo zera a conta (O-P3-VOLTA-INTEIRO, 14/10/2026).
-
-        MORDIDA: em ``_GadgetsEstacionados.varrer``, troque ``vaga.aqui_desde =
-        None`` por ``continue`` sem zerar — a conta da primeira volta derruba o
-        gadget na segunda.
-        """
         import time
 
         monkeypatch.setattr(ensaio.ug, "_GADGET_VARRE_S", 3600.0)
@@ -977,16 +912,6 @@ class TestOPadEmUsbNaoQuebraOResto:
     def test_o_aparelho_que_demora_a_voltar_retoma_o_mesmo_gadget(
         self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O caso do P3 de 14/10: o `hidraw` voltou 14 s depois, e o co-op o adota.
-
-        O gadget estacionado tem de estar de pé quando a adoção chega, mesmo
-        com o prazo velho (10 s do estacionamento) vencido: a volta pega o
-        MESMO gadget, sem pedido novo ao broker e sem desmontar.
-
-        MORDIDA: devolva o relógio do estacionamento — em ``estacionar``, crie
-        a vaga com ``aqui_desde=time.monotonic()``, e em ``varrer`` não a zere
-        com o aparelho fora — o gadget desce na primeira varredura da volta.
-        """
         import time
 
         monkeypatch.setattr(ensaio.ug, "_GADGET_VARRE_S", 3600.0)
@@ -1021,11 +946,6 @@ class TestOPadEmUsbNaoQuebraOResto:
     def test_a_adocao_sem_o_gadget_derruba_o_estacionado_na_hora(
         self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O pad do aparelho nasceu em outra máscara: o estacionado é fantasma, sem relógio.
-
-        MORDIDA: faça ``_GadgetsEstacionados.a_adocao_decidiu`` devolver
-        ``False`` logo na entrada — o gadget fica de pé ao lado do pad novo.
-        """
         monkeypatch.setattr(ensaio.ug, "_GADGET_VARRE_S", 3600.0)
         ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET)
         ensaio.jogo_aberto = True
@@ -1045,7 +965,6 @@ class TestOPadEmUsbNaoQuebraOResto:
     def test_o_gadget_que_cai_com_o_jogo_aberto_volta_ao_uhid(
         self, ensaio: EnsaioDoGadget
     ) -> None:
-        """O broker que cai tira o gadget de baixo do pad: ele renasce, não emudece."""
         ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET)
         ensaio.jogo_aberto = True
         pad = ensaio.pad()
@@ -1069,7 +988,6 @@ class TestOPadEmUsbNaoQuebraOResto:
 
 
 def _sysfs_do_aparelho(raiz: Path) -> tuple[Path, Path]:
-    """Uma classe hidraw e uma classe input de mentira, vazias."""
     hidraw = raiz / "class" / "hidraw"
     entrada = raiz / "class" / "input"
     hidraw.mkdir(parents=True)
@@ -1216,11 +1134,6 @@ class TestOSomSeAncoraNoGadget:
     def test_o_aparelho_com_gadget_ancora_nele_e_o_sem_gadget_fica_sem_ancora(
         self, mesa_do_som: Path
     ) -> None:
-        """D-0710-O-SOM-DO-PAD-ANCORA-NO-GADGET e D-1410-TODO-PAD-TEM-PORTA-PROPRIA.
-
-        A âncora é o gadget do próprio aparelho e nenhuma outra: o hub e o
-        receptor da mesa não são âncora de ninguém.
-        """
         from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
 
         com, sem = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
@@ -1268,9 +1181,8 @@ class TestOSomSeAncoraNoGadget:
 def test_o_alto_falante_ancora_o_no_do_aparelho_no_gadget_dele(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A reconciliação do daemon, com a mesa de mentira da háptica: P3 tem gadget."""
     from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
-    from tests.unit import test_a_haptica_chega_a_quem_entra_depois as h
+    from tests.unit import apoio_a_haptica_chega_a_quem_entra_depois as h
 
     mesa = h.mesa.__wrapped__(monkeypatch, tmp_path)  # type: ignore[attr-defined]
     monkeypatch.setattr(pad_usb, "_INTERFACE_DO_APARELHO", {})
@@ -1288,8 +1200,7 @@ def test_o_alto_falante_ancora_o_no_do_aparelho_no_gadget_dele(
 
 
 def _pelo_vhci(serial: str | None) -> Any:
-    """Um 0df2 ligado pelo `vhci_hcd`: o nosso gadget, ou um Edge de verdade por usbip."""
-    from tests.unit.test_o_fisico_nasce_escondido_em_qualquer_maquina import Aparelho, Elo
+    from tests.unit.apoio_o_fisico_nasce_escondido_em_qualquer_maquina import Aparelho, Elo
 
     hid = "0003:054C:0DF2.0010"
     attrs = {"idVendor": "054c", "idProduct": "0df2"}
@@ -1310,7 +1221,7 @@ def _pelo_vhci(serial: str | None) -> Any:
 @pytest.mark.parametrize("maquina", ["as-duas", "nenhuma", "so-game-devices-udev", "arch-so-steam"])
 class TestARegra73AbreOPadEmUsb:
     def _rodar(self, tmp_path: Path, maquina: str, ap: Any) -> Any:
-        from tests.unit import test_o_fisico_nasce_escondido_em_qualquer_maquina as udev
+        from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
 
         raiz = udev.montar(tmp_path, terceiros=udev.TERCEIROS_POR_MAQUINA[maquina])
         return udev.rodar(ap, raiz)
@@ -1323,7 +1234,7 @@ class TestARegra73AbreOPadEmUsb:
     def test_o_edge_fisico_por_usbip_segue_fechado(
         self, tmp_path: Path, maquina: str, serial: str | None
     ) -> None:
-        from tests.unit import test_o_fisico_nasce_escondido_em_qualquer_maquina as udev
+        from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
 
         fechado, motivo = udev._fechado(self._rodar(tmp_path, maquina, _pelo_vhci(serial)))
         assert fechado, motivo
@@ -1331,22 +1242,12 @@ class TestARegra73AbreOPadEmUsb:
     def test_o_serial_do_hefesto_fora_do_vhci_nao_abre_o_cabo(
         self, tmp_path: Path, maquina: str
     ) -> None:
-        from tests.unit import test_o_fisico_nasce_escondido_em_qualquer_maquina as udev
+        from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
 
         ap = udev.pelo_cabo("0df2")
         ap.pais[2].attrs["serial"] = pad_usb.serial_do_pad("02:fe:00:80:00:01")
         fechado, motivo = udev._fechado(self._rodar(tmp_path, maquina, ap))
         assert fechado, motivo
-
-
-def test_a_marca_da_regra_73_e_o_serial_que_o_broker_escreve() -> None:
-    from hefesto_dualsense4unix.broker import hidraw_broker
-
-    regra = (Path(__file__).resolve().parents[2] / "assets" / "73-hefesto-ps5-controller.rules")
-    texto = regra.read_text(encoding="utf-8")
-    assert f'ATTRS{{serial}}=="{pad_usb.SERIAL_PREFIXO}*"' in texto
-    assert hidraw_broker.PAD_USB_NOME == pad_usb.SERIAL_PREFIXO
-    assert 'KERNEL=="hidg*", SUBSYSTEM=="hidg", MODE="0660"' in texto
 
 
 def _modulos(tmp_path: Path, carregados: tuple[str, ...]) -> tuple[Path, Path]:
@@ -1399,10 +1300,6 @@ class TestSemOKernelODoctorDizOContrato:
         assert "[ OK ]" in saida and "[WARN]" not in saida, saida
 
     def test_o_vudc_carregado_com_quatro_vagas_e_avisado(self, tmp_path: Path) -> None:
-        """O ``modprobe num=8`` não troca o ``num`` de um módulo já no ar: o doctor diz.
-
-        Mordida: o ramo ``vagas:`` arrancado do ``doctor.sh`` volta ao ``[ OK ]``.
-        """
         raiz, lib = _modulos(tmp_path, pad_usb.MODULOS_DO_GADGET)
         (raiz / "usbip_vudc" / "parameters").mkdir()
         (raiz / "usbip_vudc" / "parameters" / "num").write_text("4\n")

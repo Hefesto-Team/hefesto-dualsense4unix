@@ -1,62 +1,4 @@
 #!/usr/bin/env python3
-"""O pacote da aba `10` Perfis.
-
-A aba já estava marcada em 31/08 (77 endereços `data-hef`, 11 gestos, esquema de nomes próprio); o
-nome do atributo não é o contrato, o contrato é este despachante. Tem dono: o perfil em vigor
-(`active_profile`) e o Modo Freestyle (`freestyle_ligado`, que diz se o Freestyle manda em todo
-jogo).
-
-Os gestos com dono (de 01/09/2026; o desenho de 12/10 tirou a Preferência, o «Funciona em» e o
-Detectar):
-
-    selecionar          a célula do nome, na lista. Abre o perfil no editor.
-    ativar              `profile.switch`
-    voltar-a-de-ontem   `restaurar_do_historico` + reaplicar + `launch_env.refresh`
-    perfis.renomear     renomeia: `save_profile` do nome novo + `delete_profile`
-    editor.jogo         o programa (ou o appid) dentro da regra
-    novo                um perfil em branco, com a regra do jogo em foco
-    duplicar            `model_copy` com "(cópia)" no nome, e o editor abre na cópia
-    remover             `delete_profile`, com a pergunta NO RÓTULO do botão
-    editor.estilo       escolher um estilo APLICA a receita: gatilho, degrau de vibração e a
-                        cor de cada controle ("Construir o motor"), de `profiles/estilos_de_jogo.py`
-
-A segunda leva só foi possível por três correções (nenhuma do daemon): (1) o clique passou a trazer
-`valor`, o `value` do `<input>`/`<select>` (o ouvinte mandava `texto: alvo.textContent`, vazio num
-`<input>`); (2) os quatro campos ganharam `data-hef-alvo="valor"` no gerador (sem isso a pintura
-APAGAVA as opções dos dois `<select>`, 5 → 0 e 15 → 0, e deixava os `<input>` com o texto do
-MOCKUP); (3) `pacote()` manda `editado=` ao produto (sem isso o editor pintava o ATIVO enquanto os
-botões agiam sobre o ESCOLHIDO, e renomear seria olhar o nome de outro).
-
-**RECUSA-CHEGA-NA-TELA-01, qual exceção levantar não é gosto**: `hefesto_vivo._recusou_dizendo`
-pinta a tarja **só para `RuntimeError`** (*"o produto recusou, e a frase VAI PARA A TELA"*);
-`ValueError` é *clique inválido*, frase para quem programa, e sai no `stderr`. A aba violava o
-contrato em nove frases, a mais cara com teste verde (medido em 03/09/2026, clique real no "Ativar"
-com o perfil ativo já escolhido: `[gesto falhou] ativar: “meu_perfil” já é o perfil que está
-valendo…` no stderr e tarjas `[]` no DOM). Forma de defeito que o próprio `_recusou_dizendo` nomeia:
-*alguém curou o caminho e provou a cura num caminho que não se usa.* Sobrou um `ValueError`, o do
-`selecionar` (clique sem nome de perfil, a única frase escrita para quem programa).
-
-**A lista cabe inteira** (02/09/2026): o `<tbody>` publicado tem catorze linhas porque catorze
-cabiam na figura, e a pasta do usuário tem 33 perfis; os outros dezenove não existiam na tela, e com
-eles nove dos dez botões (que agem sobre o ESCOLHIDO). A lista é um `blocos` (`_html_da_lista`, que
-explica por que a régua do mockup não conta esta entrega). A aba também parou de perguntar só ao
-daemon quem está valendo (`_valendo`): com `active_profile: null` três guardas se desligavam juntas.
-
-ONDA2-10, decisões do PO (04/09/2026):
-
-    [02] o FIM da frase da exigência escondida, reescrito para ESTA
-    tela (`FIM_DA_EXIGENCIA_AQUI`): a do produto está certa na janela GTK e errada aqui. [04] o
-    CAMPO DO JOGO SE CORRIGE: `editor_jogo` devolve `editor.jogo` na forma canônica
-    com o desfecho, pintada na hora; os campos digitados vão em todo tique, e quem não apaga o
-    que se escreve é o pintor (`hefesto_vivo.escrever`: sob o dedo ou com o gesto no ar, não).
-
-    [03] e [05] são de DESENHO e moram no `aba10.py`.
-
-O teto: **o daemon não tem `profile.save` nem `profile.delete`.** Dos 39 métodos há
-`profile.switch`, `profile.list` e `profile.reaplicar`; gravar e apagar perfil roda no processo da
-janela, direto no disco, e todo gesto que escreve avisa o daemon depois (`profile.switch` para
-reaplicar, `launch_env.refresh` para a antecipação por appid).
-"""
 from __future__ import annotations
 
 import re
@@ -97,7 +39,7 @@ SEM_DONO: dict[str, str] = {}
 
 SECOES_DA_COLUNA: tuple[str, ...] = (
     "leds", "triggers", "rumble", "speaker", "mic", "sensores",
-    "movimento", "ativacao", "analogicos")  # (noqa-acento)
+    "movimento", "ativacao", "analogicos")
 
 ESPERANDO_O_ESQUEMA: frozenset[str] = frozenset()
 
@@ -108,12 +50,6 @@ _VISTO: tuple[str, str] = ("", "")
 
 
 def _escolhido(todos: list[dict[str, Any]], ativo: str) -> str:
-    """A linha aberta no editor: a última clicada, ou o perfil ativo.
-
-    O ativo que muda leva a linha, salvo se alguém escolheu desde o último tique (`_VISTO`, o par
-    ativo e linha). Reabrir a aba volta ao ativo (`_a_aba_abriu`). A escolha
-    cai quando o perfil sai do disco, e a sincronização só grava nome que está na lista.
-    """
     global _ESCOLHIDO, _VISTO
     nomes = {p["nome"] for p in todos}
     if _ESCOLHIDO and _ESCOLHIDO not in nomes:
@@ -135,7 +71,6 @@ FRASE_DO_FREESTYLE = "Freestyle é o botão do controle, não um jogo"
 
 
 def _esquecer_a_recusa_do_jogo() -> None:
-    """Outro perfil abriu no editor: a recusa era do campo do anterior."""
     global _RECUSA_DO_JOGO
     _RECUSA_DO_JOGO = ("", "")
 
@@ -151,7 +86,6 @@ COLUNAS_DE_DATA = ("criado", "modificado")
 
 
 def _sem_acento(texto: str) -> str:
-    """O texto pronto para comparar — sem acento, sem caixa, sem pontuação."""
     from hefesto_dualsense4unix.profiles.slug import slugify
     try:
         return slugify(texto)
@@ -160,13 +94,11 @@ def _sem_acento(texto: str) -> str:
 
 
 def _casa(linha: dict[str, Any], termo: str) -> bool:
-    """Aquela linha responde à busca?"""
     alvo = " ".join(str(linha.get(c) or "") for c in ("nome", "quando", "dica"))
     return termo in _sem_acento(alvo)
 
 
 def _filtrada(lista: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """A lista com o filtro da lupa aplicado. Sem termo, a lista sai inteira."""
     termo = _sem_acento(_PROCURA)
     if not termo:
         return list(lista)
@@ -174,7 +106,6 @@ def _filtrada(lista: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _chave_da_ordem(coluna: str) -> Callable[[dict[str, Any]], Any]:
-    """Como cada coluna se compara. A data compara pelo ISO, e o mais novo vem antes no `asc`."""
     if coluna in COLUNAS_DE_DATA:
         def por_data(x: dict[str, Any]) -> tuple[int, float, str]:
             try:
@@ -190,7 +121,6 @@ def _chave_da_ordem(coluna: str) -> Callable[[dict[str, Any]], Any]:
 
 
 def _seta_da_coluna(coluna: str) -> str:
-    """O que a seta daquela coluna mostra: `"↑"`, `"↓"` ou nada."""
     escolhida, sentido = _prefs.ordem_da_tabela(TABELA_DA_LISTA)
     if coluna != escolhida:
         return ""
@@ -198,13 +128,11 @@ def _seta_da_coluna(coluna: str) -> str:
 
 
 def _larguras_em_texto(tabela: str) -> str:
-    """As larguras daquela tabela como `coluna:px` separados por `·`."""
     larguras = _prefs.larguras_da_tabela(tabela)
     return "·".join(f"{c}:{px}" for c, px in sorted(larguras.items()))
 
 
 def _ordenada(lista: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """A lista na ordem que o usuário escolheu — ou na que o produto monta."""
     coluna, sentido = _prefs.ordem_da_tabela(TABELA_DA_LISTA)
     if coluna not in COLUNAS_DA_LISTA:
         return list(lista)
@@ -223,7 +151,6 @@ SEGUNDOS_DO_DESFECHO = 30.0
 
 
 def _com_a_carona(frase: str) -> str:
-    """Repõe o wrapper que a Steam comeu, e junta a notícia à frase do gesto."""
     from hefesto_dualsense4unix.app.actions import carona_do_wrapper as carona
 
     if not carona.ligada():
@@ -237,26 +164,6 @@ def _com_a_carona(frase: str) -> str:
 
 
 def _dizer(frase: str, **campos: Any) -> dict[str, Any]:
-    """Relata o desfecho do gesto e devolve, na hora, os campos que ele corrige.
-
-    Desde 13/09/2026 a frase NÃO vai para a tela: sai em `relato` e no diário da janela, e a tira
-    recebe vazio (fim da função). Os `campos` seguem valendo.
-
-    `campos` são os endereços que o gesto corrige NA HORA, no mesmo embrulho (04/09/2026, decisão
-    [04] do PO): a forma canônica do que foi colado (o endereço da loja, por exemplo) volta na
-    resposta do PRÓPRIO gesto, sem esperar o tique. O caminho já existia: gesto que devolve
-    dicionário tem a carga pintada na hora (`hefesto_vivo._deu_certo` → `window.__hef.pintar`), no
-    vocabulário `endereço → valor` da pintura, e o tique seguinte sobrescreve com o mesmo valor. Na
-    hora e não no tique porque *"Meio segundo entre o clique e a resposta basta para clicar de novo
-    achando que o primeiro não pegou"* (o tique desta aba).
-
-    **O `mesa:` não é enfeite.** O `_deu_certo` entrega a carga CRUA ao `window.__hef.pintar`, que
-    lê `p.blocos`, `p.mesa`, `p.colunas` e `p.vazios` e mais nada; dicionário achatado
-    (`{"perfis.desfecho": …}`) passa por todos os laços sem casar: **zero escrito, zero erro**, a
-    *ausência de notícia lida como sucesso*, que já custou dois dias ao `blocos` do `normalizar`. O
-    `pacote()` chega ao JS com esse embrulho porque `pacotes.normalizar` o põe; um gesto não passa
-    por lá e põe o seu.
-    """
     global _CARONA_PENDENTE
     if _CARONA_PENDENTE:
         frase = f"{frase} · {_CARONA_PENDENTE}" if frase else _CARONA_PENDENTE
@@ -266,7 +173,6 @@ def _dizer(frase: str, **campos: Any) -> dict[str, Any]:
 
 
 def _anotar(frase: str) -> None:
-    """Leva o desfecho do gesto ao diário da janela — e não mais à tela."""
     global _DESFECHO
     _DESFECHO = None
     if frase:
@@ -274,7 +180,6 @@ def _anotar(frase: str) -> None:
 
 
 def _desfecho_para_a_tela() -> str:
-    """O desfecho ainda vivo, ou vazio — e a PODA mora aqui, no leitor."""
     global _DESFECHO
     if _DESFECHO is None:
         return ""
@@ -294,22 +199,11 @@ SEM_ENDERECO = {
     "travado": "a trava da troca automática não é desenhada nesta aba",
 }
 
-ESPERANDO_A_PUBLICACAO: dict[str, str] = {}
 
-
-FIM_DA_EXIGENCIA_NA_GTK = "Ligue o Modo avançado para ver e mudar."
 FIM_DA_EXIGENCIA_AQUI = "Esta tela não mostra esses campos."
 
 
 def _exigencia_para_esta_tela(match: Any) -> str:
-    """A exigência escondida daquele `match`, com o fim que ESTA tela alcança.
-
-    NUNCA LEVANTA: roda dentro de `pacote()`, e exceção derrubaria a pintura da aba inteira por
-    causa de um perfil com regra estranha. **A troca é exata e cobrada**:
-    `test_a_aba_10_perfis_fecha_as_linhas.py` exige que `FIM_DA_EXIGENCIA_NA_GTK` continue sendo o
-    fim que o produto emite; se a frase de lá mudar a régua reprova AQUI, em vez de a troca falhar
-    em silêncio e a tela mandar a um lugar que não existe.
-    """
     try:
         from hefesto_dualsense4unix.profiles.simple_match import (
             exigencia_invisivel,
@@ -326,7 +220,6 @@ _ARMADO: tuple[str, float] | None = None
 
 @ao_abrir("10-perfis.html")
 def _a_aba_abriu() -> None:
-    """A página voltou do zero, com os valores do desenho: o editor abre no ativo."""
     global _ESCOLHIDO
     _ESCOLHIDO = ""
 
@@ -335,10 +228,6 @@ SEPARADOR_EM_TEXTO = " • "
 
 
 def _rotulo_curto(controle: dict[str, Any]) -> str:
-    """`Cosmic Red • USB`: a cor do plástico e a via, sem marcação e sem número de jogador.
-
-    Fala pela cor do plástico, nunca P1 a P4 (A-ABA-PERFIS-DO-TODO-01); vem de `mesa_do_estado`.
-    """
     return SEPARADOR_EM_TEXTO.join([
         str(controle.get("nome") or "—"),
         str(controle.get("via") or "—"),
@@ -350,7 +239,6 @@ CORES_DO_PLASTICO = (("cosmic-red", "Cosmic Red"), ("starlight-blue", "Starlight
 
 
 def _lugar_vazio(n: int, presentes: list[str]) -> tuple[str, str]:
-    """`(nome, cor)` do lugar vazio de número `n`: uma cor do plástico que ninguém na mesa usa."""
     livres = [(slug, nome) for slug, nome in CORES_DO_PLASTICO
               if not any(nome in dado for dado in presentes)] or list(CORES_DO_PLASTICO)
     slug, nome = livres[(n - 1 - len(presentes)) % len(livres)]
@@ -358,28 +246,6 @@ def _lugar_vazio(n: int, presentes: list[str]) -> tuple[str, str]:
 
 
 def _plastico(controle: dict[str, Any]) -> str:
-    """O hexadecimal da casca daquele controle, **pelo dono da cor**.
-
-    Lei do usuário, 03/09/2026: cada aba usa os controles que o topo mostra, nunca a informação do
-    mockup. A barra de 3px da linha era `--plastico` cravado no `<tr>` pelo gerador (a cor do
-    DESENHO), com `guarda.nome` já vindo do aparelho: `P1 • White • USB` com a barra vermelha do
-    mockup.
-
-    `monta.cor_da_zona` lê o `<style>` que `scripts/gerar_cores_do_dualsense.py` escreveu no
-    `ds_limpo.svg`, o MESMO lugar de onde a fita do topo tira a cor do chip; reescrever a leitura
-    criaria a segunda verdade sobre a cor, que o portão `check_cores_do_dualsense.py` existe para
-    matar. O import é tardio e guardado, como em `hefesto_vivo._fita`: o `monta` lê disco no import
-    (esqueleto, SVG, dois CSV de `docs/`) e um import no topo derrubaria a janela onde não há
-    repositório (sem repositório a fita do topo também não repinta). `SystemExit` no `except`, que
-    não é `Exception`: `cor_da_zona` a ergue para colorway que o SVG não tem, e um `except
-    Exception` passaria ao lado (foi como o piloto morreu na primeira execução da fita viva).
-
-    Sem cor lida, devolve vazio: pelo rádio a cor não vem (`identidade.cor_do_aparelho = não` no
-    mapa de canais) e `mesa_do_estado` entrega `cor: ""`. Inventar cinza ou cair na cor do mockup
-    afirmaria modelo que ninguém confere; com o vazio o piloto escreve `''` no alvo `cor`, o `style`
-    de linha cai, o `color:transparent` da classe volta e a barra SOME (campo sem informação não
-    mostra nada).
-    """
     slug = str(controle.get("cor") or "")
     if not slug:
         return ""
@@ -392,21 +258,6 @@ def _plastico(controle: dict[str, Any]) -> str:
 
 
 def _mesa_com_rotulo(mesa: list[dict[str, Any]], conectados: Any = ()) -> list[dict[str, Any]]:
-    """A mesa no formato que `perfis_web.pacote_da_aba` diz esperar: `mesa_do_estado` mais `rotulo`
-    e `plastico`.
-
-    `mesa_do_estado` não devolve nenhum dos dois (seus campos: `pref`, `uniq`, `jogador`, `cor`,
-    `nome`, `via`, `transporte`, `alvo`, `mascara`, `botoes`), e `_linhas_da_guarda` lê
-    `controle.get("rotulo")` e `controle.get("plastico")`; medido em 02/09/2026, `guarda.nome` saía
-    `["", ""]` para os dois controles e a tabela ficava sem nome. O `plastico` entrou em 03/09/2026
-    (ver `_plastico`).
-
-    O visor `interface/perfis_vivos.mesa_de_agora` NÃO fazia isso certo (medido em 11/09/2026,
-    foto): punha em `rotulo` a saída de `monta.rotulo(c, "curta")`, que é MARCAÇÃO (`P1 <span
-    …>•</span> Cosmic Red …`), e o pintor escreve `textContent`, mostrando a marcação como TEXTO em
-    quatro linhas; o instrumento respondia sobre outra coisa que não o produto. Foi curado no mesmo
-    commit para chamar `_rotulo_curto`; o que fazia certo era a FORMA.
-    """
     return [{**c, "rotulo": _rotulo_curto(c), "plastico": _plastico(c),
              "entrada": _entrada_viva(conectados, str(c.get("uniq") or ""))}
             for c in mesa]
@@ -429,7 +280,6 @@ def _estilos_a_vista(guardado: object) -> tuple[Any, ...]:
 
 
 def _html_dos_estilos(guardado: object) -> str:
-    """As opções do «Estilo de jogo»: só as que a tela oferece, com o guardado escolhido."""
     from hefesto_dualsense4unix.profiles import estilos_de_jogo as receitas
 
     vista = _estilos_a_vista(guardado)
@@ -447,52 +297,18 @@ _RECUO = " " * 16
 
 
 def _texto(v: Any) -> str:
-    """Um valor pronto para virar TEXTO dentro de uma célula."""
     s = str(v if v is not None else "")
     return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
              .replace("\xa0", "&nbsp;"))
 
 
 def _atr(v: Any) -> str:
-    """Um valor pronto para virar VALOR DE ATRIBUTO — `title=`, `data-…=`.
-
-    **Escapa menos que o `html.escape` do Python, cura de defeito medido.** O `blocos` do piloto só
-    reescreve o miolo quando `alvo.innerHTML !== html`, comparando a string do gerador com a
-    **serialização do navegador**; escapar o que o serializador não escapa faz as duas nunca baterem
-    e o bloco é reescrito a cada 500 ms. Medido em 02/09/2026 (piloto na aba por dez segundos, mesmo
-    HTML num Chrome de ensaio): `html.escape(quote=True)` → 21 tiques, 17 escritas em CADA um;
-    escapando como o serializador → 1 escrita. Os dois escapes a MAIS: `'` (Python `&#x27;`,
-    navegador `'`) e `\n` (Python `&#10;`, navegador a quebra CRUA; a dica da disputa tem dois
-    parágrafos). Não é inseguro: dentro de aspas duplas `'` e `<` não fecham nada, e a aspa dupla
-    continua `&quot;`; é o conjunto que o serializador escapa em atributo.
-
-    Não curar custaria mais que o contador: reescrever o `<tbody>` a cada meio segundo apaga o
-    `:hover` da linha e desfaz a seleção de texto na lista (três vezes por segundo, enquanto se
-    procura um perfil entre 33).
-    """
     s = str(v if v is not None else "")
     return s.replace("&", "&amp;").replace('"', "&quot;").replace("\xa0", "&nbsp;")
 
 
 def _linha_da_lista(nome: str, criado: str, modificado: str,
                     ativo: bool, dica: str = "", escolhido: bool = False) -> str:
-    """Uma linha da lista de perfis — a MESMA forma que o desenho crava.
-
-    O dono da forma é o gerador, `aba10.linha_do_perfil` (*"a MESMA para o mockup e para a viva"*),
-    que não atravessa para o produto: `aba10.py` faz `sys.path.insert` e `from monta import …`, e o
-    `monta` lê seis arquivos do repositório no import (a janela não abriria sem repositório; mesma
-    razão de `SEPARADOR_EM_TEXTO` ser constante). A segunda gramática é impedida por régua:
-    `test_a_lista_de_perfis_cabe_inteira.py:: test_a_linha_viva_e_a_linha_do_desenho` compara as
-    duas saídas caractere a caractere. A única divergência declarada é o escape (`_texto`, `_atr`).
-
-    `escolhido` é a linha aberta no editor (04/09/2026, queixa de uso: clicar num perfil salvo não
-    indicava a seleção; o valor alimentava só o texto do Remover e os gestos). **A marca vem daqui,
-    não de `classList.add` no JS**: o `blocos` reescreve o `<tbody>` a cada tique de 100 ms e marca
-    do navegador vive um décimo de segundo. Não é uma segunda classe:
-    `test_a_lista_de_perfis_cabe_inteira.py` procura a SUBSTRING `class="ativo"` na linha realçada,
-    e `class="ativo escolhido"` a some (régua verde sobre linha que não se acha mais). O estado vai
-    em `aria-selected`, que o papel `row` já define para seleção.
-    """
     return (f'{_RECUO}<tr tabindex="0" data-dica="Clique: ativa e abre no editor" '
             f'class="{"ativo" if ativo else ""}" '
             f'data-hef-perfil="{_atr(nome)}" data-hef-gesto="selecionar" '
@@ -505,47 +321,6 @@ def _linha_da_lista(nome: str, criado: str, modificado: str,
 
 def _html_da_lista(lista: list[dict[str, Any]], vazia: str,
                    escolhido: str = "") -> str:
-    """As linhas da lista de perfis, TODAS — a maior mentira que esta aba contava.
-
-    Medido em 02/09/2026: `load_all_profiles()` devolve **33** perfis e o `<tbody>` publicado tem
-    **14 linhas**; o contador dizia "33 perfis" (verdade) sobre catorze linhas, e dezenove perfis
-    não tinham como ser clicados, nem os nove dos dez botões que agem sobre o perfil ESCOLHIDO. Não
-    se pinta campo a campo (mesma razão da fita de chips e do mapa do gabinete): **bloco cujo número
-    de filhos muda com o dado não tem endereço para o filho que ainda não existe**; o desenho cravou
-    catorze porque cabiam na figura.
-
-    Chegam à tela por aqui e por nenhuma outra porta: (1) as 19 linhas que faltavam; (2) a classe
-    `ativo` na linha certa (o desenho a crava na PRIMEIRA, acerto por acidente porque
-    `ordem_de_exibicao` põe o ativo primeiro, e mentira inteira sem perfil ativo; nenhum dos cinco
-    alvos do pintor liga CLASSE); (3) o `title` da disputa (`explicacao_da_disputa`,
-    `profiles_actions`; `perfis_web._linhas_da_lista` já a chamava a cada tique e o valor morria no
-    dicionário, pois o `title=""` do desenho nasce vazio *"porque a dica é a DISPUTA, e disputa é
-    dado"*). A lista vazia também é estado: `perfis_web.LISTA_VAZIA` diz o que fazer para ter o
-    primeiro perfil.
-
-    **Este `<tbody>` ainda é reescrito a cada tique, e a causa NÃO é o escape** (medido em
-    02/09/2026 no WebKit, daemon vivo, sonda no laço do `blocos`): em 20 tiques `BLOCOS 20` contra 1
-    dos demais endereços. O primeiro caractere divergente é o 594:
-
-        na TELA     …data-hef-gesto="selecionar" data-hef-visto="1">meu_perfil…
-        no PRODUTO  …data-hef-gesto="selecionar">meu_perfil…
-
-    O `escrever()` carimba `el.dataset.hefVisto = '1'` em TODO elemento que visita, inclusive quando
-    escreve zero. O laço do `blocos` roda ANTES da distribuição por endereço e compara
-    `alvo.innerHTML !== html`: do segundo tique em diante a tela tem 99 selos que o produto não tem
-    (12.222 contra 10.341 caracteres) e as strings nunca mais batem; o custo é o do `_atr` (`:hover`
-    apagado duas vezes por segundo). **A cura mora no piloto, não aqui** (carimbar o selo fora da
-    serialização, `WeakSet` em JS, ou comparar sem ele); emitir o selo daqui faria a aba conhecer
-    detalhe interno do pintor. Hoje só esta lista paga (o defeito morde `blocos` cujos FILHOS têm
-    endereço; os dois da `08-conexoes`, `.mm-faces` e `.mm-lista`, não emitem `data-campo` dentro, e
-    quando emitirem entram no mesmo buraco).
-
-    `escolhido` é o NOME da linha aberta no editor, comparado por NOME EXATO: quem chama já resolveu
-    o slug (`find_by_slug`) contra os perfis do disco e o `nome` de cada linha vem do mesmo
-    `p.name`; comparar slug de novo seria a segunda resolução do mesmo dado (esta aba deu dois
-    vereditos sobre a mesma tela em 02/09). `escolhido=""` não casa com nome nenhum e a lista sai
-    sem marca, o que mantém verde toda régua que chama a função sem o terceiro argumento.
-    """
     if not lista:
         return (f'{_RECUO}<tr class="vazia"><td colspan="3">'
                 f'{_texto(vazia)}</td></tr>')
@@ -559,7 +334,6 @@ def _html_da_lista(lista: list[dict[str, Any]], vazia: str,
 
 
 def _html_da_ordem(ordem: list[dict[str, Any]]) -> str:
-    """Os `<li>` arrastáveis de «Qual vale primeiro». Vazio com menos de dois perfis no jogo."""
     return "\n".join(
         f'{_RECUO}<li class="{"ativo" if x.get("ativo") else ""}" draggable="true" tabindex="0" '
         f'data-hef-gesto="editor.ordem" data-hef-perfil="{_atr(x.get("perfil"))}">'
@@ -569,36 +343,6 @@ def _html_da_ordem(ordem: list[dict[str, Any]]) -> str:
 
 
 def _html_dos_jogos(procedencia: str = "", foto: _FotoDoCatalogo | None = None) -> str:
-    """As `<option>` do `<datalist>` — os jogos DESTA máquina, do disco do usuário.
-
-    Com `procedencia` cheia (C4-FUNCIONA-EM, §3, 11/09/2026) traz só os jogos do lançador que o
-    campo de cima diz; sem o lançador, e nas duas procedências que não são lançador, sai inteira
-    (`_PROCEDENCIAS_SEM_JOGO`). PERFIL-MODO-01, Passo 3 (06/09/2026): o CSV da paridade (linha 378)
-    dizia do lado HTML *"NADA. O `<input>` é texto livre"*, e criar perfil de jogo exigia saber o
-    appid de cor; "Detectar" cobre só o jogo em foco, a lista cobre o resto, inclusive jogo FECHADO.
-
-    O catálogo é o do produto: `_nomes_dos_jogos()` (10-Q4) é memoizado pela ASSINATURA da
-    biblioteca (`jogos_locais.assinatura_da_biblioteca`), então dez tiques por segundo não abrem 33
-    `.acf` dez vezes; `catalogo_de_jogos()` direto seria a segunda leitura do disco, sem o cache.
-    `value` é o APPID e `label` o NOME, ordem não livre: num `<datalist>` o navegador escreve o
-    `value` NO CAMPO e o campo grava um appid (`from_simple_choice("steam_game", …)` quer o número);
-    é a divisão das duas colunas do `Gtk.EntryCompletion` da GTK, e trocar criaria perfil
-    `steam_app_Jogo um`, que nunca casa com janela. Escapar é o `_atr`, não o `html.escape`: os
-    nomes vêm dos `.acf` e `.desktop` DO USUÁRIO (há título com apóstrofo) e escapar a mais
-    faria o `blocos` reescrever a cada 500 ms.
-
-    **Os jogos de fora da Steam entram (11/09/2026)**, queixa de uso: faltava ao perfil detectar os
-    jogos dos demais lançadores, com o exemplo
-    do Guardiões da Galáxia.
-    A divisão é a mesma, e o `value` do jogo de lançador é a `wm_class` dele (``gotg.exe``) no MESMO
-    campo do perfil (`window_class`), pela sexta forma do `simple_match` ("janela"). Quem decide é
-    `JogoLocal.valor` e a JUNÇÃO das origens é `jogos_locais.ofertas_do_campo_do_jogo`; `if` e ordem
-    próprios aqui seriam a segunda verdade sobre o que a lista oferece.
-
-    Nunca levanta (como `_jogo_reconhecido`): é PINTURA, duas vezes por segundo, e `.desktop`
-    estragado não derruba a aba por uma sugestão. `foto` é a do tique (`_foto_do_catalogo`); sem
-    a foto, a pergunta de sempre.
-    """
     jogos = _ofertas_de(foto)
     if procedencia and procedencia not in _PROCEDENCIAS_SEM_JOGO:
         jogos = [j for j in jogos if _procedencia_do_jogo(j) == procedencia]
@@ -615,7 +359,6 @@ _PROCEDENCIAS_SEM_JOGO = frozenset(
 
 
 def _ofertas_de_jogos(nomes: dict[str, str] | None = None) -> list[Any]:
-    """Os jogos DESTA máquina, das duas origens — a leitura que dois campos usam."""
     try:
         if nomes is None:
             nomes = _nomes_dos_jogos()
@@ -625,7 +368,6 @@ def _ofertas_de_jogos(nomes: dict[str, str] | None = None) -> list[Any]:
 
 
 def _foto_do_catalogo() -> _FotoDoCatalogo:
-    """As duas perguntas ao catálogo, uma vez cada — e nunca levanta."""
     try:
         nomes = _nomes_dos_jogos()
     except Exception:
@@ -634,32 +376,23 @@ def _foto_do_catalogo() -> _FotoDoCatalogo:
 
 
 def _sem_os_ocultos(todos: list[Any], ocultos: list[Any]) -> list[Any]:
-    """Os perfis sem os ocultos, o ativo inclusive; o arquivo fica no disco."""
     fora = {id(p) for p in ocultos}
     return [p for p in todos if id(p) not in fora]
 
 
 def _so_os_instalados(todos: list[Any], foto: _FotoDoCatalogo, janela: str = "") -> list[Any]:
-    """Os perfis sem o de jogo desinstalado (uma leitura do catálogo)."""
     return _sem_os_ocultos(todos, _fora_do_disco(todos, foto, janela))
 
 
 def _ofertas_de(foto: _FotoDoCatalogo | None) -> list[Any]:
-    """As ofertas da foto do tique, ou a pergunta de sempre sem a foto."""
     return foto.ofertas if foto is not None else _ofertas_de_jogos()
 
 
 def _nomes_de(foto: _FotoDoCatalogo | None) -> dict[str, str]:
-    """Os nomes da Steam da foto do tique, ou a pergunta de sempre sem a foto."""
     return foto.nomes if foto is not None else _nomes_dos_jogos()
 
 
 def _nome_no_campo(valor: str, nomes: dict[str, str]) -> str:
-    """O «Nome do jogo» mostra o nome que o catálogo conhece; o número só quando ele não sabe.
-
-    A página do todo tirou o rótulo do lado (BRIEF-T4: «Saem o número, o título do lado»), e o
-    campo com `9900020` sozinho voltava a ser o número que não diz nada (JOGO-QUE-SE-DIZ-01).
-    """
     from hefesto_dualsense4unix.profiles.simple_match import normalize_appid
 
     appid = normalize_appid(valor) if valor else None
@@ -667,41 +400,21 @@ def _nome_no_campo(valor: str, nomes: dict[str, str]) -> str:
 
 
 def _appid_do_nome(texto: str, nomes: dict[str, str]) -> str:
-    """O caminho de volta: o nome de um jogo da Steam desta máquina vira o número dele."""
     alvo = texto.casefold()
     return next((appid for appid, nome in nomes.items() if nome.casefold() == alvo), texto)
 
 
 def _procedencia_do_jogo(jogo: Any) -> str:
-    """De onde vem ESTE jogo — o nome que o campo «Funciona em:» mostra."""
     return str(getattr(jogo, "lancador", "") or "") or PROCEDENCIA_DA_STEAM
 
 
 def _linha_do_jogo(jogo: Any) -> str:
-    """O que a LINHA da lista do campo «Nome do Jogo» diz — item 12 da lista de uso."""
     appid = str(getattr(jogo, "appid", "") or "")
     nome = str(getattr(jogo, "nome", "") or "")
     return f"{nome} · {appid}" if appid else nome
 
 
 def _lancador_da_chave(chave: str, foto: _FotoDoCatalogo | None = None) -> str:
-    """De qual lançador vem o jogo com ESTA `wm_class` (ou nome de programa).
-
-    É a ponte que `simple_match.procedencia_do_match` pede, aqui por ser leitura de disco
-    (`profiles/` é esquema, e um módulo de esquema que importasse `integrations/` obrigaria toda
-    régua dele a ter a biblioteca do usuário). **O residual é «Instalado aqui», nunca o campo
-    travado**: chave que o catálogo não conhece (``guard``, ``Hefesto-Dualsense4Unix``, medidas no
-    disco em 11/09/2026) é perfil que o usuário escreveu, que funciona e que a §5 manda manter
-    válido e mostrado; `LANCADOR_DIRETO` é a palavra do produto para isso (*"de lugar nenhum, está
-    no menu"*), a mesma da lista do campo de baixo, e travar tiraria o gesto sobre perfil sem erro.
-
-    **O residual de endereço da Steam é «Steam» (21/09/2026)**: desde que `procedencia_do_match`
-    traz também o preset `steam_game` (o jogo do Heroic anuncia `steam_app_<id>`), appid que nenhum
-    lançador reivindica chega aqui, e a resposta honesta é a Steam (`steam_app_<id>` é o carimbo
-    da Steam; a biblioteca entra no catálogo por APPID, não por chave de janela, e `jogo_da_janela`
-    não a acha). Nunca levanta: a queda também é o residual, pois `.desktop` estragado não trava o
-    seletor de perfil certo.
-    """
     from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
 
     residual = (PROCEDENCIA_DA_STEAM
@@ -716,28 +429,8 @@ def _lancador_da_chave(chave: str, foto: _FotoDoCatalogo | None = None) -> str:
     return _procedencia_do_jogo(achado) if achado is not None else residual
 
 
-def _jogo_da_procedencia(procedencia: str, texto: str) -> Any:
-    """O jogo DESTA procedência que este texto nomeia — ou ``None``."""
-    try:
-        from hefesto_dualsense4unix.integrations.jogos_locais import chave_de_busca
-
-        alvo = chave_de_busca(texto)
-        if not alvo:
-            return None
-        candidatos = [j for j in _ofertas_de_jogos()
-                      if _procedencia_do_jogo(j) == procedencia]
-        for de_qual in ("valor", "nome"):
-            for jogo in candidatos:
-                if chave_de_busca(str(getattr(jogo, de_qual, ""))) == alvo:
-                    return jogo
-    except Exception:
-        return None
-    return None
-
-
 def _com_a_procedencia(lista: list[dict[str, Any]], todos: list[Any],
                        foto: _FotoDoCatalogo | None = None) -> list[dict[str, Any]]:
-    """A coluna «Funciona em» de cada linha, traduzida — ver `_quando_usar`."""
     por_nome = {str(getattr(p, "name", "")): p for p in todos}
     fora: list[dict[str, Any]] = []
     for linha in lista:
@@ -753,7 +446,6 @@ def _com_a_procedencia(lista: list[dict[str, Any]], todos: list[Any],
 
 
 def _nome_no_catalogo(chave: str, foto: _FotoDoCatalogo | None = None) -> str:
-    """O NOME do jogo com esta chave de janela, ou `""` — nunca levanta."""
     try:
         from hefesto_dualsense4unix.integrations.jogos_locais import jogo_da_janela
 
@@ -764,7 +456,6 @@ def _nome_no_catalogo(chave: str, foto: _FotoDoCatalogo | None = None) -> str:
 
 
 def _nome_e_codigo(chave: str, foto: _FotoDoCatalogo | None = None) -> tuple[str, str]:
-    """``(nome do jogo, código)`` para o que o perfil guarda — item 12 da lista de uso."""
     from hefesto_dualsense4unix.profiles.simple_match import normalize_appid
 
     if not chave:
@@ -781,7 +472,6 @@ def _nome_e_codigo(chave: str, foto: _FotoDoCatalogo | None = None) -> tuple[str
 
 
 def _quando_usar(match: Any, base: str, foto: _FotoDoCatalogo | None = None) -> str:
-    """A coluna «Funciona em» na MESMA língua do campo do editor."""
     procedencia, _recado = _procedencia_e_recado(match, foto=foto)
     if not procedencia or procedencia == PROCEDENCIA_DE_QUALQUER_JOGO:
         return base
@@ -794,15 +484,6 @@ def _quando_usar(match: Any, base: str, foto: _FotoDoCatalogo | None = None) -> 
 
 def _procedencia_e_recado(match: Any, recado_do_produto: Any = "",
                           foto: _FotoDoCatalogo | None = None) -> tuple[str, str]:
-    """``(procedência, recado)`` do campo «Funciona em:» — nunca os dois cheios.
-
-    Procedência vazia = o que o `ambiente_travado` do produto sempre quis dizer: **esta tela não
-    sabe descrever esta regra**, o campo vai travado com a frase da regra e o `match` do disco
-    fica intacto (a MESMA válvula do R-12). É o único dono da pergunta, e pintura e gestos
-    (`editor_jogo`) a chama em vez de ler `editor["ambiente_travado"]`: o
-    booleano do produto travaria a «Navegação» (`browser` está em `perfis_web.FORA_DO_DESENHO`,
-    *"não sei mostrar"*, enquanto a tela nova SABE) e ganharia opção que o gesto ao lado recusaria.
-    """
     from hefesto_dualsense4unix.profiles.simple_match import procedencia_do_match
 
     procedencia = procedencia_do_match(
@@ -814,45 +495,6 @@ def _procedencia_e_recado(match: Any, recado_do_produto: Any = "",
 
 
 def _valendo(ctx: Contexto, todos: list[Any] | None = None) -> str:
-    """Qual perfil está valendo AGORA, **com o nome que a LISTA mostra**.
-
-    `profiles_actions.perfil_que_esta_valendo` é o §P1 da casa: a aba lia
-    `ctx.state.get("active_profile")` cru, e o daemon responde `active_profile: null` (*"o estado da
-    máquina do usuário hoje"*), o que desligava três guardas ao mesmo tempo: `ativar` deixava de
-    recusar o perfil que JÁ vale; `remover` deixava de recusar apagar o que vale (e o daemon segue
-    aplicando arquivo que não existe); `voltar…` deixava de reaplicar depois de restaurar. E a lista
-    perdia o realce. O dono consulta o daemon e, se calar, o marcador em disco (caminho do boot,
-    `resolve_boot_profile`), e nunca levanta (falha de I/O vira `nao_sei`, aqui `""`).
-
-    **O `find_by_slug` no fim impede DOIS vereditos na mesma tela** (02/09/2026): o nome do daemon
-    ou do marcador é DIGITADO e seguia cru para o realce (`perfis_web._linhas_da_lista`, `p.name ==
-    ativo`) e para as guardas (`mesmo_slug`, R-10, em `ativar` e `voltar…`). Medido com 33 perfis,
-    daemon calado, marcador `jogo-um` e perfil `Jogo um`: realce `[]` (nenhuma das 33 linhas acende)
-    e Ativar → "já é o perfil que está valendo". O nome é resolvido aqui contra os perfis do disco e
-    sai já sendo o `p.name` de uma linha, e o `==` de lá não discorda do `mesmo_slug`. **O marcador
-    órfão cai junto** (perfil renomeado ou apagado por fora; `resolve_boot_profile` *"só resolve
-    NOMES, não valida se o perfil carrega"*): sem casar com ninguém vira `""`, "não há", e a lista
-    não acende linha.
-
-    **O chip «Perfil ativo» NÃO passa por aqui e segue nomeando o órfão** (02/09/2026): é `<span
-    class="pa-nome" data-campo="perfil">` do `topo.html` (das dez abas), pintado por
-    `pacotes.topo()` com `ctx.state.get("active_profile")` CRU. Medido (`pacote_da_pagina` →
-    `normalizar` → `topo`, dois perfis, dublê de ponte): daemon `"Perfil Que Foi Apagado"` → chip
-    igual, linhas `[]`; `"jogo-um"` → chip `"jogo-um"`, linhas `["Jogo um"]` (a mesma tela com dois
-    nomes para a mesma pergunta). A cura mora no dono compartilhado (`pacotes/__init__.py`, `topo`),
-    não aqui: pacote de aba que emitisse `perfil` seria o segundo dono do cabeçalho (defeito
-    fotografado às 04:23 de 02/09 na aba Sistema, em `a09_sistema.pacote`). A dívida tem régua em
-    `tests/unit/test_a_aba_perfis_manda_para_um_endereco_que_existe.py`.
-
-    **Lista vazia não é prova de órfão, é a ausência de prova**, o que impede a cura de desarmar o
-    §P7: só se rebaixa o nome a `""` quando há lista contra a qual conferi-lo. Medido em 02/09/2026,
-    sob o `pytest` a `conftest.py` põe `HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED=1` em TODO teste e
-    `load_all_profiles()` devolve `[]`; sem a guarda todas as réguas da aba medem o ramo vazio e a
-    guarda de apagar o perfil que vale fica verde sem existir.
-
-    `todos` é para quem já leu o disco neste tique (`pacote()` roda a cada 500 ms; 33 arquivos duas
-    vezes por tique seria pagar de novo). Os gestos chamam sem ele: são um clique, não um laço.
-    """
     from hefesto_dualsense4unix.app.actions.profiles_actions import (
         perfil_que_esta_valendo,
     )
@@ -875,49 +517,17 @@ def _valendo(ctx: Contexto, todos: list[Any] | None = None) -> str:
 
 
 def _rotulo_do_remover(alvo: str, vale: bool = False) -> str:
-    """"Remover", ou a PERGUNTA que a dica promete — sobre o alvo de AGORA.
-
-    A dica diz *"Apaga do disco. Pergunta antes."* e esta janela não tem diálogo: o
-    `on_profile_remove` da estável abre `gui_dialogs.confirm_delete_profile`
-    (`profiles_actions.py`), GTK e MODAL, e os gestos rodam em thread (`hefesto_vivo.py`) e GTK só
-    aceita diálogo no laço principal. O rótulo continua sendo a pergunta porque a tarja é AVISO e o
-    rótulo é ESTADO: a tarja conta o que acabou de acontecer e vai em trinta segundos (desde
-    13/09/2026, FRASES-E-DICAS-01, a recusa vai ao diário e à piscada do botão), e o rótulo diz,
-    enquanto o armamento vive, qual perfil o próximo clique apaga. É o pedaço de tela que se olha
-    no instante do clique, e o mockup continua escrevendo "Remover".
-
-    **O `alvo` é a cura de 02/09/2026, e sem ele o botão anunciava um perfil e apagava outro.** O
-    armamento é por perfil (`remover` exige `_ARMADO[0] == nome`) mas o rótulo olhava só o RELÓGIO e
-    seguia perguntando pelo armado depois de clicar noutra linha. Medido (dois perfis, dublê de
-    ponte, ninguém valendo; ANTES = rótulo sem o `== alvo`, DEPOIS = o de hoje):
-
-        passo                          ANTES                      DEPOIS
-        1 clicou na linha do Jogo A    "Remover"                  "Remover"
-        2 CLIQUE em Remover            arma o Jogo A, levanta     igual
-        3 o rótulo, no tique seguinte  "Remover “Jogo A”? …"      igual
-        4 clicou na linha do Jogo B    "Remover “Jogo A”? …"      "Remover"
-        5 CLIQUE em Remover            arma o Jogo B, levanta     igual
-        6 o rótulo, no tique seguinte  "Remover “Jogo B”? …"      igual
-        7 CLIQUE em Remover            APAGA o Jogo B             igual
-
-    Só o passo 4 difere: o botão anuncia que o próximo clique apaga o Jogo A e o próximo clique
-    arma o Jogo B. O clique que APAGA nunca ocorre sob botão dizendo "Jogo A" (no passo 6 o
-    rótulo já diz "Jogo B", dentro de um tique de 500 ms). Com o alvo o rótulo volta a "Remover" ao
-    trocar de linha, o que é a verdade: o próximo clique ARMA.
-    """
     if not _perguntando(alvo):
         return "Remover"
     return ROTULO_DO_QUE_VALE if vale else f"Remover “{alvo}”? Clique de novo"
 
 
 def _perguntando(alvo: str) -> bool:
-    """O Remover está armado para `alvo` e o prazo da pergunta não venceu?"""
     return bool(_ARMADO and _ARMADO[0] == alvo
                 and (time.monotonic() - _ARMADO[1]) < SEGUNDOS_PARA_CONFIRMAR)
 
 
 def _dica_da_pergunta_do_que_vale(nome: str) -> str:
-    """A dica da pergunta sobre o perfil que vale: quem sai e quem assume os controles."""
     return (f"«{nome}» está valendo. Clique de novo em até oito segundos: ele sai do disco e "
             f"os controles passam ao perfil do computador.")
 
@@ -928,16 +538,6 @@ LUGARES_DA_TABELA = len(TODOS_OS_LUGARES)
 def _com_os_lugares_vazios(
     da_mesa: list[Any], para_o_vazio: Callable[[int], Any]
 ) -> list[Any]:
-    """A lista da mesa completada até os quatro lugares do desenho.
-
-    Nasceu em 05/09/2026, da decisão de produto de que os SVGs não aparecem para os demais
-    controles desconectados. Antes o pacote mandava só as linhas da mesa e o `forEach` do
-    bootstrap escrevia `''` no que sobrava, o que serve para APAGAR e nunca para ACENDER, e o lugar
-    vazio precisa acender a classe `fora` e escrever `P3 • Desconectado`. ``para_o_vazio`` recebe o
-    NÚMERO do lugar (1..4) e devolve o valor da linha (função, pois o rótulo traz o número). Sobra
-    de mesa não é aparada: mesa maior que o desenho é outro defeito, e escondê-lo faria a função
-    mentir sobre o tamanho da tabela.
-    """
     completa = list(da_mesa)
     for n in range(len(completa) + 1, LUGARES_DA_TABELA + 1):
         completa.append(para_o_vazio(n))
@@ -946,7 +546,6 @@ def _com_os_lugares_vazios(
 
 @registrar("10-perfis.html")
 def pacote(ctx: Contexto) -> dict[str, Any]:
-    """DELEGA para `app/actions/perfis_web.pacote_da_aba` — a camada do PRODUTO."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.profiles.loader import perfis_para_consulta
     from hefesto_dualsense4unix.profiles.manager import os_perfis_de_escolher
@@ -1074,12 +673,6 @@ from . import gesto  # noqa: E402
 
 @gesto("10-perfis.html", "selecionar")
 def selecionar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O clique na linha: abre o perfil no editor E o ativa (`profile.switch`).
-
-    O Perfil ativo do cabeçalho e o editor mostram sempre o mesmo nome (A-ABA-PERFIS-DO-TODO-01).
-    O nome vem da linha (`data-hef-perfil` → `hefPerfil`), com `texto` de volta. Perfil que já vale
-    só abre, sem chamar o daemon; com o Modo Freestyle ligado só abre, pois o Freestyle manda.
-    """
     global _ESCOLHIDO
     nome = str(o.get("hefPerfil") or o.get("texto") or "").strip()
     if not nome:
@@ -1105,40 +698,27 @@ SERVICO_NAO_LIGOU = ("O serviço está parado e não liguei: ele não está inst
 
 
 def _servico_responde(ctx: Contexto) -> bool:
-    """O serviço respondeu o estado neste tique? A mesma conta do topo (`servico_do_menu`)."""
     from . import servico_do_menu
 
     return servico_do_menu(ctx.state) != "parado"
 
 
 def _em_uso(ctx: Contexto, todos: list[Any] | None = None) -> str:
-    """O perfil em uso, para a tela e para o clique: nenhum com o serviço parado.
-
-    `_valendo` cai no marcador do disco quando o serviço cala, e é o que as guardas de apagar e de
-    voltar precisam; a lista, a ordem e o «já vale» do clique não: o perfil do marcador só vale
-    quando o serviço voltar (O-ATIVAR-DO-PERFIL-VALE-OU-A-TELA-DIZ-POR-QUE-01).
-    """
     return _valendo(ctx, todos) if _servico_responde(ctx) else ""
 
 
 def _recusar_o_nome(frase: str) -> RuntimeError:
-    """A recusa do renomear: a faixa do alto da aba diz o motivo, e a tarja leva a mesma frase."""
     global _DESFECHO
     _DESFECHO = (frase, time.monotonic())
     return RuntimeError(frase)
 
 
 def _recusar_o_ativar(frase: str) -> RuntimeError:
-    """Guarda a recusa para o Ativar (campo `perfis.ativar-razao`) e a devolve para a tarja."""
     _RECUSA_DO_ATIVAR[0] = frase
     return RuntimeError(frase)
 
 
 def _religar_o_servico() -> bool:
-    """Liga o serviço parado antes da troca (um clique religa e troca, mesmo depois do Parar).
-
-    Diz se ele subiu: sem unit, de pé ou com um avulso vivo o dono (`ativar_o_servico`) não liga.
-    """
     from hefesto_dualsense4unix.app.actions import atos_da_bandeja
 
     from . import a09_sistema
@@ -1153,12 +733,6 @@ def _religar_o_servico() -> bool:
 
 
 def _ativar_o(nome: str, p: Any, ctx: Contexto) -> dict[str, Any]:
-    """`profile.switch` do perfil `nome`: o corpo único do clique na linha e do botão Ativar.
-
-    Com o serviço parado, ele sobe antes (`_religar_o_servico`); se não sobe, a recusa vai à dica
-    do Ativar e à tarja. A recusa do daemon NÃO some (ATIVAR-NAO-MENTE-01): `resultado` levanta e o
-    gesto diz. A frase é do produto (`mensagem_de_ativacao`), com a carona do `launch_env.refresh`.
-    """
     parado = not _servico_responde(ctx)
     subiu = _religar_o_servico() if parado else False
     try:
@@ -1178,13 +752,6 @@ def _ativar_o(nome: str, p: Any, ctx: Contexto) -> dict[str, Any]:
 
 @gesto("10-perfis.html", "ativar")
 def ativar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """Ativar o perfil que o editor mostra (`profile.switch`).
-
-    O alvo é o do EDITOR (`_perfil_do_editor`) e não o texto do botão: o `texto` que o botão manda
-    foi o «Ativar» pedido ao daemon como nome de perfil (01/09/2026), e a lista e o editor
-    divergindo foi o defeito de 12/10. Sem perfil aberto recusa sem chamar o daemon; reativar o que
-    já vale recusa dizendo, pois «aplicado» seria mentira.
-    """
     nome = _perfil_do_editor(ctx)
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
@@ -1199,37 +766,6 @@ def ativar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("10-perfis.html", "voltar-a-de-ontem", grava="restaurar_do_historico")
 def voltar_a_de_ontem(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """Desfazer a última gravação do perfil aberto. `profiles/loader.py`.
-
-    `save_profile` copia o arquivo ANTERIOR para `profiles/.historico/<slug>/` a cada gravação
-    (PERFIL-SEM-RASTRO-01) e `restaurar_do_historico` devolve a mais recente **byte a byte**; o
-    único chamador era o `profile restore` da CLI e este é o segundo. Não pede confirmação
-    (diferença para o "Remover"): a restauração ARQUIVA a versão atual antes de substituí-la, então
-    restaurar por engano também tem volta.
-
-    As duas chamadas depois do disco não são enfeite:
-
-    * `profile.reaplicar`: **o daemon não relê JSON de perfil por conta própria**
-    (PERFIL-SAVE-APPLY-01); sem ele o arquivo volta e o controle fica com o de agora (o sintoma lido
-    como "não está salvando"). Só quando o restaurado é o que está VALENDO, pois reaplicar outro
-    trocaria o perfil por trás. Era `profile.switch` até 01/10/2026, a ativação À MÃO, e o
-    desfazer de perfil de jogo posto pelo autoswitch o gravava como escolha do usuário
-    (O-HEFESTO-ABRE-NO-ULTIMO-PERFIL-E-O-FREESTYLE-DIZ-A-VERDADE-01).
-    * `launch_env.refresh`: a regra pode ter mudado, e com isso o `steam_app_<id>.env` de
-      antecipação; é o aviso que Salvar e Remover da estável mandam (`footer_actions.py`), na ordem
-      de lá (reaplicar, depois avisar).
-
-    A comparação é por SLUG (R-10, `profiles/slug.py`): com "Navegação" no disco e "Navegacao" no
-    daemon, `==` cru diria perfis diferentes e não reaplicaria.
-
-    **É o gesto em que o silêncio era mais caro desta aba (03/09/2026)**: o arquivo inteiro é
-    substituído (gatilho, luz, vibração, máscara) e a tela não mudava nada visível, então um
-    desfazer mudo era indistinguível de um que não pegou. Por isso diz qual versão voltou, com a
-    frase da CLI (*"perfil restaurado: X (versão …)"*): o nome do perfil e não o `Path`, e o carimbo
-    sem o `.json`, forma que o `--em` do `profile restore` aceita, de modo que a frase é copiável
-    para o comando que volta a outra versão. O subcomando que lista os carimbos é
-    `profile historico` (noqa-acento: nome do subcomando da CLI, ASCII em `cmd_profile.py`).
-    """
     from hefesto_dualsense4unix.profiles.loader import restaurar_do_historico
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
@@ -1244,14 +780,6 @@ def voltar_a_de_ontem(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any
 
 
 def _alvo_do_editor(ctx: Contexto, todos: list[Any] | None = None) -> Any:
-    """O perfil aberto no editor: o DONO ÚNICO de quem pinta e de quem grava.
-
-    Lê a lista de ESCOLHER, a que a tela mostra: a linha clicada (`_escolhido`), e sem a linha o
-    primeiro. O Freestyle nunca é o alvo, pois não está ali (a tela dele é o botão, 02/10/2026);
-    até 09/10/2026 quem gravava lia a lista inteira, e com o Modo Freestyle ligado o editor mostrava
-    «Corrida» e o renomear apagava o `freestyle.json`. `todos` é para o `pacote()`, que já leu o
-    disco neste tique. `None` com a lista vazia.
-    """
     from hefesto_dualsense4unix.profiles.slug import find_by_slug
 
     if todos is None:
@@ -1268,7 +796,6 @@ def _alvo_do_editor(ctx: Contexto, todos: list[Any] | None = None) -> Any:
 
 
 def _perfil_do_editor(ctx: Contexto) -> str:
-    """O nome do perfil que o editor mostra (`_alvo_do_editor`). Vazio é RECUSA."""
     nome = str(getattr(_alvo_do_editor(ctx), "name", "") or "")
     if not nome:
         raise RuntimeError("escolha um perfil na lista primeiro — a coluna da "
@@ -1277,16 +804,6 @@ def _perfil_do_editor(ctx: Contexto) -> str:
 
 
 def _o_perfil_no_disco(nome: str) -> Any:
-    """`load_profile(nome)`: a base de todo gesto do editor que grava.
-
-    O gesto lê o perfil do disco, muda o campo editado e grava o perfil inteiro, sem nada do
-    aparelho (`D-2709-O-SALVAR-LE-O-PERFIL`): as outras abas gravam as escolhas no clique e o estado
-    vivo não é escolha do usuário (até 27/09 esta base punha o vivo por cima, e mudar a PRIORIDADE
-    ligava o microfone de um controle no jogo). A volta é pelo nome que o perfil TEM: quem
-    renomeia (`perfis_renomear`) o faz DEPOIS, por `model_copy`, porque `DraftConfig.to_profile` com
-    nome novo zera `match`, `mode` e `suppress_desktop_emulation` de propósito (R-11); por isso
-    nenhum gesto do editor passa pelo rascunho.
-    """
     from hefesto_dualsense4unix.profiles.loader import load_profile
 
     return load_profile(nome)
@@ -1299,52 +816,27 @@ _CARONA_PENDENTE: str = ""
 
 
 def _gravar(prof: Any, ctx: Contexto, p: Any, *, era: str = "") -> None:
-    """Os três tempos: disco, reaplicar se for o ativo, avisar a antecipação.
-
-    O corpo mora em `pacotes/perfil.py` desde 01/09/2026 (o `a06_navegacao`, que devolve os atalhos
-    de botão ao de fábrica, é o segundo chamador; uma cópia esquece o `launch_env.refresh` no dia em
-    que alguém mexer numa só) e este nome é a porta desta aba.
-
-    **A carona entra AQUI e não em `perfil.gravar_e_reaplicar`** (06/09/2026, ONDA5-07-02): o censo
-    por árvore de sintaxe achou NOVE gestos que gravam o perfil INTEIRO sem repor o atalho de
-    inicialização que a Steam come, os que passam por este funil (`perfis.renomear`,
-    `editor.estilo`, `editor.jogo`, `novo`, `duplicar`; eram oito com a Preferência, o «Funciona em»
-    e o Detectar, que saíram com o desenho de 12/10) mais o `voltar-a-de-ontem`, que tem funil
-    próprio (eram nove com o `editor.modo`, que saiu com o quadro «Modo» em 11/09/2026). Aquela
-    função tem SEIS chamadores em CINCO abas e a interface é de ação imediata (clicar num tom ou
-    degrau já grava): pendurar a carona lá seria varrer o `localconfig.vdf` **por clique**, opção
-    que o dono da carona pesou e RECUSOU. Este funil é o único cujos gestos são o perfil INTEIRO e
-    não um campo.
-
-    A notícia não se perde: `_com_a_carona("")` devolve só a notícia (vazia sem nada a repor), e
-    fica em `_CARONA_PENDENTE` e o `_dizer` do gesto a junta ao desfecho. Sem isso o reparo
-    aconteceria e a tira diria só "renomeado", o silêncio que o desfecho existe para curar.
-    """
     global _CARONA_PENDENTE
     perfil.gravar_e_reaplicar(prof, ctx, p, era=era)
     _CARONA_PENDENTE = _com_a_carona("")
 
 
 def _nome_livre(base: str, todos: Any) -> str:
-    """`base`, ou `base 2`, `base 3`…: o dono é `profiles.loader.nome_livre`."""
     from hefesto_dualsense4unix.profiles.loader import nome_livre
 
     return nome_livre(base, todos)
 
 
 def abrir_no_editor(nome: str) -> None:
-    """O perfil `nome` passa a ser o aberto no editor (o «Importar» do rodapé o chama)."""
     global _ESCOLHIDO
     _ESCOLHIDO = nome
 
 
 def _nomes_dos_jogos() -> dict[str, str]:
-    """``{appid: nome}`` do disco, relido só quando a biblioteca muda."""
     return _catalogo.nomes_dos_jogos()
 
 
 def _forma_do_que_o_usuario_escolheu(texto: str) -> str:
-    """Que FORMA de regra este texto pede, quando o seletor não disse nada."""
     from hefesto_dualsense4unix.profiles.simple_match import normalize_appid
 
     if normalize_appid(texto) is not None:
@@ -1362,29 +854,6 @@ def _forma_do_que_o_usuario_escolheu(texto: str) -> str:
 
 
 def _jogo_reconhecido(texto: str, foto: _FotoDoCatalogo | None = None) -> tuple[str, bool]:
-    """``(frase, é_alerta)`` para o campo do jogo — a decisão da janela estável.
-
-    JOGO-QUE-SE-DIZ-01: `9900010` sozinho não diz nada a ninguém, e a estável põe o nome ao lado do
-    campo (`profile_jogo_reconhecido`, `profiles_actions._atualizar_frase_do_jogo`). Esta aba ganhou
-    o rótulo em 06/09/2026 (decisão 10-Q4), ao lado e ao vivo, à direita do campo, com o
-    nome do jogo (…), ou «não está nesta máquina», ou «não reconheci este endereço»; o desfecho do
-    gesto continua dizendo o nome e o rótulo responde SEM gravar nada. Devolve o par inteiro, com o
-    `é_alerta` que separa *"não instalado aqui (o número vale)"*, rotina, de *"não reconheci este
-    endereço"*, erro (sem o bit as duas saem da mesma cor).
-
-    A decisão é da função pura do produto, `jogos_locais.frase_do_campo_do_jogo(texto, nomes)`, a
-    MESMA do rótulo de lá, com as mesmas respostas (nome, "não instalado aqui (o número vale)", "não
-    reconheci este endereço" e o silêncio de quem digita); um `if` aqui seria a segunda verdade.
-
-    **A quinta resposta veio com o terceiro argumento (11/09/2026, queixa de uso)**: o `<datalist>`
-    passou a oferecer jogo de lançador, cujo `value` é a `wm_class` (``gotg.exe``), e o «Detectar»
-    sempre gravou essa classe; sem as `chaves` o rótulo ficava MUDO (*"Jogo um"* para jogo da Steam
-    e **nada** para um do Heroic).
-
-    Nunca levanta (contrato de `_com_a_carona`): é acabamento de gesto que JÁ GRAVOU e também
-    PINTURA, dez vezes por segundo; exceção lendo a biblioteca transformaria gravação bem-sucedida
-    em tarja de recusa e derrubaria a aba por causa de um rótulo.
-    """
     try:
         from hefesto_dualsense4unix.integrations.jogos_locais import (
             frase_do_campo_do_jogo,
@@ -1401,13 +870,6 @@ def _jogo_reconhecido(texto: str, foto: _FotoDoCatalogo | None = None) -> tuple[
 
 
 def _agora_vale_em(prof: Any, texto: str = "") -> str:
-    """A frase de desfecho de quem trocou a REGRA do perfil. Um dono, três gestos.
-
-    O rótulo sai de `_match_label`, a função pura da coluna "Funciona em" (o desfecho não pode
-    chamar de outra coisa um perfil que a lista chama de «Só quando eu escolher»). `texto` é o que o
-    usuário digitou ou o que o «Detectar» achou (appid **ou `wm_class`**, desde 11/09/2026) e serve
-    só para o nome do jogo; vazio, a frase termina no rótulo, o certo para "Todos" e "Steam".
-    """
     from hefesto_dualsense4unix.app.actions.profiles_actions import _match_label
 
     frase = f"“{prof.name}” agora vale em: {_match_label(prof.match)}"
@@ -1416,42 +878,11 @@ def _agora_vale_em(prof: Any, texto: str = "") -> str:
 
 
 def _so_mudou(o: dict[str, Any]) -> bool:
-    """`False` quando o clique foi só um clique — e aí o campo não age."""
     return str(o.get("evento") or "") in ("", "change")
 
 
 @gesto("10-perfis.html", "perfis.renomear", grava="_gravar")
 def perfis_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """Renomear o perfil da linha pelo duplo clique no nome: `save_profile` e `delete_profile`.
-
-    O perfil é o da linha (`data-hef-perfil` → `hefPerfil`), não o do editor: o campo nasce na
-    célula do nome (19/10/2026, o desenho escolhido; o campo «Nome» do editor saiu com o desenho do
-    todo). Sem `hefPerfil`, vale o do editor.
-
-    O valor vem de `valor` e não de `texto`: o ouvinte manda `texto: alvo.textContent`, vazio num
-    `<input>`; desde 01/09 o clique traz o `value` (`hefesto_vivo.py`) e o piloto escuta `change`, o
-    único evento que campo de texto dispara com o valor novo. Renomeia na hora porque esta aba não
-    tem "Salvar" próprio (decisão de 01/09, clicar na cor aplica a cor no controle;
-    o do rodapé regrava o perfil ATIVO como o disco o tem, `rodape._draft_do_ativo`, e nem olha este
-    campo): campo que aceita texto e não guarda é o botão que responde calado.
-
-    Não há `rename` no produto (`profiles/loader.py` tem `save_profile`, `delete_profile`,
-    `load_profile` e `restaurar_do_historico`); a estável faz a mesma dupla no Salvar, com o diálogo
-    do R-10. Grava PRIMEIRO e apaga depois: invertida, falha no meio perderia o perfil. O antigo não
-    some de vez: `delete_profile` arquiva a última versão em `profiles/.historico/<slug>/`
-    (PERFIL-SEM-RASTRO-01), e um renomear por engano se desfaz com `hefesto-dualsense4unix profile
-    restore <nome-antigo>`.
-
-    Duas recusas: nome vazio (apagar o campo não vira arquivo `.json`) e nome que já é de OUTRO
-    perfil (`save_profile` grava por SLUG, então renomear "Jogo um" para "Jogo dois" gravaria por
-    cima, calado; o `_nome_livre` evita o mesmo no Duplicar).
-
-    Diz que renomeou (03/09/2026, ver `_dizer`): o gesto que APAGA um `.json` e cria outro terminava
-    mudo. A frase é a do produto, `mensagem_do_salvar(nome, renomeado_de=…)`, a mesma do rodapé da
-    estável ("Perfil renomeado: era → novo"). Sem `reaplicou=`, o honesto: quem reaplica é
-    `gravar_e_reaplicar`, que devolve `None` (`pacotes/perfil.py`); deduzir aqui se o daemon recebeu
-    seria a segunda verdade sobre o que o gesto não mediu.
-    """
     global _ESCOLHIDO
     from hefesto_dualsense4unix.app.actions.profiles_actions import (
         mensagem_do_salvar,
@@ -1502,17 +933,6 @@ def perfis_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] 
 
 def _sem_o_ajuste_do_estilo(controllers: Any, *, gatilho: bool,
                             vibracao: bool) -> tuple[dict[str, Any], int]:
-    """O mapa `controllers` sem o gatilho e o degrau da vibração por controle.
-
-    O estilo é a escolha mais nova para o perfil INTEIRO
-    (O-ESTILO-CHEGA-AO-GATILHO-E-A-VIBRACAO-DE-CADA-CONTROLE-01) e no aparelho o ajuste do controle
-    vence o global; o «Guardar» da aba Gatilhos grava sempre no do controle, então sem esta limpeza
-    o controle com gatilho guardado ignorava todo estilo dali em diante. Sai `triggers` e, de
-    `rumble`, só `policy` e `custom_mult`, de TODA entrada (o desligado também herda quando voltar);
-    sair é deixar o `model_fields_set`, que o disco grava (`exclude_unset`), e não gravar `None` por
-    cima. Luz, som, microfone, sensores, máscara e o equilíbrio dos motores e da háptica ficam.
-    Devolve o mapa novo e QUANTOS controles deixaram o ajuste próprio.
-    """
     from hefesto_dualsense4unix.profiles.schema import (
         ControllerOverrides,
         ControllerRumbleOverride,
@@ -1547,7 +967,6 @@ def _sem_o_ajuste_do_estilo(controllers: Any, *, gatilho: bool,
 
 
 def _tabela_do_molde(chave: str | None) -> dict[str, str]:
-    """A tabela de botões de um molde de estilo (`estilos_de_jogo.MOLDES`); `{}` sem molde."""
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import MOLDES
 
     return dict(MOLDES.get(str(chave or ""), {}))
@@ -1559,7 +978,6 @@ def _molde_do(estilo: Any) -> str | None:
 
 
 def _linhas_que_o_estilo_deixou(estilo: Any) -> dict[str, str]:
-    """As linhas que o estilo grava, e as que gravava antes (o `so_mouse` do Point and click)."""
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import MOLDE_QUE_O_ESTILO_GRAVAVA
 
     de_antes = MOLDE_QUE_O_ESTILO_GRAVAVA.get(str(getattr(estilo, "chave", "") or ""))
@@ -1567,16 +985,6 @@ def _linhas_que_o_estilo_deixou(estilo: Any) -> dict[str, str]:
 
 
 def _com_a_tabela_do_estilo(prof: Any, estilo: Any) -> dict[str, Any]:
-    """O que o estilo muda na tabela de botões do perfil: `button_actions` e `tabela_no_jogo`.
-
-    Estilo com molde (o Visual novel) grava as linhas do molde por cima da
-    tabela do perfil e liga a chave «Também no jogo», porque sem a chave a tabela não age com o jogo
-    aberto. As linhas que o molde do estilo ANTERIOR gravou e o usuário não mexeu saem antes:
-    escolher outro estilo não deixa o PageUp do visual novel num jogo de tiro. O que o usuário
-    escreveu à mão fica. Estilo sem molde só tira as linhas do anterior; a tabela do usuário
-    não se toca. O Point and click não grava linha: a tabela dele é a da aba Navegação, pelo
-    arranjo (D-2710-O-POINT-AND-CLICK-E-ESTILO-COM-A-TABELA-DA-06).
-    """
     anterior = _linhas_que_o_estilo_deixou(_estilo_do_perfil(prof))
     atual = dict(getattr(prof, "button_actions", None) or {})
     base = {b: a for b, a in atual.items() if anterior.get(b) != a}
@@ -1595,11 +1003,6 @@ def _estilo_do_perfil(prof: Any) -> Any:
 
 
 def _gatilho_do_lado(specs: Any, estilo: Any, lado: Any) -> Any:
-    """O ``TriggerConfig`` de UM lado: o L2 e o R2 do estilo são receitas separadas.
-
-    Os números são os de ``estilos_de_jogo.numeros_do_lado``, o dono da regra: o mesmo que o ritmo
-    do tiro escreve no gatilho (``tato_vivo.arma_do_estilo``).
-    """
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import numeros_do_lado
     from hefesto_dualsense4unix.profiles.schema import TriggerConfig
 
@@ -1614,11 +1017,6 @@ def _gatilho_do_lado(specs: Any, estilo: Any, lado: Any) -> Any:
 
 
 def _efeito_da_luz_do_estilo(invisivel: Any, cor: tuple[int, int, int]) -> dict[str, Any]:
-    """A base da luz do estilo (``Receita.luz_base``) na cor da unidade, ou nada (luz fixa).
-
-    O efeito viaja no ``LedsConfig`` de CADA controle, com a cor DELE: a base não iguala as
-    unidades que ``as_quatro`` separou. A maré e a chama usam a primeira cor; o arco-íris, nenhuma.
-    """
     from hefesto_dualsense4unix.profiles.schema import escrever_o_efeito_da_luz
 
     base = getattr(invisivel, "luz_base", None)
@@ -1629,37 +1027,6 @@ def _efeito_da_luz_do_estilo(invisivel: Any, cor: tuple[int, int, int]) -> dict[
 
 
 def _com_o_estilo(prof: Any, estilo: Any, mesa: list[dict[str, Any]]) -> tuple[Any, int]:
-    """O perfil com a receita do estilo dentro, e QUANTOS controles ganharam cor.
-
-    O estilo escreve o que o usuário aprovou em 03/09/2026 ao mandar construir o motor, **gatilho +
-    vibração + luz**: `estilo.l2`/`r2` → `triggers.left/right`; `estilo.vibracao` → `rumble.policy`
-    (o degrau, não multiplicador); a cor e a base da luz → `controllers[uniq].leds`, **uma por
-    unidade**.
-
-    Os parâmetros do gatilho não são digitados: `Estilo.gatilho` guarda só a CHAVE do modo
-    (`AutoGun`, `PulseB`…) e as factories exigem posicionais sem default; `params=[]` passaria pelo
-    esquema e explodiria no `apply()`, ou pior, `simple_rigid` com zonas zeradas é *"nenhuma zona
-    ativa"* e a tela diz que aplicou. Os números vêm de `app/actions/trigger_specs.PRESETS` via
-    `preset_to_positional_params(spec, {})`, a porta da aba Gatilhos (`a03_gatilhos._padroes`).
-
-    A luz é por unidade porque a lei é do usuário: dois controles nunca têm a mesma cor, nem no
-    mesmo perfil e estilo. Quem garante, medindo, é `estilos_de_jogo.as_quatro`, e a cor sai de
-    `cor_da_unidade(estilo, jogador)`, nunca de cor escrita aqui. **O global `leds` NÃO é tocado**:
-    cor no global é a que os quatro herdariam, o defeito que a lei proíbe. Dois controles no mesmo
-    lugar é RECUSA, não escolha silenciosa: dois `jogador` iguais dariam a MESMA cor às duas peças,
-    o único caminho pelo qual a lei cairia depois de o motor dizer que está tudo distinto.
-
-    A receita invisível (08/10/2026, O-ESTILO-DO-JOGO-LIGA-A-IMERSAO-INTEIRA-EM-TODO-MODO-01) entra
-    pelos motores existentes: `ajustes_do_gatilho` nos parâmetros do modo, e o `modo` e o arranjo
-    do `desktop` na seção `mode`, que nasce em `manager.secao_do_modo_do_estilo`. O resto
-    (`estilos_de_jogo.SO_DADO`) não se escreve aqui: o perfil guarda a CHAVE (`Profile.estilo`,
-    O-ESTILO-DO-PERFIL-LIGA-O-MOTOR-DO-TATO-01) e o motor do tato lê a receita pelo estilo.
-
-    `LedsConfig` com DOIS campos só é contrato: `_controllers_to_specs` lê `model_fields_set`
-    (`profiles/manager.py`), e escrever `lightbar` e `lightbar_brightness` deixa `player_leds` e
-    `auto_player_colors` SEM OPINIÃO (o controle herda o resto). Um `LedsConfig` "cheio" apagaria os
-    LEDs de jogador de quem nunca pediu.
-    """
     from hefesto_dualsense4unix.app.actions import trigger_specs as specs
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import cor_da_unidade
     from hefesto_dualsense4unix.profiles.manager import secao_do_modo_do_estilo
@@ -1722,11 +1089,6 @@ def _com_o_estilo(prof: Any, estilo: Any, mesa: list[dict[str, Any]]) -> tuple[A
 
 
 def _sai_do_nativo(prof: Any, mudanca: dict[str, Any]) -> None:
-    """Quem sai do Nativo volta os três modos e o da aba Controles ao Personalizado.
-
-    Sem isso o Automático que o Nativo pôs seguiria neutralizando o gatilho, a luz e a vibração
-    do estilo seguinte (ou os ajustes à mão do Personalizado).
-    """
     if getattr(prof, "estilo", None) != "nativo":
         return
     for campo in ("triggers", "leds", "rumble"):
@@ -1736,12 +1098,6 @@ def _sai_do_nativo(prof: Any, mudanca: dict[str, Any]) -> None:
 
 
 def _com_o_nativo(prof: Any, estilo: Any) -> tuple[Any, int]:
-    """O perfil no Nativo, e QUANTOS controles largaram o ajuste próprio de gatilho e vibração.
-
-    Gatilho, luz e vibração ficam em Automático (`schema.perfil_no_modo` neutraliza a escolha, que
-    segue no disco e volta no Personalizado), a vibração do perfil e a do controle perdem o degrau,
-    a receita do tato sai e a tabela do molde anterior também. O Nativo não pinta controle.
-    """
     from hefesto_dualsense4unix.profiles.manager import secao_do_modo_do_estilo
     from hefesto_dualsense4unix.profiles.schema import MODO_AUTOMATICO, RumbleConfig
 
@@ -1751,7 +1107,7 @@ def _com_o_nativo(prof: Any, estilo: Any) -> tuple[Any, int]:
         "leds": prof.leds.model_copy(update={"modo": MODO_AUTOMATICO}),
         "rumble": RumbleConfig(
             passthrough=bool(getattr(prof.rumble, "passthrough", True)),
-            policy=None, modo="automatico"),  # (noqa-acento)
+            policy=None, modo="automatico"),
         "controles_modo": MODO_AUTOMATICO,
         "receita_do_tato": None,
     }
@@ -1767,37 +1123,6 @@ def _com_o_nativo(prof: Any, estilo: Any) -> tuple[Any, int]:
 
 @gesto("10-perfis.html", "editor.estilo", grava="_gravar")
 def editor_estilo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """"Estilo de Jogo": escolher um APLICA a receita inteira no perfil.
-
-    **Ganhou motor em 03/09/2026, por decisão do produto** (construir o motor, com alcance **gatilho
-    + vibração + luz**). As receitas estão em `profiles/estilos_de_jogo.py` (o resto
-    aprovado), de onde saem os rótulos do `<select>` (`aba10.ESTILOS`) e o que cada um faz; tabela
-    neste arquivo divergiria no dia em que uma mudasse. Medido antes (produto instalado, daemon
-    vivo, DualSense White no cabo): tela afirmava "Terror", `tarjas: []` e o md5 do
-    `meu_perfil.json` igual ANTES e DEPOIS, nada gravou; à tarde passou a RECUSAR dizendo e agora
-    **grava**.
-
-    O estilo é um **VERBO**: resolve gatilho, vibração e luz de uma vez e dali quem manda são esses
-    três, reajustáveis nas abas sem nada "voltar atrás". O `<select>` mostra o estilo GUARDADO no
-    perfil aberto (19/10/2026; antes ficava fora da pintura e mostrava o do perfil anterior), e em
-    todo tique; pintar o `<select>` não dispara `change`, então nunca dispara este gesto nem
-    reaplica a receita, e o pintor não o repinta sob o dedo nem com este gesto no ar. O perfil
-    guarda também a CHAVE (`Profile.estilo`, desde 09/10/2026,
-    O-ESTILO-DO-PERFIL-LIGA-O-MOTOR-DO-TATO-01), por onde o motor do tato acha a receita invisível
-    que nenhuma aba mostra; o pacote de `perfis_web` já traz o rótulo do estilo, e pintá-lo é da
-    tela (O-POINT-AND-CLICK-E-A-ACESSIBILIDADE-SE-DEFINEM-NA-NAVEGACAO-01).
-
-    "Personalizado" não mexe nas abas e DESLIGA a receita: é o *"eu ajusto na mão"* (`as_quatro()`
-    levanta de propósito se pedirem a cor). Grava só `estilo = "personalizado"`, sem receita
-    invisível, e o motor do tato para de tocar a do estilo anterior; gatilho, vibração, luz e o
-    desvio `receita_do_tato` ficam («canal a canal»). Até 09/10/2026 respondia sem gravar e o
-    `estilo` antigo seguia no disco (O-PERSONALIZADO-DESLIGA-A-RECEITA-DO-ESTILO-ANTERIOR-01).
-
-    `RuntimeError` nas recusas (`RECUSA-CHEGA-NA-TELA-01`, no alto do arquivo): é a única classe que
-    `_recusou_dizendo` leva ao DOM. Saiu de `SEM_ECO` e continua fora: o `state_full` não publica o
-    conteúdo do perfil, mas o `_gravar` chama `profile.switch` quando é o ativo, e é isso que leva
-    luz e gatilho ao aparelho no mesmo segundo.
-    """
     from hefesto_dualsense4unix.profiles import estilos_de_jogo as receitas
 
     escolhido = str(o.get("valor") or o.get("rotulo") or "").strip()
@@ -1858,38 +1183,6 @@ def editor_estilo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
 
 @gesto("10-perfis.html", "editor.jogo", grava="_gravar")
 def editor_jogo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """"Nome do Jogo": o programa (ou o número da Steam) que faz o perfil entrar.
-
-    Só tem efeito em DUAS das cinco opções do "Funciona em": `from_simple_choice` só lê o
-    `custom_name` em "game" e "steam_game"; com "Todos" ou "Steam" o texto seria descartado sem uma
-    palavra. **Então o seletor anda junto**, o que desfaz um impasse medido antes de entregar: com o
-    perfil em "Todos", escolher "Jogo" recusava por falta de nome (`MSG_JOGO_SEM_NOME`) e digitar o
-    nome recusava por o seletor estar em "Todos", os dois caminhos fechados e o perfil preso.
-    Digitar o nome é dizer "este perfil é deste jogo": o gesto grava a regra inteira e o seletor
-    mostra o resultado no tique seguinte. O produto já faz isso (`_aplicar_nascimento_com_jogo`
-    chama `_select_radio("steam_game")` **e** preenche o campo).
-
-    Qual das duas: `normalize_appid` decide (só dígitos, ou endereço da loja, é "Jogo da Steam"; o
-    resto é "Jogo", com o nome do programa), e só quando o seletor NÃO estava numa das TRÊS com
-    campo livre ("Jogo", "Jogo da Steam", "Jogo (pela janela)", a terceira de ONDA5-10-01,
-    06/09/2026): a escolha do usuário manda, e "9900020" digitado num perfil em "Jogo" não vira
-    perfil da Steam pelas costas do usuário.
-
-    R-12: o nome do programa vai **como o usuário digitar**, sem `.lower()`: o matcher compara com o
-    basename cru de `/proc/PID/exe` e `JogoUm.exe` nunca casaria com `jogoum.exe`.
-
-    Diz o que gravou (03/09/2026): reescreve a regra INTEIRA e movia o seletor calado. O desfecho
-    nomeia o rótulo novo do "Quando usar" e, se o número é de jogo que a máquina conhece, o NOME
-    dele (JOGO-QUE-SE-DIZ-01).
-
-    **O campo se corrige (04/09/2026, decisão [04] do PO).** Colar o endereço da loja funciona
-    (`normalize_appid` lê o número e a regra grava o número), mas a TELA seguia mostrando
-    `https://store.steampowered.com/app/9900010/…` sobre regra que já guardava `9900010`. A correção
-    volta na resposta deste gesto, pintada na hora; o tique seguinte traz o mesmo valor do disco. O
-    valor sai de `jogo_do_perfil`, a mesma
-    função com que `perfis_web._pacote_do_editor` enche o campo a cada tique; um `if` local seria a
-    segunda verdade.
-    """
     from hefesto_dualsense4unix.profiles.simple_match import (
         from_simple_choice,
         jogo_do_perfil,
@@ -1941,11 +1234,6 @@ ROTULO_DO_MOMENTO = {"cena": "Cena", "menu": "Menu", "pausa": "Pausa",
 
 @gesto("10-perfis.html", "editor.alvo", grava="_gravar")
 def editor_alvo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Aplicar em»: onde o perfil vale (jogos, navegação, programas, eventos).
-
-    Grava `Profile.alvo`. O de «Eventos» só entra pelo momento (`eventos_do_perfil`), nunca pela
-    janela, salvo o «Programa aberto». Sair de «Eventos» leva junto o momento e o comando.
-    """
     from hefesto_dualsense4unix.app.actions.profiles_actions import mensagem_do_salvar
     from hefesto_dualsense4unix.utils.maquina import gravar_os_comandos_dos_eventos
 
@@ -1966,15 +1254,6 @@ def editor_alvo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | No
 
 @gesto("10-perfis.html", "editor.quando", grava="_gravar")
 def editor_quando(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Quando», do alvo Eventos: o momento (`Profile.evento`) e o comando.
-
-    Quem chama: o `eventos_do_perfil` do daemon (Controle conectado, Meu comando) e o autoswitch
-    (Programa aberto); Cena, Menu, Pausa e Hora marcada gravam sem motor, por falta de fonte.
-
-    Os dois campos mandam o gesto; `data-que="comando"` marca o do comando, o outro é o momento.
-    O comando se grava neste computador (`maquina.comando_do_evento`), nunca no perfil: o arquivo
-    que se exporta ou importa não leva comando para rodar.
-    """
     from hefesto_dualsense4unix.app.actions.profiles_actions import mensagem_do_salvar
     from hefesto_dualsense4unix.utils.maquina import (
         comando_do_evento,
@@ -2004,11 +1283,6 @@ def editor_quando(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
 
 
 def _valores_da_nova_ordem(atuais: list[int], teto: int) -> list[int]:
-    """Os valores de `priority` do grupo, do que vale primeiro ao último, sem empate.
-
-    Reaproveita os que o grupo já tem (decrescentes). Empate: o de cima sobe um acima do de baixo,
-    e o teto (`PRIORIDADE_MAXIMA`) puxa de volta sem repetir.
-    """
     novos = sorted(atuais, reverse=True)
     for k in range(len(novos) - 2, -1, -1):
         novos[k] = max(novos[k], novos[k + 1] + 1)
@@ -2017,11 +1291,6 @@ def _valores_da_nova_ordem(atuais: list[int], teto: int) -> list[int]:
 
 @gesto("10-perfis.html", "editor.ordem", grava="_gravar")
 def editor_ordem(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Qual vale primeiro»: arrastar um perfil do mesmo jogo regrava a `priority` do grupo.
-
-    Sem campo novo: a ordem é a `priority`, e é essa que o manager já lê. O grupo é o dos perfis
-    com o mesmo jogo do aberto no editor (`perfis_web._ordem_do_jogo`).
-    """
     from hefesto_dualsense4unix.profiles.loader import load_all_profiles
     from hefesto_dualsense4unix.profiles.schema import PRIORIDADE_MAXIMA
 
@@ -2054,7 +1323,6 @@ def editor_ordem(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | N
 
 
 def _classe_de_outro_app(ctx: Contexto) -> str:
-    """A `wm_class` da última janela que NÃO é a nossa — `""` quando não há."""
     from hefesto_dualsense4unix.profiles.autoswitch import OWN_GUI_WM_CLASSES
 
     for chave in ("window_detect_last_class", "window_detect_current_class"):
@@ -2069,34 +1337,6 @@ def _classe_de_outro_app(ctx: Contexto) -> str:
 
 @gesto("10-perfis.html", "novo", grava="_gravar")
 def novo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """"Novo": um perfil em branco no disco, já com a regra do jogo em foco.
-
-    Nasce no DISCO e não num rascunho porque esta aba não tem "Salvar" próprio (a estável só
-    PREENCHE O EDITOR, `on_profile_new`, e o botão seguinte grava); com a ação imediata o arquivo
-    nasce e a lista o mostra no tique seguinte, já aberto. A regra do jogo em foco e a guarda são as
-    do produto: `_aplicar_nascimento_com_jogo` só age com **appid da Steam** e devolve `False`
-    calado no resto; com jogo da Steam em foco nasce mirando aquele jogo, sem ele nasce catch-all,
-    "que é o certo para um perfil de desktop".
-
-    **A prioridade deixou de nascer em zero (03/09/2026, PERFIL-NASCE-CERTO-01).** Dizia-se que a
-    conta *"mora num mixin GTK que depende de widget"*; não depende:
-    `_prioridade_acima_dos_catch_all` lê UM atributo, `self._profiles_cache`, e faltava só entregar
-    a lista, que esta aba tem. O defeito (medido em 26/07, em jogo): perfil criado para o
-    jogo nasceu 0 e NUNCA valia, pois o catch-all (100) vencia o resto; **a janela não
-    tinha saída**. Medido no disco do usuário, os catch-all são `meu_perfil` (1) e `fallback` (0),
-    folga **11**, e os perfis de jogo dele estão em 80: a conta promete vencer os "vale sempre", não
-    todo mundo. Chama a função da janela e não uma segunda conta (`max(catch-all) + 10`): teto
-    (`PRIORIDADE_MAXIMA`), folga (`_FOLGA_ACIMA_DO_CATCH_ALL`) e o que É catch-all
-    (`Profile.e_catch_all`) ficariam com dois donos. Não é ativado: nascer não é passar a valer.
-
-    **Nasce SEM a seção `mode` (11/09/2026).** Com o quadro «Modo» fora do editor ninguém respondia
-    *"que modo tem um perfil criado aqui?"*; é `None`, **«Não mexer no modo»**, o perfil sem
-    opinião, como todo perfil nascia antes de 06/09; outro padrão faria o novo MEXER no modo sem
-    pedido, a cicatriz do `or "xbox"` do Salvar da estável (ESCOLHA-DO-USUARIO-VENCE-01/E1).
-    **A exceção (20/10/2026):** o jogo da Steam cuja ponte o prontuário confirmou nasce com essa
-    máscara (`_o_modo_que_o_jogo_pede`). Quem muda depois é a aba Jogar, e nada aqui zera o campo
-    de perfil que já o tem: o gesto cria arquivo novo, não reescreve os existentes.
-    """
     from hefesto_dualsense4unix.profiles.schema import MatchAny
     from hefesto_dualsense4unix.profiles.simple_match import from_simple_choice
     from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
@@ -2109,15 +1349,6 @@ def novo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 
 def _o_modo_que_o_jogo_pede(regra: Any) -> Any:
-    """A seção `mode` com a máscara que o prontuário confirmou para o jogo da regra, ou `None`.
-
-    O produto só SABE a máscara de um jogo quando uma ponte foi confirmada nele
-    (`prontuario_dos_jogos.pontes_confirmadas`, por appid da Steam): é a tupla que o carimbo
-    guarda, e a máscara do carimbo vale para os quatro controles (`mode.gamepad_flavor` é do
-    perfil, cabo e rádio; a de uma peça só mora em `controllers`). A seção nasce pelo escritor
-    único (`manager.secao_do_modo_com_o_caminho`), com o caminho do par. Sem ponte de gamepad
-    com máscara, devolve `None` e o perfil segue sem opinião, o padrão que o daemon aplica.
-    """
     from hefesto_dualsense4unix.integrations.prontuario_dos_jogos import pontes_confirmadas
     from hefesto_dualsense4unix.profiles.manager import secao_do_modo_com_o_caminho
     from hefesto_dualsense4unix.profiles.schema import (
@@ -2144,13 +1375,6 @@ NOME_DO_PERFIL_NOVO = "Novo perfil"
 
 
 def _nascer(ctx: Contexto, p: Any, regra: Any, base: str, *, jogo: str | None = None) -> str:
-    """O perfil novo no disco, já aberto no editor — o gravador dos dois caminhos.
-
-    **Nasce dizendo o jogo e levando a máscara dele** (O-PERFIL-QUE-NASCE-NA-LANCADORES-DIZ-O-JOGO-
-    E-LEVA-A-MASCARA-01): `jogo` (ou, sem ele, o `base` que não é o nome de fábrica) vai para
-    `Profile.nome_do_jogo`, e o «Nome do jogo» do editor o mostra mesmo quando a regra tem várias
-    janelas; a máscara vem de :func:`_o_modo_que_o_jogo_pede` quando o prontuário a sabe.
-    """
     global _ESCOLHIDO
     from types import SimpleNamespace
 
@@ -2173,7 +1397,6 @@ def _nascer(ctx: Contexto, p: Any, regra: Any, base: str, *, jogo: str | None = 
 
 def criar_para_o_jogo(ctx: Contexto, p: Any, *, classes: tuple[str, ...],
                       nome_do_jogo: str) -> str:
-    """O perfil novo para UM jogo escolhido na aba Lançadores. Devolve a frase."""
     from hefesto_dualsense4unix.profiles.schema import MatchCriteria
     from hefesto_dualsense4unix.profiles.simple_match import from_simple_choice
     from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
@@ -2194,30 +1417,6 @@ def criar_para_o_jogo(ctx: Contexto, p: Any, *, classes: tuple[str, ...],
 
 @gesto("10-perfis.html", "duplicar", grava="_gravar")
 def duplicar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """"Duplicar": o perfil inteiro numa cópia, e o editor abre na cópia.
-
-    A dica promete *"Copia o perfil inteiro para o editor, com «(cópia)» no nome"*: a cópia nasce no
-    disco e o `_ESCOLHIDO` passa a ser a cópia, que o editor pinta no tique seguinte. "Inteiro" é
-    literal (BUG-DUPLICATE-NO-CONFIG-COPY-01, já pago pela estável: a cópia tinha só o nome trocado
-    e o resto virava default): o `model_copy` leva gatilhos, luz, vibração, alto-falante, máscara e
-    os overrides por controle e o «Meu comando» do computador, tudo menos o nome.
-
-    A cópia NÃO é ativada (a coluna tem o "Ativar"), por isso `_gravar` não reaplica: o nome novo
-    nunca é o ativo. O número no fim ("(cópia) 2") evita que duplicar duas vezes grave a segunda POR
-    CIMA da primeira (`save_profile` escreve por slug).
-
-    **A exceção a "inteiro" é o carimbo de ponte (03/09/2026).** O `model_copy` levava o `ponte`
-    junto e a estável o CORTA de propósito: em `_build_profile_from_editor` o duplicar entra como
-    estreia (`estreia = _new_profile or _duplicate_source is not None`), o degrau 2 de
-    `carimbo_que_o_save_leva` é cortado e o degrau 1, o disco pelo nome NOVO, devolve `None`.
-    Importa no gesto seguinte, repontar a cópia para OUTRO jogo: com o carimbo herdado,
-    `pontes_confirmadas()` publica ponte que ninguém provou naquele appid e a escada de
-    `integrations/ponte_escada.py` para num jogo nunca testado. **O carimbo é REGISTRO de uma
-    confirmação, não configuração que se copia.** A regra não é reescrita aqui: decide
-    `carimbo_que_o_save_leva`, o dono que a aba Perfis e o rodapé consultam (`profile_writer.py`);
-    os argumentos são os do caso (`existente` é quem ocupa o nome novo, ninguém, pois `_nome_livre`
-    acabou de garantir; sem rascunho), e se a escada mudar esta linha muda junto.
-    """
     global _ESCOLHIDO
     from hefesto_dualsense4unix.app.actions.profile_writer import (
         carimbo_que_o_save_leva,
@@ -2244,15 +1443,6 @@ def duplicar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("10-perfis.html", "remover", grava="delete_profile")
 def remover(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """"Remover": apagar o perfil do disco. PERGUNTA ANTES, no rótulo do botão.
-
-    O perfil que vale entra na mesma pergunta (D-1911-O-PERFIL-QUE-VALE-SE-REMOVE-COM-A-PERGUNTA):
-    o clique na linha ativa, então o do editor é quase sempre o que vale, e recusar o ativo deixava
-    o botão inalcançável. No segundo clique o serviço passa, pelo mesmo `_ativar_o` do «Ativar», ao
-    perfil de fora do jogo (o Freestyle, o do computador) ANTES do arquivo sair: a recusa do daemon
-    deixa o perfil no disco, e nada fica aplicado de um perfil que não existe. Serviço parado não
-    aplica nada, e o boot seguinte não tem escolha a restaurar.
-    """
     global _ARMADO, _ESCOLHIDO
     from hefesto_dualsense4unix.profiles.loader import delete_profile, o_perfil_de_fora_do_jogo
     from hefesto_dualsense4unix.profiles.manager import esquecer_o_perfil_apagado
@@ -2278,23 +1468,6 @@ def remover(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("10-perfis.html", "recarregar")
 def recarregar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """"Recarregar": reler a lista do disco AGORA, e dizer que releu.
-
-    Era um botão morto com aparência de vivo (03/09/2026): o `data-hef-gesto="recarregar"` estava na
-    página desde 31/08 sem `@gesto`, o piloto caía no ramo SEM DONO e imprimia `[gesto sem dono]
-    10-perfis.html · recarregar` no stdout de quem lançou a janela, sem tarja (`_recusou_dizendo` só
-    pinta exceção de HANDLER). Havia a justificativa *"a lista já é relida do disco a cada 500 ms,
-    ligá-lo seria fingir trabalho"*, certa na premissa e errada na conclusão: a estável tem o MESMO
-    botão sobre lista em cache (`on_profile_reload` → `_reload_profiles_store` + toast "Lista
-    recarregada", `profiles_actions.py`). O trabalho dele não é ler, é **dizer que leu**.
-
-    Chama `pacote()`, que relê o disco, e devolve a carga INTEIRA (o `blocos` da lista, a contagem,
-    o editor), pintada no ato (`_deu_certo` → `window.__hef.pintar`) e não no tique seguinte. Não
-    fala com o daemon, por isso não está em `PROVAS` (o disco é a fonte da lista e o `state` do
-    ativo já chegou pelo tique); é o segundo gesto da aba sem chamada de ponte, o outro é
-    `selecionar`. A frase é a da estável, palavra por palavra, `"Lista recarregada"`, com o número
-    de perfis, que faz o clique VALER (a régua relê para conferir que o novo apareceu).
-    """
     carga = pacote(ctx)
     quantos = len(carga.get("perfis.linha.nome") or [])
     frase = f"Lista recarregada · {quantos} perfis"
@@ -2311,7 +1484,6 @@ FRASE_SEM_JOGO_DA_STEAM = "Escolha o perfil de um jogo da Steam"
 
 @gesto("10-perfis.html", "comunidade", grava="buscar_o_perfil_da_comunidade")
 def comunidade(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Da comunidade», no menu do Importar: o perfil da comunidade do jogo do editor."""
     from hefesto_dualsense4unix.profiles.loader import load_profile
     from hefesto_dualsense4unix.profiles.perfis_da_comunidade import (
         FRASES_DA_BUSCA,
@@ -2329,17 +1501,6 @@ def comunidade(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("10-perfis.html", "procurar")
 def procurar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """A lupa: guarda o que o usuário digitou, e o tique seguinte mostra a lista curta.
-
-    É um gesto VIVO (`data-hef-vivo`), a quarta porta do piloto, a que dispara a cada TECLA e por
-    contrato só LÊ. **Não pinta nada**: o vivo tem `CHAVES_QUE_O_VIVO_RECUSA = ("blocos", "fita",
-    "recado", "recados")` e resposta que troque HTML é recusada na porta, então o gesto só ANOTA e
-    quem mostra é o tique de 100 ms, por `_filtrada`, uma linha acima de onde a lista vira tela
-    (latência de um décimo de segundo). **Não grava**: `_PROCURA` mora na memória da janela, pois
-    filtro vindo do disco esconderia perfis na próxima abertura sem nada digitado. O termo vem do
-    `valor` e não do `texto`: num `<input>` o `textContent` é vazio (o defeito que deixou quatro
-    campos sem dono em 01/09).
-    """
     global _PROCURA
     _PROCURA = str(o.get("valor") or "")
     return {}
@@ -2351,7 +1512,6 @@ _SENTIDO_DA_FRASE = {False: ("de A a Z", "de Z a A"),
 
 @gesto("10-perfis.html", "ordenar")
 def ordenar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O duplo clique no nome da coluna: ordena por essa coluna; de novo, inverte."""
     coluna = str(o.get("coluna") or "").strip()
     if coluna not in COLUNAS_DA_LISTA:
         raise ValueError(
@@ -2380,7 +1540,6 @@ def ordenar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("10-perfis.html", "largura-da-coluna")
 def largura_da_coluna(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """Soltar a divisa entre duas colunas: grava a largura que ficou."""
     tabela = str(o.get("tabela") or "").strip()
     coluna = str(o.get("coluna") or "").strip()
     if tabela not in (TABELA_DA_LISTA, TABELA_DA_GUARDA):
@@ -2401,7 +1560,6 @@ def largura_da_coluna(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any
 
 
 def _editor_de(prof: Any) -> dict[str, Any]:
-    """Os campos do editor daquele perfil, pela porta da FRENTE do produto."""
     editor: dict[str, Any] = _tela.pacote_da_aba(
         [prof], ativo=None, editado=prof)["editor"]
     return editor
@@ -2414,7 +1572,7 @@ METODOS = {"launch_env.refresh", "profile.switch"}
 PAGINA = "10-perfis.html"
 PISO_DA_ABA = 17
 PROVAS: list[dict[str, Any]] = [
-    {"pagina": PAGINA, "gesto": "selecionar",  # (noqa-acento)
+    {"pagina": PAGINA, "gesto": "selecionar",
      "clique": {"hefPerfil": "Ensaio"},
      "chama": [("resultado", ["profile.switch"], {"name": "Ensaio"})]},
 ]
@@ -2432,11 +1590,6 @@ DICA_DO_NAO_DIZ = "O controle não diz"
 
 def _luz_agora(entrada: dict[str, Any], state: dict[str, Any], _linha: dict[str, Any]
                ) -> bool | None:
-    """A barra acesa, pela regra do cartão (`controller_card.rotulo_lightbar`).
-
-    Quem traduz o rótulo em aceso, apagado ou incerto é a aba Iluminação
-    (`a04_iluminacao.estado_da_tira`), e é essa que se pergunta aqui.
-    """
     from hefesto_dualsense4unix.interface.cartao_do_controle import rotulo_lightbar
 
     from . import a04_iluminacao
@@ -2449,23 +1602,11 @@ def _luz_agora(entrada: dict[str, Any], state: dict[str, Any], _linha: dict[str,
 
 def _gatilhos_agora(_entrada: dict[str, Any], _state: dict[str, Any],
                     _linha: dict[str, Any]) -> bool | None:
-    """Sempre `None`: o daemon não publica o efeito do gatilho por controle.
-
-    Medido em 02/10/2026 no `state_full`: nenhuma chave `trigger_*` por controle (`trigger_replicas`
-    é a contagem da réplica do pad virtual) e o DualSense não devolve o efeito
-    (`a03_gatilhos.SEM_ECO`). A célula fica neutra e o disco não a preenche até a publicação virar
-    sprint própria.
-    """
     return None
 
 
 def _vibracao_agora(_entrada: dict[str, Any], state: dict[str, Any],
                     linha: dict[str, Any]) -> bool | None:
-    """Um motor deste controle acima de zero (`a05_vibracao._barras_dos_motores`).
-
-    Sem o mapa `rumble_motores` no `state_full` (daemon velho), a força que o
-    dono devolveria seria o padrão do esquema, e não uma leitura: neutro.
-    """
     if not isinstance(state.get("rumble_motores"), dict):
         return None
     from . import a05_vibracao
@@ -2476,7 +1617,6 @@ def _vibracao_agora(_entrada: dict[str, Any], state: dict[str, Any],
 
 def _alto_falante_agora(entrada: dict[str, Any], _state: dict[str, Any],
                         _linha: dict[str, Any]) -> bool | None:
-    """Ligado e sem mudo (`controller_card.speaker_do_entry`)."""
     from hefesto_dualsense4unix.interface.cartao_do_controle import speaker_do_entry
 
     lido = speaker_do_entry(entrada)
@@ -2490,7 +1630,6 @@ def _alto_falante_agora(entrada: dict[str, Any], _state: dict[str, Any],
 
 def _microfone_agora(entrada: dict[str, Any], _state: dict[str, Any],
                      _linha: dict[str, Any]) -> bool | None:
-    """Aberto, pelas quatro faces (`a02_controles._faces_do_microfone`)."""
     audio = entrada.get("audio")
     if not isinstance(audio, dict):
         return None
@@ -2504,7 +1643,6 @@ def _microfone_agora(entrada: dict[str, Any], _state: dict[str, Any],
 
 def _sensores_agora(entrada: dict[str, Any], _state: dict[str, Any],
                     _linha: dict[str, Any]) -> bool | None:
-    """Giroscópio ou acelerômetro ligado (`a02_controles._sensor_ligado`)."""
     from . import a02_controles
 
     lidos = [a02_controles._sensor_ligado(entrada, qual)
@@ -2516,7 +1654,6 @@ def _sensores_agora(entrada: dict[str, Any], _state: dict[str, Any],
 
 def _comandos_virtuais_agora(entrada: dict[str, Any], _state: dict[str, Any],
                              _linha: dict[str, Any]) -> bool | None:
-    """Mira ou toque ligados (`a02_controles._mira_ligada` e"""
     from hefesto_dualsense4unix.core import roteador_de_movimento as rot
 
     from . import a02_controles
@@ -2529,7 +1666,6 @@ def _comandos_virtuais_agora(entrada: dict[str, Any], _state: dict[str, Any],
 
 
 def _da_acessibilidade(entrada: dict[str, Any], secao: str) -> bool | None:
-    """O bloco `acessibilidade` do daemon (`_merge_acessibilidade`); `None` = não disse."""
     bloco = entrada.get("acessibilidade")
     valor = bloco.get(secao) if isinstance(bloco, dict) else None
     return valor if isinstance(valor, bool) else None
@@ -2537,13 +1673,11 @@ def _da_acessibilidade(entrada: dict[str, Any], secao: str) -> bool | None:
 
 def _ativacao_agora(entrada: dict[str, Any], _state: dict[str, Any],
                     _linha: dict[str, Any]) -> bool | None:
-    """Um modo de botão ou um filtro vale neste controle agora."""
-    return _da_acessibilidade(entrada, "ativacao")  # (noqa-acento)
+    return _da_acessibilidade(entrada, "ativacao")
 
 
 def _analogicos_agora(entrada: dict[str, Any], _state: dict[str, Any],
                       _linha: dict[str, Any]) -> bool | None:
-    """Uma curva, zona morta ou mão vale nos analógicos deste controle agora."""
     return _da_acessibilidade(entrada, "analogicos")
 
 
@@ -2556,14 +1690,13 @@ QUEM_DIZ_O_AGORA: dict[str, Callable[[dict[str, Any], dict[str, Any], dict[str, 
     "mic": _microfone_agora,
     "sensores": _sensores_agora,
     "movimento": _comandos_virtuais_agora,
-    "ativacao": _ativacao_agora,  # (noqa-acento)
+    "ativacao": _ativacao_agora,
     "analogicos": _analogicos_agora,
 }
 
 
 def o_agora_da_linha(linha: dict[str, Any], state: dict[str, Any]
                      ) -> list[tuple[str, str]]:
-    """`(valor, dica)` de cada célula da linha, na ordem de `SECOES_DA_COLUNA`."""
     entrada = linha.get("entrada")
     fora: list[tuple[str, str]] = []
     for secao in SECOES_DA_COLUNA:
@@ -2580,12 +1713,6 @@ def o_agora_da_linha(linha: dict[str, Any], state: dict[str, Any]
 
 
 def _dica_do_agora(secao: str, entrada: dict[str, Any]) -> str:
-    """A dica de uma célula que tem o que dizer além de aceso ou apagado.
-
-    Hoje só os «comandos virtuais» (A-MIRA-DA-CALIBRAR-E-A-MESMA-DAS-OUTRAS-ABAS-01): o `title` diz
-    os quatro ajustes da Mira DESTE controle, pelo leitor da Calibrar (`a11.resumo_da_mira`) sobre o
-    bloco `mira` do daemon. Sem o bloco, nada: a tela não inventa número.
-    """
     if secao != "movimento":
         return ""
     from .a11_calibrar_sensores import resumo_da_mira
@@ -2594,7 +1721,6 @@ def _dica_do_agora(secao: str, entrada: dict[str, Any]) -> str:
 
 
 def _entrada_viva(conectados: Any, uniq: str) -> dict[str, Any]:
-    """A entrada do daemon deste `uniq` (`Contexto.conectados`), ou `{}`."""
     for entrada in conectados or ():
         if isinstance(entrada, dict) and str(entrada.get("uniq") or "") == uniq:
             return entrada

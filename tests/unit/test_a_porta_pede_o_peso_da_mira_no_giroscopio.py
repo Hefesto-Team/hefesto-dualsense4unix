@@ -1,15 +1,3 @@
-"""A porta pede o peso da mira no giroscópio (02/11/2026, ensaio).
-
-``mira.peso`` com a permissão ``escrever:mira`` multiplica o giro: a deflexão da máscara Xbox e os
-três eixos da janela da máscara DualSense saem pelo ganho, e sem pedido a janela sai byte a byte.
-O ganho volta a 1 no prazo, quando a extensão cai, quando o jogo fecha e quando a seção Controles
-deixa de estar no modo da extensão. Num jogo com anticheat, só com a chave do jogo ligada.
-
-A vigia que solta o peso acaba pelo aviso de «sem donos» do ``PESO_DA_MIRA`` (o prazo vencido, a
-queda da extensão), e não por uma volta de um segundo (02/11/2026). MORDIDA: sem o aviso no
-``ganho`` (o caminho do ``vencer``), a vigia segue viva depois do prazo e
-``test_o_prazo_vencido_encerra_a_vigia_sem_volta_de_um_segundo`` reprova.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -42,7 +30,7 @@ JANELA = struct.pack("<3h", 1000, -2000, 3000) + bytes(range(22))
 @pytest.fixture(autouse=True)
 def _sem_peso(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", {P1: {
-        "uniq": P1, "jogador": 1, "secoes": {"controles": "extensao:mira"}}})  # (noqa-acento)
+        "uniq": P1, "jogador": 1, "secoes": {"controles": "extensao:mira"}}})
     roteador.PESO_DA_MIRA.soltar()
     yield
     roteador.PESO_DA_MIRA.soltar()
@@ -141,7 +129,7 @@ def test_o_jogo_que_fecha_e_o_modo_que_sai_devolvem_o_ganho_1() -> None:
             try:
                 await asyncio.to_thread(com.pedir, "mira.peso", _pedido())
                 bus.publish(EventTopic.MODO_ABA, {"uniq": P1, "secoes": {
-                    "controles": "extensao:mira"}})  # (noqa-acento)
+                    "controles": "extensao:mira"}})
                 await asyncio.sleep(0.2)
                 no_modo = roteador.PESO_DA_MIRA.ganho(P1)
                 bus.publish(EventTopic.MODO_ABA, {"uniq": P1, "secoes": {
@@ -216,7 +204,6 @@ def test_com_a_secao_controles_fora_do_modo_da_extensao_o_pedido_recusa(
 
 
 def test_o_peso_avisa_quando_o_ultimo_pedido_some() -> None:
-    """Prova da D-0211-O-PESO-DA-MIRA-SE-SOLTA-PELO-AVISO."""
     agora = [0.0]
     peso = roteador.PesoDaMira(relogio=lambda: agora[0])
     avisos: list[int] = []

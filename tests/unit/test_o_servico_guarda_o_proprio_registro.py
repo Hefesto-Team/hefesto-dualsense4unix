@@ -1,9 +1,3 @@
-"""O serviço guarda o próprio registro, sem depender do diário do sistema.
-
-Em 06/11/2026 o diário do usuário começava às 05:13, com 90 % das linhas de outro programa, e as
-paradas das 04:44 ficaram sem registro. Aqui o serviço escreve o próprio arquivo: depois da máscara,
-fora do fio do laço, com teto e rotação, e a parada escoa a fila.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -46,8 +40,6 @@ MODOS = ("dualsense", "xbox", "mouse_e_teclado")
 
 
 class _DiarioCurto(io.TextIOBase):
-    """O diário do sistema: guarda poucas linhas, e quem escreve mais apaga as de todos."""
-
     def __init__(self, linhas: int) -> None:
         self.guardado: deque[str] = deque(maxlen=linhas)
 
@@ -272,7 +264,6 @@ def test_o_disco_que_recusa_nao_sobe_a_quem_escreve(
 
 
 def test_a_ressincronia_em_serie_nao_empurra_o_registro(arquivo: Path) -> None:
-    """Máquina engasgada transborda a fila sem parar: a linha não pode encher os 12 MB."""
     logger = lc.get_logger("t")
     for _ in range(500):
         logger.info("evdev_ressincronizado", path="/dev/input/event7", botoes=0, mudou=False)

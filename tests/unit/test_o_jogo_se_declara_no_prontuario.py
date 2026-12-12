@@ -1,4 +1,3 @@
-"""O prontuário diz o que cada jogo declara sobre controle, com a fonte de cada linha."""
 from __future__ import annotations
 
 import logging
@@ -21,7 +20,6 @@ _DUALSENSE, _XBOX, _TRADUCAO, _SO_SUPORTE, _SEM_NADA = "1001", "1002", "1003", "
 
 
 def _kv(mapa: dict[str, object], chave: object) -> bytes:
-    """O KeyValues binário da Steam: mapa (0x00), texto (0x01), inteiro (0x02), fim (0x08)."""
     saida = b""
     for nome, valor in mapa.items():
         if isinstance(valor, dict):
@@ -34,7 +32,6 @@ def _kv(mapa: dict[str, object], chave: object) -> bytes:
 
 
 def _cache(apps: dict[str, dict[str, object]]) -> bytes:
-    """Um `appcache` da Steam fabricado, no formato 29 (tabela de textos no fim)."""
     tabela: list[str] = []
 
     def chave(nome: str) -> bytes:
@@ -84,7 +81,6 @@ def _declaracoes() -> dict[str, dict[str, object]]:
 
 
 def _steam_de_mentira(home: Path, jogos: dict[str, dict[str, bytes]]) -> Path:
-    """Uma Steam nativa com `appcache` e um executável por jogo."""
     raiz = home / ".steam/steam"
     (raiz / "config").mkdir(parents=True)
     (raiz / "appcache").mkdir()
@@ -199,10 +195,6 @@ class TestOBinarioDiz:
         assert fd.montar_ficha("1", None, sinais).veredito == fd.NAO_SEI
 
     def test_nenhum_par_de_modelos_gera_aviso(self, tmp_path: Path) -> None:
-        """O pad virtual veste o 0CE6 por padrão e o Edge só para o jogo que conhece só ele.
-
-        D-3110-O-JOGO-QUE-CONHECE-OS-DOIS-MODELOS-VESTE-O-COMUM: a ficha não avisa de modelo.
-        """
         so_ce6 = tmp_path / "a"
         so_ce6.mkdir()
         (so_ce6 / "A.exe").write_bytes(b"MZ" + b"\0" * 9 + _VID + _PID_0CE6 + b"\0" * 20)
@@ -344,7 +336,6 @@ class TestACapaDaSteam:
 
 class TestAFichaNuncaTrocaAMascara:
     def test_a_mascara_efetiva_nao_importa_a_ficha(self) -> None:
-        """A ficha informa a tela e a regra do toque; a máscara é escolha da pessoa."""
         raiz = Path(_pacote.__file__).resolve().parents[1]
         codigo = (
             "import sys\n"

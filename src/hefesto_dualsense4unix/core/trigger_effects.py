@@ -1,4 +1,3 @@
-"""Factories dos presets de trigger: os onze da tela e as chaves velhas que seguem lidas."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
@@ -11,7 +10,6 @@ logger = get_logger(__name__)
 
 AMPLITUDE_SCALE = 32
 
-MULTI_POSITION_MAX_STRENGTH = 7
 
 FREQUENCIA_PADRAO_DA_VIBRACAO_POR_POSICAO = 40
 
@@ -20,8 +18,6 @@ MODOS_DE_DEPURACAO: frozenset[int] = frozenset({0xFC, 0xFD, 0xFE})
 
 
 class TriggerMode(IntEnum):
-    """Modos do bloco de gatilho, com os nomes da enum OFICIAL da Sony."""
-
     OFF = 0x00
     DESLIGADO_OFICIAL = 0x05
     FEEDBACK = 0x21
@@ -50,11 +46,6 @@ TAMANHO_DO_BLOCO_DO_GATILHO = 11
 
 
 def bloco_do_gatilho(modo: int, forcas: Sequence[int]) -> bytes:
-    """Os 11 bytes do gatilho no report: o modo, as forças 0 a 5 e a força 6 na nona casa.
-
-    Dono único do bloco: o `_build_common` o escreve no `common[10]` (R2) e no
-    `common[21]` (L2), e o servidor UDP o entrega à camada do jogo.
-    """
     bloco = bytearray(TAMANHO_DO_BLOCO_DO_GATILHO)
     bloco[0] = int(modo) & 0xFF
     for indice in range(6):
@@ -64,14 +55,12 @@ def bloco_do_gatilho(modo: int, forcas: Sequence[int]) -> bytes:
 
 
 def bloco_do_efeito(efeito: TriggerEffect) -> bytes:
-    """O bloco de 11 bytes que o `efeito` vira no report."""
     return bloco_do_gatilho(int(efeito.mode), efeito.forces)
 
 _ZONAS_DO_GATILHO = 10
 
 
 def _bitmask_de_zonas(posicoes: Iterable[int]) -> int:
-    """Bitmask u16 das zonas ativas: bit N ligado = posição N tem força."""
     total = 0
     for posicao in posicoes:
         total |= 1 << int(posicao)
@@ -79,7 +68,6 @@ def _bitmask_de_zonas(posicoes: Iterable[int]) -> int:
 
 
 def _forcas_em_tres_bits(forcas_por_zona: dict[int, int]) -> int:
-    """As forças empacotadas em 3 bits por zona, com valor ``força - 1``."""
     empacotado = 0
     for zona, forca in forcas_por_zona.items():
         if forca <= 0:
@@ -91,7 +79,6 @@ def _forcas_em_tres_bits(forcas_por_zona: dict[int, int]) -> int:
 def _forces_oficiais(
     zonas: int, forcas: int, *, extra9: int = 0
 ) -> tuple[int, int, int, int, int, int, int]:
-    """Monta os sete slots de `forces` no layout dos modos oficiais."""
     return (
         zonas & 0xFF,
         (zonas >> 8) & 0xFF,
@@ -104,35 +91,22 @@ def _forces_oficiais(
 
 
 def _zonas_a_partir_de(inicio: int, forca: int) -> dict[int, int]:
-    """Da posição `inicio` até o fim do curso, todas com a mesma força."""
     if forca <= 0:
         return {}
     return {zona: forca for zona in range(inicio, _ZONAS_DO_GATILHO)}
 
 
 def _forca_de_byte(valor: int) -> int:
-    """Converte a força de byte (0-255, o que a tela do usuário mostra) para 1-8."""
     if valor <= 0:
         return 0
     return max(1, min(8, round(valor / 255 * 8)))
 
 
 def _no_dominio(valor: int, lo: int, hi: int) -> int:
-    """O valor dentro do domínio do modo; o que passa encosta no limite."""
     return max(lo, min(hi, int(valor)))
 
 
 def _arma_oficial(start: int, end: int, force: int) -> TriggerEffect:
-    """A arma oficial (`0x25`): o gatilho resiste entre `start` e `end`, estala
-    e rearma sozinho quando o dedo volta para antes do início.
-
-    O bloco leva a máscara `(1<<início)|(1<<fim)` nos bytes 1-2 e a força menos
-    um no byte 3. O domínio do modo é o da Sony: início de 2 a 7, fim de
-    `início + 1` a 8; a tela deixa mais folga que isso, e o que passa encosta
-    no limite, sem recusar. A força chega em byte (0 a 255, o que a tela
-    mostra) e vira 1 a 8; zero é sem força, e a arma sem força é o gatilho
-    desligado.
-    """
     _check_start_end(start, end)
     _byte(force, name="force")
     forca = _forca_de_byte(force)
@@ -149,15 +123,6 @@ def _arma_oficial(start: int, end: int, force: int) -> TriggerEffect:
 
 
 def _arco_do_firmware(start: int, end: int, force: int, snap: int) -> TriggerEffect:
-    """O arco do firmware (`0x22`, vivo mas fora da lista oficial): tensão entre
-    `start` e `end` e o estalo ao soltar.
-
-    A máscara `(1<<início)|(1<<fim)` vai nos bytes 1-2, e a força menos um mais
-    o estalo menos um, deslocado três bits, nos bytes 3-4. O domínio é o do
-    arco no gerador do Nielk1: fim de `início + 1` a 8 (o arco não tem a zona
-    9, que o galope tem), logo início de 0 a 7; o que passa encosta no limite.
-    Força ou estalo zero deixa o gatilho desligado.
-    """
     if force <= 0 or snap <= 0:
         return off()
     inicio = _no_dominio(start, 0, 7)
@@ -174,7 +139,6 @@ def _arco_do_firmware(start: int, end: int, force: int, snap: int) -> TriggerEff
 
 
 def _feedback_oficial(forcas_por_zona: dict[int, int]) -> TriggerEffect:
-    """Modo `FEEDBACK` (0x21) com zonas e forças no formato do firmware."""
     zonas = _bitmask_de_zonas(z for z, f in forcas_por_zona.items() if f > 0)
     return TriggerEffect(
         mode=TriggerMode.FEEDBACK,
@@ -185,7 +149,6 @@ def _feedback_oficial(forcas_por_zona: dict[int, int]) -> TriggerEffect:
 def _vibracao_oficial(
     forcas_por_zona: dict[int, int], frequencia: int
 ) -> TriggerEffect:
-    """Modo `VIBRATION` (0x26) com zonas, amplitudes e frequência."""
     zonas = _bitmask_de_zonas(z for z, f in forcas_por_zona.items() if f > 0)
     return TriggerEffect(
         mode=TriggerMode.VIBRATION,
@@ -200,13 +163,6 @@ def _vibracao_oficial(
 def _rampa_de_zonas(
     start: int, end: int, forca_inicial: int, forca_final: int
 ) -> dict[int, int]:
-    """As forças de cada zona da rampa: interpoladas de `start` a `end`, e da
-    zona seguinte ao fim até a última do curso, a força final.
-
-    Parar em `end` deixava o fundo do curso sem força (um degrau mole no fim);
-    o gerador público do firmware e o KytyPS5 enchem as zonas depois do fim com
-    a força final.
-    """
     if end <= start:
         return {start: forca_inicial}
     passo = (forca_final - forca_inicial) / (end - start)
@@ -227,7 +183,6 @@ def _byte(value: int, *, name: str, lo: int = 0, hi: int = 255) -> int:
 
 
 def _amp(value: int, *, name: str) -> int:
-    """Converte amplitude nomeada (0-8) para byte HID com clamp em 255."""
     _byte(value, name=name, lo=0, hi=8)
     return min(255, value * AMPLITUDE_SCALE)
 
@@ -241,7 +196,6 @@ def off() -> TriggerEffect:
 
 
 def rigid(position: int, force: int) -> TriggerEffect:
-    """Barreira rígida a partir de uma posição."""
     return _feedback_oficial(
         _zonas_a_partir_de(
             _pos(position, name="position"),
@@ -251,7 +205,6 @@ def rigid(position: int, force: int) -> TriggerEffect:
 
 
 def simple_rigid(strength: int) -> TriggerEffect:
-    """Atalho: rígido em toda a extensão, com força em escala 0-8."""
     _byte(strength, name="strength", lo=0, hi=8)
     return _feedback_oficial(_zonas_a_partir_de(0, strength))
 
@@ -261,21 +214,16 @@ def pulse() -> TriggerEffect:
 
 
 def pulse_a(start: int, end: int, force: int) -> TriggerEffect:
-    """O Pulso (curva A): o arco do firmware (`0x22`) entre `start` e `end`,
-    com o estalo da mesma força. A força chega em byte (0 a 255) e vira 1 a 8."""
     _check_start_end(start, end)
     forca = _forca_de_byte(_byte(force, name="force"))
     return _arco_do_firmware(start, end, forca, forca)
 
 
 def pulse_b(start: int, end: int, force: int) -> TriggerEffect:
-    """O Pulso (curva B): a arma oficial (`0x25`) entre `start` e `end`, o
-    mesmo bloco do Disparo (ver `_arma_oficial`)."""
     return _arma_oficial(start, end, force)
 
 
 def resistance(start: int, force: int) -> TriggerEffect:
-    """Resistência constante a partir de uma posição."""
     return _feedback_oficial(
         _zonas_a_partir_de(
             _pos(start, name="start"), _byte(force, name="force", lo=0, hi=8)
@@ -284,12 +232,6 @@ def resistance(start: int, force: int) -> TriggerEffect:
 
 
 def bow(start: int, end: int, force: int, snap: int) -> TriggerEffect:
-    """Simula arco: tensão crescente entre `start` e `end`, `snap` ao soltar.
-
-    Os bytes de 01/08 (a mão do usuário aprovou), mantidos até a sessão às cegas de
-    `O-ARCO-E-O-GALOPE-MANDAM-O-MODO-QUE-O-CONTROLE-LE-01`; o bloco do modo
-    próprio (`0x22`) é o do `pulse_a`.
-    """
     _byte(start, name="start", lo=0, hi=8)
     _byte(end, name="end", lo=1, hi=9)
     if end <= start:
@@ -303,13 +245,6 @@ def bow(start: int, end: int, force: int, snap: int) -> TriggerEffect:
 def galloping(
     start: int, end: int, first_foot: int, second_foot: int, frequency: int
 ) -> TriggerEffect:
-    """Cadência de galope (5 params canônicos; HID usa 7 forces).
-
-    Os bytes de 01/08 (a mão do usuário aprovou), mantidos até a sessão às cegas de
-    `O-ARCO-E-O-GALOPE-MANDAM-O-MODO-QUE-O-CONTROLE-LE-01`. Neste layout a
-    frequência cai nos bytes de amplitude do `0x26`, e o byte de frequência
-    do modo fica em zero: é inerte.
-    """
     _byte(start, name="start", lo=0, hi=8)
     _byte(end, name="end", lo=1, hi=9)
     if end <= start:
@@ -324,9 +259,6 @@ def galloping(
 
 
 def semi_auto_gun(start: int, end: int, force: int) -> TriggerEffect:
-    """Os bytes de 01/08 (a mão do usuário aprovou), mantidos até a sessão às cegas de
-    `O-DISPARO-E-A-ARMA-SEMI-AUTOMATICA-MANDAM-O-MODO-DE-ARMA-01`; a arma
-    oficial (`0x25`) é o bloco do `weapon`."""
     _byte(start, name="start", lo=2, hi=7)
     _byte(end, name="end", lo=start + 1, hi=8)
     return TriggerEffect(
@@ -351,23 +283,10 @@ def auto_gun(start: int, strength: int, frequency: int) -> TriggerEffect:
 
 
 def _encostar(valor: int, lo: int, hi: int) -> int:
-    """O valor dentro da faixa: o que passa da faixa encosta no limite mais perto."""
     return max(lo, min(hi, int(valor)))
 
 
 def machine(start: int, end: int, strength: int, frequency: int) -> TriggerEffect:
-    """A Metralhadora: a vibração da lista oficial (`0x26`), que bate enquanto
-    o dedo aperta.
-
-    Do início ao fim do curso (as duas pontas incluídas), todas as zonas levam
-    a mesma força (1 a 8), e a frequência vai no byte que o controle lê, em
-    batidas por segundo (1 a 255; zero é desligado para o controle). O bloco
-    é o mesmo da Vibração por posição com as zonas todas iguais.
-
-    Valor fora da faixa encosta no limite mais perto, sem recusar: é o que um
-    perfil escrito antes da faixa nova pode trazer. Fim que não passa do início
-    vira o início mais um.
-    """
     inicio, fim, forca, frequencia = _metralhadora_na_faixa(
         start, end, strength, frequency
     )
@@ -378,8 +297,6 @@ def machine(start: int, end: int, strength: int, frequency: int) -> TriggerEffec
 def _metralhadora_na_faixa(
     start: int, end: int, strength: int, frequency: int
 ) -> tuple[int, int, int, int]:
-    """Os quatro ajustes da Metralhadora como o efeito os manda: cada um na
-    faixa dele, e o fim sempre depois do início."""
     inicio = _encostar(start, 0, 8)
     fim = _encostar(end, 1, 9)
     if fim <= inicio:
@@ -388,7 +305,6 @@ def _metralhadora_na_faixa(
 
 
 def feedback(position: int, strength: int) -> TriggerEffect:
-    """O `Feedback` OFICIAL da Sony: resistência a partir de uma posição."""
     _byte(strength, name="strength", lo=0, hi=8)
     return _feedback_oficial(
         _zonas_a_partir_de(_pos(position, name="position"), strength)
@@ -396,17 +312,10 @@ def feedback(position: int, strength: int) -> TriggerEffect:
 
 
 def weapon(start: int, end: int, force: int) -> TriggerEffect:
-    """O Disparo: a arma oficial (`0x25`), que resiste, estala e rearma sozinha."""
     return _arma_oficial(start, end, force)
 
 
 def vibration(position: int, amplitude: int, frequency: int) -> TriggerEffect:
-    """A Vibração: o gatilho treme da `position` ao fim do curso, no modo oficial
-    da vibração (`0x26`), o mesmo da Metralhadora.
-
-    Amplitude 0 ou frequência 0 apaga o gatilho. Saía no `0x22`, que é o modo do
-    Arco, e por isso a vibração pedida chegava ao controle como outro efeito.
-    """
     _pos(position, name="position")
     _byte(amplitude, name="amplitude", lo=0, hi=8)
     _byte(frequency, name="frequency")
@@ -418,7 +327,6 @@ def vibration(position: int, amplitude: int, frequency: int) -> TriggerEffect:
 def slope_feedback(
     start: int, end: int, start_strength: int, end_strength: int
 ) -> TriggerEffect:
-    """Firmeza que varia em RAMPA entre duas posições."""
     _check_start_end(start, end)
     _byte(start_strength, name="start_strength", lo=1, hi=8)
     _byte(end_strength, name="end_strength", lo=1, hi=8)
@@ -428,21 +336,6 @@ def slope_feedback(
 
 
 def multi_position_feedback(strengths: list[int]) -> TriggerEffect:
-    """Força por posição (array de 10) — a curva de força inteira.
-
-    TRIGGER-CANON-01. Duas coisas mudaram, e a segunda refuta um bug
-    registrado como medido:
-
-    1. o modo era `0x25` (Weapon) e passa a ser o `FEEDBACK` oficial (0x21).
-       `MultiPositionFeedback` também não tem byte próprio na enum da Sony —
-       é o Feedback com o array de zonas;
-    2. **os oito níveis de força SÃO expressáveis.** O
-       `BUG-TRIGGER-MULTIPOS-FORCA8-01` concluiu *"o campo tem 3 bits, logo o
-       máximo real é 7 e a força 8 satura"*. A codificação real é
-       `(força - 1) & 0x07` com força em 1..8: o que NÃO cabe nos três bits é
-       o zero, e o zero não é um nível de força — é zona inativa, e isso se
-       diz no bitmask. Ver `_forcas_em_tres_bits`.
-    """
     if len(strengths) != 10:
         raise ValueError(
             f"multi_position_feedback: precisa 10 strengths, recebeu {len(strengths)}"
@@ -453,11 +346,6 @@ def multi_position_feedback(strengths: list[int]) -> TriggerEffect:
 
 
 def multi_position_vibration(frequency: int, strengths: list[int]) -> TriggerEffect:
-    """Amplitude por posição (array de 10) + frequência.
-
-    Frequência 0 com alguma amplitude maior que zero recusa: o controle lê o
-    bloco como desligado, e quem pediu a vibração ficaria sem a vibração, calado.
-    """
     if len(strengths) != 10:
         raise ValueError(
             f"multi_position_vibration: precisa 10 strengths, recebeu {len(strengths)}"
@@ -474,7 +362,6 @@ def multi_position_vibration(frequency: int, strengths: list[int]) -> TriggerEff
 
 
 def custom(mode: int, forces: tuple[int, ...]) -> TriggerEffect:
-    """Escape hatch: envia mode + forces cru. Útil para experimentação."""
     if mode in MODOS_DE_DEPURACAO:
         raise ValueError(
             f"modo 0x{mode:02X} é de depuração do firmware e corrompe o "
@@ -496,22 +383,6 @@ def _check_start_end(start: int, end: int) -> None:
 
 
 def _flatten_multi_position(nested: list[list[int]]) -> list[int]:
-    """Achata params aninhado em lista de 10 strengths para multi_position_*.
-
-    Aceita três dimensões canônicas:
-
-    - **10 sublistas** (1:1): cada `[v]` vira uma posição — se a sublista tem
-      mais de um valor, usa o primeiro e descarta o restante. Uso típico:
-      `[[0],[1],[2],[3],[4],[5],[6],[7],[8],[8]]`.
-    - **5 sublistas** (2 posições por zona): cada `[a, b]` expande para
-      duas posições consecutivas (a, b). Espera `len(item) == 2` em cada
-      sublista; erro se diferente.
-    - **2 sublistas** (5 posições por zona): primeira sublista define 5
-      posições iniciais, segunda define 5 finais. Espera `len(item) == 5`.
-
-    Qualquer outra dimensão levanta `ValueError`. Os valores finais devem
-    caber em 0-8 (range canônico do DualSense para multi-position).
-    """
     n = len(nested)
     if n == 10:
         flat: list[int] = []
@@ -575,30 +446,12 @@ _SEIS_DA_METRALHADORA_ANTIGA = 6
 
 
 def _metralhadora_de_seis(valores: list[int]) -> list[int]:
-    """Início, fim, força e frequência a partir dos seis valores antigos.
-
-    A amplitude A vira a força e a frequência fica onde estava; a amplitude B
-    e o período não têm lugar no efeito oficial e saem. Perfil gravado, mod do
-    protocolo UDP dos mods e linha de comando continuam abrindo a Metralhadora.
-    """
     return [valores[0], valores[1], valores[2], valores[4]]
 
 
 def _traduzir_params_nomeados(
     name: str, params: dict[str, int]
 ) -> dict[str, object]:
-    """Traduz os nomes da TELA para os kwargs da factory, onde eles diferem.
-
-    TRIGGER-CANON-01. O `trigger_specs` descreve os controles deslizantes da
-    aba Gatilhos, e para os presets por posição ele expõe DEZ controles
-    (`pos_0`..`pos_9`) — porque é assim que se ajusta uma curva na tela. As
-    factories recebem uma LISTA. O caminho posicional já resolvia isso; o
-    nomeado levantava `TypeError`.
-
-    Isto não é conveniência: um perfil salvo com parâmetros nomeados usa este
-    caminho, e `Custom`, `MultiPositionFeedback` e `MultiPositionVibration`
-    simplesmente não abriam por ele.
-    """
     if name in ("MultiPositionFeedback", "MultiPositionVibration"):
         strengths = [int(params[f"pos_{i}"]) for i in range(10) if f"pos_{i}" in params]
         if len(strengths) != 10:
@@ -630,7 +483,6 @@ _LIMITE_DAS_FREQUENCIAS_LIVRES = 33
 
 
 def frequencia_limpa(frequencia: int) -> int:
-    """A frequência no divisor limpo mais próximo (60 vira 50; no empate, a menor)."""
     if frequencia <= _LIMITE_DAS_FREQUENCIAS_LIVRES:
         return max(1, int(frequencia))
     return min(
@@ -654,27 +506,22 @@ _AJUSTES_DAS_CHAVES_VELHAS: dict[str, tuple[tuple[str, int], ...]] = {
 
 
 def _de_rigid(p: list[int]) -> tuple[str, list[int]]:
-    """Rígido: a Resistência com início na posição, a força de byte em 0 a 8."""
     return "Resistance", [p[0], _forca_de_byte(_byte(p[1], name="force"))]
 
 
 def _de_rigido_simples(p: list[int]) -> tuple[str, list[int]]:
-    """Rígido simples: a Resistência com início 0."""
     return "Resistance", [0, _byte(p[0], name="strength", lo=0, hi=8)]
 
 
 def _de_ponto_duro(p: list[int]) -> tuple[str, list[int]]:
-    """Ponto duro (`Feedback`): a Resistência com início na posição."""
     return "Resistance", [p[0], _byte(p[1], name="strength", lo=0, hi=8)]
 
 
 def _de_pulso_b(p: list[int]) -> tuple[str, list[int]]:
-    """Pulso (curva B): o Disparo, com os mesmos três ajustes."""
     return "Weapon", [p[0], p[1], p[2]]
 
 
 def _de_semi_automatica(p: list[int]) -> tuple[str, list[int]]:
-    """Arma semi-automática: o Disparo, com a força de 0 a 8 posta em byte."""
     inicio = _byte(p[0], name="start", lo=2, hi=7)
     fim = _byte(p[1], name="end", lo=inicio + 1, hi=8)
     forca = _byte(p[2], name="force", lo=0, hi=8)
@@ -682,10 +529,6 @@ def _de_semi_automatica(p: list[int]) -> tuple[str, list[int]]:
 
 
 def _de_automatica(p: list[int]) -> tuple[str, list[int]]:
-    """Arma automática: a Metralhadora do início ao fim do curso, na frequência limpa.
-
-    Força 0 ou frequência 0 deixavam o gatilho calado, e a tradução o deixa desligado.
-    """
     inicio = _pos(p[0], name="start")
     forca = _byte(p[1], name="strength", lo=0, hi=8)
     frequencia = _byte(p[2], name="frequency")
@@ -695,15 +538,10 @@ def _de_automatica(p: list[int]) -> tuple[str, list[int]]:
 
 
 def _de_pulso(p: list[int]) -> tuple[str, list[int]]:
-    """Pulso (modo legado `0x02`): o Disparo no padrão."""
     return "Weapon", list(_DISPARO_PADRAO)
 
 
 def _de_pulso_a_para_a_tela(p: list[int]) -> tuple[str, list[int]]:
-    """Pulso (curva A) como a tela o mostra: o Arco, com a força nos dois ajustes.
-
-    SÓ PARA A TELA. O byte segue o `_arco_do_firmware` (`0x22`) até a sessão do Arco.
-    """
     forca = _forca_de_byte(_byte(p[2], name="force"))
     return "Bow", [
         _encostar(p[0], 0, 8), _encostar(max(p[1], p[0] + 1), 1, 9), forca, forca,
@@ -727,14 +565,6 @@ def traduzir_chave_velha(
     *,
     para_a_tela: bool = False,
 ) -> tuple[str, list[int]] | None:
-    """A linha nova de uma chave velha: `(chave, ajustes posicionais)`, ou `None`.
-
-    `None` quando a chave não saiu da lista, ou quando os ajustes não são os
-    da lista (a quantidade errada segue recusada pela fábrica velha, como sempre).
-    Os ajustes nomeados (`dict`) entram na ordem do perfil antigo. Com
-    `para_a_tela`, o `PulseA` também sobe para o Arco, só para a tela o mostrar;
-    o bloco que sai dele não muda.
-    """
     ordem = _AJUSTES_DAS_CHAVES_VELHAS.get(name)
     if ordem is None:
         return None
@@ -759,18 +589,6 @@ def build_from_name(
     name: str,
     params: list[int] | list[list[int]] | dict[str, int],
 ) -> TriggerEffect:
-    """Resolve preset por nome + params. Aceita posicional (list), nomeado (dict) ou aninhado.
-
-    Formato aninhado (`list[list[int]]`) é canônico para os modos
-    `MultiPositionFeedback` e `MultiPositionVibration`: permite expressar
-    os 10 strengths em JSON com agrupamento por zona (2/5/10 sublistas).
-    Ver `_flatten_multi_position` para a expansão.
-
-    Para `MultiPositionVibration`, o formato aninhado não tem onde guardar a
-    `frequency`: a frequência sai como `FREQUENCIA_PADRAO_DA_VIBRACAO_POR_POSICAO`
-    (40, o padrão da tela). Frequência própria exige o formato dict
-    (`{"frequency": N, "strengths": [...]}`) ou o posicional.
-    """
     from typing import Any, cast
     if name not in PRESET_FACTORIES:
         raise ValueError(f"preset desconhecido: {name}")
@@ -820,7 +638,6 @@ __all__ = [
     "AMPLITUDE_SCALE",
     "FREQUENCIAS_LIMPAS_ACIMA_DE_33_HZ",
     "FREQUENCIA_PADRAO_DA_VIBRACAO_POR_POSICAO",
-    "MULTI_POSITION_MAX_STRENGTH",
     "PRESET_FACTORIES",
     "TAMANHO_DO_BLOCO_DO_GATILHO",
     "TRADUCAO_DAS_CHAVES_VELHAS",

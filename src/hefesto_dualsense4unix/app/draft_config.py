@@ -1,4 +1,3 @@
-"""Estado central de configuração da GUI — DraftConfig (FEAT-PROFILE-STATE-01)."""
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -15,26 +14,6 @@ if TYPE_CHECKING:
 
 
 class TriggerDraft(BaseModel):
-    """Draft de um único trigger (L2 ou R2).
-
-    ``params`` é sempre PLANO — é a forma que os widgets de
-    ``triggers_actions.py`` leem por índice (``params[i]``), e alargar o tipo
-    para aceitar aninhado quebraria essa leitura sem tocar no mixin (Z4/T4,
-    24/08/2026 — ``draft_config.py`` é a posse desta tarefa, `app/actions/*.py`
-    não é).
-
-    ``params_aninhado_original`` é o crachá do formato que o disco tinha
-    *antes* de achatar (só quando o perfil trouxe ``list[list[int]]`` para
-    ``MultiPositionFeedback``/``MultiPositionVibration`` — ver
-    ``_triggers_config_to_draft``). Ele existe só para uma coisa: quando o
-    perfil é salvo SEM que este trigger tenha sido tocado, ``to_profile``
-    devolve o arquivo com a MESMA forma aninhada que tinha — nada muda por
-    baixo do arquivo. Qualquer edição pela tela cria um ``TriggerDraft`` novo sem
-    este campo (`TriggerDraft(mode=..., params=...)`, sem ``model_copy``), e
-    a partir daí o arquivo passa a guardar plano — que é forma válida e é o
-    formato que a PRÓPRIA edição produz. Não é lido pelos widgets.
-    """
-
     model_config = ConfigDict(frozen=True)
 
     mode: str = "Off"
@@ -43,8 +22,6 @@ class TriggerDraft(BaseModel):
 
 
 class TriggersDraft(BaseModel):
-    """Draft do par de triggers."""
-
     model_config = ConfigDict(frozen=True)
 
     left: TriggerDraft = Field(default_factory=TriggerDraft)
@@ -52,22 +29,6 @@ class TriggersDraft(BaseModel):
 
 
 class LedsDraft(BaseModel):
-    """Draft dos LEDs (lightbar + player LEDs).
-
-    ``lightbar_rgb``: cor RGB ou None (apagado).
-    ``lightbar_brightness``: 0-100 inteiro (%) — equivale a 0.0-1.0 no
-        protocolo IPC (dividido por 100 antes de enviar).
-    ``player_leds``: tupla de 5 booleanos (LED1..LED5).
-    ``mic_led``: reservado para V2 (INFRA-SET-MIC-LED-01); default False,
-        não acessado por nenhum widget desta sprint.
-    ``auto_player_colors``: toggle "Cores automáticas por controle" (COR-04)
-        — espelha ``LedsConfig.auto_player_colors`` do schema. Campo do
-        PERFIL: só a seção GLOBAL do draft o carrega com significado; os
-        overrides por-controle NUNCA o gravam (``_leds_draft_to_config`` só
-        o emite com ``include_auto=True``, usado pelo ``to_profile`` e pelo
-        ``to_ipc_dict`` — nunca por ``with_controller_leds``).
-    """
-
     model_config = ConfigDict(frozen=True)
 
     lightbar_rgb: tuple[int, int, int] | None = (255, 128, 0)
@@ -81,22 +42,6 @@ class LedsDraft(BaseModel):
 
 
 class RumbleDraft(BaseModel):
-    """Draft de rumble.
-
-    ``weak``/``strong``: teste de motores (não persistem no perfil).
-
-    ``policy``/``custom_mult``: política de intensidade persistível no PERFIL
-    (FEAT-RUMBLE-POLICY-PROFILE-01). ``policy=None`` = perfil sem opinião
-    (ativar não mexe na política global do daemon). A aba Rumble grava aqui
-    cada escolha da usuária, para o "Salvar Perfil" do rodapé persistir o que
-    o usuário vê; ``custom_mult`` só acompanha ``policy="custom"``, e a faixa dele é
-    a do esquema do perfil (``RUMBLE_CUSTOM_MULT_MAX``), nunca um número
-    escrito aqui.
-
-    ``passthrough``: preserva o campo v1 do perfil no round-trip
-    (não editável pela GUI nesta sprint).
-    """
-
     model_config = ConfigDict(frozen=True)
 
     weak: int = Field(default=0, ge=0, le=255)
@@ -108,8 +53,6 @@ class RumbleDraft(BaseModel):
 
 
 class MouseDraft(BaseModel):
-    """Draft da emulacao de mouse."""
-
     model_config = ConfigDict(frozen=True)
 
     enabled: bool = False
@@ -122,59 +65,12 @@ class MouseDraft(BaseModel):
 
 
 class EmulationDraft(BaseModel):
-    """Draft da emulacao Xbox360."""
-
     model_config = ConfigDict(frozen=True)
 
     xbox360_enabled: bool = False
 
 
 class MicDraft(BaseModel):
-    """Draft do MICROFONE (MIC-EXPOSE-01, 25/07; volume e mudo em 18/08/2026).
-
-    ``button_toggles_system`` espelha ``ProfileMicConfig.button_toggles_system``
-    e o ``DaemonConfig.mic_button_toggles_system`` (daemon/lifecycle.py:456): o
-    botão de mic do controle alterna (ou não) o mute do microfone PADRÃO DO
-    SISTEMA. ``None`` = **sem opinião**, e é o default DAQUI de propósito —
-    ver o gate por campo no parágrafo abaixo.
-
-    ``volume`` (0-100, o por cento da FONTE de captura no sistema) e ``muted``
-    (o mudo do FIRMWARE do controle) espelham os dois campos homônimos de
-    ``ProfileMicConfig``. Eles entraram em 18/08/2026, a pedido — depois
-    de o microfone ficar mudo e o jogo não ouvir nada: *"informação de
-    microfone e som, touch, acelerômetro, giroscópio e afins. cara, temos que
-    salvar isso no perfil sempre."*
-
-    **NOTA DATADA — 18/08/2026.** Este parágrafo dizia que o mic não tinha
-    escritor na janela e que a seção só nascia pela leitura do disco. Isso
-    caducou: o controle deslizante e o botão Silenciar do card do controle
-    passam a anotar aqui pelo escritor único
-    ``registrar_microfone_no_rascunho``, no callback de sucesso do daemon —
-    a mesma disciplina do alto-falante.
-
-    ``dirty``/``in_profile`` seguem a mesma disciplina do ``MouseDraft``:
-    ``to_ipc_dict`` só emite a seção quando a usuária mexeu na seção (dirty), e
-    ``to_profile`` só a persiste quando foi mexida OU o perfil de origem
-    já a tinha — perfis legados fazem round-trip sem ganhar seção fantasma.
-
-    ``volume=None``/``muted=None`` = o gesto que passou por aqui não tinha
-    opinião sobre AQUELE campo, e a ausência é preservada (mesma razão do
-    ``rota`` do ``SpeakerDraft``): mexer no volume não pode apagar o mudo que
-    o usuário acabou de escolher, nem o contrário.
-
-    **O GATE É POR CAMPO, e desde 22/08/2026 vale também para o booleano.**
-    Ele era por SEÇÃO: qualquer gesto de microfone (arrastar o volume, clicar
-    em Silenciar) marcava ``dirty``, e o "Aplicar" do rodapé levava junto o
-    ``button_toggles_system`` — que NENHUMA superfície escreve, então o valor
-    que viajava era o default de fábrica, uma opinião que ninguém deu.
-    O molde da cura é o ``rota`` do ``SpeakerDraft``, que já fazia certo:
-    ``None`` é sem opinião, a chave não viaja, e campo ausente é campo não
-    tocado. O custo do defeito era pequeno (a ativação de perfil não lê este
-    campo — ``profiles/manager.py::apply_mic`` só aplica volume e mudo — e o
-    valor volta no restart do daemon), mas ele derrubava calado um ``False``
-    escolhido no ``DaemonConfig``.
-    """
-
     model_config = ConfigDict(frozen=True)
 
     button_toggles_system: bool | None = None
@@ -186,8 +82,6 @@ class MicDraft(BaseModel):
 
 
 class SpeakerDraft(BaseModel):
-    """Draft do ALTO-FALANTE do controle (SOM-02/E4, 29/07)."""
-
     model_config = ConfigDict(frozen=True)
 
     volume: int | None = Field(default=None, ge=0, le=255)
@@ -200,7 +94,6 @@ class SpeakerDraft(BaseModel):
 
 
 def _leds_config_to_draft(leds_cfg: Any) -> LedsDraft:
-    """Converte ``LedsConfig`` (schema) no sub-draft de LEDs da GUI."""
     rgb_raw = leds_cfg.lightbar
     brightness_raw = float(leds_cfg.lightbar_brightness)
     brightness_pct = max(0, min(100, round(brightness_raw * 100)))
@@ -230,21 +123,6 @@ def _leds_draft_to_config(
     include_auto: bool = False,
     only_fields: set[str] | None = None,
 ) -> Any:
-    """Converte o sub-draft de LEDs em ``LedsConfig`` persistível (schema).
-
-    COR-04: ``include_auto=True`` (usado SÓ pela seção GLOBAL — ``to_profile``)
-    emite ``auto_player_colors`` explicitamente. O default False mantém os
-    overrides por-controle (``with_controller_leds``) SEM o campo: o toggle é
-    do perfil, e gravá-lo no override densificaria uma seção parcial com um
-    campo que o backend ignora (regra documentada no schema ``LedsConfig``).
-
-    ``only_fields`` (COR-04) restringe o ``LedsConfig`` aos campos nomeados
-    (nomes do schema: ``lightbar``/``lightbar_brightness``/``player_leds``), de
-    modo que o ``model_fields_set`` resultante fique PARCIAL — o backend herda
-    os campos ausentes do global por campo (a paleta automática segue acendendo
-    o LED do número no controle). ``None`` (default) mantém a seção densa (usada
-    pela seção GLOBAL do ``to_profile``).
-    """
     from hefesto_dualsense4unix.profiles.schema import LedsConfig
 
     rgb = leds.lightbar_rgb
@@ -265,18 +143,6 @@ def _leds_draft_to_config(
 def _trigger_params_para_draft(
     raw: list[int] | list[list[int]],
 ) -> tuple[tuple[int, ...], tuple[tuple[int, ...], ...] | None]:
-    """Achata ``TriggerConfig.params`` para o rascunho (Z4/T4, 24/08/2026).
-
-    O disco aceita ``list[int]`` (plano) OU ``list[list[int]]`` (aninhado,
-    canônico para ``MultiPositionFeedback``/``MultiPositionVibration`` — ver
-    ``core.trigger_effects._flatten_multi_position``). O rascunho só entende
-    plano (os widgets leem por índice). Quando a entrada é aninhada, devolve
-    também a forma original, para ``_triggers_draft_to_config`` poder
-    devolvê-la intacta se ninguém tocou no gatilho entre abrir e salvar —
-    sem isso, TODO perfil com gatilho aninhado mudaria de forma no primeiro
-    "Salvar Perfil", mesmo sem editar nada (era o defeito medido em
-    ``aventura.json``/``corrida.json``, seção 2.1 da sprint).
-    """
     from hefesto_dualsense4unix.core.trigger_effects import _flatten_multi_position
 
     if raw and isinstance(raw[0], list):
@@ -287,7 +153,6 @@ def _trigger_params_para_draft(
 
 
 def _triggers_config_to_draft(cfg: Any) -> TriggersDraft:
-    """Converte ``TriggersConfig`` (schema) no sub-draft de gatilhos da GUI."""
     left_flat, left_nested = _trigger_params_para_draft(cfg.left.params)
     right_flat, right_nested = _trigger_params_para_draft(cfg.right.params)
     return TriggersDraft(
@@ -305,7 +170,6 @@ def _triggers_config_to_draft(cfg: Any) -> TriggersDraft:
 
 
 def _override_vazio(override: Any) -> bool:
-    """True quando um ``ControllerOverrides`` não tem mais NENHUMA seção."""
     campos = getattr(type(override), "model_fields", None)
     if not campos:
         return False
@@ -313,16 +177,6 @@ def _override_vazio(override: Any) -> bool:
 
 
 def _trigger_params_para_disco(trigger: TriggerDraft) -> list[int] | list[list[int]]:
-    """Devolve ``TriggerConfig.params`` no formato que vai para o disco.
-
-    Se este trigger não foi tocado desde que veio do arquivo (o achatado
-    ainda bate com o aninhado original — ver ``params_aninhado_original`` em
-    ``TriggerDraft``), devolve a forma aninhada intacta: salvar sem editar o
-    gatilho não pode mudar a forma do arquivo do usuário (Z4/T4). Se foi editado —
-    ou nunca teve forma aninhada — devolve o achatado, que é forma válida
-    para ``TriggerConfig.params`` (``profiles/schema.py``) e é o que a
-    própria edição produziu.
-    """
     from hefesto_dualsense4unix.core.trigger_effects import _flatten_multi_position
 
     original = trigger.params_aninhado_original
@@ -336,7 +190,6 @@ def _trigger_params_para_disco(trigger: TriggerDraft) -> list[int] | list[list[i
 
 
 def _triggers_draft_to_config(triggers: TriggersDraft) -> Any:
-    """Converte o sub-draft de gatilhos em ``TriggersConfig`` persistível."""
     from hefesto_dualsense4unix.profiles.schema import TriggerConfig, TriggersConfig
 
     return TriggersConfig(
@@ -363,8 +216,6 @@ CAMPOS_DA_SECAO_QUE_O_RASCUNHO_SO_DEVOLVE: dict[str, tuple[str, ...]] = {
 
 
 class DraftConfig(BaseModel):
-    """Estado central imutavel da GUI — snapshot de tudo que o daemon pode aplicar."""
-
     model_config = ConfigDict(frozen=True)
 
     triggers: TriggersDraft = Field(default_factory=TriggersDraft)
@@ -404,12 +255,10 @@ class DraftConfig(BaseModel):
 
     @classmethod
     def default(cls) -> DraftConfig:
-        """Instancia com valores padrão seguros (sem hardware aplicado)."""
         return cls()
 
     @classmethod
     def from_profile(cls, profile: Profile) -> DraftConfig:
-        """Constroi DraftConfig a partir de um Profile persistido."""
         triggers = _triggers_config_to_draft(profile.triggers)
         leds = _leds_config_to_draft(profile.leds)
 
@@ -500,46 +349,6 @@ class DraftConfig(BaseModel):
         )
 
     def to_profile(self, name: str, priority: int | None = None) -> Profile:
-        """Converte o draft em um Profile persistivel.
-
-        Apenas os campos suportados pelo schema Profile v1 sao preenchidos.
-        FEAT-POINT-AND-CLICK-01: a seção ``mouse`` agora É suportada pelo
-        schema — incluída quando ``self.mouse.dirty`` (a usuária tocou a seção
-        nesta sessão) OU ``self.mouse.in_profile`` (o perfil de origem já a
-        tinha). BUG-MOUSE-SAVE-DROPS-SECTION-01: sem o segundo caso, salvar um
-        perfil point-and-click sem mexer na aba Mouse descartava a seção e
-        matava a feature; perfis legados (sem seção) seguem round-trip
-        inalterados (in_profile=False e dirty=False → sem seção fantasma).
-        FEAT-RUMBLE-POLICY-PROFILE-01: a política de rumble agora É persistida
-        — ``rumble.policy``/``rumble.custom_mult`` do draft vão para a seção
-        ``rumble`` do perfil (None = perfil sem opinião, round-trip sem
-        inventar política) e ``passthrough`` é preservado. Campos ainda sem
-        suporte no schema (emulation) continuam descartados.
-        BUG-FOOTER-SAVE-DROPS-SECTIONS-01: ``match``, ``mode``,
-        ``suppress_desktop_emulation`` e ``priority`` do perfil de ORIGEM são
-        reemitidos (o draft não os edita; salvar o perfil ativo pelo rodapé
-        não pode zerá-los). Draft sem origem (perfil novo) usa os defaults.
-        PERFIL-02: o mapa ``controllers`` (overrides por MAC) é reemitido do
-        perfil de origem pelo mesmo motivo — sem o passthrough, o primeiro
-        "Salvar Perfil" apagaria os ajustes por-controle da usuária.
-        PONTE-CONFIRMADA-01: o carimbo ``ponte`` é reemitido pelo mesmo
-        passthrough, gateado pelo ``mesmo_perfil`` — sem escritor na janela.
-        PERFIL-SALVA-TUDO-01: ``mode`` e ``suppress_desktop_emulation`` também
-        saem daqui quando o usuário os editou nesta sessão (``mode_dirty`` /
-        ``suppress_dirty``) — nesse caso o valor vale mesmo com nome NOVO,
-        porque é gesto do usuário e não a regra herdada de outro perfil.
-
-        ``priority=None`` (default) significa "o chamador não tem opinião": o
-        número vem do perfil de ORIGEM quando é o mesmo perfil e, na falta dele,
-        do DEFAULT DO ESQUEMA. Nunca de um literal inventado aqui: o antigo
-        default 5 desta assinatura era a assinatura digital dos perfis do usuário
-        salvos pelo rodapé (``jogo.json`` e ``jogo2.json``, prioridade 5
-        sem o usuário ter tocado no slider, empatados entre si e com os outros
-        catch-all). Um portão de busca em
-        ``tests/unit/test_perfil_salva_tudo_rascunho.py`` impede a volta dele.
-
-        Retorna instancia validada via ``Profile.model_validate``.
-        """
         from hefesto_dualsense4unix.profiles.schema import (
             MatchAny,
             Profile,
@@ -647,14 +456,6 @@ class DraftConfig(BaseModel):
 
 
     def controller_override(self, uniq: str | None) -> Any | None:
-        """Override do controle ``uniq`` no mapa em edição, ou None.
-
-        ``uniq`` é o MAC normalizado (12 hex) que o seletor de alvo da GUI
-        deriva do ``state_full`` (o mesmo ``uniq`` do bloco ``controllers``).
-        Devolve o ``ControllerOverrides`` do schema (validando entradas cruas
-        defensivamente) — None quando não há mapa, não há entrada, ou o alvo
-        é "Todos" (``uniq`` None).
-        """
         if not uniq:
             return None
         mapa = self.source_controllers
@@ -671,7 +472,6 @@ class DraftConfig(BaseModel):
 
 
     def with_controller_rumble(self, uniq: str, rumble: RumbleDraft) -> DraftConfig:
-        """Novo draft com a INTENSIDADE de ``uniq`` substituída."""
         from hefesto_dualsense4unix.profiles.schema import rumble_com_a_forca
 
         igual_ao_global = (
@@ -688,7 +488,6 @@ class DraftConfig(BaseModel):
         )
 
     def effective_speaker_for(self, uniq: str | None) -> SpeakerDraft:
-        """Alto-falante EFETIVO que o card exibe para o alvo ``uniq``."""
         override = self.controller_override(uniq)
         cfg = getattr(override, "speaker", None)
         if cfg is None:
@@ -704,7 +503,6 @@ class DraftConfig(BaseModel):
         )
 
     def with_controller_speaker(self, uniq: str, speaker: SpeakerDraft) -> DraftConfig:
-        """Novo draft com o alto-falante de ``uniq`` substituído."""
         from hefesto_dualsense4unix.profiles.schema import ProfileSpeakerConfig
 
         igual_ao_global = (
@@ -731,7 +529,6 @@ class DraftConfig(BaseModel):
         )
 
     def effective_mic_for(self, uniq: str | None) -> MicDraft:
-        """Microfone EFETIVO que o card exibe para o alvo ``uniq``."""
         override = self.controller_override(uniq)
         cfg = getattr(override, "mic", None)
         if cfg is None:
@@ -743,7 +540,6 @@ class DraftConfig(BaseModel):
         } | {"in_profile": True})
 
     def with_controller_mic(self, uniq: str, mic: MicDraft) -> DraftConfig:
-        """Novo draft com o microfone de ``uniq`` substituído."""
         from hefesto_dualsense4unix.profiles.schema import ControllerMicOverride
 
         campos: dict[str, Any] = {}
@@ -764,7 +560,6 @@ class DraftConfig(BaseModel):
     def _with_override_section(
         self, uniq: str, section: str, value: Any
     ) -> DraftConfig:
-        """Grava ``value`` na seção ``section`` do override de ``uniq``."""
         from hefesto_dualsense4unix.profiles.schema import ControllerOverrides
 
         mapa: dict[str, Any] = dict(self.source_controllers or {})
@@ -781,7 +576,6 @@ class DraftConfig(BaseModel):
     def with_controller_fields_cleared(
         self, uniq: str, section: str, fields: Iterable[str]
     ) -> DraftConfig:
-        """Limpa ``fields`` da seção ``section`` do override de UM ``uniq``."""
         override = self.controller_override(uniq)
         if override is None:
             return self

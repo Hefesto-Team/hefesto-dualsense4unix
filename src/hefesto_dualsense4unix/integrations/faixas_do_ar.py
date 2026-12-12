@@ -1,21 +1,3 @@
-"""faixas_do_ar.py — a régua de 79 canais, UMA FAIXA POR APARELHO (o modelo, sem HTML).
-
-AS-FAIXAS-DIZEM-QUEM-BRIGA-COM-CADA-APARELHO-01 (04/10/2026). Os mesmos 79 canais em toda linha.
-
-* **Pintado é o canal bom**, na cor do aparelho; o buraco é o canal perdido, com a MARCA de quem
-  briga ali, nas faixas dos DOIS aparelhos (A mostra a cor de B; B mostra a cor de A).
-* **O dono do canal perdido sai por atribuição** (nada no HCI lê «quem ocupa»): a banda do Wi-Fi
-  em 2,4 GHz, a de um receptor 2.4G descoberto, e o resto é ruído dito pela origem
-  (O-RUIDO-DO-RADIO-DIZ-DE-ONDE-VEM-01, 04/12/2026).
-* **Ausência é resposta**: sem mapa lido, «não se mede agora»; o enlace LE «divide o rádio do
-  adaptador dele» (ler o mapa LE exige ``CAP_NET_RAW``, e o produto não pede root).
-* **O enlace LE mostra os 40 canais dele, «não medidos»** (O-ACESSORIO-SEM-TIPO-GANHA-CATEGORIA-
-  E-SINAL-NA-CONEXOES-01, 09/10/2026): o canal ``k`` mora em 2402 + 2k MHz, duas células, os três
-  de anúncio marcados; o sinal vira o selo :data:`SINAL`, que diz o número e não julga.
-
-Puro: entra o que a cena sabe, sai cada linha com as 79 células; quem desenha é a aba 08.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -56,9 +38,6 @@ NAO_DESCOBERTA = "A faixa dele ainda não foi descoberta"
 
 @dataclass(frozen=True)
 class Celula:
-    """Um dos 79 canais de uma linha. ``dono`` é de quem é o canal PERDIDO (id do ocupante
-    ou :data:`RUIDO`); ``marca`` é, num canal OCUPADO, o aparelho que perde ali."""
-
     canal: int
     estado: str
     dono: str = ""
@@ -67,16 +46,12 @@ class Celula:
 
 @dataclass(frozen=True)
 class Selo:
-    """A palavra do estado (``boa``, ``apertada``, ``sofrendo``, ``nao-atrapalha``…)."""
-
     nivel: str
     texto: str
 
 
 @dataclass(frozen=True)
 class Linha:
-    """A linha de UM aparelho (ou de um rádio da casa) na régua."""
-
     id: str
     tipo: str
     nome: str
@@ -98,8 +73,6 @@ class Linha:
 
 @dataclass(frozen=True)
 class AparelhoNoAdaptador:
-    """Um aparelho conectado a um adaptador, com o que se leu do enlace dele."""
-
     id: str
     tipo: str
     nome: str
@@ -113,8 +86,6 @@ class AparelhoNoAdaptador:
 
 @dataclass(frozen=True)
 class Adaptador:
-    """Um adaptador Bluetooth: quem está nele e o que ELE evita (``None`` = não se mede)."""
-
     id: str
     nome: str
     cor: str = ""
@@ -125,14 +96,6 @@ class Adaptador:
 
 @dataclass(frozen=True)
 class Ocupante:
-    """Quem ocupa uma banda: o Wi-Fi em 2,4 GHz, um receptor 2.4G já descoberto.
-
-    ``banda`` é ``None`` quando não se sabe onde ele mora; ``sem_faixa`` diz por quê, e
-    ``selo`` é o estado de saúde que outra leitura (as quedas do Wi-Fi, o receptor) já mediu;
-    ``nota`` é a palavra curta que fica ao lado do selo («USB 3.0 + 2.4 GHz») e ``dica`` a
-    explicação de uma frase que a tela dá ao passar o mouse no selo.
-    """
-
     id: str
     tipo: str
     nome: str
@@ -146,12 +109,10 @@ class Ocupante:
 
 
 def banda_do_intervalo(ini: int, fim: int) -> frozenset[int]:
-    """Os canais ``ini`` (dentro) a ``fim`` (fora), cortados na régua de 79."""
     return frozenset(range(max(0, int(ini)), min(CANAIS_DO_BT, int(fim))))
 
 
 def canal_le_da_celula(celula: int) -> int:
-    """O canal LE (por frequência) que cobre a célula ``celula`` da régua de 79."""
     return celula // 2
 
 
@@ -162,7 +123,6 @@ def _celulas_do_le() -> tuple[Celula, ...]:
 
 
 def selo_do_sinal(rssi: int | None) -> Selo | None:
-    """O sinal do enlace em número (``sinal -61 dBm``); ``None`` quando o rádio não disse."""
     if isinstance(rssi, bool) or not isinstance(rssi, int):
         return None
     return Selo(SINAL, f"sinal {rssi} dBm")
@@ -221,8 +181,6 @@ def _linha_do_aparelho(
 
 
 def _selo_de_quem_ocupa(tipo: str, vitimas: int) -> Selo:
-    """O Wi-Fi conectado tira canais (a rede anuncia a banda); um receptor 2.4G só «briga
-    com»: a banda dele saiu de uma comparação, e a causa nunca é dada como confirmada."""
     if not vitimas:
         return Selo("boa", "não atrapalha")
     if tipo == "wifi":
@@ -255,8 +213,6 @@ def _linha_do_ocupante(
 
 @dataclass(frozen=True)
 class Regua:
-    """A régua inteira: os grupos por adaptador e os outros rádios da casa."""
-
     grupos: tuple[tuple[Adaptador, tuple[Linha, ...]], ...]
     outros: tuple[Linha, ...]
 
@@ -275,12 +231,10 @@ PARTE_DA_FAIXA_QUE_TEM_FORMA_DE_WIFI = 0.75
 
 
 def e_ruido(dono: str) -> bool:
-    """O canal perdido sem aparelho que o ocupe, de qualquer origem."""
     return dono == RUIDO or dono.startswith(f"{RUIDO}:")
 
 
 def nome_do_ruido(dono: str) -> str:
-    """O nome curto da origem do ruído, que o balão e a dica do canal dizem."""
     if dono.startswith(PREFIXO_DO_WIFI_NO_RUIDO):
         return f"parece Wi-Fi canal {dono.removeprefix(PREFIXO_DO_WIFI_NO_RUIDO)}"
     return {RUIDO_DO_AMBIENTE: NOME_DO_RUIDO_DO_AMBIENTE,
@@ -288,7 +242,6 @@ def nome_do_ruido(dono: str) -> str:
 
 
 def explicacao_do_ruido(dono: str) -> str:
-    """A frase de baixo do balão do canal perdido para o ruído: de onde ele parece vir."""
     if dono.startswith(PREFIXO_DO_WIFI_NO_RUIDO):
         canal = dono.removeprefix(PREFIXO_DO_WIFI_NO_RUIDO)
         return f"Uma rede de 2,4 GHz no canal {canal} ocupa esse pedaço."
@@ -297,14 +250,12 @@ def explicacao_do_ruido(dono: str) -> str:
 
 
 def faixa_do_canal_do_wifi(canal: int) -> frozenset[int]:
-    """Os canais do Bluetooth que uma rede de 20 MHz no ``canal`` de 2,4 GHz cobre."""
     centro = 2407 + 5 * canal - 2402
     meia = LARGURA_DO_WIFI_EM_CANAIS_DO_BT // 2
     return banda_do_intervalo(centro - meia, centro + meia + 1)
 
 
 def _redes_com_a_forma(sem_dono: frozenset[int]) -> dict[int, int]:
-    """``{canal do BT: canal do Wi-Fi}`` dos blocos de ruído com a forma de uma rede de 20 MHz."""
     cheios = sorted(
         ((len(faixa_do_canal_do_wifi(n) & sem_dono) / len(faixa_do_canal_do_wifi(n)), n)
          for n in CANAIS_DO_WIFI_EM_2_4_GHZ), reverse=True)
@@ -319,7 +270,6 @@ def _redes_com_a_forma(sem_dono: frozenset[int]) -> dict[int, int]:
 
 def _origens_do_ruido(grupos: Sequence[tuple[Adaptador, tuple[Linha, ...]]]) -> dict[
         tuple[str, int], str]:
-    """``{(adaptador, canal): dono}`` do ruído: forma de Wi-Fi, do ambiente ou local."""
     sem_dono: dict[str, frozenset[int]] = {}
     for ad, linhas in grupos:
         perdidos = frozenset(c.canal for ln in linhas for c in ln.celulas
@@ -357,7 +307,6 @@ def _com_a_origem_do_ruido(ad: Adaptador, linha: Linha,
 
 
 def montar(adaptadores: Iterable[Adaptador], ocupantes: Iterable[Ocupante]) -> Regua:
-    """As linhas de todos os aparelhos, com a briga cruzada e o ruído dito pela origem."""
     ocupantes = tuple(ocupantes)
     adaptadores = tuple(adaptadores)
     grupos = []

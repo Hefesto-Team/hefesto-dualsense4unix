@@ -1,12 +1,3 @@
-"""O Atualizar da interface baixa, instala, troca as referências e apaga a versão velha.
-
-O-ATUALIZAR-PELA-INTERFACE-BAIXA-INSTALA-TROCA-E-LIMPA-01, 16/11/2026. TUDO É DE MENTIRA: o lar é
-``tmp_path`` com ``HOME`` e ``XDG_*`` desviados, a Steam e o cache são pastas, a rede é um
-dicionário de URL para bytes e a fila roda no processo do teste. Teste que vai à rede reprova.
-
-Cada peça termina atualizada (baixou, instalou, trocou a referência e apagou a velha depois de a
-nova subir, com UMA anterior guardada para voltar), esperando com o motivo, ou falhou com o porquê.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -31,7 +22,7 @@ from hefesto_dualsense4unix.app.actions import troca_no_fim_do_jogo as troca
 from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 from hefesto_dualsense4unix.integrations import proton_pin as pp
 from hefesto_dualsense4unix.interface import atualizacoes as tela
-from tests.unit.test_o_fixar_proton_desinstala_as_que_sobram import _vdf
+from tests.unit.apoio_o_fixar_proton_desinstala_as_que_sobram import _vdf
 from tests.unit.test_o_proton_novo_so_entra_se_passar import _proton_de_mentira
 
 VELHA = "GE-Proton11-7-x86_64"
@@ -96,7 +87,6 @@ class _Rede:
 
 @pytest.fixture
 def steam(lar: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """A Steam com a GE velha em todo jogo, o cache com a velha e uma mais velha, e a nova no ar."""
     raiz = lar / ".steam" / "steam"
     (raiz / "config").mkdir(parents=True)
     (raiz / "steamapps").mkdir()
@@ -144,10 +134,6 @@ def _tarballs(cache: Path) -> list[str]:
 
 def test_o_proton_sobe_troca_os_jogos_apaga_as_velhas_e_guarda_uma_para_voltar(
         steam: dict[str, Any]) -> None:
-    """D-1611-O-ATUALIZAR-TROCA-E-LIMPA: a nova sobe e a velha sai.
-
-    D-1911-O-QUE-O-HEFESTO-BAIXA-TEM-DONO-E-PRAZO.
-    """
     lista = _so_o_proton()
     assert _rodar(lista, ["proton"]) == 0, at.ler_o_andamento()
     linha = at.ler_o_andamento()["pecas"][0]
@@ -181,7 +167,6 @@ def test_o_proton_que_nao_sobe_nao_apaga_nada(steam: dict[str, Any],
 
 def test_o_cache_do_proton_guarda_uma_anterior_mesmo_pelo_vigia(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    """O ``--manter`` do vigia sobe por fora do atualizador: a limpeza do cache é a mesma."""
     cache, compat = steam["cache"], steam["compat"]
     rede = steam["rede"]
 
@@ -310,7 +295,6 @@ def _peca_do_python(feito: list[str]) -> at.Peca:
 
 
 def test_a_peca_sem_numero_de_versao_tambem_volta_pela_tela() -> None:
-    """O Python não tem versão própria: a anterior dele são as bibliotecas de antes."""
     feito: list[str] = []
     lista = [_peca_do_python(feito)]
     assert _rodar(lista, ["python"]) == 0
@@ -330,8 +314,6 @@ def test_o_comando_que_trava_calado_respeita_o_teto() -> None:
 
 def test_o_teto_solta_a_fila_mesmo_com_o_grupo_fora_do_alcance(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Atrás do ``sudo -n`` o comando é root: quem chama não o mata, e ele segura a saída. O
-    sinal recusado (EPERM, como o kernel responde) não pode prender a fila no teto."""
     import os
     import signal
 
@@ -370,8 +352,6 @@ def _peca(ident: str, feito: list[str], *, espera: list[bool] | None = None,
 
 def test_o_clique_no_atualizar_termina_cada_peca_num_dos_tres_estados(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Do clique ao fim: a que sobe fica «Atualizado», a que espera mostra o motivo enquanto
-    espera e sobe sozinha quando a condição some, e a que falha diz o porquê."""
     from hefesto_dualsense4unix.interface.pacotes import atualizacoes as gestos
 
     feito: list[str] = []

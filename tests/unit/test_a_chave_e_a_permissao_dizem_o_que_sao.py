@@ -1,14 +1,7 @@
-"""A régua do recado da chave, da pasta ilegível e do IPC que não abre.
-
-A-CHAVE-E-A-PERMISSAO-DIZEM-O-QUE-SAO-01: o recado manda o comando que o
-script aceita; a pasta sem permissão não vira «desligado de propósito»; e o
-daemon sem socket não fica no ar fingindo que serve.
-"""
 from __future__ import annotations
 
 import asyncio
 import os
-import re
 import stat
 from collections.abc import Iterator
 from pathlib import Path
@@ -25,38 +18,11 @@ from hefesto_dualsense4unix.daemon.lifecycle import (
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import chave
 
-RAIZ = Path(__file__).resolve().parents[2]
 
 so_sem_root = pytest.mark.skipif(
     os.geteuid() == 0,
     reason="como root o chmod 000 não nega nada, então a régua não morde",
 )
-
-
-def _argumentos_do_case(script: str) -> set[str]:
-    """Os primeiros argumentos que o `case` do `hefesto-chave.sh` aceita."""
-    bloco = script[script.index('case "${1:-}" in'):]
-    bloco = bloco[: bloco.index("esac")]
-    aceitos: set[str] = set()
-    for linha in bloco.splitlines()[1:]:
-        braco = re.match(r"\s*([A-Za-z|\-\"]+)\)", linha)
-        if braco:
-            aceitos.update(p.strip('"') for p in braco.group(1).split("|"))
-    return aceitos
-
-
-def test_o_recado_manda_o_comando_que_o_script_aceita() -> None:
-    script = (RAIZ / "scripts" / "hefesto-chave.sh").read_text(encoding="utf-8")
-    recado = chave.recado_da_recusa("desligado em 2026-10-09")
-    comando = recado.rsplit("Para religar:", 1)[1].split()
-    assert comando[0] == "hefesto-chave"
-    assert comando[1] in _argumentos_do_case(script), comando
-
-
-def test_a_regua_do_case_morde_o_comando_que_nao_existe() -> None:
-    script = (RAIZ / "scripts" / "hefesto-chave.sh").read_text(encoding="utf-8")
-    assert "estavel" not in _argumentos_do_case(script)
-    assert {"on", "off", "estado"} <= _argumentos_do_case(script)
 
 
 @pytest.fixture

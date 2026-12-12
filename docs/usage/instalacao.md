@@ -7,7 +7,7 @@ desfazer.
 ## Requisitos
 
 - Linux com `systemd-logind` ativo. Distribuições sem ele (Alpine com OpenRC,
-  Void, Artix) não são suportadas; ver [ADR-009](../adr/009-systemd-logind-scope.md).
+  Void, Artix) não são suportadas.
 - Python 3.10 ou mais novo.
 - Bibliotecas do sistema: `libhidapi-hidraw0`, `libhidapi-dev`, `libudev-dev` e
   `libxi-dev`. O instalador as instala pelo gerenciador de pacotes (apt, dnf,
@@ -174,7 +174,7 @@ do projeto; a que ainda não tem a assinatura fica de fora, e a assinada mais
 velha vale), e só a aceita se cada commit novo vier assinado por uma chave da
 lista do projeto
 (`assets/assinaturas/quem-assina`; a troca de chave está em
-[a-troca-da-chave-que-assina.md](a-troca-da-chave-que-assina.md)). Com a **Atualização automática** ligada na
+[troca-da-chave.md](troca-da-chave.md)). Com a **Atualização automática** ligada na
 aba Sistema, a versão baixada entra ao fechar a janela, e o `install.sh` roda
 fora da janela quando a mudança pede. Desligada, que é o padrão, nada entra
 sozinho: a versão nova aparece na linha do Hefesto em **Atualizações** e espera o

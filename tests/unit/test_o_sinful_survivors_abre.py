@@ -1,4 +1,3 @@
-"""O jogo que oferece o `.exe` no Linux ganha o pino do Proton (O-SINFUL-SURVIVORS-ABRE-01)."""
 from __future__ import annotations
 
 import struct
@@ -31,7 +30,6 @@ BAT_NO_LINUX: list[Lancamento] = [("inicia.bat", "windows,linux")]
 
 
 def _appinfo(apps: dict[str, tuple[str, list[Lancamento] | None]]) -> bytes:
-    """Um `appcache/appinfo.vdf` v29 fabricado, com `common/oslist` e `config/launch`."""
     tabela: list[str] = []
 
     def chave(nome: str) -> bytes:
@@ -158,14 +156,12 @@ def test_cache_ilegivel_nao_inventa_executavel(tmp_path: Path) -> None:
 
 
 def test_quem_oferece_o_exe_no_linux_nao_e_nativo(lar: Path) -> None:
-    """MORDIDA: devolva o `jogos_sem_entrada_nova` a olhar só o `common/oslist`."""
     _steam(lar, MESA_DE_JOGOS)
     nativos = pp.jogos_sem_entrada_nova(list(MESA_DE_JOGOS), home=lar)
     assert nativos == {"9100005", "9100006", "9100003"}
 
 
 def test_o_sinful_ganha_o_pino_e_o_nativo_de_verdade_fica(lar: Path) -> None:
-    """O botão, o install (`--lock --todos`) e o vigia (`--manter`) passam pela mesma classe."""
     raiz = _steam(lar, MESA_DE_JOGOS)
     r = pp.lock_proton_for_all_games(
         conf={"name": PINO, "url": "x", "sha256": "ab" * 32},
@@ -181,7 +177,6 @@ def test_o_sinful_ganha_o_pino_e_o_nativo_de_verdade_fica(lar: Path) -> None:
 
 
 def test_a_lista_de_impedimentos_mostra_o_sinful_fora_do_pino_e_cala_o_nativo(lar: Path) -> None:
-    """A janela de configurar a Steam lista o jogo que vai rodar o `.exe` sem Proton, e só ele."""
     from hefesto_dualsense4unix.integrations import impedimentos_da_steam as imp
 
     _steam(lar, MESA_DE_JOGOS)

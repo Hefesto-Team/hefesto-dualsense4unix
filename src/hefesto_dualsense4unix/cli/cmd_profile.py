@@ -1,15 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix profile ...`.
-
-Opera diretamente no diretório de perfis (XDG) sem falar com o daemon
-em execução. Para "ativar" via daemon rodando, W4.2 adicionará uma
-implementação que envia `profile.switch` via IPC; por enquanto, o
-comando `activate` grava a marca de perfil ativo em um arquivo-estado
-local e, se houver hardware/daemon acessível, aplica direto.
-
-FEAT-CLI-PARITY-01: adiciona `apply --file <json>` (carrega JSON, valida
-via pydantic, salva e ativa via IPC/hardware) e `save <nome>
---from-active` (clona o perfil marcado como ativo para um novo nome).
-"""
 from __future__ import annotations
 
 import functools
@@ -37,7 +25,6 @@ _Comando = TypeVar("_Comando", bound=Callable[..., Any])
 
 
 def _o_arquivo_do_pedido(pedido: object) -> str | None:
-    """O nome do arquivo que o pedido (nome, slug ou caminho) aponta, ou ``None``."""
     if isinstance(pedido, Path):
         return pedido.name
     if not isinstance(pedido, str):
@@ -52,7 +39,6 @@ def _o_arquivo_do_pedido(pedido: object) -> str | None:
 
 
 def _com_a_frase_no_lugar_do_traceback(comando: _Comando) -> _Comando:
-    """O erro de leitura ou de nome vira UMA frase com o arquivo e sai com rc=1, sem traceback."""
     from pydantic import ValidationError as _Invalido
 
     @functools.wraps(comando)
@@ -72,12 +58,6 @@ def _com_a_frase_no_lugar_do_traceback(comando: _Comando) -> _Comando:
 
 
 def _guarda_slug(name: str, *, force: bool, atualiza: bool = False) -> None:
-    """Recusa gravar sobre um nome que a pasta já ocupa, pela mesma pergunta da janela.
-
-    O dono da pergunta «este nome está livre?» é ``loader.nome_ocupado`` (o mesmo critério do
-    ``nome_livre``): o perfil legível e o arquivo ilegível do mesmo arquivo ocupam o nome.
-    ``atualiza`` deixa passar o perfil legível de MESMO nome (o ``save`` que o atualiza).
-    """
     from hefesto_dualsense4unix.profiles.loader import load_all_profiles, nome_ocupado
     from hefesto_dualsense4unix.profiles.slug import find_by_slug, slugify
 
@@ -109,18 +89,16 @@ def _guarda_slug(name: str, *, force: bool, atualiza: bool = False) -> None:
 
 
 def _diz_que_a_anterior_ficou(nome: str, existia: bool) -> None:
-    """Gravar por cima com ``--force`` diz onde a versão de antes ficou."""
     if existia:
         from hefesto_dualsense4unix.profiles.slug import slugify
 
         console.print(
             f"[dim]a versão anterior de '{escape(nome)}' ficou no histórico "
-            f"(profile historico {escape(slugify(nome))}).[/dim]"  # (noqa-acento)
+            f"(`profile historico {escape(slugify(nome))}`).[/dim]"
         )
 
 
 def _igual_ao_que_esta_no_disco(profile: Profile) -> bool:
-    """O perfil de MESMO nome que já está na pasta tem o conteúdo deste (fora as datas)?"""
     from hefesto_dualsense4unix.profiles.loader import load_all_profiles
     from hefesto_dualsense4unix.profiles.slug import find_by_slug
 
@@ -366,10 +344,6 @@ def cmd_delete(
 
 
 def _estado_do_daemon() -> dict[str, object] | None:
-    """O estado do daemon, ou ``None`` sem resposta (fora do ar ou prazo vencido).
-
-    Sem resposta, quem diz o que vale é o marcador em disco (`perfil_que_esta_valendo`).
-    """
     from hefesto_dualsense4unix.app.ipc_bridge import _safe_call, teto_da_linha_de_comando
 
     metodo = "daemon.state_full"
@@ -377,7 +351,7 @@ def _estado_do_daemon() -> dict[str, object] | None:
     return estado if ok and isinstance(estado, dict) else None
 
 
-@app.command("historico")  # (noqa-acento)
+@app.command("historico")
 @_com_a_frase_no_lugar_do_traceback
 def cmd_historico(
     name: str = typer.Argument(..., help="Nome ou slug do perfil."),
@@ -415,7 +389,7 @@ def cmd_restore(
     name: str = typer.Argument(..., help="Nome ou slug do perfil."),
     em: str | None = typer.Option(
         None, "--em",
-        help="Carimbo da versão (coluna Arquivo do `profile historico`). "  # (noqa-acento)
+        help="Carimbo da versão (coluna Arquivo do `profile historico`). "
              "Sem isto, volta a MAIS RECENTE.",
     ),
 ) -> None:
@@ -427,7 +401,7 @@ def cmd_restore(
     except FileNotFoundError as exc:
         console.print(f"[red]{exc}[/red]")
         console.print(
-            f"[dim]veja o que existe com: profile historico {name}[/dim]"  # (noqa-acento)
+            f"[dim]veja o que existe com: `profile historico {name}`[/dim]"
         )
         raise typer.Exit(code=1) from None
     except ValueError as exc:
@@ -457,7 +431,6 @@ def cmd_comunidade(
 
 
 def _resumo_da_versao(versao: Path) -> tuple[str, str]:
-    """(`match.type`, prioridade) de uma versão guardada, sem levantar."""
     try:
         dados = _json.loads(versao.read_text(encoding="utf-8"))
     except (OSError, _json.JSONDecodeError, UnicodeDecodeError):
@@ -474,7 +447,6 @@ def _resumo_da_versao(versao: Path) -> tuple[str, str]:
 
 
 def _quando_legivel(carimbo: str) -> str:
-    """``20260805T031500_123456`` -> ``05/08/2026 03:15:00``. Cru se não casar."""
     base = carimbo.split("_", 1)[0].split("-", 1)[0]
     try:
         quando = _datetime.strptime(base, "%Y%m%dT%H%M%S")
@@ -614,12 +586,6 @@ def cmd_save(
 
 
 def _activate_via_ipc_or_fallback(name: str) -> None:
-    """Tenta `profile.switch` no daemon; parado, grava a escolha e avisa.
-
-    Mantido em função isolada para reuso em `apply`. Recusa sai com o motivo
-    (rc 2) e serviço mudo com a frase do prazo (rc 1): nada se grava por baixo
-    do serviço vivo.
-    """
     from hefesto_dualsense4unix.app.ipc_bridge import ATENDEU, pedir_ao_servico
     from hefesto_dualsense4unix.cli.chamada_ao_servico import sair_se_o_servico_vive
 
@@ -657,7 +623,6 @@ def _describe_match(profile: Profile) -> str:
 
 
 def _gravar_a_escolha_sem_o_daemon(name: str) -> None:
-    """A ativação à mão com o daemon fora do ar: a escolha do usuário, pelo dono."""
     from hefesto_dualsense4unix.profiles.manager import e_o_freestyle, ligar_o_freestyle
     from hefesto_dualsense4unix.utils.session import gravar_a_escolha
 
@@ -666,7 +631,6 @@ def _gravar_a_escolha_sem_o_daemon(name: str) -> None:
 
 
 def read_active_marker() -> str | None:
-    """Wrapper compat — delega para `utils.session.read_active_marker`."""
     from hefesto_dualsense4unix.utils.session import (
         read_active_marker as _read,
     )

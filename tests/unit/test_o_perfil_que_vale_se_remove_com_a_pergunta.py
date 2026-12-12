@@ -1,19 +1,3 @@
-"""O-PERFIL-QUE-VALE-SE-REMOVE-COM-A-PERGUNTA-01: o perfil que vale se remove, depois da pergunta.
-
-O clique na linha ativa o perfil, então o do editor é quase sempre o que vale, e o «Remover» o
-recusava sempre. Agora o primeiro clique pergunta (o rótulo vira «Remover o que vale?» e a dica diz
-quem assume os controles) e o segundo passa o serviço ao perfil de fora do jogo, pelo
-`profile.switch` do «Ativar», ANTES de apagar o arquivo. O disco é o de verdade, no lar isolado
-da suíte.
-
-No WebKit de verdade, sob Xvfb, no relógio do piloto: o clique no botão da aba publicada, com o
-perfil que vale aberto no editor, mostra a pergunta (rótulo, dica e borda vermelha) e o segundo
-clique tira o perfil da lista.
-
-MORDIDAS: a recusa dura de volta no `remover` reprova o primeiro, o segundo e o da tela; tirar o
-`_ativar_o` do `remover` reprova o segundo; trocar o `_ativar_o` para depois do `delete_profile`
-reprova o segundo e o terceiro; tirar o campo da pergunta do `pacote` reprova o da tela.
-"""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -72,8 +56,6 @@ LE_O_BOTAO = """
 
 
 class _Ponte:
-    """Anota o que foi pedido e vê, no `profile.switch`, se o perfil ainda está no disco."""
-
     def __init__(self, recusa: bool = False) -> None:
         self.chamadas: list[tuple[str, Any]] = []
         self.no_disco_na_troca: bool | None = None
@@ -107,7 +89,6 @@ def _ctx(valendo: str | None = "Ficticio07") -> Contexto:
 
 
 def test_o_primeiro_clique_pergunta_com_o_rotulo_e_a_dica_do_que_vale() -> None:
-    """D-1911-O-PERFIL-QUE-VALE-SE-REMOVE-COM-A-PERGUNTA: pergunta antes, sem apagar nem trocar."""
     ctx, ponte = _ctx(), _Ponte()
     antes = a10_perfis.pacote(ctx)
     assert antes["perfis.remover"] == "Remover"
@@ -125,7 +106,6 @@ def test_o_primeiro_clique_pergunta_com_o_rotulo_e_a_dica_do_que_vale() -> None:
 
 
 def test_o_segundo_clique_passa_ao_perfil_do_computador_antes_de_apagar() -> None:
-    """D-1911-O-PERFIL-QUE-VALE-SE-REMOVE-COM-A-PERGUNTA: o que vale sai e o Freestyle assume."""
     ctx, ponte = _ctx(), _Ponte()
     with pytest.raises(RuntimeError):
         a10_perfis.remover(ctx, {}, ponte)
@@ -139,7 +119,6 @@ def test_o_segundo_clique_passa_ao_perfil_do_computador_antes_de_apagar() -> Non
 
 
 def test_a_recusa_do_daemon_na_troca_deixa_o_perfil_no_disco() -> None:
-    """D-1911-O-PERFIL-QUE-VALE-SE-REMOVE-COM-A-PERGUNTA: sem troca, nada é apagado."""
     ctx, ponte = _ctx(), _Ponte(recusa=True)
     with pytest.raises(RuntimeError):
         a10_perfis.remover(ctx, {}, ponte)
@@ -150,7 +129,6 @@ def test_a_recusa_do_daemon_na_troca_deixa_o_perfil_no_disco() -> None:
 
 def test_com_o_servico_parado_o_marcador_vale_e_nada_se_troca(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-O-PERFIL-QUE-VALE-SE-REMOVE-COM-A-PERGUNTA: serviço calado, nada a trocar."""
     monkeypatch.setattr(profiles_actions, "perfil_que_o_usuario_ativou", lambda: "Ficticio07")
     ctx, ponte = _ctx(None), _Ponte()
     with pytest.raises(RuntimeError):
@@ -161,7 +139,6 @@ def test_com_o_servico_parado_o_marcador_vale_e_nada_se_troca(
 
 
 def test_outro_perfil_continua_sem_troca_nem_dica_de_quem_vale() -> None:
-    """D-1911-O-PERFIL-QUE-VALE-SE-REMOVE-COM-A-PERGUNTA: o que não vale não troca o serviço."""
     ctx, ponte = _ctx("Ficticio03"), _Ponte()
     with pytest.raises(RuntimeError):
         a10_perfis.remover(ctx, {}, ponte)
@@ -245,7 +222,6 @@ def corrida(tmp_path_factory: pytest.TempPathFactory) -> SimpleNamespace:
 
 def test_o_botao_da_tela_pergunta_com_a_borda_vermelha_e_tira_o_perfil_que_vale(
         corrida: SimpleNamespace) -> None:
-    """D-1911-O-PERFIL-QUE-VALE-SE-REMOVE-COM-A-PERGUNTA: o clique pergunta, o outro apaga."""
     m = corrida.marcos
     assert "trocas_depois" in m, "o roteiro nunca chegou ao segundo clique"
     antes, pergunta, depois = (m["lido"][k] for k in ("antes", "pergunta", "depois"))

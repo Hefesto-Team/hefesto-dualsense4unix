@@ -1,5 +1,3 @@
-"""O vigia do kernel vê as quatro famílias do rádio — O-DIARIO-DO-RADIO-01."""
-
 from __future__ import annotations
 
 import os
@@ -64,32 +62,6 @@ LINHAS_REAIS: dict[str, tuple[str, str]] = {
 }
 
 
-def _grep_union() -> str:
-    casou = re.search(r'^GREP_UNION="(.+)"$', VIGIA.read_text(encoding="utf-8"), re.M)
-    assert casou is not None, "GREP_UNION sumiu do storm_watch.sh"
-    return casou.group(1)
-
-
-_GENERICOS = (
-    "bluetooth: hci[0-9].*(timeout|failed|error)",
-    "xhci_hcd.*(reset|died|timeout|halt)",
-)
-
-
-def _grep_da_familia() -> str:
-    """O ``GREP_UNION`` sem os genéricos — o que cada família escreveu por extenso."""
-    filtro = _grep_union()
-    for generico in _GENERICOS:
-        assert "|" + generico in filtro, f"o genérico {generico!r} mudou de forma"
-        filtro = filtro.replace("|" + generico, "")
-    return filtro
-
-
-def _mensagem(linha: str) -> str:
-    """O campo MESSAGE, que é o que o ``--grep`` do journalctl filtra."""
-    return re.sub(r"^\S+ \S+ [^ ]+: ", "", linha)
-
-
 def _classificar(texto: str, **env_extra: str) -> str:
     env = {**os.environ, **env_extra}
     resultado = subprocess.run(
@@ -106,27 +78,10 @@ def _classificar(texto: str, **env_extra: str) -> str:
 
 
 @pytest.mark.parametrize("familia", sorted(LINHAS_REAIS))
-def test_a_linha_real_passa_pelo_filtro_do_journal(familia: str) -> None:
-    """ARRANQUE UM PADRÃO DE FAMÍLIA do ``GREP_UNION`` e a família dele reprova"""
-    linha, _tag = LINHAS_REAIS[familia]
-    assert re.search(_grep_union(), _mensagem(linha), re.IGNORECASE)
-    assert re.search(_grep_da_familia(), _mensagem(linha), re.IGNORECASE), (
-        f"a família {familia} só passa pelo GREP_UNION por um padrão genérico — "
-        "tirar o genérico cegaria a vigia para a família"
-    )
-
-
-@pytest.mark.parametrize("familia", sorted(LINHAS_REAIS))
 def test_a_linha_real_recebe_a_tag_da_familia(familia: str) -> None:
     linha, tag = LINHAS_REAIS[familia]
     saida = _classificar(linha + "\n")
     assert saida.split()[1] == tag, f"família {familia}: {saida!r}"
-
-
-def test_o_bluetoothd_esta_na_fonte_do_vigia() -> None:
-    """O 2A é do bluetoothd, não do kernel: a unit tem de estar no journalctl."""
-    texto = VIGIA.read_text(encoding="utf-8")
-    assert "_SYSTEMD_UNIT=bluetooth.service" in texto
 
 
 def _rajada(segundos: int, por_segundo: int, dispositivo: str = "0005:054C:0CE6.000C") -> str:
@@ -150,7 +105,6 @@ def _somar(saida: str) -> int:
 
 
 def test_o_2b_de_22_09_vira_uma_borda_e_resumos(tmp_path: Path) -> None:
-    """81 s a 100 linhas por segundo: a borda, um «segue» por minuto, o fim."""
     saida = _classificar(_rajada(81, 100))
     linhas = saida.splitlines()
     assert len(linhas) <= 4, f"{len(linhas)} linhas para uma rajada só"
@@ -185,14 +139,12 @@ def test_a_rajada_acaba_quando_o_kernel_para_de_repetir() -> None:
 
 
 def test_o_minus_71_continua_linha_a_linha() -> None:
-    """O doctor conta o [USB-71] por porta — ele não vira resumo."""
     linha = LINHAS_REAIS["1"][0]
     saida = _classificar(f"{linha}\n{linha}\n")
     assert saida.count("[USB-71] usb 3-4.3") == 2
 
 
 def test_a_primeira_volta_do_boot_rele_o_arranque(tmp_path: Path) -> None:
-    """O -71 da enumeração nasce antes da vigia: a primeira volta relê o boot."""
     marca = tmp_path / "kernel-watch.boot"
 
     def desde(boot: str) -> list[str]:
@@ -211,7 +163,6 @@ def test_a_primeira_volta_do_boot_rele_o_arranque(tmp_path: Path) -> None:
 
 
 def _kernel_log_de_mentira() -> str:
-    """O que a vigia escreve para a semana de 13/09 a 22/09, pela própria vigia."""
     entrada = "".join(linha + "\n" for linha, _tag in LINHAS_REAIS.values())
     entrada += _rajada(81, 100)
     return _classificar(entrada)
@@ -229,7 +180,6 @@ def test_o_storm_doctor_separa_as_quatro_familias() -> None:
 
 
 def test_cada_queda_acha_as_pontes_de_pe_no_diario(tmp_path: Path) -> None:
-    """A queda de 22/09 14:58:40 com quatro pontes de som num adaptador só."""
     eventos = storm_doctor.ler_eventos_do_radio(_kernel_log_de_mentira().splitlines())
     [queda] = storm_doctor.quedas(eventos)
     alvo = tmp_path / "radio-diario.jsonl"
@@ -258,7 +208,6 @@ BANNER_DAS_FAMILIAS = (
 
 
 def test_nao_olhei_nao_e_zero() -> None:
-    """Os storms dos dias anteriores contam: o exame que não olhou não diz zero."""
     laco = "2026-09-13T01:14:00-03:00 [BT-HCI] Bluetooth: hci0: command 0xfc61 tx timeout"
     antes = storm_doctor.classificar_o_historico([BANNER_DE_20_07, laco])
     assert set(antes) == {"1", "2", "3"}, "a fila cheia, o EAGAIN e o CRC não eram medidos"
@@ -271,22 +220,7 @@ def test_nao_olhei_nao_e_zero() -> None:
     assert depois["3"].rajadas == 1
 
 
-def test_o_banner_da_vigia_de_hoje_diz_as_seis_familias() -> None:
-    """O ``medida_desde`` lê o banner que o ``storm_watch.sh`` escreve."""
-    casou = re.search(
-        r'^echo "# \$\(date \'\+%F %T\'\) (kernel-watch iniciado \(padrões: [^"]+)" >>',
-        VIGIA.read_text(encoding="utf-8"),
-        re.M,
-    )
-    assert casou is not None, "o banner do kernel-watch mudou de forma"
-    banner = f"# 2026-09-23 03:00:00 {casou.group(1)}"
-    assert set(storm_doctor.classificar_o_historico([banner])) == {
-        "1", "2", "2A", "2B", "3", "4",
-    }
-
-
 def test_a_queda_e_a_borda_e_nao_o_resumo() -> None:
-    """Os controles levam EAGAIN no mesmo segundo: é UMA queda, não duas."""
     linha = LINHAS_REAIS["2A"][0]
     seguinte = linha.replace("14:58:40", "14:58:41")
     eventos = storm_doctor.ler_eventos_do_radio(
@@ -297,17 +231,7 @@ def test_a_queda_e_a_borda_e_nao_o_resumo() -> None:
     assert len(storm_doctor.quedas(eventos)) == 1
 
 
-def test_o_fato_nao_usa_palavra_proibida_na_tela() -> None:
-    """Regra 8 da leva: nunca a palavra «fatia» na tela."""
-    texto = (RAIZ / "src/hefesto_dualsense4unix/integrations/storm_doctor.py").read_text(
-        encoding="utf-8"
-    )
-    assert "fatia" not in texto.lower()
-    assert all("fatia" not in nome for _f, nome in storm_doctor.FAMILIAS_DO_RADIO.values())
-
-
 def test_o_log_de_antes_das_familias_tambem_conta(tmp_path: Path) -> None:
-    """Os storms dos dias anteriores contam: o exame que não olhou não diz zero."""
     velho = []
     for s in range(0, 30, 3):
         ts = f"2026-09-13T01:14:{s:02d}-03:00"

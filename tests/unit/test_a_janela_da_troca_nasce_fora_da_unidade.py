@@ -1,20 +1,3 @@
-"""A janela e a bandeja que a troca no fim do jogo reabre nascem fora da unidade da troca.
-
-Queixa de 29/10/2026: a janela mostrava a página velha horas depois do install. Medido no
-`interface.log` e no diário: todo install da noite teve um jogo aberto, então a janela ficou com o
-código velho até a troca no fim do jogo; a troca reabriu a janela às 02:10:32 e às 08:49:29, e a
-unidade `hefesto-troca-no-fim-do-jogo` terminou dois segundos depois, levando junto a janela nova,
-que era filha da unidade por `Popen`. Sobrava a janela velha aberta depois, ou nenhuma. Provado
-vivo no mesmo dia: numa unidade do `systemd-run`, o filho por `Popen` morre com a unidade, e o
-aberto por `fora_do_servico.abrir` segue de pé.
-
-A régua roda a `recarregar` de verdade, como se estivesse dentro da unidade da troca, com o
-`systemd-run` e o `Popen` trocados por dublês: a janela e a bandeja têm de sair pela linha do
-`systemd-run`, com a tela e a aba, e nenhuma pelo `Popen`.
-
-MORDIDA (29/10/2026): devolver o `subprocess.Popen` a `abrir_a_janela` reprova a janela, e o de
-`garantir_a_bandeja` reprova a bandeja, com o `Popen` nomeado.
-"""
 from __future__ import annotations
 
 import subprocess

@@ -1,11 +1,3 @@
-"""O logger dos módulos que rodam como script no Python do sistema, só com a biblioteca padrão.
-
-``get_logger(nome)`` tem a forma de chamada do dono do log e escolhe pelo modo do processo, nunca
-pela presença da biblioteca: no produto, o logger de ``utils/logging_config``; no avulso, um
-adaptador do ``logging`` padrão. Avulso é o ponto de entrada (``__main__``) que é arquivo do pacote
-rodado como script ou não tem arquivo (``python3 -c``, ``python3 -``), e o que carrega do pacote.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -23,8 +15,6 @@ _NIVEIS = {
 
 
 class LoggerDoAvulso:
-    """Aceita ``logger.debug("evento", campo=valor)`` e entrega ao ``logging`` padrão."""
-
     __slots__ = ("_log",)
 
     def __init__(self, nome: str | None) -> None:
@@ -63,7 +53,6 @@ _NOME_DO_PACOTE = os.path.basename(_PASTA_DO_PACOTE)
 
 
 def o_processo_e_avulso() -> bool:
-    """O ponto de entrada do processo é avulso: arquivo do pacote como script, ou sem arquivo."""
     principal = sys.modules.get("__main__")
     especificacao = getattr(principal, "__spec__", None)
     if especificacao is not None and especificacao.name.partition(".")[0] == _NOME_DO_PACOTE:
@@ -76,7 +65,6 @@ def o_processo_e_avulso() -> bool:
 
 
 def get_logger(nome: str | None = None) -> Any:
-    """No produto, o logger do dono do log; no processo avulso, o adaptador do ``logging``."""
     if not __package__ or o_processo_e_avulso():
         return LoggerDoAvulso(nome)
     from ..utils.logging_config import get_logger as do_dono

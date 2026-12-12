@@ -1,14 +1,3 @@
-"""A tela do jogo em cinco números: o dano, o clarão, o escuro, o tremor e a saturação.
-
-Cada quadro da fonte (o portal de captura) vira uma grade de 32 por 18 cores médias, e da grade e
-da anterior saem os cinco sinais de ``jogo.tela``, de 0 a 1; nenhum pixel sai daqui (uma região da
-receita publica só a fração da cor declarada). A fonte abre só no clique em «Ver a tela» (o
-``tela.ver`` da porta); sem fonte, ou com a fonte caída, o tópico publica ``None`` (ausente), nunca
-zero, e tenta de novo. A escolha cancelada ou esgotada só se pede no clique seguinte, e só o
-cancelamento apaga a ficha (``escolher_a_tela``, no install com ``--com-tela``). A fonte não
-acorda o portal antes da sessão gráfica nem reabre com a tela escolhida desligada: o portal
-consome a ficha no ``SelectSources``.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -75,32 +64,25 @@ logger = get_logger(__name__)
 
 
 class TelaRecusadaError(Exception):
-    """A receita ou o quadro fora da forma; ``frase`` diz o porquê."""
-
     def __init__(self, frase: str) -> None:
         super().__init__(frase)
         self.frase = frase
 
 
 class EscolhaCanceladaError(RuntimeError):
-    """A pessoa cancelou a janela de escolha (o código 1 do ``Response``): é a única recusa que
-    apaga a ficha guardada. Só assinatura nova pede de novo."""
+    ...
 
 
 class EscolhaSemRespostaError(EscolhaCanceladaError):
-    """O prazo da escolha esgotou sem resposta: a pessoa não recusou nada, e a ficha guardada
-    fica. Só assinatura nova pede de novo, para a espera não virar laço de janelas."""
+    ...
 
 
 class TelaDesligadaError(RuntimeError):
-    """A saída que a pessoa escolheu está desligada: a fonte espera e não pergunta ao portal, que
-    consumiria a ficha guardada sem ter onde gravar outra."""
+    ...
 
 
 @dataclass(frozen=True)
 class Quadro:
-    """Um quadro cru: ``passo`` bytes por linha, no formato de ``CANAIS``."""
-
     largura: int
     altura: int
     passo: int
@@ -124,7 +106,6 @@ class Quadro:
 
 
 def reduzir(quadro: Quadro) -> Grade:
-    """A grade 32 por 18, por linhas: em cada célula, a média de quatro amostras espalhadas."""
     r, g, b, bpp = CANAIS[quadro.formato]
     d = quadro.dados
     colunas = [[min(quadro.largura - 1, int((gx + f) * quadro.largura / GRADE_X)) * bpp
@@ -164,8 +145,6 @@ def _limitar(valor: float) -> float:
 
 def deslocamento(antes: Sequence[float], agora: Sequence[float],
                  alcance: int = ALCANCE_DO_TREMOR) -> tuple[int, int]:
-    """O deslocamento global (em células) que melhor leva ``antes`` a ``agora``; ``(0, 0)``
-    quando nenhum outro é claramente melhor."""
     linhas = range(alcance, GRADE_Y - alcance)
     n = len(linhas) * (GRADE_X - 2 * alcance)
     trechos = [agora[y * GRADE_X + alcance:(y + 1) * GRADE_X - alcance] for y in linhas]
@@ -189,7 +168,6 @@ def deslocamento(antes: Sequence[float], agora: Sequence[float],
 
 
 def sinais(antes: Grade | None, agora: Grade) -> dict[str, float]:
-    """Os cinco sinais, de 0 a 1. Sem quadro anterior, o que depende de mudança é 0."""
     luma = [_luma(c) for c in agora]
     media = sum(luma) / len(luma)
     saturacao = sum((alto - min(c)) / alto if (alto := max(c)) > 0 else 0.0
@@ -211,8 +189,6 @@ def sinais(antes: Grade | None, agora: Grade) -> dict[str, float]:
 
 @dataclass(frozen=True)
 class Regiao:
-    """Uma região da tela que a receita declara (frações da tela) e a cor que a enche."""
-
     nome: str
     x: float
     y: float
@@ -223,7 +199,6 @@ class Regiao:
 
 
 def regioes_da_receita(lista: Sequence[Mapping[str, Any]]) -> tuple[Regiao, ...]:
-    """Valida as regiões declaradas; recusa com :class:`TelaRecusadaError`."""
     if len(lista) > REGIOES_POR_RECEITA:
         raise TelaRecusadaError(f"A receita declara até {REGIOES_POR_RECEITA} regiões.")
     regioes: list[Regiao] = []
@@ -252,7 +227,6 @@ def regioes_da_receita(lista: Sequence[Mapping[str, Any]]) -> tuple[Regiao, ...]
 
 
 def fracao(quadro: Quadro, regiao: Regiao, amostras: int = AMOSTRAS_DA_REGIAO) -> float:
-    """A fração de 0 a 1 da linha do meio da região que tem a cor declarada."""
     y = min(quadro.altura - 1, int((regiao.y + regiao.altura / 2) * quadro.altura))
     alvo = [v / 255.0 for v in regiao.cor]
     limite = regiao.tolerancia / 255.0
@@ -266,8 +240,6 @@ def fracao(quadro: Quadro, regiao: Regiao, amostras: int = AMOSTRAS_DA_REGIAO) -
 
 
 class TelaDoJogo:
-    """Guarda a grade anterior e transforma cada quadro na carga de ``jogo.tela``."""
-
     def __init__(self, regioes: Sequence[Regiao] = (),
                  relogio: Callable[[], float] = time.monotonic) -> None:
         self.regioes = tuple(regioes)
@@ -291,9 +263,6 @@ class TelaDoJogo:
 
 
 class FonteDaTela(Protocol):
-    """A fonte dos quadros (o portal de captura). ``abrir`` devolve se abriu; ``quadro``
-    devolve ``None`` quando a fonte caiu; ``interromper``, de outro fio, solta a espera em voo."""
-
     def abrir(self) -> bool: ...
 
     def quadro(self) -> Quadro | None: ...
@@ -304,8 +273,6 @@ class FonteDaTela(Protocol):
 
 
 class FonteAusente:
-    """A fonte do modo de mentira: nunca abre, e o tópico fica ausente."""
-
     def abrir(self) -> bool:
         return False
 
@@ -324,10 +291,6 @@ def _caminho_do_pedido(nome_unico: str, ficha: str) -> str:
 
 
 def _aceita(resposta: Any, pedido: str) -> Any:
-    """A resposta do barramento, ou :class:`RuntimeError` diante de um erro: o portal sem a
-    interface ``ScreenCast`` recusa na hora, e nenhum ``Response`` sai depois de uma recusa. O
-    motivo do portal sem a interface diz o conserto; reiniciar o portal é de quem usa, porque
-    cortaria o compartilhamento de tela em curso de outro programa."""
     from jeepney import HeaderFields, MessageType
 
     if resposta.header.message_type == MessageType.error:
@@ -339,11 +302,6 @@ def _aceita(resposta: Any, pedido: str) -> Any:
 
 
 def conectores() -> dict[str, bool]:
-    """As saídas de vídeo da máquina (``HDMI-A-1``, ``DP-2``…) e se cada uma está ligada, lidas de
-    ``RAIZ_DRM/card*-<saída>/status``. Só ``disconnected`` é desligada: ``unknown`` é um conector
-    sem detecção de plugue, e a dúvida não pode travar a captura. O ``Writeback`` não é tela (a
-    placa grava nele, ninguém o vê) e fica de fora. Vazio quando o sistema não diz (sem DRM, ou
-    nada legível)."""
     saidas: dict[str, bool] = {}
     try:
         pastas = sorted(RAIZ_DRM.glob("card*-*"))
@@ -363,8 +321,6 @@ def conectores() -> dict[str, bool]:
 
 
 def _textos(valor: Any) -> Iterator[str]:
-    """Todo texto de um valor do barramento, em qualquer fundura: a ficha do portal guarda os dados
-    do compositor num formato que é dele, e o nome da saída é achado pelo que ele é."""
     if isinstance(valor, str):
         yield valor
     elif isinstance(valor, Mapping):
@@ -377,11 +333,6 @@ def _textos(valor: Any) -> Iterator[str]:
 
 
 class FonteDoPortal:
-    """O portal ``ScreenCast`` pelo PipeWire: a primeira abertura pede a escolha da tela ao
-    sistema, e a ficha de volta guardada em ``guarda`` reabre sem pedir de novo. O quadro chega
-    reduzido a ``LARGURA_DA_FONTE`` por ``ALTURA_DA_FONTE`` pelo GStreamer, sem ``pipewiresrc``
-    a fonte não abre."""
-
     def __init__(self, guarda: Path) -> None:
         self.guarda = guarda
         self._conexao: Any = None
@@ -441,9 +392,6 @@ class FonteDoPortal:
             self.guarda.unlink(missing_ok=True)
 
     def _ler_a_ficha(self, ficha: str) -> tuple[bool, Any]:
-        """O ``Lookup`` da ficha no ``PermissionStore``, que não consome nada. Devolve se o portal
-        ainda guarda a ficha e os dados da entrada; ``(True, None)`` quando a pergunta não teve
-        resposta legível (o armazém fora do ar, o prazo): a ficha vale até o portal dizer o fim."""
         from jeepney import DBusAddress, HeaderFields, MessageType, new_method_call
 
         endereco = DBusAddress(_CAMINHO_DO_ARMAZEM, bus_name=_ARMAZEM, interface=_ARMAZEM)
@@ -462,10 +410,6 @@ class FonteDoPortal:
         return True, corpo[1] if len(corpo) > 1 else None
 
     def _conferir_a_tela(self, ficha: str | None, saidas: Mapping[str, bool]) -> str | None:
-        """Devolve a ficha a levar ao portal, ou levanta :class:`TelaDesligadaError` se a saída
-        escolhida está desligada. A ficha que o portal já não tem sai do disco, e a escolha volta a
-        ser pedida, uma vez. A saída vem dos dados da ficha; sem dado legível, vale qualquer saída
-        ligada."""
         saida = None
         if ficha is not None:
             existe, dados = self._ler_a_ficha(ficha)
@@ -564,7 +508,6 @@ class FonteDoPortal:
         return Quadro(largura, altura, len(dados) // altura, "BGRx", dados)
 
     def interromper(self) -> None:
-        """Solta a espera do portal: o soquete desliga, e o pedido em voo cai em ``OSError``."""
         self._interrompida = True
         conexao = self._conexao
         if conexao is not None:
@@ -594,7 +537,6 @@ class FonteDoPortal:
 
 
 def fonte_do_sistema() -> FonteDaTela:
-    """O portal, ou a fonte ausente no modo de mentira."""
     from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled, state_dir
 
     if fake_mode_enabled():
@@ -604,11 +546,6 @@ def fonte_do_sistema() -> FonteDaTela:
 
 def escolher_a_tela(fonte: FonteDaTela | None = None, *, tentativas: int = 3,
                     pausa_s: float = 3.0, dormir: Callable[[float], None] = time.sleep) -> int:
-    """O passo do install com ``--com-tela``: abre a escolha da tela uma vez, com a pessoa diante
-    da tela, e fecha. A ficha de volta fica guardada, e com ficha que o portal aceita a fonte abre
-    sem janela. Sai com 0 (a escolha está guardada), 2 (sem portal ou sem sessão: fica para o
-    clique em «Ver a tela») ou 3 (a janela foi cancelada ou ficou sem resposta). O portal que
-    acaba de reiniciar tem ``tentativas`` chances, ``pausa_s`` uma da outra."""
     fonte = fonte if fonte is not None else fonte_do_sistema()
     motivo = "a fonte não abriu"
     for tentativa in range(max(1, tentativas)):
@@ -632,14 +569,6 @@ def escolher_a_tela(fonte: FonteDaTela | None = None, *, tentativas: int = 3,
 
 
 class Captura:
-    """Abre a fonte só com quem pediu para ver a tela e publica um quadro por passo; a fonte que
-    falta ou cai vira ``jogo.tela`` ausente uma vez, e a próxima tentativa sai depois de
-    ``espera``. A escolha que não veio (cancelada ou esgotada) não volta sozinha: só com pedido
-    novo depois da recusa, ou depois de todos saírem. ``assinantes`` diz quantos veem agora
-    (zero fecha a fonte) e ``nascidas`` quantos pedidos já nasceram desde sempre: sair e
-    entrar no mesmo passo não muda a primeira conta, e a segunda sobe. ``recusas`` conta as
-    escolhas canceladas desde que a captura nasceu."""
-
     def __init__(self, fonte: FonteDaTela, tela: TelaDoJogo, *,
                  publicar: Callable[[dict[str, Any]], None],
                  assinantes: Callable[[], int], nascidas: Callable[[], int],
@@ -661,7 +590,6 @@ class Captura:
         self._parada = threading.Event()
 
     def parar(self) -> None:
-        """A parada, de qualquer fio: o passo em voo cai e nenhum outro abre a fonte."""
         self._parada.set()
         self.fonte.interromper()
 

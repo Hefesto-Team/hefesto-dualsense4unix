@@ -1,26 +1,3 @@
-"""R-03 (auditoria 23/07) — o lock de gesto manual ADIA a seção `mode`.
-
-Sintoma medido (queixa 1 da auditoria): quem usava mexia na máscara e, em menos de
-30 s, abria o Ficticio07. O `mode` do perfil era descartado em silêncio pelo lock
-de gesto manual (`_emu_manual_ts`), a ativação era COMMITADA assim mesmo, o IPC
-respondia sucesso e NADA reaplicava depois — a máscara ficava errada a sessão
-inteira com a GUI mostrando o perfil ativo.
-
-O que este arquivo trava:
-
-  - ativação automática (autoswitch) **adia**: devolve ``adiado_lock_manual`` e
-    guarda UMA pendência, sempre sobrescrita, nunca enfileirada;
-  - ativação manual (`profile.switch`/PS+D-pad) **fura** o lock e consome o
-    carimbo — o gesto mais novo do usuário é "ative este perfil";
-  - o dreno do poll loop aplica UMA vez, e só se o perfil ainda for o mesmo,
-    sem gesto manual novo e sem trocar máscara com o jogo na autoridade;
-  - o `profile.switch` responde a verdade (`mode_aplicado`/`secoes`).
-
-Contradições 1 e 2 da consolidação: a variante "não commitar `_current_profile`
-para o autoswitch tentar de novo" está REJEITADA (rodaria `_activate` ~60x em
-30 s, reescrevendo gatilhos/LEDs a 2 Hz — o flap que o MISC-08 removeu), e o
-retry é gated pelo jogo (recriar vpad mid-game invalida os handles do jogo).
-"""
 from __future__ import annotations
 
 import asyncio
@@ -48,8 +25,6 @@ from hefesto_dualsense4unix.testing.fake_controller import FakeController
 
 
 class _Relogio:
-    """Relógio monotônico controlado pelo teste."""
-
     def __init__(self, t0: float = 10_000.0) -> None:
         self.agora = t0
 
@@ -68,8 +43,6 @@ def relogio(monkeypatch: pytest.MonkeyPatch) -> _Relogio:
 
 
 class _Setters:
-    """Captura os setters do daemon (política, não efeito de hardware)."""
-
     def __init__(self, daemon: Daemon) -> None:
         self.gamepad: list[tuple[bool, str | None, str]] = []
         self.native: list[tuple[bool, str]] = []
@@ -108,7 +81,6 @@ class _Setters:
         def fake_gamepad_desfecho(
             enabled: bool, flavor: str | None = None, *, origin: str = "manual"
         ) -> str:
-            """VERDADE-01: `apply_profile_mode` pede pelo seam do DESFECHO."""
             fake_gamepad(enabled, flavor, origin=origin)
             return EMU_APLICADO if enabled else EMU_DESLIGADO
 
@@ -121,7 +93,6 @@ class _Setters:
 
 
 def _perfil(mode: dict[str, Any] | None, *, nome: str = "ficticio07_nativo") -> Profile:
-    """Perfil ESPECÍFICO (regra do jogo) — não catch-all: o R-02 já cobre esse."""
     dados: dict[str, Any] = {
         "name": nome,
         "version": 1,
@@ -139,7 +110,6 @@ def daemon() -> Daemon:
 
 
 def _com_mascara_mexida_agora(daemon: Daemon, relogio: _Relogio) -> None:
-    """Estado inicial do defeito: quem usa acabou de trocar a máscara na GUI."""
     daemon._emu_manual_ts = relogio.agora
     daemon.config.gamepad_emulation_enabled = True
     daemon._gamepad_device = SimpleNamespace(flavor="xbox")
@@ -170,7 +140,6 @@ class TestAdiamento:
     def test_pendencia_e_sobrescrita_nunca_enfileirada(
         self, daemon: Daemon, relogio: _Relogio, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Alt-tab entre dois jogos dentro da mesma janela de 30 s."""
         setters = _Setters(daemon)
         setters.bind(monkeypatch)
         _com_mascara_mexida_agora(daemon, relogio)
@@ -188,7 +157,6 @@ class TestAdiamento:
     def test_gesto_manual_fura_o_lock_e_consome_o_carimbo(
         self, daemon: Daemon, relogio: _Relogio, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """`profile.switch`/PS+D-pad é gesto MAIS NOVO que a máscara."""
         setters = _Setters(daemon)
         setters.bind(monkeypatch)
         _com_mascara_mexida_agora(daemon, relogio)
@@ -253,7 +221,6 @@ class TestDreno:
     def test_dreno_aplica_uma_unica_vez(
         self, daemon: Daemon, relogio: _Relogio, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A cura da queixa: a máscara do perfil entra quando o lock vence."""
         setters = self._adiar(daemon, relogio, monkeypatch)
         relogio.avancar(MANUAL_PROFILE_LOCK_SEC + 0.5)
 
@@ -268,7 +235,6 @@ class TestDreno:
     def test_dreno_descarta_apos_gesto_manual_novo(
         self, daemon: Daemon, relogio: _Relogio, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A última palavra é de produto: gesto novo mata a pendência do perfil."""
         setters = self._adiar(daemon, relogio, monkeypatch)
         relogio.avancar(20.0)
         daemon._emu_manual_ts = relogio.agora
@@ -282,7 +248,6 @@ class TestDreno:
     def test_dreno_descarta_quando_o_perfil_ativo_mudou(
         self, daemon: Daemon, relogio: _Relogio, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Aplicar modo de perfil obsoleto é o risco declarado do retry."""
         setters = self._adiar(daemon, relogio, monkeypatch)
         daemon.store.set_active_profile("navegacao")
         relogio.avancar(MANUAL_PROFILE_LOCK_SEC + 1)
@@ -295,7 +260,6 @@ class TestDreno:
     def test_dreno_nao_troca_mascara_com_o_jogo_na_autoridade(
         self, daemon: Daemon, relogio: _Relogio, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Recriar vpad mid-game invalida os handles do jogo (medido ao vivo)."""
         setters = self._adiar(daemon, relogio, monkeypatch)
         daemon._game_signal = SimpleNamespace(authority="game")
         relogio.avancar(MANUAL_PROFILE_LOCK_SEC + 1)
@@ -314,7 +278,6 @@ class TestDreno:
     def test_dreno_aplica_com_jogo_aberto_quando_nao_e_destrutivo(
         self, daemon: Daemon, relogio: _Relogio, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Gate só para o que DESTRÓI: mesmo flavor não recria vpad nenhum."""
         setters = _Setters(daemon)
         setters.bind(monkeypatch)
         daemon._emu_manual_ts = relogio.agora
@@ -390,16 +353,6 @@ class TestRelatorio:
         monkeypatch: pytest.MonkeyPatch,
         isolated_profiles_dir: Path,
     ) -> None:
-        """Com o Modo Freestyle ligado, o gesto do usuário continua valendo.
-
-        NOTA DATADA — 28/09/2026, O-FREESTYLE-E-UMA-CAMADA-SO-01. A fronteira
-        que este teste travava (o cadeado morava só no `AutoSwitcher._tick`)
-        mudou: a recusa mora agora no `ProfileManager.activate`, que é o lugar
-        único por onde todo caminho automático passa (lançamento, restauro,
-        autoswitch). O gesto à mão — `profile.switch` da janela e o ciclo por
-        PS+D-pad — segue entrando, e é ele que decide o modo: ativar outro
-        perfil à mão desliga o Freestyle (`manager.ligar_o_freestyle`).
-        """
         setters = _Setters(daemon)
         setters.bind(monkeypatch)
         save_profile(_perfil({"kind": "gamepad", "gamepad_flavor": "dualsense"}))
@@ -418,7 +371,6 @@ class TestRelatorio:
         monkeypatch: pytest.MonkeyPatch,
         isolated_profiles_dir: Path,
     ) -> None:
-        """O caso (a) da validação ao vivo do plano, sem hardware."""
         setters = _Setters(daemon)
         setters.bind(monkeypatch)
         _com_mascara_mexida_agora(daemon, relogio)
@@ -470,7 +422,6 @@ class TestIpcProfileSwitch:
 
 @pytest.mark.asyncio
 async def test_poll_loop_drena_a_pendencia() -> None:
-    """Integração com `Daemon.run()`: quem chama o dreno é o poll loop."""
     from hefesto_dualsense4unix.core.controller import ControllerState
 
     estados = [

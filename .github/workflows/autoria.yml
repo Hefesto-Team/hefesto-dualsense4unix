@@ -1,12 +1,5 @@
 name: autoria
 
-# Quem assina a história e o que o texto carrega: uma régua só
-# (`scripts/check_autoria.py`), a mesma do gancho de pre-push e do `portoes.sh`.
-# Mede o ESTADO, não o intervalo: um intervalo que não resolve não vira verde.
-# O push mede a história inteira do topo (a identidade de quem assina) e, quando o
-# `before` resolve, o que ele acrescentou; o `before` órfão (push forçado) fica só
-# com a história inteira, e nunca vira «nada a auditar».
-
 on:
   push:
     tags: ['v*']

@@ -1,8 +1,3 @@
-"""O diário avisa uma vez, e a configuração ilegível não se perde.
-
-O-DIARIO-AVISA-UMA-VEZ-E-A-CONFIGURACAO-ILEGIVEL-NAO-SE-PERDE-01: o perfil
-corrompido, o ouvinte do som sem servidor e o `maquina.json` truncado.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -92,7 +87,6 @@ class _Diario:
 
 
 def _pactl_de_mentira(pasta: Path, mortes: int) -> Path:
-    """Um `pactl` cujo `subscribe` morre na hora nas `mortes` primeiras vezes."""
     bin_ = pasta / "bin"
     bin_.mkdir()
     contador = pasta / "contador"
@@ -112,7 +106,6 @@ def _pactl_de_mentira(pasta: Path, mortes: int) -> Path:
 
 
 def _roda_o_ouvinte(monkeypatch: pytest.MonkeyPatch, bin_: Path, voltas: int) -> list[str]:
-    """Roda o laço do ouvinte por `voltas` voltas do `subscribe` e o cancela."""
     diario = _Diario()
     monkeypatch.setenv("PATH", str(bin_))
     monkeypatch.setattr(ods, "ESPERA_PARA_RELIGAR_S", 0.0)

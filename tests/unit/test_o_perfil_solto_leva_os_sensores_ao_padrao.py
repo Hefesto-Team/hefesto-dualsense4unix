@@ -1,4 +1,3 @@
-"""D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: sem perfil ativo, o giro e o toque voltam ao padrão."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -54,7 +53,6 @@ def _desligar_o_que_o_perfil_deixou() -> None:
 
 
 def test_o_perfil_solto_leva_cada_controle_ao_padrao_na_mesa_misturada(perfis: Path) -> None:
-    """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: P1 a P4, cabo e rádio, cada um sem vazar."""
     _desligar_o_que_o_perfil_deixou()
 
     _gerente().soltar_o_perfil()
@@ -66,7 +64,6 @@ def test_o_perfil_solto_leva_cada_controle_ao_padrao_na_mesa_misturada(perfis: P
 
 
 def test_o_perfil_solto_deixa_o_padrao_do_computador_por_baixo(perfis: Path) -> None:
-    """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: o computador que desliga o giro de P2 vale solto."""
     from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
 
     gravar_o_computador(
@@ -83,7 +80,6 @@ def test_o_perfil_solto_deixa_o_padrao_do_computador_por_baixo(perfis: Path) -> 
 
 
 def test_o_freestyle_apagado_sem_perfil_para_voltar_leva_ao_padrao(perfis: Path) -> None:
-    """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: o Modo Freestyle desligado sem volta solta o perfil."""
     _desligar_o_que_o_perfil_deixou()
 
     volta = _gerente().apagar_o_freestyle(None)
@@ -94,7 +90,6 @@ def test_o_freestyle_apagado_sem_perfil_para_voltar_leva_ao_padrao(perfis: Path)
 
 
 def test_o_freestyle_apagado_com_o_perfil_de_volta_ausente_leva_ao_padrao(perfis: Path) -> None:
-    """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: o perfil de volta que não existe cai no solto."""
     _desligar_o_que_o_perfil_deixou()
 
     volta = _gerente().apagar_o_freestyle("Desinstalado")
@@ -105,7 +100,6 @@ def test_o_freestyle_apagado_com_o_perfil_de_volta_ausente_leva_ao_padrao(perfis
 
 
 def test_o_perfil_de_jogo_desinstalado_sem_volta_leva_ao_padrao(perfis: Path) -> None:
-    """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: o autoswitch que solta o perfil sem volta também."""
     from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher, _ODesinstaladoSai
 
     _desligar_o_que_o_perfil_deixou()

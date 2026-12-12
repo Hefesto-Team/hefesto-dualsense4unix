@@ -1,28 +1,3 @@
-"""CONSERTO 1.4 — a rota clássica do gatilho, e o default otimista.
-
-Três defeitos, medidos contra o código de 14/08:
-
-* **B** — sem ``uniq``, o ``trigger.set``/``trigger.reset`` respondia
-  ``aplicado_em: []`` **mesmo tendo escrito**, enquanto a rota irmã ``led.set``
-  respondia a mesa inteira pelo ``_registrar_em_todos``. Duas rotas irmãs,
-  respostas opostas, e a tela lê as duas — "Todos" no seletor da aba Gatilhos
-  manda o pedido SEM ``uniq``.
-* **C** — o comentário de ``_handle_trigger_set`` listava os três casos de
-  mentira como "(desconectado, sem MAC, mesa vazia)"; o terceiro da sprint é
-  **Modo Nativo com output mutado**. Fato errado se substitui.
-* **D** — ``_destinos_por_uniq`` caía em ``[uniq], []`` para QUALQUER palavra
-  fora das listas: a sexta palavra que o backend aprendesse a dizer entraria
-  calada como "aplicado".
-
-O que este arquivo guarda com mais cuidado é o que a cura se RECUSA a afirmar.
-O espelho literal do ``led.set`` seria chamar ``_registrar_em_todos`` na rota
-clássica, e isso importaria uma mentira medida: com o output mutado, o
-``led.set`` sem ``uniq`` responde ``aplicado_em`` com todos os MACs e ZERO byte
-no fio, porque aquele laço ignora a palavra que o backend devolve.
-
-A mesa é a de 14/08: os MACs saem do payload real de quatro controles em
-``tests/fixtures/state_full_quatro_controles.json``.
-"""
 from __future__ import annotations
 
 import json
@@ -78,14 +53,6 @@ class _FakeHandle:
 
 
 class _DaemonDeMentira:
-    """Só o que o handler pergunta: se o Modo Nativo está ligado.
-
-    O ``_output_mute`` do backend é escrito por UM caminho só
-    (``lifecycle.set_native_mode``, conferido por grep em 14/08), então este é
-    o mesmo eixo — e é a mesma fonte que o ``daemon.state_full`` publica como
-    ``native_mode`` para a janela.
-    """
-
     def __init__(self, nativo: bool = False) -> None:
         self._nativo = nativo
 
@@ -126,8 +93,6 @@ _RIGIDO = {"side": "left", "mode": "Rigid", "params": [5, 200]}
 
 
 class TestDefeitoBARotaClassicaDiziaVazioTendoEscrito:
-    """MORDIDA — arranque `_destinos_do_broadcast` e devolva `[], []`."""
-
     @pytest.mark.asyncio
     async def test_com_dois_na_mesa_diz_os_dois(self, tmp_path: Path) -> None:
         server, _b = _mesa(tmp_path, 2)
@@ -148,7 +113,6 @@ class TestDefeitoBARotaClassicaDiziaVazioTendoEscrito:
 
     @pytest.mark.asyncio
     async def test_o_gatilho_continua_saindo_de_verdade(self, tmp_path: Path) -> None:
-        """Hipótese tem de explicar o que JÁ funcionava: a escrita não mudou."""
         server, backend = _mesa(tmp_path, 2)
         await server._handle_trigger_set(dict(_RIGIDO))
         for handle in backend._handles.values():
@@ -164,8 +128,6 @@ class TestDefeitoBARotaClassicaDiziaVazioTendoEscrito:
 
 
 class TestOQueARotaClassicaSeRecusaAAfirmar:
-    """O outro lado da cura: onde devolve vazio, e por quê."""
-
     @pytest.mark.asyncio
     async def test_em_modo_nativo_nao_diz_aplicado(self, tmp_path: Path) -> None:
         server, _b = _mesa(tmp_path, 2, nativo=True)
@@ -190,7 +152,6 @@ class TestOQueARotaClassicaSeRecusaAAfirmar:
 
     @pytest.mark.asyncio
     async def test_com_o_seletor_mirando_um_diz_so_ele(self, tmp_path: Path) -> None:
-        """`_for_each` escreve SÓ no alvo — afirmar a mesa seria a mentira antiga."""
         server, backend = _mesa(tmp_path, 2)
         backend.set_output_target(1)
         resposta = await server._handle_trigger_set(dict(_RIGIDO))
@@ -201,7 +162,6 @@ class TestOQueARotaClassicaSeRecusaAAfirmar:
     async def test_backend_que_nao_sabe_onde_o_seletor_esta_nao_afirma(
         self, tmp_path: Path
     ) -> None:
-        """Sem o getter do alvo, a resposta volta a ser o "não sei em quem"."""
         from hefesto_dualsense4unix.testing import FakeController
 
         class _SabeQuemMasNaoOndeMira(FakeController):
@@ -228,8 +188,6 @@ class TestOQueARotaClassicaSeRecusaAAfirmar:
 
 
 class TestDefeitoDOPadraoOtimistaDoMapa:
-    """MORDIDA — devolva `[uniq], []` no fim de `_destinos_por_uniq`."""
-
     def test_palavra_desconhecida_nao_vira_aplicado(self) -> None:
         assert IpcServer._destinos_por_uniq("chegou_amanha", PRIMEIRO) == ([], []), (
             "vocabulário que não conhecemos não pode entrar como 'aplicado' — "
@@ -237,7 +195,6 @@ class TestDefeitoDOPadraoOtimistaDoMapa:
         )
 
     def test_as_cinco_palavras_de_hoje_continuam_como_estavam(self) -> None:
-        """Hipótese tem de explicar o que JÁ funcionava."""
         assert IpcServer._destinos_por_uniq("escreveu", PRIMEIRO) == ([PRIMEIRO], [])
         assert IpcServer._destinos_por_uniq("registrado", PRIMEIRO) == ([], [PRIMEIRO])
         assert IpcServer._destinos_por_uniq("sem_alvo", PRIMEIRO) == ([], [])
@@ -245,5 +202,4 @@ class TestDefeitoDOPadraoOtimistaDoMapa:
         assert IpcServer._destinos_por_uniq("falhou", PRIMEIRO) == ([], [])
 
     def test_o_backend_mudo_continua_com_a_resposta_historica(self) -> None:
-        """`None` é "não sei dizer", e `_apply_por_uniq` já o traduz para"""
         assert IpcServer._destinos_por_uniq(None, PRIMEIRO) == ([], [])

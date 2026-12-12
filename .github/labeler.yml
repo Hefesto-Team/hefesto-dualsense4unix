@@ -1,11 +1,8 @@
-# O `rotulos.yml` põe no PR o rótulo da área que ele toca, pelo caminho dos arquivos mudados.
-# Cada rótulo existe no `repositorio.yml`, e cada caminho tem de casar com algum arquivo do repositório.
 "área: tela":
   - changed-files:
       - any-glob-to-any-file:
           - "src/hefesto_dualsense4unix/interface/**"
-          - "mockup/**"
-          - "docs/usage/AS-NOVE-ABAS-o-que-cada-uma-faz.md"
+          - "docs/usage/abas.md"
 "área: rádio":
   - changed-files:
       - any-glob-to-any-file:

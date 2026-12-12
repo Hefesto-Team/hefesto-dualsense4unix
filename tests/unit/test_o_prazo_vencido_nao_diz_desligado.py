@@ -1,11 +1,3 @@
-"""O prazo vencido diz que o serviço demorou, e não que está desligado.
-
-A-TELA-DIZ-DEMOROU-E-NAO-DESLIGADO-01: a ponte guarda, por fio, o desfecho da última chamada, e
-os gestos da 04, da 05 e da 08 o leem pelo `erro_sem_resposta`. Contra um serviço de mentira
-que aceita e não responde, cada gesto diz a demora e nenhum diz «não está rodando»; sem o
-serviço, a de desligado. A mordida: o `erro_sem_resposta` que ignora o desfecho reprova o
-mudo. A história: docs/research/o-porque-dos-modulos.md.
-"""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
@@ -20,7 +12,7 @@ from hefesto_dualsense4unix.interface.pacotes import Contexto, ponte
 from hefesto_dualsense4unix.interface.pacotes import a04_iluminacao as a04
 from hefesto_dualsense4unix.interface.pacotes import a05_vibracao as a05
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
-from tests.unit.test_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
+from tests.unit.apoio_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
 
 U = "aa:bb:cc:00:00:01"
 

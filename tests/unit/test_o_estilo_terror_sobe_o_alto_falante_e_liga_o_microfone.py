@@ -1,8 +1,3 @@
-"""O Terror duplica o som do PC no controle e abre o microfone, no Modo automático da aba Controles.
-
-O-ESTILO-TERROR-SOBE-O-ALTO-FALANTE-E-LIGA-O-MICROFONE-NO-AUTOMATICO-01. Dublê do backend e das
-pontes do daemon; o fone, o áudio do jogo e a abertura do microfone são o que o daemon responderia.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -43,8 +38,6 @@ QUATRO = ["aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03", "aa:bb:
 
 
 class Mesa:
-    """As pontes do daemon, com o que cada uma responderia e o que cada uma recebeu."""
-
     def __init__(
         self,
         conectados: list[str] | None = None,
@@ -80,8 +73,6 @@ class Mesa:
 
 
 class Gerente:
-    """O gerente com o backend de mentira e os appliers que CONTAM o que recebem."""
-
     def __init__(self, mesa: Mesa) -> None:
         self.mesa = mesa
         self.controle = FakeController()
@@ -133,7 +124,6 @@ def test_a_receita_do_terror_usa_o_ouvir_junto_da_aba_sem_numero_novo() -> None:
 
 
 def test_terror_no_automatico_duplica_e_abre_nos_quatro_controles() -> None:
-    """A prova de D-2310-O-TERROR-DUPLICA-PELO-OUVIR-JUNTO."""
     mesa = Mesa()
     g = Gerente(mesa)
     relatorio = g.aplicar(_perfil("terror"))
@@ -217,7 +207,6 @@ def test_o_terror_nao_enfraquece_a_vibracao_nem_o_gatilho_com_o_microfone_aberto
 
 
 def test_o_volume_e_o_mudo_do_perfil_seguem_do_controle() -> None:
-    """O «mais alto» vem da duplicação, não do registrador: o volume do perfil fica."""
     g = Gerente(Mesa())
     g.aplicar(_perfil("terror", speaker=ProfileSpeakerConfig(volume=10, muted=True)))
     assert len(g.som) == 4
@@ -226,7 +215,6 @@ def test_o_volume_e_o_mudo_do_perfil_seguem_do_controle() -> None:
 
 
 def test_a_trava_manual_de_audio_nao_existe_mais_e_o_estilo_entra() -> None:
-    """D-1409: não há mais categoria `audio` que vete o perfil; o automático liga o estilo."""
     assert not hasattr(StateStore, "mark_manual_trigger_active")
     mesa = Mesa()
     g = Gerente(mesa)
@@ -299,7 +287,6 @@ def _faltas_no_rodape(relatorio: dict[str, str]) -> dict[str, str]:
 def test_o_rodape_da_ativacao_nao_chama_de_falta_o_que_o_estilo_fez_ou_recusou(
     perfis_no_disco: Path,
 ) -> None:
-    """Com fone num, o jogo no outro, e a volta ao FPS: nenhuma peça «não entrou»."""
     save_profile(_perfil("terror"))
     mesa = Mesa(fones={QUATRO[1]}, jogo={QUATRO[2]})
     g = Gerente(mesa)
@@ -379,7 +366,6 @@ def test_o_gerente_do_daemon_leva_as_pontes_do_som() -> None:
 def test_a_ponte_abre_o_microfone_pelo_nascimento_do_controle_do_fio_de_fora(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A prova de D-2310-O-MICROFONE-DO-TERROR-ABRE-PELO-NASCIMENTO."""
     chamado = threading.Event()
     visto: dict[str, Any] = {}
 

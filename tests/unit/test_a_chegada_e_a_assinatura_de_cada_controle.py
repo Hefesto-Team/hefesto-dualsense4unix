@@ -1,16 +1,3 @@
-"""A-CHEGADA-E-A-ASSINATURA-DE-CADA-CONTROLE-01: o aperto de mão de cada controle ao entrar.
-
-Ao conectar, a barra sobe na cor do controle, a háptica dá um Toque na nota da unidade e o gatilho
-clica uma vez, depois que a rajada da Steam passa. O aparelho nunca é tocado: as pontas da
-Chegada são listas, o relógio do gatilho é o `devidos(agora)` e o tempo da subida é injetado.
-
-As mordidas (arrancar a cura, ver reprovar, devolver conferindo o md5 do arquivo):
-- tirar a espera (`ESPERA_S = 0.0`) faz a régua 2 reprovar;
-- trocar a unidade pelo índice do jogador (a nota sai da posição na mesa) faz a régua 3 reprovar;
-- escrever o gatilho por cima do jogo (`jogo_escreve(uniq, "gatilho")` ignorado) faz a 4 reprovar;
-- valer no Personalizado e no Nativo (`SEM_COR` esvaziado) faz a 1 reprovar;
-- o laço sem a chamada da Chegada (no primeiro controle ou nos que chegam depois): a régua 5.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -38,8 +25,6 @@ LUZ_DE = {AZUL: (40, 80, 255), BRANCO: (240, 240, 240), VERMELHO: (255, 30, 30),
 
 
 class _Mesa:
-    """As pontas da Chegada como listas: o que tocou, o que pintou, o que clicou."""
-
     def __init__(self, na_mesa: tuple[str, ...] = (AZUL, BRANCO, VERMELHO, ROXO)) -> None:
         self.na_mesa = frozenset(na_mesa)
         self.vale = True
@@ -75,7 +60,6 @@ class _Mesa:
 
 
 def _daemon(mesa: _Mesa) -> Any:
-    """Um daemon mínimo com a Chegada já montada nas pontas de lista."""
     return SimpleNamespace(
         _chegada=ch.Chegada(mesa.pontas()), _registro_de_gatilhos=None,
         identity_registry=mesa.daemon.identity_registry)
@@ -97,7 +81,6 @@ def _disparar(daemon: Any) -> None:
 
 
 def test_uma_chegada_por_conexao_e_reconectar_toca_de_novo() -> None:
-    """A Chegada é da conexão: uma por controle que entra, e reconectar toca de novo."""
     mesa = _Mesa()
     daemon = _daemon(mesa)
     assert _chegar(daemon, AZUL, BRANCO, VERMELHO, ROXO) == 4
@@ -139,7 +122,6 @@ def test_o_controle_que_saiu_antes_da_hora_nao_ganha_chegada() -> None:
 
 
 def test_a_chegada_espera_a_rajada_da_steam_e_depois_toca_os_tres_canais() -> None:
-    """D-2010-A-CHEGADA-ESPERA-A-RAJADA-DA-STEAM."""
     mesa = _Mesa(na_mesa=(AZUL,))
     daemon = _daemon(mesa)
     _chegar(daemon, AZUL)
@@ -199,7 +181,6 @@ def test_a_nota_e_da_cor_do_plastico_e_as_quatro_sao_distintas() -> None:
 
 @pytest.mark.parametrize("ordem", [(AZUL, BRANCO, VERMELHO, ROXO), (ROXO, VERMELHO, BRANCO, AZUL)])
 def test_trocar_o_jogador_de_lugar_nao_muda_a_nota(ordem: tuple[str, ...]) -> None:
-    """D-2010-A-ASSINATURA-E-A-NOTA-DA-COR-DO-PLASTICO."""
     mesa = _Mesa()
     daemon = _daemon(mesa)
     _chegar(daemon, *ordem)
@@ -258,8 +239,6 @@ def test_o_clique_do_gatilho_e_o_clique_mouse_e_sai_na_hora() -> None:
 
 
 class _Controlador:
-    """Um backend de lista: a mesa muda quando o teste manda, sem aparelho nenhum."""
-
     def __init__(self) -> None:
         self.online = False
         self.alvos: dict[str, str | None] = {}
@@ -351,14 +330,6 @@ async def test_o_laco_anuncia_o_primeiro_controle_e_os_que_chegam_depois(
 async def test_a_subida_do_daemon_toca_todos_que_ja_estavam(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A-CHEGADA-TOCA-TODOS-QUANDO-O-HEFESTO-REINICIA-01: reiniciar o daemon toca os quatro.
-
-    A prova da D-2010-A-CHEGADA-TOCA-TODOS-NA-SUBIDA-DO-DAEMON.
-
-    O laço nasce com a mesa cheia (é o `install.sh` reiniciando o serviço): cada controle ganha
-    a Chegada, depois da espera da rajada. A troca de fio de um deles, depois, não toca de novo.
-    MORDIDA: tire o `anunciar_a_chegada(daemon, {}, alvos_antes)` da subida do laço e reprova.
-    """
     monkeypatch.setattr(conn, "RECONNECT_PROBE_INTERVAL_SEC", 0.01)
     monkeypatch.setattr(conn, "RECONNECT_HOTPLUG_POLL_INTERVAL_SEC", 0.01)
     monkeypatch.setattr(conn, "RECONNECT_ONLINE_CHECK_INTERVAL_SEC", 30.0)
@@ -390,12 +361,6 @@ async def test_a_subida_do_daemon_toca_todos_que_ja_estavam(
 
 
 def test_durante_a_subida_o_laco_da_luz_animada_nao_pinta_a_barra() -> None:
-    """O laço da luz pinta a barra a até 30 quadros/s; a subida dura 0,6 s. Sem a pausa, os dois
-    se alternam e a subida vira um pisca entre a rampa e o efeito do estilo.
-
-    MORDIDA: tire o `segurando_a_luz` da pausa do `Passo` (ou o `_subindo` da subida) e o laço
-    escreve no meio da subida: isto reprova.
-    """
     from hefesto_dualsense4unix.daemon.subsystems import luz_animada as la
     from hefesto_dualsense4unix.profiles.schema import EfeitoDaLuz
 
@@ -445,7 +410,6 @@ def test_sem_chegada_montada_ninguem_segura_a_luz() -> None:
 
 def _toque_do_tiro(estilo: str | None, escolha: str | None = fh.DO_ESTILO,
                    uniqs: tuple[str, ...] = (AZUL, BRANCO, VERMELHO, ROXO)) -> dict[str, str]:
-    """A forma que o Toque do tiro leva a cada controle (pelo tocador de lista)."""
     from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 
     mesa = _Mesa()
@@ -460,10 +424,6 @@ def _toque_do_tiro(estilo: str | None, escolha: str | None = fh.DO_ESTILO,
 
 
 def test_o_toque_do_tiro_toca_na_nota_de_cada_controle() -> None:
-    """D-2010-O-TOQUE-DO-TIRO-LEVA-A-NOTA-DO-CONTROLE.
-
-    MORDIDA: tire o `_toque_da_unidade` do `AtuadorDaHaptica.escrever` e os quatro tocam o
-    mesmo Toque de 160 Hz: isto reprova (a régua 3 da Chegada seguiria verde)."""
     formas = _toque_do_tiro("fps")
     assert formas == {u: fh.forma_da_nota(NOTA_DE[u]) for u in (AZUL, BRANCO, VERMELHO, ROXO)}
     assert len(set(formas.values())) == 4
@@ -502,8 +462,6 @@ def test_a_producao_liga_a_nota_da_unidade_ao_toque_do_tiro(
 
 
 class _Backend:
-    """Os nomes e as assinaturas do backend de verdade, com o que cada um recebeu."""
-
     def __init__(self) -> None:
         self.feito: list[tuple[str, tuple[Any, ...]]] = []
         self._game_output_by_uniq: dict[str, Any] = {}

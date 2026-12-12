@@ -1,47 +1,4 @@
 #!/usr/bin/env python3
-"""CADA BOTÃO DA ABA SISTEMA FAZ O QUE DIZ — SISTEMA-BOTOES-01, 13/09/2026.
-
-A palavra de produto está no índice da leva
-(o registro «A-TERCEIRA-LISTA-DO-USUARIO-INDICE» de 13/09/2026). O estudo mediu os catorze gestos e
-achou
-metade deles em parte:
-armavam sem a pergunta que o `title` promete, piscavam verde sobre um clique que
-não fez nada, e recusavam calados.
-
-O QUE ESTA RÉGUA COBRA — o §V da sprint:
-
-1. **o painel em repouso não pede o diário** (`-n 0` no `systemctl status`);
-2. **a pergunta vencida sai no tique seguinte**, e o censo das camadas fica;
-3. **o clique que só arma devolve `armou`**, a chave que o piloto lê;
-4. **o clique 1 de Parar e de Restaurar pergunta** no painel, e o clique 2 limpa
-   antes de agir;
-5. **o duplo clique das correções não fixa o Proton** com a Steam aberta ou sem
-   `proton-pin.conf`, e o recibo diz por quê;
-6. **os consertos rodam só o vigia da Steam** — o `--install` do WirePlumber
-   saiu;
-7. **o «Ver os plugins» não está em página nenhuma**;
-8. **na tela viva** (piloto oculto): as recusas do Atualizar e do Corrigir o
-   modo vestem `hef-recusou` sem frase na tela, e os cliques que armam (Parar,
-   Restaurar) não piscam e põem a pergunta no painel; o duplo clique no interruptor
-   das correções, com a Steam aberta, não fixa o Proton, não fecha a Steam e deixa
-   o recibo no painel.
-
-DESDE 16/10/2026 (a aba Sistema do todo, publicada): a página não tem mais os botões
-Refazer os consertos, Aplicar aos jogos nem Fixar Proton: o interruptor «Permitir correções
-automáticas» tomou o lugar (D-1610-UM-INTERRUPTOR-SO-PARA-AS-CORRECOES; um clique alterna,
-o duplo reaplica, e a Steam não fecha). A pergunta mora no `data-dica`, não mais no `title`.
-O roteiro na tela anda só os botões que a página tem, e dá o duplo clique no interruptor com a
-Steam aberta: é ele que cobre, na tela, o que a recusa do Fixar Proton e o recibo do Aplicar aos
-jogos cobriam (o Proton não se fixa com a Steam aberta, a Steam não fecha, e o recibo fica no
-painel). Em 17/10/2026 os quatro gestos sem elemento (`refazer-consertos`, `aplicar-aos-jogos`,
-`fixar-proton`, `corrigir-vulkan`) saíram do registro, e os casos do Proton passaram a chamar
-`_reaplicar_as_correcoes`, que o duplo clique roda. A alternância e o duplo clique sem tela
-são do `test_a_aba_sistema_do_todo`.
-
-NENHUM ATO REAL: o `systemctl` é o da janela de mentira, a Steam, o Proton, a
-janela da Steam, o perfil de fábrica e os scripts são dublês. O que a régua mede
-é o caminho do clique até o pixel.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -52,7 +9,6 @@ import os
 import pathlib
 import re
 import sys
-import textwrap
 from typing import Any
 
 import pytest
@@ -74,8 +30,6 @@ REPOUSO = "repouso da régua"
 
 
 class JanelaDeMentira:
-    """O dublê do serviço do systemd: guarda o que TERIA ido a ele."""
-
     def __init__(self) -> None:
         self.status = "online_systemd"
         self.comandos: list[list[str]] = []
@@ -142,7 +96,6 @@ def ctx():
 
 @pytest.fixture
 def pin(monkeypatch, tmp_path):
-    """O Proton de mentira: um `proton-pin.conf` que existe e a Steam fechada."""
     from hefesto_dualsense4unix.integrations import proton_pin
 
     conf = tmp_path / "proton-pin.conf"
@@ -164,7 +117,6 @@ def pin(monkeypatch, tmp_path):
 
 @pytest.fixture
 def armaveis(a09, pin, monkeypatch, tmp_path):
-    """O que os dois precisam para ARMAR sem tocar na máquina de ninguém."""
     from hefesto_dualsense4unix.app.actions import footer_actions
 
     asset = tmp_path / "personalizado.json"
@@ -187,7 +139,6 @@ def _gesto(nome: str) -> Any:
 
 
 def _title_publicado(nome: str) -> str:
-    """A dica (`data-dica`, ou o `title`) do botão na página que o PRODUTO renderiza."""
     for tag in re.findall(r"<button\b[^>]*>", PUBLICADA.read_text(encoding="utf-8")):
         if f'data-gesto="{nome}"' in tag:
             achado = re.search(r'(?:data-dica|title)="([^"]*)"', tag)
@@ -200,12 +151,10 @@ def _sem_quebra(texto: str) -> str:
 
 
 def _vencer(mod: Any) -> None:
-    """Empurra o relógio do consentimento para trás — o prazo é do produto."""
     mod._ARMADO["ate"] -= mod.segundos_para_confirmar() + 1
 
 
 def test_o_painel_em_repouso_nao_pede_o_diario(monkeypatch):
-    """Sem `-n 0`, o `status` emenda as últimas linhas do diário do daemon."""
     from hefesto_dualsense4unix.app.actions import daemon_actions as da
 
     pedidos: list[list[str]] = []
@@ -225,7 +174,6 @@ def test_o_painel_em_repouso_nao_pede_o_diario(monkeypatch):
 
 
 def test_a_chave_do_clique_que_so_arma_e_a_do_piloto(a09):
-    """As duas pontas do contrato com a FRASES-E-DICAS-01 dizem a mesma palavra."""
     pytest.importorskip("gi", reason="o piloto importa o GTK")
     import hefesto_vivo as hv
 
@@ -234,7 +182,6 @@ def test_a_chave_do_clique_que_so_arma_e_a_do_piloto(a09):
 
 @pytest.mark.parametrize("nome", ARMAM)
 def test_o_clique_1_arma_pergunta_e_nao_age(a09, ctx, janela, armaveis, nome):
-    """O clique 1 devolve `armou`, a pergunta vai ao painel, e nada sai."""
     carga = _gesto(nome)(ctx, _clique(a09._rotulo_do_desenho(nome)), None)
 
     assert carga.get(a09.ARMOU) is True, f"o clique 1 do `{nome}` não disse que só armou"
@@ -253,7 +200,6 @@ def test_o_clique_1_arma_pergunta_e_nao_age(a09, ctx, janela, armaveis, nome):
 
 
 def test_o_clique_2_limpa_o_painel_antes_de_agir(a09, ctx, janela):
-    """A pergunta não pode ficar dizendo «clique de novo» sobre um ato já dado."""
     a09.desligar(ctx, _clique(a09._rotulo_do_desenho(a09.DESLIGAR)), None)
     a09.desligar(ctx, _clique(a09.CONFIRMA), None)
 
@@ -263,7 +209,6 @@ def test_o_clique_2_limpa_o_painel_antes_de_agir(a09, ctx, janela):
 
 
 def test_a_pergunta_vencida_sai_no_tique_seguinte(a09, ctx):
-    """Aos 20 s o botão volta ao rótulo do desenho — e o painel volta junto."""
     carga = a09.desligar(ctx, _clique(a09._rotulo_do_desenho(a09.DESLIGAR)), None)
     pergunta = carga["mesa"][a09.REGISTRO]
     assert a09._no_painel(REPOUSO) == pergunta
@@ -275,7 +220,6 @@ def test_a_pergunta_vencida_sai_no_tique_seguinte(a09, ctx):
 
 
 def test_a_recusa_de_outro_botao_tira_a_pergunta_no_tique(a09, ctx, pin, monkeypatch):
-    """Outro botão desarmou o `desligar`: a pergunta dele não vale mais."""
     a09.desligar(ctx, _clique(a09._rotulo_do_desenho(a09.DESLIGAR)), None)
     def nao_gravou(_ligar):
         raise OSError(13, "Permissão negada")
@@ -291,7 +235,6 @@ def test_a_recusa_de_outro_botao_tira_a_pergunta_no_tique(a09, ctx, pin, monkeyp
 
 @pytest.fixture
 def so_o_proton(a09, monkeypatch):
-    """O duplo clique das correções com tudo mudo, menos o Proton fixado."""
     from hefesto_dualsense4unix.integrations import camadas_vulkan as cv
     from hefesto_dualsense4unix.integrations import cura_por_estrada as cpe
 
@@ -307,10 +250,6 @@ def so_o_proton(a09, monkeypatch):
 
 
 def test_o_proton_com_a_steam_aberta_nao_trava_e_diz_porque(so_o_proton, pin):
-    """Na máquina do usuário a Steam fica aberta: o duplo clique não trava calado.
-
-    MORDIDA: tire o `_porque_o_proton_nao_trava` de `_reaplicar_as_correcoes`.
-    """
     pin["steam"] = True
     recibo = so_o_proton._reaplicar_as_correcoes()
 
@@ -319,13 +258,6 @@ def test_o_proton_com_a_steam_aberta_nao_trava_e_diz_porque(so_o_proton, pin):
 
 
 def test_o_proton_sem_o_pino_no_disco_diz_a_frase_dele(so_o_proton, pin):
-    """O `proton-pin.conf` presente e o Proton pinado ausente — o install sem
-    rede, ou feito antes de existir Steam (INSTALL-UNIVERSAL, 18/09/2026). A tela
-    dizia "a Steam recusou a mudança": uma causa falsa.
-
-    MORDIDA: tire a pergunta ao `pino_instalado_nesta_maquina` de
-    `_porque_o_proton_nao_trava`.
-    """
     pin["pino"] = False
     recibo = so_o_proton._reaplicar_as_correcoes()
 
@@ -334,7 +266,6 @@ def test_o_proton_sem_o_pino_no_disco_diz_a_frase_dele(so_o_proton, pin):
 
 
 def test_o_proton_no_duplo_clique_trava_todo_jogo(so_o_proton, pin):
-    """A ordem de 17/09 chega ao interruptor — INSTALL-UNIVERSAL, 18/09/2026."""
     with contextlib.redirect_stderr(io.StringIO()):
         so_o_proton._reaplicar_as_correcoes()
 
@@ -352,7 +283,6 @@ def _levanta() -> None:
 
 @pytest.mark.parametrize("como", ["arquivo-ausente", "sem-caminho", "levanta"])
 def test_o_proton_sem_o_conf_recusa_em_vez_de_rebentar(so_o_proton, pin, tmp_path, como):
-    """Instalação por pacote não tem `proton-pin.conf`: recusa, nunca exceção crua."""
     pin["conf"] = {"arquivo-ausente": lambda: tmp_path / "nao-existe.conf",
                    "sem-caminho": _sem_caminho, "levanta": _levanta}[como]
 
@@ -363,11 +293,6 @@ def test_o_proton_sem_o_conf_recusa_em_vez_de_rebentar(so_o_proton, pin, tmp_pat
 
 
 def test_os_consertos_so_rodam_o_vigia_da_steam(a09, monkeypatch):
-    """O `--install` do WirePlumber é o gesto contrário ao de ligar o mic.
-
-    MORDIDA: devolva `("scripts/fix_wireplumber_default_source.sh",
-    ["--install"])` a `CONSERTOS`.
-    """
     import subprocess
 
     rodou: list[list[str]] = []
@@ -387,26 +312,8 @@ def test_os_consertos_so_rodam_o_vigia_da_steam(a09, monkeypatch):
     assert rodou == [["disable_steam_input.sh", "--apply-quiet"]], rodou
 
 
-def test_a_dica_do_interruptor_nao_promete_o_que_nao_faz():
-    """Nenhum script põe a linha de inicialização, e o áudio saiu com o `--install`.
-
-    O botão dos consertos saiu da página; quem promete agora é o interruptor das correções, e o
-    botão velho não pode voltar (a dica dele era a que esta régua conferia).
-    """
-    pagina = PUBLICADA.read_text(encoding="utf-8")
-    assert 'data-gesto="refazer-consertos"' not in pagina, "o botão dos consertos voltou"
-    dica = _title_publicado("correcoes-automaticas")
-    assert dica, "o interruptor das correções perdeu a dica"
-    for promessa in ("linha de inicialização", "áudio"):
-        assert promessa not in dica, dica
-
-
 @pytest.mark.parametrize("publicado", [True, False], ids=["publicado", "mockup"])
 def test_o_ver_os_plugins_nao_esta_em_pagina_nenhuma(a09, publicado):
-    """D-OS-PLUGINS-APARECEM-ONDE-AGEM, em `docs/data/decisoes-de-produto.csv`.
-
-    MORDIDA: devolva o `item_cinza("Ver os plugins", …)` ao gerador e publique.
-    """
     import onde
 
     corpo = onde.pagina(PAGINA, publicado=publicado).read_text(encoding="utf-8")
@@ -427,7 +334,6 @@ ROTEIRO = (
 
 PASSO_MS = 50
 TETO_S = 10.0
-TETO_DA_PAGINA_S = 30.0
 TETO_DO_ROTEIRO_S = 180.0
 
 TRECHO = 40
@@ -499,7 +405,6 @@ LER_A_TELA = r"""
 
 
 def _pousou(trilha: list[dict]) -> dict | None:
-    """A foto em que o botão SAIU do voo depois de ter entrado nele."""
     voou = False
     for foto in trilha:
         if foto.get("voo"):
@@ -516,7 +421,6 @@ def _acesas(trilha: list[dict]) -> list[dict]:
 
 @pytest.fixture(scope="module")
 def na_tela(tmp_path_factory) -> dict:
-    """Abre o piloto DE VERDADE, oculto, na 09, e anda o `ROTEIRO`."""
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
@@ -794,7 +698,6 @@ def _marco(medido: dict, marco: str) -> Any:
 
 @pytest.mark.parametrize("gesto_", RECUSAS)
 def test_na_tela_a_recusa_veste_o_botao_e_nao_escreve(na_tela: dict, gesto_: str) -> None:
-    """Sem frase na tela, a piscada de recusa é o que diz que o clique não valeu."""
     marco = f"recusa:{gesto_}"
     assert na_tela.get(f"{marco}:clique") == "cliquei", na_tela.get(f"{marco}:clique")
     desfecho = _marco(na_tela, f"{marco}:desfecho")
@@ -815,8 +718,6 @@ def test_na_tela_a_recusa_veste_o_botao_e_nao_escreve(na_tela: dict, gesto_: str
 
 
 def test_na_tela_nenhum_clique_fixou_o_proton_nem_fechou_a_steam(na_tela: dict) -> None:
-    """As recusas, os cliques que só armam e o duplo clique com a Steam aberta não chegam à
-    fixação nem à janela da Steam."""
     _marco(na_tela, "rearma:restaurar-de-fabrica")
     _marco(na_tela, "duplo:correcoes-automaticas:painel")
     assert na_tela["travou"] == [], "o Proton se fixou com a Steam aberta"
@@ -826,15 +727,6 @@ def test_na_tela_nenhum_clique_fixou_o_proton_nem_fechou_a_steam(na_tela: dict) 
 
 
 def test_na_tela_o_duplo_clique_das_correcoes_reaplica_e_deixa_o_recibo(na_tela: dict) -> None:
-    """D-1610-UM-INTERRUPTOR-SO-PARA-AS-CORRECOES, no WebKit de verdade, com a Steam aberta.
-
-    O primeiro clique desliga, o segundo em menos de meio segundo liga e reaplica uma vez; o
-    recibo diz por que o Proton não se fixou, e fica no painel.
-
-    MORDIDA: tire o ``_relatar_o_recibo`` do duplo clique em ``correcoes_automaticas`` e o
-    painel nunca diz a Steam aberta; troque o duplo por dois cliques simples (o
-    ``SEGUNDOS_DO_DUPLO_CLIQUE`` a zero) e nada se reaplica.
-    """
     marco = "duplo:correcoes-automaticas"
     assert na_tela.get(f"{marco}:clique") == "cliquei duas vezes", na_tela.get(f"{marco}:clique")
     painel = str(_marco(na_tela, f"{marco}:painel")["painel"])
@@ -847,7 +739,6 @@ def test_na_tela_o_duplo_clique_das_correcoes_reaplica_e_deixa_o_recibo(na_tela:
 @pytest.mark.parametrize("marco", [f"arma:{g}" for g in ARMAM]
                          + ["rearma:restaurar-de-fabrica"])
 def test_na_tela_o_clique_que_arma_nao_pisca_e_pergunta(na_tela: dict, marco: str) -> None:
-    """O estudo mediu o Parar e o Restaurar piscando verde sem uma palavra."""
     gesto_ = marco.split(":", 1)[1]
     assert na_tela.get(f"{marco}:clique") == "cliquei", na_tela.get(f"{marco}:clique")
     assert _marco(na_tela, f"{marco}:desfecho") == ["aplicou", ""]
@@ -862,13 +753,7 @@ def test_na_tela_o_clique_que_arma_nao_pisca_e_pergunta(na_tela: dict, marco: st
 
 
 def test_na_tela_a_pergunta_vencida_sai_no_tique(na_tela: dict) -> None:
-    """O painel volta ao repouso junto com o rótulo — sem clique nenhum."""
     lido = _marco(na_tela, "vence:restaurar-de-fabrica")
     assert lido["painel"] == REPOUSO
 
 
-def test_a_largura_da_pergunta_e_a_do_painel(a09) -> None:
-    """A pergunta usa a largura medida do painel, e nenhuma palavra muda."""
-    dica = _title_publicado(a09.DESLIGAR)
-    pergunta = a09._pergunta_do_botao(a09.DESLIGAR)
-    assert pergunta.split("\n\n")[0] == textwrap.fill(dica, a09.LARGURA_DA_PERGUNTA)

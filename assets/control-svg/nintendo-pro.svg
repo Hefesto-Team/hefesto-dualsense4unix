@@ -2,37 +2,6 @@
      data-controle="pro" data-modelo="Nintendo Switch Pro Controller">
   <title id="titulo-pro">Nintendo Switch Pro Controller — mapa de peças e features</title>
 
-  <!--
-    SEM width/height NO <svg>, DE PROPOSITO: o viewBox ja define a proporcao, e
-    declarar tamanho com razao um pouco diferente faz o renderizador ENCAIXAR
-    COM TARJA e deslocar o desenho meio pixel. Custou duas confusoes num dia
-    so: a medida de componente saiu com posicao relativa impossivel (1,207), e
-    a prova de fidelidade acusou 19.968 pixels de diferenca que eram apenas
-    esse deslocamento. Quem consome define o tamanho; o arquivo nao opina.
-
-    Mesma norma do dualsense.svg. O que é próprio deste controle:
-
-    1. A FORMA veio de Nintendo-pro_controller.svg, decomposta em 12 componentes.
-       Prova de fidelidade: 137 pixels de ~540.000 (0,03%). A primeira tentativa
-       diferia em 1.124 porque a ferramenta só procurava <path> e APAGAVA o
-       <circle> do botão menos — um botão inteiro sumia, e o defeito apareceu
-       como ponto sólido no diff, não como antisserrilhado de borda.
-
-    2. data-evdev é NOVO e existe porque a casa não tem léxico Nintendo (só
-       "home"). Foi LIDO da fonte do driver que roda nesta máquina,
-       /usr/src/hefesto-hid-nintendo-1.0.0/hid-nintendo.c:473-481, não suposto:
-       A=BTN_EAST, B=BTN_SOUTH, X=BTN_NORTH, Y=BTN_WEST. Note que A e B ficam
-       TROCADOS em relação ao layout PlayStation — é a ponte entre o que está
-       escrito no plástico e o que o código recebe.
-
-    3. L, R, ZL e ZR NÃO EXISTEM como peça neste desenho: são corcovas da
-       própria silhueta. As regiões abaixo são acrescentadas para o mapa ter
-       onde acender; a arte não foi tocada.
-
-    4. O direcional é UMA cruz só. As quatro direções entram como regiões
-       transparentes por cima, para o mapa acender direção por direção sem
-       cortar o desenho original.
-  -->
 
   <style>
     svg[data-colorway="preto"]   .corpo { fill: #2f333c; }
@@ -95,7 +64,6 @@
       <circle class="peca" fill="none" stroke="#2f333c" stroke-width="0.78" cx="37.1" cy="28.3" r="1.9"/>
   </g>
 
-  <!-- L, R, ZL, ZR: corcovas da silhueta, sem peça própria na arte -->
   <g id="zl" data-entrada="zl" data-evdev="BTN_TL2">
       <title>ZL</title><rect class="regiao" x="19" y="14.6" width="20" height="3.4" rx="1.5"/>
   </g>
@@ -109,7 +77,6 @@
       <title>R</title><rect class="regiao" x="61" y="18" width="20" height="3.6" rx="1.5"/>
   </g>
 
-  <!-- direções do direcional: regiões por cima da cruz, medidas do bbox da cruz -->
   <g id="dpad_up" data-entrada="dpad_up" data-evdev="ABS_HAT0Y-">
       <title>D-pad cima</title><rect class="regiao" x="31.36" y="42.49" width="5.18" height="5.18"/>
   </g>
@@ -123,17 +90,6 @@
       <title>D-pad direita</title><rect class="regiao" x="36.54" y="47.67" width="5.18" height="5.18"/>
   </g>
 
-  <!-- POSIÇÃO LOCALIZADA em 11/08/2026, por FOTO do próprio aparelho:
-       quatro LED numa faixa recuada na aresta frontal, entre os grips, no vão
-       que os ombros deixam. Na foto, os dois da esquerda acesos e os dois da
-       direita apagados — o padrão de jogador 2.
-       A geometria não é chute: ZL/L ocupam x 19..39 e ZR/R ocupam x 61..81, o
-       que deixa o vão em x 39..61 (centro 50); a aresta superior do corpo, no
-       trecho horizontal, está em y 20.5. Os quatro cabem centrados nisso.
-       A foto descreve como "parte de baixo" porque no aparelho na mão a faixa
-       fica na aba inferior da aresta frontal; numa vista de cima, que é esta,
-       a mesma aba projeta no topo, entre os ombros. As duas leituras concordam
-       sobre QUAL extremidade — e é a extremidade que importa para o mapa. -->
   <g id="led-jogador" data-feature="led-jogador" data-posicao="aresta-frontal-centro">
       <title>Indicador de jogador (quatro LED, aresta frontal, entre os grips)</title>
       <rect class="peca" fill="none" stroke="#2f333c" stroke-width="0.4" x="43.8" y="22.2" width="2.2" height="1.5" rx="0.3"/>

@@ -1,9 +1,3 @@
-"""A-VOLTA-DOS-ACESSORIOS-SE-SENTE-NO-CONTROLE-E-NA-LUZ-01: o toque, as luzinhas e o pulso da barra.
-
-Relógio injetado e escritores de mentira que guardam o que o controle receberia. A porta é a de
-verdade, num socket de verdade, com o pulsador ligado à volta. O pulso vale no estilo que uma
-extensão traz com ``pulso`` (o de mentira, posto no catálogo em cada caso).
-"""
 from __future__ import annotations
 
 import asyncio
@@ -57,8 +51,6 @@ def _o_estilo_do_pulso() -> Iterator[None]:
 
 @dataclass
 class Mesa:
-    """O controle de mentira: o que ele recebeu e o que as guardas respondem."""
-
     agora: float = 1000.0
     motores: list[tuple[float, str, int, int]] = field(default_factory=list)
     luzinhas: list[tuple[str, tuple[bool, ...], int]] = field(default_factory=list)
@@ -84,7 +76,6 @@ class Mesa:
 
 
 def _andar(volta: VoltaDosAcessorios, mesa: Mesa, ate: float, passo: float = 0.005) -> None:
-    """Anda o relógio da mesa até ``ate`` (instante absoluto), um tique por ``passo``."""
     while mesa.agora < ate:
         mesa.agora = round(mesa.agora + passo, 6)
         volta.tique(mesa.agora)
@@ -260,7 +251,6 @@ class _ControleQueVibra:
 
 
 def _producao_com_o_jogo(motores: tuple[int, int] | None) -> tuple[Any, _ControleQueVibra]:
-    """A volta de produção num serviço de mentira em que o jogo vibra o P1 a ``(100, 50)``."""
     controle = _ControleQueVibra()
     daemon = SimpleNamespace(controller=controle, bus=None)
     dizer_a_vibracao(daemon, "AA:BB:CC:00:00:01", (100, 50), (100, 50), agora=1.0, motores=motores)
@@ -268,7 +258,6 @@ def _producao_com_o_jogo(motores: tuple[int, int] | None) -> tuple[Any, _Control
 
 
 def test_em_producao_o_toque_soma_ao_jogo_e_o_zero_devolve_o_par_dele() -> None:
-    """Prova da D-1610-O-TOQUE-DO-GESTO-SOMA-AO-PAR-DO-JOGO."""
     volta, controle = _producao_com_o_jogo(None)
     volta._l.motores(P1, 200, 0)
     volta._l.motores(P1, 0, 0)
@@ -302,8 +291,6 @@ def test_com_a_haptica_por_audio_o_jogo_nao_esta_nos_motores_e_o_zero_e_zero() -
 
 
 class _ControleQueNumera:
-    """O backend de mentira: o número com e sem o co-op, e quem escreveu as luzinhas por onde."""
-
     def __init__(self) -> None:
         self.pintadas: list[tuple[str, tuple[bool, ...], int]] = []
         self.lembradas: list[Any] = []

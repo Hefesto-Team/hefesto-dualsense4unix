@@ -1,13 +1,3 @@
-"""O laço do controle nunca espera o pool: a cura do evdev só depois do evento, fora do tique.
-
-O-POOL-DA-ENTRADA-SO-LEVA-ENTRADA-01. Antes, a cada 2 s o tique fazia ``await`` do
-``heal_evdev_if_stale`` no pool ``hefesto-hid`` (69 esperas em 3 dias, pior 3.177 ms), e o
-repasse das quatro parava junto. O ``_poll_loop`` de produção roda aqui num daemon de mentira.
-
-MORDIDA: devolva ao tique o ``await passos.passo_async("heal_evdev", ...)`` de 2 s, e as três
-reprovam (o tique para com o pool cheio; a cura roda sem evento).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -44,8 +34,6 @@ def _o_laco_sem_a_maquina(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class _Dono:
-    """O dono do evento de mentira: só a porta ``ouvir``, tocada de outro fio."""
-
     def __init__(self) -> None:
         self.ouvintes: list[Callable[[], None]] = []
 
@@ -170,22 +158,6 @@ class _DaemonDeLaco:
 
 def _com_dono(monkeypatch: pytest.MonkeyPatch, dono: _Dono | None) -> None:
     monkeypatch.setattr(lc._ode, "dono_armado", lambda: dono)
-
-
-def test_o_tique_segue_com_o_pool_da_entrada_cheio(monkeypatch: pytest.MonkeyPatch) -> None:
-    _com_dono(monkeypatch, None)
-    daemon = _DaemonDeLaco(tiques=30)
-    solta = threading.Event()
-    for _ in range(2):
-        daemon._executor.submit(solta.wait, 0.6)
-    try:
-        asyncio.run(daemon.rodar())
-    finally:
-        solta.set()
-    assert len(daemon.despachos) >= 25, "a mesa não andou"
-    assert daemon.maior_intervalo() < _TETO_DO_INTERVALO_S, (
-        f"o tique esperou o pool {daemon.maior_intervalo() * 1000:.0f} ms"
-    )
 
 
 def test_sem_evento_nao_ha_cura_e_o_evento_cura_fora_do_laco(

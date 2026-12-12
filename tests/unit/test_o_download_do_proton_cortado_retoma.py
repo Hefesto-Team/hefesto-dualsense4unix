@@ -1,15 +1,3 @@
-"""O download do Proton cortado no meio retoma de onde parou, no install e no vigia.
-
-O-DOWNLOAD-DO-PROTON-CORTADO-RETOMA-DE-ONDE-PAROU-01 (22/11/2026). TUDO É DE MENTIRA: o servidor é
-um ``http.server`` em 127.0.0.1, em thread, que anuncia o tamanho inteiro e fecha a conexão aos N
-bytes no primeiro pedido, e honra o ``Range`` nos seguintes. Nenhum caso toca a Steam, o cache de
-verdade nem a rede.
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida e o md5 conferido): o baixador sem a conferência
-do tamanho devolve em silêncio o arquivo curto, o sha reprova e o parcial some (reprova os casos do
-baixador, do install e do vigia); o install que apaga o parcial no erro de rede reprova o caso do
-install; o ``IncompleteRead`` do corpo em pedaços sem a tradução reprova o caso do corpo em pedaços.
-"""
 from __future__ import annotations
 
 import hashlib

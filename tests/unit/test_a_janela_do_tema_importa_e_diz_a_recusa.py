@@ -1,29 +1,3 @@
-"""A janela de uma extensão de tema importa, tira e diz a recusa do destaque na linha dele
-(O-GERENCIADOR-DE-TEMA-E-A-EXTENSAO-DE-FABRICA-01).
-
-A opção ``importar`` vira «Importar» sem arquivo e «Trocar» e «Tirar» com ele; o nome do arquivo
-mora só na dica, nunca como texto embaixo. A opção ``css`` ganha «Importar» ao lado de «Editar».
-A janela da extensão que pinta o tema (bloco ``tema`` preenchido) tem a organização do Pareado:
-à esquerda o tema em uso (a prévia, o nome e de onde vem), as abas à direita (Cores, Destaque,
-Janela e CSS) e a faixa «Ao vivo» embaixo, com a paleta que a tela aplica e o menor contraste do
-texto; a das outras extensões continua nos cartões.
-Extensões FALSAS num lar de mentira; o seletor de arquivo é o da ponte de mentira.
-
-MORDIDAS (30/10/2026, executadas sobre a cura e devolvidas):
-
-- o ramo ``importar`` arrancado de ``_controle_da_opcao`` (cai no número) reprova
-  ``test_o_importar_sem_arquivo_e_um_botao_so`` e
-  ``test_com_arquivo_trocar_e_tirar_e_o_nome_na_dica``;
-- o ``_notas_do_tema`` devolvendo vazio reprova ``test_o_destaque_ilegivel_aparece_na_linha_dele``;
-- o ``escolher_arquivo`` ignorado (o gesto importa sempre o mesmo caminho) reprova
-  ``test_o_gesto_importa_o_escolhido_e_cancelar_nao_fala``;
-- o desvio para ``janela_do_tema_html`` arrancado do ``_montar_a_janela_da_extensao`` reprova
-  ``test_a_janela_do_tema_vai_em_abas_como_a_do_pareado`` e
-  ``test_a_coluna_diz_o_tema_em_uso_e_de_onde_ele_vem``;
-- o ``_escolher_o_importado`` arrancado do gesto reprova
-  ``test_importar_o_tema_o_escolhe_e_o_exportado_volta_pelo_importar``;
-- o ``_o_destaque_que_liga`` devolvendo vazio reprova ``test_escolher_a_cor_do_destaque_o_liga``.
-"""
 from __future__ import annotations
 
 import re
@@ -80,7 +54,7 @@ def test_o_css_ganha_o_importar_ao_lado_do_editar() -> None:
 
 @pytest.fixture
 def lg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
-    lugares = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
+    lugares = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
                       registro=tmp_path / "config" / "mods.json",
                       estado=tmp_path / "run" / "mods-estado.json")
     monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lugares))

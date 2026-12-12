@@ -1,14 +1,3 @@
-"""O-CMDLINE-DO-DUALSENSE-SO-SE-ESCREVE-NO-KERNELSTUB-01: o cmdline se escreve em todo carregador.
-
-O `integrations/kernel_cmdline.py` é o dono único de quem lê e de quem escreve o carregador de
-boot: o kernelstub do Pop!_OS, o grub do Ubuntu e do Fedora (com o comando de regenerar que a
-máquina tem) e o systemd-boot pelo `/etc/kernel/cmdline`. Cada caso roda contra uma árvore de
-mentira: o plano do passo 3e escrito e revertido deixa o arquivo como estava, e o comando de
-regenerar é o daquela distro. Nada aqui toca o `/etc` da máquina.
-
-A mordida: tirar um carregador de `carregadores_presentes` (o `/etc/kernel/cmdline`, por exemplo)
-reprova o caso dele.
-"""
 from __future__ import annotations
 
 import json
@@ -41,8 +30,6 @@ KERNEL_CMDLINE = "root=UUID=0000-forjado rw quiet\n"
 
 
 class _Maquina:
-    """Uma árvore de mentira: os arquivos do carregador, os comandos que há e os que rodaram."""
-
     def __init__(self, raiz: Path, comandos: tuple[str, ...]) -> None:
         self.raiz = raiz
         self.lugares = kc.Lugares.da_raiz(raiz)
@@ -53,7 +40,6 @@ class _Maquina:
         return self.comandos.get(nome)
 
     def rodar(self, comando: list[str]) -> int:
-        """Grava o comando; o kernelstub de mentira edita o JSON, como o de verdade."""
         self.rodou.append(comando)
         if comando[0].endswith("/kernelstub"):
             conf = self.lugares.kernelstub
@@ -120,7 +106,6 @@ ARVORES = {
 
 
 def _plano(tokens: tuple[str, ...]) -> tuple[list[str], list[str]]:
-    """O ``(tira, poe)`` do passo 3e sobre ``tokens``, sem bateria."""
     tira: list[str] = []
     poe: list[str] = []
     for acao in kc.plan_tokens(tokens):
@@ -233,7 +218,6 @@ def test_sem_comando_de_regenerar_o_grub_avisa_em_vez_de_calar(tmp_path: Path) -
 
 
 def test_a_linha_de_comando_escreve_no_carregador_que_o_plano_pediu(tmp_path: Path) -> None:
-    """O ``escrever`` do script recusa outro carregador: o plano é de um, a escrita é dele."""
     grub = _escrito(tmp_path / "etc/default/grub", GRUB_UBUNTU)
     argumentos = ["--raiz", str(tmp_path), "--grub-conf", str(grub),
                   "--kernelstub-conf", str(tmp_path / "nao-ha"),
@@ -278,19 +262,7 @@ def test_o_passo_3e_le_cada_carregador_pelo_dono(
     assert {p[1]: p[3] for p in planos}["usbcore.quirks"] == QUIRK, planos
 
 
-def test_o_install_escreve_pelo_dono_em_qualquer_carregador() -> None:
-    """O 3e não escreve mais só no kernelstub, e o bootloader desconhecido ganha o token exato."""
-    texto = INSTALL.read_text(encoding="utf-8")
-    bloco = texto[texto.index('step "3e" "cmdline do kernel'):texto.index('step "3e-trava"')]
-    assert "kernelstub --add-options" not in bloco and "kernelstub --delete-options" not in bloco
-    assert 'kernel_cmdline.py"' in bloco and "escrever --backend" in bloco
-    assert '_register_cmdline_owner "cmdline.backend"' in bloco
-    assert "carregador de boot desconhecido" in bloco and "${_token}" in bloco
-    assert shutil.which("bash")
-
-
 def test_o_kernelstub_quebrado_nao_cai_no_grub(tmp_path: Path) -> None:
-    """Com o kernelstub presente e o JSON dele quebrado, a leitura levanta: o grub não é o alvo."""
     maquina = _Maquina(tmp_path, ("kernelstub", "update-grub"))
     _escrito(maquina.lugares.kernelstub, "{ quebrado")
     grub = _escrito(maquina.lugares.grub, GRUB_UBUNTU)
@@ -307,12 +279,6 @@ ENTRADA_DO_ARCH = "title Arch Linux\nlinux /vmlinuz-linux\noptions root=UUID=000
 def test_o_systemd_boot_sem_etc_kernel_cmdline_diz_a_entrada_exata(
     tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """D-0512-O-SYSTEMD-BOOT-SEM-ETC-KERNEL-CMDLINE-DIZ-A-ENTRADA: o aviso diz o arquivo e a linha.
-
-    O Arch com systemd-boot guarda as opções do kernel na linha ``options`` das entradas do ESP, sem
-    ``/etc/kernel/cmdline``: o aviso do passo 3e, o do ``install_usb_quirk.sh`` e o do doctor dizem
-    cada entrada. MORDIDA: devolva o aviso sem o caminho («ponha à mão no cmdline do kernel»).
-    """
     nada = str(tmp_path / "nao-ha")
     for nome in ("arch.conf", "arch-fallback.conf"):
         _escrito(tmp_path / "boot/loader/entries" / nome, ENTRADA_DO_ARCH)

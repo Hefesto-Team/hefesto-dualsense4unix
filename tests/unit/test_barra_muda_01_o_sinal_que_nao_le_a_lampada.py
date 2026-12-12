@@ -1,5 +1,3 @@
-"""BARRA-MUDA-01 — o sinal da barra, e as quatro mentiras que ele não pode contar."""
-
 from __future__ import annotations
 
 import pytest
@@ -53,12 +51,9 @@ def _nascimento(
 
 
 class TestOModuloNaoLeALampada:
-    """A honestidade, em forma de teste. Esta classe é o coração do arquivo."""
-
     PROIBIDAS = ("acesa", "acessa", "apagada", "acendeu", "apagou", "está acesa")
 
     def test_nenhuma_frase_de_veredito_afirma_estado_da_lampada(self) -> None:
-        """Nenhum `porque` pode dizer que a lâmpada está de um jeito ou de outro."""
         frases = []
         for alvo, nascimentos in (
             (_no_radio(), {"0029": _nascimento("0029", sujo=True)}),
@@ -85,27 +80,22 @@ class TestOModuloNaoLeALampada:
                 )
 
     def test_o_veredito_fala_de_nascimento_e_nao_de_luz(self) -> None:
-        """O suspeito é descrito pelo que foi MEDIDO: a disputa no nascimento."""
         leitura = sb._veredito(_no_radio(), {"0029": _nascimento("0029", sujo=True)})
         assert leitura.confianca == sb.CONFIANCA_SUSPEITA
         assert "nasceu" in leitura.porque
 
 
 class TestNaoSeiNuncaViraLimpa:
-    """O terceiro estado, que é o que separa este detector do que veio antes."""
-
     def test_sem_diario_o_veredito_e_nao_sei(self) -> None:
         leitura = sb._veredito(_no_radio(), None)
         assert leitura.confianca == sb.CONFIANCA_NAO_SEI
         assert not leitura.pede_reconexao
 
     def test_instancia_ausente_do_diario_e_nao_sei(self) -> None:
-        """Conexão mais velha que o diário: desconhecida, nunca inocente."""
         leitura = sb._veredito(_no_radio("0029"), {"0033": _nascimento("0033", sujo=False)})
         assert leitura.confianca == sb.CONFIANCA_NAO_SEI
 
     def test_sonda_que_falha_nao_libera_a_reconexao(self) -> None:
-        """Prognóstico sem sonda é `nao_sei` — jamais 'pode reconectar'."""
         def explode(_: object) -> dict[str, list[int]]:
             raise OSError("sem /proc")
 
@@ -114,7 +104,6 @@ class TestNaoSeiNuncaViraLimpa:
         assert pids == ()
 
     def test_diario_vazio_e_diario_ilegivel_nao_sao_a_mesma_coisa(self) -> None:
-        """`{}` diz 'olhei e não achou'; `None` diz 'não olhei'. Os dois viram"""
         sem_diario = sb._veredito(_no_radio(), None).porque
         so_ausente = sb._veredito(_no_radio(), {}).porque
         assert sem_diario != so_ausente
@@ -122,7 +111,6 @@ class TestNaoSeiNuncaViraLimpa:
 
 class TestOCaboNaoESuspeito:
     def test_usb_nunca_pede_reconexao(self) -> None:
-        """MEDIDO 03/08 e 11/08: pelo cabo a barra sempre obedeceu."""
         for nascimentos in (None, {}, {"0025": _nascimento("0025", sujo=True)}):
             leitura = sb._veredito(_no_cabo(), nascimentos)
             assert leitura.confianca == sb.CONFIANCA_LIMPA
@@ -130,8 +118,6 @@ class TestOCaboNaoESuspeito:
 
 
 class TestOHidrawEReciclado:
-    """A armadilha que só aparece com duas instâncias no mesmo nó, em horas"""
-
     def test_o_escritor_da_instancia_morta_nao_suja_a_viva(self) -> None:
         nascimentos = {
             "0028": sb.Nascimento("0028", 64_800.0, "/dev/hidraw6", "bt", (600105,), True),
@@ -142,8 +128,6 @@ class TestOHidrawEReciclado:
 
 
 class TestONascimentoVemDoUdev:
-    """A régua do udev. O defeito que estes testes pegam já aconteceu de"""
-
     AGORA = 5000.0
 
     @staticmethod
@@ -158,7 +142,6 @@ class TestONascimentoVemDoUdev:
         return _perguntar
 
     def test_o_instante_do_udev_vira_segundos_desde_o_boot(self) -> None:
-        """Prova da D-0810-O-NASCIMENTO-DA-CONEXAO-VEM-DO-UDEV."""
         nascimentos = sb.nascimentos_do_udev(
             [_no_radio("0029", "/dev/hidraw7")],
             perguntar=self._responde({"hidraw7": "4000500000"}),
@@ -169,10 +152,6 @@ class TestONascimentoVemDoUdev:
         assert nascimentos["0029"].no == "/dev/hidraw7"
 
     def test_o_udev_mudo_e_nao_sei(self) -> None:
-        """Perguntou e ninguém respondeu: é `None`, nunca `{}` (que diria «nasceu limpo»).
-
-        Prova da D-0810-O-NASCIMENTO-DA-CONEXAO-VEM-DO-UDEV.
-        """
         assert sb.nascimentos_do_udev(
             [_no_radio("0029", "/dev/hidraw7")],
             perguntar=self._responde({}),
@@ -181,11 +160,6 @@ class TestONascimentoVemDoUdev:
 
     @pytest.mark.parametrize("resposta", ["abc", "", "-5", "12.5", "²", "١٢٣"])
     def test_resposta_que_nao_e_numero_e_nao_sei(self, resposta: str) -> None:
-        """Só dígito ASCII é instante: o resto é «não respondeu», sem levantar.
-
-        MORDIDA: tirar o ``isascii()`` da conferência faz o ``"²"`` (que é
-        ``isdigit``) chegar ao ``int`` e levantar ``ValueError`` aqui.
-        """
         assert sb.nascimentos_do_udev(
             [_no_radio("0029", "/dev/hidraw7")],
             perguntar=self._responde({"hidraw7": resposta}),
@@ -202,10 +176,6 @@ class TestONascimentoVemDoUdev:
         ) == {}
 
     def test_mais_velha_que_a_janela_do_diario_fica_de_fora(self, monkeypatch) -> None:
-        """O diário do daemon só é lido na janela; antes da janela o escritor não se sabe.
-
-        Prova da D-0810-O-NASCIMENTO-DA-CONEXAO-VEM-DO-UDEV.
-        """
         monkeypatch.setattr(sb, "_linhas_do_diario", lambda *_a: [])
         velha_s = self.AGORA - sb.JANELA_DO_DIARIO_S - 10
         nascimentos = sb.nascimentos_do_udev(
@@ -276,7 +246,6 @@ class TestAMascara:
         assert sb.mascarar("aa:bb:cc:dd:ee:ff") == "aa:bb:cc:00:00:ff"
 
     def test_o_relatorio_nao_carrega_endereco_inteiro(self) -> None:
-        """O retrato das abas versiona PNG do que aparece na tela."""
         texto = sb.relatorio(
             sb.veredito_do_nascimento(
                 instancias=[_no_radio()],
@@ -288,8 +257,6 @@ class TestAMascara:
 
 
 class TestOPrognostico:
-    """A função que guarda o botão. Sem a função, a cura vira gesto desperdiçado."""
-
     def test_mesa_suja_recusa_a_hora(self) -> None:
         confianca, _porque, pids = sb.limpo_para_conectar(
             sonda=lambda _: {"/dev/hidraw7": [600105]}
@@ -303,7 +270,6 @@ class TestOPrognostico:
         assert pids == ()
 
     def test_o_prognostico_nao_e_o_diagnostico(self) -> None:
-        """A instância suja de 18:06 continua suja depois de a Steam morrer."""
         assert sb.limpo_para_conectar(sonda=lambda _: {})[0] == sb.CONFIANCA_LIMPA
         diagnostico = sb._veredito(_no_radio(), {"0029": _nascimento("0029", sujo=True)})
         assert diagnostico.confianca == sb.CONFIANCA_SUSPEITA
@@ -335,12 +301,6 @@ class TestAEnumeracaoNaoTocaOAparelho:
         assert achada.hw_version == "0x00000811"
 
     def test_o_bus_0003_sob_o_uhid_e_o_pad_e_fica_de_fora(self, tmp_path) -> None:
-        """USB de verdade nunca nasce por uhid: o bus 0003 nesta raiz é o pad.
-
-        Até 07/10/2026 esta régua dizia o contrário (o 0003 virava «cabo»), sobre
-        um estado que o sysfs não produz. Quem decide agora é o
-        ``pad_usb.e_pad_nosso``, com a regra D1 que o broker já aplicava.
-        """
         base = tmp_path / "0003:054C:0CE6.0025"
         base.mkdir(parents=True)
         (base / "uevent").write_text(
@@ -349,7 +309,6 @@ class TestAEnumeracaoNaoTocaOAparelho:
         assert sb.instancias_dualsense(str(tmp_path)) == []
 
     def test_o_vpad_do_projeto_fica_de_fora(self, tmp_path) -> None:
-        """O 0DF2 é o nosso gamepad virtual: barra desenhada, não de plástico."""
         base = tmp_path / "0003:054C:0DF2.002F"
         base.mkdir(parents=True)
         (base / "uevent").write_text("HID_ID=0003:0000054C:00000DF2\n", encoding="utf-8")
@@ -357,8 +316,6 @@ class TestAEnumeracaoNaoTocaOAparelho:
 
 
 class TestOCasamentoPorJanela:
-    """A janela de 5 s, medida. Um escritor detectado muito depois do"""
-
     @pytest.mark.parametrize(
         ("atraso_s", "espera_sujo"),
         [(0.64, True), (2.25, True), (4.9, True), (5.6, False), (600.0, False)],
@@ -366,7 +323,6 @@ class TestOCasamentoPorJanela:
     def test_so_o_que_cai_na_janela_suja_o_nascimento(
         self, atraso_s: float, espera_sujo: bool
     ) -> None:
-        """Os quatro atrasos MEDIDOS em 22/08 caem dentro; a Steam que abre dez"""
         nascimentos = {"0029": _nascimento("0029", sujo=False, quando=1000.0)}
         casados = sb.casar_escritores(
             nascimentos,
@@ -375,7 +331,6 @@ class TestOCasamentoPorJanela:
         assert casados["0029"].sujo is espera_sujo
 
     def test_o_no_errado_nao_suja_ainda_que_a_hora_bata(self) -> None:
-        """Os irmãos que sobem juntos caem na janela um do outro — é o NÓ que os"""
         nascimentos = {"0033": _nascimento("0033", sujo=False, quando=1000.0, no="/dev/hidraw6")}
         casados = sb.casar_escritores(
             nascimentos,
@@ -394,7 +349,6 @@ class TestOCasamentoPorJanela:
         assert pids == (600105,)
 
     def test_a_deteccao_de_escritor_casa_o_ensaio_de_22_08(self) -> None:
-        """O caso inteiro de 22/08/2026, com os instantes reais do kernel e do"""
         nascimentos = {
             "0028": sb.Nascimento("0028", 64_740.852, "/dev/hidraw6", "bt"),
             "0029": sb.Nascimento("0029", 64_762.210, "/dev/hidraw7", "bt"),

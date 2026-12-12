@@ -1,11 +1,3 @@
-"""Detecção de janela ativa com seleção automática de backend.
-
-`detect_window_backend()` escolhe pelo ambiente: WAYLAND_DISPLAY + DISPLAY é XWayland com o cosmic
-de reserva; só WAYLAND_DISPLAY é a cascata cosmic → wlrctl → kwin; só DISPLAY é o xlib; nada é o
-NullBackend. O GNOME fica sem leitor nativo (`sem_leitor_de_janela_nativa`).
-`get_active_window_info()` mantém a API legada de `xlib_window.py`: dict com `wm_class`, `wm_name`,
-`pid` e `exe_basename`.
-"""
 from __future__ import annotations
 
 import os
@@ -34,7 +26,6 @@ BACKENDS_CEGOS_AO_PROCESSO = frozenset({"wlrctl", "cosmic", "kwin", "null"})
 
 
 def backend_ve_nome_do_processo(backend: str | None) -> bool | None:
-    """O backend entrega ``exe_basename``? ``None`` = **não dá para saber**."""
     if not isinstance(backend, str) or not backend:
         return None
     if backend in BACKENDS_QUE_VEEM_O_PROCESSO:
@@ -56,21 +47,10 @@ def _app_id_e_de_exe(app_id: str) -> bool:
 
 
 def _ultimo_da_linha(arg: str) -> str:
-    """O nome de arquivo de um argumento, com caminho Windows ou Unix."""
     return arg.replace("\\", "/").rsplit("/", 1)[-1]
 
 
 class ExeDoWine:
-    """Casa o `app_id` «jogo.exe» com o processo do Wine que o roda.
-
-    A janela do driver Wayland só traz o `app_id`; o perfil do jogo casa por `process_name`
-    (o basename do `exe` do processo), e nenhum backend Wayland manda PID. O casamento é pela
-    árvore de processos: o processo cuja linha de comando nomeia o `.exe` E que é do Wine (o
-    `exe` dele é o carregador do Wine, ou um ancestral é o `wineserver`). Quem só cita o
-    `.exe` (o `proton waitforexitandrun`, o `reaper`) não conta. A conta é cara, então o PID
-    achado fica guardado até o processo sair, e o «não achei» espera dois segundos.
-    """
-
     def __init__(
         self,
         proc_dir: Path | str = "/proc",
@@ -82,7 +62,6 @@ class ExeDoWine:
         self._sem_resposta_ate: dict[str, float] = {}
 
     def completar(self, info: WindowInfo) -> WindowInfo:
-        """`info` com `pid` e `exe_basename` do jogo, se o `app_id` é um `.exe` do Wine."""
         app_id = info.app_id or ""
         if info.exe_basename or not _app_id_e_de_exe(app_id):
             return info
@@ -157,7 +136,6 @@ class ExeDoWine:
             return ""
 
     def _pai(self, pid: int) -> int:
-        """O PID do pai pelo `stat`; o nome pode ter `)`, então corta no último."""
         try:
             texto = (self._proc / str(pid) / "stat").read_text(encoding="utf-8")
             return int(texto.rsplit(")", 1)[1].split()[1])
@@ -166,8 +144,6 @@ class ExeDoWine:
 
 
 class _WaylandCascadeBackend:
-    """Cascade: cosmic → wlrctl → kwin → None."""
-
     def __init__(self) -> None:
         from hefesto_dualsense4unix.integrations.window_backends.cosmic_toplevel import (
             CosmicToplevelBackend,
@@ -189,7 +165,6 @@ class _WaylandCascadeBackend:
 
     @property
     def backend_name(self) -> str:
-        """Backend ativo na cascata: "cosmic" | "wlrctl" | "kwin" | "null"."""
         if self._last_source == "cosmic" and self._cosmic.available:
             return "cosmic"
         if self._last_source == "wlrctl" and self._wlrctl.available:
@@ -236,7 +211,6 @@ class _WaylandCascadeBackend:
         return None
 
     def fds(self) -> list[int] | None:
-        """O soquete do COSMIC; o wlrctl e o KWin não avisam, e a cascata sem ele sonda (None)."""
         if not self._cosmic.available:
             return None
         return self._cosmic.fds()
@@ -246,20 +220,16 @@ class _WaylandCascadeBackend:
 
 
 def fds_de(backend: object) -> list[int] | None:
-    """Os descritores que acordam quem espera a janela; None = este backend só se sonda."""
     fds = getattr(backend, "fds", None)
     return fds() if callable(fds) else None
 
 
 def drenar_o(backend: object) -> bool:
-    """Consome os avisos do backend; True = a janela pode ter mudado (sem avisos, sempre)."""
     drenar = getattr(backend, "drenar", None)
     return bool(drenar()) if callable(drenar) else True
 
 
 class _XlibComCosmicBackend:
-    """XWayland: o `xlib` na frente, e o Wayland nativo atrás dele."""
-
     def __init__(self, xlib: WindowBackend, wayland: WindowBackend) -> None:
         self._xlib = xlib
         self._wayland = wayland
@@ -269,7 +239,6 @@ class _XlibComCosmicBackend:
 
     @property
     def backend_name(self) -> str:
-        """De onde veio a última leitura ÚTIL — "xlib" ou o nome da cascata."""
         if self._ultima_fonte == "wayland":
             nome = getattr(self._wayland, "backend_name", None)
             if isinstance(nome, str) and nome:
@@ -279,23 +248,19 @@ class _XlibComCosmicBackend:
 
     @property
     def xlib(self) -> WindowBackend:
-        """O backend X11 de dentro — o `WindowReaderDiag` pergunta a saúde a ele."""
         return self._xlib
 
     def conexao_provada(self) -> bool | None:
-        """Delega ao `xlib`: é dele que a pergunta fala (T-01, ONDA0-Z7)."""
         fn = getattr(self._xlib, "conexao_provada", None)
         return fn() if callable(fn) else None
 
     def fds(self) -> list[int] | None:
-        """Os dois avisos: o X (janela XWayland) e o compositor (janela Wayland nativa)."""
         do_x, do_wayland = fds_de(self._xlib), fds_de(self._wayland)
         if do_x is None or do_wayland is None:
             return None
         return [*do_x, *do_wayland]
 
     def drenar(self) -> bool:
-        """Drena os dois: o soquete que só se lê quando o X falha não fica legível para sempre."""
         do_x = drenar_o(self._xlib)
         return drenar_o(self._wayland) or do_x
 
@@ -340,13 +305,6 @@ _SINAIS_DE_WLROOTS = ("SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE", "NIRI_SOCKET")
 def sem_leitor_de_janela_nativa(
     ambiente: dict[str, str] | None = None, *, tem_wlrctl: bool | None = None
 ) -> str:
-    """A frase do limite quando a sessão Wayland não tem leitor de janela nativa; ``""`` se tem.
-
-    O COSMIC (``zcosmic_toplevel_info_v1``), o KDE (D-Bus do KWin) e os wlroots com o ``wlrctl``
-    têm leitor. O GNOME (Mutter) e o resto não têm canal sem extensão do Shell, e o wlroots sem o
-    ``wlrctl`` não lê: ali o perfil por janela só vale para a janela XWayland. Sessão X11 pura não
-    entra (a janela é a do X).
-    """
     env = os.environ if ambiente is None else ambiente
     if not env.get("WAYLAND_DISPLAY"):
         return ""
@@ -371,7 +329,6 @@ def sem_leitor_de_janela_nativa(
 
 
 def detect_window_backend() -> WindowBackend:
-    """Detecta e retorna o backend mais adequado para o ambiente atual."""
     has_wayland = bool(os.environ.get("WAYLAND_DISPLAY"))
     has_x11 = bool(os.environ.get("DISPLAY"))
 
@@ -405,7 +362,6 @@ _UNKNOWN_WINDOW: dict[str, Any] = {
 
 
 def get_active_window_info() -> dict[str, Any]:
-    """Retorna dict com informações da janela ativa."""
     backend = detect_window_backend()
     info: WindowInfo | None = backend.get_active_window_info()
     if info is None:
@@ -414,8 +370,6 @@ def get_active_window_info() -> dict[str, Any]:
 
 
 class WindowReaderDiag:
-    """Leitor de janela com diagnóstico de primeira classe."""
-
     def __init__(self, backend: WindowBackend) -> None:
         self._backend = backend
         self.last_read_useful: bool = False
@@ -425,7 +379,6 @@ class WindowReaderDiag:
 
     @property
     def backend_name(self) -> str:
-        """Nome do backend ativo; cai no nome da classe se não declarado."""
         name = getattr(self._backend, "backend_name", None)
         if isinstance(name, str) and name:
             return name
@@ -447,7 +400,6 @@ class WindowReaderDiag:
         return result
 
     def _motivo_da_cegueira(self, info: WindowInfo | None) -> str:
-        """Motivo desta leitura não-útil (JANELA-CEGA-01)."""
         motivo = getattr(self._backend, "last_failure_reason", None)
         if isinstance(motivo, str) and motivo:
             return motivo
@@ -456,20 +408,16 @@ class WindowReaderDiag:
         return MOTIVO_BACKEND_SEM_MOTIVO
 
     def fds(self) -> list[int] | None:
-        """Os descritores do backend que avisam a troca de janela; None = sondar."""
         return fds_de(self._backend)
 
     def drenar(self) -> bool:
-        """Consome os avisos do backend; True = a janela pode ter mudado."""
         return drenar_o(self._backend)
 
     def conexao_provada(self) -> bool | None:
-        """Delega a `XlibBackend.conexao_provada` (T-01, ONDA0-Z7)."""
         fn = getattr(self._backend, "conexao_provada", None)
         return fn() if callable(fn) else None
 
     def _xwayland_morto_com_wayland_vivo(self) -> bool:
-        """O backend é `xlib` PURO, a conexão está PROVADA morta, e há Wayland?"""
         if not isinstance(self._backend, XlibBackend):
             return False
         if not os.environ.get("WAYLAND_DISPLAY"):
@@ -477,14 +425,11 @@ class WindowReaderDiag:
         return self._backend.conexao_provada() is False
 
     def precisa_de_resgate(self) -> bool:
-        """O backend atual está cego de um jeito que a re-detecção cura?"""
         if isinstance(self._backend, NullBackend):
             return True
         return self._xwayland_morto_com_wayland_vivo()
 
     def maybe_recover(self) -> bool:
-        """Troca o backend cego (o Null, ou o XWayland morto com Wayland vivo) pela alternativa;
-        True quando recuperou. O porquê: `o-porque-dos-modulos.md`."""
         if isinstance(self._backend, NullBackend):
             novo = detect_window_backend()
             if isinstance(novo, NullBackend):
@@ -510,7 +455,6 @@ class WindowReaderDiag:
 
 
 def build_window_reader() -> WindowReaderDiag:
-    """Cria um leitor de janela com o backend instanciado UMA vez."""
     return WindowReaderDiag(detect_window_backend())
 
 

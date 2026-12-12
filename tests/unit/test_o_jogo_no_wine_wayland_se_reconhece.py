@@ -1,16 +1,3 @@
-"""O jogo no driver Wayland do Wine se reconhece pelo `app_id` do `.exe`.
-
-O-JOGO-NO-WINE-WAYLAND-SE-RECONHECE-PELO-APP-ID-DO-EXE-01. Desde o Wine 9.8 o `app_id` da
-janela é o nome do processo («jogo.exe»), e nenhum backend Wayland manda PID: o perfil que
-casa por `process_name` ficava sem o jogo. O detector casa o `app_id` com o processo pela
-árvore do Wine e entrega o `exe_basename` pelo mesmo caminho da janela X11. A árvore de
-`/proc` aqui é de mentira, em `tmp_path`.
-
-A MORDIDA: tirar o casamento pela árvore (`ExeDoWine._varre` sem achar nada) reprova
-`test_o_app_id_exe_acha_o_perfil_pelo_processo`; aceitar quem só CITA o `.exe` (tirar
-`_e_do_wine`) reprova `test_quem_so_cita_o_exe_nao_e_o_jogo`.
-"""
-
 from __future__ import annotations
 
 import os
@@ -70,7 +57,6 @@ def test_a_janela_que_nao_e_exe_passa_como_veio(proc: Path) -> None:
 
 
 def test_quem_so_cita_o_exe_nao_e_o_jogo(proc: Path) -> None:
-    """O `proton waitforexitandrun` tem o `.exe` na linha e não é do Wine."""
     os.unlink(proc / "70" / "exe")
     os.symlink("/usr/bin/python3.12", proc / "70" / "exe")
     info = _janela()
@@ -113,8 +99,6 @@ def test_o_nao_achei_espera_antes_de_varrer_de_novo(tmp_path: Path) -> None:
 
 
 def test_a_cascata_entrega_o_exe_do_jogo(proc: Path) -> None:
-    """O caminho inteiro: o compositor diz só o `app_id`, e o leitor devolve o processo."""
-
     class _Compositor:
         available = True
 

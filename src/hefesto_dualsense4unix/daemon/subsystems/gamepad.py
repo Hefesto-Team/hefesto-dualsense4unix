@@ -1,58 +1,3 @@
-"""Subsystem Gamepad — gamepad virtual (DualSense/Xbox).
-
-FEAT-DS-GAMEPAD-FLAVOR-01. Integra o bridge — antes um processo CLI avulso
-(`emulate xbox360`) que abria um SEGUNDO leitor do mesmo controle e causava
-input duplicado/perdido — ao daemon como subsystem. Agora há UM leitor evdev
-(o do daemon) que faz fan-out para mouse/teclado/gamepad.
-
-Política:
-  - **Mutuamente exclusivo com a emulação de mouse**: ligar o gamepad desliga o
-    mouse (jogar = o controle vai pro jogo, não pro cursor do desktop). O poll
-    loop, quando o gamepad está ativo, NÃO despacha mouse/teclado.
-  - **Máscara (flavor)**: `dualsense`, `nintendo` (Switch Pro, 07/09/2026) ou `xbox` (fallback
-    p/ jogos XInput-only). Quem escolhe o BACKEND por trás da máscara (uhid ou
-    uinput) é `integrations/virtual_pad.make_virtual_pad`, com o fallback e o
-    motivo logado num lugar só — este subsystem não sabe em qual está.
-  - **Grab do controle físico** (best-effort): enquanto o gamepad virtual está
-    ativo, o daemon faz EVIOCGRAB no evdev do controle real para o jogo enxergar
-    SÓ o device virtual (senão veria o controle cru + o virtual = input dobrado,
-    BUG-DS-GAMEPAD-DOUBLE-INPUT-01). Liberado ao desligar.
-  - **Persistência**: liga/desliga + flavor sobrevivem a restart/reboot via
-    `utils.session` (igual ao mouse).
-  - **Force-feedback do jogo** (FEAT-VPAD-FF-PASSTHROUGH-01): o vpad do P1
-    nasce com um `rumble_sink` que devolve o rumble pedido pelo JOGO ao
-    controle físico PRIMÁRIO, passando pela mesma política global de
-    intensidade do reassert. `dispatch_gamepad` bombeia o FF a cada tick.
-  - **Um controle físico = UM dispositivo de jogo** (JOGO-01): a allowlist do
-    Steam Input escolhe QUAL dispositivo o jogo enxerga, nunca QUANTOS.
-  - **A marca esconde o FÍSICO; não tira o Hefesto da frente**
-    (ESCONDER-EM-VEZ-DE-SAIR-01, 09/08/2026 — decisão de produto). Um controle
-    duplicado se cura por dois lados: escondendo o virtual (o produto saindo de
-    cena) ou escondendo o físico (o produto ficando). O caminho escolhido é o
-    segundo, e o mecanismo é o MESMO na direção contrária — o `hide` do broker
-    de hidraw, que é o estado canônico desta casa desde sempre.
-
-    NOTA DATADA — o que morreu aqui em 09/08, e a medição que o matou: até esta
-    data a exceção soltava o grab, mandava o broker `restore_all` e **suspendia
-    os gamepads virtuais** (`suspend_vpads_for_steam_input`). Curava o duplicado
-    com UM controle e derrubava o jogador 2 junto, porque o jogador 2 **é** um
-    gamepad virtual — `coop_derrubado_pela_excecao_steam_input`, vinte
-    ocorrências no journal em 08/08. O raciocínio antigo não estava errado
-    sobre o duplicado; estava errado sobre o preço, que ninguém tinha declarado.
-    As funções da suspensão saíram em 02/10/2026 (O-CODIGO-SEM-CHAMADOR-LIGA-OU-SAI-01):
-    sem chamador desde 09/08, o flag que as duas armavam nunca podia ser verdade.
-  - **A exceção mexe na ENTRADA, e só na entrada** (NOTA DATADA, 07/08/2026): a casa
-    dizia «o Hefesto sai da frente», e a medição de 06/08
-    (a sprint `CONTROLE-SONY-MEDIDO-01`,
-    seção *A INVERSÃO*, grau MEDIDO) mostrou que a frase é meia verdade.
-    **Nenhum caminho fecha o handle de saída**: os chamadores de
-    `steam_input_excecao_ativa` estão todos NESTE arquivo, nenhum em `core/`, e
-    por isso lightbar, gatilhos, vibração e LED de jogador seguem sendo
-    escritos no físico durante a exceção inteira. Com o jogo aberto,
-    os gatilhos seguraram duros e o vermelho escolhido ficou. Com a inversão de
-    09/08 isso deixou de ser meia verdade e virou verdade inteira: a entrada
-    também continua sendo do Hefesto.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -94,7 +39,6 @@ LAUNCH_RECONCILE_INTERVAL_SEC = 1.0
 EMU_APLICADO = "aplicado"
 EMU_JA_ESTAVA = "ja_estava"
 EMU_BLOQUEADO_POR_JOGO = "bloqueado_por_jogo"
-EMU_RECUSADO_STEAM_INPUT = "recusado_steam_input"
 EMU_FALHOU = "falhou"
 EMU_DESLIGADO = "desligado"
 
@@ -116,7 +60,6 @@ OrigemEmulacao = Literal["manual", "profile", "gesto_de_perfil"]
 
 
 def _materialize_launch_env(daemon: DaemonProtocol) -> None:
-    """Regrava as envs de launch do wrapper (DEDUP-04) — sempre best-effort."""
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.daemon.launch_env import (
             armar_rematerializacao,
@@ -128,7 +71,6 @@ def _materialize_launch_env(daemon: DaemonProtocol) -> None:
 
 
 def _set_evdev_grab(daemon: DaemonProtocol, grab: bool) -> None:
-    """Só o EVIOCGRAB do evdev físico, com resultado OBSERVÁVEL."""
     controller = getattr(daemon, "controller", None)
     evdev = getattr(controller, "_evdev", None)
     setter = getattr(evdev, "set_grab", None)
@@ -146,13 +88,11 @@ def _set_evdev_grab(daemon: DaemonProtocol, grab: bool) -> None:
 
 
 def _set_controller_grab(daemon: DaemonProtocol, grab: bool) -> None:
-    """Grab/ungrab do evdev do controle físico + hide/restore do hidraw."""
     _set_evdev_grab(daemon, grab)
     _broker_sync_grab(daemon, grab)
 
 
 def _broker_sync_grab(daemon: DaemonProtocol, grab: bool) -> None:
-    """Hide/restore do hidraw do físico colado ao EVIOCGRAB (BROKER-01)."""
     with contextlib.suppress(Exception):
         hidraw_fn = getattr(getattr(daemon, "controller", None), "hidraw_path", None)
         if not callable(hidraw_fn):
@@ -177,7 +117,6 @@ GRAB_AVISO_A_CADA: int = 30
 
 
 def reconciliar_grab_do_primario(daemon: DaemonProtocol) -> bool:
-    """Retoma o `EVIOCGRAB` do primário quando ele ficou `failed`."""
     if not grab_do_primario_dobrado(daemon):
         return False
     evdev = getattr(getattr(daemon, "controller", None), "_evdev", None)
@@ -218,7 +157,6 @@ def reconciliar_grab_do_primario(daemon: DaemonProtocol) -> bool:
 
 
 def _grab_falhas(daemon: Any) -> int:
-    """Quantas retomadas seguidas do grab do primário já falharam."""
     n = getattr(daemon, "_grab_retry_falhas", 0)
     return n if isinstance(n, int) else 0
 
@@ -229,7 +167,6 @@ def _grab_falhas_set(daemon: Any, n: int) -> None:
 
 
 def grab_do_primario_dobrado(daemon: Any) -> bool:
-    """O P1 está chegando DOBRADO no jogo agora? (detecção, GRAB-DOBRADO-01)"""
     evdev = getattr(getattr(daemon, "controller", None), "_evdev", None)
     if getattr(evdev, "grab_state", None) != "failed":
         return False
@@ -239,7 +176,6 @@ def grab_do_primario_dobrado(daemon: Any) -> bool:
 
 
 def steam_input_excecao_ativa(daemon: Any) -> bool:
-    """True enquanto a exceção de Steam Input por appid estiver valendo (R-06)."""
     return bool(getattr(daemon, "_steam_input_excecao", False))
 
 
@@ -249,43 +185,6 @@ def sync_steam_input_exception(
     now: float | None = None,
     folha: FolhaDoLancamento | None = None,
 ) -> bool:
-    """Liga/desliga a exceção de Steam Input por appid. True = ativa (R-06).
-
-    O que a marca do Steam Input faz, desde 09/08/2026
-    -------------------------------------------------
-    **Esconde o controle FÍSICO do jogo marcado e mantém os virtuais de pé**
-    (ESCONDER-EM-VEZ-DE-SAIR-01, decisão de produto). O jogo enxerga um dispositivo
-    por controle — o do Hefesto —, e cor, gatilhos, vibração e numeração
-    continuam sendo nossos. É o mesmo estado canônico de qualquer outro jogo,
-    reforçado na borda de entrada por `esconder_o_fisico_para_o_jogo`.
-
-    NOTA DATADA — o que esta função fazia até 08/08, e por que morreu
-    ----------------------------------------------------------------
-    A exceção era o "Modo Nativo por appid": na borda de entrada soltava o grab,
-    pedia `restore_all` ao broker e **suspendia os gamepads virtuais**; na
-    saída, devolvia tudo. Cada peça tinha medição por trás e nenhuma das peças era
-    boba:
-
-    - **R-06 (23/07)** — a allowlist era INERTE: o daemon grabava e escondia o
-      hidraw, e o jogo cuja via oficial de DualSense é a API Steamworks não
-      achava controle nenhum da Sony;
-    - **JOGO-01 (25/07)** — expor o físico COM o vpad de pé é o duplicado: o
-      O jogo enumerava js0=vpad e js2=físico e repartia os dois entre
-      dois jogadores. Daí a suspensão do vpad.
-
-    O que ninguém tinha declarado é o preço, e ele foi MEDIDO no ensaio em
-    08/08: **o jogador 2 é um gamepad virtual.** Derrubar os virtuais para curar
-    o duplicado do jogador 1 derruba o jogador 2 junto —
-    `coop_derrubado_pela_excecao_steam_input`, vinte ocorrências num dia.
-
-    A decisão de produto fecha a conta pelo outro lado: a allowlist do Steam Input
-    NÃO tira o Hefesto da frente. O duplicado tem duas curas — esconder o
-    virtual ou esconder o físico — e a segunda custa o jogador 2, a primeira
-    não. O mecanismo é o mesmo `hide`/`restore` do broker, na direção contrária.
-
-    Só age nas BORDAS (o flag em memória guarda o estado anterior): sem borda,
-    a função é uma comparação e nada de I/O de grab/broker.
-    """
     from hefesto_dualsense4unix.daemon.launch_env import steam_input_exception_appid
 
     appid = steam_input_exception_appid(daemon, now=now, folha=folha)
@@ -314,7 +213,6 @@ def sync_steam_input_exception(
 def esconder_o_fisico_para_o_jogo(
     daemon: DaemonProtocol, *, appid: int | None = None
 ) -> bool:
-    """Borda de ENTRADA da marca: garante o físico escondido e os virtuais de pé."""
     if daemon.is_native_mode():
         logger.info("steam_input_fisico_nao_escondido", appid=appid, motivo="modo_nativo")
         return False
@@ -341,7 +239,6 @@ def esconder_o_fisico_para_o_jogo(
 
 
 def _daemon_parando(daemon: Any) -> bool:
-    """True quando o daemon já está em shutdown (tolerante a dublês)."""
     fn = getattr(daemon, "_is_stopping", None)
     if not callable(fn):
         return False
@@ -352,7 +249,6 @@ def _daemon_parando(daemon: Any) -> bool:
 
 
 def vpad_vivo(device: Any) -> bool:
-    """VIDA de UM objeto vpad, não existência (lição 6/#17 da auditoria)."""
     if device is None:
         return False
     if getattr(device, "_started", None) is not False:
@@ -361,12 +257,10 @@ def vpad_vivo(device: Any) -> bool:
 
 
 def _vpad_vivo(daemon: DaemonProtocol) -> bool:
-    """VIDA do vpad do P1 (gate do rehide/hide do primário) — ver `vpad_vivo`."""
     return vpad_vivo(getattr(daemon, "_gamepad_device", None))
 
 
 def rehide_physical_hidraw(daemon: DaemonProtocol) -> None:
-    """Re-hide de TODOS os hidraw físicos com vpad vivo (P1 + jogadores co-op)."""
     if daemon.is_native_mode():
         return
     if not getattr(daemon.config, "gamepad_emulation_enabled", False):
@@ -401,25 +295,18 @@ def rehide_physical_hidraw(daemon: DaemonProtocol) -> None:
 def _game_rumble_mult(
     daemon: DaemonProtocol, now: float, uniq: str | None = None
 ) -> float:
-    """A força do controle ``uniq`` (``None``: o primário) para o rumble do JOGO.
-
-    Sai do funil único (`ipc_rumble_policy.forca_para`): a política com a
-    bateria DELE, o fator da peça dele e o teto do orçamento por último.
-    """
     from hefesto_dualsense4unix.daemon.ipc_rumble_policy import forca_para
 
     return forca_para(daemon, uniq, now)
 
 
 def _chave_da_peca(uniq: str | None) -> str | None:
-    """MAC normalizado do jeito que o perfil chaveia `controllers`, ou `None`."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     return norm_mac(uniq)
 
 
 def _motores_do_perfil_ativo(daemon: Any) -> dict[str, tuple[int, int]]:
-    """`{uniq: (forte_pct, fraco_pct)}` do perfil ATIVO, memoizado pelo nome."""
     nome = getattr(getattr(daemon, "store", None), "active_profile", None)
     if not isinstance(nome, str) or not nome:
         nome = None
@@ -461,7 +348,6 @@ _SELO_DA_MAQUINA: tuple[float, Any] = (float("-inf"), None)
 
 
 def _selo_da_maquina_a_cada_segundo() -> Any:
-    """O selo do ``maquina.json``, relido no máximo uma vez por segundo. Nunca levanta."""
     global _SELO_DA_MAQUINA
     agora = time.monotonic()
     quando, selo = _SELO_DA_MAQUINA
@@ -478,7 +364,6 @@ def _selo_da_maquina_a_cada_segundo() -> Any:
 
 
 def _politicas_do_perfil_ativo(daemon: Any) -> dict[str, str]:
-    """`{uniq: degrau}` das peças do perfil ATIVO que escolheram o degrau, memoizado."""
     nome = getattr(getattr(daemon, "store", None), "active_profile", None)
     if not isinstance(nome, str) or not nome:
         nome = None
@@ -514,7 +399,6 @@ def _politicas_do_perfil_ativo(daemon: Any) -> dict[str, str]:
 
 
 def _degrau_da_peca(daemon: Any, target_uniq: str | None) -> str | None:
-    """O degrau que vale para a peça: o que O usuário escolheu, ou o global do daemon."""
     chave = _chave_da_peca(target_uniq)
     propria = _politicas_do_perfil_ativo(daemon).get(chave) if chave else None
     if propria:
@@ -524,19 +408,12 @@ def _degrau_da_peca(daemon: Any, target_uniq: str | None) -> str | None:
 
 
 def esquecer_motores_do_perfil(daemon: Any) -> None:
-    """Derruba o mapa memoizado das barras — **a linha que faz a barra valer AGORA**."""
     with contextlib.suppress(Exception):
         daemon._rumble_motores_pct = None
         daemon._rumble_politicas = None
 
 
 def _pcts_dos_motores(daemon: Any, target_uniq: str | None) -> tuple[int, int]:
-    """`(forte_pct, fraco_pct)` da peça mirada — `(100, 100)` sem opinião.
-
-    **Em Padrão as barras não se aplicam** (04/10/2026): o jogo chega como
-    mandou, e o que o usuário guardou nas barras fica no perfil, esperando o dia em
-    que escolher Economia ou Máximo.
-    """
     from hefesto_dualsense4unix.core.rumble import vale_o_padrao
 
     chave = _chave_da_peca(target_uniq)
@@ -551,23 +428,6 @@ def _pcts_dos_motores(daemon: Any, target_uniq: str | None) -> tuple[int, int]:
 def _mults_por_motor(
     daemon: DaemonProtocol, now: float, target_uniq: str | None
 ) -> tuple[float, float]:
-    """`(mult_fraco, mult_forte)` — o DEGRAU da coluna VEZES a barra de cada motor.
-
-    A CONTA DO USUÁRIO, 04/09/2026, com os números do ensaio:
-
-        efetivo(motor) = degrau x barra(motor)
-
-        degrau 150 %, fraca 100 %, forte 100 %  ->  150 % e 150 %
-        degrau 150 %, fraca 100 %, forte  50 %  ->  150 % e  75 %
-
-    **É O ÚNICO LUGAR ONDE A MULTIPLICAÇÃO ACONTECE.** Se a multiplicação aparecesse em
-    dois, um dos dois envelheceria sozinho — e a barra é justamente o tipo de
-    ajuste que só se percebe errado com a mão no plástico.
-
-    O DEGRAU é a força DAQUELE controle (:func:`_game_rumble_mult`, o funil
-    único): a bateria dele, o fator da peça dele e o teto do orçamento já
-    estão nele. A barra, que não passa de 100 %, só o reparte entre os motores.
-    """
     degrau = _game_rumble_mult(daemon, now, target_uniq)
     forte_pct, fraco_pct = _pcts_dos_motores(daemon, target_uniq)
     return (degrau * fraco_pct / 100.0, degrau * forte_pct / 100.0)
@@ -581,20 +441,6 @@ def apply_game_rumble(
     target_uniq: str | None = None,
     vpad: Any = None,
 ) -> tuple[int, int] | None:
-    """Aplica no controle FÍSICO o rumble vindo do jogo (FF do vpad).
-
-    Devolve o par (weak, strong) EFETIVO escrito, ou ``None`` quando nada foi escrito (o par
-    fixado pela GUI vence, ou o backend recusou): é por ele que o vpad e a aba Status sabem o
-    que chegou aos motores. O par fixado vence só no controle dele
-    (`rumble.par_fixado_vale_para`); em passthrough, o FF do jogo manda sozinho. Cada motor leva
-    a força do controle que recebe (:func:`_mults_por_motor`: o degrau e a barra do motor).
-    `target_uniq` mira um jogador pela API por-uniq do backend; pedido e não casado, descarta
-    com log e nunca faz broadcast (``None`` é a mesa sem endereço). Com ``vpad`` ``uinput``, o
-    par vai também à háptica fina (:func:`_levar_a_haptica_fina`), e os motores do HID ficam em
-    zero quando a háptica chega ao controle. Sem alvo nem ``vpad``, numa mesa por controle,
-    vai a cada um. Todo pedido vira o evento ``jogo.vibracao`` (`vibracao_do_jogo`). O porquê
-    de cada regra: `docs/research/o-porque-dos-modulos.md`, seção «apply_game_rumble».
-    """
     from hefesto_dualsense4unix.daemon.subsystems.rumble import par_fixado_vale_para
 
     if par_fixado_vale_para(daemon.config, target_uniq):
@@ -646,7 +492,6 @@ def _entregar_o_rumble(
     motores: tuple[int, int],
     efetivo: tuple[int, int],
 ) -> tuple[int, int] | None:
-    """Escreve o par no controle (por endereço, quando pedido). ``None`` = nada foi escrito."""
     rumble_for: Any = getattr(controller, "set_rumble_for", None)
     if target_uniq is not None:
         if callable(rumble_for):
@@ -676,13 +521,6 @@ def _levar_a_haptica_fina(
     reaplicar: Callable[[], object] | None = None,
     cru: tuple[int, int] | None = None,
 ) -> bool:
-    """O rumble do pad SEM háptica vai à háptica fina do lugar. True = a háptica leva.
-
-    ``weak``/``strong`` são o par escalado pela barra; ``cru``, o pedido do jogo (a borda e
-    o lado do tiro saem dele). O pad ``uinput`` converte sempre; o ``uhid`` só onde o motor do
-    report não serve (a háptica tocando ou a ponte do rádio de pé), e anota o rumble (``vivo``)
-    para a volta reaplicá-lo na borda. Quem não converte manda ZERO ao dono.
-    """
     if not isinstance(target_uniq, str) or not target_uniq:
         return False
     alto_falante = getattr(daemon, "_alto_falante_subsystem", None)
@@ -715,7 +553,6 @@ def _levar_a_haptica_fina(
 
 
 def _a_vibracao_vai_pelo_audio(alto_falante: Any, target_uniq: str) -> bool:
-    """O motor do report não serve a este controle agora (háptica tocando, ponte do rádio)?"""
     pergunta = getattr(alto_falante, "a_vibracao_vai_pelo_audio_em", None)
     if not callable(pergunta):
         return False
@@ -732,12 +569,6 @@ def apply_game_trigger(
     *,
     target_uniq: str | None = None,
 ) -> None:
-    """Aplica no físico o trigger effect que o JOGO escreveu no vpad (REPLICA-03).
-
-    Sem broadcast de propósito (rumble é diferente): um efeito de gatilho em TODOS os controles
-    pintaria o jogador errado. Sem MAC alvo ou sem a API por-uniq (FakeController), a réplica é
-    descartada com log. O que o jogo escreveu sai também como o evento ``jogo.gatilho``.
-    """
     _dizer_o_gatilho_do_jogo(daemon, target_uniq, side, block)
     fn: Any = getattr(daemon.controller, "set_game_trigger_for", None)
     if target_uniq is None or not callable(fn):
@@ -755,7 +586,6 @@ def apply_game_lightbar(
     *,
     target_uniq: str | None = None,
 ) -> None:
-    """Aplica no físico a cor de lightbar que o JOGO pintou no vpad (REPLICA-03)."""
     fn: Any = getattr(daemon.controller, "set_game_output_for", None)
     if target_uniq is None or not callable(fn):
         logger.debug("game_lightbar_sem_alvo_descartado", target=target_uniq)
@@ -772,12 +602,6 @@ def apply_game_player_leds(
     *,
     target_uniq: str | None = None,
 ) -> None:
-    """Oferece ao físico os player-LEDs que o JOGO acendeu no vpad (REPLICA-03).
-
-    O desenho sem lâmpada nenhuma não é número: vai ao diário e não chega a controle nenhum,
-    nem retido, e cada um segue com o número que mostra
-    (D-2311-O-ZERO-DO-JOGO-NAO-APAGA-O-NUMERO).
-    """
     if target_uniq is not None:
         _o_numero_do_jogo(daemon, bits, target_uniq)
     if not any(bits):
@@ -794,7 +618,6 @@ def apply_game_player_leds(
 
 
 def end_game_output_session(daemon: DaemonProtocol, *, target_uniq: str | None = None) -> None:
-    """Fim da sessão uhid do jogador: devolve perfil/paleta/co-op (REPLICA-03)."""
     _esquecer_o_numero_e_a_luz_de_fora(daemon, target_uniq)
     if target_uniq is not None:
         soltar_a_ativacao(daemon, target_uniq)
@@ -814,23 +637,6 @@ def end_game_output_session(daemon: DaemonProtocol, *, target_uniq: str | None =
 
 
 def make_primary_replica_sinks(daemon: DaemonProtocol) -> dict[str, Any]:
-    """Sinks de replicação do vpad do P1 → físico PRIMÁRIO (REPLICA-03).
-
-    Espelho de `make_primary_rumble_sink`: o MAC do primário é resolvido NA
-    HORA de cada réplica (`primary_uniq` muda em hotplug). As chaves do dict
-    casam com os kwargs de `make_virtual_pad`/`UhidDualSense` de propósito —
-    o call site desempacota com `**`.
-
-    O CLOSE encerra a sessão de CADA controle que recebeu réplica, não só o
-    primário do INSTANTE do CLOSE: o primário pode ter caído/trocado no BT no
-    meio do jogo (reconexão BT é frequente nesta máquina), e a camada GAME
-    grudou no controle que RECEBEU a cor — não no primário atual. Encerrar só
-    o `primary_uniq` corrente vazaria a camada game no controle original, que
-    voltaria como TOPO do merge no reconnect (a mesma writer-war/paleta
-    corrompida que o REPLICA-03 mata). Por isso lembramos todo uniq replicado
-    na sessão e devolvemos CADA um. Tudo roda na thread de poll (sem lock).
-    """
-
     replicados: set[str] = set()
 
     def _uniq() -> str | None:
@@ -864,23 +670,6 @@ def make_primary_replica_sinks(daemon: DaemonProtocol) -> dict[str, Any]:
 def notify_vpad_degradado(
     daemon: DaemonProtocol, *, player: int, motivo: str, indice: int | None = None
 ) -> None:
-    """Anuncia a TRANSIÇÃO "vpad deste jogador nasceu degradado" (BT-03).
-
-    Duas saídas, ambas best-effort e nunca fatais:
-
-    - log estruturado ``vpad_degradado`` — a fonte de verdade nesta máquina é
-      o stdout do daemon (roda ``--foreground`` fora do systemd; ver "Precisão
-      de linguagem" do sprint BT: nenhum critério pode depender do journal);
-    - ``daemon.bus.publish("vpad.degraded", ...)`` — o EventBus é a infra de
-      notificação existente (``core/events.py``). O tópico vai como literal
-      documentado porque `EventTopic` está fora da fronteira desta frente
-      (promover a constante quando `events.py` entrar em escopo); publicar num
-      tópico sem assinantes é no-op barato por construção do bus.
-
-    Chamado SÓ na borda de criação degradada (P1 em `start_gamepad_emulation`;
-    secundários em `CoopManager._promote_player`) — nunca no `state_full` a
-    10 Hz (seria flood, a mesma regra do `dedup_broken` do DEDUP-06).
-    """
     campos = {"indice": indice} if indice is not None else {}
     logger.warning("vpad_degradado", player=player, motivo=motivo, **campos)
     bus = getattr(daemon, "bus", None)
@@ -891,30 +680,6 @@ def notify_vpad_degradado(
 
 
 def dedup_status(daemon: DaemonProtocol) -> tuple[bool, list[str]]:
-    """(dedup_ok, motivos) agregados POR JOGADOR — o guard DEDUP-06.
-
-    `dedup_ok=True` significa: um jogo lançado AGORA com o IGNORE congelado na
-    env não deixa NENHUM jogador sem controle utilizável. A agregação é por
-    jogador de propósito (exigência da revisão): no co-op cada vpad nasce do
-    hidraw daquele controle e cai individualmente em uinput/0ce6 — um único
-    jogador degradado com o IGNORE congelado é AQUELE jogador com zero
-    controle, e um `dedup_ok` só-do-P1 mentiria.
-
-    Estados:
-      - emulação desligada / Modo Nativo: nenhum IGNORE materializado → ok
-        (o launch_env já omite o IGNORE nesses estados);
-      - máscara xbox: o vpad é uinput 045e POR DESIGN — o IGNORE cirúrgico do
-        físico Sony nunca o esconde (invariante VPAD-06) → ok;
-      - máscara dualsense: ok SÓ se o vpad do P1 e TODOS os vpads do co-op
-        estão em uhid. Motivos: `fallback_motivo` do P1 (ou `sem_uhid`) e
-        `jogador_<N>_uinput` por jogador degradado. NOTA DATADA — PS-L3-MASCARA-01,
-        14/09/2026: o uinput do caminho Xbox é ESCOLHA do usuário, não degradação, e não
-        entra (o vpad carrega o caminho em que nasceu, `caminho_do_vpad`);
-      - emulação ligada SEM device (start falhou): `vpad_ausente`.
-
-    Só leitura de atributos — nunca propaga exceção pro `state_full` (getattr
-    defensivo em tudo; daemons dublados de teste não têm coop/store).
-    """
     from hefesto_dualsense4unix.integrations.virtual_pad import (
         a_roupa_mudou,
         motivo_da_degradacao,
@@ -962,17 +727,6 @@ def dedup_status(daemon: DaemonProtocol) -> tuple[bool, list[str]]:
 
 
 def controller_allows_uhid(daemon: DaemonProtocol) -> bool:
-    """True quando o backend do controle é o real (pydualsense) — uhid liberado.
-
-    VPAD-08: o modo FAKE (`run.sh --fake`, usado em smoke NA MÁQUINA da usuária)
-    não pode registrar um DualSense Edge REAL no kernel — a Steam enxergaria um
-    controle fantasma. O único backend com `hidraw_path` no repo é o pydualsense
-    (`backend_pydualsense.py`); `FakeController`/`IController` não têm o método,
-    e essa é a declaração explícita de "sem uhid" que a factory recebe em
-    `allow_uhid`. Não confundir com "controle conectado": o blueprint do vpad é
-    o canônico embutido (VPAD-03/BT-01) e o uhid sobe mesmo sem físico nenhum —
-    este gate é sobre o BACKEND, não sobre o hardware do momento.
-    """
     return callable(getattr(daemon.controller, "hidraw_path", None))
 
 
@@ -984,7 +738,6 @@ _TRAVA_DA_PERGUNTA_AO_BROKER = threading.Lock()
 
 
 def _o_broker_atende(daemon: Any) -> bool:
-    """O broker esconde o físico agora? No fio do laço, a última resposta, e a nova num fio."""
     from hefesto_dualsense4unix.utils.escrita_inteira import no_fio_do_laco
 
     visto = getattr(daemon, "_broker_atende_visto", None)
@@ -1031,7 +784,6 @@ def _perguntar_ao_broker(daemon: Any) -> bool:
 
 
 def _o_fisico_esta_exposto(daemon: Any) -> bool:
-    """O Modo Nativo deixa o físico aberto ao jogo, e a env é quem o esconde então."""
     if getattr(daemon, "_native_mode", False) is True:
         return True
     pergunta = getattr(daemon, "is_native_mode", None)
@@ -1045,16 +797,6 @@ def _o_fisico_esta_exposto(daemon: Any) -> bool:
 
 
 def a_roupa_que_o_pad_veste(daemon: Any) -> int:
-    """A roupa que o pad nasce vestindo agora (D-2210-O-FISICO-SE-ESCONDE-PELO-DONO).
-
-    A pedida (`daemon.roupa_do_pad`, padrão o Edge) só vale quando quem esconde
-    o físico é o dono: o broker atendendo e nenhum físico exposto (o Modo Nativo
-    fora). O pad que divide o par com o físico sai da lista da env, e sem o
-    broker o jogo veria os dois; o Edge é a roupa de quem não tem essa garantia
-    (duplicado é melhor que zero controles). A fábrica do P1 e a dos secundários
-    e os juízes de recriação perguntam aqui, a mesma pergunta, e por isso nenhum
-    recria em laço.
-    """
     pedida = roupa_normalizada(getattr(daemon, "roupa_do_pad", None))
     if pedida == ROUPA_PADRAO:
         return pedida
@@ -1064,15 +806,6 @@ def a_roupa_que_o_pad_veste(daemon: Any) -> int:
 
 
 def vestir_a_roupa(daemon: Any, roupa: object) -> list[str]:
-    """Grava a roupa da sessão e recria, na hora e em sequência, todo pad que veste outra.
-
-    É a porta que o arme do lançamento chama ANTES da trava dele: depois da porta,
-    toda recriação que não é gesto do usuário espera o jogo (`_recriacao_bloqueada_por_jogo`),
-    e por isso, com a trava de pé, a troca é recusada sem gravar nada. O P1 se
-    recria pelo mesmo juiz do `start_gamepad_emulation_desfecho` e os secundários
-    pelo do co-op (`CoopManager.vestir_a_roupa`). Devolve quem veste a roupa
-    efetiva ao final: ``"p1"`` e a identidade de cada secundário.
-    """
     from hefesto_dualsense4unix.integrations.virtual_pad import a_roupa_mudou
 
     pedida = roupa_normalizada(roupa)
@@ -1115,14 +848,12 @@ def vestir_a_roupa(daemon: Any, roupa: object) -> list[str]:
 
 
 def _autoridade_do_jogo(daemon: Any) -> bool:
-    """True SÓ quando o sinal STICKY diz que o jogo tem a autoridade (R-04)."""
     return getattr(daemon, "display_authority", "unknown") == "game"
 
 
 def _recriacao_bloqueada_por_jogo(
     daemon: DaemonProtocol, *, origin: str, motivo: str
 ) -> bool:
-    """True quando destruir/recriar o vpad AGORA arrancaria o controle do jogo."""
     decisao = ORIGENS_QUE_PASSAM_COM_O_JOGO.get(origin) or _decisao_do_arme(daemon)
     if decisao is not None:
         if _autoridade_do_jogo(daemon):
@@ -1171,7 +902,6 @@ def _recriacao_bloqueada_por_jogo(
 
 
 def _primeira_vez_no_episodio(daemon: Any, chave: str) -> bool:
-    """`chave` (uma origem, ou o lançamento) ainda não foi dita neste episódio?"""
     vistos = getattr(daemon, "_bloqueio_recriacao_episodio", None)
     if not isinstance(vistos, set):
         vistos = set()
@@ -1184,13 +914,6 @@ def _primeira_vez_no_episodio(daemon: Any, chave: str) -> bool:
 
 
 def _reconciliar_launch(daemon: DaemonProtocol) -> None:
-    """Reconciliação de LAUNCH (R-04 arming + R-06 exceção).
-
-    Quem a chama é o relógio ``launch`` do `_poll_loop` (1 Hz, com fase própria),
-    depois da entrada do tique: o `dispatch_gamepad` não a chama mais, porque a porta
-    varre `/proc` e o encaminhamento do botão ao jogo não espera por isso. O disco é do
-    fio do caderno: aqui se lê a folha pronta, e a folha que muda chama esta função.
-    """
     from hefesto_dualsense4unix.daemon.launch_env import (
         FOLHA_EM_BRANCO,
         a_folha_do_relogio,
@@ -1215,54 +938,17 @@ def _reconciliar_launch(daemon: DaemonProtocol) -> None:
 
 
 def _a_folha_mudou(daemon: DaemonProtocol) -> None:
-    """A folha nova reconcilia na hora, salvo com o serviço parando."""
     parada = getattr(daemon, "_stop_event", None)
     if parada is None or not parada.is_set():
         _reconciliar_launch(daemon)
 
 
 def _rebackend_em_cooldown(daemon: DaemonProtocol, now: float) -> bool:
-    """True se a última tentativa de rebackend está a menos de um cooldown."""
     carimbo = getattr(daemon, "_last_rebackend_ts", float("-inf"))
     return (now - carimbo) < REBACKEND_COOLDOWN_SEC
 
 
 def upgrade_primary_vpad_to_uhid(daemon: DaemonProtocol) -> bool:
-    """Recria em uhid o vpad do P1 que degradou para uinput. True = trocou.
-
-    Pós-VPAD-03/BT-01 o vpad do P1 já NASCE uhid no boot — o blueprint canônico
-    embutido não depende de controle conectado, então o caso histórico ("o
-    gamepad sobe antes do `controller.connect` e caía no uinput") morreu. Esta
-    função virou REDE DE SEGURANÇA: recupera o vpad que caiu no uinput por razão
-    transitória (ex.: /dev/uhid ainda sem ACL na primeira sessão pós-install),
-    chamada quando o controle conecta (boot em `lifecycle.run`; hotplug tardio
-    no `reconnect_loop` — VPAD-01). Conservadora de propósito:
-
-    - só age no vpad do P1 que caiu (`motivo_da_degradacao`): máscara DualSense
-      no uinput com o caminho do DualSense. A máscara Xbox é uinput por design
-      (o `hid_playstation` não faz bind em VID/PID da Microsoft), e o modo Xbox
-      é uinput por escolha do usuário; o pad renasce no caminho em que nasceu;
-    - precheck `uhid_available()` (ressalva do VPAD-01): sem ele, com o uhid
-      persistentemente quebrado (permissão do nó, kernel sem `hid_playstation`),
-      cada conexão destruiria e recriaria o vpad uinput que ESTÁ funcionando —
-      input drop em loop com o jogo aberto;
-    - cooldown compartilhado com a re-seleção da GUI (`REBACKEND_COOLDOWN_SEC`):
-      o precheck não pega o uhid que aceita o CREATE2 e nunca binda — sem a
-      trava, cada reconexão BT viraria o mesmo input drop em loop;
-    - backend fake nunca promove (VPAD-08);
-    - recria o device, então o jogo aberto PERDE o vpad por um instante. É
-      aceitável porque a janela real é a recuperação de uma degradação que já
-      tirou a vibração do jogo de qualquer forma.
-
-    VPAD-09 (falha TOTAL): `_gamepad_device is None` com a emulação desejada na
-    config = o boot perdeu a corrida da ACL uaccess de /dev/uhid E /dev/uinput
-    contra o logind (visto ao vivo em 21/07: daemon de sessão sobe no login,
-    logind aplica a ACL instantes depois; sem retry o vpad só voltava com
-    restart manual). Aqui a borda de conexão REVIVE a emulação pela factory
-    completa (uhid→uinput, flavor da config) — sem precheck `uhid_available()`
-    (não há device funcionando para proteger; qualquer backend é melhor que
-    nenhum), mas sob o MESMO cooldown (reconexão BT em rajada não vira spam).
-    """
     from hefesto_dualsense4unix.integrations.uhid_gamepad import (
         UhidDualSense,
         uhid_available,
@@ -1311,7 +997,6 @@ def upgrade_primary_vpad_to_uhid(daemon: DaemonProtocol) -> bool:
 
 
 def primary_identity(daemon: DaemonProtocol) -> str | None:
-    """MAC canônico do controle PRIMÁRIO, ou None (MÁSCARA-POR-JOGADOR-01)."""
     uniq = getattr(getattr(daemon, "controller", None), "primary_uniq", None)
     return uniq if isinstance(uniq, str) and uniq else None
 
@@ -1331,7 +1016,6 @@ def _doze_hex(identity: object) -> bool:
 
 
 def o_dono_lembrado_do_p1() -> str | None:
-    """O último dono do posto do P1 nesta sessão (o runtime), para o pad renascer com ele."""
     caminho = _arquivo_do_dono_do_p1()
     if not caminho.is_file():
         return None
@@ -1347,7 +1031,6 @@ _DONO_GRAVADO: tuple[Path, str] | None = None
 
 
 def lembrar_o_dono_do_p1(identity: str | None) -> None:
-    """Grava o dono do posto do P1 no runtime da sessão; nunca levanta."""
     global _DONO_GRAVADO
     if not _doze_hex(identity):
         return
@@ -1370,7 +1053,6 @@ def lembrar_o_dono_do_p1(identity: str | None) -> None:
 
 
 def a_identidade_do_p1_que_nasce(daemon: DaemonProtocol) -> str | None:
-    """O dono do posto agora; sem ele (o começo do daemon), o último que a sessão viu."""
     identity = primary_identity(daemon)
     if identity is None:
         return o_dono_lembrado_do_p1()
@@ -1379,13 +1061,6 @@ def a_identidade_do_p1_que_nasce(daemon: DaemonProtocol) -> str | None:
 
 
 def ancorar_o_p1_no_aparelho(daemon: DaemonProtocol) -> bool:
-    """O pad do P1 segue o dono do posto de agora: a âncora do gadget vai junto.
-
-    O-PAR-DO-PAD (12/10/2026): o pad do P1 nasce com a identidade que houver
-    na hora, e no boot o ``primary_uniq`` ainda é vazio; o posto também passa
-    a outro controle sem recriar o pad. Pergunta no relógio da identidade do
-    laço do daemon. Sem dono resolvido, nada muda («não sei» não é «mudou»).
-    """
     identity = primary_identity(daemon)
     if identity is None:
         return False
@@ -1397,7 +1072,6 @@ def ancorar_o_p1_no_aparelho(daemon: DaemonProtocol) -> bool:
 
 
 def read_primary_calibration(daemon: DaemonProtocol) -> bytes | None:
-    """Feature 0x05 do controle PRIMÁRIO para o vpad do P1 (GYRO-01)."""
     fn: Any = getattr(daemon.controller, "read_calibration", None)
     if not callable(fn):
         return None
@@ -1410,11 +1084,6 @@ def read_primary_calibration(daemon: DaemonProtocol) -> bytes | None:
 
 
 def start_motion_reader(daemon: DaemonProtocol, device: Any) -> None:
-    """Sobe o leitor do hidraw do P1 em todo modo: o relógio do mudo e, no uhid, o movimento.
-
-    No Xbox o pad é uinput e não tem canal de movimento: o leitor dá só o relógio do mudo
-    (`physical_report_reader.a_peca_calou`), pelo mesmo fd do broker.
-    """
     stop_motion_reader(daemon)
     if device is None:
         return
@@ -1449,7 +1118,6 @@ def start_motion_reader(daemon: DaemonProtocol, device: Any) -> None:
 
 
 def stop_motion_reader(daemon: DaemonProtocol) -> None:
-    """Para o espelho de motion do P1 (idempotente)."""
     reader = getattr(daemon, "_motion_reader", None)
     if reader is None:
         return
@@ -1464,7 +1132,6 @@ def stop_motion_reader(daemon: DaemonProtocol) -> None:
 
 
 def anotar_rumble_no_vpad(vpad: Any, efetivo: tuple[int, int] | None) -> None:
-    """Anota no vpad o par que FOI AOS MOTORES (MOTOR-QUE-NAO-SE-VE-01)."""
     if efetivo is None or vpad is None:
         return
     anotar = getattr(vpad, "registrar_rumble_no_fisico", None)
@@ -1475,8 +1142,6 @@ def anotar_rumble_no_vpad(vpad: Any, efetivo: tuple[int, int] | None) -> None:
 
 
 def make_primary_rumble_sink(daemon: DaemonProtocol) -> Callable[[int, int], None]:
-    """Sink de FF do vpad do P1 → rumble físico do controle PRIMÁRIO."""
-
     def _sink(weak: int, strong: int) -> None:
         uniq = getattr(daemon.controller, "primary_uniq", None)
         if not (isinstance(uniq, str) and uniq):
@@ -1505,35 +1170,6 @@ def _deve_promover_backend(
     key: str,
     origin: OrigemEmulacao = "manual",
 ) -> bool:
-    """True quando um apply de flavor IDÊNTICO deve recriar o vpad (VPAD-02).
-
-    Re-selecionar DualSense na GUI é o "botão de força" da promoção
-    uinput→uhid: os dois backends respondem flavor 'dualsense', então o
-    early-return que comparava SÓ o flavor fazia da re-seleção um no-op — não
-    existia caminho pela interface para recuperar um vpad degradado. A
-    comparação agora é (flavor, backend), com os MESMOS gates da promoção do
-    hotplug — porque perfis/autoswitch reaplicam a emulação a cada troca de
-    janela e um apply idêntico não pode recriar o device à toa:
-
-    - backend já uhid (ou máscara xbox, uinput por design) → no-op de verdade;
-    - **latch do BT-04(b)**: `origin != "manual"` NUNCA promove — o botão de
-      força é gesto da USUÁRIA (1 clique = 1 tentativa). Perfis/autoswitch
-      reaplicam a emulação a cada troca de janela; com o uhid quebrado por
-      razão estável que o precheck não enxerga (kernel sem `hid_playstation`:
-      `uhid_available()` só testa o acesso ao nó), cada apply automático
-      pós-cooldown destruiria o vpad uinput que FUNCIONA e pagaria ~0,5 s de
-      `wait_for_bind` com o input congelado — input drop periódico indefinido
-      no meio do jogo. A recuperação automática que existe é a do hotplug
-      (VPAD-01), em borda física de conexão — não em timer de janela;
-    - backend fake veta (VPAD-08): recriar daria só OUTRO uinput (churn);
-    - `uhid_available()`: com o uhid quebrado, derrubar o uinput que funciona
-      seria input drop sem ganho nenhum;
-    - cooldown compartilhado com o VPAD-01 (`REBACKEND_COOLDOWN_SEC`): o uhid
-      que aceita o CREATE2 mas nunca binda passa pelo precheck — sem a trava,
-      cada apply derrubaria o vpad em loop no meio do jogo. Ressalva do
-      VPAD-02: esse no-op devolve True (a GUI mostra sucesso), então NÃO pode
-      ser mudo — o motivo vai para o journal ("cliquei e nada" tem rastro).
-    """
     from hefesto_dualsense4unix.integrations.uhid_gamepad import uhid_available
 
     if key != "dualsense" or getattr(existing, "backend", None) != "uinput":
@@ -1557,71 +1193,10 @@ def _deve_promover_backend(
 
 
 def _caminho_a_herdar(daemon: DaemonProtocol) -> str | None:
-    """De onde um start SEM opinião herda o caminho — e é UM lugar só.
-
-    O-CAMINHO-NAO-VAZA-01, 17/09/2026. A herança é a ESCOLHA DO USUÁRIO
-    (`config.gamepad_caminho_global`, o que o boot relê de
-    `gamepad_caminho.flag`), nunca o caminho da sessão que está correndo.
-
-    ATÉ 17/09 ESTA RESPOSTA SAÍA DE `config.gamepad_caminho` — o slot da SESSÃO
-    —, e era o vazamento inteiro: o `"xbox"` que o perfil do jogo pede
-    ficava lá e virava lei sobre os 29 perfis que não opinam. O jogo, que
-    não tem sequer seção `mode`, abria em uinput, e com ele iam embora as dez
-    linhas do mapa que só existem no caminho DualSense — a IMU entre as dez. A
-    queixa de uso: num jogo com controle por movimento, na hora de usar o
-    movimento, o controle não respondeu.
-
-    É função nomeada, e não uma linha embutida, para a régua poder MORDER o
-    ponto exato: `test_o_caminho_nao_vaza_entre_jogos` repõe aqui a leitura
-    velha e o laço de produção inteiro roda por cima da leitura velha.
-
-    E AGORA NÃO HERDA DE LUGAR NENHUM — CAMINHO-CONTAGIO-01, ponto 2 do escopo
-    de 19/09/2026, e é ordem de produto:
-
-        tudo DualSense e tudo ligado, a máscara DualSense por padrão, e o
-        vazamento como a preocupação a curar.
-
-    A O-CAMINHO-NAO-VAZA-01 mudou a FONTE da herança — do slot da sessão para a
-    escolha do usuário — e o vazamento voltou por outra porta: o `gamepad_caminho.flag`
-    é escrito por TODO gesto manual, e o PS + R3 dentro de um jogo é manual.
-    Medido em 18/09: um aperto no jogo carimbou `xbox` no arquivo
-    global, e **26 dos 29 perfis não têm `mode.caminho`** — herdaram todos, o
-    jogo medido entre eles, com giroscópio e touchpad fora do jogo.
-
-    **A CURA NÃO É UMA FONTE MELHOR, É NENHUMA FONTE.** Enquanto um start sem
-    opinião herdar de qualquer lugar, existe um lugar a envenenar; a terceira
-    porta seria achada pela terceira vez. O caminho DualSense é o que tem TODAS
-    as features (UHID: giroscópio, acelerômetro e touchpad chegam ao jogo), e é
-    o default que a ordem de 17/09 já pedia — *"os jogos e perfis tem que
-    iniciar com todas as features ativadas por default"*.
-
-    O `gamepad_caminho_global` CONTINUA EXISTINDO e continua sendo escrito: ele
-    é o que a tela mostra como escolha do usuário e o que o `--status` relata. O que
-    mudou é que ninguém NASCE dele.
-
-    **DEVOLVER ``None`` É O QUE ENTREGA «TUDO DUALSENSE», E NÃO CRAVAR
-    `dualsense`** — medido em 19/09, e a diferença aparece num caso só, que é
-    justamente o do ensaio. ``None`` significa *"ninguém escolheu"*, e quem lê
-    aplica `virtual_pad.caminho_resolvido`, que responde pela MÁSCARA:
-
-        caminho_resolvido(None, "dualsense")  ->  dualsense   (UHID: tudo ligado)
-        caminho_resolvido(None, "xbox")       ->  xbox
-
-    A máscara nasce `dualsense`, então o default É DualSense para todo perfil
-    que não opina — que é o jogo e os outros 25. Cravar `dualsense` aqui
-    daria o mesmo resultado nesse caso e um resultado ERRADO no outro: com o
-    cartão do P1 em «Xbox 360» (escolha do usuário, máscara `xbox`), o slot passaria
-    a dizer `dualsense` sobre um aparelho que `quer_uhid` mantém em uinput — a
-    tela afirmando DualSense sobre um vpad Xbox. É o F7 desta casa, o produto
-    dizendo uma coisa e fazendo outra, e foi a premissa de
-    `test_com_o_cartao_em_xbox_360_o_chip_acende_o_escolhido_e_nao_a_mascara`
-    que o revelou.
-    """
     return None
 
 
 def _ha_jogo_em_foco(daemon: DaemonProtocol) -> bool:
-    """Há uma janela de jogo em foco AGORA? — CAMINHO-CONTAGIO-01, 19/09/2026."""
     olhar = getattr(daemon, "_janela_de_jogo_em_foco", None)
     if not callable(olhar):
         return False
@@ -1642,7 +1217,6 @@ def _guardar_o_caminho(
     origin: OrigemEmulacao,
     da_sessao: Any = _O_MESMO_QUE_O_PEDIDO,
 ) -> None:
-    """Anota o CAMINHO — e são DOIS lugares, porque são DUAS perguntas."""
     from hefesto_dualsense4unix.integrations.virtual_pad import normalizar_caminho
 
     pedido = caminho if da_sessao is _O_MESMO_QUE_O_PEDIDO else da_sessao
@@ -1668,39 +1242,18 @@ def _guardar_o_caminho(
 
 
 def caminho_da_sessao(daemon: Any) -> str | None:
-    """O MODO que vale nesta sessão — o dono único que todo restart lê.
-
-    O-MODO-XBOX-NAO-E-QUEDA-02 (28/09/2026), item 1 da cura consolidada. O
-    slot da sessão (`config.gamepad_caminho`) é escrito por quem ESCOLHE o
-    modo: o perfil ativado (o lançamento, o autoswitch, o boot) e o gesto do usuário.
-    Quem só RECRIA o pad (a ordem do co-op, o revive, a volta do Steam Input, a
-    promoção, o juiz das máscaras, o cartão, a saída do Modo Nativo, a
-    automação de dois controles) lê daqui e não escolhe nada.
-
-    Medido na sessão do usuário de 27/09 às 21h07 e às 23h28: o lançamento do
-    jogo pôs o pad em DualSense e, segundos depois, um restart o devolveu
-    ao Xbox sem que o diário dissesse quem pediu. Cada restart tinha a sua
-    fonte (a foto da suspensão, o caminho do pad velho, nenhuma).
-    """
     from hefesto_dualsense4unix.integrations.virtual_pad import normalizar_caminho
 
     return normalizar_caminho(getattr(getattr(daemon, "config", None), "gamepad_caminho", None))
 
 
 def nomear_o_restart(daemon: Any, motivo: str) -> str | None:
-    """O restart diz quem o pediu, e devolve o caminho do dono."""
     caminho = caminho_da_sessao(daemon)
     logger.info("p1_reerguido", motivo=motivo, caminho=caminho)
     return caminho
 
 
 def reerguer_o_p1(daemon: Any, *, motivo: str, flavor: str | None = None) -> str:
-    """Recria o pad do P1 no modo da sessão e devolve o desfecho `EMU_*`.
-
-    Quem reergue é o laço do tique (a ordem do coop, a máscara reconciliada):
-    com o fio de nascimento no ar, o pad novo nasce fora do tique
-    (O-PAD-QUE-NASCE-NAO-PARA-O-TIQUE-DOS-OUTROS-01).
-    """
     return start_gamepad_emulation_desfecho(
         daemon,
         flavor,
@@ -1712,14 +1265,6 @@ def reerguer_o_p1(daemon: Any, *, motivo: str, flavor: str | None = None) -> str
 
 @dataclass
 class OP1QueNasce:
-    """O pedido do pad do P1 que nasce pelo fio, com o que a instalação precisa.
-
-    `kwargs` são os argumentos do `make_virtual_pad` fora a máscara (`key`) e a
-    identidade, que vão à parte. `desfecho` é o `EMU_*` da instalação (``None``
-    enquanto nasce), e `depois` é o que quem pediu faz com ele, no tique em que o
-    pad se instala (:func:`fechar_o_p1_que_nasceu`).
-    """
-
     key: str
     flavor: str | None
     identity: str | None
@@ -1735,7 +1280,6 @@ class OP1QueNasce:
     depois: list[Callable[[str], None]] = field(default_factory=list)
 
     def _o_pad(self) -> tuple[Any, ...]:
-        """O que vai ao `make_virtual_pad`: máscara, caminho efetivo, roupa, identidade e uhid."""
         from hefesto_dualsense4unix.integrations.virtual_pad import caminho_resolvido
 
         return (
@@ -1745,11 +1289,9 @@ class OP1QueNasce:
         )
 
     def mesmo_pedido(self, outro: OP1QueNasce) -> bool:
-        """O mesmo pad, pelo que sai e não pelos motivos: o que nasce vale pelo novo."""
         return self._o_pad() == outro._o_pad()
 
     def juntar(self, outro: OP1QueNasce) -> None:
-        """O pedido igual que se junta deixa o que traz: a escolha do caminho e a origem manual."""
         if outro.caminho_e_escolha:
             self.caminho, self.caminho_e_escolha = outro.caminho, True
         if outro.origin == "manual":
@@ -1759,21 +1301,11 @@ class OP1QueNasce:
 
 
 def o_p1_que_nasce(daemon: Any) -> OP1QueNasce | None:
-    """O pedido do P1 que nasce pelo fio agora, ou ``None``."""
     contexto = getattr(getattr(daemon, "_coop_manager", None), "_p1_que_nasce", None)
     return contexto if isinstance(contexto, OP1QueNasce) else None
 
 
 def o_p1_nasce_pelo_fio(daemon: Any, *, no_tique: bool = False) -> bool:
-    """O pad do P1 pedido agora nasce no fio de nascimento?
-
-    O-P1-QUE-NASCE-FORA-DO-TIQUE-NASCE-NO-FIO-DE-NASCIMENTO-01: quem decide é o fio em
-    que o pedido roda, e não quem o pede. O laço do asyncio é o do `_poll_loop`, e
-    todo pedido nele (o tique, o PS + R3, a roupa, a saída do Nativo, a IPC) segura a
-    leitura de todos os controles enquanto o broker responde; fora dele (a subida,
-    um executor) o pad nasce na hora, como sempre. `no_tique`: o laço do tique, que
-    ainda vale sem a marca do fio (os dublês).
-    """
     from hefesto_dualsense4unix.integrations.virtual_pad import o_fio_de_nascimento
 
     if o_fio_de_nascimento(daemon) is None:
@@ -1788,7 +1320,6 @@ def o_p1_nasce_pelo_fio(daemon: Any, *, no_tique: bool = False) -> bool:
 
 
 def depois_do_p1(daemon: Any) -> OP1QueNasce | None:
-    """O pedido que o `start` deixou nascendo agora: o novo, ou o igual a que se juntou."""
     contexto = o_p1_que_nasce(daemon)
     if contexto is None or contexto.desfecho is not None:
         return None
@@ -1796,12 +1327,6 @@ def depois_do_p1(daemon: Any) -> OP1QueNasce | None:
 
 
 def fechar_o_p1_que_nasceu(daemon: Any) -> None:
-    """O que quem pediu o P1 faz com o desfecho, no tique em que ele se instalou.
-
-    O `_poll_loop` chama depois do `forward_all`, fora da fila do co-op: o
-    `coop.sync` de quem ligou a emulação e o modo que se grava no perfil não rodam
-    no meio da entrega.
-    """
     nasceram: list[OP1QueNasce] | None = getattr(daemon, "_p1_que_nasceu", None)
     while nasceram:
         contexto = nasceram.pop(0)
@@ -1815,11 +1340,6 @@ def fechar_o_p1_que_nasceu(daemon: Any) -> None:
 async def esperar_o_p1_que_nasce(
     daemon: Any, contexto: OP1QueNasce | None, prazo_s: float = PRAZO_DO_P1_QUE_NASCE_S
 ) -> str | None:
-    """O desfecho de verdade do P1 que nasce pelo fio, sem segurar o laço.
-
-    ``None``: nada nasce (o `start` já disse o desfecho). O pedido que outro venceu,
-    ou que não se instalou no prazo, é ``"falhou"``: o pad dele não existe.
-    """
     import asyncio
 
     if contexto is None:
@@ -1834,7 +1354,6 @@ async def esperar_o_p1_que_nasce(
 
 
 def _largar_o_p1_que_nasce(daemon: Any) -> None:
-    """Um pedido novo do P1 (ou o fim dele) vence o pad que ainda nascia."""
     coop = getattr(daemon, "_coop_manager", None)
     largar = getattr(coop, "_largar_o_p1_que_nasce", None)
     if callable(largar):
@@ -1848,20 +1367,6 @@ def start_gamepad_emulation(
     origin: OrigemEmulacao,
     caminho: str | None = None,
 ) -> bool:
-    """Cria o gamepad virtual com a máscara `flavor`. Idempotente. True = ATIVO.
-
-    Fachada histórica de `start_gamepad_emulation_desfecho`: devolve o bool que
-    sempre quis dizer "ativo ao final" — e NUNCA "aplicou o pedido", que é o
-    mal-entendido que o VERDADE-01 desfez. Quem precisa distinguir aplicou de
-    já-estava de bloqueado-pelo-jogo chama a versão `_desfecho`.
-
-    `origin` é OBRIGATÓRIO e keyword-only — decisão medida de 08/08/2026
-    (ORIGEM-QUE-MENTE-01): o default `"manual"` fazia o SILÊNCIO de um cliente
-    virar gesto do usuário, e foi assim que nasceu o "Jogador 3" fantasma (pedido sem
-    origem furava o portão JOGO-01 e ainda calava o autoswitch por 30 s). O
-    VERDADE-01 (18/08) só alargou o TIPO, para caber `"gesto_de_perfil"` — não
-    devolveu o default. Há portão que reprova o retorno dele.
-    """
     return (
         start_gamepad_emulation_desfecho(daemon, flavor, origin=origin, caminho=caminho)
         in DESFECHOS_EMULACAO_ATIVA
@@ -1877,56 +1382,6 @@ def start_gamepad_emulation_desfecho(
     caminho_e_escolha: bool = True,
     no_tique: bool = False,
 ) -> str:
-    """Cria o gamepad virtual com a máscara `flavor` e DIZ o que aconteceu.
-
-    `caminho_e_escolha=False` (O-MODO-XBOX-NAO-E-QUEDA-02, 28/09/2026): o
-    `caminho` veio do dono da sessão (:func:`caminho_da_sessao`) e não de uma
-    escolha, então vale para o pad e para o slot e nunca chega ao arquivo do usuário,
-    nem com `origin="manual"` (o gesto do cartão escolhe máscara, não modo).
-
-    MODO-DE-CONEXAO-01 (13/09/2026): `caminho` é o MODO de conexão
-    (`virtual_pad.CAMINHO_DUALSENSE` · `CAMINHO_XBOX`), e ele NÃO é a máscara.
-    ``None`` = o chamador não opina, e vale a ESCOLHA DO USUÁRIO
-    (`config.gamepad_caminho_global`, o que o boot relê de `gamepad_caminho.flag`)
-    ou, sem escolha nenhuma, o que sai da máscara. Nunca o canal que o jogo
-    anterior deixou de pé — O-CAMINHO-NAO-VAZA-01, 17/09/2026.
-    A idempotência compara (máscara efetiva, canal): trocar de caminho com a
-    mesma máscara RECRIA o vpad no outro canal — era o `ja_estava` desta função
-    que fazia o chip «Xbox» dizer «aplicado» sem mudar nada.
-
-    VERDADE-01: devolve o vocabulário `EMU_*` — `"aplicado"`, `"ja_estava"`,
-    `"bloqueado_por_jogo"` ou `"falhou"`. Os três primeiros deixam a emulação
-    ATIVA ao final (é isso, e só isso, que o bool da fachada diz).
-    `"recusado_steam_input"` existe no vocabulário mas NÃO sai daqui desde
-    09/08/2026 — ver a nota do ESCONDER-EM-VEZ-DE-SAIR-01 abaixo.
-
-    `origin` é OBRIGATÓRIO aqui pela mesma razão da fachada (08/08/2026,
-    ORIGEM-QUE-MENTE-01): este é o seam por onde o pedido entra de verdade, e
-    um default reabriria a porta dos fundos que aquela cura fechou.
-
-    Desliga a emulação de mouse (mútua exclusão) e faz grab do controle real.
-    Idempotência por (flavor, backend): apply idêntico com backend saudável é no-op; mesma
-    máscara DualSense com backend degradado (uinput) recria em uhid (VPAD-02).
-    `origin` vem de `set_gamepad_emulation` (BT-04(b)): só o gesto MANUAL da
-    usuária destrava a promoção por apply idêntico — perfil/autoswitch nunca
-    recriam o vpad degradado (o latch anti-churn; ver `_deve_promover_backend`).
-    `"gesto_de_perfil"` (VERDADE-01) conta como automático em TUDO aqui — só o
-    gate R-04 o reconhece como gesto do usuário.
-
-    NOTA DATADA — 09/08/2026 (ESCONDER-EM-VEZ-DE-SAIR-01). Aqui havia a trava da
-    JOGO-01: *"com a exceção de Steam Input ATIVA, todo apply AUTOMÁTICO é
-    recusado — nos appids da allowlist o dispositivo do jogo é o físico, e o
-    autoswitch recriaria o vpad que a suspensão acabou de retirar"*. A suspensão existia
-    para PROTEGER a suspensão, e a suspensão saiu do caminho da marca: no jogo
-    marcado o dispositivo do jogo passou a ser o vpad. Recusar o apply do perfil
-    ali seria recusar justamente o dispositivo que a marca promete entregar. O
-    ramo que encerra uma suspensão HERDADA continua abaixo, agora guardado pelo
-    flag da suspensão e não pela exceção: ele existe para o daemon que subiu
-    ANTES desta cura e está com uma suspensão de pé agora. Deixou de ser só o
-    gesto do usuário — QUALQUER apply passa a encerrá-la, e tem de ser assim, porque
-    do contrário a suspensão herdada sobreviveria até o usuário lembrar de clicar no
-    botão. Por isso a origem foi para dentro do log.
-    """
     from hefesto_dualsense4unix.daemon.subsystems.coop import (
         numero_do_nome_do_primario,
     )
@@ -1953,7 +1408,6 @@ def start_gamepad_emulation_desfecho(
     nascendo = o_p1_que_nasce(daemon)
 
     def gravar_o_gesto(desfecho: str) -> None:
-        """O gesto manual que pôs o pad de pé vai ao arquivo do usuário; o que falhou, não."""
         if desfecho != EMU_APLICADO:
             return
         if origin == "manual":
@@ -2079,11 +1533,6 @@ def start_gamepad_emulation_desfecho(
 def instalar_o_p1(
     daemon: DaemonProtocol, device: VirtualPad | None, contexto: OP1QueNasce, ms: float | None
 ) -> str:
-    """O pad do P1 nasceu (ou não): instala no daemon e devolve o desfecho `EMU_*`.
-
-    O que quem pediu faz com o desfecho (`contexto.depois`) vai ao tique, por
-    :func:`fechar_o_p1_que_nasceu`; o daemon sem o laço (um dublê) o faz aqui.
-    """
     contexto.desfecho = _instalar_o_p1(daemon, device, contexto, ms)
     if contexto.depois:
         nasceram = getattr(daemon, "_p1_que_nasceu", None)
@@ -2142,7 +1591,6 @@ def _instalar_o_p1(
 
 
 def reconciliar_as_mascaras(daemon: Any) -> str | None:
-    """Todo boneco veste a máscara efetiva de AGORA: o P1 e os secundários."""
     from hefesto_dualsense4unix.daemon.subsystems.external_mask import (
         mascara_efetiva,
         vpad_ficou_para_tras,
@@ -2198,7 +1646,6 @@ def reconciliar_as_mascaras(daemon: Any) -> str | None:
 def stop_gamepad_emulation(
     daemon: DaemonProtocol, *, persist: bool = True, release_grab: bool = True
 ) -> None:
-    """Para e descarta o gamepad virtual. Idempotente."""
     _largar_o_p1_que_nasce(daemon)
     stop_motion_reader(daemon)
     soltar_a_ativacao(daemon)
@@ -2228,34 +1675,6 @@ def stop_gamepad_emulation(
 
 
 def _avisar_troca_de_modo(daemon: DaemonProtocol) -> None:
-    """Dispara o aviso de modo na lightbar. AVISO-DE-MODO-01 (19/08/2026).
-
-    Fina de propósito: a decisão inteira (qual é o modo, qual é a cor, se
-    mudou, e a piscada numa thread) mora em
-    `daemon/subsystems/hotkey.avisar_troca_de_modo`. Aqui fica só o GATILHO,
-    porque é este arquivo que tem o ponto por onde toda troca passa.
-
-    **Os dois pontos, e por que são estes dois.** O usuário troca de modo por quatro
-    portas — o gesto, a janela, a CLI/IPC e o autoswitch — e o aviso tem de
-    acender nas quatro. Não há função única que todas atravessem, mas há dois
-    estados e cada um tem seu ponto:
-
-    - **com vpad de pé** (máscara DualSense, máscara Xbox, Steam Input na
-      frente): `dispatch_gamepad`, que o poll loop chama a cada tique. O aviso
-      é level-triggered, então uma comparação de string por tique cobre
-      qualquer troca, tenha vindo de onde tiver vindo, com a latência de um
-      tique;
-    - **sem vpad** (mouse+teclado e Modo Nativo): o fim do
-      `stop_gamepad_emulation`, que é por onde os dois entram — o Modo Nativo
-      inclusive, porque `lifecycle._release_controller_to_game` desliga a
-      emulação ANTES de mutar a saída (`set_output_mute(True)`). Até 23/09/2026
-      essa ordem era o que deixava o branco do Nativo sair; hoje a luz sai sob o
-      mute (`D-2309-NO-NATIVO-A-LUZ-E-O-NUMERO-SAO-DO-HEFESTO`). A guarda de lá
-      (`release_grab`, não `persist`) está explicada no próprio ponto.
-
-    `suppress(Exception)` largo: um aviso NUNCA pode derrubar o dispatch do
-    controle, que é a ROTA do jogo. Mesma disciplina do `_reconciliar_launch`.
-    """
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.daemon.subsystems.hotkey import (
             avisar_troca_de_modo,
@@ -2302,7 +1721,6 @@ def aplicar_o_movimento(
     botoes: frozenset[str],
     na_navegacao: bool = False,
 ) -> tuple[int, int, int, int]:
-    """O giroscópio do físico vira deslocamento no que o jogo já lê."""
     try:
         if not uniq:
             return lx, ly, rx, ry
@@ -2382,7 +1800,6 @@ def aplicar_o_movimento(
 def _no_lado_do_arranjo(
     roteador: Any, arranjo: Any, lx: int, ly: int, rx: int, ry: int, dh: int, dv: int
 ) -> tuple[int, int, int, int]:
-    """Soma a deflexão ao analógico que o arranjo move."""
     if arranjo.destino == roteador.DESTINO_ANALOGICO_ESQUERDO:
         lx, ly = roteador.misturar(lx, ly, dh, dv)
     else:
@@ -2391,7 +1808,6 @@ def _no_lado_do_arranjo(
 
 
 def _agora() -> float:
-    """O relógio do laço do botão (um nome só para os testes trocarem)."""
     return time.monotonic()
 
 
@@ -2403,10 +1819,6 @@ def ativar_o_botao(
     r2: int,
     soltos: frozenset[str],
 ) -> tuple[frozenset[str], int, int, frozenset[str]]:
-    """Alternar, repetir, toque longo e duplo do controle ``uniq``: o dono único do P1 e do co-op.
-
-    Sem modo neste controle, tudo passa intacto (o mesmo objeto).
-    """
     return ativacao_de_botao.traduzir(store, uniq, botoes, l2, r2, _agora(), soltos)
 
 
@@ -2418,50 +1830,28 @@ def filtrar_o_botao(
     r2: int,
     soltos: frozenset[str],
 ) -> tuple[frozenset[str], int, int, frozenset[str]]:
-    """O tremor, o aperto mínimo e a trava do controle ``uniq``: o dono único do P1 e do co-op.
-
-    Roda ANTES da troca de botões: o filtro mede o botão que a mão apertou, não o que a troca
-    entrega. Sem filtro neste controle, tudo passa intacto (o mesmo objeto).
-    """
     return filtro_de_botao.traduzir(store, uniq, botoes, l2, r2, _agora(), soltos)
 
 
 def moldar_os_analogicos(
     store: Any, uniq: str | None, lx: int, ly: int, rx: int, ry: int
 ) -> tuple[int, int, int, int]:
-    """A forma dos analógicos FÍSICOS do controle ``uniq``: o dono único do P1 e do co-op.
-
-    Entra ANTES de `aplicar_o_movimento`: a curva é da mão, e a mira tem piso e calibração
-    próprios. Sem curva neste controle, tudo passa intacto.
-    """
     return curva_do_analogico.moldar_o_fisico(store, uniq, lx, ly, rx, ry)
 
 
 def entregar_os_analogicos(
     store: Any, uniq: str | None, lx: int, ly: int, rx: int, ry: int, l2: int, r2: int
 ) -> tuple[int, int, int, int, int, int]:
-    """A inversão, a troca e os gatilhos do controle ``uniq``: o dono único do P1 e do co-op.
-
-    Entra DEPOIS de `aplicar_o_movimento`: o sentido e o lado de saída valem para o físico e
-    para a mira, e o `lado_do_giro` conta com isso. Sem curva neste controle, tudo passa intacto.
-    """
     return curva_do_analogico.entregar(store, uniq, lx, ly, rx, ry, l2, r2)
 
 
 def soltar_a_ativacao(daemon: Any, uniq: str | None = None) -> None:
-    """Solta o botão que o modo ou a trava segurava (de ``uniq`` ou de todos). Idempotente."""
     store = getattr(daemon, "store", None)
     ativacao_de_botao.esquecer(store, uniq)
     filtro_de_botao.esquecer(store, uniq)
 
 
 def soltar_o_que_o_controle_segurava(daemon: Any, uniq: str | None = None) -> None:
-    """Quem perdeu o controle solta tudo o que ele segurava. Idempotente; nunca levanta.
-
-    O botão alternado, a repetição e a trava (de ``uniq``, ou de todos), toda tecla e todo
-    clique do mouse e do teclado virtuais, os do desktop e os da tabela no jogo, e o pad do
-    P1 em repouso: nada fica apertado no jogo nem no computador depois da queda de leitura.
-    """
     from hefesto_dualsense4unix.daemon.subsystems.mouse import (
         despachar_no_jogo,
         soltar_os_virtuais_do_desktop,
@@ -2481,11 +1871,6 @@ def soltar_o_que_o_controle_segurava(daemon: Any, uniq: str | None = None) -> No
 
 
 def cortar_pelo_limiar(store: Any, uniq: str | None, l2: int, r2: int) -> tuple[int, int]:
-    """O `TriggerThreshold` do protocolo UDP dos mods no gatilho de `uniq`: abaixo do limiar dele, zero.
-
-    Um dono só do corte, para o pad do P1 e o de cada jogador do co-op. Sem
-    limiar guardado (ou store sem ele), o valor passa cru.
-    """
     limiar_de = getattr(store, "udp_trigger_threshold_de", None)
     if not callable(limiar_de) or uniq is None:
         return l2, r2
@@ -2496,13 +1881,6 @@ def cortar_pelo_limiar(store: Any, uniq: str | None, l2: int, r2: int) -> tuple[
 def sem_o_gesto_do_ps(
     daemon: Any, de: str | None, botoes: frozenset[str]
 ) -> frozenset[str]:
-    """Os botões de `de` sem os membros do gesto do PS que ele segura. Nunca levanta.
-
-    O latch é o do `HotkeyManager` (`combo_buttons_active`), por controle: o
-    mesmo que o desktop lê. O PS sozinho segue ao jogo; calam-se os OUTROS
-    membros do combo (o R3 do PS + R3, o L3 do PS + L3, o direcional, o
-    Options). Sem gerente de atalhos, ou com nada a calar, devolve o mesmo objeto.
-    """
     gerente = getattr(daemon, "_hotkey_manager", None)
     calar = getattr(gerente, "combo_buttons_active", None)
     if not callable(calar):
@@ -2525,11 +1903,6 @@ def sem_o_eixo_do_gesto(
     l2: int,
     r2: int,
 ) -> tuple[int, int]:
-    """O ``(l2, r2)`` de `de` sem o eixo que o gesto dos acessórios segura. Nunca levanta.
-
-    O jogo lê o gatilho pelo EIXO (``ABS_Z``/``ABS_RZ``): calar só o botão ``r2_btn`` deixaria o
-    PS + R2 atirar. `botoes` são os do controle COM o PS e `cru` os eixos antes do limiar do protocolo UDP dos mods.
-    """
     gerente = getattr(daemon, "_hotkey_manager", None)
     eixos = getattr(gerente, "eixos_do_gesto", None)
     if not callable(eixos):
@@ -2553,7 +1926,6 @@ def _dizer_o_gatilho_do_jogo(
 
 
 def _esquecer_os_eventos_do_jogo(daemon: Any, target_uniq: str | None = None) -> None:
-    """O fim da sessão do pad (ou do jogo, sem ``target_uniq``): gatilho, envelope, limiar zeram."""
     from hefesto_dualsense4unix.daemon.subsystems.gatilho_do_jogo import esquecer_o_gatilho
     from hefesto_dualsense4unix.integrations.envelope_da_haptica import esquecer_o_envelope
 
@@ -2563,11 +1935,6 @@ def _esquecer_os_eventos_do_jogo(daemon: Any, target_uniq: str | None = None) ->
 
 
 def _esquecer_o_limiar_do_udp(store: Any, target_uniq: str | None) -> None:
-    """O `TriggerThreshold` que o mod do jogo pediu sai com o jogo.
-
-    D-2511-O-LIMIAR-DO-UDP-VALE-SO-ENQUANTO-O-JOGO-ESTA-EM-CENA: com ``target_uniq`` só o limiar
-    daquele controle volta a zero; sem ele, o de todos. Nunca levanta.
-    """
     try:
         if target_uniq is None:
             limpar = getattr(store, "clear_udp_trigger_thresholds", None)
@@ -2583,11 +1950,6 @@ def _esquecer_o_limiar_do_udp(store: Any, target_uniq: str | None) -> None:
 
 
 def _bater_os_eventos_do_jogo(daemon: Any) -> None:
-    """O gatilho e a háptica do jogo no tique: o atraso do teto, a batida e o jogo que fechou.
-
-    Quando o jogo em cena sai ou troca (`appid_em_cena`, o que o autoswitch lê para o
-    `jogo.fechou`), quem tinha gatilho ou intensidade recebe o zero. Nunca levanta.
-    """
     from hefesto_dualsense4unix.daemon.subsystems.gatilho_do_jogo import bater_o_gatilho
     from hefesto_dualsense4unix.integrations.envelope_da_haptica import bater_o_envelope
 
@@ -2605,12 +1967,6 @@ def _bater_os_eventos_do_jogo(daemon: Any) -> None:
 
 
 def o_pad_da_peca_muda_repousa(device: Any, leitor: Any) -> bool:
-    """A peça calou ou o Modo acessível vale: o pad repousa, só a vibração do jogo segue.
-
-    Uma pergunta por causa, sem relógio e sem gravar «calado»: `a_peca_calou` e `ACESSIVEL.vale`
-    (D-0312-O-MODO-ACESSIVEL-CALA-O-CONTROLE-PARA-O-JOGO); o pad que nasce no modo já repousa.
-    Vale para o P1 (`dispatch_gamepad`) e do P2 ao P4 (`CoopManager.forward_all`). Nunca levanta.
-    """
     from hefesto_dualsense4unix.core.acessivel import ACESSIVEL
     from hefesto_dualsense4unix.core.physical_report_reader import (
         a_peca_calou,
@@ -2644,12 +2000,6 @@ _TRAVA_SEM_DONO = threading.RLock()
 
 
 def trava_da_entrada(daemon: Any) -> threading.RLock:
-    """A trava do caminho da entrada deste daemon: o fio da entrada e o tique repassam um por vez.
-
-    O caminho (mistura, remapeamento e escrita no pad, do P1 ao P4) tem dois chamadores, o fio
-    que o aperto acorda e o tique do laço; a trava os põe em fila, e nenhum dos dois espera o
-    laço asyncio.
-    """
     trava = getattr(daemon, _ATRIBUTO_DA_TRAVA_DA_ENTRADA, None)
     if trava is not None:
         return cast(threading.RLock, trava)
@@ -2671,12 +2021,6 @@ def dispatch_gamepad(
     *,
     manter: bool = True,
 ) -> None:
-    """O pad do P1: a manutenção (só no laço) e o caminho da entrada ao pad virtual.
-
-    ``manter=False`` é o fio da entrada: só o caminho (mistura, remapeamento e escrita), sem
-    o aviso da troca de modo, a vibração e os eventos do jogo. O caminho roda sob a
-    :func:`trava_da_entrada` e não toca disco, processo nem o laço asyncio.
-    """
     if manter:
         _avisar_troca_de_modo(daemon)
         bater_a_vibracao(daemon)
@@ -2761,7 +2105,6 @@ def dispatch_gamepad(
 
 
 def _dedos_do_toque(estado: Any) -> list[tuple[int, int, int]]:
-    """Os dedos apoiados como `(identidade, x, y)`, do `TouchState` do leitor."""
     pontos = tuple(getattr(estado, "pontos", ()) or ())
     if pontos:
         return [(int(p.identidade), int(p.x), int(p.y)) for p in pontos]
@@ -2779,11 +2122,6 @@ def aplicar_o_toque(
     l2: int,
     r2: int = 0,
 ) -> tuple[frozenset[str], int]:
-    """O touchpad da peça `uniq` vira botões (zonas) ou cursor. Nunca levanta.
-
-    O cursor segue o ajuste do cursor dos analógicos (precisão, permanência, clique travado).
-    Fora do foco do jogo (`toque_do_computador`) a rota cede: o nó solta e o sistema move e clica.
-    """
     try:
         if not uniq:
             return botoes, l2
@@ -2840,7 +2178,6 @@ def aplicar_o_toque(
 
 
 def _largar_o_clique(daemon: Any, uniq: str) -> None:
-    """O clique da peça `uniq` sai do botão do cursor, se o nó existe. Nunca levanta."""
     cursor = getattr(daemon, "_cursor_do_toque", None)
     if not cursor:
         return
@@ -2849,7 +2186,6 @@ def _largar_o_clique(daemon: Any, uniq: str) -> None:
 
 
 def _conferir_o_cursor_do_toque(daemon: Any, store: Any) -> None:
-    """O nó do cursor só fica de pé enquanto alguma peça o quer. Nunca levanta."""
     from hefesto_dualsense4unix.core import roteador_de_movimento as roteador
 
     try:
@@ -2867,7 +2203,6 @@ _RETIDO_JA_DITO: set[str] = set()
 
 
 def _primario_da_hora(daemon: Any) -> str | None:
-    """O `primary_uniq` do INSTANTE, sem entrar na conta das réplicas da sessão."""
     uniq = getattr(getattr(daemon, "controller", None), "primary_uniq", None)
     return uniq if isinstance(uniq, str) and uniq else None
 
@@ -2880,7 +2215,6 @@ def apply_game_mic(
     mudo: bool | None = None,
     solta: bool = False,
 ) -> bool | None:
-    """Leva ao dono o pedido do microfone do jogo. `True` = aplicado."""
     from hefesto_dualsense4unix.core.events import EventTopic
     from hefesto_dualsense4unix.daemon.subsystems.luz_do_mic import chave_do_mic
 
@@ -2913,7 +2247,6 @@ def apply_game_mic(
 
 
 def ralos_do_mic(daemon: Any, alvo: Callable[[], str | None]) -> dict[str, Any]:
-    """Os dois ralos do microfone de UM pad virtual; `alvo` diz o controle na hora."""
     luz_entregue_a: set[str] = set()
 
     def _luz(valor: int | None) -> bool | None:
@@ -2936,7 +2269,6 @@ def ralos_do_mic(daemon: Any, alvo: Callable[[], str | None]) -> dict[str, Any]:
 
 
 def soltar_o_cursor_do_toque(daemon: Any) -> None:
-    """Destrói o cursor do toque da sessão, se houver. Idempotente."""
     cursor = getattr(daemon, "_cursor_do_toque", None)
     if cursor is None:
         return
@@ -2947,7 +2279,6 @@ def soltar_o_cursor_do_toque(daemon: Any) -> None:
 
 
 def _rotulo_do_jogador(coop: Any, player: Any) -> str:
-    """O ``N`` do ``jogador_N_uinput``: o número da carta, como o nome e a lâmpada."""
     indice = getattr(player, "player_index", None)
     if not isinstance(indice, int) or isinstance(indice, bool):
         return "?"
@@ -2964,7 +2295,6 @@ _ATRIBUTO_DO_NUMERO_DO_JOGO = "_numero_que_o_jogo_escreveu"
 
 
 def _marcas_do_numero_do_jogo(daemon: Any) -> dict[str, tuple[int | None, int | None]] | None:
-    """O ``{uniq: (jogo, hefesto)}`` deste daemon, criado na primeira consulta."""
     marcas = getattr(daemon, _ATRIBUTO_DO_NUMERO_DO_JOGO, None)
     if isinstance(marcas, dict):
         return marcas
@@ -2977,7 +2307,6 @@ def _marcas_do_numero_do_jogo(daemon: Any) -> dict[str, tuple[int | None, int | 
 
 
 def _o_numero_que_o_jogo_escreveu(daemon: Any, bits: Any, target_uniq: str) -> None:
-    """Diz no diário o número que o jogo escreveu nas lâmpadas, a cada mudança. Nunca levanta."""
     try:
         from hefesto_dualsense4unix.core.backend_pydualsense import (
             _endereco_mascarado,
@@ -3007,7 +2336,6 @@ def _o_numero_que_o_jogo_escreveu(daemon: Any, bits: Any, target_uniq: str) -> N
 
 
 def _esquecer_o_numero_do_jogo(daemon: Any, target_uniq: str | None) -> None:
-    """O fim da sessão do pad zera a marca: o próximo jogo é dito desde a primeira escrita."""
     if target_uniq is None:
         return
     marcas = getattr(daemon, _ATRIBUTO_DO_NUMERO_DO_JOGO, None)
@@ -3016,8 +2344,6 @@ def _esquecer_o_numero_do_jogo(daemon: Any, target_uniq: str | None) -> None:
 
 
 class ApertosVistos:
-    """A contagem de apertos que um pad virtual já recebeu, por par (leitor, pad)."""
-
     __slots__ = ("contagem", "leitor", "pad", "pronto_em")
 
     def __init__(self) -> None:
@@ -3035,7 +2361,6 @@ class ApertosVistos:
         apertos: Any,
         apertados: frozenset[str],
     ) -> frozenset[str]:
-        """Os nomes que foram apertados E soltos desde a última entrega."""
         contagem = apertos if isinstance(apertos, dict) else {}
         mesmo_par = (
             leitor is self.leitor and pad is self.pad and pronto_em == self.pronto_em
@@ -3058,7 +2383,6 @@ _OS_DO_EDGE = frozenset(BOTOES_DO_EDGE.values())
 
 
 def _os_do_edge(state: Any) -> frozenset[str]:
-    """As traseiras e os Fn do Edge que o estado do primário leu do hidraw dele."""
     apertados = getattr(state, "buttons_pressed", None)
     if not isinstance(apertados, frozenset):
         return frozenset()
@@ -3068,7 +2392,6 @@ def _os_do_edge(state: Any) -> frozenset[str]:
 def _apertos_do_primario(
     daemon: Any, device: Any, buttons_pressed: frozenset[str]
 ) -> tuple[frozenset[str], frozenset[str]]:
-    """(os botões de agora, os que já soltaram), lidos do retrato do primário."""
     try:
         leitor = getattr(getattr(daemon, "controller", None), "_evdev", None)
         if leitor is None or not leitor.is_available():
@@ -3099,15 +2422,6 @@ _SELOS_DOS_PERFIS: dict[str, tuple[float, Any]] = {}
 
 
 def _selo_do_que_vale(nome: str | None) -> Any:
-    """A chave dos mapas memoizados das barras e dos degraus: o ``maquina.json`` e o PERFIL.
-
-    :func:`_motores_do_perfil_ativo` e :func:`_politicas_do_perfil_ativo` se chaveiam pelo nome
-    do perfil ativo e por este selo. Só o da máquina não bastava: o degrau que se clica numa
-    coluna da aba 05 grava no perfil ATIVO, que segue com o mesmo nome, e o «Aplicar» não passa
-    por :func:`esquecer_motores_do_perfil`; a tela dizia Máximo e o motor seguia em Padrão até
-    o daemon reiniciar. O arquivo do perfil é relido no máximo uma vez por segundo, como o da
-    máquina: o FF do jogo chega a centenas de Hz. Nunca levanta.
-    """
     maquina = _selo_da_maquina_a_cada_segundo()
     if nome is None:
         return (maquina, None)
@@ -3145,8 +2459,6 @@ class _AcionadorAberto:
 
 
 class PonteDosAcionadores:
-    """Lê os acionadores declarados e diz, por controle, os botões que as teclas deles seguram."""
-
     def __init__(self, *, raiz: Any = None, abrir: Callable[[str], Any] | None = None,
                  relogio: Callable[[], float] | None = None) -> None:
         from hefesto_dualsense4unix.utils.maquina import abrir_o_aparelho_de_entrada
@@ -3163,7 +2475,6 @@ class PonteDosAcionadores:
         self._em_jogo = False
 
     def andar(self, declarados: Any, jogo_em_foco: Callable[[], bool]) -> None:
-        """Um tique: larga o que saiu da declaração, procura o que falta, lê e prende/solta."""
         vivos = {k: v for k, v in declarados.items()
                  if isinstance(k, str) and getattr(v, "teclas", None)} if isinstance(
                      declarados, dict) else {}
@@ -3192,7 +2503,6 @@ class PonteDosAcionadores:
             self._prender(aberto, self._em_jogo)
 
     def apertados(self, controle: object) -> frozenset[str]:
-        """Os botões que as teclas dos acionadores deste controle seguram agora."""
         from hefesto_dualsense4unix.core.remapeamento_de_botao import GATILHOS, chave
 
         alvo = chave(controle)
@@ -3211,7 +2521,6 @@ class PonteDosAcionadores:
         return frozenset(botoes)
 
     def parar(self) -> None:
-        """Solta e fecha todo aparelho aberto. Idempotente."""
         for chave in list(self._abertos):
             self._fechar(chave)
 
@@ -3249,7 +2558,6 @@ class PonteDosAcionadores:
             logger.info("acionador_aberto", evento=aparelho.evento, nome=aparelho.nome)
 
     def _ler(self, chave: str) -> None:
-        """Lê a fila; no ``SYN_DROPPED``, descarta até o ``SYN_REPORT`` e relê o kernel."""
         aberto = self._abertos[chave]
         try:
             while (ev := aberto.dispositivo.read_one()) is not None:
@@ -3294,7 +2602,6 @@ _ATRIBUTO_DA_PONTE = "_ponte_dos_acionadores"
 
 
 def ponte_dos_acionadores(daemon: Any) -> PonteDosAcionadores | None:
-    """A ponte do daemon, criada só quando há acionador declarado (sem declaração, custo zero)."""
     ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
     if isinstance(ponte, PonteDosAcionadores):
         return ponte
@@ -3307,11 +2614,6 @@ def ponte_dos_acionadores(daemon: Any) -> PonteDosAcionadores | None:
 
 
 def andar_os_acionadores(daemon: Any) -> None:
-    """Um tique da ponte, pela declaração viva do daemon (o ``machine.declare`` a troca).
-
-    Roda uma vez por volta do laço do serviço, antes do pad e do co-op, com ou sem pad e com o
-    leitor do controle mudo: o prender e o soltar pelo foco do jogo não dependem da entrada.
-    """
     ponte = ponte_dos_acionadores(daemon)
     if ponte is None:
         return
@@ -3321,7 +2623,6 @@ def andar_os_acionadores(daemon: Any) -> None:
 
 
 def com_os_acionadores(daemon: Any, uniq: object, botoes: frozenset[str]) -> frozenset[str]:
-    """Os botões do controle ``uniq`` somados aos que os acionadores dele seguram."""
     ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
     if not isinstance(ponte, PonteDosAcionadores):
         return botoes
@@ -3330,10 +2631,6 @@ def com_os_acionadores(daemon: Any, uniq: object, botoes: frozenset[str]) -> fro
 
 
 def gatilhos_dos_acionadores(daemon: Any, uniq: object, l2: int, r2: int) -> tuple[int, int]:
-    """O L2 e o R2 que uma tecla do acionador segura vão inteiros (o gatilho do pad é eixo).
-
-    Só a tecla: o gatilho apertado pela mão segue com a força da mão, e a troca dele vem depois.
-    """
     from hefesto_dualsense4unix.core.remapeamento_de_botao import FORCA_CHEIA, GATILHOS
 
     ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
@@ -3343,36 +2640,18 @@ def gatilhos_dos_acionadores(daemon: Any, uniq: object, l2: int, r2: int) -> tup
 
 
 def parar_os_acionadores(daemon: Any) -> None:
-    """Solta e fecha os acionadores (o modo saiu do pad virtual ou o daemon está parando)."""
     ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
     if isinstance(ponte, PonteDosAcionadores):
         ponte.parar()
 
 
 def _decisao_do_arme(daemon: Any) -> str | None:
-    """A decisão que deixa o arme do PRÓPRIO jogo recriar o pad com a autoridade dele, ou None.
-
-    O arme (`launch_env.arm_launch_profile`) abre `game_signal.o_arme_do_proprio_jogo` só
-    quando a autoridade é do appid dele e nenhum outro jogo está vivo; aqui se confere de
-    novo que a autoridade `game` de agora é desse appid.
-    """
     from hefesto_dualsense4unix.daemon.subsystems.game_signal import decisao_do_arme
 
     return decisao_do_arme(daemon)
 
 
-
 def _parar_o_pad_do_p1(daemon: DaemonProtocol, device: Any) -> None:
-    """O pad do P1 para sem esperar o broker, e só a parada do daemon espera.
-
-    O-P1-E-O-GADGET-TARDIO-DESCEM-PELA-FILA-DA-DESCIDA-01 (25/10/2026): o `stop`
-    do pad termina a descida do gadget no próprio fio, e quem para o P1 roda no
-    laço do tique (a troca de ordem do co-op, a recriação do `start`, a promoção
-    ao uhid, a IPC que desliga, o mouse que liga); com o broker preso, a entrada
-    de todos parava ~4 s. A descida vai à fila (`uhid_gamepad.parar_fora_do_tique`),
-    que guarda a ordem do MAC e do serial; a parada do daemon espera, porque nada
-    depois da parada espera a fila por ele.
-    """
     if _daemon_parando(daemon):
         device.stop()
         return
@@ -3382,8 +2661,6 @@ def _parar_o_pad_do_p1(daemon: DaemonProtocol, device: Any) -> None:
 
 
 class _PassoDoP1:
-    """O passo que segue o P1, com a chave que o faz único no pedido."""
-
     def __init__(self, chave: object, passo: Callable[[str], None]) -> None:
         self.chave = chave
         self.passo = passo
@@ -3395,13 +2672,6 @@ class _PassoDoP1:
 def seguir_o_p1_uma_vez(
     contexto: OP1QueNasce, chave: object, passo: Callable[[str], None]
 ) -> None:
-    """O que segue o P1 que nasce, uma vez por pedido, com o desfecho de verdade.
-
-    O-GESTO-QUE-PEDE-O-P1-RESPONDE-QUANDO-ELE-EXISTE-01 (25/10/2026): o pedido igual
-    em voo se junta ao primeiro (`start_gamepad_emulation_desfecho` devolve o que
-    nasce), e o passo dele, de mesma `chave`, já está no pedido: roda uma vez, no
-    tique em que o pad se instala (:func:`fechar_o_p1_que_nasceu`).
-    """
     if any(isinstance(p, _PassoDoP1) and p.chave == chave for p in contexto.depois):
         return
     contexto.depois.append(_PassoDoP1(chave, passo))
@@ -3410,7 +2680,6 @@ def seguir_o_p1_uma_vez(
 def vibrar_o_externo(
     daemon: DaemonProtocol, motor: Any, uniq: str, weak: int, strong: int
 ) -> tuple[int, int] | None:
-    """O rumble do jogo no controle de fora, pelo nó dele, com a força do controle que recebe."""
     try:
         mult_fraco, mult_forte = _mults_por_motor(daemon, time.monotonic(), uniq)
     except Exception:
@@ -3429,15 +2698,12 @@ _ATRIBUTO_DA_LUZ_DE_FORA = "_luz_do_jogo_nos_de_fora"
 
 @dataclass
 class _LuzDeFora:
-    """O controle de fora em que o jogo acendeu o número: o nó, o retrato de antes e o último."""
-
     hidraw: str
     retrato: dict[str, int]
     numero: int | None = None
 
 
 def _o_numero_do_jogo(daemon: Any, bits: Any, target_uniq: str) -> None:
-    """O número que o jogo acendeu no pad: dito no diário e levado ao controle de fora."""
     _o_numero_que_o_jogo_escreveu(daemon, bits, target_uniq)
     _o_numero_do_jogo_no_controle_de_fora(daemon, bits, target_uniq)
 
@@ -3466,11 +2732,6 @@ def _e_um_dualsense_aberto(daemon: Any, target_uniq: str) -> bool:
 
 
 def _o_numero_do_jogo_no_controle_de_fora(daemon: Any, bits: Any, target_uniq: str) -> None:
-    """D-0211-A-LUZ-DE-JOGADOR-E-DO-JOGO: fora da autoridade do Hefesto (o mesmo portão do
-    backend), as luzes de jogador do controle de fora mostram o número que o jogo acendeu no pad
-    virtual dele, e o retrato de antes volta no fim da sessão. O DualSense recebe pelo backend.
-    O desenho sem lâmpada não é número e não apaga o que o controle mostra
-    (D-2311-O-ZERO-DO-JOGO-NAO-APAGA-O-NUMERO)."""
     try:
         if getattr(daemon, "display_authority", "unknown") == "daemon":
             return
@@ -3508,7 +2769,6 @@ def _o_numero_do_jogo_no_controle_de_fora(daemon: Any, bits: Any, target_uniq: s
 
 
 def _esquecer_o_numero_e_a_luz_de_fora(daemon: Any, target_uniq: str | None) -> None:
-    """O fim da sessão do pad zera a marca do número e devolve as luzes do controle de fora."""
     _esquecer_o_numero_do_jogo(daemon, target_uniq)
     if target_uniq is None:
         return
@@ -3531,7 +2791,6 @@ __all__ = [
     "EMU_DESLIGADO",
     "EMU_FALHOU",
     "EMU_JA_ESTAVA",
-    "EMU_RECUSADO_STEAM_INPUT",
     "LAUNCH_RECONCILE_INTERVAL_SEC",
     "ORIGENS_GESTO_DO_USUARIO",
     "ORIGENS_QUE_PASSAM_COM_O_JOGO",
@@ -3587,7 +2846,6 @@ __all__ = [
 
 
 def _o_p1_e_do_de_fora(daemon: Any) -> bool:
-    """O pad do P1 é de um controle de fora: o estado vazio do posto não vai a ele."""
     from hefesto_dualsense4unix.daemon.subsystems.coop import o_p1_e_do_de_fora
 
     return o_p1_e_do_de_fora(daemon)

@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""O QUE CADA GESTO DO CONTROLE FAZ: o vocabulário, o de fábrica e a tabela.
-
-:data:`GESTOS` (os seis, com o nome do ``HotkeyManager`` e as peças do mapa), :data:`ACOES` (token
-para grupo e rótulo, a lista da tela), :data:`PADRAO` (o de fábrica; o PS + L3 faz «Nada») e
-:func:`tabela` (o de fábrica com a declaração do ``maquina.json`` por cima, a única leitura da tela
-e do daemon). :func:`conferir_o_script` guarda o arquivo escolhido. A tabela é da máquina, não do
-perfil (``D-2909-OS-GESTOS-SAO-DA-MAQUINA``). Puro: sem daemon, sem GTK, sem disco além do
-``stat`` do script. A história: `docs/research/o-porque-dos-modulos.md`.
-"""
 from __future__ import annotations
 
 import os
@@ -21,8 +12,6 @@ from hefesto_dualsense4unix.core import acoes_de_botao as _botao
 
 @dataclass(frozen=True)
 class Gesto:
-    """Um dos seis gestos: a chave do ``maquina.json`` e quem o detecta."""
-
     chave: str
     numero: int
     nome_no_gerente: str
@@ -120,13 +109,6 @@ VARIAVEL_DO_TRANSPORTE = "HEFESTO_TRANSPORTE"
 
 @dataclass(frozen=True)
 class EscolhaDoGesto:
-    """O que um gesto faz agora. ``declarada`` separa a escolha do usuário do de fábrica.
-
-    O PS sozinho precisa da diferença: sem declaração, quem manda é o degrau
-    antigo da máquina (``DaemonConfig.ps_button_action``, o do ambiente e do
-    ``daemon.reload``), e não o de fábrica desta tabela.
-    """
-
     faz: str
     script: str | None = None
     declarada: bool = False
@@ -156,7 +138,6 @@ def _ocupado(declarados: Mapping[str, Any], chave: str) -> bool:
 
 
 def onde_nasce_a_trava(maquina: Any) -> str | None:
-    """O PS + Triângulo, ou o primeiro gesto novo livre se ele já tem um ato gravado."""
     declarados = _declarados(maquina)
     if not _ocupado(declarados, "ps_triangle"):
         return "ps_triangle"
@@ -173,7 +154,6 @@ def fabrica_da_maquina(maquina: Any) -> dict[str, str]:
 
 
 def tabela(maquina: Any) -> dict[str, EscolhaDoGesto]:
-    """Gesto -> o que ele faz: o de fábrica, a declaração da máquina por cima, o novo em «Nada»."""
     declarados = _declarados(maquina)
     fabrica = fabrica_da_maquina(maquina)
     fora: dict[str, EscolhaDoGesto] = {}
@@ -195,18 +175,11 @@ def de_fabrica(chave: str, maquina: Any = None) -> bool:
 
 
 def removido(maquina: Any, chave: str) -> bool:
-    """O gesto de fábrica que o usuário tirou da tabela (``removido: true`` no ``maquina.json``)."""
     declarado = _declarados(maquina).get(chave)
     return declarado is not None and _campo(declarado, "removido") is True
 
 
 def gestos_ativos(maquina: Any) -> dict[str, Gesto]:
-    """Os gestos com combo que valem agora: os de fábrica não removidos e os outros declarados.
-
-    É a FONTE dos combos do detector (`HotkeyManager._combos_configurados`) e das linhas da
-    tabela da tela. O PS sozinho não entra: ele não é combo, e o dono dele é a linha PS de
-    «Os botões no computador».
-    """
     declarados = _declarados(maquina)
     fabrica = fabrica_da_maquina(maquina)
     fora = {c: g for c, g in TODOS_OS_GESTOS.items()
@@ -217,7 +190,6 @@ def gestos_ativos(maquina: Any) -> dict[str, Gesto]:
 
 
 def combos_ativos(maquina: Any) -> dict[str, tuple[str, ...]]:
-    """Gesto -> os botões dele, só dos que valem agora (:func:`gestos_ativos`)."""
     return {c: g.botoes for c, g in gestos_ativos(maquina).items()}
 
 
@@ -229,14 +201,12 @@ def combos_do_ato(maquina: Any, token: str) -> list[tuple[str, ...]]:
 
 
 def botao_livre(maquina: Any, botao: str) -> bool:
-    """O botão pode virar gesto novo agora? Não se for proibido, nem se um gesto ativo o usa."""
     if botao in BOTOES_PROIBIDOS or botao not in BOTOES_DA_ESCOLHA:
         return False
     return all(botao not in g.botoes for g in gestos_ativos(maquina).values())
 
 
 def gesto_do_botao(botao: str) -> str | None:
-    """A chave do gesto que o PS + ``botao`` forma: o de fábrica ou o novo; ``None`` se não há."""
     for chave, g in TODOS_OS_GESTOS.items():
         if g.botoes == ("ps", botao):
             return chave
@@ -244,18 +214,15 @@ def gesto_do_botao(botao: str) -> str | None:
 
 
 def rotulo(token: str) -> str:
-    """O texto da tela para o token; o token cru se ele não existir (defeito à vista)."""
     par = ACOES.get(token)
     return par[1] if par else token
 
 
 def nome_do_script(caminho: str | None) -> str:
-    """O nome do arquivo, que é o rótulo da opção do script escolhido."""
     return os.path.basename(caminho or "") or rotulo(SCRIPT)
 
 
 def rotulo_da_escolha(escolha: EscolhaDoGesto) -> str:
-    """O que a lista mostra: o rótulo do ato, ou o nome do arquivo do script."""
     if escolha.faz == SCRIPT and escolha.script:
         return nome_do_script(escolha.script)
     return rotulo(escolha.faz)
@@ -267,12 +234,10 @@ if len(_POR_ROTULO) != len(ACOES):  # pragma: no cover
 
 
 def token_do_rotulo(texto: str) -> str | None:
-    """O token do texto que a lista mandou; ``None`` quando não é um rótulo fixo."""
     return _POR_ROTULO.get((texto or "").strip())
 
 
 def por_grupo() -> list[tuple[str, list[str]]]:
-    """``[(grupo, [rótulo, …]), …]`` na ordem da tela — o que o gerador desenha."""
     fora: list[tuple[str, list[str]]] = []
     for _token, (grupo, texto) in ACOES.items():
         if fora and fora[-1][0] == grupo:
@@ -283,7 +248,6 @@ def por_grupo() -> list[tuple[str, list[str]]]:
 
 
 def saidas_sem_gesto(escolhas: Mapping[str, EscolhaDoGesto]) -> list[str]:
-    """As saídas de emergência que nenhum gesto faz, em tokens."""
     feitas = {e.faz for e in escolhas.values()}
     return [s for s in SAIDAS_DE_EMERGENCIA if s not in feitas]
 
@@ -299,7 +263,6 @@ CAMINHO_INVALIDO = "o caminho não é absoluto"
 
 
 def conferir_o_script(caminho: str, *, uid: int | None = None) -> str | None:
-    """``None`` quando o arquivo pode rodar; senão, o motivo em uma frase."""
     if not isinstance(caminho, str) or "\0" in caminho or not caminho:
         return CAMINHO_INVALIDO
     if not os.path.isabs(caminho) or len(caminho) > MAXIMO_DO_CAMINHO:

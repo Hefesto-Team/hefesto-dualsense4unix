@@ -1,9 +1,3 @@
-"""As métricas contam o que a página promete.
-
-O coletor lia contadores que ninguém escrevia. Aqui os produtores são os reais
-(`IpcServer`, `EventBus`, `UdpHandler`, `StateStore`) e nenhum contador é semeado
-à mão: o que a página `docs/usage/metrics.md` promete tem de subir sozinho.
-"""
 from __future__ import annotations
 
 import json
@@ -61,7 +55,6 @@ def _coletar(store: StateStore, bus: EventBus | None = None, controller: Any = N
 async def test_um_pedido_daemon_status_sobe_a_serie_do_ipc(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """(1) Um `daemon.status` pelo `_dispatch` faz a série `{method,status="ok"}` valer 1."""
     servidor, store = _servidor_de_ipc(tmp_path, monkeypatch)
     pedido = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "daemon.status"}).encode()
 
@@ -76,7 +69,6 @@ async def test_um_pedido_daemon_status_sobe_a_serie_do_ipc(
 async def test_o_pedido_que_falha_conta_como_erro_e_o_desconhecido_nao_conta(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O handler que levanta soma `erro`; o método inventado não abre série nova."""
     servidor, store = _servidor_de_ipc(tmp_path, monkeypatch)
 
     async def estoura(_params: dict[str, Any]) -> dict[str, Any]:
@@ -96,7 +88,6 @@ async def test_o_pedido_que_falha_conta_como_erro_e_o_desconhecido_nao_conta(
 
 
 def test_um_publish_sobe_a_serie_do_topico() -> None:
-    """(2) O `publish` conta o tópico, com ou sem assinante."""
     bus = EventBus()
     bus.publish(EventTopic.BATTERY_CHANGE, 80)
     bus.publish(EventTopic.BATTERY_CHANGE, 79)
@@ -109,7 +100,6 @@ def test_um_publish_sobe_a_serie_do_topico() -> None:
 
 
 def test_um_pacote_udp_valido_sobe_o_accepted() -> None:
-    """(3) O pacote que passa do limitador soma `{result="accepted"}`."""
     fc = FakeController(transport="usb")
     fc.connect()
     store = StateStore()
@@ -132,12 +122,6 @@ def _porta_livre() -> int:
 
 
 def _ler_metricas(porta: int) -> str:
-    """Lê até o servidor fechar: quem fecha primeiro fica com a porta em TIME_WAIT.
-
-    O cliente que fecha antes (o `urllib` faz isso quando já leu o `Content-Length`)
-    deixa o TIME_WAIT do lado dele e o teste não prova nada, então aqui o cliente
-    espera o FIN do servidor e só então fecha.
-    """
     with socket.create_connection(("127.0.0.1", porta), timeout=5) as conexao:
         conexao.sendall(b"GET /metrics HTTP/1.0\r\n\r\n")
         pedacos: list[bytes] = []
@@ -161,7 +145,6 @@ def _ctx(porta: int) -> DaemonContext:
 async def test_dois_starts_na_mesma_porta_com_conexao_aceita_entre_eles(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """(4) O `allow_reuse_address` vale no bind: a porta em TIME_WAIT sobe de novo."""
     monkeypatch.delenv(ENV_METRICS_PORT, raising=False)
     porta = _porta_livre()
     ctx = _ctx(porta)
@@ -184,8 +167,6 @@ async def test_dois_starts_na_mesma_porta_com_conexao_aceita_entre_eles(
 
 
 class _DoisControles:
-    """Dublê de backend com duas entradas, no formato do `describe_controllers`."""
-
     def describe_controllers(self) -> list[dict[str, object]]:
         return [
             {"index": 0, "connected": True, "transport": "usb", "battery_pct": 85,
@@ -196,7 +177,6 @@ class _DoisControles:
 
 
 def test_dois_controles_saem_em_duas_linhas_de_bateria_uma_por_jogador() -> None:
-    """(5) Uma linha de bateria e de conexão por jogador, não só a do topo."""
     payload = _coletar(StateStore(), controller=_DoisControles())
 
     assert re.findall(r'^hefesto_battery_pct\{jogador="(\d)"\} (-?\d+)$', payload, re.M) == [
@@ -208,7 +188,6 @@ def test_dois_controles_saem_em_duas_linhas_de_bateria_uma_por_jogador() -> None
 
 
 def test_o_numero_do_jogador_e_o_slot_da_sessao_quando_ele_existe() -> None:
-    """O rótulo é o do cartão «Controle N»: o slot da sessão vence a posição."""
     registro = SimpleNamespace(
         slot_for=lambda uniq, assign=False: {"aabbcc000001": 4, "aabbcc000002": 1}[uniq]
     )
@@ -226,8 +205,6 @@ def test_o_numero_do_jogador_e_o_slot_da_sessao_quando_ele_existe() -> None:
 
 
 def test_sem_controle_conectado_sai_uma_linha_so_com_bateria_desconhecida() -> None:
-    """A lista de «ao menos um item» do backend vira `jogador="1"`, conexão 0 e bateria -1."""
-
     class _Vazio:
         def describe_controllers(self) -> list[dict[str, object]]:
             return [{"connected": False, "transport": None, "is_primary": False}]

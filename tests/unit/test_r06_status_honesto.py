@@ -1,26 +1,3 @@
-"""R-06 item 3 (auditoria 23/07) — "configurada" ≠ "EFETIVA".
-
-A allowlist do Steam Input ficou inerte por meses e ninguém percebeu porque as
-duas perguntas viviam coladas numa frase só: o appid ESTAVA no arquivo, o guard
-de VDF o respeitava, e mesmo assim o daemon seguia escondendo o hidraw do
-controle físico — o jogo não via DualSense nenhum. Um status honesto precisa
-medir a segunda pergunta, não deduzi-la da primeira.
-
-- `broker.hidraw_broker.physical_nodes_exposure` mede: cada hidraw de DualSense
-  FÍSICO está legível pelo uid de quem usa agora? (varredura read-only, sem
-  root, sem falar com o broker — quem chama roda como esse usuário e é a permissão DO USUÁRIO
-  que decide);
-- a aba Emulação passa a dizer as duas coisas na mesma linha.
-
-NOTA DATADA — 13/09/2026 (RESTOS-DA-ONDA-DOIS-01). A segunda metade caducou em
-duas etapas: a FRASES-E-DICAS-03 tirou a efetiva da tela, e sem a efetiva nada vivo
-lia o valor — a janela GTK desta linha saiu em 06/09 (`D-0609-GTK-LEVA-INTEIRA`),
-e o cartão da Steam na aba 07 só o passava a `markup_status_steam_input`, que o
-ignorava. A leitura da interface virou `_steam_input_excecoes` (só a lista) e
-parou de varrer os hidraw. A primeira metade continua: quem mede o físico
-exposto é `physical_nodes_exposure`, e o `doctor.sh` pergunta a ele.
-"""
-
 from __future__ import annotations
 
 from tests.conftest import exigir_gi_real
@@ -33,7 +10,6 @@ import pytest
 
 pytest.importorskip("gi")
 
-from hefesto_dualsense4unix.app.actions import emulation_actions as ea
 from hefesto_dualsense4unix.broker import hidraw_broker as hb
 
 
@@ -70,23 +46,5 @@ class TestExposicaoDoFisico:
         assert hb.physical_nodes_exposure(
             1000, sys_class_hidraw=str(tmp_path / "nao-existe")
         ) == {}
-
-
-class _LabelFalso:
-    def __init__(self) -> None:
-        self.markup = ""
-
-    def set_markup(self, markup: str) -> None:
-        self.markup = markup
-
-
-class _Aba(ea.EmulationActionsMixin):
-    """Só o que o refresh do status toca."""
-
-    def __init__(self, label: _LabelFalso) -> None:
-        self._label = label
-
-    def _get(self, nome: str) -> Any:
-        return self._label if nome == "emulation_steam_input_status_label" else None
 
 

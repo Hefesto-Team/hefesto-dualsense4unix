@@ -1,5 +1,3 @@
-"""A faixa do Wi-Fi se lê do NetworkManager, sem varrer — CADA-FAIXA-TEM-DONO-01 (item 2)."""
-
 from __future__ import annotations
 
 import logging
@@ -16,7 +14,6 @@ INTERFACE_PCI = "wlp3s0"
 
 
 def _canais_pelo_padrao(centro_mhz: int, largura_mhz: int) -> tuple[int, int]:
-    """A tabela do padrão como dado: o canal `k` do Bluetooth mora em `2402 + k` MHz."""
     dentro = [
         k for k in range(79)
         if centro_mhz - largura_mhz / 2 <= 2402 + k <= centro_mhz + largura_mhz / 2
@@ -25,8 +22,6 @@ def _canais_pelo_padrao(centro_mhz: int, largura_mhz: int) -> tuple[int, int]:
 
 
 class NetworkManagerDeMentira:
-    """O barramento de sistema com um NetworkManager de mentira, que CONTA o que lhe pedem."""
-
     def __init__(self, dispositivos: dict[str, dict[str, Any]] | None = None, *,
                  responde: bool = True) -> None:
         self.dispositivos = dispositivos or {}
@@ -70,8 +65,6 @@ def _um_wifi(interface: str, mhz: int, largura: int | None) -> NetworkManagerDeM
 
 
 def _sys_de_mentira(raiz: Path) -> tuple[str, str]:
-    """`/sys/class/net` com um Wi-Fi USB debaixo de `4-1.2:1.0` e um Wi-Fi PCI; devolve
-    `(raiz_net, nó USB)`."""
     no = raiz / "usb4" / "4-1" / "4-1.2"
     (no / "4-1.2:1.0").mkdir(parents=True)
     pci = raiz / "pci0000:00" / "0000:03:00.0"
@@ -153,5 +146,4 @@ def test_nunca_varre_e_nunca_le_o_ssid_nem_o_endereco(tmp_path: Path) -> None:
 
 
 def test_sob_a_suite_o_barramento_de_verdade_nao_abre() -> None:
-    """Sem barramento por argumento, a guarda do `bluez_dbus` vale: a suíte não lê a rede real."""
     assert fw.ler_as_redes() is None

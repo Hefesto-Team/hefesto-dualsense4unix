@@ -1,5 +1,3 @@
-"""O `pw-loopback` com dono — um nó ligado a outro, por chave, e quem fecha."""
-
 from __future__ import annotations
 
 import atexit
@@ -33,14 +31,6 @@ _MATAR: Callable[[int, int], None] = os.kill
 
 
 class _Lancador:
-    """O fio de vida longa de onde sai todo `pw-loopback`.
-
-    O ``PR_SET_PDEATHSIG`` do ``lancar_filho`` dispara quando morre o FIO que fez o
-    ``fork``, não o processo. Os gestos da janela correm cada um num fio que acaba com o
-    gesto, e o laço lançado ali morreria junto: todo laço nasce neste fio, que só acaba
-    com o processo, e o kernel recolhe os laços quando ele cai por qualquer meio.
-    """
-
     def __init__(self) -> None:
         self._pedidos: queue.Queue[
             tuple[Sequence[str], concurrent.futures.Future[subprocess.Popen[bytes]]]
@@ -49,7 +39,6 @@ class _Lancador:
         self._fio: threading.Thread | None = None
 
     def lancar(self, argv: Sequence[str]) -> subprocess.Popen[bytes]:
-        """Lança `argv` preso ao processo. Levanta o que o ``Popen`` levantar."""
         self._garantir_o_fio()
         futuro: concurrent.futures.Future[subprocess.Popen[bytes]] = concurrent.futures.Future()
         self._pedidos.put((argv, futuro))
@@ -76,7 +65,6 @@ _LANCADOR = _Lancador()
 
 
 def _ler_o_processo(proc: Path) -> tuple[list[str], int, str, int] | None:
-    """`(argv, pai, início, dono)` do processo em `proc`, ou `None` se ele sumiu ou não se lê."""
     try:
         argv = (proc / "cmdline").read_bytes().decode("utf-8", "replace").split("\0")
         stat = (proc / "stat").read_text(encoding="utf-8", errors="replace")
@@ -91,7 +79,6 @@ def _ler_o_processo(proc: Path) -> tuple[list[str], int, str, int] | None:
 
 
 def _e_do_hefesto(pai: int, raiz: Path) -> bool:
-    """O pai é este processo ou outro vivo do Hefesto (janela ou serviço)?"""
     if pai == os.getpid():
         return True
     lido = _ler_o_processo(raiz / str(pai)) if pai > 1 else None
@@ -105,13 +92,6 @@ def varrer_orfaos(
     uid: int | None = None,
     matar: Callable[[int, int], None] | None = None,
 ) -> list[int]:
-    """Recolhe os `pw-loopback` desta família que ficaram sem o pai do Hefesto.
-
-    Só cai o processo do mesmo usuário, de nome ``pw-loopback`` e ``--name hefesto-<família>-…``,
-    cujo pai não é mais processo do Hefesto, e o PID é lido duas vezes antes do sinal. O PID 1,
-    este processo e o pai dele nunca levam sinal. ``raiz`` e ``matar`` vazios valem o ``/proc`` e o
-    ``os.kill`` de produção, lidos na hora da varredura. Devolve os PIDs recolhidos.
-    """
     raiz = _PROC if raiz is None else raiz
     matar = _MATAR if matar is None else matar
     dono = os.getuid() if uid is None else uid
@@ -150,8 +130,6 @@ def _e_um_laco_da_familia(argv: list[str], prefixo: str) -> bool:
 
 
 class Lacos:
-    """As laçadas de UMA família, guardadas por chave (normalmente o `uniq`)."""
-
     def __init__(
         self,
         familia: str,
@@ -159,11 +137,6 @@ class Lacos:
         raiz: Path | None = None,
         matar: Callable[[int, int], None] | None = None,
     ) -> None:
-        """Nasce sem varrer: guarda a `raiz` do `/proc` e o `matar` da varredura de quem a cria.
-
-        Criar a família no nível do módulo é o caso comum; a varredura de órfãos corre uma vez, no
-        primeiro uso da família pelo processo (:meth:`recolher_orfaos`), nunca no import.
-        """
         self.familia = familia
         self._vivos: dict[str, subprocess.Popen[bytes]] = {}
         self._pedidos: dict[str, dict[str, object]] = {}
@@ -175,7 +148,6 @@ class Lacos:
         _FAMILIAS.append(self)
 
     def recolher_orfaos(self) -> list[int]:
-        """Recolhe os laços órfãos desta família agora, com a `raiz` e o `matar` de quem a criou."""
         with self._trava_da_varredura:
             try:
                 return varrer_orfaos(self.familia, raiz=self._raiz, matar=self._matar)
@@ -183,7 +155,6 @@ class Lacos:
                 self._varrida = True
 
     def _recolher_no_primeiro_contato(self) -> None:
-        """Varre uma vez; o fio que chega durante a varredura aguarda o fim da varredura."""
         if self._varrida:
             return
         with self._trava_da_varredura:
@@ -195,7 +166,6 @@ class Lacos:
                 self._varrida = True
 
     def esta_ligado(self, chave: str) -> bool:
-        """Esta laçada está de pé AGORA? Pergunta ao processo, não à lembrança."""
         if not chave:
             return False
         self._recolher_no_primeiro_contato()
@@ -209,7 +179,6 @@ class Lacos:
             return False
 
     def ligados(self) -> tuple[str, ...]:
-        """As chaves com laçada de pé, em ordem ESTÁVEL."""
         self._recolher_no_primeiro_contato()
         with self._trava:
             vivos = [c for c, p in self._vivos.items() if p.poll() is None]
@@ -226,7 +195,6 @@ class Lacos:
         canais: int = 1,
         mapa: str = "[ MONO ]",
     ) -> bool:
-        """Abre a laçada. `True` = de pé."""
         if not chave or not captura:
             return False
         if _CARA_DE_ENDERECO.search(chave):
@@ -263,7 +231,6 @@ class Lacos:
         return True
 
     def desligar(self, chave: str) -> bool:
-        """Fecha a laçada. `True` = havia uma e a laçada morreu."""
         with self._trava:
             proc = self._vivos.pop(chave, None)
             self._pedidos.pop(chave, None)
@@ -278,7 +245,6 @@ class Lacos:
         return True
 
     def destino_de(self, chave: str) -> str | None:
-        """O destino pedido para a laçada de pé; ``None`` quando não há laçada."""
         if not self.esta_ligado(chave):
             return None
         with self._trava:
@@ -286,7 +252,6 @@ class Lacos:
         return str(pedido.get("destino") or "") if pedido is not None else None
 
     def seguir(self, chave: str, destino: str) -> bool:
-        """A laçada de pé passa a tocar em ``destino``. ``True`` = trocou agora."""
         atual = self.destino_de(chave)
         if atual is None or atual == destino:
             return False
@@ -298,19 +263,16 @@ class Lacos:
         return self.ligar(chave, **pedido)  # type: ignore[arg-type]
 
     def alternar(self, chave: str, *, captura: str, **kw: object) -> bool:
-        """Liga se estava desligada, desliga se estava ligada. Devolve o estado NOVO."""
         if self.esta_ligado(chave):
             self.desligar(chave)
             return False
         return self.ligar(chave, captura=captura, **kw)  # type: ignore[arg-type]
 
     def desligar_todos(self) -> int:
-        """Fecha tudo desta família e devolve quantas eram."""
         return sum(1 for chave in list(self._vivos) if self.desligar(chave))
 
 
 def fechar_tudo() -> int:
-    """Fecha as laçadas de TODAS as famílias. Registrado no `atexit` abaixo."""
     return sum(familia.desligar_todos() for familia in _FAMILIAS)
 
 

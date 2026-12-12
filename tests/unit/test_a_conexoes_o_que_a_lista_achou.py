@@ -1,5 +1,3 @@
-"""A seção Rádio e Adaptadores faz o que diz — A-CONEXOES-O-QUE-A-LISTA-DO-USUARIO-ACHOU-01."""
-
 from __future__ import annotations
 
 import re
@@ -22,7 +20,6 @@ TECLADO = "aa:bb:cc:00:00:7e"
 
 @pytest.fixture()
 def diario(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A trava e o diário numa pasta de teste — nunca os de verdade, em ``/run``."""
     monkeypatch.setenv(diario_do_radio.ENV_TRAVA, str(tmp_path / "radio.lock"))
     caminho = tmp_path / "radio-diario.jsonl"
     monkeypatch.setenv(diario_do_radio.ENV_DIARIO, str(caminho))
@@ -35,7 +32,6 @@ def relogio() -> rm.Relogio:
 
 
 def _mundo(controles: int, adaptadores: int = 3) -> rm.RadioDeMentira:
-    """``controles`` DualSense ligados na sala, com ``adaptadores`` na mesa."""
     radio = rm.RadioDeMentira(adaptadores=(SALA, QUARTO, VARANDA)[:adaptadores])
     for aparelho in QUATRO[:controles]:
         radio.pareado(SALA, aparelho)
@@ -64,7 +60,6 @@ def _central(dono: bd.LeitorDoBluez, mundo: rm.RadioDeMentira, relogio: rm.Relog
 
 @pytest.fixture()
 def mesa(diario: Path, relogio: rm.Relogio) -> Iterator[Any]:
-    """Uma fábrica de mesas: ``mesa(controles, adaptadores)`` → (mundo, dono, central)."""
     abertos: list[bd.DonoVivo] = []
 
     def montar(controles: int, adaptadores: int = 3) -> tuple[Any, ...]:
@@ -83,7 +78,6 @@ def mesa(diario: Path, relogio: rm.Relogio) -> Iterator[Any]:
 def test_o_mover_move_qualquer_um_dos_quatro_em_qualquer_mesa(
     mesa: Any, relogio: rm.Relogio, controles: int, adaptadores: int
 ) -> None:
-    """De 1 a 4 controles, cada um deles, com 2 e 3 adaptadores: ele chega, os"""
     for posicao in range(controles):
         mundo, _dono, central = mesa(controles, adaptadores)
         quem = QUATRO[posicao]
@@ -103,7 +97,6 @@ def test_o_mover_move_qualquer_um_dos_quatro_em_qualquer_mesa(
 def test_ligado_o_gesto_do_usuario_nao_faz_nada_e_por_isso_o_produto_desliga_antes(
     mesa: Any, relogio: rm.Relogio
 ) -> None:
-    """O passo c1, medido: com o controle ligado, o PS + Create se perde."""
     mundo, _dono, _ = mesa(1)
     mundo.segurar_ps_create(VERMELHO)
     assert mundo.gestos_perdidos == [VERMELHO]
@@ -115,12 +108,10 @@ def test_ligado_o_gesto_do_usuario_nao_faz_nada_e_por_isso_o_produto_desliga_ant
 
 
 def test_o_controle_nao_volta_sozinho_para_a_origem(mesa: Any, relogio: rm.Relogio) -> None:
-    """O passo c2: *«muda de adaptador, fica um tempo, e volta para o anterior»*."""
     mundo, dono, _ = mesa(2)
     voltou: list[str] = []
 
     def onde_esta(u: str) -> str:
-        """O ``HID_PHYS`` — e o controle que, mal chega, tenta voltar sozinho."""
         if not voltou and mundo.fisicos[VERMELHO].conectado_em == QUARTO:
             voltou.append(mundo.voltar_sozinho(VERMELHO) or "ficou")
         return mundo.onde_esta(u)
@@ -140,7 +131,6 @@ def test_o_controle_nao_volta_sozinho_para_a_origem(mesa: Any, relogio: rm.Relog
 
 
 def test_um_adaptador_so_nao_tem_para_onde_mover(mesa: Any, relogio: rm.Relogio) -> None:
-    """Com um adaptador só, mover para ele mesmo é «já estava», e nada se escreve."""
     mundo, _dono, central = mesa(4, adaptadores=1)
 
     feito = central.mover(AZUL, SALA)
@@ -151,9 +141,6 @@ def test_um_adaptador_so_nao_tem_para_onde_mover(mesa: Any, relogio: rm.Relogio)
 
 
 def test_o_teclado_se_move_sem_desenho_de_dualsense(mesa: Any, relogio: rm.Relogio) -> None:
-    """O passo c3: mover um TECLADO. Ele também desliga e sai da sala antes, e
-    o movimento publica a classe dele — é pela classe que a tela sabe que não é um
-    DualSense, e não pede PS + Create (o resto do item 2 é da tela, abaixo)."""
     mundo, dono, central = mesa(1)
     mundo.pareado(SALA, TECLADO, classe=rm.CLASSE_DE_TECLADO)
     dono._fotografar()
@@ -173,7 +160,6 @@ def test_o_teclado_se_move_sem_desenho_de_dualsense(mesa: Any, relogio: rm.Relog
 def test_o_conectar_mostra_chegando_quem_volta_pelo_pareamento_antigo(
     mesa: Any, relogio: rm.Relogio, controles: int
 ) -> None:
-    """A foto 2 da lista: o «Conectar» procurando na Direita, e quem usa liga o"""
     mundo, _dono, central = mesa(controles)
     do_usuario = QUATRO[controles - 1]
     mundo.desligar(do_usuario)
@@ -190,7 +176,6 @@ def test_o_conectar_mostra_chegando_quem_volta_pelo_pareamento_antigo(
 
 
 def test_o_conectar_ainda_pareia_quem_segura_ps_create(mesa: Any, relogio: rm.Relogio) -> None:
-    """O caminho de sempre continua: um controle novo, em modo de parear, chega"""
     mundo, _dono, central = mesa(3)
     mundo.fisicos[ROXO] = rm.Fisico(ROXO, rm.CLASSE_DE_CONTROLE)
     rm.o_usuario_pareia(relogio, mundo, central, ROXO)
@@ -202,13 +187,6 @@ def test_o_conectar_ainda_pareia_quem_segura_ps_create(mesa: Any, relogio: rm.Re
 
 
 def test_o_nome_que_o_usuario_deu_vai_junto_no_mover(diario: Path, relogio: rm.Relogio) -> None:
-    """O passo a2: *«O nome renomeado não aparece»*. O BlueZ guarda o ``Alias``
-    POR OBJETO — um por adaptador —, e o mover criava um objeto novo com o nome
-    de fábrica. O nome dado vai junto.
-
-    MORDIDA: tire o ``_dar_o_nome`` do :meth:`_parear_e_conferir` — o quarto
-    fica com «DualSense Wireless Controller» e esta régua reprova.
-    """
     mundo = rm.RadioDeMentira()
     mundo.pareado(SALA, VERMELHO, nome="Vermelhinho")
     mundo.pareado(SALA, AZUL)
@@ -230,7 +208,6 @@ def test_o_nome_que_o_usuario_deu_vai_junto_no_mover(diario: Path, relogio: rm.R
 
 
 def _no_ar(u: str, adaptador: str, ponte: str | None = None) -> dict[str, Any]:
-    """Um controle do ``state["controllers"]`` como o daemon o publica."""
     return {"uniq": rm.uniq(u), "transport": "bt", "connected": True,
             "adaptador": adaptador, "ponte_do_radio": ponte}
 
@@ -246,7 +223,6 @@ def _plano(controles: list[dict[str, Any]], adaptadores: tuple[str, ...],
 
 
 def test_quatro_num_adaptador_so_pedem_equilibrar_ate_dois_um_um() -> None:
-    """Os passos b4 e b5: os quatro num adaptador, dois vazios ao lado, e"""
     tres = (SALA, QUARTO, VARANDA)
     mesa = [_no_ar(u, SALA) for u in QUATRO]
     primeira = _plano(mesa, tres)
@@ -274,7 +250,6 @@ def test_quatro_num_adaptador_so_pedem_equilibrar_ate_dois_um_um() -> None:
 def test_dois_adaptadores_equilibram_pela_diferenca(
     na_sala: int, no_quarto: int, propoe: bool
 ) -> None:
-    """De 1 a 4 controles em dois adaptadores: propõe quando a diferença é de"""
     mesa = ([_no_ar(u, SALA) for u in QUATRO[:na_sala]]
             + [_no_ar(u, QUARTO) for u in QUATRO[na_sala:na_sala + no_quarto]])
     ordem = _plano(mesa, (SALA, QUARTO))
@@ -286,7 +261,6 @@ def test_um_adaptador_so_nao_propoe_nada() -> None:
 
 
 def test_quem_sai_para_equilibrar_e_o_ultimo_sem_som() -> None:
-    """O som de quem já tem fica onde está: sai o último que chegou SEM ponte,"""
     mesa = [_no_ar(VERMELHO, SALA), _no_ar(AZUL, SALA), _no_ar(VERDE, SALA),
             _no_ar(ROXO, SALA, "som")]
     ordem = _plano(mesa, (SALA, QUARTO))
@@ -294,7 +268,6 @@ def test_quem_sai_para_equilibrar_e_o_ultimo_sem_som() -> None:
 
 
 def test_as_pontes_alem_do_limite_continuam_na_frente() -> None:
-    """Três pontes num adaptador que comporta duas: a ordem é a das pontes, e"""
     mesa = [_no_ar(VERMELHO, SALA, "som"), _no_ar(AZUL, SALA, "som"),
             _no_ar(VERDE, SALA, "haptica"), _no_ar(ROXO, SALA)]
     ordem = _plano(mesa, (SALA, QUARTO, VARANDA), n_max=2)
@@ -304,8 +277,6 @@ def test_as_pontes_alem_do_limite_continuam_na_frente() -> None:
 
 
 def test_a_central_publica_a_proposta_de_equilibrar(mesa: Any, relogio: rm.Relogio) -> None:
-    """A proposta chega ao ``state_full["radio_central"]`` — é a proposta que acende a
-    lâmpada e dá o que perguntar ao «Equilibrar» (o resto é da tela, abaixo)."""
     *_, central = mesa(4)
     publicado = central.publicar([_no_ar(u, SALA) for u in QUATRO])
     assert publicado["proposta"] is not None
@@ -320,7 +291,6 @@ NOMES_DA_TELA = ("Esquerda", "Direita", "Centro")
 
 
 def _id(endereco: str) -> str:
-    """O id da tela: 12 hex em maiúsculas, a forma do `_mac` do pacote."""
     return endereco.replace(":", "").upper()
 
 
@@ -350,7 +320,6 @@ def a08(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 def _montar(a08: Any, monkeypatch: pytest.MonkeyPatch, *, adaptadores: int = 3,
             aparelhos: tuple[Any, ...] = ()) -> None:
-    """O BlueZ e o `maquina.json` da mesa declarada, com ``adaptadores`` deles."""
     from hefesto_dualsense4unix.interface.pacotes import em_fundo
     from hefesto_dualsense4unix.integrations.bluez_dbus import AdaptadorDoBluez
     from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
@@ -369,7 +338,6 @@ def _montar(a08: Any, monkeypatch: pytest.MonkeyPatch, *, adaptadores: int = 3,
 
 def _estado(onde: dict[str, int], *, pontes: dict[str, str] | None = None,
             central: dict[str, Any] | None = None) -> dict[str, Any]:
-    """``onde`` = {controle: índice do adaptador}; o daemon publica cada um."""
     pontes = pontes or {}
     return {
         "controllers": [
@@ -409,10 +377,6 @@ def _linha(a08: Any, cena: dict[str, Any], quem: str) -> str:
 def test_a_lotacao_conta_as_pontes_e_nao_os_controles(
     a08: Any, monkeypatch: pytest.MonkeyPatch, quantos: int
 ) -> None:
-    """O item 4, MEDIDO: não é defeito de conta. A foto 3 mostra três
-
-    Prova da D-0212-O-ADAPTADOR-NASCE-ABERTO-COM-UMA-BARRA-DE-LOTACAO.
-    """
     _montar(a08, monkeypatch)
     onde = {c: 1 for c in QUATRO[:quantos]}
     cena = _cena(a08, _estado(onde))
@@ -443,7 +407,6 @@ def test_a_lotacao_conta_as_pontes_e_nao_os_controles(
 def test_os_controles_amontoados_acendem_a_lampada_e_o_equilibrar_tem_o_que_perguntar(
     a08: Any, monkeypatch: pytest.MonkeyPatch, quantos: int
 ) -> None:
-    """Os passos b4 e b5: com 2, 3 ou 4 controles na Direita e o Centro vazio,"""
     from hefesto_dualsense4unix.integrations import plano_de_radio
 
     _montar(a08, monkeypatch)
@@ -468,7 +431,6 @@ def test_os_controles_amontoados_acendem_a_lampada_e_o_equilibrar_tem_o_que_perg
 
 
 def test_sem_proposta_o_equilibrar_treme(a08: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """2/1/1 é o equilíbrio: sem proposta, o botão treme (R8) e nada acende."""
     _montar(a08, monkeypatch)
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 0, VERDE: 1, ROXO: 2}))
     assert cena["proposta"] is None
@@ -486,13 +448,6 @@ def _esperando(aparelho: str, destino: int, **kw: Any) -> dict[str, Any]:
 def test_o_teclado_esperando_nao_pede_ps_create_nem_veste_dualsense(
     a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O passo c3: mover um TECLADO pedia «segure PS + Create» e mostrava o
-    desenho do DualSense. A linha dele agora tem o desenho do teclado e nenhum
-    gesto inventado — a pergunta antes de mover já disse o que fazer.
-
-    MORDIDA: faça ``gesto_de_parear`` devolver sempre o ``SEGURE`` — o teclado
-    volta a pedir PS + Create e esta régua reprova.
-    """
     _montar(a08, monkeypatch)
     central = {"movimentos": [_esperando(TECLADO, 2, e_controle=False,
                                          classe=rm.CLASSE_DE_TECLADO, modalias="",
@@ -528,7 +483,6 @@ def test_cada_controle_diz_o_gesto_do_modelo_dele(a08: Any, modalias: str, gesto
 
 
 def test_o_outro_aparelho_nao_vira_o_outro(a08: Any) -> None:
-    """«Depois, ponha o outro para parear» era a frase do tipo «outro»."""
     assert a08._como_se_pareia({"tipo": "outro"}) == "Depois, ponha o aparelho para parear."
     assert a08._como_se_pareia({"tipo": "caixa"}) == "Depois, ponha a caixa de som para parear."
 
@@ -536,7 +490,6 @@ def test_o_outro_aparelho_nao_vira_o_outro(a08: Any) -> None:
 def test_o_teclado_de_baixo_consumo_tem_o_desenho_do_teclado(
     a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O passo b7: o «BT5.0 Keyboard» não mostrava o teclado. Ele é de baixo"""
     aparelhos = (
         _objeto(0, TECLADO, nome="BT5.0 Keyboard", conectado=True, icone="input-keyboard"),
         _objeto(1, "aa:bb:cc:00:00:6d", nome="Mouse", conectado=False, rssi=-50,
@@ -563,9 +516,6 @@ def test_o_teclado_de_baixo_consumo_tem_o_desenho_do_teclado(
 
 
 def test_o_vizinho_que_o_sistema_reconhece_mostra_o_desenho_dele(a08: Any) -> None:
-    """O rótulo da pista do rádio vizinho: declarado, o tipo dele; lido pelo kernel, o desenho
-    do que ele leu; sem ninguém que saiba, a interrogação, que é o botão do «O que é?»
-    (D-0212-O-RADIO-SEM-NOME-VIRA-LINHA-E-GANHA-O-DESCOBRIR) — e a antena nunca."""
     cena = {"lugares": [{"id": "L1", "nome": "Sala"}], "aparelhos": [], "vizinhos": [
         {"id": "046d:c52b", "tipo": "", "nome": "", "sugestao": "Teclado",
          "sugestao_tipo": "teclado", "lido": "Teclado"},
@@ -585,7 +535,6 @@ def test_o_vizinho_que_o_sistema_reconhece_mostra_o_desenho_dele(a08: Any) -> No
 def test_o_nome_segue_o_controle_e_o_numero_segue_o_daemon(
     a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O passo a2: *«O vermelho era P4, reconectou como P3, e a tela mostrava o"""
     aparelhos = (
         _objeto(0, VERMELHO, nome="Vermelhinho", conectado=True),
         _objeto(2, VERMELHO, nome="Reserva", conectado=False),
@@ -612,7 +561,6 @@ def test_o_nome_segue_o_controle_e_o_numero_segue_o_daemon(
 def test_renomear_escreve_o_nome_em_todo_adaptador_que_conhece_o_controle(
     diario: Path, monkeypatch: pytest.MonkeyPatch, a08: Any
 ) -> None:
-    """O nome vai para TODOS os objetos do controle — senão o adaptador em que"""
     mundo = rm.RadioDeMentira()
     mundo.pareado(SALA, VERMELHO, nome="Reserva")
     mundo.pareado(QUARTO, VERMELHO, host=False)
@@ -630,7 +578,6 @@ def test_renomear_escreve_o_nome_em_todo_adaptador_que_conhece_o_controle(
 def test_quem_voltou_pelo_pareamento_antigo_pisca_no_adaptador_em_que_chegou(
     a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O movimento «chegou» pelo pareamento antigo tem o destino ONDE ele"""
     _montar(a08, monkeypatch)
     chegou = {"aparelho": ROXO, "destino": ADAPTADORES_DA_TELA[0], "estado": "chegou",
               "passo": "fim", "motivo": cr.MOTIVO_PELO_PAREAMENTO_ANTIGO, "origens": [],
@@ -646,7 +593,6 @@ def test_quem_voltou_pelo_pareamento_antigo_pisca_no_adaptador_em_que_chegou(
 def test_com_um_adaptador_so_a_caixa_nasce_e_fica_aberta(
     a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Com um conector só, a área fica sempre aberta."""
     _montar(a08, monkeypatch, adaptadores=1)
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 0}))
     unico = cena["lugares"][0]
@@ -671,14 +617,6 @@ def test_com_um_adaptador_so_a_caixa_nasce_e_fica_aberta(
 def test_a_ordem_que_o_usuario_arrasta_fica_gravada(
     a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Segurar a área do conector e arrastar muda a ordem entre
-    eles: o gesto grava a ordem no adaptador, pelo ENDEREÇO (o dono do nome
-    dele, desde 28/09/2026 — antes era o ``gui_prefs``, pelo lugar), e a sala
-    nasce nessa ordem.
-
-    MORDIDA: tire o ``_na_ordem_do_usuario`` do ``cena_do_radio`` — a sala volta à
-    ordem do BlueZ e esta régua reprova.
-    """
     from hefesto_dualsense4unix.utils.maquina import carregar_maquina, ordem_dos_adaptadores
 
     _montar(a08, monkeypatch)
@@ -700,14 +638,6 @@ def test_a_ordem_que_o_usuario_arrasta_fica_gravada(
 def test_a_ordem_de_antes_vale_ate_o_usuario_arrastar_de_novo(
     a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A ordem arrastada antes de 28/09/2026 morava no ``gui_prefs``,
-    pela chave do LUGAR (A-ENTRADA-TEM-UM-REGISTRO-SO-01). Essa ordem vale, traduzida
-    pelos adaptadores da tela, sem ninguém escrever na leitura; o arrastar
-    seguinte a leva ao adaptador, pelo endereço, e a lista de lá sai.
-
-    MORDIDA: tire o ``_a_ordem_de_antes`` do ``_na_ordem_do_usuario`` — a sala nasce
-    na ordem do BlueZ, e a arrumação de quem usa se perde na atualização.
-    """
     from hefesto_dualsense4unix.app import gui_prefs
     from hefesto_dualsense4unix.utils.maquina import carregar_maquina, ordem_dos_adaptadores
 
@@ -728,10 +658,6 @@ def test_a_ordem_de_antes_vale_ate_o_usuario_arrastar_de_novo(
 def test_a_caixa_unica_nao_tem_seta_e_as_varias_se_arrastam(
     a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A caixa única não tem a seta (abriria e fecharia nada) nem se arrasta;
-
-    Prova da D-0212-O-ADAPTADOR-NASCE-ABERTO-COM-UMA-BARRA-DE-LOTACAO.
-    """
     for quantos in (1, 2, 3):
         _montar(a08, monkeypatch, adaptadores=quantos)
         cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 0}))
@@ -746,7 +672,6 @@ def test_a_caixa_unica_nao_tem_seta_e_as_varias_se_arrastam(
 def test_o_conectar_nasce_no_adaptador_de_menos_controles(
     a08: Any, monkeypatch: pytest.MonkeyPatch, quantos: int, adaptadores: int
 ) -> None:
-    """A foto 2: o chip do «Procurando» nascia na DIREITA, a dos três"""
     _montar(a08, monkeypatch, adaptadores=adaptadores)
     for cheio in range(adaptadores):
         cena = _cena(a08, _estado({c: cheio for c in QUATRO[:quantos]}))
@@ -756,7 +681,6 @@ def test_o_conectar_nasce_no_adaptador_de_menos_controles(
 def test_com_a_janela_aberta_o_chip_e_o_da_janela_e_o_outro_recusa(
     a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O adaptador em que a janela abriu passa a VARRER, e a D8 manda quem varre"""
     from hefesto_dualsense4unix.interface.pacotes import em_fundo
     from hefesto_dualsense4unix.integrations.bluez_dbus import AdaptadorDoBluez
 
@@ -784,8 +708,6 @@ def test_com_a_janela_aberta_o_chip_e_o_da_janela_e_o_outro_recusa(
 
 
 class _PonteDaCentralOcupada:
-    """O `radio.mover` com a central ocupada: o que o tratador real responde"""
-
     def __init__(self) -> None:
         self.pedidos: list[dict[str, Any]] = []
 
@@ -799,7 +721,6 @@ class _PonteDaCentralOcupada:
 def test_a_caixa_de_quem_espera_o_gesto_abre_sozinha(
     a08: Any, monkeypatch: pytest.MonkeyPatch, destino: int
 ) -> None:
-    """O «Segure PS + Create» mora na linha que espera, DENTRO da caixa do"""
     _montar(a08, monkeypatch)
     alvo = ADAPTADORES_DA_TELA[destino]
     mover = {"aparelho": VERMELHO, "destino": alvo, "estado": "esperando", "passo": "gesto",
@@ -821,16 +742,6 @@ OUTRO_CONTROLE = "aa:bb:cc:00:00:8b"
 def test_o_teclado_de_baixo_consumo_se_move_como_teclado(
     mesa: Any, relogio: rm.Relogio, controles: int
 ) -> None:
-    """O «BT5.0 Keyboard» de teste é de baixo consumo: sem ``Class``, com o ``Icon``
-    que o BlueZ deriva da ``Appearance``, e com hidraw pelo rádio como todo HID.
-    Ele se move como teclado — não vira controle, não espera o movimento de
-    DualSense, e chega.
-
-    MORDIDA: devolva ao ``_e_controle`` a pergunta ao kernel no lugar do ``Icon``
-    (*«o aparelho que tem hidraw no rádio é controle»*) — o teclado vira
-    controle, o CONFERIR espera um movimento que ele não tem, e esta régua
-    reprova.
-    """
     mundo, dono, central = mesa(controles)
     mundo.pareado(SALA, TECLADO_LE, classe=None, icone="input-keyboard", hid=True)
     dono._fotografar()
@@ -855,7 +766,6 @@ def test_o_teclado_de_baixo_consumo_se_move_como_teclado(
 def test_o_controle_que_o_daemon_nao_le_chega_pelo_hid_phys(
     mesa: Any, relogio: rm.Relogio, modalias: str, caminho: str
 ) -> None:
-    """O controle desconhecido da régua: é controle pela classe, e o daemon"""
     mundo, dono, central = mesa(2)
     if caminho == "mover":
         mundo.pareado(SALA, OUTRO_CONTROLE, modalias=modalias)
@@ -879,12 +789,6 @@ def test_o_controle_que_o_daemon_nao_le_chega_pelo_hid_phys(
 def test_o_dualsense_sem_movimento_medido_continua_esperando(
     mesa: Any, relogio: rm.Relogio
 ) -> None:
-    """A cura de cima não afrouxa o DualSense: o movimento dele o daemon mede, e
-    «não sei» (o ``SensorHub`` antes de fechar uma janela) não é «chegou».
-
-    MORDIDA: faça o ``_o_daemon_mede`` responder sempre que não — o DualSense
-    passa a chegar sem movimento nenhum, e esta régua reprova.
-    """
     mundo, _dono, central = mesa(2)
     central._movimento = lambda _u: None
     relogio.agendar(2.0, lambda: mundo.segurar_ps_create(VERMELHO))
@@ -898,7 +802,6 @@ def test_o_dualsense_sem_movimento_medido_continua_esperando(
 def test_o_teclado_de_baixo_consumo_esperando_tem_o_desenho_do_teclado(
     a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A linha de quem espera, pelo que a central leu: sem classe, o ``Icon``"""
     _montar(a08, monkeypatch)
     central = {"movimentos": [_esperando(TECLADO_LE, 2, e_controle=False, classe=None,
                                          icone="input-keyboard", modalias="", nome="")],
@@ -914,7 +817,6 @@ def test_o_teclado_de_baixo_consumo_esperando_tem_o_desenho_do_teclado(
 def test_a_lampada_aparece_sem_o_usuario_abrir_caixa_nenhuma(
     a08: Any, monkeypatch: pytest.MonkeyPatch, quantos: int
 ) -> None:
-    """O passo b5, pelo que quem usa VÊ: a lâmpada mora no corpo da caixa do"""
     from hefesto_dualsense4unix.integrations import plano_de_radio
 
     _montar(a08, monkeypatch)

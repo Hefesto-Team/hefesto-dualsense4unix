@@ -1,18 +1,3 @@
-"""O-GESTO-DE-GRAVAR-A-OPCAO-DIZ-QUANDO-FALHA-01 — toda linha da janela, a extensão junto.
-
-A recusa de gravar só aparecia nas linhas de rótulo à esquerda: o ``por_botao``, os ``jogos`` e as
-entradas com glifo são o miolo da janela da Toque e do Pareado, e ali o botão só piscava. A nota
-ficava depois de um gesto que gravou, e a extensão seguia no último arrastar de uma barra que a
-janela devolvera ao guardado.
-
-MORDIDAS (07/11/2026, executadas sobre a cura e devolvidas):
-- sem a nota na grade do ``por_botao``, no ``_linha_da_entrada`` ou nos ``jogos``:
-  ``test_todo_controle_diz_a_recusa_na_linha`` e ``test_os_jogos_dizem_a_recusa``;
-- sem limpar a recusa velha ao gravar a opção: ``test_a_nota_sai_quando_outro_gesto_grava[modo]``;
-- sem limpar ao gravar a chave: ``test_a_nota_sai_quando_outro_gesto_grava[chave]``;
-- sem ``_a_extensao_volta_ao_guardado``: ``test_a_barra_que_nao_gravou_devolve_a_extensao``;
-- sem o ``_desfazer_o_modo`` da recusa: ``test_o_modo_que_nao_gravou_devolve_a_extensao``.
-"""
 from __future__ import annotations
 
 import os
@@ -31,7 +16,7 @@ from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # no
     _Ponte,
     janela,
 )
-from tests.unit.test_toda_escolha_da_janela_da_extensao_grava_na_hora import (
+from tests.unit.apoio_toda_escolha_da_janela_da_extensao_grava_na_hora import (
     MOD,
     OPCOES,
     SUAVE,
@@ -57,7 +42,7 @@ def _sem_escrita(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(instalador.os, "replace", cheio)
 
 
-def _recusar(a07: Any, ctx: Any, ponte: _Ponte) -> None:  # noqa: F811
+def _recusar(a07: Any, ctx: Any, ponte: _Ponte) -> None:
     with pytest.raises(RuntimeError, match="não foi gravada"):
         a07.guardar_opcao_da_modificacao(
             ctx, {"v": f"{MOD}:touchpad", "evento": "change", "valor": "Suave"}, ponte)
@@ -65,7 +50,7 @@ def _recusar(a07: Any, ctx: Any, ponte: _Ponte) -> None:  # noqa: F811
 
 
 def test_todo_controle_diz_a_recusa_na_linha(
-    janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+    janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     a07, instalar, abrir = janela
     instalar(opcoes=_COM_A_ENTRADA)
@@ -102,7 +87,7 @@ def test_a_palavra_curta_diz_o_que_nao_aconteceu(frase: str, palavra: str) -> No
 
 @pytest.mark.parametrize("gesto", ["modo", "chave"])
 def test_a_nota_sai_quando_outro_gesto_grava(
-    janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch, gesto: str,  # noqa: F811
+    janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch, gesto: str,
 ) -> None:
     a07, instalar, abrir = janela
     instalar(opcoes=_COM_A_CHAVE, chave="ligada")
@@ -120,7 +105,7 @@ def test_a_nota_sai_quando_outro_gesto_grava(
 
 
 def test_a_barra_que_nao_gravou_devolve_a_extensao(
-    janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+    janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     a07, instalar, abrir = janela
     instalar(opcoes=OPCOES)
@@ -141,7 +126,7 @@ def test_a_barra_que_nao_gravou_devolve_a_extensao(
 
 
 def test_o_modo_que_nao_gravou_devolve_a_extensao(
-    janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+    janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     a07, instalar, abrir = janela
     instalar(opcoes=OPCOES)

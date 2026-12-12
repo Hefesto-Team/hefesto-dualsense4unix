@@ -1,100 +1,3 @@
-"""A cor do plástico bate na porta do BROKER — e não no nó escondido.
-
-A CURA ESTÁ APLICADA (29/08/2026): ``_perguntar_ao_hidraw`` entra por
-``abrir_hidraw``. **A mordida se prova arrancando-a**: troque o corpo da função
-pelo ``os.open(caminho, os.O_RDWR | os.O_NONBLOCK)`` de antes e as SEIS
-reprovam, a mordida 1 com ``cor is None`` — que é o "Não sei" dos dois cards
-que o usuário viu hoje.
-
-O DEFEITO, MEDIDO NO ENSAIO EM 29/08/2026
---------------------------------------------
-A queixa: os controles lá em cima ainda diziam todos «Não sei».
-
-Os dois cards da aba Controles dizem "Não sei" no lugar da cor, e não é o
-aparelho que se cala. Medido, com o daemon rodando e sem parar nada::
-
-    /dev/hidraw5  crw-------  root root   (DualSense, cabo)
-    /dev/hidraw6  crw-------  root root   (DualSense, cabo)
-    os.open direto ....... errno 13 (Permission denied), nos dois
-    ler_pelo_cabo(uniq) .. None, nos dois
-    broker (SCM_RIGHTS) .. fd O_RDWR servido, nos dois, nó `hidden`
-
-Os nós estão 0600 root:root porque **o Hefesto os esconde do JOGO** — é o
-BROKER-01 funcionando (``broker/hidraw_broker.py``, ``setfacl -b`` + ``chmod
-0600``). Não é bug de udev, não é firmware, não é o rádio: é o nosso próprio
-produto batendo na porta que o nosso próprio produto fechou.
-
-A CASA JÁ TINHA A PORTA, E O ENSAIO JÁ ENTRA POR ESSA PORTA
------------------------------------------------------------
-``scripts/ensaios/cor_do_plastico.py:651`` chama ``abrir_no_hidraw``
-(``scripts/ensaios/comum.py:346``), que é ``abrir_hidraw``
-(``integrations/hidraw_broker_client.py:400``): broker primeiro, ``open()``
-depois, e a porta usada sai DECLARADA no relatório.
-
-``integrations/cor_do_plastico.py:366`` faz ``os.open(caminho, O_RDWR |
-O_NONBLOCK)`` e nada mais. A ``A-PORTA-QUE-A-CASA-CONSTRUIU-01`` (15/08/2026)
-fechou esse buraco em ``scripts/`` — e ``test_a_porta_que_a_casa_construiu_01``
-varre só ``scripts/`` (``SCRIPTS = RAIZ / "scripts"``, linha 64). O porte da
-leitura para dentro do produto, em 22/08, reabriu o buraco no lado que a régua
-não olha.
-
-AS TRÊS MORDIDAS DESTE ARQUIVO
--------------------------------
-1. **a cor atravessa o nó escondido** — a principal: arrancado o caminho do
-   broker, ``ler_pelo_cabo`` volta a ``None`` e o card volta a "Não sei";
-2. **o ioctl sai NO fd que o broker serviu** — uma cura que peça o fd ao broker
-   e depois reabra por caminho mediria de novo o EACCES, com a porta certa no
-   relatório e o zero errado na tela;
-3. **a trava não afrouxa** — ``conferir_pedido`` continua conferindo os dois
-   bytes ANTES de qualquer porta se abrir; o par que RESETA o controle não
-   chega nem a pedir fd;
-A QUARTA MORDIDA NÃO ESTÁ AQUI, E O MOTIVO NÃO É PREGUIÇA
-----------------------------------------------------------
-A segunda metade do defeito é a MEMÓRIA: ninguém persiste o resultado, e o
-``SET_FEATURE`` se repete a cada abertura de tela. A memória não entra nesta leva
-porque **o campo tem outro dono**: a ``ONDA-CONEXOES-09`` (27/08) já decidiu o
-arquivo e a porta — ``maquina.json``, seção ``controles``, por
-``declarar_a_maquina`` — e escolheu o campo ``cor``. Há uma medição contra essa
-escolha, e a medição precisa ser resolvida por quem é dono daquela sprint, não por
-esta:
-
-    gravando no ``cor``, quem usa declara Cosmic Red -> clica "Não sei" (a entrada
-    some do arquivo, como tem de sumir) -> a leitura seguinte grava Cosmic Red
-    de volta. **O gesto do usuário é desfeito sem rastro.** A asserção "a cor lida
-    não apaga a cor declarada" não pega isso, porque ``None`` não é declaração:
-    é a ausência de declaração. Mesma classe do ``or "xbox"`` do ``external_mask.py``.
-
-O CUSTO DE NÃO TER A MEMÓRIA, medido: o ``SET_FEATURE`` sai **uma vez por
-controle por execução**, não por tique — ``mesa_viva`` e ``secao_controles``
-guardam a resposta em memória (``self._cache[uniq]``). É o mesmo comando de
-leitura pura que o ensaio manda nesta máquina de teste desde 27/08, com prova de vida
-antes e depois. Não é risco novo; é o comportamento que a permissão escondia.
-
-O QUE ESTE ARQUIVO **NÃO** PROVA: que o broker devolve o fd certo. Isso tem
-dono e testes próprios (``test_hidraw_broker_protocol.py``,
-``test_hidraw_broker_client.py``, ``test_hidraw_broker_open_fd.py``). O que
-estas mordidas provam é que **o produto pede por ali**.
-
-AS COSTURAS QUE A CURA PRECISA ABRIR
--------------------------------------
-Duas, e as duas já são padrão desta casa (``estado_do_grab`` tem as mesmas, em
-``hidraw_broker_client.py:483``)::
-
-    def _perguntar_ao_hidraw(
-        caminho: str,
-        pedido: bytes,
-        *,
-        abrir: Any = None,   # default: abrir_hidraw — a porta da casa
-        ioctl: Any = None,   # default: fcntl.ioctl
-    ) -> bytes | None:
-
-``ler_pelo_cabo`` não muda: o ``perguntar=`` que a função já tem continua sendo o
-ponto de injeção do transporte inteiro, e é por ele que estes testes entram.
-
-E o módulo novo da memória (mordida 4) tem de importar ``config_dir``
-**LAZY**, dentro da função, como ``identity._path`` faz e pela mesma razão: é
-o que preserva o ponto de monkeypatch dos testes.
-"""
 from __future__ import annotations
 
 import array
@@ -121,9 +24,8 @@ from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
     abrir_hidraw,
 )
 
-SERIAL_FORJADO = "ZZ9Y02Q0000000000"  # serial-de-mentira
+SERIAL_FORJADO = "ZZ9Y02Q0000000000"
 
-NAO_SEI = "Não sei"
 
 UNIQ = "aa:bb:cc:00:00:01"
 
@@ -131,7 +33,6 @@ HID_ID_DUALSENSE_NO_CABO = "0003:0000054C:00000CE6"
 
 
 def sysfs_de_mentira(no: str = "hidraw9") -> dict[str, Any]:
-    """Os três argumentos que ``alvo_do_controle`` já aceita, prontos."""
     uevent = (
         f"HID_ID={HID_ID_DUALSENSE_NO_CABO}\n"
         "HID_NAME=Sony Interactive Entertainment DualSense Wireless Controller\n"
@@ -146,8 +47,6 @@ def sysfs_de_mentira(no: str = "hidraw9") -> dict[str, Any]:
 
 
 class BrokerDeMentira:
-    """Serve um fd REAL, com o mesmo contrato do cliente de verdade."""
-
     def __init__(self, arquivo: Path | None) -> None:
         self._arquivo = arquivo
         self.pedidos: list[str] = []
@@ -167,13 +66,6 @@ class BrokerDeMentira:
 
 
 class AparelhoDeMentira:
-    """O ``ioctl`` do DualSense, com a resposta boa e a trava do lado de lá.
-
-    Ele RECUSA um descritor que não tenha vindo do broker — é assim que a
-    mordida 2 pega uma cura que peça o fd pela porta certa e depois reabra o
-    nó por caminho.
-    """
-
     def __init__(self, *, fds_aceitos: Any, serial: str = SERIAL_FORJADO) -> None:
         self.fds_aceitos = fds_aceitos
         self.serial = serial
@@ -196,7 +88,6 @@ class AparelhoDeMentira:
 
 
 def porta_do_broker(arquivo: Path) -> tuple[Any, BrokerDeMentira, AparelhoDeMentira]:
-    """``(perguntar, broker, aparelho)`` — o ensaio, com o nó ESCONDIDO."""
     broker = BrokerDeMentira(arquivo)
     aparelho = AparelhoDeMentira(fds_aceitos=_ConjuntoVivo(broker.servidos))
     abrir = partial(abrir_hidraw, cliente=broker)
@@ -210,8 +101,6 @@ def porta_do_broker(arquivo: Path) -> tuple[Any, BrokerDeMentira, AparelhoDeMent
 
 
 class _ConjuntoVivo:
-    """``x in conjunto`` sobre uma lista que ainda está sendo preenchida."""
-
     def __init__(self, fonte: list[int]) -> None:
         self._fonte = fonte
 
@@ -222,7 +111,6 @@ class _ConjuntoVivo:
 def test_mordida_1_com_o_no_escondido_a_cor_chega_pela_porta_do_broker(
     tmp_path: Path,
 ) -> None:
-    """O ensaio: nó 0600 root:root, daemon rodando, broker de pé."""
     arquivo = tmp_path / "hidraw9"
     arquivo.write_bytes(b"")
     perguntar, broker, aparelho = porta_do_broker(arquivo)
@@ -245,7 +133,6 @@ def test_mordida_1_com_o_no_escondido_a_cor_chega_pela_porta_do_broker(
 def test_mordida_1_sem_broker_a_porta_direta_continua_servindo(
     tmp_path: Path,
 ) -> None:
-    """Máquina sem broker (CI, checkout, install antigo) não pode regredir."""
     arquivo = tmp_path / "hidraw9"
     arquivo.write_bytes(b"")
     broker = BrokerDeMentira(None)
@@ -284,8 +171,6 @@ def test_mordida_1_sem_broker_a_porta_direta_continua_servindo(
 
 
 def test_mordida_1_as_duas_portas_fechadas_viram_nao_sei_e_nunca_levantam() -> None:
-    """``ler_pelo_cabo`` nunca levanta — nem quando a porta fecha dos dois lados."""
-
     def abrir_que_fecha(no: str, **_: Any) -> NoAberto:
         raise PortaFechadaError(
             errno.EACCES,
@@ -302,7 +187,6 @@ def test_mordida_1_as_duas_portas_fechadas_viram_nao_sei_e_nunca_levantam() -> N
 
 
 def test_mordida_2_o_ioctl_usa_o_descritor_que_veio_do_broker(tmp_path: Path) -> None:
-    """Pedir o fd pela porta certa e reabrir por caminho seria pior que hoje."""
     arquivo = tmp_path / "hidraw9"
     arquivo.write_bytes(b"")
     perguntar, broker, aparelho = porta_do_broker(arquivo)
@@ -318,7 +202,6 @@ def test_mordida_2_o_ioctl_usa_o_descritor_que_veio_do_broker(tmp_path: Path) ->
 
 
 def test_mordida_2_o_descritor_do_broker_e_fechado_ao_fim(tmp_path: Path) -> None:
-    """Um fd de hidraw cedido pelo broker root, vazado, fica órfão até o processo morrer."""
     arquivo = tmp_path / "hidraw9"
     arquivo.write_bytes(b"")
     perguntar, broker, _aparelho = porta_do_broker(arquivo)
@@ -341,7 +224,6 @@ def test_mordida_2_o_descritor_do_broker_e_fechado_ao_fim(tmp_path: Path) -> Non
 
 
 def test_mordida_3_o_par_que_reseta_nao_chega_nem_a_pedir_fd(tmp_path: Path) -> None:
-    """``[1, 1]`` RESETA o controle. Ele não abre porta, não pede fd, não sai."""
     arquivo = tmp_path / "hidraw9"
     arquivo.write_bytes(b"")
     broker = BrokerDeMentira(arquivo)
@@ -367,8 +249,6 @@ def test_mordida_3_o_par_que_reseta_nao_chega_nem_a_pedir_fd(tmp_path: Path) -> 
 
 
 def test_mordida_3_a_recusa_da_trava_ainda_vira_nao_sei_na_tela() -> None:
-    """Trava que mordeu é sucesso da trava e "Não sei" na tela — nunca crash."""
-
     def perguntar(_caminho: str, _pedido: bytes) -> bytes | None:
         raise PedidoRecusadoError("o par (1, 1) RESETA o controle")
 

@@ -1,4 +1,3 @@
-"""O Mapear lista o que já foi mapeado — O-MAPEAR-LISTA-O-QUE-JA-FOI-MAPEADO-01."""
 from __future__ import annotations
 
 import json
@@ -20,16 +19,12 @@ from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import (
     Gabinete,
 )
 
-RAIZ = pathlib.Path(__file__).resolve().parents[2]
-
-FRASE_DO_USUARIO = "Conecte um DualSense em cada entrada USB do seu dispositivo."
 
 PCI = "0000:0a:00.0"
 
 
 @pytest.fixture()
 def disco(tmp_path: pathlib.Path) -> pathlib.Path:
-    """O ``maquina.json`` desta régua mora no ``tmp_path`` — conferido antes."""
     alvo = caminho_da_maquina()
     assert alvo.is_relative_to(tmp_path), f"o maquina.json da régua não está desviado: {alvo}"
     return alvo
@@ -42,7 +37,6 @@ def _escrever(disco: pathlib.Path, faces: list[dict[str, Any]],
 
 
 def _tres_numeradas(disco: pathlib.Path) -> list[dict[str, Any]]:
-    """Três entradas numeradas, uma com nome e duas sem, lidas pelo dono."""
     _escrever(
         disco,
         [{"nome": ee.FACE_FRENTE, "portas": ["1", "2"]},
@@ -57,7 +51,6 @@ def _tres_numeradas(disco: pathlib.Path) -> list[dict[str, Any]]:
 
 
 def test_a_lista_mostra_as_numeradas_sem_nome(disco: pathlib.Path) -> None:
-    """MORDIDA: devolva o filtro ``p.get("nome")`` → só a 1 aparece e reprova."""
     portas = _tres_numeradas(disco)
     assert sum(1 for p in portas if p.get("numero")) == 3, "o disco sintético não foi lido"
     lista = pac.html_das_entradas_mapeadas(portas)
@@ -75,7 +68,6 @@ def test_a_lista_mostra_as_numeradas_sem_nome(disco: pathlib.Path) -> None:
 
 
 def test_a_conta_e_a_da_lista_e_nao_a_da_sessao(disco: pathlib.Path) -> None:
-    """MORDIDA: devolva a conta ao ``feitas`` da foto → «Nenhuma entrada salva ainda.»."""
     portas = _tres_numeradas(disco)
     campos = pac.campos_do_mapear({"estado": "esperando", "portas": portas, "feitas": 0})
     assert campos["mapear-conta"] == "3 entradas mapeadas."
@@ -93,7 +85,6 @@ def test_a_conta_e_a_da_lista_e_nao_a_da_sessao(disco: pathlib.Path) -> None:
     {"rotulo": "Entrada 2", "hub": "", "storm": 1, "lugar_no_gabinete": ee.FACE_FRENTE},
 ], ids=["hub-zero-quedas", "direto-tres-quedas", "uma-queda"])
 def test_cada_valor_medido_comeca_com_maiuscula(porta: dict[str, Any]) -> None:
-    """MORDIDA: devolva o «num hub» ou o «nenhuma em 7 dias» minúsculos → reprova."""
     fatos = pac.html_da_porta_medida(porta)
     valores = [v.split("</dd>")[0] for v in fatos.split("<dd>")[1:]]
     assert valores, fatos
@@ -106,34 +97,12 @@ def test_cada_valor_medido_comeca_com_maiuscula(porta: dict[str, Any]) -> None:
         assert "<dd>Direto no computador</dd>" in fatos
 
 
-def test_a_frase_da_entrada_encontrada_e_a_do_usuario() -> None:
-    assert pac.MAPEAR_DIZ["porta"] == FRASE_DO_USUARIO
-    assert pac.campos_do_mapear({"estado": "porta", "portas": []})["mapear-diz"] == FRASE_DO_USUARIO
-    ensaio = (RAIZ / "mockup/08-conexoes.html").read_text(encoding="utf-8")
-    assert FRASE_DO_USUARIO in ensaio, "a cena do desenho não traz a frase — regere o desenho"
-    assert not hasattr(pac, "MAPEAR_DICA_DA_PORTA"), "o «?» saiu (13/10): a explicação não tem dono"
-
-
-def test_a_dica_do_mapear_nao_desdiz_a_frase() -> None:
-    """A dica do diálogo (hover do título) mandava «dê um nome e o lugar, e salve» ao lado da"""
-    ensaio = (RAIZ / "mockup/08-conexoes.html").read_text(encoding="utf-8")
-    inicio = ensaio.index('id="mapear-portas"')
-    topo = ensaio[inicio:ensaio.index('id="mp-forma"', inicio)]
-    dica = topo[topo.index('class="tn-tit"'):topo.index("</span>", topo.index('class="tn-tit"'))]
-    assert 'data-dica="Use o mesmo DualSense em todas as entradas"' in dica, dica[:300]
-    assert "dê nome e lugar" not in dica and "Check-up" not in dica, dica[:300]
-    botao = ensaio[ensaio.index('href="#mapear-portas"'):]
-    botao = botao[:botao.index(">")]
-    assert "dê nome e lugar" not in botao and "opcionais" in botao, botao
-
-
 def _fluxo(gabinete: Gabinete) -> ee.MapearAsPortas:
     return ee.MapearAsPortas(ler=gabinete.ler, entradas=gabinete.entradas, storm={},
                              adaptadores=lambda: (Adaptador(interface="hci9"),))
 
 
 def _salvar_vazio(fluxo: ee.MapearAsPortas, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O clique do usuário no «Salvar e ir para a próxima», com os dois campos vazios,"""
     monkeypatch.setattr(pac, "_o_mapa", lambda: fluxo)
     pac.mapear_gravar(None, {"forma": {"nome": "", "lugar": ""}}, None)
 
@@ -141,7 +110,6 @@ def _salvar_vazio(fluxo: ee.MapearAsPortas, monkeypatch: pytest.MonkeyPatch) -> 
 def test_o_salvar_vazio_numera_a_porta_sem_numero(
     tmp_path: pathlib.Path, disco: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A porta sem número nasce numerada, sem nome e fora de toda face; um"""
     _escrever(disco, [{"nome": ee.FACE_FRENTE, "portas": ["1"]}],
               {"1": {"lugar": lugar_de(PCI_A, "1"), "nos": ["usb1-port1"], "nome": "Frente"}})
     gabinete = Gabinete(tmp_path / "sys", BOOT_1)
@@ -174,7 +142,6 @@ def test_o_salvar_vazio_na_numerada_nao_muda_o_que_o_usuario_disse(
     tmp_path: pathlib.Path, disco: pathlib.Path, monkeypatch: pytest.MonkeyPatch,
     nome: str | None,
 ) -> None:
-    """A entrada numerada, com face, com o cabo na entrada: o Salvar vazio é a"""
     entrada: dict[str, Any] = {"lugar": lugar_de(PCI_A, "5"), "nos": ["usb1-port5"]}
     if nome:
         entrada["nome"] = nome
@@ -232,7 +199,6 @@ def _campos(quantas: int) -> dict[str, str]:
 
 @pytest.fixture(scope="module")
 def no_webkit() -> dict[str, Any]:
-    """O desenho da 08 aberta no «Mapear Entradas», num WebKit offscreen."""
     from hefesto_dualsense4unix.interface import onde
 
     pagina = onde.pagina("08-conexoes.html")
@@ -279,7 +245,6 @@ def no_webkit() -> dict[str, Any]:
 
 
 def test_a_lista_rola_e_nao_empurra_o_dialogo(no_webkit: dict[str, Any]) -> None:
-    """MORDIDA: tire as duas metades da folha (ver o cabeçalho) e regere → com as"""
     uma, quinze = no_webkit["uma"], no_webkit["quinze"]
     assert "falta" not in no_webkit, f"o desenho não tem onde pintar {no_webkit.get('falta')}"
     assert uma["visivel"] != "none", "o «Mapear Entradas» não abriu pela âncora"

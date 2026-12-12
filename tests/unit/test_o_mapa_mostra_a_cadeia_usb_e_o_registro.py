@@ -1,24 +1,3 @@
-"""O Mapa das Conexões mostra a cadeia USB e o registro do que entra e sai.
-
-O-MAPA-DAS-CONEXOES-MOSTRA-A-CADEIA-USB-E-O-REGISTRO-DO-USUARIO-01. O ``/sys`` de mentira
-(``tests/fixtures/cadeia_usb/``) é o da sprint de produto; o diário é o que o ouvido do USB
-escreve de verdade, lido pelo arquivo, sem IPC.
-
-Mordidas (cada uma arrancada, vista reprovar e devolvida):
-
-* ``_a_cadeia_usb`` sem ``hubs_fisicos``: o hub volta a ser vários chips e
-  :func:`test_o_hub_de_dois_lados_e_um_chip_de_sete_entradas` reprova;
-* ``enlace_abaixo`` sem a exigência de ``sabe_superspeed``: o receptor e o Bluetooth ganham a
-  marca e :func:`test_a_marca_do_enlace_so_no_aparelho_que_publica_superspeed` reprova;
-* ``_o_registro`` sem a janela de 5 s do hub: ele que sai vira duas linhas e
-  :func:`test_o_hub_que_sai_e_uma_linha_so` reprova;
-* sem o ``reversed``: a mais velha sobe e os dois testes de ordem e de teto reprovam;
-* ``_os_que_sumiram`` sem o filtro do boot (ou sem a recusa do boot desconhecido):
-  :func:`test_quem_nao_apareceu_fica_esmaecido_ate_entrar` reprova;
-* ``_o_registro`` que monta linha quando o diário está vazio:
-  :func:`test_o_diario_vazio_nao_inventa_linha` reprova.
-"""
-
 from __future__ import annotations
 
 import datetime as _dt
@@ -113,7 +92,6 @@ def _hora(carimbo: float) -> str:
 
 
 def test_o_hub_de_dois_lados_e_um_chip_de_sete_entradas(sys_usb: SysDeMentira) -> None:
-    """Prova da D-1610-A-CADEIA-USB-MOSTRA-O-HUB-COMO-UM-CHIP."""
     dado = _arranjo(sys_usb)
     hubs = [a for a in dado["aparelhos"] if a["classe"] == "hub"]
     assert len(hubs) == 4, "o /sys de mentira enumera quatro nós para o hub de plástico"
@@ -172,7 +150,6 @@ def test_o_nome_da_base_so_entra_quando_o_descritor_calou(sys_usb: SysDeMentira)
 
 
 def _uma_noite(sys_usb: SysDeMentira, tmp_path: Path, relogio: Relogio) -> Path:
-    """Um boot com o adaptador Bluetooth fora e, depois, as cinco formas e a volta dele."""
     _ouvido(sys_usb, tmp_path, relogio, "boot-a").comecar(com_netlink=True)
     adaptador = dict(sys_usb.nos[ADAPTADOR])
     wifi = dict(sys_usb.nos[WIFI])
@@ -201,7 +178,6 @@ def _uma_noite(sys_usb: SysDeMentira, tmp_path: Path, relogio: Relogio) -> Path:
 
 def test_o_registro_tem_as_seis_formas_de_evento_a_mais_nova_em_cima(
         sys_usb: SysDeMentira, tmp_path: Path, relogio: Relogio) -> None:
-    """Prova da D-1610-O-REGISTRO-DO-USB-E-A-QUARTA-ABA-DO-MAPA."""
     arquivo = _uma_noite(sys_usb, tmp_path, relogio)
     dado = _arranjo(sys_usb, diario=du.ler(arquivo), agora=BASE_DO_RELOGIO + 100)
 
@@ -232,8 +208,6 @@ def test_o_apelido_vence_tambem_no_registro(
 
 def test_a_entrada_com_nome_aparece_com_o_nome_do_usuario_no_registro(
         sys_usb: SysDeMentira, tmp_path: Path, relogio: Relogio) -> None:
-    """O nome da entrada tem um dono só (`entrada_a_entrada.rotulo_do_numero`): a entrada
-    batizada aparece no registro como no resto do mapa, e não como «Entrada 5»."""
     arquivo = _uma_noite(sys_usb, tmp_path, relogio)
     documento = _documento()
     documento.mapa.portas[ENTRADA_DO_WIFI] = PortaDeclarada.model_validate(
@@ -319,8 +293,6 @@ def test_a_pagina_do_ensaio_tem_a_cadeia_e_a_quarta_aba() -> None:
 
 
 def test_a_cadeia_e_o_registro_entraram_na_copia_do_produto() -> None:
-    """Publicados em 16/10/2026 (`21f604b96`): a cópia do produto tem a quarta aba e a cadeia,
-    e a lista velha não volta, nem no que o gerador escreve nem no arquivo que o produto serve."""
     servida = (onde.PUBLICADO / "mapa-das-portas.html").read_text(encoding="utf-8")
     for texto in (pagina_do_mapa.pagina(), servida):
         assert 'data-vista="registro"' in texto and 'id="registro"' in texto
@@ -329,8 +301,6 @@ def test_a_cadeia_e_o_registro_entraram_na_copia_do_produto() -> None:
 
 
 def _a_cadeia_e_o_registro() -> str:
-    """O JavaScript da cadeia e do registro, lido da página gerada: do dado de exemplo até a
-    função `pintar`."""
     pagina = pagina_do_mapa.pagina()
     inicio = pagina.index("  var DICA_DO_ENLACE = ")
     return pagina[inicio:pagina.index("  function pintar() {", inicio)]

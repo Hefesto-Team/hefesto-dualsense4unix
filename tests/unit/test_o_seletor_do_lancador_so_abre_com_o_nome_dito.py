@@ -1,14 +1,3 @@
-"""O seletor do lançador só abre com o nome dito (O-SELETOR-DO-LANCADOR-SO-ABRE-COM-O-NOME-DITO-01).
-
-D-2911-O-NOME-VEM-ANTES-DO-SELETOR-DO-LANCADOR: sem o nome, `procurar_o_arquivo` levanta
-`RecusaNoCampoError` antes do seletor, e `hefesto_vivo.a_recusa_volta` leva o foco ao campo
-`lanc-novo-rotulo` (`window.__hef.focoNoCampo`).
-D-3011-A-RECUSA-SO-PISCA-TAMBEM-NO-NOME-DO-LANCADOR: a frase não vai à dica; o botão pisca e a
-frase vai ao diário (D-1309-A-RECUSA-SO-PISCA-E-A-FRASE-VAI-AO-DIARIO).
-
-MORDIDAS: tirar a conferência de `procurar_o_arquivo`, tirar o `_js` de `a_recusa_volta` ou devolver
-a frase a ele, tirar o `el.focus()` do `focoNoCampo` ou devolver o `data-dica` reprova.
-"""
 from __future__ import annotations
 
 import pathlib
@@ -72,7 +61,6 @@ def _procurar(ctx: Any, p: _Seletor, forma: dict[str, str]) -> Any:
 def test_sem_o_nome_o_seletor_nao_abre(
         ctx: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
         forma: dict[str, str]) -> None:
-    """Prova da D-2911-O-NOME-VEM-ANTES-DO-SELETOR-DO-LANCADOR."""
     _lar(monkeypatch, tmp_path)
     p = _Seletor(str(tmp_path / "x.desktop"))
     with pytest.raises(a07.RecusaNoCampoError) as caiu:
@@ -94,7 +82,6 @@ def test_com_o_nome_dito_o_seletor_abre_como_sempre(
 
 def test_o_botao_de_um_cartao_ja_diz_o_nome_e_o_seletor_abre(
         ctx: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
-    """O botão do cartão leva o `v` do cartão: o nome está dito, e a forma vem sem rótulo."""
     _lar(monkeypatch, tmp_path)
     p = _Seletor(None)
     a07.adicionar_lancador(ctx, {"gesto": desenho.ADICIONAR, "v": "heroic"}, p)
@@ -113,7 +100,6 @@ def _piloto() -> Any:
 
 def test_o_piloto_leva_o_foco_ao_campo_da_recusa_que_aponta_um_e_cala_a_frase(
         capsys: pytest.CaptureFixture[str]) -> None:
-    """D-3011-A-RECUSA-SO-PISCA-TAMBEM-NO-NOME-DO-LANCADOR: foco no campo, frase no diário."""
     piloto = _piloto()
     hv.a_recusa_volta(piloto, "07-lancadores.html", "procurar-o-arquivo", "",
                       a07.RecusaNoCampoError(a07.NOME_ANTES_DO_ARQUIVO, desenho.NOVO_ROTULO))

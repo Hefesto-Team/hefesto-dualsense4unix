@@ -1,11 +1,3 @@
-"""O Point and click do jogo mora no perfil do jogo (D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO).
-
-Com jogo ativo, o mapa abre no jogo e mostra a tabela que o aparelho usa nele; o Guardar grava no
-jogo, sem perfil novo nem troca do ativo, a troca na peça de «Vale para», e a escolha do Point and
-click passa a ser o próprio jogo. MORDIDAS: a âncora que lê a escolha com jogo ativo; o Guardar sem
-a semente ou sem a escolha no jogo; o molde que vira perfil novo; a peça que ignora o molde.
-"""
-
 from __future__ import annotations
 
 from tests.conftest import exigir_gi_real
@@ -89,7 +81,6 @@ def _escolhe(ctx: Contexto, ponte: Any, edita: dict[str, str]) -> None:
 
 
 def _o_aparelho(nome: str) -> Any:
-    """A tabela que o serviço monta no arranjo Point and click com o jogo `nome` ativo."""
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 
     eu: Any = SimpleNamespace(_arranjo_lido_no_arme=None)
@@ -116,7 +107,6 @@ def test_a_tela_mostra_a_tabela_que_o_aparelho_usa_no_jogo() -> None:
 
 
 def test_guardar_grava_no_jogo_sem_perfil_novo_e_sem_trocar_o_ativo() -> None:
-    """Prova da D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO."""
     _o_jogo()
     _o_solto_no_computador()
     antes, solto = _nomes(), _md5(SOLTO)
@@ -216,7 +206,6 @@ def test_o_jogo_que_nao_e_de_clicar_guarda_as_linhas_dele_sem_mexer_na_escolha()
 
 
 def test_o_jogo_de_navegacao_mostra_e_guarda_as_linhas_dele() -> None:
-    """O Visual novel é `desktop` no arranjo da Navegação: o aparelho usa as linhas do jogo."""
     loader.save_profile(Profile.model_validate({
         "name": JOGO, "match": {"type": "criteria", "window_class": ["steam_app_1"]},
         "priority": 80, "estilo": "visual_novel", "button_actions": {"cross": "KEY_ENTER"}}))

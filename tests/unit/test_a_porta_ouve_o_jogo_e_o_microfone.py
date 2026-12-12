@@ -1,10 +1,3 @@
-"""A porta das extensões ouve o jogo e o microfone.
-
-Sprint A-PORTA-DAS-EXTENSOES-OUVE-O-JOGO-E-O-MICROFONE-01. Três tópicos genéricos: `jogo.som` (o
-estalo com o lado e a impressão de 24 bandas), `microfone.nivel` (o pico de cada controle, só com
-assinante) e `jogo.identidade` (a chave, o executável e o buildid). Tudo por dublê: PCM sintético
-de semente fixa, gravador de mentira, `/proc` e biblioteca da Steam numa pasta.
-"""
 from __future__ import annotations
 
 import asyncio

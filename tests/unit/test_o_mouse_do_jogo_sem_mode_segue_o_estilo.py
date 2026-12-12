@@ -1,19 +1,3 @@
-"""O mouse do jogo sem `mode` segue o estilo dele, como o modo.
-
-O-MOUSE-DO-JOGO-SEM-MODE-SEGUE-O-ESTILO-01 (14/11/2026). O sem-arme fez o modo do perfil de jogo
-sem `mode` sair do estilo (`o_modo_do_jogo_sem_mode`), mas o liga do mouse lia o `mode` cru, no
-`ProfileManager.apply_emulation` e no `Daemon.apply_profile_mouse`: o Point and click ou a
-Visual novel aberto vindo do gamepad desligava o pad e não ligava o mouse, e o controle ficava
-sem saída. A cura faz os três perguntarem ao mesmo dono.
-
-A régua passa pela ativação inteira (`apply_emulation` com os appliers do daemon). O modo e o
-mouse são do daemon, um só para os quatro controles: nenhum dos appliers recebe o jogador, e o
-que vale para um vale de P1 a P4.
-
-MORDIDAS: devolva o `getattr(profile, "mode")` cru ao `apply_emulation` e o mouse não é
-chamado; devolva-o ao `Daemon.apply_profile_mouse` e o mouse «não opina»; tire dele o
-`_o_jogo_sem_mode_ganha_o_estilo` e o Nativo que o usuário ligou ganha o mouse por baixo.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -69,7 +53,6 @@ class _Mouse:
 
 
 def _daemon(monkeypatch: pytest.MonkeyPatch, *, transporte: str, mascara: str) -> Daemon:
-    """O daemon de verdade com o pad e o mouse virtuais em dublê, na mesma exclusão mútua."""
     d = Daemon(controller=FakeController(transport=transporte), config=DaemonConfig())  # type: ignore[arg-type]
     monkeypatch.setattr(lifecycle, "_mascara_da_maquina", lambda: mascara)
 

@@ -1,4 +1,3 @@
-"""Metadata dos onze acionamentos do gatilho pra UI dinâmica e das chaves velhas lidas."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -8,8 +7,6 @@ from hefesto_dualsense4unix.profiles import sem_efeito
 
 @dataclass(frozen=True)
 class TriggerParamSpec:
-    """Um slider da aba Gatilhos: o kwarg da factory e como ele se mostra."""
-
     name: str
     label: str
     min_value: int
@@ -215,7 +212,6 @@ PRESETS_ANTIGOS: tuple[TriggerPresetSpec, ...] = (
 
 
 def get_spec(name: str) -> TriggerPresetSpec | None:
-    """O spec de um acionamento da lista de onze ou de uma chave velha que segue lida."""
     for spec in (*PRESETS, *PRESETS_ANTIGOS):
         if spec.name == name:
             return spec
@@ -223,11 +219,6 @@ def get_spec(name: str) -> TriggerPresetSpec | None:
 
 
 def na_lista_de_onze(name: str, params: list[int]) -> tuple[str, list[int]]:
-    """O gatilho de um perfil como a tela o mostra: a chave da lista de onze e os ajustes.
-
-    Perfil antigo abre com o acionamento certo selecionado: `Rigid` aparece como Resistência,
-    `AutoGun` como Metralhadora, `PulseA` como Arco. Chave que já é da lista volta como veio.
-    """
     from hefesto_dualsense4unix.core.trigger_effects import traduzir_chave_velha
 
     traduzida = traduzir_chave_velha(name, params, para_a_tela=True)
@@ -242,7 +233,6 @@ def na_lista_de_onze(name: str, params: list[int]) -> tuple[str, list[int]]:
 
 
 def preset_to_positional_params(spec: TriggerPresetSpec, values: dict[str, int]) -> list[int]:
-    """Converte dict {param_name: valor} em lista posicional na ordem do spec."""
     return [values.get(p.name, p.default) for p in spec.params]
 
 

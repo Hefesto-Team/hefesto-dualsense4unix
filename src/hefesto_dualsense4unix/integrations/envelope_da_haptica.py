@@ -1,12 +1,3 @@
-"""O envelope da háptica por áudio do jogo, dito no barramento (``jogo.haptica``).
-
-O RMS dos canais 3-4 (os motores), de 0 a 1, sai como
-``{uniq, jogador, intensidade: [esq, dir], t}``; a senoide de fundo de escala vale 1. Sem gravador
-novo: ``espiar_a_haptica`` lê o PCM do leitor que já existe. Janelas de 20 ms, passo de 0,02, teto
-de 50 por segundo e batida de 250 ms enquanto não é zero; o zero sempre chega. Só o que o jogo
-mandou conta: o envelope desconta o máximo dos últimos ``OLHAR_PARA_TRAS_S`` da potência que o
-tocador anota, vezes o ganho do laço do cabo ao quadrado, acima de ``FOLGA_DO_PROPRIO``.
-"""
 from __future__ import annotations
 
 import functools
@@ -104,8 +95,6 @@ def _sem_o_proprio(soma_dos_quadrados: float, n: int, proprio: float) -> float:
 
 
 class EnvelopeDaHaptica:
-    """O RMS dos motores de UM controle, por janelas; ``dizer(nivel, agora)`` recebe o que sai."""
-
     def __init__(
         self,
         dizer: Callable[[Nivel, float], None],
@@ -132,11 +121,6 @@ class EnvelopeDaHaptica:
     def alimentar(
         self, pcm: bytes | bytearray | memoryview, ganho: float = 1.0, no_pcm: float = 1.0
     ) -> None:
-        """Um pedaço do PCM do endpoint (s16 nativo, ``canais`` intercalados). Nunca levanta.
-
-        ``ganho`` é o que o controle leva por cima deste PCM (o da ponte no rádio; 1 no cabo);
-        ``no_pcm``, o que ele já traz sobre o que o tocador escreveu (o laço do cabo; 1 no rádio).
-        """
         escala_do_proprio = max(0.0, float(no_pcm)) ** 2
         agora = self._relogio()
         a_dizer: list[tuple[Nivel, float]] = []
@@ -176,7 +160,6 @@ class EnvelopeDaHaptica:
             self._dizer(nivel, quando)
 
     def _decidir(self, nivel: Nivel, agora: float) -> Nivel | None:
-        """O que sai agora (``None`` = nada, ou pendente para o tique). Dentro da trava."""
         repete = nivel != ZERO and agora - self._enviado_em >= PERIODO_DA_BATIDA_S
         if nivel == self.ultimo and not repete:
             self._pendente = None
@@ -188,7 +171,6 @@ class EnvelopeDaHaptica:
         return nivel
 
     def bater(self, agora: float | None = None) -> None:
-        """O que o teto atrasou, a batida e o zero da fonte que secou. Nunca levanta."""
         agora = self._relogio() if agora is None else agora
         saiu: Nivel | None = None
         with self._trava:
@@ -202,7 +184,6 @@ class EnvelopeDaHaptica:
             self._dizer(saiu, agora)
 
     def zerar(self, agora: float | None = None) -> None:
-        """O fim da sessão: quem ainda tinha intensidade recebe o zero. Nunca levanta."""
         agora = self._relogio() if agora is None else agora
         with self._trava:
             saiu = self._soltar(agora) if self.ultimo != ZERO else None
@@ -216,7 +197,6 @@ class EnvelopeDaHaptica:
 
 
 def _nivel(soma_dos_quadrados: float, n: int, ganho: float = 1.0) -> float:
-    """O RMS da janela de 0 a 1 (senoide de fundo de escala = 1), em degraus de ``PASSO``."""
     rms = math.sqrt(soma_dos_quadrados / n)
     bruto = min(1.0, max(0.0, ganho) * rms * math.sqrt(2.0) / 32768.0)
     return round(round(bruto / PASSO) * PASSO, 4)
@@ -278,12 +258,6 @@ def espiar_a_haptica(
     vai: Callable[[], bool] | None = None,
     no_pcm: Callable[[], float] | None = None,
 ) -> Callable[[int], bytes]:
-    """A mesma fonte de PCM, e cada bloco entregue passa pelo envelope deste controle.
-
-    ``ganho`` e ``vai`` são os da ponte do rádio, que lê o PCM antes deles. O bloco que não vai ao
-    controle conta como zero, e a fonte que seca manda o zero na hora. O que o Hefesto tocou no
-    nó sai da conta, vezes ``no_pcm`` ao quadrado (o ganho do laço, no cabo).
-    """
     entradas = _entradas_de(daemon, criar=True)
     if entradas is None or not uniq:
         return fonte
@@ -317,7 +291,6 @@ def espiar_a_haptica(
 
 
 def bater_o_envelope(daemon: Any, agora: float | None = None) -> None:
-    """A batida, o que o teto atrasou e o zero da fonte seca: a cada tique. Nunca levanta."""
     entradas = _entradas_de(daemon, criar=False)
     if not entradas:
         return
@@ -331,7 +304,6 @@ def bater_o_envelope(daemon: Any, agora: float | None = None) -> None:
 def esquecer_o_envelope(
     daemon: Any, uniq: str | None = None, *, agora: float | None = None
 ) -> None:
-    """O fim da sessão do pad (um controle) ou do jogo (todos): quem tinha intensidade zera."""
     entradas = _entradas_de(daemon, criar=False)
     if not entradas:
         return
@@ -351,7 +323,6 @@ _MODULO_DOS_OUVIDOS = "hefesto_dualsense4unix.integrations.alto_falante_bt"
 @functools.cache
 def _com_envelope(base: type) -> type:
     class OuvidoComEnvelope(base):  # type: ignore[misc]
-        """O ouvido do cabo, com o envelope no mesmo bloco que ele já lê: sem gravador novo."""
 
         _daemon: Any = None
 
@@ -397,11 +368,6 @@ def _com_envelope(base: type) -> type:
 
 
 def ouvido_da_placa(classe: Any, placa: str, uniq: str, daemon: Any) -> Any:
-    """O ouvido da placa de um controle no cabo, que também diz o envelope da háptica dele.
-
-    ``classe`` é o ``OuvidoDaPlaca`` que o chamador resolveu na hora: só a classe de verdade
-    do produto ganha o envelope, e um dublê entra como veio.
-    """
     if isinstance(classe, type) and classe.__module__ == _MODULO_DOS_OUVIDOS:
         ouvido = _com_envelope(classe)(placa=placa, uniq=uniq)
         ouvido._daemon = daemon

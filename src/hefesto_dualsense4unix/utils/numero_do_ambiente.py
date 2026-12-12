@@ -1,9 +1,3 @@
-"""O leitor único de número das variáveis de ambiente do serviço.
-
-Ausente, vale o padrão; ilegível (vazia, ``abc``, ``5s``, ``nan``) ou fora da faixa, vale o padrão
-e sai um ``warning`` com a chave e o valor. Nunca levanta: um número torto no ambiente não
-derruba a subida.
-"""
 from __future__ import annotations
 
 import math
@@ -34,7 +28,6 @@ def numero_do_ambiente(
     piso: int | float | None = None,
     teto: int | float | None = None,
 ) -> int | float:
-    """O número em ``chave``, do tipo de ``normal`` (inteiro ou real), entre ``piso`` e ``teto``."""
     bruto = os.environ.get(chave)
     if bruto is None:
         return normal

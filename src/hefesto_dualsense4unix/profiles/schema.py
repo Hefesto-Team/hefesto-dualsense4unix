@@ -1,4 +1,3 @@
-"""Schema de perfil v1 com pydantic."""
 from __future__ import annotations
 
 import functools
@@ -37,7 +36,6 @@ RUMBLE_CUSTOM_MULT_MAX = 2.0
 
 
 def _casa_sem_caixa(valor: object, aceitos: list[str]) -> bool:
-    """Pertence-à-lista SEM diferenciar maiúsculas de minúsculas."""
     alvo = str(valor or "").casefold()
     if not alvo:
         return False
@@ -46,7 +44,6 @@ def _casa_sem_caixa(valor: object, aceitos: list[str]) -> bool:
 
 @functools.lru_cache(maxsize=256)
 def _padrao_do_titulo(fonte: str) -> re.Pattern[str] | None:
-    """O padrão compilado do título, guardado por expressão; None se a expressão não compila."""
     padrao: re.Pattern[str] | None
     try:
         padrao = re.compile(fonte, re.IGNORECASE)
@@ -56,17 +53,6 @@ def _padrao_do_titulo(fonte: str) -> re.Pattern[str] | None:
 
 
 class MatchCriteria(BaseModel):
-    """Casamento por critérios específicos (V2-8, V2-10).
-
-    - AND entre campos preenchidos.
-    - OR dentro de cada lista.
-    - Campos None/[] são ignorados na avaliação.
-    - `window_title_regex` usa `re.search` (V2-10); padrões com `.*`
-      continuam válidos mas redundantes.
-    - `process_name` casa com basename de `/proc/PID/exe` (V2-9).
-    - A comparação IGNORA maiúsculas/minúsculas nos três campos (R-12).
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     type: Literal["criteria"] = "criteria"
@@ -77,7 +63,6 @@ class MatchCriteria(BaseModel):
     @field_validator("window_title_regex", mode="after")
     @classmethod
     def _validate_window_title_regex(cls, value: str | None) -> str | None:
-        """Recusa na gravação a expressão que não compila, para todo chamador."""
         if value:
             try:
                 re.compile(value, re.IGNORECASE)
@@ -107,8 +92,6 @@ class MatchCriteria(BaseModel):
 
 
 class MatchAny(BaseModel):
-    """Sentinel explícito para o perfil fallback (V2-8)."""
-
     model_config = ConfigDict(extra="forbid")
 
     type: Literal["any"] = "any"
@@ -118,8 +101,6 @@ class MatchAny(BaseModel):
 
 
 class MatchManual(BaseModel):
-    """Sentinel explícito de perfil SÓ-MANUAL: nunca casa com janela nenhuma."""
-
     model_config = ConfigDict(extra="forbid")
 
     type: Literal["manual"] = "manual"
@@ -141,15 +122,6 @@ class TriggerConfig(BaseModel):
     @field_validator("mode", mode="after")
     @classmethod
     def _validate_mode(cls, value: str) -> str:
-        """Rejeita modos fora do conjunto canônico aceito por `build_from_name`.
-
-        O registro de fábricas (`PRESET_FACTORIES`) é a fonte única de verdade
-        dos modos válidos — inclui "Off", "Custom", "MultiPositionFeedback" etc.
-        Sem esta checagem, um typo no `mode` (ex.: "Galoping") passa pela
-        validação do perfil e só explode com `ValueError` lá no `apply()`, em
-        runtime, longe da origem do erro. Import lazy de `core.trigger_effects`
-        evita ciclo de import com `profiles.schema`.
-        """
         from hefesto_dualsense4unix.core.trigger_effects import PRESET_FACTORIES
 
         if value not in PRESET_FACTORIES:
@@ -165,7 +137,6 @@ class TriggerConfig(BaseModel):
     def _validate_params(
         cls, value: list[int] | list[list[int]]
     ) -> list[int] | list[list[int]]:
-        """Aceita dois formatos canônicos, rejeita mistura."""
         if not value:
             return value
         first = value[0]
@@ -193,16 +164,6 @@ class TriggerConfig(BaseModel):
 
     @model_validator(mode="after")
     def _vibracao_por_posicao_antiga_carrega_no_piso(self) -> TriggerConfig:
-        """O perfil de antes da recusa da frequência 0 carrega com a frequência 40.
-
-        `multi_position_vibration` recusa frequência 0 com amplitude (o controle lê o
-        bloco como desligado), e o perfil gravado antes disso só explodia no `apply()`,
-        derrubando o perfil inteiro por causa de um gatilho. Aqui, onde o perfil
-        nasce, a frequência 0 com alguma amplitude vira a do padrão da tela (40), sem
-        aviso, como os outros perfis antigos. Só o formato simples guarda a frequência
-        (na posição 0, a que o `build_from_name` lê); o aninhado já sai com 40.
-        Frequência não zero e amplitudes todas 0 ficam como estão.
-        """
         if self.mode != "MultiPositionVibration" or not self.params or self.is_nested:
             return self
         simples = [int(x) for x in self.params if isinstance(x, int)]
@@ -216,14 +177,6 @@ class TriggerConfig(BaseModel):
 
     @model_validator(mode="after")
     def _o_que_o_controle_nao_aceita_carrega_desligado(self) -> TriggerConfig:
-        """O lado que o `build_from_name` não monta carrega como `Off`, com o motivo guardado.
-
-        A aridade e a faixa de cada modo só o `build_from_name` e as fábricas conhecem. Aqui,
-        onde o perfil nasce, o efeito é montado por ele: o gatilho escrito à mão, de outra
-        versão ou importado que o controle não aceita vira `Off`, e o resto do perfil carrega e
-        ativa. O motivo fica em :attr:`motivo_da_recusa` (não vai ao disco), e a ativação o leva
-        ao relatório. Roda depois da regra da frequência 0, que traduz em vez de desligar.
-        """
         from hefesto_dualsense4unix.core.trigger_effects import build_from_name
 
         try:
@@ -236,12 +189,10 @@ class TriggerConfig(BaseModel):
 
     @property
     def motivo_da_recusa(self) -> str | None:
-        """Por que o gatilho escrito virou `Off` na carga; `None` quando ele montou."""
         return self._motivo_da_recusa
 
     @property
     def is_nested(self) -> bool:
-        """True quando `params` está no formato aninhado `list[list[int]]`."""
         return bool(self.params) and isinstance(self.params[0], list)
 
 
@@ -250,16 +201,15 @@ PARAMS_DE_NASCIMENTO_DO_GATILHO: list[int] = []
 
 
 def _gatilho_de_nascimento() -> TriggerConfig:
-    """O gatilho de um perfil sem opinião: o «—» (`Off`), nos dois lados. Um lugar só."""
     return TriggerConfig(
         mode=MODO_DE_NASCIMENTO_DO_GATILHO,
         params=list(PARAMS_DE_NASCIMENTO_DO_GATILHO),
     )
 
 
-MODO_AUTOMATICO = "automatico"  # (noqa-acento)
+MODO_AUTOMATICO = "automatico"
 MODO_PERSONALIZADO = "personalizado"
-ModoDaAba = Annotated[str, Field(pattern=r"^(automatico|personalizado|extensao:[a-z0-9][a-z0-9_-]{0,31})$")]  # noqa: E501  # (noqa-acento)
+ModoDaAba = Annotated[str, Field(pattern=r"^(automatico|personalizado|extensao:[a-z0-9][a-z0-9_-]{0,31})$")]  # noqa: E501
 AlvoDoPerfil = Literal["jogos", "navegacao", "programas", "eventos"]
 EventoDoPerfil = Literal[
     "cena", "menu", "pausa", "controle_conectado", "programa_aberto", "hora_marcada", "meu_comando",
@@ -278,7 +228,6 @@ class TriggersConfig(BaseModel):
     def _sem_intensidade_a_chave_nem_aparece(
         self, handler: SerializerFunctionWrapHandler
     ) -> Any:
-        """Gatilho sem intensidade própria sai do dump IDÊNTICO ao que era."""
         dados = handler(self)
         if isinstance(dados, dict) and dados.get("intensidade") is None:
             dados.pop("intensidade", None)
@@ -302,25 +251,17 @@ _COR_DO_EFEITO = re.compile(r"^[0-9A-Fa-f]{6}$")
 
 
 class EfeitoDaLuz(NamedTuple):
-    """O efeito de luz de um controle, lido do texto que o perfil guarda."""
-
     base: str
     cores: tuple[tuple[int, int, int], ...]
     ritmo: int
 
 
 def escrever_o_efeito_da_luz(base: str, cores: list[str] | tuple[str, ...], ritmo: int) -> str:
-    """O texto que o perfil guarda: ``base;RRGGBB,RRGGBB;ritmo``.
-
-    O efeito viaja inteiro no perfil, sem apontar para a biblioteca da interface: o perfil
-    exportado para outro computador anima do mesmo jeito.
-    """
     hexes = ",".join(c.lstrip("#").upper() for c in cores)
     return f"{base};{hexes};{int(ritmo)}"
 
 
 def ler_o_efeito_da_luz(texto: object) -> EfeitoDaLuz | None:
-    """O efeito do texto do perfil, ou ``None`` quando ele não é um efeito válido."""
     if not isinstance(texto, str):
         return None
     partes = texto.split(";")
@@ -351,7 +292,7 @@ class LedsConfig(BaseModel):
     lightbar_brightness: float = Field(default=1.0, ge=0.0, le=1.0)
     auto_player_colors: bool = True
     lightbar_para_o_numero: int | None = None
-    player_led_brightness: Literal["fraco", "medio", "forte"] = "fraco"  # (noqa-acento)
+    player_led_brightness: Literal["fraco", "medio", "forte"] = "fraco"
     modo: ModoDaAba | None = None
     efeito: str | None = None
 
@@ -379,7 +320,6 @@ class LedsConfig(BaseModel):
 
 
 def com_o_brilho_das_luzes_de(antes: LedsConfig | None, novos: LedsConfig) -> LedsConfig:
-    """`novos` com o brilho das luzes de número que o override `antes` guardava."""
     campo = "player_led_brightness"
     if antes is None or campo not in antes.model_fields_set:
         return novos
@@ -389,11 +329,6 @@ def com_o_brilho_das_luzes_de(antes: LedsConfig | None, novos: LedsConfig) -> Le
 
 
 def _conferir_custom_mult(policy: str | None, custom_mult: float | None) -> None:
-    """A regra do ``custom_mult`` das duas bordas (a seção global e a peça): faixa e coerência.
-
-    ``custom_mult`` fora de ``policy="custom"`` é erro semântico (o valor seria
-    silenciosamente ignorado pelo daemon): a borda recusa o par incoerente cedo.
-    """
     if custom_mult is None:
         return
     if not (0.0 <= custom_mult <= RUMBLE_CUSTOM_MULT_MAX):
@@ -407,8 +342,6 @@ def _conferir_custom_mult(policy: str | None, custom_mult: float | None) -> None
 
 
 class RumbleConfig(BaseModel):
-    """Seção de rumble do perfil."""
-
     model_config = ConfigDict(extra="forbid")
 
     passthrough: bool = True
@@ -420,7 +353,6 @@ class RumbleConfig(BaseModel):
     def _o_modo_sem_escolha_nao_vai_ao_disco(
         self, handler: SerializerFunctionWrapHandler
     ) -> Any:
-        """Sem modo escolhido, a seção sai IDÊNTICA à de antes (QUEM-E-QUEM-02)."""
         dados = handler(self)
         if isinstance(dados, dict) and dados.get("modo") is None:
             dados.pop("modo", None)
@@ -428,12 +360,6 @@ class RumbleConfig(BaseModel):
 
     @model_validator(mode="after")
     def _validate_custom_mult(self) -> RumbleConfig:
-        """Range de ``custom_mult`` + coerência com ``policy``.
-
-        ``custom_mult`` fora de ``policy="custom"`` é erro semântico (o valor
-        seria silenciosamente ignorado pelo daemon) — rejeitamos cedo, na
-        borda do schema, com mensagem clara.
-        """
         _conferir_custom_mult(self.policy, self.custom_mult)
         return self
 
@@ -447,20 +373,12 @@ SENSIBILIDADE_NOVA_PADRAO: Final = 4
 
 
 def sensibilidade_da_mira_nova(antiga: int) -> int:
-    """A sensibilidade de 1 a 12 na escala de 0 a 10: o padrão velho é o padrão novo."""
     if antiga == SENSIBILIDADE_ANTIGA_PADRAO:
         return SENSIBILIDADE_NOVA_PADRAO
     return max(1, min(10, round(antiga * 10 / 12)))
 
 
 def mira_antiga_na_forma_nova(dados: Any) -> Any:
-    """A seção `movimento` de antes de 06/11 na forma nova, sem ligar nem desligar nada.
-
-    A forma antiga se reconhece pelos campos que saíram, e a migração não os devolve: ler de novo
-    não muda nada, a seção nova passa intacta, e um `inverter_*` da forma nova nunca é tocado. É a
-    tabela da leitura do perfil e a da regravação no disco
-    (`loader.a_mira_antiga_vai_aos_dois_eixos`).
-    """
     if not isinstance(dados, Mapping):
         return dados
     if not CAMPOS_DA_MIRA_ANTIGA & set(dados):
@@ -480,28 +398,6 @@ def mira_antiga_na_forma_nova(dados: Any) -> Any:
 
 
 class ProfileMovimentoConfig(BaseModel):
-    """A mira por MOVIMENTO por perfil — MOVIMENTO-EM-QUALQUER-MASCARA-01.
-
-    Aditiva ao schema v1 (sem bump de versão), mesmo contrato do `mouse` e do
-    `remapeamento`: perfil sem a seção não tem opinião, e ativá-lo NÃO liga
-    mira nenhuma.
-
-    POR QUE A TRADUÇÃO NÃO NASCE LIGADA, e a NASCE-LIGADO-01 exige a justificativa
-    escrita: a tradução é um ARRANJO, não uma feature do aparelho. A regra
-    *"nasce ligado"* vale para o que o plástico já faz — o microfone, o giro, a
-    vibração. Ligar a tradução sem pedido moveria a câmera de todo jogo que o usuário
-    já joga quando o controle se mexesse na mesa; e no caminho `uhid`, onde a
-    IMU nativa já chega ao jogo, a tradução criaria DOIS giros e a câmera andaria em
-    dobro. O arranjo é de quem usa.
-
-    NO PERFIL E POR CONTROLE — A-MIRA-POR-MOVIMENTO-NA-TELA-01 (23/09/2026).
-    Esta seção nasceu só global, pelo precedente do `remapeamento`; a palavra
-    de produto pôs o chip «Mira Virtual» no cartão de CADA controle, e o override
-    entrou em `ControllerOverrides.movimento` com ESTA mesma classe, sem
-    migração. A peça sobrepõe o perfil campo a campo — só os campos que o usuário
-    escreveu (`roteador_de_movimento.arranjo_da_peca`).
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     destino: Literal["nenhum", "analogico_direito", "analogico_esquerdo", "mouse"] = (
@@ -523,14 +419,12 @@ class ProfileMovimentoConfig(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _a_secao_antiga_vira_a_da_mira_nova(cls, dados: Any) -> Any:
-        """Lê a forma de antes de 06/11 pela `mira_antiga_na_forma_nova`."""
         return mira_antiga_na_forma_nova(dados)
 
     @model_serializer(mode="wrap")
     def _o_que_nao_foi_escrito_nao_vai_ao_disco(
         self, handler: SerializerFunctionWrapHandler
     ) -> Any:
-        """Sem escrita, o campo herda: só o que a peça escolheu vai ao arquivo."""
         dados = handler(self)
         if isinstance(dados, dict):
             for novo in ("sensibilidade_h", "sensibilidade_v", "velocidade_do_jogo", "piso",
@@ -542,13 +436,11 @@ class ProfileMovimentoConfig(BaseModel):
     @field_validator("destino", mode="after")
     @classmethod
     def _o_cursor_fora_da_navegacao_e_o_analogico_direito(cls, value: str) -> str:
-        """O destino «mouse» é o analógico direito — A-MIRA-NA-NAVEGACAO-02."""
         return "analogico_direito" if value == "mouse" else value
 
     @field_validator("gatilho")
     @classmethod
     def _o_gatilho_e_um_botao_que_o_jogo_conhece(cls, value: str | None) -> str | None:
-        """O gatilho sai do vocabulário do JOGO, e o PS não entra."""
         if value is None:
             return None
         from hefesto_dualsense4unix.core.remapeamento_de_botao import REMAPEAVEIS
@@ -564,8 +456,6 @@ class ProfileMovimentoConfig(BaseModel):
 
 
 class PassoDeSequencia(BaseModel):
-    """Um botão da sequência e quanto esperar até o seguinte (zero = o seguinte sai junto)."""
-
     model_config = ConfigDict(extra="forbid")
 
     botao: str
@@ -573,12 +463,6 @@ class PassoDeSequencia(BaseModel):
 
 
 class SequenciaDeBotao(BaseModel):
-    """O que um botão toca no pad virtual (O-BOTAO-GRAVA-E-TOCA-UMA-SEQUENCIA-01).
-
-    ``jeito`` diz como o aperto a toca (uma vez, repetida enquanto segura, ou ligada e desligada)
-    e ``ritmo`` a pressa da ativação em cima dos tempos gravados (``core/ativacao_de_botao``).
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     passos: list[PassoDeSequencia] = Field(min_length=1, max_length=32)
@@ -595,15 +479,6 @@ def _em_ms(padrao_s: float, faixa_ms: tuple[int, int]) -> Any:
 
 
 class ProfileAtivacaoConfig(BaseModel):
-    """Como o botão ativa, por perfil (O-BOTAO-ALTERNA-REPETE-E-ENTENDE-TOQUE-LONGO-E-DUPLO-01).
-
-    Aditiva ao schema v1: perfil sem a seção não tem opinião, e todo botão passa como o
-    controle o aperta. Um botão tem UM modo: ``alternar`` (um toque segura, outro solta),
-    ``repetir`` (segurado, aperta e solta sozinho) ou um gesto, ``longo``/``duplo``, que
-    dispara OUTRO botão (o toque curto continua o dele). Os tempos são de quem usa; a faixa
-    é a mesma que o motor aplica (``core/ativacao_de_botao``). Sobre a peça, campo a campo.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     alternar: list[str] = Field(default_factory=list)
@@ -624,7 +499,6 @@ class ProfileAtivacaoConfig(BaseModel):
 
     @model_validator(mode="after")
     def _um_botao_um_modo(self) -> ProfileAtivacaoConfig:
-        """Botão que o jogo não conhece, dois modos num botão, gesto que dispara o próprio botão."""
         from hefesto_dualsense4unix.core.ativacao_de_botao import recusar
 
         motivo = recusar(self.alternar, self.repetir, self.longo, self.duplo, self.travar,
@@ -635,15 +509,6 @@ class ProfileAtivacaoConfig(BaseModel):
 
 
 class ProfileAnalogicosConfig(BaseModel):
-    """Zona morta, curva, sensibilidade, inversão, troca e uma mão só dos analógicos e gatilhos.
-
-    Aditiva ao schema v1 (OS-ANALOGICOS-DO-JOGO-GANHAM-ZONA-MORTA-CURVA-E-UMA-MAO-01): perfil
-    sem a seção entrega ao jogo exatamente o que o controle entrega. Os valores em ``%``;
-    ``inverter`` diz os eixos do analógico FÍSICO (``lx``, ``ly``, ``rx``, ``ry``). A mão é
-    predefinição: a direita troca os lados, e as duas mandam o giro olhar pelo lado que sobra
-    (``core/curva_do_analogico``). Sobre a peça, campo a campo.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     zona_morta: int = _na_faixa(0, _analogico.FAIXA_DA_ZONA_MORTA)
@@ -659,7 +524,6 @@ class ProfileAnalogicosConfig(BaseModel):
 
     @model_validator(mode="after")
     def _a_mao_decide_a_troca(self) -> ProfileAnalogicosConfig:
-        """A mão é predefinição: pedir a troca por cima da mão é pedir duas coisas."""
         from hefesto_dualsense4unix.core.curva_do_analogico import recusar
         from hefesto_dualsense4unix.core.remapeamento_de_botao import REMAPEAVEIS
 
@@ -673,15 +537,6 @@ class ProfileAnalogicosConfig(BaseModel):
 
 
 class ProfileCursorConfig(BaseModel):
-    """O cursor do controle (O-CURSOR-GANHA-PRECISAO-PERMANENCIA-E-CLIQUE-TRAVADO-01).
-
-    Aditiva ao schema v1: perfil sem a seção anda o cursor como sempre (zona morta 20, curva 1,6).
-    ``precisao_botao`` é o botão que, apertado, reduz o cursor e a rolagem a ``precisão`` %; o
-    gatilho vale a partir da metade do curso. ``permanencia_ms`` clica sozinho depois de andar e
-    parar (zero desliga). ``clique_travado`` é o botão que prende o clique esquerdo num toque e
-    o solta no outro. Esses dois botões são do cursor: não clicam nem viram seta junto.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     zona_morta: int = Field(default=_mouse.MOVE_DEADZONE, ge=0, le=60)
@@ -693,7 +548,6 @@ class ProfileCursorConfig(BaseModel):
 
     @model_validator(mode="after")
     def _botoes_e_tempo(self) -> ProfileCursorConfig:
-        """Botão que o controle não tem, o mesmo botão em dois ofícios, permanência de gatilho."""
         from hefesto_dualsense4unix.core.ativacao_de_botao import ATIVAVEIS
 
         for campo in ("precisao_botao", "clique_travado"):
@@ -711,8 +565,6 @@ ESCOLHA_DO_COMPUTADOR = "computador:point_and_click"
 
 
 class ProfileMouseConfig(BaseModel):
-    """Seção opcional de emulação de mouse por perfil (FEAT-POINT-AND-CLICK-01)."""
-
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool
@@ -725,7 +577,6 @@ class ProfileMouseConfig(BaseModel):
     @field_validator("point_and_click")
     @classmethod
     def _a_escolha_tem_a_forma_da_lista(cls, valor: str | None) -> str | None:
-        """A escolha é `molde:<chave>`, `perfil:<nome>` ou o arranjo do próprio computador."""
         if valor is None or valor == ESCOLHA_DO_COMPUTADOR:
             return valor
         quem, _, resto = valor.partition(":")
@@ -736,88 +587,6 @@ class ProfileMouseConfig(BaseModel):
 
 
 class ProfileMicConfig(BaseModel):
-    """Seção opcional de MICROFONE por perfil (MIC-EXPOSE-01, 25/07).
-
-    Aditiva ao schema v1 (sem bump de versão), mesmo contrato do `mouse`:
-    perfil sem a seção não tem opinião e ativá-lo NÃO mexe no comportamento
-    do botão de mic.
-
-    `button_toggles_system` espelha `DaemonConfig.mic_button_toggles_system`,
-    que até aqui era um campo SECRETO: existia no dataclass do lifecycle,
-    gateava o subsystem `mic_hotkey` no boot e não aparecia em lugar nenhum —
-    nem na GUI, nem no draft, nem no perfil.
-
-    MIC-DA-MESA-ELEICAO-01 (01/09/2026) — O QUE ESTE CAMPO LIGA MUDOU. Ligado
-    (default do daemon), apertar o botão do microfone ELEGE o canal de captura
-    daquele controle como microfone padrão do sistema, e acende o LED dele
-    quando a eleição é conferida. Ele não muta mais nada: o texto anterior
-    dizia *"alterna o mute do microfone padrão do sistema"*, e essa é
-    exatamente a coisa que o usuário mandou parar de fazer — *"mexendo com ambos os
-    canais de áudio é péssimo"*.
-
-    Desligado, o botão não mexe no áudio do sistema — é o que se quer num
-    perfil de gravação/live, em que o mute é do OBS/da mesa e um toque
-    acidental no controle não pode trocar a captura.
-
-    NÃO confundir com o mudo de microfone do FIRMWARE (`common[9]` do report
-    de saída): esse é do kernel e o hefesto deixou de disputá-lo
-    (AUDIO-OWNER-01).
-
-    O VOLUME E O MUDO (MIC-VOLUME-01, 16/08/2026)
-    ----------------------------------------------
-    Pedido, olhando a aba Status: uma barra para o volume do microfone real,
-    sem importar se pelo BT ou pelo cabo, e o app sabe sozinho qual caminho
-    usar — e, sobre gravar: salvar o perfil ou aplicar no perfil ativo grava
-    de fato, e a próxima sessão se lembra disso.
-
-    Até aqui esta seção guardava UM booleano, enquanto a do alto-falante
-    (`ProfileSpeakerConfig`) já guardava `volume`, `muted` e `rota`. A
-    assimetria aparecia na tela: o alto-falante tinha controle deslizante e
-    lembrança, o microfone tinha só um botão.
-
-    **Os dois campos são opcionais, e `None` é "sem opinião".** É o mesmo
-    contrato do `mouse` e do `speaker`, e ele importa aqui pelo motivo de
-    sempre: um perfil que não pediu nada não pode impor nada. A queixa que
-    originou essa regra — a configuração de quem usa nunca era respeitada — vale
-    nos dois sentidos.
-
-    **ATIVAR UM PERFIL APLICA O MICROFONE (18/08/2026).** Esta docstring dizia
-    que a seção era só lembrança, e que ativar o perfil não tocava no
-    microfone. Isso caducou por decisão de produto: microfone, som, touchpad, acelerômetro e
-    giroscópio se salvam sempre no perfil, e o contrato antigo era de quando o perfil não tinha
-    microfone. Quem aplica é `ProfileManager.apply_mic`.
-
-    **O MUDO NÃO É DO PERFIL — O-MUDO-E-DO-CONTROLE-01.** Os dois campos NÃO
-    custam a mesma coisa, e por isso não atravessam pelos mesmos caminhos:
-
-    - `volume` aplica em TODA ativação:
-      ele é o ganho da fonte no PipeWire e não apaga luz nenhuma;
-    - `muted` não aplica em ativação NENHUMA — nem na troca automática, nem na
-      explícita, nem no boot. O mudo é do CONTROLE e mora no `maquina.json`
-      (`controles[k].microfone_mudo`, `utils/maquina.py`); a migração
-      `loader.o_mudo_do_microfone_vai_para_o_controle` o tira de todo perfil,
-      e `ProfileManager.apply_mic` ignora o que um arquivo ainda carregue. O
-      campo fica no esquema para esse arquivo carregar, e só.
-
-    Nota datada: a exceção MIC-GRAVACAO-01 (o `muted` atravessava só a troca
-    explícita de perfil) foi revogada em 29/09/2026 pela
-    O-BOTAO-DO-MIC-SO-OBEDECE-A-MAO-01, na metade O-MUDO-E-DO-CONTROLE-01.
-
-    **`volume` é do CAMINHO, e desde 09/09/2026 também do aparelho.** Ele é o
-    volume da fonte de captura no sistema (o source do PipeWire), e por isso
-    funciona igual no cabo e no rádio — que é exatamente o "independente de
-    saber se tá via bt ou via cabo" do pedido. O segundo degrau é o
-    `common[6]` do controle, o ganho de captura do firmware, pela régua única
-    `core/backend_pydualsense.byte_do_volume_do_microfone` (MIC-VOLUME-02,
-    D-0909-O-VOLUME-DO-MIC-LIGA-O-BYTE-DO-APARELHO). Fato errado substituído
-    em 29/09/2026: este bloco dizia que o DualSense não expõe registrador de
-    ganho de microfone. O MUDO do firmware é do controle (ver o bloco acima).
-
-    A faixa é 0-100 (por cento), diferente do `volume` do alto-falante, que é
-    0-255 porque escreve um byte do report. Aqui o número é de sistema, e usar a
-    escala do report seria pedir que o usuário pensasse em bytes.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     button_toggles_system: bool
@@ -827,91 +596,6 @@ class ProfileMicConfig(BaseModel):
 
 
 class ProfileSpeakerConfig(BaseModel):
-    """Seção opcional de ALTO-FALANTE por perfil (SOM-02/E4, 29/07).
-
-    Aditiva ao schema v1 (sem bump de versão), mesmo contrato do `mouse` e do
-    `mic`: perfil SEM a seção não tem opinião e ativá-lo **não toca no volume
-    e não toma a posse** dos bytes de áudio do report de saída. (A frase vale
-    para a AUSÊNCIA da seção nos três. Perfil COM seção aplica — inclusive o
-    `mic`, desde 18/08/2026.) Tomar posse
-    por um perfil que não pediu nada é exatamente o hábito que produziu a
-    queixa "a config que eu deixo nunca é respeitada".
-
-    POR QUE ``volume`` É OBRIGATÓRIO (e ``muted`` sozinho é recusado aqui).
-    Medido na SOM-02 (armadilha 1) com o `set_speaker_volume` real: uma
-    chamada sem `volume` e sem preferência guardada faz o `pref` cair para
-    `0`, o efetivo ir a `0` e o estado publicado virar
-    ``{'volume': 0, 'muted': True}`` — a posse é tomada E o alto-falante
-    tranca em zero, sem que o próprio mudo consiga soltá-lo (armadilha 2:
-    `muted=False` restaura a preferência, e a preferência é `0`).
-
-    Um perfil que trouxesse só ``muted`` cairia direto nessa armadilha na
-    ativação. A recusa é na BORDA do esquema, e não no applier: a seção sem
-    ``volume`` é recusada com mensagem que explica, e o ``Profile`` a derruba na
-    carga com aviso no diário (``_o_som_sem_volume_cai_na_carga``, 28/10/2026),
-    sem recusar o perfil inteiro. Quem quer "mudo" escreve o volume que quer de
-    volta ao clicar em Ativar — que é o que o par
-    ``{"volume": 180, "muted": true}`` diz.
-
-    ``muted=True`` manda 0 ao firmware e guarda os 180 como preferência; o
-    ``muted=False`` posterior devolve os 180 (medido na sprint).
-
-    A ROTA DE SAÍDA (``rota``), pedido em 09/08/2026: usar o microfone
-    do controle e também o canal de saída de som próprio do DualSense. É o
-    ``OUTPUT_PATH_SEL`` (``audio_control``, bits 4-5) da referência canônica,
-    o mesmo número que o ``rota`` do ``speaker.set`` já carrega:
-
-    ==== ==========================================================
-    0    estéreo → fone
-    1    canal L → fone (mono)
-    2    L → fone, R → ALTO-FALANTE (o caso Zelda; "Sons do jogo")
-    3    canal R → alto-falante interno ("Todo o som do PC")
-    ==== ==========================================================
-
-    ADITIVO e sem bump de versão, como a seção inteira já é: perfil antigo sem
-    o campo carrega com ``rota=None``, que significa **o perfil não opina** — o
-    ``common[7]`` guarda a rota de saída E o caminho do microfone, e escrever
-    o byte inteiro apagaria o caminho do mic sem ninguém notar
-    (``_byte_da_rota``, SOM-ROTA-01).
-
-    **"SEM OPINIÃO CONTINUA SENDO SILÊNCIO" CAIU EM 16/09/2026 — SOM-ROTA-02.**
-    Esta linha dizia isso, e a premissa era que não escrever fosse o lado
-    neutro. Não é: o default do FIRMWARE é ``SAIDA_ESTEREO_NO_FONE``, e o
-    conector está vazio. Medido com a rota do lado do controle — sem rota, nada;
-    com a rota escrita, *"Saiu som"*.
-
-    O que mudou não é este campo, é quem responde quando ele cala: o controle
-    passou a NASCER em ``ROTA_PADRAO_DO_SOM`` («Sons do jogo») na adoção — um
-    ponto de partida até alguém mudar, palavra de produto no mesmo dia. Perfil sem
-    rota herda esse nascimento em vez de herdar o fone vazio; perfil COM rota
-    continua mandando, e é ele quem escreve por último.
-
-    **FATO ERRADO, SUBSTITUÍDO — 17/09/2026.** Esta passagem dizia que a rota
-    nascia *"do mesmo jeito que já nascia com vibração balanceada e gatilho
-    rígido"*. Medido: nenhum dos dois nasce assim. A vibração nasce
-    ``policy=None`` — perfil SEM opinião, o default de ``RumbleConfig`` — e os
-    gatilhos nascem ``TriggerConfig(mode="Off")``, os dois em
-    ``TriggersConfig``. A rota do som é, até aqui, o ÚNICO campo com
-    nascimento preparado.
-
-    Que os outros dois passem a ter é decisão, de 16/09/2026: o botão de
-    balanceado pré-setado em todo perfil sem configuração alterada, os
-    gatilhos nascendo rígidos e os controles com tudo ativado por padrão.
-    Isso é trabalho a fazer, não o estado de hoje — e escrever aqui que já
-    era verdade custou a esta casa uma sessão de diagnóstico do lado errado.
-
-    A rota não pode vir SOZINHA porque a seção inteira exige ``volume``: quem
-    escreve o byte é o mesmo ``set_speaker_volume`` que escreve o volume, e é
-    a mesma posse. Na janela isso já é verdade — o seletor de canal do card
-    manda ``rota`` e ``volume`` juntos desde a cura de 04/08, justamente
-    porque mandar a rota sem volume trancava o alto-falante em zero.
-
-    LIMITE DECLARADO: a rota é a CAMADA 2 (o firmware). O estado "Todo o som
-    do PC" da janela também mexe na CAMADA 1 (o *default sink* do PipeWire),
-    que é um fato GLOBAL do sistema e não é campo de perfil — restaurá-lo na
-    ativação é decisão de produto, não efeito colateral de trocar de janela.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     volume: int = Field(ge=0, le=255)
@@ -923,7 +607,6 @@ class ProfileSpeakerConfig(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _volume_e_obrigatorio(cls, data: Any) -> Any:
-        """Mensagem que EXPLICA a armadilha 1 em vez do "field required" cru."""
         if isinstance(data, dict) and "volume" not in data:
             raise ValueError(
                 "speaker: 'volume' é obrigatório (0-255). Um perfil com "
@@ -937,16 +620,6 @@ class ProfileSpeakerConfig(BaseModel):
     def _rota_sem_opiniao_nao_vai_para_o_disco(
         self, handler: SerializerFunctionWrapHandler
     ) -> Any:
-        """Sem opinião de rota, a chave nem aparece no arquivo.
-
-        Não é faxina de estética: ``extra="forbid"`` faz um hefesto ANTIGO
-        RECUSAR o perfil inteiro ao ver uma chave que ele não conhece. Gravar
-        ``"rota": null`` em todo perfil salvo transformaria "voltar uma versão"
-        em "todos os perfis com som quebrados" — e daemon velho com janela nova
-        é combinação real nesta casa. Omitindo o campo quando ninguém opinou,
-        o perfil do usuário continua idêntico ao que era, byte a byte, e só quem de
-        fato escolheu um canal carrega a chave nova.
-        """
         dados = handler(self)
         if not isinstance(dados, dict):
             return dados
@@ -957,8 +630,6 @@ class ProfileSpeakerConfig(BaseModel):
 
 
 class ProfileModeConfig(BaseModel):
-    """Seção opcional de MODO do sistema por perfil (FEAT-PROFILE-MODE-01)."""
-
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["desktop", "gamepad", "native"]
@@ -970,11 +641,6 @@ class ProfileModeConfig(BaseModel):
     def _sem_caminho_a_chave_nem_aparece(
         self, handler: SerializerFunctionWrapHandler
     ) -> Any:
-        """Perfil sem caminho nem arranjo escolhido sai do dump IDÊNTICO ao que era.
-
-        O `arranjo` é o do `desktop` (D-2710-O-POINT-AND-CLICK-E-ESTILO-COM-A-TABELA-DA-06):
-        quem o escreve é o estilo de jogo; sem ele, vale o arranjo da sessão.
-        """
         dados = handler(self)
         if isinstance(dados, dict):
             for sem_escolha in ("caminho", "arranjo"):
@@ -989,53 +655,12 @@ CONFIRMADA_POR_ESCOLHA: Literal["escolha_do_usuario"] = "escolha_do_usuario"
 
 
 def _agora_em_iso() -> str:
-    """Instante atual em ISO-8601, segundo a segundo, com fuso."""
     from datetime import datetime
 
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 class PonteConfirmada(BaseModel):
-    """O CARIMBO: esta ponte foi confirmada NESTE jogo, e quando.
-
-    PONTE-CONFIRMADA-01 (19/08/2026). O perfil já guardava a ponte — a ponte é a
-    tupla ``(mode.kind, mode.gamepad_flavor, está na allowlist do Steam
-    Input)``, com as duas primeiras em ``mode`` e a terceira no
-    ``steam_input_apps.txt``. O que faltava não é vocabulário novo: é a resposta
-    da pergunta que decide tudo — **"esta combinação foi CONFIRMADA aqui, ou é
-    só o que estava no arquivo quando ninguém sabia?"**.
-
-    Sem essa distinção o produto não separa "nunca tentei" de "tentei e
-    funciona", e uma escada que tenta as pontes em ordem **nunca para**: a escada
-    rodaria de novo em todo jogo, a cada abertura, arrancando o controle da mão
-    do usuário a cada degrau (R-04, medido em 23/07 — recriar o vpad com o jogo aberto
-    tira o controle do jogo).
-
-    POR QUE A TUPLA SE REPETE AQUI, em vez de o carimbo ser um simples
-    ``confirmado: true`` sobre o ``mode``. Porque as duas coisas divergem, e a
-    divergência é o fato mais útil que este campo produz: o campo troca a máscara
-    na aba Início, ou tira o jogo da lista de exceções, e o ``mode`` do arquivo
-    passa a ser OUTRA ponte — a que foi confirmada continua sendo a de antes.
-    Um booleano em cima do ``mode`` seria apagado por essa troca sem que
-    ninguém notasse, e o produto voltaria a "não sei" logo depois de saber.
-    Guardando a tupla inteira, o produto sabe as duas coisas e pode dizer qual
-    é qual (é o que o ``prontuario_dos_jogos`` faz com a tupla).
-
-    ADITIVO, sem bump de versão — mesmo caminho do ``mouse``, do ``mic``, do
-    ``speaker`` e do ``mode``: perfil antigo, SEM o campo, carrega e vale.
-    ``None`` aqui significa exatamente **"ainda não sei"**, e é isso que os 18
-    perfis do disco do usuário passam a dizer. Um perfil que já traz
-    ``gamepad_flavor="dualsense"`` NÃO vira confirmado por existir: nenhuma
-    migração escreve este campo, e o portão
-    ``test_ponte_confirmada_01`` reprova quem tentar.
-
-    A serialização OMITE o campo quando ``None`` (ver o serializador do
-    ``Profile``), pela mesma razão medida do ``rota``/``controllers``:
-    ``extra="forbid"`` faz um hefesto ANTIGO recusar o perfil inteiro ao ver
-    uma chave que não conhece, e gravar ``"ponte": null`` em todo save
-    transformaria "voltar uma versão" em "todos os perfis quebrados".
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["desktop", "gamepad", "native"]
@@ -1049,7 +674,6 @@ class PonteConfirmada(BaseModel):
     @field_validator("confirmada_por", mode="before")
     @classmethod
     def _o_carimbo_antigo_le_se_com_o_nome_novo(cls, value: object) -> object:
-        """O carimbo gravado antes de 30/10/2026 vale como o de hoje; o loader o regrava."""
         from hefesto_dualsense4unix.utils.nomes_gravados import (
             CARIMBO_DA_ESCOLHA,
             CARIMBO_DA_ESCOLHA_ANTIGO,
@@ -1060,7 +684,6 @@ class PonteConfirmada(BaseModel):
     @field_validator("confirmada_em")
     @classmethod
     def _e_uma_data_de_verdade(cls, value: str) -> str:
-        """Data ilegível é pior que data ausente, porque PARECE conhecimento."""
         from datetime import datetime
 
         try:
@@ -1074,7 +697,6 @@ class PonteConfirmada(BaseModel):
 
     @model_validator(mode="after")
     def _mascara_so_existe_com_gamepad(self) -> PonteConfirmada:
-        """Máscara sem gamepad virtual é uma ponte que não existe."""
         if self.gamepad_flavor is not None and self.kind != "gamepad":
             raise ValueError(
                 "ponte.gamepad_flavor só vale com kind='gamepad' "
@@ -1089,7 +711,6 @@ class PonteConfirmada(BaseModel):
         *,
         na_allowlist: bool,
     ) -> bool:
-        """A ponte de HOJE é a que foi confirmada?"""
         if mode is None:
             return False
         return (
@@ -1105,7 +726,6 @@ MOTOR_PCT_MAX = 100
 
 
 def pcts_dos_motores(rumble: ControllerRumbleOverride | None) -> tuple[int, int]:
-    """``(forte_pct, fraco_pct)`` desta peça — ``(100, 100)`` sem opinião."""
     if rumble is None:
         return (MOTOR_PCT_PADRAO, MOTOR_PCT_PADRAO)
     forte = rumble.motor_forte_pct
@@ -1119,7 +739,6 @@ def pcts_dos_motores(rumble: ControllerRumbleOverride | None) -> tuple[int, int]
 def motores_dos_controles(
     controllers: dict[str, ControllerOverrides] | None,
 ) -> dict[str, tuple[int, int]]:
-    """``{uniq: (forte_pct, fraco_pct)}`` do perfil — só quem TEM opinião."""
     fora: dict[str, tuple[int, int]] = {}
     for uniq, cfg in (controllers or {}).items():
         rumble = getattr(cfg, "rumble", None)
@@ -1138,7 +757,6 @@ def motores_dos_controles(
 def politicas_dos_controles(
     controllers: dict[str, ControllerOverrides] | None,
 ) -> dict[str, str]:
-    """``{uniq: policy}`` de toda peça do perfil que ESCOLHEU o degrau da força."""
     fora: dict[str, str] = {}
     for uniq, cfg in (controllers or {}).items():
         rumble = getattr(cfg, "rumble", None)
@@ -1150,8 +768,6 @@ def politicas_dos_controles(
 
 
 class ControllerRumbleOverride(BaseModel):
-    """A INTENSIDADE da vibração de UMA unidade física (POR-UNIDADE-01, 10/08)."""
-
     model_config = ConfigDict(extra="forbid")
 
     policy: Literal["economia", "balanceado", "max", "custom"] | None = None
@@ -1180,7 +796,6 @@ class ControllerRumbleOverride(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _a_secao_dos_meus_toques_saiu_e_se_ignora(cls, data: Any) -> Any:
-        """A chave ``meus_toques`` que um perfil antigo guardou na peça carrega calada."""
         if isinstance(data, dict) and "meus_toques" in data:
             return {k: v for k, v in data.items() if k != "meus_toques"}
         return data
@@ -1189,7 +804,6 @@ class ControllerRumbleOverride(BaseModel):
     def _o_que_ninguem_escreveu_nao_vai_ao_disco(
         self, handler: SerializerFunctionWrapHandler
     ) -> Any:
-        """O que ninguém escreveu (``haptica`` e os dois efeitos) não vai ao arquivo."""
         dados = handler(self)
         if isinstance(dados, dict):
             if "haptica" not in self.model_fields_set:
@@ -1202,13 +816,6 @@ class ControllerRumbleOverride(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _a_haptica_de_0_a_200_vira_de_0_a_100(cls, data: Any) -> Any:
-        """A chave velha ``haptica_pct`` (0 a 200) vira ``haptica`` (0 a 100), com o mesmo fator.
-
-        O-SENSOR-HAPTICO-PARA-EM-100-COMO-OS-MOTORES-01 (27/10/2026): o 100 novo é o fator
-        ``HAPTICA_FATOR_MAX`` (2,0) que o 200 dava. A chave nova é a marca, e o que já a tem não
-        se converte de novo. As duas juntas são recusadas: um pedido no número novo com o nome
-        velho seria dividido por 2 calado.
-        """
         if not isinstance(data, dict) or "haptica_pct" not in data:
             return data
         if "haptica" in data:
@@ -1225,7 +832,6 @@ class ControllerRumbleOverride(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _auto_nao_e_por_unidade(cls, data: Any) -> Any:
-        """Mensagem que EXPLICA a recusa do ``auto`` em vez do literal cru."""
         if isinstance(data, dict) and data.get("policy") == "auto":
             raise ValueError(
                 "controllers[...].rumble: 'auto' não vale por unidade — ele "
@@ -1239,13 +845,11 @@ class ControllerRumbleOverride(BaseModel):
 
     @model_validator(mode="after")
     def _validate_custom_mult(self) -> ControllerRumbleOverride:
-        """MESMA regra do ``RumbleConfig`` — a borda recusa o par incoerente."""
         _conferir_custom_mult(self.policy, self.custom_mult)
         return self
 
     @model_validator(mode="after")
     def _validate_barras_de_motor(self) -> ControllerRumbleOverride:
-        """A faixa das barras é 0-100, e a recusa EXPLICA por que não passa de 100."""
         for nome, valor in (
             ("motor_forte_pct", self.motor_forte_pct),
             ("motor_fraco_pct", self.motor_fraco_pct),
@@ -1266,7 +870,6 @@ class ControllerRumbleOverride(BaseModel):
 
     @model_validator(mode="after")
     def _validate_haptica(self) -> ControllerRumbleOverride:
-        """A faixa da háptica é 0-``HAPTICA_PCT_MAX``, recusada na borda."""
         valor = self.haptica
         if valor is not None and not (0 <= valor <= HAPTICA_PCT_MAX):
             raise ValueError(
@@ -1278,82 +881,6 @@ class ControllerRumbleOverride(BaseModel):
 
 
 class ControllerMicOverride(BaseModel):
-    """O MICROFONE de UMA unidade física (MIC-QUINTO-AJUSTE-01, 03/09/2026).
-
-    Decisão, 03/09/2026 — o microfone vira o QUINTO ajuste por controle:
-    é o `Virtual` que faz o mic soar igual no cabo e no rádio, ou seja, é o
-    ajuste que faz o CANAL daquele controle funcionar; e com
-    ``CANAL-POR-CONTROLE-01``, em que cada um dos quatro controles tem
-    canal de entrada próprio,
-    um controle no cabo e outro no rádio precisam poder ter tratamentos
-    diferentes.
-
-    Subconjunto DELIBERADO de ``ProfileMicConfig``, no molde exato do
-    ``ControllerRumbleOverride``: entra o campo cujo caminho por unidade EXISTE
-    HOJE, e os outros dois ficam de fora com a medição escrita. A ordem não se
-    inverte — **campo que grava e ninguém lê é pior que campo nenhum**: ele faz
-    a coluna "Ajuste próprio" da aba Perfis acender sobre um valor que nada
-    aplica. Há régua exaustiva nos dois sentidos
-    (``tests/unit/test_perfil_por_controle_o_campo_espera_o_caminho.py``).
-
-    O QUE ENTRA — ``muted``, e a escada inteira já carrega o endereço
-    -----------------------------------------------------------------
-    ``manager.apply_controller_mics`` → ``apply_mic(uniq=…)`` →
-    ``lifecycle.apply_profile_mic(uniq=…)`` →
-    ``set_microphone_mute(muted, uniq=…)`` → ``_handle_for(uniq)``, que casa o
-    MAC normalizado com o handle daquela peça
-    (``core/backend_pydualsense.py:4130``). O alvo está no parâmetro em todo
-    degrau, e é o que separa *"guardei"* de *"chegou ao aparelho"*.
-
-    **DESDE A O-MUDO-E-DO-CONTROLE-01 O PERFIL NÃO LEVA O MUDO**, nem o da
-    peça: ele é do controle e mora no ``maquina.json``
-    (``controles[k].microfone_mudo``). A escada acima, de ``apply_mic`` para
-    baixo, continua sendo o caminho, mas quem a sobe com o mudo é só o replug
-    (``ProfileManager.reapply_mic_on_connect``), com o valor do DONO no lugar
-    deste campo; ativação de perfil nenhuma o aplica, e a guarda mora em
-    ``ProfileManager.apply_mic``, reusado VERBATIM — não há segunda cópia da
-    regra aqui.
-
-    O SEGUNDO QUE ENTROU — ``volume``, e ele tem DOIS DEGRAUS
-    ---------------------------------------------------------
-    **FATO SUBSTITUÍDO EM 03/09/2026, e completado em 09/09.** Esta seção
-    listava o ``volume`` entre os campos DE FORA, primeiro porque o applier
-    *"não chamava"* a primitiva por peça (falso desde 03/09 pela manhã) e
-    depois porque faltava a palavra de produto. As duas coisas caíram: o usuário mandou
-    abrir (*"manda a ver em tudo que falta por favor"*), o campo existe logo
-    abaixo, e ``Daemon.apply_profile_mic`` resolve a fonte com
-    ``audio_control.fonte_de_captura_do_uniq(uniq)`` quando há ``uniq`` — **sem
-    queda** para a rota global, que mandaria o ganho ao microfone do vizinho.
-    Manter a recusa escrita aqui ao lado de um campo aberto obrigaria a próxima
-    pessoa a escolher entre duas afirmações da mesma classe.
-
-    E desde 09/09/2026 o campo chega ao APARELHO, não só à fonte do sistema:
-    ``set_microphone_volume`` escreve o ``common[6]`` daquele controle
-    (MIC-VOLUME-02, decisão de produto ``D-0909-O-VOLUME-DO-MIC-LIGA-O-BYTE-DO-
-    APARELHO``, depois de o ensaio medir o byte obedecendo no cabo —
-    ``docs/data/ensaios.csv``, ``folha-mic-volume-o-byte-age-cabo-0909``). Um
-    campo, dois degraus, e os dois por ``uniq``.
-
-    O QUE FICA DE FORA, e cada um por uma MEDIÇÃO
-    ----------------------------------------------
-    - ``button_toggles_system``. O interruptor é UM por máquina:
-      ``hotkey.mic_button_loop`` lê ``daemon.config.mic_button_toggles_system``
-      (``daemon/subsystems/hotkey.py:1045``) e não consulta ``uniq`` nenhum.
-      Guardá-lo por peça faria quatro controles gravarem quatro opiniões sobre
-      um interruptor só.
-
-    A recusa é na BORDA do esquema, e não no applier, pela mesma razão do
-    ``custom_mult`` do rumble e do ``auto`` por unidade: o arquivo inválido
-    morre no load, com mensagem que EXPLICA, em vez de virar comportamento
-    errado silencioso meses depois. ``extra="forbid"`` faz a recusa; os dois
-    validadores abaixo trocam o ``extra_forbidden`` cru pela razão.
-
-    Campo não escrito = sem opinião: o merge POR CAMPO herda o global do
-    perfil, exatamente como em ``leds``/``triggers``/``rumble``/``speaker``.
-    ``None`` continua sendo silêncio, e perfil antigo sem a seção carrega e
-    vale.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     muted: bool | None = None
@@ -1365,7 +892,6 @@ class ControllerMicOverride(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _o_que_ainda_nao_tem_caminho_por_peca(cls, data: Any) -> Any:
-        """Mensagem que EXPLICA a recusa em vez do ``extra_forbidden`` cru."""
         if not isinstance(data, dict):
             return data
         if "button_toggles_system" in data:
@@ -1381,45 +907,6 @@ class ControllerMicOverride(BaseModel):
 
 
 class ControllerSensoresOverride(BaseModel):
-    """Giroscópio e acelerômetro DESTA peça — ligados ou desligados.
-
-    SENSOR-DE-VERDADE-01 (04/09/2026). Decisão de produto, depois de se recomendar a
-    saída barata (virar leitura, um selo "no ar / parado", zero linha nova):
-
-        o sensor funciona de verdade, os dois, independentes do modo e da
-        máscara.
-
-    **DOIS campos e não um**, porque a decisão foi pelos dois, cada um por si —
-    e porque o caminho do report sabe separá-los: giroscópio e acelerômetro
-    viajam na mesma janela de 25 bytes, em faixas distintas
-    (``core/virtual_motion.FAIXA_GIROSCOPIO`` / ``FAIXA_ACELEROMETRO``), e
-    zerar meia faixa desliga um sem tocar no outro.
-
-    ``None`` = sem opinião, e sem opinião é LIGADO — ``D-AUDIO-E-GIRO-NASCEM-
-    LIGADOS`` (25/08/2026) diz que giroscópio nasce ligado em todo jogo. Um
-    perfil que não pediu nada não pode desligar o sensor do usuário por omissão.
-
-    POR QUE O CAMPO PODE EXISTIR AGORA, e não podia até ontem
-    ---------------------------------------------------------
-    Porque o caminho por unidade nasceu ANTES do campo, que é a ordem que esta
-    classe cobra de si mesma: ``sensor.set`` no IPC, o registro por ``uniq``
-    (``core/virtual_motion.REGISTRO``), o filtro na janela que o vpad entrega
-    ao jogo e o ``EVIOCGRAB`` no nó "Motion Sensors" pelo ``SensorHub``. Quem
-    lê este campo por peça é ``manager.apply_controller_sensores``.
-
-    O QUE O CAMPO **NÃO** ALCANÇA, e está escrito porque medir é o trabalho
-    ------------------------------------------------------------------------
-    Em **Modo Nativo** o jogo lê o giro pelo ``hidraw`` do controle FÍSICO
-    (medido em 04/09/2026 com SDL 2.30: ``tem_giro=true``, 192 amostras
-    distintas em 2 s, com o SDL abrindo ``/dev/hidraw4``), e ali o daemon não
-    está no caminho — o kernel entrega o report direto. Não há byte a zerar, e
-    o DualSense não tem comando de firmware que desligue a IMU
-    (``docs/data/mapa-controles.csv``, ``movimento.imu.ligar`` =
-    ``existe=nao-tem``). O que sobra em Nativo é o braço evdev, que alcança
-    quem lê o nó — e a resposta do ``sensor.set`` diz isso em vez de mentir
-    "aplicado".
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     giroscopio: bool | None = None
@@ -1430,17 +917,6 @@ class ControllerSensoresOverride(BaseModel):
 
 
 class ControllerOverrides(BaseModel):
-    """Overrides POR CONTROLE dentro do perfil (PERFIL-02, 2026-07-16).
-
-    Campo ``None`` = sem opinião: o controle herda a seção GLOBAL (merge POR CAMPO, PERFIL-01). O
-    campo só entra quando o consumidor por ``uniq`` já existe
-    (``test_perfil_por_controle_o_campo_espera_o_caminho.py``). O ``mode`` é da SESSÃO e vale para
-    todos os controles (D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES): a ``mascara`` por controle
-    saiu, e a chave que um perfil antigo ainda traz é levada ao ``mode`` pelo
-    :meth:`Profile._a_mascara_de_cada_controle_vira_o_modo`. SÃO DEZ, e a tela oferece doze: o
-    que falta está na seção «ControllerOverrides» de ``docs/research/o-porque-dos-modulos.md``.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     leds: LedsConfig | None = None
@@ -1457,7 +933,6 @@ class ControllerOverrides(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _a_mascara_de_antes_cai(cls, data: Any) -> Any:
-        """A chave ``mascara`` de um perfil antigo cai: o modo único mora no ``mode`` do perfil."""
         if isinstance(data, dict) and "mascara" in data:
             return {k: v for k, v in data.items() if k != "mascara"}
         return data
@@ -1467,7 +942,6 @@ class ControllerOverrides(BaseModel):
     def _validate_remapeamento(
         cls, value: dict[str, str] | None
     ) -> dict[str, str] | None:
-        """A troca que o produto sabe fazer nesta peça, limpa — ou a recusa nomeando."""
         if value is None:
             return None
         from hefesto_dualsense4unix.core.remapeamento_de_botao import resolver_da_peca
@@ -1478,7 +952,6 @@ class ControllerOverrides(BaseModel):
     def _sem_remapeamento_a_chave_nem_aparece(
         self, handler: SerializerFunctionWrapHandler
     ) -> Any:
-        """Peça sem troca própria sai do dump IDÊNTICO ao que era."""
         dados = handler(self)
         if isinstance(dados, dict) and dados.get("remapeamento") is None:
             dados.pop("remapeamento", None)
@@ -1492,13 +965,6 @@ _TECLA_RE = re.compile(r"^KEY_[A-Z0-9_]+$")
 
 
 def _e_combinacao_de_teclas(acao: str) -> bool:
-    """`KEY_W` ou `KEY_LEFTCTRL+KEY_W`: toda parte é uma tecla que o teclado virtual digita.
-
-    É a tecla que a tela «Mapa do controle» grava num botão: a lista de `ACOES` tem as doze
-    comuns, e a pessoa pode querer qualquer outra das que o dispositivo sabe emitir
-    (`SUPPORTED_KEYS`). A tecla que ele não emite continua recusada, para o botão não gravar
-    uma ação que o motor deixaria calada.
-    """
     partes = acao.split("+")
     if not partes or not all(_TECLA_RE.match(x) for x in partes):
         return False
@@ -1506,7 +972,6 @@ def _e_combinacao_de_teclas(acao: str) -> bool:
 
 
 def _tecla_que_o_no_emite(nome: str) -> bool:
-    """A tecla está entre as que o nó do teclado virtual tem; sem o módulo, vale o nome."""
     try:
         from hefesto_dualsense4unix.integrations.uinput_keyboard import tecla_aceita
     except Exception:
@@ -1527,7 +992,6 @@ _SONS_JA_DESCARTADOS: set[tuple[str, tuple[str, ...]]] = set()
 
 
 def _contar_o_som_descartado(perfil: str, controles: tuple[str, ...]) -> None:
-    """Uma linha por perfil e alvo, e não uma a cada carga do mesmo arquivo."""
     if (perfil, controles) in _SONS_JA_DESCARTADOS:
         return
     _SONS_JA_DESCARTADOS.add((perfil, controles))
@@ -1543,7 +1007,6 @@ def _som_sem_volume(speaker: object) -> bool:
 
 
 def _as_mascaras_dos_controles(controles: dict[Any, Any], caminho: object) -> list[str]:
-    """O que o jogo via de cada controle que declarava máscara, na ordem do perfil."""
     from hefesto_dualsense4unix.integrations.virtual_pad import modo_do_par, normalizar_modo
 
     achadas: list[str] = []
@@ -1557,7 +1020,6 @@ def _as_mascaras_dos_controles(controles: dict[Any, Any], caminho: object) -> li
 
 
 def _a_mascara_que_fica(mascaras: list[str], caminho: object) -> str:
-    """A máscara que vira o modo único: a regra de desempate da migração, num lugar só."""
     distintas = list(dict.fromkeys(mascaras))
     if len(distintas) == 1:
         return distintas[0]
@@ -1576,7 +1038,6 @@ CHAVES_QUE_NAO_VIAJAM_NO_ARQUIVO: Final = (
 
 
 def chave_do_jogador(numero: int) -> str:
-    """A chave de `controllers` que o arquivo de compartilhar usa no lugar do endereço."""
     return f"{PREFIXO_DO_JOGADOR_NO_ARQUIVO}{numero}"
 
 
@@ -1584,7 +1045,6 @@ DIGITOS_DOS_JOGADORES: Final = "".join(map(str, NUMEROS_DOS_JOGADORES))
 
 
 def jogador_da_chave(chave: str) -> int | None:
-    """O jogador (1 a 4) de uma chave de :func:`chave_do_jogador`; `None` para qualquer outra."""
     if (
         len(chave) == 12
         and chave.startswith(PREFIXO_DO_JOGADOR_NO_ARQUIVO)
@@ -1597,13 +1057,6 @@ def jogador_da_chave(chave: str) -> int | None:
 def perfil_para_compartilhar(
     dados: Mapping[str, Any], jogadores: Mapping[str, int] | None = None
 ) -> dict[str, Any]:
-    """Os dados de um perfil como vão a outra pessoa: sem o endereço dos controles.
-
-    Dono único da limpeza (o Exportar «para compartilhar»). Saem o «Meu comando», a `ponte` e os
-    carimbos. Cada seção de `controllers` vai à chave do jogador (:func:`chave_do_jogador`) do
-    número que `jogadores` (endereço → número) lhe dá; as sem número ocupam, na ordem do arquivo,
-    os jogadores de 1 a 4 que sobraram, e o resto sai. Não toca em `dados`.
-    """
     import copy
 
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -1637,13 +1090,6 @@ def controles_de_fora_nos_daqui(
     jogadores: Mapping[str, int] | None = None,
     conhecidos: Collection[str] = (),
 ) -> tuple[dict[str, Any], int, int]:
-    """As seções por controle de um arquivo de fora, levadas aos controles desta máquina.
-
-    `daqui`: os endereços dos ligados, na ordem do jogador; `jogadores`: o número de cada um (sem
-    ele, a posição); `conhecidos`: os que esta máquina já viu. A seção de ligado ou conhecido fica;
-    a do jogador N vai ao controle daqui do jogador N; as outras, ao primeiro daqui ainda sem
-    seção, e o resto sai. Devolve `(seções, quantas foram, quantas saíram)`.
-    """
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     numeros = jogadores or {}
@@ -1684,10 +1130,6 @@ _ENDERECO_JUNTO: Final = re.compile(r'"([0-9a-f]{12})"', re.I)
 
 
 def _a_comunidade_traz_endereco(dados: Mapping[str, Any]) -> bool:
-    """O texto traz endereço de controle em chave ou valor; a chave do jogador não conta.
-
-    A chave de `controllers` se lê como o esquema a lê (`norm_mac`, qualquer grafia).
-    """
     import json
 
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -1706,7 +1148,6 @@ def _a_comunidade_traz_endereco(dados: Mapping[str, Any]) -> bool:
 
 
 def appid_do_perfil_da_comunidade(dados: Mapping[str, Any]) -> str | None:
-    """O appid de um `match` que é UMA `window_class` `steam_app_<id>`, sem título nem processo."""
     match = dados.get("match")
     if not isinstance(match, Mapping) or match.get("type") != "criteria":
         return None
@@ -1720,10 +1161,6 @@ def appid_do_perfil_da_comunidade(dados: Mapping[str, Any]) -> str | None:
 
 
 def recusa_do_perfil_da_comunidade(dados: object) -> str | None:
-    """Por que o perfil de fora não entra, em uma frase que não repete o recusado; `None` se entra.
-
-    D-3011-O-PERFIL-DE-FORA-NUNCA-LEVA-ENDERECO-NEM-COMANDO.
-    """
     if not isinstance(dados, Mapping):
         return FRASE_DA_COMUNIDADE_SEM_OBJETO
     if CHAVE_DO_COMANDO_NO_ARQUIVO in dados:
@@ -1740,7 +1177,6 @@ def recusa_do_perfil_da_comunidade(dados: object) -> str | None:
 
 
 def ponte_da_comunidade(dados: Mapping[str, Any]) -> PonteConfirmada | None:
-    """A `ponte` do perfil de fora; `None` quando não traz ou não se lê."""
     bruta = dados.get("ponte")
     if not isinstance(bruta, Mapping):
         return None
@@ -1757,11 +1193,6 @@ FRASE_DO_NOME_SEM_SLUG: Final = "O nome precisa de letra ou número"
 
 
 def recusa_do_nome_do_perfil(nome: str) -> str | None:
-    """Por que `nome` não serve como `Profile.name`, em uma frase; `None` quando serve.
-
-    O dono único de «este nome serve?»: o validador do `Profile` levanta esta frase, e a aba
-    Perfis a pergunta antes de gravar (o `model_copy` não roda o validador).
-    """
     if not nome or not nome.strip():
         return FRASE_DO_NOME_VAZIO
     if "/" in nome or ".." in nome or os.sep in nome:
@@ -1776,8 +1207,6 @@ def recusa_do_nome_do_perfil(nome: str) -> str | None:
 
 
 class Profile(BaseModel):
-    """Perfil v1 (ADR-005)."""
-
     model_config = ConfigDict(extra="forbid")
 
     name: str
@@ -1819,12 +1248,11 @@ class Profile(BaseModel):
     def _sem_ponte_a_chave_nem_aparece(
         self, handler: SerializerFunctionWrapHandler
     ) -> Any:
-        """Perfil sem ponte confirmada sai do dump IDÊNTICO ao que era."""
         dados = handler(self)
         if isinstance(dados, dict):
             for opcional in (
                 "ponte", "remapeamento", "movimento", "estilo", "receita_do_tato",
-                "ativacao",  # (noqa-acento)
+                "ativacao",
                 "analogicos",
                 "cursor",
                 "controles_modo", "criado_em", "modificado_em",
@@ -1837,11 +1265,6 @@ class Profile(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _a_secao_dos_meus_toques_saiu_e_se_ignora(cls, data: Any) -> Any:
-        """A seção ``meus_toques`` que um perfil antigo guardou carrega calada, sem efeito.
-
-        D-3011-MEUS-TOQUES-SAI-DO-PRODUTO: a função saiu; o arquivo gravado antes da saída segue
-        carregando, e a chave não volta na próxima gravação.
-        """
         if isinstance(data, dict) and "meus_toques" in data:
             return {k: v for k, v in data.items() if k != "meus_toques"}
         return data
@@ -1849,12 +1272,6 @@ class Profile(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _o_comando_do_evento_nao_vem_do_arquivo(cls, data: Any) -> Any:
-        """O «Meu comando» mora no computador (`maquina.comando_do_evento`), nunca no perfil.
-
-        O arquivo que ainda o traz (gravado antes de 19/11/2026, ou vindo de outro computador)
-        carrega sem ele; quem o leva ao computador, uma vez, é
-        `loader.migrar_os_comandos_dos_eventos`.
-        """
         if isinstance(data, dict) and CHAVE_DO_COMANDO_NO_ARQUIVO in data:
             return {k: v for k, v in data.items() if k != CHAVE_DO_COMANDO_NO_ARQUIVO}
         return data
@@ -1862,7 +1279,6 @@ class Profile(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _o_som_sem_volume_cai_na_carga(cls, data: Any) -> Any:
-        """O ``speaker`` sem ``volume`` (o gesto de rota de antes da cura) cai; o perfil carrega."""
         if not isinstance(data, dict):
             return data
         novo = data
@@ -1886,16 +1302,6 @@ class Profile(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _a_mascara_de_cada_controle_vira_o_modo(cls, data: Any) -> Any:
-        """A máscara que cada controle tinha vira o modo único do perfil (``mode``).
-
-        D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES: vale o que o jogo via
-        (:func:`~hefesto_dualsense4unix.integrations.virtual_pad.modo_do_par`). Todas iguais,
-        essa; misturadas, a que casa com o caminho escrito, senão a mais frequente, e no
-        empate a do primeiro controle. No ``gamepad`` o caminho se alinha ao modo
-        (:func:`~hefesto_dualsense4unix.integrations.virtual_pad.par_do_modo`); sem ``mode``,
-        ganha o ``gamepad``. A chave sai na próxima gravação; perfil sem a chave não muda. O diário
-        conta a migração uma vez por processo, e de novo só se o resultado mudar.
-        """
         if not isinstance(data, dict):
             return data
         controles = data.get("controllers")
@@ -1932,12 +1338,6 @@ class Profile(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _a_marca_de_antes_vira_o_estilo(cls, data: Any) -> Any:
-        """O perfil de fora que ainda traz ``marcas`` carrega: a marca vira o estilo.
-
-        «Visual novel» era marca por cima do estilo; hoje é estilo da lista. Sem estilo escrito,
-        a primeira marca conhecida passa a ser o estilo; com estilo, o estilo vence e a marca cai
-        (uma linha de log). O campo não volta ao arquivo.
-        """
         if not isinstance(data, dict) or "marcas" not in data:
             return data
         sem_marcas = {k: v for k, v in data.items() if k != "marcas"}
@@ -1963,22 +1363,11 @@ class Profile(BaseModel):
         return value
 
     def renomeado(self, nome: str, **campos: Any) -> Profile:
-        """Este perfil com outro `name` (e `campos`), validado como na leitura.
-
-        O `model_copy(update={"name": …})` não roda o validador do nome, e o arquivo gravado com
-        nome que não serve some da lista na leitura seguinte.
-        """
         return type(self).model_validate({**self.model_dump(), **campos, "name": nome})
 
     @field_validator("escolhas_de_fabrica", mode="before")
     @classmethod
     def _as_escolhas_de_fabrica_so_de_campo_que_existe(cls, value: object) -> object:
-        """Só o campo que a seção densa conhece fica; o resto cai e o perfil carrega.
-
-        ``escolhas_de_fabrica`` diz, por seção densa do arquivo (``leds``, ``rumble``,
-        ``mouse``), os campos que o jogo escolheu IGUAIS ao valor de fábrica: sem a marca,
-        o igual à fábrica é a cópia que o arquivo denso sempre carregou, e o computador vale.
-        """
         if not isinstance(value, dict):
             return None
         campos_da_secao = {
@@ -1998,7 +1387,6 @@ class Profile(BaseModel):
     @field_validator("nome_do_jogo", mode="before")
     @classmethod
     def _nome_do_jogo_limpo(cls, value: object) -> str | None:
-        """Texto aparado; vazio ou de outro tipo vira «sem nome», e o perfil carrega."""
         if not isinstance(value, str):
             return None
         return value.strip() or None
@@ -2006,7 +1394,6 @@ class Profile(BaseModel):
     @field_validator("criado_em", "modificado_em", mode="before")
     @classmethod
     def _data_legivel_ou_nenhuma(cls, value: object) -> str | None:
-        """Data ilegível vira «sem data»: um carimbo estragado não derruba o perfil."""
         if not isinstance(value, str):
             return None
         try:
@@ -2021,17 +1408,6 @@ class Profile(BaseModel):
     def _validate_button_actions(
         cls, value: dict[str, str] | None
     ) -> dict[str, str] | None:
-        """Recusa botão que a tela não mostra e ação que o vocabulário não tem.
-
-        AS DUAS RECUSAS SÃO DERIVADAS, e é o que as impede de envelhecer: os
-        nomes válidos saem de `core/acoes_de_botao.BOTOES` e `.ACOES`, que por
-        sua vez saem dos mapas do produto. Uma lista escrita aqui seria a quarta
-        cópia do mesmo fato — e a que ninguém lembraria de atualizar.
-
-        O ERRO NOMEIA O QUE ACEITA. Um perfil que chega de outra máquina com um
-        botão que esta versão não conhece precisa dizer QUAL, senão a mensagem
-        vira "perfil inválido" e a pessoa perde a tarde.
-        """
         if value is None:
             return value
         from hefesto_dualsense4unix.core.acoes_de_botao import ACOES, BOTOES
@@ -2059,7 +1435,6 @@ class Profile(BaseModel):
     def _validate_remapeamento(
         cls, value: dict[str, str] | None
     ) -> dict[str, str] | None:
-        """A troca que o produto sabe fazer, limpa — ou a recusa nomeando."""
         if value is None:
             return None
         from hefesto_dualsense4unix.core.remapeamento_de_botao import resolver
@@ -2071,7 +1446,6 @@ class Profile(BaseModel):
     def _validate_key_bindings(
         cls, value: dict[str, list[str]] | None
     ) -> dict[str, list[str]] | None:
-        """Rejeita tokens fora do padrão ou KEY_* que o teclado virtual não emite."""
         if value is None:
             return value
         for button, tokens in value.items():
@@ -2103,7 +1477,6 @@ class Profile(BaseModel):
     def _validate_controllers_keys(
         cls, value: dict[str, ControllerOverrides] | None
     ) -> dict[str, ControllerOverrides] | None:
-        """Chave do mapa = MAC normalizado (12 hex); rejeita degenerados."""
         if value is None:
             return value
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -2135,12 +1508,10 @@ class Profile(BaseModel):
 
     @property
     def so_entra_por_evento(self) -> bool:
-        """Perfil de «Aplicar em: Eventos» cujo momento não é a janela: a janela não o ativa."""
         return self.alvo == "eventos" and self.evento != "programa_aberto"
 
     @property
     def e_catch_all(self) -> bool:
-        """True quando o perfil casa com QUALQUER janela."""
         if isinstance(self.match, MatchAny):
             return True
         if isinstance(self.match, MatchManual):
@@ -2157,7 +1528,6 @@ _CLASSES_DE_JOGO_CONHECIDAS: frozenset[str] = frozenset()
 
 
 def registrar_classes_de_jogo(classes: object) -> None:
-    """Declara QUAIS `wm_class` de fora da Steam são de jogo. Um dono só."""
     global _CLASSES_DE_JOGO_CONHECIDAS
     if not isinstance(classes, (list, tuple, set, frozenset)):
         _CLASSES_DE_JOGO_CONHECIDAS = frozenset()
@@ -2168,12 +1538,10 @@ def registrar_classes_de_jogo(classes: object) -> None:
 
 
 def classes_de_jogo_conhecidas() -> frozenset[str]:
-    """O cadastro de agora — o ÚNICO leitor do módulo, e o de fora também."""
     return _CLASSES_DE_JOGO_CONHECIDAS
 
 
 def e_endereco_de_jogo(wm_class: object) -> bool:
-    """Esta `wm_class` endereça um JOGO?"""
     if not isinstance(wm_class, str):
         return False
     if steam_appid_from_wm_class(wm_class) is not None:
@@ -2182,7 +1550,6 @@ def e_endereco_de_jogo(wm_class: object) -> bool:
 
 
 def perfil_e_regra_de_jogo(profile: Profile | None, window_info: dict[str, Any]) -> bool:
-    """True quando o perfil é a regra PRÓPRIA do jogo em foco."""
     match = getattr(profile, "match", None)
     if not isinstance(match, MatchCriteria) or not match.window_class:
         return False
@@ -2193,12 +1560,6 @@ def perfil_e_regra_de_jogo(profile: Profile | None, window_info: dict[str, Any])
 
 
 def perfil_e_de_jogo(profile: Profile | None) -> bool:
-    """True quando o perfil é de um JOGO, olhando só o arquivo dele (sem a janela em foco).
-
-    É de jogo o perfil específico que diz servir para jogar (o modo, pelo
-    :func:`perfil_declara_modo_de_jogo`) ou cuja regra endereça um jogo (o
-    ``steam_app_N`` ou uma classe do cadastro). OS-QUATRO-EM-HARMONIA-01, item 4.
-    """
     if profile is None or bool(getattr(profile, "e_catch_all", True)):
         return False
     if perfil_declara_modo_de_jogo(profile):
@@ -2210,7 +1571,6 @@ def perfil_e_de_jogo(profile: Profile | None) -> bool:
 
 
 def normalizar_gamepad_flavor(valor: object) -> MascaraDeGamepad | None:
-    """Converte uma máscara CRUA na forma fechada que `ProfileModeConfig` aceita."""
     if valor == "dualsense":
         return "dualsense"
     if valor == "xbox":
@@ -2221,7 +1581,6 @@ def normalizar_gamepad_flavor(valor: object) -> MascaraDeGamepad | None:
 
 
 def perfil_declara_modo_de_jogo(profile: Profile | None) -> bool:
-    """True quando o perfil DIZ, no próprio arquivo, que serve para jogar."""
     if profile is None:
         return False
     if bool(getattr(profile, "e_catch_all", True)):
@@ -2231,7 +1590,6 @@ def perfil_declara_modo_de_jogo(profile: Profile | None) -> bool:
 
 
 def resolver_teclado_emulado(profile: Profile | None, flag_global: bool) -> bool:
-    """A precedência da T14 (Z4, 24/08/2026), PURA: perfil com opinião VENCE."""
     if profile is None or profile.teclado_emulado is None:
         return flag_global
     return profile.teclado_emulado
@@ -2269,8 +1627,6 @@ MODOS_DE_GATILHO_SEM_FORCA: frozenset[str] = frozenset(
 
 
 class PecaDaEconomia(NamedTuple):
-    """Uma coisa que gasta bateria, e o que a economia faz com essa peça."""
-
     nome: str
     o_que_faz: str
     ponto_de_aplicacao: str | None
@@ -2318,12 +1674,10 @@ A_ECONOMIA_EM_CADA_PECA: tuple[PecaDaEconomia, ...] = (
 
 
 def economia_vale(escolha_do_controle: bool | None, mesa_em_economia: bool) -> bool:
-    """A economia vale nesta peça? A regra entre o global e o do controle."""
     return bool(mesa_em_economia) or escolha_do_controle is True
 
 
 def mesa_em_economia(teto_da_mesa: str | None) -> bool:
-    """A chave do Perfil Global de Bateria liga a economia na mesa inteira?"""
     from hefesto_dualsense4unix.core.rumble import teto_do_orcamento
 
     return teto_do_orcamento(teto_da_mesa) is not None
@@ -2333,13 +1687,11 @@ _FONTE_DA_DECLARACAO: Any = None
 
 
 def registrar_declaracao_da_mesa(fonte: Any) -> None:
-    """O daemon diz de onde ler a declaração da mesa (o ``maquina.json`` vivo)."""
     global _FONTE_DA_DECLARACAO
     _FONTE_DA_DECLARACAO = fonte if callable(fonte) else None
 
 
 def _declaracao_viva() -> Any:
-    """A declaração de agora, ou ``None``. Fonte que levanta é ``None``."""
     fonte = _FONTE_DA_DECLARACAO
     if fonte is None:
         return None
@@ -2350,7 +1702,6 @@ def _declaracao_viva() -> Any:
 
 
 def economia_da_declaracao(declaracao: Any) -> tuple[bool, frozenset[str]]:
-    """``(a mesa em «Bateria longa», os uniq que ligaram a sua)`` de UMA declaração."""
     orcamento = getattr(declaracao, "orcamento", None)
     teto = getattr(orcamento, "teto", None)
     mesa = mesa_em_economia(teto if isinstance(teto, str) else None)
@@ -2366,22 +1717,18 @@ def economia_da_declaracao(declaracao: Any) -> tuple[bool, frozenset[str]]:
 
 
 def economia_da_mesa() -> bool:
-    """A mesa está em «Bateria longa» AGORA?"""
     return economia_da_declaracao(_declaracao_viva())[0]
 
 
 def controles_em_economia() -> frozenset[str]:
-    """Os ``uniq`` (doze hexa) cujo controle LIGOU a sua economia, AGORA."""
     return economia_da_declaracao(_declaracao_viva())[1]
 
 
 def _escritos(modelo: BaseModel) -> dict[str, Any]:
-    """Só os campos que o modelo ESCREVEU — o vocabulário parcial do override."""
     return modelo.model_dump(exclude_unset=True)
 
 
 def _forca_na_economia(valor: int) -> int:
-    """Metade da força, com piso 1. Zero continua zero: é zona inativa."""
     import math
 
     if valor <= 0:
@@ -2390,7 +1737,6 @@ def _forca_na_economia(valor: int) -> int:
 
 
 def gatilho_na_economia(gatilho: TriggerConfig) -> TriggerConfig:
-    """O mesmo gatilho, no mesmo modo e no mesmo ponto, com a força no teto."""
     indices = FORCAS_DO_GATILHO.get(gatilho.mode)
     if not indices or not gatilho.params:
         return gatilho.model_copy()
@@ -2410,7 +1756,6 @@ def gatilho_na_economia(gatilho: TriggerConfig) -> TriggerConfig:
 def gatilhos_na_economia(
     dele: TriggersConfig | None, do_perfil: TriggersConfig | None
 ) -> TriggersConfig | None:
-    """Os gatilhos de UMA peça na economia, lado a lado."""
     lados: dict[str, Any] = {}
     for lado in ("left", "right"):
         escrito = dele is not None and lado in dele.model_fields_set
@@ -2431,7 +1776,6 @@ def gatilhos_na_economia(
 def leds_na_economia(
     dele: LedsConfig | None, do_perfil: LedsConfig | None
 ) -> LedsConfig | None:
-    """A luz de UMA peça na economia — o brilho no teto, a cor de sempre."""
     campos = _escritos(dele) if dele is not None else {}
     if "lightbar_brightness" in campos:
         brilho: float | None = float(campos["lightbar_brightness"])
@@ -2449,7 +1793,6 @@ def leds_na_economia(
 
 
 def leds_do_perfil_na_economia(leds: LedsConfig) -> LedsConfig:
-    """A seção GLOBAL da luz com a economia — a da mesa em «Bateria longa»."""
     return leds.model_copy(
         update={
             "lightbar_brightness": min(
@@ -2461,7 +1804,6 @@ def leds_do_perfil_na_economia(leds: LedsConfig) -> LedsConfig:
 
 
 def gatilhos_do_perfil_na_economia(triggers: TriggersConfig) -> TriggersConfig:
-    """A seção GLOBAL dos gatilhos com a economia — os dois lados."""
     return TriggersConfig(
         left=gatilho_na_economia(triggers.left),
         right=gatilho_na_economia(triggers.right),
@@ -2476,13 +1818,6 @@ def _sem_efeito() -> TriggerConfig:
 
 
 def decidir_o_modo_dos_gatilhos(escrito: str | None, todos_sem_efeito: bool) -> str:
-    """A REGRA do modo dos gatilhos, para quem lê o perfil como modelo ou como JSON.
-
-    O que está escrito (``triggers.modo``) manda. Sem nada escrito vale o que o
-    perfil já diz, e nada se reescreve: Automático só quando os dois gatilhos
-    globais e todo lado escrito de cada controle são «—» (``Off``);
-    qualquer outra coisa é Personalizado.
-    """
     if escrito in (MODO_AUTOMATICO, MODO_PERSONALIZADO) or extensao_do_modo(escrito):
         return str(escrito)
     return MODO_AUTOMATICO if todos_sem_efeito else MODO_PERSONALIZADO
@@ -2491,19 +1826,12 @@ def decidir_o_modo_dos_gatilhos(escrito: str | None, todos_sem_efeito: bool) -> 
 def decidir_o_modo_da_luz(
     escrito: str | None, cores_automaticas: bool, tem_cor_propria: bool
 ) -> str:
-    """A REGRA do modo da iluminação, para quem lê o perfil como modelo ou como JSON.
-
-    O que está escrito (``leds.modo``) manda. Sem nada escrito vale o que o
-    perfil já diz: Automático quando as cores automáticas estão ligadas e
-    nenhuma cor própria foi guardada; qualquer outra coisa é Personalizado.
-    """
     if escrito in (MODO_AUTOMATICO, MODO_PERSONALIZADO) or extensao_do_modo(escrito):
         return str(escrito)
     return MODO_AUTOMATICO if cores_automaticas and not tem_cor_propria else MODO_PERSONALIZADO
 
 
 def _leds_sem_a_cor(leds: LedsConfig | None) -> LedsConfig | None:
-    """A luz de um controle sem a cor escolhida; o resto (brilho, números) fica."""
     if leds is None:
         return None
     resto = {
@@ -2514,13 +1842,6 @@ def _leds_sem_a_cor(leds: LedsConfig | None) -> LedsConfig | None:
 
 
 def perfil_no_modo(profile: Profile, vivas: frozenset[str] = frozenset()) -> Profile:
-    """A VISTA do perfil que vai ao aparelho, com os modos postos.
-
-    Só o que foi ESCRITO como Automático age: o perfil de antes, sem ``modo``,
-    segue como está. No Automático dos gatilhos os dois lados de todo controle
-    saem em «—» e no da luz nenhuma cor escolhida vale — a cor é a do
-    plástico. As escolhas continuam no disco, e voltam ao Personalizado.
-    """
     update: dict[str, Any] = {}
     if secao_calada(profile.triggers.modo, vivas):
         update["triggers"] = TriggersConfig(
@@ -2552,13 +1873,6 @@ def perfil_no_modo(profile: Profile, vivas: frozenset[str] = frozenset()) -> Pro
 
 
 def _mult_da_vibracao(policy: str | None, custom_mult: float | None) -> float | None:
-    """Multiplicador de uma política FIXA de rumble, ou None se não há.
-
-    Fonte única: a MESMA tabela `RUMBLE_POLICY_MULT` que o daemon usa
-    (`daemon.subsystems.rumble`), com import lazy — `profiles/` não importa
-    `daemon/` no topo. `auto` devolve None de propósito: ele não é um número,
-    é uma função da bateria (ver `ControllerRumbleOverride`).
-    """
     if policy is None:
         return None
     if policy == "custom":
@@ -2575,7 +1889,6 @@ def vibracao_na_economia(
     *,
     mesa: bool = False,
 ) -> ControllerRumbleOverride | None:
-    """A vibração de UMA peça sob o teto da economia."""
     base = _mult_da_vibracao(politica_do_perfil or "balanceado", custom_do_perfil)
     if base is None or base <= 0.0:
         return do_usuario
@@ -2620,8 +1933,6 @@ PILHA_DAS_FEATURES = frozenset(
 
 
 class Nascimento(NamedTuple):
-    """De onde vem o valor de um campo quando ninguém opinou."""
-
     onde: str
     razao: str
     dono: str = ""
@@ -2979,7 +2290,7 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
         NASCE_NO_LEITOR,
         "`None` herda o de fábrica INTEIRO, derivado dos mapas do produto. "
         "Nenhum botão da tela nasce sem ação.",
-        dono="hefesto_dualsense4unix.core.acoes_de_botao:padrao",  # (noqa-acento)
+        dono="hefesto_dualsense4unix.core.acoes_de_botao:padrao",
     ),
     "Profile.remapeamento": Nascimento(
         NASCE_NO_LEITOR,
@@ -3430,17 +2741,14 @@ HAPTICA_FATOR_MAX = 2.0
 
 
 def fator_da_haptica(pct: float) -> float:
-    """O fator linear de amplitude de um número da barra: o 100 é ``HAPTICA_FATOR_MAX``."""
     return pct / HAPTICA_PCT_MAX * HAPTICA_FATOR_MAX
 
 
 def pct_do_fator_da_haptica(fator: float) -> int:
-    """O número da barra que dá este fator — o inverso de :func:`fator_da_haptica`."""
     return round(fator / HAPTICA_FATOR_MAX * HAPTICA_PCT_MAX)
 
 
 def pct_da_haptica(rumble: ControllerRumbleOverride | None) -> int:
-    """O ganho da háptica por áudio desta peça, de 0 a 100 — o padrão sem opinião."""
     if rumble is None or rumble.haptica is None:
         return HAPTICA_PCT_PADRAO
     return int(rumble.haptica)
@@ -3449,7 +2757,6 @@ def pct_da_haptica(rumble: ControllerRumbleOverride | None) -> int:
 def pcts_da_haptica_dos_controles(
     controllers: dict[str, ControllerOverrides] | None,
 ) -> dict[str, int]:
-    """``{uniq: haptica}`` de toda peça do perfil que ESCREVEU o campo."""
     fora: dict[str, int] = {}
     for uniq, cfg in (controllers or {}).items():
         rumble = getattr(cfg, "rumble", None)
@@ -3464,11 +2771,6 @@ def rumble_com_a_forca(
     policy: str | None,
     custom_mult: float | None = None,
 ) -> ControllerRumbleOverride | None:
-    """A seção ``rumble`` de UMA peça com só a força trocada; ``None`` se nada mais sobra.
-
-    As barras e os dois efeitos ficam: a força é um campo, e as escolhas são outros. ``policy``
-    ``None`` apaga a força (segue o global); ``custom_mult`` só vale com ``policy='custom'``.
-    """
     campos: dict[str, Any] = (
         antes.model_dump(exclude_unset=True) if antes is not None else {}
     )
@@ -3492,12 +2794,6 @@ NASCIMENTO_DOS_CAMPOS["TriggersConfig.intensidade"] = Nascimento(
 
 
 def a_mascara_de_cada_controle_no_modo(data: dict[str, Any]) -> dict[str, Any]:
-    """O perfil cru sem ``controllers.*.mascara``, com o modo que a máscara deixa.
-
-    A mesma regra da leitura (:meth:`Profile._a_mascara_de_cada_controle_vira_o_modo`), para a
-    migração em disco (``loader.todo_perfil_no_formato_da_aba_jogar``) gravar o que a leitura
-    já via. Perfil sem a chave volta o mesmo objeto.
-    """
     novo: dict[str, Any] = Profile._a_mascara_de_cada_controle_vira_o_modo(data)  # type: ignore[operator]
     return novo
 
@@ -3508,14 +2804,12 @@ _MODO_DA_EXTENSAO = re.compile(
 
 
 def extensao_do_modo(modo: object) -> str | None:
-    """O id da extensão de um modo de extensão; ``None`` para os dois modos fixos."""
     if isinstance(modo, str) and _MODO_DA_EXTENSAO.match(modo):
         return modo[len(PREFIXO_DO_MODO_DA_EXTENSAO):]
     return None
 
 
 def modo_que_vale(modo: str | None, vivas: frozenset[str]) -> str | None:
-    """O modo de uma seção diante das extensões vivas: a extensão fora devolve o efeito fixo."""
     dona = extensao_do_modo(modo)
     if dona is None:
         return modo
@@ -3523,8 +2817,6 @@ def modo_que_vale(modo: str | None, vivas: frozenset[str]) -> str | None:
 
 
 def _controles_no_modo(profile: Profile, vivas: frozenset[str]) -> Profile:
-    """O controle que escreve por cima o modo de uma extensão viva tem o gatilho e a luz fixos
-    calados só nele; o perfil inteiro calado já os calou."""
     controles = dict(profile.controllers or {})
     mexeu = False
     for chave, dele in controles.items():
@@ -3544,11 +2836,9 @@ def _controles_no_modo(profile: Profile, vivas: frozenset[str]) -> Profile:
 
 
 def da_extensao_viva(modo: str | None, vivas: frozenset[str]) -> bool:
-    """O modo é o de uma extensão que está viva agora."""
     return extensao_do_modo(modo_que_vale(modo, vivas)) is not None
 
 
 def secao_calada(modo: str | None, vivas: frozenset[str]) -> bool:
-    """O efeito fixo da seção fica de fora: no Automático e no modo de uma extensão viva."""
     vale = modo_que_vale(modo, vivas)
     return vale == MODO_AUTOMATICO or extensao_do_modo(vale) is not None

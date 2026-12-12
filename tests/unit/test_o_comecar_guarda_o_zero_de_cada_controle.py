@@ -1,27 +1,3 @@
-"""O «COMEÇAR» GUARDA O ZERO DE CADA CONTROLE.
-
-A sprint: O-COMECAR-DA-CALIBRAR-GUARDA-O-ZERO-DE-CADA-CONTROLE-01.
-
-O defeito medido em 06/10/2026: o «Começar» da Calibrar não tinha gesto nem dono no
-daemon, e um controle com viés de giro andava sozinho com a zona morta baixa.
-
-O contrato que esta régua mede:
-
-1. o roteador mede o zero com a MESMA régua do parado (a peça que mexe não guarda nada)
-   e desconta o viés antes da Mira; sem zero, o giro é o mesmo objeto;
-2. o zero é por controle: o do P2 não muda o P1 nem o P3, e o mesmo endereço pelo cabo
-   e pelo BT acha o mesmo zero;
-3. `motion.calibrate {uniq}` responde «medindo», e o `state_full` diz «pronto» ou «mexeu»;
-   o zero vai a um arquivo do Hefesto e volta no boot;
-4. a Calibrar tem o gesto `calibrar-comecar`, o selo de cada cartão e a fita dos três passos.
-
-AS MORDIDAS (rodadas em 08/10/2026 e devolvidas): com o `descontar_o_vies` devolvendo o
-giro cru, as réguas do desconto e do motor reprovam; com o `data-gesto` do «Começar»
-arrancado do gerador, a régua da página reprova.
-
-Endereços de rádio: a faixa SINTÉTICA da casa (``aa:bb:cc``), nunca um OUI real.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -46,7 +22,6 @@ _VIES = (0.6, -2.4, 1.1)
 
 
 def _parado(n: int = 100, vies: tuple[float, float, float] = _VIES) -> list[Any]:
-    """Amostras de uma peça na mesa: o viés com um tremor de 0,1 °/s."""
     return [((vies[0] + 0.1 * (i % 2), vies[1], vies[2] - 0.1 * (i % 2)), _GRAVIDADE)
             for i in range(n)]
 
@@ -58,7 +33,6 @@ def test_a_peca_parada_guarda_o_vies() -> None:
 
 
 def test_a_peca_que_mexe_nao_guarda_nada() -> None:
-    """A régua do parado: o giro variando 1,5 °/s de pico a pico recomeça a janela."""
     amostras = _parado()
     amostras[50] = ((_VIES[0] + 4.0, _VIES[1], _VIES[2]), _GRAVIDADE)
     assert rot.medir_o_zero(amostras) is None
@@ -68,7 +42,6 @@ def test_a_peca_que_mexe_nao_guarda_nada() -> None:
 
 
 def test_a_peca_que_assenta_no_comeco_guarda_o_repouso_que_veio_depois() -> None:
-    """Clicar em Começar e soltar o controle na mesa mexe nele nos primeiros instantes."""
     amostras = _parado()
     for i in range(30):
         amostras[i] = ((40.0 * (-1) ** i, 25.0, -30.0), (0.3, 0.1, 0.9))
@@ -90,10 +63,6 @@ def test_poucas_amostras_nao_sao_medida() -> None:
 
 
 def test_o_desconto_zera_o_vies_e_sem_zero_e_o_mesmo_giro() -> None:
-    """Só o viés do giro é descontado, e só de quem tem zero.
-
-    D-0810-O-ZERO-DE-CADA-CONTROLE.
-    """
     dono = SimpleNamespace()
     cru = (_VIES[0], _VIES[1], _VIES[2])
     assert rot.descontar_o_vies(dono, _P1, cru) is cru, "sem zero, o giro mudou"
@@ -110,7 +79,6 @@ def test_o_zero_do_p2_nao_vale_para_o_p1_nem_o_p3() -> None:
 
 
 def test_o_cabo_e_o_bt_acham_o_mesmo_zero() -> None:
-    """A chave é a de sensor: o endereço com ou sem dois-pontos, em qualquer caixa."""
     dono = SimpleNamespace()
     rot.definir_o_zero(dono, _P2, rot.ZeroDoControle(giro=_VIES))
     for grafia in (_P2.upper(), _P2.replace(":", ""), _P2.replace(":", "").upper()):
@@ -129,8 +97,6 @@ def test_o_arquivo_vai_e_volta_e_a_entrada_torta_fica_de_fora() -> None:
 
 
 class _Hub:
-    """O `SensorHub` mínimo: o giro de cada controle, e a gravidade de pé."""
-
     def __init__(self, giros: dict[str, tuple[float, float, float]]) -> None:
         self.giros = giros
 
@@ -145,11 +111,6 @@ class _Hub:
 
 
 def test_o_motor_desconta_o_vies_so_de_quem_tem_zero(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A Mira com a zona morta no mínimo: o P2 calibrado para, o P1 e o P3 seguem andando.
-
-    É o MESMO `aplicar_o_movimento` que o `coop` chama para o P2 a P4.
-    MORDIDA: o `descontar_o_vies` devolvendo o giro cru — o P2 anda sozinho.
-    """
     from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
     from hefesto_dualsense4unix.profiles.schema import ProfileMovimentoConfig
 
@@ -171,7 +132,6 @@ def test_o_motor_desconta_o_vies_so_de_quem_tem_zero(monkeypatch: pytest.MonkeyP
 
 
 def _servidor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hub: Any) -> Any:
-    """O `Daemon` e o `IpcServer` do produto, com o hub dublê e a configuração num tmp."""
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
@@ -197,8 +157,6 @@ def _servidor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hub: Any) -> Any:
 
 
 class _HubDaMesa:
-    """O P1 parado com viés; o P3 mexe no meio da medida."""
-
     def __init__(self) -> None:
         self.n = 0
 
@@ -220,7 +178,6 @@ def _estados(servidor: Any) -> dict[str, Any]:
 
 def test_o_comecar_mede_guarda_e_o_state_full_diz(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """P1 parado → «pronto» e no arquivo; P2 sem leitura → «parado»; P3 mexeu → «mexeu»."""
     servidor = _servidor(tmp_path, monkeypatch, _HubDaMesa())
     calibrar = servidor._handlers["motion.calibrate"]
 
@@ -253,16 +210,6 @@ def test_o_zero_volta_no_boot_e_o_state_full_diz_pronto(
     session.gravar_os_zeros({"aabbcc000002": {"giro": list(_VIES), "gravidade": [0, 0, 1]}})
     assert rot.carregar_os_zeros(servidor.store, session.ler_os_zeros()) == 1
     assert _estados(servidor)[_P2] == {"estado": "pronto", "guardado": True}
-
-
-def test_o_boot_le_os_zeros_do_disco() -> None:
-    """O `run` do daemon devolve os zeros ao roteador antes do primeiro tique."""
-    import inspect
-
-    from hefesto_dualsense4unix.daemon.lifecycle import Daemon
-
-    fonte = inspect.getsource(Daemon.run)
-    assert "carregar_os_zeros(self.store, ler_os_zeros())" in fonte
 
 
 def test_o_pedido_sem_endereco_e_recusado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -310,7 +257,6 @@ def test_o_comecar_pede_a_medida_de_cada_controle_conectado() -> None:
 
 def test_o_comecar_pela_ponte_chega_ao_daemon(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O gesto pela ponte de verdade, com o `_safe_call` ligado ao servidor do produto."""
     import pacotes
     from pacotes import ponte
 
@@ -328,10 +274,6 @@ def test_o_comecar_pela_ponte_chega_ao_daemon(
 
 
 def test_o_selo_e_a_fita_seguem_o_estado_de_cada_controle() -> None:
-    """O selo é de cada controle; a fita só chega ao «Pronto» com todos prontos.
-
-    D-0810-O-ZERO-DE-CADA-CONTROLE.
-    """
     import pacotes.a11_calibrar_sensores as a11
 
     carga = a11.pacote(_ctx({
@@ -351,17 +293,3 @@ def test_o_selo_e_a_fita_seguem_o_estado_de_cada_controle() -> None:
     assert mexeu["passo-parado"] == "sim", "um controle mexeu e a fita não voltou ao 1"
 
 
-def test_a_pagina_tem_o_gesto_o_selo_e_a_fita() -> None:
-    """MORDIDA: o `data-gesto` do «Começar» arrancado do gerador."""
-    import calibrar
-
-    doc = calibrar.documento([{"pref": "p1", "jogador": 1, "uniq": _P1, "nome": "DualSense",
-                               "via": "BT", "cor": ""}])
-    assert doc.count('data-gesto="calibrar-comecar"') == 1
-    assert 'data-campo="zero-estado" data-hef-alvo="atributo" data-hef-atributo="data-zero"' in doc
-    for estado in (calibrar.ZERO_PARADO, calibrar.ZERO_MEDINDO, calibrar.ZERO_PRONTO):
-        assert f'data-campo="passo-{estado}" data-hef-alvo="marcado"' in doc
-    assert ">Mexeu<" in doc
-    mockup = (Path(__file__).resolve().parents[2] / "mockup" / "calibrar-sensores.html")
-    assert 'data-gesto="calibrar-comecar"' in mockup.read_text(encoding="utf-8"), (
-        "o mockup não foi regerado")

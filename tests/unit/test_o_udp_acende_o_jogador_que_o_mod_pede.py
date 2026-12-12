@@ -1,13 +1,3 @@
-"""O-UDP-ACENDE-O-JOGADOR-QUE-O-MOD-PEDE-01 — o índice do mod é o jogador.
-
-O `UdpHandler` descartava o `controllerIndex` do protocolo UDP dos mods e chamava `controller.set_*`
-sem destino: com quatro controles e o seletor em «Todos», o que o mod pedia para
-um jogador ia aos quatro, inclusive o índice 0, que quase todo mod manda.
-
-Agora o índice 0 é o jogador 1 e o 3 é o jogador 4, e a instrução escreve só no
-MAC dele. Índice sem jogador na mesa é descartado e contado, nunca vira «todos».
-O dialeto do Hefesto, sem índice, segue o seletor.
-"""
 from __future__ import annotations
 
 import json
@@ -32,8 +22,6 @@ ENDERECO = ("127.0.0.1", 40000)
 
 
 class _QuatroControles(FakeController):
-    """Quatro DualSense na mesa, com a escrita por MAC que o backend real tem."""
-
     def __init__(self) -> None:
         super().__init__(transport="usb")
         self.por_mac: list[tuple[str, str, Any]] = []
@@ -125,12 +113,6 @@ def test_o_indice_sem_jogador_nao_muda_ninguem_e_conta() -> None:
 
 
 def test_o_controle_sem_mac_ainda_e_o_jogador_1_do_indice_0() -> None:
-    """Um DualSense só, por cabo sem serial (ou antes de o MAC resolver): a fila vem vazia.
-
-    O co-op deixa fora quem não tem MAC (`_alvos_de_numeracao`), então
-    `numeros_de_jogador` é `{}` com o controle na mesa. O índice 0, que quase
-    todo mod manda, é ele, pela rota sem endereço; o índice 1 não tem jogador.
-    """
     fc = _QuatroControles()
     fc.connect()
     store = StateStore()
@@ -145,7 +127,6 @@ def test_o_controle_sem_mac_ainda_e_o_jogador_1_do_indice_0() -> None:
 
 
 def test_a_mesa_vazia_descarta_o_indice_0() -> None:
-    """Sem controle nenhum, o índice 0 não tem jogador: nada se grava para depois."""
     handler = UdpHandler(controller=_QuatroControles(), store=StateStore(), jogadores=dict)
 
     _mandar(handler, _cor(0))
@@ -166,7 +147,6 @@ def test_o_dialeto_do_hefesto_sem_indice_segue_o_seletor() -> None:
 
 
 def test_o_indice_vale_o_numero_do_jogador_e_nao_a_posicao() -> None:
-    """O jogador 1 da mesa pode ser o terceiro handle: o número vem da fila de chegada."""
     invertido = {UNIQS[2]: 1, UNIQS[0]: 2, UNIQS[3]: 3, UNIQS[1]: 4}
     handler, fc, _ = _mesa(invertido)
 
@@ -246,7 +226,6 @@ def _handle() -> Any:
 
 
 def test_no_backend_do_produto_a_cor_do_indice_3_fica_so_no_quarto_controle() -> None:
-    """O backend real, sem `jogadores`: o número vem da posição em `describe_controllers`."""
     reader = EvdevReader(device_path=None)
     reader._device_path = None
     backend = bp.PyDualSenseController(evdev_reader=reader)
@@ -264,7 +243,6 @@ def test_no_backend_do_produto_a_cor_do_indice_3_fica_so_no_quarto_controle() ->
 
 @pytest.mark.asyncio
 async def test_o_start_udp_entrega_ao_servidor_a_fonte_dos_jogadores() -> None:
-    """A fiação: o daemon passa a pergunta «quem é cada jogador» ao `UdpServer`."""
     coop = SimpleNamespace(numeros_de_jogador=lambda: dict(JOGADORES))
     daemon = SimpleNamespace(
         controller=FakeController(transport="usb"),

@@ -1,14 +1,3 @@
-"""O runtime da Steam que muda por baixo do Proton se avisa (contrato `runtime-do-proton`).
-
-O-RUNTIME-DA-STEAM-QUE-MUDA-POR-BAIXO-DO-PROTON-SE-AVISA-01. O GE pede o Steam Linux Runtime pelo
-`require_tool_appid` do `toolmanifest.vdf`, e a Steam troca o runtime sozinha. A sonda lê o
-`buildid` do runtime em toda biblioteca e o compara com o `runtime` da linha «passou» do recibo.
-Uma Steam de mentira em `tmp_path`, nas três raízes: nada do disco de verdade é lido.
-
-A MORDIDA: comparar só o appid do runtime (e não o buildid) faz o caso «diferente» passar, e
-`test_o_buildid_diferente_avisa_com_os_dois_numeros` reprova.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -62,7 +51,6 @@ def test_o_buildid_igual_ao_recibo_cala(
 def test_o_buildid_diferente_avisa_com_os_dois_numeros(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raiz: str
 ) -> None:
-    """D-0811-O-RUNTIME-DA-STEAM-SE-COMPARA-COM-O-RECIBO."""
     _recibo(monkeypatch, "26116036")
     tag, mensagem = _linha(_casa(tmp_path, raiz, buildid="26300001"))
     assert tag == "[WARN]", mensagem
@@ -119,8 +107,6 @@ def _com_a_versao_instalada(home: Path, raiz: str, versao: str) -> None:
 def test_a_versao_da_imagem_no_recibo_cala_quando_o_runtime_instalado_e_a_mesma(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raiz: str
 ) -> None:
-    """D-2911-O-RUNTIME-DA-RODADA-VEM-DA-IMAGEM-PUBLICA: a rodada grava o BUILD_ID da imagem
-    pública, que não é o número de depot do `appmanifest` da Steam."""
     _recibo(monkeypatch, VERSAO)
     amb = _casa(tmp_path, raiz, buildid="26116036")
     _com_a_versao_instalada(tmp_path, raiz, VERSAO)

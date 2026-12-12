@@ -1,9 +1,3 @@
-"""OS-GESTOS-DO-PS-COMANDAM-OS-ACESSORIOS-01 — o PS com os gatilhos comanda os acessórios.
-
-Relógio injetado e pad virtual de mentira. A máquina (``GestosDosAcessorios``) é lida pelo
-``HotkeyManager`` de verdade; o pad é o ``UinputGamepad`` do produto com o nó trocado por um
-gravador dos eixos e das teclas que o jogo leria; o supervisor roda um processo filho real.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -58,8 +52,6 @@ class Relogio:
 
 
 class Cena:
-    """Um ``HotkeyManager`` com os gestos ligados (ou não) e o relógio na mão do teste."""
-
     def __init__(self, opcoes: Opcoes | None = PADRAO) -> None:
         self.relogio = Relogio()
         self.opcoes = opcoes
@@ -204,12 +196,6 @@ def test_o_r2_um_instante_antes_do_ps_ainda_e_o_gesto() -> None:
 
 
 def test_o_r2_lido_pelo_eixo_nao_vira_rajada_quando_o_calar_dos_botoes_le_sem_a_pressao() -> None:
-    """O tique do pad lê o mesmo instante três vezes: o poll e o eixo com a pressão, o calar dos
-    botões sem a pressão. Com o R2 a meio curso e sem o bit digital, a leitura sem pressão soltava o
-    membro e a seguinte o reapertava: um «sobe» (ou um surto) a cada tique.
-
-    Prova da D-1610-A-PRESSAO-DO-GATILHO-FICA-NA-MAO-DO-CONTROLE.
-    """
     cena = Cena()
     cena.solta()
     for _ in range(round(1.0 * 60)):
@@ -382,8 +368,6 @@ def test_o_ps_que_fez_gesto_nao_abre_a_steam_ao_soltar() -> None:
 
 
 class _No:
-    """O nó do uinput de mentira: os eixos e as teclas que o jogo leria."""
-
     def __init__(self) -> None:
         self.teclas: dict[int, int] = {}
         self.eixos: dict[int, list[int]] = {}
@@ -422,8 +406,6 @@ class _Leitor:
 
 
 class _Mesa:
-    """O P1 pelo ``dispatch_gamepad`` e o P2 pelo ``forward_all``, um gerente de atalhos só."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, opcoes: Opcoes | None = PADRAO) -> None:
         monkeypatch.setattr(gp, "_reconciliar_launch", lambda d: None)
         monkeypatch.setattr(gp, "_avisar_troca_de_modo", lambda d: None)
@@ -767,7 +749,6 @@ def test_o_para_de_quem_ja_estava_desligada_nao_mata_ninguem(curto: Path) -> Non
 
 
 def test_o_sinal_do_filho_e_o_sigterm(curto: Path) -> None:
-    """A prova acima só vale se o filho de mentira grava no SIGTERM: ele grava."""
     async def corrida() -> bool:
         processo, marca = await _filho(curto)
         os.killpg(processo.pid, signal.SIGTERM)

@@ -1,4 +1,3 @@
-"""A política de intensidade da vibração: o funil por onde passa todo pedido."""
 from __future__ import annotations
 
 import contextlib
@@ -20,13 +19,6 @@ NIVEL_POUPADOR_DO_AUTO_PCT = 20
 
 
 def vale_o_padrao(politica: str | None) -> bool:
-    """``True`` quando o degrau que vale é o Padrão.
-
-    **É A ÚNICA PERGUNTA** que as barras por canal (os dois motores e o ganho da
-    háptica) fazem antes de se aplicar: em Padrão as barras ficam guardadas, os
-    motores chegam como o jogo mandou e a háptica vai ao ganho de fábrica
-    (``HAPTICA_PCT_PADRAO``, 75, o fator 1,5); em Economia, Máximo ou Personalizado voltam.
-    """
     return politica == POLITICA_PADRAO
 
 
@@ -34,7 +26,6 @@ SEM_TETO = "Sem teto"
 
 
 def teto_do_orcamento(orcamento: str | None) -> float | None:
-    """O teto que o orçamento da mesa impõe ao multiplicador, ou ``None``."""
     if orcamento != _ORCAMENTO_COM_TETO:
         return None
     from hefesto_dualsense4unix.daemon.subsystems.rumble import RUMBLE_POLICY_MULT
@@ -43,7 +34,6 @@ def teto_do_orcamento(orcamento: str | None) -> float | None:
 
 
 def _sob_o_teto(mult: float, teto: float | None) -> float:
-    """``mult`` limitado por ``teto`` — ``min``, **nunca** produto."""
     if teto is None:
         return mult
     return min(mult, teto)
@@ -54,31 +44,6 @@ def forca_do_global(
     orcamento: str | None,
     custom_mult: float | None = None,
 ) -> float | None:
-    """A fração do que o JOGO pediu que a política GLOBAL deixa passar hoje.
-
-    É o multiplicador do funil, já sob o teto do orçamento da mesa — o mesmo
-    número que :func:`_effective_mult` devolve para as políticas fixas, e por
-    isso ele **é** este corpo: a função de baixo chama esta, e não uma cópia.
-    Uma segunda conta aqui divergiria da do daemon no primeiro degrau que
-    mudasse, e o preço já foi pago nesta casa (a dica que dizia 60% enquanto o
-    produto cortava em 30).
-
-    ``None`` quer dizer **não dá para responder com uma conta só**, e nunca
-    "sem limite":
-
-    * ``auto`` — o degrau muda com a bateria a cada tique. Prometer um número
-      móvel na tela é a mesma razão pela qual
-      ``_controllers_to_rumble_scales`` PULA a peça sob um global ``auto``;
-    * ``custom`` sem ``custom_mult``, e política fora da tabela — quem chama
-      não sabe o suficiente para afirmar nada.
-
-    QUEM PERGUNTA PELA TELA TEM DE PASSAR A POLÍTICA **VIVA** — o
-    ``rumble_policy`` do ``state_full`` (`daemon/ipc_handlers.py:2147`), que é
-    o ``DaemonConfig.rumble_policy`` lido logo abaixo. A política do PERFIL não
-    serve: `daemon/lifecycle.apply_profile_rumble_policy` deixa a política de
-    origem MANUAL intocada quando o perfil não tem opinião, e aí as duas
-    divergem com dois cliques.
-    """
     from hefesto_dualsense4unix.daemon.subsystems.rumble import RUMBLE_POLICY_MULT
 
     teto = teto_do_orcamento(orcamento)
@@ -92,7 +57,6 @@ def forca_do_global(
 
 
 def _orcamento_declarado(config: Any) -> str | None:
-    """A chave do orçamento da mesa que vale AGORA, ou ``None``."""
     fonte = getattr(config, "orcamento_da_mesa", None)
     if fonte is None:
         return None
@@ -110,52 +74,6 @@ def _effective_mult(
     last_auto_change_at: float,
     auto_debounce_sec: float = 5.0,
 ) -> tuple[float, float, float]:
-    """Calcula multiplicador efetivo conforme política do config.
-
-    Retorna (mult, novo_last_auto_mult, novo_last_auto_change_at).
-    Os dois últimos valores devem ser guardados no estado do chamador
-    para o debounce do modo "auto" funcionar corretamente entre chamadas.
-
-    `novo_last_auto_mult` é SEMPRE o último mult efetivo: além de âncora do
-    debounce do "auto", ele é a fonte da observabilidade (o poll loop o
-    guarda em `daemon._last_auto_mult`, que o `daemon.state_full` expõe como
-    `rumble_mult_applied`). MISC-08 item 1 (2026-07-18): as políticas fixas
-    devolviam `last_auto_mult` INTOCADO, então o campo ficava preso no
-    default 0.7 — ao vivo, policy=max reportava `rumble_mult_applied=0.7` e
-    parecia atenuação real do rumble do jogo (o hardware recebia 1.0).
-
-    Modo "auto" — a escada dele é PRÓPRIA, e nunca amplifica: acima de `NIVEL_PLENO_DO_AUTO_PCT`
-    o mult é 1.0 (o que o jogo pediu), de `NIVEL_POUPADOR_DO_AUTO_PCT` até ele 0.7, abaixo 0.3.
-    Com debounce de `auto_debounce_sec` para evitar oscilação.
-
-    **Por que o teto do auto é 1.0 e não o do "Máximo"** (11/08/2026): o auto
-    existe para POUPAR bateria — amplificar seria fazer o oposto do que ele
-    promete, e ainda por cima sozinho, sem quem usa ter pedido. Os três degraus
-    acima não são os de `RUMBLE_POLICY_MULT`: desde que "Máximo" subiu acima do
-    "Balanceado", o degrau de cima do auto empatou com o balanceado, e é isso
-    mesmo. Quem mexer nesta escada mexe no texto que a promete na tela.
-
-    **O TETO DO ORÇAMENTO DA MESA ENTRA AQUI, E SÓ AQUI** (CONFIG-05,
-    22/08/2026). Este é o funil dos TRÊS caminhos de vibração do produto —
-    ``ipc_rumble_policy.apply_rumble_policy`` (o ``rumble.set`` e o "Aplicar" do
-    rodapé), ``subsystems.gamepad._game_rumble_mult`` (o force-feedback do
-    JOGO) e ``subsystems.rumble.reassert_rumble`` (o tique de 200 ms do rumble
-    fixado) —, então um ponto de aplicação basta para a POLÍTICA. As QUATRO
-    saídas o respeitam, o fallback de política desconhecida inclusive: deixar
-    uma de fora abriria um caminho em que o orçamento simplesmente não vale.
-
-    **A FORÇA DE UM CONTROLE NÃO SAI DAQUI, sai de :func:`forca_do_controle`**
-    (09/10/2026), que compõe esta política com a bateria DAQUELE controle e o
-    fator da peça dele, e põe o teto do orçamento por último, como ``min``: o
-    teto vence a peça (decisão por delegação).
-    Esta função segue como a conta da política global, para quem pergunta sem
-    controle (a tela, o resumo).
-
-    **Teto, não troca**: o ``config.rumble_policy`` do usuário não é reescrito em
-    lugar nenhum. Voltar o orçamento para Balanceado devolve o mult inteiro sem
-    reclicar coisa alguma — é essa a invariante, e tem teste
-    (``tests/unit/test_orcamento_e_teto_nao_troca.py``).
-    """
     return _degrau_da_politica(
         config,
         _orcamento_declarado(config),
@@ -176,11 +94,6 @@ def _degrau_da_politica(
     last_auto_change_at: float,
     auto_debounce_sec: float,
 ) -> tuple[float, float, float]:
-    """O corpo de :func:`_effective_mult`, com o orçamento passado por quem chama.
-
-    :func:`forca_do_controle` passa ``None`` para pôr o teto só no fim, depois
-    do fator da peça.
-    """
     from hefesto_dualsense4unix.daemon.lifecycle import RUMBLE_POLICY_MULT
 
     policy = config.rumble_policy
@@ -233,23 +146,6 @@ def forca_do_controle(
     escala: float | None = None,
     auto_debounce_sec: float = 5.0,
 ) -> float:
-    """A fração do pedido que chega aos motores do controle ``uniq``.
-
-    A-FORCA-DA-VIBRACAO-DE-CADA-CONTROLE-SAI-DE-UM-FUNIL-SO-COM-A-BATERIA-DELE-
-    E-O-TETO-01 (09/10/2026). É o dono único da força de um controle, e os
-    três caminhos de vibração (o gesto da tela, o par fixado do reassert e o
-    rumble do jogo) chamam só ele. A conta, nesta ordem:
-
-    1. a política viva, com a bateria DE ``uniq`` no ``auto`` (``None`` vale
-       :data:`BATERIA_SEM_LEITURA`) e o debounce dele em ``memoria[uniq]``;
-    2. vezes o fator da peça (``escala``), o que a peça escolheu sobre o global;
-    3. o teto do orçamento da mesa por último, como ``min``: o Perfil
-       Econômico poupa a bateria, e a peça em Máximo não o fura (decisão por
-       delegação).
-
-    ``memoria`` é mutada: guarda ``(âncora, instante)`` do ``auto`` por
-    controle, e ``uniq`` ``None`` usa a chave vazia.
-    """
     chave = uniq or ""
     ancora, quando = memoria.get(chave, (0.7, 0.0))
     mult, nova_ancora, novo_quando = _degrau_da_politica(
@@ -270,7 +166,6 @@ def forca_do_controle(
 def pedido_mais_forte(
     atual: tuple[int, int], novo: tuple[int, int]
 ) -> tuple[int, int]:
-    """O maior de dois pedidos de vibração, comparado por INTENSIDADE."""
     if (max(novo), sum(novo)) > (max(atual), sum(atual)):
         return novo
     return atual

@@ -79,6 +79,11 @@ export HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT="$TRANSPORT"
 
 if [[ "$MODE" == "smoke" ]]; then
     export HEFESTO_DUALSENSE4UNIX_FAKE=1
+    SMOKE_LAR="$(mktemp -d /tmp/smoke-XXXXXX)"
+    trap 'rm -rf "$SMOKE_LAR"' EXIT
+    mkdir -m 700 "$SMOKE_LAR/runtime"
+    export HOME="$SMOKE_LAR" XDG_RUNTIME_DIR="$SMOKE_LAR/runtime"
+    unset XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_CACHE_HOME DBUS_SESSION_BUS_ADDRESS PULSE_SERVER PIPEWIRE_REMOTE
     export HEFESTO_DUALSENSE4UNIX_LOG_FORMAT="${HEFESTO_DUALSENSE4UNIX_LOG_FORMAT:-console}"
     export HEFESTO_DUALSENSE4UNIX_IPC_SOCKET_NAME="${HEFESTO_DUALSENSE4UNIX_IPC_SOCKET_NAME:-hefesto-dualsense4unix-smoke.sock}"
     SMOKE_LOG="/tmp/hefesto_dualsense4unix_smoke_${TRANSPORT}.log"
@@ -91,7 +96,6 @@ from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 from hefesto_dualsense4unix.daemon.main import build_controller
 from hefesto_dualsense4unix.utils.logging_config import configure_logging
 
-
 async def main():
     configure_logging()
     daemon = Daemon(controller=build_controller(), config=DaemonConfig(poll_hz=30))
@@ -101,7 +105,6 @@ async def main():
     await task
     print("[smoke] poll.tick =", daemon.store.counter("poll.tick"))
     print("[smoke] battery.change.emitted =", daemon.store.counter("battery.change.emitted"))
-
 
 asyncio.run(main())
 PY

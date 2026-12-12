@@ -1,8 +1,3 @@
-"""O ritmo do fio num lugar só: o teto de cada escrita do jogo e o piso de uma volta.
-
-O porquê de cada valor: `docs/research/o-porque-dos-modulos.md`, seção `ritmo_do_fio`.
-"""
-
 from __future__ import annotations
 
 from typing import Final

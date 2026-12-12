@@ -2,42 +2,6 @@
      data-controle="sn30" data-modelo="8BitDo SN30 Pro (modo Switch)">
   <title id="titulo-sn30">8BitDo SN30 Pro — mapa de peças e features</title>
 
-  <!--
-    SEM width/height NO <svg>, DE PROPOSITO: o viewBox ja define a proporcao, e
-    declarar tamanho com razao um pouco diferente faz o renderizador ENCAIXAR
-    COM TARJA e deslocar o desenho meio pixel. Custou duas confusoes num dia
-    so: a medida de componente saiu com posicao relativa impossivel (1,207), e
-    a prova de fidelidade acusou 19.968 pixels de diferenca que eram apenas
-    esse deslocamento. Quem consome define o tamanho; o arquivo nao opina.
-
-    Mesma norma do dualsense.svg e do nintendo-pro.svg. O que é próprio deste:
-
-    1. A FORMA veio de 8bitdo-sn30pro.svg, decomposta em 132 componentes.
-       Prova: 18 pixels de diferença em ~540.000. Duas correções de ferramenta
-       nasceram deste arquivo: (a) ele guarda stroke E um translate de 18 mil
-       unidades no <g> que embrulha tudo — emitir os paths soltos perdia os
-       dois e o desenho ia parar fora do viewBox (52.413 pixels de erro);
-       (b) ele declara width/height com razão diferente do viewBox, o que faz
-       o renderizador encaixar com tarja e deslocar o conteúdo; a medida saía
-       com posição relativa de 1,207, impossível, e foi esse número absurdo
-       que denunciou o erro.
-
-    2. AGRUPAR POR PROXIMIDADE NÃO FUNCIONOU aqui, e isso é informação: no
-       traço fino deste desenho os contornos se TOCAM, então até tolerância
-       0,5 os 132 fragmentos colavam num bloco de 109. A nomeação saiu de
-       caixas lidas numa grade renderizada por cima do desenho, e cada região
-       foi conferida em cor antes de virar nome. O vazamento que sobrou — o
-       contorno do corpo passando por trás dos analógicos — foi cortado por
-       largura: fragmento mais largo que o anel externo é corpo, não stick.
-
-    3. data-evdev lido de /usr/src/hefesto-hid-nintendo-1.0.0/hid-nintendo.c.
-       Este controle sobe pelo MESMO driver do Pro genuíno, e a casa os separa
-       por bcdDevice na regra 84-nintendo-pro-variant.rules.
-
-    4. Este controle NÃO tem lightbar, touchpad, microfone, alto-falante nem
-       gatilho adaptativo. A ausência é informação no mapa tanto quanto a
-       presença: são linhas com transporte=nenhum, não linhas faltando.
-  -->
 
   <style>
     svg[data-colorway="cinza"] .corpo { stroke: #9aa1ad; }
@@ -231,7 +195,6 @@
       <path class="peca" stroke-width="3.9" data-name="直线 2834" transform="translate(18635.615 16137.393)" d="M 0 0 h 61.038"/>
   </g>
 </g>
-  <!-- ZL e ZR ficam ATRÁS: não têm peça na vista de frente. -->
   <g id="zl" data-entrada="zl" data-evdev="BTN_TL2" data-posicao="face-traseira">
       <title>ZL (face traseira)</title>
   </g>
@@ -239,16 +202,6 @@
       <title>ZR (face traseira)</title>
   </g>
 
-  <!-- LOCALIZADO em 11/08/2026, por FOTO do próprio aparelho. Este grupo
-       NÃO EXISTIA: o desenho não tinha peça nenhuma para os LED de jogador do
-       SN30, e o mapa por isso nem sabia perguntar por eles. A foto mostra
-       quatro LED numa faixa recuada na aresta frontal, entre os grips, com
-       três acesos e um apagado.
-       Geometria tirada dos marcos do próprio desenho, não de chute: o ombro L
-       ocupa x 55..163 e o R ocupa x 337..445, deixando o vão em x 163..337
-       (centro 250); a aresta superior do corpo está em y 75. Coordenadas em
-       espaço de viewBox, como os grupos vizinhos (o translate da raiz fecha
-       antes daqui). -->
   <g id="led-jogador" data-feature="led-jogador" data-posicao="aresta-frontal-centro">
       <title>Indicador de jogador (quatro LED, aresta frontal, entre os grips)</title>
       <rect class="peca" fill="none" stroke="#2f333c" stroke-width="2.5" x="219" y="80" width="11" height="8" rx="1.5"/>

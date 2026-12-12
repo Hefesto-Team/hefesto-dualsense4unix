@@ -1,8 +1,3 @@
-"""O que o Som no corpo tocou, por controle, numa linha por minuto.
-
-Os contadores moram aqui e sobem ao ``store`` só na linha do minuto. O rótulo é a cor do
-plástico, nunca o endereço. Quem chama conta; a escrita sai fora do tique.
-"""
 from __future__ import annotations
 
 import threading
@@ -43,8 +38,6 @@ CHAVE_DO_SURDO = "corpo.ouvido_surdo"
 
 @dataclass(frozen=True)
 class DesfechoDoCorpo:
-    """O que ``tocar_o_corpo`` fez: verdadeiro quando tocou, e o motivo quando recusou."""
-
     motivo: str | None = None
 
     def __bool__(self) -> bool:
@@ -65,8 +58,6 @@ def _nada_sobe(_chave: str, _delta: int) -> object:
 
 
 class DiarioDoCorpo:
-    """As contas do minuto. As duas threads que contam (a do ouvido e a do tique) nunca esperam."""
-
     def __init__(
         self,
         cor_de: Callable[[str], str | None] = lambda _uniq: None,
@@ -96,7 +87,6 @@ class DiarioDoCorpo:
             self._contas.setdefault(uniq, _Conta()).recusas[motivo] += 1
 
     def rotulo(self, uniq: str) -> str:
-        """A cor do plástico. Dois da mesma cor ganham número, e a cor lida fica para a sessão."""
         rotulo = self._rotulos.get(uniq)
         if rotulo is not None and not rotulo.startswith(SEM_COR):
             return rotulo
@@ -116,11 +106,6 @@ class DiarioDoCorpo:
         self, agora: float, *, jogo: bool, pedido: bool, surdo_ha_s: float,
         por_que: tuple[str, int] = ("", 0), jogo_por: str = "",
     ) -> None:
-        """Um passo fora do tique: a borda do ouvido surdo e, a cada minuto, a linha.
-
-        ``por_que`` é o motivo da surdez e quantos fluxos o jogo tinha (``OuvidoDoJogo``);
-        ``jogo_por`` diz o que deu o jogo (``autoridade``, ``appid`` ou ``janela:<classe>``).
-        """
         self._ver_o_surdo(
             jogo and pedido and surdo_ha_s >= PRAZO_DO_SURDO_S, surdo_ha_s, ouve=jogo and pedido,
             por_que=por_que, jogo_por=jogo_por)
@@ -136,7 +121,6 @@ class DiarioDoCorpo:
         self, surdo: bool, ha_s: float, *, ouve: bool, por_que: tuple[str, int] = ("", 0),
         jogo_por: str = "",
     ) -> None:
-        """A borda do surdo. O jogo que fechou encerra a surdez, sem dizer que voltou a ouvir."""
         if surdo == self._surdo:
             return
         self._surdo = surdo

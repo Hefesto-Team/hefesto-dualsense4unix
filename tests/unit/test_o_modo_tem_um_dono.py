@@ -1,28 +1,3 @@
-"""O modo tem um dono, do boot à tela — O-MODO-XBOX-NAO-E-QUEDA-02.
-
-A sessão do usuário de 27/09 mediu o mesmo defeito por quatro portas: o modo que o
-perfil pôs de pé era desfeito por quem só devia RECRIAR o pad. Às 21h07 e às
-23h28 o lançamento do FICTICIO03 pôs o pad em DualSense, e segundos depois um
-restart o devolveu ao Xbox sem que o diário dissesse quem pediu (L2,
-`medidas/L2-ficticio03/VEREDITO.md`). Cada restart tinha a sua fonte: a foto da
-suspensão, o caminho do pad velho, ou nenhuma — e «nenhuma» LIMPAVA o slot, e
-o Xbox da sessão voltava DualSense com um clique no cartão.
-
-A cura consolidada (a sprint, «A cura, consolidada para quem implementa»):
-
-1. o caminho vive num lugar só, o slot da sessão (`gamepad.caminho_da_sessao`),
-   e todo restart lê dele e diz quem pediu (`p1_reerguido motivo=…`);
-   (a) o arquivo da escolha do usuário guarda a origem, e a migração de 18/09 devolve
-   só o valor sem origem;
-3. o boot aplica o modo do perfil que restaura, uma vez, antes do primeiro pad,
-   com ou sem foco X (os três boots de 27/09 às 21h: com foco, Xbox; sem foco,
-   DualSense com a tela dizendo «Freestyle»).
-
-As réguas fazem o pad nascer pelos métodos REAIS do daemon e do subsistema; só
-a borda é dublada (a fábrica publica o que a real publica: a máscara efetiva, o
-canal de `quer_uhid` e o caminho pendurado).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -55,8 +30,6 @@ P1 = "aabbcc000001"
 
 
 class _Vpad:
-    """O pad de mentira: publica o que a fábrica real publica."""
-
     def __init__(self, mascara: str, identity: str | None, caminho: str | None) -> None:
         self.flavor = mascara
         self.identity = identity
@@ -69,7 +42,6 @@ class _Vpad:
 
 
 def _fabrica(flavor: Any, *, identity: Any = None, caminho: Any = None, **_kw: Any) -> _Vpad:
-    """A fábrica dublada veste a máscara EFETIVA, como a real."""
     return _Vpad(em.mascara_efetiva(identity, flavor), identity, caminho)
 
 
@@ -88,8 +60,6 @@ class _Store:
 
 
 class _Daemon:
-    """Os métodos REAIS do `lifecycle.Daemon`, amarrados a um objeto sem aparelho."""
-
     def __init__(self) -> None:
         self.config = SimpleNamespace(
             gamepad_flavor="dualsense",
@@ -137,8 +107,6 @@ class _Daemon:
 
 
 def _dublar_a_borda(monkeypatch: pytest.MonkeyPatch, nascidos: list[Any]) -> None:
-    """A borda do pad: a fábrica dublada (que conta quem nasce) e o que toca aparelho."""
-
     def _fabrica_que_conta(flavor: Any, **kw: Any) -> _Vpad:
         pad = _fabrica(flavor, **kw)
         nascidos.append(pad)
@@ -162,7 +130,6 @@ def _dublar_a_borda(monkeypatch: pytest.MonkeyPatch, nascidos: list[Any]) -> Non
 
 @pytest.fixture
 def _ensaio(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """A borda dublada; o arquivo de máscaras de antes fora da casa."""
     _dublar_a_borda(monkeypatch, [])
     monkeypatch.setattr(gp, "stop_gamepad_emulation", _parar)
     monkeypatch.setattr(coop_mod, "numero_do_nome_do_primario", lambda d, fallback=1: 1)
@@ -177,11 +144,6 @@ def _ensaio(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 def _mesa_no_modo_xbox(mascara: str | None = None) -> _Daemon:
-    """O perfil pôs o modo Xbox de pé: o pad do P1 no caminho Xbox, o dono em Xbox.
-
-    A máscara do P1 é a DualSense da sessão (ou a `mascara` dada): é com a máscara que
-    um start sem opinião volta ao DualSense, e é o caso que morde.
-    """
     d = _Daemon()
     if mascara is not None:
         d.config.gamepad_flavor = mascara
@@ -232,15 +194,6 @@ RESTARTS: dict[str, tuple[Any, str | None]] = {
 @pytest.mark.usefixtures("_ensaio")
 @pytest.mark.parametrize("motivo", sorted(RESTARTS))
 def test_todo_restart_renasce_no_modo_do_dono(motivo: str) -> None:
-    """Com o modo Xbox de pé, nenhum restart devolve o pad ao DualSense.
-
-    NOTA DATADA, 27/10/2026: o restart do cartão de máscara saiu com o modo único
-    (D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES); a máscara que muda passa pelo juiz.
-
-    MORDE: tire o `caminho=` da saída do Modo Nativo ou dos dois
-    controles (o start sem opinião limpa o slot e o pad volta uhid); ou devolva à
-    promoção o caminho do pad velho.
-    """
     restart, mascara = RESTARTS[motivo]
     d = _mesa_no_modo_xbox(mascara)
     with structlog.testing.capture_logs() as diario:
@@ -264,16 +217,6 @@ def test_todo_restart_renasce_no_modo_do_dono(motivo: str) -> None:
     ("dono", "backend"), [("dualsense", "uhid"), ("xbox", "uinput")], ids=["dualsense", "xbox"]
 )
 def test_a_promocao_segue_o_dono_e_nao_o_pad_velho(dono: str, backend: str) -> None:
-    """O pad degradado renasce no modo do dono (a promoção é um restart), e diz quem pediu.
-
-    O caso `xbox` é o que separa o dono do pad velho: o pad caiu no caminho
-    DualSense e o dono já diz Xbox. Conferência de 28/09: com o dono igual ao
-    pad, a régua passava com qualquer uma das duas fontes, e sem o diário.
-
-    MORDE: devolva à promoção o caminho do pad que caiu (`caminho_do_vpad`) — o
-    caso `xbox` renasce DualSense; ou tire o `nomear_o_restart` — o diário não
-    diz `motivo=promocao_uhid`.
-    """
     d = _Daemon()
     d.config.gamepad_emulation_enabled = True
     d.config.gamepad_caminho = dono
@@ -306,8 +249,6 @@ def _arquivo_do_caminho() -> Iterator[Any]:
 
 
 class _DaemonDoGesto:
-    """O suficiente para o `_guardar_o_caminho` REAL gravar a escolha do usuário."""
-
     def __init__(self) -> None:
         self.config = SimpleNamespace(gamepad_caminho=None, gamepad_caminho_global=None)
 
@@ -322,7 +263,6 @@ def test_o_gesto_fora_do_jogo_grava_com_a_origem(_arquivo_do_caminho: Any) -> No
 
 
 def test_a_escolha_do_usuario_com_origem_sobrevive_aos_boots(_arquivo_do_caminho: Any) -> None:
-    """O `xbox` que o usuário escolheu fora do jogo NÃO é o vazamento de 18/09."""
     gp._guardar_o_caminho(_DaemonDoGesto(), "xbox", origin="manual")  # type: ignore[arg-type]
 
     for _boot in range(2):
@@ -334,7 +274,6 @@ def test_a_escolha_do_usuario_com_origem_sobrevive_aos_boots(_arquivo_do_caminho
 
 
 def test_o_legado_sem_origem_volta_uma_vez(_arquivo_do_caminho: Any) -> None:
-    """O arquivo antigo (só o caminho) é o legado: devolvido uma vez, com a marca."""
     _arquivo_do_caminho.write_text("xbox\n", encoding="utf-8")
 
     primeiro = lifecycle._a_escolha_do_usuario_sem_o_vazamento(
@@ -357,7 +296,6 @@ def test_arquivo_ilegivel_e_ninguem_escolheu(_arquivo_do_caminho: Any) -> None:
 
 @pytest.fixture
 def _lar(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> Any:
-    """O lar de mentira: os XDG da régua, com a guarda que sai."""
     for var, sub in (("XDG_CONFIG_HOME", "config"), ("XDG_STATE_HOME", "state")):
         monkeypatch.setenv(var, str(tmp_path / sub))
     casa = xdg_paths.config_dir(ensure=True)
@@ -371,7 +309,6 @@ DE_FORA = "Desktop do Usuário"
 
 @pytest.fixture
 def _lar_do_boot(monkeypatch: pytest.MonkeyPatch, _lar: Any) -> Iterator[list[Any]]:
-    """O lar de mentira com a escolha do usuário em Xbox e a emulação ligada no disco."""
     monkeypatch.setattr(session, "load_gamepad_preference", _PREFERENCIA_REAL)
     _SALVAR_EMULACAO_REAL(True, "dualsense")
     session.save_last_profile(DE_FORA)
@@ -404,7 +341,6 @@ def _config_do_boot() -> lifecycle.DaemonConfig:
 async def _o_boot(
     *, com_foco: bool, controle: Any = None, nome: str = DE_FORA
 ) -> lifecycle.Daemon:
-    """Sobe o `Daemon` REAL até o restore, e (com foco) ativa a escolha do usuário como"""
     store = StateStore()
     estado = ControllerState(
         battery_pct=80, l2_raw=0, r2_raw=0, connected=True,
@@ -437,12 +373,6 @@ async def _o_boot(
 def test_o_boot_nasce_no_modo_do_perfil_uma_vez(
     com_foco: bool, _lar_do_boot: list[Any]
 ) -> None:
-    """A escolha do usuário em Xbox: o pad do P1 nasce em Xbox no boot, e nasce UMA vez.
-
-    MORDE: tire do boot o caminho do perfil (o `_start_gamepad_emulation` volta
-    a subir sem caminho) — sem foco o modo fica DualSense, e com foco o
-    autoswitch recria o pad (dois `gamepad_emulation_started`).
-    """
     with structlog.testing.capture_logs() as diario:
         daemon = asyncio.run(_o_boot(com_foco=com_foco))
 
@@ -461,7 +391,6 @@ def test_o_boot_nasce_no_modo_do_perfil_uma_vez(
 def test_sem_perfil_que_opine_o_boot_e_o_de_sempre(
     _lar_do_boot: list[Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A escolha do usuário sem `mode`: o pad nasce pela máscara (DualSense), e o slot vazio."""
     loader.save_profile(
         Profile(name=DE_FORA, match=MatchAny()), origem="teste"
     )
@@ -476,15 +405,6 @@ def test_sem_perfil_que_opine_o_boot_e_o_de_sempre(
 def test_o_boot_veste_a_mascara_do_perfil_uma_vez(
     com_foco: bool, _lar_do_boot: list[Any]
 ) -> None:
-    """A escolha do usuário em Xbox COM a máscara Xbox: o P1 nasce vestido, e nasce uma vez.
-
-    O modo do perfil é o caminho E a máscara (`mode.gamepad_flavor`). Conferência
-    de 28/09: nenhuma régua olhava a máscara do boot.
-
-    MORDE: tire do boot a máscara do perfil (`config.gamepad_flavor =
-    mascara_do_boot`) — sem foco o P1 fica DualSense com o perfil dizendo Xbox,
-    e com foco o autoswitch o recria (dois `gamepad_emulation_started`).
-    """
     loader.save_profile(
         Profile(
             name=DE_FORA,
@@ -507,17 +427,6 @@ def test_o_boot_veste_a_mascara_do_perfil_uma_vez(
 def test_o_boot_restaura_a_escolha_de_janela_e_nasce_no_modo_do_usuario(
     _lar_do_boot: list[Any],
 ) -> None:
-    """A escolha do usuário é um perfil com regra de janela, em Xbox; o marcador, outro.
-
-    NOTA DATADA — 01/10/2026 (`D-2909-O-HEFESTO-ABRE-NA-ESCOLHA-DO-USUARIO`, item 4):
-    esta régua cobrava o contrário — o restore pulava o perfil de janela
-    (RESTORE-ESCOPO-01) e o pad nascia no modo do Freestyle. A escolha do usuário
-    volta com regra de janela ou sem, e o marcador é espelho: o boot lê o
-    MESMO perfil que o restore ativa, e o pad nasce no Xbox dele.
-
-    MORDE: faça o boot ler o marcador (o `resolve_boot_profile` de antes) — o
-    P1 nasce DualSense, no modo do «Outro».
-    """
     from hefesto_dualsense4unix.profiles.schema import MatchCriteria
 
     loader.save_profile(
@@ -576,13 +485,6 @@ def _daemon_do_g3() -> tuple[lifecycle.Daemon, Any]:
 def test_o_perfil_que_entra_veste_o_p1_na_mesma_ativacao(
     origem: str, _lar: Any
 ) -> None:
-    """Freestyle (Xbox, máscara DualSense) → Future Knight (Xbox, máscara Xbox).
-
-    NOTA DATADA, 27/10/2026: a máscara do Freestyle era o cartão do P1, e a régua mordia
-    pela ordem do `apply_controller_mascaras`. Com o modo único
-    (D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES) a máscara mora no `mode`, e a régua
-    cobra que o `mode` do jogo chegue ao P1 na mesma ativação.
-    """
     _perfis_do_g3()
     daemon, gerente = _daemon_do_g3()
     gerente.activate(DE_FORA, origin="autoswitch")
@@ -604,21 +506,6 @@ def test_o_perfil_que_entra_veste_o_p1_na_mesma_ativacao(
 def test_o_perfil_sem_caminho_nao_herda_o_xbox_do_anterior(
     origem: str, mascara: str | None, _lar: Any
 ) -> None:
-    """Freestyle (Xbox) → um jogo `gamepad` SEM `caminho`: o P1 volta ao DualSense.
-
-    Sem opinião de caminho vale o de fábrica, e nunca o do perfil anterior
-    (CAMINHO-CONTAGIO-01, a ordem de 19/09 em `gamepad._caminho_a_herdar`:
-    tudo ligado, com a máscara DualSense por padrão).
-    As réguas daquela sprint chamavam o start direto; a ativação de verdade
-    tinha um atalho: com a máscara igual, o `apply_profile_mode` não pedia
-    nada, e o pad seguia no
-    caminho Xbox com a máscara DualSense (o uinput que o jogo não vê) — com o
-    dono dizendo Xbox para todo restart seguinte. 26 dos 29 perfis do usuário não têm
-    `caminho` (medido em 18/09). Conferência de 28/09.
-
-    MORDE: tire do `apply_profile_mode` a pergunta pelo dono com o perfil sem
-    caminho — o P1 fica `("xbox", "uinput")`, e o dono em Xbox.
-    """
     loader.save_profile(
         Profile(
             name=DE_FORA,
@@ -656,20 +543,6 @@ APPID_DO_G3 = 9931993
 def test_o_arme_com_o_modo_ja_de_pe_veste_a_mascara_do_jogo(
     _lar: Any, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O ARME do Future Knight com o Xbox já de pé e a máscara DualSense do Freestyle no P1.
-
-    É o caminho do G3 inteiro: o marcador do wrapper, o `arm_launch_profile`, a
-    ativação do lançamento e a conferência do aparelho. O caminho já confere
-    (`convergiu`), e a máscara do jogo tem de chegar mesmo assim.
-
-    Sem o jogo na autoridade, o segundo `apply_profile_mode` do arme (depois
-    da ativação) já veste a máscara — a ordem da ativação é medida pela régua de
-    cima. Com o jogo na autoridade antes do `exec`, a R-04 recusa a troca: é a
-    pendência que a sprint registra.
-
-    MORDE: tire do arme a ativação do perfil (`_ativar_o_perfil_do_lancamento`)
-    — a máscara do Freestyle fica, e o P1 segue DualSense.
-    """
     from hefesto_dualsense4unix.daemon import launch_env as le
 
     _perfis_do_g3()
@@ -695,11 +568,11 @@ def test_o_arme_com_o_modo_ja_de_pe_veste_a_mascara_do_jogo(
     assert resultado["convergiu"] is True
 
 
-from tests.unit.test_o_jogo_espera_a_carta_do_lugar_guardado import (
+from tests.unit.apoio_o_jogo_espera_a_carta_do_lugar_guardado import (  # noqa: F401
     UNIQS,
     MesaDoJogo,
     Relogio,
-    config_isolado,  # noqa: F401
+    config_isolado,
 )
 
 BRANCO, VERMELHO, ROXO, AZUL = UNIQS[:4]
@@ -707,7 +580,6 @@ FILA_DO_USUARIO = (BRANCO, VERMELHO, ROXO, AZUL)
 
 
 def _gravar_a_fila_do_usuario() -> None:
-    """A fila de uma sessão anterior no disco do lar de mentira: branco 1 … azul 4."""
     from hefesto_dualsense4unix.daemon.subsystems.identity import ControllerIdentityRegistry
 
     anterior = ControllerIdentityRegistry(clock=Relogio())
@@ -728,7 +600,6 @@ def _a_mesa_do_boot(
     jogo: bool = False,
     transporte: str = "bt",
 ) -> MesaDoJogo:
-    """O daemon sobe com a fila gravada, e os controles entram na ordem `chegada`."""
     from hefesto_dualsense4unix.daemon.subsystems.identity import make_auto_output_provider
 
     _gravar_a_fila_do_usuario()
@@ -755,7 +626,6 @@ def _recriacoes_do_p1(diario: list[dict[str, Any]]) -> list[Any]:
 def test_o_p1_e_a_carta_1_e_nao_quem_conectou_primeiro(
     monkeypatch: pytest.MonkeyPatch, jogo: bool, transporte: str
 ) -> None:
-    """Fila branco=1, vermelho=2, roxo=3, azul=4; o roxo conecta primeiro."""
     ensaio = _a_mesa_do_boot(
         monkeypatch, (ROXO, BRANCO, VERMELHO, AZUL), jogo=jogo, transporte=transporte
     )
@@ -783,7 +653,6 @@ def test_o_p1_e_a_carta_1_e_nao_quem_conectou_primeiro(
 def test_o_numero_que_o_usuario_troca_na_tela_leva_o_posto(
     monkeypatch: pytest.MonkeyPatch, jogo: bool
 ) -> None:
-    """Quem usa dá o «1» ao vermelho na aba Controles: o posto vai com a lâmpada."""
     ensaio = _a_mesa_do_boot(monkeypatch, (BRANCO, VERMELHO, ROXO, AZUL), jogo=jogo)
     for _ in range(3):
         ensaio.tique()
@@ -809,8 +678,6 @@ def test_o_numero_que_o_usuario_troca_na_tela_leva_o_posto(
 
 
 class _ControleQueSegueACarta(FakeController):
-    """O Fake com a pergunta do backend real, contada."""
-
     def __init__(self, **kw: Any) -> None:
         super().__init__(**kw)
         self.perguntas = 0
@@ -821,7 +688,6 @@ class _ControleQueSegueACarta(FakeController):
 
 
 def test_o_tique_lento_pergunta_a_carta(_lar_do_boot: list[Any]) -> None:
-    """O laço do daemon pergunta ao backend, a cada tique lento, se a carta 1 mudou."""
     estado = ControllerState(
         battery_pct=80, l2_raw=0, r2_raw=0, connected=True,
         transport="usb", buttons_pressed=frozenset(),
@@ -832,7 +698,6 @@ def test_o_tique_lento_pergunta_a_carta(_lar_do_boot: list[Any]) -> None:
 
 
 def _numero_aceso(ensaio: MesaDoJogo, uniq: str) -> int | None:
-    """O número que o backend escreveria na barra de jogador de `uniq`, com o co-op."""
     from hefesto_dualsense4unix.core.led_control import player_led_pattern
 
     with ensaio.inst._io_lock:
@@ -841,7 +706,6 @@ def _numero_aceso(ensaio: MesaDoJogo, uniq: str) -> int | None:
 
 
 def _nome_do_microfone(ensaio: MesaDoJogo, uniq: str) -> int | None:
-    """O «Controle N» do nó de som, pela mesma função que o `bt_mic` usa."""
     from hefesto_dualsense4unix.daemon.subsystems.base import numero_do_assento_na_mesa
 
     conectados = [c for c in ensaio.inst.describe_controllers() if c.get("connected")]
@@ -853,7 +717,6 @@ def _nome_do_microfone(ensaio: MesaDoJogo, uniq: str) -> int | None:
 def test_a_carta_1_sai_e_os_outros_seguem_2_3_4(
     monkeypatch: pytest.MonkeyPatch, jogo: bool
 ) -> None:
-    """O branco sai: o vermelho, o roxo e o azul seguem 2, 3 e 4 na lâmpada e no microfone."""
     ensaio = _a_mesa_do_boot(monkeypatch, FILA_DO_USUARIO, jogo=jogo)
     for _ in range(3):
         ensaio.tique()
@@ -874,7 +737,6 @@ def test_a_carta_1_sai_e_os_outros_seguem_2_3_4(
 
 
 def test_quem_esta_fora_na_troca_nao_toma_o_numero_de_quem_esta_na_mesa() -> None:
-    """A tabela que o G6 deixou: o roxo trocando de transporte, fora da mesa."""
     from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager, _SecondaryPlayer
     from hefesto_dualsense4unix.daemon.subsystems.identity import ControllerIdentityRegistry
 
@@ -902,7 +764,6 @@ def test_quem_esta_fora_na_troca_nao_toma_o_numero_de_quem_esta_na_mesa() -> Non
 def test_o_numero_novo_repinta_a_lampada_sem_hotplug(
     monkeypatch: pytest.MonkeyPatch, jogo: bool
 ) -> None:
-    """Trocam-se o 2 e o 3 na tela: as lâmpadas se repintam sem ninguém mexer em /dev/input."""
     ensaio = _a_mesa_do_boot(monkeypatch, FILA_DO_USUARIO, jogo=jogo)
     for _ in range(3):
         ensaio.tique()

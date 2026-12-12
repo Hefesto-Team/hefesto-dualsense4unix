@@ -1,5 +1,8 @@
 # DualSense — a referência canônica do protocolo
 
+Os ensaios citados aqui (`docs/data/ensaios.csv`, `scripts/ensaios/` e afins) ficaram na tag
+[`antes-da-limpeza`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/tree/antes-da-limpeza).
+
 **A fonte única de verdade deste projeto sobre o que o controle entende.**
 
 - **Levantado em:** 01/08/2026, por duas frentes de pesquisa, e conferido contra
@@ -1581,7 +1584,7 @@ aparelho esquecendo a cor. É alguém mandando apagar, ou escrevendo preto. A
 pergunta certa deixa de ser *"por que o controle perdeu a cor?"* e passa a ser
 **quem escreveu, e com que report** — e em 12/08 essa pergunta ganhou um nome
 com medição no fio: ver
-[a pilha do Steam Input](pilha-steam-input-xpad-sdl.md), seção 6-bis.
+a pilha do Steam Input, seção 6-bis.
 
 **Os padrões de player LED — FONTE DESTA MÁQUINA.** A tabela sai do driver, em
 `assets/dkms/hid-playstation/hid-playstation.c:1895-1901`, e o comentário logo
@@ -1982,7 +1985,7 @@ fecha o CRC não é lixo de buffer.
 
 **GRAU: ALTA.** Conferido contra o driver **e** contra quatro capturas
 independentes que concordam. Substitui o desenho que estava em
-[`docs/research/firmware-dualsense-2026-04-survey.md`](../research/firmware-dualsense-2026-04-survey.md),
+`docs/research/firmware-dualsense-2026-04-survey.md`,
 que **estava na ordem errada e tipava dois `uint16_t` como `uint8_t`** — quem
 implementou por aquele desenho entre abril e 15/08/2026 leu lixo com convicção.
 
@@ -2245,7 +2248,7 @@ pergunta 3, a taxa que o SDL declara ao vpad Edge, saiu em 03/11/2026: 1000 Hz,
 medidos contra a SDL3 3.4.14 (§5).
 
 O critério de paridade entre transportes, e o que já está medido em cada um, mora
-em [paridade Bluetooth × cabo](paridade-bluetooth-versus-cabo.md).
+em paridade Bluetooth × cabo.
 
 ---
 

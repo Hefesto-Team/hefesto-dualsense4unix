@@ -1,4 +1,3 @@
-"""DAEMON-ACORDADO-01 — o laço que validava o MESMO report quatro vezes."""
 from __future__ import annotations
 
 import contextlib
@@ -21,7 +20,6 @@ _BATERIA = 0x09
 
 
 def _janela(marca: int) -> bytes:
-    """Janela de motion reconhecível e DIFERENTE a cada report."""
     return bytes([(marca + i) & 0xFF for i in range(MOTION_WINDOW_LEN)])
 
 
@@ -54,8 +52,6 @@ def _bt(marca: int = 1, *, clique: bool = False, jack: int = 0,
 
 
 class _VpadEspiao:
-    """Vpad que aceita os quatro caminhos e guarda o que chegou."""
-
     def __init__(self) -> None:
         self.janelas: list[bytes] = []
         self.cliques: list[bool] = []
@@ -80,8 +76,6 @@ class _VpadEspiao:
 
 
 class _Contador:
-    """Conta chamadas de `bt_crc32` e de `_struct_base`, sem mudar o que fazem."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.crc = 0
         self.base = 0
@@ -100,7 +94,6 @@ class _Contador:
 
 
 def _rodar_o_laco(reports: list[bytes], vpad: Any) -> PhysicalReportReader:
-    """Empurra `reports` pelo laço REAL do reader e volta quando der EOF."""
     escritor, leitor = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     passo = {"t": 0.0}
 
@@ -125,12 +118,9 @@ def _rodar_o_laco(reports: list[bytes], vpad: Any) -> PhysicalReportReader:
 
 
 class TestUmReportUmaValidacao:
-    """O portão: a base do report é resolvida UMA vez por report, não quatro."""
-
     def test_bt_valida_o_crc_uma_vez_por_report(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A mordida principal."""
         contador = _Contador(monkeypatch)
         vpad = _VpadEspiao()
         reports = [_bt(marca=m, jack=_HP_DETECT, bateria=_BATERIA)
@@ -153,7 +143,6 @@ class TestUmReportUmaValidacao:
     def test_usb_resolve_a_base_uma_vez_por_report(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """No cabo não há CRC, mas há as quatro resoluções — e o mesmo teto."""
         contador = _Contador(monkeypatch)
         vpad = _VpadEspiao()
         reports = [_usb(marca=m, jack=_HP_DETECT, bateria=_BATERIA)
@@ -168,7 +157,6 @@ class TestUmReportUmaValidacao:
     def test_report_corrompido_tambem_valida_uma_vez_so(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O caminho do descarte é o que mais tinha a ganhar, e ganhou."""
         contador = _Contador(monkeypatch)
         vpad = _VpadEspiao()
 
@@ -182,8 +170,6 @@ class TestUmReportUmaValidacao:
 
 
 class TestOsQuatroCamposContinuamChegando:
-    """A economia não pode ter comido nenhuma das quatro entregas."""
-
     @pytest.mark.parametrize("fabricar", [_usb, _bt], ids=["cabo", "rádio"])
     def test_clique_jack_bateria_e_motion_saem_do_mesmo_report(
         self, fabricar: Any
@@ -210,8 +196,6 @@ class TestOsQuatroCamposContinuamChegando:
 
 
 class TestAPortaDeQuemSoTemUmReport:
-    """Os extratores públicos que ficam continuam corretos."""
-
     @pytest.mark.parametrize("fabricar", [_usb, _bt], ids=["cabo", "rádio"])
     def test_com_base_e_sem_base_dao_o_mesmo(self, fabricar: Any) -> None:
         report = fabricar(marca=7, clique=True, jack=_HP_DETECT, bateria=_BATERIA)
@@ -226,7 +210,6 @@ class TestAPortaDeQuemSoTemUmReport:
     def test_o_extrator_publico_ainda_resolve_a_base_sozinho(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Quem chama de fora não precisa saber que existe uma base."""
         contador = _Contador(monkeypatch)
         report = _bt(marca=3)
 
@@ -237,15 +220,6 @@ class TestAPortaDeQuemSoTemUmReport:
 
 
 class TestOReportDeAudioNaoViraInput:
-    """PS-PRESO-01 atravessa a mudança inteira, e é o que mais custou.
-
-    Com o microfone ligado o DualSense manda Opus no MESMO `0x31` de 78 bytes,
-    com CRC válido — a única diferença é o bit `0x02` do byte 1. O laço novo
-    sai ANTES dos quatro consumidores quando a base é `None`, e é aqui que se
-    prova que ele continua saindo: um byte de Opus caindo sobre `buttons[2]`
-    foi o que prendeu os botões MIC e PS na máquina de teste em 16/08.
-    """
-
     def test_report_de_audio_nao_entrega_nada(self) -> None:
         vpad = _VpadEspiao()
         raw = bytearray(_bt(marca=4, clique=True, jack=_HP_DETECT,
@@ -264,8 +238,6 @@ class TestOReportDeAudioNaoViraInput:
 
 
 class TestODubleDeLeitorEHonesto:
-    """A régua do teste, medida contra si mesma (armadilha nº 1 desta casa)."""
-
     def test_cada_report_escrito_vira_exatamente_uma_leitura(self) -> None:
         vpad = _VpadEspiao()
         reports = [_bt(marca=m) for m in range(1, 21)]
@@ -276,14 +248,12 @@ class TestODubleDeLeitorEHonesto:
         assert len(vpad.janelas) == 20
 
     def test_o_relogio_e_o_do_teste_e_nao_o_da_maquina(self) -> None:
-        """Sem relógio injetado o throttle decidiria, e o teste ficaria frouxo."""
         vpad = _VpadEspiao()
         reader = _rodar_o_laco([_bt(marca=m) for m in range(1, 6)], vpad)
         assert reader.windows_emitted == 5
 
 
 def test_o_modulo_nao_ficou_com_extrator_orfao() -> None:
-    """Os três públicos que ficam seguem exportados, e o da janela não volta."""
     assert not hasattr(prr, "extract_motion_window")
     assert "extract_motion_window" not in prr.__all__
     for nome in (

@@ -1,9 +1,3 @@
-"""D-2611-A-LINHA-DE-COMANDO-PERGUNTA-AO-MESMO-DONO-SE-O-NOME-DO-PERFIL-ESTA-LIVRE.
-
-`profile create|apply|save` perguntam a `loader.nome_ocupado` (o critério do `nome_livre` da
-janela): o perfil legível e o arquivo ilegível do mesmo nome ocupam o nome. O `apply` de nome
-repetido e conteúdo diferente grava em «Nome 2»; só o `--force` grava por cima.
-"""
 from __future__ import annotations
 
 import json
@@ -77,7 +71,6 @@ def _original(pasta: Path) -> tuple[Path, bytes]:
 
 def test_o_apply_de_nome_repetido_e_conteudo_diferente_ganha_nome_proprio(
         tmp_path: Path, pasta: Path, ipc: list[tuple[str, dict[str, Any]]]) -> None:
-    """D-2611-A-LINHA-DE-COMANDO-PERGUNTA-AO-MESMO-DONO-SE-O-NOME-DO-PERFIL-ESTA-LIVRE: «Nome 2»."""
     arquivo, antes = _original(pasta)
     novo = _escreve(tmp_path / "novo.json", _perfil([9, 9, 9]))
     res = runner.invoke(app, ["profile", "apply", "--file", str(novo)])
@@ -90,7 +83,6 @@ def test_o_apply_de_nome_repetido_e_conteudo_diferente_ganha_nome_proprio(
 
 def test_o_apply_com_force_grava_por_cima(
         tmp_path: Path, pasta: Path, ipc: list[tuple[str, dict[str, Any]]]) -> None:
-    """D-2611-A-LINHA-DE-COMANDO-PERGUNTA-AO-MESMO-DONO-SE-O-NOME-DO-PERFIL-ESTA-LIVRE: --force."""
     arquivo, antes = _original(pasta)
     novo = _escreve(tmp_path / "novo.json", _perfil([9, 9, 9]))
     res = runner.invoke(app, ["profile", "apply", "--file", str(novo), "--force"])
@@ -102,7 +94,6 @@ def test_o_apply_com_force_grava_por_cima(
 
 def test_o_apply_do_perfil_igual_ao_do_disco_nao_cria_copia(
         tmp_path: Path, pasta: Path, ipc: list[tuple[str, dict[str, Any]]]) -> None:
-    """D-2611-A-LINHA-DE-COMANDO-PERGUNTA-AO-MESMO-DONO-SE-O-NOME-DO-PERFIL-ESTA-LIVRE: igual."""
     arquivo, antes = _original(pasta)
     igual = _escreve(tmp_path / "igual.json", _perfil([1, 2, 3]))
     res = runner.invoke(app, ["profile", "apply", "--file", str(igual)])
@@ -114,7 +105,6 @@ def test_o_apply_do_perfil_igual_ao_do_disco_nao_cria_copia(
 
 def test_o_arquivo_ilegivel_do_mesmo_nome_ocupa_o_nome(
         tmp_path: Path, pasta: Path, ipc: list[tuple[str, dict[str, Any]]]) -> None:
-    """D-2611-A-LINHA-DE-COMANDO-PERGUNTA-AO-MESMO-DONO-SE-O-NOME-DO-PERFIL-ESTA-LIVRE: ilegível."""
     quebrado = pasta / "corrida.json"
     quebrado.write_text('{"name": "Corrida", "mat', encoding="utf-8")
     antes = quebrado.read_bytes()
@@ -135,7 +125,6 @@ def test_o_arquivo_ilegivel_do_mesmo_nome_ocupa_o_nome(
 
 
 def test_o_create_por_cima_do_perfil_de_mesmo_nome_pede_force(pasta: Path) -> None:
-    """D-2611-A-LINHA-DE-COMANDO-PERGUNTA-AO-MESMO-DONO-SE-O-NOME-DO-PERFIL-ESTA-LIVRE: create."""
     arquivo, antes = _original(pasta)
     res = runner.invoke(app, ["profile", "create", "Corrida", "--manual"])
     assert res.exit_code == 1, res.output
@@ -147,7 +136,6 @@ def test_o_create_por_cima_do_perfil_de_mesmo_nome_pede_force(pasta: Path) -> No
 
 def test_o_save_do_perfil_de_mesmo_nome_segue_atualizando(
         pasta: Path, ipc: list[tuple[str, dict[str, Any]]]) -> None:
-    """D-2611-A-LINHA-DE-COMANDO-PERGUNTA-AO-MESMO-DONO-SE-O-NOME-DO-PERFIL-ESTA-LIVRE: save."""
     _original(pasta)
     from hefesto_dualsense4unix.utils import xdg_paths
 

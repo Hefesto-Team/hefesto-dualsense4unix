@@ -1,4 +1,3 @@
-"""Cliente do broker root hide-hidraw (BROKER-01, Onda S) — a conexão É a lease."""
 from __future__ import annotations
 
 import asyncio
@@ -38,8 +37,6 @@ _FALLBACK_EXECUTOR: ThreadPoolExecutor | None = None
 
 
 class HidrawBrokerClient:
-    """Conexão-lease com o broker + hide/restore/restore_all/open_fd/status."""
-
     def __init__(
         self,
         socket_path: str | None = None,
@@ -66,7 +63,6 @@ class HidrawBrokerClient:
 
 
     def hide(self, node: str) -> bool:
-        """Esconde `node` do uid da sessão. False = não escondeu (best-effort)."""
         response = self._request({"cmd": "hide", "node": node})
         ok = bool(response is not None and response.get("ok"))
         if ok:
@@ -81,7 +77,6 @@ class HidrawBrokerClient:
         return ok
 
     def restore(self, node: str) -> bool:
-        """Restaura o acesso a `node`. False = broker indisponível/erro."""
         response = self._request({"cmd": "restore", "node": node})
         ok = bool(response is not None and response.get("ok"))
         if ok:
@@ -92,24 +87,6 @@ class HidrawBrokerClient:
         return ok
 
     def expor(self, node: str, *, entradas: bool = False) -> bool:
-        """«Mantenha `node` ABERTO enquanto esta lease viver.» False = não deu.
-
-        O-NO-NASCE-FECHADO-01 (20/09/2026). Com a regra udev da cura, o nó do
-        DualSense físico nasce `0600 root` e NINGUÉM o abre por caminho. Este é
-        o pedido que põe a ACL de volta, e só o Modo Nativo o faz: o handle de
-        controle do daemon abre pelo fd do `open`
-        (O-FISICO-NUNCA-SE-EXPOE-AO-JOGO-QUE-VESTE-O-COMUM-01).
-
-        HIDE-SO-O-HIDRAW-02 (24/09/2026): `entradas=True` pede também os nós
-        de entrada do aparelho (o evdev e o joydev), que nascem fechados como
-        o hidraw. O campo só viaja quando é verdade, e um broker antigo o
-        ignora (expõe o hidraw, como antes).
-
-        Best-effort como todo o resto: broker ausente ⇒ False, e o chamador
-        segue. Num mundo sem a cura instalada, o nó já está aberto e o False
-        não custa nada; num mundo COM a cura e SEM broker, nada abriria de
-        qualquer forma.
-        """
         pedido: dict[str, Any] = {"cmd": "expose", "node": node}
         if entradas:
             pedido["entradas"] = True
@@ -123,7 +100,6 @@ class HidrawBrokerClient:
         return ok
 
     def desexpor(self, node: str) -> bool:
-        """Solta o pedido de exposição — o nó volta ao estado de NASCIMENTO."""
         response = self._request({"cmd": "unexpose", "node": node})
         ok = bool(response is not None and response.get("ok"))
         if ok:
@@ -134,7 +110,6 @@ class HidrawBrokerClient:
         return ok
 
     def restore_all(self) -> bool:
-        """Restaura TUDO que esta lease escondeu (teardown/Modo Nativo)."""
         response = self._request({"cmd": "restore_all"})
         ok = bool(response is not None and response.get("ok"))
         if ok:
@@ -147,25 +122,17 @@ class HidrawBrokerClient:
         return ok
 
     def abrir_no(self, node: str) -> tuple[int | None, str]:
-        """`(fd, motivo)` — o `open` do broker COM a razão dita em português."""
         return self._abrir_pelo_pedido({"cmd": "open", "node": node}, node)
 
     def abrir_acionador(
         self, node: str, chave: str, *, aprender: bool = False
     ) -> tuple[int | None, str]:
-        """`(fd, motivo)` do fluxo do acionador declarado `chave`: a ponta de um socket.
-
-        O fd NÃO é o do evdev: o broker lê o nó e manda só os eventos das teclas declaradas
-        (quadros ``input_event``; ``G`` e ``U`` no socket prendem e soltam o teclado).
-        `aprender` pede a próxima tecla, qualquer uma, e só vale com o bilhete que a senha abre.
-        O broker confere que o nó é o aparelho da chave, e que não é controle de jogo."""
         pedido: dict[str, Any] = {"cmd": "open", "node": node, "acionador": chave}
         if aprender:
             pedido["aprender"] = True
         return self._abrir_pelo_pedido(pedido, node)
 
     def retirar_acionador(self, chave: str) -> bool:
-        """Tira `chave` da lista dos aparelhos que o broker serve; só estreita, sem senha."""
         response = self._request({"cmd": "acionador_retirar", "acionador": chave})
         ok = bool(response is not None and response.get("ok"))
         if not ok:
@@ -196,22 +163,11 @@ class HidrawBrokerClient:
         return None, f"o broker recusou: {response.get('error')}"
 
     def open_fd(self, node: str) -> int | None:
-        """Pede ao broker um fd O_RDWR do nó. None = indisponível/recusado."""
         return self.abrir_no(node)[0]
 
     def montar_pad_usb(
         self, serial: str, descritor: bytes, par: tuple[int, int]
     ) -> tuple[int | None, dict[str, Any] | None]:
-        """``(fd do /dev/hidgN, resposta)``: o pad em USB montado pelo broker.
-
-        ``par`` é o (VID, PID) que o pad pede; o broker o veste se estiver na
-        lista fechada dele, e recusa com ``reject_bad_product`` se não.
-
-        O-PAD-VIRTUAL-E-O-SOM-DELE-NASCEM-NO-MESMO-USB-01 (07/10/2026). A lease
-        é esta conexão: se a conexão cai, o broker desmonta o gadget. ``None`` no fd é
-        o pad que fica no uhid; a resposta diz por quê (``contrato`` quando o
-        kernel não cumpre um).
-        """
         with self._lock:
             response, fds = self._request_with_fds(
                 {"cmd": "pad_usb_montar", "serial": serial, "descritor": descritor.hex(),
@@ -236,12 +192,10 @@ class HidrawBrokerClient:
         return None, response
 
     def desmontar_pad_usb(self, gadget: str) -> bool:
-        """Devolve o gadget ao broker, que o desliga e desmonta."""
         response = self._request({"cmd": "pad_usb_desmontar", "gadget": gadget})
         return bool(response is not None and response.get("ok"))
 
     def status(self) -> dict[str, Any] | None:
-        """Resposta crua do `status` (nós escondidos) — para doctor/telemetria."""
         return self._request({"cmd": "status"})
 
     def ping(self) -> bool:
@@ -249,18 +203,15 @@ class HidrawBrokerClient:
         return bool(response is not None and response.get("ok"))
 
     def trocar_se_mudou(self) -> bool:
-        """Pede ao broker que dê lugar ao binário novo que o install deixou no disco."""
         response = self._request({"cmd": "trocar_se_mudou"})
         return bool(response is not None and response.get("ok"))
 
     def is_available(self) -> bool:
-        """True se o socket existe E o broker responde (abre a lease)."""
         if not os.path.exists(self._path):
             return False
         return self.ping()
 
     def close(self) -> None:
-        """Fecha a lease explicitamente (o broker restaura o que restou)."""
         with self._lock:
             self._close_locked()
 
@@ -299,7 +250,6 @@ class HidrawBrokerClient:
     def _request_with_fds(
         self, payload: dict[str, Any]
     ) -> tuple[dict[str, Any] | None, list[int]]:
-        """Uma requisição → (resposta, fds recebidos). Chamado sob `self._lock`."""
         sock = self._ensure_sock_locked()
         if sock is None:
             return None, []
@@ -346,11 +296,6 @@ class HidrawBrokerClient:
         return response, fds
 
     def _lease_atendeu(self, response: dict[str, Any]) -> None:
-        """A resposta ``ok`` fecha a história da lease: a próxima que abrir é dita.
-
-        A recusa de quem não está na frente (o broker diz e fecha) fecha esta ponta também e
-        guarda o instante até onde não se bate de novo; o episódio vira uma linha só.
-        """
         if response.get("ok"):
             self._lease_dita = False
             self._recuo_ate = None
@@ -392,11 +337,6 @@ class HidrawBrokerClient:
         return sock
 
     def _drenar_locked(self, sock: socket.socket) -> None:
-        """Descarta a resposta de um pedido que estourou o prazo e chegou depois.
-
-        Fecha os fds que vierem com a resposta. Sem a resposta no prazo, ou com sobra, a
-        conexão cai e a próxima reabre.
-        """
         sobra = bytearray()
         try:
             while self._em_voo:
@@ -420,7 +360,6 @@ class HidrawBrokerClient:
             self._close_locked()
 
     def _read_line_locked(self, sock: socket.socket) -> bytes | None:
-        """A linha da resposta; ``None`` quando o prazo estoura sem um byte (a conexão fica)."""
         chunks = bytearray()
         while b"\n" not in chunks:
             if len(chunks) > _MAX_RESPONSE_BYTES:
@@ -446,7 +385,6 @@ class HidrawBrokerClient:
     def _logar_transicao(
         self, evento: str, node: str, estado: str, **campos: Any
     ) -> None:
-        """`info` quando o nó MUDA de estado; `debug` quando só reafirma."""
         with self._estado_lock:
             anterior = self._estado_por_no.get(node)
             self._estado_por_no[node] = estado
@@ -467,7 +405,6 @@ class HidrawBrokerClient:
 
 
 def reabrir_o_no_cedido(fd_o_path: int) -> int:
-    """O fd de leitura e escrita do nó que o broker cedeu por ``O_PATH``."""
     return os.open(f"/proc/self/fd/{fd_o_path}", os.O_RDWR | os.O_CLOEXEC | os.O_NONBLOCK)
 
 
@@ -477,7 +414,6 @@ def nos_de_entrada_do_hidraw(
     sys_class_hidraw: str = RAIZ_HIDRAW,
     dev_input_root: str = "/dev/input",
 ) -> list[str]:
-    """Os nós de entrada (`eventN`, `jsN`) do MESMO aparelho de um hidraw."""
     base = os.path.basename(no)
     try:
         hid = os.path.realpath(f"{sys_class_hidraw}/{base}/device")
@@ -507,7 +443,6 @@ def nos_de_entrada_do_hidraw(
 
 
 def broker_client_for(daemon: Any) -> Any:
-    """Cliente-lease singleton por daemon (lazy) — dublês de teste passam direto."""
     client = getattr(daemon, "_hidraw_broker_client", None)
     if client is not None:
         return client
@@ -522,7 +457,6 @@ def broker_client_for(daemon: Any) -> Any:
 
 
 def broker_executor_for(daemon: Any) -> ThreadPoolExecutor:
-    """Executor DEDICADO (1 worker) das operações do broker, lazy por daemon."""
     global _FALLBACK_EXECUTOR
     executor = getattr(daemon, "_hidraw_broker_executor", None)
     if isinstance(executor, ThreadPoolExecutor):
@@ -544,7 +478,6 @@ def broker_executor_for(daemon: Any) -> ThreadPoolExecutor:
 
 
 def broker_call_nonblocking(daemon: Any, call: Callable[[], object]) -> None:
-    """Executa uma operação do cliente do broker SEM bloquear o event loop."""
     try:
         asyncio.get_running_loop()
     except RuntimeError:
@@ -563,8 +496,6 @@ def broker_call_nonblocking(daemon: Any, call: Callable[[], object]) -> None:
 
 
 def make_broker_opener(daemon: Any) -> Callable[[str], int]:
-    """Opener p/ `PhysicalReportReader`: broker primeiro, `os.open` de fallback."""
-
     def _open(path: str) -> int:
         fd: int | None = None
         with contextlib.suppress(Exception):
@@ -577,19 +508,6 @@ def make_broker_opener(daemon: Any) -> Callable[[str], int]:
 
 
 def make_abridor_do_handle(daemon: Any) -> Callable[[str], int | None]:
-    """O abridor do handle de controle: o fd `O_RDWR` do nó pelo `open` do broker, ou None.
-
-    O-FISICO-NUNCA-SE-EXPOE-AO-JOGO-QUE-VESTE-O-COMUM-01 (23/10/2026). O
-    handle abria por caminho dentro de um `expose`/`unexpose`: a ACL de
-    usuário no nó do `/dev` por milissegundos é um `IN_ATTRIB`, e o `winebus`
-    do jogo aberto abria o físico dentro da janela, com o fd vivo depois do
-    `unexpose` (sessão G2). O `open` do broker não mexe na permissão do nó
-    nem na lease de ninguém, então o Modo Nativo não perde o que expôs.
-
-    Nunca levanta: broker ausente ou recusa ⇒ None, e o `_open_one` abre por
-    caminho (a máquina sem a cura, onde o nó já nasce do usuário).
-    """
-
     def _abrir(path: str) -> int | None:
         try:
             return broker_client_for(daemon).abrir_no(path)[0]  # type: ignore[no-any-return]
@@ -612,13 +530,11 @@ _EVIOCGRAB = 0x40044590
 
 
 class PortaFechadaError(OSError):
-    """As DUAS portas falharam — e o erro diz o que cada uma respondeu."""
+    ...
 
 
 @dataclass(frozen=True)
 class NoAberto:
-    """Um hidraw aberto E a porta por onde ele entrou. Nunca uma coisa só."""
-
     fd: int
     no: str
     porta: str
@@ -637,12 +553,10 @@ class NoAberto:
 
     @property
     def linha_de_relatorio(self) -> str:
-        """A linha que vai ao cabeçalho, ao lado da biblioteca declarada."""
         return linha_da_porta(self.porta, self.motivo)
 
 
 def linha_da_porta(porta: str, motivo: str) -> str:
-    """O texto único da declaração de porta — um só formato em toda a casa."""
     return f"porta ............ {porta} — {motivo}"
 
 
@@ -653,7 +567,6 @@ def abrir_hidraw(
     socket_path: str | None = None,
     cliente: Any | None = None,
 ) -> NoAberto:
-    """Abre `no` pelo BROKER; se ele não servir, por `open()` — e DIZ qual foi."""
     caminho_socket = (
         socket_path
         if socket_path is not None
@@ -698,7 +611,6 @@ def abrir_hidraw(
 
 
 def porta_provavel(socket_path: str | None = None) -> tuple[str, str]:
-    """`(porta, motivo)` ANTES de abrir nada — para o cabeçalho do relatório."""
     caminho = (
         socket_path
         if socket_path is not None
@@ -725,7 +637,6 @@ def estado_do_grab(
     abrir: Callable[..., int] = os.open,
     ioctl: Callable[..., Any] | None = None,
 ) -> str:
-    """O `EVIOCGRAB` de um nó evdev está LIVRE, ou outro processo o segura?"""
     real_ioctl = ioctl
     if real_ioctl is None:
         import fcntl
@@ -753,12 +664,10 @@ def estado_do_grab(
 
 
 def linha_do_grab(caminho: str, estado: str) -> str:
-    """A linha de cabeçalho do grab, no mesmo formato da porta."""
     return f"grab do evdev .... {caminho}: {estado}"
 
 
 def leitura_de_zero(estado_grab: str) -> str:
-    """O que escrever numa célula que contou ZERO — e isso DEPENDE do grab."""
     if estado_grab == GRAB_DE_TERCEIRO:
         return "MUDO (EVIOCGRAB de terceiro)"
     if estado_grab == GRAB_SEM_PERMISSAO:
@@ -771,13 +680,6 @@ def leitura_de_zero(estado_grab: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """``--ping``: o aviso da unit de presença, sem passar pelo daemon.
-
-    O-CONTROLE-VOLTA-AO-LINUX-QUANDO-O-HEFESTO-NAO-SOBE-01. Uma conexão, um
-    ``ping`` (que não retoma o esconderijo) e o fechamento: o broker que nasceu
-    sem cliente passa a contar a graça e, sem o Hefesto, entrega o físico ao
-    sistema. Sai 0 se o broker respondeu, 1 se não.
-    """
     import argparse
 
     parser = argparse.ArgumentParser(description="o cliente do broker hide-hidraw")

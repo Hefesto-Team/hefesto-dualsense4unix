@@ -1,5 +1,3 @@
-"""BG-SAUDE-01 — o cartão que a pessoa abre quando algo está errado."""
-
 from __future__ import annotations
 
 import ast
@@ -22,7 +20,6 @@ def _casa_sem_steam(tmp_path: Path) -> Path:
 
 
 def _casa_com_steam_input(tmp_path: Path, *, global_ligado: bool) -> Path:
-    """Uma HOME com um `localconfig.vdf` que liga o Steam Input."""
     casa = tmp_path / ("casa-global" if global_ligado else "casa-por-jogo")
     vdf = casa / ".steam/steam/userdata/123/config/localconfig.vdf"
     vdf.parent.mkdir(parents=True)
@@ -38,7 +35,6 @@ def _casa_com_steam_input(tmp_path: Path, *, global_ligado: bool) -> Path:
 
 
 def cenas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
-    """`{nome do ramo: a frase que a tela recebe}` — só WARN e INFO."""
     monkeypatch.setattr(sd, "_allowlist_path", lambda: tmp_path / "sem-allowlist")
     ausente = tmp_path / "nao-existe.conf"
     vazio = tmp_path / "diretorio-vazio"
@@ -108,7 +104,6 @@ def cenas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 def test_toda_frase_de_alarme_tem_o_que_fazer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A mordida, na forma mais curta: devolva uma frase antiga e a régua cai."""
     mudas = {
         nome: msg for nome, msg in cenas(tmp_path, monkeypatch).items()
         if PREFIXO not in msg
@@ -126,13 +121,6 @@ def test_toda_frase_de_alarme_tem_o_que_fazer(
 def test_nenhuma_frase_manda_para_o_terminal_quando_ha_botao(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O defeito com nome: `doctor --fix-safe` com o botão na mesma tela.
-
-    "Aplicar correções" (`btn_storm_fix_safe` → `on_storm_fix_safe`) roda o
-    `scripts/fix_wireplumber_default_source.sh --install`, que é EXATAMENTE o
-    que aquele comando faria. Mandar a pessoa ao terminal com o botão à vista
-    é pedir à pessoa que faça à mão o que um clique faz.
-    """
     culpadas = {
         nome: msg for nome, msg in cenas(tmp_path, monkeypatch).items()
         if COMANDO_QUE_TINHA_BOTAO in msg
@@ -149,7 +137,6 @@ def test_nenhuma_frase_manda_para_o_terminal_quando_ha_botao(
 def test_a_frase_do_wireplumber_aponta_o_caminho_que_existe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Tirar o comando não basta: sem apontar o caminho, sobra um diagnóstico mudo."""
     msg = cenas(tmp_path, monkeypatch)["wireplumber_sem_dropin"]
 
     assert "Aplicar correções" not in msg, msg
@@ -157,7 +144,6 @@ def test_a_frase_do_wireplumber_aponta_o_caminho_que_existe(
 
 
 def test_a_regua_sabe_recusar() -> None:
-    """Régua que só sabe passar não é régua."""
     assert PREFIXO.strip(), "o prefixo virou vazio e a régua passou a absolver tudo"
 
     veneno = "quirk anti-storm AUSENTE do usbcore (storm pode reincidir sob carga)"
@@ -170,7 +156,6 @@ def test_a_regua_sabe_recusar() -> None:
 def test_todo_ramo_de_alarme_tem_uma_cena(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O portão do portão: ramo novo sem cena reprova AQUI, não na tela do usuário."""
     fonte = Path(sd.__file__).read_text(encoding="utf-8")
     ramos = [
         no.lineno

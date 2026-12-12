@@ -1,55 +1,3 @@
-"""BG-03: a janela aberta forkava um par de `pgrep` a cada 3,3 s.
-
-O DEFEITO, medido em 25/08/2026 na máquina do usuário (DAEMON-ACORDADO-01, seção
-"Quem forka, e por que a cada 3,3 s")
-====================================================================
-Com a janela do Hefesto ABERTA e um DualSense no cabo, numa janela cronometrada
-de 30 s:
-
-  =====================  =========  ==========
-  \\                      read/s     rchar
-  =====================  =========  ==========
-  processo                2.572,9   537,8 KB/s
-  threads VIVAS             997,2    83,9 KB/s
-  **buraco (fork/exec)**  **1.575,6**  **453,9 KB/s**
-  =====================  =========  ==========
-
-**61 % das leituras e 84 % dos bytes do daemon não eram do controle.** Um
-`pgrep` isolado custa 2.533 `read()` e 724 KB nesta máquina: ele lê `/proc`
-INTEIRO, e cada leitura de `/proc/<pid>/cmdline` toma o `mmap_read_lock` do
-processo alvo — inclusive o do jogo.
-
-POR QUE A RÉGUA CONTA CHAMADAS, E NÃO SEGUNDOS
-==============================================
-Relógio não é asserção. Um teste que meça `time.monotonic()` antes e depois
-mede a MÁQUINA (carga, escalonador, cache do `/proc`), não o produto — e esta
-casa já pagou por instrumento assim. O que a cura promete é aritmético e
-exato: **N tiques dentro da validade disparam UMA varredura; sem cache, N**.
-Os dublês daqui contam invocação.
-
-E cada dublê sabe RECUSAR: os testes `..._a_regua_sabe_recusar` zeram a
-validade e exigem que o MESMO contador veja o mundo ruim. Régua que só sabe
-passar não é régua.
-
-O QUE MUDOU EM 06/09/2026 — DAEMON-ACORDADO-01/E2
-=================================================
-**A metade 1 contava `fork`, e não há mais `fork` que contar.** O
-`pids_da_steam` deixou de rodar o par de `pgrep` e passou a varrer `/proc`
-nativamente, como a PERF-PROC-SCAN-01 já fazia do outro lado deste arquivo —
-o custo medido caiu de 3.859 para 1.465 `read()` por chamada, e de 20,8 para
-3,8 ms, nesta máquina com 430 processos.
-
-Um dublê de `subprocess` sobre um produto que não chama `subprocess` conta
-ZERO para sempre e passa em tudo: seria a régua que mede o mundo de ontem, o
-defeito que esta casa nomeou em 05/09. Então a metade 1 conta agora o que a
-metade 2 sempre contou — **varreduras de `/proc`** — e as duas metades passam
-a falar a mesma língua.
-
-E a régua ganhou uma asserção que o dublê de `subprocess` não podia fazer:
-**quais arquivos o produto abre por pid**. É essa régua que prova que o `-x steam` do
-`pgrep` continua sendo comparado com o `comm`, e não deduzido do `argv[0]`.
-"""
-
 from __future__ import annotations
 
 import sys
@@ -79,8 +27,6 @@ _PIDS_ESPERADOS = [4242, 4243, 9100]
 
 
 class _ProcDaSteamContado:
-    """`/proc` sintético que CONTA varreduras e ARQUIVOS abertos — e recusa."""
-
     def __init__(
         self,
         mapa: dict[str, tuple[str, str]] | None = None,
@@ -111,8 +57,6 @@ class _ProcDaSteamContado:
 
 @pytest.fixture
 def proc_da_steam(monkeypatch):
-    """Instala o `/proc` sintético em `escritor_cru`. Devolve o contador."""
-
     def _instalar(
         mapa: dict[str, tuple[str, str]] | None = None,
         *,
@@ -128,8 +72,6 @@ def proc_da_steam(monkeypatch):
 
 
 class _RelogioFalso:
-    """`time` com `monotonic()` que só anda quando o teste manda."""
-
     def __init__(self, agora: float = 0.0) -> None:
         self.agora = agora
 
@@ -139,7 +81,6 @@ class _RelogioFalso:
 
 @pytest.fixture(autouse=True)
 def _sem_foto_herdada():
-    """As duas curas guardam foto em módulo, e foto de módulo vaza entre testes."""
     escritor_cru.invalidar_pids_da_steam()
     slo.invalidar_varredura_de_proc()
     yield
@@ -148,14 +89,12 @@ def _sem_foto_herdada():
 
 
 def test_a_varredura_acha_a_steam_pelos_dois_criterios(proc_da_steam) -> None:
-    """Antes de contar barato, provar que acha — nos DOIS critérios do `pgrep`."""
     proc_da_steam()
 
     assert escritor_cru.pids_da_steam(agora=0.0) == _PIDS_ESPERADOS
 
 
 def test_o_comm_e_lido_e_nao_deduzido_do_argv(proc_da_steam) -> None:
-    """`pgrep -x steam` compara o `comm`, e o produto tem de ler o `comm`."""
     contador = proc_da_steam()
     escritor_cru.pids_da_steam(agora=0.0)
 
@@ -170,7 +109,6 @@ def test_o_comm_e_lido_e_nao_deduzido_do_argv(proc_da_steam) -> None:
 
 
 def test_a_cmdline_so_e_lida_quando_o_comm_nao_resolveu(proc_da_steam) -> None:
-    """Dois arquivos por pid é o teto, e o `comm` que casa dispensa o segundo."""
     contador = proc_da_steam()
     escritor_cru.pids_da_steam(agora=0.0)
 
@@ -185,7 +123,6 @@ def test_a_cmdline_so_e_lida_quando_o_comm_nao_resolveu(proc_da_steam) -> None:
 
 
 def test_cinco_tiques_dentro_da_validade_varrem_uma_vez(proc_da_steam) -> None:
-    """A cura, em uma linha: cinco perguntas, uma varredura."""
     contador = proc_da_steam()
 
     for tique in range(5):
@@ -198,7 +135,6 @@ def test_cinco_tiques_dentro_da_validade_varrem_uma_vez(proc_da_steam) -> None:
 
 
 def test_a_regua_sabe_recusar(proc_da_steam, monkeypatch) -> None:
-    """O MESMO contador, com a validade zerada, tem de ver o mundo ruim."""
     contador = proc_da_steam()
     monkeypatch.setattr(escritor_cru, "VALIDADE_DO_VEREDITO_S", 0.0)
 
@@ -212,7 +148,6 @@ def test_a_regua_sabe_recusar(proc_da_steam, monkeypatch) -> None:
 
 
 def test_a_foto_vence_a_validade_e_a_varredura_volta(proc_da_steam) -> None:
-    """Cache não é congelamento: passados os 5 s, a próxima pergunta varre."""
     contador = proc_da_steam()
 
     escritor_cru.pids_da_steam(agora=0.0)
@@ -225,7 +160,6 @@ def test_a_foto_vence_a_validade_e_a_varredura_volta(proc_da_steam) -> None:
 
 
 def test_forcar_ignora_a_foto(proc_da_steam) -> None:
-    """`forcar=True` é o contrato do vigia: pergunta de verdade, sempre."""
     contador = proc_da_steam()
 
     escritor_cru.pids_da_steam(agora=0.0)
@@ -236,7 +170,6 @@ def test_forcar_ignora_a_foto(proc_da_steam) -> None:
 def test_o_caminho_da_janela_inteiro_paga_uma_varredura_so(
     proc_da_steam, monkeypatch
 ) -> None:
-    """O caminho REAL: `controller.list` → `holders_de_hidraw` → `pids_da_steam`."""
     contador = proc_da_steam()
     relogio = _RelogioFalso()
     monkeypatch.setattr(escritor_cru, "time", relogio)
@@ -251,7 +184,6 @@ def test_o_caminho_da_janela_inteiro_paga_uma_varredura_so(
 
 
 def test_o_sentinela_forcado_joga_a_foto_fora(proc_da_steam) -> None:
-    """`sondar(forcar=True)` tem de valer para o cache NOVO também."""
     contador = proc_da_steam()
 
     escritor_cru.pids_da_steam(agora=0.0)
@@ -267,7 +199,6 @@ def test_o_sentinela_forcado_joga_a_foto_fora(proc_da_steam) -> None:
 
 
 def test_proc_ilegivel_degrada_e_nao_levanta(proc_da_steam) -> None:
-    """O dublê recusando de outro jeito: `/proc` que não se lê."""
     contador = proc_da_steam(erro=OSError("sem /proc"))
 
     assert escritor_cru.pids_da_steam(agora=0.0) == []
@@ -277,7 +208,6 @@ def test_proc_ilegivel_degrada_e_nao_levanta(proc_da_steam) -> None:
 def test_o_proc_ilegivel_do_escritor_cru_nao_vira_negativo_carimbado(
     proc_da_steam,
 ) -> None:
-    """Ausência de leitura não é "a Steam não está aberta"."""
     contador = proc_da_steam(erro=OSError("sem /proc"))
 
     escritor_cru.pids_da_steam(agora=0.0)
@@ -296,8 +226,6 @@ REAPER = (
 
 
 class _SemMarker:
-    """`daemon.launch_env` sem marker: força o caminho de varredura."""
-
     @staticmethod
     def read_last_run_marker():
         return None
@@ -308,8 +236,6 @@ class _SemMarker:
 
 
 class _ProcContado:
-    """`/proc` sintético que conta varreduras COMPLETAS e leituras de cmdline."""
-
     def __init__(self, mapa: dict[str, str]) -> None:
         self.mapa = mapa
         self.varreduras = 0
@@ -331,8 +257,6 @@ _LISTDIR_REAL = slo.os.listdir
 
 @pytest.fixture
 def proc_contado(monkeypatch):
-    """Instala o `/proc` sintético contado. Devolve o contador."""
-
     def _instalar(mapa: dict[str, str]) -> _ProcContado:
         contador = _ProcContado(mapa)
         monkeypatch.delenv("HEFESTO_RAIZ_PROC", raising=False)
@@ -347,7 +271,6 @@ def proc_contado(monkeypatch):
 
 
 def test_cinco_tiques_sem_jogo_varrem_proc_uma_vez(proc_contado) -> None:
-    """O estado permanente de um daemon 24/7: jogo fechado, e ninguém olhando."""
     contador = proc_contado({"100": "cosmic-comp", "101": "pipewire"})
 
     for tique in range(5):
@@ -360,7 +283,6 @@ def test_cinco_tiques_sem_jogo_varrem_proc_uma_vez(proc_contado) -> None:
 
 
 def test_a_regua_da_varredura_sabe_recusar(proc_contado, monkeypatch) -> None:
-    """Com a validade zerada, o MESMO contador tem de ver as cinco varreduras."""
     contador = proc_contado({"100": "cosmic-comp"})
     monkeypatch.setattr(slo, "VALIDADE_DA_VARREDURA_S", 0.0)
 
@@ -374,7 +296,6 @@ def test_a_regua_da_varredura_sabe_recusar(proc_contado, monkeypatch) -> None:
 
 
 def test_jogo_fora_do_wrapper_custa_um_open_por_tique(proc_contado) -> None:
-    """A camada 2, e é a que morde o engasgo: o jogo aberto SEM o marker."""
     contador = proc_contado({"100": "cosmic-comp", "200": REAPER})
 
     for tique in range(5):
@@ -391,7 +312,6 @@ def test_jogo_fora_do_wrapper_custa_um_open_por_tique(proc_contado) -> None:
 
 
 def test_o_jogo_que_fechou_e_notado_no_tique_seguinte(proc_contado) -> None:
-    """Cache de positivo seria mentira: "há jogo" tem de morrer com o jogo."""
     contador = proc_contado({"200": REAPER})
     assert slo._steam_launch_cmdline(agora=0.0) == REAPER
 
@@ -403,7 +323,6 @@ def test_o_jogo_que_fechou_e_notado_no_tique_seguinte(proc_contado) -> None:
 
 
 def test_proc_ilegivel_nao_vira_cinco_segundos_de_negativo(monkeypatch) -> None:
-    """Ausência de leitura não é "não há jogo" — e não pode carimbar a foto."""
     tentativas: list[str] = []
 
     def _boom(path):
@@ -427,7 +346,6 @@ def test_proc_ilegivel_nao_vira_cinco_segundos_de_negativo(monkeypatch) -> None:
 
 
 def test_gesto_destrutivo_varre_de_verdade(proc_contado) -> None:
-    """Fechar a Steam com jogo aberto MATA o jogo: ali não se aceita foto."""
     contador = proc_contado({"100": "cosmic-comp"})
     assert slo._steam_launch_cmdline(agora=0.0) is None
 

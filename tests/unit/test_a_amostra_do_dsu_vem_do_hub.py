@@ -1,11 +1,3 @@
-"""A amostra que o servidor DSU lê do hub de sensores (E3 do servidor DSU).
-
-Os leitores são os de verdade (``TouchpadReader`` e ``MotionSensorReader``) com
-os eventos do kernel entrando por ``_handle_event``, sem thread e sem nó; o que
-é dublê são as fábricas do hub, e os dublês RECUSAM: quem drena o ângulo ou o
-delta do cursor anota e a régua reprova.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -50,8 +42,6 @@ class _Relogio:
 
 
 class _LeitorDeVerdade:
-    """Embrulha um leitor real: sem thread, com grab anotado e drenagem recusada."""
-
     def __init__(self, real: Any) -> None:
         self.real = real
         self.parado = False

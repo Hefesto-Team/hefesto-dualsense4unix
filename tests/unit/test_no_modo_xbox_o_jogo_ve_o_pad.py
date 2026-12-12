@@ -1,34 +1,3 @@
-"""NO-MODO-XBOX-TUDO-FUNCIONA-01 — no modo Xbox, o jogo vê o pad.
-
-A ordem de 27/09, à noite: no modo Xbox, tudo isso tem de funcionar.
-
-O QUE SE MEDIU NA SESSÃO DO USUÁRIO (27/09, `medidas/sessao/G1-…` e `G3-…`): o modo
-Xbox com a máscara DualSense fazia o pad «Sony … DualSense Edge» no `uinput`,
-sem hidraw, e com a Nintendo o «Pro Controller (Hefesto …)», também sem
-hidraw. Sob o Proton o jogo não usa nenhum dos dois: o FICTICIO03 segurou só o
-mouse e o teclado, e o Future Knight abriu o Pro sem entendê-lo. O Xbox 360
-funcionava (L4, 21:17).
-
-A CURA, num dono só: `virtual_pad.mascara_no_jogo`. Com o modo Xbox escolhido,
-a fábrica veste todo pad de Xbox 360 (`045e:028e`); o `flavor` do pad continua
-sendo a máscara do cartão, que é o que os juízes de recriação comparam.
-
-Os pads nascem pela FÁBRICA de verdade (`make_virtual_pad` e o `UinputGamepad`
-real), com um `evdev` de mentira que GRAVA o que o kernel receberia: nome,
-VID/PID e capacidades. Nenhum nó de kernel nasce. Os MACs são da faixa forjada.
-
-MORDIDAS (cada classe diz a sua): tire a chamada de `_vestir_o_aparelho` da
-fábrica; troque `normalizar_caminho` por `caminho_resolvido` na regra; devolva
-ao `UinputGamepad` a tabela e as capacidades pelo `flavor`.
-
-A DÍVIDA QUE FICOU EM 28/09 FECHOU NA ONDA 3: a troca de modo com o pad
-Nintendo de pé não o recriava (os juízes comparavam o canal, e não o aparelho).
-Os dois juízes perguntam agora a `virtual_pad.o_aparelho_mudou`, juntos, e as
-duas réguas que estavam em `xfail(strict=True)` passaram a valer. MORDIDA:
-faça `o_aparelho_mudou` devolver `False` e as duas reprovam; tire a pergunta de
-UM dos juízes e a régua do laço reprova.
-"""
-
 from __future__ import annotations
 
 import sys
@@ -76,8 +45,6 @@ class _AbsInfo(NamedTuple):
 
 
 class _EC:
-    """Os códigos reais de `linux/input-event-codes.h` que as três máscaras usam."""
-
     EV_SYN, EV_KEY, EV_ABS, EV_FF, EV_UINPUT = 0x00, 0x01, 0x03, 0x15, 0x0101
     UI_FF_UPLOAD, UI_FF_ERASE = 1, 2
     ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ = 0x00, 0x01, 0x02, 0x03, 0x04, 0x05
@@ -105,8 +72,6 @@ EIXOS_DO_XBOX = frozenset({
 
 
 class _NoGravado:
-    """O `evdev.UInput` sem kernel: guarda o que o kernel registraria e o que se escreve."""
-
     criados: ClassVar[list[_NoGravado]] = []
 
     def __init__(self, events: dict[int, list[Any]], **kwargs: Any) -> None:
@@ -143,7 +108,6 @@ class _NoGravado:
 
 @pytest.fixture(autouse=True)
 def _hermetico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """O disco em tmp (o registro de máscaras e o flag) e o registro zerado."""
     from hefesto_dualsense4unix.utils import xdg_paths
 
     alvo = tmp_path / "config"
@@ -159,7 +123,6 @@ def _hermetico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 @pytest.fixture(autouse=True)
 def _evdev_que_grava(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A fábrica real com o `uinput` gravado; o `uhid` fora do ar."""
     _NoGravado.criados = []
     mod = types.ModuleType("evdev")
     mod.UInput = _NoGravado  # type: ignore[attr-defined]
@@ -182,10 +145,6 @@ def _pad(mascara: str | None, caminho: str | None, **kw: Any) -> Any:
 
 
 class TestNoModoXboxOAparelhoEOXbox360:
-    """MORDIDA: tire a chamada de `_vestir_o_aparelho` de `make_virtual_pad` e
-    as máscaras DualSense e Nintendo voltam a registrar `054c:0df2` e
-    `057e:2009` no `uinput` — o pad que o jogo não usa."""
-
     @pytest.mark.parametrize("jogador", [1, 2, 3, 4])
     @pytest.mark.parametrize("mascara", MASCARAS)
     def test_toda_mascara_nasce_xbox_360(self, mascara: str, jogador: int) -> None:
@@ -211,8 +170,6 @@ class TestNoModoXboxOAparelhoEOXbox360:
 
     @pytest.mark.parametrize("mascara", MASCARAS)
     def test_o_modo_unico_dos_quatro_nao_escapa_do_caminho(self, mascara: str) -> None:
-        """A máscara do modo único vale para os quatro controles: no caminho Xbox
-        os quatro são Xbox 360, e cada um guarda a máscara do modo."""
         for jogador, mac in enumerate(MACS, start=1):
             pad = _pad(mascara, CAMINHO_XBOX, identity=mac, player=jogador)
             try:
@@ -223,8 +180,6 @@ class TestNoModoXboxOAparelhoEOXbox360:
 
 
 class TestForaDoModoXboxNadaMuda:
-    """MORDIDA: troque `normalizar_caminho` por `caminho_resolvido` em"""
-
     @pytest.mark.parametrize("caminho", [None, CAMINHO_DUALSENSE])
     @pytest.mark.parametrize(
         ("mascara", "vendor", "no_jogo"),
@@ -251,7 +206,6 @@ class TestForaDoModoXboxNadaMuda:
 
 
 def test_a_combinacao_invisivel_nao_nasce_em_par_nenhum() -> None:
-    """A régua da sprint numa linha: nenhum par com o modo Xbox registra pad"""
     invisiveis = []
     for caminho in (None, CAMINHO_DUALSENSE, CAMINHO_XBOX):
         for mascara in MASCARAS:
@@ -266,15 +220,12 @@ def test_a_combinacao_invisivel_nao_nasce_em_par_nenhum() -> None:
 
 
 class TestOPadVestidoFalaXbox:
-    """MORDIDA: devolva `self.flavor` ao `_resolve_evdev` e ao `forward_analog`"""
-
     @pytest.mark.parametrize(
         ("botao", "tecla"),
         [("cross", _EC.BTN_A), ("circle", _EC.BTN_B), ("square", _EC.BTN_X),
          ("triangle", _EC.BTN_Y)],
     )
     def test_os_botoes_saem_na_tabela_do_xbox(self, botao: str, tecla: int) -> None:
-        """Um botão por vez: o quadrado é o X do Xbox (`0x133`) e o triângulo"""
         pad = _pad("nintendo", CAMINHO_XBOX)
         try:
             no = _no_de(pad)
@@ -296,8 +247,6 @@ class TestOPadVestidoFalaXbox:
             pad.stop()
 
     def test_a_vibracao_do_jogo_tem_por_onde_chegar(self) -> None:
-        """O Xbox 360 declara `FF_RUMBLE`, e o rumble do jogo segue para o"""
-
         def _sink(_fraco: int, _forte: int) -> None:
             return
 
@@ -339,8 +288,6 @@ def _daemon_do_p1(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 class TestNenhumJuizRecriaEmLaco:
-    """O aparelho é função do par (caminho, máscara), e os juízes comparam os"""
-
     @pytest.mark.parametrize("cartao", ["dualsense", "nintendo"])
     def test_o_p1_do_modo_xbox_fica_de_pe(
         self, cartao: str, monkeypatch: pytest.MonkeyPatch
@@ -410,7 +357,6 @@ class TestNenhumJuizRecriaEmLaco:
                     vpad.stop()
 
     def test_voltar_ao_modo_dualsense_recria_o_cartao_dualsense(self) -> None:
-        """A volta do PS + R3: o modo DualSense tem de sair do Xbox 360."""
         pad = _pad("dualsense", CAMINHO_XBOX, identity=MACS[0])
         try:
             assert not vpad_ficou_para_tras(
@@ -428,15 +374,6 @@ def _vidpid_do_p1(d: Any) -> tuple[int, int]:
 
 
 class TestATrocaDeModoComOPadDePe:
-    """O pad nasce certo; aqui, o que acontece quando o MODO muda com ele vivo.
-
-    É o caso do L4 (27/09): a mesa estava no modo DualSense antes do jogo, e o
-    lançamento do Future Knight armou o modo Xbox com os pads de pé.
-
-    MORDIDA do cartão DualSense: a da classe 1 (sem o vestir, o pad recriado no
-    modo Xbox volta a ser o Edge no `uinput`).
-    """
-
     def test_o_cartao_dualsense_vai_ao_xbox_360_e_volta(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -470,7 +407,6 @@ class TestATrocaDeModoComOPadDePe:
     def test_o_cartao_nintendo_vira_xbox_360_quando_o_modo_muda(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O juiz pelo aparelho, no P1 — e sem laço depois dele."""
         d = _daemon_do_p1(monkeypatch)
         try:
             gp.start_gamepad_emulation_desfecho(
@@ -505,7 +441,6 @@ class TestATrocaDeModoComOPadDePe:
     def test_o_pro_sem_modo_escolhido_fica_pro_e_nao_entra_em_laco(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Sem modo escolhido o Pro segue Pro, e o juiz não o recria em laço."""
         d = _daemon_do_p1(monkeypatch)
         try:
             gp.start_gamepad_emulation_desfecho(d, "nintendo", origin="profile", caminho=None)
@@ -534,10 +469,9 @@ class TestATrocaDeModoComOPadDePe:
 
 
 def test_a_mira_virtual_chega_ao_xbox_360(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O giroscópio do físico vira analógico direito no pad que o jogo usa."""
     from hefesto_dualsense4unix.core import roteador_de_movimento as rot
     from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
-    from tests.unit.test_o_movimento_vale_em_qualquer_mascara import (
+    from tests.unit.apoio_o_movimento_vale_em_qualquer_mascara import (
         _arranjo,
         _daemon_do_tamanho_do_real,
         _Hub,

@@ -1,21 +1,3 @@
-"""O Freestyle desligado nunca é o perfil ativo, e o chip e o botão dizem o mesmo.
-
-As réguas 2 e 5 da O-HEFESTO-ABRE-NO-ULTIMO-PERFIL-E-O-FREESTYLE-DIZ-A-VERDADE-01,
-e o «Freestyle definitivo» do tema de 01/10/2026: com o botão «Modo Freestyle»
-aceso, o Freestyle manda em tudo; apagado, ele não vale em lugar nenhum, e a aba
-Perfis não o oferece como um perfil a escolher.
-
-A INVARIANTE (item 6 da `D-2909-O-HEFESTO-ABRE-NA-ESCOLHA-DO-USUARIO`): no retrato do
-`daemon.state_full`, `active_profile == Freestyle` só com `freestyle_ligado`.
-Até 01/10/2026 o boot e a volta do jogo punham o Freestyle valendo com o botão
-apagado — o chip dizia «Freestyle» e o botão dizia «desligado», e a pergunta de 29/09 era qual dos
-dois dizia a verdade.
-
-A guarda mora na origem, `ProfileManager._ativar`: só a mão do usuário põe o
-Freestyle, e pondo-o acende o botão. Cada caminho abaixo é um dos que punham.
-
-Os `uniq` são da faixa forjada da casa.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -45,7 +27,6 @@ OUTRO = "Navegador"
 
 
 def _o_disco() -> None:
-    """O Freestyle (`match any`) e a escolha do usuário, com o botão apagado."""
     loader.save_profile(Profile(name=FREESTYLE, match=MatchAny()), origem="régua")
     loader.save_profile(Profile(name=AVATAR,
                                 match=MatchCriteria(window_class=[JANELA_DO_AVATAR]),
@@ -54,7 +35,6 @@ def _o_disco() -> None:
 
 
 def _sessao_crua_no_freestyle() -> None:
-    """O `session.json` de antes da migração da escolha, apontando o Freestyle."""
     (config_dir(ensure=True) / "session.json").write_text(
         json.dumps({"last_profile": FREESTYLE}), encoding="utf-8")
 
@@ -86,7 +66,6 @@ def _boot_com_a_sessao_velha() -> IpcServer:
 
 
 def _reconexao_com_a_escolha_valendo() -> IpcServer:
-    """A reconexão é o mesmo `restore_last_profile`, agora com a escolha já valendo."""
     _sessao_crua_no_freestyle()
     store, gerente, server = _o_par()
     gerente.activate(AVATAR, origin="system")
@@ -95,7 +74,6 @@ def _reconexao_com_a_escolha_valendo() -> IpcServer:
 
 
 def _autoswitch_das_17h31() -> IpcServer:
-    """A escolha à mão, e o terminal em foco muito além da trava e do debounce."""
     store, gerente, server = _o_par()
     gerente.activate(AVATAR, origin="manual")
     vigia = AutoSwitcher(manager=gerente, window_reader=lambda: {}, store=store,
@@ -120,7 +98,6 @@ def _botao_apagado_sem_escolha() -> IpcServer:
 
 
 def _saida_do_nativo() -> IpcServer:
-    """O botão aceso no disco e apagado na memória: a saída do Nativo obedece a memória."""
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 
     _sessao_crua_no_freestyle()
@@ -133,7 +110,6 @@ def _saida_do_nativo() -> IpcServer:
 
 
 def _ciclo_do_ps() -> IpcServer:
-    """O PS + D-pad dá três voltas: o Freestyle não está na roda (ordem de 02/10)."""
     from hefesto_dualsense4unix.daemon.subsystems.hotkey import build_profile_cycle_callback
 
     loader.save_profile(Profile(name=OUTRO, match=MatchCriteria(window_class=["firefox"]),
@@ -150,7 +126,6 @@ def _ciclo_do_ps() -> IpcServer:
 
 
 def _reaplicar_o_freestyle() -> IpcServer:
-    """O que o rodapé e o «voltar à de ontem» mandariam: o `profile.reaplicar` dele."""
     store, gerente, server = _o_par()
     gerente.activate(AVATAR, origin="manual")
     with pytest.raises(OFreestyleDesligadoError):
@@ -180,7 +155,6 @@ def _a_invariante(server: IpcServer, caminho: str) -> None:
 
 @pytest.mark.parametrize("caminho", sorted(CAMINHOS))
 def test_o_freestyle_desligado_nunca_e_o_perfil_ativo(caminho: str) -> None:
-    """Depois de cada caminho, `active_profile == Freestyle ⇒ freestyle_ligado`."""
     _o_disco()
 
     server = CAMINHOS[caminho]()
@@ -198,7 +172,6 @@ def _ctx(state: Any) -> Any:
 
 @pytest.mark.parametrize("ligado", [False, True], ids=["apagado", "aceso"])
 def test_o_chip_diz_freestyle_se_e_so_se_o_botao_diz_ligado(ligado: bool) -> None:
-    """Os retratos do daemon pintados pelo topo e pela aba 01: um só dono."""
     from hefesto_dualsense4unix.interface.pacotes import topo
     from hefesto_dualsense4unix.interface.pacotes.a01_jogar import CADEADO_LIGADO, _cadeado
 
@@ -217,12 +190,6 @@ def test_o_chip_diz_freestyle_se_e_so_se_o_botao_diz_ligado(ligado: bool) -> Non
 
 @pytest.mark.parametrize("caso", ["escolha-apagado", "escolha-aceso", "sem-escolha"])
 def test_com_o_daemon_calado_o_rodape_diz_a_escolha_e_o_chip_nenhuma(caso: str) -> None:
-    """A perna do disco: a escolha A com o botão apagado, o Freestyle aceso, ou «—».
-
-    O chip não nomeia perfil com o serviço calado (O-ATIVAR-DO-PERFIL-VALE-OU-A-TELA-DIZ-POR-QUE-01,
-    22/10/2026): a escolha do disco é a que VAI valer quando ele voltar, e ninguém a aplica agora.
-    O rodapé, alvo do Salvar, segue na escolha.
-    """
     from hefesto_dualsense4unix.interface.pacotes import topo
     from hefesto_dualsense4unix.interface.pacotes.rodape import perfil_do_rodape
 
@@ -238,7 +205,6 @@ def test_com_o_daemon_calado_o_rodape_diz_a_escolha_e_o_chip_nenhuma(caso: str) 
     assert perfil_do_rodape(None) == esperado
 
 
-
 ESTADOS_DO_BOTAO = ("apagado", "aceso", "daemon-calado")
 
 
@@ -251,7 +217,6 @@ def _nomes_da_lista(state: Any, monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def _o_retrato(estado: str) -> dict[str, Any]:
-    """O `state_full` de verdade com o botão no estado pedido (`{}` = daemon calado)."""
     if estado == "daemon-calado":
         return {}
     _store, gerente, server = _o_par()
@@ -265,14 +230,6 @@ def _o_retrato(estado: str) -> dict[str, Any]:
 def test_a_aba_perfis_nunca_mostra_o_freestyle(
     estado: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A lista publicada da aba Perfis, nos três estados do botão: sem o Freestyle.
-
-    Aceso, o Freestyle é o que vale, e ainda assim não é linha: ele se apaga
-    pelo botão da aba Jogar, ou pelo «Ativar» de outro perfil desta lista.
-
-    MORDIDA: troque o `os_perfis_de_escolher(load_all_profiles())` do
-    `a10_perfis.pacote` por `load_all_profiles()` e as três células reprovam.
-    """
     _o_disco()
     retrato = _o_retrato(estado)
 
@@ -284,7 +241,6 @@ def test_a_aba_perfis_nunca_mostra_o_freestyle(
 
 @pytest.mark.parametrize("aceso", [False, True], ids=["apagado", "aceso"])
 def test_o_profile_list_do_daemon_nao_responde_o_freestyle(aceso: bool) -> None:
-    """A pergunta «quais perfis existem» ao daemon (a bandeja, a TUI, o `doctor`)."""
     _o_disco()
     _store, gerente, server = _o_par()
     gerente.activate(AVATAR, origin="manual")
@@ -299,7 +255,6 @@ def test_o_profile_list_do_daemon_nao_responde_o_freestyle(aceso: bool) -> None:
 
 @pytest.mark.parametrize("aceso", [False, True], ids=["apagado", "aceso"])
 def test_o_profile_list_da_cli_nao_mostra_o_freestyle(aceso: bool) -> None:
-    """O `profile list` da CLI, que lê o disco: o Freestyle não é linha da tabela."""
     from typer.testing import CliRunner
 
     from hefesto_dualsense4unix.cli.app import app
@@ -317,7 +272,6 @@ def test_o_profile_list_da_cli_nao_mostra_o_freestyle(aceso: bool) -> None:
 @pytest.mark.parametrize("sentido", [+1, -1], ids=["PS-cima", "PS-baixo"])
 @pytest.mark.parametrize("aceso", [False, True], ids=["apagado", "aceso"])
 def test_a_roda_do_ps_e_d_pad_nao_passa_pelo_freestyle(aceso: bool, sentido: int) -> None:
-    """A roda de perfis do controle (PS + D-pad), com o botão apagado e aceso."""
     from hefesto_dualsense4unix.daemon.subsystems.hotkey import build_profile_cycle_callback
 
     _o_disco()
@@ -346,17 +300,6 @@ def test_a_roda_do_ps_e_d_pad_nao_passa_pelo_freestyle(aceso: bool, sentido: int
 def test_a_lista_da_ponte_nao_oferece_o_freestyle(
     daemon: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A `ipc_bridge.profile_list`: o daemon fora do ar, ou a lista vazia da máquina nova.
-
-    Conferência final de 02/10/2026. As duas caem na reserva do disco: fora do
-    ar, pelo erro; com o `profile.list` vazio (o Freestyle sozinho na pasta, que
-    não é oferta), pelo `if profiles` da ponte. A reserva oferece o que o daemon
-    oferece.
-
-    MORDIDA: troque o `os_perfis_de_escolher(load_all_profiles())` da reserva de
-    `app.ipc_bridge.profile_list` por `load_all_profiles()` e as duas células
-    reprovam com o Freestyle na lista.
-    """
     from hefesto_dualsense4unix.app import ipc_bridge
 
     def _fora_do_ar(*_a: Any, **_k: Any) -> Any:
@@ -373,12 +316,6 @@ def test_a_lista_da_ponte_nao_oferece_o_freestyle(
 
 
 def test_a_tui_sem_daemon_nao_lista_o_freestyle(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A TUI com o daemon fora do ar lê o disco, e lê a mesma oferta do daemon.
-
-    Conferência de 02/10/2026. MORDIDA: troque o `os_perfis_de_escolher(
-    load_all_profiles())` da reserva de `tui.app.fetch_daemon_snapshot` por
-    `load_all_profiles()` e o Freestyle volta à tabela.
-    """
     from hefesto_dualsense4unix.cli import ipc_client
     from hefesto_dualsense4unix.tui.app import fetch_daemon_snapshot
 
@@ -400,7 +337,6 @@ def test_a_tui_sem_daemon_nao_lista_o_freestyle(monkeypatch: pytest.MonkeyPatch)
 def test_o_doctor_nao_acusa_a_maquina_nova(
     perfis: list[dict[str, str]], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Na máquina nova o `profile.list` é vazio (só o Freestyle, que não é oferta)."""
     from hefesto_dualsense4unix.cli import cmd_doctor
 
     class _Cliente:

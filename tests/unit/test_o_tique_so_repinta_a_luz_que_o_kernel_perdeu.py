@@ -1,11 +1,3 @@
-"""O tique de 30 s só repinta a luz que o kernel perdeu.
-
-O-TIQUE-DE-30-S-SO-REPINTA-A-LUZ-QUE-O-KERNEL-PERDEU-01.
-
-Quatro controles num `/sys` falso, no molde da régua da reconexão: o Starlight Blue e o White
-no cabo, o Cosmic Red e o Galactic Purple no rádio. O espião conta as escritas na classe LED e
-os reports que saem pelo handle (`0x02` do cabo, `0x31` do rádio).
-"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,7 +11,7 @@ from hefesto_dualsense4unix.core.backend_pydualsense import (
     PyDualSenseController,
     _DesiredOutput,
 )
-from tests.unit.test_backend_multi_controller import _FakeHandle, _null_evdev
+from tests.unit.apoio_backend_multi_controller import _FakeHandle, _null_evdev
 
 STARLIGHT = "AA:BB:CC:00:00:01"
 WHITE = "AA:BB:CC:00:00:02"
@@ -45,8 +37,6 @@ AZUL_DO_KERNEL = "0 0 128"
 
 
 class _Handle(_FakeHandle):
-    """Handle aberto que guarda cada report que sai por ele."""
-
     def __init__(self, transporte: str) -> None:
         super().__init__(transport_name=transporte)
         self.reports: list[bytes] = []
@@ -60,7 +50,6 @@ class _Handle(_FakeHandle):
 
 
 def _monta_no(raiz: Path, key: str) -> None:
-    """O nó LED de um controle no layout do kernel: a barra e os cinco do número."""
     prefixo = PREFIXO[key]
     dev = raiz / "devices" / prefixo
     dev.mkdir(parents=True)
@@ -80,8 +69,6 @@ def _monta_no(raiz: Path, key: str) -> None:
 
 
 class _Espiao:
-    """As escritas REAIS na classe LED: `(prefixo, arquivo, dado)`."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.escritas: list[tuple[str, str, str]] = []
         original = sysfs_leds.SysfsLedNode._write
@@ -129,7 +116,6 @@ def mesa(
 
 
 def _connect(inst: PyDualSenseController) -> None:
-    """Uma volta do laço de reconexão com os quatro no ar, pelos mesmos nós."""
     want = [(key, f"/dev/hidraw{i}".encode(), False) for i, key in enumerate(TODOS)]
     with patch.object(
         PyDualSenseController, "_enumerate_device_keys", return_value=want
@@ -156,7 +142,6 @@ def _texto(rgb: tuple[int, int, int]) -> str:
 
 
 def test_o_primeiro_tique_pinta_os_quatro(mesa: Any) -> None:
-    """A base: a mesa que nasce recebe cor e número em todos, pelo cabo e pelo rádio."""
     inst, handles, _espiao, raiz = mesa
     _connect(inst)
     for key in TODOS:
@@ -166,10 +151,6 @@ def test_o_primeiro_tique_pinta_os_quatro(mesa: Any) -> None:
 
 
 def test_o_segundo_tique_sem_mudanca_nao_escreve_nada(mesa: Any) -> None:
-    """Dois `connect()` seguidos sem mudança: o segundo não manda um report sequer.
-
-    Prova da D-1610-O-TIQUE-DE-30-S-SO-REPINTA-A-LUZ-PERDIDA.
-    """
     inst, handles, espiao, _raiz = mesa
     _connect(inst)
     _limpar(handles, espiao)
@@ -185,7 +166,6 @@ def test_o_segundo_tique_sem_mudanca_nao_escreve_nada(mesa: Any) -> None:
 
 
 def test_o_no_segue_o_mesmo_objeto_entre_os_tiques(mesa: Any) -> None:
-    """O mecanismo do teste acima: mesmo handle e mesmo nó, o mesmo objeto (e a memória dele)."""
     inst, _handles, _espiao, _raiz = mesa
     _connect(inst)
     antes = dict(inst._sysfs)
@@ -195,7 +175,6 @@ def test_o_no_segue_o_mesmo_objeto_entre_os_tiques(mesa: Any) -> None:
 
 
 def test_o_kernel_que_perdeu_a_cor_do_radio_ganha_a_cor_de_volta(mesa: Any) -> None:
-    """O wake: o kernel devolve o nó do Cosmic Red ao azul dele, o handle segue o mesmo."""
     inst, handles, espiao, raiz = mesa
     _connect(inst)
     _connect(inst)
@@ -215,7 +194,6 @@ def test_o_kernel_que_perdeu_a_cor_do_radio_ganha_a_cor_de_volta(mesa: Any) -> N
 
 
 def test_o_kernel_que_perdeu_a_cor_do_cabo_ganha_a_cor_de_volta(mesa: Any) -> None:
-    """Quem escreve na classe por fora (ou o kernel) no cabo: o tique devolve a cor resolvida."""
     inst, handles, espiao, raiz = mesa
     _connect(inst)
     _limpar(handles, espiao)
@@ -226,7 +204,6 @@ def test_o_kernel_que_perdeu_a_cor_do_cabo_ganha_a_cor_de_volta(mesa: Any) -> No
 
 
 def test_no_modo_nativo_a_divergencia_repinta_pelo_no_sem_report_cru(mesa: Any) -> None:
-    """Sob o mudo do Modo Nativo o nó repinta e nenhum report cru sai por baixo do jogo."""
     inst, handles, espiao, raiz = mesa
     _connect(inst)
     inst.set_output_mute(True)
@@ -239,7 +216,6 @@ def test_no_modo_nativo_a_divergencia_repinta_pelo_no_sem_report_cru(mesa: Any) 
 
 
 def test_com_o_cache_quente_o_vigia_escreve_barra_e_numero_nos_quatro(mesa: Any) -> None:
-    """O vigia do sequestro escreve SEMPRE: o cache do tique não o cala."""
     inst, handles, espiao, _raiz = mesa
     _connect(inst)
     _connect(inst)
@@ -256,7 +232,6 @@ def test_com_o_cache_quente_o_vigia_escreve_barra_e_numero_nos_quatro(mesa: Any)
 
 
 def test_o_brilho_do_cabo_sai_quando_o_degrau_muda(mesa: Any) -> None:
-    """O brilho das luzes do cabo só sai quando o degrau daquele controle mudou."""
     inst, handles, espiao, _raiz = mesa
     _connect(inst)
     _limpar(handles, espiao)
@@ -267,7 +242,6 @@ def test_o_brilho_do_cabo_sai_quando_o_degrau_muda(mesa: Any) -> None:
 
 
 def test_o_handle_novo_ganha_no_novo_e_repinta(mesa: Any) -> None:
-    """A reconexão do White por outro handle, pelo mesmo nó: nó sem memória; os outros seguem."""
     inst, handles, espiao, _raiz = mesa
     _connect(inst)
     antes = dict(inst._sysfs)
@@ -282,7 +256,6 @@ def test_o_handle_novo_ganha_no_novo_e_repinta(mesa: Any) -> None:
 
 
 def test_o_numero_tem_memoria_e_o_invalidate_esquece(tmp_path: Path) -> None:
-    """`set_players` igual ao último não escreve; `invalidate_cache` faz escrever de novo."""
     luzes = []
     for i in range(1, 6):
         d = tmp_path / f"p:white:player-{i}"
@@ -315,10 +288,6 @@ def test_o_numero_tem_memoria_e_o_invalidate_esquece(tmp_path: Path) -> None:
 def test_o_quadro_do_efeito_que_nos_pintamos_nao_conta_como_luz_perdida(
     mesa: Any, key: str
 ) -> None:
-    """O efeito da luz (respirar, arco-íris) pinta quadros no nó sem lembrá-los no desejado: a
-    cor lida é a do último quadro, NOSSA, e o tique não a toma por luz que o kernel perdeu.
-    O número e o brilho do cabo não saem de novo; a barra volta à cor resolvida pelo reassert.
-    """
     inst, handles, espiao, raiz = mesa
     _connect(inst)
     _connect(inst)

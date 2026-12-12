@@ -1,22 +1,3 @@
-"""O Hefesto se atualiza inteiro: o motor das peças, a fila de uma por vez e as peças da volta 1.
-
-O-HEFESTO-SE-ATUALIZA-INTEIRO-01, volta 1 (08/11/2026). TUDO É DE MENTIRA: o lar é ``tmp_path``
-com ``XDG_*`` desviados, as peças do motor são dublês, a rede é um dicionário e o ajudante root
-é um arquivo vazio cujo ``sudo`` nunca roda (o ``_comando`` das peças é dublado). Teste que vai à
-rede reprova pela ``trava_da_rede``.
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida): a versão comparada como texto reprova o
-caso do ``5.9`` contra o ``5.10``; o vigia que diz «em dia» sem rede reprova o caso sem rede; a
-fila que para na primeira falha reprova o caso da falha; a espera do jogo arrancada reprova o
-caso do jogo aberto; a trava de um processo arrancada reprova o caso da segunda fila; a segurada
-ignorada reprova o caso do voltar; o umu que extrai caminho de fora reprova o caso do tar mau; o
-download sem conferir a soma reprova o caso do sha256 errado; o voltar que chama a peça direto
-reprova o caso do jogo aberto e da fila rodando.
-
-O ELO DO PACOTE DO UMU (21/11/2026): o zipapp 1.4.4 traz ``umu/umu_run.py -> umu-run`` e o dublê
-passou a ter essa forma. A recusa de todo elo reprova o caso do instalar; o elo aceito sem
-conferir o alvo reprova o caso do elo que aponta para fora.
-"""
 from __future__ import annotations
 
 import io
@@ -32,7 +13,7 @@ import pytest
 from hefesto_dualsense4unix.app.actions import atualizador as at
 from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
 from hefesto_dualsense4unix.app.actions import versao_ao_abrir as va
-from tests.unit import test_o_avanco_do_dev_so_com_commit_assinado as assinado
+from tests.unit import apoio_o_avanco_do_dev_so_com_commit_assinado as assinado
 
 Casa = assinado.Casa
 casa = assinado.casa
@@ -138,8 +119,6 @@ def test_sem_rede_o_vigia_diz_nao_consultado_e_nunca_em_dia() -> None:
 
 
 def test_a_fila_roda_uma_peca_por_vez_e_reinicia_no_fim() -> None:
-    """Prova da D-0811-O-HEFESTO-SE-ATUALIZA-INTEIRO-VOLTA-1: uma peça por vez, na ordem do
-    registro e não na de quem pede, serviço no fim."""
     d = _Diario()
     lista = [_peca(d, "a"), _peca(d, "b")]
     rc, servico = _rodar(lista, ["b", "a"])
@@ -234,7 +213,6 @@ def test_a_anterior_se_guarda_e_o_voltar_segura_a_que_saiu() -> None:
 
 
 def test_o_voltar_recusa_com_jogo_aberto_e_com_a_fila_rodando() -> None:
-    """D-0811-O-HEFESTO-SE-ATUALIZA-INTEIRO-VOLTA-1: o voltar não derruba o jogo nem a fila."""
     d = _Diario()
     lista = [_peca(d, "a", de="1.0", para="1.1", voltar=True)]
     _rodar(lista, ["a"])
@@ -409,7 +387,6 @@ def test_a_python_em_dia_diz_quantas_bibliotecas_conferiu(
 
 def test_sem_o_umu_do_hefesto_a_peca_se_oferece(monkeypatch: pytest.MonkeyPatch,
                                                 tmp_path: Path) -> None:
-    """D-1911-O-UMU-AUSENTE-SE-OFERECE: sem o umu do Hefesto, nenhum ou o de fora, a peça é nova."""
     monkeypatch.setattr(pa, "_release", lambda _repo: {"tag_name": "v1.4.4"})
     monkeypatch.setattr(pa.shutil, "which", lambda _nome: None)
     assert pa.versoes_do_umu(True).tem_nova()
@@ -618,7 +595,6 @@ def _baixar(casa: Casa) -> str | None:
 
 def test_a_peca_hefesto_le_o_que_a_baixada_conferiu(
         casa: Casa, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2011-A-PECA-HEFESTO-SO-DIZ-ATUALIZADO-QUANDO-CONFERIU: a baixada conferida diz a versão."""
     sem_baixada = _a_peca_hefesto(casa, monkeypatch)
     assert sem_baixada["estado"] == at.NAO_CONSULTADO
     alvo = casa.publicar(casa.chave, "src/um.py")
@@ -689,10 +665,6 @@ def test_o_dev_reescrito_pede_revisao_e_so_oferece_refazer_com_a_ponta_assinada(
 
 def test_a_reescrita_so_oferece_refazer_pela_linhagem_e_pela_chave_que_o_head_conhece(
         casa: Casa, base: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2011-A-CHAVE-NOVA-SE-SEGUE-PELA-LINHAGEM-ASSINADA: a oferta anda commit a commit.
-    D-2111-A-OFERTA-DE-REFAZER-RESPEITA-A-LISTA-DO-HEAD: a reescrita que troca para a chave que o
-    ``HEAD`` não conhece fica sem oferta, de propósito; a assinada pela chave conhecida do ``HEAD``
-    ganha a oferta."""
     _o_clone_no_publicado(casa)
     segunda = _chave(base, "segunda")
     _git(casa.autor, "reset", "-q", "--hard", casa.inicio)

@@ -1,26 +1,5 @@
 #!/usr/bin/env python3
 """O contrato do GameInput da casa: a sonda pede a vibração como o Wwise pede, num prefixo de teste.
-
-Compila as peças e a sonda (`assets/gdk-runtime/construir.sh`), põe a xgameruntime em
-`<pasta>/x86_64-windows/` e o gameinput em `<pasta>/nativa/`, como o install põe, e roda a sonda
-com a receita do Hefesto (`xgameruntime=b`, `gameinput=n,b` e o `WINEDLLPATH` na pasta). Ao lado
-do exe fica uma xgameruntime forjada, como a do jogo fica ao lado do exe dele: o Wine só troca pela
-builtin a DLL que achou no caminho de busca. O
-aparelho é um dublê: dois arquivos comuns, um do cabo (`.usb`) e um do rádio (`.bt`), que recebem
-os reports de saída, cada um com um report de entrada ao lado (`.entrada`). Nenhum hidraw,
-uinput, uhid, gadget ou rádio de verdade. Julga:
-
-- da sonda: `preload` (o LoadLibrary("GameInput.dll") do jogo recebe a peça da casa), `qi_v2`,
-  `aparelhos` (a enumeração bloqueante lista os dois), `motores` (o supportedRumbleMotors do v0
-  no 0x6c), `device_id` (estável, igual no v0 e no v2) e `leitura` (o Gamepad do cabo e do rádio);
-- dos bytes que chegaram ao dublê: `bytes_usb` (o report 0x02 com flag0 = 0x03, fraco e forte no
-  lugar), `bytes_bt` (o 0x31 de 78 bytes com o CRC32 certo), `reenvio` (o rumble parado se
-  repete antes dos 3 s do pad virtual) e `zero_no_fim` (o zero chega uma vez só);
-- de uma segunda rodada, sem DualSense: `sem_aparelho` (a peça carregada responde E_NOTIMPL, como
-  o GameInput do Proton, e o jogo que lê a entrada pelo GameInput cai na XInput como hoje).
-
-`--mordida` quebra a cura numa cópia do fonte (nunca no repo) e confere que a prova reprova.
-O prefixo é sempre de teste, fora do HOME: nunca o do jogo, nunca o `~/.wine`. Nada abre janela.
 """
 from __future__ import annotations
 
@@ -122,7 +101,6 @@ ENTRADA_BT = bytes([0x31, 0x00, 0x00, 0x80, 0x80, 0x80, 0x00, 0x00, 0x01, 0x00 |
 
 
 def julgar(linhas: Iterable[str]) -> dict[str, bool]:
-    """Cada prova da sonda -> passou. Prova que não apareceu conta como reprovada."""
     vistas: dict[str, bool] = {}
     for linha in linhas:
         linha = linha.strip()
@@ -139,7 +117,6 @@ def julgar(linhas: Iterable[str]) -> dict[str, bool]:
 
 
 def julgar_sem_aparelho(linhas: Iterable[str]) -> bool:
-    """Sem DualSense, a peça da casa está no processo e o GameInputCreate devolve E_NOTIMPL."""
     vistas: dict[str, dict[str, object]] = {}
     for linha in linhas:
         linha = linha.strip()
@@ -162,14 +139,12 @@ def _pedacos(dados: bytes, tamanho: int) -> list[bytes]:
 
 
 def crc_do_radio(report: bytes) -> bool:
-    """O 0x31 leva o CRC32 (semente 0xA2) dos 74 primeiros bytes nos quatro últimos, little-endian."""
     if len(report) != 78:
         return False
     return zlib.crc32(b"\xa2" + report[:74]) == int.from_bytes(report[74:], "little")
 
 
 def julgar_bytes(usb: bytes, bt: bytes) -> dict[str, bool]:
-    """Os reports que chegaram ao aparelho dublê."""
     cabo = _pedacos(usb, 48)
     radio = _pedacos(bt, 78)
     esperado_usb = bytes([0x02, 0x03, 0x00, USB_FRACO, USB_FORTE]) + bytes(43)
@@ -196,14 +171,12 @@ def julgar_bytes(usb: bytes, bt: bytes) -> dict[str, bool]:
 
 
 def quebrar(texto: str, cura: str, quebrado: str) -> str:
-    """Troca o trecho da cura UMA vez; se ele não está lá, a mordida não mede nada e reprova."""
     if texto.count(cura) != 1:
         raise SystemExit(f"mordida: o trecho da cura aparece {texto.count(cura)} vez(es), não 1")
     return texto.replace(cura, quebrado)
 
 
 def prefixo_seguro(caminho: Path) -> Path:
-    """O prefixo de teste mora no /tmp ou no TMPDIR, nunca no HOME (onde estão os prefixos reais)."""
     p = caminho.resolve()
     home = Path.home().resolve()
     tmp = Path(tempfile.gettempdir()).resolve()

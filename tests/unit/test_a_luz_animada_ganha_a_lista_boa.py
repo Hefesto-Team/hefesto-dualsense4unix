@@ -1,11 +1,3 @@
-"""A luz animada ganha a lista boa e cura o piscar e o arco-íris (A-LUZ-ANIMADA-GANHA-A-LISTA-BOA).
-
-Funções puras, sem relógio: nenhum efeito sobe mais de 3 vezes por segundo; o piscar tem borda
-suave e piso; as quatro cores do arco-íris no mesmo instante ficam a mais de 90 uma da outra; a
-chama repete a curva com a mesma semente; a maré não aproxima dois controles; e o motor anima no
-laço real. Vale para os quatro controles, no cabo e no Bluetooth: o plano não pergunta pelo
-transporte.
-"""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -45,12 +37,10 @@ def _efeito(base: str, ritmo: int = 4, cor: RGB = VERMELHO) -> EfeitoDaLuz:
 
 
 def _brilho(cor: RGB) -> float:
-    """O brilho da cor como o motor a mede: o canal mais alto (o V do HSV)."""
     return max(cor) / 255
 
 
 def _subidas(tempos: list[float]) -> int:
-    """O maior número de subidas em qualquer janela de 1 s (meio aberto)."""
     mais = 0
     for i, inicio in enumerate(tempos):
         dentro = sum(1 for t in tempos[i:] if t - inicio < 1.0 - 1e-6)
@@ -59,7 +49,6 @@ def _subidas(tempos: list[float]) -> int:
 
 
 def _quando_sobe(brilhos: list[float], piso: float) -> list[float]:
-    """Os instantes em que o brilho cruza o meio do passeio para cima (com histerese de 10%)."""
     meio = (piso + 1.0) / 2
     folga = 0.1 * (1.0 - piso)
     embaixo, fora = False, []
@@ -82,7 +71,6 @@ def _curva(base: str, ritmo: int, semente: int = 0, segundos: float = 24.0):
 
 
 def test_a_lista_tem_as_tres_novas_e_o_motor_sabe_desenhar_cada_uma() -> None:
-    """Prova da D-1510-A-BATIDA-DO-CORACAO-SE-GRAVA-BATIMENTO."""
     assert set(BASES_DA_LUZ) == {"respirar", "piscar", "arco-iris", "batimento", "chama", "mare",
                                  "onda", "relampago"}
     for base in BASES_DA_LUZ:
@@ -110,7 +98,6 @@ def test_todo_efeito_tem_piso_e_nunca_apaga_a_barra(base: str) -> None:
 
 
 def test_o_piscar_no_ritmo_mais_alto_chega_aos_tres_por_segundo_e_nao_passa() -> None:
-    """Prova da D-1510-O-VALOR-DA-TABELA-E-O-DO-RITMO-10."""
     subidas = _subidas(_quando_sobe(_curva("piscar", 10), fx.PISO_DO_PISCAR))
     assert subidas == 3
 
@@ -122,7 +109,6 @@ def test_a_batida_do_coracao_tem_duas_subidas_por_segundo() -> None:
 
 
 def test_o_piscar_tem_borda_suave_de_150_ms() -> None:
-    """Da subida de 5% a 95% leva ao menos 100 ms: a onda quadrada levava zero."""
     for ritmo in RITMOS:
         curva = _curva("piscar", ritmo, segundos=6.0)
         piso, topo = min(curva), max(curva)
@@ -157,7 +143,6 @@ def test_o_piscar_troca_de_cor_so_com_a_luz_no_piso() -> None:
 
 @pytest.mark.parametrize("ritmo", RITMOS)
 def test_as_quatro_cores_do_arco_iris_no_mesmo_instante_ficam_a_mais_de_90(ritmo: int) -> None:
-    """Prova da D-1510-O-ARCO-IRIS-E-A-MARE-TEM-UM-RELOGIO-SO."""
     efeito = _efeito("arco-iris", ritmo)
     for i in range(0, 400):
         t = i * 0.1
@@ -169,7 +154,6 @@ def test_as_quatro_cores_do_arco_iris_no_mesmo_instante_ficam_a_mais_de_90(ritmo
 
 
 def test_a_volta_do_arco_iris_dura_ao_menos_8_s_em_todo_ritmo() -> None:
-    """Prova da D-1510-O-VALOR-DA-TABELA-E-O-DO-RITMO-10."""
     assert all(fx.periodo_do_arco_iris_s(r) >= 8.0 for r in RITMOS)
     assert fx.periodo_do_arco_iris_s(10) < fx.periodo_do_arco_iris_s(1)
 
@@ -225,7 +209,6 @@ def test_a_mare_nao_aproxima_dois_controles_alem_da_distancia_minima(chave: str)
 
 
 def test_a_mare_inteira_aproximaria_os_controles_de_algum_estilo() -> None:
-    """A régua acima não é vazia: sem a amplitude, ao menos um estilo cai da distância mínima."""
     quedas = 0
     for chave in set(estilos_de_jogo.POR_CHAVE) - estilos_de_jogo.SEM_COR:
         base = estilos_de_jogo.as_quatro(chave)
@@ -242,7 +225,6 @@ def test_a_mare_inteira_aproximaria_os_controles_de_algum_estilo() -> None:
 
 
 def test_um_controle_so_em_mare_anda_os_30_graus_inteiros() -> None:
-    """Prova da D-1510-A-MARE-SE-AFASTA-SO-DE-QUEM-ESTA-EM-MARE."""
     assert fx.amplitude_da_mare([VERMELHO]) == 1.0
     assert fx.amplitude_da_mare([]) == 1.0
 
@@ -270,7 +252,6 @@ def test_o_plano_da_o_lugar_e_uma_semente_estavel_a_cada_controle() -> None:
 
 
 def test_o_plano_encurta_a_mare_de_quem_se_aproximaria_dos_outros() -> None:
-    """Prova da D-1510-A-MARE-SE-AFASTA-SO-DE-QUEM-ESTA-EM-MARE."""
     base = estilos_de_jogo.as_quatro("point_and_click")
     efeitos = {
         u: "mare;{:02X}{:02X}{:02X};10".format(*cor) for u, cor in zip(JOGADORES, base, strict=True)
@@ -286,7 +267,6 @@ def test_o_plano_encurta_a_mare_de_quem_se_aproximaria_dos_outros() -> None:
 def _tocar(
     efeito: str, segundos: float, mexe: Callable[[float], None] | None = None
 ) -> list[tuple[float, RGB]]:
-    """O que o motor escreve num controle a 30 quadros por segundo, com o laço real."""
     escritos: list[tuple[float, RGB]] = []
     relogio = {"t": 0.0}
     motor = luz.LuzAnimada(lambda _u, cor: escritos.append((relogio["t"], cor)), lambda _u: None)
@@ -339,11 +319,6 @@ def test_o_arco_iris_do_motor_mostra_uma_cor_por_controle() -> None:
 @pytest.mark.parametrize("base", sorted(fx.BASES_DO_RELOGIO_COMUM))
 @pytest.mark.parametrize("atraso", [0.5, 2.0, 3.7])
 def test_quem_entra_depois_segue_o_relogio_da_mesa(base: str, atraso: float) -> None:
-    """O controle que entra depois (conectou, ou o jogo soltou a barra dele) não desfaz a
-    defasagem do arco-íris nem o ângulo comum da Maré: os dois contam pelo mesmo relógio.
-
-    Prova da D-1510-O-ARCO-IRIS-E-A-MARE-TEM-UM-RELOGIO-SO.
-    """
     texto = "arco-iris;;10" if base == "arco-iris" else "mare;FF0000,0000FF;10"
     plano = luz.plano_do_perfil(
         _perfil(texto), JOGADORES[:2], mesa_em_economia=False, em_economia=frozenset()

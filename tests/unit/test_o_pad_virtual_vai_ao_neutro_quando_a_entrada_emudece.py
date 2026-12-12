@@ -1,13 +1,3 @@
-"""O-PAD-VIRTUAL-VAI-AO-NEUTRO-QUANDO-A-ENTRADA-EMUDECE-01: o de fora que cala vai ao centro.
-
-O nó de movimento (« (IMU)») do Pro Controller e do 8BitDo é o relógio do mudo deles:
-`MotionSensorReader.mudo` com o piso do leitor do hidraw, e o `forward_all` o pergunta como
-pergunta ao do DualSense. O pad uinput vai ao centro por `o_pad_da_peca_muda_repousa`; o do uhid
-e do gadget, só pelo `soltar_por_mudo`, que `_o_de_fora_calou_ou_voltou` chama uma vez por virada.
-Pads de verdade (`UhidDualSense`, um uinput de ensaio no Xbox), o relógio de mentira, o
-`forward_all` do produto; nada abre um nó, dorme ou fala com o aparelho.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -51,7 +41,6 @@ class _NoDeMovimento:
 
 
 def _no_aberto(relogio: _Relogio, *, falou: bool = True) -> MotionSensorReader:
-    """O leitor do nó « (IMU)» aberto pelo gancho do laço de reconexão, com o relógio de mentira."""
     leitor = MotionSensorReader(device_path=Path("/nao/existe"), target_uniq=_MAC[2])
     leitor._relogio_da_taxa = relogio
     no = _NoDeMovimento()
@@ -69,8 +58,6 @@ def _pacote(leitor: MotionSensorReader, relogio: _Relogio) -> None:
 
 
 class _PadDoXbox:
-    """O pad uinput do Xbox pelo contrato que o laço usa: eixos, botões e a vibração."""
-
     backend = "uinput"
 
     def __init__(self) -> None:
@@ -150,7 +137,6 @@ def _de_fora(
 
 
 def _laco(jogador: Any) -> bool:
-    """O par de chamadas do `forward_all` para quem fala ou cala; True = o pad ficou em repouso."""
     leitor = jogador.motion_reader or coop_mod._o_relogio_que_ouve(jogador)
     coop_mod._o_de_fora_calou_ou_voltou(jogador, leitor)
     if o_pad_da_peca_muda_repousa(jogador.vpad, leitor):
@@ -160,7 +146,6 @@ def _laco(jogador: Any) -> bool:
 
 
 def test_o_no_que_nunca_falou_nunca_e_mudo() -> None:
-    """Sem pacote desde que abriu (sem IMU, ou ainda no primeiro) é «não sei»."""
     relogio = _Relogio()
     leitor = _no_aberto(relogio, falou=False)
     for _ in range(40):
@@ -190,7 +175,6 @@ def test_o_no_que_fala_sem_parar_trinta_segundos_nunca_repousa() -> None:
 
 
 def test_o_no_fechado_ou_que_acabou_de_reabrir_nao_e_mudo() -> None:
-    """O cabo puxado é do `_reset_on_disconnect`; o nó reaberto recomeça em «não sei»."""
     relogio = _Relogio()
     leitor = _no_aberto(relogio)
     relogio.agora += 5.0
@@ -233,7 +217,6 @@ def test_o_de_fora_que_cala_vai_ao_centro_e_a_volta_devolve_a_mao(
 
 @pytest.mark.parametrize("caminho", ["uhid", "gadget"])
 def test_o_de_fora_que_dirige_o_pad_do_p1_repousa_e_volta_pelo_mesmo_pad(caminho: str) -> None:
-    """O Pro sozinho dirige o pad do P1: o relógio é do jogador, o repouso vai ao pad emprestado."""
     relogio = _Relogio()
     pad = _pad_do_uhid(relogio, caminho, 1)
     try:
@@ -250,7 +233,6 @@ def test_o_de_fora_que_dirige_o_pad_do_p1_repousa_e_volta_pelo_mesmo_pad(caminho
 
 
 def test_na_mesa_mista_so_quem_calou_vai_ao_centro() -> None:
-    """Dois de fora (um cala, outro fala) e um DualSense com o leitor dele: um não vira o outro."""
     relogio = _Relogio()
     calado = _de_fora(2, _o_pad("uhid", relogio, 2), _no_aberto(relogio))
     falando = _de_fora(3, _o_pad("xbox", relogio, 3), _no_aberto(relogio))
@@ -280,7 +262,6 @@ def test_na_mesa_mista_so_quem_calou_vai_ao_centro() -> None:
 
 
 def test_o_forward_all_do_produto_repousa_o_de_fora_mudo_sem_ler_o_snapshot() -> None:
-    """O `forward_all` de verdade: o de fora com o nó calado não tem o `snapshot()` lido."""
     relogio = _Relogio()
     lidos: list[str] = []
     cenarios = []
@@ -437,7 +418,6 @@ def _nada(*_args: Any) -> None:
 
 
 def test_o_de_fora_que_sai_da_mesa_para_o_relogio_junto() -> None:
-    """O `_teardown_player` para o relógio do de fora: o leitor do nó de movimento não sobra."""
     parado: list[str] = []
     jogador = _de_fora(2, None, SimpleNamespace(stop=lambda: parado.append("relogio")))
     jogador.reader = SimpleNamespace(set_grab=_nada, stop=_nada)
@@ -457,7 +437,6 @@ def test_o_de_fora_que_sai_da_mesa_para_o_relogio_junto() -> None:
 
 @pytest.mark.parametrize("segura", ["held", "pending"])
 def test_o_no_que_o_hub_segura_pelo_sensor_desligado_nao_vira_mudo(segura: str) -> None:
-    """O sensor Desligado faz o hub segurar o nó de movimento: o silêncio é dele, não do rádio."""
     relogio = _Relogio()
     pad = _pad_do_uhid(relogio, "uhid", 2)
     hub = SimpleNamespace(estado="off")

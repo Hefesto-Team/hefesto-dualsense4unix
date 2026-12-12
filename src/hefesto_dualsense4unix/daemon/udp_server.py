@@ -1,4 +1,3 @@
-"""UDP server compatível com o protocolo UDP (V2 5.10, ADR-003, V3-1)."""
 from __future__ import annotations
 
 import asyncio
@@ -108,7 +107,6 @@ UDP_MIC_LED_PULSE = 1
 
 
 def resolve_instruction_type(raw: object) -> str | None:
-    """Nome canônico da instrução a partir de `type`. `None` = irreconhecível."""
     if isinstance(raw, bool):
         return None
     if isinstance(raw, str):
@@ -121,12 +119,6 @@ def resolve_instruction_type(raw: object) -> str | None:
 def resolve_numbered_trigger_mode(
     raw_mode: object, rest: list[Any]
 ) -> tuple[str, list[Any]]:
-    """Traduz `(TriggerMode do protocolo UDP dos mods, params)` para `(preset do Hefesto, params)`.
-
-    Os doze modos prontos do protocolo UDP dos mods (curvas fechadas, sem parâmetro) não têm tabela
-    de bytes utilizável sob licença: cada um vira o preset mais próximo de
-    `UDP_APROXIMACAO_DOS_PRONTOS`, e os parâmetros do mod, se vierem, saem.
-    """
     ordinal = int(raw_mode)  # type: ignore[call-overload]
     if ordinal == UDP_TRIGGER_MODE_CUSTOM_VALUE:
         if not rest:
@@ -152,7 +144,6 @@ def resolve_numbered_trigger_mode(
 
 
 def parse_side(raw: object) -> str | None:
-    """Traduz o lado do gatilho nos dois dialetos aceitos. `None` = inválido."""
     if isinstance(raw, str):
         texto = raw.strip().lower()
         if texto in ("left", "right"):
@@ -170,7 +161,6 @@ def parse_side(raw: object) -> str | None:
 def parse_side_and_value(
     params: list[Any], *, kind: str
 ) -> tuple[str, int, int | None]:
-    """Extrai `(lado, valor, índice)` dos dois layouts que chegam na 6969."""
     if len(params) < 2:
         raise ValueError(f"{kind} precisa [side, value]")
     if len(params) >= 3:
@@ -184,7 +174,6 @@ def parse_side_and_value(
 
 
 def _como_indice(raw: object) -> int | None:
-    """`controllerIndex` como inteiro, ou `None` quando não for um."""
     if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
         return None
     try:
@@ -194,16 +183,12 @@ def _como_indice(raw: object) -> int | None:
 
 
 class _IndiceSemJogadorError(Exception):
-    """O `controllerIndex` do mod pede um jogador que não está na mesa."""
-
     def __init__(self, indice: int | None) -> None:
         super().__init__(f"índice {indice} sem jogador na mesa")
         self.indice = indice
 
 
 class RateLimiter:
-    """Dois limites sobrepostos: global + per-IP (V3-1)."""
-
     def __init__(
         self,
         rate_global: int = RATE_GLOBAL,
@@ -368,7 +353,6 @@ class UdpHandler:
             logger.warning("udp_instruction_error", kind=kind, err=str(exc), ip=ip)
 
     def _do_trigger_update(self, params: list[Any]) -> None:
-        """Aceita o dialeto do Hefesto e o layout canônico do protocolo UDP dos mods."""
         if len(params) < 2:
             raise ValueError("TriggerUpdate precisa [side, mode, ...]")
         if isinstance(params[1], str):
@@ -395,12 +379,6 @@ class UdpHandler:
             self.store.bump(CONTADOR_DO_PRONTO_APROXIMADO)
 
     def _pintar_como_jogo(self, side: str, bloco: bytes, destinos: list[str]) -> None:
-        """Grava o bloco na camada do JOGO de cada destino, nunca no desejo da pessoa.
-
-        Quem manda pelo protocolo UDP dos mods é o mod do jogo: o perfil de cada controle fica
-        intacto embaixo, o gesto da pessoa vence até o mod repintar, e o
-        `ResetToUserSettings` solta só o que foi pintado aqui.
-        """
         escrever = getattr(self.controller, "set_game_trigger_for", None)
         if not callable(escrever) or not destinos:
             raise ValueError("TriggerUpdate sem controle de destino")
@@ -409,11 +387,6 @@ class UdpHandler:
                 self._gatilhos_pintados[(uniq, side)] = bloco
 
     def _destinos(self, indice: int | None = None) -> list[str]:
-        """Os MACs que uma instrução do protocolo UDP dos mods alcança.
-
-        Sem índice (o dialeto do Hefesto), o destino do seletor de saída. Com
-        índice (o layout canônico do protocolo UDP dos mods), só o jogador que o mod pediu.
-        """
         if indice is not None:
             uniq = self._uniq_do_indice(indice)
             if uniq is not None:
@@ -422,7 +395,6 @@ class UdpHandler:
         return list(destinos_de()) if callable(destinos_de) else []
 
     def _numeros(self) -> dict[str, int] | None:
-        """`{MAC: número do jogador}` da mesa de agora, ou `None` sem endereço por MAC."""
         if self.jogadores is not None:
             return {norm_mac(mac) or mac: int(n) for mac, n in self.jogadores().items()}
         descrever = getattr(self.controller, "describe_controllers", None)
@@ -435,13 +407,6 @@ class UdpHandler:
         }
 
     def _uniq_do_indice(self, indice: int | None) -> str | None:
-        """O MAC do jogador `indice + 1` (índice 0 é o jogador 1, até o 3, o jogador 4).
-
-        `None` quando a mesa não tem endereço por MAC e tem um controle só: o
-        backend sem MAC, ou o DualSense cujo MAC não resolveu (por cabo sem
-        serial), que o co-op deixa fora da fila. O índice 0 é ele, pela rota sem
-        endereço. Índice sem jogador na mesa levanta `_IndiceSemJogadorError`.
-        """
         if indice is None:
             raise ValueError("controllerIndex não é um inteiro")
         numeros = self._numeros()
@@ -466,12 +431,6 @@ class UdpHandler:
         kind: str,
         sem_endereco: Callable[[], None],
     ) -> None:
-        """Escreve `spec` SÓ no controle do jogador `indice`, por `apply_output_for`.
-
-        Com o backend que tem `apply_output_for_em_futuro`, a luz vai à fila do controle e o
-        datagrama volta sem esperar a escrita: a palavra que chega depois conta o erro em
-        ``udp.error.<kind>``. O-PEDIDO-DE-LUZ-DO-UDP-E-DA-EXTENSAO-NAO-ESCREVE-NO-FIO-DO-LACO-01.
-        """
         uniq = self._uniq_do_indice(indice)
         if uniq is None:
             sem_endereco()
@@ -521,7 +480,6 @@ class UdpHandler:
         )
 
     def _do_player_led(self, params: list[Any]) -> None:
-        """Aceita `[idx, bitmask]` (Hefesto) e `[idx, b1..b5]` (protocolo UDP dos mods canônico)."""
         if len(params) >= 6:
             acesos = [bool(v) for v in params[1:6]]
             mask = sum(1 << i for i, aceso in enumerate(acesos) if aceso)
@@ -547,7 +505,6 @@ class UdpHandler:
         self.store.bump("udp.player_led")
 
     def _do_mic_led(self, params: list[Any]) -> None:
-        """Aceita `[state]` (Hefesto) e `[idx, MicLEDMode]` (protocolo UDP dos mods canônico)."""
         if not params:
             raise ValueError("MicLED precisa [state]")
         indice: int | None = None
@@ -574,23 +531,6 @@ class UdpHandler:
         self.store.bump(f"udp.mic_led.{int(state)}")
 
     def _do_trigger_threshold(self, params: list[Any]) -> None:
-        """Deadzone do gatilho analógico — o que a instrução significa no protocolo UDP dos mods.
-
-        `TriggerThreshold` NÃO é um efeito háptico: no protocolo UDP dos mods é um corte no
-        valor ANALÓGICO que o gatilho entrega ao gamepad EMULADO
-        (`L2_Analog >= threshold ? L2_Analog : 0`, sem reescala). Não existe
-        campo de limiar no report de saída do DualSense — o hardware não tem
-        onde honrá-la —, então o único ponto fiel é a fronteira
-        controle-físico → pad virtual, exatamente onde o protocolo UDP dos mods a aplica.
-
-        O limiar é guardado por MAC, em cada destino, e o pad de cada jogador
-        (o do P1 e os do co-op) corta o seu, por `gamepad.cortar_pelo_limiar`.
-
-        Consequência que o autor do mod precisa saber: com a emulação de
-        gamepad DESLIGADA (Modo Nativo, jogo lendo o controle direto) não há
-        pad virtual e o limiar fica guardado sem efeito. O log `info` abaixo é
-        o que torna isso auditável em vez de silencioso.
-        """
         side, bruto, indice = parse_side_and_value(params, kind="TriggerThreshold")
         value = max(0, min(255, bruto))
         destinos = self._destinos(indice)
@@ -602,13 +542,6 @@ class UdpHandler:
         logger.info("udp_trigger_threshold", side=side, value=value, controles=len(destinos))
 
     def _do_reset(self, params: list[Any] | None = None) -> None:
-        """`ResetToUserSettings` do protocolo UDP dos mods: solta o gatilho que o protocolo UDP dos mods pintou, e o perfil volta.
-
-        Com índice (`[idx]`, o layout do protocolo UDP dos mods), só o jogador pedido; sem
-        parâmetro, todos. Só a camada que o protocolo UDP dos mods pintou, em cada MAC: a luz e a
-        sessão do pad virtual do jogo não são tocadas. O limiar dos gatilhos
-        do(s) controle(s) também sai.
-        """
         soltar = getattr(self.controller, "soltar_o_gatilho_do_jogo_for", None)
         if params:
             uniq = self._uniq_do_indice(_como_indice(params[0]))

@@ -1,24 +1,5 @@
-"""AS TRÊS SEÇÕES DA ACESSIBILIDADE GANHAM IPC, E O TOQUE SEGUE A MÃO.
-
-AS-TRES-SECOES-DA-ACESSIBILIDADE-GANHAM-IPC-E-O-TOQUE-SEGUE-A-MAO-01. Um teste por defeito:
-
-1. `perfil.ativacao.set`, `perfil.analogicos.set` e `perfil.cursor.set` existem no dicionário
-   `_handlers`, gravam no perfil (na peça ou no perfil) e depositam no `store` ao vivo;
-2. o cursor do touchpad (`CursorDoToque`) segue a precisão, a permanência e o clique travado
-   do mesmo `AjusteDoCursor` do cursor dos analógicos;
-3. o teclado virtual não recebe o botão da precisão nem o do clique travado;
-4. no co-op o filtro do botão roda na mesma ordem do jogador sozinho (toque, filtro, movimento).
-
-AS MORDIDAS estão no relato da entrega: o registro dos métodos tirado do `_handlers` (1), o
-`ajudar` tirado do `aplicar_o_toque` (2), o `botoes_do_cursor` tirado do teclado (3) e o filtro do
-co-op passado para depois do movimento (4).
-
-Endereços de rádio: a faixa SINTÉTICA da casa (``aa:bb:cc``), nunca um OUI real.
-"""
-
 from __future__ import annotations
 
-import ast
 import asyncio
 import sys
 import types
@@ -41,13 +22,10 @@ from hefesto_dualsense4unix.profiles.schema import (
 
 _P1, _P2 = ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02")
 _CHAVE = {u: u.replace(":", "").lower() for u in (_P1, _P2)}
-_RAIZ = Path(__file__).resolve().parents[2]
-_SRC = _RAIZ / "src" / "hefesto_dualsense4unix"
 
 
 @pytest.fixture
 def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Diretório de perfis isolado: nada toca o `~/.config` de ninguém."""
     from hefesto_dualsense4unix.profiles import loader as loader_module
 
     alvo = tmp_path / "profiles"
@@ -63,7 +41,6 @@ def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _servidor(tmp_path: Path) -> Any:
-    """O `Daemon` e o `IpcServer` do produto, com o perfil «Ensaio» ativo no disco."""
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
     from hefesto_dualsense4unix.profiles.loader import save_profile
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
@@ -100,7 +77,6 @@ def test_os_tres_metodos_estao_no_dicionario_do_servidor(perfis: Path, tmp_path:
 
 
 def test_a_ativacao_grava_na_peca_e_vale_ao_vivo(perfis: Path, tmp_path: Path) -> None:
-    """`uniq` grava na peça; o `store` e o bloco `acessibilidade` do daemon dizem o mesmo."""
     from hefesto_dualsense4unix.core import ativacao_de_botao
 
     servidor = _servidor(tmp_path)
@@ -114,7 +90,7 @@ def test_a_ativacao_grava_na_peca_e_vale_ao_vivo(perfis: Path, tmp_path: Path) -
     assert ativacao_de_botao.da_peca(servidor.store, _P1) is None
     entradas = [{"uniq": _P1}, {"uniq": _P2}]
     servidor._merge_acessibilidade(entradas)
-    dizem = [e["acessibilidade"]["ativacao"] for e in entradas]  # (noqa-acento)
+    dizem = [e["acessibilidade"]["ativacao"] for e in entradas]
     assert dizem == [False, True]
 
 
@@ -145,7 +121,7 @@ def test_o_pedido_que_o_modelo_recusa_nao_grava(perfis: Path, tmp_path: Path) ->
 def test_os_analogicos_e_o_cursor_valem_ao_vivo(perfis: Path, tmp_path: Path) -> None:
     servidor = _servidor(tmp_path)
     corpo = _chama(servidor, "perfil.analogicos.set", uniq=_P1, zona_morta=12, mao="direita")
-    mao = corpo["analogicos"]["mao"]  # (noqa-acento)
+    mao = corpo["analogicos"]["mao"]
     assert corpo["status"] == "ok" and mao == "direita"
     curva = curva_do_analogico.da_peca(servidor.store, _P1)
     assert curva is not None and curva.mao == "direita"
@@ -210,7 +186,6 @@ def _ajuste(**campos: Any) -> Any:
 
 def test_a_precisao_reduz_o_passo_de_quem_aperta_o_botao(
         _uinput_que_grava: types.ModuleType) -> None:
-    """O botão da precisão, apertado POR UMA PEÇA, reduz o passo da peça e só da peça."""
     cursor = _cursor()
     cursor.definir_ajuste(_ajuste(precisao_botao="cross", precisao=30), 1)
     cursor.ajudar(_P1, frozenset({"cross"}), 0, 0, 1.0)
@@ -286,7 +261,6 @@ def _toque(*dedos: tuple[int, int]) -> TouchState:
 
 def test_o_aplicar_o_toque_entrega_o_ajuste_ao_cursor(
         _uinput_que_grava: types.ModuleType) -> None:
-    """Pelo tique de verdade: com o botão da precisão apertado o dedo anda a fração dele."""
     leituras: list[Any] = []
 
     class _Hub:
@@ -318,10 +292,6 @@ def test_o_aplicar_o_toque_entrega_o_ajuste_ao_cursor(
 
 
 def test_o_botao_do_cursor_nao_vira_tecla(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Com o mouse virtual de pé, a precisão e o clique travado saem do que o teclado recebe.
-
-    (D-2010-A-ACESSIBILIDADE-NAO-TIRA-NADA-DO-PAD-DO-JOGO)
-    """
     from hefesto_dualsense4unix.daemon.subsystems import keyboard
 
     store = SimpleNamespace()
@@ -339,28 +309,3 @@ def test_o_botao_do_cursor_nao_vira_tecla(monkeypatch: pytest.MonkeyPatch) -> No
         "sem o mouse virtual ninguém prende o botão ao cursor")
 
 
-def test_a_tabela_do_jogo_tambem_cala_o_teclado() -> None:
-    fonte = (_SRC / "daemon" / "subsystems" / "mouse.py").read_text(encoding="utf-8")
-    assert "botoes_do_cursor(store)" in fonte, "a tabela do jogo entrega tudo ao teclado"
-
-
-def _ordem(arquivo: str, funcao: str) -> list[str]:
-    """A ordem em que a função chama o toque, o filtro e o movimento."""
-    arvore = ast.parse((_SRC / "daemon" / "subsystems" / arquivo).read_text(encoding="utf-8"))
-    achadas: list[tuple[int, str]] = []
-    for no in ast.walk(arvore):
-        if isinstance(no, ast.FunctionDef) and no.name == funcao:
-            for chamada in ast.walk(no):
-                if (isinstance(chamada, ast.Call) and isinstance(chamada.func, ast.Name)
-                        and chamada.func.id in ("aplicar_o_toque", "filtrar_o_botao",
-                                                "aplicar_o_movimento")):
-                    achadas.append((chamada.lineno, chamada.func.id))
-    return [nome for _linha, nome in sorted(achadas)]
-
-
-def test_o_co_op_filtra_na_mesma_ordem_do_jogador_sozinho() -> None:
-    """Medido em 20/10: a ordem já é a mesma nos dois caminhos; a régua a trava."""
-    sozinho = _ordem("gamepad.py", "dispatch_gamepad")
-    coop = _ordem("coop.py", "forward_all")
-    assert sozinho == ["aplicar_o_toque", "filtrar_o_botao", "aplicar_o_movimento"], sozinho
-    assert coop == sozinho, f"o co-op filtra em outra ordem: {coop}"

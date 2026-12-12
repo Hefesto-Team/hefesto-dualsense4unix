@@ -1,12 +1,3 @@
-"""O `/dev/uhid` de mentira: o `os` troca só o que toca o descritor falso.
-
-Não é arquivo de teste. O `os` é o do processo inteiro: um `os.open` trocado que devolve um número
-qualquer, em qualquer caminho, entrega ao `rmtree` do teardown um descritor que não existe, e o
-`fstat` seguinte cai em EBADF. Aqui o `open` só devolve o descritor falso para `/dev/uhid`, e
-`close`, `read`, `write` e `set_blocking` só o tratam quando é o falso; o resto segue o `os`
-de verdade.
-"""
-
 from __future__ import annotations
 
 import os
@@ -27,7 +18,6 @@ def trocar_o_os_do_uhid(
     ao_ler: Callable[[], bytes],
     fd: int = FD_FALSO,
 ) -> None:
-    """Põe no `os` um dublê que só age no descritor `fd`."""
     de_verdade = {nome: getattr(os, nome)
                   for nome in ("open", "close", "set_blocking", "write", "read")}
 

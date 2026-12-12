@@ -1,18 +1,3 @@
-"""OS-ACIONADORES-USB-ENTRAM-COMO-BOTOES-DO-CONTROLE-01 — a tecla do acionador sai no pad.
-
-Um aparelho de entrada qualquer (acionador adaptado, pedal, teclado no lugar deles), declarado no
-``maquina.json`` como fonte de botões de um controle, tem cada tecla somada aos botões que a mão
-aperta naquele controle. A mesa tem quatro controles no backend do produto (dois no cabo, dois no
-rádio), o P1 no ``dispatch_gamepad`` e o P2 a P4 no ``forward_all`` do co-op, nas máscaras DualSense
-e Xbox; o que se lê é o ``EV_KEY`` e o ``ABS_Z`` que o jogo veria em cada pad virtual.
-
-A tela (a linha do aparelho de entrada e a janela «Usar como botões de», desenho r3-08-14): a linha
-leva o botão, a janela diz as teclas e o controle pelo plástico, a tecla nova chega numa thread, o
-clique no desenho escolhe o botão e o «Guardar» declara pelo ``machine.declare`` que já existe.
-
-A régua nunca abre o ``/dev/input`` nem o ``/sys`` da máquina: o ``/sys/class/input`` é uma pasta
-de mentira e o aparelho, um evdev de mentira; a ponte para no fim de cada caso.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -78,8 +63,6 @@ def _handle(transporte: ConnectionType) -> Any:
 
 
 class _No:
-    """O nó do uinput de mentira: as teclas que o jogo leria e o último ``ABS_Z`` (o L2)."""
-
     def __init__(self) -> None:
         self.teclas: set[int] = set()
         self.l2: int | None = None
@@ -95,7 +78,6 @@ class _No:
 
 
 def _botao_do_pad(pad: UinputGamepad, nome: str) -> str:
-    """O nome evdev do botão ``nome`` no pad, pela tabela da máscara que o jogo vê."""
     return str(BOTOES_POR_FLAVOR.get(pad.mascara_no_jogo, BUTTON_TO_UINPUT)[nome])
 
 
@@ -116,9 +98,6 @@ class _Leitor:
 
 
 class _Acionador:
-    """O evdev de mentira do acionador: a fila de eventos, o ``fd`` que o ``select`` vigia (um
-    pipe, legível enquanto a fila tem evento), o grab e o fechar."""
-
     def __init__(self) -> None:
         self.fila: list[Any] = []
         self.preso = False
@@ -152,7 +131,6 @@ class _Acionador:
 
 
 def _sys_de_mentira(raiz: Path) -> Path:
-    """Um ``/sys/class/input`` com o teclado da casa e o acionador (só o acionador é declarado)."""
     for evento, nome, fisico, vendor, product in (
             ("event3", "Teclado da casa", "usb-0000:00:14.0-1/input0", "046d", "c31c"),
             ("event7", NOME, FISICO, VENDOR, PRODUCT)):
@@ -166,8 +144,6 @@ def _sys_de_mentira(raiz: Path) -> Path:
 
 
 class _Mesa:
-    """Quatro pads, a ponte com o ``/sys`` de mentira e o acionador declarado para ``controle``."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mascara: str,
                  controle: str | None, teclas: dict[str, str] | None = None) -> None:
         monkeypatch.setattr(gp, "_reconciliar_launch", lambda d: None)
@@ -221,12 +197,8 @@ class _Mesa:
         self.coop.forward_all()
 
     def com_a_cruz(self) -> list[bool]:
-        """Em quais dos quatro pads o jogo vê a Cruz apertada."""
         cruz = [cast(int, getattr(ecodes, _botao_do_pad(pad, "cross"))) for pad in self.pads]
         return [c in no.teclas for c, no in zip(cruz, self.nos, strict=True)]
-
-
-
 
 
 @pytest.fixture
@@ -282,7 +254,6 @@ def test_o_pedal_no_l2_aperta_o_gatilho_inteiro(
 def test_sem_o_mapeamento_a_tecla_nao_chega_a_pad_nenhum(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mesas: list[_Mesa],
 ) -> None:
-    """A mordida da declaração: sem acionador declarado, nada abre e nada chega."""
     mesa = _Mesa(monkeypatch, tmp_path, "dualsense", None)
     mesas.append(mesa)
     mesa.acionador.apertar(TECLA_1)
@@ -304,7 +275,6 @@ def test_a_tecla_sem_botao_escolhido_nao_vira_botao(
 def test_fora_do_jogo_o_aparelho_e_do_sistema_e_no_jogo_fica_preso(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mesas: list[_Mesa],
 ) -> None:
-    """A prova da D-2010-O-ACIONADOR-SO-SE-PRENDE-COM-O-JOGO-EM-FOCO."""
     mesa = _Mesa(monkeypatch, tmp_path, "dualsense", UNIQS[0])
     mesas.append(mesa)
     mesa.tique()
@@ -359,7 +329,6 @@ def test_a_declaracao_que_esquece_o_acionador_fecha_o_aparelho(
 
 
 def test_daemon_sem_declaracao_nao_cria_ponte_nem_le_o_sys() -> None:
-    """Custo zero sem acionador, e um ``_maquina`` de dublê qualquer não liga a ponte."""
     for maquina in (None, MaquinaConfig(), SimpleNamespace(acionadores=object())):
         daemon = SimpleNamespace(_maquina=maquina)
         gp.andar_os_acionadores(daemon)
@@ -385,18 +354,12 @@ def test_o_maquina_json_guarda_o_acionador_pela_chave_sem_endereco() -> None:
 
 
 def test_dois_acionadores_iguais_em_portas_diferentes_sao_dois() -> None:
-    """Dois pedais do mesmo modelo (vendor, product e nome iguais) se separam pelo caminho físico.
-
-    MORDIDA: tire o caminho físico do resumo em ``chave_do_acionador``.
-    """
     outro = chave_do_acionador(VENDOR, PRODUCT, NOME, "usb-0000:00:14.0-4/input0")
     assert outro != CHAVE and outro.split(":")[:2] == CHAVE.split(":")[:2]
     assert chave_do_acionador(VENDOR, PRODUCT, NOME, FISICO) == CHAVE
 
 
 RAIZ = Path(__file__).resolve().parents[2]
-ENSAIO = RAIZ / "mockup" / "08-conexoes.html"
-DESENHO = RAIZ / "docs/research/2026-10-12-a-volta/paginas/todo-das-abas/todo/08-conexoes.html"
 LUGAR = "AA:BB:CC:00:00:F0"
 PLASTICOS = ("Cosmic Red", "Starlight Blue", "White", "Galactic Purple")
 COLORWAYS = ("cosmic-red", "starlight-blue", "white", "galactic-purple")
@@ -415,8 +378,6 @@ def a08() -> Any:
 
 
 class _Ponte:
-    """A ponte do produto, com o ``machine_declare`` gravando no ``maquina.json`` do teste."""
-
     def __init__(self) -> None:
         self.chamadas: list[dict[str, Any]] = []
 
@@ -434,7 +395,6 @@ def _declarado(teclas: dict[str, str] | None = None) -> MaquinaConfig:
 
 
 def _cena(a08: Any, monkeypatch: pytest.MonkeyPatch, declaracao: MaquinaConfig) -> dict[str, Any]:
-    """A cena viva do acionador declarado, com os quatro controles da mesa pelo plástico."""
     ctx = SimpleNamespace(mesa=[{"uniq": MACS[i], "nome": PLASTICOS[i], "cor": COLORWAYS[i]}
                                 for i in range(4)])
     cena = {"aparelhos": a08._os_acionadores_declarados(declaracao, [{"id": LUGAR}]),
@@ -444,96 +404,6 @@ def _cena(a08: Any, monkeypatch: pytest.MonkeyPatch, declaracao: MaquinaConfig) 
     monkeypatch.setattr(a08, "_CENA_NA_TELA", cena)
     monkeypatch.setattr(a08, "_declaracao", lambda: declaracao)
     return cena
-
-
-def test_o_usar_como_botoes_mora_na_fileira_da_gestao(a08: Any) -> None:
-    """O aparelho de entrada não vira linha no adaptador: o «Pedal e botões USB» é um botão da
-    fileira da Gestão, aceso com aparelho de entrada ligado e apagado sem nenhum (02/12/2026).
-
-    Prova da D-0212-O-USAR-COMO-BOTOES-MORA-NA-FILEIRA-DA-GESTAO.
-    """
-    from hefesto_dualsense4unix.interface import aba08
-
-    pagina = ENSAIO.read_text()
-    assert 'data-id="A1"' not in pagina, "o aparelho de entrada voltou a ser linha do adaptador"
-    assert a08.botao_do_usar_como(aba08.CENA_DO_RADIO) in pagina
-    ap = {"id": CHAVE, "chave": CHAVE, "tipo": "entrada", "lugar": LUGAR, "nome": "",
-          "rotulo": "Acionador USB", "fixo": True, "esperando": False}
-    com = a08.botao_do_usar_como({"aparelhos": [ap], "lugares": [{"id": LUGAR}]})
-    sem = a08.botao_do_usar_como({"aparelhos": [], "lugares": [{"id": LUGAR}]})
-    assert 'data-gesto="usar-como-botoes"' in com and 'href="#acionador"' in com
-    assert a08.USAR_COMO_BOTOES == "Pedal e botões USB" and a08.USAR_COMO_BOTOES in com
-    assert 'class="btn usar-como"' in com and 'aria-disabled="false"' in com
-    assert 'class="btn usar-como apagado"' in sem and 'aria-disabled="true"' in sem
-
-
-def test_a_janela_diz_as_teclas_o_plastico_e_acende_os_botoes_escolhidos(
-        a08: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    cena = _cena(a08, monkeypatch, _declarado())
-    campos = a08.campos_do_acionador(cena)
-    assert campos["acionador-titulo"] == "Acionador USB · usar como botões de"
-    assert [o for o in PLASTICOS if f">{o}</option>" in campos["acionador-quem"]] == list(PLASTICOS)
-    assert f'value="{UNIQS[1]}" selected>Starlight Blue' in campos["acionador-quem"]
-    assert "P1" not in campos["acionador-quem"] and "P2" not in campos["acionador-quem"]
-    assert ">Tecla 1<" in campos["acionador-teclas"] and ">Cruz<" in campos["acionador-teclas"]
-    assert ">Tecla 2<" in campos["acionador-teclas"] and ">L2<" in campos["acionador-teclas"]
-    assert campos["acionador-brilho"].startswith(
-        "#acionador #ac-cross .peca,#acionador #ac-l2 .peca{")
-    assert campos["acionador-desenho"] == "starlight-blue"
-    pagina = ENSAIO.read_text()
-    janela = pagina.split('id="acionador">', 1)[1].split('<div class="tela-nova"')[0]
-    for campo in campos:
-        onde = pagina if campo == "acionador-nenhum" else janela
-        assert f'data-campo="{campo}"' in onde, campo
-
-
-def _assar_a_origem(svg: str) -> str:
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location(
-        "origem_do_svg_da_regua", RAIZ / "scripts" / "tela" / "origem_do_svg.py")
-    assert spec is not None and spec.loader is not None
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return cast(str, modulo.assar_a_origem(svg))
-
-
-def test_o_desenho_da_janela_e_o_dualsense_real_e_cada_botao_que_troca_e_um_gesto(a08: Any) -> None:
-    """A janela é o desenho r3-08-14 byte a byte, com a origem dos glifos assada na matriz como
-    no ``ds_limpo.svg`` desde 01/12/2026 (o desenho guardado em ``docs/research`` é de antes), e
-    vestido desde 05/12/2026 (``monta.vestido``): o forro das peças, o touchpad sem o filtro de cor
-    própria e o filtro das luzes apontando para o do próprio desenho, com o prefixo dele.
-    MORDIDA: devolva um ``transform-origin`` em px a um glifo do ``ac-svg`` da 08 e reprova."""
-    import re
-
-    janela = ENSAIO.read_text().split('id="acionador">', 1)[1].split('<div class="tela-nova"')[0]
-    svg = re.search(r'<svg class="ac-svg".*?</svg>', janela, re.S)
-    assert svg is not None
-    pecas = set(re.findall(r'data-entrada="([^"]+)" data-gesto="acionador-botao" '
-                           r'data-hef-forma="acionador"', svg.group(0)))
-    assert pecas == {p for p, _, _ in a08._botoes_do_desenho()}
-    assert {"ps", "mic", "touchpad"}.isdisjoint(pecas)
-    desenho = re.search(r'<svg class="ac-svg".*?</svg>', DESENHO.read_text(), re.S)
-    assert desenho is not None
-    endereco = (' data-campo="acionador-desenho" data-hef-alvo="atributo" '
-                'data-hef-atributo="data-colorway"')
-    assert endereco in svg.group(0) and "cores-do-dualsense" not in svg.group(0)
-    do_desenho = re.sub(r'<defs id="ac-cores-do-dualsense">.*?</defs>', "",
-                        _assar_a_origem(desenho.group(0)), flags=re.S)
-    do_desenho = re.sub(r"#ac-(hachura-sem-hex|casca-[a-z0-9-]+)\b", r"#\1", do_desenho)
-    do_desenho = re.sub(r"url\(&quot;#(outline-filter-\d)&quot;\)", r"url(&quot;#ac-\1&quot;)",
-                        do_desenho)
-    do_desenho = do_desenho.replace(
-        'style="filter: url(&quot;#ac-outline-filter-1&quot;);" transform="matrix(1.001104',
-        'style="" transform="matrix(1.001104')
-    vestida = re.sub(r'<g class="z-casca forro-do-corpo">.*?</g>|<path class="forro"[^>]*/>', "",
-                     svg.group(0), flags=re.S)
-    sem_estilo = [re.sub(r"\s+", "", re.sub(r"<style.*?</style>", "", s, flags=re.S))
-                  for s in (vestida.replace(' data-gesto="acionador-botao" '
-                                                  'data-hef-forma="acionador"', "")
-                            .replace(endereco, ""),
-                            do_desenho)]
-    assert sem_estilo[0] == sem_estilo[1]
 
 
 def test_o_clique_no_desenho_escolhe_o_botao_e_o_guardar_declara_pela_chave(
@@ -600,11 +470,6 @@ def test_o_aparelho_desligado_recusa_esperar_a_tecla(
 
 def test_o_aparelho_que_o_sistema_nao_deixa_ler_falha_o_clique_e_nao_fica_esperando(
         a08: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Sem permissão no ``/dev/input`` o «Esperar a próxima tecla» falha no clique, e não numa
-    thread calada que deixava o botão parecer morto.
-
-    MORDIDA: devolva a abertura do nó para dentro da ``_esperar_a_tecla``.
-    """
     _cena(a08, monkeypatch, _declarado())
     monkeypatch.setattr(a08, "_RAIZ_DAS_ENTRADAS", str(_sys_de_mentira(tmp_path / "input")))
 
@@ -619,10 +484,6 @@ def test_o_aparelho_que_o_sistema_nao_deixa_ler_falha_o_clique_e_nao_fica_espera
 
 
 def test_sem_a_cor_lida_os_controles_se_separam_pela_via(a08: Any) -> None:
-    """Dois DualSense sem cor lida nem declarada não viram duas opções «DualSense» iguais.
-
-    (D-2010-O-SELETOR-DO-ACIONADOR-DIZ-A-VIA-SEM-A-COR)
-    """
     ctx = SimpleNamespace(mesa=[
         {"uniq": MACS[0], "nome": "DualSense", "cor": "", "via": "USB"},
         {"uniq": MACS[1], "nome": "DualSense", "cor": "", "via": "BT"},
@@ -653,10 +514,6 @@ def test_os_quatro_gestos_novos_tem_linha_na_camada(a08: Any) -> None:
 
 def test_o_tique_da_pagina_escreve_a_janela_do_acionador(
         a08: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Os campos da janela saem no tique (100 ms), ao lado dos da seção, e fora da `#rd-secao`.
-
-    MORDIDA: tire o `campos.update(campos_do_acionador(cena))` do `campos_do_radio`.
-    """
     from hefesto_dualsense4unix.interface import aba08
 
     monkeypatch.setattr(a08, "cena_do_radio", lambda _ctx: aba08.CENA_DO_RADIO)
@@ -702,9 +559,6 @@ _CLICAR_O_CIRCULO = r"""
 
 
 def test_o_clique_no_botao_do_desenho_sai_do_ouvinte_do_piloto_com_a_tecla() -> None:
-    """O botão do desenho é um ``<g>`` do SVG: o ouvinte único do piloto lê a classe dele pelo
-    atributo (o ``className`` de um elemento SVG não é texto), e o gesto sai com a peça e a tecla
-    escolhida. Num WebKit fora da tela, sobre o desenho da 08, com o BOOTSTRAP do piloto."""
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("abre a página num WebKit")

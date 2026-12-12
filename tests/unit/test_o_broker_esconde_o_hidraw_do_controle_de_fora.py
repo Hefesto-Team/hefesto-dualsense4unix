@@ -1,15 +1,3 @@
-"""O-BROKER-ESCONDE-O-HIDRAW-DO-CONTROLE-DE-FORA-01.
-
-O broker esconde o hidraw do controle de fora (Pro Controller, 8BitDo, qualquer controle de jogo
-que não é DualSense) pelo que o aparelho É no ``/sys``: barramento USB ou Bluetooth e um nó de
-entrada com tecla de controle de jogo. Esconder guarda o modo e a ACL de antes; devolver põe
-exatamente aquilo de volta, e só no MESMO aparelho.
-
-A MORDIDA: faça o ``_cmd_hide_externo`` devolver ``None`` sempre, e o hide do Pro Controller
-volta a ``reject_not_physical_dualsense``; tire o ``_tem_entrada_de_controle`` do
-``_pai_hid_e_controle_de_fora``, e o receptor do mouse passa a ser escondido; troque o modo
-guardado por ``0o660`` fixo, e o controle volta com permissão que nunca teve.
-"""
 from __future__ import annotations
 
 import json
@@ -165,8 +153,6 @@ def test_o_que_nao_e_controle_de_fora_e_recusado(
 
 
 class _Disco:
-    """O hidraw do controle de fora de mentira: o modo, a ACL e o aparelho que o nome é agora."""
-
     def __init__(self) -> None:
         self.modo = 0o660
         self.acl: bytes | None = b"acl-de-antes"
@@ -312,8 +298,6 @@ def test_o_cinto_do_broker_morto_devolve_a_lista(
 
 
 class _DiscoComDualSense(_Disco):
-    """O mesmo nome, ora de um controle de fora, ora de um DualSense, com as operações dos dois."""
-
     def __init__(self) -> None:
         super().__init__()
         self.fechados = 0

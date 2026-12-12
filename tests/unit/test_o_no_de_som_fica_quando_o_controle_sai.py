@@ -1,23 +1,3 @@
-"""O-NO-DE-SOM-FICA-QUANDO-O-CONTROLE-SAI-01 — o nó fica, a rota vai e volta.
-
-**A decisão é de produto** (`D-0809-O-NO-DE-SOM-POR-CONTROLE-VIVE-SEMPRE`, 08/09/2026,
-aprovadas as cinco; e em 13/10/2026, só os que já entraram): o nó de
-som de cada controle nasce quando o controle entra pela primeira vez na sessão e
-fica até o daemon parar. Nó que some quebra o jogo que o escolheu: o servidor
-move o fluxo para a saída padrão, e quando o nó volta (o mesmo nome, outro id) o
-jogo já não está nele.
-
-O gerenciador derrubava o nó de todo `uniq` que saía da lista do sysfs, e a
-troca do cabo pelo rádio (e a queda do rádio) passa por «fora da lista» por uma
-volta de 5 s. A cura: o nó que nasceu fica; o que sai é a ROTA.
-
-O servidor de som é de mentira, mas com ESTADO e mais fiel que o do vizinho: ele
-responde `pactl list short modules` de verdade, guarda o fluxo de um jogo preso a
-um nó e o MOVE para a saída padrão quando o `module-null-sink` desce, que é o que
-o PipeWire faz. Nenhum módulo entra no servidor de ninguém. Os endereços são da
-faixa forjada (`02fe00`).
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -30,7 +10,7 @@ from hefesto_dualsense4unix.daemon.subsystems.alto_falante import (
 )
 from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 from hefesto_dualsense4unix.integrations import dualsense_bt_audio as mic
-from tests.unit.test_o_alto_falante_virtual_esconde_o_transporte import (
+from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import (
     _HDMI,
     _SINK_P1,
     _SINK_P2,
@@ -46,8 +26,6 @@ from tests.unit.test_o_alto_falante_virtual_esconde_o_transporte import (
 
 
 class ServidorComFluxos(ServidorDeSomDeMentira):
-    """O servidor de mentira que lista os módulos e carrega o fluxo de um jogo."""
-
     def __init__(self) -> None:
         super().__init__()
         self.padrao = _HDMI
@@ -56,7 +34,6 @@ class ServidorComFluxos(ServidorDeSomDeMentira):
         self.chamadas: list[list[str]] = []
 
     def abrir_o_jogo(self, nome: str, no: str) -> None:
-        """Um jogo escolheu o nó `no` como saída."""
         self.fluxos[nome] = no
 
     def __call__(self, argv: list[str]) -> str | None:
@@ -88,7 +65,6 @@ class ServidorComFluxos(ServidorDeSomDeMentira):
         return self.fluxos[jogo]
 
     def laco_para(self, no: str) -> list[tuple[str, str]]:
-        """Os `module-loopback` que levam o que sai de `no` (ou entra nele)."""
         return [
             (s, d) for s, d in self.lacos() if s == f"{no}.monitor" or d == no
         ]
@@ -152,10 +128,6 @@ def _id_do_no(servidor: ServidorComFluxos, uniq: str) -> str:
 def test_o_controle_sai_e_volta_pelo_radio_e_o_no_e_o_mesmo(
     servidor: ServidorComFluxos,
 ) -> None:
-    """A troca do cabo pelo rádio passa por «fora da lista»: o id do nó não muda.
-
-    Prova da D-0809-O-NO-DE-SOM-POR-CONTROLE-VIVE-SEMPRE.
-    """
     ger = _gerenciador()
     ger.reconciliar([_cabo(_UNIQ_P1)])
     nome = af.nome_do_sink(_UNIQ_P1)
@@ -198,7 +170,6 @@ def test_o_controle_sai_e_volta_pelo_cabo_e_a_rota_volta_no_mesmo_no(
 
 
 def test_o_no_ausente_diz_que_nao_tem_para_onde_ir(servidor: ServidorComFluxos) -> None:
-    """«Sem controle, o nó diz que não tem para onde ir»: a rota carrega o motivo."""
     ger = _gerenciador()
     ger.reconciliar([_cabo(_UNIQ_P1), _radio(_UNIQ_P2)])
     ger.reconciliar([])
@@ -213,7 +184,6 @@ def test_o_no_ausente_diz_que_nao_tem_para_onde_ir(servidor: ServidorComFluxos) 
 def test_o_mix_do_pc_tambem_desce_com_o_controle_e_o_no_fica(
     servidor: ServidorComFluxos,
 ) -> None:
-    """Em «mix» há um segundo fio (a saída padrão até o nó): ele também vai com a rota."""
     ger = _gerenciador(af.FONTE_MIX)
     ger.reconciliar([_cabo(_UNIQ_P1)])
     nome = af.nome_do_sink(_UNIQ_P1)
@@ -252,7 +222,6 @@ def test_os_quatro_de_pe_um_sai_e_volta_e_os_outros_tres_ficam_intactos(
 
 
 def test_controle_que_nunca_entrou_nao_ganha_no(servidor: ServidorComFluxos) -> None:
-    """A decisão de 13/10, só os que já entraram; nenhum nó nasce para quem nunca veio."""
     ger = _gerenciador()
     ger.reconciliar([_cabo(_UNIQ_P1)])
     ger.reconciliar([])
@@ -278,7 +247,6 @@ def test_so_o_parar_derruba_o_no_ausente(servidor: ServidorComFluxos) -> None:
 def test_no_que_o_servidor_perdeu_com_o_controle_fora_nao_volta_sozinho(
     servidor: ServidorComFluxos,
 ) -> None:
-    """Módulo tirado por fora: sai da memória; o controle que volta o ergue de novo."""
     ger = _gerenciador()
     ger.reconciliar([_cabo(_UNIQ_P1)])
     servidor.modulos.pop(_id_do_no(servidor, _UNIQ_P1))
@@ -292,7 +260,6 @@ def test_no_que_o_servidor_perdeu_com_o_controle_fora_nao_volta_sozinho(
 def test_a_volta_sem_controle_nao_escreve_nada_no_servidor(
     servidor: ServidorComFluxos,
 ) -> None:
-    """Nó ausente já sem rota: as voltas seguintes só leem, nenhum `load` nem `unload`."""
     ger = _gerenciador()
     ger.reconciliar([_cabo(_UNIQ_P1)])
     ger.reconciliar([])
@@ -309,7 +276,6 @@ def test_a_volta_sem_controle_nao_escreve_nada_no_servidor(
 def test_o_controle_cai_do_radio_e_volta_pelo_radio_no_mesmo_no(
     servidor: ServidorComFluxos,
 ) -> None:
-    """O gesto do ensaio: desligar pelo PS e religar, só no rádio, em «mix»."""
     ger = _gerenciador(af.FONTE_MIX)
     ger.reconciliar([_radio(_UNIQ_P3)])
     nome = af.nome_do_sink(_UNIQ_P3)
@@ -332,7 +298,6 @@ def test_o_controle_cai_do_radio_e_volta_pelo_radio_no_mesmo_no(
 def test_com_a_porta_fechada_no_meio_da_volta_o_ausente_nao_se_mexe(
     servidor: ServidorComFluxos, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O stop fecha a porta enquanto a volta lê o servidor: o ausente fica para o ``parar``."""
     ger = _gerenciador()
     ger.reconciliar([_cabo(_UNIQ_P1)])
     nome = af.nome_do_sink(_UNIQ_P1)

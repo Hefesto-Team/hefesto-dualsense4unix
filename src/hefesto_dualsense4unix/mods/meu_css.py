@@ -1,12 +1,3 @@
-"""O CSS de quem usa: a folha que a pessoa escreve e o Hefesto põe POR CIMA do tema.
-
-Livre (layout e cor), lida do ``<config>/mods/<id>/meu.css`` da extensão de tema que declara a opção
-``css``. Livre não é aberta: nada busca arquivo nem endereço, nada escapa, e passar de 16 KB não
-entra. O recusado não se aplica: o log tem a frase longa, e a tela, a curta com a linha. O WebKit
-só deixa a folha de usuário vencer a da página com ``!important``: cada declaração sai daqui com
-ele (menos em ``@keyframes``).
-A regra ``headerbar`` vale também na barra da janela, que é GTK (:func:`regras_da_janela`).
-"""
 from __future__ import annotations
 
 import re
@@ -26,7 +17,7 @@ TAMANHO_MAXIMO = 16 * 1024
 FUNDO_MAXIMO = 32
 
 _AGRUPAM = frozenset(
-    {"media", "supports", "container", "layer"})  # (noqa-acento)
+    {"media", "supports", "container", "layer"})
 _QUADROS = frozenset({"keyframes", "-webkit-keyframes"})
 
 _PROIBIDOS: tuple[tuple[re.Pattern[str], str, str], ...] = (
@@ -59,9 +50,6 @@ _ARROBA = re.compile(r"@([\w-]+)")
 
 
 class CssRecusadoError(ValueError):
-    """O CSS não serve. ``frase`` é a longa (vai ao log); ``curta`` é a que a tela diz, com a linha
-    do arquivo na frente («Linha 2: url()»)."""
-
     def __init__(self, motivo: str, curta: str) -> None:
         self.frase = f"O seu CSS não foi aplicado: {motivo}"
         self.curta = curta
@@ -70,9 +58,6 @@ class CssRecusadoError(ValueError):
 
 @dataclass(frozen=True)
 class FolhaDeQuemUsa:
-    """O ``meu.css`` lido: a ``folha`` que se aplica, ou a ``recusa`` (longa, para o log) e a
-    ``recusa_curta`` (a que a aba diz)."""
-
     folha: str = ""
     recusa: str = ""
     recusa_curta: str = ""
@@ -99,9 +84,6 @@ def caminho(mod_id: str, lugares: Any) -> Path:
 
 
 def garantir(mod_id: str, lugares: Any) -> Path:
-    """O arquivo comum da pessoa, que nunca se reescreve. Ausente, nasce com o exemplo comentado; o
-    que a caixa plantou no lugar dele (pasta, FIFO, soquete, link) sai do caminho do mesmo jeito.
-    O que não abre nem grava é a recusa do instalador, com a frase da tela."""
     from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, gravar_na_caixa
 
     alvo = caminho(mod_id, lugares)
@@ -118,11 +100,6 @@ def garantir(mod_id: str, lugares: Any) -> Path:
 
 
 def _sem_comentario(texto: str) -> str:
-    """O texto com os comentários trocados por espaço (as quebras ficam, e a linha não anda).
-
-    Um «/*» dentro de uma cadeia não abre comentário: quem o trata como abertura esconderia o que
-    vem depois, e o WebKit leria esse resto como CSS. A cadeia acaba na aspa ou na quebra de linha.
-    """
     saida: list[str] = []
     i, n = 0, len(texto)
     while i < n:
@@ -145,8 +122,6 @@ def _sem_comentario(texto: str) -> str:
 
 
 class _Leitor:
-    """Reescreve o CSS já sem comentário, declaração a declaração, e acusa a linha que não serve."""
-
     def __init__(self, limpo: str) -> None:
         self.t = limpo
         self.na_janela = False
@@ -160,7 +135,6 @@ class _Leitor:
         return CssRecusadoError(f"a linha {linha} {motivo}.", f"Linha {linha}: {curta}")
 
     def _fecha(self, abre: int) -> int:
-        """O índice do «}» que fecha o «{» em ``abre`` (cadeias e parênteses respeitados)."""
         fundo, i, n = 0, abre, len(self.t)
         while i < n:
             c = self.t[i]
@@ -179,8 +153,6 @@ class _Leitor:
         raise self.recusar(abre, "abre uma chave que nunca fecha", "chave sem fechar")
 
     def reescrever(self, ini: int, fim: int, modo: str) -> str:
-        """``modo``: ``regras`` (folha, ``@media``), ``declaracoes`` (dentro de uma regra) ou
-        ``quadros`` (dentro de ``@keyframes``: as regras são quadros, sem ``!important``)."""
         self.fundo += 1
         if self.fundo > FUNDO_MAXIMO:
             raise self.recusar(ini, "aninha chaves demais", "chaves demais")
@@ -313,8 +285,6 @@ def _declaracoes(corpo: str) -> list[str]:
 
 
 def regras_da_janela(folha: str) -> tuple[tuple[str, str], ...]:
-    """O que vale na barra da janela: cada par (seletor, declaração), sem ``!important``, das
-    regras do topo da ``folha`` (já aplicada) cujo seletor começa por ``headerbar``."""
     saida: list[tuple[str, str]] = []
     i, n = 0, len(folha)
     while i < n:
@@ -333,10 +303,6 @@ def regras_da_janela(folha: str) -> tuple[tuple[str, str], ...]:
 
 
 def aplicar(texto: str) -> str:
-    """A folha pronta para o WebKit, ou :class:`CssRecusadoError` com a linha que não serve.
-
-    Vazio (ou só comentário) é uma folha vazia, não uma recusa.
-    """
     if len(texto.encode("utf-8")) > TAMANHO_MAXIMO:
         raise CssRecusadoError("passa de 16 KB.", _MUITO_GRANDE)
     limpo = _sem_comentario(texto)
@@ -351,11 +317,6 @@ def aplicar(texto: str) -> str:
 
 
 def ler(mod_id: str, lugares: Any) -> FolhaDeQuemUsa:
-    """A folha do ``meu.css`` da extensão: vazia sem arquivo; a recusa dita quando ele não serve.
-
-    O arquivo mora na pasta que a caixa da extensão escreve: link, fila e dispositivo não se
-    abrem. Nada aqui escreve, fora a mudança única de :func:`instalador.migrar_o_que_e_da_pessoa`.
-    """
     try:
         texto = ler_da_caixa(caminho(mod_id, lugares), TAMANHO_MAXIMO).decode("utf-8")
     except FileNotFoundError:

@@ -1,5 +1,3 @@
-"""PERFIL-MUDO-01 — o perfil do jogo que não entrou, e a janela que não dizia."""
-
 from __future__ import annotations
 
 from tests.conftest import exigir_gi_real
@@ -35,7 +33,6 @@ def _perfil(nome: str, **criterio: Any) -> Profile:
 
 
 def test_o_perfil_do_ficticio03_aparece_com_o_campo_que_reprovou() -> None:
-    """O caso literal de 10/08. Morde em `perfis_que_nao_entraram`."""
     ficticio03 = _perfil(
         "Ficticio03",
         window_class=["steam_app_9967153"],
@@ -53,7 +50,6 @@ def test_o_perfil_do_ficticio03_aparece_com_o_campo_que_reprovou() -> None:
 
 
 def test_a_frase_diz_o_exigido_e_o_observado_lado_a_lado() -> None:
-    """A frase é FACTUAL: nunca manda apagar campo, nunca fala em Proton."""
     achado = perfis_que_nao_entraram(
         JANELA_DO_FICTICIO03,
         [
@@ -75,14 +71,12 @@ def test_a_frase_diz_o_exigido_e_o_observado_lado_a_lado() -> None:
 
 
 def test_sem_o_process_name_o_perfil_entra_e_o_aviso_some() -> None:
-    """A contraprova: com o campo fora, não há o que avisar."""
     entra = _perfil("Ficticio03", window_class=["steam_app_9967153"])
     assert entra.matches(dict(JANELA_DO_FICTICIO03)) is True
     assert perfis_que_nao_entraram(JANELA_DO_FICTICIO03, [entra]) == []
 
 
 def test_perfil_generico_que_nao_casou_nao_e_regra_deste_jogo() -> None:
-    """Um perfil de FPS que não casou é o funcionamento normal, não defeito."""
     fps = _perfil("FPS", process_name=["cs2", "Cyberpunk2077.exe"])
     achados = perfis_que_nao_entraram(JANELA_DO_FICTICIO03, [fps])
 
@@ -94,7 +88,6 @@ def test_perfil_generico_que_nao_casou_nao_e_regra_deste_jogo() -> None:
 
 
 def test_catch_all_e_manual_ficam_de_fora() -> None:
-    """Catch-all casa com tudo; ``MatchManual`` nunca casa POR ESCOLHA do usuário."""
     catch_all = Profile(name="fallback", match=MatchAny())
     so_manual = Profile(name="coop_local", match=MatchManual())
     vazio = _perfil("vazio")
@@ -106,7 +99,6 @@ def test_catch_all_e_manual_ficam_de_fora() -> None:
 
 
 def test_fora_de_janela_de_jogo_nada_e_regra_deste_jogo() -> None:
-    """No desktop não há appid em foco — nenhum perfil pode ser "deste jogo"."""
     janela_de_desktop = {
         "wm_class": "firefox",
         "wm_name": "Aurora",
@@ -133,7 +125,6 @@ def test_fora_de_janela_de_jogo_nada_e_regra_deste_jogo() -> None:
 def test_cada_campo_reprova_com_o_rotulo_do_editor(
     criterio: dict[str, Any], campo: str, rotulo: str
 ) -> None:
-    """Os três campos são cobertos, e o rótulo é o que quem usa lê no editor."""
     reprovados = campos_reprovados(
         MatchCriteria(**criterio), dict(JANELA_DO_FICTICIO03)
     )
@@ -142,7 +133,6 @@ def test_cada_campo_reprova_com_o_rotulo_do_editor(
 
 
 def test_campo_que_casa_nao_entra_na_lista_de_reprovados() -> None:
-    """Só o que reprovou é relatado — o resto passou e não é assunto."""
     match = MatchCriteria(
         window_class=["steam_app_9967153"],
         process_name=["FICTICIO03.exe"],
@@ -152,13 +142,11 @@ def test_campo_que_casa_nao_entra_na_lista_de_reprovados() -> None:
 
 
 def test_a_caixa_do_r12_continua_valendo_no_diagnostico() -> None:
-    """`Ficticio07.exe` vs. `ficticio07.exe` casa — e não pode virar "reprovado"."""
     janela = {"wm_class": "steam_app_1", "wm_name": "", "exe_basename": "Ficticio07.exe"}
     assert campos_reprovados(MatchCriteria(process_name=["ficticio07.exe"]), janela) == []
 
 
 def test_sem_dado_no_campo_a_frase_diz_isso_em_vez_de_aspas_vazias() -> None:
-    """Os dois backends de Wayland devolvem ``exe_basename`` vazio, sempre."""
     janela = {"wm_class": "steam_app_9967153", "wm_name": "", "exe_basename": ""}
     achado = perfis_que_nao_entraram(
         janela,
@@ -176,7 +164,6 @@ def test_sem_dado_no_campo_a_frase_diz_isso_em_vez_de_aspas_vazias() -> None:
 
 
 def test_varios_valores_exigidos_saem_com_ou() -> None:
-    """Lista é OR dentro do campo, e a frase tem de dizer isso."""
     achado = perfis_que_nao_entraram(
         JANELA_DO_FICTICIO03,
         [
@@ -199,15 +186,12 @@ class _StoreDublado:
 
 
 class _Handlers(IpcHandlersMixin):
-    """Só o que `_perfil_que_nao_entrou` consome — molde do JOGO-01."""
-
     def __init__(self, store: Any) -> None:
         self.store = store
 
 
 @pytest.fixture
 def _disco(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> list[int]:
-    """Conta quantas vezes o disco foi lido, e serve o perfil do caso real."""
     leituras: list[int] = []
     ficticio03 = _perfil(
         "Ficticio03",
@@ -238,7 +222,6 @@ async def _lido(handlers: _Handlers) -> list[dict[str, str]]:
 async def test_o_daemon_manda_a_frase_pronta_do_perfil_deste_jogo(
     _disco: list[int],
 ) -> None:
-    """A ponta do daemon: o estado carrega nome e frase, prontos para a tela."""
     handlers = _Handlers(_StoreDublado("steam_app_9967153"))
     achados = await _lido(handlers)
 
@@ -248,24 +231,12 @@ async def test_o_daemon_manda_a_frase_pronta_do_perfil_deste_jogo(
 
 
 def test_fora_de_jogo_nao_toca_no_disco(_disco: list[int]) -> None:
-    """No desktop a resposta é `[]` — e sem `load_all_profiles`.
-
-    Morde na guarda do appid. Arranque: remover o `return []` antecipado, e o
-    `state_full` (10 Hz) passa a ler os 14 perfis do disco do usuário a cada tique,
-    com quem usa parada no navegador. É o poller cego que esta casa já pagou uma vez
-    (104% de um núcleo).
-    """
     handlers = _Handlers(_StoreDublado("firefox", exe="firefox"))
     assert handlers._perfil_que_nao_entrou() == []
     assert _disco == [], "leu o disco fora de janela de jogo"
 
 
 async def test_o_cache_evita_reler_o_disco_a_cada_tique(_disco: list[int]) -> None:
-    """Dez tiques com a mesma janela = UMA leitura de disco.
-
-    Morde no cache. Arranque: sem ele são 10 leituras aqui — e ~140 JSON por
-    segundo na máquina do usuário, já que o `state_full` roda a 10 Hz.
-    """
     handlers = _Handlers(_StoreDublado("steam_app_9967153"))
     for _ in range(10):
         await _lido(handlers)
@@ -273,7 +244,6 @@ async def test_o_cache_evita_reler_o_disco_a_cada_tique(_disco: list[int]) -> No
 
 
 async def test_mudar_de_janela_invalida_o_cache(_disco: list[int]) -> None:
-    """Cache que não invalida vira mentira: o aviso do jogo anterior ficaria."""
     store = _StoreDublado("steam_app_9967153")
     handlers = _Handlers(store)
     await _lido(handlers)

@@ -1,5 +1,3 @@
-"""O canal de captura de UM controle, com o nome DELE — não o do transporte."""
-
 from __future__ import annotations
 
 import logging
@@ -52,7 +50,6 @@ NOME_DO_CLIENTE_ALIMENTADOR = "hefesto-canal-do-microfone"
 Eleitor = Callable[[str], str | None]
 
 def pedaco_do_bombeador(*, taxa_hz: int, canais: int) -> int:
-    """Quanto o bombeador lê por vez, na duração do quadro do RÁDIO."""
     taxa = max(1, int(taxa_hz))
     canais_n = max(1, int(canais))
     amostras = max(1, round(taxa * MIC_AMOSTRAS_POR_QUADRO / MIC_TAXA_HZ))
@@ -68,15 +65,6 @@ _TIMEOUT_PACTL_S = 5.0
 
 
 def sufixo_do_controle(uniq: str) -> str:
-    """A marca do aparelho deste `uniq` — "" se ele não for um endereço.
-
-    OS-NOS-DE-SOM-SEM-O-ENDERECO-NO-NOME-01 (02/10/2026): o nome do canal
-    levava os seis últimos dígitos do endereço; leva a marca do aparelho
-    (`dualsense_bt_audio.marca_do_aparelho`), a mesma do cabo e do rádio. **Sem
-    identidade não se batiza um canal**, e ele EXIGE UM ENDEREÇO INTEIRO, não
-    "seis dígitos hex em algum lugar" (medido em 05/09/2026: ``so_hex`` sobre
-    ``"sem-identidade"`` devolve ``"emdedade"``).
-    """
     limpo = uniq.lower()
     for separador in _SEPARADORES:
         limpo = limpo.replace(separador, "")
@@ -86,20 +74,17 @@ def sufixo_do_controle(uniq: str) -> str:
 
 
 def nome_do_canal(uniq: str) -> str:
-    """`hefesto_mic_<marca>` para este controle — "" se ele não tem identidade."""
     sufixo = sufixo_do_controle(uniq)
     return f"{PREFIXO_CANAL}{sufixo}" if sufixo else ""
 
 
 def propriedades_do_canal(uniq: str) -> dict[str, str]:
-    """As propriedades do ALIMENTADOR — no ESPAÇO DE NOME, nunca combinadas."""
     props = {f"{PREFIXO_PROPRIEDADE_HEFESTO}papel": PAPEL_DO_ALIMENTADOR}
     props.update((c, v) for c, _, v in (item.partition("=") for item in campo_do_controle(uniq)))
     return props
 
 
 def argv_do_alimentador(uniq: str, fonte: str, *, taxa_hz: int, canais: int) -> list[str]:
-    """A linha de comando do leitor que enche o fifo — nunca uma string de shell."""
     argv = [
         _ALIMENTADOR,
         f"--device={fonte}",
@@ -117,8 +102,6 @@ def argv_do_alimentador(uniq: str, fonte: str, *, taxa_hz: int, canais: int) -> 
 
 
 class _Alimentador:
-    """O leitor do cabo e o bombeador — as duas metades de "o cabo entra no nó"."""
-
     def __init__(self, uniq: str, fonte: str, source: Any, *, lancar: Any = None) -> None:
         self.uniq = uniq
         self.fonte = fonte
@@ -130,7 +113,6 @@ class _Alimentador:
         self._parando = threading.Event()
 
     def _formato_do_no(self) -> tuple[int, int]:
-        """A taxa e os canais com que o nó foi carregado — PERGUNTADOS a ele."""
         return (
             int(getattr(self.source, "taxa_hz", MIC_TAXA_HZ)),
             int(getattr(self.source, "canais", MIC_CANAIS)),
@@ -159,7 +141,6 @@ class _Alimentador:
         return True
 
     def morreu(self) -> bool:
-        """O leitor acabou sem `parar()`."""
         bomba = self._bomba
         return bomba is not None and not bomba.is_alive() and not self._parando.is_set()
 
@@ -175,7 +156,6 @@ class _Alimentador:
             logger.debug("canal_do_mic_bomba_terminou", exc_info=True)
 
     def parar(self) -> None:
-        """Mata o alimentador PELO PROCESSO QUE NÓS LANÇAMOS, nunca por padrão."""
         self._parando.set()
         proc = self._proc
         bomba = self._bomba
@@ -198,12 +178,10 @@ class _Alimentador:
 
 
 def _lancar_processo(argv: list[str]) -> Any:
-    """O `Popen` de verdade, pelo dono único. Isolado para a régua trocá-lo."""
     return lancar_leitor(argv)
 
 
 def _rodar_pactl(argv: list[str]) -> bool:
-    """Um `pactl` curto, com teto. Isolado para a régua trocá-lo por um dublê:"""
     from hefesto_dualsense4unix.integrations import retrato_do_som
 
     try:
@@ -218,7 +196,6 @@ def _rodar_pactl(argv: list[str]) -> bool:
 
 
 def _escrever_o_mudo(nome: str, valor: str, rodar: Any) -> bool:
-    """Um `set-source-mute` explícito. Nunca levanta: o gesto do usuário não vira traceback."""
     try:
         return bool((rodar or _rodar_pactl)(["pactl", "set-source-mute", nome, valor]))
     except Exception:
@@ -227,17 +204,14 @@ def _escrever_o_mudo(nome: str, valor: str, rodar: Any) -> bool:
 
 
 def desmutar(nome: str, *, rodar: Any = None) -> bool:
-    """Abre o nó: `set-source-mute <nó> 0`, escrito, nunca herdado."""
     return _escrever_o_mudo(nome, "0", rodar)
 
 
 def calar(nome: str, *, rodar: Any = None) -> bool:
-    """Cala o nó: `set-source-mute <nó> 1`. O desligado da tela chega aqui."""
     return _escrever_o_mudo(nome, "1", rodar)
 
 
 def escrever_o_mudo_no_no(nome: str, mudo: bool, *, rodar: Any = None) -> bool:
-    """O mudo de uma palavra no nó: `True` cala, `False` abre."""
     return (calar if mudo else desmutar)(nome, rodar=rodar)
 
 
@@ -258,7 +232,6 @@ _TRANCA = threading.Lock()
 
 
 def _passar_a_escolha_do_usuario(uniq: str, nome: str) -> None:
-    """A fonte padrão gravada no nome velho deste canal passa ao nome novo. Nunca levanta."""
     from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
         passar_a_escolha_gravada_ao_nome_novo,
     )
@@ -270,25 +243,12 @@ def _passar_a_escolha_do_usuario(uniq: str, nome: str) -> None:
 
 
 def _a_palavra_do_usuario(uniq: str) -> bool | None:
-    """O que o usuário disse sobre este microfone (`False` = calado).
-
-    `None` = nada, ou ninguém atende.
-    """
     from hefesto_dualsense4unix.integrations.eleicao_de_microfone import palavra_no_ar
 
     return palavra_no_ar(uniq)
 
 
 def escrever_o_mudo(uniq: str, mudo: bool, *, rodar: Any = None, lancar: Any = None) -> bool:
-    """O mudo da palavra de produto chega ao nó deste controle, e SÓ quando difere do
-    último escrito.
-
-    `True` = escreveu. Escrever a cada volta desfaria um mudo posto de fora
-    (a tecla de mudo do sistema, o `pavucontrol`); a memória por canal é o que
-    separa o ato do usuário do gesto de terceiros. O alimentador do cabo segue a
-    palavra antes disso, mesmo quando o mudo já estava escrito
-    (:func:`_alimentador_segue_a_palavra`).
-    """
     _alimentador_segue_a_palavra(uniq, mudo, lancar=lancar)
     with _TRANCA:
         source = _DE_PE.get(uniq)
@@ -319,12 +279,6 @@ def abrir(
     filtrar: Any = None,
     eleger: Eleitor | None = None,
 ) -> SourceVirtualPipeWire | None:
-    """Sobe o canal deste controle, ou devolve o que já estava de pé.
-
-    A voz filtrada (:mod:`integrations.microfone_filtrado`) nasce junto, sobre
-    este canal, no cabo e no rádio; ``filtrar`` troca o lançador do filtro.
-    ``eleger`` responde a fonte deste controle quando a pedida some (:func:`_fonte_eleita`).
-    """
     nome = nome_do_canal(uniq)
     if not nome:
         logger.debug("canal_do_mic_sem_identidade", extra={"uniq": uniq})
@@ -358,9 +312,6 @@ def abrir(
 
 
 def _trava_do_canal(uniq: str) -> threading.Lock:
-    """A trava de quem constrói ou refaz o canal DESTE controle: serializa o `abrir`, o
-    renascimento e o `fechar`, e deixa a `_TRANCA` das tabelas livre enquanto o processo filho roda.
-    """
     with _TRANCA:
         return _TRAVAS_DO_CANAL.setdefault(uniq, threading.Lock())
 
@@ -368,7 +319,6 @@ def _trava_do_canal(uniq: str) -> threading.Lock:
 def _guardar_o_ligado(
     uniq: str, escrito: bool | None, alimentador: _Alimentador | None
 ) -> None:
-    """O mudo escrito e o alimentador entram nas tabelas. Chamado com a trava."""
     if escrito is not None:
         _MUDO_ESCRITO[uniq] = escrito
     if alimentador is not None:
@@ -378,7 +328,6 @@ def _guardar_o_ligado(
 def _seguir_a_palavra_que_mudou(
     uniq: str, escrito: bool | None, *, lancar: Any, rodar: Any
 ) -> None:
-    """A palavra que mudou enquanto o canal subia, fora das tabelas, chega ao nó já publicado."""
     if escrito is None:
         return
     agora = _a_palavra_do_usuario(uniq) is False
@@ -389,13 +338,6 @@ def _seguir_a_palavra_que_mudou(
 def _ligar_o_canal(
     uniq: str, source: Any, fonte: str | None, *, lancar: Any, rodar: Any
 ) -> tuple[bool | None, _Alimentador | None]:
-    """O mudo escrito e o alimentador no ar, no canal que acabou de subir. Fora da trava.
-
-    Devolve `(mudo escrito ou None, alimentador de pé ou None)` para quem publica nas tabelas.
-    Com o microfone desligado por quem usa (a palavra `False`), o nó nasce calado e o alimentador
-    não nasce: a captura do aparelho no cabo fica fechada até a palavra mudar
-    (D-2011-O-MICROFONE-DESLIGADO-NAO-ABRE-A-CAPTURA-DO-CABO).
-    """
     mudo = _a_palavra_do_usuario(uniq) is False
     escrito: bool | None = None
     if escrever_o_mudo_no_no(source.nome, mudo, rodar=rodar):
@@ -411,13 +353,11 @@ def _ligar_o_canal(
 
 
 def _novo_alimentador(uniq: str, source: Any, fonte: str, *, lancar: Any) -> _Alimentador | None:
-    """O `parec` deste canal no ar, pela fonte pedida; `None` = não subiu."""
     alimentador = _Alimentador(uniq, fonte, source, lancar=lancar)
     return alimentador if alimentador.iniciar() else None
 
 
 def _erguer_o_alimentador(uniq: str, source: Any, fonte: str, *, lancar: Any) -> bool:
-    """O `parec` deste canal no ar e na tabela. Chamado com a trava."""
     alimentador = _novo_alimentador(uniq, source, fonte, lancar=lancar)
     if alimentador is None:
         return False
@@ -426,7 +366,6 @@ def _erguer_o_alimentador(uniq: str, source: Any, fonte: str, *, lancar: Any) ->
 
 
 def _fontes_do_servidor() -> list[str] | None:
-    """As fontes de captura de DualSense que o servidor lista agora; `None` = ele não respondeu."""
     from hefesto_dualsense4unix.integrations.alto_falante_bt import rodar_pactl
     from hefesto_dualsense4unix.integrations.fontes_de_captura import fontes_dualsense
 
@@ -437,7 +376,6 @@ def _fontes_do_servidor() -> list[str] | None:
 def _fonte_eleita(
     uniq: str, fonte: str | None, eleger: Eleitor | None, *, lista: list[str] | None = None
 ) -> str | None:
-    """A pedida, enquanto listada; sumida, a do ``eleger``; `None` = nenhuma, dita uma vez."""
     if not fonte or eleger is None:
         return fonte or None
     if lista is None:
@@ -462,11 +400,6 @@ def _fonte_eleita(
 
 
 def _alimentador_segue_a_palavra(uniq: str, calado: bool, *, lancar: Any = None) -> None:
-    """O alimentador do cabo acompanha a palavra: calado, o `parec` sai; aberto, sobe na hora.
-
-    Só o canal de pé com fonte pedida (o cabo) tem alimentador; o do rádio é enchido pela ponte e
-    não muda aqui. Nunca levanta: o gesto de quem usa não vira traceback.
-    """
     sair: _Alimentador | None = None
     with _TRANCA:
         source = _DE_PE.get(uniq)
@@ -492,7 +425,6 @@ def _alimentador_segue_a_palavra(uniq: str, calado: bool, *, lancar: Any = None)
 
 
 def _erguer_pela_palavra(uniq: str, source: Any, fonte: str | None, *, lancar: Any) -> None:
-    """O `parec` que a palavra aberta pede, na fonte eleita, se o canal ainda é o mesmo."""
     if not fonte:
         return
     with _TRANCA:
@@ -511,7 +443,6 @@ def _erguer_pela_palavra(uniq: str, source: Any, fonte: str | None, *, lancar: A
 def seguir_a_fonte_do_controle(
     *, lancar: Any = None, lista: list[str] | None = None
 ) -> list[str]:
-    """O `parec` morto ou sem a fonte pedida volta na eleita; devolve os controles que voltaram."""
     with _TRANCA:
         vigiados = [
             (u, _DE_PE[u], f, _ELEITOR[u], _ALIMENTANDO.get(u))
@@ -543,7 +474,6 @@ def _trocar_a_fonte(
     *,
     lancar: Any,
 ) -> bool:
-    """O alimentador morto sai, a fonte se elege e o `parec` sobe na nova; `True` = subiu."""
     with _trava_do_canal(uniq):
         with _TRANCA:
             if _DE_PE.get(uniq) is not source:
@@ -574,13 +504,6 @@ def _trocar_a_fonte(
 def reerguer_o_que_sumiu(
     *, lancar: Any = None, rodar: Any = None, filtrar: Any = None
 ) -> list[str]:
-    """Os canais de pé que o SERVIDOR já não tem voltam, pelo dono: módulo, mudo, alimentador e voz.
-
-    O servidor de som reiniciado leva o módulo, o ``parec`` e o filtro, e a tabela segue dizendo
-    «de pé». A pergunta é ao servidor; ele mudo é «não sei» e nada se refaz. A voz que sumiu
-    sozinha, com o canal de pé, volta só a voz, e o `parec` segue a fonte do controle. Devolve os
-    controles reerguidos.
-    """
     seguir_a_fonte_do_controle(lancar=lancar)
     with _TRANCA:
         de_pe_agora = dict(_DE_PE)
@@ -599,13 +522,6 @@ def reerguer_o_que_sumiu(
 
 
 def acertar_o_padrao_da_voz(*, fontes: list[str] | None = None, passar: Any = None) -> list[str]:
-    """A fonte padrão acompanha o filtro de cada canal de pé: devolve os controles que passaram.
-
-    Quando a voz filtrada sobe (e já está na lista do servidor) com o padrão, ativo ou gravado, no
-    cru DESTE controle, o padrão passa à voz; quando o filtro cai com o padrão na voz, volta ao cru.
-    Só a subida e a queda contam: o cru que a pessoa escolhe depois, com o filtro de pé, fica. O
-    padrão de outra fonte nunca se toca. ``fontes`` e ``passar`` entram só nas provas.
-    """
     with _TRANCA:
         de_pe_agora = {u: s.nome for u, s in _DE_PE.items()}
         acertadas = dict(_VOZ_ACERTADA)
@@ -677,11 +593,6 @@ def _reerguer(
 
 
 def _filtrar(uniq: str, nome: str, descricao: str, lancar: Any) -> None:
-    """A voz filtrada sobre o canal que acabou de subir. Nunca levanta.
-
-    Sem voz (o filtro não subiu), o canal cru é o nó do controle e é ele que o dono do volume
-    espera aparecer.
-    """
     try:
         voz = microfone_filtrado.abrir(uniq, nome, descricao, lancar=lancar)
     except Exception:
@@ -699,64 +610,13 @@ def renomear(
     lancar: Any = None,
     rodar: Any = None,
 ) -> SourceVirtualPipeWire | None:
-    """O canal deste controle RENASCE com o rótulo de agora.
-
-    Devolve o canal que está DE PÉ agora — `None` = não há canal de pé.
-
-    **O GÊMEO DO ALTO-FALANTE, e ele mentia PIOR** — medido no ensaio em
-    20/09/2026, com os quatro DualSense de pé e o daemon respondendo
-    ``2, 4, 3, 1``::
-
-        hefesto_mic_0000ab → «Microfone do Controle»    (sem número nenhum)
-        hefesto_mic_0000f0 → «Microfone do Controle 2»  (o Player é 4)
-        hefesto_mic_0000d8 → «Microfone do Controle 1»  (o Player é 3)
-        hefesto_mic_000003 → «Microfone do Controle 3»  (o Player é 1)
-
-    Três dos quatro errados, contra dois de quatro do lado da saída. A causa é
-    a mesma e está escrita uma vez só, em
-    :func:`~integrations.dualsense_bt_audio.rotulo_envelheceu`: o rótulo é a
-    fotografia do assento de quando o nó nasceu, e **não há renomear no lugar**
-    — o ``device.description`` de um ``module-pipe-source`` é fixado no
-    ``load-module``. Renomear é republicar.
-
-    **QUEM CHAMA É O DONO DO CANAL, e nunca um terceiro.** A tabela ``_DE_PE``
-    é a única memória de quem abriu o quê; um canal republicado por quem não o
-    abriu deixaria o dono anunciando de pé um objeto morto — é a mesma razão
-    pela qual :meth:`PonteMicBluetooth._fechar_a_source` só fecha o que a ponte
-    abriu. Por isso isto **devolve a source que ficou de pé**: quem guardava a
-    velha troca a referência na mesma linha.
-
-    **O ALIMENTADOR VOLTA PELA MESMA FONTE, ENQUANTO O SERVIDOR A LISTA.** A fonte é lida de
-    :data:`_FONTE_PEDIDA`, e não de ``escolher_fonte`` sobre a lista inteira, que no ar responde o
-    PRÓPRIO canal (a regra 0) e poria o ``parec`` a ler o nó que ele enche; nem de
-    :data:`_ALIMENTANDO`: o canal do cabo cujo ``parec`` não subiu renasceria MUDO. A fonte que o
-    servidor já não lista se elege de novo pelo ``eleger`` do dono (:func:`_fonte_eleita`).
-
-    **O QUE O RETORNO QUER DIZER, e é UMA regra só:** é o canal que está DE PÉ
-    agora para este ``uniq``. ``None`` quer dizer **não há canal de pé** — e
-    nunca *"não fiz nada"*. Quem chama guarda a referência devolvida, sempre:
-    o mesmo objeto quando o rótulo já estava certo, o objeto novo quando ele
-    renasceu, o da VOLTA quando o renascimento não subiu, e ``None`` quando
-    nem a volta subiu.
-
-    A regra anterior — ``None`` = *"nada feito"* — foi medida pelo conferente
-    em 20/09/2026 e é um defeito silencioso: a regra obriga o dono a ficar com a
-    referência que tinha, e a referência que ele tinha estava PARADA (o
-    ``fechar`` abaixo já aconteceu). A ponte seguiria escrevendo PCM num nó
-    morto — *"o microfone mudo com tudo aparentemente de pé"*.
-
-    **E HÁ VOLTA.** Renomear é fechar e abrir, e entre os dois há uma janela em
-    que o canal não existe. Se o ``abrir`` com o rótulo de agora não subir, o
-    canal é reerguido com o rótulo que estava NO AR — desfazer, e não repetir
-    o ato que acabou de falhar. Um rótulo velho é melhor que microfone nenhum.
-    """
     with _TRANCA:
         ja = _DE_PE.get(uniq)
         fonte = _FONTE_PEDIDA.get(uniq) or None
         eleger = _ELEITOR.get(uniq)
     if ja is None:
         return None
-    no_ar = str(getattr(ja, "descricao", "") or "")  # (noqa-acento)
+    no_ar = str(getattr(ja, "descricao", "") or "")
     if not rotulo_envelheceu(no_ar, descricao):
         return ja
     logger.info(
@@ -783,13 +643,11 @@ def renomear(
 
 
 def canal_de_pe(uniq: str) -> SourceVirtualPipeWire | None:
-    """O canal DESTE controle que está de pé — `None` quando não há."""
     with _TRANCA:
         return _DE_PE.get(uniq)
 
 
 def fechar(uniq: str) -> bool:
-    """Derruba o canal deste controle. False = não havia nada de pé."""
     with _trava_do_canal(uniq), _TRANCA:
         source = _DE_PE.pop(uniq, None)
         alimentador = _ALIMENTANDO.pop(uniq, None)
@@ -814,11 +672,9 @@ def fechar(uniq: str) -> bool:
 
 
 def de_pe() -> dict[str, str]:
-    """`{uniq: nome do nó}` do que está publicado agora. Cópia, não a tabela."""
     with _TRANCA:
         return {uniq: source.nome for uniq, source in _DE_PE.items()}
 
 
 def prioridade() -> int:
-    """A `priority.session` do canal — a MESMA faixa do cabo, lida do dono."""
     return PRIORIDADE_SESSAO_DA_PONTE

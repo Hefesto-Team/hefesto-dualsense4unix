@@ -1,19 +1,10 @@
-"""A classe do rumble do jogo Xbox pela linha do tempo do par ``(fraco, forte)`` (funções puras).
-
-O ``replay.length`` não diz a duração: o SDL2 manda sempre ``SDL_MAX_RUMBLE_DURATION_MS`` e cala
-com um rumble ``(0, 0)`` depois; o Wine manda o menor ``cutoff_time_ms`` (1000 ms de partida).
-A classe sai do que se vê: quanto subiu, quanto durou, qual motor domina. O ``FF_PERIODIC`` traz
-a onda do jogo, a única pista de timbre que ele dá. Os limites são valores de partida, a validar
-no ensaio (O-RUMBLE-DO-JOGO-XBOX-GANHA-O-TIMBRE-DO-ESTILO-01).
-"""
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 GOLPE = "golpe"
-MEDIO = "medio"  # (noqa-acento)
+MEDIO = "medio"
 CONTINUO_GRAVE = "continuo_grave"
 CONTINUO_FINO = "continuo_fino"
 PERIODICO = "periodico"
@@ -35,8 +26,6 @@ ONDAS: tuple[str, ...] = (SENO, QUADRADA, TRIANGULO, DENTE_QUE_SOBE, DENTE_QUE_D
 
 @dataclass(frozen=True)
 class FormaDoPeriodico:
-    """O que o jogo disse de um ``FF_PERIODIC``: a onda, o período e o envelope, em ms e 0-255."""
-
     onda: str
     periodo_ms: int = 0
     ataque_ms: int = 0
@@ -46,7 +35,6 @@ class FormaDoPeriodico:
 
 
 def onda_do_codigo(codigo: int, ecodes: object) -> str:
-    """A onda de um ``waveform`` do kernel; o seno quando o código não é um dos que se conhece."""
     nomes = (
         ("FF_SQUARE", QUADRADA),
         ("FF_TRIANGLE", TRIANGULO),
@@ -61,7 +49,6 @@ def onda_do_codigo(codigo: int, ecodes: object) -> str:
 
 
 def calado(fraco: int, forte: int) -> bool:
-    """Os dois motores abaixo do mínimo: o jogo não está vibrando."""
     return max(int(fraco), int(forte)) < NIVEL_MINIMO
 
 
@@ -72,7 +59,6 @@ def _dominio(fraco: int, forte: int) -> str:
 def classe_do_trecho(
     duracao_s: float, fraco: int, forte: int, onda: str | None = None
 ) -> str:
-    """A classe de um trecho que já acabou: subiu, durou ``duracao_s`` com os picos dados, caiu."""
     if onda is not None:
         return PERIODICO
     if duracao_s <= GOLPE_ATE_S:
@@ -85,11 +71,6 @@ def classe_do_trecho(
 def classe_viva(
     desde_s: float, fraco: int, forte: int, onda: str | None = None
 ) -> str | None:
-    """A classe do que toca agora, ``desde_s`` depois da subida; ``None`` com o jogo calado.
-
-    O golpe é presumido até 150 ms: quem sobe ainda não disse quanto vai durar, e o golpe é o
-    que mais pede forma. Depois, o médio; passados 400 ms, o contínuo do motor que domina agora.
-    """
     if calado(fraco, forte):
         return None
     if onda is not None:
@@ -102,8 +83,6 @@ def classe_viva(
 
 
 class LinhaDoTempo:
-    """A linha do tempo do rumble de UM controle: o trecho em curso e quantos de cada classe."""
-
     def __init__(self) -> None:
         self._inicio: float | None = None
         self._pico = (0, 0)
@@ -113,13 +92,11 @@ class LinhaDoTempo:
 
     @property
     def inicio(self) -> float | None:
-        """Quando o trecho em curso subiu; ``None`` com o jogo calado."""
         return self._inicio
 
     def anotar(
         self, t: float, fraco: int, forte: int, onda: str | None = None
     ) -> str | None:
-        """O par novo em ``t``. Devolve a classe do trecho que acabou de cair, ou ``None``."""
         if calado(fraco, forte):
             if self._inicio is None:
                 return None
@@ -136,13 +113,9 @@ class LinhaDoTempo:
         return None
 
     def classe(self, t: float, fraco: int, forte: int, onda: str | None = None) -> str | None:
-        """A classe viva em ``t`` para o par de agora."""
         if self._inicio is None:
             return None
         return classe_viva(t - self._inicio, fraco, forte, onda)
-
-    def contagem_copiada(self) -> Mapping[str, int]:
-        return dict(self.contagem)
 
 
 __all__ = [

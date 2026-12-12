@@ -1,16 +1,3 @@
-"""O cursor do toque escreve no mouse um fio por vez.
-
-O-CURSOR-DO-TOQUE-ESCREVE-NO-MOUSE-UM-FIO-POR-VEZ-01. O repasse do primeiro controle roda no fio da
-entrada (`gamepad.aplicar_o_toque`, o giro) e o laço do serviço escreve nos mesmos nós de mouse
-(`UinputMouseDevice.dispatch`, `CursorDoToque.conferir`): sem trava, dois fios intercalam `REL_X`,
-`REL_Y`, o clique e o `syn` do mesmo report, e o fechamento do nó corre no meio de uma escrita.
-
-O nó é de mentira (nunca o uinput de verdade): cada `emit` dorme um instante para o outro fio ter
-onde entrar, e anota o fio que escreveu. Entre dois `syn`, toda escrita é de um fio só; o nó
-fechado nunca recebe escrita.
-
-MORDIDA: tirar o `_um_escritor_por_vez` dos métodos (ou a trava dele) reprova as quatro provas.
-"""
 from __future__ import annotations
 
 import sys
@@ -28,8 +15,6 @@ _VOLTAS = 120
 
 
 class _No:
-    """O nó de mentira: guarda `(fio, evento, valor)` na ordem e recusa escrita depois do fim."""
-
     def __init__(self) -> None:
         self.eventos: list[tuple[int, str, int]] = []
         self.destruido = False
@@ -70,7 +55,6 @@ def no(monkeypatch: pytest.MonkeyPatch) -> _No:
 
 
 def _reports(no: _No) -> list[list[tuple[int, str, int]]]:
-    """Os reports: o que sai entre um `syn` e o seguinte."""
     reports: list[list[tuple[int, str, int]]] = []
     atual: list[tuple[int, str, int]] = []
     for evento in no.eventos:
@@ -84,7 +68,6 @@ def _reports(no: _No) -> list[list[tuple[int, str, int]]]:
 
 
 def _dois_fios(a: Any, b: Any) -> list[BaseException]:
-    """Roda os dois fios juntos e devolve o que cada um levantou."""
     erros: list[BaseException] = []
 
     def _guardando(alvo: Any) -> Any:
@@ -115,7 +98,6 @@ def _um_fio_por_report(no: _No) -> None:
 
 
 def test_o_cursor_do_toque_mexido_por_dois_fios_nao_mistura_o_report(no: _No) -> None:
-    """O fio da entrada move o cursor e o do laço o confere e clica: o report é de um fio só."""
     cursor = CursorDoToque()
     assert cursor.start()
 

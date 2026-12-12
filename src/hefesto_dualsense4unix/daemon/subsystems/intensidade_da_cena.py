@@ -1,14 +1,3 @@
-"""A intensidade da cena: o quanto o jogo está calmo, tenso ou em combate, de 0 a 1.
-
-A-INTENSIDADE-DA-CENA-REGE-O-QUE-O-HEFESTO-SOMA-01 (22/10/2026). Puro: os sinais que já chegam
-ao tato (a energia do som do jogo, quando o ouvido está aberto, e as bordas do rumble e do dedo)
-entram por uma média lenta, a intensidade cai numa de três faixas com histerese e permanência
-mínima, e a faixa gradua só o que o Hefesto soma: a força do toque do tiro, do padrão dos motores
-e do corpo, e o ritmo da luz que respira. O rumble, a háptica, o gatilho e a luz que o jogo manda
-nunca passam por aqui. Uma intensidade por sessão de jogo; a força continua de cada controle.
-Sem jogo, e no Nativo e no Personalizado, o fator é 1,0 (o comportamento de antes).
-Valores de partida, por delegação, a validar pelo usuário no ensaio.
-"""
 from __future__ import annotations
 
 import math
@@ -45,7 +34,6 @@ _SOMA_DOS_PRODUTOS = getattr(math, "sumprod", None)
 
 
 def rms_do_pcm(pcm: bytes) -> float:
-    """O RMS do PCM do jogo (s16le), em fração da escala cheia; os dois canais juntos."""
     amostras = array("h")
     amostras.frombytes(pcm[: len(pcm) - len(pcm) % 2])
     if not amostras:
@@ -58,7 +46,6 @@ def rms_do_pcm(pcm: bytes) -> float:
 
 
 def faixa_de(valor: float, atual: str) -> str:
-    """A faixa da intensidade ``valor``, com a histerese em volta da faixa ``atual``."""
     baixa, alta = DIVISAS
     indice = FAIXAS.index(atual) if atual in FAIXAS else 1
     sobe = (baixa + HISTERESE, alta + HISTERESE)
@@ -76,13 +63,6 @@ def _media(antes: float, amostra: float, dt: float) -> float:
 
 
 class IntensidadeDaCena:
-    """A intensidade de uma sessão de jogo, andando no tique do tato.
-
-    ``contar`` recebe os eventos do tique (as bordas), ``ouvir_o_som`` o PCM do jogo (na thread
-    do ouvido) e ``andar`` a passagem do tempo. ``fator`` e ``velocidade_da_luz`` são o que a
-    faixa faz com o que o Hefesto soma; com ``graduar`` desligado os dois dão 1,0.
-    """
-
     def __init__(self, graduar: bool = GRADUACAO_LIGADA) -> None:
         self.graduar = graduar
         self._trava = threading.Lock()
@@ -92,7 +72,6 @@ class IntensidadeDaCena:
         self.esquecer()
 
     def esquecer(self) -> None:
-        """Sem jogo: a sessão acabou, e a seguinte começa do zero."""
         self.jogo = False
         self.ouvido = False
         self.faixa: str | None = None
@@ -108,7 +87,6 @@ class IntensidadeDaCena:
             contagem.clear()
 
     def contar(self, eventos: Iterable[Any]) -> None:
-        """As bordas do rumble e do dedo deste tique, controle a controle."""
         for evento in eventos:
             tipo = getattr(evento, "tipo", None)
             if not isinstance(tipo, str) or tipo not in self._bordas:
@@ -120,14 +98,12 @@ class IntensidadeDaCena:
             self.vistos.add(tipo)
 
     def ouvir_o_som(self, pcm: bytes) -> None:
-        """Um pedaço do PCM do jogo (thread do ouvido): soma o quadrado do RMS até o tique."""
         rms = rms_do_pcm(pcm)
         with self._trava:
             soma, n = self._som
             self._som = (soma + rms * rms, n + 1)
 
     def andar(self, agora: float, *, jogo: bool, ouvido: bool, uniqs: Iterable[str] = ()) -> None:
-        """Um tique: as médias lentas andam e a faixa troca, se a média e a permanência deixam."""
         if not jogo:
             if self.jogo:
                 self.esquecer()
@@ -170,13 +146,10 @@ class IntensidadeDaCena:
             self._desde = agora
 
     def por_segundo(self, tipo: str) -> float:
-        """As bordas por segundo do controle mais intenso (a cena é a do mais agitado)."""
         return max(self._taxas.get(tipo, {}).values(), default=0.0)
 
     @property
     def intensidade(self) -> float | None:
-        """A média dos sinais normalizados que a sessão tem: a energia só com o ouvido aberto,
-        cada borda só depois da primeira; ``None`` sem sinal nenhum."""
         cheio = {TIPO_RUMBLE: RUMBLE_CHEIO_POR_S, TIPO_DEDO: DEDO_CHEIO_POR_S}
         sinais = [min(1.0, self.por_segundo(tipo) / cheio[tipo])
                   for tipo in (TIPO_RUMBLE, TIPO_DEDO) if tipo in self.vistos]
@@ -190,17 +163,11 @@ class IntensidadeDaCena:
                 and estilo not in ESTILOS_SEM_GRADUACAO)
 
     def fator(self, estilo: Any) -> float:
-        """A força do que o Hefesto soma agora (0,6 a 1,0); 1,0 sem graduar, sem jogo ou fora."""
         if not self._gradua(estilo) or self.faixa is None:
             return 1.0
         return float(FATOR_DA_FAIXA[self.faixa])
 
     def velocidade_da_luz(self, ritmo: int, estilo: Any) -> float:
-        """O quanto a luz que respira anda: do ritmo mais lento (calma) ao do efeito (combate).
-
-        O período do respirar é inverso ao ritmo, então andar a ``alvo / ritmo`` do relógio é
-        respirar no ritmo ``alvo``; nunca acima de 1,0, nunca mais rápido que o efeito.
-        """
         if not self._gradua(estilo) or self.faixa is None:
             return 1.0
         ritmo = max(RITMO_MAIS_LENTO, int(ritmo))
@@ -209,7 +176,6 @@ class IntensidadeDaCena:
         return min(1.0, alvo / ritmo)
 
     def estado(self, estilo: Any = None) -> dict[str, Any]:
-        """O que o ensaio lê ao vivo: os sinais, a intensidade, a faixa e o fator."""
         return {
             "jogo": self.jogo,
             "ouvido": self.ouvido,
@@ -227,7 +193,6 @@ class IntensidadeDaCena:
 
 
 def estado_do_daemon(daemon: Any) -> dict[str, Any] | None:
-    """O bloco ``intensidade_da_cena`` do ``daemon.state_full``; ``None`` sem o motor do tato."""
     motor = getattr(daemon, "_tato_vivo", None)
     cena = getattr(motor, "cena", None)
     if not isinstance(cena, IntensidadeDaCena):

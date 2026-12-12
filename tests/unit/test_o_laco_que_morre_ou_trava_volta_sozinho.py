@@ -1,8 +1,3 @@
-"""O laço que morre ou trava volta sozinho.
-
-O `_poll_loop`, o `reconnect_loop` e o `sync` do co-op de produção rodam com dublês só no papel
-do aparelho; o `sd_notify` é dublado no ponto em que o datagrama sairia.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -26,11 +21,10 @@ from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco as vl
 from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import sd_notify, session
-from tests.unit import test_steam_no_fisico_01_o_jogo_ve_p1_a_p4 as mesa
-from tests.unit.test_o_laco_mede_o_atraso import JANELA, _Laco
-from tests.unit.test_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import nascimentos
+from tests.unit import apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 as mesa
+from tests.unit.apoio_o_laco_mede_o_atraso import JANELA, _Laco
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import nascimentos  # noqa: F401
 
-__all__ = ["nascimentos"]
 
 UNIT = Path(__file__).resolve().parents[2] / "assets" / "hefesto-dualsense4unix.service"
 PIOR_LACO_PARADO_MEDIDO_S = 7.9
@@ -71,7 +65,6 @@ def laco_sem_a_maquina(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.usefixtures("laco_sem_a_maquina")
 @pytest.mark.parametrize("passo", ["rumble", "mouse"])
 def test_o_passo_que_levanta_diz_a_pilha_e_o_tique_segue(passo: str) -> None:
-    """D-1911-O-LACO-QUE-MORRE-OU-TRAVA-VOLTA-SOZINHO: o passo que levanta não para o tique."""
     daemon = _LacoQueLevanta(passo)
     with capture_logs() as linhas:
         asyncio.run(daemon.rodar())

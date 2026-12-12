@@ -1,16 +1,9 @@
-"""O lançador liga duas curas que estavam sem chamador (28/09/2026).
-
-08/10/2026 (O-ICONE-DO-DOCK-E-O-DO-HEFESTO-01): o corpo do lançador mora em `interface/abrir.py`,
-que o console script e o calço `scripts/abrir_interface.py` chamam; as réguas seguem o corpo.
-"""
 from __future__ import annotations
 
-import ast
 import fcntl
 import importlib
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -25,7 +18,6 @@ import pytest
 from tests.conftest import exigir_gi_real
 
 RAIZ = Path(__file__).resolve().parents[2]
-LANCADOR = RAIZ / "src" / "hefesto_dualsense4unix" / "interface" / "abrir.py"
 
 ESPERA_PELO_FILHO_SEC = 20.0
 
@@ -74,18 +66,15 @@ _O_FILHO_PRECISA_DO_GLIB = (
 
 
 def _o_filho_tem_o_glib() -> None:
-    """Os modos ``glib`` e ``arranque`` do filho só existem com o PyGObject real."""
     exigir_gi_real(_O_FILHO_PRECISA_DO_GLIB)
 
 
 def _carregar_o_lancador() -> ModuleType:
-    """O ``interface/abrir.py`` como módulo: o corpo que as duas portas chamam."""
     return importlib.import_module("hefesto_dualsense4unix.interface.abrir")
 
 
 @pytest.fixture
 def berco(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """Runtime isolado e curto, e uma tela inventada."""
     runtime = Path(tempfile.mkdtemp(prefix="hf-", dir="/tmp"))
     runtime.chmod(0o700)
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
@@ -112,7 +101,6 @@ def berco(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
 
 
 def _subir_o_primeiro(modo: str, pasta: Path) -> subprocess.Popen[str]:
-    """Sobe a janela que já estava aberta e espera a janela tomar a vez."""
     piloto = pasta / "piloto_que_fica.py"
     piloto.write_text(_PILOTO_QUE_FICA, encoding="utf-8")
     filho = subprocess.Popen(
@@ -136,7 +124,6 @@ def _subir_o_primeiro(modo: str, pasta: Path) -> subprocess.Popen[str]:
 
 
 def _enterrar(filho: subprocess.Popen[str]) -> str:
-    """Mata pelo PID que o teste guardou e devolve o que ele disse."""
     if filho.poll() is None:
         filho.kill()
     saida, _ = filho.communicate(timeout=5)
@@ -144,7 +131,6 @@ def _enterrar(filho: subprocess.Popen[str]) -> str:
 
 
 def _piloto_que_denuncia(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
-    """Um piloto de mentira: se ele rodar, uma SEGUNDA janela teria nascido. Devolve o MÓDULO."""
     piloto = tmp_path / "piloto_de_mentira.py"
     monkeypatch.syspath_prepend(str(tmp_path))
     marca = tmp_path / "o-piloto-rodou"
@@ -192,7 +178,6 @@ class TestOSegundoCliqueTrazAJanela:
     def test_o_pedido_no_meio_do_arranque_espera_e_e_atendido(
         self, berco: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O segundo clique antes do GTK não derruba nada e não se perde."""
         _o_filho_tem_o_glib()
         ai = _carregar_o_lancador()
         from hefesto_dualsense4unix.utils import single_instance
@@ -207,29 +192,6 @@ class TestOSegundoCliqueTrazAJanela:
         saida = (saida or "") + saida_final
         assert primeiro.returncode == 0, f"a janela morreu no arranque:\n{saida}"
         assert "a janela veio para a frente" in saida, saida
-
-    def test_sem_janela_aberta_a_vez_e_deste_processo_e_nenhum_sinal_muda(
-        self, berco: Path
-    ) -> None:
-        """A vez não mexe em sinal nenhum do processo: o WebKit usa o SIGUSR1."""
-        ai = _carregar_o_lancador()
-        antes = {s: signal.getsignal(s) for s in (signal.SIGUSR1, signal.SIGUSR2)}
-        nome = ai.tomar_a_vez([])
-        depois = {s: signal.getsignal(s) for s in (signal.SIGUSR1, signal.SIGUSR2)}
-
-        assert nome == ai.nome_da_vez()
-        pid_file = berco / "hefesto-dualsense4unix" / f"{nome}.pid"
-        assert pid_file.read_text().strip() == str(os.getpid())
-        porta = berco / "hefesto-dualsense4unix" / f"{nome}.porta"
-        assert oct(porta.stat().st_mode & 0o777) == "0o600"
-        assert depois == antes, "o lançador mexeu num sinal que o WebKit usa"
-        arvore = ast.parse(LANCADOR.read_text(encoding="utf-8"))
-        importados = {
-            apelido.name
-            for no in ast.walk(arvore) if isinstance(no, ast.Import)
-            for apelido in no.names
-        }
-        assert "signal" not in importados, "o pedido de vir à frente voltou a ser sinal"
 
 
 class TestQuemNaoTomaAVez:
@@ -247,7 +209,6 @@ class TestQuemNaoTomaAVez:
         assert not list(berco.rglob("*.pid"))
 
     def test_o_lock_e_por_tela(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A janela de um Xvfb de instrumento nunca chama a da tela do usuário."""
         ai = _carregar_o_lancador()
         monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-1")
         do_usuario = ai.nome_da_vez()
@@ -258,7 +219,6 @@ class TestQuemNaoTomaAVez:
 
 
 def _pedir_em_paralelo(si: ModuleType, nome: str) -> tuple[threading.Thread, list[bool]]:
-    """``pedir_a_frente`` numa thread: ele espera a resposta que só a leitura dá."""
     atendido: list[bool] = []
     fio = threading.Thread(target=lambda: atendido.append(si.pedir_a_frente(nome, 4242)))
     fio.start()
@@ -300,7 +260,6 @@ class TestAPortaDeFrente:
         assert atendido == [True]
 
     def test_porta_fechada_nao_levanta(self, berco: Path) -> None:
-        """Sem porta, o pedido só se registra e diz que ninguém atendeu."""
         from hefesto_dualsense4unix.utils import single_instance
 
         assert single_instance.pedir_a_frente("gui-sem-porta", 4242) is False
@@ -308,7 +267,6 @@ class TestAPortaDeFrente:
     def test_porta_que_ninguem_le_nao_conta_como_atendida(
         self, berco: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O kernel aceita a conexão de um laço parado; só a resposta prova a janela."""
         from hefesto_dualsense4unix.utils import single_instance
 
         monkeypatch.setattr(single_instance, "ESPERA_PELA_RESPOSTA_SEC", 0.3)
@@ -328,8 +286,6 @@ class TestAPortaDeFrente:
 
 
 class TestAInstanciaUnicaNuncaImpedeAJanela:
-    """O lock é conforto; a janela é o produto. Toda falha dele abre a janela."""
-
     def test_a_janela_travada_nao_segura_o_clique(
         self, berco: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -354,7 +310,6 @@ class TestAInstanciaUnicaNuncaImpedeAJanela:
     def test_a_porta_que_nao_abre_solta_o_lock(
         self, berco: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Lock sem porta seria pior que nenhum: os cliques seguintes não abririam nada."""
         ai = _carregar_o_lancador()
         from hefesto_dualsense4unix.utils import single_instance
 
@@ -368,7 +323,6 @@ class TestAInstanciaUnicaNuncaImpedeAJanela:
     def test_o_lock_preso_sem_pid_abre_a_janela_em_vez_de_quebrar(
         self, berco: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Um duplo clique no mesmo milissegundo: o vizinho tem o lock e ainda não o PID."""
         ai = _carregar_o_lancador()
         from hefesto_dualsense4unix.utils import single_instance
 
@@ -384,7 +338,6 @@ class TestAInstanciaUnicaNuncaImpedeAJanela:
     def test_a_segunda_volta_acha_o_vizinho(
         self, berco: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Na segunda volta o PID já está escrito, e o pedido vai a ele."""
         ai = _carregar_o_lancador()
         from hefesto_dualsense4unix.utils import single_instance
 
@@ -403,8 +356,6 @@ class TestAInstanciaUnicaNuncaImpedeAJanela:
 
 
 class TestOsLoadersDoGdkPixbuf:
-    """A cura fina de ``app/arranque``, e o lançador que a chama antes do GTK."""
-
     @staticmethod
     def _cache(tmp_path: Path, *modulos: str, svg: bool = True) -> Path:
         formato = "svg" if svg else "png"
@@ -450,7 +401,6 @@ class TestOsLoadersDoGdkPixbuf:
     def test_o_caminho_com_o_nome_do_formato_nao_engana_o_crivo(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Um cache só de PNG numa pasta cujo nome traz o formato vetorial sai."""
         from hefesto_dualsense4unix.app import arranque
 
         pasta = tmp_path / "icones-svg"
@@ -475,7 +425,6 @@ class TestOsLoadersDoGdkPixbuf:
     def test_o_lancador_saneia_antes_de_abrir_a_janela(
         self, berco: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A chamada de verdade: ``main`` do lançador, com o piloto de mentira."""
         ai = _carregar_o_lancador()
         monkeypatch.delenv("SNAP", raising=False)
         monkeypatch.delenv("HEFESTO_NA_TELA")

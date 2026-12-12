@@ -248,4 +248,4 @@ Para relatar um travamento do `bluetoothd` ao BlueZ, mande o backtrace
 aparelhos pareados. O core nunca sai da máquina.
 
 O estudo que levou a este BlueZ está em
-[docs/history](../history/2026-07-19-o-estudo-do-bluetoothd-5.72-e-o-plano-do-backport.md).
+docs/history.

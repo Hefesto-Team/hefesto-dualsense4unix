@@ -38,6 +38,6 @@ O `./uninstall.sh` a remove.
 ## Limitações
 
 - Sem `systemd-logind` a sessão gráfica não avisa o systemd, e a unidade nunca
-  roda ([ADR-009](../adr/009-systemd-logind-scope.md)).
+  roda.
 - Reconectar o controle no meio da sessão não reabre a janela. Abra pelo menu
   de aplicativos, pelo ícone da bandeja ou com `hefesto-dualsense4unix-gui`.

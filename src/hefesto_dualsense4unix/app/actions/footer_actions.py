@@ -1,4 +1,3 @@
-"""Handlers do rodapé global: Aplicar, Salvar Perfil, Importar, Restaurar Default."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -18,7 +17,6 @@ logger = get_logger(__name__)
 
 
 def frase_do_preset_ausente() -> str:
-    """A recusa do "Restaurar de fábrica" quando não há preset em lugar nenhum."""
     return _(
         "Não encontrei o perfil de fábrica instalado nesta máquina — sem ele "
         "não há para onde voltar."
@@ -26,7 +24,6 @@ def frase_do_preset_ausente() -> str:
 
 
 def frase_do_restauro(caminho: object = None) -> str:
-    """O recibo do "Restaurar de fábrica", com o destino quando há um a dizer."""
     if caminho:
         return _("Pronto — o perfil {nome} voltou ao de fábrica ({destino}).").format(
             nome=NOME_DO_PADRAO, destino=caminho
@@ -37,7 +34,6 @@ def frase_do_restauro(caminho: object = None) -> str:
 
 
 def _meu_perfil_asset() -> Path | None:
-    """Acha o preset do perfil padrão; ``None`` quando não há em lugar nenhum."""
     return (_seed_source_file(ARQUIVO_DO_PADRAO) or _seed_source_file(
         ARQUIVO_DO_PERSONALIZADO) or _seed_source_file(ARQUIVO_ANTIGO_DO_PADRAO))
 
@@ -57,7 +53,6 @@ _MAX_SECOES_NO_TEXTO = 3
 
 
 def _lista_de_secoes(secoes: Any) -> str:
-    """Nomes legíveis das seções, curtos o bastante para a statusbar."""
     if isinstance(secoes, dict):
         chaves: list[Any] = list(secoes)
     elif isinstance(secoes, list):
@@ -76,7 +71,6 @@ def _lista_de_secoes(secoes: Any) -> str:
 
 
 def _mensagem_de_aplicacao(result: Any) -> str:
-    """Texto do rodapé para o relato da ativação (``applied`` e ``failed``)."""
     if not isinstance(result, dict):
         return _("Perfil aplicado ao controle.")
     aplicadas = result.get("applied")

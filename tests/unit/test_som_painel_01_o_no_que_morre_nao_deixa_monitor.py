@@ -1,42 +1,3 @@
-"""SOM-PAINEL-01 — o nó que morre não deixa um MONITOR de herança.
-
-A QUEIXA, 16/09/2026, com o DualSense no rádio
-----------------------------------------------------
-*"o canal de som não mostra os canais de entrada e saída"* — e, na mesma
-frase, o jogo que não a ouvia: *"é como se ele tivesse mutado digitalmente"*.
-
-O QUE FOI MEDIDO NA MÁQUINA DE TESTE
------------------------------------
-Duas leituras do mesmo servidor, a minutos de distância::
-
-    COM o controle na mesa   fonte padrão = o canal do controle
-    SEM o controle na mesa   fonte padrão = o monitor de uma saída digital
-
-Um monitor é a saída RELIDA, não uma entrada. Quem pedir a fonte padrão grava
-o som que SAI — e o medidor mostra sinal, então PARECE funcionar. É a falha
-que se disfarça de sucesso, e as duas queixas de uso saem daí: o painel escreve
-"Nenhum dispositivo selecionado" (um monitor não é dispositivo de entrada) e o
-jogo grava silêncio.
-
-O DEFEITO NÃO É NOVO — E É ISSO QUE ESTA RÉGUA MEDE
-----------------------------------------------------
-A casa tem a régua desde 29/07/2026: a FONTE-PADRAO-01 do `scripts/doctor.sh`,
-com a causa escrita. O que é novo é a **REINCIDÊNCIA**: o buraco se reabre a
-cada ciclo de o nó nascer e morrer, e o `doctor` só roda quando alguém o
-chama. Quem fecha o buraco a cada ciclo tem de ser o dono do ciclo — o
-`BtMicSubsystem`, que abre o canal, o vê publicado e o derruba.
-
-**E O BURACO MORA NA AUSÊNCIA.** Uma régua que só confira o estado com o
-controle PRESENTE não mede nada: com o controle na mesa a fonte padrão está
-certa, e foi por isso que o defeito atravessou semanas sendo lido como
-problema do painel do COSMIC.
-
-O QUE ESTE ARQUIVO NÃO MEDE
-----------------------------
-Som, e nenhum `pactl` de verdade sai daqui: o servidor de som do usuário tem quatro
-DualSense em cima. O leitor da fonte padrão é dublado em todas as réguas.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -54,17 +15,6 @@ _UM_MICROFONE_DE_VERDADE = "alsa_input.pci-0000_0c_00.4.analog-stereo"
 
 
 class _EleitorDeMentira:
-    """O eleitor da sessão, dublado. Conta as perguntas e o que recebeu.
-
-    `recusa` reproduz o desfecho MEDIDO nesta máquina de teste: o único microfone do usuário é
-    o do DualSense, e com o controle fora da mesa não sobra fonte de captura
-    com porta usável — então o eleitor recusa e NADA é escrito.
-
-    A PORTA É `passar_o_padrao` desde 29/09/2026 (A-VOLTA-DO-MICROFONE-NAO-
-    ELEGE-CONTROLE-01): a do nó que morre faz a mesma pergunta do botão, e a
-    faz pelo laço do daemon. Era `devolver_o_microfone`, chamado do fio.
-    """
-
     def __init__(self, *, ok: bool = True, alvo: str | None = None) -> None:
         self.chamadas: list[tuple[Any, ...]] = []
         self._ok = ok
@@ -83,8 +33,6 @@ class _EleitorDeMentira:
 
 
 class _DaemonComEleitor:
-    """O daemon, só com o que a porta do nó procura nele."""
-
     def __init__(self, eleitor: Any) -> None:
         self._eleitor_de_microfone = eleitor
         self.controller = _BackendVazio()
@@ -94,15 +42,11 @@ class _DaemonComEleitor:
 
 
 class _BackendVazio:
-    """Nenhum controle na mesa — o estado DEPOIS de desligar o controle."""
-
     def describe_controllers(self) -> list[dict[str, Any]]:
         return []
 
 
 class _GerenciadorSemPonte:
-    """O gerenciador de pontes do rádio, vazio: esta régua mede a MORTE."""
-
     def __init__(self) -> None:
         self.pontes: dict[str, Any] = {}
 
@@ -124,7 +68,6 @@ def _supervisor_com(
     de_pe: list[str],
     bruto: list[str | None],
 ) -> Any:
-    """Um `BtMicSubsystem` dirigível: a mesa, o que está de pé e a escolha."""
     sub = supervisor.BtMicSubsystem(registro=supervisor.RegistroDePedidosDeCanal())
     sub._gerenciador = _GerenciadorSemPonte()
     sub._backend = _BackendVazio()
@@ -140,7 +83,6 @@ def _supervisor_com(
 
 
 async def _drenar(sub: Any) -> None:
-    """Espera as heranças que o fio entregou ao laço terminarem."""
     for _ in range(50):
         await asyncio.sleep(0)
         em_voo = [t for t in sub._herancas_em_voo if not t.done()]
@@ -149,7 +91,6 @@ async def _drenar(sub: Any) -> None:
 
 
 async def _porta_do_no(sub: Any) -> Any:
-    """`_devolver_a_fonte_padrao` NO FIO, como no daemon, com o laço de pé."""
     sub._laco = asyncio.get_running_loop()
     veredicto = await asyncio.to_thread(sub._devolver_a_fonte_padrao)
     await _drenar(sub)
@@ -157,7 +98,6 @@ async def _porta_do_no(sub: Any) -> Any:
 
 
 async def _uma_volta_do_laco(sub: Any, monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Roda UMA volta de `BtMicSubsystem._loop` NO FIO e devolve o que ele engoliu."""
     engolidas: list[str] = []
     debug_de_verdade = supervisor.logger.debug
 
@@ -191,7 +131,6 @@ async def _uma_volta_do_laco(sub: Any, monkeypatch: pytest.MonkeyPatch) -> list[
 def test_a_classificacao_da_fonte_padrao(
     bruto: str | None, buraco: str, eleito: str | None
 ) -> None:
-    """As palavras estão digitadas à mão, e é isso que faz a régua morder."""
     veredicto = supervisor.a_heranca_do_no_morto(bruto, morreram=frozenset())
     assert veredicto.buraco == buraco
     if eleito is not None:
@@ -199,7 +138,6 @@ def test_a_classificacao_da_fonte_padrao(
 
 
 def test_o_no_morto_ainda_pedido_e_fantasma() -> None:
-    """O padrão aponta para o nó que acabou de morrer."""
     veredicto = supervisor.a_heranca_do_no_morto(
         _NO_DO_CONTROLE, morreram=frozenset({_NO_DO_CONTROLE})
     )
@@ -209,13 +147,6 @@ def test_o_no_morto_ainda_pedido_e_fantasma() -> None:
 
 
 def test_nao_sei_nunca_conta_como_buraco() -> None:
-    """`pactl` que não respondeu não dispara devolução nenhuma.
-
-    É a regra desta casa — *"não sei" nunca vira "saiu"*. Sem a regra, um servidor
-    ocupado faria o produto reeleger a fonte padrão de produto às cegas.
-
-    MORDIDA: ponha `BURACO_NAO_SEI` na tupla de `aberto` e a régua cai.
-    """
     assert supervisor.a_heranca_do_no_morto(None, morreram=frozenset()).aberto is False
 
 
@@ -223,7 +154,6 @@ def test_nao_sei_nunca_conta_como_buraco() -> None:
 async def test_o_ciclo_nascer_e_morrer_devolve_a_fonte_padrao(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O nó nasce, é o padrão, MORRE — e alguém devolve a eleição."""
     eleitor = _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
     de_pe = [_NO_DO_CONTROLE]
     bruto: list[str | None] = [_NO_DO_CONTROLE]
@@ -245,7 +175,6 @@ async def test_o_ciclo_nascer_e_morrer_devolve_a_fonte_padrao(
 async def test_a_devolucao_passa_pelo_eleitor_da_sessao(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Quem devolve é o eleitor pendurado no DAEMON, não um recém-criado."""
     sentinela = _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
     de_pe = [_NO_DO_CONTROLE]
     bruto: list[str | None] = [_NO_DO_CONTROLE]
@@ -268,15 +197,6 @@ async def test_a_devolucao_passa_pelo_eleitor_da_sessao(
 async def test_a_recusa_do_eleitor_nomeia_o_no_que_ficou(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sem microfone para onde voltar, a denúncia diz QUAL nó herdou.
-
-    É o estado MEDIDO desta máquina de teste: o único microfone do usuário é o do DualSense, e
-    com o controle fora da mesa não há fonte de captura com porta usável. O
-    eleitor recusa, nada é escrito — e o que não pode faltar é o NOME, porque
-    uma denúncia sem ele obriga a próxima pessoa a remedir o que já foi medido.
-
-    MORDIDA: tire `eleito=heranca.eleito` do `logger.warning` e a régua cai.
-    """
     avisos: list[tuple[str, dict[str, Any]]] = []
     monkeypatch.setattr(
         supervisor.logger, "warning", lambda ev, **c: avisos.append((ev, c))
@@ -302,7 +222,6 @@ async def test_a_recusa_do_eleitor_nomeia_o_no_que_ficou(
 async def test_o_padrao_que_ja_e_microfone_de_verdade_nao_e_tocado(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Morreu um nó nosso, mas o padrão é uma entrada de verdade: não se mexe."""
     eleitor = _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
     de_pe = [_NO_DO_CONTROLE]
     bruto: list[str | None] = [_NO_DO_CONTROLE]
@@ -320,7 +239,6 @@ async def test_o_padrao_que_ja_e_microfone_de_verdade_nao_e_tocado(
 async def test_o_gatilho_e_a_morte_e_nunca_a_presenca(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O daemon sobe com o servidor JÁ num monitor — e não se mexe nisso."""
     eleitor = _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
     sub = _supervisor_com(
         monkeypatch,
@@ -335,7 +253,6 @@ async def test_o_gatilho_e_a_morte_e_nunca_a_presenca(
 
 @pytest.mark.asyncio
 async def test_o_pactl_mudo_nao_dispara_devolucao(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O nó morreu e o `pactl` não respondeu: não se devolve às cegas."""
     eleitor = _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
     de_pe = [_NO_DO_CONTROLE]
     bruto: list[str | None] = [_NO_DO_CONTROLE]
@@ -352,8 +269,6 @@ async def test_o_pactl_mudo_nao_dispara_devolucao(monkeypatch: pytest.MonkeyPatc
 
 
 def test_o_leitor_da_fonte_padrao_nunca_levanta() -> None:
-    """Dublê que explode vale como ausência — o laço não cai por causa disto."""
-
     def _explode() -> str:
         raise RuntimeError("o servidor de som não atendeu")
 
@@ -361,5 +276,4 @@ def test_o_leitor_da_fonte_padrao_nunca_levanta() -> None:
 
 
 def test_o_uniq_da_fixture_nao_vem_de_endereco_real() -> None:
-    """A faixa de fixture desta casa, escrita aqui para não se perder."""
     assert _P1.startswith("aabbcc")

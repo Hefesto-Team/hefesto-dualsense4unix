@@ -1,13 +1,3 @@
-"""O recibo dos efeitos: o que o daemon confirma que está no fio de cada controle.
-
-O gatilho: o bloco que o handle monta agora contra o último report que o fio aceitou inteiro
-(`_no_fio`). A luz: a cor que o daemon resolve para o controle (`resolved_led_for`) contra a que
-saiu pela rota que alcança aquele transporte: os bytes da barra no report quando ele a leva, ou
-`_cor_no_fio` (o nó do kernel no cabo, o `0x31` da barra no rádio). Cada campo vira
-`{"chegou": bool, "porque": str | None}` (na luz, mais `"anima"`); `porque` é `fora_do_fio`,
-`jogo` (o Modo Nativo cala a saída, ou o bloco cru do jogo) ou `a_caminho`. A háptica e os
-motores só ganham os dois primeiros. Leitura de memória sob o `_io_lock`, sem tocar o aparelho.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -28,7 +18,6 @@ _BYTES_DA_BARRA = slice(44, 47)
 
 
 def _inicio_do_comum(report: Any) -> int | None:
-    """Onde o bloco comum começa no report escrito: 1 no cabo (`0x02`), 3 no rádio (`0x31`)."""
     if not isinstance(report, list | bytes | bytearray) or not report:
         return None
     if report[0] == rep.USB_REPORT_ID and len(report) >= 1 + rep.COMMON_LEN:
@@ -46,7 +35,6 @@ def _bloco_cru(handle: Any, lado: str) -> bytes | None:
 
 
 def _bloco_do_handle(handle: Any, lado: str) -> bytes | None:
-    """O bloco que a volta monta para este lado agora, com a escala da intensidade."""
     from hefesto_dualsense4unix.core.backend_pydualsense import _forca_do_gatilho
 
     gatilho = getattr(handle, "triggerL" if lado == "left" else "triggerR", None)
@@ -58,7 +46,6 @@ def _bloco_do_handle(handle: Any, lado: str) -> bytes | None:
 
 
 def _rgb(valor: Any) -> tuple[int, int, int] | None:
-    """Três inteiros de cor, cada um num byte; outra forma não é cor."""
     if not isinstance(valor, list | tuple) or len(valor) != 3:
         return None
     if not all(isinstance(v, int) for v in valor):
@@ -68,8 +55,6 @@ def _rgb(valor: Any) -> tuple[int, int, int] | None:
 
 
 def _cor_que_saiu(handle: Any, fio: Any, inicio: int | None) -> tuple[int, int, int] | None:
-    """A cor da barra que chegou ao controle: a do report, quando ele leva a barra; senão a da rota
-    de fora (`_cor_no_fio`)."""
     if getattr(handle, "_suppress_leds", False):
         return _rgb(getattr(handle, "_cor_no_fio", None))
     if inicio is None:
@@ -90,11 +75,6 @@ def recibo_do_handle(
     desejada: tuple[int, int, int] | None = None,
     anima: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """O recibo de um handle: o que ele quer contra o que o controle aceitou.
-
-    ``desejada`` é a cor que o daemon resolve para este controle. Com ``anima``, o quadro muda a
-    cada 33 ms sem passar pela cor resolvida: basta a barra acesa no fio.
-    """
     if handle is None or not getattr(handle, "connected", False):
         return _todos(FORA_DO_FIO)
     if mudo or getattr(handle, "_output_muted", False):
@@ -121,7 +101,6 @@ def recibo_do_handle(
 
 
 def recibo_do_controle(daemon: Any, controller: Any, uniq: str | None) -> dict[str, dict[str, Any]]:
-    """O recibo de `uniq` no `state_full`; sem `uniq` ou sem backend, tudo fica fora do fio."""
     if not uniq:
         return _todos(FORA_DO_FIO)
     tocando: Any = getattr(getattr(daemon, "_luz_animada", None), "tocando", frozenset())

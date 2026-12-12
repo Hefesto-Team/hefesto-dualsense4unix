@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""O ping da presença sem o pacote: uma linha JSON no soquete do broker, e fecha.
-
-A unit de presença o chama quando o Hefesto não sobe. Só biblioteca padrão, para
-rodar com o Python do sistema (`python3 -I`) mesmo com a venv quebrada por uma
-atualização da distribuição: sem ele o broker nunca conta a graça da entrega e o
-controle físico fica fechado, sem dono. O contrato é o de
-`integrations/hidraw_broker_client.HidrawBrokerClient.ping`: o mesmo soquete, o
-mesmo ambiente de troca e o mesmo comando; um teste compara os dois.
-
-Sai 0 se o broker respondeu `ok`, 1 se não.
-"""
 from __future__ import annotations
 
 import json
@@ -25,12 +14,10 @@ _LIMITE_DA_RESPOSTA = 65536
 
 
 def caminho_do_soquete() -> str:
-    """O soquete do broker: o ambiente de troca, ou o padrão."""
     return os.environ.get(SOCKET_PATH_ENV, DEFAULT_SOCKET_PATH)
 
 
 def pingar(caminho: str | None = None, prazo_s: float = PRAZO_S) -> bool:
-    """Conecta, manda o ping, lê a linha da resposta e fecha. False em qualquer falha."""
     alvo = caminho if caminho is not None else caminho_do_soquete()
     linha = (json.dumps(COMANDO) + "\n").encode("utf-8")
     try:

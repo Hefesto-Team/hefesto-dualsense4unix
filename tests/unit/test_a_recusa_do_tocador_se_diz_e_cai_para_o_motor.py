@@ -1,18 +1,3 @@
-"""A recusa do tocador se diz e cai para o motor (A-RECUSA-DO-TOCADOR-SE-DIZ-E-CAI-PARA-O-MOTOR-01).
-
-O tocador da háptica fina que recusa (sem ``pw-cat``, processo que morre, nó errado) diz que
-recusou: o corpo volta ``sem_tocador`` e cai para o motor, os lados do gatilho voltam ``False`` e
-o padrão sai pelo motor enquanto a recusa vale. A morte do processo recua 1, 2, 4 s até 60 s; os
-60 s de uma vez ficam para «não há tocador». O ``parar()`` no meio da escrita sai ``parado``, sem
-recusa, e o nó que o próprio dono recria (a renovação do rótulo) não recusa.
-
-O tocador e o alto-falante são os do produto; o processo do tocador e o relógio são de mentira.
-Quatro controles, no cabo e no rádio com ponte: a recusa de um não cala os outros.
-
-MORDIDAS: o ``TOCOU`` incondicional do ``o_que_recusa_o_corpo``; o ``not vista`` puro no
-``escrever_o_bloco``; o recuo fixo de 60 s.
-"""
-
 from __future__ import annotations
 
 import os
@@ -47,8 +32,6 @@ class _Relogio:
 
 
 class _Cano:
-    """O ``stdin`` do processo de mentira: a ponta de escrita de um cano de verdade."""
-
     def __init__(self) -> None:
         self.leitura, self.escrita = os.pipe()
 
@@ -214,7 +197,6 @@ def test_a_recusa_do_tocador_chama_a_queda_pelo_motor() -> None:
 
 
 def test_o_processo_que_morre_recua_um_dois_quatro_ate_o_teto(relogio: _Relogio) -> None:
-    """D-2611-A-RECUSA-DO-TOCADOR-RECUA-EM-SEGUNDOS."""
     lancar = _Lancador(morto=True)
     tocador = eh.TocadorDoRumble(
         "m01", argv_de=lambda *_a: ["pw-cat"], lancar=lancar, conferir=_sem_conferir,
@@ -233,10 +215,6 @@ def test_o_processo_que_morre_recua_um_dois_quatro_ate_o_teto(relogio: _Relogio)
 
 @pytest.mark.parametrize("qual", range(4))
 def test_a_recusa_solta_o_corpo_que_esperava_na_fila(qual: int, relogio: _Relogio) -> None:
-    """O pedaço que esperava quando o processo morreu nunca toca depois que a recusa vence.
-
-    MORDIDA: o ``_recusar`` sem o ``_corpos.clear()`` guarda o corpo velho na fila.
-    """
     lancar = _Lancador(morto=True)
     tocador = eh.TocadorDoRumble(
         f"m0{qual + 1}", argv_de=lambda *_a: ["pw-cat"], lancar=lancar, conferir=_sem_conferir,
@@ -381,8 +359,6 @@ def test_o_estalo_sem_tocador_recusa_e_o_alto_falante_diz_que_nao_tocou(
 
 
 class _ProcessoQueFechaAoMorrer(_Processo):
-    """Morto pelo tocador, solta o cano como o ``pw-cat`` de verdade."""
-
     def kill(self) -> None:
         super().kill()
         if self.stdin.leitura >= 0:
@@ -391,7 +367,6 @@ class _ProcessoQueFechaAoMorrer(_Processo):
 
 
 def _tocar_ate_sair(alvo: Any, tocador: Any, lancados: list[_Processo]) -> None:
-    """Toca até sair; o cano se esvazia até o primeiro bloco, para a conferência nascer."""
     fio = threading.Thread(target=alvo, daemon=True)
     fio.start()
     assert _esperar(lambda: lancados), "o tocador não lançou o processo"
@@ -410,11 +385,6 @@ def _tocar_ate_sair(alvo: Any, tocador: Any, lancados: list[_Processo]) -> None:
 def test_o_no_errado_segura_o_teto_mesmo_com_a_morte_que_vem_depois(
     qual: str, relogio: _Relogio
 ) -> None:
-    """O tocador ligado a outro nó (a caixa da sala) recusa o teto; a morte que o próprio
-    tocador causa não encurta essa recusa para o primeiro degrau do recuo.
-
-    MORDIDA: o ``recusar`` que sempre sobrescreve o prazo devolve o tocador à caixa em 1 s.
-    """
     lancados: list[_Processo] = []
 
     def lancar(_argv: Any, **_kw: Any) -> _Processo:

@@ -1,8 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix rumble policy|passthrough|provar`.
-
-Cascas finas sobre `rumble.policy_set`, `rumble.policy_custom`, `rumble.passthrough` e
-`rumble.padrao.provar`: o serviço valida os parâmetros, e a casca diz o que ele respondeu.
-"""
 from __future__ import annotations
 
 import typer
@@ -93,7 +88,7 @@ def cmd_provar(
         console.print(f"[red]prévia não tocou:[/red] {motivo}")
         raise typer.Exit(code=2)
     lados = " e ".join(NOME_DO_LADO.get(str(lado), str(lado)) for lado in corpo.get("lados") or [])
-    console.print(f"prévia: [green]{corpo.get('padrao')}[/green] no {lados}")  # (noqa-acento)
+    console.print(f"prévia: [green]{corpo.get('padrao')}[/green] no {lados}")
 
 
 __all__ = ["app"]

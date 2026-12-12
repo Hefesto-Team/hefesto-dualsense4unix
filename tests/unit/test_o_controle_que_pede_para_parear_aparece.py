@@ -1,25 +1,3 @@
-"""O controle que pede para parear aparece, mesmo já conhecido.
-
-O-CONTROLE-QUE-PEDE-PARA-PAREAR-APARECE-MESMO-JA-CONHECIDO-01 (05/10/2026). PS + Create seguros
-no «vermelho» com a janela aberta, e a aba 08 disse «0 controles». No BlueZ ele estava no ar na
-Esquerda (RSSI de -56 a -62) com ``Paired`` verdadeiro e ``Connected`` falso: o controle perdeu a
-chave, o BlueZ guarda a dele, e a lista «no ar» só trazia aparelho novo ou conectado.
-
-A cura: a central publica o pedido (conhecido + desconectado + ouvido na varredura); a aba mostra
-o cartão «Roxo quer conectar» com «Parear» e o ponto que pulsa no grupo do adaptador que o ouve;
-com a janela aberta pelo usuário, a central refaz o par sozinha no adaptador da janela.
-
-TUDO É DE MENTIRA: o BlueZ é o ``radio_de_mentira`` (com o dono vivo de verdade por cima) ou
-objetos montados à mão; nunca o BlueZ da máquina. Endereços na faixa forjada ``aa:bb:cc``.
-
-AS MORDIDAS (feitas na sprint, uma de cada vez, com a cura devolvida e o md5 conferido): tirar o
-``RSSI`` do critério (``ouvidos`` passa a ser todo objeto) reprova «sem sinal, nada»; tirar o
-``_quem_pede_aqui`` da espera da escolha reprova a janela que pareia sozinha; tirar o
-``_refazer_o_par_no_destino`` reprova a janela na mesma entrada do par velho; o ``Paired`` da
-colheita no lugar do de agora (``_ainda_pareado`` em ``gesto_de_pareamento``) também; tirar o
-grupo sem linha do Rádio reprova o ponto que pulsa.
-"""
-
 from __future__ import annotations
 
 import re
@@ -33,7 +11,7 @@ from hefesto_dualsense4unix.integrations import central_do_radio as cr
 from hefesto_dualsense4unix.integrations import dicas_da_conexao as dicas
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
 from tests.unit import radio_de_mentira as rm
-from tests.unit import test_o_parear_espera_o_clique as _base
+from tests.unit import apoio_o_parear_espera_o_clique as _base
 from tests.unit.radio_de_mentira import AZUL, QUARTO, ROXO, SALA, VARANDA, VERDE, VERMELHO
 
 diario, relogio, mesa = _base.diario, _base.relogio, _base.mesa
@@ -61,7 +39,6 @@ def _objeto(adaptador: str, aparelho: str, *, pareado: bool = False, conectado: 
 @pytest.mark.parametrize("controle", QUATRO)
 @pytest.mark.parametrize(("velho", "ouve"), [(SALA, QUARTO), (QUARTO, QUARTO), (VARANDA, SALA)])
 def test_conhecido_desconectado_e_ouvido_e_um_pedido(controle: str, velho: str, ouve: str) -> None:
-    """De P1 a P4, em qualquer adaptador: o par velho num, o sinal noutro (ou no mesmo)."""
     objetos = [_objeto(velho, controle, pareado=True, nome="vermelho")]
     if ouve == velho:
         objetos = [_objeto(velho, controle, pareado=True, rssi=-58, nome="vermelho")]
@@ -83,17 +60,12 @@ def test_xbox_e_8bitdo_pedem_do_mesmo_jeito(classe: int | None, icone: str) -> N
 
 
 def test_sem_sinal_nada_aparece() -> None:
-    """O controle desligado é conhecido e desconectado, mas a varredura não o ouve.
-
-    MORDIDA: tire o ``RSSI`` do critério e este reprova."""
     objetos = [_objeto(SALA, VERMELHO, pareado=True), _objeto(QUARTO, VERMELHO)]
     assert cr.pedidos_de_pareamento(_adaptadores(), objetos) == ()
 
 
 @pytest.mark.parametrize("caso", ["conectado", "novo", "celular", "movendo"])
 def test_o_que_nao_e_pedido(caso: str) -> None:
-    """Conectado em algum lugar; nunca pareado (é da lista do «Conectar»); não é controle; ou
-    a central já o está movendo."""
     objetos = {
         "conectado": [_objeto(SALA, VERMELHO, pareado=True, conectado=True),
                       _objeto(QUARTO, VERMELHO, rssi=-50)],
@@ -107,7 +79,6 @@ def test_o_que_nao_e_pedido(caso: str) -> None:
 
 
 def _o_vermelho_sem_a_chave(*, ouvido_em: str) -> rm.RadioDeMentira:
-    """O vermelho com par velho na sala, que ELE esqueceu (``host=False``), e o azul no ar."""
     mundo = rm.RadioDeMentira()
     mundo.pareado(SALA, AZUL)
     mundo.pareado(SALA, VERMELHO, conectado=False, host=False, nome="vermelho")
@@ -119,7 +90,6 @@ def _o_vermelho_sem_a_chave(*, ouvido_em: str) -> rm.RadioDeMentira:
 
 
 def _ouvir(mundo: rm.RadioDeMentira, adaptador: str, aparelho: str, rssi: int = -58) -> None:
-    """A varredura ouve ``aparelho`` em ``adaptador``: o BlueZ põe o ``RSSI`` no objeto dele."""
     mundo._mudar(rm.no_de(adaptador, aparelho), bd.APARELHO, "RSSI", rssi)
 
 
@@ -135,9 +105,6 @@ def test_a_central_publica_o_pedido_pelo_dono_vivo(mesa: Any) -> None:
 @pytest.mark.parametrize("destino", [QUARTO, SALA], ids=["outra-entrada", "a-do-par-velho"])
 def test_com_a_janela_aberta_a_central_refaz_o_par_sozinha(
         mesa: Any, relogio: rm.Relogio, destino: str) -> None:
-    """O «Conectar» aberto e PS + Create seguros: sem outro clique, o par velho sai e o novo
-    entra no adaptador da janela. Na mesma entrada do par velho, o objeto velho sai antes do
-    ``Pair`` (sem isso o BlueZ responde «já existe» sobre a chave que o controle perdeu)."""
     mundo = rm.RadioDeMentira()
     mundo.pareado(SALA, AZUL)
     mundo.pareado(SALA, VERMELHO, conectado=False, host=False, nome="vermelho")
@@ -164,7 +131,6 @@ def test_com_a_janela_aberta_a_central_refaz_o_par_sozinha(
 
 def test_com_a_janela_aberta_o_conhecido_desligado_nao_e_escolhido(
         mesa: Any, relogio: rm.Relogio) -> None:
-    """Sem o sinal (ninguém segurou PS + Create), a janela acaba sem gesto e sem ``Pair``."""
     mundo = rm.RadioDeMentira()
     mundo.pareado(SALA, AZUL)
     mundo.pareado(SALA, VERMELHO, conectado=False, host=False)
@@ -207,7 +173,6 @@ def test_o_cartao_vem_primeiro_com_o_ponto_que_pulsa_e_o_parear(nomes: tuple[str
 
 
 def test_o_grupo_do_adaptador_que_ouve_aparece_com_o_ponto_mesmo_sem_linha() -> None:
-    """MORDIDA: devolva o ``continue`` do grupo sem linha e este reprova."""
     html = a08.html_dos_canais(_cena())
     grupo = re.search(r'<div class="ar-grupo[^"]*" data-grupo="AABBCC0000A1">.*?</div>', html)
     assert grupo, html

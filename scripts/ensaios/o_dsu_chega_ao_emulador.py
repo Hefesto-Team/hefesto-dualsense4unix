@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
 """Um cliente DSU que confere o servidor vivo, como o emulador o veria.
-
-Só biblioteca padrão e nenhum import do produto: o cliente não pode herdar um
-defeito do codec que está conferindo. Monta os pedidos e lê as respostas byte a
-byte, pelo protocolo documentado em ``docs/protocol/o-protocolo-dsu.md``.
-
-    python3 scripts/ensaios/o_dsu_chega_ao_emulador.py --slot 0 --segundos 10
-
-Sai com 0 só quando tudo confere; com 1 nomeando o PRIMEIRO degrau que falhou.
-``--sem-dono`` pula a conferência de quem é a porta (para provar contra um
-servidor de teste, que não é o daemon). ``--json`` imprime o relato em JSON.
-Só lê: não escreve no aparelho, no ``~/.config`` nem fala com o daemon.
 """
 
 from __future__ import annotations
@@ -52,7 +41,6 @@ def _crc_confere(pacote: bytes) -> bool:
 
 
 def dono_da_porta(porta: int) -> tuple[int, str] | None:
-    """(pid, linha de comando) de quem escuta a ``porta`` UDP, ou ``None``."""
     try:
         alvo = f":{porta:04X}"
         inodes: set[str] = set()
@@ -83,7 +71,6 @@ def dono_da_porta(porta: int) -> tuple[int, str] | None:
 
 
 def _e_o_daemon(cmdline: str) -> bool:
-    """O daemon sobe como ``hefesto-dualsense4unix daemon start`` (ou ``-m …cli.app``)."""
     return "hefesto" in cmdline.lower() and re.search(r"\bdaemon\s+start\b", cmdline) is not None
 
 
@@ -96,7 +83,7 @@ def _receber(sock: socket.socket, limite: float) -> bytes | None:
 
 
 class Falha(Exception):
-    """Um degrau do ensaio que não passou; a mensagem nomeia qual."""
+    ...
 
 
 def ensaiar(args: argparse.Namespace) -> dict[str, Any]:
@@ -241,7 +228,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _imprimir(relato: dict[str, Any]) -> None:
-    """O relato em texto: a tabela das portas e o que os pacotes de dados trouxeram."""
     dono = relato.get("dono")
     print(
         f"porta {relato['porta']}: "

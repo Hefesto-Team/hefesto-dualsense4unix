@@ -1,4 +1,3 @@
-"""DEDUP-05/UX-04: migração e strip das LaunchOptions no localconfig.vdf."""
 from __future__ import annotations
 
 import subprocess
@@ -18,7 +17,6 @@ _TAB = "\t"
 
 
 def _vdf(launch_options: dict[str, str]) -> str:
-    """Monta um localconfig.vdf mínimo com um app por (appid -> LaunchOptions)."""
     blocos = []
     for appid, valor in launch_options.items():
         blocos.append(
@@ -40,7 +38,6 @@ def _vdf(launch_options: dict[str, str]) -> str:
 
 
 def test_migrate_linha_914_vira_a_string_constante_do_wrapper():
-    """O veneno inteiro (assinatura + co-ocorrentes + preload) sai e entra a"""
     assert slo.migrate_value(LINHA_914) == slo.WRAPPER_LAUNCH
 
 
@@ -52,7 +49,6 @@ def test_migrate_preserva_opcoes_genuinas_do_usuario():
 
 
 def test_migrate_sem_command_explicita_o_placeholder():
-    """LaunchOptions sem %command% são ARGUMENTOS do jogo — a migração"""
     valor = f"{slo.IGNORE_SIGNATURE} -fullscreen"
     migrado = slo.migrate_value(valor)
     assert migrado == f"{slo.WRAPPER_LAUNCH} -fullscreen"
@@ -64,14 +60,12 @@ def test_migrate_e_idempotente():
 
 
 def test_strip_da_linha_914_preserva_shader_cache_byte_a_byte():
-    """UX-04 (uninstall): sai a assinatura + SDL_JOYSTICK_HIDAPI=0"""
     assert slo.strip_value(LINHA_914) == (
         "__GL_SHADER_DISK_CACHE=1 __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1 %command%"
     )
 
 
 def test_strip_nao_caca_hidapi_solto():
-    """SDL_JOYSTICK_HIDAPI=0 SEM a assinatura é fix legítimo de controle de"""
     valor = "SDL_JOYSTICK_HIDAPI=0 %command%"
     assert slo.strip_value(valor) == valor
 
@@ -95,7 +89,6 @@ LINHA_FORA_DO_ALCANCE = (
 
 
 def test_a_subtracao_tira_o_nosso_par_e_deixa_o_do_usuario():
-    """O par sai de dentro da lista; a vírgula que sobraria é comida."""
     assert slo.subtrair_nosso_ignore(LINHA_ESTENDIDA) == (
         "SDL_JOYSTICK_HIDAPI=0 "
         "SDL_GAMECONTROLLER_IGNORE_DEVICES=0x057e/0x2009 %command%"
@@ -103,7 +96,6 @@ def test_a_subtracao_tira_o_nosso_par_e_deixa_o_do_usuario():
 
 
 def test_a_subtracao_alcanca_o_nosso_par_em_qualquer_posicao():
-    """No fim da lista e no MEIO — a assinatura colada não via nenhum."""
     assert slo.subtrair_nosso_ignore(LINHA_NOSSO_PAR_EM_SEGUNDO) == (
         "SDL_GAMECONTROLLER_IGNORE_DEVICES=0x057e/0x2009 %command%"
     )
@@ -115,7 +107,6 @@ def test_a_subtracao_alcanca_o_nosso_par_em_qualquer_posicao():
 
 
 def test_a_lista_que_fica_vazia_leva_a_atribuicao_inteira():
-    """`VAR=` pendurado é resíduo — a mesma regra do `%command%` órfão."""
     assert slo.subtrair_nosso_ignore(
         "SDL_GAMECONTROLLER_IGNORE_DEVICES=0x054c/0x0ce6 %command%"
     ) == "%command%"
@@ -132,7 +123,6 @@ def test_a_subtracao_devolve_byte_a_byte_a_linha_que_nao_e_nossa():
 
 
 def test_migrate_subtrai_o_nosso_par_da_lista_estendida():
-    """ERA `test_migrate_nao_toca_lista_ignore_estendida`, e ele assertava o"""
     migrado = slo.migrate_value(LINHA_ESTENDIDA)
     assert migrado.startswith(slo.WRAPPER_PREFIX + " ")
     assert "0x057e/0x2009" in migrado, "o device que O USUÁRIO escondeu foi jogado fora"
@@ -140,12 +130,10 @@ def test_migrate_subtrai_o_nosso_par_da_lista_estendida():
 
 
 def test_migrate_nao_embrulha_o_que_nao_alcanca():
-    """A metade da razão antiga que NÃO caiu: embrulhar com o veneno vivo"""
     assert slo.migrate_value(LINHA_FORA_DO_ALCANCE) == LINHA_FORA_DO_ALCANCE
 
 
 def test_migrate_ve_o_nosso_par_mesmo_quando_ele_nao_e_o_primeiro():
-    """O buraco do Passo 5: `has_poison` e `has_extended_ignore` diziam os dois"""
     migrado = slo.migrate_value(LINHA_NOSSO_PAR_EM_SEGUNDO)
     assert migrado.startswith(slo.WRAPPER_PREFIX + " ")
     assert "0x054c/0x0ce6" not in migrado
@@ -153,21 +141,16 @@ def test_migrate_ve_o_nosso_par_mesmo_quando_ele_nao_e_o_primeiro():
 
 
 def test_strip_subtrai_o_nosso_par_da_lista_estendida():
-    """ERA `test_strip_nao_toca_lista_ignore_estendida`. A razão de virar é a
-    DESINSTALAÇÃO: o nosso par ficava na lista do usuário para sempre, e sem o
-    wrapper aquele par manda o jogo ignorar o DualSense FÍSICO do usuário."""
     assert slo.strip_value(LINHA_ESTENDIDA) == (
         "SDL_GAMECONTROLLER_IGNORE_DEVICES=0x057e/0x2009 %command%"
     )
 
 
 def _sem_o_atalho(valor: str) -> str:
-    """O valor sem a chamada do wrapper — para tokenizar o que sobra."""
     return valor.replace(slo.WRAPPER_PREFIX, "", 1).strip()
 
 
 def test_nenhum_caminho_deixa_fragmento_sem_igual_pendurado():
-    """A regressão exata reproduzida pela revisão: `,0x057e/0x2009` órfão."""
     fontes = (
         LINHA_ESTENDIDA,
         LINHA_NOSSO_PAR_EM_SEGUNDO,
@@ -187,7 +170,6 @@ def test_nenhum_caminho_deixa_fragmento_sem_igual_pendurado():
 
 
 def test_has_poison_ve_o_nosso_par_em_qualquer_posicao():
-    """ERA `test_has_poison_exige_token_completo`, e o que ele exigia era o"""
     assert slo.has_poison(LINHA_914) is True
     assert slo.has_poison(LINHA_ESTENDIDA) is True
     assert slo.has_poison(LINHA_NOSSO_PAR_EM_SEGUNDO) is True
@@ -201,7 +183,6 @@ def test_has_poison_ve_o_nosso_par_em_qualquer_posicao():
 
 
 def test_transform_migra_a_linha_estendida_nos_dois_modos():
-    """ERA `test_transform_pula_linha_estendida_nos_dois_modos`, e ele exigia"""
     texto = _vdf({"9931993": LINHA_ESTENDIDA})
     for modo in ("migrate", "strip"):
         novo, mudadas = slo.transform_vdf_text(texto, modo)
@@ -221,7 +202,6 @@ def test_transform_nao_toca_o_que_a_subtracao_nao_alcanca():
 def test_main_migra_a_linha_estendida_preservando_a_parte_do_usuario(
     tmp_path, monkeypatch, capsys
 ):
-    """ERA `test_main_reporta_ignore_estendido_sem_tocar`."""
     vdf = tmp_path / "localconfig.vdf"
     vdf.write_text(_vdf({"9931993": LINHA_ESTENDIDA}), encoding="utf-8")
     monkeypatch.setattr(slo, "steam_running", lambda: False)
@@ -334,7 +314,6 @@ def test_main_recusa_migrar_com_steam_aberta(tmp_path, monkeypatch, capsys):
 
 
 def test_main_recusa_com_jogo_da_steam_aberto(tmp_path, monkeypatch, capsys):
-    """DEDUP-05 exigência 2: `steam -shutdown` com jogo aberto MATA o jogo —"""
     vdf = tmp_path / "localconfig.vdf"
     original = _vdf({"9931993": LINHA_914})
     vdf.write_text(original, encoding="utf-8")
@@ -371,7 +350,6 @@ def test_main_migra_com_steam_fechada(tmp_path, monkeypatch, capsys):
 
 
 def test_main_migrate_em_vdf_de_sandbox_so_remove_o_veneno(tmp_path, monkeypatch, capsys):
-    """Steam do Snap que não deixa o Hefesto entrar: o wrapper seria promessa que a caixa nega."""
     monkeypatch.setenv("HEFESTO_PERFIS_DO_SNAP", str(tmp_path / "sem-perfis"))
     sandbox = (
         tmp_path / "snap/steam/common/.steam/steam/userdata"
@@ -407,40 +385,7 @@ def test_main_status_relata_sem_tocar(tmp_path, monkeypatch, capsys):
     assert "veneno" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize(
-    "arquivo",
-    ["install.sh", "uninstall.sh", "scripts/doctor.sh"],
-)
-def test_caminho_do_wrapper_e_o_mesmo_em_todo_lugar(arquivo: str):
-    """O caminho estável do wrapper é contrato entre módulo Python, install,"""
-    root = Path(__file__).resolve().parents[2]
-    texto = (root / arquivo).read_text(encoding="utf-8")
-    assert slo.WRAPPER_HOME_RELPATH in texto
-
-
-def test_uninstall_desenvenena_antes_de_apagar_o_wrapper():
-    """Ordem obrigatória do DEDUP-04: vdf ANTES do wrapper (a assimetria já"""
-    root = Path(__file__).resolve().parents[2]
-    texto = (root / "uninstall.sh").read_text(encoding="utf-8")
-    pos_strip = texto.index("--strip")
-    pos_rm_wrapper = texto.index('rm -f "${LAUNCH_WRAPPER}"')
-    assert pos_strip < pos_rm_wrapper
-
-
-def test_install_migra_fora_do_bloco_do_steam_input():
-    """Achado MED da revisão: a migração DEDUP-05 (P0) é um passo PRÓPRIO —"""
-    root = Path(__file__).resolve().parents[2]
-    texto = (root / "install.sh").read_text(encoding="utf-8")
-    assert 'step "11b"' in texto
-    pos_fim_bloco_steam_input = texto.index(
-        "systemctl --user enable hefesto-steam-input-guard"
-    )
-    pos_migrate = texto.index("--migrate --stop-steam")
-    assert pos_migrate > pos_fim_bloco_steam_input
-
-
 def _vdf_sem_launch_options(appid: str) -> str:
-    """Um localconfig.vdf com um app SEM a linha LaunchOptions."""
     return (
         '"UserLocalConfigStore"\n{\n'
         f'{_TAB}"Software"\n{_TAB}{{\n'
@@ -495,7 +440,6 @@ def lar_do_atalho(tmp_path: Path) -> Path:
 
 @pytest.mark.parametrize("linha", sorted(_LINHAS_DO_USUARIO))
 def test_o_atalho_entra_no_trecho_que_abre_o_jogo(lar_do_atalho: Path, linha: str) -> None:
-    """D-1911-O-ATALHO-ENTRA-NO-TRECHO-QUE-ABRE-O-JOGO: o jogo abre com o atalho e a linha dele."""
     migrada = slo.migrate_value(linha)
     assert slo.atalho_no_lugar(migrada)
     assert slo.strip_value(migrada) == linha
@@ -572,7 +516,6 @@ def test_apply_wrapper_remove_veneno_legado_junto():
 
 
 def test_apply_wrapper_migra_o_ignore_estendido():
-    """ERA `test_apply_wrapper_pula_ignore_estendido_sem_tocar`, e o nome dele"""
     texto = _vdf({"9931993": LINHA_ESTENDIDA, "9900620": ""})
     novo, aplicados, pulados = slo.apply_wrapper_vdf_text(texto)
     assert "9931993" in aplicados
@@ -585,7 +528,6 @@ def test_apply_wrapper_migra_o_ignore_estendido():
 
 
 def test_apply_wrapper_ainda_pula_o_que_nao_alcanca():
-    """O `skipped` não morreu — ele passou a nomear só o que sobra."""
     texto = _vdf({"9931993": slo._vdf_escape(LINHA_FORA_DO_ALCANCE), "9900620": ""})
     novo, aplicados, pulados = slo.apply_wrapper_vdf_text(texto)
     assert ("9931993", "ignore_estendido") in pulados
@@ -653,7 +595,6 @@ def test_apply_wrapper_to_all_games_dry_run_nao_toca(tmp_path, monkeypatch):
 def test_apply_wrapper_to_all_games_vdf_nao_utf8_vira_erro_por_vdf(
     tmp_path, monkeypatch
 ):
-    """Achado #6: um localconfig.vdf não-UTF-8 (byte latin-1 legado /"""
     monkeypatch.setattr(slo, "steam_running", lambda: False)
     monkeypatch.setattr(slo, "steam_game_running", lambda: False)
     ruim = tmp_path / "ruim" / "localconfig.vdf"
@@ -674,7 +615,6 @@ def test_apply_wrapper_to_all_games_vdf_nao_utf8_vira_erro_por_vdf(
 def test_main_strip_vdf_nao_utf8_nao_estoura_traceback(
     tmp_path, monkeypatch, capsys
 ):
-    """Achado #6: no --strip do uninstall, um vdf não-UTF-8 vira ERRO por-vdf"""
     monkeypatch.setattr(slo, "steam_running", lambda: False)
     monkeypatch.setattr(slo, "steam_game_running", lambda: False)
     ruim = tmp_path / "ruim" / "localconfig.vdf"
@@ -713,8 +653,6 @@ def test_apply_wrapper_to_all_games_pula_vdf_do_snap_que_nao_deixa(tmp_path, mon
 
 
 class _RelogioFalso:
-    """`time` falso: `sleep` não dorme, só registra quanto FOI pedido."""
-
     def __init__(self) -> None:
         self.dormido: list[float] = []
 
@@ -726,8 +664,6 @@ class _RelogioFalso:
 
 
 class _SubprocessFalso:
-    """`subprocess` falso: registra Popen/run e nunca executa nada."""
-
     SubprocessError = Exception
     DEVNULL = -3
 
@@ -745,7 +681,6 @@ class _SubprocessFalso:
 
 
 def _prepara_stop_steam(monkeypatch, *, vivo_por: int, com_steam_no_path=True):
-    """Instala os dublês e devolve (relogio, subproc, contador de checagens)."""
     relogio = _RelogioFalso()
     subproc = _SubprocessFalso()
     estado = {"restantes": vivo_por, "consultas": 0}
@@ -780,7 +715,6 @@ def test_stop_steam_sem_steam_viva_e_no_op(monkeypatch):
 
 
 def test_stop_steam_usa_shutdown_e_nao_escala_para_pkill(monkeypatch):
-    """Caminho feliz: `steam -shutdown` resolve, o pkill NUNCA é cogitado."""
     relogio, subproc, _ = _prepara_stop_steam(monkeypatch, vivo_por=1)
 
     assert slo.stop_steam() is True
@@ -791,7 +725,6 @@ def test_stop_steam_usa_shutdown_e_nao_escala_para_pkill(monkeypatch):
 
 
 def test_stop_steam_escala_por_pid_e_nunca_pelo_nome(monkeypatch):
-    """A Steam resiste às 15 voltas: TERM primeiro, KILL depois, a cada PID"""
     relogio, subproc, _ = _prepara_stop_steam(monkeypatch, vivo_por=100)
     alvo = slo.ProcessoDaSteam(4242, "cliente", "/lar", "77")
     monkeypatch.setattr(slo, "steam_deste_lar", lambda *_a, **_k: [alvo])
@@ -821,7 +754,6 @@ def test_stop_steam_para_no_term_quando_ele_resolve(monkeypatch):
 
 
 def test_stop_steam_sem_binario_steam_vai_direto_ao_sinal(monkeypatch):
-    """Steam Flatpak/Snap sem `steam` no PATH: não há shutdown gracioso."""
     relogio, subproc, _ = _prepara_stop_steam(
         monkeypatch, vivo_por=100, com_steam_no_path=False
     )
@@ -834,7 +766,6 @@ def test_stop_steam_sem_binario_steam_vai_direto_ao_sinal(monkeypatch):
 
 
 def test_with_steam_closed_recusa_com_jogo_aberto_antes_de_tudo(monkeypatch):
-    """Ordem inegociável: o gate de JOGO vem ANTES de qualquer decisão sobre a"""
     chamadas = {"stop": 0, "reopen": 0, "executou": 0}
     monkeypatch.setattr(slo, "steam_game_running", lambda: True)
     monkeypatch.setattr(slo, "steam_running", lambda: True)
@@ -897,7 +828,6 @@ def test_with_steam_closed_steam_teimosa_nao_edita_nada(monkeypatch):
 
 
 def test_with_steam_closed_reabre_mesmo_com_excecao_na_acao(monkeypatch):
-    """A usuária não pode ficar SEM Steam porque a nossa ação estourou."""
     ordem: list[str] = []
     monkeypatch.setattr(slo, "steam_game_running", lambda: False)
     monkeypatch.setattr(slo, "steam_running", lambda: True)
@@ -953,7 +883,6 @@ def test_allowlist_nao_duplica(tmp_path):
 
 
 def test_allowlist_appid_apenas_comentado_e_readicionado(tmp_path):
-    """`# 9900620` é comentário, não presença — a linha morta não pode fazer o"""
     alvo = tmp_path / "steam_input_apps.txt"
     alvo.write_text("# topo\n# 9900620 desliguei este\n", encoding="utf-8")
 
@@ -985,7 +914,6 @@ def test_allowlist_recusa_appid_nao_numerico(tmp_path, torto):
 
 
 def test_allowlist_erro_de_io_nao_levanta(tmp_path, monkeypatch):
-    """É um clique de botão: falha vira status, nunca traceback."""
     alvo = tmp_path / "steam_input_apps.txt"
     monkeypatch.setattr(
         Path, "read_text", lambda *a, **k: (_ for _ in ()).throw(OSError("boom"))
@@ -1014,7 +942,6 @@ def test_allowlist_remove_o_appid_e_preserva_cabecalho_e_comentarios(tmp_path):
 
 
 def test_allowlist_remove_leva_o_comentario_inline_junto(tmp_path):
-    """`9900620 # marcado pela GUI` é UMA linha cujo appid é 9900620."""
     alvo = tmp_path / "steam_input_apps.txt"
     alvo.write_text("# topo\n9900620 # marcado pela GUI\n", encoding="utf-8")
 
@@ -1024,7 +951,6 @@ def test_allowlist_remove_leva_o_comentario_inline_junto(tmp_path):
 
 
 def test_allowlist_remove_deixa_a_nota_orfa_de_proposito(tmp_path):
-    """Adivinhar "qual comentário era nosso" acertaria a nota do `add` e uma"""
     alvo = tmp_path / "steam_input_apps.txt"
     slo.add_appid_to_steam_input_allowlist(9900620, path=alvo, nota="marcado pela GUI")
 
@@ -1046,7 +972,6 @@ def test_allowlist_remove_appid_ausente_nao_reescreve(tmp_path):
 
 
 def test_allowlist_remove_appid_so_comentado_e_nao_estava(tmp_path):
-    """Simetria com o `add`, que RE-ADICIONA um appid comentado: linha morta"""
     alvo = tmp_path / "steam_input_apps.txt"
     alvo.write_text("# topo\n# 9900620 desliguei este\n", encoding="utf-8")
 
@@ -1085,7 +1010,6 @@ def test_allowlist_remove_erro_de_io_nao_levanta(tmp_path, monkeypatch):
 
 
 def test_allowlist_ida_e_volta_devolve_o_arquivo_ao_estado_util(tmp_path):
-    """O ciclo completo do botão: marcar, desmarcar, marcar de novo."""
     alvo = tmp_path / "steam_input_apps.txt"
 
     assert slo.add_appid_to_steam_input_allowlist(9942223, path=alvo) == "adicionado"

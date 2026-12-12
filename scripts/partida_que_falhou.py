@@ -45,13 +45,11 @@ _SEGURA_O_TERMINAL = (
 
 
 def caminho_do_estado() -> Path:
-    """O arquivo do motivo, na pasta de estado de quem roda."""
     base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
     return Path(base) / NOME_DO_PRODUTO / NOME_DO_ARQUIVO
 
 
 def gravar(motivo: str) -> Path:
-    """Grava o motivo (uma linha, sem quebra no meio) e devolve o caminho."""
     alvo = caminho_do_estado()
     alvo.parent.mkdir(parents=True, exist_ok=True)
     linha = " ".join(motivo.split())
@@ -62,7 +60,6 @@ def gravar(motivo: str) -> Path:
 
 
 def ler() -> str | None:
-    """O motivo gravado, ou None se a partida não falhou (ou o arquivo está vazio)."""
     try:
         texto = caminho_do_estado().read_text(encoding="utf-8").strip()
     except (OSError, UnicodeDecodeError):
@@ -71,24 +68,20 @@ def ler() -> str | None:
 
 
 def limpar() -> None:
-    """Apaga o motivo: a venv voltou sã."""
     with contextlib.suppress(FileNotFoundError):
         caminho_do_estado().unlink()
 
 
 def instalador(raiz: str | Path) -> Path:
-    """O `install.sh` da árvore que falhou."""
     return Path(raiz) / "install.sh"
 
 
 def comando_a_copiar(raiz: str | Path) -> str:
-    """O comando que o «Reinstalar» copia quando não há terminal."""
     return shlex.quote(str(instalador(raiz)))
 
 
 def linha_do_terminal(raiz: str | Path,
                       procurar: Callable[[str], str | None] = shutil.which) -> list[str] | None:
-    """O primeiro terminal de `TERMINAIS` que existe, rodando o instalador; None sem nenhum."""
     for nome, antes in TERMINAIS:
         caminho = procurar(nome)
         if caminho:
@@ -98,7 +91,6 @@ def linha_do_terminal(raiz: str | Path,
 
 
 def tomar_a_vez() -> IO[str] | None:
-    """A trava da janela única; None quando outra janela da partida já está de pé."""
     pasta = Path(os.environ.get("XDG_RUNTIME_DIR") or caminho_do_estado().parent)
     pasta.mkdir(parents=True, exist_ok=True)
     trava = (pasta / NOME_DA_VEZ).open("a", encoding="utf-8")
@@ -113,7 +105,6 @@ def tomar_a_vez() -> IO[str] | None:
 def montar_a_janela(raiz: str | Path, motivo: str, *,
                     procurar: Callable[[str], str | None] = shutil.which,
                     abrir: Callable[..., Any] = subprocess.Popen) -> tuple[Any, dict[str, Any]]:
-    """A janela e as peças (`frase`, `reinstalar`, `fechar`), sem rodar o laço do GTK."""
     import gi
 
     gi.require_version("Gtk", "3.0")
@@ -167,7 +158,6 @@ def montar_a_janela(raiz: str | Path, motivo: str, *,
 
 
 def mostrar_a_janela(raiz: str | Path, motivo: str) -> int:
-    """Mostra a janela até o fim; sai 0 sem abrir se outra já está de pé, 1 sem GTK."""
     vez = tomar_a_vez()
     if vez is None:
         return 0

@@ -1,5 +1,3 @@
-"""O diário da vigia diz o que mede: a escrita, e não a lâmpada."""
-
 from __future__ import annotations
 
 import asyncio
@@ -30,8 +28,6 @@ UNIQ_3 = "aabbcc123403"
 
 
 class _Mesa:
-    """O /proc e o /dev de mentira: a Steam segura os dois físicos."""
-
     def __init__(self) -> None:
         self.donos = {NO_2: [STEAM], NO_3: [STEAM]}
 
@@ -52,8 +48,6 @@ class _Mesa:
 
 
 class _Controle:
-    """Como o backend responde: a chave é a DELE (com dois-pontos), e o valor é"""
-
     def __init__(self) -> None:
         self.reescritos: list[list[str]] = []
 
@@ -117,7 +111,6 @@ def _rodar(daemon: SimpleNamespace, passos: int) -> list[dict[str, Any]]:
 
 
 def test_o_diario_diz_escrita_aceita_e_o_nascimento_condenado() -> None:
-    """A mesa das 09:32, com um condenado (o P3 aqui)."""
     daemon = _daemon(_Controle(), _cartorio(UNIQ_3))
     registros = _rodar(daemon, 1)
     eventos = [r["event"] for r in registros]
@@ -134,14 +127,12 @@ def test_sem_condenado_o_campo_nao_aparece() -> None:
 
 
 def test_o_condenado_continua_sendo_reescrito() -> None:
-    """O P2 de 25/09: condenado, e com a barra na cor do Hefesto."""
     controle = _Controle()
     _rodar(_daemon(controle, _cartorio(UNIQ_2, UNIQ_3)), 3)
     assert controle.reescritos == [[UNIQ_2, UNIQ_3]] * 3
 
 
 def test_nenhum_endereco_inteiro_no_diario() -> None:
-    """As duas grafias do mesmo controle saíam inteiras; a máscara zera 4 e 5."""
     daemon = _daemon(_Controle(), _cartorio(UNIQ_3))
     texto = repr(_rodar(daemon, 1))
     for inteiro in ("12:34", "1234", UNIQ_2, UNIQ_3):
@@ -152,7 +143,6 @@ def test_nenhum_endereco_inteiro_no_diario() -> None:
 
 
 def test_o_sequestro_longo_deixa_prova_nos_marcos() -> None:
-    """Doze segundos de Steam segurando: UMA linha aos dez, por nó."""
     registros = _rodar(_daemon(_Controle(), _cartorio()), 12)
     segue = [r for r in registros if r["event"] == "sequestro_segue"]
     assert sorted(r["no"] for r in segue) == [NO_2, NO_3], segue
@@ -168,7 +158,6 @@ def _alvo_do_radio() -> Instancia:
 
 
 def test_o_carimbo_nao_afirma_a_lampada_pelas_duas_portas() -> None:
-    """A razão do condenado dizia «a barra não obedece, e só a reconexão devolve»."""
     alvo = _alvo_do_radio()
     pelo_diario = sdb.veredito_do_nascimento(
         instancias=[alvo],

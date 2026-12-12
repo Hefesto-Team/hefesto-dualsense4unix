@@ -1,4 +1,3 @@
-"""Testes dos backends de detecção de janela."""
 from __future__ import annotations
 
 import types
@@ -15,8 +14,6 @@ class _FakeProperty:
 
 
 class _FakeGameWin:
-    """Janela de jogo VIVA apontada pelo `_NET_ACTIVE_WINDOW` rançoso."""
-
     def get_wm_class(self) -> tuple[str, str]:
         return ("ficticio07", "steam_app_9931993")
 
@@ -42,8 +39,6 @@ class _FakeFocusReply:
 
 
 class _FakeWindowHandle:
-    """python-xlib devolve `focus` como objeto Window com `.id` no caminho"""
-
     def __init__(self, wid: int) -> None:
         self.id = wid
 
@@ -67,7 +62,6 @@ class _FakeXDisplay:
 
 
 def _xlib_backend_with(display: _FakeXDisplay) -> xlib.XlibBackend:
-    """XlibBackend já 'conectado' ao display fake (pula _ensure_connected)."""
     backend = xlib.XlibBackend()
     backend._display = display
     backend._connected = True
@@ -78,7 +72,6 @@ def _xlib_backend_with(display: _FakeXDisplay) -> xlib.XlibBackend:
 def test_focus_gate_focus_zero_int_retorna_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """foco == 0 (int, X.NONE) + _NET_ACTIVE_WINDOW apontando janela VIVA de"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
     backend = _xlib_backend_with(_FakeXDisplay(focus=0))
     assert backend.get_active_window_info() is None
@@ -87,7 +80,6 @@ def test_focus_gate_focus_zero_int_retorna_none(
 def test_focus_gate_focus_zero_como_objeto_window_retorna_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Mesmo gate com `focus` vindo como objeto Window de id 0 — a"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
     backend = _xlib_backend_with(_FakeXDisplay(focus=_FakeWindowHandle(0)))
     assert backend.get_active_window_info() is None
@@ -96,7 +88,6 @@ def test_focus_gate_focus_zero_como_objeto_window_retorna_none(
 def test_focus_gate_pointer_root_retorna_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """PointerRoot (1) também é tratado como sem-foco. Tradeoff DECLARADO da"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
     backend = _xlib_backend_with(_FakeXDisplay(focus=1))
     assert backend.get_active_window_info() is None
@@ -105,7 +96,6 @@ def test_focus_gate_pointer_root_retorna_none(
 def test_focus_valido_mantem_comportamento_atual(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Foco numa janela X válida → caminho feliz intocado: a leitura via"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
     backend = _xlib_backend_with(
         _FakeXDisplay(focus=_FakeWindowHandle(0x1200007))
@@ -121,7 +111,6 @@ def test_focus_valido_mantem_comportamento_atual(
 def test_focus_gate_loga_uma_vez_por_episodio(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O gate roda no poll de 2 Hz do autoswitch — loga 1x por episódio"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
     eventos: list[str] = []
     monkeypatch.setattr(
@@ -142,8 +131,6 @@ def test_focus_gate_loga_uma_vez_por_episodio(
 
 
 class _DisplayMorto:
-    """Display cuja conexão morreu: toda consulta levanta ConnectionClosedError."""
-
     def __init__(self, exc: Exception | None = None) -> None:
         from Xlib.error import ConnectionClosedError
 
@@ -172,7 +159,6 @@ def test_conexao_morta_derruba_o_display_na_primeira_falha(
 
 
 def test_erro_pontual_nao_custa_a_conexao_viva() -> None:
-    """Um erro não-reconhecido isolado (BadWindow e afins) NÃO derruba o"""
     backend = _xlib_backend_with(_FakeXDisplay(focus=0))
     backend._display = _DisplayMorto(exc=RuntimeError("BadWindow pontual"))
 
@@ -193,7 +179,6 @@ def test_falhas_consecutivas_derrubam_o_display() -> None:
 
 
 def test_leitura_util_zera_o_contador_de_falhas() -> None:
-    """Falha pontual intercalada com leitura boa nunca acumula até o drop."""
     backend = _xlib_backend_with(_FakeXDisplay(focus=_FakeWindowHandle(0x1200007)))
     vivo = backend._display
 
@@ -210,7 +195,6 @@ def test_leitura_util_zera_o_contador_de_falhas() -> None:
 def test_apos_o_drop_uma_conexao_nova_volta_a_ler(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O ciclo completo do achado: conexão morre → drop → o tick seguinte"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
     monkeypatch.setenv("DISPLAY", ":1")
     backend = _xlib_backend_with(_FakeXDisplay(focus=0))
@@ -232,7 +216,6 @@ def test_apos_o_drop_uma_conexao_nova_volta_a_ler(
 def test_reconexao_falhada_respeita_o_backoff(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Com o X ainda fora do ar, a reconexão tenta 1x e respeita o backoff —"""
     monkeypatch.setenv("DISPLAY", ":1")
     backend = _xlib_backend_with(_FakeXDisplay(focus=0))
     backend._display = _DisplayMorto()
@@ -282,8 +265,6 @@ ROOT_ID = 0x1
 
 
 class _FakeXWin:
-    """Janela do fake: id, WM_CLASS opcional, pai opcional, título e pid."""
-
     def __init__(
         self,
         wid: int,
@@ -313,8 +294,6 @@ class _FakeXWin:
 
 
 class _FakeRootWin(_FakeXWin):
-    """Raiz: guarda o `_NET_ACTIVE_WINDOW` que o backend consulta."""
-
     def __init__(self, net_active: int) -> None:
         super().__init__(ROOT_ID)
         self._net_active = net_active
@@ -324,8 +303,6 @@ class _FakeRootWin(_FakeXWin):
 
 
 class _FakeArvoreDisplay:
-    """Display com árvore X de verdade (pais/filhos) e `_NET_ACTIVE_WINDOW`."""
-
     def __init__(self, *, foco: int, janelas: dict[int, _FakeXWin], net_active: int):
         self._foco = foco
         self._janelas = janelas
@@ -356,7 +333,6 @@ def _backend_arvore(display: _FakeArvoreDisplay) -> xlib.XlibBackend:
 def test_foco_em_filha_sobe_ate_o_top_level(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O servidor X entrega o foco à janela-filha do toolkit, dentro do frame"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "mmj-bin")
     topo = _FakeXWin(
         0x400001,
@@ -385,7 +361,6 @@ def test_foco_em_filha_sobe_ate_o_top_level(
 def test_desacordo_medido_ao_vivo_retorna_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O caso EXATO da medição: GUI do Hefesto com o foco, `_NET_ACTIVE_WINDOW`"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "python3")
     gui = _FakeXWin(
         FOCO_MEDIDO, wm_class=("main.py", "Main.py"), title="Hefesto", pid=7
@@ -403,7 +378,6 @@ def test_desacordo_medido_ao_vivo_retorna_none(
 def test_foco_sem_top_level_na_arvore_retorna_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Subida esgota a árvore sem achar WM_CLASS nenhum (janela override-redirect,"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "x")
     orfa = _FakeXWin(0x500001, parent=None)
     display = _FakeArvoreDisplay(
@@ -414,7 +388,6 @@ def test_foco_sem_top_level_na_arvore_retorna_none(
 
 
 def test_net_active_ausente_retorna_none(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sem `_NET_ACTIVE_WINDOW` não há corroboração — degrada para None, como"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "x")
     topo = _FakeXWin(0x600001, wm_class=("a", "steam_app_9931993"))
     display = _FakeArvoreDisplay(
@@ -425,7 +398,6 @@ def test_net_active_ausente_retorna_none(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_subida_para_na_raiz(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A raiz não é janela de aplicação nenhuma: chegar à raiz é 'não sei',"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "x")
     filha = _FakeXWin(0x700001)
     display = _FakeArvoreDisplay(
@@ -439,7 +411,6 @@ def test_subida_para_na_raiz(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_profundidade_maxima_barra_arvore_patologica(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Cadeia sem fim (ou ciclo) não pode travar o tick de 2 Hz do autoswitch."""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "x")
     a = _FakeXWin(0x800001)
     b = _FakeXWin(0x800002, parent=a)
@@ -454,7 +425,6 @@ def test_profundidade_maxima_barra_arvore_patologica(
 def test_log_do_desacordo_uma_vez_por_episodio(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O poll é de 2 Hz e a GUI aberta em cima do jogo dura minutos — 1 log por"""
     monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "x")
     eventos: list[str] = []
     monkeypatch.setattr(xlib.logger, "info", lambda evt, **kw: eventos.append(evt))

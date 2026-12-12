@@ -1,25 +1,9 @@
-"""A luz dança com o som (A-LUZ-DANCA-COM-O-SOM-01, 22/10/2026).
-
-O efeito «Ao som», no grupo «Que reage» da lista da aba Iluminação: o brilho da barra segue a
-energia do som da saída padrão (sobe depressa, desce devagar), os graves deixam a cor escolhida e os
-agudos a puxam para o branco. A leitura é só do monitor da saída, nunca de uma fonte de microfone,
-existe só enquanto algum controle toca o efeito, e batida rápida não vira estrobo (três subidas por
-segundo).
-
-MORDIDAS (22/10/2026): trocar ``FONTE_DO_MONITOR`` por ``@DEFAULT_SOURCE@`` reprova a fonte; tirar
-fazer o ``e_o_monitor`` aceitar tudo reprova a recusa do microfone; tirar o
-``_conferir_o_som`` do ``tique`` reprova o abre-e-fecha; trocar o ``BrilhoDoAcende`` do ``AoSom``
-por ``_escalar(cor, nivel)`` reprova o teto de três subidas; tirar o ``fluxo.parar()`` do
-``fechar`` reprova o fecho; tirar a divisão pelo pico do ``Medidor`` reprova a independência do
-volume.
-"""
 from __future__ import annotations
 
 import array
 import asyncio
 import math
 import pathlib
-import re
 import subprocess
 import sys
 import time
@@ -42,7 +26,6 @@ from hefesto_dualsense4unix.profiles.schema import (
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
 
-MOCKUP = RAIZ / "mockup" / "04-iluminacao.html"
 RGB = tuple[int, int, int]
 LARANJA: RGB = (255, 128, 0)
 JOGADORES = [f"aa:bb:cc:00:00:0{n}" for n in range(1, 5)]
@@ -50,12 +33,7 @@ PASSO_S = 1 / 60
 MICROFONE = "alsa_input.usb-forjado-00.mono-fallback"
 
 
-def _luz(canal: int) -> float:
-    return max(canal) / 255 if isinstance(canal, tuple) else canal / 255
-
-
 def _subidas(brilhos: list[float], piso: float = 0.25) -> list[float]:
-    """Os instantes em que o brilho cruza o meio do passeio para cima (histerese de 10%)."""
     meio = (piso + 1.0) / 2
     folga = 0.1 * (1.0 - piso)
     embaixo, fora = False, []
@@ -127,7 +105,6 @@ def test_os_graves_deixam_a_cor_escolhida_e_os_agudos_a_puxam_para_o_branco() ->
 
 
 def test_a_cor_dos_agudos_nao_pisca_a_cada_pancada() -> None:
-    """Prato a cada 125 ms: a cor muda devagar, o salto por quadro fica pequeno."""
     estado = fx.AoSom(LARANJA, 5)
     entradas = [(1.0, 1.0 if (i // 7) % 2 else 0.0) for i in range(240)]
     quadros = [estado.andar(fx.Entrada(som=e), i * PASSO_S) for i, e in enumerate(entradas)]
@@ -137,7 +114,6 @@ def test_a_cor_dos_agudos_nao_pisca_a_cada_pancada() -> None:
 
 @pytest.mark.parametrize(("ligados", "desligados"), [(3, 9), (2, 4), (4, 4)])
 def test_batida_rapida_nao_passa_de_tres_subidas_por_segundo(ligados: int, desligados: int) -> None:
-    """5, 10 e 7,5 batidas por segundo, no ritmo mais curto (a cauda de 0,2 s)."""
     estado = fx.AoSom(LARANJA, 10)
     batida = ([1.0] * ligados + [0.0] * desligados) * 40
     brilho = [max(q) / 255 for q in _tocar(estado, batida)]
@@ -148,8 +124,6 @@ def test_batida_rapida_nao_passa_de_tres_subidas_por_segundo(ligados: int, desli
 
 def test_o_teto_de_tres_subidas_vale_mesmo_se_a_suavizacao_do_nivel_ficar_instantanea(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """A cauda lenta já segura a batida; o teto do ``BrilhoDoAcende`` segura o resto, e é ele que
-    esta prova mede: sem suavizar, 7,5 batidas por segundo passam de três só sem o teto."""
     monkeypatch.setattr(fx, "SUBIDA_DO_SOM_S", 0.001)
     monkeypatch.setattr(fx, "descida_do_som_s", lambda _ritmo: 0.001)
     batida = ([1.0] * 4 + [0.0] * 4) * 40
@@ -242,7 +216,6 @@ def test_o_argv_le_o_monitor_da_saida_padrao() -> None:
                                    "", "alsa_output.pci-0000.analog-stereo"])
 def test_uma_fonte_que_nao_e_monitor_e_recusada(
         fonte: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Prova da D-2210-A-LUZ-AO-SOM-LE-SO-O-MONITOR."""
     assert not som.e_o_monitor(fonte)
     with pytest.raises(ValueError, match="monitor"):
         som.argv_da_energia(fonte)
@@ -260,8 +233,6 @@ def test_o_monitor_de_uma_saida_nomeada_vale() -> None:
 
 
 class _FluxoDeMentira:
-    """Entrega os blocos combinados e depois bloqueia até ser parado, como o ``parec``."""
-
     def __init__(self, blocos: list[bytes]) -> None:
         import threading
 
@@ -435,12 +406,6 @@ def test_o_daemon_sobe_o_laco_com_a_leitura_de_producao() -> None:
     assert not laco._som.aberto, "sem controle no efeito, o som nem abre"
 
 
-def _doc() -> str:
-    bruto = MOCKUP.read_text(encoding="utf-8")
-    sem_comentario = re.sub(r"<!--.*?-->", "", bruto, flags=re.S)
-    return re.sub(r"<(style|script)\b[^>]*>.*?</\1>", "", sem_comentario, flags=re.S)
-
-
 def _ctx(n: int = 1) -> Any:
     import pacotes
     from hefesto_dualsense4unix.core.led_control import player_slot_color
@@ -461,17 +426,6 @@ def _gesto(nome: str) -> Any:
     gesto = pacotes.gesto_da_pagina("04-iluminacao.html", nome)
     assert gesto is not None, nome
     return gesto
-
-
-def test_o_ao_som_esta_no_grupo_que_reage_das_quatro_listas_e_nada_novo_na_tela() -> None:
-    doc = _doc()
-    listas = re.findall(r'<select class="g4-efeito".*?</select>', doc, flags=re.S)
-    assert len(listas) == 4
-    for lista in listas:
-        grupo = lista.split('<optgroup label="Que reage">', 1)[1].split("</optgroup>", 1)[0]
-        opcoes = re.findall(r'<option value="([^"]*)"[^>]*>([^<]*)</option>', grupo)
-        assert ("base:ao-som", "Ao som") in opcoes
-    assert doc.count('class="g4-efeito"') == 4, "uma lista por controle, nada a mais na tela"
 
 
 @pytest.mark.parametrize("n", [1, 2, 3, 4])

@@ -1,4 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix gamepad steam-input ...` — o desfazer."""
 from __future__ import annotations
 
 import contextlib
@@ -18,7 +17,6 @@ console = Console()
 
 
 def _entradas() -> list[tuple[str, str | None]]:
-    """A allowlist como `[(appid, nome ou None)]`, na ordem do arquivo."""
     from hefesto_dualsense4unix.integrations.steam_launch_options import (
         parse_steam_input_allowlist,
         steam_input_allowlist_path,
@@ -33,12 +31,10 @@ def _entradas() -> list[tuple[str, str | None]]:
 
 
 def _rotulo(appid: str, nome: str | None) -> str:
-    """Uma linha por jogo, com nome — o formato que a sprint pediu."""
     return f"{escape(nome)} (appid {appid})" if nome else f"appid {appid} (não instalado)"
 
 
 def _resolver(alvo: str, entradas: list[tuple[str, str | None]]) -> str | None:
-    """Traduz o que a pessoa digitou em appid. `None` = não deu para decidir."""
     bruto = alvo.strip()
     if bruto.isdigit():
         return bruto
@@ -63,7 +59,6 @@ def _resolver(alvo: str, entradas: list[tuple[str, str | None]]) -> str | None:
 
 
 def _avisar_daemon() -> None:
-    """Faz a mudança valer agora, sem reiniciar nada (best-effort)."""
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.app.ipc_bridge import (
             _run_call,

@@ -1,7 +1,4 @@
 name: Páginas
-
-# A página do produto sai do README e das fotos das abas: `scripts/github/montar_pagina.py` monta a
-# pasta `_site`, e o GitHub Pages a publica. Só o `main` publica, para a página mostrar a versão lançada.
 on:
   push:
     branches: [main]

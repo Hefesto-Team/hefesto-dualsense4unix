@@ -1,14 +1,3 @@
-"""O tema de uma modificação: troca tokens do ``:root`` (só se o texto continua legível) e escolhe
-o lado dos botões da janela.
-
-A folha é UM bloco ``:root{…}`` só com cores por extenso, dos tokens de :data:`TOKENS_DA_CASA` e das
-categorias da aba Conexões; os plásticos ficam fora. Texto passa de 4,5:1 e acento de 3:1 contra
-cada fundo (``docs/research/o-porque-dos-modulos.md``, «O tema de cores»). O bloco ``tema`` traz a
-cor (``folha``/``arquivo``), o lado (``botoes``) ou os dois, cada um ligável a uma opção ``ligado``;
-ou os liga a uma ``escolha`` (``folhas_por_escolha``, ``importados_por_escolha``,
-``lados_por_escolha``). O destaque (``--green``) passa pela mesma régua; a logo importada é dado
-da pessoa e vem de ``mods/importados.py``.
-"""
 from __future__ import annotations
 
 import re
@@ -20,7 +9,7 @@ from typing import Any
 from hefesto_dualsense4unix.mods import meu_css
 
 PAGINA_DOS_TOKENS = (Path(__file__).resolve().parent.parent / "interface"
-                     / "paginas"  # (noqa-acento)
+                     / "paginas"
                      / "01-jogar.html")
 
 LADOS_DOS_BOTOES = ("esquerda", "direita")
@@ -72,8 +61,6 @@ _POSICAO_DA_PARADA = re.compile(r"\s(\d{1,3}%)\Z")
 
 
 class TemaRecusadoError(ValueError):
-    """O tema não serve; ``frase`` é a linha que a pessoa lê."""
-
     def __init__(self, frase: str) -> None:
         super().__init__(frase)
         self.frase = frase
@@ -81,21 +68,12 @@ class TemaRecusadoError(ValueError):
 
 @dataclass(frozen=True)
 class TemaAceito:
-    """O tema que passou: os tokens e a folha que a janela põe por cima da da casa."""
-
     tokens: dict[str, str]
     folha: str
 
 
 @dataclass(frozen=True)
 class TemaDaCasa:
-    """O tema ligado agora: ``folha`` vazia sem tema; ``recusa`` diz por que o ligado não vale.
-
-    ``botoes`` é o lado que a extensão ligada escolhe (``esquerda`` ou ``direita``); vazio deixa o
-    lado do sistema. ``css`` é o CSS de quem usa (``meu_css.py``), já pronto para ir por cima da
-    ``folha``; ``css_de`` é a extensão dele e ``recusa_do_css`` diz por que não vale.
-    """
-
     folha: str = ""
     de: str = ""
     recusa: str = ""
@@ -113,8 +91,6 @@ def token_permitido(nome: str) -> bool:
 
 
 def _sem_comentario(texto: str) -> str:
-    """O texto sem os ``/* … */``; o que abre e não fecha fica. Cada trecho se varre uma vez: o
-    tema importado é entrada de quem usa, e um ``/*`` repetido não pode custar quadrático."""
     pedacos: list[str] = []
     i = 0
     while (abre := texto.find("/*", i)) >= 0:
@@ -128,14 +104,11 @@ def _sem_comentario(texto: str) -> str:
 
 
 def _sem_important(valor: str) -> str:
-    """O valor já sem espaço nas pontas, sem o ``!important`` do fim."""
     antes, marca, depois = valor.rpartition("!")
     return antes.rstrip() if marca and depois.strip().lower() == "important" else valor
 
 
 def _virgulas_de_fora(texto: str) -> list[str]:
-    """O texto cortado nas vírgulas cujo parêntese seguinte não fecha. Lê de trás para a frente
-    para saber esse parêntese sem voltar a varrer."""
     partes: list[str] = []
     fim = len(texto)
     seguinte = ""
@@ -150,13 +123,11 @@ def _virgulas_de_fora(texto: str) -> list[str]:
 
 
 def _cor_da_parada(parada: str) -> str:
-    """A cor de ``<cor> [N%]``. A posição cabe em cinco caracteres, e só o fim se confere."""
     posicao = _POSICAO_DA_PARADA.search(parada[-5:])
     return parada[:-len(posicao.group(1))].rstrip() if posicao else parada
 
 
 def fundo_da_logo(valor: str) -> bool:
-    """``none``, uma cor, ou ``radial-gradient(<forma>, <cor> [N%], <cor> [N%]…)`` só de cores."""
     texto = valor.strip().lower()
     if texto == "none" or cor(texto) is not None:
         return True
@@ -172,7 +143,6 @@ def fundo_da_logo(valor: str) -> bool:
 
 
 def cor(valor: str) -> tuple[float, float, float, float] | None:
-    """``#rgb``, ``#rrggbb``, ``#rrggbbaa``, ``rgb()`` ou ``rgba()`` em ``(r, g, b, alfa)``."""
     texto = valor.strip().lower()
     m = _HEX.fullmatch(texto)
     if m:
@@ -199,7 +169,6 @@ def _luminancia(c: tuple[float, float, float, float]) -> float:
 
 
 def contraste(a: str, b: str) -> float:
-    """O contraste WCAG entre duas cores opacas."""
     ca, cb = cor(a), cor(b)
     if ca is None or cb is None:
         raise ValueError(f"cor ilegível: {a!r} ou {b!r}")
@@ -212,7 +181,6 @@ def _numero(razao: float) -> str:
 
 
 def tokens_da_casa(pagina: Path = PAGINA_DOS_TOKENS) -> dict[str, str]:
-    """Os tokens de cor do primeiro ``:root`` da página publicada (o da casa)."""
     saida = tokens_do_root(pagina.read_text(encoding="utf-8"))
     if not saida:
         raise TemaRecusadoError(f"A página {pagina.name} não tem o :root da casa.")
@@ -220,16 +188,10 @@ def tokens_da_casa(pagina: Path = PAGINA_DOS_TOKENS) -> dict[str, str]:
 
 
 def tokens_da_folha(folha: str) -> dict[str, str]:
-    """Os tokens de cor de uma folha de tema já aceita (os ``!important`` saem)."""
     return tokens_do_root(re.sub(r"\s*!\s*important", "", folha, flags=re.I))
 
 
 def e_escuro(tokens: dict[str, str], casa: dict[str, str] | None = None) -> bool:
-    """Se o fundo que vale (o ``--app-bg`` do tema, senão o da casa) é escuro.
-
-    Escuro é o fundo em que o branco tem mais contraste que o preto: a mesma conta da régua.
-    Sem cor legível, vale o da casa, que é escura.
-    """
     fundo = cor(tokens.get("--app-bg", "")) or cor(
         (tokens_da_casa() if casa is None else casa).get("--app-bg", ""))
     if fundo is None:
@@ -248,13 +210,11 @@ def _declaracoes_do_root(texto: str) -> list[tuple[str, str]]:
 
 
 def tokens_do_root(texto: str) -> dict[str, str]:
-    """Os tokens de cor do primeiro ``:root`` de um texto com CSS (vazio, se não houver)."""
     return {nome: valor.lower() for nome, valor in _declaracoes_do_root(texto)
             if cor(valor) is not None}
 
 
 def apelidos_do_root(texto: str) -> dict[str, str]:
-    """Os tokens do primeiro ``:root`` que são só ``var(--outro)``, com o token que seguem."""
     saida = {}
     for nome, valor in _declaracoes_do_root(texto):
         m = _APELIDO.fullmatch(valor.lower())
@@ -264,13 +224,11 @@ def apelidos_do_root(texto: str) -> dict[str, str]:
 
 
 def apelidos_da_casa(pagina: Path = PAGINA_DOS_TOKENS) -> dict[str, str]:
-    """Os apelidos do ``:root`` da página publicada (o ``--rot-campo`` segue o ``--green``)."""
     return apelidos_do_root(pagina.read_text(encoding="utf-8"))
 
 
 def valores_pintados(casa: dict[str, str], tokens: dict[str, str],
                      apelidos: dict[str, str]) -> dict[str, str]:
-    """A cor que cada token pinta com o tema por cima: o apelido que o tema não diz segue o alvo."""
     valores = {**casa, **tokens}
     for _ in range(len(apelidos)):
         soltos = {nome: valores[alvo] for nome, alvo in apelidos.items()
@@ -283,7 +241,6 @@ def valores_pintados(casa: dict[str, str], tokens: dict[str, str],
 
 def validar(folha: str, *, casa: dict[str, str] | None = None,
             apelidos: dict[str, str] | None = None) -> TemaAceito:
-    """Aceita o tema ou o recusa com :class:`TemaRecusadoError` (uma frase para a tela)."""
     if len(folha.encode("utf-8")) > TAMANHO_MAXIMO:
         raise TemaRecusadoError("O tema passa de 16 KB: um tema só troca cores.")
     sem_comentario = _sem_comentario(folha)
@@ -351,9 +308,6 @@ def _conferir_o_contraste(tokens: dict[str, str], casa: dict[str, str],
 
 
 def folha_do_manifesto(bloco: dict[str, Any] | None, pasta: Path) -> str:
-    """A folha que o bloco ``tema`` do manifesto declara: ``{"folha": ":root{…}"}`` ou
-    ``{"arquivo": "tema.css"}``, um arquivo DENTRO da pasta da modificação. Vazia quando o bloco só
-    escolhe o lado dos botões."""
     if not isinstance(bloco, dict):
         raise TemaRecusadoError("O bloco «tema» do manifesto precisa de «folha» ou de «arquivo», "
                                 "um dos dois.")
@@ -375,7 +329,6 @@ def folha_do_manifesto(bloco: dict[str, Any] | None, pasta: Path) -> str:
 
 
 def arquivo_da_pasta(nome: object, pasta: Path) -> str:
-    """O texto de uma folha do pacote: um arquivo DENTRO da pasta da modificação, até 16 KB."""
     if not isinstance(nome, str) or not nome:
         raise TemaRecusadoError("O «arquivo» do tema precisa ser um caminho.")
     raiz = pasta.resolve()
@@ -391,10 +344,6 @@ def arquivo_da_pasta(nome: object, pasta: Path) -> str:
 
 
 def conferir_o_bloco(bloco: dict[str, Any] | None, pasta: Path) -> None:
-    """A régua do bloco ``tema`` inteiro: a folha, quando há, passa em :func:`validar`.
-
-    O bloco que só escolhe o lado dos botões não tem cor a conferir.
-    """
     folha = folha_do_manifesto(bloco, pasta)
     if folha or (bloco and any(c in bloco for c in CHAVES_DA_COR)):
         validar(folha)
@@ -423,13 +372,6 @@ def _mapa_de_escolhas(bloco: dict[str, Any], chave: str, opcao: Any) -> dict[str
 
 def conferir_o_bloco_e_as_opcoes(bloco: dict[str, Any] | None, opcoes: Sequence[Any],
                                  tipos: Sequence[str]) -> None:
-    """A forma do bloco ``tema`` e o vínculo de cada chave com a opção que a chave lê.
-
-    A cor e o lado se ligam a uma ``ligado`` (vale ou não vale) ou, com ``folhas_por_escolha``,
-    ``importados_por_escolha`` e ``lados_por_escolha``, a uma ``escolha`` (cada escolha mapeada
-    vale o que o mapa diz; a que não está no mapa deixa o da casa). A folha em si é da régua de
-    :func:`validar`, que roda ao instalar e ao ligar.
-    """
     importar = [o for o in opcoes if o.tipo == "importar" and o.formato != "json"]
     if importar and "tema" not in tipos:
         raise ValueError(f"a opção {importar[0].id} importa, e só uma extensão de tema importa")
@@ -480,8 +422,6 @@ def conferir_o_bloco_e_as_opcoes(bloco: dict[str, Any] | None, opcoes: Sequence[
 
 
 def _ligada(opcao_id: object, valores: dict[str, Any]) -> bool:
-    """O bloco que não liga a escolha a opção nenhuma vale sempre; ligada a uma, vale o que diz
-    agora (a escolha guardada, senão o padrão do manifesto)."""
     return not isinstance(opcao_id, str) or valores.get(opcao_id) is True
 
 
@@ -493,9 +433,6 @@ def _valores(manifesto: Any, lugares: Any) -> dict[str, Any]:
 
 def _folha_da_entrada(manifesto: Any, pasta: Path, lugares: Any,
                       valores: dict[str, Any]) -> str | None:
-    """A folha que a extensão pinta agora (``None``: não pinta cor). A escolha mapeada a um
-    arquivo do pacote lê o arquivo; a mapeada ao importado lê o que se importou (sem arquivo,
-    não pinta); a que não está no mapa deixa a cor da casa."""
     bloco = manifesto.tema
     if any(c in bloco for c in CHAVES_DA_ESCOLHA_DA_COR):
         escolha = valores.get(str(bloco.get(CHAVE_DA_OPCAO_DA_COR)))
@@ -514,7 +451,6 @@ def _folha_da_entrada(manifesto: Any, pasta: Path, lugares: Any,
 
 
 def _destaque_da_entrada(bloco: dict[str, Any], valores: dict[str, Any]) -> str:
-    """A cor do destaque escolhida (``#rrggbb``), ou vazio quando ele está desligado."""
     if CHAVE_DO_DESTAQUE not in bloco or not _ligada(bloco.get(CHAVE_DO_DESTAQUE_LIGADO), valores):
         return ""
     valor = valores.get(bloco[CHAVE_DO_DESTAQUE])
@@ -522,7 +458,6 @@ def _destaque_da_entrada(bloco: dict[str, Any], valores: dict[str, Any]) -> str:
 
 
 def _lado_da_entrada(bloco: dict[str, Any], valores: dict[str, Any]) -> str:
-    """O lado dos botões que a extensão escolhe agora; vazio deixa o do sistema."""
     if CHAVE_DOS_LADOS in bloco:
         lado = bloco[CHAVE_DOS_LADOS].get(valores.get(str(bloco.get(CHAVE_DA_OPCAO_DO_LADO))), "")
         return str(lado) if lado in LADOS_DOS_BOTOES else ""
@@ -537,8 +472,6 @@ def folha_de_tokens(tokens: dict[str, str]) -> str:
 
 
 def css_da_extensao(manifesto: Any, lugares: Any) -> meu_css.FolhaDeQuemUsa:
-    """O CSS de quem usa da extensão: vazio sem a opção ``css`` ou desligada; senão, o
-    ``meu.css`` (a folha, ou a recusa com a linha). A aba lê o mesmo que a janela aplica."""
     from hefesto_dualsense4unix.mods import opcoes
 
     opcao = manifesto.opcao_do_css
@@ -548,14 +481,6 @@ def css_da_extensao(manifesto: Any, lugares: Any) -> meu_css.FolhaDeQuemUsa:
 
 
 def tema_da_casa(lugares: Any = None) -> TemaDaCasa:
-    """O tema da modificação ligada, com a permissão ``tema`` aceita, já conferido.
-
-    A cor e o lado dos botões se escolhem à parte: cada um vale pela extensão ligada por último
-    que o traz (com a opção dele ligada, quando o bloco o liga a uma). As outras ficam nos avisos.
-    O CSS de quem usa vale pela ligada por último que tem a opção ``css`` ligada, à parte da cor.
-    Nada aqui escreve, fora a mudança única do que é da pessoa
-    (:func:`instalador.migrar_o_que_e_da_pessoa`): o registro é lido como está.
-    """
     from hefesto_dualsense4unix.mods import instalador
     from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, ler_manifesto
 
@@ -629,7 +554,6 @@ def tema_da_casa(lugares: Any = None) -> TemaDaCasa:
 
 
 def _a_logo(com_logo: list[tuple[str, str, Any, str]], lugares: Any) -> tuple[str, str]:
-    """A folha da logo importada pela ligada por último que a tem, com o id da extensão."""
     from hefesto_dualsense4unix.mods import importados
 
     for _quando, mod_id, _manifesto, opcao_id in sorted(com_logo, key=lambda c: c[:2],
@@ -642,8 +566,6 @@ def _a_logo(com_logo: list[tuple[str, str, Any, str]], lugares: Any) -> tuple[st
 
 def _o_css_de_quem_usa(com_css: list[tuple[str, str, Any]], lugares: Any,
                       logo: tuple[str, str] = ("", "")) -> dict[str, str]:
-    """O CSS da ligada por último que o tem ligado; a recusa, se o arquivo não serve. A
-    folha da logo importada vai antes, e o CSS de quem usa ainda pode passar por cima."""
     folha_da_logo, logo_de = logo
     for _quando, mod_id, manifesto in sorted(com_css, key=lambda c: c[:2], reverse=True):
         dele = css_da_extensao(manifesto, lugares)
@@ -654,8 +576,6 @@ def _o_css_de_quem_usa(com_css: list[tuple[str, str, Any]], lugares: Any,
 
 
 def _arquivos_da_pessoa(mod_id: str, lugares: Any) -> list[Path]:
-    """O ``meu.css`` da extensão que o aceita e o arquivo de cada opção ``importar`` da extensão
-    (manifesto que não se lê: nenhum)."""
     from hefesto_dualsense4unix.mods import importados
     from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, ler_manifesto
 
@@ -669,9 +589,6 @@ def _arquivos_da_pessoa(mod_id: str, lugares: Any) -> list[Path]:
 
 
 def arquivos_de_opcoes_dos_temas(lugares: Any = None) -> list[Path]:
-    """Os ``opcoes.json`` das extensões de tema ligadas, o ``meu.css`` das que o aceitam e os
-    arquivos importados: a janela os vigia, porque a escolha, o CSS salvo e o tema ou a logo
-    importados trocam o tema sem tocar no registro."""
     from hefesto_dualsense4unix.mods import instalador, opcoes
 
     lg = lugares or instalador.Lugares.do_xdg()
@@ -690,7 +607,6 @@ def arquivos_de_opcoes_dos_temas(lugares: Any = None) -> list[Path]:
 
 def _avisos_do_lado(avisos: Sequence[str], com_lado: list[tuple[str, str, Any, str]], *,
                     avisados: Collection[str]) -> tuple[str, ...]:
-    """Quem perdeu a escolha do lado para a ligada por último, sem repetir quem já foi avisado."""
     if len(com_lado) < 2:
         return tuple(avisos)
     vencedora = com_lado[-1][2].nome

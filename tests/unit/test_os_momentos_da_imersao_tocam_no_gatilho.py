@@ -1,16 +1,3 @@
-"""Os momentos da imersão tocam no gatilho (OS-MOMENTOS-DA-IMERSAO-TOCAM-NO-GATILHO-01).
-
-A imersão escolhida na aba Gatilhos chega ao perfil só como os números do acionamento;
-o motor do tato a reconhece por eles e toca os `momentos` da imersão (ao apertar, segurando,
-sempre) no gatilho de cada controle, onde o jogo cala. Tudo com relógio injetado, o
-perfil de mentira e um backend que anota cada bloco e cada fim de sessão.
-
-MORDIDAS: tirar a guarda do jogo do `AtuadorDosMomentos.relogio` (o momento escreve com o
-jogo mandando) reprova `test_o_jogo_que_escreve_o_gatilho_cala_o_momento`; tirar o
-`valem_em` de `momentos_no_modo` reprova `test_a_rajada_sobe_um_degrau_por_escrita_e_so_no_modo_\
-que_tem_o_momento`;
-devolver a sessão a cada batida reprova `test_o_automatico_toca_a_batida_entre_duas_sessoes`.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -38,11 +25,10 @@ RAJADA_MACHINE = {"mode": "Machine", "params": [0, 9, 4, 40]}
 RAJADA_VIBRATION = {"mode": "Vibration", "params": [0, 5, 8]}
 FREIO_DA_CORRIDA = {"mode": "Resistance", "params": [2, 7]}
 CANO_MACHINE = {"mode": "Machine", "params": [0, 9, 6, 20]}
-AUTOMATICO = {"modo": "automatico"}  # (noqa-acento)
+AUTOMATICO = {"modo": "automatico"}
 
 
 def _bloco(modo: str, **valores: int) -> bytes:
-    """O bloco esperado, montado à parte: os padrões do modo, os números e o layout do relatório."""
     spec = get_spec(modo)
     padroes = {p.name: p.default for p in spec.params} if spec is not None else {}
     efeito = build_from_name(modo, {**padroes, **valores})
@@ -51,8 +37,6 @@ def _bloco(modo: str, **valores: int) -> bytes:
 
 
 class Backend:
-    """As APIs por controle do backend, anotando o instante de cada bloco e de cada volta."""
-
     def __init__(self) -> None:
         self.agora = 0.0
         self.blocos: list[tuple[float, str, str, bytes]] = []
@@ -299,7 +283,6 @@ def test_a_imersao_de_um_controle_so_toca_nele(monkeypatch: pytest.MonkeyPatch) 
 
 
 def _batida() -> tv.MapaDosMomentos:
-    """O plano de uma batida «sempre» nos dois gatilhos, no Modo automático (a volta é o Off)."""
     batida = tv.PlanoDoGatilho(
         ei.POR_CHAVE["batida-do-coracao"], "Weapon", "", {}, (
             ei.Momento("sempre", 0, "Weapon", {"start": 2, "end": 6, "force": 255},
@@ -380,7 +363,6 @@ def test_o_automatico_toca_a_batida_entre_duas_sessoes(monkeypatch: pytest.Monke
     assert mesa.backend.sessoes == [], "a sessão fica entre as batidas"
     mesa.motor.parar(mesa.t)
     assert sorted(u for _t, u in mesa.backend.sessoes) == [P1, P2], "parado, devolve as duas"
-
 
 
 def test_o_automatico_da_corrida_vibra_o_freio_depois_de_800_ms(

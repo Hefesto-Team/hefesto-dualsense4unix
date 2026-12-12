@@ -1,14 +1,3 @@
-"""O contrato do Ficticio07: o que o jogo em que tudo funciona recebe do Hefesto.
-
-A trava da A-IDENTIDADE-DO-PAD-VIRTUAL-E-UMA-REGRA-SO-01, escrita ANTES da regra nova e
-verde na base `29c489469`: a roupa, o VID:PID, o nome, o descritor, a env gravada, o
-caminho do gadget, a vibração, a luz e os gatilhos. Os valores são os de 22/10/2026 (a env
-é a do `steam_app_9931993.env` lido naquele dia). Se a cura de qualquer sprint mudar um
-deles, a sprint para e a pergunta vai a quem decide: o Ficticio07 é o jogo de referência.
-
-O jogo é de mentira, com os sinais medidos no executável do Ficticio07 (a biblioteca
-`WinDualSense` e os dois pares `054c:0ce6` e `054c:0df2`), nunca cópia do arquivo.
-"""
 from __future__ import annotations
 
 import datetime as dt
@@ -26,8 +15,8 @@ from hefesto_dualsense4unix.integrations import a_roupa_do_jogo as rj
 from hefesto_dualsense4unix.integrations import cura_por_estrada, pad_usb, uhid_gamepad
 from hefesto_dualsense4unix.integrations.uhid_blueprint import canonical_blueprint
 from hefesto_dualsense4unix.profiles.schema import MatchCriteria, Profile, ProfileModeConfig
-from tests.unit.test_o_broker_veste_o_pid_que_o_pad_pede import Gravador, gravador  # noqa: F401
-from tests.unit.test_uhid_replica import (
+from tests.unit.apoio_o_broker_veste_o_pid_que_o_pad_pede import Gravador, gravador  # noqa: F401
+from tests.unit.apoio_uhid_replica import (  # noqa: F401
     _BLOCO_L,
     _BLOCO_R,
     _edge_report,
@@ -35,7 +24,7 @@ from tests.unit.test_uhid_replica import (
     _output_event,
     _pad_em_sessao,
     _Sinks,
-    fake_uhid,  # noqa: F401
+    fake_uhid,
 )
 
 FICTICIO07 = 9931993
@@ -168,7 +157,7 @@ def test_o_arquivo_do_ficticio07_sai_o_de_hoje(
 
 @pytest.mark.parametrize("jogador", JOGADORES)
 def test_o_pad_do_ficticio07_pede_o_gadget(
-    gravador: Gravador, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+    gravador: Gravador, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     jogador: int,
 ) -> None:
     quirks = tmp_path / "quirks"
@@ -186,7 +175,7 @@ def test_o_pad_do_ficticio07_pede_o_gadget(
     assert [(p["vendor"], p["product"]) for p in gravador.pedidos] == [(VENDOR_SONY, ROUPA_EDGE)]
 
 
-def test_o_que_o_ficticio07_escreve_chega_ao_controle(fake_uhid: _FakeFd) -> None:  # noqa: F811
+def test_o_que_o_ficticio07_escreve_chega_ao_controle(fake_uhid: _FakeFd) -> None:
     sinks = _Sinks()
     pad, relogio = _pad_em_sessao(fake_uhid, product=ROUPA_EDGE, **sinks.kwargs())
     fake_uhid.reads.append(_output_event(_edge_report(flag0=0x03, weak=0x40, strong=0xC0)))

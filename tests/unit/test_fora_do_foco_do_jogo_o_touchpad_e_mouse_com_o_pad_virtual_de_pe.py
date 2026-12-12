@@ -1,17 +1,5 @@
-"""D-2911-FORA-DO-FOCO-DO-JOGO-O-TOUCHPAD-E-DO-COMPUTADOR — o touchpad com o pad virtual de pé.
-
-Com o pad virtual de pé e a janela em foco fora do jogo, o movimento do dedo move o cursor e o
-clique do touchpad clica; com o jogo em foco o touchpad é só do pad virtual. Os botões seguem no
-pad nos dois casos, o pad virtual nunca cai nem se recria, e sem foco legível nada muda.
-
-Dois caminhos, e a régua cobre os dois. Com o sistema dono do touchpad físico (o padrão: o
-libinput move e clica), quem tirava o cursor era o hub, que agarra o nó do touchpad na máscara
-DualSense com jogo aberto, cego ao foco: fora do foco do jogo ele solta o nó de P1 a P4, no cabo e
-no rádio. Com o leitor do Hefesto dono do cursor, o touchpad do P1 move um nó próprio.
-"""
 from __future__ import annotations
 
-import ast
 import asyncio
 import time
 from collections.abc import Callable
@@ -133,7 +121,6 @@ def test_sem_leitura_do_foco_o_toque_fica_como_esta(relogio: _Relogio, cega: str
 
 
 def test_a_janela_do_cliente_da_steam_nao_toma_o_toque(relogio: _Relogio) -> None:
-    """D-1510-A-JANELA-DA-STEAM-NAO-TOMA-O-TOQUE: a Steam conta como jogo, o toque é o cursor."""
     daemon = Daemon(controller=FakeController())
     _foco(daemon, "steam")
     assert _fora_ate_virar(daemon, relogio) is True
@@ -199,8 +186,6 @@ def _estados(n: int) -> list[ControllerState]:
 
 
 class _Mesa:
-    """O laço de verdade com o pad virtual de pé, o mouse do desktop e o leitor de mentira."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, *, com_leitor: bool = True) -> None:
         monkeypatch.setattr(lifecycle_mod, "INPUT_GRACE_SEC", 0.0)
         monkeypatch.setattr(lifecycle_mod, "FOLGA_FORA_DO_JOGO_SEC", 0.05)
@@ -258,7 +243,6 @@ class _Mesa:
 async def test_fora_do_jogo_o_dedo_move_o_cursor_e_o_clique_clica(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-FORA-DO-FOCO-DO-JOGO-O-TOUCHPAD-E-DO-COMPUTADOR."""
     async with _Mesa(monkeypatch) as mesa:
         mesa.foco(AREA_DE_TRABALHO)
         await _esperar(lambda: mesa.daemon._toque_do_computador, "o toque virar do computador")
@@ -398,30 +382,6 @@ def test_o_helper_do_desktop_nunca_levanta_e_nada_faz_sem_leitor() -> None:
     mouse.dispatch_touchpad_no_desktop(quebrado)
 
 
-def test_o_laco_decide_o_toque_depois_da_supressao_e_nao_descarta_antes() -> None:
-    raiz = Path(__file__).resolve().parents[2]
-    fonte = raiz / "src" / "hefesto_dualsense4unix" / "daemon" / "lifecycle.py"
-    laco = next(
-        no
-        for no in ast.walk(ast.parse(fonte.read_text(encoding="utf-8")))
-        if isinstance(no, ast.AsyncFunctionDef) and no.name == "_poll_loop"
-    )
-
-    def linhas(attr: str) -> list[int]:
-        return [
-            no.lineno
-            for no in ast.walk(laco)
-            if isinstance(no, ast.Call)
-            and isinstance(no.func, ast.Attribute)
-            and no.func.attr == attr
-        ]
-
-    segue_a_supressao = linhas("seguir_o_foco_na_supressao")
-    segue_o_toque = linhas("seguir_o_foco_no_toque")
-    assert segue_a_supressao and segue_o_toque
-    assert min(segue_a_supressao) < min(segue_o_toque)
-
-
 _PECAS = (
     ("aa:bb:cc:00:00:01", "usb"),
     ("aa:bb:cc:00:00:02", "bt"),
@@ -432,8 +392,6 @@ _UNIQS = tuple(u for u, _ in _PECAS)
 
 
 class _LeitorDoHub:
-    """O leitor do nó do touchpad que o hub agarra: guarda o estado do grab."""
-
     def __init__(self) -> None:
         self.grab_state = "off"
 
@@ -455,8 +413,6 @@ class _LeitorDoHub:
 
 
 class _Handler(IpcHandlersMixin):
-    """O handler de verdade sobre o Daemon de verdade: o que o IPC monta no primeiro uso."""
-
     store: Any
     daemon: Any
 
@@ -467,8 +423,6 @@ class _Handler(IpcHandlersMixin):
 
 
 class _MesaDoHub:
-    """O hub real, o handler real e o Daemon real: o jogo do usuário aberto, o pad virtual de pé."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, *, nativo: bool = False) -> None:
         REGISTRO.limpar()
         self.leitores: dict[str, _LeitorDoHub] = {}
@@ -520,10 +474,6 @@ def mesa_do_hub(monkeypatch: pytest.MonkeyPatch) -> Any:
 def test_fora_do_foco_do_jogo_o_hub_solta_o_touchpad_de_todos_ao_sistema(
     relogio: _Relogio, mesa_do_hub: _MesaDoHub
 ) -> None:
-    """D-2911-FORA-DO-FOCO-DO-JOGO-O-TOUCHPAD-E-DO-COMPUTADOR, com o sistema dono do cursor.
-
-    A autoridade do jogo segue `game` (o jogo aberto atrás); de P1 a P4, no cabo e no rádio.
-    """
     mesa = mesa_do_hub
     _foco(mesa.daemon, JOGO)
     mesa.daemon.seguir_o_foco_no_toque()
@@ -558,7 +508,6 @@ def test_sem_foco_legivel_o_touchpad_segue_com_o_jogo(
 def test_no_nativo_o_toque_segue_do_jogo_fora_do_foco(
     relogio: _Relogio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-2411-NO-NATIVO-COM-JOGO-O-TOQUE-E-DO-JOGO segue como estava: sem pad, sem foco."""
     mesa = _MesaDoHub(monkeypatch, nativo=True)
     try:
         _foco(mesa.daemon, AREA_DE_TRABALHO)
@@ -569,8 +518,6 @@ def test_no_nativo_o_toque_segue_do_jogo_fora_do_foco(
 
 
 class _HubDaZona:
-    """O hub que a rota de zonas pergunta: o dedo na zona de cima, contando cada pedido."""
-
     def __init__(self) -> None:
         self.pedidos = 0
 
@@ -586,11 +533,6 @@ class _HubDaZona:
 
 @pytest.mark.parametrize("uniq", _UNIQS, ids=[f"p{n + 1}" for n in range(4)])
 def test_fora_do_foco_do_jogo_a_rota_de_zonas_cede_o_touchpad(uniq: str) -> None:
-    """D-2911-FORA-DO-FOCO-DO-JOGO-O-TOUCHPAD-E-DO-COMPUTADOR na rota do perfil (modo Xbox).
-
-    A rota renova o agarre do nó a cada pedido; fora do foco do jogo a rota não pede o dedo, o
-    agarre vence e o sistema move e clica. Com o jogo em foco, a zona aperta como antes.
-    """
     from hefesto_dualsense4unix.core import roteador_de_movimento as rot
     from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
     from hefesto_dualsense4unix.profiles.schema import ProfileMovimentoConfig

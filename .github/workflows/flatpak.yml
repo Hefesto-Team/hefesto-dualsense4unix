@@ -120,21 +120,11 @@ jobs:
         run: |
           flatpak install --user --noninteractive --bundle \
             Hefesto-Dualsense4Unix.flatpak
-          # IDENTIDADE-01 (25/08/2026): o app-id passou de `br.andrefarias.Hefesto`
-          # para `io.github.hefesto_team.hefesto_dualsense4unix`, a forma que o
-          # Flathub exige para projeto hospedado no GitHub (4 componentes, porção
-          # de domínio em minúsculas, hífen convertido em `_`) e que mapeia para
-          # `github.com/hefesto-team/hefesto-dualsense4unix`, que existe.
-          # O grep casa o app-id, não o nome interno hefesto-dualsense4unix.
           flatpak list --user --app | grep -i "io.github.hefesto_team.hefesto_dualsense4unix"
 
       - name: Validar registro do app
         run: |
           flatpak info --user io.github.hefesto_team.hefesto_dualsense4unix
-          # Execução real de GUI requer DISPLAY; em runner headless a execução
-          # via `flatpak run` pode falhar por falta de sessão X11/Wayland.
-          # Aqui o critério é o pacote estar corretamente instalado e
-          # registrado. `flatpak info` confirma metadata + runtime base.
 
       - name: Upload do bundle .flatpak
         uses: actions/upload-artifact@v7

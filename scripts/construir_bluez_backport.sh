@@ -12,10 +12,7 @@ Uso:
   scripts/construir_bluez_backport.sh --preparar   # só os passos 1 a 4
   scripts/construir_bluez_backport.sh --mordida ARQ  # só o passo 4, sobre ARQ
   HEFESTO_BLUEZ_CACHE=/outro scripts/construir_bluez_backport.sh --revisao 3
-      # reconstrói uma revisão antiga para provar a receita; exige um cache
-      # que NÃO seja o que o install lê
   HEFESTO_BLUEZ_JOBS=4 scripts/construir_bluez_backport.sh
-      # compila com 4 processos em vez de um por núcleo
 AJUDA
 }
 

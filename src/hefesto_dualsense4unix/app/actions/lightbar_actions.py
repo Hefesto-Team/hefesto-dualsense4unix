@@ -1,4 +1,3 @@
-"""Aba Lightbar + Player LEDs."""
 from __future__ import annotations
 
 from typing import Any
@@ -21,9 +20,6 @@ _TOAST_COR_ENVIADA = "Cor enviada ao controle ({pct}% de brilho)"
 
 _ASSUNTO_COR = "Cor ({pct}% de brilho)"
 
-_TOAST_LIGHTBAR_APAGADA = "Lightbar apagada"
-_ASSUNTO_APAGAR = "Apagar a lightbar"
-
 
 _AVISO_MESMO_DESENHO_NOS_QUATRO = (
     "O mesmo desenho foi para os {n} controles ligados."
@@ -38,37 +34,6 @@ def frase_do_envio(
     *,
     coop_aplica: bool = False,
 ) -> str:
-    """A frase do gesto decidida pelo CORPO do daemon (BG-01, 26/08/2026).
-
-    **Quem decide é ``textos_de_aplicacao.frase_do_desfecho``, e só ele.** Esta
-    função não lê ``aplicado_em``, não conhece a ordem das razões e não tem
-    opinião sobre ramo nenhum: chama o dono da decisão e, no ramo do
-    APLICADO — e só nele —, devolve a frase que esta aba já tinha.
-
-    **Por que a troca de palavra, e por que não é preferência.** O ramo do
-    aplicado sai de lá como *"<assunto> aplicado"*, e "aplicada" é uma
-    afirmação que esta aba MEDIU como falsa: LIGHTBAR-BT-RESET-01 (17-18/07,
-    ainda em vigor em 09/08) — por Bluetooth, depois que o daemon adota o
-    controle, o firmware ACEITA E IGNORA as escritas de cor; foram 330 mil
-    escritas ignoradas com a barra apagada. O que o daemon sabe é que o byte
-    saiu no fio, que é exatamente o que "enviada" diz e "aplicada" não. A
-    decisão está registrada em ``_TOAST_COR_ENVIADA``, com a medição; trocar a
-    palavra aqui seria desfazê-la em silêncio.
-
-    **Se o ramo do aplicado mudar de forma lá, esta função para de reconhecê-lo**
-    e a frase de lá aparece na tela com a palavra que esta aba recusa. É um
-    acoplamento REAL, e por isso ele tem régua: ``test_a_regua_do_ramo_aplicado``
-    em ``tests/unit/test_aplicar_verdade_ponte_lightbar.py`` reprova no dia em
-    que as duas formas divergirem, em vez de a divergência sair na tela do usuário.
-
-    ``coop_aplica`` viaja intacto: só quem escreve os 5 LEDs de jogador o passa
-    ``True`` (``_COOP_LAYER_FIELDS = ("player_leds",)`` no backend), e a cor da
-    lightbar nunca foi governada pelo co-op.
-
-    ``nativo_aplica=False`` SEMPRE, e é a decisão de 23/09/2026
-    (`D-2309-NO-NATIVO-A-LUZ-E-O-NUMERO-SAO-DO-HEFESTO`): no Modo Nativo o
-    Hefesto escreve a barra e o número, e esta aba só fala dos dois.
-    """
     frase = frase_do_desfecho(
         assunto, corpo, host, coop_aplica=coop_aplica, nativo_aplica=False
     )
@@ -76,8 +41,6 @@ def frase_do_envio(
 
 
 class LightbarActionsMixin(WidgetAccessMixin):
-    """Controla a aba Lightbar + Player LEDs."""
-
     _current_rgb: tuple[int, int, int] = (255, 128, 0)
     _current_brightness: float = 1.0
     _pending_brightness: float = 1.0
@@ -86,18 +49,6 @@ class LightbarActionsMixin(WidgetAccessMixin):
     _soltar_fiado: bool = False
 
     def _uniqs_conectados(self) -> list[str]:
-        """MACs dos controles CONECTADOS, na ordem do índice (R-14).
-
-        Fonte: ``_target_uniq_by_index``, o mapa que a aba Status recalcula do
-        ``state_full`` a cada tick (só controles conectados entram). Controle
-        sem MAC estável (handle por path) fica de fora — para ele não existe
-        override por-controle, e a escrita dele continua sendo a global.
-
-        Lista vazia = a GUI ainda não sabe quem está na mesa (nenhum tick do
-        daemon, host parcial de teste). Os chamadores tratam isso como
-        "escopo desconhecido" e caem no caminho global de sempre, nunca em
-        broadcast disfarçado de por-controle.
-        """
         mapa = getattr(self, "_target_uniq_by_index", None)
         if not isinstance(mapa, dict):
             return []
@@ -110,7 +61,6 @@ class LightbarActionsMixin(WidgetAccessMixin):
         return saida
 
     def _edit_uniq(self) -> AlvoDeEdicao:
-        """O alvo de edição (PERFIL-04), com o estado explícito ao lado do MAC."""
         return alvo_de_edicao(self)
 
 
@@ -124,7 +74,6 @@ class LightbarActionsMixin(WidgetAccessMixin):
         feito: str,
         fazer: str,
     ) -> str:
-        """A frase do desenho das 5 luzes — UMA, para os três gestos."""
         if not ok:
             return motivo or (
                 f"Não consegui {fazer} o desenho das luzes — o Hefesto pode "
@@ -146,7 +95,6 @@ class LightbarActionsMixin(WidgetAccessMixin):
         return frase
 
     def _quantos_recebem_o_desenho(self) -> int:
-        """Quantos controles um clique de desenho atinge; 0 se for um só (L12)."""
         estado_alvo = self._edit_uniq()
         if estado_alvo.desconhecido or estado_alvo.uniq is not None:
             return 0
@@ -154,7 +102,6 @@ class LightbarActionsMixin(WidgetAccessMixin):
 
     @staticmethod
     def _descreve_player_leds(bits: list[bool] | tuple[bool, ...]) -> str:
-        """Padrão dos LEDs de jogador em palavras (LB-03)."""
         acesos = [str(i) for i, ligado in enumerate(bits, start=1) if ligado]
         if not acesos:
             return "todos os LEDs apagados"

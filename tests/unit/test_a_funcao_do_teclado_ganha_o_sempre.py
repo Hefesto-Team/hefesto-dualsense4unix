@@ -1,16 +1,3 @@
-"""A-FUNCAO-DO-TECLADO-GANHA-O-SEMPRE-01: a quarta palavra do teclado digita com e sem jogo.
-
-«Sempre» é o teclado ligado com `teclado_sempre`: digita fora do jogo (como «Só fora») e também com
-um jogo aberto (como «Só dentro»). As três palavras de antes seguem iguais, o perfil de ontem lê o
-mesmo estado, e a supressão que o usuário ligou continua calando o teclado.
-
-O teclado do laço é um dublê que anota cada `dispatch`; o disco é o lar de mentira da suíte.
-
-MORDIDAS: tirar o `or _teclado_sempre` de `despachar_no_jogo` (o «Sempre» cala no jogo), religar o
-`_teclado_so_no_jogo` no «Sempre» (cala fora do jogo), fazer o gesto «Só fora do jogo» deixar o
-`teclado_sempre` ligado (a palavra volta a ser «Sempre» sozinha) e tirar a checagem da supressão do
-usuário reprovam.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -57,7 +44,6 @@ def _estado() -> ControllerState:
 async def _roda_o_laco(
     monkeypatch: pytest.MonkeyPatch, *, so_dentro: bool, sempre: bool, no_jogo: bool,
 ) -> _TecladoDeMentira:
-    """O laço de produção por alguns tiques com o Cruz apertado."""
     monkeypatch.setattr("hefesto_dualsense4unix.daemon.lifecycle.INPUT_GRACE_SEC", 0.0)
 
     class _Snap:
@@ -102,21 +88,18 @@ def _digitou(teclado: _TecladoDeMentira) -> bool:
 
 @pytest.mark.asyncio
 async def test_sempre_digita_fora_do_jogo(monkeypatch: pytest.MonkeyPatch) -> None:
-    """MORDIDA: ligar o `_teclado_so_no_jogo` junto com o «Sempre» cala o teclado fora do jogo."""
     teclado = await _roda_o_laco(monkeypatch, so_dentro=False, sempre=True, no_jogo=False)
     assert _digitou(teclado), "o «Sempre» não digitou fora do jogo"
 
 
 @pytest.mark.asyncio
 async def test_sempre_digita_com_o_jogo_aberto(monkeypatch: pytest.MonkeyPatch) -> None:
-    """MORDIDA: tirar o `or _teclado_sempre` de `despachar_no_jogo` deixa o teclado calado."""
     teclado = await _roda_o_laco(monkeypatch, so_dentro=False, sempre=True, no_jogo=True)
     assert _digitou(teclado), f"o «Sempre» não digitou com o jogo aberto: {teclado.dispatches[:2]}"
 
 
 @pytest.mark.asyncio
 async def test_as_tres_de_antes_seguem_iguais(monkeypatch: pytest.MonkeyPatch) -> None:
-    """«Só fora» digita fora e cala dentro; «Só dentro» cala fora e digita dentro."""
     so_fora_fora = await _roda_o_laco(monkeypatch, so_dentro=False, sempre=False, no_jogo=False)
     so_fora_dentro = await _roda_o_laco(monkeypatch, so_dentro=False, sempre=False, no_jogo=True)
     so_dentro_fora = await _roda_o_laco(monkeypatch, so_dentro=True, sempre=False, no_jogo=False)
@@ -126,10 +109,6 @@ async def test_as_tres_de_antes_seguem_iguais(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_a_supressao_do_usuario_cala_o_sempre_com_o_jogo_aberto() -> None:
-    """«Suspender mouse e teclado» vale com o jogo aberto, também no «Sempre».
-
-    MORDIDA: tirar o `_suspenso_pelo_usuario` de `despachar_no_jogo`.
-    """
     teclado = _TecladoDeMentira()
     chamadas: list[frozenset[str]] = []
     daemon: Any = types.SimpleNamespace(
@@ -146,7 +125,6 @@ def test_a_supressao_do_usuario_cala_o_sempre_com_o_jogo_aberto() -> None:
 
 
 def test_o_campo_chega_ao_daemon_na_ativacao_do_perfil() -> None:
-    """A ativação trava o `teclado_sempre` do perfil, e um perfil sem ele o zera."""
     daemon: Any = types.SimpleNamespace(_tabela_no_jogo=None, _teclado_so_no_jogo=False,
                                         _teclado_sempre=False)
     sub_mouse.trocar_a_tabela_no_jogo(
@@ -160,7 +138,6 @@ def test_o_campo_chega_ao_daemon_na_ativacao_do_perfil() -> None:
 
 
 def test_o_perfil_de_ontem_nao_ganha_o_campo_e_le_o_mesmo_estado() -> None:
-    """Sem `teclado_sempre` no disco ele fica ausente, e as três palavras de antes não mudam."""
     from pacotes import a06_navegacao as mod
 
     ontem = Profile.model_validate({"name": "ontem", "match": {"type": "any"},
@@ -204,12 +181,6 @@ def ativo() -> Any:
 
 
 def test_o_gesto_sempre_liga_o_teclado_e_grava_so_o_sempre(ativo: Any) -> None:
-    """«Sempre» liga o teclado, grava `teclado_sempre` e deixa o «Só dentro» desligado.
-
-    MORDIDA: gravar também `teclado_so_no_jogo=True` no «Sempre» (o teclado calaria fora do jogo).
-
-    Prova da D-1510-O-TECLADO-GANHA-O-SEMPRE-E-A-VELOCIDADE-E-ABSOLUTA.
-    """
     from pacotes import a06_navegacao as mod
 
     ponte = _Ponte()
@@ -222,7 +193,6 @@ def test_o_gesto_sempre_liga_o_teclado_e_grava_so_o_sempre(ativo: Any) -> None:
 
 
 def test_voltar_ao_so_fora_apaga_o_sempre(ativo: Any) -> None:
-    """MORDIDA: o gesto «Só fora do jogo» deixa o `teclado_sempre` ligado."""
     from pacotes import a06_navegacao as mod
 
     mod.teclado(ativo, {"valor": mod.TECLADO_SEMPRE}, _Ponte())
@@ -238,7 +208,6 @@ def test_voltar_ao_so_fora_apaga_o_sempre(ativo: Any) -> None:
 
 
 def test_a_lista_do_desenho_traz_a_quarta_palavra() -> None:
-    """O gerador e o pacote falam a mesma lista, e o «Sempre» tem resposta no gesto."""
     import aba06
     from pacotes import a06_navegacao as mod
 

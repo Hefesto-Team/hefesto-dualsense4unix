@@ -1,15 +1,6 @@
 #!/usr/bin/env python3
 """A biblioteca de jogos de quem desenvolve não entra no repositório: duas réguas independentes.
 
-Estrutural: perfil versionado (`name` e `match`) só mora nos lugares de perfil, e ali o título, o
-processo e a classe são fictícios (ou categoria neutra), com appid 0 ou na faixa 9900000 a 9999999.
-
-Nominal: os títulos vedados vêm de fora do git (`HEFESTO_BIBLIOTECA_VEDADA`, o conteúdo, no CI; ou
-`~/.config/hefesto/biblioteca-vedada`; ou `--lista`). Casa sem caixa, sem acento e sem separador, no
-conteúdo e no nome de todo arquivo versionado e no nome dos ramos. A saída nunca imprime o título:
-só o caminho, a linha e o número dele na lista. Sem a lista, só a régua estrutural roda, e
-`HEFESTO_EXIGE_BIBLIOTECA_VEDADA=1` reprova.
-
 Uso:
   check_a_biblioteca_pessoal_fica_fora.py               a árvore de trabalho (o índice do git)
   check_a_biblioteca_pessoal_fica_fora.py --rev REV     os arquivos de uma revisão
@@ -106,11 +97,6 @@ def _parametros_de_appid(funcao: ast.FunctionDef | ast.AsyncFunctionDef) -> set[
 
 
 def appids_inteiros(texto: str) -> list[tuple[int, int]]:
-    """(linha, número) de todo inteiro literal que o código dá a um parâmetro de appid.
-
-    Conta a posição do parâmetro nas funções do próprio arquivo (`_manifesto(pasta, 30)`), o
-    argumento nomeado (`app_id=30`) e o valor padrão (`appid: int = 30`).
-    """
     try:
         arvore = ast.parse(texto)
     except (SyntaxError, ValueError):

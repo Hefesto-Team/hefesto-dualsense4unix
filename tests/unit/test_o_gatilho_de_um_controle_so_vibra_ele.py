@@ -1,11 +1,3 @@
-"""O gatilho de um controle só vibra ele (O-GATILHO-DE-UM-CONTROLE-SO-VIBRA-ELE-01).
-
-Quatro DualSense, o estilo souls com o Eco e o Ressoar em todos. O motor do
-tato vivo lê o gatilho de cada um pelo leitor dele. Com jogo, o R2 de um
-controle escreve só nos motores dele; sem jogo, o tato não escreve em nenhum
-outro. No Modo Xbox e no Modo DualSense, de P1 a P4 e com dois apertos ao
-mesmo tempo.
-"""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -24,8 +16,6 @@ _APERTO = range(8, 28)
 
 
 class Gravador:
-    """Anota cada escrita por controle que o motor faz no backend e no alto-falante."""
-
     def __init__(self, primary_uniq: str | None = None) -> None:
         self.primary_uniq = primary_uniq
         self.escritas: list[tuple[str, str]] = []
@@ -42,8 +32,6 @@ class Gravador:
 
 
 class Mesa:
-    """O daemon com quatro controles: P1 pelo estado do primário, P2 a P4 pelo co-op."""
-
     def __init__(self, backend: str, jogo: bool) -> None:
         self.controller = Gravador(QUATRO[0])
         self.alto_falante = Gravador()

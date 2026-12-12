@@ -1,38 +1,3 @@
-"""A central CONFERE o que aplicou — MOVER-UM-POR-VEZ-01 (23/09/2026).
-
-O coração da sprint: *"o BlueZ disse que pareou"* não é *"o controle chegou"*.
-Só o ``HID_PHYS`` no adaptador pretendido E o movimento chegando dizem
-«chegou»; sem os dois o estado fica «esperando».
-
-FATO SUBSTITUÍDO (25/09/2026, A-CONEXOES-O-QUE-A-LISTA-DO-USUARIO-ACHOU-01): aqui se
-lia *«e a origem NÃO se apaga»*. Desde a lista de 25/09 a origem sai ANTES
-do gesto (a R1 ao pé da letra — ligado, o controle não entra em modo de
-parear, e com a chave lá ele volta sozinho). O que o CONFERIR segura continua
-sendo o «chegou»: sem os dois sinais, nunca «chegou», e o diário não diz
-«moveu».
-
-O mundo é o ``radio_de_mentira`` com o botão ``pair_mente``: o ``Pair``
-responde que deu e o controle não muda de host — o «aplicar que falha» da
-sprint, que o BlueZ não denuncia.
-
-O QUE ESTA RÉGUA COBRA:
-
-1. o aplicar que falha fica «esperando», e nada se apaga — **mordida:** sem o
-   CONFERIR dá «chegou» e a régua reprova;
-2. o «esperando» resolve pela vigia: o ``HID_PHYS`` confirma depois → «chegou»
-   (e só então a origem sai); ele volta para a origem → «não chegou»; o prazo
-   acaba → «não chegou»;
-3. ``HID_PHYS`` sem movimento não é chegada;
-4. o que não é controle (o fone) confere pelo ``Connected`` do destino;
-5. sem BlueZ é «não sei», e nada se escreve; a webcam não se move; o
-   movimento em «não sei» não apaga a conexão viva do destino; um erro no meio
-   não deixa a central emperrada num «esperando»;
-6. sem o agente próprio, o piso atende o ``Pair`` (decisão de produto);
-7. os estados publicados são só os três;
-8. o ``state_full`` não abre o dono nem espera a foto do rádio;
-9. sob a suíte, a ponte root de verdade não roda.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -97,7 +62,6 @@ def _central(
 def _aplicar_que_falha(
     mundo: rm.RadioDeMentira, relogio: rm.Relogio, central: cr.CentralDoRadio
 ) -> cr.Movimento:
-    """O ``Pair`` diz que deu, e o controle não sai do lugar."""
     mundo.pair_mente = True
     relogio.agendar(2.0, lambda: mundo.segurar_ps_create(VERMELHO))
     return central.mover(VERMELHO, QUARTO)
@@ -111,7 +75,6 @@ def _da_central(diario: Path) -> list[str]:
 def test_o_aplicar_que_falha_fica_esperando_e_nao_diz_chegou(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
 ) -> None:
-    """A régua da sprint: *"injete um aplicar que falha, e a régua acusa"*."""
     central = _central(dono, mundo, relogio)
 
     feito = _aplicar_que_falha(mundo, relogio, central)
@@ -164,7 +127,6 @@ def test_o_hid_phys_que_confirma_depois_vira_chegou_e_so_entao_a_origem_sai(
 def test_o_controle_nao_tem_como_voltar_para_a_origem(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
 ) -> None:
-    """O host que ele guarda ainda é a sala — e a sala não tem mais a chave."""
     central = _central(dono, mundo, relogio)
     _aplicar_que_falha(mundo, relogio, central)
 
@@ -199,7 +161,6 @@ def test_o_esperando_que_passa_do_prazo_nao_chegou(
 def test_hid_phys_sem_movimento_nao_e_chegada(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
 ) -> None:
-    """O nó está no quarto, e nenhum pacote de movimento chega: não é «chegou»."""
     mundo.fisicos[VERMELHO].hz = 0.0
     central = _central(dono, mundo, relogio)
     relogio.agendar(2.0, lambda: mundo.segurar_ps_create(VERMELHO))
@@ -230,7 +191,6 @@ def test_o_fone_confere_pelo_connected_do_destino(
 def test_o_fone_pareado_que_nao_conecta_no_destino_fica_esperando(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
 ) -> None:
-    """O ``Pair`` do fone diz que deu, e o ``Connect`` no quarto falha: sem o"""
     mundo.pareado(SALA, FONE, classe=rm.CLASSE_DE_FONE)
     dono._fotografar()
     mundo.pair_mente = True
@@ -287,7 +247,6 @@ def test_destino_que_nao_esta_na_mesa_nao_abre_janela(
 def test_o_movimento_em_nao_sei_nao_apaga_a_conexao_viva_do_destino(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
 ) -> None:
-    """O kernel diz que ele JÁ está no destino, e o movimento ainda é «não sei»."""
     nao_sei = {"agora": False}
 
     def movimento(u: str) -> float | None:
@@ -334,7 +293,6 @@ def _onde_esta_que_quebra(mundo: rm.RadioDeMentira, quebrado: dict[str, bool]) -
 def test_um_erro_no_meio_do_mover_nao_emperra_a_central(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
 ) -> None:
-    """O ``mover`` promete nunca levantar. Uma exceção no meio deixava o"""
     quebrado = {"sim": True}
     central = _central(dono, mundo, relogio)
     central._onde_esta = _onde_esta_que_quebra(mundo, quebrado)
@@ -352,7 +310,6 @@ def test_um_erro_no_meio_do_mover_nao_emperra_a_central(
 def test_um_erro_na_vigia_nao_segura_o_esperando_alem_do_prazo(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
 ) -> None:
-    """A vigia roda num fio: uma exceção ali matava o fio e o «esperando» nunca"""
     quebrado = {"sim": False}
     central = _central(dono, mundo, relogio)
     central._onde_esta = _onde_esta_que_quebra(mundo, quebrado)
@@ -371,7 +328,6 @@ def test_um_erro_na_vigia_nao_segura_o_esperando_alem_do_prazo(
 def test_sem_o_agente_proprio_o_piso_atende_o_pair(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
 ) -> None:
-    """O agente próprio não exportou: o ``hefesto-bt-agent`` (o padrão) atende."""
     mundo.exportar_da = False
     central = _central(dono, mundo, relogio)
     relogio.agendar(2.0, lambda: mundo.segurar_ps_create(VERMELHO))
@@ -406,8 +362,6 @@ def test_o_publicado_so_tem_os_tres_estados_e_nenhum_texto_de_tela(
 
 
 class _LeitorLento(bd.LeitorDoBluez):
-    """O caminho de reserva (``busctl``): cada foto custa subprocessos."""
-
     def __init__(self) -> None:
         self.solta = threading.Event()
         self.fotos = 0
@@ -424,7 +378,6 @@ class _LeitorLento(bd.LeitorDoBluez):
 def test_o_publicar_nao_abre_o_dono_antes_de_ligar(
     diario: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O primeiro ``dono()`` paga o Gio de forma síncrona: o tique não o paga."""
     pedidos: list[str] = []
 
     def nao_abra() -> bd.LeitorDoBluez:
@@ -440,7 +393,6 @@ def test_o_publicar_nao_abre_o_dono_antes_de_ligar(
 
 
 def test_pelo_caminho_de_reserva_o_tique_nao_espera_a_foto(diario: Path) -> None:
-    """Sem o dono vivo, a foto dos adaptadores se refaz num fio; o tique segue."""
     lento = _LeitorLento()
     central = cr.CentralDoRadio(dono=lento, sysfs={"listar": lambda _p: [], "raiz": "/x"})
     antes = time.monotonic()
@@ -456,17 +408,6 @@ def test_pelo_caminho_de_reserva_o_tique_nao_espera_a_foto(diario: Path) -> None
 def test_depois_de_ligar_o_tique_nao_reabre_o_dono(
     diario: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O dono do arranque morreu (o barramento caiu): o ``state_full`` não o reabre.
-
-    O ``bluez_dbus.dono()`` sem dono vivo tenta o Gio de novo, de forma
-    síncrona — até ~5 s num barramento mudo —, e o ``state_full`` roda no laço
-    do daemon a 10 Hz. Depois do ``ligar`` o tique chamava o ``dono()`` direto;
-    agora ele usa o último dono que a central viu, se ainda pergunta, e senão
-    refaz a foto num fio.
-
-    MORDIDA: faça o tique pegar o dono pelo ``_dono()`` — o ``dono()`` roda no
-    fio de quem publica e esta régua reprova.
-    """
     fios: list[str] = []
     lento = _LeitorLento()
     lento.solta.set()
@@ -498,7 +439,6 @@ def _esperar(condicao: Any, teto: float = 3.0) -> bool:
 def test_sob_a_suite_o_esquecer_nao_chama_a_ponte_de_verdade(
     diario: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """MORDIDA: tire a guarda da suíte do ``esquecer_pela_ponte`` — o pedido"""
     pedidos: list[Any] = []
 
     def correr(pedido: Any) -> tuple[int, str]:
@@ -516,7 +456,6 @@ def test_sob_a_suite_o_esquecer_nao_chama_a_ponte_de_verdade(
 def test_sob_a_suite_a_janela_pela_ponte_nao_chama_sudo(
     diario: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Sem o dono vivo, a janela da central é a da ponte (``sudo … descobrir``)."""
     from hefesto_dualsense4unix.integrations import gesto_de_pareamento as gp
 
     pedidos: list[Any] = []

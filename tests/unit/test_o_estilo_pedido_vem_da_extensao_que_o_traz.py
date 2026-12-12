@@ -1,15 +1,3 @@
-"""O estilo pedido vem da extensão que o traz: instalar a extensão cria o estilo, ligada o mostra.
-
-D-0612-O-ESTILO-PEDIDO-VEM-DA-EXTENSAO-QUE-O-TRAZ: o catálogo de fábrica não tem estilo pedido; o
-manifesto declara o estilo inteiro, e a lista da Perfis e os moldes da Navegação e do Mapa o
-oferecem só com a extensão ligada; o perfil que o guarda segue mostrando-o, e sem a extensão a
-chave fica e o estilo fica vazio (D-3010-O-ESTILO-PEDIDO-SO-APARECE-COM-A-EXTENSAO-LIGADA).
-
-MORDIDAS (06/12/2026): o estilo de volta ao catálogo, o ``trazer`` que não troca, o
-``estilos_pedidos`` que lê a desligada, o ``moldes_a_vista`` sem os trazidos e cada recusa
-arrancada reprovam o seu caso.
-"""
-
 from __future__ import annotations
 
 import json
@@ -38,7 +26,7 @@ NOITE = "Noite"
 TARDE = "Tarde"
 BASE: dict[str, Any] = {"id": "pede", "nome": "Pede", "api": ">=2,<3", "tipos": ["tema"],
                         "tema": {}}
-BASE["versao"] = "1.0.0"  # (noqa-acento)
+BASE["versao"] = "1.0.0"
 BASE["licenca"] = "MIT"
 
 
@@ -58,7 +46,7 @@ class PonteDeMentira:
 
 @pytest.fixture
 def lg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[instalador.Lugares]:
-    lugares = instalador.Lugares(codigo=tmp_path / "codigo",  # (noqa-acento)
+    lugares = instalador.Lugares(codigo=tmp_path / "codigo",
                                  dados=tmp_path / "dados", registro=tmp_path / "mods.json",
                                  estado=tmp_path / "estado.json")
     monkeypatch.setattr(instalador.Lugares, "do_xdg", classmethod(lambda cls: lugares))
@@ -147,13 +135,11 @@ def test_o_manifesto_recusa(tmp_path: Path, estilos: list[Any], frase: str) -> N
 
 
 def test_o_catalogo_de_fabrica_nao_tem_estilo_pedido() -> None:
-    """D-0612-O-ESTILO-PEDIDO-VEM-DA-EXTENSAO-QUE-O-TRAZ: o Hefesto sozinho não traz nenhum."""
     assert [e.chave for e in estilos_de_jogo.ESTILOS if e.so_quando_pedido] == []
     assert not [m.chave for m in loader.MOLDES_DE_PERFIL if m.so_com_o_estilo]
 
 
 def test_instalar_cria_o_estilo_e_desinstalar_o_esvazia(lg: instalador.Lugares) -> None:
-    """D-0612-O-ESTILO-PEDIDO-VEM-DA-EXTENSAO-QUE-O-TRAZ."""
     estilos_pedidos()
     assert CHAVE not in estilos_de_jogo.POR_CHAVE, "sem extensão, o estilo não existe"
     _instalada(lg, ligada=False)
@@ -170,7 +156,6 @@ def test_instalar_cria_o_estilo_e_desinstalar_o_esvazia(lg: instalador.Lugares) 
 
 
 def test_so_a_extensao_ligada_pede(lg: instalador.Lugares) -> None:
-    """D-3010-O-ESTILO-PEDIDO-SO-APARECE-COM-A-EXTENSAO-LIGADA."""
     assert estilos_pedidos() == frozenset(), "sem extensão, nada se pede"
     _instalada(lg, ligada=False)
     assert estilos_pedidos() == frozenset(), "a desligada esconde igual à desinstalada"
@@ -198,7 +183,6 @@ def test_sem_extensao_a_lista_nao_oferece_o_estilo(lg: instalador.Lugares) -> No
 
 def test_com_a_extensao_ligada_a_lista_oferece_e_desligada_esconde(
         lg: instalador.Lugares) -> None:
-    """D-3010-O-ESTILO-PEDIDO-SO-APARECE-COM-A-EXTENSAO-LIGADA."""
     _o_disco()
     _instalada(lg)
     rotulos = _rotulos(_opcoes_do_estilo(TARDE))
@@ -209,7 +193,6 @@ def test_com_a_extensao_ligada_a_lista_oferece_e_desligada_esconde(
 
 def test_o_perfil_que_guarda_o_estilo_o_mostra_com_a_extensao_desligada(
         lg: instalador.Lugares) -> None:
-    """D-3010-O-PERFIL-QUE-GUARDA-O-ESTILO-PEDIDO-O-MANTEM."""
     _o_disco()
     _instalada(lg, ligada=False)
     assert loader.load_profile(NOITE).estilo == CHAVE, "a escolha de quem usa não se apaga"
@@ -220,7 +203,6 @@ def test_o_perfil_que_guarda_o_estilo_o_mostra_com_a_extensao_desligada(
 
 def test_sem_a_extensao_o_perfil_guarda_a_chave_e_o_estilo_fica_vazio(
         lg: instalador.Lugares) -> None:
-    """D-0612-O-ESTILO-PEDIDO-VEM-DA-EXTENSAO-QUE-O-TRAZ: nada se apaga, nada se inventa."""
     _o_disco()
     assert loader.load_profile(NOITE).estilo == CHAVE
     opcoes = _opcoes_do_estilo(NOITE)
@@ -250,7 +232,6 @@ def test_o_gesto_grava_o_estilo_com_a_extensao(lg: instalador.Lugares) -> None:
 
 def test_trocar_o_estilo_do_perfil_com_a_extensao_desligada_o_tira_da_lista(
         lg: instalador.Lugares) -> None:
-    """D-3010-O-PERFIL-QUE-GUARDA-O-ESTILO-PEDIDO-O-MANTEM."""
     _o_disco()
     _instalada(lg, ligada=False)
     a10_perfis.selecionar(_ctx(), {"hefPerfil": NOITE}, PonteDeMentira())
@@ -266,7 +247,6 @@ def _moldes(html: str) -> list[str]:
 
 
 def _moldes_do_mapa(ctx: Contexto) -> list[str]:
-    """Os moldes que a porta do Mapa aceita agora, pelo nome."""
     return [m.nome for m in a13._moldes_a_vista(ctx.state.get("active_profile"))]
 
 
@@ -305,9 +285,6 @@ def test_o_molde_da_navegacao_so_aparece_com_a_extensao_ou_escolhido(
 
 def test_o_mapa_abre_no_molde_que_a_navegacao_guarda_com_a_extensao_desligada(
         lg: instalador.Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-3010-O-PERFIL-QUE-GUARDA-O-ESTILO-PEDIDO-O-MANTEM: o molde escolhido na Navegação segue
-    na lista do Mapa, que é a página que o «Point and click» da Navegação abre (fora do jogo, nele;
-    com jogo ativo, no jogo, pela D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO)."""
     _instalada(lg, ligada=False)
     molde = f"{a13.MOLDE}{CHAVE}"
     monkeypatch.setattr(a06_navegacao, "_o_point_and_click_de_hoje",
@@ -370,7 +347,6 @@ def test_o_estilo_torto_recusa_so_aquela_extensao(lg: instalador.Lugares) -> Non
 
 def test_o_cli_guarda_o_estilo_do_json_sem_a_extensao(
         lg: instalador.Lugares, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O `profile apply --file` é o arquivo do perfil: guarda o estilo, como a decisão manda."""
     from typer.testing import CliRunner
 
     import hefesto_dualsense4unix.app.ipc_bridge as ponte
@@ -388,7 +364,6 @@ def test_o_cli_guarda_o_estilo_do_json_sem_a_extensao(
 
 
 def test_o_estilo_trazido_sem_timbre_cala_o_timbre_e_o_outro_o_toca() -> None:
-    """O ``sem_timbre`` do manifesto é o que o Retrô é no catálogo: o rumble fica no seno."""
     from hefesto_dualsense4unix.integrations import classe_do_rumble as classes
     from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
 
@@ -404,7 +379,6 @@ ANTIGA = "quieto"
 
 def test_o_perfil_com_a_chave_antiga_segue_no_estilo_que_a_declara(
         lg: instalador.Lugares) -> None:
-    """D-0612-O-ESTILO-TRAZIDO-GUARDA-AS-CHAVES-ANTIGAS: o alias mora no manifesto da extensão."""
     from hefesto_dualsense4unix.mods.porta import _estilo_do_catalogo
 
     loader.save_profile(Profile(name=NOITE, match=MatchCriteria(window_class=["noite"]),

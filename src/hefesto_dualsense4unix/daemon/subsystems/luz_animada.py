@@ -1,14 +1,3 @@
-"""A barra de luz que se anima sozinha (A-ABA-ILUMINACAO-DO-TODO-01).
-
-O perfil guarda o efeito de cada controle em ``leds.efeito`` (``base;cores;ritmo``); ``None`` é a
-luz fixa e este laço não escreve nada. Quem manda na barra, em ordem: o jogo (cala quando ele
-pinta, pela política do tato vivo), o Modo Nativo, o Automático da aba, o brilho zero e a «Bateria
-longa» (a barra fica fixa na cor do perfil). No máximo 30 quadros por segundo por controle e quadro
-igual ao anterior não sai; o desenho de cada efeito no tempo é de ``profiles/efeitos_de_luz``. O
-quadro pinta a barra sem entrar no estado desejado; ao sair, a barra volta a ele. Enquanto o pulso
-do tiro do tato vivo segura a barra, o efeito espera.
-O porquê de cada escolha: docs/research/o-porque-dos-modulos.md, seção «luz_animada».
-"""
 from __future__ import annotations
 
 import asyncio
@@ -81,14 +70,12 @@ EscritorDoQuadro = Callable[[str, RGB, tuple[bool, bool, bool, bool, bool] | Non
 
 
 class FonteDoSom(Protocol):
-    """O som da máquina para o «Ao som»: aberto só enquanto algum controle toca o efeito."""
-
     def abrir(self) -> None: ...
 
     def fechar(self) -> None: ...
 
     def nivel(self) -> tuple[float, float] | None:
-        """``(nivel, agudos)`` de agora, ou ``None`` sem leitura."""
+        ...
 
 
 QUADROS_POR_SEGUNDO_MAXIMO = 30
@@ -105,13 +92,6 @@ VelocidadeDoRespirar = Callable[[int], float]
 
 @dataclass(frozen=True)
 class PlanoDoControle:
-    """O que o perfil manda tocar num controle: o efeito, o brilho da barra, o lugar e a semente.
-
-    ``posicao`` é o lugar do controle na mesa (0 a 3): o arco-íris defasa um quarto de volta por
-    lugar. ``semente`` é do controle (do endereço dele): a chama passeia pela semente. ``amplitude``
-    é a fração dos 30 graus que a Maré pode andar sem aproximar este controle dos outros.
-    """
-
     efeito: EfeitoDaLuz
     brilho: float
     posicao: int = 0
@@ -120,7 +100,6 @@ class PlanoDoControle:
 
 
 def _semente_do_controle(uniq: str) -> int:
-    """Um número estável por controle (o ``hash`` do Python muda a cada processo)."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     return zlib.crc32((norm_mac(uniq) or uniq).encode())
@@ -138,7 +117,6 @@ def _leds_do_controle(perfil: Profile, uniq: str) -> tuple[LedsConfig | None, se
 def _em_economia(
     uniq: str, mesa: bool, em_economia: frozenset[str]
 ) -> bool:
-    """A economia vale neste controle? A mesma regra que põe a economia na vista do perfil."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     return economia_vale(norm_mac(uniq) in em_economia, mesa)
@@ -152,15 +130,6 @@ def plano_do_perfil(
     em_economia: frozenset[str] | None = None,
     vivas: frozenset[str] = frozenset(),
 ) -> dict[str, PlanoDoControle]:
-    """O plano de cada controle em ``uniqs``; quem não tem efeito (ou não pode tê-lo) fica de fora.
-
-    O efeito do controle vale se ele o escreveu (``efeito`` nos campos dele, inclusive ``None`` =
-    luz fixa explícita); senão herda o global. O brilho segue a regra de
-    ``profiles.manager._controllers_to_specs``: o do controle se ele o escreveu, senão o global.
-    Na economia «Bateria longa» (da mesa inteira ou do controle, a mesma ``economia_vale`` da
-    vista que vai ao aparelho) o controle fica de fora: a barra segue fixa na cor do perfil, e ao
-    sair da economia o plano o devolve. Sem a economia na mão, lê a declaração viva.
-    """
     if secao_calada(perfil.leds.modo, vivas):
         return {}
     mesa = economia_da_mesa() if mesa_em_economia is None else bool(mesa_em_economia)
@@ -190,7 +159,6 @@ def plano_do_perfil(
 
 
 def _com_a_amplitude_da_mare(plano: dict[str, PlanoDoControle]) -> dict[str, PlanoDoControle]:
-    """Dá a cada controle em Maré a amplitude que o mantém longe dos outros em Maré."""
     mares = {u: p for u, p in plano.items() if p.efeito.base == "mare"}
     if len(mares) < 2:
         return plano
@@ -203,7 +171,6 @@ def _com_a_amplitude_da_mare(plano: dict[str, PlanoDoControle]) -> dict[str, Pla
 
 
 def cor_com_o_brilho(cor: RGB, brilho: float) -> RGB:
-    """A cor no brilho do perfil, pela MESMA função da cor fixa."""
     from hefesto_dualsense4unix.core.led_control import LedSettings
 
     ajustada = LedSettings(lightbar=cor, brightness_level=float(brilho)).apply_brightness(
@@ -214,8 +181,6 @@ def cor_com_o_brilho(cor: RGB, brilho: float) -> RGB:
 
 
 class LuzAnimada:
-    """O tique do efeito, com tudo o que fala com o mundo injetado (e por isso testável)."""
-
     def __init__(
         self,
         escrever: Callable[[str, RGB], object],
@@ -254,14 +219,6 @@ class LuzAnimada:
         velocidade_do_respirar: VelocidadeDoRespirar | None = None,
         luzinhas_com_dono: frozenset[str] = frozenset(),
     ) -> int:
-        """Escreve o quadro de cada controle que toca; devolve quantos quadros saíram.
-
-        ``calados`` param e devolvem a barra; ``pausados`` só deixam de escrever (outro dono a
-        segura por um instante) e, na volta, o primeiro quadro sai mesmo igual ao último.
-        ``velocidade_do_respirar`` é a da intensidade da cena (``None``: o relógio de sempre).
-        ``luzinhas_com_dono`` são os controles cujas luzinhas outro dono mostra agora (o medidor
-        do gesto): o efeito segue só na barra e, na volta, o quadro leva as luzinhas de novo.
-        """
         for uniq in [u for u in self._inicio if u not in plano or u in calados]:
             self.parar(uniq)
         self._conferir_o_som(any(
@@ -318,7 +275,6 @@ class LuzAnimada:
         return escritos
 
     def _tempo_da_cena(self, uniq: str, agora: float, inicio: float, velocidade: float) -> float:
-        """O tempo da luz que respira, andando à ``velocidade`` da cena (nunca acima de 1,0)."""
         relogio = self._relogio_da_cena.get(uniq)
         if relogio is None:
             if velocidade >= 1.0:
@@ -330,7 +286,6 @@ class LuzAnimada:
         return andado
 
     def _quadro_da_mao(self, uniq: str, dele: PlanoDoControle, agora: float) -> Quadro:
-        """O quadro dos efeitos de estado: o estado É do controle e só lê o dado dele."""
         efeito = dele.efeito
         guardado = self._estados_da_mao.get(uniq)
         if guardado is None or guardado[0] != efeito:
@@ -347,7 +302,6 @@ class LuzAnimada:
         return Quadro(estado.andar(entrada, agora))
 
     def _conferir_o_som(self, quer: bool) -> None:
-        """Abre a leitura do som quando algum controle entra no «Ao som» e a fecha quando sai."""
         if self._som is None or quer == self._som_aberto:
             return
         self._som_aberto = quer
@@ -355,15 +309,9 @@ class LuzAnimada:
             self._som.abrir() if quer else self._som.fechar()
 
     def repintar(self) -> None:
-        """Esquece o último quadro de todos: o corrente sai no próximo tique, mesmo igual.
-
-        Quem repintou a barra por fora (a cor base do perfil) a deixou diferente do que este laço
-        acha que está lá; sem isto a cor base ficaria até o primeiro quadro DIFERENTE do efeito.
-        """
         self._ultimo_quadro.clear()
 
     def parar(self, uniq: str) -> None:
-        """Devolve a barra de ``uniq`` ao perfil, uma vez; sem efeito tocando, não faz nada."""
         if self._inicio.pop(uniq, None) is None:
             return
         self._ultimo_quadro.pop(uniq, None)
@@ -384,7 +332,6 @@ class LuzAnimada:
 def escritor_de_producao(
     daemon: Any,
 ) -> tuple[Callable[[str, RGB], object], Callable[[str], object]]:
-    """As duas pontas do backend: pintar o quadro sem lembrá-lo e devolver a barra ao desejado."""
     controller = getattr(daemon, "controller", None)
 
     def escrever(uniq: str, cor: RGB) -> object:
@@ -399,7 +346,6 @@ def escritor_de_producao(
 
 
 def escritor_do_quadro(daemon: Any) -> EscritorDoQuadro:
-    """A ponta do backend que leva barra, luzinhas e degrau num report só, sem lembrar o quadro."""
     controller = getattr(daemon, "controller", None)
 
     def escrever(
@@ -416,20 +362,11 @@ FALHAS_DA_LEITURA: tuple[type[Exception], ...] = (
 
 
 def _o_hub(daemon: Any) -> Any:
-    """O ``SensorHub`` da sessão, o mesmo do IPC (o daemon o pede ao servidor); ``None`` sem ele."""
     garantir = getattr(daemon, "_garantir_sensor_hub", None)
     return garantir() if callable(garantir) else None
 
 
 def leitor_da_mao(daemon: Any) -> LeitorDaMao:
-    """O que a mão faz em cada controle, lido do aparelho DELE (só leitura, nada se escreve).
-
-    Os apertos vêm do leitor evdev do controle (o do posto ou o do jogador do co-op); a gravidade
-    e o dedo, do ``SensorHub`` da sessão, que também mantém o nó vivo enquanto se pergunta. Cada
-    base pergunta só o que precisa: quem não usa o touchpad não pede o dedo. A carga é a DESTE
-    controle (``describe_controllers``, relida a cada ``RELEITURA_DA_CARGA_S``) e o calor é o do
-    ``hwmon`` da máquina (``temperatura_da_maquina``), lido no máximo a cada 2 s.
-    """
     from hefesto_dualsense4unix.integrations.temperatura_da_maquina import LeitorDoCalor
 
     calor = LeitorDoCalor()
@@ -500,7 +437,6 @@ def leitor_da_mao(daemon: Any) -> LeitorDaMao:
 
 
 def reacao_da_luz_do_estilo(estilo: str | None) -> str | None:
-    """``acende`` ou ``bateria`` quando o estilo pede uma dessas luzes; senão ``None``."""
     if not estilo:
         return None
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
@@ -511,13 +447,6 @@ def reacao_da_luz_do_estilo(estilo: str | None) -> str | None:
 
 
 def perfil_ativo(daemon: Any) -> Profile | None:
-    """O perfil ativo como vale neste computador, lido do arquivo (sem semear nem varrer).
-
-    Sem perfil ativo vale o computador por baixo de um perfil vazio, o mesmo ``perfil_que_vale``
-    que a aba Iluminação mostra e grava ali (``onde_grava``) e que o tato lê
-    (D-1610-O-TATO-LE-O-COMPUTADOR-SEM-PERFIL-ATIVO). O computador que nunca escolheu efeito dá
-    um perfil sem efeito: a barra segue fixa. No laço, vale o que o caderno do tique leu.
-    """
     from hefesto_dualsense4unix.profiles.loader import pastas_do_perfil_que_vale
 
     nome = _nome_do_perfil(daemon)
@@ -532,7 +461,6 @@ def _nome_do_perfil(daemon: Any) -> str | None:
 
 
 def _ler_o_perfil_ativo(nome: object) -> Profile | None:
-    """O perfil `nome` como vale neste computador. Espera o disco."""
     try:
         from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
             o_perfil_sem_perfil_ativo,
@@ -551,8 +479,6 @@ def _ler_o_perfil_ativo(nome: object) -> Profile | None:
 
 
 class Passo:
-    """Um tique do laço de produção, separado para se testar com relógio injetado."""
-
     def __init__(self, daemon: Any, luz: LuzAnimada) -> None:
         self.daemon = daemon
         self.luz = luz
@@ -570,7 +496,6 @@ class Passo:
         self.em_repouso = False
 
     def _houve_repintura_de_fora(self) -> bool:
-        """O backend repintou a luz resolvida desde o último tique? (o contador dele subiu)."""
         contador = getattr(getattr(self.daemon, "controller", None), "repinturas_da_luz", None)
         if not isinstance(contador, int):
             return False
@@ -617,7 +542,6 @@ class Passo:
             luzinhas_com_dono=self._quem_mostra_as_luzinhas())
 
     def _velocidade_do_respirar(self) -> VelocidadeDoRespirar | None:
-        """A velocidade da luz que respira pela intensidade da cena do tato; ``None`` sem ele."""
         motor = motor_do(self.daemon)
         if motor is None or not motor.ligado:
             return None
@@ -625,7 +549,6 @@ class Passo:
         return lambda ritmo: motor.cena.velocidade_da_luz(ritmo, estilo)
 
     def _cores_base(self, controles: list[Any]) -> dict[str, RGB]:
-        """A cor que a barra tem agora em cada controle (já no brilho do perfil)."""
         resolver = getattr(getattr(self.daemon, "controller", None), "resolved_led_for", None)
         if not callable(resolver):
             return {}
@@ -637,7 +560,6 @@ class Passo:
         return cores
 
     def _cargas_de_agora(self, agora: float) -> dict[str, tuple[object, object]]:
-        """``{uniq: (battery_pct, battery_state)}`` dos controles, relida a cada 2 s."""
         if agora - self._carga_lida_em < RELEITURA_DA_CARGA_S:
             return self._cargas
         self._carga_lida_em = agora
@@ -658,8 +580,6 @@ class Passo:
         return cargas
 
     def _planos_do_estilo(self, controles: list[Any], agora: float) -> dict[str, PlanoDoControle]:
-        """O Acende (o curso do gatilho) e a Bateria (a carga) como plano, onde o perfil não tem
-        efeito: fora da economia, fora do Automático e com o brilho do perfil acima de zero."""
         perfil, reacao = self._perfil, self._reacao
         if reacao not in (REACAO_ACENDE, REACAO_BATERIA) or perfil is None:
             self._brilho_do_acende.clear()
@@ -702,8 +622,6 @@ class Passo:
         return fora
 
     def _planos_da_corrida(self, controles: list[Any], agora: float) -> dict[str, PlanoDoControle]:
-        """A cor da rotação da telemetria (A-TELEMETRIA-DA-CORRIDA-CHEGA-AO-GATILHO-01), nas mesmas
-        guardas da luz do estilo: fora da economia, fora do Automático, com brilho."""
         from hefesto_dualsense4unix.daemon.subsystems.telemetria_do_jogo import telemetria_do
 
         tel, perfil = telemetria_do(self.daemon), self._perfil
@@ -731,31 +649,23 @@ class Passo:
         return planos
 
     def _quem_tem_outro_dono(self) -> frozenset[str]:
-        """As barras que outro dono pinta agora: o pulso do tiro e a subida da Chegada."""
         return self._o_pulso_do_tiro_segura() | segurando_a_luz(self.daemon)
 
     def _quem_mostra_as_luzinhas(self) -> frozenset[str]:
-        """Os controles cujas luzinhas o medidor do gesto (a volta dos acessórios) mostra agora."""
         volta = getattr(motor_do(self.daemon), "volta", None)
         segurando = getattr(volta, "segurando_as_luzinhas", None)
         return frozenset(segurando()) if callable(segurando) else frozenset()
 
     def _o_pulso_do_tiro_segura(self) -> frozenset[str]:
-        """Os controles em que o pulso do tiro do tato vivo ainda está na barra."""
         motor = motor_do(self.daemon)
         return frozenset() if motor is None else motor.segurando(CANAL_LUZ)
 
     @staticmethod
     def _o_hefesto_pode_pintar(controle: Any, jogo: bool) -> bool:
-        """A política do tato vivo, perguntada como se houvesse jogo: ``False`` no Nativo ou
-        quando o jogo pintou a barra."""
         estado = estado_do_controle(controle, jogo)
         return decidir(CANAL_LUZ, dataclasses.replace(estado, ha_jogo=True))
 
     def assinatura_do_repouso(self) -> tuple[object, ...]:
-        """O que, mudando, pode dar plano a quem repousa sem plano: o perfil ativo, a sessão
-        da extensão, os controles da mesa, o estilo, a repintura do backend, a corrida viva e a
-        Bateria longa. Lida pelo fio do caderno; o laço em repouso não tem relógio."""
         from hefesto_dualsense4unix.daemon.subsystems.telemetria_do_jogo import telemetria_do
 
         daemon = self.daemon
@@ -777,7 +687,6 @@ class Passo:
 
     @staticmethod
     def _quem_esta_acabando(controller: Any) -> frozenset[str]:
-        """Os controles com a carga abaixo do limiar, fora do cabo (o que dá plano à Bateria)."""
         descrever = getattr(controller, "describe_controllers", None)
         lidos = descrever() if callable(descrever) else []
         return frozenset(
@@ -786,7 +695,6 @@ class Passo:
             and bateria_acabando(item.get("battery_pct"), item.get("battery_state")))
 
     def reler_no_proximo_tique(self) -> None:
-        """Quem acorda do repouso relê o plano e a carga na hora, sem esperar o período."""
         self._lido_em = self._carga_lida_em = float("-inf")
 
     def tique_do_laco(self, agora: float) -> int:
@@ -823,7 +731,6 @@ async def luz_animada_loop(daemon: Any, luz: LuzAnimada) -> None:
 
 
 def start_luz_animada(daemon: Any) -> None:
-    """Sobe o laço do efeito. Sem efeito no perfil, ele só relê o arquivo a cada meio segundo."""
     escrever, soltar = escritor_de_producao(daemon)
     from hefesto_dualsense4unix.integrations.energia_do_som import EnergiaDoSom
 

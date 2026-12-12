@@ -1,35 +1,3 @@
-"""O roteador de movimento — o giroscópio vira algo que TODO jogo já lê.
-
-MOVIMENTO-EM-QUALQUER-MASCARA-01 (21/09/2026), primeira entrega da camada 2 da
-`ROTEADOR-DE-ENTRADA-01`. A tese: toda feature do DualSense vale em qualquer
-modo escolhido, e a máscara só serve para o jogo reconhecer o controle,
-sem tirar nada do que o aparelho faz.
-
-O QUE ESTE ARQUIVO É: a regra inteira, pura. Recebe número, devolve número.
-Sem I/O, sem thread, sem device. É o que deixa a régua exercitar a mira por
-movimento inteira sem aparelho nenhum — a mesma disciplina do
-`core/remapeamento_de_botao.py` e do `core/virtual_motion.py`.
-
-O QUE ELE NÃO É, e a recusa é medida
-------------------------------------
-Não é "Xbox com giroscópio". Nenhuma linha daqui publica sensor: o `uinput` não
-sabe declarar `uniq` (não há `UI_SET_UNIQ` no kernel) e sob Proton o evdev não
-atravessa o `winebus`. O cabeçalho de `integrations/canal_sem_imu.py` já
-escreveu isso em 17/09 e continua valendo. Este módulo **traduz**: velocidade
-angular entra, deslocamento de analógico ou de cursor sai — e um analógico todo
-jogo lê, inclusive os que nunca ouviram falar de DualSense.
-
-ONDE A TRADUÇÃO ENTRA, e é um ponto só:
-
-    `daemon/subsystems/gamepad.dispatch_gamepad`, logo antes de
-    `device.forward_analog` — o mesmo lugar em que a troca botão a botão do
-    perfil entra antes do `forward_buttons`.
-
-O ESTADO ATIVO MORA NO `StateStore`, e pelo mesmo motivo medido em 13/09 que
-pôs o remapeamento lá: das rotas que ativam perfil, a do boot
-(`daemon/connection.py::restore_last_profile`) monta o `ProfileManager` à mão e
-não recebe canal nenhum da fábrica — mas TODAS passam `store=daemon.store`.
-"""
 from __future__ import annotations
 
 import math
@@ -86,13 +54,11 @@ _ATRIBUTO_DO_ATIVO: Final = "_roteador_de_movimento_ativo"
 
 
 class ArranjoRecusadoError(ValueError):
-    """O arranjo declarado no perfil não faz sentido — com o motivo no texto."""
+    ...
 
 
 @dataclass(frozen=True, slots=True)
 class ArranjoDeMovimento:
-    """UM arranjo de mira por movimento — imutável, e é o que viaja pelo store."""
-
     destino: str = DESTINO_NENHUM
     sensibilidade_h: int = SENSIBILIDADE_PADRAO
     sensibilidade_v: int = SENSIBILIDADE_PADRAO
@@ -111,35 +77,24 @@ class ArranjoDeMovimento:
 
     @property
     def ligado(self) -> bool:
-        """A MIRA (o giro) anda? `nenhum` é arranjo guardado e desligado."""
         return self.destino != DESTINO_NENHUM and self.destino in DESTINOS
 
     @property
     def toca(self) -> bool:
-        """O touchpad desta peça vai ao cursor ou às zonas (NO-MODO-XBOX, 28/09)."""
         return self.toque in (TOQUE_CURSOR, TOQUE_ZONAS)
 
     @property
     def roteia(self) -> bool:
-        """Alguma rota anda: o giro ou o toque."""
         return self.ligado or self.toca
 
     @property
     def quer_angulo(self) -> bool:
-        """Este destino consome ÂNGULO percorrido (mouse) em vez de velocidade."""
         return self.destino == DESTINO_MOUSE
 
 
 def _no_espaco_do_jogador(
     vetor: tuple[float, float, float], gravidade: tuple[float, float, float] | None
 ) -> tuple[float, float]:
-    """(para a esquerda, para cima): o giro do controle no espaço de quem o segura.
-
-    O horizontal soma, no plano y e z, as duas formas de virar: em torno da vertical do mundo e
-    como volante, em torno do eixo que aponta para quem segura. Valem em qualquer altura da mão,
-    e a soma para em `hypot(gy, gz)` para o gesto entre as duas não valer em dobro. Medido em
-    06/11, no cabo e no rádio: esquerda dá `ABS_RY` positivo, nariz para cima dá `ABS_RX` positivo.
-    """
     gx, gy, gz = vetor
     _ux, uy, uz = GRAVIDADE_DE_BASE if gravidade is None else gravidade
     plano = max(MENOR_PLANO_DA_GRAVIDADE, math.hypot(uy, uz))
@@ -155,7 +110,6 @@ def _componentes(
     arranjo: ArranjoDeMovimento,
     gravidade: tuple[float, float, float] | None = None,
 ) -> tuple[float, float]:
-    """Os três eixos do sensor viram (direita, baixo) do analógico, já com o sinal."""
     esquerda, cima = _no_espaco_do_jogador(giro, gravidade)
     horizontal = -esquerda
     vertical = -cima
@@ -167,7 +121,6 @@ def _componentes(
 
 
 def _acima_da_zona(magnitude: float, arranjo: ArranjoDeMovimento) -> bool:
-    """A regra da zona morta, num lugar só: a velocidade passa do «Ignorar tremor até»."""
     return magnitude > max(0.0, arranjo.zona_morta_graus_s)
 
 
@@ -176,11 +129,6 @@ def passa_da_zona_morta(
     arranjo: ArranjoDeMovimento,
     gravidade: tuple[float, float, float] | None = None,
 ) -> bool:
-    """O giro (graus/s) passa da zona morta, sem o arredondamento do eixo do analógico.
-
-    É o portão do cursor: o eixo do analógico tem 256 passos, o cursor carrega o resto
-    sub-pixel, e a quantização de um não decide o outro.
-    """
     if not arranjo.ligado:
         return False
     horizontal, vertical = _componentes(giro, arranjo, gravidade)
@@ -207,12 +155,6 @@ def _saida_do_eixo(
     ganho: float,
     suave: float | None = None,
 ) -> float:
-    """UM eixo do analógico, em contagens exatas: o inverso da resposta do analógico do jogo.
-
-    `piso` é onde o jogo começa a ler; acima dele o curso pede a velocidade da mão, com o ganho da
-    Imersão e o de `ganho_minimo` a `ganho_maximo`. Dentro da zona, a média além da metade da zona
-    anda no piso (uma contagem no piso zero); o ruído do sensor nunca acende o piso.
-    """
     zona = max(RUIDO_DO_GIRO_GRAUS_S, arranjo.zona_morta_graus_s)
     if sensibilidade <= 0 or ganho <= 0.0:
         return 0.0
@@ -260,14 +202,6 @@ TODOS_OS_CONTROLES: Final = "todos"
 
 
 class PesoDaMira:
-    """O ganho que uma extensão pede para o giro, por controle ou para ``todos``, com prazo.
-
-    Sem pedido vivo o ganho é 1; com mais de um, vale o menor. O pedido some no prazo e quando
-    quem o fez é solto; quem ouve :meth:`ao_esvaziar` é avisado quando o último some. O giro
-    desligado (:meth:`desligar`) zera o ganho do controle sem prazo, até :meth:`ligar` ou
-    :meth:`religar_de`, e fica fora do prazo, dos donos e do :meth:`soltar` do peso.
-    """
-
     def __init__(self, relogio: Callable[[], float] = time.monotonic) -> None:
         self.relogio = relogio
         self._trava = threading.Lock()
@@ -336,16 +270,13 @@ class PesoDaMira:
         return menor
 
     def vencer(self) -> None:
-        """Tira os pedidos cujo prazo passou, sem esperar a leitura do giro."""
         self.ganho(None)
 
     def ultimo_prazo(self) -> float | None:
-        """O instante, no ``relogio``, em que o último pedido vivo vence; ``None`` sem pedido."""
         with self._trava:
             return max((ate for _ganho, ate in self._pedidos.values()), default=None)
 
     def ao_esvaziar(self, aviso: Callable[[], None]) -> Callable[[], None]:
-        """Chama ``aviso`` cada vez que o último pedido some; devolve quem o desliga."""
         with self._trava:
             self._avisos.append(aviso)
 
@@ -363,7 +294,6 @@ class PesoDaMira:
             aviso()
 
     def soltar(self, dono: str | None = None, uniq: str | None = None) -> None:
-        """Solta os pedidos de ``dono`` (de todos, sem ``dono``), só os de ``uniq`` quando dito."""
         chave = chave_de_sensor(uniq) if uniq else None
         with self._trava:
             havia = bool(self._pedidos)
@@ -387,7 +317,6 @@ _GIRO = struct.Struct("<3h")
 
 
 def pesar_a_janela(janela: bytes, ganho: float) -> bytes:
-    """Os três eixos do giro da janela vezes ``ganho``; com ganho 1, a mesma janela, byte a byte."""
     if ganho >= 1.0 or len(janela) < _GIRO.size:
         return janela
     eixos = (max(-32768, min(32767, round(v * ganho))) for v in _GIRO.unpack_from(janela))
@@ -395,17 +324,14 @@ def pesar_a_janela(janela: bytes, ganho: float) -> bytes:
 
 
 def janela_que_sai(uniq: str | None, janela: bytes) -> bytes:
-    """A janela de movimento como sai para a peça ``uniq``: os sensores da peça e o peso da mira."""
     return pesar_a_janela(REGISTRO.filtrar(uniq, janela), PESO_DA_MIRA.ganho(uniq))
 
 
 def _saturar(valor: int) -> int:
-    """O eixo nunca sai de 0..255 — o kernel clampa, mas quem afirma é a casa."""
     return max(EIXO_MIN, min(EIXO_MAX, valor))
 
 
 def misturar(eixo_h: int, eixo_v: int, dh: int, dv: int) -> tuple[int, int]:
-    """Soma o giro ao analógico FÍSICO, com saturação."""
     return _saturar(eixo_h + dh), _saturar(eixo_v + dv)
 
 
@@ -415,7 +341,6 @@ def pixels(
     ganho: float = 1.0,
     gravidade: tuple[float, float, float] | None = None,
 ) -> tuple[float, float]:
-    """Ângulo percorrido (graus) → deslocamento de cursor, em pixels FLOAT."""
     if not arranjo.ligado:
         return 0.0, 0.0
     horizontal, vertical = _componentes(angulo, arranjo, gravidade)
@@ -424,7 +349,6 @@ def pixels(
 
 
 def montar(secao: object) -> ArranjoDeMovimento:
-    """A seção do perfil vira arranjo SEMPRE — inclusive com o destino `nenhum`."""
     destino = str(getattr(secao, "destino", DESTINO_NENHUM) or DESTINO_NENHUM)
     if destino not in DESTINOS:
         raise ArranjoRecusadoError(
@@ -471,27 +395,20 @@ def montar(secao: object) -> ArranjoDeMovimento:
 
 
 def lado_do_virtual(arranjo: ArranjoDeMovimento) -> str:
-    """O lado que a tela acende: o do giro; sem giro num analógico, o guardado."""
     return arranjo.destino if arranjo.destino in LADOS_DO_VIRTUAL else arranjo.lado
 
 
 def virtual_aceso(arranjo: ArranjoDeMovimento) -> bool:
-    """O Analógico Virtual está aceso: o giro move um analógico.
-
-    O `mouse` não conta: o giro no cursor não é lado de analógico.
-    """
     return arranjo.destino in LADOS_DO_VIRTUAL
 
 
 def definir_ativo(dono: object, arranjo: ArranjoDeMovimento | None) -> None:
-    """Guarda o arranjo ATIVO no dono (o `StateStore`). `None` = sem mira."""
     if dono is None:
         return
     setattr(dono, _ATRIBUTO_DO_ATIVO, arranjo if arranjo is not None else None)
 
 
 def ativo(dono: object) -> ArranjoDeMovimento | None:
-    """O arranjo ativo, ou `None`. Custo de dois `getattr` no caminho do jogo."""
     valor = getattr(dono, _ATRIBUTO_DO_ATIVO, None)
     if _roteia(valor):
         return valor
@@ -510,22 +427,18 @@ _VAZIO: Final[Mapping[str, ArranjoDeMovimento | None]] = MappingProxyType({})
 
 
 def _ligado(valor: object) -> bool:
-    """Só um `ArranjoDeMovimento` de verdade, com a MIRA (o giro) ligada."""
     return type(valor) is ArranjoDeMovimento and valor.ligado
 
 
 def _toca(valor: object) -> bool:
-    """Só um `ArranjoDeMovimento` de verdade, com o touchpad no cursor ou nas zonas."""
     return type(valor) is ArranjoDeMovimento and valor.toca
 
 
 def _roteia(valor: object) -> bool:
-    """Só um `ArranjoDeMovimento` de verdade, com alguma rota — a trava do tique."""
     return type(valor) is ArranjoDeMovimento and valor.roteia
 
 
 def _campos_escritos(secao: object) -> dict[str, object]:
-    """Os campos que a seção DIZ — só os escritos, quando a seção sabe distinguir."""
     if secao is None:
         return {}
     escritos = getattr(secao, "model_fields_set", None)
@@ -534,21 +447,17 @@ def _campos_escritos(secao: object) -> dict[str, object]:
 
 
 class _Secao:
-    """Uma seção montada à mão: só atributos, na forma que `montar` lê."""
-
     def __init__(self, campos: Mapping[str, object]) -> None:
         self.__dict__.update(campos)
 
 
 def arranjo_da_peca(secao_da_mesa: object, secao_da_peca: object) -> ArranjoDeMovimento:
-    """O arranjo de UMA peça: a seção da peça campo a campo por cima da do perfil."""
     campos = _campos_escritos(secao_da_mesa)
     campos.update(_campos_escritos(secao_da_peca))
     return montar(_Secao(campos))
 
 
 def por_peca(dono: object) -> Mapping[str, ArranjoDeMovimento | None]:
-    """O mapa `{chave da peça: arranjo}` — vazio quando ninguém tem opinião."""
     valor = getattr(dono, _ATRIBUTO_POR_PECA, None)
     return valor if isinstance(valor, Mapping) else _VAZIO
 
@@ -556,7 +465,6 @@ def por_peca(dono: object) -> Mapping[str, ArranjoDeMovimento | None]:
 def definir_por_peca(
     dono: object, mapa: Mapping[str, ArranjoDeMovimento | None] | None
 ) -> None:
-    """TROCA o mapa inteiro. `None` ou vazio = nenhuma peça tem opinião."""
     if dono is None:
         return
     limpo = {chave_de_sensor(k): v for k, v in (mapa or {}).items() if chave_de_sensor(k)}
@@ -566,7 +474,6 @@ def definir_por_peca(
 def definir_da_peca(
     dono: object, uniq: str, arranjo: ArranjoDeMovimento | None, *, tem_opiniao: bool = True
 ) -> None:
-    """Troca a opinião de UMA peça, e só dessa peça — o gesto do chip, ao vivo."""
     chave = chave_de_sensor(uniq)
     if dono is None or not chave:
         return
@@ -581,7 +488,6 @@ def definir_da_peca(
 def da_peca(
     dono: object, uniq: str | None, arranjo_da_mesa: object
 ) -> ArranjoDeMovimento | None:
-    """O arranjo que vale para a peça `uniq` AGORA, ou `None` (nenhuma rota)."""
     mapa = por_peca(dono)
     if mapa and uniq:
         chave = chave_de_sensor(uniq)
@@ -592,7 +498,6 @@ def da_peca(
 
 
 def parametros_da_peca(dono: object, uniq: str | None) -> ArranjoDeMovimento:
-    """O arranjo desta peça MESMO DESLIGADO — o que os deslizantes mostram."""
     mapa = por_peca(dono)
     if uniq:
         valor = mapa.get(chave_de_sensor(uniq))
@@ -605,7 +510,6 @@ def parametros_da_peca(dono: object, uniq: str | None) -> ArranjoDeMovimento:
 
 
 def sincronizar_o_filtro(dono: object) -> None:
-    """Diz ao braço do REPORT quais peças estão mirando — o giro nativo sai dessas peças."""
     if dono is None:
         return
     mesa = getattr(dono, _ATRIBUTO_DO_ATIVO, None)
@@ -619,14 +523,12 @@ def sincronizar_o_filtro(dono: object) -> None:
 
 
 def para_o_cursor(arranjo: ArranjoDeMovimento) -> ArranjoDeMovimento:
-    """O mesmo arranjo, com o cursor por destino — o que a Navegação faz com ele."""
     if not arranjo.ligado or arranjo.destino == DESTINO_MOUSE:
         return arranjo
     return replace(arranjo, destino=DESTINO_MOUSE)
 
 
 def pecas_que_miram(dono: object) -> tuple[str, ...]:
-    """As chaves das peças cuja OPINIÃO acende a mira — o chip de cada controle."""
     return tuple(chave for chave, valor in por_peca(dono).items() if _ligado(valor))
 
 
@@ -641,12 +543,6 @@ def angulo_do_tique(
     angulo: tuple[float, float, float],
     agora: float,
 ) -> tuple[float, float, float] | None:
-    """O ângulo que a peça acabou de drenar, ou `None` se ele é um acumulado.
-
-    O ângulo é a integral do giro CRU: sai daqui sem o viés do zero que o «Começar» da
-    Calibrar guardou (`viés x dt`, nos três eixos, com o `dt` da drenagem anterior), a
-    mesma conta que `descontar_o_vies` faz na velocidade. Sem zero, o mesmo objeto.
-    """
     if dono is None:
         return angulo
     chave = chave_de_sensor(uniq)
@@ -679,8 +575,6 @@ _PARADO: Final[tuple[float, float, float]] = (0.0, 0.0, 0.0)
 
 @dataclass(slots=True)
 class _Mira:
-    """O que a mira lembra de UMA peça entre dois tiques: nada aqui é da mesa."""
-
     velocidade: tuple[float, float, float] = _PARADO
     amostra_em: float = -math.inf
     gravidade: tuple[float, float, float] | None = None
@@ -713,12 +607,6 @@ def velocidade_do_tique(
     lido: tuple[tuple[float, float, float], float] | None,
     agora: float,
 ) -> tuple[float, float, float] | None:
-    """A média do giro no tique: o ângulo drenado sobre o tempo do kernel, sem o viés do zero.
-
-    `lido` é o `(ângulo, segundos)` do hub. Tique sem amostra repete a última velocidade por até
-    `SILENCIO_DA_AMOSTRA_S`, e depois vai a zero, para o analógico nunca ficar preso numa queda.
-    Trecho maior que `SILENCIO_DA_DRENAGEM_S` é o que acumulou enquanto ninguém drenava.
-    """
     if lido is None:
         return None
     angulo, segundos = lido
@@ -746,7 +634,6 @@ def velocidade_do_tique(
 def gravidade_do_tique(
     dono: object, uniq: str, acel: tuple[float, float, float] | None, agora: float
 ) -> tuple[float, float, float] | None:
-    """A gravidade filtrada da peça, unitária; o filtro anda por tempo, nunca por amostra."""
     estado = _mira_da_peca(dono, uniq)
     leitura = _unitario(acel) if acel is not None else None
     if leitura is None:
@@ -805,10 +692,6 @@ def deflexao_do_tique(
     gravidade: tuple[float, float, float] | None = None,
     agora: float | None = None,
 ) -> tuple[int, int]:
-    """Velocidade angular (graus/s) → deslocamento a SOMAR num analógico, eixo a eixo.
-
-    Passa pelo filtro de dois limiares; o que o arredondamento perde vai ao tique seguinte.
-    """
     estado = _mira_da_peca(dono, uniq)
     suaves = _a_media_do_tique(estado, arranjo, velocidade, gravidade, agora)
     horizontal, vertical = _deflexao_exata(velocidade, arranjo, ganho, gravidade, suaves)
@@ -826,7 +709,6 @@ def _com_o_resto(valor: float, resto: float) -> tuple[int, float]:
 
 
 def zerar_o_resto(dono: object, uniq: str) -> None:
-    """A mira da peça fechou: a próxima ativação nasce sem o resto da anterior."""
     estado = _mira_da_peca(dono, uniq)
     estado.resto_h = estado.resto_v = 0.0
     _esquecer_a_media(estado)
@@ -873,8 +755,6 @@ TEMPO_DA_PEGADA_S: Final = 0.25
 
 @dataclass(slots=True)
 class _Repouso:
-    """O que a regra lembra de UMA peça entre dois tiques."""
-
     carimbo: float
     inicio: float
     menor: list[float]
@@ -887,7 +767,6 @@ class _Repouso:
 
 
 def _graus_entre(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
-    """O ângulo entre duas leituras do acelerômetro; sem gravidade, 0."""
     ua, ub = _unitario(a), _unitario(b)
     if ua is None or ub is None:
         return 0.0
@@ -909,7 +788,6 @@ def _o_tique_da_janela(
     estado: _Repouso, giro: tuple[float, float, float], acel: tuple[float, float, float],
     agora: float,
 ) -> None:
-    """A janela quieta anda um tique; ao fechar 3 s, a peça está parada."""
     for eixo, valor in enumerate(giro):
         estado.menor[eixo] = min(estado.menor[eixo], float(valor))
         estado.maior[eixo] = max(estado.maior[eixo], float(valor))
@@ -930,11 +808,6 @@ def _a_mao_pegou(
     estado: _Repouso, giro: tuple[float, float, float], acel: tuple[float, float, float],
     agora: float,
 ) -> bool:
-    """A peça parada só sai do parado com movimento que dura: o esbarrão passa e não conta.
-
-    Mexer é a gravidade longe da que parou ou o giro acima de `GIRO_DA_PEGADA_GRAUS_S`, e a
-    saída pede `TEMPO_DA_PEGADA_S` de mexer sem pausa.
-    """
     base = estado.gravidade_do_parado
     mexe = (
         base is None
@@ -961,12 +834,6 @@ def parada_agora(
     *,
     mesmo_parado: bool = False,
 ) -> bool:
-    """A peça está largada: a mira fica calada, e um esbarrão não rouba a vez no jogo.
-
-    Parada é o giro variando menos de `VARIACAO_DO_PARADO_GRAUS_S` de pico a pico em cada eixo e
-    a gravidade andando menos de `GRAVIDADE_DO_PARADO_GRAUS`, por `TEMPO_DO_PARADO_S`. A saída é
-    a de `_a_mao_pegou`. `mesmo_parado` (o «Mesmo parado» da Calibrar) nunca para.
-    """
     if dono is None:
         return False
     mapa = getattr(dono, _ATRIBUTO_DO_REPOUSO, None)
@@ -998,11 +865,6 @@ def parada_agora(
 
 
 def mira_parada(dono: object, uniq: str, agora: float) -> bool:
-    """A última resposta da regra para esta peça: parada agora (o chip meio apagado).
-
-    Sem tique há mais de `SILENCIO_DA_DRENAGEM_S` (a rota apagou, o controle saiu),
-    a resposta é falsa: a regra não mede o que não lê.
-    """
     mapa = getattr(dono, _ATRIBUTO_DO_REPOUSO, None)
     estado = mapa.get(chave_de_sensor(uniq)) if isinstance(mapa, dict) else None
     if not isinstance(estado, _Repouso) or agora - estado.carimbo > SILENCIO_DA_DRENAGEM_S:
@@ -1013,7 +875,6 @@ def mira_parada(dono: object, uniq: str, agora: float) -> bool:
 def botoes_das_zonas(
     dedos: Iterable[tuple[float, float]], largura: int, altura: int
 ) -> frozenset[str]:
-    """Os botões que os dedos apoiados apertam agora, na língua do leitor."""
     if largura <= 0 or altura <= 0:
         return frozenset()
     saida: set[str] = set()
@@ -1038,7 +899,6 @@ def delta_do_toque(
     dedos: Iterable[tuple[int, int, int]],
     agora: float,
 ) -> tuple[int, int]:
-    """Quanto o dedo andou desde o tique anterior, nas unidades do touchpad."""
     if dono is None:
         return 0, 0
     mapa = getattr(dono, _ATRIBUTO_DO_DEDO, None)
@@ -1066,7 +926,6 @@ def delta_do_toque(
 
 
 def pixels_do_toque(dx: int, dy: int, arranjo: ArranjoDeMovimento) -> tuple[float, float]:
-    """O dedo que andou vira pixels de cursor; o 0 da mira não desliga o dedo."""
     fator = PIXELS_POR_UNIDADE_DO_TOQUE / SENSIBILIDADE_PADRAO
     return (
         dx * fator * max(1, arranjo.sensibilidade_h),
@@ -1075,7 +934,6 @@ def pixels_do_toque(dx: int, dy: int, arranjo: ArranjoDeMovimento) -> tuple[floa
 
 
 def quer_cursor(dono: object) -> bool:
-    """Alguma peça leva o touchpad ao cursor agora? É a pergunta do dono do nó."""
     mesa = getattr(dono, _ATRIBUTO_DO_ATIVO, None)
     if type(mesa) is ArranjoDeMovimento and mesa.toque == TOQUE_CURSOR:
         return True
@@ -1096,8 +954,6 @@ Vetor = tuple[float, float, float]
 
 @dataclass(frozen=True, slots=True)
 class ZeroDoControle:
-    """O repouso medido de UM controle: o viés do giro (°/s)."""
-
     giro: Vetor
 
 
@@ -1111,7 +967,6 @@ def _media(vetores: Sequence[Vetor]) -> Vetor:
 
 
 def _trecho_quieto(lista: Sequence[tuple[Vetor, Vetor]]) -> Sequence[tuple[Vetor, Vetor]]:
-    """O trecho contínuo mais longo em que a peça ficou parada, pela régua do parado."""
     giro0, acel0 = lista[0]
     estado = _Repouso(
         carimbo=0.0, inicio=0.0,
@@ -1130,20 +985,11 @@ def _trecho_quieto(lista: Sequence[tuple[Vetor, Vetor]]) -> Sequence[tuple[Vetor
 
 
 def fracao_quieta(amostras: Sequence[tuple[Vetor, Vetor]]) -> float:
-    """Quanto da medida a peça passou parada, de 0 a 1, para o diário."""
     lista = list(amostras)
     return len(_trecho_quieto(lista)) / len(lista) if lista else 0.0
 
 
 def medir_o_zero(amostras: Sequence[tuple[Vetor, Vetor]]) -> ZeroDoControle | None:
-    """O zero de uma peça a partir das amostras `(giro, acel)` da medida; `None` se mexeu.
-
-    A régua é a do parado: a janela quieta que recomeça quando o giro varia mais de
-    `VARIACAO_DO_PARADO_GRAUS_S` de pico a pico ou a gravidade anda mais de
-    `GRAVIDADE_DO_PARADO_GRAUS`. Vale o trecho quieto mais longo, se durou ao menos os
-    `TEMPO_DO_PARADO_S` que a mesma régua exige: quem clica em Começar e solta o controle na mesa
-    mexe nele no começo da medida, e o repouso que vem depois é um repouso de verdade.
-    """
     lista = list(amostras)
     if len(lista) < MINIMO_DE_AMOSTRAS_DO_ZERO:
         return None
@@ -1163,7 +1009,6 @@ def _zeros(dono: object) -> dict[str, ZeroDoControle]:
 
 
 def definir_o_zero(dono: object, uniq: str, zero: ZeroDoControle | None) -> None:
-    """Guarda (ou, com `None`, esquece) o zero de UM controle."""
     if dono is None:
         return
     chave = chave_de_sensor(uniq)
@@ -1177,7 +1022,6 @@ def definir_o_zero(dono: object, uniq: str, zero: ZeroDoControle | None) -> None
 
 
 def zero_de(dono: object, uniq: str | None) -> ZeroDoControle | None:
-    """O zero guardado deste controle, ou `None`."""
     if dono is None or not uniq:
         return None
     mapa = getattr(dono, _ATRIBUTO_DO_ZERO, None)
@@ -1188,7 +1032,6 @@ def zero_de(dono: object, uniq: str | None) -> ZeroDoControle | None:
 
 
 def descontar_o_vies(dono: object, uniq: str | None, giro: Vetor | None) -> Vetor | None:
-    """O giro desta peça sem o viés medido; sem zero guardado, o MESMO objeto."""
     if giro is None:
         return None
     zero = zero_de(dono, uniq)
@@ -1203,7 +1046,6 @@ def descontar_o_vies(dono: object, uniq: str | None, giro: Vetor | None) -> Veto
 
 
 def zeros_para_gravar(dono: object) -> dict[str, dict[str, list[float]]]:
-    """Os zeros guardados, na forma do arquivo: chave de sensor → giro."""
     mapa = getattr(dono, _ATRIBUTO_DO_ZERO, None)
     if not isinstance(mapa, dict):
         return {}
@@ -1226,10 +1068,6 @@ def _vetor(valor: object) -> Vetor | None:
 
 
 def carregar_os_zeros(dono: object, dados: object) -> int:
-    """Devolve ao `dono` os zeros lidos do arquivo; a entrada torta fica de fora.
-
-    A gravidade que o arquivo antigo traz não se lê e não volta ao disco.
-    """
     if dono is None or not isinstance(dados, Mapping):
         return 0
     contados = 0
@@ -1255,7 +1093,6 @@ _ATRIBUTO_DA_RAMPA: Final = "_roteador_de_movimento_rampa"
 
 
 def _primeiro_sentido(valores: Sequence[float], passo: float) -> int:
-    """O sinal do ângulo somado ao cruzar `GIRO_DO_SINAL_GRAUS`; 0 se nunca cruzou."""
     soma = 0.0
     for valor in valores:
         soma += valor * passo
@@ -1273,12 +1110,6 @@ def _veredito_do_eixo(sentido: int) -> str:
 def conferir_o_sinal(
     amostras: Sequence[tuple[Vetor, Vetor | None]], arranjo: ArranjoDeMovimento, passo: float
 ) -> dict[str, str]:
-    """O gesto guiado contra o arranjo: virar à esquerda e levantar o nariz.
-
-    Os dois gestos têm de levar o analógico à esquerda e para cima, com o `inverter` da peça
-    já aplicado. Nada se grava aqui: o que fica é o veredito, e quem quer o contrário usa o
-    `inverter`.
-    """
     memoria = SimpleNamespace()
     horizontais: list[float] = []
     verticais: list[float] = []
@@ -1310,15 +1141,10 @@ def _rampas(dono: object) -> dict[str, float]:
 
 
 def comecar_a_rampa(dono: object, uniq: str, agora: float) -> None:
-    """Começa a rampa no analógico desta peça."""
     _rampas(dono)[chave_de_sensor(uniq)] = agora
 
 
 def rampa_agora(dono: object, uniq: str | None, agora: float) -> float | None:
-    """A fração do analógico que a rampa desta peça pede agora; `None` sem rampa viva.
-
-    Passado `TEMPO_DA_RAMPA_S` a rampa some sozinha: ninguém disse que andou, e o analógico volta.
-    """
     mapa = getattr(dono, _ATRIBUTO_DA_RAMPA, None)
     if not isinstance(mapa, dict) or not uniq:
         return None
@@ -1334,7 +1160,6 @@ def rampa_agora(dono: object, uniq: str | None, agora: float) -> float | None:
 
 
 def parar_a_rampa(dono: object, uniq: str, agora: float) -> float | None:
-    """Encerra a rampa desta peça e devolve o ponto em que estava; `None` se não havia."""
     valor = rampa_agora(dono, uniq, agora)
     mapa = getattr(dono, _ATRIBUTO_DA_RAMPA, None)
     if isinstance(mapa, dict):
@@ -1343,7 +1168,6 @@ def parar_a_rampa(dono: object, uniq: str, agora: float) -> float | None:
 
 
 def deflexao_da_rampa(valor: float) -> tuple[int, int]:
-    """A fração da rampa em `(dh, dv)`: o analógico anda só para a direita."""
     return round(valor * 127), 0
 
 
@@ -1352,11 +1176,6 @@ ORIENTACAO_MEDIDA: Final[dict[str, tuple[tuple[int, float], ...]]] = {"sony": EI
 
 
 def orientar(familia: str | None, vetor: Vetor) -> Vetor | None:
-    """O vetor do sensor no referencial da Sony; `None` na família sem gesto medido.
-
-    Cada linha da `ORIENTACAO_MEDIDA` diz, para x, y e z da Sony, o eixo da família e o sinal.
-    Só entra família medida no aparelho. Sem família (o dublê, o nó ainda fechado) vale a Sony.
-    """
     eixos = EIXOS_DA_SONY if familia is None else ORIENTACAO_MEDIDA.get(familia)
     if eixos is None:
         return None

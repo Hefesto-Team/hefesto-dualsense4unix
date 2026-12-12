@@ -1,4 +1,3 @@
-"""Loader de plugins — importa arquivos .py arbitrarios de um diretório."""
 from __future__ import annotations
 
 import importlib.util
@@ -16,7 +15,6 @@ logger = get_logger(__name__)
 
 
 def load_plugins_from_dir(path: Path) -> list[Plugin]:
-    """Carrega plugins de todos os arquivos .py em `path`."""
     if not path.exists():
         logger.info("plugins_dir_nao_existe", path=str(path))
         return []
@@ -40,7 +38,6 @@ def load_plugins_from_dir(path: Path) -> list[Plugin]:
 
 
 def _carregar_arquivo(arquivo: Path) -> Plugin | None:
-    """Importa um arquivo .py e instancia a primeira subclasse de Plugin."""
     from hefesto_dualsense4unix.plugin_api.plugin import Plugin
 
     modulo_nome = f"hefesto_plugin_{arquivo.stem}"

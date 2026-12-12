@@ -1,113 +1,3 @@
-"""entrada_a_entrada.py — o motor do «Mapear Entrada a Entrada».
-
-ENTRADA-A-ENTRADA-01 (23/09/2026), a R9 das doze decisões de produto do rádio:
-*ligar de verdade*. A palavra de produto é a especificação:
-
-    "A ideia é usarmos um dualsense e o USB pra sairmos de porta em porta
-     mapeando conectando e removendo e falando qual entrada é qual ali. (…) E
-     isso tem que ser interligado com o resto das features nossas."
-                                                  — citação literal
-
-A cerimônia da aba 08 era eco: três telas por âncora, zero gesto, zero campo.
-Este módulo é o motor por trás das telas. A fiação na página é da
-TRANSPLANTE-DA-SECAO-01.
-
-O MOTOR SERVE AS TRÊS TELAS APROVADAS (ENTRADA-A-ENTRADA-02)
--------------------------------------------------------------
-
-A conferência da 01 achou que as três telas da âncora
-``#mapear-entrada-a-entrada`` descrevem o fluxo da ``LogicaDaCalibracao``
-(``interface/calibracao_das_entradas``), e o motor da 01 perguntava a face a cada
-plug. Decisão registrada: **o motor serve as telas aprovadas** — a regra
-da casa, implemente a imagem aprovada e não o arranjo mais barato. As telas não
-mudam, e cada fase abaixo diz qual tela pinta (:data:`TELAS`):
-
-1. **SENTADA** (``#mapear-entrada-a-entrada``) — sobre os aparelhos JÁ
-   plugados que não têm lugar: «Onde fica esta entrada?», o aparelho como
-   «espécie · caminho», as QUATRO respostas (:data:`FACES`), e «entrada N de
-   M · sem sair da cadeira». A resposta de um HUB vale para tudo o que pende
-   dele: no ensaio, quatro toques cobriam sete aparelhos. «Não sei onde
-   fica» pula sem gravar e sem perguntar de novo.
-2. **FIM** (``#mapear-entrada-a-entrada-fim``) — «Acabou a parte sem
-   levantar.», sem contador. Quem já tem lugar para tudo abre a janela direto
-   aqui. «Vou mostrar agora» é a única porta para a fase em pé.
-3. **EM PÉ** (``#mapear-entrada-a-entrada-em-pe``) — sobre as entradas VAZIAS:
-   quem usa encaixa o DualSense numa, o motor acha. A face NÃO se pergunta: toda
-   entrada aprendida de pé é gravada em «Atrás do gabinete»
-   (:data:`FACE_EM_PE`). O contador «entrada N de M» é refeito pela leitura de
-   AGORA, e «Não alcanço» tira uma vaga da conta DE VEZ.
-
-«Já chega por hoje» fecha em qualquer fase, e nada se perde: cada resposta já
-foi ao disco.
-
-SÓ UM CONTROLE DA SONY MARCA UMA PORTA
---------------------------------------
-
-A R9 do produto: usar um controle no USB para ir de porta em porta. Aceitar
-qualquer aparelho deixava uma re-enumeração (o ``-71``, o reset de porta da
-ponte root) virar «a porta plugada». Marcam a entrada o DualSense, o Edge e o
-DualShock 4 (``Aparelho.e_controle_da_sony``, D-3011-AS-ENTRADAS-SE-MEDEM-COM-
-QUALQUER-CONTROLE-DA-SONY); o dongle e todo outro aparelho da Sony não marcam.
-
-O VEREDITO SAI DO ``/sys``, NUNCA DA MÃO
-----------------------------------------
-
-O mesmo F-1 da janela de ontem: com o controle também pareado por rádio, o
-pulso chega à mão pelo Bluetooth mesmo com o cabo inerte. Quem confirma é a
-leitura dos NÓS de entrada (``entradas_do_gabinete``): um nó visto vazio que
-passou a ter um DualSense.
-
-O LUGAR, E NUNCA O ``hciN`` NEM A ORDEM DE CHEGADA
---------------------------------------------------
-
-A chave gravada é o lugar (``utils/lugar``: o controlador PCI e a cadeia de
-portas, a grafia do ``ID_PATH`` do udev), DENTRO da entrada
-(``mapa.portas[N].lugar``; ``utils/maquina.entrada_do_lugar`` é a pergunta).
-O número do barramento é ordem de subida dos xHCI e muda entre boots.
-
-"VÊ NO UDEV" É LER A ÁRVORE QUE O UDEV LÊ
-------------------------------------------
-
-O projeto não tem ``pyudev``. O motor relê ``/sys/bus/usb/devices`` a cada
-tique (``censo_do_barramento`` e ``entradas_do_gabinete``, os donos dessa
-leitura), e SÓ enquanto a cerimônia está aberta: a regra de «nunca em tique» é
-da aba montada, não da janela aberta de propósito.
-
-E A LEITURA NUNCA É NO FIO DA JANELA (O-MAPEAR-NAO-CONGELA-A-JANELA-01,
-26/09/2026). O censo lê ``product`` e ``bMaxPower``, e o kernel serve os dois
-sob o lock do aparelho — o mesmo que ele segura enquanto enumera o DualSense
-que acabou de ser encaixado. A leitura de 8 ms virava 5, 10 e 15 s, a janela
-congelava e o COSMIC a derrubava. O tique pinta a última
-foto (``foto_sem_esperar``) e a próxima leitura sai num fio próprio
-(:class:`_VooDaLeitura`); a trava de cada dono guarda só a troca de estado,
-nunca uma leitura.
-
-ONDE GRAVA — UM DONO, E ELE JÁ EXISTIA
----------------------------------------
-
-O ``maquina.json``, pelo ``lugar_declarado.declarar_a_maquina``, sem IPC:
-
-* ``mapa.faces`` — o número na face;
-* ``mapa.portas[número]`` — UM registro por entrada (A-ENTRADA-TEM-UM-
-  REGISTRO-SO-01, 28/09/2026): o ``lugar`` do buraco, os ``nos``, o nome, a
-  ligação e a velocidade. O caminho de barramento não se guarda: ele se
-  calcula do lugar, com os controladores deste boot;
-* ``mapa.fora`` — os lugares do «Não alcanço».
-
-O QUE ELE NÃO FAZ
------------------
-
-* **Não escreve frase de tela.** A única palavra dele é o nome da porta —
-  «Entrada 3», a palavra do produto (``D-A-PALAVRA-ENTRADA``) —, e o nome que
-  quem usa der vence sempre.
-* **Não fala com o daemon, nem com o rádio, nem com o BlueZ.** O ``Alias`` tem
-  UM escritor, o ``bt_active_mode.sh``, que lê o nome do lugar deste mesmo
-  ``maquina.json`` no tique do watchdog (ENTRADA-A-ENTRADA-02; a
-  ``D-COSTURA-BLUEZ`` em ``docs/data/decisoes-de-produto.csv``).
-* **O laço não inventa quinta resposta**: ele fica nas quatro; o fluxo único
-  (``MapearAsPortas``) pergunta com os sete de :data:`LUGARES_DA_PORTA`.
-"""
-
 from __future__ import annotations
 
 import re
@@ -251,8 +141,6 @@ def _num_fio_proprio(trabalho: Callable[[], None], nome: str) -> None:
 
 
 class _VooDaLeitura:
-    """UMA leitura do ``/sys`` de cada vez, num fio próprio — quem pede não espera."""
-
     def __init__(
         self,
         ler: Callable[[], object],
@@ -267,7 +155,6 @@ class _VooDaLeitura:
         self._desde: float | None = None
 
     def disparar(self) -> bool:
-        """Pede a próxima leitura. ``False`` quando uma já está no ar."""
         with self._trava:
             if self._desde is not None:
                 return False
@@ -284,7 +171,6 @@ class _VooDaLeitura:
         return self._desde is not None
 
     def demorando(self) -> bool:
-        """A leitura no ar passou do fôlego? É o kernel segurando o aparelho."""
         desde = self._desde
         return desde is not None and time.monotonic() - desde >= FOLEGO_DA_LEITURA_S
 
@@ -303,8 +189,6 @@ class _VooDaLeitura:
 
 @dataclass(frozen=True)
 class PortaVista:
-    """Um aparelho num lugar — e o que já se sabe daquele lugar."""
-
     lugar: str
     caminho: str
     vid: str = ""
@@ -337,8 +221,6 @@ class PortaVista:
 
 @dataclass(frozen=True)
 class Pergunta:
-    """Um passo da fase sentada — uma pergunta, um toque."""
-
     porta: PortaVista
     pendentes: tuple[PortaVista, ...] = ()
 
@@ -354,8 +236,6 @@ class Pergunta:
 
 @dataclass(frozen=True)
 class Gravacao:
-    """O que um gesto do usuário fez no disco. ``motivo`` é ``""`` quando gravou, e"""
-
     lugar: str
     entrada: str
     face: str
@@ -376,9 +256,6 @@ class Gravacao:
 
 @dataclass(frozen=True)
 class NomeDado:
-    """O que :func:`dar_nome` fez (ou :func:`dar_nome_ao_adaptador`, e aí
-    ``lugar`` é a chave do endereço): o nome no disco."""
-
     lugar: str
     nome: str | None
     gravou: bool
@@ -387,16 +264,12 @@ class NomeDado:
 
 @dataclass(frozen=True)
 class _Vaga:
-    """Uma entrada VAZIA da fase em pé — o buraco, o lugar dele e se é de fora."""
-
     furo: Furo
     lugar: str
     de_fora: bool
 
 
 class LacoDaEntrada:
-    """O «Mapear Entrada a Entrada», nas três telas aprovadas. Sem GTK e sem IPC."""
-
     def __init__(
         self,
         *,
@@ -433,7 +306,6 @@ class LacoDaEntrada:
 
 
     def comecar(self, lugar: str | None = None) -> dict[str, Any]:
-        """Abre a cerimônia na fase sentada — ou direto no fim, sem pergunta."""
         with self._trava:
             sessao = self._sessao
         censo = self._ler_o_censo()
@@ -446,7 +318,6 @@ class LacoDaEntrada:
             return self._pintar()
 
     def olhar(self) -> dict[str, Any]:
-        """Um tique: relê o que a fase precisa e anda o laço. Parado e no fim,"""
         with self._trava:
             fase, sessao = self._fase, self._sessao
             if fase not in (SENTADA, EM_PE):
@@ -462,13 +333,11 @@ class LacoDaEntrada:
             return self._pintar()
 
     def foto_sem_esperar(self) -> dict[str, Any]:
-        """O que o TIQUE pinta: a última foto, sem ler nada e sem tomar a trava."""
         if self._fase in (SENTADA, EM_PE):
             self._voo.disparar()
         return self._pintada
 
     def responder(self, face: str) -> Gravacao:
-        """A resposta de produto para a pergunta da vez — grava na hora, e vale para o"""
         if face not in FACES:
             raise ValueError(f"{face!r} não é uma das quatro respostas")
         with self._trava:
@@ -518,7 +387,6 @@ class LacoDaEntrada:
             return gravacao
 
     def pular(self) -> dict[str, Any]:
-        """«Não sei onde fica»: não grava, e não pergunta de novo nesta sessão."""
         with self._trava:
             if self._fase == SENTADA and self._perguntas:
                 self._ja_perguntados.update(self._perguntas[0].lugares())
@@ -532,7 +400,6 @@ class LacoDaEntrada:
             return self._pintar()
 
     def levantar(self) -> dict[str, Any]:
-        """«Vou mostrar agora»: guarda a leitura de agora como referência e"""
         with self._trava:
             if self._fase != FIM:
                 raise RuntimeError("a fase em pé só começa no fim da fase sentada")
@@ -546,15 +413,6 @@ class LacoDaEntrada:
             return self._pintar()
 
     def nao_alcanco(self) -> dict[str, Any]:
-        """«Não alcanço»: tira a vaga da vez da conta DE VEZ.
-
-        Grava o lugar em ``mapa.fora`` — *"não vira dívida, não vira aviso, e o
-        Hefesto não volta a perguntar"* — e diminui o TOTAL do contador, não o
-        feito. A vaga tirada é a que o kernel menos diz ser de fora
-        (``connect_type``), porque a tela não aponta uma: as que sobram são
-        conectores internos que ninguém alcança. Se quem usa encaixar o DualSense
-        numa vaga tirada, a leitura vence e a entrada é aprendida.
-        """
         with self._trava:
             if self._fase != EM_PE or not self._vagas:
                 raise RuntimeError("não há vaga para tirar da conta")
@@ -574,13 +432,11 @@ class LacoDaEntrada:
             return self._pintar()
 
     def parar(self) -> None:
-        """«Já chega por hoje»: fecha, e nada se perde — cada resposta já foi."""
         with self._trava:
             self._zerar(PARADO)
             self._pintar()
 
     def estado(self) -> dict[str, Any]:
-        """O que o piloto da aba 08 pinta. Não lê nada."""
         with self._trava:
             return self._foto()
 
@@ -675,7 +531,6 @@ class LacoDaEntrada:
             return ()
 
     def _pintar(self) -> dict[str, Any]:
-        """A foto de agora vira a que o tique pinta. Chamada sob a trava."""
         self._pintada = self._foto()
         return self._pintada
 
@@ -698,7 +553,7 @@ class LacoDaEntrada:
             "face": FACE_EM_PE if fase == EM_PE else None,
             "feitas": self._feitas,
             "gravou": None if self._ultima is None else self._ultima.gravou,
-            "ultima": ultima,  # (noqa-acento)
+            "ultima": ultima,
         }
 
 
@@ -709,7 +564,6 @@ def _perguntas_sentadas(
     *,
     ja_perguntados: set[str],
 ) -> tuple[Pergunta, ...]:
-    """As perguntas da fase sentada, na ordem do barramento."""
     grupos: dict[str, list[Aparelho]] = {}
     for aparelho in censo.conectados():
         if not (aparelho.nome_do_kernel and aparelho.devpath and aparelho.controlador_pci):
@@ -761,18 +615,10 @@ def _perguntas_sentadas(
 
 
 def _o_lado_20(membros: Sequence[Aparelho]) -> Aparelho:
-    """Dos dois lados do mesmo buraco, o 2.0 — onde o DualSense enumera."""
     return min(membros, key=lambda a: (a.velocidade_mbps, a.busnum))
 
 
 def _o_dualsense_no_furo(furo: Furo, censo: Censo) -> Aparelho | None:
-    """O controle da Sony encaixado neste buraco — ``None`` para qualquer outro aparelho.
-
-    SÓ UM CONTROLE DA SONY MARCA UMA PORTA (ENTRADA-A-ENTRADA-02, e a
-    D-3011-AS-ENTRADAS-SE-MEDEM-COM-QUALQUER-CONTROLE-DA-SONY): o dongle que
-    re-enumera numa vaga (o ``-71``, o reset de porta da ponte root) não é «a
-    porta plugada».
-    """
     nomes = {entrada.aparelho for entrada in furo.entradas if entrada.aparelho}
     for aparelho in censo.conectados():
         if (
@@ -786,21 +632,6 @@ def _o_dualsense_no_furo(furo: Furo, censo: Censo) -> Aparelho | None:
 
 
 def _lugar_do_furo(furo: Furo, controladores: Mapping[int, str]) -> str:
-    """O lugar de um buraco: o do lado 2.0, onde o DualSense enumera.
-
-    Os dois nós de um buraco USB 3 NÃO dão o mesmo lugar quando o controlador
-    numera as duas raízes de jeitos diferentes. Medido no ensaio em 23/09:
-    no ``0000:02:00.0``, ``usb1-port6`` é o par de ``usb2-port2``, e os dois
-    lados são ``…-usb-0:6`` e ``…-usb-0:2`` (o udev publica o mesmo ``ID_PATH``
-    para ``usb1-port2`` e ``usb2-port2`` — por isso existe o
-    ``ID_PATH_WITH_USB_REVISION``). Exigir que os dois concordassem devolvia
-    "não sei" para esses buracos: o «Não alcanço» não ia ao disco e a entrada
-    aprendida voltava para a conta ao sair o cabo.
-
-    O lado 2.0 é o de barramento MENOR: o xHCI registra a raiz 2.0 antes da
-    3.x. É o lugar que o DualSense ganha ali (``_porta_vista``), e o único que
-    não colide com o buraco vizinho.
-    """
     nos = sorted(
         (no for no in furo.nos if caminho_do_no(no)),
         key=lambda no: int(caminho_do_no(no).partition("-")[0]),
@@ -811,7 +642,6 @@ def _lugar_do_furo(furo: Furo, controladores: Mapping[int, str]) -> str:
 def _o_furo_e_conhecido(
     furo: Furo, maquina: MaquinaConfig, controladores: Mapping[int, str]
 ) -> bool:
-    """Este buraco já é uma entrada do mapa? Pelo lugar, ou pelos nós."""
     lugar = _lugar_do_furo(furo, controladores)
     if lugar and _numero_conhecido(maquina, lugar, "", controladores) is not None:
         return True
@@ -820,7 +650,6 @@ def _o_furo_e_conhecido(
 
 
 def _nos_do_aparelho(caminho: str, lidas: Sequence[NoDeEntrada]) -> tuple[str, ...]:
-    """Os nós do buraco onde este aparelho está, pela leitura que já está na mão."""
     furo = entrada_de(caminho, lidas, real=_sem_link)
     return () if furo is None else tuple(furo.nos)
 
@@ -836,7 +665,6 @@ def _porta_vista(
     *,
     e_hub: bool | None = None,
 ) -> PortaVista:
-    """O aparelho, com o que o usuário já disse sobre aquele lugar."""
     lugar = lugar_de(aparelho.controlador_pci, aparelho.devpath)
     entrada = _numero_conhecido(maquina, lugar, aparelho.nome_do_kernel, controladores)
     return PortaVista(
@@ -862,7 +690,6 @@ def _numero_conhecido(
     caminho: str,
     controladores: Mapping[int, str],
 ) -> str | None:
-    """O número que este lugar JÁ tem — ``None`` quando não tem nenhum."""
     numero = entrada_do_lugar(maquina, lugar)
     if numero is not None:
         return numero
@@ -886,7 +713,6 @@ def _gravar_as_portas(
     nome: str | None = None,
     adotar: str | None = None,
 ) -> Gravacao:
-    """A resposta de produto vira a entrada — numa gravação só, o hub e o que pende"""
     if face is not None and not _face_aceita(face, maquina):
         raise ValueError(f"{face!r} não é um lugar do gabinete que o produto conhece")
     validas = [
@@ -961,7 +787,6 @@ def _gravar_as_portas(
 
 
 def _face_aceita(face: str, maquina: MaquinaConfig) -> bool:
-    """A face é uma das respostas do produto, uma que o usuário JÁ tem no mapa, ou"""
     if face in FACES or face in LUGARES_DA_PORTA:
         return True
     if face in faces_dos_hubs(maquina.mapa).values():
@@ -973,26 +798,10 @@ def _gravar_no_mapa(
     gravar: Callable[[Mapping[str, Any]], Recibo],
     declaracao: Mapping[str, Any],
 ) -> Recibo:
-    """O ÚNICO ponto deste módulo que escreve no disco — A-08-UM-MAPEAR-SO-01.
-
-    Toda gravação do mapa das portas passa por aqui: a porta que o controle
-    mostrou, o nome e o lugar da revisita, o «Não alcanço» e o
-    ``dar_nome_ao_adaptador``.
-    A régua (``tests/unit/test_a_08_um_mapear_so.py``) conta as chamadas ao
-    gravador no fonte, e um segundo escritor reprova. O gravador é o
-    ``lugar_declarado.declarar_a_maquina`` (sem IPC, a mesma porta de antes),
-    ou o dublê da régua.
-
-    NOTA DATADA (A-ENTRADA-TEM-UM-REGISTRO-SO-01, 28/09/2026): até aqui, com o
-    ``maquina`` na mão, esta função levava junto o nome que ainda morava em
-    ``lugares`` para a posição (a migração preguiçosa de 26/09). A migração
-    agora é inteira e roda ao carregar (``utils/maquina.migrar_o_documento``).
-    """
     return gravar(declaracao)
 
 
 def _por_na_face(faces: list[dict[str, Any]], face: str, numero: str) -> None:
-    """O número sai de toda outra face e entra no fim da fileira desta."""
     alvo = next((f for f in faces if f["nome"] == face), None)
     for existente in faces:
         if existente is not alvo:
@@ -1010,7 +819,6 @@ def _por_na_face(faces: list[dict[str, Any]], face: str, numero: str) -> None:
 
 
 def _face_da_entrada(mapa: MapaDaMesa, numero: str) -> str | None:
-    """A face em que este número está — a da entrada que hospeda, se extensão."""
     for face in mapa.faces:
         if numero in face.portas:
             return face.nome
@@ -1028,7 +836,6 @@ def nome_do_lugar(
     maquina: MaquinaConfig | None = None,
     controladores: Mapping[int, str] | None = None,
 ) -> str | None:
-    """O nome desta porta: o que o usuário deu à entrada, ou «Entrada 3». ``None`` = não sei."""
     documento = maquina if maquina is not None else carregar_maquina()
     numero = entrada_do_lugar(documento, lugar)
     if numero is None:
@@ -1048,7 +855,6 @@ def nome_da_porta(
     controladores: Mapping[int, str] | None = None,
     so_o_declarado: bool = False,
 ) -> str | None:
-    """O nome da porta por QUALQUER das duas chaves da casa."""
     if not chave:
         return None
     documento = maquina if maquina is not None else carregar_maquina()
@@ -1080,13 +886,11 @@ def nome_da_porta(
 
 
 def nome_da_entrada(numero: str, *, maquina: MaquinaConfig) -> str | None:
-    """O nome que o usuário deu à entrada ``numero`` — ``None`` quando não deu."""
     declarada = maquina.mapa.portas.get(numero)
     return nome_que_vale(numero, declarada.nome if declarada is not None else None)
 
 
 def rotulo_do_numero(numero: str, *, maquina: MaquinaConfig | None = None) -> str | None:
-    """«Meio» quando quem usa deu nome à entrada; «Entrada 3» quando não deu — ou"""
     if not numero:
         return None
     nome = nome_da_entrada(numero, maquina=maquina) if maquina is not None else None
@@ -1094,7 +898,6 @@ def rotulo_do_numero(numero: str, *, maquina: MaquinaConfig | None = None) -> st
 
 
 def rotulos_das_entradas(maquina: MaquinaConfig) -> dict[str, dict[str, str]]:
-    """``{N: {"rotulo": «Meio», "naFrase": «entrada Meio»}}`` de cada entrada do mapa."""
     saida: dict[str, dict[str, str]] = {}
     for numero in _numeros_do_mapa(maquina.mapa):
         nome = nome_da_entrada(numero, maquina=maquina)
@@ -1105,22 +908,6 @@ def rotulos_das_entradas(maquina: MaquinaConfig) -> dict[str, dict[str, str]]:
 def _rotulo_de_reserva(
     controlador: str, devpath: str, controladores: Mapping[int, str]
 ) -> str | None:
-    """O rótulo da porta sem nome e sem número — e o DESEMPATE — STORM-USB-02.
-
-    O rótulo de reserva é o ``devpath``, como o desenho aprovado mostra
-    («Entrada 4.1.4», TRANSPLANTE-DA-SECAO-01). Mas a entrada do PRÓPRIO
-    computador — o ``devpath`` de um número só — se repete em todo controlador
-    USB: cada hub-raiz numera as entradas dele a partir de 1. No ensaio, com
-    dois controladores, o ``1-4`` (o adaptador do rádio) e o ``3-4`` (o hub)
-    saíam os dois «Entrada 4», no doctor e na seção do rádio.
-
-    O DONO DO NOME DESEMPATA: numa máquina com mais de um controlador, a entrada
-    do computador leva o barramento na frente — «Entrada 1-4», «Entrada 3-4»,
-    o caminho que o kernel dá (o do lado 2.0, onde o DualSense e os adaptadores
-    enumeram: o ``4-4`` do lado 3.x é a mesma entrada que o ``3-4``). Atrás de
-    um hub a cadeia já separa, e o rótulo continua o do desenho. Com UM
-    controlador, ou sem saber de qual é, nada muda.
-    """
     if not devpath:
         return None
     if "." not in devpath and len(set(controladores.values())) > 1:
@@ -1136,7 +923,6 @@ def rotulo_da_entrada(
     maquina: MaquinaConfig | None = None,
     controladores: Mapping[int, str] | None = None,
 ) -> str | None:
-    """O rótulo da entrada de um lugar: «Meio», «Entrada 3» ou «Entrada 4.1.4»."""
     partes = partes_do_lugar(lugar)
     if partes is None:
         return None
@@ -1154,7 +940,6 @@ def face_do_lugar(
     maquina: MaquinaConfig | None = None,
     controladores: Mapping[int, str] | None = None,
 ) -> str | None:
-    """A face do gabinete em que esta porta está («Atrás do gabinete»), ou ``None``."""
     if partes_do_lugar(lugar) is None:
         return None
     documento = maquina if maquina is not None else carregar_maquina()
@@ -1171,7 +956,6 @@ def dar_nome_ao_adaptador(
     *,
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
 ) -> NomeDado:
-    """Grava o nome do ADAPTADOR, pelo endereço dele. Nome vazio apaga o nome."""
     chave = chave_do_adaptador(endereco)
     if chave is None:
         raise ValueError(f"{endereco!r} não é endereço de adaptador")
@@ -1187,7 +971,6 @@ def declarar_a_ligacao(
     maquina: MaquinaConfig | None = None,
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
 ) -> Recibo:
-    """«Direto» (``None``), «Hub» ou «Extensor» na entrada ``numero``."""
     if liga is not None and liga not in LIGACOES_DECLARAVEIS:
         raise ValueError(f"{liga!r} não é o que se declara numa entrada")
     return _declarar_na_entrada(numero, {"liga": liga}, maquina=maquina, gravar=gravar)
@@ -1200,13 +983,6 @@ def declarar_o_extensor(
     maquina: MaquinaConfig | None = None,
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
 ) -> Recibo:
-    """A chave «Extensor» da entrada ``numero``: separada do que está ligado na entrada.
-
-    O-APARELHO-SE-CORRIGE-ONDE-SE-CLICA-01 (04/10/2026): *«marcar Extensor impede dizer que há
-    um dispositivo BT ali»*. O extensor é da porta (há um cabo entre o buraco e o aparelho) e o
-    kernel não o vê; quem sabe é o usuário. Ligado, pesa no arranjo (a entrada vira esticada para o
-    motor); desligado, apaga a chave e a ponta que o desenho antigo guardava.
-    """
     return _declarar_na_entrada(
         numero, {"extensor": True if ligado else None}, maquina=maquina, gravar=gravar)
 
@@ -1219,11 +995,6 @@ def declarar_o_aparelho(
     maquina: MaquinaConfig | None = None,
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
 ) -> Recibo:
-    """O tipo e o nome dados a um aparelho — pelo ``vid:pid``, o que sobrevive a replugar.
-
-    O que a máquina mede (hub, velocidade, chip) não se edita; o que a máquina não vê é da pessoa
-    (D-0410-QUEM-VENCE). ``None`` não diz nada; para apagar, :func:`voltar_ao_automatico`.
-    """
     _ = maquina
     chave = modelo.strip().lower()
     if not _CHAVE_DO_MODELO.match(chave):
@@ -1251,12 +1022,6 @@ def voltar_ao_automatico(
     maquina: MaquinaConfig | None = None,
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
 ) -> Recibo:
-    """«Voltar ao automático»: tira o que o usuário disse do aparelho e da entrada dele.
-
-    Do aparelho: o tipo e o nome (``mesa.radios``). Da entrada: a chave do extensor e o nome
-    da entrada. A ligação (hub) e a velocidade ficam: são da porta, não do aparelho, e têm o
-    botão próprio.
-    """
     declaracao: dict[str, Any] = {}
     if modelo:
         chave = modelo.strip().lower()
@@ -1283,12 +1048,6 @@ def declarar_o_lugar_da_entrada(
     maquina: MaquinaConfig | None = None,
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
 ) -> Recibo:
-    """O «Lugar» de uma entrada que já existe: o número sai de toda outra face e entra nesta.
-
-    A-ENTRADA-SEM-LUGAR-APARECE-NO-MAPA-01 (absorvida em 04/10/2026): o mesmo campo do Mapear,
-    pelo mesmo dono (``_por_na_face``). Uma face fora das respostas do produto e das que o mapa
-    já tem recusa, como no Mapear.
-    """
     documento = maquina if maquina is not None else carregar_maquina()
     mapa = documento.mapa
     if numero not in entradas_do_mapa(mapa):
@@ -1313,7 +1072,6 @@ def declarar_a_velocidade(
     maquina: MaquinaConfig | None = None,
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
 ) -> Recibo:
-    """USB 2.0 (``2``) ou USB 3.0 (``3``) na entrada ``numero`` — vence o firmware."""
     if usb not in VELOCIDADES_DECLARAVEIS:
         raise ValueError(f"{usb!r} não é uma velocidade que se declara")
     return _declarar_na_entrada(numero, {"usb": usb}, maquina=maquina, gravar=gravar)
@@ -1326,7 +1084,6 @@ def trocar_as_entradas(
     maquina: MaquinaConfig | None = None,
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
 ) -> Recibo:
-    """«Trocar com…»: o buraco da ``numero`` e o da ``outro`` trocam de posição."""
     documento = maquina if maquina is not None else carregar_maquina()
     mapa = documento.mapa
     if numero == outro:
@@ -1381,23 +1138,6 @@ def ensinar_a_entrada(
     lidas: Sequence[NoDeEntrada] | None = None,
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
 ) -> Recibo:
-    """ENSINAR: o nó em que o aparelho ``caminho`` está agora passa a ser da ``numero``.
-
-    O-MAPA-QUE-O-USUARIO-CORRIGE-01 (D-2609-ENSINAR-GRAVA-O-NO). A função pega o aparelho
-    que o mapa vê «fora do mapa» e clica a entrada em que ele está. Até aqui a
-    página guardava isso só na memória, e a releitura o mostrava pendente de
-    novo. É a cura universal da pista que o firmware não liga: os nós vêm da
-    leitura de agora (:func:`_nos_do_aparelho` — o do aparelho e o ``peer``
-    dele), e somam aos que a entrada já tinha. O ``lugar`` fica como estava:
-    quem o grava é o Mapear, com o DualSense no buraco.
-
-    Vale só para o aparelho que não está em entrada nenhuma — o que já está
-    abre o editor da entrada, e quem corrige ali é o «Trocar com…». Recusa com
-    ``ValueError`` e a frase do dono: :data:`RECUSA_FORA_DO_MAPA`,
-    :data:`RECUSA_O_APARELHO_SAIU`, :data:`RECUSA_O_APARELHO_JA_TEM_ENTRADA`,
-    :data:`RECUSA_A_ENTRADA_OCUPADA` e :data:`RECUSA_LIGACOES_DEMAIS` (o teto de
-    nós do ``PortaDeclarada``).
-    """
     documento = maquina if maquina is not None else carregar_maquina()
     mapa = documento.mapa
     if not _SO_DIGITOS.match(numero) or numero not in entradas_do_mapa(mapa):
@@ -1428,7 +1168,6 @@ def ensinar_a_entrada(
 
 
 def _o_buraco(porta: PortaDeclarada | None) -> dict[str, Any]:
-    """O que é do buraco físico numa entrada — o que a troca leva junto."""
     if porta is None:
         return {"lugar": None, "nos": [], "liga": None, "extensor": None, "usb": None}
     return {"lugar": porta.lugar, "nos": list(porta.nos), "liga": porta.liga,
@@ -1436,13 +1175,11 @@ def _o_buraco(porta: PortaDeclarada | None) -> dict[str, Any]:
 
 
 def _a_ponta_de(mapa: MapaDaMesa, ponta: str, numero: str) -> PortaDeclarada | None:
-    """A entrada-filha ``ponta`` do extensor da ``numero``, ou ``None``."""
     vizinha = mapa.portas.get(ponta)
     return vizinha if vizinha is not None and vizinha.filha_de == numero else None
 
 
 def _a_ponta_inteira(ponta: PortaDeclarada | None, filha_de: str) -> dict[str, Any]:
-    """A ponta do extensor inteira, pendurada em ``filha_de`` — ou apagada."""
     if ponta is None:
         return {"lugar": None, "nos": [], "liga": None, "usb": None,
                 "filha_de": None, "nome": None}
@@ -1459,7 +1196,6 @@ def dar_nome_a_entrada(
     maquina: MaquinaConfig | None = None,
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
 ) -> Recibo:
-    """O nome dado à entrada ``numero`` — O-MAPA-QUE-O-USUARIO-CORRIGE-01."""
     vale = _o_nome_que_grava(numero, nome or "")
     return _declarar_na_entrada(numero, {"nome": vale}, maquina=maquina, gravar=gravar)
 
@@ -1471,7 +1207,6 @@ def _declarar_na_entrada(
     maquina: MaquinaConfig | None,
     gravar: Callable[[Mapping[str, Any]], Recibo],
 ) -> Recibo:
-    """Os campos na ``mapa.portas[numero]``, se a entrada é do mapa do usuário — ou é"""
     documento = maquina if maquina is not None else carregar_maquina()
     mapa = documento.mapa
     if numero in entradas_do_mapa(mapa):
@@ -1499,12 +1234,10 @@ def _declarar_na_entrada(
 
 
 def ponta_do_extensor(numero: str) -> str | None:
-    """A entrada-filha que um extensor na entrada ``numero`` desenha, ou ``None``."""
     return f"{numero}{LETRA_DA_PONTA}" if _SO_DIGITOS.match(numero) else None
 
 
 def _mae_da_ponta(mapa: MapaDaMesa, numero: str) -> str | None:
-    """A entrada do mapa com extensor declarado cuja ponta é ``numero``."""
     for mae in entradas_do_mapa(mapa):
         porta = mapa.portas.get(mae)
         if porta is not None and porta.extensor and ponta_do_extensor(mae) == numero:
@@ -1514,8 +1247,6 @@ def _mae_da_ponta(mapa: MapaDaMesa, numero: str) -> str | None:
 
 @dataclass(frozen=True)
 class Pendencia:
-    """De qual entrada uma face do gabinete pende — D-2609-O-HUB-PENDE-DA-ENTRADA."""
-
     entrada: str
     lida: str | None = None
     declarada: bool = False
@@ -1523,30 +1254,6 @@ class Pendencia:
 
 
 def de_quem_pende(mapa: MapaDaMesa) -> dict[str, Pendencia]:
-    """``nome da face -> Pendencia`` de cada face que pende de uma entrada.
-
-    O-MAPA-QUE-O-USUARIO-CORRIGE-01 (D-2609-O-HUB-PENDE-DA-ENTRADA): identificar onde fica o hub.
-    Uma função pura sobre o ``mapa`` do disco: lê o que o Mapear gravou (os caminhos e os nós), e
-    por isso vale com o hub desplugado e em qualquer máquina.
-
-    PELO BARRAMENTO, a face F pende da entrada E quando E não está em F, toda
-    entrada de F que tem pontos DESCE de E (um ponto da entrada é um caminho de E, ou
-    começa por ele e um ponto), pelo menos uma tem pontos, e E é a mais funda
-    das que servem — com empate, de ninguém. Os caminhos de E são o
-    ``caminho`` e o de cada nó; os pontos de X são o ``caminho`` e o hub de
-    cada nó (``3-1.1-port4`` → ``3-1.1``).
-
-    O QUE O USUÁRIO DECLAROU vence, face a face:
-
-    1. a face com o nome :data:`FACE_DO_HUB_DECLARADO` de D pende de D (e a
-       ``lida`` é a do barramento, se diverge);
-    2. senão, a face que pende de E pelo barramento pende de E — a menos que
-       o usuário tenha declarado UM hub D livre (sem face pelo nome e sem ser lido
-       por face nenhuma) e só haja UMA face lida sem hub declarado: aí vale a
-       do usuário, D, com a ``lida`` E;
-    3. o hub declarado sem face ligada fica de fora daqui: é o desenho de
-       quatro buracos (o hub desplugado, ou que o Mapear não viu).
-    """
     todas = set(entradas_do_mapa(mapa))
     caminhos = {numero: _caminhos_da_entrada(mapa, numero) for numero in todas}
     pelo_barramento: dict[str, str] = {}
@@ -1619,7 +1326,6 @@ def _a_entrada_de_que_desce(
     todas: set[str],
     caminhos: Mapping[str, set[str]],
 ) -> str | None:
-    """A entrada de que TODA a face desce pelo barramento — ou ``None``."""
     pontos = {n: _pontos_da_entrada(mapa, n) for n in portas_da_face}
     com_pontos = [n for n in portas_da_face if pontos[n]]
     if not com_pontos:
@@ -1636,7 +1342,6 @@ def _a_entrada_de_que_desce(
 
 
 def faces_dos_hubs(mapa: MapaDaMesa) -> dict[str, str]:
-    """``número da entrada -> nome da face`` de cada hub declarado, na ordem do desenho."""
     return {
         numero: FACE_DO_HUB_DECLARADO.format(numero=numero)
         for numero in _numeros_do_mapa(mapa)
@@ -1647,7 +1352,6 @@ def faces_dos_hubs(mapa: MapaDaMesa) -> dict[str, str]:
 def _usb_da_porta(
     medido: Any, declarada: int | None, censo: Censo | None, nos: Sequence[str] = ()
 ) -> tuple[str, str]:
-    """``(USB 3.0 | USB 2.0 | "", de onde)`` de uma porta do Mapear."""
     from hefesto_dualsense4unix.integrations import mapa_das_portas as junta
 
     placa = {junta.USB_3: True, junta.USB_2: False}.get(medido.usb)
@@ -1664,15 +1368,13 @@ def _usb_da_porta(
 ESPERANDO = "esperando"
 NA_PORTA = "porta"
 
-_CHAVE_DA_ULTIMA = "ultima"  # (noqa-acento)
+_CHAVE_DA_ULTIMA = "ultima"
 
 RAIZ_BT_PADRAO = "/sys/class/bluetooth"
 
 
 @dataclass(frozen=True)
 class PortaDoMapa:
-    """Uma porta do mapa: o que o usuário declarou e o que o ``/sys`` diz agora."""
-
     chave: str
     numero: str | None = None
     nome: str | None = None
@@ -1708,14 +1410,11 @@ class PortaDoMapa:
 
 @dataclass(frozen=True)
 class MapaDasPortas:
-    """O mapa inteiro, pelo nome único que todo leitor pede."""
-
     portas: tuple[PortaDoMapa, ...] = ()
     bluetooth_sem_porta: int = 0
     lugares: tuple[str, ...] = LUGARES_DA_PORTA
 
     def porta(self, chave: str) -> PortaDoMapa | None:
-        """A porta pela chave, pelo número ou pelo lugar — ``None`` se nenhuma."""
         if not chave:
             return None
         return next(
@@ -1742,7 +1441,6 @@ def ler_o_mapa(
     medir_storm: bool = True,
     incluir: Sequence[Sequence[str]] = (),
 ) -> MapaDasPortas:
-    """O MAPA DAS PORTAS — o nome único que a tela, o Check-up, Rádio e"""
     from hefesto_dualsense4unix.integrations import mapa_das_portas as junta
 
     documento = maquina if maquina is not None else carregar_maquina()
@@ -1878,33 +1576,6 @@ def ler_o_mapa(
 
 
 class MapearAsPortas:
-    """O fluxo ÚNICO do mapa das portas — a primeira vez e a revisita.
-
-    Sem GTK e sem IPC, como o laço: tudo o que lê entra por argumento, com o
-    default do sistema, e a gravação é :func:`_gravar_no_mapa`.
-
-    O GESTO DO USUÁRIO: ``abrir`` → quem usa encaixa o controle numa porta → o tique
-    (``foto_sem_esperar``, que pede o ``olhar`` num fio próprio) acha a porta
-    que ele acabou de mostrar e essa porta vira a PORTA DA VEZ, com o medido e o que
-    já se sabe da porta → ``gravar(nome=…, lugar=…)`` → quem usa leva o controle para
-    a próxima. ``gravar(chave=…)`` é o mesmo gesto para uma porta da lista
-    (renomear e reposicionar sem encaixar nada). ``comecar`` é o ``abrir`` com
-    a primeira leitura na hora, para quem pode esperar o ``/sys``.
-
-    SÓ UM CONTROLE DA SONY MOSTRA UMA PORTA, pela mesma razão do laço: um dongle que
-    re-enumera (o -71) não é «a porta plugada». E a porta da vez é a
-    que APARECEU: com dois controles já no cabo (a mesa de quatro), o que
-    estava encaixado antes de o fluxo começar não conta — só se for o único.
-
-    O TIQUE NÃO ESPERA O ``/sys`` (O-MAPEAR-NAO-CONGELA-A-JANELA-01, queixa de 26/09: o Mapear
-    entradas fechava o app). Trocar
-    o controle de entrada com a tela aberta fazia o kernel segurar o lock do
-    aparelho enquanto enumerava, o censo esperava o lock no ``bMaxPower``, e a
-    janela esperava o censo: 5, 10 e 15 s. Agora a leitura é de um fio próprio
-    e a trava guarda só a troca de estado — um «Terminar» nunca espera o
-    ``/sys``.
-    """
-
     def __init__(
         self,
         *,
@@ -1940,7 +1611,6 @@ class MapearAsPortas:
 
 
     def abrir(self) -> None:
-        """Abre o fluxo SEM ler nada — o gesto da tela. A primeira leitura"""
         with self._trava:
             self._fase = ESPERANDO
             self._da_vez = ()
@@ -1955,18 +1625,10 @@ class MapearAsPortas:
             self._espera_desde = self._relogio()
 
     def comecar(self) -> dict[str, Any]:
-        """Abre o fluxo e lê na hora. Se UM DualSense já está numa porta, essa é
-        a da vez. Quem chama espera o ``/sys``; a tela usa :meth:`abrir`."""
         self.abrir()
         return self.olhar()
 
     def olhar(self) -> dict[str, Any]:
-        """Um tique: a porta em que o DualSense acabou de aparecer vira a da vez.
-
-        Parado, não lê nada. A leitura que não respondeu não anda o fluxo —
-        "não sei" não é "o controle saiu". A leitura é FORA da trava, e a que
-        voltar de outra sessão (a janela fechou ou reabriu no meio) não anda nada.
-        """
         with self._trava:
             if self._fase == PARADO:
                 return self._foto_parada()
@@ -1989,32 +1651,6 @@ class MapearAsPortas:
         nome: str | None = None,
         lugar: str | None = None,
     ) -> Gravacao:
-        """Grava o nome e o lugar no gabinete da porta — numa gravação só.
-
-        ``chave`` ``None`` é a porta da vez; senão, a ``chave`` (ou o número,
-        ou o lugar) de uma porta de :func:`ler_o_mapa`. ``nome`` ``None`` não
-        mexe no nome, ``""`` apaga; ``lugar`` ``None`` mantém o lugar que a
-        porta já tinha. Só o nome, numa porta sem lugar no gabinete, grava só
-        o nome: o número e a face nascem quando quem usa disser onde fica.
-
-        A PORTA DA VEZ É A DA LEITURA DESTE GESTO, e não a da última foto: com
-        o ``/sys`` lento (o kernel enumerando o controle que acabou de
-        mudar de porta), a tela pode ainda mostrar a porta de antes quando quem usa
-        salva. O gesto lê de novo e anda o fluxo antes de escolher — o nome vai
-        para onde o DualSense está. E o «Terminar» que chegar durante essa
-        leitura não apaga o Salvar que o usuário clicou antes: vale a porta da vez do
-        clique, e nada se perde.
-
-        Levanta ``ValueError`` quando o gesto chega errado (um lugar que o
-        produto não conhece) e
-        ``RuntimeError`` quando não há porta (nenhuma da vez, chave que não
-        existe): o tratador da aba devolve os dois como recusa.
-
-        SEM NOME E SEM LUGAR NÃO É RECUSA (29/09/2026,
-        O-MAPEAR-LISTA-O-QUE-JA-FOI-MAPEADO-01): é o «deixe vazia para ser
-        enumerada» da frase do produto. A porta sem número nasce numerada, fora de
-        toda face; a que já tem número não muda (:func:`_gravar_a_porta`).
-        """
         with self._trava:
             sessao, da_vez = self._sessao, self._da_vez
         censo, lidas, adaptadores = self._ler_o_sys()
@@ -2063,7 +1699,6 @@ class MapearAsPortas:
             return gravacao
 
     def parar(self) -> None:
-        """Fecha. Nada se perde: cada porta já foi ao disco quando foi gravada."""
         with self._trava:
             self._fase = PARADO
             self._da_vez = ()
@@ -2073,7 +1708,6 @@ class MapearAsPortas:
             self._pintada = None
 
     def estado(self) -> dict[str, Any]:
-        """O que a tela pintaria, relendo o mapa agora (o fluxo aberto é de"""
         with self._trava:
             if self._fase == PARADO:
                 return self._foto_parada()
@@ -2085,28 +1719,18 @@ class MapearAsPortas:
             return self._com_a_espera(self._foto(censo, lidas, adaptadores))
 
     def foto_sem_esperar(self) -> dict[str, Any]:
-        """O que o TIQUE pinta — não lê o ``/sys`` e não toma a trava."""
         if self._fase == PARADO:
             return self._foto_parada()
         self._voo.disparar()
         return self._foto_de_agora()
 
     def esperar_de_novo(self) -> None:
-        """Volta a esperar um controle novo, do zero: o gesto «Salvar e ir para a próxima» e o
-        «Tentar de novo». A porta da vez sai da tela e a contagem do meio minuto recomeça."""
         with self._trava:
             self._esperar_de_novo()
 
     def anotar_sem_resposta(
         self, *, nome: str | None = None, lugar: str | None = None
     ) -> Gravacao:
-        """Guarda a entrada que não respondeu: o número, o nome e a face, sem endereço do sistema.
-
-        Quem usa encaixou o controle, esperou, e nada chegou: não há ``lugar`` nem ``nos`` a
-        gravar, e a entrada fica marcada ``sem_resposta`` até a primeira medida de verdade, que
-        adota o número pelo mesmo nome. O mesmo nome anotado de novo atualiza a mesma entrada.
-        Levanta ``ValueError`` para um lugar que o produto não conhece.
-        """
         with self._trava:
             maquina = self._carregar()
             if lugar is not None and not _face_aceita(lugar, maquina):
@@ -2122,7 +1746,6 @@ class MapearAsPortas:
 
 
     def _andar(self, censo: Censo, lidas: Sequence[NoDeEntrada]) -> None:
-        """Um passo do fluxo com uma leitura nova. Chamada sob a trava."""
         if _nao_sei(censo) or not lidas:
             return
         agora = _buracos_com_dualsense(censo, lidas)
@@ -2139,7 +1762,6 @@ class MapearAsPortas:
         self._antes = frozenset(agora)
 
     def _esperar_de_novo(self) -> None:
-        """Chamada sob a trava."""
         if self._fase == PARADO:
             return
         self._fase = ESPERANDO
@@ -2149,7 +1771,6 @@ class MapearAsPortas:
             self._pintada = {**self._pintada, "estado": ESPERANDO, "porta": None}
 
     def _calada_agora(self) -> bool:
-        """Meio minuto esperando um controle novo, sem nenhum chegar."""
         desde = self._espera_desde
         return (
             self._fase == ESPERANDO
@@ -2161,7 +1782,6 @@ class MapearAsPortas:
         return {**foto, "calada": self._calada_agora()}
 
     def _foto_de_agora(self) -> dict[str, Any]:
-        """A foto sem leitura nenhuma: a parada, a última, ou a que procura."""
         if self._fase == PARADO:
             return self._foto_parada()
         foto = self._pintada
@@ -2181,7 +1801,6 @@ class MapearAsPortas:
         return self._storm_dado if self._storm_dado is not None else _storm_do_log()
 
     def _ler_o_sys(self) -> tuple[Censo, tuple[NoDeEntrada, ...], tuple[Any, ...]]:
-        """O barramento, os nós de entrada e os adaptadores — sempre FORA da trava."""
         censo, lidas = self._ler_o_censo(), self._ler_as_entradas()
         try:
             adaptadores = tuple(self._adaptadores())
@@ -2221,7 +1840,6 @@ class MapearAsPortas:
     def _foto(
         self, censo: Censo, lidas: Sequence[NoDeEntrada], adaptadores: Sequence[Any]
     ) -> dict[str, Any]:
-        """A foto da leitura que já está na mão. Chamada sob a trava: o"""
         mapa = ler_o_mapa(
             maquina=self._carregar(),
             censo=censo,
@@ -2259,27 +1877,6 @@ def _gravar_a_porta(
     da_vez: bool = False,
     adotar: str | None = None,
 ) -> Gravacao:
-    """A gravação da porta do fluxo único — pelo mesmo compositor do laço.
-
-    A porta SEM número (com o buraco lido, ou o lugar do «Não alcanço») e a
-    porta da vez (o DualSense acabou de prová-la) passam pelo
-    :func:`_gravar_as_portas` de sempre: o número que o lugar já tem (ou o
-    menor livre), a face, o lugar, os nós e o nome, juntos. A porta numerada
-    tocada PELA LISTA é revisita pura: a face e o nome, e nada do buraco muda
-    — o aparelho que estiver ali agora (um pendrive no lado 3.x) não é quem
-    diz onde a entrada está.
-
-    SÓ O NOME, NUMA PORTA SEM NÚMERO (``face`` ``None``), faz a entrada nascer
-    com o número e o nome, fora de toda face: o produto não inventa face por
-    quem usa. Até 28/09/2026 esse nome ia para ``lugares[L].nome``, um segundo
-    registro (A-ENTRADA-TEM-UM-REGISTRO-SO-01).
-
-    NEM NOME NEM FACE (29/09/2026, O-MAPEAR-LISTA-O-QUE-JA-FOI-MAPEADO-01): a
-    porta sem número nasce numerada, sem nome e fora de toda face, pelo mesmo
-    caminho do «só o nome»; a numerada não tem o que gravar, e a resposta é uma
-    ``Gravacao`` que não gravou, sem recusa. Até aqui os dois casos levantavam
-    «nada a gravar» antes de olhar a porta, e a frase do Mapear prometia o vazio.
-    """
     lidos = {e.no for e in lidas}
     no_sys = bool(porta.lugar and porta.nos and set(porta.nos) & lidos)
     if porta.numero is None and (not porta.lugar or (face is not None and not no_sys)):
@@ -2324,7 +1921,6 @@ def _gravar_a_porta(
 
 
 def _a_sem_resposta_de(maquina: MaquinaConfig, nome: str | None) -> str | None:
-    """O número da entrada «sem resposta» que já tem este nome — ``None`` se nenhuma."""
     limpo = " ".join((nome or "").split()).casefold()
     if not limpo:
         return None
@@ -2341,11 +1937,6 @@ def _gravar_a_sem_resposta(
     maquina: MaquinaConfig,
     gravar: Callable[[Mapping[str, Any]], Recibo],
 ) -> Gravacao:
-    """A entrada que não respondeu: número, nome e face, e o sinal ``sem_resposta``.
-
-    Sem ``lugar`` e sem ``nos``: o sistema não deu endereço. O mesmo nome já anotado como
-    «sem resposta» é a mesma entrada, e a gravação a atualiza.
-    """
     limpo = " ".join((nome or "").split())
     numero = _a_sem_resposta_de(maquina, limpo) or _menor_livre(
         set(entradas_do_mapa(maquina.mapa))
@@ -2366,7 +1957,6 @@ def _gravar_a_sem_resposta(
 
 
 def _o_nome_que_grava(numero: str, nome: str) -> str | None:
-    """O nome que vai para ``portas[numero].nome`` — ``None`` apaga."""
     limpo = " ".join(nome.split())
     if len(limpo) > MAXIMO_DO_NOME_DA_ENTRADA:
         raise ValueError(FRASE_DO_NOME_COMPRIDO)
@@ -2374,7 +1964,6 @@ def _o_nome_que_grava(numero: str, nome: str) -> str | None:
 
 
 def _o_nome_na_posicao(numero: str, nome: str) -> dict[str, Any]:
-    """A declaração do nome de uma porta NUMERADA — na posição."""
     return {"mapa": {"portas": {numero: {"nome": _o_nome_que_grava(numero, nome)}}}}
 
 
@@ -2393,7 +1982,6 @@ def _porta_do_mapa(
     usb: tuple[str, str] | None = None,
     sem_resposta: bool = False,
 ) -> PortaDoMapa:
-    """``usb`` é ``(velocidade, de onde)`` quando a porta tem declaração — ver"""
     velocidade, de_onde = usb if usb is not None else _usb_da_porta(medido, None, None)
     return PortaDoMapa(
         chave=chave,
@@ -2424,7 +2012,6 @@ def _porta_do_mapa(
 
 
 def _numeros_do_mapa(mapa: MapaDaMesa) -> tuple[str, ...]:
-    """Os números do desenho: os das faces, na ordem de produto, e depois o resto."""
     achados: list[str] = []
     for face in mapa.faces:
         for numero in face.portas:
@@ -2445,7 +2032,6 @@ def _furo_da_entrada(
     buracos: Sequence[Furo],
     controladores: Mapping[int, str],
 ) -> Furo | None:
-    """O buraco de agora que é esta entrada — pelo lugar, ou pelos nós."""
     declarada = maquina.mapa.portas.get(numero)
     if declarada is None:
         return None
@@ -2460,7 +2046,6 @@ def _furo_da_entrada(
 def _buracos_com_dualsense(
     censo: Censo, lidas: Sequence[NoDeEntrada]
 ) -> list[tuple[str, ...]]:
-    """Os buracos (pelos nós) em que há um DualSense agora, na ordem do ``/sys``."""
     return [
         tuple(furo.nos)
         for furo in furos(lidas)
@@ -2469,7 +2054,6 @@ def _buracos_com_dualsense(
 
 
 def _storm_do_log() -> dict[str, int] | None:
-    """``{caminho do kernel: quantos -71}`` dos últimos 7 dias — ``None`` sem log."""
     try:
         from hefesto_dualsense4unix.integrations import exame_da_mesa
 
@@ -2501,7 +2085,6 @@ _TRAVA_DO_LACO = threading.Lock()
 
 
 def o_laco() -> LacoDaEntrada:
-    """O laço do processo — um só, como o rascunho do mapa da aba 08."""
     global _O_LACO
     with _TRAVA_DO_LACO:
         if _O_LACO is None:
@@ -2513,7 +2096,6 @@ _O_MAPA: MapearAsPortas | None = None
 
 
 def o_mapa() -> MapearAsPortas:
-    """O fluxo único do processo — um só, como o laço (A-08-UM-MAPEAR-SO-01)."""
     global _O_MAPA
     with _TRAVA_DO_LACO:
         if _O_MAPA is None:
@@ -2522,14 +2104,12 @@ def o_mapa() -> MapearAsPortas:
 
 
 def _controladores(censo: Censo) -> dict[int, str]:
-    """``{busnum: controlador PCI}`` pelos hubs-raiz do censo que já está na mão."""
     from hefesto_dualsense4unix.integrations.mapa_das_portas import controladores_do_censo
 
     return controladores_do_censo(censo)
 
 
 def _nao_sei(censo: Censo) -> bool:
-    """A leitura do barramento não respondeu? Sem hub-raiz nenhum, é "não sei"."""
     return not any(aparelho.e_raiz for aparelho in censo.aparelhos)
 
 
@@ -2540,7 +2120,6 @@ def _entrada_do_caminho(
     *,
     sem_lugar: bool = False,
 ) -> str | None:
-    """O número da entrada em que um aparelho com este caminho está — ``None`` se nenhuma."""
     if not caminho:
         return None
     for numero, porta in sorted(maquina.mapa.portas.items()):
@@ -2552,7 +2131,6 @@ def _entrada_do_caminho(
 
 
 def _menor_livre(usados: set[str]) -> str:
-    """O menor inteiro que ainda não é entrada do desenho."""
     ocupados = {int(n) for n in usados if n.isdigit()}
     proximo = 1
     while proximo in ocupados:

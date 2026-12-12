@@ -1,26 +1,3 @@
-"""MESA-CHEIA-05 (E0) — o rumble FIXADO não migra de dono.
-
-O defeito, medido em 13/08/2026 e nunca escrito antes: quem usa fixa 160/220 no
-Controle 2, troca o seletor para o Controle 3 por outro motivo qualquer, e
-200 ms depois o 3 leva o valor do 2. A cadeia é curta e temporal:
-
-    rumble.set        -> config.rumble_active = (160, 220)   (par GLOBAL)
-    controller.target -> _output_target_key = <key do 3>     (ponteiro MUTÁVEL)
-    reassert_rumble   -> set_rumble -> _for_each_com_key honra o alvo DE AGORA
-
-A cura é o par carregar o DONO em que foi fixado (`config.rumble_active_uniq`)
-e o reassert escrever por MAC (`set_rumble_for`, a rota que já existia e só o
-co-op e o force-feedback usavam).
-
-**Por que o backend é REAL aqui.** Um dublê de backend só teria o alvo que
-quem o escreveu já sabia existir; o defeito mora justamente na resolução de
-alvo do `PyDualSenseController`. O que é dublê são os handles (motores viram
-lista) — como em `test_backend_output_target.py`.
-
-**A mesa é a de 14/08**: os quatro MACs, cores e transportes saem do payload
-real versionado em `tests/fixtures/state_full_quatro_controles.json`, não de
-uma mesa inventada.
-"""
 from __future__ import annotations
 
 import json
@@ -51,7 +28,6 @@ FIXTURE = (
 
 
 def _uniqs_da_mesa_cheia() -> list[str]:
-    """Os quatro MACs medidos em 14/08 — dois USB, dois BT."""
     dados = json.loads(FIXTURE.read_text(encoding="utf-8"))
     uniqs = [c["uniq"] for c in dados["controllers"]]
     assert len(uniqs) == 4, "a mesa cheia tem quatro; o fixture mudou"
@@ -59,13 +35,10 @@ def _uniqs_da_mesa_cheia() -> list[str]:
 
 
 def _key_de(uniq: str) -> str:
-    """A key do handle no formato MAC que o backend normaliza de volta."""
     return ":".join(uniq[i : i + 2] for i in range(0, 12, 2)).upper()
 
 
 class _FakeHandle:
-    """Handle mínimo: os motores viram lista, e é só isso que se mede aqui."""
-
     def __init__(self) -> None:
         self.connected = True
         self.conType = type("CT", (), {"name": "USB"})()
@@ -85,8 +58,6 @@ def _null_evdev() -> EvdevReader:
 
 
 class _Mesa:
-    """A mesa cheia montada: backend real, quatro handles, um IpcServer."""
-
     def __init__(self, tmp_path: Path) -> None:
         self.uniqs = _uniqs_da_mesa_cheia()
         self.backend = PyDualSenseController(evdev_reader=_null_evdev())
@@ -132,12 +103,10 @@ class _Mesa:
             handle.motors.clear()
 
     def ticks(self, quantos: int = 3) -> None:
-        """Os ciclos do poll loop — o defeito é temporal, não da chamada."""
         for i in range(quantos):
             reassert_rumble(self.daemon, float(i))
 
     def daemon_de_verdade(self) -> Daemon:
-        """Um `Daemon` REAL sobre a MESMA mesa (backend, store e config)."""
         return Daemon(controller=self.backend, store=self.store, config=self.config)
 
 
@@ -147,8 +116,6 @@ def mesa(tmp_path: Path) -> _Mesa:
 
 
 class TestOParFixadoNaoMigra:
-    """MORDIDA 0 — a que não espera decisão nenhuma (a D-4 é outra leva)."""
-
     @pytest.mark.asyncio
     async def test_trocar_o_seletor_nao_leva_o_valor_do_dois_para_o_tres(
         self, mesa: _Mesa
@@ -181,7 +148,6 @@ class TestOParFixadoNaoMigra:
 
     @pytest.mark.asyncio
     async def test_o_silencio_deliberado_tambem_tem_dono(self, mesa: _Mesa) -> None:
-        """"Parar" cala UM controle — não quem entrar no seletor depois."""
         dois, tres = mesa.uniqs[1], mesa.uniqs[2]
         await mesa.server._handle_controller_target_set({"index": mesa.indice_de(dois)})
         await mesa.server._handle_rumble_stop({})
@@ -197,8 +163,6 @@ class TestOParFixadoNaoMigra:
 
 
 class TestOsCasosQueNaoMudam:
-    """Hipótese tem de explicar o que JÁ funcionava."""
-
     @pytest.mark.asyncio
     async def test_com_o_alvo_em_todos_o_reassert_continua_broadcast(
         self, mesa: _Mesa
@@ -230,7 +194,6 @@ class TestOsCasosQueNaoMudam:
 class TestODonoQueSaiDaMesa:
     @pytest.mark.asyncio
     async def test_dono_desconectado_nao_vira_broadcast(self, mesa: _Mesa) -> None:
-        """Cair no broadcast seria o mesmo defeito pela outra porta."""
         dois = mesa.uniqs[1]
         await mesa.server._handle_controller_target_set({"index": mesa.indice_de(dois)})
         await mesa.server._handle_rumble_set({"weak": 160, "strong": 220})
@@ -262,8 +225,6 @@ class TestODonoQueSaiDaMesa:
 
 
 class TestEscreverRumbleNoDono:
-    """A função que sabe desviar do seletor — um lugar só, dois chamadores."""
-
     def test_sem_dono_cai_no_set_rumble(self) -> None:
         chamadas: list[tuple[int, int]] = []
         controller = SimpleNamespace(
@@ -276,7 +237,6 @@ class TestEscreverRumbleNoDono:
         assert chamadas == [(10, 20)]
 
     def test_backend_sem_a_rota_por_mac_cai_no_historico(self) -> None:
-        """FakeController e single-instance não têm `set_rumble_for`."""
         chamadas: list[tuple[int, int]] = []
         controller = SimpleNamespace(
             set_rumble=lambda weak, strong: chamadas.append((weak, strong))
@@ -295,8 +255,6 @@ class TestEscreverRumbleNoDono:
 
 
 class TestATrocaDePoliticaNaoTrocaDeControle:
-    """Sítio órfão 2 — `lifecycle.Daemon._reapply_rumble_policy_to_active`."""
-
     @pytest.mark.asyncio
     async def test_trocar_para_max_reescala_no_dono_e_nao_no_seletor(
         self, mesa: _Mesa
@@ -320,8 +278,6 @@ class TestATrocaDePoliticaNaoTrocaDeControle:
 
 
 class TestSoltarOParEsqueceODono:
-    """Sítios órfãos 3 e 4 — as duas solturas do par em `lifecycle`."""
-
     @pytest.mark.asyncio
     async def test_o_release_do_modo_nativo_esquece_o_dono(
         self, mesa: _Mesa
@@ -356,7 +312,6 @@ class TestSoltarOParEsqueceODono:
     async def test_o_silencio_deliberado_conserva_par_e_dono(
         self, mesa: _Mesa
     ) -> None:
-        """Hipótese tem de explicar o que JÁ funcionava: o «Parar» sobrevive."""
         dois = mesa.uniqs[1]
         await mesa.server._handle_controller_target_set({"index": mesa.indice_de(dois)})
         await mesa.server._handle_rumble_stop({})
@@ -367,13 +322,10 @@ class TestSoltarOParEsqueceODono:
 
 
 class TestOAbandonadoTemRotaDeVolta:
-    """§5 da sprint: *"a volta ao neutro vale tanto quanto a ida"*."""
-
     @pytest.mark.asyncio
     async def test_o_parar_mirado_no_tres_cala_o_dois_que_estava_vibrando(
         self, mesa: _Mesa
     ) -> None:
-        """O roteiro inteiro, com o GESTO 4 — o que ninguém tinha medido."""
         dois, tres = mesa.uniqs[1], mesa.uniqs[2]
 
         await mesa.server._handle_controller_target_set({"index": mesa.indice_de(dois)})
@@ -404,7 +356,6 @@ class TestOAbandonadoTemRotaDeVolta:
     async def test_o_set_mirado_no_tres_cala_o_dois_pelo_poll_loop(
         self, mesa: _Mesa
     ) -> None:
-        """A segunda porta: fixar OUTRO par também abandona o dono anterior."""
         dois, tres = mesa.uniqs[1], mesa.uniqs[2]
 
         await mesa.server._handle_controller_target_set({"index": mesa.indice_de(dois)})
@@ -424,8 +375,6 @@ class TestOAbandonadoTemRotaDeVolta:
         )
 
 class TestOResgateNaoPiscaQuemNaoFoiAbandonado:
-    """Hipótese tem de explicar o que JÁ funcionava — e não pode piscar motor."""
-
     @pytest.mark.asyncio
     async def test_o_dono_que_nao_muda_nunca_recebe_um_zero(
         self, mesa: _Mesa
@@ -444,7 +393,6 @@ class TestOResgateNaoPiscaQuemNaoFoiAbandonado:
     async def test_trocar_para_todos_nao_zera_ninguem_antes_do_broadcast(
         self, mesa: _Mesa
     ) -> None:
-        """«Todos» alcança o abandonado junto — zerar antes só piscaria."""
         dois = mesa.uniqs[1]
         await mesa.server._handle_controller_target_set({"index": mesa.indice_de(dois)})
         await mesa.server._handle_rumble_set({"weak": 160, "strong": 220})
@@ -462,8 +410,6 @@ class TestOResgateNaoPiscaQuemNaoFoiAbandonado:
 
 
 class TestSilenciarDonoAbandonado:
-    """Os três no-ops deliberados, na função sozinha."""
-
     def test_sem_abandonado_nao_escreve(self) -> None:
         controller = SimpleNamespace(
             set_rumble=lambda weak, strong: pytest.fail("não há a quem voltar"),

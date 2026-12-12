@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""A RÉGUA DA TELA-CALADA-03 — Sistema e Conexões perguntam, e não narram."""
 from __future__ import annotations
 
 import json
@@ -25,8 +24,6 @@ def _ctx() -> Contexto:
 
 
 class PonteDeMentira:
-    """Nenhum destes gestos fala com o daemon; a ponte existe pelo contrato."""
-
     def __init__(self) -> None:
         self.chamadas: list[str] = []
 
@@ -43,24 +40,16 @@ def _zerar() -> None:
 
 @pytest.fixture(autouse=True)
 def _limpo():
-    """O consentimento e o painel são estado de MÓDULO."""
     _zerar()
     yield
     _zerar()
 
 
 def _primeiro(gesto: str) -> dict[str, str]:
-    """O clique 1: o rótulo do desenho, que não é o do botão armado."""
     return {"gesto": gesto, "texto": "o rótulo do desenho"}
 
 
-def _confirma(gesto: str) -> dict[str, str]:
-    """O clique 2: ele traz o rótulo que só existe no botão armado."""
-    return {"gesto": gesto, "texto": a09.CONFIRMA}
-
-
 def _pergunta_do_restaurar(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """O clique 1 do «Restaurar de fábrica»: a pergunta que o painel guarda."""
     import tempfile
 
     from hefesto_dualsense4unix.app.actions import footer_actions
@@ -73,7 +62,6 @@ def _pergunta_do_restaurar(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 
 def _camada_levanta(monkeypatch) -> None:
-    """A camada do produto levanta — é o que acontece com o serviço parado."""
     def _levanta(_leitura: object) -> dict:
         raise RuntimeError("o serviço não respondeu")
 
@@ -96,7 +84,6 @@ def test_com_o_servico_parado_o_pacote_escreve_o_painel_e_o_exame(monkeypatch) -
 
 
 def test_com_o_servico_parado_o_que_o_usuario_pediu_continua_no_painel(monkeypatch) -> None:
-    """A pergunta do «Restaurar de fábrica» chega pelo PACOTE, sem o serviço."""
     _camada_levanta(monkeypatch)
     carga = _pergunta_do_restaurar(monkeypatch)
     assert a09.pacote(_ctx())[a09.REGISTRO] == carga["mesa"][a09.REGISTRO]
@@ -125,7 +112,6 @@ ROTEIRO_09 = """
 
 @pytest.fixture(scope="module")
 def no_webkit_09():
-    """A página PUBLICADA num WebKit oculto, com o `BOOTSTRAP` do piloto."""
     pagina = _onde.pagina("09-sistema.html", publicado=True)
     if not pagina.is_file():
         pytest.skip("a página publicada da 09 não está no disco")
@@ -229,7 +215,6 @@ def _achado_grave():
 
 @pytest.fixture
 def perfis(monkeypatch, tmp_path):
-    """A pasta dos perfis de mentira e o dono dublado, que conta as perguntas."""
     from hefesto_dualsense4unix.profiles import sanidade
     from hefesto_dualsense4unix.utils import xdg_paths
 
@@ -252,13 +237,6 @@ def perfis(monkeypatch, tmp_path):
 
 
 def test_o_exame_leva_a_coerencia_dos_perfis(perfis, monkeypatch) -> None:
-    """O achado grave dos perfis entra no exame, com o selo AVISO.
-
-    A MORDIDA: tire o `linhas.extend(linhas_dos_perfis(...))` de `_achados` e o
-    primeiro `assert` reprova; tire a chave `FAIL` de
-    `interface/sistema._SELO_DO_VEREDITO` e o segundo reprova (o achado grave
-    sairia como NOTA).
-    """
     monkeypatch.setattr(a09._exame, "storm_report", lambda **k: [("[ OK ]", "base")])
     monkeypatch.setattr(a09._exame, "controles_no_cabo", lambda s: 0)
     monkeypatch.setattr(a09._daemon, "medir_guarda_do_steam_input", lambda: None)
@@ -275,26 +253,22 @@ def test_o_exame_leva_a_coerencia_dos_perfis(perfis, monkeypatch) -> None:
 
 
 def test_perfis_coerentes_nao_ganham_linha(perfis) -> None:
-    """Só fala quando há problema, como o vigia e o prontuário."""
     perfis["achados"] = []
     assert a09.linhas_dos_perfis() == []
 
 
 def test_a_cura_do_terminal_nao_chega_a_tela_dos_perfis(perfis) -> None:
-    """A linha do perfil na 09 é o fato, sem o «— Cura: …» do `doctor`."""
     linhas = a09.linhas_dos_perfis()
     assert linhas == [("[FAIL]", "'Desktop' vale para QUALQUER janela")], linhas
 
 
 def test_a_leitura_que_falha_vira_linha_e_nao_derruba_o_exame(perfis) -> None:
-    """O `OSError` é do lado de quem chama, como no `doctor`."""
     perfis["achados"] = PermissionError(13, "Permissão negada")
     assert a09.linhas_dos_perfis() == [
         ("[WARN]", "não deu para ler os perfis (Permissão negada)")]
 
 
 def test_a_pasta_parada_nao_e_relida(perfis, tmp_path) -> None:
-    """A faixa lenta relê a cada 2 s; o disco só é lido quando a pasta muda."""
     primeira = a09.linhas_dos_perfis()
     segunda = a09.linhas_dos_perfis()
     assert primeira == segunda and perfis["perguntas"] == 1, perfis
@@ -304,6 +278,5 @@ def test_a_pasta_parada_nao_e_relida(perfis, tmp_path) -> None:
 
 
 def test_a_primeira_leitura_no_laco_nao_le_o_disco(perfis) -> None:
-    """`pode_perguntar=False` é a leitura dentro do laço do GTK: sai o guardado."""
     assert a09.linhas_dos_perfis(pode_perguntar=False) == []
     assert perfis["perguntas"] == 0

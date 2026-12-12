@@ -1,12 +1,3 @@
-"""O dono do nome dos fios no kernel: cada fio do serviço aparece com o nome Python dele.
-
-O CPython 3.12 não passa o ``Thread.name`` ao kernel, e todos os fios do serviço saíam em
-``/proc/<pid>/task/*/comm`` com o nome do processo; o ``top -H`` e o doctor não diziam qual fio
-gastava (OS-FIOS-DO-SERVICO-TEM-NOME-E-CUSTO-MEDIDO-01). ``instalar()`` faz cada fio novo chamar
-``prctl(PR_SET_NAME)`` ao nascer, sem mexer em quem cria o fio. O fio principal guarda o nome do
-processo: é por ele que a instância única reconhece o serviço.
-"""
-
 from __future__ import annotations
 
 import ctypes
@@ -33,7 +24,6 @@ _PREFIXOS_LONGOS = (("ThreadPoolExecutor-", "pool-"),)
 
 
 def _carregar_o_prctl() -> Any:
-    """O ``prctl`` da libc, ou ``None`` fora do Linux."""
     try:
         return ctypes.CDLL("libc.so.6", use_errno=True).prctl
     except (OSError, AttributeError) as exc:
@@ -47,11 +37,6 @@ _original: Callable[[threading.Thread], None] | None = None
 
 
 def nome_curto(nome: str) -> bytes:
-    """O nome que cabe nos 15 bytes do kernel, com o que distingue o fio na frente.
-
-    ``Thread-7 (ler)`` vira ``ler``; ``ThreadPoolExecutor-0_3`` vira ``pool-0_3``; o resto é
-    cortado no último caractere inteiro que cabe.
-    """
     achado = _DO_ALVO.match(nome)
     if achado is not None:
         nome = achado.group("alvo")
@@ -63,7 +48,6 @@ def nome_curto(nome: str) -> bytes:
 
 
 def dar_o_nome(nome: str) -> bool:
-    """Dá ao fio que chama o nome curto de ``nome`` no kernel; ``False`` sem ``prctl``."""
     prctl = _PRCTL
     if prctl is None:
         return False
@@ -71,7 +55,6 @@ def dar_o_nome(nome: str) -> bool:
 
 
 def instalar() -> bool:
-    """Todo fio que nascer daqui em diante leva o próprio nome ao kernel. Idempotente."""
     global _original
     if _original is not None:
         return True
@@ -92,7 +75,6 @@ def instalar() -> bool:
 
 
 def desinstalar() -> None:
-    """Devolve o nascimento original dos fios; para os testes."""
     global _original
     if _original is None:
         return
@@ -101,7 +83,6 @@ def desinstalar() -> None:
 
 
 def nome_no_kernel(tid: int, pid: int | str = "self") -> str | None:
-    """O ``comm`` do fio ``tid`` em ``/proc/<pid>/task``; ``None`` se não se lê."""
     try:
         return Path(f"/proc/{pid}/task/{tid}/comm").read_text(encoding="utf-8").strip()
     except OSError as exc:
@@ -111,8 +92,6 @@ def nome_no_kernel(tid: int, pid: int | str = "self") -> str | None:
 
 @dataclass(frozen=True)
 class CustoDoFio:
-    """O que um fio gastou numa janela: o nome no kernel, a fração de um núcleo e as acordadas/s."""
-
     tid: int
     nome: str
     nucleo: float
@@ -120,7 +99,6 @@ class CustoDoFio:
 
 
 def _leitura_do_fio(pasta: Path) -> tuple[str, int, int] | None:
-    """``(comm, tiques de CPU, trocas voluntárias)`` do fio, ou ``None`` se ele já saiu."""
     try:
         nome = (pasta / "comm").read_text(encoding="utf-8").strip()
         stat = (pasta / "stat").read_text(encoding="utf-8")
@@ -152,11 +130,6 @@ def custo_dos_fios(
     janela_s: float,
     dormir: Callable[[float], None] = time.sleep,
 ) -> list[CustoDoFio]:
-    """O custo de cada fio de ``pid`` em ``janela_s``, do que mais gasta ao que menos gasta.
-
-    Lê ``/proc/<pid>/task/*/{comm,stat,status}`` antes e depois da janela; o fio que nasceu ou
-    saiu no meio fica de fora. Levanta ``OSError`` se o processo não existe.
-    """
     tiques_s = os.sysconf("SC_CLK_TCK")
     antes = _leitura_dos_fios(pid)
     comeco = time.monotonic()

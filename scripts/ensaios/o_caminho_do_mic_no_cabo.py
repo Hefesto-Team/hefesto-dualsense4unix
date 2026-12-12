@@ -1,281 +1,12 @@
 #!/usr/bin/env python3
 """o_caminho_do_mic_no_cabo.py — MIC-CABO-LIMPO-01: o censo do caminho do cabo.
 
-A QUEIXA DE 17/09/2026: o microfone do cabo tem de sair tão limpo quanto o do
-rádio, que no mesmo dia soava muito bem.
-
-POR QUE ESTE INSTRUMENTO EXISTE, E POR QUE ELE NÃO CURA NADA
-=============================================================
-
-Os dois transportes **não são o mesmo caminho degradado** — são cadeias
-diferentes que se encontram só na metade final. Medido no código em 17/09/2026:
-
-* **rádio:** aparelho → DSP de voz do firmware → Opus 48 kHz MONO → report 0x31
-  → nosso decodificador → ``SourceVirtualPipeWire.escrever`` → fifo → nó.
-  **Dois ganhos** (o ``common[6]`` do aparelho e o volume do nó), **zero
-  conversão de formato**, e o ``common[7]`` com
-  ``FORCE_INTERNAL_MIC | ECHO_CANCEL`` sai em TODO report 0x35 montado
-  (``integrations/alto_falante_bt.py``, o ``COMMON_AUDIO_PATH``).
-* **cabo:** aparelho → USB Audio Class → placa ALSA → perfil da placa →
-  elemento de mixer de captura → nó PipeWire → ``parec`` → **remix e/ou
-  reamostragem feitos pelo pipewire-pulse** → o MESMO ``escrever`` → o MESMO
-  fifo → o MESMO nó. **Quatro ganhos e até duas conversões**, e o ``common[7]``
-  só sai se alguém pedir uma ROTA de alto-falante — o que por omissão ninguém
-  pede (``_byte_da_rota`` devolve ``None`` quando ``rota is None``, e
-  ``set_speaker_volume`` nasce com ``rota=None``).
-
-**Nenhum desses estágios a mais foi escolhido por ninguém desta casa.** Este
-instrumento existe para pôr um NÚMERO em cada um deles, um fator por vez, antes
-de qualquer cura — porque esta casa já pagou três vezes esta semana por escolher
-um candidato sem medir.
-
-**O QUE JÁ FOI CURADO SEM APARELHO, e não está mais nesta fila:** o pedaço que o
-alimentador do cabo entregava ao fifo era de 4096 B = 42,7 ms, contra os 960 B =
-10 ms do quadro do rádio, e o fifo descarta o pedaço INTEIRO quando não cabe
-(4096 é exatamente o ``PIPE_BUF`` do Linux: ou entra tudo, ou não entra nada).
-Ver ``integrations/canal_do_microfone.pedaco_do_bombeador`` e a régua
-``test_um_descarte_no_cabo_nao_custa_mais_voz_que_um_no_radio``.
-
-AS QUATRO HIPÓTESES, EM ORDEM DE FORÇA
-=======================================
-
-**H1 — o ganho de hardware que o produto não sabe que existe. A HIPÓTESE VIROU
-DO AVESSO EM 20/09/2026, e a cura de uma ponta é o contrário da cura da outra.**
-O elemento ALSA de captura do DualSense no cabo chama-se ``Headset`` (Feature
-Unit 5 do descritor UAC, faixa 0…12288 = 0…+48 dB). A MIC-USB-01 o mediu a
-**31%** em 25/07/2026; **esse número caiu**. Lido em repouso em 17/09 e de novo
-em 20/09/2026, nesta máquina de teste: ``Mono: Capture 101 [100%] [48.00dB] [on]`` — **no
-topo da faixa**.
-
-A H1 dizia *"um sinal que nasce a um terço e é amplificado depois"*; o que se
-mede é o **oposto**: o sinal nasce com **+48 dB de ganho que ninguém escolheu**,
-e o produto não alcança o botão.
-``grep -rn "amixer|alsactl|snd_ctl|alsaaudio" src/ scripts/ install.sh``
-continua **VAZIO**, e a ``mic.volume`` do perfil trava em 0–100% em
-``integrations/audio_control.py`` — atenua, nunca amplifica, e não fala com
-este elemento. A pergunta deixa de ser *"falta ganho?"* e passa a ser **"sobra
-ganho, e ele não tem dono"**.
-
-O que decide se esses +48 dB pioram o som é se o ganho é analógico (o pré-amp
-traz ruído próprio) ou digital (o SNR não muda) — e **isso não se sabe**. Só o
-par controlado do ``--ganho`` separa os dois, ele ESCREVE no mixer do sistema, e
-por isso é janela própria, com quem usa presente. Ver ``--ganho-plano``.
-
-**H2 — o remix que ninguém escolheu.** O ``parec`` do alimentador é lançado com
-``--rate``/``--channels`` tirados do **DESTINO** (o ``module-pipe-source``, que é
-mono 48 kHz), nunca da **ORIGEM**. Se o nó do cabo for estéreo, o pipewire-pulse
-faz um remix 2→1 que ninguém pediu. E a casa já mediu, do lado da SAÍDA, que o
-DualSense por USB põe coisas diferentes em canais diferentes: se a ENTRADA
-repetir o padrão — o mono num canal só do par —, o remix custa 6 dB e traz o
-ruído do canal morto junto. **Nenhuma régua desta casa lê o formato da ORIGEM**,
-então isso hoje é invisível a todos os portões.
-
-    **NOTA DE 20/09/2026 — a H2 sai da posição de candidata forte, e não é
-    apagada.** O remix 2 → 1 **não é, por si, uma perda**: a média ``(L+R)/2``
-    de dois microfones *melhora* o SNR em cerca de **3 dB**, porque o sinal é
-    correlacionado e soma coerente enquanto o ruído, descorrelacionado, cai por
-    raiz de 2. E as amostras já medidas confirmam o array de dois microfones —
-    energia praticamente igual nos dois canais (RMS 86,56 × 87,43) com apenas
-    **14,4%** de amostras idênticas (20.702 de 144.000), que é ruído
-    descorrelacionado, não mono duplicado nem canal morto. O ``Capture Channel
-    Map`` da placa fecha: ``chmap-fixed=FL,FR``, dois canais de verdade.
-    O que **ainda poderia** degradar é *comb filtering* por diferença de fase
-    entre os dois microfones — e isso **não foi medido**. A correlação cruzada
-    só responde com FALA: sobre ruído de fundo a curva é plana por construção, e
-    *"não há atraso"* seria indistinguível de *"o instrumento não mede"*.
-    **Essa medição precisa da orelha do usuário.**
-
-**H3 — o ``common[7]`` que não sai no cabo.** Pelo rádio a base segura vai
-incondicionalmente; pelo cabo, por omissão, o byte nunca é escrito e o firmware
-fica no default DELE. ``ds_output_report`` afirma que esse default traz o
-cancelamento ligado — e **ninguém mediu isso no cabo**.
-
-**H4 — o ``NOISE_CANCEL``, que é gosto e é do usuário.**
-``AUDIO_CONTROL_NOISE_CANCEL`` (bit3 do ``common[7]``) **não tem um único
-escritor, em transporte nenhum**. Está fora da base por decisão escrita de
-16/09/2026: *«mexe na qualidade da CAPTURA (…) O eco é defeito; o ruído é
-gosto»*. A frase de 17/09 é o pedido que reabre essa decisão.
-
-O ROTEIRO, UM FATOR POR VEZ
-============================
-
-**PASSO 0 — o controle no cabo. É DO USUÁRIO, e nada abaixo se mede sem ele.**
-
-**PASSO 1 — o censo (este instrumento, ``--censo``).** Lê e não escreve: o
-perfil ativo da placa, o formato e o mapa de canais do nó do cabo, o elemento de
-captura do mixer ALSA e a sua porcentagem, e os parâmetros NATIVOS do endpoint
-USB. Fecha sem a orelha do usuário.
-
-**PASSO 2 — decide a H2 (este instrumento, ``--canais``).** Grava a origem em
-DOIS canais e mede RMS e pico de CADA canal separado. Se um dos dois estiver
-morto ou só com ruído, o remix está custando 6 dB e trazendo lixo junto. Fecha
-sem a orelha do usuário.
-
-A cura da H2, se a H2 se confirmar, **não é fixar «canal 0»** dentro do
-``canal_do_microfone``: é o alimentador PERGUNTAR à origem o que é, e quem
-responde tem de ser o dono único que já existe
-(``integrations/fontes_de_captura``). Uma segunda régua escrita dentro do
-``canal_do_microfone`` sobre o mesmo estado é RECEITA-ERRADA-01 de novo.
-
-**PASSO 3 — decide a H1 (mede sozinho; o VALOR final é do usuário).** A mesma frase,
-a mesma duração, com o ``Headset`` na porcentagem de hoje e depois mais alto:
-RMS, pico e **piso de ruído entre as frases**. Se o piso subir junto com a voz,
-o ganho não é a cura; se a voz subir e o piso ficar, é. Ganho demais satura, e
-por isso o número final é do usuário.
-
-O dono da cura, se a hipótese se confirmar, é o ``scripts/doctor.sh``: ele JÁ é o dono
-da camada 2 (o perfil da placa, ``_dualsense_perfil_status``) e já tem o
-``--fix``. **Não** o daemon, e **não** um ``subprocess`` solto numa integração.
-É capacidade nova — o produto não tem uma linha de ``amixer`` —, e por isso
-precisa nascer com portão.
-
-**PASSO 4 — decide a H3 (mede sozinho).** 10 s com o byte não escrito (o estado
-de hoje) e 10 s com ``AUDIO_CONTROL_BASE_SEGURA`` escrito, pelo broker, como
-fazem os instrumentos de 09/09. Se não mudar nada, a hipótese cai e fica
-registrado que o default do firmware já traz o cancelamento no cabo.
-
-**PASSO 5 — SÓ A ORELHA DO USUÁRIO: o ``NOISE_CANCEL``.** Duas passadas iguais,
-com e sem o bit3, pelo ``scripts/ensaios/a_folha_dos_ensaios.py``, como em
-``folha-mic-volume-o-byte-age-cabo-0909``. **A palavra de produto decide.**
-
-**PASSO 6 — o descarte (barato).** Com alguém gravando pelo cabo por 60 s, ler
-``descartes`` do ``SourceVirtualPipeWire``. Se não for zero, o defeito é o
-alimentador que não segue o SUSPENDED/RUNNING da source — dívida já nomeada no
-cabeçalho do ``canal_do_microfone``, devida à ONDA5-MIC-VIRTUAL-02.
-
-O QUE VALE NOS DOIS TRANSPORTES, E É ORDEM DE PRODUTO
-================================================
-
-**Cura por transporte é proibida** — ordem de 16/09/2026, o app é de
-acessibilidade, trave a CLASSE. Qualquer opinião nova sobre o ``NOISE_CANCEL``
-ou sobre o ganho de captura vale nos DOIS transportes, com a mesma justificativa
-escrita. Ligar o bit3 só no cabo seria exatamente a cura por instância que a
-casa vetou.
-
-E pela ordem de 17/09 — *"os jogos e perfis tem que iniciar com todas as
-features ativadas por default"* — o que o passo 5 decidir deixa de ser um bit
-sem opinião e passa a ter um **default escrito e justificado**.
-
-AS ARMADILHAS DESTE CAMINHO, e as três já custaram
-====================================================
-
-1. **O fato velho da MIC-USB-01 já caiu.** A tabela daquela sprint diz que o
-   ``iec958`` é *«S/PDIF — sem sinal»* e que o mic *«vive»* no analógico. Medido
-   em 26/07 e registrado em ``scripts/doctor.sh``: **forçar o analógico
-   SILENCIA o microfone** (327.680 B de silêncio, source sem porta de captura);
-   o pico 0 de 25/07 era o mudo do FIRMWARE, camada 3. Quem medir sem ler o
-   doctor primeiro reproduz a «cura» que emudecia quem a rodasse.
-2. **Zero não é o lado neutro do ``common[7]``, e não escrever também não é.**
-   As duas lições de 16/09, uma virada do avesso da outra. Não mande ``0x00``
-   *"para limpar"* e não deixe de escrever *"para não mexer"*: cada bit é uma
-   decisão, inclusive a de deixá-lo em zero.
-3. **O par que a casa tem NÃO é um par controlado.** Cabo em 26/07 (pico 4606,
-   RMS 374) contra rádio em 16/09 (pico 8627, RMS 303,2): dias, falas,
-   durações e instrumentos diferentes. Serve para ordenar hipóteses, nunca para
-   fechar uma. O par que decide é novo: mesma frase, mesma duração, mesmo
-   comando, **um fator por vez**.
-
-E A ARMADILHA DE NOME: a sprint ``SOM-CABO-QUALIDADE-01``, de hoje, tem quase
-este nome e é do **ALTO-FALANTE** no cabo, não do microfone. A posse da sprint é
-``integrations/alto_falante_bt.py``. São duas peças.
-
-A PORTA, DECLARADA
-===================
-Este instrumento mede por **PulseAudio/ALSA** (``pactl``, ``amixer``,
-``arecord``, ``parec``). **Não toca hidraw, não escreve no aparelho, não fala
-com o daemon.** O passo 4 é o único que escreve, e ele NÃO está aqui: ele é do
-``escrita_pelo_broker.py``, que é a porta desta casa para isso.
-
-O QUE O DESCRITOR USB JÁ RESPONDEU, E FECHOU — MIC-CABO-SPDIF-01
-=================================================================
-
-A porta de captura que o PipeWire mostrava em 17/09 chamava-se
-``iec958-stereo-input`` e dizia «Entrada digital S/PDIF». **O aparelho não tem
-S/PDIF nenhum.** O ``--descritor`` prova isso sem servidor de som, sem daemon e
-em qualquer máquina: ele LÊ ``/sys/bus/usb/devices/<X>/descriptors`` e traduz
-cada ``wTerminalType`` por uma tabela do padrão UAC que mora dentro do
-instrumento. A captura sai pelo terminal **0x0402, «Headset»**; os dois códigos
-que significariam digital — ``0x0602`` («Digital audio interface») e ``0x0605``
-(«S/PDIF interface») — **não aparecem em lugar nenhum do descritor**. A palavra
-``iec958`` era invenção do lado do host: o DualSense falta na tabela
-``cards.USB-Audio.pcm.iec958_device`` do ``alsa-lib``, então ``iec958:CARD=…``
-cai no ``default 0`` e **é** ``hw:CARD,0`` — o mesmo e único PCM da placa.
-
-**Nenhum número desta seção é digitado: o valor vem do aparelho, o nome vem da
-tabela.** Se a Sony mudar o descritor num firmware novo, o instrumento acusa.
-
-O QUE FOI MEDIDO EM 20/09/2026, E O QUE NÃO FOI
-================================================
-
-Com um DualSense no cabo, tudo por leitura pura (``/proc``, ``/sys``, ``dpkg``,
-``amixer`` de consulta). **Nada tocou o servidor de som do usuário.**
-
-**FECHADO — o ganho em repouso.** ``Headset: Mono: Capture 101 [100%]
-[48.00dB] [on]``, lido duas vezes, com intervalo, e **idêntico** às duas. É
-valor de repouso, não um terceiro dono mexendo.
-
-**FECHADO — o ``ctlerr=1``, e a ambiguidade era do LEITOR.** O ``ctlerr`` de
-``/proc/asound/cardN/usbmixer`` **não é contador de erro**: é o
-``ignore_ctl_error`` do mixer. Nesta máquina ele vem do quirk **desta casa** —
-``/etc/modprobe.d/hefesto-dualsense-storm.conf`` (SPRINT-GAME-RUMBLE-01) traz
-``quirk_flags=054c:0ce6:ignore_ctl_error|ctl_msg_delay_1m`` — enquanto o
-parâmetro global ``ignore_ctl_error`` continua em ``N``. E o log do kernel não
-traz uma linha de erro de mixer para esta placa. Logo não há defeito de leitura
-a suspeitar, e a porta analógica depende do fone, como a estrutura dizia.
-
-**FECHADO — o comando que a sprint mandava rodar estava errado.**
-``amixer -c N cget name='Headset Mic Jack'`` **falha** com «Cannot find the
-given element»: os dois jacks vivem em ``iface=CARD``, e o ``cget`` procura em
-``iface=MIXER``. Quem lê é ``amixer -c N contents``. Ler a falha como «o jack
-não existe» seria concluir o contrário do que há.
-
-**NÃO MEDIDO, com a razão** — os três, e nenhum é conclusão:
-
-* **o par com fone / sem fone.** Lidos agora, ``Headphone Jack`` e
-  ``Headset Mic Jack`` estão os dois em ``off`` — coerente com nada plugado no
-  P2. O outro lado do par precisa da mão do usuário.
-* **``hw:N,0`` direto contra a porta.** O nó de captura está **RUNNING**, então
-  o ``arecord`` disputa o PCM e volta ocupado. **Ocupado não é «o caminho está
-  quebrado»** — esta casa já concluiu isso sobre um caminho sadio. Só vale com
-  o nó conferidamente suspenso, e suspender o nó é mexer no som do usuário.
-* **o *comb filtering* entre L e R.** Precisa de FALA: sobre ruído de fundo a
-  correlação cruzada é plana por construção, e *"não há atraso"* seria
-  indistinguível de *"o instrumento não mede"*.
-
-**E O MUNDO MUDOU ENTRE 17 E 20/09, o que muda o DONO do defeito.** Com o UCM
-desta casa instalado (HAPTICA-NATIVA-01), o perfil da placa passou a ser
-``HiFi`` e a porta de captura passou de ``iec958-stereo-input`` (do
-``alsa-card-profile`` da distro) para ``[In] Mic``, do nosso
-``assets/ucm/DualSense-HiFi.conf``. **O ganho continua fora de alcance pelo
-mesmo motivo e por outro dono:** o ``SectionDevice."Mic"`` declara
-``CapturePCM`` e ``CapturePriority``, e nenhum ``CaptureVolume`` ou
-``CaptureMixerElem``.
-
-A RECOMENDAÇÃO, EM UMA LINHA, PARA QUEM USA
-============================================
-
-**NÃO trocar o perfil da placa** — o perfil está certo e quem mentia era o nome;
-trocar corta o áudio no meio da sessão e, sem headset no P2, devolve a source
-sem porta de captura que já entregou 327.680 bytes de silêncio digital.
-**O que há a decidir é outra coisa:** se o Hefesto passa a LIGAR o
-``Headset Capture Volume`` no próprio UCM — o que põe o ganho ao alcance da tela
-e de quem usa — e, se sim, com que valor, porque hoje ele está no topo (+48 dB) e
-ninguém escolheu isso. O preço de cada lado: **ligar** dá o botão a quem usa e deixa
-o WirePlumber restaurar volume de captura por rota (que é uma camada a mais de
-estado persistido, a mesma família do mudo da camada 1); **não ligar** mantém os
-+48 dB fixos, fora do alcance de todos. A medição que separa as duas é o
-``--ganho``, e é com a orelha do usuário.
-
 USO
 ====
     scripts/ensaios/o_caminho_do_mic_no_cabo.py --censo
     scripts/ensaios/o_caminho_do_mic_no_cabo.py --descritor
     scripts/ensaios/o_caminho_do_mic_no_cabo.py --canais --segundos 10
     scripts/ensaios/o_caminho_do_mic_no_cabo.py --ganho-plano
-
-Sem argumento, faz o censo. O ``--descritor`` é o único que roda com o servidor
-de som caído. O ``--ganho-plano`` **imprime o protocolo e não mede nada**: o
-passo que ele descreve escreve no mixer do sistema.
 """
 
 from __future__ import annotations
@@ -326,7 +57,6 @@ _AC_HEADER, _AC_INPUT, _AC_OUTPUT, _AC_FEATURE = 0x01, 0x02, 0x03, 0x06
 
 
 def _rodar(argv: list[str], *, entrada: bytes | None = None) -> str:
-    """Um comando curto, sem shell, com timeout. Devolve stdout (vazio se falhar)."""
     if shutil.which(argv[0]) is None:
         return ""
     try:
@@ -344,11 +74,6 @@ def _rodar(argv: list[str], *, entrada: bytes | None = None) -> str:
 
 
 def _no_do_cabo() -> str:
-    """O nome do nó ALSA de captura do DualSense, ou vazio.
-
-    Só ``alsa_input.*``: o ``.monitor`` do sink também casa a marca no nome, mas
-    é o loopback da SAÍDA, não o microfone.
-    """
     for linha in _rodar(["pactl", "list", "sources", "short"]).splitlines():
         campos = linha.split("\t")
         if len(campos) < 2:
@@ -360,7 +85,6 @@ def _no_do_cabo() -> str:
 
 
 def _bloco_da_source(nome: str) -> list[str]:
-    """As linhas do ``pactl list sources`` que descrevem ESTE nó."""
     bloco: list[str] = []
     dentro = False
     for linha in _rodar(["pactl", "list", "sources"]).splitlines():
@@ -374,7 +98,6 @@ def _bloco_da_source(nome: str) -> list[str]:
 
 
 def _cartao_do_dualsense() -> tuple[str, str]:
-    """(nome do card, perfil ATIVO) do DualSense em ``pactl list cards``."""
     card = ativo = ""
     alvo = False
     for linha in _rodar(["pactl", "list", "cards"]).splitlines():
@@ -390,7 +113,6 @@ def _cartao_do_dualsense() -> tuple[str, str]:
 
 
 def _indice_alsa() -> str:
-    """O índice de placa ALSA do DualSense em ``/proc/asound/cards``, ou vazio."""
     try:
         with open("/proc/asound/cards", encoding="utf-8", errors="replace") as fonte:
             texto = fonte.read()
@@ -405,7 +127,6 @@ def _indice_alsa() -> str:
 
 
 def _mixer_de_captura(indice: str) -> list[str]:
-    """Os controles de CAPTURA do mixer ALSA daquela placa, com a porcentagem."""
     if not indice:
         return []
     texto = _rodar(["amixer", "-c", indice, "scontents"])
@@ -422,7 +143,6 @@ def _mixer_de_captura(indice: str) -> list[str]:
 
 
 def _parametros_nativos(indice: str) -> list[str]:
-    """Taxa, canais e formato NATIVOS do endpoint USB, pelo ``--dump-hw-params``."""
     if not indice or shutil.which("arecord") is None:
         return []
     try:
@@ -441,7 +161,6 @@ def _parametros_nativos(indice: str) -> list[str]:
 
 
 def _rms_e_pico(pcm: bytes, canais: int) -> list[tuple[float, int]]:
-    """(RMS, pico) de CADA canal, a partir de PCM s16le intercalado."""
     amostras = array.array("h")
     amostras.frombytes(pcm[: len(pcm) - len(pcm) % (_BYTES_POR_AMOSTRA * canais)])
     if sys.byteorder == "big":
@@ -458,11 +177,6 @@ def _rms_e_pico(pcm: bytes, canais: int) -> list[tuple[float, int]]:
 
 
 def _aparelho_uac() -> tuple[str, str, str]:
-    """``(pasta em /sys, rótulo, "vid:pid")`` do primeiro DualSense no cabo.
-
-    Percorre ``/sys/bus/usb/devices`` e casa por ``idVendor``/``idProduct``.
-    **Não abre o aparelho, não fala com o daemon, não precisa de PipeWire.**
-    """
     raiz = "/sys/bus/usb/devices"
     try:
         nomes = sorted(os.listdir(raiz))
@@ -484,7 +198,6 @@ def _aparelho_uac() -> tuple[str, str, str]:
 
 
 def _descritores_crus(pasta: str) -> bytes:
-    """Os bytes de ``<pasta>/descriptors``, ou vazio."""
     try:
         with open(os.path.join(pasta, "descriptors"), "rb") as fonte:
             return fonte.read()
@@ -493,7 +206,6 @@ def _descritores_crus(pasta: str) -> bytes:
 
 
 def _ler_uac(bruto: bytes) -> tuple[dict[int, dict], list[str]]:
-    """Percorre os descritores e devolve ``(unidades por id, linhas de fluxo)``."""
     unidades: dict[int, dict] = {}
     fluxo: list[str] = []
     subclasse = 0
@@ -550,7 +262,6 @@ def _ler_uac(bruto: bytes) -> tuple[dict[int, dict], list[str]]:
 
 
 def _terminal_da_captura(unidades: dict[int, dict]) -> int | None:
-    """O ``wTerminalType`` da ENTRADA que alimenta o fluxo que sobe para o host."""
     origem: int | None = None
     for unidade in unidades.values():
         if unidade["tipo"] == "saida" and unidade["terminal"] == 0x0101:
@@ -572,7 +283,6 @@ def _nome_do_terminal(codigo: int) -> str:
 
 
 def _descritor() -> int:
-    """Responde «o microfone entra por uma porta digital?» LENDO o aparelho."""
     pasta, rotulo, ids = _aparelho_uac()
 
     print("=" * 78)
@@ -669,7 +379,6 @@ def _descritor() -> int:
 
 
 def _ganho_plano() -> int:
-    """IMPRIME o protocolo do par controlado do ganho. **Não mede nada.**"""
     print("=" * 78)
     print("  o_caminho_do_mic_no_cabo — o PLANO do ganho (não mede, não escreve)")
     print("=" * 78)
@@ -783,7 +492,6 @@ def _censo() -> int:
 
 
 def _canais(segundos: int) -> int:
-    """PASSO 2 — o remix, decidido por número: RMS e pico de CADA canal."""
     no = _no_do_cabo()
     if not no:
         print("NÃO HÁ nó de captura de DualSense. O passo 0 é de quem usa.")

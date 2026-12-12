@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Gera a aba JOGAR — `src/hefesto_dualsense4unix/interface/paginas/01-jogar.html`."""
 import collections
 import pathlib
 import re
@@ -45,7 +44,6 @@ _MODO_DO_PRODUTO = {"navegacao": "desktop"}
 
 
 def _chip(m):
-    """O chip da barra a partir da linha da tabela dos modos (`core.modos`)."""
     return {"chave": m.chave, "rot": m.rotulo, "modo": _MODO_DO_PRODUTO.get(m.chave, ""),
             "sem_dono": False, "dica": m.dica}
 
@@ -67,7 +65,6 @@ PENDENTE = next(m["rot"] for m in MODOS if m["chave"] == MODO_ACESO)
 
 
 def _chip_aceso(onde_mora, chave, alfa, texto):
-    """A regra do chip aceso na cor do modo, lida da tabela dos modos (`core.modos`)."""
     r, g, b = modos.POR_CHAVE[chave].cor
     return (f'  {onde_mora} .degrau.on[data-hef-quando="{chave}"]{{\n'
             f"    border-color:#{r:02x}{g:02x}{b:02x};background:rgba({r},{g},{b},{alfa});"
@@ -255,7 +252,6 @@ CSS_DAS_ABAS += f"""  {LUGAR_VAZIO_ABERTO}{{height:auto !important;padding:0 0 8
 
 
 def _tabela_das_cores():
-    """As 28 cores do DualSense, publicadas UMA vez — 03/09/2026, e é a lei de produto."""
     achou = _BLOCO_DAS_CORES.search(monta.DS)
     if not achou:
         raise SystemExit(
@@ -273,7 +269,6 @@ TABELA_DAS_CORES = f'''    <svg class="cores-do-dualsense" aria-hidden="true" fo
 
 
 def _desenho(c):
-    """O desenho de um controle da MESA, pronto para o cartão."""
     x = re.sub(r"<\?xml[^>]*\?>\s*", "",
                svg(f'jg-{c["pref"]}', c["cor"], lampadas=False))
     x = _BLOCO_DAS_CORES.sub("", x, count=1)
@@ -288,7 +283,6 @@ _VAZIO = "—"
 
 
 def _chips_de_mascara(escolhida):
-    """Os três chips de máscara de UM cartão — os mesmos nos QUATRO lugares."""
     montaveis = mascaras_montaveis()
     razao = ("Este modo não está disponível. Os que estão: "
              + ", ".join(sorted(montaveis)) + ".")
@@ -306,108 +300,11 @@ def _chips_de_mascara(escolhida):
 
 
 def cartao(c, bateria=None):
-    """Um cartão da fileira: desenho na cor do plástico, rótulo e as máscaras.
-
-    `bateria` é o único argumento, e existe porque a carga é o **único dado
-    inventado** desta aba (a legenda o declara desde 26/08): no mockup a carga vem
-    da tabela `BATERIA`, e na aba viva vem do `state_full`. Sem este argumento
-    a mesa viva de cinco controles levantaria `KeyError` no `p5` — no meio da
-    remontagem, com a tela do usuário na frente.
-
-
-    A MÁSCARA NÃO É DIGITADA. Sai de `monta.MESA[...]["mascara"]`, que é a
-    mesma fonte que a Controles e a Conexões leem — e foi a divergência que a
-    versão à mão criou: a 01 mostrava `P2 = DualSense` e `P3 = Xbox 360` contra
-    o `P2 = Xbox 360` / `P3 = DualSense` da MESA, porque a fonte única existia e
-    a tela de referência ficava de fora.
-
-    OS ENDEREÇOS (29/08/2026, e o vocabulário é o do `aba02.py:764`)
-    ----------------------------------------------------------------
-    `data-controle` é o `uniq` do aparelho quando há um (a mesa viva) e o `pref`
-    quando não há (o mockup, cuja mesa é escrita à mão) — a MESMA linha do
-    `aba02.py:758`, e não uma segunda regra.
-
-    **Os três `data-campo` do rótulo existem porque o rótulo TEM FILHOS.**
-    Escrever `textContent` num elemento com filho apaga os filhos e força
-    layout: era a armadilha medida do piloto da Controles. Cada valor que muda
-    de segundo a segundo ganha aqui a sua própria FOLHA, e a folha é um `<span>`
-    inline sem estilo — que é o que permite endereçar sem mover um pixel, que é
-    a promessa desta mudança.
-
-    A PELE, E O `title` QUE SAIU (03/09/2026, IDENTIDADE-VEM-DE-CIMA-01)
-    --------------------------------------------------------------------
-    O cartão trazia DUAS identidades cravadas, e as duas nomeavam o controle do
-    desenho enquanto a fita do topo já nomeava o do usuário:
-
-        style="--plastico:#ae335a"                        → a borda Cosmic Red
-        title="Sony • Player 1 • Cosmic Red • USB"        → a dica Cosmic Red
-
-    A **borda** virou a `<i class="pele">`, que tem endereço e alvo `cor` — o
-    porquê da forma está no CSS, junto da regra.
-
-    O **`title` SAIU, e não foi substituído por outro.** Três razões, e a
-    terceira é a que decide:
-
-    1. ele REPETIA o rótulo palavra por palavra, quatro pixels ao lado —
-       `rotulo(c, "completa")` é `Sony • Player 1 • Cosmic Red • USB`, e o
-       rótulo visível escreve as mesmas quatro coisas em três linhas. É a mesma
-       conta que tirou o `<title>Bateria</title>` do glifo, vinte linhas acima;
-    2. `title` é ATRIBUTO, e o piloto **não tem alvo de pintura para atributo**
-       — a razão já estava escrita na `aba04.py`, na dica que saiu de lá pelo
-       mesmo motivo. Toda dica escrita aqui fica congelada no que o gerador
-       soube, e o gerador só sabe o mockup;
-    3. logo, mantê-lo era escolher entre uma dica que MENTE (a de 02/09, que
-       sussurrava "Cosmic Red" sob o cursor com o White na mão) e um endereço
-       que não pinta nada — e a segunda é pior, porque zera a régua deixando a
-       tela igualmente errada.
-
-    UMA FUNÇÃO SÓ PARA OS QUATRO LUGARES (07/09/2026, QUATRO-NA-MESA-01)
-    -------------------------------------------------------------------
-    **O DEFEITO, medido com os QUATRO DualSense do usuário na mesa:** o daemon
-    publicava quatro controles, a carga da aba chegava com
-    ``colunas = {p1, p2, p3, p4}`` e ``ocupados`` com os quatro — e a tela
-    mostrava DOIS. O P3 e o P4 continuavam dizendo travessão em tudo.
-
-    **A CAUSA era esta função ter DOIS RAMOS.** O ramo do lugar vazio devolvia
-    um cartão **sem nenhum ``data-campo`` por dentro**, e o passo 2 do piloto
-    (`hefesto_vivo.py`) só sabe escrever onde há endereço::
-
-        for(const raiz of document.querySelectorAll('[data-controle="'+pref+'"]'))
-          for(const el of achar(raiz, k)) escrever(el, v);
-
-    ``achar(raiz, k)`` procura ``data-campo="k"`` DENTRO do bloco. Sem endereço
-    o dado chegava e não tinha onde pousar — zero escrito e zero erro, que
-    é o modo de falhar que esta casa persegue. Medido no publicado de hoje:
-    **9 endereços no P1 e no P2, 4 no P3 e no P4** — e os 4 eram o desenho e os
-    três chips de máscara, os únicos dois que já tinham sido curados um a um
-    (03/09) *pelo mesmo motivo, sem que ninguém curasse os outros sete*.
-
-    **POR QUE UMA FUNÇÃO SÓ, e não dois ramos consertados:** dois ramos que
-    duplicam estrutura foi exatamente o que produziu isto — um envelheceu e o
-    outro não, sete vezes seguidas. A ``pele``, o ``jogador-espera``, o
-    ``jogador``, a ``identidade``, o ``degradou-cartao``, o
-    ``marcador-principal`` e a ``bateria`` nasceram no ramo de cima e nenhum
-    desceu. Agora ``conectado`` decide **só duas coisas** — a classe/atributo e
-    o TEXTO inicial de cada campo —, e a estrutura é literalmente a mesma
-    cadeia de caracteres para os quatro.
-
-    **E A CENA QUE O USUÁRIO APROVOU NÃO MUDA UM PIXEL.** O que entra no lugar vazio
-    ou nasce escondido pelo próprio CSS do ``off`` (a ``pele``, a marca
-    "Sony •"), ou já é ``display:none`` em repouso nos quatro cartões (o
-    ``e-primario``, sem a classe ``ha``), ou é um ``<span>`` inline sem estilo
-    em volta do mesmo travessão. As duas regras que seguram isso estão no CSS,
-    junto de ``.cartao.off``.
-
-    **QUEM TIRA O ``off`` É O PILOTO**, no passo ``1c``, quando o controle
-    chega — e é aí que o cartão do P3 fica idêntico ao do P1, marca e número
-    inclusive. O gerador não decide nada disso: ele só garante que há onde
-    escrever.
-    """
     conectado = c.get("conectado", True)
 
     classe = ("cartao off" if not conectado
               else "cartao alvo" if c["alvo"] else "cartao")
-    marca_de_conexao = "sim" if conectado else "nao"  # (noqa-acento)
+    marca_de_conexao = "sim" if conectado else "nao"
     dica_do_lugar = "" if conectado else (
         '\n                   data-dica="Nenhum controle aqui"')
     jogador = f'Player {c["jogador"]}' if conectado else _VAZIO
@@ -427,22 +324,6 @@ def cartao(c, bateria=None):
 {_chips_de_mascara(c["mascara"] if conectado else None)}
                 </div>
               </div>'''
-
-
-def frase_das_mascaras():
-    """"P1 e P3 em DualSense, o P2 em Xbox 360 e o P4 em Nintendo Pro" — da MESA.
-
-    A frase estava digitada na legenda e repetia o erro dos chips. Escrita aqui,
-    a frase não tem como discordar deles.
-    """
-    partes = []
-    for m in MASCARAS:
-        ps = [f'P{c["jogador"]}' for c in monta.CONECTADOS if c["mascara"] == m]
-        if not ps:
-            continue
-        quem = " e ".join([", ".join(ps[:-1]), ps[-1]] if len(ps) > 2 else ps)
-        partes.append(f"{quem} em {m}" if len(ps) > 1 else f"o {quem} em {m}")
-    return ", ".join(partes[:-1]) + " e " + partes[-1]
 
 
 _GIRA = (
@@ -467,33 +348,6 @@ CAMPO_DO_MODO = "modo-aceso"
 
 
 def _campo_do_chip(m):
-    """Por qual endereço este chip recebe o "estou aceso".
-
-    **OS CHIPS DE CAMINHO PARTILHAM UM; O STEAM INPUT TEM O DELE** —
-    STEAM-INPUT-01, 20/09/2026.
-
-    Até aqui os quatro carregavam ``modo-aceso``, e o comentário de baixo dizia
-    por quê: *"Um segundo clique não pode deixar dois acesos porque não há
-    caminho em que duas chaves casem."* Isso valia enquanto os quatro eram
-    exclusivos entre si — um CAMINHO (`dualsense`, `xbox`) ou um MODO
-    (`navegacao`) de cada vez.
-
-    O Steam Input não é exclusivo de nenhum deles: o degrau 4 da
-    `ponte_escada.ESCADA` é ``Ponte(gamepad, dualsense, steam_input=True)`` e
-    tem ``recria_vpad=False`` — ele senta EM CIMA do caminho DualSense.
-
-    **FATO SUBSTITUÍDO — 21/09/2026.** Aqui se dizia que os dois passavam a
-    poder estar acesos juntos; era o padrão da sprint enquanto a D-2 esperava a
-    palavra de produto, e o usuário decidiu UM SÓ (*"dois botões ligados no modo"*). O campo
-    próprio continua: é por ele que o emissor (`pacotes/a01_jogar.
-    _estado_da_tela`) diz qual dos dois acende, porque o Steam Input não tem
-    caminho e o laço do ``modo-aceso`` nunca o escolheria.
-
-    **CUSTO ZERO DE PIXEL, e foi o que decidiu.** `data-campo` está em
-    `scripts/check_o_desenho_aprovado.INVISIVEIS`, e a classe acesa continua
-    sendo a MESMA ``on``. A alternativa — uma marca visual distinta para o Steam
-    Input — exige CSS novo e `--publicar 01`, que é ato de quem aprova o desenho (§7 D-2).
-    """
     return (CAMPO_DO_STEAM_INPUT if m["chave"] == "steam" else CAMPO_DO_MODO)
 
 
@@ -503,7 +357,6 @@ SILHUETAS = {m.chave: m.silhueta for m in modos.MODOS}
 
 
 def silhueta(chave: str) -> str:
-    """O desenho de linha do controle de um modo, tingido pela cor do texto do botão."""
     arquivo, estilo = SILHUETAS[chave]
     cru = (ARTE_DOS_CONTROLES / arquivo).read_text(encoding="utf-8")
     cru = re.sub(r"<\?xml[^>]*\?>", "", cru).strip()
@@ -519,7 +372,6 @@ ROTULO_DO_MODO = "rot-do-modo"
 
 
 def _chip_do_modo(m, aceso=MODO_ACESO):
-    """Um chip da fileira de modos: os três do Ligado ou os dois do Desligado."""
     classe = ("degrau"
               + (" on" if m["chave"] == aceso else "")
               + (" sem-dono" if m["sem_dono"] else ""))
@@ -585,60 +437,6 @@ MIOLO = f'''
 {aba02.MIOLO_SEM_A_MASCARA}'''
 
 
-def _dentro_da_grade_dos_assentos(corpo: str) -> str:
-    """O `<div class="pecas">…</div>` INTEIRO, contado por `div` aberto e fechado."""
-    marca = '<div class="pecas"'
-    inicio = corpo.find(marca)
-    if inicio < 0:
-        return ""
-    profundidade = 0
-    i = inicio
-    while i < len(corpo):
-        abre = corpo.find("<div", i)
-        fecha = corpo.find("</div>", i)
-        if fecha < 0:
-            return corpo[inicio:]
-        if 0 <= abre < fecha:
-            profundidade += 1
-            i = abre + 4
-            continue
-        profundidade -= 1
-        if profundidade == 0:
-            return corpo[inicio:fecha + 6]
-        i = fecha + 6
-    return corpo[inicio:]
-
-
-def _campos_por_lugar(fileira: str) -> dict[str, list[str]]:
-    """Os `data-campo` de DENTRO de cada cartão, por `data-controle`."""
-    fora: dict[str, list[str]] = {}
-    marca = '<div class="cartao'
-    i = fileira.find(marca)
-    while i >= 0:
-        profundidade = 0
-        j = i
-        while j < len(fileira):
-            abre = fileira.find("<div", j)
-            fecha = fileira.find("</div>", j)
-            if fecha < 0:
-                j = len(fileira)
-                break
-            if 0 <= abre < fecha:
-                profundidade += 1
-                j = abre + 4
-                continue
-            profundidade -= 1
-            j = fecha + 6
-            if profundidade == 0:
-                break
-        bloco = fileira[i:j]
-        dono = re.search(r'data-controle="([^"]*)"', bloco)
-        if dono:
-            fora[dono.group(1)] = re.findall(r'data-campo="([^"]*)"', bloco)
-        i = fileira.find(marca, j)
-    return fora
-
-
 _SEM_FECHO = frozenset((
     "area", "base", "br", "col", "embed", "hr", "img", "input",
     "link", "meta", "param", "source", "track", "wbr",
@@ -646,33 +444,6 @@ _SEM_FECHO = frozenset((
 
 
 def _ancestrais(html: str, classe: str) -> set[str] | None:
-    """Todas as classes dos ELEMENTOS QUE CONTÊM o primeiro `.classe`.
-
-    POR QUE UM ANALISADOR, e não um `split` no texto: a pergunta *"esta caixa
-    está DENTRO daquela seção?"* é sobre aninhamento, e aninhamento não se lê
-    contando `</div>`. A régua que este helper substituiu media a ORDEM no  (noqa-acento: verbo medir)
-    arquivo (*"o cadeado vem depois de `so-desligado`"*) e por isso reprovou uma
-    mudança de posição pedida pelo usuário como se fosse defeito — o instrumento
-    respondia sobre a ordem do fonte, não sobre a árvore que o navegador monta.
-
-    Devolve `None` quando a classe não está lá; um conjunto VAZIO é resposta
-    legítima e diferente (o elemento existe e não tem ancestral com classe).
-
-    O `html.parser` da biblioteca padrão basta e não custa dependência. **Duas
-    armadilhas dele estão tratadas aqui, e as duas empilhariam errado em
-    silêncio:**
-
-    * **as tags SEM FECHO** (`<input>`, `<br>`, `<img>`) — quem as empilha nunca
-      as desempilha, e a partir da primeira toda profundidade fica alta demais.
-      A lista é a mesma de `frases_banidas._SEM_FECHO`, e a razão também.
-    * **as tags AUTOFECHADAS** (`<path/>`, `<circle/>`) — esta página embute os
-      SVGs dos quatro controles, e são centenas. O `HTMLParser` chama
-      `handle_startendtag`, cujo padrão dispara `handle_starttag` **e**
-      `handle_endtag`: com a `<path/>` fora da lista de vazias, isso EMPILHA uma
-      vez e DESEMPILHA uma vez — mas com a `<path/>` dentro, só desempilha, e a pilha
-      desce abaixo do zero. Por isso ele é sobrescrito: uma tag que abre e fecha
-      no mesmo ponto não é ancestral de ninguém.
-    """
     from html.parser import HTMLParser
 
     class Cadeia(HTMLParser):
@@ -709,14 +480,12 @@ def _ancestrais(html: str, classe: str) -> set[str] | None:
 
 
 def com_as_abas(doc):
-    """A folha das abas dos controles, por último no `<head>`, depois do piso dos alvos."""
     if "</head>" not in doc or 'id="abas-dos-controles"' in doc:
         raise SystemExit("ERRO nas abas dos controles: a página não tem `</head>`, ou já tem a folha")
     return doc.replace("</head>", f'<style id="abas-dos-controles">\n{CSS_DAS_ABAS}</style>\n</head>', 1)
 
 
 def _conferir(doc):
-    """As decisões da aba, conferidas NA SAÍDA. O gerador para se caírem."""
     corpo = doc.split('<div class="miolo">', 1)[-1].split('<div class="nota">', 1)[0]
     corpo = re.sub(r"<!--.*?-->", "", corpo, flags=re.S)
     if len(corpo) < 2000:

@@ -1,17 +1,3 @@
-"""A-VITRINE-DAS-EXTENSOES-01 — a aba mostra as extensões que existem, e um clique instala.
-
-D-2911-A-VITRINE-SO-LISTA-O-QUE-O-CATALOGO-ASSINADO-CONFERE: o catálogo da vitrine é assinado
-com o motor das receitas (minisign, Ed25519 sobre o BLAKE2b-512), e o produto o confere com a
-chave que carrega antes de listar uma só entrada; sem assinatura que feche, com a de outra
-chave, com o corpo trocado ou mais velho que o guardado, a vitrine fica como estava e, sem
-catálogo conferido, o botão some. D-2911-O-ICONE-E-A-COR-DA-EXTENSAO-SAEM-DO-MANIFESTO: o
-manifesto e o catálogo escolhem o glifo e a cor numa lista fechada.
-
-MORDIDAS (com a cura arrancada e o md5 conferido): a conferência que aceita tudo, a aritmética
-do Ed25519 trocada (só a assinatura feita fora do produto a vê), a lista que não tira a já
-instalada, o texto do catálogo sem escapar, o botão da vitrine que não some vazio, a busca sem a
-trava de uma por vez.
-"""
 from __future__ import annotations
 
 import base64
@@ -84,7 +70,7 @@ CHAVE = chave_publica(SEMENTE)
 
 
 def _entrada(mod_id: str = "imersao", **mais: Any) -> dict[str, Any]:
-    return {"id": mod_id, "nome": "Modo imersão", "versao": "0.5.6",  # (noqa-acento)
+    return {"id": mod_id, "nome": "Modo imersão", "versao": "0.5.6",
             "endereco": f"https://github.com/Hefesto-Team/hefesto-mod-{mod_id}",
             "toca": "vibração, gatilhos e luz", "icone": "pulso", "cor": "pink",
             "origem": "oficial", **mais}
@@ -92,13 +78,11 @@ def _entrada(mod_id: str = "imersao", **mais: Any) -> dict[str, Any]:
 
 def _catalogo(*entradas: dict[str, Any]) -> bytes:
     corpo = {"formato": 1,
-             "extensoes": list(entradas or [_entrada()])}  # (noqa-acento)
+             "extensoes": list(entradas or [_entrada()])}
     return json.dumps(corpo).encode()
 
 
 class Rede:
-    """Os dois arquivos do repositório da vitrine, de mentira, e o que se pediu."""
-
     def __init__(self, bruto: bytes, minisig: bytes) -> None:
         self.arquivos = {vitrine.ENDERECO + vitrine.ARQUIVO_DO_CATALOGO: bruto,
                          vitrine.ENDERECO + vitrine.ARQUIVO_DA_ASSINATURA: minisig}
@@ -160,10 +144,6 @@ ASSINATURA_DE_FORA = (
 
 
 def test_a_conferencia_fecha_com_assinatura_feita_fora_do_produto() -> None:
-    """Os vetores da RFC 8032 e um catálogo assinado por outra implementação do Ed25519 (a da
-    biblioteca ``cryptography``, com a semente do primeiro vetor, gravado aqui como bytes): o
-    assinador do próprio teste usa a aritmética do módulo e fecharia mesmo com a aritmética
-    errada."""
     for publica, mensagem, assinatura in RFC_8032:
         assert minisign.conferir_ed25519(bytes.fromhex(publica), bytes.fromhex(mensagem),
                                          bytes.fromhex(assinatura))
@@ -198,7 +178,7 @@ def test_o_catalogo_sem_a_data_assinada_ou_fora_da_forma_recusa() -> None:
     bruto = _catalogo()
     with pytest.raises(AssinaturaRecusadaError, match="data da assinatura"):
         vitrine.ler_o_catalogo(bruto, assinar(SEMENTE, bruto, "indice 2026-11-29T12:00:00Z"), CHAVE)
-    torto = json.dumps({"formato": 2, "extensoes": []}).encode()  # (noqa-acento)
+    torto = json.dumps({"formato": 2, "extensoes": []}).encode()
     with pytest.raises(AssinaturaRecusadaError, match="formato"):
         vitrine.ler_o_catalogo(torto, assinar(SEMENTE, torto), CHAVE)
 
@@ -284,8 +264,6 @@ def test_a_busca_e_uma_por_vez_e_o_prazo_segue_o_resultado(tmp_path: pathlib.Pat
 
 
 def test_com_a_busca_em_curso_o_tique_seguinte_nao_abre_outra(tmp_path: pathlib.Path) -> None:
-    """A rede lenta (até o prazo de cada arquivo) atravessa vários tiques da aba: cada um pede a
-    busca, e só a primeira sai até a resposta voltar."""
     import threading
 
     rede = _rede()
@@ -326,9 +304,6 @@ def test_o_cartao_diz_o_que_e_e_escapa_o_que_o_catalogo_escreveu() -> None:
 
 
 def test_a_vitrine_abre_numa_janela_do_topo_das_extensoes_e_o_botao_some_vazio() -> None:
-    """Prova da D-3011-A-VITRINE-VIRA-JANELA: o quadro «Vitrine» sai da página; o botão
-    «Vitrine · N para instalar» mora no topo de Extensões, abre a janela ``#vitrine`` com os
-    cartões e some quando a lista está vazia; o nome de cada cartão leva a dica inteira."""
     sys.path.insert(0, str(INTERFACE))
     import desenho_da_experimental as exp
 
@@ -355,14 +330,13 @@ def _manifesto(tmp_path: pathlib.Path, **mais: Any) -> pathlib.Path:
     pasta = tmp_path / "ext"
     pasta.mkdir(exist_ok=True)
     base = {"id": "toque", "nome": "Toque", "api": ">=1,<3", "licenca": "MIT",
-            "versao": "0.1",  # (noqa-acento)
+            "versao": "0.1",
             "tipos": ["tema"], "tema": {}, **mais}
     (pasta / "hefesto-mod.json").write_text(json.dumps(base), encoding="utf-8")
     return pasta
 
 
 def test_o_manifesto_escolhe_o_icone_e_a_cor_numa_lista_fechada(tmp_path: pathlib.Path) -> None:
-    """Prova da D-2911-O-ICONE-E-A-COR-DA-EXTENSAO-SAEM-DO-MANIFESTO."""
     m = ler_manifesto(_manifesto(tmp_path, icone="paleta", cor="cyan"))
     assert (m.icone, m.cor) == ("paleta", "cyan")
     m = ler_manifesto(_manifesto(tmp_path))
@@ -394,7 +368,7 @@ def _a07():
 def lar(tmp_path, monkeypatch):
     from hefesto_dualsense4unix.mods.instalador import Lugares
 
-    lg = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "estado" / "mods",  # (noqa-acento)
+    lg = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "estado" / "mods",
                  registro=tmp_path / "config" / "mods.json",
                  estado=tmp_path / "run" / "mods-estado.json")
     monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lg))
@@ -437,7 +411,6 @@ def test_sem_catalogo_a_vitrine_vem_vazia_e_o_quadro_some(lar) -> None:
 
 
 def test_o_catalogo_de_outra_chave_na_pasta_nao_lista(lar) -> None:
-    """Prova da D-2911-A-VITRINE-SO-LISTA-O-QUE-O-CATALOGO-ASSINADO-CONFERE."""
     pasta = lar.dados.parent / vitrine.PASTA_DA_VITRINE
     pasta.mkdir(parents=True)
     bruto = _catalogo()
@@ -496,9 +469,6 @@ def test_o_clique_na_entrada_que_o_catalogo_nao_tem_recusa_sem_instalar(lar, mon
 
 
 def test_instalar_pela_vitrine_nao_fala_com_o_servico_nem_com_o_controle(lar, monkeypatch) -> None:
-    """Os quatro juntos (P1 a P4, cabo e rádio, em todo modo): o gesto só escreve o registro de
-    extensões. Nenhuma chamada ao serviço (IPC) nem ao aparelho sai dele, de modo que nenhum
-    controle ligado cai, qualquer que seja o número deles."""
     a07 = _a07()
     _guardar_na_casa(lar, _entrada("imersao"))
     chamadas: list[str] = []
@@ -522,12 +492,8 @@ LER_O_BOTAO_DA_VITRINE = (
 
 
 def test_no_webkit_a_vitrine_que_esvazia_tira_o_botao_e_fecha_a_janela() -> None:
-    """O pacote pinta a lista da vitrine por ``innerHTML``; no WebKitGTK, o
-    ``:has(#vitrine-lista:empty)`` casa e o estilo não se refaz (medido em 30/11 no piloto: o
-    botão seguia «Vitrine · 0 para instalar»). Com a lista vazia, o botão some e a janela
-    aberta fecha; com a lista de volta, o botão volta."""
     from tests.conftest import exigir_gi_real
-    from tests.unit.test_a_conexoes_cabe_na_tela import _no_webkit
+    from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
 
     from hefesto_dualsense4unix.interface import onde
 

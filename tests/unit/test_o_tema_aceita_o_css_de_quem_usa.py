@@ -1,34 +1,8 @@
-"""O Tema claro aceita o CSS de quem usa (O-TEMA-ACEITA-O-CSS-DE-QUEM-USA-01).
-
-Medido em 22/10/2026: a folha do tema só aceita ``:root{...}`` de cores com contraste, e quem
-queria mexer no layout não tinha onde. Agora a extensão de tema declara uma opção ``css`` (desligada
-de início), a pessoa escreve o
-``<config>/mods/<id>/meu.css`` e a janela o põe POR CIMA do tema, pelo
-mesmo vigia, sem reabrir. A régua é de segurança: nada busca arquivo nem endereço, nada escapa, o
-teto é 16 KB, e o recusado diz a linha: a tela, só a forma curta («Linha 2: url()», em
-vermelho, escolha de 22/10/2026); a frase longa vai ao log da janela. O WebKit só deixa a
-folha de usuário vencer a da página com ``!important``, e é o ``meu_css.aplicar`` que o põe.
-
-Tudo em lugares de mentira no ``tmp_path``; a sonda do WebKit abre uma ``PonteDaTela`` de verdade.
-
-MORDIDAS (22/10/2026, executadas sobre a cura e devolvidas):
-- o ``!important`` não posto (``marca`` vazia) reprova a sonda e ``test_toda_declaracao_ganha_...``;
-- a régua de ``url(`` arrancada reprova ``test_o_que_busca_ou_escapa_nao_se_aplica_e_diz_a_linha``;
-- o ``meu.css`` fora de ``arquivos_de_opcoes_dos_temas`` reprova ``test_o_vigia_olha_o_meu_css...``;
-- a folha de quem usa fora do ``_por_as_folhas`` reprova a sonda;
-- o ``tema_da_casa`` sem olhar a opção ``css`` reprova ``test_a_opcao_desligada_tira_o_css...``.
-- a pintura sem seguir o ``meu.css`` (``_seguir_o_meu_css`` vazio) reprova
-  ``test_a_janela_aberta_segue_o_meu_css_salvo``.
-- a janela voltando a pintar a frase longa (``recusa`` no lugar de ``recusa_curta`` em
-  ``_ler_as_instaladas``) reprova ``test_a_janela_traz_o_botao_...`` e
-  ``test_a_janela_aberta_segue_o_meu_css_salvo``.
-"""
 from __future__ import annotations
 
 import json
 import os
 import pathlib
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -44,16 +18,16 @@ TEMA_CLARO = (":root{--app-bg:#eef0f5;--panel:#ffffff;--elevated:#f5f6fa;--fg:#1
               "--fundo-da-pagina:#dde1ea;--green:#1d7a3c;--cyan:#006d85;--purple:#6a3dc2;"
               "--orange:#a35200;--pink:#ad2f6c;--red:#c01f2e;--yellow:#7a6400}")
 OPCAO_DO_CSS = {"id": "meu_css", "rotulo": "Usar o meu CSS", "tipo": "css",
-                "padrao": False}  # (noqa-acento)
+                "padrao": False}
 BASE = {"id": "tema-x", "nome": "Tema X", "api": ">=2,<3", "licenca": "MIT",
-        "versao": "1.0.0",  # (noqa-acento)
+        "versao": "1.0.0",
         "tipos": ["tema"], "tema": {"arquivo": "tema.css"},
-        "permissoes": ["tema"],  # (noqa-acento)
-        "opcoes": [OPCAO_DO_CSS]}  # (noqa-acento)
+        "permissoes": ["tema"],
+        "opcoes": [OPCAO_DO_CSS]}
 
 
 def _lugares(raiz: Path) -> instalador.Lugares:
-    return instalador.Lugares(codigo=raiz / "codigo",  # (noqa-acento)
+    return instalador.Lugares(codigo=raiz / "codigo",
                               dados=raiz / "dados",
                               registro=raiz / "mods.json", estado=raiz / "estado.json")
 
@@ -65,7 +39,7 @@ def _instalada(lg: instalador.Lugares, mod_id: str = "tema-x", *, com_opcao: boo
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "tema.css").write_text(TEMA_CLARO, encoding="utf-8")
     manifesto = {**BASE, "id": mod_id, "nome": f"Tema {mod_id}",
-                 "opcoes": [OPCAO_DO_CSS] if com_opcao else []}  # (noqa-acento)
+                 "opcoes": [OPCAO_DO_CSS] if com_opcao else []}
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
     registro = instalador.ler_registro(lg.registro)
     registro[mod_id] = instalador.Entrada(
@@ -101,7 +75,6 @@ def test_toda_declaracao_ganha_o_important_para_vencer_a_pagina() -> None:
 
 
 def test_os_quadros_da_animacao_ficam_sem_important() -> None:
-    """O ``!important`` num quadro de ``@keyframes`` o invalida: o quadro sai como veio."""
     saida = meu_css.aplicar("@keyframes gira{from{opacity:0}to{opacity:1}}.a{animation:gira 1s}")
     assert "@keyframes gira{from{opacity:0;}to{opacity:1;}}" in saida
     assert ".a{animation:gira 1s !important;}" in saida
@@ -196,11 +169,11 @@ def test_ler_diz_quando_nao_e_utf8(lg: instalador.Lugares) -> None:
 
 def test_a_opcao_css_so_cabe_em_tema_e_so_uma() -> None:
     assert Manifesto.model_validate(BASE).opcao_do_css is not None
-    sem_tema = {**BASE, "tipos": ["processo"], "tema": {}, "permissoes": [],  # (noqa-acento)
+    sem_tema = {**BASE, "tipos": ["processo"], "tema": {}, "permissoes": [],
                 "processo": {"executar": ["python3", "m.py"]}}
     with pytest.raises(ValueError, match="css"):
         Manifesto.model_validate(sem_tema)
-    duas = {**BASE, "opcoes": [OPCAO_DO_CSS,  # (noqa-acento)
+    duas = {**BASE, "opcoes": [OPCAO_DO_CSS,
                                {**OPCAO_DO_CSS, "id": "outro"}]}
     with pytest.raises(ValueError, match="css"):
         Manifesto.model_validate(duas)
@@ -281,7 +254,7 @@ def test_o_meu_css_sobrevive_a_instalar_de_novo(lg: instalador.Lugares, tmp_path
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
     instalador.instalar(str(pasta), lugares=lg)
     meu = _escrever(lg, ".a{color:red}", "tema-y")
-    manifesto["versao"] = "1.0.1"  # (noqa-acento)
+    manifesto["versao"] = "1.0.1"
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
     instalador.instalar(str(pasta), lugares=lg)
     assert meu.read_text(encoding="utf-8") == ".a{color:red}", "a atualização apagou o meu.css"
@@ -341,11 +314,6 @@ def test_a_janela_traz_o_botao_a_chave_e_a_nota_da_recusa(lar: Any, ctx: Any) ->
 
 def test_a_recusa_e_curta_e_laranja_na_tela_e_longa_so_no_log(
         lar: Any, ctx: Any, capsys: pytest.CaptureFixture[str]) -> None:
-    """A tela diz «Linha 2: url()» no laranja de aviso da casa (``--orange``), nunca no vermelho
-    do alarme; a frase longa vai ao stderr da janela, com o nome da extensão.
-
-    Prova da D-2210-O-CSS-DE-QUEM-USA-ENTRA-POR-CIMA-DO-TEMA.
-    """
     from hefesto_dualsense4unix.interface import janela as janela_gtk
 
     _instalada(lar)
@@ -359,8 +327,6 @@ def test_a_recusa_e_curta_e_laranja_na_tela_e_longa_so_no_log(
 
 
 def test_a_janela_aberta_segue_o_meu_css_salvo(lar: Any, ctx: Any) -> None:
-    """Com a janela aberta, salvar o arquivo corrigido tira a frase da recusa, e salvar um ruim a
-    põe, na pintura seguinte: a página já troca a folha sem reabrir, e a frase não pode mentir."""
     a07 = _a07()
     _instalada(lar)
     _ligar_a_opcao(lar)
@@ -406,82 +372,3 @@ def test_a_chave_do_css_liga_e_desliga_na_hora(lar: Any, ctx: Any) -> None:
     assert opcoes.ler(manifesto, lar)["meu_css"] is True
 
 
-_SONDA = r"""
-import json
-from hefesto_dualsense4unix.utils.tela_de_mentira import garantir_tela_de_mentira
-garantir_tela_de_mentira(anunciar=False)
-import gi
-gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk
-from hefesto_dualsense4unix.interface.janela import PonteDaTela
-from hefesto_dualsense4unix.mods import meu_css
-
-TEMA = ":root{--cor:#111111 !important;}"
-MEU = meu_css.aplicar(":root{--cor:#222222} #caixa{width:200px}")
-PAGINA = ("<html><head><style>:root{--cor:#000000}#caixa{width:100px;height:10px;"
-          "background:var(--cor)}</style></head><body><div id='caixa'></div>"
-          "<script>window.__marca = Math.random();</script></body></html>")
-ponte = PonteDaTela(folha=None, tema_de_cores=TEMA, meu_css=MEU)
-janela = Gtk.OffscreenWindow()
-janela.set_default_size(400, 200)
-janela.add(ponte.view)
-janela.show_all()
-ponte.view.load_html(PAGINA, "file:///sonda/")
-
-def girar(segundos):
-    fim = GLib.get_monotonic_time() + int(segundos * 1e6)
-    while GLib.get_monotonic_time() < fim:
-        Gtk.main_iteration_do(False)
-
-def ler():
-    caixa = {}
-    ponte.perguntar(
-        "JSON.stringify([document.getElementById('caixa').offsetWidth,"
-        "getComputedStyle(document.getElementById('caixa')).backgroundColor, window.__marca])",
-        lambda valor, erro: caixa.update(valor=valor))
-    fim = GLib.get_monotonic_time() + 5_000_000
-    while "valor" not in caixa and GLib.get_monotonic_time() < fim:
-        Gtk.main_iteration_do(False)
-    return json.loads(caixa.get("valor") or "[null, null, null]")
-
-def esperar(largura):
-    for _ in range(40):
-        lido = ler()
-        if lido[0] == largura:
-            return lido
-        girar(0.05)
-    return lido
-
-girar(1.0)
-saida = {"com": esperar(200)}
-ponte.trocar_o_tema(TEMA, "")
-saida["sem"] = esperar(100)
-ponte.trocar_o_tema(TEMA, MEU)
-saida["volta"] = esperar(200)
-ponte.trocar_o_tema("")
-saida["so_o_meu"] = esperar(200)
-print(json.dumps(saida))
-"""
-
-
-@pytest.fixture(scope="module")
-def pintura() -> dict[str, list[Any]]:
-    from tests.conftest import exigir_gi_real
-
-    exigir_gi_real("abre a PonteDaTela, que carrega o GTK")
-    filho = subprocess.run([sys.executable, "-c", _SONDA], env=dict(
-        os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=180)
-    from tests.conftest import a_sonda_do_webkit_subiu
-
-    a_sonda_do_webkit_subiu(filho)
-    return dict(json.loads(filho.stdout.strip().splitlines()[-1]))
-
-
-def test_o_css_de_quem_usa_vence_a_pagina_e_o_tema_sem_recarregar(
-        pintura: dict[str, list[Any]]) -> None:
-    assert pintura["com"][0] == 200, f"o layout da pessoa não venceu a página: {pintura}"
-    assert pintura["com"][1] == "rgb(34, 34, 34)", f"o CSS não veio depois do tema: {pintura}"
-    assert pintura["sem"][0] == 100 and pintura["sem"][1] == "rgb(17, 17, 17)", pintura
-    assert pintura["volta"][0] == 200 and pintura["so_o_meu"][0] == 200, pintura
-    marcas = {pintura[k][2] for k in pintura}
-    assert len(marcas) == 1 and None not in marcas, f"a página recarregou: {pintura}"

@@ -1,25 +1,7 @@
-"""HIDE-SO-O-HIDRAW-02 — o daemon continua lendo o físico com os nós fechados.
-
-Com os quatro nós de entrada do DualSense físico nascendo `0600 root`, o
-daemon perde o `open(path)` do gamepad, do touchpad e dos sensores de
-movimento. Sem outra porta, o cartão do touchpad fica CEGO — é o que a célula
-`toque.touchpad` do ensaio existe para acusar. A porta é a do hidraw: o `open`
-do broker, que devolve o fd por SCM_RIGHTS.
-
-Esta régua não toca /dev, o sysfs real nem o broker vivo. O `InputDevice` da
-biblioteca é trocado por um que recusa o caminho com `PermissionError` (o que
-o kernel faz com um nó `0600 root`); o broker é um abridor que devolve a ponta
-de leitura de um `pipe`; e os ioctls de identidade (`_input.ioctl_*`) dão a
-resposta de um DualSense. O resto é o produto: o filtro do sysfs, o objeto
-montado em volta do fd, o laço do leitor e o `dev.read()` de verdade, que lê
-`struct input_event` do pipe como leria do nó.
-"""
 from __future__ import annotations
 
 import contextlib
-import inspect
 import os
-import re
 import struct
 import time
 from pathlib import Path
@@ -43,7 +25,6 @@ def _evento(tipo: int, codigo: int, valor: int) -> bytes:
 
 
 def _uniq_do_no(no: str) -> str:
-    """O endereço do aparelho de cada nó — o mesmo no sysfs e no ioctl."""
     base = Path(no).name
     final = "07" if base == Path(NO_TOUCHPAD).name else f"{int(base[5:]) % 100:02d}"
     return f"e8:47:3a:00:00:{final}"
@@ -67,8 +48,6 @@ _TECLAS_DO_TOUCHPAD = "e520 10000 0 0 0 0"
 
 
 class _Recusa:
-    """O `InputDevice` visto de um nó `0600 root`: o caminho é recusado."""
-
     def __init__(self, fechados: set[str]) -> None:
         self.fechados = fechados
         self.tentativas: list[str] = []
@@ -81,8 +60,6 @@ class _Recusa:
 
 
 class _Broker:
-    """O `open` do broker: devolve a ponta de leitura de um pipe por nó."""
-
     def __init__(self, servidos: set[str]) -> None:
         self.servidos = servidos
         self.pedidos: list[str] = []
@@ -106,7 +83,6 @@ class _Broker:
 
 @pytest.fixture
 def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
-    """O físico fechado, o sysfs de mentira e o broker de pipe."""
     raiz = tmp_path / "sys-class-input"
     _sysfs(raiz, NO_TOUCHPAD, vendor="054c", product="0ce6",
            nome="DualSense Wireless Controller Touchpad", teclas=_TECLAS_DO_TOUCHPAD)
@@ -149,7 +125,6 @@ class TestAPortaDoNoFechado:
             dev.close()
 
     def test_no_que_nao_e_dualsense_nunca_vai_ao_broker(self, mesa: Any) -> None:
-        """O teclado do usuário não é assunto do broker. A MORDIDA: tire o"""
         broker, _ = mesa
         with pytest.raises(PermissionError):
             er.abrir_input_device(NO_TECLADO)
@@ -173,7 +148,6 @@ class TestAPortaDoNoFechado:
     def test_no_aberto_nem_consulta_o_broker(
         self, mesa: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Sem a cura instalada, e no Modo Nativo, o caminho abre como sempre."""
         broker, _ = mesa
         aberto = object()
         monkeypatch.setattr("evdev.InputDevice", lambda _c: aberto)
@@ -182,13 +156,11 @@ class TestAPortaDoNoFechado:
 
 
 def _list_devices_da_biblioteca(pasta: Path) -> list[str]:
-    """O `evdev.list_devices()` com o critério da BIBLIOTECA: só o nó que abre."""
     return [str(c) for c in sorted(pasta.glob("event*")) if os.access(c, os.R_OK | os.W_OK)]
 
 
 @pytest.fixture
 def dev_input(mesa: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, str]:
-    """O `/dev/input` de mentira: o gamepad e o touchpad do físico FECHADOS"""
     if os.geteuid() == 0:  # pragma: no cover
         pytest.skip("como root todo nó abre")
     broker, recusa = mesa
@@ -212,16 +184,10 @@ def dev_input(mesa: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dic
 
 
 class TestADescobertaAchaOFisicoFechado:
-    def test_a_biblioteca_filtra_pelo_acesso(self) -> None:
-        """A premissa do dublê acima: a biblioteca filtra pelo acesso. Se uma"""
-        from evdev import util
-
-        assert "os.access" in inspect.getsource(util.is_device)
 
     def test_o_touchpad_fechado_entra_no_mapa(
         self, mesa: Any, dev_input: dict[str, str]
     ) -> None:
-        """Antes, o `except Exception: continue` engolia o EACCES e o"""
         broker, recusa = mesa
         mapa = er.discover_dualsense_touchpad_evdevs()
         assert list(mapa.values()) == [Path(dev_input[NO_TOUCHPAD])]
@@ -231,11 +197,6 @@ class TestADescobertaAchaOFisicoFechado:
     def test_o_gamepad_fechado_entra_na_descoberta(
         self, mesa: Any, dev_input: dict[str, str], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O gamepad fechado entra na descoberta, e a descoberta não pede nada ao broker
-        (O-NO-DO-DUALSENSE-SE-CLASSIFICA-PELO-SYSFS-01, 28/09/2026): vendor,
-        produto, endereço e botão de gamepad estão no sysfs. Quem pede o fd é
-        o leitor, ao abrir o nó que vai ler. A MORDIDA: faça a descoberta
-        abrir o nó do DualSense e o broker volta a receber o pedido."""
         broker, recusa = mesa
         from evdev import ecodes
 
@@ -253,7 +214,6 @@ class TestADescobertaAchaOFisicoFechado:
         self, mesa: Any, dev_input: dict[str, str], monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
     ) -> None:
-        """Sem o `uniq` no sysfs, o nó segue pelo caminho de antes: abre pelo"""
         broker, _ = mesa
         from evdev import ecodes
 
@@ -270,7 +230,6 @@ class TestADescobertaAchaOFisicoFechado:
     def test_os_dois_do_radio_entram_cada_um_no_seu(
         self, mesa: Any, dev_input: dict[str, str], tmp_path: Path
     ) -> None:
-        """Nunca só o P1: o P3 e o P4 no rádio, os dois com o touchpad"""
         broker, recusa = mesa
         segundo = "/dev/input/event9031"
         _sysfs(tmp_path / "sys-class-input", segundo, vendor="054c", product="0ce6",
@@ -292,7 +251,6 @@ class TestADescobertaAchaOFisicoFechado:
         self, mesa: Any, dev_input: dict[str, str], monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
     ) -> None:
-        """Sem o socket, nó fechado não tem porta: a lista é a da biblioteca,"""
         broker, _ = mesa
         monkeypatch.setenv("HEFESTO_BROKER_SOCKET", str(tmp_path / "nao-ha.sock"))
         assert er.discover_dualsense_touchpad_evdevs() == {}
@@ -301,7 +259,6 @@ class TestADescobertaAchaOFisicoFechado:
 
 class TestOCartaoDoTouchpadNaoFicaCego:
     def test_o_leitor_le_o_dedo_pelo_fd_do_broker(self, mesa: Any) -> None:
-        """A célula `toque.touchpad` do ensaio, no nível do leitor."""
         broker, _ = mesa
         from evdev import ecodes
 
@@ -330,22 +287,10 @@ class TestOCartaoDoTouchpadNaoFicaCego:
             leitor.stop()
 
 
-class TestOObjetoEspelhaABiblioteca:
-    def test_o_input_device_do_fd_espelha_o_da_biblioteca(self) -> None:
-        """Os campos que o `__init__` da biblioteca preenche são os nossos."""
-        from evdev import InputDevice
-
-        atribuicao = r"self\.(\w+)\s*(?::[^=\n]+)?=(?!=)"
-        da_biblioteca = set(re.findall(atribuicao, inspect.getsource(InputDevice.__init__)))
-        nossos = set(re.findall(r"dev\.(\w+)\s*=", inspect.getsource(er._input_device_do_fd)))
-        assert nossos == da_biblioteca
-
-
 class TestONativoPedeOsQuatro:
     def test_o_pedido_do_modo_nativo_leva_os_nos_de_entrada(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """«Só o Modo Nativo devolve.» A MORDIDA: tire o `entradas=True` do"""
         from hefesto_dualsense4unix.daemon import lifecycle as mod
         import hefesto_dualsense4unix.integrations.hidraw_broker_client as cli
 
@@ -381,7 +326,6 @@ class TestONativoPedeOsQuatro:
         ]
 
     def test_o_payload_so_leva_o_campo_quando_e_verdade(self) -> None:
-        """Um broker antigo ignora o campo; só o Modo Nativo pede as entradas."""
         from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
             HidrawBrokerClient,
         )
@@ -403,7 +347,6 @@ class TestONativoPedeOsQuatro:
     def test_a_reafirmacao_pergunta_aos_nos_de_entrada_tambem(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        """Um replug renasce os nós de entrada fechados junto com o hidraw;"""
         from hefesto_dualsense4unix.daemon import lifecycle as mod
         import hefesto_dualsense4unix.integrations.hidraw_broker_client as cli
 

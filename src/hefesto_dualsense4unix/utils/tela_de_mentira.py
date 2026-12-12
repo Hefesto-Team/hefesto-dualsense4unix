@@ -1,5 +1,3 @@
-"""A janela de instrumento não nasce na tela do usuário. TELA-DO-USUARIO-02."""
-
 from __future__ import annotations
 
 import atexit
@@ -99,7 +97,6 @@ def _encerrar(proc: subprocess.Popen[bytes]) -> None:
 
 
 def garantir_tela_de_mentira(*, anunciar: bool = True) -> str | None:
-    """Aponta o GTK para um ``Xvfb`` próprio. Devolve o ``DISPLAY``, ou ``None``."""
     global _XVFB, _JA_FEITO
 
     if _JA_FEITO:
@@ -161,7 +158,6 @@ def garantir_tela_de_mentira(*, anunciar: bool = True) -> str | None:
 
 
 def _a_sessao_tem_barramento() -> bool:
-    """A conta da GLib: o endereço do ambiente, ou o socket da sessão no ``XDG_RUNTIME_DIR``."""
     if os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
         return True
     corrida = os.environ.get("XDG_RUNTIME_DIR")
@@ -175,7 +171,6 @@ def _a_sessao_tem_barramento() -> bool:
 
 
 def derrubar_tela_de_mentira() -> None:
-    """Mata o ``Xvfb`` **pelo PID deste processo**, e só ele."""
     global _XVFB
     proc = _XVFB
     _XVFB = None
@@ -211,7 +206,6 @@ def _retomar_a_tela_abandonada(numero: int) -> bool:
 
 
 def _trava_temporaria_abandonada(numero: int) -> bool:
-    """A trava temporária do número é velha demais para ser de um ``Xvfb`` que está nascendo."""
     try:
         idade = time.time() - Path(f"/tmp/.tX{numero}-lock").stat().st_mtime
     except OSError:

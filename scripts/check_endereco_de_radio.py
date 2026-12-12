@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""check_endereco_de_radio.py — nenhum endereço de rádio REAL em arquivo versionado."""
 from __future__ import annotations
 
 import re
@@ -18,7 +17,6 @@ EXCLUIR_SUFIXO = {
     ".mo", ".woff", ".woff2", ".zip", ".xz", ".sha256",
 }
 EXCLUIR_CAMINHO = {
-    "docs/usage/assets/PROVA-DA-FOTO.txt",
     "scripts/check_endereco_de_radio.py",
     "scripts/check_o_endereco_em_toda_forma.py",
     "poetry.lock", "package-lock.json", "flake.lock",
@@ -38,12 +36,10 @@ CONSTANTES_DE_ESPECIFICACAO = {
 
 
 def mascarado(o4: str, o5: str) -> bool:
-    """A máscara da casa: octetos 4 e 5 zerados."""
     return o4 == "00" and o5 == "00"
 
 
 def sintetico(octetos: list[str]) -> bool:
-    """Endereço que não identifica ninguém: fabricado, didático ou reservado."""
     o1, o2 = octetos[0], octetos[1]
     if o1 == "02":
         return True
@@ -90,7 +86,6 @@ NO_DE_SOM = re.compile(
 
 
 def acusa_no(linha: str) -> list[str]:
-    """Nomes de nó de som cujo sufixo não está mascarado (`0000` e o octeto 6)."""
     return [m.group(0) for m in NO_DE_SOM.finditer(linha) if m.group(1)[:4] != "0000"]
 
 
@@ -101,13 +96,11 @@ _CORRIDA = re.compile(
 
 
 def octetos_de(achado: str) -> tuple[str, ...] | None:
-    """Os seis octetos (minúsculos) de um endereço acusado, em qualquer grafia."""
     hexa = re.sub(r"[^0-9A-Fa-f]", "", achado).lower()
     return tuple(hexa[i:i + 2] for i in range(0, 12, 2)) if len(hexa) == 12 else None
 
 
 def pedacos_dos_acusados(acusados: list[tuple[str, ...]]) -> dict[str, str]:
-    """As janelas de cada endereço acusado, pelo dono → o rótulo (`A<n>`), sem valor."""
     pedacos: dict[str, str] = {}
     for n, octetos in enumerate(acusados):
         for pedaco in formas_do_endereco(octetos):
@@ -116,7 +109,6 @@ def pedacos_dos_acusados(acusados: list[tuple[str, ...]]) -> dict[str, str]:
 
 
 def acusa_pedaco(linha: str, pedacos: dict[str, str]) -> list[str]:
-    """Os rótulos dos acusados que têm uma janela nesta linha."""
     rotulos = []
     for m in _CORRIDA.finditer(linha):
         separador = m.group(1) or ""
@@ -130,7 +122,6 @@ def acusa_pedaco(linha: str, pedacos: dict[str, str]) -> list[str]:
 
 
 def _leituras_da_corrida(corrida: str, separador: str) -> list[list[str]]:
-    """Os octetos da corrida: um jeito com separador, e um ou dois colada."""
     if separador:
         return [corrida.split(separador)]
     return [[corrida[i:i + 2] for i in range(paridade, len(corrida) - 1, 2)]
@@ -161,7 +152,6 @@ def arquivos_versionados() -> list[Path]:
 
 
 def _texto_de(p: Path) -> str | None:
-    """O texto do arquivo — e o de DENTRO dele, quando é comprimido."""
     if p.suffix.lower() == ".gz":
         import gzip
         try:

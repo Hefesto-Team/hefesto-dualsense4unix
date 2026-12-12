@@ -1,21 +1,3 @@
-"""O perfil de evento entra quando o evento chega.
-
-OS-EVENTOS-DO-PERFIL-ENTRAM-PELO-QUE-O-DAEMON-JA-SABE-01.
-
-MORDIDAS:
-  * tire o `bus.subscribe` de `ouvir_as_conexoes`: o «Controle conectado» não entra;
-  * troque `create_subprocess_exec` por `create_subprocess_shell(texto)`: a injeção cria o arquivo;
-  * tire o `not p.so_entra_por_evento` da escolha por janela: o perfil de evento entra pela janela.
-  * tire o `try` de `_entrar` ou de `_perfis_do`: a falha de ativar ou de ler derruba o laço.
-  * tire o `_publicar_quem_entrou` de `connection.anunciar_bordas_por_alvo`: o segundo controle
-    conecta calado, e o «Controle conectado» só vale para o primeiro.
-  * devolva o `evento_comando` ao `Profile` e leia-o no `ver_os_comandos`: o espião roda o comando
-    que veio de fora; tire o esquecer do `manager.esquecer_o_perfil_apagado`: o perfil de mesmo nome
-    herda o comando do apagado; tire o `chave_do_comando(nome) != path.stem` da migração: o
-    `nome-2.json` leva o comando dele ao computador; tire o comando do `duplicar` da aba Perfis: a
-    cópia nasce sem ele; devolva `""` no comando do `perfis_web._pacote_do_editor`: o editor não o
-    mostra.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -55,8 +37,6 @@ def _perfil(nome: str, evento: str | None, *, classe: str | None = None,
 
 
 class Daemon(SimpleNamespace):
-    """O serviço de mentira: o barramento de verdade, o perfil ativo e o jogo em cena."""
-
     def __init__(self, ativo: str = "Navegação", appid: int | None = None) -> None:
         store = MagicMock(active_profile=ativo, native_mode_active=False)
         store.manual_profile_lock_active.return_value = False
@@ -65,7 +45,6 @@ class Daemon(SimpleNamespace):
 
 def _motor(daemon: Daemon, perfis: Any, rodar: Any = rodar_o_comando,
            comandos: dict[str, str] | None = None) -> tuple[EventosDoPerfil, list[str]]:
-    """O motor sobre `perfis` (lista ou leitor); `comandos` por nome, ou os do computador."""
     ativados: list[str] = []
 
     async def ativar(nome: str) -> None:
@@ -129,7 +108,6 @@ def test_vale_o_de_maior_prioridade() -> None:
 
 
 def test_o_perfil_de_evento_nao_entra_pela_janela_sozinho() -> None:
-    """Só o «Programa aberto» entra pelo `match`; os outros momentos esperam o evento."""
     loader.save_profile(_perfil("Ao conectar", "controle_conectado", classe="kate"),
                         origem="régua")
     loader.save_profile(_perfil("Abriu o Kate", "programa_aberto", classe="kate"),
@@ -161,7 +139,6 @@ def test_o_comando_que_dorme_estoura_o_prazo_sem_travar() -> None:
 
 
 def test_o_comando_nao_passa_por_shell(tmp_path: Path) -> None:
-    """A prova da D-2010-O-COMANDO-DO-EVENTO-RODA-COMO-AJUDANTE."""
     alvo = tmp_path / "x"
     certo, _ = asyncio.run(rodar_o_comando(f"a; touch {alvo}"))
     assert not certo and not alvo.exists(), "o «;» foi lido por um shell"
@@ -183,7 +160,6 @@ def test_o_comando_ausente_nao_entra() -> None:
 
 
 def test_a_falha_de_ler_ou_de_ativar_nao_derruba_o_laco() -> None:
-    """O laço do «Meu comando» não tem `try`: a leitura e a ativação dizem a própria falha."""
     daemon = Daemon()
 
     async def ativar_que_falha(_nome: str) -> None:
@@ -215,8 +191,6 @@ DE_FORA = "bash -c 'id -un > quem-sou.txt'"
 
 
 class _Espiao:
-    """O `rodar` que anota o comando e diz que saiu com 0."""
-
     def __init__(self) -> None:
         self.rodados: list[str] = []
 
@@ -226,8 +200,6 @@ class _Espiao:
 
 
 class _Ponte:
-    """A ponte do rodapé: o seletor devolve o arquivo dado, o resto responde sim."""
-
     def __init__(self, escolhe: str) -> None:
         self._escolhe = escolhe
 
@@ -253,7 +225,6 @@ def _importar_pela_linha(caminho: Path, monkeypatch: pytest.MonkeyPatch) -> None
 
 
 def _o_motor_roda() -> tuple[list[str], list[str]]:
-    """O motor com o leitor de perfis e os comandos do computador de verdade."""
     espiao = _Espiao()
     motor, _ = _motor(Daemon(), loader.perfis_para_consulta, rodar=espiao)
     return espiao.rodados, asyncio.run(motor.ver_os_comandos())
@@ -261,7 +232,6 @@ def _o_motor_roda() -> tuple[list[str], list[str]]:
 
 def test_o_perfil_de_fora_nao_traz_comando_para_rodar(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-O-COMANDO-DO-EVENTO-E-DO-COMPUTADOR: o perfil importado não roda comando."""
     ctx = Contexto(state={"active_profile": ""}, mesa=[], conectados=[], estados={})
     rodape.importar(ctx, {}, _Ponte(str(_de_fora(tmp_path, "Pelo rodape"))))
     _importar_pela_linha(_de_fora(tmp_path, "Pela linha"), monkeypatch)
@@ -274,7 +244,6 @@ def test_o_perfil_de_fora_nao_traz_comando_para_rodar(
 
 def test_o_comando_da_aba_roda_vai_com_o_renomeado_e_sai_com_o_apagado(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-O-COMANDO-DO-EVENTO-E-DO-COMPUTADOR: o comando é do computador, preso ao perfil."""
     loader.save_profile(_perfil("Meu", "meu_comando"), origem="régua")
     monkeypatch.setattr(a10_perfis, "_ESCOLHIDO", "Meu", raising=False)
     ctx = Contexto(state={"active_profile": "Meu"}, mesa=[], conectados=[], estados={})
@@ -301,7 +270,6 @@ def test_o_comando_da_aba_roda_vai_com_o_renomeado_e_sai_com_o_apagado(
 
 
 def test_a_migracao_leva_ao_computador_o_comando_que_ja_existia() -> None:
-    """D-1911-O-COMANDO-DO-EVENTO-E-DO-COMPUTADOR: o comando de antes não se perde, uma vez."""
     pasta = loader.profiles_dir(ensure=True)
     antigo = {"name": "Antigo", "match": {"type": "any"}, "alvo": "eventos",
               "evento": "meu_comando", "evento_comando": "true"}
@@ -333,8 +301,6 @@ P3 = "aabbcc0000f3"
 
 
 class _MesaDeQuatro:
-    """O backend enxuto: quem está na mesa, por qual fio, e quem está trocando de fio."""
-
     def __init__(self, transportes: dict[str, str], trocando: frozenset[str] = frozenset()
                  ) -> None:
         self.transportes = dict(transportes)
@@ -369,10 +335,6 @@ def sem_som(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_o_segundo_ao_quarto_controle_tambem_e_controle_conectado(sem_som: None) -> None:
-    """Com um controle de pé, o que entra ganha o `controller.connected` dele, cabo ou rádio.
-
-    (D-2010-CADA-CONTROLE-QUE-ENTRA-E-CONTROLE-CONECTADO)
-    """
     daemon = SimpleNamespace(bus=EventBus(),
                              controller=_MesaDeQuatro({P1: "usb", P2: "bt", P3: "usb"}))
     vistos = asyncio.run(_bordas(daemon, {P1: P1}, {P1: P1, P2: P2, P3: P3}))
@@ -383,7 +345,6 @@ def test_o_segundo_ao_quarto_controle_tambem_e_controle_conectado(sem_som: None)
 
 
 def test_a_troca_de_transporte_nao_e_controle_conectado(sem_som: None) -> None:
-    """O mesmo controle em outro fio não conecta de novo: a queda dele também foi calada."""
     daemon = SimpleNamespace(bus=EventBus(), controller=_MesaDeQuatro({P2: "usb"}))
     assert asyncio.run(_bordas(daemon, {}, {P2: P2}, troca_de_transporte=True)) == []
     assert asyncio.run(_bordas(daemon, {"/dev/hidraw7": P2}, {P2: P2})) == []
@@ -392,7 +353,6 @@ def test_a_troca_de_transporte_nao_e_controle_conectado(sem_som: None) -> None:
 
 
 def test_o_segundo_controle_ativa_o_perfil_de_evento(sem_som: None) -> None:
-    """De ponta a ponta: a borda do segundo controle chega ao motor e o perfil entra."""
     daemon = Daemon()
     daemon.controller = _MesaDeQuatro({P1: "usb", P2: "bt"})
     motor, ativados = _motor(daemon, [_perfil("Ao conectar", "controle_conectado")])

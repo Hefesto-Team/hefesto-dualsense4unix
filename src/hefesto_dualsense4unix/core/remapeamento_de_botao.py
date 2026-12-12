@@ -1,4 +1,3 @@
-"""O remapeamento botão a botão — o motor puro. F1-REMAPEAR, 13/09/2026."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -34,7 +33,7 @@ FORA_DO_ALCANCE: Final[Mapping[str, str]] = MappingProxyType({
 MOTIVO_DESCONHECIDO: Final = "desconhecido"
 MOTIVO_PS: Final = "ps"
 MOTIVO_FORA: Final = "fora"
-MOTIVO_COLISAO: Final = "colisao"  # (noqa-acento)
+MOTIVO_COLISAO: Final = "colisao"
 
 FORCA_CHEIA: Final = 255
 
@@ -43,8 +42,6 @@ _ATRIBUTO_POR_PECA: Final = "_remapeamento_de_botao_por_peca"
 
 
 class RemapeamentoRecusadoError(ValueError):
-    """A recusa, com o motivo e os botões que a recusa nomeia."""
-
     def __init__(self, motivo: str, botoes: tuple[str, ...]) -> None:
         self.motivo = motivo
         self.botoes = botoes
@@ -52,7 +49,6 @@ class RemapeamentoRecusadoError(ValueError):
 
 
 def _ordem(botao: str) -> int:
-    """A posição da linha na tela, para a recusa nomear na ordem que a tela mostra."""
     try:
         return REMAPEAVEIS.index(botao)
     except ValueError:
@@ -60,7 +56,6 @@ def _ordem(botao: str) -> int:
 
 
 def resolver(declarado: Mapping[str, str] | None) -> dict[str, str]:
-    """O mapa declarado, limpo — ou `RemapeamentoRecusadoError` com o motivo."""
     if not declarado:
         return {}
     from hefesto_dualsense4unix.core.acoes_de_botao import BOTOES
@@ -91,9 +86,6 @@ def resolver(declarado: Mapping[str, str] | None) -> dict[str, str]:
 
 
 def resolver_da_peca(declarado: Mapping[str, str] | None) -> dict[str, str]:
-    """A troca de UM controle, limpa. ``botão: botão`` não troca nada: cancela, só nesta peça,
-    a troca que o perfil faz naquele botão (``juntar`` lê isso).
-    """
     if not declarado:
         return {}
     from hefesto_dualsense4unix.core.acoes_de_botao import BOTOES
@@ -112,12 +104,6 @@ def resolver_da_peca(declarado: Mapping[str, str] | None) -> dict[str, str]:
 def juntar(
     do_perfil: Mapping[str, str] | None, da_peca: Mapping[str, str] | None
 ) -> dict[str, str]:
-    """A troca que vale para o controle: a do perfil, com a da peça por cima, botão a botão.
-
-    O botão que a peça troca vale o que a peça diz; o que a peça deixa igual (``botão: botão``)
-    volta a passar intacto. Se a soma recusa (dois botões no mesmo destino, por exemplo), vale só
-    a da peça: o que o usuário escolheu nunca depende do que o perfil já tinha.
-    """
     peca = dict(da_peca or {})
     if not peca:
         return dict(do_perfil or {})
@@ -133,7 +119,6 @@ def juntar(
 def traduzir(
     apertados: frozenset[str], l2: int, r2: int, mapa: Mapping[str, str]
 ) -> tuple[frozenset[str], int, int]:
-    """Um tique: o que o controle apertou → o que o jogo vai ver."""
     saida = {n for n in apertados if _ID_DO_NOME.get(n, n) not in mapa}
     forca = {"l2": 0 if "l2" in mapa else l2, "r2": 0 if "r2" in mapa else r2}
     lida = {"l2": l2, "r2": r2}
@@ -152,7 +137,6 @@ def traduzir(
 
 
 def chave(uniq: object) -> str:
-    """A identidade do controle: só os hex, em minúsculas (a mesma da ativação do botão)."""
     return "".join(c for c in str(uniq or "").lower() if c in "0123456789abcdef")
 
 
@@ -161,11 +145,6 @@ def definir_ativo(
     mapa: Mapping[str, str] | None,
     por_peca: Mapping[str, Mapping[str, str] | None] | None = None,
 ) -> None:
-    """Guarda o mapa ATIVO no dono (o `StateStore` do daemon). Vazio = sem troca.
-
-    ``por_peca`` é a troca JÁ JUNTADA de cada controle que tem a sua (``{uniq: mapa}``); um
-    mapa vazio quer dizer «este controle não troca nada», mesmo com o perfil trocando.
-    """
     if dono is None:
         return
     setattr(dono, _ATRIBUTO_DO_ATIVO,
@@ -176,7 +155,6 @@ def definir_ativo(
 
 
 def ativo(dono: object) -> Mapping[str, str] | None:
-    """O mapa ativo, ou `None`. Leitura de memória, custo de um `getattr`."""
     valor = getattr(dono, _ATRIBUTO_DO_ATIVO, None)
     if type(valor) is not MappingProxyType:
         return None
@@ -184,7 +162,6 @@ def ativo(dono: object) -> Mapping[str, str] | None:
 
 
 def da_peca(dono: object, uniq: object) -> Mapping[str, str] | None:
-    """A troca do controle ``uniq`` AGORA: a dele, ou a do perfil; ``None`` = nenhuma."""
     por_peca = getattr(dono, _ATRIBUTO_POR_PECA, None)
     if isinstance(por_peca, Mapping) and uniq:
         k = chave(uniq)
@@ -194,7 +171,6 @@ def da_peca(dono: object, uniq: object) -> Mapping[str, str] | None:
 
 
 def alguma(dono: object) -> bool:
-    """Algum controle troca botão neste perfil? Custo de dois ``getattr``."""
     if ativo(dono):
         return True
     por_peca = getattr(dono, _ATRIBUTO_POR_PECA, None)

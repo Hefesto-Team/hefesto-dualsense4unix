@@ -1,9 +1,3 @@
-"""A-LINHA-DE-COMANDO-SO-FALA-DIRETO-COM-O-CONTROLE-COM-O-SERVICO-PARADO-01.
-
-O serviço que recusa ou demora não é o serviço parado: o comando diz o motivo (rc 2) ou
-que o serviço não respondeu (rc 1) e nunca abre o controle por fora. Só o socket ausente
-(ou a conexão recusada) libera a reserva direta.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -30,8 +24,6 @@ ESTADO = {"connected": True, "transport": "usb", "active_profile": "p", "battery
 
 
 class _Servidor:
-    """O serviço de mentira: ``demora`` responde depois de 0,5 s, ``recusa`` erra, ``mudo`` cala."""
-
     def __init__(self, caminho: Path, modo: str) -> None:
         self.modo = modo
         self._parar = threading.Event()
@@ -78,8 +70,6 @@ class _Servidor:
 
 
 class _Backend:
-    """O backend direto: conta quantas vezes se constrói e nunca acha controle."""
-
     construidos = 0
 
     def __init__(self, *_a: Any, **_k: Any) -> None:

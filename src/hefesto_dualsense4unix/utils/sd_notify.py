@@ -1,12 +1,3 @@
-"""O aviso do daemon ao systemd («pronto», «vivo», «parando») e o depósito de descritores.
-
-Dono ÚNICO do aviso e do soquete: ``guardar_o_soquete``, na entrada do daemon, tira o
-``NOTIFY_SOCKET`` (e o ``LISTEN_*``) de ``os.environ``, e nenhum filho o herda. Sem soquete (o
-daemon avulso, os testes) não faz nada e não levanta. O broker segue com o ``_sd_notify`` dele.
-O nó do controle virtual se guarda no systemd (``FDSTORE``, :func:`guardar_descritor`) e o
-serviço que volta o recebe pelo nome (:func:`tomar_herdado`); o que nenhum controle toma em
-``PRAZO_DOS_HERDADOS_S`` se fecha. OS-PADS-VIRTUAIS-SOBREVIVEM-A-QUEDA-DO-SERVICO-01.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -37,11 +28,6 @@ _FORA_DO_NOME = re.compile(r"[^A-Za-z0-9_.-]")
 
 
 def guardar_o_soquete() -> None:
-    """Tira de ``os.environ`` as variáveis do principal e as guarda para o aviso.
-
-    Idempotente: a segunda chamada, com o ambiente já limpo, não perde o que guardou. Sem
-    ``NOTIFY_SOCKET`` (o daemon avulso, os testes) não faz nada.
-    """
     for nome in VARIAVEIS_DO_PRINCIPAL:
         valor = os.environ.pop(nome, None)
         if valor:
@@ -63,11 +49,6 @@ def guardar_o_soquete() -> None:
 def ler_os_herdados(
     ambiente: dict[str, str], primeiro: int = PRIMEIRO_DESCRITOR_HERDADO
 ) -> dict[str, int]:
-    """``{nome: fd}`` dos descritores que o systemd passou a ESTE processo (``LISTEN_*``).
-
-    Só vale com ``LISTEN_PID`` igual ao pid de agora; os fds começam em ``primeiro`` e ganham
-    ``FD_CLOEXEC`` (nenhum filho os herda). Nome repetido fica com o primeiro; o resto se fecha.
-    """
     if ambiente.get("LISTEN_PID") != str(os.getpid()):
         return {}
     try:
@@ -90,12 +71,10 @@ def ler_os_herdados(
 
 
 def nome_no_deposito(*partes: object) -> str:
-    """O ``FDNAME`` de um nó: as partes unidas por ``-``, só com o que o systemd aceita."""
     return _FORA_DO_NOME.sub("", "-".join(str(p) for p in partes))[:255]
 
 
 def guardar_descritor(fd: int, nome: str) -> bool:
-    """Guarda ``fd`` no depósito do systemd sob ``nome`` (``FDSTORE=1``). True = saiu."""
     alvo = _soquete()
     if not alvo or not nome:
         return False
@@ -116,7 +95,6 @@ def guardar_descritor(fd: int, nome: str) -> bool:
 
 
 def soltar_descritor(nome: str) -> bool:
-    """Tira ``nome`` do depósito (``FDSTOREREMOVE=1``): o nó deixa de sobreviver ao serviço."""
     with _trava:
         estava = nome in _no_deposito
         _no_deposito.discard(nome)
@@ -124,13 +102,11 @@ def soltar_descritor(nome: str) -> bool:
 
 
 def no_deposito(nome: str | None) -> bool:
-    """O nó ``nome`` está guardado no systemd (guardado aqui ou herdado)."""
     with _trava:
         return bool(nome) and nome in _no_deposito
 
 
 def tomar_herdado(nome: str | None) -> int | None:
-    """O fd herdado de ``nome``, uma vez só; ``None`` sem herdado com esse nome."""
     if not nome:
         return None
     with _trava:
@@ -138,13 +114,11 @@ def tomar_herdado(nome: str | None) -> int | None:
 
 
 def herdados_com_prefixo(prefixo: str) -> list[str]:
-    """Os nomes herdados (ainda não tomados) que começam por ``prefixo``, em ordem."""
     with _trava:
         return sorted(nome for nome in _herdados if nome.startswith(prefixo))
 
 
 def fechar_os_herdados_que_sobraram() -> list[str]:
-    """Fecha o herdado que nenhum controle tomou e o tira do depósito: o nó dele sai do kernel."""
     with _trava:
         sobras = dict(_herdados)
         _herdados.clear()
@@ -156,8 +130,6 @@ def fechar_os_herdados_que_sobraram() -> list[str]:
 
 
 def esta_parando() -> bool:
-    """O desligamento do serviço começou (:func:`parando`, com o soquete do systemd): o nó
-    guardado fica para o systemd decidir. Fora do systemd, nunca."""
     return _estado["parando"] and _soquete() is not None
 
 
@@ -166,11 +138,6 @@ def _soquete() -> str | None:
 
 
 def notificar(mensagem: str) -> bool:
-    """Manda ``mensagem`` ao ``NOTIFY_SOCKET``. ``True`` só se o datagrama saiu.
-
-    Melhor esforço: o aviso perdido não derruba o daemon (o systemd, sem o pronto, estoura o
-    ``TimeoutStartSec`` e o diário diz isso).
-    """
     alvo = _soquete()
     if not alvo:
         return False
@@ -185,24 +152,19 @@ def notificar(mensagem: str) -> bool:
 
 
 def pronto() -> bool:
-    """``READY=1``: o IPC escuta e o serviço atende."""
     return notificar("READY=1")
 
 
 def parando() -> bool:
-    """``STOPPING=1``: o desligamento começou. O nó guardado no depósito deixa de se desfazer
-    na parada: o systemd o fecha no ``stop`` e o devolve no reinício."""
     _estado["parando"] = True
     return notificar("STOPPING=1")
 
 
 def vivo() -> bool:
-    """``WATCHDOG=1``: o laço anda; sem ele no prazo do ``WatchdogSec``, o systemd reinicia."""
     return notificar("WATCHDOG=1")
 
 
 def prazo_do_watchdog() -> float | None:
-    """O ``WatchdogSec`` da unit em segundos, se for deste processo; ``None`` sem watchdog."""
     pid = _guardadas.get("WATCHDOG_PID") or os.environ.get("WATCHDOG_PID")
     micros = _guardadas.get("WATCHDOG_USEC") or os.environ.get("WATCHDOG_USEC")
     if not micros or not micros.isdigit() or int(micros) == 0:

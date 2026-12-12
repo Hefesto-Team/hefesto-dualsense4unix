@@ -1,4 +1,3 @@
-"""As frases, os desenhos e as contas da aba 08 (Conexões), sem GTK."""
 from __future__ import annotations
 
 import html
@@ -51,11 +50,10 @@ SEM_FONTE: tuple[tuple[str, str, str], ...] = (
 
 
 class EnderecoInvalido(ValueError):  # noqa: N818
-    """Endereço fora da gramática. É erro de programação, não de dado."""
+    ...
 
 
 def familia_de(endereco: str) -> str:
-    """A família de um ``data-v``, recusando o que está fora do conjunto fechado."""
     familia = endereco.split(".", 1)[0]
     if familia not in FAMILIAS:
         raise EnderecoInvalido(
@@ -65,14 +63,12 @@ def familia_de(endereco: str) -> str:
 
 
 def endereco_por_posicao(endereco: str) -> bool:
-    """O endereço fala de POSIÇÃO na mesa em vez de identidade?"""
     return any(
         pedaco[:1] == "p" and pedaco[1:].isdigit() for pedaco in endereco.split(".")
     )
 
 
 def v(*partes: str) -> str:
-    """Monta um ``data-v`` e o valida na hora. ``v("controle", uniq, "bateria")``."""
     endereco = ".".join(str(p) for p in partes)
     familia_de(endereco)
     if endereco_por_posicao(endereco):
@@ -84,7 +80,6 @@ def v(*partes: str) -> str:
 
 
 def _e(texto: object) -> str:
-    """Escapa para HTML. Todo texto que vem de fora passa por aqui."""
     return html.escape(str(texto), quote=True)
 
 
@@ -93,8 +88,6 @@ NOME_DA_MASCARA = nomes_do_cartao(MODOS_DO_PAD)
 
 @dataclass(frozen=True)
 class Controle:
-    """Uma linha do quadro "Gestão Controles" — só o que ESTA aba mostra."""
-
     uniq: str
     jogador: int
     via: str
@@ -106,7 +99,6 @@ class Controle:
 
     @property
     def nome(self) -> str:
-        """``Sony • Player 1 • Cosmic Red • USB`` — a linha de identidade."""
         pedacos = [self.fabricante, f"Player {self.jogador}"]
         if self.cor_nome:
             pedacos.append(self.cor_nome)
@@ -123,17 +115,6 @@ class Controle:
 
     @property
     def texto_do_microfone(self) -> str:
-        """*Ligado, pelo BT • Pela ponte* — e o "por onde" NÃO é escolha.
-
-        Pelo cabo o microfone chega pela placa de áudio do próprio aparelho;
-        pelo rádio, pela ponte do Hefesto, porque o DualSense não tem A2DP nem
-        HFP. Quem decide é o transporte, e por isso esta frase é derivada, nunca
-        perguntada.
-
-        A PALAVRA DO TRANSPORTE É A DA TELA (:func:`home_actions.palavra_do_transporte`) desde
-        24/09/2026 — era «pelo cabo»/«pelo rádio», de antes da decisão de
-        21/09.
-        """
         estado = "Ligado" if self.mic_ligado else "Desligado"
         if self.pelo_radio:
             return f"{estado}, pelo {palavra_do_transporte('bt')} • Pela ponte"
@@ -141,7 +122,6 @@ class Controle:
 
 
 def texto_da_contagem(controles: Sequence[Controle]) -> str:
-    """``4 controles • 2 USB • 2 BT`` — o canto do quadro 1."""
     radio = sum(1 for c in controles if c.pelo_radio)
     usb = len(controles) - radio
     pedacos = [f"{len(controles)} {'controle' if len(controles) == 1 else 'controles'}"]
@@ -156,19 +136,10 @@ SEGUE_O_GLOBAL = "Segue o global"
 
 
 def por_cento(fracao: float) -> str:
-    """`0.3` → `"30% da força"`. A ÚNICA grafia desta frase nesta casa.
-
-    A frase existia em QUATRO — `secao_orcamento.celula_do_teto:379`,
-    `secao_orcamento._dica_da_bateria_longa:240`, `interface.sistema
-    .forca_do_perfil:417` e a que este arquivo digitou em 01/09/2026 —, e a
-    quarta era a única que não passava pelo dono do NÚMERO. Aqui só a FORMA é
-    própria; o número vem sempre de quem o calcula.
-    """
     return f"{round(fracao * 100)}% da força"
 
 
 def fala_do_teto(chave: str | None) -> str:
-    """A frase de tela do teto que uma chave de ORÇAMENTO DA MESA impõe."""
     from hefesto_dualsense4unix.core.rumble import SEM_TETO, teto_do_orcamento
 
     teto = teto_do_orcamento(chave)
@@ -180,7 +151,6 @@ ABA_DO_TETO_GLOBAL = "Sistema"
 
 
 def _o_botao_da_dica(acao: Any, classe: str) -> str:
-    """O botão de um cartão: âncora quando navega, botão quando faz gesto."""
     rotulo = _e(acao.rotulo)
     if acao.href:
         return f'<a class="btn {classe}" href="{_e(acao.href)}">{rotulo}</a>'
@@ -191,7 +161,6 @@ def _o_botao_da_dica(acao: Any, classe: str) -> str:
 
 
 def _o_x_da_dica(acao: Any) -> str:
-    """O X no canto do cartão: o mesmo gesto do «Ignorar», sem palavra, com a dica no hover."""
     dados = "".join(f' data-{_e(k)}="{_e(v)}"' for k, v in acao.dados)
     return (f'<button class="cd-x" type="button" data-gesto="{_e(acao.gesto)}"{dados} '
             f'aria-label="{_e(acao.rotulo)}" data-dica="{_e(acao.titulo or acao.rotulo)}">'
@@ -199,7 +168,6 @@ def _o_x_da_dica(acao: Any) -> str:
 
 
 def _o_cartao_da_dica(dica: Any, n: int, icone: Callable[[str], str]) -> str:
-    """Um aviso: título (o porquê no hover), o de→para, UM botão e o X que ignora; ``n`` é a vez."""
     nome = ", ".join(t for t in (dica.titulo, dica.assunto) if t)
     detalhe = f'<p class="cd-detalhe">{_e(dica.detalhe)}</p>' if dica.detalhe else ""
     desenho = (
@@ -230,16 +198,11 @@ def _largura_do_aviso(dica: Any) -> int:
 
 
 def segundos_do_letreiro(visiveis: Sequence[Any]) -> int:
-    """O tempo de uma volta: a largura da faixa mais a dos avisos, na velocidade de leitura."""
     trilho = LARGURA_DE_REFERENCIA_DO_LETREIRO + sum(_largura_do_aviso(d) for d in visiveis)
     return max(10, round(trilho / PIXELS_POR_SEGUNDO_DO_LETREIRO))
 
 
 def html_das_dicas(painel: Any, icone: Callable[[str], str] = lambda _nome: "") -> str:
-    """Os avisos num letreiro que corre da direita para a esquerda; sem aviso, nada sai.
-
-    ``icone`` desenha o símbolo de um aviso (o sprite é da página).
-    """
     if not painel.visiveis:
         return ""
     n = len(painel.visiveis)
@@ -266,7 +229,6 @@ DICA_NOVA_ENTRADA = "Cria uma entrada nova nesta face, com o próximo número li
 
 
 def _primeira_maiuscula(frase: str) -> str:
-    """Só a primeira letra sobe: o resto da frase fica como o dono a escreveu."""
     return frase[:1].upper() + frase[1:]
 
 
@@ -282,28 +244,6 @@ def html_do_mapa(
     nomes_das_entradas: Mapping[str, str] | None = None,
     pergunta: Mapping[str, Any] | None = None,
 ) -> str:
-    """As faces do gabinete, com um quadrado por entrada.
-
-    `nomes` é `filha -> nome` do hub, se houver; `nomes_das_entradas`, `entrada -> nome` dado a
-    cada entrada; `pergunta` é a do «Acrescentar hub» (`{"aberta", "entradas"}`), estado de tela.
-
-    `faces` é `[{"nome": …, "portas": [numero, …]}, …]` — a forma do
-    `MapaDaMesa`, para que o chamador não precise traduzir nada.
-
-    `quem_esta` é `numero -> (espécie, nome do kernel)`. A espécie é o que o
-    quadrado mostra; o nome do kernel é o que a dica diz, porque é ele que
-    distingue dois aparelhos iguais.
-
-    `veredito_de(numero, esticada)` devolve `(classe, texto, porque)`. Ele é
-    INJETADO e não importado: o motor de verdade (`arranjo_da_mesa.julgar`,
-    pelo `mapa_da_mesa.veredito_do_quadrado`) precisa de uma `Mesa`, que
-    precisa do censo do barramento — e este módulo não lê `/sys` por decisão,
-    escrita no cabeçalho dele. Quem lê é quem chama.
-
-    O `data-v` E O `data-gesto` CONVIVEM no quadrado, e não se trocam: a CSS
-    pinta por `data-v` (`.mm-sq[data-v="cheia"]`) e o piloto ouve o
-    `data-gesto`. Trocar um pelo outro apagaria a cor.
-    """
     def quadrado(numero: str, esticada: bool = False) -> str:
         classe, texto, porque = veredito_de(numero, esticada)
         dentro = quem_esta.get(numero)

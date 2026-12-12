@@ -1,4 +1,3 @@
-"""O catálogo dos padrões dos motores: as chaves de `efeito_imersao` do perfil."""
 from __future__ import annotations
 
 from hefesto_dualsense4unix.profiles import sem_efeito as _sem_efeito

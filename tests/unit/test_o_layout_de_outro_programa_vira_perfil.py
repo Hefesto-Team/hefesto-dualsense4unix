@@ -1,21 +1,3 @@
-"""O layout montado em outro programa vira perfil (29/11/2026).
-
-A sprint O-LAYOUT-DE-OUTRO-PROGRAMA-VIRA-PERFIL-01. Um layout da Steam de exemplo (A trocado por B,
-giro como analógico) vira remapeamento e movimento no perfil; um XML do DS4Windows de exemplo vira
-botões, luz e zona morta; o «Importar» do rodapé aceita o XML. Layout vazio, ilegível ou de fora
-do que o perfil entende não cria seção nenhuma. Nada leva o endereço de controle algum: as seções
-valem para o perfil, nos quatro controles. Na janela dos impedimentos da aba Experimental, o jogo
-que saiu do Steam Input mostra o resumo do layout e o «Levar ao perfil».
-
-MORDIDAS: sem a conferência do layout vazio nasce seção; sem o filtro do ativador cheio o toque
-longo entra; sem o limpa-colisão o remapeamento reprova no schema; sem a recusa da declaração de
-tipo o XML com entidade é lido; sem a leitura ANTES da cura o jogo perde a linha; sem o botão do
-desenho a janela não leva ao perfil. Os arquivos de prova têm a forma que a Steam e o DS4Windows
-gravam (a ligação «xinput_button B, , », o preset dos grupos ligados, ``<Cross>B Button</Cross>``):
-sem ler a ligação como a Steam a grava, sem deixar o grupo inativo de fora, sem a saída pelo nome
-do Xbox, sem deixar de fora a troca presa ao ``Trigger`` e sem deixar de fora o layout do Switch,
-a régua reprova.
-"""
 from __future__ import annotations
 
 import json
@@ -57,7 +39,6 @@ def _grupo(ident: str, modo: str, entradas: str = "") -> str:
 
 def _vdf(entradas: str = "", modo_do_giro: str = "gyro_to_joystick_camera",
          estado_do_giro: str = "gyro active", mais: str = "", ligacoes: str = "") -> str:
-    """O VDF na forma em que a Steam o grava: grupos, e o ``preset`` que diz quais estão ligados."""
     giro = _grupo("7", modo_do_giro) if modo_do_giro else ""
     preset = (f'\n\t"preset"\n\t{{\n\t\t"id"\t\t"0"\n\t\t"name"\t\t"Default"'
               f'\n\t\t"group_source_bindings"\n\t\t{{'
@@ -420,14 +401,6 @@ class TestOImportarDoRodapeAceitaOXml:
 
 
 class TestOArquivoQueNaoAbreDizOQueEngoliu:
-    """O-EXCEPT-QUE-ENGOLE-DO-KIT-DO-MICROFONE-E-DO-LAYOUT-DIZ-O-QUE-ENGOLIU-01 (29/11/2026).
-
-    O layout da Steam que não abre vai ao diário com o nome do arquivo e a causa, e o seguinte da
-    preferência é lido. A leitura do byte da luz não depende de exceção. MORDIDAS: voltar o
-    ``except OSError: continue`` apaga a linha do diário; voltar o ``try/except ValueError`` do
-    byte faz a catraca ``remendos-de-sintoma`` contar de novo.
-    """
-
     def test_o_arquivo_que_nao_abre_vai_ao_diario_e_o_outro_layout_entra(
             self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
         from structlog.testing import capture_logs
@@ -459,16 +432,3 @@ class TestOArquivoQueNaoAbreDizOQueEngoliu:
     def test_o_byte_da_luz_nasce_sem_excecao(self, texto: str, esperado: int | None) -> None:
         assert lop._byte(texto) == esperado
 
-    def test_a_catraca_nao_conta_remendo_no_layout(self) -> None:
-        import importlib.util
-
-        raiz = pathlib.Path(__file__).resolve().parents[2]
-        espec = importlib.util.spec_from_file_location(
-            "check_a_origem_do_layout", raiz / "scripts" / "check_a_origem.py")
-        assert espec is not None and espec.loader is not None
-        regua = importlib.util.module_from_spec(espec)
-        espec.loader.exec_module(regua)
-        fonte = (raiz / "src/hefesto_dualsense4unix/integrations/layout_de_outro_programa.py")
-        achados = [a for a in regua.remendos(fonte.read_text(encoding="utf-8"))
-                   if a[1] == "except-que-so-engole"]
-        assert achados == []

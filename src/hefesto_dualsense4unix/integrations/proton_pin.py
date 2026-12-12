@@ -1,34 +1,3 @@
-"""Proton PINADO: instala a versão validada e trava os jogos nessa versão (PLAT-01).
-
-Sprint 2026-07-18 (plataforma): a v1 de produção não pode depender da versão
-de Proton do dia — a semântica do winebus MUDOU entre Proton 9→10
-(PROTON_ENABLE_HIDRAW morreu, provado no estudo 2026-07-18) e um upgrade
-automático reintroduziria o vazamento do controle físico. Este módulo é o
-lado CONTEÚDO da cura; o install/uninstall/doctor (lane de wiring) só chamam
-as funções daqui (ou o CLI `--ensure/--lock/--unlock/--report`).
-
-Desenho (decisões que não relaxam):
-
-- `assets/proton-pin.conf` é a fonte do que se BAIXA (name/url/sha256), nunca sozinho; o que
-  VALE é o mais recente INSTALADO que passa na ficha (:func:`pino_que_vale`, 22/10/2026).
-- NUNCA extrair binário não verificado: o tarball (do cache offline-first em
-  `~/.cache/hefesto-dualsense4unix/proton/` ou baixado na hora) só é extraído
-  se o SHA256 bater com o conf. Mismatch = aborta o passo, estado honesto.
-- Travamento por jogo com a Steam FECHADA (mesmo gate do
-  `apply_wrapper_to_all_games`): `CompatToolMapping` no config.vdf — default
-  global (`"0"`) + entradas por appid — com backup `.bak.hefesto-proton-<ts>`
-  e escrita tmp+replace. O que NÓS mudamos fica registrado em estado local
-  (`~/.local/state/hefesto-dualsense4unix/proton-pin-lock.json`) — marcador
-  DENTRO do vdf não sobrevive à Steam, que regrava o arquivo ao sair.
-- Unlock simétrico: reverte SÓ o que o registro diz que é nosso; entrada que
-  o usuário mudou depois do lock fica intacta (ele assumiu o controle).
-- O tarball extraído em compatibilitytools.d NÃO é removido pelo uninstall
-  (dado do usuário; o registro/lock sim).
-
-Módulo 100% stdlib DE PROPÓSITO (padrão do steam_launch_options): o
-uninstall.sh o executa como script avulso depois de o .venv já ter sido
-removido.
-"""
 from __future__ import annotations
 
 import argparse
@@ -160,7 +129,6 @@ _FORA_DO_PINO_HEADER = """\
 
 
 def parse_pin_conf(text: str) -> dict[str, str]:
-    """Parseia o proton-pin.conf (chave=valor, comentários com #)."""
     out: dict[str, str] = {}
     for raw in text.splitlines():
         line = raw.strip()
@@ -183,12 +151,6 @@ def parse_pin_conf(text: str) -> dict[str, str]:
 
 
 def default_pin_conf_path() -> Path | None:
-    """Localiza assets/proton-pin.conf onde ESTA instalação o pôs: o clone, o ``share/`` do
-    prefixo, o Flatpak ou o do usuário.
-
-    Carregado solto pelo Python do sistema (o script da casa depois do uninstall, sem a venv e
-    sem ``platformdirs``), o ``repo_files`` não importa e só o clone, acima deste arquivo, se acha.
-    """
     try:
         try:
             from ..utils.repo_files import encontrar_arquivo_do_repo
@@ -204,7 +166,6 @@ def default_pin_conf_path() -> Path | None:
 
 
 def e_raiz_de_steam(raiz: Path) -> bool:
-    """True se `raiz` é uma Steam de verdade, e não só uma pasta com esse nome."""
     try:
         if not raiz.is_dir():
             return False
@@ -214,11 +175,6 @@ def e_raiz_de_steam(raiz: Path) -> bool:
 
 
 def default_steam_root(home: Path | None = None) -> Path:
-    """Raiz da Steam: a NATIVA (~/.steam/steam ou ~/.local/share/Steam); sem a nativa, a da caixa.
-
-    Sem Steam nativa, vale a do Flatpak (ou a do Snap que deixa o Hefesto entrar), pela casa da
-    própria caixa: é o ``compatibilitytools.d`` da caixa que o Proton fixado ocupa.
-    """
     base = home or Path.home()
     primary = base / ".steam/steam"
     fallback = base / ".local/share/Steam"
@@ -235,7 +191,6 @@ def default_steam_root(home: Path | None = None) -> Path:
 
 
 def steam_em_caixa(home: Path | None = None) -> str | None:
-    """``"Snap"`` quando há uma Steam em caixa que não deixa o Hefesto entrar, senão ``None``."""
     for caixa in caixa_da_steam.caixas(home or Path.home()):
         if not caixa.deixa:
             return caixa.tipo
@@ -243,7 +198,6 @@ def steam_em_caixa(home: Path | None = None) -> str | None:
 
 
 def raiz_envenenada(home: Path | None = None) -> Path | None:
-    """`~/.steam/steam` quando ele é SOBRA NOSSA, e não uma Steam — ou ``None``."""
     base = home or Path.home()
     alvo = base / ".steam/steam"
     try:
@@ -270,14 +224,11 @@ def raiz_envenenada(home: Path | None = None) -> Path | None:
 
 
 class RaizDaSteamOuRecusa(NamedTuple):
-    """``(raiz, motivo)`` — só um dos dois não é ``None`` (T-09, ONDA0-Z7)."""
-
     raiz: Path | None
     motivo: str | None
 
 
 def steam_root_ou_recusa(home: Path | None = None) -> RaizDaSteamOuRecusa:
-    """:func:`default_steam_root`, mas dizendo POR QUE quando não há onde travar."""
     base = home or Path.home()
     raiz = default_steam_root(base)
     if e_raiz_de_steam(raiz):
@@ -289,12 +240,10 @@ def steam_root_ou_recusa(home: Path | None = None) -> RaizDaSteamOuRecusa:
 
 
 def default_compat_dir(home: Path | None = None) -> Path:
-    """compatibilitytools.d da Steam nativa (onde o pin é extraído)."""
     return default_steam_root(home) / "compatibilitytools.d"
 
 
 def default_cache_dir(home: Path | None = None) -> Path:
-    """Cache offline-first do tarball (~/.cache/hefesto-dualsense4unix/proton)."""
     base = home or Path.home()
     xdg = os.environ.get("XDG_CACHE_HOME", "").strip()
     cache_home = Path(xdg) if xdg and home is None else base / ".cache"
@@ -302,12 +251,10 @@ def default_cache_dir(home: Path | None = None) -> Path:
 
 
 def default_config_vdf(home: Path | None = None) -> Path:
-    """config.vdf da Steam nativa (onde vive o CompatToolMapping)."""
     return default_steam_root(home) / "config" / "config.vdf"
 
 
 def default_lock_state_path(home: Path | None = None) -> Path:
-    """Estado local do lock (~/.local/state/hefesto-dualsense4unix/…)."""
     base = home or Path.home()
     xdg = os.environ.get("XDG_STATE_HOME", "").strip()
     state_home = Path(xdg) if xdg and home is None else base / ".local/state"
@@ -315,7 +262,6 @@ def default_lock_state_path(home: Path | None = None) -> Path:
 
 
 def fora_do_pino_path(home: Path | None = None) -> Path:
-    """Caminho do `jogos_fora_do_pino.txt` (XDG_CONFIG_HOME), sem tocar no disco."""
     base = home or Path.home()
     xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
     config_home = Path(xdg) if xdg and home is None else base / ".config"
@@ -323,7 +269,6 @@ def fora_do_pino_path(home: Path | None = None) -> Path:
 
 
 def ler_jogos_fora_do_pino(path: Path | None = None) -> list[str]:
-    """Os appids que o usuário NOMEOU como fora do pino. Nunca levanta."""
     destino = path if path is not None else fora_do_pino_path()
     try:
         return [
@@ -336,14 +281,11 @@ def ler_jogos_fora_do_pino(path: Path | None = None) -> list[str]:
 
 @dataclass(frozen=True)
 class EnsureResult:
-    """Resultado do ensure: `state` é o contrato com o install/doctor."""
-
     state: str
     detail: str = ""
 
 
 def sha256_of_file(path: Path) -> str:
-    """SHA256 hex de um arquivo, em blocos (o tarball tem ~500 MB)."""
     digest = hashlib.sha256()
     with path.open("rb") as fh:
         for block in iter(lambda: fh.read(1024 * 1024), b""):
@@ -352,11 +294,10 @@ def sha256_of_file(path: Path) -> str:
 
 
 class DownloadIncompletoError(OSError):
-    """O corpo chegou menor que o anunciado: a rede caiu, e o parcial fica para o ``Range``."""
+    ...
 
 
 def _tamanho_anunciado(resposta: http.client.HTTPResponse, parado: int) -> int | None:
-    """O tamanho final do arquivo, segundo o servidor; ``None`` quando ele não anuncia."""
     faixa = resposta.headers.get("Content-Range", "")
     total = faixa.rpartition("/")[2].strip()
     if resposta.status == 206 and total.isdigit():
@@ -368,15 +309,6 @@ def _tamanho_anunciado(resposta: http.client.HTTPResponse, parado: int) -> int |
 
 
 def baixar_a_release(url: str, dest: Path) -> None:
-    """Downloader do install e do vigia: HTTP pela stdlib, com retomada (Range) e falha explícita.
-
-    A release do GE-Proton é um endereço público do GitHub: a porta é o HTTP, não o `curl` da
-    máquina (que pode nem existir). O arquivo parcial em `dest` é retomado do byte em que parou;
-    se o servidor ignora o `Range` (200 em vez de 206), recomeça do zero. O tamanho recebido se
-    confere contra o anunciado: menor é :class:`DownloadIncompletoError` (um ``OSError``) e o
-    parcial fica para a próxima tentativa continuar, nunca vai ao sha. Quem confere o conteúdo é o
-    sha256 do `proton-pin.conf`, depois: este downloader só traz os bytes.
-    """
     parado = dest.stat().st_size if dest.is_file() else 0
     pedido = urllib.request.Request(url, headers={"User-Agent": "hefesto-dualsense4unix"})
     if parado:
@@ -415,23 +347,15 @@ def baixar_a_release(url: str, dest: Path) -> None:
 
 
 def pinned_proton_installed(name: str, compat_dir: Path) -> bool:
-    """True se compat_dir/<name>/ tem cara de instalação de Proton válida."""
     root = compat_dir / name
     return (root / "proton").is_file() and (root / "version").is_file()
 
 
 def pino_instalado_nesta_maquina(home: Path | None = None) -> bool:
-    """O Proton do `proton-pin.conf` está na Steam nativa desta máquina?
-
-    A mesma pergunta que :func:`lock_proton_for_all_games` faz antes de
-    travar, para o botão perguntar ANTES de armar (18/09/2026). Sem
-    `proton-pin.conf` legível, `_load_conf` levanta.
-    """
     return pinned_proton_installed(_load_conf(None)["name"], default_compat_dir(home))
 
 
 def _read_manifest_sha256(name: str, compat_dir: Path) -> str | None:
-    """sha256 registrado no nosso manifesto dentro do dir extraído (ou None)."""
     manifest = compat_dir / name / MANIFEST_BASENAME
     try:
         data = json.loads(manifest.read_text(encoding="utf-8"))
@@ -442,7 +366,6 @@ def _read_manifest_sha256(name: str, compat_dir: Path) -> str | None:
 
 
 def _escapa_da_raiz(caminho: str) -> bool:
-    """True se `caminho`, relativo à raiz da extração, sai da raiz (ou é absoluto)."""
     if caminho.startswith("/"):
         return True
     normal = os.path.normpath(caminho)
@@ -450,7 +373,6 @@ def _escapa_da_raiz(caminho: str) -> bool:
 
 
 def _conferir_nomes_do_tar(tar: tarfile.TarFile) -> None:
-    """A parte LEXICAL do filtro "tar", para o python que não tem filtro."""
     for membro in tar.getmembers():
         nome = membro.name
         if nome.startswith("/") or ".." in Path(nome).parts:
@@ -476,7 +398,6 @@ _EXTRACAO_RE = re.compile(r"^\..+\.hefesto-extract-(?P<pid>\d+)$")
 
 @contextlib.contextmanager
 def trava_do_compat(compat_dir: Path) -> Iterator[None]:
-    """Um `flock` em volta de extrair, fichar, trocar e apagar no `compatibilitytools.d`."""
     if getattr(_TRAVA_DO_COMPAT, "fd", None) is not None:
         yield
         return
@@ -513,7 +434,6 @@ def _extracao_viva(pasta: Path) -> bool:
 def _extract_verified_tarball(
     tarball: Path, name: str, compat_dir: Path
 ) -> None:
-    """Extrai o tarball JÁ VERIFICADO em compat_dir/<name>/ (tmp + rename), sob a trava."""
     with trava_do_compat(compat_dir):
         _extrair_sob_a_trava(tarball, name, compat_dir)
 
@@ -569,7 +489,6 @@ def ensure_pinned_proton(
     downloader: Callable[[str, Path], None] | None = None,
     verifier: Callable[[Path], str] = sha256_of_file,
 ) -> EnsureResult:
-    """Garante compat_dir/<name>/ íntegro. NUNCA extrai sem o sha256 bater."""
     name = conf["name"]
     expected = conf["sha256"].lower()
 
@@ -608,7 +527,6 @@ def _tarball_conferido_no_cache(
     downloader: Callable[[str, Path], None] | None,
     verifier: Callable[[Path], str],
 ) -> tuple[Path | None, EnsureResult]:
-    """O tarball do pino no cache, CONFERIDO — baixando se preciso. Nunca extrai."""
     name = conf["name"]
     expected = conf["sha256"].lower()
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -654,7 +572,6 @@ def adiantar_para_o_cache(
     downloader: Callable[[str, Path], None] | None = None,
     verifier: Callable[[Path], str] = sha256_of_file,
 ) -> EnsureResult:
-    """Baixa e confere o tarball SÓ para o cache — não extrai, não toca na Steam."""
     tarball, obtido = _tarball_conferido_no_cache(
         conf, cache_dir=cache_dir, downloader=downloader, verifier=verifier
     )
@@ -665,8 +582,6 @@ def adiantar_para_o_cache(
 
 @dataclass(frozen=True)
 class _CtmEntry:
-    """Uma entrada `"<appid>" { "name" … }` do CompatToolMapping."""
-
     appid: str
     key_idx: int
     open_idx: int
@@ -677,8 +592,6 @@ class _CtmEntry:
 
 @dataclass(frozen=True)
 class _CtmLayout:
-    """Posições do CompatToolMapping (e do bloco Steam) num config.vdf."""
-
     steam_open_idx: int | None
     steam_close_idx: int | None
     ctm_open_idx: int | None
@@ -695,7 +608,6 @@ def _vdf_escape(value: str) -> str:
 
 
 def _parse_ctm_layout(lines: list[str]) -> _CtmLayout:
-    """Localiza Software/Valve/Steam/CompatToolMapping por pilha de blocos."""
     stack: list[str] = []
     pending: str | None = None
     pending_idx = -1
@@ -772,7 +684,6 @@ def _parse_ctm_layout(lines: list[str]) -> _CtmLayout:
 
 
 def extract_compat_tool_mapping(config_vdf_text: str) -> dict[str, str]:
-    """Mapeia appid → nome do tool no CompatToolMapping (read-only)."""
     lines = config_vdf_text.splitlines(keepends=True)
     layout = _parse_ctm_layout(lines)
     return {
@@ -793,7 +704,6 @@ def _eol_of(line: str) -> str:
 
 
 def _entry_block(appid: str, tool_name: str, indent: str, eol: str) -> str:
-    """Bloco novo `"<appid>" { name/config/priority }` no formato nativo."""
     priority = _PRIORITY_GLOBAL if appid == "0" else _PRIORITY_PER_APP
     inner = indent + "\t"
     return (
@@ -807,7 +717,6 @@ def _entry_block(appid: str, tool_name: str, indent: str, eol: str) -> str:
 
 
 def e_da_familia_proton(tool_name: str) -> bool:
-    """True se a ferramenta é um Proton (da Valve, GE ou outro) — o que o pino troca."""
     return "proton" in tool_name.lower()
 
 
@@ -821,7 +730,6 @@ def build_compat_tool_mapping(
     sem_entrada_nova: Collection[str] = (),
     excluir: Collection[str] = (),
 ) -> tuple[str, dict[str, dict[str, str]]]:
-    """Trava o global (`"0"`) + cada appid em `tool_name`, **sem** atropelar escolha."""
     lines = config_vdf_text.splitlines(keepends=True)
     layout = _parse_ctm_layout(lines)
     if layout.steam_open_idx is None or layout.steam_close_idx is None:
@@ -922,7 +830,6 @@ def remove_compat_tool_mapping(
     tool_name: str,
     changes: dict[str, dict[str, str]],
 ) -> tuple[str, int]:
-    """Reverte SÓ as mudanças registradas pelo lock. Retorna (texto, nº)."""
     lines = config_vdf_text.splitlines(keepends=True)
     layout = _parse_ctm_layout(lines)
     drop: set[int] = set()
@@ -976,7 +883,6 @@ def remove_compat_tool_mapping(
 
 
 def _ler_o_vdf(vdf: Path) -> str:
-    """O texto do ``config.vdf``; o que não se lê levanta ``OSError`` com o motivo em frase."""
     leitura = ler_de_terceiro(vdf)
     if leitura.texto is None:
         raise OSError(leitura.motivo or f"{vdf.name} não existe")
@@ -984,13 +890,11 @@ def _ler_o_vdf(vdf: Path) -> str:
 
 
 def _write_vdf_with_backup(vdf: Path, new_text: str) -> str:
-    """A cópia `.bak.hefesto-proton-<ts>` e a troca inteira, pelo dono dos arquivos de terceiro."""
     backup = escrever_de_terceiro(vdf, new_text, familia="hefesto-proton")
     return str(backup) if backup is not None else ""
 
 
 def _steam_gate() -> str | None:
-    """Motivo de recusa (ou None). Jogo aberto tem precedência (nunca matar)."""
     if steam_game_running():
         return "jogo_da_steam_aberto"
     if steam_running():
@@ -1012,42 +916,6 @@ def lock_games_to_pinned_proton(
     sem_entrada_de: Callable[[Sequence[str]], Collection[str]] | None = None,
     compat_dir: Path | None = None,
 ) -> dict[str, object]:
-    """Trava global + appids no pin, com gate de Steam fechada e registro.
-
-    ``compat_dir`` é onde o pino tem de EXISTIR para a trava valer — 18/09/2026,
-    INSTALL-UNIVERSAL. Travar num Proton que não está em `compatibilitytools.d`
-    aponta o default global e cada jogo Windows para uma ferramenta que não
-    existe, e a Steam deixa de abrir todos eles. Com ele, a trava RECUSA
-    (``reason="pino_ausente"``) antes do portão da Steam, e o `config.vdf`
-    fica intacto. Todo chamador do PRODUTO o passa (`lock_proton_for_all_games`,
-    `--lock`, `--manter`), e uma régua reprova o chamador novo que não passar;
-    ``None`` fica para quem mede o miolo do lock sem uma Steam montada. O
-    ``dry_run`` não pergunta, pela mesma razão por que pula o portão da Steam:
-    ele diz o que MUDARIA no arquivo, e não escreve nada.
-
-    ``excluir`` é a exceção nomeada (`jogos_fora_do_pino.txt`), e
-    ``sem_entrada_de`` recebe os appids que AINDA NÃO têm entrada e devolve os
-    que não devem ganhar uma (o jogo nativo do Linux, ver
-    :func:`jogos_sem_entrada_nova`). Ele é chamado só com os que faltam, e só
-    quando falta algum: é o vigia que roda isto a cada meia hora, e o
-    `appinfo.vdf` só precisa ser lido quando há jogo novo.
-
-    ``todos=True`` alcança TODO jogo, inclusive o que aponta para uma
-    ferramenta que o Hefesto nunca escreveu — ordem de 17/09/2026:
-    *"ele e todo o resto de agora em diante."* Sem ele, a guarda `preservado`
-    continua valendo, e é o padrão da função de propósito: quem chamar sem
-    pedir não atropela ninguém.
-
-    E ele alcança a entrada ÓRFÃ: a escolha que ficou no `CompatToolMapping`
-    de um jogo que não está mais instalado. `appids` vem de
-    `list_installed_appids`, então a primeira corrida de `--todos` deixou três
-    de fora — e são justamente as que a Steam vai ler quando o usuário reinstalar.
-
-    Retorna ``{"status": "locked"|"noop"|"recusado"|"erro", "reason": …,
-    "vdf": …, "changes": {...}, "backup": …}``. O registro (estado local em
-    `proton-pin-lock.json`) guarda o `previous_name` ORIGINAL: re-locks não o
-    sobrescrevem, então o unlock sempre volta ao estado pré-hefesto.
-    """
     vdf = config_vdf if config_vdf is not None else default_config_vdf(home)
     state = state_path if state_path is not None else default_lock_state_path(home)
     result: dict[str, object] = {
@@ -1099,12 +967,11 @@ _PACIENCIA_DA_TRAVA_S = 30.0
 
 
 class _TravaOcupadaError(Exception):
-    """Outro processo segurou a trava do `config.vdf` além da paciência."""
+    ...
 
 
 @contextlib.contextmanager
 def _uma_trava_por_vez(state: Path, *, ativa: bool) -> Iterator[None]:
-    """Um `flock` exclusivo em volta de ler-mudar-gravar o `config.vdf`."""
     if not ativa:
         yield
         return
@@ -1150,7 +1017,6 @@ def _lock_dentro_da_trava(
     excluir: Collection[str],
     sem_entrada_de: Callable[[Sequence[str]], Collection[str]] | None,
 ) -> dict[str, object]:
-    """O corpo do lock, já com a trava na mão (ver `lock_games_to_pinned_proton`)."""
     pinos_nossos = tuple(
         dict.fromkeys([*_pinos_ja_usados(state), *migrar_de, tool_name])
     )
@@ -1196,7 +1062,6 @@ def _lock_dentro_da_trava(
 
 
 def _pinos_ja_usados(state_path: Path) -> tuple[str, ...]:
-    """Os Protons que ESTE produto já pinou, na ordem em que apareceram."""
     try:
         data = json.loads(state_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -1213,7 +1078,6 @@ def _fundir_marcas(
     agora: dict[str, dict[str, str]],
     antes: dict[str, dict[str, str]],
 ) -> dict[str, dict[str, str]]:
-    """Funde as marcas do lock POR CAMPO, porque cada campo tem dono diferente."""
     escreveram = ("added", "replaced", "migrado")
     fundidas: dict[str, dict[str, str]] = {}
     for appid in {*agora, *antes}:
@@ -1240,7 +1104,6 @@ def _merge_lock_state(
     changes: dict[str, dict[str, str]],
     pinos_nossos: Sequence[str] = (),
 ) -> None:
-    """Persiste o registro do lock SEM sobrescrever previous_name antigos."""
     existing: dict[str, dict[str, str]] = {}
     try:
         data = json.loads(state_path.read_text(encoding="utf-8"))
@@ -1275,34 +1138,6 @@ def lock_proton_for_all_games(
     compat_dir: Path | None = None,
     pino: str = "",
 ) -> dict[str, object]:
-    """Conveniência ZERO-ARG do botão "Travar Proton validado" da GUI (PLAT-01).
-
-    SEM O PINO INSTALADO, RECUSA — 18/09/2026. ``compat_dir`` (padrão: o
-    `compatibilitytools.d` da Steam nativa) é repassado ao lock, que devolve
-    ``recusado``/``pino_ausente`` em vez de apontar os jogos para um Proton
-    que não existe. É aqui, e não em cada botão, para que o da aba Sistema e o
-    worker da GTK herdem a guarda sem frase nova de tela.
-
-    ``todos`` É REPASSADO — 18/09/2026. Até aqui esta função nem tinha o
-    parâmetro, e o botão que o install manda usar quando a trava é adiada
-    rodava com a guarda `preservado` que a ordem de 17/09 revogou: o conselho
-    do terminal dizia `--lock --todos`, e o botão fazia outra coisa. O padrão
-    continua `False` (quem chama sem pedir não atropela ninguém); os chamadores
-    do PRODUTO pedem `todos=True`.
-
-    O que o usuário nomeou em `jogos_fora_do_pino.txt` fica de fora, e jogo nativo
-    do Linux não ganha entrada nova (:func:`jogos_sem_entrada_nova`).
-
-    O worker da aba Sistema chama ``lock_proton_for_all_games()`` sem
-    argumentos — este é o alvo dele. Descobre o `tool_name` pelo
-    `proton-pin.conf`, os appids pelos jogos instalados
-    (`list_installed_appids`), delega em `lock_games_to_pinned_proton` (que já
-    tem o gate de Steam fechada, backup e registro) e TRADUZ o retorno para o
-    contrato ``{locked, skipped, errors, tool}`` que
-    ``daemon_actions.format_proton_lock_result`` consome (`detail` leva o dict
-    cru para os "Detalhes técnicos"). Sem `proton-pin.conf` legível,
-    `_load_conf` levanta — a GUI vira isso num toast de falha honesto.
-    """
     if conf is None:
         conf = _load_conf(None)
     compat = compat_dir if compat_dir is not None else default_compat_dir(home)
@@ -1359,7 +1194,6 @@ def unlock_games_from_pinned_proton(
     home: Path | None = None,
     dry_run: bool = False,
 ) -> dict[str, object]:
-    """Uninstall simétrico: reverte SÓ o que o registro do lock diz ser nosso."""
     vdf = config_vdf if config_vdf is not None else default_config_vdf(home)
     state = state_path if state_path is not None else default_lock_state_path(home)
     result: dict[str, object] = {
@@ -1434,7 +1268,6 @@ def destravar_um_jogo(
     home: Path | None = None,
     dry_run: bool = False,
 ) -> dict[str, object]:
-    """O `unlock` para UM jogo: devolve ESTE appid ao Proton que tinha antes."""
     alvo = str(appid).strip()
     vdf = config_vdf if config_vdf is not None else default_config_vdf(home)
     state = state_path if state_path is not None else default_lock_state_path(home)
@@ -1509,7 +1342,6 @@ def destravar_os_de_fora(
     home: Path | None = None,
     fora: Sequence[str] | None = None,
 ) -> list[str]:
-    """Tira do NOSSO pino os jogos de `jogos_fora_do_pino.txt`. Nunca levanta."""
     nomes = list(fora) if fora is not None else ler_jogos_fora_do_pino(
         fora_do_pino_path(home)
     )
@@ -1524,7 +1356,6 @@ def destravar_os_de_fora(
 
 
 def proton_major(tool_name: str) -> int | None:
-    """Major do Proton a partir do nome do tool (GE e Valve); None = ignoto."""
     m = _GE_NAME_RE.match(tool_name)
     if m is not None:
         return int(m.group("major"))
@@ -1540,7 +1371,6 @@ def proton_major(tool_name: str) -> int | None:
 
 
 def list_installed_appids(home: Path | None = None) -> list[str]:
-    """appids dos JOGOS instalados: os `appmanifest_*.acf` e os de fora com executável Windows."""
     out: set[str] = set()
     for library in _pastas_de_biblioteca(home):
         for manifest in sorted(library.glob("appmanifest_*.acf")):
@@ -1565,17 +1395,10 @@ def list_installed_appids(home: Path | None = None) -> list[str]:
 
 
 def _atalhos_do_windows(home: Path | None = None) -> set[str]:
-    """Os appids dos jogos de fora da Steam com executável de Windows: os que o Proton roda."""
     return {a.appid for a in atalhos_de_fora(home) if a.e_do_windows}
 
 
 def _pastas_de_biblioteca(home: Path | None = None) -> list[Path]:
-    """As `steamapps` de cada Steam e das suas bibliotecas: UMA leitura, a do irmão.
-
-    O `libraryfolders.vdf` é arquivo interno da Steam, sem formato prometido. Quem o lê é só o
-    `steam_launch_options.pastas_steamapps`; este módulo pergunta a ele, em vez de manter uma
-    segunda cópia do mesmo parser que podia divergir da primeira.
-    """
     return pastas_steamapps(home)
 
 
@@ -1592,7 +1415,6 @@ def _ler_cstring(buf: bytes, pos: int) -> tuple[str, int]:
 def _ler_vdf_binario(
     buf: bytes, pos: int, chaves: list[str] | None, profundidade: int = 0
 ) -> tuple[dict[str, object], int]:
-    """Um mapa do KeyValues binário da Steam, a partir de `pos`, até o `0x08`."""
     if profundidade > 64:
         raise ValueError("appinfo.vdf aninhado demais")
     out: dict[str, object] = {}
@@ -1635,7 +1457,6 @@ def _ler_vdf_binario(
 
 
 def _chave(mapa: object, nome: str) -> object:
-    """`mapa[nome]` sem diferenciar maiúsculas (a Steam não é constante nisso)."""
     if not isinstance(mapa, dict):
         return None
     for k, v in mapa.items():
@@ -1645,10 +1466,6 @@ def _chave(mapa: object, nome: str) -> object:
 
 
 def _vdfs_do_appinfo(appinfo: Path, procurados: Collection[str]) -> Iterator[tuple[str, object]]:
-    """`(appid, vdf)` de cada appid procurado no `appinfo.vdf` binário.
-
-    O formato é da Steam e não é prometido: o que sai do esperado levanta `ValueError`.
-    """
     faltam = {str(a) for a in procurados}
     try:
         with appinfo.open("rb") as fh:
@@ -1695,7 +1512,6 @@ def _vdfs_do_appinfo(appinfo: Path, procurados: Collection[str]) -> Iterator[tup
 def oslist_do_appinfo(
     appinfo: Path, appids: Collection[str]
 ) -> dict[str, str] | None:
-    """O `common/oslist` de cada appid pedido, lido do `appinfo.vdf` binário."""
     return _lido_do_appinfo(appinfo, appids, _oslist_do_app)
 
 
@@ -1710,7 +1526,6 @@ _Lido = TypeVar("_Lido")
 def _lido_do_appinfo(
     appinfo: Path, appids: Collection[str], ler: Callable[[object], _Lido]
 ) -> dict[str, _Lido] | None:
-    """`ler(vdf)` de cada appid pedido; o cache que não se lê dá None."""
     if not appids:
         return {}
     try:
@@ -1723,7 +1538,6 @@ _MASCARA_DO_STEAM_INPUT = "steamconfigurator3rdpartynative"
 
 
 def mascara_do_desenvolvedor(vdf_do_app: object) -> int:
-    """O `config/steamconfigurator3rdpartynative` de UM app lido do cache, ou 0. Função PURA."""
     raiz = _chave(vdf_do_app, "appinfo") or vdf_do_app
     valor = _chave(_chave(raiz, "config"), _MASCARA_DO_STEAM_INPUT)
     if isinstance(valor, bool):
@@ -1736,18 +1550,12 @@ def mascara_do_desenvolvedor(vdf_do_app: object) -> int:
 
 
 def cache_de_apps_da_raiz(raiz: Path) -> Path:
-    """O cache binário de apps de uma raiz de Steam."""
     return raiz / "appcache" / "appinfo.vdf"
 
 
 def steam_input_do_desenvolvedor(
     appinfo: Path, appids: Collection[str]
 ) -> set[str]:
-    """Dos `appids`, os que o desenvolvedor pôs no Steam Input.
-
-    Cache ausente é nenhum declarado; o cache que não se entende levanta
-    `ValueError`, e quem chama não inventa resposta.
-    """
     procurados = {str(a) for a in appids if str(a).isdigit()}
     if not procurados or not appinfo.exists():
         return set()
@@ -1768,7 +1576,6 @@ _EXECUTAVEL_DO_WINDOWS = (".exe", ".bat", ".cmd")
 def executaveis_no_linux_do_appinfo(
     appinfo: Path, appids: Collection[str]
 ) -> dict[str, tuple[str, ...]] | None:
-    """Os executáveis que a Steam oferece no Linux: `config/launch` sem `oslist` ou com `linux`."""
     return _lido_do_appinfo(appinfo, appids, _executaveis_no_linux)
 
 
@@ -1802,11 +1609,6 @@ def _os_que_declaram_linux(appids: Sequence[str], oslist: dict[str, str] | None)
 def jogos_que_o_global_nao_alcanca(
     appids: Sequence[str], *, home: Path | None = None
 ) -> set[str]:
-    """Dos `appids`, os que o global (`"0"`) da Steam não alcança.
-
-    São os que declaram `linux` e os jogos de fora com executável de Windows: a Steam só põe o
-    jogo de fora no Proton pela entrada dele, nunca pelo global.
-    """
     appinfo = default_steam_root(home) / "appcache" / "appinfo.vdf"
     de_fora = _atalhos_do_windows(home)
     return set(_os_que_declaram_linux(appids, oslist_do_appinfo(appinfo, appids))) | {
@@ -1817,11 +1619,6 @@ def jogos_que_o_global_nao_alcanca(
 def jogos_sem_entrada_nova(
     appids: Sequence[str], *, home: Path | None = None
 ) -> set[str]:
-    """Dos `appids`, os que NÃO ganham entrada nova por jogo no pino.
-
-    Nativo é o jogo que declara `linux` e cujo lançamento oferecido no Linux não é executável do
-    Windows: um `.exe` sem `oslist` a Steam roda sem Proton, e o jogo não abre.
-    """
     raiz = default_steam_root(home)
     appinfo = raiz / "appcache" / "appinfo.vdf"
     oslist = oslist_do_appinfo(appinfo, appids)
@@ -1850,15 +1647,12 @@ _NOME_INTERNO_RE = re.compile(r'"(?P<nome>(?:\\.|[^"\\])+)"[^\n{]*\n\s*\{')
 
 @dataclass(frozen=True)
 class VersaoQueSobra:
-    """Uma pasta de `compatibilitytools.d` que nenhum jogo nem o pino usam."""
-
     pasta: Path
     nomes: tuple[str, ...]
     tamanho: int
 
 
 def nomes_internos(pasta: Path) -> tuple[str, ...]:
-    """Os nomes que a Steam lê no `compatibilitytool.vdf` da pasta."""
     try:
         texto = (pasta / "compatibilitytool.vdf").read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -1898,22 +1692,12 @@ def nomes_internos(pasta: Path) -> tuple[str, ...]:
 
 
 def pino_que_vale(conf: dict[str, str], compat_dir: Path | None = None) -> str:
-    """O nome do Proton que vale como pino (:func:`pino_que_vale_ou_motivo` sem o motivo)."""
     return pino_que_vale_ou_motivo(conf, compat_dir)[0]
 
 
 def pino_que_vale_ou_motivo(
     conf: dict[str, str], compat_dir: Path | None = None
 ) -> tuple[str, str]:
-    """``(nome, motivo)``: o GE-Proton instalado mais recente que passa na ficha, ou o do conf.
-
-    Decisão de 22/10/2026: vale a versão mais nova que cumpre a ficha de qualificação e que nenhuma
-    rodada reprovou; nada vem da rede. Se a conferência quebra, vale o do conf e ``motivo`` diz o
-    que quebrou, para o relatório e o doctor avisarem. Nunca levanta.
-
-    A pasta de uma Steam em caixa só recebe: o host nunca escolhe nem lê Proton dali, e vale o do
-    conf, que sai do tarball conferido do cache do host.
-    """
     nome = conf["name"]
     compat = compat_dir if compat_dir is not None else default_compat_dir()
     if caixa_da_steam.mora_na_caixa(compat):
@@ -1943,18 +1727,12 @@ def pino_que_vale_ou_motivo(
 
 
 def conf_que_vale(conf: dict[str, str], compat_dir: Path | None = None) -> dict[str, str]:
-    """O ``conf`` com o ``name`` do pino que vale (:func:`pino_que_vale`); o mesmo se for o do conf.
-
-    A versão instalada à mão não tem o ``url`` do conf: leva ``instalada`` e o sha256 do
-    manifesto que houver (a que o Hefesto extraiu), senão o do conf, que não vale ali.
-    """
     return conf_que_vale_ou_motivo(conf, compat_dir)[0]
 
 
 def conf_que_vale_ou_motivo(
     conf: dict[str, str], compat_dir: Path | None = None
 ) -> tuple[dict[str, str], str]:
-    """:func:`conf_que_vale` com o motivo de :func:`pino_que_vale_ou_motivo`."""
     compat = compat_dir if compat_dir is not None else default_compat_dir()
     vale, motivo = pino_que_vale_ou_motivo(conf, compat)
     if vale == conf["name"]:
@@ -2001,15 +1779,6 @@ def _o_pino_que_a_casa_ve(proprio: Path, pino: str, *, conf: dict[str, str], com
 
 def onde_o_heroic_ve_o_pino(pasta: Path, pino: str, *, conf: dict[str, str], compat: Path,
                             cache: Path, extrair: bool = True) -> Path | None:
-    """A pasta do Proton fixado que ESTA casa do Heroic enxerga, ou ``None``.
-
-    O pino da casa é o mais novo entre o da Steam (``pino``) e o :func:`pino_que_vale` da
-    ``tools/proton`` da casa, com a mesma ficha (D-2210). O Heroic nativo usa o da Steam quando ele
-    está lá e a Steam não mora numa caixa (a pasta da caixa nunca é fonte do host); a caixa do
-    Flatpak só vê a própria ``tools/proton``. Sem nenhum que passe, o do conf
-    sai do tarball conferido do cache para a ``tools/proton`` da casa, sem rede (``extrair``). A
-    extração que falha levanta ``OSError``.
-    """
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import e_da_caixa_do_flatpak
 
     return _o_pino_que_a_casa_ve(pasta / "tools" / "proton", pino, conf=conf, compat=compat,
@@ -2019,25 +1788,11 @@ def onde_o_heroic_ve_o_pino(pasta: Path, pino: str, *, conf: dict[str, str], com
 
 def onde_o_bottles_ve_o_pino(casa: Path, pino: str, *, conf: dict[str, str], compat: Path,
                              cache: Path, extrair: bool = True) -> Path | None:
-    """A pasta do Proton fixado na ``runners/`` desta casa do Bottles, ou ``None``.
-
-    O ``Runner:`` da garrafa é o nome de uma pasta da ``runners/``, nativo ou Flatpak: o pino da
-    Steam só vale se já estiver ali. A escolha e a extração são as do Heroic
-    (:func:`onde_o_heroic_ve_o_pino`).
-    """
     return _o_pino_que_a_casa_ve(casa / "runners", pino, conf=conf, compat=compat, cache=cache,
                                  extrair=extrair, ve_a_steam=False)
 
 
 def quem_usa_o_proton(home: Path | None = None) -> tuple[str, ...]:
-    """Os lançadores deste disco que rodam jogo pelo Proton do host, pelo nome. Nunca levanta.
-
-    A Steam nativa, cada casa do Heroic e do Bottles, o atalho que chama o umu avulso, cada
-    extensão de lançador que diz como fixar o Proton e cada lançador que virou extensão pelo
-    Proton e tem pasta aqui. A Steam do Flatpak entra pela casa da própria caixa (o Proton é
-    extraído no ``compatibilitytools.d`` da caixa); a do Snap que não deixa o Hefesto entrar fica
-    de fora.
-    """
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     quem: list[str] = []
@@ -2068,7 +1823,6 @@ def _fixar_a_extensao(
     fixador: FixadorPorProcesso, pino: str, conf: dict[str, str], compat: Path, cache: Path,
     lar: Path, bwrap: str | bool | None,
 ) -> FixadoNoLancador:
-    """Roda o fixador de UMA extensão com o pino que vale (o ponto único das duas voltas)."""
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     return censo.fixar_por_processo(
@@ -2079,13 +1833,6 @@ def _fixar_a_extensao(
 
 
 def fixar_a_extensao_que_ligou(mod_id: str, *, lugares: object = None) -> FixadoNoLancador:
-    """Fixa o Proton na extensão de lançador que acabou de ligar, se traz ``fixador``.
-
-    Chamada pelos dois chamadores do ``ligar`` (a linha de comando e o gesto da aba Lançadores),
-    depois do ``ligar`` bem-sucedido; nunca por dentro de ``mods.instalador.ligar``, que não
-    conhece a Steam. A Steam aberta não bloqueia: o fixador escreve no arquivo da extensão, não no
-    ``config.vdf``. A falha do fixador não desfaz o «ligar»: a aba mostra o porquê. Nunca levanta.
-    """
     return apontar_os_lancadores_para_o_pino(so=mod_id, lugares=lugares)
 
 
@@ -2100,14 +1847,6 @@ def apontar_os_lancadores_para_o_pino(
     so: str | None = None,
     lugares: object = None,
 ) -> FixadoNoLancador:
-    """Fixa no Proton que vale todo jogo de todo lançador que não é a Steam (30/10/2026).
-
-    D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO. A Steam é do :func:`lock_proton_for_all_games`;
-    aqui entram cada casa do Heroic, cada casa do Bottles e cada extensão de lançador ligada, pelo
-    ``fixador`` do manifesto. O umu avulso e o que não se fixa vão a ``fora``, com o porquê.
-    ``escrever=False`` só mede. ``so=<id>`` restringe ao fixador da extensão desse id
-    (:func:`fixar_a_extensao_que_ligou`); ``lugares`` é o ``Lugares`` a ler. Nunca levanta.
-    """
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     try:
@@ -2195,12 +1934,6 @@ def versoes_que_sobram(
     *,
     pino: str | None = None,
 ) -> list[VersaoQueSobra]:
-    """As versões do Proton que o Hefesto extraiu em `compatibilitytools.d` e nenhum lançador usa.
-
-    Só sai a pasta com o manifesto do Hefesto, nunca a que outro programa instalou. Só há sobra
-    com o pino INSTALADO: a remoção é de vez, e sem a fixada no disco apagar as outras deixaria a
-    pessoa sem Proton nenhum na pasta.
-    """
     raiz, _recusa = steam_root_ou_recusa(home)
     if raiz is None:
         return []
@@ -2244,7 +1977,6 @@ def versoes_que_sobram(
 
 
 def _em_uso(pasta: Path) -> bool:
-    """Algum processo vivo roda de dentro da pasta (a fila da Steam, um jogo)?"""
     alvo = str(pasta.resolve())
     prefixo = alvo + os.sep
     for pid in os.listdir("/proc"):
@@ -2262,7 +1994,6 @@ def _em_uso(pasta: Path) -> bool:
 
 
 def _apagar_de_vez(pasta: Path) -> str | None:
-    """Apaga a pasta do disco, sem lixeira e sem volta. `None` deu certo; senão, o motivo."""
     try:
         shutil.rmtree(pasta)
     except OSError as exc:
@@ -2283,11 +2014,6 @@ def desinstalar_as_que_sobram(
     em_uso: Callable[[Path], bool] = _em_uso,
     steam_barra: Callable[[], str | None] = _steam_gate,
 ) -> tuple[list[VersaoQueSobra], dict[str, str]]:
-    """Apaga de vez cada sobra, com a Steam fechada. Devolve as que saíram e as recusadas.
-
-    A Steam lê `compatibilitytools.d` ao abrir e regrava o que viu ao sair: se aberta, nada
-    sai. Nem a pasta de um processo vivo, nem uma que deixou de ser filha de `compatibilitytools.d`.
-    """
     saiu: list[VersaoQueSobra] = []
     recusadas: dict[str, str] = {}
     barra = steam_barra()
@@ -2321,11 +2047,6 @@ def _e_pasta_de_proton(pasta: Path) -> bool:
 
 def sobras_das_casas_do_heroic(home: Path | None = None, *,
                                compat_dir: Path | None = None) -> list[VersaoQueSobra]:
-    """As versões que o Hefesto extraiu na ``tools/proton`` de cada Heroic, deixadas para trás.
-
-    Só sai a pasta com o manifesto do Hefesto, nunca a que o Heroic baixou sozinho, e só quando a
-    casa já enxerga o pino e nenhum jogo do Heroic cita a versão velha. Nunca levanta.
-    """
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     try:
@@ -2366,8 +2087,6 @@ TRAVA_DA_CONSULTA = ".ultima-do-ge.trava"
 
 @dataclass(frozen=True)
 class Atualizacao:
-    """O que o passo de atualizar o Proton fez: a palavra do estado, a versão e o detalhe."""
-
     estado: str
     versao: str = ""
     detalhe: str = ""
@@ -2381,7 +2100,6 @@ def _ler_da_rede(url: str) -> bytes:
 
 
 def a_ultima_do_ge(release: dict[str, object]) -> tuple[str, str, str] | None:
-    """Da release do GitHub: (nome, url do tarball x86_64, url do sha512sum), ou ``None``."""
     ativos = release.get("assets")
     if not isinstance(ativos, list):
         return None
@@ -2398,14 +2116,12 @@ def a_ultima_do_ge(release: dict[str, object]) -> tuple[str, str, str] | None:
 
 
 def _sobe_sozinha_em(release: dict[str, object]) -> float:
-    """A quarentena do atualizador sobre o ``published_at`` da release; 0 sem a data."""
     from hefesto_dualsense4unix.app.actions.atualizador import data_do_github, sobe_sozinha_em
 
     return sobe_sozinha_em(data_do_github(str(release.get("published_at") or "")))
 
 
 def _passou_do_corte(release: dict[str, object], corte: float | None) -> bool:
-    """A release saiu antes do ``corte`` que a fila automática do atualizador traz?"""
     from hefesto_dualsense4unix.app.actions.atualizador import data_do_github, passou_a_quarentena
 
     return passou_a_quarentena(data_do_github(str(release.get("published_at") or "")), corte)
@@ -2447,15 +2163,6 @@ def baixar_a_ultima_do_ge(
     forcar: bool = False,
     corte: float | None = None,
 ) -> Atualizacao:
-    """Traz para o cache a GE-Proton mais nova publicada, conferida pelo sha512 do próprio release.
-
-    A consulta se repete no máximo a cada ``INTERVALO_DA_CONSULTA_S`` (``forcar`` ignora o prazo).
-    A versão nova publicada depois do ``corte`` da fila automática (ou sem data) fica de fora
-    (``em_quarentena``), e o vigia sem ``forcar`` espera a quarentena de agora.
-    Sem rede, ``nao_consultado``, nunca «em dia». O tarball só fica no cache com o sha512 batendo,
-    e o registro guarda o sha256 dele, que é o que a extração confere. Um processo por vez (o
-    segundo recebe ``em_andamento``). Nunca levanta.
-    """
     import fcntl
 
     try:
@@ -2541,11 +2248,6 @@ def instalar_a_ultima_do_cache(
     cache_dir: Path,
     steam_barra: Callable[[], str | None] | None = None,
 ) -> Atualizacao:
-    """Extrai na Steam a GE-Proton do registro, se mais nova que o pino; só fica se passar na ficha.
-
-    A Steam lê ``compatibilitytools.d`` ao abrir: aberta, a extração espera (``espera_a_steam``).
-    A que reprova na ficha sai do disco, e o pino fica onde estava. Nunca levanta.
-    """
     registro = _ler_registro(cache_dir)
     nome, sha = str(registro.get("name", "")), str(registro.get("sha256", ""))
     if not nome or not sha or not (cache_dir / f"{nome}.tar.gz").is_file():
@@ -2561,7 +2263,6 @@ def instalar_a_ultima_do_cache(
 
 
 def reprovada_no_registro(registro: dict[str, object]) -> str:
-    """O porquê da ficha que já reprovou esta versão, com este tarball e este contrato."""
     from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
     visto = registro.get("reprovada")
@@ -2614,15 +2315,10 @@ def _instalar_sob_a_trava(conf: dict[str, str], registro: dict[str, object], nom
 
 
 def segurar(cache: Path, nome: str) -> None:
-    """A versão de que se voltou não entra de novo; a próxima publicada, sim."""
     _gravar_registro(cache, {**_ler_registro(cache), "segurada": nome})
 
 
 def tarballs_que_sobram(home: Path | None = None) -> list[Path]:
-    """Os tarballs do cache que não são o pino, a última baixada nem a anterior que volta.
-
-    Só com o pino instalado: sem ele, o cache pode ser a única cópia.
-    """
     cache = default_cache_dir(home)
     compat = default_compat_dir(home)
     try:
@@ -2643,8 +2339,6 @@ def tarballs_que_sobram(home: Path | None = None) -> list[Path]:
 
 
 def apagar_as_sobras(home: Path | None = None) -> tuple[list[VersaoQueSobra], dict[str, str]]:
-    """Apaga de vez as versões que ficaram para trás na Steam e nas casas do Heroic (D-2210), e
-    no cache os tarballs que não são o pino nem a anterior que volta."""
     with trava_do_compat(default_compat_dir(home)):
         sobras = [*versoes_que_sobram(home), *sobras_das_casas_do_heroic(home)]
         feito = desinstalar_as_que_sobram(sobras, steam_barra=_steam_gate)
@@ -2661,7 +2355,6 @@ def proton_pin_report(
     config_vdf_text: str,
     installed_appids: Sequence[str] | None = None,
 ) -> dict[str, object]:
-    """Struct do doctor (puro — quem lê arquivos é a lane de wiring)."""
     name = conf["name"]
     present = pinned_proton_installed(name, compat_dir)
     manifesto = _read_manifest_sha256(name, compat_dir)
@@ -2703,7 +2396,6 @@ def _load_conf(path: Path | None) -> dict[str, str]:
 
 
 def _conf_ou_rc(args: argparse.Namespace) -> dict[str, str] | int:
-    """O conf lido, ou o rc de conf ilegível — que NÃO é o rc de checksum."""
     try:
         return _load_conf(args.conf)
     except (FileNotFoundError, ValueError) as exc:
@@ -2712,7 +2404,6 @@ def _conf_ou_rc(args: argparse.Namespace) -> dict[str, str] | int:
 
 
 def _rc_do_ensure(result: EnsureResult) -> int:
-    """Traduz o estado do ensure no código de saída, e diz o que ele quer dizer."""
     if result.state == "checksum_mismatch":
         print(
             "[proton-pin] ERRO: o sha256 do tarball NÃO bate com o "
@@ -2740,7 +2431,6 @@ def _rc_do_ensure(result: EnsureResult) -> int:
 
 
 def _avisar_da_raiz_envenenada() -> None:
-    """Diz, no log do install e do vigia, onde está a sobra que cega a Steam."""
     sobra = raiz_envenenada()
     if sobra is not None:
         print(
@@ -2800,10 +2490,6 @@ def _cmd_ensure(args: argparse.Namespace) -> int:
 
 def _baixar_se_falta(conf: dict[str, str], cache: Path, offline: bool, prefixo: str
                      ) -> EnsureResult | None:
-    """Baixa o tarball do conf para o cache quando ele falta; ``None`` se não baixou.
-
-    Com um jogo aberto não baixa: a rede é do jogo, e a volta seguinte do vigia tenta de novo.
-    """
     if _tarball_do_conf(conf, cache) is not None or offline or steam_game_running():
         return None
     print(f"[proton-pin] {prefixo}: baixando {conf['name']} para o cache ({cache}), uma vez só")
@@ -2812,9 +2498,6 @@ def _baixar_se_falta(conf: dict[str, str], cache: Path, offline: bool, prefixo: 
 
 def _manter_os_lancadores(conf: dict[str, str], args: argparse.Namespace, prefixo: str, *,
                           quieto: bool = False) -> int:
-    """Fixa no pino cada lançador que não é a Steam e diz o que ficou de fora.
-
-    ``quieto`` cala a contagem zero."""
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     quem = [q for q in quem_usa_o_proton() if q != "Steam"]
@@ -2911,7 +2594,6 @@ MARCA_DA_STEAM_VIVA = "HEFESTO_STEAM_VIVA"
 
 
 def _cmd_manter(args: argparse.Namespace) -> int:
-    """O vigia da Steam: atualiza o Proton, trava todo jogo, fixa os lançadores, apaga as sobras."""
     conf = _conf_ou_rc(args)
     if isinstance(conf, int):
         return conf
@@ -3032,9 +2714,6 @@ def _travar_e_contar(
     result: dict[str, object], *, mirados: int | None, prefixo: str, pino: str,
     quieto: bool = False,
 ) -> int:
-    """Imprime o que o lock FEZ, balde por balde, e devolve o rc do CLI.
-
-    ``quieto`` (o diário do guarda) cala o ``noop`` e o conselho que segue o adiamento."""
     mudancas = result.get("changes")
     mudancas = mudancas if isinstance(mudancas, dict) else {}
     baldes: dict[str, int] = {}
@@ -3089,21 +2768,6 @@ def _travar_e_contar(
 
 
 def nomear_fora_do_pino(appid: int | str, *, nota: str = "") -> str:
-    """Põe `appid` no `jogos_fora_do_pino.txt`. O dono da escrita, e o único.
-
-    Status: ``"adicionado"`` | ``"ja_estava"`` | ``"appid_invalido"`` |
-    ``"erro"`` — os de `add_appid_to_steam_input_allowlist`, que é quem escreve
-    (as três armadilhas do formato estão resolvidas lá). Nunca levanta.
-
-    NASCEU EM 21/09/2026 (OS-LANCADORES-IGUAIS-E-A-LISTA-DE-EXCLUSAO-01): até
-    aqui só a linha de comando sabia escrever esta lista, com o cabeçalho
-    privado deste módulo. A lista de exclusão precisa escrever na lista também, e
-    importar o cabeçalho privado seria um segundo dono do formato.
-
-    NÃO DESPINA NA HORA: escreve a lista e só. A entrada que o jogo já tem no
-    `config.vdf` sai quando a Steam fechar — o `--manter` do vigia chama
-    :func:`destravar_os_de_fora` —, ou na hora, por :func:`destravar_um_jogo`.
-    """
     return add_appid_to_steam_input_allowlist(
         appid,
         path=fora_do_pino_path(),
@@ -3113,12 +2777,10 @@ def nomear_fora_do_pino(appid: int | str, *, nota: str = "") -> str:
 
 
 def devolver_ao_pino(appid: int | str) -> str:
-    """O avesso de :func:`nomear_fora_do_pino`. Nunca levanta."""
     return remove_appid_from_steam_input_allowlist(appid, path=fora_do_pino_path())
 
 
 def _cmd_fora_do_pino(args: argparse.Namespace) -> int:
-    """Nomeia um jogo como fora do pino, com a data na linha de comentário."""
     appid = str(args.fora_do_pino).strip()
     status = nomear_fora_do_pino(
         appid,
@@ -3136,7 +2798,6 @@ def _cmd_fora_do_pino(args: argparse.Namespace) -> int:
 
 
 def _cmd_de_volta_ao_pino(args: argparse.Namespace) -> int:
-    """Desfaz o `--fora-do-pino`: o próximo lock volta a alcançar o jogo."""
     appid = str(args.de_volta_ao_pino).strip()
     status = devolver_ao_pino(appid)
     print(f"[proton-pin] de volta ao pino: {appid}: {status} ({fora_do_pino_path()})")

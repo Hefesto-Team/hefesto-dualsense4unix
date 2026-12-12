@@ -1,15 +1,3 @@
-"""A mão está no controle? Botão, gatilho ou eixo fora da zona morta.
-
-Foi o sinal do portão da háptica (``D-2609-QUEM-JOGA-E-QUEM-MEXE``, 26/09/2026),
-que caducou em 26/10/2026 (A-HAPTICA-E-DO-JOGO-SEM-PORTAO-DE-QUEM-MEXE-01):
-o que o jogo toca no endpoint de um controle chega a esse controle, mexa
-alguém nele ou não, e o Hefesto só potencializa, nunca veta. As marcas da
-partida (``QuemMexe``) e a fiação que as alimentava no laço e no co-op saíram.
-Fica só a pergunta, que o ensaio da entrada sozinho
-(``scripts/ensaios/a_entrada_que_nasce_sozinha.py``) usa para separar o chiado
-do aparelho da mão.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -29,7 +17,6 @@ def teve_entrada(
     l2: int,
     r2: int,
 ) -> bool:
-    """A mão está no controle neste tique? Botão, gatilho ou eixo fora da zona."""
     if botoes:
         return True
     if l2 > ZONA_MORTA or r2 > ZONA_MORTA:

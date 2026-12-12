@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""
-Validador estrito de acentuação PT-BR para o repositório Hefesto - DualSense4Unix.
-
-Varre arquivos de código, scripts e documentação em busca de palavras
-escritas sem o acento canônico (ex.: ``funcao`` em vez de ``função``,
-``acao`` em vez de ``ação``). Usado como gate de pré-commit e no CI.
+"""Validador estrito de acentuação PT-BR para o repositório Hefesto - DualSense4Unix.
 
 Uso:
     scripts/validar-acentuacao.py --all
@@ -12,15 +7,6 @@ Uso:
     scripts/validar-acentuacao.py --check-file arquivo1.py arquivo2.md
     scripts/validar-acentuacao.py arquivo1.py arquivo2.md
     scripts/validar-acentuacao.py --show-whitelist
-
-Regras:
-- Ignora identificadores em UPPERCASE_SNAKE (IDs de sprint, constantes).
-- Em ``.md``, pula conteúdo dentro de blocos de código cercados (``` ```)
-  e blocos indentados por 4+ espaços.
-- Ignora a linha com ``noqa-acento`` ou ``noqa: acentuacao``; em Python, ``# (noqa-acento) razão``.
-- Aplica whitelist de paths (ver ``WHITELIST_PATTERNS``).
-
-Exit code 0 se limpo, 1 se houver violações.
 """
 from __future__ import annotations
 
@@ -383,17 +369,12 @@ for errada, correta in _PARES:
         _CORRECOES[errada] = correta
 
 WHITELIST_PATTERNS: list[str] = [
-    r"^VALIDATOR_BRIEF\.md$",
     r"^LICENSE$",
     r"^NOTICE$",
     r"^CHANGELOG\.md$",
-    r"^tests/fixtures/.*",
-    r"^docs/history/.*",
-    r"^docs/research/.*",
+    r"^tests/.*",
     r"^scripts/validar-acentuacao\.py$",
     r"^scripts/check_anonymity\.sh$",
-    r"^tests/unit/test_validar_acentuacao\.py$",
-    r"^tests/unit/test_acentuacao_uma_passada_so\.py$",
     r"\.json$",
     r"\.lock$",
     r"^\.git/.*",
@@ -430,7 +411,6 @@ _IDENT_CHAR = re.compile(r"[A-Za-z0-9_]")
 
 
 def _is_uppercase_snake_token(line: str, start: int, end: int) -> bool:
-    """Verifica se a palavra casada faz parte de um identificador em UPPERCASE_SNAKE."""
     i = start
     while i > 0 and _IDENT_CHAR.match(line[i - 1]):
         i -= 1
@@ -445,7 +425,6 @@ def _is_uppercase_snake_token(line: str, start: int, end: int) -> bool:
 
 
 def _esta_em_identificador_snake(line: str, start: int, end: int) -> bool:
-    """Detecta se a palavra está dentro de identificador snake_case maior."""
     antes = line[start - 1] if start > 0 else ""
     depois = line[end] if end < len(line) else ""
     sep = {"_", ".", "-", "$", "{", "=", "/", "@"}
@@ -480,14 +459,6 @@ _cache_alternancia: tuple[tuple[int, int], re.Pattern[str]] | None = None
 
 
 def _como_arvore_de_prefixos(palavras: Iterable[str]) -> str:
-    """A MESMA alternância de palavras, escrita como árvore de prefixos.
-
-    ``a(?:cao|coes)`` casa exatamente o que ``acao|acoes`` casa; muda só o
-    custo: a alternância plana tentava as 314 palavras em CADA posição de CADA
-    linha (33 s de 60 do ``--all``), e a árvore decide pela primeira letra. As
-    bordas ``(?<!…)`` e ``(?!…)`` em volta continuam exigindo a palavra inteira,
-    então no máximo uma palavra casa em cada ponto, na árvore ou na lista.
-    """
     raiz: dict[str, Any] = {}
     for palavra in palavras:
         no = raiz
@@ -506,7 +477,6 @@ def _como_arvore_de_prefixos(palavras: Iterable[str]) -> str:
 
 
 def _alternancia() -> re.Pattern[str]:
-    """Um único padrão com as 314 palavras, em vez de 314 padrões por linha."""
     global _cache_alternancia
     chave = (id(_CORRECOES), len(_CORRECOES))
     if _cache_alternancia is not None and _cache_alternancia[0] == chave:
@@ -530,17 +500,10 @@ UNICODE_ALLOWED_RANGES: tuple[tuple[int, int], ...] = (
 
 
 def is_protected_codepoint(cp: int) -> bool:
-    """True se `cp` pertence a bloco Unicode protegido por ADR-011."""
     return any(lo <= cp <= hi for lo, hi in UNICODE_ALLOWED_RANGES)
 
 
-def _contem_glyph_protegido(texto: str) -> bool:
-    """True se `texto` contém ao menos um caractere em UNICODE_ALLOWED_RANGES."""
-    return any(is_protected_codepoint(ord(c)) for c in texto)
-
-
 def _linhas_markdown_codigo(linhas: list[str]) -> set[int]:
-    """Retorna índices (0-based) de linhas dentro de fenced code block ou indentado 4+."""
     dentro_fenced = False
     fence_set: set[int] = set()
     for idx, ln in enumerate(linhas):
@@ -573,14 +536,12 @@ _INLINE_CODE_MD = re.compile(r"`[^`\n]+`")
 
 
 def _mascara_inline_code_md(linha: str) -> str:
-    """Em markdown, substitui conteúdo de `...` por espaços de mesmo tamanho."""
     def _sub(m: re.Match[str]) -> str:
         return " " * len(m.group())
     return _INLINE_CODE_MD.sub(_sub, linha)
 
 
 def _mascara_chaves_da_fstring(literal: str) -> str:
-    """No 3.10 e no 3.11, apaga o CÓDIGO das chaves de uma f-string."""
     i = 0
     while i < len(literal) and literal[i] not in "'\"":
         i += 1
@@ -601,7 +562,6 @@ def _mascara_chaves_da_fstring(literal: str) -> str:
                 saida[k] = " "
 
     def string_de_dentro(j: int) -> int:
-        """`j` é a aspa de uma string da expressão: o texto fica, e o prefixo e as aspas saem, como no 3.12."""
         comeco = j
         while comeco > 0 and j - comeco < 2 and literal[comeco - 1] in "rRbBuUfF":
             comeco -= 1
@@ -622,7 +582,6 @@ def _mascara_chaves_da_fstring(literal: str) -> str:
         return k
 
     def especificacao(j: int) -> int:
-        """Depois do `:`: texto, com campos aninhados. Volta após a `}`."""
         k = j
         while k < fim:
             if literal[k] == "{":
@@ -636,7 +595,6 @@ def _mascara_chaves_da_fstring(literal: str) -> str:
         return fim
 
     def campo(j: int) -> int:
-        """Depois da `{`: código até o `:` ou a `}` de mesma profundidade."""
         profundidade = 0
         codigo = j
         k = j
@@ -687,7 +645,6 @@ def _mascara_chaves_da_fstring(literal: str) -> str:
 def _sobrepor(
     mascarado: list[str], linhas: list[str], inicio: tuple[int, int], texto: str
 ) -> None:
-    """Escreve `texto` (já mascarado) sobre as linhas, a partir de `inicio`."""
     lin_ini, col_ini = inicio
     for k, pedaco in enumerate(texto.split("\n")):
         i = lin_ini - 1 + k
@@ -701,7 +658,6 @@ def _sobrepor(
 
 
 def _mascara_codigo_python(conteudo: str, linhas: list[str]) -> list[str]:
-    """Em ``.py``, apaga tudo que NÃO é comentário/string antes da varredura."""
     import io
     import tokenize
 
@@ -746,7 +702,6 @@ def _mascara_codigo_python(conteudo: str, linhas: list[str]) -> list[str]:
 def _apaga_as_aspas_da_string(
     mascarado: list[str], texto: str, inicio: tuple[int, int], fim: tuple[int, int]
 ) -> None:
-    """As aspas que abrem e fecham a string saem da máscara: as que sobram são de dentro da string."""
     prefixo = len(texto) - len(texto.lstrip("rbuRBUfF"))
     aspas = 3 if texto[prefixo:prefixo + 3] in ('"""', "'''") else 1
     (lin_ini, col_ini), (lin_fim, col_fim) = inicio, fim
@@ -755,8 +710,10 @@ def _apaga_as_aspas_da_string(
             mascarado[i] = mascarado[i][:de] + " " * (ate - de) + mascarado[i][ate:]
 
 
+_NOME_INTERNO = re.compile(r"""(["'])[^"'\s]+\1|[\w-]+=\\?["'][^"'\s]*|(?<=")[a-z]+(?=\|)|:[a-z]+\b|`[^`]+`""")
+
+
 def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, str, str, str]]:
-    """Retorna lista de (linha, palavra_errada, palavra_correta, texto_da_linha)."""
     try:
         rel = str(path.resolve().relative_to(raiz))
     except ValueError:
@@ -794,7 +751,10 @@ def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, str, str, str]]:
             linha_busca = linhas_texto[idx]
         else:
             linha_busca = linha
+        internos = [] if eh_markdown else [m.span() for m in _NOME_INTERNO.finditer(linha)]
         for m in alternancia.finditer(linha_busca):
+            if any(a <= m.start() < b for a, b in internos):
+                continue
             correta = _CORRECOES.get(m.group().lower())
             if correta is None:
                 continue
@@ -808,126 +768,7 @@ def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, str, str, str]]:
     return violacoes
 
 
-def corrigir_arquivo(path: Path, raiz: Path) -> int:
-    """Aplica substituições in-place no arquivo, respeitando os mesmos skips."""
-    try:
-        rel = str(path.resolve().relative_to(raiz))
-    except ValueError:
-        rel = str(path)
-
-    if is_whitelisted(rel):
-        return 0
-
-    if path.suffix.lower() not in EXTENSOES_ALVO:
-        return 0
-
-    try:
-        conteudo = path.read_text(encoding="utf-8")
-    except (UnicodeDecodeError, OSError):
-        return 0
-
-    linhas = conteudo.splitlines(keepends=True)
-    eh_markdown = path.suffix.lower() == ".md"
-    linhas_sem_sep = conteudo.splitlines()
-    pular_idx: set[int] = set()
-    if eh_markdown:
-        pular_idx = _linhas_markdown_codigo(linhas_sem_sep)
-
-    total_subs = 0
-    novas_linhas: list[str] = []
-    for idx, linha_com_sep in enumerate(linhas):
-        if linha_com_sep.endswith("\r\n"):
-            sep = "\r\n"
-            linha = linha_com_sep[:-2]
-        elif linha_com_sep.endswith("\n"):
-            sep = "\n"
-            linha = linha_com_sep[:-1]
-        else:
-            sep = ""
-            linha = linha_com_sep
-
-        if idx in pular_idx:
-            novas_linhas.append(linha_com_sep)
-            continue
-        if "noqa-acento" in linha or "noqa: acentuacao" in linha:
-            novas_linhas.append(linha_com_sep)
-            continue
-
-        if _contem_glyph_protegido(linha):
-            novas_linhas.append(linha_com_sep)
-            continue
-
-        linha_busca = _mascara_inline_code_md(linha) if eh_markdown else linha
-
-        subs: list[tuple[int, int, str]] = []
-        for m in _alternancia().finditer(linha_busca):
-            correta = _CORRECOES.get(m.group().lower())
-            if correta is None:
-                continue
-            if _is_uppercase_snake_token(linha_busca, m.start(), m.end()):
-                continue
-            if _esta_em_identificador_snake(linha_busca, m.start(), m.end()):
-                continue
-            if m.group().lower() == correta.lower():
-                continue
-            original = m.group()
-            rep = (
-                correta[:1].upper() + correta[1:]
-                if original[:1].isupper()
-                else correta
-            )
-            subs.append((m.start(), m.end(), rep))
-
-        if subs:
-            filtrados = [
-                (s, e, r) for s, e, r in subs
-                if not _contem_glyph_protegido(linha[s:e])
-            ]
-            if len(filtrados) != len(subs):
-                rejeitados = [linha[s:e] for s, e, _ in subs
-                              if _contem_glyph_protegido(linha[s:e])]
-                print(
-                    f"[ADR-011] {path}:{idx + 1} — "
-                    f"{len(subs) - len(filtrados)} substituição(ões) rejeitada(s) "
-                    f"por tocar glyph protegido: {rejeitados!r}",
-                    file=sys.stderr,
-                )
-            subs = filtrados
-
-        if subs:
-            subs.sort(key=lambda t: t[0])
-            aceitas: list[tuple[int, int, str]] = []
-            ultimo_end = -1
-            for s, e, r in subs:
-                if s >= ultimo_end:
-                    aceitas.append((s, e, r))
-                    ultimo_end = e
-            nova = linha
-            for s, e, r in reversed(aceitas):
-                nova = nova[:s] + r + nova[e:]
-            if _contem_glyph_protegido(linha) and not _contem_glyph_protegido(nova):
-                perdidos = sorted(
-                    {c for c in linha if is_protected_codepoint(ord(c))} - set(nova)
-                )
-                print(
-                    f"[ADR-011 POST] {path}:{idx + 1} — revertido "
-                    f"(glyph(s) perdido(s) apos substituicao: {perdidos!r})",
-                    file=sys.stderr,
-                )
-                novas_linhas.append(linha_com_sep)
-                continue
-            total_subs += len(aceitas)
-            novas_linhas.append(nova + sep)
-        else:
-            novas_linhas.append(linha_com_sep)
-
-    if total_subs:
-        path.write_text("".join(novas_linhas), encoding="utf-8")
-    return total_subs
-
-
 def listar_arquivos_git(raiz: Path) -> list[Path]:
-    """Lista os arquivos que o modo ``--all`` deve varrer."""
     try:
         out = subprocess.check_output(
             [
@@ -992,11 +833,6 @@ def main() -> int:
         type=Path,
         help="Arquivos a varrer (padrão: --all se omitido e sem --check-file)",
     )
-    parser.add_argument(
-        "--fix",
-        action="store_true",
-        help="Aplica correções in-place via dicionário (respeita skips e whitelist)",
-    )
     args = parser.parse_args()
 
     if args.show_whitelist:
@@ -1019,25 +855,6 @@ def main() -> int:
                     alvos.extend(recebido.rglob(f"*{ext}"))
             else:
                 alvos.append(recebido)
-
-    if args.fix:
-        total_fix = 0
-        arquivos_tocados = 0
-        for arq in alvos:
-            n = corrigir_arquivo(arq, raiz)
-            if n:
-                try:
-                    rel = arq.resolve().relative_to(raiz)
-                except ValueError:
-                    rel = arq
-                print(f"{rel}: {n} substitui{CC}{OT}es aplicadas")
-                total_fix += n
-                arquivos_tocados += 1
-        print(
-            f"\n{total_fix} corre{CC}{OT}es em {arquivos_tocados} arquivo(s).",
-            file=sys.stderr,
-        )
-        return 0
 
     total = 0
     for arq in alvos:

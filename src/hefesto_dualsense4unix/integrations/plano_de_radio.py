@@ -1,5 +1,3 @@
-"""plano_de_radio.py — a conta de fatias POR ADAPTADOR, com nome de jogador."""
-
 from __future__ import annotations
 
 import os
@@ -32,9 +30,6 @@ from hefesto_dualsense4unix.integrations.radio_da_mesa import (
 )
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 
-ENSAIO_MAXIMO_DESTA_CASA = 2
-MESA_CHEIA_DESTA_CASA = 4
-
 SEM_NUMERO = "Sem número ainda"
 
 ADAPTADOR_SEM_NOME = "Adaptador sem nome"
@@ -44,18 +39,6 @@ ADAPTADOR_DESCONHECIDO = "Adaptador que não sei qual é"
 
 @dataclass(frozen=True)
 class PlanoDoAdaptador:
-    """O que está num adaptador, o que custa agora, e o que custaria declarado.
-
-    ``endereco`` é o BD Address minúsculo do adaptador como o ``HID_PHYS`` do
-    uevent o publica, ou :data:`radio_da_mesa.SEM_ADAPTADOR` (string vazia)
-    para o balde do "não sei de quem é".
-
-    ``jogadores`` traz o ``player_slot`` de cada controle NA ORDEM em que
-    chegaram, com ``None`` para quem ainda não tem número — nunca chutado por
-    posição. A conta ``índice + 1`` já deu "Jogador 4" a dois cards da mesma
-    mesa (22/08/2026), e null honesto vale mais que número errado.
-    """
-
     endereco: str
     apelido: str = ""
     jogadores: tuple[int | None, ...] = ()
@@ -67,34 +50,28 @@ class PlanoDoAdaptador:
 
     @property
     def pontes(self) -> int:
-        """Quantas pontes de som e vibração estão de pé neste adaptador."""
         return len(self.orcamento.pontes) if self.orcamento is not None else 0
 
     @property
     def n_max(self) -> int:
-        """Quantas pontes o adaptador comporta — o do dono, nunca um digitado."""
         return self.orcamento.n_max if self.orcamento is not None else PONTES_POR_ADAPTADOR_MEDIDO
 
     @property
     def vaga_de_ponte(self) -> int:
-        """Quantas pontes ainda cabem aqui. Negativo quando já passou do limite."""
         return self.n_max - self.pontes
 
     @property
     def no_ar(self) -> int:
-        """Quantos controles estão no rádio deste adaptador."""
         if self.orcamento is not None:
             return len(self.orcamento.controles)
         return self.agora.controles
 
     @property
     def rotulo_das_pontes(self) -> str:
-        """Folgada, Apertada ou Cheia — pelas pontes, pela palavra do dono."""
         return palavra_das_pontes(self.pontes, self.n_max)
 
     @property
     def nome_na_tela(self) -> str:
-        """O nome DO USUÁRIO, nunca ``hciN`` — ver :data:`ADAPTADOR_SEM_NOME`."""
         if self.apelido:
             return self.apelido
         if not self.endereco:
@@ -103,14 +80,11 @@ class PlanoDoAdaptador:
 
     @property
     def declarado_que_nao_subiu(self) -> frozenset[str]:
-        """Os ``uniq`` que o usuário marcou e cuja ponte não está de pé."""
         return frozenset(self.com_mic_declarado - self.com_mic_de_pe)
 
 
 @dataclass(frozen=True)
 class Redistribuicao:
-    """A ordem de serviço, como DADO PURO — sem uma linha de ``gi``."""
-
     origem: str
     destino: str
     origem_na_tela: str
@@ -128,7 +102,6 @@ class Redistribuicao:
     sinal_la: int | None = None
 
     def publicar(self) -> dict[str, Any]:
-        """O que viaja no ``state_full`` — só tipos de JSON."""
         return {
             "origem": self.origem,
             "destino": self.destino,
@@ -157,10 +130,6 @@ POR_QUE_IMPORTA_O_SINAL = (
     "rádio certo, o botão e o som chegam sem atraso."
 )
 
-FRASE_DO_ADAPTADOR_UNICO = (
-    "Todos os controles estão no mesmo adaptador, e é o único que você tem. "
-    "Um segundo adaptador dividiria a fila."
-)
 
 POR_QUE_IMPORTA = (
     "cada ponte de som ou vibração ocupa o rádio sem parar, e acima do limite "
@@ -169,19 +138,16 @@ POR_QUE_IMPORTA = (
 
 
 def _numero(valor: float) -> str:
-    """Uma casa decimal, com vírgula — é assim que se lê número nesta casa."""
     return formata_pt_br(valor)
 
 
 def _hex(valor: str) -> str:
-    """Só os dígitos hex minúsculos — o mesmo normalizador do ``radio_da_mesa``."""
     return norm_mac(valor) or ""
 
 
 def _somar(
     base: Ocupacao, *, com_mic: bool = False, quantos: int = 1
 ) -> Ocupacao:
-    """``base`` mais ``quantos`` controles — a ÚNICA aritmética deste módulo."""
     if quantos <= 0:
         return base
     if com_mic:
@@ -212,31 +178,6 @@ def plano_por_adaptador(
     listar: Callable[[str], list[str]] = os.listdir,
     ler: Callable[[str], str] | None = None,
 ) -> dict[str, PlanoDoAdaptador]:
-    """``{endereço: PlanoDoAdaptador}`` a partir do estado do daemon.
-
-    ``controles`` é ``state["controllers"]`` como já chega. ``com_ponte_de_mic``
-    é ``bt_mic.uniqs`` — a ponte que SUBIU; ``mic_declarado`` são as chaves de
-    ``maquina.json`` que O USUÁRIO marcou. As duas alimentam contas diferentes, e é
-    a regra 1 do cabeçalho.
-
-    As três regras de descarte: quem
-    não está em ``bt`` não toca o rádio, quem não tem endereço legível vai para
-    o balde do "não sei", e a fração passa de 1,0 quando passa.
-
-    DESDE 23/09/2026 (MOVER-UM-POR-VEZ-01) cada plano leva o
-    ``OrcamentoDoAdaptador`` do dono — ``ar`` e ``n_max`` vão direto para
-    ``radio_da_mesa.orcamento_por_adaptador``. E o adaptador VAZIO passa a
-    existir: todo endereço que o ``ar`` mede ou que vem em ``adaptadores`` (o
-    que o BlueZ conhece) ganha plano, com zero controles. Era o ACHADO 2 da
-    medição das duas réguas (``test_as_duas_reguas_do_arranjo_divergem_onde``):
-    o dongle livre não existia para a régua, e a régua mandava a frase do adaptador
-    único com um adaptador vazio na mesa.
-
-    O ``adaptador`` que o daemon já publica por controle (``_merge_radio``, do
-    ``HID_PHYS``) vale sem reler o sysfs; só quem chega sem ele é resolvido aqui
-    — a mesma regra do ``orcamento_por_adaptador``, e é essa regra que deixa esta conta
-    rodar no tique do ``state_full`` sem varrer ``/sys`` a cada volta.
-    """
     conectados = [
         controle
         for controle in controles
@@ -306,7 +247,6 @@ def plano_por_adaptador(
 
 
 def _mac_minusculo(valor: str) -> str:
-    """``aa:bb:…`` minúsculo, ou ``""`` — pela régua ESTRITA de ``conexao_zumbi``."""
     texto = str(valor or "").strip().lower()
     if len(texto) == 12 and all(c in "0123456789abcdef" for c in texto):
         texto = ":".join(texto[i:i + 2] for i in range(0, 12, 2))
@@ -319,7 +259,6 @@ def ordem_dos_destinos(
     varrendo: Iterable[str] | None = None,
     exceto: str = "",
 ) -> list[PlanoDoAdaptador]:
-    """A ordem dos destinos — a D8, em UMA função."""
     em_busca = {_hex(e) for e in (varrendo or ()) if _hex(e)}
     alvo_fora = _hex(exceto)
     candidatos = [
@@ -334,7 +273,6 @@ def ordem_dos_destinos(
 
 
 def _quem_move(origem: PlanoDoAdaptador) -> tuple[str, str] | None:
-    """``(uniq, modo)`` do controle que sai da origem: o ÚLTIMO a chegar com ponte."""
     if origem.orcamento is None:
         return None
     com_ponte = [c for c in origem.orcamento.controles if c.ponte and c.uniq]
@@ -346,8 +284,6 @@ def _quem_move(origem: PlanoDoAdaptador) -> tuple[str, str] | None:
 
 @dataclass(frozen=True)
 class _MelhorLugar:
-    """Um controle fraco e o adaptador que o ouve melhor (o sinal dos dois, em dBm)."""
-
     origem: PlanoDoAdaptador
     controle: ControleNoAr
     destino: PlanoDoAdaptador
@@ -362,17 +298,6 @@ def _melhor_lugar_pelo_sinal(
     origens: Iterable[PlanoDoAdaptador] | None = None,
     so_com_ponte: bool = False,
 ) -> _MelhorLugar | None:
-    """O controle fraco que um OUTRO adaptador ouve melhor, ou ``None``.
-
-    ``ouvidos`` é ``{controle (12 hex): {adaptador (12 hex): dBm}}``: o que a varredura de cada
-    adaptador ouviu do controle. Só vale o que está ACIMA do sinal do enlace de agora pela
-    :data:`MARGEM_DO_SINAL_QUE_COMPENSA_DBM`, num adaptador com vaga para a ponte do controle
-    (se ele tem). O controle é o de sinal mais fraco; o adaptador, o que o ouve mais forte.
-    Sem leitura de outro adaptador (a varredura é quem a traz) não há proposta por aqui, e a
-    regra por contagem segue como era: ``None`` nunca vira «melhor». Um adaptador que varre
-    PODE ser o destino: a leitura dele é a prova de que ouve o controle melhor, e o mover abre
-    a própria janela de busca lá.
-    """
     if not ouvidos:
         return None
     por_endereco = {_hex(p.endereco): p for p in reais.values()}
@@ -406,7 +331,6 @@ def _melhor_lugar_pelo_sinal(
 
 
 def _ordem_pelo_sinal(lugar: _MelhorLugar) -> Redistribuicao:
-    """A ordem de serviço do «mover o fraco para onde ele é ouvido melhor»."""
     origem, destino, controle = lugar.origem, lugar.destino, lugar.controle
     leva = 1 if controle.ponte else 0
     return Redistribuicao(
@@ -441,13 +365,6 @@ def ordem_de_redistribuicao(
     varrendo: Iterable[str] | None = None,
     ouvidos: Mapping[str, Mapping[str, int]] | None = None,
 ) -> Redistribuicao | None:
-    """A ordem de serviço — UM movimento —, ou ``None`` quando não há o que mover.
-
-    ``ouvidos`` (``{controle: {adaptador: dBm}}``) é o que cada adaptador ouve de cada controle
-    na varredura. Com ele, o controle de sinal fraco que outro adaptador ouve bem melhor é o que
-    se propõe mover, antes da conta por contagem (SINAL-DE-CADA-CONTROLE-01, item 6); sem ele, a
-    conta é a de sempre.
-    """
     reais = {
         endereco: plano
         for endereco, plano in planos.items()
@@ -500,7 +417,6 @@ def ordem_de_redistribuicao(
 
 
 def _quem_move_para_equilibrar(origem: PlanoDoAdaptador) -> tuple[str, str] | None:
-    """``(uniq, modo)`` do controle que sai para equilibrar: o ÚLTIMO a chegar."""
     if origem.orcamento is None:
         return None
     com_uniq = [c for c in origem.orcamento.controles if c.uniq]
@@ -517,7 +433,6 @@ def _ordem_que_equilibra(
     *,
     varrendo: Iterable[str] | None = None,
 ) -> Redistribuicao | None:
-    """A ordem de serviço que EQUILIBRA quantos controles cada adaptador tem."""
     if len(reais) < 2:
         return None
     origem = min(reais.values(), key=lambda p: (-p.no_ar, p.endereco))
@@ -556,8 +471,6 @@ def _ordem_que_equilibra(
 
 @dataclass(frozen=True)
 class Assento:
-    """Onde um controle senta. ``destino`` vazio: nenhum adaptador de hoje comporta a ponte dele."""
-
     uniq: str
     origem: str
     destino: str
@@ -569,12 +482,6 @@ class Assento:
 
 @dataclass(frozen=True)
 class Reparticao:
-    """A conta da formação, como DADO PURO.
-
-    Nunca se executa sozinha: o controle guarda um host só, e mudar de adaptador é esquecer e
-    parear com a mão, numa arrumação de sessão.
-    """
-
     pedidos: int | None
     faltam: int
     assentos: tuple[Assento, ...] = ()
@@ -583,12 +490,10 @@ class Reparticao:
 
     @property
     def sem_lugar(self) -> tuple[str, ...]:
-        """Quem fica sem ponte com os adaptadores de hoje."""
         return tuple(a.uniq for a in self.assentos if not a.destino)
 
     @property
     def mudam(self) -> tuple[Assento, ...]:
-        """Quem cabe em outro adaptador de hoje."""
         return tuple(a for a in self.assentos if a.destino and not a.fica)
 
     @property
@@ -619,7 +524,6 @@ def _sentar_todos(
     ares: Mapping[str, float],
     destinos: Sequence[str],
 ) -> tuple[list[Assento], dict[str, _Lotacao]]:
-    """Quem cabe fica; o resto vai ao adaptador de menos pontes, na ordem da D8."""
     lotacoes = {
         endereco: _Lotacao(ares[endereco], plano.n_max, controles=fixos.get(endereco, 0))
         for endereco, plano in reais.items()
@@ -642,7 +546,6 @@ def _sentar_todos(
 
 
 def _quantos_cabem_num_novo() -> int:
-    """Quantas pontes cabem num adaptador novo em porta direta; ao menos um por controle."""
     return next(
         (n for n in range(PONTES_POR_ADAPTADOR_MEDIDO, 0, -1)
          if cabe_no_adaptador(ar_da_porta(False), controles=n, pontes=n)),
@@ -657,14 +560,6 @@ def repartir_a_formacao(
     atras_de_hub: Iterable[str] = (),
     varrendo: Iterable[str] | None = None,
 ) -> Reparticao:
-    """Quantos adaptadores a formação pede e onde cada controle senta, pela conta do dono.
-
-    ``pedem_ponte`` são os ``uniq`` que têm voice-coil e alto-falante (``None`` = todos); quem
-    está fora da lista só usa a entrada e fica onde está. Quem já tem ponte de pé senta primeiro,
-    depois a ordem de chegada: nunca o número do jogador. ``faltam`` conta adaptadores novos em
-    porta direta; ``trocar_de_porta`` são os adaptadores atrás de hub que, em porta direta,
-    deixariam a conta caber com menos movimento.
-    """
     reais = {e: p for e, p in planos.items() if e != SEM_ADAPTADOR}
     querem = None if pedem_ponte is None else set(pedem_ponte)
     fixos: dict[str, int] = {}
@@ -701,19 +596,16 @@ def repartir_a_formacao(
 
 
 def microfone_nasce_ligado() -> bool:
-    """O microfone nasce ligado? **Sim, desde 17/09/2026.**"""
     return True
 
 
 def _lista_em_portugues(itens: Sequence[str]) -> str:
-    """``["1", "2", "3"]`` → ``"1, 2 e 3"``."""
     if len(itens) <= 1:
         return "".join(itens)
     return f"{', '.join(itens[:-1])} e {itens[-1]}"
 
 
 def _inteiro(valor: Any) -> int | None:
-    """Inteiro, ou ``None`` — nunca um número chutado a partir da posição."""
     if isinstance(valor, bool):
         return None
     if isinstance(valor, int):
@@ -725,10 +617,7 @@ __all__ = [
     "ADAPTADOR_DESCONHECIDO",
     "ADAPTADOR_SEM_NOME",
     "DIFERENCA_QUE_EQUILIBRA",
-    "ENSAIO_MAXIMO_DESTA_CASA",
-    "FRASE_DO_ADAPTADOR_UNICO",
     "MARGEM_DO_SINAL_QUE_COMPENSA_DBM",
-    "MESA_CHEIA_DESTA_CASA",
     "POR_QUE_IMPORTA",
     "POR_QUE_IMPORTA_O_NUMERO",
     "POR_QUE_IMPORTA_O_SINAL",

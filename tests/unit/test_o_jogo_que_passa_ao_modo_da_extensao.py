@@ -1,8 +1,3 @@
-"""O perfil do Dungeons II passa ao Modo imersão uma vez, com cópia antes
-(O-PERFIL-DO-DUNGEONS-II-PASSA-AO-MODO-IMERSAO-UMA-VEZ-01).
-
-O jogo vem da receita do jogo na extensão instalada; aqui, uma extensão de mentira cuja receita
-traz um jogo da faixa fictícia."""
 from __future__ import annotations
 
 import hashlib
@@ -26,7 +21,7 @@ RADIO_2 = "aa:bb:cc:00:00:04"
 MODIFICADO = "2026-11-02T20:59:04"
 GATILHO = {"mode": "Rigid", "params": [5, 200]}
 IMERSAO = passo.MODO_DA_EXTENSAO
-OUTRA = "extensao:outra"  # (noqa-acento)
+OUTRA = "extensao:outra"
 JOGO = "steam_app_9912410"
 
 
@@ -63,7 +58,6 @@ def _dungeons(nome: str = "Minecraft Dungeons II", **trocas: Any) -> Profile:
 
 
 def _grava(perfil: Profile) -> Path:
-    """O perfil no disco como o de quem usa: com as duas datas de um gesto antigo."""
     caminho = save_profile(perfil)
     dados = json.loads(caminho.read_text(encoding="utf-8"))
     dados["criado_em"], dados["modificado_em"] = perfil.criado_em, perfil.modificado_em
@@ -84,7 +78,6 @@ def _marca() -> Path:
 
 
 def test_as_tres_secoes_passam_com_a_copia_igual_e_a_marca() -> None:
-    """Perfil do jogo com os quatro controles: três seções, cópia byte a byte, datas e marca."""
     caminho = _grava(_dungeons())
     antes = caminho.read_bytes()
     passou = passo.passar_uma_vez()
@@ -112,7 +105,6 @@ def test_o_segundo_arranque_nao_muda_nada() -> None:
 
 
 def test_a_secao_em_automatico_e_o_modo_proprio_do_controle_ficam() -> None:
-    """O modo de cada controle é dele: a entrada com `modo` próprio não é trocada."""
     perfil = _dungeons(
         leds={"lightbar": [10, 20, 200], "modo": MODO_AUTOMATICO},
         controllers={
@@ -154,7 +146,6 @@ def test_outro_perfil_em_personalizado_sem_o_criterio_fica() -> None:
 
 
 def test_o_alvo_e_o_criterio_e_nao_o_nome_do_arquivo() -> None:
-    """Quem renomeou o perfil continua com o jogo achado, e o critério vale sem caixa."""
     com_caixa = JOGO.replace("steam_app", "Steam_App")
     caminho = _grava(_dungeons(
         "Meu Dungeons", match={"type": "criteria", "window_class": [com_caixa]}))
@@ -162,7 +153,6 @@ def test_o_alvo_e_o_criterio_e_nao_o_nome_do_arquivo() -> None:
 
 
 def test_o_perfil_que_nasceu_depois_da_passada_nao_se_troca() -> None:
-    """Pasta sem o perfil na primeira passada: a marca nasce, e o criado depois fica."""
     assert passo.passar_uma_vez() == {}
     assert _marca().exists()
     caminho = _grava(_dungeons())
@@ -173,7 +163,6 @@ def test_o_perfil_que_nasceu_depois_da_passada_nao_se_troca() -> None:
 
 
 def test_o_perfil_renomeado_e_voltado_a_personalizado_com_a_copia_apagada_fica() -> None:
-    """A cópia não é a marca: o arquivo novo, sem cópia, não é trocado de novo."""
     caminho = _grava(_dungeons())
     assert passo.passar_uma_vez() is not None
     caminho.with_name(caminho.name + passo.SUFIXO_DA_COPIA).unlink()
@@ -252,9 +241,6 @@ def _sem_o_modo(dados: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_com_a_extensao_desligada_o_aparelho_recebe_o_que_o_personalizado_dava() -> None:
-    """D-2211-O-PERFIL-DO-DUNGEONS-II-PASSA-AO-MODO-IMERSAO-UMA-VEZ, medida de 22/11: sem a extensão
-    viva a vista é a do personalizado; com a extensão viva, o efeito fixo dos gatilhos e da luz
-    cala (a vibração é da extensão, por cima)."""
     caminho = _grava(_dungeons())
     antes = perfil_no_modo(load_profile(caminho.stem), frozenset()).model_dump(mode="json")
     assert passo.passar_uma_vez() is not None
@@ -279,7 +265,6 @@ def test_o_passo_do_computador_chama_a_passada_antes_de_tudo() -> None:
 
 
 def test_a_passada_ja_feita_nao_para_o_passo_do_computador_numa_maquina_migrada() -> None:
-    """O `migrado` do computador já é verdade; a passada roda mesmo assim, uma vez."""
     assert opc.migrar_uma_vez() is not None
     assert opc.migrar_uma_vez() is None
     (config_dir() / passo.MARCA).unlink()
@@ -299,8 +284,6 @@ def test_a_falha_da_passada_nao_segura_o_computador(monkeypatch: pytest.MonkeyPa
 
 
 def _cada_controle_com_a_sua_secao() -> dict[str, Any]:
-    """A forma medida no perfil de quem usa: cada controle com gatilho, luz e vibração próprios,
-    sem `modo` escrito neles."""
     return {
         uniq: {"triggers": {"left": GATILHO, "right": GATILHO},
                "leds": {"lightbar": [10, 20, 200]},
@@ -319,8 +302,6 @@ def _folhas(dados: Any, prefixo: str = "") -> dict[str, Any]:
 
 
 def test_so_o_modo_das_tres_secoes_muda_no_arquivo_com_a_secao_de_cada_controle() -> None:
-    """Com a seção própria de cada controle (cabo e rádio, P1 a P4), o arquivo muda só nos três
-    `modo` do perfil: a seção de cada controle segue sem `modo` e com os seus valores."""
     caminho = _grava(_dungeons(controllers=_cada_controle_com_a_sua_secao()))
     antes = _folhas(_cru(caminho))
     assert passo.passar_uma_vez() == {caminho.stem: ["triggers", "leds", "rumble"]}
@@ -330,8 +311,6 @@ def test_so_o_modo_das_tres_secoes_muda_no_arquivo_com_a_secao_de_cada_controle(
 
 
 def test_cada_controle_tem_o_personalizado_desligada_e_cala_o_efeito_fixo_viva() -> None:
-    """A medida de 22/11 em cada um dos quatro controles, não só no perfil: desligada, cada um
-    recebe o que o personalizado dava; viva, o gatilho e a cor fixos de cada um calam."""
     caminho = _grava(_dungeons(controllers=_cada_controle_com_a_sua_secao()))
     antes = perfil_no_modo(load_profile(caminho.stem), frozenset()).model_dump(mode="json")
     assert passo.passar_uma_vez() is not None
@@ -357,7 +336,6 @@ def test_cada_controle_tem_o_personalizado_desligada_e_cala_o_efeito_fixo_viva()
     {"jogo": {"chave": "umu-9912410"}},
 ], ids=["ausente", "ilegível", "lista", "sem-jogo", "chave-errada"])
 def test_sem_a_receita_do_jogo_nada_passa_e_a_marca_espera(dado: Any) -> None:
-    """MORDE: receita ausente, ilegível ou sem chave; com a receita, o arranque seguinte passa."""
     if dado is None:
         _receita().unlink()
     else:
@@ -374,7 +352,6 @@ def test_sem_a_receita_do_jogo_nada_passa_e_a_marca_espera(dado: Any) -> None:
 
 
 def test_a_receita_de_outro_jogo_ao_lado_nao_passa_o_perfil_dele() -> None:
-    """Só a receita deste jogo conta: o perfil do jogo de outra receita estudada fica."""
     outra = _receita().with_name("outro-jogo-ficticio.json")
     _escreve_a_receita(outra, {"jogo": {"chave": "steam_app_9900001"}})
     deste = _grava(_dungeons())
@@ -387,7 +364,6 @@ def test_a_receita_de_outro_jogo_ao_lado_nao_passa_o_perfil_dele() -> None:
 
 
 def test_quem_ja_tem_a_marca_da_passada_nao_passa_de_novo() -> None:
-    """A marca de uma passada já feita segura a passada nova, com a receita presente."""
     _marca().parent.mkdir(parents=True, exist_ok=True)
     _marca().write_text("passada feita\n", encoding="utf-8")
     caminho = _grava(_dungeons())

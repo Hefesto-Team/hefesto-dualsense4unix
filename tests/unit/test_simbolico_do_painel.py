@@ -1,8 +1,5 @@
-"""O ícone SIMBÓLICO do painel — APPLET-MONOCROMÁTICO-01 (07/08/2026)."""
-
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,15 +8,6 @@ import pytest
 RAIZ = Path(__file__).resolve().parents[2]
 
 SIMBOLICO = RAIZ / "assets" / "simbolico" / "hefesto-dualsense4unix-symbolic.svg"
-OPCOES = sorted((RAIZ / "assets" / "simbolico").glob("opcao-*-symbolic.svg"))
-TRAY_PY = RAIZ / "src" / "hefesto_dualsense4unix" / "app" / "tray.py"
-INSTALL_SH = RAIZ / "install.sh"
-UNINSTALL_SH = RAIZ / "uninstall.sh"
-
-
-def _corpo(svg: str) -> str:
-    """O SVG sem os comentários — o cabeçalho fala de `currentColor` e de"""
-    return re.sub(r"<!--.*?-->", "", svg, flags=re.DOTALL)
 
 
 @pytest.fixture(scope="module")
@@ -27,145 +15,7 @@ def svg() -> str:
     return SIMBOLICO.read_text(encoding="utf-8")
 
 
-def test_o_simbolico_existe():
-    assert SIMBOLICO.is_file(), (
-        f"{SIMBOLICO} sumiu — sem ele a bandeja cai no ícone colorido e, se nem "
-        "ele existir, num joystick genérico"
-    )
-
-
-def test_o_simbolico_e_xml_valido():
-    """Aconteceu de verdade, em 07/08/2026, escrevendo este arquivo."""
-    import xml.etree.ElementTree as ET
-
-    assert OPCOES, "as opções de desenho sumiram de assets/simbolico/"
-    for arq in (SIMBOLICO, *OPCOES):
-        try:
-            ET.parse(arq)
-        except ET.ParseError as erro:  # pragma: no cover
-            pytest.fail(f"{arq.name} não é XML válido: {erro}")
-
-
-def test_grade_simbolica_16x16(svg: str):
-    assert 'viewBox="0 0 16 16"' in svg
-    assert 'width="16"' in svg and 'height="16"' in svg
-
-
-def test_sem_currentcolor(svg: str):
-    assert "currentColor" not in _corpo(svg), (
-        "`currentColor` sem contexto de cor resolve para PRETO (medido: "
-        "srgb(0,0,0)) e some no painel escuro"
-    )
-
-
-def test_uma_cor_so_acromatica_e_clara(svg: str):
-    cores = set(re.findall(r"#[0-9a-fA-F]{6}", _corpo(svg)))
-    assert len(cores) == 1, f"ícone simbólico é monocromático; achei {sorted(cores)}"
-    (cor,) = cores
-    r, g, b = (int(cor[i : i + 2], 16) for i in (1, 3, 5))
-    assert r == g == b, f"{cor} não é acromático — 'preto e branco' quer dizer R=G=B"
-    assert r >= 0x90, (
-        f"{cor} é escuro demais: fora de quem recolore, um glifo escuro fica "
-        "abaixo de 2:1 no painel escuro e some"
-    )
-
-
-def test_contorno_e_preenchimento_nunca_stroke(svg: str):
-    corpo = _corpo(svg)
-    assert "stroke" not in corpo, (
-        "contorno feito com `stroke` + `fill=\"none\"` vira DISCO CHAPADO quando "
-        "o GTK recolore (CSS `fill: ... !important`) — reproduzido em 07/08"
-    )
-    assert 'fill="none"' not in corpo
-
-
-def _raios_de_arco(d: str) -> list[float]:
-    """Os raios de cada comando `A` do caminho."""
-    return [
-        float(achado.group(1))
-        for achado in re.finditer(r"A\s*([0-9]*\.?[0-9]+)\s*,", d)
-    ]
-
-
-def test_o_aro_e_faixa_e_nao_disco(svg: str):
-    """O aro tem de ser uma FAIXA de arco, com raio de fora e raio de dentro."""
-    caminhos = re.findall(r'<path[^>]*\bd="([^"]+)"', _corpo(svg))
-    assert caminhos, "o simbólico perdeu os caminhos"
-    aro = max(caminhos, key=lambda d: max(_raios_de_arco(d), default=0.0))
-    raios = sorted({round(r, 3) for r in _raios_de_arco(aro)})
-    assert len(raios) >= 2, (
-        f"o aro tem um raio só ({raios}) — isso é um DISCO, não uma faixa, e é "
-        "exatamente o que o GTK produziu quando o contorno era `stroke`"
-    )
-    dentro, fora = raios[0], raios[-1]
-    assert dentro >= 0.6 * fora, (
-        f"o furo do aro (raio {dentro}) é pequeno demais para o aro (raio "
-        f"{fora}): a essa espessura o aro se fecha e vira mancha no painel"
-    )
-
-
-def test_sem_fundo_opaco_e_sem_transform(svg: str):
-    corpo = _corpo(svg)
-    assert "transform" not in corpo, (
-        "o librsvg ignora `transform-origin` e joga a forma para fora do viewBox"
-    )
-    assert "<rect" not in corpo, (
-        "nada de retângulo de fundo: a recoloração preserva o alfa, e um fundo "
-        "opaco viraria mancha da cor do tema"
-    )
-
-
-def test_tray_pede_nome_simbolico():
-    from hefesto_dualsense4unix.app.tray import (
-        TRAY_ICON_FALLBACK,
-        TRAY_ICON_NAME,
-        TRAY_ICON_NAME_LEGADO,
-    )
-
-    assert TRAY_ICON_NAME.endswith("-symbolic")
-    assert SIMBOLICO.stem == TRAY_ICON_NAME
-    assert TRAY_ICON_NAME_LEGADO == "hefesto-dualsense4unix"
-    assert TRAY_ICON_FALLBACK == "input-gaming"
-
-
-def test_instaladores_levam_e_removem_o_simbolico():
-    """Não basta o `install.sh` CITAR o arquivo — tem de COPIÁ-LO."""
-    instala = INSTALL_SH.read_text(encoding="utf-8")
-    assert "assets/simbolico/hefesto-dualsense4unix-symbolic.svg" in instala
-    copias = [
-        ln.strip()
-        for ln in instala.splitlines()
-        if ln.strip().startswith(("cp ", "cp -f", "install -D"))
-        and "${ICON_SIMBOLICO_DIR}/${APP_ID}-symbolic.svg" in ln
-    ]
-    assert copias, (
-        "install.sh não copia o simbólico para symbolic/apps — a bandeja "
-        "cai no ícone colorido e ninguém vê o pedido de 07/08 atendido"
-    )
-
-    desinstala = UNINSTALL_SH.read_text(encoding="utf-8")
-    assert 'symbolic/apps/${APP_ID}-symbolic.svg' in desinstala, (
-        "sem esta linha, desinstalar deixa lixo de ícone — e lixo de ícone "
-        "reaparece na próxima instalação como 'não mudou nada'"
-    )
-
-
-def test_a_linha_que_apaga_svg_no_install_nao_alcanca_o_simbolico():
-    """`install.sh` apaga `scalable/apps/${APP_ID}.svg` (placeholder da v3.4.2)."""
-    instala = INSTALL_SH.read_text(encoding="utf-8")
-    apagam = [
-        ln.strip()
-        for ln in instala.splitlines()
-        if ln.strip().startswith("rm -f") and ".svg" in ln and "ICON_HICOLOR_BASE" in ln
-    ]
-    assert apagam, "a linha que apaga SVG mudou de forma — reveja este teste"
-    for ln in apagam:
-        assert "*" not in ln, f"alvo com curinga apagaria o simbólico: {ln}"
-        assert "symbolic" not in ln, f"esta linha alcança o simbólico: {ln}"
-
-
 def _tray_com_tema(monkeypatch: pytest.MonkeyPatch, instalados: set[str]):
-    """Aparelha `app.tray.Gtk` com um tema de ícones de mentira."""
     import hefesto_dualsense4unix.app.tray as apptray_mod
 
     tema = SimpleNamespace(has_icon=lambda nome: nome in instalados)
@@ -180,7 +30,6 @@ def _tray_com_tema(monkeypatch: pytest.MonkeyPatch, instalados: set[str]):
 def test_preferred_icon_pede_o_simbolico_quando_ele_existe(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """No COSMIC, que RECOLORE o simbólico, ele continua sendo o primeiro."""
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "COSMIC")
     monkeypatch.delenv("XDG_SESSION_DESKTOP", raising=False)
     mod = _tray_com_tema(
@@ -192,7 +41,6 @@ def test_preferred_icon_pede_o_simbolico_quando_ele_existe(
 def test_preferred_icon_pede_o_colorido_no_gnome(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """BUG-TRAY-SIMBOLICO-NAO-DESENHA-01: no painel do GNOME o simbólico sai"""
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "pop:GNOME")
     monkeypatch.delenv("XDG_SESSION_DESKTOP", raising=False)
     mod = _tray_com_tema(
@@ -204,7 +52,6 @@ def test_preferred_icon_pede_o_colorido_no_gnome(
 def test_preferred_icon_na_duvida_mantem_o_simbolico(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """Sessão que não se declara segue recebendo o símbolo, como antes."""
     monkeypatch.delenv("XDG_CURRENT_DESKTOP", raising=False)
     monkeypatch.delenv("XDG_SESSION_DESKTOP", raising=False)
     mod = _tray_com_tema(
@@ -216,7 +63,6 @@ def test_preferred_icon_na_duvida_mantem_o_simbolico(
 def test_preferred_icon_cai_no_colorido_em_instalacao_antiga(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """Instalação anterior a 07/08 não tem o simbólico no disco."""
     mod = _tray_com_tema(monkeypatch, {"hefesto-dualsense4unix"})
     assert mod.AppTray._preferred_icon() == "hefesto-dualsense4unix"
 

@@ -25,7 +25,7 @@ SECOES = [
     ("mic", ("mic",)),
     ("sensores", ("giroscopio", "acelerometro")),
     ("movimento", ("stick_r",)),
-    ("ativacao", ("cross",)),  # (noqa-acento)
+    ("ativacao", ("cross",)),
     ("analogicos", ("stick_l",)),
 ]
 
@@ -37,15 +37,9 @@ NOME_DA_SECAO = {
     "mic": "microfone",
     "sensores": "sensores",
     "movimento": "comandos virtuais",
-    "ativacao": "ativação dos botões",  # (noqa-acento)
+    "ativacao": "ativação dos botões",
     "analogicos": "curva dos analógicos",
 }
-
-
-def _lista_das_secoes() -> str:
-    """`luz, gatilhos, vibração, alto-falante, microfone e sensores`."""
-    nomes = [NOME_DA_SECAO[campo] for campo, _pecas in SECOES]
-    return f"{', '.join(nomes[:-1])} e {nomes[-1]}" if len(nomes) > 1 else nomes[0]
 
 
 _EXTENSO = {1: "um", 2: "dois", 3: "três", 4: "quatro", 5: "cinco", 6: "seis",
@@ -267,14 +261,6 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   }
 """
 
-CABEM_NA_TIRA = 413
-
-CADEADO = ('<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">'
-           '<path d="M3.6 5.2V3.9a2.4 2.4 0 0 1 4.8 0v1.3" fill="none" '
-           'stroke="currentColor" stroke-width="1.2"/>'
-           '<rect x="2.3" y="5.2" width="7.4" height="5.4" rx="1.1" '
-           'fill="currentColor"/></svg>')
-
 
 LUPA = ('<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">'
         '<circle cx="5.2" cy="5.2" r="3.4" fill="none" stroke="currentColor" '
@@ -291,28 +277,24 @@ RECARREGA = ('<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"
 
 
 def icone_do_rotulo(gesto: str, desenho: str, dica: str, aria: str = "") -> str:
-    """Um ícone clicável no título de um bloco; a dica é `data-dica`, o `aria` é a frase longa."""
     return (f'<button type="button" class="icone-rot" '
             f'data-hef-gesto="{gesto}" data-dica="{dica}" '
             f'aria-label="{aria or dica}">{desenho}</button>')
 
 
 def icone_da_lupa() -> str:
-    """A lupa do título da tabela dos perfis. A lupa ABRE o campo, e nada mais."""
     return ('<button type="button" class="icone-rot lupa" '
             'data-dica="Procura pelo nome ou pelo jogo" '
             f'aria-label="Procurar um perfil">{LUPA}</button>')
 
 
 def campo_da_lupa() -> str:
-    """O campo que a lupa abre — fechado no desenho, e é decisão do produto."""
     return ('<input type="text" class="procura" data-hef="perfis.procura" '
             'data-hef-alvo="valor" data-hef-vivo="procurar" '
             'placeholder="procurar" aria-label="Procurar um perfil" value="">')
 
 
 def puxador(coluna: str, tabela: str) -> str:
-    """A divisa arrastável no canto direito de um `<th>`."""
     return (f'<span class="puxador" data-hef-gesto="largura-da-coluna" '
             f'data-tabela="{tabela}" data-coluna="{coluna}" data-px="0" '
             f'role="separator" aria-label="Arraste para mudar a largura da coluna"></span>')
@@ -320,7 +302,6 @@ def puxador(coluna: str, tabela: str) -> str:
 
 def cabeca(coluna: str, rotulo_visivel: str, tabela: str, classe: str = "",
            divisa: bool = True, dica: str = "Duplo clique ordena") -> str:
-    """Um `<th>` da lista de perfis: o nome, a seta da ordem e a divisa."""
     cls = f' class="{classe}"' if classe else ""
     return (f'<th{cls} data-coluna="{coluna}" data-dica="{dica}">'
             f'{rotulo_visivel}'
@@ -332,7 +313,6 @@ def cabeca(coluna: str, rotulo_visivel: str, tabela: str, classe: str = "",
 
 def marca_com_dica(classe: str, campo_estado: str, campo_frase: str,
                    miolo: str = "") -> str:
-    """O cadeado (ou o ponto) que só aparece quando o produto tem o que dizer."""
     return (f'<span class="{classe}" data-hef="{campo_estado}"'
             f' data-hef-alvo="classe">{miolo}'
             f'<span class="dica" data-hef="{campo_frase}"'
@@ -393,7 +373,6 @@ TRAVESSAO = "—"
 
 
 def opts(lista, escolhido, vazio=False, travessao=False):
-    """As opções de um `<select>` do desenho."""
     linhas = []
     if vazio:
         linhas.append('                <option value="" disabled selected>—</option>')
@@ -413,7 +392,6 @@ _RESUMO_DA_MIRA_NA_CENA = _resumo_da_mira(_mira_de_nascenca()) or ""
 
 
 def _celula_de_agora(c, campo, agora):
-    """`(aceso, não_diz, dica)` de uma célula do cenário `AGORA`."""
     valor = agora.get(campo, "sim")
     if valor == NAO_DIZ:
         return False, True, DICA_DO_NAO_DIZ
@@ -422,7 +400,6 @@ def _celula_de_agora(c, campo, agora):
 
 
 def linha_do_controle(c, tem=None, uniq=None, agora=None):
-    """Uma linha da tabela de baixo: o controle e o que é só dele."""
     na_mesa = c.get("conectado", True)
     tem = GUARDA[c["pref"]] if tem is None else tem
     agora = AGORA.get(c["pref"], {}) if agora is None else agora
@@ -456,15 +433,6 @@ def linha_do_controle(c, tem=None, uniq=None, agora=None):
 
 
 def linha_do_perfil(nome, criado, modificado, ativo, dica="", escolhido=False):
-    """Uma linha da lista de perfis salvos, a MESMA para o mockup e para a viva.
-
-    O dono da forma é este gerador; a linha viva (`a10_perfis._linha_da_lista`) a repete e uma
-    régua compara as duas caractere a caractere. O clique em QUALQUER célula sobe até a `<tr>`
-    (`data-hef-gesto="selecionar"`), que ativa o perfil e o abre no editor. O nome viaja no
-    `data-hef-perfil`, não no texto. `escolhido` é a linha aberta no editor e sai sempre em
-    `aria-selected` (`true` ou `false`), para o `<tbody>` assentar a cada tique. O parâmetro
-    `dica` fica por compatibilidade: a dica da linha é fixa e nasce em `data-dica`.
-    """
     return (f'                <tr tabindex="0" data-dica="Clique: ativa e abre no editor" '
             f'class="{"ativo" if ativo else ""}" '
             f'data-hef-perfil="{nome}" data-hef-gesto="selecionar" '
@@ -475,7 +443,6 @@ def linha_do_perfil(nome, criado, modificado, ativo, dica="", escolhido=False):
 
 
 def botao_do_alvo(valor, rotulo_visivel, dica):
-    """Um dos quatro botões de «Aplicar em»; só o do jogo nasce aceso (a classe `on`)."""
     ligado = ' class="on"' if valor == "jogos" else ""
     return (f'                  <button{ligado} '
             f'data-hef="editor.alvo.{valor}" data-hef-alvo="classe" data-hef-classe="on" '
@@ -484,7 +451,6 @@ def botao_do_alvo(valor, rotulo_visivel, dica):
 
 
 def opcoes_do_quando():
-    """O `<select>` de «Quando»: o travessão (sem momento) e os sete momentos, em três grupos."""
     grupos = [f'                  <option value="{TRAVESSAO}" disabled selected>{TRAVESSAO}</option>']
     for nome_do_grupo, itens in MOMENTOS_DO_DESENHO:
         grupos.append(f'                  <optgroup label="{nome_do_grupo}">'
@@ -494,11 +460,9 @@ def opcoes_do_quando():
 
 
 def item_da_ordem(nome, posicao, ativo):
-    """Um `<li>` de «Qual vale primeiro»: o mesmo que `a10_perfis._html_da_ordem` escreve."""
     return (f'                  <li class="{"ativo" if ativo else ""}" draggable="true" tabindex="0" '
             f'data-hef-gesto="editor.ordem" data-hef-perfil="{nome}">'
             f'<span class="pos">{posicao}</span><span class="pega">⋮⋮</span>{nome}</li>')
-
 
 
 CAMPO_DA_RAZAO_DO_ATIVAR = "perfis.ativar-razao"
@@ -508,13 +472,6 @@ ATIVAR = botao_cinza("Ativar", CAMPO_DA_RAZAO_DO_ATIVAR, tom="verde",
 
 
 def servico_parado(html):
-    """A cena do serviço parado, derivada do desenho normal: o que o produto escreve.
-
-    O topo leva `data-servico="parado"` (some a contagem, D-2010-O-SERVICO-PARADO-NAO-GANHA-FRASE) e
-    o nome do perfil fica no travessão, que é o «nada está valendo» do topo; nenhuma linha da lista
-    nem da ordem fica verde de VALENDO. O Ativar segue verde e clicável: um clique religa o serviço e
-    troca o perfil, e o clique na linha faz o mesmo. Sem frase nova na tela.
-    """
     trocas = (
         ('data-servico="de-pe"', 'data-servico="parado"'),
         ('<tr tabindex="0" data-dica="Clique: ativa e abre no editor" class="ativo" ',
@@ -1016,7 +973,6 @@ LEGENDA = '''<div class="nota">
 '''
 
 def _conferir(html: str) -> None:
-    """Lê o HTML que acabou de sair e reprova se uma decisão do produto cair."""
     falhas = []
 
     def exigir(cond, queixa):
@@ -1463,7 +1419,7 @@ def _conferir(html: str) -> None:
            "a tabela voltou a `table-layout:auto` — nele a `width` é SUGESTÃO, "
            "e a largura que o usuário arrastar é reescrita pelo navegador no próximo "
            "repinte. Está medido neste arquivo desde 31/08: `.tab .pri` dizia "
-           "46px e o Chrome media 86px")  # (noqa-acento)
+           "46px e o Chrome mediu 86px")
     exigir(html.count('<col data-coluna=') == 5,
            "não são 5 `<col>` nas duas tabelas — o `<colgroup>` é quem carrega "
            "a largura, e é o único elemento da tabela que o `blocos` do piloto "

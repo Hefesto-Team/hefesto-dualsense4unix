@@ -1,10 +1,3 @@
-"""O motor de um controle de fora pelo nó evdev dele: o ``FF_RUMBLE`` do kernel.
-
-D-3010-OS-EXTERNOS-GANHAM-CONTROLE-VIRTUAL: o Pro Controller e o 8BitDo não têm handle no
-backend do DualSense, e o rumble que o jogo escreve no pad virtual deles chega ao aparelho
-pelo nó que o leitor do co-op já tem aberto. O ``hid-nintendo`` registra o ``ff-memless``, em
-que ``replay.length`` zero é «até o próximo pedido»; o efeito sai sozinho quando o nó fecha.
-"""
 from __future__ import annotations
 
 import threading
@@ -16,20 +9,16 @@ logger = get_logger(__name__)
 
 
 def motor_em_16_bits(valor: int) -> int:
-    """O motor de 0 a 255 na escala de 16 bits do ``ff_rumble_effect``."""
     return max(0, min(255, int(valor))) * 257
 
 
 class MotorDoNo:
-    """O rumble no nó que o leitor tem aberto agora, com um efeito só, reaproveitado."""
-
     def __init__(self, leitor: Any) -> None:
         self._leitor = leitor
         self._lock = threading.Lock()
         self._efeito: tuple[Any, int] | None = None
 
     def vibrar(self, fraco: int, forte: int) -> bool:
-        """O par de motores (0 a 255); ``(0, 0)`` para o efeito em curso."""
         dev = getattr(self._leitor, "_active_dev", None)
         if dev is None:
             return False

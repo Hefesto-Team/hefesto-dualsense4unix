@@ -1,5 +1,3 @@
-"""A report_thread sai antes de o handle fechar — A-REPORT-THREAD-SAI-ANTES-DO-HANDLE-FECHAR-01."""
-
 from __future__ import annotations
 
 import threading
@@ -22,7 +20,6 @@ FOLGA = 0.35
 
 
 def _report_do_radio(*, botao_do_mic: bool = False) -> bytes:
-    """Um `0x31` de estado, com CRC (78 bytes: o tamanho do report do rádio)."""
     corpo = bytearray(prr.INPUT_REPORT_BT_SIZE)
     corpo[0] = prr.INPUT_REPORT_BT
     if botao_do_mic:
@@ -33,8 +30,6 @@ def _report_do_radio(*, botao_do_mic: bool = False) -> bytes:
 
 
 class _No:
-    """O `hid_device` de UM nó: o que o kernel entrega e quem está no C agora."""
-
     def __init__(self) -> None:
         self.cond = threading.Condition()
         self.fila: deque[bytes] = deque()
@@ -51,7 +46,6 @@ class _No:
         self.preso_no_write = threading.Event()
 
     def soltar(self, report: bytes | None = None) -> None:
-        """O kernel solta o `read`: com um report, ou tirando o nó."""
         with self.cond:
             if report is None:
                 self.saiu = True
@@ -76,8 +70,6 @@ def _exigir(dev: Any) -> _No:
 
 
 class _CDoHidapi:
-    """`hid.c` do Linux no que o handle usa; o `hid_close` NÃO acorda ninguém."""
-
     def __init__(self) -> None:
         self.ffi = hidapi_do_wrapper.ffi
 
@@ -134,8 +126,6 @@ class _CDoHidapi:
 
 
 class _Diario:
-    """O `logger` do backend, com os campos de cada linha."""
-
     def __init__(self) -> None:
         self.linhas: list[tuple[str, dict[str, Any]]] = []
 
@@ -159,7 +149,6 @@ class _Ensaio:
         monkeypatch.setattr(bp, "logger", self.diario)
 
     def device(self, no: _No) -> Any:
-        """Um `hidapi.Device` DE VERDADE sobre o nó de mentira."""
         self.nos.append(no)
         dev = hidapi_do_wrapper.Device.__new__(hidapi_do_wrapper.Device)
         dev._device = no
@@ -167,7 +156,6 @@ class _Ensaio:
         return dev
 
     def handle(self, no: _No, *, path: bytes = b"/dev/hidraw9") -> bp._PinnedPyDualSense:
-        """O handle de produção, montado como o `init()` o deixa."""
         h = bp._PinnedPyDualSense(path, is_edge=False)
         h.device = self.device(no)
         h.is_edge = False
@@ -212,7 +200,6 @@ def ensaio(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Ensaio]:
 
 
 def _preso_no_read(ensaio: _Ensaio, no: _No) -> tuple[bp._PinnedPyDualSense, threading.Thread]:
-    """Um handle com a thread de produção DENTRO do `read`, que o kernel segura."""
     no.segurar_read = True
     h = ensaio.handle(no)
     t = ensaio.subir(h)
@@ -227,7 +214,6 @@ def _cronometrar(fn: Any) -> float:
 
 
 def test_o_handle_so_fecha_depois_que_a_thread_sai(ensaio: _Ensaio) -> None:
-    """A thread presa no `read`; `close()` volta no teto e NÃO fecha por cima da thread."""
     no = _No()
     h, t = _preso_no_read(ensaio, no)
 
@@ -249,7 +235,6 @@ def test_o_handle_so_fecha_depois_que_a_thread_sai(ensaio: _Ensaio) -> None:
 
 
 def test_o_aviso_diz_onde_a_thread_estava(ensaio: _Ensaio) -> None:
-    """O `report_thread_nao_encerrou` traz o nó, os segundos e ONDE a thread está."""
     no = _No()
     h, _t = _preso_no_read(ensaio, no)
 
@@ -265,7 +250,6 @@ def test_o_aviso_diz_onde_a_thread_estava(ensaio: _Ensaio) -> None:
 
 
 def test_depois_do_sinal_o_report_que_chega_e_jogado_fora(ensaio: _Ensaio) -> None:
-    """O kernel solta o `read` com um REPORT (o dedo no botão do microfone)."""
     no = _No()
     no.fila.append(_report_do_radio())
     h = ensaio.handle(no)
@@ -300,7 +284,6 @@ def test_depois_do_sinal_o_report_que_chega_e_jogado_fora(ensaio: _Ensaio) -> No
 def test_o_escritor_avulso_fecha_ao_sair_e_o_close_nao_espera_por_ele(
     ensaio: _Ensaio,
 ) -> None:
-    """Um `hid_write` avulso preso (um USB lento); a `report_thread` já saiu."""
     no = _No()
     h = ensaio.handle(no)
     h.report_thread = None
@@ -352,7 +335,6 @@ def _mesa_presa(
 def _os_que_sairam_param_e_fecham(
     ensaio: _Ensaio, nos: list[_No], handles: list[bp._PinnedPyDualSense]
 ) -> None:
-    """Todo handle que saiu recebeu o sinal, e fecha quando o «kernel» o solta."""
     assert all(h.ds_thread is False for h in handles), "um handle saiu sem o sinal"
     for no in nos:
         no.soltar(_report_do_radio())
@@ -366,7 +348,6 @@ def _os_que_sairam_param_e_fecham(
 
 
 def test_os_quatro_presos_param_num_teto_so(ensaio: _Ensaio) -> None:
-    """`disconnect()` com os quatro presos no `read` volta em < 1,5 x o teto."""
     ctl, nos, handles = _mesa_presa(ensaio, 4)
 
     gasto = _cronometrar(ctl.disconnect)
@@ -378,7 +359,6 @@ def test_os_quatro_presos_param_num_teto_so(ensaio: _Ensaio) -> None:
 
 
 def test_os_dois_que_saem_no_hotplug_pagam_um_teto(ensaio: _Ensaio) -> None:
-    """O `_close_handles` com duas chaves saindo, idem."""
     ctl, nos, handles = _mesa_presa(ensaio, 4)
     ficam = {"aabbcc0000a0", "aabbcc0000a1"}
 
@@ -414,8 +394,6 @@ def _find_device_de_mentira(
 def test_pelo_open_one_a_thread_e_daemon_e_tem_o_nome_do_no(
     ensaio: _Ensaio, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """O `init()` dentro do `_runner` do `_open_one` de produção. O transporte vem do barramento
-    do nó, e o controle ainda calado abre (O-CONTROLE-ABRE-SEM-ESPERAR-O-PRIMEIRO-REPORT-01)."""
     pasta = tmp_path / "hidraw" / "hidraw5" / "device"
     pasta.mkdir(parents=True)
     (pasta / "uevent").write_text("HID_ID=0005:0000054C:00000CE6\n", encoding="utf-8")
@@ -437,7 +415,6 @@ def test_pelo_open_one_a_thread_e_daemon_e_tem_o_nome_do_no(
 def test_por_uma_thread_que_nao_e_daemon_a_report_thread_segue_daemon(
     ensaio: _Ensaio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Um `init()` chamado de uma thread NÃO-daemon (um ensaio, um teste)."""
     _find_device_de_mentira(ensaio, monkeypatch)
     h = bp._PinnedPyDualSense(b"/dev/hidraw6", is_edge=False)
     quem_inicia = threading.Thread(target=h.init, daemon=False)
@@ -452,7 +429,6 @@ def test_por_uma_thread_que_nao_e_daemon_a_report_thread_segue_daemon(
 
 
 def test_com_o_controle_falando_o_close_fecha_na_hora_sem_aviso(ensaio: _Ensaio) -> None:
-    """(a) A thread vê o sinal, o `close()` fecha ele mesmo e não há aviso."""
     no = _No()
     h = ensaio.handle(no)
     t = ensaio.subir(h)
@@ -473,7 +449,6 @@ def test_com_o_controle_falando_o_close_fecha_na_hora_sem_aviso(ensaio: _Ensaio)
 
 
 def test_a_queda_do_radio_sai_limpa_e_o_close_nao_avisa(ensaio: _Ensaio) -> None:
-    """(b) O kernel tira o nó ANTES: o `read` volta erro com o `_device` de pé."""
     no = _No()
     h, t = _preso_no_read(ensaio, no)
 

@@ -1,4 +1,3 @@
-"""A aba Navegação do todo: cada botão do controle com o que faz no computador."""
 import csv
 import pathlib
 import re
@@ -81,7 +80,6 @@ PADRAO_DO_PONTE = f"molde:{MOLDES_DE_PERFIL[0].chave}"
 
 
 def gl_de(pid):
-    """O arquivo de glifo daquela peça, pela coluna `glifo` do mapa."""
     g = PECAS[pid]["glifo"]
     if g == "-":
         raise SystemExit(f"ERRO: a peça '{pid}' não tem glifo em pecas-do-dualsense.csv")
@@ -89,7 +87,6 @@ def gl_de(pid):
 
 
 def nome_de(pid):
-    """O nome curto da peça, lido do mapa."""
     p = PECAS[pid]
     if len(p["nome"]) <= 8:
         return p["nome"]
@@ -100,7 +97,6 @@ def nome_de(pid):
 
 
 def dir_de(pid):
-    """A direção do d-pad, do `nome` do mapa: «D-pad cima» vira «cima»."""
     return PECAS[pid]["nome"].split()[-1].lower()
 
 
@@ -111,12 +107,10 @@ if not _nota or not all(p in _nota.group(1) for p in ("esquerd", "direit", "cent
 
 
 def _rot(txt):
-    """O qualificador ao lado do glifo, como o desenho o escreve."""
     return f'<span class="rot-gl">{txt[:1].upper()}{txt[1:]}</span>'
 
 
 def _um(pid, rot=None, nm=None, tam=18):
-    """Um glifo do mapa, com o nome ao lado quando ele não se lê sozinho."""
     g = glifo(gl_de(pid), tam=tam)
     if nm is None:
         nm = PECAS[pid]["regiao"] not in ("face", "direcional")
@@ -133,7 +127,6 @@ _PADRAO_DOS_BOTOES = {b: rotulo_da_acao(a) for b, a in _padrao_dos_botoes().item
 
 
 def drop(grupos, escolhido, gesto="", linha="", campo="", classe="campo-linha"):
-    """Um `<select>` de grupos; o `campo` é o endereço que o piloto pinta."""
     partes = []
     for rot, ops in grupos:
         op = "".join(f'<option{" selected" if o == escolhido else ""}>{o}</option>' for o in ops)
@@ -145,14 +138,12 @@ def drop(grupos, escolhido, gesto="", linha="", campo="", classe="campo-linha"):
 
 
 def simples(ops, escolhido, gesto, campo, dica):
-    """Um `<select>` de opções planas, com gesto e endereço de pintura."""
     op = "".join(f'<option{" selected" if o == escolhido else ""}>{o}</option>' for o in ops)
     return (f'<select class="campo-linha" data-gesto="{gesto}" data-campo="{campo}"'
             f' data-hef-alvo="valor" data-dica="{dica}">{op}</select>')
 
 
 def trilho(valor, minimo, maximo, gesto, dica):
-    """Uma velocidade como barra arrastável, com o número ao lado (um endereço só)."""
     return (f'<div class="campo-num" data-dica="{dica}">'
             f'<input class="trilho" type="range" min="{minimo}" max="{maximo}" step="1"'
             f' value="{valor}" data-gesto="{gesto}" data-campo="{gesto}" data-hef-alvo="valor">'
@@ -194,11 +185,6 @@ TOQUE_DO_TOUCHPAD = (f'<select class="campo-linha" disabled data-dica="{DICA_DO_
 
 
 def _grupos_do_ps():
-    """A lista da linha PS, o dono único do PS sozinho (N8, 16/10/2026).
-
-    O ato do computador (o que a linha «PS» dos gestos fazia) e o que o PS digita numa lista só:
-    os grupos do gesto primeiro, as teclas depois, e um «— Nada —» no fim, que cala os dois.
-    """
     juntos = []
     for grupo, ops in [*ACOES_GESTO, *ACOES_DO_PS]:
         if not grupo:
@@ -240,7 +226,6 @@ _PECA_DA_ESCOLHA = {"create": "share", "l3": "stick_l", "r3": "stick_r"}
 
 
 def drop_do_gesto(chave, faz):
-    """A lista de UM gesto, com o endereço de leitura e o de pintura."""
     lista = drop(ACOES_GESTO, faz, gesto="acao-do-gesto", linha=chave,
                  campo=PREFIXO_DO_GESTO + chave)
     rotulo = _acoes_do_gesto.rotulo(_acoes_do_gesto.SCRIPT)
@@ -250,7 +235,7 @@ def drop_do_gesto(chave, faz):
 
 def linha_combo(n, pecas, faz):
     chave = _GESTO_DA_LINHA[n]
-    vale = "sim" if _acoes_do_gesto.de_fabrica(chave) else "nao"  # (noqa-acento)
+    vale = "sim" if _acoes_do_gesto.de_fabrica(chave) else "nao"
     nomes = [glifo(gl_de(p), tam=18) if p == "ps" else _um(p) for p in pecas]
     combo = ' <span class="mais">+</span> '.join(nomes)
     return (f'<tr class="g g{n}" data-vale="{vale}" data-campo="{PREFIXO_DA_VALIDADE}{chave}"'
@@ -263,14 +248,9 @@ def linha_combo(n, pecas, faz):
 
 
 def _escolha_do_gesto():
-    """«+ Gesto»: um botão por candidato, só com o glifo; o usado e o proibido ficam indisponíveis.
-
-    O nome da peça vai para a dica: ao lado do glifo, numa casa de 34 px, ele vazava sobre os
-    vizinhos e para fora da caixa (o «Share» por cima do «Options», o «R1» fora da caixa).
-    """
     botoes = []
     for b in _acoes_do_gesto.BOTOES_DA_ESCOLHA:
-        livre = "sim" if _acoes_do_gesto.botao_livre(None, b) else "nao"  # (noqa-acento)
+        livre = "sim" if _acoes_do_gesto.botao_livre(None, b) else "nao"
         peca = _PECA_DA_ESCOLHA.get(b, b)
         endereco = ("" if b in _acoes_do_gesto.BOTOES_PROIBIDOS else
                     f' data-campo="{PREFIXO_DA_LIBERDADE}{b}" data-hef-alvo="atributo"'
@@ -285,7 +265,6 @@ def _escolha_do_gesto():
 
 
 def _seg(gesto, campo, aria, itens, ligado, classe=""):
-    """Um seletor de botões: o clique manda o `value`, a pintura acende o que vale."""
     botoes = []
     for valor, rotulo, dica in itens:
         aceso = valor == ligado
@@ -300,7 +279,6 @@ def _seg(gesto, campo, aria, itens, ligado, classe=""):
 
 
 def _pilulas(gesto, aria, itens, acesas):
-    """Os interruptores de «Permitir navegação»: cada pílula liga e desliga sozinha."""
     botoes = []
     for valor, rotulo, dica in itens:
         aceso = valor in acesas
@@ -339,7 +317,7 @@ OPCOES = "\n".join([
     _op("Na Steam", _seg(
         "na-steam", "na-steam", "Na Steam",
         [("big-picture", "Big Picture", "A Steam abre no Big Picture"),
-         ("padrao", "Steam padrão", "A Steam navega como está, sem o Big Picture")],  # (noqa-acento)
+         ("padrao", "Steam padrão", "A Steam navega como está, sem o Big Picture")],
         "big-picture"),
         " com-steam"),
     _op("Perfil jogo - navegação", _perfil_de_ponto(), " do-hefesto"),
@@ -458,7 +436,6 @@ SCRIPT = """<script>
 
 
 def _ac(rotulo, controle, dica="", sem_motor=False):
-    """Uma linha da janela. A que o motor não atende fica apagada e inerte, com a dica."""
     if sem_motor:
         return (f'<div class="ac2" style="opacity:.4" data-dica="{dica}"><span class="ac2-rot">{rotulo}</span>'
                 f'<span class="ac2-ctl" inert>{controle}</span></div>')
@@ -468,7 +445,6 @@ def _ac(rotulo, controle, dica="", sem_motor=False):
 
 
 def _ac_vivo(gesto, campo, valor, endereco, quando=None, atributo="aria-pressed"):
-    """Os atributos de um botão da janela: o gesto, o ajuste, o valor e o endereço da pintura."""
     marca = f' data-hef-quando="{quando}"' if quando is not None else ""
     return (f'data-gesto="{gesto}" data-ac="{campo}" data-v="{valor}" data-campo="{endereco}" '
             f'data-hef-alvo="classe"{marca} data-hef-atributo="{atributo}"')
@@ -787,7 +763,6 @@ html.alvos-24 input[type=range]{height:24px}
 
 
 def _conferir(doc):
-    """O gerador confere o que a tela promete antes de escrever."""
     falhas = []
 
     def exigir(cond, msg):

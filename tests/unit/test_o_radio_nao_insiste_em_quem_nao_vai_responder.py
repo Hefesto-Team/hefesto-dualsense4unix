@@ -1,12 +1,3 @@
-"""O rádio não insiste em quem não vai responder.
-
-D-2511-O-RADIO-NAO-INSISTE-EM-QUEM-NAO-VAI-RESPONDER (25/11/2026). Num BlueZ sem o sinal
-``Device1.Disconnected`` toda saída chega sem razão; o religador só chama de volta a saída sem
-razão se o BlueZ entrega a razão (o dono viu o sinal) ou se o controle estava em uso (botão
-mexido há pouco e o PS solto). A faxina pergunta à ponte privilegiada pelo impedimento do
-``esquecer`` e só pergunta de novo quando a firma da ponte muda. TUDO É DE MENTIRA: o BlueZ, o
-relógio e a ponte são dublês, e a suíte nunca chega ao sudo.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -25,8 +16,6 @@ VOLTAS_DE_UMA_JANELA = 700
 
 
 class _Ponte:
-    """A ponte privilegiada de mentira: responde o impedimento e conta as perguntas."""
-
     def __init__(self, motivos: list[str]) -> None:
         self.motivos = motivos
         self.perguntas = 0
@@ -92,7 +81,6 @@ def _ler(dono: bd.DonoVivo, botoes: set[str], aparelho: str = VERMELHO) -> None:
 def test_a_saida_sem_razao_de_controle_parado_nao_e_chamada_de_volta(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
 ) -> None:
-    """D-2511-O-RADIO-NAO-INSISTE-EM-QUEM-NAO-VAI-RESPONDER: o controle parado não é chamado."""
     mundo.pareado(SALA, VERMELHO, conectado=True)
     central = _central(dono, mundo, relogio)
     _ler(dono, set())
@@ -177,7 +165,6 @@ def test_a_saida_com_razao_de_queda_segue_chamando_o_controle_parado(
 def test_o_bluez_que_ja_mandou_a_razao_a_entrega_a_cada_saida(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
 ) -> None:
-    """Visto o sinal numa saída, a saída sem razão de outro controle volta a ser queda."""
     mundo.pareado(SALA, VERMELHO, conectado=True)
     mundo.pareado(SALA, AZUL, conectado=True)
     central = _central(dono, mundo, relogio)
@@ -196,7 +183,6 @@ def test_a_faxina_pergunta_a_ponte_uma_vez_e_nao_tenta_o_esquecer_sem_a_regra(
     diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Dez voltas da faxina sem a regra do sudo: uma pergunta à ponte e nenhum ``esquecer``."""
     esquecidos: list[tuple[str, str]] = []
 
     def esquecer(adaptador: str, aparelho: str) -> tuple[bool, str]:

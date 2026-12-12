@@ -1,11 +1,3 @@
-"""ATIVAR-O-PERFIL-NAO-RODA-O-PACTL-NO-LACO-01.
-
-O volume do microfone do perfil (a fonte no grafo do som e o ``pactl set-source-volume``) sai do fio
-de quem ativa: o laço segue atendendo com o ``pactl`` dormindo, e o volume que fica é o da última
-ativação, de cada controle.
-
-Endereços de rádio: a faixa SINTÉTICA da casa (``aa:bb:cc``).
-"""
 from __future__ import annotations
 
 import asyncio
@@ -27,8 +19,6 @@ _P2 = "aa:bb:cc:00:00:02"
 
 
 class _PactlLento:
-    """O ``pactl`` trocado por um que dorme ``DORME_S``; anota o fio e o volume de cada chamada."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, dorme_s: float = DORME_S) -> None:
         from hefesto_dualsense4unix.integrations import audio_control
 
@@ -56,7 +46,6 @@ def pactl(monkeypatch: pytest.MonkeyPatch) -> _PactlLento:
 
 
 def _servidor(tmp_path: Path) -> Any:
-    """O ``Daemon`` e o ``IpcServer`` do produto, com o applier de microfone de verdade."""
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
     from hefesto_dualsense4unix.profiles.manager import ProfileManager

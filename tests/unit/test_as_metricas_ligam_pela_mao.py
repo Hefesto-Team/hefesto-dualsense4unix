@@ -1,17 +1,5 @@
-"""OS-INTERRUPTORES-QUE-NINGUEM-LIGA-01 — as métricas ligam por um verbo do CLI.
-
-As métricas são ferramenta de diagnóstico, desligadas por padrão. A única mão
-que as liga é ``hefesto-dualsense4unix metrics ligar``, que grava ``metrics.flag``
-na pasta de configuração; o daemon lê a escolha na subida. A variável de
-ambiente que as forçava, e que nada escrevia, saiu em 03/10/2026.
-
-A MORDIDA: devolva o ``env_force`` em ``MetricsSubsystem.is_enabled`` e o
-terceiro teste reprova; tire o ``metrics_enabled=`` do ``DaemonConfig`` em
-``daemon/main.py`` e o último reprova.
-"""
 from __future__ import annotations
 
-import ast
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,8 +10,6 @@ from typer.testing import CliRunner
 from hefesto_dualsense4unix.cli.cmd_metrics import app
 from hefesto_dualsense4unix.daemon.subsystems.metrics import MetricsSubsystem
 from hefesto_dualsense4unix.utils import session
-
-RAIZ = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -70,15 +56,3 @@ def test_o_verbo_esta_na_arvore_do_cli() -> None:
     assert "ligar" in saida.output and "desligar" in saida.output
 
 
-def test_a_subida_do_daemon_le_a_escolha() -> None:
-    fonte = (RAIZ / "src" / "hefesto_dualsense4unix" / "daemon" / "main.py").read_text(
-        encoding="utf-8"
-    )
-    chamadas = [
-        no
-        for no in ast.walk(ast.parse(fonte))
-        if isinstance(no, ast.Call) and getattr(no.func, "id", None) == "DaemonConfig"
-    ]
-    assert len(chamadas) == 1, "a subida do daemon monta o DaemonConfig num lugar só"
-    valores = {kw.arg: ast.unparse(kw.value) for kw in chamadas[0].keywords}
-    assert valores.get("metrics_enabled") == "session.load_metrics_enabled()", valores

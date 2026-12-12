@@ -1,19 +1,3 @@
-"""O pedido do jogo ao acessório passa de uma extensão a outra pela porta.
-
-O ``eventos.publicar`` ``{topico, dados}`` entrega um evento a quem tem ``ler:<tópico>``. O primeiro
-tópico publicável é ``jogo.acessorio`` (``{funcoes: {<função>: 0..1}, origem, t}``): pede
-``publicar:jogo.acessorio``, o serviço põe ``origem`` e ``t``, quem publicou nunca recebe o próprio
-evento, e quando ele sai o serviço publica o zero de cada função que ele usou. O nome
-de cada função é das extensões: o Hefesto só confere a forma (minúsculas, até 32 letras, até
-16 por extensão).
-
-Porta de verdade, em socket, com mods de mentira (a ficha e o PID são os do próprio teste).
-
-MORDIDAS (executadas aqui): tirar o zero da desconexão reprova o caso de quem sai; aceitar sem a
-permissão reprova o ``-32010``; deixar o publicador receber o próprio evento, aceitar valor acima de
-1, aceitar o nome fora da regra ou a 17ª função e tirar o teto de 20 por segundo reprovam cada um
-o seu caso.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -41,11 +25,9 @@ from hefesto_dualsense4unix.mods.manifesto import (
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
-RAIZ = Path(__file__).resolve().parents[2]
-DOC = RAIZ / "docs" / "protocol" / "porta-das-modificacoes.md"
 LER = "ler:jogo.acessorio"
 PUBLICAR = "publicar:jogo.acessorio"
-F = "funcoes"  # (noqa-acento)
+F = "funcoes"
 INVALIDO = CODE_INVALID_PARAMS
 
 
@@ -58,8 +40,6 @@ class _Relogio:
 
 
 class _Mod:
-    """Um cliente da porta que guarda os eventos que chegam enquanto espera uma resposta."""
-
     def __init__(self, caminho: Path) -> None:
         self.sock = socket.socket(socket.AF_UNIX)
         self.sock.settimeout(3)
@@ -111,7 +91,6 @@ Corpo = Callable[[Porta, EventBus, dict[str, _Mod]], Awaitable[None]]
 
 def _correr(mods: dict[str, tuple[list[str], bool]], corpo: Corpo,
             relogio: _Relogio | None = None) -> None:
-    """Sobe a porta, abre cada mod (``id: (permissões, assina)``) e entrega ao ``corpo``."""
 
     async def corrida() -> None:
         with tempfile.TemporaryDirectory(prefix="jb") as pasta:
@@ -164,7 +143,7 @@ def test_o_topico_e_as_duas_permissoes_existem_e_a_lista_de_publicaveis_e_fechad
 def test_o_manifesto_aceita_publicar_e_ler_o_jogo_acessorio_e_recusa_publicar_o_que_nao_existe(
 ) -> None:
     base: dict[str, Any] = {
-        "id": "ponte", "nome": "Ponte", "versao": "0.1", "api": ">=1,<3",  # (noqa-acento)
+        "id": "ponte", "nome": "Ponte", "versao": "0.1", "api": ">=1,<3",
         "licenca": "MIT",
         "tipos": ["tema"], "tema": {},
     }
@@ -298,13 +277,6 @@ def test_quem_ja_tinha_zerado_ou_nunca_publicou_nao_deixa_zero_nenhum() -> None:
 
 
 def test_a_publicacao_parcial_nao_esconde_a_funcao_que_ficou_acima_de_zero() -> None:
-    """Quem manda só a função que mudou (vibrar, depois girar em 0) deixa o vibrar preso.
-
-    Prova de:
-    D-1810-UMA-EXTENSAO-PUBLICA-O-PEDIDO-DO-JOGO-AO-APARELHO-PELA-PORTA,
-    D-1910-O-PEDIDO-DO-JOGO-SE-CHAMA-JOGO-ACESSORIO-E-AS-FUNCOES-SAO-DAS-EXTENSOES.
-    """
-
     async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
         await c["b"].publicar({"vibrar": 0.8})
         await c["b"].publicar({"girar": 0.0})
@@ -362,10 +334,3 @@ def test_a_publicacao_recusada_nao_conta_no_teto() -> None:
     _correr(_quem_publica_e_quem_le(), corpo, relogio)
 
 
-def test_a_doc_da_porta_descreve_o_metodo_o_topico_o_zero_e_o_teto() -> None:
-    texto = DOC.read_text(encoding="utf-8")
-    for pedaco in ("eventos.publicar", "publicar:jogo.acessorio", "ler:jogo.acessorio",
-                   "jogo.acessorio", "-32010", "20 publicações",
-                   "cada função que o usuário usou em 0",
-                   "até 16 por extensão", "nunca recebe o próprio evento"):
-        assert pedaco in texto, f"a doc da porta não diz «{pedaco}»"

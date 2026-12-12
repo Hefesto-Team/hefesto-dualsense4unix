@@ -1,13 +1,3 @@
-"""Registro de identidade MAC→lugar na fila: o "Controle N" estável de cada DualSense.
-
-A identidade é o endereço (12 hex, igual no USB e no BT) e o que se grava dele é o LUGAR NA FILA
-(``rank``); a POSIÇÃO NA MESA é 1..N entre quem está presente, derivada a cada consulta
-(``slot_for``) e nunca persistida. O número segue a ORDEM DE CHEGADA do momento, e dentro da
-sessão ninguém expira. UMA fila só (``controllers.json``), dividida com o registro dos externos;
-locks na ordem ``ControllerIdentityRegistry._lock`` -> ``ExternalIdentityRegistry._lock`` ->
-``CONTROLLERS_FILE_LOCK``. Não fala com o aparelho.
-A razão de cada regra: ``docs/research/o-porque-dos-modulos.md``, seção «identity».
-"""
 from __future__ import annotations
 
 import contextlib
@@ -51,7 +41,6 @@ JANELA_MESA_ESTAVEL_SEC = 4.0
 
 
 def prazo_do_lugar_guardado() -> float:
-    """Por quanto tempo o lugar de quem saiu fica guardado — O-ASSENTO-GUARDADO-NAO-ANDA-01."""
     from hefesto_dualsense4unix.core.backend_pydualsense import PRIMARIO_RESERVA_SEC
 
     return float(PRIMARIO_RESERVA_SEC)
@@ -74,7 +63,6 @@ CONTROLLERS_FILE_LOCK = threading.Lock()
 
 
 def _read_boot_id() -> str | None:
-    """boot_id do kernel — identifica ESTE boot da máquina (None se ilegível)."""
     try:
         with open("/proc/sys/kernel/random/boot_id", encoding="utf-8") as fh:
             value = fh.read().strip()
@@ -84,7 +72,6 @@ def _read_boot_id() -> str | None:
 
 
 def _read_machine_id() -> str | None:
-    """machine-id do host (None se ilegível) — 2º degrau da âncora (R-23)."""
     for caminho in _MACHINE_ID_PATHS:
         try:
             with open(caminho, encoding="utf-8") as fh:
@@ -97,33 +84,6 @@ def _read_machine_id() -> str | None:
 
 
 def order_entries(data: Any) -> list[tuple[str, str, int]]:
-    """Entradas ``(endereço, kind, rank)`` da fila do arquivo, por rank (NUM-01).
-
-    FONTE ÚNICA de leitura do campo :data:`ORDER_FIELD` — os DOIS registros a
-    usam (o dos externos importa esta função, nunca escreve a sua). Toda
-    entrada malformada é IGNORADA em silêncio, sem derrubar o load: arquivo
-    editado à mão, truncado por queda de energia ou escrito por uma versão
-    futura não pode custar a numeração da casa inteira (o pior caso é a
-    sessão renumerar, que é o que o bump de schema já faz de propósito).
-
-    Ordenar aqui por ``rank`` é contrato, não conveniência: quem carrega
-    aplica o teto :data:`_MAX_PERSISTED_SLOTS` cortando pelo FIM da fila, e
-    "o fim" só existe se a lista chegar ordenada.
-
-    **A FAIXA SINTÉTICA NÃO É EXPURGADA AQUI, e a decisão é de 18/09/2026.**
-    No ensaio havia quatro endereços ``aa:bb:cc:00:00:0{1..4}`` na fila,
-    escritos por uma corrida da suíte em 22/08, ocupando os postos 4 a 7 e
-    empurrando um DualSense real para o **oitavo**. A primeira cura escrita
-    descartava-os aqui — e foi RECUADA no mesmo dia, medida contra a suíte:
-    duas dezenas de réguas desta casa usam ``aa:bb:cc`` como endereço de
-    controle de verdade, e 236 arquivos de teste a citam. Expurgá-la no
-    produto é uma regra sobre a NOSSA suíte, não sobre o aparelho — o alcance
-    universal é só o do vpad (``02:fe``), que o ``load`` já recusa.
-
-    Quem cura a máquina que já tem a sujeira é
-    ``scripts/check_faixa_sintetica.py --limpar``, gesto explícito e com dono,
-    chamado pelo ``doctor``. É o lugar onde esta casa conserta máquina.
-    """
     if not isinstance(data, dict):
         return []
     bruto = data.get(ORDER_FIELD)
@@ -150,20 +110,6 @@ def order_entries(data: Any) -> list[tuple[str, str, int]]:
 def merged_order_payload(
     existente: Any, kind: str, ranks: dict[str, int]
 ) -> list[dict[str, Any]]:
-    """Fila nova: as entradas do OUTRO ``kind`` preservadas + as do ``kind`` atual (NUM-01).
-
-    O read-modify-write que os dois registros já faziam por namespace
-    (``slots`` e ``externals``), agora sobre a fila única. ``existente`` é o
-    JSON lido do disco (``None``/lixo = fila vazia — o chamador só o passa
-    quando a versão do arquivo BATE, senão estaria recarimbando com selo de
-    válida uma numeração que o ``load`` acabou de recusar — R-23).
-
-    Empate de ``rank`` entre os dois lados só pode vir de corrupção herdada;
-    a desempate é a MESMA regra do cross-check do load — DualSense primeiro —
-    para que a ordem gravada e a ordem exibida nunca discordem. Endereço
-    repetido nos dois ``kind`` (arquivo degenerado) fica com o dono desta
-    escrita: quem está salvando é quem tem o estado vivo.
-    """
     meus = {str(addr): int(rank) for addr, rank in ranks.items()}
     juntos: list[tuple[str, str, int]] = [
         (addr, k, rank)
@@ -176,7 +122,6 @@ def merged_order_payload(
 
 
 def _session_anchor() -> str | None:
-    """Âncora de sessão RESILIENTE: boot_id → machine-id → ``None`` (R-23)."""
     valor = _read_boot_id()
     if valor:
         return valor
@@ -185,7 +130,6 @@ def _session_anchor() -> str | None:
 
 
 def motivo_da_falha_de_gravacao(erro: BaseException) -> str:
-    """O motivo de uma gravação que falhou, sem endereço de pasta nem de arquivo."""
     tipo = type(erro).__name__
     if isinstance(erro, OSError) and erro.errno:
         nome = errno.errorcode.get(erro.errno, str(erro.errno))
@@ -194,8 +138,6 @@ def motivo_da_falha_de_gravacao(erro: BaseException) -> str:
 
 
 class RelatorDaGravacao:
-    """A falha de gravar sai uma vez em ``warning``, a volta em ``info``; segura o ``_dirty``."""
-
     def __init__(self, evento: str) -> None:
         self._evento = evento
         self._motivo: str | None = None
@@ -221,8 +163,6 @@ class RelatorDaGravacao:
 
 
 class ControllerIdentityRegistry:
-    """MAC normalizado → lugar na FILA; a exibição é 1..N entre os presentes."""
-
     def __init__(self, *, clock: Callable[[], float] | None = None) -> None:
         self._lock = threading.RLock()
         self._clock: Callable[[], float] = clock or relogio_do_lugar_guardado
@@ -269,16 +209,6 @@ class ControllerIdentityRegistry:
         numbers: bool | None = None,
         estilo: str | None = None,
     ) -> None:
-        """Configura o estado vigente do automático (chamado na ativação de perfil).
-
-        ``enabled`` = ``leds.auto_player_colors``, só o eixo COR (R-14).
-        ``numbers`` é o eixo da NUMERAÇÃO, ``True`` até o schema ganhar o campo.
-        ``brightness`` = ``leds.lightbar_brightness``: a cor automática respeita o brilho (D11).
-        ``estilo`` = ``profile.estilo``, ``""`` sem estilo: o estilo que pinta dá a cor automática
-        de cada lugar (``estilos_de_jogo.luz_automatica``).
-        ``None`` preserva o valor atual. Perfil sem ``leds`` usa os defaults do schema: auto
-        ligado e brilho 1.0 (COR-03: sem seção = sem opinião = o default do campo).
-        """
         with self._lock:
             if estilo is not None:
                 self._estilo = str(estilo)
@@ -291,33 +221,28 @@ class ControllerIdentityRegistry:
 
     @property
     def auto_enabled(self) -> bool:
-        """True quando as cores automáticas por controle estão ligadas."""
         with self._lock:
             return self._auto_colors
 
     @property
     def auto_numbers_enabled(self) -> bool:
-        """True quando a NUMERAÇÃO automática (player-LED) está ligada (R-14)."""
         with self._lock:
             return self._auto_numbers
 
     @property
     def auto_brightness(self) -> float:
-        """Brilho vigente [0.0, 1.0] que escala a cor automática (D11)."""
         with self._lock:
             return self._auto_brightness
 
 
     @staticmethod
     def _canonical(uniq: str) -> tuple[str, bool]:
-        """Devolve ``(key, persistível)`` — MAC 12-hex canônico ou key volátil."""
         value = uniq.strip()
         if _MAC_RE.match(value):
             return value.lower().replace(":", "").replace("-", ""), True
         return value, False
 
     def _chave(self, uniq: str) -> tuple[str, bool]:
-        """``_canonical`` mais o CRACHÁ já resolvido (O-CONTROLE-SEM-MAC-01)."""
         key, persistable = self._canonical(uniq)
         if persistable or not key:
             return key, persistable
@@ -328,7 +253,6 @@ class ControllerIdentityRegistry:
         return key, False
 
     def resolver_crachas(self, uniqs: Iterable[str]) -> None:
-        """Pergunta o CRACHÁ de quem não tem serial — TICK LENTO, fora do lock."""
         with self._lock:
             provider = self._cracha_provider
             ja_sabidos = set(self._cracha)
@@ -376,85 +300,39 @@ class ControllerIdentityRegistry:
                 )
 
     def _esquecer_cracha_locked(self, uniqs_vivos: set[str]) -> None:
-        """Solta o crachá de quem saiu da mesa (já sob ``self._lock``)."""
         for uniq in list(self._cracha):
             if uniq not in uniqs_vivos:
                 del self._cracha[uniq]
         self._sem_cracha &= uniqs_vivos
 
-    def avisos_sem_cracha(self) -> list[dict[str, str]]:
-        """Os controles que a casa DESISTIU de lembrar, com a frase (leitura)."""
-        with self._lock:
-            return [
-                {"uniq": uniq, "frase": FRASE_SEM_CRACHA}
-                for uniq in sorted(self._sem_cracha)
-            ]
 
     def set_cracha_provider(
         self, provider: Callable[[str], str | None] | None
     ) -> None:
-        """Injeta o SEGUNDO CONDUÍTE da identidade (O-CONTROLE-SEM-MAC-01).
-
-        ``provider(uniq_cru)`` recebe o ``uniq`` de um controle cujo firmware
-        NÃO expôs serial — a key que hoje cai direto no volátil — e devolve o
-        endereço que o aparelho respondeu (o feature ``0x09``: ``buf[1..6]``,
-        o endereço invertido; é de onde o ``hid_playstation`` tira o
-        ``HID_UNIQ``), em qualquer grafia que ``_canonical`` aceite. Devolve
-        ``None`` quando o aparelho não responde, e é isso que faz a
-        desistência ser ANUNCIADA em vez de calada.
-
-        **Ele custa I/O de hidraw, e por isso só é chamado no TICK LENTO**
-        (``sync_connected``, ~2 s) e FORA do ``_lock``. O caminho quente
-        (``slot_for``, sob o ``_io_lock`` do backend) lê só o cache — a
-        promessa "sem I/O de disco nem de aparelho" da docstring da classe
-        continua inteira. Se o provider levantar, o controle segue volátil:
-        nenhum caminho de identidade morre porque o aparelho não respondeu.
-
-        Sem fiação (``None``) o registro se comporta como sempre — o segundo
-        conduíte é ADITIVO, nunca uma troca de regra.
-        """
         with self._lock:
             self._cracha_provider = provider
 
     def set_external_reserve_provider(
         self, provider: Callable[[], set[int]] | None
     ) -> None:
-        """Injeta o provider dos lugares já detidos pelos EXTERNOS (EXT-04).
-
-        A fila é um espaço ÚNICO: os externos já leem o piso dos DualSense
-        (``reserve``) ao entrar; este provider fecha o laço no sentido
-        inverso — a atribuição de um DualSense NOVO une os lugares dos
-        externos aos ``ocupados``, para não colidir com um externo que entrou
-        antes. Fiado por ``lifecycle._wire_external_registry`` só no backend
-        real; ``None`` (FakeController) preserva o comportamento histórico.
-        NÃO reordena quem já tem lugar — só evita colisões NOVAS.
-        """
         with self._lock:
             self._extra_reserved = provider
 
     def set_external_presence_provider(
         self, provider: Callable[[], set[int]] | None
     ) -> None:
-        """Injeta o provider dos lugares dos externos PRESENTES agora (NUM-01)."""
         with self._lock:
             self._external_present = provider
 
     def set_external_release_provider(
         self, provider: Callable[[], object] | None
     ) -> None:
-        """Injeta quem solta o lugar guardado dos externos (O-ASSENTO-GUARDADO-NAO-ANDA-01)."""
         with self._lock:
             self._soltar_os_externos = provider
 
     def set_external_hold_provider(
         self, provider: Callable[[bool], object] | None
     ) -> None:
-        """Injeta quem segura o prazo dos externos (D-3009, a mesma ponte do soltar).
-
-        Se o jogo já segura os prazos quando a ponte chega (o daemon que sobe com
-        o jogo aberto), o externo é segurado na hora: o ``segurar_os_prazos`` é
-        idempotente e não repassaria de novo.
-        """
         with self._lock:
             self._segurar_os_externos = provider
             segura = self._prazos_seguros_desde is not None
@@ -469,39 +347,6 @@ class ControllerIdentityRegistry:
         assign: bool = True,
         autoridade_de_presenca: bool = True,
     ) -> int | None:
-        """Número EXIBIDO do controle ``uniq`` — 1..N entre os PRESENTES.
-
-        NUM-01: o que se guarda de ``uniq`` é o lugar dele na fila; o que se
-        devolve aqui é a COLOCAÇÃO desse lugar contando só quem está presente
-        (incluindo os externos, via provider — a mesa é uma só). Um controle
-        cujo lugar na fila é o terceiro exibe 1 quando é o único ligado, e
-        volta a exibir 3 quando os dois da frente acordam. Era o mesmo
-        inteiro até a versão 2 do schema, e é por isso que o único DualSense
-        ligado nascia jogador 2. Quem saiu há menos de
-        :func:`prazo_do_lugar_guardado` ainda conta: o lugar dele fica vazio e
-        ninguém anda (O-ASSENTO-GUARDADO-NAO-ANDA-01).
-
-        LAZY por decisão (D1): a primeira consulta de um uniq válido (feita
-        pelo provider de cor dentro do reconcile do backend, ou por quem
-        rotula) é o que dá o lugar na fila — a cor/número nascem certos no
-        MESMO tick de hotplug. ``assign=False`` só consulta (leitura pura:
-        não atribui, não marca conectado) e, para um uniq AUSENTE que já tem
-        lugar, devolve a colocação que ele teria se estivesse na mesa.
-
-        ``autoridade_de_presenca=False`` — QUATRO-NA-MESA-01, defeito 1
-        (06/09/2026): quem chama é uma LEITURA, não o tique. Ele continua
-        podendo ATRIBUIR lugar na fila (identidade, R-14 §1) e continua
-        pondo na mesa um endereço que ESTREIA nesta consulta (D1: a cor e o
-        número nascem certos no mesmo tique de hotplug) — mas **não
-        RESSUSCITA** quem o ``sync_connected`` já declarou ausente. Ver o
-        bloco *"Os dois escritores de ``_connected``"* na docstring de
-        :func:`make_auto_output_provider` para o que isso custava.
-
-        Guardas: ``None``/vazio → None; MAC de vpad (``02:fe:...``) → None
-        com log (D9 — o vpad jamais é "Controle N"). SEM I/O de disco — o
-        provider roda sob o ``_io_lock`` do backend; a persistência fica com
-        o ``sync_connected`` (tick lento).
-        """
         if not uniq or not isinstance(uniq, str):
             return None
         key, persistable = self._chave(uniq)
@@ -545,7 +390,6 @@ class ControllerIdentityRegistry:
         return numero
 
     def _assign_locked(self, key: str, persistable: bool) -> int:
-        """Põe ``key`` no FIM da fila (já sob ``self._lock``). Fonte ÚNICA."""
         ocupados = set(self._ordem.values())
         prov = self._extra_reserved
         if prov is not None:
@@ -567,19 +411,16 @@ class ControllerIdentityRegistry:
 
 
     def _mesa_mexeu_locked(self) -> None:
-        """Alguém entrou ou saiu — a mesa volta a se mexer (já sob o lock)."""
         self._mesa_mudou_em = self._clock()
         self._mesa_congelada = False
 
     def _onda_de_quem_chega_locked(self) -> int:
-        """A onda em que quem chega AGORA é carimbado (sob o lock). Leitura pura."""
         aberta = self._onda_aberta_em
         if aberta is None or self._clock() - aberta >= JANELA_DE_ONDA_SEC:
             return self._onda + 1
         return self._onda
 
     def _marcar_chegada_locked(self, key: str) -> None:
-        """Carimba a ONDA de chegada de ``key`` NESTA sessão (já sob o lock)."""
         if key in self._chegada:
             return
         onda = self._onda_de_quem_chega_locked()
@@ -591,7 +432,6 @@ class ControllerIdentityRegistry:
     def _ordem_do_momento_locked(
         self, presentes: list[str], chegada: Mapping[str, int] | None = None
     ) -> list[str]:
-        """``presentes`` ordenados pela FILA DO MOMENTO (já sob o lock)."""
         ondas = self._chegada if chegada is None else chegada
         return sorted(
             presentes,
@@ -599,7 +439,6 @@ class ControllerIdentityRegistry:
         )
 
     def _avaliar_mesa_locked(self) -> bool:
-        """Congela a ordem do momento se a mesa já está estável (sob o lock)."""
         if self._mesa_congelada or not self._connected:
             return False
         if self._clock() - self._mesa_mudou_em < JANELA_MESA_ESTAVEL_SEC:
@@ -609,7 +448,6 @@ class ControllerIdentityRegistry:
         return True
 
     def _congelar_locked(self, na_mesa: list[str] | None = None) -> None:
-        """Grava a ordem do momento na FILA GRAVADA — CONGELAR (já sob o lock)."""
         presentes = (
             [k for k in self._connected if k in self._ordem]
             if na_mesa is None
@@ -633,19 +471,8 @@ class ControllerIdentityRegistry:
             ordem={k: self._ordem[k] for k in presentes},
         )
 
-    def snapshot_chegada(self) -> dict[str, int]:
-        """Cópia da FILA DO MOMENTO: key → onda de chegada (D-30). Leitura pura."""
-        with self._lock:
-            return dict(self._chegada)
-
-    def mesa_congelada(self) -> bool:
-        """True quando a ordem do momento já foi gravada para esta mesa (D-30)."""
-        with self._lock:
-            return self._mesa_congelada
-
 
     def _guardar_o_lugar_locked(self, key: str) -> None:
-        """``key`` saiu da mesa: o lugar dele fica guardado (já sob o lock)."""
         if key not in self._ordem or key in self._volatile:
             return
         prazo = prazo_do_lugar_guardado()
@@ -653,17 +480,14 @@ class ControllerIdentityRegistry:
         logger.info("lugar_guardado", uniq=key, prazo_s=prazo)
 
     def _retomar_o_lugar_locked(self, key: str) -> None:
-        """``key`` voltou para a mesa: o lugar deixa de estar guardado."""
         if self._guardados.pop(key, None) is not None:
             logger.info("lugar_guardado_retomado", uniq=key)
 
     def _agora_do_prazo_locked(self) -> float:
-        """O agora do lugar guardado: parado no instante em que o jogo tomou a autoridade."""
         seguro = self._prazos_seguros_desde
         return self._clock() if seguro is None else seguro
 
     def _guardados_locked(self) -> list[str]:
-        """Quem tem o lugar guardado AGORA. Leitura pura, sob o lock."""
         agora = self._agora_do_prazo_locked()
         return [
             key
@@ -672,18 +496,12 @@ class ControllerIdentityRegistry:
         ]
 
     def _vencer_os_guardados_locked(self) -> None:
-        """Esquece o lugar guardado cujo prazo passou (tique lento, sob o lock)."""
         agora = self._agora_do_prazo_locked()
         for key in [k for k, ate in self._guardados.items() if ate <= agora]:
             del self._guardados[key]
             logger.info("lugar_guardado_venceu", uniq=key)
 
     def soltar_os_lugares_guardados(self, *, motivo: str = "renumerar") -> bool:
-        """Solta todo lugar guardado, dos dois registros. Devolve se havia.
-
-        Com o jogo na autoridade (D-3009), gente nova não solta lugar de ninguém:
-        só o gesto do usuário (``motivo="renumerar"``) passa.
-        """
         with self._lock:
             if motivo == "chegou_gente_nova" and self._prazos_seguros_desde is not None:
                 return False
@@ -694,12 +512,6 @@ class ControllerIdentityRegistry:
         return self._soltar_os_lugares_dos_externos() or havia
 
     def _soltar_os_lugares_dos_externos(self) -> bool:
-        """O mesmo, do lado dos externos — SEMPRE fora do ``_lock``.
-
-        A hierarquia de locks é DualSense → externos, e quem chama isto já
-        soltou o daqui: o registro dos externos pode estar, na mesma hora,
-        pedindo os lugares dos DualSense.
-        """
         externos = self._soltar_os_externos
         if externos is None:
             return False
@@ -708,12 +520,10 @@ class ControllerIdentityRegistry:
         return False
 
     def _entrou_na_mesa_locked(self, key: str) -> None:
-        """Carimba a ENTRADA de ``key`` em ``_connected`` (sob o lock)."""
         self._entradas += 1
         self._entrada[key] = self._entradas
 
     def _quem_chega_novo_refaz_a_mesa_locked(self) -> bool:
-        """Gente NOVA chegou: todo lugar guardado se solta (sob o lock)."""
         if not self._guardados:
             return False
         self._guardados.clear()
@@ -721,24 +531,11 @@ class ControllerIdentityRegistry:
         return True
 
     def guardados(self) -> dict[str, float]:
-        """Cópia de quem tem o lugar guardado agora → segundos que faltam."""
         with self._lock:
             agora = self._agora_do_prazo_locked()
             return {k: self._guardados[k] - agora for k in self._guardados_locked()}
 
     def segurar_os_prazos(self, segura: bool) -> None:
-        """Com o jogo na autoridade, o prazo do lugar guardado espera. Idempotente.
-
-        D-3009-COM-O-JOGO-O-LUGAR-GUARDADO-ESPERA (02/10/2026, o «Esperar o
-        jogo»): com um jogo aberto, quem cai ou entra não muda o número de
-        ninguém. Ao segurar, o relógio do prazo para no instante de agora (o
-        vencimento não corre, e quem sai durante o jogo guarda o lugar a partir
-        daí); gente nova senta no fim sem soltar os guardados. Ao soltar, o
-        ``ate`` de cada guardado anda o tempo segurado, e o prazo que sobrava
-        volta a correr. Quem chama é o tique do co-op, uma vez por ``sync``. O
-        «Renumerar agora» (``soltar_os_lugares_guardados``) não espera: é o
-        gesto do usuário.
-        """
         segura = bool(segura)
         with self._lock:
             seguro = self._prazos_seguros_desde
@@ -764,19 +561,6 @@ class ControllerIdentityRegistry:
                 externos(segura)
 
     def _external_present_ranks_locked(self) -> set[int]:
-        """Lugares dos externos que contam para a exibição (já sob o lock).
-
-        NUM-01: com o provider de presença fiado, são os externos LIGADOS —
-        a contagem 1..N é da mesa inteira. Sem ele, degrada para
-        ``_extra_reserved`` (todos os lugares de externo, ligados ou não):
-        conservador de propósito, porque a falha aceitável é um buraco na
-        numeração e a inaceitável é dois controles exibindo o mesmo número.
-
-        Lugares que ESTE registro também detém são descontados: os dois lados
-        dividem a fila, então uma sobreposição só pode ser corrupção ou um
-        dublê de teste — e contá-la empurraria um DualSense para cima sem
-        ninguém do outro lado na mesa.
-        """
         bruto: set[int] = set()
         for prov in (self._external_present, self._extra_reserved):
             if prov is None:
@@ -787,7 +571,6 @@ class ControllerIdentityRegistry:
         return bruto - set(self._ordem.values())
 
     def _numeros_da_mesa_locked(self) -> dict[str, int]:
-        """Número EXIBIDO de CADA presente, numa leitura só (sob ``self._lock``)."""
         return {
             chave: numero
             for chave, numero in self._assentos_locked().items()
@@ -799,11 +582,6 @@ class ControllerIdentityRegistry:
         na_mesa: list[str] | None = None,
         chegada: Mapping[str, int] | None = None,
     ) -> dict[str, int]:
-        """O número de cada ASSENTO da mesa — os presentes e os guardados.
-
-        ``na_mesa`` e ``chegada`` trocam a mesa de agora pela que vai sentar
-        (:meth:`numeros_ao_sentar`); a conta é a mesma.
-        """
         if na_mesa is None:
             na_mesa = [k for k in self._connected if k in self._ordem]
             na_mesa += self._guardados_locked()
@@ -819,60 +597,11 @@ class ControllerIdentityRegistry:
         return numeros
 
     def numeros_da_mesa(self) -> dict[str, int]:
-        """Tabela key→número de TODOS os presentes agora. Leitura pura."""
         with self._lock:
             self._avaliar_mesa_locked()
             return self._numeros_da_mesa_locked()
 
     def _numeros_das_lampadas_locked(self) -> dict[str, int]:
-        """O número que cada presente pode MOSTRAR NO APARELHO (sob ``_lock``).
-
-        APARELHO-NAO-SE-CONTRADIZ-01, decisão de 20/09/2026, verbatim:
-        *"As lâmpadas esperam a cor"*.
-
-        **O QUE FOI MEDIDO, e é a razão desta função existir.** O usuário desligou o
-        P3 e olhou o P4, com os quatro DualSense na mesa::
-
-            23:56:17.747  controller_disconnected
-                  ~4 s    as LÂMPADAS do aparelho mudam para três
-            23:56:47.765  numeracao_da_mesa_mudou arma o gatilho
-            23:56:49.284  gatilho_da_cor_escrito: rosa → verde
-
-        Por **27 segundos** o mesmo controle mostrava três lâmpadas de Player 3
-        e a barra do Player 4. O relato de produto confirmou a predição: rosa, e
-        só verde meio minuto depois.
-
-        A assimetria não era de desenho: as lâmpadas saem por rotas que não
-        esperam nada (o `set_players` do sysfs, o `0x31` só com o número do
-        co-op), e a cor por rádio só chega pelo report que o gatilho escreve.
-        **A cura é anterior às rotas**: os dois campos da camada automática
-        saem do MESMO número, e esse número é este — o que já foi LIBERADO.
-
-        **QUEM ESTREIA NÃO ESPERA.** Uma key sem linha congelada é um controle
-        que acabou de chegar: ele não tem número velho para contradizer, então
-        recebe o de agora na hora (é a D1 de sempre — *"a cor nasce certa no
-        tique do hotplug"*). O que espera é só a MUDANÇA.
-
-        **E A ESTREIA NUNCA SENTA NO COLO DE NINGUÉM.** Se o número de agora do
-        que estreia já está congelado com OUTRO, ele fica sem opinião (ausente
-        da tabela) até a liberação. Esta guarda não é zelo: sem a guarda, o caminho
-        *"o P3 sai, o P5 chega antes do gatilho"* poria dois controles no mesmo
-        jogador — que é exatamente o defeito de 27/08/2026 que a
-        ``numero_da_lampada`` existe para ter matado. Congelar nunca pode
-        ressuscitar uma colisão.
-
-        **ESTA LEITURA NÃO CONGELA NADA**, e é o ponto de desenho desta cura.
-        A única coisa que a leitura escreve em ``self._lampadas`` é a PODA de quem
-        saiu da mesa; quem põe número ali é só :meth:`liberar_as_lampadas`. Uma
-        leitura que congelasse gravaria o número da mesa PELA METADE — o lote
-        que o ``_assentar_mesa_locked`` e a MESA-NO-MEIO-DO-LOTE-01 vieram
-        curar —, e ele ficaria preso até a liberação seguinte. Com a tabela
-        vazia (daemon recém-subido, registro de teste, dublê sem gatilho) a
-        resposta é a mesa de agora, byte a byte como antes desta sprint.
-
-        E quem saiu da mesa some daqui junto: a tabela nunca guarda ausente,
-        pela mesma razão que ``numero_da_lampada`` devolve ``None`` para ele.
-        """
         agora = self._numeros_da_mesa_locked()
         for key in [k for k in self._lampadas if k not in agora]:
             del self._lampadas[key]
@@ -888,7 +617,6 @@ class ControllerIdentityRegistry:
         return fora
 
     def liberar_as_lampadas(self) -> bool:
-        """Solta o número novo para o APARELHO. Devolve se algo se mexeu."""
         with self._lock:
             self._avaliar_mesa_locked()
             agora = self._numeros_da_mesa_locked()
@@ -905,48 +633,6 @@ class ControllerIdentityRegistry:
         assign: bool = True,
         autoridade_de_presenca: bool = True,
     ) -> int | None:
-        """Número que ``uniq`` pode ACENDER agora — None quando não há um.
-
-        Irmão de ``slot_for``, e a diferença é a PERGUNTA que cada um responde:
-
-        - ``slot_for`` responde *"que número este endereço tem — ou TERIA se
-          estivesse na mesa"*. Para um AUSENTE a resposta sai do LUGAR
-          GRAVADO, que é um número de OUTRO espaço: o da fila de preferência,
-          onde o ausente continua contando. É a resposta certa para um
-          rótulo de GUI ("Controle 1" continua sendo dele) e a resposta
-          ERRADA para uma lâmpada;
-        - aqui a pergunta é *"que número este controle acende AGORA"*, e a resposta
-          só tem resposta para quem está na mesa. Ausente devolve ``None``,
-          que o provider de cor lê como "sem opinião" — o controle segue com
-          o que já tinha até o próximo batimento, em vez de acender um
-          número que outro já está acendendo.
-
-        MEDIDO em 27/08/2026, com os quatro DualSense do usuário no rádio: o link
-        de um caiu e voltou entre dois ``sync_connected``. Ele continuou
-        recebendo escrita (o handle voltou antes do batimento) e acendeu o
-        LUGAR GRAVADO dele, que era 1; o primeiro da mesa também acendia 1.
-        Dois controles no jogador 1, nenhum no 4, e assim ficou por 28
-        minutos — porque a lâmpada só é reescrita quando algo acontece.
-
-        ``assign=True`` (padrão) mantém o contrato do R-14 §1: ATRIBUIR lugar
-        na fila é identidade, não aparência, e acontece pelo mesmo caminho de
-        sempre (``slot_for``) antes de qualquer teste de presença.
-
-        ``autoridade_de_presenca`` é repassado ao ``slot_for`` sem tradução —
-        é o provider de cor que o desliga (QUATRO-NA-MESA-01, defeito 1).
-
-        **A RESPOSTA É A DO APARELHO, e não a da mesa — 20/09/2026.** O nome
-        desta função sempre foi o da LÂMPADA, e desde a
-        APARELHO-NAO-SE-CONTRADIZ-01 ele é literal: sai de
-        :meth:`_numeros_das_lampadas_locked`, a tabela que só avança quando a
-        cor avança. Quem quer a mesa de AGORA — a TELA — chama
-        :meth:`numeros_da_mesa`, que não espera nada.
-
-        **E A FILA GOVERNA OS DOIS CAMPOS DA CAMADA AUTOMÁTICA**, a cor e o
-        número (``make_auto_output_provider``), porque é isso que impede a
-        contradição: fossem dois números, a cura seria uma corrida entre duas
-        rotas de escrita — que é justamente o defeito medido.
-        """
         if assign:
             self.slot_for(uniq, autoridade_de_presenca=autoridade_de_presenca)
         if not uniq or not isinstance(uniq, str):
@@ -959,30 +645,6 @@ class ControllerIdentityRegistry:
             return self._numeros_das_lampadas_locked().get(key)
 
     def _posicao_locked(self, key: str) -> int | None:
-        """Colocação de ``key`` entre os PRESENTES (já sob ``self._lock``).
-
-        O coração do NUM-01: 1 + quantos controles presentes vêm ANTES dele.
-        Empate de lugar com um externo (só possível por corrupção do arquivo)
-        resolve a favor do DualSense — a MESMA regra do cross-check do
-        ``load`` e da gravação da fila, para que a ordem exibida nunca
-        discorde da ordem gravada.
-
-        D-30 mudou UMA coisa: quem decide "antes" entre os DualSense
-        presentes é a FILA DO MOMENTO, não o ``rank``. O mecanismo é uma
-        permutação, e é o que mantém o resto da casa intacto: os postos
-        que os presentes ocupam são os MESMOS (``postos``), só muda de quem é
-        cada um. O conjunto que ``present_ranks()`` publica para o lado dos
-        externos não se mexe, então a contagem 1..N da mesa inteira continua
-        fechando sem buraco e sem duplicata — e um controle AUSENTE segue
-        sendo colocado pelo lugar gravado dele, que é a resposta à pergunta
-        "que número ele teria se estivesse na mesa".
-
-        **Os dois ramos abaixo são dois ESPAÇOS DE NUMERAÇÃO diferentes**, e
-        misturá-los na mesma mesa foi o defeito de 27/08/2026 (ver
-        ``numero_da_lampada``): o presente é colocado entre os presentes, o
-        ausente é colocado pelo gravado. Quem acende lâmpada NÃO chama isto
-        — chama ``numero_da_lampada``, que só conhece o primeiro ramo.
-        """
         rank = self._ordem.get(key)
         if rank is None:
             return None
@@ -996,7 +658,6 @@ class ControllerIdentityRegistry:
         return antes + 1
 
     def mark_disconnected(self, uniq: str | None) -> None:
-        """Marca ``uniq`` desconectado — o LUGAR NA FILA fica com o MAC (D2)."""
         if not uniq or not isinstance(uniq, str):
             return
         key, _ = self._chave(uniq)
@@ -1008,55 +669,6 @@ class ControllerIdentityRegistry:
                 self._guardar_o_lugar_locked(key)
 
     def sync_connected(self, uniqs: Iterable[str]) -> None:
-        """Reconcilia com os uniqs CONECTADOS agora e ATRIBUI quem falta (~2s).
-
-        - quem chegou SEM lugar entra no fim da fila, na ORDEM em que o
-          chamador entrega (R-24 — ver abaixo), e entra também na FILA DO
-          MOMENTO, todos os desta olhada na MESMA onda (D-30 — ver abaixo);
-        - quem saiu do conjunto mantém o LUGAR (D2) e, pelo prazo do lugar
-          guardado, também o assento: ninguém anda (O-ASSENTO-GUARDADO-NAO-
-          ANDA-01). Passado o prazo, a exibição dos que ficaram fecha a lacuna
-          sozinha (NUM-01 — a "compactação automática" não é um passo, é
-          consequência de contar só os presentes);
-        - persiste (atômico) quando o mapa mudou desde o último save. É o
-          ÚNICO ponto de escrita em disco fora do ``load()`` — nunca no
-          caminho quente por evento.
-
-        R-15 (auditoria 23/07): o ramo de EXPIRAÇÃO por sessão esvaziada saiu
-        daqui. Ele existia só deste lado (o registro dos externos nunca
-        expirou nada), e a assimetria era medível: com os dois DualSense
-        desligados, o primeiro a acordar levava o slot 1 — cor e número
-        trocavam de dono. Renumerar por vontade do usuário é o ``compact`` do
-        "Renumerar agora"; por schema novo, o ``load``.
-
-        R-24 (auditoria 25/07) — por que ATRIBUIR aqui e não só no
-        ``slot_for`` lazy: o lazy é do PROVIDER DE COR, que só roda no
-        caminho de output do backend. Enquanto ele não rodava, o registro
-        ficava vazio e o piso lido pelos externos (``_ds_reserve``) valia 0 —
-        o Pro Nintendo USB tomava o slot 1 no primeiro tick de externo e os
-        dois DualSense herdavam 2 e 3 (o "não existe Controle 1" medido
-        no ensaio). O lifecycle chama ESTE método ANTES de agendar o tick
-        dos externos no MESMO ciclo do poll loop, então quem está na mesa
-        ocupa 1..N primeiro. A ORDEM do iterável é significativa (o
-        lifecycle entrega em ordem de ``describe_controllers``, primário
-        primeiro) — nunca passar um ``set``, que numeraria por hash.
-
-        D-30 (decisão, 15/08) — este método é o BATIMENTO da fila do
-        momento, e faz três coisas novas, todas baratas:
-
-        1. carimba a onda de chegada de quem entrou AGORA (quem já estava na
-           mesa não é recarimbado — é isso que devolve o número a quem volta);
-        2. reconhece que a mesa se mexeu quando a composição muda, o que
-           reinicia a contagem de estabilidade;
-        3. quando nada muda por :data:`JANELA_MESA_ESTAVEL_SEC`, CONGELA: a
-           ordem do momento é gravada na fila persistida e este mesmo tick a
-           leva ao disco. É o único ponto de escrita, como sempre foi.
-
-        A ordem do iterável NÃO decide sozinha o número: quem chega na mesma
-        olhada divide a onda, e o desempate ali é o GRAVADO. É por isso que
-        reiniciar o daemon com quatro controles já ligados (todos vistos na
-        mesma primeira olhada) não embaralha nada — R-23 continua de pé.
-        """
         na_mesa = [u for u in uniqs if u and isinstance(u, str)]
         self.resolver_crachas(na_mesa)
         vivos: list[tuple[str, bool]] = []
@@ -1115,13 +727,11 @@ class ControllerIdentityRegistry:
     def armar_a_pergunta_de_fabrica(
         self, perguntar: Callable[[str], Any] | None
     ) -> None:
-        """Arma (ou desarma, com None) quem pergunta o serial ao aparelho."""
         self._perguntar_a_fabrica = perguntar
 
     def avisar_quando_o_plastico_chegar(
         self, fn: Callable[[], object] | None
     ) -> None:
-        """Pendura (ou tira, com None) quem converge a luz quando o plástico chega."""
         self._ao_chegar_o_plastico = fn
 
     @property
@@ -1140,7 +750,6 @@ class ControllerIdentityRegistry:
         return agenda
 
     def identidade_de_fabrica(self, uniq: str | None) -> Any:
-        """A `IdentidadeDeFabrica` definitiva de `uniq`, ou None. Leitura pura."""
         if not uniq:
             return None
         key, _persistable = self._canonical(uniq)
@@ -1148,7 +757,6 @@ class ControllerIdentityRegistry:
             return self._fabrica.get(key)
 
     def tom_do_plastico(self, uniq: str) -> tuple[int, int, int] | None:
-        """O tom de luz do plástico de `uniq`, sem I/O — None quando não se sabe."""
         achado = self.identidade_de_fabrica(uniq)
         if achado is None:
             return None
@@ -1157,7 +765,6 @@ class ControllerIdentityRegistry:
         return tom_da_luz(getattr(achado, "cor", None))
 
     def agendar_a_pergunta_de_fabrica(self, uniq: str) -> None:
-        """Agenda a pergunta de `uniq` (o `state_full` chama; o tique também)."""
         key, persistable = self._canonical(uniq)
         if key and persistable:
             self._agendar_a_pergunta_de_fabrica(key, uniq)
@@ -1190,7 +797,6 @@ class ControllerIdentityRegistry:
     def _perguntar_a_fabrica_agora(
         self, perguntar: Callable[[str], Any], key: str, uniq: str
     ) -> None:
-        """A leitura, fora do laço. Só a resposta definitiva entra no cache."""
         from hefesto_dualsense4unix.integrations.cor_do_plastico import (
             IdentidadeDeFabrica,
         )
@@ -1222,12 +828,10 @@ class ControllerIdentityRegistry:
                     logger.warning("plastico_aviso_falhou", err=str(erro))
 
     def snapshot(self) -> dict[str, int]:
-        """Cópia do mapa key→LUGAR NA FILA (presentes + ausentes). Leitura pura."""
         with self._lock:
             return dict(self._ordem)
 
     def present_ranks(self) -> set[int]:
-        """Lugares da fila ocupados por controles PRESENTES agora (NUM-01)."""
         with self._lock:
             return {
                 rank
@@ -1236,58 +840,18 @@ class ControllerIdentityRegistry:
             }
 
     def lugares_da_mesa(self) -> set[int]:
-        """Lugares da fila que CONTAM na mesa agora: os presentes e os guardados.
-
-        O-ASSENTO-GUARDADO-NAO-ANDA-01: é isto, e não ``present_ranks``, que o
-        registro dos externos conta — com um DualSense fora dentro do prazo, o
-        externo que vem depois dele também não anda. ``present_ranks`` segue
-        dizendo só quem está ligado.
-        """
         with self._lock:
             chaves = [*self._connected, *self._guardados_locked()]
             return {self._ordem[k] for k in chaves if k in self._ordem}
 
     def snapshot_connected(self) -> set[str]:
-        """Keys CONECTADAS agora (subconjunto de ``snapshot()``). Leitura pura."""
         with self._lock:
             return set(self._connected)
 
     def lock_for_renumber(self) -> threading.RLock:
-        """Expõe o `RLock` de instância — SÓ para `identity.renumber` (fix TOCTOU)."""
         return self._lock
 
     def compact(self, mapping: dict[str, int]) -> None:
-        """Reordena a FILA conforme ``mapping`` (``identity.renumber``, ONDA-U).
-
-        Distinta da atribuição LAZY de ``slot_for``: é uma reescrita
-        EXPLÍCITA, disparada só pelo handler IPC (gate de sessão vazia é
-        responsabilidade do CHAMADOR — este método não sabe de
-        ``display_authority``). Só reescreve chaves que já existem NESTE
-        registro — o chamador monta ``mapping`` a partir de um ``snapshot()``
-        deste mesmo objeto (a reordenação é GLOBAL entre DualSense e externos,
-        cada registro aplica só a fatia que é dele). Não mexe em
-        presença/voláteis (``_volatile`` continua intocado — ``_save_locked``
-        já filtra por ele). Persiste sob ``CONTROLLERS_FILE_LOCK`` via
-        ``_save_locked`` (mesmo NUMA-04 do save do tick lento) quando algo de
-        fato mudou.
-
-        NUM-01: os valores de ``mapping`` são LUGARES NA FILA, não números
-        exibidos. Escrever aqui não repinta ninguém sozinho — muda a ordem de
-        quem exibe o quê quando estiver na mesa.
-
-        D-30 estreitou o alcance deste gesto e a nota fica aqui para a E3 não
-        reaprender: com a exibição saindo da FILA DO MOMENTO, reescrever o
-        gravado mexe no DESEMPATE (quem chegou junto) e no que atravessa o
-        restart — não na ordem de quem a casa viu chegar em momentos
-        diferentes. A fila do momento NÃO é tocada aqui de propósito: um
-        gesto que a apagasse mandaria todo mundo para o fim da fila no
-        replug seguinte, que é o defeito de ORDEM DE WAKE de R-15. O que o
-        botão "Renumerar agora" deve significar depois de D-30 é decisão da
-        E3, não desta função.
-
-        O-ASSENTO-GUARDADO-NAO-ANDA-01: renumerar é fechar a fila agora, por
-        vontade do usuário — o lugar guardado não sobrevive ao gesto.
-        """
         self.soltar_os_lugares_guardados()
         with self._lock:
             changed = False
@@ -1302,38 +866,6 @@ class ControllerIdentityRegistry:
 
 
     def alinhar_gravado_com_a_tela(self) -> bool:
-        """Grava a fila do momento AGORA, sem esperar a janela de estabilidade.
-
-        Existe para UM chamador — ``identity.number.set``, a escolha à mão —
-        e a razão é que o clique do usuário é sobre **o que o usuário está vendo**. Quem
-        planeja a troca lê os lugares GRAVADOS (``snapshot``); quem pinta a
-        tela lê a FILA DO MOMENTO (``_ordem_do_momento_locked``). Enquanto os
-        dois discordam, o plano é calculado sobre uma mesa que não é a da
-        tela — e foi assim que o comando devolvia ``{"ok": true, "changed":
-        {}}`` sem mover nada.
-
-        MEDIDO em 29/08/2026, dois DualSense, o gravado dizendo ``A=1, B=2``
-        e o usuário ligando o **B** primeiro (a tela mostra ``B=1, A=2``): pedir o
-        1 para o A devolvia ``changed={}`` e a tela não se mexia. Com o
-        alinhamento antes do plano, o mesmo gesto move os dois.
-
-        Não é gesto novo nem regra nova: é o MESMO
-        :meth:`_congelar_locked` que a mesa estável dispara sozinha 4,0 s
-        depois (D-30) — só que adiantado para o instante do clique. A regra
-        automática de quem vira jogador 1 quando os controles chegam fica
-        INTACTA; o que muda é só o momento em que a ordem é gravada.
-
-        Devolve ``True`` quando algo mudou de lugar.
-
-        O-ASSENTO-GUARDADO-NAO-ANDA-01: o que o usuário vê tem o BURACO de quem
-        saiu dentro do prazo — o P3 continua 3 com o P2 fora —, então o lugar
-        guardado entra no alinhamento e NÃO se solta. Soltá-lo (a primeira
-        escrita desta sprint) fechava a fila no instante do clique, e a troca
-        saía sobre outra mesa: pedir o 3 para o P4 mandava o P3 para o 2, e
-        não para o 4 — contra a regra de 28/08, *"os dois trocam, os
-        outros não se mexem"* —, e o 4 que a aba oferecia era recusado como
-        fora da mesa. Conferência de 24/09/2026.
-        """
         with self._lock:
             antes = dict(self._ordem)
             self._congelar_locked(
@@ -1347,55 +879,6 @@ class ControllerIdentityRegistry:
             return True
 
     def escolha_da_mao(self, ranks: dict[str, int]) -> None:
-        """Aplica a escolha do usuário — e a fila do momento passa a concordar.
-
-        A forma é a que já se fixou para o microfone
-        (``D-O-MICROFONE-A-MAQUINA-DA-O-PADRAO-O-PERFIL-SOBREPOE``): **a
-        máquina dá o padrão, a escolha sobrepõe.** Aqui o padrão é a ordem de
-        chegada (D-30), que continua decidindo quem nasce jogador 1; o que
-        esta função faz é deixar a escolha à mão VALER por cima da chegada.
-
-        Por que ``compact`` não serve, e a própria docstring dele já dizia:
-        *"a fila do momento NÃO é tocada aqui de propósito"*. Escrever só o
-        ``rank`` mexe no DESEMPATE de quem chegou junto — e nada mais. Com os
-        controles chegando em ondas diferentes (ligar um por um, o caso
-        normal), a exibição é decidida pela ONDA, o ``rank`` nem é
-        consultado, e a escolha ficava invisível. Pior: 4,0 s depois o
-        :meth:`_congelar_locked` reescrevia os ``rank`` a partir das ondas e
-        **apagava a escolha da memória e do disco**.
-
-        MEDIDO em 29/08/2026, três DualSense ligados um a um, pedindo o 1
-        para o último::
-
-            rank gravado depois do comando : {A: 2, B: 3, C: 1}
-            NA TELA                        : {A: 1, B: 2, C: 3}   <- não mexeu
-            rank depois do congelamento    : {A: 1, B: 2, C: 3}   <- apagou
-
-        **A cura, e é uma permutação:** as ONDAS que os presentes já
-        detêm são redistribuídas ENTRE ELES, na ordem dos lugares novos —
-        exatamente o que :meth:`_congelar_locked` faz com os ``postos``, no
-        sentido inverso. O conjunto de ondas não muda, então nenhuma onda é
-        inventada e quem conectar DEPOIS continua caindo no fim da fila (a
-        onda dele é maior que todas).
-
-        **Por que isso basta, e a prova é de ordenação, não de teste:** o
-        chamador entrega ``ranks`` estritamente crescentes na ordem desejada
-        (ele redistribui os MESMOS lugares, ordenados). Redistribuir as ondas
-        ordenadas na mesma sequência deixa a onda NÃO-DECRESCENTE nessa
-        ordem. Logo a chave ``(onda, rank)`` de
-        :meth:`_ordem_do_momento_locked` é estritamente crescente na ordem
-        desejada — e ordenar por essa ordem devolve exatamente essa ordem. O
-        congelamento seguinte encontra ``_ordem`` já igual à fila do momento
-        e não escreve nada: **a escolha sobrevive ao tempo**, que é o que os
-        testes verdes de antes não viam (nenhum deles injetava relógio).
-
-        Ausente não é tocado (só os presentes entram na redistribuição), e o
-        replug devolve a onda que a escolha deu — ``mark_disconnected``
-        preserva a marca de chegada de propósito (D2/R-15). A exceção é o
-        LUGAR GUARDADO (O-ASSENTO-GUARDADO-NAO-ANDA-01): ele é parte da mesa
-        que o usuário vê, a troca pode ser com ele, e sem a onda junto a exibição o
-        poria de volta onde estava.
-        """
         with self._lock:
             changed = False
             for key, novo_rank in ranks.items():
@@ -1430,7 +913,6 @@ class ControllerIdentityRegistry:
 
 
     def load(self) -> None:
-        """Carrega ``controllers.json`` — a FILA ATRAVESSA o boot (R-23/NUM-01)."""
         with self._lock:
             if self._loaded:
                 return
@@ -1482,7 +964,6 @@ class ControllerIdentityRegistry:
 
     @staticmethod
     def _path() -> Path:
-        """Path do ``controllers.json`` — import LAZY do ``config_dir``."""
         from hefesto_dualsense4unix.utils.xdg_paths import config_dir
 
         return config_dir(ensure=True) / _CONTROLLERS_FILE
@@ -1491,13 +972,6 @@ class ControllerIdentityRegistry:
     _geracao_gravada: int = 0
 
     def _save_locked(self, *, sem_parar_o_laco: bool = False) -> None:
-        """Grava a fila persistível; com ``sem_parar_o_laco`` o tique no fio de um laço não espera.
-
-        O conteúdo sai da memória aqui, sob o lock do registro; a leitura do arquivo, a fusão e a
-        troca atômica (``CONTROLLERS_FILE_LOCK``) rodam no gravador, ou aqui mesmo fora de um laço.
-        O gesto explícito (renumerar, alinhar, escolha da mão) segue síncrono: responde gravado, e
-        a gravação do tique que ainda esperava na fila não volta por cima dele.
-        """
         self._geracao_pedida += 1
         geracao = self._geracao_pedida
         ordem = {
@@ -1519,7 +993,6 @@ class ControllerIdentityRegistry:
 
     @property
     def fila_nao_gravada(self) -> bool:
-        """``True`` enquanto a última gravação da fila falhou: o número vale só até reiniciar."""
         return self._cartorio.nao_gravado
 
     def _dizer_a_falha_da_gravacao(self, futuro: Future[None]) -> None:
@@ -1529,10 +1002,6 @@ class ControllerIdentityRegistry:
             self._dirty = True
 
     def _gravar_a_fila(self, ordem: dict[str, int], geracao: int) -> None:
-        """Grava ``ordem`` no ``controllers.json`` por :func:`escrever_inteiro`; a falha levanta.
-
-        A geração mais velha que a última gravada não grava: o arquivo fica com a mais nova.
-        """
         with CONTROLLERS_FILE_LOCK:
             if geracao < self._geracao_gravada:
                 return
@@ -1551,7 +1020,6 @@ class ControllerIdentityRegistry:
             logger.debug("identity_fila_salva", ordem=payload[ORDER_FIELD])
 
     def o_lugar_espera(self, uniq: str | None) -> bool:
-        """O lugar de ``uniq`` ainda está na mesa? — ligado, ou guardado no prazo."""
         if not uniq or not isinstance(uniq, str):
             return False
         key, _persistable = self._chave(uniq)
@@ -1563,14 +1031,6 @@ class ControllerIdentityRegistry:
             return key in self._connected or key in self._guardados_locked()
 
     def numeros_ao_sentar(self, uniqs: Iterable[str]) -> dict[str, int]:
-        """O número de cada um de ``uniqs`` quando todos estiverem na mesa. Leitura pura.
-
-        É a resposta do próximo ``sync_connected``, com a mesma conta: quem
-        volta na sessão traz a onda de chegada dele, quem estreia vem na onda
-        nova, e gente nova solta os lugares guardados salvo com o jogo
-        segurando os prazos. Fica de fora quem não tem lugar na fila ou é o
-        MAC de um vpad. O porquê: docs/research/o-porque-dos-modulos.md.
-        """
         chaves: dict[str, str] = {}
         for uniq in uniqs:
             if not uniq or not isinstance(uniq, str):
@@ -1594,7 +1054,6 @@ class ControllerIdentityRegistry:
         return {chaves[k]: numeros[k] for k in sentam if k in numeros}
 
     def posto_na_fila(self, uniq: str | None) -> int | None:
-        """O lugar GRAVADO de ``uniq`` na fila — ou None. Leitura pura."""
         if not uniq or not isinstance(uniq, str):
             return None
         key, persistable = self._chave(uniq)
@@ -1604,7 +1063,6 @@ class ControllerIdentityRegistry:
             return self._ordem.get(key)
 
     def o_lugar_1_espera(self) -> bool:
-        """O número 1 da mesa é de quem saiu e ainda tem o lugar guardado? Leitura pura."""
         with self._lock:
             guardados = set(self._guardados_locked())
             return any(n == 1 for k, n in self._assentos_locked().items() if k in guardados)
@@ -1613,60 +1071,6 @@ class ControllerIdentityRegistry:
 def make_auto_output_provider(
     registry: ControllerIdentityRegistry,
 ) -> Callable[[str], _DesiredOutput | None]:
-    """Provider de cor automática por controle para o backend (COR-03).
-
-    Injetado via ``PyDualSenseController.set_auto_output_provider`` na fiação
-    do daemon. O backend o chama em ``_merged_desired_for_key`` — SOB o
-    ``_io_lock``, portanto ele é barato e sem I/O de disco (o ``slot_for``
-    lazy só toca memória; a persistência fica com o ``sync_connected``).
-
-    Devolve um ``_DesiredOutput`` com ``led`` (cor do slot, escalada pelo
-    brilho vigente — D11, pelo MESMO caminho do global:
-    ``LedSettings.apply_brightness``) e/ou ``player_leds`` (padrão canônico
-    do NÚMERO DO CONTROLE — D7). ``None`` = sem opinião (uniq sem slot,
-    vpad, ou os DOIS eixos do automático desligados) → o merge cai no default
-    global (comportamento histórico, D5).
-
-    R-14 (auditoria 23/07), duas mudanças de ordem/granularidade:
-
-    1. ``slot_for`` roda ANTES de qualquer teste de flag — ATRIBUIR número é
-       identidade, não aparência. Com o early-return antigo, um perfil com
-       ``auto_player_colors:false`` deixava o DualSense sem entrada no
-       registro, e o piso que os externos leem (``_ds_reserve``) passava a
-       mentir: o 8BitDo ganhava um número que outro controle já exibia.
-    2. Os campos saem SEPARADOS: cor sob ``auto_enabled``, padrão de número
-       sob ``auto_numbers_enabled``. Desligar a paleta não pode apagar o
-       número do controle.
-
-    Os dois escritores de ``_connected`` — QUATRO-NA-MESA-01, defeito 1
-    (medido em 06/09/2026, com quatro endereços na mesa):
-
-      ``_connected`` decide QUEM CONTA para a numeração 1..N
-      (:meth:`_numeros_da_mesa_locked`), e até aqui tinha DOIS escritores em
-      cadências diferentes:
-
-      - o **tique lento** (:meth:`sync_connected`, ~2,0 s pelo ``lifecycle``)
-        SUBSTITUI o conjunto inteiro pelo que o backend reporta conectado;
-      - a **leitura de cor** (:func:`make_auto_output_provider` →
-        :meth:`numero_da_lampada` → :meth:`slot_for`) ADICIONAVA — e a leitura roda a
-        **10 Hz** enquanto a aba Status está aberta.
-
-      A janela é exatamente a de um controle que piscou no Bluetooth: o tique o
-      tira da mesa, e a leitura o devolve dez vezes por segundo até o próximo
-      tique tirá-lo de novo. **Medido antes da cura**, com quatro endereços e o
-      terceiro ausente: o quarto ia de ``3`` para ``4`` e a lightbar dele de
-      verde para rosa a cada leitura — *"quando um controle pisca, os outros
-      trocam de cor e de número sozinhos"*.
-
-      A cura NÃO é chamar :meth:`mark_disconnected` (ele está sem chamador de
-      produção **de propósito** — R-15/D2, o lugar na fila sobrevive ao
-      disconnect). O defeito é ``_connected`` ser escrito por uma LEITURA: uma
-      consulta de cor não pode ter efeito colateral sobre quem está na mesa.
-      ``slot_for(autoridade_de_presenca=False)`` é o que separa os dois atos — o
-      provider continua ATRIBUINDO lugar (R-14 §1) e continua apresentando um
-      endereço que ESTREIA (D1: a cor nasce certa no tique do hotplug), mas quem
-      RESSUSCITA um ausente passa a ser só o tique.
-    """
     from hefesto_dualsense4unix.core.backend_pydualsense import _DesiredOutput
     from hefesto_dualsense4unix.core.led_control import (
         LedSettings,
@@ -1699,15 +1103,12 @@ def make_auto_output_provider(
         return _DesiredOutput(**campos)
 
     def numero_do_slot(uniq: str) -> int | None:
-        """O NÚMERO de `uniq` agora — a companheira do provider de cor."""
         return registry.numero_da_lampada(uniq, autoridade_de_presenca=False)
 
     def uniqs_da_mesa() -> list[str]:
-        """QUEM está na mesa agora — a segunda companheira do provider de cor."""
         return list(registry.numeros_da_mesa())
 
     def cor_do_numero(uniq: str) -> tuple[int, int, int] | None:
-        """A cor do NÚMERO de `uniq`, no brilho do perfil — a queda do plástico."""
         slot = registry.numero_da_lampada(uniq, autoridade_de_presenca=False)
         if slot is None or not registry.auto_enabled:
             return None
@@ -1733,7 +1134,6 @@ _registry_lock = threading.Lock()
 
 
 def get_identity_registry() -> ControllerIdentityRegistry:
-    """Registro de identidade do processo (singleton, criado sob demanda)."""
     global _registry
     with _registry_lock:
         if _registry is None:
@@ -1742,25 +1142,12 @@ def get_identity_registry() -> ControllerIdentityRegistry:
 
 
 def reset_identity_registry() -> None:
-    """Descarta o singleton (APENAS testes — isola estado entre casos)."""
     global _registry
     with _registry_lock:
         _registry = None
 
 
 def relogio_do_lugar_guardado() -> float:
-    """O relógio do lugar guardado — o MESMO do posto de primário.
-
-    O-ASSENTO-GUARDADO-NAO-ANDA-02. Não é um segundo relógio: pergunta ao dono,
-    ``core.backend_pydualsense.relogio_do_prazo`` (o ``CLOCK_BOOTTIME``, que
-    anda enquanto a máquina dorme), pelo mesmo import tardio de
-    :func:`prazo_do_lugar_guardado`. É o relógio padrão dos dois registros (o
-    dos DualSense e o dos externos), e por isso o prazo de um controle que saiu
-    antes de a máquina suspender vence junto com o posto de primário, contando o
-    tempo em que a máquina dormiu.
-
-    Mora no fim do módulo porque o mapa de canais cita este arquivo por linha.
-    """
     from hefesto_dualsense4unix.core.backend_pydualsense import relogio_do_prazo
 
     return relogio_do_prazo()
@@ -1770,8 +1157,6 @@ SUFIXO_DO_ILEGIVEL = ".ilegivel-"
 
 
 class ArquivoDaFilaIlegivelError(ValueError):
-    """O ``controllers.json`` existe e não se lê como um objeto JSON."""
-
     def __init__(self, caminho: Path, motivo: str) -> None:
         super().__init__(f"{caminho}: {motivo}")
         self.caminho = caminho
@@ -1779,13 +1164,6 @@ class ArquivoDaFilaIlegivelError(ValueError):
 
 
 def ler_a_fila(caminho: Path) -> dict[str, Any] | None:
-    """O JSON do ``controllers.json`` quando ele é um objeto; ``None`` sem arquivo.
-
-    O arquivo que existe e não se lê (JSON quebrado, bytes que não são texto,
-    documento que não é objeto) levanta :class:`ArquivoDaFilaIlegivelError`: ele não
-    vale como ausente, porque a escrita seguinte o apagaria. Os dois donos da fila
-    (DualSense e externos) leem por aqui, sob o ``CONTROLLERS_FILE_LOCK``.
-    """
     try:
         bruto = json.loads(caminho.read_text(encoding="utf-8"))
     except (FileNotFoundError, OSError):
@@ -1801,14 +1179,12 @@ def ler_a_fila(caminho: Path) -> dict[str, Any] | None:
 
 
 def avisar_a_fila_ilegivel(exc: ArquivoDaFilaIlegivelError, dono: str) -> None:
-    """O aviso da carga: o ``controllers.json`` não se leu e o ``dono`` começa vazio."""
     logger.warning(
         "identidade_ilegivel", dono=dono, caminho=str(exc.caminho), motivo=exc.motivo
     )
 
 
 def guardar_a_fila_ilegivel(caminho: Path) -> Path:
-    """Move o arquivo ilegível para o lado (``controllers.json.ilegivel-<data>``)."""
     import time
 
     base = f"{caminho.name}{SUFIXO_DO_ILEGIVEL}{time.strftime('%Y%m%d-%H%M%S')}"
@@ -1825,12 +1201,6 @@ def guardar_a_fila_ilegivel(caminho: Path) -> Path:
 
 
 def ler_a_fila_para_gravar(caminho: Path) -> dict[str, Any] | None:
-    """A fila do disco para o read-modify-write; o ilegível vai para o lado antes.
-
-    Devolve o documento (ou ``None`` sem arquivo legível) quando a escrita pode
-    seguir. Levanta ``OSError`` quando o arquivo ilegível não pôde ser guardado: a
-    escrita não segue, e o original fica onde estava. Sob o ``CONTROLLERS_FILE_LOCK``.
-    """
     try:
         return ler_a_fila(caminho)
     except ArquivoDaFilaIlegivelError as exc:

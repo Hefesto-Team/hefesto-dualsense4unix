@@ -1,9 +1,7 @@
-"""O sysfs dos nós de entrada, de mentira: o que a descoberta lê sem abrir nada."""
 from __future__ import annotations
 
 from pathlib import Path
 
-BUS_USB = 0x03
 BUS_BLUETOOTH = 0x05
 
 
@@ -18,7 +16,6 @@ def publicar_no(
     bus: int = BUS_BLUETOOTH,
     teclas: str | None = None,
 ) -> Path:
-    """Escreve o `device/` de um nó (`/dev/input/eventN`) e devolve a pasta."""
     dispositivo = Path(raiz) / Path(no).name / "device"
     (dispositivo / "id").mkdir(parents=True, exist_ok=True)
     (dispositivo / "id" / "vendor").write_text(f"{vendor:04x}\n", encoding="ascii")

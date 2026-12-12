@@ -1,5 +1,3 @@
-"""PONTE-ESCADA-01 — a ponte gravada passa a valer NO LANÇAMENTO."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -40,8 +38,6 @@ def _perfil(
 
 
 class _DaemonFalso:
-    """Mesa em `dualsense`/uhid — o estado em que o primeiro degrau CONVERGE."""
-
     def __init__(self, flavor: str = "dualsense") -> None:
         self.aplicados: list[tuple[Any, Any, str]] = []
         self.config = SimpleNamespace(
@@ -75,7 +71,6 @@ class TestOCarimboPreencheOSilencioDoPerfil:
     def test_perfil_sem_modo_arma_a_ponte_carimbada(
         self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O ramo que antes não armava nada. Agora honra o gesto do usuário."""
         _marker(env_dir)
         perfil = _perfil(
             None, ponte=PonteConfirmada(kind="gamepad", gamepad_flavor="xbox")
@@ -109,7 +104,6 @@ class TestOCarimboPreencheOSilencioDoPerfil:
     def test_sem_carimbo_e_sem_modo_a_escada_arma_o_primeiro_degrau(
         self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """SUBSTITUI `test_sem_carimbo_o_ramo_continua_sendo_o_de_antes`."""
         _marker(env_dir)
         monkeypatch.setattr(le, "_steam_profiles", lambda d: [(APPID, _perfil(None))])
         daemon = _DaemonFalso(flavor="xbox")
@@ -130,7 +124,6 @@ class TestOPerfilManda:
     def test_carimbo_discordando_nao_troca_a_mascara_do_usuario(
         self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Trocar o modo de um jogo do usuário sem o usuário pedir é a regra ao contrário."""
         _marker(env_dir)
         perfil = _perfil(
             ProfileModeConfig(kind="gamepad", gamepad_flavor="dualsense"),
@@ -174,7 +167,6 @@ class TestRelatarNaoEConfirmar:
     def test_mascara_recusada_pelo_gate_nao_vira_ponte_entregue(
         self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """R-04 recusou: o jogo nunca viu essa ponte, e o relatório não mente."""
         _marker(env_dir)
         perfil = _perfil(ProfileModeConfig(kind="gamepad", gamepad_flavor="dualsense"))
         monkeypatch.setattr(le, "_steam_profiles", lambda d: [(APPID, perfil)])
@@ -196,7 +188,6 @@ class TestRelatarNaoEConfirmar:
     def test_o_appid_da_allowlist_nao_relata_ponte_pela_mascara(
         self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Na allowlist o arming pula a seção `mode` — não há ponte entregue."""
         _marker(env_dir)
         monkeypatch.setattr(le, "steam_input_appids", lambda path=None: {APPID})
         perfil = _perfil(ProfileModeConfig(kind="gamepad", gamepad_flavor="dualsense"))

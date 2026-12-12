@@ -1,29 +1,3 @@
-"""A porta pede o corpo, o lado e a fonte (A-PORTA-PEDE-O-CORPO-O-LADO-E-A-FONTE-01).
-
-O ``alto_falante.ligar`` pede, por controle e com prazo, a fonte do alto-falante (``jogo`` ou
-``tudo``) e o volume dele: vale por cima da escolha da tela e do perfil, e ao soltar, ao vencer o
-prazo ou quando a extensão sai, tudo volta ao que era (o volume que a tela mexeu no meio fica).
-
-O ``corpo.ligar`` diz na resposta o desfecho de agora, e o toque da extensão honra a recusa do
-corpo: o rádio sem fatia cai no motor, o jogo no endpoint cai no nível de cada motor do tocador
-(que soma ao rumble do jogo, nunca por ``levar_o_rumble``), e a Força em 0 e os modos que calam
-não caem. A mesa é a do gatilho por lado: ``AltoFalanteSubsystem`` e ``TatoVivo`` reais, só o
-tocador é dublê.
-
-MORDIDAS: ignorar o retorno de ``tocar_haptica`` em ``FonteDeFora._levar`` reprova a queda no
-motor e nos lados; cair por ``levar_o_rumble`` reprova a queda do jogo no endpoint; tratar a
-``forca_zero`` como queda reprova a Força 0; tirar o zero de ``_levar_nos_lados`` ao fim do toque
-deixa o motor preso; tirar o ``desfecho_do_corpo`` da resposta reprova a porta; um par só por
-tocador em ``AltoFalanteSubsystem.levar_os_lados`` deixa o toque apagar o padrão do gatilho; tirar
-o ``soltar`` do ``esquecer`` e o ``None`` do ``_acertar_o_alto_falante`` deixa a fonte e o volume
-presos; pedir a fonte por ``escolher_a_fonte`` (a viva) em vez de ``pedir_a_fonte`` apaga a
-escolha da tela; desfazer o volume sem conferir o que a tela mexeu apaga o ajuste da tela; tirar a
-permissão do ``_ligar_o_alto_falante`` abre a porta a quem não a pediu; sem o
-``alto_falante.acordar`` no laço o pedido espera o repouso; conferir só o volume (e não o mudo
-que o volume 0 traz) deixa o 0 da extensão preso; sem o ``_longe_do_alto_falante`` o controle
-que saiu e voltou fica no volume da adoção; anotar a escrita antes do desfecho acende o som na
-janela de quem cedeu.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -45,9 +19,9 @@ from hefesto_dualsense4unix.mods.porta import (
     Porta,
     _Credencial,
 )
-from tests.unit import test_o_gatilho_toca_o_tipo_no_lado_dele as mesa_mod
-from tests.unit import test_o_servico_em_repouso_espera_quem_consome as repouso_mod
-from tests.unit.test_a_porta_liga_o_som_no_corpo import _pela_porta
+from tests.unit import apoio_o_gatilho_toca_o_tipo_no_lado_dele as mesa_mod
+from tests.unit import apoio_o_servico_em_repouso_espera_quem_consome as repouso_mod
+from tests.unit.apoio_a_porta_liga_o_som_no_corpo import _pela_porta
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P = mesa_mod.P
@@ -118,7 +92,6 @@ def _radio(monkeypatch: pytest.MonkeyPatch, **mesa: Any) -> _Cena:
 def test_o_radio_que_passa_a_ceder_no_meio_do_toque_cai_no_motor(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-1911-O-TOQUE-DA-EXTENSAO-HONRA-A-RECUSA-DO-CORPO: o rádio sem fatia cai no motor."""
     cena = _radio(monkeypatch)
     cena.tocar(P[0])
     cena.andar(0.0, 0.2)
@@ -132,7 +105,6 @@ def test_o_radio_que_passa_a_ceder_no_meio_do_toque_cai_no_motor(
 def test_o_jogo_no_endpoint_cai_nos_lados_e_nunca_apaga_o_rumble_do_jogo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-1911-O-TOQUE-DA-EXTENSAO-HONRA-A-RECUSA-DO-CORPO: o jogo no endpoint cai nos lados."""
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     tocador = cena.tocadores[P[0]]
     cena.tocar(P[0], tv.LADO_DIREITO)
@@ -154,7 +126,6 @@ def test_o_jogo_no_endpoint_cai_nos_lados_e_nunca_apaga_o_rumble_do_jogo(
 def test_ao_fim_do_toque_o_nivel_dos_lados_volta_a_zero_e_o_outro_lado_segue(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-1911-O-TOQUE-DA-EXTENSAO-HONRA-A-RECUSA-DO-CORPO: o fim do toque solta os lados."""
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     tocador = cena.tocadores[P[0]]
     cena.mesa.alto._aparelhos_com_jogo = frozenset({cena.mesa.alto._aparelho_de[P[0]]})
@@ -171,7 +142,6 @@ def test_ao_fim_do_toque_o_nivel_dos_lados_volta_a_zero_e_o_outro_lado_segue(
 def test_o_toque_nos_lados_soma_ao_padrao_do_gatilho_e_nao_o_apaga(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-1911-O-TOQUE-DA-EXTENSAO-HONRA-A-RECUSA-DO-CORPO: nos lados, cada fonte no seu par."""
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     tocador = cena.tocadores[P[0]]
     cena.mesa.alto._aparelhos_com_jogo = frozenset({cena.mesa.alto._aparelho_de[P[0]]})
@@ -190,7 +160,6 @@ def test_o_toque_nos_lados_soma_ao_padrao_do_gatilho_e_nao_o_apaga(
 def test_forca_zero_e_modo_nativo_nao_caem_em_nenhum_caminho(
     monkeypatch: pytest.MonkeyPatch, quando: str,
 ) -> None:
-    """D-1911-O-TOQUE-DA-EXTENSAO-HONRA-A-RECUSA-DO-CORPO: a Força 0 e o Nativo não caem."""
     nativo = quando == "nativo"
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO},
                  chip=mesa_mod.NATIVO if nativo else mesa_mod.SONY,
@@ -207,7 +176,6 @@ def test_forca_zero_e_modo_nativo_nao_caem_em_nenhum_caminho(
 
 
 def _quatro(monkeypatch: pytest.MonkeyPatch) -> _Cena:
-    """Quatro controles, cabo e rádio misturados, cada um num motivo."""
     cena = _Cena(monkeypatch, conexoes={
         P[0]: mesa_mod.CABO, P[1]: mesa_mod.CABO, P[2]: mesa_mod.RADIO_COM_PONTE,
         P[3]: mesa_mod.CABO}, familias={P[3]: mesa_mod.PRO})
@@ -220,7 +188,6 @@ def _quatro(monkeypatch: pytest.MonkeyPatch) -> _Cena:
 def test_a_resposta_do_corpo_ligar_diz_o_desfecho_de_cada_controle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-1911-A-PORTA-DIZ-O-DESFECHO-DO-CORPO: cada controle responde o seu desfecho."""
     cena = _quatro(monkeypatch)
     cena.cede(P[2], True)
 
@@ -240,7 +207,6 @@ def test_a_resposta_do_corpo_ligar_diz_o_desfecho_de_cada_controle(
 def test_o_jogo_no_endpoint_e_o_controle_sem_aparelho_chegam_na_resposta(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-1911-A-PORTA-DIZ-O-DESFECHO-DO-CORPO: o motivo chega na resposta."""
     cena = _quatro(monkeypatch)
     alto = cena.mesa.alto
     alto._aparelhos_com_jogo = frozenset({alto._aparelho_de[P[0]]})
@@ -260,7 +226,6 @@ def test_o_jogo_no_endpoint_e_o_controle_sem_aparelho_chegam_na_resposta(
 
 
 def test_os_quatro_juntos_cada_um_cai_pelo_seu_caminho(monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-O-TOQUE-DA-EXTENSAO-HONRA-A-RECUSA-DO-CORPO: quatro controles, quatro motivos."""
     cena = _quatro(monkeypatch)
     for uniq in P:
         cena.tocar(uniq)
@@ -287,10 +252,6 @@ def _chave(uniq: str | None) -> str:
 
 
 class _Caixa:
-    """O volume do alto-falante de cada controle, no lugar do backend: guarda o que a tela e a
-    extensão escreveram e o que foi devolvido ao firmware. Como o backend, diz ``muted`` com o
-    volume efetivo 0 e não escreve no controle que saiu (``fora``)."""
-
     def __init__(self, estado: dict[str, dict[str, Any]]) -> None:
         self.estado = {_chave(u): dict(e) for u, e in estado.items()}
         self.escritas: list[tuple[str, int, bool]] = []
@@ -345,10 +306,6 @@ def _pedir(cena: _Cena, uniq: str, ate_ms: int = 2000, **pedido: Any) -> None:
 def test_a_fonte_pedida_vale_por_cima_da_da_tela_e_solta_sem_apagar_a_da_tela(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    a extensão pede «jogo» e a tela tinha «tudo»; ao soltar, a da tela volta.
-    """
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     _com_caixa(monkeypatch, cena, {})
     alto = cena.mesa.alto
@@ -363,10 +320,6 @@ def test_a_fonte_pedida_vale_por_cima_da_da_tela_e_solta_sem_apagar_a_da_tela(
 def test_o_volume_pedido_volta_ao_que_estava_ao_soltar_ao_vencer_o_prazo_e_na_saida(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    o volume volta por cada um dos três caminhos de soltar.
-    """
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.CABO,
                                         P[2]: mesa_mod.CABO})
     caixa, relogio = _com_caixa(monkeypatch, cena, {
@@ -389,10 +342,6 @@ def test_o_volume_pedido_volta_ao_que_estava_ao_soltar_ao_vencer_o_prazo_e_na_sa
 
 
 def test_o_volume_que_a_tela_mexeu_no_meio_do_pedido_fica(monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    a tela vence: o volume posto pela tela no meio do pedido não é desfeito.
-    """
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.CABO})
     caixa, _ = _com_caixa(monkeypatch, cena, {
         P[0]: {"volume": 255, "muted": False}, P[1]: {"volume": 255, "muted": False}})
@@ -409,10 +358,6 @@ def test_o_volume_que_a_tela_mexeu_no_meio_do_pedido_fica(monkeypatch: pytest.Mo
 def test_o_controle_sem_volume_conhecido_devolve_a_posse_ao_soltar(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    sem volume anterior, soltar devolve a posse dos bytes ao firmware.
-    """
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     caixa, _ = _com_caixa(monkeypatch, cena, {})
     _pedir(cena, P[0], volume=0.5)
@@ -424,10 +369,6 @@ def test_o_controle_sem_volume_conhecido_devolve_a_posse_ao_soltar(
 def test_duas_extensoes_no_mesmo_controle_valem_a_fonte_mais_larga_e_o_volume_mais_alto(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    a que sai deixa a outra valendo, e a última a sair solta.
-    """
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     caixa, _ = _com_caixa(monkeypatch, cena, {P[0]: {"volume": 255, "muted": False}})
     a, b = tv.PREFIXO_DA_EXTENSAO + "a", tv.PREFIXO_DA_EXTENSAO + "b"
@@ -446,10 +387,6 @@ def test_duas_extensoes_no_mesmo_controle_valem_a_fonte_mais_larga_e_o_volume_ma
 def test_quatro_controles_cada_um_com_o_seu_pedido_e_o_pro_cede_sem_endpoint(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    cabo e rádio misturados, cada controle com o seu volume e a sua fonte.
-    """
     cena = _quatro(monkeypatch)
     caixa, _ = _com_caixa(monkeypatch, cena, {u: {"volume": 255, "muted": False} for u in P})
 
@@ -478,10 +415,6 @@ def test_quatro_controles_cada_um_com_o_seu_pedido_e_o_pro_cede_sem_endpoint(
 def test_a_porta_recusa_sem_permissao_no_nativo_e_com_pedido_torto(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    sem a permissão, no Nativo e com pedido torto a porta recusa e nada fica pedido.
-    """
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO}, chip=mesa_mod.NATIVO)
     _com_caixa(monkeypatch, cena, {P[0]: {"volume": 255, "muted": False}})
     pedido = {"uniq": P[0], "volume": 0.5, "ate_ms": 500}
@@ -506,10 +439,6 @@ def test_a_porta_recusa_sem_permissao_no_nativo_e_com_pedido_torto(
 def test_o_volume_fora_de_zero_a_um_e_a_fonte_torta_recusam_com_a_frase(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    volume 2, fonte torta e prazo longo recusam com a frase.
-    """
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     _com_caixa(monkeypatch, cena, {P[0]: {"volume": 255, "muted": False}})
 
@@ -525,10 +454,6 @@ def test_o_volume_fora_de_zero_a_um_e_a_fonte_torta_recusam_com_a_frase(
 
 
 def test_a_permissao_nova_tem_frase_para_quem_instala() -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    a extensão que pede o alto-falante declara a permissão, e a permissão tem frase.
-    """
     assert permissao_valida("escrever:alto_falante")
     assert o_que_a_permissao_deixa("escrever:alto_falante") != "escrever:alto_falante"
 
@@ -536,10 +461,6 @@ def test_a_permissao_nova_tem_frase_para_quem_instala() -> None:
 def test_o_controle_sem_aparelho_cede_sem_aparelho_e_nada_se_escreve(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    sem aparelho de som a porta diz o motivo e não toca no volume.
-    """
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     caixa, _ = _com_caixa(monkeypatch, cena, {P[0]: {"volume": 255, "muted": False}})
     alto = cena.mesa.alto
@@ -559,10 +480,6 @@ def test_o_controle_sem_aparelho_cede_sem_aparelho_e_nada_se_escreve(
 def test_o_volume_zero_da_extensao_volta_ao_que_estava_ao_soltar(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    o volume 0 deixa o alto-falante mudo no backend, e esse mudo é da extensão, não da tela.
-    """
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.RADIO_COM_PONTE})
     cena.cede(P[1], False)
     caixa, _ = _com_caixa(monkeypatch, cena, {
@@ -580,11 +497,6 @@ def test_o_volume_zero_da_extensao_volta_ao_que_estava_ao_soltar(
 def test_o_controle_que_sai_e_volta_recebe_o_pedido_de_novo_e_solta_no_que_era(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    o controle que volta é adotado com o volume cheio; o pedido vivo vale de novo nele, e o
-    outro controle não muda.
-    """
     cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.RADIO_COM_PONTE})
     cena.cede(P[1], False)
     caixa, _ = _com_caixa(monkeypatch, cena, {
@@ -611,10 +523,6 @@ def test_o_controle_que_sai_e_volta_recebe_o_pedido_de_novo_e_solta_no_que_era(
 def test_o_pedido_do_alto_falante_acorda_o_laco_de_repouso(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    o laço do tato em repouso anda na hora em que o pedido chega, em qualquer controle.
-    """
 
     async def roteiro(mesa: Any) -> list[int]:
         contas = []
@@ -632,10 +540,6 @@ def test_o_pedido_do_alto_falante_acorda_o_laco_de_repouso(
 def test_o_controle_que_cede_nao_acende_o_som_na_janela(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any,
 ) -> None:
-    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
-
-    a janela acende o som só no controle em que o pedido vale.
-    """
     cena = _quatro(monkeypatch)
     _com_caixa(monkeypatch, cena, {u: {"volume": 255, "muted": False} for u in P})
 

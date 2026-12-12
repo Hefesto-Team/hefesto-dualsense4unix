@@ -1,4 +1,3 @@
-"""As constantes do protocolo do socket — sem importar o servidor do daemon."""
 from __future__ import annotations
 
 PROTOCOL_VERSION = "2.0"

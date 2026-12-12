@@ -1,43 +1,3 @@
-"""Aba 05 · Vibração — o adaptador: o que a tela recebe e o que a tela manda.
-
-A página é ``src/hefesto_dualsense4unix/interface/paginas/05-vibracao.html``, aprovada pelo usuário
-com elogio literal (``_ferramentas/CORRECOES.md:39``). Este módulo é o outro lado da página: pega o
-``daemon.state_full`` e devolve **um pacote por tique** — nunca uma chamada por
-valor. O gesto que a página manda é do pacote da aba
-(``interface/pacotes/a05_vibracao``), que usa as duas traduções daqui
-(:data:`LADO_PARA_MOTOR` e :data:`MOTOR_PARA_BARRA`).
-
-Ele não abre janela, não importa ``gi`` e não fala IPC. Quem faz isso é quem
-chama: o pacote da aba, dentro do piloto único (``interface/hefesto_vivo.py``).
-
-O QUE ESTA ABA TEM DE FONTE, E O QUE NÃO TEM
---------------------------------------------
-Medido em 29/08/2026 contra o ``state_full`` e contra o ``src/``. A regra é
-uma: **o que não tem fonte fica declarado, nunca inventado.** Um número
-plausível e falso é pior que um traço honesto, porque o usuário confia nele.
-
-* **tem fonte, e é da MESA (um valor para os quatro):** o degrau de força
-  (``rumble_policy``), o multiplicador aplicado (``rumble_mult_applied``) e o
-  passthrough (``rumble_passthrough``);
-* **tem fonte, e é POR CONTROLE:** a trava (o par fixado de cada controle,
-  ``subsystems/rumble.pares_fixados``, desde 03/10/2026); o par que chegou aos motores agora
-  (``rumble_ff.per_vpad[].rumble_no_fisico``), lido pelo
-  ``controller_card.motores_no_fisico`` — que é quem sabe quando o par está
-  velho demais para ser dito;
-* **OS OITO INTERRUPTORES DE LADO GANHARAM FONTE — 14/09/2026.** Eles estavam
-  em :data:`SEM_FONTE` desde que esta tela nasceu, com a razão certa: *não há
-  campo de habilitar motor por lado*. A cura de 14/09 não criou o campo — a cura
-  leu o que já existia. Ordem de produto, com o controle na mão: o motor liga quando
-  a barra dele passa de 0. Aceso passou a ser a LEITURA da barra daquele motor, e o
-  clique, o par que a escreve (`interface/pacotes/a05_vibracao`, chave
-  `lado-{lado}` e gesto `lado`). A `MIGRA-VIBRACAO-06`, que fecharia isto criando
-  o campo, deixa de ser necessária por este caminho.
-
-A tela mostra QUATRO colunas com quatro forças; o produto tem UMA. Pintar o
-valor global nas quatro é a verdade de hoje, e a coluna que mostra o mesmo
-número quatro vezes é a tela dizendo isso — a força com endereço é a
-``MIGRA-VIBRACAO-04``, e muda o daemon, não esta conta.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -50,38 +10,16 @@ FORCA_SEM_MULTIPLICADOR = "auto"
 
 
 def _escada() -> dict[str, float]:
-    """A ESCADA DOS QUATRO DEGRAUS, lida da única cópia autorizada em ``app/``.
-
-    **CORRIGIDO EM 02/09/2026, e o defeito era o `auto`.** Estas três funções
-    liam ``daemon.subsystems.rumble.RUMBLE_POLICY_MULT``, que tem TRÊS chaves;
-    a tela tem QUATRO botões. Com o degrau em ``Auto`` e o orçamento da mesa em
-    ``Economia``, a janela estável escreve *"100% · limitado a 30% pelo
-    orçamento"* e esta aba **não dizia nada** — medido lado a lado, uma
-    divergência em dez combinações de degrau e orçamento.
-
-    ``rumble_actions._POLICY_MULT`` é ``{**RUMBLE_POLICY_MULT, "auto": 1.0}`` e
-    ele é a única cópia autorizada em ``app/``. Há portão que vigia isso por varredura —
-    ``test_orcamento_dono_unico_do_valor_efetivo.
-    test_nenhum_modulo_de_app_recalcula_a_escada`` reprova a escada do daemon
-    INDEXADA em qualquer arquivo de ``app/``, e este módulo o deixava
-    **VERMELHO** em duas linhas desde que nasceu (:74 e :87 no ``dev``
-    ``64644c5e``; nenhum dos 30 portões o via, porque ele é teste de suíte).
-
-    O import é tardio porque ``rumble_actions`` puxa ``gi``/``Gtk`` no topo: uma
-    régua que só pergunte o teto da barra não carrega a janela inteira.
-    """
     from hefesto_dualsense4unix.app.actions.rumble_actions import _POLICY_MULT
 
     return _POLICY_MULT
 
 
 def teto_da_barra() -> int:
-    """O 100% da barra "Personalizado", em pontos percentuais (hoje: 150)."""
     return round(_escada()["max"] * 100)
 
 
 def degraus_da_forca() -> tuple[str, ...]:
-    """As chaves dos degraus que a tela oferece, na ordem de produto — do produto."""
     escada = _escada()
     return tuple(sorted(
         (k for k in escada if k != FORCA_SEM_MULTIPLICADOR),
@@ -117,14 +55,12 @@ _ZERO = "0%"
 
 
 def _inteiro(valor: Any) -> int | None:
-    """Um inteiro do payload, ou ``None``. ``bool`` NÃO é inteiro aqui."""
     if isinstance(valor, bool) or not isinstance(valor, int):
         return None
     return valor
 
 
 def motores_do_controle(entrada: dict[str, Any], state: dict[str, Any]) -> dict[str, int | None]:
-    """``{"e": esquerdo, "d": direito}`` do que chegou aos motores AGORA."""
     from hefesto_dualsense4unix.interface.cartao_do_controle import (
         _item_do_vpad,
         motores_no_fisico,
@@ -140,7 +76,6 @@ def motores_do_controle(entrada: dict[str, Any], state: dict[str, Any]) -> dict[
 
 
 def _barra(valor: int | None, teto: int, sufixo: str = "") -> dict[str, str]:
-    """Uma barra da tela: a largura do cheio e o número escrito ao lado."""
     if valor is None:
         return {"w": _ZERO, "n": NAO_SEI, "sabe": ""}
     largura = max(0.0, min(100.0, 100.0 * valor / teto))
@@ -152,17 +87,6 @@ def pacote_da_coluna(
     entrada: dict[str, Any],
     state: dict[str, Any],
 ) -> dict[str, Any]:
-    """O que uma coluna recebe por tique.
-
-    ``controle`` é o item de mesa (o que o gerador desenha); ``entrada`` é o
-    controle cru do ``state_full``. Os dois porque a coluna diz duas coisas: a
-    identidade, que é da mesa, e a vibração, que é do estado.
-
-    ``controle["plastico"]`` é a cor JÁ RESOLVIDA (``monta.cor_da_zona`` sobre o
-    colorway que o aparelho respondeu). A cor vem pronta, e não se resolve aqui,
-    porque quem sabe traduzir colorway em cor é o gerador do desenho — este
-    módulo é ``src/`` e não importa ``novo-layout/``, que é ``.gitignore:108``.
-    """
     politica = str(state.get("rumble_policy") or "")
     aplicado = state.get("rumble_mult_applied")
     pct = None if not isinstance(aplicado, (int, float)) else round(float(aplicado) * 100)
@@ -187,7 +111,6 @@ def pacote_da_mesa(
     *,
     contagem: tuple[str, str] = ("", ""),
 ) -> dict[str, Any]:
-    """UMA chamada por tique, com tudo o que mudou. Nunca uma por valor."""
     por_uniq = {str(e.get("uniq") or ""): e for e in conectados}
     colunas = {
         c["uniq"]: pacote_da_coluna(c, por_uniq.get(c["uniq"], {}), state)
@@ -210,25 +133,6 @@ INFO = "info"
 
 
 def _pedido_da_politica(state: dict[str, Any]) -> float | None:
-    """O multiplicador que esta aba está PEDINDO, ou ``None``.
-
-    É a MESMA conta da janela estável, e agora é verdade: a linha de
-    ``rumble_actions._pintar_a_linha_do_teto:537`` é
-    ``custom_mult if policy == "custom" else _POLICY_MULT.get(policy)``, e esta
-    é essa conta com o ``custom_mult`` vindo do ``state``. A escada sai da
-    :func:`_escada`, que é a cópia autorizada — não uma segunda tabela.
-
-    **O ``auto`` DIZ 100%, e o número é fixo.** O docstring anterior afirmava
-    que ele *"responde ``None`` de propósito — o teto dele é móvel"*, e o
-    ``None`` fazia esta aba calar onde a estável avisa. O móvel é o que o
-    ``auto`` ENTREGA (escala pela bateria); o 1,0 é o TETO dele, que nunca
-    amplifica — e a frase resultante fala do teto, não da entrega. Quem decide
-    quando calar é ``texto_do_teto_do_orcamento``, e ele já cala nos quatro
-    silêncios que documenta.
-
-    ``None`` aqui é só *"degrau que não existe"*: política fora dos quatro
-    (daemon velho, chave nova) ou ``custom`` sem multiplicador lido.
-    """
     politica = str(state.get("rumble_policy") or "")
     if politica == "custom":
         aplicado = state.get("rumble_mult_applied")
@@ -239,18 +143,6 @@ def _pedido_da_politica(state: dict[str, Any]) -> float | None:
 
 
 def _orcamento_da_maquina() -> str | None:
-    """A chave do orçamento GRAVADO, pelo dono do orçamento; ``None`` = não sei.
-
-    ``secao_orcamento.orcamento_em_vigor`` aceita ``host=None`` e cai no
-    ``carregar_maquina()`` — é função de módulo, atravessa sem ``Gtk.Window``, e
-    é a mesma que a janela estável consulta. **Não se reescreve a leitura do
-    disco aqui**: quem sabe o que é "em vigor" (e por que o pendente do
-    "Aplicar" NÃO conta) é aquele módulo, por escrito.
-
-    O ``suppress`` é a diferença entre "não sei" e "quebrou a tela": esta linha
-    é um AVISO, e um orçamento ilegível não pode derrubar o tique que pinta os
-    dois motores.
-    """
     import contextlib
 
     from hefesto_dualsense4unix.app.actions.config.secao_orcamento import (
@@ -265,55 +157,6 @@ def _orcamento_da_maquina() -> str | None:
 def textos_do_estado(
     state: dict[str, Any], *, alvo: Any = None
 ) -> list[tuple[str, str]]:
-    """A LINHA DE ESTADO da vibração: ``[(tom, frase), …]``, só o que tem a dizer.
-
-    **O buraco que a função fecha, medido em 02/09/2026.** A janela estável mostra
-    quatro avisos nesta aba e a interface nova mostrava ZERO — a tela nova tinha
-    os dois motores, os quatro degraus e o "Testar", e nenhuma palavra sobre o
-    que acontece com eles. As frases já existiam, prontas, e ninguém as
-    chamava:
-
-    ==================================== =========================================
-    o que a linha diz                    de quem é a frase
-    ==================================== =========================================
-    a intensidade não alcança o jogo     ``rumble_actions.texto_do_alcance_da_intensidade``
-    o orçamento limitou o multiplicador  ``rumble_actions.texto_do_teto_do_orcamento``
-    grava num lugar e manda em outro     ``rumble_actions.texto_de_onde_grava_e_onde_manda``
-    ==================================== =========================================
-
-    **ERAM QUATRO ATÉ 07/09/2026**, e a que saiu era a primeira — a contagem de
-    pedidos do jogo.
-
-    **NENHUMA FRASE NASCE AQUI.** Este módulo escolhe QUANDO perguntar e traduz
-    a resposta para a forma que a tela consome; o texto tem dono, e o dono é o
-    mesmo das duas telas. Duas cópias de um texto de tela divergem na primeira
-    edição — esta casa já pagou por isso.
-
-    **``None`` DE CADA UMA É "NÃO APARECE", nunca travessão.** O pintor troca
-    vazio por ``—`` (``hefesto_vivo.py:55``), e um travessão numa linha de
-    alerta afirmaria "não sei" onde a resposta é "não há o que avisar". Por isso
-    esta função devolve uma LISTA do que existe, e não um dicionário de campos
-    fixos: a linha que não se aplica não é apagada — **não é montada**.
-
-    :param alvo: o :class:`~app.alvo_de_edicao.AlvoDeEdicao` desta tela. O padrão
-        é ``TODOS``, e **é medição, não conveniência**: nesta aba a fita do topo
-        nasce inerte (decisão, 28/08), não há controle escolhido, e o único
-        clique que grava — o degrau de força — manda ``rumble.policy_set``, que
-        **não leva endereço**. Não há override de peça sendo escrito, logo não há
-        a divergência que aquela frase confessa, e um aviso permanente viraria
-        ruído crônico — é o próprio contrato da função, na letra.
-
-        A CHAMADA FICA MESMO ASSIM, e não é enfeite: no dia em que esta aba
-        ganhar alvo por controle (``MIGRA-VIBRACAO-04``), quem passar o alvo
-        certo aqui recebe a confissão pronta, sem ninguém redigir a frase de
-        novo. Uma linha de tela que a aba deveria ter e não tem é exatamente o
-        buraco que esta função fecha do outro lado.
-
-    **O QUE A FUNÇÃO NÃO COBRE**, e fica dito: a tela nova afirma QUATRO forças, uma
-    por coluna, e o produto tem UMA. Essa mentira é de outra natureza e já está
-    declarada em :data:`SEM_FONTE` (``forca:por-controle``); nenhuma das quatro
-    frases fala do usuário.
-    """
     from hefesto_dualsense4unix.app.actions import rumble_actions as _ra
     from hefesto_dualsense4unix.app.alvo_de_edicao import AlvoDeEdicao, EstadoDoAlvo
 
@@ -335,60 +178,6 @@ def textos_do_estado(
 
 
 def html_do_estado(linhas: list[tuple[str, str]]) -> str:
-    """O miolo da linha de estado, em HTML. Lista vazia → string vazia.
-
-    **UM SÓ EMISSOR PARA OS DOIS LADOS**, e é por isso que ele mora aqui e não
-    no gerador nem no pacote: o desenho do mockup (``interface/aba05.py``) e a
-    tela viva (``pacotes/a05_vibracao.py``) montam estas linhas do MESMO lugar.
-    Dois emissores divergem no primeiro ajuste de classe, e aí o produto deixa
-    de parecer o desenho — que é o defeito que a pasta ``novo-layout/`` custou.
-
-    A STRING VAZIA É O PONTO: o CSS tem ``.vib-estado:empty{display:none}``, de
-    modo que "não há o que avisar" some da tela em vez de virar travessão.
-
-    O ``escape`` não é cerimônia: as frases vêm de ``rumble_actions`` e hoje
-    nenhuma leva ``<`` ou ``&``, mas são texto de tela e mudam sem passar
-    por aqui — o dia em que uma ganhar um ``&`` é o dia em que a linha some da
-    tela sem uma palavra de erro.
-
-    **AS DUAS FATIAS ESCAPAM DIFERENTE, e a diferença é o ponto — 02/09/2026.**
-
-    ========================  =============  ==================================
-    fatia                     ``quote``      por quê
-    ========================  =============  ==================================
-    ``tom``, em ``class="…"``  ``True``      é ATRIBUTO. Uma ``"`` ali FECHA o
-                                             atributo e o resto do valor vira
-                                             markup: é assim que um apóstrofo
-                                             quebra a tela.
-    ``frase``, entre spans     ``False``     é conteúdo de TEXTO. A entidade é
-                                             desnecessária **e o navegador
-                                             nunca a devolve**.
-    ========================  =============  ==================================
-
-    O ``quote=False`` no ``tom`` era o defeito: ele desligava o escape justo na
-    fatia que precisa dele, e o argumento vinha com o comentário dizendo o
-    contrário — *"isto aqui é conteúdo de TEXTO, nunca atributo"*. Hoje o
-    ``tom`` só vale :data:`ALERTA`/:data:`INFO`, duas constantes
-    deste módulo; o escape é o que impede que a próxima classe de tom, vinda de
-    um dado, saia do atributo.
-
-    **E NO ``frase`` O ``quote=False`` É MEDIDO**, não gosto. Escrevendo em
-    ``el.innerHTML`` e lendo de volta no WebKit::
-
-        as frases de HOJE ......... volta igual: True   (aspas tipográficas “ ”)
-        uma frase com & e < ....... volta igual: True
-        uma frase com ASPA RETA ... volta igual: False
-            emitido:   <span>clique &quot;Testar&quot;</span>
-            devolvido: <span>clique "Testar"</span>
-
-    O guarda do pintor é ``if (alvo && alvo.innerHTML !== html)``
-    (``hefesto_vivo.py:991``). Com ``&quot;`` no conteúdo a comparação seria
-    VERDADEIRA sempre: o bloco repintaria e contaria ``+1`` a cada tique, a
-    2 Hz, para sempre — o defeito que o ramo ``SELECT`` do ``escrever()`` foi
-    escrito para impedir, e o mesmo instrumento com que esta casa prova que um
-    endereço existe. No ATRIBUTO isso não acontece: o navegador devolve a
-    ``class`` já normalizada e o ``&quot;`` nunca chega ao ``innerHTML`` lido.
-    """
     import html as _html
 
     return "".join(

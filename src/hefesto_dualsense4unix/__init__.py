@@ -1,5 +1,3 @@
-"""Hefesto - DualSense4Unix — gerenciador DualSense para Linux."""
-
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -7,7 +5,6 @@ if TYPE_CHECKING:
 else:
 
     def _versao_do_codigo() -> str | None:
-        """O número do `pyproject.toml` da árvore que roda; `None` fora de uma árvore do produto."""
         import re
         from pathlib import Path
 
@@ -24,12 +21,6 @@ else:
         return numero.group(1)
 
     def __getattr__(nome: str) -> str:
-        """A versão só se lê quando alguém pede, e sai do código que roda.
-
-        Numa árvore, é o `pyproject.toml`: o `dist-info` do `.venv` só anda com o install. O
-        `importlib.metadata` (27 ms) fica para a instalação por pacote. O literal é o que
-        `check_version_consistency.py` e o CI conferem contra o pyproject.
-        """
         if nome != "__version__":
             raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
         __version__ = _versao_do_codigo()
@@ -45,12 +36,6 @@ else:
 
 
 def _check_pydantic_v2() -> None:
-    """Avisa se pydantic < 2 está instalado (BUG-DEB-SMOKE-PYDANTIC-V2-NOBLE-01).
-
-    Ubuntu 22.04 (Jammy) e 24.04 (Noble) ainda empacotam python3-pydantic 1.x
-    no apt. Hefesto - DualSense4Unix usa API v2 (ConfigDict) e falhará em runtime. Warning
-    ImportWarning aqui orienta o usuário antes do crash.
-    """
     try:
         import pydantic
     except ImportError:

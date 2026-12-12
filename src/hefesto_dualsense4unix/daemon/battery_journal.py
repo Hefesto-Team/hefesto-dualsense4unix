@@ -1,81 +1,3 @@
-"""Diário da bateria — o daemon para de medir a carga no escuro.
-
-Entrega 1 do
-o estudo «PROTOCOLO-o-controle-que-cai-sozinho» de 07/08/2026.
-
-O buraco que isto tapa, MEDIDO em 07/08/2026: o daemon **lê** a carga a cada
-tique (``core/backend_pydualsense.py`` → ``BATTERY_CHANGE`` em
-``daemon/lifecycle.py``) e **não escrevia uma linha no journal** — só o contador
-``battery.change.emitted`` no store. Sem linha no journal, a pergunta *"o
-controle desligou sozinho ou a carga acabou?"* é indecidível **por falta de
-instrumento**, não por falta de análise.
-
-Duas réguas, sempre declaradas na mesma linha
------------------------------------------------
-Regra da casa: todo instrumento declara contra o que mede. Cada amostra sai com
-as **duas** leituras:
-
-``pct_kernel``
-    ``/sys/class/power_supply/ps-controller-battery-<mac>/capacity`` — driver
-    ``hid-playstation``, e o irmão ``status`` (``Charging``/``Discharging``/
-    ``Full``/``Unknown``) que diz de que lado da curva estamos.
-``pct_handle``
-    a leitura própria do handle da pydualsense, a mesma que alimenta a GUI.
-
-Se as duas discordarem em mais de um degrau, **o resultado é sobre o
-instrumento**, não sobre a bateria — e é por isso que as duas vão para o
-journal, não a "melhor" das duas.
-
-A cadência, e por que é esta
---------------------------------
-- **A cada tique (60 Hz) polui e some no ruído**: seriam ~5,2 milhões de linhas
-  por dia. E o ``BatteryDebouncer`` do ``subsystems/poll.py`` também não serve
-  de gatilho: ele dispara a cada 5 s mesmo sem mudança nenhuma (~17 mil linhas
-  por dia).
-- **Só na queda perde a CURVA** — e a curva é justamente o que decide entre
-  "bateria" e "link".
-
-Então: **sonda a cada 30 s** (resolução do instante da queda, custo de dois
-``read`` de sysfs por meio minuto) e **linha só quando há o que dizer**:
-
-1. ``abertura`` — a primeira leitura de cada controle (nascimento da curva);
-2. ``faixa`` — a carga mudou de faixa, com ``borda=queda`` ou ``borda=subida``;
-3. ``status`` — o ``status`` do kernel mudou (é a borda do cabo entrando/saindo);
-4. ``ancora`` — a cada 30 min mesmo sem mudança, para que um trecho reto da
-   curva seja distinguível de *"o daemon parou de olhar"*.
-
-As faixas (:data:`FAIXAS`) são de 10 pontos no alto e de 5 embaixo: os limiares
-que o protocolo usa para decidir são 10% e 40%, e é embaixo que a curva decide.
-O ``hid-playstation`` reporta a carga do DualSense em degraus de 10 deslocados
-de 5 (5, 15, 25, … 95) — com estas faixas, **todo** degrau do hardware cruza uma
-fronteira, então nenhum se perde.
-
-Volume esperado numa sessão de 16 h: ~10 linhas de faixa + ~32 âncoras + as
-bordas de cabo, algo como 45 linhas. O evento mais frequente do journal
-(``hidraw_broker_hidden``) teve 14.105 ocorrências em 7 dias — este diário é
-0,3% disso. GRAU: MEDIDO (contagem do protocolo de 07/08).
-
-O endereço NÃO vai cru
-----------------------
-O journal já publica ``uniq=`` cru hoje, e o repositório é público: o
-endereço de rádio identifica o aparelho. Toda linha daqui sai com a **máscara da
-casa** — octetos 4 e 5 zerados (``OUI:00:00:NN``), a mesma convenção que o
-portão ``tests/unit/test_docs_mac_anonimato.py`` cobra dos arquivos versionados.
-A máscara preserva o que a análise precisa (fabricante + último octeto
-distinguem os dois DualSense do ensaio) e apaga o que identifica o aparelho.
-
-A linha da queda
-----------------
-``bateria_na_queda`` é o dado que transforma o próximo *"desligou sozinho"* em
-resposta: a última capacidade conhecida, com a **idade** dessa leitura. Sai em
-dois momentos, e o segundo é o que enxerga o que o ``probe_offline`` não vê:
-
-- na desconexão do último controle (``daemon/connection.py`` e o caminho de
-  erro de leitura do ``daemon/lifecycle.py``);
-- e quando **um** controle some do backend com outros ainda de pé — o
-  ``probe_offline`` nasce de um ``any()`` sobre os handles e por isso só dispara
-  quando o ÚLTIMO cai (é por isso que "18 quedas" é piso, não total).
-"""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -107,7 +29,6 @@ SEM_ENDERECO = "desconhecido"
 
 
 def faixa_de(pct: int | None) -> int | None:
-    """Faixa de :data:`FAIXAS` em que ``pct`` cai, ou None se não há leitura."""
     if pct is None:
         return None
     escolhida = FAIXAS[0]
@@ -120,13 +41,11 @@ def faixa_de(pct: int | None) -> int | None:
 
 
 def mascarar_endereco(valor: str | None) -> str:
-    """Endereço na máscara da casa: ``OUI:00:00:NN`` (octetos 4 e 5 zerados)."""
     mascarado = _formas.mascarar_endereco(valor)
     return SEM_ENDERECO if mascarado is None else mascarado
 
 
 def _endereco_com_dois_pontos(uniq: str) -> str | None:
-    """``a0fa9c…`` → ``a0:fa:9c:…`` (o formato do nome do nó do kernel)."""
     digitos = "".join(ch for ch in uniq.lower() if ch in "0123456789abcdef")
     if len(digitos) != 12:
         return None
@@ -134,7 +53,6 @@ def _endereco_com_dois_pontos(uniq: str) -> str | None:
 
 
 def e_no_do_vpad(valor: str | None) -> bool:
-    """True se este endereço é de um gamepad VIRTUAL nosso (:data:`PREFIXO_DO_VPAD`)."""
     if not valor:
         return False
     digitos = "".join(ch for ch in valor.lower() if ch in "0123456789abcdef")
@@ -146,18 +64,6 @@ def e_no_do_vpad(valor: str | None) -> bool:
 def ler_no_do_kernel(
     uniq: str, *, raiz: Path = RAIZ_POWER_SUPPLY
 ) -> tuple[int | None, str | None]:
-    """``(capacity, status)`` do nó do kernel deste controle.
-
-    ``(None, None)`` quando o nó não existe (controle por USB em algumas
-    versões do driver, controle que acabou de sumir, kernel sem
-    ``hid-playstation``). O nome do nó usa o endereço em minúsculas; tentamos
-    também a grafia em maiúsculas porque o formato do nome é do driver, não
-    nosso. Nunca levanta: leitura de sysfs falha por corrida (o nó some entre o
-    ``exists`` e o ``read``) e isso não pode derrubar o poll loop.
-
-    **E ``(None, None)`` também para o nosso vpad** (B2): o nó dele existe e
-    responde, e é justamente por isso que ele engana — ver :func:`e_no_do_vpad`.
-    """
     if e_no_do_vpad(uniq):
         return (None, None)
     endereco = _endereco_com_dois_pontos(uniq)
@@ -192,8 +98,6 @@ def _ler_int(caminho: Path) -> int | None:
 
 @dataclass
 class _Leitura:
-    """A última amostra conhecida de UM controle."""
-
     pct_kernel: int | None
     pct_handle: int | None
     status: str | None
@@ -205,8 +109,6 @@ class _Leitura:
 
 
 class DiarioDaBateria:
-    """Decide quando a carga vira linha de journal — e com que identidade."""
-
     def __init__(
         self,
         *,
@@ -227,7 +129,6 @@ class DiarioDaBateria:
     def observar(
         self, controles: Iterable[Mapping[str, Any]], agora: float
     ) -> int:
-        """Sonda os controles conectados e escreve as linhas que couberem."""
         if agora < self._proxima_sonda:
             return 0
         self._proxima_sonda = agora + self._intervalo_sonda
@@ -252,7 +153,6 @@ class DiarioDaBateria:
         return linhas
 
     def registrar_queda(self, motivo: str, agora: float) -> int:
-        """Escreve a última capacidade conhecida de cada controle na queda."""
         if not self._ultimas:
             if (
                 self._ultima_queda_em is not None
@@ -382,7 +282,6 @@ def _motivo_da_linha(
     agora: float,
     intervalo_ancora: float,
 ) -> tuple[str | None, str | None]:
-    """``(motivo, borda)`` — None no motivo quer dizer "não há o que dizer"."""
     if anterior is None:
         return ("abertura", None)
     if status != anterior.status:
@@ -397,7 +296,6 @@ def _motivo_da_linha(
 
 
 def _borda_de_carga(status: str | None) -> str | None:
-    """Traduz o ``status`` do kernel para o lado da curva, quando ele decide."""
     if status is None:
         return None
     normal = status.strip().lower()
@@ -409,7 +307,6 @@ def _borda_de_carga(status: str | None) -> str | None:
 
 
 def diario_da_bateria(daemon: Any) -> DiarioDaBateria:
-    """Diário do daemon, criado no primeiro uso (espelho do ``get_coop_manager``)."""
     diario = getattr(daemon, "_diario_bateria", None)
     if diario is None:
         diario = DiarioDaBateria(store=getattr(daemon, "store", None))
@@ -418,7 +315,6 @@ def diario_da_bateria(daemon: Any) -> DiarioDaBateria:
 
 
 def registrar_queda_da_bateria(daemon: Any, motivo: str, agora: float) -> None:
-    """Gancho da borda de desconexão. Best-effort: nunca levanta ao chamador."""
     try:
         diario_da_bateria(daemon).registrar_queda(motivo, agora)
     except Exception as exc:  # pragma: no cover

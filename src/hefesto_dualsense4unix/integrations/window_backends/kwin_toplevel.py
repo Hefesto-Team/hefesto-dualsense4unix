@@ -1,12 +1,3 @@
-"""Backend da janela ativa do KDE (KWin) pelo D-Bus.
-
-O KWin não tem chamada D-Bus que devolva a janela em foco; tem o ``org.kde.kwin.Scripting``.
-Carrega-se um script de KWin (o mesmo no Plasma 5 e no 6) que chama de volta, por ``callDBus``, o
-nome único da conexão do Hefesto com classe, título e PID. Cada leitura é uma volta
-(``loadScript``, ``run``, a chamada de volta, ``unloadScript``), sem nunca ativar o KWin
-(``sem_ativar``); sem resposta, recua com teto. A conexão é a costura :class:`PonteDoKWin`: a de
-verdade é :class:`PonteJeepney`, e o ensaio põe uma de mentira.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -48,7 +39,6 @@ _SCRIPT = """\
 
 
 def script_da_janela_ativa(destino: str) -> str:
-    """O script de KWin que devolve a janela ativa ao nome único ``destino`` do Hefesto."""
     return _SCRIPT % {
         "destino": destino,
         "caminho": CAMINHO_DA_CHAMADA,
@@ -58,8 +48,6 @@ def script_da_janela_ativa(destino: str) -> str:
 
 
 class PonteDoKWin(Protocol):
-    """A conversa com o KWin: devolve ``(classe, título, pid)`` ou levanta ``OSError``."""
-
     def janela_ativa(self, prazo_s: float) -> tuple[str, str, int]: ...
 
     def fechar(self) -> None: ...
@@ -71,12 +59,6 @@ def _o_desktop_e_kde(ambiente: dict[str, str] | None = None) -> bool:
 
 
 def gravar_o_script(pasta: Path, texto: str) -> Path:
-    """Grava o script do KWin em ``pasta`` e devolve o caminho; ``OSError`` se a pasta não é segura.
-
-    A pasta abre por ``O_NOFOLLOW`` e tem de ser do próprio usuário, sem acesso de grupo nem de
-    outros; o arquivo velho sai e o novo nasce ``0600`` por ``O_CREAT|O_EXCL|O_NOFOLLOW``. Quem
-    plantar um link ou a pasta não injeta JavaScript no compositor pelo ``loadScript``.
-    """
     fd_da_pasta = os.open(pasta, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         info = os.fstat(fd_da_pasta)
@@ -95,8 +77,6 @@ def gravar_o_script(pasta: Path, texto: str) -> Path:
 
 
 class PonteJeepney:
-    """A ponte de verdade: uma conexão da sessão pelo ``jeepney`` (Python puro)."""
-
     def __init__(self, onde_escrever: Path | None = None) -> None:
         self._conexao: Any = None
         self._onde = onde_escrever
@@ -126,10 +106,6 @@ class PonteJeepney:
                 logger.debug("kwin_conexao_fechar_falhou", exc_info=True)
 
     def janela_ativa(self, prazo_s: float) -> tuple[str, str, int]:
-        """``(classe, título, pid)`` por uma volta do script, ou ``OSError``.
-
-        A chamada de volta pode chegar antes do retorno do ``run``: o filtro a guarda desde antes.
-        """
         from jeepney import DBusAddress, MatchRule, MessageType, new_method_call
 
         try:
@@ -198,8 +174,6 @@ def _janela_do_corpo(corpo: tuple[Any, ...]) -> tuple[str, str, int]:
 
 
 class KWinBackend:
-    """Backend do KDE: a janela ativa do KWin, quando a sessão é KDE e o KWin responde."""
-
     backend_name: str = "kwin"
 
     def __init__(
@@ -217,7 +191,6 @@ class KWinBackend:
 
     @property
     def available(self) -> bool:
-        """True se a sessão é KDE e o backend ainda pode produzir leituras."""
         return self._available
 
     def _a_ponte(self) -> PonteDoKWin:

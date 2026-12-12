@@ -1,5 +1,3 @@
-"""Os cinco acertos que a conferência deixou — GOVERNADOR-DO-RADIO-02 (23/09/2026)."""
-
 from __future__ import annotations
 
 import functools
@@ -86,7 +84,6 @@ def _alem(governador: gov.GovernadorDoRadio, adaptador: str) -> dict[str, bool]:
 def _a_terceira_no_a_com_vaga_no_b(
     relogio: _Relogio, registro: _Diario
 ) -> gov.GovernadorDoRadio:
-    """Dois no A, um no B: a terceira do A tem para onde ir, e por isso pergunta."""
     onde = {
         CONTROLE_1: ADAPTADOR_A, CONTROLE_2: ADAPTADOR_A, CONTROLE_3: ADAPTADOR_A,
         CONTROLE_4: ADAPTADOR_B,
@@ -98,7 +95,6 @@ def _a_terceira_no_a_com_vaga_no_b(
 
 
 def test_a_ponte_que_desceu_nao_gasta_o_ligar_aqui_enquanto_ele_fica_no_adaptador() -> None:
-    """A resposta de produto vale enquanto o CONTROLE ficar naquele adaptador."""
     relogio, registro = _Relogio(), _Diario()
     governador = _a_terceira_no_a_com_vaga_no_b(relogio, registro)
     assert isinstance(governador.pedir_vaga(CONTROLE_3, "som"), gov.Recusa)
@@ -119,7 +115,6 @@ def test_a_ponte_que_desceu_nao_gasta_o_ligar_aqui_enquanto_ele_fica_no_adaptado
 
 
 def test_a_vaga_que_nunca_subiu_nao_gasta_a_resposta_do_usuario() -> None:
-    """Quem usa respondeu, e a ponte ainda não esteve no ar: não se pergunta de novo."""
     relogio, registro = _Relogio(), _Diario()
     governador = _a_terceira_no_a_com_vaga_no_b(relogio, registro)
     assert isinstance(governador.pedir_vaga(CONTROLE_3, "som"), gov.Recusa)
@@ -135,7 +130,6 @@ def test_a_vaga_que_nunca_subiu_nao_gasta_a_resposta_do_usuario() -> None:
 
 
 def test_a_marca_alem_do_limite_sai_de_quem_voltou_a_caber() -> None:
-    """Quatro pontes num adaptador só (R4: não há outro), e as quatro descem."""
     relogio, registro = _Relogio(), _Diario()
     governador = _governador(relogio, registro, {})
     vagas = {u: _subir(governador, u) for u in (CONTROLE_1, CONTROLE_2, CONTROLE_3, CONTROLE_4)}
@@ -157,7 +151,6 @@ def test_a_marca_alem_do_limite_sai_de_quem_voltou_a_caber() -> None:
 
 
 def test_a_vaga_esquecida_tambem_devolve_a_marca() -> None:
-    """A vaga concedida que nunca subiu ocupa lugar na admissão, e sai pelo"""
     relogio, registro = _Relogio(), _Diario()
     governador = _governador(relogio, registro, {})
     esquecida = governador.pedir_vaga(CONTROLE_1, "som")
@@ -175,7 +168,6 @@ def test_a_vaga_esquecida_tambem_devolve_a_marca() -> None:
 
 
 def _a_tentativa_que_cai(governador: gov.GovernadorDoRadio) -> gov.Vaga | None:
-    """A ponte sob demanda: pede, sobe, e o uhid devolve EAGAIN até o teto."""
     vaga = governador.pedir_vaga(CONTROLE_1, "som")
     if isinstance(vaga, gov.Recusa):
         assert vaga.motivo == gov.MOTIVO_PARADO, vaga
@@ -187,7 +179,6 @@ def _a_tentativa_que_cai(governador: gov.GovernadorDoRadio) -> gov.Vaga | None:
 
 
 def test_um_2b_longo_espera_cada_vez_mais_e_o_diario_diz_a_espera() -> None:
-    """O ``bluetoothd`` não drena por dez minutos (o 22/09 teve 4.019 linhas)."""
     relogio, registro = _Relogio(), _Diario()
     governador = _governador(relogio, registro, {})
     tentativas: list[float] = []
@@ -213,7 +204,6 @@ def test_um_2b_longo_espera_cada_vez_mais_e_o_diario_diz_a_espera() -> None:
 
 
 def test_quando_a_fila_anda_a_espera_volta_a_cinco_e_a_ponte_entra_no_diario() -> None:
-    """A prova pelo kernel: a tentativa passou das escritas que a fila do uhid"""
     relogio, registro = _Relogio(), _Diario()
     governador = _governador(relogio, registro, {})
     feitas = 0
@@ -243,20 +233,8 @@ def test_quando_a_fila_anda_a_espera_volta_a_cinco_e_a_ponte_entra_no_diario() -
     assert registro.de(gov.FILA_PARADA)[-1]["depois"]["espera_s"] == gov.ESPERA_DA_FILA_PARADA_S
 
 
-def test_as_escritas_que_provam_a_fila_perguntam_ao_uhid_do_dkms() -> None:
-    """O 64 é o DOBRO da fila do ``/dev/uhid`` — e o dono do tamanho da fila é"""
-    fonte = Path(__file__).resolve().parents[2] / "assets/dkms/uhid/uhid.c"
-    achado = re.search(r"^#define\s+UHID_BUFSIZE\s+(\d+)", fonte.read_text(), re.M)
-    assert achado, f"o UHID_BUFSIZE sumiu de {fonte}"
-    fila_do_uhid = int(achado.group(1))
-    prova = gov.ESCRITAS_QUE_PROVAM_QUE_A_FILA_ANDA
-    assert prova == 2 * fila_do_uhid, f"{prova} escritas com a fila do uhid em {fila_do_uhid}"
-
-
 @dataclass
 class _MedidorDoAdaptador:
-    """O ar de um adaptador, com a saída da janela na mão da régua."""
-
     saida_por_janela: float = 0.0
 
     def amostrar(self) -> dict[str, ar.ArDoAdaptador]:
@@ -270,7 +248,6 @@ class _MedidorDoAdaptador:
 
 
 def test_a_janela_medida_que_poe_no_ar_acaba_a_espera() -> None:
-    """A prova pelo medidor: o adaptador pôs no ar o que a tentativa escreveu."""
     relogio, registro = _Relogio(), _Diario()
     medidor = _MedidorDoAdaptador()
     governador = _governador(relogio, registro, {}, medidor=medidor)
@@ -313,7 +290,6 @@ def _o_2b_pelo_governador(
     segundos: float,
     primeira_janela: int = 23,
 ) -> None:
-    """A ponte sob demanda num adaptador que não escoa, tique a tique."""
     fim = relogio.agora + segundos
     vaga: gov.Vaga | None = None
     while relogio.agora < fim:
@@ -337,7 +313,6 @@ def _o_2b_pelo_governador(
 
 @pytest.mark.parametrize("primeira_janela", [10, 20])
 def test_um_pacote_alheio_na_meia_janela_nao_prova_que_a_fila_anda(primeira_janela: int) -> None:
-    """O contador ``acl_tx`` é do ADAPTADOR inteiro: um pacote por janela pode"""
     relogio, registro = _Relogio(), _Diario()
     medidor = _MedidorDoAdaptador(saida_por_janela=1.0)
     governador = _governador(relogio, registro, {}, medidor=medidor)
@@ -353,7 +328,6 @@ def test_um_pacote_alheio_na_meia_janela_nao_prova_que_a_fila_anda(primeira_jane
 
 
 def test_na_espera_crescente_o_ceder_de_cada_tentativa_nao_entra_no_diario() -> None:
-    """Pelo governador, cada tentativa cede antes de cair no teto. O CEDEU e o"""
     relogio, registro = _Relogio(), _Diario()
     governador = _governador(relogio, registro, {}, medidor=_MedidorDoAdaptador())
     _o_2b_pelo_governador(governador, relogio, segundos=900.0)
@@ -368,7 +342,6 @@ def test_na_espera_crescente_o_ceder_de_cada_tentativa_nao_entra_no_diario() -> 
 
 
 def test_a_subida_que_a_fila_andou_devolve_nao_cai_depois_da_descida() -> None:
-    """O ``_a_fila_andou`` roda no tique (ou na bomba de OUTRA ponte), e a"""
     relogio, registro = _Relogio(), _Diario()
     governador = _governador(relogio, registro, {})
     _a_tentativa_que_cai(governador)
@@ -402,7 +375,6 @@ NOMES = {ADAPTADOR_A: "Entrada 4.1.4", ADAPTADOR_B: "Entrada 1.4"}
 
 
 def test_a_frase_da_recusa_diz_o_nome_e_nunca_o_endereco() -> None:
-    """O sino lê a frase do diário: endereço de rádio não vai para a tela."""
     relogio, registro = _Relogio(), _Diario()
     onde = {
         CONTROLE_1: ADAPTADOR_A, CONTROLE_2: ADAPTADOR_A, CONTROLE_3: ADAPTADOR_A,
@@ -424,7 +396,6 @@ def test_a_frase_da_recusa_diz_o_nome_e_nunca_o_endereco() -> None:
 
 
 def test_sem_nome_a_frase_diz_este_adaptador_e_nunca_o_endereco() -> None:
-    """Quem não sabe o nome diz «este adaptador» — e um nome que traga um"""
     base = gov.Recusa(CONTROLE_3, ADAPTADOR_A, "som", gov.MOTIVO_CHEIO, (ADAPTADOR_B,))
     esperada = "Este adaptador já tem 4 controles com som ou vibração. Há vaga em outro adaptador."
     for nomear in (None, lambda _e: "", lambda e: e, lambda e: f"Adaptador {e.upper()}"):
@@ -442,7 +413,6 @@ def test_sem_nome_a_frase_diz_este_adaptador_e_nunca_o_endereco() -> None:
 
 
 def test_o_nome_da_porta_pergunta_aos_donos(monkeypatch: pytest.MonkeyPatch) -> None:
-    """``nome_da_porta``: o ``hciN`` do kernel (a amostra), o caminho do"""
     from hefesto_dualsense4unix.integrations import entrada_a_entrada as ee
 
     assert gov.nome_da_porta(ADAPTADOR_A) == ""
@@ -492,7 +462,6 @@ def test_o_nome_da_porta_pergunta_aos_donos(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def _o_daemon_que_morreu(caminho: Path) -> None:
-    """Duas pontes de pé, e nenhum ``stop()``: o ``SIGKILL`` não escreve nada."""
     for uniq in (CONTROLE_1, CONTROLE_2):
         diario.registrar(
             gov.QUEM, diario.PONTE_SUBIU, "há som para mandar", caminho=caminho,
@@ -501,7 +470,6 @@ def _o_daemon_que_morreu(caminho: Path) -> None:
 
 
 def test_o_arranque_fecha_as_pontes_que_o_daemon_morto_deixou(tmp_path: Path) -> None:
-    """Depois do reinício, o diário não conta ponte que não existe."""
     caminho = tmp_path / "diario.jsonl"
     _o_daemon_que_morreu(caminho)
     antes = diario.pontes_de_pe(diario.ler(caminhos=[caminho]), math.inf)
@@ -544,7 +512,6 @@ def test_o_arranque_nao_fecha_a_ponte_que_o_daemon_novo_tem(tmp_path: Path) -> N
 
 
 def test_quem_fecha_e_o_iniciar_do_governador_de_producao(tmp_path: Path) -> None:
-    """O ``iniciar()`` fecha — na thread dele, antes do primeiro tique, e só"""
     caminho = tmp_path / "diario.jsonl"
     _o_daemon_que_morreu(caminho)
 
@@ -573,7 +540,6 @@ def test_quem_fecha_e_o_iniciar_do_governador_de_producao(tmp_path: Path) -> Non
 def test_o_governador_de_regua_nao_le_o_diario_do_usuario(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Com ``registrar`` injetado e sem leitor, não há diário para ler: um"""
     caminho = tmp_path / "diario-padrao.jsonl"
     monkeypatch.setenv(diario.ENV_DIARIO, str(caminho))
     _o_daemon_que_morreu(caminho)

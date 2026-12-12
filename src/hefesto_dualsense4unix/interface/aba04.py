@@ -9,7 +9,6 @@ from hefesto_dualsense4unix.interface import a_chegada as _a_chegada
 
 
 def luz(jogador):
-    """A cor automática da barra do controle de número `jogador`, dita pelo produto."""
     return "#%02X%02X%02X" % player_slot_color(jogador)
 
 
@@ -21,7 +20,6 @@ _BLOCO_DAS_CORES = re.compile(
 
 
 def _cores_do_mapa(x, quem):
-    """O `<defs>` das cores como o gerador o deixou — para a página emiti-lo uma vez."""
     m = _BLOCO_DAS_CORES.search(x)
     if m is None:
         raise SystemExit(f"ERRO em {quem}: o `<defs>` das cores sumiu do "
@@ -36,24 +34,6 @@ CORES_DO_MAPA = f'''    <svg class="cores-do-mapa" aria-hidden="true"
 
 
 def desenho(pref, colorway, conectado, **resto):
-    """O DualSense de uma coluna: sem as cores dentro, e com o endereço SEMPRE.
-
-    O QUE O `conectado` DECIDE AQUI É O VALOR, NÃO O ENDEREÇO — e essa distinção
-    é a cura de 07/09/2026. O lugar vazio sai SEM `data-colorway` nenhum: não há
-    aparelho ali, e um colorway cravado num lugar que diz "Desconectado" é
-    identidade do mockup parada na tela. Mas o `data-campo="desenho"` e os dois
-    atributos que o acompanham FICAM nos quatro lugares, porque é por eles que o
-    pintor veste o desenho quando o controle chega.
-
-    ERA `endereco=False` ATÉ 07/09, e o nome dizia o que o parâmetro fazia: ele
-    tirava o endereço JUNTO com o valor. Medido na página publicada daquele dia,
-    com os quatro DualSense do usuário na mesa: `[data-controle="p3"]` tinha ZERO
-    `data-campo` por dentro, e o desenho do P3 era um dos dez que não tinham
-    onde pousar. O desenho reaparece sozinho — a folha das dez (`topo.html`) tem
-    `[data-conectado="nao"] .ds-svg{display:none}`, e o `data-conectado` é a
-    marca que o piloto vira nos DOIS sentidos —, mas reaparecia VESTIDO DE
-    NADA: sem colorway e sem endereço, ele ficaria no cinza padrão para sempre.
-    """
     x, n = _BLOCO_DAS_CORES.subn("", svg(pref, colorway, **resto), count=1)
     if n != 1:
         raise SystemExit(f"ERRO em 04-iluminacao: o SVG de {pref!r} não trazia o "
@@ -268,76 +248,6 @@ SEM_NINGUEM_AQUI = "Desconectado"
 
 
 def coluna(c):
-    """A coluna de UM lugar da mesa — com controle ou sem, e é a MESMA função.
-
-    ERAM DUAS ATÉ 07/09/2026, e a segunda envelheceu sem a primeira. Este
-    arquivo tinha uma `coluna_vazia()` que desenhava o lugar sem dono com sete
-    células de travessão e **nenhum `data-campo` por dentro** — medido na página
-    publicada naquele dia, com a régua `medir.py` deste trabalho:
-
-        p1: 20 data-campo (10 distintos)     p3: 0 data-campo (0 distintos)
-        p2: 20 data-campo (10 distintos)     p4: 0 data-campo (0 distintos)
-
-    O QUE ISSO CUSTAVA, com os QUATRO DualSense do usuário na mesa: o daemon publicava
-    quatro controles, a carga chegava com `colunas = ['p1','p2','p3','p4']` e os
-    quatro em `ocupados` — e a tela mostrava DOIS. O piloto pinta por endereço
-    (`hefesto_vivo`, passo 2: `for(const el of achar(raiz, k))`, e `achar`
-    procura `data-campo` DENTRO do bloco daquele `data-controle`), então o dado
-    do P3 chegava e **não tinha onde pousar**. Os outros dois lugares seguiam
-    dizendo "P3 · Desconectado" com travessão em tudo.
-
-    O ENDEREÇO DO BLOCO JÁ TINHA SIDO CURADO EM 03/09 — o `data-controle` no
-    lugar vazio, decisão do produto: o lugar aparece desligado enquanto não tem
-    nenhum controle e, a partir do momento em que tiver, mostra o controle
-    devidamente conectado; isso vale para os 4 controles em cada aba, e o
-    que faltar se constrói e se garante. Faltava a outra metade:
-    o endereço do bloco diz ONDE, e o `data-campo` diz O QUÊ. Sem os dois o
-    piloto acha a coluna e não acha um só campo dentro da coluna.
-
-    POR QUE UMA FUNÇÃO SÓ, e não duas curadas em paralelo: **duas funções que
-    duplicam estrutura foi exatamente o que produziu este defeito.** Os campos
-    entraram na coluna viva ao longo de agosto e setembro — `plastico`,
-    `desenho`, `identidade`, `hex`, `brilho-pct`, `brilho`, `players`, `luz`,
-    `luz-ressalva` — e a `coluna_vazia` não foi junto uma única vez. Escrever o
-    endereço num literal só, compartilhado pelos dois estados, é o que impede
-    que ele volte a envelhecer pela metade.
-
-    O `conectado` DECIDE TRÊS COISAS, e a terceira é a única que não é texto:
-
-    1. **a classe e o atributo** — `ctrl` / `ctrl vazia`, `data-conectado`
-       `sim` / `nao`. Quem os tira quando o controle chega é o piloto, no passo  (noqa-acento: `nao` é o VALOR do atributo, não a palavra)
-       `1c`; o `data-conectado` é a marca que ele vira nos DOIS sentidos, e é
-       por essa marca que a folha das dez (`topo.html`) acende o desenho de novo.
-    2. **o TEXTO inicial de cada campo** — o valor do desenho, ou o travessão.
-       Nenhum valor cravado sobra num lugar sem dono: nem `data-colorway`, nem
-       a cor do plástico no `style`, nem a largura da barra de brilho. Valor
-       cravado num lugar vazio é identidade do mockup parada na tela.
-    3. **os widgets que carregam GESTO** — a guia de tons, o puxador do brilho
-       e os dois botões de Opções (eram quatro até 11/09/2026: o campo de cor
-       do fim da fileira saiu com a poda de `FORA_DA_GUIA`). Estes são a
-       exceção, e são decisão do produto: *um lugar sem aparelho não oferece gesto
-       nenhum* (a régua §4 abaixo, e a razão medida está no bloco `.ctrl[data-conectado="nao"]`
-       do CSS — os dez endereços dessa coluna levantam `o clique não disse em
-       qual controle`, e a tela só recebe `RuntimeError`).
-
-    O QUE ESTA CURA **NÃO** ALCANÇA, e fica escrito para quem vier: os widgets
-    do item 3 continuam fora do lugar que NASCE vazio, e o piloto não injeta
-    widget nenhum — ele só vira classe e escreve campo. Quando o P3 chega, a
-    coluna passa a mostrar identidade, cor, brilho, a fileira de jogador e a
-    tira de luz (as duas últimas voltam inteiras, porque são blocos de alvo
-    `html` que o pacote reescreve), mas a guia de cores, o trilho e os dois
-    botões só aparecem no recarregar. Fechar isso é decisão de tela, de quem aprova o desenho, e
-    pede ou o piloto sabendo materializar widget, ou o lugar vazio nascendo com
-    eles escondidos por CSS, que é o que o bloco `.ctrl[data-conectado="nao"]` já faz para a
-    coluna que ESVAZIA.
-
-    E O `luz-incerta` NÃO É CAMPO DO CARTÃO: ele nasce nas duas `.tira-luz`,
-    dentro do `.aceso`, que é um bloco de alvo `html` — o pacote troca aquele
-    miolo inteiro a cada tique, e o que mora lá dentro é contrato DELE, não
-    deste gerador. Cravar uma tira escondida no lugar vazio só para o conjunto
-    fechar seria régua medindo a própria saída. A auto-checagem §14 desconta os
-    blocos de alvo `html` dos dois lados, e é por isso.
-    """
     p, j = c["pref"], c["jogador"]
     ligado = c.get("conectado", True)
     cor = luz(j)
@@ -398,7 +308,7 @@ def coluna(c):
                   f'<option value="{_pacote04.SEM_EFEITO}" selected', 1)
               + '</select></span>' + _a_chegada.marca("luz") + '\n            ')
 
-    conectado = "sim" if ligado else "nao"  # (noqa-acento)
+    conectado = "sim" if ligado else "nao"
     classe = "ctrl" if ligado else "ctrl off"
     return f'''        <div class="{classe}" data-controle="{c.get("uniq") or p}" data-conectado="{conectado}"{titulo_do_lugar}>
           <div class="moldura" data-campo="plastico" data-hef-alvo="cor"{plastico_de_partida}{dica_da_moldura}>
@@ -487,7 +397,6 @@ _SEM_CLASSE = re.compile(r"()").match("")
 
 
 def _cada_coluna(colunas):
-    """As colunas da grade, separadas em (vazias, conectadas)."""
     vazias, cheias = [], []
     for atributos, miolo in _UMA_COLUNA.findall(colunas):
         (vazias if 'data-conectado="nao"' in atributos else cheias).append(
@@ -496,7 +405,6 @@ def _cada_coluna(colunas):
 
 
 def _conferir(doc):
-    """As decisões de produto nesta aba, conferidas NA SAÍDA."""
     corpo = doc.split('<div class="miolo">', 1)[-1]
     corpo = re.sub(r"<!--.*?-->", "", corpo, flags=re.S)
     corpo = re.sub(r"<(style|script)[^>]*>.*?</\1>", "", corpo, flags=re.S)

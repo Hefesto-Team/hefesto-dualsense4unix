@@ -1,5 +1,3 @@
-"""Subsystem das conexões de rádio — o controle que conecta e não vira controle."""
-
 from __future__ import annotations
 
 import asyncio
@@ -41,21 +39,16 @@ PRAZO_DA_TRAVA_S = 10.0
 
 @dataclass
 class PonteComTrava(PontePrivilegiada):
-    """A ponte do vigia, pela trava do rádio e com rastro no diário comum."""
-
     interna: PontePrivilegiada = field(default_factory=PontePrivilegiada)
     prazo_s: float = PRAZO_DA_TRAVA_S
 
     def impedimentos(self) -> list[str]:
-        """Os da ponte de verdade: a trava não impede, só põe em fila."""
         return self.interna.impedimentos()
 
     def firma(self) -> tuple[int, int, int, int]:
-        """A firma da ponte de verdade e da pasta da regra, que o instalador regrava."""
         return self.interna.firma()
 
     def desconectar(self, link: LinkDeRadio) -> tuple[bool, str]:
-        """Derruba o link com a trava na mão, e registra o que aconteceu."""
         with contextlib.ExitStack() as pilha:
             sem_trava = False
             try:
@@ -86,14 +79,12 @@ class PonteComTrava(PontePrivilegiada):
 
 
 def caminho_do_diario() -> Path:
-    """Onde a última volta do vigia fica, para a aba Conexões ler."""
     from hefesto_dualsense4unix.utils.xdg_paths import state_dir
 
     return state_dir() / "conexao-zumbi.json"
 
 
 def ler_o_diario() -> dict[str, Any]:
-    """A última volta, ou ``{}``. Nunca levanta — é leitura de tela."""
     try:
         with caminho_do_diario().open(encoding="utf-8") as fh:
             dado = json.load(fh)
@@ -114,7 +105,6 @@ def _partida_do_processo(pid: int) -> int | None:
 
 
 def o_diario_e_fresco(dado: dict[str, Any] | None) -> bool:
-    """O diário vale enquanto o processo que o gravou é o mesmo e está vivo."""
     if not isinstance(dado, dict):
         return False
     pid, partida = dado.get("pid"), dado.get("partida")
@@ -124,7 +114,6 @@ def o_diario_e_fresco(dado: dict[str, Any] | None) -> bool:
 
 
 def _gravar_o_diario(veredito: Veredito) -> bool:
-    """Grava o veredito só quando ele difere do que está no disco."""
     caminho = caminho_do_diario()
     pid = os.getpid()
     dado = json.loads(json.dumps({
@@ -153,9 +142,7 @@ def _gravar_o_diario(veredito: Veredito) -> bool:
 
 
 class ConexoesSubsystem:
-    """Vigia as conexões de rádio e cura o link que não virou controle."""
-
-    name = "conexoes"  # (noqa-acento)
+    name = "conexoes"
 
     def __init__(
         self,
@@ -175,15 +162,13 @@ class ConexoesSubsystem:
 
 
     def is_enabled(self, config: DaemonConfig) -> bool:
-        """Ligado por default; ``…_CONEXAO_ZUMBI=0`` desliga."""
         bruto = os.environ.get(ENV_DESLIGA)
         if bruto is None:
             return True
-        negativos = {"0", "false", "no", "nao", "não"}  # (noqa-acento)
+        negativos = {"0", "false", "no", "nao", "não"}
         return bruto.strip().lower() not in negativos
 
     async def start(self, ctx: DaemonContext) -> None:
-        """Sobe a thread do vigia. Idempotente."""
         if self._thread is not None and self._thread.is_alive():
             return
         self._parar.clear()
@@ -194,7 +179,6 @@ class ConexoesSubsystem:
         logger.info("conexoes_subsystem_iniciado", intervalo_s=self._intervalo_s)
 
     async def stop(self) -> None:
-        """Para o vigia. Idempotente, e não segura o event loop."""
         self._parar.set()
         thread = self._thread
         self._thread = None
@@ -210,7 +194,6 @@ class ConexoesSubsystem:
             self._parar.wait(self._intervalo_s)
 
     def uma_volta(self, agora: float) -> Veredito:
-        """Olha a mesa, decide e registra. É o que a régua chama."""
         links, com_hid, conhecidos, impedimentos = self._olhador()
         veredito = self._vigia.observar(
             agora, links, com_hid, conhecidos, impedimentos=impedimentos

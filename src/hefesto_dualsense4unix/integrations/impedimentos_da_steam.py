@@ -1,9 +1,3 @@
-"""Os jogos da Steam que não recebem gatilhos e vibração, e a cura de cada um.
-
-Duas perguntas por jogo, ambas com dono: o Steam Input ligado por jogo fora da lista de exceções
-(``steam_input_ponte``) e o jogo fora do Proton fixado (``proton_pin``). Sondar só lê (``dry_run``);
-curar escreve pelas primitivas, que recusam com a Steam aberta. Toda função recebe o ``home``.
-"""
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -28,8 +22,6 @@ BOTAO = {
 
 
 class ImpedimentoNaoCuradoError(Exception):
-    """A cura não saiu; ``frase`` é o que a pessoa lê."""
-
     def __init__(self, frase: str) -> None:
         super().__init__(frase)
         self.frase = frase
@@ -43,7 +35,6 @@ class Impedimento:
 
     @property
     def chave(self) -> str:
-        """O ``data-v`` do botão: o tipo e o appid, que são o que separa os dois jeitos de cura."""
         return f"{self.tipo}:{self.appid}"
 
     @property
@@ -76,7 +67,6 @@ def _com_o_steam_input_ligado(home: Path | None) -> list[str]:
 
 
 def _fora_do_proton_fixado(home: Path | None) -> list[str]:
-    """Os jogos instalados cujo Proton efetivo não é o fixado; vazio quando o pino não está aqui."""
     from hefesto_dualsense4unix.integrations import proton_pin as pp
 
     caminho = pp.default_pin_conf_path()
@@ -110,7 +100,6 @@ def _fora_do_proton_fixado(home: Path | None) -> list[str]:
 
 
 def sondar(home: Path | None = None) -> tuple[Impedimento, ...]:
-    """Os impedimentos desta máquina, só lendo; leitura que falha deixa só aquele tipo de fora."""
     achados: list[Impedimento] = []
     for tipo, leitor in ((ENTRADA, _com_o_steam_input_ligado), (PROTON, _fora_do_proton_fixado)):
         try:
@@ -174,7 +163,6 @@ def _fixar_o_proton(appids: Sequence[str], home: Path | None) -> None:
 
 
 def curar(impedimentos: Sequence[Impedimento], *, home: Path | None = None) -> str:
-    """Resolve os impedimentos, cada tipo pelo seu dono; devolve a frase e levanta se não saiu."""
     if not impedimentos:
         raise ImpedimentoNaoCuradoError("Esse impedimento já foi resolvido.")
     por_tipo: dict[str, list[str]] = {}

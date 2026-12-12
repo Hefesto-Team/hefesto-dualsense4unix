@@ -3,12 +3,6 @@ name: Release
 on:
   push:
     tags:
-      # QUATRO-COMPONENTES-01 (13/08/2026): a versão canônica passou a ter
-      # quatro componentes (0.9.4.2) — a série 0.9.4.x marca o avanço do
-      # mapeamento dentro da mesma alfa. O padrão de três NÃO casa `v0.9.4.2`,
-      # e a tag subiu sem disparar release nenhum: nem erro, nem run, silêncio.
-      # Os dois padrões convivem porque as tags antigas (v0.1.0 … v4.0.0) são
-      # de três e continuam válidas para republicação por `workflow_dispatch`.
       - "v[0-9]+.[0-9]+.[0-9]+"
       - "v[0-9]+.[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
@@ -17,9 +11,6 @@ on:
         description: "Tag para re-publicar (ex.: v2.1.0). Permite correr release.yml manualmente contra uma tag existente — útil após fixes de CI (CHORE-CI-REPUBLISH-TAGS-01)."
         required: true
         type: string
-
-# O fluxo lê; o job que precisa de mais pede o seu (o `integridade` atesta, o `github-release` publica
-# e o `pypi` assina pelo OIDC). Nada mais escreve no repositório.
 permissions:
   contents: read
 
@@ -52,8 +43,6 @@ jobs:
       - name: Ler versão
         id: info
         env:
-          # Em workflow_dispatch, github.ref_name é o branch/ref do run (ex.: main);
-          # o input `tag` tem o valor real (ex.: v2.1.0). Prioriza o input.
           REF_NAME: ${{ github.event.inputs.tag || github.ref_name }}
         run: echo "version=${REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - name: Upload artifacts
@@ -98,11 +87,6 @@ jobs:
           path: dist/appimage/*.AppImage
 
   deb:
-    # Um .deb por distro em suporte, construído num contêiner da própria distro: o venv bundlado
-    # (--copies) linka contra a libpython3.X exata do build, então cada distro sai com o seu próprio
-    # Python (22.04 py310, 24.04 py312, 26.04 py314, Debian 12 py311, Debian 13 py313) e o nome do arquivo
-    # diz a distro além do py3X. A lista é a mesma do `deb-install-smoke` logo abaixo; quem cobra
-    # é `tests/unit/test_o_deb_instala_nas_distros_em_suporte.py`.
     strategy:
       fail-fast: false
       matrix:
@@ -118,8 +102,6 @@ jobs:
     env:
       DEBIAN_FRONTEND: noninteractive
     steps:
-      # A imagem nasce sem git, sem compilador e, no 22.04, sem Python: o checkout e o build_deb.sh
-      # precisam deles antes do primeiro passo de JavaScript.
       - name: Ferramentas da imagem (git, Python e compilador do sistema)
         run: |
           apt-get update
@@ -141,9 +123,6 @@ jobs:
 
   deb-install-smoke:
     name: Smoke install do .deb
-    # Um smoke por distro, na imagem limpa da mesma distro que construiu o pacote: o `apt install`
-    # resolve as dependências do control de verdade (o Python da distro, o gi e o WebKit do apt),
-    # e o venv bundlado é AUTOCONTIDO (pydantic 2, typer, etc. pinados via pip no build).
     strategy:
       fail-fast: false
       matrix:
@@ -174,16 +153,12 @@ jobs:
       - name: Validar binário hefesto-dualsense4unix
         run: |
           command -v hefesto-dualsense4unix
-          # Venv bundlado é autocontido — roda direto, sem PYTHONPATH.
-          # 'version' é subcomando (não existe '--version' top-level).
           hefesto-dualsense4unix version
       - name: Validar os módulos que o produto importa
         run: /opt/hefesto-dualsense4unix/venv/bin/python -c 'import hidapi, pydualsense, uinput, jeepney'
       - name: Validar binário hefesto-dualsense4unix-gui
         run: |
           command -v hefesto-dualsense4unix-gui
-          # --help em runner headless pode falhar por falta de DISPLAY/GTK;
-          # o critério é localizar o binário. Exit não-zero aqui é aceitável.
           hefesto-dualsense4unix-gui --help || echo "gui --help retornou não-zero em headless (esperado)"
       - name: Validar o atalho do menu e o alvo dele
         run: |
@@ -328,17 +303,6 @@ jobs:
         run: |
           pip3 install build
           python3 -m build --wheel --outdir dist/
-      # PACOTE-COM-NOME-01: o manifesto não declara `branch:`, então o
-      # flatpak-builder gravava o ref como `master` — nome herdado do git, que
-      # não diz nada sobre canal de distribuição. A branch passa a ser `stable`.
-      #
-      # ATENÇÃO, medido em 29/07: `--default-branch` existe SÓ no
-      # `flatpak-builder`. O `flatpak build-bundle` NÃO conhece essa flag
-      # (`man flatpak-build-bundle` aceita apenas --runtime, --arch, --repo-url,
-      # --runtime-repo, --gpg-keys, --gpg-homedir, --from-commit, --oci e os
-      # verbosos) e morreria com "Unknown option" na primeira tag — levando o
-      # `github-release`, que depende deste job, junto. No bundle a branch é o
-      # ÚLTIMO ARGUMENTO POSICIONAL, e é assim que a branch viaja abaixo.
       - name: Construir Flatpak
         run: |
           flatpak-builder \
@@ -353,10 +317,6 @@ jobs:
           flatpak-builder --run flatpak-build-dir \
             flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml \
             python3 -c 'from hefesto_dualsense4unix.app.actions.pecas_do_atualizador import PROVA_DO_PRODUTO; exec(PROVA_DO_PRODUTO)'
-      # PACOTE-COM-NOME-01: o bundle era o ÚNICO artefato sem versão no nome —
-      # o AppImage e os dois .deb já a carregam. Duas releases publicavam o
-      # mesmo `Hefesto-Dualsense4Unix.flatpak`, e quem baixasse não tinha como
-      # saber qual estava na mão.
       - name: Exportar bundle .flatpak
         env:
           VERSION: ${{ needs.build.outputs.version }}
@@ -372,26 +332,6 @@ jobs:
           name: flatpak-${{ needs.build.outputs.version }}
           path: Hefesto-Dualsense4Unix-${{ needs.build.outputs.version }}-x86_64.flatpak
           if-no-files-found: error
-
-  # PACOTE-COM-NOME-01, acoplamento release/CI: o `ci.yml` já dispara na tag
-  # `v*` (bloco C do PORTÃO-VIVO-01), mas o `github-release` só dependia de
-  # jobs deste arquivo. Resultado medido: os nove portões que existem SÓ no
-  # ci.yml — packaging-parity, shellcheck, glifos, referencias-docs,
-  # version-sync, pre-commit, gtk-real, runtime-smoke, smoke-multi-distro —
-  # informavam e não impediam nada. Um ci.yml vermelho e uma release verde
-  # conviviam no mesmo commit.
-  #
-  # Das três saídas possíveis, esta é a que NÃO duplica lógica: em vez de
-  # copiar os portões para cá (que os faria divergir na primeira mudança) ou
-  # converter o ci.yml em `workflow_call` (que muda o gatilho de TODOS os
-  # eventos do arquivo mais crítico da casa, incluindo os PRs), o guarda
-  # apenas PERGUNTA qual foi a conclusão do ci.yml na MESMA SHA.
-  #
-  # A política de "o que é flaky" continua morando no ci.yml, onde já está
-  # declarada: fedora-42 e archlinux são `continue-on-error: true`, portanto a
-  # falha deles não muda a conclusão do run e não trava a release. Este guarda
-  # não mantém lista paralela nenhuma — se amanhã alguém marcar outro job como
-  # experimental, o guarda obedece sem ser editado.
   guarda-ci:
     name: Guarda — o ci.yml desta SHA tem de estar verde
     runs-on: ubuntu-latest
@@ -403,9 +343,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
-      # O CodeQL da tag (`codeql.yml`) tem de ter terminado, e a tag não pode carregar alerta de gravidade alta
-      # ou crítica aberto (um alerta dispensado sai de `state=open`). Lê-se o `ref` da tag, e não o da `main`: é a
-      # análise do código que sobe que conta. O `gh` que falha reprova (nada de «sem alerta» por falta de leitura).
       - name: Sem alerta alto de código aberto na tag (CodeQL)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -454,16 +391,6 @@ jobs:
             exit 1
           fi
           gh run watch "${ID}" --repo "${REPO}" --exit-status --interval 60
-
-  # O que se baixa se confere: o `SHA256SUMS` de todo arquivo da release e o atestado de procedência (de que
-  # commit e de que fluxo cada um saiu). O atestado só existe no servidor (precisa do token OIDC); no `act`,
-  # que não o tem, o passo é pulado e o resto roda de verdade, sobre os arquivos que o `act` consegue montar.
-  # O atestado de repositório público vai para o registro público de transparência (Sigstore) e não se
-  # apaga: ele espera o `guarda-ci` como todo job que entrega para fora.
-  # A peça GDK (xgameruntime.dll), o GameInput da casa (gameinput.dll) e as duas sondas, do fonte em
-  # assets/gdk-runtime/. O Ubuntu é o 24.04 fixo: o pino.txt grava o sha256 do binário, e só o mesmo compilador dá
-  # o mesmo binário. O `--conferir` reprova a release se o fonte mudou sem o pino acompanhar. O texto da licença
-  # MIT da origem (LICENCA-DA-ORIGEM.txt) sobe ao lado das DLLs, e o `github-release` o exige.
   peca-gdk:
     name: A peça GDK, compilada e conferida com o pino
     runs-on: ubuntu-24.04
@@ -521,10 +448,6 @@ jobs:
           name: sums-${{ needs.build.outputs.version }}
           path: dist/tudo/SHA256SUMS
           if-no-files-found: error
-
-  # A release nasce como rascunho, recebe os arquivos e só então é publicada: a release imutável trava a versão
-  # no instante em que a versão é pública, e apagar e recriar a versão (o que este job fazia a cada re-execução) o
-  # GitHub recusa. `scripts/release/publicar.py` faz os passos e recusa o que não confere.
   github-release:
     needs: [build, appimage, deb, deb-install-smoke, arch-smoke, fedora-smoke, flatpak, guarda-ci, integridade, peca-gdk]
     runs-on: ubuntu-latest
@@ -535,8 +458,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
-      # Tudo o que a release publica numa pasta só: o wheel, o sdist, o AppImage, um .deb por distro, o bundle
-      # Flatpak e o `SHA256SUMS` que o job `integridade` guardou.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: "*-${{ needs.build.outputs.version }}*"
@@ -562,11 +483,6 @@ jobs:
             --pasta dist/tudo \
             --notas /tmp/release-notes.md \
             --titulo "Hefesto - DualSense4Unix v${VERSION}"
-
-  # Os arquivos de pacote de cada distribuição seguem a versão: o `PKGBUILD` ganha o hash do tarball da tag, e o
-  # que sai daqui fica num artefato para quem mantém o pacote publicar (o AUR e o Flathub são contas de quem mantém).
-  # Com `PACOTES_REPOS` (uma lista de DONO/NOME no GitHub) e o segredo `PACOTES_TOKEN`, ele também abre o PR de
-  # atualização em cada um.
   pacotes:
     name: Pacotes de distribuição na versão da tag
     runs-on: ubuntu-latest
@@ -596,12 +512,6 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
           PACOTES_REPOS: ${{ vars.PACOTES_REPOS }}
         run: python3 scripts/release/pacotes.py abrir-pr --numero "${VERSION}" --pasta dist/pacotes --repos "${PACOTES_REPOS}"
-
-  # O `if` deixa este job inerte enquanto a variável não existir, mas inerte não
-  # é guardado: no dia em que a variável existir, sem o `guarda-ci` aqui o wheel sobe
-  # ao PyPI — que é irreversível, o índice não aceita reenvio da mesma versão —
-  # com os portões do ci.yml vermelhos. Todo job que entrega para fora depende
-  # do guarda; quem cobra isso é `tests/unit/test_release_workflow_nomes_e_portoes.py`.
   pypi:
     needs: [build, guarda-ci, integridade]
     runs-on: ubuntu-latest

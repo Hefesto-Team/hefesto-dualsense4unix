@@ -1,24 +1,3 @@
-"""A porta tem teto de assinaturas, de pedidos e de conexões (29/11/2026).
-
-A sprint A-PORTA-TEM-TETO-DE-ASSINATURAS-PEDIDOS-E-CONEXOES-01, decisão
-D-2911-A-PORTA-TEM-TETO-DE-ASSINATURAS-PEDIDOS-E-CONEXOES. Medido em 19/11/2026: 2000
-``eventos.assinar`` do mesmo tópico viravam 2000 assinantes e 2001 tarefas, e um evento saía 2000
-vezes no soquete; a inundação de pedidos passava de 24 mil por segundo sem recusa. Aqui:
-
-1. ``eventos.assinar`` é idempotente por conexão e tópico: cem chamadas deixam um assinante, uma
-   tarefa e uma linha por evento, em todo ramo (barramento, botões, entradas, movimento, estilo,
-   memória); a segunda chamada só atualiza dedos e memória;
-2. o balde da conexão aceita :data:`TETO_DE_PEDIDOS_POR_SEGUNDO` pedidos por segundo: o seguinte
-   recusa com ``-32014`` e a frase «pedidos demais», entra na conta de recusas da extensão, e a
-   porta escreve uma linha por janela; a janela seguinte volta a aceitar;
-3. a quinta conexão viva da mesma ficha recusa; outra ficha segue entrando, e a conexão que sai
-   devolve a vaga.
-
-O teto é por extensão e vale igual para os quatro controles, no cabo e no rádio: nenhum dos três
-olha controle ou transporte. A porta, o soquete, o barramento e a conta de recusas são os de
-verdade; o relógio é o da prova.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -37,8 +16,8 @@ from hefesto_dualsense4unix.mods.porta import (
     TETO_DE_PEDIDOS_POR_SEGUNDO,
     Porta,
 )
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
-from tests.unit.test_a_porta_entrega_as_entradas_de_cada_controle import (
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
+from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import (
     _Extensao,
     _Relogio,
 )
@@ -88,9 +67,8 @@ def _vivas(tarefas: list[asyncio.Task[None]]) -> list[asyncio.Task[None]]:
 
 
 def test_cem_assinaturas_do_mesmo_topico_deixam_um_assinante_e_uma_linha_por_evento(
-    curto: pathlib.Path,  # noqa: F811
+    curto: pathlib.Path,
 ) -> None:
-    """Prova da D-2911-A-PORTA-TEM-TETO-DE-ASSINATURAS-PEDIDOS-E-CONEXOES."""
     relogio = _Relogio()
 
     async def corrida() -> dict[str, Any]:
@@ -126,7 +104,7 @@ def test_cem_assinaturas_do_mesmo_topico_deixam_um_assinante_e_uma_linha_por_eve
 
 
 def test_a_repetida_nao_abre_fila_nem_tarefa_nova_em_nenhum_ramo(
-    curto: pathlib.Path,  # noqa: F811
+    curto: pathlib.Path,
 ) -> None:
     relogio = _Relogio()
     topicos = ["botoes", "entradas", "movimento", "jogo.estilo", "modo.aba", "bateria"]
@@ -167,7 +145,7 @@ def test_a_repetida_nao_abre_fila_nem_tarefa_nova_em_nenhum_ramo(
 
 
 def test_a_repetida_atualiza_os_dedos_e_a_memoria_sem_duplicar(
-    curto: pathlib.Path,  # noqa: F811
+    curto: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     relogio = _Relogio()
@@ -223,7 +201,7 @@ def test_a_repetida_atualiza_os_dedos_e_a_memoria_sem_duplicar(
 
 
 def test_o_pedido_seguinte_ao_teto_recusa_e_a_janela_seguinte_volta(
-    curto: pathlib.Path,  # noqa: F811
+    curto: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     relogio = _Relogio()
@@ -286,7 +264,7 @@ def test_o_pedido_seguinte_ao_teto_recusa_e_a_janela_seguinte_volta(
 
 
 def test_a_quinta_conexao_viva_da_mesma_ficha_recusa_e_a_saida_devolve_a_vaga(
-    curto: pathlib.Path,  # noqa: F811
+    curto: pathlib.Path,
 ) -> None:
     relogio = _Relogio()
 

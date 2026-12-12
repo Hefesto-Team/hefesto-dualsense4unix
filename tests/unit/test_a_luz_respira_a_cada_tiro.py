@@ -1,11 +1,3 @@
-"""A luz respira a cada tiro (A-LUZ-RESPIRA-A-CADA-TIRO-01).
-
-A reação ao tiro da receita do estilo («pulsa» ou «evento») vira, onde o jogo
-cala a barra, um pico de brilho sobre a cor de identidade do controle (ou a
-cor do evento) que volta sozinho. Teto de 3 subidas por segundo (WCAG 2.3.1):
-a rajada funde num brilho contínuo. Relógio injetado e um backend de mentira
-que anota cada cor pintada e cada sessão devolvida.
-"""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -67,7 +59,6 @@ def _tiros(
     estado_de: Any = _xbox,
     fim: float | None = None,
 ) -> None:
-    """Atira nos instantes e roda o laço de 60 Hz até ``fim``."""
     fila = sorted(instantes)
     t = 0.0
     ultimo = fim if fim is not None else (fila[-1] + 1.0 if fila else 1.0)
@@ -188,7 +179,6 @@ def test_o_jogo_que_escreveu_o_gatilho_segura_a_barra_pela_sessao() -> None:
 
 
 def test_a_cor_trocada_enquanto_o_jogo_segurava_a_barra_e_a_que_pulsa() -> None:
-    """O tiro recusado (o jogo com a barra) não guarda a cor: o pulso seguinte lê a de agora."""
     backend = Backend()
     luz = tv.AtuadorDaLuz(backend.pintar, backend.cor_de, backend.devolver)
 
@@ -315,7 +305,7 @@ def test_cada_controle_pulsa_a_sua_cor(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         tv, "armas_do_gatilho_ativas",
         lambda _d: tv.armas_do_gatilho_do_perfil(
-            {"estilo": "fps", "triggers": {"modo": "automatico"}}))  # (noqa-acento)
+            {"estilo": "fps", "triggers": {"modo": "automatico"}}))
     controller = _Controller()
     leitores = {uniq: _Leitor() for uniq in QUATRO[1:]}
     daemon = SimpleNamespace(

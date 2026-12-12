@@ -1,13 +1,3 @@
-"""As formas do efeito háptico: do toque seco ao som no corpo (funções puras).
-
-A háptica viaja como áudio de quatro canais a 48 kHz; o toque do tiro é uma forma de onda curta
-somada aos canais dos atuadores: senos com um ataque e uma queda até zero. O disparo é da receita
-do estilo; a forma é a escolha da pessoa, uma por controle (``efeito_haptico`` do perfil). O ganho
-é o Sensor háptico, que age adiante: nada aqui lê barra nem perfil. O Som no corpo, o Grão e o
-Motor de época são contínuos (o laço do tato os gera por tique). O Eco, o Grão e o Motor de época
-o estilo pede e a lista da aba Vibração também mostra (20/10/2026): estão em ``ESCOLHAS``, que a
-tela e o perfil validam.
-"""
 from __future__ import annotations
 
 import functools
@@ -73,7 +63,7 @@ FORMAS_LONGAS = frozenset({GUARDA, APARO, ECO} | CONTINUAS)
 
 POR_ESTILO: dict[str, str] = {
     "fps": TOQUE,
-    "acao": IMPACTO,  # (noqa-acento)
+    "acao": IMPACTO,
     "luta": IMPACTO,
     "souls": ECO,
     "furtivo": ESTALO,
@@ -93,8 +83,6 @@ POR_ESTILO: dict[str, str] = {
 
 @dataclass(frozen=True)
 class Forma:
-    """Senos somados (``hz``, peso; os pesos somam 1), com ataque e duração em ms."""
-
     componentes: tuple[tuple[int, float], ...]
     ataque_ms: int
     duracao_ms: int | None
@@ -119,7 +107,6 @@ ASSINATURAS: dict[str, Forma] = {
 
 
 def forma_da_nota(hz: int | None) -> str:
-    """A forma do Toque na nota ``hz``; o Toque de 160 Hz quando a unidade não tem nota."""
     chave = f"toque-{hz}"
     return chave if chave in ASSINATURAS else TOQUE
 
@@ -127,7 +114,6 @@ def forma_da_nota(hz: int | None) -> str:
 def amostras(
     chave: str, energia: float, duracao_ms: int | None = None, taxa: int = TAXA
 ) -> array[float]:
-    """As amostras de UMA forma: sobe no ataque, cai até zero no fim, nunca passa de ``energia``."""
     if chave in (GRAO, MOTOR_DE_EPOCA):
         return _volta_da_continua(chave, energia, duracao_ms, taxa)
     forma = FORMAS.get(chave) or ASSINATURAS.get(chave)
@@ -145,11 +131,6 @@ def amostras(
 
 @functools.lru_cache(maxsize=32)
 def _molde(chave: str, n: int, taxa: int) -> tuple[array[float], array[float]]:
-    """O envelope e a onda de uma forma, sem a força: a conta dos senos, feita uma vez por duração.
-
-    O toque sai no laço do tato, no fio do daemon: a Guarda (850 ms, dois senos) custa uns 20 ms
-    de conta, e refazê-la a cada tiro seguraria a entrada dos quatro controles.
-    """
     forma = FORMAS.get(chave) or ASSINATURAS[chave]
     cauda = round(taxa * forma.cauda_ms / 1000) if forma.cauda_hz else 0
     corpo = max(2, n - cauda)
@@ -180,16 +161,10 @@ CAUDA_SOBE_MS = 20
 
 
 def escolha_valida(valor: object) -> str | None:
-    """A escolha do perfil como chave conhecida; ``None`` quando não há escolha ou não se lê.
-
-    ``None`` é a lista que ninguém escolheu, e :func:`escolha_que_vale` diz o que vale.
-    """
     return valor if isinstance(valor, str) and valor in ESCOLHAS else None
 
 
 def tem_estilo(estilo: object) -> bool:
-    """O perfil tem um estilo que pede efeito? O Nativo, o Personalizado e a chave que não se
-    conhece são como o perfil sem estilo: a mão da pessoa manda."""
     if not isinstance(estilo, str) or not estilo:
         return False
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import (
@@ -204,22 +179,12 @@ def tem_estilo(estilo: object) -> bool:
 
 def escolha_que_vale(valor: object, estilo: object,
                      escolhas: tuple[str, ...] = ESCOLHAS) -> str:
-    """O que uma lista de efeito do controle vale: a escolha guardada, «—» e «Do estilo» inclusive.
-
-    Sem escolha (ou com texto que a lista não conhece), vale «Do estilo» num perfil com estilo e
-    «—» num perfil sem. O dono único das três listas (gatilho, efeito háptico e padrão dos
-    motores), na tela e no daemon (D-0311-A-LISTA-SEM-ESCOLHA-SEGUE-O-ESTILO-DO-PERFIL).
-    """
     if isinstance(valor, str) and valor in escolhas:
         return valor
     return DO_ESTILO if tem_estilo(estilo) else SEM_EFEITO
 
 
 def forma_do_estilo(estilo: object) -> str:
-    """A forma que o estilo pede; o Toque de hoje quando ele não pede nenhuma.
-
-    A chave que saiu do catálogo (o Arco) vale pela do estilo que a recebeu.
-    """
     if not isinstance(estilo, str):
         return TOQUE
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
@@ -228,11 +193,6 @@ def forma_do_estilo(estilo: object) -> str:
 
 
 def forma_que_vale(escolha: object, estilo: object, economia: bool = False) -> str | None:
-    """A forma que toca de verdade, ou ``None`` quando este controle não toca.
-
-    A escolha vale por :func:`escolha_que_vale`. O «—» não toca; «Do estilo» toca a que o estilo
-    pede. ``economia`` é a Bateria longa: Guarda, Aparo e Eco viram o Toque, e as contínuas calam.
-    """
     chave = escolha_que_vale(escolha, estilo)
     if chave == SEM_EFEITO:
         return None
@@ -256,13 +216,6 @@ _TRECHO_DO_FILTRO = 256
 
 
 class _Biquad:
-    """Um filtro de segunda ordem (Butterworth), com o estado entre os pedaços.
-
-    Passa o pedaço inteiro de uma vez: em trechos de :data:`_TRECHO_DO_FILTRO` amostras, a
-    resposta ao impulso dos polos e a resposta ao estado de antes, contadas uma vez; o mesmo
-    resultado da recursão amostra por amostra.
-    """
-
     def __init__(self, tipo: str, corte_hz: float, taxa: int) -> None:
         w = 2.0 * math.pi * corte_hz / taxa
         cos_w, alfa = math.cos(w), math.sin(w) / (2.0 * 0.7071067811865476)
@@ -287,7 +240,6 @@ class _Biquad:
         self._do_y2 = -self.a2 * impulso
 
     def passar(self, x: np.ndarray) -> np.ndarray:
-        """O pedaço ``x`` filtrado, continuando de onde o pedaço anterior parou."""
         saida = np.empty(len(x))
         for de in range(0, len(x), _TRECHO_DO_FILTRO):
             trecho = x[de:de + _TRECHO_DO_FILTRO]
@@ -303,18 +255,12 @@ class _Biquad:
 
 
 class FiltroDoCorpo:
-    """O som do jogo (PCM estéreo, s16le) vira o grave de 40 a 220 Hz, mono, no nível do jogo.
-
-    Sem teto: o teto é do :class:`TetoDoCorpo` de cada controle, que limita sem quadrar a onda.
-    """
-
     def __init__(self, taxa: int = TAXA) -> None:
         self.taxa = taxa
         self._alto = _Biquad("passa-alta", CORTE_BAIXO_HZ, taxa)
         self._baixo = _Biquad("passa-baixa", CORTE_ALTO_HZ, taxa)
 
     def processar(self, pcm: bytes) -> array[float]:
-        """O pedaço filtrado. Meio quadro solto no fim do pedaço é descartado."""
         quadros = np.frombuffer(pcm[: len(pcm) - len(pcm) % 4], dtype="<i2").reshape(-1, 2)
         mono = quadros.sum(axis=1, dtype=np.float64) / (2.0 * _ESCALA_DO_PCM)
         filtrado = GANHO_DO_CORPO * self._baixo.passar(self._alto.passar(mono))
@@ -327,7 +273,6 @@ FREQUENCIA_DA_SOLTURA_HZ = 50
 
 
 def teto_do_susto() -> float:
-    """O teto do corpo antes do ganho de cada controle, o mesmo em toda barra: 70% do PCM no 100."""
     from hefesto_dualsense4unix.profiles.schema import HAPTICA_FATOR_MAX
 
     return FRACAO_DO_SUSTO * min(TETO_DO_CORPO, 1.0 / HAPTICA_FATOR_MAX)
@@ -338,15 +283,6 @@ def _curva_da_soltura(fracao: float) -> float:
 
 
 class TetoDoCorpo:
-    """O teto do Som no corpo de um controle: o som alto sai no teto, e o susto solta devagar.
-
-    O ganho cai na hora em que o grave passa do teto e volta em :data:`SOLTURA_DO_SUSTO_S`, sem
-    quadrar a onda. O som alto é o que passa do pico de antes (o teto sobre
-    :data:`FRACAO_DO_SUSTO`): quando ele acaba, uma cauda grave segura o nível do teto e desce até
-    zero em :data:`SOLTURA_DO_SUSTO_S`, sem passar do teto somada ao que o jogo ainda toca. O
-    grave que nunca gritou não ganha cauda.
-    """
-
     def __init__(self, teto: float | None = None, taxa: int = TAXA) -> None:
         self.teto = teto_do_susto() if teto is None else teto
         self.taxa = taxa
@@ -357,11 +293,9 @@ class TetoDoCorpo:
 
     @property
     def soltando(self) -> bool:
-        """A cauda do susto ainda soa."""
         return self._desde_o_alto is not None
 
     def passar(self, amostras: array[float]) -> array[float]:
-        """O pedaço sob o teto, com a cauda do susto somada enquanto solta."""
         n = len(amostras)
         if not n:
             return array("f")
@@ -412,7 +346,6 @@ _EPOCA_HARMONICA = 0.18
 
 @functools.lru_cache(maxsize=4)
 def _graos_prontos(taxa: int) -> tuple[array[float], ...]:
-    """Os grãos feitos: cada um é um seno com janela de Hann; a conta se faz uma vez por taxa."""
     n = max(4, round(taxa * GRAO_MS / 1000))
     prontos = []
     for hz in GRAO_HZ:
@@ -425,12 +358,6 @@ def _graos_prontos(taxa: int) -> tuple[array[float], ...]:
 
 
 class GeradorDoGrao:
-    """Os grãos finos e rápidos, sem parar: sempre os mesmos para a mesma semente.
-
-    O sorteio é um congruencial (sem ``random``): o que se ouve é função da semente e de quantas
-    amostras já saíram, e nenhum grão passa do teto do corpo.
-    """
-
     def __init__(self, taxa: int = TAXA, semente: int = _SEMENTE_DO_GRAO) -> None:
         self.taxa = taxa
         self._estado = (semente % 2_147_483_646) + 1
@@ -442,7 +369,6 @@ class GeradorDoGrao:
         return self._estado
 
     def gerar(self, n: int) -> array[float]:
-        """As próximas ``n`` amostras (mono)."""
         while len(self._resto) < n:
             sorteio = self._sortear()
             self._resto.extend(self._graos[sorteio % len(self._graos)])
@@ -454,14 +380,6 @@ class GeradorDoGrao:
 
 
 class GeradorDoMotorDeEpoca:
-    """O zumbido do motor de peso: segue o nível do rumble do jogo, subindo e arrastando.
-
-    ``gerar(n, nivel)`` dá ``n`` amostras com o alvo ``nivel`` (0 a 1, a força do rumble do jogo).
-    A amplitude anda até o alvo num polo só, mais devagar na subida que no corpo do toque e mais
-    devagar ainda na descida; a fase não reinicia entre um pedaço e outro. Com ``nivel`` zero e a
-    amplitude já no fundo, o pedaço sai todo em silêncio.
-    """
-
     def __init__(self, taxa: int = TAXA) -> None:
         self.taxa = taxa
         self._amplitude = 0.0
@@ -473,7 +391,6 @@ class GeradorDoMotorDeEpoca:
 
     @property
     def calado(self) -> bool:
-        """A amplitude já arrastou até o silêncio."""
         return self._amplitude < 0.005
 
     def gerar(self, n: int, nivel: float) -> array[float]:
@@ -501,11 +418,6 @@ class GeradorDoMotorDeEpoca:
 def _volta_da_continua(
     chave: str, energia: float, duracao_ms: int | None, taxa: int
 ) -> array[float]:
-    """Um trecho finito de uma contínua, para o teste: sempre o mesmo, e em zero no fim.
-
-    O Motor de época sobe com a ``energia`` como nível do rumble por 70 % do trecho e arrasta no
-    resto; o Grão é a sequência dos grãos. O fim tem 3 ms de descida até zero.
-    """
     n = max(2, round(taxa * max(1, int(duracao_ms or 200)) / 1000))
     forca = max(0.0, min(1.0, float(energia)))
     if chave == GRAO:
@@ -537,10 +449,6 @@ HZ_DO_FRACO = 160
 def timbre_do_rumble(
     estilo: object, forma: str | None, classe: str | None, onda: str | None = None
 ) -> str | None:
-    """A chave do timbre de uma classe do rumble neste controle; ``None`` é o seno de hoje.
-
-    ``forma`` é a de :func:`forma_que_vale` do controle (a escolha dele ou a do estilo).
-    """
     from hefesto_dualsense4unix.integrations import classe_do_rumble as classes
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE, chave_do_catalogo
 
@@ -562,7 +470,6 @@ def timbre_do_rumble(
 
 
 def _no_ciclo(hz: int, ciclo: int, taxa: int) -> int:
-    """A frequência mais próxima que fecha o ciclo do tocador (20 Hz em 2400 quadros a 48 kHz)."""
     passo = max(1, taxa // ciclo)
     return max(passo, round(hz / passo) * passo)
 
@@ -577,7 +484,6 @@ def _ate_o_pico(onda: list[float]) -> list[float]:
 
 
 def _onda_periodica(onda: str, hz: int, ciclo: int, taxa: int) -> list[float]:
-    """A onda do jogo na frequência do canal, por cima do seno: ``|onda| >= |seno|``."""
     from hefesto_dualsense4unix.integrations import classe_do_rumble as classes
 
     seno = _seno_do_ciclo(hz, ciclo, taxa)
@@ -605,7 +511,6 @@ def _onda_periodica(onda: str, hz: int, ciclo: int, taxa: int) -> list[float]:
 def ciclos_do_timbre(
     chave: str, ciclo: int = 2400, taxa: int = TAXA
 ) -> tuple[tuple[float, ...], tuple[float, ...]]:
-    """O ciclo ``(forte, fraco)`` do timbre, de pico 1, na ordem dos canais 3 e 4 do bloco."""
     forte = _seno_do_ciclo(HZ_DO_FORTE, ciclo, taxa)
     fraco = _seno_do_ciclo(HZ_DO_FRACO, ciclo, taxa)
     tipo, _, nome = chave.partition(":")

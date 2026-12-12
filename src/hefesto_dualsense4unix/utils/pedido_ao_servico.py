@@ -1,13 +1,3 @@
-"""Quem pede o `start`, o `stop` ou o `restart` do serviço deixa o nome ANTES de pedir ao systemd.
-
-Dono único da anotação: uma linha (``instante<TAB>verbo<TAB>quem<TAB>pid<TAB>motivo``) no runtime
-do produto, sobrescrita inteira. O serviço, ao parar, a lê e escreve o nome no diário; sem
-anotação de até 30 s a parada diz `fora-do-produto` (o `systemctl` na mão não deixa nome). Os
-scripts de shell gravam a mesma linha no mesmo formato e este módulo lê as duas. :func:`anotar`
-nunca levanta: o pedido ao systemd não falha por causa da anotação. A parada lê sem consumir; a
-subida consome a que leu (:func:`consumir`), para que a queda seguinte, reerguida pelo systemd
-dentro dos 120 s, não leve o nome de quem pediu o reinício anterior.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -37,8 +27,6 @@ _PID = re.compile(r"\d+")
 
 @dataclass(frozen=True)
 class Pedido:
-    """O que a anotação diz: quando, o quê, quem, de qual processo e por quê."""
-
     instante: float
     verbo: str
     quem: str
@@ -47,18 +35,15 @@ class Pedido:
 
 
 def arquivo() -> Path:
-    """Onde mora a anotação: o runtime da sessão, que o logout limpa."""
     return runtime_dir() / NOME_DO_ARQUIVO
 
 
 def _campo(texto: object) -> str:
-    """Uma palavra de linha só: sem tabulação nem quebra, com teto."""
     limpo = " ".join(str(texto).replace("\t", " ").split())
     return limpo[:_LIMITE_DO_CAMPO]
 
 
 def anotar(verbo: str, quem: str, motivo: str = "") -> bool:
-    """Grava a anotação (instante, verbo, quem, pid, motivo); devolve se gravou, nunca levanta."""
     try:
         alvo = arquivo()
         alvo.parent.mkdir(parents=True, exist_ok=True)
@@ -79,7 +64,6 @@ def anotar(verbo: str, quem: str, motivo: str = "") -> bool:
 
 
 def ler(teto_s: float, agora: float | None = None) -> Pedido | None:
-    """A anotação com menos de `teto_s` segundos; None se falta, é ilegível ou é velha."""
     try:
         alvo = arquivo()
         if not alvo.is_file():
@@ -101,12 +85,10 @@ def ler(teto_s: float, agora: float | None = None) -> Pedido | None:
 
 
 def a_parada_pedida(agora: float | None = None) -> Pedido | None:
-    """Quem pediu a parada que chega agora: a anotação de até 30 s."""
     return ler(TETO_DA_PARADA_S, agora)
 
 
 def a_subida_pedida(agora: float | None = None) -> Pedido | None:
-    """Quem pediu a subida que acontece agora (`start`, `restart`): a anotação de até 120 s."""
     pedido = ler(TETO_DA_SUBIDA_S, agora)
     if pedido is None or pedido.verbo not in VERBOS_QUE_SOBEM:
         return None
@@ -114,7 +96,6 @@ def a_subida_pedida(agora: float | None = None) -> Pedido | None:
 
 
 def consumir(pedido: Pedido) -> bool:
-    """Apaga a anotação só se ainda é a linha que `pedido` leu; nunca levanta."""
     try:
         atual = ler(float("inf"))
         if atual != pedido:
@@ -144,7 +125,6 @@ def _dizer_de_quem_foi_a_subida(logger: Any) -> None:
 
 
 def dizer_quem_pediu_a_parada(logger: Any) -> threading.Thread:
-    """Escreve `daemon_stop_requested quem=...` fora do fio de quem chamou: a parada não espera."""
     fio = threading.Thread(target=_dizer_quem_pediu_a_parada, args=(logger,),
                            name="quem-pediu-a-parada", daemon=True)
     fio.start()
@@ -152,7 +132,6 @@ def dizer_quem_pediu_a_parada(logger: Any) -> threading.Thread:
 
 
 def dizer_de_quem_foi_a_subida(logger: Any) -> threading.Thread:
-    """Escreve `daemon_subiu_depois_de quem=...` fora do fio de quem chamou: a subida não espera."""
     fio = threading.Thread(target=_dizer_de_quem_foi_a_subida, args=(logger,),
                            name="de-quem-foi-a-subida", daemon=True)
     fio.start()

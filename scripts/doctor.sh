@@ -371,20 +371,14 @@ _regras_que_reabrem_o_fisico() {
             }
             linha == "" || linha ~ /^#/ { next }
             {
-                # Concede: `TAG+="uaccess"` (ou `TAG=`), ou o builtin chamado
-                # por RUN. O `TAG-=` e o `TAG==` (casamento) não concedem.
                 concede = (linha ~ /TAG[[:space:]]*\+?=[[:space:]]*"uaccess"/ || linha ~ /RUN[^,]*uaccess/)
                 if (!concede) next
-                # Alcança o hidraw: cita hidraw, ou não restringe KERNEL nem
-                # SUBSYSTEM (casa todo filho do aparelho, o hidraw junto).
                 hid = (linha ~ /hidraw/)
                 sem_alvo = (linha !~ /(^|[ ,])KERNEL[[:space:]]*[!=]=/ \
                             && linha !~ /(^|[ ,])SUBSYSTEM[[:space:]]*[!=]=/)
                 if (!hid && !sem_alvo) next
                 u = toupper(linha)
                 dualsense = (u ~ /054C/ && (u ~ /0CE6/ || u ~ /0DF2/))
-                # Estreita: qualquer condição sobre o aparelho (atributo, pai,
-                # propriedade). Só a linha SEM nenhuma é a que abre todo hidraw.
                 estreita = (linha ~ /ATTRS?\{/ || linha ~ /(KERNELS|SUBSYSTEMS|DRIVERS)[[:space:]]*[!=]=/ \
                             || linha ~ /ENV\{[^}]*\}[[:space:]]*[!=]=/)
                 if (dualsense || (hid && !estreita)) print arq ":" FNR ":" quando ":" linha
@@ -897,7 +891,6 @@ check_bandeja() {
     fi
 }
 
-
 check_wireplumber_source() {
     local cur=""
     if command -v pactl >/dev/null 2>&1; then
@@ -1325,9 +1318,6 @@ for c in cartoes:
     card = nome
     ativo = c.get("active_profile") or ""
     for chave, perfil in (c.get("profiles") or {}).items():
-        # `sources` e `available` saem do próprio pactl. Sem fonte de captura o perfil
-        # não serve ao microfone; indisponível, ele produz o nó sem porta que
-        # silenciou a medição.
         temfonte = (perfil.get("sources") or 0) >= 1
         disponivel = perfil.get("available") is True
         prio = perfil.get("priority") or 0
@@ -2152,7 +2142,6 @@ except Exception:  # noqa: BLE001
     print("sem-produto")
     raise SystemExit(0)
 
-
 def _estado():
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(2.0)
@@ -2176,7 +2165,6 @@ def _estado():
     if not isinstance(resultado, dict) or not resultado:
         raise ValueError("sem estado")
     return resultado
-
 
 try:
     estado = _estado()
@@ -3158,9 +3146,6 @@ for h in d.get("hubs_em_comum") or []:
         print("hub\t" + texto)
 sobra = int(d.get("sem_endereco") or 0)
 if sobra > 0:
-    # AUSÊNCIA É RESPOSTA: a soma das portas acima é MENOR que o total contado,
-    # e quem lê tem de saber disso. Engolir a diferença deixaria uma forma de
-    # linha nova do kernel invisível para sempre.
     print("naosei\t" + str(sobra) + " evento(s) [USB-71] da janela ficaram SEM endereço — o kernel usou uma forma de linha que este doctor ainda não sabe ler; a soma das portas acima é menor que o total")
 ' 2>/dev/null)"
     if [[ -z "${laudo}" ]]; then
@@ -3991,9 +3976,6 @@ for i in itens:
         continue
     rotulo = str(i.get("rotulo") or "").strip()
     porque = str(i.get("porque") or "").strip()
-    # O RÓTULO FICA NA FRENTE quando ele acrescenta — ele nomeia a CLASSE do
-    # achado. Quando o `porque` está vazio (nunca visto, mas o dono permite),
-    # o rótulo sozinho ainda é melhor que uma linha muda.
     texto = (rotulo + ": " + porque) if (rotulo and porque) else (porque or rotulo)
     if texto:
         print("item\t" + estado + "\t" + texto)
@@ -4013,7 +3995,7 @@ for i in itens:
         case "${estado}" in
             problema)
                 fail "exame da mesa: ${texto} (aba Conexões, seção Check-up)" ;;
-            atencao)  # (noqa-acento)
+            "atencao")
                 warn "exame da mesa: ${texto} (aba Conexões, seção Check-up)" ;;
             *)
                 info "exame da mesa: ${texto} (aba Conexões, seção Check-up)" ;;
@@ -5268,16 +5250,12 @@ _udev_hidraw_scan() {
                 {
                     if (match(linha, /MODE[[:space:]]*:?=[[:space:]]*"[0-7]+"/) == 0) next
                     modo = substr(linha, RSTART, RLENGTH)
-                    # O valor do MODE sai do texto ANTES da colheita de ids:
-                    # "0666" é quatro dígitos hexadecimais válidos e viraria um
-                    # identificador fantasma em toda regra estreitada.
                     resto = substr(linha, 1, RSTART - 1) substr(linha, RSTART + RLENGTH)
                     gsub(/[^0-7]/, "", modo)
                     if (modo == "") next
                     outros = substr(modo, length(modo), 1)
                     if (outros == "0") next
 
-                    # Estreitamento por aparelho: a regra é de quem a escreveu.
                     estreita = 0
                     if (linha ~ /ATTRS?\{id(Vendor|Product)\}/) estreita = 1
                     if (linha ~ /KERNELS[[:space:]]*==/)        estreita = 1
@@ -5287,10 +5265,6 @@ _udev_hidraw_scan() {
                     if (vista == "estreita" && estreita == 0) next
                     if (vista != "estreita") { print arq ":" FNR ":" linha; next }
 
-                    # Colhe todo bloco de exatamente 4 hex delimitado por
-                    # não-hex. Pega `ATTRS{idVendor}=="0e6f"` e também o
-                    # `KERNELS=="*045e:02ea*"` das regras de distro, que embutem
-                    # vendor:produto dentro de um curinga.
                     ids = ""
                     tmp = resto
                     while (match(tmp, /[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]/)) {
@@ -6515,7 +6489,7 @@ check_o_basico() {
     fi
     py="$(_python_do_produto)"
     [[ -n "${py}" ]] || { warn "o básico não foi medido: sem python"; return; }
-    for sub in retrato sessao eixos; do  # (noqa-acento)
+    for sub in retrato "sessao" eixos; do
         argv=("${sub}")
         [[ "${sub}" == "sessao" ]] && argv+=(--segundos "${_BASICO_SEGUNDOS_DA_SESSAO}")
         saida="$(timeout 300 "${py}" "${protocolo}" "${argv[@]}" 2>&1)"

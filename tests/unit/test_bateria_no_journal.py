@@ -1,4 +1,3 @@
-"""O daemon grava a bateria no journal — entrega 1 do PROTOCOLO de 07/08/2026."""
 from __future__ import annotations
 
 import asyncio
@@ -22,7 +21,7 @@ from hefesto_dualsense4unix.daemon.battery_journal import (
     ler_no_do_kernel,
     mascarar_endereco,
 )
-from tests.unit.test_docs_mac_anonimato import (
+from tests.unit.apoio_docs_mac_anonimato import (
     MAC_COMPLETO_RE,
     _OUIS_REAIS_OCTETOS,
     _partes,
@@ -33,19 +32,16 @@ _SUFIXO_DE_FIXTURE = "c31af7"
 
 
 def _uniq_realista() -> str:
-    """Endereço com OUI REAL da máquina de teste, montado em tempo de execução."""
     return "".join(_OUIS_REAIS_OCTETOS[0]) + _SUFIXO_DE_FIXTURE
 
 
 def _texto_de_registros(registros: list[dict[str, Any]]) -> str:
-    """Tudo o que foi para o journal, num texto só — chave e valor."""
     return "\n".join(
         " ".join(f"{k}={v}" for k, v in sorted(reg.items())) for reg in registros
     )
 
 
 def _macs_sem_mascara(texto: str) -> list[str]:
-    """Endereços de hardware REAL sem a máscara da casa, pelo regex do portão."""
     achados = []
     for m in MAC_COMPLETO_RE.finditer(texto):
         _oui, oct4, oct5 = _partes(m)
@@ -56,7 +52,6 @@ def _macs_sem_mascara(texto: str) -> list[str]:
 
 
 def _no_do_kernel(raiz: Path, uniq: str, capacity: str, status: str) -> Path:
-    """Cria um nó de bateria falso, com o mesmo nome que o driver usa."""
     digitos = uniq.lower()
     endereco = ":".join(digitos[i : i + 2] for i in range(0, 12, 2))
     no = raiz / f"{PREFIXO_NO_KERNEL}{endereco}"
@@ -67,7 +62,6 @@ def _no_do_kernel(raiz: Path, uniq: str, capacity: str, status: str) -> Path:
 
 
 def _descreve(uniq: str, pct: int | None, *, conectado: bool = True) -> dict[str, Any]:
-    """Uma entrada de ``describe_controllers()`` como o backend a devolve."""
     return {
         "index": 0,
         "connected": conectado,
@@ -79,8 +73,6 @@ def _descreve(uniq: str, pct: int | None, *, conectado: bool = True) -> dict[str
 
 
 class TestFaixaEMascara:
-    """Mordida: mude uma fronteira de :data:`FAIXAS` e os limites reprovam."""
-
     @pytest.mark.parametrize(
         ("pct", "esperado"),
         [
@@ -105,7 +97,6 @@ class TestFaixaEMascara:
         assert faixa_de(None) is None
 
     def test_todo_degrau_do_hardware_cruza_uma_fronteira(self) -> None:
-        """O ``hid-playstation`` reporta 5, 15, 25 … 95 — nenhum degrau se perde."""
         degraus = [0, *range(5, 100, 10), 100]
         faixas = [faixa_de(d) for d in degraus]
         assert len(set(faixas)) == len(faixas), f"degraus colapsados: {faixas}"
@@ -134,8 +125,6 @@ class TestFaixaEMascara:
 
 
 class TestNoDoKernel:
-    """Mordida: apague o ``except OSError`` do leitor e a ausência vira exceção."""
-
     def test_le_capacidade_e_status(self, tmp_path: Path) -> None:
         uniq = _uniq_realista()
         _no_do_kernel(tmp_path, uniq, "5\n", "Charging\n")
@@ -154,8 +143,6 @@ class TestNoDoKernel:
 
 
 class TestCadencia:
-    """Mordida: troque o gate por ``return True`` e a sessão de 16 h estoura."""
-
     def _diario(self, tmp_path: Path) -> DiarioDaBateria:
         return DiarioDaBateria(raiz=tmp_path)
 
@@ -219,7 +206,6 @@ class TestCadencia:
     def test_borda_do_cabo_escreve_mesmo_sem_mudar_de_faixa(
         self, tmp_path: Path
     ) -> None:
-        """O cabo entrando é o dado que separa "acabou" de "caiu"."""
         uniq = _uniq_realista()
         _no_do_kernel(tmp_path, uniq, "5", "Discharging")
         diario = self._diario(tmp_path)
@@ -251,7 +237,6 @@ class TestCadencia:
     def test_sessao_de_dezesseis_horas_cabe_em_dezenas_de_linhas(
         self, tmp_path: Path
     ) -> None:
-        """A descida inteira de 100% a 0% em 16 h, sondada a cada 30 s."""
         uniq = _uniq_realista()
         diario = self._diario(tmp_path)
         agora = 1000.0
@@ -267,14 +252,12 @@ class TestCadencia:
         assert escritas >= len(degraus), "a curva inteira não pode caber numa linha"
 
     def test_sem_uniq_nao_escreve_linha_orfa(self, tmp_path: Path) -> None:
-        """Sem endereço não há nó do kernel nem identidade entre sondas."""
         diario = self._diario(tmp_path)
         with structlog.testing.capture_logs() as registros:
             escritas = diario.observar([_descreve(None, 50)], 1000.0)  # type: ignore[arg-type]
         assert escritas == 0 and registros == []
 
     def test_sem_nenhuma_regua_nao_afirma_nada(self, tmp_path: Path) -> None:
-        """Nó ausente e handle mudo: não há o que dizer, e não se inventa 0%."""
         diario = self._diario(tmp_path)
         with structlog.testing.capture_logs() as registros:
             escritas = diario.observar([_descreve(_uniq_realista(), None)], 1000.0)
@@ -290,8 +273,6 @@ class TestCadencia:
 
 
 class TestQueda:
-    """Mordida: tire a chamada de ``registrar_queda`` da borda de desconexão"""
-
     def test_ultima_carga_conhecida_com_a_idade(self, tmp_path: Path) -> None:
         uniq = _uniq_realista()
         no = _no_do_kernel(tmp_path, uniq, "5", "Discharging")
@@ -332,7 +313,6 @@ class TestQueda:
     def test_a_queda_dupla_nao_desmente_a_primeira_linha(
         self, tmp_path: Path
     ) -> None:
-        """Um controle que some de vez passa pelas DUAS bordas: primeiro o"""
         uniq = _uniq_realista()
         no = _no_do_kernel(tmp_path, uniq, "5", "Discharging")
         diario = DiarioDaBateria(raiz=tmp_path)
@@ -354,7 +334,6 @@ class TestQueda:
     def test_controle_que_some_com_outro_de_pe_deixa_rastro(
         self, tmp_path: Path
     ) -> None:
-        """O ``probe_offline`` nasce de um ``any()`` — só o ÚLTIMO a cair o"""
         um = _uniq_realista()
         outro = "".join(_OUIS_REAIS_OCTETOS[1]) + "b21e04"
         _no_do_kernel(tmp_path, um, "35", "Discharging")
@@ -383,8 +362,6 @@ class TestQueda:
 
 
 class TestEnderecoNaoVaza:
-    """Mordida MEDIDA em 07/08/2026: troquei ``mascarar_endereco(uniq)`` por"""
-
     def test_amostra_nao_leva_o_endereco_cru(self, tmp_path: Path) -> None:
         uniq = _uniq_realista()
         _no_do_kernel(tmp_path, uniq, "5", "Discharging")
@@ -409,8 +386,6 @@ class TestEnderecoNaoVaza:
 
 
 class TestFiacao:
-    """Mordida: apague a chamada de ``_amostrar_bateria`` no poll loop (ou a de"""
-
     def test_o_daemon_sonda_a_bateria(self, tmp_path: Path) -> None:
         from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
         from hefesto_dualsense4unix.testing.fake_controller import FakeController
@@ -431,7 +406,6 @@ class TestFiacao:
     async def test_o_poll_loop_chama_a_sonda(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Sem esta chamada o módulo inteiro é enfeite: ninguém sonda nada."""
         from hefesto_dualsense4unix.core.controller import ControllerState
         from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
         from hefesto_dualsense4unix.testing.fake_controller import FakeController
@@ -472,7 +446,6 @@ class TestFiacao:
     async def test_erro_de_leitura_tambem_registra_a_carga(
         self, tmp_path: Path
     ) -> None:
-        """O irmão do ``probe_offline``: o poll loop perdendo a leitura."""
         from hefesto_dualsense4unix.core.controller import ControllerState
         from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
         from hefesto_dualsense4unix.testing.fake_controller import FakeController
@@ -538,7 +511,6 @@ class TestFiacao:
         daemon._amostrar_bateria(1000.0)
 
     def test_borda_de_desconexao_registra_a_carga(self, tmp_path: Path) -> None:
-        """A borda ``probe_offline`` do ``reconnect_loop`` deixa a última carga."""
         from hefesto_dualsense4unix.daemon import connection
 
         uniq = _uniq_realista()

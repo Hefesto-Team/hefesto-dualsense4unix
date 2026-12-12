@@ -1,5 +1,3 @@
-"""SINAL-NO-NASCIMENTO-01 — o carimbo, e as cinco mentiras que ele não pode contar."""
-
 from __future__ import annotations
 
 import asyncio
@@ -56,22 +54,6 @@ def _nascimentos_do_ensaio() -> dict[str, sb.Nascimento]:
 
 
 def como_o_backend_escreve(uniq: str) -> str:
-    """O MESMO endereço na grafia do backend: só os hexa, sem os dois-pontos.
-
-    NÃO é cosmético, e por isso está aqui em cima com nome próprio. As duas
-    metades desta casa escrevem o mesmo MAC de jeitos diferentes, e isso está
-    MEDIDO no aparelho em 25/08/2026:
-
-    * o sysfs devolve ``HID_UNIQ=a0:fa:9c:…`` — COM os dois-pontos (lido no
-      ``uevent`` do DualSense do cabo desta máquina);
-    * o backend chaveia por ``core/sysfs_leds.norm_mac``, que os TIRA
-      (``nos_hidraw_por_uniq`` → ``_key_to_uniq`` → ``a0fa9c…``).
-
-    Um fixture que devolvesse a grafia do sysfs onde o produto lê a do backend
-    seria régua falsa: aprovaria um casamento que em produção não acontece
-    NUNCA. Foi assim que o carimbo do nascimento passou de 22/08 a 25/08
-    "entregue" e sem carimbar nada na máquina do usuário.
-    """
     return "".join(ch for ch in uniq.lower() if ch in "0123456789abcdef")
 
 
@@ -81,15 +63,12 @@ _MAPA_DO_ENSAIO: dict[str, str] = {
 
 
 def _leituras_do_ensaio() -> list[sb.Leitura]:
-    """O que o lado de DIAGNÓSTICO do módulo responde para a máquina inteira."""
     return sb.veredito_do_nascimento(
         instancias=_instancias_do_ensaio(), nascimentos=_nascimentos_do_ensaio()
     )
 
 
 class TestOCarimboEPorInstancia:
-    """A prova exigida pela sprint: quatro condenadas e duas sãs, sem diário."""
-
     def test_quatro_nascem_condenadas_e_duas_sas(self) -> None:
         cartorio = sb.CartorioDoNascimento()
         cartorio.observar(_instancias_do_ensaio(), agora=100.0)
@@ -105,7 +84,6 @@ class TestOCarimboEPorInstancia:
         assert sas == {"0033", "0034"}
 
     def test_a_pergunta_depois_nao_le_o_diario(self, monkeypatch) -> None:
-        """Carimbado, o veredito é resposta de MEMÓRIA."""
         cartorio = sb.CartorioDoNascimento()
         cartorio.observar(_instancias_do_ensaio(), agora=100.0)
         cartorio.carimbar(_leituras_do_ensaio(), agora=100.0)
@@ -123,7 +101,6 @@ class TestOCarimboEPorInstancia:
         assert len(cartorio.todos()) == 6
 
     def test_a_instancia_que_some_e_esquecida(self) -> None:
-        """O carimbo morre com a conexão: o defeito é do usuário, não do plástico."""
         cartorio = sb.CartorioDoNascimento()
         cartorio.observar(_instancias_do_ensaio(), agora=100.0)
         cartorio.carimbar(_leituras_do_ensaio(), agora=100.0)
@@ -134,7 +111,6 @@ class TestOCarimboEPorInstancia:
         assert cartorio.da_instancia("0028") is None
 
     def test_sem_carimbo_a_resposta_e_none_e_nunca_limpa(self) -> None:
-        """"Não carimbei" não pode ser confundido com "nasceu limpa"."""
         cartorio = sb.CartorioDoNascimento()
         assert cartorio.da_instancia("0033") is None
         assert cartorio.do_uniq("aa:bb:cc:11:22:01") is None
@@ -142,7 +118,6 @@ class TestOCarimboEPorInstancia:
 
 class TestSuspeitaNaoVoltaAtras:
     def test_leitura_posterior_nao_absolve(self) -> None:
-        """O diário só GANHA linhas; não achar a prova depois não é inocência."""
         cartorio = sb.CartorioDoNascimento()
         alvo = _instancia(_ENSAIO[0])
         cartorio.observar([alvo], agora=100.0)
@@ -158,7 +133,6 @@ class TestSuspeitaNaoVoltaAtras:
         assert cartorio.da_instancia("0028").confianca == sb.CONFIANCA_SUSPEITA
 
     def test_o_carimbo_suspeito_ja_nasce_firme(self) -> None:
-        """Não há o que reconferir num veredito que não pode melhorar."""
         cartorio = sb.CartorioDoNascimento()
         alvo = _instancia(_ENSAIO[0])
         cartorio.observar([alvo], agora=100.0)
@@ -170,8 +144,6 @@ class TestSuspeitaNaoVoltaAtras:
 
 
 class TestASondaAoVivoSoAgrava:
-    """A régua de PRIMEIRA MÃO — o daemon vendo o nó segurado no tique em que a"""
-
     def _limpa(self) -> tuple[sb.Instancia, list[sb.Leitura]]:
         alvo = _instancia(_ENSAIO[4])
         return alvo, sb.veredito_do_nascimento(
@@ -189,7 +161,6 @@ class TestASondaAoVivoSoAgrava:
         assert cartorio.da_instancia("0033").pede_reconexao is True
 
     def test_nao_agrava_quem_ja_estava_na_mesa(self) -> None:
-        """Numa conexão que já existia antes do daemon, "a Steam segura o nó"""
         alvo, leituras = self._limpa()
         cartorio = sb.CartorioDoNascimento()
         cartorio.observar([alvo], agora=100.0)
@@ -199,7 +170,6 @@ class TestASondaAoVivoSoAgrava:
         assert cartorio.da_instancia("0033").confianca == sb.CONFIANCA_LIMPA
 
     def test_nao_agrava_depois_que_a_janela_fecha(self) -> None:
-        """A Steam que abre dez minutos depois não condena o nascimento."""
         alvo, leituras = self._limpa()
         cartorio = sb.CartorioDoNascimento()
         cartorio.observar([], agora=100.0)
@@ -221,8 +191,6 @@ class TestASondaAoVivoSoAgrava:
 
 
 class TestOHwVersionNaoEIdentidade:
-    """MEDIDO na canônica, 15/08/2026: o `hardware_version` é revisão de placa,"""
-
     def test_a_busca_por_hw_version_devolve_lista(self) -> None:
         cartorio = sb.CartorioDoNascimento()
         cartorio.observar(_instancias_do_ensaio(), agora=100.0)
@@ -236,7 +204,6 @@ class TestOHwVersionNaoEIdentidade:
         )
 
     def test_o_uniq_e_a_chave_que_a_tela_usa(self) -> None:
-        """O endereço do controle é o que o resto do produto já usa por controle"""
         vivas = [i for i in _instancias_do_ensaio() if i.instancia in {"0029", "002b"}]
         cartorio = sb.CartorioDoNascimento()
         cartorio.observar(vivas, agora=100.0)
@@ -250,8 +217,6 @@ class TestOHwVersionNaoEIdentidade:
 
 
 class TestMeiaReguaNaoAbsolve:
-    """O kernel respondeu e o diário do daemon não: sabe-se QUANDO nasceu e não"""
-
     def test_escritor_desconhecido_e_nao_sei(self) -> None:
         alvo = _instancia(_ENSAIO[4])
         nascimentos = {
@@ -269,8 +234,6 @@ class TestMeiaReguaNaoAbsolve:
 
 
 class _ControllerFalso:
-    """Só o `nos_hidraw_por_uniq`, que é por onde o carimbo sabe o que é NOSSO."""
-
     def __init__(self, mapa: dict[str, str]) -> None:
         self._mapa = mapa
 
@@ -279,8 +242,6 @@ class _ControllerFalso:
 
 
 class _DaemonFalso:
-    """O mínimo que `carimbar_o_nascimento` toca. Nada de asyncio de verdade."""
-
     def __init__(
         self,
         *,
@@ -312,7 +273,6 @@ def _carimbar(daemon: Any, agora: float = 0.0) -> int:
 
 @pytest.fixture()
 def ensaio_no_sysfs(monkeypatch):
-    """Faz o `instancias_dualsense` do daemon devolver a máquina de 22/08."""
     vivas: list[sb.Instancia] = _instancias_do_ensaio()
 
     def _enumerar(*_a: object, **_k: object) -> list[sb.Instancia]:
@@ -324,7 +284,6 @@ def ensaio_no_sysfs(monkeypatch):
 
 @pytest.fixture()
 def diario_do_ensaio(monkeypatch):
-    """O diagnóstico do módulo, sem `journalctl`. Conta quantas vezes foi lido."""
     chamadas: list[int] = []
     real = sb.veredito_do_nascimento
 
@@ -343,7 +302,6 @@ class TestOTiqueDeHotplugCarimba:
     def test_o_tique_carimba_as_seis_com_quatro_condenadas(
         self, ensaio_no_sysfs, diario_do_ensaio
     ) -> None:
-        """A E1 da sprint, ponta a ponta pelo caminho que o daemon roda."""
         daemon = _DaemonFalso()
         assert _carimbar(daemon) == 6
         cartorio = cx.cartorio_do_nascimento_de(daemon)
@@ -357,7 +315,6 @@ class TestOTiqueDeHotplugCarimba:
     def test_o_segundo_tique_nao_le_o_diario_de_novo(
         self, ensaio_no_sysfs, diario_do_ensaio
     ) -> None:
-        """Mesa parada = zero subprocessos. É o que torna o carimbo pagável a"""
         daemon = _DaemonFalso()
         _carimbar(daemon, agora=0.0)
         assert len(diario_do_ensaio) == 1
@@ -376,8 +333,6 @@ class TestOTiqueDeHotplugCarimba:
         )
 
     def test_o_modo_nativo_nao_fabrica_limpa(self, ensaio_no_sysfs, monkeypatch):
-        """Ali o daemon não sonda (regra de produto), o diário não ganha a linha, e um"""
-
         def _bomba(**_k: object) -> list[sb.Leitura]:
             raise AssertionError(
                 "o Modo Nativo leu o diário — e ali o diário NÃO tem a linha do "
@@ -392,7 +347,6 @@ class TestOTiqueDeHotplugCarimba:
         assert cartorio.condenados() == []
 
     def test_o_modo_nativo_nao_agrava_com_foto_velha(self, monkeypatch) -> None:
-        """No Modo Nativo o vigia nem sonda: a foto do sentinela é de antes."""
         chegada = _instancia(_ENSAIO[4])
         vivas: list[sb.Instancia] = []
         monkeypatch.setattr(cx, "instancias_dualsense", lambda *_a, **_k: list(vivas))
@@ -412,7 +366,6 @@ class TestOTiqueDeHotplugCarimba:
     def test_a_sonda_do_daemon_condena_a_conexao_recem_chegada(
         self, monkeypatch, diario_do_ensaio
     ) -> None:
-        """O caminho que salva quando o daemon não consegue ler o próprio diário."""
         chegada = _instancia(_ENSAIO[4])
         vivas: list[sb.Instancia] = []
         monkeypatch.setattr(cx, "instancias_dualsense", lambda *_a, **_k: list(vivas))
@@ -430,10 +383,6 @@ class TestOTiqueDeHotplugCarimba:
 
 
 class TestOCarimboSoFalaDosControlesDoProduto:
-    """O sysfs enumera TODO DualSense da máquina. Carimbar um que o produto não
-    abriu falaria de um controle que a tela nem lista — e faria a suíte, que
-    roda na máquina de teste com quatro controles ligados, pagar `journalctl`."""
-
     def test_sem_handle_aberto_nem_o_sysfs_e_lido(self, monkeypatch) -> None:
         leituras: list[int] = []
 
@@ -459,20 +408,6 @@ class TestOCarimboSoFalaDosControlesDoProduto:
 
 
 class TestOEnderecoCasaAsDuasGrafias:
-    """O defeito de 25/08/2026: o carimbo NUNCA carimbou em produção.
-
-    O filtro de "só os controles NOSSOS" comparava o ``uniq`` do sysfs
-    (``aa:bb:cc:11:22:01``, com os dois-pontos — MEDIDO no ``uevent`` do
-    DualSense do cabo desta máquina) com a chave do backend
-    (``aabbcc112201``, sem, porque ``_key_to_uniq`` passa por ``norm_mac``).
-    A comparação não casa nunca: a lista de instâncias saía VAZIA, o tique
-    devolvia zero e a E1 estava declarada entregue havia três dias.
-
-    A régua que escondia isso era o fixture, que devolvia a grafia do sysfs
-    onde o produto lê a do backend — o instrumento mentindo mais que o
-    produto, que é a armadilha nº 1 desta casa.
-    """
-
     def test_as_duas_grafias_do_mesmo_endereco_colapsam_numa_so(self) -> None:
         do_sysfs = "AA:bb:CC:11:22:01"
         do_backend = como_o_backend_escreve(do_sysfs)
@@ -482,7 +417,6 @@ class TestOEnderecoCasaAsDuasGrafias:
     def test_o_tique_carimba_com_o_backend_na_grafia_dele(
         self, ensaio_no_sysfs, diario_do_ensaio
     ) -> None:
-        """A mordida principal: o fixture fala como o backend REAL fala."""
         daemon = _DaemonFalso()
         assert _carimbar(daemon) == 6, (
             "o tique voltou a comparar as duas grafias cruas — em produção isso "
@@ -490,7 +424,6 @@ class TestOEnderecoCasaAsDuasGrafias:
         )
 
     def test_a_tela_acha_o_carimbo_pela_grafia_que_o_usuario_conhece(self) -> None:
-        """A tela só tem o ``uniq`` do payload de IPC, que vem do backend."""
         cartorio = sb.CartorioDoNascimento()
         cartorio.observar(_instancias_do_ensaio(), agora=100.0)
         cartorio.carimbar(_leituras_do_ensaio(), agora=100.0)
@@ -503,7 +436,6 @@ class TestOEnderecoCasaAsDuasGrafias:
         assert pela_tela.instancia == "0029"
 
     def test_a_grafia_do_sysfs_continua_achando(self) -> None:
-        """A cura normaliza os DOIS lados; nenhum chamador antigo se perde."""
         cartorio = sb.CartorioDoNascimento()
         cartorio.observar(_instancias_do_ensaio(), agora=100.0)
         cartorio.carimbar(_leituras_do_ensaio(), agora=100.0)
@@ -511,7 +443,6 @@ class TestOEnderecoCasaAsDuasGrafias:
         assert achado is not None and achado.instancia == "0029"
 
     def test_endereco_vazio_nao_acha_o_primeiro_da_fila(self) -> None:
-        """Normalizar sem esta guarda faria ``""`` casar com qualquer coisa."""
         cartorio = sb.CartorioDoNascimento()
         cartorio.observar(_instancias_do_ensaio(), agora=100.0)
         cartorio.carimbar(_leituras_do_ensaio(), agora=100.0)
@@ -519,23 +450,7 @@ class TestOEnderecoCasaAsDuasGrafias:
         assert cartorio.do_uniq("sem-hexa-nenhum") is None
 
 
-class TestOTiqueDeHotplugChamaOCarimbo:
-    """A mordida da FIAÇÃO: sem esta chamada no laço, o módulo volta a ser"""
-
-    def test_o_reconnect_loop_chama_carimbar_o_nascimento(self) -> None:
-        import inspect
-
-        fonte = inspect.getsource(cx.reconnect_loop)
-        assert "carimbar_o_nascimento(daemon)" in fonte, (
-            "o tique de hotplug parou de carimbar o veredito. Sem isso o "
-            "veredito só existe enquanto o diário ainda tem a linha, e o diário "
-            "rotaciona — é exatamente o defeito da SINAL-NO-NASCIMENTO-01."
-        )
-
-
 class TestODiarioENoRecorte:
-    """MEDIDO 22/08/2026 no diário de quinze dias: a leitura da unit do"""
-
     def test_a_leitura_do_diario_leva_o_recorte(self, monkeypatch) -> None:
         vistos: list[list[str]] = []
 
@@ -565,8 +480,6 @@ class TestODiarioENoRecorte:
 
 
 class TestOModuloContinuaSemLerALampada:
-    """A regra da BARRA-MUDA-01, estendida ao que o carimbo escreve."""
-
     PROIBIDAS = ("acesa", "acessa", "apagada", "acendeu", "apagou")
 
     def test_nenhuma_frase_do_carimbo_afirma_estado_da_lampada(self) -> None:

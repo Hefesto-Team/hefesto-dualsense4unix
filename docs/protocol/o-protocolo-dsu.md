@@ -8,7 +8,7 @@ diz o porquê. Os endereços completos estão em «Fontes» no fim.
 
 O código que segue este documento é o módulo `protocolo_dsu` do `core` (o
 pacote, sem I/O) e o `servidor_dsu` do `daemon` (o socket). A decisão da porta é a
-`docs/adr/022-udp-26760-compat-dsu.md`; o uso, `docs/usage/emuladores-pelo-dsu.md`.
+`docs/usage/emuladores-pelo-dsu.md`.
 
 ## 1 · O cabeçalho (16 bytes) e o tipo
 
@@ -134,7 +134,7 @@ tipo [A3]; por isso a saída tem 100 bytes, sem padding. O Azahar guarda o
   em relação ao que o kernel entrega [K1]; o evdevhook2 faz a mesma troca para
   este aparelho [E1], e o provedor SDL do Azahar acaba no mesmo sinal [A7].
 - **Loopback:** o servidor escuta só em 127.0.0.1. Sem autenticação, como a
-  porta do protocolo UDP dos mods (`docs/adr/003-udp-port-6969-compat.md`).
+  porta do protocolo UDP dos mods.
 
 ## 5 · Vetores (para quem implementa o outro lado)
 

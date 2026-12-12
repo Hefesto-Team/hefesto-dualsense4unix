@@ -1,11 +1,3 @@
-"""A opção que muda de nome numa subida de versão da MESMA extensão leva a escolha de antes
-(A-OPCAO-QUE-MUDA-DE-NOME-LEVA-A-ESCOLHA-NA-MESMA-EXTENSAO-01, 05/12/2026).
-
-Uma extensão de mentira na 0.6.0 tem o ``tipo_do_l2``; a 0.6.1 o troca por um par por estilo que
-declara ``herda`` da chave velha. A janela (``ler``), o valor por jogo (``do_jogo``), o ``guardar``
-e a cópia que o processo da extensão lê passam a valer o valor antigo traduzido, e a chave velha
-sai depois de herdada. A caixa monta o arquivo da pessoa só para leitura: quem herda é o núcleo.
-"""
 from __future__ import annotations
 
 import json
@@ -31,17 +23,17 @@ def _manifesto(versao: str, com_herda: bool = True, cru: bool = True,
                mod_id: str = "gatilhos", **mais: Any) -> dict[str, Any]:
     if versao == "0.6.0":
         tipos = [{"id": "tipo_do_l2", "rotulo": "L2", "tipo": "escolha", "escolhas": TIPOS,
-                  "padrao": TIPOS[0]}]  # (noqa-acento)
+                  "padrao": TIPOS[0]}]
     else:
         tipos = [{"id": "estilo_do_gatilho", "rotulo": "Estilo", "tipo": "escolha",
-                  "escolhas": ["Terror", "Geral"], "padrao": "Geral"}]  # (noqa-acento)
+                  "escolhas": ["Terror", "Geral"], "padrao": "Geral"}]
         tipos += [{"id": f"tipo_do_l2_{e}", "rotulo": "L2", "tipo": "escolha", "escolhas": TIPOS,
-                   "padrao": TIPOS[0],  # (noqa-acento)
+                   "padrao": TIPOS[0],
                    **({"herda": _herda("tipo_do_l2", cru)} if com_herda else {})}
                   for e in ESTILOS]
-    return {"id": mod_id, "nome": f"Gatilhos {mod_id}", "versao": versao,  # (noqa-acento)
+    return {"id": mod_id, "nome": f"Gatilhos {mod_id}", "versao": versao,
             "api": ">=1,<3", "licenca": "MIT", "tipos": ["processo"],
-            "processo": {"executar": ["python3", "m.py"]}, "opcoes": tipos, **mais}  # (noqa-acento)
+            "processo": {"executar": ["python3", "m.py"]}, "opcoes": tipos, **mais}
 
 
 def _instalada(lg: Lugares, raiz: Path, manifesto: dict[str, Any]) -> Manifesto:
@@ -54,7 +46,7 @@ def _instalada(lg: Lugares, raiz: Path, manifesto: dict[str, Any]) -> Manifesto:
 
 @pytest.fixture
 def lg(tmp_path: Path) -> Lugares:
-    return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
+    return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
                    registro=tmp_path / "mods.json", estado=tmp_path / "estado.json")
 
 
@@ -115,11 +107,11 @@ def test_o_valor_fora_do_mapa_e_a_opcao_ainda_declarada_nao_se_herdam(
     antiga = _instalada(lg, tmp_path, _manifesto("0.6.0"))
     opcoes.guardar(antiga, "tipo_do_l2", "Resistência", lg)
     fora = _manifesto("0.6.1")
-    for opcao in fora["opcoes"][1:]:  # (noqa-acento)
+    for opcao in fora["opcoes"][1:]:
         opcao["herda"] = {"tipo_do_l2": {json.dumps("Galope"): "Arco"}}
     assert opcoes.ler(_instalada(lg, tmp_path, fora), lg)["tipo_do_l2_terror"] == "Vibração"
     declarada = _manifesto("0.6.1")
-    declarada["opcoes"].append(_manifesto("0.6.0")["opcoes"][0])  # (noqa-acento)
+    declarada["opcoes"].append(_manifesto("0.6.0")["opcoes"][0])
     lidas = opcoes.ler(_instalada(lg, tmp_path, declarada), lg)
     assert (lidas["tipo_do_l2"], lidas["tipo_do_l2_terror"]) == ("Resistência", "Vibração")
 

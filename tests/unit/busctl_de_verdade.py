@@ -1,5 +1,3 @@
-"""Como o `busctl` de verdade imprime uma string — para os dublês dele."""
-
 from __future__ import annotations
 
 import inspect
@@ -8,7 +6,6 @@ from pathlib import Path
 
 
 def impressao_do_busctl(texto: str, json_curto: bool) -> str:
-    """A linha que o `busctl get-property` imprime para uma propriedade `s`."""
     if json_curto:
         return json.dumps({"type": "s", "data": texto}, ensure_ascii=False, separators=(",", ":"))
     especiais = {7: "a", 8: "b", 12: "f", 10: "n", 13: "r", 9: "t", 11: "v"}
@@ -25,7 +22,6 @@ def impressao_do_busctl(texto: str, json_curto: bool) -> str:
 
 
 def escrever_impressor(pasta: Path) -> Path:
-    """Grava `pasta/impressao_do_busctl.py` para os dublês em shell."""
     pasta.mkdir(parents=True, exist_ok=True)
     alvo = pasta / "impressao_do_busctl.py"
     alvo.write_text(

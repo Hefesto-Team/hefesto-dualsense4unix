@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
 """Gera o desenho da janela «Configurar · Modo imersão» (`mockup/janela-do-modo-imersao.html`).
-
-A janela é a da 07, montada pelo mesmo `desenho_da_experimental.modificacao_miolo_html` que o
-produto usa, do manifesto e da página do Estúdio da extensão (a cópia em `mockup/modo-imersao/`),
-com uma mesa de exemplo de quatro controles. Nada da janela é HTML à mão.
-
-    janela_do_imersao.py                 # gera do manifesto guardado
-    janela_do_imersao.py --de <pasta>    # copia antes o manifesto e o Estúdio da extensão
 """
 from __future__ import annotations
 
@@ -28,14 +21,14 @@ cv = exp.cv
 
 NOME = "janela-do-modo-imersao.html"
 ID_DO_MOD = "imersao"
-DADOS = onde.RAIZ / "mockup" / "modo-imersao"
+DADOS = onde.MOLDES / "modo-imersao"
 MANIFESTO = DADOS / "hefesto-mod.json"
 ESTUDIO = DADOS / "estudio.html"
 DO_ESTUDIO_NA_EXTENSAO = "estudio/pagina/estudio.html"
 
 PLASTICOS = tuple(c["nome"] for c in MESA)
 PRESENTES = (
-    "coracao", "alivio", "golpe_com_lado", "lado_na_luz", "luz_do_dano",  # (noqa-acento)
+    "coracao", "alivio", "golpe_com_lado", "lado_na_luz", "luz_do_dano",
     "cor_do_dano", "impacto_nos_gatilhos", "clima", "susto_no_alto_falante", "susto_no_tato",
     "intervalo_do_susto", "duracao_do_susto", "volume_do_susto", "forca_do_susto",
     "tipo_do_coracao", "tipo_do_alivio", "tipo_do_golpe", "tipo_do_susto", "tipo_do_l2",
@@ -47,10 +40,10 @@ GRAFO = {"tipo": "grafo", "erros": [], "nos": [
     {"id": "vibracao", "nome": "Vibração do jogo", "tipo": "entrada", "coluna": 0},
     {"id": "microfone", "nome": "Microfone", "tipo": "entrada", "coluna": 0},
     {"id": "parado", "nome": "Controle parado", "tipo": "entrada", "coluna": 0},
-    {"id": "tensao", "nome": "Tensão", "tipo": "derivado", "coluna": 1},  # (noqa-acento)
+    {"id": "tensao", "nome": "Tensão", "tipo": "derivado", "coluna": 1},
     {"id": "estalo", "nome": "Estalo com lado", "tipo": "derivado", "coluna": 1},
     {"id": "dano", "nome": "Dano", "tipo": "derivado", "coluna": 1},
-    {"id": "coracao", "nome": "coração", "tipo": "regra", "coluna": 2},  # (noqa-acento)
+    {"id": "coracao", "nome": "coração", "tipo": "regra", "coluna": 2},
     {"id": "alivio", "nome": "alívio", "tipo": "regra", "coluna": 2},
     {"id": "susto", "nome": "susto", "tipo": "regra", "coluna": 2},
     {"id": "golpe", "nome": "golpe com lado", "tipo": "regra", "coluna": 2},
@@ -61,18 +54,16 @@ GRAFO = {"tipo": "grafo", "erros": [], "nos": [
     {"id": "barra", "nome": "Barra de luz", "tipo": "saida", "coluna": 3},
     {"id": "gatilhos", "nome": "Gatilhos", "tipo": "saida", "coluna": 3},
 ], "arestas": [
-    ["som", "estalo"], ["som", "tensao"], ["microfone", "tensao"],  # (noqa-acento)
-    ["parado", "tensao"], ["vibracao", "dano"], ["vibracao", "estalo"],  # (noqa-acento)
-    ["tensao", "coracao"], ["tensao", "alivio"], ["tensao", "susto"],  # (noqa-acento)
+    ["som", "estalo"], ["som", "tensao"], ["microfone", "tensao"],
+    ["parado", "tensao"], ["vibracao", "dano"], ["vibracao", "estalo"],
+    ["tensao", "coracao"], ["tensao", "alivio"], ["tensao", "susto"],
     ["estalo", "golpe"], ["dano", "luz"], ["dano", "golpe"],
-    ["coracao", "tato"], ["alivio", "tato"], ["susto", "tato"],  # (noqa-acento)
+    ["coracao", "tato"], ["alivio", "tato"], ["susto", "tato"],
     ["susto", "falante"], ["golpe", "motores"], ["golpe", "gatilhos"], ["luz", "barra"],
 ]}
 
 
 def copiar_da_extensao(pasta: pathlib.Path) -> None:
-    """Guarda em `mockup/modo-imersao/` o manifesto e o Estúdio, se houver, da extensão. O `aviso`
-    fica fora da cópia: ele é o texto do «sim» da instalação, e a janela não o desenha."""
     DADOS.mkdir(parents=True, exist_ok=True)
     dados = json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))
     dados.pop("aviso", None)
@@ -90,32 +81,30 @@ def manifesto() -> Any:
 
 
 def mesa(n: int = 4) -> dict[str, Any]:
-    """O estado de exemplo: a extensão ligada e tocando no jogo, com `n` controles, o que cada
-    sentido lê e escritas de agora há pouco."""
     aparelhos = [{"id": f"jogador-{j}", "nome": PLASTICOS[j - 1], "ligado": j != 3,
                   "estado": "ligado", "controles": [
                       {"id": ident, "tipo": "escolha", "rotulo": rotulo, "dica": dica,
                        "valor": "100" if ident == "forca" else "75",
-                       "opcoes": [{"id": str(v), "rotulo": f"{v}%"}  # (noqa-acento)
+                       "opcoes": [{"id": str(v), "rotulo": f"{v}%"}
                                   for v in (0, 25, 50, 75, 100)]}
                       for ident, rotulo, dica in (
                           ("forca", "Força", "A força de tudo o que este controle sente"),
                           ("volume", "Volume", "O volume do alto-falante deste controle"))]}
                  for j in range(1, n + 1)]
     return {"mod": ID_DO_MOD, "ligado": True, "nivel": 7, "limiar": 6, "perfil": "Universal",
-            "aparelhos": aparelhos, "conexoes": [], "presentes": list(PRESENTES),  # (noqa-acento)
-            "situacao": {  # (noqa-acento)
+            "aparelhos": aparelhos, "conexoes": [], "presentes": list(PRESENTES),
+            "situacao": {
                 "estado": "tocando", "frase": "Jogo Fictício 07"},
             "linhas": [{"rotulo": "Estilo", "valor": "Terror"},
                        {"rotulo": "Ajuste", "valor": "Universal"},
                        {"rotulo": "Sentem", "valor": ", ".join(
                            PLASTICOS[j - 1] for j in range(1, n + 1) if j != 3)},
                        {"rotulo": "Tensão da cena", "valor": "Tensa"}],
-            "leituras": [{"opcao": "sentido_som", "nivel": 65},  # (noqa-acento)
-                         {"opcao": "sentido_vibracao", "nivel": 40},  # (noqa-acento)
-                         {"opcao": "sentido_microfone", "nivel": 15},  # (noqa-acento)
-                         {"opcao": "sentido_parado"},  # (noqa-acento)
-                         {"opcao": "sentido_golpe", "nivel": 0}],  # (noqa-acento)
+            "leituras": [{"opcao": "sentido_som", "nivel": 65},
+                         {"opcao": "sentido_vibracao", "nivel": 40},
+                         {"opcao": "sentido_microfone", "nivel": 15},
+                         {"opcao": "sentido_parado"},
+                         {"opcao": "sentido_golpe", "nivel": 0}],
             "ao_vivo": {
                 "controles": [{"jogador": j, "cor": PLASTICOS[j - 1]} for j in range(1, n + 1)],
                 "escritas": [{"canal": "haptica", "controle": 0, "ha_ms": 200},
@@ -124,7 +113,6 @@ def mesa(n: int = 4) -> dict[str, Any]:
 
 
 def opcoes_da_janela(m: Any, estado: dict[str, Any]) -> list[exp.OpcaoDaJanela]:
-    """As linhas do manifesto com o valor padrão, como o produto as monta."""
     from hefesto_dualsense4unix.mods import opcoes
 
     valores = {o.id: opcoes.padrao_de(o) for o in m.opcoes}
@@ -140,7 +128,6 @@ def opcoes_da_janela(m: Any, estado: dict[str, Any]) -> list[exp.OpcaoDaJanela]:
 
 
 def miolo(aba: str = "", controles: int = 4) -> str:
-    """O miolo da janela, aberto em `aba`, com `controles` controles na mesa."""
     m = manifesto()
     estado = mesa(controles)
     acoes = tuple(exp.AcaoDaJanela(a.id, a.rotulo, a.grupo or "", a.icone or "", a.cartao or "")
@@ -166,7 +153,6 @@ def miolo(aba: str = "", controles: int = 4) -> str:
 
 
 def pagina(aba: str = "", controles: int = 4) -> str:
-    """A 07 do desenho com a janela do Modo imersão aberta."""
     base = onde.pagina("07-lancadores.html").read_text(encoding="utf-8")
     velha = exp.janela_da_extensao(exp.miolo_do_desenho_da_extensao())
     if base.count(velha) != 1:

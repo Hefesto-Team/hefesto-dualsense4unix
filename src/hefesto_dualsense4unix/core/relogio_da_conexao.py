@@ -1,9 +1,3 @@
-"""O relógio de uma conexão: o tempo de cada etapa, por controle, numa linha só do diário.
-
-A linha ``conexao_etapas`` sai quando todas as peças do controle ficam de pé, ou no teto, com as
-que faltaram. Os tempos são em milissegundos desde a primeira marca, e valem para o cabo direto,
-para o rádio e para a troca do rádio pelo cabo. Quem marca só diz o que acabou de acontecer.
-"""
 from __future__ import annotations
 
 import re
@@ -58,8 +52,6 @@ class _Conexao:
 
 
 class RelogioDaConexao:
-    """As conexões em curso, por controle; cada uma fecha numa linha ``conexao_etapas``."""
-
     def __init__(
         self,
         *,
@@ -74,7 +66,6 @@ class RelogioDaConexao:
         self._falhas_antes: dict[str, int] = {}
 
     def usb_entrou(self, no: str) -> None:
-        """Um DualSense apareceu no barramento USB: ainda sem endereço, só a porta."""
         with self._trava:
             agora = self._relogio()
             self._esquecer_os_velhos_locked(agora)
@@ -83,7 +74,6 @@ class RelogioDaConexao:
     def marcar(
         self, uniq: object, etapa: str, *, transporte: str = "", no: str | None = None
     ) -> None:
-        """Anota ``etapa`` de ``uniq``. A primeira marca de cada etapa vale."""
         chave = _chave(uniq)
         if not chave:
             return
@@ -110,7 +100,6 @@ class RelogioDaConexao:
             self._fechar_se_pronta_locked(chave, conexao, agora)
 
     def dispensar(self, uniq: object, etapa: str) -> None:
-        """Esta peça não sobe nesta conexão, e a linha não a conta como falta."""
         chave = _chave(uniq)
         with self._trava:
             conexao = self._abertas.get(chave)
@@ -120,7 +109,6 @@ class RelogioDaConexao:
             self._fechar_se_pronta_locked(chave, conexao, self._relogio())
 
     def varrer(self) -> int:
-        """Fecha quem passou do teto. Devolve quantas linhas saíram."""
         with self._trava:
             agora = self._relogio()
             vencidas = [

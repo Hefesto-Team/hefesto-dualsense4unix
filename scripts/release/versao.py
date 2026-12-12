@@ -1,25 +1,5 @@
 #!/usr/bin/env python3
 """versao.py — o dono da versão: propõe a próxima, grava em todos os alvos e confere a tag.
-
-  versao.py atual                       a versão do `pyproject.toml`
-  versao.py seguinte [--desde vX.Y.Z]    a próxima versão, pelo tipo dos commits desde a última tag da série
-  versao.py gravar [VERSAO] [--data D]  grava a mesma versão em todos os alvos (padrão: a proposta)
-  versao.py conferir-tag vX.Y.Z         a tag diz a versão que o pacote tem (o `release.yml` chama)
-  versao.py hash ARQUIVO                grava no PKGBUILD o hash do tarball da tag
-
-A SÉRIE mora numa linha de `.github/repositorio.yml` (`release: serie: "0.9.5"`): é o prefixo das versões que
-esta série numera. `feat`, `fix` e `perf` sobem o MESMO número, o primeiro depois do prefixo (0.9.5 -> 0.9.5.1
--> 0.9.5.2); `docs`, `test`, `chore` e afins sozinhos não lançam nada. Mudança incompatível (`!` ou
-`BREAKING CHANGE`) sobe igual e sai no resumo, para quem mantém decidir se a mudança pede série nova. Trocar a
-série é trocar a linha: nenhum número é escolhido à mão.
-
-Os alvos são os que o `scripts/check_version_consistency.py` já confere (a lista é a dele, lida de lá),
-mais o `pyproject.toml`. Para a versão nova o AppStream ganha uma `<release>` com a data; a data da
-seção do CHANGELOG tem de ser a mesma (a régua dele confere).
-
-O CONTRATO: idempotente, `--conferir` (diz o que mudaria; sai 1 se mudaria algo), resumo numa linha e o
-detalhe depois ou em `--detalhe ARQ`. Saída: 0 feito ou já feito; 1 `--conferir` com o que fazer, ou a tag
-diverge; 2 uso ou a série não deixa.
 """
 from __future__ import annotations
 
@@ -42,7 +22,6 @@ PKGBUILD = "packaging/arch/PKGBUILD"
 
 
 def carregar_conferencia(raiz: Path):  # type: ignore[no-untyped-def]
-    """O `check_version_consistency.py` da árvore, como módulo: a lista de alvos tem um dono só."""
     arq = raiz / "scripts" / "check_version_consistency.py"
     spec = importlib.util.spec_from_file_location("check_version_consistency_da_release", arq)
     if spec is None or spec.loader is None:
@@ -61,7 +40,6 @@ def versao_do_pyproject(raiz: Path) -> str:
 
 
 def classificar(mensagem: str) -> tuple[str | None, bool]:
-    """(nível, incompatível): `feat`, `fix` ou None para o que não lança nada."""
     assunto = mensagem.splitlines()[0] if mensagem.strip() else ""
     m = COMMIT.match(assunto)
     if not m:
@@ -76,7 +54,6 @@ def classificar(mensagem: str) -> tuple[str | None, bool]:
 
 
 def subir(partida: str, serie: str) -> str:
-    """Sobe o primeiro número depois da série, seja `feat` ou `fix`. Sempre com ao menos três números."""
     partes = list(_comum.como_tupla(partida))
     posicao = len(_comum.como_tupla(serie))
     partes += [0] * (posicao + 1 - len(partes))
@@ -119,7 +96,6 @@ def nova_release_no_metainfo(texto: str, numero: str, data: str, resumo: str | N
 
 
 def itens_do_changelog(raiz: Path, numero: str) -> list[str]:
-    """Os itens da seção da versão no CHANGELOG, sem formatação (vazio se a seção não existe)."""
     arq = raiz / "CHANGELOG.md"
     if not arq.is_file():
         return []
@@ -136,7 +112,6 @@ def itens_do_changelog(raiz: Path, numero: str) -> list[str]:
 
 
 def resumo_do_changelog(raiz: Path, numero: str) -> str | None:
-    """Os primeiros itens da seção da versão, sem formatação, para o AppStream (None se a seção não existe)."""
     corpo = itens_do_changelog(raiz, numero)
     if not corpo:
         return None
@@ -150,10 +125,6 @@ _MESES = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 
 
 def nova_entrada_no_spec(texto: str, numero: str, data: str, itens: list[str]) -> str:
-    """Uma entrada nova no topo do `%changelog` do spec, com o Epoch e o autor da entrada anterior.
-
-    O dnf ordena pelo topo do `%changelog`: sem a entrada, o spec anuncia uma versão e conta outra.
-    A data vai em inglês, como o rpm a lê, e os itens são os primeiros da seção do CHANGELOG."""
     epoch = re.search(r"^Epoch:\s*(\d+)$", texto, re.MULTILINE)
     prefixo = f"{epoch.group(1)}:" if epoch else ""
     topo = re.search(r"^%changelog\n\*\s*\w{3} \w{3} \d{2} \d{4} (?P<autor>.*?) - (?P<ver>\S+)\s*$", texto, re.MULTILINE)
@@ -169,8 +140,6 @@ def nova_entrada_no_spec(texto: str, numero: str, data: str, itens: list[str]) -
 
 
 def plano_de_gravacao(raiz: Path, numero: str, data: str) -> list[tuple[str, str, str]]:
-    """(arquivo, texto atual, texto novo) de cada alvo que mudaria. Um arquivo com dois alvos (o README)
-    recebe os dois: o segundo parte do texto que o primeiro já trocou."""
     conf = carregar_conferencia(raiz)
     originais: dict[str, str] = {}
     textos: dict[str, str] = {}

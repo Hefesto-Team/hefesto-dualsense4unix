@@ -1,4 +1,3 @@
-"""O dono da escrita de estado: o arquivo novo inteiro no lugar, ou o de antes intacto."""
 from __future__ import annotations
 
 import asyncio
@@ -23,11 +22,6 @@ gesto_de_agora: ContextVar[str | None] = ContextVar("hefesto_gesto_de_agora", de
 def escrever_inteiro(
     alvo: Path | str, dados: bytes | str, *, no_disco_depois: bool | None = None
 ) -> None:
-    """Grava ``dados`` em ``alvo`` por troca atômica (UTF-8): o velho ou o novo, nunca a metade.
-
-    Temporário, ``fsync`` e ``os.replace``; a falha levanta ``OSError`` com o ``alvo`` intacto.
-    ``no_disco_depois`` (``None``: há gesto ou laço) adia o ``fsync`` ao fio da durabilidade.
-    """
     if no_disco_depois is None:
         no_disco_depois = bool(gesto_de_agora.get()) or no_fio_do_laco()
     alvo = Path(alvo)
@@ -56,8 +50,6 @@ FIO_DA_DURABILIDADE = "durabilidade-do-estado"
 
 
 class _Durabilidade:
-    """O ``fsync`` fora do caminho da resposta, num fio só; com a fila cheia, ``pedir`` o faz."""
-
     TETO_DA_FILA = 64
 
     def __init__(self) -> None:
@@ -113,7 +105,6 @@ _DURABILIDADE = _Durabilidade()
 
 
 def no_fio_do_laco() -> bool:
-    """O fio de quem chama roda um laço do ``asyncio``? Quem espera o disco aqui para o laço."""
     try:
         asyncio.get_running_loop()
     except RuntimeError:
@@ -128,8 +119,6 @@ class _Pedido:
 
 
 class _Gravador:
-    """A fila de gravações num fio só: na ordem de chegada, e a última da mesma chave vence."""
-
     def __init__(self) -> None:
         self._trava = threading.Condition()
         self._fila: dict[str, _Pedido] = {}
@@ -194,13 +183,6 @@ _GRAVADOR = _Gravador()
 def gravar_sem_parar_o_laco(
     chave: str, trabalho: Callable[[], None]
 ) -> Future[None] | None:
-    """Roda ``trabalho`` (uma gravação) fora do fio do laço, ou aqui mesmo fora de um laço.
-
-    No fio de um laço do ``asyncio`` o ``trabalho`` vai para o gravador e a chamada volta com o
-    futuro dele: a falha chega por ele, nunca pelo laço. Duas gravações da mesma ``chave`` na
-    fila viram a última. Fora de um laço o ``trabalho`` roda na hora, a falha levanta aqui e
-    o retorno é ``None``.
-    """
     if not no_fio_do_laco():
         trabalho()
         return None
@@ -208,7 +190,6 @@ def gravar_sem_parar_o_laco(
 
 
 def esperar_a_fila(prazo_s: float = 10.0) -> bool:
-    """Espera o gravador e o fio da durabilidade esvaziarem; ``False`` se o prazo estourou."""
     fim = time.monotonic() + prazo_s
     gravou = _GRAVADOR.esperar(prazo_s)
     return _DURABILIDADE.esperar(max(0.0, fim - time.monotonic())) and gravou

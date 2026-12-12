@@ -1,4 +1,3 @@
-"""FEAT-DS-COOP-LOCAL-01 + FEAT-DS-CONTROLLER-IDENTITY-01 — CoopManager."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -90,8 +89,6 @@ class _FakeVpad:
 
 
 class _FakeLedNode:
-    """Nó sysfs falso: registra os padrões de player-LED escritos nele."""
-
     def __init__(self, ok: bool = True) -> None:
         self.ok = ok
         self.patterns: list[tuple[bool, bool, bool, bool, bool]] = []
@@ -175,7 +172,6 @@ def _set_led_nodes(
 
 
 def _watch_quiet(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Simula tick quieto: /dev/input não mudou desde o último poll."""
     monkeypatch.setattr(
         "hefesto_dualsense4unix.core.evdev_reader.InputDirWatch.poll",
         lambda self: False,
@@ -355,7 +351,6 @@ def test_sync_derruba_player_cujo_grab_degradou(
 def test_sync_derruba_e_respawna_player_com_vpad_morto(
     patched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Achado Onda S #1: vpad uhid derrubado por UHID_STOP pós-promoção."""
     _set_evdevs(monkeypatch, {MAC_P1: "/dev/input/event5", MAC_P2: "/dev/input/event7"})
     mgr = CoopManager(_make_daemon())
     mgr.sync()
@@ -409,7 +404,6 @@ def test_sync_remove_no_hotplug_out(
 def test_disable_desmonta_tudo_e_o_coop_volta_no_ciclo_seguinte(
     patched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A suspensão desmonta os secundários — e NÃO é um desligamento."""
     _set_evdevs(monkeypatch, {MAC_P1: "/dev/input/event5", MAC_P2: "/dev/input/event7"})
     daemon = _make_daemon(coop=True)
     mgr = CoopManager(daemon)
@@ -428,7 +422,6 @@ def test_disable_desmonta_tudo_e_o_coop_volta_no_ciclo_seguinte(
 
 
 def test_should_be_active_gates(patched: None) -> None:
-    """Os dois gates do mecanismo, intocados."""
     assert CoopManager(_make_daemon(coop=True, gamepad=True)).should_be_active() is True
     assert CoopManager(_make_daemon(coop=False, gamepad=True)).should_be_active() is False
     assert CoopManager(_make_daemon(coop=True, gamepad=False)).should_be_active() is False
@@ -474,7 +467,6 @@ def test_coop_aplica_padrao_canonico_por_jogador(
 def test_indice_de_alocacao_do_vpad_e_estavel_e_reusado_apos_saida(
     patched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`player_index` é o índice de ALOCAÇÃO do vpad — 1..N contíguo, reusado."""
     _set_led_nodes(monkeypatch, MAC_P1, MAC_P2, MAC_P3, MAC_P4)
     _set_evdevs(
         monkeypatch,
@@ -506,7 +498,6 @@ def test_indice_de_alocacao_do_vpad_e_estavel_e_reusado_apos_saida(
 def test_lampada_usa_o_espaco_de_numeracao_unico(
     patched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """R-24 (25/07) — TROCA DELIBERADA de contrato."""
     nodes = _set_led_nodes(monkeypatch, MAC_P1, MAC_P2, MAC_P3, MAC_P4)
     _set_evdevs(
         monkeypatch,
@@ -532,13 +523,6 @@ def test_lampada_usa_o_espaco_de_numeracao_unico(
 def test_primario_nao_crava_1_quando_o_registro_diz_outro_numero(
     patched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """R-24: o primário era `1` HARDCODED na barra de player.
-
-    Falha-sem: na máquina do usuário o Pro Nintendo segurava o slot 1 no registro
-    de externos e o DualSense primário acendia "player 1" pelo co-op — "os
-    dois controles aparecem como player 1", medido. Com o espaço único, o
-    primário acende o número que o registro deu a ELE.
-    """
     nodes = _set_led_nodes(monkeypatch, MAC_P1, MAC_P2)
     _set_evdevs(
         monkeypatch, {MAC_P1: "/dev/input/event5", MAC_P2: "/dev/input/event7"}
@@ -553,7 +537,6 @@ def test_primario_nao_crava_1_quando_o_registro_diz_outro_numero(
 def test_nunca_dois_controles_com_o_mesmo_padrao(
     patched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Última linha de defesa: registro degenerado (dois MACs no mesmo slot)"""
     nodes = _set_led_nodes(monkeypatch, MAC_P1, MAC_P2, MAC_P3)
     _set_evdevs(
         monkeypatch,
@@ -637,8 +620,6 @@ def test_sysfs_indisponivel_nao_derruba_o_coop(
 
 
 class TestPlayerIndexes:
-    """`player_indexes` é a fonte do número no card (nunca a posição na lista)."""
-
     def test_primario_e_p1_e_secundarios_seguem_o_indice_do_jogador(
         self, patched: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -655,7 +636,6 @@ class TestPlayerIndexes:
     def test_indice_reusado_diverge_da_ordem_da_lista(
         self, patched: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O caso que o `idx+1` da GUI mentia: P2 sai, entra outro e reusa o 2."""
         _set_evdevs(
             monkeypatch,
             {MAC_P1: "/dev/input/event5", MAC_P2: "/dev/input/event7",
@@ -677,7 +657,6 @@ class TestPlayerIndexes:
     def test_jogador_aguardando_grab_ainda_nao_tem_numero(
         self, patched: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Sem vpad o jogo não vê jogador nenhum — melhor calar que mentir."""
         _FakeReader.grab_result = "pending"
         _set_evdevs(
             monkeypatch,
@@ -691,14 +670,11 @@ class TestPlayerIndexes:
 
 
 class TestResolvePlayerNumbers:
-    """A tradução "payload de controllers -> número por card"."""
-
     @staticmethod
     def _ctrl(uniq: str | None, connected: bool = True) -> dict[str, Any]:
         return {"uniq": uniq, "connected": connected}
 
     def test_sem_gamepad_virtual_ninguem_e_jogador(self) -> None:
-        """Modo desktop/nativo: o controle mexe no PC ou fala direto com o jogo."""
         from hefesto_dualsense4unix.daemon.subsystems.coop import resolve_player_numbers
 
         daemon = _make_daemon(gamepad=False)
@@ -707,7 +683,6 @@ class TestResolvePlayerNumbers:
         ) == [None, None]
 
     def test_coop_desligado_todos_sao_o_jogador_1(self) -> None:
-        """O que o jogo vê de verdade: um vpad só, alimentado pelo primário."""
         from hefesto_dualsense4unix.daemon.subsystems.coop import resolve_player_numbers
 
         daemon = _make_daemon(coop=False)
@@ -774,7 +749,6 @@ def _backend_real_com_handle() -> tuple[Any, Any]:
 
 
 def test_profile_player_leds_le_o_default_do_backend_real() -> None:
-    """Após o refactor PERFIL-01, `_desired` (property de compat) segue"""
     backend, _handle = _backend_real_com_handle()
     backend.set_player_leds(PROFILE_LEDS)
 
@@ -789,7 +763,6 @@ def test_profile_player_leds_le_o_default_do_backend_real() -> None:
 
 
 def test_profile_player_leds_ignora_override_por_uniq() -> None:
-    """O override de UM controle não é "o padrão do perfil": o revert broadcast"""
     from hefesto_dualsense4unix.core.controller import OutputSpec
 
     backend, _handle = _backend_real_com_handle()
@@ -809,7 +782,6 @@ def test_profile_player_leds_ignora_override_por_uniq() -> None:
 
 
 def test_revert_do_coop_restaura_o_padrao_do_perfil_no_backend_real() -> None:
-    """O revert re-emite o padrão do perfil pelo caminho público broadcast e o"""
     from pydualsense.enums import PlayerID
 
     backend, handle = _backend_real_com_handle()

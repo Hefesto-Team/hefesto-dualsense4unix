@@ -1,18 +1,3 @@
-"""O teclado ligado pela tela recebe a tabela do perfil.
-
-O-TECLADO-LIGADO-PELA-TELA-RECEBE-A-TABELA-DO-PERFIL-01. Ligar a Função do teclado pela tela
-(`keyboard.emulation.set`, `desktop.status.set`) cria um teclado virtual com os mapeamentos de
-fábrica, e nada levava a ele a tabela do perfil ativo: só o `_ligar_o_teclado_do_perfil` o fazia.
-Quem pôs uma tecla num botão, desligou e religou a Função do teclado, ficava sem a escolha até a
-próxima ativação do perfil.
-
-O instrumento é o daemon real (só o nascimento do teclado troca o `uinput` por um nó de mentira que
-grava `(tecla, valor)`) e o `UinputKeyboardDevice` do produto: o direcional para cima, apertado,
-emite a tecla do perfil (o teclado de fábrica não tem o direcional: as setas são do mouse).
-
-MORDIDA: tirar o `_levar_a_tabela_ao_teclado_novo` do `set_keyboard_emulation` deixa o direcional
-sem a tecla do perfil e reprova.
-"""
 from __future__ import annotations
 
 import sys
@@ -34,8 +19,6 @@ _CODIGOS = tuple(SUPPORTED_KEYS)
 
 
 class _No:
-    """O nó de mentira: guarda `(tecla, valor)` na ordem em que o produto emite."""
-
     def __init__(self) -> None:
         self.eventos: list[tuple[str, int]] = []
 
@@ -50,8 +33,6 @@ class _No:
 
 
 class _Mouse:
-    """O mouse virtual de mentira: guarda o que o perfil lhe entregou."""
-
     def __init__(self) -> None:
         self.acoes: list[Any] = []
 
@@ -60,8 +41,6 @@ class _Mouse:
 
 
 class _Daemon(Daemon):
-    """O daemon real; só o nascimento do teclado usa o `uinput` de mentira."""
-
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.nos: list[_No] = []
@@ -128,7 +107,6 @@ def _o_direcional_emite(d: _Daemon, no: _No) -> list[tuple[str, int]]:
 
 
 def test_religar_a_funcao_do_teclado_pela_tela_traz_a_tecla_do_perfil(nos: list[_No]) -> None:
-    """Perfil com `dpad_up=KEY_F11`: ligar, desligar e religar, e o direcional emite só F11."""
     _perfil("KEY_F11")
     d = _daemon()
 
@@ -169,7 +147,6 @@ def test_sem_perfil_ativo_o_teclado_nasce_com_o_de_fabrica_e_nao_quebra(nos: lis
 
 
 def test_no_point_and_click_o_teclado_religado_volta_com_a_tabela_dele(nos: list[_No]) -> None:
-    """O arranjo no Point and click manda no desktop: a tabela dele cobre a do perfil."""
     _perfil("KEY_F11")
     d = _daemon(arranjo=ARRANJO_POINT_AND_CLICK)
 
@@ -209,8 +186,6 @@ def test_o_teclado_que_ja_estava_ligado_nao_recebe_a_tabela_de_novo(nos: list[_N
 
 
 def test_o_teclado_ligado_pelo_reload_da_config_tambem_recebe_a_tabela(nos: list[_No]) -> None:
-    """A outra porta que liga o teclado (`daemon.reload` com `keyboard_emulation_enabled`) leva
-    a tabela do perfil como a tela. MORDIDA: tirar a cura do `reload_config` reprova."""
     from dataclasses import replace
 
     _perfil("KEY_F11")

@@ -1,5 +1,3 @@
-"""bluez_dbus.py — o D-Bus do BlueZ com UM dono."""
-
 from __future__ import annotations
 
 import atexit
@@ -61,7 +59,6 @@ FILTRO_DO_BLUEZ: tuple[str, ...] = (
 FERRAMENTA = "busctl"
 
 ERRO_REJEITADO = "org.bluez.Error.Rejected"
-ERRO_CANCELADO = "org.bluez.Error.Canceled"
 ERRO_JA_EXISTE = "org.bluez.Error.AlreadyExists"
 
 _PAIR_SEM_RESPOSTA = frozenset({
@@ -147,13 +144,6 @@ RADIO_DE_VERDADE_NA_SUITE = "HEFESTO_RADIO_DE_VERDADE"
 
 
 def a_suite_esta_rodando() -> bool:
-    """A suíte está no ar? Então nada daqui escreve no BlueZ da máquina, nem o lê.
-
-    Guarda a BORDA: toda escrita passa por :meth:`LeitorDoBluez.chamar` ou
-    :meth:`LeitorDoBluez.escrever_propriedade`, e as duas perguntam aqui. A porta de fuga
-    ``HEFESTO_RADIO_DE_VERDADE=1`` é do teste que a pede: só o fio principal, o do próprio
-    teste, a vê aberta; o fio que outro teste deixou vivo segue recusado.
-    """
     na_suite = bool(os.environ.get("PYTEST_CURRENT_TEST")) or "pytest" in sys.modules
     if os.environ.get(RADIO_DE_VERDADE_NA_SUITE) == "1" and (
         not na_suite or threading.current_thread() is threading.main_thread()
@@ -163,7 +153,6 @@ def a_suite_esta_rodando() -> bool:
 
 
 def _registrar(evento: str, *, nivel: str = "info", **campos: Any) -> None:
-    """Uma linha no log do processo. Nunca levanta."""
     try:
         from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -173,26 +162,22 @@ def _registrar(evento: str, *, nivel: str = "info", **campos: Any) -> None:
 
 
 def _mac(valor: object) -> str | None:
-    """Endereço limpo, minúsculo e com dois-pontos — ou ``None``."""
     from hefesto_dualsense4unix.integrations.conexao_zumbi import mac_limpo
 
     return mac_limpo(valor if isinstance(valor, str) else None)
 
 
 def endereco_do_aparelho(caminho: str) -> str | None:
-    """O endereço de um aparelho pelo caminho: ``…/dev_AA_BB_…`` → ``aa:bb:…``."""
     forma = _CAMINHO_DE_APARELHO.match(caminho)
     return _mac(forma.group(2).replace("_", ":")) if forma else None
 
 
 def hci_do_adaptador(caminho: str) -> str | None:
-    """O ``hciN`` de um caminho de ADAPTADOR (``…/hci0`` → ``hci0``); ``None`` se não for um."""
     achado = _CAMINHO_DE_ADAPTADOR.fullmatch(caminho)
     return achado.group(1) if achado else None
 
 
 def hci_do_aparelho(caminho: str) -> str | None:
-    """O ``hciN`` de um caminho de APARELHO (``…/hci0/dev_…`` → ``hci0``); ``None`` se não é."""
     forma = _CAMINHO_DE_APARELHO.fullmatch(caminho)
     return hci_do_adaptador(forma.group(1)) if forma else None
 
@@ -203,8 +188,6 @@ def _hci_de(caminho: str) -> str:
 
 @dataclass(frozen=True)
 class Escrita:
-    """O que aconteceu com UMA escrita no BlueZ. Imutável, nunca uma exceção."""
-
     feita: bool
     erro: str = ""
     mensagem: str = ""
@@ -212,18 +195,10 @@ class Escrita:
 
     @property
     def nem_tentou(self) -> bool:
-        """O dono recusou antes de falar com o BlueZ — não houve tentativa."""
         return self.erro in (RECUSA_DA_SUITE, SEM_BARRAMENTO, SEM_AGENTE, TRAVA_OCUPADA)
 
 
 def motivo_do_connect(escrita: Escrita) -> str:
-    """Por que o ``Connect`` não deu, pelo nome do erro e pelo texto do BlueZ. ``""`` se deu.
-
-    ``org.bluez.Error.Failed`` é o nome de quase tudo: o texto é que separa o controle desligado
-    (``br-connection-create-socket``, medido em 02/10/2026) da chave que não vale, e do controle
-    acordado que recusa por estar ligado noutro host (``Connection refused``, medido em 04/12/2026).
-    O resto é do adaptador: quem chama tenta o próximo candidato.
-    """
     if escrita.feita:
         return ""
     texto = f"{escrita.erro} {escrita.mensagem}".casefold()
@@ -239,7 +214,6 @@ def motivo_do_connect(escrita: Escrita) -> str:
 
 
 class RecusaNoBarramento(Exception):  # noqa: N818
-    """Levantada por quem atende um objeto exportado: vira erro D-Bus na resposta."""
 
     def __init__(self, nome: str, mensagem: str = "") -> None:
         super().__init__(mensagem or nome)
@@ -252,7 +226,6 @@ _POR_FIO = threading.local()
 
 @contextlib.contextmanager
 def _pela_borda() -> Iterator[None]:
-    """Marca o fio como DENTRO da borda enquanto a escrita roda."""
     anterior = getattr(_POR_FIO, "na_borda", False)
     _POR_FIO.na_borda = True
     try:
@@ -263,7 +236,6 @@ def _pela_borda() -> Iterator[None]:
 
 @contextlib.contextmanager
 def na_trava(quem: str = QUEM_PADRAO, *, prazo_s: float | None = None) -> Iterator[float]:
-    """Segura a trava comum do rádio enquanto o bloco roda. Entrega quanto esperou."""
     if getattr(_POR_FIO, "dentro", 0):
         _POR_FIO.dentro += 1
         try:
@@ -288,7 +260,6 @@ def na_trava(quem: str = QUEM_PADRAO, *, prazo_s: float | None = None) -> Iterat
 
 
 def a_trava_esta_tomada() -> bool:
-    """A trava comum do rádio está na mão de alguém AGORA — deste fio, de outro"""
     if getattr(_POR_FIO, "dentro", 0):
         return True
     from hefesto_dualsense4unix.integrations import diario_do_radio
@@ -312,7 +283,6 @@ def a_trava_esta_tomada() -> bool:
 
 
 def _o_desfecho(metodo: str, escrita: Escrita) -> dict[str, Any]:
-    """A escrita no diário: o nome do erro, o texto do BlueZ e, no ``Connect``, o motivo."""
     desfecho: dict[str, Any] = {"feita": escrita.feita, "erro": escrita.erro or None}
     if escrita.mensagem:
         desfecho["mensagem"] = escrita.mensagem
@@ -322,7 +292,6 @@ def _o_desfecho(metodo: str, escrita: Escrita) -> dict[str, Any]:
 
 
 def _no_diario(quem: str, metodo: str, caminho: str, escrita: Escrita) -> None:
-    """A linha da borda no diário comum. Nunca levanta: a escrita já aconteceu."""
     if metodo not in _METODOS_DO_DIARIO:
         return
     try:
@@ -345,7 +314,6 @@ _INTEIROS_DO_DBUS = frozenset("ynqiuxth")
 
 
 def desembrulhar(bruto: str | None) -> Any | None:
-    """O valor de uma resposta do ``busctl``: JSON na frente, texto atrás."""
     if bruto is None:
         return None
     texto = bruto.strip()
@@ -376,7 +344,6 @@ def desembrulhar(bruto: str | None) -> Any | None:
 
 
 def como_booleano(valor: object) -> bool | None:
-    """``True``/``False`` para o que o BlueZ disse, ``None`` para "não sei"."""
     if isinstance(valor, bool):
         return valor
     if isinstance(valor, int):
@@ -398,7 +365,6 @@ Executar = Callable[[Sequence[str]], "str | None"]
 
 
 def _e_o_do_sistema(achado: str) -> bool:
-    """Este ``busctl`` é o do sistema, e não um de mentira posto no ``PATH``?"""
     do_sistema = shutil.which(FERRAMENTA, path=_PATH_DO_SISTEMA)
     if do_sistema is None:
         return False
@@ -406,8 +372,6 @@ def _e_o_do_sistema(achado: str) -> bool:
 
 
 def _o_bluez_tem_dono(espera: float, ambiente: Mapping[str, str]) -> bool:
-    """``busctl status`` não ativa nada. É a pergunta que vem antes dos verbos do ``busctl`` que
-    ignoram ``--auto-start=no``: a opção só vale em ``call`` e ``emit``."""
     try:
         saida = subprocess.run(
             [FERRAMENTA, "status", SERVICO],
@@ -422,8 +386,6 @@ def _o_bluez_tem_dono(espera: float, ambiente: Mapping[str, str]) -> bool:
 
 
 def busctl(argumentos: Sequence[str], *, espera: float = ESPERA_DO_BUSCTL_S) -> str | None:
-    """Roda um ``busctl`` de usuário no barramento de sistema. ``None`` = não deu, e sem o
-    ``org.bluez`` de pé nada aqui o ativa."""
     verbo = argumentos[0] if argumentos else ""
     if verbo not in _LEITURAS_DO_BUSCTL and not getattr(_POR_FIO, "na_borda", False):
         _registrar("bluez_escrita_fora_da_borda", nivel="warning", verbo=verbo)
@@ -456,7 +418,6 @@ def busctl(argumentos: Sequence[str], *, espera: float = ESPERA_DO_BUSCTL_S) -> 
 
 
 def enderecos_pelo_kernel(leitor: Any = None) -> dict[str, str] | None:
-    """``{hciN: endereço}`` direto do kernel, sem ``bluetoothd`` e sem texto."""
     if leitor is None and a_suite_esta_rodando():
         return None
     try:
@@ -479,7 +440,6 @@ def enderecos_pelo_kernel(leitor: Any = None) -> dict[str, str] | None:
 
 
 def lugares_dos_adaptadores() -> dict[str, str]:
-    """``{hciN: lugar}`` pelo sysfs, pelo dono do sysfs (``mesa_de_radio``)."""
     if a_suite_esta_rodando():
         return {}
     try:
@@ -495,8 +455,6 @@ def lugares_dos_adaptadores() -> dict[str, str]:
 
 @dataclass(frozen=True)
 class MudancaDeLugar:
-    """Um dongle que mudou desde a última vez que o dono olhou (D3)."""
-
     tipo: str
     lugar: str
     endereco: str
@@ -505,7 +463,6 @@ class MudancaDeLugar:
 
     @property
     def frase(self) -> str:
-        """O fato, curto, para o diário — é de lá que a tela o lê."""
         if self.tipo == "trocado":
             return "O adaptador desta porta foi trocado."
         return "Este adaptador mudou de porta."
@@ -517,7 +474,6 @@ MUDOU_DE_LUGAR = "adaptador mudou de lugar"
 def perceber_as_mudancas(
     antes: Mapping[str, str], agora: Mapping[str, str]
 ) -> tuple[MudancaDeLugar, ...]:
-    """As mudanças entre duas leituras ``{lugar: endereço}``. Função pura."""
     onde_estava = {endereco: lugar for lugar, endereco in antes.items()}
     achadas: list[MudancaDeLugar] = []
     for lugar, endereco in sorted(agora.items()):
@@ -544,7 +500,6 @@ def _memoria_dos_lugares() -> Path:
 def _guardar_e_comparar(
     arquivo: Path, agora: Mapping[str, str]
 ) -> tuple[MudancaDeLugar, ...]:
-    """Lê a memória, compara e grava a de agora — sob ``flock``, porque o"""
     arquivo.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(arquivo, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW, 0o644)
     try:
@@ -574,8 +529,6 @@ def _guardar_e_comparar(
 
 @dataclass(frozen=True)
 class AdaptadorDoBluez:
-    """Um adaptador. ``caminho`` e ``hci`` caducam entre boots: nunca guarde."""
-
     caminho: str
     hci: str
     endereco: str
@@ -588,8 +541,6 @@ class AdaptadorDoBluez:
 
 @dataclass(frozen=True)
 class AparelhoDoBluez:
-    """Um aparelho que o BlueZ conhece, num adaptador (``adaptador`` é o caminho)."""
-
     caminho: str
     adaptador: str
     endereco: str
@@ -615,7 +566,6 @@ _FORMA_DO_UUID = re.compile(
 
 
 def _uuids(valor: object) -> tuple[str, ...]:
-    """Os ``UUIDs`` do aparelho, venha a lista do D-Bus ou o texto do ``busctl`` (``as 2 "…"``)."""
     if isinstance(valor, (list, tuple)):
         achados = [str(v) for v in valor if isinstance(v, str)]
     elif isinstance(valor, str):
@@ -626,8 +576,6 @@ def _uuids(valor: object) -> tuple[str, ...]:
 
 
 class LeitorDoBluez:
-    """O que todo leitor e escritor do BlueZ responde, pelo caminho que tiver."""
-
     toca_o_sistema: bool = False
 
     atende_o_proprio_pareamento: bool = False
@@ -640,7 +588,6 @@ class LeitorDoBluez:
         raise NotImplementedError
 
     def responde(self, *, espera: float | None = None) -> bool:
-        """O ``org.bluez`` responde: a árvore traz a raiz dele ou um filho, nunca um ``in``."""
         caminhos = self.caminhos(espera=espera)
         if caminhos is None:
             return False
@@ -677,7 +624,6 @@ class LeitorDoBluez:
         return {}
 
     def dono_do_bluez(self) -> str:
-        """O nome único do ``bluetoothd`` de agora; ``""`` quando não se sabe."""
         return ""
 
 
@@ -690,7 +636,6 @@ class LeitorDoBluez:
     def _na_borda(
         self, quem: str, metodo: str, caminho: str, fazer: Callable[[], Escrita]
     ) -> Escrita:
-        """Guarda da suíte, trava e diário — nesta ordem, para toda escrita."""
         recusa = self._recusa()
         if recusa is not None:
             return recusa
@@ -719,7 +664,6 @@ class LeitorDoBluez:
         espera: float = ESPERA_DO_BUSCTL_S,
         quem: str = QUEM_PADRAO,
     ) -> Escrita:
-        """Chama um método do BlueZ — pela borda."""
         return self._na_borda(
             quem,
             metodo,
@@ -738,7 +682,6 @@ class LeitorDoBluez:
         espera: float = ESPERA_DO_BUSCTL_S,
         quem: str = QUEM_PADRAO,
     ) -> Escrita:
-        """Grava uma propriedade do BlueZ — pela mesma borda de :meth:`chamar`."""
         return self._na_borda(
             quem,
             nome,
@@ -750,8 +693,6 @@ class LeitorDoBluez:
     def acordar(
         self, *, espera: float = ESPERA_PARA_ACORDAR_S, quem: str = QUEM_PADRAO
     ) -> Escrita:
-        """Sobe o ``org.bluez`` parado: a única mensagem nossa que ativa, e só o gesto de quem usa
-        a pede. Toda pergunta sai sem ativar (:func:`busctl`, ``NO_AUTO_START``)."""
         return self._na_borda(quem, ACORDAR, RAIZ_DO_BLUEZ, lambda: self._pedir_a_ativacao(espera))
 
     def _pedir_a_ativacao(self, espera: float) -> Escrita:
@@ -764,7 +705,6 @@ class LeitorDoBluez:
         espera: float | None = None,
         kernel: Mapping[str, str] | None = None,
     ) -> str | None:
-        """O endereço deste adaptador: o do kernel quando dá, o do D-Bus quando não."""
         do_kernel = self._enderecos_do_kernel() if kernel is None else kernel
         hci = _hci_de(caminho)
         if do_kernel and hci in do_kernel:
@@ -772,7 +712,6 @@ class LeitorDoBluez:
         return _mac(self.propriedade(caminho, ADAPTADOR, "Address", espera=espera))
 
     def adaptadores(self) -> tuple[AdaptadorDoBluez, ...] | None:
-        """Os adaptadores, em ordem de caminho. ``None`` = não deu para perguntar."""
         caminhos = self.caminhos()
         if caminhos is None:
             return None
@@ -801,7 +740,6 @@ class LeitorDoBluez:
         return tuple(achados)
 
     def aparelhos(self, *, adaptador: str | None = None) -> tuple[AparelhoDoBluez, ...] | None:
-        """Os aparelhos — de todos os adaptadores, ou só do CAMINHO ``adaptador``."""
         caminhos = self.caminhos()
         if caminhos is None:
             return None
@@ -834,7 +772,6 @@ class LeitorDoBluez:
         return tuple(achados)
 
     def caminho_do_adaptador(self, endereco: str) -> str | None:
-        """O ``/org/bluez/hciN`` de AGORA deste endereço. Resolvido, nunca guardado."""
         alvo = _mac(endereco)
         if alvo is None:
             return None
@@ -845,7 +782,6 @@ class LeitorDoBluez:
         return None
 
     def caminhos_do_aparelho(self, endereco: str) -> tuple[str, ...] | None:
-        """Todos os objetos deste aparelho — um por adaptador que o conhece."""
         alvo = _mac(endereco)
         caminhos = self.caminhos()
         if alvo is None or caminhos is None:
@@ -856,7 +792,6 @@ class LeitorDoBluez:
         )
 
     def caminho_do_aparelho(self, endereco: str, *, adaptador: str | None = None) -> str | None:
-        """O caminho deste aparelho — em QUALQUER adaptador, ou no de endereço ``adaptador``."""
         alvo = _mac(endereco)
         if alvo is None:
             return None
@@ -878,14 +813,6 @@ class LeitorDoBluez:
     def caminhos_para_conectar(
         self, endereco: str, *, primeiro: str = ""
     ) -> tuple[str, ...] | None:
-        """Onde chamar este aparelho, na ordem de tentar: o único lugar que escolhe.
-
-        Só onde o aparelho está ``Paired`` e ``Bonded``, em adaptador ligado, e o nó conectado,
-        que é o elo a derrubar, mesmo sem vínculo. Ele vem primeiro, depois o adaptador
-        ``primeiro``, em que o aparelho esteve no ar por último, e os outros pelo endereço do
-        adaptador: o ``hciN`` inverte entre boots. Quem não responde a ``Paired`` fica: não é a
-        recusa do BlueZ. ``None`` = não deu para perguntar.
-        """
         nos = self.caminhos_do_aparelho(endereco)
         if nos is None:
             return None
@@ -911,7 +838,6 @@ class LeitorDoBluez:
     def escrever_alias(
         self, caminho_do_adaptador: str, texto: str, *, quem: str = QUEM_PADRAO
     ) -> Escrita:
-        """O ``Alias`` do adaptador. Sem privilégio: medido como usuário comum em 22/08."""
         return self.escrever_propriedade(
             caminho_do_adaptador, ADAPTADOR, "Alias", "s", texto, quem=quem
         )
@@ -919,15 +845,12 @@ class LeitorDoBluez:
     def conectar(
         self, caminho: str, *, espera: float = ESPERA_DO_CONNECT_S, quem: str = QUEM_PADRAO
     ) -> Escrita:
-        """``Connect`` — chama o aparelho, e ele pode estar dormindo."""
         return self.chamar(caminho, APARELHO, "Connect", espera=espera, quem=quem)
 
     def desconectar(self, caminho: str, *, quem: str = QUEM_PADRAO) -> Escrita:
-        """``Disconnect`` — derruba a conexão; o bond fica."""
         return self.chamar(caminho, APARELHO, "Disconnect", quem=quem)
 
     def remover_aparelho(self, caminho_do_aparelho: str, *, quem: str = QUEM_PADRAO) -> Escrita:
-        """``RemoveDevice`` no adaptador pai — esquece o bond NESTE adaptador só."""
         forma = _CAMINHO_DE_APARELHO.match(caminho_do_aparelho)
         if forma is None:
             return Escrita(False, SEM_BARRAMENTO, "isto não é caminho de aparelho")
@@ -936,13 +859,11 @@ class LeitorDoBluez:
         )
 
     def confiar(self, caminho: str, sim: bool = True, *, quem: str = QUEM_PADRAO) -> Escrita:
-        """``Trusted`` — o aparelho reconecta sem pedir licença ao agente."""
         return self.escrever_propriedade(caminho, APARELHO, "Trusted", "b", bool(sim), quem=quem)
 
     def parear(
         self, caminho: str, *, espera: float = ESPERA_DO_PAIR_S, quem: str = QUEM_PADRAO
     ) -> Escrita:
-        """``Pair`` e, se deu, ``Trusted`` — os dois na mesma trava."""
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         recusa = self._recusa()
@@ -955,14 +876,12 @@ class LeitorDoBluez:
             return Escrita(False, TRAVA_OCUPADA, str(ocupada))
 
     def _vinculado(self, caminho: str) -> bool:
-        """O nó diz ``Paired`` e ``Bonded`` verdadeiros, os dois."""
         return all(
             como_booleano(self.propriedade(caminho, APARELHO, nome)) is True
             for nome in ("Paired", "Bonded")
         )
 
     def _pair_e_trusted(self, caminho: str, espera: float, quem: str) -> Escrita:
-        """``Pair`` e ``Trusted``, na trava; o ``Pair`` mudo se confere pelo bond que ele fez."""
         ja_vinculado = self._vinculado(caminho)
         escrita = self.chamar(caminho, APARELHO, "Pair", espera=espera, quem=quem)
         if (not escrita.feita and not escrita.nem_tentou
@@ -976,16 +895,13 @@ class LeitorDoBluez:
         return escrita
 
     def comecar_busca(self, caminho_do_adaptador: str, *, quem: str = QUEM_PADRAO) -> Escrita:
-        """``StartDiscovery`` — só vale numa conexão que fica: a busca é POR CLIENTE."""
         return Escrita(False, SEM_BARRAMENTO, "a busca só vale numa conexão que fica")
 
     def parar_busca(self, caminho_do_adaptador: str, *, quem: str = QUEM_PADRAO) -> Escrita:
-        """``StopDiscovery`` do NOSSO cliente — a busca alheia não se para de fora."""
         return Escrita(False, SEM_BARRAMENTO, "a busca só vale numa conexão que fica")
 
 
     def conferir_os_lugares(self, *, memoria: Path | None = None) -> tuple[MudancaDeLugar, ...]:
-        """Compara o lugar de cada adaptador com o da última vez, e guarda o de agora."""
         adaptadores = self.adaptadores()
         agora = {a.lugar: a.endereco for a in adaptadores or () if a.lugar}
         if not agora:
@@ -1047,7 +963,6 @@ LEITURAS = (
     "entrada",
     "como_saiu",
 )
-CICLO = ("ligar", "fechar", "ouvir")
 
 
 def _texto_do_busctl(valor: Any) -> str:
@@ -1057,8 +972,6 @@ def _texto_do_busctl(valor: Any) -> str:
 
 
 class PeloBusctl(LeitorDoBluez):
-    """O BlueZ por ``busctl``, uma pergunta por subprocesso."""
-
     def __init__(self, executar: Executar | None = None) -> None:
         self._executar = executar
         self.toca_o_sistema = executar is None
@@ -1130,13 +1043,10 @@ class PeloBusctl(LeitorDoBluez):
 
 
 def pelo_executor(executar: Executar) -> PeloBusctl:
-    """Um leitor sobre um executor no formato ``busctl`` — o dublê da suíte."""
     return PeloBusctl(executar)
 
 
 def pela_linha_de_comando(executor: Callable[[Sequence[str]], str]) -> PeloBusctl:
-    """Um leitor sobre um executor de LINHA INTEIRA (o de ``conexao_zumbi``)."""
-
     def rodar(argumentos: Sequence[str]) -> str | None:
         return executor([FERRAMENTA, *argumentos]) or None
 
@@ -1145,8 +1055,6 @@ def pela_linha_de_comando(executor: Callable[[Sequence[str]], str]) -> PeloBusct
 
 @dataclass(frozen=True)
 class Sinal:
-    """Um sinal do barramento, já traduzido para Python."""
-
     tipo: str
     caminho: str = ""
     interface: str = ""
@@ -1159,8 +1067,6 @@ class Sinal:
 
 
 class Barramento(Protocol):
-    """A costura entre o dono e um barramento. O de verdade é :class:`BarramentoGio`."""
-
     e_do_sistema: bool
 
     def vivo(self) -> bool: ...
@@ -1199,8 +1105,6 @@ class Barramento(Protocol):
 
 
 class BarramentoGio:
-    """O barramento de verdade, por uma conexão PRÓPRIA e um fio PRÓPRIO."""
-
     def __init__(self, endereco: str | None = None) -> None:
         self.e_do_sistema = endereco is None
         self._endereco = endereco
@@ -1217,7 +1121,6 @@ class BarramentoGio:
         self.erro = ""
 
     def abrir(self, *, espera: float = 2.0) -> bool:
-        """Liga o fio e a conexão. ``False`` quando não deu, com :attr:`erro`."""
         if self.e_do_sistema and a_suite_esta_rodando():
             self.erro = "a suíte não abre o barramento de sistema"
             return False
@@ -1270,7 +1173,6 @@ class BarramentoGio:
             self._contexto.pop_thread_default()
 
     def _no_fio(self, tarefa: Callable[[], Any], *, espera: float = 5.0) -> Any:
-        """Roda a ``tarefa`` no fio do barramento e devolve o resultado (``None`` no prazo)."""
         if threading.current_thread() is self._fio:
             return tarefa()
         caixa: dict[str, Any] = {}
@@ -1433,7 +1335,6 @@ class BarramentoGio:
     def escrever(
         self, caminho: str, interface: str, nome: str, assinatura: str, valor: Any, *, espera: float
     ) -> Escrita:
-        """``Properties.Set`` no ``org.bluez``, com o valor já no tipo do D-Bus."""
         if self._conexao is None:
             return Escrita(False, SEM_BARRAMENTO, self.erro)
         variante = self._glib.Variant(assinatura, valor)
@@ -1510,16 +1411,6 @@ class BarramentoGio:
 
 
 class VigiaDaVaga:
-    """O gesto da troca de vaga, por controle: o PS e UM botão de face segurados.
-
-    Também guarda, por controle, o PS segurado (desde quando) e o último tique LIDO de
-    verdade: a mão vazia por falta de leitor e o controle fora do mapa de mãos não
-    encerram o PS nem renovam a hora do último tique lido. `ps_segurado` responde, na
-    saída, por quanto tempo o PS estava segurado até esse tique; sem tique lido nos
-    últimos `TIQUE_LIDO_VALE_ATE_S` (medido: 98 a 123 ms entre o último tique lido e o
-    sinal do BlueZ nas quatro saídas com o PS de 21/11/2026), responde `None`.
-    """
-
     def __init__(self, relogio: Callable[[], float] = time.monotonic) -> None:
         self._relogio = relogio
         self._tranca = threading.Lock()
@@ -1539,10 +1430,6 @@ class VigiaDaVaga:
     def observar(
         self, maos: Mapping[str | None, object], lidos: Collection[str | None] | None = None
     ) -> None:
-        """Os botões deste tique, ``{endereço: botões}`` (os atalhos do PS os leem).
-
-        `lidos`: quem teve a mão lida de verdade neste tique; ``None`` = todos os do mapa.
-        """
         agora = self._relogio()
         lidas = None if lidos is None else {
             q.strip().lower() for q in lidos if isinstance(q, str) and q}
@@ -1564,7 +1451,6 @@ class VigiaDaVaga:
                     self._valeu_em[endereco] = agora
 
     def _ler_o_ps(self, endereco: str, botoes: object, agora: float) -> None:
-        """Um tique lido deste controle: o PS segurado desde quando, ou solto. Com a tranca."""
         self._lido_em[endereco] = agora
         apertados: frozenset[object] = (
             frozenset(botoes) if isinstance(botoes, (set, frozenset, list, tuple)) else frozenset()
@@ -1578,7 +1464,6 @@ class VigiaDaVaga:
             self._ps_desde.pop(endereco, None)
 
     def ps_segurado(self, endereco: str) -> float | None:
-        """Segundos do PS segurado até o último tique lido; ``None`` se ele não vale. Se gasta."""
         agora = self._relogio()
         with self._tranca:
             lido_em = self._lido_em.pop(endereco, None)
@@ -1588,11 +1473,6 @@ class VigiaDaVaga:
         return 0.0 if desde is None else max(0.0, lido_em - desde)
 
     def mexia(self, endereco: str, *, ate_s: float = MEXIA_ATE_CAIR_S) -> bool:
-        """O controle estava em uso quando saiu: botão mexido há menos de ``ate_s`` e o PS solto.
-
-        Sem tique lido há menos de `TIQUE_LIDO_VALE_ATE_S`, ou com o PS segurado no último tique
-        (o desligar na mão), responde ``False``. Esquece o controle: a pergunta é da saída.
-        """
         agora = self._relogio()
         with self._tranca:
             lido_em = self._lido_em.get(endereco)
@@ -1604,7 +1484,6 @@ class VigiaDaVaga:
         return mexeu_em is not None and agora - mexeu_em <= ate_s
 
     def tomar(self, endereco: str) -> bool:
-        """O gesto valeu há pouco neste controle? Pergunta de uma vez só: ele se gasta."""
         agora = self._relogio()
         with self._tranca:
             self._desde.pop(endereco, None)
@@ -1618,7 +1497,6 @@ _VAGA = VigiaDaVaga()
 def observar_o_gesto_da_vaga(
     maos: Mapping[str | None, object], lidos: Collection[str | None] | None = None
 ) -> None:
-    """O laço entrega a cada tique os botões de cada controle e quem foi lido. Nunca levanta."""
     try:
         _VAGA.observar(maos, lidos)
     except Exception:
@@ -1626,7 +1504,6 @@ def observar_o_gesto_da_vaga(
 
 
 def a_saida(razao: str, *, gesto_da_vaga: bool) -> str:
-    """Como o controle saiu, pela razão do BlueZ e pelo gesto segurado antes."""
     if razao in (RAZAO_DAQUI, RAZAO_SUSPENSAO):
         return SAIDA_DAQUI
     if gesto_da_vaga:
@@ -1639,8 +1516,6 @@ def a_saida(razao: str, *, gesto_da_vaga: bool) -> str:
 
 
 class DonoVivo(LeitorDoBluez):
-    """O dono de verdade: a foto do ``ObjectManager``, mantida pelos sinais."""
-
     atende_o_proprio_pareamento = True
 
     def __init__(
@@ -1676,7 +1551,6 @@ class DonoVivo(LeitorDoBluez):
 
 
     def ligar(self) -> bool:
-        """Assina os sinais e tira a primeira foto. ``False`` se o barramento não deu."""
         if not self._barramento.vivo():
             return False
         if not self._barramento.assinar(self._ao_sinal):
@@ -1689,7 +1563,6 @@ class DonoVivo(LeitorDoBluez):
         return True
 
     def fechar(self) -> None:
-        """Desregistra o agente próprio e fecha a conexão. Idempotente."""
         with self._tranca_do_agente:
             agente, self._agente = self._agente, None
         if agente is not None:
@@ -1698,8 +1571,6 @@ class DonoVivo(LeitorDoBluez):
 
     @staticmethod
     def _em_segundo_plano(tarefa: Callable[[], Any]) -> None:
-        """Trabalho que o fio do barramento não pode fazer: ele entrega os sinais."""
-
         def rodar() -> None:
             try:
                 tarefa()
@@ -1756,7 +1627,6 @@ class DonoVivo(LeitorDoBluez):
             self._em_segundo_plano(self.conferir_os_lugares)
 
     def _aplicar(self, sinal: Sinal) -> list[tuple[str, dict[str, Any]]]:
-        """Um sinal na foto. Chamado com :attr:`_tranca` na mão. Devolve os"""
         self.mudancas += 1
         avisos: list[tuple[str, dict[str, Any]]] = []
         if sinal.tipo == "entrou":
@@ -1798,7 +1668,6 @@ class DonoVivo(LeitorDoBluez):
         return avisos
 
     def _como_saiu(self, caminho: str) -> dict[str, Any]:
-        """O aviso da queda, com a razão do BlueZ e o gesto da vaga. Com a tranca na mão."""
         quem = self._de_quem(caminho)
         razao = self._razoes.pop(caminho, "")
         saida = a_saida(razao, gesto_da_vaga=self._vaga.tomar(quem["aparelho"]))
@@ -1825,19 +1694,16 @@ class DonoVivo(LeitorDoBluez):
         return {**quem, "razao": razao, "saida": saida, **indicios}
 
     def como_saiu(self, endereco: str) -> str | None:
-        """Como este controle saiu (``SAIDA_*``); ``None`` se ele voltou ou não saiu."""
         with self._tranca:
             return self._saidas.get(endereco.strip().lower())
 
     def _de_quem(self, caminho: str) -> dict[str, Any]:
-        """O aparelho e o adaptador de um caminho, pela foto. Com a tranca na mão."""
         pai = caminho.rsplit("/", 1)[0]
         endereco = self._objetos.get(pai, {}).get(ADAPTADOR, {}).get("Address")
         return {"caminho": caminho, "aparelho": endereco_do_aparelho(caminho) or "",
                 "adaptador": str(endereco or "")}
 
     def _avisar(self, avisos: Sequence[tuple[str, dict[str, Any]]]) -> None:
-        """Entrega os avisos a quem ouve, FORA da tranca. A remoção que chegou"""
         if not avisos:
             return
         with self._tranca:
@@ -1854,13 +1720,11 @@ class DonoVivo(LeitorDoBluez):
                     _registrar("bluez_ouvinte_levantou", nivel="warning", aviso=aviso)
 
     def ouvir(self, ouvinte: Ouvinte) -> None:
-        """Assina os avisos deste dono. Idempotente pelo ouvinte."""
         with self._tranca:
             if ouvinte not in self._ouvintes:
                 self._ouvintes.append(ouvinte)
 
     def entrada(self, caminho: str) -> int:
-        """Quantas vezes o objeto em ``caminho`` entrou desde a foto (0: estava"""
         with self._tranca:
             return self._entradas.get(caminho, 0)
 
@@ -1869,7 +1733,6 @@ class DonoVivo(LeitorDoBluez):
         return self._barramento.vivo()
 
     def caminhos(self, *, espera: float | None = None) -> tuple[str, ...] | None:
-        """A árvore da foto; ``None`` = não sei."""
         with self._tranca:
             if self._bluez_de_pe:
                 return tuple(sorted(self._objetos))
@@ -1882,7 +1745,6 @@ class DonoVivo(LeitorDoBluez):
         return None
 
     def _refotografar_se_o_bluez_esta_la(self) -> None:
-        """A foto de novo — só se o ``org.bluez`` tem dono AGORA."""
         if self._barramento.dono_do_nome(SERVICO):
             self._fotografar()
 
@@ -1893,7 +1755,6 @@ class DonoVivo(LeitorDoBluez):
             return self._objetos.get(caminho, {}).get(interface, {}).get(nome)
 
     def dono_do_bluez(self) -> str:
-        """O nome único do ``bluetoothd`` de agora — o único que pode chamar o agente."""
         with self._tranca:
             return self._dono_do_bluez
 
@@ -1950,17 +1811,14 @@ class DonoVivo(LeitorDoBluez):
         )
 
     def comecar_busca(self, caminho_do_adaptador: str, *, quem: str = QUEM_PADRAO) -> Escrita:
-        """``StartDiscovery`` pela NOSSA conexão — a busca vive enquanto a conexão viver."""
         return self.chamar(caminho_do_adaptador, ADAPTADOR, "StartDiscovery", quem=quem)
 
     def parar_busca(self, caminho_do_adaptador: str, *, quem: str = QUEM_PADRAO) -> Escrita:
-        """``StopDiscovery`` — só a busca que NÓS abrimos; a alheia recusa por si."""
         return self.chamar(caminho_do_adaptador, ADAPTADOR, "StopDiscovery", quem=quem)
 
     def parear(
         self, caminho: str, *, espera: float = ESPERA_DO_PAIR_S, quem: str = QUEM_PADRAO
     ) -> Escrita:
-        """``Pair`` atendido pelo NOSSO agente (R5), e ``Trusted`` se deu."""
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         recusa = self._recusa()
@@ -2005,19 +1863,15 @@ def _ligar_o_dono_do_sistema() -> DonoVivo | None:
 
 
 def mudancas_do_dono() -> int | None:
-    """Quantas vezes a foto do dono vivo mudou (sinal aplicado, foto nova); None sem dono vivo.
-    Não liga o dono: quem pergunta a cada tique não espera o barramento."""
     return getattr(_DONO, "mudancas", None)
 
 
 def e_o_dono_de_verdade(leitor: LeitorDoBluez | None) -> bool:
-    """O dono é o vivo do barramento de sistema real (não um dublê de teste)."""
     barramento = getattr(leitor, "_barramento", None)
     return isinstance(barramento, BarramentoGio) and barramento.e_do_sistema
 
 
 def dono() -> LeitorDoBluez:
-    """O dono do BlueZ deste processo: o vivo quando o Gio alcança, o ``busctl`` quando não."""
     global _DONO, _GIO_FALHOU_EM
     with _TRANCA_DO_DONO:
         atual = _DONO
@@ -2043,8 +1897,6 @@ __all__ = [
     "AGENTE",
     "APARELHO",
     "BOTOES_DA_VAGA",
-    "CICLO",
-    "ERRO_CANCELADO",
     "ERRO_JA_EXISTE",
     "ERRO_REJEITADO",
     "ESCREVEU_NO_BLUEZ",

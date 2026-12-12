@@ -1,12 +1,3 @@
-"""A migração do modo único conta uma vez por perfil, e de novo só quando o resultado muda.
-
-A-MIGRACAO-DO-MODO-UNICO-NAO-LOGA-A-CADA-CARGA-01: em 28/10 foram 1363 linhas de
-`mascara_por_controle_virou_o_modo` em três minutos, uma por carga do mesmo perfil. O
-`speaker_sem_volume_descartado` da cura do gesto de som carrega o mesmo perfil e conta igual.
-
-A MORDIDA: tire o teste de `_MIGRACOES_JA_CONTADAS` (ou o de `_SONS_JA_DESCARTADOS`) e as cem
-cargas voltam a dar cem linhas.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterator

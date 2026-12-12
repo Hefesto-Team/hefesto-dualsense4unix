@@ -1,4 +1,3 @@
-"""Merge do cmdline de kernel (PLAT-03 item 2) — o núcleo delicado."""
 from __future__ import annotations
 
 from hefesto_dualsense4unix.integrations import kernel_cmdline as kc
@@ -56,8 +55,6 @@ class TestAuroraJaProve:
 
 
 class TestMergeTokenUnico:
-    """A REGRA CRÍTICA: nunca 2 tokens usbcore.quirks=."""
-
     def test_token_de_terceiro_vira_merge_compartilhado(self) -> None:
         cmdline = "quiet usbcore.quirks=0bda:8153:k splash"
         plano = _by_param(kc.plan_cmdline(cmdline))
@@ -99,12 +96,6 @@ class TestMergeTokenUnico:
 
 
 class TestOPadVirtualSemEspera:
-    """14/10/2026: o ``n`` no ``054c:0df2`` espera 200 ms por pedido de controle.
-
-    Com 4 controles o ``SDL_Init`` do ``winebus`` passava de 20 s, o prazo de
-    10 s do ``services.exe`` vencia e o jogo ficava sem controle nenhum.
-    """
-
     def test_maquina_virgem_nao_ganha_o_0df2(self) -> None:
         quirks = _by_param(kc.plan_cmdline(CMDLINE_VIRGEM))[kc.QUIRKS_PARAM]
         assert "054c:0df2" not in quirks.token
@@ -134,8 +125,6 @@ class TestOPadVirtualSemEspera:
 
 
 class TestFlagsMortas:
-    """`054c:0ce6:k` foi removido DE PROPÓSITO (Aurora v3.24) — não volta."""
-
     def test_flag_k_do_dualsense_e_substituida_pela_provada(self) -> None:
         cmdline = "usbcore.quirks=054c:0ce6:k"
         plano = _by_param(kc.plan_cmdline(cmdline))
@@ -179,11 +168,8 @@ class TestUninstallStrip:
 
 
 class TestRegistroDeDono:
-    """PODA de 26/08/2026: quem monta o registro é o SHELL, e é ele que se mede."""
-
     @staticmethod
     def _registro(cmdline: str) -> dict[str, str]:
-        """O que o passo `3e` do install monta a partir do plano."""
         return {f"cmdline.{a.param}": a.owner for a in kc.plan_cmdline(cmdline)}
 
     def test_chaves_do_estado_local(self) -> None:

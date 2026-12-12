@@ -1,13 +1,3 @@
-"""Testes de reload de configuração em runtime (REFACTOR-DAEMON-RELOAD-01).
-
-Cobre:
-  - reload_config com ps_button_action="none" não abre Steam.
-  - reload_config com mouse_emulation_enabled=True liga mouse via set_mouse_emulation.
-  - reload_config recria o HotkeyManager (closures frescas).
-  - IPC daemon.reload retorna config atualizado.
-  - IPC daemon.reload rejeita campo desconhecido.
-  - IPC daemon.reload retorna erro limpo se daemon is None.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -26,7 +16,6 @@ def _make_daemon(
     ps_button_command: list[str] | None = None,
     mouse_emulation_enabled: bool = False,
 ) -> Daemon:
-    """Constroi Daemon mínimo sem IPC/UDP/autoswitch para testes unitários."""
     return Daemon(
         controller=FakeController(transport="usb", states=[]),
         config=DaemonConfig(
@@ -41,7 +30,6 @@ def _make_daemon(
 
 
 def _make_ipc(daemon: Daemon | None = None) -> IpcServer:
-    """Constroi IpcServer mínimo para testes unitários de handlers."""
     fc = FakeController(transport="usb", states=[])
     store = StateStore()
     pm = MagicMock()
@@ -54,7 +42,6 @@ def _make_ipc(daemon: Daemon | None = None) -> IpcServer:
 
 
 def test_reload_config_none_nao_abre_steam(monkeypatch):
-    """Após reload com ps_button_action='none', on_ps_solo não chama Steam."""
     from hefesto_dualsense4unix.integrations import steam_launcher as _sl
 
     chamadas: list[str] = []
@@ -78,7 +65,6 @@ def test_reload_config_none_nao_abre_steam(monkeypatch):
 
 
 def test_reload_config_steam_chama_launcher(monkeypatch):
-    """Apos reload com ps_button_action='steam', on_ps_solo chama Steam."""
     from hefesto_dualsense4unix.integrations import steam_launcher as _sl
 
     chamadas: list[str] = []
@@ -101,7 +87,6 @@ def test_reload_config_steam_chama_launcher(monkeypatch):
 
 
 def test_reload_config_recria_hotkey_manager():
-    """reload_config sempre recria o HotkeyManager (instancia nova)."""
     daemon = _make_daemon()
     daemon._start_hotkey_manager()
     instancia_antiga = daemon._hotkey_manager
@@ -119,7 +104,6 @@ def test_reload_config_recria_hotkey_manager():
 
 
 def test_reload_config_mouse_ligado_chama_set_mouse_emulation(monkeypatch):
-    """Reload com mouse_emulation_enabled=True chama set_mouse_emulation(True, origin="manual")."""
     daemon = _make_daemon(mouse_emulation_enabled=False)
     daemon._start_hotkey_manager()
 
@@ -154,7 +138,6 @@ def test_reload_config_mouse_ligado_chama_set_mouse_emulation(monkeypatch):
 
 
 def test_reload_config_mouse_sem_mudanca_nao_chama_set_mouse_emulation(monkeypatch):
-    """Se mouse_emulation_enabled não mudou, set_mouse_emulation não é chamado."""
     daemon = _make_daemon(mouse_emulation_enabled=False)
     daemon._start_hotkey_manager()
 
@@ -179,7 +162,6 @@ def test_reload_config_mouse_sem_mudanca_nao_chama_set_mouse_emulation(monkeypat
 
 @pytest.mark.asyncio
 async def test_ipc_daemon_reload_retorna_config_atualizado():
-    """Handler IPC daemon.reload retorna config completo apos override."""
     daemon = _make_daemon(ps_button_action="steam")
     daemon._start_hotkey_manager()
 
@@ -197,7 +179,6 @@ async def test_ipc_daemon_reload_retorna_config_atualizado():
 
 @pytest.mark.asyncio
 async def test_ipc_daemon_reload_sem_overrides_preserva_config():
-    """Handler sem config_overrides preserva config existente."""
     daemon = _make_daemon(ps_button_action="steam")
     daemon._start_hotkey_manager()
 
@@ -212,7 +193,6 @@ async def test_ipc_daemon_reload_sem_overrides_preserva_config():
 
 @pytest.mark.asyncio
 async def test_ipc_daemon_reload_rejeita_campo_desconhecido():
-    """Handler rejeita campo que não existe em DaemonConfig."""
     daemon = _make_daemon()
     daemon._start_hotkey_manager()
     ipc = _make_ipc(daemon=daemon)
@@ -225,7 +205,6 @@ async def test_ipc_daemon_reload_rejeita_campo_desconhecido():
 
 @pytest.mark.asyncio
 async def test_ipc_daemon_reload_daemon_none_retorna_erro():
-    """Se daemon is None, handler retorna ValueError limpo."""
     ipc = _make_ipc(daemon=None)
 
     with pytest.raises(ValueError, match="daemon não disponível"):
@@ -234,7 +213,6 @@ async def test_ipc_daemon_reload_daemon_none_retorna_erro():
 
 @pytest.mark.asyncio
 async def test_ipc_daemon_reload_config_overrides_nao_dict_rejeita():
-    """config_overrides que não seja dict levanta ValueError."""
     daemon = _make_daemon()
     daemon._start_hotkey_manager()
     ipc = _make_ipc(daemon=daemon)

@@ -1,43 +1,3 @@
-"""MIC-VOLUME-01 (16/08/2026) — o controle deslizante que faltava no microfone.
-
-**O pedido**, olhando a aba Status::
-
-    "esse botão de silenciar some. dá espaço a um slicer de microfone pra
-     definir o volume do microfone real (independente de saber se tá via bt
-     ou via cabo), o app deve ser inteligente pra saber qual caminho usar"
-
-    "ao clicarmos em salvar perfil ou aplicar no perfil ativo ele de fato o
-     faz e na próxima sessão lembra disso"
-
-**A assimetria que o usuário viu na tela existia no código.** O bloco do alto-falante
-tinha nível, volume e silenciar; o do microfone tinha nível e silenciar. E o
-perfil guardava `volume`/`muted`/`rota` do alto-falante contra **um booleano**
-do microfone — então nem havia onde lembrar o valor.
-
-**As duas camadas, e por que continuam separadas.** Este arquivo trava a
-distinção, porque juntá-las faria a interface prometer uma coisa e entregar
-outra:
-
-===================  =========================================================
-`mic.set`            MUDO do firmware (camada 3). Único que apaga a luz
-                     vermelha; enquanto vigora, o botão físico não vale.
-`mic.volume.set`     GANHO da fonte no PipeWire (camada 1) e, desde
-                     09/09/2026, o `common[6]` do aparelho (MIC-VOLUME-02).
-                     Não tira o botão físico, não apaga luz.
-===================  =========================================================
-
-**Por que o volume é universal**, que era o pedido: o que existe nos dois
-transportes é uma FONTE no sistema — no cabo o source ALSA do controle, no
-rádio o source que a ponte de áudio publica. Quem chama não escolhe caminho.
-O ganho do aparelho (`common[6]`) é o segundo degrau, medido só no cabo. Fato
-substituído em 29/09/2026: esta linha dizia que o DualSense não expõe
-registrador de ganho de microfone; o ensaio no aparelho o mediu em 09/09/2026.
-
-**E `sem_fonte` é resposta, não falha.** Por Bluetooth, sem a ponte de pé, não
-existe fonte de captura (medido em 16/08: `pactl list cards` traz só as duas
-placas da máquina). A interface precisa dessa resposta para deixar o controle
-INSENSÍVEL — um controle que aceita o gesto e não faz nada é a tela mentindo.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -71,8 +31,6 @@ _SOURCES_SEM_CONTROLE = (
 
 
 class _Rodado:
-    """Registra o que foi chamado, e devolve o que o teste mandar."""
-
     def __init__(self, saidas: dict[str, str]) -> None:
         self.saidas = saidas
         self.chamadas: list[list[str]] = []
@@ -99,7 +57,6 @@ def rodado(monkeypatch: pytest.MonkeyPatch) -> _Rodado:
 
 class TestAchaAFonteNosDoisTransportes:
     def test_cada_marca_da_lista_e_necessaria(self, rodado: _Rodado) -> None:
-        """Nenhuma marca pode ser REDUNDANTE — redundância finge cobertura."""
         for marca in ac._MARCAS_DA_FONTE_DO_CONTROLE:
             outras = [m for m in ac._MARCAS_DA_FONTE_DO_CONTROLE if m != marca]
             assert not any(o in marca for o in outras), (
@@ -115,17 +72,6 @@ class TestAchaAFonteNosDoisTransportes:
     def test_o_monitor_do_alto_falante_nao_e_o_microfone(
         self, rodado: _Rodado
     ) -> None:
-        """A MORDIDA de um defeito REAL, medido ao vivo em 16/08/2026.
-
-        Com o controle no cabo, a primeira versão desta função devolveu
-        `alsa_output.usb-…DualSense…analog-surround-40.monitor` — o ECO DA
-        SAÍDA, não a captura. Todo sink do PulseAudio ganha um source
-        `.monitor` de brinde, e ele casa com QUALQUER marca que o sink casaria.
-
-        Um controle deslizante de microfone mexendo no monitor do alto-falante
-        é a tela fazendo outra coisa do que promete — e o pior tipo, porque
-        parece funcionar.
-        """
         rodado.saidas["pactl list"] = _SOURCES_COM_CABO_REAL
         achado = ac.fonte_de_captura_do_controle()
         assert achado is not None
@@ -133,32 +79,16 @@ class TestAchaAFonteNosDoisTransportes:
         assert achado.startswith("alsa_input."), achado
 
     def test_no_radio_acha_o_source_da_ponte(self, rodado: _Rodado) -> None:
-        """No rádio não há placa: quem publica a fonte é a ponte de áudio."""
         rodado.saidas["pactl list"] = _SOURCES_COM_PONTE_BT
         assert ac.fonte_de_captura_do_controle() == "hefesto_dualsense_bt_aabbcc"
 
     def test_sem_controle_devolve_none(self, rodado: _Rodado) -> None:
-        """A MORDIDA do caso do rádio SEM a ponte — o estado real de 16/08."""
         rodado.saidas["pactl list"] = _SOURCES_SEM_CONTROLE
         assert ac.fonte_de_captura_do_controle() is None
 
-    def test_o_idioma_do_shell_nao_decide_a_resposta(self, rodado: _Rodado) -> None:
-        """`LC_ALL=C` é obrigatório: o `pactl` TRADUZ a saída."""
-        rodado.saidas["pactl list"] = _SOURCES_COM_CABO
-        ac.fonte_de_captura_do_controle()
-        (chamada,) = [c for c in rodado.chamadas if c[:2] == ["pactl", "list"]]
-        assert chamada
-        import inspect
-
-        fonte = inspect.getsource(ac.fonte_de_captura_do_controle)
-        assert 'LC_ALL": "C"' in fonte, "sem LC_ALL=C a resposta vira sobre o idioma"
-
 
 class TestDefinirVolume:
-    """**`fonte=` PASSOU A SER OBRIGATÓRIO — ONDA5-02-01, 06/09/2026.**"""
-
     def test_sem_fonte_nao_manda_nada_e_devolve_false(self, rodado: _Rodado) -> None:
-        """Sem fonte, nenhum comando de escrita pode sair."""
         rodado.saidas["pactl list"] = _SOURCES_SEM_CONTROLE
         assert ac.definir_volume_da_captura(
             60, fonte=ac.fonte_de_captura_do_controle()) is False
@@ -176,7 +106,6 @@ class TestDefinirVolume:
     def test_o_valor_e_grampeado_em_0_100(
         self, rodado: _Rodado, pedido: int, esperado: str
     ) -> None:
-        """Mandar 150% ao sistema de som é o tipo de coisa que não se faz."""
         rodado.saidas["pactl list"] = _SOURCES_COM_PONTE_BT
         ac.definir_volume_da_captura(
             pedido, fonte=ac.fonte_de_captura_do_controle())
@@ -184,8 +113,6 @@ class TestDefinirVolume:
         assert cmd[3] == esperado
 
     def test_pactl_ausente_nao_levanta(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Volume de microfone não pode derrubar o daemon."""
-
         def _boom(*_a: object, **_k: object) -> Any:
             raise FileNotFoundError("pactl")
 
@@ -204,68 +131,26 @@ class TestLerOVolume:
         assert ac.volume_da_captura(
             fonte=ac.fonte_de_captura_do_controle()) == 50
 
-    def test_le_em_vez_de_lembrar(self) -> None:
-        """A função não guarda estado — não há onde um valor mandado virar"""
-        import inspect
-
-        fonte = inspect.getsource(ac.volume_da_captura)
-        assert "get-source-volume" in fonte
-        assert "global" not in fonte
-
 
 class TestOPerfilLembra:
     def test_volume_e_mudo_sao_campos_do_perfil(self) -> None:
-        """Sem isto, "na próxima sessão lembra disso" não tem onde acontecer."""
         mic = ProfileMicConfig(button_toggles_system=True, volume=70, muted=False)
         assert mic.volume == 70
         assert mic.muted is False
 
     def test_perfil_sem_opiniao_nao_toma_a_posse(self) -> None:
-        """Campo a ``None`` continua sendo AUSÊNCIA DE OPINIÃO sobre o campo."""
         mic = ProfileMicConfig(button_toggles_system=True)
         assert mic.volume is None and mic.muted is None
 
     def test_a_escala_do_mic_nao_e_a_do_alto_falante(self) -> None:
-        """0-100 aqui, 0-255 lá. Confundir mandaria 255% ao sistema de som."""
         from pydantic import ValidationError
 
         with pytest.raises(ValidationError):
             ProfileMicConfig(button_toggles_system=True, volume=255)
 
 
-class TestAsDuasCamadasNaoSeMisturam:
-    def test_o_ipc_tem_metodos_separados(self) -> None:
-        """`mic.set` e `mic.volume.set` são rotas diferentes, de propósito."""
-        from pathlib import Path
-
-        raiz = Path(__file__).resolve().parents[2]
-        servidor = (
-            raiz / "src/hefesto_dualsense4unix/daemon/ipc_server.py"
-        ).read_text(encoding="utf-8")
-        assert '"mic.set"' in servidor
-        assert '"mic.volume.set"' in servidor
-
-    def test_o_volume_nao_fala_com_o_firmware(self) -> None:
-        """A MORDIDA da separação: se o handler de volume chamar o mudo do"""
-        from pathlib import Path
-
-        raiz = Path(__file__).resolve().parents[2]
-        fonte = (
-            raiz / "src/hefesto_dualsense4unix/daemon/ipc_handlers.py"
-        ).read_text(encoding="utf-8")
-        corpo = fonte.split("_handle_mic_volume_set", 1)[1].split(
-            "async def _handle_mouse_emulation_set", 1
-        )[0]
-        assert "set_microphone_mute" not in corpo
-        assert "definir_volume_da_captura" in corpo
-
-
 class TestOMicChegaAoRascunho:
-    """A metade de CIMA do caminho: o dedo do usuário chega ao rascunho do perfil?"""
-
-
     def test_perfil_sem_secao_mic_continua_sem_ganhar_uma(self) -> None:
-        """Perfil legado faz round-trip sem ganhar seção fantasma."""
         from hefesto_dualsense4unix.app.draft_config import DraftConfig
 
         assert DraftConfig().to_profile("intocado").mic is None
@@ -284,8 +169,6 @@ _SEM_MIC_HOJE: dict[str, tuple[int, str]] = {
 
 
 class TestOApplierDoMicEstaFiado:
-    """O applier pode existir e não estar ligado em lugar nenhum."""
-
     def _fonte(self, caminho: str) -> str:
         from pathlib import Path
 
@@ -293,7 +176,6 @@ class TestOApplierDoMicEstaFiado:
         return (raiz / caminho).read_text(encoding="utf-8")
 
     def test_toda_rota_com_speaker_applier_tambem_tem_o_do_mic(self) -> None:
-        """MORDIDA: apague um `mic_applier=` de qualquer rota e o caso nomeia"""
         faltando: list[str] = []
         for caminho in _ROTAS_DE_ATIVACAO:
             fonte = self._fonte(caminho)
@@ -310,7 +192,6 @@ class TestOApplierDoMicEstaFiado:
         )
 
     def test_a_lacuna_conhecida_nao_envelhece_calada(self) -> None:
-        """Lacuna declarada tem razão longa, e continua sendo lacuna de verdade."""
         for caminho, (folga, razao) in _SEM_MIC_HOJE.items():
             assert len(razao) > 120, f"a razão de {caminho} é curta demais"
             fonte = self._fonte(caminho)

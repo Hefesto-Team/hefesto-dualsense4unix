@@ -15,8 +15,6 @@ base="$(mktemp -d "${TMPDIR:-/tmp}/hefesto-metadata.XXXXXX")"
 mkdir -p "${base}/run" "${base}/pipewire" "${base}/wireplumber/wireplumber.conf.d"
 chmod 700 "${base}/run"
 cat > "${base}/pipewire/pipewire.conf" <<'CONF'
-# O servidor da prova: só o que o bind no metadata precisa, sem ALSA, sem
-# Bluetooth, sem D-Bus. Nenhum aparelho da máquina é aberto.
 context.properties = {
     core.daemon = true
     core.name   = pipewire-0
@@ -41,8 +39,6 @@ wp_conf="$(dirname "$(command -v wireplumber)")/../share/wireplumber/wireplumber
 [[ -r "${wp_conf}" ]] || wp_conf=/usr/share/wireplumber/wireplumber.conf
 cp "${wp_conf}" "${base}/wireplumber/wireplumber.conf"
 cat > "${base}/wireplumber/wireplumber.conf.d/90-prova.conf" <<'CONF'
-# O perfil da prova: o WirePlumber só exporta o metadata sm-settings (o que o
-# `wpctl settings` da Steam lê). Nenhum monitor de ALSA, Bluetooth ou câmera.
 wireplumber.profiles = {
   prova = {
     metadata.sm-settings = required

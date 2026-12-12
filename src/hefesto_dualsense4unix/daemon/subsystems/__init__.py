@@ -1,26 +1,3 @@
-"""A lista única de subsystems do daemon: o que sobe, quando, e em que ordem para.
-
-``SUBSYSTEM_REGISTRY`` é a ÚNICA fonte. ``Daemon.run()`` percorre a lista na ordem
-em que está escrita (``subir``) e ``connection.shutdown`` a percorre pela ordem
-de parada declarada em cada entrada (``parar``). Ligar um subsystem novo é
-**acrescentar uma entrada aqui**: não há mais um ``_safe_start`` no ``run()`` nem um
-``_stop_*`` no ``shutdown()`` para esquecer (foi assim que o ``BtMicSubsystem`` e o
-``AltoFalanteSubsystem`` nasceram órfãos). A régua é
-``tests/unit/test_o_subsystem_sobe_e_desce_por_uma_lista_so.py``.
-
-Cada ``Passo`` declara o nome, a condição (``quando``, sobre a ``DaemonConfig``;
-``None`` é «sempre»), a partida, a parada e a posição do passo (``parar_em``). A ordem de
-parada NÃO é a de partida, e é declarada de propósito: o som e o microfone caem antes
-do IPC (a leitura do sysfs e do servidor de som termina antes de a porta fechar), e o
-controle é a última coisa a ir (``soltar_o_controle``). O passo sem ``partida`` só
-para (o co-op, o broker, as tarefas, o controle).
-
-O ``AltoFalanteSubsystem`` ficou fora até 10/09/2026 (SOM-FIADO-01) porque publicava
-um ``module-null-sink`` por controle sem ``module-loopback``: um sink mudo por
-DualSense na lista de som. Hoje o ``GerenciadorDeNosDeSom.reconciliar`` guarda o par
-(sem rota, sem nó), e a régua que mede isso no PRODUTO é
-``tests/unit/test_o_no_de_som_nao_nasce_sumidouro.py``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -50,12 +27,6 @@ _TETO_DA_PARADA_DO_SERVIDOR_S = 2.0
 
 @dataclass(frozen=True)
 class Passo:
-    """Uma linha da lista: como o subsystem sobe, quando, e como e quando para.
-
-    A partida e a condição são tipadas sobre o ``Daemon`` e a ``DaemonConfig`` de
-    verdade: o mypy confere o ``d._start_*`` de cada ``lambda`` contra o ``Daemon``.
-    """
-
     nome: str
     partida: Callable[[Daemon], Any] | None = None
     quando: Callable[[DaemonConfig], bool] | None = None
@@ -66,9 +37,6 @@ class Passo:
 
 
 def _ipc_indisponivel(daemon: Any, exc: Exception) -> Exception:
-    """O IPC é essencial: sem socket a janela, a bandeja e a CLI dizem «offline» com o
-    processo no ar. A falha encerra o ``run()``; o systemd tenta de novo e, no limite,
-    o ``OnFailure=`` devolve o controle."""
     from hefesto_dualsense4unix.daemon.lifecycle import IpcIndisponivel
 
     return IpcIndisponivel(daemon._caminho_do_socket(), exc)
@@ -143,7 +111,6 @@ def _ouvinte_do_som(daemon: Any) -> Any:
 
 
 async def _chamar_se_existe(daemon: Any, verbo: str) -> None:
-    """Chama ``daemon.<verbo>()`` se o daemon o tem (o dublê de teste pode não ter)."""
     parar = getattr(daemon, verbo, None)
     if callable(parar):
         resultado = parar()
@@ -225,8 +192,6 @@ async def _parar_gamepad(daemon: Any) -> None:
 
 
 async def _parar_o_broker(daemon: Any) -> None:
-    """O executor e, DEPOIS dele, o cliente. A falha de um não pula o outro: o ``finally``
-    solta os dois, e a que sobe vira o aviso ``subsystem_parada_falhou`` do ``parar``."""
     executor = getattr(daemon, "_hidraw_broker_executor", None)
     cliente = getattr(daemon, "_hidraw_broker_client", None)
     try:
@@ -244,12 +209,6 @@ async def _parar_o_broker(daemon: Any) -> None:
 
 
 async def _parar_teclado(daemon: Any) -> None:
-    """O device do teclado e, DEPOIS dele, o teclado na tela.
-
-    ``osk.close()`` DIRETO, e não ``stop_keyboard_emulation``: aquele derruba o
-    ``virtual_token_callback`` do device, que aponta para ``osk.dispatch_token``, e
-    uma limpeza quebrada nunca derruba a parada.
-    """
     try:
         dispositivo = getattr(daemon, "_keyboard_device", None)
         if dispositivo is not None:
@@ -391,7 +350,7 @@ SUBSYSTEM_REGISTRY: tuple[Passo, ...] = (
         parar_em=30,
     ),
     Passo(
-        "conexoes",  # (noqa-acento)
+        "conexoes",
         partida=lambda d: d._start_conexoes(),
         parada=_parar_conexoes,
         parar_em=50,
@@ -431,12 +390,6 @@ SUBSYSTEM_REGISTRY: tuple[Passo, ...] = (
 
 
 async def subir(daemon: Any, *, depois_do_controle: bool = False) -> None:
-    """Sobe, na ordem da lista, os subsystems da fase pedida cuja condição vale.
-
-    A condição é lida na hora de cada um (a config pode mudar entre dois passos). Cada
-    partida passa pelo ``_safe_start`` do daemon: a falha entra em ``_failed_subsystems``
-    e no diário, e só ``essencial`` derruba o ``run()``.
-    """
     for passo in SUBSYSTEM_REGISTRY:
         if passo.partida is None or passo.depois_do_controle != depois_do_controle:
             continue
@@ -454,7 +407,6 @@ async def subir(daemon: Any, *, depois_do_controle: bool = False) -> None:
 
 
 def a_ordem_de_parada() -> list[Passo]:
-    """Os passos que param, na ordem em que param."""
     return sorted(
         (p for p in SUBSYSTEM_REGISTRY if p.parada is not None),
         key=lambda p: p.parar_em if p.parar_em is not None else 0,
@@ -462,11 +414,6 @@ def a_ordem_de_parada() -> list[Passo]:
 
 
 async def parar(daemon: Any) -> None:
-    """Para tudo o que a lista declara parar, na ordem de parada da lista.
-
-    Uma parada que falha vira aviso no diário e as demais seguem: limpeza quebrada nunca
-    derruba a parada. ``CancelledError`` passa (não é ``Exception``).
-    """
     for passo in a_ordem_de_parada():
         parada = passo.parada
         if parada is None:

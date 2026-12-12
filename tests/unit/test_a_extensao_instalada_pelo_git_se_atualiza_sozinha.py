@@ -1,17 +1,3 @@
-"""A extensão instalada pelo link do git se atualiza sozinha.
-
-A sprint é a A-EXTENSAO-INSTALADA-PELO-GIT-SE-ATUALIZA-SOZINHA-01.
-Os repositórios são ``git init`` locais, abertos por ``file://``, num lar de mentira: nenhuma
-prova fala com a rede de fora, com o GitHub nem com o serviço da extensão.
-
-MORDIDAS (19/10/2026, executadas sobre a cura e devolvidas):
-
-- a permissão nova tirada do ``_o_que_segura_a_atualizacao`` reprova
-  ``test_a_versao_que_pede_permissao_nova_fica_esperando_o_atualizar``;
-- a origem local e a chave desligada tiradas do ``_talvez_atualizar`` reprovam
-  ``test_a_chave_desligada_no_registro_nao_pergunta_ao_git`` e
-  ``test_a_origem_local_nunca_se_atualiza_sozinha``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -36,7 +22,7 @@ from hefesto_dualsense4unix.mods.instalador import (
     perguntar_ao_remoto,
 )
 from hefesto_dualsense4unix.mods.manifesto import alcances_do_sim, pedidos_do_sim
-from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
+from tests.unit import apoio_as_modificacoes_rodam_fora_do_daemon as _base
 
 _ate, _chave, _git, _supervisor = _base._ate, _base._chave, _base._git, _base._supervisor
 curto, lar = _base.curto, _base.lar
@@ -47,16 +33,15 @@ _O_FILHO = "import time\nwhile True:\n    time.sleep(1)\n"
 def _manifesto(versao: str = "0.1.0", permissoes: tuple[str, ...] = ("ler:estado",),
                **mais: Any) -> str:
     return json.dumps({
-        "id": "exemplo", "nome": "Exemplo", "versao": versao,  # (noqa-acento)
+        "id": "exemplo", "nome": "Exemplo", "versao": versao,
         "api": ">=1,<3", "licenca": "MIT", "tipos": ["processo"],
         "processo": {"executar": ["python3", "mod.py"]},
-        "permissoes": list(permissoes),  # (noqa-acento)
+        "permissoes": list(permissoes),
         **mais,
     })
 
 
 def _publicar(origem: Path, versao: str, **mais: Any) -> str:
-    """Um commit novo no repositório de mentira; devolve o commit."""
     (origem / "hefesto-mod.json").write_text(_manifesto(versao, **mais), encoding="utf-8")
     _git(origem, "add", ".")
     _git(origem, "commit", "-q", "-m", f"a {versao}")
@@ -179,7 +164,7 @@ def _alcance(comandos: list[str], da_casa: int, para_a_casa: int, fixador: list[
              fonte: str) -> dict[str, Any]:
     return {
         "tipos": ["processo", "lancador"],
-        "permissoes": ["ler:estado", "lancador", "rede:local"],  # (noqa-acento)
+        "permissoes": ["ler:estado", "lancador", "rede:local"],
         "lancador": {"rotulo": "Exemplo", "comandos": comandos,
                      "fixador": {"executar": fixador, "fontes": [".config/lutris", fonte]}},
         "portas": {"da_casa": [{"porta": da_casa, "nome": "Serviço"}],
@@ -201,7 +186,6 @@ _DE_ANTES = (["lutris"], 12345, 40000, ["python3", "fixar.py"], ".local/share/lu
 def test_o_que_alarga_o_alcance_espera_o_atualizar_e_so_a_versao_passa(
     lar: Lugares, remoto: Path, mudanca: dict[int, Any], frase: str
 ) -> None:
-    """D-1911-O-SIM-COBRE-TUDO-O-QUE-ALARGA-O-ALCANCE."""
     (remoto / "fixar.py").write_text("", encoding="utf-8")
     (remoto / "outro.py").write_text("", encoding="utf-8")
     antes = _alcance(*_DE_ANTES)
@@ -232,7 +216,6 @@ def test_o_que_alarga_o_alcance_espera_o_atualizar_e_so_a_versao_passa(
 def test_a_ligada_antes_dos_alcances_se_atualiza_sozinha_sem_pedir_o_sim(
     lar: Lugares, remoto: Path
 ) -> None:
-    """MORDIDA: tirar o ``migrar_os_alcances`` do ``instalar``."""
     (remoto / "fixar.py").write_text("", encoding="utf-8")
     _publicar(remoto, "0.1.0", **_alcance(*_DE_ANTES))
     instalar(f"file://{remoto}", lugares=lar)
@@ -353,10 +336,6 @@ def test_a_linha_da_extensao_diz_a_versao_que_espera_o_atualizar() -> None:
 
 
 def test_o_intervalo_de_fabrica_e_de_seis_horas_e_o_piso_de_um_minuto() -> None:
-    """A extensão nova guarda as seis horas; o registro não desce abaixo do piso.
-
-    Prova da D-1910-A-EXTENSAO-DO-GIT-CONFERE-A-CADA-SEIS-HORAS.
-    """
     from hefesto_dualsense4unix.mods import supervisor
     from hefesto_dualsense4unix.mods.instalador import Entrada
 
@@ -365,7 +344,6 @@ def test_o_intervalo_de_fabrica_e_de_seis_horas_e_o_piso_de_um_minuto() -> None:
     assert entrada.intervalo_da_atualizacao_s == 6 * 3600.0
     assert supervisor.PISO_DA_ATUALIZACAO_S == 60.0
     assert supervisor.ESPERA_DEPOIS_DA_FALHA_S == 600.0
-
 
 
 def test_o_git_que_nao_roda_e_recusa_com_o_motivo(

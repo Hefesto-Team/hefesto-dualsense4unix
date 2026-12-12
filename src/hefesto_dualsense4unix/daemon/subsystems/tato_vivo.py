@@ -1,12 +1,3 @@
-"""O tato vivo: reage ao tiro e toca os momentos da imersão, só onde o jogo cala.
-
-Toda escrita passa por ``decidir`` (o jogo manda; Modo Nativo calado), pelo teto de 12
-pulsos por segundo por controle e 40 no total, e tem prazo: o tique devolve o canal, ou
-solta sem devolver se o jogo passou a mandar. Escreve só pelas APIs por ``uniq`` (P1 a P4,
-cabo e rádio). Nasce desligado e liga pela receita do perfil ativo (:func:`receita_do_estilo`
-ou :func:`planos_do_perfil`), com o desvio ``receita_do_tato`` por cima. A história:
-O-TATO-VIVO-SO-FALA-ONDE-O-JOGO-CALA-01 (08/10/2026).
-"""
 from __future__ import annotations
 
 import asyncio
@@ -138,8 +129,6 @@ REACOES_DA_LUZ = ("parada", "pulsa", "evento", "batida")
 
 @dataclass(frozen=True)
 class EstadoDoCanal:
-    """O que a política precisa saber de UM controle, num instante."""
-
     modo: str
     visto_ha_s: Mapping[str, float] = field(default_factory=dict)
     sessao_aberta: bool = False
@@ -152,7 +141,6 @@ FOLGA_DA_SESSAO_S = 0.25
 
 
 def _da_sessao(idade: float | None, estado: EstadoDoCanal) -> bool:
-    """O carimbo é desta sessão. O de uma sessão que já fechou não vale mais."""
     if idade is None:
         return False
     if estado.sessao_ha_s is None:
@@ -161,15 +149,10 @@ def _da_sessao(idade: float | None, estado: EstadoDoCanal) -> bool:
 
 
 def _o_modo_cala_o_motor(estado: EstadoDoCanal) -> bool:
-    """Sem jogo, ou num modo em que o Hefesto não fala (o dono do modo decide)."""
     return not estado.ha_jogo or not o_hefesto_fala_no_modo(estado.modo)
 
 
 def decidir(canal: str, estado: EstadoDoCanal) -> bool:
-    """``True`` quando o jogo cala neste canal e o motor pode escrever.
-
-    Os motores no áudio somam ao que o jogo toca: ali o jogo não cala nada, e só o Nativo cala.
-    """
     if canal == CANAL_MOTORES and estado.motores_no_audio:
         return estado.ha_jogo and estado.modo != MODO_NATIVO
     if _o_modo_cala_o_motor(estado):
@@ -191,8 +174,6 @@ def decidir(canal: str, estado: EstadoDoCanal) -> bool:
 
 @dataclass(frozen=True)
 class Evento:
-    """Um tiro (ou o que parece um): de quem, quando, de que lado e com que força."""
-
     instante: float
     uniq: str
     tipo: str
@@ -214,8 +195,6 @@ def _limitar(valor: Any, baixo: float, alto: float, padrao: float) -> float:
 
 @dataclass(frozen=True)
 class Receita:
-    """A receita invisível do estilo: o que cada canal faz a cada tiro."""
-
     vibracao_por_tiro: bool = False
     forca_do_toque: float = 0.6
     duracao_do_toque_ms: int = 40
@@ -255,7 +234,6 @@ class Receita:
 
     @classmethod
     def de(cls, cru: Any) -> Receita:
-        """Lê a receita de um dicionário ou objeto, tolerante e com os limites."""
         if cru is None:
             return DESLIGADA
         if isinstance(cru, Receita):
@@ -317,12 +295,11 @@ REACAO_DA_LUZ_DO_ESTILO: dict[str, str] = {
 TOQUE_DE_SEMPRE_MS = 40
 TOQUE_MINIMO_MS = 25
 TOQUE_MAXIMO_MS = 60
-ESTILOS_DE_RAJADA = frozenset({"fps", "acao", "terror"})  # (noqa-acento)
+ESTILOS_DE_RAJADA = frozenset({"fps", "acao", "terror"})
 SOM_NO_CONTROLE_DO_ESTILO = False
 
 
 def duracao_do_toque_do_estilo(duracao_da_vibracao_ms: int) -> int:
-    """Os ms do toque para a duração da vibração do estilo: ``40 * d / 200``, de 25 a 60."""
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import DURACAO_DE_SEMPRE_MS
 
     toque = round(TOQUE_DE_SEMPRE_MS * duracao_da_vibracao_ms / DURACAO_DE_SEMPRE_MS)
@@ -330,7 +307,6 @@ def duracao_do_toque_do_estilo(duracao_da_vibracao_ms: int) -> int:
 
 
 def receita_do_estilo(estilo: Any) -> Receita:
-    """A receita do motor para um ``Estilo`` de ``estilos_de_jogo``: a tradução."""
     invisivel = getattr(estilo, "receita_invisivel", None)
     if invisivel is None:
         return DESLIGADA
@@ -356,7 +332,6 @@ def receita_do_estilo(estilo: Any) -> Receita:
 
 
 def _ler(alvo: Any, nome: str) -> Any:
-    """Um campo do perfil, seja ele o modelo ou o JSON cru."""
     if isinstance(alvo, Mapping):
         return alvo.get(nome)
     return getattr(alvo, nome, None)
@@ -376,21 +351,14 @@ def _escolhas_do_campo(
 
 
 def escolhas_do_perfil(perfil: Any) -> dict[str, str]:
-    """A forma do toque que cada controle escolheu (``rumble.efeito_haptico``), por ``norm_mac``.
-
-    Só entra quem escolheu, «—» e «Do estilo» inclusive; escolha que não se lê também fica fora.
-    O controle fora daqui vale o que ``formas_de_haptica.escolha_que_vale`` diz pelo estilo.
-    """
     return _escolhas_do_campo(perfil, "efeito_haptico", formas_de_haptica.escolha_valida)
 
 
 def padroes_do_perfil(perfil: Any) -> dict[str, str]:
-    """O padrão que cada controle escolheu para os motores (``rumble.efeito_imersao``)."""
     return _escolhas_do_campo(perfil, "efeito_imersao", padroes_de_vibracao.escolha_valida)
 
 
 def receita_do_perfil(perfil: Any) -> Receita:
-    """A receita do estilo que o perfil guarda, com o desvio dele por cima."""
     if perfil is None:
         return DESLIGADA
 
@@ -438,8 +406,6 @@ def receita_do_perfil(perfil: Any) -> Receita:
 
 
 class Teto:
-    """Janela deslizante: no máximo N pulsos por controle e M no total, por segundo."""
-
     def __init__(
         self,
         por_controle: int = TETO_POR_CONTROLE,
@@ -468,18 +434,16 @@ class Teto:
 
 
 class Atuador(Protocol):
-    """Um canal que reage a eventos. Escreve só no controle do evento."""
-
     canal: str
 
     def responde_a(self, evento: Evento, receita: Receita) -> bool:
-        """Este evento, sob esta receita, pede algo deste canal?"""
+        ...
 
     def escrever(self, evento: Evento, receita: Receita, agora: float) -> float | None:
-        """Escreve e devolve o prazo da volta ao perfil (``None``: nada a devolver)."""
+        ...
 
     def devolver(self, uniq: str, agora: float) -> None:
-        """Devolve o canal deste controle ao valor do perfil."""
+        ...
 
 
 def _o_radio_nunca_cede(_uniq: str) -> bool:
@@ -487,13 +451,6 @@ def _o_radio_nunca_cede(_uniq: str) -> bool:
 
 
 class TatoVivo:
-    """A fila de eventos, a política, o teto e a volta. Sem efeito próprio.
-
-    ``radio_cede`` diz, por controle, que a ponte do rádio dele cede ao governador: o evento
-    novo não abre escrita ``0x31`` naquele controle nos atuadores que declaram
-    ``cede_ao_radio``. O que já está escrito segue o seu prazo e a sua volta.
-    """
-
     def __init__(
         self,
         atuadores: Iterable[Atuador] = (),
@@ -552,13 +509,11 @@ class TatoVivo:
             return False
 
     def anotar(self, evento: Evento) -> None:
-        """Põe um evento na fila. Chamável de qualquer thread."""
         with self._lock:
             self._fila.append(evento)
             self.contadores["eventos"] += 1
 
     def segurando(self, canal: str) -> frozenset[str]:
-        """Os controles em que ``canal`` ainda espera a volta ao perfil (o pulso no ar)."""
         seguros = frozenset(uniq for uniq, dele in self._pendentes if dele == canal)
         if canal == CANAL_LUZ and self.volta is not None:
             da_volta: frozenset[str] = self.volta.segurando_a_barra()
@@ -578,12 +533,6 @@ class TatoVivo:
         receita: Receita,
         uniqs: Iterable[str] = (),
     ) -> int:
-        """Devolve o que venceu, decide cada evento da fila e escreve. Retorna as escritas.
-
-        ``uniqs`` são os controles da mesa: o atuador que anda com o relógio (os momentos
-        da imersão) olha cada um deles a cada tique, com ou sem evento. O modo que cala no meio
-        do padrão devolve os motores: ali não há jogo para mandar o zero dele.
-        """
         with self._lock:
             eventos = list(self._fila)
             self._fila.clear()
@@ -658,7 +607,6 @@ class TatoVivo:
         return escritas
 
     def _prolongar(self, evento: Evento, receita: Receita, agora: float) -> None:
-        """O canal que segue valendo enquanto o tiro continua empurra a volta."""
         for atuador in self.atuadores:
             chave = (evento.uniq, atuador.canal)
             prolongar = getattr(atuador, "prolongar", None)
@@ -681,7 +629,6 @@ class TatoVivo:
         self.contadores["devolucoes"] += 1
 
     def parar(self, agora: float | None = None) -> None:
-        """Devolve tudo o que está preso e esvazia a fila."""
         instante = time.monotonic() if agora is None else agora
         with self._lock:
             self._fila.clear()
@@ -703,7 +650,6 @@ class TatoVivo:
         return dict(self._pendentes)
 
     def estado(self) -> dict[str, Any]:
-        """Diagnóstico: contadores e se o motor está ligado. Nunca texto de tela."""
         return {
             "ligado": self.ligado,
             "pendentes": len(self._pendentes),
@@ -717,8 +663,6 @@ DEDO_SOLTA = 96
 
 
 class BordaDoDedo:
-    """O dedo que aperta o gatilho: um evento por aperto, com histerese."""
-
     def __init__(self, dispara: int = DEDO_DISPARA, solta: int = DEDO_SOLTA) -> None:
         self.dispara = dispara
         self.solta = solta
@@ -752,7 +696,6 @@ class BordaDoDedo:
         return eventos
 
     def tirar_as_soltas(self) -> list[Evento]:
-        """As largadas do gatilho desde a última vez (o recuo: o Coice toca aqui)."""
         soltas, self._soltas = self._soltas, []
         return soltas
 
@@ -760,7 +703,6 @@ class BordaDoDedo:
         return self._apertado.get((uniq, lado), False)
 
     def atirando(self, uniq: str, instante: float) -> bool:
-        """O dedo deste controle segura um gatilho, ou apertou há pouco."""
         if any(self.apertado(uniq, lado) for lado in (LADO_ESQUERDO, LADO_DIREITO)):
             return True
         apertou = self._apertou_em.get(uniq)
@@ -774,13 +716,6 @@ RUMBLE_JUNTA_S = 0.03
 
 
 class BordaDoRumble:
-    """O par ``(fraco, forte)`` do jogo, controle a controle: um evento por subida.
-
-    A borda e o lado vêm do pedido CRU do jogo; a barra de intensidade do estilo só
-    entra na energia (``efetivo``). O jogo manda, e o ajuste do Hefesto só
-    potencializa, nunca veta: com a barra a 50 % o tiro de 150 continua tiro.
-    """
-
     def __init__(
         self,
         dispara: int = RUMBLE_DISPARA,
@@ -805,7 +740,6 @@ class BordaDoRumble:
         agora: float,
         efetivo: tuple[int, int] | None = None,
     ) -> list[Evento]:
-        """``fraco``/``forte`` são o pedido cru do jogo; ``efetivo``, o par depois da barra."""
         nivel = max(0, min(255, max(int(fraco), int(forte))))
         if not self._armado.get(uniq, True):
             pico = self._pico.get(uniq, nivel)
@@ -855,11 +789,6 @@ def anotar_o_rumble(
     *,
     efetivo: tuple[int, int] | None = None,
 ) -> None:
-    """Leva a borda do rumble ao motor ligado. Nunca levanta.
-
-    ``fraco``/``forte`` são o pedido CRU do jogo (a borda e o lado); ``efetivo`` é o
-    par depois da barra de intensidade, e dá só a energia do toque.
-    """
     motor = motor_do(daemon)
     if motor is None or not motor.ligado:
         return
@@ -881,7 +810,6 @@ JANELA_DO_DISPARO_S = 0.3
 
 
 def pede_o_ouvido(receita: Receita) -> bool:
-    """A receita precisa do som do jogo: o lado, o estalo, o corpo, a pancada ou a batida."""
     return bool(
         receita.lado_do_som or receita.som_no_controle or receita.som_no_corpo_escolhido
         or receita.pancada_escolhida or receita.reacao_ao_tiro == REACAO_BATIDA
@@ -891,7 +819,6 @@ def pede_o_ouvido(receita: Receita) -> bool:
 def destinos_do_som(
     controles: Sequence[Controle], dedo: BordaDoDedo, instante: float
 ) -> list[str]:
-    """Os controles a quem o estalo do som do jogo pertence."""
     if len(controles) == 1:
         return [controles[0].uniq]
     return [c.uniq for c in controles if dedo.atirando(c.uniq, instante)]
@@ -901,14 +828,13 @@ SEM_RUMBLE_S = 20.0
 ENTRADA_VIVA_S = 5.0
 PASSO_DA_ENTRADA = 16
 ESTILOS_DE_GOLPE = frozenset({
-    "acao", "luta", "souls", "terror", "aventura", "esportes",  # (noqa-acento)
+    "acao", "luta", "souls", "terror", "aventura", "esportes",
 })
 ESTILOS_DO_CORPO_DISCRETO = ESTILOS_DE_GOLPE - formas_de_haptica.SEM_CORPO
 FORCA_DO_CORPO_DISCRETO = 0.5
 
 
 def _assinatura_da_mao(entrada: Any) -> tuple[Any, ...]:
-    """O que a mão faz: os botões e os eixos crus (analógicos e gatilhos)."""
     eixos = tuple(int(getattr(entrada, nome, 0)) for nome in ("lx", "ly", "rx", "ry", "l2", "r2"))
     return (frozenset(getattr(entrada, "botoes", ()) or ()), *eixos)
 
@@ -920,9 +846,6 @@ def _a_mao_mexeu(antes: tuple[Any, ...], agora: tuple[Any, ...]) -> bool:
 
 
 class FonteDoSom:
-    """Onde o som do jogo vira háptica: o controle em que o jogo não vibra há ``SEM_RUMBLE_S``,
-    com a pessoa jogando. O primeiro rumble com força a faz ceder no mesmo tique."""
-
     def __init__(self) -> None:
         self._calado_desde: dict[str, float] = {}
         self._contagem: dict[str, int] = {}
@@ -934,7 +857,6 @@ class FonteDoSom:
             mapa.pop(uniq, None)
 
     def _vibrou(self, uniq: str, vpad: Any) -> bool:
-        """O pad conta um rumble com força desde o tique anterior, ou vibra agora."""
         contagem = getattr(vpad, "ff_nao_nulo_count", None)
         antes = self._contagem.get(uniq)
         if isinstance(contagem, int):
@@ -949,7 +871,6 @@ class FonteDoSom:
         self, uniq: str, agora: float, *, jogo: bool, vpad: Any = None,
         rumble_em: float | None = None, entrada: Any = None,
     ) -> bool:
-        """Um tique deste controle; ``True`` quando o jogo cala e a pessoa joga."""
         if not jogo:
             self.esquecer(uniq)
             return False
@@ -973,14 +894,6 @@ ECO_A_PARTIR_DE = 0.7
 
 
 class AtuadorDaHaptica:
-    """O toque do tiro, na forma que o controle escolheu, no tocador do rumble dele.
-
-    Em «Do estilo» o toque é o do estilo. A escolha explícita dispara nos mesmos eventos da
-    receita; o «—», o controle sem escolha e o Som no corpo (contínuo, do laço) não respondem a
-    evento.
-    O Toque toca na nota da unidade (a Assinatura, ``nota_de``) onde a Chegada vale.
-    """
-
     canal = CANAL_HAPTICA
 
     def __init__(
@@ -1004,8 +917,6 @@ class AtuadorDaHaptica:
         self._nota_de = nota_de or (lambda uniq: None)
 
     def _toque_da_unidade(self, uniq: str) -> str:
-        """O Toque na nota da cor do plástico (a Assinatura), na mesma regra da Chegada: todo
-        estilo menos o Nativo e o Personalizado; o Toque de 160 Hz fora da regra ou sem nota."""
         from hefesto_dualsense4unix.daemon.subsystems.chegada import a_chegada_vale
 
         estilo = self._estilo_de()
@@ -1014,7 +925,6 @@ class AtuadorDaHaptica:
         return formas_de_haptica.forma_da_nota(self._nota_de(uniq))
 
     def _forma(self, uniq: str) -> str | None:
-        """A forma que toca neste controle agora; ``None`` quando ele não toca."""
         return formas_de_haptica.forma_que_vale(
             self._escolha_de(uniq), self._estilo_de(), bool(self._na_economia(uniq)))
 
@@ -1064,8 +974,6 @@ class AtuadorDaHaptica:
 
 
 class AtuadorDoSom:
-    """O estalo do tiro no alto-falante do controle do evento."""
-
     canal = CANAL_SOM
 
     def __init__(self, tocar: Callable[[str, Any], object]) -> None:
@@ -1102,7 +1010,6 @@ ACIONAMENTOS_DE_ARMA = frozenset({"Weapon", "Machine"})
 
 
 def _padroes_do_modo(nome: str) -> dict[str, int]:
-    """Os números de partida de um modo da tela (`trigger_specs.PRESETS`)."""
     from hefesto_dualsense4unix.app.actions.trigger_specs import get_spec
 
     spec = get_spec(nome)
@@ -1110,20 +1017,17 @@ def _padroes_do_modo(nome: str) -> dict[str, int]:
 
 
 def _bloco_cru(nome: str, valores: Mapping[str, int]) -> bytes:
-    """O bloco cru de 11 bytes de um modo com estes números, no layout que o relatório leva."""
     from hefesto_dualsense4unix.core.trigger_effects import build_from_name
 
     return _bloco_do_efeito(build_from_name(nome, {**_padroes_do_modo(nome), **valores}))
 
 
 def _bloco_do_efeito(efeito: Any) -> bytes:
-    """O bloco cru de 11 bytes de um efeito pronto, no layout que o relatório leva."""
     f = efeito.forces
     return bytes([efeito.mode, f[0], f[1], f[2], f[3], f[4], f[5], 0, 0, f[6], 0])
 
 
 def lados_da_arma(estilo: str | None) -> frozenset[str]:
-    """Os lados cujo acionamento do estilo é uma arma (Disparo ou Metralhadora): os do ritmo."""
     if not estilo:
         return frozenset()
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
@@ -1137,18 +1041,12 @@ def lados_da_arma(estilo: str | None) -> frozenset[str]:
 def _lados_do_ritmo(
     arma_de: Callable[[str, str], bytes | None] | None, uniq: str
 ) -> Collection[str]:
-    """Onde o ritmo do tiro escreve neste controle: os lados com arma; sem fonte, os dois."""
     if arma_de is None:
         return _LADO_DO_BACKEND.keys()
     return [lado for lado in _LADO_DO_BACKEND if arma_de(uniq, lado) is not None]
 
 
 def arma_do_estilo(estilo: str | None, lado: str) -> tuple[str, dict[str, int]] | None:
-    """O acionamento e os números que o estilo põe num lado, como o perfil os guarda.
-
-    Com imersão no ``Lado``, os da imersão (com a variante do estilo); sem imersão, o lado do
-    acionamento do estilo leva os ``ajustes_do_gatilho`` da receita e o outro, os de partida.
-    """
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import (
         POR_CHAVE,
         chave_do_catalogo,
@@ -1163,11 +1061,6 @@ def arma_do_estilo(estilo: str | None, lado: str) -> tuple[str, dict[str, int]] 
 
 
 def bloco_do_gatilho(modo: str, receita: Receita, arma: bytes | None = None) -> bytes:
-    """O bloco cru de 11 bytes, no layout que o relatório leva.
-
-    A rajada é a vibração oficial na frequência da receita; a arma é a do lado no perfil
-    (:class:`ArmasDoGatilho`); sem arma dada, a semi-automática da tela.
-    """
     if modo == GATILHO_RAJADA:
         return _bloco_cru(
             _PRESET_DO_GATILHO[modo], {"frequency": receita.frequencia_da_rajada_hz})
@@ -1175,19 +1068,12 @@ def bloco_do_gatilho(modo: str, receita: Receita, arma: bytes | None = None) -> 
 
 
 def bloco_do_clique() -> bytes:
-    """O bloco cru do Clique · mouse (o clique raso do começo do curso): o da Chegada."""
     from hefesto_dualsense4unix.profiles.efeitos_de_imersao import POR_CHAVE, ajustes_da_imersao
 
     return _bloco_cru("Weapon", ajustes_da_imersao(POR_CHAVE["clique-mouse"], "Weapon") or {})
 
 
 class AtuadorDoGatilho:
-    """Arma ou rajada, por controle, conforme o intervalo entre tiros.
-
-    Escreve só no lado em que o perfil põe uma arma naquele controle (``arma_de``), e a arma sai
-    com os números dele.
-    """
-
     canal = CANAL_GATILHO
     cede_ao_radio = True
 
@@ -1249,7 +1135,6 @@ class AtuadorDoGatilho:
         ]
 
     def ouvir(self, eventos: list[Evento], receita: Receita) -> None:
-        """O ritmo de cada lado sai do tique inteiro, antes de qualquer escrita."""
         if not receita.gatilho_no_ritmo:
             return
         for evento in eventos:
@@ -1281,13 +1166,11 @@ class AtuadorDoGatilho:
         return agora + VOLTA_DO_GATILHO_S
 
     def soltar(self, uniq: str) -> None:
-        """O jogo tomou o gatilho: o que o motor escreveu deixou de valer."""
         self._esquecer(uniq)
         if self._largar is not None:
             self._largar(uniq)
 
     def _esquecer(self, uniq: str) -> dict[str, bytes]:
-        """Esquece o que o ritmo escreveu e devolve, por lado, o último bloco dele."""
         blocos: dict[str, bytes] = {}
         for lado, disco in _LADO_DO_BACKEND.items():
             self._escrito.pop((uniq, lado), None)
@@ -1305,8 +1188,6 @@ class AtuadorDoGatilho:
             self._soltar_lado(uniq, disco, bloco)
 
 
-QUANDO_AO_APERTAR = "ao_apertar"
-QUANDO_SEGURANDO = "segurando"
 QUANDO_SEMPRE = "sempre"
 TETO_DO_SEMPRE_S = 300.0
 CANAL_DO_MOMENTO = "momento"
@@ -1314,8 +1195,6 @@ CANAL_DO_MOMENTO = "momento"
 
 @dataclass(frozen=True)
 class PlanoDoGatilho:
-    """A imersão de um lado de um controle: o acionamento, os números e os momentos dele."""
-
     imersao: Imersao
     modo: str
     estilo: str
@@ -1324,10 +1203,6 @@ class PlanoDoGatilho:
     automatico: bool = False
 
     def bloco_da_volta(self, economia: bool = False) -> bytes:
-        """O gatilho estático que o perfil põe no aparelho, para a volta de um lado só.
-
-        Na Bateria longa é o bloco de economia (a mesma força que o perfil leva ao aparelho).
-        """
         if self.automatico:
             return _bloco_cru("Off", {})
         if economia:
@@ -1336,7 +1211,6 @@ class PlanoDoGatilho:
 
 
 def _ajustes_na_economia(modo: str, ajustes: Mapping[str, int]) -> dict[str, int]:
-    """Os números do acionamento com a força da economia: a mesma conta do perfil."""
     from hefesto_dualsense4unix.app.actions.trigger_specs import (
         get_spec,
         preset_to_positional_params,
@@ -1363,8 +1237,6 @@ def _ajustes_na_economia(modo: str, ajustes: Mapping[str, int]) -> dict[str, int
 
 @dataclass(frozen=True)
 class MapaDosMomentos:
-    """Os planos do perfil ativo: os dos gatilhos globais e os de cada controle que os escreve."""
-
     geral: Mapping[str, PlanoDoGatilho] = field(default_factory=dict)
     por_controle: Mapping[str, Mapping[str, PlanoDoGatilho | None]] = field(
         default_factory=dict)
@@ -1384,13 +1256,6 @@ SEM_MOMENTOS = MapaDosMomentos()
 
 
 def _plano_do_lado(cfg: Any) -> PlanoDoGatilho | None:
-    """O plano de um gatilho do perfil, se os números dele são de uma imersão com momentos.
-
-    O perfil salvo com a chave que saiu da lista de onze (`SemiAutoGun`, `Rigid`…) passa pela
-    mesma tradução da fábrica e da tela: o aparelho recebe o bloco da chave de hoje, a tela
-    mostra a imersão da chave, e o motor toca os momentos. A volta à mão é o bloco do PERFIL,
-    não o da imersão: com os números de ontem os dois diferem, e o aparelho fica como a tela.
-    """
     from hefesto_dualsense4unix.app.actions.trigger_specs import get_spec
     from hefesto_dualsense4unix.core.trigger_effects import traduzir_chave_velha
 
@@ -1415,18 +1280,12 @@ def _plano_do_lado(cfg: Any) -> PlanoDoGatilho | None:
 
 
 def _lado_do_estilo(estilo: str, lado: str) -> Any:
-    """O ``Lado`` do estilo (``l2`` no esquerdo, ``r2`` no direito), ou ``None``."""
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
 
     return getattr(POR_CHAVE.get(estilo), "l2" if lado == LADO_ESQUERDO else "r2", None)
 
 
 def _modo_de_hoje(modo: object) -> str | None:
-    """O acionamento já na chave de hoje, ou ``None`` (nenhum).
-
-    A chave que saiu da lista de onze (`AutoGun`, `PulseB`…) vale pelo acionamento de hoje,
-    como a fábrica o leva ao aparelho.
-    """
     from hefesto_dualsense4unix.app.actions.trigger_specs import get_spec
     from hefesto_dualsense4unix.core.trigger_effects import traduzir_chave_velha
 
@@ -1439,21 +1298,11 @@ def _modo_de_hoje(modo: object) -> str | None:
 
 
 def _modo_de_hoje_do_estilo(estilo: str, lado: str = LADO_DIREITO) -> str | None:
-    """O acionamento que o estilo põe no gatilho de um lado, já na chave de hoje (``None``: nenhum).
-
-    O direito é o ``gatilho`` do estilo (o modo do R2); o esquerdo é o do L2 (``Estilo.l2``).
-    """
     dele = _lado_do_estilo(estilo, lado)
     return _modo_de_hoje(getattr(dele, "modo", None))
 
 
 def _plano_do_automatico(estilo: str, lado: str = LADO_DIREITO) -> PlanoDoGatilho | None:
-    """No Modo automático: a imersão com momentos que o estilo do jogo põe num dos lados.
-
-    O ``Lado`` do estilo diz a imersão do gatilho (``R2`` e ``L2`` são receitas separadas); senão
-    o lado fica no acionamento seco (o R2 do FPS é a Metralhadora, não a rajada que sobe). O estilo
-    que saiu do catálogo (o Arco) vale pelo que o recebeu.
-    """
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
 
     estilo = str(chave_do_catalogo(estilo))
@@ -1470,7 +1319,6 @@ def _plano_do_automatico(estilo: str, lado: str = LADO_DIREITO) -> PlanoDoGatilh
 
 
 def _lados_escritos(gatilhos: Any) -> frozenset[str]:
-    """Os lados que um controle escreve por cima do global (`left`/`right`)."""
     if isinstance(gatilhos, Mapping):
         return frozenset(d for d in _LADO_DO_BACKEND.values() if gatilhos.get(d))
     escritos = getattr(gatilhos, "model_fields_set", None) or set()
@@ -1480,11 +1328,6 @@ def _lados_escritos(gatilhos: Any) -> frozenset[str]:
 def _gatilhos_do_perfil(
     perfil: Any,
 ) -> tuple[Any, list[tuple[str, Any, frozenset[str]]], str] | None:
-    """Os gatilhos do perfil, o que cada controle escreve por cima e o modo da aba.
-
-    O modo é o do esquema (``decidir_o_modo_dos_gatilhos``). ``None`` quando o perfil não tem
-    gatilhos. Os momentos e a vibração do gatilho leem por aqui: o modo tem uma fonte só.
-    """
     gatilhos = _ler(perfil, "triggers") if perfil is not None else None
     if gatilhos is None:
         return None
@@ -1509,8 +1352,6 @@ def _gatilhos_do_perfil(
 
 
 def _suspensos(perfil: Any, modo: str, vivas: frozenset[str]) -> tuple[bool, frozenset[str]]:
-    """O modo de extensão viva suspende o efeito fixo dos gatilhos: no perfil inteiro e nos
-    controles que o escrevem por cima; com a extensão fora, vale o personalizado."""
     from hefesto_dualsense4unix.profiles.schema import extensao_do_modo, modo_que_vale
 
     def suspende(escrito: Any) -> bool:
@@ -1525,12 +1366,6 @@ def _suspensos(perfil: Any, modo: str, vivas: frozenset[str]) -> tuple[bool, fro
 
 
 def planos_do_perfil(perfil: Any, vivas: frozenset[str] = frozenset()) -> MapaDosMomentos:
-    """Os planos dos momentos de um perfil: por lado, por controle, e o do automático.
-
-    O modo da aba é o do esquema (`decidir_o_modo_dos_gatilhos`): no automático, os dois
-    lados de todo controle tocam a imersão que o estilo do perfil põe na frente, com a
-    variante dele; no personalizado, cada lado toca a imersão que os números dele dizem.
-    """
     lidos = _gatilhos_do_perfil(perfil)
     if lidos is None:
         return SEM_MOMENTOS
@@ -1565,8 +1400,6 @@ MODOS_QUE_VIBRAM = frozenset(FAMILIAS["metralhadora"]) | frozenset(
 
 @dataclass(frozen=True)
 class VibracaoDoGatilho:
-    """Em que controles o gatilho do perfil vibra (algum dos dois lados)."""
-
     geral: bool = False
     por_controle: Mapping[str, bool] = field(default_factory=dict)
 
@@ -1579,7 +1412,6 @@ SEM_VIBRACAO = VibracaoDoGatilho()
 
 
 def _o_gatilho_vibra(cfg: Any) -> bool:
-    """O gatilho (um lado do perfil) está num acionamento que vibra, na chave de hoje."""
     from hefesto_dualsense4unix.core.trigger_effects import traduzir_chave_velha
 
     modo, params = _ler(cfg, "mode"), _ler(cfg, "params")
@@ -1595,7 +1427,6 @@ def _o_gatilho_vibra(cfg: Any) -> bool:
 def vibracao_do_gatilho_do_perfil(
     perfil: Any, vivas: frozenset[str] = frozenset(),
 ) -> VibracaoDoGatilho:
-    """Onde o gatilho do perfil vibra: no automático, o acionamento do estilo; senão, o escrito."""
     lidos = _gatilhos_do_perfil(perfil)
     if lidos is None:
         return SEM_VIBRACAO
@@ -1626,8 +1457,6 @@ def vibracao_do_gatilho_do_perfil(
 
 @dataclass(frozen=True)
 class ArmasDoGatilho:
-    """O bloco da arma de cada lado em que o perfil ativo põe uma: os lados do ritmo do tiro."""
-
     geral: Mapping[str, bytes] = field(default_factory=dict)
     por_controle: Mapping[str, Mapping[str, bytes | None]] = field(default_factory=dict)
 
@@ -1642,7 +1471,6 @@ SEM_ARMAS = ArmasDoGatilho()
 
 
 def _arma_do_lado(cfg: Any) -> bytes | None:
-    """O bloco de um gatilho do perfil, se o acionamento dele (na chave de hoje) é uma arma."""
     from hefesto_dualsense4unix.core.trigger_effects import build_from_name, traduzir_chave_velha
 
     modo, params = _ler(cfg, "mode"), _ler(cfg, "params")
@@ -1659,12 +1487,6 @@ def _arma_do_lado(cfg: Any) -> bytes | None:
 def armas_do_gatilho_do_perfil(
     perfil: Any, vivas: frozenset[str] = frozenset(),
 ) -> ArmasDoGatilho:
-    """Onde o ritmo do tiro escreve, e com que arma: o que o perfil põe em cada gatilho.
-
-    No automático, o lado em que o estilo põe uma arma, com os números do estilo; no
-    personalizado, o lado (global ou de cada controle) que a aba deixou numa arma, com os
-    números escritos.
-    """
     lidos = _gatilhos_do_perfil(perfil)
     from hefesto_dualsense4unix.profiles.schema import MODO_AUTOMATICO
 
@@ -1694,7 +1516,6 @@ def armas_do_gatilho_do_perfil(
 
 
 def lados_do_ritmo_no_perfil(perfil: Any, uniq: str = "") -> tuple[str, ...]:
-    """Os gatilhos deste controle em que a arma do ritmo manda, lidos do perfil como o motor."""
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
 
     estilo = _ler(perfil, "estilo") if perfil is not None else None
@@ -1713,15 +1534,6 @@ def momentos_em_efeito(
     desde_o_clique: float | None = None,
     sem_status: bool = True,
 ) -> tuple[tuple[int, int], ...]:
-    """``(índice, repetição)`` de cada momento que vale agora, na ordem em que se sobrepõem.
-
-    A origem do «ao apertar», do «segurando» e do «pronto» é o aperto (soltar acaba com eles);
-    a do «sempre», a hora em que a imersão passou a valer naquele lado. O «passou do clique»
-    nasce do instante em que o status do Disparo chegou a 2 (``desde_o_clique``); sem o status
-    (``sem_status``), cai no relógio do aperto, e o ``apos_ms`` dele é esse relógio. O «sempre»
-    sem ``dura_ms`` expira em ``TETO_DO_SEMPRE_S``. A repetição só diz em que volta o momento
-    está: quem escreve olha o bloco, não a repetição.
-    """
     vale: list[tuple[int, int]] = []
     for indice, momento in enumerate(momentos):
         espera_ms = float(momento.apos_ms)
@@ -1750,10 +1562,6 @@ def momentos_em_efeito(
 
 
 def bloco_do_momento(plano: PlanoDoGatilho, indices: Iterable[int]) -> bytes:
-    """O bloco com os momentos sobrepostos: o mesmo modo ajusta os números do perfil.
-
-    O «pronto» vai por último, qualquer que seja a ordem: ele toma o gatilho por cima do resto.
-    """
     modo, valores = plano.modo, dict(plano.ajustes)
     ordem = sorted(indices, key=lambda i: plano.momentos[i].quando == QUANDO_PRONTO)
     for indice in ordem:
@@ -1766,15 +1574,6 @@ def bloco_do_momento(plano: PlanoDoGatilho, indices: Iterable[int]) -> bytes:
 
 
 class AtuadorDosMomentos:
-    """Os momentos da imersão de cada lado de cada controle, no relógio do motor.
-
-    A cada tique o motor lhe dá a mesa (``relogio``). Escreve quando o BLOCO muda (a volta do
-    ``a_cada_ms`` não reescreve o mesmo bloco: o ritmo é do firmware) e volta ao estático
-    quando nenhum momento vale: o lado só, à mão; o último, pela sessão. Entre as batidas de
-    um «sempre» que se repete a sessão fica. Toda saída passa por ``devolver``: motor parado
-    ou calado, Bateria longa e «sempre» que expirou.
-    """
-
     canal = CANAL_GATILHO
 
     def __init__(
@@ -1809,11 +1608,9 @@ class AtuadorDosMomentos:
         return None
 
     def segura(self, uniq: str) -> list[str]:
-        """Os lados deste controle em que um momento está escrito."""
         return [lado for lado in _LADO_DO_BACKEND if (uniq, lado) in self._escrito]
 
     def _repete(self, uniq: str) -> bool:
-        """Algum lado deste controle tem um «sempre» que se repete: a próxima batida vem."""
         return any(
             u == uniq and (u, lado) not in self._expirou
             and any(m.quando == QUANDO_SEMPRE and m.a_cada_ms for m in plano.momentos)
@@ -1922,7 +1719,6 @@ class AtuadorDosMomentos:
         return escritas
 
     def _voltar(self, uniq: str, lados: Sequence[str]) -> None:
-        """O lado volta ao estático: à mão se o motor segura mais algo, pela sessão se não."""
         estaticos: dict[str, bytes] = {}
         economia = self._economia(uniq)
         for lado in lados:
@@ -1945,7 +1741,6 @@ class AtuadorDosMomentos:
             self._largar(uniq)
 
     def soltar(self, uniq: str) -> None:
-        """O jogo tomou o gatilho: o que o motor escreveu deixou de valer."""
         for lado in _LADO_DO_BACKEND:
             chave = (uniq, lado)
             self._escrito.pop(chave, None)
@@ -1957,11 +1752,6 @@ class AtuadorDosMomentos:
             self._largar(uniq)
 
     def devolver(self, uniq: str, agora: float) -> None:
-        """O ponto único de devolução: o controle volta ao perfil, sem plano que o segure.
-
-        Quem o chama (motor parado, motor calado) quer o gatilho de volta ao perfil e o «sempre»
-        recomeçando depois: por isso as batidas e o teto de 5 minutos zeram antes da volta.
-        """
         for lado in _LADO_DO_BACKEND:
             chave = (uniq, lado)
             self._sempre.pop(chave, None)
@@ -1971,7 +1761,6 @@ class AtuadorDosMomentos:
             self._voltar(uniq, self.segura(uniq))
 
     def devolver_tudo(self, agora: float) -> None:
-        """O motor parou: cada controle em que o momento segura a sessão volta ao perfil."""
         self._aperto.clear()
         for uniq in {u for u, _lado in self._escrito} | set(self._entre_batidas):
             self.devolver(uniq, agora)
@@ -1985,7 +1774,6 @@ FREQUENCIA_DO_DEDO_HZ = 40
 
 
 def degrau_do_rumble(fraco: int, forte: int) -> int:
-    """O degrau (1 a 8) do par cru do jogo; 0 com o jogo calado."""
     if calado(fraco, forte):
         return 0
     nivel = max(int(fraco), int(forte))
@@ -1993,14 +1781,12 @@ def degrau_do_rumble(fraco: int, forte: int) -> int:
 
 
 def fica_no_degrau(nivel: int, escrito: int) -> bool:
-    """O nível cru (0 a 255) ainda cabe no degrau escrito, com a histerese em volta dele."""
     largura = 255 / DEGRAUS_DO_DEDO
     folga = HISTERESE_DO_DEDO * largura / 2
     return (escrito - 1) * largura - folga < nivel <= escrito * largura + folga
 
 
 def bloco_do_dedo(degrau: int) -> bytes:
-    """O bloco cru da vibração no curso inteiro, com a amplitude do degrau."""
     from hefesto_dualsense4unix.core.trigger_effects import vibration
 
     amplitude = max(1, min(DEGRAUS_DO_DEDO, int(degrau)))
@@ -2008,15 +1794,6 @@ def bloco_do_dedo(degrau: int) -> bytes:
 
 
 class AtuadorDoDedo:
-    """O rumble do jogo no dedo que aperta o gatilho, lado a lado e controle a controle.
-
-    Anda no relógio do motor: a cada tique olha a mesa. O lado vibra enquanto o dedo está além
-    do disparo e o jogo vibra (ou vibrou há menos de ``SEM_RUMBLE_NO_DEDO_S``); a soltura, o fim
-    do rumble, o jogo que escreve o gatilho, um momento da imersão, o gatilho do perfil que já
-    vibra e a Bateria longa devolvem o lado. Escreve só quando o degrau muda além da histerese,
-    no máximo uma vez por ciclo do gatilho, dentro do teto; no rádio sem fatia livre, espera.
-    """
-
     canal = CANAL_GATILHO
 
     def __init__(
@@ -2049,11 +1826,9 @@ class AtuadorDoDedo:
         return None
 
     def segura(self, uniq: str) -> list[str]:
-        """Os lados deste controle em que o rumble está no dedo."""
         return [lado for lado in _LADO_DO_BACKEND if (uniq, lado) in self._degrau]
 
     def _par_vivo(self, motor: TatoVivo, uniq: str, agora: float) -> tuple[int, int]:
-        """O par cru que vale no dedo agora; ``(0, 0)`` com o jogo calado há 150 ms."""
         chave = norm_mac(uniq) or uniq
         par = motor.rumble_de_agora.get(chave)
         if par is None:
@@ -2138,7 +1913,6 @@ class AtuadorDoDedo:
         return escritas
 
     def _voltar(self, uniq: str, lados: Sequence[str]) -> None:
-        """O lado volta ao efeito do estilo: à mão se o outro lado segue no dedo, ou pela sessão."""
         blocos: dict[str, bytes] = {}
         for lado in lados:
             self._degrau.pop((uniq, lado), None)
@@ -2154,7 +1928,6 @@ class AtuadorDoDedo:
                 self._soltar_lado(uniq, disco, bloco)
 
     def soltar(self, uniq: str) -> None:
-        """O jogo tomou o gatilho: o que o dedo escreveu deixou de valer."""
         for lado in _LADO_DO_BACKEND:
             self._degrau.pop((uniq, lado), None)
             self._bloco.pop((uniq, lado), None)
@@ -2163,12 +1936,10 @@ class AtuadorDoDedo:
             self._largar(uniq)
 
     def devolver(self, uniq: str, agora: float) -> None:
-        """O controle volta ao efeito do estilo nos lados em que o rumble estava no dedo."""
         if self.segura(uniq):
             self._voltar(uniq, self.segura(uniq))
 
     def devolver_tudo(self, agora: float) -> None:
-        """O motor parou: cada controle com o rumble no dedo volta ao estilo."""
         for uniq in {u for u, _lado in self._degrau}:
             self.devolver(uniq, agora)
 
@@ -2213,11 +1984,6 @@ class _PadraoEmCurso:
 
 
 class AtuadorDosMotores:
-    """Os dois motores do controle tocando o padrão escolhido, passo a passo, no relógio do motor.
-
-    O padrão acaba em zero por construção, tem no máximo 2000 ms e não reinicia enquanto toca.
-    """
-
     canal = CANAL_MOTORES
     cede_ao_radio = True
 
@@ -2267,7 +2033,6 @@ class AtuadorDosMotores:
         return agora + padroes_de_vibracao.duracao_ms(padrao) / 1000.0 + FOLGA_DA_VOLTA_S
 
     def _andar(self, chave: tuple[str, str], agora: float) -> None:
-        """Escreve o passo em que o relógio está; no fim, solta o padrão daquele lado."""
         curso = self._em_curso.get(chave)
         if curso is None:
             return
@@ -2288,7 +2053,6 @@ class AtuadorDosMotores:
         return [chave for chave in self._em_curso if chave[0] == uniq]
 
     def _escrever_o_par(self, uniq: str) -> None:
-        """Os dois lados de um controle saem num par só, o maior de cada motor."""
         escritos = [self._em_curso[c].escrito or (0, 0) for c in self._cursos_de(uniq)]
         par = (max((e[0] for e in escritos), default=0), max((e[1] for e in escritos), default=0))
         if par != self._par.get(uniq, (0, 0)):
@@ -2325,7 +2089,6 @@ class AtuadorDosMotores:
         return escritas
 
     def soltar(self, uniq: str) -> None:
-        """O jogo tomou os motores: o padrão deixa de valer, sem escrever por cima do jogo."""
         for chave in self._cursos_de(uniq):
             del self._em_curso[chave]
         self._par.pop(uniq, None)
@@ -2340,7 +2103,6 @@ class AtuadorDosMotores:
 
 
 def _pista(evento: Evento) -> str:
-    """O motor do lado do evento: L2 no esquerdo, R2 no direito, o som do centro nos dois."""
     return _MOTOR_DO_LADO.get(evento.lado, padroes_de_vibracao.AMBOS)
 
 
@@ -2361,8 +2123,6 @@ def bloco_do_passo_no_gatilho(valor: int, forca: float) -> bytes:
 
 
 class AtuadorDoPadraoNoGatilho:
-    """O «Do estilo» no gatilho do gesto (ou do som); cede à arma e à corrida, não ao momento."""
-
     canal = CANAL_GATILHO
     cede_ao_radio = True
 
@@ -2533,7 +2293,6 @@ _TIPOS_DA_LUZ = frozenset({TIPO_DEDO, TIPO_RUMBLE})
 
 
 def pico_do_pulso(base: tuple[int, int, int]) -> tuple[int, int, int] | None:
-    """A cor do perfil no brilho máximo; se já está lá, o pulso é um mergulho."""
     maior = max(base)
     if maior <= 0:
         return None
@@ -2546,13 +2305,6 @@ def pico_do_pulso(base: tuple[int, int, int]) -> tuple[int, int, int] | None:
 
 
 class SessaoDoMotor:
-    """Os canais de estado que o motor segura em cada controle.
-
-    A volta do backend é a sessão inteira (`end_game_session_for` devolve o
-    gatilho E a luz do perfil): a sessão só sai quando o motor solta o último canal
-    daquele controle. Se o jogo tomou o canal, o motor larga sem encerrar.
-    """
-
     def __init__(self, encerrar: Callable[[str], object]) -> None:
         self._encerrar = encerrar
         self._canais: dict[str, set[str]] = {}
@@ -2574,7 +2326,6 @@ class SessaoDoMotor:
         return True
 
     def soltar(self, uniq: str, canal: str) -> bool:
-        """Solta o canal; ``True`` quando era o último e a sessão voltou ao perfil."""
         if not self._tirar(uniq, canal):
             return False
         self._encerrar(uniq)
@@ -2585,8 +2336,6 @@ class SessaoDoMotor:
 
 
 class AtuadorDaLuz:
-    """O pulso de brilho, ou a cor do evento, na barra do controle do tiro."""
-
     canal = CANAL_LUZ
     cede_ao_radio = True
 
@@ -2651,7 +2400,6 @@ class AtuadorDaLuz:
         return agora + SEGURA_DA_LUZ_S
 
     def soltar(self, uniq: str) -> None:
-        """O jogo tomou a barra: a cor agora é dele."""
         self._base.pop(uniq, None)
         self._no_pico.discard(uniq)
         if self._largar is not None:
@@ -2668,8 +2416,6 @@ class AtuadorDaLuz:
 
 @dataclass(frozen=True)
 class Controle:
-    """Um controle da mesa como o motor o vê: identidade, pad e os gatilhos."""
-
     uniq: str
     vpad: Any
     l2: int = 0
@@ -2687,10 +2433,6 @@ def _inteiro(valor: Any) -> int:
 
 
 def _status_do_disparo(leitor: Any) -> tuple[int, int] | None:
-    """O ``(L2, R2)`` do status do Disparo que o leitor do físico viu, ou ``None``.
-
-    Só leitura do que o leitor já tem: nenhuma escrita nova no aparelho, no cabo e no rádio.
-    """
     estado = getattr(leitor, "estado_do_gatilho", None)
     if isinstance(estado, tuple) and len(estado) == 2:
         return (_inteiro(estado[0]), _inteiro(estado[1]))
@@ -2698,7 +2440,6 @@ def _status_do_disparo(leitor: Any) -> tuple[int, int] | None:
 
 
 def sem_gatilho_adaptativo(daemon: Any, uniq: str) -> bool:
-    """O controle de fora (Pro, 8BitDo): sem gatilho adaptativo, o «Do estilo» vibra o corpo."""
     jogadores = getattr(getattr(daemon, "_coop_manager", None), "_players", None)
     if not isinstance(jogadores, dict):
         return False
@@ -2710,7 +2451,6 @@ def sem_gatilho_adaptativo(daemon: Any, uniq: str) -> bool:
 
 
 def controles_do_daemon(daemon: Any) -> list[Controle]:
-    """A mesa conectada: o P1 pelo último estado, o co-op pelo jogador, os demais pelo passivo."""
     vistos: dict[str, Controle] = {}
     estilo = estilo_ativo(daemon)
     motor = motor_do(daemon)
@@ -2759,7 +2499,6 @@ def controles_do_daemon(daemon: Any) -> list[Controle]:
 
 
 def quem_esta_na_mesa(daemon: Any) -> tuple[object, tuple[str, ...]]:
-    """O P1 e os demais da mesa conectada e do co-op: o que muda quando um controle entra ou sai."""
     coop = getattr(getattr(daemon, "_coop_manager", None), "_players", None)
     controller = getattr(daemon, "controller", None)
     primario = getattr(controller, "primary_uniq", None)
@@ -2768,7 +2507,6 @@ def quem_esta_na_mesa(daemon: Any) -> tuple[object, tuple[str, ...]]:
 
 
 def ha_jogo(daemon: Any) -> bool:
-    """O sinal de jogo do daemon: a autoridade sticky, ou uma janela de jogo em foco."""
     if getattr(daemon, "display_authority", "unknown") == "game":
         return True
     olhar = getattr(daemon, "_janela_de_jogo_em_foco", None)
@@ -2779,10 +2517,6 @@ def ha_jogo(daemon: Any) -> bool:
 
 
 def jogo_do_ouvido(daemon: Any) -> str:
-    """Por que o ouvido tem um jogo para ouvir, ou vazio: ``autoridade`` (a do sinal de jogo é
-    ``game``), ``appid`` (há appid em cena) ou ``janela:<classe>`` (a janela em foco é de jogo
-    por identidade: ``steam_app_<id>`` ou jogo local do catálogo). O cliente da Steam, outro
-    lançador e o navegador não contam; ``ha_jogo`` os conta para o resto do tato."""
     if getattr(daemon, "display_authority", "unknown") == "game":
         return "autoridade"
     appid = getattr(daemon, "appid_em_cena", None)
@@ -2827,11 +2561,6 @@ def estado_do_controle(
 
 
 def nivel_do_rumble(vpad: Any) -> float:
-    """O quanto o jogo pede de rumble a este pad agora, de 0 a 1 (o maior dos dois motores).
-
-    ``ff_last_sent`` é o último par (fraco, forte) entregue ao aparelho, nos dois pads (``uhid`` e
-    ``uinput``), e volta a zero quando o jogo para; sem pad ou sem o campo, é zero.
-    """
     par = getattr(vpad, "ff_last_sent", None)
     if isinstance(par, tuple) and len(par) == 2 and all(isinstance(x, int) for x in par):
         return float(max(0.0, min(1.0, max(par) / 255.0)))
@@ -2841,12 +2570,6 @@ def nivel_do_rumble(vpad: Any) -> float:
 def com_o_rumble_anotado(
     estado: EstadoDoCanal, visto_em: float | None, agora: float
 ) -> EstadoDoCanal:
-    """O estado com o rumble que o jogo pediu pelo pad ``uinput`` (o do modo Xbox).
-
-    Só o pad ``uhid`` carimba o ``visto_ha_s``; o rumble do ``uinput`` passa por
-    :func:`anotar_o_rumble`. Vale a idade menor das duas, e ``decidir`` cala os motores
-    enquanto o jogo vibra, em todo modo.
-    """
     if visto_em is None:
         return estado
     carimbo = _CARIMBO_DO_CANAL[CANAL_MOTORES]
@@ -2865,18 +2588,11 @@ _VISTA_DO_COMPUTADOR: tuple[Any, Any] | None = None
 
 
 def _nome_do_perfil_ativo(daemon: Any) -> str:
-    """O nome do perfil ativo, ou ``""`` quando não há (o nome que a vista do computador usa)."""
     nome = getattr(getattr(daemon, "store", None), "active_profile", None)
     return nome if isinstance(nome, str) else ""
 
 
 def _receita_do_computador() -> Receita:
-    """Sem perfil ativo, a vista é o computador por baixo de um perfil vazio.
-
-    O mesmo ``perfil_que_vale`` que a aba Vibração usa para mostrar e gravar ali
-    (``onde_grava``: sem perfil, grava no computador). O computador que nunca
-    escolheu nada dá a vista do perfil vazio, que não escolhe nada: continua desligado.
-    """
     global _VISTA_LIDA, _VISTA_DO_COMPUTADOR
     try:
         from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
@@ -2898,15 +2614,6 @@ def _receita_do_computador() -> Receita:
 
 
 def receita_ativa(daemon: Any) -> Receita:
-    """A receita do perfil ativo, lida da vista (o computador por baixo do jogo).
-
-    Sem perfil, vale o computador (:func:`_receita_do_computador`); sem receita,
-    desligada. Lê pelo `perfil_em_disco`, que só lê o
-    arquivo (sem semear, sem varrer), como o ganho da háptica: este é o laço de
-    60 Hz do daemon, e o `load_profile` semeia e reaponta perfis de jogo. Quando o
-    nome não tem arquivo com o slug dele, cai no `load_profile` UMA vez por nome
-    (A-RECEITA-DO-TATO-SE-LE-SEM-SEMEAR-NEM-VARRER-01). No laço, vale o que o caderno do tique leu.
-    """
     from hefesto_dualsense4unix.profiles.loader import pastas_do_perfil_que_vale
 
     nome = _nome_do_perfil_ativo(daemon)
@@ -2916,7 +2623,6 @@ def receita_ativa(daemon: Any) -> Receita:
 
 
 def _ler_a_receita(nome: str) -> Receita:
-    """A receita do perfil `nome`, ou a do computador sem nome. Espera o disco."""
     global _PELO_CARREGADOR, _VISTA_LIDA
     if not nome:
         return _receita_do_computador()
@@ -2950,15 +2656,12 @@ _MODO_DA_ABA_DITO: dict[str, dict[str, Any]] = {}
 
 
 def extensoes_vivas_do(daemon: Any) -> frozenset[str]:
-    """As extensões com a sessão aberta na porta deste serviço."""
     porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
     vivas = getattr(porta, "vivas", None)
     return frozenset(vivas()) if callable(vivas) else frozenset()
 
 
 def secoes_do_perfil(perfil: Any, uniq: str | None = None) -> dict[str, str]:
-    """O modo de cada seção do perfil, como a aba o pinta; o controle que escreve o seu por
-    cima, com o dele."""
     from hefesto_dualsense4unix.profiles.schema import (
         MODO_PERSONALIZADO,
         decidir_o_modo_da_luz,
@@ -2986,7 +2689,6 @@ def secoes_do_perfil(perfil: Any, uniq: str | None = None) -> dict[str, str]:
 
 
 def modos_do_perfil_ativo(daemon: Any) -> tuple[str, dict[str, str]]:
-    """O nome e as seções do perfil ativo, da vista que :func:`receita_ativa` leu."""
     nome = _nome_do_perfil_ativo(daemon)
     lida = _VISTA_LIDA
     if lida is None or lida[0] != nome:
@@ -2995,7 +2697,6 @@ def modos_do_perfil_ativo(daemon: Any) -> tuple[str, dict[str, str]]:
 
 
 def publicar_o_modo_da_aba(daemon: Any, vivas: frozenset[str]) -> None:
-    """O ``modo.aba`` de cada controle, só quando muda: a extensão sabe onde o modo pedido vale."""
     from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
     from hefesto_dualsense4unix.profiles.schema import modo_que_vale
 
@@ -3015,12 +2716,10 @@ def publicar_o_modo_da_aba(daemon: Any, vivas: frozenset[str]) -> None:
 
 
 def modos_da_aba_ditos() -> list[dict[str, Any]]:
-    """O último ``modo.aba`` de cada controle, para quem assina depois."""
     return [dict(c) for c in _MODO_DA_ABA_DITO.values()]
 
 
 def momentos_ativos(daemon: Any) -> MapaDosMomentos:
-    """Os planos dos momentos do perfil ativo, da vista que :func:`receita_ativa` leu."""
     nome = _nome_do_perfil_ativo(daemon)
     lida = _VISTA_LIDA
     if lida is None or lida[0] != nome:
@@ -3033,7 +2732,6 @@ def momentos_ativos(daemon: Any) -> MapaDosMomentos:
 
 
 def escolhas_ativas(daemon: Any) -> dict[str, str]:
-    """As formas de toque do perfil ativo, da vista que :func:`receita_ativa` leu."""
     nome = _nome_do_perfil_ativo(daemon)
     lida = _VISTA_LIDA
     if lida is None or lida[0] != nome:
@@ -3046,7 +2744,6 @@ def escolhas_ativas(daemon: Any) -> dict[str, str]:
 
 
 def escolhas_de_imersao_ativas(daemon: Any) -> dict[str, str]:
-    """Os padrões dos motores do perfil ativo, da vista que :func:`receita_ativa` leu."""
     nome = _nome_do_perfil_ativo(daemon)
     lida = _VISTA_LIDA
     if lida is None or lida[0] != nome:
@@ -3059,7 +2756,6 @@ def escolhas_de_imersao_ativas(daemon: Any) -> dict[str, str]:
 
 
 def vibracao_do_gatilho_ativa(daemon: Any) -> VibracaoDoGatilho:
-    """Onde o gatilho do perfil ativo vibra, da vista que :func:`receita_ativa` leu."""
     nome = _nome_do_perfil_ativo(daemon)
     lida = _VISTA_LIDA
     if lida is None or lida[0] != nome:
@@ -3072,7 +2768,6 @@ def vibracao_do_gatilho_ativa(daemon: Any) -> VibracaoDoGatilho:
 
 
 def armas_do_gatilho_ativas(daemon: Any) -> ArmasDoGatilho:
-    """As armas do ritmo do tiro no perfil ativo, da vista que :func:`receita_ativa` leu."""
     nome = _nome_do_perfil_ativo(daemon)
     lida = _VISTA_LIDA
     if lida is None or lida[0] != nome:
@@ -3085,7 +2780,6 @@ def armas_do_gatilho_ativas(daemon: Any) -> ArmasDoGatilho:
 
 
 def estilo_ativo(daemon: Any) -> str | None:
-    """A chave do estilo do perfil ativo, da vista que :func:`receita_ativa` leu."""
     nome = _nome_do_perfil_ativo(daemon)
     lida = _VISTA_LIDA
     if lida is None or lida[0] != nome:
@@ -3095,7 +2789,6 @@ def estilo_ativo(daemon: Any) -> str | None:
 
 
 def _controle_na_economia(uniq: str) -> bool:
-    """A Bateria longa vale neste controle? (a dele, ou a da mesa quando ele não escolheu)"""
     from hefesto_dualsense4unix.profiles.schema import (
         controles_em_economia,
         economia_da_mesa,
@@ -3106,10 +2799,6 @@ def _controle_na_economia(uniq: str) -> bool:
 
 
 def _barras_dos_motores(daemon: Any, uniq: str) -> tuple[int, int]:
-    """``(forte_pct, fraco_pct)`` das barras dos motores do controle, a pergunta do jogo.
-
-    A mesma de ``gamepad._pcts_dos_motores`` e do «Testar» da aba: no Padrão, 100 e 100.
-    """
     from hefesto_dualsense4unix.daemon.subsystems import gamepad
 
     try:
@@ -3129,16 +2818,11 @@ def _na_barra(valor: int, pontos: int) -> int:
 
 
 def rota_do_padrao(daemon: Any, uniq: str) -> str:
-    """Por onde o padrão do gatilho sai agora; sem quem responda, pelo motor."""
     perguntar = getattr(getattr(daemon, "_alto_falante_subsystem", None), "rota_do_padrao", None)
     return perguntar(uniq) if callable(perguntar) else padroes_de_vibracao.ROTA_MOTOR
 
 
 def _mults_no_report(daemon: Any, uniq: str) -> tuple[float, float]:
-    """``(fraco, forte)`` no report: a Força do controle vezes a barra de cada motor.
-
-    Na economia o padrão já vem na ``FORCA_NA_ECONOMIA``, e o teto da mesa contaria duas vezes.
-    """
     forte_pct, fraco_pct = _barras_dos_motores(daemon, uniq)
     degrau = 1.0
     if not _controle_na_economia(uniq):
@@ -3149,14 +2833,6 @@ def _mults_no_report(daemon: Any, uniq: str) -> tuple[float, float]:
 
 
 class SaidaDosPadroes:
-    """A cadeia de queda, uma só: PCM no tocador, motor pelo report, e o nó do controle de fora.
-
-    O par vem na força do padrão (economia e cena); a Força por controle e as barras são do
-    caminho de cada saída. Quem escreveu no motor e mudou de rota zera o motor: o par seguinte
-    vai a outro lugar, e o motor ficaria preso no último passo. O zero só vai ao motor que esta
-    saída ligou: no Steam Input e no Nativo o report é da Steam ou do jogo.
-    """
-
     def __init__(self, daemon: Any) -> None:
         self._daemon = daemon
         self._do_no: dict[str, tuple[Any, Any]] = {}
@@ -3218,12 +2894,10 @@ class SaidaDosPadroes:
         return levar(uniq, _na_barra(forte, forte_pct), _na_barra(fraco, fraco_pct))
 
     def soltar(self, uniq: str) -> None:
-        """Zera o motor que esta saída deixou ligado, e só ele."""
         if uniq in self._no_motor:
             self._pelo_motor(uniq, self._motor_de_fora(uniq), 0, 0)
 
     def largar(self, uniq: str) -> None:
-        """O jogo tomou os motores. No nó de fora o efeito do padrão é só dele, e nunca acaba só."""
         de_fora = self._motor_de_fora(uniq)
         if de_fora is not None and uniq in self._no_motor:
             self._vibrar_o_de_fora(de_fora, uniq, 0, 0)
@@ -3235,13 +2909,6 @@ def saida_dos_padroes(daemon: Any) -> SaidaDosPadroes:
 
 
 class QuedaDoCorpo:
-    """O envelope do grave no par de motores, só enquanto o caminho do áudio não sobe.
-
-    Motor por report não convive com o PCM: a rota saiu do motor, o par zera no mesmo tique. O
-    Nativo nunca escreve, e o rumble do jogo passa na frente. A rota é a de todo padrão, então
-    Pro e 8BitDo seguem pelo ``EV_FF`` do nó deles, sem ponte e sem prazo.
-    """
-
     def __init__(
         self,
         saida: Any,
@@ -3262,14 +2929,12 @@ class QuedaDoCorpo:
         self.estados: Mapping[str, str] = MappingProxyType({})
 
     def ouvir(self, uniq: str, amostras: Any, agora: float) -> None:
-        """O grave que este controle devia sentir pelo áudio."""
         pico = max(map(abs, amostras), default=0.0)
         self._pico[uniq] = max(self._pico.get(uniq, 0.0), pico)
         self._ouvido_em[uniq] = agora
 
     def andar(self, agora: float, estado_de: Callable[[str], EstadoDoCanal | None],
               calados: Collection[str] = ()) -> None:
-        """Um tique. ``calados`` são os controles em que um padrão segura os motores agora."""
         for uniq in list(self._ouvido_em):
             self._so_neste(self._andar_um, uniq, agora, estado_de(uniq), uniq in calados)
         estados = {uniq: QUEDA_NO_MOTOR for uniq in self._desde if self._nivel.get(uniq)}
@@ -3278,7 +2943,6 @@ class QuedaDoCorpo:
             self.estados = MappingProxyType(estados)
 
     def _so_neste(self, passo: Callable[..., object], uniq: str, *resto: object) -> None:
-        """A falha de um controle fica nele: os outros da mesa seguem."""
         try:
             passo(uniq, *resto)
         except Exception:
@@ -3333,7 +2997,6 @@ class QuedaDoCorpo:
         self._atrasados.discard(uniq)
 
     def soltar(self, uniq: str) -> None:
-        """A queda sai deste controle: o motor zera, e a ponte volta a ser o regime."""
         self._zerar(uniq)
         self._esquecer(uniq)
 
@@ -3344,14 +3007,11 @@ class QuedaDoCorpo:
 
 
 def fator_da_cena(daemon: Any) -> float:
-    """O fator da intensidade da cena sobre o que o Hefesto soma; 1,0 sem o motor."""
     motor = motor_do(daemon)
     return 1.0 if motor is None else motor.cena.fator(estilo_ativo(daemon))
 
 
 def radio_cede_do(daemon: Any) -> Callable[[str], bool]:
-    """``uniq`` -> a ponte do rádio deste controle cede ao governador (cabo: nunca cede)."""
-
     def radio_cede(uniq: str) -> bool:
         alto_falante = getattr(daemon, "_alto_falante_subsystem", None)
         chave_de = getattr(alto_falante, "_chave_do_rumble", None)
@@ -3365,7 +3025,6 @@ def radio_cede_do(daemon: Any) -> Callable[[str], bool]:
 
 
 def atuadores_de_producao(daemon: Any) -> list[Atuador]:
-    """Os canais que o motor sabe escrever hoje."""
     from hefesto_dualsense4unix.daemon.subsystems.chegada import nota_da_unidade
 
     def ouvindo() -> bool:
@@ -3446,7 +3105,6 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
         return None if motor is None else motor.de_fora.corpo.de(uniq)
 
     def padrao_de(uniq: str) -> str | None:
-        """O padrão do perfil; sem ele, o que uma extensão pediu pela porta."""
         dele = do_perfil(uniq)
         if dele is not None:
             return dele
@@ -3636,18 +3294,15 @@ ADIANTE_S = FOLGA_DA_CONTINUA_S
 GOLPES_POR_PADRAO = 16
 DURACAO_MAXIMA_MS = 4000.0
 PADROES_POR_EXTENSAO = 32
-BPM_DE_FORA = (20.0, 240.0)
 _TRES_BITS = frozenset({0x21, 0x26})
 _FORCA_NO_BYTE_3 = frozenset({0x22, 0x25})
 
 
 def o_modo_cala_a_extensao(modo: str | None) -> bool:
-    """O modo em que o Hefesto não fala cala a extensão; a falta de jogo, não."""
     return modo is not None and not o_hefesto_fala_no_modo(modo)
 
 
 def forca_do_bloco(bloco: bytes | bytearray | None) -> int:
-    """A força de um bloco de gatilho, de 0 a 8: a maior que o modo aplica em qualquer zona."""
     if not bloco or len(bloco) < 7 or bloco[0] == 0:
         return 0
     modo = bloco[0]
@@ -3665,7 +3320,6 @@ def forca_do_bloco(bloco: bytes | bytearray | None) -> int:
 
 
 def brilho_da_luz(rgb: Sequence[Any], brilho: Any = 1.0) -> float:
-    """O brilho de uma cor: o maior componente vezes o brilho global, de 0 a 1."""
     try:
         maior = max(float(c) for c in rgb)
         fator = 1.0 if brilho is None else float(brilho)
@@ -3676,8 +3330,6 @@ def brilho_da_luz(rgb: Sequence[Any], brilho: Any = 1.0) -> float:
 
 @dataclass
 class PedidoVivo:
-    """Um pedido de fora num canal de um controle: de quem, com que força e até quando."""
-
     origem: str
     forca: float
     em: float
@@ -3690,8 +3342,6 @@ class PedidoVivo:
 
 @dataclass(frozen=True)
 class Veredito:
-    """O que o tato vivo responde a uma escrita de fora."""
-
     vale: bool
     motivo: str = ""
     vence: str | None = None
@@ -3722,7 +3372,6 @@ class PadraoDeFora:
 
 
 def padrao_de(dados: Any) -> PadraoDeFora:
-    """O padrão registrado: ``{golpes: [[inicio_ms, dura_ms, hz, amplitude]], repete}``."""
     golpes = dados.get("golpes") if isinstance(dados, Mapping) else None
     if not isinstance(golpes, list) or not 1 <= len(golpes) <= GOLPES_POR_PADRAO:
         raise ValueError(f"o padrão pede de 1 a {GOLPES_POR_PADRAO} golpes")
@@ -3749,7 +3398,6 @@ def _posicao_ms(padrao: PadraoDeFora, decorrido_ms: float, bpm: float | None) ->
 
 
 def envelope_de(padrao: PadraoDeFora, decorrido_ms: float, bpm: float | None = None) -> float:
-    """A amplitude do padrão naquele instante, de 0 a 1: o que o motor imita."""
     posicao = _posicao_ms(padrao, decorrido_ms, bpm)
     if posicao is None:
         return 0.0
@@ -3761,7 +3409,6 @@ def amostras_de(
     padrao: PadraoDeFora, de_ms: float, quantas: int, forca: float, bpm: float | None = None,
     taxa: int = TAXA_DE_FORA,
 ) -> array[float]:
-    """As amostras do padrão a partir de ``de_ms``: cada golpe é uma senoide que cai."""
     instantes = de_ms + np.arange(max(0, quantas), dtype=np.float64) * (1000.0 / taxa)
     if padrao.repete:
         periodo = max(60_000.0 / bpm if bpm else padrao.dura_ms, 1.0)
@@ -3780,7 +3427,6 @@ def amostras_de(
 
 
 def pcm_do_padrao(padrao: PadraoDeFora, volume: float, taxa: int = TAXA_DE_FORA) -> bytes:
-    """O padrão inteiro em s16 estéreo, para o alto-falante."""
     mono = amostras_de(padrao, 0.0, int(taxa * padrao.dura_ms / 1000.0), volume, taxa=taxa)
     estereo = array("h", bytes(4 * len(mono)))
     for i, amostra in enumerate(mono):
@@ -3793,9 +3439,6 @@ QUADROS_DO_FIM_DO_CORTE = 480
 
 
 class RecorteCortado:
-    """O recorte cortado em ``dura_s``, lido do original quando ele se completa: o fim apaga
-    até o silêncio, e o som mais curto que o corte fica inteiro."""
-
     def __init__(self, recorte: Any, dura_s: float) -> None:
         self._recorte = recorte
         self.instante = getattr(recorte, "instante", 0.0)
@@ -3837,18 +3480,12 @@ PEDIDOS_DO_CORPO_POR_EXTENSAO = 8
 
 @dataclass(frozen=True)
 class PedidoDoCorpo:
-    """O que uma extensão pede ao tato vivo num controle: a força do Som no corpo (0 não pede) e
-    o padrão dos motores no L2 e no R2 (``tipo`` ``None`` não pede), cada um de 0 a 1."""
-
     som_no_corpo: float = 0.0
     tipo: str | None = None
     forca_dos_motores: float = 0.0
 
 
 class PedidosDoCorpo:
-    """Os pedidos do corpo das extensões, por controle e com prazo: vale o mais forte de cada
-    parte, e o pedido que não se renova sai no prazo."""
-
     def __init__(self, relogio: Callable[[], float] = time.monotonic) -> None:
         self._relogio = relogio
         self._pedidos: dict[tuple[str, str], tuple[PedidoDoCorpo, float]] = {}
@@ -3856,7 +3493,6 @@ class PedidosDoCorpo:
         self.acordar: Callable[[], object] | None = None
 
     def em_curso(self) -> bool:
-        """Há pedido guardado, vivo ou ainda não podado: o laço não repousa."""
         with self._trava:
             return bool(self._pedidos)
 
@@ -3896,13 +3532,11 @@ class PedidosDoCorpo:
             return [(c[1], p) for c, (p, _ate) in self._pedidos.items()]
 
     def pedem(self) -> tuple[bool, bool]:
-        """``(corpo, motores)``: algum pedido vivo do Som no corpo, e algum dos motores."""
         vivos = [p for _u, p in self._vivos()]
         return (any(p.som_no_corpo > 0.0 for p in vivos),
                 any(p.tipo is not None for p in vivos))
 
     def de(self, uniq: str) -> PedidoDoCorpo | None:
-        """O pedido que vale em ``uniq``: o corpo mais forte, e o padrão do pedido mais forte."""
         alvo = norm_mac(uniq) or uniq
         dele = [p for u, p in self._vivos() if u == alvo]
         if not dele:
@@ -3923,17 +3557,11 @@ PEDIDOS_DO_ALTO_FALANTE_POR_EXTENSAO = 8
 
 @dataclass(frozen=True)
 class PedidoDoAltoFalante:
-    """O que uma extensão pede ao alto-falante: a ``fonte`` (``jogo`` ou ``tudo``) e o ``volume``
-    de 0 a 1; ``None`` não pede."""
-
     fonte: str | None = None
     volume: float | None = None
 
 
 class PedidosDoAltoFalante:
-    """Os pedidos do alto-falante, por controle e com prazo: vale o volume mais alto e a fonte
-    mais larga."""
-
     def __init__(self, relogio: Callable[[], float] = time.monotonic) -> None:
         self._relogio = relogio
         self._pedidos: dict[tuple[str, str], tuple[PedidoDoAltoFalante, float]] = {}
@@ -3982,7 +3610,6 @@ class PedidosDoAltoFalante:
             return [(c[1], p) for c, (p, _ate) in self._pedidos.items()]
 
     def valendo(self) -> dict[str, PedidoDoAltoFalante]:
-        """O que vale em cada controle com pedido vivo: a fonte mais larga e o volume mais alto."""
         saida: dict[str, PedidoDoAltoFalante] = {}
         for uniq, pedido in self._vivos():
             antes = saida.get(uniq, PedidoDoAltoFalante())
@@ -4008,12 +3635,6 @@ class ToqueDeFora:
 
 
 class FonteDeFora:
-    """A fonte de fora do tato vivo: as escritas das extensões dividem o teto dele.
-
-    Em cada canal sai o pedido mais forte, do jogo ou de uma extensão, sem soma e sem dono
-    fixo; o pedido com prazo fica vivo até ele e volta a sair quando for de novo o mais forte.
-    """
-
     def __init__(
         self,
         teto: Teto,
@@ -4067,8 +3688,6 @@ class FonteDeFora:
             self.acordar()
 
     def ociosa(self) -> bool:
-        """Nenhum pedido vivo, toque em curso, devolução esperando nem pedido do corpo: o
-        ``andar`` não tem o que fazer."""
         with self._trava:
             sem_nada = not (self._vivos or self.toques or self._devolver)
         return (sem_nada and not self.corpo.em_curso() and not self.alto_falante.em_curso()
@@ -4090,7 +3709,6 @@ class FonteDeFora:
     def rival(
         self, uniq: str, canal: str, vaga: str, origem: str, agora: float,
     ) -> tuple[str, float, float]:
-        """O mais forte do canal fora de ``origem``: ``(origem, força, desde)``."""
         melhor = (ORIGEM_DO_JOGO, float(self.do_jogo(uniq, canal, vaga)), float("-inf"))
         for pedido in self._podar((uniq, canal, vaga), agora):
             if pedido.origem != origem and pedido.forca > melhor[1]:
@@ -4123,7 +3741,6 @@ class FonteDeFora:
         ao_vencer: Callable[[], object] | None = None,
         vida_s: float = VIDA_SEM_PRAZO_S,
     ) -> Veredito:
-        """Uma escrita de fora: o modo, o mais forte em cada vaga e o teto, nesta ordem."""
         self._acordar_o_laco()
         self.contadores["pedidos"] += 1
         if o_modo_cala_a_extensao(self.modo_de(uniq)):
@@ -4191,7 +3808,6 @@ class FonteDeFora:
                 self._vivos.pop(chave, None)
 
     def esquecer(self, origem: str) -> None:
-        """A extensão que sai leva os pedidos, os padrões e os toques que eram seus."""
         self._acordar_o_laco()
         for chave in list(self._vivos):
             self.soltar(origem, chave[1], chave[0], (chave[2],))
@@ -4211,7 +3827,6 @@ class FonteDeFora:
         self, origem: str, uniq: str, lado: str, ident: str, forca: float,
         bpm: float | None, agora: float, ate_s: float | None,
     ) -> Veredito:
-        """O padrão registrado na háptica; pelo rádio sem ponte livre, no motor."""
         self._acordar_o_laco()
         padrao = self.padroes.get((origem, ident))
         if padrao is None:
@@ -4247,8 +3862,6 @@ class FonteDeFora:
         self, origem: str, uniq: str, ident: str, volume: float, agora: float,
         t: float | None = None, dura_s: float | None = None,
     ) -> Veredito:
-        """Um som curto no alto-falante: o da extensão, ou o recorte do estalo do jogo, cortado
-        no ``dura_s`` do pedido."""
         self._acordar_o_laco()
         from hefesto_dualsense4unix.integrations.transiente_do_jogo import recorte_pronto
 
@@ -4280,7 +3893,6 @@ class FonteDeFora:
         return veredito
 
     def guardar_o_estalo(self, estalo: Any) -> None:
-        """O estalo que a porta publicou: o recorte dele pode voltar ao alto-falante pelo ``t``."""
         recorte = getattr(estalo, "recorte", None)
         if recorte is not None:
             with self._trava:
@@ -4293,7 +3905,6 @@ class FonteDeFora:
         return melhor[1] if melhor is not None and melhor[0] <= JANELA_DO_ESTALO_S else None
 
     def andar(self, agora: float) -> int:
-        """O tique: os toques seguem, os prazos vencem e o pedido coberto volta se venceu."""
         escritas = 0
         for chave, toque in list(self.toques.items()):
             uniq, lado = chave
@@ -4320,8 +3931,6 @@ class FonteDeFora:
         return escritas + self._devolver_o_que_venceu() + self._acertar_o_alto_falante()
 
     def _acertar_o_alto_falante(self) -> int:
-        """O alto-falante segue o pedido vivo, e o que o perdeu volta ao que era; o controle que
-        saiu e voltou recebe o volume de novo."""
         querido = self.alto_falante.valendo()
         partes = (("fonte", self.levar_a_fonte), ("volume", self.levar_o_volume))
         feitas = 0
@@ -4411,8 +4020,6 @@ class FonteDeFora:
         return 1
 
     def _levar_nos_lados(self, uniq: str, agora: float) -> int:
-        """O envelope dos toques de ``uniq`` que o jogo tirou do PCM fino, no nível de cada motor
-        do tocador do aparelho, onde ele soma ao que o jogo toca sem apagar o rumble dele."""
         esquerdo = direito = 0
         for (dono, lado), toque in self.toques.items():
             if dono != uniq or not toque.nos_lados:
@@ -4461,7 +4068,7 @@ def _do_jogo_de_producao(daemon: Any) -> Callable[[str, str, str], float]:
             alvo = norm_mac(uniq)
             entrada = next((v for k, v in entradas.items() if norm_mac(k) == alvo), None) if (
                 isinstance(entradas, dict) and alvo is not None) else None
-            nivel = getattr(getattr(entrada, "envelope", None), "ultimo", None)  # (noqa-acento)
+            nivel = getattr(getattr(entrada, "envelope", None), "ultimo", None)
             if not nivel:
                 return 0.0
             return float(nivel[0] if vaga == LADO_ESQUERDO else nivel[1])
@@ -4471,8 +4078,6 @@ def _do_jogo_de_producao(daemon: Any) -> Callable[[str, str, str], float]:
 
 
 def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
-    """A fonte de fora com os olhos e as mãos do daemon: o modo, o jogo, o rádio e as saídas."""
-
     def modo_de(uniq: str) -> str | None:
         alvo = norm_mac(uniq)
         controle = next((c for c in controles_do_daemon(daemon) if norm_mac(c.uniq) == alvo), None)
@@ -4589,7 +4194,6 @@ def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
 
 
 def _o_que_cala_o_corpo(uniq: str, estado: EstadoDoCanal) -> str | None:
-    """Por que quem escolheu o corpo não recebe; o modo que cala não é recusa: nada toca ali."""
     if _o_modo_cala_o_motor(estado):
         return None
     if not decidir(CANAL_HAPTICA, estado):
@@ -4598,7 +4202,6 @@ def _o_que_cala_o_corpo(uniq: str, estado: EstadoDoCanal) -> str | None:
 
 
 def cor_do_plastico_de(daemon: Any, uniq: str) -> str | None:
-    """O nome da cor do plástico de ``uniq``; ``None`` quando a fábrica ainda não disse."""
     ler = getattr(getattr(daemon, "identity_registry", None), "identidade_de_fabrica", None)
     if not callable(ler):
         return None
@@ -4606,7 +4209,6 @@ def cor_do_plastico_de(daemon: Any, uniq: str) -> str | None:
 
 
 def subida_ao_store(daemon: Any) -> Callable[[str, int], object]:
-    """Quem leva a conta do minuto ao ``store``; sem ``store``, nada sobe."""
     subir = getattr(getattr(daemon, "store", None), "bump", None)
     return subir if callable(subir) else lambda _chave, _delta: None
 
@@ -4617,8 +4219,6 @@ def motor_do(daemon: Any) -> TatoVivo | None:
 
 
 class Passo:
-    """Um tique do laço de produção, separado para se testar com relógio injetado."""
-
     def __init__(self, daemon: Any, motor: TatoVivo) -> None:
         self.daemon = daemon
         self.motor = motor
@@ -4649,11 +4249,9 @@ class Passo:
             self._a_ponte_atrasou, self._pede_ponte)
 
     def _pede_ponte(self, uniq: str) -> bool:
-        """Pro e 8BitDo não têm voice-coil: neles o motor é o regime."""
         return uniq not in self._externos
 
     def _a_ponte_atrasou(self, uniq: str, ha_s: float) -> None:
-        """O regime é a ponte de pé: passou do prazo, o diário diz com o motivo do dono."""
         por_que = getattr(
             getattr(self.daemon, "_alto_falante_subsystem", None), "por_que_sem_ponte", None)
         logger.warning(
@@ -4661,7 +4259,6 @@ class Passo:
             ha_s=round(ha_s), motivo=por_que(uniq) if callable(por_que) else None)
 
     def som_assinado(self) -> bool:
-        """Uma extensão assina o som do jogo pela porta."""
         return tem_assinante(getattr(self.daemon, "bus", None), EventTopic.JOGO_SOM)
 
     def _o_tato_quer_o_som(self) -> bool:
@@ -4671,7 +4268,6 @@ class Passo:
         return not self._o_tato_quer_o_som() and self.som_assinado()
 
     def ouvido_quer(self) -> bool:
-        """O ouvido grava com jogo aberto quando o tato vivo pede o som ou a porta o assina."""
         return (self._o_tato_quer_o_som() or self.som_assinado()) and self.jogo
 
     def _ver_o_jogo_do_ouvido(self) -> None:
@@ -4709,7 +4305,6 @@ class Passo:
         return self.receita_vigente
 
     def _com_os_pedidos(self, receita: Receita, agora: float | None = None) -> Receita:
-        """A receita com os pedidos das extensões e da prova do padrão por cima do perfil."""
         if agora is not None and self.motor.prova_no_ar(agora):
             receita = replace(receita, padroes_escolhidos=True)
         corpo, motores = self.motor.de_fora.corpo.pedem()
@@ -4722,8 +4317,6 @@ class Passo:
             padroes_escolhidos=receita.padroes_escolhidos or motores)
 
     def alimentar_o_corpo(self, pcm: bytes) -> None:
-        """Chamado na thread do ouvido: o PCM do jogo vira o grave, se alguém o quer, e a energia
-        do som vai à intensidade da cena."""
         self.diario_do_corpo.somar_o_pcm(len(pcm))
         if self._som_so_da_porta():
             return
@@ -4737,7 +4330,6 @@ class Passo:
         self, receita: Receita, uniqs: Sequence[str],
         estado_de: Callable[[str], EstadoDoCanal | None],
     ) -> None:
-        """O grave do jogo vai a cada controle que escolheu o Som no corpo e onde o jogo cala."""
         pedacos = []
         while self._corpo:
             try:
@@ -4792,7 +4384,6 @@ class Passo:
         self, uniqs: Sequence[str], estado_de: Callable[[str], EstadoDoCanal | None],
         donos: Sequence[str],
     ) -> dict[str, float]:
-        """A força do Som no corpo que uma extensão pediu em cada controle, onde o jogo cala."""
         fora: dict[str, float] = {}
         for uniq in uniqs:
             pedido = self.motor.de_fora.corpo.de(uniq) if uniq not in donos else None
@@ -4807,19 +4398,15 @@ class Passo:
         return fora
 
     def _sob_o_teto(self, uniq: str, amostras: Any, forca: float) -> Any:
-        """O corpo de ``uniq`` sob o teto dele, na ``forca`` da cena: o susto sai no teto e solta
-        devagar."""
         teto = self._tetos_do_corpo.setdefault(uniq, formas_de_haptica.TetoDoCorpo())
         meu = teto.passar(amostras)
         return meu if forca == 1.0 else array("f", [x * forca for x in meu])
 
     def _cair_pelo_motor(self, uniq: str, amostras: Any, desfecho: Any, com_sinal: bool) -> None:
-        """O tocador segue acordando a ponte; a queda ouve quem pode sentir pelo motor."""
         if com_sinal and getattr(desfecho, "motivo", None) not in RECUSAS_SEM_QUEDA:
             self.queda_do_corpo.ouvir(uniq, amostras, self._agora_da_continua)
 
     def _ler_a_lista_do_steam_input(self) -> None:
-        """A lista só importa com o Modo Nativo ligado, e o disco fica fora do tique."""
         nativo = getattr(self.daemon, "is_native_mode", None)
         if not callable(nativo) or not nativo():
             return
@@ -4828,7 +4415,6 @@ class Passo:
         self.motor.steam_input = frozenset(steam_input_appids())
 
     def _recusar(self, uniq: str, motivo: str) -> None:
-        """Pro e 8BitDo não têm voice-coil: ali nada toca, e isso não é recusa."""
         if uniq not in self._externos:
             self.diario_do_corpo.recusado(uniq, motivo)
 
@@ -4843,7 +4429,6 @@ class Passo:
         return desfecho
 
     def andar_o_diario(self, agora: float) -> None:
-        """O passo do diário do corpo, chamado fora do tique: a falha fica neste passo."""
         try:
             self._ler_a_lista_do_steam_input()
             ouvido = self.motor.ouvido
@@ -4858,7 +4443,6 @@ class Passo:
         self, receita: Receita, controles: Sequence[Controle], jogo: bool,
         estado_de: Callable[[str], EstadoDoCanal | None], agora: float,
     ) -> None:
-        """Onde o jogo cala e a pessoa joga, o som do jogo acorda; o rumble o cala no tique."""
         if not receita.som_quando_o_jogo_cala:
             self.motor.acordados_pelo_som = self._corpo_discreto = frozenset()
             return
@@ -4885,7 +4469,6 @@ class Passo:
         self, chave: str, uniqs: Sequence[str],
         estado_de: Callable[[str], EstadoDoCanal | None],
     ) -> list[str]:
-        """Os controles onde esta forma contínua toca agora: o jogo cala o canal, sem economia."""
         donos = []
         for uniq in uniqs:
             estado = estado_de(uniq)
@@ -4897,11 +4480,6 @@ class Passo:
         return donos
 
     def _amostras_devidas(self, chave: str, agora: float) -> int:
-        """Quantas amostras cabem desde o último pedaço desta forma.
-
-        No máximo :data:`FOLGA_DA_CONTINUA_S` (o alvo da fila do tocador): o tempo de um
-        soluço o tocador já tocou em silêncio, e repô-lo só atrasaria o corpo.
-        """
         antes = self._continua_em.get(chave)
         self._continua_em[chave] = agora
         decorrido = (
@@ -4918,7 +4496,6 @@ class Passo:
         self, receita: Receita, uniqs: Sequence[str],
         estado_de: Callable[[str], EstadoDoCanal | None],
     ) -> None:
-        """Os grãos finos e rápidos, sem parar, onde o controle tem o Grão e o jogo cala o canal."""
         donos = (self._donos_da_continua(formas_de_haptica.GRAO, uniqs, estado_de)
                  if receita.grao_escolhido else [])
         for uniq in [u for u in self._graos if u not in donos]:
@@ -4936,7 +4513,6 @@ class Passo:
         estado_de: Callable[[str], EstadoDoCanal | None],
         vpad_de: Callable[[str], Any],
     ) -> None:
-        """O zumbido que sobe e arrasta com o rumble do jogo; sem rumble, mudo."""
         donos = (self._donos_da_continua(formas_de_haptica.MOTOR_DE_EPOCA, uniqs, estado_de)
                  if receita.motor_de_epoca_escolhido else [])
         for uniq in [u for u in self._motores_de_epoca if u not in donos]:
@@ -4959,7 +4535,6 @@ class Passo:
                 uniq, gerador.gerar(n, nivel), formas_de_haptica.MOTOR_DE_EPOCA)
 
     def __call__(self, agora: float) -> int:
-        """A volta dos acessórios anda a cada tique; o resto é da receita."""
         volta = self.motor.volta
         da_volta = volta.tique(agora) if volta is not None else 0
         da_receita = self._da_receita(agora)
@@ -5015,7 +4590,6 @@ class Passo:
         return escritas
 
     def _anotar_o_disparo(self, controle: Controle) -> None:
-        """O status do Disparo de cada lado vai ao motor; sem report, o lado não tem status."""
         for lado, valor in zip(
                 (LADO_ESQUERDO, LADO_DIREITO), controle.estado_gatilho or (None, None),
                 strict=True):
@@ -5025,20 +4599,14 @@ class Passo:
                 self.motor.disparo[(controle.uniq, lado)] = valor
 
     def assinatura_do_repouso(self) -> tuple[object, ...]:
-        """O que, mudando, tira o laço do repouso sem passar por pedido nem gesto: a sessão nova
-        da extensão, o som do jogo assinado, o perfil ativo, os controles da mesa e a vista lida do
-        perfil (o modo de cada seção, que a receita não carrega)."""
         return (
             extensoes_vivas_do(self.daemon), self.som_assinado(),
             _nome_do_perfil_ativo(self.daemon), quem_esta_na_mesa(self.daemon), _VISTA_LIDA)
 
     def reler_no_proximo_tique(self) -> None:
-        """Quem acorda do repouso relê a receita e a vista na hora, sem esperar o período."""
         self._lida_em = float("-inf")
 
     def ocioso(self) -> bool:
-        """Nenhum consumidor com algo a tocar: a receita desligada, nenhum som assinado, a fonte
-        de fora e a volta dos acessórios sem trabalho. O laço repousa."""
         return (
             not self.motor.ligado
             and not self.som_assinado()
@@ -5047,7 +4615,6 @@ class Passo:
         )
 
     def tique_do_laco(self, agora: float) -> int:
-        """O tique do laço de 60 Hz: o que falha num tique fica no log, e o seguinte vem."""
         try:
             return self(agora)
         except Exception as falha:
@@ -5055,7 +4622,6 @@ class Passo:
             return 0
 
     def _sessao_ha_s(self, controle: Controle, agora: float) -> float | None:
-        """A idade da sessão aberta, vista abrir por este passo; ``None`` se não se viu."""
         aberta = bool(getattr(controle.vpad, "game_open", False))
         if not aberta:
             self._aberta_em[controle.uniq] = agora
@@ -5066,7 +4632,6 @@ class Passo:
         return None if desde is None else max(0.0, agora - desde)
 
     def _ouvir_o_jogo(self, receita: Receita, controles: Sequence[Controle]) -> None:
-        """Sobe o ouvido quando a receita pede o som, e leva cada estalo a quem atirou."""
         ouvido = self.motor.ouvido
         if ouvido is None:
             return
@@ -5089,9 +4654,6 @@ class Passo:
 
 
 class AvisoPorMinuto:
-    """A falha que se repete diz uma linha de aviso por minuto, com quantas vezes se repetiu
-    desde a última linha."""
-
     def __init__(
         self, relogio: Callable[[], float] = time.monotonic,
         intervalo_s: float = INTERVALO_DO_AVISO_S,
@@ -5101,8 +4663,6 @@ class AvisoPorMinuto:
         self._vistas: dict[tuple[str, str], tuple[float, int]] = {}
 
     def dizer(self, evento: str, falha: BaseException | None = None, **campos: Any) -> bool:
-        """Grava o aviso com a pilha, dentro do ``except``; ``False`` quando a mesma falha já
-        falou há menos de um intervalo."""
         agora = self._relogio()
         chave = (evento, type(falha).__name__ if falha is not None else "")
         visto = self._vistas.get(chave)
@@ -5117,20 +4677,17 @@ class AvisoPorMinuto:
 
 
 def _volta_em_curso(volta: Any) -> bool:
-    """A volta dos acessórios tem toque, medidor ou pulso a andar."""
     return volta is not None and any(
         getattr(volta, nome, None) for nome in ("_toques", "_medidores", "_pulsos"))
 
 
 def refazer_o_destino_do_ouvido(daemon: DaemonProtocol, destino: str) -> bool:
-    """O ouvido pede ao dono dos nós de som que refaça o destino preso do som do jogo."""
     refazer = getattr(
         getattr(daemon, "_alto_falante_subsystem", None), "refazer_o_no_do_destino", None)
     return bool(callable(refazer) and refazer(destino) is True)
 
 
 def _acordar_com(fila: asyncio.Queue[Any], acordar: Callable[[], object]) -> None:
-    """Quem põe na fila acorda o laço: o que chega num repouso não espera o passo seguinte."""
     original = fila.put_nowait
 
     def colocar(item: Any) -> None:
@@ -5141,7 +4698,6 @@ def _acordar_com(fila: asyncio.Queue[Any], acordar: Callable[[], object]) -> Non
 
 
 async def _diario_do_corpo_loop(daemon: DaemonProtocol, passo: Passo) -> None:
-    """A linha do minuto, fora do tique: quem escreve no diário não segura o laço de 60 Hz."""
     while not daemon._is_stopping():
         await asyncio.sleep(PASSO_DO_DIARIO_S)
         await asyncio.to_thread(passo.andar_o_diario, time.monotonic())
@@ -5231,7 +4787,6 @@ FOLGA_DA_PROVA_S = 0.5
 
 
 def provar_o_padrao(daemon: Any, uniq: str, agora: float | None = None) -> dict[str, Any]:
-    """`rumble.padrao.provar`: o «Do estilo» toca uma vez no gatilho, pelo atuador do jogo."""
     motor = motor_do(daemon)
     if motor is None:
         return {"status": "sem_motor", "uniq": uniq}
@@ -5260,11 +4815,10 @@ def provar_o_padrao(daemon: Any, uniq: str, agora: float | None = None) -> dict[
     do_ritmo = _lados_do_ritmo(motor.armas_do_gatilho.de, controle.uniq) if (
         isinstance(estilo, str) and chave_do_catalogo(estilo) in ESTILOS_DE_RAJADA) else ()
     lados = padroes_de_vibracao.lados_do_padrao(padrao, estilo, do_ritmo)
-    return {"status": "ok", "uniq": uniq, "padrao": padrao, "lados": list(lados)}  # (noqa-acento)
+    return {"status": "ok", "uniq": uniq, "padrao": padrao, "lados": list(lados)}
 
 
 def start_tato_vivo(daemon: DaemonProtocol) -> None:
-    """Sobe o motor do tato vivo. Desligado pela receita, o laço só lê o perfil."""
     from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import volta_de_producao
 
     motor = TatoVivo(atuadores_de_producao(daemon))
@@ -5284,10 +4838,6 @@ PREFIXO_DA_FONTE_DE_FORA = "fonte_de_fora."
 
 
 class SubidaDaFonteDeFora:
-    """Leva ao ``store`` o que as extensões pediram ao serviço (os contadores da
-    :class:`FonteDeFora`), pela diferença desde a última subida; o doctor lê dali. Só números:
-    nenhum aparelho, nenhum endereço."""
-
     def __init__(self, fonte: FonteDeFora, subir: Callable[[str, int], object]) -> None:
         self._fonte = fonte
         self._subir = subir
@@ -5302,7 +4852,6 @@ class SubidaDaFonteDeFora:
 
 
 def andar_a_fonte_de_fora(daemon: Any, motor: TatoVivo, agora: float) -> Any:
-    """Um passo da fonte de fora e a subida da sua conta ao ``store``."""
     resultado = motor.de_fora.andar(agora)
     subida = motor.__dict__.get("_subida_da_fonte_de_fora")
     if subida is None:

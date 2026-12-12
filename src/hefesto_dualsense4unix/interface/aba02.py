@@ -343,12 +343,6 @@ QUANTOS_NA_MESA = _POR_EXTENSO[len(MESA)]
 
 
 def num(v):
-    """O NÚMERO NA VÍRGULA, que é como esta janela escreve.
-
-    O f-string do Python escreve ponto, e a legenda já dizia "13,7 px" e "115,8"
-    à mão duas linhas adiante: medida nova interpolada saía `246.6` no meio de
-    uma frase em português, com as duas grafias na mesma tela.
-    """
     return f"{v:.1f}".replace(".", ",").removesuffix(",0")
 
 
@@ -361,7 +355,6 @@ def grade(apertados):
     return "\n".join(um(n) for n, _ in GL16)
 
 def onda(vals, mudo=None, lado=""):
-    """O medidor de nível. Piso de 16%: com o microfone mudo os valores caem a 4-6%"""
     if not lado:
         return ('<span class="onda' + (' mudo' if mudo else '') + '">'
                 + "".join(f'<i style="height:{max(v, 16)}%"></i>' for v in vals)
@@ -383,13 +376,6 @@ def onda(vals, mudo=None, lado=""):
 
 
 def luz_do_jogador(c):
-    """A cor da barra de luz, VINDA DO PRODUTO.
-
-    Era um hex digitado por card (`#ff2d6f`, `#3ba7e8`), e o produto tem a tabela
-    canônica de cor por jogador em `core/led_control.py::player_slot_color` — a
-    mesma que `monta.PADRAO_JOGADOR` já usa para as cinco lâmpadas. Digitar aqui
-    seria inventar uma segunda verdade sobre o que o produto acende.
-    """
     return tom_da_casa("#%02X%02X%02X" % player_slot_color(c["jogador"]))
 
 
@@ -415,13 +401,6 @@ ROTULO_DA_MIRA_VIRTUAL = "Analógico virtual"
 
 
 def chip_da_inclinacao(destino, aceso=False):
-    """O «Mira virtual» embaixo do nome de UM analógico — o lado.
-
-    O aceso é o `mira-lado` (o lado do analógico virtual, `a02_controles.lado_aceso`) e o
-    clique é o gesto `analogico-lado`: no apagado liga o lado, no aceso desliga a mira. O invólucro
-    `inclinacao-parada` é a pausa do controle parado (29/09/2026): o daemon diz
-    `parada` no bloco `mira`, e o chip aceso fica meio apagado.
-    """
     return (f'<span class="pausa-da-inclinacao" data-campo="inclinacao-parada" '
             f'data-hef-alvo="classe" data-hef-classe="parada" '
             f'data-hef-quando="{INCLINACAO_PARADA}">'
@@ -435,11 +414,6 @@ def chip_da_inclinacao(destino, aceso=False):
 
 
 def sensores_da_peca(c):
-    """OS DOIS INTERRUPTORES DE SENSOR, UM PAR POR CONTROLE.
-
-    O chip «Analógico virtual» saiu daqui no todo (15/10/2026): a mira virtual mora embaixo de
-    cada analógico, e o botão de lá liga e desliga.
-    """
     return f'''          <span class="sensores-peca" data-campo="mira-fora" data-hef-alvo="classe" data-hef-classe="sem-mira" data-hef-quando="{MIRA_NO_NATIVO}">
             <span class="dica-do-giro" data-campo="giro-dica" data-hef-alvo="atributo" data-hef-atributo="data-dica" data-dica="{DICA_DO_GIRO}"><button class="sw" data-gesto="sensor" data-sensor="giroscopio" data-campo="giro-ligado" data-hef-alvo="classe" data-hef-classe="off" data-hef-quando="DESLIGADO"><span class="p"></span>Giroscópio</button></span>
             <button class="sw" data-gesto="sensor" data-sensor="acelerometro" data-campo="accel-ligado" data-hef-alvo="classe" data-hef-classe="off" data-hef-quando="DESLIGADO" data-dica="O jogo recebe a inclinação e o chacoalhar"><span class="p"></span>Acelerômetro</button>
@@ -447,58 +421,6 @@ def sensores_da_peca(c):
 
 
 def identidade(c, *, bat, carga=None, meio="", com_mascara=True):
-    """A LINHA DE IDENTIDADE, e é UMA SÓ.
-
-    Sai daqui a linha das quatro caixas — a do controle aberto e a dos fechados,
-    que agora são o MESMO elemento. `meio` é o que só a linha fechada mostra: o
-    estado que a linha resume porque o card aberto mostra por extenso.
-
-    O RÓTULO SAI DE `monta.rotulo(c)`, e a MÁSCARA de `c["mascara"]`. Os dois
-    eram montados/digitados aqui, e os dois já tinham divergido:
-      · o rótulo vinha partido em dois `<span>` com o mesmo separador do chip por
-        COINCIDÊNCIA, não por construção — a quinta gramática da mesma janela;
-      · a máscara vinha do dicionário `ESTADO` deste arquivo, uma segunda cópia
-        da que a Jogar mostra. Medido em 28/08: a Jogar dizia que o P2 era
-        DualSense e o P3 Xbox 360, e esta aba dizia o contrário, **na mesma
-        sessão**. Não é o valor que se corrige — é o segundo lugar que some.
-    A caixa alta, se um dia for pedida, é `text-transform` no `.card-nome`:
-    escrever em maiúscula no HTML tira de quem lê a chance de copiar o nome do
-    plástico.
-
-    O QUE SAIU DAQUI EM 28/08, E POR QUE SÓ DUAS DAS TRÊS CITADAS.
-    Decisão de produto: com o espaço apertado, saem Giroscópio, Hefesto e Vê
-    como — e o espaço apertou mesmo, porque os dois
-    interruptores de sensor desceram para esta linha. Saíram as duas LEITURAS:
-    `Hefesto on` (71px, e dizia a mesma coisa nas quatro linhas) e
-    `Giroscópio NNN Hz` (114,6px no cabo, 148,1 no rádio — o número vive agora
-    no `title` do interruptor, ver `sensores_da_peca`).
-    O `vê como` FICOU, e a razão não é gosto: a decisão de produto do dia anterior,
-    registrada em `resumo_fechado`, diz que *"a linha fechada mantém o resumo de
-    hoje — máscara, microfone, bateria"*, e máscara é justamente o `vê como`.
-    São duas frases de produto em sentidos opostos; quem executa RELATA em vez de
-    escolher calado — e a conta dispensou a escolha: sem as duas leituras os dois
-    botões couberam com folga em todas as linhas, com o número na legenda.
-    E o que ENTROU não é o que o usuário mandou tirar: o que sai é a LEITURA
-    `Giroscópio 250 Hz`, o que entra é o INTERRUPTOR de giroscópio. São coisas
-    diferentes com a mesma palavra, e confundi-las apaga o que o usuário acabou de
-    pedir.
-
-    E A FORMA É A `curta`, não a `completa`, por duas razões que apontam para o
-    mesmo lado:
-      1) É A DECISÃO DE PRODUTO. O `topo.html` a registra: a ordem nasceu em 26/08 com
-         a marca na frente e saiu em 27/08 — *"tira o Sony das outras
-         abas também"* —, porque a marca se repetia em cada card e em cada chip
-         sem separar um controle do outro. `player • plástico • transporte` é o
-         que resta, e é o mesmo texto do chip da fita.
-      2) AQUI APERTA, e o número diz quanto. Esta linha é a mais cheia da aba:
-         nome · vê como · microfone · os dois sensores · bateria. Medido
-         em 28/08 na janela da régua (1260), a linha FECHADA do P3 — o nome mais
-         longo da mesa, `Galactic Purple` — passava da moldura por **1px** com a
-         forma completa. Um pixel de folga não é folga: bastou o rótulo virar uma
-         fonte só, sem a metade esmaecida que o encolhia, para a barra de bateria
-         vazar **4,3px** e a régua reprovar. Com a curta sobram ~101px, que é o
-         que aguenta um plástico de nome mais comprido — e o CSV tem 28.
-    """
     via_na_tela = palavra_do_transporte(c.get("transporte"))
     n_com_endereco = numero_do_jogador(c["jogador"])
     com_endereco = {
@@ -517,7 +439,6 @@ def identidade(c, *, bat, carga=None, meio="", com_mascara=True):
 
 
 def resumo_fechado(mic_mudo):
-    """O QUE A LINHA FECHADA ACRESCENTA, e é um só: o microfone."""
     porque = ("Microfone calado: a luz vermelha do controle está apagada."
               if mic_mudo else "Capturando: o som que entra por este controle chega ao PC.")
     return (f'<span class="div so-fechado">·</span>\n'
@@ -531,7 +452,6 @@ SELO_SOM_ATIVO = mesa_viva.selo_do_alto_falante(False, True)
 
 ATRIBUTO_DA_LUZ_DO_MIC = "data-mic-luz"
 MIC_RETORNO = mesa_viva.BOTAO_MIC_RETORNO
-
 
 
 _RAIO = ('<svg class="g-raio" viewBox="0 0 24 24" width="11" height="11"'
@@ -560,7 +480,6 @@ GLIFOS_DA_CARGA = _RAIO + _CHEIO + _ATENCAO
 
 
 def selo_da_carga(estado):
-    """O ícone do estado de carga, com o nome acessível no `title`."""
     palavra = carga_na_tela(estado)
     titulo = f' title="{palavra}"' if palavra else ""
     marca = f' data-carga="{palavra}"' if palavra else ""
@@ -588,7 +507,6 @@ ALTO_SVG = ('<svg viewBox="0 0 24 24" width="9" height="9" aria-hidden="true"'
 
 
 def selo_do_microfone(mic_mudo, *, estilo=""):
-    """O selo ATIVO/MUDO/— com COR e ÍCONE, decisão de 03/09/2026."""
     return (f'<span class="selo-ativo{"" if mic_mudo else " on"}"{estilo}'
             f' data-campo="mic-selo" data-hef-alvo="classe" data-hef-classe="on"'
             f' data-hef-quando="{SELO_ATIVO}"'
@@ -620,22 +538,6 @@ DICA_ALTO_PADRAO = "Volume do jogo, sem ajuste"
 
 
 def linha_de_volume(campo, razao=""):
-    """A abertura da `<div class="vol">` do bloco, com o endereço da recusa.
-
-    **O CINZA NÃO NASCE NO BOTÃO, E A RAZÃO É O MECANISMO.** Um botão da linha já
-    usa o seu único par alvo/campo para dizer o estado dele, e um elemento aceita UM
-    alvo — não há como o mesmo botão receber também a classe `apagado`. Então quem
-    recebe o endereço é a LINHA: o alvo `atributo` põe `data-porque` ali quando há razão e o
-    REMOVE quando não há (o ramo `vazio || t === '—'` do piloto), e o CSS
-    apaga o botão de dentro. É a mesma forma do `data-apagado` das molduras de
-    som desta aba, e existe pelo mesmo motivo: um campo que diz duas coisas.
-
-    **UM CAMPO PARA A LINHA E PARA A DICA.** Os dois elementos levam o MESMO
-    `data-campo`, e o `achar()` do piloto os visita com o mesmo valor no mesmo
-    tique — não há caminho no código em que o botão fique cinza sem razão, nem
-    razão sem botão cinza. É a lei da peça da ONDA0-F, aplicada com outra
-    classe.
-    """
     porque = f' data-porque="{razao}"' if razao else ""
     dica = f' data-dica="{razao}"' if razao else ""
     return (f'<div class="porque-dica" data-campo="{campo}" data-hef-alvo="atributo"'
@@ -645,7 +547,6 @@ def linha_de_volume(campo, razao=""):
 
 
 def sufixo_do_canal(c):
-    """O CHIP do canal no rótulo da moldura, na cena aprovada."""
     na_mesa = bool(c.get("conectado", True))
     palavra = (mesa_viva.selo_do_alto_falante(False, True) if na_mesa
                else NADA_A_DIZER)
@@ -660,15 +561,12 @@ def sufixo_do_canal(c):
             f' data-hef-alvo="html">{palavra}</span></span></span>')
 
 
-
 ROTULO_VOL_MIC = "Volume do microfone deste controle"
 DICA_VOL_MIC = "Quanto do microfone chega ao PC"
 ROTULO_VOL_ALTO = "Volume do alto-falante deste controle"
 DICA_VOL_ALTO = "Volume do alto-falante deste controle"
 
 ROTULO_LINHA_VOLUME = "Volume"
-
-VAO_DO_MIC_MAXIMO = 2
 
 
 def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
@@ -677,50 +575,6 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
           mic_posse=False, tocando=True,
           accel=None, conectado=True,
           no_jogo=None, com_mascara=True):
-    """Uma caixa de controle, a partir do ITEM DA MESA — nunca de um nome digitado.
-
-    É UMA função para as duas formas, porque agora é uma caixa só: o rádio diz
-    se a linha está aberta (card) ou fechada (linha), e o CSS faz o resto. Do `c`
-    saem a identidade inteira: o plástico (`cor_da_zona`, lido do desenho), o
-    número do jogador, o transporte e o rótulo. O que entra por argumento é só o
-    ESTADO — o que este controle está fazendo agora.
-
-    E É UMA SÓ PARA O LUGAR CHEIO E PARA O VAZIO — 07/09/2026,
-    CONTROLES-O-LUGAR-VAZIO-TEM-ENDERECO-01.
-
-    O QUE VEIO CURAR, medido no ensaio com os QUATRO DualSense ligados:
-    o daemon publicava quatro controles, a carga chegava com
-    `colunas = ['p1','p2','p3','p4']` e a tela mostrava DOIS. Os outros dois
-    diziam `P3 · Desconectado` com travessão em tudo, para sempre. A causa era
-    estrutural: havia um `lugar_vazio()` à parte que emitia um cartão **sem um
-    único `data-campo` por dentro**, e o passo 2 do piloto
-    (`hefesto_vivo.py`) procura `data-campo` DENTRO do bloco daquele
-    `data-controle` — sem endereço, o dado chegava e não tinha onde pousar.
-    O passo `1c` tirava o `off` do lugar que ganhava dono, e o que aparecia
-    embaixo era um cartão oco.
-
-    DOIS RAMOS QUE DUPLICAM ESTRUTURA FOI O QUE PRODUZIU O DEFEITO: o cheio
-    ganhou 101 endereços em quinze levas e o vazio ficou com zero — um
-    envelheceu sem o outro, calado. Agora é UMA função, e `conectado` decide
-    **só duas coisas**:
-
-      (a) a CLASSE e o ATRIBUTO — `off` e `data-conectado="nao"`, que são as
-          MESMAS marcas que o piloto escreve e tira (passos `1b` e `1c`);
-      (b) o TEXTO inicial de cada campo, que vira travessão por
-          `_so_o_travessao` — a mesma conta que
-          `pacotes.apagar_os_lugares_sem_dono` aplica na tela viva.
-
-    A ESTRUTURA É IDÊNTICA NOS QUATRO. É isso que faz o cartão vazio virar um
-    cartão de verdade no instante em que o controle chega, sem recarregar a
-    página — e é o que a auto-checagem nova (`_conferir`, item 5) passou a
-    exigir dos quatro lugares.
-
-    O QUE O LUGAR VAZIO NÃO LEVA são as duas coisas que ele não TEM: a cor do
-    plástico lida do aparelho e a posição do dedo. Sem as duas o `--plastico` cai
-    no PISO da folha (`PISO_DO_PLASTICO`) e o pontinho no REPOUSO da regra da
-    posição (`REGRA_DAS_POSICOES`), e a âncora de `cor_do_plastico_por_regra`
-    continua contando exatamente os conectados.
-    """
     plastico = cor_da_zona(c["cor"])
     luz = luz_do_jogador(c)
     rid = f'c-{c["pref"]}'
@@ -729,11 +583,9 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
     casca = f' style="--plastico:{plastico}"' if conectado else ""
 
     def onde_esta(x, y, quebra=""):
-        """O exemplo do DESENHO para um pontinho — nada, no lugar sem controle."""
         return f'{quebra} style="--hef-x:{x}%;--hef-y:{y}%"' if conectado else ""
 
     def anel(alvo, xy):
-        """O anel do jogo de UM analógico: aceso e cravado só onde o exemplo o põe."""
         lugar = onde_esta(pos(xy[0]), pos(xy[1])) if xy is not None else ""
         on = " on" if lugar else ""
         return (f'<span data-campo="{CAMPOS_DO_JOGO[alvo]}" data-hef-alvo="posicao"{lugar}>'
@@ -905,43 +757,6 @@ _O_CLASS = re.compile(r"\sclass=\"([^\"]*)\"")
 
 
 def _so_o_travessao(html_do_card: str) -> str:
-    """Troca por travessão o TEXTO de todo endereço do cartão de um lugar vazio.
-
-    É A MESMA CONTA QUE O PRODUTO FAZ, e não uma segunda:
-    `pacotes.apagar_os_lugares_sem_dono` escreve `TRAVESSAO` em toda chave de um
-    lugar sem dono, e o `escrever()` do piloto leva isso ao texto de cada
-    elemento. Aqui a função roda uma vez, no gerador, para que a página PARADA nasça
-    dizendo o mesmo que a página viva diz no primeiro tique — que é a diferença
-    entre o desenho e o produto se conferirem ou divergirem calados.
-
-    SÃO TRÊS ALVOS, e são os três em que o travessão MUDA alguma coisa —
-    lidos um a um no `escrever()` do `hefesto_vivo.py`, nunca supostos:
-
-      · `texto` — o padrão, sem `data-hef-alvo`. Vira `—`.
-      · `atributo` — o ramo `if(vazio || t === '—')` REMOVE o atributo. Aqui ele
-        sai do desenho pelo mesmo motivo: um
-        `aria-label` com a frase do giroscópio num assento sem
-        controle é o desenho AFIRMANDO o que não existe, e é a mesma família da
-        barra de bateria a 64% que a folha veio matar em 03/09.
-      · `classe` — `aceso = (quando ? t === quando : ligado(t))`, e `—` não é
-        nenhum dos dois: o piloto APAGA a classe. Sem isto o assento vazio
-        nasceria com o `on` do mockup — o botão Círculo apertado, o selo
-        `ATIVO` verde do microfone, o `Sons do jogo` aceso —, que é *meio
-        aceso*, e meio aceso é pior que aceso: quem olha lê a cor antes de ler o
-        campo. Era a razão da folha de 03/09, aplicada às classes.
-
-    OS SEIS RESTANTES NÃO SÃO TOCADOS, e o critério é o do dono
-    (`pacotes.ALVOS_QUE_O_TRAVESSAO_NAO_ATENDE`): largura, altura, cor, valor,
-    html e plástico não aceitam travessão — escrevê-lo ali produziria
-    `style.width = '—%'`, que o CSSOM descarta CALADO e deixa o pixel do mockup
-    de pé. Quem apaga esses é a folha, pelas regras
-    `.ctl[data-conectado="nao"]` que já existem desde 03/09/2026.
-
-    A AUTO-CHECAGEM É O QUE FAZ ISTO NÃO ENVELHECER: `[^<]*` casa só a folha, e
-    um endereço de texto que ganhasse um filho de elemento sairia da conta SEM
-    UM AVISO — a família de defeito que este arquivo inteiro veio curar. Por
-    isso os dois números são comparados, e a divergência é erro.
-    """
     trocados = 0
 
     def trocar(m: "re.Match[str]") -> str:
@@ -1044,7 +859,6 @@ ESTADO = {
 _VAZIO = "—"
 
 def _a_mascara(mascara):
-    """O que o jogo vê deste controle, na linha da Controles; a Jogar mostra o modo uma vez só."""
     return (f'          <span class="div">·</span>\n'
             f'          <span><b data-campo="mascara">'
             f'{mascara}</b></span>')
@@ -1076,7 +890,6 @@ VAO_DEPOIS_P3 = 108
 VAO_DEPOIS_P1 = 270.8
 CUSTO_HEFESTO_ON = 91.7
 CUSTO_GIRO_RAJADAS = 168.8
-CUSTO_VE_COMO_P3 = 144.6
 EMPILHADOS = len(MESA) * ALTURA_DO_CARD + (len(MESA) - 1) * 14
 
 PARA_O_CARD = (VISIVEL - PAD_DO_CORPO - FECHADOS * ALTURA_FECHADA
@@ -1101,11 +914,6 @@ _CHIPS = ["c-todos"] + [f'c-{c["pref"]}' for c in MESA]
 
 
 def _chips_acesos_com(radio):
-    """Os `for=` dos chips acesos quando aquele rádio está marcado: pergunta a `monta.acesos_da_fita`.
-
-    O rádio `c-todos` acende os três (O-SELECIONAR-ACENDE-QUEM-ESTA-ESCOLHIDO-01); o de um
-    controle, só o dele. Quem decide é a regra da fita, não esta lista.
-    """
     acesos = _monta_modulo.acesos_da_fita(radio[2:], MESA, escolhe=True)
     return [r for r in _CHIPS if r[2:] in acesos]
 
@@ -1122,13 +930,6 @@ CSS_DA_CARGA = "".join(
 )
 
 def _css_da_familia_dos_botoes() -> str:
-    """Os quatro botões da face trocam o rótulo pela família que o usuário declarou.
-
-    O dono da tabela é `mesa_viva.LETRAS_DA_FACE`; a página só tem o endereço
-    (`data-botoes` na grade, escrito pelo produto) e esta folha. Sem o atributo
-    é o desenho do DualSense, e o aceso (`.gb.on`) continua sendo a cor do
-    «apertado agora», porque a letra herda o `color` do botão.
-    """
     regras = []
     for familia, letras in mesa_viva.LETRAS_DA_FACE.items():
         for botao, letra in letras.items():
@@ -1185,7 +986,6 @@ GESTO_DA_ABA = _monta_modulo.GESTO_DA_FITA
 
 
 def abas_dos_controles(mesa=None):
-    """A fileira das abas dos controles da Jogar: uma por lugar da mesa; a do vazio é só o número."""
     linhas = []
     for c in (MESA if mesa is None else mesa):
         pref = c["pref"]
@@ -1394,7 +1194,6 @@ TERMOS_DA_TELA = (
 
 
 def a_legenda_nao_promete_o_que_a_tela_nao_tem(legenda, miolo):
-    """Reprova a legenda que cita rótulo ausente do desenho, ou data relativa em título."""
     miolo = re.sub(r"<!--.*?-->", "", miolo, flags=re.S)
     for titulo in re.findall(r"<h2>(.*?)</h2>", legenda, re.S):
         if re.search(r"\b(hoje|ontem|anteontem)\b", titulo, re.I):
@@ -1472,7 +1271,6 @@ PISO_DO_PLASTICO = PISO_DA_FOLHA
 
 
 def cor_do_plastico_por_regra(doc, *, com_a_fita=True):
-    """Tira o `--plastico` cravado do `style=` e o devolve como folha VIVA."""
     das_caixas: dict[str, str] = {}
     dos_chips: dict[str, str] = {}
 
@@ -1513,7 +1311,6 @@ _UMA_DIV = re.compile(r"<div\b|</div>")
 
 
 def campos_de_cada_lugar(corpo: str) -> dict[str, set[str]]:
-    """Os `data-campo` que cada `[data-controle]` carrega, lidos por ESTRUTURA."""
     achados: dict[str, set[str]] = {}
     for m in _ABRE_O_CARTAO.finditer(corpo):
         prof, j = 0, m.start()
@@ -1532,7 +1329,6 @@ def campos_de_cada_lugar(corpo: str) -> dict[str, set[str]]:
 
 
 def _conferir(doc, aba="02-controles"):
-    """As decisões de 31/08 nesta aba, conferidas NA SAÍDA."""
     corpo = doc.split('<div class="miolo">', 1)[-1].split('<div class="nota">', 1)[0]
     corpo = re.sub(r"<!--.*?-->", "", corpo, flags=re.S)
     if len(corpo) < 2000:
@@ -1870,7 +1666,6 @@ if __name__ == "__main__":
     SAIDA.write_text(com_o_piso("02-controles",
                                 cor_do_plastico_por_regra(SAIDA.read_text(), com_a_fita=False)))
     _conferir(SAIDA.read_text())
-    shutil.copyfile(SAIDA, _real / "02-controles.html")
     shutil.rmtree(_prova)
     print(f"02-controles: OK, {n} divs · {len(CONECTADOS)} conectado(s) "
           f"+ {VAZIOS} lugar(es) vazio(s) — 1 card de {PARA_O_CARD}px, "

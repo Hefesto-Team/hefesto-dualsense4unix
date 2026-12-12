@@ -1,36 +1,4 @@
 #!/usr/bin/env python3
-"""Portão de glifos do Hefesto - DualSense4Unix: reprova emoji, preserva UI textual.
-
-O critério vem do ADR-011 (``docs/adr/011-glyphs-vs-emojis.md``) e não de uma
-lista de faixas escrita à mão:
-
-- **Reprova** todo caractere com a propriedade Unicode ``Emoji_Presentation``
-  (UTS #51), isto é, o que o padrão define como "desenha como emoji por
-  omissão". Reprova também VARIATION SELECTOR-16 (U+FE0F), que existe só para
-  forçar apresentação de emoji sobre um caractere de texto.
-- **Preserva** os quatro blocos que o ADR-011 nomeia como UI textual funcional:
-  Arrows (U+2190 a U+21FF), Box Drawing (U+2500 a U+257F), Block Elements
-  (U+2580 a U+259F) e Geometric Shapes (U+25A0 a U+25FF).
-
-A cláusula de preservação **não é decorativa**: os dois conjuntos se cruzam de
-verdade. U+25FD e U+25FE são ``Emoji_Presentation`` **e** moram dentro de
-Geometric Shapes. Sem a cláusula, o portão passaria a reprovar caractere que o
-ADR-011 manda manter -- que é exatamente a inversão que o higienizador do
-ambiente comete (sprint GATE-EMOJI-01).
-
-Este portão **não reescreve arquivo nenhum**. Ele aponta e reprova; quem corrige
-é a pessoa. A diferença entre isso e um higienizador é a diferença entre revisar
-e ser reescrito.
-
-Uso:
-    scripts/validar-glifos.py --all
-    scripts/validar-glifos.py --check-file caminho/arquivo.md
-    scripts/validar-glifos.py arquivo1.py arquivo2.md
-    scripts/validar-glifos.py --mostrar-criterio
-
-Saída: uma linha por achado, no formato ``arquivo:linha:coluna: U+XXXX NOME``.
-Código de saída 0 se limpo, 1 se houver achado.
-"""
 from __future__ import annotations
 
 import argparse
@@ -141,7 +109,6 @@ EXCECOES_DO_USUARIO: dict[int, str] = {
 
 
 def excecao_do_usuario(cp: int) -> tuple[bool, str]:
-    """True se ``cp`` é uma das exceções que o usuário nomeou, com o papel dele."""
     papel = EXCECOES_DO_USUARIO.get(cp)
     return (papel is not None), (papel or "")
 
@@ -153,13 +120,11 @@ _FINS = [fim for _ini, fim in FAIXAS_EMOJI_PRESENTATION]
 
 
 def tem_apresentacao_emoji(cp: int) -> bool:
-    """True se ``cp`` tem a propriedade Unicode ``Emoji_Presentation``."""
     i = bisect.bisect_right(_INICIOS, cp) - 1
     return i >= 0 and cp <= _FINS[i]
 
 
 def preservado_pelo_adr_011(cp: int) -> tuple[bool, str]:
-    """True se ``cp`` está em um dos quatro blocos que o ADR-011 manda manter."""
     for ini, fim, nome in BLOCOS_PRESERVADOS_ADR_011:
         if ini <= cp <= fim:
             return True, nome
@@ -167,7 +132,6 @@ def preservado_pelo_adr_011(cp: int) -> tuple[bool, str]:
 
 
 def e_proibido(cp: int) -> bool:
-    """Critério do portão para um único codepoint."""
     if preservado_pelo_adr_011(cp)[0]:
         return False
     if cp == VARIATION_SELECTOR_16:
@@ -178,7 +142,6 @@ def e_proibido(cp: int) -> bool:
 
 
 def nome_do_codepoint(cp: int) -> str:
-    """Nome Unicode, com recuo elegante quando a tabela local não conhece."""
     if cp == VARIATION_SELECTOR_16:
         return "VARIATION SELECTOR-16 (força apresentação de emoji)"
     sem_nome = f"sem nome na tabela Unicode do Python ({unicodedata.unidata_version})"
@@ -235,7 +198,6 @@ def _relativo(path: Path, raiz: Path) -> str:
 
 
 def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, int, int]]:
-    """Retorna lista de ``(linha, coluna, codepoint)``, ambos 1-based."""
     rel = _relativo(path, raiz)
     if e_ignorado(rel):
         return []
@@ -264,7 +226,6 @@ def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, int, int]]:
 
 
 def listar_arquivos_git(raiz: Path) -> list[Path]:
-    """Lista os arquivos versionados **e** os novos ainda não adicionados."""
     try:
         out = subprocess.check_output(
             ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
@@ -300,7 +261,7 @@ def _imprimir_criterio() -> None:
     print(f"  {len(FAIXAS_EMOJI_PRESENTATION)} faixas, "
           f"{sum(f - i + 1 for i, f in FAIXAS_EMOJI_PRESENTATION)} codepoints")
     print(f"  mais U+{VARIATION_SELECTOR_16:04X} {nome_do_codepoint(VARIATION_SELECTOR_16)}")
-    print("Preservado (ADR-011): os quatro blocos de UI textual funcional")
+    print("Preservado: os quatro blocos de UI textual funcional")
     for ini, fim, nome in BLOCOS_PRESERVADOS_ADR_011:
         print(f"  U+{ini:04X} a U+{fim:04X}  {nome}")
     cruzam = [
@@ -315,7 +276,7 @@ def _imprimir_criterio() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Portão de glifos (ADR-011).")
+    parser = argparse.ArgumentParser(description="Portão de glifos.")
     grp = parser.add_mutually_exclusive_group()
     grp.add_argument(
         "--all",
@@ -363,7 +324,7 @@ def main(argv: list[str] | None = None) -> int:
     if total:
         print(
             f"\n{total} glifo(s) de apresentação emoji encontrado(s). "
-            "O ADR-011 os proíbe; os quatro blocos de UI textual continuam "
+            "São proibidos; os quatro blocos de UI textual continuam "
             "permitidos. Se o caractere for mesmo necessário em código ou "
             "teste, escreva-o como chr(0x...) para que nenhuma ferramenta o "
             "apague em silêncio.",

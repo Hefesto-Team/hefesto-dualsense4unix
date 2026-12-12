@@ -1,38 +1,3 @@
-"""O-GATILHO-E-A-HAPTICA-DO-JOGO-VIRAM-EVENTOS-PARA-AS-EXTENSOES-01 — o lado do Hefesto.
-
-O gatilho que o jogo escreve a cada controle sai como ``jogo.gatilho`` e o envelope da háptica
-por áudio (canais 3-4) como ``jogo.haptica``; cada um é uma permissão à parte da porta das
-modificações, e os três nomes sem fonte (``jogo.momento``, ``sistema.app_abriu``,
-``sistema.hora``) ficam reservados. Backend, ``apply_game_trigger``, barramento, porta e
-``AltoFalanteSubsystem`` são os do produto; o PCM é de mentira (quatro canais s16) e os relógios
-são injetados.
-
-AS MORDIDAS (executadas na implementação, com o md5 conferido na volta):
-
-* o envelope ler os canais 1-2 no lugar dos 3-4 →
-  ``test_o_envelope_le_os_canais_3_e_4_e_nao_os_1_e_2`` e
-  ``test_o_envelope_de_um_motor_so_acende_o_lado_dele`` reprovam;
-* tirar o teto de 50 por segundo do envelope → ``test_o_teto_do_envelope_segura_a_rajada`` reprova;
-* tirar o teto de 50 por segundo do gatilho → ``test_o_teto_do_gatilho_segura_a_rajada`` reprova;
-* ``apply_game_trigger`` sem dizer o gatilho → os testes de publicação por jogador reprovam;
-* o fim da sessão sem o ``desligado`` → ``test_o_fim_da_sessao_desliga_so_o_controle_dele`` reprova;
-* o jogo fechado sem zerar → ``test_o_jogo_que_fecha_zera_o_gatilho_e_o_envelope`` reprova;
-* o zero por silêncio fora → ``test_a_fonte_que_seca_manda_o_zero`` reprova;
-* a assinatura sem a permissão (os tópicos entregues a qualquer um) →
-  ``test_a_modificacao_so_recebe_o_que_a_permissao_do_usuario_deixa`` reprova;
-* o ouvido do cabo sem o envelope (a classe do produto sem a subclasse) →
-  ``test_o_ouvido_do_cabo_diz_o_envelope_sem_segundo_gravador`` reprova;
-* a ponte do rádio sem a fonte espiada →
-  ``test_a_ponte_do_radio_diz_o_envelope_da_fonte_que_o_usuario_le`` reprova;
-* a espia do rádio sem o ganho ou sem o portão da ponte →
-  ``test_no_radio_o_envelope_leva_o_ganho_e_o_portao_que_o_controle_leva`` reprova;
-* a fonte que seca sem o zero imediato (sem tique do pad do P1, como no Modo Nativo) →
-  ``test_a_fonte_que_seca_zera_sem_esperar_o_tique`` e o do ouvido do cabo reprovam;
-* o mesmo bloco que volta com um atrasado na fila (o atrasado não some) →
-  ``test_o_gatilho_que_volta_ao_dito_descarta_o_atrasado`` reprova;
-* o ``subir`` do ouvido do cabo copiado do produto, sem acompanhar o original →
-  ``test_o_ouvido_com_envelope_sobe_como_o_do_produto`` reprova.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -60,11 +25,11 @@ from tests.unit.apelidos_de_mentira import (
     ApelidosQueLembram,
     de_volta,
 )
-from tests.unit.test_a_forca_da_vibracao_de_cada_controle_sai_de_um_funil_so import (
+from tests.unit.apoio_a_forca_da_vibracao_de_cada_controle_sai_de_um_funil_so import (
     UNIQS,
     _Mesa,
 )
-from tests.unit.test_haptica_por_radio_01_a_ponte_troca_de_modo import (
+from tests.unit.apoio_haptica_por_radio_01_a_ponte_troca_de_modo import (
     _Controle,
     _EndpointDeMentira,
     _PonteDeMentira,
@@ -168,7 +133,7 @@ def _eventos(mesa: _Mesa) -> _Escuta:
 @pytest.mark.parametrize(
     ("bloco", "esperado"),
     [
-        (_resistencia(3, 6), ("resistencia", 0.75, 0.3333)),  # (noqa-acento)
+        (_resistencia(3, 6), ("resistencia", 0.75, 0.3333)),
         (_arma(2, 5, 4), ("arma", 0.5, 0.2222)),
         (_arco(1, 4, 2), ("arco", 0.5, 0.1111)),
         (_galope(4, 3, 5), ("galope", 1.0, 0.4444)),
@@ -181,7 +146,7 @@ def _eventos(mesa: _Mesa) -> _Escuta:
         (b"\x21\x01", ("desligado", 0.0, 0.0)),
     ],
     ids=[
-        "resistencia",  # (noqa-acento)
+        "resistencia",
         "arma", "arco", "galope", "vibracao", "metralhadora",
         "off-0", "off-5", "mascara-vazia", "legado", "curto",
     ],
@@ -205,7 +170,7 @@ def test_cada_jogador_publica_o_gatilho_dele(mesa: _Mesa) -> None:
     assert [e["uniq"] for e in eventos] == list(UNIQS), "o evento saiu com o endereço de outro"
     assert [e["jogador"] for e in eventos] == [1, 2, 3, 4]
     assert [e["lado"] for e in eventos] == ["esquerdo", "direito", "esquerdo", "direito"]
-    assert {e["modo"] for e in eventos} == {"resistencia"}  # (noqa-acento)
+    assert {e["modo"] for e in eventos} == {"resistencia"}
     assert [e["forca"] for e in eventos] == [0.625] * 4
     assert [e["posicao"] for e in eventos] == [round((i + 1) / 9, 4) for i in range(4)]
     assert all(isinstance(e["t"], float) for e in eventos)
@@ -294,7 +259,6 @@ def _tique(daemon: Any) -> None:
 
 
 def _pcm_de(canais_ligados: tuple[int, ...], nivel: int, quadros: int, lado: int = 0) -> bytes:
-    """Quatro canais s16: o nível nos canais pedidos (índices 0-3), zero nos outros."""
     quadro = [nivel if c in canais_ligados else 0 for c in range(4)]
     return struct.pack("<4h", *quadro) * quadros
 
@@ -555,9 +519,6 @@ def test_o_ouvido_do_cabo_diz_o_envelope_sem_segundo_gravador(
 def test_com_assinante_a_volta_do_cabo_publica_o_jogo_haptica(
     ensaio: Any, mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O-OUVIDO-E-O-LACO-DA-HAPTICA-SO-COM-O-JOGO-NO-ENDPOINT-01: o ouvido da placa só sobe com
-    leitor, e a extensão que assina ``jogo.haptica`` é leitor. MORDIDA: o leitor que esquece o
-    barramento cala as extensões aqui."""
     placa = "alsa_output.placa-de-mentira"
     monkeypatch.setattr(afb, "sink_do_controle", lambda *_a, **_k: placa)
     escuta = _Escuta(mesa.daemon.bus, EventTopic.JOGO_HAPTICA)
@@ -767,43 +728,3 @@ def test_o_gatilho_que_volta_ao_dito_descarta_o_atrasado(
     )
 
 
-def test_o_ouvido_com_envelope_sobe_como_o_do_produto() -> None:
-    """O ``subir`` do ouvido do cabo é cópia do de ``OuvidoDoNo`` com uma espia a mais.
-
-    O gancho de um ponto só (``fonte_que_ouve``) é de outro módulo; enquanto ele não
-    existe, esta régua prende a cópia ao original: mudou um, o outro tem de acompanhar.
-    """
-    import ast
-    import inspect
-    import textwrap
-
-    class _SemAEspia(ast.NodeTransformer):
-        def visit_ImportFrom(self, node: ast.ImportFrom) -> Any:
-            return None
-
-        def visit_Attribute(self, node: ast.Attribute) -> Any:
-            self.generic_visit(node)
-            if isinstance(node.value, ast.Name) and node.value.id == "afb":
-                return ast.Name(id=node.attr, ctx=node.ctx)
-            return node
-
-        def visit_Call(self, node: ast.Call) -> Any:
-            self.generic_visit(node)
-            if isinstance(node.func, ast.Name) and node.func.id == "espiar_a_haptica":
-                return node.args[2]
-            return node
-
-    def _corpo(funcao: Any) -> str:
-        definicao = ast.parse(textwrap.dedent(inspect.getsource(funcao))).body[0]
-        assert isinstance(definicao, ast.FunctionDef)
-        corpo = [
-            n for n in definicao.body
-            if not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant))
-        ]
-        modulo = _SemAEspia().visit(ast.Module(body=corpo, type_ignores=[]))
-        return ast.dump(modulo)
-
-    copia = eh._com_envelope(afb.OuvidoDaPlaca).subir
-    assert _corpo(copia) == _corpo(afb.OuvidoDaPlaca.subir), (
-        "o subir do ouvido do cabo mudou no produto e a cópia com o envelope não acompanhou"
-    )

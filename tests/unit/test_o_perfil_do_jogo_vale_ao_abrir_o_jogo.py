@@ -1,27 +1,3 @@
-"""O perfil do jogo vale ao abrir o jogo (O-PERFIL-DO-JOGO-VALE-AO-ABRIR-O-JOGO-01, 14/11/2026).
-
-Duas causas medidas no diário do serviço, e uma régua para cada uma:
-
-* abrir outro jogo e ver o perfil do jogo de antes voltar: o leitor do jogo em cena do autoswitch
-  lia o `appid_em_cena` do sinal, que só vê o lançamento novo no tique seguinte do sinal (até
-  2 s); nesse intervalo o autoswitch ativava de novo o perfil do jogo de antes (14/11, 04h35, 0,4 s
-  depois do `origin=launch`). O jogo do lançamento que trava o pad vale primeiro, só até o sinal
-  ter tempo de vê-lo: a trava dura enquanto a autoridade fica em `game`, e o jogo que entra pela
-  janela nesse meio é o que está em cena (13/11, 03h40);
-* o controle virar Navegação no meio do jogo: o `jogo.fechou` do jogo armado devolvia o modo do
-  computador com outro jogo em cena, o que entrou pela janela sem arme (13/11, 03h39 a 03h44,
-  com a autoridade em `game` o tempo todo). A volta espera o jogo em cena sair.
-
-AS MORDIDAS (executadas na implementação, com o md5 conferido na volta):
-
-* o leitor sem a trava do lançamento →
-  `test_abrir_a_aplica_a_abrir_b_aplica_b_e_fechar_volta` reprova no B;
-* o leitor com a trava sem prazo →
-  `test_o_jogo_que_entra_pela_janela_horas_depois_do_lancamento_aplica_o_perfil_dele` reprova;
-* a volta sem a espera do jogo em cena →
-  `test_o_jogo_em_cena_segura_o_modo_do_jogo_e_a_volta_vem_quando_ele_sai` reprova nos dois
-  modos do computador.
-"""
 from __future__ import annotations
 
 import time
@@ -49,16 +25,15 @@ from hefesto_dualsense4unix.profiles.schema import (
     ProfileModeConfig,
 )
 from hefesto_dualsense4unix.testing import FakeController
-from tests.unit.test_a_mascara_do_cartao_vale_com_o_vpad_de_pe import PERFIL, _ensaio
-from tests.unit.test_o_default_env_e_o_modo_do_computador import (
+from tests.unit.apoio_a_mascara_do_cartao_vale_com_o_vpad_de_pe import PERFIL, _ensaio  # noqa: F401
+from tests.unit.apoio_o_default_env_e_o_modo_do_computador import (
     _armar,
     _NaNavegacao,
     _o_jogo_em_xbox,
     _todos,
 )
-from tests.unit.test_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import APPID
+from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import APPID
 
-__all__ = ["_ensaio"]
 
 JOGO_A, JOGO_B = 9951101, 9951202
 NAVEGACAO = "Navegação"
@@ -106,17 +81,11 @@ class _Tique:
 
 
 def _abre(manager: ProfileManager, servico: Any, nome: str, appid: int) -> None:
-    """O arme do lançamento: ativa o perfil do jogo e trava o pad; o sinal só vê depois."""
     manager.activate(nome, origin="launch")
     servico._pad_travado_pelo_lancamento = (appid, int(time.time()))
 
 
 def test_abrir_a_aplica_a_abrir_b_aplica_b_e_fechar_volta(perfis_isolados: Path) -> None:
-    """Dois jogos de mentira e a Navegação, com o leitor do serviço de verdade.
-
-    Entre o arme e o tique seguinte do sinal, o `appid_em_cena` ainda é o do jogo de antes, e a
-    janela do jogo novo ainda não se lê: o perfil do jogo novo fica.
-    """
     manager, store = _a_mesa()
     servico = SimpleNamespace(appid_em_cena=None, _pad_travado_pelo_lancamento=None)
     sw = AutoSwitcher(
@@ -169,12 +138,6 @@ def test_o_leitor_do_servico_le_a_trava_antes_do_sinal() -> None:
 def test_o_jogo_que_entra_pela_janela_horas_depois_do_lancamento_aplica_o_perfil_dele(
     perfis_isolados: Path,
 ) -> None:
-    """A trava do jogo lançado dura enquanto a autoridade fica em `game` (13/11: de 01h08 a 03h46).
-
-    Nesse meio, o jogo que entrou pela janela, sem arme, é o que o sinal vê em cena, e o perfil dele
-    vale (13/11, 03h40: o Sinful Gods Demo pelo `pelo_jogo_em_cena`). A trava velha não fala pelo
-    jogo em cena: só vence o sinal enquanto o sinal ainda não teve tempo de ver o lançamento.
-    """
     manager, store = _a_mesa()
     velho = (JOGO_A, int(time.time()) - 3600)
     servico = SimpleNamespace(appid_em_cena=JOGO_A, _pad_travado_pelo_lancamento=velho)
@@ -195,7 +158,6 @@ def test_o_jogo_que_entra_pela_janela_horas_depois_do_lancamento_aplica_o_perfil
 
 
 def _na_navegacao(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """O computador na Navegação, P1 a P3 na mesa, o jogo armado em Xbox e aberto."""
     loader_module.save_profile(Profile(name=PERFIL, match=MatchAny()), origem="teste")
     d = _NaNavegacao()
     d.store = SimpleNamespace(active_profile=PERFIL)
@@ -217,11 +179,6 @@ _COMPUTADORES = {
 def test_o_jogo_em_cena_segura_o_modo_do_jogo_e_a_volta_vem_quando_ele_sai(
     computador: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O jogo armado sai de cena para outro jogo, que entrou pela janela: o modo do jogo fica.
-
-    O anunciador do serviço é o de verdade, e é ele quem diz `jogo.fechou`. Quando o jogo em cena
-    sai, o modo do computador volta, uma vez, nos três controles.
-    """
     montar, voltou = _COMPUTADORES[computador]
     d = montar(tmp_path, monkeypatch)
     no_jogo = [m for m, _ in _todos(d)] if computador == "dualsense" else None
@@ -254,7 +211,6 @@ def test_o_jogo_em_cena_segura_o_modo_do_jogo_e_a_volta_vem_quando_ele_sai(
 def test_a_volta_segue_quando_o_jogo_em_cena_e_o_que_fechou(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O appid em cena que é o do próprio jogo que fechou não segura a volta."""
     d = _na_navegacao(tmp_path, monkeypatch)
     lifecycle._soltar_o_pad_do_lancamento(d, lifecycle.MOTIVO_DA_AUTORIDADE)  # type: ignore[arg-type]
     d.display_authority = "daemon"

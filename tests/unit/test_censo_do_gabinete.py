@@ -1,5 +1,3 @@
-"""O censo do gabinete não inventa gabinete — e declara quando as fontes brigam."""
-
 import json
 import re
 
@@ -7,9 +5,7 @@ import pytest
 
 
 from hefesto_dualsense4unix.integrations import censo_do_gabinete as cg
-from hefesto_dualsense4unix.integrations.censo_do_barramento import Aparelho, Censo
 from hefesto_dualsense4unix.integrations.entradas_do_gabinete import NoDeEntrada
-from hefesto_dualsense4unix.integrations.mesa_de_radio import Adaptador, Mesa
 from hefesto_dualsense4unix.utils import nomes_gravados as ng
 
 
@@ -80,7 +76,6 @@ def _no(hub, numero, *, par="", encaixe="hotplug", aparelho=""):
 
 
 def entradas_deste_ensaio():
-    """Os 22 nós de raiz TRANSCRITOS da máquina de teste em 25/08/2026, 21h18."""
     nos = []
     for n in range(1, 11):
         par = f"usb2-port{n - 4}" if 5 <= n <= 7 else ""
@@ -111,7 +106,6 @@ def censo_deste_ensaio(dmidecode=TABELA_8_DESTA_PLACA):
 
 
 def test_a_fixture_reproduz_o_ensaio_medido():
-    """Antes de medir o produto, medir a régua."""
     entradas = entradas_deste_ensaio()
     assert len(entradas) == 22
     assert sum(MAXCHILD_DESTE_ENSAIO.values()) == 22
@@ -134,7 +128,6 @@ def test_a_fixture_reproduz_o_ensaio_medido():
     ids=["sem-tabela", "so-gabarito", "sem-dmidecode"],
 )
 def test_placa_sem_tabela_8_nao_inventa_gabinete(texto, apelido):
-    """**A MORDIDA.** Firmware que não respondeu não vira gabinete de mentira."""
     censo = censo_deste_ensaio(dmidecode=texto)
     assert censo["faces"] == [], f"{apelido}: inventou face"
     assert censo["de_onde_sei"] == cg.NAO_RESPONDEU, apelido
@@ -149,7 +142,6 @@ def test_placa_sem_tabela_8_nao_inventa_gabinete(texto, apelido):
 
 
 def test_zero_conectores_nao_e_a_mesma_coisa_que_nao_perguntei():
-    """A recusa que o dublê tem de saber: ``None`` com selo, nunca ``0``."""
     censo = censo_deste_ensaio(dmidecode=TABELA_8_SO_DE_GABARITO)
     for caminho, fato in _todos_os_fatos(censo):
         if fato["valor"] is None:
@@ -159,7 +151,6 @@ def test_zero_conectores_nao_e_a_mesma_coisa_que_nao_perguntei():
 
 
 def test_faces_nascem_vazias_mesmo_com_a_bios_falante():
-    """Nem a BIOS mais loquaz produz uma face."""
     censo = censo_deste_ensaio()
     assert censo["firmware"]["tabela_8_respondeu"] is True
     assert censo["faces"] == []
@@ -168,7 +159,6 @@ def test_faces_nascem_vazias_mesmo_com_a_bios_falante():
 
 
 def test_tabela_8_que_contradiz_o_kernel_nao_vence_sozinha():
-    """**A MORDIDA.** As três contagens ficam gravadas, e a briga é declarada."""
     contagens = censo_deste_ensaio()["contagens"]
     assert contagens["firmware"] == {"valor": 5, "de_onde_sei": cg.LIDO_DO_FIRMWARE}
     assert contagens["kernel_soquetes"] == {"valor": 22, "de_onde_sei": cg.LIDO_DO_KERNEL}
@@ -179,20 +169,17 @@ def test_tabela_8_que_contradiz_o_kernel_nao_vence_sozinha():
 
 
 def test_quando_as_contas_batem_nao_ha_divergencia_a_declarar():
-    """A outra metade da régua: precisa saber ficar CALADA."""
     contagens = cg.declarar_divergencia(firmware=15, soquetes=22, buracos=15)
     assert contagens["divergem"] is False
     assert contagens[ng.PERGUNTA_PENDENTE] is True
 
 
 def test_uma_fonte_sozinha_nao_diverge_de_nada():
-    """Sem segunda régua não há briga — e inventar uma seria ruído."""
     assert cg.declarar_divergencia(firmware=5, soquetes=None, buracos=None)["divergem"] is False
     assert cg.declarar_divergencia(firmware=None, soquetes=22, buracos=15)["divergem"] is False
 
 
 def test_a_pergunta_diz_o_que_faltou_em_cada_caso():
-    """Três silêncios diferentes, três frases diferentes."""
     muda = cg.declarar_divergencia(firmware=None, soquetes=None, buracos=None)["pergunta"]
     so_kernel = cg.declarar_divergencia(firmware=None, soquetes=22, buracos=15)["pergunta"]
     briga = cg.declarar_divergencia(firmware=5, soquetes=22, buracos=15)["pergunta"]
@@ -201,7 +188,6 @@ def test_a_pergunta_diz_o_que_faltou_em_cada_caso():
 
 
 def test_censo_de_outra_placa_nao_serve():
-    """**A MORDIDA.** ``gabinete.json`` que veio de outro PC é recusado."""
     censo = censo_deste_ensaio()
     assert cg.serve_para_esta_placa(censo, dict(PLACA_DESTE_ENSAIO)) is True
     outra = {
@@ -212,7 +198,6 @@ def test_censo_de_outra_placa_nao_serve():
 
 
 def test_placa_que_nao_sabe_quem_e_tambem_e_recusa():
-    """Não saber quem é a placa não autoriza a dizer que serve."""
     censo = censo_deste_ensaio()
     anonima = {
         "fabricante": {"valor": None, "de_onde_sei": cg.NAO_RESPONDEU},
@@ -223,7 +208,6 @@ def test_placa_que_nao_sabe_quem_e_tambem_e_recusa():
 
 
 def _censo_com_a_palavra_do_usuario():
-    """O arquivo depois de quem usa responder na aba: faces declaradas e a contagem."""
     antigo = censo_deste_ensaio()
     antigo["faces"] = [
         {"nome": "traseira", "entradas": 6, "de_onde_sei": cg.DECLARADO_PELO_USUARIO},
@@ -237,7 +221,6 @@ def _censo_com_a_palavra_do_usuario():
 
 
 def test_o_install_nao_apaga_o_que_o_usuario_ensinou():
-    """**A MORDIDA.** A segunda instalação não pode zerar a contagem declarada."""
     antigo = _censo_com_a_palavra_do_usuario()
     novo = censo_deste_ensaio(dmidecode="")
     herdado = cg.preservar_o_que_o_usuario_disse(novo, antigo, dict(PLACA_DESTE_ENSAIO))
@@ -249,7 +232,6 @@ def test_o_install_nao_apaga_o_que_o_usuario_ensinou():
 
 
 def test_a_declaracao_de_outra_placa_nao_pega_carona():
-    """A recusa: faces de outro gabinete descreveriam um metal que não é este."""
     outra = {
         "fabricante": {"valor": "ASUSTeK COMPUTER INC.", "de_onde_sei": cg.LIDO_DO_FIRMWARE},
         "modelo": {"valor": "PRIME B450M-A", "de_onde_sei": cg.LIDO_DO_FIRMWARE},
@@ -265,7 +247,6 @@ def test_a_declaracao_de_outra_placa_nao_pega_carona():
 
 
 def test_arquivo_ausente_ou_quebrado_nao_derruba_o_install(tmp_path):
-    """Primeira instalação, JSON truncado, formato de outra versão: tudo é ``{}``."""
     assert cg.ler_do_disco(str(tmp_path / "nao-existe.json")) == {}
     quebrado = tmp_path / "quebrado.json"
     quebrado.write_text('{"faces": [', encoding="utf-8")
@@ -279,7 +260,6 @@ def test_arquivo_ausente_ou_quebrado_nao_derruba_o_install(tmp_path):
 
 
 def test_o_que_o_firmware_disse_vem_com_selo():
-    """Todo ``valor`` deste arquivo tem um ``de_onde_sei`` ao lado, e ele é válido."""
     fatos = _todos_os_fatos(censo_deste_ensaio())
     assert len(fatos) >= 15, "a varredura não achou os campos — a régua quebrou"
     for caminho, fato in fatos:
@@ -292,7 +272,6 @@ def test_o_que_o_firmware_disse_vem_com_selo():
 
 
 def _gravado_com_os_nomes_antigos(tmp_path):
-    """O ``gabinete.json`` de antes de 30/10/2026: as chaves e o selo com os nomes antigos."""
     chave = {novo: antigo for antigo, novo in ng.CHAVES_DO_GABINETE.items()}
     selo = {novo: antigo for antigo, novo in ng.VALORES_DO_GABINETE.items()}
     censo = _censo_com_a_palavra_do_usuario()
@@ -310,7 +289,6 @@ def _gravado_com_os_nomes_antigos(tmp_path):
 
 
 def test_o_gabinete_gravado_com_os_nomes_antigos_se_le_e_se_regrava(tmp_path):
-    """**A MORDIDA.** O nome antigo se lê uma vez, o valor fica, e o disco sai com o nome novo."""
     arquivo = _gravado_com_os_nomes_antigos(tmp_path)
     lido = cg.ler_do_disco(str(arquivo))
     assert lido["contagens"][ng.CONTAGEM_DO_USUARIO] == {
@@ -326,14 +304,12 @@ def test_o_gabinete_gravado_com_os_nomes_antigos_se_le_e_se_regrava(tmp_path):
 
 
 def test_o_selo_de_o_usuario_existe_e_o_censo_nunca_o_grava():
-    """O selo do que quem usa declarou é do vocabulário, e é da ABA — não deste módulo."""
     assert cg.DECLARADO_PELO_USUARIO in cg.SELOS
     selos = {fato["de_onde_sei"] for _, fato in _todos_os_fatos(censo_deste_ensaio())}
     assert cg.DECLARADO_PELO_USUARIO not in selos
 
 
 def test_o_hub_da_mesa_nao_entra_no_gabinete():
-    """O gabinete é o CHASSI. O hub pendurado por quem usa não muda o metal."""
     do_hub = tuple(_no("3-1", n) for n in range(1, 5)) + tuple(_no("3-1.1", n) for n in range(1, 5))
     com_hub = entradas_deste_ensaio() + do_hub
     assert len(com_hub) == 30
@@ -342,7 +318,6 @@ def test_o_hub_da_mesa_nao_entra_no_gabinete():
 
 
 def test_o_buraco_3x_conta_uma_vez_so():
-    """Um furo USB 3.x publica DOIS nós, e é UM furo."""
     kernel = cg.censo_do_kernel(entradas_deste_ensaio(), MAXCHILD_DESTE_ENSAIO)
     assert kernel["soquetes"]["valor"] == 22
     assert kernel["buracos"]["valor"] == 15
@@ -350,7 +325,6 @@ def test_o_buraco_3x_conta_uma_vez_so():
 
 
 def test_as_duas_reguas_do_kernel_se_conferem():
-    """Contar nós e ler ``maxchild`` são dois caminhos, e o censo diz se batem."""
     entradas = entradas_deste_ensaio()
     assert cg.censo_do_kernel(entradas, MAXCHILD_DESTE_ENSAIO)["reguas_concordam"] is True
     mentiroso = dict(MAXCHILD_DESTE_ENSAIO, usb1=4)
@@ -361,14 +335,12 @@ def test_as_duas_reguas_do_kernel_se_conferem():
 
 
 def test_barramento_mudo_nao_vira_gabinete_sem_buracos():
-    """``/sys`` ausente — contêiner, sandbox — é ``None``, nunca zero buracos."""
     kernel = cg.censo_do_kernel((), {})
     assert kernel["soquetes"] == {"valor": None, "de_onde_sei": cg.NAO_RESPONDEU}
     assert kernel["buracos"] == {"valor": None, "de_onde_sei": cg.NAO_RESPONDEU}
 
 
 def test_o_parser_le_os_cinco_campos_de_cada_conector():
-    """A palavra do fabricante é o dado, e sai verbatim."""
     primeiro = cg.conectores_do_dmidecode(TABELA_8_DESTA_PLACA)[0]
     assert primeiro.designacao_externa == "J1500"
     assert primeiro.tipo_externo == "Access Bus (USB)"
@@ -377,7 +349,6 @@ def test_o_parser_le_os_cinco_campos_de_cada_conector():
 
 
 def test_usb_sai_do_tipo_e_nunca_da_designacao():
-    """``J1500`` não diz protocolo; ``Access Bus (USB)`` diz."""
     serigrafia = cg.Conector(designacao_externa="USB1", tipo_externo="Mini Jack (headphones)")
     assert serigrafia.e_usb is False
     for rotulo in ("USB", "USB 3.0", "USB-C", "Access Bus (USB)", "USB Type-C Receptacle"):
@@ -385,7 +356,6 @@ def test_usb_sai_do_tipo_e_nunca_da_designacao():
 
 
 def test_conector_interno_nao_vira_buraco_do_gabinete():
-    """Cabeçote de placa-mãe é fato, e não é buraco que quem usa alcança."""
     interno = _bloco(0x30, interna="F_USB1", tipo_interno="Access Bus (USB)", porta="USB")
     censo = censo_deste_ensaio(dmidecode=TABELA_8_DESTA_PLACA + "\n" + interno)
     conectores = censo["firmware"]["conectores"]
@@ -395,7 +365,6 @@ def test_conector_interno_nao_vira_buraco_do_gabinete():
 
 
 def test_bloco_de_outro_tipo_nao_confunde_o_parser():
-    """A recusa: só ``DMI type 8`` entra, mesmo recebendo o ``dmidecode`` inteiro."""
     tipo_9 = (
         "Handle 0x0040, DMI type 9, 17 bytes\n"
         "System Slot Information\n"
@@ -411,14 +380,12 @@ def test_bloco_de_outro_tipo_nao_confunde_o_parser():
 
 
 def test_a_contagem_bruta_da_tabela_conta_o_gabarito_tambem():
-    """18 blocos com zero conteúdo é uma afirmação — sobre o fabricante."""
     assert cg.blocos_da_tabela_8(TABELA_8_SO_DE_GABARITO) == 18
     assert cg.conectores_do_dmidecode(TABELA_8_SO_DE_GABARITO) == ()
     assert cg.blocos_da_tabela_8("") == 0
 
 
 def test_a_tabela_existe_mesmo_sem_root_para_le_la():
-    """O diretório do ``/sys`` é listável; o ``raw`` de cada entrada não é."""
     falso = ["8-0", "8-1", "8-2", "1-0", "4-0", "17-3"]
     assert cg.entradas_no_sysfs(raiz_dmi="/qualquer", listar=lambda _: falso) == 3
     assert cg.entradas_no_sysfs(raiz_dmi="/qualquer", listar=lambda _: []) == 0
@@ -430,7 +397,6 @@ def test_a_tabela_existe_mesmo_sem_root_para_le_la():
 
 
 def test_gabarito_de_fabricante_nao_vira_modelo():
-    """``Default string`` no ``board_version`` é medido NESTA placa, hoje."""
     campos = {
         "board_vendor": "Gigabyte Technology Co., Ltd.",
         "board_name": "Default string",
@@ -448,14 +414,12 @@ def test_gabarito_de_fabricante_nao_vira_modelo():
     [("3", False), ("10", True), ("9", True), ("7", False), ("2", None), ("", None)],
 )
 def test_notebook_e_desktop_se_separam_e_o_resto_e_nao_sei(tipo, movel):
-    """Três estados, e o terceiro é o que impede mandar um notebook achar rack."""
     campos = {"board_vendor": "X", "board_name": "Y", "bios_version": "Z", "chassis_type": tipo}
     placa = cg.ler_a_placa(raiz_dmi_id="/x", ler=lambda c: campos[c.rsplit("/", 1)[-1]])
     assert placa["movel"]["valor"] is movel
 
 
 def test_gravar_e_atomico_e_nao_deixa_sobra(tmp_path):
-    """Escrita por troca de nome — JSON pela metade é aba sem gabinete e sem porquê."""
     alvo = tmp_path / "estado" / cg.NOME_DO_ARQUIVO
     escrito = cg.gravar(censo_deste_ensaio(), str(alvo))
     assert escrito == str(alvo)
@@ -466,7 +430,6 @@ def test_gravar_e_atomico_e_nao_deixa_sobra(tmp_path):
 
 
 def test_o_caminho_padrao_le_o_home_na_chamada(tmp_path):
-    """CANARIO-FS-01: constante de módulo apontaria para a pasta REAL de quem roda."""
     caminho = cg.caminho_padrao(home=str(tmp_path))
     assert caminho.startswith(str(tmp_path))
     assert caminho.endswith("/.local/state/hefesto-dualsense4unix/gabinete.json")
@@ -478,14 +441,12 @@ def test_o_caminho_padrao_le_o_home_na_chamada(tmp_path):
 
 
 def test_o_resumo_diz_o_que_nao_soube():
-    """A linha que o install imprime não pode ficar bonita quando faltou dado."""
     assert "DIVERGEM" in cg.resumo(censo_deste_ensaio())
     mudo = cg.resumo(censo_deste_ensaio(dmidecode=""))
     assert "não respondeu" in mudo and "DIVERGEM" not in mudo
 
 
 def test_a_maquina_de_verdade_responde_sem_root():
-    """O censo roda contra o ``/sys`` desta máquina, como o install vai rodar."""
     censo = cg.ler_o_gabinete(dmidecode="")
     assert censo["faces"] == []
     assert censo["de_onde_sei"] == cg.NAO_RESPONDEU
@@ -501,7 +462,6 @@ def test_a_maquina_de_verdade_responde_sem_root():
 
 
 def _todos_os_fatos(no, caminho=""):
-    """Todo dicionário com ``valor`` na árvore, com o caminho até ele."""
     achados = []
     if isinstance(no, dict):
         if "valor" in no:
@@ -513,53 +473,5 @@ def _todos_os_fatos(no, caminho=""):
         for indice, filho in enumerate(no):
             achados += _todos_os_fatos(filho, f"{caminho}[{indice}]")
     return achados
-
-
-_PCI_DO_HUB = "0000:0c:00.3"
-_PCI_DA_PLACA = "0000:03:00.0"
-
-
-def _ensaio_dos_tres_adaptadores():
-    """O arranjo medido em 22/08/2026: três adaptadores, DOIS pais, um hub."""
-    def _hub(no, pai, pci):
-        return Aparelho(
-            no=no, nome_do_kernel=no.rsplit("/", 1)[-1], pai=pai,
-            controlador_pci=pci, e_hub=True,
-        )
-
-    censo = Censo(
-        aparelhos=(
-            Aparelho(no="/sys/usb1", nome_do_kernel="usb1",
-                     controlador_pci=_PCI_DA_PLACA, e_hub=True, e_raiz=True),
-            Aparelho(no="/sys/usb3", nome_do_kernel="usb3",
-                     controlador_pci=_PCI_DO_HUB, e_hub=True, e_raiz=True),
-            _hub("/sys/3-3", "/sys/usb3", _PCI_DO_HUB),
-            _hub("/sys/3-3.1", "/sys/3-3", _PCI_DO_HUB),
-            Aparelho(no="/sys/3-3.1.1", nome_do_kernel="3-3.1.1", pai="/sys/3-3.1",
-                     controlador_pci=_PCI_DO_HUB, atras_de_hub=True),
-            Aparelho(no="/sys/3-3.1.2", nome_do_kernel="3-3.1.2", pai="/sys/3-3.1",
-                     controlador_pci=_PCI_DO_HUB, atras_de_hub=True),
-            Aparelho(no="/sys/3-3.2", nome_do_kernel="3-3.2", pai="/sys/3-3",
-                     controlador_pci=_PCI_DO_HUB, atras_de_hub=True),
-        )
-    )
-    mesa = Mesa(
-        adaptadores=(
-            Adaptador(interface="hci0", no="/sys/3-3.1.1", busnum=3, devpath="3.1.1",
-                      atras_de_hub=True),
-            Adaptador(interface="hci1", no="/sys/3-3.1.2", busnum=3, devpath="3.1.2",
-                      atras_de_hub=True),
-            Adaptador(interface="hci2", no="/sys/3-3.2", busnum=3, devpath="3.2",
-                      atras_de_hub=True),
-        )
-    )
-    return mesa, censo
-
-
-def _entradas(hub, quantas, *, encaixe="hotplug"):
-    """``quantas`` entradas VAZIAS neste hub — nenhum ``peer``, um nó por buraco."""
-    return tuple(
-        _no(hub, numero, encaixe=encaixe) for numero in range(1, quantas + 1)
-    )
 
 

@@ -1,4 +1,3 @@
-"""Contrato do vpad uhid (SPRINT-UHID-VPAD-01) — sem tocar /dev/uhid."""
 from __future__ import annotations
 
 import struct
@@ -35,8 +34,6 @@ def _blueprint() -> dict[str, Any]:
 
 
 class _FakeFd:
-    """Captura os writes e serve reads enfileirados no lugar do /dev/uhid."""
-
     def __init__(self) -> None:
         self.writes: list[bytes] = []
         self.reads: list[bytes] = []
@@ -60,7 +57,6 @@ def fake_uhid(monkeypatch: pytest.MonkeyPatch) -> _FakeFd:
 
 
 def _output_event(report: bytes) -> bytes:
-    """struct uhid_output_req { __u8 data[4096]; __u16 size; __u8 rtype; }"""
     event = struct.pack("<I", UHID_OUTPUT)
     event += report.ljust(HID_MAX_DESCRIPTOR_SIZE, b"\0")[:HID_MAX_DESCRIPTOR_SIZE]
     event += struct.pack("<HB", len(report), 1)
@@ -86,7 +82,6 @@ class TestMacProprio:
             assert int(mac.split(":")[0], 16) & 0x02
 
     def test_create_reescreve_o_mac_do_fisico(self, fake_uhid: _FakeFd) -> None:
-        """Sem isto: 'Duplicate device found for MAC address' → probe falha -17."""
         pad = UhidDualSense(player=2, blueprint=_blueprint())
 
         assert pad.start() is True
@@ -96,20 +91,6 @@ class TestMacProprio:
         assert pad._features[0x09][1:7] != _FEATURE_09_FISICO[1:7]
 
     def test_nome_e_mac_identificam_o_jogador(self) -> None:
-        """O nome carrega a substring que os jogos procuram — e o jogador.
-
-        BT-E-VPAD-01, furo 1: ele era `Hefesto Virtual DualSense P3`. Sob
-        Proton o nome vira o `FriendlyName` do lado Windows, e **jogos casam
-        pela substring "Wireless Controller"** para achar o controle e o
-        device de áudio dele. O fallback uinput já acertava; o uhid, que é o
-        caminho bom, não.
-
-        A distinção humana continua — é o que separa este device do físico na
-        lista do sistema. E o discriminador do daemon nunca foi o nome: é o
-        `phys` e o `uniq`.
-
-        Mordida: tirar "Wireless Controller" do nome.
-        """
         pad = UhidDualSense(player=3, blueprint=_blueprint())
         assert "Wireless Controller" in pad.name
         assert "Hefesto" in pad.name, "a distinção humana não pode sumir"
@@ -121,7 +102,6 @@ class TestProbe:
     def test_get_report_responde_com_o_feature_capturado(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """Sem a resposta o hid_playstation não registra o DualSense."""
         pad = UhidDualSense(player=1, blueprint=_blueprint())
         pad.start()
         fake_uhid.writes.clear()
@@ -136,7 +116,6 @@ class TestProbe:
         assert reply[12:12 + size] == _blueprint()["features"][0x20]
 
     def test_set_report_e_respondido(self, fake_uhid: _FakeFd) -> None:
-        """Sem reply o probe trava."""
         pad = UhidDualSense(player=1, blueprint=_blueprint())
         pad.start()
         fake_uhid.writes.clear()
@@ -164,7 +143,6 @@ class TestRumblePassthrough:
     def test_rumble_do_jogo_chega_ao_controle_fisico(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """O que era impossível no uinput: vibrar com a máscara DualSense."""
         recebido: list[tuple[int, int]] = []
         pad = UhidDualSense(player=1, blueprint=_blueprint(),
                             rumble_sink=lambda w, s: recebido.append((w, s)))
@@ -212,8 +190,6 @@ class TestRumblePassthrough:
     def test_rumble_chega_em_qualquer_firmware(
         self, fake_uhid: _FakeFd, valid_flag0: int, firmware: str
     ) -> None:
-        """O `& 0x01` matava o rumble nos DualSense de firmware novo — que são os
-        desta máquina (0x0630). A checagem tem de ser MÁSCARA."""
         recebido: list[tuple[int, int]] = []
         pad = UhidDualSense(player=1, blueprint=_blueprint(),
                             rumble_sink=lambda w, s: recebido.append((w, s)))
@@ -229,7 +205,6 @@ class TestRumblePassthrough:
     def test_report_sem_a_flag_de_vibracao_nao_zera_o_rumble(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """O jogo usa o MESMO report 0x02 para lightbar/gatilhos, com motores em 0."""
         recebido: list[tuple[int, int]] = []
         pad = UhidDualSense(player=1, blueprint=_blueprint(),
                             rumble_sink=lambda w, s: recebido.append((w, s)))
@@ -245,7 +220,6 @@ class TestRumblePassthrough:
     def test_contador_de_rumble_nao_conta_report_de_led(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """ff_play_count responde "o jogo pediu vibração?" — LED não é vibração."""
         pad = UhidDualSense(player=1, blueprint=_blueprint())
         pad.start()
         fake_uhid.reads.append(_output_event(_rumble_report(0, 0, valid_flag0=0x04)))
@@ -271,7 +245,6 @@ class TestRumblePassthrough:
 
 class TestCicloDeVida:
     def test_stop_zera_o_rumble_antes_de_sumir(self, fake_uhid: _FakeFd) -> None:
-        """O vpad some; ninguém mais mandaria o stop e o controle ficaria vibrando."""
         recebido: list[tuple[int, int]] = []
         pad = UhidDualSense(player=1, blueprint=_blueprint(),
                             rumble_sink=lambda w, s: recebido.append((w, s)))
@@ -311,7 +284,6 @@ class TestCicloDeVida:
         UhidDualSense(player=1, blueprint=_blueprint()).stop()
 
     def test_uhid_stop_do_kernel_zera_o_rumble(self, fake_uhid: _FakeFd) -> None:
-        """rmmod/unbind: ninguém mais mandaria o stop e o controle ficaria vibrando."""
         recebido: list[tuple[int, int]] = []
         pad = UhidDualSense(player=1, blueprint=_blueprint(),
                             rumble_sink=lambda w, s: recebido.append((w, s)))
@@ -327,7 +299,6 @@ class TestCicloDeVida:
     def test_stop_concorrente_no_meio_do_pump_nao_explode(
         self, fake_uhid: _FakeFd, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O poll loop bombeia enquanto a GUI troca de modo (stop em outra thread)."""
         pad = UhidDualSense(player=1, blueprint=_blueprint())
         pad.start()
         chamadas = {"n": 0}
@@ -349,7 +320,6 @@ class TestCicloDeVida:
     def test_blueprint_com_feature_09_curto_nao_abre_o_device(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """Slice assign em bytearray curto REDIMENSIONA o report em vez de escrever."""
         bp = _blueprint()
         bp["features"][0x09] = bytes([0x09, 0x11])
 
@@ -365,10 +335,7 @@ class TestCicloDeVida:
 
 
 class TestBateria:
-    """Sem o byte de status o vpad anuncia 5% descarregando PARA SEMPRE."""
-
     def test_sem_dado_nasce_cheio_e_carregando(self, fake_uhid: _FakeFd) -> None:
-        """A mentira menos daninha: não dispara alerta de bateria fraca."""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_analog(**_NEUTRO)
@@ -390,7 +357,6 @@ class TestBateria:
     def test_percentual_vira_o_nivel_representavel_mais_proximo(
         self, fake_uhid: _FakeFd, percent: int, esperado_kernel: int
     ) -> None:
-        """Confere pela CONTA DO KERNEL, não pelo byte cru — é a conta que a pessoa vê."""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_battery(percent)
@@ -419,7 +385,6 @@ class TestBateria:
 
 class TestSendReport:
     def test_manda_o_report_cru_sem_padding_de_4kb(self, fake_uhid: _FakeFd) -> None:
-        """4 KB por evento x 250 Hz x 4 controles = ~4 MB/s de cópia à toa."""
         pad = UhidDualSense(player=1, blueprint=_blueprint())
         pad.start()
         fake_uhid.writes.clear()
@@ -448,7 +413,6 @@ class TestBlueprint:
     def test_hidraw_que_nao_e_dualsense_e_recusado(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Apontar para o hidraw de um teclado dava um "blueprint" que só"""
         monkeypatch.setattr(uhid_gamepad, "_is_dualsense", lambda _node: False)
 
         assert uhid_gamepad.capture_dualsense_blueprint("/dev/hidraw9") is None
@@ -461,7 +425,6 @@ class TestBlueprint:
 
 
 def _payloads(fake: _FakeFd) -> list[bytes]:
-    """Payloads dos input reports 0x01 emitidos (sem o cabeçalho UHID_INPUT2)."""
     saidas = []
     for event in fake.writes:
         tipo, size = struct.unpack("<IH", event[:6])
@@ -491,7 +454,6 @@ class TestEncoderAnalogico:
     def test_repouso_espelha_o_report_do_controle_fisico(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """Medido no hardware: 01 7f 7f 7d 7c 00 00 <seq> 08 ..."""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_analog(lx=127, ly=127, rx=125, ry=124, l2=0, r2=0)
@@ -511,7 +473,6 @@ class TestEncoderAnalogico:
     def test_cada_eixo_vai_no_seu_offset(
         self, fake_uhid: _FakeFd, eixo: str, offset: int
     ) -> None:
-        """Trocar dois offsets dá um controle que anda de lado — e a suíte passa"""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_analog(**{**_NEUTRO, eixo: 200})
@@ -530,7 +491,6 @@ class TestEncoderAnalogico:
         assert _ultimo_payload(fake_uhid)[4:6] == bytes([255, 255])
 
     def test_touchpad_nasce_sem_toque_fantasma(self, fake_uhid: _FakeFd) -> None:
-        """O byte de contato é INVERTIDO no hid_playstation:"""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_analog(**_NEUTRO)
@@ -541,7 +501,6 @@ class TestEncoderAnalogico:
             assert payload[offset] & 0x80, f"ponto de toque em {offset} nasceu ativo"
 
     def test_valor_fora_da_faixa_nao_estoura_o_byte(self, fake_uhid: _FakeFd) -> None:
-        """Um valor sujo derrubaria o vpad inteiro com struct.error/ValueError."""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_analog(**{**_NEUTRO, "lx": 300, "ly": -1})
@@ -570,7 +529,6 @@ class TestEncoderBotoes:
     def test_cada_botao_liga_so_o_seu_bit(
         self, fake_uhid: _FakeFd, botão: str, offset: int, bit: int
     ) -> None:
-        """Nomes vindos do EvdevReader.BUTTON_MAP — inventar nome aqui daria um"""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_buttons(frozenset({botão}))
@@ -593,7 +551,6 @@ class TestEncoderBotoes:
         assert payload[9] == 0x01
 
     def test_nome_desconhecido_e_ignorado(self, fake_uhid: _FakeFd) -> None:
-        """O daemon manda nomes que o DualSense não tem (ex.: teclas do remap)."""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_buttons(frozenset({"nao_existe", "cross"}))
@@ -630,7 +587,6 @@ class TestEncoderDpad:
     def test_os_oito_sentidos_mais_o_neutro(
         self, fake_uhid: _FakeFd, direcoes: tuple[str, ...], hat: int
     ) -> None:
-        """D-pad é HAT (0=N, horário até 7=NW, 8=neutro), não bitmask — tratar"""
         pad = _pad_ligado(fake_uhid)
         pad.forward_buttons(frozenset({"cross"}))
 
@@ -641,7 +597,6 @@ class TestEncoderDpad:
     def test_opostos_simultaneos_resolvem_igual_ao_uinput(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """O hat não tem como dizer "cima+baixo". Esquerda e cima vencem, que é a"""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_buttons(frozenset({"dpad_up", "dpad_down", "dpad_left", "dpad_right"}))
@@ -649,7 +604,6 @@ class TestEncoderDpad:
         assert _ultimo_payload(fake_uhid)[7] & 0x0F == 7
 
     def test_dpad_convive_com_os_botoes_no_mesmo_byte(self, fake_uhid: _FakeFd) -> None:
-        """Nibble baixo = hat, nibble alto = cross/circle/square/triangle."""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_buttons(frozenset({"dpad_right", "triangle"}))
@@ -659,7 +613,6 @@ class TestEncoderDpad:
 
 class TestSequencia:
     def test_seq_anda_a_cada_report_emitido(self, fake_uhid: _FakeFd) -> None:
-        """O hid_playstation usa o seq para detectar perda de pacote."""
         pad = _pad_ligado(fake_uhid)
 
         for valor in (10, 20, 30):
@@ -668,7 +621,6 @@ class TestSequencia:
         assert [p[6] for p in _payloads(fake_uhid)] == [1, 2, 3]
 
     def test_seq_da_wrap_em_255(self, fake_uhid: _FakeFd) -> None:
-        """Byte: 256 estouraria o struct e derrubaria o vpad depois de ~1s."""
         pad = _pad_ligado(fake_uhid)
         pad._seq = 254
 
@@ -679,7 +631,6 @@ class TestSequencia:
         assert [p[6] for p in _payloads(fake_uhid)] == [255, 0, 1]
 
     def test_report_suprimido_nao_gasta_seq(self, fake_uhid: _FakeFd) -> None:
-        """Furar a contagem seria reportar ao driver uma perda que não houve."""
         pad = _pad_ligado(fake_uhid)
         pad.forward_analog(**_NEUTRO)
 
@@ -692,7 +643,6 @@ class TestSequencia:
 
 class TestDelta:
     def test_estado_parado_nao_reemite(self, fake_uhid: _FakeFd) -> None:
-        """O forward roda a cada tick por vpad: sem delta eram ~250 writes/s no"""
         pad = _pad_ligado(fake_uhid)
         pad.forward_analog(**_NEUTRO)
         pad.forward_buttons(frozenset())
@@ -707,7 +657,6 @@ class TestDelta:
     def test_analog_e_buttons_no_mesmo_tick_emitem_uma_vez_cada(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """forward_buttons logo após forward_analog não pode reemitir o mesmo"""
         pad = _pad_ligado(fake_uhid)
 
         pad.forward_analog(**{**_NEUTRO, "lx": 5})
@@ -718,8 +667,6 @@ class TestDelta:
     def test_botoes_diferentes_com_o_mesmo_bit_nao_reemitem(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """As três regiões do touchpad são invenção nossa: no report do DualSense
-        dão o MESMO bit. Delta por (axes, buttons) cru reemitiria a toa."""
         pad = _pad_ligado(fake_uhid)
         pad.forward_buttons(frozenset({"touchpad_left_press"}))
 
@@ -736,7 +683,6 @@ class TestDelta:
         assert len(_payloads(fake_uhid)) == 2
 
     def test_pad_parado_nao_emite_nem_guarda_estado(self, fake_uhid: _FakeFd) -> None:
-        """Sem device os forwards são no-op: o daemon chama por tick e um warning"""
         pad = UhidDualSense(player=1, blueprint=_blueprint())
 
         pad.forward_analog(**_NEUTRO)
@@ -745,7 +691,6 @@ class TestDelta:
         assert _payloads(fake_uhid) == []
 
     def test_stop_zera_o_delta(self, fake_uhid: _FakeFd) -> None:
-        """Depois do stop/start o kernel não sabe nada do estado anterior — o"""
         pad = _pad_ligado(fake_uhid)
         pad.forward_analog(**{**_NEUTRO, "lx": 7})
         pad.stop()
@@ -765,7 +710,6 @@ class TestForFlavor:
         assert pad.player == 2
 
     def test_xbox_devolve_none_para_o_chamador_cair_no_uinput(self) -> None:
-        """O hid_playstation só faz bind em 054c:0ce6: um "Xbox por uhid" não"""
         assert UhidDualSense.for_flavor("xbox") is None
 
     @pytest.mark.parametrize("flavor", ["ps", "playstation", "ds", "DualSense", " ds "])
@@ -777,7 +721,6 @@ class TestForFlavor:
         assert UhidDualSense.for_flavor(flavor) is None
 
     def test_sem_flavor_e_dualsense_e_nao_o_default_xbox_do_uinput(self) -> None:
-        """Armadilha: normalize_flavor(None) == "xbox". Herdar aquele default aqui"""
         assert UhidDualSense.for_flavor() is not None
         assert UhidDualSense.for_flavor(None) is not None
 
@@ -792,7 +735,6 @@ class TestForFlavor:
         assert pad.blueprint is blueprint
 
     def test_flavor_desconhecido_recusa(self) -> None:
-        """normalize_flavor cai no default xbox — que aqui significa "não é meu"."""
         assert UhidDualSense.for_flavor("nintendo") is None
 
 
@@ -805,7 +747,6 @@ class TestWaitForBind:
         assert pad.is_bound is True
 
     def test_sem_bind_devolve_false_no_timeout(self, fake_uhid: _FakeFd) -> None:
-        """start() só diz que o CREATE2 foi aceito. Sem esta espera o fallback do"""
         relogio = iter([0.0, 0.0, 0.5, 1.5])
         pad = _pad_ligado(fake_uhid, time_fn=lambda: next(relogio),
                           sleep_fn=lambda _s: None)
@@ -814,7 +755,6 @@ class TestWaitForBind:
         assert pad.is_bound is False
 
     def test_bind_que_chega_atrasado_e_esperado(self, fake_uhid: _FakeFd) -> None:
-        """O probe faz várias idas e voltas (GET_REPORT 0x09/0x20/0x05) antes do"""
         tempo = [0.0]
 
         def _sleep(segundos: float) -> None:
@@ -834,7 +774,6 @@ class TestWaitForBind:
     def test_probe_que_recusa_depois_do_start_devolve_false(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """O UHID_START chega no COMEÇO do probe, não no fim."""
         tempo = [0.0]
 
         def _sleep(segundos: float) -> None:
@@ -852,7 +791,6 @@ class TestWaitForBind:
     def test_bind_estavel_sobrevive_ao_intervalo_de_graca(
         self, fake_uhid: _FakeFd
     ) -> None:
-        """O probe que dá certo NUNCA manda STOP — o settle não pode reprovar."""
         tempo = [0.0]
 
         def _sleep(segundos: float) -> None:
@@ -875,7 +813,6 @@ class TestWaitForBind:
 
     @pytest.mark.parametrize("combo", range(16))
     def test_dpad_concorda_com_o_backend_uinput_em_todo_combo(self, combo: int) -> None:
-        """Trava os dois backends juntos: para QUALQUER combinação de d-pad, o hat"""
         from hefesto_dualsense4unix.integrations.uhid_gamepad import _HAT_BY_VECTOR
         from hefesto_dualsense4unix.integrations.uinput_gamepad import UinputGamepad
 

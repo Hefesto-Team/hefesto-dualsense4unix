@@ -1,4 +1,3 @@
-"""O subcomando do básico medido — o protocolo, achado na instalação que roda."""
 from __future__ import annotations
 
 import subprocess
@@ -16,12 +15,10 @@ RC_NAO_SEI = 3
 
 
 def achar_o_protocolo() -> Path | None:
-    """O `scripts/o_basico.py` desta instalação, ou None se ele não veio."""
     return encontrar_arquivo_do_repo(CAMINHO_DO_PROTOCOLO)
 
 
 def basico_cmd(argumentos: Sequence[str]) -> int:
-    """Roda o protocolo com `argumentos` e devolve o código de saída dele."""
     protocolo = achar_o_protocolo()
     if protocolo is None:
         typer.echo(

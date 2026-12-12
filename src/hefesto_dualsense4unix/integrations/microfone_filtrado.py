@@ -1,13 +1,3 @@
-"""A voz de cada controle passa pelo filtro do PipeWire antes de chegar aos jogos.
-
-Um processo ``pipewire -c <conf>`` por controle carrega o
-``libpipewire-module-echo-cancel`` com o WebRTC (supressão de ruído e
-cancelamento de eco), lê o canal cru ``hefesto_mic_<marca>`` e publica a voz
-``hefesto_mic_voz_<marca>``. A referência do eco é o monitor da saída padrão
-(``monitor.mode``): nenhuma saída nova aparece na lista do sistema. O processo
-morre com o dono e leva os nós junto.
-"""
-
 from __future__ import annotations
 
 import atexit
@@ -79,19 +69,16 @@ _TETO_DA_ESPERA_S = 300.0
 
 
 def nome_da_voz(canal: str) -> str:
-    """``hefesto_mic_voz_<marca>`` do canal cru ``hefesto_mic_<marca>`` — "" sem marca."""
     marca = sufixo_do_canal_do_mic(canal)
     return f"{PREFIXO_SOURCE_VOZ_FILTRADA}{marca}" if marca else ""
 
 
 def entrada_do_filtro(canal: str) -> str:
-    """``hefesto-voz-entrada-<marca>``, ou "" sem marca."""
     marca = sufixo_do_canal_do_mic(canal)
     return f"hefesto-voz-entrada-{marca}" if marca else ""
 
 
 def descricao_da_voz(descricao: str) -> str:
-    """O rótulo que os aplicativos mostram para a voz filtrada."""
     base = descricao.strip() or "Microfone do Controle"
     return f"{base}{SUFIXO_DA_DESCRICAO}"
 
@@ -99,7 +86,6 @@ def descricao_da_voz(descricao: str) -> str:
 def conf_do_filtro(
     canal: str, descricao: str, *, prioridade: int = PRIORIDADE_DA_VOZ
 ) -> str:
-    """O arquivo de configuração do processo do filtro. "" quando o canal não tem marca."""
     voz = nome_da_voz(canal)
     if not voz:
         return ""
@@ -170,7 +156,6 @@ _TRANCA = threading.Lock()
 
 
 def _lancar_processo(argv: list[str]) -> Any:
-    """O ``Popen`` de verdade: sem cano, e preso ao pai."""
     return subprocess.Popen(
         argv,
         stdin=subprocess.DEVNULL,
@@ -211,11 +196,6 @@ def abrir(
     *,
     lancar: Callable[[list[str]], Any] | None = None,
 ) -> str:
-    """Sobe o filtro deste controle sobre ``canal``. Devolve o nome da voz, "" se não subiu.
-
-    A voz que subiu é avisada ao dono do volume (:func:`audio_control.avisar_no_de_pe`): o nó
-    novo nasce no volume de nascença e o do controle volta a ele quando ele aparece no grafo.
-    """
     voz = nome_da_voz(canal)
     if not uniq or not voz:
         return ""
@@ -249,7 +229,6 @@ def abrir(
 
 
 def fechar(uniq: str, *, de_vez: bool = False) -> bool:
-    """Derruba o filtro deste controle; ``False`` = não havia. ``de_vez`` zera as quedas."""
     with _TRANCA:
         filtro = _DE_PE.pop(uniq, None)
         if de_vez:
@@ -262,14 +241,12 @@ def fechar(uniq: str, *, de_vez: bool = False) -> bool:
 
 
 def voz_de(uniq: str) -> str:
-    """O nome da voz filtrada deste controle com o processo vivo AGORA — "" sem filtro."""
     with _TRANCA:
         filtro = _DE_PE.get(uniq)
     return filtro.voz if filtro is not None and filtro.vivo() else ""
 
 
 def entrada_ligada(canal: str, fluxos: Sequence[Fluxo], nos: Sequence[NoDeSom]) -> bool | None:
-    """O ``source-output`` da entrada aponta para o ``canal`` cru; `None` = um dos dois não está."""
     entrada = entrada_do_filtro(canal)
     cru = next((str(no.indice) for no in nos if no.nome == canal), None)
     fluxo = next((f for f in fluxos if f.propriedades.get("node.name") == entrada), None)
@@ -279,7 +256,6 @@ def entrada_ligada(canal: str, fluxos: Sequence[Fluxo], nos: Sequence[NoDeSom]) 
 
 
 def _entrada_ligada_no_servidor(canal: str) -> bool | None:
-    """:func:`entrada_ligada` perguntada ao servidor; ``None`` quando ele não respondeu."""
     from hefesto_dualsense4unix.integrations.alto_falante_bt import rodar_pactl
     from hefesto_dualsense4unix.integrations.porta_do_som import ler_fluxos, ler_nos
 
@@ -295,16 +271,6 @@ def voz_no_ar(
     no_ar_no_servidor: Callable[[str], bool | None],
     ligada: Callable[[str], bool | None] | None = None,
 ) -> bool | None:
-    """O filtro deste controle está de pé NO SERVIDOR, e a entrada dele lê o canal cru.
-
-    ``no_ar_no_servidor`` pergunta ao servidor por um nome (``True``, ``False``, ou ``None`` se ele
-    não respondeu). ``False``: o processo morreu, a voz listada sumiu, ou, passada a carência, a
-    voz nunca apareceu ou a entrada não lê o cru. ``None``: não há filtro, o servidor não
-    respondeu, ou a voz está na carência. ``ligada`` troca a pergunta da entrada.
-
-    Cada filtro que cai dobra a carência do seguinte, até :data:`_TETO_DA_ESPERA_S`; só o que já
-    teve a voz na lista cai sem esperar. A entrada conferida no cru zera a conta.
-    """
     with _TRANCA:
         filtro = _DE_PE.get(uniq)
     if filtro is None:
@@ -339,7 +305,6 @@ def _passou_da_carencia(filtro: _Filtro, *, de_saida: bool = False) -> bool:
 
 
 def _caiu(uniq: str, filtro: _Filtro, *, de_saida: bool = False, recado: str = "") -> bool | None:
-    """``False``, contando a queda deste filtro; ``None`` na carência, que a saída não espera."""
     if not _passou_da_carencia(filtro, de_saida=de_saida):
         return None
     if recado:
@@ -350,14 +315,12 @@ def _caiu(uniq: str, filtro: _Filtro, *, de_saida: bool = False, recado: str = "
 
 
 def de_pe() -> dict[str, str]:
-    """``{uniq: voz}`` dos filtros com processo vivo. Cópia."""
     with _TRANCA:
         filtros = dict(_DE_PE)
     return {uniq: f.voz for uniq, f in filtros.items() if f.vivo()}
 
 
 def fechar_todos() -> int:
-    """Derruba todos os filtros e devolve quantos eram."""
     with _TRANCA:
         _QUEDAS_SEGUIDAS.clear()
     return sum(1 for uniq in list(_DE_PE) if fechar(uniq))

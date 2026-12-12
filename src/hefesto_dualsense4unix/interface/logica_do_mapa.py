@@ -1,4 +1,3 @@
-"""A janela onde o usuário desenha o gabinete — clique no aparelho, clique na entrada."""
 from __future__ import annotations
 
 from typing import Any
@@ -84,8 +83,6 @@ CONFISSAO: dict[str, str] = {
 
 
 class LogicaDoMapa:
-    """O rascunho do gabinete e os quatro gestos que o mudam — sem GTK."""
-
     def __init__(self, mapa: MapaDaMesa) -> None:
         bruto = mapa.model_dump(mode="json")
         self.faces: list[dict[str, Any]] = [
@@ -105,7 +102,6 @@ class LogicaDoMapa:
 
 
     def como_documento(self) -> dict[str, Any]:
-        """O rascunho no formato do ``maquina.json``, pronto para o rodapé."""
         return {
             "faces": [
                 {
@@ -123,7 +119,6 @@ class LogicaDoMapa:
 
 
     def filhas_de(self, numero: str) -> list[str]:
-        """As entradas que nascem de uma extensão plugada nesta."""
         return sorted(
             outro
             for outro, valor in self.portas.items()
@@ -131,7 +126,6 @@ class LogicaDoMapa:
         )
 
     def entrada_do_caminho(self, caminho: str) -> str:
-        """Em que entrada este aparelho já está — ``""`` se em nenhuma."""
         if not caminho:
             return ""
         for numero, valor in sorted(self.portas.items()):
@@ -141,11 +135,9 @@ class LogicaDoMapa:
 
 
     def escolher(self, caminho: str) -> None:
-        """Primeiro tempo: escolhe o aparelho. Escolher de novo desescolhe."""
         self.escolhido = "" if self.escolhido == caminho else caminho
 
     def colocar(self, numero: str) -> bool:
-        """Segundo tempo: põe o aparelho escolhido nesta entrada."""
         if not self.escolhido or numero not in self._todas_as_entradas():
             return False
         anterior = self.entrada_do_caminho(self.escolhido)
@@ -157,7 +149,6 @@ class LogicaDoMapa:
         return True
 
     def tirar(self, numero: str) -> bool:
-        """Tira o aparelho desta entrada — escrevendo ``None``, não sumindo."""
         if numero not in self.portas:
             return False
         if not self.portas[numero].get("caminho"):
@@ -166,7 +157,6 @@ class LogicaDoMapa:
         return True
 
     def acrescentar_extensao(self, numero: str) -> str:
-        """Cria a entrada-filha desta entrada — ``15`` vira ``15a``."""
         if numero not in self._todas_as_entradas() or not numero.isdigit():
             return ""
         usadas = {filha[len(numero) :] for filha in self.filhas_de(numero)}
@@ -179,24 +169,16 @@ class LogicaDoMapa:
         return ""
 
     def entradas_para_o_hub(self) -> list[str]:
-        """As entradas onde um hub pode estar ligado: as de número, sem letra (não há neta)."""
         return sorted((n for n in self._todas_as_entradas() if n.isdigit()), key=int)
 
     def perguntar_o_hub(self) -> bool:
-        """Abre a pergunta do hub. Sem entrada no desenho não há onde ligar: recusa."""
         self.perguntando_o_hub = bool(self.entradas_para_o_hub())
         return self.perguntando_o_hub
 
     def desistir_do_hub(self) -> None:
-        """Fecha a pergunta sem acrescentar nada."""
         self.perguntando_o_hub = False
 
     def acrescentar_hub(self, numero: str, nome: str = "") -> str:
-        """Liga um hub nesta entrada: a filha da entrada (`15` vira `15a`), com o nome, se houver.
-
-        Nome acima do limite recusa e a pergunta continua aberta. O nome que é só o
-        número da entrada não vale e não é gravado (`nome_que_vale`).
-        """
         limpo = " ".join(str(nome or "").split())
         if len(limpo) > MAXIMO_DO_NOME_DA_ENTRADA:
             return ""
@@ -210,7 +192,6 @@ class LogicaDoMapa:
         return nova
 
     def acrescentar_entrada(self, indice: int) -> str:
-        """Acrescenta a próxima entrada livre a esta face."""
         if not 0 <= indice < len(self.faces):
             return ""
         usados = {
@@ -226,7 +207,6 @@ class LogicaDoMapa:
         return numero
 
     def acrescentar_face(self, nome: str) -> bool:
-        """Cria uma face com o nome que O usuário escreveu. Sem nome, não cria."""
         limpo = nome.strip()
         if not limpo:
             return False
@@ -249,7 +229,6 @@ class LogicaDoMapa:
 
 
 def ensaio_do_rascunho(logica: LogicaDoMapa, censo: Censo) -> mapa_das_portas.Ensaio:
-    """A mesa do motor montada a partir do RASCUNHO — não do disco."""
     from hefesto_dualsense4unix.utils.maquina import carregar_maquina
 
     maquina = carregar_maquina()
@@ -261,13 +240,6 @@ def ensaio_do_rascunho(logica: LogicaDoMapa, censo: Censo) -> mapa_das_portas.En
 
 
 def classe_do_escolhido(ensaio: mapa_das_portas.Ensaio, caminho: str) -> str:
-    """A classe que o motor julga para o aparelho na mão — ``""`` se ele não a tem.
-
-    ``""`` acontece de verdade e não é borda: um Wi-Fi USB
-    declina de se classificar e o DualSense por cabo é HID sem protocolo de
-    arranque. Para eles não há regra no motor, e o quadrado cala em vez de
-    julgar pelo aparelho errado.
-    """
     if not caminho:
         return ""
     for aparelho in ensaio.mesa.aparelhos:
@@ -279,7 +251,6 @@ def classe_do_escolhido(ensaio: mapa_das_portas.Ensaio, caminho: str) -> str:
 def veredito_do_quadrado(
     ensaio: mapa_das_portas.Ensaio, numero: str, escolhido: str
 ) -> motor.Veredito | None:
-    """O que este quadrado diz sobre o aparelho que está na mão do usuário."""
     entrada = motor.por_num(ensaio.mesa.faces, numero)
     if entrada is None:
         return None
@@ -292,7 +263,6 @@ def veredito_do_quadrado(
 
 
 def confissao_do_desenho(ensaio: mapa_das_portas.Ensaio) -> tuple[str, ...]:
-    """As frases do que o desenho não diz, na ordem das chaves."""
     return tuple(
         _(CONFISSAO[chave]) if chave in CONFISSAO else chave
         for chave in ensaio.lacunas
@@ -300,13 +270,7 @@ def confissao_do_desenho(ensaio: mapa_das_portas.Ensaio) -> tuple[str, ...]:
 
 
 def aparelhos_para_colocar(censo: Censo) -> tuple[Aparelho, ...]:
-    """Tudo que o censo achou, menos os hubs-raiz — na ordem do barramento."""
     return censo.conectados()
-
-
-def rotulo_do_aparelho(aparelho: Aparelho) -> str:
-    """A palavra de tela de um aparelho da lista — espécie e caminho."""
-    return f"{aparelho.especie} · {aparelho.nome_do_kernel}"
 
 
 __all__ = [
@@ -315,6 +279,5 @@ __all__ = [
     "classe_do_escolhido",
     "confissao_do_desenho",
     "ensaio_do_rascunho",
-    "rotulo_do_aparelho",
     "veredito_do_quadrado",
 ]

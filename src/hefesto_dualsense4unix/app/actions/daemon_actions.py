@@ -1,4 +1,3 @@
-"""Aba Sistema: o Hefesto está funcionando? liga sozinho? está saudável?"""
 from __future__ import annotations
 
 import subprocess
@@ -37,11 +36,6 @@ PRAZO_ESTOURADO_RC = 124
 
 
 def prazo_do_systemctl(args: Sequence[str]) -> float:
-    """O prazo do `systemctl <args>`: o da unit mais a folga se liga; o curto se consulta.
-
-    O `restart` soma a parada (`PRAZO_DO_DESLIGAMENTO_S`, o `TimeoutStopSec` da unit) à partida.
-
-    O verbo que desliga a máquina pode esperar a senha pedida pelo polkit."""
     if args and args[0] == "restart":
         return PRAZO_DO_DESLIGAMENTO_S + PRAZO_DA_PARTIDA_S + FOLGA_DO_START_S
     if args and args[0] == "start":
@@ -92,24 +86,10 @@ _PREFIXO_DETECCAO = "<b>Trocar de perfil ao abrir o jogo:</b> "
 
 
 def _escapar_markup(texto: str) -> str:
-    """Escapa `&`, `<` e `>` para o rótulo com `use-markup`."""
     return texto.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def descrever_deteccao_de_janela(state: object) -> str:
-    """Markup da linha do detector de janela na aba Sistema (JANELA-CEGA-01).
-
-    Pura de propósito. Lê os campos `window_detect_*` do `daemon.state_full`
-    (publicados por `daemon/ipc_handlers.py:_window_detect_payload`) e responde,
-    em linguagem de quem usa, à única pergunta que importa: **o perfil troca
-    sozinho quando o jogo abre, agora?**
-
-    Por que não basta ler `window_detect_healthy`: ele é um trinco de mão única
-    (nunca cai depois de subir) e `window_detect_last_class` é sticky. Medido ao
-    vivo em 28/07, os dois afirmavam saúde enquanto o backend devolvia `None` a
-    2 Hz. Quem denuncia a cegueira é `window_detect_seeing` (decai e volta) com
-    `window_detect_reason` ao lado — e é esse par que esta frase usa.
-    """
     if not isinstance(state, dict) or "window_detect_backend" not in state:
         return (
             _PREFIXO_DETECCAO
@@ -158,12 +138,6 @@ def descrever_deteccao_de_janela(state: object) -> str:
 
 
 def _apply_result_count(value: object) -> int:
-    """Conta um campo do resultado de ``apply_wrapper_to_all_games``.
-
-    O contrato (PATH-06) devolve ``{applied, skipped, errors}``; cada campo
-    pode vir como contagem (int) ou como lista de itens — tolera os dois.
-    ``bool`` é rejeitado (subclasse de int) por blindagem de payload.
-    """
     if isinstance(value, bool):
         return 0
     if isinstance(value, int):
@@ -174,11 +148,6 @@ def _apply_result_count(value: object) -> int:
 
 
 def format_steam_janela_recusa(janela: object) -> str | None:
-    """Recusa de `with_steam_closed`, ou None quando a ação chegou a rodar.
-
-    Traduz o status do contrato (`ok`/`jogo_aberto`/`nao_fechou`) para o toast.
-    Status desconhecido vira recusa honesta — nunca "Pronto" por omissão.
-    """
     if janela == "ok":
         return None
     if janela == "jogo_aberto":
@@ -202,7 +171,6 @@ def format_steam_janela_recusa(janela: object) -> str | None:
 def _frase_steam_input(
     rc: int, tag: str | None, jogos: Sequence[str] | None = None
 ) -> str:
-    """Meia-frase sobre o desligar do Steam Input, a partir de rc + tag."""
     if tag == "recusado-jogo-aberto":
         return "NÃO mudou — havia um jogo aberto."
     if tag == "adiado-steam-aberta":
@@ -239,34 +207,16 @@ BASES_DE_INSTALACAO: tuple[Path, ...] = bases_de_instalacao()
 
 
 def esta_instalacao_e_um_checkout() -> bool:
-    """Há um `install.sh` ao lado deste código?"""
     return repo_files.esta_instalacao_e_um_checkout(BASES_DE_INSTALACAO)
 
 
 def como_atualizar_esta_instalacao() -> str:
-    """O gesto de atualizar que serve para ESTA instalação, sem jargão.
-
-    O texto NÃO se redige aqui — os dois extremos da escada moram em
-    `utils/repo_files.FRASE_DE_ATUALIZAR` e os cinco degraus do meio em
-    `integrations/storm_doctor.GESTO_DE_ATUALIZAR`, comparados palavra por
-    palavra com os do `scripts/doctor.sh` por portão. A **pergunta** é a deste
-    módulo, para que trocar `esta_instalacao_e_um_checkout` aqui mude a
-    resposta aqui.
-
-    BG-06b (26/08/2026): antes desta linha a resposta parava em dois casos —
-    "rode ./install.sh" para quem clonou, e a genérica *"pelo mesmo caminho por
-    onde você o instalou"* para todo o resto. Honesta e universal, a frase não
-    dizia o GESTO; agora o formato é medido e o gesto tem nome
-    (`flatpak update`, `pacman -Syu`, …), com a genérica de último degrau para
-    o formato que ninguém assume.
-    """
     from hefesto_dualsense4unix.integrations.storm_doctor import gesto_de_atualizar
 
     return gesto_de_atualizar(e_checkout=esta_instalacao_e_um_checkout())
 
 
 def frase_sem_o_proton_pinado() -> str:
-    """A frase de quando o Proton pinado não está nesta máquina."""
     return (
         "Esta instalação ainda não tem o Proton pinado — "
         f"{como_atualizar_esta_instalacao()}."
@@ -274,7 +224,6 @@ def frase_sem_o_proton_pinado() -> str:
 
 
 def _tag_do_script(saida: object) -> str | None:
-    """`steam_input_result_tag` com import lazy (evita ciclo entre mixins)."""
     from hefesto_dualsense4unix.app.actions.emulation_actions import (
         steam_input_result_tag,
     )
@@ -283,14 +232,12 @@ def _tag_do_script(saida: object) -> str | None:
 
 
 def _jogos_do_relatorio(bruto: object) -> list[str] | None:
-    """Rótulos de jogo guardados no relatório do worker, ou `None`."""
     if isinstance(bruto, list) and all(isinstance(x, str) for x in bruto):
         return list(bruto)
     return None
 
 
 def medir_jogos_com_steam_input() -> list[str] | None:
-    """Rótulos dos jogos com Steam Input ligado FORA da allowlist, AGORA."""
     try:
         from hefesto_dualsense4unix.app.actions.emulation_actions import (
             EmulationActionsMixin,
@@ -323,7 +270,6 @@ _GUARDA_HABILITADO = frozenset({"enabled", "enabled-runtime"})
 
 
 def interpretar_guarda_do_steam_input(saida: object) -> tuple[str, str] | None:
-    """Achado do cartão "Saúde do sistema" sobre o vigia — ou `None` para calar."""
     if not isinstance(saida, str) or not saida.strip():
         return None
     campos: dict[str, str] = {}
@@ -361,7 +307,6 @@ def interpretar_guarda_do_steam_input(saida: object) -> tuple[str, str] | None:
 
 
 def medir_guarda_do_steam_input() -> tuple[str, str] | None:
-    """Lê o estado do vigia no systemd `--user` e devolve o achado, ou `None`."""
     try:
         result = subprocess.run(
             [
@@ -383,31 +328,6 @@ def medir_guarda_do_steam_input() -> tuple[str, str] | None:
 
 
 def interpretar_prontuario_dos_jogos(censo: object) -> tuple[str, str] | None:
-    """A linha do cartão sobre as pontes que o disco DESMENTE, ou ``None``.
-
-    T-10 (SISTEMA-O-VIGIA-VIVO-01, 25/08/2026). `prontuario_dos_jogos.py` são
-    1.037 linhas com **zero chamadores de produção** desde que nasceu — a
-    família F2 no seu exemplar mais caro desta casa. Ligar não é "chamar em
-    qualquer lugar": o lugar é o cartão "Saúde do sistema" desta aba, no molde
-    do `medir_guarda_do_steam_input` — **uma linha só quando há divergência,
-    calada quando está alinhado**, que é a regra que o usuário deu em 22/08 para o
-    vigia.
-
-    O que a linha nomeia é `Prontuario.ponte_divergente`: existe um carimbo
-    dizendo que a ponte daquele jogo foi confirmada COM Steam Input, e a
-    allowlist de hoje diz o contrário (ou vice-versa). O carimbo é evidência
-    de outra natureza — ele diz que aquilo já pegou uma vez, com o jogo
-    aberto, na máquina do usuário —, e uma divergência entre ele e o disco é
-    exatamente o tipo de coisa que ninguém descobre sem ser avisado.
-
-    **Nomeia, nunca só conta.** É a regra do WRAPPER-EM-TODOS-01, e a razão de
-    a regra existir tem nome próprio: *"3 jogos com pendência"* é o texto que
-    deixou o jogo quebrado a noite inteira.
-
-    Pura de propósito (recebe o censo pronto): a leitura do disco é lenta o
-    bastante para nunca rodar na linha do GTK, e uma função pura é o que
-    permite a mordida existir sem plantar uma biblioteca Steam inteira.
-    """
     from hefesto_dualsense4unix.integrations.storm_doctor import PREFIXO_DA_CURA
 
     jogos = getattr(censo, "jogos", None)
@@ -430,7 +350,6 @@ def interpretar_prontuario_dos_jogos(censo: object) -> tuple[str, str] | None:
 
 
 def frase_do_anti_storm(controles: int | None) -> str:
-    """A cura do áudio pega na sessão só no controle que reconecta: sem controle, a linha some."""
     if not controles:
         return ""
     return (
@@ -440,7 +359,6 @@ def frase_do_anti_storm(controles: int | None) -> str:
 
 
 def format_fix_safe_result(relatorio: object) -> str:
-    """Toast do botão "Aplicar correções" (sem senha) — pura, testável."""
     if not isinstance(relatorio, dict):
         return (
             "Não consegui aplicar as correções — resposta inesperada; veja "
@@ -467,32 +385,6 @@ def format_fix_safe_result(relatorio: object) -> str:
 
 
 def format_game_broken_result(*, status: str, appid: object = None) -> str:
-    """Toast do botão "Este jogo não funciona" — pura, testável.
-
-    Deliberadamente SEM os termos "Steam Input" e "opção de inicialização": a
-    usuária só declara que o jogo falhou, e o app troca de estratégia (naquele
-    jogo o controle FÍSICO fica escondido, e some o controle dobrado).
-
-    NOTA DATADA — 07/08/2026. Este toast dizia *"o Hefesto sai da frente
-    dele"*, e a frase está **refutada** pela medição de 06/08
-    (`CONTROLE-SONY-MEDIDO-01`, seção *A INVERSÃO*, grau MEDIDO): com o jogo
-    marcado o Hefesto **mantém a saída inteira** — os gatilhos seguraram
-    duros e o vermelho do perfil ficou na lightbar, com o jogo aberto.
-    Quem lia "sai da frente" esperava perder cor e gatilho, que é o contrário
-    do que acontece.
-
-    FATO ERRADO, SUBSTITUÍDO (28/08/2026, S4). Até hoje esta docstring e as
-    três frases de tela abaixo diziam que a marca *entrega a ENTRADA pela
-    Steam*, faz *o jogo enxergar o DualSense físico direto* e **custa o
-    co-op**. Os três morreram em **09/08/2026**
-    (ESCONDER-EM-VEZ-DE-SAIR-01, decisão de produto, commit `08e4633c`): a marca
-    inverteu de lado e passou a **esconder o controle físico**, com os
-    virtuais de pé — um por jogador, co-op incluído. O mecanismo vivo está em
-    `daemon/subsystems/gamepad.sync_steam_input_exception`, que chama
-    `esconder_o_fisico_para_o_jogo`. O ponteiro para o badge do co-op
-    derrubado também saiu: `status_actions.tooltip_do_coop_derrubado` não
-    existe mais na árvore, porque o estrago que ele anunciava acabou.
-    """
     if status == "sem_jogo":
         return (
             "Não descobri qual é o jogo. Abra o jogo pela Steam (de "
@@ -545,25 +437,6 @@ _RECUSA_DO_PROTON_SEM_MOTIVO = (
 
 
 def _frase_de_recusa_do_proton(result: dict[str, object]) -> str | None:
-    """A frase da RECUSA, ou ``None`` quando não houve recusa.
-
-    T-04. `lock_games_to_pinned_proton` já devolvia
-    ``status="recusado"`` com o motivo, e `lock_proton_for_all_games`
-    traduzia o retorno jogando os dois fora: sobrava
-    ``errors = 1 if status == "erro" else 0``, e recusa NÃO é erro para essa
-    conta. O dicionário que chegava aqui era ``{locked:0, skipped:0,
-    errors:0}`` — byte-idêntico ao de "não havia nada a fazer" — e o ramo
-    ``elif errors == 0`` comemorava *"os jogos já estão no Proton
-    validado"* logo depois de o gate ter recusado.
-
-    É a família F1 na forma mais pura: a verdade estava calculada e a ponte
-    a descartava. A cura é aqui e não no ramo de baixo porque a recusa tem
-    de vencer ANTES de qualquer contagem — contar zero e concluir "então
-    estava tudo certo" é justamente o raciocínio errado.
-
-    Compatível com quem ainda não manda `status` (a chave é opcional): sem
-    a chave, devolve ``None`` e o comportamento é o de antes.
-    """
     if result.get("status") != "recusado":
         return None
     motivo = result.get("reason")
@@ -575,16 +448,6 @@ def _frase_de_recusa_do_proton(result: dict[str, object]) -> str | None:
 
 
 def format_proton_lock_result(result: object) -> str:
-    """Mensagem pro leigo a partir do dict do ``lock_proton_for_all_games``.
-
-    Pura (testável sem GTK) — o miolo do toast do botão "Travar Proton
-    validado" (PLAT-01). Contrato esperado da lane do pin
-    (``integrations/proton_pin``): ``{locked, skipped, errors}`` com
-    contagens (int) ou listas de itens — ``applied`` é aceito como sinônimo
-    de ``locked`` — e, opcionais, ``tool`` (str, o nome da versão pinada) e
-    o par ``status``/``reason`` (T-04, 25/08/2026).
-    Resposta fora do contrato vira recusa honesta, nunca "Pronto".
-    """
     if not isinstance(result, dict):
         return (
             "Não consegui travar o Proton — resposta inesperada; veja os "
@@ -627,15 +490,10 @@ ESTADOS_COM_DAEMON_DE_PE: frozenset[str] = frozenset(
 
 
 def find_repo_file(relpath: str) -> Path | None:
-    """Localiza um arquivo do repo (ex.: scripts/install_snd_quirk.sh).
-
-    A busca é de `utils/repo_files`, a lista única de "onde estão os scripts".
-    """
     return encontrar_arquivo_do_repo(relpath, bases=BASES_DE_INSTALACAO)
 
 
 def read_daemon_pid() -> int | None:
-    """O PID de quem segura a vez do daemon, ou None se ninguém segura (número velho)."""
     try:
         from hefesto_dualsense4unix.utils.single_instance import quem_segura_a_vez
     except Exception:
@@ -644,7 +502,6 @@ def read_daemon_pid() -> int | None:
 
 
 def daemon_pid_alive() -> bool:
-    """Retorna True se alguém segura a vez do daemon (o número do arquivo não basta)."""
     return read_daemon_pid() is not None
 
 
@@ -654,7 +511,6 @@ def invoke_systemctl(
     capture: bool = False,
     check: bool = False,
 ) -> subprocess.CompletedProcess[str] | None:
-    """`systemctl --user <args>` com o prazo do verbo; `None` sem systemctl."""
     try:
         return subprocess.run(
             ["systemctl", "--user", *args],
@@ -670,7 +526,6 @@ def invoke_systemctl(
 
 
 def systemctl_oneline(args: list[str]) -> str:
-    """A primeira linha da saída do `systemctl --user <args>`, vazia sem systemctl."""
     result = invoke_systemctl(args, capture=True, check=False)
     if result is None:
         return ""
@@ -678,7 +533,6 @@ def systemctl_oneline(args: list[str]) -> str:
 
 
 def systemctl_status_text(unit: str) -> str:
-    """O texto de `systemctl --user status <unit>`."""
     result = invoke_systemctl(
         ["status", unit, "--no-pager", "-n", "0"], capture=True, check=False
     )
@@ -688,10 +542,6 @@ def systemctl_status_text(unit: str) -> str:
 
 
 def is_service_active() -> str:
-    """Retorna saída de `systemctl --user is-active hefesto-dualsense4unix.service`.
-
-    Retorna string vazia se systemctl indisponível.
-    """
     result = invoke_systemctl(["is-active", SERVICE_NORMAL], capture=True, check=False)
     if result is None:
         return ""
@@ -699,12 +549,6 @@ def is_service_active() -> str:
 
 
 def daemon_status() -> DaemonStatus:
-    """O estado canônico do daemon: o `is-active` da unit cruzado com quem segura a vez.
-
-    `activating` é iniciando; `deactivating` e `reloading` são mudando. Nos demais, o processo
-    é o de `quem_segura_a_vez`: com a unit ativa é online_systemd (iniciando se não há dono);
-    com a unit parada é online_avulso (offline se não há dono).
-    """
     estado_da_unit = systemctl_oneline(["is-active", SERVICE_NORMAL])
     if estado_da_unit == "activating":
         return "iniciando"

@@ -1,16 +1,12 @@
-"""FEAT-STEAM-SIMPLES-01 — dois botões que escondem os dois mecanismos."""
 from __future__ import annotations
 
 from tests.conftest import exigir_gi_real
 
 exigir_gi_real("test_steam_modo_simples: importa código da janela GTK")
 
-from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
-from hefesto_dualsense4unix.app.actions import daemon_actions
 from hefesto_dualsense4unix.app.actions.daemon_actions import (
     format_fix_safe_result,
     format_game_broken_result,
@@ -35,7 +31,6 @@ class TestFormatSteamJanelaRecusa:
 
 class TestFormatFixSafe:
     def test_adiado_diz_que_adiou_e_aponta_o_botao_certo(self) -> None:
-        """O bug: dizia "Correções aplicadas" mesmo quando NADA foi aplicado."""
         msg = format_fix_safe_result(
             {
                 "ran": 2,
@@ -48,7 +43,6 @@ class TestFormatFixSafe:
         assert "Deixar tudo pronto" not in msg
 
     def test_aplicado_relata_o_que_mudou(self) -> None:
-        """NOTA DATADA (05/08/2026, D-33): este teste exigia a frase literal"""
         msg = format_fix_safe_result(
             {
                 "ran": 2,
@@ -103,70 +97,11 @@ class TestFormatGameBroken:
             assert "inicialização" not in msg
 
     def test_nao_promete_o_que_o_usuario_mediu_ao_contrario(self) -> None:
-        """NOTA DATADA — 07/08/2026: o toast dizia "o Hefesto sai da frente"."""
         for status in ("adicionado", "ja_estava"):
             msg = format_game_broken_result(status=status, appid=9942223)
             assert "sai da frente" not in msg
             assert "dobrado" in msg, "o defeito que a marca cura é o dobrado"
         adicionado = format_game_broken_result(status="adicionado", appid=9942223)
         assert "gatilhos continuam valendo" in adicionado
-
-
-@pytest.fixture()
-def sincrono(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        daemon_actions,
-        "_get_executor",
-        lambda: SimpleNamespace(submit=lambda fn: fn()),
-    )
-    monkeypatch.setattr(
-        daemon_actions,
-        "GLib",
-        SimpleNamespace(idle_add=lambda fn, *args: fn(*args)),
-    )
-
-
-@pytest.fixture()
-def slo_fake(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    from hefesto_dualsense4unix.integrations import steam_launch_options as slo
-
-    caixa: dict[str, Any] = {
-        "steam": False,
-        "jogo": False,
-        "parou": 0,
-        "reabriu": 0,
-        "wrapper": {"applied": 2, "skipped": 0, "errors": 0},
-        "runs": [],
-        "script_rc": 0,
-        "script_saida": "[steam-input] resultado=aplicado\n",
-    }
-    monkeypatch.setattr(slo, "steam_running", lambda: caixa["steam"])
-    monkeypatch.setattr(slo, "steam_game_running", lambda: caixa["jogo"])
-
-    def _stop() -> bool:
-        caixa["parou"] += 1
-        caixa["steam"] = False
-        return True
-
-    monkeypatch.setattr(slo, "stop_steam", _stop)
-    monkeypatch.setattr(
-        slo, "reopen_steam", lambda: caixa.__setitem__("reabriu", caixa["reabriu"] + 1)
-    )
-    monkeypatch.setattr(
-        slo, "apply_wrapper_to_all_games", lambda: caixa["wrapper"], raising=False
-    )
-
-    def _run(args, **_kwargs):
-        caixa["runs"].append(list(args))
-        return SimpleNamespace(
-            returncode=caixa["script_rc"], stdout=caixa["script_saida"], stderr=""
-        )
-
-    monkeypatch.setattr(
-        daemon_actions,
-        "subprocess",
-        SimpleNamespace(run=_run, SubprocessError=Exception),
-    )
-    return caixa
 
 

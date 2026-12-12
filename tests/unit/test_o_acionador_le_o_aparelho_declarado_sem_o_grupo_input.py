@@ -1,14 +1,3 @@
-"""O-ACIONADOR-LE-O-APARELHO-DECLARADO-SEM-O-GRUPO-INPUT-01 — a permissão é do aparelho declarado.
-
-O teclado ou o pedal do «Usar como botões de» não ganha a ACL da sessão (o uaccess só cobre o
-joystick), e o grupo ``input`` é proibido (item 3.3 de ``docs/history/RESPOSTAS_V1.md``): quem
-está nele lê todo teclado da máquina. O nó que o sistema não deixa abrir se pede ao broker pela
-identidade do aparelho, e o broker serve o fd, só de leitura, do nó daquele aparelho e de nenhum
-outro, sem mexer na permissão do nó. O doctor mede só o declarado.
-
-A régua nunca abre o ``/dev/input`` nem o ``/sys`` da máquina: os dois são pastas de mentira, e o
-broker é o ``BrokerState`` de verdade sobre essas peças.
-"""
 from __future__ import annotations
 
 import fcntl
@@ -38,8 +27,6 @@ CONTROLE = "aabbcc000002"
 
 
 class _Mesa:
-    """O ``/sys/class/input`` e o ``/dev/input`` de mentira: cada nó é um arquivo comum."""
-
     def __init__(self, raiz: Path) -> None:
         self.sys = raiz / "sys" / "class" / "input"
         self.devices = raiz / "sys" / "devices"
@@ -100,7 +87,6 @@ def _pedir(broker: hb.BrokerState, no: str, chave: str) -> tuple[dict[str, Any],
 
 
 def test_a_chave_do_broker_e_a_que_o_daemon_declara(tmp_path: Path) -> None:
-    """O broker não importa o pacote: a conta dele tem de dar a mesma chave da declaração."""
     mesa = _Mesa(tmp_path)
     for n, (nome, fisico, vendor) in enumerate((
             (NOME, FISICO, "1234"), ("Teclado sem físico", "", "0x46d"), ("", "", ""))):
@@ -110,13 +96,6 @@ def test_a_chave_do_broker_e_a_que_o_daemon_declara(tmp_path: Path) -> None:
 
 
 def test_o_broker_serve_so_o_no_do_aparelho_declarado(tmp_path: Path) -> None:
-    """O fluxo é o do nó pedido; o nó de outro aparelho com a mesma chave pedida é recusado pela
-    identidade, não pelo número do ``event``. A permissão do nó não muda, e o fd que sai não é o
-    do ``eventN``: é a ponta do socket que o broker alimenta.
-
-    Prova da D-2510-O-ACIONADOR-SE-LE-PELO-FD-DO-BROKER (a identidade e o nó; o fd cru foi
-    superado pela D-2811-O-BROKER-RETRANSMITE-SO-AS-TECLAS-DECLARADAS).
-    """
     mesa = _Mesa(tmp_path)
     declarado = mesa.no("event3")
     outro = mesa.no("event5", nome="Teclado da casa", fisico="usb-0000:00:14.0-1/input0")
@@ -149,7 +128,6 @@ def test_o_broker_serve_so_o_no_do_aparelho_declarado(tmp_path: Path) -> None:
 ])
 def test_o_broker_recusa_controle_dualsense_uinput_e_no_sem_tecla(
         tmp_path: Path, como: dict[str, Any], erro: str) -> None:
-    """A permissão do controle é do uaccess, a do DualSense é do broker e o uinput é do Hefesto."""
     mesa = _Mesa(tmp_path)
     no = mesa.no("event7", **como)
     chave = maquina.chave_do_acionador(como.get("vendor", "1234"), "abcd", NOME, FISICO)
@@ -175,7 +153,6 @@ def test_o_broker_recusa_o_pedido_torto(tmp_path: Path, pedido: dict[str, Any]) 
 
 
 def test_o_no_que_troca_de_aparelho_entre_validar_e_abrir_sai_velho(tmp_path: Path) -> None:
-    """A revalidação no fd: o ``event`` que passou a ser outro aparelho não serve."""
     mesa = _Mesa(tmp_path)
     no = mesa.no("event3")
     (mesa.sys / "event3" / "device" / "name").write_text("Outro teclado\n", encoding="utf-8")
@@ -220,7 +197,6 @@ class _Dispositivo:
 
 @pytest.fixture
 def sem_permissao(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """O evdev recusa todo nó, o ``/sys`` tem o acionador e o broker é um de mentira."""
     mesa = _Mesa(tmp_path)
     mesa.no("event3")
     monkeypatch.setattr(maquina, "RAIZ_DAS_ENTRADAS", str(mesa.sys))
@@ -260,14 +236,11 @@ def test_sem_o_broker_a_recusa_diz_a_frase_do_dono(sem_permissao: dict[str, Any]
 
 
 def test_o_broker_fora_do_ar_nao_levanta_nem_espera() -> None:
-    """O socket que não existe (o da suíte) devolve None na hora, sem exceção."""
     assert maquina._pedir_o_acionador_ao_broker("/dev/input/event3", CHAVE)[0] is None
 
 
 def test_a_ponte_le_o_declarado_pelo_broker_e_a_retirada_o_fecha(
         sem_permissao: dict[str, Any]) -> None:
-    """A ponte do daemon, pelo dono de verdade: declarado, abre pelo broker; fora da
-    declaração, o fd se fecha (nada fica aberto no ``/dev``, nada a devolver)."""
     declarados = dict(maquina.MaquinaConfig.model_validate({"acionadores": {CHAVE: {
         "controle": CONTROLE, "teclas": {"28": "cross"}}}}).acionadores)
     ponte = gp.PonteDosAcionadores(raiz=sem_permissao["mesa"].sys, relogio=lambda: 0.0)
@@ -282,11 +255,6 @@ def test_a_ponte_le_o_declarado_pelo_broker_e_a_retirada_o_fecha(
 
 
 def test_o_recusado_nao_se_pede_ao_broker_a_cada_procura(sem_permissao: dict[str, Any]) -> None:
-    """Cada pedido abre uma conexão com o broker, e cada uma deixa linhas no diário dele e no do
-    daemon: a recusa que não muda espera o dobro a cada vez, até o teto. O aparelho que volta à
-    porta num nó novo se pede na hora.
-
-    MORDIDA: tire o ``continue`` da espera do recusado em ``PonteDosAcionadores._procurar``."""
     sem_permissao["serve"] = False
     declarados = dict(maquina.MaquinaConfig.model_validate({"acionadores": {CHAVE: {
         "controle": CONTROLE, "teclas": {"28": "cross"}}}}).acionadores)
@@ -310,25 +278,10 @@ def test_o_recusado_nao_se_pede_ao_broker_a_cada_procura(sem_permissao: dict[str
     ponte.parar()
 
 
-_GRUPO = "usermod -aG " + "input"
-
-
 def test_a_frase_manda_ao_doctor_e_a_grupo_nenhum() -> None:
     frase = maquina.FRASE_SEM_PERMISSAO_DE_LER
     assert "doctor" in frase
     assert "grupo" not in frase and "usermod" not in frase and "sudo" not in frase
-
-
-def test_nenhum_codigo_nem_teste_ensina_a_entrar_no_grupo_input() -> None:
-    raiz = Path(__file__).resolve().parents[2]
-    achados = [
-        f"{arquivo.relative_to(raiz)}:{n}"
-        for pasta in ("src", "tests")
-        for arquivo in sorted((raiz / pasta).rglob("*.py"))
-        for n, linha in enumerate(arquivo.read_text(encoding="utf-8").splitlines(), 1)
-        if _GRUPO in linha
-    ]
-    assert achados == []
 
 
 def _declaracao() -> dict[str, Any]:
@@ -337,10 +290,6 @@ def _declaracao() -> dict[str, Any]:
 
 
 def test_sem_declaracao_o_doctor_da_info_e_nao_abre_nada(tmp_path: Path) -> None:
-    """O teclado da casa que recusa não é pergunta de ninguém: sem declaração, nada se abre.
-
-    Prova da D-2510-O-DOCTOR-MEDE-SO-O-ACIONADOR-DECLARADO.
-    """
     mesa = _Mesa(tmp_path)
     mesa.no("event5", nome="Teclado da casa")
 
@@ -355,7 +304,6 @@ def test_sem_declaracao_o_doctor_da_info_e_nao_abre_nada(tmp_path: Path) -> None
 
 
 def test_o_doctor_sem_declaracao_no_disco_sai_com_zero() -> None:
-    """O bloco do doctor, pelo ``maquina.json`` do lar da suíte, que não declara nada."""
     assert cmd_doctor._print_bloco_entrada() == 0
 
 

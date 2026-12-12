@@ -1,5 +1,3 @@
-"""MIC-O-CANAL-DO-OUTRO-01 — o canal de outro controle não é meu (13/09/2026)."""
-
 from __future__ import annotations
 
 import asyncio
@@ -41,7 +39,6 @@ def _hex(uniq: str) -> str:
 
 @pytest.mark.parametrize("alheio", [CANAL_DO_VIZINHO, PONTE_DO_VIZINHO, BLUEZ_DO_VIZINHO])
 def test_o_no_do_vizinho_sozinho_na_lista_nao_e_dele(alheio: str) -> None:
-    """A cena do journal: uma fonte na lista, um controle conectado, e a fonte é do outro."""
     assert escolher_fonte([alheio], DELE, [DELE]) is None, (
         f"o um-para-um entregou {alheio} ao controle errado"
     )
@@ -52,19 +49,16 @@ def test_o_no_do_vizinho_sozinho_na_lista_nao_e_dele(alheio: str) -> None:
     "do_dono", [CANAL_DELE, PONTE_DELE, "bluez_input.E8_47_3A_00_00_5C.0"]
 )
 def test_o_no_dele_continua_sendo_dele(do_dono: str) -> None:
-    """A cura não pode apagar o microfone de quem TEM microfone."""
     assert escolher_fonte([do_dono], DELE, [DELE]) == do_dono
     assert escolher_fonte([CANAL_DO_VIZINHO, do_dono], DELE, [DELE]) == do_dono
 
 
 @pytest.mark.parametrize("sem_identidade", [CABO, "hefesto_dualsense_bt_hidraw3"])
 def test_no_sem_identidade_continua_no_um_para_um(sem_identidade: str) -> None:
-    """O nó ALSA do cabo não tem nome de controle: sobre ele o nome não sabe nada."""
     assert escolher_fonte([sem_identidade], DELE, [DELE]) == sem_identidade
 
 
 def test_o_casamento_usb_nao_entrega_no_com_nome_alheio() -> None:
-    """A regra 3 também não lê nome — e não pode ser a outra porta do mesmo defeito."""
     usb = CasamentoUSB(por_uniq={DELE: "1-2"}, por_no={CANAL_DO_VIZINHO: "1-2"})
     assert escolher_fonte([CANAL_DO_VIZINHO], DELE, [DELE, VIZINHO], usb) is None
 
@@ -84,7 +78,6 @@ def test_a_identidade_que_o_nome_carrega() -> None:
 def test_a_eleicao_pede_o_canal_dele_em_vez_de_eleger_o_do_vizinho(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O caminho EXATO do journal: `eleicao_mic_ok alvo=hefesto_mic_0000ab` para o ``…:03``."""
     publicadas = [CANAL_DO_VIZINHO]
     pedidos: list[str] = []
 
@@ -107,8 +100,6 @@ def test_a_eleicao_pede_o_canal_dele_em_vez_de_eleger_o_do_vizinho(
 
 
 class _Servidor:
-    """Dublê do servidor para o varredor: módulos, escritores, e quem sabe recusar."""
-
     def __init__(self) -> None:
         self.modulos: dict[str, bt.ModuloDeCaptura] = {}
         self.escritor: dict[str, bool | None] = {}
@@ -178,7 +169,6 @@ def test_o_canal_de_pe_neste_processo_fica() -> None:
 
 
 def test_canal_com_escritor_fica_mesmo_sem_pedido() -> None:
-    """O canal vivo de OUTRO processo — o `mic bt` do CLI, ou o daemon do usuário."""
     servidor = _Servidor()
     servidor.pôr("536870933", CANAL_DO_VIZINHO, escreve=True)
     varredor = servidor.varredor()
@@ -197,7 +187,6 @@ def test_nao_sei_nunca_derruba() -> None:
 
 
 def test_o_modulo_que_trocou_de_id_recomeca_a_contagem() -> None:
-    """A segunda prova é do MESMO módulo, não do mesmo nome."""
     servidor = _Servidor()
     servidor.pôr("536870935", CANAL_DO_VIZINHO)
     varredor = servidor.varredor()
@@ -247,7 +236,6 @@ class _GerenciadorDeMentira:
 
 
 def _uma_volta(sub: bt_mic.BtMicSubsystem, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O `_loop` DE PRODUÇÃO, uma volta — é o laço que tem de chamar a varredura."""
     monkeypatch.setattr(bt, "nos_dualsense_bluetooth", lambda: [])
     monkeypatch.setattr(elm, "fontes_de_captura_agora", lambda: [])
     sub._registro.novidade.set()
@@ -284,7 +272,6 @@ def test_o_laco_nao_derruba_o_canal_de_quem_pediu(monkeypatch: pytest.MonkeyPatc
 
 
 def test_sem_varredor_injetado_o_gerenciador_de_mentira_nao_varre_nada() -> None:
-    """A suíte roda na máquina onde o daemon do usuário está de pé: laço de teste não varre."""
     sub = bt_mic.BtMicSubsystem(gerenciador=_GerenciadorDeMentira())
     contexto = type("Ctx", (), {"config": None, "controller": None})()
     asyncio.run(sub.start(contexto))  # type: ignore[arg-type]
@@ -308,8 +295,6 @@ _MODULOS = (
 
 @pytest.fixture()
 def recuo(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> Any:
-    """Um recuo PRÓPRIO, com relógio de mentira — nunca o do processo."""
-
     class _Relogio:
         agora = 1000.0
 
@@ -338,7 +323,6 @@ def test_a_lista_de_modulos_da_casa_le_os_dois_prefixos(recuo: Any) -> None:
 
 
 def test_quem_escreve_no_fifo_e_o_o_wronly_de_verdade(tmp_path: Any) -> None:
-    """O /proc DESTE processo, com um fifo deste teste: servidor em O_RDWR não conta."""
     fifo = str(tmp_path / "hefesto-hefesto_mic_00009e.fifo")
     os.mkfifo(fifo)
     como_o_servidor = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
@@ -358,8 +342,6 @@ def test_quem_escreve_no_fifo_e_o_o_wronly_de_verdade(tmp_path: Any) -> None:
 
 
 class _PactlQueTrava:
-    """`pactl` dublado. `mudo=True` levanta o prazo estourado, como o `subprocess.run`."""
-
     def __init__(self) -> None:
         self.chamadas: list[list[str]] = []
         self.mudo = False
@@ -451,7 +433,6 @@ class _Decodador:
 def test_o_supervisor_nao_repete_o_load_module_no_ciclo_seguinte(
     recuo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Dois ciclos do gerenciador com o servidor travando no `load-module`."""
     pactl = _PactlQueTravaNoLoad()
     real = bt.SourceVirtualPipeWire
 
@@ -494,13 +475,6 @@ def test_o_canal_do_cabo_espera_o_servidor_voltar(
 
 
 def test_o_no_velho_de_quem_esta_pedido_cai_como_sobra() -> None:
-    """O nó com o rabo hex de um controle presente é sobra de antes da atualização.
-
-    OS-NOS-DE-SOM-SEM-O-ENDERECO-NO-NOME-01: nenhum nó nosso nasce mais com o rabo
-    hex. Se o varredor o protegesse por ser «do controle que está pedido», ele
-    ficaria para sempre ao lado do canal novo, e a lista de entradas do app teria dois
-    «Microfone do Controle N». Sem escritor, cai na segunda varredura.
-    """
     servidor = _Servidor()
     servidor.pôr("536870950", CANAL_VELHO_DELE)
     varredor = servidor.varredor()
@@ -512,7 +486,6 @@ def test_o_no_velho_de_quem_esta_pedido_cai_como_sobra() -> None:
 
 
 def test_com_o_no_velho_e_o_novo_a_eleicao_fica_com_o_novo() -> None:
-    """A identidade que elege é a marca: o nó velho do mesmo controle não vence o novo."""
     assert escolher_fonte([CANAL_VELHO_DELE, CANAL_DELE], DELE, [DELE]) == CANAL_DELE
     assert escolher_fonte(
         [CANAL_VELHO_DELE, "hefesto_dualsense_bt_00005c", PONTE_DELE], DELE, [DELE]

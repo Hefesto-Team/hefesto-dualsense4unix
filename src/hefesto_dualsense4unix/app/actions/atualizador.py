@@ -1,14 +1,3 @@
-"""O atualizador: cada peça de fora na versão mais nova publicada, uma por vez, sem jogo aberto.
-
-O motor lê as peças do registro (:mod:`pecas_do_atualizador`): versões e os passos baixar,
-instalar e aplicar; a peça em dia reinstala a de agora (:class:`Reinstalacao`). A fila roda num
-processo próprio (``--rodar``) e escreve o andamento que a janela lê a cada tique. A escolha (e o
-canal do Hefesto), o prazo e a segurada moram no ``atualizador.json``; a de agora vai às anteriores.
-
-Cada peça termina Atualizado (instalou, ou nada a fazer), Esperando (a Steam, o jogo, o voo: a
-fila segue e volta a essa peça quando passa) ou Falhou (o erro de verdade). O andamento de um
-processo que morreu no meio se encerra ao ler.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -102,29 +91,24 @@ PARADO = "parado"
 
 
 class EtapaFalhouError(Exception):
-    """A etapa não se fez; a mensagem é o porquê, que a dica da peça mostra."""
+    ...
 
 
 class FilaParadaError(Exception):
-    """Quem usa pediu para parar: a fila sai entre duas etapas, nunca no meio de uma."""
+    ...
 
 
 class EsperaError(Exception):
-    """A etapa ainda não pode, e não é falha: a mensagem diz o que se espera, e ``livre`` diz quando
-    passou. A fila segue com as outras peças e volta a esta da mesma etapa."""
-
     def __init__(self, motivo: str, livre: Callable[[], bool]) -> None:
         super().__init__(motivo)
         self.livre = livre
 
 
 class NadaAFazerError(Exception):
-    """A peça já está como devia (a versão de cima já traz a cura): fica «Atualizado», e a mesma
-    versão não se oferece de novo."""
+    ...
 
 
 def ordem(versao: str) -> tuple[tuple[int, int | str], ...]:
-    """A versão por partes: número com número, nunca como texto (``5.9`` antes de ``5.10``)."""
     return tuple((1, int(p)) if p.isdigit() else (0, p.lower())
                  for p in re.findall(r"\d+|[A-Za-z]+", versao or ""))
 
@@ -149,10 +133,6 @@ def pagina_oficial(endereco: str, repo: str = "") -> str:
 
 @dataclass(frozen=True)
 class Versoes:
-    """O que a peça tem e o que saiu. ``publicada`` ``None``: a fonte não respondeu. ``gesto``: não
-    sobe pelo Hefesto aqui, e o gesto vai na dica. ``inicia_por``: o kernel em que o computador
-    inicia com o padrão do carregador trocado. ``url``: a página da versão, vazia sem página."""
-
     instalada: str = ""
     publicada: str | None = None
     rotulo: str = ""
@@ -176,8 +156,6 @@ class Versoes:
 
 @dataclass
 class Passo:
-    """O que uma etapa de uma peça diz ao motor: a fração da etapa, as contagens e o registro."""
-
     aviso: Callable[[], None] = lambda: None
     fracao_: float = 0.0
     contagens: dict[str, tuple[int, int]] = field(default_factory=dict)
@@ -201,8 +179,6 @@ Etapa = Callable[[Passo, dict[str, Any]], dict[str, Any] | None]
 
 @dataclass(frozen=True)
 class Reinstalacao:
-    """A versão que está na máquina, de novo; ``por_que_nao`` vazio: reinstala, senão o porquê."""
-
     baixar: Etapa | None = None
     instalar: Etapa | None = None
     aplicar: Etapa | None = None
@@ -211,9 +187,6 @@ class Reinstalacao:
 
 @dataclass(frozen=True)
 class Peca:
-    """Uma peça de fora. ``volta`` 2: a tela a mostra, e o motor ainda não a sobe. ``trocar``: a
-    troca que espera o reinício do serviço (a fila a faz logo antes dele, com os dados da peça)."""
-
     id: str
     nome: str
     dica: str
@@ -292,10 +265,6 @@ def _girar_o_registro() -> None:
 
 @dataclass
 class Escolha:
-    """O que quem usa escolheu: as peças marcadas, a «Atualização automática», o prazo e os dias
-    de quarentena da versão de fora antes de subir sozinha (zero: na hora). ``canal``: o que o clone
-    do Hefesto recebe, a tag assinada mais nova (``publicado``, o padrão) ou a ponta do ``dev``."""
-
     sozinho: bool = False
     dias: int = DIAS_PADRAO
     quarentena: int = QUARENTENA_PADRAO
@@ -345,8 +314,6 @@ def gravar_a_escolha(escolha: Escolha) -> None:
 def mudar_a_escolha(*, sozinho: bool | None = None, dias: int | None = None,
                     peca: str | None = None, marcada: bool | None = None,
                     perguntada_em: float | None = None, canal: str | None = None) -> Escolha:
-    """Muda só o que veio, e grava. Os dias ficam entre 1 e 90; o canal fora de ``CANAIS`` fica
-    como estava."""
     escolha = ler_a_escolha()
     if canal in CANAIS:
         escolha.canal = str(canal)
@@ -367,7 +334,6 @@ def prazo_vencido(escolha: Escolha, agora: float) -> bool:
 
 
 def data_do_github(texto: str) -> float:
-    """O ``published_at`` de uma release do GitHub em segundos; 0 se não veio ou não se lê."""
     from datetime import datetime
 
     try:
@@ -377,8 +343,6 @@ def data_do_github(texto: str) -> float:
 
 
 def sobe_sozinha_em(publicada_em: float, escolha: Escolha | None = None) -> float:
-    """O dono da quarentena: quando a versão de fora publicada em ``publicada_em`` pode subir
-    sozinha; 0 sem a data ou com a quarentena zerada. A subida pedida pela janela não espera."""
     escolha = ler_a_escolha() if escolha is None else escolha
     if publicada_em <= 0 or escolha.quarentena <= 0:
         return 0.0
@@ -386,14 +350,11 @@ def sobe_sozinha_em(publicada_em: float, escolha: Escolha | None = None) -> floa
 
 
 def corte_da_quarentena(agora: float, escolha: Escolha | None = None) -> float | None:
-    """O instante antes do qual a versão tem de ter saído para subir sozinha; ``None``: na hora."""
     escolha = ler_a_escolha() if escolha is None else escolha
     return agora - escolha.quarentena * DIA_S if escolha.quarentena > 0 else None
 
 
 def passou_a_quarentena(publicada_em: float, corte: float | None) -> bool:
-    """A versão de fora publicada em ``publicada_em`` pode subir com este ``corte``? Sem corte,
-    pode; com ele, só a publicada antes, e a sem data não pode."""
     return corte is None or 0 < publicada_em <= corte
 
 
@@ -406,7 +367,6 @@ def _ler_o_que_ja_esta() -> dict[str, Any]:
 
 
 def _ja_esta(peca: Peca, versoes: Versoes, ja: dict[str, Any]) -> str:
-    """O porquê de a versão nova não ter o que fazer aqui, se a fila já viu; vazio senão."""
     visto = ja.get(peca.id)
     if not isinstance(visto, dict) or visto.get("chave") != _chave_do_que_ja_esta(versoes):
         return ""
@@ -436,7 +396,6 @@ def _estado_da_peca(peca: Peca, versoes: Versoes, escolha: Escolha,
 
 
 def _sem_reinstalar(peca: Peca, versoes: Versoes, estado: str) -> str:
-    """Vazio se a peça em dia ou a revisar reinstala; o porquê senão. Só essas se perguntam."""
     if peca.reinstalacao is None:
         return NAO_SE_REINSTALA
     if estado not in REINSTALAM or peca.reinstalacao.por_que_nao is None:
@@ -457,10 +416,6 @@ def _sem_a_rede(peca: Peca, porque: str) -> Versoes:
 
 def conferir(rede: bool = True, *, lista: Sequence[Peca] | None = None,
              agora: Callable[[], float] = time.time) -> dict[str, Any]:
-    """O vigia: a versão instalada e a publicada de cada peça. Sem rede, «não consultado».
-
-    Uma peça que levanta não derruba as outras: fica «não consultado», com o porquê.
-    """
     escolha = ler_a_escolha()
     ja = _ler_o_que_ja_esta()
     itens: list[dict[str, Any]] = []
@@ -495,8 +450,6 @@ def ler_a_conferencia() -> dict[str, Any]:
 
 def novas(conferencia: dict[str, Any], escolha: Escolha | None = None,
           *, so_marcadas: bool = True, sozinha_em: float | None = None) -> list[str]:
-    """As peças com versão nova, na ordem do registro; ``so_marcadas`` aplica a escolha, e
-    ``sozinha_em`` (o agora da subida automática) deixa de fora a versão ainda na quarentena."""
     escolha = ler_a_escolha() if escolha is None else escolha
     saida = []
     for item in conferencia.get("pecas") or []:
@@ -521,7 +474,6 @@ def ler_as_anteriores() -> dict[str, Any]:
 
 
 def anteriores_a_mostrar(lista: Sequence[Peca] | None = None) -> dict[str, Any]:
-    """As anteriores que voltam; a peça com registro próprio da anterior lê o próprio registro."""
     anteriores = ler_as_anteriores()
     for peca in (pecas() if lista is None else lista):
         if peca.anterior is None:
@@ -539,11 +491,6 @@ def anteriores_a_mostrar(lista: Sequence[Peca] | None = None) -> dict[str, Any]:
 
 
 def _encerrar_o_orfao(andamento: dict[str, Any]) -> dict[str, Any]:
-    """O andamento que diz «andando» sem fila viva: o processo morreu no meio, e ninguém o termina.
-
-    Fica «parado» e visto, com o que estava em curso de volta à fila: a tela não espera por ele, e
-    o mapa volta a dizer o que há para atualizar.
-    """
     pecas = [p for p in andamento.get("pecas") or [] if isinstance(p, dict)]
     for linha in pecas:
         if linha.get("selo") in EM_CURSO:
@@ -570,14 +517,12 @@ def ler_o_andamento() -> dict[str, Any]:
 
 
 def marcar_o_andamento_visto() -> None:
-    """O fim que quem usa fechou não volta na próxima abertura."""
     andamento = ler_o_andamento()
     if andamento:
         _gravar_json(_estado() / ARQUIVO_DO_ANDAMENTO, {**andamento, "visto": True})
 
 
 def total(andamento: dict[str, Any]) -> dict[str, Any]:
-    """A linha «Total»: quantas prontas de quantas, a média das barras e quantas falharam."""
     itens = [p for p in andamento.get("pecas") or [] if isinstance(p, dict)]
     if not itens:
         return {"feitas": 0, "de": 0, "pct": 0, "falhas": 0}
@@ -588,8 +533,6 @@ def total(andamento: dict[str, Any]) -> dict[str, Any]:
 
 
 class _Andamento:
-    """O arquivo do andamento, regravado inteiro a cada mudança (troca atômica)."""
-
     def __init__(self, lista: Sequence[Peca], versoes: dict[str, Versoes],
                  o_que_fazer: dict[str, str]) -> None:
         self.dado: dict[str, Any] = {
@@ -632,7 +575,6 @@ REINICIAM_O_COMPUTADOR = ("kernel", "nvidia", "dkms", "sistema")
 
 
 def trocou_o_que_pede_reinicio(andamento: dict[str, Any]) -> float:
-    """Quando a fila terminou de trocar kernel, driver, módulos ou sistema; 0 se não trocou."""
     trocou = any(isinstance(p, dict) and p.get("id") in REINICIAM_O_COMPUTADOR
                  and p.get("selo") == PRONTA for p in andamento.get("pecas") or [])
     try:
@@ -649,9 +591,6 @@ def _ler(caminho: Path) -> str:
 
 
 def falta_energia(raiz: Path | None = None) -> str:
-    """O porquê de esperar a tomada, ou vazio. Conta só a bateria e a fonte do computador (as de
-    um aparelho, como o controle, o mouse ou a mesa digitalizadora, dizem ``scope`` ``Device``);
-    sem bateria, ou com a fonte ligada, não falta."""
     cargas: list[int] = []
     for fonte in sorted((ENERGIA if raiz is None else raiz).glob("*")):
         if _ler(fonte / "scope") == "Device":
@@ -671,8 +610,6 @@ def falta_energia(raiz: Path | None = None) -> str:
 
 
 def _livre_em(caminho: Path) -> int | None:
-    """Os bytes livres para quem não é root; ``None`` sem a pasta (sem partição EFI, por exemplo)
-    e com a leitura que falha, que fica no registro."""
     if not caminho.is_dir():
         return None
     try:
@@ -693,8 +630,6 @@ def _pisos(peca: Peca) -> list[tuple[Path, int]]:
 
 
 def falta_espaco(peca: Peca) -> str:
-    """O primeiro disco abaixo do piso, com quanto falta; o ``/boot`` e a partição EFI contam só
-    para quem troca kernel, driver, módulos ou sistema."""
     for caminho, piso in _pisos(peca):
         livre = _livre_em(caminho)
         if livre is not None and livre < piso:
@@ -704,7 +639,6 @@ def falta_espaco(peca: Peca) -> str:
 
 
 def conferir_a_maquina(peca: Peca) -> None:
-    """Antes de instalar ou aplicar: a bateria baixa sem tomada espera, o disco cheio falha."""
     porque = falta_energia()
     if porque:
         raise EsperaError(porque, lambda: not falta_energia())
@@ -736,8 +670,6 @@ def _tomar_o_inibidor(por_que: str) -> int | None:
 
 @contextlib.contextmanager
 def segurar_o_desligar(por_que: str) -> Iterator[None]:
-    """O inibidor do logind (desligar e suspender) enquanto a etapa troca; solta ao sair, também
-    na falha e no «Parar», e cai sozinho com o processo."""
     fd = _tomar_o_inibidor(por_que)
     try:
         yield
@@ -791,9 +723,6 @@ def _a_trava() -> int | None:
 
 
 def em_curso(locks: Path = Path("/proc/locks")) -> bool:
-    """Há uma fila rodando agora? Pergunta sem tomar a trava (o ``/proc/locks`` diz se alguém a
-    segura), e a fila que a toma nesse instante não tropeça na pergunta. A trava que não se lê é
-    erro dito no registro, não fila rodando."""
     try:
         caminho = _runtime() / TRAVA
         dado = os.stat(caminho)
@@ -893,8 +822,6 @@ def _devolver_a_anterior(ident: str, antes: Any) -> None:
 
 @dataclass
 class _Vez:
-    """O que a peça carrega entre uma espera e a volta: a etapa de onde segue e os dados."""
-
     dados: dict[str, Any] = field(default_factory=dict)
     desde: int = 0
     antes: Any = None
@@ -905,10 +832,6 @@ def _rodar_a_peca(peca: Peca, versoes: Versoes, andamento: _Andamento,
                   vez: _Vez | None = None, *, maquina: Callable[[Peca], None] | None = None,
                   inibidor: Callable[[str], AbstractContextManager[None]] | None = None,
                   ) -> EsperaError | None:
-    """Baixar, instalar e aplicar, da etapa em que a peça parou. Devolve a espera, se esperou: o
-    jogo que abriu depois do baixar segura o instalar e o aplicar, e a peça volta pela espera do
-    jogo da fila, que só passa com ele fechado de vez. Antes de instalar e de aplicar, ``maquina``
-    confere a tomada e o disco; a etapa que troca roda sob o ``inibidor`` do desligar."""
     linha = andamento.peca(peca.id)
     vez = _Vez(antes=ler_as_anteriores().get(peca.id)) if vez is None else vez
     dados = vez.dados
@@ -997,16 +920,12 @@ def _rodar_a_peca(peca: Peca, versoes: Versoes, andamento: _Andamento,
 
 
 def _de_para(versoes: Versoes) -> str:
-    """O que o registro diz da troca: o rótulo da peça que tem um (a contagem de pacotes não é
-    versão), senão a versão de antes e a nova."""
     if versoes.rotulo:
         return versoes.rotulo
     return f"{versoes.instalada or '—'} -> {versoes.publicada or '—'}"
 
 
 def _linha_da_conferencia(item: dict[str, Any]) -> str:
-    """A linha de uma peça no ``--conferir``: com rótulo e versão instalada, o rótulo; senão o
-    par de versões."""
     if item.get("rotulo") and item.get("de"):
         troca = str(item["rotulo"])
     else:
@@ -1016,7 +935,6 @@ def _linha_da_conferencia(item: dict[str, Any]) -> str:
 
 def _atualizada(peca: Peca, versoes: Versoes, linha: dict[str, Any], motivo: str, *,
                 etapa: str = "", guardar: bool = True) -> None:
-    """A peça sem nada a fazer: «Atualizado», e a mesma versão não se oferece de novo."""
     for chave in ETAPAS:
         if linha["etapas"].get(chave) == "agora" or chave == etapa:
             linha["etapas"][chave] = ""
@@ -1029,7 +947,6 @@ def _atualizada(peca: Peca, versoes: Versoes, linha: dict[str, Any], motivo: str
 
 
 def _ainda_em_dia(peca: Peca, visto: dict[str, Any] | None) -> bool:
-    """A peça que ia subir, conferida de novo na sua vez: já está na versão nova?"""
     try:
         versoes = peca.versoes(True)
     except Exception:
@@ -1076,8 +993,6 @@ def _rodar_o_servico(andamento: _Andamento, reiniciar: Callable[[], bool],
 
 
 def _o_que_fazer(peca: Peca, visto: dict[str, Any] | None) -> str:
-    """Subir, reinstalar ou nada: a peça em dia ou a revisar reinstala só se a conferência disse
-    que pode, e a revisar nunca sobe."""
     if not visto or visto.get("estado") not in REINSTALAM:
         return SUBIR
     if peca.reinstalacao is None or not visto.get("reinstala"):
@@ -1091,14 +1006,11 @@ def _prontas(andamento: _Andamento) -> set[str]:
 
 
 def _prontas_que_reiniciam(andamento: _Andamento, registro: dict[str, Peca]) -> set[str]:
-    """As peças prontas que o serviço lê enquanto vive: só essas pedem o reinício do serviço. A peça
-    fora do registro conta (o padrão é reiniciar)."""
     return {i for i in _prontas(andamento)
             if i not in registro or registro[i].reinicia_o_servico}
 
 
 def _devolver_a_steam(fechou: list[bool], reabrir: Callable[[], bool]) -> None:
-    """A Steam que a fila fechou volta uma vez, no fim, no «Parar» ou no prazo."""
     if not fechou:
         return
     fechou.clear()
@@ -1136,16 +1048,6 @@ def rodar(
     maquina: Callable[[Peca], None] | None = None,
     inibidor: Callable[[str], AbstractContextManager[None]] | None = None,
 ) -> int:
-    """A fila: uma peça por vez, em baixar, instalar e aplicar em todos; um processo por vez (o
-    segundo sai com 3). A em dia reinstala; a que ia subir se confere de novo na sua vez e, já em
-    dia, fica «Atualizado» sem baixar. A que espera (a Steam, o voo, o jogo que abriu depois do
-    baixar) vai para o fim e volta da mesma etapa. Com jogo aberto, espera ele fechar de vez antes
-    de cada peça. Uma falha não para as outras. Mudou peça com ``reinicia_o_servico``: reinicia o
-    serviço e reabre a janela, antes de esperar a que ficou para trás e de novo se mudar; só
-    peça sem ele, nem toca o serviço nem espera o jogo. A tomada, o disco e o inibidor do desligar
-    vêm de quem chama; ``corte`` vai a cada peça como ``dados["corte"]``.
-    Devolve 0 pronto, 1 com falha, 2 parada ou esperando.
-    """
     from hefesto_dualsense4unix.app.actions.troca_no_fim_do_jogo import (
         PASSO_DA_VIGIA_S,
         PRAZO_DA_VIGIA_S,
@@ -1211,7 +1113,6 @@ def rodar(
             return espera
 
         def _trocar_antes_do_reinicio() -> None:
-            """A troca das peças que esperam o reinício, logo antes dele; a que falha volta."""
             for ident, (peca, vez) in list(por_trocar.items()):
                 del por_trocar[ident]
                 linha = andamento.peca(ident)
@@ -1245,7 +1146,6 @@ def rodar(
                 adiadas.append((registro[ident], EsperaError("", lambda: True), _vez_nova(ident)))
 
         def _ja_subiu(peca: Peca, linha: dict[str, Any]) -> bool:
-            """A peça que ia subir, conferida antes de começar: em dia, fica «Atualizado»."""
             if o_que_fazer[peca.id] != SUBIR or not _ainda_em_dia(peca, conferencia.get(peca.id)):
                 return False
             _atualizada(peca, versoes[peca.id], linha, "", guardar=False)
@@ -1348,8 +1248,6 @@ def rodar(
 
 
 def _a_fila_caiu(erro: BaseException) -> None:
-    """A fila que levanta fora das etapas: o traceback vai ao registro, e o andamento fecha
-    «parado», com «a fila caiu: <motivo>» na linha e em cada peça que estava em curso."""
     motivo = f"a fila caiu: {str(erro) or type(erro).__name__}"
     _anotar(f"{motivo}\n{''.join(traceback.format_exception(erro)).rstrip()}")
     andamento = _ler_json(_estado() / ARQUIVO_DO_ANDAMENTO)
@@ -1366,8 +1264,6 @@ def _a_fila_caiu(erro: BaseException) -> None:
 
 def voltar(ident: str, *, lista: Sequence[Peca] | None = None,
            jogo_aberto: Callable[[], bool] = _jogo_aberto) -> str:
-    """Volta a peça à versão anterior e segura a que saiu, fora da fila e sem jogo aberto. Devolve
-    o porquê, ou vazio."""
     registro = _por_id(pecas() if lista is None else lista)
     peca = registro.get(ident)
     anterior = anteriores_a_mostrar(list(registro.values())).get(ident)
@@ -1398,8 +1294,6 @@ def voltar(ident: str, *, lista: Sequence[Peca] | None = None,
 
 def soltar(ids: Sequence[str], *, abrir: Callable[..., Any] | None = None,
            sozinha: bool = False) -> bool:
-    """Abre a fila numa unidade própria, que a janela não leva quando fecha. Diz se soltou;
-    ``sozinha`` é a subida automática, que leva o corte da quarentena."""
     from hefesto_dualsense4unix.integrations import fora_do_servico
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
 
@@ -1420,7 +1314,6 @@ def soltar_sozinha(ids: Sequence[str]) -> bool:
 
 def _conferir_e_soltar(soltar_: Callable[[Sequence[str]], bool],
                        agora: Callable[[], float]) -> bool:
-    """Confere e, com «Atualização automática» no prazo, solta a fila. Diz se conferiu."""
     try:
         ler_o_andamento()
         conferencia = conferir(rede=True)
@@ -1438,11 +1331,6 @@ def _conferir_e_soltar(soltar_: Callable[[Sequence[str]], bool],
 def conferir_ao_abrir(fio_do_dev: threading.Thread | None = None, *,
                       soltar_: Callable[[Sequence[str]], bool] = soltar_sozinha,
                       agora: Callable[[], float] = time.time) -> threading.Thread:
-    """O vigia da abertura, num fio: encerra o andamento órfão, confere, e com «Atualização
-    automática» no prazo, solta a fila.
-
-    Espera o fio que traz o ``dev`` (a peça Hefesto lê o que ele baixou), sem passar do teto.
-    """
     def _conferir() -> None:
         if fio_do_dev is not None:
             fio_do_dev.join(ESPERA_DO_DEV_S)
@@ -1456,7 +1344,6 @@ def conferir_ao_abrir(fio_do_dev: threading.Thread | None = None, *,
 def conferir_sem_a_janela(*, soltar_: Callable[[Sequence[str]], bool] = soltar_sozinha,
                           agora: Callable[[], float] = time.time,
                           jogo_aberto: Callable[[], bool] = _jogo_aberto) -> bool:
-    """O tique da bandeja: no prazo, sem fila e sem jogo aberto, confere como o vigia."""
     escolha = ler_a_escolha()
     momento = agora()
     if not prazo_vencido(escolha, momento) or em_curso():
@@ -1474,7 +1361,6 @@ def conferir_sem_a_janela(*, soltar_: Callable[[Sequence[str]], bool] = soltar_s
 
 
 def hora_da_pergunta(agora: float | None = None) -> bool:
-    """A janela abre a pergunta? Sem «Atualização automática», no prazo, com peça nova."""
     escolha = ler_a_escolha()
     if escolha.sozinho or em_curso():
         return False

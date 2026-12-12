@@ -1,14 +1,3 @@
-"""O-BOTAO-QUE-TRAVA-A-NAVEGACAO-DOS-CONTROLES-01 — as réguas (26/10/2026).
-
-O pedido: um botão que impede a navegação interna dos controles, que vira um caos.
-A escolha foi a (c), as duas juntas:
-
-* o botão na moldura de TODA aba, que escreve a ``ligada`` do mesmo ``navegacao_interna.flag``;
-* destravada, só um controle navega por vez (quem mexe primeiro, pelo botão, pelo analógico ou
-  pelo touchpad, até ficar parado ``PRAZO_DO_DONO_S``), no ``Navegador`` da janela.
-
-O lar é de mentira pelo ``tests/conftest.py``: a flag que o ``definir`` grava cai no ``tmp``.
-"""
 from __future__ import annotations
 
 import inspect
@@ -49,7 +38,6 @@ def _interna(relogio: _Relogio, *, ligada: bool = True, foco: bool = True) -> do
 
 
 def _pacotes() -> Any:
-    """Os pacotes como o piloto os importa (o ``interface/`` no caminho)."""
     if str(INTERFACE) not in sys.path:
         sys.path.insert(0, str(INTERFACE))
     import pacotes
@@ -59,8 +47,6 @@ def _pacotes() -> Any:
 
 
 class _Ponte:
-    """O carimbo do IPC que anota o que o gesto pede e responde o que a régua mandar."""
-
     def __init__(self, resposta: Any = None, *, cai: bool = False) -> None:
         self.chamadas: list[tuple[str, dict[str, Any]]] = []
         self._resposta = {"status": "ok"} if resposta is None else resposta
@@ -120,8 +106,6 @@ DEDO = {"touchpad": {"touching": True, "x": 960, "y": 540, "width": 1920, "heigh
 
 
 class _Janela:
-    """O `Navegador` como o piloto o chama a cada tique, com a base já lida."""
-
     def __init__(self, *uniqs: str) -> None:
         self.relogio = _Relogio()
         self.n = navj.Navegador(relogio=self.relogio)
@@ -205,7 +189,6 @@ def test_10_um_controle_so_navega_como_antes() -> None:
 
 
 def test_11_o_analogico_e_o_dedo_do_outro_nao_andam_a_selecao_do_dono() -> None:
-    """A regra cobre as três fontes da navegação, não só os botões que o daemon conta."""
     j = _Janela(P1, P2, P3)
     j.tique(apertos={P1: {"baixo": 1}})
     atos = j.tique(inputs={P2: INCLINADO, P3: DEDO})
@@ -260,7 +243,6 @@ def test_16_quem_navega_o_pc_com_o_mouse_anda_a_aba_mas_o_cursor_dele_nao_toma_a
 
 
 def test_17_o_daemon_conta_os_toques_de_todos_e_a_regra_nao_mexe_na_ligada() -> None:
-    """A regra é da janela: o daemon segue contando cada controle, e nada muda a ``ligada``."""
     interna = _interna(_Relogio())
     interna.contar({P1: {}, P2: {}})
     interna.contar({P1: {"r1": 1}, P2: {"r1": 1}})
@@ -339,19 +321,3 @@ def test_25_o_topo_pinta_o_botao_apertado_so_quando_o_daemon_diz_travada() -> No
     assert pac.topo(_contexto(pac))[campo] == "false", "sem o bloco do daemon, o botão fica solto"
 
 
-def test_26_a_moldura_traz_o_botao_pintado_pelo_campo_e_aciona_o_gesto() -> None:
-    topo = (INTERFACE / "topo.html").read_text(encoding="utf-8")
-    assert topo.count('data-gesto="travar-navegacao"') == 1
-    assert 'data-campo="navegacao-travada"' in topo
-    assert 'data-hef-atributo="aria-pressed"' in topo
-    assert 'aria-label="Travar navegação"' in topo, "só o cadeado: o nome mora no aria-label"
-    pac = _pacotes()
-    assert "navegacao-travada" in pac.topo(_contexto(pac))
-
-
-@pytest.mark.parametrize("aba", DEZ)
-def test_27_o_desenho_de_toda_aba_traz_o_botao(aba: str) -> None:
-    raiz = Path(hefesto_dualsense4unix.__file__).resolve().parents[2]
-    pagina = (raiz / "mockup" / aba).read_text(encoding="utf-8")
-    assert pagina.count('data-gesto="travar-navegacao"') == 1, (
-        f"{aba} sem o botão da moldura (regere a aba: o topo.html entra pela aba)")

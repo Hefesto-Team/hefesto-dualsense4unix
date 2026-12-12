@@ -1,11 +1,3 @@
-"""A vibração fina bate a cada tiro (A-VIBRACAO-FINA-BATE-A-CADA-TIRO-01).
-
-O rumble do jogo que só fala Xbox vira háptica fina como seno de NÍVEL; a
-BORDA do rumble (o início de um tiro) vira um evento do motor do tato vivo, e
-ele responde com um toque curto desenhado, no tocador do controle do tiro.
-Tudo com dublês: o rumble é um par de números, o tocador é o de mentira da
-NO-MODO-XBOX-TUDO-FUNCIONA-01, e o relógio é injetado.
-"""
 from __future__ import annotations
 
 import array
@@ -17,7 +9,7 @@ import pytest
 
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
-from tests.unit.test_no_modo_xbox_a_haptica_fina import (  # noqa: F401
+from tests.unit.apoio_no_modo_xbox_a_haptica_fina import (  # noqa: F401
     _MARCA,
     _QUATRO,
     _Mundo,
@@ -201,7 +193,7 @@ def test_o_toque_por_cima_do_seno_nao_passa_de_um() -> None:
 
 
 @pytest.fixture
-def com_toque(mundo: _Mundo, monkeypatch: pytest.MonkeyPatch) -> _Mundo:  # noqa: F811
+def com_toque(mundo: _Mundo, monkeypatch: pytest.MonkeyPatch) -> _Mundo:
     def tocar_o_toque(self: Any, energia: float, lado: str, duracao_ms: int, *,
                       sink: str, dono: str) -> None:
         self.__dict__.setdefault("toques", []).append((dono, sink, lado, duracao_ms))

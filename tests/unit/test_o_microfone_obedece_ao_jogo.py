@@ -1,38 +1,3 @@
-"""A luz e o mudo do microfone obedecem ao jogo (A-LUZ-E-O-MUDO-DO-MICROFONE-OBEDECEM-AO-JOGO-01).
-
-**A DECISÃO** (D-2909-O-MICROFONE-OBEDECE-AO-JOGO, que
-revoga a D-2909-A-LUZ-DO-MIC-NAO-OBEDECE-AO-JOGO). O princípio é do usuário,
-de 29/09: o que o jogo manda chega ao controle do jogador, e se o jogo desliga
-e liga o microfone, o controle obedece.
-Com pad virtual DualSense, P1 a P4, cabo e rádio: a luz (`common[8]`) vai ao
-plástico literal; o mudo (`common[9]` 0x10) cala ou abre o microfone do
-jogador; o eco do driver do pad não conta; o botão e o 🎙 da tela valem na hora
-(vale o último que mandou, e o instante do botão é o do aperto).
-
-AS RÉGUAS, na ordem da sprint
-------------------------------------------------------------------------------
-1. o pedido de luz acende, pisca e apaga a luz do controle DAQUELE jogador, e o
-   report que o handle monta (0x02 e 0x31) leva o `common[8]`;
-2. o pedido de mudo cala e abre o microfone dele, com a palavra do rádio, e
-   nada além (nem o eleitor, nem o disco, nem recado);
-3. o eco do driver não conta; a janela é uma por aperto e se abre onde o
-   report SAI;
-4. o botão físico sempre vale: ou o jogo responde a ele, ou ele vale sozinho;
-5. o 🎙 da tela também é do usuário;
-6. o jogo solta;
-7. quatro jogadores, no tempo;
-8. sem jogo, o pedido fica retido;
-9. o `state_full`.
-
-A cena é a do produto: o `UhidDualSense` sobre o /dev/uhid de mentira da
-O-BOTAO, os ralos de produção (`gamepad.make_primary_replica_sinks` e o
-`CoopManager._make_player_replica_sinks`), o `EventBus` real, o laço da luz e o
-laço do mudo de produção, e o handle de PRODUÇÃO de cada controle
-(`_PinnedPyDualSense`, o que monta o report de saída). Os números dos bits vêm
-do `hid-playstation`, escritos à mão aqui, nunca do módulo testado. Os
-endereços são da faixa forjada de fixture (`aa:bb:cc`).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -69,7 +34,7 @@ from hefesto_dualsense4unix.profiles import loader as loader_module
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import maquina
-from tests.unit.test_o_botao_do_mic_grava_no_perfil import (
+from tests.unit.apoio_o_botao_do_mic_grava_no_perfil import (  # noqa: F401
     ESPERA_DAS_GUARDAS_S,
     FREESTYLE,
     _Daemon,
@@ -77,13 +42,13 @@ from tests.unit.test_o_botao_do_mic_grava_no_perfil import (
     _Eleitor,
     _Kernel,
     _reconectar,
-    casa,  # noqa: F401
+    casa,
 )
-from tests.unit.test_o_botao_e_a_luz_do_microfone_no_jogo import (
+from tests.unit.apoio_o_botao_e_a_luz_do_microfone_no_jogo import (  # noqa: F401
     _blueprint,
     _evento_de_output,
     _UhidPorFd,
-    uhid,  # noqa: F401
+    uhid,
 )
 
 P1 = "aabbcc000011"
@@ -103,13 +68,10 @@ _UHID_CLOSE = 5
 
 
 def _com_dois_pontos(uniq: str) -> str:
-    """A forma do `uniq` do evdev (a identidade do co-op): `aa:bb:cc:…`."""
     return ":".join(uniq[i : i + 2] for i in range(0, 12, 2))
 
 
 class _Relogio:
-    """O relógio virtual do pad (o teto de 250 Hz e a janela do eco andam nele)."""
-
     def __init__(self) -> None:
         self.t = 1000.0
 
@@ -124,7 +86,6 @@ def _saida(
     *, luz: int | None = None, mudo: bool | None = None, flag1: int = 0,
     barra: tuple[int, int, int] | None = None,
 ) -> bytes:
-    """O UHID_OUTPUT de um report 0x02 com a luz, o mudo e a barra pedidos."""
     corpo = bytearray(47)
     corpo[1] = flag1
     if luz is not None:
@@ -140,7 +101,6 @@ def _saida(
 
 
 def _eco_do_driver(mudo: bool) -> bytes:
-    """O que o `dualsense_output_worker` manda ao alternar o mudo: 0x03, luz, 0x10."""
     return _saida(luz=int(mudo), mudo=mudo)
 
 
@@ -151,7 +111,6 @@ def _pad(
     *,
     fim_de_sessao: Callable[[], None] | None = None,
 ) -> UhidDualSense:
-    """O pad de PRODUÇÃO, com os ralos de produção, numa sessão de jogo aberta."""
     pad = UhidDualSense(player=jogador, blueprint=_blueprint())
     pad.time_fn = relogio
     pad.mic_led_sink = ralos["mic_led_sink"]
@@ -164,14 +123,12 @@ def _pad(
 
 
 def _mandar(pad: UhidDualSense, relogio: _Relogio, evento: bytes, passo: float = 0.02) -> None:
-    """O jogo escreve no hidraw do pad, e o tique entrega (o teto de 250 Hz passa)."""
     relogio.andar(passo)
     pad._handle_output(evento)
     pad.pump_ff()
 
 
 def _handle() -> Any:
-    """O `_PinnedPyDualSense` sem device: só o estado que o `_build_common` lê."""
     from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
 
     h = _PinnedPyDualSense.__new__(_PinnedPyDualSense)
@@ -191,8 +148,6 @@ def _handle() -> Any:
 
 
 class _Aparelho:
-    """Os controles físicos como o daemon os vê, com o handle de produção de cada um."""
-
     def __init__(self, uniqs: tuple[str, ...], transportes: tuple[str, ...] = ()) -> None:
         self.uniqs = list(uniqs)
         self.transporte = dict(
@@ -246,14 +201,12 @@ class _Aparelho:
         ]
 
     def report(self, uniq: str) -> bytearray:
-        """O report de saída que o handle monta: 0x02 no cabo, 0x31 no rádio."""
         common = self.handles[uniq]._build_common(rumble_asserted=False)
         if self.transporte[uniq] == "bt":
             return rep.build_bt_report(common)
         return rep.build_usb_report(common)
 
     def common(self, uniq: str) -> bytes:
-        """O `common` de dentro do report que sai, lido do report e não do handle."""
         report = self.report(uniq)
         inicio = 3 if report[0] == rep.BT_REPORT_ID else 1
         return bytes(report[inicio : inicio + rep.COMMON_LEN])
@@ -266,8 +219,6 @@ class _Aparelho:
 
 
 class _EleitorQueAnota:
-    """Todo toque no eleitor fica anotado: o pedido do jogo não elege nada."""
-
     def __init__(self) -> None:
         self.__dict__["toques"] = []
 
@@ -277,8 +228,6 @@ class _EleitorQueAnota:
 
 
 class _DaemonDoJogo:
-    """O daemon mínimo que os ralos, o laço da luz e o do mudo tocam."""
-
     def __init__(self, aparelho: _Aparelho, *, autoridade: str = "unknown") -> None:
         self.bus = EventBus()
         self.controller = aparelho
@@ -297,8 +246,6 @@ class _DaemonDoJogo:
 
 
 class _Palavra:
-    """A palavra do rádio: um dizedor, um esquecedor e um leitor que anotam."""
-
     def __init__(self) -> None:
         self.de_pe: dict[str, bool] = {}
         self.ditos: list[tuple[str, bool]] = []
@@ -322,7 +269,6 @@ class _Palavra:
 
 @pytest.fixture
 def palavra() -> Iterator[_Palavra]:
-    """A palavra de produção (`eleicao_de_microfone`), devolvida no fim."""
     p = _Palavra()
     anteriores = elm.registrar_dizedor_do_no_ar(p.dizer, p.esquecer, p.ler)
     try:
@@ -333,7 +279,6 @@ def palavra() -> Iterator[_Palavra]:
 
 @pytest.fixture(autouse=True)
 def _o_ensaio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """O lar de mentira, as cadências da luz encolhidas e os registros limpos."""
     for nome in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME"):
         monkeypatch.setenv(nome, str(tmp_path / nome.lower()))
     monkeypatch.setattr(luz, "REDE_S", 0.001)
@@ -356,7 +301,6 @@ def _o_ensaio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
 
 
 async def _ate(cond: Callable[[], bool], segundos: float = 3.0) -> None:
-    """Espera a condição, com o laço girando; reprova no prazo."""
     fim = time.monotonic() + segundos
     while time.monotonic() < fim:
         if cond():
@@ -367,7 +311,6 @@ async def _ate(cond: Callable[[], bool], segundos: float = 3.0) -> None:
 
 @contextlib.asynccontextmanager
 async def _lacos(daemon: Any, *extras: Any) -> AsyncIterator[None]:
-    """O laço da luz e o laço do mudo de produção no ar (e os extras pedidos)."""
     tarefas = [
         asyncio.create_task(luz.luz_do_mic_loop(daemon)),
         asyncio.create_task(hotkey.mic_do_jogo_loop(daemon)),
@@ -396,11 +339,9 @@ def _eventos(fila: asyncio.Queue[Any]) -> list[dict[str, Any]]:
 
 
 class TestALuzDoJogoVaiAoPlastico:
-    """Mordidas: o laço da luz ignorando o pedido; o aplicador mirando o primário."""
-
     @pytest.mark.parametrize("transporte", ["usb", "bt"])
     async def test_a_luz_do_p2_chega_ao_p2_literal(
-        self, uhid: _UhidPorFd, palavra: _Palavra, transporte: str  # noqa: F811
+        self, uhid: _UhidPorFd, palavra: _Palavra, transporte: str
     ) -> None:
         aparelho = _Aparelho((P1, P2), transportes=("usb", transporte))
         daemon = _DaemonDoJogo(aparelho)
@@ -431,7 +372,6 @@ class TestALuzDoJogoVaiAoPlastico:
 
 @pytest.fixture
 def espioes(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
-    """O disco e o recado anotam: o pedido do jogo não chega a nenhum dos dois."""
     anotados: dict[str, list[Any]] = {"disco": [], "recado": []}
     monkeypatch.setattr(
         maquina, "gravar_o_mudo_do_microfone",
@@ -444,11 +384,9 @@ def espioes(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
 
 
 class TestOMudoDoJogo:
-    """Mordidas: o jogo pelo `ligar_o_microfone` (o disco e o eleitor reprovam);"""
-
     @pytest.mark.parametrize("transporte", ["usb", "bt"])
     async def test_cala_e_abre_o_microfone_do_p3(
-        self, uhid: _UhidPorFd, palavra: _Palavra, espioes: dict[str, list[Any]],  # noqa: F811
+        self, uhid: _UhidPorFd, palavra: _Palavra, espioes: dict[str, list[Any]],
         transporte: str,
     ) -> None:
         aparelho = _Aparelho((P1, P3), transportes=("usb", transporte))
@@ -483,7 +421,7 @@ class TestOMudoDoJogo:
         assert espioes["recado"] == [], "o pedido do jogo escreveu recado"
 
     async def test_abrir_nao_mexe_na_palavra_do_usuario_no_ar(
-        self, uhid: _UhidPorFd, palavra: _Palavra, espioes: dict[str, list[Any]]  # noqa: F811
+        self, uhid: _UhidPorFd, palavra: _Palavra, espioes: dict[str, list[Any]]
     ) -> None:
         aparelho = _Aparelho((P3,))
         aparelho.firmware[P3] = True
@@ -502,8 +440,6 @@ class TestOMudoDoJogo:
 
 
 class _Ralos:
-    """Os dois ralos do microfone, anotando (e a barra, para o eco que a traz)."""
-
     def __init__(self) -> None:
         self.chamadas: list[tuple[str, Any]] = []
 
@@ -517,7 +453,7 @@ class _Ralos:
 
 
 @pytest.fixture
-def pad_e_ralos(uhid: _UhidPorFd) -> Iterator[tuple[UhidDualSense, _Ralos, _Relogio]]:  # noqa: F811
+def pad_e_ralos(uhid: _UhidPorFd) -> Iterator[tuple[UhidDualSense, _Ralos, _Relogio]]:
     relogio = _Relogio()
     ralos = _Ralos()
     pad = UhidDualSense(player=1, blueprint=_blueprint())
@@ -533,8 +469,6 @@ def pad_e_ralos(uhid: _UhidPorFd) -> Iterator[tuple[UhidDualSense, _Ralos, _Relo
 
 
 class TestOEcoDoDriver:
-    """Mordidas: todo 0x03 como eco; nenhum como eco; a janela sem teto; a janela"""
-
     def test_o_eco_depois_da_borda_nao_conta(
         self, pad_e_ralos: tuple[UhidDualSense, _Ralos, _Relogio]
     ) -> None:
@@ -604,7 +538,6 @@ class TestOEcoDoDriver:
     def test_o_eco_que_chega_antes_de_o_write_voltar_e_eco(
         self, pad_e_ralos: tuple[UhidDualSense, _Ralos, _Relogio], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O kernel agenda o eco DENTRO do `write` do report que traz a borda."""
         pad, ralos, relogio = pad_e_ralos
         real = pad.send_report
         fios: list[threading.Thread] = []
@@ -644,8 +577,6 @@ class TestOEcoDoDriver:
 
 
 class _KernelComLuz(_Kernel):
-    """O `_Kernel` da régua irmã, com o instante do aperto e a luz do plástico."""
-
     def __init__(self, uniqs: tuple[str, ...], **kw: Any) -> None:
         super().__init__(uniqs, **kw)
         self._em: dict[str, float] = {}
@@ -682,7 +613,7 @@ class _KernelComLuz(_Kernel):
         return [v for u, v in self.luzes if u == uniq]
 
 
-def _daemon_da_casa(casa: Any, kernel: _KernelComLuz) -> Any:  # noqa: F811
+def _daemon_da_casa(casa: Any, kernel: _KernelComLuz) -> Any:
     store = StateStore()
     store.set_active_profile(FREESTYLE)
     daemon = _Daemon(kernel, store, _Eleitor())
@@ -695,9 +626,7 @@ def _atos(registros: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 class TestOBotaoFisicoSempreVale:
-    """Mordidas: o pad esquecendo o dedup no aperto (cena 1); a borda sem o"""
-
-    async def _cena(self, casa: Any, kernel: _KernelComLuz) -> tuple[Any, UhidDualSense, _Relogio]:  # noqa: F811
+    async def _cena(self, casa: Any, kernel: _KernelComLuz) -> tuple[Any, UhidDualSense, _Relogio]:
         daemon = _daemon_da_casa(casa, kernel)
         relogio = _Relogio()
         pad = _pad(1, gp.make_primary_replica_sinks(daemon), relogio)
@@ -705,13 +634,12 @@ class TestOBotaoFisicoSempreVale:
 
     @staticmethod
     def _o_aperto_no_pad(pad: UhidDualSense, relogio: _Relogio, mudo_do_driver: bool) -> None:
-        """O jogo vê o botão; o driver do pad ecoa; o dedo sobe."""
         pad.forward_mic_button(True)
         _mandar(pad, relogio, _eco_do_driver(mudo_do_driver), passo=0.004)
         pad.forward_mic_button(False)
 
     async def test_o_jogo_que_reafirma_nao_desfaz_o_aperto(
-        self, casa: Any, uhid: _UhidPorFd  # noqa: F811
+        self, casa: Any, uhid: _UhidPorFd
     ) -> None:
         casa.perfil(FREESTYLE)
         kernel = _KernelComLuz((P1,), transportes=("bt",))
@@ -754,9 +682,8 @@ class TestOBotaoFisicoSempreVale:
             pad.stop()
 
     async def test_o_aperto_devolve_a_luz_ao_usuario_mesmo_sem_o_ato(
-        self, casa: Any, uhid: _UhidPorFd  # noqa: F811
+        self, casa: Any, uhid: _UhidPorFd
     ) -> None:
-        """Cena 1b: com o botão fora do sistema, a borda ainda vale como ordem."""
         casa.perfil(FREESTYLE)
         kernel = _KernelComLuz((P1,))
         daemon, pad, relogio = await self._cena(casa, kernel)
@@ -772,8 +699,7 @@ class TestOBotaoFisicoSempreVale:
         finally:
             pad.stop()
 
-    async def _cena_calada(self, casa: Any) -> tuple[Any, UhidDualSense, _Relogio, _KernelComLuz]:  # noqa: F811
-        """P1 calado pelo dono e fora do ar: o aperto de quem usa pede LIGAR."""
+    async def _cena_calada(self, casa: Any) -> tuple[Any, UhidDualSense, _Relogio, _KernelComLuz]:
         casa.perfil(FREESTYLE)
         casa.calar_no_dono(P1)
         kernel = _KernelComLuz((P1,), transportes=("usb",))
@@ -783,7 +709,7 @@ class TestOBotaoFisicoSempreVale:
         return daemon, pad, relogio, kernel
 
     async def test_o_jogo_que_responde_antes_do_ato_decide_o_aperto(
-        self, casa: Any, uhid: _UhidPorFd  # noqa: F811
+        self, casa: Any, uhid: _UhidPorFd
     ) -> None:
         daemon, pad, relogio, kernel = await self._cena_calada(casa)
         try:
@@ -809,7 +735,7 @@ class TestOBotaoFisicoSempreVale:
             pad.stop()
 
     async def test_a_resposta_depois_do_ato_fica_com_o_jogo(
-        self, casa: Any, uhid: _UhidPorFd  # noqa: F811
+        self, casa: Any, uhid: _UhidPorFd
     ) -> None:
         daemon, pad, relogio, kernel = await self._cena_calada(casa)
         try:
@@ -829,7 +755,7 @@ class TestOBotaoFisicoSempreVale:
             pad.stop()
 
     async def test_o_pedido_velho_nao_ganha_a_luz_nem_o_ato(
-        self, casa: Any, uhid: _UhidPorFd  # noqa: F811
+        self, casa: Any, uhid: _UhidPorFd
     ) -> None:
         daemon, pad, _relogio, kernel = await self._cena_calada(casa)
         try:
@@ -865,9 +791,8 @@ class TestOBotaoFisicoSempreVale:
 
 
 async def test_o_clique_da_tela_derruba_o_pedido_do_jogo(
-    casa: Any, uhid: _UhidPorFd  # noqa: F811
+    casa: Any, uhid: _UhidPorFd
 ) -> None:
-    """Mordida: tirar o `a_pessoa_mandou` do `ligar_o_microfone`."""
     casa.perfil(FREESTYLE)
     kernel = _KernelComLuz((P1,))
     daemon = _daemon_da_casa(casa, kernel)
@@ -882,10 +807,8 @@ async def test_o_clique_da_tela_derruba_o_pedido_do_jogo(
 
 
 class TestOJogoSolta:
-    """Mordidas: sem o `mic_led_sink(None)` no fim da sessão; a marca da luz"""
-
     async def test_o_close_devolve_a_luz_e_o_mudo_fica(
-        self, uhid: _UhidPorFd, palavra: _Palavra  # noqa: F811
+        self, uhid: _UhidPorFd, palavra: _Palavra
     ) -> None:
         aparelho = _Aparelho((P1,))
         daemon = _DaemonDoJogo(aparelho)
@@ -912,7 +835,7 @@ class TestOJogoSolta:
             pad.stop()
 
     async def test_sem_luz_na_sessao_nada_e_publicado(
-        self, uhid: _UhidPorFd, palavra: _Palavra  # noqa: F811
+        self, uhid: _UhidPorFd, palavra: _Palavra
     ) -> None:
         aparelho = _Aparelho((P1,))
         daemon = _DaemonDoJogo(aparelho)
@@ -927,7 +850,7 @@ class TestOJogoSolta:
             pad.stop()
 
     async def test_no_fio_do_uhid_o_tique_entrega_a_soltura(
-        self, uhid: _UhidPorFd, palavra: _Palavra  # noqa: F811
+        self, uhid: _UhidPorFd, palavra: _Palavra
     ) -> None:
         aparelho = _Aparelho((P1,))
         daemon = _DaemonDoJogo(aparelho)
@@ -947,10 +870,8 @@ class TestOJogoSolta:
 
 
 class TestOEnderecoDoPedido:
-    """O pedido vai ao controle do jogador pelo endereço dele, e só a ele."""
-
     async def test_o_radio_que_cai_e_volta_traz_a_luz_do_jogo(
-        self, uhid: _UhidPorFd, palavra: _Palavra  # noqa: F811
+        self, uhid: _UhidPorFd, palavra: _Palavra
     ) -> None:
         aparelho = _Aparelho((P1, P2), transportes=("usb", "bt"))
         daemon = _DaemonDoJogo(aparelho)
@@ -974,7 +895,7 @@ class TestOEnderecoDoPedido:
             pad.stop()
 
     async def test_o_jogador_sem_mac_nunca_difunde(
-        self, uhid: _UhidPorFd, palavra: _Palavra  # noqa: F811
+        self, uhid: _UhidPorFd, palavra: _Palavra
     ) -> None:
         aparelho = _Aparelho((P1,))
         daemon = _DaemonDoJogo(aparelho)
@@ -991,8 +912,7 @@ class TestOEnderecoDoPedido:
             pad.stop()
 
 
-async def test_quatro_jogadores_trinta_segundos(uhid: _UhidPorFd, palavra: _Palavra) -> None:  # noqa: F811
-    """Mordida: o ralo do co-op mirando o P1."""
+async def test_quatro_jogadores_trinta_segundos(uhid: _UhidPorFd, palavra: _Palavra) -> None:
     aparelho = _Aparelho(OS_QUATRO, transportes=("usb", "bt", "bt", "bt"))
     daemon = _DaemonDoJogo(aparelho)
     coop = CoopManager(daemon)
@@ -1043,13 +963,11 @@ async def test_quatro_jogadores_trinta_segundos(uhid: _UhidPorFd, palavra: _Pala
 
 
 class TestSemJogoORetido:
-    """Mordidas: sem o portão da autoridade; contar antes do `_replicating()`."""
-
     @pytest.mark.parametrize(
         ("autoridade", "aplica"), [("daemon", False), ("game", True), ("unknown", True)]
     )
     def test_a_autoridade_decide(
-        self, uhid: _UhidPorFd, autoridade: str, aplica: bool  # noqa: F811
+        self, uhid: _UhidPorFd, autoridade: str, aplica: bool
     ) -> None:
         daemon = _DaemonDoJogo(_Aparelho((P1,)), autoridade=autoridade)
         espiao = daemon.bus.subscribe(str(EventTopic.MIC_DO_JOGO))
@@ -1071,8 +989,7 @@ class TestSemJogoORetido:
         finally:
             pad.stop()
 
-    def test_o_retido_vale_quando_o_jogo_chega(self, uhid: _UhidPorFd) -> None:  # noqa: F811
-        """O mesmo pedido, reafirmado com o jogo em foco, chega (o retido não deduplica)."""
+    def test_o_retido_vale_quando_o_jogo_chega(self, uhid: _UhidPorFd) -> None:
         daemon = _DaemonDoJogo(_Aparelho((P1,)), autoridade="daemon")
         espiao = daemon.bus.subscribe(str(EventTopic.MIC_DO_JOGO))
         relogio = _Relogio()
@@ -1085,7 +1002,7 @@ class TestSemJogoORetido:
         finally:
             pad.stop()
 
-    def test_antes_da_carencia_nada_e_lido(self, uhid: _UhidPorFd) -> None:  # noqa: F811
+    def test_antes_da_carencia_nada_e_lido(self, uhid: _UhidPorFd) -> None:
         daemon = _DaemonDoJogo(_Aparelho((P1,)))
         espiao = daemon.bus.subscribe(str(EventTopic.MIC_DO_JOGO))
         relogio = _Relogio()
@@ -1103,7 +1020,6 @@ class TestSemJogoORetido:
 
 
 class _ControleComMicrofone(FakeController):  # type: ignore[misc]
-    """O `FakeController` que diz a mesa e o estado de áudio do P1."""
 
     def describe_controllers(self) -> list[dict[str, Any]]:
         return [{"index": 0, "connected": True, "transport": "usb",
@@ -1115,7 +1031,7 @@ class _ControleComMicrofone(FakeController):  # type: ignore[misc]
 
 @pytest.fixture
 async def servidor(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, uhid: _UhidPorFd  # noqa: F811
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, uhid: _UhidPorFd
 ) -> AsyncIterator[tuple[Path, Any]]:
     perfis = tmp_path / "profiles"
     perfis.mkdir()
@@ -1163,8 +1079,6 @@ _CHAVES_DO_PAD = (
 
 
 class TestOStateFull:
-    """Mordida: sem uma das chaves (no pad ou no controle), reprova."""
-
     async def test_o_pad_e_o_controle_dizem_o_que_o_jogo_pediu(
         self, servidor: tuple[Path, Any]
     ) -> None:

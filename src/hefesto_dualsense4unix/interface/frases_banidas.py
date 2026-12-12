@@ -1,8 +1,3 @@
-"""As frases e as palavras que saem da tela, num lugar só, e as leituras que as procuram.
-
-A história da decisão mora em docs/research/o-porque-dos-modulos.md, seção frases_banidas.
-"""
-
 from __future__ import annotations
 
 import re
@@ -41,13 +36,6 @@ _COLADO = r"0-9A-Za-zÀ-ÖØ-öø-ÿ_\-"
 
 
 class _Mudos(HTMLParser):
-    """Onde ficam o comentário, o `<style>` e o `<script>`: o `html.parser` os acha, não uma regex.
-
-    Uma regex de `<script ...>` a `</script>` não vê `</script >`, nem `</SCRIPT>` sem a bandeira,
-    nem o comentário que fecha em `--!>`; o parser da biblioteca sabe onde o navegador fecha.
-    Os índices são do texto inteiro, porque a leitura apaga letra por letra, sem mover nenhuma.
-    """
-
     def __init__(self) -> None:
         super().__init__(convert_charrefs=False)
         self._base = 0
@@ -81,7 +69,6 @@ class _Mudos(HTMLParser):
 
 
 def trechos_mudos(pagina: str) -> list[tuple[int, int]]:
-    """`[(início, fim)]` de cada comentário, `<style>` e `<script>`; o aberto vai até o fim."""
     leitor = _Mudos()
     leitor.feed(pagina)
     leitor.close()
@@ -91,8 +78,6 @@ def trechos_mudos(pagina: str) -> list[tuple[int, int]]:
 
 
 class _Roteiros(HTMLParser):
-    """O corpo de cada `<script>` e os atributos dele, lidos pelo `html.parser`."""
-
     def __init__(self) -> None:
         super().__init__(convert_charrefs=False)
         self.achados: list[tuple[dict[str, str | None], str]] = []
@@ -113,7 +98,6 @@ class _Roteiros(HTMLParser):
 
 
 def roteiros_de(pagina: str) -> list[tuple[dict[str, str | None], str]]:
-    """`[(atributos, corpo)]` de cada `<script>` da página, na ordem em que aparecem."""
     leitor = _Roteiros()
     leitor.feed(pagina)
     leitor.close()
@@ -123,7 +107,6 @@ def roteiros_de(pagina: str) -> list[tuple[dict[str, str | None], str]]:
 
 
 def sem_o_mudo(pagina: str) -> str:
-    """A página sem o comentário, o `<style>` e o `<script>`: espaço no lugar, do mesmo tamanho."""
     letras = list(pagina)
     for inicio, fim in trechos_mudos(pagina):
         _apagar(letras, inicio, fim)
@@ -139,7 +122,6 @@ _TAG = re.compile(r"<(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>", re.S)
 
 
 def _apagar(alvo: list[str], inicio: int, fim: int) -> None:
-    """Espaço no lugar das letras, do mesmo tamanho."""
     for i in range(inicio, fim):
         if alvo[i] != "\n":
             alvo[i] = " "
@@ -169,7 +151,6 @@ def _valor(atributos: str, nome: str) -> str:
 
 
 def _casa(nome: str, atributos: str, seletor: str) -> bool:
-    """Este elemento é o que o seletor nomeia?"""
     if seletor.startswith("."):
         return seletor[1:] in _valor(atributos, "class").split()
     if seletor.startswith("#"):
@@ -178,7 +159,6 @@ def _casa(nome: str, atributos: str, seletor: str) -> bool:
 
 
 def _fim_do_elemento(pagina: str, nome: str, apos: int) -> int:
-    """Onde acaba o elemento aberto em ``apos`` — contando os aninhados."""
     par = re.compile(
         rf"<(/?){re.escape(nome)}\b((?:\"[^\"]*\"|'[^']*'|[^>\"'])*)>", re.I | re.S
     )
@@ -200,7 +180,6 @@ def _fim_do_elemento(pagina: str, nome: str, apos: int) -> int:
 def _apagar_o_escondido(
     letras: list[str], pagina: str, escondidos: tuple[str, ...]
 ) -> None:
-    """Apaga cada elemento que a folha do produto manda esconder."""
     if not escondidos:
         return
     for abertura in _ABERTURA.finditer(pagina):
@@ -215,7 +194,6 @@ def _apagar_o_escondido(
 
 
 def _ler(pagina: str, escondidos: tuple[str, ...] = ()) -> str:
-    """O motor das duas leituras — a do mockup e a do produto."""
     letras = list(sem_o_mudo(pagina))
     limpo = "".join(letras)
     _apagar_o_escondido(letras, limpo, escondidos)
@@ -233,12 +211,10 @@ def _ler(pagina: str, escondidos: tuple[str, ...] = ()) -> str:
 
 
 def texto_visivel(pagina: str) -> str:
-    """O que uma pessoa LÊ nesta página NO NAVEGADOR — a leitura do MOCKUP."""
     return _ler(pagina)
 
 
 def texto_visivel_no_produto(pagina: str) -> str:
-    """O que uma pessoa LÊ nesta página DENTRO DA JANELA — a leitura do PRODUTO."""
     from hefesto_dualsense4unix.interface.folha_da_casa import seletores_escondidos
 
     return _ler(pagina, seletores_escondidos())
@@ -246,7 +222,6 @@ def texto_visivel_no_produto(pagina: str) -> str:
 
 @cache
 def _borda(palavra: str) -> re.Pattern[str]:
-    """A palavra inteira, e nunca o pedaço de um nome."""
     p = re.escape(palavra)
     return re.compile(
         rf"(?<![{_COLADO}])(?<![{_COLADO}]\.){p}(?![{_COLADO}])(?!\.[{_COLADO}])",
@@ -255,7 +230,6 @@ def _borda(palavra: str) -> re.Pattern[str]:
 
 
 def frase_banida_em(texto: str) -> str | None:
-    """O primeiro trecho banido presente em ``texto``, ou ``None``."""
     for frase in FRASES_BANIDAS:
         if frase in texto:
             return frase
@@ -266,13 +240,11 @@ _ATRIBUTO_DE_ENDERECO = re.compile(r'(?<![\w-])(?:name|id|for|class)=\\?"$')
 
 
 def _valor_de_atributo_de_endereco(texto: str, inicio: int, fim: int) -> bool:
-    """A palavra é o valor inteiro de ``name``, ``id``, ``for`` ou ``class``: a tela não a lê."""
     return (bool(_ATRIBUTO_DE_ENDERECO.search(texto[max(0, inicio - 10):inicio]))
             and texto[fim:fim + 2] in ('"', '\\"', '" ', '">', '"/'))
 
 
 def palavra_banida_em(texto: str) -> str | None:
-    """A primeira palavra banida presente em ``texto``, ou ``None``."""
     for palavra in PALAVRAS_BANIDAS:
         if texto.strip().lower() == palavra.lower():
             continue
@@ -288,12 +260,10 @@ def palavra_banida_em(texto: str) -> str | None:
 
 
 def primeiro_trecho_banido(texto: str) -> str | None:
-    """As DUAS listas numa consulta só — a frase primeiro, a palavra depois."""
     return frase_banida_em(texto) or palavra_banida_em(texto)
 
 
 def sem_o_trecho(texto: str, trecho: str) -> str:
-    """``texto`` sem as ocorrências de ``trecho``, lido como a régua o lê."""
     if trecho in FRASES_BANIDAS:
         return texto.replace(trecho, " ")
     return _borda(trecho).sub(" ", texto)
@@ -306,7 +276,6 @@ _TRAVA_DOS_CITADOS = threading.Lock()
 
 
 def citar(texto: str) -> str:
-    """Registra ``texto`` como CITAÇÃO de outro programa e o devolve igual."""
     if texto:
         with _TRAVA_DOS_CITADOS:
             _CITADOS.pop(texto, None)
@@ -317,13 +286,11 @@ def citar(texto: str) -> str:
 
 
 def citados() -> tuple[str, ...]:
-    """Uma CÓPIA do registro das citações, lida sob a trava."""
     with _TRAVA_DOS_CITADOS:
         return tuple(_CITADOS)
 
 
 def sem_o_citado(texto: str) -> str:
-    """O que o funil lê de ``texto``: tudo, menos os trechos citados."""
     for citado in citados():
         if citado in texto:
             texto = texto.replace(citado, "\n")

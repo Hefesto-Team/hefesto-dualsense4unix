@@ -1,4 +1,3 @@
-"""O-BOTAO-ENTREGA-O-QUE-PROMETE-01 — o FIO entre o clique do usuário e o nó vivo."""
 from __future__ import annotations
 
 import asyncio
@@ -24,13 +23,11 @@ from tests.unit.ensaio_do_som_junto import (
 
 
 def _calar_o_laco(sub: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A thread do `start()` sobe, e não tem o que fazer."""
     monkeypatch.setattr(sub, "_loop", lambda: None)
 
 
 @pytest.fixture()
 def ensaio(monkeypatch: pytest.MonkeyPatch) -> Pactl:
-    """O `pactl` desviado no dono único dele: `alto_falante_bt._rodar`."""
     pactl = Pactl(placas=(SINK_P1,))
     monkeypatch.setattr(af, "_rodar", pactl)
     return pactl
@@ -38,7 +35,6 @@ def ensaio(monkeypatch: pytest.MonkeyPatch) -> Pactl:
 
 @pytest.fixture()
 def placa_do_p1(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Quem casa `uniq` com a placa USB do controle no cabo."""
     monkeypatch.setattr(
         fontes_de_captura,
         "escolher_sink",
@@ -48,7 +44,6 @@ def placa_do_p1(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture()
 def subsystem_de_pe(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """O subsystem com o `start()` DE VERDADE — e o `stop()` real no fim."""
     sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: [])
     _calar_o_laco(sub, monkeypatch)
 
@@ -64,7 +59,6 @@ def subsystem_de_pe(monkeypatch: pytest.MonkeyPatch) -> Any:
 def test_o_start_fia_a_fonte_no_gerenciador_que_ele_constroi(
     ensaio: Pactl, subsystem_de_pe: Any
 ) -> None:
-    """MORDIDA: apague `fonte_por_controle=self._fonte_do_controle` do `start`."""
     sub = subsystem_de_pe(escrever_perfil({P1: af.FONTE_MIX}))
     ger = sub._gerenciador
 
@@ -79,7 +73,6 @@ def test_o_start_fia_a_fonte_no_gerenciador_que_ele_constroi(
 def test_o_gerenciador_injetado_continua_vencendo(
     ensaio: Pactl, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Quem injeta um gerenciador não o vê trocado pelo `start` — é contrato."""
     meu = mod.GerenciadorDeNosDeSom()
     sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: [],
                                    gerenciador=meu)
@@ -94,7 +87,6 @@ def test_o_gerenciador_injetado_continua_vencendo(
 def test_a_escolha_viva_chega_ao_no_sem_passar_pelo_perfil(
     ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any
 ) -> None:
-    """O caminho do `speaker.set {fonte}`, do IPC até o `module-loopback`."""
     sub = subsystem_de_pe(None)
     ger = sub._gerenciador
 
@@ -121,7 +113,6 @@ def test_a_escolha_viva_chega_ao_no_sem_passar_pelo_perfil(
 def test_a_escolha_viva_vence_o_perfil_no_no_e_nao_so_no_cache(
     ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any
 ) -> None:
-    """Perfil em `sfx`, clique em `mix`: quem manda no NÓ é o clique."""
     sub = subsystem_de_pe(escrever_perfil({P1: af.FONTE_SFX}))
     ger = sub._gerenciador
 
@@ -139,7 +130,6 @@ def test_a_escolha_viva_vence_o_perfil_no_no_e_nao_so_no_cache(
 def test_o_perfil_continua_mandando_em_quem_nao_clicou(
     ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any
 ) -> None:
-    """O caminho novo não atropela o antigo, e o `mtime` continua valendo."""
     nome = escrever_perfil({P1: af.FONTE_SFX})
     sub = subsystem_de_pe(nome)
     ger = sub._gerenciador
@@ -157,7 +147,6 @@ def test_o_perfil_continua_mandando_em_quem_nao_clicou(
 def test_a_escolha_viva_e_de_um_controle_so(
     ensaio: Pactl, subsystem_de_pe: Any
 ) -> None:
-    """Escolher para o P1 não põe o som da máquina no ouvido do P2."""
     sub = subsystem_de_pe(None)
     ger = sub._gerenciador
 
@@ -170,7 +159,6 @@ def test_a_escolha_viva_e_de_um_controle_so(
 def test_um_nome_que_o_no_nao_sabe_tratar_nao_entra_no_fio(
     ensaio: Pactl, subsystem_de_pe: Any
 ) -> None:
-    """Tipo FECHADO no dono, e não só na porta do IPC."""
     sub = subsystem_de_pe(None)
 
     assert sub.escolher_a_fonte(P1, "hdmi") is False

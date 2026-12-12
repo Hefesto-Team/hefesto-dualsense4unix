@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""A caixa da janela das abas e o «Voltar», para as páginas que abrem POR FORA das abas."""
 from __future__ import annotations
 
 import pathlib
@@ -14,13 +13,11 @@ TAMANHO_DA_JANELA = ("width", "height", "max-width", "max-height")
 
 
 def _folha_do_topo(topo: str) -> str:
-    """O CSS do `<style>` do esqueleto das abas, sem os comentários."""
     estilo = topo.split("<style>", 1)[1].split("</style>", 1)[0]
     return re.sub(r"/\*.*?\*/", "", estilo, flags=re.S)
 
 
 def _regra(css: str, seletor: str) -> dict[str, str]:
-    """As declarações da ÚNICA regra `seletor{…}` da folha, por propriedade."""
     achadas = re.findall(rf"(?<=[}}\s]){re.escape(seletor)}\s*\{{([^{{}}]*)\}}", css)
     if len(achadas) != 1:
         raise SystemExit(f"ERRO: o topo.html tem {len(achadas)} regra(s) "
@@ -35,7 +32,6 @@ def _regra(css: str, seletor: str) -> dict[str, str]:
 
 
 def letra_da_casa(topo: str | None = None) -> str:
-    """As duas linhas `@font-face` das abas, a Space Grotesk e a JetBrains Mono do pacote."""
     css = _folha_do_topo(TOPO.read_text(encoding="utf-8") if topo is None else topo)
     faces = re.findall(r"@font-face\s*\{[^{}]*\}", css)
     if len(faces) != 2:
@@ -45,7 +41,6 @@ def letra_da_casa(topo: str | None = None) -> str:
 
 
 def moldura(topo: str | None = None, caixa: str = ".cx") -> str:
-    """A folha que dá a ``caixa`` o recuo e o tamanho da `.janela` das dez abas."""
     css = _folha_do_topo(TOPO.read_text(encoding="utf-8") if topo is None else topo)
     variaveis: list[str] = []
     for nome in VARIAVEIS_DA_MOLDURA:
@@ -68,7 +63,6 @@ def moldura(topo: str | None = None, caixa: str = ".cx") -> str:
 
 
 def voltar(reserva: str) -> str:
-    """O «← Voltar» das páginas avulsas: volta para a aba de origem."""
     return (f'<a class="voltar" href="{reserva}"'
             ' onclick="if (history.length > 1) { history.back(); return false }"'
             ' title="Volta para a aba anterior.">← Voltar</a>')

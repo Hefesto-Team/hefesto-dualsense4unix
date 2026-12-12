@@ -1,16 +1,3 @@
-"""A fila confere tomada e disco antes de trocar, e segura o desligar enquanto troca.
-
-A-FILA-CONFERE-ENERGIA-E-ESPACO-E-SEGURA-O-DESLIGAR-01 (19/11/2026). TUDO É DE MENTIRA: o lar é
-``tmp_path`` com ``XDG_*`` desviados, a ``/sys/class/power_supply`` é uma árvore de mentira, o
-espaço livre e o inibidor do logind são dublês; o ajudante roda sem root, com ``systemd-run`` e
-``apt-get`` dublês num ``PATH`` próprio. Nenhum caso fala com o logind nem roda o apt.
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida e o md5 conferido): a conferência da tomada
-arrancada reprova o caso da bateria; a do disco, o caso do ``/boot``; o ``with`` do inibidor
-arrancado reprova o caso do inibidor; o ``main`` sem ligar a máquina reprova o caso do
-``--rodar``; o ``_apt`` sem a unidade própria reprova o caso do ajudante. Em 20/11/2026: o
-``scope`` ``Device`` contado só na bateria reprova o caso da fonte de um aparelho.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -89,7 +76,6 @@ def _rodar(lista: list[at.Peca], **kw: Any) -> int:
 
 def test_a_bateria_baixa_sem_tomada_espera_com_a_frase(energia: Path, disco: dict[str, int],
                                                        monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-A-FILA-ESPERA-A-TOMADA-E-SEGURA-O-DESLIGAR: a bateria a 15% sem tomada espera."""
     _fonte(energia, "AC", type="Mains", online="0")
     _fonte(energia, "BAT0", type="Battery", status="Discharging", capacity="15")
     _fonte(energia, "ps-controller-battery-02:fe:00:00:00:01", type="Battery", scope="Device",
@@ -124,8 +110,6 @@ def test_so_a_bateria_do_controle_ou_a_tomada_nao_seguram(energia: Path) -> None
 
 
 def test_o_boot_abaixo_do_piso_falha_com_o_numero(energia: Path, disco: dict[str, int]) -> None:
-    """D-1911-A-FILA-ESPERA-A-TOMADA-E-SEGURA-O-DESLIGAR: o /boot abaixo do piso falha com quanto
-    falta, antes de instalar; a peça que não troca kernel não olha o /boot."""
     disco["/boot"] = at.PISO_DO_BOOT - at.GB // 10
     feito: list[str] = []
     assert _rodar([_peca("kernel", feito), _peca("proton", feito)]) == 1
@@ -137,8 +121,6 @@ def test_o_boot_abaixo_do_piso_falha_com_o_numero(energia: Path, disco: dict[str
 
 def test_o_inibidor_segura_o_instalar_e_solta_na_falha_e_no_parar(
         energia: Path, disco: dict[str, int]) -> None:
-    """D-1911-A-FILA-ESPERA-A-TOMADA-E-SEGURA-O-DESLIGAR: o desligar fica seguro durante o
-    instalar e o aplicar, e solto na falha e no «Parar»."""
     diario: list[str] = []
 
     @contextlib.contextmanager
@@ -194,7 +176,6 @@ def test_o_inibidor_que_nao_vem_nao_trava_e_fica_no_registro(
 
 
 def test_o_apt_do_ajudante_roda_numa_unidade_de_sistema_propria(tmp_path: Path) -> None:
-    """D-1911-A-FILA-ESPERA-A-TOMADA-E-SEGURA-O-DESLIGAR: o apt do ajudante não cai com a sessão."""
     if os.geteuid() == 0:
         pytest.skip("o ajudante como root usa os caminhos de verdade")
     bin_ = tmp_path / "bin"

@@ -1,5 +1,3 @@
-"""SOM-RECUO-01 — o som e o volume respeitam o recuo do servidor (13/09/2026)."""
-
 from __future__ import annotations
 
 import subprocess
@@ -27,7 +25,6 @@ class _Relogio:
 
 @pytest.fixture()
 def recuo(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> _Relogio:
-    """Um recuo PRÓPRIO, com relógio de mentira — nunca o do processo."""
     relogio = _Relogio()
     monkeypatch.setattr(bt, "PACTL", bt.RecuoDoPactl(relogio=relogio))
     monkeypatch.setattr(bt.shutil, "which", lambda _nome: "/usr/bin/pactl")
@@ -48,8 +45,6 @@ def _so_o(palavra: str) -> Callable[[list[str]], bool]:
 
 
 class _Pactl:
-    """`pactl` dublado que sabe as duas respostas: responde, ou estoura o prazo."""
-
     def __init__(self, *, trava: Callable[[list[str]], bool] = _nunca) -> None:
         self.chamadas: list[list[str]] = []
         self.trava = trava
@@ -67,8 +62,6 @@ class _Pactl:
 
 
 class _RunDoServidorMudo:
-    """`subprocess.run` de um servidor mudo com o prazo encurtado: espera e estoura."""
-
     def __init__(self, espera_s: float = 1.0) -> None:
         self.chamadas: list[list[str]] = []
         self.espera_s = espera_s
@@ -86,7 +79,6 @@ def _resposta(stdout: str, rc: int = 0) -> subprocess.CompletedProcess[str]:
 def test_dois_ciclos_com_o_load_module_estourando_fazem_um_load_module(
     recuo: _Relogio,
 ) -> None:
-    """A cadência do journal: um ciclo do som a cada 10 s com o servidor mudo."""
     pactl = _Pactl(trava=_sempre)
     assert af.SinkVirtualPipeWire(uniq=DELE, runner=pactl).iniciar() is False
     assert bt.pactl_mudo() is True
@@ -118,7 +110,6 @@ def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: _Relogio) -> None:
 
 
 def test_sem_recuo_nenhum_o_load_module_sai_sem_sondagem(recuo: _Relogio) -> None:
-    """O caminho de todo dia ganha só a pergunta dos módulos órfãos, nunca a sondagem."""
     pactl = _Pactl()
     assert af.SinkVirtualPipeWire(uniq=DELE, runner=pactl).iniciar() is True
     assert pactl.verbos() == ["list", "load-module"]
@@ -167,7 +158,6 @@ def test_as_leituras_da_rota_esperam_o_servidor(recuo: _Relogio) -> None:
 def test_o_rodar_do_som_anota_o_prazo_e_a_resposta(
     recuo: _Relogio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O `_rodar` de produção — o que o daemon usa quando ninguém injeta runner."""
     respostas: list[Any] = [subprocess.TimeoutExpired(["pactl"], 5.0)]
 
     def _run(argv: list[str], **_kw: Any) -> Any:
@@ -224,7 +214,6 @@ def test_prazo_estourado_no_volume_cala_o_microfone_e_o_som(
 def test_em_recuo_a_fonte_do_uniq_volta_na_hora(
     recuo: _Relogio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A pergunta de 715 prazos no journal: em recuo, a pergunta não espera nada."""
     run = _RunDoServidorMudo(espera_s=1.0)
     monkeypatch.setattr(subprocess, "run", run)
     bt.PACTL.estourou()
@@ -311,7 +300,6 @@ def test_vencido_o_recuo_so_a_resposta_de_verdade_zera(
 def test_a_source_sem_runner_nao_carrega_modulo_no_servidor_de_verdade(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    """A guarda do `dualsense_bt_audio._rodar` em `tests/conftest.py`."""
     chegaram: list[list[str]] = []
 
     def _run(argv: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
@@ -335,12 +323,10 @@ def test_a_source_sem_runner_nao_carrega_modulo_no_servidor_de_verdade(
 
 
 def test_o_recuo_do_processo_fica_sujo_dentro_de_um_teste() -> None:
-    """Metade 1 de 2: suja o recuo do PROCESSO, como um prazo real estourado."""
     bt.PACTL.estourou()
     assert bt.pactl_mudo() is True
 
 
 def test_e_o_teste_seguinte_nasce_com_o_recuo_zerado() -> None:
-    """Metade 2 de 2 — só morde rodando DEPOIS da metade 1, no mesmo processo."""
     assert bt.PACTL.espera_s == 0.0, "o recuo sujo do teste anterior chegou a este"
     assert bt.pactl_mudo() is False

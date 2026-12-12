@@ -1,4 +1,3 @@
-"""CONFIG-06 (23/08/2026) — o que a gravação descartou CHEGA à tela."""
 from __future__ import annotations
 
 from tests.conftest import exigir_gi_real
@@ -44,7 +43,6 @@ ROTULO_DA_MESA = secao_mesa.TITULO
 
 @pytest.fixture
 def arquivo(tmp_path: Path) -> Path:
-    """O ``maquina.json`` deste ensaio — e a prova de que ele não é o de quem roda."""
     caminho = caminho_da_maquina()
     assert tmp_path in caminho.parents, f"{caminho} escapou do tmp do ensaio"
     return caminho
@@ -55,8 +53,6 @@ def _corromper(arquivo: Path) -> None:
 
 
 class _Servidor(IpcHandlersMixin):
-    """O mixin de handlers com o mínimo que o ``machine.declare`` toca."""
-
     def __init__(self) -> None:
         self.daemon = SimpleNamespace(_maquina=MaquinaConfig())  # type: ignore[assignment]
 
@@ -72,12 +68,6 @@ def _estado() -> ControllerState:
 async def test_o_handler_devolve_os_descartados_no_corpo_do_sucesso(
     arquivo: Path,
 ) -> None:
-    """A metade "e DIZ" da cura de 23/08.
-
-    MORDE: trocando ``gravar_maquina_com_descartes`` por ``gravar_maquina`` no
-    ``_handle_machine_declare`` — o embrulho estreita o resultado para ``bool``
-    e a chave some do corpo.
-    """
     _corromper(arquivo)
     resposta = await _Servidor()._handle_machine_declare(
         {"maquina": {"mesa": {"linha_de_visada": "livre"}}}
@@ -90,7 +80,6 @@ async def test_o_handler_devolve_os_descartados_no_corpo_do_sucesso(
 
 @pytest.mark.asyncio
 async def test_sem_descarte_o_corpo_e_o_de_sempre(arquivo: Path) -> None:
-    """Lista vazia não vai no corpo — silêncio ali é a resposta certa."""
     assert await _Servidor()._handle_machine_declare(
         {"maquina": {"mesa": {"linha_de_visada": "livre"}}}
     ) == {"ok": True}
@@ -100,17 +89,6 @@ async def test_sem_descarte_o_corpo_e_o_de_sempre(arquivo: Path) -> None:
 async def test_a_lista_atravessa_o_fio(
     tmp_path: Path, arquivo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Ponte da GUI → JSON-RPC → daemon → disco → e a lista de volta.
-
-    Um elo que só existe no fio: a FORMA do corpo. Uma ponte que lesse
-    ``result["campos"]`` passa em todo teste de unidade e falha aqui.
-
-    Socket próprio em ``tmp_path`` e ``XDG_RUNTIME_DIR`` isolado: o daemon VIVO
-    da máquina do usuário nunca é tocado.
-
-    MORDE: tirando o ``_rotulos_dos_descartados`` do ramo do ``ok`` na
-    ``machine_declare_detalhado`` — reprova com ``()`` no lugar do rótulo.
-    """
     _corromper(arquivo)
     import shutil
     import tempfile
@@ -154,7 +132,6 @@ async def test_a_lista_atravessa_o_fio(
 def test_a_ponte_nunca_entrega_identificador_de_protocolo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``orcamento`` vira "Orçamento"; ``mesa`` vira ROTULO_DA_MESA."""
     monkeypatch.setattr(
         ipc_bridge,
         "_safe_call",
@@ -173,12 +150,6 @@ def test_a_ponte_nunca_entrega_identificador_de_protocolo(
 def test_o_embrulho_de_duas_pontas_continua_valendo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``machine_declare`` segue devolvendo ``(ok, motivo)`` — contrato de quem já chama.
-
-    A função está no ``__all__``, e trocar a sua aridade quebraria todo
-    chamador que não fosse migrado na mesma leva. Aditivo é a regra desta
-    fronteira.
-    """
     monkeypatch.setattr(
         ipc_bridge,
         "_safe_call",
@@ -190,7 +161,6 @@ def test_o_embrulho_de_duas_pontas_continua_valendo(
 def test_corpo_torto_do_daemon_nao_derruba_o_aplicar(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Daemon velho (sem a chave) e valor torto caem no silêncio, não no traceback."""
     corpos: list[dict[str, Any]] = [
         {"ok": True},
         {"ok": True, "descartados": "orcamento"},

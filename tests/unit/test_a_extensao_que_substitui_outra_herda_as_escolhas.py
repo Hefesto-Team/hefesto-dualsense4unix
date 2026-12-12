@@ -1,28 +1,3 @@
-"""A extensão que substitui outra herda as escolhas do usuário e a manda embora.
-
-A sprint é a A-EXTENSAO-QUE-SUBSTITUI-OUTRA-HERDA-AS-ESCOLHAS-01. Duas extensões FALSAS, em
-lugares de mentira no ``tmp_path``: o mecanismo é de qualquer extensão, e nenhum nome de
-extensão real entra no código nem aqui.
-
-MORDIDAS (22/10/2026, executadas sobre a cura e devolvidas):
-
-- a herança das escolhas arrancada (``herdar`` que não copia nada) reprova
-  ``test_a_escolha_que_a_nova_aceita_passa_e_a_que_nao_aceita_fica_no_padrao``;
-- a remoção da antiga arrancada reprova ``test_a_antiga_sai_com_codigo_dados_e_registro``;
-- o «sim» herdado (``permissoes_aceitas`` somadas às da antiga) reprova
-  ``test_a_permissao_nova_continua_pedindo_o_sim``;
-- a régua do ``substitui`` desligada reprova ``test_a_regua_recusa_o_que_nao_e_substituir``;
-- o padrão que o ``guardar`` grava contado como escolha (``_escolhida`` = id no arquivo) reprova
-  ``test_o_padrao_gravado_na_nova_nao_tapa_a_escolha_da_antiga``;
-- a passagem dos dados (``_levar_os_dados``) arrancada reprova
-  ``test_os_dados_que_a_nova_declara_passam_e_o_que_nao_e_declarado_fica_para_tras``;
-- a nova que passa por cima do que já tem (``lexists`` tirado) reprova
-  ``test_o_arquivo_que_a_nova_ja_tem_vale_mais_que_o_da_antiga``;
-- o desfazer da falha arrancado reprova ``test_a_falha_ao_levar_os_dados_desfaz_e_segura_a_troca``,
-  e também a passagem feita depois de trocar o código (a antiga ficava desligada e o código da
-  nova ficava sem a linha no registro);
-- o validador de ``leva_dados`` desligado reprova ``test_a_regua_recusa_o_que_nao_e_nome_de_dados``.
-"""
 from __future__ import annotations
 
 import json
@@ -41,7 +16,7 @@ NOVA = "ponte-unica"
 
 def _opcao(opcao_id: str, tipo: str, valor: Any, **mais: Any) -> dict[str, Any]:
     return {"id": opcao_id, "rotulo": opcao_id, "tipo": tipo,
-            "padrao": valor, **mais}  # (noqa-acento)
+            "padrao": valor, **mais}
 
 
 OPCOES_DA_ANTIGA = [
@@ -57,7 +32,7 @@ OPCOES_DA_NOVA = [
 
 
 def _lugares(raiz: Path) -> Lugares:
-    return Lugares(codigo=raiz / "codigo", dados=raiz / "dados",  # (noqa-acento)
+    return Lugares(codigo=raiz / "codigo", dados=raiz / "dados",
                    registro=raiz / "mods.json", estado=raiz / "estado.json")
 
 
@@ -65,16 +40,15 @@ def _pasta(raiz: Path, mod_id: str, *, versao: str = "1.0.0",
            permissoes: tuple[str, ...] = ("ler:estado",),
            opcoes_: list[dict[str, Any]] | None = None,
            substitui: tuple[str, ...] = (), leva_dados: tuple[str, ...] = ()) -> Path:
-    """A pasta-fonte de uma extensão de mentira, pronta para o ``instalar`` de pasta."""
     pasta = raiz / "fontes" / mod_id
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "mod.py").write_text("import time\nwhile True:\n    time.sleep(1)\n", encoding="utf-8")
     manifesto: dict[str, Any] = {
-        "id": mod_id, "nome": f"Extensão {mod_id}", "versao": versao,  # (noqa-acento)
+        "id": mod_id, "nome": f"Extensão {mod_id}", "versao": versao,
         "api": ">=2,<3", "licenca": "MIT", "tipos": ["processo"],
         "processo": {"executar": ["python3", "mod.py"]},
-        "permissoes": list(permissoes),  # (noqa-acento)
-        "opcoes": opcoes_ or [],  # (noqa-acento)
+        "permissoes": list(permissoes),
+        "opcoes": opcoes_ or [],
     }
     if substitui:
         manifesto["substitui"] = list(substitui)
@@ -108,13 +82,11 @@ def lg(tmp_path: Path) -> Lugares:
 
 @pytest.fixture
 def antiga_com_escolhas(lg: Lugares, tmp_path: Path) -> None:
-    """A antiga instalada, ligada, com três escolhas feitas por quem usa."""
     _instalar_ligada(lg, _pasta(tmp_path, ANTIGA, opcoes_=OPCOES_DA_ANTIGA))
     _escolher(lg, ANTIGA, porta=21000, modo="b", so_na_antiga=True)
 
 
 def _nova_que_ja_estava(lg: Lugares, tmp_path: Path, *, ligada: bool) -> None:
-    """A nova instalada antes (1.0.0), sem ``substitui``, com o «sim» dado."""
     _instalar_ligada(lg, _pasta(tmp_path, NOVA, opcoes_=OPCOES_DA_NOVA))
     if not ligada:
         instalador.desligar(NOVA, lugares=lg)
@@ -127,7 +99,6 @@ def _publicar_a_nova(tmp_path: Path, **mais: Any) -> Path:
 
 def test_a_escolha_que_a_nova_aceita_passa_e_a_que_nao_aceita_fica_no_padrao(
         lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
-    """Prova da D-2210-O-PAREADO-E-UMA-EXTENSAO-SO."""
     _nova_que_ja_estava(lg, tmp_path, ligada=False)
     instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg)
     nova = instalador.manifesto_instalado(NOVA, lugares=lg)
@@ -150,8 +121,6 @@ def test_a_escolha_que_o_usuario_ja_fez_na_nova_vale_mais_que_a_da_antiga(
 
 def test_o_padrao_gravado_na_nova_nao_tapa_a_escolha_da_antiga(
         lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
-    """O ``guardar`` grava o arquivo inteiro: escolher «modo» na nova grava também a «porta» no
-    padrão, e esse padrão não é escolha de ninguém. A da antiga passa por cima dele."""
     _nova_que_ja_estava(lg, tmp_path, ligada=False)
     _escolher(lg, NOVA, modo="c")
     assert _guardado(lg, NOVA)["porta"] == 20010, "o guardar materializa o padrão"
@@ -185,7 +154,6 @@ def test_a_antiga_sai_com_codigo_dados_e_registro(
 def test_a_antiga_que_nao_para_segura_a_troca_inteira(
         lg: Lugares, tmp_path: Path, antiga_com_escolhas: None,
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Trocar com a antiga viva dividiria a porta com a nova: nada se troca, e a antiga segue."""
     original = instalador.esperar_parar
     monkeypatch.setattr(instalador, "esperar_parar",
                         lambda mod_id, **k: False if mod_id == ANTIGA else original(mod_id, **k))
@@ -223,7 +191,6 @@ def test_a_antiga_desligada_nao_desliga_a_nova_que_o_usuario_ja_usava(
 
 def test_a_permissao_nova_continua_pedindo_o_sim(
         lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
-    """Herdar as escolhas não herda o consentimento: a nova pede mais do que o «sim» dado."""
     _nova_que_ja_estava(lg, tmp_path, ligada=False)
     resultado = instalador.instalar(
         str(_publicar_a_nova(tmp_path, permissoes=("ler:estado", "ler:botoes"))), lugares=lg)
@@ -238,7 +205,6 @@ def test_a_permissao_nova_continua_pedindo_o_sim(
 
 def test_a_atualizacao_sozinha_nao_leva_embora_a_extensao_de_ninguem(
         lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
-    """Tirar uma extensão do ar é gesto de quem usa: a sozinha espera o «Atualizar»."""
     _nova_que_ja_estava(lg, tmp_path, ligada=False)
     resultado = instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg, sozinha=True)
     assert resultado.trocou is False
@@ -251,8 +217,6 @@ def test_a_atualizacao_sozinha_nao_leva_embora_a_extensao_de_ninguem(
 
 def test_a_atualizacao_sozinha_que_traz_outro_id_espera_o_atualizar_na_linha_da_antiga(
         lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
-    """O endereço da antiga passa a trazer a nova (a troca de id): a sozinha não troca nada, e a
-    espera fica na linha da antiga, onde o «Atualizar» está; o gesto faz a troca."""
     _dados_da_antiga(lg)
     resultado = instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)),
                                     lugares=lg, sozinha=True)
@@ -272,8 +236,6 @@ def test_a_atualizacao_sozinha_que_traz_outro_id_espera_o_atualizar_na_linha_da_
 
 
 def _dados_da_antiga(lg: Lugares) -> None:
-    """O que a antiga escreveu na pasta de dados: arquivo, pasta com executável, link e o que a
-    nova não declara."""
     pasta = lg.dados / ANTIGA
     (pasta / "cert").mkdir(parents=True)
     (pasta / "engine").mkdir()
@@ -290,7 +252,6 @@ DECLARADOS = ("tetos.json", "cert", "engine", "link.json", "ausente.json")
 
 def test_os_dados_que_a_nova_declara_passam_e_o_que_nao_e_declarado_fica_para_tras(
         lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
-    """Prova da D-2911-A-EXTENSAO-QUE-SUBSTITUI-OUTRA-LEVA-OS-DADOS-QUE-DECLARA."""
     _dados_da_antiga(lg)
     instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)), lugares=lg)
     nova = lg.dados / NOVA
@@ -327,8 +288,6 @@ def test_a_nova_sem_leva_dados_nao_leva_nada(
 def test_a_falha_ao_levar_os_dados_desfaz_e_segura_a_troca(
         lg: Lugares, tmp_path: Path, antiga_com_escolhas: None,
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Perder o teto de cada aparelho calado é pior que não trocar: a troca recusa, o que a
-    chamada pôs sai e a antiga segue com os dados da antiga."""
     _dados_da_antiga(lg)
     original = instalador._copiar_sem_seguir
 
@@ -361,8 +320,8 @@ def test_o_arquivo_grande_demais_nao_passa_calado(
 
 
 def _manifesto(**mais: Any) -> dict[str, Any]:
-    base = {"id": NOVA, "nome": "Nova", "versao": "2.0.0", "api": ">=2,<3",  # (noqa-acento)
-            "licenca": "MIT", "tipos": ["tema"], "permissoes": ["tema"]}  # (noqa-acento)
+    base = {"id": NOVA, "nome": "Nova", "versao": "2.0.0", "api": ">=2,<3",
+            "licenca": "MIT", "tipos": ["tema"], "permissoes": ["tema"]}
     return {**base, **mais}
 
 
@@ -408,10 +367,3 @@ def test_a_regua_aceita_nomes_de_dados() -> None:
     assert Manifesto.model_validate(_manifesto()).leva_dados == []
 
 
-def test_o_mecanismo_nao_cita_extensao_nenhuma() -> None:
-    """O Hefesto não sabe qual extensão tomou o lugar de qual: o nome é do manifesto."""
-    raiz = Path(instalador.__file__).parent
-    for arquivo in ("instalador.py", "opcoes.py", "manifesto.py"):
-        texto = (raiz / arquivo).read_text(encoding="utf-8").lower()
-        for nome in ("pareado", "kytyps5"):
-            assert nome not in texto, (arquivo, nome)

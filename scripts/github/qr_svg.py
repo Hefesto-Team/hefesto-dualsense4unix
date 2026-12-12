@@ -1,12 +1,3 @@
-"""QR code em SVG, sem dependência: modo byte, correção M, versões 1 a 15.
-
-A página do produto mostra o QR do PIX a partir da chave que está no `.github/FUNDING.yml`; o Pages só instala
-o `markdown-it-py`, então o código mora aqui em vez de pedir um pacote a mais. O desenho segue a norma ISO/IEC
-18004 (finders, alinhamento, tempo, informação de formato e de versão, máscara de menor penalidade).
-
-  svg_do_qr("https://exemplo.org/doar")  ->  '<svg ...>...</svg>'
-  matriz("texto")                         ->  lista de linhas de bool (True = módulo escuro)
-"""
 from __future__ import annotations
 
 from itertools import pairwise
@@ -37,7 +28,6 @@ VERSAO_MAXIMA = 15
 
 
 def capacidade() -> int:
-    """O maior texto, em bytes, que cabe (versão 15, nível M)."""
     return (_dados_da_versao(VERSAO_MAXIMA) * 8 - 4 - 16) // 8
 
 
@@ -85,7 +75,6 @@ def _resto_reed_solomon(dados: list[int], n: int) -> list[int]:
 
 
 def _codewords(dados: bytes, versao: int) -> list[int]:
-    """Os dados em modo byte, completados e intercalados com a correção de erro."""
     bits: list[int] = []
 
     def junta(valor: int, quantos: int) -> None:
@@ -258,7 +247,6 @@ def _versao_para(dados: bytes) -> int:
 
 
 def matriz(texto: str, mascara: int | None = None) -> list[list[bool]]:
-    """Os módulos do QR (True = escuro); `mascara` força uma máscara (os testes), senão sai a de menor penalidade."""
     dados = texto.encode("utf-8")
     versao = _versao_para(dados)
     palavras = _codewords(dados, versao)
@@ -277,7 +265,6 @@ def matriz(texto: str, mascara: int | None = None) -> list[list[bool]]:
 
 
 def svg_do_qr(texto: str, rotulo: str = "QR code", borda: int = 4) -> str:
-    """O QR em SVG de uma peça só: fundo branco, módulos pretos e a zona de silêncio de `borda` módulos."""
     mod = matriz(texto)
     n = len(mod)
     lado = n + 2 * borda

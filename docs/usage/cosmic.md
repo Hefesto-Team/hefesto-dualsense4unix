@@ -34,7 +34,6 @@ O Hefesto descobre o jogo em foco pela janela. No COSMIC:
 
 No diário do serviço, `window_backend_selected backend=xlib` confirma o X11, e
 `autoswitch_compositor_unsupported` diz que o compositor não informou a janela.
-A decisão técnica está em [ADR-014](../adr/014-cosmic-wayland-support.md).
 
 ## Instalar
 

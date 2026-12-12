@@ -1,14 +1,3 @@
-"""O Diagnóstico da aba Conexões procura, por controle, o que o Hefesto já sabe medir.
-
-D-3011-O-TESTE-VIRA-DIAGNOSTICO: firmware (só a versão lida, sem aviso nem tabela de versão mais
-nova), repouso dos analógicos, curso dos gatilhos, bateria, leituras por segundo, háptica, luz e
-som, iguais em todo modo, cabo e rádio, de P1 a P4. «Corrigir» só onde há correção (a zona morta,
-D-2409).
-
-AS MORDIDAS: o não lido em «Tudo certo», o firmware antigo que volta a avisar, a zona do clique
-gravada, o endereço copiado, o «Testar à mão» que recusa com o Diagnóstico aberto ou a procura de
-um controle mandada a outro reprova uma destas réguas.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -75,7 +64,6 @@ def _por_titulo(ficha: Any) -> dict[str, Any]:
 @pytest.mark.parametrize("via", ["usb", "bt"])
 @pytest.mark.parametrize("uniq", MESA)
 def test_a_procura_e_a_mesma_em_todo_lugar_cabo_e_radio(a08: Any, uniq: str, via: str) -> None:
-    """D-3011-O-TESTE-VIRA-DIAGNOSTICO: a mesma procura de P1 a P4, no cabo e no rádio."""
     ficha = _procurar(a08, uniq, via, lx=135)
     itens = _por_titulo(ficha)
     assert a08.resumo_do_diagnostico(ficha) == "1 coisa pede atenção"
@@ -142,7 +130,6 @@ def test_a_zona_que_ja_cobre_o_desvio_nao_pede_correcao(a08: Any) -> None:
     "lida", [0x0100, LIMITE_DA_VIBRACAO_V2 - 1, LIMITE_DA_VIBRACAO_V2, 0x0630])
 @pytest.mark.parametrize("edge", [False, True])
 def test_o_firmware_so_se_mostra_nunca_avisa(a08: Any, lida: int, edge: bool) -> None:
-    """A versão lida, antiga ou nova, DualSense ou Edge: uma linha de «Tudo certo» sem botão."""
     ficha = a08.ficha_do_diagnostico(None, {"firmware": lida, "edge": edge}, "x", 0)
     item = _por_titulo(ficha)["Firmware"]
     assert (item.texto, item.estado) == (f"0x{lida:04x}", a08.CERTO_NO_DIAGNOSTICO)
@@ -309,21 +296,6 @@ def test_o_resultado_copiado_passa_pela_mascara_mesmo_com_endereco_no_nome(
     assert "12:34:56" not in copiado[0] and "02:fe:00:12" not in copiado[0].lower()
 
 
-def test_a_janela_desenhada_sai_do_mesmo_dono_que_pinta(a08: Any) -> None:
-    """D-3011-A-JANELA-DO-DIAGNOSTICO-COMO-DESENHADA: o mockup traz a janela que o pacote pinta."""
-    import pathlib
-
-    pagina = (pathlib.Path(__file__).resolve().parents[2] / "mockup"
-              / "08-conexoes.html").read_text(encoding="utf-8")
-    m, _ = a08.medida_do_ensaio()
-    ficha = a08.ficha_do_diagnostico(m, a08.entrada_do_ensaio_do_diagnostico(), "Cosmic Red",
-                                     a08.SEGUNDOS_DO_REPOUSO,
-                                     do_cartao=a08.itens_do_cartao_do_ensaio())
-    assert a08.html_do_diagnostico_da_ficha(ficha) in pagina
-    for campo in a08.CAMPOS_DO_DIAGNOSTICO:
-        assert pagina.count(f'data-campo="{campo}"') == 1, campo
-
-
 def test_a_procura_de_um_controle_nunca_le_os_outros_da_mesa(a08: Any) -> None:
     entradas = [_completa(u, "bt" if i % 2 else "usb", lx=128 if i == 0 else 135,
                           l2=255, r2=255) for i, u in enumerate(MESA)]
@@ -337,13 +309,3 @@ def test_a_procura_de_um_controle_nunca_le_os_outros_da_mesa(a08: Any) -> None:
     assert "Analógicos e gatilhos" in campos["diagnostico-lista"]
 
 
-def test_a_janela_nao_e_de_cartao_nenhum_e_o_testar_a_mao_segue_o_examinado(a08: Any) -> None:
-    import pathlib
-
-    pagina = (pathlib.Path(__file__).resolve().parents[2] / "mockup"
-              / "08-conexoes.html").read_text(encoding="utf-8")
-    assert pagina.count('id="diagnostico" data-controle=""') == 1, (
-        "sem o dono vazio, o clique dentro da janela leva o controle escolhido no topo, e o "
-        "«Testar à mão» abre em outro controle")
-    assert 'id="diagnostico" data-controle=""' in a08.html_do_diagnostico({}), (
-        "o gerador da janela perdeu o dono vazio")

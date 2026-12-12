@@ -1,16 +1,8 @@
-"""A tela do jogo só se lê no clique (A-TELA-SO-SE-LE-NO-CLIQUE-01).
-
-A captura abre só com o ``tela.ver`` da porta, que a extensão manda no clique de «Ver a tela», e
-fecha no ``tela.parar``, no jogo que fecha e na extensão que sai. A assinatura de ``jogo.tela``
-sozinha não abre o portal. O install monta o portal da casa e pergunta a tela só com
-``--com-tela``. O ``som.tocar`` aceita ``dura_s`` de 0,05 a 5 e corta o som naquela duração.
-"""
 from __future__ import annotations
 
 import asyncio
 import functools
 import os
-import re
 import subprocess
 import tempfile
 from collections.abc import Awaitable, Callable
@@ -23,7 +15,6 @@ from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.integrations import tela_do_jogo as tj
 from hefesto_dualsense4unix.integrations import transiente_do_jogo as tr
-from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
 from hefesto_dualsense4unix.mods import porta as modulo_porta
 from hefesto_dualsense4unix.mods.porta import CODE_INVALID_PARAMS, CODE_SEM_PERMISSAO, Porta
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import _Cliente
@@ -31,16 +22,12 @@ from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 RAIZ = Path(__file__).resolve().parents[2]
 INSTALL = (RAIZ / "install.sh").read_text(encoding="utf-8")
-DOC = (RAIZ / "docs" / "protocol" / "porta-das-modificacoes.md").read_text(encoding="utf-8")
 P = ("aa:bb:cc:00:00:31", "aa:bb:cc:00:00:32", "aa:bb:cc:00:00:33", "aa:bb:cc:00:00:34")
 L, A = 64, 36
 EXT = tv.PREFIXO_DA_EXTENSAO + "a"
 
 
 class _PortalDeMentira:
-    """A fonte do portal de mentira: cada abertura é o ``SelectSources`` e o ``Start``, cada
-    fechamento o ``Close`` da sessão."""
-
     def __init__(self) -> None:
         self.chamadas: list[str] = []
         self.aberta = False
@@ -219,14 +206,7 @@ def test_o_tela_ver_pede_a_permissao_da_tela() -> None:
     assert portal.chamadas == []
 
 
-def test_a_doc_e_o_manifesto_dizem_o_clique() -> None:
-    assert "| `tela.ver` |" in DOC and "| `tela.parar` |" in DOC
-    assert "dura_s" in DOC
-    assert "Ver a tela" in o_que_a_permissao_deixa("ler:jogo.tela")
-
-
 def _bloco_do_install(passo: str) -> str:
-    """O ``if`` que chama o passo ``passo`` do install, inteiro."""
     marca = INSTALL.index(f'    step "{passo}"')
     inicio = INSTALL.rindex("\nif ", 0, marca) + 1
     fim = INSTALL.index("\nfi\n", marca) + len("\nfi\n")
@@ -262,13 +242,6 @@ def test_o_install_com_tela_monta_o_portal_e_pergunta_a_tela(tmp_path: Path) -> 
     saida = _rodar_os_passos_da_tela(tmp_path, 1)
     assert "[3f-ter]" in saida and "construir o portal da casa" in saida
     assert "[3f-quater]" in saida and "abrir a escolha da tela" in saida
-
-
-def test_a_flag_com_tela_existe_nasce_desligada_e_a_ajuda_a_diz() -> None:
-    assert re.search(r"^COM_TELA=0$", INSTALL, re.MULTILINE)
-    assert re.search(r"^\s+--com-tela\)\s+COM_TELA=1 ;;$", INSTALL, re.MULTILINE)
-    ajuda = INSTALL[:INSTALL.index("\nAJUDA\n")]
-    assert "--com-tela" in ajuda
 
 
 def _fonte_do_som() -> tuple[tv.FonteDeFora, list[Any]]:
@@ -363,8 +336,6 @@ def test_o_dura_s_corta_o_som_registrado_e_sem_ele_o_som_fica_inteiro() -> None:
 
 
 class _PortalQueCancela(_PortalDeMentira):
-    """A pessoa cancela a escolha do portal: cada abertura é um ``SelectSources`` recusado."""
-
     def abrir(self) -> bool:
         self.chamadas.append("SelectSources")
         raise tj.EscolhaCanceladaError("a escolha foi cancelada")

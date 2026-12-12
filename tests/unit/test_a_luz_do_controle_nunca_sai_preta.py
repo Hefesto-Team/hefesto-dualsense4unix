@@ -1,4 +1,3 @@
-"""A luz do controle nunca sai preta, e a cor de um não depende do brilho de outro."""
 from __future__ import annotations
 
 import pathlib
@@ -33,8 +32,6 @@ BRILHOS = (0.01, 0.08, 0.5, 0.99, 1.0)
 
 @dataclass(frozen=True)
 class Escolha:
-    """Uma peça da mesa como está no disco: a cor antes do brilho."""
-
     uniq: str
     numero: int
     cor: RGB | None
@@ -89,12 +86,10 @@ MESAS = {
 
 
 def _na_escala(cor: RGB, brilho: float) -> RGB:
-    """A conta do dono da escala, perguntada a ele."""
     return lc.LedSettings(lightbar=cor).apply_brightness(brilho).lightbar
 
 
 def _pecas(escolhas: tuple[Escolha, ...], paleta: bool) -> list[PecaDaMesa]:
-    """A mesa como o backend a monta: tudo no brilho de cada peça."""
     pecas = []
     for e in escolhas:
         do_numero = _na_escala(player_slot_color(e.numero), e.brilho) if paleta else None
@@ -111,7 +106,6 @@ def _pecas(escolhas: tuple[Escolha, ...], paleta: bool) -> list[PecaDaMesa]:
 
 
 def _variacoes(escolhas: tuple[Escolha, ...]):
-    """Cada OUTRA peça em cada brilho da régua — e quem varia é dito."""
     for i, outra in enumerate(escolhas):
         for brilho in BRILHOS:
             if brilho == outra.brilho:
@@ -123,7 +117,6 @@ def _variacoes(escolhas: tuple[Escolha, ...]):
 
 @pytest.mark.parametrize("nome", sorted(MESAS))
 def test_o_tom_de_uma_peca_nao_depende_do_brilho_de_outra(nome: str) -> None:
-    """A saída de cada peça é a mesma com o trilho de qualquer OUTRA em qualquer ponto."""
     escolhas, paleta = MESAS[nome]
     base = cores_sem_colisao(_pecas(escolhas, paleta))
     trocas = []
@@ -138,15 +131,12 @@ def test_o_tom_de_uma_peca_nao_depende_do_brilho_de_outra(nome: str) -> None:
 
 
 def test_a_repetida_e_o_global_cedem_pelo_tom() -> None:
-    """A escolha repetida a 50% e o global a 50% ao lado do P1 azul cheio saem do azul."""
     saida = cores_sem_colisao(_pecas(MESA_SEM_PALETA, False))
     for uniq in (UNIQS[1], UNIQS[2]):
         assert not lc._mesmo_tom(saida[uniq], saida[UNIQS[0]]), saida
 
 
 def _provider(ranks: dict[str, int]) -> Any:
-    """O provider com as duas companheiras do daemon (o número e a mesa)."""
-
     def provider(uniq: str) -> Any:
         slot = ranks.get(uniq)
         if slot is None:
@@ -159,7 +149,6 @@ def _provider(ranks: dict[str, int]) -> Any:
 
 
 def _fosseis_do_daemon(escolhas: tuple[Escolha, ...]) -> frozenset[str]:
-    """O backend REAL, com o perfil na camada dele, pergunta ao dono."""
     ctl = bp.PyDualSenseController()
     ctl._handles = dict.fromkeys(MACS)
     ctl.set_auto_output_provider(_provider({e.uniq: e.numero for e in escolhas}))
@@ -177,7 +166,6 @@ def _fosseis_do_daemon(escolhas: tuple[Escolha, ...]) -> frozenset[str]:
 
 
 def _fosseis_da_tela(escolhas: tuple[Escolha, ...]) -> frozenset[str]:
-    """A aba Iluminação, pelo perfil cru e pela mesa do `state_full`."""
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.pacotes`, que carrega o GTK")
@@ -210,7 +198,6 @@ def _fosseis_da_tela(escolhas: tuple[Escolha, ...]) -> frozenset[str]:
 
 @pytest.mark.parametrize("nome", ["0230", "0124", "legado-escuro"])
 def test_a_tela_e_o_daemon_dizem_o_mesmo_fossil(nome: str) -> None:
-    """Peça a peça, em todo brilho da régua 4, a tela e o daemon concordam."""
     escolhas, _paleta = MESAS[nome]
     divergencias = []
     for _i, brilho, variada in [(None, None, escolhas), *_variacoes(escolhas)]:
@@ -221,7 +208,6 @@ def test_a_tela_e_o_daemon_dizem_o_mesmo_fossil(nome: str) -> None:
 
 
 def test_o_legado_da_cor_de_outro_numero_e_fossil_em_todo_brilho() -> None:
-    """O rosa legado do Starlight Blue é o tom do número 4: fóssil, a 99% e a 100%."""
     for brilho in (0.99, 1.0):
         variada = tuple(replace(e, brilho=brilho) if e.numero == 4 else e
                         for e in MESA_DAS_0124)
@@ -235,7 +221,6 @@ SEM_PLASTICO = "aabbcc0000c1"
 
 @pytest.fixture
 def registro(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """O registro de identidade REAL, num disco de mentira, com o leitor de dublê."""
     from hefesto_dualsense4unix.daemon.subsystems import identity as id_mod
     from hefesto_dualsense4unix.integrations import cor_do_plastico as cp
     from hefesto_dualsense4unix.utils import xdg_paths
@@ -263,7 +248,6 @@ def registro(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def _esperar_o_plastico(reg: Any, *uniqs: str) -> None:
-    """A pergunta sai numa thread: espera a resposta chegar ao cache."""
     import time
 
     fim = time.monotonic() + 5.0
@@ -284,7 +268,6 @@ def _mesa_do_registro(reg: Any, uniqs: list[str]) -> Any:
 
 
 def test_o_white_lido_acende_branco_e_sem_plastico_acende_o_numero(registro: Any) -> None:
-    """O provider acende o plástico lido; sem ele, a cor do número de hoje."""
     provider = _mesa_do_registro(registro, [BRANCO_ID, SEM_PLASTICO])
     _esperar_o_plastico(registro, BRANCO_ID, SEM_PLASTICO)
     assert provider(BRANCO_ID).led == BRANCO
@@ -293,7 +276,6 @@ def test_o_white_lido_acende_branco_e_sem_plastico_acende_o_numero(registro: Any
 
 
 def test_dois_white_o_segundo_cai_no_numero(registro: Any) -> None:
-    """Dois plásticos iguais: o primeiro fica com o branco, o segundo vai ao número dele."""
     provider = _mesa_do_registro(registro, [BRANCO_ID, BRANCO_ID_2])
     _esperar_o_plastico(registro, BRANCO_ID, BRANCO_ID_2)
     ctl = bp.PyDualSenseController()
@@ -308,7 +290,6 @@ def test_dois_white_o_segundo_cai_no_numero(registro: Any) -> None:
 
 
 def test_o_degrau_4_da_tela_diz_o_mesmo_que_o_provider(registro: Any) -> None:
-    """A tela pergunta ao mesmo dono: para as mesmas entradas, a mesma cor."""
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.pacotes`, que carrega o GTK")
@@ -346,7 +327,6 @@ ROXO_DA_PALETA: RGB = player_slot_color(8)
 
 def _automatica(uniq: str, numero: int, plastico: str | None,
                 brilho: float = 1.0) -> PecaDaMesa:
-    """A peça sem escolha: acende o plástico (ou o número), como o backend a monta."""
     do_numero = _na_escala(player_slot_color(numero), brilho)
     do_plastico = None if plastico is None else _na_escala(_tom(plastico), brilho)
     pedida = do_plastico if do_plastico is not None else do_numero
@@ -357,7 +337,6 @@ def _automatica(uniq: str, numero: int, plastico: str | None,
 
 def _escolhida(uniq: str, numero: int, cor: RGB, plastico: str | None,
                brilho: float = 1.0) -> PecaDaMesa:
-    """A peça com a cor escolhida para o número de hoje (não é fóssil)."""
     base = _automatica(uniq, numero, plastico, brilho)
     return replace(base, pedida=_na_escala(cor, brilho), procedencia=numero)
 
@@ -371,7 +350,6 @@ def _escolhida(uniq: str, numero: int, cor: RGB, plastico: str | None,
 ], ids=["roxo-ao-lado-do-galactic", "rosa-ao-lado-do-cosmic", "branco-ao-lado-do-white"])
 def test_a_escolha_ao_lado_de_um_plastico_vizinho_fica(plastico: str, escolha: RGB,
                                                         k: int, via: str) -> None:
-    """A cor que o usuário escolheu fica, e o plástico vizinho de outro controle cede ao número."""
     del via
     numeros = [1, 2, 3, 4]
     quem_escolhe = numeros[(k % 4)]
@@ -394,11 +372,6 @@ def test_a_escolha_ao_lado_de_um_plastico_vizinho_fica(plastico: str, escolha: R
 
 
 def test_na_mesa_das_0230_cada_plastico_acende_a_luz_da_prova() -> None:
-    """A prova da sprint na função pura: a mesa das 02:30 com os plásticos lidos.
-
-    O amarelo do White, escolhido para o número 1, FICA no controle dele: a escolha acompanha o
-    controle desde 29/09/2026 (`D-2909-A-COR-ESCOLHIDA-ACOMPANHA-O-CONTROLE`); antes era fóssil.
-    """
     mesa = [
         replace(_automatica(UNIQS[0], 1, "Cosmic Red"), pedida=VERMELHO,
                 procedencia=LEGADO),
@@ -417,7 +390,6 @@ def test_na_mesa_das_0230_cada_plastico_acende_a_luz_da_prova() -> None:
 
 
 def test_o_tique_de_presenca_pergunta_o_plastico_sem_state_full(registro: Any) -> None:
-    """O `sync_connected` agenda a pergunta de quem chega, e o provider vê o plástico."""
     provider = _mesa_do_registro(registro, [BRANCO_ID])
     _esperar_o_plastico(registro, BRANCO_ID)
     assert registro.perguntas == [BRANCO_ID]
@@ -430,7 +402,6 @@ def test_o_tique_de_presenca_pergunta_o_plastico_sem_state_full(registro: Any) -
                          ids=["plastico-com-tom", "sem-plastico"])
 def test_a_luz_converge_quando_o_plastico_chega(registro: Any, uniq: str,
                                                reafirma: bool) -> None:
-    """O plástico com tom chega e o backend reafirma a luz na hora, sem esperar o `connect()`."""
     import threading
 
     chegou = threading.Event()
@@ -444,7 +415,6 @@ def test_a_luz_converge_quando_o_plastico_chega(registro: Any, uniq: str,
 
 
 def test_sem_a_fiacao_do_daemon_nenhuma_pergunta_sai(registro: Any) -> None:
-    """O registro sem o provider do daemon (teste, CLI) não fala com aparelho nenhum."""
     registro.sync_connected([BRANCO_ID])
     assert registro.perguntas == []
     assert registro.identidade_de_fabrica(BRANCO_ID) is None
@@ -455,7 +425,6 @@ BRILHO_DAS_0230 = 0.08
 
 
 def _tons_da_regua() -> list[RGB]:
-    """Os tons da paleta e os do plástico do mapa (a resposta (b))."""
     from hefesto_dualsense4unix.integrations import cor_do_plastico as cp
 
     tons = [player_slot_color(n) for n in range(1, 9)]
@@ -467,13 +436,11 @@ def _tons_da_regua() -> list[RGB]:
 
 
 def _piso_do_dono() -> int:
-    """O canal maior mais fraco que o trilho acende, lido do dono."""
     return int(255 * lc.PISO_DO_BRILHO)
 
 
 @pytest.mark.parametrize("tom", _tons_da_regua(), ids=lambda t: "#{:02X}{:02X}{:02X}".format(*t))
 def test_todo_passo_do_trilho_acende_uma_cor_que_se_ve(tom: RGB) -> None:
-    """De 1% a 100%, o canal maior nunca fica abaixo do piso, e a luz sobe a cada passo."""
     anterior: RGB | None = None
     for pct in range(1, 101):
         luz = _na_escala(tom, pct / 100)
@@ -487,12 +454,10 @@ def test_todo_passo_do_trilho_acende_uma_cor_que_se_ve(tom: RGB) -> None:
 
 @pytest.mark.parametrize("tom", _tons_da_regua(), ids=lambda t: "#{:02X}{:02X}{:02X}".format(*t))
 def test_a_oito_por_cento_a_luz_nao_e_mais_a_que_o_usuario_leu_como_preto(tom: RGB) -> None:
-    """A âncora: a 8%, em todo tom, o canal maior passa do `20` das 02:30."""
     assert max(_na_escala(tom, BRILHO_DAS_0230)) > LIDA_COMO_PRETO
 
 
 def test_o_provider_acende_no_piso(registro: Any) -> None:
-    """A cor automática do daemon, no brilho de 8% do perfil, se vê."""
     registro.configure(brightness=BRILHO_DAS_0230)
     provider = _mesa_do_registro(registro, [SEM_PLASTICO])
     _esperar_o_plastico(registro, SEM_PLASTICO)
@@ -501,7 +466,6 @@ def test_o_provider_acende_no_piso(registro: Any) -> None:
 
 @pytest.mark.parametrize("brilho_do_perfil", [1.0, None], ids=["com-o-perfil", "fator-sem-base"])
 def test_o_trilho_por_controle_acende_no_piso(brilho_do_perfil: float | None) -> None:
-    """O merge do backend com o trilho de um controle a 8% e o perfil a 100%."""
     escolhas = MESA_DO_LEGADO_ESCURO
     ctl = bp.PyDualSenseController()
     ctl._handles = dict.fromkeys(MACS)
@@ -517,7 +481,6 @@ def test_o_trilho_por_controle_acende_no_piso(brilho_do_perfil: float | None) ->
 
 def test_o_perfil_aplicado_acende_no_piso(tmp_path: pathlib.Path,
                                           monkeypatch: pytest.MonkeyPatch) -> None:
-    """O `ProfileManager.apply` de um perfil a 8% manda ao aparelho uma luz que se vê."""
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
     from hefesto_dualsense4unix.profiles.schema import LedsConfig, MatchCriteria, Profile
     from hefesto_dualsense4unix.testing import FakeController
@@ -535,11 +498,10 @@ def test_o_perfil_aplicado_acende_no_piso(tmp_path: pathlib.Path,
 
 @pytest.mark.asyncio
 async def test_o_led_set_da_aba_acende_no_piso(tmp_path: pathlib.Path) -> None:
-    """O gesto de brilho da aba Iluminação (`led.set` com `brightness`) passa pelo dono."""
-    from tests.unit.test_fecha_iluminacao_01_duas_pecas_nunca_tem_a_mesma_cor import (
+    from tests.unit.apoio_fecha_iluminacao_01_duas_pecas_nunca_tem_a_mesma_cor import (
         MACS as MACS_DA_MESA,
     )
-    from tests.unit.test_fecha_iluminacao_01_duas_pecas_nunca_tem_a_mesma_cor import (
+    from tests.unit.apoio_fecha_iluminacao_01_duas_pecas_nunca_tem_a_mesma_cor import (
         _mesa_de_quatro,
     )
 

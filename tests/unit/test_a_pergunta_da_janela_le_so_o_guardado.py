@@ -1,10 +1,3 @@
-"""A pergunta da janela lê só o guardado: o fio do laço não abre o ``/sys``, o HCI nem o broker.
-
-O-SYSFS-E-O-BROKER-SAEM-DO-FIO-DO-LACO-01. Quatro controles (cabo, rádio, cabo, rádio), a central
-do rádio ligada ao dono do BlueZ e o broker que veste o pad; cem perguntas do estado e dez
-``controller.list`` pelo despacho do servidor. Mordidas: ``DonoVivo._enderecos_do_kernel`` e
-``_lugares`` lendo direto; ``_o_broker_atende`` perguntando ao broker no laço.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -36,8 +29,6 @@ _TRANSPORTES = ("usb", "bt", "usb", "bt")
 
 
 class _Sonda:
-    """Anota o que abre arquivo no fio do laço, e quem chama cada leitor de mentira, por fio."""
-
     def __init__(self) -> None:
         self.fio_do_laco: int | None = None
         self.aberturas: list[str] = []

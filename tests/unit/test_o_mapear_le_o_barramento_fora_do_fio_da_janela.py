@@ -1,52 +1,3 @@
-"""O Mapear não congela a janela — O-MAPEAR-NAO-CONGELA-A-JANELA-01 (26/09/2026).
-
-A queixa de uso: o Mapear Entradas fechava o app a toda hora, ao trocar de tela antes de fechar
-a do Mapear.
-
-Medido: não era crash. O tique da aba 08 lia o ``/sys`` USB no fio da janela
-(o censo lê ``product`` e ``bMaxPower``, que o kernel serve sob o lock do
-aparelho), e com quem usa trocando o DualSense de entrada o kernel segurava o lock
-enquanto enumerava: o tique custava 5, 10 e 15 s e o COSMIC derrubava a
-janela.
-
-O ``/sys`` DE MENTIRA DESTA RÉGUA É O GABINETE DA 02 (os leitores de verdade
-sobre uma árvore no ``tmp_path``) atrás de um :class:`Portao`: a leitura dorme
-até 6 s, como o lock do kernel, e a régua a solta quando termina de medir.
-
-AS MORDIDAS, uma por teste:
-
-* :func:`test_o_tique_do_mapear_volta_na_hora_com_o_sys_preso` — devolva a
-  leitura ao tique (``campos_do_mapear`` chamando ``estado()``/``olhar()`` do
-  dono) e o primeiro tique leva 12 s.
-* :func:`test_terminar_nao_espera_o_sys` — ponha a leitura de ``olhar``,
-  ``estado`` ou ``gravar`` de volta dentro do ``with self._trava:`` e o
-  ``parar()`` espera o sono inteiro.
-* :func:`test_o_tique_da_cerimonia_volta_na_hora_com_o_sys_preso` — devolva o
-  ``laco.olhar()`` a ``_campos_da_cerimonia``.
-* :func:`test_a_cerimonia_fecha_sem_esperar_o_sys` — leia o censo do laço
-  dentro da trava.
-* :func:`test_o_censo_da_aba_nao_e_lido_no_fio_da_janela` — devolva ao
-  ``_censo`` a leitura na hora quando ``_CENSO`` é ``None``.
-* :func:`test_a_leitura_que_passa_do_folego_esconde_a_porta_de_antes` — tire
-  o ``demorando()`` de ``MapearAsPortas._foto_de_agora``.
-* :func:`test_o_salvar_vai_para_onde_o_controle_esta` — tire o
-  ``self._andar(censo, lidas)`` do ``gravar``: o nome da segunda porta vai
-  para a primeira.
-* :func:`test_o_tique_inteiro_da_08_nao_espera_o_barramento` — ponha um
-  ``_ler_o_censo_agora()`` no ``pacote()``: a régua que não precisa saber
-  quem são os chamadores.
-* :func:`test_a_leitura_de_antes_de_reabrir_nao_e_a_primeira_da_vez_nova` —
-  tire do ``olhar`` do dono a guarda da sessão.
-* :func:`test_ja_chega_durante_o_comecar_nao_reabre_a_cerimonia` — tire a
-  sessão do ``comecar`` do laço.
-* :func:`test_a_resposta_dada_antes_vale_para_a_pergunta_do_clique` — faça o
-  ``responder`` pegar a pergunta da vez DEPOIS da leitura.
-* :func:`test_o_salvar_antes_da_primeira_foto_nao_apaga_o_71` — amarre a
-  leitura do log do -71 à primeira leitura do barramento.
-
-Faixa sintética da casa: controladores ``0000:0a:00.0`` e ``0000:0b:00.0``.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -80,8 +31,6 @@ TETO_DO_PACOTE_S = 1.0
 
 
 class Portao:
-    """O ``/sys`` que o kernel segura: a leitura dorme até :data:`SONO_S`."""
-
     def __init__(self, ler: Callable[[], Any]) -> None:
         self._ler = ler
         self._aberto = threading.Event()
@@ -112,7 +61,6 @@ def _pac() -> Any:
 
 
 def _esperar(pergunta: Callable[[], Any], prazo: float = 3.0) -> Any:
-    """Pergunta até ter resposta verdadeira — a volta do fio, sem dormir a mais."""
     fim = time.monotonic() + prazo
     while True:
         resposta = pergunta()
@@ -124,7 +72,6 @@ def _esperar(pergunta: Callable[[], Any], prazo: float = 3.0) -> Any:
 def _medir(
     chamar: Callable[[], Any], vezes: int = 10, teto: float = TETO_S
 ) -> tuple[list[float], Any]:
-    """``vezes`` tiques seguidos; o primeiro que passa do teto encerra a conta"""
     custos, ultimo = [], None
     for _ in range(vezes):
         t0 = time.perf_counter()
@@ -136,13 +83,11 @@ def _medir(
 
 
 def _pousou(dono: Any) -> bool:
-    """Nenhuma leitura do dono no ar — para a régua não deixar fio para a próxima."""
     return _esperar(lambda: not dono._voo.no_ar())
 
 
 @pytest.fixture()
 def disco(tmp_path: Path) -> Path:
-    """O ``maquina.json`` desta régua mora no ``tmp_path`` — conferido antes."""
     alvo = caminho_da_maquina()
     assert alvo.is_relative_to(tmp_path), f"o maquina.json da régua não está desviado: {alvo}"
     return alvo
@@ -313,7 +258,6 @@ def test_o_censo_da_aba_nao_e_lido_no_fio_da_janela(
 def test_a_leitura_que_passa_do_folego_esconde_a_porta_de_antes(
     gabinete: Gabinete, disco: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Quem usa tira o controle da porta e o encaixa noutra: o kernel segura o"""
     pac = _pac()
     monkeypatch.setattr(ee, "FOLEGO_DA_LEITURA_S", 0.05)
     gabinete.plugar(1, "5", DUALSENSE)
@@ -344,9 +288,6 @@ def test_a_leitura_que_passa_do_folego_esconde_a_porta_de_antes(
 
 
 def test_o_salvar_vai_para_onde_o_controle_esta(gabinete: Gabinete, disco: Path) -> None:
-    """Quem usa levou o DualSense para a próxima porta e, antes de a foto voltar,
-    deu o nome e salvou: o nome vai para onde o controle ESTÁ, e a primeira
-    porta continua com o nome dado."""
     fluxo = ee.MapearAsPortas(
         ler=gabinete.ler, entradas=gabinete.entradas, storm={}, adaptadores=lambda: ()
     )
@@ -374,7 +315,6 @@ def test_o_salvar_vai_para_onde_o_controle_esta(gabinete: Gabinete, disco: Path)
 
 
 def _ctx() -> Any:
-    """Uma mesa de dois, na faixa sintética da casa — o bastante para o"""
     from hefesto_dualsense4unix.interface.pacotes import Contexto
 
     p1, p2 = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
@@ -395,7 +335,6 @@ def _ctx() -> Any:
 def test_o_tique_inteiro_da_08_nao_espera_o_barramento(
     gabinete: Gabinete, disco: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A RÉGUA DO TIQUE INTEIRO, e não de um chamador — a cura cobre todos."""
     from hefesto_dualsense4unix.interface.pacotes import em_fundo
     pac = _pac()
     from hefesto_dualsense4unix.integrations import censo_do_barramento
@@ -441,11 +380,6 @@ def test_o_tique_inteiro_da_08_nao_espera_o_barramento(
 def test_a_leitura_de_antes_de_reabrir_nao_e_a_primeira_da_vez_nova(
     gabinete: Gabinete, disco: Path
 ) -> None:
-    """Quem usa fechou o Mapear com uma leitura presa no kernel, encaixou o segundo
-    DualSense e abriu de novo. A leitura que saiu ANTES viu um controle só; se
-    a leitura valesse como a primeira da vez nova, o segundo, que já estava
-    encaixado quando o Mapear abriu, viraria «Entrada encontrada»: uma porta que
-    quem usa não mostrou."""
     gabinete.plugar(1, "5", DUALSENSE)
     de_antes = [gabinete.ler()]
     portao = Portao(lambda: de_antes.pop() if de_antes else gabinete.ler())
@@ -475,7 +409,6 @@ def test_a_leitura_de_antes_de_reabrir_nao_e_a_primeira_da_vez_nova(
 def test_ja_chega_durante_o_comecar_nao_reabre_a_cerimonia(
     gabinete: Gabinete, disco: Path
 ) -> None:
-    """Quem usa abriu a cerimônia com o kernel segurando o ``/sys`` e, antes de a"""
     gabinete.plugar(1, "3", TECLADO)
     portao = Portao(gabinete.ler)
     laco = ee.LacoDaEntrada(ler=portao, entradas=gabinete.entradas)
@@ -496,7 +429,6 @@ def test_ja_chega_durante_o_comecar_nao_reabre_a_cerimonia(
 def test_a_resposta_dada_antes_vale_para_a_pergunta_do_clique(
     gabinete: Gabinete, disco: Path, depois: str
 ) -> None:
-    """Quem usa respondeu «Frente» para o teclado e, com o kernel segurando a"""
     gabinete.plugar(1, "3", TECLADO)
     gabinete.plugar(1, "4", MOUSE)
     portao = Portao(gabinete.ler)
@@ -528,7 +460,6 @@ def test_a_resposta_dada_antes_vale_para_a_pergunta_do_clique(
 
 
 def test_o_salvar_antes_da_primeira_foto_nao_apaga_o_71(gabinete: Gabinete, disco: Path) -> None:
-    """Com o kernel segurando a primeira leitura, quem usa deu o nome e salvou"""
     gabinete.plugar(1, "5", DUALSENSE)
     fluxo = ee.MapearAsPortas(
         ler=gabinete.ler, entradas=gabinete.entradas, storm={"1-5": 3},

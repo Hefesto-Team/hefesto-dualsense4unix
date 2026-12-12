@@ -1,75 +1,3 @@
-"""ESCRITOR-CRU-01: enxergar o escritor que a classe LED não vê.
-
-- **Medido na madrugada de 16/08/2026, e a hipótese é DO USUÁRIO**, levantada
-  enquanto se perseguia outra pista. Par de eliminação completo, nada mais
-  tocado entre os dois lados:
-
-  ===================  ==========================================
-  COM a Steam aberta   a barra fica APAGADA depois de cada comando
-  SEM a Steam          a barra volta ao verde sozinha
-  ===================  ==========================================
-
-O DEFEITO DE INSTRUMENTO, que é o que este módulo cura
-======================================================
-A casa tinha UM detector de escritor alheio — o ``verify=True`` do
-:meth:`core.sysfs_leds.SysfsLedNode.set_rgb`, que re-lê ``multi_intensity`` e
-compara com o que pedimos. Ele **não vê a Steam**, e a docstring daquele
-arquivo já dizia por quê desde 12/08: *"escrita CRUA por hidraw que não passa
-pela classe LED segue INVISÍVEL a esta re-leitura"*. A Steam escreve assim.
-
-A medição fecha o círculo: ``lightbar_escritor_estrangeiro`` deu **ZERO em três
-horas** com as barras apagadas na mesa. O detector estava ligado, funcionando, e
-cego — que é pior do que não existir, porque o silêncio dele foi lido como
-"ninguém está escrevendo".
-
-POR QUE O CONTADOR É O ``fd``, E NÃO A COR
-==========================================
-Três caminhos foram considerados para responder *"quem escreveu preto?"* — a
-pergunta que a canônica faz desde 12/08 (``dualsense-referencia-canonica.md``)
-e que nunca teve ensaio:
-
-1. **Reler a cor pelo próprio hidraw (feature report).** É o item 5.1 do estudo
-   ``A-LIGHTBAR-TRAVADA``, e continua sendo a régua que falta — mas **nenhum
-   dos dezessete feature reports lidos em 14-15/08 é conhecido por devolver
-   estado de LED** (o ``0x22`` nunca foi lido por este projeto, o ``0xf6`` tem
-   546 bytes e não é nomeado em documento nenhum). Além disso, ``GET_FEATURE``
-   por Bluetooth exige retry contra o ``REPORT_REQ_TIMEOUT`` de 3 s do BlueZ.
-   Isso é **ensaio no aparelho**, não detector de regime;
-2. **Comparar o pedido com o que o aparelho reporta.** O report de INPUT do
-   DualSense não carrega a cor da barra. Não há o que comparar;
-3. **Ver quem SEGURA o nó** — ``/proc/<pid>/fd``. Foi o que a madrugada
-   observou (*"a Steam segurava os OITO hidraw"*), custa ~6 ms para ~4600 fds
-   (medido no estudo do broker), funciona sem root para processos do mesmo
-   usuário, e **não toca o aparelho**.
-
-Este módulo é o (3). Ele responde ``quem segura``, e é honesto sobre a
-diferença: **segurar não é escrever.** Um ``fd`` aberto pela Steam é estado
-NORMAL — a casa já dizia isso em ``app/actions/external_controllers.py``. Por
-isso o veredito daqui **nunca** licencia repintura em regime: ele licencia
-UMA reafirmação no fim da sequência (``GATILHO-DA-COR-01``) e, na aba Status,
-a frase honesta de que a cor mostrada é a PEDIDA.
-
-**NOTA DATADA — 23/09/2026, e a regra acima mudou por decisão de produto.** O Hefesto
-manda sempre: se a Steam sequestra o controle, o Hefesto corrige no segundo
-seguinte (STEAM-NO-FISICO-01). O SENTINELA continua licenciando uma reafirmação só; a
-:class:`VigiaDoSequestro`, no fim deste módulo, licencia a reescrita da barra e
-do número a cada segundo ENQUANTO um processo alheio segurar o nó — e só a barra
-e o número, nunca vibração, gatilho ou áudio (o que zerou motor alheio no
-RUMBLE-SEM-DONO-01 era um report que levava os motores).
-
-O QUE ELE NÃO VÊ, dito antes que alguém descubra do jeito caro
-==============================================================
-- **A sonda padrão varre todo processo que segura o nó**, não só a Steam: a sentinela e a
-  vigia usam :func:`escritores_crus_alheios`, que lê ``/proc/*/fd`` e tira o próprio serviço,
-  o pai dele e quem roda um programa do produto. Segurar não é escrever: um jogo fora do Steam
-  ou outro daemon de controle entra na lista do mesmo jeito, e a Steam é só o escritor que o
-  ensaio mediu. :func:`pids_da_steam` serve a quem quer só a Steam, e a sonda padrão não o usa;
-- **Não sabe QUANDO a Steam escreveu**, só que pode. Daí a rate-limit não vir
-  daqui: quem decide a frequência é o gatilho;
-- **Degrada em silêncio.** Sem ``/proc``, sem permissão, orçamento estourado —
-  devolve o que juntou. Ausência de veredito é "não sondado", **nunca**
-  "ninguém segura".
-"""
 from __future__ import annotations
 
 import contextlib
@@ -90,7 +18,6 @@ ORCAMENTO_DA_VARREDURA_DE_PIDS_S: float = 1.0
 ORCAMENTO_DA_VARREDURA_S: float = 0.5
 MAX_PIDS_DA_STEAM: int = 8
 
-PGREP_TIMEOUT_S: float = ORCAMENTO_DA_VARREDURA_DE_PIDS_S
 
 _AGULHA_DA_STEAM_NA_CMDLINE = "steamrt64/steam"
 
@@ -104,20 +31,15 @@ CONTAGEM: dict[str, int] = {"varreduras": 0, "varreduras_da_steam": 0, "truncada
 
 
 class OlharDosNos(Protocol):
-    """O ``VigiaDosNos`` (``integrations/quem_segura_o_pad``), injetado por quem monta: ``mexeram``
-    diz se alguém abriu ou fechou um dos nós ``{inode: caminho}`` desde a última pergunta."""
-
     def mexeram(self, alvos: dict[int, str]) -> bool: ...
 
 
 def invalidar_pids_da_steam() -> None:
-    """Joga fora a foto de PIDs: a próxima chamada varre `/proc` de verdade."""
     global _ultima_foto_de_pids
     _ultima_foto_de_pids = None
 
 
 def processo_vivo(pid: int) -> bool:
-    """Ainda existe processo com este PID?"""
     try:
         return os.path.exists(f"/proc/{int(pid)}")
     except Exception:  # pragma: no cover
@@ -125,7 +47,6 @@ def processo_vivo(pid: int) -> bool:
 
 
 def _comm_de_pid(pid: str | int) -> str:
-    """``comm`` de um pid — o nome de processo que o ``pgrep -x`` compara."""
     try:
         with open(f"/proc/{pid}/comm", "rb") as fh:
             return fh.read().decode("utf-8", "replace").strip()
@@ -134,91 +55,6 @@ def _comm_de_pid(pid: str | int) -> str:
 
 
 def pids_da_steam(*, agora: float | None = None, forcar: bool = False) -> list[int]:
-    """PIDs do processo Steam por varredura de ``/proc`` — sem forkar nada.
-
-    A pergunta é quem pode segurar o hidraw, e não a do ``steam_running``; o
-    contrato é **idêntico** ao do par de ``pgrep`` que estava aqui até
-    06/09/2026: ``steamrt64/steam`` na cmdline (o runtime pelo PATH; nunca
-    ``steam`` solto — o falso-positivo histórico do earlyoom) e ``comm``
-    exatamente ``steam`` (instalações fora do runtime). Best-effort: qualquer
-    falha devolve o que juntou.
-
-    A LEITURA DA CMDLINE É A DA PERF-PROC-SCAN-01
-    =============================================
-    DAEMON-ACORDADO-01/E2 (06/09/2026). A PERF-PROC-SCAN-01 já tinha trocado um
-    ``pgrep -f`` por varredura nativa em ``integrations/steam_launch_options``
-    (12/08/2026), medindo este mesmo defeito e escrevendo esta mesma conta —
-    **e esta função era a cópia que ficou de fora daquela troca.** Por isso a função
-    não ganha varredura própria: importa :func:`cmdline_de_pid` de lá. Duas
-    varreduras de ``/proc`` no mesmo daemon seriam duas verdades sobre o mesmo
-    ``/proc``, que é a família de defeito que a casa acabou de pagar.
-
-    O QUE O FORK CUSTAVA, medido em 25/08/2026 na máquina do usuário
-    ==========================================================
-    Janela do Hefesto ABERTA e um DualSense no cabo: o par de ``pgrep`` daqui
-    saía a cada 3,3 s (o ritmo do ``controller.list``), e **um** ``pgrep``
-    custa 2.533 ``read()`` e 724 KB de ``rchar`` nesta máquina — 61 % das
-    leituras e 84 % dos bytes do daemon não eram do controle. O ``pgrep`` lê
-    CINCO arquivos por processo (``status``, ``stat``, ``cmdline``, ``cgroup``,
-    ``ctty``) e paga ``fork`` + ``execve``, com o ``PATH`` errando cinco vezes
-    antes de achar o binário.
-
-    A varredura lê **no máximo DOIS** arquivos por pid (``comm``, e ``cmdline``
-    só quando o ``comm`` não resolveu), sem ``fork`` e sem ``execve``. O
-    ``comm`` vem primeiro porque é o que pode dispensar o segundo ``open``.
-
-    **O NÚMERO É MEDIDO, e ele NÃO é "custo zero".** Nesta máquina, 430
-    processos vivos, as duas formas rodadas cinco vezes cada e contadas pelo
-    delta de ``syscr`` de ``/proc/self/io`` — a régua do "buraco" que a
-    DAEMON-ACORDADO-01 inventou porque ``ptrace_scope=1`` proíbe ``strace``, e
-    que serve aqui porque ``/proc/<pid>/io`` **soma o que o filho colhido
-    gastou**, que é justamente o custo do ``pgrep``:
-
-      ==================  ================  ==============
-      forma               ``read()``/chamada  tempo/chamada
-      ==================  ================  ==============
-      varredura nativa            1.465          3,8 ms
-      par de ``pgrep``            3.859         20,8 ms
-      ==================  ================  ==============
-
-    **2,6x menos ``read()`` e 5,5x menos tempo de parede**, mais os dois
-    ``fork``/``execve`` que deixam de existir. Uma versão anterior desta
-    docstring anunciava "~5x menos", por analogia com a PERF-PROC-SCAN-01 e
-    sem medir: nos ``read()`` são 2,6x, e o 5x só aparece no relógio. Quem
-    quiser o custo em zero depende do cache abaixo, não desta varredura.
-
-    **A equivalência também é medida**, e com uma agulha que ACHA processos —
-    uma régua que só sabe devolver lista vazia (a Steam fechada) não mede nada.
-    Três agulhas, cada uma comparada contra o ``pgrep`` de verdade: a da Steam,
-    ``/usr/lib/systemd``/``systemd`` (7 pids) e ``zsh``/``zsh`` (6 pids). Os
-    três conjuntos saíram IGUAIS, inclusive sobre a isca — o processo que casa
-    porque a agulha está na cmdline DELE, que o ``_STEAM_LAUNCH_RE`` já
-    documenta como risco residual e que as duas formas enxergam igual.
-
-    O CACHE, e o que ele paga
-    =========================
-    **O resultado vale ``VALIDADE_DO_VEREDITO_S`` (BG-03, 25/08/2026).**
-    ``agora`` é injetável pelo mesmo motivo do ``GatilhoDeFimDeSequencia``:
-    exercitar cinco segundos de validade em microssegundos de teste.
-    ``forcar`` ignora a foto.
-
-    **O preço, dito antes que alguém descubra do jeito caro:** a lista de PIDs
-    pode estar até ``VALIDADE_DO_VEREDITO_S`` atrasada. A Steam que ABRIU há
-    três segundos ainda não aparece, e quem lê isso responde "não vi ninguém
-    segurando". É o mesmo atraso que o veredito do sentinela já tinha; a
-    varredura de ``/proc/<pid>/fd`` continua fresca a cada chamada — só a lista
-    de pids é que envelhece.
-
-    **A VARREDURA QUE NÃO TERMINOU NÃO CARIMBA A FOTO**, e isto é uma correção
-    de comportamento, não um efeito colateral: o ``pgrep`` que estourava o
-    ``timeout`` carimbava mesmo assim, transformando uma leitura que não
-    aconteceu em cinco segundos de "a Steam não está aberta". É a mentira que
-    a casa proíbe (ausência ≠ negativo) e que o ``_steam_launch_cmdline`` já
-    recusava na camada 4. O preço da correção: numa máquina onde varrer
-    ``/proc`` passe de ``ORCAMENTO_DA_VARREDURA_DE_PIDS_S``, cada chamada paga
-    o orçamento inteiro. O teto é 1,0 s contra os 4,2 ms que a varredura de
-    ``/proc`` mediu — ~200x de folga —, então chegar lá já é patológico.
-    """
     global _ultima_foto_de_pids
     agora = time.monotonic() if agora is None else float(agora)
     if not forcar:
@@ -251,12 +87,6 @@ def pids_da_steam(*, agora: float | None = None, forcar: bool = False) -> list[i
 def holders_de_hidraw(
     nos: Iterable[str] | None = None,
 ) -> dict[str, list[int]]:
-    """Mapa ``/dev/hidrawN`` -> PIDs do Steam que seguram o nó (só os PIDs do Steam, sem sudo).
-
-    Degradável: o que estourou o orçamento é «não sondado», NUNCA «ninguém segura». ``nos``
-    filtra aos nós que interessam; ``None`` devolve todos (o inventário de externos, 8BIT-01).
-    Com a :class:`MemoriaDaSteam` ligada, a resposta vem da memória; sem, varre com um relógio só.
-    """
     memoria = _MEMORIA_DA_STEAM
     if memoria is not None:
         bruto = memoria()
@@ -272,7 +102,6 @@ def holders_de_hidraw(
 def _varrer_a_steam(
     pids: Iterable[int], agora: float
 ) -> tuple[dict[str, list[int]], bool]:
-    """``(holders, inteira)``: todo ``/dev/hidraw*`` que estes PIDs seguram, no orçamento."""
     holders: dict[str, list[int]] = {}
     deadline = agora + ORCAMENTO_DA_VARREDURA_S
     CONTAGEM["varreduras_da_steam"] += 1
@@ -298,7 +127,6 @@ def _varrer_a_steam(
 
 
 def _ficha_dos_hidraw() -> tuple[int, ...] | None:
-    """A geração dos ``/dev/hidraw*`` no dono do evento; None sem ele (sem memória)."""
     dono = _ode.dono_armado()
     if dono is None:
         return None
@@ -327,9 +155,6 @@ _Holders = tuple[dict[str, list[int]], bool]
 
 
 class MemoriaDaSteam:
-    """Quem da Steam segura cada hidraw, varrido só quando os ``/dev/hidraw*``, um `open`/`close`
-    neles, os PIDs da Steam ou a varredura truncada mudam (QUEM-SEGURA-O-HIDRAW-...-INOTIFY-01)."""
-
     def __init__(
         self,
         vigia: OlharDosNos,
@@ -377,7 +202,6 @@ _MEMORIA_DA_STEAM: MemoriaDaSteam | None = None
 
 
 def ligar_a_memoria_da_steam(vigia: OlharDosNos) -> None:
-    """Liga, uma vez por processo, a memória de :func:`holders_de_hidraw` sobre este ``vigia``."""
     global _MEMORIA_DA_STEAM
     if _MEMORIA_DA_STEAM is None:
         _MEMORIA_DA_STEAM = MemoriaDaSteam(vigia)
@@ -389,7 +213,6 @@ ORCAMENTO_DA_VARREDURA_AMPLA_S: float = 0.5
 def holders_de_hidraw_de_qualquer_um(
     nos: Iterable[str] | None = None,
 ) -> dict[str, list[int]]:
-    """Mapa ``/dev/hidrawN`` -> PIDs de QUALQUER processo que segure o nó."""
     interesse = {str(n) for n in nos} if nos is not None else None
     holders: dict[str, list[int]] = {}
     deadline = time.monotonic() + ORCAMENTO_DA_VARREDURA_AMPLA_S
@@ -429,11 +252,6 @@ def escritores_crus_alheios(
     *,
     meu_pid: int | None = None,
 ) -> dict[str, list[int]]:
-    """Os nós de :func:`holders_de_hidraw_de_qualquer_um` TIRANDO os processos do produto.
-
-    Do produto (:func:`processo_do_produto`): o serviço, o pai dele, as extensões que ele abriu e
-    quem roda um programa do produto. Nó que só o produto segura não vira chave.
-    """
     eu = os.getpid() if meu_pid is None else int(meu_pid)
     try:
         pai = os.getppid()
@@ -460,7 +278,6 @@ _PACOTE = "hefesto_dualsense4unix"
 
 
 def _ler_do_proc(pid: int, nome: str) -> bytes:
-    """O arquivo ``/proc/<pid>/<nome>``, ou vazio quando não se lê."""
     try:
         with open(f"/proc/{int(pid)}/{nome}", "rb") as fh:
             return fh.read()
@@ -469,7 +286,6 @@ def _ler_do_proc(pid: int, nome: str) -> bytes:
 
 
 def _pai_de(pid: int) -> int | None:
-    """O ``ppid`` de ``/proc/<pid>/stat`` (o campo depois do estado, após o ``comm``)."""
     bruto = _ler_do_proc(pid, "stat").decode("utf-8", "replace")
     campos = bruto[bruto.rfind(")") + 1:].split()
     return int(campos[1]) if len(campos) > 1 and campos[1].isdigit() else None
@@ -490,8 +306,6 @@ _MARCA_DA_EXTENSAO = b"HEFESTO_MOD_ID="
 
 
 def _e_extensao(pid: int) -> bool:
-    """O ambiente tem o ``HEFESTO_MOD_ID`` que o supervisor dá a toda extensão; a Steam e o jogo
-    que o serviço abre pelo ``fora_do_servico`` não o têm."""
     return any(v.startswith(_MARCA_DA_EXTENSAO) for v in _ler_do_proc(pid, "environ").split(b"\0"))
 
 
@@ -500,7 +314,6 @@ def _argv_de(pid: int) -> list[str]:
 
 
 def _o_programa(argv: list[str]) -> tuple[str, str] | None:
-    """``("-m", nome)`` ou ``("arquivo", caminho)`` que o Python de ``argv`` roda."""
     i = 1
     while i < len(argv):
         arg = argv[i]
@@ -520,8 +333,6 @@ def _o_programa(argv: list[str]) -> tuple[str, str] | None:
 
 
 def raizes_do_produto(servico: int | None = None) -> tuple[str, ...]:
-    """As pastas cujo programa é do produto: o pacote, os ``scripts`` ao lado dele e na pasta
-    de dados, e o programa que o próprio serviço roda."""
     from pathlib import Path
 
     from hefesto_dualsense4unix.utils.xdg_paths import data_dir
@@ -555,7 +366,6 @@ def _e_python(pid: int) -> bool:
 
 
 def _modulo_do_produto(nome: str) -> bool:
-    """O ``-m nome`` é um módulo que existe neste pacote (sem importar nada)."""
     partes = nome.split(".")
     if partes[0] != _PACOTE or not all(p.isidentifier() for p in partes):
         return False
@@ -567,13 +377,6 @@ def _modulo_do_produto(nome: str) -> bool:
 
 
 def processo_do_produto(pid: int, *, servico: int | None = None) -> bool:
-    """O processo ``pid`` é do produto, provado pelo ``/proc`` e nunca pelo nome.
-
-    Do produto: uma extensão que o serviço abriu (descende dele e tem o ambiente da extensão;
-    a Steam ou o jogo que o serviço abre sem unidade própria descende dele e segue de fora), ou
-    um Python cujo programa mora numa :func:`raizes_do_produto` (a janela, as ferramentas) ou é
-    um módulo do pacote que este processo acha no próprio pacote (a bandeja, o ``-m``).
-    """
     if servico is not None and _descende_do_servico(pid, servico) and _e_extensao(pid):
         return True
     if not _e_python(pid):
@@ -595,81 +398,42 @@ def processo_do_produto(pid: int, *, servico: int | None = None) -> bool:
 
 @dataclass(frozen=True)
 class Veredito:
-    """O que a última sonda viu. Imutável de propósito: é uma FOTO, não estado."""
-
     sondado_em: float | None = None
     por_no: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
 
     @property
     def sondado(self) -> bool:
-        """True se ALGUMA sonda já rodou (o veredito significa alguma coisa)."""
         return self.sondado_em is not None
 
     def segurado(self, no: str | None) -> bool:
-        """True se ESTE nó hidraw tem um escritor cru em potencial."""
         return bool(no) and bool(self.por_no.get(str(no)))
 
     def pids(self, no: str | None) -> tuple[int, ...]:
-        """PIDs que seguram este nó (vazio = nenhum, ou não sondado)."""
         return tuple(self.por_no.get(str(no), ())) if no else ()
 
     @property
     def nos_segurados(self) -> tuple[str, ...]:
-        """Os nós com escritor cru em potencial, ordenados."""
         return tuple(sorted(n for n, pids in self.por_no.items() if pids))
 
     @property
     def algum(self) -> bool:
-        """True se ao menos um nó da mesa está segurado."""
         return bool(self.nos_segurados)
 
 
     def pids_vivos(
         self, no: str | None, *, vivo: Callable[[int], bool] | None = None
     ) -> tuple[int, ...]:
-        """Dos PIDs que a foto guarda para este nó, os que AINDA EXISTEM."""
         olhar = processo_vivo if vivo is None else vivo
         return tuple(p for p in self.pids(no) if olhar(p))
 
     def segurado_de_fato(
         self, no: str | None, *, vivo: Callable[[int], bool] | None = None
     ) -> bool:
-        """True se alguém **que ainda existe** segura este nó.
-
-        ESCRITOR-CRU-03 (19/09/2026) — a diferença entre LEMBRAR e MEDIR.
-
-        `segurado` acima responde sobre a FOTO, e a foto é tirada no tique de
-        30 s do `reconnect_loop`. Entre dois tiques a foto é a única coisa que a
-        aba Status tem — e conta o passado no presente. Medido em 19/09: a
-        Steam levou SIGTERM, `pgrep` devolveu zero, e sete segundos depois o
-        `daemon.state_full` ainda publicava ``lightbar_disputada: True``. O
-        aviso na tela do usuário nomeia um processo que não existe mais.
-
-        E há um caminho em que a foto **nunca** é corrigida: o
-        `vigiar_escritor_cru` é no-op TOTAL em Modo Nativo (nem sonda) e
-        desiste quando nenhum nó está mapeado. Nesses estados ninguém zera o
-        que a última foto disse — vale para sempre.
-
-        A cura não é sondar mais: um `pgrep` por segundo é justamente o preço
-        que o `_lightbar_disputada` se recusa a pagar. É conferir o que a foto
-        já guarda — **os PIDs**. Um `os.path.exists('/proc/<pid>')` por PID
-        lembrado custa um `stat`, e a foto tem um punhado deles.
-
-        **Só pode ir de True para False, nunca o contrário**: um nó que a sonda
-        viu livre continua livre, e nenhum aviso novo nasce daqui.
-
-        Ressalva honesta, porque a régua não pode prometer o que não entrega:
-        um PID reciclado por outro processo lê-se como vivo, e um processo vivo
-        que já fechou o `fd` também. Nos dois casos a resposta é a de hoje — o
-        erro fica do lado seguro, que é o de não mudar nada — e o tique de 30 s
-        corrige. O que some é a mentira barata: o processo MORTO.
-        """
         return bool(self.pids_vivos(no, vivo=vivo))
 
     def nos_segurados_de_fato(
         self, *, vivo: Callable[[int], bool] | None = None
     ) -> tuple[str, ...]:
-        """Os nós segurados por quem ainda existe — o `nos_segurados` medido."""
         return tuple(
             sorted(n for n in self.por_no if self.segurado_de_fato(n, vivo=vivo))
         )
@@ -679,12 +443,6 @@ Sonda = Callable[[Iterable[str] | None], Mapping[str, list[int]]]
 
 
 class SentinelaDeEscritorCru:
-    """Guarda o último veredito e diz **quando um nó GANHOU** um escritor cru.
-
-    Com o ``vigia`` (``inotify`` dos nós), só varre depois do evento, da mesa nova ou da varredura
-    truncada; sem isso, a foto guardada vale sem prazo, mesmo com ``forcar``.
-    """
-
     def __init__(
         self,
         *,
@@ -706,18 +464,15 @@ class SentinelaDeEscritorCru:
 
     @property
     def veredito(self) -> Veredito:
-        """A última foto, sem tocar em ``/proc``. É o que a aba Status lê."""
         return self._veredito
 
     def fresco(self, agora: float) -> bool:
-        """True se o veredito ainda vale (uma sonda nova seria desperdício)."""
         em = self._veredito.sondado_em
         return em is not None and (float(agora) - em) < self._validade_s
 
     def sondar(
         self, nos: Iterable[str], agora: float, *, forcar: bool = False
     ) -> tuple[Veredito, tuple[str, ...]]:
-        """Sonda (respeitando a validade) e devolve ``(veredito, nós NOVOS)``."""
         alvos = [str(n) for n in nos if n]
         if not alvos:
             return self._veredito, ()
@@ -763,7 +518,6 @@ INTERVALO_DA_SONDA_SEM_INOTIFY_S: float = 5.0
 
 
 def no_alcancavel(no: str) -> bool:
-    """Um processo DESTE usuário consegue abrir este nó agora?"""
     try:
         return os.access(no, os.R_OK | os.W_OK)
     except Exception:  # pragma: no cover
@@ -771,7 +525,6 @@ def no_alcancavel(no: str) -> bool:
 
 
 def firma_do_no(no: str) -> tuple[int, int] | None:
-    """A FIRMA do nó: ``(st_ino, st_ctime_ns)``, ou ``None`` se ele não existe."""
     try:
         st = os.stat(no)
     except OSError:
@@ -781,8 +534,6 @@ def firma_do_no(no: str) -> tuple[int, int] | None:
 
 @dataclass(frozen=True)
 class PassoDaVigia:
-    """O que um passo da vigia viu — uma FOTO, como o `Veredito`."""
-
     sondou: bool = False
     novos: tuple[str, ...] = ()
     soltos: tuple[str, ...] = ()
@@ -791,13 +542,6 @@ class PassoDaVigia:
 
 
 class VigiaDoSequestro:
-    """Diz, a cada fatia, QUAIS nós do físico reescrever — e só isso.
-
-    Com o ``vigia`` varre depois do evento ou da firma nova, e no relógio só com sequestro aberto
-    (o fim dele num nó que não se olha só a varredura vê); sem ``inotify``, o nó aberto sem dono
-    varre a cada ``INTERVALO_DA_SONDA_SEM_INOTIFY_S``.
-    """
-
     def __init__(
         self,
         *,
@@ -831,20 +575,16 @@ class VigiaDoSequestro:
 
     @property
     def vigilante(self) -> bool:
-        """True quando a próxima fatia tem de ser curta (há o que vigiar)."""
         return self._vigilante
 
     @property
     def sequestrados(self) -> Mapping[str, tuple[int, ...]]:
-        """Os nós sequestrados na última foto, com os PIDs. Só leitura."""
         return dict(self._por_no)
 
     def reescritas(self, no: str) -> int:
-        """Quantas vezes a barra deste nó foi reescrita neste sequestro."""
         return self._reescritas.get(str(no), 0)
 
     def quer_sondar(self, nos: Iterable[str], agora: float) -> bool:
-        """Este passo precisa varrer `/proc`? Barato: `access` e `stat`."""
         alvos = {str(n) for n in nos if n}
         self._esquecer_fora(alvos)
         self._soltar_os_mortos()
@@ -873,7 +613,6 @@ class VigiaDoSequestro:
     def passo(
         self, nos: Iterable[str], agora: float, *, sondar: bool
     ) -> PassoDaVigia:
-        """Um passo da vigia: (talvez) varre, e diz o que reescrever AGORA."""
         agora = float(agora)
         alvos = sorted({str(n) for n in nos if n})
         sondou = False
@@ -927,7 +666,6 @@ class VigiaDoSequestro:
         )
 
     def reafirmado(self, nos: Iterable[str], agora: float) -> None:
-        """Marca que a barra e o número destes nós acabaram de ser reescritos."""
         for no in (str(n) for n in nos):
             if no not in self._por_no:
                 continue
@@ -935,11 +673,9 @@ class VigiaDoSequestro:
             self._reescritas[no] = self._reescritas.get(no, 0) + 1
 
     def encerrar(self, no: str) -> int:
-        """Zera a conta de um sequestro que acabou; devolve quantas reescritas."""
         return self._reescritas.pop(str(no), 0)
 
     def _soltar_os_mortos(self) -> None:
-        """O PID que morreu solta o nó sem esperar a próxima varredura."""
         vivos = {
             no: tuple(p for p in pids if self._vivo(p)) for no, pids in self._por_no.items()
         }
@@ -949,7 +685,6 @@ class VigiaDoSequestro:
         self._por_no = {no: pids for no, pids in vivos.items() if pids}
 
     def _firmas_mudaram(self, alvos: set[str]) -> bool:
-        """Algum nó existente mudou de firma desde a última varredura? Um `stat` cada."""
         for no in alvos:
             firma = self._firma(no)
             if firma is not None and firma != self._firma_sondada.get(no):
@@ -957,7 +692,6 @@ class VigiaDoSequestro:
         return False
 
     def _esquecer_fora(self, alvos: set[str]) -> None:
-        """Nó que saiu da mesa (desconexão, replug com outro número) sai da foto."""
         for no in [n for n in self._por_no if n not in alvos]:
             del self._por_no[no]
         for no in [n for n in self._reafirmado_em if n not in alvos]:
@@ -976,7 +710,6 @@ __all__ = [
     "ORCAMENTO_DA_VARREDURA_DE_PIDS_S",
     "ORCAMENTO_DA_VARREDURA_S",
     "PASSO_DA_VIGIA_S",
-    "PGREP_TIMEOUT_S",
     "VALIDADE_DO_VEREDITO_S",
     "MemoriaDaSteam",
     "OlharDosNos",

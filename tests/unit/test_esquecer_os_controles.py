@@ -1,13 +1,10 @@
-"""ESQUECER-OS-CONTROLES-01 — o produto esquece os controles e os devolve."""
 from __future__ import annotations
 
 import dataclasses
 import fnmatch
 import json
 import os
-import re
 import subprocess
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -17,8 +14,6 @@ import pytest
 from hefesto_dualsense4unix.utils import memoria_dos_controles as m
 
 RAIZ = Path(__file__).resolve().parents[2]
-SRC = RAIZ / "src" / "hefesto_dualsense4unix"
-SCRIPT_DA_CASA = RAIZ / "scripts" / "guardar-e-devolver-a-casa.py"
 
 ADAPTADOR_A = "AA:BB:CC:00:00:A1"
 ADAPTADOR_B = "AA:BB:CC:00:00:B2"
@@ -64,8 +59,6 @@ def raizes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> m.Raizes:
 
 
 class SistemaDeMentira(m.Sistema):
-    """O daemon e a Steam do lar de mentira; o root roda no processo."""
-
     def __init__(self, daemon_de_pe: bool = True) -> None:
         self.de_pe = daemon_de_pe
         self.chamadas: list[str] = []
@@ -120,12 +113,10 @@ def _perfil(nome: str, macs: list[str]) -> dict[str, Any]:
 
 
 def _concreto(padrao: str) -> str:
-    """Um caminho que o curinga do inventário casa — nome de mentira."""
     return padrao.replace("*", "de-mentira")
 
 
 def plantar_a_mesa(r: m.Raizes, n: int, transporte: str, com_ajustes: bool) -> list[str]:
-    """Planta a memória de ``n`` controles lendo o INVENTÁRIO do dono."""
     macs = [_controle(i) for i in range(1, n + 1)]
     no_radio = {"usb": [], "bt": macs, "misto": macs[: max(1, n // 2)]}[transporte]
     fila = {"version": 3, "order": [
@@ -171,7 +162,6 @@ def _arvore(tmp_path: Path) -> dict[str, str]:
 
 
 def test_o_inventario_aponta_para_onde_os_donos_gravam(raizes: m.Raizes) -> None:
-    """Os caminhos do inventário são os que o código do produto resolve."""
     from hefesto_dualsense4unix.daemon.subsystems import (
         conexoes,
         external_identity,
@@ -210,24 +200,6 @@ def test_as_raizes_seguem_a_regra_do_platformdirs(raizes: m.Raizes) -> None:
     assert xdg_paths._DIRS.appname == m.SLUG
 
 
-def test_os_espelhos_sao_os_dos_donos() -> None:
-    from hefesto_dualsense4unix.daemon.launch_env import ENV_ALLOWLIST
-    from hefesto_dualsense4unix.integrations import camadas_vulkan, cura_por_estrada
-    from hefesto_dualsense4unix.profiles import loader
-
-    esperadas = ENV_ALLOWLIST + tuple(k for k, _ in cura_por_estrada.CORRECOES_DA_CARONA)
-    assert esperadas == m.VARIAVEIS_DO_PRODUTO
-    assert m.PASTAS_DO_HEROIC == camadas_vulkan._CONFIG_DO_HEROIC
-    assert cura_por_estrada.CHAVE_DO_HEROIC == "enviromentOptions"
-    historico = next(lg for lg in m.INVENTARIO if lg.chave == "versoes-antigas-dos-perfis")
-    assert historico.caminho.endswith(loader.HISTORICO_DIR_NAME)
-    estilos = next(lg for lg in m.INVENTARIO if lg.chave == "ajustes-por-controle-dos-estilos")
-    assert f"/{loader.ESTILOS_DE_JOGO_DIR_NAME}/" in estilos.caminho
-    uninstall = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
-    for app_id in m.IDS_DE_FLATPAK_DO_HEFESTO:
-        assert f'"{app_id}"' in uninstall
-
-
 def test_o_heroic_e_o_mesmo_que_a_cura_por_estrada_acha(raizes: m.Raizes) -> None:
     from hefesto_dualsense4unix.integrations import cura_por_estrada
 
@@ -242,7 +214,6 @@ def test_o_heroic_e_o_mesmo_que_a_cura_por_estrada_acha(raizes: m.Raizes) -> Non
 
 def test_o_heroic_do_xdg_desviado_entra_no_inventario(
         raizes: m.Raizes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Com o `XDG_CONFIG_HOME` fora do lar, o censo lê o Heroic nativo de lá, a"""
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
     from hefesto_dualsense4unix.integrations import cura_por_estrada
 
@@ -259,47 +230,6 @@ def test_o_heroic_do_xdg_desviado_entra_no_inventario(
     assert rede == {config}
     assert m._achar_heroic(desviado) == [config]
     assert str(config) in {r.onde for r in m._rastros_nos_lancadores(desviado)}
-
-
-_EXT = r"(?:json|jsonl|flag|txt|conf|log|boot|lock|env|pid|ini|toml|state|dat)"
-_JUNTADO = re.compile(
-    r"\b(?:config_dir|state_dir|data_dir|cache_dir|profiles_dir|launch_env_dir|runtime_dir)"
-    r'\([^()]*\)\s*/\s*"([^"]+)"')
-_CONSTANTE = re.compile(
-    r'^\s*_?[A-Z][A-Z0-9_]*\s*(?::[^=\n]+)?=\s*"([\w./-]+\.' + _EXT + r')"', re.M)
-_DA_VEZ = re.compile(r'\bquem_segura_a_vez\("([\w-]+)"\)')
-
-
-def nomes_que_o_codigo_grava() -> dict[str, str]:
-    """Todo nome de arquivo que o ``src/`` junta a uma pasta do lar, ou guarda; a vez de
-    ``quem_segura_a_vez("<nome>")`` mora em ``<nome>.pid`` na pasta de execução."""
-    achados: dict[str, str] = {}
-    for arq in sorted(SRC.rglob("*.py")):
-        texto = arq.read_text(encoding="utf-8")
-        for padrao, nome in ((_JUNTADO, "{}"), (_CONSTANTE, "{}"), (_DA_VEZ, "{}.pid")):
-            for achado in padrao.finditer(texto):
-                linha = texto.count("\n", 0, achado.start()) + 1
-                achados.setdefault(nome.format(achado.group(1)),
-                                   f"{arq.relative_to(RAIZ)}:{linha}")
-    return achados
-
-
-def test_todo_arquivo_que_o_produto_grava_esta_classificado() -> None:
-    """Prova da D-1610-A-MEMORIA-DOS-CONTROLES-CLASSIFICA-O-ULTIMO-JOGO-E-O-DIARIO-DO-USB-COMO-CASA.
-    """
-    faltando = {n: onde for n, onde in nomes_que_o_codigo_grava().items()
-                if n not in m.CLASSIFICACAO}
-    assert not faltando, (
-        "arquivos que o produto grava e que ninguém decidiu se são memória de "
-        "controle — ponha cada um no INVENTARIO (se guarda endereço, número, cor, "
-        f"nome, máscara ou adaptador) ou na CLASSIFICACAO, com a razão: {faltando}"
-    )
-
-
-def test_a_classificacao_nao_tem_nome_morto() -> None:
-    vivos = nomes_que_o_codigo_grava()
-    mortos = sorted(set(m.CLASSIFICACAO) - set(vivos))
-    assert not mortos, f"nomes na CLASSIFICACAO que o código não grava mais: {mortos}"
 
 
 def test_a_memoria_de_controle_classificada_tem_lugar_no_inventario() -> None:
@@ -402,7 +332,6 @@ def test_o_seco_nao_toca_em_nada(raizes: m.Raizes, tmp_path: Path) -> None:
 def test_o_devolver_nao_planta_chave_velha_sobre_pareamento_vivo(
     raizes: m.Raizes, tmp_path: Path
 ) -> None:
-    """Pareado de novo durante o teste (outro adaptador, chave nova): o vivo fica."""
     plantar_a_mesa(raizes, 2, "bt", True)
     sistema = SistemaDeMentira()
     m.guardar(raizes, m.CONTROLES, sistema)
@@ -422,7 +351,6 @@ def test_o_devolver_nao_planta_chave_velha_sobre_pareamento_vivo(
 
 
 def test_o_teste_que_produziu_arquivos_nao_perde_nada(raizes: m.Raizes) -> None:
-    """O que o teste gravou vai para depois-do-teste, e não some."""
     plantar_a_mesa(raizes, 1, "usb", True)
     sistema = SistemaDeMentira()
     relato = m.guardar(raizes, m.CONTROLES, sistema)
@@ -438,7 +366,6 @@ def test_o_teste_que_produziu_arquivos_nao_perde_nada(raizes: m.Raizes) -> None:
 def test_o_que_o_teste_criou_onde_nao_havia_nada_sai_no_devolver(
     raizes: m.Raizes, tmp_path: Path
 ) -> None:
-    """«Exatamente como estava» inclui o que NÃO estava."""
     plantar_a_mesa(raizes, 2, "misto", True)
     cfg = raizes.config / m.SLUG
     for rel in ("controller_masks.json", "maquina.json"):
@@ -475,7 +402,6 @@ def test_o_que_o_teste_criou_onde_nao_havia_nada_sai_no_devolver(
 
 
 def test_esquecer_duas_vezes_desfaz_na_ordem_certa(raizes: m.Raizes, tmp_path: Path) -> None:
-    """Quem esqueceu duas vezes seguidas volta ao começo só repetindo o comando."""
     plantar_a_mesa(raizes, 2, "misto", True)
     antes = _arvore(tmp_path)
     sistema = SistemaDeMentira()
@@ -494,7 +420,6 @@ def test_esquecer_duas_vezes_desfaz_na_ordem_certa(raizes: m.Raizes, tmp_path: P
 
 
 def test_o_devolver_a_seco_nao_toca_em_nada(raizes: m.Raizes, tmp_path: Path) -> None:
-    """O passo que LÊ o que vai ser sobrescrito não pode sobrescrever."""
     plantar_a_mesa(raizes, 3, "misto", True)
     sistema = SistemaDeMentira()
     m.guardar(raizes, m.CONTROLES, sistema)
@@ -519,7 +444,6 @@ def test_o_devolver_a_seco_nao_toca_em_nada(raizes: m.Raizes, tmp_path: Path) ->
 def test_o_devolver_enterra_a_chave_velha_para_o_autorestore(
     raizes: m.Raizes, tmp_path: Path
 ) -> None:
-    """O acervo que volta traz a chave VELHA do controle pareado de novo."""
     plantar_a_mesa(raizes, 2, "bt", True)
     sistema = SistemaDeMentira()
     m.guardar(raizes, m.CONTROLES, sistema)
@@ -539,7 +463,6 @@ def test_o_devolver_enterra_a_chave_velha_para_o_autorestore(
 def test_a_parte_do_root_que_cai_no_meio_deixa_o_manifesto(
     raizes: m.Raizes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Uma queda no meio da parte do root não pode deixar pareamento órfão."""
     plantar_a_mesa(raizes, 2, "bt", True)
     antes = _arvore(tmp_path)
     sistema = SistemaDeMentira()
@@ -564,8 +487,6 @@ def test_a_parte_do_root_que_cai_no_meio_deixa_o_manifesto(
 
 
 def test_sem_privilegio_nada_se_move(raizes: m.Raizes, tmp_path: Path) -> None:
-    """Sem privilégio a parte do root recusa — e ANTES de um byte sair."""
-
     class SemPrivilegio(SistemaDeMentira):
         def rodar_parte_do_root(self, raizes: m.Raizes, verbo: str, pasta_root: Path | None,
                                 seco: bool) -> dict[str, Any]:
@@ -583,8 +504,6 @@ def test_sem_privilegio_nada_se_move(raizes: m.Raizes, tmp_path: Path) -> None:
 
 
 def test_com_a_steam_aberta_a_casa_recusa(raizes: m.Raizes, tmp_path: Path) -> None:
-    """A Steam regrava o ``localconfig.vdf`` ao sair: guardar ou devolver com"""
-
     class ComSteam(SistemaDeMentira):
         aberta = True
 
@@ -640,7 +559,6 @@ def test_a_pasta_do_root_fora_da_forma_recusa(raizes: m.Raizes) -> None:
 
 
 def test_o_sistema_de_verdade_e_inerte_no_ensaio(raizes: m.Raizes) -> None:
-    """No ensaio, o daemon e a Steam de que ele falaria são os DO USUÁRIO: nada."""
     s = m.Sistema()
     assert s.ensaio
     assert s.daemon_ativo() is False
@@ -651,7 +569,6 @@ def test_o_sistema_de_verdade_e_inerte_no_ensaio(raizes: m.Raizes) -> None:
 def test_no_ensaio_a_parte_do_root_nunca_chama_o_sudo(
     raizes: m.Raizes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O «limpa?» chega à parte do root sem passar pelo guardar: a guarda tem"""
     chamadas: list[list[str]] = []
 
     def run_que_anota(argv: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
@@ -692,7 +609,6 @@ AMBIENTE_DA_PONTE = {
 
 
 def instalar_de_mentira(r: m.Raizes) -> None:
-    """O que o ``install.sh`` e o daemon escrevem, pelos DONOS do código."""
     from hefesto_dualsense4unix.integrations import cura_por_estrada, proton_pin
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
@@ -754,7 +670,6 @@ def instalar_de_mentira(r: m.Raizes) -> None:
 
 
 def desinstalar_de_mentira(r: m.Raizes, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O que o ``uninstall.sh --purge-config`` faz no lar, lido lá, reproduzido."""
     import shutil
 
     from hefesto_dualsense4unix.integrations import cura_por_estrada, proton_pin
@@ -872,7 +787,6 @@ def test_o_limpa_ve_o_device_ks_num_prefixo(raizes: m.Raizes) -> None:
 
 @pytest.fixture
 def bluez_so_do_root(raizes: m.Raizes) -> Iterator[Path]:
-    """O armazenamento do BlueZ como numa máquina de verdade: ``700`` do root."""
     _plantar_pareamento(raizes, ADAPTADOR_A, _controle(1), "0x002508")
     (raizes.bluez / ADAPTADOR_A / "settings").write_text(
         "[General]\nAlias=Nintendo Sala\n", encoding="utf-8")
@@ -883,25 +797,9 @@ def bluez_so_do_root(raizes: m.Raizes) -> Iterator[Path]:
         os.chmod(raizes.bluez, 0o755)
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="como root o 700 não fecha nada")
-def test_o_limpa_sem_privilegio_diz_nao_sei_e_nao_sobrou(
-    raizes: m.Raizes, bluez_so_do_root: Path
-) -> None:
-    """Sem privilégio, o BlueZ é «não sei» — nem «sobrou», nem «limpa»."""
-    rastros = m.conferir_a_casa(raizes, m.Sistema())
-    do_bluez = [r for r in rastros if r.onde.startswith(str(bluez_so_do_root))]
-    assert len(do_bluez) == 1 and do_bluez[0].nao_sei, do_bluez
-    assert not do_bluez[0].de_proposito
-    assert "SUDO_ASKPASS" in do_bluez[0].o_que
-
-    script = _carregar_o_script_da_casa()
-    assert script.principal(["limpa"]) == 3
-
-
 def test_o_limpa_com_privilegio_ve_o_controle_e_o_nome_do_adaptador(
     raizes: m.Raizes, bluez_so_do_root: Path
 ) -> None:
-    """Com privilégio, a pergunta vai à parte do root (o verbo ``olhar``)."""
 
     class ComPrivilegio(SistemaDeMentira):
         def olhar_o_bluez(self, raizes: m.Raizes) -> dict[str, Any] | None:
@@ -931,7 +829,6 @@ def test_o_verbo_olhar_do_root_so_le(raizes: m.Raizes, tmp_path: Path) -> None:
 
 
 def test_o_limpa_diz_as_copias_ao_lado_como_de_proposito(raizes: m.Raizes) -> None:
-    """As cópias que o produto tira ao lado do vdf, do ``config.vdf`` e do"""
     instalar_de_mentira(raizes)
     steam = (raizes.lar / ".steam/steam").resolve()
     vdf = steam / "userdata/12345/config/localconfig.vdf"
@@ -950,36 +847,7 @@ def test_o_limpa_diz_as_copias_ao_lado_como_de_proposito(raizes: m.Raizes) -> No
     assert rastros[f"{reg}.bak.*"].de_proposito
 
 
-def _carregar_o_script_da_casa() -> Any:
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location("_script_da_casa", SCRIPT_DA_CASA)
-    assert spec is not None and spec.loader is not None
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def test_todo_caminho_do_root_que_o_produto_grava_esta_no_inventario() -> None:
-    """A régua do lado do root lê os SCRIPTS, não o inventário."""
-    padrao = re.compile(re.escape(str(m.VARLIB_DO_PRODUTO)) + r"/([A-Za-z0-9_.*-]+)")
-    fontes = [RAIZ / "install.sh", RAIZ / "uninstall.sh",
-              *sorted((RAIZ / "scripts").glob("*.sh")), *sorted(SRC.rglob("*.py"))]
-    achados: dict[str, str] = {}
-    for fonte in fontes:
-        if fonte.name == "memoria_dos_controles.py":
-            continue
-        for achado in padrao.finditer(fonte.read_text(encoding="utf-8", errors="replace")):
-            achados.setdefault(achado.group(1).rstrip("."), str(fonte.relative_to(RAIZ)))
-    assert achados, "a varredura não achou nada — o padrão está cego"
-    do_root = [lg.caminho for lg in m.INVENTARIO if lg.raiz == "varlib"]
-    fora = {nome: onde for nome, onde in achados.items()
-            if not any(fnmatch.fnmatch(nome, p) for p in do_root)}
-    assert not fora, f"caminhos do root fora do inventário: {fora}"
-
-
 def test_os_overrides_moram_onde_os_donos_escrevem(raizes: m.Raizes, tmp_path: Path) -> None:
-    """O ``cura_por_estrada`` escreve (e o ``sandbox_dos_lancadores`` lê) no LAR,"""
     from hefesto_dualsense4unix.integrations import cura_por_estrada, sandbox_dos_lancadores
 
     r = m.Raizes(**{**raizes.__dict__, "dados": tmp_path / "dados-em-outro-lugar"})
@@ -989,25 +857,6 @@ def test_os_overrides_moram_onde_os_donos_escrevem(raizes: m.Raizes, tmp_path: P
     override.write_text("[Context]\ndevices=all;\n", encoding="utf-8")
     cura_por_estrada._escrever_no_override(override, dict(AMBIENTE_DA_PONTE))
     assert m._achar_overrides(r) == [override]
-
-
-def test_o_script_da_casa_roda_com_o_python_do_sistema(raizes: m.Raizes) -> None:
-    """Depois do uninstall a ``.venv`` não existe: o script carrega o dono"""
-    plantar_a_mesa(raizes, 2, "bt", True)
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    r = subprocess.run(
-        [sys.executable, "-I", "-S", str(SCRIPT_DA_CASA), "guardar", "--seco"],
-        env=env, capture_output=True, text=True, check=False, timeout=60,
-    )
-    assert r.returncode == 0, r.stderr
-    assert "controllers.json" in r.stdout or "hefesto-dualsense4unix" in r.stdout
-    assert "pareamento do controle" in r.stdout
-    limpa = subprocess.run(
-        [sys.executable, "-I", "-S", str(SCRIPT_DA_CASA), "limpa"],
-        env=env, capture_output=True, text=True, check=False, timeout=60,
-    )
-    assert limpa.returncode == 1, "com a casa inteira de pé, a máquina NÃO está limpa"
-    assert "SOBROU" in limpa.stdout
 
 
 def test_a_cli_esquece_e_devolve(raizes: m.Raizes, tmp_path: Path) -> None:

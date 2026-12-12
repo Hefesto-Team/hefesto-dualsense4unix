@@ -1,20 +1,3 @@
-"""O jogo de fora adicionado à Steam recebe o atalho, entra no catálogo, no censo e no pino.
-
-O-JOGO-DE-FORA-ADICIONADO-A-STEAM-RECEBE-O-ATALHO-01 (22/11/2026).
-D-2211-JOGO-DE-FORA-SO-VAI-AO-PROTON-SE-E-DO-WINDOWS: o jogo de fora entra no pino só quando o
-executável é de Windows; o nativo do Linux fica como está.
-TUDO É DE MENTIRA: o lar é ``tmp_path``, o ``shortcuts.vdf`` é montado byte a byte aqui, com a
-forma que a Steam grava (número com sinal, `tags` aninhado, campos que o Hefesto não conhece), a
-Steam está fechada por dublê e a rede é barrada.
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida e o md5 conferido): o leitor que devolve vazio
-reprova o leitor, o catálogo, o censo e o apply; o apply sem a passada dos atalhos reprova o apply e
-a idempotência; o strip sem a passada dos atalhos reprova o desfazer; a lista de jogos sem os de
-fora e o pino que os trata como nativos reprovam o caso do pino; o censo sem os atalhos reprova o
-censo; o global do pino que alcança o jogo de fora reprova o caso do global; a linha de comando do
-desinstalar sem os atalhos reprova o caso do strip pela linha de comando; a assinatura da biblioteca
-sem o `shortcuts.vdf` reprova o caso do jogo de fora adicionado com a lista já lida.
-"""
 from __future__ import annotations
 
 import os
@@ -33,7 +16,7 @@ from hefesto_dualsense4unix.integrations import jogos_locais
 from hefesto_dualsense4unix.integrations import proton_pin as pp
 from hefesto_dualsense4unix.integrations import sentinela_do_wrapper as sentinela
 from hefesto_dualsense4unix.integrations import steam_launch_options as slo
-from tests.unit.test_o_pino_chega_a_qualquer_computador import (
+from tests.unit.apoio_o_pino_chega_a_qualquer_computador import (
     PINO,
     _config_vdf,
     _jogo,
@@ -171,7 +154,6 @@ def test_o_catalogo_e_o_nome_do_jogo_trazem_os_jogos_de_fora(lar: Path) -> None:
 
 def test_o_jogo_de_fora_adicionado_depois_entra_na_lista_de_jogos_ja_lida(
         lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A lista do «Nome do jogo» se relê quando a biblioteca muda, e o jogo de fora a muda."""
     from hefesto_dualsense4unix.profiles import jogo_desinstalado as catalogo
 
     monkeypatch.setattr(catalogo, "_NOMES_DOS_JOGOS", None)
@@ -290,7 +272,6 @@ def test_o_censo_conta_o_jogo_de_fora_sem_o_atalho_e_depois_com_ele(lar: Path) -
 
 
 def test_o_pino_alcanca_o_jogo_de_fora_do_windows_e_deixa_o_nativo(lar: Path) -> None:
-    """D-2211-JOGO-DE-FORA-SO-VAI-AO-PROTON-SE-E-DO-WINDOWS."""
     _conta(lar)
     raiz = _steam_de_verdade(lar)
     _pino_na(raiz)
@@ -313,7 +294,6 @@ def test_o_pino_alcanca_o_jogo_de_fora_do_windows_e_deixa_o_nativo(lar: Path) ->
 
 def test_com_o_global_no_pino_o_jogo_de_fora_sem_entrada_sai_fora_do_proton_fixado(
         lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A Steam só põe o jogo de fora no Proton pela entrada dele: o global não o alcança."""
     from hefesto_dualsense4unix.integrations import impedimentos_da_steam as imp
 
     _conta(lar)
@@ -347,7 +327,6 @@ def test_o_strip_pela_linha_de_comando_do_desinstalar_alcanca_os_jogos_de_fora(
 
 def test_o_avulso_sem_a_estrutura_do_produto_ainda_poe_o_atalho_no_jogo_de_fora(
         tmp_path: Path) -> None:
-    """O install roda o `steam_launch_options.py` solto, e o Python de fora não tem `structlog`."""
     integracoes = Path(slo.__file__).resolve().parent
     entrada = tmp_path / "entrada.vdf"
     entrada.write_bytes(_jogos())

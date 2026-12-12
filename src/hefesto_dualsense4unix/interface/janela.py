@@ -1,4 +1,3 @@
-"""janela — a janela, as duas pontes e a guarda de carga. UMA VEZ, para as dez abas."""
 from __future__ import annotations
 
 import json
@@ -51,7 +50,7 @@ _CASA = _identidade.atual()
 
 
 class _TemaLigado(str):
-    """O padrão de quem não diz o tema: o da modificação ligada, lido do registro."""
+    ...
 
 
 TEMA_LIGADO = _TemaLigado("")
@@ -70,26 +69,18 @@ def _dizer_uma_vez(quem: str, frases: tuple[str, ...]) -> None:
 
 
 def folha_do_tema() -> str:
-    """A folha do tema ligado, ou vazio. O tema reprovado não liga, e a frase vai para o
-    diário (uma vez): a interface não tem tela de modificações, e o tema que não ligou não muda
-    a cor."""
     casa = _tema_das_mods.tema_da_casa()
     _dizer_uma_vez("tema", (casa.recusa, *casa.avisos))
     return casa.folha
 
 
 def css_de_quem_usa() -> str:
-    """O CSS de quem usa (o ``meu.css`` da extensão de tema ligada), pronto para ir por cima do
-    tema, ou vazio. O que a régua dele recusa não se aplica, e a frase com a linha vai ao diário
-    (uma vez)."""
     casa = _tema_das_mods.tema_da_casa()
     _dizer_uma_vez("css", (casa.recusa_do_css,))
     return casa.css
 
 
 def lado_dos_botoes() -> str:
-    """O lado dos botões da janela que vale agora: o da extensão de tema ligada, senão o do
-    sistema. Quem lê a escolha é a mesma régua da cor, e nada aqui escreve."""
     return _tema_das_mods.tema_da_casa().botoes or tema.lado_do_sistema()
 
 
@@ -97,22 +88,6 @@ def _a_folha_do_tema(pedido: str | None) -> str:
     if pedido is None:
         return ""
     return folha_do_tema() if isinstance(pedido, _TemaLigado) else pedido
-
-
-AS_QUATRO_ARMADILHAS: tuple[str, ...] = (
-    "FINISHED dispara DEPOIS de um load-failed, com o URI ORIGINAL: arquivo "
-    "inexistente dá DOIS FINISHED e o segundo é indistinguível de sucesso. E "
-    "host recusando conexão não dispara load-failed nenhum — só troca o URI "
-    "para about:blank, calado. Quem confirma a carga é a PÁGINA, perguntada "
-    "por JS, e custa 0,04 ms",
-    "get_title() dentro do handler de FINISHED devolve vazio — o título chega "
-    "depois. Este módulo não chama get_title() em lugar nenhum",
-    "evaluate_javascript não devolve Promise (Unsupported result type 601): "
-    "toda resposta assíncrona da tela volta pelo postMessage, nunca pelo "
-    "retorno da avaliação",
-    "na série 4.1 o handler de script-message-received leva UM argumento; na "
-    "6.0 leva dois. Escrever a forma da 6.0 aqui faz o gesto sumir calado",
-)
 
 
 MS_ANTES_DE_RECARREGAR = 250
@@ -125,8 +100,6 @@ PERGUNTA_DA_PAGINA = (
 
 
 def e_pagina_da_casa(resposta: str | None, pasta: pathlib.Path) -> tuple[bool, str]:
-    """A página respondeu que é uma página do produto: um arquivo que existe na ``pasta`` das
-    páginas da janela, com o vocabulário que o piloto dirige. Devolve o veredito e o título."""
     try:
         lida = json.loads(resposta or "")
     except ValueError:
@@ -143,10 +116,6 @@ DESTINOS_SEM_ARQUIVO = frozenset({"about:srcdoc", "about:blank"})
 
 
 def destino_da_janela(uri: str | None, pasta: pathlib.Path) -> bool:
-    """A janela navega, em qualquer quadro, só para :data:`DESTINOS_SEM_ARQUIVO` e para os
-    arquivos da ``pasta`` das páginas, comparados pelo caminho resolvido (o que não existe
-    carrega a falha de sempre). O resto
-    (http, https, data, blob e qualquer outro ``file://``) fica fora."""
     if not uri:
         return False
     if uri in DESTINOS_SEM_ARQUIVO:
@@ -162,9 +131,6 @@ def destino_da_janela(uri: str | None, pasta: pathlib.Path) -> bool:
 
 
 def decidir_a_politica(decisao: Any, tipo: Any, pasta: pathlib.Path) -> bool:
-    """O ``decide-policy`` da janela: a navegação e a janela nova só para
-    :func:`destino_da_janela`, e a resposta só no recurso principal do quadro de cima ou num
-    destino sem arquivo. Devolve ``True`` quando ignorou (o WebKit não segue)."""
     tipos = WebKit2.PolicyDecisionType
     if tipo in (tipos.NAVIGATION_ACTION, tipos.NEW_WINDOW_ACTION):
         uri = decisao.get_navigation_action().get_request().get_uri()
@@ -187,11 +153,6 @@ TETO_DO_RELATO = 500
 
 
 class ListaComTeto(list):  # type: ignore[type-arg]
-    """Lista de relato que guarda só as últimas `teto` entradas e conta todas em `total`.
-
-    `teto=None` guarda tudo: é o modo de prova, que lê cada entrada no fim. `maior` é o maior
-    número já guardado, para quem relata um pico sem guardar a série inteira.
-    """
 
     def __init__(self, teto: int | None = TETO_DO_RELATO, itens: Any = ()) -> None:
         super().__init__(itens)
@@ -238,17 +199,10 @@ ROTEIRO_DO_SELO = (
 
 
 def padrao_da_pasta(pasta: pathlib.Path) -> list[str]:
-    """A lista de permissão dos roteiros do quadro de cima: só os documentos da ``pasta`` das
-    páginas, no endereço que a janela carrega (``file://`` codificado, com ``*`` no fim)."""
     return [pasta.as_uri().rstrip("/") + "/*"]
 
 
 def roteiro_do_selo(canal: str, selo: str) -> str:
-    """O script do quadro de cima que põe o ``selo`` na frente de toda mensagem do ``canal``.
-
-    Um ``iframe`` (a página de uma extensão) tem o próprio ``window.webkit``, que não se apaga
-    nem se troca, e alcança o mesmo canal; o selo vive só no quadro de cima, e o que chega sem
-    ele não é da página da casa."""
     return ROTEIRO_DO_SELO.format(canal=json.dumps(canal), selo=json.dumps(selo))
 
 
@@ -283,12 +237,7 @@ button:active {
 """
 
 
-
 def css_da_cor_da_barra(folha_do_tema: str) -> str:
-    """A barra nas cores da interface: fundo ``--panel``, letra ``--fg``, botões fora de foco
-    ``--texto-mudo``, do tema, senão da casa, e não da sessão, cuja cor clara sumia a letra
-    (O-GERENCIADOR-DE-TEMA-NASCE-LIGADO-E-VESTE-OS-BOTOES-DA-JANELA-01, 01/11/2026). Vazio só sem
-    cor legível."""
     tokens = _tema_das_mods.tokens_da_folha(folha_do_tema) if folha_do_tema else {}
     casa = _tokens_da_casa_ou_nada()
     fundo = tokens.get("--panel") or casa.get("--panel")
@@ -316,9 +265,6 @@ def _cores_para_a_barra(folha_do_tema: str) -> dict[str, str]:
 
 
 def css_da_barra_de_quem_usa(meu_css: str, folha_do_tema: str = "") -> str:
-    """O CSS de quem usa que vale na barra da janela: as regras ``headerbar`` dele, com cada
-    ``var(--token)`` trocado pela cor do tema em uso. A declaração que o GTK não entende fica de
-    fora, sozinha, e a frase vai ao diário (uma vez): o resto vale, e a janela abre igual."""
     regras = _meu_css.regras_da_janela(meu_css)
     if not regras:
         _dizer_uma_vez("barra", ())
@@ -341,8 +287,6 @@ def css_da_barra_de_quem_usa(meu_css: str, folha_do_tema: str = "") -> str:
 
 
 def vestir_a_barra_de_quem_usa(provedor: Any, meu_css: str, folha_do_tema: str = "") -> str:
-    """Põe no ``provedor`` (o da tela, na prioridade de usuário) o CSS de quem usa da barra, e
-    devolve o texto. Vazio devolve a barra ao padrão."""
     texto = css_da_barra_de_quem_usa(meu_css, folha_do_tema)
     provedor.load_from_data(texto.encode("utf-8"))
     return texto
@@ -360,12 +304,6 @@ _O_ESCURO_TROCADO: list[tuple[str, str]] = []
 
 
 def o_par_claro(nome: str) -> str:
-    """O par claro de um tema GTK que só existe escuro (`adw-gtk3-dark` → `adw-gtk3`), ou vazio.
-
-    O COSMIC grava na sessão o nome do tema escuro, e nele o pedido da variante clara não muda
-    nada: medido em 21/10/2026, a lista do ``adw-gtk3-dark`` sai ``#1e1e1e`` com
-    ``gtk-application-prefer-dark-theme`` em falso, e a do ``adw-gtk3`` sai ``#ffffff``.
-    """
     if not nome.endswith("-dark"):
         return ""
     base = nome.removesuffix("-dark")
@@ -377,12 +315,6 @@ def o_par_claro(nome: str) -> str:
 
 
 def pedir_a_variante(folha_do_tema: str) -> bool:
-    """Pede ao GTK a variante do tema do sistema que combina com o tema de cores.
-
-    O popup do ``<select>`` e o resto que o CSS da página não alcança seguem a variante: escura
-    com a casa (BUG-GUI-COSMIC-WIDGET-CONTRAST-01), clara com um tema claro, trocando o tema da
-    sessão que só existe escuro pelo par claro dele. Devolve se é escura.
-    """
     escura = _tema_das_mods.e_escuro(_tema_das_mods.tokens_da_folha(folha_do_tema),
                                      _tokens_da_casa_ou_nada())
     ajustes = Gtk.Settings.get_default()
@@ -435,8 +367,6 @@ GLIFOS: dict[str, tuple[tuple[tuple[float, float], ...], ...]] = {
 
 
 class GlifoDaBarra(Gtk.Image):  # type: ignore[misc]
-    """O ícone de um botão da janela, desenhado aqui na cor do botão: o nome do ícone diz o
-    glifo, e o tema de ícones da sessão não entra (o de traço vira quadrado cheio no GTK 3)."""
 
     def do_draw(self, cr: Any) -> bool:
         tracos = GLIFOS.get(str(self.get_icon_name()[0] or ""))
@@ -468,13 +398,10 @@ def glifo_da_barra(nome_do_icone: str) -> GlifoDaBarra:
 
 
 def botoes_na_ordem(lado: str) -> tuple[tuple[str, str, str], ...]:
-    """Os botões na ordem da tela, da esquerda para a direita, do lado pedido."""
     return BOTOES_DA_BARRA if lado == tema.ESQUERDA else ORDEM_DA_DIREITA
 
 
 def por_os_botoes_no_lado(barra: Any, botoes: dict[str, Any], lado: str) -> None:
-    """Põe os botões na barra, do lado pedido e na ordem dele; serve à barra nova e à que já está
-    na tela (a extensão de tema liga e desliga sem reabrir a janela)."""
     ordem = [gesto for _icone, gesto, _dica in botoes_na_ordem(lado)]
     for botao in botoes.values():
         if botao.get_parent() is barra:
@@ -501,7 +428,6 @@ SINAIS_DE_FIM = (signal.SIGTERM, signal.SIGHUP)
 
 
 def nome_do_estado(estado: int) -> str:
-    """O estado do `Gdk.WindowState`, em uma palavra do diário."""
     marcas = (
         (Gdk.WindowState.FULLSCREEN, "tela cheia"),
         (Gdk.WindowState.MAXIMIZED, "maximizada"),
@@ -515,20 +441,16 @@ def nome_do_estado(estado: int) -> str:
 
 
 def janela_proibida_na_tela() -> bool:
-    """O ambiente proíbe abrir janela visível nesta máquina?"""
     import os
 
     return bool(os.environ.get(SEM_JANELA_NA_TELA, "").strip())
 
 
 def literal_js(valor: object) -> str:
-    """Um valor Python virando literal JavaScript, por JSON e só por JSON."""
     return json.dumps(valor)
 
 
 def por_na_area_de_transferencia(texto: str) -> bool:
-    """O texto na área de transferência, pelo laço do GTK desta moldura. `False` = não deu."""
-
     def _agora() -> bool:
         area = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
         area.set_text(texto, -1)
@@ -540,43 +462,6 @@ def por_na_area_de_transferencia(texto: str) -> bool:
 
 
 def vestir_o_nome_acessivel(botao: Any, dica: str) -> None:
-    """Prende ao PORTUGUÊS o nome que o leitor de tela anuncia.
-
-    Um `Gtk.Button` que só carrega uma imagem não tem rótulo, e o ATK cai no
-    nome do ÍCONE. **MEDIDO NESTA ÁRVORE, na sessão do usuário (`LANG=pt_BR.UTF-8`),
-    com a barra montada exatamente como o construtor a montava:**
-
-    ============================  =============  ==========
-    ícone                         em ``pt_BR``   em ``C``
-    ============================  =============  ==========
-    ``window-close-symbolic``     ``Fechar``     ``Close``
-    ``window-maximize-symbolic``  ``Maximize``   ``Maximize``
-    ``window-minimize-symbolic``  ``Minimize``   ``Minimize``
-    ``window-restore-symbolic``   ``Restore``    ``Restore``
-    ============================  =============  ==========
-
-    **SÓ O FECHAR ESTAVA TRADUZIDO.** Na tela do usuário, dois dos três botões se
-    anunciavam em inglês — «Maximize» e «Minimize» — com a dica ao lado dizendo
-    «Maximizar» e «Minimizar». Quem lê recebia uma palavra; quem ouve, outra. E
-    o estado novo desta volta entra pela mesma porta: sem esta função, a janela
-    maximizada passaria a anunciar «Restore».
-
-    CORREÇÃO DE FATO, de um erro de medição: a primeira versão desta docstring dizia
-    que **os três** respondiam em inglês, inclusive ``'Close'``. Aquela medição
-    rodou com ``LC_ALL=C`` no próprio arquivo de ambiente da régua — herdado da
-    regra de LER o servidor de som sem tradução — e respondeu sobre o locale do
-    instrumento, não sobre o produto. A tabela acima é a medição refeita nos
-    dois locales, e é a que vale.
-
-    ``set_tooltip_text`` não faz este trabalho: a dica é um balão do GTK e não
-    entra no ATK — está na tabela, com a dica certa do lado do nome errado.
-
-    Duas réguas, em ``tests/unit/test_a_barra_diz_o_estado_da_janela.py``: a de
-    dentro do processo amarra o nome à dica (e morde na sessão do usuário, pelos dois
-    botões em inglês); ``test_o_nome_acessivel_nao_segue_o_locale`` mede **num
-    processo filho com ``LC_ALL=C``**, para a garantia não depender do locale
-    de quem roda a suíte.
-    """
     acessivel = botao.get_accessible()
     if acessivel is not None:
         acessivel.set_name(dica)
@@ -596,12 +481,6 @@ ROTEIRO_DO_TAMANHO_EM_USO = (
 
 
 def tamanho_da_interface() -> int:
-    """O percentual guardado em `interface_escala` (100, 125 ou 150), lido de quem o grava.
-
-    A aba Sistema grava o arquivo; quem o lê é a folha da casa (`folha_da_casa.tamanho_guardado`),
-    que não traz as dez abas para dentro da abertura. Se a pergunta falhar, a janela abre no
-    tamanho de hoje e o diário diz por quê; zoom que não aplicou nunca derruba a tela.
-    """
     try:
         return int(tamanho_guardado())
     except Exception as erro:
@@ -614,7 +493,6 @@ def tamanho_da_interface() -> int:
 
 
 def arquivo_do_tamanho() -> pathlib.Path | None:
-    """O caminho do `interface_escala`, ou `None` se quem o conhece não respondeu."""
     try:
         return pathlib.Path(caminho_do_tamanho())
     except Exception as erro:
@@ -629,12 +507,6 @@ def montar_a_barra(
     cor: Any = None,
     lado: str | None = None,
 ) -> tuple[Any, dict[str, Any]]:
-    """A ``Gtk.HeaderBar`` da janela, com os três botões DESTA CASA.
-
-    ``cor`` é o ``Gtk.CssProvider`` das cores do tema (:func:`css_da_cor_da_barra`): quem o passa
-    troca o texto dele, e a barra e os botões repintam. ``lado`` é ``esquerda`` ou ``direita``;
-    sem ele, o do sistema (:func:`hefesto_dualsense4unix.interface.tema_da_sessao.lado_do_sistema`).
-    """
     barra = Gtk.HeaderBar()
     barra.set_show_close_button(False)
     estilo = Gtk.CssProvider()
@@ -669,10 +541,6 @@ _CACHE_LIMPO: list[bool] = []
 
 
 def limpar_o_cache_uma_vez(view: Any) -> None:
-    """Na primeira ponte do processo, todo o cache das páginas sai do disco e da memória.
-
-    O WebKit precisa do WebView nascido: o `clear` antes dele derruba o processo.
-    """
     if _CACHE_LIMPO:
         return
     _CACHE_LIMPO.append(True)
@@ -690,7 +558,6 @@ def _ao_limpar_o_cache(gerente: Any, resultado: Any) -> None:
 
 
 def vestir_a_cara_do_maximizar(botoes: dict[str, Any], maximizada: bool) -> bool:
-    """Põe no botão do meio a cara do estado em que a janela ESTÁ."""
     botao = botoes.get("maximizar")
     if botao is None:
         return False
@@ -705,8 +572,6 @@ def vestir_a_cara_do_maximizar(botoes: dict[str, Any], maximizada: bool) -> bool
 
 
 class PonteDaTela:
-    """As duas pontes, e nada mais: Python → página e página → Python."""
-
     def __init__(
         self,
         *,
@@ -774,9 +639,6 @@ class PonteDaTela:
             )
 
     def trocar_o_tema(self, folha_do_tema: str, meu_css: str | None = None) -> None:
-        """Troca o tema de cores sem recarregar a página: tira as folhas de usuário e põe de novo
-        a da casa, a do tema e o CSS de quem usa (vazio desliga; ``None`` deixa o CSS como está).
-        O WebKit repinta na hora."""
         self.ucm.remove_all_style_sheets()
         self.tema_de_cores = folha_do_tema
         if meu_css is not None:
@@ -785,16 +647,13 @@ class PonteDaTela:
 
     @staticmethod
     def _calar_o_menu_do_webkit(_view: Any, _menu: Any, _evento: Any, _resultado: Any) -> bool:
-        """`True` diz ao WebKit que o menu já foi tratado, e ele não abre o seu."""
         return True
 
     def dizer(self, funcao: str, *argumentos: object) -> None:
-        """Chama uma função da página com os argumentos serializados em JSON."""
         crus = ", ".join(literal_js(a) for a in argumentos)
         self.rodar(f"{funcao}({crus})")
 
     def rodar(self, script: str) -> None:
-        """JavaScript solto, sem esperar resposta — instalar o bootstrap, mexer"""
         self.chamadas += 1
         self.view.evaluate_javascript(script, -1, None, None, None, None, None)
 
@@ -803,7 +662,6 @@ class PonteDaTela:
         js: str,
         resposta: Callable[[str | None, Exception | None], None],
     ) -> None:
-        """Avalia o ``js`` e devolve o resultado como texto ao callback."""
         self.chamadas += 1
 
         def terminou(view: Any, res: Any, _u: Any = None) -> None:
@@ -817,7 +675,6 @@ class PonteDaTela:
         self.view.evaluate_javascript(js, -1, None, None, None, terminou, None)
 
     def _da_tela(self, _ucm: Any, resultado: Any) -> None:
-        """ARMADILHA 4: na 4.1 este handler leva UM argumento além do ``ucm``."""
         valor = resultado.get_js_value() if hasattr(resultado, "get_js_value") else resultado
         try:
             bruto = valor.to_string()
@@ -830,7 +687,6 @@ class PonteDaTela:
         self.receber_texto(bruto[len(self.selo):])
 
     def receber_texto(self, bruto: str) -> None:
-        """A metade da ponte que NÃO precisa de WebView: o texto vira gesto."""
         try:
             objeto = json.loads(bruto)
         except (TypeError, ValueError) as erro:
@@ -851,8 +707,6 @@ class PonteDaTela:
 
 
 class GiroDaEspera:
-    """O giratório da espera, pintado pelo GTK sobre o WebView até a primeira pintura da página."""
-
     def __init__(self, view: Any, chave: str = DIRECAO_DA_CASA) -> None:
         from gi.repository import GdkPixbuf
 
@@ -929,8 +783,6 @@ class GiroDaEspera:
 
 
 class JanelaDaAba:
-    """A janela que hospeda uma aba do mockup, com a guarda de carga que não mata."""
-
     def __init__(
         self,
         *,
@@ -1052,25 +904,16 @@ class JanelaDaAba:
         self.view.load_uri(arquivo.as_uri())
 
     def vista(self) -> tuple[int, int]:
-        """A vista do WebView em pixels da tela; antes da primeira alocação, a pedida."""
         largura, altura = self.view.get_allocated_width(), self.view.get_allocated_height()
         if largura > 1 and altura > 1:
             return largura, altura
         return self._vista_pedida
 
     def aplicar_o_tamanho_guardado(self) -> bool:
-        """Lê o tamanho que a aba Sistema guardou e o aplica no que cabe. Devolve se mudou."""
         self.tamanho_escolhido = tamanho_da_interface()
         return self.aplicar_o_tamanho()
 
     def aplicar_o_tamanho(self) -> bool:
-        """Põe no WebView o menor entre o tamanho escolhido e o que a vista comporta, e a 09 diz
-        o tamanho em uso. Devolve se mudou o zoom.
-
-        A escolha de 23/10/2026, «Cede onde não cabe»
-        (O-TAMANHO-DE-150-NAO-CABE-NA-VISTA-DE-840-PX-01): o 150 % numa vista de 840 px de altura
-        deixava 560 px em CSS, e o desenho pede 809.
-        """
         largura, altura = self.vista()
         em_uso = tamanho_que_cabe(self.tamanho_escolhido, largura, altura)
         mudou = em_uso != self.tamanho_aplicado
@@ -1086,8 +929,6 @@ class JanelaDaAba:
         return mudou
 
     def _dizer_o_tamanho_em_uso(self, *, pagina_nova: bool = False) -> None:
-        """A dica do botão escolhido na 09 diz o tamanho em uso quando a janela cede, e volta à
-        do desenho quando cabe. Sem ceder, a página fica como nasceu: nenhum roteiro roda."""
         if pagina_nova:
             self._pagina_no_ar, self._dica_cedida = True, None
         if self.tamanho_aplicado is None or not self._pagina_no_ar:
@@ -1100,16 +941,9 @@ class JanelaDaAba:
         self.ponte.rodar(f"{ROTEIRO_DO_TAMANHO_EM_USO}({par[0]},{par[1]})")
 
     def _a_vista_mudou(self, *_args: Any) -> None:
-        """A janela mudou de tamanho (arrastar, maximizar, restaurar): o tamanho em uso se refaz."""
         self.aplicar_o_tamanho()
 
     def _vigiar_o_tamanho(self) -> Any:
-        """Vigia o `interface_escala`: quando a 09 grava, o zoom muda na hora, sem reabrir.
-
-        O gesto da 09 só guarda a escolha (`tamanho_da_interface_gesto`), e a janela é outro
-        processo que não recebe aviso dele. O monitor do GIO acorda no `rename` do arquivo
-        novo (a gravação é atômica), sem laço e sem tique: não custa nada ao tique de 100 ms.
-        """
         arquivo = arquivo_do_tamanho()
         if arquivo is None:
             return None
@@ -1128,8 +962,6 @@ class JanelaDaAba:
         self.aplicar_o_tamanho_guardado()
 
     def _vigiar_o_tema(self) -> Any:
-        """Vigia o registro das extensões: a chave da Experimental (ou o terminal) grava, e o tema
-        troca na hora. A gravação é atômica, e o monitor acorda no `rename`, como no tamanho."""
         from hefesto_dualsense4unix.mods.instalador import Lugares
 
         registro = Lugares.do_xdg().registro
@@ -1146,12 +978,6 @@ class JanelaDaAba:
         return monitor
 
     def _vigiar_as_opcoes_dos_temas(self, *_args: Any) -> None:
-        """Vigia as opções das extensões de tema ligadas: «Cores claras» e «Botões à esquerda» se
-        escolhem à parte, e a escolha vale na hora, sem reabrir. A gravação é atômica (`rename`).
-
-        O GIO só vigia o arquivo se a pasta dele existe (medido em 22/10/2026: pasta ausente,
-        silêncio). A pasta nasce com a primeira escolha, então, enquanto não existe, vigia-se a
-        mais próxima que existe, e o nascimento do nível de baixo refaz a vigia."""
         for antigo in self._vigias_das_opcoes:
             antigo.cancel()
         self._vigias_das_opcoes = []
@@ -1177,8 +1003,6 @@ class JanelaDaAba:
 
     def _o_nivel_de_baixo_nasceu(self, _monitor: Any, _arquivo: Any, _outro: Any,
                                  evento: Any) -> None:
-        """A pasta que faltava nasceu: vigia o arquivo de perto e relê, que a escolha pode ter
-        entrado junto com a pasta."""
         nasceu = (Gio.FileMonitorEvent.CREATED, Gio.FileMonitorEvent.MOVED_IN,
                   Gio.FileMonitorEvent.RENAMED)
         if evento not in nasceu:
@@ -1196,7 +1020,6 @@ class JanelaDaAba:
         self.trocar_o_lado(lado_dos_botoes())
 
     def trocar_o_lado(self, lado: str) -> bool:
-        """Põe os botões do lado novo na barra que está na tela, sem reabrir. Devolve se mudou."""
         if lado == self._lado:
             return False
         self._lado = lado
@@ -1206,8 +1029,6 @@ class JanelaDaAba:
         return True
 
     def trocar_o_tema(self, folha_do_tema: str, meu_css: str | None = None) -> None:
-        """O tema novo (e o CSS de quem usa) na página, na barra e na variante do GTK, sem reabrir
-        a janela."""
         self.ponte.trocar_o_tema(folha_do_tema, meu_css)
         self._cor_da_barra.load_from_data(css_da_cor_da_barra(folha_do_tema).encode("utf-8"))
         vestir_a_barra_de_quem_usa(self._barra_de_quem_usa, self.ponte.meu_css, folha_do_tema)
@@ -1219,7 +1040,6 @@ class JanelaDaAba:
     ATRASOS_DO_REDESENHO_MS = (60, 300)
 
     def _a_barra_se_refaz(self, _janela: Any, evento: Any) -> bool:
-        """Veste o botão do meio com o estado novo e agenda o redesenho."""
         mudou = int(getattr(evento, "changed_mask", 0) or 0)
         estado = int(getattr(evento, "new_window_state", 0) or 0)
 
@@ -1235,11 +1055,6 @@ class JanelaDaAba:
         return False
 
     def anotar_o_fim(self, motivo: str) -> bool:
-        """A linha de fim, UMA vez por vida: o motivo e há quantos segundos a janela estava aberta.
-
-        Todo caminho que encerra o laço passa por aqui antes de `Gtk.main_quit`; quem chega
-        depois (o `destroy` que segue o `close`, o fim do laço) não repete. Devolve se escreveu.
-        """
         if self._fim_dito:
             return False
         self._fim_dito = True
@@ -1248,7 +1063,6 @@ class JanelaDaAba:
         return True
 
     def _ao_destruir(self, _janela: Any) -> None:
-        """A janela foi destruída: o `fechar` já deixou o motivo; sem ele, o pedido veio de fora."""
         self.anotar_o_fim(
             self._motivo_pedido
             or "destroy sem pedido da própria janela (Alt+F4, compositor ou sistema)"
@@ -1256,12 +1070,6 @@ class JanelaDaAba:
         Gtk.main_quit()
 
     def fechar_por_sinal(self, sinais: tuple[signal.Signals, ...] = SINAIS_DE_FIM) -> list[int]:
-        """Liga ao laço do GLib os sinais que encerram a janela: escreve a linha e sai pelo caminho
-        normal (o `finally` do processo devolve o que as abas seguravam). Devolve as fontes.
-
-        O sinal que o processo já recebeu IGNORADO fica ignorado: o lançador nasce com
-        `nohup`, que pede a janela de pé quando o terminal fecha, e ligar o SIGHUP ao fim
-        desfaria esse pedido."""
         return [
             GLib.unix_signal_add(GLib.PRIORITY_HIGH, int(sinal), self._chegou_o_sinal, int(sinal))
             for sinal in sinais
@@ -1269,24 +1077,17 @@ class JanelaDaAba:
         ]
 
     def _chegou_o_sinal(self, numero: int) -> bool:
-        """O sinal fecha pelo `fechar`, que destrói a janela (e o GL do WebView) dentro do laço.
-
-        A fonte fica ligada até o fim do processo, e o segundo sinal só não fecha de novo: sem
-        fonte, a GLib devolve o sinal ao `SIG_DFL`, e a 2.88 relança o que ficou pendente por uma
-        thread própria, que mata com 143 o processo cujo `abrir` já tinha voltado 0."""
         if not self._sinal_recebido:
             self._sinal_recebido = True
             self.fechar(f"sinal {signal.Signals(numero).name}")
         return True
 
     def _o_tamanho_mudou(self, *_args: Any) -> bool:
-        """`configure-event` e `window-state-event`: lê a janela como está agora."""
         largura, altura = self.janela.get_size()
         self.anotar_o_tamanho(largura, altura)
         return False
 
     def _o_monitor(self) -> str:
-        """O número do monitor em que a janela está, na ordem do `Gdk.Display`, ou `?`."""
         gdk = self.janela.get_window()
         tela = Gdk.Display.get_default()
         if gdk is None or tela is None:
@@ -1298,12 +1099,6 @@ class JanelaDaAba:
         return "?"
 
     def anotar_o_tamanho(self, largura: int, altura: int) -> bool:
-        """Registra o tamanho, o monitor, a escala e o estado quando algum deles MUDA.
-
-        O deslocamento sem mudança de tamanho (`configure-event` de mover) não escreve nada.
-        No máximo uma linha por `SEGUNDOS_ENTRE_LINHAS_DE_TAMANHO`; o resto da rajada sai numa
-        linha só, no fim do intervalo. Devolve se algo mudou.
-        """
         gdk = self.janela.get_window()
         estado = nome_do_estado(int(gdk.get_state())) if gdk is not None else "normal"
         visto = (largura, altura, self._o_monitor(), int(self.janela.get_scale_factor()), estado)
@@ -1339,13 +1134,6 @@ class JanelaDaAba:
         )
 
     def fechar(self, motivo: str = "Fechar da barra ou do menu do botão direito") -> None:
-        """Fecha a janela e encerra o laço. É o «Fechar» do menu do botão direito e o da barra.
-
-        É o ÚNICO caminho de saída: o «Fechar», o sinal, o prazo do `agendar_saida`, a carga que
-        morre (`_morrer`) e o fim dos pilotos passam por aqui. A janela com tela é destruída DENTRO
-        do laço (o WebView e o contexto de GL dele); o `Gtk.main_quit` solto deixava a janela viva
-        até o fim do intérprete, onde a placa NVIDIA estoura o prazo do sinal.
-        """
         if self.oculta:
             self.anotar_o_fim(motivo)
             Gtk.main_quit()
@@ -1354,7 +1142,6 @@ class JanelaDaAba:
             self.janela.close()
 
     def _gesto_da_barra(self, _botao: Any, gesto: str) -> None:
-        """Minimizar, maximizar/restaurar ou fechar, pelos botões desta casa."""
         if gesto == "fechar":
             self.fechar()
         elif gesto == "minimizar":
@@ -1366,7 +1153,6 @@ class JanelaDaAba:
                 self.janela.maximize()
 
     def _repintar_a_decoracao(self) -> bool:
-        """O gesto que um screenshot fazia de graça."""
         self.janela.queue_resize()
         barra = self.janela.get_titlebar()
         if barra is not None:
@@ -1380,7 +1166,6 @@ class JanelaDaAba:
         return False
 
     def pintou(self) -> None:
-        """A página desta carga pintou: o giratório da espera sai."""
         if self.giro is not None:
             self.giro.soltar()
 
@@ -1393,8 +1178,6 @@ class JanelaDaAba:
         self._confirmar_a_pagina()
 
     def _confirmar_a_pagina(self) -> None:
-        """Quem diz que a carga deu certo é a PÁGINA, não o evento nem o URI."""
-
         def respondeu(resposta: str | None, erro: Exception | None) -> None:
             if erro is not None:
                 self._morrer(f"a página não respondeu: {erro}")
@@ -1423,7 +1206,6 @@ class JanelaDaAba:
         return decidir_a_politica(decisao, tipo, self.arquivo.parent)
 
     def _morreu_a_pagina(self, _view: Any, motivo: Any) -> None:
-        """O processo web do WebKit terminou. A janela RECARREGA — e diz."""
         nome = getattr(motivo, "value_nick", None) or str(motivo)
         self.mortes.append(str(nome))
         self.na_aba = False
@@ -1447,7 +1229,6 @@ class JanelaDaAba:
         GLib.timeout_add(MS_ANTES_DE_RECARREGAR, self._recarregar)
 
     def _recarregar(self) -> bool:
-        """Traz a página de volta. ``load_uri`` quando nunca houve carga boa."""
         print(f"[página morreu] recarregando ({self.recargas}/{RECARGAS_SEGUIDAS})",
               file=sys.stderr)
         if self.primeira_carga:
@@ -1457,7 +1238,6 @@ class JanelaDaAba:
         return False
 
     def _saiu_da_aba(self, titulo: str) -> None:
-        """O usuário clicou na tira. Isso é LEGÍTIMO, e matar a janela por isso é bug."""
         if not self.na_aba:
             return
         self.na_aba = False
@@ -1474,21 +1254,8 @@ class JanelaDaAba:
         print(f"ERRO DE CARGA: {motivo}", file=sys.stderr)
         self.fechar(f"a carga falhou ({motivo})")
 
-    def agendar_saida(self, segundos: float, antes: Callable[[], None] | None = None) -> None:
-        """Fecha a janela daqui a N segundos, pelo `fechar`. ``0`` (ou menos) não agenda nada."""
-        if segundos <= 0:
-            return
-
-        def sair() -> bool:
-            if antes is not None:
-                antes()
-            self.fechar(f"o prazo de {segundos:g} s acabou")
-            return False
-
-        GLib.timeout_add(int(segundos * 1000), sair)
 
     def fotografar(self, destino: str) -> bool:
-        """O PNG da janela oculta. Devolve se a foto saiu."""
         if not isinstance(self.janela, Gtk.OffscreenWindow):
             print("foto: só a janela OCULTA se fotografa (use --oculta)", file=sys.stderr)
             return False

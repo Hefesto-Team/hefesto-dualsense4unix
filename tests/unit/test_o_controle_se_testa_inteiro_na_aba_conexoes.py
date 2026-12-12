@@ -1,22 +1,6 @@
-"""O teste do controle: as medidas que a janela da aba Conexões mostra, em funções puras.
-
-D-2409-O-HEFESTO-NUNCA-GRAVA-A-CALIBRACAO: o desvio do analógico se corrige no computador, pela
-zona morta do perfil, nunca no controle. Aqui moram as medidas (o repouso do analógico e a zona
-morta que o cobre, o curso do gatilho, os botões vistos) e o conselho do firmware, que só o
-doctor diz: a janela mostra a versão lida e nada mais.
-
-A janela «Testar o controle» (desenho A de 19/11/2026) acumula o `inputs` do controle escolhido
-a cada tique: o repouso dos 3 primeiros segundos, o curso dos gatilhos, os botões e os dedos.
-
-AS MORDIDAS: trocar o limiar do desvio, zerar a proposta, tirar a margem ou trocar o limite do
-firmware reprova uma destas réguas; deixar o repouso crescer depois dos 3 s, responder zero
-onde não se leu ou gravar o número do clique reprova as da janela.
-"""
 from __future__ import annotations
 
 import math
-import pathlib
-import re
 from typing import Any
 
 import pytest
@@ -32,7 +16,6 @@ DECISAO = "D-2409-O-HEFESTO-NUNCA-GRAVA-A-CALIBRACAO"
 
 
 def _repouso_a(bytes_de_desvio: int, n: int = 60) -> list[tuple[int, int]]:
-    """Amostras de um analógico solto que descansa alguns bytes longe do centro, no eixo x."""
     return [(curva.CENTRO + bytes_de_desvio, curva.CENTRO)] * n
 
 
@@ -120,7 +103,6 @@ def test_o_doctor_diz_o_mesmo_conselho_do_teste() -> None:
 
 P1 = "aa:bb:cc:00:00:01"
 P2 = "aa:bb:cc:00:00:02"
-MOCKUP = pathlib.Path(__file__).resolve().parents[2] / "mockup" / "08-conexoes.html"
 
 
 @pytest.fixture
@@ -327,26 +309,6 @@ def test_a_ficha_copiada_nao_leva_o_endereco(a08: Any, monkeypatch: pytest.Monke
     assert copiado and "Starlight Blue" in copiado[0]
     assert "Analógico esquerdo: Desvio de 6%" in copiado[0]
     assert "aa:bb:cc" not in copiado[0].lower() and "aabbcc" not in copiado[0].lower()
-
-
-def test_o_desenho_tem_o_diagnostico_nos_quatro_cartoes_e_a_janela_do_teste() -> None:
-    pagina = MOCKUP.read_text(encoding="utf-8")
-    assert pagina.count('data-gesto="testar-controle"') == 1, "só o «Testar à mão» do Diagnóstico"
-    assert pagina.count('data-gesto="diagnostico"') == 4, "o botão do pé do cartão, em cada um"
-    assert ">Testar o controle</a>" not in pagina, "a linha «Teste» do cartão saiu"
-    assert pagina.count('id="testar-controle"') == 1
-    for campo in ("teste-quem", "teste-lista", "teste-brilho", "teste-desenho"):
-        assert f'data-campo="{campo}"' in pagina, campo
-    janela = pagina[pagina.index('id="testar-controle"'):]
-    janela = janela[:janela.index("</div></div>\n")]
-    da_janela = re.findall(r'\sid="([^"]+)"', janela)
-    todos = re.findall(r'\sid="([^"]+)"', pagina)
-    assert da_janela and all(i.startswith("tc-") for i in da_janela)
-    assert not [i for i in da_janela if todos.count(i) > 1]
-    assert "acionador-botao" not in janela
-    comeco = janela.index('data-campo="teste-lista"')
-    lista = janela[comeco:janela.index('data-gesto="teste-copiar"')]
-    assert "Alto-falante" not in lista and "Microfone" not in lista
 
 
 def test_a_leitura_torta_nao_entra_na_medida(a08: Any) -> None:

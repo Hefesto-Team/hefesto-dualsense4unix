@@ -3,7 +3,7 @@
 Até a 1.6.8, a do Pop!_OS 24.04, o PipeWire deixa preso para sempre o cliente
 que faz bind num metadata enquanto o WirePlumber sai. A Steam roda
 `wpctl settings`, o `wpctl` não sai, e a Steam não fecha
-([o estudo](../protocol/o-wpctl-pendurado-pelo-metadata.md)). O upstream curou
+(o estudo). O upstream curou
 na 1.6.9. O Hefesto oferece o PipeWire 1.6.11 e o WirePlumber 0.5.19, as
 estáveis mais novas (a 1.6.x que o `BASELINE` diz), com o empacotamento do Pop. O `hefesto-dualsense4unix doctor`
 manda para cá quando o PipeWire de um Pop!_OS 24.04 está abaixo da 1.6.9; em

@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""O `gh api` de mentira: um repositório falso em JSON, e a API real recusa o que a real recusa.
-
-Cada recusa daqui copia uma medida da API de verdade (a descrição OpenAPI e o esquema do GraphQL
-públicos do GitHub, lidos em 06/10/2026): o dublê não é mais frouxo que o servidor.
-
-Fala duas línguas: `gh api -i -X MÉTODO caminho` (a API) e `gh release view|create|upload|edit|delete` (a
-release). A release imutável recusa o que a do GitHub recusa: arquivo novo ou trocado numa versão já
-publicada, e a tag de uma versão que já foi publicada com a imutável ligada nunca mais volta a ser release,
-nem depois de a release ser apagada (documentação de «immutable releases», lida em 06/10/2026).
-"""
 import hashlib, json, os, re, sys
 from urllib.parse import unquote
 
@@ -198,7 +188,6 @@ for padrao, status in st.get("negar", {}).items():
 
 
 def pagina(lista):
-    """A paginação da API: per_page e page vêm na consulta."""
     q = dict(p.partition("=")[::2] for p in consulta.split("&") if p)
     por, pag = int(q.get("per_page", 30)), int(q.get("page", 1))
     return lista[(pag - 1) * por: pag * por]
@@ -632,8 +621,6 @@ if mv and metodo == "GET":
 
 
 def quem_pode_passar(ruleset):
-    """Como o GitHub: quem está na lista de exceção do ruleset (o papel de administrador, no arquivo
-    da casa) passa por TODAS as regras dele; o papel vem das permissões do repositório."""
     papel = st["colaboradores"].get(st["user"], "none")
     for b in ruleset.get("bypass_actors", []):
         if b.get("actor_type") == "RepositoryRole" and b.get("actor_id") == 5 and papel == "admin":
@@ -642,7 +629,6 @@ def quem_pode_passar(ruleset):
 
 
 def violacoes_do_avanco(ramo, antigo, novo, forcado):
-    """As regras ativas dos rulesets que miram o ramo e que o avanço fere, ruleset a ruleset."""
     commits = st["commits"]
     novos, atual = [], novo
     while atual and atual != antigo and atual in commits:
@@ -743,7 +729,6 @@ def marco_de(numero):
 
 
 def garantir_rotulos(nomes):
-    """Como o GitHub: rótulo que não existe é CRIADO calado, com a cor de fábrica (a casa nunca quer isso)."""
     for n in nomes:
         if not any(x["name"].lower() == n.lower() for x in st["labels"]):
             st["labels"].append({"id": novo_id(), "name": n, "color": "ededed", "description": None})

@@ -1,4 +1,3 @@
-"""Partida do IpcServer do daemon (a parada mora na lista de `subsystems/__init__.py`)."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
@@ -13,7 +12,6 @@ logger = get_logger(__name__)
 
 
 async def start_ipc(daemon: DaemonProtocol) -> None:
-    """Função utilitária: inicia o IpcServer usando o Daemon diretamente."""
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
     from hefesto_dualsense4unix.profiles.manager import gerente_do_daemon
 
@@ -29,12 +27,6 @@ async def start_ipc(daemon: DaemonProtocol) -> None:
 
 
 def _o_hub_vigia_desde_o_arranque(servidor: Any) -> None:
-    """O hub de sensores vigia desde o arranque, com a interface fechada.
-
-    Sem ele, o touchpad Desligado do perfil e o grab do jogo com máscara DualSense esperariam
-    alguém abrir a tela ou rotear o giro: ninguém chamaria o ``reconciliar`` que vê o jogo.
-    O modo FAKE (testes, CI) não abre os nós de verdade.
-    """
     if fake_mode_enabled():
         return
     garantir = getattr(servidor, "_garantir_sensor_hub", None)

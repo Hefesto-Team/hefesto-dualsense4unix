@@ -175,6 +175,6 @@ Instalação concluída.
   - Para conferir uinput:    ls -l /dev/uinput
 
 Se estiver em distro sem systemd-logind (Alpine/Void/Gentoo OpenRC):
-este setup não funciona. Ver docs/adr/009-systemd-logind-scope.md.
+este setup não funciona. Ver docs/usage/instalacao.md.
 
 EOF

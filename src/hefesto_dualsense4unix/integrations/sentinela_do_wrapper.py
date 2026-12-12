@@ -1,112 +1,3 @@
-"""Sentinela do wrapper de launch: o produto percebe quando a Steam o apaga.
-
-SENTINELA-WRAPPER-01 — 16/08/2026, defeito pego AO VIVO.
-
-O QUE ACONTECEU
----------------
-Um jogo funcionou no CABO. No Bluetooth, no início
-travou alguns inputs e logo em seguida o controle deixou de ser reconhecido
-no jogo, enquanto o perfil do jogo seguia ativo no controle, com tudo
-funcionando fora do jogo.
-
-O daemon estava SAUDÁVEL o tempo todo — vpad P1 com os quatro nós, grab retido
-(`grab=True ok=True state=held`), `launch_env/steam_app_9900040.env`
-materializado com o conteúdo certo. Ele fez a parte dele. O arquivo nunca foi
-lido, **porque quem o lê é o wrapper, e o wrapper não rodou**.
-
-As Opções de Inicialização do jogo eram::
-
-    VKD3D_CONFIG=no_upload_hvv %command%
-
-e as dos outros SESSENTA jogos do usuário eram a chamada do `hefesto-launch`. A
-Steam guarda **UMA linha por jogo**: quando o `VKD3D_CONFIG` foi posto (quase
-certo que para curar o crash de 14/08), ele SUBSTITUIU o wrapper. Ninguém
-percebeu, porque a Steam não avisa e o campo aceita qualquer texto.
-
-A cadeia do estrago, medida no `/proc` do jogo rodando:
-
-1. o wrapper não rodou ⇒ `PROTON_DISABLE_HIDRAW` no ambiente do jogo: **zero**
-   (só o Hefesto escreve essa variável);
-2. o `SDL_GAMECONTROLLER_IGNORE_DEVICES` que chegou ao jogo não era o nosso —
-   era a lista gigante da própria Steam;
-3. e dentro da lista está `0x054c/0x0df2`, o PID do NOSSO vpad, ao lado do
-   `0x054c/0x0ce6`, o do físico: o jogo foi instruído a ignorar OS DOIS;
-4. resultado: `event21` (o vpad) — ninguém abriu; `event25` (o físico) — a
-   Steam abriu. O jogo ficou sem nenhum. No cabo funcionava porque ali ele
-   alcança o aparelho por outro caminho.
-
-O modo de falha é o mais confuso que existe: o controle continua vivo, a luz
-acesa, o perfil aplicado — e só o JOGO não enxerga. Sem esta sentinela, o
-único jeito de descobrir é perder uma noite de jogo.
-
-O QUE ESTE MÓDULO FAZ, em três camadas independentes
-----------------------------------------------------
-1. **DETECTAR** (`censo_do_wrapper`) — quais jogos da biblioteca têm a chamada
-   do wrapper e quais não têm, a qualquer momento. O `localconfig.vdf` é
-   legível com a Steam aberta; só a ESCRITA é que não pode.
-2. **AVISAR** (`frase_do_aviso`) — a frase pronta, com o NOME do jogo, para a
-   GUI e para o doctor. Diagnóstico que não chega na tela não existe.
-   **E EM DUAS FORMAS desde 06/09/2026** (decisão 10-Q5): a inteira, que vai
-   ao toast da GTK e ao corpo do cartão da Steam, e a `frase_do_aviso_curta`,
-   sem o `AVISO_DA_REGRESSAO`, para a tira de duas linhas da aba Perfis. As duas
-   saem de `_frase_do_aviso` — uma redação só, e a diferença numa constante.
-3. **REPARAR** (`reparar_ou_adiar`) — repõe o wrapper PRESERVANDO o que já
-   estava na linha, ou ADIA dizendo por quê.
-
-A COMPOSIÇÃO QUE PRESERVA A LINHA DO USUÁRIO (medida, não suposta)
--------------------------------------------------------------
-O reparo do jogo tem de manter o wrapper **e** o `VKD3D_CONFIG` — soltar
-um dos dois troca um defeito por outro. A linha que o `migrate_value` já emite
-faz exatamente isso::
-
-    sh -c 'W="$HOME/…/hefesto-launch"; [ -x "$W" ] && exec "$W" "$@";
-        exec env "$@"' hefesto-launch VKD3D_CONFIG=no_upload_hvv %command%
-
-e funciona porque o wrapper termina em ``exec env "$@"``: o
-`VKD3D_CONFIG=no_upload_hvv` chega como argumento do `env(1)`, que o trata
-como assignment. Executado de verdade em 16/08/2026, com wrapper de mentira e
-jogo de mentira, o jogo recebeu as três variáveis (`VKD3D_CONFIG`,
-`PROTON_DISABLE_HIDRAW`, `SDL_GAMECONTROLLER_IGNORE_DEVICES`) e os argumentos
-originais intactos; com o wrapper AUSENTE, recebeu o `VKD3D_CONFIG` e abriu do
-mesmo jeito. **Não é preciso — nem se deve — intercalar um `env` extra antes
-do `VKD3D_CONFIG`**: a composição de duas camadas já é a certa, e é a mesma
-que os outros 60 jogos usam. Inventar uma segunda forma de escrever a linha
-quebraria a idempotência (o `atalho_no_lugar` deixaria de casar) —
-e com a idempotência, 60 jogos de uma vez.
-
-AS QUATRO PERGUNTAS DO DESENHO, e a resposta de cada uma
---------------------------------------------------------
-- **"E se o usuário tirar o wrapper DE PROPÓSITO?"** — Intenção nunca é inferida. A
-  única voz que conta é o `jogos_sem_wrapper.txt` (`marcar_jogo_sem_wrapper`,
-  um clique na GUI): esses jogos somem do aviso E do reparo, inclusive do
-  passo sem flag do install. Uma linha que sumiu sozinha é sempre tratada como
-  estrago — a Steam sobrescreve sem avisar, e é o caso comum.
-- **"E se a Steam puser LaunchOptions sozinha num jogo novo?"** — O registro
-  (`wrapper-visto.json`) guarda os appids que JÁ foram vistos com o wrapper.
-  Jogo que nunca esteve lá é ``novo``; jogo que estava e sumiu é
-  ``regressao``. Os dois são reparados (é o que o install já faz com todo
-  mundo), mas só a regressão ganha a frase *"parou de funcionar"* — que é a
-  informação que o usuário não tinha.
-- **"O reparo é idempotente?"** — Sim, e não por promessa: ele delega ao
-  `apply_wrapper_to_all_games`, cujo gate `atalho_no_lugar` pula quem
-  já tem. Rodar dez vezes é igual a rodar uma.
-- **"Há backup?"** — Sim, o mesmo do caminho em massa: um
-  `.bak.hefesto-launch-<ts>` ao lado de cada vdf tocado, antes de escrever,
-  com `tmp` + `replace`. O `localconfig.vdf` guarda a biblioteca inteira do usuário.
-
-A STEAM ABERTA
---------------
-A Steam regrava o `localconfig.vdf` ao sair e **engole** qualquer edição feita
-por baixo. O reparo por isso detecta e ADIA (`adiado_steam_aberta`), e com um
-JOGO aberto adia antes mesmo disso (`adiado_jogo_aberto` — fechar a Steam ali
-mataria o jogo). Não há marcador de pendência em disco de propósito: o censo é
-uma leitura de arquivo, então basta rodá-lo de novo depois. Estado guardado
-sobre um vdf que muda sozinho envelheceria errado — e mentir sobre isso é o
-que esta sentinela existe para não fazer.
-
-Módulo 100% stdlib, como os vizinhos `steam_launch_options` e `proton_pin`: o
-`doctor.sh` o roda com o `python3` do sistema, sem venv.
-"""
 from __future__ import annotations
 
 import argparse
@@ -188,8 +79,6 @@ REPARO_ERRO = "erro"
 
 @dataclass(frozen=True)
 class JogoSemWrapper:
-    """Um jogo cuja linha de Opções de Inicialização não chama o wrapper."""
-
     appid: str
     rotulo: str
     opcoes: str | None
@@ -199,8 +88,6 @@ class JogoSemWrapper:
 
 @dataclass(frozen=True)
 class Censo:
-    """Fotografia read-only do estado do wrapper na biblioteca inteira."""
-
     com_wrapper: list[str] = field(default_factory=list)
     faltantes: list[JogoSemWrapper] = field(default_factory=list)
     recusados: list[str] = field(default_factory=list)
@@ -213,26 +100,21 @@ class Censo:
 
     @property
     def regressoes(self) -> list[JogoSemWrapper]:
-        """Os que TINHAM o wrapper e perderam — o defeito confuso do jogo."""
         return [j for j in self.faltantes if j.motivo == MOTIVO_REGRESSAO]
 
     @property
     def novos(self) -> list[JogoSemWrapper]:
-        """Os que nunca tiveram — jogo novo, ou biblioteca nunca aplicada."""
         return [j for j in self.faltantes if j.motivo == MOTIVO_NOVO]
 
     @property
     def intocaveis(self) -> list[JogoSemWrapper]:
-        """Linhas que carregam o nosso par numa forma que não sei desmontar."""
         return [j for j in self.faltantes if j.motivo == MOTIVO_ESTENDIDO]
 
     @property
     def reparaveis(self) -> list[JogoSemWrapper]:
-        """O que o `reparar_ou_adiar` de fato consegue consertar sozinho."""
         return [j for j in self.faltantes if j.motivo != MOTIVO_ESTENDIDO]
 
     def como_dicionario(self) -> dict[str, object]:
-        """Forma JSON — é o que o `doctor.sh` consome (`--censo`)."""
         return {
             "com_wrapper": list(self.com_wrapper),
             "faltantes": [
@@ -255,7 +137,6 @@ class Censo:
 
 
 def caminho_do_registro(home: Path | None = None) -> Path:
-    """`~/.local/state/hefesto-dualsense4unix/wrapper-visto.json` (XDG)."""
     base = home or Path.home()
     xdg = os.environ.get("XDG_STATE_HOME", "").strip()
     state_home = Path(xdg) if xdg and home is None else base / ".local/state"
@@ -263,7 +144,6 @@ def caminho_do_registro(home: Path | None = None) -> Path:
 
 
 def ler_registro(path: Path | None = None, home: Path | None = None) -> dict[str, str]:
-    """AppIDs já vistos com o wrapper → epoch da última vez. Nunca levanta."""
     destino = path if path is not None else caminho_do_registro(home)
     try:
         dados = json.loads(destino.read_text(encoding="utf-8"))
@@ -284,7 +164,6 @@ def ler_registro(path: Path | None = None, home: Path | None = None) -> dict[str
 def gravar_registro(
     appids: Sequence[str], path: Path | None = None, home: Path | None = None
 ) -> bool:
-    """Anota que estes appids foram vistos COM o wrapper. Best-effort."""
     destino = path if path is not None else caminho_do_registro(home)
     atual = ler_registro(destino)
     agora = str(int(time.time()))
@@ -318,7 +197,6 @@ def censo_do_wrapper(
     anotar: bool = True,
     instalados: Sequence[str] = (),
 ) -> Censo:
-    """Quem tem e quem não tem a chamada do wrapper. **Nunca escreve no vdf.**"""
     fora = list(recusados if recusados is not None else ler_jogos_sem_wrapper())
     fora_set = {str(a).strip() for a in fora}
     com_wrapper: list[str] = []
@@ -406,19 +284,16 @@ AVISO_DA_REGRESSAO = (
 
 
 def frase_do_aviso(censo: Censo) -> str:
-    """A frase que vai para a TELA (GUI e doctor). `""` = nada a dizer."""
     return _frase_do_aviso(censo, com_o_aviso=True)
 
 
 def frase_do_aviso_curta(censo: Censo) -> str:
-    """A MESMA notícia sem o aviso — decisão 10-Q5, 06/09/2026."""
     if not censo.regressoes:
         return ""
     return _frase_do_aviso(censo, com_o_aviso=False)
 
 
 def _frase_do_aviso(censo: Censo, *, com_o_aviso: bool) -> str:
-    """As duas formas, escritas UMA vez. Ver `frase_do_aviso`."""
     regressoes = censo.regressoes
     novos = censo.novos
     if regressoes:
@@ -448,7 +323,6 @@ def _frase_do_aviso(censo: Censo, *, com_o_aviso: bool) -> str:
 
 
 def _como_reparar(censo: Censo) -> str:
-    """O rodapé da frase: o que fazer AGORA, dado o estado da Steam."""
     if censo.jogo_aberto:
         return (
             "Vou repor assim que o jogo e a Steam fecharem — não mexo agora "
@@ -469,28 +343,6 @@ def reparar_ou_adiar(
     registro: Path | None = None,
     dry_run: bool = False,
 ) -> tuple[str, Censo, dict[str, list[dict[str, str]]] | None]:
-    """Repõe o wrapper onde ele falta, ou ADIA dizendo por quê.
-
-    Retorna ``(status, censo, resultado_do_apply | None)``. O resultado leva
-    também ``removed``: os recusados de quem o atalho saiu.
-
-    A ordem dos portões é a mesma do `main` do `steam_launch_options`, e não é
-    negociável: **jogo aberto antes de tudo** (fechar a Steam ali mataria o
-    jogo e o progresso não salvo), depois Steam aberta (a edição seria
-    engolida na saída da Steam), e só então a escrita.
-
-    O que a escrita preserva, e por quê importa aqui mais que em qualquer
-    outro lugar: o jogo precisa do wrapper **e** do `VKD3D_CONFIG` que
-    cura o crash de 14/08. Repor o wrapper jogando fora a linha do usuário trocaria
-    "o jogo não vê o controle" por "o jogo fecha sozinho", que não é conserto
-    nenhum. Quem garante isso é o `migrate_value`, com o atalho no trecho que abre o jogo.
-
-    A LISTA DE IGNORE ESTENDIDA À MÃO ENTRA NO REPARO desde 06/09/2026
-    (ONDA5-07-01): o `migrate_value` SUBTRAI o nosso par de dentro da lista
-    do usuário, e a atribuição sai inteira e volta inteira — nunca há um instante em
-    que a vírgula fique órfã. Fica de fora só o que a subtração não alcança,
-    que o censo continua reportando como intocável.
-    """
     instalados = jogos_novos_a_receber(home)
     censo = censo_do_wrapper(home, vdfs, registro=registro, instalados=instalados)
     novo_sem_bloco = bool(censo.sem_bloco)
@@ -530,8 +382,6 @@ def reparar_ou_adiar(
 
 
 def _imprimir_relatorio(censo: Censo, *, so_o_que_mudou: bool = False) -> int:
-    """O relatório do censo; ``so_o_que_mudou`` cala a contagem, o que se pulou por escolha e o
-    «nada a avisar», e deixa o erro, o jogo sem wrapper e o aviso."""
     if not so_o_que_mudou:
         print(f"[sentinela-wrapper] jogos COM o wrapper: {len(censo.com_wrapper)}")
         for vdf in censo.sandbox:

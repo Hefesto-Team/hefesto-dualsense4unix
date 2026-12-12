@@ -1,12 +1,3 @@
-"""O calor da máquina para a «Cor da temperatura» (A-LUZ-DE-AMBIENTE-E-DE-AVISO-01).
-
-Só leitura do ``/sys/class/hwmon``. Os sensores do processador e da placa de vídeo se descobrem
-pelo nome do chip, e o limite de cada um é o ``crit`` (ou o ``max``) que o próprio sensor declara,
-ou, no chip que não declara nenhum, o documentado pelo fabricante do chip: nenhum número de uma
-máquina fica no código. O calor é a fração do caminho entre o frio (uma
-constante física, a temperatura de um quarto) e esse limite, e vale o do sensor mais perto do seu.
-"""
-
 from __future__ import annotations
 
 import time
@@ -31,15 +22,12 @@ REDESCOBRIR_A_CADA_S = 30.0
 
 @dataclass(frozen=True)
 class Sensor:
-    """Um sensor de temperatura: onde ler e o limite que o próprio chip declara (em °C)."""
-
     chip: str
     entrada: Path
     limite_c: float
 
 
 def _ler_texto(caminho: Path) -> str | None:
-    """O texto de um arquivo do hwmon, sem as pontas; ``None`` se não existe ou não lê."""
     texto: str | None = None
     try:
         texto = caminho.read_text().strip()
@@ -49,7 +37,6 @@ def _ler_texto(caminho: Path) -> str | None:
 
 
 def _ler_milli(caminho: Path) -> float | None:
-    """Um valor do hwmon em milésimos de grau, em °C; ``None`` se não existe ou não lê."""
     texto = _ler_texto(caminho)
     if texto is None or not texto.lstrip("-").isdigit():
         return None
@@ -57,8 +44,6 @@ def _ler_milli(caminho: Path) -> float | None:
 
 
 def descobrir(raiz: Path = RAIZ_DO_HWMON) -> list[Sensor]:
-    """Os sensores do processador e da placa de vídeo com limite: o ``crit`` ou o ``max`` que o
-    sensor declara, ou o documentado do chip que não declara nenhum."""
     achados: list[Sensor] = []
     try:
         pastas = sorted(raiz.glob("hwmon*"))
@@ -82,7 +67,6 @@ def descobrir(raiz: Path = RAIZ_DO_HWMON) -> list[Sensor]:
 
 
 def calor_dos(sensores: list[Sensor]) -> float | None:
-    """A maior fração (0 a 1) entre os sensores que leem; ``None`` se nenhum lê."""
     fracoes: list[float] = []
     for sensor in sensores:
         graus = _ler_milli(sensor.entrada)
@@ -93,13 +77,10 @@ def calor_dos(sensores: list[Sensor]) -> float | None:
 
 
 def calor_da_maquina(raiz: Path = RAIZ_DO_HWMON) -> float | None:
-    """O calor de agora, sem guardar nada; ``None`` sem nenhum sensor com limite."""
     return calor_dos(descobrir(raiz))
 
 
 class LeitorDoCalor:
-    """O calor com cache: lê a cada ``VALIDADE_S`` e redescobre os sensores de vez em quando."""
-
     def __init__(
         self,
         raiz: Path = RAIZ_DO_HWMON,

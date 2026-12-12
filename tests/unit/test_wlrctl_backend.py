@@ -1,8 +1,3 @@
-"""Testes do `WlrctlBackend` (BUG-COSMIC-WLR-BACKEND-REGRESSION-01 e a janela Wayland nativa).
-
-D-2811-A-JANELA-WAYLAND-NATIVA-SE-LE-EM-TODO-COMPOSITOR: o `wlrctl` 0.2.2 responde em texto
-(`app_id: título`, filtro `state:active`), e o backend recua com teto quando ele cala.
-"""
 from __future__ import annotations
 
 import subprocess
@@ -18,8 +13,6 @@ from hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel import (
 
 
 class TestWlrctlBackendInit:
-    """Detecção de presença do binário `wlrctl` no init."""
-
     def test_bin_ausente_marca_unavailable(self) -> None:
         with patch(
             "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.shutil.which",
@@ -52,7 +45,6 @@ class TestWlrctlBackendInit:
 
 
 def _make_backend_available() -> WlrctlBackend:
-    """Cria backend com `_available=True` independente do PATH real."""
     with patch(
         "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.shutil.which",
         return_value="/usr/bin/wlrctl",
@@ -73,14 +65,7 @@ def _resultado(stdout: str, rc: int = 0, stderr: str = "") -> MagicMock:
 
 
 class TestWlrctlBackendParsing:
-    """A saída em texto de `wlrctl toplevel list state:active`: uma linha `app_id: título`.
-
-    O wlrctl 0.2.2 (o do apt) não tem `--json` nem `--state`: o filtro é o `state:active` do
-    matchspec e cada janela sai como `app_id: título`.
-    """
-
     def test_o_pedido_e_o_matchspec_de_estado_ativo_sem_json(self) -> None:
-        """MORDIDA: devolva o `--json --state activated` ao pedido e o wlrctl 0.2.2 o recusa."""
         backend = _make_backend_available()
 
         with patch(_RODAR, return_value=_resultado("firefox: Mozilla Firefox\n")) as rodar:
@@ -120,7 +105,6 @@ class TestWlrctlBackendParsing:
         assert info is not None and info.app_id == "steam"
 
     def test_o_json_de_antes_nao_e_a_saida_da_ferramenta(self) -> None:
-        """A saída que o wlrctl 0.2.2 não produz (JSON) não vira janela inventada."""
         backend = _make_backend_available()
 
         with patch(_RODAR, return_value=_resultado('[{"app_id": "firefox", "title": "X"}]')):
@@ -129,7 +113,6 @@ class TestWlrctlBackendParsing:
         assert info is None or info.app_id != "firefox"
 
     def test_stdout_vazio_retorna_none_sem_recuar(self) -> None:
-        """Nenhuma janela ativa não é falha: o próximo tique pergunta de novo."""
         backend = _make_backend_available()
 
         with patch(_RODAR, return_value=_resultado("   \n  ")) as rodar:
@@ -151,10 +134,7 @@ class TestWlrctlBackendParsing:
 
 
 class TestWlrctlRecuaQuandoFalha:
-    """O rc diferente de zero repetido recua, com teto, em vez de um processo por tique."""
-
     def test_em_falha_as_execucoes_caem_de_uma_a_cada_meio_segundo_para_o_teto(self) -> None:
-        """MORDIDA: tire o `_recuar()` do rc diferente de zero e o processo nasce em todo tique."""
         backend = _make_backend_available()
         agora = [1000.0]
 
@@ -214,8 +194,6 @@ class TestWlrctlRecuaQuandoFalha:
 
 
 class TestWlrctlBackendErrosSubprocess:
-    """Erros transientes do subprocess: timeout, returncode, FileNotFoundError."""
-
     def test_timeout_retorna_none(self) -> None:
         backend = _make_backend_available()
         with patch(
@@ -226,7 +204,6 @@ class TestWlrctlBackendErrosSubprocess:
         assert info is None
 
     def test_file_not_found_marca_indisponivel(self) -> None:
-        """Se wlrctl some entre init e chamada, marca _available=False."""
         backend = _make_backend_available()
         assert backend._available is True
 
@@ -265,8 +242,6 @@ class TestWlrctlBackendErrosSubprocess:
 
 
 class TestWlrctlProtocoloNaoSuportado:
-    """FEAT-WINDOW-DETECT-DIAG-01: compositor sem o protocolo wlr (COSMIC)."""
-
     def _fake_result(self, rc: int) -> MagicMock:
         fake = MagicMock(spec=subprocess.CompletedProcess)
         fake.returncode = rc
@@ -289,7 +264,6 @@ class TestWlrctlProtocoloNaoSuportado:
         assert backend.protocol_unsupported is True
 
     def test_apos_deteccao_nao_chama_mais_subprocess(self) -> None:
-        """Indisponível permanente: o retry a 2 Hz não re-executa o binário."""
         backend = _make_backend_available()
 
         with patch(
@@ -303,7 +277,6 @@ class TestWlrctlProtocoloNaoSuportado:
         assert mock_run.call_count == 1
 
     def test_stderr_generico_nao_marca_protocolo(self) -> None:
-        """Erro comum (sem o marcador) segue transiente — não desliga o backend."""
         backend = _make_backend_available()
 
         fake = MagicMock(spec=subprocess.CompletedProcess)
@@ -322,7 +295,6 @@ class TestWlrctlProtocoloNaoSuportado:
         assert backend.protocol_unsupported is False
 
     def test_bin_ausente_nao_e_protocolo_nao_suportado(self) -> None:
-        """Diagnóstico distingue 'binário ausente' de 'compositor sem protocolo'."""
         with patch(
             "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.shutil.which",
             return_value=None,

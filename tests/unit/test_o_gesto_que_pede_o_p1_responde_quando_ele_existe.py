@@ -1,21 +1,3 @@
-"""O-GESTO-QUE-PEDE-O-P1-RESPONDE-QUANDO-ELE-EXISTE-01 — o desfecho de verdade.
-
-O ensaio é o do P1 que nasce pelo fio (o `Daemon` real, o `CoopManager` real, o fio de
-nascimento e o broker de mentira que o tique solta), com o P1 dono de um endereço forjado,
-para que a máscara dele se escolha. Três pontas, provadas pela ordem dos eventos:
-
-1. o `gamepad.mask.set` responde depois do pad, e o
-   perfil só recebe o modo que ficou de pé;
-2. o pedido igual em voo se junta ao primeiro, e o que segue o pad roda uma vez, depois;
-3. o teto da interface dos dois métodos sai do prazo do daemon, de uma constante só.
-
-Nenhum endereço real: faixa forjada ``aa:bb:cc`` com os octetos 4 e 5 zerados.
-
-NOTA DATADA, 27/10/2026 (O-MODO-UNICO-VALE-PARA-TODOS-OS-CONTROLES-01): a máscara é o
-modo único. Saíram o registro por aparelho e a escolha que esperava no registro enquanto
-outro P1 nascia; o que se mede é o par que o perfil recebe pelo escritor único.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -35,7 +17,7 @@ from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
 from hefesto_dualsense4unix.daemon.subsystems import hotkey
 from hefesto_dualsense4unix.integrations import virtual_pad as vp
 from hefesto_dualsense4unix.utils import xdg_paths
-from tests.unit.test_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import (
+from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import (  # noqa: F401
     _GUARDA_S,
     _PEDIDO,
     _TIQUE_S,
@@ -49,7 +31,6 @@ from tests.unit.test_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento imp
     mesa,
 )
 
-__all__ = ["mesa"]
 
 _P1 = "aabbcc000001"
 _PEDIDAS = ("xbox", "nintendo")
@@ -57,19 +38,16 @@ _PEDIDAS = ("xbox", "nintendo")
 
 @pytest.fixture(autouse=True)
 def _lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """O `config_dir` num diretório de mentira, novo a cada teste."""
     monkeypatch.setattr(xdg_paths, "config_dir", lambda ensure=False: tmp_path)
     yield
 
 
 @pytest.fixture
 def ensaio(mesa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
-    """A mesa do fio com o P1 dono de `_P1`, de pé num pad DualSense velho."""
     monkeypatch.setattr(mesa.daemon.controller, "primary_uniq", _P1, raising=False)
     original = vp.make_virtual_pad
 
     def _fabrica(flavor: Any, **kwargs: Any) -> Any:
-        """O P1 (o dono de `_P1`) espera o broker de mentira e veste a máscara efetiva."""
         if kwargs.get("identity") == _P1:
             flavor = em.mascara_efetiva(_P1, flavor)
             kwargs = {**kwargs, "identity": None}
@@ -95,7 +73,6 @@ def ensaio(mesa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> SimpleName
 
 
 def _o_p1_novo(b: SimpleNamespace) -> Any:
-    """O pad que o broker de mentira entregou ao P1, já instalado, ou ``None``."""
     novo = b.m.estado.pads.get("None")
     atual = b.m.daemon._gamepad_device
     return atual if atual is not None and atual is novo else None
@@ -111,7 +88,6 @@ def _mascara_pela_ipc(b: SimpleNamespace, flavor: str) -> Any:
 def test_o_modo_pela_ipc_diz_falhou_e_nao_grava(
     ensaio: SimpleNamespace, pedida: str,
 ) -> None:
-    """A fábrica do P1 demora e falha: a resposta é «falhou», e o perfil não muda."""
     ensaio.m.estado.falhar = True
     resposta = _mascara_pela_ipc(ensaio, pedida)
     _respondeu_depois_do_pad(ensaio.m)
@@ -137,7 +113,6 @@ def test_o_modo_pela_ipc_responde_depois_do_pad_vestido(
 def test_o_ps_r3_repetido_em_voo_grava_o_modo_uma_vez_depois_do_pad(
     ensaio: SimpleNamespace, ponte: str,
 ) -> None:
-    """D-2510-O-PEDIDO-IGUAL-EM-VOO-SE-JUNTA-AO-PRIMEIRO."""
     if ponte == hotkey.PONTE_DUALSENSE:
         ensaio.velho.caminho = vp.CAMINHO_XBOX
         ensaio.velho.flavor = "xbox"
@@ -158,7 +133,6 @@ def test_o_ps_r3_repetido_em_voo_grava_o_modo_uma_vez_depois_do_pad(
 
 
 def test_dois_pedidos_iguais_pela_ipc_esperam_o_mesmo_pad(ensaio: SimpleNamespace) -> None:
-    """O duplo clique: as duas respostas dizem o desfecho, e o que segue roda uma vez."""
     ensaio.m.daemon._gamepad_device = None
     ensaio.m.daemon.config.gamepad_emulation_enabled = False
     ipc = _Ipc(ensaio.m.daemon)
@@ -196,17 +170,10 @@ def test_o_teto_da_interface_e_o_prazo_do_daemon_com_folga(rota: str) -> None:
         f"espera o P1 por {prazo} s")
 
 
-
 @pytest.mark.parametrize("modo", ["gamepad", "desktop", "native"])
 def test_a_transicao_de_modo_espera_cada_passo_pelo_teto_dele(
     monkeypatch: pytest.MonkeyPatch, modo: str,
 ) -> None:
-    """O `apply_mode` (o dono da sequência) dá a cada passo o teto do método, e o
-    `gamepad.emulation.set` espera o P1 que nasce como a ponte.
-
-    Mordida: devolva o `timeout_s=MODE_IPC_TIMEOUT_S` ao `apply_mode`, e o pedido do P1
-    desiste aos 2 s, antes do prazo do daemon.
-    """
     from hefesto_dualsense4unix.app.actions import mode_transition as mt
 
     chamadas: list[tuple[str, Any]] = []

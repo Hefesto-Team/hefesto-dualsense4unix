@@ -1,11 +1,3 @@
-"""Os analógicos do jogo: zona morta, curva, sensibilidade, inversão, troca e uma mão só.
-
-Dono único e puro. O mesmo módulo serve o pad virtual do primeiro controle e o dos outros
-jogadores. O padrão é a identidade, byte a byte, de 0 a 255. Cada analógico físico é moldado
-como o aparelho o entrega (zona morta radial, curva, sensibilidade); a mira soma ali, com piso
-e calibração próprios, sem herdar a forma; só então a soma é invertida e os dois lados trocam,
-ao contrário com o gesto do ``trocar_com`` segurado.
-"""
 from __future__ import annotations
 
 import math
@@ -29,7 +21,7 @@ FAIXA_DO_GATILHO: Final = (0, 40)
 
 CAMPOS: Final[tuple[str, ...]] = (
     "zona_morta", "zona_externa", "curva", "sensibilidade", "inverter", "trocar",
-    "mao",  # (noqa-acento)
+    "mao",
     "gatilho_inicio", "gatilho_fim", "trocar_com",
 )
 TETO_DO_GESTO: Final = 2
@@ -41,8 +33,6 @@ _ATRIBUTO_DO_GESTO: Final = "_curva_do_analogico_gesto"
 
 @dataclass(frozen=True, slots=True)
 class Curva:
-    """O que vale para UM controle. Tudo em fração (0 a 1), a sensibilidade em torno de 1."""
-
     zona_interna: float = 0.0
     zona_externa: float = 0.0
     forma: str = "linear"
@@ -56,12 +46,10 @@ class Curva:
 
     @property
     def troca(self) -> bool:
-        """Os dois lados trocam de lugar: pedido ou pela mão direita."""
         return self.trocar or self.mao == "direita"
 
     @property
     def molda(self) -> bool:
-        """Algo a fazer na forma do analógico (zona morta, curva ou sensibilidade)."""
         return (
             self.zona_interna > 0 or self.zona_externa > 0
             or self.forma != "linear" or self.sensibilidade != 1.0
@@ -77,14 +65,12 @@ class Curva:
 
 
 def recusar(trocar: object, mao: object) -> str:
-    """A mão já decide a troca; pedir a troca por cima da mão é pedir duas coisas."""
     if mao and trocar:
         return f"a mão {mao} é uma predefinição que já decide a troca dos analógicos"
     return ""
 
 
 def escritos(secao: object) -> dict[str, Any]:
-    """Só o que a seção DIZ (quando a seção sabe distinguir o escrito do default)."""
     if secao is None:
         return {}
     dito = getattr(secao, "model_fields_set", None)
@@ -93,10 +79,9 @@ def escritos(secao: object) -> dict[str, Any]:
 
 
 def campos_juntos(secao: object, secao_da_peca: object = None) -> dict[str, Any]:
-    """A seção do perfil com a da peça por cima campo a campo; se a soma recusa, só a da peça."""
     da_peca_ = escritos(secao_da_peca)
     campos = {**escritos(secao), **da_peca_}
-    if recusar(campos.get("trocar"), campos.get("mao")):  # (noqa-acento)
+    if recusar(campos.get("trocar"), campos.get("mao")):
         return da_peca_
     return campos
 
@@ -108,12 +93,11 @@ def _pct(valor: object, faixa: tuple[int, int], padrao: int = 0) -> float:
 
 
 def montar(secao: object, secao_da_peca: object = None) -> Curva | None:
-    """A curva do perfil, com a da peça por cima campo a campo. ``None`` = identidade."""
     campos = campos_juntos(secao, secao_da_peca)
     if not campos:
         return None
     forma = str(campos.get("curva") or "linear")
-    mao = campos.get("mao")  # (noqa-acento)
+    mao = campos.get("mao")
     curva = Curva(
         zona_interna=_pct(campos.get("zona_morta"), FAIXA_DA_ZONA_MORTA),
         zona_externa=_pct(campos.get("zona_externa"), FAIXA_DA_ZONA_EXTERNA),
@@ -137,7 +121,6 @@ def _gesto(valor: object) -> tuple[str, ...]:
 
 
 def _forma(forma: str, t: float) -> float:
-    """A curva de 0 a 1 em 0 a 1. A precisa afina o começo, a estável o suaviza, a digital corta."""
     if forma == "precisa":
         return t * t
     if forma == "estavel":
@@ -157,7 +140,6 @@ def _para_byte(fracao: float) -> int:
 
 
 def moldar(curva: Curva, x: int, y: int) -> tuple[int, int]:
-    """Zona morta radial, curva e sensibilidade de UM analógico. Sem nada disso, a identidade."""
     if not curva.molda:
         return x, y
     fx, fy = _para_fracao(x), _para_fracao(y)
@@ -171,12 +153,10 @@ def moldar(curva: Curva, x: int, y: int) -> tuple[int, int]:
 
 
 def _invertido(valor: int) -> int:
-    """Espelha em torno do centro: o 0 vira 255 (o 256 não cabe) e o 128 fica onde está."""
     return min(2 * CENTRO - valor, 255)
 
 
 def gatilho(curva: Curva, valor: int) -> int:
-    """Zona morta de início e de fim do gatilho (0 a 255)."""
     if curva.gatilho_inicio <= 0 and curva.gatilho_fim <= 0:
         return valor
     inicio = curva.gatilho_inicio * 255.0
@@ -191,7 +171,6 @@ def gatilho(curva: Curva, valor: int) -> int:
 def inverter_e_trocar(
     curva: Curva, lx: int, ly: int, rx: int, ry: int, segurado: bool = False,
 ) -> tuple[int, int, int, int]:
-    """Inverte o que foi pedido e, por último, troca os lados (ao contrário com o gesto)."""
     if curva.inverter:
         lx = _invertido(lx) if "lx" in curva.inverter else lx
         ly = _invertido(ly) if "ly" in curva.inverter else ly
@@ -203,11 +182,6 @@ def inverter_e_trocar(
 
 
 def chave(uniq: object) -> str:
-    """A identidade do controle: só os hex, em minúsculas (a mesma do modo do botão).
-
-    O perfil guarda a peça pelos 12 hex e o laço pergunta pelo endereço com dois-pontos: sem
-    esta normalização a curva POR PEÇA nunca era achada e só valia a do perfil inteiro.
-    """
     return "".join(c for c in str(uniq or "").lower() if c in "0123456789abcdef")
 
 
@@ -216,7 +190,6 @@ def definir_ativo(
     mesa: Curva | None,
     por_peca: Mapping[str, Curva | None] | None = None,
 ) -> None:
-    """Guarda a curva ATIVA no dono (o ``StateStore``): a do perfil e a de cada controle."""
     if dono is None:
         return
     setattr(dono, _ATRIBUTO_DA_MESA, mesa)
@@ -235,7 +208,6 @@ def com_gesto(dono: object) -> bool:
 
 
 def andar_o_gesto(dono: object, uniq: object, apertados: frozenset[str], agora: float) -> None:
-    """O passo do gesto de ``uniq`` com os botões depois do modo, guardado no dono."""
     from hefesto_dualsense4unix.core import troca_do_analogico as troca
 
     curva = da_peca(dono, uniq)
@@ -270,7 +242,6 @@ def esquecer_o_gesto(dono: object, uniq: object = None) -> None:
 
 
 def da_peca(dono: object, uniq: object) -> Curva | None:
-    """A curva que vale para o controle ``uniq`` AGORA, ou ``None`` (a identidade)."""
     mapa = getattr(dono, _ATRIBUTO_POR_PECA, None)
     if isinstance(mapa, Mapping) and uniq:
         k = chave(uniq)
@@ -282,7 +253,6 @@ def da_peca(dono: object, uniq: object) -> Curva | None:
 
 
 def alguma(dono: object) -> bool:
-    """Algum controle tem curva neste perfil? Custo de dois ``getattr`` no tique."""
     mesa = getattr(dono, _ATRIBUTO_DA_MESA, None)
     if isinstance(mesa, Curva) and mesa.algum:
         return True
@@ -294,7 +264,6 @@ def alguma(dono: object) -> bool:
 def moldar_o_fisico(
     dono: object, uniq: object, lx: int, ly: int, rx: int, ry: int
 ) -> tuple[int, int, int, int]:
-    """A forma dos dois analógicos físicos do controle ``uniq``. Sem curva, intactos."""
     curva = da_peca(dono, uniq)
     if curva is None:
         return lx, ly, rx, ry
@@ -304,7 +273,6 @@ def moldar_o_fisico(
 def entregar(
     dono: object, uniq: object, lx: int, ly: int, rx: int, ry: int, l2: int, r2: int
 ) -> tuple[int, int, int, int, int, int]:
-    """A inversão, a troca e os gatilhos do controle ``uniq``. Sem curva, intactos."""
     curva = da_peca(dono, uniq)
     if curva is None:
         return lx, ly, rx, ry, l2, r2
@@ -314,13 +282,6 @@ def entregar(
 
 
 def lado_do_giro(dono: object, uniq: object, destino: str) -> str:
-    """Para que analógico o giro vai: a mão escolhida manda o olhar para o lado que sobra.
-
-    A mão esquerda anda no analógico esquerdo e o giro olha pelo direito. A mão direita troca
-    os lados DEPOIS do giro, então o giro entra no esquerdo e sai no direito, e o analógico
-    que a mão toca sai no esquerdo. Com o gesto segurado os lados trocam ao contrário, e o giro
-    entra do outro lado para sair ainda pelo da câmera. Fora de analógico, o destino não muda.
-    """
     from hefesto_dualsense4unix.core.roteador_de_movimento import (
         DESTINO_ANALOGICO_DIREITO,
         DESTINO_ANALOGICO_ESQUERDO,
@@ -346,7 +307,6 @@ BOTOES_DO_TESTE: Final[tuple[str, ...]] = (
 
 
 def desvio_do_repouso(amostras: Iterable[tuple[int, int]]) -> float | None:
-    """O raio, em % do curso, que cobre 95 % das amostras do analógico solto; sem amostra, None."""
     raios = sorted(
         math.hypot(_para_fracao(x), _para_fracao(y)) * 100.0 for x, y in amostras
     )
@@ -356,19 +316,16 @@ def desvio_do_repouso(amostras: Iterable[tuple[int, int]]) -> float | None:
 
 
 def proposta_de_zona_morta(desvio: float | None) -> int | None:
-    """A zona morta que cobre o desvio, ou None abaixo do limiar (D-2409-O-HEFESTO-NUNCA-GRAVA)."""
     if desvio is None or desvio < LIMIAR_DO_DESVIO:
         return None
     return min(math.ceil(desvio) + MARGEM_DA_ZONA_MORTA, FAIXA_DA_ZONA_MORTA[1])
 
 
 def curso_do_gatilho(amostras: Iterable[int]) -> int:
-    """O maior valor cru visto no gatilho, de 0 a 255."""
     return max((min(max(int(v), 0), GATILHO_NO_FIM) for v in amostras), default=0)
 
 
 def botoes_vistos(apertos: Iterable[Iterable[str]]) -> tuple[int, int]:
-    """Os botões do teste já apertados e o total: ``(vistos, total)``."""
     vistos: set[str] = set()
     for aperto in apertos:
         vistos.update(b for b in aperto if b in BOTOES_DO_TESTE)

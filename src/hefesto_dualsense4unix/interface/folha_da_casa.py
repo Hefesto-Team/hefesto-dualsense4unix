@@ -1,4 +1,3 @@
-"""A FOLHA DE USUÁRIO DA CASA — o CSS que o produto põe por cima das dez abas."""
 # ruff: noqa: E501
 
 from __future__ import annotations
@@ -20,12 +19,10 @@ ARQUIVO_DO_TAMANHO = "interface_escala"
 
 
 def caminho_do_tamanho() -> Path:
-    """O `interface_escala`, na mesma pasta de configuração do interruptor das correções."""
     return _vigia.caminho_do_interruptor().parent / ARQUIVO_DO_TAMANHO
 
 
 def tamanho_guardado() -> int:
-    """O percentual guardado (100, 125 ou 150). Sem arquivo, ou com outro valor: 100."""
     padrao = PERCENTUAIS_DO_TAMANHO[0]
     try:
         texto = caminho_do_tamanho().read_text(encoding="utf-8")
@@ -51,13 +48,6 @@ MIOLO_NO_PISO = VISTA_DO_DESENHO[1] - 2 * RECUO_DO_CORPO - CROMO_DA_JANELA
 
 
 def tamanho_que_cabe(escolhido: int, largura: int, altura: int) -> int:
-    """O percentual em uso: o escolhido, ou o maior que ainda põe a vista do desenho na vista da
-    janela (`largura` x `altura`, em pixels da tela). Nunca abaixo de `MENOR_QUE_CEDE`.
-
-    D-2310-O-TAMANHO-CEDE-ONDE-NAO-CABE: 150 % numa vista de 840 px rolava a 04; ali cabe 103 %.
-    D-2910-O-TAMANHO-CEDE-ABAIXO-DE-100: a janela ladrilhada em 1172x768 cortava o rodapé; ali
-    cabe 90 %, e o desenho inteiro aparece.
-    """
     piso_l, piso_a = VISTA_DO_DESENHO
     cabe = min(largura * 100 // piso_l, altura * 100 // piso_a)
     return max(MENOR_QUE_CEDE, min(int(escolhido), cabe))
@@ -95,7 +85,6 @@ _SIMPLES = re.compile(r"^[.#]?[A-Za-z][A-Za-z0-9_-]*$")
 
 
 def seletores_escondidos(folha: str | None = None) -> tuple[str, ...]:
-    """Os seletores que esta folha APAGA da tela (`display:none`)."""
     achados: list[str] = []
     for regra in _REGRA.finditer(FOLHA_DA_CASA if folha is None else folha):
         esconde = False
@@ -177,10 +166,6 @@ ID_DA_FOLHA_DO_PISO = "piso-dos-alvos"
 
 
 def com_o_piso(aba: str, doc: str) -> str:
-    """O documento com a folha do piso da `aba` (nome da página, sem `.html`) na cabeça, antes do `</head>`.
-
-    Página sem piso declarado volta como veio. Chamar duas vezes não repete a folha.
-    """
     folha = PISO_POR_PAGINA.get(aba)
     marca = f'<style id="{ID_DA_FOLHA_DO_PISO}">'
     if folha is None or marca in doc:

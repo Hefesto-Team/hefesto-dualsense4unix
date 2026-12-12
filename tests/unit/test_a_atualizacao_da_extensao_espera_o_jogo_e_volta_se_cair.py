@@ -1,23 +1,3 @@
-"""A atualização da extensão espera o jogo e volta se cair.
-
-Os repositórios são ``git init`` locais, abertos por ``file://``, num lar de mentira: nenhuma
-prova fala com a rede de fora, com o serviço nem com um jogo de verdade (a pergunta do jogo é
-um dublê injetado no supervisor).
-
-MORDIDAS (25/11/2026, executadas sobre a cura e devolvidas):
-
-- a pergunta do jogo tirada do ``atualizar_sozinha`` reprova
-  ``test_com_jogo_aberto_a_atualizacao_sozinha_espera_e_sem_jogo_abre``; feita também para a
-  extensão sem processo vivo, reprova ``test_so_a_extensao_com_processo_espera_o_jogo``;
-- a volta tirada do ``_cuidar`` reprova
-  ``test_a_versao_nova_que_cai_ao_abrir_volta_para_a_anterior``;
-- a prova tirada do ``dar_por_provada`` reprova
-  ``test_a_versao_que_ficou_estavel_nao_volta_quando_cai_depois``;
-- o aceite de antes tirado do ``voltar_para_a_anterior`` reprova
-  ``test_a_volta_devolve_o_aceite_que_valia_na_versao_guardada``; a versão provada guarda o
-  aceite de antes (29/11/2026, para o ``mod voltar``), e a limpeza devolvida ao
-  ``dar_por_provada`` reprova ``test_a_versao_provada_guarda_o_aceite_de_antes``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -59,7 +39,6 @@ def _publicar_com(origem: Path, versao: str, corpo: str) -> str:
 def test_com_jogo_aberto_a_atualizacao_sozinha_espera_e_sem_jogo_abre(
     lar: Lugares, remoto: Path
 ) -> None:
-    """D-2511-A-ATUALIZACAO-DA-EXTENSAO-ESPERA-O-JOGO-E-VOLTA-SE-CAIR: com jogo, não abre."""
     _instalar_ligada(lar, remoto, intervalo_da_atualizacao_s=0.0)
     com_jogo = [True]
     sup = _supervisor_rapido(lar, jogo_aberto=lambda: com_jogo[0])
@@ -85,7 +64,6 @@ def test_com_jogo_aberto_a_atualizacao_sozinha_espera_e_sem_jogo_abre(
 
 
 def test_so_a_extensao_com_processo_espera_o_jogo(lar: Lugares, remoto: Path) -> None:
-    """D-2511-A-ATUALIZACAO-DA-EXTENSAO-ESPERA-O-JOGO-E-VOLTA-SE-CAIR: a parada não espera."""
     _instalar_ligada(lar, remoto, ligada=False, intervalo_da_atualizacao_s=0.0)
     sup = _supervisor_rapido(lar, jogo_aberto=lambda: True)
 
@@ -106,7 +84,6 @@ def test_so_a_extensao_com_processo_espera_o_jogo(lar: Lugares, remoto: Path) ->
 def test_a_versao_nova_que_cai_ao_abrir_volta_para_a_anterior(
     lar: Lugares, remoto: Path
 ) -> None:
-    """D-2511-A-ATUALIZACAO-DA-EXTENSAO-ESPERA-O-JOGO-E-VOLTA-SE-CAIR: cai quatro, volta."""
     _instalar_ligada(lar, remoto, intervalo_da_atualizacao_s=0.2)
     antiga = ler_registro(lar.registro)["exemplo"].commit
     sup = _supervisor_rapido(lar, esperas=_ESPERAS_CURTAS, jogo_aberto=lambda: False)
@@ -139,7 +116,6 @@ def test_a_versao_nova_que_cai_ao_abrir_volta_para_a_anterior(
 def test_a_versao_que_ficou_estavel_nao_volta_quando_cai_depois(
     lar: Lugares, remoto: Path
 ) -> None:
-    """D-2511-A-ATUALIZACAO-DA-EXTENSAO-ESPERA-O-JOGO-E-VOLTA-SE-CAIR: a estável não volta."""
     _instalar_ligada(lar, remoto, intervalo_da_atualizacao_s=0.2)
     sup = _supervisor_rapido(
         lar, esperas=_ESPERAS_CURTAS, estavel_s=0.4, jogo_aberto=lambda: False)
@@ -174,7 +150,6 @@ _ACEITE_DA_NOVA = {
 def _atualizar_e_dar_o_sim_a_nova(
     lar: Lugares, remoto: Path
 ) -> tuple[dict[str, object], str]:
-    """Troca para a 0.2.0 e grava um aceite mais largo: o aceite da 0.1.0 e o commit novo."""
     _instalar_ligada(lar, remoto, ligada=False)
     antes = ler_registro(lar.registro)["exemplo"].model_dump()
     nova = _publicar(remoto, "0.2.0")
@@ -189,7 +164,6 @@ def _atualizar_e_dar_o_sim_a_nova(
 def test_a_volta_devolve_o_aceite_que_valia_na_versao_guardada(
     lar: Lugares, remoto: Path
 ) -> None:
-    """D-2511-A-ATUALIZACAO-DA-EXTENSAO-ESPERA-O-JOGO-E-VOLTA-SE-CAIR: o aceite volta junto."""
     de_antes, nova = _atualizar_e_dar_o_sim_a_nova(lar, remoto)
     assert de_antes != _ACEITE_DA_NOVA
     devolvida = instalador.voltar_para_a_anterior(lar, "exemplo", nova)
@@ -200,7 +174,6 @@ def test_a_volta_devolve_o_aceite_que_valia_na_versao_guardada(
 
 
 def test_a_versao_provada_guarda_o_aceite_de_antes(lar: Lugares, remoto: Path) -> None:
-    """D-2911-A-EXTENSAO-VOLTA-PARA-A-VERSAO-DE-ANTES: a estável o guarda, para o mod voltar."""
     _de_antes, nova = _atualizar_e_dar_o_sim_a_nova(lar, remoto)
     assert ler_registro(lar.registro)["exemplo"].aceite_anterior is not None
     instalador.dar_por_provada(lar, "exemplo", nova)
@@ -210,7 +183,6 @@ def test_a_versao_provada_guarda_o_aceite_de_antes(lar: Lugares, remoto: Path) -
 
 
 def test_a_guarda_e_uma_so_e_sai_com_a_remocao(lar: Lugares, remoto: Path) -> None:
-    """D-2511-A-ATUALIZACAO-DA-EXTENSAO-ESPERA-O-JOGO-E-VOLTA-SE-CAIR: uma só, e some."""
     _instalar_ligada(lar, remoto, ligada=False)
     primeira = ler_registro(lar.registro)["exemplo"].commit
     segunda = _publicar(remoto, "0.2.0")

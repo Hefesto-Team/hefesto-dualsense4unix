@@ -1,25 +1,3 @@
-"""A-OPCAO-DA-EXTENSAO-VALE-POR-JOGO-01: toda opção de valor simples pode valer só num jogo.
-
-O valor próprio mora em ``por-jogo.json`` ao lado do ``opcoes.json``; o padrão não se mexe. A
-cópia que a extensão lê traz o valor do jogo em cena por cima e, fora dele ou sem valor próprio,
-o padrão. O jogo é o do serviço (``jogo.identidade``), igual para P1 a P4, cabo e rádio: nenhuma
-função da camada recebe controle.
-
-Réguas:
-
-1. a camada: ``ler`` com e sem jogo, ``guardar`` por jogo sem tocar o padrão, ``ao_padrao``, a
-   recusa da chave, dos tipos que não valem por jogo e da chave de jogo torta;
-2. a cópia da extensão segue o jogo em cena (``deixar_o_em_cena``) e o supervisor a refaz a cada
-   ``jogo.identidade``;
-3. a janela: o «Para» no topo, o selo e o ↺ só na opção com valor próprio, o gesto que escolhe o
-   jogo, o que grava no jogo e o que volta ao padrão.
-
-MORDIDAS (29/11/2026, md5 conferido): ``ler`` sem o ``do_jogo`` reprova as réguas 1 e 3; o
-supervisor sem ``deixar_o_em_cena`` reprova a régua 2; o ``_guardar_a_opcao_da_modificacao`` sem o
-``jogo`` grava no padrão e reprova a régua 3; a cópia com o ``por-jogo.json`` cru, sem passar
-pelo ``do_jogo``, leva à extensão o valor fora da faixa e a chave, e reprova a régua 2.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -48,34 +26,33 @@ from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F4
 )
 
 UM, DOIS = "steam_app_1", "steam_app_2"
-FORCA = {"id": "forca", "rotulo": "Força", "tipo": "deslizante", "minimo": 0,  # (noqa-acento)
-         "maximo": 100, "passo": 1, "padrao": 33, "degraus": 20, "grupo": "Luz"}  # (noqa-acento)
-AVISO = {"id": "avisar", "rotulo": "Avisar", "tipo": "ligado", "padrao": False,  # (noqa-acento)
+FORCA = {"id": "forca", "rotulo": "Força", "tipo": "deslizante", "minimo": 0,
+         "maximo": 100, "passo": 1, "padrao": 33, "degraus": 20, "grupo": "Luz"}
+AVISO = {"id": "avisar", "rotulo": "Avisar", "tipo": "ligado", "padrao": False,
          "grupo": "Luz"}
-CHAVE = {"id": "ligada", "rotulo": "Ligada", "tipo": "ligado", "padrao": True}  # (noqa-acento)
-JOGOS = {"id": "jogos", "rotulo": "Jogos", "tipo": "jogos", "padrao": []}  # (noqa-acento)
+CHAVE = {"id": "ligada", "rotulo": "Ligada", "tipo": "ligado", "padrao": True}
+JOGOS = {"id": "jogos", "rotulo": "Jogos", "tipo": "jogos", "padrao": []}
 OPCOES = [FORCA, AVISO, CHAVE, JOGOS]
 
 
 def _manifesto(**extra: Any) -> Manifesto:
     bruto = {"id": "forca-mod", "nome": "Força", "api": ">=2,<3", "licenca": "MIT",
-             "versao": "1.0.0",  # (noqa-acento)
+             "versao": "1.0.0",
              "tipos": ["processo"], "chave": "ligada",
-             "permissoes": ["publicar:acessorios.estado"],  # (noqa-acento)
+             "permissoes": ["publicar:acessorios.estado"],
              "processo": {"executar": ["python3", "x.py"]},
-             "opcoes": OPCOES, **extra}  # (noqa-acento)
+             "opcoes": OPCOES, **extra}
     return Manifesto.model_validate(bruto)
 
 
 @pytest.fixture
 def lugares(tmp_path: pathlib.Path) -> Lugares:
-    return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
+    return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
                    registro=tmp_path / "config" / "mods.json",
                    estado=tmp_path / "run" / "mods-estado.json")
 
 
 def test_o_padrao_vale_fora_do_jogo_e_o_valor_do_jogo_vale_nele(lugares: Lugares) -> None:
-    """Prova da D-2911-A-OPCAO-DA-EXTENSAO-VALE-POR-JOGO-NOS-TIPOS-SIMPLES."""
     m = _manifesto()
     opcoes.guardar(m, "forca", 50, lugares)
     opcoes.guardar(m, "forca", 80, lugares, jogo=UM)
@@ -238,7 +215,7 @@ def test_o_para_e_o_selo_so_aparecem_com_o_que_o_desenho_mostra() -> None:
 
 
 def _opcoes_da_extensao(extra: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    return {"opcoes": [FORCA, AVISO, *(extra or [])]}  # (noqa-acento)
+    return {"opcoes": [FORCA, AVISO, *(extra or [])]}
 
 
 def _com_jogos(a07: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -246,23 +223,23 @@ def _com_jogos(a07: Any, monkeypatch: pytest.MonkeyPatch) -> None:
                         lambda: ((UM, "Jogo um"), (DOIS, "Jogo dois")))
 
 
-def _carga(a07: Any, ctx: Any, ponte: _Ponte, **o: Any) -> str:  # noqa: F811
+def _carga(a07: Any, ctx: Any, ponte: _Ponte, **o: Any) -> str:
     return exp.janela_pintada(a07.opcao_por_jogo(ctx, o, ponte)["blocos"])
 
 
-def _forca_no_disco(lar: Lugares, jogo: str | None = None) -> Any:  # noqa: F811
+def _forca_no_disco(lar: Lugares, jogo: str | None = None) -> Any:
     m = opcoes_ler_manifesto(lar)
     return opcoes.ler(m, lar, jogo)["forca"]
 
 
-def opcoes_ler_manifesto(lar: Lugares) -> Manifesto:  # noqa: F811
+def opcoes_ler_manifesto(lar: Lugares) -> Manifesto:
     from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
 
     return ler_manifesto(lar.codigo / "toque", exigir_api=False)
 
 
 def test_a_janela_escolhe_o_jogo_grava_nele_e_volta_ao_padrao(
-        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     a07, instalar, abrir = janela
     _com_jogos(a07, monkeypatch)
     instalar(**_opcoes_da_extensao())
@@ -289,7 +266,7 @@ def test_a_janela_escolhe_o_jogo_grava_nele_e_volta_ao_padrao(
 
 
 def test_com_todo_jogo_escolhido_a_janela_grava_no_padrao(
-        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     a07, instalar, abrir = janela
     _com_jogos(a07, monkeypatch)
     instalar(**_opcoes_da_extensao())
@@ -302,7 +279,7 @@ def test_com_todo_jogo_escolhido_a_janela_grava_no_padrao(
 
 
 def test_o_ao_padrao_sem_jogo_escolhido_recusa_dizendo(
-        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     a07, instalar, abrir = janela
     _com_jogos(a07, monkeypatch)
     instalar(**_opcoes_da_extensao())
@@ -313,7 +290,7 @@ def test_o_ao_padrao_sem_jogo_escolhido_recusa_dizendo(
 
 
 def test_o_jogo_sem_perfil_e_recusado_e_a_extensao_sem_opcao_por_jogo_nao_tem_para(
-        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     a07, instalar, abrir = janela
     _com_jogos(a07, monkeypatch)
     instalar(**_opcoes_da_extensao())
@@ -321,7 +298,7 @@ def test_o_jogo_sem_perfil_e_recusado_e_a_extensao_sem_opcao_por_jogo_nao_tem_pa
     abrir(ponte)
     with pytest.raises(RuntimeError, match="não tem perfil"):
         a07.opcao_por_jogo(ctx, {"valor": "steam_app_99"}, ponte)
-    lista = {"id": "ids", "rotulo": "Jogos", "tipo": "jogos", "padrao": []}  # (noqa-acento)
+    lista = {"id": "ids", "rotulo": "Jogos", "tipo": "jogos", "padrao": []}
     instalar("sem", opcoes=[lista])
     html = exp.janela_pintada(abrir(ponte, "sem")["blocos"])
     assert "opcao-por-jogo" not in html
@@ -331,7 +308,7 @@ def test_o_jogo_sem_perfil_e_recusado_e_a_extensao_sem_opcao_por_jogo_nao_tem_pa
     ("", "", True), ("", UM, True), (UM, UM, True), (UM, DOIS, False), (UM, "", False),
     (DOIS, UM, False)])
 def test_o_arrastar_so_chega_a_extensao_quando_vale_agora(
-        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,
         escolhido: str, em_cena: str, vale: bool) -> None:
     a07, instalar, abrir = janela
     _com_jogos(a07, monkeypatch)
@@ -348,7 +325,7 @@ def test_o_arrastar_so_chega_a_extensao_quando_vale_agora(
 
 
 def test_o_arrastar_com_o_jogo_em_cena_que_tem_valor_proprio_nao_mexe_na_extensao(
-        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     a07, instalar, abrir = janela
     _com_jogos(a07, monkeypatch)
     instalar(**_opcoes_da_extensao())

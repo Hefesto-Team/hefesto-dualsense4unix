@@ -1,4 +1,3 @@
-"""O exame da mesa mede o que diz medir — e não deixa o selo mentir."""
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -24,7 +23,6 @@ MAC_DE_MENTIRA = "AA:BB:CC:00:00:FF"
 
 
 def _ensaio_do_radio(tmp_path: Path, valor: str | None, *, com_conf: bool) -> dict:
-    """Monta o ensaio da checagem de energia do rádio em `tmp_path`."""
     parametro = tmp_path / "enable_autosuspend"
     if valor is not None:
         parametro.write_text(valor + "\n", encoding="utf-8")
@@ -40,7 +38,6 @@ def _ensaio_do_radio(tmp_path: Path, valor: str | None, *, com_conf: bool) -> di
 
 
 def _porta(raiz: Path, nome: str, controle: str) -> None:
-    """Cria uma porta USB de mentira, com `power/control` e `idVendor`."""
     no = raiz / nome
     (no / "power").mkdir(parents=True)
     (no / "power" / "control").write_text(controle + "\n", encoding="utf-8")
@@ -50,7 +47,6 @@ def _porta(raiz: Path, nome: str, controle: str) -> None:
 def test_energia_do_radio_fica_certa_com_o_autosuspend_desligado(
     tmp_path: Path,
 ) -> None:
-    """`enable_autosuspend=N` é o estado que o conf do Hefesto produz."""
     item = energia_do_radio(**_ensaio_do_radio(tmp_path, "N", com_conf=True))
 
     assert item.estado == ESTADO_CERTO
@@ -58,7 +54,6 @@ def test_energia_do_radio_fica_certa_com_o_autosuspend_desligado(
 
 
 def test_energia_do_radio_pede_atencao_sem_a_regra_no_lugar(tmp_path: Path) -> None:
-    """Módulo com autosuspend LIGADO e sem o conf: o rádio pode dormir."""
     item = energia_do_radio(**_ensaio_do_radio(tmp_path, "Y", com_conf=False))
 
     assert item.estado == ESTADO_ATENCAO
@@ -69,7 +64,6 @@ def test_energia_do_radio_pede_atencao_sem_a_regra_no_lugar(tmp_path: Path) -> N
 def test_energia_do_radio_avisa_que_a_regra_so_vale_no_proximo_encaixe(
     tmp_path: Path,
 ) -> None:
-    """Conf no disco e módulo com o valor antigo: a cura existe e não vale AINDA."""
     item = energia_do_radio(**_ensaio_do_radio(tmp_path, "Y", com_conf=True))
 
     assert item.estado == ESTADO_ATENCAO
@@ -77,7 +71,6 @@ def test_energia_do_radio_avisa_que_a_regra_so_vale_no_proximo_encaixe(
 
 
 def test_energia_do_radio_nao_sabe_sem_adaptador_ligado(tmp_path: Path) -> None:
-    """Sem o parâmetro no sysfs não há módulo carregado — logo, nada medido."""
     item = energia_do_radio(**_ensaio_do_radio(tmp_path, None, com_conf=True))
 
     assert item.estado == ESTADO_NAO_SEI
@@ -94,7 +87,6 @@ def test_energia_das_portas_fica_certa_com_todas_em_on(tmp_path: Path) -> None:
 
 
 def test_energia_das_portas_pede_atencao_com_uma_em_auto(tmp_path: Path) -> None:
-    """Uma porta em `auto` é queda na certa para o que estiver ali."""
     _porta(tmp_path, "1-1", "on")
     _porta(tmp_path, "1-2", "auto")
 
@@ -106,14 +98,12 @@ def test_energia_das_portas_pede_atencao_com_uma_em_auto(tmp_path: Path) -> None
 
 
 def test_energia_das_portas_nao_sabe_sem_porta_legivel(tmp_path: Path) -> None:
-    """Zero portas legíveis não é "está tudo bem": é não ter medido nada."""
     item = energia_das_portas(raiz=tmp_path / "nao-existe")
 
     assert item.estado == ESTADO_NAO_SEI
 
 
 def test_energia_das_portas_ignora_interface_usb(tmp_path: Path) -> None:
-    """`1-3:1.0` é interface, não aparelho — não tem `idVendor`."""
     _porta(tmp_path, "1-1", "on")
     interface = tmp_path / "1-1:1.0" / "power"
     interface.mkdir(parents=True)
@@ -142,7 +132,6 @@ def test_suporte_ao_controle_le_o_modulo_carregado(tmp_path: Path) -> None:
 def test_suporte_ao_controle_aceita_o_kernel_com_o_driver_embutido(
     tmp_path: Path,
 ) -> None:
-    """Driver embutido não aparece em `/proc/modules` e mesmo assim funciona."""
     embutido = tmp_path / "hid_playstation"
     embutido.mkdir()
 
@@ -154,7 +143,6 @@ def test_suporte_ao_controle_aceita_o_kernel_com_o_driver_embutido(
 
 
 def test_suporte_ao_controle_nao_confunde_prefixo(tmp_path: Path) -> None:
-    """`hid_playstation_x` não é o `hid_playstation`."""
     modulos = tmp_path / "modules"
     modulos.write_text("hid_playstation_falso 4096 0 - Live 0x0\n", encoding="utf-8")
 
@@ -168,7 +156,6 @@ def test_suporte_ao_controle_nao_confunde_prefixo(tmp_path: Path) -> None:
 def _busctl_de_mentira(
     respostas: dict[str, str | None],
 ) -> tuple[list[Sequence[str]], object]:
-    """Um `busctl` falso que devolve o que o teste mandar, e anota as chamadas."""
     chamadas: list[Sequence[str]] = []
 
     def _rodar(argumentos: Sequence[str]) -> str | None:
@@ -183,7 +170,6 @@ def _busctl_de_mentira(
 
 
 def test_pareamentos_nao_sabe_sem_a_ferramenta_e_nunca_reprova() -> None:
-    """Sem `busctl` no caminho, o exame diz que não sabe — nunca `problema`."""
     item = pareamentos(executar=lambda _argumentos: None)
 
     assert item.estado == ESTADO_NAO_SEI
@@ -191,7 +177,6 @@ def test_pareamentos_nao_sabe_sem_a_ferramenta_e_nunca_reprova() -> None:
 
 
 def test_pareamentos_sem_nenhum_dispositivo_nao_tem_meio_salvo() -> None:
-    """Árvore do BlueZ sem device: não há pareamento pela metade possível."""
     _chamadas, rodar = _busctl_de_mentira({"tree": "/\n/org\n/org/bluez\n"})
 
     item = pareamentos(executar=rodar)
@@ -200,7 +185,6 @@ def test_pareamentos_sem_nenhum_dispositivo_nao_tem_meio_salvo() -> None:
 
 
 def test_pareamentos_acha_o_pela_metade_e_nao_mostra_o_endereco() -> None:
-    """`Paired: yes` com `Bonded: no` é problema — e o MAC NÃO vai para a tela."""
     caminho = "/org/bluez/hci0/dev_" + MAC_DE_MENTIRA.replace(":", "_")
     _chamadas, rodar = _busctl_de_mentira(
         {"tree": f"/\n/org/bluez\n{caminho}\n", "Paired": "b true", "Bonded": "b false"}
@@ -227,7 +211,6 @@ def test_pareamentos_inteiro_fica_certo() -> None:
 
 
 def test_pareamentos_ignora_os_filhos_do_dispositivo_na_arvore() -> None:
-    """`.../dev_XX/sep1` é endpoint de áudio, não é controle."""
     caminho = "/org/bluez/hci0/dev_" + MAC_DE_MENTIRA.replace(":", "_")
     _chamadas, rodar = _busctl_de_mentira(
         {
@@ -244,7 +227,6 @@ def test_pareamentos_ignora_os_filhos_do_dispositivo_na_arvore() -> None:
 
 
 def test_pareamentos_nao_sabe_quando_o_bluez_nao_tem_bonded() -> None:
-    """Em BlueZ anterior ao 5.65 a propriedade `Bonded` NEM EXISTE."""
     caminho = "/org/bluez/hci0/dev_" + MAC_DE_MENTIRA.replace(":", "_")
     _chamadas, rodar = _busctl_de_mentira(
         {"tree": f"/\n{caminho}\n", "Paired": "b true", "Bonded": None}
@@ -256,8 +238,6 @@ def test_pareamentos_nao_sabe_quando_o_bluez_nao_tem_bonded() -> None:
 
 
 def test_vizinhanca_nao_sabe_quando_a_leitura_da_mesa_falha() -> None:
-    """Leitura quebrada vira "não sei", nunca verde."""
-
     def _quebrada() -> Sequence[object]:
         raise OSError("sysfs fora do ar")
 
@@ -267,7 +247,6 @@ def test_vizinhanca_nao_sabe_quando_a_leitura_da_mesa_falha() -> None:
 
 
 def test_vizinhanca_apertada_e_laranja_e_nao_vermelha() -> None:
-    """Porta vizinha ruim atrapalha e tem volta — vermelho é para o que destrói."""
     item = vizinhanca_das_portas(leitura=lambda: [("a", "b"), ("c", "d")])
 
     assert item.estado == ESTADO_ATENCAO
@@ -281,12 +260,6 @@ def test_vizinhanca_livre_fica_certa() -> None:
 
 
 def test_vizinhanca_apertada_pede_a_declaracao_quando_a_mesa_esta_vazia() -> None:
-    """T3, CONFIGURAÇÕES-FECHA-01: laranja + declaração vazia = a linha PEDE.
-
-    Mordida: comente a leitura de `altura_da_antena`/`linha_de_visada` dentro
-    de `vizinhanca_das_portas` (force `nada_declarado = True` sempre) e as duas
-    curas abaixo viram byte a byte iguais — é o que este teste reprova.
-    """
     vazio = vizinhanca_das_portas(leitura=lambda: [("a", "b")])
     declarado = vizinhanca_das_portas(
         leitura=lambda: [("a", "b")], altura_da_antena="abaixo"
@@ -298,7 +271,6 @@ def test_vizinhanca_apertada_pede_a_declaracao_quando_a_mesa_esta_vazia() -> Non
 
 
 def test_exame_repassa_a_declaracao_da_mesa_para_a_vizinhanca(tmp_path: Path) -> None:
-    """`exame()` não lê o `maquina.json` (é 100% stdlib) — só repassa."""
     itens = exame(
         leitura_da_vizinhanca=lambda: [("a", "b")],
         altura_da_antena=None,
@@ -323,7 +295,6 @@ def test_veredito_verde_so_com_tudo_certo() -> None:
 
 
 def test_um_unico_problema_derruba_o_selo_verde() -> None:
-    """A MORDIDA. Um item em `problema` derruba o topo de verde para vermelho."""
     verdes = _itens(*[ESTADO_CERTO] * 5)
     assert veredito(verdes) == ESTADO_CERTO
 
@@ -336,11 +307,6 @@ def test_uma_atencao_impede_o_verde() -> None:
 
 
 def test_um_nao_sei_tambem_impede_o_verde() -> None:
-    """"Está tudo certo" sobre uma linha não medida é a mesma mentira.
-
-    Mordida verificada em 22/08/2026: tirei `ESTADO_NAO_SEI` da escada de
-    `veredito()` e este teste reprovou com `assert 'certo' == 'nao_sei'`.
-    """
     assert veredito(_itens(ESTADO_CERTO, ESTADO_NAO_SEI)) == ESTADO_NAO_SEI
 
 
@@ -356,7 +322,6 @@ def test_exame_vazio_nao_e_verde() -> None:
 
 
 def test_o_exame_devolve_as_cinco_linhas_na_ordem_da_tela(tmp_path: Path) -> None:
-    """A ordem é a do desenho aprovado, e trocar aqui troca a tela."""
     itens = exame(
         **_radio_e_portas(tmp_path),
         executar_busctl=lambda _a: None,
@@ -373,7 +338,6 @@ def test_o_exame_devolve_as_cinco_linhas_na_ordem_da_tela(tmp_path: Path) -> Non
 
 
 def test_o_censo_carrega_o_veredito_e_sobrevive_ao_json(tmp_path: Path) -> None:
-    """A forma que o `doctor.sh` consome: itens mais o veredito, já derivado."""
     import json
 
     itens = exame(
@@ -389,7 +353,6 @@ def test_o_censo_carrega_o_veredito_e_sobrevive_ao_json(tmp_path: Path) -> None:
 
 
 def _radio_e_portas(tmp_path: Path) -> dict:
-    """Ensaio mínimo para `exame()` — todas as raízes dentro de `tmp_path`."""
     ensaio = _ensaio_do_radio(tmp_path / "radio", None, com_conf=False)
     (tmp_path / "radio").mkdir(parents=True, exist_ok=True)
     portas = tmp_path / "usb"
@@ -401,7 +364,7 @@ def _radio_e_portas(tmp_path: Path) -> dict:
         "raiz_usb": portas,
         "fontes_de_energia": tmp_path / "sem-fontes",
         "bluetooth": ensaio["bluetooth"],
-        "modulos": tmp_path / "modules-vazio",  # (noqa-acento)
+        "modulos": tmp_path / "modules-vazio",
         "diretorio_do_modulo": tmp_path / "sem-modulo",
     }
 
@@ -409,7 +372,6 @@ def _radio_e_portas(tmp_path: Path) -> dict:
 def test_com_as_raizes_injetadas_nada_do_sistema_real_e_lido(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """A proteção da foto: com ensaio falso, `/sys`, `/etc` e `/proc` ficam intactos."""
     abertos: list[str] = []
     original_texto = Path.read_text
     original_lista = Path.iterdir

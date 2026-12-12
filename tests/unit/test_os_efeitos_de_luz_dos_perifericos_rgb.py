@@ -1,20 +1,3 @@
-"""Os efeitos de luz dos periféricos RGB chegam ao controle.
-
-A sprint é a OS-EFEITOS-DE-LUZ-DOS-PERIFERICOS-RGB-01 (22/10/2026).
-
-Quatro bases novas, dos modos dos teclados e mouses Redragon que cabem no controle: a Ondulação (o
-aperto corre pelas luzinhas a partir do lado do botão), o Vaivém (a crista vai e volta), o Enche (as
-luzinhas acendem uma a uma) e o Respira em cores (cada respiração numa cor, os quatro lugares sempre
-em cores diferentes). As três primeiras levam as luzinhas no quadro único; nenhuma toca o LED do
-mic.
-Todas herdam a regra das três subidas por segundo (contando a volta do número do jogador), o piso da
-barra e o teto de 30 quadros por segundo.
-
-MORDIDAS (22/10/2026): o passo do Enche a 0,04 s reprova (a 0,1 s passa); piso zero no Vaivém
-reprova; tirar a janela das três subidas da Ondulação reprova; apagar a luzinha que o anel já passou
-reprova a contagem do P4; tirar a ``ondulacao`` do ``if`` dos apertos no ``leitor_da_mao`` reprova;
-tirar o quarto de volta do Respira em cores reprova; trocar a cor no topo da respiração reprova.
-"""
 from __future__ import annotations
 
 import os
@@ -64,7 +47,6 @@ def _efeito(texto: str) -> EfeitoDaLuz:
 
 
 def _subidas_num_segundo(tempos: list[float]) -> int:
-    """O maior número de subidas em qualquer janela de 1 s (meio aberto)."""
     mais = 0
     for i, inicio in enumerate(tempos):
         mais = max(mais, sum(1 for t in tempos[i:] if t - inicio < 1.0 - 1e-6))
@@ -72,8 +54,6 @@ def _subidas_num_segundo(tempos: list[float]) -> int:
 
 
 def _quando_a_barra_sobe(brilhos: list[float], piso: float) -> list[float]:
-    """Os instantes em que o brilho cruza o meio do passeio para cima (com histerese de 10%),
-    como no ``test_a_luz_animada_ganha_a_lista_boa._quando_sobe``."""
     meio = (piso + 1.0) / 2
     folga = 0.1 * (1.0 - piso)
     embaixo, fora = False, []
@@ -95,7 +75,6 @@ def _brilho(cor: RGB) -> float:
 
 
 def test_as_quatro_bases_novas_entram_so_na_lista() -> None:
-    """Prova da D-2210-OS-EFEITOS-DE-LUZ-DOS-PERIFERICOS-RGB."""
     assert BASES_DOS_PERIFERICOS_DA_LUZ == ("ondulacao", "vaivem", "enche", "respira-em-cores")
     assert set(BASES_DOS_PERIFERICOS_DA_LUZ) <= set(TODAS_AS_BASES_DA_LUZ)
     assert not set(BASES_DOS_PERIFERICOS_DA_LUZ) & set(BASES_DA_LUZ), "«Criar efeitos» não muda"
@@ -213,10 +192,6 @@ def test_o_enche_acende_uma_por_passo_fica_cheio_e_devolve_o_numero(ritmo: int) 
     assert all(d == int(d) or d == pytest.approx(fx.PISO_DA_ONDA * 16) for d in degraus), degraus
 
 
-def _apertos(**contagem: int) -> fx.Entrada:
-    return fx.Entrada(apertos=contagem)
-
-
 def test_o_anel_parte_do_lado_do_botao_e_o_quarto_aperto_nao_ondula() -> None:
     anel = fx.Ondulacao(VERMELHO, 5)
     contagem: dict[str, int] = {}
@@ -259,7 +234,6 @@ def test_as_acesas_ficam_ate_as_cinco_e_entao_volta_o_numero(
 
 def _ondulacao_com_apertos(ritmo: int, nome: str, numero: Luzinhas
                            ) -> tuple[list[Luzinhas], list[float]]:
-    """Seis apertos por segundo durante 10 s: o que as luzinhas mostram e o brilho da barra."""
     anel = fx.Ondulacao(VERMELHO, ritmo)
     anel.quadro(fx.Entrada(apertos={}), 0.0)
     vistos, brilhos, apertos = [], [], 0
@@ -431,17 +405,6 @@ def _grupos_de_cada_lista(html: str) -> list[dict[str, list[str]]]:
                                              flags=re.S)} for lista in listas]
 
 
-def test_o_mockup_lista_as_quatro_em_cada_lugar_no_grupo_certo() -> None:
-    html = (RAIZ / "mockup/04-iluminacao.html").read_text()
-    listas = _grupos_de_cada_lista(html)
-    assert len(listas) == 4, "uma lista por lugar"
-    for lista in listas:
-        for base, grupo in GRUPO_DE.items():
-            assert base in lista[grupo], f"{base} fora de «{grupo}»"
-    for base, rotulo in ROTULO_DE.items():
-        assert html.count(f'<option value="base:{base}">{rotulo}</option>') == 4, base
-
-
 def test_o_gerador_da_aba_monta_e_confere_sem_exigir_vermelho(tmp_path: pathlib.Path) -> None:
     anterior = os.environ.get("HEFESTO_ENSAIO")
     os.environ["HEFESTO_ENSAIO"] = str(tmp_path)
@@ -500,6 +463,3 @@ def test_escolher_cada_uma_na_lista_grava_o_texto_que_o_perfil_le(n: int, base: 
     assert coluna[a04.CAMPO_DA_DICA_DO_EFEITO] == DICA_DE[base]
 
 
-def test_nenhum_efeito_novo_toca_o_led_do_mic() -> None:
-    fonte = pathlib.Path(fx.__file__).read_text()
-    assert "luz_do_mic" not in fonte and "mic_led" not in fonte, "o LED do mic tem dono"

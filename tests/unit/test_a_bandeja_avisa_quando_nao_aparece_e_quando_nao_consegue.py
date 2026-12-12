@@ -1,9 +1,3 @@
-"""D-2511-A-BANDEJA-AVISA-QUANDO-NAO-APARECE: o ícone diz quando não aparece e quando falha.
-
-Sem hospedeiro de bandeja o aviso sai em toda sessão, com o que ligar no ambiente (o GNOME pede a
-extensão AppIndicator, e nunca fala de COSMIC). O clique num perfil não prende o menu, e a troca
-que não pegou, como o «Sair» cujo `stop` falhou, vira um aviso.
-"""
 from __future__ import annotations
 
 import subprocess
@@ -14,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tests.unit import test_o_sair_do_tray_para_o_servico as sair
+from tests.unit import apoio_o_sair_do_tray_para_o_servico as sair
 from tests.unit import test_tray_a_listinha as base
 
 gtk_de_mentira = base.gtk_de_mentira
@@ -53,10 +47,6 @@ def _sem_hospedeiro(mod: Any, monkeypatch: pytest.MonkeyPatch, desktop: str) -> 
 def test_no_gnome_sem_hospedeiro_o_aviso_manda_ligar_o_appindicator(
         gtk_de_mentira: Any, avisos: list[dict[str, Any]],
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2511-A-BANDEJA-AVISA-QUANDO-NAO-APARECE: o aviso sai em toda sessão, com o que ligar.
-
-    MORDIDA: voltar a sonda ao `if _desktop_is_cosmic()` zera o aviso do GNOME.
-    """
     tray = _sem_hospedeiro(gtk_de_mentira, monkeypatch, "GNOME")
     tray._probe_watcher_with_retries(gtk_de_mentira._WATCHER_PROBE_RETRIES - 1)
     assert len(avisos) == 1
@@ -107,7 +97,6 @@ def test_com_hospedeiro_nao_avisa_nem_larga_o_icone(
 def test_sem_certeza_de_que_o_icone_sumiu_nada_avisa_e_o_icone_fica(
         gtk_de_mentira: Any, avisos: list[dict[str, Any]],
         monkeypatch: pytest.MonkeyPatch, por_que: str) -> None:
-    """MORDIDA: o «não sei» da sonda, ou o X11 com XEmbed, lidos como «não há» largam o ícone."""
     tray = _sem_hospedeiro(gtk_de_mentira, monkeypatch, "XFCE")
     if por_que.startswith("o D-Bus"):
         monkeypatch.setattr(gtk_de_mentira, "statusnotifierwatcher_available", lambda: None)
@@ -123,10 +112,6 @@ ATRASO_DO_PAINEL_NO_LOGIN_MS = 5500
 def test_o_painel_que_nasce_segundos_depois_do_icone_nao_gera_aviso(
         gtk_de_mentira: Any, avisos: list[dict[str, Any]],
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """MORDIDA: a sonda de volta a três tentativas avisa antes de o painel do login nascer.
-
-    O atraso é o medido em 25/11/2026 numa sessão COSMIC, do autostart da bandeja ao watcher.
-    """
     tray = _sem_hospedeiro(gtk_de_mentira, monkeypatch, "COSMIC")
     relogio = [gtk_de_mentira._INDICATOR_DEFERRED_MS + gtk_de_mentira._WATCHER_PROBE_RETRY_MS]
     agenda: list[tuple[int, Any]] = []
@@ -144,13 +129,11 @@ def test_o_painel_que_nasce_segundos_depois_do_icone_nao_gera_aviso(
 
 
 def test_a_bandeja_xembed_so_conta_no_x11(gtk_de_mentira: Any) -> None:
-    """No Wayland não há XEmbed: a tela que não é do X11 nunca conta como bandeja."""
     assert gtk_de_mentira._bandeja_xembed_de_pe() is False
 
 
 def test_a_sonda_do_hospedeiro_e_agendada_em_toda_sessao(
         gtk_de_mentira: Any, sincrono: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O `_start_deferred` fora do COSMIC também agenda a sonda (antes só o COSMIC)."""
     tray = sair._tray_montado(gtk_de_mentira, monkeypatch)
     agendados: list[Any] = []
     monkeypatch.setattr(gtk_de_mentira, "GLib", type("G", (), {
@@ -170,7 +153,6 @@ def _com_a_lista(tray: Any, nome: str) -> Any:
 def test_o_clique_num_perfil_nao_prende_o_menu(
         gtk_de_mentira: Any, avisos: list[dict[str, Any]],
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """MORDIDA: voltar o item ao `self.on_switch_profile(n)` direto prende o menu até a troca."""
     solta = threading.Event()
     chamadas: list[str] = []
 
@@ -234,7 +216,6 @@ def test_o_sair_cujo_stop_falhou_avisa_e_o_icone_fica(
 
 
 def test_o_plano_b_da_troca_chama_o_python_em_uso(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O serviço parado: a troca sai por `sys.executable -m ...cli.app`, não pelo nome no PATH."""
     from hefesto_dualsense4unix.app import ipc_bridge
     from hefesto_dualsense4unix.cli import cmd_tray
 
@@ -250,7 +231,6 @@ def test_o_plano_b_da_troca_chama_o_python_em_uso(monkeypatch: pytest.MonkeyPatc
 
 def test_sem_hospedeiro_o_comando_diz_e_o_icone_fica(
         monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    """MORDIDA: sair do laço sem hospedeiro apaga o ícone que o painel lento do login hospedaria."""
     from hefesto_dualsense4unix.app import tray as mod_tray
     from hefesto_dualsense4unix.cli import cmd_tray
 

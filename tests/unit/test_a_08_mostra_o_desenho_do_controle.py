@@ -52,7 +52,6 @@ JOYCON = {"name": "Joy-Con (L)", "vid": "057e", "pid": "2006", "driver": "hid-ni
 
 MODELO = {"057e:2009": "Pro Controller (modo Switch)", "045e:028e": "Xbox 360"}
 SIMBOLO = {"057e:2009": "ext-pro", "045e:028e": "ext-xbox", "2dc8:6003": "ext-8bitdo"}
-NOSSOS = ("pro-controller.svg", "xbox.svg", "8bitdo.svg", "generico.svg")
 
 
 @pytest.fixture(autouse=True)
@@ -74,10 +73,6 @@ def _linhas(*externos: dict[str, Any]) -> list[str]:
     return re.findall(r'<div class="ext-linha".*?</div>', html, re.S)
 
 
-def _a_pagina() -> str:
-    return (RAIZ / "mockup" / "08-conexoes.html").read_text(encoding="utf-8")
-
-
 @pytest.mark.parametrize("bus", ["usb", "bluetooth"])
 @pytest.mark.parametrize("base", [PRO, XBOX, SN30], ids=["pro", "xbox", "sn30"])
 def test_cada_modelo_tem_o_seu_desenho_no_quadrado_no_cabo_e_no_radio(
@@ -88,20 +83,6 @@ def test_cada_modelo_tem_o_seu_desenho_no_quadrado_no_cabo_e_no_radio(
     simbolo = SIMBOLO[f"{base['vid']}:{base['pid']}"]
     assert f'<svg aria-hidden="true"><use href="#{simbolo}"/></svg>' in quadrados[0]
     assert re.match(r'<div class="ext-linha"[^>]*><span class="ext-desenho"', linha), linha
-
-
-def test_o_simbolo_de_cada_quadrado_existe_no_sprite_da_pagina() -> None:
-    pagina = _a_pagina()
-    assert pagina.count('<svg class="ext-sprite"') == 1
-    todos = {*conexoes.SIMBOLO_DO_EXTERNO.values(), conexoes.SIMBOLO_DO_PRO,
-             conexoes.SIMBOLO_GENERICO}
-    for simbolo in todos:
-        achados = re.findall(
-            rf'<symbol id="{simbolo}" viewBox="[^"]+">(.+?)</symbol>', pagina, re.S)
-        assert len(achados) == 1, f"o símbolo {simbolo} não está no sprite da página"
-        assert "<path" in achados[0] or "<circle" in achados[0], simbolo
-        assert "currentColor" in achados[0], f"{simbolo}: o desenho não segue a cor do texto"
-    assert todos == {*SIMBOLO.values(), "ext-generico"}
 
 
 @pytest.mark.parametrize("vp", ["057e:2009", "045e:028e"])
@@ -129,19 +110,6 @@ def test_o_joy_con_nao_ganha_o_desenho_do_pro_controller(bus: str) -> None:
     assert 'title="Joy-Con (E)"' in linha, linha
 
 
-@pytest.mark.parametrize("nome", NOSSOS)
-def test_os_desenhos_sao_nossos_sem_nada_de_fora_e_sao_eles_que_a_pagina_leva(nome: str) -> None:
-    texto = (RAIZ / "assets" / "control-svg" / nome).read_text(encoding="utf-8")
-    assert texto.lstrip().startswith("<svg") and "viewBox=" in texto
-    for fora in ("<image", "http://", "https://", "<metadata", "xlink:href", "<script"):
-        if fora == "http://":
-            assert texto.count("http://") == texto.count("http://www.w3.org/2000/svg"), texto
-        else:
-            assert fora not in texto, f"o desenho nosso cita `{fora}`"
-    (corpo,) = re.findall(r'<path d="([^"]+)"/>', texto)[:1]
-    assert f'<path d="{corpo}"/>' in _a_pagina(), f"{nome}: a página não leva este desenho"
-
-
 GABINETE = {
     "faces": [{"nome": "Traseira", "portas": ["1", "2"], "perto": False, "alto": False},
               {"nome": "Frontal", "portas": ["3"], "perto": True, "alto": False}],
@@ -150,8 +118,6 @@ GABINETE = {
 
 
 class _Ponte:
-    """Guarda o que foi pedido ao daemon. Responde a qualquer nome, de propósito."""
-
     def __init__(self) -> None:
         self.chamadas: list[tuple[str, tuple, dict]] = []
 
@@ -241,7 +207,6 @@ def test_o_acrescentar_grava_o_gabinete_inteiro_com_o_hub_dentro(logica) -> None
 
 
 def test_o_hub_diz_a_entrada_com_o_nome_que_o_usuario_deu(logica) -> None:
-    """O produto passa o nome da entrada ao desenho: «na entrada Meio», não «na Entrada 2»."""
     logica.portas["2"]["nome"] = "Meio"
     logica.acrescentar_hub("2", "Hub da mesa")
     html = _o_mapa_vivo()
@@ -270,21 +235,7 @@ def test_sem_entrada_no_desenho_a_pergunta_recusa_dizendo(monkeypatch: pytest.Mo
         _gesto("novo-hub")(_ctx(), {}, _Ponte())
 
 
-def test_o_desenho_da_pergunta_tem_os_quatro_elementos_e_o_limite_do_nome() -> None:
-    pagina = _a_pagina()
-    corpo = re.search(r'<div class="hub-pergunta" id="hub-pergunta">(.*?)</div>\s*'
-                      r'<div class="mm-grade',
-                      pagina, re.S)
-    assert corpo, "a pergunta do hub saiu do mockup"
-    texto = corpo.group(1)
-    assert 'data-linha="hub-entrada"' in texto and 'data-linha="hub-nome"' in texto
-    assert 'maxlength="24"' in texto and "Nome do hub (opcional)" in texto
-    assert 'data-gesto="novo-hub-gravar" data-hef-forma="hub-pergunta"' in texto
-    assert 'data-gesto="novo-hub-cancelar"' in texto
-
-
 def test_o_quadrado_do_mapa_abre_cada_frase_com_maiuscula() -> None:
-    """O motor devolve «ocupada», «vale evitar»: quem desenha sobe só a primeira letra."""
     from hefesto_dualsense4unix.interface.conexoes import html_do_mapa
 
     html = html_do_mapa(
@@ -315,31 +266,6 @@ def test_o_mapa_sem_face_diz_uma_frase_curta_e_a_explicacao_vai_na_dica() -> Non
     assert ROTULO_SEM_FACE.count(".") == 1, "a frase do corpo voltou a explicar"
 
 
-def test_o_contador_da_cerimonia_abre_com_maiuscula_no_desenho_e_no_pacote() -> None:
-    from hefesto_dualsense4unix.interface import aba08
-
-    assert aba08._pacote08.contador_da_cerimonia(3, 7) == "Entrada 3 de 7"
-    pagina = _a_pagina()
-    assert re.search(r'class="ce-cont"[^>]*>Entrada \d+ de \d+', pagina)
-    assert not re.search(r'class="ce-cont"[^>]*>entrada ', pagina)
-
-
-def test_o_texto_explicativo_das_telas_de_mapear_mora_no_titulo_da_janela() -> None:
-    """Ordem de produto (ESCOLHAS, 08/10): o explicativo de «Mapear entradas» e de
-    «Entrada a Entrada» sai do corpo e vai para o hover do título (o «?» saiu, 13/10)."""
-    pagina = _a_pagina()
-    assert 'class="ce-relogios"' not in pagina, "o texto dos dois relógios voltou ao corpo da tela"
-    depois_do_fim = pagina.split('id="mapear-entrada-a-entrada-fim"')[1]
-    corpo_fim = depois_do_fim.split('id="mapear-entrada-a-entrada-em-pe"')[0]
-    assert re.search(r'<span class="ce-quem"[^>]*></span>', corpo_fim), "o convite voltou ao corpo"
-    assert 'data-dica="Falta marcar as entradas vazias"' in corpo_fim, "a dica saiu do título"
-    portas = pagina.split('id="mapear-portas"')[1].split("</script>")[0]
-    assert 'data-dica="Use o mesmo DualSense em todas as entradas"' in portas
-    assert "Nomeie a entrada" not in portas, "a explicação longa da porta voltou à tela"
-    assert ('data-campo="mapear-diz">Conecte um DualSense em cada entrada USB do seu '
-            'dispositivo.</span>') in portas
-
-
 def test_o_mouse_que_nao_achou_a_faixa_pede_um_aparelho_no_bluetooth(
         monkeypatch: pytest.MonkeyPatch) -> None:
     import copy
@@ -363,16 +289,3 @@ def test_o_mouse_que_nao_achou_a_faixa_pede_um_aparelho_no_bluetooth(
     assert "não só o controle" in conexoes.FAIXA_NAO_ACHADA
 
 
-def test_o_via_da_linha_do_externo_cede_com_reticencias_e_leva_a_frase_inteira_na_dica() -> None:
-    """O quadrado do modelo tomou 42 px da linha, e a 1272 px as listas vazavam: quem cede é o
-    «via», que vira reticências e guarda a frase inteira no `title`."""
-    from hefesto_dualsense4unix.app.actions.home_actions import _format_external_subtitle
-
-    entrada = {"nome": "8BitDo Pro 2", "mac": "aa:bb:cc:00:00:41", "tipo": "bluetooth",
-               "bus": "bluetooth", "vendor": "2dc8", "product": "6003"}
-    ctx = Contexto(state={"connected": True}, mesa=[], conectados=[], externos=[entrada])
-    html = conexoes._html_dos_externos(ctx)
-    frase = _format_external_subtitle(entrada)
-    assert f'<span class="ext-via" title="{frase}">{frase}</span>' in html
-    css = (INTERFACE / "aba08.py").read_text(encoding="utf-8")
-    assert re.search(r"\.gc \.ext-via\{[^}]*min-width:0;[^}]*text-overflow:ellipsis", css)

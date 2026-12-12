@@ -1,14 +1,3 @@
-"""O estado do serviço lê `/sys` e o HCI fora do laço e o guarda: N clientes, uma leitura.
-
-O-ESTADO-DO-SERVICO-SE-LE-SEM-PARAR-O-LACO-01: o `daemon.state_full` montava no fio do laço o nó
-do pad virtual, os controles sem driver, o endereço do adaptador, o orçamento de ar e a cor da
-barra; cada cliente refazia a leitura inteira. Aqui as leituras de `/sys` e do HCI dormem 200 ms,
-quatro controles no rádio e quatro pads virtuais, dois clientes pedindo o estado a 2 Hz pelo
-socket de verdade.
-
-Decisão proposta (22/11/2026, a validar):
-D-2211-O-ESTADO-RESPONDE-DO-GUARDADO-E-A-LEITURA-CORRE-FORA-DO-LACO.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -39,8 +28,6 @@ _NO = {"evdev": "/dev/input/event99", "hidraw": "/dev/hidraw9", "ino": 1, "hidra
 
 
 class _Porta:
-    """Uma leitura de `/sys` ou do HCI de mentira: dorme, conta e anota o fio."""
-
     def __init__(self, resposta: Any) -> None:
         self.resposta = resposta
         self.chamadas = 0
@@ -213,7 +200,6 @@ async def _medir_o_laco(servidor: IpcServer) -> tuple[float, list[dict[str, Any]
 async def test_dois_clientes_a_2_hz_nao_param_o_laco_nem_multiplicam_a_leitura(
     tmp_path: Path, portas: SimpleNamespace
 ) -> None:
-    """D-2211-O-ESTADO-RESPONDE-DO-GUARDADO-E-A-LEITURA-CORRE-FORA-DO-LACO."""
     for tentativa in range(3):
         for porta in vars(portas).values():
             porta.chamadas, porta.fios = 0, []
@@ -293,7 +279,6 @@ async def test_a_primeira_pergunta_ja_traz_o_lido_e_as_seguintes_sao_uma_leitura
 async def test_sem_a_marca_do_guardado_o_handler_le_na_hora(
     tmp_path: Path, portas: SimpleNamespace
 ) -> None:
-    """Chamado direto (a CLI, as réguas), o handler segue lendo de verdade e sem atraso."""
     servidor = _o_servico(tmp_path, portas)
     for porta in (portas.sem_driver, portas.adaptador, portas.barra, portas.no):
         with contextlib.suppress(AttributeError):

@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
 """O contrato da peça GDK: a sonda roda num prefixo de teste e cada prova vira uma linha JSON.
-
-Compila a peça e a sonda (`assets/gdk-runtime/construir.sh`), põe uma DLL forjada ao lado do exe da
-sonda, como a do usuário fica ao lado do exe do jogo, e roda a sonda com a receita do Hefesto
-(`xgameruntime=b` e o `WINEDLLPATH` na pasta da peça). Julga as `PROVAS`; o que cada prova mede está
-no comentário da função em `sonda-gdk.c`. `--mordida` quebra a cura numa cópia do fonte (nunca no repo) e
-confere que a prova reprova. O prefixo é sempre de teste, fora do HOME. Nada abre janela.
 """
 from __future__ import annotations
 
@@ -25,7 +19,6 @@ FONTE = RAIZ / "assets" / "gdk-runtime"
 
 
 def _wine_padrao() -> Path:
-    """O wine do GE-Proton mais novo da Steam; sem nenhum, um caminho que não existe."""
     pasta = Path.home() / ".steam/steam/compatibilitytools.d"
     achados = sorted(pasta.glob("GE-Proton*/files/bin/wine"),
                      key=lambda w: [int(n) for n in re.findall(r"\d+", w.parents[2].name)])
@@ -89,7 +82,6 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD r, LPVOID p) { (void)h; (void)r; (void)p;
 
 
 def julgar(linhas: Iterable[str]) -> dict[str, bool]:
-    """Cada prova -> passou. Prova que não apareceu conta como reprovada."""
     vistas: dict[str, bool] = {}
     for linha in linhas:
         linha = linha.strip()
@@ -106,14 +98,12 @@ def julgar(linhas: Iterable[str]) -> dict[str, bool]:
 
 
 def quebrar(texto: str, cura: str, quebrado: str) -> str:
-    """Troca o trecho da cura UMA vez; se ele não está lá, a mordida não mede nada e reprova."""
     if texto.count(cura) != 1:
         raise SystemExit(f"mordida: o trecho da cura aparece {texto.count(cura)} vez(es), não 1")
     return texto.replace(cura, quebrado)
 
 
 def prefixo_seguro(caminho: Path) -> Path:
-    """O prefixo de teste mora no /tmp ou no TMPDIR, nunca no HOME (onde estão os prefixos reais)."""
     p = caminho.resolve()
     home = Path.home().resolve()
     tmp = Path(tempfile.gettempdir()).resolve()

@@ -1,5 +1,3 @@
-"""Trocar duas entradas move o BURACO, e o nome fica — O-MAPA-QUE-O-USUARIO-CORRIGE-01, passo 4."""
-
 from __future__ import annotations
 
 import json
@@ -15,7 +13,7 @@ from hefesto_dualsense4unix.utils.maquina import (
     entrada_do_lugar,
     lugar_de,
 )
-from tests.unit.test_o_nome_da_entrada_e_da_posicao import (
+from tests.unit.apoio_o_nome_da_entrada_e_da_posicao import (
     PCI_A,
     _a_maquina_do_usuario,
     gravar_o_arquivo_de_antes,
@@ -26,12 +24,6 @@ _L8 = lugar_de(PCI_A, "6")
 
 
 def _com_o_que_o_usuario_disse() -> dict[str, Any]:
-    """A máquina do usuário, com nome, velocidade, hub e extensor nas entradas da troca.
-
-    O extensor é a chave da porta (``extensor: true``, desde 04/10/2026) e a ponta ``8a`` é a
-    entrada-filha que o Mapear grava; as duas vão com o buraco. O documento no jeito de ANTES
-    (``liga: extensor``) é de ``test_o_extensor_e_a_chave_da_porta``.
-    """
     documento = _a_maquina_do_usuario()
     portas = documento["mapa"]["portas"]
     portas["7"].update({"usb": 2, "nome": "Sete"})
@@ -76,7 +68,6 @@ def test_trocar_7_com_8_leva_o_buraco_e_deixa_o_nome(disco: Path) -> None:
 
 
 def test_trocar_de_novo_desfaz(disco: Path) -> None:
-    """A troca é uma involução: duas trocas devolvem o documento igual."""
     assert ee.declarar_a_velocidade("9", 3).gravou
     antes = _lido(disco)
     assert ee.trocar_as_entradas("7", "8").gravou
@@ -86,7 +77,6 @@ def test_trocar_de_novo_desfaz(disco: Path) -> None:
 
 
 def test_o_hub_declarado_vai_com_o_buraco(disco: Path) -> None:
-    """Hub declarado na 3, e a face «Hub na Entrada 3» no disco: trocada com a 5,"""
     documento = _lido(disco)
     faces = documento["mapa"]["faces"]
     faces[2]["nome"] = ee.FACE_DO_HUB_DECLARADO.format(numero="3")
@@ -128,7 +118,6 @@ def test_nenhuma_das_duas_mapeada_recusa(disco: Path) -> None:
 
 
 def test_o_nome_que_morava_no_lugar_nao_anda_com_o_buraco(tmp_path: Path) -> None:
-    """No arquivo de antes, o «Meio» da 1 mora no lugar: a primeira leitura o"""
     gravar_o_arquivo_de_antes(tmp_path, _a_maquina_do_usuario())
     assert ee.trocar_as_entradas("1", "2").gravou
     depois = carregar_maquina()
@@ -138,10 +127,9 @@ def test_o_nome_que_morava_no_lugar_nao_anda_com_o_buraco(tmp_path: Path) -> Non
 
 
 def test_a_troca_sobrevive_ao_examinar_e_a_um_mapear_de_novo(disco: Path) -> None:
-    """A conferência da O-MAPA-QUE-O-USUARIO-CORRIGE-01: a troca 7↔8 continua de pé"""
     from hefesto_dualsense4unix.integrations.censo_do_barramento import Censo
     from hefesto_dualsense4unix.interface import arranjo_desta_maquina
-    from tests.unit.test_o_nome_da_entrada_e_da_posicao import PCI_B
+    from tests.unit.apoio_o_nome_da_entrada_e_da_posicao import PCI_B
 
     assert ee.trocar_as_entradas("7", "8").gravou
     trocado = carregar_maquina()

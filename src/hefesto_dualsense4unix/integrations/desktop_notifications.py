@@ -1,4 +1,3 @@
-"""Notificações desktop via `org.freedesktop.Notifications` (jeepney)."""
 from __future__ import annotations
 
 import contextlib
@@ -30,10 +29,6 @@ def notify(
     once_key: str | None = None,
     actions: list[tuple[str, str]] | None = None,
 ) -> bool:
-    """Emite uma notification D-Bus padrão freedesktop.
-
-    Antes da sessão gráfica o pedido só chega a quem já está de pé: ativar o serviço de avisos
-    agora o faria nascer sem ``WAYLAND_DISPLAY``. Recusado, o aviso não gasta o ``once_key``."""
     if _a_suite_esta_rodando() or (once_key is not None and once_key in _announced_once):
         return False
 
@@ -90,16 +85,10 @@ def notify(
 
 
 def reset_once_cache() -> None:
-    """Limpa o cache de chaves `once_key` — útil em testes."""
     _announced_once.clear()
 
 
 def statusnotifierwatcher_available() -> bool | None:
-    """Há um watcher de StatusNotifier registrado no D-Bus da sessão?
-
-    ``None`` quando não dá para perguntar (sem o ``jeepney``, ou o D-Bus não respondeu): «não
-    sei» nunca vale como «não há», porque quem pergunta larga o ícone com um «não».
-    """
     if importlib.util.find_spec("jeepney") is None:
         return None
     from jeepney import DBusAddress, new_method_call
@@ -130,7 +119,6 @@ def statusnotifierwatcher_available() -> bool | None:
 
 
 def notify_emulation_suppressed(suppressed: bool) -> bool:
-    """Avisa que o modo jogo foi ligado/desligado (emulação de mouse/teclado)."""
     if suppressed:
         summary = "Modo jogo ligado"
         body = "Emulação de mouse/teclado desativada. Segure o PS de novo para reativar."
@@ -141,7 +129,6 @@ def notify_emulation_suppressed(suppressed: bool) -> bool:
 
 
 def notify_teclado_na_tela_ausente(candidatos: list[str]) -> bool:
-    """Avisa que o "teclado na tela" (L3/R3) não tem programa para abrir."""
     lista = " ou ".join(candidatos) if candidatos else "onboard"
     return notify(
         summary="Teclado na tela não instalado",
@@ -161,7 +148,6 @@ _OSK_ABERTO_CORPO = "Para fechar, aperte R3."
 
 
 def notify_teclado_na_tela_aberto() -> bool:
-    """Avisa que o teclado na tela ACABOU de abrir, e ensina como fechá-lo."""
     return notify(
         summary=_OSK_ABERTO_TITULO,
         body=_OSK_ABERTO_CORPO,
@@ -185,7 +171,6 @@ AVISO_DE_VERDADE_NA_SUITE = "HEFESTO_AVISO_DE_VERDADE"
 
 
 def _a_suite_esta_rodando() -> bool:
-    """A suíte está no ar? Então nenhum aviso sai para a área de trabalho."""
     import sys
 
     if os.environ.get(AVISO_DE_VERDADE_NA_SUITE) == "1":

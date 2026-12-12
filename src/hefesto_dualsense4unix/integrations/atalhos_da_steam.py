@@ -1,10 +1,3 @@
-"""O `shortcuts.vdf`: os jogos de fora que a Steam guarda em VDF binário, por conta.
-
-Cada entrada tem o número do atalho (o mesmo que o `CompatToolMapping` e o `SteamAppId` usam, sem
-sinal), o nome, o executável e as opções de lançamento. Este módulo só lê e só troca as opções de
-UMA entrada: os bytes de fora do valor trocado passam iguais. Sem rede, sem Steam, sem disco além
-do arquivo que recebe.
-"""
 from __future__ import annotations
 
 import struct
@@ -33,8 +26,6 @@ _ESCAPE = "surrogateescape"
 
 
 class AtalhoDeFora(NamedTuple):
-    """Um jogo de fora da Steam: o número sem sinal, o nome, o executável e as opções."""
-
     appid: str
     nome: str
     exe: str
@@ -42,7 +33,6 @@ class AtalhoDeFora(NamedTuple):
 
     @property
     def e_do_windows(self) -> bool:
-        """O executável é de Windows (`.exe`, `.bat`, `.cmd`): só ele precisa do Proton."""
         exe = self.exe.strip().strip("\"'").lower()
         return exe.endswith((".exe", ".bat", ".cmd"))
 
@@ -64,7 +54,6 @@ def _cstring(buf: bytes, pos: int) -> tuple[bytes, int]:
 
 
 def _dicionario(buf: bytes, pos: int) -> tuple[list[_Campo], int, int]:
-    """Os campos de um dicionário a partir de ``pos``; devolve também onde fica o byte de fim."""
     campos: list[_Campo] = []
     while True:
         if pos >= len(buf):
@@ -93,7 +82,6 @@ def _dicionario(buf: bytes, pos: int) -> tuple[list[_Campo], int, int]:
 
 
 def _entradas(bruto: bytes) -> list[tuple[list[_Campo], int]]:
-    """As entradas do arquivo e, de cada uma, a posição do byte de fim do seu dicionário."""
     if not bruto.startswith(b"\x00"):
         raise ValueError("não é um shortcuts.vdf: não abre com um dicionário")
     raiz, pos = _cstring(bruto, 1)
@@ -126,7 +114,6 @@ def _decodificar(campo: _Campo | None) -> str:
 
 
 def _appid(campos: list[_Campo], exe: str, nome: str) -> str:
-    """O número sem sinal da entrada: o campo `appid`, ou o que a Steam deriva do exe e do nome."""
     for campo in campos:
         if campo.chave.lower() == "appid" and campo.tipo == _INTEIRO \
                 and isinstance(campo.valor, bytes):
@@ -136,7 +123,6 @@ def _appid(campos: list[_Campo], exe: str, nome: str) -> str:
 
 
 def atalhos_do_bruto(bruto: bytes) -> list[AtalhoDeFora]:
-    """Os jogos de fora do arquivo; ``ValueError`` se ele não é um `shortcuts.vdf` inteiro."""
     achados: list[AtalhoDeFora] = []
     for campos, _ in _entradas(bruto):
         nome = _decodificar(_texto_de(campos, "appname"))
@@ -148,7 +134,6 @@ def atalhos_do_bruto(bruto: bytes) -> list[AtalhoDeFora]:
 
 
 def atalhos_do_arquivo(arquivo: Path) -> list[AtalhoDeFora]:
-    """Os jogos de fora de ``arquivo``; vazio se ele não existe ou não se lê. Nunca levanta."""
     try:
         return atalhos_do_bruto(arquivo.read_bytes())
     except (OSError, ValueError):
@@ -156,12 +141,6 @@ def atalhos_do_arquivo(arquivo: Path) -> list[AtalhoDeFora]:
 
 
 def achados_nos_jogos_de_fora(raiz: Path) -> tuple[list[str], int]:
-    """O que o produto acha nos jogos de fora sob ``raiz``: (os que não abrem, entradas vazias).
-
-    O primeiro item traz o motivo de cada arquivo que não se lê inteiro (cortado, bytes que não são
-    VDF binário, ilegível). O segundo conta as entradas sem nome ou sem executável (os dois campos
-    que o catálogo e o pino usam) só nos arquivos que abrem inteiros. Arquivo ausente não é quebra.
-    """
     motivos: list[str] = []
     vazias = 0
     for arquivo in sorted((raiz / "userdata").glob(f"*/config/{NOME_DO_ARQUIVO}")):
@@ -177,11 +156,6 @@ def achados_nos_jogos_de_fora(raiz: Path) -> tuple[list[str], int]:
 
 
 def com_as_opcoes(bruto: bytes, appid: str, opcoes: str) -> bytes:
-    """O arquivo com as opções de lançamento de UMA entrada trocadas; o resto passa igual.
-
-    ``ValueError`` se o arquivo não se lê inteiro ou nenhuma entrada tem esse número. A entrada
-    sem o campo `LaunchOptions` ganha o campo no fim do seu dicionário.
-    """
     novo = opcoes.encode("utf-8", _ESCAPE)
     if b"\0" in novo:
         raise ValueError("as opções não podem ter o byte zero")

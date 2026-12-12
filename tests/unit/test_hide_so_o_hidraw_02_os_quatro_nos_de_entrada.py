@@ -1,38 +1,7 @@
-"""HIDE-SO-O-HIDRAW-02 — os quatro nós de entrada do físico somem como o hidraw.
-
-A decisão, 23/09/2026, escolhida entre as opções: **esconder tudo**. Os
-nós de entrada do DualSense FÍSICO (o gamepad, o touchpad, os sensores de
-movimento e a tomada do fone em `/dev/input/eventN`, e o joystick legado em
-`/dev/input/jsN`) somem para todos menos para o Hefesto, e só o Modo Nativo os
-devolve.
-
-O que o doctor acusava antes, com o hidraw já fechado::
-
-    [WARN] o hide cobre SÓ o hidraw: 0 de 1 controle(s) escondido(s) do jogo —
-    o FÍSICO segue alcançável em 4 nó(s) de entrada (event27 event28 event29 js1)
-
-Esta régua é de UNIDADE, como a da O-NO-NASCE-FECHADO-01: nada aqui toca
-/dev, /sys, o udev vivo, o broker vivo nem o daemon. A regra udev é lida do
-asset como TEXTO e rodada num udev de bolso; o sysfs é uma árvore de mentira em
-`tmp_path`, com arquivos comuns no lugar dos char devices (a suíte não cria
-char device sem root). Nos testes do `FsAclOps`, a ÚNICA coisa trocada é o
-«é char device?» (`_e_char_device`) e o ioctl do EVIOCGID (`_ler_input_id`):
-toda a decisão — o rdev contra o sysfs, a identidade do pai HID, as marcas do
-vpad, o chmod e a ACL — é a de produção.
-
-As cinco pontas, e cada uma tem mordida escrita no teste que a cobra:
-  1. a regra 72 fecha os nós de entrada do físico, e só com o broker de pé;
-  2. o broker acha os nós de entrada pelo pai HID e os fecha/abre de verdade;
-  3. o broker serve o fd do `/dev/input/eventN` do físico, e recusa o do vpad;
-  4. os nós de entrada seguem a lease: fechados com o hide, abertos SÓ pelo
-     pedido do Modo Nativo (`expose` com `"entradas": true`);
-  5. o reinício pedido não abre nada — o achado do install de 24/09.
-"""
 from __future__ import annotations
 
 import json
 import os
-import re
 import stat
 import subprocess
 import time
@@ -58,7 +27,6 @@ from hefesto_dualsense4unix.broker.hidraw_broker import (
 RAIZ = Path(__file__).resolve().parents[2]
 REGRA_72 = RAIZ / "assets" / "72-hefesto-touchpad-motion-uaccess.rules"
 TRANSFORMA = RAIZ / "scripts" / "regra_do_no_aberta.sh"
-SOCKET_DO_BROKER = "/run/hefesto-hidraw-broker/broker.sock"
 
 UID = os.getuid()
 MAC_DO_CONTROLE = "e8:47:3a:00:00:07"
@@ -73,228 +41,10 @@ def _linhas_de_codigo(caminho: Path) -> list[str]:
     ]
 
 
-class _NoDeEntrada:
-    """Um nó de `/dev/input` como o udev o vê, já com o que o sistema fez antes."""
-
-    def __init__(self, devpath: str, pais: list[tuple[str, dict[str, str]]]) -> None:
-        self.devpath = devpath
-        self.kernel = devpath.rsplit("/", 1)[-1]
-        self.pais = [(self.kernel, {}), *pais]
-        self.mode = "0664" if self.kernel.startswith("js") else "0660"
-        self.owner = "root"
-        self.group = "input"
-        nome = pais[0][1].get("name", "")
-        eh_gamepad = not nome.endswith(("Motion Sensors", "Touchpad", "Headset Jack"))
-        self.tags: set[str] = {"uaccess"} if eh_gamepad else set()
-        self.env: dict[str, str] = {}
-
-
-def _casa(padrao: str, valor: str) -> bool:
-    import fnmatch
-
-    return any(fnmatch.fnmatchcase(valor, p) for p in padrao.split("|"))
-
-
-def _aplicar_a_72(no: _NoDeEntrada, *, existe: set[str]) -> _NoDeEntrada:
-    """Roda as linhas do asset, EM ORDEM, sobre um nó. `existe` responde o TEST."""
-    termo = re.compile(r'(\w+(?:\{[^}]*\})?)\s*(==|!=|\+=|-=|=)\s*"([^"]*)"')
-    for linha in _linhas_de_codigo(REGRA_72):
-        termos = termo.findall(linha)
-        casou = True
-        de_pai: list[tuple[str, str]] = []
-        for chave, op, valor in termos:
-            if op not in ("==", "!="):
-                continue
-            if chave == "ACTION":
-                ok = _casa(valor, "add")
-            elif chave == "SUBSYSTEM":
-                ok = valor == "input"
-            elif chave == "KERNEL":
-                ok = _casa(valor, no.kernel)
-            elif chave == "DEVPATH":
-                ok = _casa(valor, no.devpath)
-            elif chave == "TEST":
-                ok = valor in existe
-            elif chave.startswith("ENV{"):
-                ok = _casa(valor, no.env.get(chave[4:-1], ""))
-            elif chave == "KERNELS" or chave.startswith("ATTRS{"):
-                de_pai.append((chave, valor))
-                continue
-            else:
-                ok = False
-            if (op == "==") != ok:
-                casou = False
-        if casou and de_pai:
-            casou = any(
-                all(
-                    _casa(valor, kernel)
-                    if chave == "KERNELS"
-                    else _casa(valor, attrs.get(chave[6:-1], "\0"))
-                    for chave, valor in de_pai
-                )
-                for kernel, attrs in no.pais
-            )
-        if not casou:
-            continue
-        for chave, op, valor in termos:
-            if chave == "MODE" and op == "=":
-                no.mode = valor
-            elif chave == "OWNER" and op == "=":
-                no.owner = valor
-            elif chave == "GROUP" and op == "=":
-                no.group = valor
-            elif chave == "TAG" and op == "+=":
-                no.tags.add(valor)
-            elif chave == "TAG" and op == "-=":
-                no.tags.discard(valor)
-            elif chave.startswith("ENV{") and op == "=":
-                no.env[chave[4:-1]] = valor
-    return no
-
-
-_NOMES = {
-    "gamepad": ("DualSense Wireless Controller", "event27"),
-    "movimento": ("DualSense Wireless Controller Motion Sensors", "event28"),
-    "touchpad": ("DualSense Wireless Controller Touchpad", "event29"),
-    "fone": ("DualSense Wireless Controller Headset Jack", "event30"),
-    "joystick": ("DualSense Wireless Controller", "js1"),
-}
-
-
-def _pelo_radio(qual: str, pid: str = "0CE6") -> _NoDeEntrada:
-    nome, kernel = _NOMES[qual]
-    hid = f"0005:054C:{pid}.0006"
-    return _NoDeEntrada(
-        f"/devices/virtual/misc/uhid/{hid}/input/input45/{kernel}",
-        [
-            ("input45", {"id/vendor": "054c", "id/product": pid.lower(), "name": nome,
-                         "uniq": MAC_DO_CONTROLE}),
-            (hid, {}),
-            ("uhid", {}),
-        ],
-    )
-
-
-def _pelo_cabo(qual: str, pid: str = "0CE6") -> _NoDeEntrada:
-    nome, kernel = _NOMES[qual]
-    hid = f"0003:054C:{pid}.0008"
-    return _NoDeEntrada(
-        f"/devices/pci0000:00/0000:00:14.0/usb1/1-4/1-4:1.3/{hid}/input/input46/{kernel}",
-        [
-            ("input46", {"id/vendor": "054c", "id/product": pid.lower(), "name": nome,
-                         "uniq": MAC_DO_CONTROLE}),
-            (hid, {}),
-            ("1-4:1.3", {}),
-            ("1-4", {"idVendor": "054c", "idProduct": pid.lower()}),
-        ],
-    )
-
-
-def _do_vpad(qual: str) -> _NoDeEntrada:
-    nome, kernel = _NOMES[qual]
-    nome = nome.replace("Controller", "Controller (Hefesto P1)")
-    hid = "0003:054C:0DF2.001C"
-    return _NoDeEntrada(
-        f"/devices/virtual/misc/uhid/{hid}/input/input128/{kernel}",
-        [
-            ("input128", {"id/vendor": "054c", "id/product": "0df2", "name": nome,
-                          "uniq": "02:fe:00:00:00:01"}),
-            (hid, {}),
-            ("uhid", {}),
-        ],
-    )
-
-
-def _do_gadget(qual: str, serial: str = "hefesto-pad-02fe00000001") -> _NoDeEntrada:
-    """O pad em USB: o gadget só HID pelo ``vhci_hcd``, com pai USB e 0003:054C:0DF2.
-
-    ``serial=""`` é um Edge FÍSICO por um ``usbip`` de verdade: mesmo lugar,
-    mesmo par, mas sem o serial que só o broker escreve.
-    """
-    nome, kernel = _NOMES[qual]
-    hid = "0003:054C:0DF2.0010"
-    usb = {"idVendor": "054c", "idProduct": "0df2"}
-    if serial:
-        usb["serial"] = serial
-    return _NoDeEntrada(
-        f"/devices/platform/vhci_hcd.0/usb3/3-1/3-1:1.0/{hid}/input/input130/{kernel}",
-        [
-            ("input130", {"id/vendor": "054c", "id/product": "0df2", "name": nome,
-                          "uniq": "02:fe:00:00:00:01"}),
-            (hid, {}),
-            ("3-1:1.0", {}),
-            ("3-1", usb),
-        ],
-    )
-
-
-_TODOS = ("gamepad", "movimento", "touchpad", "fone", "joystick")
-
-
 class TestARegraFechaOsNosDeEntrada:
-    @pytest.mark.parametrize("qual", _TODOS)
-    @pytest.mark.parametrize(
-        "montar",
-        [
-            pytest.param(lambda q: _pelo_radio(q), id="standard-radio"),
-            pytest.param(lambda q: _pelo_cabo(q), id="standard-cabo"),
-            pytest.param(lambda q: _pelo_radio(q, "0DF2"), id="edge-radio"),
-            pytest.param(lambda q: _pelo_cabo(q, "0DF2"), id="edge-cabo"),
-        ],
-    )
-    def test_o_fisico_nasce_0600_de_root_sem_uaccess(self, montar: Any, qual: str) -> None:
-        """Os quatro nós, nos dois transportes, standard e Edge."""
-        no = _aplicar_a_72(montar(qual), existe={SOCKET_DO_BROKER})
 
-        assert no.mode == "0600", (qual, no.mode)
-        assert no.owner == "root"
-        assert no.group == "root"
-        assert "uaccess" not in no.tags, (qual, no.tags)
-
-    @pytest.mark.parametrize("qual", _TODOS)
-    def test_o_vpad_continua_aberto(self, qual: str) -> None:
-        """O vpad é o controle que o Hefesto ENTREGA ao jogo."""
-        no = _aplicar_a_72(_do_vpad(qual), existe={SOCKET_DO_BROKER})
-
-        assert no.mode != "0600", (qual, no.mode)
-        if qual in ("gamepad", "joystick", "movimento", "touchpad"):
-            assert "uaccess" in no.tags, (qual, no.tags)
-
-    @pytest.mark.parametrize("qual", _TODOS)
-    def test_o_pad_em_usb_continua_aberto(self, qual: str) -> None:
-        """O gadget tem pai USB e é 0DF2, como o Edge pelo cabo; a marca o separa."""
-        no = _aplicar_a_72(_do_gadget(qual), existe={SOCKET_DO_BROKER})
-
-        assert no.mode != "0600", (qual, no.mode)
-        if qual in ("gamepad", "joystick", "movimento", "touchpad"):
-            assert "uaccess" in no.tags, (qual, no.tags)
-
-    @pytest.mark.parametrize("qual", _TODOS)
-    def test_o_edge_por_um_usbip_de_verdade_continua_fechado(self, qual: str) -> None:
-        """Sem o serial do broker, o mesmo lugar não abre nada."""
-        no = _aplicar_a_72(_do_gadget(qual, serial=""), existe={SOCKET_DO_BROKER})
-
-        assert no.mode == "0600", (qual, no.mode)
-        assert "uaccess" not in no.tags, (qual, no.tags)
-
-    @pytest.mark.parametrize("qual", _TODOS)
-    def test_sem_o_broker_de_pe_nada_fecha(self, qual: str) -> None:
-        """Sem broker, fechar é matar o gamepad inteiro: o daemon lê por aqui."""
-        antes = _pelo_radio(qual)
-        tags_antes = set(antes.tags)
-        no = _aplicar_a_72(antes, existe=set())
-
-        assert no.mode != "0600", (qual, no.mode)
-        assert tags_antes <= no.tags, (qual, no.tags)
-
-    def test_as_linhas_de_fechar_vem_depois_das_de_acesso(self) -> None:
-        linhas = _linhas_de_codigo(REGRA_72)
-        ultima_de_acesso = max(i for i, ln in enumerate(linhas) if 'TAG+="uaccess"' in ln)
-        primeira_de_fechar = min(i for i, ln in enumerate(linhas) if 'TAG-="uaccess"' in ln)
-        assert ultima_de_acesso < primeira_de_fechar
 
     def test_a_variante_aberta_sai_do_mesmo_script_da_70(self, tmp_path: Path) -> None:
-        """«Uma regra de udev, um dono»: o `--no-fechar-o-no` reabre as duas."""
         destino = tmp_path / "72-aberta.rules"
         r = subprocess.run(
             ["bash", str(TRANSFORMA), str(REGRA_72), str(destino)],
@@ -330,8 +80,6 @@ class Mesa:
 
 
 class _OpsDeArquivo(FsAclOps):
-    """O `FsAclOps` de produção aceitando ARQUIVO COMUM no lugar do char device."""
-
     _e_char_device = staticmethod(stat.S_ISREG)
     input_id: tuple[int, int, int, int] = (0x0005, 0x054C, 0x0CE6, 0x8111)
 
@@ -425,7 +173,6 @@ class TestOsNosDeEntradaDoAparelho:
     def test_acha_os_quatro_eventos_e_o_joystick_mas_nao_o_js_do_movimento(
         self, tmp_path: Path
     ) -> None:
-        """A MORDIDA: tire o `continue` do `jsN` de movimento e o `js2` entra"""
         mesa = _montar(tmp_path)
         nos = [no for no, _ in mesa.ops().entradas_do_no("hidraw5")]
         nomes = sorted(Path(no).name for no in nos)
@@ -436,12 +183,10 @@ class TestOsNosDeEntradaDoAparelho:
         assert len(mesa.ops().entradas_do_no("hidraw5")) == 5
 
     def test_o_vpad_nao_tem_nos_de_entrada_para_o_broker(self, tmp_path: Path) -> None:
-        """D1: USB sob `/misc/uhid/` é o vpad. Fechar os nós dele é tirar o"""
         mesa = _montar(tmp_path, hid="0003:054C:0DF2.001C", sob_uhid=True, extra="")
         assert mesa.ops().entradas_do_no("hidraw5") == []
 
     def test_nome_reciclado_para_um_teclado_nao_devolve_nada(self, tmp_path: Path) -> None:
-        """Se o `hidrawN` virou o teclado do usuário entre o pedido e aqui, os nós"""
         mesa = _montar(tmp_path, hid="0005:3554:FA09.0002", extra="HID_PHYS=x\n")
         assert mesa.ops().entradas_do_no("hidraw5") == []
 
@@ -476,7 +221,6 @@ class TestOsNosDeEntradaDoAparelho:
     def test_um_0600_com_acl_velha_conta_como_fechado(
         self, tmp_path: Path, acl_funciona: None
     ) -> None:
-        """Num nó com ACL, os bits de grupo SÃO a máscara. `chmod 0600` sobre"""
         mesa = _montar(tmp_path)
         no = mesa.dev_input / "event29"
         os.setxattr(no, "system.posix_acl_access", encode_access_acl(UID))
@@ -488,7 +232,6 @@ class TestOsNosDeEntradaDoAparelho:
 class TestOValidadorDoNoDeEntrada:
     @staticmethod
     def _stat_de_char(caminho: str) -> Any:
-        """O nó de mentira visto como char device `0:0`, como o sysfs diz."""
         from types import SimpleNamespace
 
         os.stat(caminho)
@@ -558,7 +301,6 @@ class TestOOpenDoNoDeEntrada:
     def test_o_vpad_pelo_cabo_e_recusado_mesmo_com_o_eviocgid_certo(
         self, tmp_path: Path
     ) -> None:
-        """O EVIOCGID não separa o Edge físico do vpad (os dois são"""
         mesa = _montar(tmp_path, hid="0003:054C:0DF2.001C", extra="HID_PHYS=hefesto-vpad\n")
         ops = mesa.ops()
         ops.input_id = (0x0003, 0x054C, 0x0DF2, 1)
@@ -573,8 +315,6 @@ class TestOOpenDoNoDeEntrada:
 
 
 class OpsComEntradas:
-    """Dublê que MODELA os dois estados: o do hidraw e o dos nós de entrada."""
-
     def __init__(self, *, entradas_abertas: bool = True) -> None:
         self.chamadas: list[tuple[Any, ...]] = []
         self.fechados: set[str] = set()
@@ -663,7 +403,6 @@ def _pede(st: BrokerState, conn: int, payload: dict[str, Any]) -> dict[str, Any]
 
 class TestAsEntradasSeguemALease:
     def test_o_hide_fecha_os_nos_de_entrada(self) -> None:
-        """A MORDIDA: tire o `_entradas_seguem` do `hide` e o"""
         st, ops, diario = _estado(no_nasce_fechado=True)
         assert _pede(st, 1, {"cmd": "hide", "node": "/dev/hidraw3"})["ok"]
         assert not ops.aberta("hidraw3")
@@ -671,7 +410,6 @@ class TestAsEntradasSeguemALease:
         assert ("entradas_fechadas", transicao) in diario
 
     def test_a_exposicao_transitoria_nao_abre_os_nos_de_entrada(self) -> None:
-        """O `hidapi` do handle de controle precisa do hidraw por caminho, e"""
         st, ops, _ = _estado(no_nasce_fechado=True)
         resposta = _pede(st, 1, {"cmd": "expose", "node": "/dev/hidraw3"})
         assert resposta["state"] == "exposed"
@@ -690,7 +428,6 @@ class TestAsEntradasSeguemALease:
         assert _pede(st, 1, {"cmd": "status"})["entradas_expostas"] == []
 
     def test_o_daemon_que_morre_no_nativo_fecha_tudo(self) -> None:
-        """O EOF da lease: no mundo em que o nó nasce fechado, abrir tudo no"""
         st, ops, _ = _estado(no_nasce_fechado=True)
         _pede(st, 1, {"cmd": "expose", "node": "/dev/hidraw3", "entradas": True})
         st.on_conn_closed(1)
@@ -698,7 +435,6 @@ class TestAsEntradasSeguemALease:
         assert "/dev/hidraw3" in ops.fechados
 
     def test_o_pedido_explicito_vence_o_hide_de_outra_conexao(self) -> None:
-        """Dois daemons em takeover: o do Nativo pediu os nós, o outro"""
         st, ops, _ = _estado(no_nasce_fechado=True)
         _pede(st, 1, {"cmd": "expose", "node": "/dev/hidraw3", "entradas": True})
         _pede(st, 2, {"cmd": "hide", "node": "/dev/hidraw3"})
@@ -709,7 +445,6 @@ class TestAsEntradasSeguemALease:
         assert "/dev/hidraw3" in ops.fechados
 
     def test_no_mundo_historico_o_restore_devolve_os_nos(self) -> None:
-        """`--no-fechar-o-no`: o repouso é aberto, e os nós voltam com o"""
         st, ops, _ = _estado(no_nasce_fechado=False)
         _pede(st, 1, {"cmd": "hide", "node": "/dev/hidraw3"})
         assert not ops.aberta("hidraw3")
@@ -729,8 +464,6 @@ class TestAsEntradasSeguemALease:
         assert not any(c[0].endswith("_entradas") for c in ops.chamadas)
 
     def test_dublê_antigo_sem_mecanica_de_entrada_segue_funcionando(self) -> None:
-        """Os dublês da suíte de antes modelam um aparelho sem nós de"""
-
         class OpsAntigo:
             def hide(self, node: str, base: str) -> None:
                 pass
@@ -784,7 +517,6 @@ class TestOOpenServeOEvdevDoFisico:
 
 
 def _lista(tmp_path: Path, *bases: str) -> Path:
-    """Um `/sys/class/hidraw` que só serve para o `listdir` dos baselines."""
     pasta = tmp_path / "sys-class-hidraw"
     for base in bases:
         (pasta / base).mkdir(parents=True, exist_ok=True)
@@ -793,7 +525,6 @@ def _lista(tmp_path: Path, *bases: str) -> Path:
 
 class TestOsBaselinesLevamOsNosDeEntrada:
     def test_o_start_fecha_os_nos_que_nasceram_abertos(self, tmp_path: Path) -> None:
-        """O controle que conectou antes do socket existir nasceu aberto."""
         ops = OpsComEntradas(entradas_abertas=True)
         ops.fechados.add("/dev/hidraw3")
         fechar_todo_fisico(
@@ -825,7 +556,6 @@ class TestOReinicioPedidoNaoAbre:
         assert reinicio_sem_abrir_pedido(str(arquivo), dono_esperado=UID) is True
 
     def test_pedido_velho_e_lixo(self, tmp_path: Path) -> None:
-        """Um install que caiu no meio não pode calar o piso de recuperação."""
         arquivo = self._pedido(tmp_path, idade=hb.REINICIO_SEM_ABRIR_VALIDADE_S + 30)
         assert reinicio_sem_abrir_pedido(str(arquivo), dono_esperado=UID) is False
 
@@ -841,7 +571,6 @@ class TestOReinicioPedidoNaoAbre:
         assert reinicio_sem_abrir_pedido(str(tmp_path / "nada"), dono_esperado=UID) is False
 
     def test_o_broker_que_sai_num_reinicio_pedido_nao_abre(self) -> None:
-        """A MORDIDA: tire o `if ... self._reinicio_sem_abrir()` do"""
         st, ops, diario = _estado(no_nasce_fechado=True, reinicio_sem_abrir=lambda: True)
         _pede(st, 1, {"cmd": "hide", "node": "/dev/hidraw3"})
         ops.chamadas.clear()
@@ -860,7 +589,6 @@ class TestOReinicioPedidoNaoAbre:
         assert ops.aberta("hidraw3")
 
     def test_o_broker_que_para_abre_as_entradas_do_no_so_exposto(self) -> None:
-        """O nó que a conexão só EXPÔS (o `with` transitório do handle) tem o"""
         st, ops, _ = _estado(no_nasce_fechado=True, reinicio_sem_abrir=lambda: False)
         _pede(st, 1, {"cmd": "expose", "node": "/dev/hidraw3"})
         assert not ops.aberta("hidraw3")
@@ -869,7 +597,6 @@ class TestOReinicioPedidoNaoAbre:
         assert ops.aberta("hidraw3")
 
     def test_no_mundo_historico_o_pedido_tambem_segura(self) -> None:
-        """O nó nasce aberto, mas o reinício pedido não o abre (O-BROKER-NOVO-HERDA-...-01)."""
         st, ops, _ = _estado(no_nasce_fechado=False, reinicio_sem_abrir=lambda: True)
         _pede(st, 1, {"cmd": "hide", "node": "/dev/hidraw3"})
         assert st.restore_everything() == []

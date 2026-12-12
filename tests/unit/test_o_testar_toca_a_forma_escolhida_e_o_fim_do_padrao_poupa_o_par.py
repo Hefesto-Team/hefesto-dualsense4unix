@@ -1,9 +1,3 @@
-"""O-TESTAR-DA-VIBRACAO-TOCA-A-FORMA-ESCOLHIDA-E-NAO-CORTA-O-PAR-FIXADO-01.
-
-O botão «Háptica» toca a forma que o controle escolheu em «Efeito háptico» (a mesma leitura e o
-mesmo tocador do toque do tiro), cabo e rádio igual, e cada controle com a sua.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -13,23 +7,22 @@ from hefesto_dualsense4unix.daemon.subsystems import alto_falante as af_sub
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
 from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
 from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
-from tests.unit.test_a_aba_vibracao_tem_o_sensor_haptico_e_dois_testes import (
-    _sem_teste_ligado,  # noqa: F401
-    com_toque,  # noqa: F401
+from tests.unit.apoio_a_aba_vibracao_tem_o_sensor_haptico_e_dois_testes import (  # noqa: F401
+    _sem_teste_ligado,
+    com_toque,
 )
-from tests.unit.test_a_haptica_chega_a_quem_entra_depois import mesa  # noqa: F401
-from tests.unit.test_no_modo_xbox_a_haptica_fina import (
+from tests.unit.apoio_a_haptica_chega_a_quem_entra_depois import mesa  # noqa: F401
+from tests.unit.apoio_no_modo_xbox_a_haptica_fina import (  # noqa: F401
     _QUATRO,
     _no_cabo_os_quatro,
     _no_radio_os_quatro,
     _Mundo,
     _Tocador,
-    mundo,  # noqa: F401
+    mundo,
 )
 
 
 def _escolher(monkeypatch: pytest.MonkeyPatch, por_controle: dict[str, str]) -> None:
-    """O perfil ativo, na vista que o tato vivo leu: a forma de cada controle."""
     vista = {"controllers": {u: {"rumble": {"efeito_haptico": e}} for u, e in por_controle.items()}}
     monkeypatch.setattr(tato_vivo, "_VISTA_LIDA", ("prova", vista))
 
@@ -40,12 +33,8 @@ def _toques(m: _Mundo, uniq: str) -> list[str]:
 
 @pytest.mark.parametrize("escolha", formas.ESCOLHAS)
 def test_o_haptica_toca_a_forma_escolhida_e_so_a_daquele_controle(
-    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch, escolha: str  # noqa: F811
+    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch, escolha: str
 ) -> None:
-    """Cada escolha: a forma vai ao tocador do controle do usuário, e os outros ficam quietos.
-
-    Prova da D-1610-O-TESTAR-DA-HAPTICA-TOCA-A-FORMA-ESCOLHIDA.
-    """
     controles = _no_cabo_os_quatro(com_toque)
     com_toque.mesa.volta(*controles)
     outras = {u: formas.ESTALO for u in _QUATRO[1:]}
@@ -74,13 +63,8 @@ def test_o_haptica_toca_a_forma_escolhida_e_so_a_daquele_controle(
 
 
 def test_cada_controle_toca_a_sua_forma_em_laco_ate_o_parar(
-    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-1910-O-TESTE-DA-HAPTICA-E-CONTINUO: a forma volta no tocador até o «Parar».
-
-    O rebate da janela só renova o prazo (não toca por cima), e a forma trocada no meio vale no
-    rebate seguinte.
-    """
     controles = _no_cabo_os_quatro(com_toque)
     com_toque.mesa.volta(*controles)
     quatro = (formas.IMPACTO, formas.ESTALO, formas.GUARDA, formas.APARO)
@@ -103,7 +87,6 @@ def test_cada_controle_toca_a_sua_forma_em_laco_ate_o_parar(
 
 
 def test_a_volta_do_laco_emenda_no_tocador_de_verdade() -> None:
-    """O tocador real volta ao começo da forma no fim, e o «Parar» cala no bloco seguinte."""
     tocador = eh.TocadorDoRumble("prova")
     volta = af_sub._amostras_do_teste(formas.ESTALO)
     tocador.tocar_em_laco(volta, "centro", sink="", dono="prova", forma=formas.ESTALO)
@@ -120,7 +103,7 @@ def test_a_volta_do_laco_emenda_no_tocador_de_verdade() -> None:
 
 
 def test_do_estilo_toca_o_toque_do_que_o_jogo_faria_e_sem_escolha_nao_toca(
-    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     com_toque.mesa.volta(*_no_cabo_os_quatro(com_toque))
     _escolher(monkeypatch, {_QUATRO[0]: formas.DO_ESTILO})
@@ -131,9 +114,8 @@ def test_do_estilo_toca_o_toque_do_que_o_jogo_faria_e_sem_escolha_nao_toca(
 
 
 def test_do_estilo_toca_a_forma_que_o_estilo_do_perfil_pede_como_o_tiro(
-    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """«Do estilo» segue o estilo do perfil ativo pela conta do tiro, e não um Toque digitado."""
     com_toque.mesa.volta(*_no_cabo_os_quatro(com_toque))
     monkeypatch.setattr(formas, "POR_ESTILO", {"estilo-de-prova": formas.IMPACTO})
     escolha = {"rumble": {"efeito_haptico": formas.DO_ESTILO}}
@@ -144,9 +126,8 @@ def test_do_estilo_toca_a_forma_que_o_estilo_do_perfil_pede_como_o_tiro(
 
 
 def test_o_teste_le_a_escolha_do_perfil_que_esta_ativo_agora(
-    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A vista de outro perfil (a troca ainda não relida) não vale: toca o que o tiro tocaria."""
     com_toque.mesa.volta(*_no_cabo_os_quatro(com_toque))
     vista = {"controllers": {_QUATRO[0]: {"rumble": {"efeito_haptico": formas.IMPACTO}}}}
     monkeypatch.setattr(tato_vivo, "_VISTA_LIDA", ("outro-perfil", vista))
@@ -155,9 +136,8 @@ def test_o_teste_le_a_escolha_do_perfil_que_esta_ativo_agora(
 
 
 def test_o_clique_em_outra_grafia_do_endereco_acha_a_escolha_dele(
-    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A janela manda o endereço em maiúsculas; a escolha do perfil está em minúsculas."""
     com_toque.mesa.volta(*_no_radio_os_quatro(com_toque))
     _escolher(monkeypatch, {_QUATRO[3]: formas.APARO})
     resposta = com_toque.sub.testar_a_haptica(_QUATRO[3].upper(), True)
@@ -166,7 +146,7 @@ def test_o_clique_em_outra_grafia_do_endereco_acha_a_escolha_dele(
 
 
 def test_no_radio_a_forma_toca_pelo_tocador_do_controle_do_usuario(
-    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     controles = _no_radio_os_quatro(com_toque)
     com_toque.mesa.volta(*controles)
@@ -177,9 +157,8 @@ def test_no_radio_a_forma_toca_pelo_tocador_do_controle_do_usuario(
 
 
 def test_no_radio_sem_fatia_a_forma_longa_cede_dizendo_e_volta_quando_ha(
-    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A Guarda sem fatia livre toca o par e diz; com a fatia de volta a forma toca e o par sai."""
     controles = _no_radio_os_quatro(com_toque)
     com_toque.mesa.volta(*controles)
     uniq = _QUATRO[2]
@@ -199,9 +178,8 @@ def test_no_radio_sem_fatia_a_forma_longa_cede_dizendo_e_volta_quando_ha(
 
 
 def test_a_forma_curta_toca_no_radio_mesmo_sem_fatia(
-    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Só a forma LONGA cede ao rádio; o estalo, como no tiro, toca."""
     com_toque.mesa.volta(*_no_radio_os_quatro(com_toque))
     uniq = _QUATRO[0]
     _escolher(monkeypatch, {uniq: formas.ESTALO})

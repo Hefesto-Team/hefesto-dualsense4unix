@@ -1,4 +1,3 @@
-"""Normalização de `Profile.name` para filename filesystem-safe."""
 from __future__ import annotations
 
 import re
@@ -11,7 +10,6 @@ _MULTI_UNDERSCORE = re.compile(r"_+")
 
 
 def slugify(name: str) -> str:
-    """Deriva slug ASCII filesystem-safe de um display name acentuado."""
     if not name or not name.strip():
         raise ValueError("slugify: nome vazio não tem slug")
     nfkd = unicodedata.normalize("NFKD", name)
@@ -26,8 +24,6 @@ def slugify(name: str) -> str:
 
 
 class _TemNome(Protocol):
-    """Qualquer objeto com display name — na prática, ``Profile``."""
-
     name: str
 
 
@@ -35,7 +31,6 @@ _P = TypeVar("_P", bound=_TemNome)
 
 
 def mesmo_slug(a: str, b: str) -> bool:
-    """True quando dois nomes de EXIBIÇÃO disputam o MESMO arquivo."""
     try:
         return slugify(a) == slugify(b)
     except ValueError:
@@ -43,7 +38,6 @@ def mesmo_slug(a: str, b: str) -> bool:
 
 
 def find_by_slug(name: str, candidates: Iterable[_P]) -> _P | None:
-    """Acha, entre ``candidates``, o perfil que OCUPA o arquivo de ``name``."""
     try:
         alvo = slugify(name)
     except ValueError:

@@ -1,20 +1,3 @@
-"""Fechar a janela devolve o que as abas seguravam.
-
-A sprint: FECHAR-A-JANELA-DEVOLVE-O-QUE-AS-ABAS-SEGURAVAM-01.
-
-MEDIDO EM 10/10/2026, antes da cura: `pacotes.largar_o_que_as_abas_seguram`
-tinha três chamadores no piloto (a troca de página no `_carregou`, o `_ir` e o
-`_relatar`), e nenhum é o fim da janela do produto. O X da janela liga
-`destroy` direto em `Gtk.main_quit` (`interface/janela.py`), e depois do
-`Gtk.main()` o `_o_processo_da_janela` só desligava a leitura do perfil. O
-teste de vibração e o da háptica de qualquer controle seguiam no ar até o teto
-do serviço, e o `rumble_passthrough` nunca voltava pelo caminho do «Parar».
-
-A régua entra e sai do `_o_processo_da_janela` sem o GTK, com dois controles no
-teste da vibração e um no da háptica, e exige a devolução de cada um. O
-`finally` é o ponto por onde todo fim da janela passa: o X, o `agendar_saida`
-e o `_morrer`.
-"""
 from __future__ import annotations
 
 import pathlib
@@ -42,8 +25,6 @@ P3 = "aa:bb:cc:00:00:03"
 
 
 class PonteQueAnota:
-    """A ponte de mentira, com a assinatura de `app/ipc_bridge` (nada mais frouxo)."""
-
     def __init__(self) -> None:
         self.chamadas: list[tuple[str, tuple[Any, ...]]] = []
 
@@ -62,7 +43,6 @@ class PonteQueAnota:
 
 @pytest.fixture(autouse=True)
 def _mesa_limpa():
-    """Nenhum caso herda as marcas do anterior: a suíte roda no MESMO processo."""
     a05.parar_o_teste()
     a05.parar_o_teste_da_haptica()
     yield
@@ -73,7 +53,6 @@ def _mesa_limpa():
 def test_sair_da_janela_devolve_cada_controle_em_teste(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Dois na vibração e um na háptica: cada um volta ao jogo, pelo endereço dele."""
     ponte = PonteQueAnota()
     monkeypatch.setattr(hv, "ponte", ponte)
     a05._EM_TESTE.update({P1, P2})
@@ -98,7 +77,6 @@ def test_sair_da_janela_devolve_cada_controle_em_teste(
 
 
 def test_sair_da_janela_por_erro_tambem_devolve(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A janela que cai com exceção passa pelo mesmo `finally`."""
     ponte = PonteQueAnota()
     monkeypatch.setattr(hv, "ponte", ponte)
     a05._EM_TESTE.add(P1)
@@ -112,7 +90,6 @@ def test_sair_da_janela_por_erro_tambem_devolve(monkeypatch: pytest.MonkeyPatch)
 def test_sair_sem_teste_ligado_nao_fala_com_o_servico(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Fechar a janela sem teste no ar não mexe na vibração do jogo."""
     ponte = PonteQueAnota()
     monkeypatch.setattr(hv, "ponte", ponte)
     with hv._o_processo_da_janela():
@@ -124,8 +101,6 @@ DEMORA_DO_SET_S = 0.3
 
 
 class PonteLenta(PonteQueAnota):
-    """A mesma ponte, com o `rumble.set` gastando o prazo como o serviço ocupado."""
-
     def rumble_set_checked(self, weak: int, strong: int, uniq: str | None = None
                            ) -> tuple[bool, str | None]:
         time.sleep(DEMORA_DO_SET_S)
@@ -148,7 +123,6 @@ def _ctx() -> pacotes.Contexto:
 
 
 def _testar_pela_porta_do_clique(p: Any) -> threading.Thread:
-    """O «Testar» do P1 pela porta do `Piloto._gesto`: o despachante."""
     acao = pacotes.gesto_da_pagina("05-vibracao.html", "testar")
     assert acao is not None
     ctx = _ctx()
@@ -164,7 +138,6 @@ def _esperar(*fios: threading.Thread | None) -> None:
 
 
 def test_a_troca_de_pagina_larga_o_testar_que_ainda_estava_no_ar() -> None:
-    """«Testar» lento e a troca de página logo atrás: o controle termina fora do teste."""
     ponte = PonteLenta()
     testar = _testar_pela_porta_do_clique(ponte)
     time.sleep(0.05)
@@ -180,7 +153,6 @@ def test_a_troca_de_pagina_larga_o_testar_que_ainda_estava_no_ar() -> None:
 def test_a_saida_da_janela_espera_o_testar_que_ainda_estava_no_ar(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Fechar a janela com um «Testar» no ar: ele termina, e a largada o devolve."""
     ponte = PonteLenta()
     monkeypatch.setattr(hv, "ponte", ponte)
     with hv._o_processo_da_janela():
@@ -194,7 +166,6 @@ def test_a_saida_da_janela_espera_o_testar_que_ainda_estava_no_ar(
 
 
 def test_a_largada_nao_passa_a_frente_do_batimento_no_ar() -> None:
-    """O batimento conferido sai antes da largada, e o `rumble.stop` é o último."""
     ponte = PonteLenta()
     a05._EM_TESTE.add(P1)
     pacotes.bater_os_coracoes(_ctx(), ponte)

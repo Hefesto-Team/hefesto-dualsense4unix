@@ -1,11 +1,3 @@
-"""O emulador se configura pelo ⋮ da extensão: «Ligar movimento e toque» e o desfazer.
-
-Sprint O-EMULADOR-JA-VEM-CONFIGURADO-01, decisão
-D-0512-O-EMULADOR-SE-CONFIGURA-PELO-MENU-DA-EXTENSAO: o ``lancador.configurador`` da extensão
-roda na caixa com as ``fontes`` graváveis; o ⋮ ganha o item logo depois do «Atualizar», que vira
-«Desfazer movimento e toque» depois de ligado e fica apagado, com «Feche o <emulador> antes», com o
-emulador aberto. Configurador de mentira, num lar de mentira.
-"""
 from __future__ import annotations
 
 import os
@@ -20,9 +12,8 @@ from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 from hefesto_dualsense4unix.mods.manifesto import Manifesto, alcances_do_sim
 from tests.conftest import exigir_caixa_do_bwrap
 from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import _a07, ctx  # noqa: F401
-from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import curto
+from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import curto  # noqa: F401
 
-__all__ = ["curto"]
 
 _FALSO = """
 import json, os, pathlib, sys
@@ -74,15 +65,14 @@ def test_o_bloco_aceita_o_configurador_e_o_sim_diz_o_que_ele_escreve(
         censo.lancador_da_modificacao("emu", _bloco(tmp_path, fontes=[".config/autostart"]),
                                       tmp_path)
     manifesto = Manifesto.model_validate({
-        "id": "emu", "nome": "Emu", "versao": "1.0", "api": ">=2,<3",  # (noqa-acento)
-        "licenca": "MIT", "tipos": ["lancador"], "permissoes": ["lancador"],  # (noqa-acento)
+        "id": "emu", "nome": "Emu", "versao": "1.0", "api": ">=2,<3",
+        "licenca": "MIT", "tipos": ["lancador"], "permissoes": ["lancador"],
         "lancador": _bloco(tmp_path)})
     assert "fonte:.config/emu" in alcances_do_sim(manifesto)
 
 
 @pytest.mark.parametrize("caixa", [True, False])
 def test_ligar_e_desfazer_pela_caixa(emu: tuple[Path, Any], caixa: bool) -> None:
-    """Mordida: sem as ``fontes`` graváveis na caixa, o ``ligar`` não fica no disco."""
     if caixa:
         exigir_caixa_do_bwrap()
     casa, bloco = emu
@@ -143,8 +133,6 @@ def a07(emu: tuple[Path, Any], monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def test_o_item_liga_e_desfaz_pela_extensao(a07: Any, emu: tuple[Path, Any]) -> None:
-    """D-0512-O-EMULADOR-SE-CONFIGURA-PELO-MENU-DA-EXTENSAO. Mordida: sem o ``movimento`` no
-    ``_mexer_na_modificacao``, o clique recusa a ação."""
     casa, _ = emu
     assert a07._o_item_do_movimento("emu") == (exp.ROTULO_DO_MOVIMENTO, "")
     recado = a07._mexer_na_modificacao("emu", exp.ACAO_DO_MOVIMENTO)
@@ -175,9 +163,6 @@ _ATALHO = "Seus ajustes do Emu são um atalho; ligue à mão no Emu"
 def test_o_motivo_do_configurador_chega_ao_menu_e_ao_clique(
     a07: Any, emu: tuple[Path, Any], tmp_path: Path
 ) -> None:
-    """O configurador que não pode aplicar (o arquivo é link) diz o motivo: o item fica apagado
-    com ele na dica, o clique recusa com ele, e o link fica. Mordida: sem o ``motivo`` no
-    ``_o_item_do_movimento``, o item segue clicável e mudo."""
     casa = emu[0]
     alvo = tmp_path / "dotfiles.ini"
     alvo.write_text("meu", encoding="utf-8")
@@ -193,7 +178,6 @@ def test_o_motivo_do_configurador_chega_ao_menu_e_ao_clique(
 
 @pytest.mark.parametrize("motivo", ["x" * 81, "duas\nlinhas", 7])
 def test_o_motivo_torto_nao_chega(emu: tuple[Path, Any], motivo: Any) -> None:
-    """O motivo vem da extensão: só o texto curto (até 80) e imprimível chega à tela."""
     casa, bloco = emu
     (bloco.configurador.pasta / "configurador.py").write_text(
         "import json, sys\n"

@@ -1,13 +1,3 @@
-"""A roupa do pad para UM jogo, por uma regra só (docs/protocol/a-identidade-do-pad-virtual.md).
-
-`roupa_do_jogo(raiz) -> (roupa, fonte)`: o pad veste o Edge só quando o caminho do jogo pede o
-que só o Edge tem (o contêiner USB do gadget, que a biblioteca Sony procura; o pad Sony, que o
-Modo Xbox e o Steam Input não mostram ao jogo; o PID que a Launch Option dele não esconde) ou
-quando o jogo conhece o Edge e não conhece o comum. Em todo outro caso (o jogo que conhece os
-dois modelos, só o comum ou nenhum), o DualSense comum (`0ce6`), que todo jogo do DualSense
-conhece. O que o jogo conhece se lê no disco (D-2210-A-ROUPA-DO-PAD-SE-LE-NO-BINARIO), em cache
-pela assinatura dos arquivos; a regra é `_a_regra`, e nunca troca máscara nem perfil.
-"""
 from __future__ import annotations
 
 import os
@@ -80,12 +70,6 @@ _DO_REWIRED = "rewired_core.dll"
 
 @dataclass(frozen=True)
 class _Declarado:
-    """O que o disco do jogo conhece do controle.
-
-    `edge` e `comum` dizem QUEM conhece cada modelo (o arquivo ou o executável), ou `None`;
-    `sony` é a frase da biblioteca Sony, ou `None`.
-    """
-
     edge: str | None = None
     comum: str | None = None
     sony: str | None = None
@@ -101,12 +85,6 @@ _NOME_NO_DISCO = "roupa-dos-jogos.json"
 
 
 def _perfis_da_janela(janela: bytes, primeira: bool, ultima: bool) -> tuple[bool, bool]:
-    """`(edge, comum)` dos nomes `…Profile` com `PlayStation5` ou `DualSense`, fora os `Hori…`.
-
-    O nome que encosta no fim de uma janela que não é a última fica para a seguinte, que o traz
-    inteiro na sobra; o que encosta no começo de uma que não é a primeira já se julgou inteiro na
-    anterior, e cortado perderia o `Hori` do começo.
-    """
     edge = comum = False
     for agulha in _NOMES_DO_PERFIL:
         posicao = janela.find(agulha)
@@ -136,7 +114,6 @@ def _tem(janela: bytes, agulhas: tuple[bytes, ...]) -> bool:
 
 
 def _nomeia_sem_o_edge(janela: bytes, ultima: bool, nome: str) -> bool:
-    """O `nome` aparece, em ASCII ou em UTF-16, ao menos uma vez sem o ` Edge` logo depois."""
     for codificacao in ("ascii", "utf-16-le"):
         agulha = nome.encode(codificacao)
         sufixo = _SUFIXO_DO_EDGE.encode(codificacao)
@@ -162,7 +139,6 @@ def _sinais_da_janela(
 
 
 def _sinais_do_arquivo(arquivo: Path, *, rewired: bool) -> tuple[bool, bool]:
-    """`(edge, comum)`, as duas marcas independentes, que UM arquivo da roupa conhece."""
     nome = arquivo.name.lower()
     if not (nome in _DO_INCONTROL or nome in _DA_SDL or nome == _DO_REWIRED or rewired):
         return False, False
@@ -181,12 +157,6 @@ def _sinais_do_arquivo(arquivo: Path, *, rewired: bool) -> tuple[bool, bool]:
 
 
 def _ler_o_disco(raiz: Path) -> tuple[_Declarado, list[Path]]:
-    """O que o jogo conhece, pela leitura do disco, e o que se olhou (a chave do cache).
-
-    Cada fonte (um arquivo da roupa, ou o executável pelos PIDs) dá as duas marcas; quem conhece
-    os dois modelos responde pelos dois. O que se olhou são as subpastas por onde a varredura
-    andou e os arquivos lidos.
-    """
     roupa: list[Path] = []
     pastas: list[Path] = []
     bibliotecas, _gdk = _bibliotecas_e_manifesto(raiz, roupa, pastas)
@@ -219,7 +189,6 @@ def _ler_o_disco(raiz: Path) -> tuple[_Declarado, list[Path]]:
 def _o_caminho_pede_o_edge(
     opcoes_de_lancamento: str, no_steam_input: bool, modo_xbox: bool
 ) -> str | None:
-    """Por que o caminho do jogo até o pad não mostra o `0ce6`; `None` se ele mostra."""
     if modo_xbox:
         return "o Modo Xbox não veste roupa Sony"
     if no_steam_input:
@@ -230,7 +199,6 @@ def _o_caminho_pede_o_edge(
 
 
 def _o_que_o_jogo_conhece(declarado: _Declarado) -> str:
-    """A frase de quem conhece cada modelo, para a fonte da roupa."""
     edge, comum = declarado.edge, declarado.comum
     if edge is not None and comum is None:
         return f"{edge} conhece só o DualSense Edge"
@@ -244,7 +212,6 @@ def _o_que_o_jogo_conhece(declarado: _Declarado) -> str:
 
 
 def _a_regra(declarado: _Declarado, caminho: str | None) -> tuple[str, str]:
-    """A regra única: o Edge onde o caminho o pede ou o jogo conhece só ele; senão, o `0ce6`."""
     so_o_edge = declarado.edge is not None and declarado.comum is None
     pede_o_edge = caminho or declarado.sony
     if pede_o_edge is None and so_o_edge:
@@ -262,7 +229,6 @@ def _relativo(arquivo: Path, raiz: Path) -> str:
 
 
 def _chave(raiz: Path, lidos: list[Path]) -> _Chave:
-    """O caminho, o tamanho e o `mtime` da raiz, das subpastas visitadas e de cada arquivo lido."""
     chave: list[tuple[str, int, int]] = []
     for caminho in [raiz, *lidos]:
         try:
@@ -275,16 +241,10 @@ def _chave(raiz: Path, lidos: list[Path]) -> _Chave:
 
 
 def _agora_ns() -> int:
-    """O relógio com que os `mtime` dos arquivos se comparam (o de parede, em ns)."""
     return time.time_ns()
 
 
 def _a_releitura_venceu(chave: _Chave, comecou: int | None) -> bool:
-    """A leitura é suspeita (um `mtime` a menos de uma margem do início) e a margem já passou?
-
-    Num disco de tempo grosso, o arquivo que muda no mesmo tique deixa a chave igual. Enquanto a
-    margem corre, a leitura guardada serve (é o melhor que se sabe); depois, vale UMA nova.
-    """
     if comecou is None:
         return False
     suspeitos = [m for _c, _t, m in chave if m >= comecou - _MARGEM_NS]
@@ -307,7 +267,6 @@ def _texto_ou_nada(valor: object) -> bool:
 
 
 def _do_disco(raiz: Path) -> tuple[_Chave, _Declarado, int] | None:
-    """A leitura que o disco guarda para o jogo; `None` se falta ou não tem a forma esperada."""
     entrada: Any = _guardado_no_disco(_NOME_NO_DISCO).get(str(raiz))
     if not isinstance(entrada, dict):
         return None
@@ -331,12 +290,6 @@ def _do_disco(raiz: Path) -> tuple[_Chave, _Declarado, int] | None:
 
 
 def _do_cache(raiz: Path, *, do_disco: bool) -> tuple[_Declarado | None, bool]:
-    """A leitura guardada, se nada mudou desde então, e se pede uma releitura.
-
-    Sem leitura útil: `(None, False)`. Com leitura: `(declarado, a_reler)`, e quem não pode esperar
-    o disco usa o `declarado` assim mesmo. Com `do_disco` (fora do laço), o jogo que a memória
-    não tem se procura no cache em disco, que sobrevive ao reinício do daemon.
-    """
     with _TRAVA_DO_CACHE:
         guardado = _CACHE.get(str(raiz))
         comecou = _LIDO_EM.get(str(raiz))
@@ -357,7 +310,6 @@ def _do_cache(raiz: Path, *, do_disco: bool) -> tuple[_Declarado | None, bool]:
 
 
 def _o_que_o_jogo_declara(raiz: Path, *, so_o_cache: bool) -> tuple[_Declarado | None, bool]:
-    """`(declarado, a_reler)`: o que o jogo nomeia e se o cache pede leitura nova, fora do laço."""
     declarado, a_reler = _do_cache(raiz, do_disco=not so_o_cache)
     if so_o_cache or (declarado is not None and not a_reler):
         return declarado, a_reler
@@ -375,7 +327,6 @@ def _a_roupa(
     raiz: Path, opcoes_de_lancamento: str, no_steam_input: bool, modo_xbox: bool,
     *, so_o_cache: bool,
 ) -> tuple[tuple[str, str] | None, bool]:
-    """`(roupa, a_reler)`; a roupa é `None` se o cache não tem o jogo e o caminho nada decide."""
     caminho = _o_caminho_pede_o_edge(opcoes_de_lancamento, no_steam_input, modo_xbox)
     declarado, a_reler = _o_que_o_jogo_declara(raiz, so_o_cache=so_o_cache)
     if declarado is None and caminho is None:
@@ -390,14 +341,12 @@ def roupa_do_jogo(
     no_steam_input: bool = False,
     modo_xbox: bool = False,
 ) -> tuple[str, str]:
-    """`(roupa, fonte)` de UM jogo, pela `_a_regra`."""
     caminho = _o_caminho_pede_o_edge(opcoes_de_lancamento, no_steam_input, modo_xbox)
     declarado, _a_reler = _o_que_o_jogo_declara(raiz, so_o_cache=False)
     return _a_regra(declarado or _Declarado(), caminho)
 
 
 def _aquecer(raizes: list[Path], ao_aquecer: Callable[[], None] | None) -> None:
-    """Lê, fora do laço, os jogos que o cache ainda não tem, e avisa quem pediu."""
     try:
         with _lote():
             for raiz in raizes:
@@ -434,13 +383,6 @@ def roupas_dos_jogos(
     so_o_cache: bool = False,
     ao_aquecer: Callable[[], None] | None = None,
 ) -> dict[str, tuple[str, str]]:
-    """`{appid: (roupa, fonte)}` dos jogos instalados com pasta em disco.
-
-    Com `so_o_cache` (o laço do serviço, que não espera disco), o jogo que o cache
-    não tem fica de fora (sem roupa própria até a leitura) e é lido num fio próprio, que chama
-    `ao_aquecer` no fim; o jogo de leitura suspeita já passada a margem segue com a roupa
-    guardada e ganha uma releitura nesse mesmo fio.
-    """
     try:
         from .prontuario_dos_jogos import jogos_instalados
     except ImportError:  # pragma: no cover

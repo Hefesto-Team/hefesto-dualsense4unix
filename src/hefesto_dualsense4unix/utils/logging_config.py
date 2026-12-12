@@ -1,4 +1,3 @@
-"""Configuração de logging do daemon com structlog."""
 from __future__ import annotations
 
 import atexit
@@ -43,7 +42,6 @@ _COR_DO_TERMINAL = re.compile(r"(\x1b\[[0-9;]*m)")
 
 
 def mascarar_a_linha(texto: str) -> str:
-    """A linha do diário na máscara da casa. Nunca levanta."""
     try:
         if "\x1b[" not in texto:
             return _formas.mascarar(texto)
@@ -56,7 +54,6 @@ def mascarar_a_linha(texto: str) -> str:
 
 
 def _mascarar_o_renderizado(_logger: Any, _metodo: str, renderizado: Any) -> Any:
-    """O último processador da cadeia: o texto já renderizado, pelo dono."""
     if isinstance(renderizado, str):
         mascarado = mascarar_a_linha(renderizado)
         _REGISTRO.por(mascarado)
@@ -65,8 +62,6 @@ def _mascarar_o_renderizado(_logger: Any, _metodo: str, renderizado: Any) -> Any
 
 
 class MascaraDoDiario(logging.Filter):
-    """A linha de biblioteca (a que sai pelo ``logging``) pelo mesmo dono."""
-
     def filter(self, record: logging.LogRecord) -> bool:
         try:
             texto = record.getMessage()
@@ -86,8 +81,6 @@ class MascaraDoDiario(logging.Filter):
 
 
 class _StderrDeAgora:
-    """O `sys.stderr` de cada escrita: o log não fica preso num arquivo que fechou."""
-
     def write(self, texto: str) -> int:
         saida = sys.stderr
         if saida is None or getattr(saida, "closed", False):
@@ -105,11 +98,6 @@ class _StderrDeAgora:
 
 
 def _escrever_no_stderr(texto: str) -> None:
-    """O texto no stderr de agora, já pelo dono; sem stderr aberto, não há onde escrever.
-
-    Se a escrita num stderr aberto falhar, o erro sobe ao interpretador, que é o
-    dono da falha de um gancho, e ele tenta o mesmo stderr: nada sai cru por outra porta.
-    """
     mascarado = mascarar_a_linha(texto)
     _REGISTRO.por(mascarado)
     saida = sys.stderr
@@ -120,7 +108,6 @@ def _escrever_no_stderr(texto: str) -> None:
 
 
 def _o_fio_que_cai(argumentos: threading.ExceptHookArgs) -> None:
-    """O `Exception in thread <nome>:` do gancho padrão, com o nome e o traceback pelo dono."""
     if argumentos.exc_type is SystemExit:
         return
     fio = argumentos.thread
@@ -134,7 +121,6 @@ def _o_fio_que_cai(argumentos: threading.ExceptHookArgs) -> None:
 
 
 def _o_processo_que_cai(tipo: type[BaseException], valor: BaseException, rastro: Any) -> None:
-    """O traceback que o interpretador escreve ao morrer, pelo dono."""
     _escrever_no_stderr("".join(traceback.format_exception(tipo, valor, rastro)))
 
 
@@ -142,21 +128,11 @@ _DESCRITOR_DO_STDERR = 2
 
 
 def ligar_a_pilha_da_queda_nativa() -> None:
-    """A queda nativa (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT) deixa a pilha de cada fio.
-
-    O ``faulthandler`` escreve ``Fatal Python error`` com arquivo, linha e função de todos os
-    fios no descritor 2, o stderr que o diário recolhe, sem passar pelo Python que caiu.
-    Quem já ligou o ``faulthandler`` (``PYTHONFAULTHANDLER``, o pytest) fica com o destino
-    dele. Os processos longos da casa chegam aqui pelo :func:`configure_logging`.
-    """
     if not faulthandler.is_enabled():
         faulthandler.enable(file=_DESCRITOR_DO_STDERR, all_threads=True)
 
 
 def instalar_os_ganchos_do_fio_que_cai() -> None:
-    """O fio e o processo que caem escrevem pelo dono: o nome do fio e o traceback saem crus
-    pelo stderr, por fora do ``logging``, e o filtro do diário não os vê. A queda nativa
-    deixa a pilha (:func:`ligar_a_pilha_da_queda_nativa`)."""
     threading.excepthook = _o_fio_que_cai
     sys.excepthook = _o_processo_que_cai
     ligar_a_pilha_da_queda_nativa()
@@ -164,7 +140,7 @@ def instalar_os_ganchos_do_fio_que_cai() -> None:
 
 EVENTOS_AGREGADOS: dict[str, tuple[str, ...]] = {
     "gatilho_armado": ("nome",),
-    "ipc_lento": ("metodo",),  # (noqa-acento)
+    "ipc_lento": ("metodo",),
     "laco_lento": (),
     "som_rotulo_velho_espera_o_silencio": ("uniq",),
     "haptics_select_borda": ("uniq",),
@@ -238,7 +214,6 @@ _nivel_minimo = logging.INFO
 def desce_o_estado_normal(
     _logger: Any, nivel: str, evento: MutableMapping[str, Any]
 ) -> MutableMapping[str, Any]:
-    """O primeiro processador da cadeia: o `info` de estado normal só vale no DEBUG."""
     if nivel == "info" and _nivel_minimo > logging.DEBUG:
         nome = evento.get("event")
         if isinstance(nome, str) and nome in EVENTOS_DE_ESTADO_NORMAL:
@@ -277,17 +252,6 @@ class _Janela:
 
 
 class AgregadoDoDiario:
-    """O processador que junta a rajada de um evento repetido numa linha por janela.
-
-    A primeira ocorrência de cada (evento, campos da chave) sai na hora. As seguintes,
-    dentro da janela, não escrevem: contam. No fim sai uma linha com ``vezes=<as
-    contadas>``, ``janela_s=`` e os campos da última; a ocorrência que chega com a janela
-    vencida e a conta ainda aberta é essa mesma linha. A janela começa em ``janela_s``
-    e dobra enquanto o evento volta antes de duas janelas, até ``janela_max_s``. O que
-    ficou contado quando o processo sai se escreve no ``atexit``, e se perde calado
-    quando o destino do diário já fechou.
-    """
-
     def __init__(
         self,
         eventos: dict[str, tuple[str, ...]] | None = None,
@@ -305,7 +269,6 @@ class AgregadoDoDiario:
         self._ultimas: dict[tuple[Any, ...], tuple[float, float]] = {}
 
     def _largura_da_nova(self, chave: tuple[Any, ...], agora: float) -> float:
-        """A janela que abre agora: dobra se o evento voltou antes de duas janelas."""
         if len(self._ultimas) > 512:
             corte = agora - 2 * self.janela_max_s
             self._ultimas = {k: v for k, v in self._ultimas.items() if v[0] >= corte}
@@ -360,7 +323,6 @@ class AgregadoDoDiario:
         self._escrever(janela)
 
     def fechar_tudo(self) -> None:
-        """Escreve agora toda conta aberta (o ``atexit`` do processo)."""
         with self._trava:
             abertas = [j for j in self._janelas.values() if j.contagem]
             self._janelas.clear()
@@ -383,7 +345,6 @@ class AgregadoDoDiario:
 
 
 def _o_destino_fechou(erro: BaseException) -> bool:
-    """O erro de escrever num arquivo fechado ou num cano sem leitor, e só ele."""
     if isinstance(erro, OSError):
         return erro.errno in (errno.EPIPE, errno.EBADF)
     return isinstance(erro, ValueError) and "closed file" in str(erro)
@@ -402,14 +363,6 @@ def _a_hora() -> bytes:
 
 
 class RegistroDoServico:
-    """O arquivo do serviço: ``por`` só enfileira, e o disco é de um fio próprio.
-
-    Recebe a linha já pela máscara e sem depender do diário do sistema, que outro programa pode
-    encher. Acima do teto da fila sai a linha mais velha, e o arquivo conta quantas saíram. O
-    arquivo gira antes de passar de :data:`TETO_DO_REGISTRO`. Fechado, ``por`` não faz nada: é o
-    caso de todo processo que não é o serviço.
-    """
-
     def __init__(self) -> None:
         self._vez = threading.Condition()
         self._linhas: deque[bytes] = deque()
@@ -427,7 +380,6 @@ class RegistroDoServico:
         return self._caminho is not None
 
     def abrir(self, caminho: Path) -> None:
-        """Abre o arquivo e põe o fio de pé; o :class:`OSError` de abrir sobe a quem pediu."""
         caminho.parent.mkdir(parents=True, exist_ok=True)
         self._caminho = caminho
         try:
@@ -445,7 +397,6 @@ class RegistroDoServico:
         return arquivo
 
     def por(self, texto: str) -> None:
-        """Enfileira a linha, com a hora na frente quando vem sem hora. Nunca escreve."""
         if self._caminho is None:
             return
         linha = _COR_DO_TERMINAL.sub("", texto).encode("utf-8", "replace")
@@ -499,7 +450,6 @@ class RegistroDoServico:
             resto = resto[escrito:]
 
     def _gravar_contando(self, dados: bytes) -> None:
-        """Grava com o aviso do que saiu antes. O que o disco recusa entra na conta do próximo."""
         with self._vez:
             perdidas = self._perdidas
         aviso = b""
@@ -520,7 +470,6 @@ class RegistroDoServico:
             self._gravar_contando(dados)
 
     def escoar(self, prazo: float) -> bool:
-        """Espera a fila chegar ao disco. Diz se chegou; o disco parado nunca segura a saída."""
         with self._vez:
             return self._vez.wait_for(
                 lambda: self._caminho is None or (not self._linhas and not self._no_disco),
@@ -528,7 +477,6 @@ class RegistroDoServico:
             )
 
     def fechar(self) -> None:
-        """Escoa, para o fio e fecha o arquivo."""
         fio = self._fio
         if fio is None:
             return
@@ -546,8 +494,6 @@ class RegistroDoServico:
 
 
 class _ManipuladorDoRegistro(logging.Handler):
-    """A linha de biblioteca no registro do serviço, pelo mesmo filtro do diário."""
-
     def __init__(self) -> None:
         super().__init__()
         self.setFormatter(logging.Formatter("%(message)s"))
@@ -565,7 +511,6 @@ atexit.register(_AGREGADO.fechar_tudo)
 
 
 def cadeia_do_diario(fmt: str = "console", stream: Any = None) -> list[Processor]:
-    """Os processadores do structlog do produto, na ordem, com o dono no fim."""
     shared_processors: list[Processor] = [
         desce_o_estado_normal,
         _AGREGADO,
@@ -592,7 +537,6 @@ def configure_logging(
     fmt: str | None = None,
     stream: Any = None,
 ) -> None:
-    """Configura logging stdlib + structlog. Idempotente, salvo sobre o padrão do reset."""
     global _configured, _o_padrao_do_reset
     if _configured and not _o_padrao_do_reset:
         return
@@ -631,11 +575,6 @@ def configure_logging(
 
 
 def _soltar_os_entregues() -> None:
-    """O logger entregue que guardou a montagem volta a montar no próximo uso.
-
-    O guardado (o ``bind`` do primeiro uso e todo método que ficou no logger, como o que o
-    ``monkeypatch`` devolve ao desfazer) prende os processadores, o nível e o destino de antes, e
-    cada ``configure`` do structlog troca a lista por outra."""
     for logger in list(_ENTREGUES):
         guardados = vars(logger)
         for nome in [n for n in guardados if not n.startswith("_")]:
@@ -649,13 +588,11 @@ def caminho_do_registro() -> Path:
 
 
 def geracoes_do_registro(atual: Path) -> list[Path]:
-    """O arquivo de agora e os girados, do mais novo ao mais velho."""
     return [atual, *(atual.with_name(f"{atual.name}.{n}")
                      for n in range(1, GERACOES_DO_REGISTRO + 1))]
 
 
 def guardar_o_registro_do_servico(caminho: Path | None = None) -> None:
-    """Liga o registro próprio do serviço. Quem chama é o único escritor do arquivo."""
     if _REGISTRO.aberto:
         return
     try:
@@ -667,7 +604,6 @@ def guardar_o_registro_do_servico(caminho: Path | None = None) -> None:
 
 
 def get_logger(name: str | None = None) -> Any:
-    """Retorna um logger structlog. Configura automaticamente se preciso."""
     if not _configured:
         configure_logging()
     logger = structlog.get_logger(name)
@@ -676,12 +612,6 @@ def get_logger(name: str | None = None) -> Any:
 
 
 def reset_for_tests() -> None:
-    """Reseta o estado interno — uso exclusivo em testes.
-
-    Devolve o estado de recém-importado: configurado no padrão, como o ``get_logger`` do import
-    deixa. Sem isso, o primeiro ``get_logger`` depois do reset configura sozinho, e dentro de um
-    ``capture_logs`` troca a lista que ele esvaziou. Um ``configure_logging`` depois do reset vale.
-    """
     global _configured, _nivel_minimo, _o_padrao_do_reset
     _REGISTRO.fechar()
     raiz = logging.getLogger()

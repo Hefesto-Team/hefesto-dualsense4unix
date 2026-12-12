@@ -1,14 +1,3 @@
-# Nix flake — Hefesto - DualSense4Unix.
-# v3.4.0 (FEAT-PACKAGING-NIX-01).
-#
-# Uso (NixOS, nix-shell, qualquer plataforma com nix):
-#   nix build .#default                  # build do pacote
-#   nix run .#default -- version         # smoke test
-#   nix shell .#default                  # entra em shell com binario no PATH
-#   nix profile install .#default        # instala no perfil do usuario
-#
-# Ou de qualquer maquina com nix instalado, direto do GitHub:
-#   nix run github:Hefesto-Team/hefesto-dualsense4unix -- version
 {
   description = "Hefesto - DualSense4Unix: Linux adaptive trigger daemon for the PS5 DualSense controller";
 
@@ -59,8 +48,6 @@
         };
       })
     // {
-      # O módulo NixOS (O-NIX-LEVA-AS-REGRAS-DO-HOST-01): as regras udev, os alvos
-      # dessas regras e o snapshot dos bonds no host. Não depende do sistema da máquina.
       nixosModules.default = import ./packaging/nix/module.nix;
     };
 }

@@ -1,36 +1,3 @@
-"""sistema — a aba 09 no motor novo: do que o produto LÊ ao que a tela DIZ.
-
-A janela, as duas pontes e a guarda de carga são de todas as abas e moram em
-:mod:`hefesto_dualsense4unix.interface.janela`. **Este módulo é o que sobra
-quando aquilo sai: a aba Sistema.** Ele traduz uma leitura da máquina no pacote
-que a página recebe numa chamada só, e não sabe o que é um ``WebView``.
-
-    from hefesto_dualsense4unix.interface import sistema
-
-    leitura = sistema.Leitura(status="offline", state=None, ...)
-    janela.ponte.dizer("HEF.pinta", sistema.pacote(leitura))
-
-POR QUE ELE É PURO, E ISSO NÃO É PREFERÊNCIA
---------------------------------------------
-Nada aqui roda ``systemctl``, abre soquete ou lê disco: quem faz isso é o
-chamador, e entrega o resultado no :class:`Leitura`. É o que deixa a régua medir
-**este** código — o mesmo que a interface roda — sem daemon, sem rede e sem
-tocar a máquina. O piloto ``scripts/tela/sistema_viva.py`` é quem
-faz as chamadas de verdade.
-
-A REGRA QUE MAIS PESA AQUI: A AUSÊNCIA DE DADO É UM VALOR
----------------------------------------------------------
-Com o serviço desligado, o mockup diz *"Serviço: **Ligado**"*, *"Pausado:
-**Sim — e continua depois de reiniciar**"*, *"**Os 4** controles"* — são literais do desenho
-(``src/hefesto_dualsense4unix/interface/aba09.py``), e a tela nova que os deixasse à mostra
-estaria **afirmando o estado do desenho**. É o defeito mais caro possível nesta
-aba. Toda função deste módulo devolve, no lugar do branco, **o que faltou**:
-:data:`NAO_DEU`, com o motivo, no lugar do valor.
-
-E o que não tem fonte de dado nenhuma no produto de hoje está em
-:data:`SEM_FONTE`, com o endereço e o porquê — **um número plausível e falso é
-pior que um traço honesto**, porque quem usa confia nele.
-"""
 from __future__ import annotations
 
 import html
@@ -110,8 +77,6 @@ GLIFO_OK, GLIFO_AVISO, GLIFO_INFO, GLIFO_NENHUM = "✓", "!", "◆", ""
 
 
 class Linha(NamedTuple):
-    """Uma linha de estado pronta para a tela: o valor, o selo e a dica."""
-
     txt: str
     cls: str = NEUTRO
     g: str = GLIFO_NENHUM
@@ -119,27 +84,6 @@ class Linha(NamedTuple):
 
 
 class Leitura(NamedTuple):
-    """O que o produto conseguiu ler AGORA. ``None`` é sempre "não deu para ler".
-
-    Cada campo nomeia quem o produz, e nenhum deles é produzido aqui:
-
-    :param status: ``daemon_actions.daemon_status()`` — um de
-        ``online_systemd``, ``online_avulso``, ``iniciando``, ``mudando``, ``offline``.
-    :param autostart: a saída crua de ``systemctl --user is-enabled``.
-    :param state: o ``daemon.state_full``, ou ``None`` com o daemon calado.
-    :param achados: o retorno de ``storm_doctor.storm_report()`` — pares
-        ``(veredito, frase)``.
-    :param deteccao: ``daemon_actions.descrever_deteccao_de_janela(state)``, em
-        markup do Pango.
-    :param ambiente: ``ambiente_na_tela.descrever_display_grafico(state)``.
-    :param perfil: a chave do perfil da mesa (``secao_orcamento.PERFIS``), ou
-        ``None`` quando ninguém escolheu.
-    :param sessao: ``"Wayland · COSMIC"``, tipo e área (noqa-acento: nome do campo).
-        Vem de ``app/ambiente.ambiente_efetivo``. Entrou em 25/09/2026.
-    :param adaptadores: quantos adaptadores Bluetooth a máquina tem
-        (``integrations/mesa_de_radio.adaptadores_bluetooth``). Entrou em 25/09.
-    """
-
     status: str | None = None
     autostart: str | None = None
     state: dict[str, Any] | None = None
@@ -155,12 +99,10 @@ _MARCACAO = re.compile(r"<[^>]+>")
 
 
 def sem_markup(frase: str) -> str:
-    """O texto de uma frase do produto, sem o markup do Pango."""
     return html.unescape(_MARCACAO.sub("", frase)).strip()
 
 
 def _campos_de_janela(state: object) -> dict[str, Any] | None:
-    """Os três campos que decidem a linha da troca de perfil, ou ``None``."""
     if not isinstance(state, dict) or "window_detect_backend" not in state:
         return None
     return {
@@ -210,7 +152,6 @@ _ESTADO_DO_HEFESTO: dict[str, Linha] = {
 
 
 def linha_do_hefesto(status: str | None) -> Linha:
-    """"Ligado" / "Desligado" / "Ligando…" — e o traço quando não deu para ler."""
     if status is None:
         return Linha(
             NAO_DEU, INFO, GLIFO_INFO,
@@ -223,18 +164,6 @@ def linha_do_hefesto(status: str | None) -> Linha:
 
 
 def linha_da_pausa(state: object) -> Linha:
-    """A pausa, que CHEGA À TELA PELA PRIMEIRA VEZ.
-
-    ``state_full["paused"]`` é publicado desde sempre
-    (``daemon/ipc_handlers.py:1266``) e os dois únicos leitores em ``app/`` são
-    a aba inicial e a Emulação — **esta aba nunca o leu**.
-
-    E O VALOR DIZ **O QUE A PAUSA É** — 11/09/2026, A1-007/008. Sem isso,
-    "Pausado: Sim" lê como estado do momento, e a pessoa desliga o computador
-    esperando que passe. Até esta data quem carregava o recado era a DICA, com
-    144 caracteres sobre disco e desligamento; dito no VALOR, a dica encolheu
-    para o que o valor não diz — onde fica a saída.
-    """
     if not isinstance(state, dict) or "paused" not in state:
         return Linha(
             NAO_DEU, INFO, GLIFO_INFO,
@@ -251,7 +180,6 @@ def linha_da_pausa(state: object) -> Linha:
 
 
 def linha_da_troca_de_perfil(state: object, frase: str | None) -> Linha:
-    """O valor CURTO da troca de perfil; a frase longa do produto vai na dica."""
     dica = sem_markup(frase) if frase else ""
     campos = _campos_de_janela(state)
     if campos is None:
@@ -265,13 +193,6 @@ def linha_da_troca_de_perfil(state: object, frase: str | None) -> Linha:
 
 
 def linha_do_ambiente(frase: str | None) -> Linha:
-    """Como o Hefesto enxerga a janela — o MECANISMO, não a promessa.
-
-    A frase inteira é de ``ambiente_na_tela.descrever_display_grafico``, que até
-    hoje tem **zero chamadores** no produto: é a cura escrita e nunca ligada que
-    esta casa nomeou de ``A-CASA-SABE-E-O-PRODUTO-NAO-FAZ``. O que sai aqui é o
-    predicado, depois dos dois-pontos — o rótulo da linha já diz o sujeito.
-    """
     if not frase:
         return Linha(
             NAO_DEU, INFO, GLIFO_INFO,
@@ -284,14 +205,12 @@ def linha_do_ambiente(frase: str | None) -> Linha:
 
 
 def autostart_ligado(autostart: str | None) -> bool | None:
-    """O ligável «Iniciar com o sistema». ``None`` = não deu para ler."""
     if autostart is None:
         return None
     return autostart.strip() == "enabled"
 
 
 def quantos_controles(state: object) -> int | None:
-    """Quantos controles conectados o ``state_full`` traz. ``None`` = não deu."""
     if not isinstance(state, dict):
         return None
     controles = state.get("controllers")
@@ -301,7 +220,6 @@ def quantos_controles(state: object) -> int | None:
 
 
 def linha_do_vale_para(state: object) -> Linha:
-    """"Os N controles" — e ZERO é estado legítimo, não erro."""
     quantos = quantos_controles(state)
     if quantos is None:
         return Linha(
@@ -327,7 +245,6 @@ def linha_do_vale_para(state: object) -> Linha:
 
 
 def forca_do_perfil(perfil: str | None) -> str | None:
-    """"30% da força", ou ``None`` quando o perfil não põe teto nenhum."""
     from hefesto_dualsense4unix.app.actions.config.secao_orcamento import TETO_POR_PERFIL
     from hefesto_dualsense4unix.core.rumble import teto_do_orcamento
 
@@ -338,7 +255,6 @@ def forca_do_perfil(perfil: str | None) -> str | None:
 
 
 def linha_do_impoe(perfil: str | None) -> Linha:
-    """O que o perfil escolhido impõe, hoje, em todos os controles."""
     if perfil is None:
         return Linha(
             NAO_DEU, INFO, GLIFO_INFO,
@@ -356,14 +272,12 @@ def linha_do_impoe(perfil: str | None) -> Linha:
 
 
 def rotulo_do_perfil(perfil: str | None) -> str | None:
-    """O nome que a pessoa vê para uma chave de perfil, lido do produto."""
     from hefesto_dualsense4unix.app.actions.config.secao_orcamento import ROTULOS_DOS_PERFIS
 
     return None if perfil is None else ROTULOS_DOS_PERFIS.get(perfil)
 
 
 def frase_do_teto() -> str:
-    """A frase de duas linhas do perfil de bateria, derivada de ``LINHAS_DO_TETO``."""
     from hefesto_dualsense4unix.app.actions.config.secao_orcamento import (
         LINHAS_DO_TETO,
         PERFIS,
@@ -387,7 +301,6 @@ def frase_do_teto() -> str:
 
 
 def _lista(nomes: list[str]) -> str:
-    """``a``, ``b`` e ``c`` — em português, com "e" antes do último."""
     if not nomes:
         return "nada"
     if len(nomes) == 1:
@@ -405,7 +318,6 @@ def _linha_de_status(ident: str, palavra: str, cls: str, g: str,
 
 
 def status_do_servico(status: str | None, state: object) -> dict[str, str]:
-    """LIGADO, PAUSADO ou PARADO — a pausa deixou de ter linha própria."""
     base = linha_do_hefesto(status)
     pausa = linha_da_pausa(state)
     if pausa.cls == AVISO and status in DE_PE:
@@ -438,7 +350,6 @@ def status_do_servico(status: str | None, state: object) -> dict[str, str]:
 
 
 def status_da_troca(state: object) -> dict[str, str]:
-    """A troca de perfil ao abrir o jogo: LIGADO, SEM VER ou NÃO DÁ."""
     campos = _campos_de_janela(state)
     rot = "Troca de perfil ao abrir o jogo"
     if campos is None:
@@ -459,7 +370,6 @@ def status_da_troca(state: object) -> dict[str, str]:
 
 
 def status_do_ambiente(sessao: str | None) -> dict[str, str]:
-    """O ambiente gráfico em duas palavras: ``Wayland · COSMIC``."""
     txt = f"Ambiente gráfico: {sessao}" if sessao else "Ambiente gráfico"
     return _linha_de_status(
         "hefesto-ambiente", "NOTA" if sessao else NAO_DEU, PILULA_NOTA, "i", txt,
@@ -467,7 +377,6 @@ def status_do_ambiente(sessao: str | None) -> dict[str, str]:
 
 
 def controles_no_radio(state: object) -> int | None:
-    """Quantos controles conectados estão no Bluetooth. ``None`` = não deu."""
     if not isinstance(state, dict) or not isinstance(state.get("controllers"), list):
         return None
     return sum(1 for c in state["controllers"]
@@ -479,7 +388,6 @@ ENDERECO_DO_RADIO = "08-conexoes.html#rd-secao"
 
 
 def status_do_bluetooth(adaptadores: int | None, state: object) -> dict[str, str]:
-    """Quantos adaptadores e quantos controles no rádio — a linha que faltava."""
     no_radio = controles_no_radio(state)
     if adaptadores is None:
         return _linha_de_status("status-bluetooth", NAO_DEU, PILULA_NOTA, "i",
@@ -500,7 +408,6 @@ def status_do_bluetooth(adaptadores: int | None, state: object) -> dict[str, str
 
 
 def linhas_do_status(leitura: Leitura) -> list[dict[str, str]]:
-    """As quatro linhas do Status, na ordem do desenho."""
     return [
         status_do_servico(leitura.status, leitura.state),
         status_da_troca(leitura.state),
@@ -519,16 +426,11 @@ _SELO_DO_VEREDITO: dict[str, tuple[str, str, str]] = {
 
 
 def _selo(veredito: object) -> tuple[str, str, str]:
-    """O selo de um veredito do ``storm_doctor``, com os colchetes tirados."""
     chave = str(veredito).strip().strip("[]").strip().upper()
     return _SELO_DO_VEREDITO.get(chave, _SELO_DO_VEREDITO["INFO"])
 
 
 def exame(achados: list[tuple[str, ...]] | None) -> dict[str, Any]:
-    """A lista de achados, uma linha por veredito do ``storm_report``.
-
-    O terceiro campo, quando vem, é o tema do Status a que o achado pertence (`a09_sistema.TEMAS`).
-    """
     if achados is None:
         return {
             "linhas": [],
@@ -548,7 +450,6 @@ def exame(achados: list[tuple[str, ...]] | None) -> dict[str, Any]:
 
 
 def _de_pe_do_dono() -> tuple[str, ...]:
-    """Os estados em que o serviço está DE PÉ — LIDOS do dono, não digitados."""
     from hefesto_dualsense4unix.app.actions.daemon_actions import ESTADOS_COM_DAEMON_DE_PE
 
     return tuple(sorted(ESTADOS_COM_DAEMON_DE_PE))
@@ -558,17 +459,6 @@ DE_PE = _de_pe_do_dono()
 
 
 def travas(leitura: Leitura) -> dict[str, str]:
-    """Qual gesto está cinza AGORA, e POR QUÊ — o motivo vai para o tooltip.
-
-    Botão cinza sem explicação manda a pessoa procurar defeito onde não há. E o
-    contrário custa mais: o clique inútil dispara ``systemctl`` de verdade, o
-    ``rc=0`` volta (``systemctl start`` numa unidade já ativa é sucesso) e a
-    tela confirma um trabalho que não houve — é o defeito que
-    ``_aplicar_sensibilidade_ligar_desligar`` curou na aba velha, e ele não pode
-    renascer na nova.
-
-    Devolve ``{gesto: motivo}``; gesto ausente = clicável.
-    """
     presas: dict[str, str] = {}
     de_pe = leitura.status in DE_PE
     pausado = bool(isinstance(leitura.state, dict) and leitura.state.get("paused"))
@@ -589,7 +479,6 @@ def travas(leitura: Leitura) -> dict[str, str]:
 
 
 def pacote(leitura: Leitura) -> dict[str, Any]:
-    """Tudo o que a tela precisa, numa estrutura só."""
     linhas: dict[str, Linha] = {
         "hefesto-estado": linha_do_hefesto(leitura.status),
         "hefesto-pausa": linha_da_pausa(leitura.state),

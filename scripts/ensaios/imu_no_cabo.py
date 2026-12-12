@@ -1,82 +1,4 @@
 #!/usr/bin/env python3
-"""imu_no_cabo.py — o acelerômetro entrega número calibrado no CABO? (E-4)
-
-A PERGUNTA QUE ELE RESPONDE
-----------------------------
-*O acelerômetro do controle NO CABO entrega número calibrado?* A célula
-`movimento.acelerometro@dualsense`, coluna `cabo_de_onde_sei`, está em
-`inferido-do-codigo` desde que o mapa nasceu, e o motivo estava escrito:
-**nunca houve controle no cabo para medir**. A mesa 2+2 de 15/08/2026 pôs dois,
-e o braço do rádio já foi medido em 14/08 (0,9945 g e 0,9823 g) — então dá para
-fechar o par no MESMO minuto, que é o pedido: giroscópio e acelerômetro
-também, todos pelo cabo e pelo rádio.
-
-A RÉGUA É ABSOLUTA, E É POR ISSO QUE NINGUÉM PRECISA MEXER NO CONTROLE
-----------------------------------------------------------------------
-Um acelerômetro parado na mesa mede **a gravidade**, e o módulo do vetor de
-gravidade é **1 g em qualquer orientação**. Não é preciso girar, sacudir nem
-cronometrar nada: o controle deitado já é a condição de ensaio.
-
-Isso não é conveniência — é a **Lei 2** do plano da mesa 2+2. Pedir movimento a
-mão humana é a armadilha `A-8`/`A-9`/`A-21` desta casa, que já custou duas
-rodadas em 11/08. O desenho que precisasse da mão estaria errado.
-
-E é também a escapatória da **Lei 4** (o confundimento braço/unidade): 1 g é
-referência absoluta. Nenhuma conclusão deste instrumento depende de comparar um
-braço com o outro — cada controle é julgado contra a gravidade, sozinho.
-
-A PORTA, DECLARADA
--------------------
-**Broker**, nos quatro físicos, por `comum.abrir_no_hidraw`. Com o co-op ligado
-os quatro DualSense estão `0600 root:root` — o próprio Hefesto os esconde do
-jogo —, e um `open()` direto ali mede `EACCES`, não o aparelho.
-
-**Não é evdev de propósito.** O co-op faz `EVIOCGRAB` nos evdev físicos, que é
-exclusivo: um leitor ingênuo lê zero evento e conclui que o aparelho está
-calado. O hidraw não tem esse problema — cada fd tem fila de entrada própria, e
-este instrumento não escreve um byte.
-
-A RÉGUA, DECLARADA (a fuga da `A-3`)
--------------------------------------
-`DS_ACC_RES_PER_G = 8192` LSB/g (faixa +-4 g), do `hid-playstation.c`, o mesmo
-número que a canônica §5 registra. Para que a régua não seja um número copiado
-de documentação, o instrumento **confere o valor contra o kernel desta máquina**
-por `EVIOCGABS` no nó *Motion Sensors* de cada controle (ioctl puro, sem
-`python-evdev`) e imprime os dois lado a lado. Essa conferência **não entra na
-conta**: existe para que uma divergência apareça na tela em vez de virar
-resultado.
-
-OS OFFSETS, IMPRESSOS — porque cabo e rádio NÃO são o mesmo deslocamento
-------------------------------------------------------------------------
-O corpo do report é o mesmo `struct dualsense_input_report` nos dois
-transportes, mas ele é ancorado em endereços diferentes
-(`hid-playstation.c:1580-1595`):
-
-  cabo  (report `0x01`, 64 B) .... corpo em `data[1]`  -> accel em 22..27
-  rádio (report `0x31`, 78 B) .... corpo em `data[2]`  -> accel em 23..28
-
-Usar o offset de um no outro produz número absurdo com cara de medida. Por isso
-os offsets usados vão na tabela, por transporte, e não num comentário.
-
-O CONTROLE NEGATIVO, OBRIGATÓRIO
----------------------------------
-Os dois do **rádio** são medidos na MESMA janela e têm de reproduzir os
-0,98-0,99 g de 14/08. Se não reproduzirem, quem mudou foi o instrumento, e nada
-do braço do cabo vale — o ensaio para ali, e o réu é a régua, não o aparelho.
-
-O QUE ELE NUNCA FAZ
---------------------
-**Não escreve no aparelho.** Nem um byte, em transporte nenhum. Ele abre o nó,
-lê, conta e fecha.
-
-PRECISA DO DAEMON PARADO? **Não** — e não pode pedir isso: parar o daemon
-derruba os quatro vpads e o co-op, que é a mesa inteira.
-
-USO
-    imu_no_cabo.py                       # 10 s, os quatro físicos
-    imu_no_cabo.py --segundos 20 --csv /tmp/imu-2-2.csv
-    imu_no_cabo.py --sem-mascara         # MAC inteiro na tela (NUNCA em arquivo)
-"""
 
 from __future__ import annotations
 
@@ -128,7 +50,6 @@ _BYTES_POR_LEITURA = 256
 
 
 def mascarar(mac: str) -> str:
-    """A máscara da casa, pelo dono (`core/formas_do_endereco`): nenhuma conta à mão."""
     from hefesto_dualsense4unix.core.formas_do_endereco import mascarar as pelo_dono
 
     return pelo_dono(mac)
@@ -136,8 +57,6 @@ def mascarar(mac: str) -> str:
 
 @dataclass
 class Medida:
-    """O que se acumulou de um controle numa janela — e nada além disso."""
-
     aparelho: Aparelho
     porta: str = ""
     motivo_da_porta: str = ""
@@ -165,7 +84,6 @@ class Medida:
 
     @property
     def desvio(self) -> float:
-        """Desvio-padrão do módulo. Um controle parado tem de ter desvio ~0."""
         if len(self.modulos) < 2:
             return 0.0
         media = sum(self.modulos) / len(self.modulos)
@@ -180,7 +98,6 @@ class Medida:
 
     @property
     def giro_cru_medio_lsb(self) -> list[float]:
-        """A média por eixo do giroscópio, em LSB CRUS — sem converter nada."""
         if not self.aproveitados:
             return [0.0, 0.0, 0.0]
         return [s / self.aproveitados for s in self.somas_giro]
@@ -191,12 +108,10 @@ class Medida:
 
     @property
     def apelido_mascarado(self) -> str:
-        """Como este controle aparece na tabela — com o MAC já mascarado."""
         return mascarar(self.aparelho.mac) or self.aparelho.hidraw
 
 
 def _no_de_movimento(aparelho: Aparelho) -> str:
-    """O `/dev/input/eventN` do nó *Motion Sensors* deste controle, ou ""."""
     raiz = os.path.join(aparelho.dir_device, "input")
     if not os.path.isdir(raiz):
         return ""
@@ -214,7 +129,6 @@ def _no_de_movimento(aparelho: Aparelho) -> str:
 
 
 def _resolucao_do_kernel(aparelho: Aparelho) -> tuple[int | None, str]:
-    """A `resolution` que o kernel publica para `ABS_X` — a régua, conferida."""
     caminho = _no_de_movimento(aparelho)
     if not caminho:
         return None, "não achei o nó Motion Sensors deste controle"
@@ -235,7 +149,6 @@ def _resolucao_do_kernel(aparelho: Aparelho) -> tuple[int | None, str]:
 
 
 def _consumir(medida: Medida, bruto: bytes) -> None:
-    """Um report cru -> as três acelerações e os três giros, ou nada."""
     medida.lidos += 1
     if not bruto:
         return
@@ -264,7 +177,6 @@ def _consumir(medida: Medida, bruto: bytes) -> None:
 
 
 def medir(medidas: list[Medida], segundos: float) -> None:
-    """Lê os quatro físicos na MESMA janela, por `select`, e conta."""
     seletor = selectors.DefaultSelector()
     abertos: dict[int, Medida] = {}
     fechar: list[NoAberto] = []
@@ -350,14 +262,12 @@ def _linha_da_tabela(medida: Medida) -> list[str]:
 
 
 def _nome(medida: Medida, *, sem_mascara: bool) -> str:
-    """O rótulo do controle na TELA. O CSV nunca passa por aqui — ele mascara sempre."""
     if sem_mascara:
         return medida.aparelho.mac or medida.aparelho.hidraw
     return medida.apelido_mascarado
 
 
 def _escrever_csv(caminho: str, medidas: list[Medida], quando: str) -> None:
-    """Ensaio que não vira linha de tabela vira lembrança. MAC mascarado."""
     with open(caminho, "w", encoding="utf-8", newline="") as arquivo:
         escritor = csv.writer(arquivo, lineterminator="\n")
         escritor.writerow(

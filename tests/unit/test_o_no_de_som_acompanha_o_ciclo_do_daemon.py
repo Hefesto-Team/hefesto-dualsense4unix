@@ -1,22 +1,3 @@
-"""O-NO-DE-SOM-ACOMPANHA-O-CICLO-DO-DAEMON-01 — o servidor de som é a verdade, a memória é cache.
-
-O QUE SE VIU (rodadas do engasgo de 06/10/2026, com o daemon do usuário no ar):
-um `stop`/`start` deixou os alto-falantes «Controle N» duplicados, e com os nós
-tirados por `pactl unload-module` o subsistema seguiu com o módulo velho na
-memória (o vigia acusou `laco_voltou parado_s=330.8`).
-
-A CAUSA, no código: o `iniciar()` do nó devolvia `True` só porque
-`_module_id is not None`, a volta só chamava `iniciar()` de nó novo, e o `start`
-só adotava os endpoints da háptica; do nó de som que um daemon anterior deixou
-ninguém sabia.
-
-O QUE ESTE ARQUIVO MEDE: o nó DO PRODUTO (`SinkVirtualPipeWire`,
-`EndpointDeHaptica`) e o gerenciador DO PRODUTO, contra um servidor de mentira
-COM ESTADO (`load-module`/`unload-module`/`list short modules`), com os quatro
-controles, dois no cabo e dois no rádio. Nada aqui fala com o servidor de som
-de ninguém.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -41,8 +22,6 @@ class _Controle:
 
 
 class _Servidor:
-    """O `pactl` de mentira: módulos com estado, e só o que o nó pergunta."""
-
     def __init__(self) -> None:
         self.modulos: dict[str, tuple[str, str]] = {"1": ("libpipewire-module-rt", "")}
         self._proximo = 40
@@ -68,7 +47,6 @@ class _Servidor:
         return ""
 
     def carregar(self, modulo: str, argumentos: str) -> str:
-        """Como o PipeWire: dois `load-module` com o mesmo nome dão DOIS módulos."""
         self._proximo += 1
         self.modulos[str(self._proximo)] = (modulo, argumentos)
         return f"{self._proximo}\n"
@@ -87,7 +65,6 @@ class _Servidor:
         return sum(1 for m, a in self.modulos.values() if "hefesto" not in a.lower())
 
     def do_hefesto(self) -> list[str]:
-        """Todo módulo desta casa de pé: sinks do som, rotas e endpoints da háptica."""
         return sorted(
             i for i, (m, a) in self.modulos.items()
             if "hefesto_som_" in a or "HEFESTO" in a
@@ -101,7 +78,6 @@ class _Servidor:
         return achado
 
     def por_fora(self, module_id: str) -> None:
-        """`pactl unload-module` na mão de alguém."""
         del self.modulos[module_id]
 
 
@@ -115,7 +91,6 @@ def servidor(monkeypatch: pytest.MonkeyPatch) -> _Servidor:
 
 
 def _rota(uniq: str) -> som.RotaDoNo:
-    """Cabo: o nó entrega na placa do controle. Rádio: o mix do PC cai no nó."""
     if _TRANSPORTE.get(uniq, "usb") == "usb":
         return som.RotaDoNo(tem_rota=True, sink=f"alsa_output.placa-{uniq[-1]}",
                             por_onde="cabo", fonte=som.FONTE_PADRAO)
@@ -165,10 +140,6 @@ def test_a_volta_do_daemon_ergue_os_quatro_que_foram_tirados_por_fora(
 
 
 def test_servidor_que_nao_responde_nao_derruba_nenhum_no(servidor: _Servidor) -> None:
-    """«Não sei» não é «sumiu»: o `pactl` em recuo não pode esvaziar a mesa.
-
-    Prova da D-0810-O-NO-DE-SOM-ORFAO-SE-DERRUBA.
-    """
     ger = _gerenciador(servidor)
     ger.reconciliar(_mesa())
     antes = sorted(servidor.modulos)
@@ -182,7 +153,6 @@ def test_servidor_que_nao_responde_nao_derruba_nenhum_no(servidor: _Servidor) ->
 
 
 def test_resposta_sem_nenhum_modulo_tambem_e_nao_sei(servidor: _Servidor) -> None:
-    """Servidor de pé sempre tem módulo seu: texto vazio é `pactl` calado, não «sumiu tudo»."""
     ger = _gerenciador(servidor)
     ger.reconciliar(_mesa())
     antes = sorted(servidor.modulos)
@@ -225,7 +195,6 @@ def test_o_endpoint_com_o_servidor_mudo_segue_de_pe(servidor: _Servidor) -> None
 def test_o_start_derruba_o_que_o_daemon_anterior_deixou_e_nao_duplica(
     servidor: _Servidor,
 ) -> None:
-    """Prova da D-0810-O-NO-DE-SOM-ORFAO-SE-DERRUBA."""
     velho = mod.GerenciadorDeNosDeSom(fabrica=lambda u: _no(servidor, u), runner=servidor)
     velho.reconciliar([*_mesa(), _Controle(_QUINTO)])
     assert len(servidor.sinks_do_som()) == 5
@@ -252,7 +221,6 @@ def test_o_no_novo_nao_carrega_ao_lado_do_que_o_daemon_velho_deixou(
 
 
 def test_o_endpoint_do_daemon_anterior_e_adotado_e_nao_duplicado(servidor: _Servidor) -> None:
-    """Prova da D-0810-O-NO-DE-SOM-ORFAO-SE-DERRUBA."""
     ancora = eh.ancora_da_interface(porta.dar_porta(_P2, 2))
     assert ancora is not None
     assert eh.EndpointDeHaptica(uniq=_P2, ancora=ancora, runner=servidor).iniciar()
@@ -274,7 +242,6 @@ def test_o_stop_deixa_o_servidor_sem_no_de_som_nem_rota(servidor: _Servidor) -> 
 def test_o_stop_confere_e_derruba_o_que_o_primeiro_unload_nao_levou(
     servidor: _Servidor,
 ) -> None:
-    """O `unload-module` falha calado (o runner devolve `None`): o `stop` pergunta de novo."""
     ger = _gerenciador(servidor)
     ger.reconciliar(_mesa())
     servidor.teimoso.update({servidor.id_do_sink(som.nome_do_sink(u)) for u in _MESA[:2]})
@@ -285,7 +252,6 @@ def test_o_stop_confere_e_derruba_o_que_o_primeiro_unload_nao_levou(
 
 
 def test_o_parar_do_no_confere_que_o_modulo_saiu(servidor: _Servidor) -> None:
-    """Um `unload-module` que falha calado não deixa o nó para trás: o `parar` pergunta de novo."""
     no = _no(servidor, _P3)
     assert no.iniciar()
     servidor.teimoso.add(servidor.id_do_sink(no.nome))
@@ -295,7 +261,6 @@ def test_o_parar_do_no_confere_que_o_modulo_saiu(servidor: _Servidor) -> None:
 
 
 def test_o_stop_derruba_o_no_que_so_o_servidor_conhece(servidor: _Servidor) -> None:
-    """Uma exceção engolida no meio do `stop` não deixa o nó no servidor."""
     ger = _gerenciador(servidor)
     ger.reconciliar(_mesa())
     por_estourar = ger.nos[_P1]
@@ -310,7 +275,6 @@ def test_o_stop_derruba_o_no_que_so_o_servidor_conhece(servidor: _Servidor) -> N
 
 
 def test_o_stop_nao_toca_modulo_de_outro_dono(servidor: _Servidor) -> None:
-    """Prova da D-0810-O-NO-DE-SOM-ORFAO-SE-DERRUBA."""
     servidor.carregar("module-null-sink", "sink_name=sink_de_outra_gente format=s16le")
     servidor.carregar("module-loopback", "source=outra.monitor sink=outra_saida")
     ger = _gerenciador(servidor)

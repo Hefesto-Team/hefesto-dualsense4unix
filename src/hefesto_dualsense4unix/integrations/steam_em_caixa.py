@@ -1,14 +1,3 @@
-"""A Steam que mora numa caixa (Flatpak ou Snap): a casa da caixa e o que o Hefesto leva.
-
-Dentro da caixa o ``$HOME`` do atalho é a casa da própria caixa
-(``~/.var/app/com.valvesoftware.Steam`` no Flatpak, ``~/snap/steam/common`` no Snap), e o
-serviço só aparece onde a caixa o deixa entrar. O Flatpak recebe por override só a porta da caixa
-(``xdg-run/<produto>/caixa``, o ambiente do lançamento e nada mais); o Snap estrito só alcança o
-serviço quando o perfil do AppArmor o cita, e sem isso o Hefesto não entra nos jogos do Snap nem
-fixa o Proton: a frase :data:`FRASE_DO_SNAP` diz isso, sem prometer.
-
-Módulo 100% stdlib: o ``steam_launch_options`` o executa solto (install e uninstall).
-"""
 from __future__ import annotations
 
 import contextlib
@@ -73,8 +62,6 @@ _WARN = "[WARN]"
 
 @dataclass(frozen=True)
 class Caixa:
-    """Uma Steam em caixa: ``lar`` é o do sistema; ``casa``, o que a caixa vê como ``$HOME``."""
-
     tipo: str
     lar: Path
     casa: Path
@@ -98,13 +85,11 @@ class Caixa:
 
 
 def perfis_do_snap() -> Path:
-    """A pasta dos perfis do AppArmor do snapd; ``HEFESTO_PERFIS_DO_SNAP`` a troca (ensaio)."""
     ambiente = os.environ.get(ENV_DOS_PERFIS_DO_SNAP, "").strip()
     return Path(ambiente) if ambiente else PERFIS_DO_SNAP
 
 
 def _o_snap_deixa(perfis: Path | None = None) -> bool:
-    """O perfil do Snap da Steam cita o serviço? Sem perfil legível, não deixa."""
     pasta = perfis if perfis is not None else perfis_do_snap()
     try:
         arquivos = sorted(pasta.glob("snap.steam.*"))
@@ -125,7 +110,6 @@ def _caixa(tipo: str, lar: Path, casa: Path, perfis: Path | None) -> Caixa:
 
 
 def caixas(home: Path | None = None, perfis: Path | None = None) -> tuple[Caixa, ...]:
-    """As Steams em caixa que existem neste ``home``, a do Flatpak primeiro."""
     lar = home or Path.home()
     achadas: list[Caixa] = []
     for tipo, relativo in CASAS_RELATIVAS:
@@ -136,7 +120,6 @@ def caixas(home: Path | None = None, perfis: Path | None = None) -> tuple[Caixa,
 
 
 def caixa_do_vdf(vdf: Path, perfis: Path | None = None) -> Caixa | None:
-    """A caixa a que este ``localconfig.vdf`` pertence, pelo caminho; ``None`` fora de caixa."""
     texto = str(vdf)
     for tipo, relativo in CASAS_RELATIVAS:
         marca = "/" + relativo + "/"
@@ -148,10 +131,6 @@ def caixa_do_vdf(vdf: Path, perfis: Path | None = None) -> Caixa | None:
 
 
 def mora_na_caixa(caminho: Path) -> bool:
-    """True quando ``caminho``, como está ou resolvido, mora na casa de uma Steam em caixa.
-
-    O que mora ali é escrito pela Steam e pelos jogos da caixa: o host não lê dali o que executa.
-    """
     for texto in (str(caminho), os.path.realpath(caminho)):
         com_barra = texto.rstrip("/") + "/"
         if any("/" + relativo + "/" in com_barra for _tipo, relativo in CASAS_RELATIVAS):
@@ -160,13 +139,11 @@ def mora_na_caixa(caminho: Path) -> bool:
 
 
 def a_caixa_recusa(vdf: Path) -> bool:
-    """True quando o vdf é de uma caixa que não deixa o Hefesto entrar (o Snap sem o perfil)."""
     caixa = caixa_do_vdf(vdf)
     return caixa is not None and not caixa.deixa
 
 
 def frase_de_quem_recusa(home: Path | None = None) -> str:
-    """A frase da caixa que não deixa, ou ``""`` quando nenhuma Steam em caixa recusa."""
     return FRASE_DO_SNAP if any(not c.deixa for c in caixas(home)) else ""
 
 
@@ -174,12 +151,6 @@ _FLAGS_DA_PASTA = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
 
 def _pasta_sob(ancora: Path, relativo: str | Path, *, criar: bool) -> int:
-    """O descritor de ``ancora/relativo``, sem cruzar link em nenhum passo abaixo da âncora.
-
-    A âncora é do host e se abre como está. Cada componente abaixo da âncora nasce ``0700`` (com
-    ``criar``) e se abre por ``O_NOFOLLOW``: o link que a caixa plantar levanta ``OSError`` em vez
-    de levar a escrita ou a remoção para fora da caixa. Quem chama fecha o descritor.
-    """
     if criar:
         ancora.mkdir(parents=True, exist_ok=True)
     fd = os.open(ancora, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
@@ -200,7 +171,6 @@ def _pasta_sob(ancora: Path, relativo: str | Path, *, criar: bool) -> int:
 
 
 def _ler_sob(ancora: Path, relativo: Path) -> bytes | None:
-    """O conteúdo do arquivo comum ``ancora/relativo`` sem seguir link; ``None`` se não há."""
     try:
         pasta = _pasta_sob(ancora, relativo.parent, criar=False)
         try:
@@ -218,11 +188,6 @@ def _ler_sob(ancora: Path, relativo: Path) -> bytes | None:
 
 
 def _atomico(ancora: Path, relativo: Path, conteudo: bytes, modo: int | None = None) -> None:
-    """Grava ``ancora/relativo`` por troca atômica, sem seguir link nas pastas nem no arquivo.
-
-    O temporário tem nome aleatório e nasce por ``O_CREAT|O_EXCL|O_NOFOLLOW``; o modo vai pelo
-    descritor (``0600`` sem ``modo``) e a troca é relativa à pasta aberta.
-    """
     pasta = _pasta_sob(ancora, relativo.parent, criar=True)
     try:
         temporario = f".{relativo.name}.{secrets.token_hex(8)}.tmp-hefesto"
@@ -244,7 +209,6 @@ def _atomico(ancora: Path, relativo: Path, conteudo: bytes, modo: int | None = N
 
 
 def levar_o_wrapper(caixa: Caixa) -> list[Path]:
-    """Copia o ``bin`` do Hefesto do lar para a casa da caixa; devolve o que escreveu."""
     origem = caixa.lar / BIN_RELATIVO
     escritos: list[Path] = []
     if origem.is_dir():
@@ -303,7 +267,6 @@ def _itens_do_contexto(linhas: list[str]) -> list[str]:
 
 
 def o_soquete_esta_no_override(caixa: Caixa) -> bool:
-    """O override do Flatpak dá a porta da caixa, sem a pasta inteira que se dava antes?"""
     itens = _itens_do_contexto(_linhas_do_override(caixa))
     return SOQUETE_DO_SERVICO in itens and SOQUETE_DE_ANTES not in itens
 
@@ -340,11 +303,6 @@ def _trocar_os_itens(linhas: list[str], tirar: set[str], por: str | None) -> lis
 
 
 def dar_o_soquete(caixa: Caixa) -> bool:
-    """Põe ``filesystems=xdg-run/hefesto-dualsense4unix/caixa`` no override do Flatpak.
-
-    Tira a pasta inteira que versões antigas davam (:data:`SOQUETE_DE_ANTES`) e deixa o resto
-    intacto. Só o Flatpak: o Snap não tem override. Devolve True quando escreveu.
-    """
     if caixa.tipo != TIPO_FLATPAK or o_soquete_esta_no_override(caixa):
         return False
     linhas = _trocar_os_itens(_linhas_do_override(caixa), {SOQUETE_DE_ANTES}, SOQUETE_DO_SERVICO)
@@ -353,7 +311,6 @@ def dar_o_soquete(caixa: Caixa) -> bool:
 
 
 def tirar_o_soquete(caixa: Caixa) -> bool:
-    """Desfaz :func:`dar_o_soquete` (e o item de antes): o arquivo some se ficar vazio."""
     if caixa.tipo != TIPO_FLATPAK:
         return False
     linhas = _linhas_do_override(caixa)
@@ -369,7 +326,6 @@ def tirar_o_soquete(caixa: Caixa) -> bool:
 
 
 def preparar(caixa: Caixa) -> list[str]:
-    """Deixa a caixa pronta: o wrapper na casa da caixa e, no Flatpak, o soquete."""
     feitos: list[str] = []
     for escrito in levar_o_wrapper(caixa):
         feitos.append(str(escrito))
@@ -379,7 +335,6 @@ def preparar(caixa: Caixa) -> list[str]:
 
 
 def _apagar_a_arvore(pai: int, nome: str) -> None:
-    """Apaga a pasta ``nome`` de ``pai`` caminhando por descritor: link se apaga, nunca se segue."""
     fd = os.open(nome, _FLAGS_DA_PASTA, dir_fd=pai)
     try:
         for filho in os.listdir(fd):
@@ -393,12 +348,6 @@ def _apagar_a_arvore(pai: int, nome: str) -> None:
 
 
 def recolher(caixa: Caixa) -> list[str]:
-    """O inverso de :func:`preparar` (uninstall): o que o Hefesto pôs na caixa sai; o resto fica.
-
-    A remoção caminha por descritor a partir da casa e recusa (``OSError``, depois de tirar o
-    soquete) quando um componente entre a casa e o alvo é link: um ``.local/share`` apontado para
-    o host nunca apaga dado do host.
-    """
     tirados: list[str] = []
     recusas: list[str] = []
     for relativo in (f".local/share/{NOME_DO_PRODUTO}", ESTADO_RELATIVO):
@@ -428,12 +377,6 @@ def recolher(caixa: Caixa) -> list[str]:
 def espelhar_o_ambiente(
     origem: Path, nomes: set[str], home: Path | None = None
 ) -> list[Path]:
-    """Leva ``default.env`` e ``steam_app_*.env`` à casa de cada caixa que deixa; poda os velhos.
-
-    É o que o wrapper lê quando o soquete não responde. Só espelha o ``launch_env`` do próprio
-    lar (um estado de outra pasta, como o de um ensaio, não vai para a casa de ninguém). Devolve
-    os destinos escritos.
-    """
     escritos: list[Path] = []
     lar = home or Path.home()
     if origem.resolve() != (lar / AMBIENTE_RELATIVO).resolve():
@@ -466,7 +409,6 @@ def espelhar_o_ambiente(
 
 
 def linhas_do_doctor(home: Path | None = None) -> list[tuple[str, str]]:
-    """``(tag, mensagem)`` por Steam em caixa: o que alcança e o que falta."""
     linhas: list[tuple[str, str]] = []
     for caixa in caixas(home):
         if not caixa.deixa:
@@ -488,7 +430,6 @@ def linhas_do_doctor(home: Path | None = None) -> list[tuple[str, str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """``--frase``: imprime a frase da caixa que não deixa, ou nada (o install a repete)."""
     import sys
 
     argumentos = sys.argv[1:] if argv is None else argv

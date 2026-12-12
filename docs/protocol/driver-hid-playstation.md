@@ -128,7 +128,7 @@ Por Bluetooth, os **4 últimos bytes dos 78** são CRC-32 e o driver os confere
 antes de qualquer parse (`:1585-1590`); reprovado, o report inteiro é
 descartado com `-EILSEQ` e a mensagem `DualSense input CRC's check failed` — a
 mesma assinatura que a
-[paridade Bluetooth versus cabo](paridade-bluetooth-versus-cabo.md) registra na
+paridade Bluetooth versus cabo registra na
 contenção com vários controles.
 
 **`buttons[4]`** (`:157-172`):
@@ -775,7 +775,7 @@ de valores repetidos que afetaria o nó de gamepad):
 
 Leitura de evdev é passiva: não abre `hidraw`, não escreve nada, não disputa
 com o daemon. É exatamente o cuidado que a armadilha 3 do
-[COMO-OLHAR-A-TELA.md](../method/COMO-OLHAR-A-TELA.md) manda ter.
+COMO-OLHAR-A-TELA.md manda ter.
 
 ### O que o driver impõe: nada
 
@@ -868,7 +868,7 @@ Três leituras honestas:
 > com o microfone ligado — está registrado na medição de 22/08 com os quatro microfones.
 
 Isto **corrobora** a medição independente que a
-[paridade Bluetooth versus cabo](paridade-bluetooth-versus-cabo.md) já
+paridade Bluetooth versus cabo já
 registrava por outro método (contagem de bytes: "~300 Hz, 1.402.128 bytes em
 60 s"). Dois métodos diferentes, em datas diferentes, na mesma faixa.
 
@@ -996,7 +996,7 @@ contagem passiva de `SYN_REPORT` e `MSC_TIMESTAMP` nos nós evdev de
 
 - [dualsense-referencia-canonica.md](dualsense-referencia-canonica.md) — o que o
   aparelho entende. Precede esta página em tudo que é firmware.
-- [paridade-bluetooth-versus-cabo.md](paridade-bluetooth-versus-cabo.md) — o que
+- paridade-bluetooth-versus-cabo.md — o que
   funciona em cada transporte.
 - [externos-referencia-canonica.md](externos-referencia-canonica.md) — a mesma
   leitura de driver para Pro e 8BitDo, e a armadilha do sysfs vista lá primeiro.

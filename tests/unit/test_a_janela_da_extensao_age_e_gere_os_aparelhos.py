@@ -1,29 +1,3 @@
-"""A janela da extensão age, gere os aparelhos e tem o controle livre.
-
-A-JANELA-DA-EXTENSAO-GANHA-ACAO-APARELHOS-E-CONTROLE-LIVRE-01 (24/10/2026). O manifesto declara as
-ações da janela, as ações de cada aparelho gerido e a opção ``livre``; o clique vai por
-``mods.acao`` e o arrastar por ``mods.livre`` só à extensão dona, e a forma gravada no livre entra
-na escolha dos botões daquela extensão e de nenhuma outra.
-
-MORDIDAS (24/10/2026, executadas sobre a cura e devolvidas):
-
-- o ``:alvo`` tirado do ``data-v`` do botão do aparelho reprova
-  ``test_quatro_aparelhos_viram_quatro_linhas_e_o_testar_leva_o_alvo``;
-- o compasso da porta solto (1000 por segundo no lugar de 20) reprova
-  ``test_arrastar_um_segundo_sai_em_no_maximo_vinte_e_o_ultimo_e_o_soltar``;
-- o teto do «Em curso» tirado da conta do ``esperando`` reprova
-  ``test_o_em_curso_sai_no_teto_mesmo_sem_a_serie_subir``;
-- o ``aria-pressed`` tirado do «Gravar» reprova
-  ``test_o_gravar_aceso_continua_gravar_e_se_diz_apertado``;
-- a chave desenhada pedindo o mesmo estado (``data-ligado`` invertido) reprova
-  ``test_a_chave_do_aparelho_pede_o_contrario_e_o_botao_diz_em_curso``.
-- o ``isinstance(f, str)`` tirado do filtro do ``ler`` reprova
-  ``test_o_botao_editado_a_mao_com_forma_que_nao_e_texto_cai_no_padrao_sem_levantar`` (o
-  ``TypeError`` sobe);
-- o ``herdar`` sem as formas do ``livre`` reprova
-  ``test_a_extensao_que_substitui_herda_o_botao_com_a_forma_gravada``.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -51,7 +25,7 @@ from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F4
     ctx,
     lar,
 )
-from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
     GESTO,
     _entrar,
     _porta,
@@ -77,16 +51,16 @@ LIVRE = {"id": "ao-vivo", "rotulo": "Ao vivo", "tipo": "livre"}
 
 
 def _manifesto(**extra: Any) -> dict[str, Any]:
-    return {"id": "toque", "nome": "Toque", "versao": "0.1", "api": ">=1,<3",  # (noqa-acento)
+    return {"id": "toque", "nome": "Toque", "versao": "0.1", "api": ">=1,<3",
             "licenca": "MIT", "tipos": ["tema"], "tema": {},
-            "permissoes": [ESTADO], **extra}  # (noqa-acento)
+            "permissoes": [ESTADO], **extra}
 
 
 def _pecas(grupo: str | None = "Aparelhos") -> dict[str, Any]:
-    geridos: dict[str, Any] = {"acoes": copy.deepcopy(ACOES_DOS_APARELHOS)}  # (noqa-acento)
-    extra: dict[str, Any] = {"acoes": [{"id": "parear", "rotulo": "Parear",  # (noqa-acento)
+    geridos: dict[str, Any] = {"acoes": copy.deepcopy(ACOES_DOS_APARELHOS)}
+    extra: dict[str, Any] = {"acoes": [{"id": "parear", "rotulo": "Parear",
                                         "grupo": "Aparelhos", "icone": "procurar"}],
-                             "opcoes": copy.deepcopy([TOQUES, LIVRE])}  # (noqa-acento)
+                             "opcoes": copy.deepcopy([TOQUES, LIVRE])}
     if grupo:
         geridos["grupo"] = grupo
     else:
@@ -107,16 +81,16 @@ def test_o_manifesto_com_as_tres_pecas_valida() -> None:
 @pytest.mark.parametrize(("mexer", "frase"), [
     (lambda d: d.update(permissoes=[]),
      "pede a permissão publicar:acessorios.estado"),
-    (lambda d: d["aparelhos_acoes"]["acoes"].append(  # (noqa-acento)
+    (lambda d: d["aparelhos_acoes"]["acoes"].append(
         {"id": "x", "rotulo": "X", "grupo": "Outra"}),
      "a ação do aparelho mora no cartão dele e não declara grupo"),
-    (lambda d: d["opcoes"].append({**LIVRE, "id": "outro"}),  # (noqa-acento)
+    (lambda d: d["opcoes"].append({**LIVRE, "id": "outro"}),
      "mais de uma opção livre"),
-    (lambda d: d["acoes"].append({"id": "parear", "rotulo": "De novo"}),  # (noqa-acento)
+    (lambda d: d["acoes"].append({"id": "parear", "rotulo": "De novo"}),
      "ação repetida"),
     (lambda d: d["aparelhos_acoes"].pop("grupo"),
      "agora não lista aparelhos"),
-    (lambda d: d["acoes"][0].update(icone="foguete"),  # (noqa-acento)
+    (lambda d: d["acoes"][0].update(icone="foguete"),
      "acoes.0.icone"),
 ])
 def test_o_manifesto_torto_e_recusado_com_a_frase(
@@ -129,8 +103,7 @@ def test_o_manifesto_torto_e_recusado_com_a_frase(
     assert frase in recusa.value.frase, recusa.value.frase
 
 
-def test_a_acao_chega_so_a_extensao_do_usuario(curto: pathlib.Path) -> None:  # noqa: F811
-    """Prova da D-2410-A-EXTENSAO-DECLARA-ACOES-E-O-CLIQUE-VAI-SO-AO-USUARIO."""
+def test_a_acao_chega_so_a_extensao_do_usuario(curto: pathlib.Path) -> None:
     async def corrida() -> None:
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
@@ -141,7 +114,7 @@ def test_a_acao_chega_so_a_extensao_do_usuario(curto: pathlib.Path) -> None:  # 
             assert chegou is not None, "a extensão dona não recebeu a ação"
             assert chegou["params"]["nome"] == "extensao.acao"
             assert chegou["params"]["dados"] == {"mod": "acessorios",
-                                                 "acao": "parear",  # (noqa-acento)
+                                                 "acao": "parear",
                                                  "alvo": None}
             assert porta.acao("acessorios", "ligar", alvo="ap-2", valor=False) is True
             chave = await asyncio.to_thread(a.esperar_evento, 2.0)
@@ -172,7 +145,7 @@ def _instalada(lugares: Any, **extra: Any) -> None:
     (pasta / "hefesto-mod.json").write_text(json.dumps(_manifesto(**extra)), encoding="utf-8")
 
 
-def test_o_ipc_da_acao_so_leva_o_que_o_manifesto_declara(lar: Any) -> None:  # noqa: F811
+def test_o_ipc_da_acao_so_leva_o_que_o_manifesto_declara(lar: Any) -> None:
     _instalada(lar, **_pecas())
     enviadas: list[tuple[Any, ...]] = []
 
@@ -215,13 +188,11 @@ def test_o_ipc_da_acao_so_leva_o_que_o_manifesto_declara(lar: Any) -> None:  # n
         arrastar(id="ao-vivo", valor=1.5)
     assert arrastou == [("toque", "ao-vivo", 0.5, False)]
     sem = asyncio.run(IpcHandlersMixin._handle_mods_acao(
-        _servico(None), {"mod": "toque", "acao": "parear"}))  # (noqa-acento)
+        _servico(None), {"mod": "toque", "acao": "parear"}))
     assert sem == {"enviada": False}
 
 
 class _Ponte:
-    """O ``p`` do gesto: ``mods.agora`` devolve o estado do teste e o resto é anotado."""
-
     def __init__(self, estado: dict[str, Any] | None = None, *, rodando: bool = True) -> None:
         self.estado = dict(estado or {})
         self.rodando = rodando
@@ -243,9 +214,8 @@ class _Ponte:
 
 
 @pytest.fixture
-def janela(lar: Any, ctx: Any, tmp_path: pathlib.Path,  # noqa: F811
+def janela(lar: Any, ctx: Any, tmp_path: pathlib.Path,
            monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Instala extensões de tema com as peças e abre a janela de uma das extensões."""
     a07 = _o_pacote()
     monkeypatch.setattr(a07, "_AGORA", a07._Agora())
     monkeypatch.setattr(a07, "_VIVA", a07._Viva())
@@ -275,9 +245,7 @@ def _data_v_do_testar(html: str, alvo: str) -> str:
 @pytest.mark.parametrize("onde", ["aba", "coluna"])
 @pytest.mark.parametrize("n", [1, 2, 3, 4])
 def test_quatro_aparelhos_viram_quatro_linhas_e_o_testar_leva_o_alvo(
-        janela: Any, ctx: Any, onde: str, n: int) -> None:  # noqa: F811
-    """A matriz: a lista na aba do ``grupo`` ou na coluna «Agora», e o «Testar» de cada um dos
-    quatro aparelhos (um deles desligado) leva o ``alvo`` dele, e só o dele."""
+        janela: Any, ctx: Any, onde: str, n: int) -> None:
     a07, instalar, abrir = janela
     instalar(**_pecas(grupo="Aparelhos" if onde == "aba" else None))
     ponte = _Ponte(VIVO)
@@ -297,10 +265,10 @@ def test_quatro_aparelhos_viram_quatro_linhas_e_o_testar_leva_o_alvo(
     a07.acao_da_modificacao(ctx, {"v": data_v}, ponte)
     feitas = [p for m, p in ponte.chamadas if m == "mods.acao"]
     assert feitas == [
-        {"mod": "toque", "acao": "testar", "alvo": f"ap-{n}"}], feitas  # (noqa-acento)
+        {"mod": "toque", "acao": "testar", "alvo": f"ap-{n}"}], feitas
 
 
-def test_a_chave_do_aparelho_pede_o_contrario_e_o_botao_diz_em_curso(janela: Any, ctx: Any) -> None:  # noqa: F811
+def test_a_chave_do_aparelho_pede_o_contrario_e_o_botao_diz_em_curso(janela: Any, ctx: Any) -> None:
     import re
 
     a07, instalar, abrir = janela
@@ -309,7 +277,6 @@ def test_a_chave_do_aparelho_pede_o_contrario_e_o_botao_diz_em_curso(janela: Any
     html = abrir(ponte)["blocos"]["#mod-janela"]
 
     def clique_da_chave(alvo: str) -> dict[str, str]:
-        """O que o clique na chave do aparelho manda, lido da chave que a janela desenhou."""
         chave = re.search(rf'role="switch"[^>]*data-v="toque:ligar:{alvo}" data-ligado="(\d)"',
                           html)
         assert chave, f"a chave do {alvo} não foi desenhada"
@@ -333,11 +300,7 @@ def test_a_chave_do_aparelho_pede_o_contrario_e_o_botao_diz_em_curso(janela: Any
 
 
 def test_o_em_curso_sai_no_teto_mesmo_sem_a_serie_subir(
-        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
-    """A extensão que não devolve estado nenhum não deixa o botão preso em «Em curso».
-
-    Prova da D-2410-O-BOTAO-DA-ACAO-DIZ-EM-CURSO-ATE-A-SERIE-SUBIR.
-    """
+        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     a07, instalar, abrir = janela
     instalar(**_pecas())
     ponte = _Ponte(VIVO)
@@ -353,7 +316,7 @@ def test_o_em_curso_sai_no_teto_mesmo_sem_a_serie_subir(
         "sem a série subir, o «Em curso» passou do teto")
 
 
-def test_a_acao_da_extensao_parada_recusa_dizendo(janela: Any, ctx: Any) -> None:  # noqa: F811
+def test_a_acao_da_extensao_parada_recusa_dizendo(janela: Any, ctx: Any) -> None:
     a07, instalar, abrir = janela
     instalar(**_pecas())
     ponte = _Ponte(VIVO, rodando=False)
@@ -363,8 +326,7 @@ def test_a_acao_da_extensao_parada_recusa_dizendo(janela: Any, ctx: Any) -> None
 
 
 def test_arrastar_um_segundo_sai_em_no_maximo_vinte_e_o_ultimo_e_o_soltar(
-        curto: pathlib.Path) -> None:  # noqa: F811
-    """Prova da D-2410-O-CONTROLE-LIVRE-SAI-A-VINTE-POR-SEGUNDO-E-O-SOLTAR-NA-HORA."""
+        curto: pathlib.Path) -> None:
     async def corrida() -> list[dict[str, Any]]:
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
@@ -393,7 +355,7 @@ def test_arrastar_um_segundo_sai_em_no_maximo_vinte_e_o_ultimo_e_o_soltar(
     assert not any(c["dados"]["soltou"] for c in chegaram[:-1])
 
 
-def test_o_arrastar_fora_de_ordem_cai_e_o_soltar_sempre_sai(janela: Any, ctx: Any) -> None:  # noqa: F811
+def test_o_arrastar_fora_de_ordem_cai_e_o_soltar_sempre_sai(janela: Any, ctx: Any) -> None:
     a07, instalar, abrir = janela
     instalar(**_pecas())
     ponte = _Ponte(VIVO)
@@ -416,7 +378,7 @@ def test_o_arrastar_fora_de_ordem_cai_e_o_soltar_sempre_sai(janela: Any, ctx: An
     assert feitas == [(0.3, False), (0.4, True)], feitas
 
 
-def _gravar(a07: Any, ctx: Any, ponte: _Ponte, mod_id: str = "toque") -> dict[str, Any]:  # noqa: F811
+def _gravar(a07: Any, ctx: Any, ponte: _Ponte, mod_id: str = "toque") -> dict[str, Any]:
     a07.gravar_o_livre_da_modificacao(ctx, {"v": f"{mod_id}:ao-vivo"}, ponte)
     for n, valor in enumerate((20, 80, 50)):
         a07.mover_o_livre_da_modificacao(
@@ -426,8 +388,7 @@ def _gravar(a07: Any, ctx: Any, ponte: _Ponte, mod_id: str = "toque") -> dict[st
 
 
 def test_a_forma_gravada_entra_nos_botoes_da_mesma_extensao_e_nao_na_outra(
-        janela: Any, ctx: Any, lar: Any) -> None:  # noqa: F811
-    """Prova da D-2410-A-FORMA-GRAVADA-VALE-SO-NA-MESMA-EXTENSAO."""
+        janela: Any, ctx: Any, lar: Any) -> None:
     from hefesto_dualsense4unix.mods import opcoes
     from hefesto_dualsense4unix.mods.instalador import manifesto_instalado
 
@@ -455,7 +416,7 @@ def test_a_forma_gravada_entra_nos_botoes_da_mesma_extensao_e_nao_na_outra(
 
 
 def test_esquecer_a_forma_devolve_o_botao_ao_padrao(
-        janela: Any, ctx: Any, lar: Any) -> None:  # noqa: F811
+        janela: Any, ctx: Any, lar: Any) -> None:
     from hefesto_dualsense4unix.mods import opcoes
     from hefesto_dualsense4unix.mods.instalador import manifesto_instalado
 
@@ -475,7 +436,7 @@ def test_esquecer_a_forma_devolve_o_botao_ao_padrao(
 def _lugares_de(tmp_path: pathlib.Path) -> Any:
     from hefesto_dualsense4unix.mods.instalador import Lugares
 
-    return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
+    return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
                    registro=tmp_path / "registro.json", estado=tmp_path / "estado.json")
 
 
@@ -489,11 +450,6 @@ def _guardar_a_mao(lugares: Any, mod_id: str, valores: dict[str, Any]) -> None:
 
 def test_o_botao_editado_a_mao_com_forma_que_nao_e_texto_cai_no_padrao_sem_levantar(
         tmp_path: pathlib.Path) -> None:
-    """O ``ler`` nunca levanta: a forma de um botão que não é texto (o ``opcoes.json`` editado a
-    mão) volta ao padrão daquele botão, e os outros ficam.
-
-    Prova da D-2410-A-FORMA-DO-BOTAO-QUE-NAO-E-TEXTO-VOLTA-AO-PADRAO.
-    """
     from hefesto_dualsense4unix.mods import opcoes
 
     manifesto = Manifesto.model_validate(_manifesto(**_pecas()))
@@ -506,10 +462,6 @@ def test_o_botao_editado_a_mao_com_forma_que_nao_e_texto_cai_no_padrao_sem_levan
 
 def test_a_extensao_que_substitui_herda_o_botao_com_a_forma_gravada(
         tmp_path: pathlib.Path) -> None:
-    """A extensão nova herda a forma gravada no ``livre`` da antiga E o botão que a escolheu.
-
-    Prova da D-2410-A-EXTENSAO-QUE-SUBSTITUI-HERDA-A-FORMA-GRAVADA.
-    """
     from hefesto_dualsense4unix.mods import opcoes
 
     manifesto = Manifesto.model_validate(_manifesto(**_pecas()))
@@ -522,9 +474,7 @@ def test_a_extensao_que_substitui_herda_o_botao_com_a_forma_gravada(
     assert valores["toques"]["cross"] == "Meu 1" and set(valores["ao-vivo"]) == {"Meu 1"}
 
 
-def test_o_gravar_aceso_continua_gravar_e_se_diz_apertado(janela: Any, ctx: Any) -> None:  # noqa: F811
-    """O arranjo C: o «Gravar» aceso é o mesmo botão, vermelho e apertado; ele não promete guardar,
-    porque a forma só grava quando o arrasto termina."""
+def test_o_gravar_aceso_continua_gravar_e_se_diz_apertado(janela: Any, ctx: Any) -> None:
     import re
 
     a07, instalar, abrir = janela
@@ -545,7 +495,7 @@ def test_o_gravar_aceso_continua_gravar_e_se_diz_apertado(janela: Any, ctx: Any)
     assert 'aria-pressed="false"' in apagado and "mj-gravar on" not in apagado, apagado
 
 
-def test_gravar_sem_arrastar_nao_cria_forma(janela: Any, ctx: Any) -> None:  # noqa: F811
+def test_gravar_sem_arrastar_nao_cria_forma(janela: Any, ctx: Any) -> None:
     a07, instalar, abrir = janela
     instalar(**_pecas())
     ponte = _Ponte(VIVO)

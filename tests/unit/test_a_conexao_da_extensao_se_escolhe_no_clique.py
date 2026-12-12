@@ -1,19 +1,3 @@
-"""A coluna das conexões da extensão se escolhe no clique.
-
-O-PAREADO-PELO-BLUETOOTH-E-A-CONEXAO-QUE-SE-ESCOLHE-01 (01/11/2026). O manifesto ganha
-o mapa das conexões (o id de cada uma para ``{liga, escolha?}``): a coluna passa a se chamar
-«Conexão», cada linha declarada é a chave da própria conexão (o clique grava a opção ``liga``
-ao contrário, e a ligada fica marcada), e a linha com ``escolha`` oferece os nomes que a
-extensão publica (os adaptadores do computador), um botão cada, que gravam a opção ``escolha``.
-A porta é genérica: nada aqui é de uma extensão só.
-
-MORDIDAS (01/11/2026, executadas sobre a cura e devolvidas):
-
-- a linha sem o ``data-gesto`` reprova a coluna e o clique;
-- o gesto que ignora o clique do botão da escolha reprova o adaptador escolhido;
-- o ``_validada`` sem o nome da conexão recusa o adaptador fora das ``escolhas`` declaradas.
-"""
-
 from __future__ import annotations
 
 import copy
@@ -33,21 +17,21 @@ from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # no
 )
 
 AUTO = "Automático"
-CX = "conexoes"  # (noqa-acento)
+CX = "conexoes"
 OPCOES: list[dict[str, Any]] = [
-    {"id": "ligada", "rotulo": "Ligada", "tipo": "ligado", "padrao": True},  # (noqa-acento)
+    {"id": "ligada", "rotulo": "Ligada", "tipo": "ligado", "padrao": True},
     {"id": "usar_o_celular", "rotulo": "Celular", "tipo": "ligado",
-     "padrao": False},  # (noqa-acento)
+     "padrao": False},
     {"id": "usar_o_radio", "rotulo": "Bluetooth", "tipo": "ligado",
-     "padrao": True},  # (noqa-acento)
+     "padrao": True},
     {"id": "radio", "rotulo": "Adaptador", "tipo": "escolha", "escolhas": [AUTO],
-     "padrao": AUTO, "grupo": "Ligação"},  # (noqa-acento)
+     "padrao": AUTO, "grupo": "Ligação"},
     {"id": "volume", "rotulo": "Volume", "tipo": "deslizante",
-     "minimo": 0, "maximo": 10, "passo": 1, "padrao": 5},  # (noqa-acento)
+     "minimo": 0, "maximo": 10, "passo": 1, "padrao": 5},
 ]
 LIGAS: dict[str, Any] = {"celular": {"liga": "usar_o_celular"},
                          "bluetooth": {"liga": "usar_o_radio", "escolha": "radio"}}
-ESTADO_VIVO: dict[str, Any] = {"ligado": True, "serie": 1, "conexoes": [  # (noqa-acento)
+ESTADO_VIVO: dict[str, Any] = {"ligado": True, "serie": 1, "conexoes": [
     {"id": "celular", "tipo": "Celular", "transporte": "rede", "estado": "desligado",
      "motivo": "Pelo app do celular"},
     {"id": "bluetooth", "tipo": "Bluetooth", "transporte": "bluetooth", "estado": "ligado",
@@ -57,7 +41,7 @@ ESTADO_VIVO: dict[str, Any] = {"ligado": True, "serie": 1, "conexoes": [  # (noq
 
 
 def _pecas(**troca: Any) -> dict[str, Any]:
-    return {"opcoes": copy.deepcopy(OPCOES), "agora": [CX], "chave": "ligada",  # (noqa-acento)
+    return {"opcoes": copy.deepcopy(OPCOES), "agora": [CX], "chave": "ligada",
             CX: copy.deepcopy(LIGAS), **troca}
 
 
@@ -72,7 +56,7 @@ def test_o_manifesto_aceita_o_conexoes() -> None:
 
 
 @pytest.mark.parametrize(("troca", "frase"), [
-    ({"agora": ["nivel"]}, f"{CX} pede o pedaço {CX} em agora"),
+    ({"agora": ["nivel"]}, f"`{CX}` pede o pedaço `{CX}` em `agora`"),
     ({CX: {"Celular!": {"liga": "usar_o_celular"}}}, "fora da forma de chave"),
     ({CX: {"celular": {"liga": "sumiu"}}}, "liga 'sumiu', que não é uma opção ligado"),
     ({CX: {"celular": {"liga": "volume"}}}, "liga 'volume', que não é uma opção ligado"),
@@ -89,17 +73,16 @@ def test_o_manifesto_recusa(troca: dict[str, Any], frase: str) -> None:
 def test_o_estado_leva_as_escolhas_da_conexao_e_recusa_a_escolha_de_fora() -> None:
     from hefesto_dualsense4unix.mods import porta
 
-    linha = porta._conexao_do_estado(ESTADO_VIVO["conexoes"][1])  # (noqa-acento)
+    linha = porta._conexao_do_estado(ESTADO_VIVO["conexoes"][1])
     assert linha["escolhas"] == [AUTO, "Pendrive preto", "Pendrive azul"]
     assert linha["escolha"] == AUTO
-    assert "escolhas" not in porta._conexao_do_estado(ESTADO_VIVO["conexoes"][0])  # (noqa-acento)
-    fora = {**ESTADO_VIVO["conexoes"][1], "escolha": "Outro"}  # (noqa-acento)
+    assert "escolhas" not in porta._conexao_do_estado(ESTADO_VIVO["conexoes"][0])
+    fora = {**ESTADO_VIVO["conexoes"][1], "escolha": "Outro"}
     with pytest.raises(porta.RecusaError, match="uma das escolhas publicadas"):
         porta._conexao_do_estado(fora)
 
 
 def _linhas(html: str) -> dict[str, str]:
-    """As linhas clicáveis da coluna: ``data-v`` → a classe."""
     return {v: c for c, v in re.findall(
         r'<div class="(cx-linha[^"]*)"[^>]*data-gesto="guardar-opcao-da-modificacao" '
         r'data-v="toque:([^"]+)"', html)}
@@ -110,14 +93,14 @@ def _escolhas(html: str) -> dict[str, bool]:
         r'<button class="(cx-escolha[^"]*)" value="([^"]+)"', html)}
 
 
-def _clicar(a07: Any, ctx: Any, ponte: _Ponte, opcao: str, **mais: Any) -> str:  # noqa: F811
+def _clicar(a07: Any, ctx: Any, ponte: _Ponte, opcao: str, **mais: Any) -> str:
     carga = a07.guardar_opcao_da_modificacao(
         ctx, {"v": f"toque:{opcao}", "evento": "click", "tipo": "div", **mais}, ponte)
     return janela_pintada(carga["blocos"]) if carga else ""
 
 
 def test_a_coluna_se_chama_conexao_e_cada_linha_declarada_tem_o_gesto(
-        janela: Any, ctx: Any) -> None:  # noqa: F811
+        janela: Any, ctx: Any) -> None:
     _a07, instalar, abrir = janela
     instalar(**_pecas())
     html = janela_pintada(abrir(_Ponte(ESTADO_VIVO))["blocos"])
@@ -130,8 +113,7 @@ def test_a_coluna_se_chama_conexao_e_cada_linha_declarada_tem_o_gesto(
     assert _escolhas(html) == {AUTO: True, "Pendrive preto": False, "Pendrive azul": False}
 
 
-def test_o_clique_na_linha_grava_a_opcao_declarada(janela: Any, ctx: Any, lar: Any) -> None:  # noqa: F811
-    """Prova da D-0111-AS-CONEXOES-DA-EXTENSAO-SE-SOMAM-E-A-LINHA-LIGA-A-PROPRIA."""
+def test_o_clique_na_linha_grava_a_opcao_declarada(janela: Any, ctx: Any, lar: Any) -> None:
     from hefesto_dualsense4unix.mods import opcoes
     from hefesto_dualsense4unix.mods.instalador import manifesto_instalado
 
@@ -151,7 +133,7 @@ def test_o_clique_na_linha_grava_a_opcao_declarada(janela: Any, ctx: Any, lar: A
     assert not _escolhas(reaberta), "a conexão desligada não oferece os adaptadores"
 
 
-def test_o_adaptador_se_escolhe_pelo_nome_no_clique(janela: Any, ctx: Any, lar: Any) -> None:  # noqa: F811
+def test_o_adaptador_se_escolhe_pelo_nome_no_clique(janela: Any, ctx: Any, lar: Any) -> None:
     from hefesto_dualsense4unix.mods import opcoes
     from hefesto_dualsense4unix.mods.instalador import manifesto_instalado
 

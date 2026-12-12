@@ -1,17 +1,3 @@
-"""O install com um jogo aberto não derruba o controle que o jogo lê.
-
-O-INSTALL-NAO-DERRUBA-O-CONTROLE-DO-JOGO-ABERTO-01: em 28/10, os installs das 01:26, 02:06 e
-18:02 com um jogo aberto mataram o broker por SIGKILL, desmontaram o pad do jogo e
-deixaram o físico visível por nove segundos, no cabo e no BT, em qualquer modo e máscara.
-A cura: com o jogo em cena, o install grava os arquivos e adia a troca do broker, do daemon,
-da janela e da bandeja; o daemon a dispara quando o jogo fecha.
-
-A MORDIDA: troque o `&& jogo_em_cena` do primeiro ramo do `install_broker_host` por `&& false`
-e o install com o jogo aberto volta a mandar o SIGKILL e o restart ao broker; tire o ramo do
-`--ha-jogo` do `disparo_do_udev.sh` e os quatro `trigger` reenumeram o físico no meio do jogo;
-tire o `jogo_aberto()` do laço do `aplicar` e o jogo que abriu depois da colheita perde o
-controle; zere a `EsperaSemJogo` e a troca sai no intervalo entre dois jogos.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -31,8 +17,6 @@ from hefesto_dualsense4unix.integrations import quem_o_jogo_le, uhid_gamepad
 
 RAIZ = Path(__file__).resolve().parents[2]
 CAMADA = RAIZ / "scripts/lib/camada_de_maquina.sh"
-UDEV = RAIZ / "scripts/install_udev.sh"
-INSTALL = RAIZ / "install.sh"
 PID_ACIMA_DO_TETO_DO_KERNEL = "4999999"
 
 
@@ -89,10 +73,6 @@ def _install_broker_host(
 
 
 def test_com_jogo_aberto_o_broker_nao_morre_e_a_troca_espera(tmp_path: Path) -> None:
-    """D-2810-O-INSTALL-COM-JOGO-ABERTO-ESPERA-O-JOGO-PARA-TROCAR.
-
-    MORDIDA: troque o `&& jogo_em_cena` por `&& false` — o SIGKILL volta.
-    """
     chamadas, pendencia = _install_broker_host(tmp_path, jogo=True)
     assert not [c for c in chamadas if "SIGKILL" in c or "restart" in c], chamadas
     assert any("install -Dm755" in c for c in chamadas), "o binário novo vai ao disco igual"
@@ -107,7 +87,6 @@ def test_sem_jogo_o_broker_troca_na_hora_como_antes(tmp_path: Path) -> None:
 
 
 def test_o_install_sem_jogo_cumpre_a_troca_que_um_anterior_adiou(tmp_path: Path) -> None:
-    """O broker trocado agora sai da pendência; o daemon, que este passo não trocou, fica."""
     chamadas, pendencia = _install_broker_host(tmp_path, jogo=False, ja_pendente="broker\ndaemon\n")
     assert any("restart hefesto-hidraw-broker.service" in c for c in chamadas)
     assert pendencia.read_text(encoding="utf-8").split() == ["daemon"]
@@ -140,7 +119,6 @@ def test_a_pendencia_nao_repete_o_item(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("jogo", [True, False])
 def test_a_pergunta_do_install_e_a_do_produto(tmp_path: Path, jogo: bool) -> None:
-    """O install pergunta ao mesmo dono do «jogo em cena» que o daemon, sem o venv."""
     raiz = _proc(tmp_path, jogo=jogo)
     esperado = 0 if jogo else quem_o_jogo_le.SEM_JOGO
     assert quem_o_jogo_le.main(["--ha-jogo", "--proc", str(raiz)]) == esperado
@@ -153,7 +131,6 @@ def test_a_pergunta_do_install_e_a_do_produto(tmp_path: Path, jogo: bool) -> Non
 
 
 def _maquina_com_o_pad(tmp_path: Path, comm: str, cmdline: str, cgroup: str) -> list[str]:
-    """`/proc`, `/sys` e `/dev` de mentira: um processo segura o hidraw do pad virtual."""
     hid = tmp_path / "sys/class/hidraw/hidraw7/device"
     hid.mkdir(parents=True)
     (hid / "uevent").write_text("HID_PHYS=hefesto-vpad-1\nHID_UNIQ=02:fe:00:00:00:01\n")
@@ -177,7 +154,6 @@ _DE_FUNDO = ("sunshine", "/usr/bin/sunshine",
 
 
 def test_o_install_ve_o_emulador_que_segura_o_pad(tmp_path: Path) -> None:
-    """D-1911-O-JOGO-ABERTO-SE-VE-EM-QUALQUER-LANCADOR: o `--ha-jogo` sem o venv vê o emulador."""
     proc, sys_, dev = _maquina_com_o_pad(tmp_path, *_EMULADOR)
     argv = ["--ha-jogo", "--proc", proc, "--sys", sys_, "--dev", dev]
     assert quem_o_jogo_le.main(argv) == 0
@@ -210,36 +186,7 @@ def test_o_leitor_de_fundo_no_pad_nao_prende_a_troca_adiada(
     assert disparos == ([["daemon"]] if sai else [])
 
 
-def test_o_udev_do_install_nativo_pergunta_do_jogo_ao_dono() -> None:
-    """MORDIDA: devolva um `trigger` ao `install_udev.sh` e o físico reenumera no jogo."""
-    texto = UDEV.read_text(encoding="utf-8")
-    assert "scripts/disparo_do_udev.sh" in texto
-    assert "udevadm trigger" not in texto
-    dono = (RAIZ / "scripts/disparo_do_udev.sh").read_text(encoding="utf-8")
-    assert "--ha-jogo" in dono
-    com_jogo = dono[dono.index("    0)"):dono.index("    *)")]
-    assert "udevadm trigger" not in com_jogo
-
-
-def test_o_daemon_a_janela_e_a_bandeja_esperam_o_jogo() -> None:
-    texto = INSTALL.read_text(encoding="utf-8")
-    passo = texto[texto.index('step "7a/11"'):]
-    adiado = passo.index('if [[ "${_TROCA_ADIADA}" -eq 1 ]]; then')
-    restart = passo.index('systemctl --user restart "${DAEMON_UNIT_NAME}"')
-    assert adiado < restart
-    bloco = passo[adiado:restart]
-    assert "adiar_para_o_fim_do_jogo daemon" in bloco
-    assert "adiar_para_o_fim_do_jogo recarga" in bloco
-    assert 'elif [[ "${_TROCA_ADIADA:-0}" -eq 1 ]]; then' in texto
-    assert passo.count("cumprir_a_troca daemon") == 2
-    recarga = passo.index("cumprir_a_troca recarga")
-    assert recarga < passo.index("recarga_do_install 2>/dev/null")
-    vigia = passo.index('vigiar_o_fim_do_jogo "${VENV_DIR}/bin/python"')
-    assert recarga < vigia < passo.index('step "7b/11"')
-
-
 def test_a_vigia_sobe_numa_unidade_propria_so_com_pendencia(tmp_path: Path) -> None:
-    """Fora do cgroup do daemon e com nome fixo: o restart do daemon não a mata, e há uma só."""
     texto = CAMADA.read_text(encoding="utf-8")
     pendencia = tmp_path / "rt" / "troca"
     bin_ = tmp_path / "bin"
@@ -326,7 +273,6 @@ def test_a_troca_aplica_o_broker_antes_do_daemon() -> None:
 
 
 def test_o_jogo_que_abre_depois_da_colheita_fica_com_o_controle() -> None:
-    """O broker trocou; o jogo abriu antes do daemon: o daemon e a tela voltam à pendência."""
     respostas = iter([False, True])
     ordem: list[str] = []
     feitos = troca.aplicar(
@@ -358,7 +304,6 @@ def test_a_colheita_e_de_um_so() -> None:
 
 
 def test_a_vigia_espera_o_jogo_fechar_de_vez_troca_e_sai() -> None:
-    """A vigia do install, que vale com o daemon de antes da cura, parado ou caído."""
     troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
     troca.arquivo_da_troca().write_text("broker\ndaemon\n", encoding="utf-8")
     agora = [0.0]
@@ -416,10 +361,6 @@ def test_a_segunda_vigia_sai_sem_tocar_em_nada() -> None:
 def test_o_daemon_dispara_a_troca_so_com_o_jogo_fechado(
     monkeypatch: pytest.MonkeyPatch, jogo: bool
 ) -> None:
-    """D-2810-O-INSTALL-COM-JOGO-ABERTO-ESPERA-O-JOGO-PARA-TROCAR.
-
-    A troca adiada sai sozinha quando o jogo fecha.
-    """
     troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
     troca.arquivo_da_troca().write_text("broker\ndaemon\n", encoding="utf-8")
     disparos: list[list[str]] = []

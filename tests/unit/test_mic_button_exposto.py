@@ -1,13 +1,3 @@
-"""MIC-EXPOSE-01 — `mic_button_toggles_system` deixa de ser campo secreto.
-
-O campo existia SÓ dentro do `DaemonConfig` (`daemon/lifecycle.py`): gateava o
-subsystem `mic_hotkey` no boot e não aparecia na GUI, no draft nem no schema
-de perfil. Quem quisesse mudá-lo tinha de editar código.
-
-Agora: seção `mic` no perfil (opcional, None = sem opinião), sub-draft
-`MicDraft` com a mesma disciplina dirty/in_profile do mouse e o valor efetivo
-no `daemon.state_full`.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -26,7 +16,6 @@ from hefesto_dualsense4unix.profiles.schema import (
 
 class TestSchema:
     def test_perfil_sem_secao_mic_continua_valido(self) -> None:
-        """Aditivo ao v1: perfis legados não ganham seção fantasma."""
         perfil = Profile(name="p", match=MatchAny())
         assert perfil.mic is None
 
@@ -39,28 +28,24 @@ class TestSchema:
         assert perfil.mic.button_toggles_system is False
 
     def test_campo_desconhecido_e_rejeitado(self) -> None:
-        """`extra="forbid"`: um campo que não existe no schema é recusado."""
         with pytest.raises(ValidationError):
             ProfileMicConfig(  # type: ignore[call-arg]
                 button_toggles_system=True, ganho_do_preamp=3
             )
 
     def test_sem_opiniao_continua_sendo_o_default(self) -> None:
-        """Perfil que não pediu volume não pode tomar posse do microfone."""
         mic = ProfileMicConfig(button_toggles_system=True)
         assert mic.volume is None
         assert mic.muted is None
 
     @pytest.mark.parametrize("fora", [-1, 101, 255])
     def test_volume_fora_da_faixa_e_recusado(self, fora: int) -> None:
-        """0-100 por cento. O 255 entra de propósito: é a escala do"""
         with pytest.raises(ValidationError):
             ProfileMicConfig(button_toggles_system=True, volume=fora)
 
 
 class TestDraft:
     def test_o_default_do_rascunho_e_nao_ter_opiniao(self) -> None:
-        """NOTA DATADA — 22/08/2026 (MIC-GATE-POR-CAMPO-01)."""
         assert DraftConfig.default().mic.button_toggles_system is None
 
     def test_round_trip_perfil_para_draft_e_de_volta(self) -> None:
@@ -77,7 +62,6 @@ class TestDraft:
         assert salvo.mic.button_toggles_system is False
 
     def test_perfil_sem_secao_nao_ganha_secao_no_save(self) -> None:
-        """Sem toque e sem origem, o round-trip não inventa a seção."""
         origem = Profile(name="p", match=MatchAny())
         salvo = DraftConfig.from_profile(origem).to_profile("p")
         assert salvo.mic is None
@@ -86,7 +70,6 @@ class TestDraft:
 class TestLacoDoBotao:
     @pytest.mark.asyncio
     async def test_flag_desligado_no_runtime_impede_o_toggle(self) -> None:
-        """O laço consulta o flag A CADA evento — sem restart do daemon."""
         import asyncio
 
         from hefesto_dualsense4unix.core.events import EventBus, EventTopic

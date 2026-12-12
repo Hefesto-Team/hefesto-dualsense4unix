@@ -1,4 +1,3 @@
-"""Testes herméticos da rota sysfs de LED do kernel (FEAT-DS-LIGHTBAR-SYSFS-01)."""
 from __future__ import annotations
 
 import os
@@ -10,7 +9,6 @@ from hefesto_dualsense4unix.core import sysfs_leds
 
 
 def _build_fake_leds(root: Path, *, mac: str, prefix: str = "input88", players: int = 5) -> Path:
-    """Cria a árvore sysfs falsa e devolve o diretório /sys/class/leds simulado."""
     dev = root / "devices" / "hid0"
     leds_real = dev / "leds"
     (dev).mkdir(parents=True)
@@ -112,7 +110,6 @@ def test_discover_empty_when_no_nodes(tmp_path: Path, monkeypatch: pytest.Monkey
 
 
 def _conta_writes(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
-    """Instrumenta `SysfsLedNode._write` para contar toques no filesystem."""
     calls = {"n": 0}
     original = sysfs_leds.SysfsLedNode._write
 
@@ -127,7 +124,6 @@ def _conta_writes(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
 def test_set_rgb_igual_pula_o_filesystem(
     fake_leds: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Reescrever a MESMA cor (o reassert de 30s do reconnect_loop) não toca o"""
     node = sysfs_leds.discover()["aabbcc000001"]
     calls = _conta_writes(monkeypatch)
 
@@ -142,7 +138,6 @@ def test_set_rgb_igual_pula_o_filesystem(
 def test_brightness_divergente_volta_a_ser_escrito(
     fake_leds: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A economia de F3 é CONDICIONAL, e é isto que a torna segura."""
     node = sysfs_leds.discover()["aabbcc000001"]
     Path(node._indicator_brightness).write_text("0")
     calls = _conta_writes(monkeypatch)
@@ -154,7 +149,6 @@ def test_brightness_divergente_volta_a_ser_escrito(
 def test_invalidate_cache_forca_a_proxima_escrita(
     fake_leds: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Posse retomada (fim de sessão de jogo): `invalidate_cache()` garante que"""
     node = sysfs_leds.discover()["aabbcc000001"]
     calls = _conta_writes(monkeypatch)
     node.set_rgb(0, 0, 153)
@@ -166,7 +160,6 @@ def test_invalidate_cache_forca_a_proxima_escrita(
 def test_set_rgb_falho_nao_cacheia_e_retenta(
     fake_leds: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Escrita que falhou não pode virar cache — a próxima tentativa escreve"""
     node = sysfs_leds.discover()["aabbcc000001"]
     os.chmod(node._multi_intensity, 0o444)
     assert node.set_rgb(10, 20, 30) is False
@@ -178,7 +171,6 @@ def test_set_rgb_falho_nao_cacheia_e_retenta(
 
 
 def test_no_recriado_escreve_naturalmente(fake_leds: Path) -> None:
-    """Wake/adoção BT recria o nó => instância NOVA => cache vazio => escreve"""
     node1 = sysfs_leds.discover()["aabbcc000001"]
     assert node1.set_rgb(0, 0, 153) is True
     node2 = sysfs_leds.discover()["aabbcc000001"]

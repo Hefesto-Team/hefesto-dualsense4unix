@@ -1,12 +1,3 @@
-"""A camada de cada gesto: de quem é o valor que ele grava. Das dez abas.
-
-**E O QUE RECUSA NO NATIVO** (09/10/2026, DESLIGAR-O-HEFESTO-DEVOLVE-O-CONTROLE-AO-LINUX-01,
-itens 4 e 5): com o Hefesto desligado o jogo é o dono do controle, e nas cinco abas que falam de
-controle (Jogar, Controles, Gatilhos, Iluminação e Vibração) nenhum gesto chega ao daemon, a não ser
-os que a tabela `VIVOS_NO_NATIVO` nomeia (o caminho de volta e o que é do computador). A recusa é
-daqui, e o despachante a aplica no decorador `@gesto` — um gesto novo nasce recusado no Nativo sem
-que o autor escreva um `if` na tela.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -250,11 +241,6 @@ FRASES_NO_NATIVO: dict[tuple[str, str], str] = {
 
 
 def no_nativo(state: Any) -> bool:
-    """O modo nativo está de pé? É o `native_mode` do daemon, pelo leitor único dos modos.
-
-    Daemon calado (`state` vazio ou ausente) NÃO é Nativo: a recusa é de quem sabe, e o gesto
-    sem daemon já falha pelo próprio caminho.
-    """
     from hefesto_dualsense4unix.app.actions.mode_transition import (
         MODE_NATIVE,
         mode_of_state,
@@ -264,12 +250,6 @@ def no_nativo(state: Any) -> bool:
 
 
 def recusa_no_nativo(pagina: str, gesto: str, state: Any) -> str | None:
-    """A frase da recusa, ou `None` quando o gesto passa.
-
-    Passa: fora do Nativo, fora das cinco abas, o que a tabela deixa vivo e o que é só da janela.
-    O resto recusa, **inclusive o gesto que ainda não está na tabela** (não se sabe de quem é).
-    O gesto com frase própria (`FRASES_NO_NATIVO`) recusa também fora das cinco abas.
-    """
     if (pagina, gesto) not in FRASES_NO_NATIVO and (
             pagina not in ABAS_POR_CONTROLE or (pagina, gesto) in VIVOS_NO_NATIVO
             or gesto in RODAPE_VIVO_NO_NATIVO or gesto in GESTOS_DO_MENU

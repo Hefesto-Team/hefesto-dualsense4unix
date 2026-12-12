@@ -1,12 +1,3 @@
-"""Muda a caixa aberta de uma extensão por dentro, sem reabri-la: cobre o aparelho que o hub vivo
-passou a mostrar e refaz os links da pasta sintética do HID.
-
-Roda à parte (``python -I -S por_dentro_da_caixa.py <pid>``), numa linha só de execução, como o
-``setns`` pede: entra no espaço de montagem de ``pid`` e no de usuário DONO dele
-(``NS_GET_USERNS``); o ``chroot`` na raiz da caixa não deixa link de dentro apontar para fora.
-Lê da entrada ``{"cobrir": [pasta], "pasta_dos_links": pasta, "ligar": {nome: alvo},
-"desligar": [nome]}`` e escreve ``{"cobertos": [pasta], "falhas": [frase]}``.
-"""
 from __future__ import annotations
 
 import ctypes
@@ -21,7 +12,6 @@ MS_RDONLY, MS_NOSUID, MS_NODEV, MS_NOEXEC = 1, 2, 4, 8
 
 
 def entrar(pid: int) -> None:
-    """Entra no espaço de usuário dono do espaço de montagem de ``pid`` e na raiz dele."""
     montagem = os.open(f"/proc/{pid}/ns/mnt", os.O_RDONLY | os.O_CLOEXEC)
     usuario = fcntl.ioctl(montagem, NS_GET_USERNS)
     raiz = os.open(f"/proc/{pid}/root", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
@@ -33,7 +23,6 @@ def entrar(pid: int) -> None:
 
 
 def cobrir(pasta: str) -> str | None:
-    """Um ``tmpfs`` só de leitura por cima de ``pasta``; ``None``, ou a frase da falha."""
     libc = ctypes.CDLL(None, use_errno=True)
     if libc.mount(b"tmpfs", os.fsencode(pasta), b"tmpfs",
                   MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, b"mode=0555") == 0:
@@ -43,7 +32,6 @@ def cobrir(pasta: str) -> str | None:
 
 
 def refazer_os_links(pasta: str, ligar: dict[str, str], desligar: list[str]) -> list[str]:
-    """Tira os links ``desligar`` e põe os ``ligar`` em ``pasta``; devolve as falhas."""
     falhas: list[str] = []
     try:
         dono = os.open(pasta, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)

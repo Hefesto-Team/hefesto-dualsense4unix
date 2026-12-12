@@ -1,56 +1,3 @@
-"""Toda identidade de aparelho na máscara da casa — um dono só.
-
-O-REGISTRO-COPIADO-NAO-ENTREGA-O-ENDERECO-01 (28/09/2026). A máscara da casa
-zera os octetos 4 e 5 de um endereço e deixa o fabricante (1 a 3) e o último
-octeto à mostra. Até aqui a máscara morava em seis cópias no produto, e as seis
-divergiam: três devolviam o valor cru quando não o reconheciam, uma peneirava
-os dígitos hex de qualquer texto, e a do diário conhecia três formas de
-endereço — o «Copiar» da aba Sistema levava o endereço inteiro reconstruído de
-uma linha mascarada, pelo nome do endpoint da háptica ao lado do ``uniq=``.
-
-**AS DUAS CAMADAS**, nesta ordem:
-
-1. **os conhecidos** — os endereços e os seriais que quem chama sabe que são
-   de um aparelho (os ``uniq`` da mesa, as chaves do ``maquina.json``, o
-   ``serial`` do ``state_full``). Todo pedaço de três octetos que carregue o
-   octeto 4 ou o 5, nas duas ordens de byte, com ``:`` ``-`` ``_`` ``.``,
-   espaço ou colado. É a única camada que pega o despejo invertido com
-   espaço, que é a forma em que o ensaio de 15/08 publicou um endereço;
-2. **a forma**, sempre, fora dos guardados (abaixo):
-
-   1. a separada, com o MESMO separador (``:`` ``-`` ``_`` ``.``) nos cinco —
-      o caminho ``dev_`` do BlueZ entra aqui;
-   2. a colada, doze hex entre não alfanuméricos;
-   3. ``_<6 hex>``, o sufixo dos nós ``hefesto_som_``, ``_mic_``, ``_haptica_``;
-   4. ``HEFESTO<6 hex>``, o nome do endpoint da háptica;
-   5. (a invertida com espaço é só da primeira camada);
-   6. ``hefesto-<palavra>-<6 hex>`` (rótulo do gravador) e ``battery_<6 octetos por o>`` (UPower);
-
-   mais **o virtual derivado** (o prefixo do vpad com o bit de derivação no
-   terceiro octeto), que sai com os quatro bytes do hash zerados — com a
-   máscara da casa ao lado, dois bytes do hash bastavam para voltar ao
-   endereço —, e **o serial de fábrica**, com os seis primeiros à mostra.
-
-**O ESPAÇO FICA FORA DA FORMA** (contraprova da O-ENDERECO-NUNCA-CHEGA-A-CONVERSA-01,
-§2.1.2): seis bytes soltos por espaço são todo despejo de report e toda linha
-do ``btmon``, e a forma genérica com espaço corrompia o carimbo, o PID, o UUID
-e o despejo. Um endereço de verdade em bytes soltos é da camada dos conhecidos,
-que sabe o valor. **Três formas que não são endereço ficam guardadas** antes da
-forma: o UUID (o último grupo dele tem doze hex), o appid da Steam na classe da
-janela (``steam_app_<N>``) e o carimbo de versão do perfil
-(``profiles/loader._carimbo_de_versao``, ``<data>T<hora>_<microssegundos>``).
-As duas últimas foram medidas no diário da sessão de 27/09: com seis
-algarismos depois do ``_``, a forma 3 as lia como sufixo de nó, e o diário
-passava a nomear um jogo errado e um arquivo do histórico que não existe.
-**Um SHA de doze hex sai mascarado**, e é escolha medida: um SHA truncado se
-relê, um endereço vazado não se apaga.
-
-Este módulo importa só a biblioteca padrão no topo: o ``logging_config`` vai
-chamá-lo em toda linha do diário, e o ``uhid_gamepad`` (que diz o prefixo e o
-bit do virtual) importa o ``logging_config``. O import do virtual é dentro da
-função, uma vez.
-"""
-
 from __future__ import annotations
 
 import functools
@@ -108,7 +55,6 @@ _CORRIDA_HEX = re.compile(r"[0-9A-Fa-f]{6,}")
 
 @functools.cache
 def _o_virtual() -> tuple[tuple[str, str], int]:
-    """O prefixo do vpad e o bit que marca o MAC derivado, lidos do ``uhid_gamepad``."""
     from hefesto_dualsense4unix.integrations import uhid_gamepad
 
     primeiro, segundo = uhid_gamepad.VPAD_MAC_PREFIXO.lower().split(":")
@@ -116,7 +62,6 @@ def _o_virtual() -> tuple[tuple[str, str], int]:
 
 
 def _mascarado(octetos: Sequence[str]) -> tuple[str, ...]:
-    """Os seis octetos na máscara da casa, com a grafia de cada um preservada."""
     prefixo, bit = _o_virtual()
     if (octetos[0].lower(), octetos[1].lower()) == prefixo and int(octetos[2], 16) & bit:
         return (octetos[0], octetos[1], f"{bit:02x}", "00", "00", "00")
@@ -124,7 +69,6 @@ def _mascarado(octetos: Sequence[str]) -> tuple[str, ...]:
 
 
 def _octetos_de(valor: str, separadores: str) -> tuple[str, ...] | None:
-    """Os seis octetos (minúsculos) de UM endereço, ou ``None``."""
     limpo = valor.strip()
     if _DOZE_COLADOS.fullmatch(limpo):
         return tuple(limpo[i : i + 2].lower() for i in range(0, 12, 2))
@@ -146,7 +90,6 @@ def _os_seis(octetos: Sequence[str]) -> tuple[str, ...] | None:
 
 
 def _janelas(octetos: Sequence[str]) -> Iterator[tuple[int, int, int]]:
-    """As janelas de três octetos que carregam um escondido não nulo, nas duas ordens."""
     for inicio in (1, 2, 3):
         direta = (inicio, inicio + 1, inicio + 2)
         if any(octetos[i] != "00" for i in _ESCONDIDOS if i in direta):
@@ -155,7 +98,6 @@ def _janelas(octetos: Sequence[str]) -> Iterator[tuple[int, int, int]]:
 
 
 def formas_do_endereco(octetos: Sequence[str]) -> frozenset[str]:
-    """Os pedaços de texto que entregam o 4.º ou o 5.º octeto de UM endereço."""
     seis = _os_seis(octetos)
     if seis is None:
         return frozenset()
@@ -178,7 +120,6 @@ def _serial_mascarado(serial: str) -> str:
 
 
 def _serial_conhecido(valor: str) -> bool:
-    """Um serial que quem chama declarou: alfanumérico, com algarismo, maior que a parte pública."""
     return (
         len(valor) > CARACTERES_PUBLICOS_DO_SERIAL
         and valor.isascii()
@@ -195,7 +136,6 @@ class _Conhecidos:
 
 
 def _chave(conhecidos: Iterable[str]) -> tuple[str, ...]:
-    """Os conhecidos numa forma só, para o cache: ``e:<12 hex>`` e ``s:<serial>``."""
     chave: set[str] = set()
     for valor in conhecidos:
         if not isinstance(valor, str):
@@ -240,7 +180,6 @@ def _o_que_se_conhece(chave: tuple[str, ...]) -> _Conhecidos:
 
 
 def _pelos_conhecidos(texto: str, dono: _Conhecidos) -> str:
-    """A primeira camada: as janelas dos conhecidos zeradas, e os seriais deles."""
     zerar: set[int] = set()
     for padrao, octetos in dono.separadas:
         for achado in padrao.finditer(texto):
@@ -280,7 +219,6 @@ def _colada(achado: re.Match[str]) -> str:
 
 
 def _pela_forma(trecho: str) -> str:
-    """A segunda camada, num trecho sem guardado."""
     trecho = _DO_UPOWER.sub(_do_upower, trecho)
     trecho = _SEPARADA.sub(_separada, trecho)
     trecho = _COLADA.sub(_colada, trecho)
@@ -291,7 +229,6 @@ def _pela_forma(trecho: str) -> str:
 
 
 def _guardados(texto: str) -> list[tuple[int, int]]:
-    """Os trechos que a forma não toca, em ordem e sem sobreposição."""
     trechos = sorted(
         achado.span()
         for padrao in (_UUID, _APPID_DA_STEAM, _CARIMBO_DE_VERSAO)
@@ -307,7 +244,6 @@ def _guardados(texto: str) -> list[tuple[int, int]]:
 
 
 def mascarar(texto: str, conhecidos: Iterable[str] = ()) -> str:
-    """O texto com toda identidade de aparelho na máscara da casa."""
     if isinstance(conhecidos, str):
         conhecidos = (conhecidos,)
     chave = _chave(conhecidos)
@@ -324,7 +260,6 @@ def mascarar(texto: str, conhecidos: Iterable[str] = ()) -> str:
 
 
 def mascarar_endereco(valor: str | None) -> str | None:
-    """Um endereço só -> 'aa:bb:cc:00:00:ff'; None se o valor não é um endereço."""
     if not isinstance(valor, str):
         return None
     octetos = _octetos_de(valor, _SEPARADORES_DA_FORMA)

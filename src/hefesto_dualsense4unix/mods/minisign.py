@@ -1,10 +1,3 @@
-"""A conferência de um arquivo assinado no formato do minisign, em Python puro.
-
-O formato é o do minisign: Ed25519 sobre o BLAKE2b-512 do arquivo, com o comentário de confiança
-assinado junto. A conferência do Ed25519 é a da RFC 8032 e só usa ``hashlib``: o produto não
-carrega biblioteca de criptografia para conferir um catálogo. Quem assina é o fecho do
-repositório que publica o arquivo, nunca o produto; por isso este módulo só confere.
-"""
 from __future__ import annotations
 
 import base64
@@ -20,7 +13,7 @@ _PREFIXO_DA_CONFIANCA = "trusted comment: "
 
 
 class AssinaturaRecusadaError(ValueError):
-    """A assinatura não fecha com a chave pública, ou não está no formato."""
+    ...
 
 
 def somar(a: Ponto, b: Ponto) -> Ponto:
@@ -87,7 +80,6 @@ def resumo(*partes: bytes) -> int:
 
 
 def conferir_ed25519(publica: bytes, mensagem: bytes, assinatura: bytes) -> bool:
-    """Se a assinatura Ed25519 fecha com a chave pública, pela RFC 8032."""
     if len(publica) != 32 or len(assinatura) != 64:
         return False
     ponto_a = _descomprimir(publica)
@@ -102,7 +94,6 @@ def conferir_ed25519(publica: bytes, mensagem: bytes, assinatura: bytes) -> bool
 
 
 def conferir_minisign(mensagem: bytes, minisig: bytes, chave_publica: str) -> str:
-    """O comentário de confiança, quando a assinatura fecha; senão, ``AssinaturaRecusadaError``."""
     try:
         publica = base64.b64decode(chave_publica, validate=True)
         linhas = minisig.decode("utf-8").splitlines()

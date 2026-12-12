@@ -1,28 +1,3 @@
-"""receptor_sem_fio.py — o receptor 2.4G de teclado e mouse: reconhecer, ver sofrer, achar a faixa.
-
-O-RECEPTOR-2-4G-SE-RECONHECE-E-DIZ-QUANDO-SOFRE-01 (04/10/2026). Com a rede cheia, o receptor
-2,4 GHz de teclado e mouse é o primeiro a sofrer: as teclas se repetem e saem erradas. A cura é
-na origem e para qualquer usuário.
-
-NINGUÉM LÊ O CANAL DESTES RECEPTORES. Nenhum driver, comando HID documentado ou projeto lê a
-frequência de um dongle de mouse genérico (pesquisa 01 e 04 do conjunto); há canais vendor sem
-documentação, e escrever neles às cegas é risco. Por isso há três coisas, todas só de leitura:
-
-* **Reconhecer** (:func:`e_receptor`): as duas interfaces HID de arranque (teclado ``030101`` e
-  mouse ``030102``) no MESMO aparelho USB, full-speed, com «2.4G», «Wireless» ou «Receiver» no
-  nome. Qualquer marca; um mouse com fio tem uma interface só.
-* **Ver sofrer** (:class:`ContadorDaSaude`, :class:`MonitorDosReceptores`): o evdev, só leitura e
-  sem ``grab``. Conta DURAÇÕES: quantas vezes uma tecla repetiu (autorepeat) por mais de
-  :data:`PRESA_APOS_S` (o «digita sozinho»; o «solta» que encerra a repetição não a desconta), e
-  quantos buracos de movimento do mouse passaram do que o próprio mouse entrega. Nunca o código
-  da tecla nem o texto: é um app de acessibilidade, não um registrador de teclas.
-* **Achar a faixa por eliminação** (:class:`Descoberta`): o rádio dele não se lê, mas os adaptadores
-  Bluetooth evitam os canais em que ele fala. Com ele fora e depois dentro, a diferença dos canais
-  evitados é a banda dele. Medida, nunca causa confirmada.
-
-Nada aqui conhece a máquina de ninguém: o ``vid:pid`` entra por argumento.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -70,19 +45,12 @@ CHAVE = "usb:{vid}:{pid}"
 
 
 def chave_do_aparelho(vid: str, pid: str) -> str:
-    """``usb:aaaa:bbbb`` — o que sobrevive a trocar de porta e de nó."""
     return CHAVE.format(vid=vid.lower(), pid=pid.lower())
 
 
 def e_receptor(
     interfaces: Iterable[str], velocidade_mbps: float, textos: Iterable[str]
 ) -> bool:
-    """O aparelho é um receptor 2.4G de teclado e mouse? Só pelo que o kernel publica.
-
-    ``interfaces`` são as triplas ``"030101"`` de TODAS as interfaces do aparelho; ``textos`` são o
-    ``product`` e o ``manufacturer``. Sem as duas interfaces de arranque, ou mais rápido que
-    full-speed, ou sem a palavra, não é: a resposta curta é a honesta.
-    """
     triplas = set(interfaces)
     if not {TECLADO_DE_ARRANQUE, MOUSE_DE_ARRANQUE} <= triplas:
         return False
@@ -93,8 +61,6 @@ def e_receptor(
 
 @dataclass(frozen=True)
 class Saude:
-    """O que se contou na última hora. ``lendo`` é falso quando ninguém abriu o evdev dele."""
-
     teclas_presas: int = 0
     buracos: int = 0
     janela_s: int = JANELA_S
@@ -107,20 +73,11 @@ class Saude:
 
 @dataclass
 class _Aperto:
-    """Uma tecla apertada agora. Só o instante: o código vira um token sem volta."""
-
     inicio: float
     contada: bool = False
 
 
 class ContadorDaSaude:
-    """Conta teclas presas e buracos de movimento de UM receptor; nunca guarda tecla.
-
-    A identidade de uma tecla é um token de ``hash((sal, código))`` com sal sorteado por processo:
-    serve para casar o «solta» com o «aperta» enquanto está apertada, e não devolve o código
-    nem a ordem em que se digitou. O que sai (:meth:`saude`) são duas contagens.
-    """
-
     def __init__(self, sal: int | None = None) -> None:
         self._sal = int.from_bytes(os.urandom(8), "big") if sal is None else sal
         self._apertadas: dict[int, _Aperto] = {}
@@ -130,7 +87,6 @@ class ContadorDaSaude:
         self._ultimo_movimento: float | None = None
 
     def tecla(self, valor: int, codigo: int, t: float) -> None:
-        """Um evento de tecla: ``valor`` 1 aperta, 2 repete, 0 solta."""
         token = hash((self._sal, codigo))
         if valor == 1:
             self._apertadas[token] = _Aperto(inicio=t)
@@ -144,7 +100,6 @@ class ContadorDaSaude:
             self._apertadas.pop(token, None)
 
     def movimento(self, t: float) -> None:
-        """Uma posição do mouse (``REL_X``/``REL_Y``) no instante ``t``."""
         antes = self._ultimo_movimento
         self._ultimo_movimento = t
         if antes is None:
@@ -173,12 +128,10 @@ class ContadorDaSaude:
 
 
 def _abrir_so_para_ler(caminho: str) -> int:
-    """``open(O_RDONLY)``: ler o evdev não o toma de ninguém (``grab`` é outro ``ioctl``)."""
     return os.open(caminho, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
 
 
 def eventos_do_fluxo(dados: bytes) -> list[tuple[int, int, int, float]]:
-    """``(tipo, código, valor, instante)`` de cada ``input_event`` inteiro de ``dados``."""
     saida = []
     for desde in range(0, len(dados) - _EVENTO.size + 1, _EVENTO.size):
         seg, useg, tipo, codigo, valor = _EVENTO.unpack_from(dados, desde)
@@ -187,14 +140,6 @@ def eventos_do_fluxo(dados: bytes) -> list[tuple[int, int, int, float]]:
 
 
 class MonitorDosReceptores:
-    """Lê o evdev dos receptores (só leitura) e mantém um :class:`ContadorDaSaude` por ``vid:pid``.
-
-    Roda em UMA thread do daemon, longe do fio da janela. ``varrer`` devolve
-    ``{usb:vid:pid: (caminho do evento, …)}`` do que o censo reconheceu; os nós que somem ou
-    param de responder são fechados; o censo se refaz pelo hotplug do ``dono`` (sem dono, a cada
-    ``varredura_s``), a espera não tem prazo, e sem permissão para abrir o nó, ``lendo`` falso.
-    """
-
     def __init__(
         self,
         varrer: Callable[[], Mapping[str, Sequence[str]]],
@@ -235,7 +180,6 @@ class MonitorDosReceptores:
         return None if dono is None else dono.ficha((RAIZ_DAS_ENTRADAS, NOMES))
 
     def passo(self, prazo_s: float | None = None) -> None:
-        """Uma volta: refaz o censo se ``/dev/input`` mudou, espera os nós e conta o que chegou."""
         from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 
         agora, ficha = time.monotonic(), self._a_ficha()
@@ -326,7 +270,6 @@ class MonitorDosReceptores:
                     contador.movimento(t)
 
     def publicar(self) -> dict[str, dict[str, Any]]:
-        """``{usb:vid:pid: {...}}`` agora; o que não tem nó aberto sai com ``lendo`` falso."""
         agora = self._relogio()
         abertos = {chave for chave, _p in self._abertos.values()}
         with self._trava:
@@ -377,11 +320,6 @@ BURACOS_QUE_SOFREM = 20
 
 
 def selo_da_saude(saude: Mapping[str, Any] | None, tipo: str) -> tuple[str, str, str] | None:
-    """``(nível, texto, quando)`` do que se contou, ou ``None`` quando ninguém leu.
-
-    ``tipo`` é ``teclado`` ou ``mouse``: o teclado fala em teclas presas, o mouse em buracos.
-    Sem leitura não há selo — «sem falhas» sobre o que ninguém mediu seria dizer o que não se sabe.
-    """
     if not isinstance(saude, Mapping) or not saude.get("lendo"):
         return None
     janela = int(saude.get("janela_s") or JANELA_S)
@@ -424,13 +362,6 @@ def banda_por_eliminacao(
     *,
     minimos: int | None = None,
 ) -> tuple[int, int] | None:
-    """``(ini, fim)`` dos canais que os adaptadores passaram a EVITAR com o receptor no lugar.
-
-    ``sem`` e ``com`` são ``{adaptador: canais evitados}`` (``None`` = esse adaptador não mede).
-    A banda é a maior sequência contínua de canais evitados só no «com», somando todos os
-    adaptadores que mediram nos dois momentos. Menos de :data:`CANAIS_MINIMOS_DA_BANDA` seguidos é
-    ruído do próprio AFH: devolve ``None`` — «não achei» é resposta.
-    """
     novos = _canais_novos(sem, com)
     if novos is None:
         return None
@@ -449,11 +380,6 @@ def banda_por_eliminacao(
 def _canais_novos(
     sem: Mapping[str, Iterable[int] | None], com: Mapping[str, Iterable[int] | None]
 ) -> tuple[int, ...] | None:
-    """Os canais evitados só no «com», somando os adaptadores que mediram nos dois momentos.
-
-    ``None`` = nenhum adaptador mediu nos dois (sem enlace clássico não há mapa AFH): «não sei»,
-    nunca «nada mudou».
-    """
     novos: set[int] = set()
     mediu = False
     for adaptador, evitados_com in com.items():
@@ -469,9 +395,6 @@ def _canais_novos(
 
 @dataclass(frozen=True)
 class Resposta:
-    """O que o par de mapas diz: a ``banda``, ou a ``causa`` de não haver uma; e os ``canais``
-    novos."""
-
     banda: tuple[int, int] | None
     causa: str
     canais: tuple[int, ...]
@@ -484,11 +407,6 @@ def classificar(
     minimos: int | None = None,
     salto: int | None = None,
 ) -> Resposta:
-    """A resposta da procura: a faixa, o salto de canal, a falta de mapa ou o mapa parado.
-
-    ``minimos`` e ``salto`` trocam :data:`CANAIS_MINIMOS_DA_BANDA` e
-    :data:`CANAIS_QUE_PROVAM_O_SALTO` (o ensaio).
-    """
     novos = _canais_novos(sem, com)
     if novos is None:
         return Resposta(None, CAUSA_SEM_MAPA, ())
@@ -501,15 +419,6 @@ def classificar(
 
 @dataclass
 class Descoberta:
-    """O gesto guiado «Descobrir a faixa», de UM receptor por vez, sem tocar em nada.
-
-    ``tire`` → ``medindo-sem`` → ``ponha`` → ``medindo-com`` → ``achou`` ou ``nada``. O ÚNICO
-    clique é o que começa: quem acabou de tirar o próprio teclado e mouse da porta não tem a mão
-    livre para um «já tirei». Quem anda os passos é o CENSO: o receptor some → mede; volta → mede.
-    Quem chama entrega a cada tique ``evitados()`` (o que os adaptadores evitam AGORA, vindo do
-    daemon), o relógio e se o receptor ESTÁ na porta agora (``presente``).
-    """
-
     chave: str = ""
     passo: str = ""
     desde: float = 0.0
@@ -536,11 +445,6 @@ class Descoberta:
         evitados: Callable[[], Mapping[str, Iterable[int] | None]],
         presente: bool | None = None,
     ) -> None:
-        """O tique: o censo anda os passos de tirar e pôr, e a espera fecha as medidas.
-
-        ``presente`` é se o receptor está na porta agora; ``None`` é «o censo não leu»: nada se
-        conclui dele (o passo espera, e passado :data:`ESPERA_DO_GESTO_S` o gesto se desfaz).
-        """
         if not self.ativa:
             return
         if self.passo in (PASSO_TIRE, PASSO_PONHA):
@@ -622,7 +526,6 @@ FRASE_DA_CAUSA = {
 
 
 def frase_do_fim(descoberta: Descoberta) -> str:
-    """A frase do gesto que terminou sem faixa: a da causa medida, ou o «não achei» genérico."""
     if descoberta.passo != PASSO_NADA:
         return ""
     return FRASE_DA_CAUSA.get(descoberta.causa, FRASE_DO_PASSO[PASSO_NADA])

@@ -1,4 +1,3 @@
-"""O-PAD-VIRTUAL-ATENDE-A-VIBRACAO-DESDE-QUE-NASCE-01 — o pad uinput não trava ninguém."""
 from __future__ import annotations
 
 import contextlib
@@ -17,8 +16,6 @@ from tests.unit.test_vpad_ff_passthrough import _EC, _AbsInfo, _event, _rumble_e
 
 
 class _UInputComoOPythonEvdev:
-    """Imita o construtor do python-evdev: cria e, em seguida, `_find_device`."""
-
     instancias: ClassVar[list[_UInputComoOPythonEvdev]] = []
     abriu_o_proprio_no: ClassVar[int] = 0
 
@@ -35,7 +32,6 @@ class _UInputComoOPythonEvdev:
         self.device = self._find_device(self.fd)
 
     def _find_device(self, fd: int) -> object:
-        """O que o python-evdev faz: abre `/dev/input/eventN` do pad recém-criado."""
         type(self).abriu_o_proprio_no += 1
         return object()
 

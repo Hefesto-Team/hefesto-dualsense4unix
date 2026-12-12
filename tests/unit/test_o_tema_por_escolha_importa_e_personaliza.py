@@ -1,23 +1,3 @@
-"""O tema por escolha, o importado, a logo, o destaque e a herança da extensão que substitui outra
-(O-GERENCIADOR-DE-TEMA-E-A-EXTENSAO-DE-FABRICA-01).
-
-Tudo com extensões FALSAS num ``tmp_path``: o mecanismo é de qualquer extensão de tema, e nenhum
-nome de extensão real entra aqui.
-
-MORDIDAS (30/10/2026, executadas sobre a cura e devolvidas):
-
-- ``_folha_da_entrada`` sem o ramo das escolhas (a folha do pacote sempre) reprova
-  ``test_a_escolha_da_cor_escolhe_a_folha``;
-- a régua da logo sem conferir os bytes (``imagem`` aceitando tudo) reprova
-  ``test_a_logo_que_nao_e_imagem_nao_entra`` e ``test_a_copia_da_logo_trocada_a_mao_nao_pinta``;
-- o destaque sem a régua do contraste (``validar`` do destaque arrancado) reprova
-  ``test_o_destaque_ilegivel_nao_liga_e_o_tema_fica``;
-- o ``herda`` lido da antiga desligada (``ligadas`` ignorado) reprova
-  ``test_a_antiga_desligada_nao_passa_o_que_guardava``;
-- o ``_levar_o_meu_css`` arrancado reprova ``test_o_meu_css_da_antiga_vai_para_a_nova``;
-- o ``_copia`` que deixa a recusa subir reprova
-  ``test_a_copia_que_nao_se_le_nao_pinta_nem_derruba``.
-"""
 from __future__ import annotations
 
 import json
@@ -42,19 +22,19 @@ OUTRO = CLARO.replace("#eef0f5", "#f0eee5")
 OPCOES = [
     {"id": "tema", "rotulo": "Tema", "tipo": "escolha",
      "escolhas": ["Escuro", "Claro", "Importado"],
-     "padrao": "Escuro", "grupo": "Cores",  # (noqa-acento)
+     "padrao": "Escuro", "grupo": "Cores",
      "herda": {"cores_claras": {"true": "Claro", "false": "Escuro"}}},
     {"id": "tema_importado", "rotulo": "Arquivo do tema", "tipo": "importar", "formato": "tema",
      "grupo": "Cores", "aparece_com": {"tema": "Importado"}},
-    {"id": "destaque", "rotulo": "Destaque", "tipo": "ligado", "padrao": False,  # (noqa-acento)
+    {"id": "destaque", "rotulo": "Destaque", "tipo": "ligado", "padrao": False,
      "grupo": "Destaque"},
-    {"id": "cor_de_destaque", "rotulo": "Cor", "tipo": "cor", "padrao": "#50fa7b",  # (noqa-acento)
+    {"id": "cor_de_destaque", "rotulo": "Cor", "tipo": "cor", "padrao": "#50fa7b",
      "grupo": "Destaque", "aparece_com": {"destaque": True}},
     {"id": "botoes", "rotulo": "Botões", "tipo": "escolha",
-     "escolhas": ["Do sistema", "Esquerda", "Direita"], "padrao": "Do sistema",  # (noqa-acento)
+     "escolhas": ["Do sistema", "Esquerda", "Direita"], "padrao": "Do sistema",
      "grupo": "Janela", "herda": {"botoes_a_esquerda": {"true": "Esquerda"}}},
     {"id": "logo", "rotulo": "Logo", "tipo": "importar", "formato": "logo", "grupo": "Janela"},
-    {"id": "meu_css", "rotulo": "Meu CSS", "tipo": "css", "padrao": False,  # (noqa-acento)
+    {"id": "meu_css", "rotulo": "Meu CSS", "tipo": "css", "padrao": False,
      "grupo": "CSS"},
 ]
 BLOCO = {"folhas_por_escolha": {"Claro": "tema.css"}, "cor_pela_opcao": "tema",
@@ -67,13 +47,13 @@ NOVA, ANTIGA = "tema-novo", "tema-velho"
 
 
 def _manifesto(mod_id: str = NOVA, **mais: Any) -> dict[str, Any]:
-    return {"id": mod_id, "nome": f"Extensão {mod_id}", "versao": "2.0.0",  # (noqa-acento)
+    return {"id": mod_id, "nome": f"Extensão {mod_id}", "versao": "2.0.0",
             "api": ">=2,<3", "licenca": "MIT", "tipos": ["tema"],
-            "permissoes": ["tema"], "tema": BLOCO, "opcoes": OPCOES, **mais}  # (noqa-acento)
+            "permissoes": ["tema"], "tema": BLOCO, "opcoes": OPCOES, **mais}
 
 
 def _pasta(raiz: Path, manifesto: dict[str, Any]) -> Path:
-    pasta = raiz / "fontes" / f"{manifesto['id']}-{manifesto['versao']}"  # (noqa-acento)
+    pasta = raiz / "fontes" / f"{manifesto['id']}-{manifesto['versao']}"
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "tema.css").write_text(CLARO, encoding="utf-8")
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
@@ -89,7 +69,7 @@ def _ligada(lg: Lugares, pasta: Path) -> Manifesto:
 
 @pytest.fixture
 def lg(tmp_path: Path) -> Lugares:
-    return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
+    return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
                    registro=tmp_path / "mods.json", estado=tmp_path / "estado.json")
 
 
@@ -253,11 +233,11 @@ def _antiga(lg: Lugares, tmp_path: Path) -> Manifesto:
         "arquivo": "tema.css", "botoes": "esquerda", "cor_pela_opcao": "cores_claras",
         "botoes_pela_opcao": "botoes_a_esquerda"}, opcoes=[
         {"id": "cores_claras", "rotulo": "Cores claras", "tipo": "ligado",
-         "padrao": True},  # (noqa-acento)
+         "padrao": True},
         {"id": "botoes_a_esquerda", "rotulo": "Botões à esquerda", "tipo": "ligado",
-         "padrao": True},  # (noqa-acento)
+         "padrao": True},
         {"id": "meu_css", "rotulo": "Usar o meu CSS", "tipo": "css",
-         "padrao": False}])  # (noqa-acento)
+         "padrao": False}])
     return _ligada(lg, _pasta(tmp_path, manifesto))
 
 
@@ -300,8 +280,8 @@ def test_o_meu_css_da_antiga_vai_para_a_nova(lg: Lugares, tmp_path: Path) -> Non
 
 
 @pytest.mark.parametrize("mexe, trecho", [
-    ({"opcoes": [{**OPCOES[1], "formato": None}, *OPCOES[2:]]}, "formato"),  # (noqa-acento)
-    ({"opcoes": [{**OPCOES[0], "id": "x", "rotulo": "x"},  # (noqa-acento)
+    ({"opcoes": [{**OPCOES[1], "formato": None}, *OPCOES[2:]]}, "formato"),
+    ({"opcoes": [{**OPCOES[0], "id": "x", "rotulo": "x"},
                  *OPCOES[1:]]}, "não existe"),
     ({"tema": {**BLOCO, "lados_por_escolha": {"Acima": "esquerda"}}}, "Acima"),
     ({"tema": {**BLOCO, "lados_por_escolha": {"Esquerda": "cima"}}}, "esquerda ou direita"),
@@ -310,7 +290,7 @@ def test_o_meu_css_da_antiga_vai_para_a_nova(lg: Lugares, tmp_path: Path) -> Non
     ({"tema": {**BLOCO, "destaque_pela_opcao": "destaque"}}, "tipo cor"),
     ({"tema": {**BLOCO, "arquivo": "tema.css"}}, "não dos dois"),
     ({"tipos": ["processo"], "processo": {"executar": ["true"]}, "tema": None,
-      "opcoes": [OPCOES[5]]}, "só uma extensão de tema importa"),  # (noqa-acento)
+      "opcoes": [OPCOES[5]]}, "só uma extensão de tema importa"),
 ])
 def test_a_regua_do_manifesto_confere_cada_vinculo(mexe: dict[str, Any], trecho: str) -> None:
     with pytest.raises(ValueError, match=trecho):

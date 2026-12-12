@@ -1,16 +1,3 @@
-"""O mapa das atualizações, o andamento e a seção da aba Sistema, ligados ao motor.
-
-O-HEFESTO-SE-ATUALIZA-INTEIRO-01, volta 1 (08/11/2026); o mapa é de
-AS-ATUALIZACOES-ABREM-NUM-MAPA-COMO-O-DAS-CONEXOES-01 (09/11/2026), no desenho de
-``mockup/escolha/o-mapa-das-atualizacoes.html``. O lar é ``tmp_path`` com ``XDG_*`` desviados;
-o registro das peças é dublado e a fila não abre processo (``soltar`` dublado).
-
-AS MORDIDAS (feitas na sprint, com a cura devolvida): o «Atualizar N» que conta também as
-desmarcadas reprova o caso do mapa; a marca que age no clique e na troca reprova o caso do
-duplo; a caixa que repinta a cada tique reprova o caso da ponte; a leitura de antes do fechar que
-ainda pinta reprova o caso da leitura velha; o motivo da falha escrito na linha em vez da dica
-reprova o caso da falha; o cartão com a versão inteira reprova o caso da versão curta.
-"""
 from __future__ import annotations
 
 import re
@@ -146,11 +133,6 @@ def test_atualizar_solta_so_as_marcadas(registro: list[at.Peca],
 
 def test_marcar_a_em_dia_reinstala_e_vale_ate_o_atualizar(registro: list[at.Peca],
                                                         monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-0911-AS-ATUALIZACOES-SOBEM-PARA-O-TOPO: a em dia nasce desmarcada; marcá-la entra no
-    «Atualizar N» e na fila, sem ir ao ``atualizador.json``, e a marca some depois do «Atualizar».
-
-    MORDIDA: a marca da em dia gravada na escolha, ou fora da contagem, reprova.
-    """
     soltas: list[list[str]] = []
     monkeypatch.setattr(at, "soltar", lambda ids, **_k: soltas.append(list(ids)) or True)
     assert tela.ids_para_atualizar(gestos.conferencia_vista()) == ["hefesto", "proton", "python"]
@@ -313,9 +295,6 @@ def test_o_andamento_ausente_ou_meio_escrito_e_sem_andamento(registro: list[at.P
 
 
 def test_o_hefesto_tem_voltar_a_anterior_e_so_o_oferece_no_canal_publicado() -> None:
-    """D-2911-O-HEFESTO-VOLTA-A-VERSAO-PUBLICADA-ANTERIOR: a peça Hefesto volta; quem a oferece é
-    o registro da anterior da peça, que no canal do ``dev`` não existe (ver
-    ``test_o_clone_segue_a_versao_publicada_e_o_dev_e_escolha``)."""
     from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
 
     hefesto = next(p for p in pa.registro() if p.id == "hefesto")
@@ -452,7 +431,6 @@ def test_o_jogo_de_fora_da_steam_diz_o_nome_do_perfil_de_jogo_que_entrou(
 
 
 def test_a_linha_que_reinstala_tem_glifo_proprio_e_a_que_sobe_diz_de_para() -> None:
-    """D-1911-A-LINHA-QUE-REINSTALA-TEM-GLIFO-PROPRIO: a versão uma vez, com o glifo."""
     sobe = {**_andamento("fila")["pecas"][0], "fazer": "subir"}
     refaz = {**sobe, "fazer": "reinstalar", "de": "11-12", "para": "11-12"}
     assert "→" in tela._linha_do_andamento(sobe) and tela.GLIFO_DA_REINSTALACAO not in \
@@ -477,7 +455,6 @@ def test_a_fila_parada_diz_parada_oferece_continuar_e_o_x_fecha(
 
 
 def test_so_a_espera_que_a_steam_segura_oferece_fechar_e_continuar(registro: list[at.Peca]) -> None:
-    """D-1911-A-FILA-TEM-A-POSSE-DA-STEAM: a espera que a Steam segura traz «Fechar e continuar»."""
     import os
 
     botao = 'data-gesto="atualizacoes-fechar-a-steam"'
@@ -501,11 +478,6 @@ def test_so_a_espera_que_a_steam_segura_oferece_fechar_e_continuar(registro: lis
 
 
 def test_o_fim_que_pede_reinicio_oferece_reiniciar_agora_ou_depois() -> None:
-    """D-1911-A-FILA-DIZ-QUE-PEDE-REINICIO, nota de 04/12/2026: o fim diz e oferece «Reiniciar
-    depois» (fecha a janela, o aviso fica) e «Reiniciar agora», lado a lado e sem vermelho.
-
-    O clique e a pergunta: ``test_o_reiniciar_o_computador_pede_confirmacao``.
-    MORDIDA (04/12/2026, md5 conferido): sem o «Reiniciar depois» do rodapé → reprova."""
     botao = 'data-gesto="atualizacoes-reiniciar-o-computador"'
     fim = {**_andamento("pronta"), "fase": at.FIM}
     assert botao not in tela.html_do_andamento(fim, rodando=False)
@@ -522,7 +494,6 @@ def test_o_fim_que_pede_reinicio_oferece_reiniciar_agora_ou_depois() -> None:
 
 def test_o_registro_abre_na_caixa_com_copiar_e_salvar(lar: Path,
                                                       monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1911-O-REGISTRO-ABRE-NA-JANELA: a caixa, com Copiar e Salvar."""
     at.caminho_do_registro().write_text("primeira <fila>\n", encoding="utf-8")
     at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO,
                     {**_andamento("pronta"), "fase": at.FIM, "fim_em": time.time()})
@@ -555,11 +526,6 @@ def test_cada_fila_comeca_um_registro_novo_e_guarda_o_anterior() -> None:
 
 
 def test_a_janela_nao_tem_vermelho_e_o_aplicando_gira_com_o_giratorio_da_casa() -> None:
-    """A janela de Atualizações sem vermelho (a tela da casa não usa vermelho) e a peça em curso
-    com o giratório da casa (A-JANELA-DE-ATUALIZACOES-TIRA-O-VERMELHO-E-GIRA-NA-PECA-EM-CURSO-01).
-
-    MORDIDAS (04/12/2026, md5 conferido): com a ``borda-vermelha`` de volta no ``CSS`` de
-    ``atualizacoes.py`` → reprova; sem o ``folha_do_giro`` no fim do ``CSS`` → reprova."""
     from hefesto_dualsense4unix.interface.movimento_da_casa import (
         DA_CASA,
         folha_do_giro,

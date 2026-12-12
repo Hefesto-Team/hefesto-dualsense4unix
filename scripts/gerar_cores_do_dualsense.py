@@ -1,42 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""GERADOR — a cor do plástico sai do CSV e entra no desenho, zona por zona.
-
-O DEFEITO QUE ELE MATA (27/08/2026). As cinco cores que o produto conhecia eram
-CSS escrito à mão, numa zona só (`.corpo` / `[id$="-touchpad"] .peca`), repetido
-em `src/hefesto_dualsense4unix/interface/topo.html:295-326` e em `mapa.py`. Duas
-consequências, e as duas já custaram:
-
-  1. **nenhuma régua sabia dizer se o hex ali estava certo**, porque não havia
-     com o que comparar — o Cosmic Red do desenho era `#b11f54` e a amostragem
-     de 27/08 devolveu `#A51C48`, uma distância de 17 que ninguém tinha como ver;
-  2. **o desenho pintava o controle inteiro de uma cor**, e o DualSense não é de
-     uma cor só: no Cosmic Red a casca é carmim, o painel central é PRETO e os
-     analógicos são pretos.
-
-Agora a cor é DADO. Três arquivos, um dono cada, e este script os cruza:
-
-    docs/data/cores-do-dualsense.csv   modelo + zona -> hex        (as CORES)
-    docs/data/pecas-do-dualsense.csv   peça -> zona                (as PEÇAS)
-    assets/control-svg/dualsense.svg   o desenho do controle       (a GEOMETRIA)
-
-O que ele escreve no SVG, e SÓ isto:
-
-  * `class="z-<zona>"` em cada grupo de peça, e `z-simbolos` nos quatro glifos da
-    face — as zonas nomeadas, legíveis também na árvore do editor de SVG;
-  * um `<defs id="cores-do-dualsense">` com a hachura do SEM-HEX, os gradientes
-    das cascas de duas cores, e o `<style>` dos 28 modelos.
-
-**Ele não toca em geometria.** Nenhum `d`, nenhum `transform`, nenhum `x/y`. É
-por isso que ele pode rodar depois de todo `importar.py` sem risco: o que se
-desenha volta intacto, e as zonas são reaplicadas por cima.
-
-    scripts/gerar_cores_do_dualsense.py            gera
-    scripts/gerar_cores_do_dualsense.py --check    reprova se o disco divergir
-
-O PORTÃO que mede o resultado é `scripts/check_cores_do_dualsense.py`. Este aqui
-gera; aquele confere no navegador, que é onde a cor de verdade acontece.
-"""
 from __future__ import annotations
 
 import colorsys
@@ -120,13 +83,6 @@ def _le(caminho: pathlib.Path) -> list[dict[str, str]]:
 
 
 def zonas_das_pecas() -> dict[str, list[str]]:
-    """zona -> ids de peça, lido da coluna `zona` do CSV de peças.
-
-    `luz` (lightbar e indicador de jogador) e `-` (os cinco `feat-*`) ficam de
-    fora de propósito: luz não é plástico, e marcador de região não tem
-    superfície. Pintá-los com a cor do casco foi o que os fazia sumir sobre a
-    borda do touchpad — está medido no `mapa.py`.
-    """
     fora: dict[str, list[str]] = {}
     for p in _le(CSV_PECAS):
         z = p["zona"]
@@ -137,7 +93,6 @@ def zonas_das_pecas() -> dict[str, list[str]]:
 
 
 def modelos() -> dict[str, dict[str, dict[str, str]]]:
-    """id do modelo -> zona -> a linha inteira do CSV de cores."""
     fora: dict[str, dict[str, dict[str, str]]] = {}
     for c in _le(CSV_CORES):
         fora.setdefault(c["id"], {})[c["zona"]] = c
@@ -145,13 +100,6 @@ def modelos() -> dict[str, dict[str, dict[str, str]]]:
 
 
 def _tinta(linha: dict[str, str] | None) -> str:
-    """O `fill` de uma zona: hex, hachura, ou a marca de não-medida.
-
-    As duas respostas que NÃO são um hexadecimal são o ponto desta função:
-      * `SEM-HEX`  — iridescente, camuflado, metálico, arte. O CSV manda, com
-        todas as letras, não inventar um fill. Hachura, e a lista avisa.
-      * ausente    — a zona não tem linha no CSV. Não medido não é sem cor.
-    """
     if linha is None:
         return NAO_MEDIDA
     if linha["grau"] == "SEM-HEX" or not linha["hex"].strip():
@@ -160,17 +108,11 @@ def _tinta(linha: dict[str, str] | None) -> str:
 
 
 def e_split(zonas: dict[str, dict[str, str]]) -> bool:
-    """A casca tem duas cores? Spider-Man 2 e God of War 20th têm."""
     esq, dir_ = zonas.get("casca_esq"), zonas.get("casca_dir")
     return bool(esq and dir_ and _tinta(esq) != _tinta(dir_))
 
 
 def gerar_defs(mods: dict[str, dict[str, dict[str, str]]]) -> str:
-    """A hachura do SEM-HEX e um gradiente por casca de duas cores.
-
-    O corte é DURO — dois `stop` no mesmo offset —, e não um degradê: as cascas
-    do Spider-Man 2 e do God of War 20th são duas metades, não uma transição.
-    """
     partes = [
         '    <pattern id="hachura-sem-hex" width="4" height="4"'
         ' patternUnits="userSpaceOnUse" patternTransform="rotate(45)">',
@@ -193,32 +135,12 @@ def gerar_defs(mods: dict[str, dict[str, dict[str, str]]]) -> str:
 
 
 def legivel(tinta: str) -> str:
-    """A mesma cor, clareada só o quanto for preciso para se ver no fundo escuro.
-
-    **O DEFEITO VISTO EM 27/08/2026:** com a cor pintando zona por zona, os
-    glifos, a borda do touchpad, a caixa de som, o botão do microfone, os
-    analógicos, share e options e os glifos da face sumiam do desenho no Cosmic Red. E estava CERTO pelo dado: naquele modelo o painel,
-    o touch, os analógicos e os símbolos são `#1A1A1C` — **preto**. O que o dado
-    não sabia é que **este desenho é de LINHA sobre fundo escuro**: preto sobre
-    `#282a36` dá razão de contraste **1,22**, e a peça deixa de existir.
-
-    É o mesmo defeito que `tom_para_a_borda` já resolve para a borda do card —
-    *"Midnight Black pintado cru não é uma borda preta: é a AUSÊNCIA de borda"* —
-    e por isso a conta é a DELE, importada, e não uma segunda escrita aqui.
-    Acima do piso a cor passa **intacta**: White e Starlight Blue não são mexidos.
-
-    O dado cru não se perde: ele continua em `--z-<zona>-crua`, para quem precisa
-    da cor do plástico e não da cor que se vê.
-    """
     if not tinta.startswith("#"):
         return tinta
     return tom_para_a_borda(tinta) or tinta
 
 
 def tom_que_se_le(tom: str, fundos: Sequence[str], *, piso: float = RAZAO_DO_GLIFO) -> str:
-    """`tom` quando já dá `piso` de contraste contra todo fundo; abaixo disso, a mesma matiz
-    clareada ou escurecida, no menor passo que alcança o piso
-    (D-0312-O-PISO-DO-GLIFO-VALE-EM-TODA-TELA-QUE-DESENHA-O-CONTROLE)."""
     def rgb(hexa: str) -> tuple[int, int, int]:
         bruto = hexa.strip().lstrip("#")
         return int(bruto[0:2], 16), int(bruto[2:4], 16), int(bruto[4:6], 16)
@@ -244,20 +166,15 @@ def tom_que_se_le(tom: str, fundos: Sequence[str], *, piso: float = RAZAO_DO_GLI
 
 
 def faixas(valor: str) -> list[str]:
-    """As cores que um `fill` pinta: o hex, ou as duas faixas da hachura do SEM-HEX."""
     return list(HACHURA_SEM_HEX) if valor.startswith("url(") else [valor]
 
 
 def sobre(fundo: str, tinta: str, alfa: float = ALFA_DO_FORRO) -> str:
-    """`tinta` a `alfa` por cima de `fundo`, misturadas como o navegador mistura (sRGB)."""
     f, t = (tuple(int(c.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) for c in (fundo, tinta))
     return rgb_para_hex(tuple(round(a * (1 - alfa) + b * alfa) for a, b in zip(f, t, strict=True)))
 
 
 def fundos_do_forro(zona: str, casca: str, fora_da_casca: bool = False) -> list[str]:
-    """O que fica por baixo de um glifo sobre o forro de uma peça: o forro da peça (`zona`, já
-    legível) a `ALFA_DO_FORRO` sobre o forro da casca (`casca`) e o fundo da tela; com
-    `fora_da_casca`, também direto sobre o fundo (a peça que passa da borda, como os ombros)."""
     fora = []
     for tela in FUNDOS_DA_TELA:
         meios = [sobre(tela, c) for c in faixas(casca)] + ([tela] if fora_da_casca else [])
@@ -267,22 +184,17 @@ def fundos_do_forro(zona: str, casca: str, fora_da_casca: bool = False) -> list[
 
 
 def a_que_pinta(zona: str, crua: str, fundos: Sequence[str] = (FUNDO_DO_GLIFO,)) -> str:
-    """A cor que pinta a zona, a partir do dado cru: a legível; no símbolo da face, que é
-    informação e não plástico, a que se lê a 3:1 sobre `fundos` (:func:`tom_que_se_le`)."""
     if zona == "simbolos" and crua.startswith("#"):
         return tom_que_se_le(crua, fundos)
     return legivel(crua)
 
 
 def letra_do_miolo(miolo: str) -> str:
-    """A cor da letra do analógico sobre o miolo pintado de `miolo` (na pior faixa da hachura):
-    a do desenho quando se lê a 3:1, e a mesma matiz mais escura ou mais clara quando não."""
     faixas = list(HACHURA_SEM_HEX) if miolo.startswith("url(") else [miolo]
     return tom_que_se_le(LETRA_DO_ANALOGICO, faixas)
 
 
 def regras_da_letra(escopo: str, letra: str, quais: str = "") -> list[str]:
-    """As duas linhas de folha que pintam a letra do analógico de `letra` sob `escopo`."""
     alvo = ",".join(f'[id$="{g}"]' for g in GLIFOS_DO_MIOLO)
     return [f"    {escopo} :is({alvo}){quais}{{color:{letra}{BANG}}}",
             f"    {escopo} :is({alvo}){quais} text{{fill:currentColor{BANG}}}"]
@@ -291,16 +203,6 @@ def regras_da_letra(escopo: str, letra: str, quais: str = "") -> list[str]:
 def tintas_do_modelo(
     mid: str, zonas: dict[str, dict[str, str]]
 ) -> dict[str, str]:
-    """zona -> o valor de `fill` daquele modelo, já resolvido.
-
-    Cada zona sai em DUAS variáveis: `--z-<zona>-crua` é o dado do CSV, intocado,
-    e `--z-<zona>` é a cor **legível** (ver `legivel`), que é a que pinta.
-
-    `casca` é a única que pode não ser uma cor: quando as duas metades diferem,
-    é o gradiente de corte duro. `casca_solida` acompanha, com o hex da
-    metade esquerda, para quem precisa de UMA cor — a borda de identidade da
-    peça, o traço que arredonda o bico do punho, o chip da fita.
-    """
     cru: dict[str, str] = {}
     for zona in ZONAS_DE_SUPERFICIE:
         if zona == "casca":
@@ -319,14 +221,11 @@ def tintas_do_modelo(
 
 
 def casca_do_lado(zonas: dict[str, dict[str, str]], tintas: dict[str, str], lado: str) -> str:
-    """A tinta da casca que pinta o lado `lado` (`casca_esq` ou `casca_dir`)."""
     return legivel(_tinta(zonas.get(lado))) if e_split(zonas) else tintas["casca"]
 
 
 def regras_do_glifo_sobre_o_forro(mid: str, zonas: dict[str, dict[str, str]],
                                   tintas: dict[str, str]) -> list[str]:
-    """A cor de cada glifo que fica sobre o forro (o direcional e os ombros) quando a do desenho
-    não se lê a 3:1 sobre ele (D-0312-O-PISO-DO-GLIFO-VALE-EM-TODA-TELA-QUE-DESENHA-O-CONTROLE)."""
     linhas = []
     escopo = f'svg[data-colorway="{mid}"]'
     for glifos, zona, lado, tom, fora_da_casca in GLIFOS_SOBRE_O_FORRO:
@@ -340,13 +239,6 @@ def regras_do_glifo_sobre_o_forro(mid: str, zonas: dict[str, dict[str, str]],
 
 
 def _regra(mid: str, zona: str) -> str:
-    """Uma linha de folha. `simbolos` pinta a PALAVRA, não o preenchimento.
-
-    Os quatro glifos da face são traço puro — `fill="none" stroke="currentColor"`.
-    Pintar `fill` neles não faz nada, e pintar `stroke` os arrancaria da folha do
-    mapa, que usa `currentColor` para acender no hover. `color` resolve os dois:
-    o traço herda a cor do plástico em repouso, e o hover continua mandando.
-    """
     if zona == "simbolos":
         return f'    svg[data-colorway="{mid}"] .z-simbolos{{color:var(--z-simbolos){BANG}}}'
     return (f'    svg[data-colorway="{mid}"] .z-{zona} {PINTAVEL}'
@@ -357,15 +249,6 @@ def gerar_style(
     mods: dict[str, dict[str, dict[str, str]]],
     por_zona: dict[str, list[str]],
 ) -> tuple[str, list[str]]:
-    """As regras dos 28 modelos: primeiro as VARIÁVEIS, depois quem as usa.
-
-    O rodeio pela variável não é enfeite. Sem a variável, quem precisa da cor fora de um
-    `fill` — o traço que arredonda o bico do punho, a borda que diz a identidade
-    da peça, o chip da fita — teria de reescrever a tabela inteira, e voltaríamos
-    à duplicata que este gerador existe para matar. Com a variável, todo consumidor lê
-    `var(--z-casca-solida)` e a fonte continua sendo o CSV. Fecha com `BORDA_DO_PLASTICO` e
-    `CAMADAS_APAGADAS`, em `:is(` para a poda de um modelo só (`monta._so_o_colorway`) as manter.
-    """
     linhas = ['  <style id="cores-do-dualsense-folha">']
     incompletos = []
     ordem = sorted(mods, key=lambda k: (next(iter(mods[k].values()))["codigo_da_cor"], k))
@@ -395,12 +278,6 @@ def gerar_style(
 
 
 def marcar_zonas(svg: str, por_zona: dict[str, list[str]]) -> str:
-    """Escreve `class="z-<zona>"` em cada grupo de peça. Idempotente.
-
-    FUNDE com a classe que já estiver lá em vez de acrescentar um segundo
-    atributo `class` — dois `class` na mesma tag e o navegador ignora o segundo,
-    em silêncio. O grupo do PS carrega `sem-tinta` e não pode perdê-la.
-    """
     porid = {pid: z for z, ids in por_zona.items() for pid in ids}
     for pid in GLIFOS_DA_FACE:
         porid[pid] = "simbolos"

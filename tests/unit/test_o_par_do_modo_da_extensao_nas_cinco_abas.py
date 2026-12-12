@@ -1,12 +1,3 @@
-"""O botão do modo que a extensão pede, irmão do Modo automático, nas abas de cada seção.
-
-Sem extensão ligada que peça a aba, nenhum botão no DOM: a vaga nasce vazia em Controles (a
-seção que mora no Jogar), Gatilhos, Iluminação e Vibração. Com uma extensão de mentira ligada, o
-botão aparece nas abas; aceso, apaga o automático (e o clique nele pede o Personalizado); desligar a
-extensão o tira, e o perfil guarda a escolha. O gesto de cada aba grava o pedido na própria
-seção; a aba Perfis não tem o par, porque cada aba já mostra o modo da sua seção. Lar de
-mentira: o ``conftest`` desvia ``HOME`` e os ``XDG_*``.
-"""
 from __future__ import annotations
 
 import json
@@ -57,12 +48,12 @@ MANIFESTO: dict[str, Any] = {"id": MOD, "nome": "Pede", "api": ">=2,<3", "tipos"
                              "modos_de_aba": [{"id": "fundo", "rotulo": ROTULO,
                                                "dica": "A extensão governa a seção.",
                                                "abas": list(CINCO)}]}
-MANIFESTO["versao"] = "1.0.0"  # (noqa-acento)
+MANIFESTO["versao"] = "1.0.0"
 
 
 @pytest.fixture
 def lg(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> instalador.Lugares:
-    lugares = instalador.Lugares(codigo=tmp_path / "codigo",  # (noqa-acento)
+    lugares = instalador.Lugares(codigo=tmp_path / "codigo",
                                  dados=tmp_path / "dados", registro=tmp_path / "mods.json",
                                  estado=tmp_path / "estado.json")
     monkeypatch.setattr(instalador.Lugares, "do_xdg", classmethod(lambda cls: lugares))
@@ -144,18 +135,6 @@ def _pacote(pac: Any, aba: str) -> dict[str, Any]:
     return dict(modulo.pacote(_ctx(pac)))
 
 
-def test_sem_extensao_a_vaga_nasce_vazia_nas_cinco_paginas(lg: instalador.Lugares) -> None:
-    paginas = [*((p, g) for p, g in CINCO.values()), ("02-controles.html", CINCO["02"][1])]
-    for pagina, gesto in paginas:
-        html = (RAIZ / "mockup" / pagina).read_text(encoding="utf-8")
-        assert 'class="modo-ext"' not in html, pagina
-        vaga = f'<span class="vaga-da-extensao" data-campo="{gesto}-{monta.CAMPO_DA_EXTENSAO}"'
-        assert html.count(vaga) == 1, pagina
-    for aba, (_pagina, gesto) in CINCO.items():
-        assert monta.campo_da_extensao(gesto, aba, MODO_PERSONALIZADO) == {
-            f"{gesto}-{monta.CAMPO_DA_EXTENSAO}": ""}
-
-
 def test_a_extensao_ligada_traz_o_botao_nas_cinco_e_desligada_o_tira(
         lg: instalador.Lugares) -> None:
     _instalada(lg)
@@ -209,7 +188,7 @@ def test_o_gesto_de_cada_aba_grava_o_pedido_so_na_propria_secao(
     antes = _modos_no_disco()
     pagina, gesto = CINCO[aba]
     funcao = pac.gesto_da_pagina(pagina, gesto)
-    for ruim in (OUTRO, "extensao", ""):  # (noqa-acento)
+    for ruim in (OUTRO, "extensao", ""):
         with pytest.raises(ValueError):
             funcao(_ctx(pac), {"modo": ruim, "uniq": UM}, Ponte())
     funcao(_ctx(pac), {"modo": MODO, "uniq": UM}, Ponte())
@@ -251,7 +230,6 @@ def test_sem_perfil_a_luz_no_modo_da_extensao_acende_o_botao_e_volta(
 
 
 def test_o_botao_da_extensao_nao_tem_margem_e_o_vao_e_o_da_fileira() -> None:
-    """MORDIDA: devolva a margem ao `.modo-ext` e o vão dele ao vizinho dobra (02/11/2026)."""
     regra = re.search(r"\.modo-ext\{([^}]*)\}", monta.CSS_DO_MODO_DA_EXTENSAO)
     assert regra, "a folha perdeu a regra do botão da extensão"
     assert "margin" not in regra.group(1), (

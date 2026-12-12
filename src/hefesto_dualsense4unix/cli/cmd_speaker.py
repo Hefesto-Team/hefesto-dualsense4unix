@@ -1,36 +1,3 @@
-"""Subcomando `hefesto-dualsense4unix speaker volume|mute|unmute|release|status`.
-
-SOM-02 (E3), o irmão do `mic release`. O alto-falante do controle tem TRÊS
-camadas de volume e este comando só alcança a do MEIO — o registrador de volume
-no report HID, que é a única que vale nos dois transportes e a única sem
-leitura:
-
-1. **rota/sink do PipeWire** — `wpctl`/`pactl` e o estado persistido do
-   WirePlumber. Tem leitura, tem persistência e não custa posse nenhuma. Se o
-   sink do controle estiver MUDO, mexer aqui não faz som sair: o `doctor` sabe
-   detectar essa condição e a reporta de propósito, porque alto-falante mudo
-   pode ser escolha do usuário;
-2. **registrador de volume no HID** — é o que este comando manda, pelo
-   `speaker.set` do IPC;
-3. **fluxo de áudio por Bluetooth** — não implementado (o DualSense não fala
-   A2DP/HFP/HSP). Por BT, subir o volume da camada 2 mexe num registrador que
-   não tem o que tocar.
-
-O PREÇO da camada 2, dito antes do primeiro uso: a partir da primeira escrita o
-hefesto manda o volume do alto-falante E do fone em TODO report, e o valor que o
-firmware tinha é sobrescrito. Não existe leitura desse registrador — nada pode
-dizer qual era o volume antes, então nada pode restaurá-lo. `speaker release`
-devolve o CONTROLE, não o valor: o firmware fica com o último número que
-mandamos, e o preço acaba de qualquer forma quando o controle desconecta.
-
-Por que `release` é a entrega obrigatória: sem ele, o primeiro uso do volume
-sequestrava o alto-falante até a próxima desconexão e não havia saída sem a
-janela. Por que `volume` vem junto: sem ele, um `speaker mute` pela linha de
-comando cairia direto na armadilha medida — mudo como PRIMEIRA escrita tranca o
-alto-falante em zero e o próprio mudo não o solta. Por isso `mute`/`unmute` aqui
-têm a MESMA guarda da interface: sem volume conhecido, o pedido é recusado com o
-caminho dito por extenso, e nada é mandado ao daemon.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -51,44 +18,20 @@ _DICA_VOLUME = "ajuste um volume primeiro (ex.: `speaker volume 60`)"
 
 
 def _pct_para_bruto(pct: int) -> int:
-    """0-100 % da linha de comando -> 0-255 do protocolo.
-
-    A conta é a MESMA da janela: as duas importam de `core/speaker_scale.py`. A
-    resposta do registrador é fortemente não-linear (medida em 01/08/2026 com o
-    microfone do próprio controle como instrumento), e uma régua linear aqui
-    faria `speaker volume 60` e os 60 % do controle deslizante mandarem valores
-    diferentes para o mesmo registrador, com resultado audível diferente. Duas
-    contas para a mesma grandeza é a receita de a linha de comando contradizer
-    a janela.
-
-    A régua mora em `core/` e não junto dos widgets por dois motivos: a curva é
-    propriedade do DualSense e não do desenho da tela, e `app/widgets/` puxa
-    GTK no import do pacote — importá-la de lá fazia este comando carregar a
-    interface gráfica inteira para escrever um byte, num ambiente que pode nem
-    ter interface. Há teste travando as duas coisas.
-    """
     return volume_do_percentual(pct)
 
 
 def _bruto_para_pct(volume: int) -> int:
-    """0-255 do protocolo -> 0-100 %, pela mesma régua remapeada da janela."""
     return percentual_do_volume(volume)
 
 
 def _chamar(metodo: str, params: dict[str, Any]) -> Any:
-    """Fala com o serviço pelo invólucro único: parado sai com rc 3, recusa com rc 2."""
     from hefesto_dualsense4unix.cli.chamada_ao_servico import chamar
 
     return chamar(metodo, params, console_do_comando=console)
 
 
 def _bloco_speaker(payload: Any, uniq: str | None) -> dict[str, Any] | None:
-    """Acha o bloco `speaker` do controle pedido dentro do `daemon.state_full`.
-
-    `uniq` ausente = o PRIMÁRIO, exatamente como o `speaker.set` roteia. Ausência
-    da chave é resposta: significa que ninguém tomou a posse do volume ainda (ou
-    que a posse foi devolvida), e é o que a janela pinta como "não ajustado".
-    """
     if not isinstance(payload, dict):
         return None
     for entrada in payload.get("controllers") or []:
@@ -104,7 +47,6 @@ def _bloco_speaker(payload: Any, uniq: str | None) -> dict[str, Any] | None:
 
 
 def _imprimir_status(bloco: dict[str, Any] | None) -> None:
-    """Uma linha honesta: a porcentagem que NÓS mandamos, ou "não ajustado"."""
     if bloco is None:
         console.print("  alto-falante ............. não ajustado")
         console.print(
@@ -127,10 +69,6 @@ def speaker_cmd(
     value: int | None = None,
     uniq: str | None = None,
 ) -> None:
-    """Volume / mudo / devolução da posse do alto-falante do DualSense.
-
-    `uniq` (MAC normalizado) escolhe o controle; omitido = o primário.
-    """
     action = (action or "status").lower()
     if action not in _ACOES:
         console.print(
@@ -187,7 +125,6 @@ def speaker_cmd(
 
 
 def _relatar(resposta: Any, pedido: str) -> int:
-    """Imprime o desfecho de um `speaker.set` e devolve o código de saída."""
     if not isinstance(resposta, dict) or resposta.get("status") != "ok":
         console.print(
             "[yellow]nenhum controle recebeu o pedido[/yellow] — conecte o "

@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Os primeiros passos de quem acabou de instalar: a janela e a página.
-
-Puro: recebe uma :class:`Vista` e devolve HTML. A janela passo a passo nasce por cima da
-aba aberta (``JS_DA_CAIXA``); a página ``primeiros-passos.html`` nasce do mockup que
-:mod:`pagina_dos_primeiros_passos` grava, e o produto troca o miolo da página.
-"""
 from __future__ import annotations
 
 import html
@@ -68,8 +62,6 @@ DIZ_DAS_ENTRADAS = {
 
 @dataclass(frozen=True)
 class Linha:
-    """Uma linha das permissões: ``v`` é ``ok``, ``espera`` ou ``mudo``."""
-
     v: str
     texto: str
     estado: str
@@ -78,8 +70,6 @@ class Linha:
 
 @dataclass(frozen=True)
 class Entradas:
-    """O passo das entradas, do jeito que o dono do Mapear o descreve."""
-
     estado: str = "esperando"
     porta: str = ""
     lista: str = ""
@@ -90,8 +80,6 @@ class Entradas:
 
 @dataclass(frozen=True)
 class Vista:
-    """Tudo o que as três telas mostram."""
-
     prontas: tuple[Linha, ...]
     sem_senha: tuple[Linha, ...]
     reinicio: tuple[str, ...] = ()
@@ -105,7 +93,6 @@ class Vista:
 
 
 def reinicio_na_tela(itens: list[str] | tuple[str, ...]) -> tuple[str, ...]:
-    """O que espera o reinício, sem nome técnico e sem repetir."""
     fora: list[str] = []
     for item in itens:
         texto = REINICIO_NA_TELA.get(item) or item.split(" (", 1)[0].strip()
@@ -120,7 +107,6 @@ def _pronta(sim: bool, texto: str, dica: str) -> Linha:
 
 
 def vista_do_registro(registro: Registro, boot: str, **resto: object) -> Vista:
-    """A vista das permissões a partir do registro da instalação e do boot de agora."""
     pendente = registro.reinicio_pendente(boot)
     grupo = registro.grupo
     if grupo == "reiniciar" and not pendente:
@@ -322,14 +308,12 @@ def _linhas(linhas: tuple[Linha, ...]) -> str:
 
 
 def lista_das_permissoes(v: Vista) -> str:
-    """O que a instalação deixou pronto, e as três regras sem senha."""
     return (f'<ul class="bv-lista">{_linhas(v.prontas)}</ul>'
             '<div class="bv-rot">O Hefesto faz sem pedir a sua senha</div>'
             f'<ul class="bv-lista">{_linhas(v.sem_senha)}</ul>')
 
 
 def notas(v: Vista) -> str:
-    """O que espera o reinício e o que a instalação deixou para depois, numa linha cada."""
     fora = ""
     if v.reinicio:
         fora += ('<p class="bv-nota"><span class="g">◆</span><span>Reinicie quando puder. '
@@ -348,7 +332,6 @@ def parte_das_permissoes(v: Vista) -> str:
 
 
 def linhas_das_atualizacoes(v: Vista) -> str:
-    """A atualização automática, o prazo, a versão, as peças do sistema e as extensões."""
     segmentos = "".join(
         f'<button class="{"on" if v.canal == c else ""}" data-gesto="bv-canal" data-v="{c}" '
         f'data-dica="{_e(d)}">{_e(r)}</button>' for c, r, d in CANAIS)
@@ -389,12 +372,10 @@ def _com_a_inicial_grande(frase: str) -> str:
 
 
 def entradas_numeradas(portas: Iterable[Mapping[str, Any]] | None) -> list[Mapping[str, Any]]:
-    """As entradas do mapa que já têm número: as medidas e as que não responderam."""
     return [p for p in (portas or []) if isinstance(p, Mapping) and p.get("numero")]
 
 
 def html_da_lista(portas: Iterable[Mapping[str, Any]] | None) -> str:
-    """«Já medidas»: o nome, a velocidade e Serve ou Vale evitar; a que não respondeu, sem medida."""
     linhas = []
     for porta in entradas_numeradas(portas):
         face = _e(str(porta.get("lugar_no_gabinete") or ""))
@@ -419,7 +400,6 @@ def medidas_e_caladas(portas: Iterable[Mapping[str, Any]] | None) -> tuple[int, 
 
 
 def conta_das_medidas(portas: Iterable[Mapping[str, Any]] | None) -> str:
-    """«4 medidas · 1 sem resposta.», ou ``""`` sem nenhuma entrada."""
     medidas, caladas = medidas_e_caladas(portas)
     partes = []
     if medidas:
@@ -430,7 +410,6 @@ def conta_das_medidas(portas: Iterable[Mapping[str, Any]] | None) -> str:
 
 
 def html_da_porta(porta: Mapping[str, Any] | None) -> str:
-    """O que o Hefesto mediu da entrada da vez, em pares «o quê · valor», e se serve."""
     if not porta:
         return '<i class="nada"></i>'
     veredito = _veredito_da_entrada(porta)
@@ -463,7 +442,6 @@ def _opcoes_do_lugar() -> str:
 
 
 def miolo_das_entradas(v: Vista, fim: str) -> str:
-    """O passo das entradas USB: a entrada da vez à esquerda, as medidas à direita."""
     ent = v.entradas
     estado = ent.estado if ent.estado in ESTADOS_DAS_ENTRADAS else "esperando"
     if estado == "esperando":
@@ -530,7 +508,6 @@ def resumo_da_atualizacao(v: Vista) -> str:
 
 
 def parte_do_fim(v: Vista) -> str:
-    """O passo 4: o que ficou pronto e onde tudo isto volta."""
     faltam = sum(x.v == "mudo" for x in v.prontas + v.sem_senha)
     linhas = [("ok", "Permissões", "Prontas") if not faltam else
               ("mudo", "Permissões", f"{faltam} pedem a senha")]
@@ -547,7 +524,6 @@ def parte_do_fim(v: Vista) -> str:
 
 
 def trilha(passo: int) -> str:
-    """Os quatro passos no topo da janela: o de agora marcado, os anteriores feitos."""
     botoes = []
     for n, nome in enumerate(PASSOS, start=1):
         classe = "agora" if n == passo else ("feito" if n < passo else "")
@@ -558,7 +534,6 @@ def trilha(passo: int) -> str:
 
 
 def janela_passo_a_passo(v: Vista) -> str:
-    """A janela dos primeiros passos: a trilha, a parte da vez e o rodapé."""
     passo = min(max(v.passo, 1), len(PASSOS))
     pular = ('<button class="pular" data-gesto="bv-depois" data-dica="Volta em '
              f'{_e(VOLTA)}">Fazer depois</button>' if passo < len(PASSOS)
@@ -578,7 +553,6 @@ def janela_passo_a_passo(v: Vista) -> str:
 
 
 def janela_das_entradas(v: Vista) -> str:
-    """A janela que só mede as entradas, a que a página abre pelo «Medir as entradas»."""
     return (
         '<div class="bv-veu"><div class="bv-cx" data-passo="3">'
         '<div class="bv-topo"><span class="bv-tit">Medir as entradas USB</span>'
@@ -591,7 +565,6 @@ def janela_das_entradas(v: Vista) -> str:
 
 
 def pagina_dos_primeiros_passos(v: Vista, voltar: str = "") -> str:
-    """A página inteira, com as três partes à vista."""
     estado_das_perm = (("espera", "Falta reiniciar") if v.reinicio else
                        ("ok", "Prontas") if permissoes_prontas(v) else ("falta", "Pedem a senha"))
     return (
@@ -655,6 +628,5 @@ JS_DA_CAIXA = """(function(css, caixa, miolo, id, idp){
 
 
 def js_da_caixa(caixa: str, miolo: str | None = None) -> str:
-    """O JS que põe a caixa na aba aberta e, na página dos primeiros passos, o miolo."""
     return JS_DA_CAIXA % (json.dumps(CSS), json.dumps(caixa), json.dumps(miolo),
                           json.dumps(ID_DA_CAIXA), json.dumps(ID_DA_PAGINA))

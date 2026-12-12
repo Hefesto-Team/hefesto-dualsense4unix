@@ -1,5 +1,3 @@
-"""Dois BlueZ de mentira para as réguas do dono do D-Bus — BLUEZ-UM-DONO-01."""
-
 from __future__ import annotations
 
 import copy
@@ -20,12 +18,10 @@ HCI = "/org/bluez/hci9"
 
 
 def no_de(mac: str) -> str:
-    """O caminho D-Bus deste endereço sob :data:`HCI`."""
     return f"{HCI}/dev_{mac.upper().replace(':', '_')}"
 
 
 def mesa_inicial() -> dict[str, dict[str, dict[str, Any]]]:
-    """Um adaptador parado, um controle ainda não pareado e um outro aparelho."""
     return {
         "/org/bluez": {bd.GERENTE_DE_AGENTES: {}},
         HCI: {
@@ -61,8 +57,6 @@ def mesa_inicial() -> dict[str, dict[str, dict[str, Any]]]:
 
 
 class BarramentoDeMentira:
-    """A costura ``Barramento`` sem D-Bus. Anota tudo o que o dono pede."""
-
     NOME = ":1.42"
     DONO_DO_BLUEZ = ":1.7"
 
@@ -154,7 +148,6 @@ class BarramentoDeMentira:
 
 
     def emitir(self, sinal: bd.Sinal) -> None:
-        """Um sinal do barramento, como se o BlueZ o tivesse mandado."""
         assert self._ao_sinal is not None, "o dono não assinou nada"
         self._ao_sinal(sinal)
 
@@ -236,7 +229,6 @@ def _tipo(nome: str, valor: Any) -> str:
 
 
 def ha_dbus_daemon() -> bool:
-    """O ``dbus-daemon`` e o Gio estão nesta máquina? Sem eles, a régua pula."""
     if shutil.which("dbus-daemon") is None:
         return False
     try:
@@ -247,8 +239,6 @@ def ha_dbus_daemon() -> bool:
 
 
 class _Fio:
-    """Uma conexão Gio com laço próprio — o jeito de o BlueZ e o bt-agent de"""
-
     def __init__(self, endereco: str, nome: str) -> None:
         from gi.repository import Gio, GLib
 
@@ -314,8 +304,6 @@ class _Fio:
 
 
 class BluezParticular:
-    """Um ``dbus-daemon`` particular, o BlueZ de mentira e o ``bt-agent`` padrão."""
-
     def __init__(self, raiz: Path) -> None:
         self.raiz = raiz
         self.mesa = mesa_inicial()
@@ -368,7 +356,6 @@ class BluezParticular:
                              "RequestDefaultAgent", variante("(o)", ("/btagent",)))
 
     def reiniciar(self) -> None:
-        """O ``bluetoothd`` reinicia: o ``org.bluez`` troca de nome único, e o"""
         self._fios.remove(self.bluez)
         self.bluez.fechar()
         self.agentes.clear()
@@ -397,7 +384,6 @@ class BluezParticular:
         return str(self.bt_agent.conexao.get_unique_name())
 
     def outro_cliente(self) -> _Fio:
-        """Um cliente sem agente nenhum — o watchdog chamando ``Pair`` por conta própria."""
         fio = _Fio(self.endereco, "outro-cliente")
         self._fios.append(fio)
         return fio
@@ -463,7 +449,6 @@ class BluezParticular:
             invocacao.return_value(None)
 
     def _parear(self, remetente: str, caminho: str, invocacao: Any) -> None:
-        """``agent_get(sender)`` do 5.86: o agente do remetente, senão o padrão."""
         dono_do_agente = remetente if remetente in self.agentes else (
             self.padroes[0] if self.padroes else ""
         )
@@ -491,7 +476,6 @@ class BluezParticular:
 
 
 def esperar(condicao: Callable[[], bool], teto: float = 3.0) -> bool:
-    """Espera um sinal chegar pelo barramento particular, sem dormir às cegas."""
     fim = time.monotonic() + teto
     while time.monotonic() < fim:
         if condicao():

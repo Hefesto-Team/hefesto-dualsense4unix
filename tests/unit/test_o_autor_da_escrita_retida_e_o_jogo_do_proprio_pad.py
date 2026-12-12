@@ -1,13 +1,3 @@
-"""O autor da escrita retida é o jogo do próprio pad.
-
-O-AUTOR-DA-ESCRITA-RETIDA-E-O-JOGO-DO-PROPRIO-PAD-01.
-
-Com dois jogos abertos, cada um no pad de um controle, a primeira pintura de cada um chega ao
-controle dele quando o portão abre. A pergunta «quem escreveu» é feita por pad, numa varredura só
-por rajada, no fio de fundo do backend: a escrita do jogo nunca espera o ``/proc``. A abertura usa a
-resposta por pad do tique e não varre. O ``/proc`` de mentira é o de
-`test_a_primeira_pintura_do_jogo_chega_ao_controle`, com um nó por pad.
-"""
 from __future__ import annotations
 
 import threading
@@ -21,7 +11,7 @@ import pytest
 from hefesto_dualsense4unix.core import backend_pydualsense as bp
 from hefesto_dualsense4unix.core.led_control import player_led_pattern
 from hefesto_dualsense4unix.daemon.lifecycle import _os_pads_por_alvo
-from tests.unit.test_a_primeira_pintura_do_jogo_chega_ao_controle import (
+from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import (
     MACS,
     PID_DO_JOGO,
     _abre_o_portao,
@@ -54,8 +44,6 @@ UM_A_QUATRO = [
 
 
 class _Contador:
-    """O leitor de mentira: conta as varreduras e guarda o fio de cada uma."""
-
     def __init__(self, leitor: Any, trava: threading.Event | None = None) -> None:
         self.leitor = leitor
         self.trava = trava
@@ -88,10 +76,6 @@ def _cor_de(player: int) -> tuple[int, int, int]:
 def test_dois_jogos_cada_um_pinta_o_proprio_controle(
     jogadores: int, via: str, caminho: str, quem_abre_primeiro: int, tmp_path: Path
 ) -> None:
-    """MORDIDA: devolver o leitor de todos os pads e o jogo de um dos controles perde a pintura.
-
-    Os dois sentidos de abertura entram porque a ordem do ``/proc`` de mentira é a do disco.
-    """
     proc, ctl, nos, daemon = _dois_jogos(tmp_path, via)
     pads = {n: _pad(daemon, n, caminho) for n in range(1, jogadores + 1)}
     ordem = [quem_abre_primeiro, PID_DO_OUTRO + PID_DO_JOGO - quem_abre_primeiro]
@@ -116,7 +100,6 @@ def test_dois_jogos_cada_um_pinta_o_proprio_controle(
 def test_a_rajada_nos_dois_pads_varre_uma_vez_e_no_fio_de_fundo(
     via: str, caminho: str, tmp_path: Path
 ) -> None:
-    """MORDIDA: devolver a varredura na escrita retida e a conta passa de zero no fio da escrita."""
     proc, ctl, _nos, daemon = _dois_jogos(tmp_path, via)
     proc.segura(PID_DO_JOGO, True, players=(1,))
     proc.segura(PID_DO_OUTRO, True, players=(2,))
@@ -143,10 +126,6 @@ def test_a_rajada_nos_dois_pads_varre_uma_vez_e_no_fio_de_fundo(
 def test_a_abertura_com_a_escrita_sem_autor_usa_a_resposta_do_tique(
     player: int, via: str, caminho: str, tmp_path: Path
 ) -> None:
-    """MORDIDAS: tirar a resolução das pendentes da abertura, ou fazer a abertura varrer de novo.
-
-    O fio de fundo fica preso no leitor: a escrita chega à abertura ainda sem autor.
-    """
     proc, ctl, nos, daemon = _dois_jogos(tmp_path, via)
     proc.segura(PID_DO_JOGO, True)
     trava = threading.Event()
@@ -176,7 +155,6 @@ def test_a_abertura_com_a_escrita_sem_autor_usa_a_resposta_do_tique(
 
 
 def test_um_jogo_com_dois_pads_e_o_autor_dos_dois(tmp_path: Path) -> None:
-    """MORDIDA: a varredura que para no primeiro nó do processo e o segundo pad fica sem jogo."""
     proc = _Proc(tmp_path)
     proc.segura(PID_DO_JOGO, True, players=(1, 2))
     _ctl, _nos, daemon = _mesa("cabo", proc)
@@ -190,7 +168,6 @@ def test_um_jogo_com_dois_pads_e_o_autor_dos_dois(tmp_path: Path) -> None:
 
 
 def test_cada_pad_virtual_responde_pelo_fisico_do_seu_jogador() -> None:
-    """MORDIDA: chavear o co-op pela posição e a escrita do P2 nunca acha o jogo do pad dele."""
     p1, p2, p3, sem_dono = (SimpleNamespace(nome=f"pad{n}") for n in range(4))
     daemon = SimpleNamespace(
         controller=SimpleNamespace(primary_uniq=MACS[1]),

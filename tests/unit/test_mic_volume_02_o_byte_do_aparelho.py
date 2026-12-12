@@ -1,45 +1,3 @@
-"""MIC-VOLUME-02 — o `common[6]` do aparelho, medido no ensaio e LIGADO.
-
-**Decisão, 09/09/2026** (`D-0909-O-VOLUME-DO-MIC-LIGA-O-BYTE-DO-
-APARELHO`): *"3-c"* — ligar o byte do aparelho, revogando neste ponto a
-decisão de 06/09 que o mantinha fora da chamada.
-
-O QUE DECIDIU FOI O ENSAIO NO APARELHO, e não uma leitura de código
--------------------------------------------------------------------
-Duas afirmações desta casa se contradiziam, e nenhuma podia desempatar a outra:
-
-* a docstring do `mic.volume.set` dizia que *"o DualSense não expõe registrador
-  de ganho de microfone em transporte nenhum"*;
-* o mapa de canais e o `hid-playstation` desta máquina diziam que o registrador
-  existe e **tem nome** (`mic_volume`, comentário `0x0 - 0x40`).
-
-O olho de quem confere desempatou no CABO, em 09/09/2026, com o P2 plugado e a fonte do
-sistema travada a 100 % para isolar o ganho do aparelho: *"Deu certo.
-funciona"* (`docs/data/ensaios.csv`, `folha-mic-volume-o-byte-age-cabo-0909`).
-Byte que obedece ganha campo — e o que esta régua guarda é o campo, não a
-medição: o que o aparelho faz está no caderno, o que o produto faz está aqui.
-
-O QUE CADA BLOCO MORDE (cada mordida foi arrancada, conferida reprovando e
-devolvida)
--------------------------------------------------------------------------
-1. o piso de 1 % da régua: sem ele, `1 %` vira byte `0` — o número na tela
-   dizendo "um pouquinho" sobre um microfone mudo no aparelho;
-2. o bit `0x40` do `flag0`: escrever o byte sem tomar a posse deixa o firmware
-   dono do campo, e o `common[6]` sai inerte. É a diferença entre mandar e
-   mandar de verdade;
-3. a vizinhança: escrever o microfone NÃO pode mexer em fone, alto-falante nem
-   rota — cada byte daquele bloco tem dono próprio;
-4. `microfone=False` na devolução do alto-falante: sem ele, um "Devolver" do som
-   apaga em silêncio o ganho de captura que o usuário ajustou;
-5. a chamada no `mic.volume.set`: arrancá-la faz o gesto do usuário mexer só na fonte
-   do sistema, que é o mundo de antes desta sprint;
-6. a chamada no applier de perfil: arrancá-la faz o gesto do usuário valer e o PERFIL
-   do usuário não — metade do número ficaria pelo caminho na próxima troca de janela;
-7. o `uniq` nos dois: sem ele o byte vai para o handle do vizinho.
-
-MACs fake (regra da casa: octetos 4 e 5 zerados).
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -60,7 +18,6 @@ FONTE_P3 = "alsa_input.usb-Sony_DualSense-01.mono-fallback"
 
 
 def _handle_real() -> Any:
-    """Handle da pydualsense sem device, só com o estado que o builder lê."""
     from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
 
     from hefesto_dualsense4unix.core.backend_pydualsense import _PinnedPyDualSense
@@ -85,7 +42,6 @@ def _handle_real() -> Any:
 
 
 def _backend_com_dois() -> tuple[Any, Any, Any]:
-    """`PyDualSenseController` real com dois handles reais e sem hardware."""
     from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController
     from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
@@ -100,12 +56,10 @@ def _backend_com_dois() -> tuple[Any, Any, Any]:
 
 class TestARegua:
     def test_o_teto_e_lido_do_protocolo_e_nao_digitado(self) -> None:
-        """100 % é o teto REAL do campo, e ele vem de `ds_output_report`."""
         assert rep.TETO_MIC_VOLUME == 0x40
         assert byte_do_volume_do_microfone(100) == rep.TETO_MIC_VOLUME
 
     def test_zero_e_zero_e_um_por_cento_nao_e_silencio(self) -> None:
-        """MORDIDA 1: trocar o `max(1, ...)` pela conta crua `v * 0x40 // 100`."""
         assert byte_do_volume_do_microfone(0) == 0, (
             "0 % tem de ser ZERO no registrador — é o único valor que o resto "
             "do sistema reconhece como desligado")
@@ -114,14 +68,12 @@ class TestARegua:
             "tela promete o que o aparelho não entrega")
 
     def test_a_conta_nunca_desce_quando_a_porcentagem_sobe(self) -> None:
-        """Monotonia, e o limite de 64 passos para 101 valores DECLARADO."""
         bytes_ = [byte_do_volume_do_microfone(p) for p in range(101)]
         assert bytes_ == sorted(bytes_)
         assert max(bytes_) == rep.TETO_MIC_VOLUME
         assert min(bytes_) == 0
 
     def test_lixo_e_fora_de_faixa_nao_viram_byte_invalido(self) -> None:
-        """O campo tem teto REAL: mandar mais é mandar lixo que o firmware lê."""
         assert byte_do_volume_do_microfone(150) == rep.TETO_MIC_VOLUME
         assert byte_do_volume_do_microfone(-5) == 0
         assert byte_do_volume_do_microfone(None) == 0
@@ -130,7 +82,6 @@ class TestARegua:
 
 class TestOByteSaiNoFioComPosse:
     def test_o_byte_e_o_bit_de_validacao_saem_juntos(self) -> None:
-        """MORDIDA 2: arrancar a posse (escrever `common[6]` sem o `0x40`)."""
         inst, h2, _h3 = _backend_com_dois()
         assert inst.set_microphone_volume(100, uniq=P2) is True
 
@@ -142,7 +93,6 @@ class TestOByteSaiNoFioComPosse:
             "descarta — mandar sem posse é não mandar")
 
     def test_escrever_o_microfone_nao_mexe_na_vizinhanca(self) -> None:
-        """MORDIDA 3: passar `headphone=`/`speaker=`/`audio_path=` junto."""
         inst, h2, _h3 = _backend_com_dois()
         inst.set_microphone_volume(50, uniq=P2)
 
@@ -159,7 +109,6 @@ class TestOByteSaiNoFioComPosse:
         assert common[rep.COMMON_AUDIO_PATH] == 0
 
     def test_o_zero_com_dono_nao_e_a_mesma_coisa_que_sem_dono(self) -> None:
-        """0 % TOMA a posse — e é isso que faz o silêncio ser nosso, não dele."""
         inst, h2, _h3 = _backend_com_dois()
         antes = h2._build_common(rumble_asserted=False)
         assert antes[0] & rep.VALID_FLAG0_MIC_VOLUME == 0
@@ -172,20 +121,12 @@ class TestOByteSaiNoFioComPosse:
             "volume não vale nada")
 
     def test_sem_handle_para_o_uniq_ninguem_diz_que_aplicou(self) -> None:
-        """"Não havia controle" nunca pode ser lido como "aplicado"."""
         inst, _h2, _h3 = _backend_com_dois()
         assert inst.set_microphone_volume(70, uniq="aabbcc0000ff") is False
 
 
 class TestPorControle:
     def test_o_p2_em_zero_e_o_p3_em_cem_ao_mesmo_tempo(self) -> None:
-        """MORDIDA 7: ignorar o `uniq` e escrever no primário.
-
-        É o critério de pronto "por controle" da sprint, escrito em bytes: dois
-        DualSense na mesa, dois ganhos diferentes, ao mesmo tempo. Sem o `uniq`
-        os dois handles sairiam com o mesmo byte — e o gesto de um mexeria no
-        microfone do outro.
-        """
         inst, h2, h3 = _backend_com_dois()
         assert inst.set_microphone_volume(0, uniq=P2) is True
         assert inst.set_microphone_volume(100, uniq=P3) is True
@@ -200,7 +141,6 @@ class TestPorControle:
 
 class TestADevolucaoNaoGastaOCampoVizinho:
     def test_devolver_o_alto_falante_nao_apaga_o_ganho_do_microfone(self) -> None:
-        """MORDIDA 4: tirar o `microfone=False` do `release_speaker_volume`."""
         inst, h2, _h3 = _backend_com_dois()
         inst.set_microphone_volume(100, uniq=P2)
         inst.set_speaker_volume(180, uniq=P2)
@@ -215,7 +155,6 @@ class TestADevolucaoNaoGastaOCampoVizinho:
         assert common[rep.COMMON_SPEAKER_VOLUME] == 0
 
     def test_devolver_o_microfone_nao_apaga_o_volume_do_som(self) -> None:
-        """O caminho inverso, e pela mesma razão."""
         inst, h2, _h3 = _backend_com_dois()
         inst.set_speaker_volume(180, uniq=P2)
         inst.set_microphone_volume(100, uniq=P2)
@@ -228,7 +167,6 @@ class TestADevolucaoNaoGastaOCampoVizinho:
             "a devolução do microfone gastou o volume do alto-falante")
 
     def test_a_devolucao_inteira_continua_devolvendo_os_quatro(self) -> None:
-        """O default do handle não mudou: quem pede tudo recebe tudo de volta."""
         inst, h2, _h3 = _backend_com_dois()
         inst.set_microphone_volume(100, uniq=P2)
         inst.set_speaker_volume(180, uniq=P2)
@@ -240,8 +178,6 @@ class TestADevolucaoNaoGastaOCampoVizinho:
 
 
 class _Aparelho:
-    """O que chegou a `set_microphone_volume`, com a assinatura ESTRITA."""
-
     def __init__(self) -> None:
         self.escritas: list[tuple[int, str | None]] = []
 
@@ -254,7 +190,6 @@ class _Aparelho:
 async def test_o_gesto_do_usuario_chega_ao_aparelho_no_controle_certo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """MORDIDA 5: arrancar a chamada do `_handle_mic_volume_set`."""
     from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
     from hefesto_dualsense4unix.daemon.state_store import StateStore
     from hefesto_dualsense4unix.integrations import audio_control
@@ -290,7 +225,6 @@ async def test_o_gesto_do_usuario_chega_ao_aparelho_no_controle_certo(
 async def test_sem_fonte_ninguem_escreve_nem_no_aparelho(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`sem_fonte` deixa o deslizante CINZA — e cinza não promete nada."""
     from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
     from hefesto_dualsense4unix.daemon.state_store import StateStore
     from hefesto_dualsense4unix.integrations import audio_control
@@ -318,7 +252,6 @@ async def test_sem_fonte_ninguem_escreve_nem_no_aparelho(
 def test_o_perfil_do_usuario_tambem_chega_ao_aparelho(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """MORDIDA 6: arrancar a chamada do `apply_profile_mic`."""
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
     from hefesto_dualsense4unix.integrations import audio_control
     from hefesto_dualsense4unix.profiles.manager import PEDIDOS_DO_VOLUME_DO_MIC
@@ -342,7 +275,6 @@ def test_o_perfil_do_usuario_tambem_chega_ao_aparelho(
 
 
 def test_o_volume_por_peca_atravessa_o_salvar_e_volta() -> None:
-    """Ida e volta do `controllers[uniq].mic.volume` pelo disco."""
     from hefesto_dualsense4unix.profiles.loader import load_profile, save_profile
     from hefesto_dualsense4unix.profiles.schema import (
         ControllerMicOverride,

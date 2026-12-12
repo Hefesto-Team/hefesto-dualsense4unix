@@ -1,18 +1,3 @@
-"""Controle de LEDs do DualSense.
-
-API de alto nível: lightbar RGB, 5 LEDs de jogador (bitmask) e LED do microfone.
-
-Cobertura atual:
-- Lightbar RGB: `IController.set_led` (implementado).
-- LED do microfone: `IController.set_mic_led` (implementado — INFRA-SET-MIC-LED-01).
-  **Não é aplicado pelo perfil**: mic_led é tratado como estado
-  runtime puro (ver AUDIT-FINDING-PROFILE-MIC-LED-RESET-01 e armadilha A-06).
-  Transições de mic_led vêm do botão físico ou de handlers IPC dedicados
-  (`udp_server` MicLED, `HotkeyManager` mic_btn), nunca de profile switch.
-- Player LEDs: `IController.set_player_leds` (implementado — player bitmask).
-  Player LEDs continuam com API básica de bitmask; efeitos avançados (animação)
-  dependem de sprint futura.
-"""
 from __future__ import annotations
 
 import colorsys
@@ -26,7 +11,6 @@ PISO_DO_BRILHO = 0.20
 
 
 def fator_do_brilho(brilho: float) -> float:
-    """O fator que multiplica o RGB no `brilho` do trilho — a conta do piso."""
     if brilho <= 0.0:
         return 0.0
     if brilho >= 1.0:
@@ -35,7 +19,6 @@ def fator_do_brilho(brilho: float) -> float:
 
 
 def _escala_crua(rgb: RGB, fator: float) -> RGB:
-    """`rgb` vezes `fator`, truncado por canal — a conta sem o piso."""
     r, g, b = rgb
     return (
         max(0, min(255, int(r * fator))),
@@ -46,21 +29,6 @@ def _escala_crua(rgb: RGB, fator: float) -> RGB:
 
 @dataclass(frozen=True)
 class LedSettings:
-    """Configuração imutável de LEDs.
-
-    - `lightbar`: RGB 0-255 cada.
-    - `brightness_level`: multiplicador de brilho [0.0, 1.0]; aplicado
-      sobre o RGB antes de enviar ao hardware. 1.0 = sem dimming.
-    - `player_leds`: lista de 5 booleanos para os indicadores inferiores
-      (esquerda para direita). Padrão: todos apagados.
-    - `mic_led`: **reservado / no-op na aplicação do perfil**. Preservado no
-      dataclass por compatibilidade de API (callers antigos que instanciavam
-      `LedSettings(lightbar=..., mic_led=...)` seguem válidos), mas o valor
-      NÃO é propagado ao hardware pelo apply. Mic LED é estado runtime puro:
-      muda via botão físico ou IPC `led.mic_set` / `udp MicLED`, nunca via
-      profile switch (AUDIT-FINDING-PROFILE-MIC-LED-RESET-01; A-06).
-    """
-
     lightbar: RGB
     brightness_level: float = 1.0
     player_leds: tuple[bool, bool, bool, bool, bool] = (False, False, False, False, False)
@@ -78,14 +46,6 @@ class LedSettings:
             )
 
     def apply_brightness(self, level: float) -> LedSettings:
-        """Devolve cópia com canais RGB escalados por ``level`` (clamp 0-255).
-
-        ``level`` é o brilho do trilho, e passa pelo PISO (`fator_do_brilho`,
-        D-2909-O-BRILHO-TEM-PISO): acima de 0 a luz nunca sai abaixo do piso,
-        e 0 apaga. Valores acima de 1.0 são tolerados e acabam truncados pelo
-        clamp por canal. É o DONO da conta «tom vezes brilho → luz»: o provider,
-        o manager, o `led.set` e o backend passam por aqui.
-        """
         scaled = _escala_crua(self.lightbar, fator_do_brilho(level))
         return LedSettings(
             lightbar=scaled,
@@ -96,7 +56,6 @@ class LedSettings:
 
 
 def player_bitmask(leds: tuple[bool, bool, bool, bool, bool]) -> int:
-    """Converte 5 flags em bitmask 0-31 (mesmo layout usado pelo protocolo UDP)."""
     value = 0
     for idx, on in enumerate(leds):
         if on:
@@ -118,13 +77,12 @@ _PLAYER_LED_PATTERNS: dict[int, tuple[bool, bool, bool, bool, bool]] = {
 _PLAYER_LED_OVERFLOW = (True, False, True, True, False)
 
 
-BRILHOS_DAS_LUZES: dict[str, int] = {"fraco": 2, "medio": 1, "forte": 0}  # (noqa-acento)
+BRILHOS_DAS_LUZES: dict[str, int] = {"fraco": 2, "medio": 1, "forte": 0}
 
 BRILHO_DAS_LUZES_PADRAO = "fraco"
 
 
 def degrau_do_brilho_das_luzes(nome: str | None) -> int:
-    """O degrau do firmware (`common[42]`) para a palavra do perfil."""
     if nome is None:
         nome = BRILHO_DAS_LUZES_PADRAO
     try:
@@ -137,13 +95,6 @@ def degrau_do_brilho_das_luzes(nome: str | None) -> int:
 
 
 def player_led_pattern(index: int) -> tuple[bool, bool, bool, bool, bool]:
-    """Padrão canônico de player-LED do jogador/controle `index`.
-
-    1..4 são os padrões do PS5. 5..8 são extensões desta casa (R-25) — o
-    espaço de numeração é ÚNICO entre DualSense, externos e co-op (R-24), e
-    um DualSense pode legitimamente cair no slot 5+ quando há externos
-    numerados antes dele. ≥9 cai no padrão de overflow, distinto dos oito.
-    """
     return _PLAYER_LED_PATTERNS.get(index, _PLAYER_LED_OVERFLOW)
 
 
@@ -160,21 +111,19 @@ _PLAYER_SLOT_COLORS: dict[int, RGB] = {
 
 
 def cor_automatica(numero: int | None, tom_do_plastico: RGB | None) -> RGB:
-    """A cor AUTOMÁTICA de um controle: a do plástico, e a do número sem o plástico."""
     if tom_do_plastico is not None:
         return tom_do_plastico
     return player_slot_color(numero if numero is not None else 0)
 
 
 def player_slot_color(slot: int) -> RGB:
-    """Cor canônica de lightbar do controle `slot` (1=azul, 2=vermelho, 3=verde, 4=rosa)."""
     return _PLAYER_SLOT_COLORS.get(slot, (255, 255, 255))
 
 
 DA_PALETA = "paleta"
 DO_BROADCAST = "todos"
 DO_GLOBAL = "global"
-DA_MAO = "mao"  # (noqa-acento)
+DA_MAO = "mao"
 LEGADO = "legado"
 
 _APAGADA: RGB = (0, 0, 0)
@@ -182,14 +131,6 @@ _APAGADA: RGB = (0, 0, 0)
 
 @dataclass(frozen=True)
 class PecaDaMesa:
-    """Uma peça na mesa da regra de cor única.
-
-    `procedencia` diz de onde veio a cor pedida. Um inteiro é a cor ESCOLHIDA À MÃO (o
-    número para o qual foi escolhida): acompanha o controle em qualquer número
-    (`D-2909-A-COR-ESCOLHIDA-ACOMPANHA-O-CONTROLE`; a regra de 08/09, da cor presa ao
-    número, caiu). `numero` é o de hoje, e já não decide o fóssil.
-    """
-
     uniq: str
     pedida: RGB | None
     do_numero: RGB | None
@@ -200,21 +141,10 @@ class PecaDaMesa:
 
     @property
     def automatica(self) -> RGB | None:
-        """A cor automática desta peça: a do plástico, e a do número sem o plástico."""
         return self.do_plastico if self.do_plastico is not None else self.do_numero
 
 
 def _e_fossil(peca: PecaDaMesa, numeros: set[RGB]) -> bool:
-    """A cor desta peça é o número de ontem congelado, e não uma escolha?
-
-    **A procedência inteira NUNCA faz fóssil** — `D-2909-A-COR-ESCOLHIDA-ACOMPANHA-O-CONTROLE`,
-    29/09/2026 (~21h40): a cor acompanha o controle. A regra de 08/09 dizia que a cor
-    escolhida para um número era fóssil e saía sozinha quando o número do aparelho mudava
-    (`procedencia != numero`); foi essa regra que apagou o laranja e o verde-água às 02:51 de
-    29/09, quando a mesa se renumerou. O inteiro agora diz só «escolhida à mão», e a
-    escolha de um controle não muda com a mesa. Quem cede é a cor automática do outro
-    (`cores_sem_colisao`). Só o LEGADO, sem carimbo, ainda prova fóssil, pela forma.
-    """
     if isinstance(peca.procedencia, int):
         return False
     if peca.procedencia is not LEGADO or peca.pedida is None:
@@ -227,7 +157,6 @@ def _e_fossil(peca: PecaDaMesa, numeros: set[RGB]) -> bool:
 
 
 def _acende_o_tom(acesa: RGB, tom: RGB) -> bool:
-    """A luz `acesa` é o `tom` em algum brilho? — a pergunta do TOM, e não do byte."""
     baixo, alto = 0.0, 1.0
     for luz, canal in zip(acesa, tom, strict=True):
         if canal == 0:
@@ -242,7 +171,6 @@ def _acende_o_tom(acesa: RGB, tom: RGB) -> bool:
 
 
 def _mesmo_tom(a: RGB, b: RGB, *, vizinhanca: bool = True) -> bool:
-    """As duas luzes são o MESMO TOM, cada uma no seu brilho? — o dono único."""
     if a == b:
         return True
     if a == _APAGADA or b == _APAGADA:
@@ -265,7 +193,6 @@ SATURACAO_NEUTRA_DA_LUZ = 0.15
 
 
 def _vizinhos(a: RGB, b: RGB) -> bool:
-    """As duas luzes (nenhuma apagada) são a mesma na mão, pelo matiz?"""
     ha, sa, _va = colorsys.rgb_to_hsv(*(c / 255 for c in a))
     hb, sb, _vb = colorsys.rgb_to_hsv(*(c / 255 for c in b))
     neutra_a = sa < SATURACAO_NEUTRA_DA_LUZ
@@ -278,17 +205,14 @@ def _vizinhos(a: RGB, b: RGB) -> bool:
 
 
 def _tons_da_paleta(luz: RGB) -> tuple[RGB, ...]:
-    """Os tons da paleta que `luz` acende em algum brilho."""
     return tuple(t for t in _PLAYER_SLOT_COLORS.values() if _acende_o_tom(luz, t))
 
 
 def _ja_acesa(luz: RGB, acesas: Iterable[RGB], *, vizinhanca: bool = True) -> bool:
-    """`luz` é o tom de alguma das `acesas`? — a pergunta de `in`, pelo tom."""
     return any(_mesmo_tom(luz, outra, vizinhanca=vizinhanca) for outra in acesas)
 
 
 def _automaticas(mesa: list[PecaDaMesa]) -> set[RGB]:
-    """As cores automáticas da mesa (o plástico, ou o número), cada uma no brilho da sua peça."""
     return {
         peca.automatica for peca in mesa
         if peca.automatica is not None and peca.automatica != _APAGADA
@@ -296,13 +220,11 @@ def _automaticas(mesa: list[PecaDaMesa]) -> set[RGB]:
 
 
 def fosseis(mesa: list[PecaDaMesa]) -> frozenset[str]:
-    """Os `uniq` da mesa cuja cor pedida é FÓSSIL — a pergunta da tela e do daemon."""
     numeros = _automaticas(mesa)
     return frozenset(peca.uniq for peca in mesa if _e_fossil(peca, numeros))
 
 
 def _na_escala(tom: RGB, brilho: float | None) -> RGB:
-    """O `tom` aceso no `brilho` da peça — cheio quando o brilho não é sabido."""
     if brilho is None:
         return tom
     return LedSettings(lightbar=tom).apply_brightness(brilho).lightbar
@@ -311,7 +233,6 @@ def _na_escala(tom: RGB, brilho: float | None) -> RGB:
 def reescalar(
     acesa: RGB, de: float, para: float, extras: tuple[RGB, ...] = ()
 ) -> RGB:
-    """A luz `acesa`, que está no brilho `de`, levada ao brilho `para`."""
     if de > 0.0:
         candidatos = dict.fromkeys((*_PLAYER_SLOT_COLORS.values(), *extras))
         tons = [t for t in candidatos if _na_escala(t, de) == acesa]
@@ -322,72 +243,6 @@ def reescalar(
 
 
 def cores_sem_colisao(mesa: list[PecaDaMesa]) -> dict[str, RGB]:
-    """Resolve a mesa inteira de modo que duas peças nunca fiquem da mesma cor.
-
-    A `D-DUAS-PECAS-NUNCA-TEM-A-MESMA-COR` (26/08/2026) FOI REVOGADA em
-    09/09/2026 pela `D-0909-A-COR-DE-OUTRO-CONTROLE-SE-RECUSA-COM-X`: a cor
-    de outro controle se recusa no GESTO, com o X, *«e nada se desloca
-    sozinho»*. A cor escolhida à mão acompanha o controle em qualquer número
-    (`D-2909-A-COR-ESCOLHIDA-ACOMPANHA-O-CONTROLE`, ver `_e_fossil`): só o
-    legado prova fóssil, pela forma, e quando a escolha de um controle cai no
-    tom automático de outro (a mesa se renumerou), quem cede é a automática,
-    com ou sem a cor do plástico (`_repetida`). O SALTO do
-    fóssil, do legado e da cor repetida ao primeiro tom livre não tem decisão
-    de pé: é o que evita duas luzes iguais sem apagar nenhuma, e a
-    A-LUZ-DO-CONTROLE-NUNCA-SAI-PRETA-01 o registra como o que é
-    (29/09/2026). A barra é como quem usa sabe de quem é o controle —
-    quatro DualSense são do MESMO modelo, e a luz os separa.
-
-    AS PERGUNTAS DE COR SÃO PELO TOM, e não pelo byte (29/09/2026): o fóssil
-    legado, a cor repetida e o global que cede perguntam a `_mesmo_tom`, e a
-    resposta não depende do brilho de outra peça.
-
-    **`mesa` já vem NA ORDEM que decide** (o número do controle, quando há
-    um), e a ordem é o contrato: o segundo desloca para o tom vizinho, e
-    «primeiro» só tem definição estável se for o número.
-    Quem chama ordena; aqui a regra é cega e determinista — a MESMA mesa
-    devolve SEMPRE a mesma resposta, que é o que impede a barra de piscar
-    (medido em 05/09/2026: um endereço com dois donos repintou a tela 80
-    vezes em 80 tiques).
-
-    A REGRA LÊ A PROCEDÊNCIA, E NÃO ADIVINHA. A primeira volta desta regra
-    deslocava toda cor que fosse o número de outro, e isso **matou o
-    broadcast**: `led.set {rgb:[0,255,0]}` sem `uniq` saía
-    `[verde, vermelho, azul, rosa]`. Com a procedência gravada, o "Todos" é
-    LIDO como "Todos" (`DO_BROADCAST`) e nunca se desloca — ver `_e_fossil`.
-
-    AS DUAS VOLTAS, e a segunda é o que faltava na primeira versão:
-
-    1. **quem tem identidade** — paleta, broadcast, escolha viva, legado
-       honesto. O primeiro a pedir uma cor fica com a cor; o fóssil vai para a
-       cor do próprio número, e quem chega numa cor já tomada vai para o
-       primeiro tom livre da paleta;
-    2. **quem está no GLOBAL do perfil** — cor sem dono. Cede a quem tem
-       identidade (era o buraco: um controle numerado em azul automático e
-       outro caindo no azul global ficavam os dois `#0000FF`), mas **não cede
-       à irmã que também está no global**: quatro controles na mesma cor
-       global é o gesto "Todos" do perfil (D4), não uma colisão.
-
-    O TOM LIVRE SAI NO BRILHO DA PEÇA E É LIVRE PELO TOM — 25/09/2026,
-    A-BARRA-NAO-ESCURECE-AO-REAPLICAR-01. Medido na mesa de quatro real, com a
-    paleta desligada: o fóssil do P3 ia para o azul CHEIO, `(0,0,255)`, ao
-    lado do P1 azul a 82%, `(0,0,209)` — o byte estava livre, a cor não, e o
-    brilho do P3 sumia. O tom da paleta agora é levado ao `brilho` da peça, e
-    ele só está livre se nenhuma outra peça o acende em brilho nenhum
-    (`_acende_o_tom`).
-
-    Com as oito tomadas, **recusa**: devolve o que foi pedido em vez de
-    girar. Rodízio com a mesa cheia troca a cor de todo mundo a cada tique,
-    que é o defeito que esta função existe para não ter.
-
-    Preto (`_APAGADA`) fica de fora nos dois sentidos: não é deslocado e não
-    toma cor de ninguém — barra apagada é ausência de cor, não identidade.
-
-    A METADE QUE NÃO MORA AQUI é a recusa no GESTO — *"mesmo que eu escolha
-    cor X, meu amigo não pode escolher a mesma"*. Lá se sabe que o alvo é UM
-    controle e a tela pode dizer de quem é a cor; ver
-    `interface/pacotes/a04_iluminacao.py::_sem_repetir_a_cor_do_vizinho`.
-    """
     numeros = _automaticas(mesa)
     tomadas: dict[RGB, str] = {}
     saida: dict[str, RGB] = {}
@@ -485,37 +340,12 @@ PRETO: RGB = (0, 0, 0)
 
 
 def cor_escolhida(rgb: RGB | None) -> RGB | None:
-    """A cor que a pessoa escolheu — ``None`` quando não houve escolha.
-
-    **O PRETO É BANIDO COMO COR — 22/09/2026, ordem de produto:** o preto não aparece em
-    nenhum controle.
-
-    A QUEIXA QUE O REVELOU, e é de um controle só: a barra de luz do Starlight Blue apagava
-    ao conectar, e o perfil parecia não mandar. O perfil MANDAVA: a peça daquele controle tinha
-    `leds.lightbar: [0,0,0]`, escrita por um "Salvar Perfil" das 13:53 daquele
-    dia, quando a cor lida veio vazia. Medido no mesmo disco: **sete dos 29
-    perfis do usuário** guardam o preto na seção GLOBAL — neles, abrir o jogo apaga
-    a barra dos QUATRO.
-
-    A CAUSA É DE FORMA, e está no esquema: `LedsConfig.lightbar` nasce
-    `(0, 0, 0)`, então *"não opinou"* e *"quero apagado"* são o mesmo byte. Com
-    um valor só para as duas coisas, a leitura honesta é a que não apaga nada:
-    preto vira `None`, e quem decide a cor passa a ser a paleta automática do
-    número (`cores_sem_colisao`).
-
-    **APAGAR A BARRA CONTINUA POSSÍVEL, e por outro caminho:** o brilho. O
-    `lightbar_brightness` em 0.0 zera os três canais DEPOIS desta função
-    (`LedSettings.apply_brightness`), e esse é um campo que só a mão do usuário move.
-    Banir a cor preta não tira do usuário o apagar; tira do produto o direito de
-    apagar sozinho.
-    """
     if rgb is None:
         return None
     return None if tuple(rgb) == PRETO else rgb
 
 
 def hex_to_rgb(hex_str: str) -> RGB:
-    """Converte '#RRGGBB' ou 'RRGGBB' para tupla (r, g, b)."""
     s = hex_str.strip().lstrip("#")
     if len(s) != 6:
         raise ValueError(f"hex_to_rgb espera formato RRGGBB, recebeu: {hex_str!r}")

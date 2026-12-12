@@ -1,5 +1,3 @@
-"""JOGO-SEM-EXCLUSIVIDADE-01 (13/09/2026) — o install script não é jogo vivo."""
-
 from __future__ import annotations
 
 import sys
@@ -28,8 +26,6 @@ _APPIDS = (9931993, 9948488)
 
 
 class _ModuloSemMarker:
-    """Stand-in de `daemon.launch_env` sem marker: o caminho rápido falha."""
-
     @staticmethod
     def read_last_run_marker() -> None:
         return None
@@ -58,7 +54,6 @@ def _instalar_proc(monkeypatch: pytest.MonkeyPatch, mapa: dict[str, str]) -> Non
 def test_o_avaliador_segura_a_steam_mas_nao_e_jogo(
     monkeypatch: pytest.MonkeyPatch, appid: int
 ) -> None:
-    """A MORDIDA da agulha. Arranque o `e_avaliador_do_install_script` de"""
     _instalar_proc(monkeypatch, {"100": _AVALIADOR.format(appid=appid)})
 
     assert slo.steam_game_running_appid() is None
@@ -69,7 +64,6 @@ def test_o_avaliador_segura_a_steam_mas_nao_e_jogo(
 
 
 def test_o_token_so_vale_nos_argumentos_do_reaper() -> None:
-    """`Install=1` depois do `--` é argumento do JOGO, não do avaliador."""
     jogo_com_o_token = _JOGO.format(appid=9931993) + "Install=1 "
     assert slo.e_avaliador_do_install_script(_AVALIADOR.format(appid=9931993))
     assert not slo.e_avaliador_do_install_script(jogo_com_o_token)
@@ -78,7 +72,6 @@ def test_o_token_so_vale_nos_argumentos_do_reaper() -> None:
 
 
 def test_o_jogo_de_verdade_continua_sendo_jogo(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Contraprova: a régua sabe dizer "jogo". Sem a contraprova, um None fixo passaria."""
     _instalar_proc(monkeypatch, {"100": _JOGO.format(appid=9931993)})
 
     assert slo.steam_game_running_appid() == 9931993
@@ -96,7 +89,6 @@ def test_o_jogo_de_verdade_continua_sendo_jogo(monkeypatch: pytest.MonkeyPatch) 
 def test_o_avaliador_nao_esconde_o_jogo_que_convive_com_ele(
     monkeypatch: pytest.MonkeyPatch, mapa: dict[str, str]
 ) -> None:
-    """A varredura devolve UMA cmdline. O jogo vence, qualquer que seja a"""
     _instalar_proc(monkeypatch, mapa)
 
     assert slo.steam_game_running_appid() == 9984708
@@ -105,7 +97,6 @@ def test_o_avaliador_nao_esconde_o_jogo_que_convive_com_ele(
 def test_a_foto_do_avaliador_nao_esconde_o_jogo_que_nasce_depois(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A varredura tem memória (BG-03): o pid achado é reconfirmado sem varrer."""
     mapa = {"100": _AVALIADOR.format(appid=9931993)}
     _instalar_proc(monkeypatch, mapa)
     assert slo.steam_game_running_appid() is None
@@ -120,8 +111,6 @@ EPOCH = 1000
 
 
 class _DaemonFalso:
-    """Mesa em `xbox`/uhid; a autoridade vem do sinal de jogo, não à mão."""
-
     def __init__(self, *, authority: str) -> None:
         self.aplicados: list[tuple[Any, Any, str]] = []
         self.config = SimpleNamespace(gamepad_emulation_enabled=True, gamepad_flavor="xbox")
@@ -146,7 +135,6 @@ class _DaemonFalso:
 
 
 def _autoridade_do_tique(monkeypatch: pytest.MonkeyPatch, cmdline: str) -> str:
-    """Um tique do sinal de jogo com SÓ esta cmdline viva e o detector são."""
     with monkeypatch.context() as m:
         _instalar_proc(m, {"100": cmdline})
         appid = slo.steam_game_running_appid()
@@ -197,7 +185,6 @@ def _armar(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, autoridade: str) -> 
 def test_com_o_avaliador_vivo_o_lancamento_arma_o_primeiro_degrau(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A MORDIDA do fio. Arranque a exclusão em `steam_game_running_appid` e a"""
     autoridade = _autoridade_do_tique(monkeypatch, _AVALIADOR.format(appid=APPID))
 
     resultado, motivos, daemon = _armar(monkeypatch, tmp_path, autoridade)
@@ -215,7 +202,6 @@ def test_com_o_avaliador_vivo_o_lancamento_arma_o_primeiro_degrau(
 def test_contraprova_com_o_jogo_vivo_o_lancamento_nao_arma(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """O dublê sabe RECUSAR: com o reaper do JOGO de pé, o mesmo fio dá"""
     autoridade = _autoridade_do_tique(monkeypatch, _JOGO.format(appid=APPID))
     assert autoridade == "game"
 

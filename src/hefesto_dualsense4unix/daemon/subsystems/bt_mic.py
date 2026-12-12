@@ -1,11 +1,3 @@
-"""Subsystem: o canal de captura de CADA DualSense por Bluetooth (BT-MIC-01).
-
-Embrulha ``integrations/dualsense_bt_audio.py`` no contrato ``Subsystem`` do daemon. É fino de
-propósito. Um canal por controle, que pode existir sem capturar; ganha ponte quem foi PROCURADO
-(``PEDIDOS``) ou declarado (``bt_mic_uniqs``); a chave de cada controle na tela é a única mão.
-Desligar desliga: o silêncio de quem usa vence. A razão de cada regra:
-``docs/research/o-porque-dos-modulos.md``, seção «bt_mic».
-"""
 from __future__ import annotations
 
 import asyncio
@@ -54,7 +46,6 @@ _TRANCA_DO_MUDO_DOS_CANAIS = threading.Lock()
 
 
 def o_driver_le_este_no(caminho: str, raiz_hidraw: str | None = None) -> bool:
-    """O nó `/dev/hidrawN` está ligado ao driver `playstation`?"""
     if raiz_hidraw is None:
         from hefesto_dualsense4unix.integrations import dualsense_bt_audio, usb_pai
 
@@ -70,7 +61,6 @@ def o_driver_le_este_no(caminho: str, raiz_hidraw: str | None = None) -> bool:
 
 
 def o_driver_guarda_o_audio(raiz_do_modulo: str | None = None) -> bool:
-    """O `hid-playstation` carregado descarta os quadros de áudio do microfone?"""
     raiz = raiz_do_modulo if raiz_do_modulo is not None else RAIZ_DO_MODULO_DO_DRIVER
     try:
         with open(os.path.join(raiz, "parameters", PARAMETRO_DA_MARCA), encoding="ascii") as fh:
@@ -86,7 +76,6 @@ def o_driver_guarda_o_audio(raiz_do_modulo: str | None = None) -> bool:
 
 
 def _ate_a_proxima_varredura() -> float:
-    """O relógio da varredura, ou o fim do recuo do `pactl`, se ele vencer antes."""
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
         falta_do_recuo_do_pactl,
     )
@@ -96,8 +85,6 @@ def _ate_a_proxima_varredura() -> float:
 
 
 class RegistroDePedidosDeCanal:
-    """Quem PEDIU o canal de captura do próprio controle — o critério automático."""
-
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._abertos: set[str] = set()
@@ -105,7 +92,6 @@ class RegistroDePedidosDeCanal:
         self.novidade = threading.Event()
 
     def pedir(self, uniq: str) -> bool:
-        """Registra o pedido. False = `uniq` ilegível, e sem chave não há dono."""
         chave = norm_mac(str(uniq)) or ""
         if len(chave) != _UNIQ_HEX:
             return False
@@ -118,7 +104,6 @@ class RegistroDePedidosDeCanal:
         return True
 
     def dizer_no_ar(self, uniq: str, ligado: bool) -> bool:
-        """A PALAVRA DE PRODUTO sobre este microfone. False = `uniq` ilegível."""
         chave = norm_mac(str(uniq)) or ""
         if len(chave) != _UNIQ_HEX:
             return False
@@ -131,7 +116,6 @@ class RegistroDePedidosDeCanal:
         return True
 
     def esquecer_a_palavra(self, uniq: str) -> bool:
-        """Quem usa deixa de ter dito qualquer coisa — a decisão volta ao ouvinte."""
         chave = norm_mac(str(uniq)) or ""
         with self._lock:
             saiu = self._no_ar.pop(chave, None) is not None
@@ -141,12 +125,10 @@ class RegistroDePedidosDeCanal:
         return saiu
 
     def no_ar(self) -> dict[str, bool]:
-        """O que o usuário disse, por `uniq`. Cópia: o chamador não escreve aqui."""
         with self._lock:
             return dict(self._no_ar)
 
     def soltar(self, uniq: str) -> bool:
-        """Tira o pedido (o controle saiu da mesa, ou alguém desistiu)."""
         chave = norm_mac(str(uniq)) or ""
         with self._lock:
             saiu = chave in self._abertos
@@ -161,7 +143,6 @@ class RegistroDePedidosDeCanal:
             return frozenset(self._abertos)
 
     def esquecer_ausentes(self, presentes: frozenset[str]) -> frozenset[str]:
-        """Esquece o pedido de quem não está mais na mesa. Devolve os esquecidos."""
         with self._lock:
             sumidos = frozenset(self._abertos - presentes)
             self._abertos -= sumidos
@@ -183,7 +164,6 @@ PEDIDOS = RegistroDePedidosDeCanal()
 
 
 def uniqs_declarados(maquina: MaquinaConfig | None) -> frozenset[str]:
-    """Os `uniq` que a declaração da mesa marcou com microfone LIGADO."""
     if maquina is None:
         return frozenset()
     controles = getattr(maquina, "controles", None)
@@ -200,29 +180,6 @@ def uniqs_declarados(maquina: MaquinaConfig | None) -> frozenset[str]:
 
 
 def uniqs_recusados(maquina: MaquinaConfig | None) -> frozenset[str]:
-    """Os `uniq` que o usuário DESLIGOU — a única coisa que tira um microfone do ar.
-
-    **A INVERSÃO — 18/09/2026, ordem de produto:** todo controle
-    nasce com tudo ligado, microfone, giroscópio e afins. Até aqui o microfone era
-    opt-in: um DualSense novo na mesa nascia sem canal, e a aba respondia *"o
-    sistema não vê um microfone neste controle"* — uma recusa que a pessoa não
-    tinha como resolver, porque o botão que a resolveria estava atrás de uma
-    declaração que ninguém sabia existir. MEDIDO no ensaio no mesmo dia:
-    dos quatro DualSense ligados, DOIS tinham microfone; os outros dois nunca
-    haviam sido declarados.
-
-    **O QUE ISSO CUSTOU, e fica escrito porque era uma decisão fundamentada:**
-    o cabeçalho deste módulo dizia *"um microfone que sobe sozinho com o
-    daemon é inaceitável"*, e o `_start_alto_falante` do `lifecycle` explica o
-    contraste — *"um alto-falante não escuta, e a privacidade não entra nesta
-    conta"*. A ordem de produto substitui esse default, e a contrapartida é o que
-    NÃO existia antes: um jeito de dizer NÃO. Até hoje só havia "não pedi",
-    que não é a mesma coisa que "não quero" — e era por isso que o `False` não
-    chegava ao disco.
-
-    `None` (ausente) = **nasce ligado**. `False` = o usuário desligou, e a ponte fica
-    no chão. `True` = ligado, como sempre foi — quem já declarou não perde nada.
-    """
     if maquina is None:
         return frozenset()
     controles = getattr(maquina, "controles", None)
@@ -239,7 +196,6 @@ def uniqs_recusados(maquina: MaquinaConfig | None) -> frozenset[str]:
 
 
 def uniqs_negados(config: DaemonConfig | Any) -> frozenset[str]:
-    """O conjunto RECUSADO agora, lido da fonte chamável do `DaemonConfig`."""
     fonte = getattr(config, "bt_mic_recusados", None)
     if not callable(fonte):
         return frozenset()
@@ -254,7 +210,6 @@ def uniqs_negados(config: DaemonConfig | Any) -> frozenset[str]:
 
 
 def uniqs_pedidos(config: DaemonConfig | Any) -> frozenset[str]:
-    """O conjunto pedido AGORA, lido da fonte chamável do `DaemonConfig`."""
     fonte = getattr(config, "bt_mic_uniqs", None)
     if not callable(fonte):
         return frozenset()
@@ -284,15 +239,12 @@ BURACO_CANAL_DE_CONTROLE = "canal_de_controle"
 
 @dataclass(frozen=True)
 class HerancaDoNoMorto:
-    """O veredicto sobre a fonte padrão DEPOIS de um nó nosso morrer."""
-
     buraco: str
     eleito: str | None
     motivo: str
 
     @property
     def aberto(self) -> bool:
-        """A porta abre? `nao_sei` NUNCA conta como buraco."""
         return self.buraco in (
             BURACO_MONITOR,
             BURACO_FANTASMA,
@@ -304,7 +256,6 @@ class HerancaDoNoMorto:
 def a_heranca_do_no_morto(
     bruto: str | None, *, morreram: frozenset[str]
 ) -> HerancaDoNoMorto:
-    """Classifica a fonte padrão de agora. Função PURA — não lê nada."""
     if bruto is None:
         return HerancaDoNoMorto(
             BURACO_NAO_SEI, None, "não deu para ler a fonte padrão — não mexo às cegas"
@@ -341,12 +292,6 @@ def a_heranca_do_no_morto(
 
 
 def _e_canal_de_controle(nome: str) -> bool:
-    """O nó é a fonte de captura de um DualSense — o nosso canal ou a do kernel?
-
-    Pelos donos de `integrations/fontes_de_captura`: a identidade no nome (o
-    `hefesto_mic_<marca>`) ou os marcadores do DualSense (a fonte do kernel no
-    cabo). É a mesma leitura de `hotkey._a_escolha_gravada_e_de_outro_controle`.
-    """
     from hefesto_dualsense4unix.integrations.fontes_de_captura import (
         MARCADORES_DUALSENSE,
         identidade_no_nome,
@@ -357,7 +302,6 @@ def _e_canal_de_controle(nome: str) -> bool:
 
 
 def fonte_padrao_crua(rodar: Any = None) -> str | None:
-    """`pactl get-default-source` CRU — o nome, `""` ou `None`."""
     if rodar is not None:
         try:
             resposta = rodar()
@@ -390,8 +334,6 @@ def fonte_padrao_crua(rodar: Any = None) -> str | None:
 
 
 class BtMicSubsystem:
-    """Mantém o canal de captura de cada DualSense cujo canal alguém procura."""
-
     name = "bt_mic"
 
     def __init__(
@@ -433,49 +375,14 @@ class BtMicSubsystem:
 
     @property
     def motivo(self) -> str:
-        """O que do SISTEMA segura a ponte do rádio agora, ou `""`.
-
-        É a resposta que o `state_full` publica como `bt_mic.motivo`: a recusa
-        do usuário (o «Desligado» do card) não entra aqui, porque quem usa sabe o que
-        pediu; entra o que o usuário não tem como ver da tela.
-        """
         return self._motivo
 
 
     def is_enabled(self, config: DaemonConfig) -> bool:
-        """Sempre. O supervisor tem de estar de pé para atender o primeiro toque."""
         del config
         return True
 
     def alvos(self, nos: list[Any]) -> list[Any]:
-        """Os nós de BT que ganham ponte: TODOS, menos os que o usuário desligou.
-
-        **A INVERSÃO DE 18/09/2026** (ver :func:`uniqs_recusados` para a ordem
-        de produto e o que a inversão substitui). Antes a lista era a UNIÃO de quem pediu
-        com quem foi declarado, e um controle fora das duas ficava sem
-        microfone para sempre. Agora a régua é a recusa: um DualSense TEM
-        microfone, e isso é fato do aparelho, não escolha de configuração.
-
-        **O PEDIDO E A DECLARAÇÃO SAÍRAM DA CONTA, e a razão é aritmética.** A
-        primeira escrita desta função de 18/09 mantinha a união
-        (`uniqs_pedidos | _registro.abertos()`) num segundo laço "para alcançar
-        quem não está entre os `nos`" — e o laço iterava sobre os PRÓPRIOS
-        `nos`, então todo nó legível e não-recusado já havia entrado no
-        primeiro. Era código morto com um comentário que prometia o contrário,
-        e isso é pior que o código morto sozinho: a próxima pessoa confiaria na
-        promessa. `alvos()` só pode entregar o que está na lista que recebe.
-
-        Quem trata do pedido continua sendo o `_soltar_os_que_o_usuario_desmarcou`
-        (a borda de subida da recusa solta o pedido) e o
-        `_esquecer_quem_saiu_da_mesa`.
-
-        Um nó sem `HID_UNIQ` legível continua NUNCA entrando: sem endereço não
-        há como saber de quem é o microfone, nem como o usuário o desligaria depois.
-
-        **E O DRIVER TEM A PRIMEIRA PALAVRA (28/09/2026).** Um nó que o
-        `playstation` lê sem a guarda do áudio não entra, com ou sem a
-        recusa: ver `o_driver_guarda_o_audio` e `motivo`.
-        """
         nos = self._os_que_o_driver_deixa(nos)
         negados = uniqs_negados(self._config)
         return [
@@ -486,7 +393,6 @@ class BtMicSubsystem:
         ]
 
     def _os_que_o_driver_deixa(self, nos: list[Any]) -> list[Any]:
-        """Tira os nós cujo driver leria o áudio do microfone como gamepad."""
         lidos = [no for no in nos if o_driver_le_este_no(str(getattr(no, "caminho", "")))]
         if not lidos or o_driver_guarda_o_audio():
             if self._motivo:
@@ -502,11 +408,9 @@ class BtMicSubsystem:
         return [no for no in nos if no not in lidos]
 
     def pedir_canal(self, uniq: str) -> bool:
-        """Alguém quer o canal de captura DESTE controle. Porta pública."""
         return self._registro.pedir(uniq)
 
     def no_ar(self, uniq: str, ligado: bool) -> bool:
-        """A palavra de produto sobre este microfone. Porta pública, irmã de `pedir_canal`."""
         if ligado:
             self._registro.pedir(uniq)
         ok = self._registro.dizer_no_ar(uniq, ligado)
@@ -515,42 +419,16 @@ class BtMicSubsystem:
         return ok
 
     def esquecer_a_palavra(self, uniq: str) -> bool:
-        """Quem usa deixa de ter dito qualquer coisa sobre este microfone.
-
-        Quem chama é o microfone que saiu do ar DE FATO, pelo mesmo gancho: o
-        canal dele sumiu ou o controle saiu da mesa
-        (`hotkey._conferir_quem_saiu_do_ar`), e a luz dele apaga no mesmo gesto.
-        Sem isto o LED diria *"saí do ar"* com o `0x32` ainda ligado — a mentira
-        de segunda geração pelo lado de dentro.
-
-        **PERDER O PADRÃO NÃO CHAMA MAIS — 13/09/2026 (OS-QUATRO-NO-AR-01).**
-        Até aqui quem chamava era a perda da eleição, e ligar o microfone de um
-        segundo controle tirava o primeiro do ar: medido em 10/09/2026 com dois
-        DualSense no rádio, `bt_mic_palavra_do_usuario_esquecida` e depois
-        `bt_mic_pedido ligar=False` no hidraw do primeiro. Os quatro ficam no ar
-        juntos; só a fonte padrão do sistema é de um.
-
-        **E a SEXTA PORTA também entra por aqui** (08/09/2026): o ato que a
-        eleição RECUSA devolve o registro ao que ele era, e quando ele não era
-        nada isso é esquecer. Ver `hotkey._metade_do_canal`.
-        """
         saiu = self._registro.esquecer_a_palavra(uniq)
         if saiu:
             self._aplicar_a_palavra_do_usuario()
         return saiu
 
     def palavra_no_ar(self, uniq: str) -> bool | None:
-        """O que o usuário disse sobre ESTE microfone. `None` = nada foi dito."""
         chave = norm_mac(str(uniq)) or ""
         return self._registro.no_ar().get(chave)
 
     def _dizer_o_mudo_aos_canais(self) -> None:
-        """O mudo da palavra de produto chega ao nó de CADA canal de pé, no cabo e no rádio.
-
-        Porta única por onde a palavra chega aos canais. Quem a diz de dentro do laço do asyncio
-        só pede, e um fio próprio escreve (cada escrita é um `pactl`); fora do laço escreve na
-        hora. O fio lê a palavra no instante em que escreve, então vale a última de cada canal.
-        """
         try:
             asyncio.get_running_loop()
         except RuntimeError:
@@ -578,21 +456,8 @@ class BtMicSubsystem:
             except Exception:
                 logger.warning("bt_mic_mudo_dos_canais_falhou", exc_info=True)
 
-    def esperar_o_mudo_dos_canais(self, teto_s: float) -> bool:
-        """O fio do mudo esvaziou dentro de ``teto_s``?"""
-        with _TRANCA_DO_MUDO_DOS_CANAIS:
-            fio = self._fio_do_mudo
-        if fio is None:
-            return True
-        fio.join(teto_s)
-        return not fio.is_alive()
 
     def _escrever_o_mudo_nos_canais(self) -> None:
-        """`False` cala o `hefesto_mic_*`; `True` e `None` o abrem.
-
-        O canal só escreve quando o mudo difere do último escrito (`escrever_o_mudo`): a volta do
-        laço não desfaz um mudo posto de fora.
-        """
         from hefesto_dualsense4unix.integrations import canal_do_microfone
 
         palavras = self._registro.no_ar()
@@ -602,7 +467,6 @@ class BtMicSubsystem:
                 canal_do_microfone.escrever_o_mudo(uniq, palavras.get(chave) is False)
 
     def _aplicar_a_palavra_do_usuario(self) -> None:
-        """Entrega a cada canal o mudo e a cada ponte viva o que o usuário disse."""
         with contextlib.suppress(Exception):
             self._dizer_o_mudo_aos_canais()
         gerenciador = self._gerenciador
@@ -625,7 +489,6 @@ class BtMicSubsystem:
                 dizer(palavras.get(uniq))
 
     def microfone_no_ar(self, uniq: str) -> bool:
-        """O microfone deste controle está PEDIDO agora — 10/09/2026."""
         alvo = norm_mac(str(uniq or "")) or ""
         if not alvo:
             return False
@@ -650,7 +513,6 @@ class BtMicSubsystem:
     JANELA_MAXIMA_DA_VOZ_S = 5.0
 
     def hz_de_voz(self, uniq: str) -> float | None:
-        """Quadros de VOZ por segundo que o rádio traz deste controle AGORA."""
         chave = norm_mac(str(uniq)) or ""
         ponte = None
         gerenciador = self._gerenciador
@@ -690,7 +552,6 @@ class BtMicSubsystem:
         return hz
 
     def uniqs_com_ponte(self) -> frozenset[str]:
-        """Os `uniq` cuja ponte está DE PÉ agora — o que o rádio carrega."""
         gerenciador = self._gerenciador
         if gerenciador is None:
             return frozenset()
@@ -710,7 +571,6 @@ class BtMicSubsystem:
 
 
     def _controles_da_mesa(self) -> list[dict[str, Any]]:
-        """`describe_controllers()` do backend, ou `[]` quando ele não sabe."""
         descrever = getattr(self._backend, "describe_controllers", None)
         if not callable(descrever):
             return []
@@ -724,11 +584,9 @@ class BtMicSubsystem:
         return [item for item in itens if isinstance(item, dict)]
 
     def _conectados_da_mesa(self) -> list[dict[str, Any]]:
-        """Os itens CONECTADOS de `describe_controllers()`, na ordem da tela."""
         return [item for item in self._controles_da_mesa() if item.get("connected")]
 
     def uniqs_na_mesa(self) -> frozenset[str]:
-        """Todo controle CONECTADO agora — o do rádio e o do CABO."""
         vivos: set[str] = set()
         for item in self._conectados_da_mesa():
             chave = norm_mac(str(item.get("uniq") or "")) or ""
@@ -737,37 +595,11 @@ class BtMicSubsystem:
         return frozenset(vivos)
 
     def numero_do_assento(self, uniq: str) -> int | None:
-        """O «Controle N» deste controle — o MESMO que a tela imprime no cartão.
-
-        **NÃO CONTA NADA AQUI, e é isso que mudou em 12/09/2026**
-        (TRES-CONTAS-PARA-UM-NUMERO-01). Quem responde é
-        `subsystems/base.numero_do_assento_na_mesa`, que pergunta o
-        `player_slot` ao dono dele — o `identity_registry` — e só então aplica a
-        regra da casa. A conta própria que vivia aqui era a TERCEIRA de três
-        para o mesmo rótulo, e era a que mentia na lista de som do sistema: «Microfone
-        do Controle 2» no aparelho que o cartão chamava de P1, medido às 22h de
-        09/09 com os quatro na mesa.
-
-        A mesa continua sendo a dos CONECTADOS (`_conectados_da_mesa`), e a
-        INVARIANTE continua: `numero_do_assento(u) is not None` se e somente se
-        `u in uniqs_na_mesa()`. Um controle desligado não ganha nome nem quando
-        o registro guarda um lugar na fila para ele.
-
-        **CONTINUA NÃO SENDO `resolve_player_numbers`:** aquele é o número que o
-        JOGO vê, e com o co-op desligado ele responde `1` para todos — quatro
-        «Microfone do Controle 1» na lista do sistema.
-
-        Sem daemon, sem registro fiado, ou controle que ainda não estreou na
-        fila, a regra da casa cai no `index + 1` — o mesmo número que o cartão
-        mostra nessa mesma situação. `None` é *"não sei"*, e o rótulo nasce sem
-        número.
-        """
         return numero_do_assento_na_mesa(
             self._conectados_da_mesa(), uniq, daemon=self._daemon
         )
 
     async def start(self, ctx: DaemonContext) -> None:
-        """Sobe a thread de reconciliação. Idempotente."""
         self._config = getattr(ctx, "config", None)
         self._backend = getattr(ctx, "controller", None)
         self._laco = asyncio.get_running_loop()
@@ -800,7 +632,6 @@ class BtMicSubsystem:
         )
 
     def _instalar_o_gancho_da_procura(self) -> None:
-        """Faz a eleição do microfone alcançar o registro de procura."""
         from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
             registrar_dizedor_do_no_ar,
             registrar_pedidor_de_canal,
@@ -824,7 +655,6 @@ class BtMicSubsystem:
         self._ouvinte_anterior = registrar_ouvinte_do_microfone(self.microfone_no_ar)
 
     async def stop(self) -> None:
-        """Derruba as pontes num fio, com prazo (DESLIGA o mic em cada controle). Idempotente."""
         self._parar.set()
         self._registro.novidade.set()
         gerenciador = self._gerenciador
@@ -862,7 +692,6 @@ class BtMicSubsystem:
             self._fechar_o_canal_do_cabo(uniq)
 
     def _desinstalar_o_gancho_da_procura(self) -> None:
-        """Devolve o pedidor anterior — o subsystem parado não atende ninguém."""
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             registrar_numerador_de_assento,
             registrar_ouvinte_do_microfone,
@@ -884,7 +713,6 @@ class BtMicSubsystem:
 
 
     def _passos_da_volta(self) -> Any:
-        """O isolador de passo do laço do daemon, sobre o store dele: um dono só."""
         if self._passos is None:
             from hefesto_dualsense4unix.daemon.lifecycle import _PassosDoLaco
             from hefesto_dualsense4unix.daemon.state_store import StateStore
@@ -893,7 +721,6 @@ class BtMicSubsystem:
         return self._passos
 
     def _reerguer_os_canais(self) -> None:
-        """O canal de pé que o servidor perdeu volta, com o alimentador e a voz juntos."""
         from hefesto_dualsense4unix.integrations import canal_do_microfone
 
         for uniq in canal_do_microfone.reerguer_o_que_sumiu():
@@ -908,11 +735,6 @@ class BtMicSubsystem:
             RELOGIO.marcar(uniq, MICROFONE)
 
     def _volta(self, gerenciador: Any) -> None:
-        """Uma volta, cada passo com o seu isolamento: o que falha não cala os seguintes.
-
-        Sem a lista dos nós, os passos que a recebem ficam de fora: a lista vazia faria esquecer
-        e fechar todo controle.
-        """
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             nos_dualsense_bluetooth,
         )
@@ -949,11 +771,6 @@ class BtMicSubsystem:
                 return
 
     def _ouvir_as_fontes(self) -> None:
-        """O ouvinte: a fonte de um controle nasceu ou sumiu no servidor, e a volta acorda.
-
-        Os nós nossos não contam: o canal que a própria volta ergue não a acorda de novo, a não
-        ser que uma eleição o espere.
-        """
         from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
             fontes_de_captura_agora,
             ha_quem_espere_o_canal,
@@ -975,17 +792,14 @@ class BtMicSubsystem:
                 self._registro.novidade.set()
 
     def acordar_a_volta(self, _por_quem: str = "") -> None:
-        """Pede a volta AGORA, sem esperar o relógio. Nunca levanta."""
         self._registro.novidade.set()
 
     def _dormir(self, gerenciador: Any) -> bool:
-        """Dorme até a próxima varredura — ou até alguém PEDIR um canal."""
         if self._registro.novidade.wait(_ate_a_proxima_varredura()):
             self._registro.novidade.clear()
         return self._parar.is_set() or gerenciador.dormir(0.0)
 
     def _esquecer_quem_saiu_da_mesa(self, nos: list[Any]) -> None:
-        """Um pedido vale enquanto o controle está NA MESA, e não mais."""
         do_radio = frozenset(
             (norm_mac(str(getattr(no, "uniq", ""))) or "") for no in nos
         ) - {""}
@@ -999,15 +813,6 @@ class BtMicSubsystem:
 
 
     def _reconciliar_o_cabo(self, nos: list[Any]) -> None:
-        """O canal com nome de controle para TODO controle que está no FIO.
-
-        A decisão de 02/10/2026 (OS-NOS-DE-SOM-SEM-O-ENDERECO-NO-NOME-01):
-        um microfone por controle, sempre, nos dois transportes. O rádio já
-        erguia a ponte de todo controle (``alvos``); o cabo só erguia o canal
-        de quem o pedia pelo botão. Agora todo DualSense conectado pelo fio
-        ganha o «Microfone do Controle N»; o pedido continua valendo para quem
-        ainda não está na mesa, e a recusa do usuário continua tirando o canal.
-        """
         do_radio = frozenset(
             (norm_mac(str(getattr(no, "uniq", ""))) or "") for no in nos
         ) - {""}
@@ -1022,12 +827,6 @@ class BtMicSubsystem:
             self._abrir_os_canais_do_cabo(faltam)
 
     def _abrir_os_canais_do_cabo(self, uniqs: list[str]) -> None:
-        """Ergue o canal de cada `uniq` da lista, alimentado pelo nó ALSA dele.
-
-        Com o stop posto, nenhum canal nasce; o que termina de nascer depois
-        dele fecha no mesmo passo, porque o stop já fechou a lista daquele
-        instante e não volta a olhar.
-        """
         if self._parar.is_set():
             return
         from hefesto_dualsense4unix.integrations import canal_do_microfone
@@ -1078,7 +877,6 @@ class BtMicSubsystem:
             RELOGIO.marcar(uniq, MICROFONE)
 
     def _eleger_a_fonte_do_cabo(self, uniq: str) -> str | None:
-        """A fonte do kernel deste controle, pela eleição que abriu o canal; `None` = nenhuma."""
         from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
             casamento_usb_agora,
             fontes_de_captura_agora,
@@ -1095,7 +893,6 @@ class BtMicSubsystem:
         return escolher_fonte(do_cabo, uniq, na_mesa, casamento_usb_agora(na_mesa))
 
     def _refazer_quem_esperava_o_canal(self) -> None:
-        """O canal chegou: a eleição que esperava por ele se refaz, pelo nascimento de sempre."""
         laco = self._laco
         if laco is None or self._daemon is None:
             return
@@ -1118,7 +915,6 @@ class BtMicSubsystem:
                 )
 
     def _fechar_o_canal_do_cabo(self, uniq: str) -> None:
-        """Derruba o canal deste `uniq` PELO DONO dele, e esquece a posse."""
         self._canais_do_cabo.pop(uniq, None)
         try:
             from hefesto_dualsense4unix.integrations import canal_do_microfone
@@ -1130,7 +926,6 @@ class BtMicSubsystem:
         logger.info("bt_mic_canal_do_cabo_fora", uniq=uniq)
 
     def _soltar_os_que_o_usuario_desmarcou(self) -> None:
-        """O interruptor do card vence o botão do controle, e por isso a BORDA."""
         agora = uniqs_pedidos(self._config)
         negados = uniqs_negados(self._config)
         for uniq in negados - self._negados_antes:
@@ -1140,7 +935,6 @@ class BtMicSubsystem:
 
 
     def _varrer_os_orfaos(self, nos: list[Any]) -> list[str]:
-        """Entrega ao varredor quem QUER canal agora e o que está de pé aqui."""
         varredor = self._varredor
         if varredor is None:
             return []
@@ -1154,7 +948,6 @@ class BtMicSubsystem:
 
 
     def _renomear_os_canais_velhos(self) -> list[str]:
-        """Os «Microfone do Controle N» passam a dizer o assento de AGORA."""
         from hefesto_dualsense4unix.integrations import canal_do_microfone
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             descricao_do_microfone,
@@ -1188,7 +981,7 @@ class BtMicSubsystem:
         for uniq in sorted(set(canal_do_microfone.de_pe()) - das_pontes):
             try:
                 antes = canal_do_microfone.canal_de_pe(uniq)
-                no_ar = getattr(antes, "descricao", "")  # (noqa-acento)
+                no_ar = getattr(antes, "descricao", "")
                 no_ar = str(no_ar or "")
                 depois = canal_do_microfone.renomear(uniq, descricao_do_microfone(uniq))
             except Exception:  # pragma: no cover
@@ -1198,13 +991,12 @@ class BtMicSubsystem:
                 logger.warning("bt_mic_canal_sumiu_ao_renomear", uniq=uniq)
                 self._canais_do_cabo.pop(uniq, None)
                 continue
-            agora = getattr(depois, "descricao", "")  # (noqa-acento)
+            agora = getattr(depois, "descricao", "")
             if str(agora or "") != no_ar:
                 renomeados.append(uniq)
         return [u for u in renomeados if u]
 
     def _nomes_de_pe(self) -> frozenset[str]:
-        """Os nós que ESTE processo segura agora — nunca são órfãos."""
         from hefesto_dualsense4unix.integrations import canal_do_microfone
 
         nomes = set(canal_do_microfone.de_pe().values()) | set(self._canais_do_cabo.values())
@@ -1223,7 +1015,6 @@ class BtMicSubsystem:
 
 
     def _eleitor_da_sessao(self) -> Any:
-        """O `EleitorDeMicrofone` DESTA sessão do daemon — ou `None`."""
         daemon = self._daemon
         if daemon is None:
             return None
@@ -1238,40 +1029,6 @@ class BtMicSubsystem:
     def _devolver_a_fonte_padrao(
         self, *, ler: Any = None, eleitor: Any = None
     ) -> HerancaDoNoMorto | None:
-        """Fecha o buraco que o nó MORTO deixa na fonte padrão do sistema.
-
-        O gatilho é a MORTE, e não o relógio: compara os nomes que este
-        processo segurava no fim da volta anterior com os de agora. Sem óbito
-        não há pergunta, e o `pactl` não é chamado — um laço que interrogasse o
-        servidor a cada cinco segundos pagaria o preço de um defeito que só
-        existe no instante em que o nó cai.
-
-        **A ESCOLHA NÃO É DAQUI.** Quem escolhe é o eleitor da sessão
-        (`EleitorDeMicrofone.passar_o_padrao`), a mesma pergunta do botão do
-        microfone: quem está no ar, depois a captura da máquina que não é
-        controle nenhum (`outra_captura_elegivel`, que nunca devolve um
-        `.monitor`), e sem as duas o padrão fica. Este método não digita nome de
-        alvo nenhum — é o que impede um caminho nosso de terminar num monitor.
-
-        **A PERGUNTA VAI AO LAÇO** (A-VOLTA-DO-MICROFONE-NAO-ELEGE-CONTROLE-01,
-        29/09/2026). Este método roda no fio do `bt_mic`, e a ordem de quem está
-        no ar é do `MicrofonesNoAr`, que só o laço do daemon toca e não tem
-        lock. O fio classifica a herança (pura) e entrega o resto pela ponte
-        fio→laço da casa (`call_soon_threadsafe`); até 29/09 ele chamava a
-        volta à máquina direto e pulava quem estava no ar. E a porta abre
-        também com o `canal_de_controle` (o herdeiro calado que o WirePlumber
-        escolhe): antes a recusa só abria com monitor, fantasma ou vazio, e o canal
-        de um calado herdava o padrão sem a pergunta ser feita.
-
-        **E QUANDO NÃO HÁ PARA ONDE VOLTAR, a recusa vai para o diário.** Foi o
-        caso medido: o único microfone do usuário é o do DualSense, e
-        com o controle fora da mesa e ninguém mais no ar não sobra captura com
-        porta usável que não seja controle. Aí nada é escrito, e o que fica no
-        journal é o NOME do nó que herdou a eleição — porque uma denúncia sem o
-        nome obriga a próxima pessoa a remedir o que já foi medido.
-
-        Devolve o veredicto (`None` quando não houve óbito), para a régua.
-        """
         de_pe = self._nomes_de_pe()
         antes = self._de_pe_antes
         self._de_pe_antes = de_pe
@@ -1306,7 +1063,6 @@ class BtMicSubsystem:
     def _agendar_a_heranca(
         self, heranca: HerancaDoNoMorto, morreram: frozenset[str], eleitor: Any
     ) -> None:
-        """No LAÇO: põe a herança numa tarefa própria, guardada até terminar."""
         tarefa = asyncio.get_running_loop().create_task(
             self._herdar_no_laco(heranca, morreram, eleitor),
             name="bt_mic_heranca_do_no_morto",
@@ -1317,7 +1073,6 @@ class BtMicSubsystem:
     async def _herdar_no_laco(
         self, heranca: HerancaDoNoMorto, morreram: frozenset[str], eleitor: Any
     ) -> None:
-        """No LAÇO: pergunta ao dono para onde vai o padrão, e anota o desfecho."""
         daemon = self._daemon
         dono = eleitor if eleitor is not None else self._eleitor_da_sessao()
         if daemon is None or dono is None:
@@ -1365,8 +1120,6 @@ class BtMicSubsystem:
 
 
 class VarredorDeCanaisOrfaos:
-    """Derruba o `module-pipe-source` desta casa que ficou no servidor sem dono."""
-
     def __init__(
         self,
         *,
@@ -1382,7 +1135,6 @@ class VarredorDeCanaisOrfaos:
         self._suspeitos: dict[str, str] = {}
 
     def varrer(self, *, querem: frozenset[str], de_pe: frozenset[str]) -> list[str]:
-        """Uma varredura. Devolve os NOMES dos módulos derrubados agora."""
         from hefesto_dualsense4unix.integrations import dualsense_bt_audio as bt
         from hefesto_dualsense4unix.integrations.fontes_de_captura import (
             identidade_e_do_controle,

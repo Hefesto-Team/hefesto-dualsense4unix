@@ -1,11 +1,3 @@
-"""O dono do ganho da háptica por áudio — um por controle, em fator linear.
-
-Quem o aplica é o caminho de cada controle, nunca a placa: no cabo, o volume do
-fluxo do laço (``haptica_do_cabo``); no rádio, a ponte (``ganho_da_haptica``).
-OS-QUATRO-EM-HARMONIA-01 (14/10/2026): os traseiros da placa USB não valem, o nó
-ALSA aplica a frente aos quatro canais.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -16,7 +8,6 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 logger = get_logger(__name__)
 
 def _chave(uniq: str | None) -> str | None:
-    """A chave do perfil para este controle (o dono é ``norm_mac``)."""
     if not uniq:
         return None
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -27,8 +18,6 @@ def _chave(uniq: str | None) -> str | None:
 
 
 class GanhoDaHaptica:
-    """O ganho por controle, lido do perfil que vale; um só no processo (:data:`GANHO`)."""
-
     def __init__(self) -> None:
         self._escritos: dict[str, int] = {}
         self._pelo_carregador: str | None = None
@@ -38,7 +27,6 @@ class GanhoDaHaptica:
         self._politica_global: str | None = None
 
     def ler_do_perfil(self, controllers: Any) -> None:
-        """Troca o mapa pelo ``controllers`` de um perfil (``None`` = ninguém opinou)."""
         from hefesto_dualsense4unix.profiles.schema import (
             pcts_da_haptica_dos_controles,
             politicas_dos_controles,
@@ -59,7 +47,6 @@ class GanhoDaHaptica:
         self._politicas = politicas
 
     def ler_do_daemon(self, daemon: Any, *, forcar: bool = False) -> None:
-        """Relê o perfil que vale agora, pelo mesmo resolvedor dos gravadores."""
         self.ler_o_teto(daemon)
         controllers: Any = None
         with contextlib.suppress(Exception):
@@ -88,7 +75,6 @@ class GanhoDaHaptica:
         self.ler_do_perfil(controllers)
 
     def ler_o_teto(self, daemon: Any) -> None:
-        """O teto da Economia de agora: o da mesa e o de cada controle que ligou a sua."""
         teto: float | None = None
         with contextlib.suppress(Exception):
             from hefesto_dualsense4unix.core.rumble import (
@@ -108,7 +94,6 @@ class GanhoDaHaptica:
         self._em_economia = ligados
 
     def _teto_de(self, uniq: str | None) -> float | None:
-        """O teto deste controle: o da mesa, ou o da economia que ELE ligou."""
         if self._teto is not None:
             return self._teto
         chave = _chave(uniq)
@@ -119,7 +104,6 @@ class GanhoDaHaptica:
         return teto_do_orcamento(_ORCAMENTO_COM_TETO)
 
     def _vale_o_padrao(self, uniq: str | None) -> bool:
-        """O degrau deste controle é o Padrão (o dele, ou o global)?"""
         from hefesto_dualsense4unix.core.rumble import vale_o_padrao
 
         chave = _chave(uniq)
@@ -127,7 +111,6 @@ class GanhoDaHaptica:
         return vale_o_padrao(propria or self._politica_global)
 
     def pct_guardado(self, uniq: str | None) -> int:
-        """O ganho que o usuário escolheu para este controle, de 0 a ``HAPTICA_PCT_MAX``."""
         from hefesto_dualsense4unix.profiles.schema import HAPTICA_PCT_PADRAO
 
         chave = _chave(uniq)
@@ -136,12 +119,6 @@ class GanhoDaHaptica:
         return self._escritos.get(chave, HAPTICA_PCT_PADRAO)
 
     def pct(self, uniq: str | None) -> int:
-        """O ganho que VALE antes do teto, de 0 a 100: o guardado, ou o de fábrica em Padrão.
-
-        Em Padrão o ganho guardado não se aplica (04/10/2026) e o de fábrica
-        vale: o fator 1,5, como nos outros modos (22/10/2026, escolha do usuário; antes o
-        Padrão travava no fator 1,0). O guardado volta com a Economia ou o Máximo.
-        """
         if self._vale_o_padrao(uniq):
             from hefesto_dualsense4unix.profiles.schema import HAPTICA_PCT_PADRAO
 
@@ -149,14 +126,12 @@ class GanhoDaHaptica:
         return self.pct_guardado(uniq)
 
     def fator(self, uniq: str | None) -> float:
-        """O ganho que VALE em fator linear de amplitude (75 → 1,5; 100 → 2,0; na Economia, 0,3)."""
         from hefesto_dualsense4unix.core.rumble import _sob_o_teto
         from hefesto_dualsense4unix.profiles.schema import fator_da_haptica
 
         return _sob_o_teto(fator_da_haptica(self.pct(uniq)), self._teto_de(uniq))
 
     def pct_que_vale(self, uniq: str | None) -> int:
-        """O ganho que vale agora, de 0 a 100: o escolhido sob o teto (na Economia, 15)."""
         from hefesto_dualsense4unix.profiles.schema import pct_do_fator_da_haptica
 
         return pct_do_fator_da_haptica(self.fator(uniq))

@@ -1,13 +1,3 @@
-"""Como o botão ativa: alterna, repete, e entende o toque longo e o duplo.
-
-Dono único e puro: quem chama passa o tempo do laço. Entra logo depois do remapeamento,
-nos dois caminhos do pad virtual (o do primeiro controle e o dos outros jogadores) e na
-tabela que age com o jogo aberto. O estado é por controle. Um botão tem UM modo: alternar
-(um toque segura, outro solta), repetir (segurado, aperta e solta sozinho depois de um
-atraso) ou os gestos longo e duplo, que disparam OUTRO botão (o toque curto continua o dele),
-ou a sequência: uma lista de botões com tempos, tocada no pad virtual (e gravada daqui).
-O gatilho entra como ``l2``/``r2`` e sai como ``l2_btn``/``r2_btn``, com a força cheia.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -65,26 +55,20 @@ _VAZIO: Final[Mapping[str, str]] = MappingProxyType({})
 
 @dataclass(frozen=True)
 class Sequencia:
-    """Uma sequência pronta para tocar: cada botão e o instante dele, já na pressa escolhida."""
-
     passos: tuple[tuple[str, float], ...]
     jeito: str = "uma_vez"
 
     @property
     def fim(self) -> float:
-        """Quando o último botão solta."""
         return (self.passos[-1][1] if self.passos else 0.0) + SEGURA_S
 
     @property
     def periodo(self) -> float:
-        """De uma volta ao começo da seguinte."""
         return self.fim + PAUSA_DA_VOLTA_S
 
 
 @dataclass(frozen=True)
 class Ativacao:
-    """O que a pessoa escolheu para os botões, já com os tempos em segundos."""
-
     alternar: frozenset[str] = frozenset()
     repetir: frozenset[str] = frozenset()
     longo: Mapping[str, str] = field(default_factory=lambda: _VAZIO)
@@ -97,7 +81,6 @@ class Ativacao:
 
     @property
     def nomes(self) -> frozenset[str]:
-        """Os botões que o modo alcança neste perfil."""
         return (self.alternar | self.repetir | frozenset(self.longo) | frozenset(self.duplo)
                 | frozenset(self.sequencia))
 
@@ -122,7 +105,6 @@ def recusar(
     travar: Iterable[str] = (),
     sequencia: Mapping[str, Any] | None = None,
 ) -> str | None:
-    """Por que estes botões não cabem juntos, ou ``None``: um botão, um modo."""
     conhecidos = set(ATIVAVEIS)
     travar = list(travar)
     sequencia = sequencia or {}
@@ -152,7 +134,6 @@ def recusar(
 
 
 def campos_juntos(secao: object, secao_da_peca: object = None) -> dict[str, Any]:
-    """A seção do perfil com a da peça por cima campo a campo; se a soma recusa, só a da peça."""
     todos = (*CAMPOS, *CAMPOS_DO_FILTRO)
     da_peca_ = escritos(secao_da_peca, todos)
     campos = {**escritos(secao, todos), **da_peca_}
@@ -166,7 +147,6 @@ def campos_juntos(secao: object, secao_da_peca: object = None) -> dict[str, Any]
 
 
 def montar(secao: object, secao_da_peca: object = None) -> Ativacao | None:
-    """O modo de ativação do perfil, com a seção da peça por cima. ``None`` = sem modo."""
     campos = campos_juntos(secao, secao_da_peca)
     if not campos:
         return None
@@ -186,7 +166,6 @@ def montar(secao: object, secao_da_peca: object = None) -> Ativacao | None:
 
 
 def escritos(secao: object, campos: tuple[str, ...] = CAMPOS) -> dict[str, Any]:
-    """Só o que a seção DIZ (quando a seção sabe distinguir o escrito do default)."""
     if secao is None:
         return {}
     dito = getattr(secao, "model_fields_set", None)
@@ -213,13 +192,11 @@ def _campo(obj: object, nome: str, padrao: Any = None) -> Any:
 
 
 def passos_de(sequencia: object) -> list[tuple[str, int]]:
-    """Os passos de uma sequência (modelo ou dicionário) como ``[(botão, intervalo_ms)]``."""
     return [(str(_campo(p, "botao", "")), int(_campo(p, "ms", 0) or 0))
             for p in (_campo(sequencia, "passos", None) or ())]
 
 
 def pronta_para_tocar(sequencia: object) -> Sequencia:
-    """A sequência do perfil em instantes: o intervalo vezes a pressa, e o menor intervalo vale."""
     fator = RITMOS.get(str(_campo(sequencia, "ritmo", "gravado")), 1.0)
     jeito = str(_campo(sequencia, "jeito", "uma_vez"))
     quando, agora = [], 0.0
@@ -233,14 +210,12 @@ def pronta_para_tocar(sequencia: object) -> Sequencia:
 
 
 def sequencia_em_texto(sequencia: object) -> str:
-    """``cross:80,circle:120,r1:0|uma_vez|gravado``: a forma que a tela guarda na edição."""
     passos = ",".join(f"{b}:{ms}" for b, ms in passos_de(sequencia))
     jeito, ritmo = _campo(sequencia, "jeito", "uma_vez"), _campo(sequencia, "ritmo", "gravado")
     return f"{passos}|{jeito}|{ritmo}"
 
 
 def sequencia_do_texto(texto: str) -> dict[str, Any]:
-    """O inverso de :func:`sequencia_em_texto`, no formato do perfil."""
     passos_, _, resto = texto.partition("|")
     jeito, _, ritmo = resto.partition("|")
     passos = []
@@ -268,12 +243,6 @@ class _Botao:
 
 @dataclass
 class _Relogio:
-    """O trem de pulsos de UM botão fora do pad virtual, de todos os controles que o seguram.
-
-    Quem chega segurando entra na fase de quem já repete; quem segurou primeiro dá o atraso, e
-    o ritmo é o maior pedido.
-    """
-
     desde: float = 0.0
     quem: dict[str, tuple[float, float, int]] = field(default_factory=dict)
 
@@ -297,8 +266,6 @@ class _Relogio:
 
 
 class AtivacaoDoControle:
-    """O estado de UM controle. Mora no dono (o store do daemon), pela identidade dele."""
-
     __slots__ = ("anterior", "botoes")
 
     def __init__(self) -> None:
@@ -306,7 +273,6 @@ class AtivacaoDoControle:
         self.anterior: float | None = None
 
     def vazio(self) -> bool:
-        """Nada preso: nem alternado, nem repetindo, nem esperando o segundo toque."""
         return not any(
             b.ligado or b.baixo or b.espera_ate is not None or b.volta_desde is not None
             for b in self.botoes.values())
@@ -322,12 +288,6 @@ class AtivacaoDoControle:
         relogios: dict[str, _Relogio] | None = None,
         uniq: str = "",
     ) -> tuple[frozenset[str], int, int, frozenset[str]]:
-        """Um tique: o que o controle apertou → o que o jogo vai ver.
-
-        Devolve ``(botões, l2, r2, soltos)``. ``soltos`` são os botões apertados e soltos
-        entre dois tiques: contam como um toque. Com ``relogios`` (fora do pad virtual), o botão
-        que repete segue o relógio do botão, de todos os controles.
-        """
         if self.anterior is not None and agora - self.anterior > PARADA_S:
             self.botoes.clear()
         self.anterior = agora
@@ -383,7 +343,6 @@ class AtivacaoDoControle:
 
     @staticmethod
     def _sequencia(seq: Sequencia, st: _Botao, subiu: bool, agora: float) -> set[str]:
-        """Apertar começa a volta (``alterna`` liga e desliga); a volta começada termina inteira."""
         if subiu:
             if seq.jeito == "alterna":
                 st.ligado = not st.ligado
@@ -467,9 +426,6 @@ def tocar_a_volta(
     seq: Sequencia, desde: float, proximo: int, segurando: list[list[Any]], agora: float,
     de_novo: bool,
 ) -> tuple[set[str], float | None, int]:
-    """Um tique de uma volta: os botões apertados agora, quando a volta começou (``None`` = acabou)
-    e o próximo passo. Todo botão aparece ao menos num tique, mesmo se o laço atrasar; os passos
-    saem na ordem gravada."""
     passou = agora - desde
     while proximo < len(seq.passos) and passou >= seq.passos[proximo][1]:
         botao, quando = seq.passos[proximo]
@@ -491,8 +447,6 @@ def tocar_a_volta(
 
 
 class Gravacao:
-    """Uma gravação em curso: cada botão que a mão aperta e o intervalo até o seguinte."""
-
     __slots__ = ("acabou", "alvo", "anterior", "desde", "toques")
 
     def __init__(self, alvo: str, agora: float) -> None:
@@ -509,7 +463,6 @@ class Gravacao:
         self, uniq: object, botoes: frozenset[str], l2: int, r2: int, agora: float,
         soltos: frozenset[str] = frozenset(),
     ) -> None:
-        """Um tique: os botões que subiram desde o anterior entram, com o instante deles."""
         if agora - self.desde > MAXIMO_DA_GRAVACAO_S:
             self.acabou = True
             return
@@ -529,7 +482,6 @@ class Gravacao:
             self.acabou = True
 
     def passos(self) -> list[dict[str, Any]]:
-        """``[{"botao", "ms"}]``: o intervalo de cada botão ao seguinte; o último fica em zero."""
         saida = []
         for i, (botao, t) in enumerate(self.toques):
             ms = 0
@@ -540,13 +492,11 @@ class Gravacao:
 
 
 def gravar_iniciar(dono: object, uniq: object, agora: float) -> None:
-    """Começa a ouvir o controle ``uniq`` (ou o primeiro que apertar, sem ``uniq``)."""
     if dono is not None:
         setattr(dono, _ATRIBUTO_DA_GRAVACAO, Gravacao(chave(uniq), agora))
 
 
 def gravar_parar(dono: object) -> list[dict[str, Any]]:
-    """Para de ouvir e entrega o que ouviu."""
     g = getattr(dono, _ATRIBUTO_DA_GRAVACAO, None)
     if dono is not None:
         setattr(dono, _ATRIBUTO_DA_GRAVACAO, None)
@@ -554,7 +504,6 @@ def gravar_parar(dono: object) -> list[dict[str, Any]]:
 
 
 def gravar_estado(dono: object) -> tuple[bool, list[dict[str, Any]]]:
-    """``(ouvindo, passos até agora)``; uma gravação que se encerrou sozinha diz ``False``."""
     g = getattr(dono, _ATRIBUTO_DA_GRAVACAO, None)
     if not isinstance(g, Gravacao):
         return False, []
@@ -562,9 +511,7 @@ def gravar_estado(dono: object) -> tuple[bool, list[dict[str, Any]]]:
 
 
 class Teste:
-    """Uma sequência tocada uma vez, sem estar no perfil (o «Tocar para ouvir»)."""
-
-    __slots__ = ("alvo", "desde", "proximo", "segurando", "seq")  # (noqa-acento)
+    __slots__ = ("alvo", "desde", "proximo", "segurando", "seq")
 
     def __init__(self, alvo: str, seq: Sequencia, agora: float) -> None:
         self.alvo, self.seq, self.desde = alvo, seq, agora
@@ -573,7 +520,6 @@ class Teste:
 
 
 def tocar_agora(dono: object, uniq: object, sequencia: object, agora: float) -> None:
-    """Toca ``sequencia`` uma vez no pad virtual de ``uniq`` (ou do primeiro que o laço atender)."""
     if dono is None:
         return
     seq = pronta_para_tocar(sequencia)
@@ -595,7 +541,6 @@ def definir_ativo(
     mesa: Ativacao | None,
     por_peca: Mapping[str, Ativacao | None] | None = None,
 ) -> None:
-    """Guarda o modo ATIVO no dono (o ``StateStore``), e solta tudo o que estava preso."""
     if dono is None:
         return
     setattr(dono, _ATRIBUTO_DA_MESA, mesa)
@@ -605,12 +550,10 @@ def definir_ativo(
 
 
 def chave(uniq: object) -> str:
-    """A identidade do controle: só os hex, em minúsculas (a mesma do roteador de movimento)."""
     return "".join(c for c in str(uniq or "").lower() if c in "0123456789abcdef")
 
 
 def da_peca(dono: object, uniq: object) -> Ativacao | None:
-    """O modo que vale para o controle ``uniq`` AGORA, ou ``None``."""
     mapa = getattr(dono, _ATRIBUTO_POR_PECA, None)
     if isinstance(mapa, Mapping) and uniq:
         k = chave(uniq)
@@ -622,8 +565,6 @@ def da_peca(dono: object, uniq: object) -> Ativacao | None:
 
 
 def alguma(dono: object) -> bool:
-    """Algum controle tem modo neste perfil, ou o gesto do ``trocar_com`` dos analógicos que
-    lê os botões depois do modo? Custo de alguns ``getattr`` no tique."""
     from hefesto_dualsense4unix.core import curva_do_analogico
 
     if _gravando(dono) is not None or _testando(dono) is not None:
@@ -664,12 +605,6 @@ def traduzir(
     soltos: frozenset[str] = frozenset(),
     espaco: str = "",
 ) -> tuple[frozenset[str], int, int, frozenset[str]]:
-    """O tique do controle ``uniq`` pelo modo que vale para ele. Sem modo, passa intacto.
-
-    ``espaco`` separa quem lê o controle por um caminho próprio (a tabela de teclas lê os
-    botões antes da troca; o pad virtual, depois): cada um guarda o SEU estado. Fora do pad
-    virtual (``espaco`` não vazio) o código é um só para todos, e o repetir é um por botão.
-    """
     if not espaco:
         gravacao = _gravando(dono)
         if gravacao is not None and gravacao.serve(uniq):
@@ -704,7 +639,6 @@ def traduzir(
 
 
 def esquecer(dono: object, uniq: object = None, espaco: str | None = None) -> None:
-    """Solta o preso: de um controle (``uniq``) ou de todos, num ``espaco`` ou em todos."""
     if dono is None:
         return
     if uniq is None and espaco is None:
@@ -732,7 +666,6 @@ def esquecer(dono: object, uniq: object = None, espaco: str | None = None) -> No
 
 
 def preso(dono: object, uniq: object) -> bool:
-    """O controle ``uniq`` tem botão alternado, repetindo ou esperando? (testes e doctor)"""
     alvo = chave(uniq)
     return any(
         not estado.vazio() for (_, k), estado in _estados(dono).items() if k == alvo)
@@ -750,7 +683,7 @@ __all__ = [
     "REPETE_APOS_S",
     "REPETE_POR_SEGUNDO",
     "RITMOS",
-    "Ativacao",  # (noqa-acento)
+    "Ativacao",
     "AtivacaoDoControle",
     "Gravacao",
     "Sequencia",

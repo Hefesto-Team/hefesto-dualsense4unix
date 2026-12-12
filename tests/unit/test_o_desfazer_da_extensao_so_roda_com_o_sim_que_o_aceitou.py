@@ -1,21 +1,3 @@
-"""O desfazer da extensão só roda com o «sim» que o aceitou.
-
-Sprint O-DESFAZER-DA-EXTENSAO-SO-RODA-COM-O-SIM-QUE-O-ACEITOU-01. Medido em 29/11/2026: o
-``remover`` rodava o ``desfazer`` do manifesto fora da caixa só porque o ``preparo_aceito`` não
-estava vazio, o «sim» do ligar não o mostrava e a versão nova que trocava só o ``desfazer``
-atualizava sem pedir o «sim» de novo. A cura: a frase do «sim» diz os dois comandos, a entrada
-guarda o ``desfazer_aceito`` no mesmo «sim» e o ``remover`` só roda o desfazer igual ao aceito.
-Tudo num lar de mentira, com extensão de mentira e um comando de mentira que grava se rodou.
-
-MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
-
-- o ``manifesto.desfazer != entrada.desfazer_aceito`` tirado do ``_o_desfazer_da_remocao``
-  reprova ``test_o_desfazer_diferente_do_aceito_nao_roda_e_o_remover_diz_a_frase`` e
-  ``test_registro_antigo_sem_o_campo_nao_roda``;
-- o ``desfazer`` tirado do ``_preparo_novo`` reprova
-  ``test_a_versao_que_troca_so_o_desfazer_pede_o_sim_de_novo``;
-- o ``desfazer`` tirado do ``frase_do_preparo`` reprova ``test_a_frase_do_sim_cita_o_desfazer``.
-"""
 from __future__ import annotations
 
 import json
@@ -64,11 +46,11 @@ def _fonte(base: Path, versao: str = "0.1.0", script: str = "desfaz.sh") -> Path
     return pasta
 
 
-def _entrada(lar: Lugares) -> Any:  # noqa: F811
+def _entrada(lar: Lugares) -> Any:
     return ler_registro(lar.registro)["exemplo"]
 
 
-def test_a_frase_do_sim_cita_o_desfazer(lar: Lugares, tmp_path: Path) -> None:  # noqa: F811
+def test_a_frase_do_sim_cita_o_desfazer(lar: Lugares, tmp_path: Path) -> None:
     instalar(str(_fonte(tmp_path)), lugares=lar)
     manifesto = manifesto_instalado("exemplo", lugares=lar)
     assert frase_do_preparo(manifesto) == (
@@ -80,13 +62,13 @@ def test_a_frase_do_sim_cita_o_desfazer(lar: Lugares, tmp_path: Path) -> None:  
 
 
 def test_a_linha_de_comando_mostra_o_desfazer_antes_do_sim(
-        lar: Lugares, tmp_path: Path) -> None:  # noqa: F811
+        lar: Lugares, tmp_path: Path) -> None:
     instalar(str(_fonte(tmp_path)), lugares=lar)
     saida = CliRunner().invoke(cmd_mod.app, ["ligar", "exemplo"], input="n\n").output
     assert "ao ser removida, `sh desfaz.sh`" in saida, saida
 
 
-def test_o_sim_grava_o_desfazer_aceito(lar: Lugares, tmp_path: Path) -> None:  # noqa: F811
+def test_o_sim_grava_o_desfazer_aceito(lar: Lugares, tmp_path: Path) -> None:
     instalar(str(_fonte(tmp_path)), lugares=lar)
     assert _entrada(lar).desfazer_aceito == []
     _ligar(lar)
@@ -94,7 +76,7 @@ def test_o_sim_grava_o_desfazer_aceito(lar: Lugares, tmp_path: Path) -> None:  #
 
 
 def test_a_versao_que_troca_so_o_desfazer_pede_o_sim_de_novo(
-        lar: Lugares, tmp_path: Path) -> None:  # noqa: F811
+        lar: Lugares, tmp_path: Path) -> None:
     fonte = _fonte(tmp_path)
     instalar(str(fonte), lugares=lar)
     _ligar(lar)
@@ -110,7 +92,7 @@ def test_a_versao_que_troca_so_o_desfazer_pede_o_sim_de_novo(
     assert _entrada(lar).desfazer_aceito == ["sh", "outro.sh"]
 
 
-def test_o_desfazer_aceito_roda_na_remocao(lar: Lugares, tmp_path: Path) -> None:  # noqa: F811
+def test_o_desfazer_aceito_roda_na_remocao(lar: Lugares, tmp_path: Path) -> None:
     instalar(str(_fonte(tmp_path)), lugares=lar)
     _ligar(lar)
     dito: list[str] = []
@@ -120,7 +102,7 @@ def test_o_desfazer_aceito_roda_na_remocao(lar: Lugares, tmp_path: Path) -> None
 
 
 def test_o_desfazer_diferente_do_aceito_nao_roda_e_o_remover_diz_a_frase(
-        lar: Lugares, tmp_path: Path) -> None:  # noqa: F811
+        lar: Lugares, tmp_path: Path) -> None:
     instalar(str(_fonte(tmp_path)), lugares=lar)
     _ligar(lar)
     registro = ler_registro(lar.registro)
@@ -136,7 +118,7 @@ def test_o_desfazer_diferente_do_aceito_nao_roda_e_o_remover_diz_a_frase(
                for linha in ler_o_diario_da_extensao("exemplo", lugares=lar))
 
 
-def test_registro_antigo_sem_o_campo_nao_roda(lar: Lugares, tmp_path: Path) -> None:  # noqa: F811
+def test_registro_antigo_sem_o_campo_nao_roda(lar: Lugares, tmp_path: Path) -> None:
     instalar(str(_fonte(tmp_path)), lugares=lar)
     _ligar(lar)
     bruto = json.loads(lar.registro.read_text(encoding="utf-8"))

@@ -1,4 +1,3 @@
-"""Monta uma aba a partir do esqueleto VALIDADO da Jogar + o miolo dado."""
 import base64, csv, functools, hashlib, html, pathlib, re
 from collections.abc import Sequence
 from html.parser import HTMLParser
@@ -27,8 +26,6 @@ _CABECA = re.compile(r"<head[^>]*>")
 
 
 class _Manipuladores(HTMLParser):
-    """Os atributos ``on…`` de cada marca da página, já sem as entidades."""
-
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.valores: list[str] = []
@@ -38,7 +35,6 @@ class _Manipuladores(HTMLParser):
 
 
 def manipuladores_da_pagina(doc: str) -> list[str]:
-    """Os textos dos atributos ``on…`` que a página traz, sem repetir, na ordem em que vêm."""
     leitor = _Manipuladores()
     leitor.feed(doc)
     leitor.close()
@@ -50,12 +46,6 @@ def hash_da_csp(texto: str) -> str:
 
 
 def csp_da_pagina(doc: str) -> str:
-    """A CSP da página publicada: sem rede (``default-src`` e ``connect-src`` fechados), imagem só
-    ``data:``, fonte do disco, e o ``script-src-attr`` fechado a não ser pelos textos dos
-    manipuladores que a página mesma traz, por hash (o ``<img onerror>`` que um bloco pinta
-    não bate com hash nenhum). O ``script-src`` fica ``'unsafe-inline'`` de propósito: o ``srcdoc``
-    da página da extensão herda a política do documento de cima, e um ``script-src`` por hash ou
-    nonce calaria o roteiro da própria extensão (medido em 28/11/2026 no WebKit 2.52)."""
     from hefesto_dualsense4unix.interface.desenho_da_experimental import MANIPULADORES_DA_PINTURA
     hashes = [hash_da_csp(m) for m in dict.fromkeys(
         [*manipuladores_da_pagina(doc), *MANIPULADORES_DA_PINTURA])]
@@ -67,9 +57,6 @@ def csp_da_pagina(doc: str) -> str:
 
 
 def com_a_csp(doc: str) -> str:
-    """O documento com a CSP numa ``<meta>`` logo depois do ``charset`` (a política só vale para o
-    que vem depois da marca), ou do ``<head>`` se o ``charset`` faltar; levanta se já houver uma
-    ou faltar o ``<head>``."""
     if f'id="{ID_DA_CSP}"' in doc:
         raise SystemExit("ERRO: a CSP já está nesta página; a CSP entra uma vez só")
     achou = _CHARSET.search(doc) or _CABECA.search(doc)
@@ -81,8 +68,6 @@ def com_a_csp(doc: str) -> str:
 
 
 def com_a_base(doc: str) -> str:
-    """O documento com a base comum e a CSP, postas UMA vez; levanta se a base já estiver lá ou
-    faltar âncora."""
     if 'id="base-comum"' in doc:
         raise SystemExit("ERRO: a base comum já está nesta página; a base entra uma vez só")
     if doc.count("</head>") != 1 or doc.count("</body>") != 1:
@@ -97,7 +82,6 @@ MARCA_DA_LOGO = '<div class="logo"><!--LOGO--></div>'
 
 
 def _logo_em_linha(x: str) -> str:
-    """O SVG da marca, pronto para viver dentro do HTML."""
     x = re.sub(r"<\?xml[^>]*\?>\s*", "", x).strip()
     return re.sub(r'<svg width="\d+" height="\d+"', '<svg width="40" height="40"',
                   x, count=1)
@@ -120,7 +104,6 @@ PAGINAS_QUE_SAIRAM: dict[str, str] = {"02-controles.html": "01-jogar.html"}
 
 
 def as_abas_do_produto() -> list[str]:
-    """As páginas que o produto abre, em ordem de nome: as de `ABAS`, e nunca o que a pasta tem."""
     return sorted(f"{a}.html" for _, a in ABAS)
 
 from hefesto_dualsense4unix.core.led_control import (  # noqa: E402
@@ -142,14 +125,12 @@ DADOS_DO_REPO = onde.RAIZ / "docs/data"
 
 @functools.cache
 def _nomes_das_pecas() -> dict[str, str]:
-    """Os nomes das peças do `pecas-do-dualsense.csv`, lidos na primeira consulta."""
     linhas = [x for x in (ler_arquivo_do_repo("docs/data/pecas-do-dualsense.csv") or "").splitlines()
               if not x.startswith("#")]
     return {p["glifo"]: p["nome"] for p in csv.DictReader(linhas) if p["glifo"] != "-"}
 
 
 def nome_do_glifo(nome: str) -> str:
-    """Como a peça se chama na tela, e RECUSA o glifo que o CSV não conhece."""
     nomes = _nomes_das_pecas()
     if nome not in nomes:
         raise SystemExit(
@@ -187,24 +168,11 @@ TRAVESSAO = "—"
 
 
 def numero_do_jogador(n: Any) -> str:
-    """O número do jogador COM ENDEREÇO: o `<span>` que o tique repinta com o do daemon.
-
-    Um lugar só: a 02 (cabeçalho e tira), a 06 (`.nav-rot`) e a Calibrar o chamam, e o endereço
-    não ganha uma segunda grafia. O alvo é `html` de propósito: com `texto`, o molde do lugar
-    vazio cairia no travessão e a tira diria «P— • — • —».
-    """
     return f'<span data-campo="jogador" data-hef-alvo="html">{n}</span>'
 
 
 def dono_na_linha(nomes: dict[str, str], uniq: str, jogador: Any, plastico: str | None = None,
                   *, em_html: bool = False) -> str:
-    """Quem joga com o controle: o nome que o usuário deu a ele, ou o que a linha ainda não diz.
-
-    A REGRA É UMA SÓ, e mora aqui (D-2909-O-CARTAO-DIZ-QUEM-JOGA): sem nome, a 08 passa a cor
-    `plastico` da mesa e diz a cor ou o modelo (D-2610-O-CONTROLE-SEM-NOME-SE-CHAMA-PELA-COR); a 02
-    e a Calibrar, que já dizem a cor, não a passam e dizem «P N». `nomes` vem do `Alias` do BlueZ.
-    Com `em_html`, o nome sai ESCAPADO (é texto de quem usa) e o número leva o `numero_do_jogador`.
-    """
     nome = nomes.get(str(norm_mac(str(uniq or "")) or "").upper(), "") or nome_sem_dono(plastico)
     if nome:
         return html.escape(nome) if em_html else nome
@@ -214,13 +182,6 @@ def dono_na_linha(nomes: dict[str, str], uniq: str, jogador: Any, plastico: str 
 
 
 def quem_joga_com_o_numero(nomes: dict[str, str], uniq: str, jogador: Any) -> str:
-    """Para quem não tem lâmpadas (a Calibrar): `<nome> • P<n>`, ou só `P<n>` sem nome.
-
-    Sai da MESMA regra de `dono_na_linha`; aqui o número fica ao lado do nome, e não no lugar dele.
-    O nome e o número vão em dois `span` colados (`quem-nome` e `quem-num`): o cartão da Calibrar
-    é de uma linha só, e quem ganha a reticência é o NOME, com ele inteiro no `title`; o «• P<n>»
-    não encolhe. Num texto só, o corte comia o número já com um nome de 13 letras.
-    """
     quem = dono_na_linha(nomes, uniq, jogador, em_html=True)
     numero = dono_na_linha({}, uniq, jogador, em_html=True)
     if quem in ("", numero):
@@ -230,21 +191,10 @@ def quem_joga_com_o_numero(nomes: dict[str, str], uniq: str, jogador: Any) -> st
 
 
 def partes_do_modelo(c: dict[str, Any]) -> list[str]:
-    """As partes TEXTO da linha «Modelo» (04 e 05): `Pn`, o nome que o usuário deu, o modelo e a via.
-
-    A ordem é UMA e mora aqui: o gerador a junta com o `SEPARADOR`, e os pacotes das duas abas a
-    juntam com « • » no que o piloto pinta. Sem nome (`dono` vazio ou ausente) a parte some, e a
-    linha fica como era: nunca «P1 • P1».
-    """
     return [p for p in (f'P{c["jogador"]}', str(c.get("dono") or ""), c["nome"], c["via"]) if p]
 
 
 def rotulo(c: dict[str, Any], forma: str = "completa") -> str:
-    """O rótulo de um controle, e ele tem UMA ordem só.
-
-    Todo texto sai escapado (o nome é livre: quem usa o escreve); marcação é só o separador e, na
-    forma «peca», o `quem` que o gerador monta e o endereço que `campos` pede para o nome e a via.
-    """
     def texto(*partes: Any) -> list[str]:
         return [html.escape(str(p), quote=False) for p in partes if p]
 
@@ -286,12 +236,10 @@ TOM_DA_CASA = {
 
 
 def tom_da_casa(hexa: str) -> str:
-    """O hex cru do produto, no tom da casa. Desconhecido volta como veio."""
     return TOM_DA_CASA.get(hexa.upper(), hexa)
 
 
 def cor_da_zona(colorway: str, zona: str = "casca-solida") -> str:
-    """A cor de uma zona daquele modelo, LIDA do que o gerador escreveu no SVG."""
     m = re.search(rf'svg\[data-colorway="{re.escape(colorway)}"\]\{{([^}}]*)\}}', DS)
     if not m:
         raise SystemExit(f"ERRO: colorway '{colorway}' não existe no SVG gerado. "
@@ -304,43 +252,10 @@ def cor_da_zona(colorway: str, zona: str = "casca-solida") -> str:
 
 
 def o_desenho_conhece(colorway: str) -> bool:
-    """A folha das cores tem regra para este modelo?"""
     return bool(re.search(rf'svg\[data-colorway="{re.escape(colorway)}"\]', DS))
 
 
 def cor_de_css(colorway: str, zona: str = "casca-solida") -> str:
-    """A cor daquele modelo QUE UM CAMPO DE COR CSS ACEITA — ou `""`.
-
-    O DEFEITO QUE A FUNÇÃO CURA, achado pelos DOIS auditores da leva de 03/09/2026 e
-    medido no WebKit desta máquina: **oito dos vinte e oito modelos do mapa**
-    (Grey Camouflage, Chroma Teal, Chroma Indigo, Chroma Pearl, Ghost of Yōtei,
-    Marathon, Genshin Impact e 007 First Light) não têm hexa amostrado, e
-    :func:`cor_da_zona` devolve para eles ``url(#hachura-sem-hex)`` — uma
-    referência a `<pattern>`, que pinta um `fill` de SVG e **não é uma cor**.
-
-    Esse valor viajava até a PELE do cartão, onde o alvo `cor` do piloto faz
-    ``el.style.color = v``. O CSSOM **recusa em silêncio** o que não é cor, e o
-    que ficava na tela era o que já estava lá: o ``#ae335a`` do MOCKUP, cravado
-    no HTML congelado. Resultado: com um Grey Camouflage na mesa, o desenho
-    dizia `grey-camouflage` e a pele três centímetros ao lado dizia Cosmic Red.
-
-    **É a queixa de uso literal, com os donos trocados** — *"os svgs mudam de
-    acordo com o controle identificado (…) isso tá errado"* —, e é pior do que
-    não pintar: não pintar é uma lacuna, pintar OUTRO MODELO é uma afirmação
-    falsa. São 8 de 28, 29% do mapa.
-
-    O `""` É A REGRA DE PRODUTO, e não zelo: *campo sem informação não mostra nada*. O
-    alvo `cor` com valor vazio APAGA a declaração em linha, e a pele cai no
-    neutro da folha — um controle sem cor de plástico, que é o honesto quando a
-    amostragem não existe. O DESENHO continua certo: o `data-colorway` recebe o
-    slug pelo alvo `atributo`, e o `<pattern>` pinta a hachura no SVG, que é o
-    contexto em que ele VALE.
-
-    NÃO HÁ TABELA NOVA AQUI: a lista dos oito não se digita. O discriminador é
-    a FORMA do valor — quem não começa por `#` não é cor —, e por isso ele
-    continua certo no dia em que o mapa amostrar mais um modelo ou em que nascer
-    um gradiente novo.
-    """
     try:
         valor = str(cor_da_zona(colorway, zona)).strip()
     except BaseException:
@@ -358,7 +273,6 @@ RESPIRO_DO_ROTULO = 12
 
 
 def larg_rotulos(aba: str, com_glifo: bool = False) -> int:
-    """A largura da coluna de rótulos daquela aba."""
     if aba not in MAIOR_ROTULO:
         raise SystemExit(f"ERRO: não sei o maior rótulo de {aba!r}. Meça antes de "
                          f"usar: um número chutado aqui corta ou quebra a palavra.")
@@ -376,22 +290,11 @@ ROTULO_DA_FITA = "Selecionar:"
 
 
 def cabe_o_todos(mesa: Sequence[Any] | None = None) -> bool:
-    """Se o chip `Todos` entra na fita: só com MAIS DE UM controle na mesa.
-
-    `None` cai nos `CONECTADOS` do desenho, que é o mesmo padrão de `fita()`.
-
-    O TIPO É `Sequence`, E NÃO `list[dict]`, porque a regra é sobre a CONTAGEM e
-    só sobre a contagem. Quem pergunta nem sempre tem itens de mesa à mão — o
-    `jogar_vivo._indice_na_fita` tem as CHAVES de remontagem, uma por controle —
-    e obrigá-lo a forjar dicionários vazios só para caber na anotação seria a
-    régua mentindo sobre o que precisa.
-    """
     return len(CONECTADOS if mesa is None else mesa) > 1
 
 
 def escolha_da_fita(ativo: str,
                     mesa: list[dict[str, Any]] | None = None) -> tuple[bool, str]:
-    """Se o `Todos` entra, e QUEM fica marcado. Devolve `(mostra, ativo)`."""
     lista = CONECTADOS if mesa is None else mesa
     if cabe_o_todos(lista):
         return True, ativo
@@ -402,17 +305,6 @@ def escolha_da_fita(ativo: str,
 
 def acesos_da_fita(ativo: str, mesa: list[dict[str, Any]] | None = None, *,
                    escolhe: bool = True) -> frozenset[str]:
-    """Os chips que acendem na fita: o `pref` de cada um, e `"todos"` quando o `Todos` acende.
-
-    O chip aceso é quem está ESCOLHIDO (O-SELECIONAR-ACENDE-QUEM-ESTA-ESCOLHIDO-01,
-    pedido de 29/09/2026): um controle escolhido acende só ele; o `Todos` escolhe
-    os quatro e acende os quatro com ele; numa aba que não escolhe (`escolhe=False`),
-    o ajuste vale para todos, e todos nascem acesos, qualquer que seja o `ativo` que o
-    piloto mande. Com um controle só não há `Todos`, e o único acende.
-
-    É a ÚNICA pergunta: o `fita()` e os escritores das abas 06 e 09 a fazem, e nenhum
-    escreve `on` por conta própria.
-    """
     lista = CONECTADOS if mesa is None else mesa
     prefs = frozenset(str(c["pref"]) for c in lista)
     mostra_todos, ativo = escolha_da_fita(ativo, lista)
@@ -422,8 +314,6 @@ def acesos_da_fita(ativo: str, mesa: list[dict[str, Any]] | None = None, *,
     return frozenset({ativo})
 
 
-TAG_DO_CHIP = "label"
-
 CAMPO_DA_FITA = "fita-chips"
 
 
@@ -432,7 +322,6 @@ ABAS_QUE_ESCOLHEM: frozenset[str] = frozenset({
 
 
 def a_fita_escolhe(pagina: str) -> bool:
-    """Se a fita daquela aba ESCOLHE controle, ou é só leitura."""
     nome = pagina[:-5] if pagina.endswith(".html") else pagina
     conhecidas = {a for _, a in ABAS} | set(FORA_DA_TIRA)
     if nome not in conhecidas:
@@ -453,42 +342,16 @@ ABAS_SEM_A_FITA: frozenset[str] = frozenset(a for _, a in ABAS) | frozenset(FORA
 
 
 def _endereco_do_chip(pref: str, inerte: bool) -> str:
-    """O que faz o chip CLICAR — e o vazio que o mantém honesto quando não deve."""
     if inerte:
         return ""
     return (f' data-gesto="{GESTO_DA_FITA}" data-pref="{pref}"'
             f' data-controle=""')
 
 
-MODO_AUTOMATICO = "automatico"  # (noqa-acento)
+MODO_AUTOMATICO = "automatico"
 MODO_PERSONALIZADO = "personalizado"
 ROTULO_DO_MODO = {MODO_AUTOMATICO: "Modo automático",
                   MODO_PERSONALIZADO: "Modo personalizado"}
-
-CSS_DO_PAR_DE_MODOS = """
-  .par-modo{margin-left:auto;display:inline-grid;grid-template-columns:1fr 1fr;gap:6px}
-  .par-modo button{height:22px;padding:0 10px;border-radius:6px;font-family:inherit;
-    font-size:11.5px;cursor:pointer;border:1px solid var(--linha);background:transparent;
-    color:var(--texto-suave);white-space:nowrap}
-  .par-modo button:hover:not(.on){border-color:var(--comment);color:var(--fg)}
-  .par-modo button.on{border-color:var(--purple);background:var(--sel-bg);color:var(--fg);
-    font-weight:600;cursor:default}
-"""
-
-
-def par_de_modos(gesto: str, modo: str) -> str:
-    """Os dois botões do modo da aba, com o `modo` aceso (o gesto leva o `data-modo`)."""
-    botoes = []
-    for chave, rot in ROTULO_DO_MODO.items():
-        aceso = chave == modo
-        classe = ' class="on"' if aceso else ""
-        botoes.append(
-            f'<button{classe} data-gesto="{gesto}" data-modo="{chave}"'
-            f' data-campo="{gesto}-{chave}" data-hef-alvo="classe"'
-            f' data-hef-atributo="aria-pressed"'
-            f' aria-pressed="{str(aceso).lower()}">{rot}</button>')
-    return ('<span class="par-modo" role="group" aria-label="Modo da aba">'
-            + "".join(botoes) + "</span>")
 
 
 DICA_DO_MODO_AUTO = "O jogo decide; o estilo do perfil ajusta o resto"
@@ -496,14 +359,6 @@ DICA_DO_MODO_AUTO = "O jogo decide; o estilo do perfil ajusta o resto"
 
 def modo_auto(gesto: str, ligado: bool = False, governa: str = "",
               dica: str = DICA_DO_MODO_AUTO) -> str:
-    """O Modo automático como UM botão (A-BASE-COMUM-DAS-ABAS-01, 13/10/2026).
-
-    Ligado (`aria-pressed="true"`), o botão fica ciano e a área que o `governa` (um seletor
-    CSS) esmaece e para de aceitar clique — a base comum faz isso pelo `aria-pressed`, no desenho
-    e no produto. O clique alterna os dois modos no MESMO gesto de hoje (`data-modo` leva o
-    que o clique PEDE, e a base o mantém no sentido contrário do estado).
-    O campo é o do botão «automático» do par antigo, e o piloto o pinta pelo `aria-pressed`.
-    """
     pedido = MODO_PERSONALIZADO if ligado else MODO_AUTOMATICO
     alvo = f' data-governa="{html.escape(governa, quote=True)}"' if governa else ""
     return (f'<button class="modo-auto" type="button" data-gesto="{gesto}"'
@@ -534,9 +389,6 @@ CSS_DO_MODO_DA_EXTENSAO = (
 
 
 def vaga_da_extensao(gesto: str, governa: str = "") -> str:
-    """A vaga do modo que uma extensão traz, irmã do Modo automático: vazia (nenhum botão no DOM)
-    até o pacote a encher com o botão de uma extensão ligada que o pede. Aceso, esmaece a mesma
-    área que o automático governa."""
     campo = f"{gesto}-{CAMPO_DA_EXTENSAO}"
     esmaece = (
         f'body:has([data-campo="{campo}"] .modo-ext[aria-pressed="true"]) :is({governa})'
@@ -546,15 +398,12 @@ def vaga_da_extensao(gesto: str, governa: str = "") -> str:
 
 
 def modos_da_aba(aba: str) -> tuple[dict[str, Any], ...]:
-    """Os modos que as extensões ligadas trazem para a aba ``aba`` (``"02"``…``"10"``)."""
     from hefesto_dualsense4unix.mods.manifesto import modos_pedidos
 
     return tuple(m for m in modos_pedidos() if aba in m["abas"])
 
 
 def modo_na_tela(modo: str, aba: str) -> str:
-    """O modo que a aba pinta: o de uma extensão que não está ligada (ou não pede esta aba) vale
-    como o Personalizado, sem apagar a escolha do perfil."""
     from hefesto_dualsense4unix.profiles.schema import extensao_do_modo
 
     if extensao_do_modo(modo) is None:
@@ -563,13 +412,11 @@ def modo_na_tela(modo: str, aba: str) -> str:
 
 
 def pedido_da_aba(pedido: str, aba: str) -> bool:
-    """O ``data-modo`` do clique é um dos modos da aba agora."""
     return pedido in (MODO_AUTOMATICO, MODO_PERSONALIZADO) or any(
         m["valor"] == pedido for m in modos_da_aba(aba))
 
 
 def rotulo_do_modo(pedido: str, aba: str) -> str:
-    """O nome do modo pedido, para o recado do gesto."""
     for m in modos_da_aba(aba):
         if m["valor"] == pedido:
             return str(m["rotulo"])
@@ -577,8 +424,6 @@ def rotulo_do_modo(pedido: str, aba: str) -> str:
 
 
 def modos_da_extensao(gesto: str, aba: str, modo: str) -> str:
-    """O botão de cada modo que uma extensão ligada traz para a aba, com o `modo` da seção aceso.
-    O clique pede o modo apagado e, aceso, o Personalizado (os dois botões apagados)."""
     botoes = []
     for m in modos_da_aba(aba):
         aceso = m["valor"] == modo
@@ -593,12 +438,10 @@ def modos_da_extensao(gesto: str, aba: str, modo: str) -> str:
 
 
 def campo_da_extensao(gesto: str, aba: str, modo: str) -> dict[str, str]:
-    """O campo que enche a vaga da extensão: vazio sem extensão ligada que peça a aba."""
     return {f"{gesto}-{CAMPO_DA_EXTENSAO}": modos_da_extensao(gesto, aba, modo)}
 
 
 def rotulo_do_chip(c: dict[str, Any]) -> str:
-    """O rótulo curto com a VIA marcada, para o chip da fita."""
     texto = rotulo(c, "curta")
     via = html.escape(str(c.get("via") or ""), quote=False)
     if via and texto.endswith(via):
@@ -611,61 +454,6 @@ CAMADA_DA_FITA_NO_NATIVO = '<span class="so-no-nativo"></span>'
 
 def fita(ativo: str = "todos", inerte: bool = False,
          mesa: list[dict[str, Any]] | None = None) -> str:
-    """Os chips da fita, um por controle da mesa, gerados.
-
-    ANTES ELES ERAM DOIS, DIGITADOS NO `topo.html` — dois `<span>` com o texto e
-    a cor escritos à mão (`c-red`, `c-blue`), e uma classe de cor por modelo. Com
-    quatro na mesa isso vira quatro classes; com os 28 do CSV, vinte e oito. A
-    cor sai do desenho, e o chip sai da mesa.
-
-    `ativo`: "todos" ou o `pref` de um controle. `inerte`: a aba não ajusta por
-    controle e vale para todos, então todos os chips nascem acesos e a fita não
-    tem balão (`acesos_da_fita`).
-
-    `mesa`: OS CONTROLES DE VERDADE, quando quem chama os tem. O padrão `None`
-    usa os `CONECTADOS` do mockup, e é por isso que as dez páginas geradas saem
-    byte a byte iguais ao que o usuário aprovou — o desenho não mudou.
-
-    ELE PRECISOU EXISTIR, e o defeito estava na tela em 01/09/2026: com UM
-    controle no cabo, o piloto pintava o card certo (`Starlight Blue · USB`) e o
-    topo certo (`1 controle: 1 USB · 0 BT`), mas a fita continuava mostrando
-    `P1 · Cosmic Red · USB` e `P2 · Starlight Blue · BT` — os dois do mockup. O
-    controle do usuário aparecia na fita como P2 NO RÁDIO enquanto estava no cabo.
-
-    É a quarta vez que este defeito aparece nesta casa, e sempre com a mesma
-    forma: **uma frase que nomeia um controle que não está na mesa**. As outras
-    três foram o botão de jogador da Iluminação, o primário da Navegação e o
-    censo da Conexões.
-
-    **E ELE VOLTOU EM 02/09/2026, por defeitos que moram AQUI.** A queixa foi
-    que o controle identificado estava errado em todas as abas. Medido
-    com os dois controles do usuário na mesa (um `usb`, um `bt`), o daemon
-    respondendo em 1 ms:
-
-        identidade_de()  →  "White"  ·  "BT"     ← certo, e o card já mostrava
-        a FITA mostrava  →  "P1 • Cosmic Red • USB"  ·  "P2 • Starlight Blue • BT"
-
-    Os dois defeitos de CONTEÚDO, e os dois são desta função (o terceiro, que é
-    de REPINTURA, está na nota do `return` lá embaixo):
-
-    1. **O NOME VINHA DE `c["nome"]`**, que na mesa viva é o nome do PLÁSTICO
-       (`mesa_viva.mesa_do_estado`) — e vale `"Não sei"` quando a cor não foi
-       lida. Quem sabe nomear um controle é `pacotes.identidade_de`, e a ordem
-       dele é *o que O usuário nomeou > o modelo decodificado > o transporte só*,
-       NUNCA a posição. Agora é ele quem responde.
-    2. **A COR NÃO LIDA DERRUBAVA A FITA INTEIRA.** `cor_da_zona("")` levanta
-       `SystemExit` — e no rádio a cor do plástico NUNCA chega (o mapa diz:
-       `identidade.cor_do_aparelho`, `radio_aciona = não`). Com um controle no
-       BT, a fita viva morria a cada tique e a tela ficava com os dois chips do
-       mockup para sempre. Sem cor lida o chip perde a borda colorida — é a
-       regra de produto: se não está mostrando agora, não há informação para mostrar no
-       produto. (O `title` que dizia por quê saiu em 13/09/2026: ver o laço.)
-
-    O TEXTO DO CHIP SAI DE `rotulo(c, "curta")`, e não de um f-string próprio:
-    a gramática do rótulo já tinha dono, e ter uma segunda cópia aqui é
-    exatamente a cicatriz das *"cinco gramáticas na mesma janela"* que aquela
-    função nasceu para fechar.
-    """
     balao = ("" if inerte else
              ' title="O que você mudar nesta aba vai para o controle escolhido aqui."')
     lista = CONECTADOS if mesa is None else mesa
@@ -698,36 +486,12 @@ def fita(ativo: str = "todos", inerte: bool = False,
 
 
 def identidade_do_chip(c: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
-    """Como este controle se chama no chip — pelo DONO, nunca por leitura nova.
-
-    Delega a `pacotes.identidade_de`, que é o dono desde a ROTA-A (02/09/2026) e
-    já acerta: *o que O usuário nomeou > o modelo decodificado > o transporte só*, e
-    NUNCA a posição — a posição foi o que fez o mesmo controle mudar de nome
-    quando o segundo entrou na mesa.
-
-    **A TRADUÇÃO DE UMA CHAVE, a única lógica daqui:** `identidade_de`
-    lê `transport` (o nome CRU do daemon) e o item da mesa guarda o mesmo fato
-    como `transporte` (`mesa_viva.mesa_do_estado:328`). Sem esta linha o último
-    degrau da ordem — «o transporte sozinho» — cai no travessão, e o controle
-    do rádio aparece como `P2 • — • BT` quando podia dizer `P2 • BT • BT`.
-    O certo é `identidade_de` aprender as duas grafias, ou a mesa publicar a do
-    daemon; enquanto isso não acontece, a tradução mora aqui, à vista.
-
-    O IMPORT É TARDIO de propósito: `pacotes/a04_iluminacao.py` importa `monta`,
-    e um import no topo fecharia o ciclo. Ele só acontece quando há mesa VIVA —
-    os dez geradores passam `mesa=None` e nunca chegam aqui.
-    """
     from hefesto_dualsense4unix.interface.pacotes import identidade_de
 
     return identidade_de({**c, "transport": c.get("transporte", "")}, mesa)
 
 
 def _degrau_do_transporte(c: dict[str, object]) -> str:
-    """O último degrau de `identidade_de`: o transporte sozinho, na palavra dele.
-
-    Existe para que a fita **pergunte** em vez de digitar. É a mesma leitura que
-    `pacotes/a02_controles.py:1353` faz para o cabeçalho do card.
-    """
     from hefesto_dualsense4unix.interface.pacotes import identidade_de
 
     return str(identidade_de({"transport": c.get("transporte", "")}) or "")
@@ -737,17 +501,11 @@ GLIFOS_QUE_FALTARAM: set[str] = set()
 
 
 def _glifo_vazio(titulo: str, tam: int) -> str:
-    """O glifo sem desenho, com o título: ocupa o mesmo lugar e a página segue de pé."""
     return (f'<svg class="gl" width="{tam}" height="{tam}" viewBox="0 0 32 32" '
             f'aria-hidden="true"><title>{html.escape(titulo)}</title></svg>')
 
 
 def glifo(nome: str, ativo: bool = False, tam: int = 24) -> str:
-    """Os mesmos SVGs de glifo que a aba Status usa — 27 peças, com versão acesa.
-
-    O SVG que a instalação não trouxe não derruba a página: sai o glifo vazio, com o título, e o
-    diário da interface diz qual arquivo faltou, uma vez por arquivo.
-    """
     titulo = nome_do_glifo(nome)
     arquivo = f"{nome}{'_active' if ativo else ''}.svg"
     arq = encontrar_glifo(arquivo)
@@ -782,7 +540,6 @@ CSS_LUZINHAS = """  .luzinhas{--led-apagado:#4a4f5c; --led-aceso:#e8ecf5;
 
 
 def luzinhas(jogador: int, extra: str = "") -> str:
-    """As cinco lâmpadas do indicador, no padrão CANÔNICO do produto."""
     acesas = "" if jogador == 0 else PADRAO_JOGADOR[jogador]
     saida = []
     for n in "12345":
@@ -849,13 +606,6 @@ NADA_A_DIZER = '<i class="nada"></i>'
 
 def botao_cinza(rotulo: str, campo: str, tom: str = "", razao: str = "",
                 extra: str = "") -> str:
-    """O botão que a tela JÁ SABE que vai recusar: cinza, com a razão na dica dele.
-
-    A RAZÃO É O `data-dica` DO PRÓPRIO BOTÃO (13/10/2026, A-BASE-COMUM-DAS-ABAS-01): o «?» ao
-    lado saiu das dez abas, e a dica da casa abre ao passar o mouse ou focar. O mesmo `campo` que
-    acende o cinza escreve a razão (`data-hef-razao` avisa o piloto), e sem razão o botão não
-    leva `data-dica` nenhum: o `title` dele volta a falar.
-    """
     if not campo:
         raise SystemExit(
             f"ERRO em botao_cinza({rotulo!r}): sem `campo` não há endereço, e "
@@ -870,7 +620,6 @@ def botao_cinza(rotulo: str, campo: str, tom: str = "", razao: str = "",
 
 
 def ressalva(campo: str, texto: str = "") -> str:
-    """A linha curta que explica um valor estranho — e só quando existe (D-02)."""
     if not campo:
         raise SystemExit(
             f"ERRO em ressalva({texto!r}): sem `campo` a linha nasce congelada "
@@ -883,7 +632,6 @@ _FOLHA = re.compile(r'<style id="cores-do-dualsense-folha">(.*?)</style>', re.S)
 
 
 def folha_das_cores() -> str:
-    """A folha dos **28 modelos inteira**, para quem põe mais de um desenho na"""
     m = _FOLHA.search(DS)
     if not m:
         raise SystemExit(
@@ -892,25 +640,7 @@ def folha_das_cores() -> str:
     return str(m.group(0))
 
 
-REALCE_PADRAO = "#ff79c6"
-
-
-def folha_de_realce(var: str = "--realce", padrao: str = REALCE_PADRAO) -> str:
-    """A regra CSS que faltava para `apertados=` — a peça inteira acesa."""
-    alvo = ":is(path,rect,circle,ellipse,polygon,line,polyline)"
-    return (
-        f"svg[data-colorway] g.marcada.marcada {alvo}"
-        f"{{fill:var({var},{padrao}) !important;"
-        f"stroke:var({var},{padrao}) !important}}\n"
-        f"svg[data-colorway] g.marcada.marcada"
-        f"{{color:var({var},{padrao}) !important}}\n"
-        f"svg[data-colorway] g.marcada.marcada .sem-tinta"
-        f"{{fill:none !important;stroke:none !important}}"
-    )
-
-
 def _so_o_colorway(x: str, colorway: str) -> str:
-    """Do `<style>` gerado, guarda só as regras DESTE modelo."""
     def _corta(m: Any) -> str:
         dentro = m.group(1)
         fica = [l for l in dentro.splitlines()
@@ -921,7 +651,6 @@ def _so_o_colorway(x: str, colorway: str) -> str:
 
 
 def _tira_grupo(x: str, gid: str, quem: str) -> str:
-    """Arranca o `<g id="{gid}">…</g>` inteiro, e RECUSA se a âncora sumiu."""
     alvo = f'<g id="{gid}"'
     if alvo not in x:
         raise SystemExit(f"ERRO em {quem}: o grupo <g id=\"{gid}\"> sumiu do "
@@ -986,7 +715,6 @@ def _forro(anel: str, pid: str, k: int) -> str:
 
 
 def vestido(x: str) -> str:
-    """O desenho com o forro de cada anel de peça por baixo do anel, e sem filtro de cor própria."""
     forro_do_corpo = ""
     for m in reversed(list(_PECA_DE_ZONA.finditer(x))):
         pid, ini = m.group(1), m.start()
@@ -1019,7 +747,6 @@ DS_VESTIDO = vestido(DS)
 
 
 def css_do_desenho_em_contorno(escopo: str) -> str:
-    """A pintura dos cartões da Gestão (`.ds-svg` do `topo.html` e a barra de luz) sob `escopo`."""
     regras = re.findall(r"^  (?:\[[^{]*\]\s*)?\.ds-svg[^{]*\{[^}]*\}", TOPO, flags=re.M)
     if not regras:
         raise SystemExit("ERRO em css_do_desenho_em_contorno: o topo.html perdeu as regras .ds-svg")
@@ -1031,33 +758,6 @@ def svg(pref: str, colorway: str, classes: str = "ds-svg",
         acesos: tuple[str, ...] = (), jogador: int | None = None,
         luz: str | None = None, apertados: tuple[str, ...] = (),
         lampadas: bool = True, folha: bool = True, todos_os_modelos: bool = False) -> str:
-    """O DualSense, na cor pedida.
-
-    `lampadas=False` arranca as cinco lâmpadas do jogador; `todos_os_modelos=True` não poda a folha.
-
-    `folha=False` arranca o `<style>` das cores do desenho, e é para quem já
-    publicou :func:`folha_das_cores` uma vez na página — ver a docstring de lá.
-    O `data-colorway` continua sendo escrito, que é o que faz a folha de cima
-    alcançar este desenho.
-
-    POR QUE ISSO É UM PARÂMETRO, e não uma regra de CSS. Decisão, 28/08:
-    **as lâmpadas do jogador SOMEM dos desenhos pequenos; ficam só nos grandes,
-    da Iluminação.** As lâmpadas medem 1,15 de 60 unidades do desenho — num cartão de
-    62px isso dá **1,06 × 0,36 px**, e na Navegação, com 111px, **1,90 × 0,64 px**.
-    Abaixo de um pixel de altura não há contraste que resolva: não é lâmpada
-    apagada, é lâmpada que não cabe.
-
-    E APAGAR NÃO ERA TIRAR. Foi o que a volta anterior fez na Jogar — deixou as
-    vinte no DOM, pintadas de `--border-forte`, e escreveu que as lâmpadas
-    continuavam apagadas, citando uma medição de 1,064 × 0,356 como razão para ficar.
-    O número era a razão para SAIR. Quem herda um desenho com o grupo lá dentro
-    volta a acendê-lo no dia em que precisar do número do jogador; o grupo fora
-    é o que não volta sozinho.
-
-    Quem PASSA `jogador=` está pedindo as lâmpadas acesas — pedir isso com
-    `lampadas=False` é contradição, e a função para a geração aqui em vez de deixar
-    a aba mentir.
-    """
     if jogador and not lampadas:
         raise SystemExit(f"ERRO em svg({pref!r}): jogador={jogador} acende as "
                          f"lâmpadas e lampadas=False as arranca — escolha um.")
@@ -1104,7 +804,6 @@ def svg(pref: str, colorway: str, classes: str = "ds-svg",
     return x
 
 def troca(t: str, arq: str, de: str, para: str) -> str:
-    """Substitui UMA vez e reprova se a âncora não existir mais."""
     if de not in t:
         raise SystemExit(f"ERRO em {arq}: a âncora sumiu do topo.html —\n  {de}")
     return t.replace(de, para, 1)
@@ -1141,10 +840,6 @@ CSS_DO_NATIVO = """
 
 
 def corpo_da_pagina(arq: str) -> str:
-    """A abertura do `<body>`. O ENDEREÇO `nativo` mora nas dez (o cabeçalho
-    comum, `pacotes.topo`, o escreve), e a classe `por-controle` só nas cinco
-    abas de `camada.ABAS_POR_CONTROLE` (a mesma lista que a recusa usa): é essa classe
-    que o CSS do Nativo usa para travar o que a aba grava. Quem pinta `body.nativo` é o piloto, a cada tique."""
     from hefesto_dualsense4unix.interface.pacotes.camada import ABAS_POR_CONTROLE
     classe = "por-controle" if f"{arq}.html" in ABAS_POR_CONTROLE else ""
     marca = f' class="{classe}"' if classe else ""
@@ -1154,10 +849,6 @@ def corpo_da_pagina(arq: str) -> str:
 
 def monta(arq: str, titulo_aba: str, miolo: str, css_extra: str = "",
           legenda: str = "") -> int:
-    """Grava a página. A `legenda` é só o que a página precisa trazer ao fim (o
-    que o produto endereça); a nota de revisão do desenho NÃO entra: a página que
-    se aprova é a que o produto instala, e a nota vai para a sessão dos desenhos
-    (a fonte é a constante `LEGENDA` do gerador de cada aba)."""
     t = TOPO
     t = t.replace("<title>Hefesto — aba JOGAR</title>",
                   f"<title>Hefesto — aba {titulo_aba.upper()}</title>")
@@ -1212,7 +903,6 @@ def monta(arq: str, titulo_aba: str, miolo: str, css_extra: str = "",
 
 
 def nome_sem_dono(plastico: str | None) -> str:
-    """O nome do controle sem nome dado: a cor do plástico, ou o modelo sem a cor; sem a linha, nada."""
     if plastico is None:
         return ""
     from hefesto_dualsense4unix.integrations.cor_do_plastico import MODELO_GENERICO

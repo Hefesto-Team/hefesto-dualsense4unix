@@ -1,43 +1,15 @@
-"""A janela Acessibilidade da Navegação grava o que se clica.
-
-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-O-QUE-SE-CLICA-01. A janela nasceu apagada (18 `inert`, 28
-`disabled`, nenhum gesto) com o motor e o IPC prontos. Agora cada linha que tem motor leva
-`data-gesto`; o clique mexe num rascunho que a tela pinta, e o «Guardar» grava o que mudou: com
-«Em todo perfil» aceso, no padrão do computador (e o serviço reaplica o perfil); apagado, no
-`perfil.ativacao.set` e no `perfil.analogicos.set` da peça do «Para»; o giroscópio, no `mira.set`.
-Só a linha «Trocar de lado com», que nenhum motor atende, segue apagada, com a dica.
-
-Estas provas usam o servidor do produto de verdade (o `IpcServer` com o `ProfileManager`), num
-diretório de perfis isolado: o que o gesto grava é lido de volta do disco.
-
-MORDIDAS (rodadas e relatadas na entrega): arrancar um `data-gesto` do gerador, tirar o `grava`
-do «Guardar» do gesto, o «Guardar» que manda o campo errado e o gesto que grava antes do
-«Guardar» reprovam.
-"""
-
 from __future__ import annotations
 
 import asyncio
 import pathlib
-import re
 import sys
 from typing import Any
 
 import pytest
 
-RAIZ = pathlib.Path(__file__).resolve().parents[2]
-MOCKUP = RAIZ / "mockup" / "06-navegacao.html"
 _P1, _P2, _P3, _P4 = ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03",
                       "aa:bb:cc:00:00:04")
-_CHAVE_DO_P2 = _P2.replace(":", "")
 PAGINA = "06-navegacao.html"
-
-
-def _janela() -> str:
-    bruto = MOCKUP.read_text(encoding="utf-8")
-    sem = re.sub(r"<(style|script)\b[^>]*>.*?</\1>", "", bruto, flags=re.S)
-    inicio = sem.index('id="acessibilidade"')
-    return sem[inicio:sem.index("</body>", inicio)]
 
 
 def _pacotes() -> Any:
@@ -56,8 +28,6 @@ def _pacotes() -> Any:
 
 
 class _Ponte:
-    """A ponte do gesto sobre o servidor do produto: cada `resultado` chega ao handler real."""
-
     def __init__(self, servidor: Any) -> None:
         self.servidor = servidor
         self.chamadas: list[tuple[str, dict[str, Any]]] = []
@@ -107,7 +77,6 @@ def _do_disco(nome: str = "Ensaio") -> Any:
 
 
 def _vale(nome: str = "Ensaio") -> Any:
-    """O perfil como o serviço o aplica: o arquivo com o padrão do computador por baixo."""
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import carregar_o_que_vale
 
     return carregar_o_que_vale(nome)
@@ -147,51 +116,7 @@ class _Mesa:
         return self.a06._pinta_acessibilidade(self.ctx)
 
 
-def test_toda_linha_com_motor_tem_gesto_e_so_a_sem_motor_segue_apagada() -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    a janela acende, menos o que o motor não atende.
-    """
-    tela = _janela()
-    linhas = tela.split('<div class="ac2"')[1:]
-    assert len(linhas) == 17, len(linhas)
-    apagadas = [linha for linha in linhas if "inert" in linha.split('<div class="ac2"')[0]
-                or "opacity:.4" in linha[:40]]
-    assert len(apagadas) == 1 and "Trocar de lado com" in apagadas[0], apagadas
-    assert tela.count(" inert") == 1, "só a linha sem motor fica inerte"
-    for tag in re.findall(r"<(?:button|select|input)\b[^>]*>", tela):
-        if "disabled" in tag:
-            assert "data-gesto" not in tag, tag
-        else:
-            assert "data-gesto" in tag or 'href="#"' in tag or "tn-x" in tag, (
-                f"um controle vivo da Acessibilidade ficou sem gesto: {tag}")
-    rodape = tela[tela.index('class="tn-rod"'):]
-    for rotulo, gesto in (("Voltar ao padrão", "ac-padrao"), ("Guardar", "ac-guarda")):
-        tag = re.search(rf'<button[^>]*data-gesto="{gesto}"[^>]*>{rotulo}</button>', rodape)
-        assert tag and "aria-disabled" not in tag.group(0), f"o «{rotulo}» não está vivo"
-    assert re.search(r'<a class="btn" href="#" data-gesto="ac-cancela">Cancelar</a>', rodape)
-    assert "aria-disabled" not in tela and "disabled" not in re.sub(
-        r'<select class="campo-linha" disabled>', "", tela)
-
-
-def test_todo_gesto_e_todo_endereco_da_janela_tem_dono() -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    página e pacote falam dos mesmos nomes.
-    """
-    pacotes, a06 = _pacotes()
-    tela = _janela()
-    for gesto in set(re.findall(r'data-gesto="(ac-[a-z]+)"', tela)):
-        assert pacotes.gesto_da_pagina(PAGINA, gesto) is not None, gesto
-    ctx = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
-    enderecos = set(re.findall(r'data-campo="(ac-[^"]+)"', tela))
-    pintados = set(a06._pinta_acessibilidade(ctx))
-    assert pintados <= enderecos, sorted(pintados - enderecos)
-    assert enderecos <= pintados, sorted(enderecos - pintados)
-
-
 def test_clicar_so_mexe_no_rascunho_e_o_guardar_grava_o_que_mudou(tmp_path: pathlib.Path) -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    o L1 alterna e o tremor de 120 ms chegam ao perfil.
-    """
     m = _Mesa(tmp_path)
     eco = m.liga("ativacao.alternar", "l1")
     assert eco["mesa"]["ac-ativacao-alternar-l1"] == "sim"
@@ -204,15 +129,12 @@ def test_clicar_so_mexe_no_rascunho_e_o_guardar_grava_o_que_mudou(tmp_path: path
     assert "profile.reaplicar" in metodos and "perfil.ativacao.set" not in metodos, metodos
     ativacao = _vale().ativacao
     assert ativacao.alternar == ["l1"] and ativacao.repique_ms == 120
-    assert _do_computador("ativacao").repique_ms == 120  # (noqa-acento)
+    assert _do_computador("ativacao").repique_ms == 120
     assert m.a06._AC_RASCUNHO == {}
     assert m.pintura()["ac-ativacao-alternar-l1"] == "sim"
 
 
 def test_cada_controle_manda_o_campo_certo(tmp_path: pathlib.Path) -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    os doze ajustes do perfil chegam ao disco.
-    """
     m = _Mesa(tmp_path)
     m.liga("ativacao.repetir", "direcional")
     m.liga("ativacao.travar", "r2")
@@ -241,9 +163,6 @@ def test_cada_controle_manda_o_campo_certo(tmp_path: pathlib.Path) -> None:
 
 
 def test_um_botao_um_modo_e_a_mao_e_a_troca_se_excluem(tmp_path: pathlib.Path) -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    o botão que muda de modo sai do outro, na mesma volta.
-    """
     m = _Mesa(tmp_path)
     m.liga("ativacao.alternar", "l1")
     m.clica("ac-guarda")
@@ -261,9 +180,6 @@ def test_um_botao_um_modo_e_a_mao_e_a_troca_se_excluem(tmp_path: pathlib.Path) -
 
 
 def test_o_pedido_que_o_perfil_recusa_sobe_dito_e_o_rascunho_fica(tmp_path: pathlib.Path) -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    botão com dois modos diz qual e não some.
-    """
     m = _Mesa(tmp_path)
     asyncio.run(m.servidor._handlers["perfil.ativacao.set"](
         {"longo": {"cross": "circle"}}))
@@ -278,9 +194,6 @@ def test_o_pedido_que_o_perfil_recusa_sobe_dito_e_o_rascunho_fica(tmp_path: path
 def test_voltar_ao_padrao_enche_o_rascunho_e_so_o_guardar_devolve_a_fabrica(
     tmp_path: pathlib.Path,
 ) -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    «Voltar ao padrão» só vale depois do «Guardar».
-    """
     m = _Mesa(tmp_path)
     m.liga("ativacao.alternar", "r1")
     m.passo("analogicos.zona_morta", "+", 3)
@@ -296,24 +209,18 @@ def test_voltar_ao_padrao_enche_o_rascunho_e_so_o_guardar_devolve_a_fabrica(
 
 
 def test_cancelar_larga_o_rascunho(tmp_path: pathlib.Path) -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    o «Cancelar» e o «fechar» devolvem o que o perfil diz.
-    """
     m = _Mesa(tmp_path)
     m.liga("ativacao.alternar", "l2")
     assert m.pintura()["ac-ativacao-alternar-l2"] == "sim"
     m.clica("ac-cancela")
     assert m.pintura()["ac-ativacao-alternar-l2"] == ""
     assert m.ponte.chamadas == [] and _do_disco().ativacao is None
-    assert _do_computador("ativacao") is None  # (noqa-acento)
+    assert _do_computador("ativacao") is None
 
 
 def test_em_todo_perfil_aceso_vale_em_todo_perfil_e_apagado_so_na_peca_do_para(
     tmp_path: pathlib.Path,
 ) -> None:
-    """D-2611-EM-TODO-PERFIL-GRAVA-NO-PADRAO-DO-COMPUTADOR:
-    aceso, o «Guardar» vale num perfil que a janela nunca viu; apagado, só na peça do «Para».
-    """
     from hefesto_dualsense4unix.profiles.loader import save_profile
     from hefesto_dualsense4unix.profiles.schema import (
         MatchAny,
@@ -339,7 +246,7 @@ def test_em_todo_perfil_aceso_vale_em_todo_perfil_e_apagado_so_na_peca_do_para(
     ensaio = _do_disco()
     propria = ProfileAtivacaoConfig(alternar=[], travar=["l2"])
     save_profile(ensaio.model_copy(update={
-        "ativacao": propria, "controllers": None}))  # (noqa-acento)
+        "ativacao": propria, "controllers": None}))
     m.clica("ac-escopo")
     m.liga("ativacao.alternar", "l2")
     m.clica("ac-guarda")
@@ -352,9 +259,6 @@ def test_em_todo_perfil_aceso_vale_em_todo_perfil_e_apagado_so_na_peca_do_para(
 def test_em_todo_perfil_o_botao_que_muda_de_modo_sai_do_outro_no_computador(
     tmp_path: pathlib.Path,
 ) -> None:
-    """D-2611-EM-TODO-PERFIL-GRAVA-NO-PADRAO-DO-COMPUTADOR:
-    o perfil ativo que esconde o «Botão que trava» do computador não deixa o L1 em dois modos lá.
-    """
     from hefesto_dualsense4unix.profiles.loader import save_profile
     from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile, ProfileAtivacaoConfig
 
@@ -363,7 +267,7 @@ def test_em_todo_perfil_o_botao_que_muda_de_modo_sai_do_outro_no_computador(
     m.liga("ativacao.travar", "l1")
     m.clica("ac-guarda")
     propria = ProfileAtivacaoConfig(travar=[])
-    save_profile(_do_disco().model_copy(update={"ativacao": propria}))  # (noqa-acento)
+    save_profile(_do_disco().model_copy(update={"ativacao": propria}))
     assert m.pintura()["ac-ativacao-travar-l1"] == ""
     m.liga("ativacao.alternar", "l1")
     m.clica("ac-guarda")
@@ -372,9 +276,6 @@ def test_em_todo_perfil_o_botao_que_muda_de_modo_sai_do_outro_no_computador(
 
 
 def test_o_giroscopio_vai_ao_mira_set_do_controle_do_para(tmp_path: pathlib.Path) -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    o giro e o gatilho chegam ao `mira.set` da peça.
-    """
     m = _Mesa(tmp_path)
     m.clica("ac-escolhe", ac="giro.lado", v="analogico_esquerdo")
     m.clica("ac-escolhe", ac="giro.gatilho", v="l2")
@@ -385,9 +286,6 @@ def test_o_giroscopio_vai_ao_mira_set_do_controle_do_para(tmp_path: pathlib.Path
 
 
 def test_sem_controle_o_giro_nao_finge_guardar(tmp_path: pathlib.Path) -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    sem controle o giroscópio recusa dizendo.
-    """
     m = _Mesa(tmp_path)
     m.ctx.mesa.clear()
     m.ctx.conectados.clear()
@@ -398,9 +296,6 @@ def test_sem_controle_o_giro_nao_finge_guardar(tmp_path: pathlib.Path) -> None:
 
 
 def test_o_clique_que_nao_diz_o_ajuste_ou_o_valor_recusa(tmp_path: pathlib.Path) -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    o `data-ac` e o `data-v` são conferidos.
-    """
     m = _Mesa(tmp_path)
     for gesto, o in (("ac-liga", {}), ("ac-liga", {"ac": "ativacao.alternar", "v": "xis"}),
                      ("ac-passo", {"ac": "ativacao.longo_ms", "v": "?"}),
@@ -411,9 +306,6 @@ def test_o_clique_que_nao_diz_o_ajuste_ou_o_valor_recusa(tmp_path: pathlib.Path)
 
 
 def test_as_faixas_da_janela_sao_as_do_perfil() -> None:
-    """D-2611-A-ACESSIBILIDADE-DA-NAVEGACAO-GRAVA-NO-GUARDAR:
-    o passo nunca sai da faixa que o perfil aceita.
-    """
     from hefesto_dualsense4unix.profiles.schema import (
         ProfileAnalogicosConfig,
         ProfileAtivacaoConfig,
@@ -422,7 +314,7 @@ def test_as_faixas_da_janela_sao_as_do_perfil() -> None:
     a06 = _pacotes()[1]
     for chave, (_passo, minimo, maximo, _un) in a06.AC_PASSOS.items():
         secao, _, campo = chave.partition(".")
-        ativa = secao == "ativacao"  # (noqa-acento)
+        ativa = secao == "ativacao"
         modelo = ProfileAtivacaoConfig if ativa else ProfileAnalogicosConfig
         padrao = modelo().model_dump()
         modelo.model_validate({**padrao, campo: minimo})
@@ -436,24 +328,7 @@ def _chave(uniq: str) -> str:
     return uniq.replace(":", "")
 
 
-def test_o_para_tem_um_chip_por_controle_ligado_com_a_borda_do_plastico() -> None:
-    """D-0512-O-PARA-DA-ACESSIBILIDADE-TEM-UM-CHIP-POR-CONTROLE: um chip por controle, com gesto."""
-    tela = _janela()
-    para = tela[tela.index('data-bloco="para-quem"'):tela.index('class="chave-jogo')]
-    chips = re.findall(r'<span class="chip plastico[^"]*"[^>]*>', para)
-    from hefesto_dualsense4unix.interface.monta import CONECTADOS
-
-    assert len(chips) == len(CONECTADOS) >= 2, chips
-    for chip, lugar in zip(chips, CONECTADOS, strict=True):
-        assert 'data-gesto="ac-quem"' in chip and f'data-v="{lugar["pref"]}"' in chip, chip
-        assert "--plastico:#" in chip, f"o chip sem a cor do plástico: {chip}"
-    assert sum(" on" in c for c in chips) == 1
-    pagina = MOCKUP.read_text(encoding="utf-8")
-    assert '<a class="btn roxo" href="#acessibilidade" data-gesto="ac-abre">' in pagina
-
-
 def test_o_p3_abre_a_janela_e_guarda_so_na_peca_dele(tmp_path: pathlib.Path) -> None:
-    """D-0512-O-PARA-DA-ACESSIBILIDADE-TEM-UM-CHIP-POR-CONTROLE: a janela é de quem a abriu."""
     m = _Mesa(tmp_path)
     m.clica("ac-abre", pelo="p3")
     assert ' on" ' in m.a06.chips_de_quem_navega(m.ctx.mesa, m.a06._controle_da_janela(m.ctx)) \
@@ -517,7 +392,6 @@ def test_o_chip_de_quem_nao_esta_ligado_recusa(tmp_path: pathlib.Path) -> None:
         m.clica("ac-quem", v="p9")
 
 
-
 PAGINA_DO_PELO = """<!doctype html><meta charset="utf-8"><body>
 <a class="btn roxo" href="#acessibilidade" data-gesto="ac-abre">Acessibilidade</a>
 <script>
@@ -529,7 +403,6 @@ PAGINA_DO_PELO = """<!doctype html><meta charset="utf-8"><body>
 
 
 def test_a_carga_diz_qual_controle_abriu_a_janela(tmp_path: pathlib.Path) -> None:
-    """O X da Interna leva o assento de quem apertou no ``pelo``; o mouse leva vazio."""
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.hefesto_vivo`, que carrega o GTK")

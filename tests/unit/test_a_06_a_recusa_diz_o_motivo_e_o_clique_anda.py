@@ -1,32 +1,4 @@
 #!/usr/bin/env python3
-"""OS DOIS DEFEITOS DE CLIQUE DA NAVEGAÇÃO, e nenhum deles era de tela.
-
-**1. A RECUSA VOLTAVA COMO SUCESSO.** Os gestos desta aba chamavam
-`ponte.chamar`, que devolve `bool` e joga fora o corpo. Um
-`{"status": "failed", "bloqueio": "sem_device"}` — que o daemon manda desde
-25/08 (`ipc_handlers._handle_mouse_emulation_set`) — voltava `True`, o gesto
-seguia adiante, e quem usa não via uma palavra.
-
-O produto já tinha as duas peças e ninguém as chamava:
-
-    ponte.resultado                          traz o corpo (`ponte.py:110`)
-    mouse_actions.frase_da_recusa_do_mouse   traduz cinco motivos, desde 25/08
-    emulation_actions.descrever_teclado_emulado   idem, do lado do teclado
-
-FATO DERRUBADO — 03/09/2026. O próprio `_mandar` declarava que *"a ponte não
-expõe o `_call_checked_detalhado`, que é o único que entrega o corpo"*. A ponte
-entrega o corpo desde 01/09; era caminho existente que esta aba não chamava.
-
-**2. O NÚMERO DA BARRA É O QUE A PESSOA ARRASTOU.** Desde o desenho do todo (15/10/2026) as barras
-mandam o número absoluto (`valor`), sem o `+`/`-` e sem memória do último tique: dois arrastes
-no mesmo tique mandam os dois números, e a faixa do produto apara cada um.
-
-AS MORDIDAS:
-
-* troque `p.resultado` por `p.chamar` em `_mandar` — as recusas voltam mudas;
-* tire a aparação de `vel_cursor` e `vel_rolagem` (o `max`/`min` com a faixa do
-  produto) — o número passa do teto.
-"""
 from __future__ import annotations
 
 import pathlib
@@ -59,8 +31,6 @@ MESA = [{"pref": "p1", "jogador": 1, "uniq": UNIQ, "nome": "Régua",
 
 
 class _Ponte:
-    """Um daemon de mentira que responde o CORPO — recusando ou não."""
-
     def __init__(self, corpo: dict | None = None, muda: bool = False) -> None:
         self.corpo = corpo if corpo is not None else {"status": "ok"}
         self.muda = muda
@@ -85,12 +55,6 @@ def _ctx(**mouse: object):
 
 @pytest.mark.parametrize("bloqueio", sorted(BLOQUEIO_DO_MOUSE_EM_PORTUGUES))
 def test_a_velocidade_recusada_diz_por_que(bloqueio: str) -> None:
-    """A frase é a do produto, inteira — e chega ao cartão do controle.
-
-    `RuntimeError` é o contrato: `hefesto_vivo._recusou_dizendo` leva ao cartão
-    a frase de um `RuntimeError` e NÃO a de um `ValueError`, que fala com quem
-    programa.
-    """
     from pacotes import a06_navegacao as mod
 
     ponte = _Ponte({"status": "failed", "bloqueio": bloqueio})
@@ -102,7 +66,6 @@ def test_a_velocidade_recusada_diz_por_que(bloqueio: str) -> None:
 
 
 def test_a_recusa_sem_motivo_nao_vira_queda_de_linha() -> None:
-    """"Recusou e não disse por quê" é outra coisa de "ninguém respondeu"."""
     from pacotes import a06_navegacao as mod
 
     ponte = _Ponte({"status": "failed"})
@@ -112,7 +75,6 @@ def test_a_recusa_sem_motivo_nao_vira_queda_de_linha() -> None:
 
 
 def test_sem_resposta_continua_sendo_sem_resposta() -> None:
-    """O outro desfecho não pode virar "o Hefesto recusou"."""
     from pacotes import a06_navegacao as mod
 
     with pytest.raises(RuntimeError, match="não respondeu"):
@@ -121,7 +83,6 @@ def test_sem_resposta_continua_sendo_sem_resposta() -> None:
 
 
 def test_o_ok_nao_reclama_de_nada() -> None:
-    """Uma régua que só provasse o NÃO reprovaria a cura junto com o defeito."""
     from pacotes import a06_navegacao as mod
 
     ponte = _Ponte({"status": "ok", "enabled": True})
@@ -131,11 +92,6 @@ def test_o_ok_nao_reclama_de_nada() -> None:
 
 
 def test_o_teclado_recusado_diz_o_estado_que_o_daemon_devolveu() -> None:
-    """O handler manda o bloco inteiro justamente para a janela não perguntar duas vezes.
-
-    Quem o traduz é `descrever_teclado_emulado`, o mesmo dono da linha de estado
-    desta aba — a frase da recusa e a do estado não podem ser duas.
-    """
     from pacotes import a06_navegacao as mod
 
     ponte = _Ponte({"status": "failed", "enabled": False,
@@ -147,7 +103,6 @@ def test_o_teclado_recusado_diz_o_estado_que_o_daemon_devolveu() -> None:
 
 
 def test_o_teclado_recusado_sem_bloco_nao_culpa_o_hefesto_de_estar_morto() -> None:
-    """A frase de "não sei" da GTK fala do daemon, e aqui ele respondeu."""
     from pacotes import a06_navegacao as mod
 
     ponte = _Ponte({"status": "failed"})
@@ -158,7 +113,6 @@ def test_o_teclado_recusado_sem_bloco_nao_culpa_o_hefesto_de_estar_morto() -> No
 
 
 def test_a_barra_sem_numero_reprova_e_nao_manda_nada() -> None:
-    """Clicar no rótulo ao lado da barra não pode virar um pedido em branco."""
     from pacotes import a06_navegacao as mod
 
     ponte = _Ponte()
@@ -172,7 +126,6 @@ def test_a_barra_sem_numero_reprova_e_nao_manda_nada() -> None:
 
 
 def test_dois_arrastes_mandam_os_dois_numeros() -> None:
-    """Cada arraste é absoluto: o `ctx` não muda entre eles e não precisa mudar."""
     from pacotes import a06_navegacao as mod
 
     ctx, ponte = _ctx(speed=DEFAULT_MOUSE_SPEED), _Ponte()
@@ -182,7 +135,6 @@ def test_dois_arrastes_mandam_os_dois_numeros() -> None:
 
 
 def test_a_barra_nao_consulta_o_tique() -> None:
-    """O número vem do polegar de quem usa, e o estado do daemon não entra na conta."""
     from pacotes import a06_navegacao as mod
 
     ponte = _Ponte()
@@ -191,7 +143,6 @@ def test_a_barra_nao_consulta_o_tique() -> None:
 
 
 def test_a_barra_apara_na_faixa_e_a_faixa_tem_dono() -> None:
-    """Número fora do `min`/`max` é aparado aqui, e a faixa não é digitada."""
     from pacotes import a06_navegacao as mod
 
     ponte = _Ponte()
@@ -204,7 +155,6 @@ def test_a_barra_apara_na_faixa_e_a_faixa_tem_dono() -> None:
 
 
 def test_a_rolagem_tem_a_faixa_do_usuario() -> None:
-    """Duas barras, dois donos, e nenhum dos dois digitado aqui."""
     from pacotes import a06_navegacao as mod
 
     ponte = _Ponte()

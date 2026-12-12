@@ -1,50 +1,4 @@
 #!/usr/bin/env python3
-"""comum.py — o chão compartilhado pelos instrumentos do ensaio 2+2.
-
-POR QUE ESTE MÓDULO EXISTE
---------------------------
-Os quatro instrumentos de `scripts/ensaios/` fazem a MESMA pergunta antes de
-qualquer medição: *quais aparelhos estão na mesa, em que transporte, e o daemon
-está no caminho?* Escrever essa resposta quatro vezes seria escrever quatro
-réguas — e nesta casa já se mediu o preço disso (`identidade_do_vpad.py`, que
-nasceu porque três instrumentos respondiam "isto é um vpad?" de três jeitos, e
-um deles respondia errado).
-
-O precedente de forma é o próprio `identidade_do_vpad.py`, importado por
-`sys.path.insert` do diretório-pai. Aqui se faz igual, e a régua do vpad é
-REUSADA, nunca reimplementada.
-
-A PROCEDÊNCIA, DECLARADA (regra da casa, e o defeito que a criou)
------------------------------------------------------------------
-"Medir contra a biblioteca errada produz alarme convincente e falso" — já
-aconteceu três vezes aqui. Por isso todo instrumento desta pasta imprime, ANTES
-da primeira linha de medição, de qual arquivo veio cada biblioteca que ele usa.
-Não o nome: o **caminho**. O `python3` do sistema e o `.venv/bin/python` deste
-projeto não têm o mesmo `evdev`, e a diferença já enganou gente.
-
-A PORTA, DECLARADA (A-PORTA-QUE-A-CASA-CONSTRUIU-01, 15/08/2026)
------------------------------------------------------------------
-O mesmo raciocínio vale para **por onde** se mediu. Com a mesa 2+2 montada e o
-co-op ligado, nenhum dos DualSense físicos abre por `open()`: o próprio Hefesto
-os esconde do jogo (`broker/hidraw_broker.py`, `chmod 0600` + ACL removida).
-Quem bate ali mede `EACCES`; quem bate na porta certa — o `cmd open` do broker,
-que devolve o fd por SCM_RIGHTS — mede o aparelho. As duas coisas produzem
-relatório, e só uma produz medição. **Por isso a porta usada vai no
-cabeçalho, ao lado da biblioteca.**
-
-E um andar abaixo, o mesmo modo de falha: o co-op faz `EVIOCGRAB` no evdev
-físico, e um instrumento ingênuo lê zero evento e conclui que o aparelho está
-calado. *"O controle não emitiu"* e *"eu não posso ler"* têm de sair diferentes
-na tela — é o que `estado_do_grab` e `leitura_de_zero` existem para garantir.
-
-O QUE ESTES INSTRUMENTOS NUNCA FAZEM
--------------------------------------
-**Não escrevem no aparelho.** Nenhum deles. Leitura pura: `GET_FEATURE` por
-ioctl, `read()` de evdev, arquivos de `/sys` e de `/proc`. Onde um ensaio
-exigiria escrita — a cor de fábrica exige um `SET_FEATURE 0x80` antes do
-`GET_FEATURE 0x81` — o instrumento **imprime o comando exato e para**, para
-que a decisão de escrever seja do usuário, não do instrumento.
-"""
 
 from __future__ import annotations
 
@@ -102,8 +56,6 @@ VPAD = "vpad (sem transporte)"
 
 @dataclass(frozen=True)
 class Aparelho:
-    """Um nó `hidraw` já classificado: quem é, por onde fala, e onde mora."""
-
     hidraw: str
     caminho_hidraw: str
     dir_device: str
@@ -115,7 +67,6 @@ class Aparelho:
 
     @property
     def apelido(self) -> str:
-        """Como ele aparece nas tabelas: curto, e único na mesa."""
         if self.e_vpad:
             return f"vpad {self.rotulo}"
         return self.mac or self.hidraw
@@ -123,8 +74,6 @@ class Aparelho:
 
 @dataclass
 class EstadoDoDaemon:
-    """O que se sabe do daemon do Hefesto, e o que isso custa à medição."""
-
     unidade_ativa: bool = False
     processos: list[str] = field(default_factory=list)
     broker_ativo: bool = False
@@ -136,7 +85,6 @@ class EstadoDoDaemon:
 
 
 def ler_texto(caminho: str) -> str:
-    """O conteúdo de `caminho`, ou "" se ilegível. Nunca levanta."""
     try:
         with open(caminho, encoding="utf-8", errors="replace") as arquivo:
             return arquivo.read()
@@ -145,7 +93,6 @@ def ler_texto(caminho: str) -> str:
 
 
 def _transporte_do_hid_id(hid_id: str) -> str:
-    """`cabo` ou `rádio` a partir do campo `HID_ID` do `uevent` do pai HID."""
     partes = hid_id.split(":")
     if not partes:
         return "?"
@@ -176,7 +123,6 @@ def _e_dualsense_fisico(hid_id: str) -> bool:
 
 
 def _rotulo_do_vpad(campos: dict[str, str]) -> str:
-    """"P1".."P4" a partir do que o produto carimba no vpad, ou "?"."""
     nome = campos.get("HID_NAME", "")
     if "(Hefesto P" in nome:
         depois = nome.split("(Hefesto P", 1)[1]
@@ -194,13 +140,6 @@ def _rotulo_do_vpad(campos: dict[str, str]) -> str:
 
 
 def descobrir_aparelhos() -> list[Aparelho]:
-    """Todos os DualSense da mesa — físicos e vpads — lidos do sysfs.
-
-    Resolve a cada chamada, de propósito: **os números de nó não são estáveis**.
-    Medido em 15/08/2026, entre duas chamadas com segundos de diferença, um
-    controle sumiu e outro reapareceu com `event` diferente. Instrumento que
-    guarda caminho mede o aparelho errado, ou nenhum.
-    """
     achados: list[Aparelho] = []
     base = "/sys/class/hidraw"
     try:
@@ -243,7 +182,6 @@ _TAMANHO_DO_ITEM = {0: 0, 1: 1, 2: 2, 3: 4}
 
 
 def tamanhos_do_descritor(dir_device: str) -> dict[str, dict[int, int]]:
-    """Os tamanhos em bytes de cada report FEATURE/OUTPUT/INPUT declarado."""
     bruto = b""
     try:
         with open(os.path.join(dir_device, "report_descriptor"), "rb") as arquivo:
@@ -282,7 +220,6 @@ def tamanhos_do_descritor(dir_device: str) -> dict[str, dict[int, int]]:
 
 
 def estado_do_daemon() -> EstadoDoDaemon:
-    """Descobre se o daemon do Hefesto está vivo, e se o broker está no caminho."""
     estado = EstadoDoDaemon()
 
     if shutil.which("systemctl"):
@@ -324,7 +261,6 @@ def estado_do_daemon() -> EstadoDoDaemon:
 
 
 def diagnostico_de_acesso(caminho: str) -> str:
-    """Por que `caminho` não abre — em português, e apontando a causa provável."""
     if not os.path.exists(caminho):
         return "o nó não existe (controle desconectado?)"
     try:
@@ -342,7 +278,6 @@ def diagnostico_de_acesso(caminho: str) -> str:
 
 
 def abrir_no_hidraw(caminho: str, *, escrita: bool = True) -> NoAberto:
-    """Abre um hidraw pela porta do broker, com queda declarada para `open()`."""
     if PORTA_IMPORTAVEL:
         raise SystemExit(
             "ERRO: o cliente do broker não é importável neste interpretador "
@@ -360,7 +295,6 @@ def _largura(texto: str) -> int:
 
 
 def tabela(cabecalho: list[str], linhas: list[list[str]]) -> str:
-    """Uma tabela alinhada, para ler na tela. Lê-se isto, não JSON."""
     if not linhas:
         colunas = [_largura(c) for c in cabecalho]
     else:
@@ -376,7 +310,6 @@ def tabela(cabecalho: list[str], linhas: list[list[str]]) -> str:
 
 
 def _procedencia(modulo_nome: str) -> str:
-    """De qual ARQUIVO veio o módulo — não o nome dele."""
     modulo = sys.modules.get(modulo_nome)
     if modulo is None:
         return "NÃO IMPORTADO"
@@ -389,7 +322,6 @@ def _procedencia(modulo_nome: str) -> str:
 
 
 def declaracao_da_porta() -> str:
-    """A linha `porta ...` do cabeçalho — a mesma frase em toda a casa."""
     if PORTA_IMPORTAVEL:
         return (
             "porta ............ NÃO SEI — o cliente do broker não é importável "
@@ -407,7 +339,6 @@ def cabecalho_do_instrumento(
     daemon_precisa_parar: bool = False,
     nos_evdev: list[str] | None = None,
 ) -> str:
-    """O bloco que todo instrumento desta pasta imprime ANTES de medir."""
     estado = estado_do_daemon()
     linhas = [
         "=" * 78,
@@ -454,12 +385,10 @@ def cabecalho_do_instrumento(
 
 
 def resumo(texto: str) -> str:
-    """A linha final. Uma só, e diz o que a medição decidiu."""
     return "\n" + "-" * 78 + f"\nRESUMO: {texto}\n" + "-" * 78
 
 
 def censo_da_mesa(aparelhos: list[Aparelho]) -> str:
-    """A frase honesta sobre a mesa que este instrumento ENCONTROU."""
     reais = fisicos(aparelhos)
     por_transporte: dict[str, int] = {}
     for a in reais:
@@ -477,7 +406,6 @@ def censo_da_mesa(aparelhos: list[Aparelho]) -> str:
 
 
 def o_tema_e_escuro() -> bool:
-    """Escuro pelo que o tema PINTA, e não pelo sinalizador que ninguém liga."""
     import gi
 
     gi.require_version("Gtk", "3.0")
@@ -503,7 +431,6 @@ def o_tema_e_escuro() -> bool:
 
 
 def pintar_fundo_solido(janela: object) -> None:
-    """Um fundo SÓLIDO e LEGÍVEL para a folha: o fundo transparente não se lia."""
     import gi
 
     gi.require_version("Gtk", "3.0")

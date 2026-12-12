@@ -1,8 +1,3 @@
-"""Testes da factory `detect_window_backend` em `window_detect`.
-
-D-2811-A-JANELA-WAYLAND-NATIVA-SE-LE-EM-TODO-COMPOSITOR: o KDE tem leitor de janela nativa (o KWin
-pelo D-Bus, sem ativá-lo) e o GNOME diz que o perfil por janela só vale para janela XWayland.
-"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,8 +14,6 @@ from hefesto_dualsense4unix.integrations.window_detect import (
 
 
 class TestDetectWindowBackendX11:
-    """DISPLAY presente, sem WAYLAND_DISPLAY → XlibBackend."""
-
     def test_retorna_xlib_backend(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("DISPLAY", ":0")
         monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
@@ -35,8 +28,6 @@ class TestDetectWindowBackendX11:
 
 
 class TestDetectWindowBackendWayland:
-    """WAYLAND_DISPLAY presente, sem DISPLAY → _WaylandCascadeBackend"""
-
     def test_retorna_wayland_cascade_backend(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("DISPLAY", raising=False)
         monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
@@ -64,7 +55,6 @@ class TestDetectWindowBackendWayland:
         assert not isinstance(backend, NullBackend)
 
     def test_cascade_usa_cosmic_se_respondeu(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """O cosmic retorna WindowInfo → cascade devolve sem consultar wlrctl."""
         from unittest.mock import MagicMock
 
         from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
@@ -85,7 +75,6 @@ class TestDetectWindowBackendWayland:
     def test_cascade_cai_para_wlrctl_se_cosmic_falha(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """O cosmic retorna None → cascade tenta wlrctl."""
         from unittest.mock import MagicMock
 
         from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
@@ -104,7 +93,6 @@ class TestDetectWindowBackendWayland:
     def test_cascade_retorna_none_se_ambos_falham(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Ambos cosmic e wlrctl retornam None → cascade retorna None."""
         from unittest.mock import MagicMock
 
         monkeypatch.delenv("DISPLAY", raising=False)
@@ -119,17 +107,13 @@ class TestDetectWindowBackendWayland:
 
 
 class TestDetectWindowBackendXWayland:
-    """Ambas presentes (XWayland) → o composto, com o xlib na frente."""
-
     def test_retorna_o_composto_em_xwayland(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """MORDIDA: devolver `XlibBackend()` sozinho aqui e este teste reprova."""
         monkeypatch.setenv("DISPLAY", ":0")
         monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
         backend = detect_window_backend()
         assert type(backend).__name__ == "_XlibComCosmicBackend"
 
     def test_o_xlib_continua_sendo_o_de_dentro(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """O composto PREFERE o xlib — é o único que resolve o `exe_basename`."""
         monkeypatch.setenv("DISPLAY", ":0")
         monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
         backend = detect_window_backend()
@@ -144,8 +128,6 @@ class TestDetectWindowBackendXWayland:
 
 
 class TestDetectWindowBackendNenhum:
-    """Sem DISPLAY e sem WAYLAND_DISPLAY → NullBackend."""
-
     def test_retorna_null_backend(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("DISPLAY", raising=False)
         monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
@@ -161,7 +143,6 @@ class TestDetectWindowBackendNenhum:
     def test_get_active_window_info_legado_sem_display(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """API legada retorna dict com wm_class=unknown quando sem display."""
         monkeypatch.delenv("DISPLAY", raising=False)
         monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
         info = get_active_window_info()
@@ -173,16 +154,12 @@ class TestDetectWindowBackendNenhum:
 
 
 class TestNullBackendDireto:
-    """NullBackend isolado."""
-
     def test_get_active_window_info_retorna_none(self) -> None:
         backend = NullBackend()
         assert backend.get_active_window_info() is None
 
 
 class TestWindowInfoAsDict:
-    """WindowInfo.as_dict() mantém compatibilidade com API legada."""
-
     def test_as_dict_campos_completos(self) -> None:
         from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
 
@@ -215,8 +192,6 @@ def _sessao_wayland(monkeypatch: pytest.MonkeyPatch, desktop: str) -> None:
 
 
 class _PonteDeMentira:
-    """O KWin de mentira: devolve a janela dita, ou levanta ``OSError`` como o barramento mudo."""
-
     def __init__(self, resposta: tuple[str, str, int] | None) -> None:
         self.resposta = resposta
         self.chamadas = 0
@@ -232,13 +207,9 @@ class _PonteDeMentira:
 
 
 class TestKdeEmWaylandSemDisplay:
-    """KDE (KWin) em Wayland: o backend do KWin entra na cascata."""
-
     def test_a_cascata_traz_o_kwin_e_ele_esta_disponivel_no_kde(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """D-2811-A-JANELA-WAYLAND-NATIVA-SE-LE-EM-TODO-COMPOSITOR:
-        MORDIDA: tire o `KWinBackend` da cascata e a sessão KDE fica sem leitor."""
         _sessao_wayland(monkeypatch, "KDE")
         backend = detect_window_backend()
         assert type(backend._kwin).__name__ == "KWinBackend"  # type: ignore[attr-defined]
@@ -276,7 +247,6 @@ class TestKdeEmWaylandSemDisplay:
     def test_o_kwin_mudo_recua_com_teto_em_vez_de_perguntar_a_cada_tique(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """MORDIDA: tire o `_recuar()` do `OSError` e o KWin é perguntado em todo tique."""
         from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
 
         _sessao_wayland(monkeypatch, "KDE")
@@ -345,13 +315,6 @@ class TestKdeEmWaylandSemDisplay:
 
 
 class _KWinNoSoquete:
-    """O KWin de mentira do outro lado de um soquete, falando D-Bus de verdade com o ``jeepney``.
-
-    No ``run`` o script corre dentro do tratador da chamada e o ``callDBus`` dele sai antes do
-    retorno do ``run``: a chamada de volta chega à ponte enquanto a ponte ainda espera o retorno.
-    Guarda em ``recebidas`` o que a ponte mandou (fora o ``Hello`` do próprio ``jeepney``).
-    """
-
     def __init__(self, lado: Any, janela: tuple[str, str, int]) -> None:
         import threading
 
@@ -397,8 +360,6 @@ class _KWinNoSoquete:
 
 
 class TestAPonteDoKWin:
-    """A ponte sobre uma conexão ``jeepney`` real: a ordem das mensagens é a do barramento."""
-
     def _ponte(
         self, monkeypatch: pytest.MonkeyPatch, pasta: Path, janela: tuple[str, str, int]
     ) -> tuple[Any, _KWinNoSoquete]:
@@ -417,7 +378,6 @@ class TestAPonteDoKWin:
     def test_a_chamada_de_volta_que_chega_antes_do_retorno_do_run_nao_se_perde(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        """MORDIDA: tire o filtro da chamada de volta e a ponte a descarta à espera do ``run``."""
         ponte, _kwin = self._ponte(monkeypatch, tmp_path, ("org.kde.dolphin", "Pasta", 77))
         try:
             assert ponte.janela_ativa(1.0) == ("org.kde.dolphin", "Pasta", 77)
@@ -428,7 +388,6 @@ class TestAPonteDoKWin:
     def test_toda_mensagem_ao_kwin_leva_a_bandeira_de_nao_ativar(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        """MORDIDA: tire o ``sem_ativar`` de uma das chamadas da ponte."""
         from jeepney import MessageFlag
 
         ponte, kwin = self._ponte(monkeypatch, tmp_path, ("firefox", "Aba", 42))
@@ -458,8 +417,6 @@ class TestAPonteDoKWin:
 
 
 class TestOScriptDoKWinNuncaCaiNoTmp:
-    """O script que o KWin carrega mora na pasta de execução do produto, privada e sem link."""
-
     def _ponte_sem_pasta(
         self, monkeypatch: pytest.MonkeyPatch, pasta: Path | None
     ) -> Any:
@@ -478,7 +435,6 @@ class TestOScriptDoKWinNuncaCaiNoTmp:
     def test_sem_xdg_runtime_dir_o_script_vai_para_a_pasta_de_execucao_do_produto(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        """MORDIDA: devolva o recuo ``os.environ.get("XDG_RUNTIME_DIR") or "/tmp"`` à ponte."""
         from types import SimpleNamespace
 
         from hefesto_dualsense4unix.utils import xdg_paths
@@ -500,7 +456,6 @@ class TestOScriptDoKWinNuncaCaiNoTmp:
     def test_o_link_plantado_no_lugar_do_script_nao_escreve_no_alvo(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        """MORDIDA: devolva o ``write_text`` que segue link ao gravar o script."""
         pasta = tmp_path / "privada"
         pasta.mkdir(mode=0o700)
         alvo = tmp_path / "alvo.txt"
@@ -519,7 +474,6 @@ class TestOScriptDoKWinNuncaCaiNoTmp:
     def test_a_pasta_que_nao_e_privada_recusa_o_script(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, estrago: str
     ) -> None:
-        """MORDIDA: tire a conferência de dono, modo e link da pasta do script."""
         de_verdade = tmp_path / "de-verdade"
         de_verdade.mkdir(mode=0o700)
         pasta = tmp_path / "plantada"
@@ -538,8 +492,6 @@ class TestOScriptDoKWinNuncaCaiNoTmp:
 
 
 class TestGnomeEmWaylandSemDisplay:
-    """GNOME (Mutter) em Wayland: sem extensão do Shell não há canal, e o produto diz isso."""
-
     def test_gnome_nao_tem_leitor_e_a_cascata_responde_sem_leitura(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -554,7 +506,6 @@ class TestGnomeEmWaylandSemDisplay:
         assert backend.last_failure_reason == window_detect.MOTIVO_CASCATA_SEM_LEITURA  # type: ignore[attr-defined]
 
     def test_a_frase_do_limite_diz_que_so_a_janela_xwayland_vale(self) -> None:
-        """MORDIDA: faça `sem_leitor_de_janela_nativa` devolver `""` no GNOME."""
         from hefesto_dualsense4unix.integrations import window_detect
 
         frase = window_detect.sem_leitor_de_janela_nativa(
@@ -594,8 +545,6 @@ class TestGnomeEmWaylandSemDisplay:
 
 
 class TestODoctorDizOLimiteDaJanelaNativa:
-    """O `hefesto doctor` diz, sem leitor, que o perfil por janela só vale para a XWayland."""
-
     def _blocos(self, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[tuple[str, str]]]]:
         from hefesto_dualsense4unix.cli import cmd_doctor
 
@@ -607,7 +556,6 @@ class TestODoctorDizOLimiteDaJanelaNativa:
         return vistos
 
     def test_no_gnome_a_linha_aparece(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """MORDIDA: tire o `_print_bloco_janela_nativa` e o doctor cala o limite."""
         _sessao_wayland(monkeypatch, "GNOME")
 
         vistos = self._blocos(monkeypatch)

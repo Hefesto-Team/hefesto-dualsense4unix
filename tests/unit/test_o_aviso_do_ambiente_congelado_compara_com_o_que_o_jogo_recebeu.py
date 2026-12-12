@@ -1,25 +1,3 @@
-"""O aviso do ambiente congelado compara com o que o jogo recebeu.
-
-O-AVISO-DO-AMBIENTE-CONGELADO-COMPARA-COM-O-QUE-O-JOGO-RECEBEU-01 (22/11/2026). O aviso
-`launch_env_mudou_depois_do_exec` comparava a mesa de agora com o recibo da última materialização
-do processo, e não com o que o arme entregou ao wrapper. Reiniciar o serviço com o jogo aberto dava
-o alarme falso (o recibo era de antes de os controles voltarem), e a entrega sem cobertura passava
-calada (a materialização do meio recompunha o recibo). Agora o arme guarda a entrega (no daemon e no
-arquivo `entregue`), o aviso a compara com a mesa só quando o `fonte_do_ambiente` do wrapper diz que
-o jogo nasceu da resposta do serviço, e a entrega sem cobertura com a mesa prometendo um vpad por
-físico tem `warning` próprio.
-
-O ENSAIO usa a pasta `launch_env` de mentira, o `last_run` de um PID vivo (o do próprio teste) e o
-`ambiente_do_lancamento` de verdade; o serviço reiniciado é um daemon novo sobre a mesma pasta.
-
-MORDIDAS (md5 conferido na volta):
-* o registro trocado pelo recibo da última materialização reprova as duas noites (17h33 e 17h29);
-* sem a guarda de `fisicos <= 0` reprova «não sei nunca vira tinha cobertura»;
-* sem a conferência do `epoch` ou da fonte reprova os casos sem registro da sessão;
-* sem a condição da promessa do co-op reprova o co-op desligado;
-* sem o sossego que volta a perguntar enquanto a fonte não chega reprova a fonte que chega depois
-  do sossego, e sem o prazo reprova o sossego que para de perguntar.
-"""
 from __future__ import annotations
 
 import os
@@ -127,7 +105,6 @@ def _avisos(espiao: _Espiao) -> list[dict[str, Any]]:
 def test_as_17h33_o_servico_reiniciado_nao_acusa_o_que_o_jogo_nao_recebeu(
     lar: Path, espiao: _Espiao
 ) -> None:
-    """O arme entrega sem cobertura; o serviço novo materializa com 0 físicos e vê 2 de 1 vpad."""
     _jogo_aberto(lar)
     antigo = _daemon(vpads=1, fisicos=3)
     le.materialize_launch_env(antigo)
@@ -147,7 +124,6 @@ def test_as_17h33_o_servico_reiniciado_nao_acusa_o_que_o_jogo_nao_recebeu(
 def test_as_17h29_a_entrega_sem_cobertura_nao_passa_calada_pela_materializacao_do_meio(
     lar: Path, espiao: _Espiao
 ) -> None:
-    """A mesa se recompõe com 3 vpads: o jogo ficou com a env sem IGNORE, e o aviso diz."""
     _jogo_aberto(lar)
     mesa = _daemon(vpads=1, fisicos=3)
     le.materialize_launch_env(mesa)
@@ -169,12 +145,6 @@ def test_as_17h29_a_entrega_sem_cobertura_nao_passa_calada_pela_materializacao_d
 def test_as_17h29_com_a_fonte_chegando_depois_do_sossego_o_aviso_ainda_sai(
     lar: Path, espiao: _Espiao, fonte_velha: str | None
 ) -> None:
-    """O wrapper grava o `fonte_do_ambiente` depois da resposta, e a folha o relê a cada 1 s.
-
-    Os pads em voo nascem logo depois do arme e o sossego corre antes de a fonte chegar: ele volta a
-    perguntar, e o aviso sai quando a fonte chega. Passado o prazo sem fonte, o sossego não se
-    rearma.
-    """
     epoch = _jogo_aberto(lar, fonte=None)
     if fonte_velha is not None:
         (lar / "fonte_do_ambiente").write_text(
@@ -263,7 +233,6 @@ def test_o_aviso_sai_uma_vez_por_mudanca_e_a_volta_ao_acordo_rearma(
              "sem_fonte"],
 )
 def test_sem_registro_da_sessao_nao_ha_aviso(lar: Path, espiao: _Espiao, caso: str) -> None:
-    """A base não é a entrega: nenhum aviso, e «não sei» não vira «tinha cobertura»."""
     epoch = _jogo_aberto(lar)
     mesa = _daemon(vpads=3, fisicos=3)
     le.materialize_launch_env(mesa)
@@ -306,7 +275,6 @@ def test_fisicos_zero_em_um_dos_lados_e_nao_sei(lar: Path, espiao: _Espiao, lado
 def test_co_op_desligado_com_dois_fisicos_e_um_vpad_nao_avisa_nada(
     lar: Path, espiao: _Espiao
 ) -> None:
-    """WRAPPER-EM-TODOS-01: sem o co-op todos alimentam o mesmo vpad, e isso é a doutrina."""
     _jogo_aberto(lar)
     mesa = _daemon(vpads=1, fisicos=2, coop=False)
     le.materialize_launch_env(mesa)
@@ -323,7 +291,6 @@ def test_co_op_desligado_com_dois_fisicos_e_um_vpad_nao_avisa_nada(
 def test_vale_para_toda_mascara_e_para_dois_tres_e_quatro_controles_no_cabo_e_no_radio(
     lar: Path, espiao: _Espiao, flavor: str, fisicos: int
 ) -> None:
-    """A régua conta físicos, e não o transporte nem a máscara: a mesa mista é a de sempre."""
     _jogo_aberto(lar)
     mesa = _daemon(vpads=1, fisicos=fisicos, flavor=flavor)
     le.materialize_launch_env(mesa)

@@ -1,12 +1,3 @@
-"""Event bus async baseado em asyncio.Queue por subscriber.
-
-Pubsub simples: `publish(topic, payload)` entrega a todas as filas do tópico; `subscribe(topic)`
-devolve uma `asyncio.Queue` dedicada. O publisher nunca bloqueia: com a fila cheia, o evento mais
-antigo é descartado (`drop_oldest`) e um log.warning sai uma vez por subscriber congestionado.
-Os tópicos são as constantes de `EventTopic` (o que cada um leva está em
-docs/research/o-porque-dos-modulos.md). `publish` pode vir de um executor: a entrega usa
-`loop.call_soon_threadsafe`; `subscribe` é chamado do loop.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -68,8 +59,6 @@ class _Subscriber:
 
 @dataclass
 class EventBus:
-    """Barramento pubsub assíncrono e thread-safe no lado do publisher."""
-
     queue_maxsize: int = DEFAULT_QUEUE_MAXSIZE
     _subs: dict[str, list[_Subscriber]] = field(default_factory=dict)
     _loop: asyncio.AbstractEventLoop | None = None
@@ -79,11 +68,9 @@ class EventBus:
     _avisos: dict[str, list[Callable[[], Any]]] = field(default_factory=dict)
 
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
-        """Marca qual loop o bus serve. Chamado uma vez no start do daemon."""
         self._loop = loop
 
     def subscribe(self, topic: str) -> asyncio.Queue[Any]:
-        """Cria uma fila dedicada para o subscriber. Sempre chamada do loop."""
         queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=self.queue_maxsize)
         sub = _Subscriber(queue=queue)
         self._subs.setdefault(topic, []).append(sub)
@@ -100,7 +87,6 @@ class EventBus:
             self._avisar(topic)
 
     def ao_mudar_os_assinantes(self, topic: str, aviso: Callable[[], Any]) -> Callable[[], None]:
-        """``aviso()`` no primeiro assinante do tópico e na saída do último; devolve o desfazer."""
         self._avisos.setdefault(topic, []).append(aviso)
 
         def _desfazer() -> None:
@@ -117,7 +103,6 @@ class EventBus:
                 logger.debug("aviso de assinantes falhou em %s: %s", topic, exc)
 
     def publish(self, topic: str, payload: Any) -> None:
-        """Publica um evento. Seguro para chamar de threads não-loop."""
         with self._trava_da_contagem:
             self._publicados[topic] = self._publicados.get(topic, 0) + 1
         if topic in TOPICOS_DE_ESTADO:
@@ -165,7 +150,6 @@ class EventBus:
             sub.overflow_logged = True
 
     def contagem_por_topico(self) -> dict[str, int]:
-        """Cópia da contagem de eventos publicados, por tópico."""
         with self._trava_da_contagem:
             return dict(self._publicados)
 
@@ -176,12 +160,10 @@ class EventBus:
         return len(self._subs.get(topic, []))
 
     def ultimo(self, topic: str) -> Any | None:
-        """O último valor publicado de um tópico de ESTADO, ou None (síncrono, sem fila)."""
         return self._estado.get(topic)
 
 
 def tem_assinante(bus: Any, topico: str) -> bool:
-    """Alguém assina ``topico`` agora; sem barramento, ninguém."""
     contar = getattr(bus, "subscriber_count", None)
     if not callable(contar):
         return False

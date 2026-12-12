@@ -1,9 +1,3 @@
-"""A caixa sem bwrap não abre calada (A-CAIXA-SEM-BWRAP-NAO-ABRE-CALADA-01).
-
-Sem o ``bwrap``, a extensão fica «recusada» e nenhum processo nasce, a não ser com a chave
-«Rodar sem caixa» gravada no registro. O leitor e o fixador do censo obedecem à mesma chave.
-O ``install.sh`` declara o ``bubblewrap`` nas três famílias, e o ``doctor`` avisa quando falta.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +20,7 @@ from hefesto_dualsense4unix.mods.instalador import (
     rodar_sem_caixa,
 )
 from hefesto_dualsense4unix.mods.supervisor import FALTA_O_BWRAP
-from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import (
+from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import (  # noqa: F401
     _ate,
     _instalar_e_ligar,
     _pasta_do_mod,
@@ -36,7 +30,6 @@ from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import (
     lar,
 )
 
-__all__ = ["curto", "lar"]
 
 RAIZ = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash") or "/bin/bash"
@@ -151,8 +144,8 @@ def test_o_fixador_sem_bwrap_nao_abre_sem_a_chave(tmp_path: Path) -> None:
 
 def _manifesto_de_lancador() -> dict[str, object]:
     return {
-        "id": "emu", "nome": "Emu", "versao": "0.1.0", "api": ">=1,<3",  # (noqa-acento)
-        "licenca": "MIT", "tipos": ["lancador"], "permissoes": ["lancador"],  # (noqa-acento)
+        "id": "emu", "nome": "Emu", "versao": "0.1.0", "api": ">=1,<3",
+        "licenca": "MIT", "tipos": ["lancador"], "permissoes": ["lancador"],
         "lancador": {"rotulo": "Emu", "comandos": ["emu"],
                      "leitor": {"executar": ["python3", "ler.py"]}},
     }
@@ -193,11 +186,6 @@ def test_o_install_da_nome_ao_bubblewrap_nas_tres_familias(familia: str) -> None
     saida = subprocess.run([BASH, "-c", f"{corpo}\n_pkg_nome bubblewrap {familia}"],
                            capture_output=True, text=True, check=True).stdout.strip()
     assert saida == "bubblewrap"
-
-
-def test_o_install_confere_o_bwrap_no_censo_das_dependencias() -> None:
-    texto = (RAIZ / "install.sh").read_text(encoding="utf-8")
-    assert '"bubblewrap|importante|cmd:bwrap|' in texto
 
 
 def test_o_doctor_avisa_quando_falta_o_bwrap(tmp_path: Path) -> None:

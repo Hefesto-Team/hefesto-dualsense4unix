@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
 """O vocabulário das extensões de repositório próprio não volta ao repositório do produto.
-
-D-0612-O-VOCABULARIO-DAS-EXTENSOES-PROPRIAS-FICA-FORA. Os termos vêm de fora do git (listá-los
-aqui os publicaria): `HEFESTO_VOCABULARIO_VEDADO` (o conteúdo, no CI), `~/.config/hefesto/
-vocabulario-vedado` ou `--lista ARQ`. Cada linha é uma expressão regular sem caixa; `#` comenta;
-`!caminho` (com `*`) fica fora. Mede o conteúdo e o nome de todo arquivo que o git conhece, e a
-saída nunca imprime o termo: o caminho, a linha e o número dele na lista. Sem a lista nada se
-mede, e `HEFESTO_EXIGE_VOCABULARIO_VEDADO=1` reprova.
 """
 from __future__ import annotations
 
@@ -24,7 +17,6 @@ ENV_EXIGE = "HEFESTO_EXIGE_VOCABULARIO_VEDADO"
 
 
 def ler_lista(texto: str) -> tuple[list[re.Pattern[str]], list[str]]:
-    """Os termos (expressões sem caixa) e os caminhos que ficam fora, na ordem da lista."""
     termos: list[re.Pattern[str]] = []
     fora: list[str] = []
     for linha in texto.splitlines():
@@ -56,7 +48,6 @@ def arquivos_do_git() -> list[str]:
 
 
 def medir(caminhos: list[str], termos: list[re.Pattern[str]], fora: list[str]) -> list[str]:
-    """Os achados, no formato ``caminho:linha: termo nº N`` (linha 0 é o nome do arquivo)."""
     achados: list[str] = []
     for caminho in caminhos:
         if any(fnmatch.fnmatch(caminho, f) for f in fora):

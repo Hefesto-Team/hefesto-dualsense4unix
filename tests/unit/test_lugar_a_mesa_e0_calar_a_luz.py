@@ -1,4 +1,3 @@
-"""E0 da LUGAR-À-MESA-01 — *"calar a luz até a entrega existir"*."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -26,7 +25,6 @@ BOOT = "boot-e0-calar-a-luz"
 
 @pytest.fixture(autouse=True)
 def _hermetico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """config_dir em tmp + boot_id fixo (o registro grava no disco)."""
     from hefesto_dualsense4unix.utils import xdg_paths
 
     alvo = tmp_path / "config"
@@ -42,7 +40,6 @@ def _hermetico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _entry(uniq: str, hidraw: str, path: str) -> dict[str, Any]:
-    """Uma linha do inventário de externos, no formato que o tick consome."""
     return {
         "name": "Pro Controller",
         "vid": "057e",
@@ -56,7 +53,6 @@ def _entry(uniq: str, hidraw: str, path: str) -> dict[str, Any]:
 
 
 def _mesa() -> list[dict[str, Any]]:
-    """A mesa da queixa: um Pro Controller e um 8BitDo, os dois externos."""
     return [
         _entry(MAC_PRO, "/dev/hidraw7", "/dev/input/event261"),
         _entry(MAC_8BITDO, "/dev/hidraw2", "/dev/input/event262"),
@@ -79,7 +75,6 @@ def _sync(
 
 
 def _barra_nintendo(raiz: Path, inst: str, acesos: tuple[int, ...]) -> None:
-    """Cria a barra de player do hid-nintendo com ``acesos`` verdes ligados."""
     for i in range(1, 5):
         no = raiz / f"{inst}:green:player-{i}" / "brightness"
         no.parent.mkdir(parents=True, exist_ok=True)
@@ -90,7 +85,6 @@ def _barra_nintendo(raiz: Path, inst: str, acesos: tuple[int, ...]) -> None:
 
 
 def _retrato(raiz: Path) -> dict[str, str]:
-    """Todo ``brightness`` da árvore, por caminho relativo — a foto do plástico."""
     return {
         str(p.relative_to(raiz)): p.read_text(encoding="ascii")
         for p in sorted(raiz.rglob("brightness"))
@@ -99,7 +93,6 @@ def _retrato(raiz: Path) -> dict[str, str]:
 
 @pytest.fixture()
 def sysfs_de_led(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """``LEDS_ROOT`` numa árvore de ``tmp_path``, com a barra do Pro montada."""
     raiz = tmp_path / "leds"
     raiz.mkdir()
     _barra_nintendo(raiz, INST_PRO, acesos=(1, 2))
@@ -115,7 +108,6 @@ def sysfs_de_led(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture()
 def escritas_de_led(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
-    """Espia `apply_player_number` SEM ligar o interruptor."""
     escritas: list[tuple[str, int]] = []
     monkeypatch.setattr(
         leds_mod,
@@ -140,16 +132,12 @@ class _LoggerEspiao:
 
 
 class TestCalarALuzAteAEntregaExistir:
-    """Com o interruptor como sai de fábrica, o produto não afirma jogador."""
-
     def test_o_interruptor_e_entregue_desligado(self) -> None:
-        """Portão anti-recaída: a luz volta com a ENTREGA, não com a vontade."""
         assert ei_mod.EXTERNAL_PLAYER_LED_ENABLED is False
 
     def test_tick_nao_acende_numero_em_externo_nenhum(
         self, monkeypatch: pytest.MonkeyPatch, escritas_de_led: list[tuple[str, int]]
     ) -> None:
-        """A mesa da queixa (Pro + 8BitDo) atravessa dez ticks sem UMA escrita."""
         espiao = _LoggerEspiao()
         monkeypatch.setattr(ei_mod, "logger", espiao)
         sync = _sync(monkeypatch, _mesa(), ds_slots={"ds1": 1})
@@ -163,7 +151,6 @@ class TestCalarALuzAteAEntregaExistir:
     def test_calar_e_nao_escrever_e_nao_apagar(
         self, monkeypatch: pytest.MonkeyPatch, sysfs_de_led: Path
     ) -> None:
-        """A ESCOLHA de desenho, medida: o plástico fica byte a byte intocado."""
         antes = _retrato(sysfs_de_led)
         assert antes[f"{INST_PRO}:green:player-2/brightness"] == "1", (
             "a montagem do sysfs falso tem de começar com a barra ACESA, "
@@ -179,7 +166,6 @@ class TestCalarALuzAteAEntregaExistir:
     def test_a_atribuicao_de_slot_continua_rodando(
         self, monkeypatch: pytest.MonkeyPatch, escritas_de_led: list[tuple[str, int]]
     ) -> None:
-        """R-14: numerar é IDENTIDADE; o interruptor governa só a APARÊNCIA."""
         sync = _sync(monkeypatch, _mesa())
         sync.tick(now=0.0)
 
@@ -191,7 +177,6 @@ class TestCalarALuzAteAEntregaExistir:
     def test_o_enable_imu_nao_foi_calado_junto(
         self, monkeypatch: pytest.MonkeyPatch, escritas_de_led: list[tuple[str, int]]
     ) -> None:
-        """GYRO-02 não é "a luz" — e continua saindo no mesmo tick."""
         imu: list[str] = []
         monkeypatch.setattr(
             leds_mod, "enable_imu", lambda dev, **kw: (imu.append(dev), True)[1]
@@ -209,10 +194,7 @@ class TestCalarALuzAteAEntregaExistir:
 
 
 class TestACapacidadeNaoFoiEnterrada:
-    """Calar é desligar o CHAMADOR. O que acende a luz continua inteiro."""
-
     def test_as_funcoes_que_acendem_continuam_exportadas(self) -> None:
-        """As três seguem no módulo E no `__all__` — API pública, não resto."""
         for nome in ("write_player_number", "write_lightbar_slot", "apply_player_number"):
             assert callable(getattr(leds_mod, nome, None)), f"{nome} sumiu do módulo"
             assert nome in leds_mod.__all__, f"{nome} saiu do __all__"
@@ -220,7 +202,6 @@ class TestACapacidadeNaoFoiEnterrada:
     def test_write_player_number_continua_acendendo_o_padrao_do_r25(
         self, tmp_path: Path
     ) -> None:
-        """Chamada direta: o slot 7 ainda é "azul + 2 verdes", não "4 verdes"."""
         raiz = tmp_path / "leds"
         raiz.mkdir()
         _barra_nintendo(raiz, INST_PRO, acesos=())
@@ -238,7 +219,6 @@ class TestACapacidadeNaoFoiEnterrada:
     def test_write_lightbar_slot_continua_pintando_a_cor_do_slot(
         self, tmp_path: Path
     ) -> None:
-        """Chamada direta: a lightbar do 8BitDo em modo DS4 ainda sabe a cor."""
         from hefesto_dualsense4unix.core.led_control import player_slot_color
 
         raiz = tmp_path / "leds"
@@ -261,7 +241,6 @@ class TestACapacidadeNaoFoiEnterrada:
     def test_uma_linha_devolve_a_luz_no_mesmo_tick(
         self, monkeypatch: pytest.MonkeyPatch, sysfs_de_led: Path
     ) -> None:
-        """O caminho de volta, medido de ponta a ponta."""
         monkeypatch.setattr(ei_mod, "EXTERNAL_PLAYER_LED_ENABLED", True)
         sync = _sync(monkeypatch, _mesa())
 

@@ -1,107 +1,3 @@
-"""radio_da_mesa.py — quanto do rádio de cada adaptador Bluetooth já está ocupado.
-
-O PROBLEMA QUE ESTE MÓDULO RESOLVE
------------------------------------
-
-A janela sabe dizer QUANTOS controles estão no rádio, e sabe dizer quais
-adaptadores existem no barramento. O que a janela nunca soube dizer é a única coisa
-que a pessoa precisa saber antes de plugar o quinto controle no mesmo dongle:
-**quanto do rádio daquele adaptador já foi comprometido.** Sem essa conta, o
-sintoma de rádio cheio chega como "o controle está estranho" e a pessoa procura
-defeito no controle.
-
-A conta tem duas metades, e as duas têm procedências DIFERENTES — misturá-las é o
-erro que este cabeçalho existe para impedir.
-
-**A primeira metade é ESPECIFICAÇÃO, não medição desta máquina.** O Bluetooth
-Classic divide o tempo em fatias de 625 µs, o que dá **1.600 fatias por
-segundo** para tudo que aquele rádio carrega. Nenhum número deste parágrafo foi
-medido aqui, e é por isso que a tela carrega o selo ``derivado da
-especificação``: ele não é enfeite, é a procedência.
-
-A metade de baixo — quantas fatias um relatório de 78 B consome — **foi MEDIDA
-em 23/09/2026** (``integrations/ar_do_adaptador.py``, ``HCIGETDEVINFO``, sem
-root): 87 B por pacote ACL recebido, que é o ``0x31`` de 83 B no ar mais 4 do
-cabeçalho HCI — cabe num 3-DH1, uma fatia, e o controle só fala na fatia
-seguinte a um POLL do mestre. **Cada relatório de entrada custa DUAS fatias**
-(:data:`FATIAS_POR_RELATORIO_DE_ENTRADA`). 752,8 pacotes/s vezes 4 fatias
-passaria de 1.600, o que é impossível — é o que fecha o 2. O 1 da conta
-aditiva abaixo é o lado otimista; ver «O AR, DESDE 23/09/2026».
-
-**A segunda metade é MEDIÇÃO, e é do projeto.** O A/B de 25/07/2026, mesmo
-controle, três janelas de 3 s
-(medição do projeto; o comentário que a trazia saiu do módulo)::
-
-    mic DESLIGADO  : input 260.4 Hz   audio   0.0 Hz   total 260.4 Hz
-    mic LIGADO     : input 170.5 Hz   audio 106.2 Hz   total 276.7 Hz
-    desligado again: input 274.3 Hz   audio   0.0 Hz   total 274.6 Hz
-
-A terceira linha é a que fecha o argumento: ligar o microfone não abre canal
-novo, ele **ocupa lugar na mesma fila**, e a recuperação ao desligar é total —
-o efeito é de banda, não estado preso no firmware
-(``dualsense_bt_audio.py:92-94``).
-
-O QUE ELE NÃO É — e esta é a fronteira que a tela não atravessa
-----------------------------------------------------------------
-
-**Este módulo fala de OCUPAÇÃO. Ele não fala de culpa, e não tem como falar.**
-
-Dois DualSense no MESMO adaptador, na MESMA janela de 20,000 s, entregaram
-381,54 Hz e 191,40 Hz — quase o dobro um do outro, com a mesa FOLGADA
-(``docs/data/ensaios-brutos/2026-08-15-E2-taxa-dos-oito-nos.csv:6`` e ``:8``). À
-noite do mesmo dia, com os braços TROCADOS, a desigualdade atravessou a troca e
-apareceu em unidades diferentes: 279,1 contra 157,8 Hz. O envelope do dia inteiro
-no rádio foi de **157,8 a 402,9 Hz** (``docs/data/ensaios.csv:104``). O motivo
-está **ABERTO** — não é da unidade, não é do braço, e ninguém sabe o que é.
-
-    NOTA DATADA — 23/08/2026: há CANDIDATO, e ele aponta para o INSTRUMENTO.
-    A medição de 22/08 (QUATRO-MICROFONES-01) leu o mesmo par de controles com
-    duas réguas ao mesmo tempo:
-
-    * a régua do **laço de leitura** deu 282,1 / 348,5 Hz numa passagem e
-      357,0 / 353,9 na seguinte — instável, e desigual;
-    * a régua do **relógio do próprio aparelho** (carimbo de tempo do sensor,
-      derivado dos dados e não assumido: 3,000 MHz nos quatro) deu
-      **398,3 / 400,2 Hz nas DUAS passagens** — estável, e IGUAL.
-
-    Ou seja: a desigualdade pode estar no leitor, não no rádio. Reforça a
-    leitura o fato de ler os quatro nós em paralelo no mesmo processo Python
-    subcontar (638 Hz contra 780 Hz no mesmo nó) — o laço é o gargalo.
-
-    **NÃO FECHA a pergunta**, e por uma razão só: ninguém refez o ensaio de
-    15/08 com a régua nova. O que fecha é repetir aquele ensaio medindo pelo
-    relógio do aparelho. Até lá o envelope acima continua sendo o que a casa
-    tem, e as duas consequências de projeto abaixo continuam valendo.
-
-    A mesma medição relê o denominador: ~800 relatórios/s é orçamento do
-    **ADAPTADOR**, repartido entre os controles que ele hospeda — não uma taxa
-    por controle. O modelo aditivo de ``HZ_INPUT_SEM_MIC`` abaixo assume o
-    contrário. Trocar as constantes é decisão de produto (R1/R3 do PO) e exige o
-    A/B refeito com o microfone ligado; ver ``docs/protocol/driver-hid-playstation.md``,
-    a nota de 23/08 na seção do rádio.
-
-Duas consequências de projeto saem daí, e as duas estão no código:
-
-1. o medidor usa o **nominal do A/B**, nunca uma medição ao vivo. Uma barra
-   alimentada pelo envelope de 157,8 a 402,9 Hz oscilaria 2,5 vezes sem ninguém
-   ter mexido em nada, e ensinaria a desconfiar da conta;
-2. o rótulo é **uma de três palavras sobre ocupação** e não aceita frase de
-   causa. A tela pode dizer *"a mesa está cheia"*, que é aritmética de
-   especificação. Não pode dizer *"por isso seu controle está ruim"*, porque a
-   taxa varia por motivo desconhecido mesmo com a mesa folgada. A constante
-   :data:`PALAVRAS_DE_CULPA` existe para que um teste varra esse limite.
-
-NOTA DATADA — 03/10/2026: a frase do MOVIMENTO de um controle (não a da ocupação do
-adaptador) passou a dizer a causa, porque deixou de ser estimada. O sinal do enlace (RSSI,
-lido sem root) segue quem se afasta e só ele, e o Hz cai contra o que o próprio controle dava
-naquele adaptador: :func:`diagnosticar_o_movimento` junta os dois números e diz «longe»,
-«interferência» ou «sinal desconhecido». A ocupação continua sem culpa.
-
-Também não é um mapa de bonds: quem amarra controle a adaptador aqui é o
-``HID_PHYS`` do uevent do nó hidraw, que o kernel publica e que abre como uid
-1000 — nada de ``/var/lib/bluetooth`` e nada de sudo.
-"""
-
 from __future__ import annotations
 
 import os
@@ -138,7 +34,6 @@ SLOTS_POR_SEGUNDO = 1600
 
 SLOTS_POR_RELATORIO = 1
 
-CHAVE_NO_MAPA_DE_CANAIS = "audio.microfone"
 
 HZ_INPUT_SEM_MIC = 260.4
 
@@ -194,7 +89,6 @@ _MAPA_TRAVA = threading.Lock()
 
 
 def _esquecer_o_mapa() -> None:
-    """O dono desarmou: o mapa guardado não tem mais quem o invalide."""
     global _MAPA_DO_HIDRAW
     with _MAPA_TRAVA:
         _MAPA_DO_HIDRAW = None
@@ -206,7 +100,6 @@ _ode.ao_desarmar(_esquecer_o_mapa)
 def _mapa_do_hidraw(
     raiz: str, listar: Callable[[str], list[str]]
 ) -> tuple[dict[str, str], bool]:
-    """``({uniq em hex: HID_PHYS ou ""}, completo?)`` dos nós de ``raiz``."""
     mapa: dict[str, str] = {}
     completo = True
     for no in sorted(listar(raiz)):
@@ -229,8 +122,6 @@ _MAPA_LIDO_FORA_DO_LACO = texto_do_sysfs.LidoForaDoLaco(
 
 @dataclass(frozen=True)
 class Ocupacao:
-    """Quanto do rádio de UM adaptador está comprometido."""
-
     slots_input: float = 0.0
     slots_audio: float = 0.0
     slots_teto: int = SLOTS_POR_SEGUNDO
@@ -255,12 +146,10 @@ class Ocupacao:
 
     @property
     def rotulo(self) -> str:
-        """Uma das três palavras — e só sobre ocupação."""
         return palavra_da_ocupacao(self.fracao_total)
 
 
 def palavra_da_ocupacao(fracao: float) -> str:
-    """A palavra da ocupação, pelos dois cortes da decisão R3."""
     if fracao <= CORTE_FOLGADA:
         return PALAVRA_FOLGADA
     if fracao <= CORTE_APERTADA:
@@ -276,41 +165,6 @@ def adaptador_por_uniq(
     ler: Callable[[str], str] | None = None,
     dono: Any = None,
 ) -> dict[str, str]:
-    """``{uniq: endereço do adaptador}`` — ``""`` para quem não está no rádio.
-
-    Molde literal de ``integrations/usb_pai.py:157-197``, com uma troca só: lá
-    o ``HID_UNIQ`` é a chave de busca e a resposta é o nó USB pai; aqui o
-    ``HID_UNIQ`` segue sendo a chave e a resposta é o ``HID_PHYS``.
-
-    Por que o ``HID_PHYS`` responde à pergunta "qual adaptador": o próprio
-    broker decide por ele. ``broker/hidraw_broker.py:318`` recusa o nó cujo
-    ``HID_PHYS`` não é MAC, com o comentário literal *"BT real tem HID_PHYS =
-    MAC do adaptador"*, e o belt de ``:395-397`` só confirma quando o sysfs de
-    Bluetooth está legível.
-
-    **A regra de honestidade, com controle negativo medido
-    em 22/08/2026:** controle no CABO traz ``HID_PHYS`` de barramento USB
-    (``usb-0000:0c:00.3-1/input3``), não MAC. Ele devolve ``""``, porque
-    controle no fio não ocupa fatia de rádio nenhuma. O mesmo vale para o nosso
-    vpad, que anuncia ``hefesto-vpad``.
-
-    A chave devolvida é o ``uniq`` COMO VEIO — quem chama procura pela string
-    que já tem —, mas a comparação com o kernel é só pelos dígitos hex: o estado
-    do daemon escreve 12 hex sem separador e o uevent escreve MAC com
-    dois-pontos, e sem normalizar os dois lados nada casa.
-
-    Uma varredura de ``/sys`` por chamada, sem subprocesso e sem abrir
-    ``/dev``: nada aqui disputa o hidraw com o daemon.
-
-    **Com o dono do evento armado** (O-REPOUSO-ESPERA-O-EVENTO-01, família 2),
-    a varredura sai só quando a geração de nomes dos ``hidraw*`` de ``/dev``
-    muda: o mapa inteiro dos nós fica guardado até lá, e cobre os quatro
-    chamadores (o governador, a central do rádio, o plano e o ``state_full``).
-    Vale só na raiz de produção e sem ``ler`` injetado; ``dono`` é costura de
-    teste, e com ele injetado vale em qualquer raiz. O ``listar`` do governador
-    (o que levanta em vez de devolver vazio) só roda quando o mapa perde. Sem o
-    dono, a varredura de sempre, byte a byte.
-    """
     global _MAPA_DO_HIDRAW
     procurados = {_hex(u): u for u in uniqs if u and _hex(u)}
     saida: dict[str, str] = dict.fromkeys(procurados.values(), "")
@@ -366,11 +220,6 @@ def adaptador_por_uniq(
     return saida
 
 
-MEDIDA_DAS_PONTES = (
-    "02/12/2026, scripts/ensaios/a_ponte_em_fatias_no_ar.py medir --alem-do-teto --sinal -50, "
-    "quatro DualSense num adaptador: fatias-sinal.jsonl (0 a 3 pontes) e "
-    "fatias-quarta.jsonl (0, 3, 4)"
-)
 PONTES_POR_ADAPTADOR_MEDIDO = 4
 CUSTO_DA_PONTE_FATIAS_S = 165.0
 ENTRADA_SATURADA_FATIAS_S = 1419.0
@@ -395,7 +244,6 @@ SEGURA_O_NIVEL_S = 3.0
 
 
 def nivel_do_movimento(hz: object) -> str:
-    """O nível do Hz de movimento de um controle: ``liso`` a partir de"""
     if isinstance(hz, bool) or not isinstance(hz, int | float) or hz != hz:
         return ""
     if hz >= HZ_DO_JOGO:
@@ -423,8 +271,6 @@ _ORDEM_DO_NIVEL = {"": 0, NIVEL_LISO: 1, NIVEL_MEDIO: 2, NIVEL_ENGASGA: 3}
 
 @dataclass(frozen=True)
 class Diagnostico:
-    """O nível (a cor) e a causa (a frase) do movimento de um controle."""
-
     nivel: str
     causa: str = ""
 
@@ -432,11 +278,6 @@ class Diagnostico:
 def atualizar_a_referencia(
     anterior: tuple[int, float, float] | None, dividem: int, hz: object, agora: float
 ) -> tuple[int, float, float]:
-    """`(dividem, pico, instante)`: o maior Hz que ESTE controle deu com esta gente dividindo.
-
-    O pico recomeça quando muda quem divide o adaptador, e esquece devagar (meia-vida de
-    :data:`MEIA_VIDA_DA_REFERENCIA_S`) para a referência acompanhar um rádio que mudou de vez.
-    """
     valor = float(hz) if isinstance(hz, int | float) and not isinstance(hz, bool) else 0.0
     if anterior is None or anterior[0] != dividem:
         return dividem, valor, agora
@@ -453,15 +294,6 @@ def diagnosticar_o_movimento(
     via_radio: bool = True,
     adaptador_cheio: bool = False,
 ) -> Diagnostico:
-    """A cor e a frase, dos dois números JUNTOS: o Hz que chega e o sinal do enlace.
-
-    * Hz caindo e sinal fraco: ``longe``. Hz caindo e sinal bom: ``interferencia`` (ou
-      ``adaptador_cheio``, quando a conta de quem divide diz). Hz normal e sinal bom: liso.
-    * O Hz cai contra a REFERÊNCIA do controle naquele adaptador, não contra um número fixo;
-      sem referência, vale o absoluto (:func:`nivel_do_movimento`).
-    * Pelo rádio sem o sinal, a linha não é verde: ``sem_sinal`` e cor neutra. Hz caindo com a
-      conta contra diz ``adaptador_cheio``, porque a causa não depende do sinal.
-    """
     absoluto = nivel_do_movimento(hz)
     if not absoluto:
         return Diagnostico("")
@@ -490,15 +322,6 @@ def diagnosticar_o_movimento(
 def sinais_dos_enlaces(
     ar: Mapping[str, Any], *, ler: Callable[[int, int], int | None] | None = None
 ) -> dict[str, int | None]:
-    """`{uniq (12 hex): RSSI | None}` de cada enlace de cada adaptador, lido SEM root.
-
-    ``ar`` é o que o medidor de ar entrega (:class:`ArDoAdaptador`, com as conexões e o
-    handle de cada uma). Quem pergunta ao rádio é o dono do HCI cru (``ler_rssi``).
-
-    O enlace de baixa energia (LE) também se pergunta: o ``HCI_Read_RSSI`` vale para todo
-    handle de conexão, e é o mesmo comando de leitura que o filtro do kernel deixa passar sem
-    root. Aparelho com os dois enlaces (um celular) fica com o do clássico, perguntado uma vez.
-    """
     from hefesto_dualsense4unix.integrations import ar_do_adaptador as _ar
 
     leitor = ler if ler is not None else _ar.ler_rssi
@@ -518,13 +341,6 @@ PERIODO_DO_SINAL_S = 1.0
 
 
 class LeitorDoSinal:
-    """Pergunta o sinal de cada enlace numa thread, no máximo uma vez por segundo.
-
-    UM dono da leitura: o governador do rádio (que pausa a ponte do controle longe) e o
-    ``state_full`` (que mostra o sinal) leem o mesmo, e o rádio ouve uma pergunta por segundo
-    por enlace, não duas.
-    """
-
     def __init__(
         self,
         ler: Callable[[int, int], int | None] | None = None,
@@ -547,7 +363,6 @@ class LeitorDoSinal:
             return self._em_voo
 
     def talvez_ler(self, ar: Mapping[str, Any]) -> bool:
-        """Dispara a leitura se já passou o período e não há outra em curso. Nunca bloqueia."""
         from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
         agora = self._relogio()
@@ -581,7 +396,6 @@ class LeitorDoSinal:
         return True
 
     def leitura(self) -> tuple[int, dict[str, int | None]]:
-        """``(número da leitura, {uniq: dBm | None})``: o número sobe a cada leitura completa."""
         with self._trava:
             return self._numero, dict(self._sinais)
 
@@ -597,22 +411,12 @@ SEM_SINAL_SOLTA_A_PAUSA_S = 10.0
 
 @dataclass
 class PausaPeloSinal:
-    """O enlace fraco protege o botão: a ponte de UM controle cede enquanto ele está longe.
-
-    Abaixo de :data:`SINAL_QUE_ATRASA_DBM` o relatório de entrada já atrasa, e a ponte de som e
-    a de vibração (saídas de ritmo fixo) disputam com ele o mesmo rádio: o botão vale mais que o
-    som. A pausa começa na primeira leitura fraca e acaba depois de
-    :data:`LEITURAS_PARA_O_SINAL_VOLTAR` leituras passadas do limiar mais a
-    :data:`FOLGA_DO_SINAL_DBM`.
-    """
-
     pausada: bool = False
     _boas: int = 0
     _numero_visto: int = -1
     _visto_em: float | None = None
 
     def ver(self, sinal_dbm: object, agora: float, numero: int = 0) -> bool:
-        """Uma olhada: ``True`` = a ponte deste controle fica pausada. ``numero`` é o da leitura."""
         if isinstance(sinal_dbm, bool) or not isinstance(sinal_dbm, int | float):
             sem_prova = self._visto_em is None or agora - self._visto_em > SEM_SINAL_SOLTA_A_PAUSA_S
             if self.pausada and sem_prova:
@@ -635,7 +439,6 @@ class PausaPeloSinal:
 
 
 def palavra_das_pontes(pontes: int, n_max: int = PONTES_POR_ADAPTADOR_MEDIDO) -> str:
-    """As três palavras de sempre, agora lendo PONTES contra ``n_max``."""
     if pontes < n_max:
         return PALAVRA_FOLGADA
     if pontes == n_max:
@@ -657,7 +460,6 @@ ACAO_CEDER_A_PONTE = "ponte"
 
 
 def custo_da_ponte(hz: float = HZ_DA_PONTE, fatias: float = FATIAS_DA_PONTE) -> float:
-    """Fatias por segundo que uma ponte tira da entrada, no modelo líquido: ``(k - 1) x Hz``."""
     return (fatias - 1) * hz
 
 
@@ -669,8 +471,6 @@ def parte_de_cada_ponte(
     custo: float | None = None,
     piso_hz: float | None = None,
 ) -> float:
-    """A parte da taxa cheia de cada ponte na divisão igual: ``1.0`` com a entrada no piso ou
-    acima, a MESMA fração para todas abaixo disso, ``0.0`` sem piso nem sem ponte."""
     if pontes <= 0:
         return 1.0
     total = ENTRADA_SATURADA_FATIAS_S if entrada is None else entrada
@@ -690,7 +490,6 @@ def hz_de_entrada_com_pontes(
     custo: float | None = None,
     piso_hz: float | None = None,
 ) -> float:
-    """O Hz de entrada por controle que a conta medida prevê, já com a divisão igual."""
     total = ENTRADA_SATURADA_FATIAS_S if entrada is None else entrada
     preco = CUSTO_DA_PONTE_FATIAS_S if custo is None else custo
     parte = parte_de_cada_ponte(
@@ -707,8 +506,6 @@ def teto_de_pontes(
     custo: float | None = None,
     piso_hz: float | None = None,
 ) -> int:
-    """Quantas pontes o adaptador leva com ``controles`` nele: o maior número em que a divisão
-    igual deixa cada ponte no degrau do meio ou acima, nunca acima de ``teto`` nem do medido."""
     maximo = PONTES_POR_ADAPTADOR_MEDIDO if teto is None else int(teto)
     menor_parte = HZ_DA_PONTE_NO_DEGRAU / HZ_DA_PONTE
     for pontes in range(max(0, maximo), 0, -1):
@@ -726,12 +523,6 @@ def n_max_pela_capacidade(
     piso_hz: float = HZ_QUE_ENGASGA,
     teto: int | None = None,
 ) -> int:
-    """Quantas pontes ainda deixam todo controle do adaptador em ``piso_hz`` ou mais.
-
-    ``piso((C_eff - 2 x piso_hz x controles) / custo da ponte)``, nunca abaixo de zero e nunca
-    acima de ``teto`` (o que sobreviveu no ensaio). ``ar`` e ``custo`` em ``None`` são lidos na
-    hora (``AR_DO_ADAPTADOR_PORTA_DIRETA`` e ``custo_da_ponte()``): trocar a constante vale já.
-    """
     preco = custo_da_ponte() if custo is None else custo
     c_eff = AR_DO_ADAPTADOR_PORTA_DIRETA if ar is None else ar
     maximo = PONTES_POR_ADAPTADOR_MEDIDO if teto is None else int(teto)
@@ -744,10 +535,6 @@ def n_max_pela_capacidade(
 def n_max_do_adaptador(
     controles: int, *, ligado: bool | None = None, endereco: str = "", **conta: Any
 ) -> int:
-    """O ``n_max`` que o produto usa: a conta medida (:func:`teto_de_pontes`) e, com o interruptor
-    ligado, a capacidade pelo ar da porta.
-
-    Com ``endereco``, o ar é o da porta DESTE adaptador, lido só com o interruptor ligado."""
     if not (N_MAX_PELA_CAPACIDADE if ligado is None else ligado):
         return teto_de_pontes(controles, teto=conta.get("teto"))
     if endereco and "ar" not in conta:
@@ -756,7 +543,6 @@ def n_max_do_adaptador(
 
 
 def ar_da_porta(atras_de_hub: bool) -> float:
-    """O ar útil de um adaptador pela porta em que ele está."""
     return AR_DO_ADAPTADOR_ATRAS_DO_HUB if atras_de_hub else AR_DO_ADAPTADOR_PORTA_DIRETA
 
 
@@ -766,14 +552,12 @@ def atras_de_hub_no_sysfs(
     na_mesa: Callable[[], Mapping[str, str]] = adaptadores_na_mesa,
     adaptadores: Callable[[], Sequence[Adaptador]] = adaptadores_bluetooth,
 ) -> bool:
-    """O adaptador deste endereço fica atrás de um hub? Quem não se acha conta como porta direta."""
     alvo = norm_mac(endereco)
     interfaces = {nome for nome, mac in na_mesa().items() if norm_mac(mac) == alvo}
     return any(a.atras_de_hub for a in adaptadores() if a.interface in interfaces)
 
 
 def _porta_guardada(endereco: str) -> bool:
-    """A porta só muda com o adaptador fora do ar: o tique da tela não varre ``/sys``."""
     agora = time.monotonic()
     lida = _PORTA_LIDA.get(endereco)
     if lida is not None and agora - lida[0] < VALIDADE_DA_PORTA_S:
@@ -787,7 +571,6 @@ def hz_por_controle_na_conta(
     ar: float, controles: int, *, cheias: int, no_degrau: int = 0,
     custo: float | None = None, custo_no_degrau: float | None = None,
 ) -> float:
-    """O Hz de movimento por controle que a conta líquida prevê com estas pontes."""
     preco = custo_da_ponte() if custo is None else custo
     meio = custo_da_ponte(HZ_DA_PONTE_NO_DEGRAU) if custo_no_degrau is None else custo_no_degrau
     livre = max(0.0, ar - preco * cheias - meio * no_degrau)
@@ -803,7 +586,6 @@ def cabe_no_adaptador(
     piso_hz: float | None = None,
     custo: float | None = None,
 ) -> bool:
-    """A conta de um adaptador: as pontes dentro do teto e do que :func:`teto_de_pontes` dá."""
     if controles <= 0:
         return True
     return pontes <= teto_de_pontes(controles, teto=teto, entrada=ar, custo=custo, piso_hz=piso_hz)
@@ -818,11 +600,6 @@ def adaptadores_que_a_formacao_pede(
     piso_hz: float | None = None,
     custo: float | None = None,
 ) -> int | None:
-    """Quantos adaptadores dão ponte a todos, em partes iguais. ``None`` = nem um por controle.
-
-    ``pontes`` são os controles que pedem ponte; ``sem_ponte`` são os que só usam a entrada.
-    ``ar`` em ``None`` é a porta direta, lida na hora.
-    """
     c_eff = AR_DO_ADAPTADOR_PORTA_DIRETA if ar is None else ar
     todos = max(0, pontes) + max(0, sem_ponte)
     if todos == 0:
@@ -838,8 +615,6 @@ def adaptadores_que_a_formacao_pede(
 
 @dataclass(frozen=True)
 class PonteNaFila:
-    """Uma ponte de pé num adaptador, como o degrau a enxerga."""
-
     uniq: str
     modo: str
     vaga: int
@@ -849,8 +624,6 @@ class PonteNaFila:
 
 @dataclass(frozen=True)
 class Degrau:
-    """Um passo de ceder: a taxa (``ACAO_CEDER_A_TAXA``) ou a ponte inteira."""
-
     uniq: str
     acao: str
     hz_depois: float
@@ -871,12 +644,6 @@ def ordem_de_ceder(
     custo: float | None = None,
     custo_no_degrau: float | None = None,
 ) -> list[Degrau]:
-    """Os passos que trazem todo controle de volta a ``piso_hz``, na ordem em que se cedem.
-
-    Com o degrau ligado, toda ponte de vibração cede a TAXA antes que qualquer ponte saia
-    inteira; só depois as pontes saem, na mesma vez. P1 a P4 são iguais: a vez é pelo tempo
-    parado e pela ordem da vaga, nunca pelo número do jogador. Lista vazia = a conta já fecha.
-    """
     com_degrau = DEGRAU_DO_MEIO_LIGADO if degrau is None else degrau
     c_eff = AR_DO_ADAPTADOR_PORTA_DIRETA if ar is None else ar
     fila = sorted(pontes, key=_vez_de_ceder)
@@ -911,8 +678,6 @@ def ordem_de_ceder(
 
 @dataclass(frozen=True)
 class ControleNoAr:
-    """Um controle no rádio, com os Hz MEDIDOS. ``None`` = não sei."""
-
     uniq: str
     hz_movimento: float | None = None
     hz_voz: float | None = None
@@ -922,8 +687,6 @@ class ControleNoAr:
 
 @dataclass(frozen=True)
 class OrcamentoDoAdaptador:
-    """O ar de UM adaptador: quem está nele, quantas pontes, e o que se mediu."""
-
     adaptador: str
     controles: tuple[ControleNoAr, ...] = ()
     n_max: int = PONTES_POR_ADAPTADOR_MEDIDO
@@ -935,7 +698,6 @@ class OrcamentoDoAdaptador:
 
     @property
     def pontes(self) -> tuple[tuple[str, str], ...]:
-        """``(uniq, modo)`` de cada controle com ponte de pé neste adaptador."""
         return tuple(
             (c.uniq, c.ponte) for c in self.controles if c.ponte in MODOS_DA_PONTE
         )
@@ -945,7 +707,6 @@ class OrcamentoDoAdaptador:
         return palavra_das_pontes(len(self.pontes), self.n_max)
 
     def publicar(self) -> dict[str, Any]:
-        """O dicionário que viaja no ``state_full`` — só tipos de JSON."""
         return {
             "controles": [
                 {
@@ -993,7 +754,6 @@ def orcamento_por_adaptador(
     listar: Callable[[str], list[str]] = os.listdir,
     ler: Callable[[str], str] | None = None,
 ) -> dict[str, OrcamentoDoAdaptador]:
-    """``{endereço do adaptador: OrcamentoDoAdaptador}`` — o P3 da R10."""
     no_radio = [
         c for c in controles
         if c.get("transport") == "bt" and c.get("connected", True)
@@ -1051,7 +811,6 @@ def orcamento_por_adaptador(
 def _enlaces_publicaveis(
     lidos: Mapping[str, Any] | None, sinais: Mapping[str, int | None]
 ) -> dict[str, dict[str, Any]]:
-    """Cada enlace lido do adaptador, só com tipos de JSON, e com o RSSI que o sinal mediu."""
     saida: dict[str, dict[str, Any]] = {}
     for aparelho, lido in (lidos or {}).items():
         evitados = getattr(lido, "canais_evitados", None)
@@ -1067,7 +826,6 @@ def _enlaces_publicaveis(
 
 
 def _valor_do_uevent(texto: str, marca: str) -> str:
-    """O valor de uma chave do uevent — "" quando o nó não declara aquela chave."""
     for linha in texto.splitlines():
         if linha.startswith(marca):
             return linha[len(marca) :].strip()
@@ -1075,7 +833,6 @@ def _valor_do_uevent(texto: str, marca: str) -> str:
 
 
 def _hex(valor: str) -> str:
-    """Só os dígitos hex minúsculos, "" quando não há nenhum."""
     return norm_mac(valor) or ""
 
 
@@ -1108,7 +865,6 @@ __all__ = [
     "HZ_MINIMO_DE_ENTRADA_COM_PONTE",
     "HZ_QUE_ENGASGA",
     "LEITURAS_PARA_O_SINAL_VOLTAR",
-    "MEDIDA_DAS_PONTES",
     "MODOS_COM_DEGRAU",
     "MODOS_DA_PONTE",
     "NIVEL_ENGASGA",

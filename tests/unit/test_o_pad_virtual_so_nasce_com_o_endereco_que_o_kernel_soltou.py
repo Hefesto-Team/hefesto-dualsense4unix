@@ -1,16 +1,3 @@
-"""O-PAD-VIRTUAL-SO-NASCE-COM-O-ENDERECO-QUE-O-KERNEL-JA-SOLTOU-01 (22/11/2026).
-
-O `hid_playstation` recusa o segundo DualSense com o endereço que já está na lista dele
-(`-EEXIST`, «Duplicate device found for MAC address»). O pad que troca de roupa nasce no
-uhid com o MESMO endereço do gadget que acabou de descer, e o kernel só tira o gadget
-alguns milissegundos depois da resposta do broker: o pad novo era recusado e caía no uinput.
-
-O kernel de mentira é o da régua dos dois vpads (a lista do driver, a recusa com `-17`); o
-barramento HID é um diretório de mentira com um `uevent` e, quando há driver, o link
-`driver`, como o `sysfs` da máquina; o gadget que desce é o `_GadgetDoPad` de verdade com um
-broker de mentira que o tira do kernel depois de um tempo medido.
-"""
-
 from __future__ import annotations
 
 import os
@@ -32,7 +19,7 @@ from hefesto_dualsense4unix.integrations.uhid_gamepad import (
     vpad_macs_do_aparelho,
 )
 from hefesto_dualsense4unix.integrations.virtual_pad import make_virtual_pad
-from tests.unit.test_dois_vpads_nunca_tem_o_mesmo_mac import (
+from tests.unit.apoio_dois_vpads_nunca_tem_o_mesmo_mac import (
     KernelDoHidPlaystation,
     mac_no_report,
 )
@@ -48,8 +35,6 @@ PIOR_MEDIDO_S = 0.236
 
 
 class _Broker:
-    """O broker de mentira: o `desmontar` volta na hora e o kernel tira o gadget depois."""
-
     def __init__(self, mundo: Mundo, mac: str, depois_s: float | None) -> None:
         self.mundo, self.mac, self.depois_s = mundo, mac, depois_s
         self.desmontou_em: float | None = None
@@ -65,8 +50,6 @@ class _Broker:
 
 
 class Mundo:
-    """O kernel (o uhid e a lista do driver), o barramento HID e os gadgets de uma mesa."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         self.kernel = KernelDoHidPlaystation()
         self.kernel.instalar(monkeypatch)
@@ -94,7 +77,6 @@ class Mundo:
         self.kernel._criar = criar  # type: ignore[method-assign]
 
     def plantar(self, mac: str, *, driver: bool = True, na_lista: bool = True) -> None:
-        """Um HID com `HID_UNIQ=mac`; com driver ele também está na lista do `hid_playstation`."""
         self._n += 1
         pasta = self.raiz / f"0003:054C:0DF2.{0x40 + self._n:04X}"
         pasta.mkdir()
@@ -110,7 +92,6 @@ class Mundo:
         self.dirs[mac] = pasta
 
     def soltar(self, mac: str) -> None:
-        """O `device_del`: o link some do barramento e o `ps_remove` tira o endereço da lista."""
         pasta = self.dirs.pop(mac, None)
         if pasta is not None:
             shutil.rmtree(pasta, ignore_errors=True)
@@ -129,7 +110,6 @@ class Mundo:
     def gadget(
         self, identidade: str, par: tuple[int, int], mac: str, depois_s: float | None
     ) -> Any:
-        """Um gadget do aparelho, de pé no kernel com `mac`; `depois_s` é quando ele sai."""
         self.plantar(mac)
         broker = _Broker(self, mac, depois_s)
         return uhid_gamepad._GadgetDoPad(
@@ -180,14 +160,10 @@ def _segundo(identidade: str, jogador: int) -> str:
 
 
 def test_o_prazo_cobre_o_pior_gemeo_medido() -> None:
-    """O prazo da espera do gêmeo é próprio: acima do pior medido (236 ms), abaixo de 2 s."""
     assert PIOR_MEDIDO_S < uhid_gamepad._O_KERNEL_ESPERA_S <= 2.0
 
 
 def test_o_pad_nao_nasce_com_o_gemeo_vivo_no_kernel(mundo: Mundo) -> None:
-    """D-2211-O-PAD-VIRTUAL-SO-NASCE-COM-O-ENDERECO-SOLTO.
-
-    O gêmeo sai em 100 ms: o `UHID_CREATE2` só é escrito depois, e com o primeiro endereço."""
     mac = _primeiro(P2, 2)
     mundo.plantar(mac)
     mundo.soltar_em(mac, 0.1)
@@ -201,7 +177,6 @@ def test_o_pad_nao_nasce_com_o_gemeo_vivo_no_kernel(mundo: Mundo) -> None:
 
 
 def test_o_gemeo_que_nao_sai_muda_o_endereco_nao_o_caminho(mundo: Mundo) -> None:
-    """O gêmeo fica além do prazo: o pad nasce no uhid com o segundo endereço, não no uinput."""
     mac = _primeiro(P2, 2)
     mundo.plantar(mac)
 
@@ -219,7 +194,6 @@ def test_o_gemeo_que_nao_sai_muda_o_endereco_nao_o_caminho(mundo: Mundo) -> None
 def test_o_estacionado_de_outra_roupa_desce_antes_de_o_endereco_ser_escolhido(
     mundo: Mundo,
 ) -> None:
-    """O estacionado `0ce6` e o pad novo `0df2`: a descida está na fila quando a espera roda."""
     mac = _primeiro(P2, 2)
     gadget = mundo.gadget(P2, (DUALSENSE_VENDOR, ROUPA_COMUM), mac, 0.1)
     mundo.estacionar(P2, gadget)
@@ -234,7 +208,6 @@ def test_o_estacionado_de_outra_roupa_desce_antes_de_o_endereco_ser_escolhido(
 
 
 def test_a_mesa_de_tres_trocando_de_roupa_junta(mundo: Mundo) -> None:
-    """P1, P2 e P3 trocam no mesmo lançamento; os gêmeos saem em 0, 63 e 236 ms."""
     identidades = {1: P1, 2: P2, 3: P3}
     saidas = {1: 0.0, 2: 0.063, 3: 0.236}
     comeco = time.monotonic()
@@ -253,7 +226,6 @@ def test_a_mesa_de_tres_trocando_de_roupa_junta(mundo: Mundo) -> None:
 
 
 def _no_gadget(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O lado do gadget que não é do endereço: as features, a enumeração e o fio do fd."""
     monkeypatch.setattr(pad_usb, "escrever_get_report", lambda *_a: None)
     monkeypatch.setattr(pad_usb, "medir_a_marca_do_f_hid", lambda: True)
     monkeypatch.setattr(uhid_gamepad, "_vigiar_a_enumeracao", lambda _pad: None)
@@ -273,7 +245,6 @@ def _pad_na_mao(identidade: str, jogador: int) -> UhidDualSense:
 def test_o_estacionado_da_mesma_roupa_volta_com_o_mesmo_endereco_sem_espera(
     mundo: Mundo, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O estacionado é o próprio aparelho: o pad o retoma, veste o primeiro e não espera."""
     _no_gadget(monkeypatch)
     monkeypatch.setattr(uhid_gamepad, "_O_KERNEL_ESPERA_S", 1.0)
     mac = _primeiro(P2, 2)
@@ -295,7 +266,6 @@ def test_o_estacionado_da_mesma_roupa_volta_com_o_mesmo_endereco_sem_espera(
 
 
 def test_o_hid_recusado_nao_e_gemeo(mundo: Mundo, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O HID com o mesmo `HID_UNIQ` e sem driver não está na lista: o pad nasce na hora."""
     monkeypatch.setattr(uhid_gamepad, "_O_KERNEL_ESPERA_S", 1.0)
     mac = _primeiro(P2, 2)
     mundo.plantar(mac, driver=False, na_lista=False)
@@ -312,7 +282,6 @@ def test_o_hid_recusado_nao_e_gemeo(mundo: Mundo, monkeypatch: pytest.MonkeyPatc
 def test_a_volta_ao_uhid_no_tique_nao_espera(
     mundo: Mundo, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O gadget não enumerou e o HID dele segue no kernel: o `pump_ff` troca o endereço."""
     _no_gadget(monkeypatch)
     monkeypatch.setattr(uhid_gamepad, "_O_KERNEL_ESPERA_S", 1.0)
     monkeypatch.setattr(pad_usb, "anotar_falha_da_porta", lambda _jogador: 1)

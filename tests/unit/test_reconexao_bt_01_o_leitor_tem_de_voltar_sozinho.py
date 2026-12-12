@@ -1,4 +1,3 @@
-"""RECONEXÃO-BT-01 (16/08/2026) — o leitor tem de voltar sozinho, no nó NOVO."""
 from __future__ import annotations
 
 import sys
@@ -18,8 +17,6 @@ _NO_DEPOIS = Path("/dev/input/event26")
 
 
 class _DeviceFalso:
-    """Um `InputDevice` de ensaio que sabe morrer e renascer noutro nó."""
-
     def __init__(self, caminho: str) -> None:
         self.path = caminho
         self.name = "DualSense Wireless Controller"
@@ -42,7 +39,6 @@ class _DeviceFalso:
 
 @pytest.fixture()
 def ensaio(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """Um mundo onde o nó do controle pode sumir e voltar com outro número."""
     estado: dict[str, Any] = {
         "no_atual": str(_NO_ANTES),
         "abertos": [],
@@ -65,8 +61,6 @@ def ensaio(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(er_mod, "discover_dualsense_evdevs", lambda: {})
 
     class _AvisoDoEnsaio:
-        """O `/dev/input` deste ensaio: muda quando o nó vigente muda."""
-
         def __init__(self) -> None:
             self.visto = estado["no_atual"]
             self.nasceu = False
@@ -84,7 +78,6 @@ def ensaio(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 def _reader_com_morte(
     ensaio: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> EvdevReader:
-    """Um reader cujo select morre com ENODEV assim que o flag é armado."""
     reader = EvdevReader(device_path=None)
 
     def _select(_dev: object) -> list[object]:
@@ -102,7 +95,6 @@ class TestOCicloCompleto:
     def test_o_leitor_reabre_no_no_novo_depois_da_reconexao(
         self, ensaio: dict[str, Any], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A MORDIDA. É o defeito de 16/08 inteiro, em três atos."""
         reader = _reader_com_morte(ensaio, monkeypatch)
         assert reader.start() is True
         try:
@@ -129,7 +121,6 @@ class TestOCicloCompleto:
     def test_o_no_velho_nao_e_reaberto_as_cegas(
         self, ensaio: dict[str, Any], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Reabrir o número antigo pegaria OUTRO aparelho."""
         reader = _reader_com_morte(ensaio, monkeypatch)
         assert reader.start() is True
         try:
@@ -150,7 +141,6 @@ class TestOCicloCompleto:
     def test_sumico_prolongado_nao_derruba_a_thread(
         self, ensaio: dict[str, Any], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Controle desligado por um tempo não pode matar o leitor."""
         reader = _reader_com_morte(ensaio, monkeypatch)
         assert reader.start() is True
         try:
@@ -169,7 +159,6 @@ class TestOCicloCompleto:
 
 
 def _esperar(condicao: Any, limite_s: float) -> bool:
-    """Espera ativa curta — devolve se a condição virou verdadeira a tempo."""
     fim = time.time() + limite_s
     while time.time() < fim:
         if condicao():

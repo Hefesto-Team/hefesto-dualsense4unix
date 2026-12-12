@@ -1,4 +1,3 @@
-"""O fim do install: a janela e a bandeja que estavam abertas fecham e voltam com o código novo."""
 from __future__ import annotations
 
 import os
@@ -27,12 +26,10 @@ FORMA_DA_ABA = re.compile(r"[0-9a-z-]+\.html")
 
 
 def arquivo_da_aba(pid: int) -> Path:
-    """Onde a janela `pid` anota a aba à vista, para o install a reabrir nessa aba."""
     return runtime_dir() / f"aba-{pid}"
 
 
 def a_aba_de(pid: int) -> str:
-    """A aba que a janela `pid` mostra, se é uma página publicada; senão `""`."""
     try:
         nome = arquivo_da_aba(pid).read_text(encoding="utf-8").strip()
     except OSError:
@@ -43,7 +40,6 @@ def a_aba_de(pid: int) -> str:
 
 
 def janelas_abertas() -> list[int]:
-    """Os PIDs das janelas de pé, um por tela, pelos `gui-*.pid` conferidos no `/proc`."""
     pids: list[int] = []
     for arquivo in sorted(runtime_dir().glob("gui-*.pid")):
         pid = si._read_existing_pid(arquivo)
@@ -53,7 +49,6 @@ def janelas_abertas() -> list[int]:
 
 
 def a_tela_de(pid: int) -> dict[str, str]:
-    """As variáveis da tela em que a janela `pid` está, para a janela voltar no mesmo lugar."""
     try:
         bruto = Path(f"/proc/{pid}/environ").read_bytes()
     except OSError:
@@ -68,7 +63,6 @@ def a_tela_de(pid: int) -> dict[str, str]:
 
 
 def terminar(pid: int, prazo: float) -> bool:
-    """SIGTERM e a espera pelo fim limpo, sem SIGKILL. Diz se o processo saiu."""
     try:
         os.kill(pid, signal.SIGTERM)
     except ProcessLookupError:
@@ -85,10 +79,6 @@ def terminar(pid: int, prazo: float) -> bool:
 
 def abrir_a_janela(tela: dict[str, str], aba: str = "", *,
                    abrir: Callable[..., Any] = fora_do_servico.abrir) -> bool:
-    """Abre a janela pelo lançador, na tela e na aba que ocupava, fora da unidade de quem chama.
-
-    Com um jogo aberto, a recarga roda dentro da unidade `hefesto-troca-no-fim-do-jogo`, e um filho
-    por `Popen` morre com a unidade dois segundos depois. Diz se abriu."""
     lancador = shutil.which(bandeja.LANCADOR_DO_PAINEL) or str(
         Path.home() / ".local" / "bin" / bandeja.LANCADOR_DO_PAINEL)
     if not Path(lancador).is_file():
@@ -106,7 +96,6 @@ def recarregar(
     abrir: Callable[[dict[str, str], str], bool] = abrir_a_janela,
     subir_a_bandeja: Callable[[], bool] = bandeja.garantir_a_bandeja,
 ) -> list[str]:
-    """Fecha e reabre a janela e a bandeja que estavam abertas. Devolve uma frase por peça."""
     janelas = janelas_abertas()
     frases: list[str] = [] if janelas else ["janela: nenhuma aberta"]
     for pid in janelas:
@@ -132,7 +121,6 @@ def recarregar(
 
 
 def main() -> int:
-    """``python -m …recarga_do_install`` — uma frase por linha."""
     for frase in recarregar():
         print(frase)
     return 0

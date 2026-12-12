@@ -1,5 +1,3 @@
-"""TRAY-A-LISTINHA-DO-USUARIO-01 — os quatro atos que desceram para a bandeja."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -85,8 +83,6 @@ class _Separador(_Item):
 
 
 class _Fabrica:
-    """`Gtk.MenuItem(...)` E `Gtk.MenuItem.new_with_label(...)` — as duas formas."""
-
     def __call__(self, label: str = "", **_k: Any) -> _Item:
         return _Item(label)
 
@@ -163,7 +159,6 @@ def _rotulos(tray: Any) -> list[str]:
 
 def test_a_ordem_do_menu_e_a_frase_que_o_usuario_mandou_escrever(
         gtk_de_mentira: Any) -> None:
-    """Jogo antes de serviço, e cada grupo atrás da sua divisória."""
     tray = _tray(gtk_de_mentira,
                  on_set_modo=lambda _l: True,
                  on_reconectar=lambda: True,
@@ -179,7 +174,6 @@ def test_a_ordem_do_menu_e_a_frase_que_o_usuario_mandou_escrever(
 
 def test_o_que_mexe_no_jogo_vem_antes_do_que_mexe_no_servico(
         gtk_de_mentira: Any) -> None:
-    """A razão da ordem, medida e não decorada."""
     tray = _tray(gtk_de_mentira,
                  on_set_modo=lambda _l: True,
                  on_servico=lambda _v: True)
@@ -191,7 +185,6 @@ def test_o_que_mexe_no_jogo_vem_antes_do_que_mexe_no_servico(
 
 def test_o_tique_que_pinta_a_posicao_nao_manda_nada_ao_daemon(
         gtk_de_mentira: Any, sincrono: None) -> None:
-    """A PINTURA NÃO É CLIQUE."""
     pedidos: list[bool] = []
     tray = _tray(gtk_de_mentira, on_set_modo=lambda ligado: pedidos.append(ligado))
     tray._montar_os_atos_do_jogo()
@@ -210,7 +203,6 @@ def test_o_tique_que_pinta_a_posicao_nao_manda_nada_ao_daemon(
 
 
 def test_o_clique_no_radio_manda_uma_vez_so(gtk_de_mentira: Any, sincrono: None) -> None:
-    """Trocar de posição emite nos DOIS itens; só o que ENTROU vale."""
     pedidos: list[bool] = []
     tray = _tray(gtk_de_mentira, on_set_modo=lambda ligado: pedidos.append(ligado))
     tray._montar_os_atos_do_jogo()
@@ -222,7 +214,6 @@ def test_o_clique_no_radio_manda_uma_vez_so(gtk_de_mentira: Any, sincrono: None)
 
 
 def test_o_erro_de_um_clique_nao_derruba_o_menu(gtk_de_mentira: Any) -> None:
-    """Uma exceção no handler deixaria o item de bandeja vivo e MUDO."""
     def _explode() -> bool:
         raise RuntimeError("o daemon não está aí")
 
@@ -234,7 +225,6 @@ def test_o_erro_de_um_clique_nao_derruba_o_menu(gtk_de_mentira: Any) -> None:
 
 
 def test_sem_callback_o_item_nao_nasce(gtk_de_mentira: Any) -> None:
-    """Botão que aparece e não faz nada ensina que a tela é enfeite."""
     tray = _tray(gtk_de_mentira)
     tray._montar_os_atos_do_jogo()
     tray._montar_os_atos_do_servico()
@@ -249,7 +239,6 @@ def test_so_o_reconectar_nao_traz_os_radios(gtk_de_mentira: Any) -> None:
 
 @pytest.fixture
 def sincrono(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A thread worker vira chamada direta; os callbacks voltam na hora."""
     from hefesto_dualsense4unix.app import ipc_bridge
 
     def _run(fn: Any, ok: Any, falha: Any = None) -> None:
@@ -266,7 +255,6 @@ def sincrono(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def na_fila(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
-    """A thread worker que NÃO roda sozinha: o que o clique mandou fica na fila."""
     from hefesto_dualsense4unix.app import ipc_bridge
 
     fila: list[Any] = []
@@ -276,7 +264,6 @@ def na_fila(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
 
 
 def test_o_rotulo_do_servico_segue_o_estado(gtk_de_mentira: Any, sincrono: None) -> None:
-    """Um item, dois rótulos — a forma que o usuário escolheu em 03/09/2026."""
     verbos: list[str] = []
     tray = _tray(gtk_de_mentira, on_servico=lambda v: verbos.append(v))
     tray._montar_os_atos_do_servico()
@@ -295,9 +282,6 @@ def test_o_rotulo_do_servico_segue_o_estado(gtk_de_mentira: Any, sincrono: None)
 
 def test_ligar_reiniciar_e_parar_o_servico_saem_do_fio_da_janela(
         gtk_de_mentira: Any, na_fila: list[Any]) -> None:
-    """A unit é `Type=notify`: o `start`/`restart` só voltam com o IPC de pé (até 35 s). Chamados
-    no clique, no fio do GTK, congelariam a bandeja: vão para a thread, como o «Sair».
-    MORDIDA: volte `self.on_servico(verbo)` direto no clique e o ato roda antes da fila."""
     verbos: list[str] = []
     tray = _tray(gtk_de_mentira, on_servico=lambda v: verbos.append(v) or True)
     tray._montar_os_atos_do_servico()
@@ -319,9 +303,6 @@ def test_ligar_reiniciar_e_parar_o_servico_saem_do_fio_da_janela(
 
 def test_o_ligado_da_bandeja_sai_do_fio_da_janela(
         gtk_de_mentira: Any, na_fila: list[Any]) -> None:
-    """O «Ligado» liga o serviço antes do modo (`cmd_tray._definir_o_modo`), e o `start` da unit
-    `Type=notify` só volta com o IPC de pé: no clique, no fio do GTK, a bandeja congelaria.
-    MORDIDA: volte `self.on_set_modo(ligado)` direto no clique e o ato roda antes da fila."""
     pedidos: list[bool] = []
     tray = _tray(gtk_de_mentira, on_set_modo=lambda ligado: pedidos.append(ligado) or True)
     tray._montar_os_atos_do_jogo()
@@ -339,7 +320,6 @@ def test_o_ligado_da_bandeja_sai_do_fio_da_janela(
 
 def test_o_servico_que_nao_pegou_vira_aviso_no_diario_e_a_bandeja_segue(
         gtk_de_mentira: Any, sincrono: None) -> None:
-    """`False` (o `systemctl` recusou) e a exceção da thread não derrubam a bandeja."""
     def _quebra(_v: str) -> bool:
         raise RuntimeError("systemctl sumiu")
 
@@ -351,7 +331,6 @@ def test_o_servico_que_nao_pegou_vira_aviso_no_diario_e_a_bandeja_segue(
 
 
 def test_o_modo_desconhecido_nao_mexe_nos_radios(gtk_de_mentira: Any) -> None:
-    """`None` é "não sei", e mentir uma posição é pior que não dizer."""
     tray = _tray(gtk_de_mentira, on_set_modo=lambda _l: True)
     tray._montar_os_atos_do_jogo()
     tray._modo_desligado_item.set_active(True)
@@ -364,8 +343,6 @@ def test_o_modo_desconhecido_nao_mexe_nos_radios(gtk_de_mentira: Any) -> None:
 
 def test_o_interruptor_despacha_o_plano_do_dono_na_ordem_dele(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """O plano é o do interruptor da Jogar (`painel.plano_do_interruptor`, lido o estado), na
-    ORDEM dele."""
     from hefesto_dualsense4unix.app.actions.jogar.painel import plano_do_interruptor
     from hefesto_dualsense4unix.cli import cmd_tray
 
@@ -381,7 +358,6 @@ def test_o_interruptor_despacha_o_plano_do_dono_na_ordem_dele(
 
 def test_ligar_sobe_o_servico_antes_de_falar_com_o_daemon(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Decisão, 03/09/2026 — e a ORDEM é o ponto."""
     from hefesto_dualsense4unix.cli import cmd_tray
 
     passos: list[str] = []
@@ -397,7 +373,6 @@ def test_ligar_sobe_o_servico_antes_de_falar_com_o_daemon(
 
 def test_desligar_nao_sobe_servico_nenhum(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """«Desligado» é o modo NATIVO, não "parar o Hefesto": o produto decidiu assim."""
     from hefesto_dualsense4unix.cli import cmd_tray
 
     passos: list[str] = []
@@ -413,7 +388,6 @@ def test_desligar_nao_sobe_servico_nenhum(
 
 def test_o_reconectar_faz_os_dois_passos_da_aba_jogar(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """`coop.sync` e `identity.renumber` — e nenhum `Connect` pelo rádio."""
     from hefesto_dualsense4unix.cli import cmd_tray
 
     chamados: list[str] = []
@@ -425,7 +399,6 @@ def test_o_reconectar_faz_os_dois_passos_da_aba_jogar(
 
 
 def test_o_titulo_e_so_o_nome(gtk_de_mentira: Any) -> None:
-    """O título é «Hefesto - DualSense4Unix» (14/10/2026): o perfil ativo mora no submenu."""
     tray = _tray(gtk_de_mentira)
     tray._status_item = _Item("Hefesto - DualSense4Unix")
     tray._profiles_submenu = _Menu()

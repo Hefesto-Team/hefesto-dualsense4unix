@@ -1,107 +1,3 @@
-"""As ondas sonoras da aba 02 — o que ENTRA e o que SAI, medido de verdade.
-
-Pedido de 05/09/2026: as ondas do alto-falante e do microfone na aba
-Controles são reais, do áudio que entra e do que sai.
-
-Até aqui as catorze barrinhas de cada medidor eram DESENHO — quatorze alturas
-digitadas no gerador (``aba02.CARDS[...]["mic_v"]``), iguais em todo tique, com
-a dica do ``?`` prometendo ao lado *"a barra mostra o som entrando agora"*. A
-tela afirmava uma medição que ninguém fazia.
-
-## O QUE ESTE MÓDULO É, e o que ele NÃO refaz
-
-Ele **não** inventa um segundo jeito de medir pico. Quem sabe abrir um fluxo de
-pico nesta casa é a PEÇA B da luz do mic
-(:mod:`hefesto_dualsense4unix.integrations.nivel_do_microfone`), e as duas
-funções que importam vêm de lá inteiras:
-
-* :func:`~...nivel_do_microfone.argv_do_medidor` — o ``parec`` com
-  ``resample.peaks=true`` e ``--latency-msec=100``, as duas flags que aquela
-  medição tornou obrigatórias;
-* :func:`~...nivel_do_microfone.abrir_fluxo` — que ainda pendura o
-  ``PR_SET_PDEATHSIG`` no filho, a cura do ``parec`` órfão que segurava o
-  microfone do usuário aberto.
-
-O que este módulo acrescenta é UMA coisa: **o pico bruto não se perde**. A PEÇA
-B consome cada amostra na histerese e devolve um ``bool`` — a pergunta de produto é
-*"está entrando som?"*. A pergunta desta é *"quanto, nos últimos 560 ms?"*, e a
-resposta é uma fila de catorze alturas.
-
-## POR QUE UM SEGUNDO MEDIDOR NÃO ATRAPALHA O PRIMEIRO
-
-Os dois abrem fluxo na mesma fonte, e isso foi medido antes de ser escrito: o
-cabeçalho da PEÇA B relata 20 s com DOIS fluxos simultâneos na mesma fonte do
-DualSense, com os picos casando em 0,01 dB.
-
-E o fluxo daqui **não acende a luz do microfone por engano**, que era o risco
-real: a PEÇA A (``quem_ouve_o_microfone``) desconta todo ``source-output`` com
-``resample.peaks``, *"seja nosso ou de estranho"* — e o argv que usamos é o
-mesmo, com as mesmas três marcas. Um fluxo em modo de pico recebe ``max|x|``
-por bloco, não áudio: ele não consegue ouvir ninguém.
-
-## OS DOIS LADOS, e o de SAÍDA é o que não existia
-
-=========  ==================================================  ===============
-lado       o nó                                                quem dá o nome
-=========  ==================================================  ===============
-entra      a source do microfone                               o daemon, em
-                                                               ``audio.canal_fonte``
-sai        o ``.monitor`` do sink do controle                   ``audio_saida.
-                                                               RotaDasDuasCamadas.
-                                                               sink_do_controle``
-=========  ==================================================  ===============
-
-Os dois endereços já estavam na mão de quem pinta a aba 02, e nenhum custa uma
-leitura nova: o primeiro vem no ``state_full`` e o segundo já está no cache que
-``a02_controles._camada_1`` renova a cada dois segundos.
-
-**O monitor de um sink é uma source como outra qualquer** — o mesmo ``parec``, o
-mesmo modo de pico. Medido em 05/09/2026 nesta máquina, com um tom de amplitude
-conhecida tocado num sink de teste: pedido 0,500 → lido 0,499969; pedido 0,120 →
-lido 0,119995. O medidor devolve a amplitude que entrou, não uma aproximação.
-
-**E ABRIR O MONITOR NÃO ACORDA O APARELHO.** Era a objeção séria — segurar o
-isócrono USB da saída do DualSense o dia inteiro custaria bateria do controle. Medido
-no mesmo dia, lendo ``pactl list sinks short`` antes, durante (duas vezes) e
-depois de um fluxo de monitor no sink do DualSense do usuário: ``IDLE`` nas quatro
-leituras. O fluxo de monitor não muda o estado do sink.
-
-## O CUSTO, e por que ele não entra no tique
-
-O trabalho todo vive na thread deste módulo, num ``selectors`` só — quatro nós
-são quatro descritores no MESMO ``epoll``, não quatro threads. Quem pinta a aba
-só copia uma fila de catorze inteiros, que é a razão de o custo do tique não se
-mexer (medido: mediana 1,73 ms antes, 1,80 ms depois).
-
-A taxa é a da PEÇA B, 25 Hz — **100 bytes por segundo por nó**, já mastigados
-pelo servidor. As catorze barras são 560 ms de história.
-
-## ELE NASCE DESLIGADO, e isso é a trava da suíte
-
-:func:`ligar` é chamada pelo piloto (``hefesto_vivo.main``), e por mais ninguém.
-Sem a chamada, :meth:`OndasDeSom.seguir` não abre processo nenhum e
-:meth:`OndasDeSom.alturas` responde ``None`` — *não sei*.
-
-A razão é medida e é da casa: a suíte chama ``a02_controles.pacote()`` centenas
-de vezes, e um medidor que abrisse ``parec`` a cada chamada seguraria o
-microfone do usuário aberto durante a suíte inteira. O ``_camada_1`` desta mesma aba
-já tolera um ``pactl`` na thread; um fluxo de captura persistente é outra ordem
-de grandeza, e a trava é explícita em vez de torcida.
-
-## ``None`` NUNCA VIRA ZERO — é a regra que a PEÇA B escreveu e vale aqui
-
-``None`` quer dizer *não há leitura*: controle no rádio (que não publica canal
-nenhum), máquina sem ``parec``, fluxo recém-aberto que ainda não entregou
-amostra, fluxo que morreu. Devolver zero afirmaria silêncio medido, e a barra no
-piso é exatamente o que o desenho mostra quando o microfone está mudo — os dois
-estados ficariam iguais na tela.
-
-Quem pinta traduz esse ``None`` numa marca própria (a classe ``sem-leitura`` da
-aba 02), e não no travessão: ``style.height = '—%'`` é CSS inválido, que o
-CSSOM **descarta calado** e deixa o pixel do desenho no lugar. É o defeito que
-a aba 02 já pagou uma vez, na barra de bateria do lugar vazio.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -141,7 +37,6 @@ _LIGADO = [False]
 
 
 def ligar(ligado: bool = True) -> None:
-    """Autoriza este módulo a abrir fluxo. Só o piloto chama."""
     _LIGADO[0] = bool(ligado)
     if not _LIGADO[0]:
         parar_o_de_sempre()
@@ -149,8 +44,6 @@ def ligar(ligado: bool = True) -> None:
 
 @dataclass
 class _Canal:
-    """Um nó sendo medido: o fluxo aberto, a fila de picos e o que sobrou."""
-
     no: str
     fluxo: Fluxo
     picos: list[float] = field(default_factory=list)
@@ -159,8 +52,6 @@ class _Canal:
 
 
 class OndasDeSom:
-    """Mede o pico de cada nó pedido e guarda os últimos :data:`BARRAS`."""
-
     def __init__(
         self,
         *,
@@ -189,14 +80,12 @@ class OndasDeSom:
 
 
     def seguir(self, alvos: Mapping[str, str]) -> None:
-        """Passa a medir exatamente estes nós — nem mais, nem menos."""
         with self._lock:
             self._desejado = {k: v for k, v in alvos.items() if k}
         if self._automatico and _LIGADO[0]:
             self._garantir_thread()
 
     def alturas(self, no: str) -> tuple[int, ...] | None:
-        """As :data:`BARRAS` últimas alturas em por cento, ou ``None``."""
         agora = self._agora()
         with self._lock:
             canal = self._canais.get(no)
@@ -211,7 +100,6 @@ class OndasDeSom:
         return tuple(self._pct(p) for p in picos[-self._barras:])
 
     def parar(self) -> None:
-        """Fecha tudo. Idempotente, e não levanta."""
         self._parar.set()
         thread = self._thread
         if thread is not None and thread is not threading.current_thread():
@@ -230,7 +118,6 @@ class OndasDeSom:
 
 
     def _pct(self, pico: float) -> int:
-        """Pico linear -> altura de barra pelo dB, entre :data:`PISO_PCT` e 100."""
         if pico != pico or pico <= 0.0:
             return self._piso
         db = 20.0 * math.log10(pico)
@@ -239,7 +126,6 @@ class OndasDeSom:
 
 
     def bombear(self, timeout_s: float = _ESPERA_DO_SELETOR_S) -> None:
-        """Uma volta: reconcilia os fluxos e come o que chegou."""
         self._reconciliar()
         for chave, _mascara in self._seletor.select(timeout=timeout_s):
             self._comer(str(chave.data), self._agora())
@@ -298,7 +184,6 @@ class OndasDeSom:
         logger.info("ondas_de_som_abriu", no=no, uniq=uniq)
 
     def _fechar(self, no: str) -> None:
-        """Chamado SEMPRE com o lock tomado."""
         canal = self._canais.pop(no, None)
         if canal is None:
             return
@@ -343,7 +228,6 @@ _DE_SEMPRE: list[OndasDeSom | None] = [None]
 
 
 def o_de_sempre() -> OndasDeSom:
-    """O medidor único deste processo, construído na primeira chamada."""
     atual = _DE_SEMPRE[0]
     if atual is None:
         atual = OndasDeSom()
@@ -352,7 +236,6 @@ def o_de_sempre() -> OndasDeSom:
 
 
 def parar_o_de_sempre() -> None:
-    """Fecha o medidor único, se houver. Idempotente."""
     atual = _DE_SEMPRE[0]
     if atual is not None:
         atual.parar()

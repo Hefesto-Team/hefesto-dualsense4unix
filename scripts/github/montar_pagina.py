@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
 """Monta a página do produto (a que o GitHub Pages publica) a partir do README e das fotos.
-
-  montar_pagina.py --saida _site
-
-O `README.md` vira o `index.html`; as imagens que ele cita (`docs/usage/assets/`, `assets/appimage/`)
-são copiadas com o mesmo caminho, e o texto não muda: a página e o README dizem a mesma coisa.
-Precisa do `markdown-it-py` (o produto já o traz pelo `textual`).
-
-Ao fim da página entra a seção «Apoie», lida do `.github/FUNDING.yml` (o dono único das chaves): `github` (GitHub
-Sponsors), `ko_fi`, `patreon` e `custom` (o PIX, com o QR code). Chave comentada ou vazia não aparece; nenhum
-endereço nem QR nasce de outra fonte, então preencher a chave basta. Um `custom` que é endereço `https://` vira o
-link e o QR dele; um que é o código «copia e cola» do PIX (`000201...`) vira o QR e o texto para copiar.
 """
 from __future__ import annotations
 
@@ -87,8 +76,6 @@ PE = """</main>
 
 @dataclass(frozen=True)
 class Apoio:
-    """Uma forma de apoiar: o rótulo, o endereço (se houver), o QR em SVG (se houver) e o código a copiar."""
-
     rotulo: str
     url: str | None = None
     qr: str | None = None
@@ -101,8 +88,6 @@ _COPIA_E_COLA = re.compile(r"000201[ -~]{20,}")
 
 
 def chaves_do_funding(texto: str) -> dict[str, list[str]]:
-    """As chaves ATIVAS do `FUNDING.yml` (a forma plana que o GitHub aceita) e seus valores; comentário e chave
-    vazia ficam de fora. Sem PyYAML: a página monta no Pages, que só instala o `markdown-it-py`."""
     chaves: dict[str, list[str]] = {}
     atual: str | None = None
 
@@ -138,8 +123,6 @@ def _usuario(chave: str, valor: str) -> str:
 
 
 def _crc_do_pix_confere(codigo: str) -> bool:
-    """O código «copia e cola» termina no campo `63` (`6304` + 4 hex): o CRC-16/CCITT do texto até o `6304`.
-    Um código copiado pela metade vira um QR que o aplicativo do banco recusa, e ninguém o lê antes de publicar."""
     if len(codigo) < 8 or codigo[-8:-4] != "6304":
         return False
     crc = 0xFFFF
@@ -152,8 +135,6 @@ def _crc_do_pix_confere(codigo: str) -> bool:
 
 
 def apoios(raiz: Path) -> list[Apoio]:
-    """As formas de apoiar que o `FUNDING.yml` da raiz tem ativas, na ordem da página. Valor que não é nome de
-    conta, endereço `https://` nem código PIX levanta `ValueError`: nada é adivinhado nem arrumado."""
     arquivo = raiz / FUNDING
     if not arquivo.is_file():
         return []
@@ -181,7 +162,6 @@ def apoios(raiz: Path) -> list[Apoio]:
 
 
 def secao_de_apoio(formas: list[Apoio]) -> str:
-    """A seção «Apoie» da página (vazia, se não há forma ativa)."""
     if not formas:
         return ""
     itens, qrs = [], []
@@ -204,7 +184,6 @@ def secao_de_apoio(formas: list[Apoio]) -> str:
 
 
 def titulo_e_descricao(markdown: str) -> tuple[str, str]:
-    """O primeiro título e o primeiro parágrafo de texto do README."""
     titulo = next((m.group(1) for m in re.finditer(r"^# (.+)$", markdown, re.MULTILINE)), "Hefesto")
     for linha in markdown.splitlines():
         texto = linha.strip()
@@ -214,13 +193,10 @@ def titulo_e_descricao(markdown: str) -> tuple[str, str]:
 
 
 def imagens_citadas(pagina: str) -> list[str]:
-    """Os caminhos relativos de `src="..."` na página (os de rede ficam de fora)."""
     return [s for s in re.findall(r'src="([^"]+)"', pagina) if not re.match(r"[a-z]+://|//|data:", s)]
 
 
 def links_para_o_repositorio(pagina: str) -> str:
-    """Os links relativos do README (`docs/usage/x.md`) passam a apontar para o arquivo no repositório:
-    a página não tem essas pastas, e o link relativo cairia num 404."""
     def troca(m: re.Match[str]) -> str:
         alvo = m.group(1)
         if re.match(r"[a-z][a-z0-9+.-]*:|//|#", alvo):
@@ -232,12 +208,10 @@ def links_para_o_repositorio(pagina: str) -> str:
 
 
 def links_relativos(pagina: str) -> list[str]:
-    """Os `href` que continuam relativos na página (deviam ser nenhum)."""
     return [h for h in re.findall(r'href="([^"]+)"', pagina) if not re.match(r"[a-z][a-z0-9+.-]*:|//|#", h)]
 
 
 def montar(raiz: Path, saida: Path) -> list[str]:
-    """Escreve `saida/index.html` e copia as imagens; devolve as que o README cita e não existem."""
     markdown = (raiz / "README.md").read_text(encoding="utf-8")
     corpo = MarkdownIt("commonmark", {"html": True}).enable("table").render(markdown)
     titulo, descricao = titulo_e_descricao(markdown)

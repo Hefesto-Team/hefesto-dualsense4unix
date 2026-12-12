@@ -1,24 +1,3 @@
-"""O Bluetooth da extensão fala só com o BlueZ.
-
-O barramento do sistema é o ``dbus-daemon`` particular de ``bluez_de_mentira`` (nenhuma prova fala
-com o BlueZ nem com o barramento de verdade); a caixa é o ``bwrap`` de verdade e o filtro é o
-``xdg-dbus-proxy`` de verdade, e as provas de dentro da caixa pulam sem eles. As sondas só
-fazem chamadas que, no barramento de verdade, dariam objeto desconhecido ou nada.
-
-MORDIDAS (25/11/2026, executadas sobre a cura e devolvidas):
-
-- o ``/run/dbus`` devolvido ao ``DEVOLVIDO_COM_A_PERMISSAO`` reprova
-  ``test_a_linha_montada_nao_traz_o_run_dbus``;
-- o ``RemoveDevice`` posto no filtro reprova
-  ``test_o_filtro_do_bluez_nao_traz_o_que_desliga_ou_esquece`` e
-  ``test_de_dentro_da_caixa_so_o_bluez_responde``;
-- o proxy tirado do ``_abrir`` reprova ``test_de_dentro_da_caixa_so_o_bluez_responde``;
-- o aviso do ``ObjectManager`` em ``/`` tirado do filtro (o aparelho achado na varredura nasce
-  ali) reprova ``test_de_dentro_da_caixa_so_o_bluez_responde``;
-- a recusa tirada do ``_comecar`` reprova ``test_sem_o_proxy_a_extensao_com_bluetooth_recusa``;
-- o ``_soltar_o_proxy`` tirado da falha de abertura do ``_cuidar`` reprova
-  ``test_a_abertura_que_falha_depois_do_proxy_o_solta``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -36,7 +15,7 @@ from hefesto_dualsense4unix.mods.instalador import Lugares, instalar
 from hefesto_dualsense4unix.mods.manifesto import Manifesto
 from tests.conftest import exigir_caixa_do_bwrap
 from tests.unit import bluez_de_mentira as bm
-from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
+from tests.unit import apoio_as_modificacoes_rodam_fora_do_daemon as _base
 
 curto, lar = _base.curto, _base.lar
 _ate, _supervisor, _ligar_vendo = _base._ate, _base._supervisor, _base._ligar_vendo
@@ -98,9 +77,9 @@ _SONDA = textwrap.dedent('''
 
 def _manifesto_do_bluetooth() -> Manifesto:
     return Manifesto.model_validate({
-        "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",  # (noqa-acento)
+        "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "m.py"]},
-        "permissoes": ["bluetooth"],  # (noqa-acento)
+        "permissoes": ["bluetooth"],
     })
 
 
@@ -116,7 +95,6 @@ def _caixa(base: Path, bluez: str | None = None) -> list[str]:
 
 
 def test_a_linha_montada_nao_traz_o_run_dbus(curto: Path) -> None:
-    """D-2511-O-BLUETOOTH-DA-EXTENSAO-FALA-SO-COM-O-BLUEZ: só o soquete do proxy entra."""
     assert "/run/dbus" not in sup.DEVOLVIDO_COM_A_PERMISSAO["bluetooth"]
     sem_proxy = _caixa(curto)
     assert "/run/dbus" not in sem_proxy and _NA_CAIXA not in sem_proxy
@@ -128,7 +106,6 @@ def test_a_linha_montada_nao_traz_o_run_dbus(curto: Path) -> None:
 
 
 def test_o_filtro_do_bluez_nao_traz_o_que_desliga_ou_esquece() -> None:
-    """D-2511-O-BLUETOOTH-DA-EXTENSAO-FALA-SO-COM-O-BLUEZ: procurar fica; esquecer e ligar, não."""
     filtro = " ".join(sup.FILTRO_DO_BLUEZ)
     assert "--filter" in sup.FILTRO_DO_BLUEZ and "--talk" not in filtro
     for fica in ("Adapter1.StartDiscovery", "Adapter1.StopDiscovery", "Device1.Connect",
@@ -146,7 +123,6 @@ def _tem_o_proxy() -> bool:
 @pytest.mark.skipif(not _tem_o_proxy(), reason="sem xdg-dbus-proxy, dbus-daemon ou Gio")
 def test_de_dentro_da_caixa_so_o_bluez_responde(
         curto: Path, lar: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2511-O-BLUETOOTH-DA-EXTENSAO-FALA-SO-COM-O-BLUEZ: vê o org.bluez e os avisos dele."""
     exigir_caixa_do_bwrap()
     pasta = curto / "fonte-exemplo"
     pasta.mkdir()
@@ -210,7 +186,6 @@ _PROXY_DE_MENTIRA = textwrap.dedent('''\
 
 
 def test_a_abertura_que_falha_depois_do_proxy_o_solta(curto: Path, lar: Lugares) -> None:
-    """D-2511-O-BLUETOOTH-DA-EXTENSAO-FALA-SO-COM-O-BLUEZ: a caixa que não abre leva o proxy."""
     pasta = curto / "fonte-exemplo"
     pasta.mkdir()
     corpo = _manifesto(permissoes=["bluetooth"])
@@ -242,7 +217,6 @@ def test_a_abertura_que_falha_depois_do_proxy_o_solta(curto: Path, lar: Lugares)
 
 
 def test_sem_o_proxy_a_extensao_com_bluetooth_recusa(curto: Path, lar: Lugares) -> None:
-    """D-2511-O-BLUETOOTH-DA-EXTENSAO-FALA-SO-COM-O-BLUEZ: sem o filtro, não abre, com frase."""
     pasta = curto / "fonte-exemplo"
     pasta.mkdir()
     corpo = _manifesto(permissoes=["bluetooth"])

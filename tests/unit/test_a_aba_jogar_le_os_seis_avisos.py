@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""OS SEIS AVISOS que a aba Jogar lia do daemon e parou de ler."""
 from __future__ import annotations
 
 import pathlib
@@ -25,7 +24,6 @@ UNIQ = "aa:bb:cc:00:00:01"
 
 
 def _mesa(**extra: Any) -> dict[str, Any]:
-    """Um `state` mínimo com UM controle primário conectado."""
     base: dict[str, Any] = {
         "connected": True,
         "native_mode": False,
@@ -40,20 +38,11 @@ def _mesa(**extra: Any) -> dict[str, Any]:
 
 
 def _textos(state: dict[str, Any]) -> list[str]:
-    """As frases que a coluna Atenção leva à 09 para este `state`.
-
-    **É `a01_jogar.coluna_de_atencao` e não `painel.avisos_do_estado`, e a diferença é o
-    ponto.** Onze das doze fontes vêm da tupla do painel; a divergência de
-    máscara mora no pacote da aba, porque volta em markup do Pango e tirá-lo
-    custa uma citação a `gui/` que `app/actions/` não pode fazer. Medir só uma
-    das duas metades seria a régua olhando meia coluna.
-    """
     ctx = Contexto(state=state, mesa=[], conectados=[], estados={})
     return [str(a["texto"]) for a in aba.coluna_de_atencao(ctx)]
 
 
 def test_as_cinco_de_coluna_entraram_em_avisos_da_tela() -> None:
-    """O dono da coluna é `painel.AVISOS_DA_TELA`, e a sprint proíbe um segundo."""
     nomes = {a.nome for a in painel.AVISOS_DA_TELA}
     for esperado in (
         "home_actions.texto_do_desktop_sem_emulacao",
@@ -70,21 +59,7 @@ def test_as_cinco_de_coluna_entraram_em_avisos_da_tela() -> None:
         "mora aqui e não na tupla do painel porque volta em markup do Pango")
 
 
-def test_a_divergencia_nao_aponta_de_app_para_a_janela() -> None:
-    """O PORTÃO QUE MOVEU ESTA FONTE, e a régua guarda a razão de a fonte ter mudado."""
-    fonte = pathlib.Path(painel.__file__).read_text(encoding="utf-8")
-    assert "interface.sistema" not in fonte, (
-        "`app/actions/jogar/painel.py` voltou a apontar para a janela GTK. "
-        "Quem precisa de `sem_markup` é o pacote da aba, por `_sem_markup` — "
-        "que existe para a citação continuar sendo UMA.")
-
-
 def test_todo_selo_novo_esta_na_escada_da_gravidade() -> None:
-    """Selo fora de `ORDEM_DA_GRAVIDADE` é selo que a máquina cheia esconde.
-
-    `a01_jogar._em_ordem` põe o que não está na tupla DEPOIS DE TUDO: um selo
-    nomeado neste arquivo e ausente da escada nasce no fim da coluna.
-    """
     selos = [a.selo for a in painel.AVISOS_DA_TELA]
     selos += [str(a["selo"]) for a in aba.coluna_de_atencao(
         Contexto(state=_com_divergencia(), mesa=[], conectados=[], estados={}))]
@@ -95,7 +70,6 @@ def test_todo_selo_novo_esta_na_escada_da_gravidade() -> None:
 
 
 def test_o_desktop_sem_mouse_nem_teclado_fala() -> None:
-    """O MODO-QUE-NAO-CONTROLA-01 chega à coluna. Frase do dono, verbatim."""
     state = _mesa(
         native_mode=False,
         gamepad_emulation={"enabled": False, "flavor": "dualsense"},
@@ -106,7 +80,6 @@ def test_o_desktop_sem_mouse_nem_teclado_fala() -> None:
 
 
 def test_o_desktop_com_o_mouse_ligado_cala() -> None:
-    """A MORDIDA: liga o mouse e o teclado, e a linha some."""
     state = _mesa(
         gamepad_emulation={"enabled": False, "flavor": "dualsense"},
         mouse_emulation={"enabled": True},
@@ -121,13 +94,11 @@ def test_o_desktop_com_o_mouse_ligado_cala() -> None:
 
 
 def test_fora_do_desktop_ninguem_avisa_sobre_o_mouse() -> None:
-    """Em "Jogar pelo Hefesto" o mouse está desligado pela exclusão mútua do"""
     state = _mesa(mouse_emulation={"enabled": False}, keyboard_emulation={"enabled": False})
     assert home_actions.TEXTO_DESKTOP_SEM_MOUSE_NEM_TECLADO not in _textos(state)
 
 
 def test_o_grab_dobrado_diz_a_linha_e_o_porque() -> None:
-    """As DUAS metades viajam, porque a coluna não tem `hover` por linha."""
     state = _mesa(primary_grab_state="failed")
     frase = next(t for t in _textos(state) if home_actions.AVISO_DE_GRAB_LINHA in t)
     assert home_actions.AVISO_DE_GRAB_PORQUE in frase, (
@@ -152,13 +123,11 @@ def test_o_grab_dobrado_diz_a_linha_e_o_porque() -> None:
     ],
 )
 def test_o_grab_dobrado_cala_quando_um_termo_muda(extra: dict[str, Any], porque: str) -> None:
-    """A MORDIDA, em cinco vizinhos: cada um muda UM termo e a linha some."""
     state = _mesa(**extra)
     assert not any(home_actions.AVISO_DE_GRAB_LINHA in t for t in _textos(state)), porque
 
 
 def test_com_jogo_em_cena_a_dica_do_reconectar_aparece() -> None:
-    """`jogo_com_autoridade` é a fonte ÚNICA, e é a mesma do gate R-04."""
     state = _mesa(game_signal={"authority": "game"})
     assert home_actions.RECONCILIAR_JOGO_ABERTO_TEXT in _textos(state)
 
@@ -168,7 +137,6 @@ def test_com_jogo_em_cena_a_dica_do_reconectar_aparece() -> None:
     [None, {}, {"authority": "desktop"}, {"authority": None}, "nada"],
 )
 def test_sem_jogo_em_cena_a_dica_cala(sinal: Any) -> None:
-    """A MORDIDA: sinal ausente ou de outra autoridade não vira alarme falso."""
     state = _mesa(game_signal=sinal)
     assert home_actions.RECONCILIAR_JOGO_ABERTO_TEXT not in _textos(state)
 
@@ -188,7 +156,6 @@ def _com_divergencia(**extra: Any) -> dict[str, Any]:
 
 
 def test_a_divergencia_de_mascara_chega_a_coluna() -> None:
-    """A chave que o daemon publica desde a MASCARA-01, lida pela primeira vez."""
     state = _com_divergencia()
     frase = next(
         (t for t in _textos(state)
@@ -201,7 +168,6 @@ def test_a_divergencia_de_mascara_chega_a_coluna() -> None:
 
 
 def test_o_markup_do_pango_nao_chega_a_tela() -> None:
-    """`texto_da_divergencia` devolve markup; o piloto escreve `textContent`."""
     for texto in _textos(_com_divergencia()):
         assert "<span" not in texto and "</span>" not in texto
 
@@ -215,14 +181,12 @@ def test_o_markup_do_pango_nao_chega_a_tela() -> None:
     ],
 )
 def test_a_divergencia_cala_sem_as_duas_pontas(extra: dict[str, Any], porque: str) -> None:
-    """A MORDIDA: afirmar divergência sem saber as duas máscaras é alarme falso."""
     textos = _textos(_com_divergencia(**extra))
     assert not any(
         t.startswith(home_actions.DIVERGENCIA_DO_PERFIL_PREFIXO) for t in textos), porque
 
 
 def test_sem_alarme_do_daemon_a_coluna_cala() -> None:
-    """`mascara_divergente: null` é o estado normal — e é o da máquina do usuário."""
     state = _mesa(gamepad_emulation={"enabled": True, "flavor": "dualsense",
                                      "mascara_divergente": None,
                                      "mascara_divergencias": []})
@@ -231,7 +195,6 @@ def test_sem_alarme_do_daemon_a_coluna_cala() -> None:
 
 
 def test_a_lista_irma_nao_acende_nada() -> None:
-    """`mascara_divergencias` é antecipação de jogo FECHADO, e fica de fora."""
     state = _mesa(gamepad_emulation={
         "enabled": True, "flavor": "dualsense", "mascara_divergente": None,
         "mascara_divergencias": [{"appid": "1", "profile": "P", "mascara_perfil": "xbox",
@@ -257,7 +220,6 @@ def test_o_gamepad_ligado_pelo_perfil_se_declara() -> None:
 
 
 def test_as_duas_origens_cabem_na_mesma_linha() -> None:
-    """O ``" · "`` é o da janela antiga: dois fatos, não uma frase composta."""
     state = _mesa(native_mode=True, native_mode_origin="profile",
                   mode_from_profile="gamepad")
     frase = next(t for t in _textos(state) if t.startswith("Quem pôs"))
@@ -277,14 +239,11 @@ def test_as_duas_origens_cabem_na_mesma_linha() -> None:
     ],
 )
 def test_a_origem_cala_quando_o_perfil_nao_ligou(extra: dict[str, Any], porque: str) -> None:
-    """A MORDIDA: só os literais ``"profile"`` e ``"gamepad"`` acendem."""
     state = _mesa(**extra)
     assert not any(t.startswith("Quem pôs") for t in _textos(state)), porque
 
 
 class _PonteQueResponde:
-    """Um dublê que sabe RESPONDER e sabe RECUSAR — as duas, ou não é régua."""
-
     def __init__(self, respostas: dict[str, Any]) -> None:
         self.respostas = respostas
         self.chamadas: list[str] = []
@@ -302,7 +261,6 @@ def _ctx() -> Contexto:
 
 
 def test_os_dois_passos_vao_na_ordem_e_o_numero_novo_nao_vira_recado() -> None:
-    """Os dois passos respondem, na ordem — e a numeração que mudou cala."""
     p = _PonteQueResponde({
         "coop.sync": {"status": "ok", "players": 3, "active": True},
         "identity.renumber": {"ok": True, "renumbered": {UNIQ: 1, "bb": 2}},
@@ -317,7 +275,6 @@ def test_os_dois_passos_vao_na_ordem_e_o_numero_novo_nao_vira_recado() -> None:
 
 
 def test_a_recusa_por_jogo_aberto_nao_e_falha_nem_recado() -> None:
-    """Com os jogadores já de pé, um recado de erro seria a interface mentindo."""
     p = _PonteQueResponde({
         "coop.sync": {"players": 2},
         "identity.renumber": {"ok": False, "reason": "sessao_de_jogo_aberta"},
@@ -326,7 +283,6 @@ def test_a_recusa_por_jogo_aberto_nao_e_falha_nem_recado() -> None:
 
 
 def test_a_numeracao_ja_compacta_nao_vira_recado() -> None:
-    """"Já estava compacta" é a AUSÊNCIA de notícia — o caso do print de uso."""
     p = _PonteQueResponde({
         "coop.sync": {"players": 2},
         "identity.renumber": {"ok": True, "renumbered": {}},
@@ -335,7 +291,6 @@ def test_a_numeracao_ja_compacta_nao_vira_recado() -> None:
 
 
 def test_o_acabamento_mudo_nao_derruba_o_gesto() -> None:
-    """`identity.renumber` sem resposta vira "não consegui conferir", não erro."""
     p = _PonteQueResponde({
         "coop.sync": {"players": 1},
         "identity.renumber": RuntimeError("o daemon não respondeu"),
@@ -345,7 +300,6 @@ def test_o_acabamento_mudo_nao_derruba_o_gesto() -> None:
 
 
 def test_sem_o_primeiro_passo_o_botao_recusa_dizendo() -> None:
-    """A MORDIDA do recibo, e é o defeito inteiro: o botão que respondia calado."""
     p = _PonteQueResponde({"coop.sync": RuntimeError("o daemon não respondeu")})
     with pytest.raises(RuntimeError) as erro:
         aba.reconectar(_ctx(), {}, p)
@@ -356,7 +310,6 @@ def test_sem_o_primeiro_passo_o_botao_recusa_dizendo() -> None:
 
 
 def test_a_recusa_nao_afirma_que_nada_aconteceu() -> None:
-    """Um teto de tempo estourado é trabalho POSSIVELMENTE feito sem resposta."""
     frase = painel.RECONECTAR_SEM_SERVICO
     assert "não reconectei" not in frase.lower()
     assert "nada" not in frase.lower(), (
@@ -364,17 +317,12 @@ def test_a_recusa_nao_afirma_que_nada_aconteceu() -> None:
 
 
 def test_a_prova_declarada_pede_o_corpo_e_nao_o_bool() -> None:
-    """`PROVAS` é o contrato do clique, e ele mudou junto com o gesto."""
     prova = next(p for p in aba.PROVAS if p["gesto"] == "reconectar")
     assert [c[0] for c in prova["chama"]] == ["resultado", "resultado"]
     assert "resultado" in aba.PONTE
 
 
 def test_o_aviso_do_nativo_diz_o_nome_da_posicao_na_jogar() -> None:
-    """Com dois controles no nativo, o aviso diz «Desligado», o nome que a Jogar mostra.
-
-    D-2910-OS-MODOS-SE-CHAMAM-PELO-NOME-DA-TELA: «Conexão Nativa» não existe em tela nenhuma.
-    """
     from hefesto_dualsense4unix.interface import aba01
 
     segundo = {"uniq": "aa:bb:cc:00:00:02", "connected": True, "player_slot": 2}

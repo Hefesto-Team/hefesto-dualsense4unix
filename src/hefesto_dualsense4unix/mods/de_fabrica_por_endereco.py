@@ -1,14 +1,3 @@
-"""As extensões que o install traz de um endereço git, ao lado das de fábrica que moram no pacote.
-
-A lista é dado (``de_fabrica_por_endereco.json``), nunca código: o produto não conhece o nome de
-extensão nenhuma. Trazer é idempotente. A que falta se instala do endereço e se liga quando a lista
-manda, mesmo se substitui uma desligada: vale o registro DESTA extensão, e a que quem usa desligou
-fica desligada. A que nasceu desligada pela regra antiga se liga uma vez. A que veio de um endereço
-antigo passa a apontar para o novo. Aviso nunca se aceita por quem usa: a que pede aviso fica
-desligada. A que quem usa removeu não volta sozinha: as trazidas e as revistas ficam ao lado do
-registro, e só o pedido explícito (``de_novo``, o ``--de-novo`` do comando) a traz; o boot
-nunca o faz.
-"""
 from __future__ import annotations
 
 import json
@@ -39,7 +28,6 @@ FRASE_DA_REMOVIDA = "Quem usa a removeu; não volta sozinha."
 VERBO = "de-fabrica"
 
 def frase_da_removida(mod_id: str) -> str:
-    """A frase da extensão de fábrica removida: por que não volta e o gesto que a traz."""
     return (f"{FRASE_DA_REMOVIDA} Para trazer de novo: "
             f"hefesto-dualsense4unix mod de-fabrica --de-novo {mod_id}")
 
@@ -67,7 +55,7 @@ def ler(arquivo: Path = ARQUIVO) -> list[DeFabrica]:
     try:
         bruto = json.loads(arquivo.read_text(encoding="utf-8"))
         return [DeFabrica.model_validate(linha)
-                for linha in bruto["extensoes"]]  # (noqa-acento)
+                for linha in bruto["extensoes"]]
     except (OSError, ValueError, KeyError, TypeError, ValidationError) as exc:
         raise InstalacaoRecusadaError(f"A lista {arquivo.name} não pôde ser lida.") from exc
 
@@ -129,8 +117,6 @@ def _ligar(item: DeFabrica, lg: Lugares, ligar_: Callable[..., Any], permissoes:
 
 
 def _nasceu_desligada(item: DeFabrica, lg: Lugares, entrada: Any) -> bool:
-    """A que a regra antiga deixou desligada: trazida, nunca revista e nunca ligada desde a
-    instalação (desligar guarda o ``ligada_em``)."""
     return (item.ligar and not entrada.ligada and not entrada.ligada_em
             and item.id in _trazidas(lg) and item.id not in _anotadas(lg, REVISTAS))
 
@@ -174,11 +160,6 @@ def trazer(*, lugares: Lugares | None = None, arquivo: Path = ARQUIVO,
            instalar_: Callable[..., Any] = instalar,
            ligar_: Callable[..., Any] = ligar,
            de_novo: Collection[str] = ()) -> list[Feito]:
-    """Traz cada extensão da lista; a que falha não segura as outras.
-
-    ``de_novo`` são os ids que quem usa pediu trazer mesmo removidos; só eles passam pela recusa
-    da removida, e id fora da lista recusa o pedido inteiro, antes de tocar em qualquer uma.
-    """
     lg = lugares or Lugares.do_xdg()
     itens = ler(arquivo)
     conhecidos = {item.id for item in itens}

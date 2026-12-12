@@ -1,5 +1,3 @@
-"""A bateria baixa (abaixo de 30 %) e a crítica (abaixo de 15 %): o corte é daqui, e só daqui."""
-
 from __future__ import annotations
 
 from typing import Final

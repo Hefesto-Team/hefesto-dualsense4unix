@@ -1,9 +1,3 @@
-"""O-STATUS-E-A-BATERIA-MOSTRAM-CADA-CONTROLE-01.
-
-O status, a bateria e a interface de terminal leem a lista de controles do serviço (uma linha por
-controle, pela cor do plástico e pelo transporte, com os valores vivos); o doctor e a lista de
-perfis ganham ``--json``, e o ``--quiet`` do doctor vale para todo bloco em Python.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -49,8 +43,6 @@ def _estado(n: int, l2: int = 0) -> dict[str, Any]:
 
 
 class _Servico:
-    """O serviço de mentira: responde ``estado`` ao ``state_full``, conta conexões e pedidos."""
-
     def __init__(self, caminho: Path, estado: dict[str, Any]) -> None:
         self.estado = estado
         self.conexoes = 0

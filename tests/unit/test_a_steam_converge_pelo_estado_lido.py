@@ -1,13 +1,3 @@
-"""A Steam e os lançadores sem arquivo interno: grava, RELÊ e só então dá por feito.
-
-A-STEAM-E-OS-LANCADORES-SEM-ARQUIVO-INTERNO-01, 07/10/2026. O `localconfig.vdf` é da Steam, que
-já apagou o wrapper de um jogo sem aviso (17/09). Gravar com `tmp.replace` e declarar o jogo
-aplicado era dar por feito o que ninguém leu de volta; reabrir a Steam e dizer «reabriu» porque o
-pedido saiu, o mesmo. Aqui a Steam é um dublê que DESFAZ o que o Hefesto grava (reescreve o arquivo
-na troca), e o estado lido de volta é que decide.
-
-Tudo em `tmp_path`: nenhum arquivo da Steam, nenhum processo da Steam, nenhum comando de verdade.
-"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -45,11 +35,6 @@ def steam_fechada(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture()
 def a_steam_desfaz(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """A Steam reescreve o arquivo no instante da troca: o que o Hefesto gravou não fica.
-
-    O dublê não é mais frouxo que o real: a gravação acontece de verdade (cópia, tmp, replace) e
-    só o conteúdo que chega ao destino é o do «outro dono» (o texto de antes, sem o wrapper).
-    """
     historico: list[str] = []
     troca = Path.replace
 
@@ -160,8 +145,6 @@ def test_o_migrate_que_firmou_devolve_o_que_mudou(tmp_path: Path) -> None:
 
 
 class _Portas:
-    """A Steam de mentira: cada porta que o produto bate pode ou não levantá-la."""
-
     def __init__(self, levanta: str | None) -> None:
         self.levanta = levanta
         self.batidas: list[list[str]] = []

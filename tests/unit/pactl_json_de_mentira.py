@@ -1,10 +1,3 @@
-"""O texto que o `pactl --format=json list …` imprime, para os dublês de servidor de som.
-
-O produto lê o servidor pelo JSON (`integrations/porta_do_som.py`); os testes
-que dublam o servidor montam a MESMA forma que o `pactl` 16.1 devolve, com
-campos nomeados. Aqui mora a montagem, para cada dublê não reescrever o formato.
-"""
-
 from __future__ import annotations
 
 import json
@@ -17,13 +10,11 @@ def argv_json(tipo: str) -> list[str]:
 
 
 def e_lista_json(argv: Sequence[str], tipo: str) -> bool:
-    """O argv é a lista completa em JSON de ``tipo`` (`--format=json` ou `-f json`)?"""
     return list(argv[:4]) == argv_json(tipo) or list(argv[:5]) == [
         "pactl", "-f", "json", "list", tipo]
 
 
 def volume(porcentos: Iterable[int], canais: Sequence[str] | None = None) -> dict[str, Any]:
-    """O objeto ``volume`` do JSON: um canal por por cento, na ordem do mapa."""
     porcentos = list(porcentos)
     nomes = list(canais) if canais else {
         1: ["mono"], 2: ["front-left", "front-right"],
@@ -38,7 +29,6 @@ def no(indice: int, nome: str, *, descricao: str = "", estado: str = "IDLE",
        formato: str = "float32le 2ch 48000Hz", mudo: bool = False,
        porcentos: Iterable[int] | None = None, props: Mapping[str, str] | None = None,
        extra: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Um nó (`sink` ou `source`) do `pactl --format=json list sinks|sources`."""
     saida: dict[str, Any] = {
         "index": indice, "state": estado, "name": nome, "description": descricao,
         "driver": "PipeWire", "sample_specification": formato, "mute": mudo,
@@ -54,7 +44,6 @@ def fluxo(indice: int, alvo: int | str | None, *, tipo: str = "sink",
           props: Mapping[str, str] | None = None, cliente: str | None = "77",
           corked: bool = False, mudo: bool = False,
           formato: str = "float32le 4ch 48000Hz") -> dict[str, Any]:
-    """Um fluxo (`sink-input` com ``tipo="sink"``, `source-output` com ``tipo="source"``)."""
     return {
         "index": indice, tipo: alvo, "client": cliente, "driver": "PipeWire",
         "sample_specification": formato, "corked": corked, "mute": mudo,
@@ -63,7 +52,6 @@ def fluxo(indice: int, alvo: int | str | None, *, tipo: str = "sink",
 
 
 def texto(*objetos: Mapping[str, Any]) -> str:
-    """A lista, no texto que o `pactl` imprime."""
     return json.dumps(list(objetos))
 
 
@@ -85,14 +73,6 @@ def _volume_do_longo(valor: str) -> dict[str, Any]:
 
 
 def json_do_longo(longo: str) -> str:
-    """O JSON que o `pactl` daria para blocos copiados do texto longo.
-
-    Só lê o que os nós e fluxos têm de campo simples: `State`, `Name`,
-    `Description`, `Driver`, `Sample Specification`, `Mute`, `Volume`, `Balance`,
-    `Sink`/`Source` (o alvo do fluxo), `Client`, `Corked` e as `Properties`.
-    Seções com mais fundo (`Ports`, `Formats`) ficam de fora, como o JSON as
-    põe em outra chave.
-    """
     objetos: list[dict[str, Any]] = []
     atual: dict[str, Any] | None = None
     em_props = False
@@ -190,7 +170,6 @@ def json_do_longo(longo: str) -> str:
 
 
 def _unidade_do_volume(valor: str) -> str:
-    """A unidade em que o ``parse_volume`` do ``pactl`` 16.1 lê um canal."""
     texto = str(valor).strip().lstrip("+-")
     if texto.endswith("%"):
         return "%"
@@ -200,11 +179,4 @@ def _unidade_do_volume(valor: str) -> str:
 
 
 def o_pactl_aceita_os_volumes(valores: Sequence[str]) -> bool:
-    """Os canais de um ``set-*-volume`` passam pelo ``parse_volumes`` do ``pactl`` 16.1?
-
-    Ele recusa o comando inteiro (``Inconsistent volume specification.``, rc 1,
-    antes de falar com o servidor) quando os canais misturam unidades: ``100%``
-    com ``2.0000`` não passa. O dublê que aceita tudo deixou o portão dos
-    motores do cabo preso fechado de 14/10 até a rodada 1 do ensaio no aparelho.
-    """
     return len({_unidade_do_volume(v) for v in valores}) <= 1

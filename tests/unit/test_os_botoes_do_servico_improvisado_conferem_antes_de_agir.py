@@ -1,10 +1,3 @@
-"""OS-BOTOES-DO-SERVICO-IMPROVISADO-CONFEREM-ANTES-DE-AGIR-01 — «Corrigir» e «Parar» conferem antes.
-
-No serviço improvisado (processo vivo, unit parada) o «Corrigir» só encerra o processo se há como
-subir a unit e espera o prazo do desligamento; o «Parar» encerra o processo e só grava a marca
-depois de vê-lo fora. O relógio, os sinais e o `systemctl` são de mentira: nada sinaliza processo
-de verdade e a espera de 45 s não custa tempo.
-"""
 from __future__ import annotations
 
 import html
@@ -21,8 +14,6 @@ SAIDA_DEPOIS_DE_S = 8.0
 
 
 class _Relogio:
-    """Começa na hora real: a confirmação do clique confere o relógio de verdade."""
-
     def __init__(self) -> None:
         self.inicio = self.agora = time.monotonic()
 
@@ -34,8 +25,6 @@ class _Relogio:
 
 
 class _Janela:
-    """A janela antiga de mentira: o pid do arquivo, o `is-active` e o que iria ao `systemctl`."""
-
     def __init__(self, ativo: str = "inactive") -> None:
         self.ativo = ativo
         self.comandos: list[list[str]] = []
@@ -59,8 +48,6 @@ class _Janela:
 
 
 class _Mundo:
-    """O processo improvisado: sai `sai_depois` segundos depois do SIGTERM, ou nunca (`None`)."""
-
     def __init__(self, relogio: _Relogio, janela: _Janela, sai_depois: float | None) -> None:
         self.relogio, self.janela, self.sai_depois = relogio, janela, sai_depois
         self.sinais: list[tuple[int, int]] = []
@@ -131,10 +118,6 @@ def _parar(a09: Any) -> Any:
 
 def test_o_corrigir_sem_unit_recusa_sem_tocar_no_processo(
         a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2011-OS-BOTOES-DO-SERVICO-IMPROVISADO-CONFEREM-ANTES-DE-AGIR: sem unit, nada é sinalizado.
-
-    MORDIDA: tire de ``corrigir_modo`` a conferência ``_ha_como_subir_a_unit``.
-    """
     mundo = _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S, unit=False)
     with pytest.raises(RuntimeError) as erro:
         a09.corrigir_modo(_ctx(), {}, None)
@@ -144,12 +127,6 @@ def test_o_corrigir_sem_unit_recusa_sem_tocar_no_processo(
 
 def test_o_corrigir_com_o_systemctl_mudo_recusa_sem_tocar_no_processo(
         a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2011-OS-BOTOES-DO-SERVICO-IMPROVISADO-CONFEREM-ANTES-DE-AGIR:
-
-    sem resposta do systemd, recusa.
-
-    MORDIDA: tire de ``corrigir_modo`` a conferência ``_o_systemd_responde``.
-    """
     mundo = _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S, ativo="")
     with pytest.raises(RuntimeError) as erro:
         a09.corrigir_modo(_ctx(), {}, None)
@@ -159,14 +136,6 @@ def test_o_corrigir_com_o_systemctl_mudo_recusa_sem_tocar_no_processo(
 
 def test_o_corrigir_espera_o_processo_que_sai_aos_8_s_e_sobe_a_unit(
         a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2011-OS-BOTOES-DO-SERVICO-IMPROVISADO-CONFEREM-ANTES-DE-AGIR:
-
-    a espera é o prazo do desligamento.
-
-    O processo sai 8 s depois do SIGTERM: a unit sobe. Se nunca sai, a unit fica parada.
-
-    MORDIDA: volte a espera de ``_o_avulso_saiu`` para 5 s.
-    """
     mundo = _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S)
     fora = a09.corrigir_modo(_ctx(), {}, None)
     assert mundo.sinais == [(PID, signal.SIGTERM)]
@@ -183,13 +152,6 @@ def test_o_corrigir_espera_o_processo_que_sai_aos_8_s_e_sobe_a_unit(
 
 def test_o_parar_do_improvisado_desliga_o_processo_e_so_depois_grava_a_marca(
         a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2011-OS-BOTOES-DO-SERVICO-IMPROVISADO-CONFEREM-ANTES-DE-AGIR: o Parar sinaliza o processo.
-
-    Com a unit parada o ``stop`` sairia com rc 0 e nada desligaria. O processo recebe o pedido, o
-    ``systemctl stop`` não roda e a marca entra depois de o processo sair.
-
-    MORDIDA: faça o ramo do ``desligar`` chamar sempre ``_systemctl("stop")``.
-    """
     mundo = _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S)
     _parar(a09)
     assert mundo.sinais == [(PID, signal.SIGTERM)]
@@ -199,15 +161,6 @@ def test_o_parar_do_improvisado_desliga_o_processo_e_so_depois_grava_a_marca(
 
 def test_o_parar_do_improvisado_que_nao_sai_nao_grava_a_marca(
         a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2011-OS-BOTOES-DO-SERVICO-IMPROVISADO-CONFEREM-ANTES-DE-AGIR:
-
-    sem ver o processo fora, sem marca.
-
-    A marca impede a abertura da janela de religar o serviço: gravá-la com o processo de pé deixaria
-    o serviço rodando e a janela sem religá-lo.
-
-    MORDIDA: grave a marca antes de ``_parar_o_avulso``.
-    """
     mundo = _montar(a09, monkeypatch, None)
     with pytest.raises(RuntimeError) as erro:
         _parar(a09)
@@ -218,7 +171,6 @@ def test_o_parar_do_improvisado_que_nao_sai_nao_grava_a_marca(
 
 def test_o_parar_do_servico_do_sistema_segue_pelo_systemctl(
         a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2011-OS-BOTOES-DO-SERVICO-IMPROVISADO-CONFEREM-ANTES-DE-AGIR: o ramo da unit não muda."""
     mundo = _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S, ativo="active")
     monkeypatch.setattr(a09, "_status_do_daemon", lambda _s: "online_systemd")
     _parar(a09)
@@ -228,12 +180,6 @@ def test_o_parar_do_servico_do_sistema_segue_pelo_systemctl(
 
 def test_o_processo_que_nao_e_do_hefesto_nao_recebe_o_pedido_de_saida(
         a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2011-OS-BOTOES-DO-SERVICO-IMPROVISADO-CONFEREM-ANTES-DE-AGIR:
-
-    o número velho nunca é sinalizado.
-
-    MORDIDA: tire de ``_o_avulso_saiu`` a conferência ``_is_hefesto_dualsense4unix_process``.
-    """
     from hefesto_dualsense4unix.utils import single_instance
 
     mundo = _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S)
@@ -245,16 +191,6 @@ def test_o_processo_que_nao_e_do_hefesto_nao_recebe_o_pedido_de_saida(
 @pytest.mark.parametrize("unit,esperado", [(True, "sim"), (False, "")])
 def test_o_botao_corrigir_so_acende_com_como_subir_a_unit_e_a_dica_diz_o_que_ha(
         a09: Any, monkeypatch: pytest.MonkeyPatch, unit: bool, esperado: str) -> None:
-    """D-2011-OS-BOTOES-DO-SERVICO-IMPROVISADO-CONFEREM-ANTES-DE-AGIR:
-
-    o botão e a dica seguem a unit.
-
-    Sem unit, o campo do «Corrigir» sai vazio e a linha do serviço diz que não há serviço do
-    sistema para corrigir; com unit, o botão acende e a dica é a de sempre.
-
-    MORDIDA: faça ``_modo_a_corrigir`` ignorar ``_ha_como_subir_a_unit``, ou tire de ``pacote`` a
-    troca da dica.
-    """
     from hefesto_dualsense4unix.interface.pacotes import normalizar
 
     _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S, unit=unit)

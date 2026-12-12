@@ -3,8 +3,7 @@
 O Hefesto fala o protocolo DSU (cemuhook) em `127.0.0.1:26760`. É por ele que o
 Azahar recebe o touchpad do DualSense como a tela de baixo do 3DS e o giro sem
 depender do SDL; o Dolphin e o Cemu leem o mesmo servidor. O protocolo está em
-[docs/protocol/o-protocolo-dsu.md](../protocol/o-protocolo-dsu.md) e a decisão da porta na
-[ADR-022](../adr/022-udp-26760-compat-dsu.md).
+[docs/protocol/o-protocolo-dsu.md](../protocol/o-protocolo-dsu.md).
 
 ## No Hefesto
 

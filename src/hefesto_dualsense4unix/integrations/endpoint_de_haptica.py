@@ -1,115 +1,3 @@
-"""O endpoint que o rádio não tem — HAPTICA-POR-RADIO-01, P3.
-
-Pelo CABO a vibração dos jogos da Sony viaja como áudio: o jogo abre o endpoint
-de quatro canais do controle e toca os canais 3 e 4, que são os dois motores.
-Pelo RÁDIO o DualSense não tem placa de som nenhuma, e sem endpoint o jogo não
-tem onde tocar — ele desiste antes de olhar o HID.
-
-Este módulo publica o endpoint que falta: um ``module-null-sink`` do PipeWire
-vestido de DualSense, um por APARELHO — ver «UM ENDPOINT POR APARELHO», abaixo.
-
-O QUE O GE-PROTON LÊ, E POR QUE UM NÓ BASTA
---------------------------------------------
-Lido no fonte em 18/09/2026 e medido no jogo no mesmo dia:
-
-* ``fill_device_info`` (``winepulse.drv/pulse.c:668``) lê ``device.bus``,
-  ``device.vendor.id`` e ``device.product.id`` **do proplist do sink** — não
-  pergunta ao aparelho;
-* ``is_dualsense_audio_device`` (patch 0063) exige ``usb`` + ``054c`` +
-  ``0ce6``/``0df2``, tudo do proplist;
-* o NOME tem de conter ``alsa_output.usb-Sony_Interactive_Entertainment_``,
-  ``Wireless_Controller`` e ``Speaker__sink`` (patch 0060);
-* o formato é ``FLOAT32LE``, 48 kHz, **quatro canais** (patch 0063).
-
-**Nada disso pergunta como o CONTROLE está ligado** — mas a biblioteca da
-Sony casa o HID com o áudio pelo ``ContainerId``, e o áudio sem HID do mesmo
-contêiner é varrido sem parar (o engasgo de 12/10). Por isso a âncora é a
-interface do gadget USB do PRÓPRIO pad (``usbip-vudc`` + ``vhci_hcd``), e o
-aparelho sem gadget fica sem endpoint (:func:`a_porta_e_dele`, 14/10/2026).
-
-A ÂNCORA, E O ERRO DE UM NÍVEL QUE CUSTOU UM LANÇAMENTO
---------------------------------------------------------
-O ``ContainerId`` do endpoint é o que casa o nó com o device KS do prefixo. Ele
-sai de ``get_container_id`` (``pulse.c:608``), que só roda quando o proplist
-traz ``sysfs.path`` e que sobe ao **pai** ``usb_device`` desse caminho.
-
-* **sem ``sysfs.path``** o GUID sai ZERADO — e zerado é o valor de toda saída
-  que não é USB, então o jogo poderia abrir a háptica na caixa de som da
-  pessoa;
-* **com o caminho de um ``usb_device``** o GUID sai do PAI dele. Medido no
-  jogo às 03h40 de 18/09: declarando o hub âncora, o jogo gravou o GUID do
-  **hub raiz**, e o device KS nunca casou.
-
-Por isso o nó declara a INTERFACE da âncora (``<bus>-<porta>:1.0``), que é a
-forma de uma placa de som de verdade — o caminho da âncora é o do ``sound/card``,
-cujo pai é o aparelho. Com isso, às 03h54, os dois lados deram o mesmo GUID e o
-jogo abriu o stream de quatro canais.
-
-**Nada é escrito na âncora.** A âncora é só um endereço de onde o Wine tira quatro
-números.
-
-O RÓTULO DIZ O CONTROLE, E NÃO O ENDEREÇO — 24/09/2026
-------------------------------------------------------
-A-HAPTICA-TEM-NOME-DE-CONTROLE-01. O nó aparecia na lista de saídas de som da
-pessoa como «DualSense <os seis hex do endereço> (háptica)». Passou à FORMA A
-dos outros dois nós do controle: «Háptica do Controle N (DualSense Wireless
-Controller)», com o número do jogador, que se renova quando o número anda
-(:meth:`EndpointDeHaptica.renovar_o_rotulo`, nunca com jogo aberto).
-
-**O que o jogo lê não mudou, e isso foi medido no código** — o GE-Proton11-7
-com os 182 patches ``proton-ds5-haptic`` aplicados em ordem. A descrição vira
-o ``drv_id`` do endpoint no ``mmdevapi`` (``get_device_name``), e é só ali que
-o rótulo pesa: os casamentos sobre ele dão o MESMO resultado para o rótulo velho e
-para o novo — «DualSense» presente (``is_dualsense_endpoint_name``, o 0187
-inclusive), «… Speaker» e «Internal Mono Speaker» ausentes
-(``is_dualsense_audioendpoint_name``, o mono), «Direct Wireless Controller»
-ausente. O nome que o JOGO lê (``DEVPKEY_Device_FriendlyName``) nem passa pela
-descrição: o nó declara USB ``054c:0ce6``, e o ``find_product_name_override``
-do ``mmdevapi`` o troca por «Speakers (DualSense Wireless Controller)», antes e
-depois desta cura. O id do endpoint sai do NOME, e a âncora do
-``ContainerId`` — o que a RE Engine casa com o device KS — sai do
-``sysfs.path``. Nenhum dos dois mudou. A régua é
-``tests/unit/test_a_haptica_tem_nome_de_controle.py``.
-
-UM ENDPOINT POR APARELHO — 02/10/2026
--------------------------------------
-A-HAPTICA-E-POR-APARELHO-01, pela palavra de 29/09, à pergunta da háptica
-de P1 a P4: toda feature é uma por aparelho, sempre. A decisão REVOGA a
-``D-2909-A-HAPTICA-TEM-UM-ENDPOINT-POR-LUGAR``: de 28/09 a 02/10 eram QUATRO
-nós, um por lugar, de pé desde o primeiro DualSense
-(A-HAPTICA-CHEGA-A-QUEM-ENTRA-DEPOIS-01), e o número que andava trocava a
-ponte ou o laço de quem se sentava ali.
-
-Agora é UM nó por DualSense da mesa, nos dois transportes, com o nome, a
-âncora e o rótulo DELE: a marca é :func:`dualsense_bt_audio.marca_do_aparelho`
-(seis letras que não são hex, e não o rabo do endereço). No rádio a ponte lê o
-endpoint do aparelho; no cabo um laço o leva à placa dele
-(``integrations/haptica_do_cabo.py``). Renumerar a mesa não troca nada disso.
-O nó do aparelho que saiu FICA enquanto um jogo toca nele (nó que some quebra
-o jogo que o escolheu).
-
-**O preço, que o usuário aceitou na pergunta:** o registro que o jogo lê (o device
-KS, ``audio_ks_dualsense``) se grava no lançamento, e o aparelho que chega com
-o jogo aberto ganha um endpoint que o jogo não conhece até reabrir. O diário
-diz a linha ``haptica_aparelho_sem_registro_no_jogo``, uma vez por aparelho e
-partida.
-
-O RUMBLE DO PAD SEM HÁPTICA TOCA NO APARELHO — 29/09/2026
----------------------------------------------------------
-NO-MODO-XBOX-TUDO-FUNCIONA-01, parte 4. No modo Xbox o jogo vê um pad de
-Xbox 360 no ``uinput`` e só manda rumble (dois motores, 0 a 255); o áudio de
-háptica que ele toca num DualSense não existe ali. :class:`TocadorDoRumble`
-toca esse rumble como háptica nos canais traseiros do endpoint do aparelho que
-o recebe (desde 02/10; era o do lugar), e o laço do cabo e a ponte do rádio o
-levam ao controle como levam o do jogo.
-
-**O ALVO É O ``object.serial``, COM O RECUO PROIBIDO** (:func:`argv_do_tocador`):
-um fluxo de reprodução cujo alvo não resolve cai na saída PADRÃO sem erro — a
-TV ou a caixa de som do usuário, tocando um zumbido de 60 Hz. O fluxo pede
-``node.dont-fallback`` e ``node.dont-reconnect``, e o destino é conferido no
-grafo (:func:`conferir_o_destino_do_tocador`): ligado a outro nó, morre.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -199,8 +87,6 @@ _ROTULO_NO_ARGUMENTO = re.compile(r"device\.description='([^']*)'")
 
 @dataclass(frozen=True)
 class Ancora:
-    """Um ``usb_device`` de onde o Wine tira o ``ContainerId`` do endpoint."""
-
     syspath: str
     declarado: str
     nome: str = ""
@@ -210,45 +96,20 @@ SEM_PORTA = Ancora(syspath="", declarado="")
 
 
 def ancora_do_gadget(uniq: str) -> Ancora | None:
-    """A âncora do aparelho: a interface do gadget do pad dele, a ÚNICA que ele tem.
-
-    O-PAD-VIRTUAL-E-O-SOM-DELE-NASCEM-NO-MESMO-USB-01 (07/10/2026). O pad em
-    USB e o nó de som sobem ao MESMO ``usb_device``: o ``winebus`` e o
-    ``winepulse`` tiram dele o mesmo ``ContainerId``, e o jogo casa o som com
-    o controle. None = o aparelho não tem gadget, e fica sem endpoint
-    (TODO-PAD-TEM-PORTA-PROPRIA-01, 14/10/2026: a âncora emprestada saiu).
-    """
     return ancora_da_interface(pad_usb.interface_do_aparelho(str(uniq or "")))
 
 
 def ancora_da_interface(interface: str | None) -> Ancora | None:
-    """A âncora de uma interface de gadget (o ``usb_device`` é o pai da interface)."""
     if not interface:
         return None
     return Ancora(syspath=os.path.dirname(interface), declarado=interface)
 
 
 def e_sem_porta(ancora: object) -> bool:
-    """O nó é o do aparelho sem porta USB própria: sem âncora, sem o nome da Sony.
-
-    TODAS-AS-FEATURES-VALEM-EM-TODO-MODO-LIGADO-01 (31/10/2026): o pad que não nasce no
-    gadget (o modo Xbox e o Nintendo vão ao ``uinput``; o gadget que não enumerou) ainda
-    tem a háptica fina, os efeitos e a ponte do rádio. O nó dele é só do Hefesto: nenhum
-    jogo o acha pelo nome nem o casa com HID nenhum, e o engasgo de 14/10 não volta.
-    """
     return isinstance(ancora, Ancora) and not ancora.declarado
 
 
 def a_porta_e_dele(uniq: str, ancora: Ancora) -> bool:
-    """A âncora é a interface do gadget DESTE aparelho, de pé agora?
-
-    TODO-PAD-TEM-PORTA-PROPRIA-01 (14/10/2026), por ordem de produto: todo pad tem a
-    porta USB virtual dele. O endpoint com o nome da Sony só nasce, e só se
-    adota, na porta do próprio pad. A âncora emprestada (um hub,
-    um dongle, de 18/09 a 14/10) dava ao jogo um áudio cujo ``ContainerId`` não
-    casa com HID nenhum, e a biblioteca da Sony o varre sem parar: o engasgo
-    de 12/10 e de 14/10, com 1 a 4 controles, em qualquer ordem e transporte.
-    """
     return bool(ancora.declarado) and pad_usb.interface_do_aparelho(uniq) == ancora.declarado
 
 
@@ -257,15 +118,6 @@ def plano_da_ordem(
     assento: Callable[[str], int | None],
     no_servidor: Mapping[str, int] | None = None,
 ) -> tuple[list[str], list[str]]:
-    """``(na_ordem, a_refazer)``: a ordem de nascimento e os nós de pé que renascem.
-
-    ``assento(marca)`` é o número do jogador; ``no_servidor`` (marca → índice do
-    módulo dele) são os nós que já existem, na ordem em que nasceram. Quem não
-    tem assento vai para o fim; o empate fica na ordem da marca. Fica de pé o
-    maior começo da lista do servidor que já é o começo de ``na_ordem``; o resto
-    renasce atrás, e depois disso a lista do servidor É ``na_ordem`` (a volta
-    seguinte não refaz nada). Função pura.
-    """
 
     def chave(marca: str) -> tuple[int, int, str]:
         numero = assento(marca)
@@ -285,7 +137,6 @@ def plano_da_ordem(
 
 
 def nome_da_marca(marca: str) -> str:
-    """O nome do nó do aparelho desta marca, ou "" quando a marca não tem essa forma."""
     if not isinstance(marca, str) or not marca.startswith(PREFIXO_DA_MARCA_DO_APARELHO):
         return ""
     letras = marca[len(PREFIXO_DA_MARCA_DO_APARELHO) :]
@@ -298,30 +149,16 @@ def nome_da_marca(marca: str) -> str:
 
 
 def nome_sem_porta(marca: str) -> str:
-    """O nome do nó do aparelho sem porta própria, ou "" quando a marca não tem a forma."""
     if not nome_da_marca(marca):
         return ""
     return MOLDE_DO_NOME_SEM_PORTA.format(marca=marca)
 
 
 def nome_do_endpoint(uniq: str) -> str:
-    """O nome do nó do controle ``uniq``, ou "" quando ele não dá identidade."""
     return nome_da_marca(marca_do_aparelho(uniq))
 
 
 def rotulo_da_haptica(numero: int | None) -> str:
-    """A FORMA A — «Háptica do Controle N (DualSense Wireless Controller)».
-
-    **Decidido em 24/09/2026**, pelo padrão de produto fixado
-    para o alto-falante e o microfone em 23/09 (A-FORJA-VALIDA-O-SOM-01, E6): o
-    nome do controle na frente, o ``iProduct`` da Sony atrás, e nada de endereço. O
-    rótulo de antes, «DualSense <hex6> (háptica)», punha o rabo do endereço do
-    controle na lista de som da máquina — e fazia a máquina contar quatro placas
-    DualSense onde há duas.
-
-    ``None``, ``bool`` e número que não seja positivo valem como *"não sei o
-    assento"*: sem número não se inventa número, e o rótulo sai sem ele.
-    """
     base = NOME_DA_HAPTICA_DO_CONTROLE
     if isinstance(numero, int) and not isinstance(numero, bool) and numero > 0:
         base = f"{base} {numero}"
@@ -329,7 +166,6 @@ def rotulo_da_haptica(numero: int | None) -> str:
 
 
 def descricao_da_haptica(uniq: str) -> str:
-    """O rótulo deste controle AGORA, com o assento perguntado ao DONO."""
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
         numero_do_assento,
     )
@@ -338,7 +174,6 @@ def descricao_da_haptica(uniq: str) -> str:
 
 
 def propriedades_do_endpoint(uniq: str, ancora: Ancora, rotulo: str | None = None) -> str:
-    """O ``sink_properties=``, ENTRE ASPAS DUPLAS."""
     rotulo = descricao_da_haptica(uniq) if rotulo is None else rotulo
     campos = (
         *campos_da_identidade(ancora.declarado),
@@ -355,23 +190,12 @@ def propriedades_do_endpoint(uniq: str, ancora: Ancora, rotulo: str | None = Non
 def endpoints_de_pe(
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> dict[str, list[tuple[str, str]]]:
-    """Os endpoints DESTA casa que estão de pé NO SERVIDOR, por nome de sink.
-
-    Servidor mudo vira ``{}``; quem precisa distinguir «não há endpoint» de «não
-    sei» usa :func:`endpoints_de_pe_ou_nada`.
-    """
     return endpoints_de_pe_ou_nada(runner) or {}
 
 
 def endpoints_de_pe_ou_nada(
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> dict[str, list[tuple[str, str]]] | None:
-    """Igual a :func:`endpoints_de_pe`, mas ``None`` quando o servidor não respondeu.
-
-    **O servidor de som é a verdade, a memória é cache:** tirar um endpoint da
-    memória porque ele não está na resposta só vale se houve resposta. ``{}`` é
-    «o servidor disse que não há nenhum»; ``None``, «não sei».
-    """
     chamar = runner or rodar_pactl
     saida = chamar(["pactl", "list", "short", "modules"])
     if saida is None or not any(
@@ -385,7 +209,6 @@ def endpoints_de_pe_ou_nada(
 
 
 def _modulos_desta_casa(saida: str) -> list[tuple[str, str, str, str]]:
-    """``(module_id, sink_name, sysfs.path, rótulo)`` de cada endpoint desta casa."""
     achados: list[tuple[str, str, str, str]] = []
     for linha in saida.splitlines():
         if _MODULO_NULL_SINK not in linha or MARCA_DO_NOME not in linha:
@@ -413,7 +236,6 @@ def _modulos_desta_casa(saida: str) -> list[tuple[str, str, str, str]]:
 def rotulo_no_ar(
     module_id: str, runner: Callable[[list[str]], str | None] | None = None
 ) -> str:
-    """O rótulo com que o módulo ``module_id`` nasceu — ``""`` quando não se sabe."""
     chamar = runner or rodar_pactl
     saida = chamar(["pactl", "list", "short", "modules"]) or ""
     for achado_id, _nome, _caminho, rotulo in _modulos_desta_casa(saida):
@@ -425,11 +247,6 @@ def rotulo_no_ar(
 def nasceu_com_o_relogio(
     module_id: str, runner: Callable[[list[str]], str | None] | None = None
 ) -> bool:
-    """O módulo ``module_id`` nasceu com :data:`PRIORIDADE_DO_RELOGIO`? Sem resposta, True.
-
-    O nó de antes desta cura (o daemon morto sem ``parar``) não se adota: ele
-    deixaria o som do jogo no passo da placa até o servidor de som reiniciar.
-    """
     chamar = runner or rodar_pactl
     for linha in (chamar(["pactl", "list", "short", "modules"]) or "").splitlines():
         partes = linha.split("\t")
@@ -439,11 +256,6 @@ def nasceu_com_o_relogio(
 
 
 def a_ancora_pode_ser_dele(uniq: str, caminho: str, outros: Iterable[str] = ()) -> bool:
-    """A âncora declarada ``caminho`` é, ou ainda pode vir a ser, a porta do aparelho ``uniq``.
-
-    É a porta registrada do aparelho; sem porta registrada, é um gadget
-    (:func:`pad_usb.sob_o_vhci`) que não é a porta de nenhum dos ``outros``.
-    """
     propria = pad_usb.interface_do_aparelho(uniq)
     if propria is not None:
         return propria == caminho
@@ -460,14 +272,6 @@ def varrer_endpoints_orfaos(
     sem_porta: Iterable[str] = (),
     na_mesa: Mapping[str, str] | None = None,
 ) -> list[str]:
-    """Derruba todo endpoint desta casa (:data:`MARCA_DO_NOME`) que não é de aparelho vivo.
-
-    Ficam o nó das marcas ``vivos`` (:func:`nome_da_marca`), o nó sem porta das ``sem_porta``
-    e, dos aparelhos ``na_mesa`` (marca → ``uniq``), o nó cuja âncora pode ser a porta do
-    aparelho (:func:`a_ancora_pode_ser_dele`), para o ``iniciar`` adotá-lo quando a porta
-    montar. ``de_pe`` é a resposta de :func:`endpoints_de_pe` já lida na volta; sem a resposta,
-    pergunta. Devolve os ``module_id`` derrubados.
-    """
     chamar = runner or rodar_pactl
     esperados = (
         {nome_da_marca(marca) for marca in vivos} | {nome_sem_porta(m) for m in sem_porta}
@@ -491,20 +295,6 @@ def varrer_endpoints_orfaos(
 
 
 class EndpointDeHaptica:
-    """O nó de quatro canais que o JOGO enxerga como alto-falante do DualSense.
-
-    **É DO APARELHO** (desde 02/10/2026, A-HAPTICA-E-POR-APARELHO-01; de 28/09
-    a 02/10 era do lugar): ``uniq`` é o controle, e o nome, a âncora e o
-    rótulo são dele. O controle chega pelo rádio (a ponte lê o monitor deste
-    nó) ou pelo cabo (o laço leva o monitor à placa dele).
-
-    **Não é o ``hefesto_som_<marca>``:** aquele é a saída da MÁQUINA para o
-    controle — a pessoa o escolhe nas saídas de som, e o nome dele tem dono.
-    Este aqui é o que o JOGO escolhe sozinho, pelo teste do GE, e o nome dele é
-    ditado pelos patches. Só este casa com o teste, então o jogo não se
-    confunde entre os dois.
-    """
-
     marca: str = ""
     uniq: str = ""
     rotulo: str = ""
@@ -536,17 +326,11 @@ class EndpointDeHaptica:
 
     @property
     def monitor(self) -> str:
-        """O monitor de onde a ponte e o laço do cabo leem o PCM da háptica."""
         return f"{self.nome}.monitor" if self.nome else ""
 
     def no_ar(
         self, de_pe: Mapping[str, Sequence[tuple[str, str]]] | None = None
     ) -> bool | None:
-        """O módulo deste endpoint existe no SERVIDOR? ``None`` = não sei.
-
-        ``de_pe`` é a resposta de :func:`endpoints_de_pe_ou_nada` que quem chama
-        já tem (a volta pergunta uma vez para todos).
-        """
         if self._module_id is None:
             return False
         servidor = endpoints_de_pe_ou_nada(self.runner) if de_pe is None else de_pe
@@ -555,12 +339,6 @@ class EndpointDeHaptica:
         return any(m == self._module_id for m, _caminho in servidor.get(self.nome, ()))
 
     def iniciar(self) -> bool:
-        """Publica o nó. Idempotente CONTRA O SERVIDOR; False quando não deu.
-
-        **O servidor é a verdade, a memória é cache:** com o módulo na memória,
-        só devolve ``True`` se o servidor ainda o tem (ou não soube dizer); módulo
-        tirado por fora zera a memória e o nó é adotado ou sobe de novo.
-        """
         if self._module_id is not None:
             if self.no_ar() is not False:
                 return True
@@ -617,7 +395,6 @@ class EndpointDeHaptica:
         return True
 
     def _carregar(self, rotulo: str) -> bool:
-        """Um ``load-module`` com este rótulo. True = o servidor devolveu o id."""
         saida = self.runner(
             [
                 "pactl",
@@ -641,16 +418,13 @@ class EndpointDeHaptica:
 
 
     def rotulo_de_agora(self) -> str:
-        """O rótulo que este nó teria se nascesse AGORA; o sem porta sai sem o nome da Sony."""
         rotulo = descricao_da_haptica(self.uniq)
         return sem_o_nome_da_sony(rotulo) if e_sem_porta(self.ancora) else rotulo
 
     def rotulo_envelheceu(self) -> bool:
-        """O rótulo no ar ficou para trás do número de agora? Nunca levanta."""
         return bool(self._rotulo_novo())
 
     def _rotulo_novo(self) -> str:
-        """O rótulo de agora, se o do ar envelheceu; ``""`` se não há o que trocar."""
         if self._module_id is None or not self.rotulo:
             return ""
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
@@ -665,7 +439,6 @@ class EndpointDeHaptica:
             return ""
 
     def renovar_o_rotulo(self) -> bool:
-        """O nó renasce com o rótulo de agora. True só quando renasceu com ele."""
         module_id = self._module_id
         de_agora = self._rotulo_novo()
         if module_id is None or not de_agora:
@@ -687,11 +460,6 @@ class EndpointDeHaptica:
         return False
 
     def _ligar_os_motores(self) -> None:
-        """Os quatro canais do nó em :data:`VOLUME_DOS_MOTORES` (a placa cheia).
-
-        OS-QUATRO-EM-HARMONIA-01, item 1: o nó nasce com os 40 % do WirePlumber, e
-        volume por canal no sink não é onde mora volume nenhum do Hefesto.
-        """
         try:
             self.runner(["pactl", "set-sink-volume", self.nome, *[VOLUME_DOS_MOTORES] * 4])
         except Exception as exc:  # pragma: no cover
@@ -700,7 +468,6 @@ class EndpointDeHaptica:
         logger.info("haptica_motores_ligados", controle=self.marca, volume=VOLUME_DOS_MOTORES)
 
     def parar(self) -> None:
-        """Derruba o nó. Silencioso quando ele já não está de pé."""
         if self._module_id is None:
             return
         self.runner(["pactl", "unload-module", self._module_id])
@@ -772,26 +539,15 @@ LEITURA_DO_GANHO_S = 0.5
 
 
 class LimitadorSuave:
-    """O limitador da soma do bloco: um ganho por canal, com ataque e soltura, e um joelho.
-
-    O teto de cada canal é dele (``tetos``). O ganho desce até o teto sobre o pico do bloco em
-    :data:`ATAQUE_DO_LIMITADOR_QUADROS` quadros e sobe de volta em :data:`SOLTURA_DO_LIMITADOR_S`;
-    o que ainda passa do teto no ataque entra no joelho (``tanh``), que acaba no teto sem quina.
-    Sob o joelho e com o ganho em 1, o bloco sai o mesmo objeto, byte a byte. O estado é de
-    UM tocador: quem chama é o fio de escrita dele, um bloco de cada vez.
-    """
-
     def __init__(self, canais: int = CANAIS_DA_HAPTICA, taxa: int = _TAXA) -> None:
         self._ganho = np.ones(canais, dtype=np.float64)
         self._taxa = int(taxa)
 
     @property
     def ganho(self) -> np.ndarray:
-        """O ganho de cada canal no fim do último bloco (1 = sem redução)."""
         return self._ganho.copy()
 
     def passar(self, quadros: np.ndarray, tetos: np.ndarray) -> np.ndarray:
-        """``quadros`` (n, canais) em ``float64`` sob ``tetos`` (canais); nunca passa do teto."""
         n = len(quadros)
         joelho = tetos * JOELHO_DA_MISTURA
         pico = np.abs(quadros).max(axis=0) if n else np.zeros_like(tetos)
@@ -817,14 +573,12 @@ class LimitadorSuave:
 
 
 def ganho_do_perfil(dono: str) -> float:
-    """O fator linear da háptica do controle ``dono`` (o do perfil que vale); 1 sem dono."""
     from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
 
     return float(GANHO.fator(dono or None))
 
 
 def rotulo_do_tocador(marca: str) -> str:
-    """O ``node.name`` do tocador do aparelho desta marca. Sem endereço: a marca não é."""
     return f"{MARCA_DO_TOCADOR}{str(marca).lower()}"
 
 
@@ -839,7 +593,6 @@ def bloco_da_haptica(
     fase: int = 0,
     antes: tuple[int, int] | None = None,
 ) -> bytes:
-    """Um bloco de :data:`QUADROS_POR_BLOCO` quadros, ``float32le``, FL FR RL RR."""
     fraco0, forte0 = antes if antes is not None else (fraco, forte)
     a0, a1 = _amplitude(forte0), _amplitude(forte)
     b0, b1 = _amplitude(fraco0), _amplitude(fraco)
@@ -852,7 +605,6 @@ def bloco_da_haptica(
 def _rampas(
     fase: int, a0: float, a1: float, b0: float, b1: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Os índices no ciclo e as duas rampas do bloco: de ``a0`` a ``a1`` e de ``b0`` a ``b1``."""
     n = QUADROS_POR_BLOCO
     passos = np.arange(n, dtype=np.float64)
     indices = (int(fase) % QUADROS_DO_CICLO + np.arange(n)) % QUADROS_DO_CICLO
@@ -860,7 +612,6 @@ def _rampas(
 
 
 def _quadros_de(forte: np.ndarray, fraco: np.ndarray) -> bytes:
-    """O bloco ``float32le`` com o forte no canal 2 e o fraco no 3."""
     quadros = np.zeros((len(forte), CANAIS_DA_HAPTICA), dtype=_FLOAT32_LE)
     quadros[:, 2] = forte
     quadros[:, 3] = fraco
@@ -868,18 +619,12 @@ def _quadros_de(forte: np.ndarray, fraco: np.ndarray) -> bytes:
 
 
 def _rms(valores: np.ndarray) -> float:
-    """O RMS pela soma do Python (compensada): a subida do timbre empata pela mesma conta."""
     if not len(valores):
         return 0.0
     return math.sqrt(sum((valores * valores).tolist()) / len(valores))
 
 
 def _canal_que_nao_perde(timbre: np.ndarray, seno: np.ndarray) -> np.ndarray:
-    """O canal com timbre, nunca com menos energia que o seno de hoje no mesmo bloco.
-
-    Abaixo do seno, o timbre sobe (saturando em 1, o que só o engrossa) até a energia dele; se
-    nem assim chega, o canal fica no seno. O jogo manda: o timbre só potencializa.
-    """
     alvo, tem = _rms(seno), _rms(timbre)
     if tem >= alvo:
         return timbre
@@ -905,7 +650,6 @@ def bloco_com_timbre(
     fase: int = 0,
     antes: tuple[int, int] | None = None,
 ) -> bytes:
-    """O :func:`bloco_da_haptica` no timbre pedido; ``timbre=None`` é ele, byte a byte."""
     if timbre is None:
         return bloco_da_haptica(fraco, forte, fase=fase, antes=antes)
     fraco0, forte0 = antes if antes is not None else (fraco, forte)
@@ -925,7 +669,6 @@ def bloco_com_timbre(
 
 
 FREQUENCIA_DO_TOQUE_HZ = formas.FORMAS[formas.TOQUE].componentes[0][0]
-ATAQUE_DO_TOQUE_MS = formas.FORMAS[formas.TOQUE].ataque_ms
 QUADROS_DO_CORPO_NA_FILA = _TAXA // 10
 TIQUES_DO_TATO_POR_S = 60
 ALVO_DO_CORPO_NA_FILA = 2 * _TAXA // TIQUES_DO_TATO_POR_S
@@ -940,14 +683,12 @@ CANAIS_DO_LADO: dict[str, tuple[int, ...]] = {
 def forma_do_toque(
     energia: float, duracao_ms: int, forma: str = formas.TOQUE
 ) -> array[float]:
-    """As amostras de UM toque na forma pedida (o Toque seco, se nada se pede)."""
     return formas.amostras(forma, energia, duracao_ms, _TAXA)
 
 
 def misturar_o_toque(
     bloco: bytes, toque: array[float] | np.ndarray, inicio: int, canais: tuple[int, ...]
 ) -> bytes:
-    """Soma o trecho ``inicio`` do toque aos ``canais`` do bloco; o teto é do limitador."""
     quadros = np.frombuffer(bloco, dtype=_FLOAT32_LE).reshape(-1, CANAIS_DA_HAPTICA)
     k = max(0, min(len(quadros), len(toque) - inicio))
     if not k:
@@ -962,7 +703,6 @@ def misturar_o_toque(
 def somar_os_corpos(
     bloco: bytes, corpos: Sequence[tuple[array[float], tuple[int, ...]]]
 ) -> bytes:
-    """Soma ao bloco o trecho de cada fila do corpo nos canais do próprio lado, sem cortar."""
     quadros = np.frombuffer(bloco, dtype=_FLOAT32_LE).reshape(-1, CANAIS_DA_HAPTICA)
     soma = quadros.astype(np.float64)
     for trecho, canais in corpos:
@@ -976,7 +716,6 @@ def somar_os_corpos(
 def somar_os_lados(
     bloco: bytes, lados: tuple[int, int], antes: tuple[int, int], fase: int
 ) -> bytes:
-    """Soma o nível de cada motor ao canal dele: o esquerdo no 2 e o direito no 3."""
     camada = np.frombuffer(
         bloco_da_haptica(lados[1], lados[0], fase=fase, antes=antes[::-1]), dtype=_FLOAT32_LE
     ).reshape(-1, CANAIS_DA_HAPTICA)
@@ -990,7 +729,6 @@ def argv_do_tocador(
     rotulo: str,
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> list[str]:
-    """O comando que toca PCM cru no endpoint ``sink``. ``[]`` = não há como."""
     if not sink or not rotulo:
         return []
     recuo_proibido = (
@@ -1027,11 +765,6 @@ def argv_do_tocador(
 def conferir_o_destino_do_tocador(
     rotulo: str, ler_o_grafo: Callable[[], str | None] | None = None
 ) -> str | None:
-    """O ``node.name`` do nó a que o tocador chamado ``rotulo`` se ligou. ``None`` = não sei.
-
-    O grafo vem do dono dele (:func:`porta_do_som.ler_o_grafo`), com a guarda da suíte
-    e o prazo dele; sem grafo, ou ilegível, «não sei».
-    """
     if not rotulo:
         return None
     objetos = porta_do_som.lista_do_json((ler_o_grafo or porta_do_som.ler_o_grafo)())
@@ -1067,7 +800,6 @@ def fluxos_nos_endpoints(
     nomes: Iterable[str],
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> tuple[frozenset[str], frozenset[str]] | None:
-    """``(clientes dos nossos tocadores, endpoints com fluxo de outro)``. ``None`` = não sei."""
     alvos = {n for n in nomes if n}
     if not alvos:
         return frozenset(), frozenset()
@@ -1113,12 +845,6 @@ def escrever_o_bloco(
     *,
     continuar_no_cheio: bool,
 ) -> str:
-    """Escreve ``dados`` inteiro no cano ``fd`` e devolve ``""``; senão o motivo do fim.
-
-    ``parado`` quando ``fim`` se armou no meio (o ``parar()``), ``parou_de_ler`` quando o cano
-    fechou, deu erro ou ficou cheio por :data:`PRAZO_DA_ESCRITA_S`. ``continuar_no_cheio`` volta
-    a esperar o cano no ``BlockingIOError``; sem ele, a volta escreve zero e segue.
-    """
     vista = memoryview(dados)
     espera = select.poll()
     espera.register(fd, select.POLLOUT)
@@ -1154,13 +880,6 @@ def escrever_o_bloco(
 
 
 class RecuoDoTocador:
-    """Quanto um tocador espera antes de tentar de novo, e por quê.
-
-    A falha que pode passar (o processo que morre, que não sobe, que para de ler) espera 1, 2,
-    4 s, até :data:`RECUSA_DO_TOCADOR_S`; ``fixo`` (não há tocador instalado, o nó errado) espera
-    o teto de uma vez. Quem usa segura a própria trava.
-    """
-
     def __init__(self, relogio: Callable[[], float]) -> None:
         self._relogio = relogio
         self.ate = float("-inf")
@@ -1169,15 +888,9 @@ class RecuoDoTocador:
 
     @property
     def vale(self) -> bool:
-        """A recusa vale agora."""
         return self._relogio() < self.ate
 
     def recusar(self, motivo: str, *, fixo: bool = False) -> float:
-        """Arma a recusa e devolve a espera, em segundos.
-
-        A recusa em vigor mais longa guarda o próprio prazo e o próprio motivo: a morte que o nó
-        errado causa não encurta o teto para o primeiro degrau.
-        """
         agora = self._relogio()
         if fixo:
             espera = RECUSA_DO_TOCADOR_S
@@ -1192,15 +905,12 @@ class RecuoDoTocador:
         return espera
 
     def zerar(self) -> None:
-        """O tocador tocou de verdade: a próxima falha volta ao primeiro degrau."""
         self._seguidas = 0
 
 
 def motivo_da_saida(
     motivo: str, *, parado: bool, renovado: bool, vivo_s: float | None, recuo: RecuoDoTocador
 ) -> str:
-    """O motivo com que o tocador saiu, já lido: o fim pedido é ``parado``, a perda do nó que o
-    próprio dono recriou é ``no_renovado``; o tocador que tocou o bastante zera o recuo."""
     if parado:
         return "parado"
     if renovado and motivo not in SAIDAS_SEM_RECUSA:
@@ -1213,8 +923,6 @@ def motivo_da_saida(
 
 
 class TocadorDoRumble:
-    """O rumble do jogo tocado como háptica no endpoint de UM aparelho."""
-
     def __init__(
         self,
         marca: str,
@@ -1268,12 +976,10 @@ class TocadorDoRumble:
 
     @property
     def nivel(self) -> tuple[int, int]:
-        """O par ``(fraco, forte)`` que o tocador está tocando agora."""
         return self._nivel
 
     @property
     def dono(self) -> str:
-        """O ``uniq`` de quem pediu o nível de agora."""
         return self._dono
 
     @property
@@ -1282,23 +988,18 @@ class TocadorDoRumble:
 
     @property
     def vivo(self) -> bool:
-        """De pé e escrevendo no endpoint — o processo, e não a lembrança."""
         proc = self._proc
         return bool(self._vivo and proc is not None and proc.poll() is None)
 
     @property
     def recusado(self) -> bool:
-        """O tocador recusou e ainda não tenta de novo: o que se pede a ele não toca."""
         return self._recuo.vale
 
     @property
     def motivo_da_recusa(self) -> str:
-        """Por que recusou, enquanto a recusa vale; vazio sem recusa."""
         return self._recuo.motivo if self._recuo.vale else ""
 
     def o_no_vai_renascer(self) -> None:
-        """Quem é dono do nó vai derrubá-lo e recriá-lo: o tocador que perder o nó agora troca
-        de endpoint, sem recusa, e volta no nó novo."""
         self._renasce_ate = self._relogio() + PRAZO_DO_NO_RENOVADO_S
         self._acordar.set()
 
@@ -1314,7 +1015,6 @@ class TocadorDoRumble:
         forma: str | None = None,
         onda: str | None = None,
     ) -> None:
-        """O nível de agora, com o estilo e a forma do timbre. Nunca espera, nunca levanta."""
         par = (max(0, min(255, int(fraco))), max(0, min(255, int(forte))))
         with self._trava:
             if str(dono or "") != self._dono:
@@ -1335,7 +1035,6 @@ class TocadorDoRumble:
         self._acordar.set()
 
     def calar(self) -> None:
-        """Nível zero: o tocador fica a folga de pé e sai."""
         with self._trava:
             self._nivel = (0, 0)
             self._linha.anotar(self._relogio(), 0, 0)
@@ -1352,12 +1051,6 @@ class TocadorDoRumble:
         dono: str,
         forma: str = formas.TOQUE,
     ) -> None:
-        """Um toque por cima do nível de agora. Nunca espera, nunca levanta.
-
-        Uma forma longa (Guarda, Aparo) em curso não é cortada por toque nenhum: o novo pedido
-        cai, e a fila do rádio não ganha um segundo toque por cima do primeiro. Ele cai antes da
-        conta das amostras, que roda no fio de quem pede.
-        """
         with self._trava:
             if self._toque is not None and self._toque_longo:
                 return
@@ -1377,7 +1070,6 @@ class TocadorDoRumble:
     def tocar_em_laco(
         self, amostras: array[float], lado: str, *, sink: str, dono: str, forma: str
     ) -> None:
-        """As amostras voltam do começo até :meth:`soltar_o_laco`; nenhum toque as corta."""
         if not len(amostras):
             return
         canais = CANAIS_DO_LADO.get(lado, CANAIS_DO_LADO["centro"])
@@ -1392,7 +1084,6 @@ class TocadorDoRumble:
         self._acordar.set()
 
     def soltar_o_laco(self) -> None:
-        """O laço do teste cala na hora; um toque comum em curso segue."""
         with self._trava:
             if self._toque_em_laco:
                 self._toque = None
@@ -1407,13 +1098,6 @@ class TocadorDoRumble:
     def levar_o_corpo(
         self, amostras: array[float], lado: str, *, sink: str, dono: str, fonte: str = ""
     ) -> None:
-        """O pedaço da ``fonte`` no ``lado``, atrás do que já espera na própria fila.
-
-        Cada fonte e lado tem a fila dele, com o teto dele; o bloco soma todas. A fila que
-        esvaziou (o bloco tocou zeros no lugar, ou ia tocar) volta com no máximo
-        :data:`ALVO_DO_CORPO_NA_FILA`: o que passa sai do lado mais velho, e o atraso de um
-        soluço não fica. Nunca espera, nunca levanta.
-        """
         if not len(amostras):
             return
         chave = (str(fonte), lado if lado in CANAIS_DO_LADO else "centro")
@@ -1430,10 +1114,6 @@ class TocadorDoRumble:
         self._acordar.set()
 
     def levar_os_lados(self, esquerdo: int, direito: int, *, sink: str, dono: str) -> None:
-        """O padrão do gatilho: um nível por motor, somado ao rumble e ao corpo.
-
-        Vale até o prazo: quem pediu pode sumir no meio, e o motor nunca fica preso.
-        """
         par = (max(0, min(255, int(esquerdo))), max(0, min(255, int(direito))))
         with self._trava:
             self._lados = par
@@ -1459,7 +1139,6 @@ class TocadorDoRumble:
         self._pedidos.append((agora, self._nivel, lados))
 
     def _garantir_o_fio(self) -> None:
-        """Sobe o fio do tocador se ele não está de pé. Chamado com a trava."""
         if not self._fim.is_set() and (self._fio is None or not self._fio.is_alive()):
             self._fio = threading.Thread(
                 target=self._correr, name=f"hefesto-{self.rotulo}", daemon=True
@@ -1476,13 +1155,11 @@ class TocadorDoRumble:
 
     @property
     def lados(self) -> tuple[int, int]:
-        """O par ``(esquerdo, direito)`` do padrão do gatilho que vale agora."""
         return self._lados if self._relogio() < self._lados_valem_ate else (0, 0)
 
     def proximo_bloco(
         self, nivel: tuple[int, int], antes: tuple[int, int], fase: int
     ) -> bytes:
-        """O bloco do nível, com o trecho do toque somado quando há toque em curso."""
         with self._trava:
             toque, inicio = self._toque, self._toque_pos
             if toque is not None:
@@ -1569,7 +1246,6 @@ class TocadorDoRumble:
             logger.debug("haptica_fina_sem_anotar_o_proprio", controle=self.marca, err=str(exc))
 
     def _limitar(self, bloco: bytes) -> bytes:
-        """A soma do bloco sob o teto de cada canal; sem nada a limitar, o mesmo ``bytes``."""
         quadros = np.frombuffer(bloco, dtype=_FLOAT32_LE).reshape(-1, CANAIS_DA_HAPTICA)
         em_64 = quadros.astype(np.float64)
         saida = self._limitador.passar(em_64, self.tetos_da_mistura())
@@ -1578,13 +1254,6 @@ class TocadorDoRumble:
         return saida.astype(_FLOAT32_LE).tobytes()
 
     def tetos_da_mistura(self) -> np.ndarray:
-        """O teto de cada canal na saída do bloco: os dois motores descontam o ganho da via.
-
-        O ganho da háptica do controle (``1.0 1.0 G G`` no laço do cabo, a amostra da ponte no
-        rádio) multiplica o bloco DEPOIS daqui: o que passa de ``teto / G`` aqui passa do teto
-        lá, e o corte volta no servidor de som. Ganho abaixo de 1 não sobe o teto. A leitura que
-        falha guarda o último ganho lido do mesmo dono (1 se não houver).
-        """
         agora, dono, fator = self._ganho_lido
         if self._dono != dono or self._relogio() - agora >= LEITURA_DO_GANHO_S:
             try:
@@ -1599,7 +1268,6 @@ class TocadorDoRumble:
         )
 
     def parar(self) -> None:
-        """Derruba o processo e o fio. Idempotente."""
         self._fim.set()
         self._acordar.set()
         self._matar(self._proc)
@@ -1617,7 +1285,6 @@ class TocadorDoRumble:
             logger.debug("haptica_fina_aviso_falhou", controle=self.marca, err=str(exc))
 
     def _recusar(self, motivo: str, *, fixo: bool = False) -> None:
-        """Arma a recusa e solta o corpo que esperava: o pedaço velho nunca toca depois."""
         with self._trava:
             espera = self._recuo.recusar(motivo, fixo=fixo)
             self._corpos.clear()
@@ -1718,7 +1385,6 @@ class TocadorDoRumble:
         return "parado"
 
     def timbre_de_agora(self, nivel: tuple[int, int] | None = None) -> str | None:
-        """O timbre do bloco de agora: a classe viva do rumble no estilo e na forma do dono."""
         with self._trava:
             par = self._nivel if nivel is None else nivel
             classe = self._linha.classe(self._relogio(), par[0], par[1], self._onda)
@@ -1739,12 +1405,9 @@ class TocadorDoRumble:
         return bloco
 
     def _escrever(self, fd: int, dados: bytes) -> str:
-        """Escreve o bloco inteiro e devolve ``""``; senão, o motivo do fim: ``parado`` quando
-        o fim foi pedido, ``parou_de_ler`` quando o tocador parou de ler ou morreu."""
         return escrever_o_bloco(fd, dados, self._fim, self._relogio, continuar_no_cheio=True)
 
     def _conferir_o_destino(self, proc: Any, sink: str) -> None:
-        """Ligado a outro nó que não o endpoint, o tocador morre — nunca na TV da máquina."""
         for espera in ESPERAS_DA_CONFERENCIA_S:
             if self._fim.wait(espera) or proc.poll() is not None:
                 return

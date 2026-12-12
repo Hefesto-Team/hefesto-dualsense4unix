@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""O mapa do controle é a tela de configurar os botões de um perfil (`mapa-do-controle.html`).
-
-O perfil em cima, o DualSense no meio, um seletor por botão que diz no que ele vira (outro botão,
-mouse ou tecla). «Troca» é `Profile.remapeamento`; «ação» é `Profile.button_actions`. A edição mora
-em `_EDITANDO` e só vai ao disco no «Guardar»; larga-se na abertura da página e no «Cancelar», nunca
-por tempo. A página lê do aparelho o botão sob o dedo, a barra de luz e os chips. O porquê de cada
-parte: docs/research/o-porque-dos-modulos.md, «o mapa do controle».
-"""
 from __future__ import annotations
 
 import html
@@ -43,14 +35,9 @@ ACESO = "aceso-"
 LUZ = "luz-cor"
 
 NAV = "nav"
-ACAO = "acao"  # (noqa-acento)
+ACAO = "acao"
 MOLDE, PERFIL = "molde:", "perfil:"
 
-ROTULO_DO_TIPO = {"nav": "Navegação", "pac": "Point and click", "troca": "Trocar os botões"}
-
-NOME_DA_NAVEGACAO = "Navegar no computador"
-
-FORA_DO_JOGO = "Fora do jogo"
 
 GUARDA_NO_COMPUTADOR = "Computador"
 
@@ -60,8 +47,6 @@ AVISO_DO_DONO = "Guarde ou cancele as trocas antes de escolher um controle só"
 
 
 class Botao(NamedTuple):
-    """Uma linha da tela: o botão que o usuário vê e o que o motor chama de botão."""
-
     b: str
     peca: str
     nome: str
@@ -183,7 +168,7 @@ CODIGO_DA_TECLA: dict[str, str] = {
 }
 
 SEQUENCIA = "sequencia"
-ATIVACAO = "ativacao"  # (noqa-acento)
+ATIVACAO = "ativacao"
 
 JEITOS_DA_SEQUENCIA: tuple[tuple[str, str], ...] = (
     ("uma_vez", "Toca uma vez"), ("repete", "Repete enquanto eu segurar"),
@@ -197,13 +182,11 @@ FICHAS_DO_MOUSE: frozenset[str] = frozenset(t for t, _ in OPCOES_DE_MOUSE)
 NOME_NO_LEITOR = {"stick_l": "l3", "stick_r": "r3"}
 PISCAM: tuple[str, ...] = (*ALL_BUTTONS, *NOME_NO_LEITOR)
 
-DESTINO_DA_PECA = {"stick_l": "l3", "stick_r": "r3", "share": "create"}
 
 _EDITANDO: dict[str, Any] = {}
 
 
 def _estado() -> dict[str, Any]:
-    """A edição em curso, ou a de partida; só se larga ao abrir a página ou no «Cancelar»."""
     if not _EDITANDO:
         _EDITANDO.update({"chave": NAV, "edicoes": {}, "nome": None,
                           "usar_em": None, "botao": None, "peca": None,
@@ -217,23 +200,16 @@ def _largar() -> None:
 
 @ao_abrir(PAGINA)
 def _ao_abrir() -> None:
-    """A página abriu de novo, do zero: a edição que ficou da vez anterior não volta."""
     _largar()
 
 
 def _estilo_de_clicar(cru: dict[str, Any]) -> bool:
-    """O perfil é de um estilo de jogo de clicar: a receita do catálogo liga o modo `desktop`.
-
-    Uma leitura só, a do catálogo (`profiles/estilos_de_jogo`): o Point and click e o Visual novel
-    entram, e um estilo novo de clicar também, sem lista de chaves aqui.
-    """
     estilo = estilos_de_jogo.POR_CHAVE.get(str(cru.get("estilo") or ""))
     receita = estilo.receita_invisivel if estilo else None
     return bool(receita and receita.modo == "desktop")
 
 
 def _perfis_do_disco(ctx: Contexto) -> list[dict[str, Any]]:
-    """Os perfis do disco que configuram botão: «Meus perfis»."""
     meus = []
     for linha in perfil.lista():
         nome = str(linha.get("nome") or "")
@@ -252,7 +228,6 @@ def _nome_do_ativo(ctx: Contexto) -> str:
 
 
 def _vale_a_navegacao(ctx: Contexto) -> bool:
-    """Nenhum perfil de jogo vale agora: o ativo é nenhum, ou o Freestyle, o de fora do jogo."""
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
     nome = _nome_do_ativo(ctx)
@@ -305,7 +280,6 @@ def _tabela_da_escolha(escolha: str) -> dict[str, Any] | None:
 
 
 def _tabela_que_o_jogo_usa(cru: dict[str, Any]) -> dict[str, Any] | None:
-    """A tabela do Point and click do jogo de clicar que vem de fora dele, ou `None`."""
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
     nome = str(cru.get("name") or "")
@@ -318,28 +292,12 @@ def _tabela_que_o_jogo_usa(cru: dict[str, Any]) -> dict[str, Any] | None:
     return _tabela_da_escolha(escolha)
 
 
-def _nome_do_que_vale(ctx: Contexto) -> str:
-    """O nome do perfil que o daemon diz ativo: o do jogo, ou a Navegação fora do jogo.
-
-    O dono único do nome da chave `nav`: o seletor e o campo do nome leem daqui. O perfil
-    ativo é um para todos os controles; o que muda por controle mora dentro dele.
-    """
-    return NOME_DA_NAVEGACAO if _vale_a_navegacao(ctx) else _nome_do_ativo(ctx)
-
-
 def _peca_do_vale_para(ctx: Contexto) -> str | None:
-    """O controle (MAC de 12 hex) que o «Vale para» escolheu, ou `None` quando o perfil é o dono.
-
-    Com um controle só ninguém escolhe: a troca é do perfil. Com dois ou mais, o chip aceso é o
-    dono; com todos acesos (a fita em «Todos»), o dono é o perfil. Fora do jogo, o molde e o
-    perfil novo ainda não têm controle.
-    """
     _, itens = _escolhidos(ctx)
     return _peca_dos(ctx, itens)
 
 
 def _peca_dos(ctx: Contexto, itens: list[dict[str, Any]]) -> str | None:
-    """O dono da troca quando os controles escolhidos são `itens`: um só, entre dois ou mais."""
     chave = str(_estado()["chave"])
     if len(ctx.mesa or ()) < 2 or not (_e_o_jogo(ctx, chave) or chave.startswith(PERFIL)):
         return None
@@ -352,7 +310,6 @@ def _peca_dos(ctx: Contexto, itens: list[dict[str, Any]]) -> str | None:
 
 
 def _troca_da_peca(cru: dict[str, Any], mac: str | None) -> dict[str, str]:
-    """A troca própria do controle `mac` no perfil cru, ou `{}`."""
     if not mac:
         return {}
     cfg = (cru.get("controllers") or {}).get(mac) or {}
@@ -360,7 +317,6 @@ def _troca_da_peca(cru: dict[str, Any], mac: str | None) -> dict[str, str]:
 
 
 def _sequencias_do_cru(cru: dict[str, Any], mac: str | None) -> dict[str, Any]:
-    """As sequências do perfil cru, ou as do controle `mac` quando ele tem as dele."""
     if mac:
         ajuste = ((cru.get("controllers") or {}).get(mac) or {}).get(ATIVACAO) or {}
         if "sequencia" in ajuste:
@@ -369,7 +325,6 @@ def _sequencias_do_cru(cru: dict[str, Any], mac: str | None) -> dict[str, Any]:
 
 
 def _cru_da_chave(ctx: Contexto, chave: str) -> dict[str, Any]:
-    """O perfil cru da chave (com jogo, a tabela que o Guardar grava; fora, o que vale), ou `{}`."""
     if _e_o_jogo(ctx, chave):
         if not _jogo_valendo(ctx):
             return perfil.ativo_que_vale(_nome_do_ativo(ctx))
@@ -391,8 +346,6 @@ def _molde_da_chave(chave: str) -> Any:
 
 
 def _o_point_and_click_de_hoje(ativo: str | None = None) -> str:
-    """A escolha do «Perfil jogo - navegação» que vale: a do perfil ativo, com a do computador por
-    baixo, pela MESMA função da aba Navegação e com o perfil ativo que a aba lê."""
     return a06._o_point_and_click_de_hoje(ativo)
 
 
@@ -411,7 +364,6 @@ def _moldes_a_vista(ativo: str | None = None) -> tuple[Any, ...]:
 
 
 def _base(ctx: Contexto, chave: str) -> dict[str, tuple[str, str]]:
-    """O que a tela mostra ANTES de qualquer edição: `{botão: (ficha, valor)}`."""
     base: dict[str, tuple[str, str]] = {}
     if chave.startswith(MOLDE) and not _e_o_jogo(ctx, chave):
         molde = _molde_da_chave(chave)
@@ -436,13 +388,11 @@ def _base(ctx: Contexto, chave: str) -> dict[str, tuple[str, str]]:
 
 
 def _por_botao(por_motor: dict[str, tuple[str, str]]) -> dict[str, tuple[str, str]]:
-    """O mesmo dicionário, com a chave que a tela usa (a linha) em vez da do motor."""
     return {x.b: por_motor[x.motor] for x in BOTOES_DA_PAGINA
             if x.motor in por_motor}
 
 
 def _padrao_da_chave(ctx: Contexto, chave: str) -> dict[str, tuple[str, str]]:
-    """O que «Sem mudança» devolve a cada botão: o de fábrica da Navegação, ou nada."""
     if not _e_o_jogo(ctx, chave):
         return {}
     cru = _cru_da_chave(ctx, chave)
@@ -451,7 +401,6 @@ def _padrao_da_chave(ctx: Contexto, chave: str) -> dict[str, tuple[str, str]]:
 
 
 def _valores(ctx: Contexto, estado: dict[str, Any]) -> dict[str, tuple[str, str]]:
-    """Base + edições: o que a tela mostra agora. Linha ausente = sem valor."""
     chave = estado["chave"]
     valores = dict(_base(ctx, chave))
     padrao = _padrao_da_chave(ctx, chave)
@@ -466,7 +415,6 @@ def _valores(ctx: Contexto, estado: dict[str, Any]) -> dict[str, tuple[str, str]
 
 
 def _texto_do_valor(par: tuple[str, str] | None, b: str) -> str:
-    """O que a linha escreve: «—» sem valor, o destino da troca, ou a ação em palavras."""
     if b == TOQUE:
         return ROTULO_DA_ACAO[acoes.TOKEN_CURSOR]
     if par is None:
@@ -485,7 +433,6 @@ def _texto_do_valor(par: tuple[str, str] | None, b: str) -> str:
 
 
 def _tipo_de(ctx: Contexto, estado: dict[str, Any], valores: dict[str, tuple[str, str]]) -> str:
-    """`nav`, `pac` ou `troca`: a cor do perfil que a tela mostra."""
     chave = estado["chave"]
     if chave == NAV:
         if _vale_a_navegacao(ctx):
@@ -502,7 +449,6 @@ def _tipo_de(ctx: Contexto, estado: dict[str, Any], valores: dict[str, tuple[str
 
 
 def _escolhidos(ctx: Contexto) -> tuple[str, list[dict[str, Any]]]:
-    """Quem a fita escolheu, e os itens da mesa que isso alcança."""
     escolhido = ctx.escolhido or (str(ctx.mesa[0].get("pref") or "") if ctx.mesa else "")
     _, ativo = monta.escolha_da_fita(escolhido or "todos", ctx.mesa)
     if ativo == "todos":
@@ -511,7 +457,6 @@ def _escolhidos(ctx: Contexto) -> tuple[str, list[dict[str, Any]]]:
 
 
 def _acesos(ctx: Contexto, itens: list[dict[str, Any]]) -> set[str]:
-    """As peças cujo botão físico está sob o dedo, em qualquer dos controles alcançados."""
     acesas: set[str] = set()
     for item in itens:
         entrada = ctx.por_uniq(str(item.get("uniq") or ""))
@@ -530,7 +475,6 @@ def _acesos(ctx: Contexto, itens: list[dict[str, Any]]) -> set[str]:
 
 def _estado_da_linha(x: Botao, valores: dict[str, tuple[str, str]], botao: str | None,
                      acesas: set[str]) -> str:
-    """As palavras que a CSS lê na linha: `muda`, `on` (a escolhida) e `pisca`."""
     palavras = []
     if x.b in valores:
         palavras.append("muda")
@@ -542,9 +486,6 @@ def _estado_da_linha(x: Botao, valores: dict[str, tuple[str, str]], botao: str |
 
 
 def guarda_em(ctx: Contexto) -> str:
-    """Onde o «Guardar» grava: o perfil que a porta abriu, o do jogo ativo, o Freestyle ou, sem
-    perfil ativo, o computador (D-0112-QUEM-MANDA-NO-CONTROLE). É o que o cabeçalho diz, sem
-    caixa editável."""
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
     chave = str(_estado()["chave"])
@@ -555,14 +496,12 @@ def guarda_em(ctx: Contexto) -> str:
 
 
 def _cursor(valores: dict[str, tuple[str, str]]) -> str:
-    """Com qual analógico se move o cursor: `esq` ou `dir`."""
     if valores.get("r3_direcao") == (ACAO, "__CURSOR__"):
         return "dir"
     return "esq"
 
 
 def _chave_no_seletor(ctx: Contexto, chave: str) -> str:
-    """O lugar da chave no seletor: o perfil ativo de jogo é a opção do topo, e não se repete."""
     if chave == PERFIL + _nome_do_ativo(ctx) and not _vale_a_navegacao(ctx):
         return NAV
     return chave
@@ -570,8 +509,6 @@ def _chave_no_seletor(ctx: Contexto, chave: str) -> str:
 
 def _chave_de_agora(ctx: Contexto, estado: dict[str, Any],
                     meus_perfis: list[dict[str, Any]] | None = None) -> str:
-    """A chave em edição no seletor de agora: o perfil que subiu com o jogo passa ao topo, e o
-    topo que mudou de dono devolve o que não se guardou ao perfil de antes, ou o larga."""
     ativo = _nome_do_ativo(ctx)
     chave = _chave_no_seletor(ctx, str(estado["chave"]))
     antes = estado.get("nav_de")
@@ -587,11 +524,6 @@ def _chave_de_agora(ctx: Contexto, estado: dict[str, Any],
 
 
 def _chave_do_point_and_click(ctx: Contexto) -> str:
-    """A tabela que a aba Navegação escolheu para o point and click, na chave da porta.
-
-    Com jogo ativo, abre no topo (o jogo). Fora dele, a escolha vem da função da aba Navegação
-    (`a06._o_point_and_click_de_hoje`); escolha que não existe mais abre em Navegar.
-    """
     if _jogo_valendo(ctx):
         return NAV
     escolha = _o_point_and_click_de_hoje(ctx.state.get("active_profile"))
@@ -599,14 +531,12 @@ def _chave_do_point_and_click(ctx: Contexto) -> str:
 
 
 def _chave_das_trocas(ctx: Contexto, meus_perfis: list[dict[str, Any]] | None = None) -> str:
-    """O perfil ativo, se configura botão (troca ou ação própria); senão Navegar."""
     nome = _nome_do_ativo(ctx)
     meus = _nomes_dos(ctx, meus_perfis)
     return _chave_no_seletor(ctx, PERFIL + nome) if nome and nome in meus else NAV
 
 
 def _nomes_dos(ctx: Contexto, meus_perfis: list[dict[str, Any]] | None) -> set[str]:
-    """Os nomes dos perfis do disco: da lista que o tique já leu, ou lida aqui."""
     if meus_perfis is None:
         meus_perfis = _perfis_do_disco(ctx)
     return {str(c.get("name") or "") for c in meus_perfis}
@@ -615,10 +545,6 @@ def _nomes_dos(ctx: Contexto, meus_perfis: list[dict[str, Any]] | None) -> set[s
 def _mesa_da_edicao(
     ctx: Contexto, meus_perfis: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Tudo o que a tela mostra do perfil em edição, num só dicionário.
-
-    `meus_perfis` é a lista do disco que o tique já leu: uma por tique, repassada a quem a usa.
-    """
     if meus_perfis is None:
         meus_perfis = _perfis_do_disco(ctx)
     estado = _estado()
@@ -652,14 +578,12 @@ def _linhas(ctx: Contexto, acesas: set[str]) -> dict[str, Any]:
 
 def _o_ps(ctx: Contexto, estado: dict[str, Any],
           par: tuple[str, str] | None) -> tuple[str, str] | None:
-    """O PS só mostra o toque dele, e nunca se troca aqui: abre os gestos da Navegação."""
     if par is None or par[1] == acoes.TOKEN_SEM_TECLA:
         return None
     return par
 
 
 def _luz(ctx: Contexto, ativo: str, itens: list[dict[str, Any]]) -> str:
-    """A cor da barra de luz do controle escolhido, a do cartão da Controles."""
     if not itens:
         return ""
     dele = ctx.por_uniq(str(itens[0].get("uniq") or ""))
@@ -669,12 +593,6 @@ def _luz(ctx: Contexto, ativo: str, itens: list[dict[str, Any]]) -> str:
 
 def chips_do_controle(mesa: list[dict[str, Any]], ativo: str, *, vivo: bool = True,
                       pendente: bool = False) -> str:
-    """Os quatro controles pela cor do plástico: um chip cada, sem «Todos» nem «Nenhum».
-
-    Acende quem a fita escolheu (`monta.acesos_da_fita`, a mesma pergunta das abas): com a fita
-    em «Todos», todos acesos. Com troca por guardar (`pendente`), todo chip que não é o único
-    dono avisa na dica que se guarda ou se cancela antes de escolher um controle só.
-    """
     from hefesto_dualsense4unix.core.led_control import player_slot_color
 
     acesos = monta.acesos_da_fita(ativo, mesa)
@@ -703,7 +621,6 @@ def chips_do_controle(mesa: list[dict[str, Any]], ativo: str, *, vivo: bool = Tr
 
 @registrar(PAGINA)
 def pacote(ctx: Contexto) -> dict[str, Any]:
-    """O que o tique escreve na tela: a edição, o botão sob o dedo, a luz e os chips."""
     ativo, itens = _escolhidos(ctx)
     _largar_se_outro_controle(ctx, no_tique=True)
     acesas = _acesos(ctx, itens)
@@ -721,10 +638,6 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
 
 
 def _largar_se_outro_controle(ctx: Contexto, *, no_tique: bool = False) -> None:
-    """O «Vale para» mudou de controle: o que não se guardou era do anterior e fica para trás.
-
-    No tique a parada vai a um fio: o tique não espera o serviço.
-    """
     estado = _estado()
     peca = _peca_do_vale_para(ctx)
     if estado.get("peca") != peca:
@@ -738,7 +651,6 @@ def _largar_se_outro_controle(ctx: Contexto, *, no_tique: bool = False) -> None:
 
 
 def _repinta(ctx: Contexto) -> dict[str, Any]:
-    """A resposta de um gesto: a tela inteira de agora, sem esperar o próximo tique."""
     _largar_se_outro_controle(ctx)
     _, itens = _escolhidos(ctx)
     return {"mesa": {**_mesa_da_edicao(ctx), **_linhas(ctx, _acesos(ctx, itens)),
@@ -755,18 +667,11 @@ def _chave_valida(ctx: Contexto, chave: str) -> bool:
 
 
 def _ha_o_que_guardar(estado: dict[str, Any]) -> bool:
-    """Há troca, ação ou sequência editada que ainda não foi ao disco."""
     return bool(estado["edicoes"] or estado["seq"])
 
 
 @gesto(PAGINA, GESTO_DA_FITA)
 def mapa_escolher_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> Any:
-    """O chip de «Vale para»: com o que guardar, não troca de dono em silêncio.
-
-    O dono da troca é o controle aceso; trocá-lo largava as edições sem aviso. Aqui o clique que
-    mudaria o dono com edição pendente recusa dizendo (o chip pisca em laranja), e o resto é o
-    gesto da fita das abas, o mesmo de sempre.
-    """
     estado = _estado()
     _largar_se_outro_controle(ctx)
     if _ha_o_que_guardar(estado):
@@ -779,7 +684,6 @@ def mapa_escolher_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> Any:
 
 @gesto(PAGINA, "mapa-perfil")
 def mapa_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """A porta pediu outra tabela (a âncora da página): larga o que não se guardou da anterior."""
     chave = str(o.get("valor") or "").strip()
     if not _chave_valida(ctx, chave):
         raise RuntimeError(f"não conheço o perfil «{chave}».")
@@ -790,10 +694,6 @@ def mapa_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto(PAGINA, "mapa-botao")
 def mapa_botao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O usuário clicou numa linha: a linha vira a escolhida.
-
-    Sem `b`, o seletor fechou e nada fica aceso.
-    """
     b = str(o.get("b") or "").strip()
     if not b:
         _parar_de_ouvir(_estado())
@@ -806,7 +706,6 @@ def mapa_botao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 
 def _tentativa_de_troca(ctx: Contexto, estado: dict[str, Any], b: str, destino: str) -> None:
-    """Recusa, com a frase da Navegação, a troca que o motor não aceita."""
     valores = _valores(ctx, estado)
     declarado = {POR_BOTAO[x].motor or x: v for x, (t, v) in valores.items()
                  if t == "troca" and x != b}
@@ -844,12 +743,6 @@ def _grava_na_edicao(ctx: Contexto, tipo: str, valor: str) -> None:
 
 
 def _tecla_do_navegador(tecla: str) -> str:
-    """A tecla como o motor a conhece: o `KeyboardEvent.code` cru vira o `KEY_*` dele.
-
-    A página manda `KEY_*` para o que `CODIGO_DA_TECLA` nomeia e o `code` cru para o resto; a
-    combinação chega com os modificadores na frente. O que não tem nome fica como veio, e a
-    recusa o diz.
-    """
     def uma(parte: str) -> str:
         if parte.startswith("KEY_"):
             return parte
@@ -859,7 +752,6 @@ def _tecla_do_navegador(tecla: str) -> str:
 
 
 def _nome_da_tecla(parte: str) -> str:
-    """O nome que a frase da recusa diz: `KEY_PAUSE` é «Pause»; o `code` cru fica como veio."""
     return parte.removeprefix("KEY_").title() if parte.startswith("KEY_") else parte
 
 
@@ -871,7 +763,6 @@ def _e_combinacao(valor: str) -> bool:
 
 @gesto(PAGINA, "mapa-escolher")
 def mapa_escolher(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O usuário escolheu no que o botão vira: ficha `ACAO` e token, `troca:<destino>` ou `sem`."""
     bruto = str(o.get("v") or "").strip()
     tipo, _, valor = bruto.partition(":")
     _grava_na_edicao(ctx, tipo, valor)
@@ -880,7 +771,6 @@ def mapa_escolher(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto(PAGINA, "mapa-gravar-tecla")
 def mapa_gravar_tecla(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """A captura: a tecla (`tecla`) ou o botão do controle (`troca`) que o usuário apertou."""
     destino = str(o.get("troca") or "").strip()
     if destino:
         _grava_na_edicao(ctx, "troca", destino)
@@ -905,7 +795,6 @@ def mapa_gravar_tecla(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any
 
 @gesto(PAGINA, "mapa-mover-com")
 def mapa_mover_com(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """Qual analógico move o cursor: o outro passa a rolar."""
     lado = str(o.get("valor") or "").strip()
     if lado not in ("esq", "dir"):
         raise ValueError(f"mapa-mover-com: lado {lado!r} desconhecido.")
@@ -920,8 +809,6 @@ def mapa_mover_com(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto(PAGINA, "mapa-padrao")
 def mapa_padrao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Voltar ao padrão»: cada botão volta ao de fábrica (o molde, ao que o molde traz).
-    Só vale no «Guardar»."""
     _largar_se_outro_controle(ctx)
     estado = _estado()
     _parar_de_ouvir(estado)
@@ -936,12 +823,10 @@ def mapa_padrao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto(PAGINA, "mapa-cancelar")
 def mapa_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Cancelar» e «← Voltar»: larga o que não foi guardado. A volta é do link, pelo histórico."""
     _largar()
 
 
 def passos_em_html(passos: Any) -> str:
-    """Os botões da sequência e o intervalo entre eles, como a faixa do desenho os mostra."""
     lista = list(passos)
     partes = []
     for i, (botao, ms) in enumerate(lista):
@@ -953,7 +838,6 @@ def passos_em_html(passos: Any) -> str:
 
 
 def _rascunho(ctx: Contexto, estado: dict[str, Any], b: str) -> dict[str, Any]:
-    """A sequência do botão `b` em edição: a já escolhida na tela, ou uma sem passo ainda."""
     seq: dict[str, Any] | None = estado["seq"].get(b)
     if seq is None:
         par = _valores(ctx, estado).get(b)
@@ -965,7 +849,6 @@ def _rascunho(ctx: Contexto, estado: dict[str, Any], b: str) -> dict[str, Any]:
 
 
 def _guarda_o_rascunho(estado: dict[str, Any], b: str) -> None:
-    """Sequência com ao menos um botão vira a edição da linha; sem botão, a linha segue igual."""
     seq = estado["seq"][b]
     if seq["passos"]:
         estado["edicoes"][b] = (SEQUENCIA, ativacao_de_botao.sequencia_em_texto(seq))
@@ -979,18 +862,12 @@ _UMA_ESCUTA_POR_VEZ = threading.Lock()
 
 
 def _ouvido_agora(vez: int) -> tuple[int, Any]:
-    """BLOQUEIA: pergunta ao serviço. Só do fio do ``em_fundo``, nunca do tique."""
     from . import ponte
 
     return vez, ponte.resultado("sequencia.gravar", acao="estado")
 
 
 def _acompanha_a_gravacao() -> None:
-    """Enquanto o daemon ouve, o que ele ouviu entra na faixa; se parou sozinho, fecha.
-
-    O tique lê a última resposta que chegou e pede a próxima num fio. Sem resposta desta
-    gravação (o serviço lento ou fora), a faixa fica como estava e o «Parar de gravar» fecha.
-    """
     estado = _estado()
     b = estado.get("gravando")
     if b is None:
@@ -1009,7 +886,6 @@ def _acompanha_a_gravacao() -> None:
 
 
 def _soltar_em_fundo(estado: dict[str, Any]) -> None:
-    """Larga a gravação sem esperar: o daemon para num fio, e o que ele ouviu fica para trás."""
     if estado.get("gravando") is None:
         return
     estado["gravando"] = None
@@ -1027,11 +903,6 @@ def _soltar_em_fundo(estado: dict[str, Any]) -> None:
 
 
 def _parar_de_ouvir(estado: dict[str, Any], *, ja_parou: bool = False) -> None:
-    """Para a gravação, se há uma, e guarda o que o daemon ouviu.
-
-    BLOQUEIA quando pergunta: só de gesto. Com ``ja_parou`` (o daemon parou sozinho e o tique
-    já trouxe os passos) não pergunta nada.
-    """
     b = estado.get("gravando")
     if b is None:
         return
@@ -1051,7 +922,6 @@ def _parar_de_ouvir(estado: dict[str, Any], *, ja_parou: bool = False) -> None:
 
 
 def _campos_da_sequencia(ctx: Contexto) -> dict[str, Any]:
-    """O que a aba Sequência escreve: os passos do botão escolhido, o jeito, o ritmo e o gravar."""
     estado = _estado()
     b = estado["botao"]
     seq = None
@@ -1089,7 +959,6 @@ def _quem_ouve(ctx: Contexto) -> dict[str, str]:
 
 @gesto(PAGINA, "mapa-sequencia-gravar")
 def mapa_sequencia_gravar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Gravar a sequência»: o controle passa a ouvir; de novo, para e guarda o que ouviu."""
     estado = _estado()
     if estado.get("gravando") is not None:
         _parar_de_ouvir(estado)
@@ -1119,19 +988,16 @@ def _muda_da_sequencia(ctx: Contexto, o: dict[str, Any], campo: str,
 
 @gesto(PAGINA, "mapa-sequencia-jeito")
 def mapa_sequencia_jeito(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Ao apertar»: toca uma vez, repete enquanto segura, ou liga e desliga."""
     return _muda_da_sequencia(ctx, o, "jeito", JEITOS_DA_SEQUENCIA)
 
 
 @gesto(PAGINA, "mapa-sequencia-ritmo")
 def mapa_sequencia_ritmo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Ritmo»: o gravado, mais rápido ou mais devagar."""
     return _muda_da_sequencia(ctx, o, "ritmo", RITMOS_DA_SEQUENCIA)
 
 
 @gesto(PAGINA, "mapa-sequencia-tocar")
 def mapa_sequencia_tocar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Tocar para ouvir»: o controle toca a sequência de agora uma vez, sem guardar nada."""
     estado, b = _botao_da_sequencia(ctx, "mapa-sequencia-tocar")
     _parar_de_ouvir(estado)
     seq = _rascunho(ctx, estado, b)
@@ -1146,12 +1012,6 @@ def mapa_sequencia_tocar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, 
 
 def _aplicar_as_edicoes(prof: Any, edicoes: dict[str, tuple[str, str]],
                         padrao_de_base: dict[str, str], mac: str | None = None) -> Any:
-    """O perfil com as edições: troca limpa a ação do botão e a ação limpa a troca.
-
-    Com `mac`, a troca é a DESSE controle (`ControllerOverrides.remapeamento`): o botão que o
-    perfil já troca e que a pessoa solta aqui fica `botão: botão` (cancela só nesta peça), e a ação
-    de mouse e de teclado segue do perfil, que é o único dono.
-    """
     acoes_do_perfil = acoes.sem_o_que_ninguem_faz(prof.button_actions)
     sequencias = _sequencias_do_perfil(prof, mac)
     antes_das_sequencias = dict(sequencias)
@@ -1208,7 +1068,6 @@ def _aplicar_as_edicoes(prof: Any, edicoes: dict[str, tuple[str, str]],
 
 
 def _sequencias_do_perfil(prof: Any, mac: str | None) -> dict[str, Any]:
-    """As sequências do perfil, ou as do controle `mac` quando ele tem as dele (campo a campo)."""
     ajuste = (prof.controllers or {}).get(mac) if mac else None
     secao = getattr(ajuste, ATIVACAO, None)
     propria = getattr(secao, "sequencia", None)
@@ -1219,11 +1078,6 @@ def _sequencias_do_perfil(prof: Any, mac: str | None) -> dict[str, Any]:
 
 
 def _com_as_sequencias(prof: Any, mac: str | None, sequencias: dict[str, Any]) -> Any:
-    """O perfil com as sequências no lugar: as do perfil, ou as do controle `mac` por cima.
-
-    O controle que acaba com as mesmas do perfil deixa de ter as dele; a seção que fica sem
-    nenhum campo sai. O que o motor recusa (um botão com dois modos) volta como frase.
-    """
     from hefesto_dualsense4unix.profiles.schema import ProfileAtivacaoConfig
 
     def refeita(secao: Any, seqs: dict[str, Any] | None) -> Any:
@@ -1253,7 +1107,6 @@ def _com_as_sequencias(prof: Any, mac: str | None, sequencias: dict[str, Any]) -
 
 def _com_a_troca_da_peca(prof: Any, mac: str, propria: dict[str, str] | None,
                          acoes_do_perfil: dict[str, str]) -> Any:
-    """O perfil com a troca do controle `mac` no lugar; a peça que fica sem nada sai do mapa."""
     todos = dict(prof.controllers or {})
     ajuste = todos.get(mac)
     if ajuste is None and propria is None:
@@ -1268,12 +1121,6 @@ def _com_a_troca_da_peca(prof: Any, mac: str, propria: dict[str, str] | None,
 
 
 def _o_que_se_guarda(prof: Any, *, lido: bool = False) -> tuple[Any, ...]:
-    """O que esta tela escreve num perfil: ações, troca do perfil e troca de cada controle.
-
-    Com `lido`, as ações são as que a tela mostra (`acoes.sem_o_que_ninguem_faz`): sem gesto
-    nenhum, o perfil que guardava um programa sem quem o faça não conta como mudado por ser
-    regravado como nada, e o arquivo fica como estava.
-    """
     guardadas = prof.button_actions
     if lido:
         guardadas = acoes.sem_o_que_ninguem_faz(guardadas) or None
@@ -1287,11 +1134,6 @@ def _o_que_se_guarda(prof: Any, *, lido: bool = False) -> tuple[Any, ...]:
 
 
 def _com_o_teclado_ligado(prof: Any) -> Any:
-    """O perfil com `teclado_emulado: true` quando alguma ação é tecla e ele não tem opinião.
-
-    Tecla é `KEY_*` (com combinação) ou as teclas do analógico (`__WASD__`, `__SETAS__`). Quem
-    desligou o teclado à mão no perfil (`false`) continua desligado.
-    """
     if prof.teclado_emulado is not None:
         return prof
 
@@ -1305,7 +1147,6 @@ def _com_o_teclado_ligado(prof: Any) -> Any:
 
 
 def _o_point_and_click_no_proprio(ctx: Contexto, prof: Any) -> Any:
-    """O jogo com a escolha do Point and click nele mesmo; a seção nova não leva velocidade."""
     from hefesto_dualsense4unix.profiles.schema import ProfileMouseConfig
 
     proprio = f"{PERFIL}{prof.name}"
@@ -1333,7 +1174,6 @@ CARTOES_DO_MAPA = ("mouse", "teclado", "acessibilidade")
 
 
 def _repor_o_point_and_click(p: Any) -> str:
-    """Pede ao serviço a tabela do Point and click de novo; a frase do que não deu, ou `""`."""
     try:
         p.resultado(a06.REPOR_O_POINT_AND_CLICK)
     except RuntimeError:
@@ -1342,8 +1182,6 @@ def _repor_o_point_and_click(p: Any) -> str:
 
 
 def _guardar_no_computador(ctx: Contexto, chave: str, p: Any) -> dict[str, Any]:
-    """O «Guardar» sem perfil ativo grava no computador: o topo pelos cartões, o molde no arranjo
-    do Point and click dele; a troca de botão recusa (é do perfil). Nenhum perfil nasce."""
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
     _largar_se_outro_controle(ctx)
@@ -1383,8 +1221,6 @@ def _guardar_no_computador(ctx: Contexto, chave: str, p: Any) -> dict[str, Any]:
 
 @gesto(PAGINA, "mapa-guardar", grava="gravar_e_reaplicar")
 def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Guardar» grava no perfil ativo (o jogo ou o Freestyle) ou, sem ele, no computador
-    (`_guardar_no_computador`); o mapa não cria perfil (D-0112-QUEM-MANDA-NO-CONTROLE)."""
     estado = _estado()
     chave = _chave_de_agora(ctx, estado)
     edicoes = dict(estado["edicoes"])

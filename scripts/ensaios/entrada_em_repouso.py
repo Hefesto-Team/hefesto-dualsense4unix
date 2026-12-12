@@ -1,88 +1,6 @@
 #!/usr/bin/env python3
 """entrada_em_repouso.py — o que o controle PARADO diz, no fio e no vpad.
 
-A PERGUNTA QUE ELE RESPONDE
-----------------------------
-*Com ninguém tocando em nada, o que sai do corpo do report de ENTRADA — em cada
-transporte, em cada unidade, e no vpad que o produto publica?*
-
-Três perguntas menores, todas na MESMA janela de leitura, que é o desenho da
-mesa 2+2 (medir cabo hoje e rádio amanhã não responde nada):
-
-1. **A deriva de repouso.** Um analógico parado não devolve um número: devolve
-   um centro deslocado da unidade e um chiado de 1 LSB em volta dele. Quanto?
-2. **De quem é a deriva — do APARELHO, do TRANSPORTE, ou do PRODUTO?** O físico
-   e o vpad são lidos lado a lado, pelo mesmo `read()`, na mesma janela. Se o
-   vpad repetir o chiado do físico byte a byte, o produto está INOCENTADO e não
-   há zona morta a caçar no caminho do input.
-3. **O corpo do cabo e o corpo do rádio são o mesmo corpo?** Offset a offset,
-   quais bytes se mexem em cada braço. Se forem os mesmos, código que trate os
-   dois transportes de forma diferente na ENTRADA é podável.
-
-POR QUE ISTO NÃO PEDE A MÃO DO USUÁRIO (Lei 2)
------------------------------------------
-Nenhum degrau depende de olho, ouvido ou cronômetro humano — pelo contrário: o
-ensaio EXIGE que ninguém toque. O DualSense parado já transmite em intervalo
-fixo, e são esses milhares de quadros que a máquina conta. O que precisa de
-dedo — *qual bit acende quando se aperta o quadrado* — está no modo
-``--apertar``, que é O BLOCO DO USUÁRIO e sai marcado como tal no relatório.
-
-A RÉGUA, DECLARADA — e é ABSOLUTA
----------------------------------
-* **Deriva** = número de valores DISTINTOS que um eixo assumiu na janela, e a
-  amplitude entre o menor e o maior. Um é UM: `distintos == 1` é repouso morto,
-  `distintos > 1` é chiado. Nunca "mais que o outro braço".
-* **Centro** = a MODA do eixo na janela, em LSB, e o seu desvio para 128.
-* **Fidelidade do vpad** = igualdade EXATA, byte a byte, entre o eixo do físico
-  e o eixo do vpad que ele alimenta. Zero de diferença, ou a diferença em LSB.
-* **Paridade de envelope** = diferença simétrica de CONJUNTOS (quais offsets se
-  mexem; quais botões o evdev declara). Vazia ou não vazia — não há meio termo.
-
-O CORPO, E DE ONDE SAEM OS OFFSETS
------------------------------------
-`docs/protocol/driver-hid-playstation.md` §1.1, que é leitura do fonte desta
-máquina. O driver declara **um só** corpo de entrada e o ancora em endereços
-diferentes conforme o transporte:
-
-* **cabo**, report `0x01`, 64 B: o corpo começa em `data[1]`;
-* **rádio**, report `0x31`, 78 B: o corpo começa em `data[2]`; o `data[1]` é
-  pulado pelo driver, sem nome nem comentário, e os 4 últimos bytes são CRC-32.
-
-Ancorar o rádio em `data[1]` — o erro de um byte — produz sticks plausíveis e
-errados. Por isso o offset é escolhido pelo ID do report, nunca fixo, e há
-teste que morde exatamente essa cura.
-
-OS DOIS CONTROLES, E ELES SÃO POR NÓ
--------------------------------------
-**POSITIVO — o fluxo está vivo e o offset está certo.** Dois carimbos
-independentes têm de ANDAR em cada nó: (a) o contador de sequência do quadro e
-(b) o `sensor_timestamp` de 32 bits em `corpo[27..30]`. Um nó cujo carimbo não
-anda está entregando quadro repetido, e dele não sai veredito nenhum. Um
-terceiro carimbo, este de OUTRO OBSERVADOR: o `status[0]` em `corpo[52]`
-decodificado pela fórmula do driver tem de bater com o que o `sysfs` publica em
-`/sys/class/power_supply/ps-controller-battery-*`. Se o byte decodificado e o sysfs
-discordam, quem está errado é o offset do instrumento.
-
-**NEGATIVO — ninguém tocou em nada.** Na MESMA janela, `corpo[7..10]` (botões e
-hat) tem de ficar em `08 00 00 00` e o `status` tem de ficar parado. Se um botão
-se mexeu, a janela está contaminada por uma mão e a medida de repouso não vale:
-o instrumento diz isso e se recusa a emitir veredito de deriva. É o que separa
-"o stick chia" de "alguém encostou na mesa".
-
-O QUE ELE ESCREVE NO APARELHO: **NADA**
-----------------------------------------
-Nem um byte, em transporte nenhum. `read()` de hidraw pela porta do broker,
-`EVIOCGABS`/`EVIOCGBIT` de evdev (que não é grab e não disputa nada), e
-arquivos de `/sys`. Nenhuma unit é tocada, nenhum estado do sistema é sujo.
-
-O ENDEREÇO NUNCA SAI CRU, E HÁ UMA FORMA DE MÁQUINA (O-BASICO-MEDIDO-01, 28/09)
--------------------------------------------------------------------------------
-As tabelas chamam cada físico pelo endereço: toda linha passa pelo dono da
-máscara da casa (`core/formas_do_endereco.mascarar`), com os endereços da mesa
-como conhecidos, no terminal e no `--bruto`. O `--json` é o que o
-`o_basico.py entrada` lê: os pares pad↔físico, se o ótimo é único, os eixos
-cujo centro o pad muda e os valores que ele inventa, e se houve mão na janela.
-
 USO
     .venv/bin/python scripts/ensaios/entrada_em_repouso.py
     .venv/bin/python scripts/ensaios/entrada_em_repouso.py --json
@@ -171,11 +89,10 @@ ZONAS: tuple[tuple[str, int, int, bool], ...] = (
 
 
 class QuadroDesconhecidoError(ValueError):
-    """Um quadro que não é report de entrada de DualSense."""
+    ...
 
 
 def corpo_do_quadro(quadro: bytes) -> tuple[bytes, int]:
-    """O `struct dualsense_input_report` e o offset em que ele começa."""
     if not quadro:
         raise QuadroDesconhecidoError("quadro vazio")
     if quadro[0] == ID_CABO and len(quadro) >= CORPO_CABO + TAM_CORPO:
@@ -190,14 +107,12 @@ def corpo_do_quadro(quadro: bytes) -> tuple[bytes, int]:
 
 
 def contador_do_quadro(quadro: bytes) -> int:
-    """O carimbo que TEM de andar de um quadro para o próximo, por transporte."""
     if quadro[0] == ID_RADIO:
         return (quadro[1] >> 4) & 0x0F
     return quadro[CORPO_CABO + SEQ]
 
 
 def passo_do_contador(quadro: bytes) -> int:
-    """De quanto em quanto o contador daquele transporte conta (o módulo)."""
     return 16 if quadro[0] == ID_RADIO else 256
 
 
@@ -216,7 +131,6 @@ CARGA = {
 
 
 def bateria_do_status(status0: int) -> tuple[int | None, str]:
-    """(capacidade em %, estado) a partir de `status[0]`, pela conta do driver."""
     nibble = status0 & 0x0F
     estado = CARGA.get((status0 & 0xF0) >> 4, f"desconhecido 0x{status0 >> 4:x}")
     if estado == "Full":
@@ -228,8 +142,6 @@ def bateria_do_status(status0: int) -> tuple[int | None, str]:
 
 @dataclass
 class Coleta:
-    """Tudo o que um nó entregou na janela — e nada além do que ele entregou."""
-
     aparelho: Aparelho
     porta: str = ""
     quadros: int = 0
@@ -303,7 +215,6 @@ class Coleta:
 
     @property
     def assinatura(self) -> tuple[int | None, ...]:
-        """O centro dos quatro sticks. É o que casa físico com vpad."""
         return tuple(self.centro(nome) for nome, _ in STICKS)
 
     @property
@@ -341,7 +252,6 @@ def casar_por_assinatura(
     fisicos: dict[str, tuple[int | None, ...]],
     vpads: dict[str, tuple[int | None, ...]],
 ) -> tuple[list[Casamento], str]:
-    """Casa cada vpad ao físico que o alimenta pelo CENTRO DOS STICKS."""
     nomes_v = sorted(vpads)
     nomes_f = sorted(fisicos)
     if not nomes_v or not nomes_f or len(nomes_v) > len(nomes_f):
@@ -382,7 +292,6 @@ def casar_por_bateria(
     fisicos: dict[str, tuple[int | None, str]],
     vpads: dict[str, tuple[int | None, str]],
 ) -> dict[str, str]:
-    """O MESMO casamento, por um canal que não tem nada a ver com stick."""
     por_cap: dict[tuple[int | None, str], list[str]] = {}
     for h, chave in fisicos.items():
         por_cap.setdefault(chave, []).append(h)
@@ -397,7 +306,6 @@ def casar_por_bateria(
 
 
 def bateria_do_sysfs() -> dict[str, tuple[str, str]]:
-    """O que o KERNEL publica de bateria, por MAC. O observador independente."""
     fora: dict[str, tuple[str, str]] = {}
     for caminho in sorted(glob.glob("/sys/class/power_supply/ps-controller-battery-*")):
         mac = os.path.basename(caminho).removeprefix("ps-controller-battery-")
@@ -409,7 +317,6 @@ def bateria_do_sysfs() -> dict[str, tuple[str, str]]:
 
 
 def capacidades_do_evdev(caminho: str) -> tuple[tuple[int, ...], tuple[int, ...]] | None:
-    """(EV_KEY, EV_ABS) declarados pelo nó. Não é grab e não disputa nada."""
     if evdev is None:
         return None
     try:
@@ -427,7 +334,6 @@ def capacidades_do_evdev(caminho: str) -> tuple[tuple[int, ...], tuple[int, ...]
 
 
 def evdev_absinfo(caminho: str) -> dict[str, int]:
-    """O valor ATUAL de cada eixo, direto do kernel — a SEGUNDA régua."""
     if evdev is None:
         return {}
     try:
@@ -448,7 +354,6 @@ def evdev_absinfo(caminho: str) -> dict[str, int]:
 
 
 def coletar(aparelhos: list[Aparelho], segundos: float) -> dict[str, Coleta]:
-    """Lê TODOS os nós na MESMA janela. Não há outra forma de comparar braços."""
     coletas = {a.hidraw: Coleta(a) for a in aparelhos}
     abertos = []
     por_fd: dict[int, Coleta] = {}
@@ -572,7 +477,6 @@ def bloco_deriva(coletas: dict[str, Coleta]) -> str:
 def bloco_fidelidade(
     coletas: dict[str, Coleta], pares: list[Casamento]
 ) -> tuple[str, list[str]]:
-    """O produto repete o byte do aparelho, ou muda?"""
     linhas = []
     notas = []
     for par in pares:
@@ -626,7 +530,6 @@ def bloco_fidelidade(
 
 
 def bloco_envelope(coletas: dict[str, Coleta]) -> tuple[str, list[str]]:
-    """O corpo do cabo e o corpo do rádio são o mesmo corpo?"""
     fisicos = [c for c in coletas.values() if not c.aparelho.e_vpad and c.quadros]
     dos_vpads = [c for c in coletas.values() if c.aparelho.e_vpad and c.quadros]
     do_cabo = [c for c in fisicos if c.transporte == CABO]
@@ -742,7 +645,6 @@ def bloco_capacidades(coletas: dict[str, Coleta]) -> tuple[str, bool]:
 
 
 def evdev_principal(dir_device: str) -> str:
-    """O `/dev/input/eventN` de gamepad do mesmo device HID, ou ""."""
     for caminho in sorted(glob.glob(os.path.join(dir_device, "input", "input*", "event*"))):
         nome = os.path.basename(caminho)
         if not nome.startswith("event"):
@@ -781,7 +683,6 @@ trate os dois transportes de forma diferente na entrada é podável.
 
 
 def monta_relatorio(coletas: dict[str, Coleta], segundos: float) -> tuple[str, str]:
-    """(relatório inteiro, linha de resumo)."""
     fisicos = {h: c for h, c in coletas.items() if not c.aparelho.e_vpad and c.quadros}
     dos_vpads = {h: c for h, c in coletas.items() if c.aparelho.e_vpad and c.quadros}
     partes: list[str] = []
@@ -927,7 +828,6 @@ def monta_relatorio(coletas: dict[str, Coleta], segundos: float) -> tuple[str, s
 
 
 def resultado_json(coletas: dict[str, Coleta], segundos: float, conhecidos: list[str]) -> dict[str, object]:
-    """A forma que o ``o_basico.py entrada`` lê — sem endereço cru."""
     fisicos_c = {h: c for h, c in coletas.items() if not c.aparelho.e_vpad and c.quadros}
     dos_vpads = {h: c for h, c in coletas.items() if c.aparelho.e_vpad and c.quadros}
     pares, nota = casar_por_assinatura(

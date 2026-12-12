@@ -1,12 +1,3 @@
-"""A energia do som da máquina, para o efeito «Ao som» (A-LUZ-DANCA-COM-O-SOM-01).
-
-Lê SÓ o monitor da saída padrão (``@DEFAULT_MONITOR@``): o que a máquina toca, nunca um microfone
-(o único microfone de quem usa o Hefesto pode ser o do DualSense). ``abrir_fluxo`` recusa fonte que
-não seja monitor. Cada bloco de 40 ms vira ``(nivel, agudos)``, de 0 a 1: a energia contra o pico
-recente e a fração da energia acima de ~2 kHz. A leitura só vive entre ``abrir`` e ``fechar``, e o
-``parec`` morre com o pai.
-"""
-
 from __future__ import annotations
 
 import array
@@ -54,22 +45,18 @@ LEITURA_BYTES = 4096
 
 
 class Fluxo(Protocol):
-    """O mínimo que a leitura precisa de uma captura aberta."""
-
     def ler(self, n: int) -> bytes:
-        """Bloqueia até haver bytes; ``b""`` quando o fluxo acabou."""
+        ...
 
     def parar(self) -> None:
-        """Fecha, sem levantar."""
+        ...
 
 
 def e_o_monitor(fonte: str) -> bool:
-    """A fonte é o monitor de uma saída? Microfone e qualquer outra entrada dão ``False``."""
     return fonte == FONTE_DO_MONITOR or fonte.lower().endswith(SUFIXO_DE_MONITOR)
 
 
 def argv_da_energia(fonte: str = FONTE_DO_MONITOR) -> list[str]:
-    """O argv do ``parec`` que lê PCM do monitor. Recusa fonte que não seja monitor."""
     if not e_o_monitor(fonte):
         raise ValueError(f"o «Ao som» só lê o monitor da saída, nunca {fonte!r}")
     return [
@@ -87,8 +74,6 @@ def argv_da_energia(fonte: str = FONTE_DO_MONITOR) -> list[str]:
 
 
 class _FluxoParec:
-    """Um ``parec`` lendo PCM, visto como :class:`Fluxo`."""
-
     def __init__(self, proc: Any) -> None:
         self._proc = proc
 
@@ -109,7 +94,6 @@ class _FluxoParec:
 
 
 def abrir_fluxo(fonte: str = FONTE_DO_MONITOR) -> Fluxo | None:
-    """Abre a captura do monitor; ``None`` quando não dá. Recusa (``None``) fonte de entrada."""
     if not e_o_monitor(fonte):
         logger.warning("energia_do_som_recusou_fonte", fonte=fonte)
         return None
@@ -136,12 +120,6 @@ def abrir_fluxo(fonte: str = FONTE_DO_MONITOR) -> Fluxo | None:
 
 
 class Medidor:
-    """O PCM em float32 vira ``(nivel, agudos)`` a cada bloco de 40 ms. Puro: sem relógio nem I/O.
-
-    ``alimentar`` recebe bytes de qualquer tamanho e devolve a última medida completa, ou ``None``
-    se ainda não fechou um bloco. O pico recente é a referência do nível.
-    """
-
     def __init__(self) -> None:
         self._resto = bytearray()
         self._m1 = 0.0
@@ -185,12 +163,6 @@ class Medidor:
 
 
 class EnergiaDoSom:
-    """A leitura viva: abre o monitor numa thread e guarda a última medida.
-
-    ``abrir`` e ``fechar`` são idempotentes. ``nivel`` devolve ``(nivel, agudos)`` ou ``None``
-    (fechado, sem fluxo ou mudo há mais de ``MUDEZ_S``): ``None`` nunca vira silêncio inventado.
-    """
-
     def __init__(
         self,
         *,

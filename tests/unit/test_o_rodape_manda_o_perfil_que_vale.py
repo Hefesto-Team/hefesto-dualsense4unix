@@ -1,33 +1,3 @@
-"""D-2211-O-RODAPE-ESPERA-O-SERVICO-QUE-REINICIA: o rodapé manda o perfil que vale ao jogo aberto.
-
-Medido em 21/11/2026 (Mad King Redemption aberto, perfil dele valendo): o Reiniciar da aba Sistema
-e, 2 a 4 s depois, o Salvar e o Aplicar do rodapé. O serviço já escutava, mas ainda sem perfil
-ativo; o rodapé mandou a escolha de fora do jogo («Azahar»), que entrou como perfil ativo e armou a
-trava da mão, e o boot desistiu do perfil do jogo (`a_escolha_nao_entra_por_cima`). Dois donos
-respondiam diferente a «qual perfil vale com o serviço calado»: a tela lia a escolha do usuário, o
-boot lia o Freestyle, o jogo em cena, o último jogo e só então a escolha
-(`D-3009-O-REINICIO-COM-O-JOGO-ABERTO-NASCE-NO-PERFIL-DO-JOGO`,
-`D-2110-O-PERFIL-ATIVO-FICA-A-DIREITA-COM-O-SERVICO-PARADO`).
-
-O lar é de mentira (`HOME` e `XDG_*` desviados, com guarda que sai): três perfis, o marcador do
-wrapper com o appid e um pid vivo. O serviço é um dublê que
-nasce parado, escuta depois do `restart` sem perfil ativo e restaura o perfil do jogo dois
-segundos depois, desistindo se já houver outro valendo, como `restore_last_profile`.
-
-MORDIDAS (cada uma reprova o que diz, e o md5 do arquivo volta igual):
-- o corpo de ``profiles_actions.perfil_que_o_usuario_ativou`` voltando a ``resolve_boot_profile()``
-  reprova ``test_a_tela_e_o_boot_dao_o_mesmo_nome``;
-- tirar ``_esperar_o_servico_que_reinicia`` dos gestos reprova
-  ``test_o_gesto_com_o_servico_fora_espera_e_nao_culpa_o_servico``, o do teto e o do estado que só
-  vale depois do restart;
-- trocar ``session.reinicio_subiu()`` por ``reinicio_em_curso()`` na espera reprova
-  ``test_so_o_estado_depois_do_restart_vale``;
-- tirar de ``a09_sistema.reiniciar`` o ``marcar_o_reinicio`` reprova
-  ``test_o_aplicar_durante_o_restart_espera_o_servico_voltar``; o ``marcar_que_o_servico_subiu``,
-  o do gesto depois do reiniciar;
-- tirar de ``a09_sistema._repor_quando_o_servico_voltar`` o ``marcar_o_reinicio`` reprova
-  ``test_o_restart_que_estoura_o_prazo_segue_esperando_o_start``.
-"""
 from __future__ import annotations
 
 import os
@@ -56,7 +26,6 @@ REINICIO = "O reinício está demorando e segue em curso"
 
 @pytest.fixture
 def lar(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> Iterator[None]:
-    """O lar de mentira: perfis, escolha à mão e o marcador do wrapper que a régua escreve."""
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     for var, sub in (("XDG_CONFIG_HOME", "config"), ("XDG_STATE_HOME", "state"),
                      ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache")):
@@ -88,7 +57,6 @@ def _marcar_o_jogo(appid: int) -> None:
 
 
 def _o_disco(caso: str) -> tuple[str, int | None]:
-    """Arruma o disco do caso; devolve o perfil esperado e o appid que o serviço teria em cena."""
     if caso == "freestyle-ligado":
         session.save_freestyle_ligado(True)
     if caso == "ultimo-jogo":
@@ -109,14 +77,6 @@ CASOS = ["jogo-com-perfil", "sem-jogo", "freestyle-ligado", "jogo-sem-perfil", "
 
 @pytest.mark.parametrize("caso", CASOS)
 def test_a_tela_e_o_boot_dao_o_mesmo_nome(lar: None, caso: str) -> None:
-    """Com o serviço calado, o rodapé nomeia o que o boot restauraria.
-
-    Com o Mad King em cena, «Mad King Redemption» (e não a escolha «Azahar»); sem jogo, a escolha;
-    com o Freestyle ligado, o Freestyle; com o jogo sem perfil, a escolha; com o último jogo
-    lembrado, ele.
-
-    MORDIDA: o corpo de ``perfil_que_o_usuario_ativou`` voltando a ``resolve_boot_profile()``.
-    """
     esperado, em_cena = _o_disco(caso)
     assert rodape.perfil_do_rodape(None) == esperado
     assert rodape.perfil_do_rodape({"active_profile": None}) == esperado
@@ -125,11 +85,6 @@ def test_a_tela_e_o_boot_dao_o_mesmo_nome(lar: None, caso: str) -> None:
 
 def test_a_pergunta_da_tela_nao_varre_processo(
         lar: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A tela pergunta a cada tique, no fio da janela: nada de `/proc` na perna do disco.
-
-    MORDIDA: faça ``o_jogo_em_cena_no_disco`` chamar ``steam_game_running_appid`` (a varredura
-    reprovou ``test_o_fio_da_janela_nunca_espera`` com 8 aberturas de ``/proc/<pid>/cmdline``).
-    """
     varreduras: list[int] = []
 
     def varre(*_a: Any, **_k: Any) -> None:
@@ -143,10 +98,6 @@ def test_a_pergunta_da_tela_nao_varre_processo(
 
 
 def test_o_perfil_do_jogo_lembrado_acompanha_a_pasta_de_perfis(lar: None) -> None:
-    """A tela lembra o perfil do jogo entre tiques, e esquece quando a pasta de perfis muda.
-
-    MORDIDA: tire o ``st_mtime_ns`` da chave de ``_o_perfil_do_jogo_lembrado``.
-    """
     _o_disco("jogo-com-perfil")
     assert rodape.perfil_do_rodape(None) == JOGO
     loader.save_profile(Profile(
@@ -157,7 +108,6 @@ def test_o_perfil_do_jogo_lembrado_acompanha_a_pasta_de_perfis(lar: None) -> Non
 
 
 def test_o_estado_do_servico_vence_o_disco(lar: None) -> None:
-    """O serviço de pé responde primeiro: o disco só vale quando ele cala."""
     _o_disco("jogo-com-perfil")
     assert rodape.perfil_do_rodape({"active_profile": ESCOLHA}) == ESCOLHA
 
@@ -177,12 +127,6 @@ class _Relogio:
 
 
 class _Servico:
-    """O serviço de mentira, na ordem do que o reinício mediu.
-
-    Vivo e antigo até o `restart`; depois escuta sem perfil ativo; o boot restaura o perfil do jogo
-    em ``boot_em`` segundos, e desiste se já houver outro valendo (`a_escolha_nao_entra_por_cima`).
-    """
-
     def __init__(self, relogio: _Relogio, *, ativo_antigo: str, restaura: str,
                  boot_em: float = 2.0) -> None:
         self.r = relogio
@@ -229,7 +173,6 @@ class _Servico:
 
 @pytest.fixture
 def mundo(lar: None, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """O relógio de mentira, a carona calada e a volta do perfil sem IPC."""
     from hefesto_dualsense4unix.interface.pacotes import perfil
 
     relogio = _Relogio()
@@ -259,7 +202,6 @@ def a09(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def _reiniciar(a09: Any, monkeypatch: pytest.MonkeyPatch, servico: _Servico) -> None:
-    """O gesto Reiniciar da aba Sistema, com o `systemctl restart` ligado ao serviço de mentira."""
     class _Janela:
         def _invoke_systemctl(self, args: list[str], **_: Any) -> Any:
             if args[0] == "restart":
@@ -283,16 +225,6 @@ def _gesto(nome: str, servico: _Servico, estado: dict[str, Any] | None) -> None:
 @pytest.mark.parametrize("gesto", GESTOS)
 def test_o_gesto_depois_do_reiniciar_manda_o_perfil_do_jogo(
         mundo: _Relogio, a09: Any, monkeypatch: pytest.MonkeyPatch, gesto: str) -> None:
-    """D-2211-O-RODAPE-ESPERA-O-SERVICO-QUE-REINICIA.
-
-    O Aplicar, o Salvar e o Salvar e aplicar logo depois do Reiniciar deixam o jogo valendo.
-
-    O reinício volta e o serviço escuta sem perfil; o gesto espera o boot restaurar o do jogo e
-    manda ESSE nome, e o boot não desiste. Todos os gestos dão o mesmo desfecho.
-
-    MORDIDA: tire o ``marcar_que_o_servico_subiu`` do ``reiniciar``: o gesto espera um serviço
-    que nunca vale e recusa.
-    """
     servico = _Servico(mundo, ativo_antigo=JOGO, restaura=JOGO)
     _reiniciar(a09, monkeypatch, servico)
     _gesto(gesto, servico, {"active_profile": ""})
@@ -305,13 +237,6 @@ def test_o_gesto_depois_do_reiniciar_manda_o_perfil_do_jogo(
 
 def test_so_o_estado_depois_do_restart_vale(
         mundo: _Relogio, a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Enquanto o `restart` não voltou, quem responde é o serviço que está parando.
-
-    O serviço antigo ainda responde com o perfil dele; mandar o Aplicar a ele perde o pedido. O
-    gesto só pergunta e só manda depois do `restart` (`marcar_que_o_servico_subiu`).
-
-    MORDIDA: trocar ``session.reinicio_subiu()`` por ``session.reinicio_em_curso()`` na espera.
-    """
     servico = _Servico(mundo, ativo_antigo=JOGO, restaura=JOGO)
     session.marcar_o_reinicio(80.0)
     sleeps = []
@@ -333,14 +258,6 @@ def test_so_o_estado_depois_do_restart_vale(
 @pytest.mark.parametrize("gesto", GESTOS)
 def test_o_gesto_com_o_servico_fora_espera_e_nao_culpa_o_servico(
         mundo: _Relogio, a09: Any, monkeypatch: pytest.MonkeyPatch, gesto: str) -> None:
-    """O clique que cai com o serviço fora do ar espera a volta, e não diz «desligado».
-
-    Medido às 18h13min14,039 de 21/11: o Aplicar caiu entre a parada e a partida e a tela disse
-    «Não consegui aplicar a cor — o Hefesto pode estar desligado», num reinício que a aba pediu.
-    Agora o gesto espera, e o único pedido que sai vai ao serviço de pé, com o perfil do jogo.
-
-    MORDIDA: tire ``_esperar_o_servico_que_reinicia`` do gesto.
-    """
     servico = _Servico(mundo, ativo_antigo=JOGO, restaura=JOGO)
     session.marcar_o_reinicio(80.0)
     servico.escuta = False
@@ -365,10 +282,6 @@ def test_o_gesto_com_o_servico_fora_espera_e_nao_culpa_o_servico(
 @pytest.mark.parametrize("gesto", GESTOS)
 def test_estourado_o_teto_recusa_com_a_frase_do_reinicio_e_nao_manda(
         mundo: _Relogio, a09: Any, monkeypatch: pytest.MonkeyPatch, gesto: str) -> None:
-    """O serviço que não volta no teto do `start`: a frase que já existe, e nenhum pedido.
-
-    Nenhum texto novo: a recusa é ``REINICIO_EM_CURSO``, do reinício que a aba pediu.
-    """
     from hefesto_dualsense4unix.app.actions.daemon_actions import prazo_do_systemctl
 
     servico = _Servico(mundo, ativo_antigo=JOGO, restaura=JOGO, boot_em=10_000.0)
@@ -384,13 +297,6 @@ def test_estourado_o_teto_recusa_com_a_frase_do_reinicio_e_nao_manda(
 
 def test_o_aplicar_durante_o_restart_espera_o_servico_voltar(
         mundo: _Relogio, a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O Aplicar não grava e não entra na fila do Reiniciar: o clique cai com o `restart` no ar.
-
-    Medido às 18h13min14,039 de 21/11. A marca nasce antes do `restart`; o clique que cai durante
-    ele espera o serviço voltar e manda o perfil do jogo, e o boot não desiste.
-
-    MORDIDA: tire de ``a09_sistema.reiniciar`` o ``marcar_o_reinicio``.
-    """
     servico = _Servico(mundo, ativo_antigo=JOGO, restaura=JOGO)
     passos: list[int] = []
 
@@ -420,14 +326,6 @@ def test_o_aplicar_durante_o_restart_espera_o_servico_voltar(
 @pytest.mark.parametrize("gesto", GESTOS)
 def test_o_restart_que_estoura_o_prazo_segue_esperando_o_start(
         mundo: _Relogio, a09: Any, monkeypatch: pytest.MonkeyPatch, gesto: str) -> None:
-    """O `restart` que estoura o prazo segue no `start` da fila, e o rodapé espera esse `start`.
-
-    A marca nasce com o prazo do `restart` e vence com ele; o clique que cai durante o `start` que
-    vem depois esperava nada, mandava o perfil ao serviço fora do ar e dizia «Não consegui aplicar a
-    cor». Agora ele espera o serviço voltar e manda o perfil do jogo.
-
-    MORDIDA: tire de ``_repor_quando_o_servico_voltar`` o ``marcar_o_reinicio``.
-    """
     from hefesto_dualsense4unix.app.actions.daemon_actions import (
         PRAZO_ESTOURADO_RC,
         prazo_do_systemctl,
@@ -470,15 +368,6 @@ def test_o_restart_que_estoura_o_prazo_segue_esperando_o_start(
 @pytest.mark.parametrize("gesto", GESTOS)
 def test_o_gesto_que_solta_com_o_restart_estourado_espera_antes_do_start_da_fila(
         mundo: _Relogio, a09: Any, monkeypatch: pytest.MonkeyPatch, gesto: str) -> None:
-    """O gesto que roda logo que o `reiniciar` estourado devolve, antes de o `start` da fila sair.
-
-    O Salvar clicado durante o `restart` espera na fila de quem grava e solta junto com o fio do
-    `start`; a marca do `restart` já venceu (o prazo da marca começa antes do `reset-failed`). Sem a
-    marca acesa no próprio `reiniciar`, o gesto não esperava e mandava o perfil ao serviço fora do
-    ar.
-
-    MORDIDA: tire do ramo do ``ReinicioEmCursoError`` de ``reiniciar`` o ``marcar_o_reinicio``.
-    """
     from hefesto_dualsense4unix.app.actions.daemon_actions import (
         PRAZO_ESTOURADO_RC,
         prazo_do_systemctl,
@@ -519,7 +408,6 @@ def test_o_gesto_que_solta_com_o_restart_estourado_espera_antes_do_start_da_fila
 
 
 def test_sem_a_marca_o_gesto_nao_espera_nem_pergunta(mundo: _Relogio) -> None:
-    """Sem reinício desta janela (a bandeja é outro processo), o gesto manda na hora."""
     servico = _Servico(mundo, ativo_antigo=JOGO, restaura=JOGO)
     servico.antigo = False
     chamadas: list[str] = []
@@ -533,7 +421,6 @@ def test_sem_a_marca_o_gesto_nao_espera_nem_pergunta(mundo: _Relogio) -> None:
 
 def test_sem_nada_que_o_boot_restaure_o_gesto_nao_espera(
         mundo: _Relogio, a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sem jogo, sem último jogo e sem escolha, o boot não restaura nada: não há o que esperar."""
     session.esquecer_a_escolha()
     (xdg_paths.launch_env_dir() / "last_run").unlink()
     servico = _Servico(mundo, ativo_antigo=JOGO, restaura=JOGO, boot_em=10_000.0)
@@ -547,7 +434,6 @@ def test_sem_nada_que_o_boot_restaure_o_gesto_nao_espera(
 
 def test_o_reiniciar_que_falha_apaga_a_marca(
         mundo: _Relogio, a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O `restart` recusado não deixa o rodapé esperando um reinício que não houve."""
     class _Janela:
         def _invoke_systemctl(self, args: list[str], **_: Any) -> Any:
             return SimpleNamespace(returncode=1 if args[0] == "restart" else 0,
@@ -560,7 +446,6 @@ def test_o_reiniciar_que_falha_apaga_a_marca(
 
 
 def test_a_marca_vence_no_prazo(lar: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A marca acesa não vale para sempre: vence no prazo e o gesto volta a mandar na hora."""
     relogio = _Relogio()
     monkeypatch.setattr(session, "_relogio", relogio.agora)
     session.marcar_o_reinicio(10.0)

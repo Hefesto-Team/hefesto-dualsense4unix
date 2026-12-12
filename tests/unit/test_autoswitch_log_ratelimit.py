@@ -1,4 +1,3 @@
-"""FEAT-POINT-AND-CLICK-01 — rate-limit dos logs de supressão do autoswitch."""
 from __future__ import annotations
 
 import asyncio
@@ -25,7 +24,6 @@ def log_spy(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 
 @pytest.fixture
 def relogio_parado(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Congela o `monotonic` que o gate do lock consulta."""
     monkeypatch.setattr(autoswitch_mod.time, "monotonic", lambda: 0.0)
 
 
@@ -64,7 +62,6 @@ def test_candidato_novo_reloga(log_spy: MagicMock, relogio_parado: None) -> None
 def test_fim_da_supressao_reabre_o_log(
     log_spy: MagicMock, relogio_parado: None
 ) -> None:
-    """Episódio novo (mesmo candidato) volta a logar após a supressão acabar."""
     store = _store_suprimindo()
     sw = _switcher(store)
     sw._activate("jogo", {"wm_class": "Doom"})
@@ -81,7 +78,6 @@ def test_fim_da_supressao_reabre_o_log(
 def test_estado_por_instancia_nao_global(
     log_spy: MagicMock, relogio_parado: None
 ) -> None:
-    """Dois switchers não compartilham a deduplicação."""
     store = _store_suprimindo()
     sw1 = _switcher(store)
     sw2 = _switcher(store)
@@ -93,7 +89,6 @@ def test_estado_por_instancia_nao_global(
 async def test_run_reabre_log_com_candidato_estavel_igual_ao_corrente(
     log_spy: MagicMock,
 ) -> None:
-    """BUG-AUTOSWITCH-LOG-KEY-STUCK-01 (via run() REAL): quando o episódio de"""
     store = StateStore()
     jogo = SimpleNamespace(name="jogo")
     fallback = SimpleNamespace(name="fallback")

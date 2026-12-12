@@ -1,4 +1,3 @@
-"""Partida do UdpServer do daemon (a parada mora na lista de `subsystems/__init__.py`)."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -13,7 +12,6 @@ logger = get_logger(__name__)
 
 
 def _numeros_do_daemon(daemon: Any) -> Callable[[], Mapping[str, int]] | None:
-    """Quem é cada jogador da mesa, pela fonte única do co-op (`numeros_de_jogador`)."""
     if daemon is None:
         return None
     from hefesto_dualsense4unix.daemon.subsystems.coop import get_coop_manager
@@ -22,7 +20,6 @@ def _numeros_do_daemon(daemon: Any) -> Callable[[], Mapping[str, int]] | None:
 
 
 async def start_udp(daemon: DaemonProtocol) -> None:
-    """Função utilitária: inicia o UdpServer usando o Daemon diretamente."""
     from hefesto_dualsense4unix.daemon.udp_server import UdpServer
 
     daemon._udp_server = UdpServer(

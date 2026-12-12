@@ -1,11 +1,3 @@
-"""O passo das entradas USB — D-3011-AS-ENTRADAS-SE-MEDEM-COM-QUALQUER-CONTROLE-DA-SONY.
-
-Qualquer controle da Sony marca a entrada (DualSense, Edge, DualShock 4) e nenhum outro aparelho; o
-aviso chega depois de meio minuto sem controle novo; a entrada que não respondeu fica guardada com
-nome e face, sem endereço do sistema, num arquivo que continua lendo o que já estava gravado; e o
-«Serve» / «Vale evitar» sai da medida da própria entrada.
-"""
-
 from __future__ import annotations
 
 import json

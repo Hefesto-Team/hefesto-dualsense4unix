@@ -1,5 +1,3 @@
-"""O dono do evento — O-REPOUSO-ESPERA-O-EVENTO-01 (29/09/2026)."""
-
 from __future__ import annotations
 
 import contextlib
@@ -81,13 +79,10 @@ def _normal(raiz: str) -> str:
 
 
 def _libc_do_processo() -> Any:
-    """A ``libc`` já carregada no processo (``dlopen(NULL)``, sem procurar arquivo)."""
     return ctypes.CDLL(None, use_errno=True)
 
 
 class DonoDoEvento:
-    """O ``inotify`` das duas raízes, e as gerações de cada uma."""
-
     def __init__(
         self,
         *,
@@ -125,7 +120,6 @@ class DonoDoEvento:
         return self._epoca
 
     def armar(self) -> bool:
-        """Liga o ``inotify``. False = não ligou, e nada aqui responde."""
         with self._trava:
             if self._armes > 0:
                 self._armes += 1
@@ -159,7 +153,6 @@ class DonoDoEvento:
             return True
 
     def desarmar(self) -> None:
-        """Desfaz um ``armar``; no último, fecha o fd e zera os caches presos a ele."""
         with self._trava:
             if self._armes == 0:
                 return
@@ -182,11 +175,9 @@ class DonoDoEvento:
 
     @property
     def descritor(self) -> int:
-        """O fd do ``inotify``, para quem quer acordar com ele; -1 desarmado."""
         return self._fd
 
     def ouvir(self, ouvinte: Callable[[], None]) -> Callable[[], None]:
-        """Chama ``ouvinte`` a cada geração que sobe, de qualquer fio. Não pode demorar."""
         with self._trava:
             self._ouvintes.append(ouvinte)
 
@@ -197,8 +188,6 @@ class DonoDoEvento:
         return soltar
 
     def ouvir_a_pasta(self, raiz: str, ouvinte: Callable[[], None]) -> Callable[[], None]:
-        """Chama ``ouvinte`` a cada geração que sobe na pasta ``raiz`` (a de :meth:`olhar_a_pasta`),
-        de qualquer fio e sob a trava deste dono: não pode demorar nem chamar o dono."""
         chave = _normal(raiz)
         with self._trava:
             self._ouvintes_da_pasta.setdefault(chave, []).append(ouvinte)
@@ -210,17 +199,12 @@ class DonoDoEvento:
         return soltar
 
     def drenar(self) -> None:
-        """Lê o que o kernel enfileirou agora, e os ouvintes ficam sabendo."""
         with self._trava:
             self._drenar()
 
     def olhar_a_pasta(
         self, raiz: str, prefixo: str = "", filtro: FiltroDoNome | None = None
     ) -> bool:
-        """Põe a pasta ``raiz`` sob o olhar dos arquivos que fecham, entram, saem ou trocam de
-        nome, só os que começam por ``prefixo`` e que ``filtro(nome, máscara)`` aceita. Quem olha
-        a mesma pasta com outro prefixo soma o seu: o evento conta se um deles aceita. False =
-        desarmado ou pasta ausente."""
         chave = _normal(raiz)
         with self._trava:
             if self._armes == 0:
@@ -250,7 +234,6 @@ class DonoDoEvento:
             return True
 
     def olha(self, raiz: str) -> bool:
-        """Esta raiz está sob o olhar agora? (armado, e o olhar da raiz vivo)."""
         with self._trava:
             if self._armes == 0:
                 return False
@@ -258,12 +241,10 @@ class DonoDoEvento:
             return _normal(raiz) in self._vivas
 
     def geracao(self, raiz: str, tipo: str = NOMES) -> int | None:
-        """A geração ``tipo`` da ``raiz``; None = não se olha (e não se guarda nada)."""
         ficha = self.ficha((raiz, tipo))
         return None if ficha is None else ficha[1]
 
     def ficha(self, *pedidos: tuple[str, str]) -> tuple[int, ...] | None:
-        """``(época, geração, …)`` dos pedidos, ou None se algum não se olha."""
         with self._trava:
             if self._armes == 0:
                 return None
@@ -278,7 +259,6 @@ class DonoDoEvento:
 
 
     def _drenar(self) -> None:
-        """Lê tudo o que o kernel enfileirou. Chamado sob a trava."""
         while self._fd >= 0:
             try:
                 dados = self._ler(self._fd, _TAMANHO_DA_LEITURA)
@@ -321,8 +301,6 @@ class DonoDoEvento:
                 self._subir(raiz, PERMISSOES)
 
     def _conta(self, raiz: str, nome: str, mascara: int) -> bool:
-        """O evento conta para algum olhar da raiz; todo filtro o vê, que filtro guarda estado.
-        Na pasta, a trava e o temporário não contam: o conteúdo muda no `rename` do nome final."""
         if raiz not in self._pastas:
             return nome.startswith(self._prefixos[raiz])
         if nome.endswith(_NOMES_QUE_NAO_MUDAM_A_PASTA):
@@ -352,7 +330,6 @@ _LIMPEZAS: list[Callable[[], None]] = []
 
 
 def ao_desarmar(limpeza: Callable[[], None]) -> None:
-    """Registra quem zerar quando o dono desarma (uma vez por função)."""
     with _DONO_TRAVA:
         if limpeza not in _LIMPEZAS:
             _LIMPEZAS.append(limpeza)
@@ -373,7 +350,6 @@ def armar(
     libc: Any = None,
     ler: Callable[[int, int], bytes] | None = None,
 ) -> bool:
-    """Arma o dono do PROCESSO. Devolve se ele ficou armado."""
     global _DONO
     with _DONO_TRAVA:
         dono = _DONO
@@ -389,14 +365,12 @@ def armar(
 
 
 def desarmar() -> None:
-    """Desfaz um :func:`armar` do dono do processo."""
     dono = _DONO
     if dono is not None:
         dono.desarmar()
 
 
 def dono_armado() -> DonoDoEvento | None:
-    """O dono do processo, se armado; None, e quem pergunta faz como antes."""
     dono = _DONO
     if dono is None or not dono.armado:
         return None

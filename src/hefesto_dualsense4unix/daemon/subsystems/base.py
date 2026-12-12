@@ -1,4 +1,3 @@
-"""Protocol Subsystem — interface mínima para subsystems do daemon."""
 from __future__ import annotations
 
 import contextlib
@@ -15,46 +14,19 @@ UNIQ_HEX = 12
 
 @runtime_checkable
 class Subsystem(Protocol):
-    """Interface mínima que todo subsystem do daemon deve satisfazer."""
-
     name: str
 
     async def start(self, ctx: DaemonContext) -> None:
-        """Inicia o subsystem com o contexto fornecido."""
         ...
 
     async def stop(self) -> None:
-        """Para o subsystem de forma limpa e idempotente."""
         ...
 
     def is_enabled(self, config: DaemonConfig) -> bool:
-        """Retorna True se o subsystem deve ser ativado com a config atual."""
         ...
 
 
 def slot_de_sessao(daemon: Any, chave: str) -> int | None:
-    """O ``player_slot`` deste controle, PERGUNTADO ao dono dele.
-
-    O dono é o ``identity_registry`` (``daemon/subsystems/identity.py``), e a
-    pergunta é a MESMA que a interface faz pelo IPC —
-    ``ipc_handlers._player_slot_for``: ``slot_for(uniq, assign=False)``, leitura
-    pura. ``assign=False`` não é detalhe: expor estado nunca pode ALOCAR lugar
-    na fila, senão nomear um nó de som mudaria a numeração da mesa.
-
-    **É o DAEMON que entra, não o registro**, e a razão é de ordem medida em
-    12/09/2026: ``Daemon.run()`` chama ``_safe_start("bt_mic", …)`` e
-    ``_safe_start("alto_falante", …)`` **antes** de ``_wire_identity_registry()``.
-    Guardar o registro por VALOR no ``start`` congelaria ``None`` para a sessão
-    inteira — o subsystem responderia para sempre pelo mundo de antes da fiação.
-    Pelo daemon a leitura é tardia, e é o mesmo caminho que
-    ``external_identity`` usa (``getattr(self._daemon, "identity_registry",
-    None)``).
-
-    ``None`` é *"o dono não tem opinião"* — daemon ausente (dublê de teste),
-    backend Fake (o registro fica deliberadamente sem fiação), ``uniq`` de vpad
-    (D9: o vpad jamais é "Controle N") ou controle que ainda não estreou na
-    fila. Nunca um número inventado.
-    """
     registro = getattr(daemon, "identity_registry", None) if daemon is not None else None
     slot_for = getattr(registro, "slot_for", None) if registro is not None else None
     if not callable(slot_for):
@@ -73,57 +45,6 @@ def numero_do_assento_na_mesa(
     *,
     daemon: Any = None,
 ) -> int | None:
-    """O «Controle N» deste controle — a conta DA CASA, alcançada pelo daemon.
-
-    ESTA FUNÇÃO NÃO TEM CONTA PRÓPRIA, e é isso que entrega. Havia TRÊS
-    números para o mesmo «Controle N» (TRES-CONTAS-PARA-UM-NUMERO-01):
-
-    ======================================== ==================================
-    ``app/actions/base.numero_do_controle``  ``player_slot``, senão ``index+1``
-    ``daemon/ipc_handlers._numero_de_exibicao`` a MESMA regra, copiada porque
-                                             ``base.py`` importa ``gi`` e o
-                                             daemon não pode
-    ``*.numero_do_assento`` (09/09)          a posição entre os CONECTADOS
-    ======================================== ==================================
-
-    A terceira MORREU aqui. O que sobra é a conta da casa, com um dono só do
-    lado do daemon (``_numero_de_exibicao``), e as duas primeiras continuam
-    amarradas pelo portão que já existia
-    (``tests/unit/test_mesa_cheia_11_a_janela_conta_quatro.py``). **A cura não
-    mexeu na conta da casa — a ALCANÇOU**, que é o que a sprint pedia.
-
-    A DIVERGÊNCIA QUE ISTO MATA, medida no ensaio em 09/09/2026 às 22h::
-
-        pactl list sources → Description: Microfone do Controle 2   ← o daemon
-        a tela             → P1 • White • cabo                      ← o cartão
-
-    Dois números para o mesmo aparelho em duas janelas ao mesmo tempo, que é
-    exatamente o defeito que o ``numero_do_controle`` foi criado para matar. A
-    causa não era a desconexão de ninguém: com os quatro na mesa, o
-    ``player_slot`` é a ordem da FILA (``[4,1,3,2]`` no payload real que a
-    MESA-CHEIA-11 mede) e a posição entre os conectados é a ordem dos HANDLES.
-    Listas diferentes sobre a mesma mesa.
-
-    POR QUE O ``player_slot`` NÃO VEM DE GRAÇA: ``describe_controllers()`` não
-    o devolve — ele é do ``identity_registry``, e é o IPC que o carimba na
-    entrada antes de publicá-la
-    (``ipc_handlers.IpcHandlersMixin._enrich_controllers_per_controller``). Aqui ele é
-    carimbado do mesmo jeito, na MESMA entrada, pelo mesmo caminho de leitura
-    pura (:func:`slot_de_sessao`), e só então a regra da casa decide.
-
-    **A INVARIANTE CONTINUA:** número só para quem está NA MESA. ``conectados``
-    já vem filtrado por ``connected``, e a busca é dentro dele — então um
-    controle desligado não ganha nome, mesmo que o registro guarde um lugar na
-    fila para ele (``slot_for`` com ``assign=False`` responde a COLOCAÇÃO que
-    um ausente teria se voltasse; publicar um nó por essa resposta poria na
-    lista de som do usuário um «Microfone do Controle 3» de um controle que não está
-    lá).
-
-    Sem daemon, sem registro, ou controle sem lugar na fila, cai no
-    ``index + 1`` da regra da casa — que é o número que a tela imprime no
-    cartão nessa mesma situação, pela mesma razão. ``None`` é *"não sei"*, e o
-    rótulo nasce sem número; nunca com um inventado.
-    """
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
     from hefesto_dualsense4unix.daemon.ipc_handlers import _numero_de_exibicao
 

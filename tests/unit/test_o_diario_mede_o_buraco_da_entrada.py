@@ -1,11 +1,3 @@
-"""O-DIARIO-MEDE-O-BURACO-DA-ENTRADA-POR-CONTROLE-01 — o silêncio curto da entrada deixa medida.
-
-O leitor do controle já avisa o silêncio de um segundo (`report_thread_entrada_muda`). Abaixo
-disso nada ficava escrito: o buraco de 100 a 500 ms, que é o botão que chega atrasado, não tinha
-linha. Aqui a conta recebe voltas vazias e voltas com relatório num relógio de mentira, no cabo
-e no rádio, e o laço de produção do leitor (`sendReport`) prova que a conta está ligada nele.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -13,7 +5,7 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.core import backend_pydualsense as bp
-from tests.unit.test_laco_de_escrita_02 import (
+from tests.unit.apoio_laco_de_escrita_02 import (  # noqa: F401
     _DispositivoDoLaco,
     _estado_do_cabo,
     _handle_do_laco,
@@ -22,7 +14,6 @@ from tests.unit.test_laco_de_escrita_02 import (
     _read_input_do_upstream,
 )
 
-__all__ = ["_o_c_do_hidapi"]
 
 TRANSPORTES = [("usb", None), ("bt", bp.ConnectionType.BT)]
 RELATORIO = [b"x"]
@@ -39,7 +30,6 @@ class _Mesa:
         monkeypatch.setattr(bp.time, "monotonic", lambda: self.t)
 
     def calar(self, segundos: float, voltas: int, leitor: Any = None) -> None:
-        """Um silêncio de ``segundos``: ``voltas`` voltas vazias e depois uma com relatório."""
         leitor = self.h if leitor is None else leitor
         passo = segundos / voltas
         bp._o_buraco_da_volta(leitor, [])
@@ -61,10 +51,6 @@ class _Mesa:
 def test_o_buraco_acima_do_piso_sai_numa_linha_por_janela(
     monkeypatch: pytest.MonkeyPatch, nome: str, con: Any,
 ) -> None:
-    """D-2511-O-DIARIO-MEDE-O-BURACO-DA-ENTRADA-POR-CONTROLE.
-
-    MORDIDA: deixe de contar o silêncio que passou do piso, e a linha não sai.
-    """
     mesa = _Mesa(monkeypatch, con)
     mesa.calar(0.12, 30)
     mesa.calar(0.30, 75)
@@ -86,10 +72,6 @@ def test_o_buraco_acima_do_piso_sai_numa_linha_por_janela(
 def test_o_leitor_que_parou_se_distingue_do_aparelho_que_calou(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O pior buraco com uma volta vazia só é o leitor parado, não o enlace.
-
-    MORDIDA: guarde sempre zero nas voltas do pior, e os dois casos ficam iguais.
-    """
     mesa = _Mesa(monkeypatch, bp.ConnectionType.BT)
     mesa.calar(0.40, 1)
     mesa.passar(bp.BURACO_DA_ENTRADA_JANELA_SEC)
@@ -104,10 +86,6 @@ def test_o_leitor_que_parou_se_distingue_do_aparelho_que_calou(
 def test_a_janela_sem_buraco_nao_escreve_nada(
     monkeypatch: pytest.MonkeyPatch, nome: str, con: Any,
 ) -> None:
-    """O intervalo normal entre relatórios (abaixo do piso) não deixa linha, em janela nenhuma.
-
-    MORDIDA: zere o piso, e cada janela escreve uma linha.
-    """
     mesa = _Mesa(monkeypatch, con)
     for _ in range(4):
         for _ in range(50):
@@ -118,10 +96,6 @@ def test_a_janela_sem_buraco_nao_escreve_nada(
 
 
 def test_cada_janela_recomeca_do_zero(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O pior de uma janela não vaza para a seguinte.
-
-    MORDIDA: não zere o pior ao fechar a janela, e a segunda linha repete os 300 ms.
-    """
     mesa = _Mesa(monkeypatch, bp.ConnectionType.BT)
     mesa.calar(0.30, 60)
     mesa.passar(bp.BURACO_DA_ENTRADA_JANELA_SEC)
@@ -132,7 +106,6 @@ def test_cada_janela_recomeca_do_zero(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_dois_controles_medem_cada_um_o_seu(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A conta mora no leitor de cada controle: o buraco de um não entra na do outro."""
     mesa = _Mesa(monkeypatch, bp.ConnectionType.BT)
     cabo = _handle_do_laco()
     cabo.conType = None
@@ -147,10 +120,6 @@ def test_dois_controles_medem_cada_um_o_seu(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_o_laco_de_producao_do_leitor_chama_a_conta(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O `sendReport` de produção, com um aparelho que cala por 1 s e depois fala.
-
-    MORDIDA: tire `_o_buraco_da_volta` da volta do leitor, e a linha não sai.
-    """
     inst = _handle_do_laco()
     inst.conType = None
     inst._pinned_path = b"/dev/hidraw-teste"

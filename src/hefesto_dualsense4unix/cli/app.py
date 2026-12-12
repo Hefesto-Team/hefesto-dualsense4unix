@@ -1,15 +1,3 @@
-"""CLI Typer do Hefesto - DualSense4Unix.
-
-Subcomandos implementados em W1.3:
-  - `hefesto-dualsense4unix version`
-  - `hefesto-dualsense4unix daemon start [--poll-hz N] [--foreground] [--headless]`
-  - `hefesto-dualsense4unix daemon {install-service,uninstall-service,start,stop,restart,status}`
-
-A flag `--headless` de `daemon start` apenas seta `HEFESTO_DUALSENSE4UNIX_NO_WINDOW_DETECT=1`
-(desativa auto-switch X11). Não existe mais unit separada (SIMPLIFY-UNIT-01).
-
-Demais subcomandos (profile, test, led, battery, status) chegam em W5.3.
-"""
 from __future__ import annotations
 
 import os
@@ -23,12 +11,6 @@ _VARIAVEL_DO_NIVEL = "HEFESTO_DUALSENSE4UNIX_LOG_LEVEL"
 
 
 def _nivel_do_diario_do_terminal(argv: Sequence[str]) -> str | None:
-    """O nível em que a linha de comando nasce, ou ``None`` quando não se mexe.
-
-    O `daemon start` não entra: é o serviço, e o `configure_logging` é idempotente,
-    então prender o processo dele em WARNING apagaria o diário que o diagnostica.
-    A variável de ambiente do nível, quando posta, vale para todos.
-    """
     palavras = [a for a in argv[1:] if not a.startswith("-")]
     if palavras[:2] == ["daemon", "start"]:
         return None
@@ -36,14 +18,12 @@ def _nivel_do_diario_do_terminal(argv: Sequence[str]) -> str | None:
 
 
 def _e_a_entrada_do_terminal(argv: Sequence[str]) -> bool:
-    """Este processo é o terminal (o script instalado ou ``-m``), não um import qualquer."""
     return __name__ == "__main__" or os.path.basename(argv[0] if argv else "") in (
         "hefesto-dualsense4unix",
     )
 
 
 def _configurar_o_diario_do_terminal(argv: Sequence[str]) -> None:
-    """Antes de qualquer import do produto: o primeiro ``get_logger`` fixa o nível."""
     nivel = _nivel_do_diario_do_terminal(argv)
     if nivel is None or not _e_a_entrada_do_terminal(argv):
         return
@@ -63,7 +43,6 @@ app = typer.Typer(
 
 
 def _version_callback(value: bool) -> None:
-    """Callback de `--version`: imprime versão e sai."""
     if value:
         from hefesto_dualsense4unix import __version__
         typer.echo(__version__)
@@ -193,27 +172,6 @@ def lightbar_reset(
     ),
 ) -> None:
     """Devolve ao host o claim da lightbar (Reset LED state, 0x08).
-
-    INSTRUMENTO DE MEDIÇÃO (08/08/2026).
-
-    A adoção de um DualSense por Bluetooth derruba o claim da lightbar na
-    máquina de estados do FIRMWARE: a barra apaga e passa a IGNORAR as escritas
-    de cor, enquanto os LEDs de jogador e os gatilhos seguem funcionando. Este
-    comando manda o report que devolve o claim, pelo handle que o daemon já tem
-    aberto — sem disputar o hidraw com ele.
-
-    Ele existe para tornar falsificável o que sobrou de pé sobre o 0x08: dentro
-    da janela de ~3,4 s pós-conexão ele travou a barra (7/7 em 03/08), e FORA
-    da janela não travou (controle negativo da mesma sprint). A hipótese que as
-    concilia — ele cura FORA da janela — se testa aqui, com o olho de quem está
-    com o controle na mão.
-
-    Aqui se lia também que "sem 0x08 nenhum a barra ficou morta por 5 dias
-    (08/08)". Era FALSO, e caiu em 11/08: sem 0x08 a barra ACENDEU no rádio
-    quatro vezes nesses cinco dias. A correção inteira, com endereço de ensaio,
-    está no docstring de `cli/cmd_lightbar_reset.py`.
-
-    Exige o daemon vivo: é ele que tem o handle.
     """
     from hefesto_dualsense4unix.cli.cmd_lightbar_reset import cmd_lightbar_reset
 
@@ -267,28 +225,6 @@ def mic(
     ),
 ) -> None:
     """Liga/desliga o microfone embutido do DualSense.
-
-    NO CABO (via WirePlumber): por padrão o mic vem suprimido (sem virar
-    microfone padrão / sem spam). `mic on` libera o mic quando você for jogar
-    algo que precise dele; `mic off` volta a suprimir. Mesmo caminho usado pelo
-    botão na GUI e no applet COSMIC. `mic promote` vai além do `on`: elege o mic
-    do controle como entrada PADRÃO do sistema e persiste a escolha; `mic
-    demote` devolve a prioridade rebaixada de sempre.
-
-    NO FIRMWARE DO CONTROLE: `mic mute` / `mic unmute` mexem no
-    mesmo mudo que o botão físico do controle alterna e que acende o LED —
-    exige o daemon rodando. `mic release` devolve esse registrador ao kernel,
-    que é quem alterna o mudo na borda do botão; sem ele, o valor que você
-    mandou continua valendo e o botão do controle não responde mais.
-
-    EM BLUETOOTH: o controle não fala A2DP/HFP — o áudio vem como
-    Opus dentro dos reports HID e precisa de uma ponte. `mic bt` sobe essa ponte
-    e publica o microfone no PipeWire (Ctrl-C encerra e desliga o mic no
-    controle); `mic bt-status` só diagnostica as pré-condições.
-
-    `mic canal on|off` é o ato inteiro do microfone do controle (o canal no
-    sistema e o mudo do firmware, como o botão da tela) e `mic volume <0-100>`
-    é o volume da captura; os dois falam com o serviço e aceitam `--uniq`.
     """
     from hefesto_dualsense4unix.cli.cmd_mic import mic_cmd
 
@@ -329,13 +265,6 @@ def esquecer_controles(
     seco: bool = typer.Option(False, "--seco", help="Mostra o que faria, sem mexer em nada."),
 ) -> None:
     """Faz o produto esquecer os controles, como numa máquina nova — e os devolve.
-
-    Move (nunca apaga) para uma pasta datada: a fila de números, as máscaras, o
-    que foi declarado sobre os controles, os ajustes por controle dos perfis (o resto do
-    perfil fica), os lugares dos adaptadores, os diários do rádio e — com
-    privilégio, pelo SUDO_ASKPASS ou por um `sudo -v` antes — os pareamentos
-    Bluetooth dos controles e as cópias de pareamento do Hefesto. Os controles
-    conectados pelo rádio caem, e isso é o esperado.
     """
     from hefesto_dualsense4unix.cli.cmd_esquecer import esquecer_cmd
 
@@ -448,7 +377,6 @@ def daemon_status() -> None:
 
 
 def _toggle_pause(method: str, label: str) -> None:
-    """Chama daemon.pause/resume via IPC (FEAT-DAEMON-PAUSE-RESUME-01)."""
     from hefesto_dualsense4unix.cli.chamada_ao_servico import chamar
 
     chamar(method)
@@ -489,7 +417,7 @@ def daemon_enable() -> None:
 
 
 @app.command(
-    "basico",  # (noqa-acento)
+    "basico",
     context_settings={
         "allow_extra_args": True,
         "ignore_unknown_options": True,
@@ -504,7 +432,6 @@ def basico(ctx: typer.Context) -> None:
 
 
 def main() -> None:
-    """Entry point declarado em pyproject.toml [project.scripts]."""
     from hefesto_dualsense4unix.utils.i18n import init_locale
 
     init_locale()

@@ -1,51 +1,3 @@
-"""A porta do servidor de som: o `pactl` em JSON e o diretório dos módulos do PipeWire.
-
-O-SOM-LE-O-PACTL-EM-JSON-E-ACHA-OS-MODULOS-PELA-PORTA-01 (08/10/2026), filha do
-censo de contratos de fora.
-
-**O DEFEITO, medido em 07/10/2026:** dez módulos de `src/` e cinco scripts liam o
-texto longo do `pactl list sinks|sources|source-outputs|sink-inputs` pelo rótulo
-(`Name:`, `Sink:`, `sysfs.path = `) e pela posição. O `pactl` traduz os rótulos e o
-servidor muda a ordem, e a leitura devolve lixo sem erro. A porta existe: o
-`pactl --format=json` (16.1) entrega os mesmos campos com NOME.
-
-**A CURA, na origem:** este módulo é o único que sabe a forma do JSON. Quem quer
-os nós, os fluxos, o `sysfs.path` de cada nó ou a placa ALSA de cada fonte pede
-aqui, com o executor que já tinha (o do retrato, o do `rodar_pactl`, o dublê da
-régua), e recebe estrutura.
-
-**SEM A PORTA, O CAMINHO CURTO** (`pactl` anterior ao 16, que não conhece
-`--format`): a leitura devolve `None` («não sei»), e cada chamador cai no que já
-fazia sem o dado — o casamento por USB some e o nome do nó decide, o volume lido
-vira cem por cento. O formato curto (`list short`) segue sendo texto de colunas
-estáveis, lido onde só o índice e o nome bastam.
-
-**O QUE O `pactl` 16.1 NÃO DÁ EM JSON, medido em 08/10/2026 nesta máquina:**
-
-* texto com acento vira `null` no campo inteiro (`Invalid non-ASCII character`
-  no stderr, e o valor sai como a cadeia `(null)`): a descrição «Estéreo digital» de
-  uma placa e o `node.name` do jogo™ vêm `(null)`. O leitor desta porta
-  (:func:`ler_a_lista`) completa o que se perdeu pelo grafo do PipeWire (o
-  ``pw-dump``, que fala UTF-8), casando pela identidade do nó, numa leitura só
-  por pergunta e só quando algo se perdeu (:func:`completar_o_json`). Sem o
-  grafo, o campo fica VAZIO e marcado (:attr:`Fluxo.perdidos`,
-  :attr:`NoDeSom.descricao_nula`), nunca inventado;
-* `list modules` em JSON não traz o ÍNDICE do módulo. Quem precisa dele (os
-  módulos que o Hefesto carrega e descarrega) lê `list short modules`, de colunas
-  estáveis.
-
-**A LÍNGUA FICA PRESA EM C** pelo executor de quem chama (a razão que esta casa já
-pagou duas vezes); o JSON dispensa a tradução dos rótulos, mas a descrição vem do
-servidor, e o idioma dele não é o nosso problema.
-
-**O DIRETÓRIO DOS MÓDULOS** do PipeWire não é escrito aqui: vem de
-`PIPEWIRE_MODULE_DIR` (o que o próprio PipeWire honra), do
-`pkg-config --variable=moduledir libpipewire-0.3` ou da pasta da própria
-`libpipewire-0.3.so` que o `ldconfig` lista (a máquina sem o pacote de
-desenvolvimento não tem o `.pc`). O `0.3` é a versão da API, e o nome da pasta
-sai do nome da biblioteca achada.
-"""
-
 from __future__ import annotations
 
 import json
@@ -81,17 +33,14 @@ TIPOS_DE_FLUXO: Final[tuple[str, ...]] = ("sink-inputs", "source-outputs")
 
 
 def argv_da_lista(tipo: str) -> list[str]:
-    """O argv da lista completa de um tipo, pela porta do JSON."""
     return ["pactl", FORMATO_JSON, "list", tipo]
 
 
 def argv_do_curto(tipo: str) -> list[str]:
-    """O argv da lista curta de um tipo: colunas separadas por tabulação."""
     return ["pactl", "list", tipo, "short"]
 
 
 def sem_o_formato(argv: Sequence[object]) -> tuple[list[str], bool]:
-    """``(argv sem as opções de formato, pediu JSON?)``. ``-f json`` e ``--format json`` contam."""
     resto: list[str] = []
     json_pedido = False
     pular = False
@@ -115,7 +64,6 @@ def sem_o_formato(argv: Sequence[object]) -> tuple[list[str], bool]:
 
 
 def _texto(valor: object) -> str:
-    """Um campo de texto do JSON. Ausente, ``null`` e ``(null)`` são vazios."""
     if valor is None:
         return ""
     texto = str(valor)
@@ -128,8 +76,6 @@ def _sim_ou_nao(valor: object) -> bool | None:
 
 @dataclass(frozen=True)
 class Canal:
-    """O volume de UM canal: o valor bruto, o por cento e os dB, como o servidor os diz."""
-
     nome: str
     bruto: int
     porcento: str
@@ -137,15 +83,12 @@ class Canal:
 
     @property
     def inteiro(self) -> int | None:
-        """O por cento sem o sinal, ou ``None`` se o servidor não deu número."""
         corte = self.porcento.rstrip("%").strip()
         return int(corte) if corte.lstrip("-").isdigit() else None
 
 
 @dataclass(frozen=True)
 class NoDeSom:
-    """Um nó de saída (`sink`) ou de entrada (`source`), como o servidor o diz."""
-
     indice: int
     nome: str
     descricao: str = ""
@@ -160,24 +103,19 @@ class NoDeSom:
     perdidos: frozenset[str] = frozenset()
 
     def perdeu(self, chave: str) -> bool:
-        """O ``pactl`` perdeu o texto desta propriedade (o acento, o ™)?"""
         return chave in self.perdidos
 
     @property
     def volume(self) -> str:
-        """O volume na forma que o `get-sink-volume` imprime. Vazio sem canais."""
         return ",   ".join(f"{c.nome}: {c.bruto} / {c.porcento} / {c.db}" for c in self.canais)
 
     @property
     def porcentos(self) -> list[int]:
-        """O por cento de cada canal, na ordem do mapa. Canal sem número fica de fora."""
         return [c.inteiro for c in self.canais if c.inteiro is not None]
 
 
 @dataclass(frozen=True)
 class Fluxo:
-    """Um fluxo de um programa: `sink-input` (tocando) ou `source-output` (gravando)."""
-
     indice: int
     alvo: str
     cliente: str = ""
@@ -189,11 +127,9 @@ class Fluxo:
     perdidos: frozenset[str] = frozenset()
 
     def perdeu(self, chave: str) -> bool:
-        """O ``pactl`` perdeu o texto desta propriedade (o nome do jogo com ™)?"""
         return chave in self.perdidos
 
     def carrega(self, marca: str) -> bool:
-        """A ``marca`` aparece em alguma propriedade do fluxo (o nome que o dono deu)?"""
         return bool(marca) and any(marca in v for v in self.propriedades.values())
 
 
@@ -214,7 +150,6 @@ def _propriedades(bruto: object) -> dict[str, str]:
 
 
 def _perdidos(bruto: object) -> frozenset[str]:
-    """As chaves cujo valor o ``pactl`` trocou por ``(null)``: o texto existia e se perdeu."""
     if not isinstance(bruto, Mapping):
         return frozenset()
     return frozenset(str(k) for k, v in bruto.items() if v == NULO_DO_PACTL)
@@ -242,12 +177,6 @@ def _balanco(bruto: object) -> str:
 
 
 def lista_do_json(texto: str | None) -> list[dict[str, Any]] | None:
-    """A lista de objetos de um ``pactl --format=json list``, ou ``None``.
-
-    ``None`` é «não sei»: o texto não é JSON (o `pactl` sem a porta imprime erro ou
-    o formato longo), ou é JSON de outra forma. Lista vazia é resposta: o servidor
-    respondeu e não há nó.
-    """
     if texto is None or not texto.strip():
         return None
     try:
@@ -287,18 +216,12 @@ def _no_do_json(o: Mapping[str, Any]) -> NoDeSom | None:
 
 @dataclass(frozen=True)
 class NosDoGrafo:
-    """As propriedades de texto dos nós do ``pw-dump``, pelo serial, pelo id e pelo nome."""
-
     por_serial: Mapping[str, Mapping[str, str]]
     por_id: Mapping[str, Mapping[str, str]]
     por_nome: Mapping[str, Mapping[str, str]]
 
 
 def nos_do_grafo(texto: str | None) -> NosDoGrafo | None:
-    """Os nós do ``pw-dump``, ou ``None`` («não sei»: o texto não é JSON). Função pura.
-
-    O serial, que o grafo dá como número, vira texto como no ``pactl``.
-    """
     objetos = lista_do_json(texto)
     if objetos is None:
         return None
@@ -326,14 +249,12 @@ def nos_do_grafo(texto: str | None) -> NosDoGrafo | None:
 
 
 def ler_o_grafo() -> str | None:
-    """O texto do ``pw-dump``, pelo leitor do retrato (que cala na suíte), ou ``None``."""
     from hefesto_dualsense4unix.integrations import retrato_do_som
 
     return retrato_do_som.ler_o_pw_dump()
 
 
 def _perdeu_algo(o: Mapping[str, Any]) -> bool:
-    """O ``pactl`` perdeu algum texto deste objeto, e ele ainda não foi ao grafo?"""
     if CHAVE_DO_GRAFO in o:
         return False
     props = o.get("properties")
@@ -342,13 +263,6 @@ def _perdeu_algo(o: Mapping[str, Any]) -> bool:
 
 
 def _o_mesmo_no(o: Mapping[str, Any], nos: NosDoGrafo) -> Mapping[str, str] | None:
-    """O nó do grafo que É este objeto do ``pactl``, ou ``None``.
-
-    A identidade decide: o ``object.serial`` (o índice do ``pipewire-pulse``), e sem
-    ele o ``object.id``; sem os dois, o índice como serial. O nome só casa nó (que
-    tem ``name``) sem identidade nenhuma, e só nome inteiro. Nome inteiro dos dois
-    lados que não bate desfaz o par: nome vazio nunca casa.
-    """
     props = _propriedades(o.get("properties"))
     serial, ident = props.get("object.serial", ""), props.get("object.id", "")
     nome = props.get("node.name", "") or _texto(o.get("name"))
@@ -368,13 +282,6 @@ def _o_mesmo_no(o: Mapping[str, Any], nos: NosDoGrafo) -> Mapping[str, str] | No
 
 
 def _completo(o: Mapping[str, Any], achado: Mapping[str, str] | None) -> dict[str, Any]:
-    """O objeto com o texto perdido devolvido pelo nó do grafo, e marcado como conferido.
-
-    O monitor de uma saída (``device.class=monitor``) é o MESMO nó do grafo, com o
-    serial da saída, mas o nome e a descrição dele são do ``pipewire-pulse``
-    («….monitor», «Monitor of …»): dele só as propriedades vêm do nó, e o nome e a
-    descrição perdidos seguem perdidos, nunca os da saída.
-    """
     novo = {**o, CHAVE_DO_GRAFO: "lido"}
     if achado is None:
         return novo
@@ -401,7 +308,6 @@ _TRAVA_DA_MEMORIA = threading.Lock()
 
 
 def _especie(o: Mapping[str, Any]) -> str:
-    """A espécie do objeto do ``pactl``: nó de saída, de entrada, ou fluxo de um dos dois."""
     if "client" in o:
         return "source-output" if "source" in o else "sink-input"
     if "monitor_of_sink" in o:
@@ -412,11 +318,6 @@ def _especie(o: Mapping[str, Any]) -> str:
 
 
 def _identidade(o: Mapping[str, Any]) -> Identidade | None:
-    """``(espécie, serial)`` do objeto: o serial do ``pipewire-pulse`` não se repete.
-
-    Sem ``object.serial`` vale o índice, como o casamento do grafo; só com o ``object.id``
-    (que o servidor reaproveita) não há identidade, e o objeto nunca fica na memória.
-    """
     props = _propriedades(o.get("properties"))
     serial = props.get("object.serial", "")
     if not serial and not props.get("object.id"):
@@ -428,11 +329,6 @@ def _identidade(o: Mapping[str, Any]) -> Identidade | None:
 
 
 def _memoria_de(leitor: Grafo) -> Memoria | None:
-    """A memória deste leitor do grafo: cada leitor (e cada grafo de mentira) tem a sua.
-
-    O leitor padrão é o do retrato, que se resolve na hora da pergunta: trocá-lo dá memória nova.
-    Leitor que não aceita referência fraca fica sem memória e relê o grafo a cada nulo.
-    """
     dono: object = getattr(leitor, "__self__", leitor)
     if dono is ler_o_grafo:
         from hefesto_dualsense4unix.integrations import retrato_do_som
@@ -445,7 +341,6 @@ def _memoria_de(leitor: Grafo) -> Memoria | None:
 
 
 def _esquecer_os_que_sairam(memoria: Memoria, objetos: Iterable[Mapping[str, Any]]) -> None:
-    """Esquece, de cada espécie vista na lista, o nó que a lista não traz mais."""
     vistos: dict[str, set[Identidade]] = {}
     for o in objetos:
         identidade = _identidade(o)
@@ -466,7 +361,6 @@ def _lembrar(memoria: Memoria, identidade: Identidade, achado: Mapping[str, str]
 
 
 def _sabido(memoria: Memoria | None, o: Mapping[str, Any]) -> Identidade | None:
-    """A identidade do objeto, se a memória já sabe o que o grafo tem (ou não tem) dele."""
     if memoria is None:
         return None
     identidade = _identidade(o)
@@ -474,14 +368,6 @@ def _sabido(memoria: Memoria | None, o: Mapping[str, Any]) -> Identidade | None:
 
 
 def completar_o_json(texto: str | None, grafo: Grafo | None = None) -> str | None:
-    """O JSON de um ``pactl --format=json list`` com o texto perdido vindo do grafo.
-
-    O dono único do completar: ``(null)`` é o texto que o ``pactl`` 16.1 não soube escrever, e o
-    ``pw-dump`` (``grafo``, por padrão :func:`ler_o_grafo`) o tem; o par é pela identidade
-    (:func:`_o_mesmo_no`). O que o grafo devolveu de cada nó, ou não tem, fica na memória do leitor
-    (:func:`_identidade`): ele só é relido com um nó perdido novo, e o nó que sai da lista é
-    esquecido. Sem grafo o campo segue perdido, sem a marca (:data:`CHAVE_DO_GRAFO`). Idempotente.
-    """
     if texto is None or f'"{NULO_DO_PACTL}"' not in texto:
         return texto
     objetos = lista_do_json(texto)
@@ -544,7 +430,6 @@ def _colunas(texto: str) -> Iterable[list[str]]:
 
 
 def muted_de_saida(saida: str) -> bool | None:
-    """Lê ``Mute: yes|no`` do `pactl get-source-mute`/`get-sink-mute`; None se ilegível."""
     texto = saida.strip().lower()
     if texto.endswith("yes"):
         return True
@@ -554,7 +439,6 @@ def muted_de_saida(saida: str) -> bool | None:
 
 
 def nos_do_texto(texto: str) -> tuple[NoDeSom, ...]:
-    """Os nós de um ``list sinks|sources``: JSON, ou o curto quando é o que se tem. Pura."""
     if texto.lstrip().startswith("["):
         lista = lista_do_json(texto) or []
         return tuple(n for n in (_no_do_json(o) for o in lista) if n is not None)
@@ -568,7 +452,6 @@ def nos_do_texto(texto: str) -> tuple[NoDeSom, ...]:
 
 
 def fluxos_do_texto(texto: str) -> tuple[Fluxo, ...]:
-    """Os fluxos de um ``list sink-inputs|source-outputs``: JSON, ou o curto. Pura."""
     if texto.lstrip().startswith("["):
         lista = lista_do_json(texto) or []
         return tuple(f for f in (_fluxo_do_json(o) for o in lista) if f is not None)
@@ -582,14 +465,12 @@ def fluxos_do_texto(texto: str) -> tuple[Fluxo, ...]:
 
 
 def ler_a_lista(tipo: str, ler: Leitor, grafo: Grafo | None = None) -> str | None:
-    """O JSON da lista de um tipo, já completo pelo grafo (:func:`completar_o_json`)."""
     if tipo not in (*TIPOS_DE_NO, *TIPOS_DE_FLUXO):
         raise ValueError(tipo)
     return completar_o_json(ler(argv_da_lista(tipo)), grafo)
 
 
 def ler_nos(tipo: str, ler: Leitor, grafo: Grafo | None = None) -> tuple[NoDeSom, ...] | None:
-    """Os nós de ``sinks`` ou ``sources``, ou ``None`` («não sei», ou sem a porta do JSON)."""
     if tipo not in TIPOS_DE_NO:
         raise ValueError(tipo)
     lista = lista_do_json(ler_a_lista(tipo, ler, grafo))
@@ -599,7 +480,6 @@ def ler_nos(tipo: str, ler: Leitor, grafo: Grafo | None = None) -> tuple[NoDeSom
 
 
 def ler_fluxos(tipo: str, ler: Leitor, grafo: Grafo | None = None) -> tuple[Fluxo, ...] | None:
-    """Os fluxos de ``sink-inputs`` ou ``source-outputs``, ou ``None`` («não sei»)."""
     if tipo not in TIPOS_DE_FLUXO:
         raise ValueError(tipo)
     lista = lista_do_json(ler_a_lista(tipo, ler, grafo))
@@ -609,12 +489,6 @@ def ler_fluxos(tipo: str, ler: Leitor, grafo: Grafo | None = None) -> tuple[Flux
 
 
 def sysfs_por_no(tipo: str, ler: Leitor) -> dict[str, str] | None:
-    """``{nome do nó: sysfs.path}`` de ``sinks`` ou ``sources``; ``None`` = não sei.
-
-    Nó sem ``sysfs.path`` entra com ``""``: é o caso de todo nó virtual (a ponte de
-    microfone, o endpoint), e «não tem dispositivo USB» é um fato usado para
-    decidir, não uma ausência de dado.
-    """
     nos = ler_nos(tipo, ler)
     if nos is None:
         return None
@@ -622,7 +496,6 @@ def sysfs_por_no(tipo: str, ler: Leitor) -> dict[str, str] | None:
 
 
 def placa_de_cada_fonte(ler: Leitor) -> dict[str, str] | None:
-    """``{nome do nó: placa ALSA}`` das fontes que têm placa; ``None`` = não sei."""
     nos = ler_nos("sources", ler)
     if nos is None:
         return None
@@ -631,7 +504,6 @@ def placa_de_cada_fonte(ler: Leitor) -> dict[str, str] | None:
 
 
 def volumes_do_no(tipo: str, nome: str, ler: Leitor) -> list[int] | None:
-    """O por cento de cada canal deste nó; ``None`` = o nó não veio, ou não se sabe."""
     nos = ler_nos(tipo, ler)
     if nos is None:
         return None
@@ -670,12 +542,6 @@ def diretorios_de_modulos(
     perguntar: Callable[[list[str]], str | None] | None = None,
     ambiente: Mapping[str, str] | None = None,
 ) -> list[str]:
-    """As pastas onde o PipeWire guarda os módulos, na ordem de confiança. Pode ser vazia.
-
-    Sem ``perguntar`` nem ``ambiente`` (o uso do produto) a resposta é lembrada por
-    processo: a pasta não muda enquanto o programa roda. Com eles (as réguas), nada
-    é lembrado.
-    """
     global _DIRETORIOS_ACHADOS
     do_produto = perguntar is None and ambiente is None
     if do_produto:
@@ -705,7 +571,6 @@ def diretorios_de_modulos(
 
 
 def tem_modulo(arquivo: str, diretorios: Iterable[str] | None = None) -> bool:
-    """O arquivo ``libpipewire-module-*.so`` existe em alguma das pastas dos módulos?"""
     return any(Path(d).joinpath(arquivo).exists()
                for d in (diretorios if diretorios is not None else diretorios_de_modulos()))
 

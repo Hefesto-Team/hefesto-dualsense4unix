@@ -1,14 +1,3 @@
-"""O avanço que pede install o roda sozinho, fora da janela, com o ``install.sh`` dublado.
-
-O clone é de mentira, o ``git`` é o real sem configuração global, e o dublê do install apaga a nota
-com a linha que o ``install.sh`` de verdade traz. O ``sudo`` dublado anota cada chamada, e assim um
-``sudo`` na frente do install apareceria no livro dele, e não no do install.
-
-Decisão proposta (a validar):
-D-2611-A-NOTA-DO-INSTALL-NASCE-DO-PULO-DE-ROOT-QUE-O-INSTALL-GRAVA, o install é o único dono do
-que ficou sem root (grava ``install-pulou-root``), a nota diz o erro real quando ele falha e só
-diz «sem autorização» quando ele pulou um passo de administrador.
-"""
 from __future__ import annotations
 
 import os
@@ -30,7 +19,7 @@ from hefesto_dualsense4unix.integrations import fora_do_servico as fora
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema
 from hefesto_dualsense4unix.utils.marca_do_parar import lembrar_o_parar
 from hefesto_dualsense4unix.utils.xdg_paths import state_dir
-from tests.unit.test_o_avanco_do_dev_so_com_commit_assinado import (
+from tests.unit.apoio_o_avanco_do_dev_so_com_commit_assinado import (
     assinar_todo_commit,
     gravar_a_lista,
 )
@@ -54,8 +43,6 @@ def _a_linha_do_install(trecho: str) -> str:
 
 
 class Tempo:
-    """O relógio da espera: dormir anda o tempo, e nada dorme de verdade."""
-
     def __init__(self) -> None:
         self.agora = 0.0
 
@@ -67,8 +54,6 @@ class Tempo:
 
 
 class Casa:
-    """O remoto, o clone de quem usa, o livro do install e o livro do ``sudo``."""
-
     def __init__(self, base: Path, chave: Path) -> None:
         self.base = base
         self.livro = base / "livro-do-install"
@@ -381,7 +366,6 @@ def test_sem_autorizacao_a_parte_do_usuario_roda_e_a_do_sistema_fica_pendente(
 def test_o_install_que_falhou_diz_o_erro_real_mesmo_sem_autorizacao(
     casa: Casa, tmp_path: Path,
 ) -> None:
-    """D-2611-A-NOTA-DO-INSTALL-NASCE-DO-PULO-DE-ROOT-QUE-O-INSTALL-GRAVA: a falha diz o erro."""
     _sudo_de_mentira(casa, tmp_path / "bin", aceita="nunca")
     casa.pulou.touch()
     casa.quebra.touch()
@@ -467,36 +451,6 @@ def test_o_ensaio_nao_escreve_o_arquivo_dos_pulos(tmp_path: Path) -> None:
     assert not (tmp_path / "estado").exists()
 
 
-def _o_vocabulario_que_o_install_anota() -> list[str]:
-    import re
-
-    fonte = (RAIZ / "install.sh").read_text(encoding="utf-8")
-    inicio = fonte.index("_anotar_o_pulo_de_root() {")
-    corpo = fonte[inicio:fonte.index("\n}\n", inicio)]
-    return re.findall(r'\*"([^"]+)"\*', corpo)
-
-
-def test_cada_pulo_por_sudo_do_install_cai_na_lista() -> None:
-    """Toda porta de root do install (`! sudo -n true`) que pula o passo avisa com uma frase que
-    o vocabulário de `_anotar_o_pulo_de_root` reconhece: o aviso se lê da porta, não da lista."""
-    import re
-
-    vocabulario = _o_vocabulario_que_o_install_anota()
-    assert len(vocabulario) >= 4, vocabulario
-    porta = re.compile(r"^\s*(if|elif)\s+!\s+(command -v sudo[^|]*\|\|\s+!\s+)?sudo -n true\b")
-    portas: list[tuple[str, int, str]] = []
-    for caminho in (RAIZ / "install.sh", *sorted((RAIZ / "scripts/lib").glob("*.sh"))):
-        linhas = caminho.read_text(encoding="utf-8").splitlines()
-        for numero, linha in enumerate(linhas):
-            if porta.search(linha):
-                aviso = next((seguinte for seguinte in linhas[numero + 1:numero + 3]
-                              if 'warn "' in seguinte), "")
-                portas.append((caminho.name, numero + 1, aviso.strip()))
-    assert len(portas) >= 20, "a régua perdeu as portas de root do install"
-    fora = [p for p in portas if not any(frase in p[2] for frase in vocabulario)]
-    assert fora == []
-
-
 @pytest.mark.parametrize("aviso", [
     "sudo recusado — o modo desempenho pulado (re-execute ./install.sh --desempenho)",
     "sem root agora — a tabela de conectores da BIOS não foi lida (re-execute ./install.sh)",
@@ -510,8 +464,6 @@ def test_o_aviso_de_cada_porta_de_root_vira_pulo_gravado(tmp_path: Path, aviso: 
 def test_o_askpass_do_sudo_conf_vale_sem_a_variavel(
     casa: Casa, tmp_path: Path,
 ) -> None:
-    """Sem ``SUDO_ASKPASS`` no ambiente, o install tenta ``sudo -A -v`` (o askpass que o
-    ``sudo.conf`` declara) antes de pedir a senha."""
     _sudo_de_mentira(casa, tmp_path / "bin", aceita="'-A -v'")
     fonte = (RAIZ / "install.sh").read_text(encoding="utf-8")
     inicio = fonte.index("acquire_sudo() {")

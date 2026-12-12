@@ -1,14 +1,3 @@
-"""A ficha e o recibo do Proton: a versão nova só entra no lugar da fixada se passar.
-
-A ficha é estática (o script `proton` e as strings dos binários do Wine, sem
-rodar Wine) e pergunta pelo CONTRATO, não pela versão: o que sumiu reprova, o
-que mudou de ramo contra a fixada vira linha do recibo. A rodada, dinâmica, é
-`scripts/ensaios/a_rodada_do_proton_candidato.py`, só na VM ou no CI. O recibo
-é `docs/data/proton-qualificacao.csv`; o pino sem a linha «passou» reprova, e o
-`hefesto doctor` lê o mesmo recibo (`linhas_do_doctor_desta_maquina`).
-O contrato das strings é o medido no GE-Proton11-7 (a `PROTON_DISABLE_HIDRAW`
-mora no `winebus.sys`, em UTF-16).
-"""
 from __future__ import annotations
 
 import argparse
@@ -65,7 +54,6 @@ _VERSAO_GE_RE = re.compile(r"GE-Proton(\d+)-(\d+)", re.IGNORECASE)
 
 
 def envs_pedidas() -> tuple[str, ...]:
-    """A allowlist do lançamento mais as envs que o script do Proton decide."""
     from hefesto_dualsense4unix.integrations.envs_do_lancamento import ENV_ALLOWLIST
 
     return (*ENV_ALLOWLIST, *ENVS_ALEM_DA_ALLOWLIST)
@@ -73,8 +61,6 @@ def envs_pedidas() -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class Toque:
-    """Um lugar do script `proton` que mexe numa env pedida."""
-
     env: str
     acao: str
     ramo: tuple[str, ...]
@@ -89,7 +75,6 @@ class Toque:
 
 
 def _nome_da_env(no: ast.AST, envs: frozenset[str]) -> str | None:
-    """`self.env["X"]` ou `os.environ["X"]`, com X pedida; senão `None`."""
     if not isinstance(no, ast.Subscript):
         return None
     alvo = no.value
@@ -159,7 +144,6 @@ class _Leitor(ast.NodeVisitor):
 
 
 def toques_do_script(texto: str, envs: Iterable[str]) -> list[Toque]:
-    """Cada atribuição, apagamento e padrão das `envs` no script `proton`."""
     leitor = _Leitor(frozenset(envs))
     leitor.visit(ast.parse(texto))
     return leitor.toques
@@ -174,7 +158,6 @@ def _pasta_do_wine(raiz: Path) -> Path | None:
 
 
 def strings_que_faltam(raiz: Path) -> list[str]:
-    """As linhas do contrato das strings que a versão em `raiz` não cumpre."""
     pasta = _pasta_do_wine(raiz)
     if pasta is None:
         return [f"a pasta do Wine não existe ({' nem '.join(_PASTAS_DO_WINE)})"]
@@ -204,8 +187,6 @@ def strings_que_faltam(raiz: Path) -> list[str]:
 
 @dataclass
 class Ficha:
-    """O resultado da ficha de uma versão, contra a fixada quando há."""
-
     versao: str
     faltas: list[str] = field(default_factory=list)
     mudancas: list[str] = field(default_factory=list)
@@ -223,7 +204,6 @@ class Ficha:
 
 
 def versao_da_pasta(raiz: Path) -> str:
-    """O nome da versão: o arquivo `version` (segunda palavra), ou a pasta."""
     try:
         partes = (raiz / "version").read_text(encoding="utf-8", errors="replace").split()
     except OSError:
@@ -247,7 +227,6 @@ def ficha(
     fixada: Path | None = None,
     envs: Sequence[str] | None = None,
 ) -> Ficha:
-    """A ficha da `candidata`, com as mudanças de ramo contra a `fixada`."""
     pedidas = tuple(envs) if envs is not None else envs_pedidas()
     resultado = Ficha(versao=versao_da_pasta(candidata))
     resultado.faltas.extend(strings_que_faltam(candidata))
@@ -269,14 +248,12 @@ def ficha(
 
 
 def contrato_da_ficha() -> str:
-    """O que a ficha pede hoje: a mesma versão com o mesmo contrato não se confere de novo."""
     import hashlib
 
     return hashlib.sha256(repr((CONTRATO_DE_STRINGS, envs_pedidas())).encode()).hexdigest()
 
 
 def caminho_do_recibo(raiz_do_repo: Path | None = None) -> Path:
-    """O recibo: na `raiz_do_repo` dada, ou onde esta instalação o pôs."""
     if raiz_do_repo is not None:
         return raiz_do_repo / CAMINHO_DO_RECIBO
     achado = encontrar_arquivo_do_repo(CAMINHO_DO_RECIBO)
@@ -284,7 +261,6 @@ def caminho_do_recibo(raiz_do_repo: Path | None = None) -> Path:
 
 
 def ler_recibo(texto: str) -> list[dict[str, str]]:
-    """As linhas do recibo, com os campos de `CAMPOS_DO_RECIBO`."""
     linhas = [
         linha for linha in texto.splitlines() if linha.strip() and not linha.startswith("#")
     ]
@@ -297,17 +273,11 @@ def ler_recibo(texto: str) -> list[dict[str, str]]:
 
 
 def ordem_da_versao(versao: str) -> tuple[int, int]:
-    """A ordem de uma versão do GE-Proton (``GE-Proton11-7`` vale ``(11, 7)``).
-
-    O que não tem esse formato vale ``(-1, -1)``: não se sabe se é mais novo, então nunca vence
-    uma comparação por «mais recente».
-    """
     achado = _VERSAO_GE_RE.search(versao)
     return (int(achado.group(1)), int(achado.group(2))) if achado else (-1, -1)
 
 
 def recibo_do_repositorio() -> list[dict[str, str]]:
-    """As linhas do recibo desta instalação; o recibo que não se lê é vazio, e vazio não veta."""
     try:
         return ler_recibo(caminho_do_recibo().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -316,11 +286,6 @@ def recibo_do_repositorio() -> list[dict[str, str]]:
 
 
 def reprovada_pela_rodada(versao: str, recibo: Sequence[dict[str, str]]) -> str | None:
-    """A prova da rodada que RODOU e reprovou a versão; ``None`` quando nenhuma a vetou.
-
-    Sem rodada, rodada herdada, ficha que reprovou antes de rodar e perna «não medida» não
-    vetam: a subida segue pela ficha (D-0811-O-PROTON-SE-ATUALIZA-SOZINHO).
-    """
     ordem = ordem_da_versao(versao)
     if ordem == (-1, -1):
         return None
@@ -337,7 +302,6 @@ def reprovada_pela_rodada(versao: str, recibo: Sequence[dict[str, str]]) -> str 
 
 
 def a_mais_recente_que_passa(recibo: Sequence[dict[str, str]]) -> str | None:
-    """Entre as versões que passaram, a mais recente: é essa que se fixa (22/10/2026)."""
     passaram = [
         linha["versão"] for linha in recibo
         if linha["veredito"] == VEREDITO_PASSOU and ordem_da_versao(linha["versão"]) > (-1, -1)
@@ -346,11 +310,6 @@ def a_mais_recente_que_passa(recibo: Sequence[dict[str, str]]) -> str | None:
 
 
 def o_pino_sem_recibo(pino: dict[str, str], recibo: Sequence[dict[str, str]]) -> list[str]:
-    """A régua do pino: o que falta para o `proton-pin.conf` valer.
-
-    O pino nomeia uma versão com a linha «passou» e o MESMO sha256; e é a
-    mais recente entre as que passaram.
-    """
     nome = pino.get("name", "")
     sha = pino.get("sha256", "").lower()
     da_versao = [linha for linha in recibo if linha["versão"] == nome]
@@ -373,7 +332,6 @@ def o_pino_sem_recibo(pino: dict[str, str], recibo: Sequence[dict[str, str]]) ->
 
 
 def linha_do_recibo(f: Ficha, sha256: str, rodada: str, data: str, runtime: str = "") -> str:
-    """A linha CSV de uma versão, depois da ficha e da rodada, com o buildid do runtime."""
     passou = f.passou and rodada == VEREDITO_PASSOU
     if passou:
         veredito = VEREDITO_PASSOU
@@ -398,12 +356,6 @@ def linha_do_recibo(f: Ficha, sha256: str, rodada: str, data: str, runtime: str 
 def recibo_das_instaladas(
     compat_dir: Path, recibo: Sequence[dict[str, str]]
 ) -> list[tuple[str, str]]:
-    """Para cada Proton em `compat_dir`: ``(tag, texto)``, o veredito do recibo e a ficha de hoje.
-
-    A tag avisa quando o recibo reprovou, ou quando passou e a ficha de hoje não
-    confere mais. Sem recibo é só informação: um Proton que o Hefesto nunca
-    mediu não é defeito de quem o instalou.
-    """
     vereditos = {linha["versão"]: linha for linha in recibo}
     saida: list[tuple[str, str]] = []
     if not compat_dir.is_dir():
@@ -422,7 +374,6 @@ def recibo_das_instaladas(
 
 
 def _lista_de_jogos(nomes: Sequence[str]) -> str:
-    """Até cinco nomes, e quantos mais."""
     nomes = sorted(nomes, key=str.lower)
     visiveis = ", ".join(nomes[:5])
     return visiveis + (f" e mais {len(nomes) - 5}" if len(nomes) > 5 else "")
@@ -438,16 +389,6 @@ def linhas_do_doctor(
     sem_steam: str | None = None,
     vale: str | None = None,
 ) -> list[tuple[str, str]]:
-    """As linhas do `hefesto doctor` sobre o Proton fixado: ``(tag, texto)``.
-
-
-    Pura (quem lê arquivos é `linhas_do_doctor_desta_maquina`). Diz se o Proton
-    fixado tem o recibo «passou» e está no disco, o que o recibo diz de cada
-    Proton instalado, e em que Proton roda cada jogo que a Steam mapeou, com o
-    aviso do jogo cujo Proton de terceiros sumiu do disco. Com ``sem_steam`` (o
-    motivo de não haver Steam nativa), confere só o pino contra o recibo: sem
-    Steam não há disco nem jogo a conferir, e o aviso seria falso. ``vale`` é o pino mais novo.
-    """
     from hefesto_dualsense4unix.integrations.proton_pin import (
         nomes_internos,
         pinned_proton_installed,
@@ -520,7 +461,6 @@ def linhas_do_doctor(
 
 
 def linhas_do_doctor_desta_maquina(home: Path | None = None) -> list[tuple[str, str]]:
-    """`linhas_do_doctor` com o que esta máquina tem: recibo, pino, Steam e mapa dos jogos."""
     from hefesto_dualsense4unix.integrations import proton_pin as pp
     from hefesto_dualsense4unix.integrations.steam_launch_options import nome_do_appid
 

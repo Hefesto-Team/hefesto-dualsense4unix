@@ -1,4 +1,3 @@
-"""O censo dos lançadores que NÃO são a Steam — LANCADORES-ZERO-01, 09/09/2026."""
 from __future__ import annotations
 
 import contextlib
@@ -39,8 +38,6 @@ FRASE_NUNCA_ABERTO = "Abra {nome} uma vez e o Hefesto lê a biblioteca."
 
 @dataclass(frozen=True)
 class JogoDoLancador:
-    """Um jogo na biblioteca de um lançador que não é a Steam."""
-
     chave: str
     nome: str
     loja: str = ""
@@ -59,38 +56,6 @@ class JogoDoLancador:
 
     @property
     def classe_de_janela(self) -> str:
-        """A `wm_class` que este jogo vai anunciar — ou ``""`` quando não se sabe.
-
-        **O CORPO MUDOU DE CASA EM 21/09/2026, E A DERIVAÇÃO CAIU JUNTO.** Quem
-        responde é `integrations/identidade_de_janela.classe_de_janela`, e a
-        razão inteira — com a medição que a derrubou — está escrita lá.
-
-        O QUE ESTA PROPRIEDADE DIZIA, e por quê. A propriedade devolvia o basename do
-        `install.executable`: `retail/gotg.exe` virava `gotg.exe`. A nota de
-        11/09/2026 que morava aqui declarava que isso **nunca fora medido** —
-        *"ninguém abriu Guardiões da Galáxia e leu a classe da janela viva"* —
-        e escrevia o degrau que fecharia, com as duas respostas possíveis:
-
-            *"resposta `gotg.exe` → a derivação vira medição e esta nota sai;
-            resposta qualquer outra (o Heroic embrulha o jogo num script, e a
-            janela pode anunciar o wrapper) → o `executavel` **deixa de ser a
-            chave**."*
-
-        **EM 21/09/2026 O JOGO FOI ABERTO E A RESPOSTA FOI A SEGUNDA:**
-        ``WM_CLASS = "steam_app_9900010"``. O Heroic lança por `umu`, que monta
-        a pilha da Steam e exporta `SteamAppId`; o Proton batiza a janela por
-        ele. O `executavel` deixou de ser a chave no mesmo minuto.
-
-        **O ESTRAGO ESTAVA MEDIDO NO PERFIL DO USUÁRIO:**
-        ``window_class: ["gotg.exe"]`` é uma regra que nunca casa — nenhum
-        perfil ativava, nenhuma feature chegava ao jogo, e a queixa de uso foi a
-        leitura certa: *"o Hefesto não é identificado e não funciona lá"*.
-
-        O QUE CONTINUA VALENDO da nota antiga: o emulador é **UM processo para
-        todas as ROMs**, então a janela é a do emulador e não a do jogo. Sem
-        `umu_id`, appid nem a ``janela`` da extensão, o jogo cai no «não sei», e
-        quem chama não oferece a linha.
-        """
         from hefesto_dualsense4unix.integrations.identidade_de_janela import (
             classe_de_janela,
         )
@@ -103,14 +68,11 @@ class JogoDoLancador:
 
     @property
     def e_acessorio(self) -> bool:
-        """Isto é conteúdo adicional, e não um jogo?"""
         return self.dlc
 
 
 @dataclass(frozen=True)
 class BibliotecaDoLancador:
-    """O que se sabe da biblioteca de UM lançador."""
-
     lancador: str
     estado: str = NUNCA_ABERTO
     onde: Path | None = None
@@ -123,7 +85,6 @@ class BibliotecaDoLancador:
 
     @property
     def resumo(self) -> str:
-        """A linha que o cartão imprime debaixo do selo."""
         if self.estado == SEM_BIBLIOTECA:
             return ""
         if self.estado == NUNCA_ABERTO:
@@ -140,8 +101,6 @@ class BibliotecaDoLancador:
 
 @dataclass(frozen=True)
 class _Onde:
-    """Onde o censo procura: o lar, as duas pastas do XDG dele e a raiz do Flatpak."""
-
     lar: Path
     config: Path
     dados: Path
@@ -149,14 +108,12 @@ class _Onde:
 
 
 def _do_ambiente(variavel: str) -> Path | None:
-    """A pasta desta variável do XDG, quando o ambiente a dá absoluta."""
     valor = os.environ.get(variavel, "").strip()
     return Path(valor) if os.path.isabs(valor) else None
 
 
 def _onde(lar: Path | None = None, xdg_config: Path | None = None,
           xdg_data: Path | None = None, raiz_sistema: Path | None = None) -> _Onde:
-    """O :class:`_Onde` de quem chama: o lar de verdade com o XDG do ambiente,"""
     if lar is None:
         lar = Path.home()
         xdg_config = xdg_config or _do_ambiente("XDG_CONFIG_HOME")
@@ -166,7 +123,6 @@ def _onde(lar: Path | None = None, xdg_config: Path | None = None,
 
 
 def _casas(lancador: str, onde: _Onde) -> tuple[tuple[Path, Path], ...]:
-    """``((config, dados), ...)`` deste lançador: o Flatpak primeiro, o nativo depois."""
     app_id, sub = _ONDE.get(lancador, ("", ""))
     if not sub:
         return ()
@@ -176,7 +132,6 @@ def _casas(lancador: str, onde: _Onde) -> tuple[tuple[Path, Path], ...]:
 
 
 def _pasta_da_casa(lancador: str, config: Path, dados: Path) -> Path | None:
-    """A pasta de configuração numa casa, pela regra do lançador; ``None`` = não há."""
     if config.is_dir():
         return config
     if lancador in _CONFIG_CAI_NOS_DADOS and dados.is_dir():
@@ -185,7 +140,6 @@ def _pasta_da_casa(lancador: str, config: Path, dados: Path) -> Path | None:
 
 
 def _pastas_lidas(lancador: str, onde: _Onde) -> tuple[Path, ...]:
-    """As pastas de configuração que o censo lê, pela regra das duas casas."""
     achadas = [(i, pasta) for i, (config, dados) in enumerate(_casas(lancador, onde))
                if (pasta := _pasta_da_casa(lancador, config, dados)) is not None]
     if len(achadas) < 2:
@@ -196,7 +150,6 @@ def _pastas_lidas(lancador: str, onde: _Onde) -> tuple[Path, ...]:
 
 
 def _instalacoes(lancador: str, onde: _Onde) -> tuple[bool, bool]:
-    """``(o Flatpak está instalado, o nativo está instalado)`` — e nunca levanta."""
     app_id, _sub = _ONDE[lancador]
     try:
         from hefesto_dualsense4unix.integrations import sandbox_dos_lancadores as caixa
@@ -212,7 +165,6 @@ def _instalacoes(lancador: str, onde: _Onde) -> tuple[bool, bool]:
 
 
 def _agulhas_do_nativo(lancador: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """``(atalhos, comandos)`` do programa nativo deste lançador."""
     cartao = next((c for c, nomes in _DO_CARTAO.items() if lancador in nomes), "")
     item = next((f.bloco for f in DE_FABRICA if f.bloco.chave == cartao and not f.interior_lido),
                 None)
@@ -230,7 +182,6 @@ def _agulhas_do_nativo(lancador: str) -> tuple[tuple[str, ...], tuple[str, ...]]
 
 
 def comandos_dos_lancadores_de_fabrica() -> frozenset[str]:
-    """O comando nativo de cada lançador de fábrica."""
     return frozenset(c for f in DE_FABRICA for c in f.bloco.comandos)
 
 
@@ -246,9 +197,6 @@ def _primeiro_termo(linha: str) -> str:
 
 
 def executaveis_dos_atalhos_de_jogo(caminho: str) -> frozenset[Path]:
-    """O arquivo real que o ``Exec`` de cada atalho ``.desktop`` de jogo ou emulador
-    (``CATEGORIAS_DE_LANCADOR``) abre, achado no ``caminho``. O atalho que o Hefesto escreveu
-    (``jogos_locais.CAMPO_DO_ATALHO_DO_HEFESTO``) não conta: ele não atesta o próprio comando."""
     from hefesto_dualsense4unix.integrations import jogos_locais
 
     marca = jogos_locais.CAMPO_DO_ATALHO_DO_HEFESTO.lower()
@@ -268,23 +216,11 @@ def executaveis_dos_atalhos_de_jogo(caminho: str) -> frozenset[Path]:
 
 
 def _e_dos_exports_do_flatpak(pasta: Path) -> bool:
-    """A pasta de `.desktop` que o Flatpak exporta (`…/flatpak/exports/share/applications`)."""
     partes = pasta.parts
     return any(partes[i:i + 2] == ("flatpak", "exports") for i in range(len(partes) - 1))
 
 
 def _instalado_no_nativo(lancador: str, onde: _Onde) -> bool:
-    """O programa nativo deste lançador está instalado nesta máquina?
-
-    Como o procurador da aba Lançadores acha o programa: o `.desktop` numa pasta
-    de atalhos (`jogos_locais.pastas_de_atalhos`, mais a `applications` do XDG
-    deste lar), ou o comando no `PATH`. **A pasta de exports do Flatpak não
-    conta:** o `net.lutris.Lutris.desktop` tem o mesmo nome nas duas
-    instalações, e é a pasta que diz qual. **E o `PATH` sozinho não basta:** o
-    censo também roda no serviço, com o `PATH` do systemd de usuário, e a
-    distribuição põe o `lutris` e a `steam` em `/usr/games`; o `.desktop` é o
-    que acha o nativo ali.
-    """
     import shutil
 
     atalhos, comandos = _agulhas_do_nativo(lancador)
@@ -305,29 +241,20 @@ def _instalado_no_nativo(lancador: str, onde: _Onde) -> bool:
     return any(shutil.which(comando) for comando in comandos)
 
 
-def _pasta_de_config(lancador: str, lar: Path | None = None) -> Path | None:
-    """A primeira pasta que o censo lê deste lançador (:func:`_pastas_lidas`);"""
-    pastas = _pastas_lidas(lancador, _onde(lar))
-    return pastas[0] if pastas else None
-
-
 def pastas_lidas(lancador: str, lar: Path | None = None, *,
                  xdg_config: Path | None = None, xdg_data: Path | None = None,
                  raiz_sistema: Path | None = None) -> tuple[Path, ...]:
-    """As pastas de configuração que o censo lê deste lançador — a regra das"""
     return _pastas_lidas(lancador, _onde(lar, xdg_config, xdg_data, raiz_sistema))
 
 
 def pastas_que_existem(lancador: str, lar: Path | None = None, *,
                        xdg_config: Path | None = None,
                        xdg_data: Path | None = None) -> tuple[Path, ...]:
-    """Toda pasta de configuração deste lançador que existe, instalado ou não."""
     return tuple(pasta for config, dados in _casas(lancador, _onde(lar, xdg_config, xdg_data))
                  if (pasta := _pasta_da_casa(lancador, config, dados)) is not None)
 
 
 def _json(caminho: Path) -> object | None:
-    """O JSON deste arquivo, ou `None` — e NUNCA levanta."""
     try:
         return cast("object", json.loads(caminho.read_text(encoding="utf-8")))
     except (OSError, ValueError):
@@ -343,7 +270,6 @@ _REGISTROS_DO_HEROIC: dict[str, tuple[str, ...]] = {
 
 
 def _itens_do_registro(arq: str, rel: str, dado: object) -> dict[str, dict[str, object]] | None:
-    """``{chave: o que o registro diz do jogo}`` na forma que o Heroic grava;"""
     fora: dict[str, dict[str, object]] = {}
     if rel.endswith("third-party-installed.json"):
         if not isinstance(dado, list):
@@ -372,7 +298,6 @@ def _itens_do_registro(arq: str, rel: str, dado: object) -> dict[str, dict[str, 
 
 def _registro_do_heroic(pasta: Path, arq: str
                         ) -> tuple[dict[str, dict[str, object]], bool, list[str]]:
-    """``(os instalados desta loja, o registro da loja existe, erros)``."""
     instalados: dict[str, dict[str, object]] = {}
     erros: list[str] = []
     principal, *outros = _REGISTROS_DO_HEROIC[arq]
@@ -391,7 +316,6 @@ def _registro_do_heroic(pasta: Path, arq: str
 
 
 def _heroic(pasta: Path) -> BibliotecaDoLancador:
-    """As TRÊS lojas do Heroic — Epic (legendary), GOG e Amazon (nile)."""
     cache = pasta / "store_cache"
     jogos: list[JogoDoLancador] = []
     erros: list[str] = []
@@ -445,12 +369,10 @@ def _heroic(pasta: Path) -> BibliotecaDoLancador:
 
 
 def _chave_do_heroic(item: dict[str, object], ch_id: str) -> str:
-    """A chave de um item da biblioteca do Heroic (`app_name`, ou o `id` da Amazon)."""
     return str(item.get(ch_id) or item.get("app_name") or item.get("id") or "")
 
 
 def _e_dlc_na_biblioteca(item: dict[str, object]) -> bool:
-    """O item da biblioteca se declara acessório (`install.is_dlc`)."""
     instalacao = item.get("install")
     return isinstance(instalacao, dict) and bool(instalacao.get("is_dlc"))
 
@@ -460,20 +382,11 @@ _SERVICO_DA_STEAM = "steam"
 
 @dataclass(frozen=True)
 class ProtonEmUso:
-    """Que versões de Proton os lançadores de fora da Steam usam, e o que não se conseguiu ler.
-
-    O campo das versões traz os nomes como o lançador os grava (a pasta de
-    ``compatibilitytools.d`` ou o nome da ferramenta). ``duvida`` lista o que existe e não se lê:
-    com dúvida, quem decide apagar uma versão NÃO apaga (a pasta a mais custa disco; a que saiu a
-    menos custa um jogo).
-    """
-
     versoes: frozenset[str] = frozenset()
     duvida: tuple[str, ...] = ()
 
 
 def _json_do_heroic(alvo: Path, duvida: list[str]) -> object:
-    """O JSON de um arquivo do Heroic que EXISTE; ilegível conta como dúvida."""
     try:
         return cast("object", json.loads(alvo.read_text(encoding="utf-8")))
     except (OSError, ValueError):
@@ -482,7 +395,6 @@ def _json_do_heroic(alvo: Path, duvida: list[str]) -> object:
 
 
 def _versoes_da_ferramenta(ferramenta: object) -> list[str]:
-    """Do ``wineVersion`` do Heroic (``{bin, name, type}``): o nome e a pasta do ``bin``."""
     if not isinstance(ferramenta, dict):
         return []
     achadas: list[str] = []
@@ -498,12 +410,6 @@ def _versoes_da_ferramenta(ferramenta: object) -> list[str]:
 
 
 def _proton_do_heroic(pasta: Path) -> tuple[list[str], list[str]]:
-    """``(versões, dúvidas)`` do Heroic desta pasta, no formato que ele grava (medido em 16/10).
-
-    ``config.json`` traz o padrão em ``defaultSettings.wineVersion``; cada
-    ``GamesConfig/<jogo>.json``
-    traz o de um jogo em ``{<jogo>: {wineVersion: {bin, name, type}}}``.
-    """
     versoes: list[str] = []
     duvida: list[str] = []
     conf = pasta / "config.json"
@@ -535,7 +441,6 @@ def _proton_do_heroic(pasta: Path) -> tuple[list[str], list[str]]:
 
 
 def programa_aberto(comandos: Sequence[str], proc: Path | None = None) -> bool:
-    """Um processo deste lar roda um dos ``comandos`` (o nome do executável, pelo ``argv[0]``)?"""
     nomes = {Path(c).name.casefold() for c in comandos if c}
     proc = _pasta_dos_processos(proc)
     for pid in os.listdir(proc) if nomes else ():
@@ -550,14 +455,11 @@ def programa_aberto(comandos: Sequence[str], proc: Path | None = None) -> bool:
 
 
 def heroic_aberto(proc: Path | None = None) -> bool:
-    """O Heroic está rodando? Ele regrava a configuração ao sair: aberto, nada se escreve."""
     return programa_aberto(("heroic", "heroic-games-launcher"), proc)
 
 
 @dataclass(frozen=True)
 class ForaDoPino:
-    """Um jogo, ou o lançador inteiro (``jogo`` vazio), que o Proton fixado não alcança."""
-
     lancador: str
     jogo: str
     porque: str
@@ -574,20 +476,16 @@ PORQUE_SEM_A_EXTENSAO = "sem a extensão ligada, o Hefesto não fixa o Proton do
 
 @dataclass(frozen=True)
 class FixadoNoLancador:
-    """O que a fixação do Proton fez num lançador: quantas escolhas trocou e o que ficou de fora."""
-
     reescritas: int = 0
     fora: tuple[ForaDoPino, ...] = ()
 
 
 def e_da_caixa_do_flatpak(pasta: Path) -> bool:
-    """A pasta mora na caixa de um Flatpak (``~/.var/app/<app id>/…``)?"""
     partes = pasta.parts
     return any(partes[i:i + 2] == (".var", "app") for i in range(len(partes) - 1))
 
 
 def nativos_do_heroic(pasta: Path) -> frozenset[str]:
-    """As chaves dos jogos que o Heroic instalou na versão Linux: eles não rodam por Proton."""
     nativos: set[str] = set()
     for arq in _REGISTROS_DO_HEROIC:
         registro, _existe, _erros = _registro_do_heroic(pasta, arq)
@@ -664,7 +562,6 @@ def _fixar_um_jogo(arquivo: Path, pino_dir: Path, nativos: frozenset[str], escre
 
 
 def _titulos_do_heroic(pasta: Path) -> dict[str, str]:
-    """O título de cada jogo da biblioteca desta casa, pela chave; sem biblioteca, vazio."""
     try:
         return {jogo.chave: jogo.nome for jogo in _heroic(pasta).jogos}
     except OSError:
@@ -672,7 +569,6 @@ def _titulos_do_heroic(pasta: Path) -> dict[str, str]:
 
 
 def casas_do_heroic(lar: Path | None = None) -> tuple[tuple[Path, ...], tuple[ForaDoPino, ...]]:
-    """Toda pasta do Heroic que existe; a que não se lê vira um ``fora`` dito, nunca exceção."""
     try:
         return pastas_que_existem("Heroic", lar), ()
     except OSError:
@@ -681,15 +577,6 @@ def casas_do_heroic(lar: Path | None = None) -> tuple[tuple[Path, ...], tuple[Fo
 
 def fixar_o_heroic(pasta: Path, pino_dir: Path | None, *, escrever: bool = True,
                    aberto: Callable[[], bool] | None = None) -> FixadoNoLancador:
-    """Aponta para ``pino_dir`` o padrão e todo jogo pelo Proton de UMA casa do Heroic (30/10/2026).
-
-    ``pino_dir`` é o Proton fixado onde ESTA casa o enxerga (a do Flatpak só vê a própria caixa);
-    ``None`` = ele ainda não chegou ali, e a casa inteira fica de fora, dita. O padrão
-    (``defaultSettings.wineVersion``) vai ao pino mesmo vindo do Wine: é dele que o jogo instalado
-    depois nasce. O jogo que já roda pelo Wine fica (trocar apagaria o prefixo dele) e é dito; o
-    jogo nativo do Linux não conta. Com o Heroic aberto nada se escreve (ele regrava ao sair).
-    ``escrever=False`` só diz o que está fora. Nunca levanta.
-    """
     if pino_dir is None:
         return FixadoNoLancador(0, (ForaDoPino("heroic", "", PORQUE_SEM_O_PINO),))
     fora: list[ForaDoPino] = []
@@ -723,7 +610,6 @@ def fixar_o_heroic(pasta: Path, pino_dir: Path | None, *, escrever: bool = True,
 
 def fora_do_pino_nos_jogos(chave: str, jogos: Sequence[JogoDoLancador], pino: str, *,
                            porque: str) -> tuple[ForaDoPino, ...]:
-    """Os jogos de uma biblioteca lida cujo ``proton`` não é o ``pino``, com o mesmo porquê."""
     alvo = pino.casefold()
     return tuple(ForaDoPino(chave, j.nome, porque) for j in jogos
                  if j.proton and alvo not in j.proton.casefold())
@@ -731,15 +617,6 @@ def fora_do_pino_nos_jogos(chave: str, jogos: Sequence[JogoDoLancador], pino: st
 
 def proton_em_uso(lar: Path | None = None, *, xdg_config: Path | None = None,
                   xdg_data: Path | None = None) -> ProtonEmUso:
-    """Que versões de Proton os lançadores de fora da Steam usam, em toda instalação.
-
-    O dono do saber de onde cada lançador guarda isso. O Heroic é de fábrica: olha toda pasta de
-    configuração que EXISTE, instalado ou não (um lançador que sobrou no disco ainda aponta para o
-    Proton). O lançador de extensão responde pelo próprio leitor (o ``proton`` de cada jogo); o que
-    virou extensão e está no disco SEM a extensão ligada é dúvida, porque ninguém o lê
-    (:func:`lancadores_que_viraram_extensao`). Nunca levanta; o que existe e não se lê entra em
-    ``duvida``.
-    """
     versoes: set[str] = set()
     duvida: list[str] = []
     for lancador, leitor in (("Heroic", _proton_do_heroic),):
@@ -777,7 +654,6 @@ def proton_em_uso(lar: Path | None = None, *, xdg_config: Path | None = None,
 
 
 def _ler(lancador: str, pasta: Path, onde: _Onde) -> BibliotecaDoLancador:
-    """O leitor deste lançador sobre UMA pasta — e nunca levanta por disco."""
     del onde
     try:
         return _LEITORES[lancador](pasta)
@@ -788,7 +664,6 @@ def _ler(lancador: str, pasta: Path, onde: _Onde) -> BibliotecaDoLancador:
 def bibliotecas_por_casa(lancador: str, lar: Path | None = None, *,
                          xdg_config: Path | None = None, xdg_data: Path | None = None,
                          raiz_sistema: Path | None = None) -> list[BibliotecaDoLancador]:
-    """A biblioteca de cada pasta que o censo lê (:func:`pastas_lidas`), cada uma"""
     if lancador not in _LEITORES:
         return []
     onde = _onde(lar, xdg_config, xdg_data, raiz_sistema)
@@ -796,7 +671,6 @@ def bibliotecas_por_casa(lancador: str, lar: Path | None = None, *,
 
 
 def _uma_vez_por_jogo(jogos: list[JogoDoLancador]) -> list[JogoDoLancador]:
-    """Cada jogo do Heroic uma vez, pela loja e pela chave, o instalado na frente."""
     fora: dict[tuple[str, str], JogoDoLancador] = {}
     for jogo in jogos:
         ja = fora.get((jogo.loja, jogo.chave))
@@ -808,7 +682,6 @@ def _uma_vez_por_jogo(jogos: list[JogoDoLancador]) -> list[JogoDoLancador]:
 def biblioteca_de(lancador: str, lar: Path | None = None, *,
                   xdg_config: Path | None = None, xdg_data: Path | None = None,
                   raiz_sistema: Path | None = None) -> BibliotecaDoLancador:
-    """O que este lançador tem na biblioteca — ou por que não se sabe."""
     if lancador not in _LEITORES:
         return BibliotecaDoLancador(lancador, SEM_BIBLIOTECA, None, [], [])
     partes = bibliotecas_por_casa(lancador, lar, xdg_config=xdg_config,
@@ -829,11 +702,6 @@ def biblioteca_de(lancador: str, lar: Path | None = None, *,
 def biblioteca_do_cartao(chave: str, lar: Path | None = None, *,
                          leitor: LeitorPorProcesso | None = None,
                          ) -> BibliotecaDoLancador:
-    """A biblioteca que UM CARTÃO da aba 07 representa.
-
-    O cartão de fábrica é lido pelo leitor de fábrica, sempre; o ``leitor`` de
-    uma modificação só responde pelo cartão que não tem um.
-    """
     nomes = _DO_CARTAO.get(chave)
     if nomes is None:
         if leitor is not None:
@@ -855,7 +723,7 @@ def biblioteca_do_cartao(chave: str, lar: Path | None = None, *,
 
 CAMPOS_DO_LANCADOR = frozenset(
     {"rotulo", "atalhos", "comandos", "janelas", "titulo_do_jogo", "leitor", "fixador",
-     "configuracao", "configurador", "atalhos_dos_jogos"})  # (noqa-acento)
+     "configuracao", "configurador", "atalhos_dos_jogos"})
 
 ARGUMENTOS_DA_CONFIGURACAO = 8
 TAMANHO_DE_UM_ARGUMENTO = 200
@@ -880,14 +748,6 @@ _CHAVE_DA_PORTA = re.compile(r"^(?=.*\S)[^\x00-\x1f\x7f]{1,120}$")
 
 @dataclass(frozen=True)
 class LeitorPorProcesso:
-    """O comando que devolve a biblioteca de um lançador de modificação, em JSON.
-
-    A saída é uma lista de objetos com ``chave``, ``nome``, ``caminho`` e
-    ``titulo_do_jogo``, ou o objeto ``{"jogos": [...], "pastas": [...]}``, com as pastas
-    que o leitor percorreu (:func:`pastas_da_ultima_leitura`). O comando é relativo à
-    pasta da modificação (ou um nome do ``PATH``, como ``python3``), e roda ali.
-    """
-
     modificacao: str
     rotulo: str
     comando: tuple[str, ...]
@@ -900,14 +760,6 @@ class LeitorPorProcesso:
 
 @dataclass(frozen=True)
 class FixadorPorProcesso:
-    """O comando que aponta os jogos de um lançador de extensão para o Proton fixado (30/10/2026).
-
-    Roda na caixa do leitor, com as ``fontes`` (caminhos da ``HOME``) graváveis e o resto só de
-    leitura. Recebe o pino em ``HEFESTO_PROTON_PINO`` (a pasta, quando está no disco),
-    ``HEFESTO_PROTON_NOME`` e ``HEFESTO_PROTON_TARBALL`` (o arquivo conferido, quando há), e
-    devolve ``{"fixados": N, "fora": [{"nome": …, "porque": …}]}``.
-    """
-
     modificacao: str
     rotulo: str
     comando: tuple[str, ...]
@@ -919,8 +771,6 @@ class FixadorPorProcesso:
 
 @dataclass(frozen=True)
 class ConfiguradorPorProcesso:
-    """O comando que liga e desfaz o movimento e o toque no emulador (a porta diz o contrato)."""
-
     modificacao: str
     rotulo: str
     comando: tuple[str, ...]
@@ -935,17 +785,12 @@ MOTIVO_MAXIMO_DO_CONFIGURADOR = 80
 
 
 class Configurado(NamedTuple):
-    """O ``aplicado`` do configurador depois da ação (``None`` sem resposta) e o ``motivo`` que ele
-    deu para não aplicar, curto e imprimível, que o ⋮ mostra."""
-
     aplicado: bool | None
     motivo: str = ""
 
 
 @dataclass(frozen=True)
 class LancadorDaModificacao:
-    """O bloco ``lancador`` de uma modificação, já conferido."""
-
     chave: str
     rotulo: str
     atalhos: tuple[str, ...] = ()
@@ -983,8 +828,6 @@ CASAS_DE_LANCADOR: tuple[tuple[str, ...], ...] = ((".config",), (".local", "shar
 
 
 def _na_casa_de_um_lancador(partes: tuple[str, ...]) -> bool:
-    """Numa pasta visível da ``HOME`` ou na pasta de um programa em ``.config``,
-    ``.local/share`` ou ``.var/app`` (o nome da pasta do programa sem padrão)."""
     if not partes[0].startswith("."):
         return len(partes) > 1 and "*" not in partes[0]
     return any(partes[:len(casa)] == casa and len(partes) > len(casa)
@@ -999,8 +842,6 @@ XDG_DAS_FONTES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 
 
 def _fonte_do_xdg(fonte: str) -> tuple[str, tuple[str, ...], str] | None:
-    """``(variável, pasta padrão, resto)`` de uma fonte que começa por ``$XDG_CONFIG_HOME/`` ou
-    ``$XDG_DATA_HOME/``; ``None`` nas outras."""
     for prefixo, variavel, padrao in XDG_DAS_FONTES:
         if fonte.startswith(prefixo):
             return variavel, padrao, fonte[len(prefixo):]
@@ -1008,7 +849,6 @@ def _fonte_do_xdg(fonte: str) -> tuple[str, tuple[str, ...], str] | None:
 
 
 def _dentro_do_que_executa(partes: tuple[str, ...]) -> bool:
-    """O caminho é um dos que rodam na sessão ou guardam chave, ou mora dentro de um."""
     if PECAS_QUE_EXECUTAM.intersection(partes):
         return True
     return any(partes[:len(proibida)] == proibida
@@ -1017,8 +857,6 @@ def _dentro_do_que_executa(partes: tuple[str, ...]) -> bool:
 
 def _pasta_do_xdg(variavel: str, padrao: tuple[str, ...], lar: Path,
                   dada: Path | None = None) -> tuple[str, ...] | None:
-    """A pasta do XDG relativa à ``HOME``: a padrão quando o ambiente não a muda; a do ambiente
-    só quando cai sob a ``HOME`` e fora do que roda na sessão (senão ``None``)."""
     bruto = dada if dada is not None else _do_ambiente(variavel)
     if bruto is None:
         return padrao
@@ -1029,9 +867,6 @@ def _pasta_do_xdg(variavel: str, padrao: tuple[str, ...], lar: Path,
 
 
 def _no_padrao(partes: tuple[str, ...], lar: Path) -> tuple[str, ...]:
-    """Um caminho sob a pasta do XDG que o ambiente mudou (``.cfg/dolphin-emu``), como se
-    estivesse sob a padrão (``.config/dolphin-emu``): as regras do que executa e da pasta de um
-    programa são escritas sobre a padrão."""
     for _, variavel, padrao in XDG_DAS_FONTES:
         base = _pasta_do_xdg(variavel, padrao, lar)
         if base is not None and base != padrao and partes[:len(base)] == base:
@@ -1041,8 +876,6 @@ def _no_padrao(partes: tuple[str, ...], lar: Path) -> tuple[str, ...]:
 
 def _fonte_na_home(fonte: str, lar: Path, *, config: Path | None = None,
                    dados: Path | None = None) -> str | None:
-    """A fonte relativa à ``HOME``: a literal como está; a de ``$XDG_*_HOME/`` pela pasta do
-    ambiente (ou a padrão), ``None`` quando essa pasta não cai sob a ``HOME``."""
     do_xdg = _fonte_do_xdg(fonte)
     if do_xdg is None:
         return fonte
@@ -1052,9 +885,6 @@ def _fonte_na_home(fonte: str, lar: Path, *, config: Path | None = None,
 
 
 def fonte_que_executa(fonte: str) -> bool:
-    """A fonte fica fora da pasta de um lançador ou alcança um caminho que roda na sessão ou
-    guarda chave (o padrão conta). ``$XDG_CONFIG_HOME/x`` e ``$XDG_DATA_HOME/x`` valem como
-    ``.config/x`` e ``.local/share/x``."""
     do_xdg = _fonte_do_xdg(fonte)
     partes = (*do_xdg[1], *Path(do_xdg[2]).parts) if do_xdg else Path(fonte).parts
     if not partes or _alcanca_o_que_executa(partes):
@@ -1063,8 +893,6 @@ def fonte_que_executa(fonte: str) -> bool:
 
 
 def _alcanca_o_que_executa(partes: tuple[str, ...]) -> bool:
-    """O caminho alcança uma peça ou uma pasta que roda na sessão ou guarda chave, lido como
-    está, sem tradução de XDG."""
     if PECAS_QUE_EXECUTAM.intersection(partes):
         return True
     return any(all(fnmatch.fnmatchcase(proibida, parte) for proibida, parte
@@ -1073,9 +901,6 @@ def _alcanca_o_que_executa(partes: tuple[str, ...]) -> bool:
 
 
 def _fontes_do_leitor(bruto: object, campo: str = "leitor") -> tuple[str, ...]:
-    """As ``fontes`` do leitor (até :data:`FONTES_MAXIMAS_DO_LEITOR`) ou do fixador (até
-    :data:`FONTES_MAXIMAS_DO_FIXADOR`): caminhos relativos à ``HOME``, sem ``..``, e nenhuma que
-    executa (:data:`FONTES_QUE_EXECUTAM`); o teto não é o dos ``atalhos``."""
     if not isinstance(bruto, list) or not all(isinstance(x, str) for x in bruto):
         raise ValueError(f"«{campo}.fontes» precisa ser uma lista de textos")
     limpas = tuple(dict.fromkeys(x.strip() for x in bruto if x.strip()))
@@ -1101,7 +926,6 @@ def _fontes_do_leitor(bruto: object, campo: str = "leitor") -> tuple[str, ...]:
 
 
 def frase_do_fixador(lancador: object) -> str:
-    """O que o fixador da extensão escreve na ``HOME``, para o «sim»; sem fixador, nada."""
     fixador = lancador.get("fixador") if isinstance(lancador, dict) else None
     if not isinstance(fixador, dict):
         return ""
@@ -1158,11 +982,9 @@ def _configurador_do_bloco(mod_id: str, rotulo: str, bruto: object, pasta: Path,
 
 
 def _conferir_a_configuracao(bloco: dict[str, object]) -> None:
-    """O comando que a engrenagem do lançador abre: textos imprimíveis, o primeiro um nome nu (só o
-    ``PATH`` o acha) ou ``./caminho`` da modificação, sem ``..``: o «sim» mostra o que roda."""
-    if "configuracao" not in bloco:  # (noqa-acento)
+    if "configuracao" not in bloco:
         return
-    comando = bloco["configuracao"]  # (noqa-acento)
+    comando = bloco["configuracao"]
     if (not isinstance(comando, list) or not comando
             or len(comando) > ARGUMENTOS_DA_CONFIGURACAO
             or not all(isinstance(x, str) and x.strip() and len(x) <= TAMANHO_DE_UM_ARGUMENTO
@@ -1179,8 +1001,6 @@ def _conferir_a_configuracao(bloco: dict[str, object]) -> None:
 
 
 def resolver_a_configuracao(pasta: Path, comando: Sequence[str]) -> list[str] | None:
-    """O ``argv`` da configuração, ou ``None``: ``./caminho`` só dentro da pasta (o link para fora
-    não vale), o nome nu só nas pastas absolutas do ``PATH``."""
     primeiro = comando[0]
     if primeiro.startswith("./"):
         alvo = pasta / primeiro[2:]
@@ -1194,19 +1014,12 @@ def resolver_a_configuracao(pasta: Path, comando: Sequence[str]) -> list[str] | 
 
 
 def caminhos_absolutos_do_path() -> str:
-    """O ``PATH`` da sessão só com as pastas absolutas."""
     pastas = os.environ.get("PATH", "/usr/bin:/bin").split(os.pathsep)
     return os.pathsep.join(p for p in pastas if os.path.isabs(p)) or "/usr/bin:/bin"
 
 
 def lancador_da_modificacao(mod_id: str, bloco: object, pasta: Path
                             ) -> LancadorDaModificacao:
-    """Confere o bloco ``lancador`` de uma modificação; recusa com ``ValueError``.
-
-    A chave do cartão é o ``id`` da modificação (o manifesto já o conferiu na
-    forma de chave). Uma modificação cujo ``id`` é o de um cartão de fábrica
-    (``heroic``) ensina aquele cartão, como o lançador que a pessoa declara.
-    """
     if not isinstance(bloco, dict):
         raise ValueError("«lancador» precisa ser um objeto")
     estranhos = sorted(set(bloco) - CAMPOS_DO_LANCADOR)
@@ -1251,7 +1064,6 @@ ESCONDIDAS_NA_CAIXA_DO_LEITOR: tuple[str, ...] = ("/run",)
 
 
 def _execucao_escondida() -> tuple[str, ...]:
-    """O que a caixa do leitor cobre: o ``/run`` inteiro e a execução da sessão fora dele."""
     pastas = [*ESCONDIDAS_NA_CAIXA_DO_LEITOR, os.environ.get("XDG_RUNTIME_DIR", "")]
     return tuple(dict.fromkeys(p for p in pastas if p and os.path.isdir(p)
                                and not os.path.islink(p)))
@@ -1261,8 +1073,6 @@ DISCOS_REMOVIVEIS_NA_CAIXA: tuple[str, ...] = ("/run/media",)
 
 
 def _discos_removiveis_na_caixa() -> list[str]:
-    """Onde o udisks2 monta o disco removível (``/run/media/<usuário>``), de volta só de leitura
-    depois do ``tmpfs`` do ``/run``, quando existe: ali moram as pastas de jogos do disco."""
     argv: list[str] = []
     for pasta in DISCOS_REMOVIVEIS_NA_CAIXA:
         if os.path.isdir(pasta) and not os.path.islink(pasta):
@@ -1275,8 +1085,6 @@ def _lar_de_quem_roda() -> Path:
 
 
 def _o_programa(partes: tuple[str, ...]) -> str | None:
-    """O nome da pasta do programa (``dolphin-emu``, ``net.lutris.Lutris``) num caminho da
-    ``HOME`` que mora em ``.config``, ``.local/share`` ou ``.var/app``."""
     for casa in CASAS_DE_LANCADOR:
         if partes[:len(casa)] == casa and len(partes) > len(casa):
             return partes[len(casa)]
@@ -1284,8 +1092,6 @@ def _o_programa(partes: tuple[str, ...]) -> str | None:
 
 
 def _relativo_a_casa(caminho: Path, lar: Path) -> tuple[str, ...] | None:
-    """As partes do caminho real relativo à ``HOME`` real; ``None`` fora da ``HOME`` ou na
-    própria ``HOME``."""
     real, casa = Path(os.path.realpath(caminho)), Path(os.path.realpath(lar))
     if real == casa or not real.is_relative_to(casa):
         return None
@@ -1293,7 +1099,6 @@ def _relativo_a_casa(caminho: Path, lar: Path) -> tuple[str, ...] | None:
 
 
 def _alvo_que_volta(alvo: Path, lar: Path) -> bool:
-    """O alvo de uma fonte, pelo caminho real, ainda mora na pasta de um lançador."""
     partes = _relativo_a_casa(alvo, lar)
     return (alvo.exists() and not alvo.is_symlink() and partes is not None
             and not _alcanca_o_que_executa(partes)
@@ -1301,10 +1106,6 @@ def _alvo_que_volta(alvo: Path, lar: Path) -> bool:
 
 
 def _pasta_que_volta(pasta: str, lar: Path, fontes: Sequence[str], *, escrever: bool) -> bool:
-    """Uma pasta que a última leitura devolveu (saída não confiável) só volta à caixa quando,
-    pelo caminho real, mora na ``HOME`` e é visível (só no fixador: o leitor já as tem) ou é da
-    pasta do mesmo programa de uma fonte declarada. Fora da ``HOME`` a raiz já se vê, e o
-    escondido de propósito (``/tmp``, ``/run``) não volta."""
     partes = _relativo_a_casa(Path(pasta), lar) if os.path.isdir(pasta) else None
     if partes is None or _alcanca_o_que_executa(partes):
         return False
@@ -1320,13 +1121,6 @@ def _pasta_que_volta(pasta: str, lar: Path, fontes: Sequence[str], *, escrever: 
 
 def _a_casa_na_caixa(lar: Path, fontes: Sequence[str], pastas: Sequence[str], *,
                      escrever: bool) -> list[str]:
-    """A ``HOME`` vazia, e por cima só o que a extensão declarou.
-
-    No leitor voltam, só de leitura, as pastas visíveis da ``HOME`` (sem ponto: onde moram as
-    pastas de jogos que a configuração aponta). Nos dois, cada fonte (o que o padrão casa, e o
-    ``-wal``, o ``-shm`` e o ``-journal`` do banco ao lado), gravável só no fixador, e as pastas
-    da última leitura que :func:`_pasta_que_volta` aceita.
-    """
     argv = ["--tmpfs", str(lar)]
     if not escrever:
         with contextlib.suppress(OSError):
@@ -1354,7 +1148,6 @@ def _a_casa_na_caixa(lar: Path, fontes: Sequence[str], pastas: Sequence[str], *,
 
 
 def _o_executavel_fora_da_casa(comando: list[str], lar: Path, argv: list[str]) -> list[str]:
-    """O executável que mora na ``HOME`` (o ``python3`` de um venv) roda pelo alvo real."""
     if not comando or not comando[0].startswith(f"{lar}/"):
         return comando
     real = os.path.realpath(comando[0])
@@ -1365,14 +1158,6 @@ def _o_executavel_fora_da_casa(comando: list[str], lar: Path, argv: list[str]) -
 
 def linha_do_leitor(leitor: LeitorPorProcesso, comando: list[str],
                     bwrap: str | None, lar: Path | None = None) -> list[str]:
-    """A linha que abre o leitor: dentro da caixa quando o ``bwrap`` existe.
-
-    Não é a caixa do processo (``mods/supervisor.comando_na_caixa``), que esconde a ``HOME``:
-    o leitor lê a configuração do emulador e as pastas de jogos. Esta deixa a raiz visível e SÓ
-    DE LEITURA, a ``HOME`` só com o que :func:`_a_casa_na_caixa` devolve, sem rede, sem o
-    barramento do sistema, sem a execução da sessão e num espaço de PID próprio. Sem ``bwrap``,
-    é o comando solto, só com a chave «Rodar sem caixa» (:data:`FALTA_O_BWRAP_NO_LEITOR`).
-    """
     if not bwrap:
         return comando
     argv = [bwrap, "--ro-bind", "/", "/", "--unshare-all", "--die-with-parent",
@@ -1415,13 +1200,6 @@ def _ambiente_do_leitor(leitor: LeitorPorProcesso | FixadorPorProcesso | Configu
 
 
 def _parar(processo: subprocess.Popen[bytes], prazo_s: float) -> None:
-    """Para o leitor e o que ele abriu: o grupo é dele (``start_new_session``).
-
-    O ``SIGKILL`` não se recusa, e a espera que recolhe o processo volta logo.
-    A espera tem teto só pelo leitor preso no disco (uma pasta de rede morta), e o
-    teto é o prazo que a modificação declarou: quem chama nunca espera mais
-    que duas vezes o que aceitou esperar.
-    """
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(processo.pid, signal.SIGKILL)
     with contextlib.suppress(subprocess.TimeoutExpired):
@@ -1429,8 +1207,6 @@ def _parar(processo: subprocess.Popen[bytes], prazo_s: float) -> None:
 
 
 def _ultima_linha_do_erro(cauda: bytes | bytearray) -> str:
-    """A última linha do stderr do leitor, de uma linha só, sem caminho da ``HOME`` e sem
-    caractere de controle; ``""`` quando ele não disse nada."""
     linhas = [x.strip() for x in bytes(cauda).decode("utf-8", errors="replace").splitlines()
               if x.strip()]
     if not linhas:
@@ -1445,13 +1221,6 @@ def _ultima_linha_do_erro(cauda: bytes | bytearray) -> str:
 def _saida_do_leitor(processo: subprocess.Popen[bytes], prazo_s: float, *,
                      aceita_o_corte: bool = False, cauda: bytearray | None = None
                      ) -> tuple[bytes | None, str]:
-    """``(saída, "")`` ou ``(None, motivo)``. Lê com teto e com prazo, nunca mais.
-
-    Com ``aceita_o_corte``, a saída que passa do teto volta cortada no teto, com o motivo
-    (:data:`FRASE_DO_CORTE_DE_BYTES`), para quem chama salvar o que veio inteiro; sem ele, é
-    ``(None, motivo)``. A ``cauda`` recebe o fim do stderr (até :data:`ERRO_MAXIMO_DO_LEITOR`
-    bytes) e entra no motivo de um código de saída diferente de zero.
-    """
     assert processo.stdout is not None
     fim = time.monotonic() + prazo_s
     lido = bytearray()
@@ -1508,9 +1277,6 @@ def _saida_do_leitor(processo: subprocess.Popen[bytes], prazo_s: float, *,
 
 
 def _jogos_do_prefixo(dados: bytes) -> tuple[list[object], object]:
-    """Os jogos que vieram INTEIROS no começo de uma saída cortada, e as pastas (``()`` se o
-    corte as levou). A saída é a lista ou o objeto ``{"jogos": [...], ...}``; o último jogo, partido
-    no meio, sai."""
     texto = dados.decode("utf-8", errors="ignore")
     ponto = 0
     if texto.lstrip().startswith("{"):
@@ -1541,7 +1307,6 @@ _JANELA_DO_JOGO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
 
 def _texto_curto(valor: object, teto: int) -> str:
-    """O texto opcional de uma linha do leitor: curto e imprimível, ou ``""``."""
     if not isinstance(valor, str):
         return ""
     valor = valor.strip()
@@ -1552,8 +1317,6 @@ TERMOS_MAXIMOS_DO_ABRIR = 64
 
 
 def _abrir_do_leitor(bruto: object) -> tuple[str, ...]:
-    """O ``abrir`` opcional de uma linha do leitor: de 1 a 64 termos de texto sem caractere de
-    controle; torto ou ausente, ``()``."""
     if (not isinstance(bruto, list) or not 1 <= len(bruto) <= TERMOS_MAXIMOS_DO_ABRIR
             or not all(isinstance(t, str) and t and len(t) <= 4096 and t.isprintable()
                        for t in bruto)):
@@ -1563,12 +1326,6 @@ def _abrir_do_leitor(bruto: object) -> tuple[str, ...]:
 
 def _jogo_do_leitor(linha: object, molde: str,
                     forma_da_chave: re.Pattern[str] = _CHAVE_DO_JOGO) -> JogoDoLancador | None:
-    """Uma linha da saída do leitor, conferida; ``None`` quando não serve.
-
-    ``chave`` e ``nome`` são exigidos; ``caminho``, ``titulo_do_jogo``, ``janela``, ``proton`` e
-    ``instalado`` (verdadeiro quando falta) são opcionais, e o opcional torto fica vazio sem
-    derrubar a linha.
-    """
     if not isinstance(linha, dict):
         return None
     chave, nome = linha.get("chave"), linha.get("nome")
@@ -1595,14 +1352,6 @@ def _jogo_do_leitor(linha: object, molde: str,
 
 
 def biblioteca_da_porta(rotulo: str, jogos: object) -> BibliotecaDoLancador:
-    """A biblioteca que uma extensão de lançador entregou pela porta (``lancador.jogos``).
-
-    Os jogos chegam ao serviço já conferidos (``mods/porta.jogos_do_lancador``) e voltam à
-    interface pelo ``mods.jogos``; aqui passam pela mesma régua da linha do leitor, com a chave na
-    forma da porta (:data:`_CHAVE_DA_PORTA`): a do leitor recusava o ``lutris:12`` que a porta
-    aceita, e a fila ficava sem os jogos. Lista vazia é biblioteca lida e vazia; o que não é lista
-    é «não pôde ser lida».
-    """
     if not isinstance(jogos, list):
         return BibliotecaDoLancador(rotulo, ILEGIVEL, None, [],
                                     ["a extensão não entregou uma lista de jogos"])
@@ -1616,8 +1365,6 @@ def biblioteca_da_porta(rotulo: str, jogos: object) -> BibliotecaDoLancador:
 
 
 class TetoConjunto:
-    """O tempo de uma releitura inteira, dividido por todos os leitores."""
-
     def __init__(self, teto_s: float) -> None:
         self.fim = time.monotonic() + teto_s
         self.estourou = False
@@ -1633,7 +1380,6 @@ _TETO_DA_RELEITURA: contextvars.ContextVar[TetoConjunto | None] = contextvars.Co
 
 @contextlib.contextmanager
 def teto_conjunto(teto_s: float) -> Iterator[TetoConjunto]:
-    """Cada ``ler_por_processo`` aqui dentro gasta do mesmo ``teto_s``, em vez de ter o seu."""
     teto = TetoConjunto(teto_s)
     marca = _TETO_DA_RELEITURA.set(teto)
     try:
@@ -1644,16 +1390,6 @@ def teto_conjunto(teto_s: float) -> Iterator[TetoConjunto]:
 
 def ler_por_processo(leitor: LeitorPorProcesso, *,
                      bwrap: str | bool | None = True) -> BibliotecaDoLancador:
-    """A biblioteca que o leitor da modificação devolve — e nunca levanta.
-
-    Prazo estourado, saída grande demais, código de saída diferente de zero ou JSON torto: a
-    biblioteca fica «não pôde ser lida», com o motivo numa linha, e o resto do censo segue. Uma
-    linha torta dentro de uma lista boa sai sozinha, e as outras ficam.
-
-    :param bwrap: ``True`` procura o ``bwrap`` no ``PATH``; um caminho usa aquele; ``False`` ou
-        ``None`` roda sem caixa. Procurado e ausente, o leitor não abre sem a chave «Rodar sem
-        caixa» da extensão (``sem_caixa``).
-    """
     nome = leitor.rotulo
     comando = _comando_do_leitor(leitor)
     if comando is None:
@@ -1728,7 +1464,6 @@ def ler_por_processo(leitor: LeitorPorProcesso, *,
 
 
 def _a_frase_do_corte(bruto: object) -> str:
-    """O que o leitor disse em ``cortada``: o motivo curto, ``True`` (sem motivo) ou nada."""
     if bruto is True:
         return "o leitor parou antes de listar tudo"
     return _texto_curto(bruto, 120)
@@ -1742,7 +1477,6 @@ FALTA_O_BWRAP_NO_LEITOR = "falta o bwrap: a extensão não abre sem a caixa"
 def linha_do_fixador(fixador: FixadorPorProcesso | ConfiguradorPorProcesso, comando: list[str],
                      bwrap: str | None,
                      lar: Path, leituras: Sequence[Path] = ()) -> list[str]:
-    """A caixa do leitor (:func:`linha_do_leitor`), com a ``HOME`` só das ``fontes``, graváveis."""
     if not bwrap:
         return comando
     argv = [bwrap, "--ro-bind", "/", "/", "--unshare-all", "--die-with-parent",
@@ -1778,7 +1512,6 @@ def _fora_do_fixador(chave: str, bruto: object) -> tuple[ForaDoPino, ...]:
 def fixar_por_processo(fixador: FixadorPorProcesso, *, nome: str, pino_dir: Path | None,
                        tarball: Path | None, lar: Path,
                        bwrap: str | bool | None = True) -> FixadoNoLancador:
-    """Roda o fixador da extensão e devolve o que ele fixou e o que ficou fora. Nunca levanta."""
     falhou = FixadoNoLancador(0, (ForaDoPino(fixador.modificacao, "", PORQUE_O_FIXADOR_FALHOU),))
     comando = _comando_do_leitor(fixador)
     if comando is None:
@@ -1819,7 +1552,6 @@ def fixar_por_processo(fixador: FixadorPorProcesso, *, nome: str, pino_dir: Path
 
 def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *, lar: Path,
                             porta_dsu: int, bwrap: str | bool | None = True) -> Configurado:
-    """O que o configurador respondeu depois da ação (:class:`Configurado`). Nunca levanta."""
     if acao not in ACOES_DO_CONFIGURADOR:
         return Configurado(None)
     comando = _comando_do_leitor(configurador)
@@ -1862,10 +1594,6 @@ def _configurador_mudo(configurador: ConfiguradorPorProcesso, motivo: str) -> No
 
 
 def _pastas_do_leitor(bruto: object) -> tuple[str, ...]:
-    """As pastas absolutas que o leitor declarou, até :data:`PASTAS_MAXIMAS_DO_LEITOR`.
-
-    A torta sai.
-    """
     if not isinstance(bruto, list):
         return ()
     fora: list[str] = []
@@ -1877,26 +1605,21 @@ def _pastas_do_leitor(bruto: object) -> tuple[str, ...]:
 
 
 def pastas_da_ultima_leitura(modificacao: str) -> tuple[str, ...]:
-    """As pastas que a última leitura da extensão percorreu; ``()`` antes da primeira."""
     return _PASTAS_DA_ULTIMA_LEITURA.get(modificacao, ())
 
 
 def jogos_com_chave_de_janela(
     lar: Path | None = None,
 ) -> list[tuple[str, JogoDoLancador]]:
-    """``[(lançador, jogo)]`` — só os jogos que dá para RECONHECER numa janela."""
     return leitura_das_chaves_de_janela(lar)[0]
 
 
 def _lida_inteira(biblioteca: BibliotecaDoLancador) -> bool:
-    """A biblioteca se leu sem tropeço: nem ilegível, nem com erro de leitura."""
     return biblioteca.estado != ILEGIVEL and not biblioteca.erros
 
 
 @dataclass
 class _LeituraNoAr:
-    """Uma leitura das chaves de janela em curso, que quem chega no meio espera."""
-
     pronta: threading.Event = field(default_factory=threading.Event)
     resultado: tuple[list[tuple[str, JogoDoLancador]], bool] | None = None
 
@@ -1911,12 +1634,6 @@ _UMA_LEITURA_SO: contextvars.ContextVar[
 def leitura_das_chaves_de_janela(
     lar: Path | None = None,
 ) -> tuple[list[tuple[str, JogoDoLancador]], bool]:
-    """Os jogos de :func:`jogos_com_chave_de_janela` e se TODA biblioteca se leu inteira.
-
-    O ``False`` diz que algum jogo pode faltar por tropeço de leitura, e não por ter saído.
-    Quem chega com uma leitura no ar espera a mesma, e lê de novo só se aquela tropeçou; dentro de
-    :func:`uma_leitura_das_chaves_de_janela`, a primeira leitura vale para o bloco inteiro.
-    """
     chave = None if lar is None else str(lar)
     do_bloco = _UMA_LEITURA_SO.get()
     if do_bloco is not None and chave in do_bloco:
@@ -1947,7 +1664,6 @@ def leitura_das_chaves_de_janela(
 
 @contextlib.contextmanager
 def uma_leitura_das_chaves_de_janela() -> Iterator[None]:
-    """No bloco, :func:`leitura_das_chaves_de_janela` lê uma vez por lar, neste fio."""
     if _UMA_LEITURA_SO.get() is not None:
         yield
         return
@@ -1961,7 +1677,6 @@ def uma_leitura_das_chaves_de_janela() -> Iterator[None]:
 def _ler_as_chaves_de_janela(
     lar: Path | None,
 ) -> tuple[list[tuple[str, JogoDoLancador]], bool]:
-    """A leitura de todas as bibliotecas, sem selo."""
     achados: list[tuple[str, JogoDoLancador]] = []
     lida = True
     for nome in _LEITORES:
@@ -1993,7 +1708,6 @@ def _ler_as_chaves_de_janela(
 
 def _manter_os_atalhos(bloco: LancadorDaModificacao, biblioteca: BibliotecaDoLancador,
                        lar: Path | None) -> None:
-    """Entrega a leitura que já se fez ao dono dos atalhos de menu; nunca levanta."""
     from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores
     from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -2005,7 +1719,6 @@ def _manter_os_atalhos(bloco: LancadorDaModificacao, biblioteca: BibliotecaDoLan
 
 
 def _soltar_os_atalhos(extensoes: Sequence[LancadorDaExtensao], lar: Path | None) -> None:
-    """Leva os atalhos de menu das extensões que deixaram de pedir; nunca levanta."""
     from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores
     from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -2018,10 +1731,6 @@ def _soltar_os_atalhos(extensoes: Sequence[LancadorDaExtensao], lar: Path | None
 
 
 def chaves_de_janela_fora_do_disco(lar: Path | None = None) -> frozenset[str]:
-    """As chaves de janela, em minúsculas, dos jogos conhecidos e não instalados.
-
-    Só os leitores de fábrica respondem: o lançador sem leitura não esconde nada.
-    """
     fora: set[str] = set()
     dentro: set[str] = set()
     for nome in _LEITORES:
@@ -2039,7 +1748,6 @@ _FONTES: dict[str, tuple[str, ...]] = {
 
 
 def _impressao(caminho: Path) -> tuple[str, int, int]:
-    """``(caminho, mtime_ns, tamanho)`` de um arquivo ou pasta — e nunca levanta."""
     try:
         st = os.stat(caminho)
     except OSError:
@@ -2051,15 +1759,6 @@ def assinatura_das_bibliotecas(
     lar: Path | None = None, *,
     xdg_config: Path | None = None, xdg_data: Path | None = None,
 ) -> tuple[tuple[str, int, int], ...]:
-    """Impressão BARATA das bibliotecas — **do que se LÊ**, não da pasta.
-
-    As de fábrica pelas pastas e pelo :data:`_FONTES`; as das extensões ligadas pelas ``fontes``
-    que o leitor de cada uma declara, relativas ao lar, e pelas pastas de jogos que a última
-    leitura percorreu (:func:`pastas_da_ultima_leitura`): a pasta que a pessoa escolheu no
-    emulador mora em qualquer disco, e o ``.ini`` que a aponta não muda quando um jogo entra ali
-    (O-JOGO-NOVO-NA-PASTA-DO-EMULADOR-MUDA-A-ASSINATURA-01). O registro das extensões entra
-    também: ligar ou desligar uma muda a lista de bibliotecas.
-    """
     linhas: list[tuple[str, int, int]] = []
     onde = _onde(lar, xdg_config, xdg_data)
     for nome in _LEITORES:
@@ -2091,7 +1790,6 @@ def assinatura_das_bibliotecas(
 
 
 def _impressoes_do_padrao(base: Path, padrao: str) -> list[tuple[str, int, int]]:
-    """A impressão de um padrão de :data:`_FONTES` (ou da ``fonte`` de um leitor) sobre ``base``."""
     if "*" not in padrao:
         return [_impressao(base / padrao)]
     sub, _, molde = padrao.rpartition("/")
@@ -2104,16 +1802,10 @@ def _impressoes_do_padrao(base: Path, padrao: str) -> list[tuple[str, int, int]]
 
 
 def _impressoes_da_pasta(nome: str, pasta: Path) -> list[tuple[str, int, int]]:
-    """A impressão de UMA pasta que o censo lê: a pasta e o que :data:`_FONTES` diz."""
     linhas = [_impressao(pasta)]
     for padrao in _FONTES.get(nome, ()):
         linhas.extend(_impressoes_do_padrao(pasta, padrao))
     return linhas
-
-
-def sabe_ler(lancador: str) -> bool:
-    """Existe leitor de biblioteca para este lançador?"""
-    return lancador in _LEITORES
 
 
 NOME_DO_MANIFESTO = "hefesto-mod.json"
@@ -2129,8 +1821,6 @@ _FUNCOES_DE_LEITURA = {"heroic": _heroic}
 
 @dataclass(frozen=True)
 class ProgramaDeFabrica:
-    """Um programa cuja biblioteca o censo lê: o Flatpak dele, a pasta, e qual leitor."""
-
     nome: str
     flatpak: str
     pasta: str
@@ -2140,8 +1830,6 @@ class ProgramaDeFabrica:
 
 @dataclass(frozen=True)
 class ReposicaoDeFabrica:
-    """Como o reinício fecha e reabre o lançador (``reposicao_dos_lancadores``)."""
-
     nome: str
     processos: tuple[str, ...]
     flatpak: str | None = None
@@ -2150,8 +1838,6 @@ class ReposicaoDeFabrica:
 
 @dataclass(frozen=True)
 class LancadorDeFabrica:
-    """Um lançador que vem no pacote: o bloco de qualquer modificação e o que é só de fábrica."""
-
     bloco: LancadorDaModificacao
     ordem: int
     interior_lido: bool = False
@@ -2200,7 +1886,6 @@ def _reposicao_de_fabrica(bruto: object) -> ReposicaoDeFabrica:
 
 
 def _lancador_de_fabrica(mod_id: str, bloco: object, pasta: Path) -> LancadorDeFabrica:
-    """Confere o bloco de um manifesto de fábrica; recusa com ``ValueError``."""
     if not isinstance(bloco, dict):
         raise ValueError("«lancador» precisa ser um objeto")
     so_de_fabrica = {k: v for k, v in bloco.items() if k in CAMPOS_SO_DE_FABRICA}
@@ -2236,11 +1921,6 @@ def _ler_de_fabrica(arquivo: Path) -> LancadorDeFabrica:
 
 
 def lancadores_de_fabrica(raiz: Path | None = None) -> tuple[LancadorDeFabrica, ...]:
-    """Os lançadores de fábrica de ``raiz`` (o pacote, por padrão), na ordem dos cartões.
-
-    Pasta sem manifesto não conta, e raiz que não existe dá nenhum. Manifesto torto LEVANTA
-    ``ValueError`` com o caminho: é defeito do pacote, não do disco da pessoa.
-    """
     base = PASTA_DE_FABRICA if raiz is None else raiz
     try:
         pastas = sorted(p for p in base.iterdir() if p.is_dir())
@@ -2268,12 +1948,6 @@ LANCADORES_COM_JOGOS: frozenset[str] = frozenset({_SERVICO_DA_STEAM, *_CARTAO_DO
 
 
 def lancador_do_jogo(fonte: str, appid: str = "") -> str:
-    """O cartão de quem entregou o jogo, ou ``""`` no atalho direto (que não é de lançador).
-
-    O atalho ``.desktop`` com o número da Steam é da Steam; os outros vêm pelo programa de
-    fábrica ou pela extensão ligada que o leu (a ``fonte`` é o rótulo, em minúsculas, como
-    `jogos_locais.leitura_das_janelas` o grava).
-    """
     if fonte == _SERVICO_DA_STEAM or (fonte == "desktop" and appid.isdigit()):
         return _SERVICO_DA_STEAM
     if fonte in _CARTAO_DO_PROGRAMA:
@@ -2282,7 +1956,6 @@ def lancador_do_jogo(fonte: str, appid: str = "") -> str:
 
 
 def _cartoes_das_extensoes() -> dict[str, str]:
-    """``{rótulo em minúsculas e id: id}`` das extensões de lançador ligadas. Nunca levanta."""
     try:
         extensoes = lancadores_das_extensoes()
     except Exception:
@@ -2295,7 +1968,6 @@ def _cartoes_das_extensoes() -> dict[str, str]:
 
 
 def lancadores_com_jogos() -> frozenset[str]:
-    """Os cartões que entregam jogos agora: os de fábrica e os das extensões ligadas."""
     return LANCADORES_COM_JOGOS | frozenset(_cartoes_das_extensoes().values())
 
 
@@ -2305,17 +1977,11 @@ _DO_CARTAO: dict[str, tuple[str, ...]] = {
 
 @dataclass(frozen=True)
 class LancadorDaExtensao:
-    """Um lançador que uma extensão LIGADA traz."""
-
     bloco: LancadorDaModificacao
     pela_porta: bool = False
 
 
 def lancadores_das_extensoes(lugares: Any = None) -> tuple[LancadorDaExtensao, ...]:
-    """Os lançadores das extensões LIGADAS (o manifesto conferido de novo, com o tipo, o bloco e
-    a permissão ``lancador`` aceita), na ordem do ``id``, dos ``Lugares`` dados ou do XDG. Um
-    registro ilegível ou um bloco torto deixa só aquela de fora. Nunca levanta.
-    """
     from hefesto_dualsense4unix.mods.instalador import (
         InstalacaoRecusadaError,
         Lugares,
@@ -2358,8 +2024,6 @@ ARQUIVO_DOS_QUE_VIRARAM_EXTENSAO = (
 
 @dataclass(frozen=True)
 class ViradoExtensao:
-    """Um lançador que era de fábrica e virou extensão, achado no disco."""
-
     chave: str
     nome: str
     endereco: str
@@ -2373,7 +2037,6 @@ def _os_que_viraram_extensao() -> list[dict[str, object]]:
 
 
 def viraram_extensao_pelo_proton() -> frozenset[str]:
-    """As chaves dos lançadores que viraram extensão e rodam jogo pelo Proton (``proton: true``)."""
     return frozenset(str(x.get("id")) for x in _os_que_viraram_extensao()
                      if x.get("proton") is True and isinstance(x.get("id"), str))
 
@@ -2381,12 +2044,6 @@ def viraram_extensao_pelo_proton() -> frozenset[str]:
 def lancadores_que_viraram_extensao(lar: Path | None = None, *,
                                     xdg_config: Path | None = None,
                                     xdg_data: Path | None = None) -> tuple[ViradoExtensao, ...]:
-    """Os lançadores que viraram extensão e têm pasta neste disco (quem já os usava).
-
-    As casas são as de sempre: a caixa do Flatpak (``~/.var/app/<app id>``) e as pastas do XDG
-    (``<config>/<pasta>``, ``<dados>/<pasta>``). Instalar a extensão é de quem chama decidir: a
-    linha só diz que o lançador virou extensão e o endereço. Nunca levanta.
-    """
     onde = _onde(lar, xdg_config, xdg_data)
     achados: list[ViradoExtensao] = []
     for linha in _os_que_viraram_extensao():
@@ -2418,7 +2075,6 @@ _NOME_DA_GARRAFA = re.compile(_CAMPO_DA_GARRAFA.format("Name"), re.MULTILINE)
 
 
 def casas_do_bottles(lar: Path | None = None) -> tuple[tuple[Path, ...], tuple[ForaDoPino, ...]]:
-    """Toda pasta de dados do Bottles com garrafas, o Flatpak primeiro; a ilegível vira ``fora``."""
     onde = _onde(lar)
     candidatas = (onde.lar / ".var/app" / BOTTLES_FLATPAK / "data" / "bottles",
                   onde.dados / "bottles")
@@ -2441,10 +2097,6 @@ def _e_o_bottles(argv: list[str]) -> bool:
 
 
 def bottles_aberto(proc: Path = Path("/proc")) -> bool:
-    """O Bottles está rodando? Ele regrava a configuração das garrafas: aberto, nada se escreve.
-
-    O Bottles é um script Python: o processo é ``bottles`` ou o interpretador com ele de script.
-    """
     with contextlib.suppress(OSError):
         for pid in os.listdir(proc):
             if not pid.isdigit():
@@ -2482,7 +2134,6 @@ class _Garrafa:
 
 
 def _garrafas(casa: Path) -> tuple[list[_Garrafa], list[ForaDoPino]]:
-    """As garrafas desta casa, pelo ``bottle.yml``; a que não se lê vira ``fora``."""
     garrafas: list[_Garrafa] = []
     fora: list[ForaDoPino] = []
     for pasta in sorted((casa / "bottles").iterdir()):
@@ -2506,7 +2157,6 @@ def _garrafas(casa: Path) -> tuple[list[_Garrafa], list[ForaDoPino]]:
 
 
 def ha_garrafa_pelo_proton(casa: Path) -> bool:
-    """Alguma garrafa desta casa do Bottles roda por um runner Proton? Nunca levanta."""
     try:
         garrafas, _fora = _garrafas(casa)
     except OSError:
@@ -2516,14 +2166,6 @@ def ha_garrafa_pelo_proton(casa: Path) -> bool:
 
 def fixar_o_bottles(casa: Path, pino_dir: Path | None, *, escrever: bool = True,
                     aberto: Callable[[], bool] | None = None) -> FixadoNoLancador:
-    """Aponta para ``pino_dir`` o runner de toda garrafa pelo Proton de UMA casa do Bottles.
-
-    ``pino_dir`` mora na ``runners/`` da casa (o ``Runner:`` do ``bottle.yml`` é o nome da pasta
-    dali); ``None`` = ele ainda não chegou ali, e a casa fica de fora, dita, se alguma garrafa roda
-    pelo Proton. A garrafa que roda por runner Wine fica (a troca estragaria o prefixo) e é
-    dita. Com o Bottles aberto nada se escreve. ``escrever=False`` só diz o que está fora. Nunca
-    levanta.
-    """
     fora: list[ForaDoPino] = []
     if escrever and pino_dir is not None and (aberto or bottles_aberto)():
         escrever = False
@@ -2562,12 +2204,6 @@ _CHAMA_O_UMU = re.compile(r"(?:^|[\s/\"'=])umu-run(?:$|[\s\"';])")
 
 
 def atalhos_do_umu_avulso(lar: Path | None = None) -> tuple[str, ...]:
-    """O nome de cada atalho ``.desktop`` que lança o jogo pelo ``umu-run`` direto. Nunca levanta.
-
-    O umu avulso não tem configuração por jogo: o Proton vem do ``PROTONPATH`` de quem o chama a
-    cada lançamento. As pastas são as do XDG, a do usuário primeiro; o mesmo atalho numa pasta
-    seguinte não conta de novo. Com ``lar``, só a pasta de atalhos dele.
-    """
     from hefesto_dualsense4unix.integrations import jogos_locais
 
     try:

@@ -1,24 +1,3 @@
-"""O perfil para compartilhar sai sem o endereço dos controles.
-
-A sprint: O-PERFIL-PARA-COMPARTILHAR-SAI-SEM-O-ENDERECO-DOS-CONTROLES-01.
-Decisão: D-2911-O-EXPORTAR-PARA-COMPARTILHAR-SAI-SEM-O-ENDERECO-DOS-CONTROLES. Desenho escolhido: a
-opção A, um menu pequeno acima do Exportar, com as duas saídas.
-
-MEDIDO EM 29/11/2026, antes da cura: o Exportar copiava o arquivo do perfil, e a seção
-`controllers`, chaveada pelo endereço de cada controle, ia junto com a `ponte` e os carimbos.
-A cura: `perfil_para_compartilhar` (`profiles/schema.py`) é o dono único da limpeza; o rodapé
-a chama quando o gesto `exportar` vem com `v` igual a «compartilhar». A seção do i-ésimo
-controle passa à chave do jogador i (`02fe0000000i`), sem endereço nenhum. No Importar, a seção
-de um endereço que esta máquina não conhece vai ao controle daqui do mesmo jogador, ou sai.
-
-MORDIDAS: o exportar que ignora o `v` reprova o teste do arquivo; o importar sem o remapeamento
-reprova o do disco; a chave pela ordem do arquivo, e não pelo número do jogador, reprova os dois
-do jogador; esquecer os controles que a pasta conhece reprova o do controle desligado.
-
-CONFERIDO EM 29/11/2026: as entradas de `ctx.conectados` são as do serviço (`uniq`,
-`player_slot`, `player`), sem `pref`; o dublê de antes trazia `pref` e a ordem do jogador saía da
-ordem da lista do serviço.
-"""
 from __future__ import annotations
 
 import json
@@ -61,7 +40,6 @@ def _dados(com_comando: bool = True) -> dict[str, Any]:
 
 
 def test_a_limpeza_tira_o_endereco_a_ponte_e_os_carimbos() -> None:
-    """Prova da D-2911-O-EXPORTAR-PARA-COMPARTILHAR-SAI-SEM-O-ENDERECO-DOS-CONTROLES."""
     dados = _dados()
     antes = json.dumps(dados, sort_keys=True)
     saida = schema.perfil_para_compartilhar(dados)

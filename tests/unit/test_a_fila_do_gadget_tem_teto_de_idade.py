@@ -1,18 +1,3 @@
-"""A-FILA-DO-GADGET-TEM-TETO-DE-IDADE-E-MOSTRA-A-FUNDURA-01 — a fila tem teto de idade.
-
-D-2511-A-FILA-DO-GADGET-GUARDA-SO-O-ULTIMO-DECIMO-DE-SEGUNDO. Com o host parado, a fila do pad
-no gadget guardava até 1000 reports e recusava o novo: na volta, o jogo lia segundos de estado
-velho antes do de agora (0,66 s para voltar a menos de 20 ms depois de 2 s parado, 1,33 s depois
-de 6 s; medido com `_enviar_pelo_gadget` real). Agora sai da frente o report mais velho que
-`_GADGET_FILA_IDADE_S`, o novo nunca se recusa, e o `state_full` mostra a fundura e a idade.
-
-As peças são pads de verdade (`UhidDualSense` no caminho gadget) com o endpoint de mentira do
-`f_hid` (um report em voo por vez, que o host leva quando lê) e o relógio de mentira.
-
-MORDIDA: devolver o teto de contagem (`if len(gadget.fila) >= 1000: recusa`) no lugar da poda
-por idade reprova a idade, a fundura e o report novo que tem de estar na fila.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -43,8 +28,6 @@ class _Relogio:
 
 
 class _Endpoint:
-    """O `f_hid`: um report em voo por vez, e o host que o leva quando lê."""
-
     def __init__(self) -> None:
         self.em_voo: bytes | None = None
         self.no_jogo: list[bytes] = []
@@ -73,8 +56,6 @@ class _OsDoGadget:
 
 
 class _Peca:
-    """O pad de um jogador no gadget, vestido como no produto, com o endpoint dele."""
-
     def __init__(self, player: int, modo: int, relogio: _Relogio, os_falso: _OsDoGadget) -> None:
         self.player = player
         self.relogio = relogio
@@ -142,7 +123,6 @@ def mesa() -> Iterator[list[_Peca]]:
 
 
 def _quatro(mesa: list[_Peca], relogio: _Relogio, os_falso: _OsDoGadget) -> None:
-    """P1 a P4 no gadget, com máscaras misturadas na mesma mesa (DualSense e Edge)."""
     for player, modo in ((1, _DUALSENSE), (2, _EDGE), (3, _DUALSENSE), (4, _EDGE)):
         mesa.append(_Peca(player, modo, relogio, os_falso))
 
@@ -152,12 +132,6 @@ def _quatro(mesa: list[_Peca], relogio: _Relogio, os_falso: _OsDoGadget) -> None
 def test_o_host_parado_de_um_jogador_nao_enche_a_fila_alem_da_idade(
     mesa: list[_Peca], os_falso: _OsDoGadget, parado: int, parada_s: float
 ) -> None:
-    """D-2511-A-FILA-DO-GADGET-GUARDA-SO-O-ULTIMO-DECIMO-DE-SEGUNDO:
-    com o host de um jogador parado, a fila dele guarda só o último décimo de segundo.
-
-    Os outros três seguem lendo a 1 kHz, sem poda; o do jogador parado nunca recusa o report
-    novo, e na volta o jogo chega ao estado de agora em vez de ler segundos de estado velho.
-    """
     relogio = _Relogio()
     _quatro(mesa, relogio, os_falso)
     teto = uhid._GADGET_FILA_IDADE_S
@@ -208,7 +182,6 @@ def test_o_host_parado_de_um_jogador_nao_enche_a_fila_alem_da_idade(
 def test_a_rajada_do_radio_que_o_host_leva_sai_inteira(
     mesa: list[_Peca], os_falso: _OsDoGadget, rajada: int
 ) -> None:
-    """A rajada que chega junta espera na fila e sai toda: a amostra distinta não se perde."""
     relogio = _Relogio()
     peca = _Peca(2, _EDGE, relogio, os_falso)
     mesa.append(peca)
@@ -224,7 +197,6 @@ def test_a_rajada_do_radio_que_o_host_leva_sai_inteira(
 def test_o_state_full_mostra_a_fundura_e_a_idade_de_cada_jogador(
     mesa: list[_Peca], os_falso: _OsDoGadget
 ) -> None:
-    """`filas_dos_gadgets` diz, por jogador, a fundura, a idade, os maiores e os descartados."""
     relogio = _Relogio()
     _quatro(mesa, relogio, os_falso)
     for _ in range(100):
@@ -257,7 +229,6 @@ class _Handlers(IpcHandlersMixin):
 async def test_o_bloco_chega_ao_state_full_do_servico(
     mesa: list[_Peca], os_falso: _OsDoGadget
 ) -> None:
-    """O `daemon.state_full` leva `gamepad_emulation.filas_do_gadget` com a fila de cada pad."""
     relogio = _Relogio()
     _quatro(mesa, relogio, os_falso)
     for peca in mesa:
@@ -273,7 +244,6 @@ async def test_o_bloco_chega_ao_state_full_do_servico(
 def test_bt_alta_taxa_mantem_atraso_no_teto_de_oito_ms(
     mesa: list[_Peca], os_falso: _OsDoGadget
 ) -> None:
-    """BT a ~740 Hz contra gadget drenando a ~430 Hz mantém a fila abaixo de 8 ms."""
     relogio = _Relogio()
     peca = _Peca(1, _DUALSENSE, relogio, os_falso)
     mesa.append(peca)
@@ -308,7 +278,6 @@ def test_bt_alta_taxa_mantem_atraso_no_teto_de_oito_ms(
 def test_cenario_normal_e_cabo_nao_descartam_com_teto_de_oito_ms(
     mesa: list[_Peca], os_falso: _OsDoGadget, taxa_hz: float
 ) -> None:
-    """No cabo ou BT normal abaixo da drenagem do gadget, nenhum report é descartado."""
     relogio = _Relogio()
     peca = _Peca(1, _DUALSENSE, relogio, os_falso)
     mesa.append(peca)
@@ -338,7 +307,6 @@ def test_cenario_normal_e_cabo_nao_descartam_com_teto_de_oito_ms(
 def test_cooldown_evita_spam_nos_logs_de_fila_parada_e_escoou(
     mesa: list[_Peca], os_falso: _OsDoGadget
 ) -> None:
-    """Episódios repetidos dentro de 60 s logam só uma vez e voltam a logar após o cooldown."""
     relogio = _Relogio()
     peca = _Peca(1, _DUALSENSE, relogio, os_falso)
     mesa.append(peca)

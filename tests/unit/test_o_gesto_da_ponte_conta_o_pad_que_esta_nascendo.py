@@ -1,20 +1,3 @@
-"""O-GESTO-DA-PONTE-CONTA-O-PAD-QUE-ESTA-NASCENDO-01 — o PS + R3 espera o pad que pediu.
-
-Medido em 21/11/2026 (Avatar Legends, dois DualSense): das dez trocas do gesto, as sete que
-subiam para um modo de controle deram `ponte_nao_subiu` e o aviso de falha no controle,
-porque o veredito lia `ponte_atual` logo depois de pedir o pad ao fio, e o P1 em voo ainda
-não existia.
-
-O ensaio é o do fio de nascimento (`Daemon` real, `CoopManager` real, broker de mentira que
-o tique solta), com o callback REAL do gesto no mesmo laço do tique. Dublados só a lightbar,
-o diário e a escada do jogo (quem devolve o degrau).
-
-Morde, e são duas curas independentes:
-
-* o veredito voltando a ler na hora: o primeiro caso reprova por `ponte_nao_subiu`;
-* `ponte_atual` voltando a ignorar o P1 em voo: o caso dos dois apertos reprova pelo «de onde».
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -33,7 +16,7 @@ from hefesto_dualsense4unix.daemon.subsystems import hotkey
 from hefesto_dualsense4unix.integrations import ponte_tentativa
 from hefesto_dualsense4unix.integrations import virtual_pad as vp
 from hefesto_dualsense4unix.utils import xdg_paths
-from tests.unit.test_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import (
+from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import (  # noqa: F401
     _GUARDA_S,
     _PEDIDO,
     _TIQUE_S,
@@ -43,14 +26,11 @@ from tests.unit.test_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento imp
     mesa,
 )
 
-__all__ = ["mesa"]
 
 _DEGRAU = "degrau-de-mentira"
 
 
 class _Diario:
-    """O diário de mentira do gesto: guarda cada evento com os campos que ele disse."""
-
     def __init__(self) -> None:
         self.linhas: list[tuple[str, str, dict[str, Any]]] = []
 
@@ -73,7 +53,6 @@ class _Diario:
 def ensaio(
     mesa: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> SimpleNamespace:
-    """A mesa do fio com o P1 num pad DualSense, o diário, a lightbar e a escada de mentira."""
     monkeypatch.setattr(xdg_paths, "config_dir", lambda ensure=False: tmp_path)
     diario = _Diario()
     monkeypatch.setattr(hotkey, "logger", diario)
@@ -109,7 +88,6 @@ def _pisca_de_falha(b: SimpleNamespace) -> list[list[Any]]:
 
 
 def test_o_ps_r3_com_o_p1_em_voo_nao_acusa_e_anda_o_degrau(ensaio: SimpleNamespace) -> None:
-    """O pad pedido ao fio ainda não existe quando o gesto volta de `_aplicar_ponte`."""
     b = ensaio
     b.escada.passo = SimpleNamespace(
         caminho=hotkey.PONTE_XBOX, degrau=_DEGRAU, motivo="teste", pulados=[])
@@ -144,11 +122,6 @@ def test_o_ps_r3_com_o_fio_que_falha_acusa_com_a_ponte_que_ficou(
 
 
 def test_dois_apertos_no_meio_do_voo_andam_dois_degraus(ensaio: SimpleNamespace) -> None:
-    """O segundo PS + R3 conta o modo pedido como o de onde, e o primeiro cede o veredito.
-
-    NOTA DATADA, 01/12/2026: o giro é a barra inteira, e depois da Navegação vem o Nativo; os
-    dois degraus de pad seguidos são Nintendo Pro → Sony DualSense → Xbox.
-    """
     b = ensaio
     daemon = b.m.daemon
     daemon._gamepad_device = _Pad(None, "nintendo", None, ROUPA_PADRAO)
@@ -186,7 +159,6 @@ def test_dois_apertos_no_meio_do_voo_andam_dois_degraus(ensaio: SimpleNamespace)
 def test_o_segundo_aperto_para_mouse_e_teclado_larga_o_pad_em_voo_sem_acusar(
     ensaio: SimpleNamespace,
 ) -> None:
-    """Do DualSense de pé: o primeiro pede o Xbox ao fio, o segundo vai a mouse e teclado."""
     b = ensaio
     daemon = b.m.daemon
     gesto = hotkey.build_next_bridge_callback(daemon)
@@ -215,7 +187,6 @@ def test_o_segundo_aperto_para_mouse_e_teclado_larga_o_pad_em_voo_sem_acusar(
 
 
 def test_o_ps_r3_sem_o_p1_em_voo_da_o_veredito_na_hora(ensaio: SimpleNamespace) -> None:
-    """Fora do laço o pad nasce na hora, sem fio: o veredito segue como sempre."""
     b = ensaio
     _soltar(b.m)
     fio = threading.Thread(

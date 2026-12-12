@@ -1,4 +1,3 @@
-# Só o alerta de segurança fica: a atualização das dependências se faz à mão, e por isso o limite de PRs é zero.
 version: 2
 updates:
   - package-ecosystem: "pip"

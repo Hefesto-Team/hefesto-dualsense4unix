@@ -1,13 +1,3 @@
-"""Os gestos do botão PS que comandam os acessórios (OS-GESTOS-DO-PS-COMANDAM-OS-ACESSORIOS-01).
-
-Uma máquina por controle (``de=<MAC>``), chamada pelo ``HotkeyManager``. Fora do laço dos combos
-genéricos, que espera 150 ms e dispara uma vez: aqui o gesto sai na BORDA do gatilho. Emite
-``sobe``, ``desce``, ``para``, ``perfil_seguinte``, ``perfil_anterior``, ``surto``,
-``nivel_ao_vivo`` e ``camada`` por ``emitir(de, gesto, valor)``, nunca um botão cru. Enquanto o
-gesto de um membro vale, o botão dele e o EIXO do gatilho ficam calados ao jogo, por controle.
-Só vale com uma modificação de acessórios que devolveu o estado com algum aparelho (``valem``);
-sem essa porta, PS + R2 é o que sempre foi. O contrato: docs/protocol/porta-das-modificacoes.md.
-"""
 from __future__ import annotations
 
 import threading
@@ -52,8 +42,6 @@ GESTOS = (
 
 @dataclass(frozen=True)
 class Opcoes:
-    """As opções da modificação que mexem nos gestos (todas nascem desligadas, menos o limiar)."""
-
     limiar_fundo: float = LIMIAR_DO_FUNDO_PADRAO
     acelerador: bool = False
     camada: bool = False
@@ -63,7 +51,6 @@ class Opcoes:
 
     @classmethod
     def de(cls, bruto: Mapping[str, Any] | None) -> Opcoes:
-        """Lê as opções do estado da modificação; valor ilegível volta ao padrão. Nunca levanta."""
         if not isinstance(bruto, Mapping):
             return cls()
         return cls(
@@ -80,7 +67,6 @@ class Opcoes:
 
 
 def _limiar(valor: Any) -> float:
-    """50 a 100 %: aceita 0,5 a 1 ou 50 a 100."""
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         return LIMIAR_DO_FUNDO_PADRAO
     fracao = valor / 100 if valor > 1 else float(valor)
@@ -95,8 +81,6 @@ def _segundos(valor: Any, padrao: float) -> float:
 
 @dataclass
 class _Mao:
-    """O que a máquina guarda de UM controle."""
-
     t: float = 0.0
     calados: set[str] = field(default_factory=set)
     vistos: dict[str, float] = field(default_factory=dict)
@@ -119,12 +103,6 @@ class _Mao:
 
 
 class GestosDosAcessorios:
-    """A máquina dos gestos, por controle. Sem relógio próprio: o instante vem de quem chama.
-
-    Dois fios a leem, o da entrada (o repasse ao pad) e o do laço (os atalhos): a trava põe a
-    leitura e a escrita da mão em fila, e a borda de cada membro nasce uma vez só.
-    """
-
     def __init__(
         self,
         *,
@@ -139,7 +117,6 @@ class GestosDosAcessorios:
         self._trava = threading.RLock()
 
     def opcoes_de(self, de: str | None) -> Opcoes | None:
-        """As opções que valem para o controle ``de``, ou None (os gestos não valem)."""
         try:
             return self._valem(de)
         except Exception as exc:
@@ -150,7 +127,6 @@ class GestosDosAcessorios:
         return self.opcoes_de(de) is not None
 
     def ps_espera_s(self, de: str | None) -> float:
-        """Quanto o PS sozinho espera antes de abrir a Steam: 0,4 s só com a camada ligada."""
         opcoes = self.opcoes_de(de)
         return PS_DUPLO_S if opcoes is not None and opcoes.camada else 0.0
 
@@ -160,14 +136,12 @@ class GestosDosAcessorios:
             return bool(mao and mao.camada)
 
     def parceiros(self, de: str | None) -> frozenset[str]:
-        """Os botões que fazem gesto com o PS neste controle (vazio sem gestos)."""
         opcoes = self.opcoes_de(de)
         if opcoes is None:
             return frozenset()
         return frozenset(BOTAO_DO_MEMBRO[m] for m in opcoes.membros())
 
     def consumir(self, de: str | None) -> tuple[bool, bool]:
-        """``(o PS fez gesto, a camada virou)`` desde a última pergunta; zera os dois."""
         with self._trava:
             mao = self._maos.get(de)
             if mao is None:
@@ -177,15 +151,12 @@ class GestosDosAcessorios:
             return usou, virou
 
     def soltar_quem_saiu(self, ficam: Iterable[str | None]) -> None:
-        """Solta a mão de cada controle que saiu com o que segurava (:meth:`_soltar_a_mao`)."""
         manter = set(ficam)
         with self._trava:
             for chave in [c for c in self._maos if c not in manter]:
                 self._soltar_a_mao(chave)
 
     def _soltar_a_mao(self, de: str | None) -> None:
-        """A mão sai emitindo o que segurava: o zero do acelerador, o «desce» do lado segurado
-        e a camada 0, pelas opções com que a mão foi lida por último."""
         mao = self._maos.get(de)
         if mao is None:
             return
@@ -212,7 +183,6 @@ class GestosDosAcessorios:
             return frozenset(BOTAO_DO_MEMBRO[m] for m in mao.calados)
 
     def eixos_calados(self, de: str | None) -> frozenset[str]:
-        """Os eixos de gatilho (``l2``, ``r2``) que o gesto de ``de`` cala ao jogo."""
         with self._trava:
             mao = self._maos.get(de)
             if mao is None:
@@ -228,12 +198,6 @@ class GestosDosAcessorios:
         de: str | None,
         ps_virtual: bool = False,
     ) -> Opcoes | None:
-        """Lê um instante do controle ``de``: emite o que o instante dispara e atualiza o latch.
-
-        Idempotente: o mesmo instante lido duas vezes (o laço do pad e o dos atalhos leem o mesmo
-        tique) não emite duas vezes: o gesto nasce da MUDANÇA do membro. Devolve as opções que
-        valem, ou None quando os gestos não valem (e então não há latch nenhum). Um fio por vez.
-        """
         with self._trava:
             return self._avaliar(pressed, gatilhos, now=now, de=de, ps_virtual=ps_virtual)
 
@@ -314,7 +278,6 @@ class GestosDosAcessorios:
         return BOTAO_DO_MEMBRO[membro] in botoes
 
     def _toque_do_ps(self, mao: _Mao, opcoes: Opcoes, t: float, de: str | None) -> None:
-        """A borda do PS: o segundo toque em 0,4 s liga ou desliga a camada (se a opção vale)."""
         recentes = [x for x in mao.ps_toques if t - x <= PS_DUPLO_S]
         if opcoes.camada and recentes:
             mao.ps_toques = []
@@ -381,7 +344,6 @@ class GestosDosAcessorios:
             self._dizer(de, "perfil_anterior", 1)
 
     def _comecou_lado_unico(self, mao: _Mao, membro: str, t: float, de: str | None) -> None:
-        """«Lado único»: R2/L2 sobe, R1/L1 desce e, segurado, para; o direcional troca o perfil."""
         if membro in ("r2", "l2"):
             mao.repete_ate = t + REPETE_DEPOIS_DE_S
             self._sobe(mao, t, de)
@@ -449,7 +411,6 @@ class GestosDosAcessorios:
     def _nivel_ao_vivo(
         self, mao: _Mao, gatilhos: tuple[int, int] | None, t: float, de: str | None
     ) -> None:
-        """«Acelerador»: a pressão do R2, de 0 a 1, no máximo 20 por segundo e só quando muda."""
         if t - mao.r2_nivel_em < NIVEL_AO_VIVO_INTERVALO_S:
             return
         valor = 1.0 if gatilhos is None else round(min(255, max(0, gatilhos[1])) / 255, 3)
@@ -464,5 +425,5 @@ __all__ = [
     "BOTAO_DO_MEMBRO",
     "GESTOS",
     "GestosDosAcessorios",
-    "Opcoes",  # (noqa-acento)
+    "Opcoes",
 ]

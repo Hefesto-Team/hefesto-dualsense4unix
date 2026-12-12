@@ -1,20 +1,3 @@
-"""O-PRIMEIRO-TOQUE-NAO-ESPERA-O-TOCADOR-NASCER-01: o passo curto sobrevive à partida do tocador.
-
-D-2911-O-PASSO-PEDIDO-NA-PARTIDA-DO-TOCADOR-SE-REPOE: o tocador é o real e o processo é de
-mentira, que demora ``PARTIDA_S`` para nascer e lê o cano em tempo de áudio. A medida, no mesmo
-instrumento: o nível e os lados valem por instante, e o passo de 60 ms pedido e já solto antes
-de o processo ler sai em silêncio (sem a cura: zero amostras). O toque e o estalo são fila de
-amostras, e já saem inteiros, só atrasados: as réguas deles abaixo registram isso.
-
-O prazo de 3 s do processo segue, e o serial do sink não se guarda (escolha, não medida): os
-dois ``pactl`` custam menos de 10 ms cada, e a reposição cobre qualquer duração de partida.
-
-A MORDIDA (executada, com o md5 conferido na volta): o ``_carimbar_o_pedido`` sem corpo →
-``test_o_passo_de_60_ms_pedido_na_partida_toca_inteiro`` e o do nível reprovam; um bloco no
-mínimo por pedido, o pedido repetido anotado de novo ou a reposição sem teto → a rajada, o pedido
-repetido e o que muda a cada quadro reprovam, um cada.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -38,8 +21,6 @@ CANAIS = alto_falante_bt.CANAIS_DA_HAPTICA
 
 
 class Cano:
-    """O ``stdin`` do processo de mentira: a ponta de escrita de um cano de verdade."""
-
     def __init__(self) -> None:
         self.leitura, self.escrita = os.pipe()
         self.lido = bytearray()
@@ -82,8 +63,6 @@ class Processo:
 
 
 class Ensaio:
-    """Um tocador real com o processo de mentira que nasce em ``PARTIDA_S``."""
-
     def __init__(self, marca: str, partida_s: float = PARTIDA_S) -> None:
         self.processos: list[Processo] = []
 
@@ -137,7 +116,6 @@ def _passo_dos_lados(b: Ensaio, par: tuple[int, int]) -> None:
 
 
 def test_o_passo_de_60_ms_pedido_na_partida_toca_inteiro(ensaio: Any) -> None:
-    """Prova da D-2911-O-PASSO-PEDIDO-NA-PARTIDA-DO-TOCADOR-SE-REPOE."""
     b = ensaio("APARELHOAAAAAA")
     _passo_dos_lados(b, (200, 0))
 
@@ -161,7 +139,6 @@ def test_o_nivel_do_rumble_de_60_ms_pedido_na_partida_toca_inteiro(ensaio: Any) 
 def test_a_medida_sem_o_carimbo_o_passo_sai_em_branco(
     ensaio: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O instrumento da cura sem a cura: a perda aparece, zero amostras no passo."""
     monkeypatch.setattr(eh.TocadorDoRumble, "_carimbar_o_pedido", lambda self: None)
     b = ensaio("APARELHOCCCCCC")
     _passo_dos_lados(b, (200, 0))
@@ -172,7 +149,6 @@ def test_a_medida_sem_o_carimbo_o_passo_sai_em_branco(
 
 
 def test_a_duracao_do_passo_se_conserva(ensaio: Any) -> None:
-    """O passo toca pelo tempo que durou, nem mais nem menos que um bloco de folga."""
     b = ensaio("APARELHODDDDDD")
     _passo_dos_lados(b, (255, 0))
 
@@ -183,7 +159,6 @@ def test_a_duracao_do_passo_se_conserva(ensaio: Any) -> None:
 
 
 def test_o_passo_velho_demais_nao_toca_depois(ensaio: Any) -> None:
-    """Depois de `REPOSICAO_MAXIMA_S` o pedaço velho nunca toca: o tocador lento não o repõe."""
     b = ensaio("APARELHOEEEEEE", partida_s=eh.REPOSICAO_MAXIMA_S + 0.3)
     _passo_dos_lados(b, (200, 0))
 
@@ -194,7 +169,6 @@ def test_o_passo_velho_demais_nao_toca_depois(ensaio: Any) -> None:
 
 
 def test_com_o_tocador_de_pe_o_nivel_segue_por_instante(ensaio: Any) -> None:
-    """Quente, nada é carimbado: o caminho de sempre."""
     b = ensaio("APARELHOFFFFFF")
     b.tocador.levar(100, 100, sink="s", dono="d")
     time.sleep(PARTIDA_S + 0.2)
@@ -218,7 +192,6 @@ def test_cada_motor_toca_no_canal_dele(ensaio: Any, lado: tuple[int, int]) -> No
 
 
 def test_os_quatro_controles_repoem_cada_um_o_seu_passo(ensaio: Any) -> None:
-    """Quatro tocadores nascem juntos (cabo ou rádio: o tocador é o mesmo): nenhum perde o passo."""
     quatro = [ensaio(f"APARELHO{n}{n}{n}{n}{n}{n}") for n in "1234"]
     for b in quatro:
         threading.Thread(target=_passo_dos_lados, args=(b, (200, 200)), daemon=True).start()
@@ -230,7 +203,6 @@ def test_os_quatro_controles_repoem_cada_um_o_seu_passo(ensaio: Any) -> None:
 
 
 def test_o_toque_de_60_ms_ja_saia_inteiro_com_o_tocador_frio(ensaio: Any) -> None:
-    """O toque é fila de amostras: a partida o atrasa, e não o come."""
     b = ensaio("APARELHOHHHHHH")
     b.tocador.tocar_o_toque(1.0, "centro", 60, sink="s", dono="d")
 
@@ -242,7 +214,6 @@ def test_o_toque_de_60_ms_ja_saia_inteiro_com_o_tocador_frio(ensaio: Any) -> Non
 
 
 def test_o_estalo_ja_saia_inteiro_com_o_tocador_frio() -> None:
-    """O estalo é recorte pronto: o processo lento o atrasa, e não o come."""
     pcm = (np.full(2 * 4800, 8000, dtype="<i2")).tobytes()
     recorte = tj.Recorte(0.0)
     recorte.pcm = pcm
@@ -279,7 +250,6 @@ def _rajada(b: Ensaio, duracao_s: float, intervalo_s: float, nivel: Callable[[in
 
 
 def test_a_rajada_de_pedidos_na_partida_toca_pelo_tempo_que_durou(ensaio: Any) -> None:
-    """O jogo que muda o pedido a cada 4 ms não estica a reposição (antes: 100 ms viravam 259)."""
     b = ensaio("APARELHOIIIIII", partida_s=0.15)
     inicio = time.monotonic()
     _rajada(b, 0.1, 0.004, lambda n: 200 - 10 * (n % 2))
@@ -293,7 +263,6 @@ def test_a_rajada_de_pedidos_na_partida_toca_pelo_tempo_que_durou(ensaio: Any) -
 
 
 def test_o_mesmo_pedido_repetido_na_partida_nao_atrasa_o_tocador(ensaio: Any) -> None:
-    """O jogo que repete o mesmo nível a cada quadro: nada a repor, o tocador fica de pé logo."""
     b = ensaio("APARELHOJJJJJJ", partida_s=0.15)
     _rajada(b, 0.15 + 0.25, 0.016, lambda _n: 120)
 
@@ -302,7 +271,6 @@ def test_o_mesmo_pedido_repetido_na_partida_nao_atrasa_o_tocador(ensaio: Any) ->
 
 
 def test_o_pedido_que_muda_a_cada_quadro_desde_a_partida_tem_fim(ensaio: Any) -> None:
-    """Pedido novo a cada quadro do jogo, desde o frio: a reposição para no teto e fica de pé."""
     b = ensaio("APARELHOKKKKKK", partida_s=0.15)
     _rajada(b, 0.15 + eh.REPOSICAO_MAXIMA_S + 0.4, 0.016, lambda n: 100 + 20 * (n % 2))
 

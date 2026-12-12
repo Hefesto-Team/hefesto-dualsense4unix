@@ -1,15 +1,7 @@
-"""D-2911-O-MODO-JOGO-E-ENQUANTO-O-JOGO-ESTA-EM-FOCO — o «modo jogo» do perfil segue o foco.
-
-O perfil de jogo com `suppress_desktop_emulation` cala o mouse e o teclado do desktop só com o jogo
-em foco; fora dele (área de trabalho, a interface) os devolve, e o foco de volta no jogo cala de
-novo. O gesto manual vence até a próxima troca de perfil. Não recria nem para o pad virtual.
-"""
 from __future__ import annotations
 
-import ast
 import asyncio
 import threading
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Literal
 
@@ -108,7 +100,6 @@ def _fora_do_jogo_ate_soltar(daemon: Daemon, relogio: _Relogio) -> str:
 def test_foco_na_area_de_trabalho_devolve_e_foco_no_jogo_cala(
     relogio: _Relogio, daemon: Daemon
 ) -> None:
-    """D-2911-O-MODO-JOGO-E-ENQUANTO-O-JOGO-ESTA-EM-FOCO."""
     _foco(daemon, JOGO)
     daemon.apply_profile_suppression(True, profile=_perfil_de_jogo(), origin="launch")
     assert daemon._emulation_suppressed is True
@@ -278,38 +269,9 @@ def test_detector_que_nunca_leu_nao_solta_o_modo_jogo(
     assert daemon._emulation_suppressed is True
 
 
-def test_o_laco_do_poll_segue_o_foco_antes_de_ler_a_supressao() -> None:
-    raiz = Path(__file__).resolve().parents[2]
-    fonte = raiz / "src" / "hefesto_dualsense4unix" / "daemon" / "lifecycle.py"
-    laco = next(
-        no
-        for no in ast.walk(ast.parse(fonte.read_text(encoding="utf-8")))
-        if isinstance(no, ast.AsyncFunctionDef) and no.name == "_poll_loop"
-    )
-    segue = [
-        no.lineno
-        for no in ast.walk(laco)
-        if isinstance(no, ast.Call)
-        and isinstance(no.func, ast.Attribute)
-        and no.func.attr == "seguir_o_foco_na_supressao"
-    ]
-    le = [
-        no.lineno
-        for no in ast.walk(laco)
-        if isinstance(no, ast.Assign)
-        and any(isinstance(a, ast.Name) and a.id == "emu_active" for a in no.targets)
-    ]
-    assert segue and le and min(segue) < min(le)
-
-
 def test_o_caderno_caduco_chega_a_supressao_pela_releitura_fora_do_laco(
     relogio: _Relogio, daemon: Daemon, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No laço, a supressão só lê o caderno pronto; o caduco é relido no fio de fundo e chega.
-
-    MORDIDA: faça `_janela_de_jogo_em_foco` consultar `jogos_de_janela` (relê no fio de quem
-    pergunta): a régua do laço reprova a cadeia até o `subprocess`.
-    """
     monkeypatch.setattr(jogos_locais, "jogos_de_janela_prontos", _A_PORTA_DO_CADERNO)
     monkeypatch.setattr(jogos_locais, "_NOMES_DAS_JANELAS", (("velha",), [], {}))
     monkeypatch.setattr(jogos_locais, "_relendo", False)

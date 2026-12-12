@@ -1,10 +1,3 @@
-"""diario_do_usb.py — o que entra, sai, volta e muda de velocidade no barramento USB.
-
-Uma linha por evento em ``usb-diario.jsonl`` (o state do produto), com o ``boot_id``, pelo mesmo
-anexar com trava e giro do :mod:`diario_do_radio`. A janela lê o arquivo sem IPC. Nunca o
-``serial``: adaptador Bluetooth publica ali o endereço de rádio.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -72,8 +65,6 @@ MAXIMO_DE_VISTOS = 256
 
 @dataclass(frozen=True)
 class Foto:
-    """Um aparelho como o diário o registra: tipo, os dois nomes, driver, velocidade e lugar."""
-
     no: str
     vid: str
     pid: str
@@ -93,7 +84,6 @@ class Foto:
 
     @property
     def identidade(self) -> str:
-        """«Já visto» é ``vid:pid`` + tipo + caminho no barramento (o nó)."""
         return f"{self.vid_pid}|{self.tipo}|{self.no}"
 
     def campos(self) -> dict[str, Any]:
@@ -101,7 +91,6 @@ class Foto:
 
 
 def fotos_do_censo(censo: Censo) -> dict[str, Foto]:
-    """Cada aparelho conectado (sem os hubs-raiz), pelo caminho no barramento (``3-1.4``)."""
     representante = {
         no: Path(hub.representante).name for hub in hubs_fisicos(censo) for no in hub.nos
     }
@@ -158,10 +147,6 @@ def registrar(
     por_que: str = "",
     fora_s: float | None = None,
 ) -> dict[str, Any]:
-    """Uma linha no diário e a mesma no log do daemon; ``por_que`` é o motivo, quando se sabe.
-
-    ``fora_s`` é o tempo que o aparelho ficou fora, pelo que o kernel avisou, quando a volta o diz.
-    """
     entrada = diario_do_radio.registrar(
         QUEM, o_que, por_que, antes=antes, depois=depois, caminho=caminho, agora=agora,
         boot_id=boot_id, fora_s=fora_s, **dict(campos))
@@ -172,7 +157,6 @@ def registrar(
 
 
 def ler(caminho: Path | None = None, *, limite: int | None = None) -> list[dict[str, Any]]:
-    """As linhas do diário (com o girado), em ordem de hora. Nunca levanta."""
     alvo = caminho or caminho_do_diario()
     return [
         e for e in diario_do_radio.ler(
@@ -214,8 +198,6 @@ _FUSO_SEM_DOIS_PONTOS = re.compile(r"([+-]\d{2})(\d{2})$")
 
 @dataclass(frozen=True)
 class ResetDoKernel:
-    """A linha ``usb 3-4.4: reset high-speed USB device number 12 using xhci_hcd`` desmontada."""
-
     no: str
     velocidade: str
     devnum: int
@@ -223,7 +205,6 @@ class ResetDoKernel:
 
 
 def ler_o_reset(mensagem: str) -> ResetDoKernel | None:
-    """O reset de um aparelho USB numa mensagem do kernel, em qualquer velocidade, ou ``None``."""
     achado = _RESET_DO_KERNEL.match(mensagem.strip())
     if achado is None:
         return None
@@ -244,12 +225,6 @@ _QUEDA_DO_KERNEL = re.compile(
 
 @dataclass(frozen=True)
 class QuedaDoKernel:
-    """O par que o vigia entrega: ``USB disconnect`` e o ``new … USB device number`` da mesma porta.
-
-    A queda de 21/11/2026, 18h10min28, na porta ``3-1.4``: o ``disconnect`` às 28,691 e o
-    ``new high-speed USB device number 9`` às 29,044, 353 ms depois, sem reset no meio.
-    """
-
     no: str
     devnum_antes: int
     fora_ms: int
@@ -259,7 +234,6 @@ class QuedaDoKernel:
 
 
 def ler_a_queda(mensagem: str) -> QuedaDoKernel | None:
-    """A queda que o vigia montou (``usb 3-1.4: USB disconnect, device number 8, voltou em …``)."""
     achado = _QUEDA_DO_KERNEL.match(mensagem.strip())
     if achado is None:
         return None
@@ -274,10 +248,6 @@ def ler_a_queda(mensagem: str) -> QuedaDoKernel | None:
 
 
 def carimbo_do_kernel(quando: str) -> float | None:
-    """``2026-11-21T11:25:18-0300`` (ou ``-03:00``) em segundos.
-
-    ``None`` quando não se lê, e a hora ilegível vai ao log.
-    """
     try:
         normal = _FUSO_SEM_DOIS_PONTOS.sub(r"\1:\2", quando.strip())
         return datetime.fromisoformat(normal).timestamp()
@@ -291,11 +261,6 @@ def _aparelho_da_porta(censo: Censo, porta: str) -> Aparelho | None:
 
 
 def _hubs_acima(censo: Censo, porta: str) -> tuple[str, ...]:
-    """Os hubs físicos entre a porta e a raiz, do mais perto ao mais longe.
-
-    Vazio quer dizer porta do computador. Com o aparelho já fora do censo, vale o primeiro
-    ancestral que ainda está nele.
-    """
     aparelho = _aparelho_da_porta(censo, porta)
     if aparelho is not None:
         return tuple(Path(h).name for h in cadeia_de_hubs(censo, aparelho.no))
@@ -330,7 +295,6 @@ def _boot_id_do_kernel() -> str:
 
 
 def _campos_da_porta(censo: Censo, porta: str) -> dict[str, Any]:
-    """O que a porta tem no censo (``vid:pid``, tipo), os hubs acima e a controladora."""
     aparelho = _aparelho_da_porta(censo, porta)
     return {
         "no": porta,
@@ -360,11 +324,6 @@ def registrar_o_reset(
     censo: Censo,
     boot_id: str | None = None,
 ) -> dict[str, Any] | None:
-    """O reset do kernel numa linha ``resetou`` do diário: a porta, os hubs acima e a controladora.
-
-    Vale para todo aparelho: o que a porta tem agora (``vid:pid``, tipo) vem do censo; sem ele a
-    linha leva só a porta. A mesma linha do kernel não entra duas vezes. O ``serial`` nunca entra.
-    """
     reset = ler_o_reset(mensagem)
     if reset is None or _ja_registrado(caminho, RESETOU, reset.no, quando):
         return None
@@ -387,13 +346,6 @@ def registrar_a_queda(
     censo: Censo,
     boot_id: str | None = None,
 ) -> dict[str, Any] | None:
-    """A queda do kernel numa linha ``caiu`` do diário: a porta, os hubs acima e a controladora.
-
-    É o aparelho que sai e volta à MESMA porta de controladora física em até um segundo, sem
-    reset: nenhuma mão tira e põe um cabo nesse tempo. Vale para todo aparelho, em toda porta; a
-    linha leva ``fora_ms`` (o que o kernel mediu entre as duas linhas). A mesma queda não entra
-    duas vezes. O ``serial`` nunca entra.
-    """
     queda = ler_a_queda(mensagem)
     if queda is None or _ja_registrado(caminho, CAIU, queda.no, quando):
         return None
@@ -419,12 +371,10 @@ def _ultima_da_porta(entradas: Sequence[Mapping[str, Any]], o_que: str, no: str)
 
 
 def ultimo_reset_da_porta(entradas: Sequence[Mapping[str, Any]], no: str) -> float | None:
-    """A hora (``carimbo``) do último ``resetou`` desta porta, ou ``None``."""
     return _ultima_da_porta(entradas, RESETOU, no)
 
 
 def ultima_queda_da_porta(entradas: Sequence[Mapping[str, Any]], no: str) -> float | None:
-    """A hora (``carimbo``) da última ``caiu`` desta porta, ou ``None``."""
     return _ultima_da_porta(entradas, CAIU, no)
 
 
@@ -432,14 +382,6 @@ Registro = Callable[..., Any]
 
 
 class Comparador:
-    """Compara cada leitura com a anterior e diz o que mudou.
-
-    A primeira leitura não registra entrada. A volta se prova por três vias: a saída e a entrada no
-    mesmo caminho em até :data:`REENUMERA_EM_S` (contados até o ``add`` que o kernel avisou, por
-    :meth:`chegou`, e não até a leitura do censo; sem aviso, até a leitura), o ``devnum`` que mudou
-    no mesmo caminho, ou a entrada até :data:`PRAZO_DA_QUEDA_S` depois de uma ``caiu`` da porta.
-    """
-
     def __init__(
         self,
         *,
@@ -472,21 +414,14 @@ class Comparador:
         return o_que, foto
 
     def chegou(self, caminho: str, quando: float | None = None) -> None:
-        """O kernel avisou o ``add`` de um aparelho neste caminho (pelo relógio do comparador)."""
         with self._trava:
             self._chegadas[caminho] = self._relogio() if quando is None else quando
 
     def partiu(self, caminho: str, quando: float | None = None) -> None:
-        """O kernel avisou o ``remove`` de um aparelho neste caminho."""
         with self._trava:
             self._partidas[caminho] = self._relogio() if quando is None else quando
 
     def _fora_pelo_kernel(self, caminho: str, saiu_em: float | None) -> float | None:
-        """Quanto o aparelho ficou fora, da saída à chegada que o kernel avisou; ``None`` sem aviso.
-
-        A saída é o ``remove`` do kernel quando ele precede a leitura que a anotou em até
-        :data:`REENUMERA_EM_S`; senão, a hora dessa leitura. Aviso fora de ordem não vale.
-        """
         with self._trava:
             chegou = self._chegadas.pop(caminho, None)
             partiu = self._partidas.pop(caminho, None)
@@ -504,17 +439,12 @@ class Comparador:
         return quando is not None and -1.0 <= self._agora() - quando <= janela
 
     def _motivo_da_queda(self, caminho: str) -> str:
-        """``queda_usb`` quando o vigia viu a porta cair e voltar até :data:`PRAZO_DA_QUEDA_S`."""
         if self._queda_da_porta is None:
             return ""
         em = self._queda_da_porta(caminho)
         return MOTIVO_QUEDA_USB if self._dentro(em, PRAZO_DA_QUEDA_S) else ""
 
     def _motivo_da_volta(self, caminho: str) -> str:
-        """``reset_usb`` quando o kernel resetou esta porta até :data:`JANELA_DO_RESET_S` antes.
-
-        Sem reset, ``queda_usb`` quando a porta caiu e voltou (:meth:`_motivo_da_queda`).
-        """
         if self._reset_da_porta is not None and self._dentro(
             self._reset_da_porta(caminho), JANELA_DO_RESET_S
         ):
@@ -581,7 +511,6 @@ class Comparador:
         return eventos
 
     def conferir_ausentes(self) -> list[tuple[str, Foto]]:
-        """Uma vez por boot, :data:`AUSENTE_DEPOIS_DE_S` depois da subida."""
         if self._ausentes_conferidos or self._relogio() - self._subiu_em < AUSENTE_DEPOIS_DE_S:
             return []
         self._ausentes_conferidos = True
@@ -642,12 +571,6 @@ __all__ = [
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """``reset|queda --quando <hora do kernel> --mensagem <texto>``: grava no diário.
-
-    Sai com 0 quando a linha entrou, 3 quando a mensagem não é um reset (ou uma queda) ou a linha
-    já estava lá, 4 quando a hora do kernel não se lê (a linha não entrou, e o vigia diz isso) e 1
-    quando o censo ou o diário falharam.
-    """
     parser = argparse.ArgumentParser(prog="diario_do_usb")
     sub = parser.add_subparsers(dest="comando", required=True)
     leitores = {"reset": ler_o_reset, "queda": ler_a_queda}

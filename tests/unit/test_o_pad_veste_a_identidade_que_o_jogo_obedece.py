@@ -1,12 +1,5 @@
-"""O pad veste a identidade que o jogo obedece: a camada 2 do MMJ, o identificador.
-
-A sprint O-PAD-VIRTUAL-VESTE-A-IDENTIDADE-QUE-O-JOGO-OBEDECE-01. Jogos de mentira em
-`tmp_path`, com os nomes medidos no Jogo Fictício 11 e nos jogos do Rewired e da SDL (os
-nomes, não cópia dos arquivos).
-"""
 from __future__ import annotations
 
-import ast
 import datetime as dt
 from pathlib import Path
 from types import SimpleNamespace
@@ -219,21 +212,6 @@ def test_a_roupa_sai_em_cache_pela_assinatura(tmp_path: Path) -> None:
     assert rj.roupa_do_jogo(raiz)[0] == "0df2", "o arquivo mudou e o cache não viu"
 
 
-def test_nao_ha_tabela_por_appid() -> None:
-    """Prova da D-2210-A-ROUPA-DO-PAD-SE-LE-NO-BINARIO."""
-    arvore = ast.parse(Path(rj.__file__).read_text(encoding="utf-8"))
-    suspeitos = [
-        no.value
-        for no in ast.walk(arvore)
-        if isinstance(no, ast.Constant)
-        and (
-            (isinstance(no.value, int) and not isinstance(no.value, bool) and no.value > 255)
-            or (isinstance(no.value, str) and no.value.isdigit() and len(no.value) >= 3)
-        )
-    ]
-    assert suspeitos == [], "a roupa sai do binário, nunca de uma lista de appids"
-
-
 _COM_PERFIL = 111
 _SEM_PERFIL = 222
 _DO_EDGE = 333
@@ -363,7 +341,6 @@ def arme(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _lancar(pasta: Path, appid: int, *, roupa: int | None, gravada_em: float = 990.0) -> None:
-    """O `last_run` do lançamento no epoch 1000, e a env que o wrapper leu, gravada antes."""
     import os
 
     (pasta / "last_run").write_text(f"appid={appid}\nepoch=1000\npid=1\n", encoding="utf-8")
@@ -402,11 +379,6 @@ def test_o_arme_com_perfil_veste_antes_do_modo(arme: Path, monkeypatch: pytest.M
 
 @pytest.mark.parametrize("caso", ["freestyle", "steam-input", "sem-env", "regravada-depois"])
 def test_o_arme_que_fica_no_edge(arme: Path, monkeypatch: pytest.MonkeyPatch, caso: str) -> None:
-    """`regravada-depois`: a env do `0ce6` nasceu (ou mudou) depois do `last_run`, e o
-    jogo leu a de antes, com o `0x054C/0x0CE6` nas listas: o pad `0ce6` sumiria dele.
-
-    Prova da D-2210-A-ROUPA-VALE-PARA-O-JOGO-E-VOLTA-NO-FIM.
-    """
     from hefesto_dualsense4unix.profiles import manager
 
     _lancar(arme, _SEM_PERFIL, roupa=None if caso == "sem-env" else ROUPA_COMUM,

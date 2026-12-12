@@ -1,10 +1,3 @@
-"""O ``/sys`` de mentira da cadeia USB, montado numa pasta com links de verdade.
-
-A forma é a de ``barramento.json``; o teste muda os nós (tira, põe, troca a velocidade ou o
-``devnum``) e monta de novo. A base do sistema entra por :meth:`SysDeMentira.base`, o dublê da
-libudev.
-"""
-
 from __future__ import annotations
 
 import copy
@@ -23,13 +16,10 @@ _PORTA = re.compile(r"^(.+)-port[0-9]+$")
 
 
 def carregar() -> dict[str, Any]:
-    """Os dados da forma medida, numa cópia que o teste pode mudar."""
     return copy.deepcopy(json.loads(DADOS.read_text(encoding="utf-8")))
 
 
 class SysDeMentira:
-    """Um ``/sys/bus/usb/devices`` numa pasta temporária."""
-
     def __init__(self, raiz: Path, dados: dict[str, Any] | None = None) -> None:
         self.raiz = raiz
         self.dados = carregar() if dados is None else dados
@@ -54,7 +44,6 @@ class SysDeMentira:
         return self.dados["nos"]  # type: ignore[no-any-return]
 
     def caminho(self, nome: str) -> Path:
-        """A pasta real de um nó: ``usb3/3-1/3-1.4``."""
         partes: list[str] = []
         atual = nome
         while atual:
@@ -63,7 +52,6 @@ class SysDeMentira:
         return self.aparelhos.joinpath(*partes)
 
     def tirar(self, nome: str) -> None:
-        """O nó e tudo o que pendura nele saem do barramento."""
         for filho in [n for n, no in self.nos.items() if no["pai"] == nome]:
             self.tirar(filho)
         self.nos.pop(nome, None)
@@ -78,17 +66,9 @@ class SysDeMentira:
         self.montar()
 
     def base(self, syspath: str, propriedade: str) -> str | None:
-        """O dublê da libudev: a linha da base pelo nome do nó."""
         return self.dados["base"].get(Path(syspath).name, {}).get(propriedade)  # type: ignore[no-any-return]
 
     def montar(self) -> None:
-        """Monta a forma numa geração nova e troca o barramento para a geração de uma vez.
-
-        O ouvido relê numa thread enquanto o caso muda o ``/sys``. Apagar e refazer no lugar
-        abria uma janela sem aparelho nenhum, e a releitura que caía na janela registrava todos como
-        «saiu»; no ``/sys`` de verdade cada aparelho sai sozinho. A troca é o ``rename`` de um
-        link, e a geração velha fica no disco para quem ainda a lê.
-        """
         self._geracao += 1
         barramento = self._base / "bus" / "usb" / "devices"
         barramento.mkdir(parents=True)
@@ -132,7 +112,6 @@ class SysDeMentira:
         os.replace(ponteiro, self.barramento)
 
     def fontes(self) -> dict[str, Any]:
-        """Os argumentos de ``ler_o_barramento`` para este ``/sys``."""
         return {"raiz_usb": str(self.barramento), "base": self.base}
 
 

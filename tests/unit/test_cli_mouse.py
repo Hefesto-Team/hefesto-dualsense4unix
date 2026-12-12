@@ -1,4 +1,3 @@
-"""Testes dos subcomandos `hefesto-dualsense4unix mouse on/off/status` (FEAT-CLI-PARITY-01)."""
 from __future__ import annotations
 
 import json
@@ -15,7 +14,6 @@ runner = CliRunner()
 
 @pytest.fixture
 def mock_ipc(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """Mocka `_run_call` com um registro mutável e uma resposta configurável."""
     registry: dict[str, Any] = {"calls": [], "response": {"status": "ok"}, "raise": None}
 
     def fake_run_call(
@@ -95,7 +93,6 @@ def test_mouse_status_json(mock_ipc: dict[str, Any]) -> None:
 
 
 def test_mouse_status_daemon_antigo_sem_bloco(mock_ipc: dict[str, Any]) -> None:
-    """Daemon pré-paridade: state_full não retorna `mouse_emulation`."""
     mock_ipc["response"] = {"connected": True}
     result = runner.invoke(app, ["mouse", "status"])
     assert result.exit_code == 1

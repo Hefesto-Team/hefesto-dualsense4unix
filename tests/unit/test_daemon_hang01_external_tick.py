@@ -1,4 +1,3 @@
-"""HANG-01 (Sprint 2026-07-19) — o poll loop nunca mais morre por um tick"""
 from __future__ import annotations
 
 import asyncio
@@ -18,7 +17,6 @@ from hefesto_dualsense4unix.testing import FakeController
 async def _aguardar_condicao(
     predicate: Callable[[], bool], *, timeout: float = 5.0, passo: float = 0.02
 ) -> bool:
-    """Poll leve até `predicate()` ficar True ou `timeout` esgotar."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     while loop.time() < deadline:
@@ -29,7 +27,6 @@ async def _aguardar_condicao(
 
 
 def _daemon_hermetico() -> Daemon:
-    """Daemon mínimo com os 2 executores reais (p/ `_run_blocking` e"""
     daemon = Daemon(
         controller=FakeController(transport="usb"),
         config=DaemonConfig(ipc_enabled=False, udp_enabled=False),
@@ -42,8 +39,6 @@ def _daemon_hermetico() -> Daemon:
 
 
 class _FakeSyncTravado:
-    """`tick()` bloqueia no `threading.Event` até alguém liberar — simula a"""
-
     def __init__(self, gate: threading.Event) -> None:
         self._gate = gate
         self.chamadas = 0
@@ -54,7 +49,6 @@ class _FakeSyncTravado:
 
 
 async def test_schedule_nunca_aguarda_tick_travado_e_pula_com_guard_de_reentrancia() -> None:
-    """FALHA-SEM: o `await self._sync_external_leds()` inline do HEAD 27b51d5"""
     gate = threading.Event()
     daemon = _daemon_hermetico()
     fake_sync = _FakeSyncTravado(gate)
@@ -86,7 +80,6 @@ async def test_schedule_nunca_aguarda_tick_travado_e_pula_com_guard_de_reentranc
 async def test_dois_timeouts_consecutivos_degradam_e_travam_o_agendamento(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """2 timeouts seguidos (`EXTERNAL_TICK_TIMEOUT_SEC` encurtado p/ o teste)"""
     monkeypatch.setattr(lifecycle_mod, "EXTERNAL_TICK_TIMEOUT_SEC", 0.05)
     spy = MagicMock()
     monkeypatch.setattr(lifecycle_mod, "logger", spy)
@@ -133,7 +126,6 @@ async def test_dois_timeouts_consecutivos_degradam_e_travam_o_agendamento(
 
 
 async def test_tick_que_termina_a_tempo_zera_o_contador_de_timeouts() -> None:
-    """Um tick saudável (não trava) zera `_external_tick_timeouts` — o"""
     daemon = _daemon_hermetico()
     daemon._external_tick_timeouts = 1
 
@@ -159,7 +151,6 @@ async def test_tick_que_termina_a_tempo_zera_o_contador_de_timeouts() -> None:
 async def test_poll_loop_de_verdade_sobrevive_ao_tick_de_externos_pendurado(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Integração fim-a-fim com `Daemon.run()`: o tick de externos trava para"""
     from hefesto_dualsense4unix.core.controller import ControllerState
 
     monkeypatch.setattr(lifecycle_mod, "EXTERNAL_TICK_TIMEOUT_SEC", 0.3)
@@ -212,7 +203,6 @@ async def test_poll_loop_de_verdade_sobrevive_ao_tick_de_externos_pendurado(
 
 
 async def test_pool_do_tick_de_externos_e_isolado_do_pool_do_poll_loop() -> None:
-    """Regressão do achado pós-auditoria (20/07): a 1ª versão do HANG-01"""
     daemon = Daemon(
         controller=FakeController(transport="usb"),
         config=DaemonConfig(ipc_enabled=False, udp_enabled=False),
@@ -234,7 +224,6 @@ async def test_pool_do_tick_de_externos_e_isolado_do_pool_do_poll_loop() -> None
 async def test_dois_timeouts_consecutivos_do_tick_nao_penduram_read_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Integração fim-a-fim: PIOR CASO do achado pós-auditoria — os 2"""
     from hefesto_dualsense4unix.core.controller import ControllerState
 
     monkeypatch.setattr(lifecycle_mod, "EXTERNAL_TICK_TIMEOUT_SEC", 0.1)
@@ -290,7 +279,6 @@ async def test_dois_timeouts_consecutivos_do_tick_nao_penduram_read_state(
 
 
 def test_schedule_e_noop_sem_fiacao_dos_externos() -> None:
-    """Sem `_external_led_sync` (backend fake/hermético), agendar é no-op —"""
     daemon = Daemon(
         controller=FakeController(transport="usb"),
         config=DaemonConfig(ipc_enabled=False, udp_enabled=False),

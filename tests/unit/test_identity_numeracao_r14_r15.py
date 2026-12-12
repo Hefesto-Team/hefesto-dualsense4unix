@@ -1,24 +1,3 @@
-"""R-14 + R-15 (auditoria 23/07) — numeração honesta de controle.
-
-Defeito que estes casos fecham: apareciam dois 'player 2' e
-dois 'player 1' em vez de 1-2-3-4.
-
-R-14 — ``auto_player_colors`` acoplava TRÊS coisas num flag só (cor,
-numeração e os externos), e a GUI o desligava por engano num clique de cor
-com alvo "Todos", persistindo isso no perfil. Aqui: os dois eixos do
-automático são independentes, a ATRIBUIÇÃO de slot nunca depende de flag, e
-a aba Lightbar deixa de derrubar o automático quando sabe quem está
-conectado (escreve override por-MAC, que vence a camada automática — D5).
-
-R-15 — a expiração de slot era assimétrica (só o lado DualSense) e o
-"Renumerar agora" compactava incluindo RESERVAS OFFLINE, virando no-op com
-toast de sucesso. Aqui: os conectados descem para 1..N, a reserva vai para o
-fim sem ser dropada, e o relatório traz só o que mudou.
-
-Herméticos: ``config_dir`` monkeypatchado e ``boot_id`` fixo nos dois
-registros; MACs sempre na faixa forjada ``aa:bb:cc:*`` (teste-guarda de
-anonimato).
-"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -92,13 +71,6 @@ class TestRenumerarNaoPresoNaReservaOffline:
     async def test_conectados_descem_para_1_a_n_e_reserva_vai_para_o_fim(
         self, isolated_config: Path
     ) -> None:
-        """Cenário medido: 8BitDo DESLIGADO segurando o slot 1; os dois
-        DualSense conectados em 2 e 3.
-
-        Falha-sem: a compactação ordenava o mapa INTEIRO por slot, então o
-        8BitDo offline continuava no 1 e os conectados continuavam em 2 e 3 —
-        um no-op perfeito que ainda respondia "3 controle(s) renumerado(s)".
-        """
         ds = ControllerIdentityRegistry()
         ds._ordem[UNIQ_BRANCO] = 2
         ds._ordem[UNIQ_ROXO] = 3
@@ -122,7 +94,6 @@ class TestRenumerarNaoPresoNaReservaOffline:
 
     @pytest.mark.asyncio
     async def test_ja_compacto_responde_vazio(self, isolated_config: Path) -> None:
-        """Numeração já compacta = nenhum controle renumerado."""
         ds = ControllerIdentityRegistry()
         ds.slot_for(UNIQ_BRANCO)
         ds.slot_for(UNIQ_ROXO)
@@ -136,7 +107,6 @@ class TestRenumerarNaoPresoNaReservaOffline:
     async def test_registro_sem_snapshot_connected_degrada(
         self, isolated_config: Path
     ) -> None:
-        """Dublê antigo (sem ``snapshot_connected``) não quebra o handler:"""
 
         class _RegistroAntigo:
             def __init__(self) -> None:
@@ -159,7 +129,6 @@ class TestSnapshotConnected:
     def test_dualsense_e_externos_expoem_os_conectados(
         self, isolated_config: Path
     ) -> None:
-        """R-15: o ``_connected`` dos dois registros era escrito e NUNCA lido."""
         ds = ControllerIdentityRegistry()
         ds.slot_for(UNIQ_BRANCO)
         ds.slot_for(UNIQ_ROXO)
@@ -180,13 +149,6 @@ class TestNumeracaoGlobalComAutoDesligado:
     def test_dualsense_ganha_slot_com_a_cor_desligada(
         self, isolated_config: Path
     ) -> None:
-        """Regressão da colisão 8BitDo contra DualSense com ``fps.json`` ativo.
-
-        Falha-sem: com ``auto_player_colors:false`` o provider devolvia None
-        ANTES de atribuir, o registro DualSense ficava vazio, o piso dos
-        externos (``_ds_reserve``) lia 0 e o 8BitDo reivindicava o slot 1 —
-        que o DualSense também exibiria assim que o flag voltasse.
-        """
         ds = ControllerIdentityRegistry()
         ds.configure(enabled=False)
         provider = id_mod.make_auto_output_provider(ds)

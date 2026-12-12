@@ -1,20 +1,3 @@
-"""Instalar, atualizar, ligar, desligar e remover uma modificação.
-
-Os três lugares de uma modificação (``utils/xdg_paths.py``):
-
-* o código, em ``~/.local/share/hefesto-dualsense4unix/mods/<id>/``;
-* os dados, em ``~/.local/state/hefesto-dualsense4unix/mods/<id>/``;
-* a linha da extensão no registro, ``~/.config/hefesto-dualsense4unix/mods.json``.
-
-O registro é a única fonte do que está instalado e ligado: a linha de comando
-o escreve, e o supervisor do serviço o lê e obedece (abre o que está ligado,
-para o que não está). O commit instalado é a identidade de uma modificação.
-
-«Oficial» é só a tag assinada que o ``git verify-tag`` confere contra
-:data:`CHAVES_OFICIAIS`, as chaves que o produto carrega; o endereço sozinho
-não basta. Tudo o mais que vem de git é «comunidade», e o que vem de uma
-pasta é «local».
-"""
 from __future__ import annotations
 
 import contextlib
@@ -85,13 +68,6 @@ _PASTAS_DO_PIP = frozenset({"site-packages", "dist-packages"})
 
 
 def bases_do_pacote(pacote: Path = PACOTE) -> tuple[Path, ...]:
-    """Onde o pacote que roda, ou o sistema, pôs os arquivos dele; nunca a pasta de dados.
-
-    A raiz do checkout em que o código mora (``<raiz>/src/<pacote>``), o ``share`` do prefixo
-    em que ele se instalou (``<prefixo>/lib/pythonX.Y/site-packages/<pacote>``, onde o wheel põe
-    o ``shared-data``) e os ``share`` do sistema. A pasta de dados de quem usa guarda o código
-    das extensões, ao alcance do ``preparar`` de cada uma.
-    """
     casa = pacote.parent
     proprias = ([casa.parent] if casa.name == "src" else
                 [pacote.parents[3] / "share" / NOME_NO_SHARE] if casa.name in _PASTAS_DO_PIP
@@ -101,10 +77,6 @@ def bases_do_pacote(pacote: Path = PACOTE) -> tuple[Path, ...]:
 
 def chaves_da_lista(relativo: str = LISTA_DE_QUEM_ASSINA,
                     pacote: Path = PACOTE) -> tuple[str, ...]:
-    """As linhas do ``allowed_signers`` que o pacote carrega (:func:`bases_do_pacote`).
-
-    Sem a lista, nenhuma chave confere: a recusa vai ao diário, e nada se procura fora do pacote.
-    """
     bases = bases_do_pacote(pacote)
     caminho = next((b / relativo for b in bases if (b / relativo).is_file()), None)
     texto = ""
@@ -160,25 +132,18 @@ _DA_SESSAO_NO_PREPARO = (
 
 
 class InstalacaoRecusadaError(Exception):
-    """O gesto não pôde ser feito; ``frase`` é a linha que a pessoa lê."""
-
     def __init__(self, frase: str) -> None:
         super().__init__(frase)
         self.frase = frase
 
 
 class SemRespostaDoGitError(InstalacaoRecusadaError):
-    """O endereço não respondeu ao ``ls-remote`` (sem rede, endereço que sumiu): não é recusa da
-    versão, e quem tenta de novo depois a registra à parte. ``motivo`` é o que o git disse."""
-
     def __init__(self, frase: str, motivo: str) -> None:
         super().__init__(frase)
         self.motivo = motivo
 
 
 class VersaoRecusadaError(InstalacaoRecusadaError):
-    """O commit baixado traz manifesto ou lançador que não servem: recusa igual em toda volta."""
-
     def __init__(self, frase: str, commit: str, versao: str = "", pedido: str = "") -> None:
         super().__init__(frase)
         self.commit = commit
@@ -193,22 +158,12 @@ class VersaoRecusadaError(InstalacaoRecusadaError):
 
 
 class AvisoParaVerError(InstalacaoRecusadaError):
-    """O manifesto traz um ``aviso`` que quem instala ainda não viu: nada se gravou.
-
-    Quem chama mostra ``aviso`` e repete o gesto com ``aviso_visto=aviso``.
-    """
-
     def __init__(self, nome: str, aviso: str) -> None:
         super().__init__(f"«{nome}» avisa: {aviso}")
         self.aviso = aviso
 
 
 def tirar_da_caixa(alvo: Path) -> None:
-    """Apaga ``alvo`` da pasta que a caixa escreve, sem seguir link.
-
-    A pasta plantada muda de nome antes: a caixa pode ter fechado a pasta ou seguir escrevendo, e
-    o que não se apagar fica fora do caminho.
-    """
     try:
         alvo.unlink(missing_ok=True)
     except IsADirectoryError:
@@ -220,11 +175,6 @@ def tirar_da_caixa(alvo: Path) -> None:
 
 
 def gravar_na_caixa(destino: Path, dados: bytes, frase: str) -> None:
-    """Grava em ``destino`` (pasta nova em ``0700``): arquivo novo e ``rename``, em ``0600``.
-
-    Quem lê nunca vê a metade. O ``rename`` troca o link e o FIFO sem abri-los, e a pasta plantada
-    sai antes dele. O que não grava é a recusa ``frase``, com a causa do sistema.
-    """
     try:
         destino.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         fd, nome = tempfile.mkstemp(prefix=".gravando-", dir=destino.parent)
@@ -245,13 +195,10 @@ def gravar_na_caixa(destino: Path, dados: bytes, frase: str) -> None:
 
 
 def aviso_por_ver(entrada: Entrada, manifesto: Manifesto) -> str:
-    """O ``aviso`` do manifesto que esta instalação ainda não aceitou; vazio quando não há."""
     return manifesto.aviso if manifesto.aviso and manifesto.aviso != entrada.aviso_aceito else ""
 
 
 def o_que_a_atualizacao_espera(entrada: Entrada, manifesto: Manifesto) -> list[str]:
-    """O que a atualização da extensão que estava ligada espera o «sim» para ligar de novo, em
-    frases: o aviso novo e o que cada permissão nova deixa; vazio quando nada espera."""
     if entrada.ligada or not entrada.espera_o_sim:
         return []
     novas = permissoes_novas(aceitos_de(entrada), pedidos_do_sim(manifesto))
@@ -261,8 +208,6 @@ def o_que_a_atualizacao_espera(entrada: Entrada, manifesto: Manifesto) -> list[s
 
 @dataclass(frozen=True)
 class Lugares:
-    """Os três lugares de toda modificação, e o estado vivo que o serviço escreve."""
-
     codigo: Path
     dados: Path
     registro: Path
@@ -279,24 +224,17 @@ class Lugares:
 
     @property
     def da_pessoa(self) -> Path:
-        """O que é da pessoa em cada extensão, ao lado do registro
-        (:func:`xdg_paths.mods_da_pessoa_dir`): a caixa recebe a pasta só de leitura."""
         return self.registro.with_name(xdg_paths.mods_da_pessoa_dir().name)
 
     @property
     def diario_dos_gestos(self) -> Path:
-        """O diário dos gestos que mudam o lar, ao lado da pasta dos dados."""
         return self.dados.parent / DIARIO_DOS_GESTOS
 
     def pasta_do_diario(self, mod_id: str) -> Path:
-        """A pasta do supervisor para o diário de ``mod_id``: a caixa só monta ``<dados>/<id>``."""
         return self.dados / PASTA_DOS_DIARIOS / mod_id
 
 
 class Aceite(BaseModel):
-    """O aceite de uma versão (endereço, ``ref``, permissões, aparelhos, alcances, aviso, preparo),
-    que a volta para a guardada devolve; ``origem`` e ``endereco`` vazios não mudam nada."""
-
     model_config = ConfigDict(extra="ignore")
 
     origem: Origem | None = None
@@ -311,8 +249,6 @@ class Aceite(BaseModel):
 
 
 class Entrada(BaseModel):
-    """A linha de uma modificação no registro."""
-
     model_config = ConfigDict(extra="ignore")
 
     id: str
@@ -351,8 +287,6 @@ class Entrada(BaseModel):
 
 @dataclass(frozen=True)
 class Resultado:
-    """O que a instalação ou a atualização fez."""
-
     entrada: Entrada
     manifesto: Manifesto
     permissoes_novas: list[str]
@@ -367,18 +301,11 @@ def _conferir_id(mod_id: str) -> str:
 
 
 def aceitos_de(entrada: Entrada) -> list[str]:
-    """O «sim» gravado na forma de :func:`pedidos_do_sim`: as permissões, os aparelhos e os
-    alcances."""
     return aceitos_do_sim(entrada.permissoes_aceitas, entrada.aparelhos_aceitos,
                           entrada.alcances_aceitos)
 
 
 def migrar_os_aparelhos(lg: Lugares, registro: dict[str, Entrada]) -> list[str]:
-    """O «sim» de ``aparelhos`` gravado antes dos aparelhos aceitos ganha, uma vez só, os aparelhos
-    do manifesto instalado agora; devolve os ids que migraram (gravar é de quem chama).
-
-    Sem o «sim» de ``aparelhos``, a lista nasce vazia; o manifesto que não se lê não dá nenhum.
-    """
     migradas: list[str] = []
     for mod_id, entrada in registro.items():
         if entrada.aparelhos_aceitos is not None:
@@ -393,9 +320,6 @@ def migrar_os_aparelhos(lg: Lugares, registro: dict[str, Entrada]) -> list[str]:
 
 
 def migrar_os_alcances(lg: Lugares, registro: dict[str, Entrada]) -> list[str]:
-    """O «sim» gravado antes dos alcances aceitos ganha, uma vez só, os alcances do manifesto
-    instalado agora (:func:`alcances_do_sim`); devolve os ids que migraram (gravar é de quem
-    chama). O manifesto que não se lê não dá nenhum."""
     migradas: list[str] = []
     for mod_id, entrada in registro.items():
         if entrada.alcances_aceitos is not None:
@@ -409,21 +333,11 @@ def migrar_os_alcances(lg: Lugares, registro: dict[str, Entrada]) -> list[str]:
 
 
 def pasta_da_pessoa(mod_id: str, lugares: Lugares) -> Path:
-    """A pasta do que é da pessoa em ``mod_id``, depois da mudança única de ``<dados>``
-    (:func:`migrar_o_que_e_da_pessoa`)."""
     migrar_o_que_e_da_pessoa(lugares)
     return lugares.da_pessoa / mod_id
 
 
 def migrar_o_que_e_da_pessoa(lg: Lugares) -> list[str]:
-    """Uma vez só, o que era da pessoa em ``<dados>/<id>`` vai para :attr:`Lugares.da_pessoa`.
-
-    Vai o ``opcoes.json`` de cada extensão instalada que ainda não tem o seu. O ``meu.css`` e os
-    importados vão só da extensão que nunca escreveu na pasta (:func:`_escreveu_nos_dados`); na
-    que escreveu, a opção ``css`` e as ``importar`` voltam ao padrão (desligada, vazia). A
-    extensão cujo manifesto não se lê não leva nada. A marca fica no fim; o que não grava tenta
-    de novo na próxima vez. Devolve os ids que mudaram.
-    """
     marca = lg.da_pessoa / MARCA_DA_MUDANCA_DA_PESSOA
     if os.path.lexists(marca):
         return []
@@ -444,9 +358,6 @@ def migrar_o_que_e_da_pessoa(lg: Lugares) -> list[str]:
 
 def _escreveu_nos_dados(lg: Lugares, mod_id: str, manifesto: Manifesto,
                         entrada: Entrada) -> bool:
-    """A extensão que escreveu, ou pode ter escrito, em ``<dados>/<id>``: com ``processo`` ou
-    ``preparar`` no manifesto de agora, com preparo aceito ou com a marca ``ja_teve_processo`` no
-    registro, ou cuja versão anterior guardada trazia um dos dois (ou não se lê)."""
     if manifesto.processo is not None or manifesto.preparar is not None \
             or entrada.preparo_aceito or entrada.ja_teve_processo:
         return True
@@ -522,11 +433,6 @@ def _linhas_de(caminho: Path) -> list[Any]:
 
 
 def _ler_as_linhas(caminho: Path) -> tuple[list[Any], bool]:
-    """As linhas cruas do registro e se vieram da cópia ``.antes``.
-
-    Sem arquivo, nenhuma. O arquivo que não se lê (truncado, quebrado) cai para a cópia e avisa
-    no diário; sem cópia que se leia, é a recusa de sempre.
-    """
     try:
         return _linhas_de(caminho), False
     except FileNotFoundError:
@@ -542,7 +448,6 @@ def _ler_as_linhas(caminho: Path) -> tuple[list[Any], bool]:
 
 
 def _separar(linhas: Sequence[Any]) -> tuple[dict[str, Entrada], list[Any]]:
-    """As entradas que este Hefesto valida, por id, e as outras linhas como vieram."""
     registro: dict[str, Entrada] = {}
     estranhas: list[Any] = []
     for linha in linhas:
@@ -559,13 +464,11 @@ def _separar(linhas: Sequence[Any]) -> tuple[dict[str, Entrada], list[Any]]:
 
 
 def ler_registro(caminho: Path) -> dict[str, Entrada]:
-    """As modificações instaladas, por id. Sem arquivo, nenhuma; arquivo quebrado, a cópia."""
     return _separar(_ler_as_linhas(caminho)[0])[0]
 
 
 @contextlib.contextmanager
 def _a_trava_do_registro(caminho: Path) -> Iterator[None]:
-    """O ``flock`` exclusivo do registro, num arquivo ao lado: vale entre processos e threads."""
     if getattr(_NA_TRAVA, "dentro", False):
         raise RuntimeError("A mudança do registro não pode abrir outra mudança do registro.")
     caminho.parent.mkdir(parents=True, exist_ok=True)
@@ -592,7 +495,6 @@ def _sincronizar_a_pasta(pasta: Path) -> None:
 
 
 def _gravar_firme(destino: Path, dados: bytes) -> None:
-    """Arquivo novo, ``fsync`` dele, ``rename`` e ``fsync`` da pasta, em ``0600``."""
     fd, nome = tempfile.mkstemp(prefix=".mods-", suffix=".json", dir=destino.parent)
     try:
         with os.fdopen(fd, "wb") as arquivo:
@@ -609,7 +511,6 @@ def _gravar_firme(destino: Path, dados: bytes) -> None:
 
 
 def _guardar_a_copia(caminho: Path) -> None:
-    """O registro de agora, se ele se lê, vira o ``.antes``: o quebrado nunca o substitui."""
     try:
         atual = caminho.read_bytes()
         json.loads(atual.decode("utf-8"))
@@ -624,7 +525,6 @@ def _guardar_a_copia(caminho: Path) -> None:
 
 def _escrever_o_registro(caminho: Path, registro: dict[str, Entrada],
                          estranhas: Sequence[Any]) -> None:
-    """Grava o registro inteiro com as linhas estranhas como vieram, guardando o anterior."""
     caminho.parent.mkdir(parents=True, exist_ok=True)
     corpo = {
         "forma": 1,
@@ -636,14 +536,6 @@ def _escrever_o_registro(caminho: Path, registro: dict[str, Entrada],
 
 
 def mudar_o_registro(lugares: Lugares, mudanca: Callable[[dict[str, Entrada]], _T]) -> _T:
-    """Muda o registro sob o ``flock``: relê, aplica ``mudanca`` e grava, só se algo mudou.
-
-    ``mudanca`` recebe o registro lido AGORA e o muda no lugar, só na entrada do gesto: o que
-    outro processo gravou desde que o gesto começou fica. O valor que ``mudanca`` devolve é
-    devolvido; se a mudança levanta, nada se grava. As linhas que este Hefesto não valida voltam ao
-    arquivo como vieram. O preparo e o resto que demora ficam FORA daqui, e ``mudanca`` não abre
-    outra mudança.
-    """
     caminho = lugares.registro
     with _a_trava_do_registro(caminho):
         linhas, da_copia = _ler_as_linhas(caminho)
@@ -656,11 +548,6 @@ def mudar_o_registro(lugares: Lugares, mudanca: Callable[[dict[str, Entrada]], _
 
 
 def gravar_registro(caminho: Path, registro: dict[str, Entrada]) -> None:
-    """Grava o registro inteiro que o chamador montou, sob o mesmo ``flock``, com ``fsync``.
-
-    Quem lê e muda uma entrada usa :func:`mudar_o_registro`: este grava o que recebe, e uma
-    leitura velha apagaria o que outro gravou no meio.
-    """
     with _a_trava_do_registro(caminho):
         try:
             estranhas = _separar(_ler_as_linhas(caminho)[0])[1]
@@ -671,16 +558,6 @@ def gravar_registro(caminho: Path, registro: dict[str, Entrada]) -> None:
 
 def anotar_o_gesto(lg: Lugares, verbo: str, ids: Sequence[str], *,
                    tocados: Sequence[Path] | None = None, por: str = "") -> None:
-    """Uma linha ``[gesto]`` com os caminhos que o gesto vai tocar, antes de tocá-los.
-
-    O canário da suíte lê o diário do lar de verdade e reconhece por essa linha a escrita de
-    quem usa. Sem ``tocados``, os caminhos são o código e os dados de cada id e o registro (com a
-    cópia ``.antes`` e a trava ``.trava`` ao lado dele), mais a guarda da versão de antes quando
-    o gesto é atualizar ou a guarda já existe; com ele, só os que o gesto toca (e, se o registro
-    é um deles, a cópia e a trava dele). ``por`` é onde quem usa fez o gesto (uma chave de
-    :data:`ONDE_DO_GESTO`), anotado depois dos ids. A volta passa do teto para o ``.1``; o
-    diário que não abre nunca barra o gesto.
-    """
     if tocados is None:
         caminhos = []
         for mod_id in ids:
@@ -730,14 +607,11 @@ ONDE_DO_GESTO: dict[str, str] = {
 
 
 class LinhaDoDiario(NamedTuple):
-    """Uma linha do diário de uma extensão: a hora (``dd/mm HH:MM``) e o que se registrou."""
-
     hora: str
     texto: str
 
 
 def _linhas_do_fim(caminho: Path) -> list[str]:
-    """As linhas inteiras do fim do arquivo; vazio quando ele não abre."""
     try:
         with open(caminho, "rb", opener=abrir_sem_seguir) as arquivo:
             tamanho = arquivo.seek(0, os.SEEK_END)
@@ -750,7 +624,6 @@ def _linhas_do_fim(caminho: Path) -> list[str]:
 
 
 def _com_a_hora(linhas: Sequence[str]) -> list[tuple[str, str]]:
-    """(hora ordenável, texto); a linha sem hora (a continuação de uma pilha) herda a de cima."""
     saida: list[tuple[str, str]] = []
     hora = ""
     for linha in linhas:
@@ -764,7 +637,6 @@ def _com_a_hora(linhas: Sequence[str]) -> list[tuple[str, str]]:
 
 
 def _o_verbo_do_gesto(texto: str, mod_id: str) -> str:
-    """O verbo do ``[gesto] mod <verbo> <ids> → <caminhos>`` que toca ``mod_id``; vazio se outro."""
     partes = texto.partition("→")[0].split()
     if len(partes) < 4 or partes[:2] != ["[gesto]", "mod"] or mod_id not in partes[3:]:
         return ""
@@ -772,7 +644,6 @@ def _o_verbo_do_gesto(texto: str, mod_id: str) -> str:
 
 
 def _a_frase_do_gesto(texto: str, mod_id: str) -> str:
-    """O gesto que toca ``mod_id`` vira a frase do verbo, com onde quem usa o fez, se anotado."""
     verbo = _o_verbo_do_gesto(texto, mod_id)
     if not verbo:
         return ""
@@ -783,8 +654,6 @@ def _a_frase_do_gesto(texto: str, mod_id: str) -> str:
 
 
 def quando_foi_o_gesto(mod_id: str, verbo: str, *, lugares: Lugares | None = None) -> str:
-    """A hora (``dd/mm HH:MM``) do último gesto ``verbo`` que tocou ``mod_id`` no diário dos
-    gestos; vazio quando não há (o diário gira ao passar do teto)."""
     lg = lugares or Lugares.do_xdg()
     _conferir_id(mod_id)
     achada = ""
@@ -797,10 +666,6 @@ def quando_foi_o_gesto(mod_id: str, verbo: str, *, lugares: Lugares | None = Non
 def ler_o_diario_da_extensao(
     mod_id: str, *, lugares: Lugares | None = None, linhas: int = LINHAS_DO_DIARIO_DA_EXTENSAO,
 ) -> list[LinhaDoDiario]:
-    """As últimas ``linhas`` do que a extensão registrou, a mais nova primeiro: a saída do
-    processo da extensão (``diario.log``, que o supervisor escreve) e os gestos que a tocaram
-    (``gestos-das-extensoes.log``, com o verbo dito em frase). Sem máscara: quem mostra mascara.
-    Id que não é de extensão recusa; diário que não abre é diário vazio."""
     from hefesto_dualsense4unix.mods.supervisor import DIARIO_DA_MODIFICACAO
 
     lg = lugares or Lugares.do_xdg()
@@ -817,7 +682,6 @@ def ler_o_diario_da_extensao(
 
 
 def ler_estado(caminho: Path) -> dict[str, dict[str, Any]]:
-    """O estado vivo que o supervisor escreve; vazio sem serviço."""
     try:
         bruto = json.loads(caminho.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
@@ -828,8 +692,6 @@ def ler_estado(caminho: Path) -> dict[str, dict[str, Any]]:
 
 
 def _ambiente_do_git(extra: dict[str, str] | None = None) -> dict[str, str]:
-    """As credenciais que a máquina já tem, e nenhuma pergunta: sem terminal,
-    sem senha digitada. O Hefesto nunca guarda senha."""
     ambiente = dict(os.environ)
     ambiente["GIT_TERMINAL_PROMPT"] = "0"
     ambiente.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
@@ -886,9 +748,6 @@ _TRANSPORTE_DO_GIT = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*::")
 
 
 def conferir_a_cifra(endereco: str) -> None:
-    """Recusa com :data:`FRASE_SEM_CIFRA` o endereço que o git buscaria sem cifra ou por um
-    programa: passam só ``https://``, ssh (``ssh://`` e ``usuário@host:caminho``), ``file://`` e
-    o caminho de uma pasta."""
     esquema, separador, _ = endereco.partition("://")
     if _TRANSPORTE_DO_GIT.match(endereco) or (
             separador and esquema.lower() not in _ESQUEMAS_COM_CIFRA):
@@ -912,11 +771,6 @@ _CAUSAS_DO_GIT: tuple[tuple[tuple[str, ...], str], ...] = (
 
 
 def frase_da_recusa_do_git(erro: str, ref: str | None = None) -> str:
-    """A frase de quem usa para o erro do ``git clone``: a causa e o gesto, sem o inglês do git.
-
-    O trecho entre aspas sai antes da leitura, porque traz o endereço e o caminho, que
-    podem ter qualquer palavra.
-    """
     texto = re.sub(r"'[^'\n]*'", "", erro).lower()
     for marcas, frase in _CAUSAS_DO_GIT:
         if any(marca in texto for marca in marcas):
@@ -925,7 +779,6 @@ def frase_da_recusa_do_git(erro: str, ref: str | None = None) -> str:
 
 
 def _clonar(endereco: str, ref: str | None, destino: Path) -> str:
-    """``git clone --depth 1`` e o commit que ficou; recusa com a causa e o gesto."""
     args = ["clone", "--depth", "1", "--quiet"]
     if ref:
         args += ["--branch", ref]
@@ -943,26 +796,17 @@ def _clonar(endereco: str, ref: str | None, destino: Path) -> str:
 
 
 class RespostaDoRemoto(NamedTuple):
-    """O que o ``ls-remote`` disse: o ``commit`` (``None`` sem ele), se o endereço ``respondeu``
-    e o ``motivo`` de não haver commit (o que o git escreveu, ou a referência que não existe)."""
-
     commit: str | None
     respondeu: bool = True
     motivo: str = ""
 
 
 def _motivo_do_git(erro: str) -> str:
-    """O ``stderr`` do git sem o trecho entre aspas (traz o endereço), em uma linha curta."""
     linhas = [" ".join(re.sub(r"'[^'\n]*'", "", linha).split()) for linha in erro.splitlines()]
     return " / ".join(linha for linha in linhas if linha)[:200] or "o git saiu sem dizer o porquê"
 
 
 def perguntar_ao_remoto(endereco: str, ref: str | None) -> RespostaDoRemoto:
-    """O commit que o ``ref`` aponta no endereço (``HEAD`` sem ``ref``), sem baixar nada, e o
-    porquê de não haver: o endereço que não responde (sem rede, endereço que sumiu) traz o
-    ``stderr`` do git, e a referência que não existe traz a referência. Git que não roda ou
-    passa do prazo é recusa.
-    """
     conferir_a_cifra(endereco)
     padroes = (
         [f"refs/tags/{ref}", f"refs/tags/{ref}^{{}}", f"refs/heads/{ref}"] if ref else ["HEAD"]
@@ -996,7 +840,6 @@ def perguntar_ao_remoto(endereco: str, ref: str | None) -> RespostaDoRemoto:
 
 
 def origem_da_tag(pasta: Path, ref: str | None, chaves: Sequence[str]) -> Origem:
-    """«oficial» só com tag assinada por uma das ``chaves``, apontando para o HEAD."""
     if not ref or not chaves:
         return "comunidade"
     tipo = _git(["cat-file", "-t", f"refs/tags/{ref}"], cwd=pasta)
@@ -1010,7 +853,6 @@ def origem_da_tag(pasta: Path, ref: str | None, chaves: Sequence[str]) -> Origem
 
 
 def _assinado(pasta: Path, chaves: Sequence[str], verbo: str, alvo: str) -> bool:
-    """O ``git verify-tag`` ou ``verify-commit`` de ``alvo`` confere com uma das ``chaves``."""
     if not chaves or not alvo:
         return False
     with tempfile.TemporaryDirectory(prefix="hefesto-chaves-") as tmp:
@@ -1028,7 +870,6 @@ def _assinado(pasta: Path, chaves: Sequence[str], verbo: str, alvo: str) -> bool
 
 
 def _de_fabrica(entrada: Entrada) -> bool:
-    """A instalada é uma das que a lista de fábrica traz de um endereço."""
     from hefesto_dualsense4unix.mods import de_fabrica_por_endereco as fabrica
 
     try:
@@ -1051,10 +892,6 @@ def _commit_da_pasta(pasta: Path) -> str:
 
 
 def _quem_a_substituiu(lg: Lugares, registro: dict[str, Entrada], mod_id: str) -> list[Entrada]:
-    """As extensões instaladas cujo ``substitui`` nomeia ``mod_id``, na ordem do registro.
-
-    O manifesto instalado que não se lê não nomeia ninguém.
-    """
     achadas: list[Entrada] = []
     for outra_id, outra in registro.items():
         if outra_id == mod_id:
@@ -1066,9 +903,6 @@ def _quem_a_substituiu(lg: Lugares, registro: dict[str, Entrada], mod_id: str) -
 
 
 def _o_mesmo_endereco(entrada: Entrada, tipo: Origem, endereco: str) -> bool:
-    """A instalada veio do endereço de agora: a mesma pasta, letra por letra, ou o mesmo git
-    (``.git``, barra final e caixa não contam). É o que faz de uma instalação a volta de versão,
-    e não a de uma extensão que outra já substituiu."""
     from hefesto_dualsense4unix.mods import de_fabrica_por_endereco as fabrica
 
     if (entrada.origem == "local") != (tipo == "local"):
@@ -1079,13 +913,10 @@ def _o_mesmo_endereco(entrada: Entrada, tipo: Origem, endereco: str) -> bool:
 
 
 def nome_na_frase(mod_id: str, nome: str, nome_da_outra: str) -> str:
-    """Como a frase de substituição cita ``mod_id``: o id sem nome ou com o nome da outra."""
     return mod_id if not nome or nome == nome_da_outra else nome
 
 
 def _dados_da_que_sai(lg: Lugares, ids: Sequence[str]) -> list[str]:
-    """Os nomes de dados que as extensões ``ids``, as que saem numa volta de versão, declaram em
-    ``leva_dados``: a de antes não conhece a declaração, e o caminho vale ao contrário."""
     nomes: list[str] = []
     for mod_id in ids:
         with contextlib.suppress(ManifestoRecusadoError, OSError):
@@ -1096,10 +927,6 @@ def _dados_da_que_sai(lg: Lugares, ids: Sequence[str]) -> list[str]:
 
 
 def _conferir_o_lancador(manifesto: Manifesto, pasta: Path) -> None:
-    """O tipo, o bloco e a permissão ``lancador`` andam juntos, e o bloco passa no conferidor.
-
-    É o mesmo conferidor do censo da aba: o que ele recusaria calado recusa aqui, com a frase.
-    """
     tem_tipo, tem_bloco = "lancador" in manifesto.tipos, manifesto.lancador is not None
     if tem_tipo and not tem_bloco:
         raise InstalacaoRecusadaError(
@@ -1133,7 +960,6 @@ def _ambiente_do_preparo(lg: Lugares, mod_id: str) -> dict[str, str]:
 
 
 def _aparar_o_diario_do_preparo(diario: Path) -> None:
-    """Fica só o fim do diário, até o teto: o preparo que fala demais não enche o disco."""
     with contextlib.suppress(OSError), open(diario, "r+b", opener=abrir_sem_seguir) as arquivo:
         if arquivo.seek(0, os.SEEK_END) > TETO_DO_DIARIO_DO_PREPARO_BYTES:
             arquivo.seek(-TETO_DO_DIARIO_DO_PREPARO_BYTES, os.SEEK_END)
@@ -1144,7 +970,6 @@ def _aparar_o_diario_do_preparo(diario: Path) -> None:
 
 
 def _parar_o_preparo(processo: subprocess.Popen[bytes]) -> None:
-    """O ``SIGKILL`` ao grupo do preparo (o PID é o do ``Popen`` deste instalador) e a espera."""
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(processo.pid, signal.SIGKILL)
     processo.wait()
@@ -1154,14 +979,6 @@ def _rodar_fora_da_caixa(
     lg: Lugares, manifesto: Manifesto, declarado: list[str], *, o_que: str, arquivo_do_diario: str,
     herda_o_diario_velho: bool,
 ) -> str:
-    """Roda o comando que o manifesto declara (``preparar`` ou ``desfazer``) fora da caixa, como
-    quem usa: o motivo da falha, ou vazio.
-
-    Nunca como root. A pasta de trabalho é a do código, a entrada é vazia (sem terminal, vale o
-    padrão do comando) e a saída vai a ``arquivo_do_diario``, na pasta do diário: a caixa não
-    a alcança. Passado o prazo, o grupo de processos que o instalador abriu recebe o ``SIGKILL``,
-    pelo PID que ele mesmo guardou. ``o_que`` abre a frase («O preparo», «O desfazer»).
-    """
     from hefesto_dualsense4unix.mods.supervisor import (
         _mudar_o_diario_velho,
         _resolver_o_comando,
@@ -1215,7 +1032,6 @@ def _rodar_fora_da_caixa(
 
 
 def _preparar(lg: Lugares, manifesto: Manifesto) -> str:
-    """Roda o ``preparar``: o motivo da falha, ou vazio (:func:`_rodar_fora_da_caixa`)."""
     assert manifesto.preparar
     return _rodar_fora_da_caixa(
         lg, manifesto, manifesto.preparar, o_que="O preparo", arquivo_do_diario=DIARIO_DO_PREPARO,
@@ -1223,7 +1039,6 @@ def _preparar(lg: Lugares, manifesto: Manifesto) -> str:
 
 
 def _desfazer(lg: Lugares, manifesto: Manifesto) -> str:
-    """Roda o ``desfazer``, a contraparte do ``preparar``: o motivo da falha, ou vazio."""
     assert manifesto.desfazer
     return _rodar_fora_da_caixa(
         lg, manifesto, manifesto.desfazer, o_que="O desfazer", arquivo_do_diario=DIARIO_DO_DESFAZER,
@@ -1231,7 +1046,6 @@ def _desfazer(lg: Lugares, manifesto: Manifesto) -> str:
 
 
 def _rodar_o_preparo(lg: Lugares, manifesto: Manifesto, entrada: Entrada) -> None:
-    """O preparo com o «sim» já dado: grava na ``entrada`` o que ele fez; a falha a desliga."""
     entrada.preparo_aceito = list(manifesto.preparar or [])
     entrada.desfazer_aceito = list(manifesto.desfazer or [])
     entrada.motivo_do_preparo = _preparar(lg, manifesto)
@@ -1241,8 +1055,6 @@ def _rodar_o_preparo(lg: Lugares, manifesto: Manifesto, entrada: Entrada) -> Non
 
 
 def frase_do_preparo(manifesto: Manifesto) -> str:
-    """O que o «sim» do ligar aceita junto: o ``preparar`` e o ``desfazer`` rodam fora da caixa,
-    na HOME."""
     if not manifesto.preparar:
         return ""
     comandos = f"`{' '.join(manifesto.preparar)}`"
@@ -1252,8 +1064,6 @@ def frase_do_preparo(manifesto: Manifesto) -> str:
 
 
 def _preparo_novo(lg: Lugares, anterior: Entrada, manifesto: Manifesto) -> bool:
-    """O ``preparar`` da versão nova é outro que o aceito e que o da versão instalada, ou o
-    ``desfazer`` da versão nova é outro que o aceito?"""
     if not manifesto.preparar:
         return False
     if manifesto.desfazer and manifesto.desfazer != anterior.desfazer_aceito:
@@ -1265,8 +1075,6 @@ def _preparo_novo(lg: Lugares, anterior: Entrada, manifesto: Manifesto) -> bool:
 
 
 def _arquivos_que_o_git_conhece(pasta: Path) -> list[str] | None:
-    """Os caminhos que ``git ls-files`` lista na ``pasta`` de um repositório; ``None`` quando a
-    pasta não é um (sem ``.git``). O repositório que o git não lê recusa com a frase."""
     if not (pasta / ".git").exists():
         return None
     falha = f"Não li a lista de arquivos do git em «{pasta.name}»."
@@ -1280,8 +1088,6 @@ def _arquivos_que_o_git_conhece(pasta: Path) -> list[str] | None:
 
 
 def _copiar_os_arquivos(origem: Path, destino: Path, caminhos: Sequence[str]) -> None:
-    """Copia só ``caminhos`` (relativos a ``origem``): o link simbólico vai como link, o arquivo
-    com o modo; o que o git lista e não é arquivo (apagado, submódulo) fica de fora."""
     destino.mkdir(parents=True)
     raiz_da_origem, raiz_do_destino = origem.resolve(), destino.resolve()
     for caminho in caminhos:
@@ -1307,8 +1113,6 @@ def _copiar_os_arquivos(origem: Path, destino: Path, caminhos: Sequence[str]) ->
 
 
 def _copiar_a_pasta(origem: Path, destino: Path) -> None:
-    """A cópia da pasta apontada: só o que o git conhece num repositório, tudo menos o ``.git``
-    fora dele. O arquivo que não se lê recusa com a frase."""
     try:
         versionados = _arquivos_que_o_git_conhece(origem)
         if versionados is not None:
@@ -1339,16 +1143,6 @@ def instalar(
     aviso_visto: str | None = None,
     trocar_o_endereco: bool = False,
 ) -> Resultado:
-    """Instala de um endereço git (``--ref`` para a tag) ou de uma pasta, sem ligar.
-
-    Reinstalar é atualizar: segue ligada sem permissão nem aviso novos. A mesma extensão de outro
-    endereço só entra com ``trocar_o_endereco`` (opções, permissões aceitas e ``ligada_em``
-    ficam; sem o gesto, a recusa diz o caminho). A de antes, do endereço da substituta, volta.
-    ``sozinha`` é a que ninguém pediu: o que pede o «sim» espera em ``versao_esperando``.
-    ``aviso_visto`` é o da tela (outro aviso recusa com :class:`AvisoParaVerError`; ``None`` o
-    deixa para o ligar). O ``preparar`` roda depois da troca do código quando já teve o «sim»
-    (senão, no ligar); a falha deixa a extensão instalada e desligada, com o motivo.
-    """
     lg = lugares or Lugares.do_xdg()
     pasta_local = Path(origem).expanduser()
     lg.codigo.mkdir(parents=True, exist_ok=True)
@@ -1523,8 +1317,6 @@ _ENDERECO_SCP = re.compile(r"^(?:[^@/:]+@)?([^/:]+):(.*)$")
 
 
 def _lugar_da_origem(tipo: Origem, endereco: str) -> tuple[str, str, str] | None:
-    """De onde a extensão veio: a raiz da pasta, ou o host e o dono do endereço git (no
-    ``file://``, a pasta do repositório); ``None`` quando o endereço não diz o dono."""
     if tipo == "local":
         return ("local", "", str(Path(endereco).parent))
     if "://" in endereco:
@@ -1542,8 +1334,6 @@ def _lugar_da_origem(tipo: Origem, endereco: str) -> tuple[str, str, str] | None
 
 
 def mesma_origem(tipo: Origem, endereco: str, antiga: Entrada) -> bool:
-    """A nova (``tipo`` e ``endereco``) vem do mesmo lugar que ``antiga``: as duas oficiais, o
-    mesmo host e dono no git, ou a mesma pasta-mãe entre as locais."""
     if tipo == "oficial" and antiga.origem == "oficial":
         return True
     lugar = _lugar_da_origem(tipo, endereco)
@@ -1551,11 +1341,6 @@ def mesma_origem(tipo: Origem, endereco: str, antiga: Entrada) -> bool:
 
 
 def _parar_as_substituidas(lg: Lugares, ids: Sequence[str]) -> list[str]:
-    """Desliga e espera parar cada extensão que o ``substitui`` manda embora.
-
-    Devolve as que estavam ligadas. A que não para recusa a troca inteira: as que já foram
-    desligadas voltam a seguir ligadas, e nada se troca (a nova dividiria a porta com a antiga).
-    """
     ligadas: list[str] = []
     for mod_id in ids:
         antiga = ler_registro(lg.registro)[mod_id]
@@ -1577,11 +1362,6 @@ TETO_DE_ENTRADAS_LEVADAS = 4096
 
 def _levar_os_dados(lg: Lugares, manifesto: Manifesto, ids: Sequence[str],
                     na_volta: Sequence[str] = ()) -> list[Path]:
-    """Copia da pasta de dados de cada ``ids`` para a de ``manifesto`` os nomes que ele declara em
-    ``leva_dados`` e, na volta de versão, os que as ``na_volta`` declaram; devolve o que pôs.
-
-    O que a de agora já tem vale mais. A cópia que falha desfaz o que pôs e recusa a troca.
-    """
     levados: list[Path] = []
     nomes = [*manifesto.leva_dados,
              *(n for n in _dados_da_que_sai(lg, na_volta) if n not in manifesto.leva_dados)]
@@ -1644,8 +1424,6 @@ def _copiar_a_arvore(origem: Path, alvo: Path, contas: list[int]) -> None:
 
 
 def _levar_o_meu_css(lg: Lugares, manifesto: Manifesto, ids: Sequence[str]) -> None:
-    """O ``meu.css`` da substituída vai para a nova que aceita o CSS e ainda não tem o seu: o
-    arquivo é da pessoa, e a troca de extensão não o deixa para trás."""
     destino = meu_css.caminho(manifesto.id, lg)
     if manifesto.opcao_do_css is None or destino.exists():
         return
@@ -1660,7 +1438,6 @@ def _levar_o_meu_css(lg: Lugares, manifesto: Manifesto, ids: Sequence[str]) -> N
 
 
 def _mandar_embora(lg: Lugares, manifesto: Manifesto, ids: Sequence[str]) -> None:
-    """A extensão substituída sai pelo caminho do ``remover``: para, apaga e confere."""
     for mod_id in ids:
         restos = remover(mod_id, lugares=lg)
         if restos:
@@ -1674,11 +1451,6 @@ def _o_que_segura_a_atualizacao(
     lg: Lugares, anterior: Entrada, tipo: Origem, manifesto: Manifesto,
     a_substituir: Sequence[str] = (),
 ) -> str:
-    """Por que a atualização sozinha não troca o código; vazio quando troca.
-
-    A permissão nova é a que nem o «sim» dado nem a versão instalada pedem: a extensão que
-    nunca foi ligada não espera por uma permissão que o «ligar» ainda vai mostrar.
-    """
     ja_pedidas = aceitos_de(anterior)
     with contextlib.suppress(ManifestoRecusadoError):
         ja_pedidas += pedidos_do_sim(ler_manifesto(lg.codigo / anterior.id, exigir_api=False))
@@ -1717,7 +1489,6 @@ _O_QUE_ENTROU = (
 
 
 def _o_que_entrou(novas: Sequence[str]) -> list[str]:
-    """Os pedidos novos da versão, um trecho de frase por tipo: o resto vai como «pede …»."""
     trechos: list[str] = []
     restam = list(novas)
     for prefixo, molde in _O_QUE_ENTROU:
@@ -1730,7 +1501,6 @@ def _o_que_entrou(novas: Sequence[str]) -> list[str]:
 
 def _marcar_a_espera(lg: Lugares, manifesto: Manifesto, commit: str, motivo: str,
                      mod_id: str = "") -> Entrada:
-    """Grava na linha ``mod_id`` (ou na do manifesto) a versão que espera o «Atualizar»."""
     def _marca(registro: dict[str, Entrada]) -> Entrada:
         entrada = registro[mod_id or manifesto.id]
         entrada.versao_esperando = manifesto.versao
@@ -1743,7 +1513,6 @@ def _marcar_a_espera(lg: Lugares, manifesto: Manifesto, commit: str, motivo: str
 
 
 def _marcar_a_recusa(lg: Lugares, mod_id: str, recusa: VersaoRecusadaError) -> None:
-    """Grava na linha o commit recusado, o motivo e o Hefesto que recusou; o código fica."""
     def _marca(registro: dict[str, Entrada]) -> None:
         entrada = registro.get(mod_id)
         if entrada is None or entrada.origem == "local" or not recusa.commit:
@@ -1757,7 +1526,6 @@ def _marcar_a_recusa(lg: Lugares, mod_id: str, recusa: VersaoRecusadaError) -> N
 
 
 def _anotar_o_motivo(lg: Lugares, mod_id: str, motivo: str) -> None:
-    """Grava na linha da extensão o motivo de não se atualizar; o código e a chave ficam."""
     def _anota(registro: dict[str, Entrada]) -> None:
         entrada = registro.get(mod_id)
         if entrada is not None:
@@ -1767,7 +1535,6 @@ def _anotar_o_motivo(lg: Lugares, mod_id: str, motivo: str) -> None:
 
 
 def _religar_a_que_seguia(lg: Lugares, mod_id: str) -> None:
-    """Desfaz o ``desligar`` (ou a marca da troca) do instalar que não chegou a trocar o código."""
     def _religa(registro: dict[str, Entrada]) -> None:
         entrada = registro.get(mod_id)
         if entrada is not None and (not entrada.ligada or entrada.em_troca):
@@ -1787,11 +1554,6 @@ def _inicio_do_processo(pid: int) -> str:
 
 
 def troca_viva(entrada: Entrada) -> bool:
-    """A linha está em troca do código, e quem a começou (PID e início) ainda vive.
-
-    A extensão em troca segue ligada no registro: o supervisor a para e a mostra
-    «atualizando», nunca «desligada». A marca de quem morreu no meio não vale.
-    """
     pid, _, inicio = entrada.em_troca.partition(":")
     if not pid.isdigit() or int(pid) <= 1 or not _pid_vivo(int(pid)):
         return False
@@ -1799,7 +1561,6 @@ def troca_viva(entrada: Entrada) -> bool:
 
 
 def _marcar_a_troca(lg: Lugares, mod_id: str) -> str:
-    """Pede ao serviço que pare a versão viva sem desligá-la: a marca é deste processo."""
     marca = f"{os.getpid()}:{_inicio_do_processo(os.getpid())}"
     def _marca(registro: dict[str, Entrada]) -> None:
         registro[mod_id].em_troca = marca
@@ -1809,7 +1570,6 @@ def _marcar_a_troca(lg: Lugares, mod_id: str) -> str:
 
 
 def _desfazer_a_troca(lg: Lugares, mod_id: str, marca: str, *, desligar: bool) -> None:
-    """A troca que não chegou ao registro novo tira a marca; com o código já trocado, desliga."""
     def _desfaz(registro: dict[str, Entrada]) -> None:
         entrada = registro.get(mod_id)
         if entrada is None or entrada.em_troca != marca:
@@ -1822,7 +1582,6 @@ def _desfazer_a_troca(lg: Lugares, mod_id: str, marca: str, *, desligar: bool) -
 
 
 def _guarda_do_codigo(final: Path) -> Path:
-    """Onde mora a versão anterior (uma só): ao lado do código, fora da caixa."""
     return final.with_name(f".{final.name}.anterior")
 
 
@@ -1835,8 +1594,6 @@ def _apagar_a_pasta(pasta: Path) -> None:
 
 
 def _trocar_o_codigo(nova: Path, final: Path) -> None:
-    """Põe ``nova`` no lugar de ``final``; a versão de antes fica guardada em
-    :func:`_guarda_do_codigo`, e só a guardada numa troca anterior é apagada."""
     guarda = _guarda_do_codigo(final)
     if final.exists() or final.is_symlink():
         _apagar_a_pasta(guarda)
@@ -1845,8 +1602,6 @@ def _trocar_o_codigo(nova: Path, final: Path) -> None:
 
 
 def dar_por_provada(lg: Lugares, mod_id: str, commit: str) -> None:
-    """A versão de ``commit`` ficou estável: a queda não a devolve mais. A guarda e o aceite de
-    antes ficam, para o :func:`voltar` de quem usa."""
     def _prova(registro: dict[str, Entrada]) -> None:
         entrada = registro.get(mod_id)
         if entrada is not None and entrada.em_prova and entrada.commit == commit:
@@ -1856,8 +1611,6 @@ def dar_por_provada(lg: Lugares, mod_id: str, commit: str) -> None:
 
 
 def _o_aceite_cabe_na_de_antes(entrada: Entrada, manifesto: Manifesto) -> None:
-    """Sem o aceite guardado (registro de antes da guarda), a volta só mantém o que a versão
-    guardada pede; o pedido que o aceite não cobre desliga a extensão até o «sim»."""
     pedidos = pedidos_do_sim(manifesto)
     entrada.permissoes_aceitas = [p for p in entrada.permissoes_aceitas if p in pedidos]
     if entrada.aparelhos_aceitos is not None:
@@ -1872,9 +1625,6 @@ def _o_aceite_cabe_na_de_antes(entrada: Entrada, manifesto: Manifesto) -> None:
 
 
 def _devolver_a_guardada(lg: Lugares, entrada: Entrada, motivo: str) -> None:
-    """A guardada no lugar do código, com o registro de antes, sob o ``flock`` e o gesto
-    anotado de quem chama. O aceite da versão de agora não fica; o commit de agora espera
-    (a conferência não o oferece de novo) com o ``motivo``."""
     final = lg.codigo / entrada.id
     guarda = _guarda_do_codigo(final)
     caida = final.with_name(f".{final.name}.caiu-{os.getpid()}-{time.monotonic_ns()}")
@@ -1907,7 +1657,6 @@ def _devolver_a_guardada(lg: Lugares, entrada: Entrada, motivo: str) -> None:
 
 
 def _religar_a_que_esperava_o_sim(entrada: Entrada, manifesto: Manifesto) -> None:
-    """A guardada que o aceite cobre inteira (permissões, aviso, preparo) volta ligada."""
     if entrada.ligada or not entrada.espera_o_sim:
         return
     if permissoes_novas(aceitos_de(entrada), pedidos_do_sim(manifesto)) or aviso_por_ver(
@@ -1926,11 +1675,6 @@ def _anotar_a_volta(lg: Lugares, mod_id: str, *, por: str = "") -> None:
 
 
 def voltar_para_a_anterior(lg: Lugares, mod_id: str, commit: str) -> Entrada | None:
-    """A versão de ``commit``, recém-trocada, caiu até parar: devolve a guardada, com o registro.
-
-    O motivo diz o que houve. ``None`` quando não há o que devolver: outra versão no lugar, a
-    que já ficou estável, a guarda que sumiu ou uma troca em curso.
-    """
     def _volta(registro: dict[str, Entrada]) -> Entrada | None:
         entrada = registro.get(mod_id)
         guarda = _guarda_do_codigo(lg.codigo / mod_id)
@@ -1946,13 +1690,6 @@ def voltar_para_a_anterior(lg: Lugares, mod_id: str, commit: str) -> Entrada | N
 
 
 def voltar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> Entrada:
-    """O gesto de quem usa: a extensão volta para a versão que a atualização guardou (uma só).
-
-    Código, versão, aceite e opções ficam como estavam; os dados não se tocam. Ligada, a versão
-    de agora para e o serviço reabre a guardada uma vez; a desligada à espera do «sim» volta
-    ligada. A versão de que se volta espera (a atualização sozinha não a traz). Sem guarda, ou
-    com uma troca em curso, recusa com a frase.
-    """
     lg = lugares or Lugares.do_xdg()
     _conferir_id(mod_id)
 
@@ -1996,11 +1733,6 @@ def atualizar(
     chaves: Sequence[str] = CHAVES_OFICIAIS,
     sozinha: bool = False,
 ) -> Resultado:
-    """Baixa de novo do endereço gravado (a tag nova, se ``ref``).
-
-    ``sozinha`` é a do supervisor (ver :func:`instalar`); a origem «local» a recusa. O commit
-    que a instalação recusa fica em ``commit_esperando`` e :class:`VersaoRecusadaError` segue.
-    """
     lg = lugares or Lugares.do_xdg()
     entrada = ler_registro(lg.registro).get(_conferir_id(mod_id))
     if entrada is None:
@@ -2023,16 +1755,6 @@ def atualizar(
 
 
 def commit_novo(entrada: Entrada, *, lugares: Lugares | None = None) -> str | None:
-    """O commit do endereço quando ele é outro que o instalado e o que já espera.
-
-    O que espera por recusa da versão volta quando o Hefesto que roda é outro que o que recusou.
-
-    ``None`` sem novidade ou para a origem «local», que nunca pergunta ao git. O endereço que
-    não responde (sem rede) levanta :class:`SemRespostaDoGitError`, e a referência que não
-    existe ou o git que não roda, :class:`InstalacaoRecusadaError`; nos dois quem pergunta tenta
-    de novo mais cedo. O endereço sem cifra é ``None``, sem perguntar: a recusa fica no
-    ``motivo_da_espera``.
-    """
     if entrada.origem == "local":
         return None
     try:
@@ -2054,7 +1776,6 @@ def commit_novo(entrada: Entrada, *, lugares: Lugares | None = None) -> str | No
 
 
 def manifesto_instalado(mod_id: str, *, lugares: Lugares | None = None) -> Manifesto:
-    """O manifesto da cópia instalada (o que a tela mostra antes do «sim»)."""
     lg = lugares or Lugares.do_xdg()
     try:
         return ler_manifesto(lg.codigo / _conferir_id(mod_id), exigir_api=False)
@@ -2070,13 +1791,6 @@ def ligar(
     lugares: Lugares | None = None,
     por: str = "",
 ) -> Entrada:
-    """Liga, aceitando as permissões que quem chama mostrou e ouviu o «sim».
-
-    ``permissoes_vistas`` é a lista que a linha de comando (ou a tela) mostrou.
-    Se o manifesto do disco, relido agora, pede outra lista, recusa: o «sim» foi
-    a um manifesto, e o código trocado entre o mostrar e o ligar não herda o «sim».
-    O ``aviso`` que esta instalação ainda não aceitou vale igual: ``aviso_visto``.
-    """
     lg = lugares or Lugares.do_xdg()
     registro = ler_registro(lg.registro)
     entrada = registro.get(_conferir_id(mod_id))
@@ -2113,8 +1827,6 @@ def ligar(
 
 
 def _atalhos_de_menu(gesto: str, mod_id: str, lg: Lugares) -> None:
-    """Entrega ao dono dos atalhos de menu (:mod:`integrations.atalhos_dos_lancadores`) o que o
-    ``ligar``, o ``desligar`` e o ``remover`` mudaram; o que ele não faz não desfaz o gesto."""
     try:
         from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores
 
@@ -2131,11 +1843,6 @@ _CAMPOS_DO_LIGAR = (
 
 
 def _gravar_o_ligar(lg: Lugares, feita: Entrada) -> None:
-    """Leva ao registro de AGORA só os campos que o ``ligar`` mexe na linha da extensão.
-
-    O preparo demora até dez minutos: o que outro gesto gravou nas outras extensões nesse meio
-    fica. A troca do código nesse meio (outro ``commit`` ou ``instalada_em``) recusa sem gravar.
-    """
     def _leva(registro: dict[str, Entrada]) -> None:
         atual = registro.get(feita.id)
         if atual is None:
@@ -2150,7 +1857,6 @@ def _gravar_o_ligar(lg: Lugares, feita: Entrada) -> None:
 
 
 def _conferir_o_tema(manifesto: Manifesto, pasta: Path) -> None:
-    """O tema que a régua da janela recusaria não liga: a frase de produto vai a quem ligou."""
     if "tema" not in manifesto.tipos or not manifesto.tema:
         return
     from hefesto_dualsense4unix.mods import tema
@@ -2163,7 +1869,6 @@ def _conferir_o_tema(manifesto: Manifesto, pasta: Path) -> None:
 
 
 def desligar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> Entrada:
-    """Desliga; ``por`` é onde quem usa fez o gesto (:data:`ONDE_DO_GESTO`), para o diário."""
     lg = lugares or Lugares.do_xdg()
     _conferir_id(mod_id)
 
@@ -2182,7 +1887,6 @@ def desligar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> E
 
 
 def rodar_sem_caixa(mod_id: str, sim: bool, *, lugares: Lugares | None = None) -> Entrada:
-    """A chave «Rodar sem caixa» da extensão: sem o ``bwrap``, é o que abre a extensão solta."""
     lg = lugares or Lugares.do_xdg()
     _conferir_id(mod_id)
 
@@ -2210,7 +1914,6 @@ def _pid_vivo(pid: int) -> bool:
 
 
 def _e_da_modificacao(pid: int, mod_id: str) -> bool:
-    """O PID é um processo que o supervisor abriu para ``mod_id``? (pelo ambiente)"""
     try:
         ambiente = Path(f"/proc/{pid}/environ").read_bytes()
     except OSError:
@@ -2221,11 +1924,6 @@ def _e_da_modificacao(pid: int, mod_id: str) -> bool:
 def esperar_parar(
     mod_id: str, *, lugares: Lugares | None = None, prazo: float = PRAZO_PARA_PARAR_S
 ) -> bool:
-    """Espera o serviço parar ``mod_id``; no prazo, para pelo PID conferido.
-
-    Nunca por nome: o PID vem do estado que o supervisor escreveu, e só recebe
-    o sinal se o ambiente dele disser que é o processo daquela modificação.
-    """
     lg = lugares or Lugares.do_xdg()
     limite = time.monotonic() + prazo
     pid: int | None = None
@@ -2265,9 +1963,6 @@ def _apagar_a_pasta_ou_o_link(pasta: Path) -> None:
 
 
 def _apagar_os_dados(lg: Lugares, mod_id: str) -> None:
-    """Apaga ``<dados>/<id>`` inteira e o que é da pessoa menos o ``meu.css``: ele é escrita da
-    pessoa, e reinstalar a extensão o encontra (``meu_css.garantir`` nunca reescreve). O diário
-    sai junto."""
     pasta = pasta_da_pessoa(mod_id, lg)
     shutil.rmtree(lg.pasta_do_diario(mod_id), ignore_errors=True)
     _apagar_a_pasta_ou_o_link(lg.dados / mod_id)
@@ -2288,7 +1983,6 @@ def _apagar_os_dados(lg: Lugares, mod_id: str) -> None:
 
 
 def o_css_que_fica(mod_id: str, *, lugares: Lugares | None = None) -> Path | None:
-    """O ``meu.css`` que a remoção deixa no disco, ou ``None`` quando a pessoa não escreveu um."""
     alvo = meu_css.caminho(mod_id, lugares or Lugares.do_xdg())
     return alvo if alvo.exists() or alvo.is_symlink() else None
 
@@ -2304,8 +1998,6 @@ def _so_o_css_da_pessoa(pasta: Path) -> bool:
 
 
 def conferir_remocao(mod_id: str, *, lugares: Lugares | None = None) -> list[str]:
-    """O que ainda existe de ``mod_id`` nos seus lugares; vazio = removida. O ``meu.css`` não
-    conta: ele é da pessoa e fica (``o_css_que_fica``)."""
     lg = lugares or Lugares.do_xdg()
     restos: list[str] = []
     da_pessoa = lg.da_pessoa / mod_id
@@ -2323,12 +2015,6 @@ def conferir_remocao(mod_id: str, *, lugares: Lugares | None = None) -> list[str
 def _o_desfazer_da_remocao(
     lg: Lugares, mod_id: str, avisar: Callable[[str], None] | None = None
 ) -> str:
-    """Roda o ``desfazer`` do manifesto instalado, só se for o que o «sim» aceitou (o que nunca
-    teve o «sim» para rodar fora da caixa não roda): o motivo da falha, ou vazio.
-
-    O ``desfazer`` que não é o aceito não roda: a frase vai a ``avisar`` (e ao diário técnico) e
-    a remoção segue.
-    """
     entrada = ler_registro(lg.registro).get(mod_id)
     if entrada is None or not entrada.preparo_aceito:
         return ""
@@ -2352,13 +2038,6 @@ def remover(
     mod_id: str, *, lugares: Lugares | None = None, prazo: float = PRAZO_PARA_PARAR_S,
     avisar: Callable[[str], None] | None = None,
 ) -> list[str]:
-    """Para, desfaz o preparo, apaga e confere. Devolve o que sobrou; só a lista vazia é «removida».
-
-    O ``desfazer`` do manifesto roda com o processo já parado e antes de apagar o código (é ele
-    que o traz). Se falha, nada se apaga: a extensão fica instalada e desligada, e a frase diz por
-    quê, para a pessoa tentar de novo. O ``desfazer`` que o «sim» não aceitou não roda, e a frase
-    que diz isso vai a ``avisar``; a extensão sai do mesmo jeito.
-    """
     lg = lugares or Lugares.do_xdg()
     _conferir_id(mod_id)
     if not conferir_remocao(mod_id, lugares=lg):

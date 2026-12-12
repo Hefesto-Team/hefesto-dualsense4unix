@@ -1,4 +1,3 @@
-"""O-MODO-ECONOMIA-POR-CONTROLE-01 (25/09/2026) — gastar menos sem perder feature."""
 from __future__ import annotations
 
 import importlib
@@ -42,7 +41,7 @@ from hefesto_dualsense4unix.utils.maquina import (
     OrcamentoDeclarado,
     fundir_declaracao,
 )
-from tests.unit.test_backend_multi_controller import _FakeHandle, _null_evdev
+from tests.unit.apoio_backend_multi_controller import _FakeHandle, _null_evdev
 
 CHAVES = ("AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02", "AA:BB:CC:00:00:03", "AA:BB:CC:00:00:04")
 UNIQS = tuple(c.replace(":", "").lower() for c in CHAVES)
@@ -72,19 +71,16 @@ AMOSTRAS: dict[str, list[Any]] = {
 
 @pytest.fixture(autouse=True)
 def _mesa_sem_registro() -> Iterator[None]:
-    """A fonte da mesa é estado de módulo: cada teste começa e termina sem a fonte."""
     registrar_declaracao_da_mesa(None)
     yield
     registrar_declaracao_da_mesa(None)
 
 
 def _economia(chave: str, ligada: bool) -> dict[str, Any]:
-    """A declaração parcial que liga (``true``) ou desliga (``null``) a economia de um controle."""
     return {"controles": {chave: {"economia": True if ligada else None}}}
 
 
 def _declarar(teto: str | None = None, economia: tuple[str, ...] = ()) -> MaquinaConfig:
-    """A declaração da mesa que o daemon teria — e registrada como a viva."""
     maquina = MaquinaConfig(
         orcamento=OrcamentoDeclarado(teto=teto),
         controles={u: ControleDeclarado(economia=True) for u in economia},
@@ -94,7 +90,6 @@ def _declarar(teto: str | None = None, economia: tuple[str, ...] = ()) -> Maquin
 
 
 def test_todo_modo_de_gatilho_esta_classificado_nos_dois_sentidos() -> None:
-    """Modo novo nas fábricas sem linha aqui reprova; linha sem modo também."""
     classificados = set(FORCAS_DO_GATILHO) | set(MODOS_DE_GATILHO_SEM_FORCA)
     assert sorted(set(PRESET_FACTORIES) - classificados) == []
     assert sorted(classificados - set(PRESET_FACTORIES)) == []
@@ -103,7 +98,6 @@ def test_todo_modo_de_gatilho_esta_classificado_nos_dois_sentidos() -> None:
 
 @pytest.mark.parametrize("modo", sorted(PRESET_FACTORIES))
 def test_o_gatilho_na_economia_mantem_o_efeito_e_gasta_menos(modo: str) -> None:
-    """O mesmo modo no aparelho, as mesmas zonas acesas, e força menor ou igual."""
     antes = TriggerConfig(mode=modo, params=list(AMOSTRAS[modo]))
     depois = gatilho_na_economia(antes)
     assert depois.mode == antes.mode
@@ -124,7 +118,6 @@ def test_o_gatilho_na_economia_mantem_o_efeito_e_gasta_menos(modo: str) -> None:
 
 
 def test_o_gatilho_aninhado_tambem_entra_na_economia() -> None:
-    """O formato de zonas (`list[list[int]]`) é todo força, e nenhuma zona apaga."""
     antes = TriggerConfig(
         mode="MultiPositionFeedback", params=[[0], [1], [2], [3], [4], [5], [6], [7], [8], [8]]
     )
@@ -137,7 +130,6 @@ def test_o_gatilho_aninhado_tambem_entra_na_economia() -> None:
 
 
 def test_a_luz_fica_mais_fraca_e_nao_apaga() -> None:
-    """Barra no teto e acesa; luzes de número no Fraco; a cor não é escrita."""
     assert 0.0 < BRILHO_DA_BARRA_NA_ECONOMIA < 1.0
     do_perfil = LedsConfig(lightbar=(0, 0, 255), lightbar_brightness=1.0,
                            player_led_brightness="forte")
@@ -167,7 +159,6 @@ def _mult(policy: str | None, custom: float | None = None) -> float:
 @pytest.mark.parametrize("da_peca", [None, "balanceado", "max", "economia", "custom"])
 @pytest.mark.parametrize("do_perfil", [None, "economia", "balanceado", "max"])
 def test_a_vibracao_tem_teto_e_nao_some(da_peca: str | None, do_perfil: str | None) -> None:
-    """O que chega ao motor fica no degrau Economia ou abaixo, e nunca em zero."""
     custom = 0.2 if da_peca == "custom" else None
     do_usuario = (
         None
@@ -189,7 +180,6 @@ def test_a_vibracao_tem_teto_e_nao_some(da_peca: str | None, do_perfil: str | No
 
 
 def test_as_barras_de_motor_sobrevivem_a_economia() -> None:
-    """As barras só reduzem, e são escolha do usuário: a economia não as apaga."""
     do_usuario = ControllerRumbleOverride(policy="max", motor_fraco_pct=50)
     nova = vibracao_na_economia(do_usuario, "balanceado")
     assert nova is not None
@@ -199,7 +189,6 @@ def test_as_barras_de_motor_sobrevivem_a_economia() -> None:
 
 
 def test_toda_peca_da_tabela_tem_ponto_de_aplicacao_ou_razao() -> None:
-    """A tabela é o dono do que a economia faz: ponto importável, ou a razão."""
     nomes = [p.nome for p in A_ECONOMIA_EM_CADA_PECA]
     assert {"Barra de luz", "Luzes de número", "Vibração", "Gatilhos"} <= set(nomes)
     for peca in A_ECONOMIA_EM_CADA_PECA:
@@ -255,7 +244,6 @@ def _o_que_cada_um_recebe(
 def _gatilhos_no_aparelho(
     perfil: Profile, transporte: str, alvo: int
 ) -> list[tuple[Any, list[int], Any, list[int]]]:
-    """O que os dois gatilhos de cada uma das quatro peças receberam."""
     inst, handles = _mesa_de_quatro(transporte, alvo)
     ProfileManager(controller=inst).apply(perfil)
     return [
@@ -276,7 +264,6 @@ def _perfil_com_gatilho(gatilho: TriggerConfig) -> Profile:
 def test_so_o_controle_que_ligou_gasta_menos_e_continua_com_tudo(
     alvo: int, transporte: str
 ) -> None:
-    """O backend de verdade, quatro peças: só a que ligou muda, e nada apaga."""
     inst, handles = _mesa_de_quatro(transporte, alvo)
     sem = _o_que_cada_um_recebe(inst, handles, _perfil())
     gatilhos = _perfil().triggers
@@ -308,7 +295,6 @@ def test_so_o_controle_que_ligou_gasta_menos_e_continua_com_tudo(
 
 @pytest.mark.parametrize("modo", sorted(PRESET_FACTORIES))
 def test_o_aparelho_recebe_o_gatilho_da_economia_em_todo_modo(modo: str) -> None:
-    """No aparelho, a peça que ligou recebe EXATAMENTE o gatilho da economia."""
     alvo, transporte = 2, "BT"
     lado = TriggerConfig(mode=modo, params=list(AMOSTRAS[modo]))
     perfil = _perfil_com_gatilho(lado)
@@ -330,7 +316,6 @@ def test_o_aparelho_recebe_o_gatilho_da_economia_em_todo_modo(modo: str) -> None
 
 @pytest.mark.parametrize("modo", sorted(PRESET_FACTORIES))
 def test_a_mesa_em_bateria_longa_leva_o_gatilho_da_economia_aos_quatro(modo: str) -> None:
-    """«Bateria longa»: as quatro peças recebem o gatilho da economia, e só ele."""
     lado = TriggerConfig(mode=modo, params=list(AMOSTRAS[modo]))
     esperado = _gatilhos_no_aparelho(
         _perfil_com_gatilho(gatilho_na_economia(lado)), "BT", 1
@@ -343,7 +328,6 @@ def test_a_mesa_em_bateria_longa_leva_o_gatilho_da_economia_aos_quatro(modo: str
 @pytest.mark.parametrize("transporte", ["USB", "BT"])
 @pytest.mark.parametrize("alvo", [0, 1, 2, 3], ids=["P1", "P2", "P3", "P4"])
 def test_desligar_a_economia_devolve_o_aparelho_ao_de_antes(alvo: int, transporte: str) -> None:
-    """Liga, desliga, e o MESMO aparelho volta ao que recebia antes."""
     inst, handles = _mesa_de_quatro(transporte, alvo)
     sem = _o_que_cada_um_recebe(inst, handles, _perfil())
     _declarar(economia=(UNIQS[alvo],))
@@ -355,7 +339,6 @@ def test_desligar_a_economia_devolve_o_aparelho_ao_de_antes(alvo: int, transport
 
 
 def test_as_luzes_de_numero_do_controle_vao_ao_fraco() -> None:
-    """O degrau das luzes de número sai no `OutputSpec` da peça, e só nele."""
     perfil = _perfil()
     perfil = perfil.model_copy(
         update={"leds": perfil.leds.model_copy(update={"player_led_brightness": "forte"})}
@@ -369,7 +352,6 @@ def test_as_luzes_de_numero_do_controle_vao_ao_fraco() -> None:
 
 
 def test_a_regra_entre_a_mesa_e_o_controle() -> None:
-    """Vale se a mesa pedir OU o controle ligar; o controle não desliga a mesa."""
     assert economia_vale(None, False) is False
     assert economia_vale(False, False) is False
     assert economia_vale(True, False) is True
@@ -378,7 +360,6 @@ def test_a_regra_entre_a_mesa_e_o_controle() -> None:
 
 
 def test_a_mesa_em_bateria_longa_liga_a_economia_em_todos() -> None:
-    """«Bateria longa» na aba Sistema: os quatro gastam menos, e nenhum apaga."""
     inst, handles = _mesa_de_quatro("BT", 1)
     sem = _o_que_cada_um_recebe(inst, handles, _perfil())
     _declarar(teto="economia")
@@ -392,7 +373,6 @@ def test_a_mesa_em_bateria_longa_liga_a_economia_em_todos() -> None:
 
 
 def test_sob_a_mesa_a_peca_nao_fura_o_teto_nem_corta_duas_vezes() -> None:
-    """A peça em «Máximo» perde o que amplifica; a em «Economia» fica."""
     perfil = _perfil({
         UNIQS[0]: ControllerOverrides(rumble=ControllerRumbleOverride(policy="max")),
         UNIQS[1]: ControllerOverrides(rumble=ControllerRumbleOverride(policy="economia")),
@@ -407,14 +387,11 @@ def test_sob_a_mesa_a_peca_nao_fura_o_teto_nem_corta_duas_vezes() -> None:
 
 
 def test_perfil_sem_economia_sai_identico() -> None:
-    """Quem não ligou nada tem a ativação de antes desta sprint, o MESMO objeto."""
     perfil = _perfil({UNIQS[0]: ControllerOverrides(rumble=ControllerRumbleOverride(policy="max"))})
     assert _perfil_na_economia(perfil, mesa=False) is perfil
 
 
 def test_fonte_da_mesa_que_levanta_nao_derruba_a_ativacao() -> None:
-    """Declaração ilegível é mesa sem economia — nunca exceção na ativação."""
-
     def quebra() -> str:
         raise OSError("maquina.json ilegível")
 
@@ -429,7 +406,6 @@ def test_fonte_da_mesa_que_levanta_nao_derruba_a_ativacao() -> None:
 
 
 def test_a_economia_do_controle_atravessa_a_troca_de_perfil() -> None:
-    """Ligada no P2, a economia vale no perfil do jogo que abrir depois."""
     _declarar(economia=(UNIQS[1],))
     outro = Profile(name="um_jogo", match=MatchAny(),
                     leds=LedsConfig(lightbar=(255, 0, 0), lightbar_brightness=1.0))
@@ -441,7 +417,6 @@ def test_a_economia_do_controle_atravessa_a_troca_de_perfil() -> None:
 
 
 def test_o_escritor_liga_desliga_e_nao_apaga_o_resto_do_controle() -> None:
-    """O corpo do ``machine.declare``: liga com ``true``, desliga com ``null``."""
     disco = MaquinaConfig(
         controles={UNIQS[1]: ControleDeclarado(microfone=False, cor="Cobalt Blue")}
     ).model_dump()
@@ -463,7 +438,6 @@ def test_o_escritor_liga_desliga_e_nao_apaga_o_resto_do_controle() -> None:
 
 
 def test_a_economia_atravessa_o_disco() -> None:
-    """``gravar_maquina_com_descartes`` grava a chave e ``carregar_maquina`` a lê."""
     import os
     import pwd
     from pathlib import Path
@@ -487,7 +461,6 @@ def test_a_economia_atravessa_o_disco() -> None:
 async def test_o_daemon_registra_a_declaracao_no_boot_e_solta_ao_parar(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O daemon vivo responde pela mesa; parado, deixa de responder."""
     import asyncio
 
     from hefesto_dualsense4unix.core.controller import ControllerState
@@ -535,7 +508,6 @@ async def test_o_daemon_registra_a_declaracao_no_boot_e_solta_ao_parar(
 def test_o_daemon_reaplica_o_perfil_so_quando_a_economia_muda(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O clique no botão chega ao aparelho na hora — e só o clique da economia."""
     from hefesto_dualsense4unix.core.events import EventBus
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
     from hefesto_dualsense4unix.daemon.state_store import StateStore

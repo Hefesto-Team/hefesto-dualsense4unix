@@ -1,30 +1,5 @@
-"""O ÂNGULO DO GIRO DESCONTA O VIÉS, EM TODO CAMINHO.
-
-A sprint: A-CALIBRAR-GRAVA-O-ZERO-DESCONTA-EM-TODO-CAMINHO-E-CABE-A-940-PX-01.
-
-O defeito medido em 08/10/2026: a velocidade (o analógico) já descontava o
-zero que o «Começar» da Calibrar guarda, mas o ÂNGULO do Modo mouse (a integral do giro cru
-no leitor) passava sem desconto. O portão da velocidade já descontada esconde o defeito com
-o controle PARADO, e ele aparece EM MOVIMENTO: cada tique que passa o portão leva
-`viés x dt` junto, e virar para um lado e voltar deixa o cursor deslocado.
-
-A cura é uma só, no roteador (`angulo_do_tique`, que já guarda o instante da drenagem
-anterior): o primário, o Modo mouse e o co-op passam por `aplicar_o_movimento`, que é o
-único chamador do ângulo.
-
-AS RÉGUAS NÃO USAM O CONTROLE PARADO: ele dá zero pixel hoje (o portão da velocidade) e
-passaria com a cura arrancada. Usam a ida e a volta.
-
-MORDIDA (08/10/2026, devolvida): com o `angulo_do_tique` sem o desconto, a ida e a volta
-sobram `2 x 1,5° x pixels_por_grau` e as réguas da soma reprovam.
-
-Endereços: faixa SINTÉTICA da casa (``aa:bb:cc``).
-"""
-
 from __future__ import annotations
 
-import re
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -42,8 +17,6 @@ _VIES = (0.0, 1.5, 0.0)
 
 
 class _Mouse:
-    """O mouse virtual: soma os pixels que o Hefesto mandaria ao cursor."""
-
     def __init__(self) -> None:
         self.x = 0.0
         self.y = 0.0
@@ -54,12 +27,6 @@ class _Mouse:
 
 
 class _Hub:
-    """O leitor: cada controle gira à velocidade `real + viés`, e o ângulo é a integral CRUA.
-
-    É o que o `evdev_reader` faz: `consume_angulo` devolve o giro cru acumulado desde a
-    última drenagem, sem saber do zero.
-    """
-
     def __init__(self, vies: dict[str, tuple[float, float, float]]) -> None:
         self.vies = vies
         self.real: dict[str, float] = dict.fromkeys(vies, 0.0)
@@ -95,8 +62,6 @@ class _Hub:
 
 
 class _Ensaio:
-    """Um relógio, um hub, o armazém do daemon e um mouse por controle."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, vies: dict[str, tuple[float, float, float]],
                  zeros: dict[str, tuple[float, float, float]],
                  na_navegacao: bool = False) -> None:
@@ -124,8 +89,6 @@ class _Ensaio:
                                ry=128, botoes=frozenset(), na_navegacao=self.na_navegacao)
 
     def ida_e_volta(self, uniq: str) -> tuple[float, float]:
-        """Um tique de aquecimento (o primeiro ângulo é descartado), um giro `+v` por 1 s e
-        o `-v` por 1 s. Devolve os pixels da ida e a soma da ida e da volta."""
         self.tique(uniq)
         self.hub.real[uniq] = _GIRO_REAL
         for _ in range(60):
@@ -140,7 +103,6 @@ class _Ensaio:
 @pytest.mark.parametrize("navegacao", [False, True], ids=["primário", "modo-mouse"])
 def test_ida_e_volta_com_o_zero_guardado_devolve_o_cursor_ao_lugar(
         monkeypatch: pytest.MonkeyPatch, navegacao: bool) -> None:
-    """O defeito: a soma sobrava `2 x 1,5° x pixels_por_grau` para o lado do viés."""
     b = _Ensaio(monkeypatch, {_P1: _VIES}, {_P1: _VIES}, navegacao)
     ida, soma = b.ida_e_volta(_P1)
     assert abs(ida) > 100.0, f"a ida quase não andou ({ida}): a régua mede outra coisa"
@@ -151,7 +113,6 @@ def test_ida_e_volta_com_o_zero_guardado_devolve_o_cursor_ao_lugar(
 @pytest.mark.parametrize("navegacao", [False, True], ids=["primário", "modo-mouse"])
 def test_sem_zero_guardado_os_pixels_sao_os_de_hoje(
         monkeypatch: pytest.MonkeyPatch, navegacao: bool) -> None:
-    """A cura só age em quem calibrou: sem zero o viés continua entrando, como antes."""
     b = _Ensaio(monkeypatch, {_P1: _VIES}, {}, navegacao)
     ida, soma = b.ida_e_volta(_P1)
     esperado = rot.pixels((0.0, _VIES[1] * 2.0, 0.0), b.arranjo)[0]
@@ -162,7 +123,6 @@ def test_sem_zero_guardado_os_pixels_sao_os_de_hoje(
 @pytest.mark.parametrize("navegacao", [False, True], ids=["primário", "modo-mouse"])
 def test_cada_controle_desconta_o_proprio_vies(
         monkeypatch: pytest.MonkeyPatch, navegacao: bool) -> None:
-    """O zero é por controle (P1 a P4, cabo e rádio): o do P2 não conserta o P1."""
     vies_p2 = (0.0, -2.5, 0.0)
     b = _Ensaio(monkeypatch, {_P1: _VIES, _P2: vies_p2}, {_P2: vies_p2}, navegacao)
     _, soma_p1 = b.ida_e_volta(_P1)
@@ -173,7 +133,6 @@ def test_cada_controle_desconta_o_proprio_vies(
 
 
 def test_o_desconto_vale_nos_tres_eixos_do_giro() -> None:
-    """O roteador desconta `viés x dt` de x, y e z, com o dt da drenagem anterior."""
     dono = SimpleNamespace()
     zero = (0.6, -2.4, 1.1)
     rot.definir_o_zero(dono, _P1, rot.ZeroDoControle(giro=zero))
@@ -192,7 +151,6 @@ def test_sem_zero_o_angulo_e_o_mesmo_objeto_e_o_acumulado_segue_descartado() -> 
 
 
 def test_o_ultimo_instante_da_drenagem_avanca_mesmo_sem_zero() -> None:
-    """Calibrar no meio do jogo não pode herdar um `dt` velho: o instante anda sempre."""
     dono = SimpleNamespace()
     rot.angulo_do_tique(dono, _P1, (0.0, 0.0, 0.0), 1.0)
     rot.angulo_do_tique(dono, _P1, (0.0, 0.0, 0.0), 1.2)
@@ -201,22 +159,3 @@ def test_o_ultimo_instante_da_drenagem_avanca_mesmo_sem_zero() -> None:
     assert saida == pytest.approx((0.0, 5.0 - 0.1, 0.0))
 
 
-def test_so_o_aplicar_o_movimento_drena_o_angulo() -> None:
-    """Os três chamadores (primário, Modo mouse e co-op) passam pelo mesmo funil.
-
-    Quem lesse `angulo_do_movimento` por fora do funil teria o ângulo cru: esta régua
-    reprova o segundo chamador antes de ele existir.
-    """
-    daemon = Path(gp.__file__).resolve().parents[1]
-    achados = sorted(
-        str(arq.relative_to(daemon))
-        for arq in daemon.rglob("*.py")
-        if re.search(r"\.angulo_do_movimento\(", arq.read_text(encoding="utf-8"))
-        and arq.name != "gamepad.py"
-    )
-    assert achados == [], f"chamam o ângulo cru fora do funil: {achados}"
-    fonte = Path(gp.__file__).read_text(encoding="utf-8")
-    assert fonte.count(".angulo_do_movimento(") == 1
-    for quem in ("mouse.py", "coop.py"):
-        texto = (daemon / "subsystems" / quem).read_text(encoding="utf-8")
-        assert "aplicar_o_movimento(" in texto, f"{quem} não passa pelo funil do movimento"

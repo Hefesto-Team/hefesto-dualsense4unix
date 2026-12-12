@@ -1,82 +1,3 @@
-"""O gesto que derruba UM controle do rádio — ``Disconnect`` pelo D-Bus do BlueZ.
-
-Por que este arquivo existe: a cura foi MEDIDA em 12/08/2026 e nunca foi ligada.
-O ``Disconnect`` do BlueZ tinha ZERO chamadores em ``src/`` até hoje, e ele é a
-metade automatizável da única receita conhecida para uma barra que nasceu
-travada — ``Disconnect`` pelo produto, botão PS pela pessoa. É o padrão que esta
-casa chama de *a casa sabe e o produto não faz*.
-
-O QUE ELE FAZ, E O QUE NÃO FAZ
-==============================
-Faz UMA coisa: pede ao ``bluetoothd`` que derrube a conexão de um endereço, e
-diz o que aconteceu numa frase em português. Não reconecta, não sonda o
-aparelho, não escreve em LED nenhum.
-
-**A REGRA DE NÃO RECONECTAR FOI REVOGADA EM 22/09/2026.** Aqui estava
-escrito que não reconectar era decisão do produto e o contrato deste módulo, com o
-botão PS do usuário e `reconectar` ausente de propósito. A decisão do dia:
-o reconectar toca no rádio, porque não faz sentido ele ficar de
-fora.
-
-E O DIA MEDIU POR QUÊ. A máquina caiu num estado que o botão PS **não**
-resolve: o BlueZ dizendo ``Connected: true`` para quatro controles com o kernel
-sem HID nenhum deles — elo de pé, sessão de entrada morta. Para o rádio já
-estava tudo certo, então apertar PS não fazia nada; o que destrava é derrubar o
-elo morto. :func:`reconectar` faz os dois passos e diz qual deles bastou.
-
-**O ELO SÓ É MORTO QUANDO O KERNEL NÃO TEM O HID DELE (02/10/2026).** Às 19h07
-de 01/10, com o serviço mudo e a lista de jogadores vazia, o «Reconectar
-controles» derrubou dois DualSense que o kernel tinha registrado de volta um
-minuto antes: o «morto» era «fora da lista de quem chama», e a lista era a do
-serviço que não respondia. Desde a O-RECONECTAR-SO-DERRUBA-O-ELO-MORTO-01,
-:func:`reconectar` pergunta ao dono do ``HID_UNIQ``
-(``conexao_zumbi.quem_tem_hid``) antes de derrubar: com o HID vivo, o controle
-está no ar e nada se mexe; sem leitura do kernel, na dúvida, ele fica.
-
-**O ``Connect`` NÃO ACORDA CONTROLE DORMINDO, e isso foi medido no mesmo dia:**
-depois do ``Disconnect`` os três responderam ``br-connection-create-socket``,
-porque um DualSense desligado não atende chamado. Por isso o estado
-:data:`ESTADO_SO_O_PS` existe: ele é a metade que continua sendo do usuário.
-
-ENDEREÇAMENTO POR MAC, NUNCA POR ``hciN``
-==========================================
-O caminho de um dispositivo no BlueZ carrega o adaptador
-(``/org/bluez/hci2/dev_AA_BB_CC_00_00_01``), e o índice ``hciN`` **inverte entre
-boots**: adaptadores do MESMO modelo ficam atrás do mesmo hub, e
-qual deles vira ``hci0`` é sorteio de enumeração. Por isso nada aqui recebe
-``hciN``: :func:`caminho_do_controle` VARRE a árvore e casa pelo MAC, que é o
-que não muda. É a mesma doença que o ``bt_active_mode.sh:86`` tem com o seu
-``head -1``, e a que o caminho da luz não tem (LUZ-CEGA-01, achado negativo).
-
-SEM SUDO, E ISSO É MEDIDO
-=========================
-``Disconnect`` em ``org.bluez.Device1`` responde para o usuário comum
-(medido em 22/08/2026, com o ``busctl introspect`` respondendo e a propriedade
-``Connected`` legível). Este gesto **não** passa pelo helper privilegiado do
-install — pedir senha para algo que não precisa de senha ensina a pessoa a digitar
-senha sem motivo.
-
-PELO DONO DO BLUEZ, E NA TRAVA DO RÁDIO (BLUEZ-UM-DONO-01, 23/09/2026)
-========================================================================
-Ler e escrever passam por ``integrations/bluez_dbus.py``: a guarda contra a
-suíte, que nasceu AQUI em 22/09, subiu para a borda de lá e vale para toda
-escrita do produto. O ``Disconnect`` e o ``Connect`` de :func:`reconectar` vão
-JUNTOS dentro da trava comum do rádio: sem a trava, o watchdog podia dar o
-``Connect`` dele no meio do nosso gesto.
-
-TRÊS DISCIPLINAS, HERDADAS DE ``integrations/exame_da_mesa.py``
-================================================================
-* **Nunca levanta.** Toda saída é um :class:`Resultado`; barramento fora, erro
-  do BlueZ, trava ocupada e teto de tempo colapsam em :data:`ESTADO_NAO_DEU`,
-  que é uma resposta e não uma exceção;
-* **"não deu" nunca é "desconectou"** — o quarto estado é obrigatório, e é o
-  remédio do ELO-MUDO-01 aplicado aqui: ausência de notícia não pode ser lida
-  como sucesso;
-* **Nenhum endereço inteiro sai numa frase.** :func:`mascarar` zera os octetos 4
-  e 5 antes de o texto chegar à tela, porque o retrato das abas versiona PNG do
-  que aparece na tela e há portão que reprova MAC real em arquivo do repositório.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -126,25 +47,20 @@ Executar = Callable[[Sequence[str]], "str | None"]
 
 @dataclass(frozen=True)
 class Resultado:
-    """O que aconteceu com UM controle. Imutável: é uma foto, não estado."""
-
     estado: str
     porque: str
     endereco: str = ""
 
     @property
     def caiu(self) -> bool:
-        """O controle está fora do rádio AGORA?"""
         return self.estado in (ESTADO_DESCONECTOU, ESTADO_JA_ESTAVA_FORA)
 
 
 def mascarar(mac: str) -> str:
-    """Zera os octetos 4 e 5 — a máscara desta casa, e há portão que a cobra."""
     return _formas.mascarar_endereco(mac) or _formas.mascarar(mac)
 
 
 def _normalizar(mac: str) -> str | None:
-    """``aa:bb:cc:11:22:33`` → ``AA_BB_CC_11_22_33``, ou ``None`` se não é MAC."""
     limpo = mac.replace(":", "").replace("-", "").strip().lower()
     if len(limpo) != 12 or any(c not in "0123456789abcdef" for c in limpo):
         return None
@@ -152,12 +68,10 @@ def _normalizar(mac: str) -> str | None:
 
 
 def _leitor(executar: Executar | None) -> bluez_dbus.LeitorDoBluez:
-    """O dono do BlueZ, ou um leitor sobre o dublê de quem injetou ``executar``."""
     return bluez_dbus.dono() if executar is None else bluez_dbus.pelo_executor(executar)
 
 
 def _candidatos(leitor: bluez_dbus.LeitorDoBluez, mac: str) -> tuple[str, ...]:
-    """Os nós deste controle, pela ordem de ``LeitorDoBluez.caminhos_para_conectar``."""
     alvo = _normalizar(mac)
     if alvo is None:
         return ()
@@ -176,19 +90,16 @@ def _conectado(leitor: bluez_dbus.LeitorDoBluez, caminho: str) -> bool | None:
 
 
 def caminho_do_controle(mac: str, *, executar: Executar | None = None) -> str | None:
-    """O caminho D-Bus deste endereço, o primeiro da ordem de conectar. ``None`` se não há."""
     return _caminho(_leitor(executar), mac)
 
 
 def esta_conectado(mac: str, *, executar: Executar | None = None) -> bool | None:
-    """O BlueZ diz que este endereço está conectado AGORA? ``None`` = não sei."""
     leitor = _leitor(executar)
     caminho = _caminho(leitor, mac)
     return None if caminho is None else _conectado(leitor, caminho)
 
 
 def tem_hid_no_kernel(mac: str) -> bool | None:
-    """O kernel tem um ``hidraw`` com este endereço? ``None`` = não deu para ler."""
     com_hid = conexao_zumbi.quem_tem_hid()
     if com_hid is None:
         return None
@@ -198,7 +109,6 @@ def tem_hid_no_kernel(mac: str) -> bool | None:
 
 
 def desconectar(mac: str, *, executar: Executar | None = None) -> Resultado:
-    """Derruba este controle do rádio. Best-effort, e nunca levanta."""
     mascara = mascarar(mac)
     caminho = caminho_do_controle(mac, executar=executar)
     if caminho is None:
@@ -218,19 +128,6 @@ def desconectar(mac: str, *, executar: Executar | None = None) -> Resultado:
 
 
 def _modalias_dos_dualsense() -> tuple[str, ...]:
-    """Os pares dos DualSense FÍSICOS, escritos como o `Modalias` do BlueZ os entrega.
-
-    Os números SÃO os do broker (`broker/hidraw_broker.PHYS_VENDOR` e
-    `PHYS_PRODUCTS`), lidos de lá, e a pergunta é por PROPRIEDADE, nunca pelo
-    `Alias`: o nome é editável e quatro aparelhos podem ter o mesmo,
-    que é a doença que esta casa já pagou casando nó de som por rótulo.
-
-    **O EDGE ENTROU EM 25/09/2026** (O-CONTROLE-NUNCA-VISTO-TEM-NOME-E-COR-01).
-    Aqui estava o par do DualSense digitado (`v054Cp0CE6`), e o «Reconectar
-    controles» nunca chamava de volta um DualSense Edge pelo rádio — o controle
-    que o daemon adota, numera e acende como qualquer outro. O `0DF2` do nosso
-    vpad não é aparelho do BlueZ, então aqui ele não confunde ninguém.
-    """
     from hefesto_dualsense4unix.broker.hidraw_broker import PHYS_PRODUCTS, PHYS_VENDOR
 
     return tuple(f"v{PHYS_VENDOR:04X}p{pid:04X}" for pid in sorted(PHYS_PRODUCTS))
@@ -239,7 +136,6 @@ def _modalias_dos_dualsense() -> tuple[str, ...]:
 def _juntar_o_conectado(
     antes: bool | None, novo: bool | None
 ) -> bool | None:
-    """Dois adaptadores, um controle: conectado em um é conectado; quem não respondeu é ``None``."""
     if antes is True or novo is True:
         return True
     return None if antes is None or novo is None else False
@@ -248,16 +144,6 @@ def _juntar_o_conectado(
 def dualsenses_do_radio(
     *, executar: Executar | None = None
 ) -> list[tuple[str, bool | None]]:
-    """Os DualSense que o BlueZ conhece: ``[(mac, conectado)]``, pela árvore, um por endereço.
-
-    ``conectado`` é a resposta de três valores de :func:`esta_conectado` —
-    ``None`` quer dizer *"não deu para perguntar"*, e quem chama não pode lê-lo
-    como *"está fora"*.
-
-    A LISTA É DA ÁRVORE INTEIRA, de todos os adaptadores: o índice ``hciN``
-    inverte entre boots, e cada controle entra uma vez, mesmo com vínculo em dois
-    adaptadores: quem escolhe o adaptador é :func:`reconectar`.
-    """
     leitor = _leitor(executar)
     achados: dict[str, bool | None] = {}
     for caminho in leitor.caminhos() or ():
@@ -281,7 +167,6 @@ def _conectou(leitor: bluez_dbus.LeitorDoBluez, caminho: str) -> bool:
 
 
 def reconectar(mac: str, *, executar: Executar | None = None) -> Resultado:
-    """Devolve este controle ao rádio: derruba o elo morto e chama de volta."""
     from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
     mascara = mascarar(mac)
