@@ -58,7 +58,8 @@ def instalar_o_vigia(casa: pathlib.Path, *, manter_steam_input: bool = False,
     for marcador, caminho in (("__SCRIPT__", "scripts/disable_steam_input.sh"),
                               ("__SENTINELA__", "sentinela_do_wrapper.py"),
                               ("__PROTON_PIN__", "proton_pin.py"),
-                              ("__OPCOES_POR_JOGO__", "opcoes_por_jogo.py")):
+                              ("__OPCOES_POR_JOGO__", "opcoes_por_jogo.py"),
+                              ("__SHADERS_DA_STEAM__", "shaders_da_steam.py")):
         texto = texto.replace(marcador, str(RAIZ / caminho))
     (pasta / "hefesto-steam-input-guard.service").write_text(texto, encoding="utf-8")
     for tipo, quer in (("path", "default.target.wants"), ("timer", "timers.target.wants")):
