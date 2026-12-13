@@ -317,8 +317,6 @@ def test_a_tela_mostra_a_busca_no_adaptador_do_chip(
     try:
         ensaio.cena()
         ensaio.gesto("escolher-adaptador", alvo=id_da_tela(onde_busca))
-        ensaio.cena()
-        assert ensaio.gesto("radio-procurar") == {"armou": True}
         assert busca.dentro.wait(5.0), "a central não abriu a janela"
 
         ensaio.cena()
@@ -722,8 +720,6 @@ def test_o_clique_de_volta_pela_tela_desfaz_o_pedido_que_a_busca_ainda_nao_levou
     try:
         ensaio.cena()
         ensaio.gesto("escolher-adaptador", alvo=id_da_tela(onde_busca))
-        ensaio.cena()
-        assert ensaio.gesto("radio-procurar") == {"armou": True}
         assert busca.dentro.wait(5.0), "a central não abriu a janela"
         ensaio.cena()
         assert ensaio.gesto("escolher-adaptador", alvo=id_da_tela(chip)) == {"armou": True}
@@ -812,3 +808,173 @@ def test_a_chave_que_nao_sumiu_nao_conta_como_paga(
     pagas = [e for e in diario_do_radio.ler(caminhos=[diario])
              if e["o_que"] == cr.ESQUECEU_A_MEIA_CHAVE]
     assert len(pagas) == 1, pagas
+
+
+class TentativaPresa:
+    def __init__(self, mesa: Any, motivo: str) -> None:
+        self.central, self.motivo = mesa.central, motivo
+        self.dentro, self.portao = threading.Event(), threading.Event()
+        self.janela = threading.Event()
+        mesa.relogio.durante = self._segurar
+
+    def _segurar(self) -> None:
+        if threading.current_thread().name != "hefesto-central-mover":
+            return
+        if self.dentro.is_set() and any(
+                m.em_curso and m.passo == cr.PASSO_GESTO for m in self.central.movimentos()):
+            self.janela.wait(30.0)
+            return
+        if self.portao.is_set():
+            return
+        if any(m.em_curso and m.passo == cr.PASSO_CONFERINDO and m.motivo == self.motivo
+               for m in self.central.movimentos()):
+            self.dentro.set()
+            self.portao.wait(30.0)
+
+    def soltar(self) -> None:
+        self.portao.set()
+        self.janela.set()
+
+
+def _a_tentativa_presa(mesa: Any, motivo: str, onde: str, fechar: list[Any]) -> TentativaPresa:
+    mesa.mundo.pair_mente = True
+    presa = TentativaPresa(mesa, motivo)
+    fechar.append(presa.soltar)
+    rm.o_usuario_pareia(mesa.relogio, mesa.mundo, mesa.central, VERDE)
+    assert mesa.central.comecar_a_conectar(onde).estado == cr.ESPERANDO
+    assert presa.dentro.wait(5.0), mesa.central.movimentos()
+    mesa.mundo.pair_mente = False
+    return presa
+
+
+MOMENTOS = {"conferindo": "", "sem-confirmacao": cr.MOTIVO_SEM_CONFIRMACAO}
+
+
+@pytest.mark.parametrize("motivo", MOMENTOS.values(), ids=MOMENTOS.keys())
+@pytest.mark.parametrize("pedido", ["chip", "procurar"])
+@pytest.mark.parametrize(("onde", "outro"), PARES)
+def test_escolher_outro_adaptador_larga_a_tentativa_presa(
+    diario: Path, fechar: list[Any], onde: str, outro: str, pedido: str, motivo: str,
+) -> None:
+    mesa = Mesa(mundo_da_madrugada())
+    fechar.append(mesa.fechar)
+    presa = _a_tentativa_presa(mesa, motivo, onde, fechar)
+    threading.Timer(0.05, presa.portao.set).start()
+    if pedido == "chip":
+        assert mesa.chip(outro)["status"] == "ok"
+    else:
+        resposta = mesa.ponte.resultado("radio.busca.set", ligada=True, destino=outro)
+        assert resposta["status"] == "ok", resposta
+        assert resposta["busca"]["adaptador"] == outro
+    mesa.mundo.desligar(VERDE)
+    rm.o_usuario_pareia(mesa.relogio, mesa.mundo, mesa.central, VERDE)
+    presa.soltar()
+    (fim,) = mesa.esperar()
+    assert (fim.estado, fim.aparelho, fim.destino) == (cr.CHEGOU, VERDE, outro), fim
+    assert onde_buscou(mesa.mundo) == [rm.HCIS[onde], rm.HCIS[outro]]
+    assert mesa.mundo.objeto(onde, VERDE) is None, "a meia chave ficou no adaptador largado"
+
+
+def test_procurar_no_mesmo_adaptador_recomeca_quem_ficou_sem_confirmacao(
+    diario: Path, fechar: list[Any],
+) -> None:
+    mesa = Mesa(mundo_da_madrugada())
+    fechar.append(mesa.fechar)
+    presa = _a_tentativa_presa(mesa, cr.MOTIVO_SEM_CONFIRMACAO, SALA, fechar)
+    threading.Timer(0.05, presa.soltar).start()
+    resposta = mesa.ponte.resultado("radio.busca.set", ligada=True, destino=SALA)
+    assert resposta["status"] == "ok", resposta
+    assert onde_buscou(mesa.mundo) == [rm.HCIS[SALA], rm.HCIS[SALA]]
+
+
+def test_o_mesmo_pedido_nao_derruba_quem_esta_chegando(
+    diario: Path, fechar: list[Any],
+) -> None:
+    mesa = Mesa(mundo_da_madrugada())
+    fechar.append(mesa.fechar)
+    _a_tentativa_presa(mesa, "", SALA, fechar)
+    antes = mesa.de(VERDE)
+    assert mesa.central.comecar_a_mover(VERDE, SALA) == antes
+    assert mesa.chip(SALA)["status"] == "ocupado"
+    assert mesa.de(VERDE) == antes
+
+
+def test_chamar_a_chave_nova_nao_segura_a_trava_do_radio(
+    diario: Path, fechar: list[Any], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mesa = Mesa(mundo_da_madrugada())
+    fechar.append(mesa.fechar)
+    esperas: list[float] = []
+    conectar = mesa.dono.conectar
+
+    def anotar(caminho: str, *, espera: float = bd.ESPERA_DO_CONNECT_S, quem: str = "") -> Any:
+        esperas.append(espera)
+        return conectar(caminho, espera=espera, quem=quem)
+
+    monkeypatch.setattr(mesa.dono, "conectar", anotar)
+    mesa.mundo.pair_mente = True
+    rm.o_usuario_pareia(mesa.relogio, mesa.mundo, mesa.central, VERDE)
+    mesa.central.comecar_a_conectar(SALA)
+    mesa.esperar()
+    assert esperas, "a central não chamou a chave nova"
+    assert max(esperas) < cr.PRAZO_DA_TRAVA_DO_GESTO_S, esperas
+
+
+@pytest.mark.parametrize("caixa", TRES)
+def test_a_caixa_vazia_se_abre_e_vira_o_destino(
+    diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, caixa: str,
+) -> None:
+    mundo = mundo_da_madrugada()
+    relogio = rm.Relogio()
+    ensaio = Ensaio(a08, monkeypatch, mundo, relogio)
+    busca = BuscaDePe(relogio)
+    try:
+        cena = ensaio.cena()
+        for lug in cena["lugares"]:
+            assert " disabled" not in a08.html_do_lugar(lug, cena), lug["id"]
+        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(caixa))
+        cena = ensaio.cena()
+        assert a08.o_lugar_aberto(cena) == cena["destino_do_conectar"] == id_da_tela(caixa)
+        ensaio.gesto("conectar-aparelho")
+        assert busca.dentro.wait(5.0), "a central não abriu a janela"
+        assert onde_buscou(mundo) == [rm.HCIS[caixa]]
+    finally:
+        busca.soltar()
+        ensaio.fechar()
+
+
+@pytest.mark.parametrize("chip", TRES)
+def test_o_chip_sem_busca_de_pe_liga_a_busca_nele(
+    diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, chip: str,
+) -> None:
+    mundo = mundo_da_madrugada()
+    relogio = rm.Relogio()
+    ensaio = Ensaio(a08, monkeypatch, mundo, relogio)
+    busca = BuscaDePe(relogio)
+    try:
+        ensaio.cena()
+        assert ensaio.gesto("escolher-adaptador", alvo=id_da_tela(chip)) == {"armou": True}
+        assert busca.dentro.wait(5.0), "a central não abriu a janela"
+        cena = ensaio.cena()
+        assert cena["procurando"] == a08.PROCURAR_LIGADO
+        assert a08.SEGURE in a08._molde_do_conectar(cena)
+        assert onde_buscou(mundo) == [rm.HCIS[chip]]
+    finally:
+        busca.soltar()
+        ensaio.fechar()
+
+
+def test_nenhum_chip_fica_morto_com_a_tentativa_presa(
+    diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ensaio = Ensaio(a08, monkeypatch, mundo_da_madrugada(), rm.Relogio())
+    try:
+        ensaio.central._guardar(cr.Movimento(
+            VERDE, SALA, cr.ESPERANDO, cr.PASSO_CONFERINDO, motivo=cr.MOTIVO_SEM_CONFIRMACAO,
+            e_controle=True, quando=time.time()))
+        moldes = ensaio.tique()["radio-moldes"]
+        assert len(CHIP.findall(moldes)) == len(TRES)
+        assert moldes.count('data-gesto="escolher-adaptador"') == len(TRES)
+        assert 'aria-disabled="true"' not in moldes
+    finally:
+        ensaio.fechar()

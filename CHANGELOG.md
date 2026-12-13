@@ -21,6 +21,9 @@ Pelo Bluetooth, o botão passa na frente da vibração. O Hefesto manda metade d
 - O controle sai do modo de economia de energia assim que conecta pelo Bluetooth. Antes, isso levava até 2 minutos.
 - O controle que fica 1 minuto calado pelo Bluetooth, com a ligação de pé, é solto pelo Hefesto, e o botão PS conecta de novo. Antes, ele podia ficar mudo por meia hora.
 - O giro do carregamento aparece direto sobre a tela, sem um quadrado cinza atrás.
+- Na aba Conexões, um clique escolhe qualquer adaptador, mesmo vazio ou com outra tentativa em curso. Antes, um pedido preso deixava só um adaptador disponível.
+- A gaveta Conectar não cobre mais os adaptadores e mostra o que segurar no controle.
+- A aba Conexões para de redesenhar a janela sem pausa e pesa menos no processador.
 - Cada aba aparece assim que os dados dela ficam prontos. Antes, a primeira visita e alguns cliques esperavam até 1 segundo a mais.
 
 ## [0.9.5.7] — 2026-12-13
