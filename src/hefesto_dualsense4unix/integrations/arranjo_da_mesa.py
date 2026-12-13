@@ -943,79 +943,8 @@ CUSTO_COM_MIC = (HZ_INPUT_COM_MIC + HZ_AUDIO_COM_MIC) * SLOTS_POR_RELATORIO
 SLOTS = SLOTS_POR_SEGUNDO
 
 
-def adaptadores_da_mesa(mesa: Mesa) -> tuple[Adaptador, ...]:
-    aloc = alocacao(mesa.mapa, mesa.leitura)
-    fora: list[Adaptador] = []
-    for aparelho in mesa.aparelhos:
-        if aparelho.classe != "bt":
-            continue
-        entrada = entrada_de_em(aloc, aparelho.id)
-        fora.append(Adaptador(
-            id=aparelho.id, entrada=entrada,
-            rotulo=mesa.na_frase(entrada) if entrada else "entrada por confirmar",
-        ))
-    return tuple(fora)
-
-
 def _custo(controle: Controle) -> float:
     return CUSTO_COM_MIC if controle.mic else CUSTO_SEM_MIC
-
-
-def plano_dos_controles(
-    controles: Sequence[Controle],
-    adaptadores: Sequence[Adaptador],
-) -> PlanoDosControles:
-    if not adaptadores:
-        return PlanoDosControles((), {}, {}, cabe=False, sobra=0)
-
-    carga: dict[str, float] = {a.id: 0.0 for a in adaptadores}
-    destino: dict[str, str] = {}
-
-    orfaos: list[Controle] = []
-    for controle in controles:
-        if controle.onde in carga:
-            destino[controle.nome] = controle.onde
-            carga[controle.onde] += _custo(controle)
-        else:
-            orfaos.append(controle)
-
-    for controle in orfaos:
-        alvo = _menos_carregado(adaptadores, carga)
-        destino[controle.nome] = alvo
-        carga[alvo] += _custo(controle)
-
-    for _ in range(len(controles) * 2):
-        cheio = _mais_carregado(adaptadores, carga)
-        vazio = _menos_carregado(adaptadores, carga)
-        if cheio == vazio:
-            break
-        candidatos = [c for c in controles if destino.get(c.nome) == cheio]
-        if not candidatos:
-            break
-        controle = candidatos[-1]
-        pico_antes = carga[cheio]
-        pico_depois = max(carga[cheio] - _custo(controle), carga[vazio] + _custo(controle))
-        if pico_depois >= pico_antes:
-            break
-        carga[cheio] -= _custo(controle)
-        carga[vazio] += _custo(controle)
-        destino[controle.nome] = vazio
-
-    pico = max(carga[a.id] for a in adaptadores)
-
-    teste = dict(carga)
-    sobra = 0
-    while sobra < 32:
-        alvo = _menos_carregado(adaptadores, teste)
-        if teste[alvo] + CUSTO_COM_MIC > SLOTS:
-            break
-        teste[alvo] += CUSTO_COM_MIC
-        sobra += 1
-
-    return PlanoDosControles(
-        adaptadores=tuple(adaptadores), carga=carga, destino=destino,
-        cabe=pico <= SLOTS, sobra=sobra,
-    )
 
 
 def _menos_carregado(adaptadores: Sequence[Adaptador], carga: Mapping[str, float]) -> str:

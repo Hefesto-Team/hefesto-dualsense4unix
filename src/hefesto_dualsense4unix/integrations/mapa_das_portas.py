@@ -499,15 +499,6 @@ def _velocidade_por_hub(censo: Censo) -> dict[str, float]:
     return achadas
 
 
-def _rapido_do_no(
-    nos: Sequence[str],
-    velocidades: Mapping[str, float],
-    declarada: int | None = None,
-    aparelhos: Mapping[str, float] | None = None,
-) -> bool | None:
-    return _velocidade_do_no(nos, velocidades, declarada, aparelhos)[0]
-
-
 def _velocidade_do_no(
     nos: Sequence[str],
     velocidades: Mapping[str, float],

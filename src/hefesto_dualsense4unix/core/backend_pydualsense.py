@@ -5131,12 +5131,6 @@ class PyDualSenseController(IController):
     def get_transport(self) -> Transport:
         return self._transport
 
-    def _require(self) -> pydualsense:
-        ds = self._ds
-        if ds is None:
-            raise RuntimeError("pydualsense não inicializado — chamar connect() antes")
-        return ds
-
     @staticmethod
     def _detect_transport(ds: pydualsense) -> Transport:
         con = getattr(ds, "conType", None)
