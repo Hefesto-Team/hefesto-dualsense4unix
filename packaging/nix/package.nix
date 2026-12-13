@@ -27,7 +27,7 @@
 
 python3Packages.buildPythonApplication rec {
   pname = "hefesto-dualsense4unix";
-  version = "0.9.5.4";
+  version = "0.9.5.5";
   pyproject = true;
 
   src = ../..;

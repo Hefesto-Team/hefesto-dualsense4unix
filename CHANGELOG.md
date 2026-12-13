@@ -4,15 +4,41 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
+## [0.9.5.5] — 2026-12-12
+
+Esta versão traz uma tela nova em todas as abas, a navegação do computador pelo controle e o controle segurado com uma mão só.
+As extensões ganharam vitrine, permissões lidas por inteiro e volta à versão anterior.
+A vibração que o jogo já parou não volta mais, e os controles virtuais sobrevivem ao reinício do serviço.
+A instalação foi provada em Arch, Debian, Fedora, openSUSE Tumbleweed e Pop!_OS.
+
+### Adicionado
+
+- Os Primeiros passos abrem a aba Jogar até as entradas USB serem medidas, e aceitam qualquer controle da Sony.
+- O PS + Triângulo trava e destrava a navegação, e todo controle move o mesmo cursor, rola e clica.
+- A janela Acessibilidade joga com uma mão: acorde, toque, clique preso, clique automático e aceleração pela força. O PS segurado por 2 segundos é a saída de emergência.
+- Um segundo controle pode apoiar o mesmo jogador.
+- O DualShock 4 ganha controle virtual, no cabo e no Bluetooth.
+- O Diagnóstico da aba Conexões testa o repouso, os gatilhos, os botões e o firmware, e corrige a zona morta.
+- A Vitrine lista as extensões e instala com um clique. Cada extensão mostra o que pede, tem diário próprio, volta à versão de antes e roda com limite de memória.
+- O perfil exportado para compartilhar sai sem o endereço dos controles, e o Importar traz perfis da comunidade, da Steam e do DS4Windows.
+- A voz do microfone do controle sai limpa pelo filtro do PipeWire.
+- A instalação em openSUSE Tumbleweed, e um `.deb` provado para cada distribuição em suporte.
+
 ### Mudado
 
-- O repositório ficou com um terço do tamanho para quem lê, e a suíte inteira roda em cinco minutos de processamento. O guia em `.github/CONTRIBUTING.md` diz onde está cada coisa.
+- A tela diz «Xbox» em todo lugar, e o modo escolhido na aba Jogar vale acima do modo do jogo.
+- A mira pelo giroscópio suaviza o tremor em vez de cortar, com sensibilidade separada na horizontal e na vertical.
+- O jogo que abria cinza no Proton recebe a correção de vídeo antes de abrir.
+- O clone segue a versão publicada mais nova, e a atualização que pede reinício oferece «Reiniciar depois» e «Reiniciar agora».
+- O repositório ficou com um terço do tamanho para quem lê. O guia em `.github/CONTRIBUTING.md` diz onde está cada coisa.
 
 ### Corrigido
 
-- A vibração que o jogo já parou não volta mais quando a háptica fina troca de caminho no meio da partida.
+- A vibração que o jogo já parou não volta quando a háptica fina troca de caminho no meio da partida.
+- O controle virtual pelo cabo descarta a entrada atrasada em vez de acumular, e o jogo responde na hora (contribuição de Haktakai).
 - Na aba Jogar, o botão da rota do alto-falante acende sempre a rota que o controle está usando.
 - A janela de Atualizações e o ícone da bandeja funcionam no Python 3.10.
+- O pacote do Nix volta a compilar.
 - O diagnóstico deixa de acusar o broker quando ele recusa, como deve, um pedido de outra conta do computador.
 
 ## [0.9.5.4] — 2026-11-16
