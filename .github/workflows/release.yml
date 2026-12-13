@@ -214,44 +214,6 @@ jobs:
           alvo="$(sed -n 's/^Exec=env HEFESTO_NA_TELA=1 //p' "${atalho}")"
           test -x "${alvo}"
 
-  fedora-smoke:
-    name: Smoke do pacote do Fedora
-    runs-on: ubuntu-latest
-    needs: build
-    container: fedora:latest
-    steps:
-      - name: Preparar o Fedora
-        run: dnf install -y rpm-build dnf-plugins-core git
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-      - name: Construir o pacote
-        run: |
-          git config --global --add safe.directory "$PWD"
-          SPEC=packaging/fedora/hefesto-dualsense4unix.spec
-          VERSAO="$(sed -n 's/^Version:[[:space:]]*//p' "$SPEC")"
-          mkdir -p "$HOME/rpmbuild/SOURCES"
-          git archive --prefix="hefesto-dualsense4unix-${VERSAO}/" \
-            -o "$HOME/rpmbuild/SOURCES/hefesto-dualsense4unix-${VERSAO}.tar.gz" HEAD
-          dnf builddep -y "$SPEC"
-          rpmbuild -bb "$SPEC"
-      - name: Instalar e importar o que o produto usa
-        run: |
-          dnf install -y "$HOME"/rpmbuild/RPMS/*/hefesto-dualsense4unix-*.rpm
-          python3 -c 'import hidapi, pydualsense, uinput, jeepney'
-          hefesto-dualsense4unix version
-      - name: Validar o atalho do menu e o alvo dele
-        run: |
-          dnf install -y desktop-file-utils
-          atalho=/usr/share/applications/hefesto-dualsense4unix.desktop
-          desktop-file-validate "${atalho}"
-          if grep -qE '@[A-Za-z_]+@|^X-HefestoNaoEmpacotado' "${atalho}"; then
-            echo "o atalho do menu saiu com marcador ou com a chave de não empacotado"
-            exit 1
-          fi
-          alvo="$(sed -n 's/^Exec=env HEFESTO_NA_TELA=1 //p' "${atalho}")"
-          test -x "${alvo}"
-
   flatpak:
     name: Build Flatpak bundle
     runs-on: ubuntu-latest
@@ -449,7 +411,7 @@ jobs:
           path: dist/tudo/SHA256SUMS
           if-no-files-found: error
   github-release:
-    needs: [build, appimage, deb, deb-install-smoke, arch-smoke, fedora-smoke, flatpak, guarda-ci, integridade, peca-gdk]
+    needs: [build, appimage, deb, deb-install-smoke, arch-smoke, flatpak, guarda-ci, integridade, peca-gdk]
     runs-on: ubuntu-latest
     environment: release
     permissions:

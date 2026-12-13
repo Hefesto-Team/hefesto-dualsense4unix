@@ -108,8 +108,8 @@ rotulos:
     - {nome: "prioridade: baixa", cor: "0e8a16", descrição: "Pode esperar"}
 
 milestones:
-  - titulo: "0.9.5.5"
-    descrição: "O que já está pronto e sai na versão 0.9.5.5."
+  - titulo: "0.9.5.6"
+    descrição: "O que já está pronto e sai na versão 0.9.5.6."
     recebe: feita
   - titulo: "0.9.5.6"
     descrição: "O que está planejado para a versão 0.9.5.6."
