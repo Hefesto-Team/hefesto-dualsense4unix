@@ -29,13 +29,14 @@ jobs:
           pip install -c constraints.txt -e ".[dev]"
       - name: As listas do que não se publica
         env:
-          AUTORIA: ${{ secrets.AUTORIA_VEDADOS }}
           BIBLIOTECA: ${{ secrets.HEFESTO_BIBLIOTECA_VEDADA }}
         run: |
           mkdir -p ~/.config/hefesto
-          [ -z "$AUTORIA" ] || printf '%s\n' "$AUTORIA" > ~/.config/hefesto/autoria-vedados
           [ -z "$BIBLIOTECA" ] || printf '%s\n' "$BIBLIOTECA" > ~/.config/hefesto/biblioteca-vedada
-      - run: HEFESTO_PY="$(command -v python)" bash scripts/portoes.sh
+      - name: Os conferidores
+        env:
+          AUTORIA_VEDADOS: ${{ secrets.AUTORIA_VEDADOS }}
+        run: HEFESTO_PY="$(command -v python)" bash scripts/portoes.sh
 
   lint-test:
     name: lint-test (${{ matrix.python }})
@@ -56,11 +57,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev \
-            bubblewrap librsvg2-common libopus0
+            bubblewrap librsvg2-common libopus0 xvfb dbus-x11
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           pip install -c constraints.txt -e ".[dev]"
       - name: A suíte, sem o GTK do sistema
-        run: python -m pytest -q tests
+        run: HEFESTO_PY="$(command -v python)" bash scripts/rodar-a-suite.sh
 
   gtk-real:
     name: A suíte com o GTK do sistema
@@ -135,7 +136,8 @@ jobs:
         run: pip install -c constraints.txt -e ".[dev]"
       - name: Preparar venv esperado pelo run.sh
         run: |
-          python -m venv .venv
+          sudo apt-get install -y python3-venv python3-dev
+          /usr/bin/python3 -m venv .venv
           .venv/bin/pip install --upgrade pip
           .venv/bin/pip install -c constraints.txt -e ".[dev]"
       - name: Configurar ambiente de DE mockado (CHORE-CI-COSMIC-MATRIX-01)
@@ -344,8 +346,8 @@ jobs:
           python3 -c "
           from hefesto_dualsense4unix.utils.i18n import _, init_locale
           init_locale()
-          assert _('Aplicar') == 'Apply', f\"esperado 'Apply', recebido {_('Aplicar')!r}\"
-          print('i18n EN OK:', _('Aplicar'))
+          assert _('Perfis') == 'Profiles', f\"esperado 'Profiles', recebido {_('Perfis')!r}\"
+          print('i18n EN OK:', _('Perfis'))
           "
       - name: Smoke do pacote instalado
         run: |

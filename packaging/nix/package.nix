@@ -88,6 +88,7 @@ python3Packages.buildPythonApplication rec {
       };
       build-system = with python3Packages; [ setuptools wheel ];
       buildInputs = [ systemd ];
+      env.NIX_LDFLAGS = "-rpath ${lib.getLib systemd}/lib";
       pythonImportsCheck = [ "uinput" ];
       doCheck = false;
     };
