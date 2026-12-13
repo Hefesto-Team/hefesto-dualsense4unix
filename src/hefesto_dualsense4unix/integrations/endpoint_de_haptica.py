@@ -578,6 +578,18 @@ def ganho_do_perfil(dono: str) -> float:
     return float(GANHO.fator(dono or None))
 
 
+def ganho_nosso_do_perfil(dono: str) -> float:
+    from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
+
+    return float(GANHO.fator_nosso(dono or None))
+
+
+def juntar_o_nosso(bloco: bytes, nosso: bytes, desconto: float) -> bytes:
+    rumble = np.frombuffer(bloco, dtype=_FLOAT32_LE).astype(np.float64)
+    extra = np.frombuffer(nosso, dtype=_FLOAT32_LE).astype(np.float64)
+    return (rumble + extra * float(desconto)).astype(_FLOAT32_LE).tobytes()
+
+
 def rotulo_do_tocador(marca: str) -> str:
     return f"{MARCA_DO_TOCADOR}{str(marca).lower()}"
 
@@ -934,6 +946,7 @@ class TocadorDoRumble:
         folga_s: float = FOLGA_DO_TOCADOR_S,
         relogio: Callable[[], float] = time.monotonic,
         ganho_da_via: Callable[[str], float] | None = None,
+        ganho_nosso: Callable[[str], float] | None = None,
     ) -> None:
         self.marca = str(marca)
         self.rotulo = rotulo_do_tocador(self.marca)
@@ -971,7 +984,11 @@ class TocadorDoRumble:
         self._partida_reposta = False
         self._limitador = LimitadorSuave()
         self._ganho_da_via = ganho_da_via or ganho_do_perfil
+        self._ganho_nosso = ganho_nosso or (
+            ganho_nosso_do_perfil if ganho_da_via is None else self._ganho_da_via
+        )
         self._ganho_lido: tuple[float, str, float] = (-LEITURA_DO_GANHO_S, "", 1.0)
+        self._desconto_lido: tuple[float, str, float] = (-LEITURA_DO_GANHO_S, "", 1.0)
 
 
     @property
@@ -1179,13 +1196,17 @@ class TocadorDoRumble:
             lados, lados_antes = self.lados, self._lados_antes
             self._lados_antes = lados
         bloco = self._bloco(nivel, antes, fase)
+        desconto = self.desconto_do_nosso()
+        soma = bloco if desconto == 1.0 else _BLOCO_MUDO
         if any(lados) or any(lados_antes):
-            bloco = somar_os_lados(bloco, lados, lados_antes, fase)
+            soma = somar_os_lados(soma, lados, lados_antes, fase)
         if corpos:
-            bloco = somar_os_corpos(bloco, corpos)
+            soma = somar_os_corpos(soma, corpos)
         if toque is not None:
-            bloco = misturar_o_toque(bloco, toque[0], inicio, toque[1])
-        return self._fechar_o_bloco(bloco)
+            soma = misturar_o_toque(soma, toque[0], inicio, toque[1])
+        if desconto != 1.0:
+            soma = bloco if soma is _BLOCO_MUDO else juntar_o_nosso(bloco, soma, desconto)
+        return self._fechar_o_bloco(soma)
 
     def _fechar_o_bloco(self, bloco: bytes) -> bytes:
         bloco = self._limitar(bloco)
@@ -1202,7 +1223,12 @@ class TocadorDoRumble:
     ) -> bytes:
         bloco = self._bloco(nivel, antes, fase)
         if any(lados) or any(lados_antes):
-            bloco = somar_os_lados(bloco, lados, lados_antes, fase)
+            desconto = self.desconto_do_nosso()
+            if desconto == 1.0:
+                bloco = somar_os_lados(bloco, lados, lados_antes, fase)
+            else:
+                nosso = somar_os_lados(_BLOCO_MUDO, lados, lados_antes, fase)
+                bloco = juntar_o_nosso(bloco, nosso, desconto)
         return self._fechar_o_bloco(bloco)
 
     def _repor_o_que_foi_pedido(
@@ -1266,6 +1292,21 @@ class TocadorDoRumble:
         return np.array(
             [TETO_DA_MISTURA, TETO_DA_MISTURA, TETO_DA_MISTURA / fator, TETO_DA_MISTURA / fator]
         )
+
+    def desconto_do_nosso(self) -> float:
+        agora, dono, desconto = self._desconto_lido
+        if self._dono == dono and self._relogio() - agora < LEITURA_DO_GANHO_S:
+            return desconto
+        try:
+            via = float(self._ganho_da_via(self._dono))
+            nosso = float(self._ganho_nosso(self._dono))
+            desconto = nosso / via if via > 0.0 else 1.0
+        except Exception:
+            desconto = 1.0
+        if not math.isfinite(desconto) or desconto <= 0.0 or desconto >= 1.0:
+            desconto = 1.0
+        self._desconto_lido = (self._relogio(), self._dono, desconto)
+        return desconto
 
     def parar(self) -> None:
         self._fim.set()

@@ -18,7 +18,7 @@ import sys
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -801,7 +801,7 @@ def frase_do_pedido(palavra: str, manifesto: Manifesto, sys_raiz: Path = Path("/
     declarado = next((a for a in manifesto.aparelhos
                       if (a.classe, a.vid, a.pid) == (classe, vid, pid)), None)
     if not palavra.startswith("aparelho:") or declarado is None:
-        return o_que_a_permissao_deixa(palavra)
+        return o_que_a_permissao_deixa(palavra, manifesto)
     nome = nome_no_sys(classe, vid, pid, sys_raiz, ler_o_usb=ler_o_usb)
     ligado = f", ligado agora: «{nome}»" if nome else ""
     return f"Abrir «{declarado.nome}» ({classe} {vid}:{pid}{ligado})."
@@ -2305,6 +2305,98 @@ class Supervisor:
         self.porta.esquecer(vigiada.ficha)
         self._marcar(mod_id, EstadoDaModificacao(estado))
 
+    @functools.cached_property
+    def _vigia_dos_atalhos(self) -> _VigiaDosAtalhos:
+        return _VigiaDosAtalhos()
+
+    @functools.cached_property
+    def _trava_da_chave(self) -> asyncio.Lock:
+        return asyncio.Lock()
+
+    def atalhos_de_agora(self) -> Mapping[tuple[str, str], str]:
+        vigia = self._vigia_dos_atalhos
+        agora = time.monotonic()
+        with vigia.trava:
+            if vigia.em_voo or agora - vigia.conferida_em < INTERVALO_DOS_ATALHOS_S:
+                return vigia.atalhos
+            vigia.em_voo, vigia.conferida_em = True, agora
+        threading.Thread(target=self._conferir_os_atalhos, name="hefesto-atalhos",
+                         daemon=True).start()
+        return vigia.atalhos
+
+    def _conferir_os_atalhos(self) -> None:
+        vigia = self._vigia_dos_atalhos
+        try:
+            marca = self._marca_dos_atalhos()
+            if marca != vigia.marca:
+                atalhos = self._montar_os_atalhos()
+                vigia.marca = marca
+                if atalhos != dict(vigia.atalhos):
+                    vigia.atalhos = atalhos
+                    logger.info("mods_atalhos",
+                                atalhos=[f"{m}:{b}:{g}" for (b, g), m in atalhos.items()])
+        except Exception as exc:
+            logger.warning("mods_atalhos_nao_montaram", err=str(exc))
+        finally:
+            with vigia.trava:
+                vigia.em_voo = False
+
+    def _ligadas_por_ordem(self) -> tuple[str, ...]:
+        vigia = self._vigia_dos_atalhos
+        marca = self._marca()
+        if marca != vigia.registro:
+            registro = ler_registro(self.lugares.registro)
+            ordem = sorted((e.ligada_em, i, k) for i, (k, e) in enumerate(registro.items())
+                           if e.ligada)
+            vigia.registro, vigia.ligadas = marca, tuple(k for _, _, k in ordem)
+        return vigia.ligadas
+
+    def _marca_dos_atalhos(self) -> tuple[Any, ...]:
+        ligadas = self._ligadas_por_ordem()
+        return (self._marca(), *((m, _marca_do_arquivo(opcoes.caminho(m, self.lugares)))
+                                 for m in ligadas))
+
+    def _montar_os_atalhos(self) -> dict[tuple[str, str], str]:
+        atalhos: dict[tuple[str, str], str] = {}
+        donos: dict[str, str] = {}
+        for mod_id in self._ligadas_por_ordem():
+            try:
+                atalho = atalho_gravado(manifesto_instalado(mod_id, lugares=self.lugares),
+                                        self.lugares)
+            except (InstalacaoRecusadaError, OSError) as exc:
+                logger.debug("mods_atalho_ilegivel", mod=mod_id, err=str(exc))
+                continue
+            if atalho is None:
+                continue
+            if atalho[0] in donos:
+                logger.warning("mods_atalho_repetido", botao=atalho[0], vale=donos[atalho[0]],
+                               fica_sem=mod_id)
+                continue
+            donos[atalho[0]] = mod_id
+            atalhos[atalho] = mod_id
+        return atalhos
+
+    async def alternar_a_chave(self, mod_id: str, *, so_desligar: bool = False) -> bool | None:
+        async with self._trava_da_chave:
+            try:
+                manifesto = await asyncio.to_thread(
+                    manifesto_instalado, mod_id, lugares=self.lugares)
+                if not manifesto.chave:
+                    return None
+                lidas = await asyncio.to_thread(opcoes.ler, manifesto, self.lugares)
+                if lidas.get(manifesto.chave) is True:
+                    await asyncio.to_thread(
+                        opcoes.guardar, manifesto, manifesto.chave, False, self.lugares)
+                    self.porta.parar_tudo(mod_id)
+                    logger.info("mods_chave_desligada_pelo_atalho", mod=mod_id)
+                    return False
+            except (InstalacaoRecusadaError, OSError) as exc:
+                logger.warning("mods_chave_nao_mudou", mod=mod_id, err=str(exc))
+                return None
+            if so_desligar:
+                return False
+            return True if await self._ligar_a_chave(mod_id) else None
+
 
 def _campo(pid: int, nome: str) -> list[str]:
     try:
@@ -2404,6 +2496,39 @@ def supervisor_do_servico(daemon: Any) -> Supervisor | None:
     )
 
 
+INTERVALO_DOS_ATALHOS_S = 1.0
+
+
+@dataclass
+class _VigiaDosAtalhos:
+
+    atalhos: Mapping[tuple[str, str], str] = field(default_factory=dict)
+    marca: Any = None
+    registro: Any = False
+    ligadas: tuple[str, ...] = ()
+    conferida_em: float = float("-inf")
+    em_voo: bool = False
+    trava: threading.Lock = field(default_factory=threading.Lock)
+
+
+def atalho_gravado(manifesto: Manifesto, lugares: Lugares) -> tuple[str, str] | None:
+    opcao = next((o for o in manifesto.opcoes if o.tipo == "atalho"), None)
+    if not manifesto.chave or opcao is None:
+        return None
+    valor = opcoes.ler(manifesto, lugares).get(opcao.id)
+    botoes = valor.get("botoes") if isinstance(valor, dict) else None
+    if not isinstance(valor, dict) or not isinstance(botoes, list) or len(botoes) != 1:
+        return None
+    return str(botoes[0]), str(valor.get("gesto") or "")
+
+
+def _marca_do_arquivo(caminho: Path) -> tuple[int, int] | None:
+    if not caminho.is_file():
+        return None
+    st = caminho.stat()
+    return (st.st_mtime_ns, st.st_ino)
+
+
 __all__ = [
     "A_REDE_INCLUI_A_INTERNET",
     "A_REDE_INCLUI_A_MAQUINA",
@@ -2425,6 +2550,7 @@ __all__ = [
     "FALTA_O_BWRAP",
     "FALTA_O_PROXY_DO_BLUETOOTH",
     "FILTRO_DO_BLUEZ",
+    "INTERVALO_DOS_ATALHOS_S",
     "JANELA_DO_LACO_DOS_APARELHOS_S",
     "NOS_QUE_A_CAIXA_ACEITA",
     "OOM_SCORE_DA_EXTENSAO",
@@ -2445,6 +2571,7 @@ __all__ = [
     "a_extensao_na_caixa",
     "abrir_o_aparelho",
     "aparelhos_que_casam",
+    "atalho_gravado",
     "avisar_o_grupo_da_extensao",
     "bwrap_aceita_o_tamanho",
     "bwrap_fecha_o_userns",

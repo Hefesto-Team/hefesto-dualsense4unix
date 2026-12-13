@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
-from hefesto_dualsense4unix.app import mic_monitor as mm
-from hefesto_dualsense4unix.app.mic_monitor import (
+from hefesto_dualsense4unix.integrations import alto_falante_bt as afb
+from hefesto_dualsense4unix.integrations import porta_do_som
+from hefesto_dualsense4unix.integrations import usb_pai as up
+from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     CasamentoUSB,
     escolher_fonte,
     escolher_sink,
     sinks_dualsense,
 )
-from hefesto_dualsense4unix.integrations import porta_do_som
 from hefesto_dualsense4unix.integrations.usb_pai import (
     dispositivo_usb_pai,
     usb_pai_por_no,
@@ -219,12 +222,15 @@ def test_o_uniq_do_kernel_leva_ao_dispositivo_usb_sem_olhar_ordem() -> None:
     }
 
 
-def _monitor_do_ensaio(
+_MESA = (_CABO_A, _CABO_B, _RADIO_A, _RADIO_B)
+
+
+def _servidor_do_ensaio(
     monkeypatch: pytest.MonkeyPatch,
     registro: list[list[str]] | None = None,
     *,
     com_json: bool = True,
-) -> mm.MicMonitor:
+) -> Any:
 
     def _runner(cmd: list[str]) -> str:
         if registro is not None:
@@ -237,82 +243,44 @@ def _monitor_do_ensaio(
             return "Mute: yes" if cmd[2] == _SINK_A else "Mute: no"
         return ""
 
-    monkeypatch.setattr(mm, "usb_pai_por_uniq", lambda _uniqs: dict(_USB_POR_UNIQ))
+    monkeypatch.setattr(up, "usb_pai_por_uniq", lambda uniqs: {
+        u: _USB_POR_UNIQ.get(u, "") for u in uniqs})
     monkeypatch.setattr(
-        mm,
+        up,
         "usb_pai_por_no",
         lambda mapa, **_kw: {nome: _USB_POR_SINK.get(nome, "") for nome in mapa},
     )
-    monitor = mm.MicMonitor(
-        runner=_runner, capturador=lambda *a, **k: None, auto_supervisao=False
-    )
-    monitor.set_ativo(True)
-    monitor.set_controles((_CABO_A, _CABO_B, _RADIO_A, _RADIO_B))
-    return monitor
+    return _runner
 
 
-@pytest.fixture
-def monitor_do_ensaio(monkeypatch: pytest.MonkeyPatch) -> mm.MicMonitor:
-    return _monitor_do_ensaio(monkeypatch)
+def test_o_selo_da_saida_muda_acende_no_card_certo(monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = _servidor_do_ensaio(monkeypatch)
+    assert afb.sink_do_controle(_CABO_A, _MESA, runner=runner) == _SINK_A
+    assert afb.sink_do_controle(_CABO_B, _MESA, runner=runner) == _SINK_B
+    assert afb.saida_muda_do_controle(_CABO_A, _MESA, runner=runner) is True
+    assert afb.saida_muda_do_controle(_CABO_B, _MESA, runner=runner) is False
+    assert afb.saida_muda_do_controle(_RADIO_A, _MESA, runner=runner) is None
 
 
-def test_o_selo_da_saida_muda_acende_no_card_certo(
-    monitor_do_ensaio: mm.MicMonitor,
-) -> None:
-    monitor_do_ensaio.reconciliar()
-    leitura = monitor_do_ensaio.leitura(_CABO_A)
-    assert leitura is not None
-    assert leitura.saida_muda is True
-    assert leitura.sink == _SINK_A
-    assert monitor_do_ensaio.leitura(_CABO_B) is None
-    assert monitor_do_ensaio.leitura(_RADIO_A) is None
-
-
-def test_o_monitor_so_pergunta_o_sysfs_pela_porta_do_json(
+def test_o_dono_so_pergunta_o_sysfs_pela_porta_do_json(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     registro: list[list[str]] = []
-    monitor = _monitor_do_ensaio(monkeypatch, registro)
+    runner = _servidor_do_ensaio(monkeypatch, registro)
 
-    monitor.reconciliar()
+    assert afb.sink_do_controle(_CABO_A, _MESA, runner=runner) == _SINK_A
 
     longas = [a for a in registro if a[:2] == ["pactl", "list"] and "short" not in a]
     assert longas == [], longas
     assert any(pj.e_lista_json(a, "sinks") for a in registro)
-    leitura = monitor.leitura(_CABO_A)
-    assert leitura is not None
-    assert leitura.sink == _SINK_A
-
-
-def test_o_casamento_do_monitor_sai_igual_ao_do_texto_longo_da_mesmo_ensaio(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monitor = _monitor_do_ensaio(monkeypatch)
-    monkeypatch.setattr(
-        mm, "usb_pai_por_no", lambda mapa: usb_pai_por_no(mapa, existe=_existe, real=lambda c: c)
-    )
-
-    casamento = monitor._casar_por_usb(
-        "sinks", sinks_dualsense(_SINKS_CURTO), dict(_USB_POR_UNIQ)
-    )
-
-    assert casamento is not None
-    assert casamento.por_no == {
-        _SINK_A: _USB_DO_CABO_A,
-        _SINK_B: _USB_DO_CABO_B,
-        "alsa_output.pci-0000_0c_00.4.iec958-stereo": "",
-    }
-    assert casamento.por_uniq == _USB_POR_UNIQ
 
 
 def test_sem_a_porta_do_json_o_casamento_vale_none_e_nao_chuta(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monitor = _monitor_do_ensaio(monkeypatch, com_json=False)
+    runner = _servidor_do_ensaio(monkeypatch, com_json=False)
 
-    assert monitor._casar_por_usb(
-        "sinks", sinks_dualsense(_SINKS_CURTO), dict(_USB_POR_UNIQ)
-    ) is None
-    monitor.reconciliar()
-    assert monitor.leitura(_CABO_A) is None
-    assert monitor.leitura(_CABO_B) is None
+    assert porta_do_som.sysfs_por_no("sinks", runner) is None
+    assert afb.sink_do_controle(_CABO_A, _MESA, runner=runner) == ""
+    assert afb.saida_muda_do_controle(_CABO_A, _MESA, runner=runner) is None
+    assert afb.saida_muda_do_controle(_CABO_B, _MESA, runner=runner) is None

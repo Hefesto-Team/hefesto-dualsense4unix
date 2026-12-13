@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import os
 import stat
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeGuard
 
 from hefesto_dualsense4unix.core import acoes_de_botao as _botao
 
@@ -99,6 +99,25 @@ PADRAO: dict[str, str] = {
 
 SAIDAS_DE_EMERGENCIA: tuple[str, ...] = (MODO_SEGUINTE, SUSPENDER)
 
+PREFIXO_DA_EXTENSAO = "extensao:"
+
+
+def ato_da_extensao(mod_id: str) -> str:
+    return PREFIXO_DA_EXTENSAO + mod_id
+
+
+def extensao_do_ato(faz: object) -> str | None:
+    if not isinstance(faz, str) or not faz.startswith(PREFIXO_DA_EXTENSAO):
+        return None
+    from hefesto_dualsense4unix.utils.maquina import _CHAVE_DE_LANCADOR
+
+    mod_id = faz.removeprefix(PREFIXO_DA_EXTENSAO)
+    return mod_id if _CHAVE_DE_LANCADOR.match(mod_id) else None
+
+
+def ato_conhecido(faz: object) -> TypeGuard[str]:
+    return isinstance(faz, str) and (faz in ACOES or extensao_do_ato(faz) is not None)
+
 TETO_DO_SCRIPT_S = 60
 
 MAXIMO_DO_CAMINHO = 4096
@@ -133,7 +152,7 @@ def _campo(declarado: Any, nome: str) -> Any:
 def _ocupado(declarados: Mapping[str, Any], chave: str) -> bool:
     declarado = declarados.get(chave)
     faz = _campo(declarado, "faz") if declarado is not None else None
-    return (isinstance(faz, str) and faz in ACOES and faz not in (NADA, TRAVAR_A_NAVEGACAO)
+    return (ato_conhecido(faz) and faz not in (NADA, TRAVAR_A_NAVEGACAO)
             and _campo(declarado, "removido") is not True)
 
 
@@ -153,7 +172,7 @@ def fabrica_da_maquina(maquina: Any) -> dict[str, str]:
     return fora
 
 
-def tabela(maquina: Any) -> dict[str, EscolhaDoGesto]:
+def tabela(maquina: Any, extensoes: Collection[str] | None = None) -> dict[str, EscolhaDoGesto]:
     declarados = _declarados(maquina)
     fabrica = fabrica_da_maquina(maquina)
     fora: dict[str, EscolhaDoGesto] = {}
@@ -162,7 +181,9 @@ def tabela(maquina: Any) -> dict[str, EscolhaDoGesto]:
     for chave, padrao_ in {**fabrica, **novos}.items():
         declarado = declarados.get(chave)
         faz = _campo(declarado, "faz") if declarado is not None else None
-        if isinstance(faz, str) and faz in ACOES:
+        if extensoes is not None and extensao_do_ato(faz) not in (None, *extensoes):
+            fora[chave] = EscolhaDoGesto(NADA, None, True)
+        elif ato_conhecido(faz):
             script = _campo(declarado, "script") if faz == SCRIPT else None
             fora[chave] = EscolhaDoGesto(faz, script if isinstance(script, str) else None, True)
         else:
@@ -306,16 +327,20 @@ __all__ = [
     "GESTOS_NOVOS",
     "GESTO_DO_PS",
     "PADRAO",
+    "PREFIXO_DA_EXTENSAO",
     "SAIDAS_DE_EMERGENCIA",
     "TETO_DO_SCRIPT_S",
     "TODOS_OS_GESTOS",
     "EscolhaDoGesto",
     "Gesto",
+    "ato_conhecido",
+    "ato_da_extensao",
     "botao_livre",
     "combos_ativos",
     "combos_do_ato",
     "conferir_o_script",
     "de_fabrica",
+    "extensao_do_ato",
     "fabrica_da_maquina",
     "gesto_do_botao",
     "gestos_ativos",

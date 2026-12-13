@@ -1620,16 +1620,25 @@ def _declarar_o_acionador(p: Any, declaracao: dict[str, Any]) -> None:
 def receptor_descobrir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     chave = str(o.get("alvo") or "")
     receptores = {str(v["id"]) for v in _CENA_NA_TELA.get("vizinhos", ()) if _se_descobre(v)}
-    if chave not in receptores:
+    wifi = (_wifi_que_se_mede(_CENA_NA_TELA)
+            | ({_DESCOBERTA.chave} if _DESCOBERTA.chave in _WIFI_NO_GESTO else set()))
+    if chave not in receptores | wifi:
         raise ValueError(f"receptor-descobrir: {chave!r} não é um receptor que está na tela")
     if _DESCOBERTA.chave == chave and _DESCOBERTA.ativa:
         return
+    antes = _WIFI_NO_GESTO.get(chave)
+    _WIFI_NO_GESTO.clear()
+    if chave in wifi:
+        rede = next((r for quem, r, _o in _o_wifi_da_cena(_CENA_NA_TELA) if quem == chave), None)
+        _WIFI_NO_GESTO[chave] = ((str(rede.get("chave") or ""), int(rede["mhz"]))
+                                 if rede is not None else antes or ("", 0))
     _DESCOBERTA.iniciar(chave, time.monotonic())
 
 
 @gesto("08-conexoes.html", "receptor-cancelar")
 def receptor_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     _DESCOBERTA.cancelar()
+    _WIFI_NO_GESTO.clear()
 
 
 def _correr_o_exame_completo() -> None:
@@ -1885,13 +1894,14 @@ def nova_face(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 from collections.abc import Callable  # noqa: E402
 
 from hefesto_dualsense4unix.integrations import (  # noqa: E402
-    central_do_radio as _central_do_radio,
-)
-from hefesto_dualsense4unix.integrations import (  # noqa: E402
+    censo_das_ondas,
     faixa_do_wifi,
     faixas_do_ar,
     queda_do_wifi,
     receptor_sem_fio,
+)
+from hefesto_dualsense4unix.integrations import (  # noqa: E402
+    central_do_radio as _central_do_radio,
 )
 from hefesto_dualsense4unix.integrations.ar_do_adaptador import (  # noqa: E402
     CANAIS_DO_BT,
@@ -2001,12 +2011,6 @@ def glifo_do_tipo(tipo: object) -> str:
     return GLIFO_DO_TIPO.get(str(tipo or ""), "ajuda")
 
 
-TIPO_PELO_ICONE = {
-    "input-keyboard": "teclado", "input-mouse": "mouse", "input-tablet": "mouse",
-    "audio-headset": "fone", "audio-headphones": "fone", "audio-card": "caixa",
-    "camera-video": "webcam", "camera-photo": "webcam", "phone": "celular",
-    "input-gaming": "gamepad",
-}
 PALAVRA_DO_TIPO = {"teclado": "teclado", "mouse": "mouse", "fone": "fone",
                    "caixa": "caixa de som", "webcam": "webcam", "outro": "aparelho",
                    "celular": "celular", "relogio": "relógio",
@@ -2576,6 +2580,9 @@ def _ar_do_lugar(cena: dict[str, Any], lid: str) -> float:
 
 
 def n_max_do_lugar(cena: dict[str, Any], lid: str) -> int:
+    publicado = _dicionario(cena.get("teto_publicado")).get(lid)
+    if isinstance(publicado, int) and not isinstance(publicado, bool):
+        return publicado
     return n_max_do_adaptador(
         len(_controles_no_radio(cena, lid)), ar=_ar_do_lugar(cena, lid),
         teto=PONTES_POR_ADAPTADOR)
@@ -2928,24 +2935,106 @@ def _lotacao_do_lugar(lug: dict[str, Any], cena: dict[str, Any]) -> str:
 
 
 NADA_NO_ADAPTADOR = "Nenhum aparelho neste adaptador"
+QUEM_PESA_AQUI = "Quem pesa aqui"
+MENOS = "\u2212"
+"""O sinal de menos tipográfico, à frente dos canais que uma fonte tira."""
+
+
+def leva_com_som_e_vibracao(n: int) -> str:
+    return f"Leva {n} com som e vibração"
+
+
+def _a_regua_da_cena(cena: dict[str, Any]) -> Any:
+    return faixas_do_ar.montar(_a_regua_dos_adaptadores(cena),
+                               [o for o, _r in _os_outros_radios(cena)])
+
+
+def _quem_pesa(cena: dict[str, Any], lid: str, regua: Any) -> list[tuple[str, str, int]]:
+    nomes = {o.id: (o.nome, o.sub if o.tipo == "wifi" else "") for o in regua.outros}
+    for _ad, linhas in regua.grupos:
+        for linha in linhas:
+            nomes.setdefault(linha.id, (linha.nome, ""))
+    peso: dict[str, int] = {}
+    for ad, linhas in regua.grupos:
+        if str(ad.id) != lid:
+            continue
+        for linha in linhas:
+            if linha.tipo not in TIPOS_QUE_DIVIDEM_O_AR:
+                continue
+            por_dono: dict[str, int] = {}
+            for c in linha.celulas:
+                if c.estado == faixas_do_ar.PERDIDO:
+                    por_dono[c.dono] = por_dono.get(c.dono, 0) + 1
+            for dono, n in por_dono.items():
+                peso[dono] = max(peso.get(dono, 0), n)
+    saida = []
+    for dono, n in sorted(peso.items(), key=lambda x: -x[1]):
+        nome, banda = nomes.get(dono) or (_maiuscula(faixas_do_ar.nome_do_ruido(dono)), "")
+        saida.append((nome, banda, n))
+    return saida
+
+
+def _quedas_do_adaptador(cena: dict[str, Any], lid: str) -> censo_das_ondas.QuedasDaPorta | None:
+    onda = next((o for o in ondas_da_cena(cena)
+                 if o.tipo == "adaptador" and o.chave == lid), None)
+    return None if onda is None else onda.quedas
+
+
+def html_do_peso_no_lugar(lug: dict[str, Any], cena: dict[str, Any]) -> str:
+    lid = str(lug["id"])
+    regua = cena.get("regua") or _a_regua_da_cena(cena)
+    itens = "".join(
+        f'<li><span class="nm">{_x(nome)}'
+        + (f' <i class="est">{_x(banda)}</i>' if banda else "")
+        + f'</span><span class="v">{MENOS}{_plural_de(n, "canal", "canais")}</span></li>'
+        for nome, banda, n in _quem_pesa(cena, lid, regua))
+    quedas = _fala_das_quedas(_quedas_do_adaptador(cena, lid))
+    texto = leva_com_som_e_vibracao(n_max_do_lugar(cena, lid))
+    if not itens and not quedas:
+        return f'<span class="leva">{texto}</span>'
+    corpo = (f"<ul>{itens}</ul>" if itens else "") + (
+        f'<p class="od-quedas">{_x(quedas)}</p>' if quedas else "")
+    return (f'<span class="leva pesa" tabindex="0" data-alvo="{_x(lid)}">{texto}'
+            f'{_o_detalhe(QUEM_PESA_AQUI, "", corpo)}</span>')
+
+
+def _quem_mora_a_vista(cena: dict[str, Any], lid: str) -> list[dict[str, Any]]:
+    return [a for a in _moradores(cena, lid) if a.get("tipo") not in SO_OCUPA_A_PORTA]
+
+
+def _tem_lampada(cena: dict[str, Any], lid: str) -> bool:
+    return bool(cena.get("proposta") and cena["proposta"].get("destino") == lid)
+
+
+def _lugar_vazio(cena: dict[str, Any], lid: str) -> bool:
+    return (not _quem_mora_a_vista(cena, lid) and not _tem_lampada(cena, lid)
+            and cena.get("destino_do_conectar") != lid)
+
+
+def o_lugar_aberto(cena: dict[str, Any]) -> str:
+    ids = [str(lug["id"]) for lug in cena.get("lugares") or ()
+           if not _lugar_vazio(cena, str(lug["id"]))]
+    fechados = {str(x) for x in cena.get("fechados") or ()}
+    preferido = str(cena.get("aberto") or "")
+    if preferido in ids and preferido not in fechados:
+        return preferido
+    return next((i for i in ids if i not in fechados), ids[0] if ids else "")
 
 
 def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = False) -> str:
     lid = _x(lug["id"])
     pontes = _pontes(cena, str(lug["id"]))
-    moradores = [a for a in _moradores(cena, str(lug["id"]))
-                 if a.get("tipo") not in SO_OCUPA_A_PORTA]
+    moradores = _quem_mora_a_vista(cena, str(lug["id"]))
     ocupado = _ocupado(cena)
     apagado = (f'{" apagado" if ocupado else ""}" aria-disabled="{str(ocupado).lower()}" '
                'data-campo="radio-ocupado" data-hef-alvo="classe" data-hef-classe="apagado" '
                'data-hef-atributo="aria-disabled')
     lampada = ""
-    if cena.get("proposta") and cena["proposta"].get("destino") == lug["id"]:
+    if _tem_lampada(cena, str(lug["id"])):
         lampada = (f'<button class="lampada{apagado}" title="Quem funciona melhor aqui" '
                    f'aria-label="Quem funciona melhor aqui" data-gesto="sugerir-alocacao" '
                    f'data-alvo="{lid}">{_ic("lampada")}</button>')
-    vazio = (not moradores and not lampada
-             and cena.get("destino_do_conectar") != lug["id"])
+    vazio = _lugar_vazio(cena, str(lug["id"]))
     unica = len(cena.get("lugares") or ()) == 1
     aberto = (unica or str(lug["id"]) not in (cena.get("fechados") or ())) and not vazio
     cor = cor_do_adaptador(cena, str(lug["id"]))
@@ -2960,7 +3049,7 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
         classes.append("buscando")
     if aberto:
         classes.append("aberto")
-    ver = ("Esconder" if aberto else "Ver") + " os aparelhos deste adaptador"
+    ver = "Aparelhos deste adaptador" if aberto else "Ver os aparelhos deste adaptador"
     nome = str(lug.get("nome") or "")
     largura = max(len(nome or NOMEAR) + 2, 10)
     chegou = " ".join(sorted(_x(c) for c in lug.get("chegou") or ()))
@@ -2980,7 +3069,8 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
         f'value="{_x(nome)}" placeholder="{NOMEAR}" '
         f'aria-label="Nome deste adaptador" style="width:{largura}ch" '
         f'data-gesto="adaptador-renomear" data-alvo="{lid}">'
-        + _marcas_de_onde(lug, cena) + _lotacao_do_lugar(lug, cena) + "</div>")
+        + _marcas_de_onde(lug, cena) + html_do_peso_no_lugar(lug, cena)
+        + _lotacao_do_lugar(lug, cena) + "</div>")
     linhas = "".join(html_da_linha(ap, cena, com_hz) for ap in moradores)
     fila = f'<div class="soltar-fila">{lampada}</div>' if lampada else ""
     corpo = f'<div class="aparelhos" data-alvo="{lid}">{linhas}{fila}</div>'
@@ -3247,6 +3337,11 @@ def html_da_sala(cena: dict[str, Any], com_hz: bool = False) -> str:
         if not cena.get("lido", True):
             return str(_monta().NADA_A_DIZER)
         return f'<div class="sala-vazia">{NENHUM_ADAPTADOR}</div>'
+    cena = {**cena, "regua": _a_regua_da_cena(cena)}
+    if len(cena["lugares"]) > 1:
+        aberto = o_lugar_aberto(cena)
+        cena["fechados"] = frozenset(str(lug["id"]) for lug in cena["lugares"]
+                                     if str(lug["id"]) != aberto)
     return "".join(html_do_lugar(lug, cena, com_hz) for lug in cena["lugares"])
 
 
@@ -3446,7 +3541,23 @@ def _andar_a_descoberta(ar: dict[str, Any], agora: float, presente: bool | None 
     d.andar(agora, lambda: _evitados_dos_adaptadores(ar), presente)
     if d.passo == receptor_sem_fio.PASSO_ACHOU and d.banda is not None and not d.guardada:
         d.guardada = True
-        _guardar_a_banda(d.chave, d.banda)
+        if d.chave in _WIFI_NO_GESTO:
+            _WIFI_MEDIDO[d.chave] = (_WIFI_NO_GESTO[d.chave][1], d.banda)
+        else:
+            _guardar_a_banda(d.chave, d.banda)
+
+
+_WIFI_NO_GESTO: dict[str, tuple[str, int]] = {}
+"""O Wi-Fi do passo guiado em curso, pelo id da linha: a chave estável da placa e a frequência
+da rede quando o gesto começou."""
+
+
+def _o_wifi_esta_ligado(chave: str, redes: list[dict[str, Any]] | None) -> bool | None:
+    if redes is None:
+        return None
+    if chave:
+        return any(str(r.get("chave") or "") == chave for r in redes)
+    return any(int(r.get("mhz") or 0) < 2500 for r in redes)
 
 
 def _guardar_a_banda(chave: str, banda: tuple[int, int]) -> None:
@@ -3493,25 +3604,128 @@ def _o_botao_da_descoberta(linha: Any) -> tuple[str, str]:
     return frase, receptor_sem_fio.BOTAO_DE_COMECAR
 
 
+STORM_DA_TELA_S = 300.0
+"""As quedas -71 de 7 dias e o diário do rádio, que o censo das ondas cruza: a 08 à vista os
+relê a cada cinco minutos, em fundo (o log do kernel-watch é de dias, não de segundos)."""
+_OUVIDOS_NO_AR = censo_das_ondas.OuvidosNoAr()
+_WIFI_MEDIDO: dict[str, tuple[int, tuple[int, int]]] = {}
+"""A faixa que o passo guiado mediu para cada Wi-Fi, com a frequência da medida: vale enquanto
+a rede segue na mesma frequência, e só nesta janela (o canal da rede muda sem aviso; nada vai
+ao disco)."""
+
+
+class _OBluezDaTela:
+
+    def __init__(self, aparelhos: Any) -> None:
+        self._aparelhos = tuple(aparelhos or ())
+
+    def aparelhos(self, *, adaptador: str | None = None) -> tuple[Any, ...]:
+        return self._aparelhos
+
+
+def _redes_da_cena(cena: dict[str, Any]) -> list[Any]:
+    return [faixa_do_wifi.RedeSemFio(no=str(r.get("no") or ""), frequencia_mhz=int(r["mhz"]),
+                                     largura_mhz=r.get("largura"), chave=str(r.get("chave") or ""))
+            for r in cena.get("wifi") or () if r.get("mhz")]
+
+
+def _enlaces_da_cena(cena: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations.ar_do_adaptador import EnlaceLido
+
+    saida: dict[str, dict[str, Any]] = {str(lug["id"]): {} for lug in cena.get("lugares") or ()}
+    for lid, lidos in _dicionario(cena.get("enlaces")).items():
+        por_endereco = {}
+        for endereco, cru in _dicionario(lidos).items():
+            e = _dicionario(cru)
+            mapa = e.get("canais_evitados")
+            por_endereco[str(endereco)] = EnlaceLido(
+                bool(e.get("le")), tuple(int(c) for c in mapa) if isinstance(mapa, list) else None,
+                e.get("qualidade_do_enlace"))
+        saida[str(lid)] = por_endereco
+    return saida
+
+
+def contar_as_ondas(cena: dict[str, Any], *, bluez: Any = None, ouvidos: Any = None,
+                    agora: float = 0.0) -> tuple[censo_das_ondas.OndaNoAr, ...]:
+    portas = {str(p.get("ocupa")): str(p.get("caminho") or "") for p in cena.get("portas") or ()
+              if p.get("ocupa") and p.get("caminho")}
+    lugares = {str(lug["id"]) for lug in cena.get("lugares") or ()}
+    return censo_das_ondas.censo_das_ondas(
+        redes=_redes_da_cena(cena),
+        vizinhos=[v for v in cena.get("vizinhos") or () if not _nao_e_sem_fio(v)],
+        enlaces=_enlaces_da_cena(cena), bluez=bluez, ouvidos=ouvidos,
+        governador=_dicionario(cena.get("governador")),
+        hz_de_entrada={str(a["id"]): a.get("hz_mov") for a in cena.get("aparelhos") or ()
+                       if a.get("tipo") == "controle"},
+        porta_do_adaptador={lid: porta for lid, porta in portas.items() if lid in lugares},
+        storm=cena.get("storm"), diario=cena.get("diario_do_radio"), agora=agora,
+        nome_do_aparelho=lambda _ap: "")
+
+
+def ondas_da_cena(cena: dict[str, Any]) -> tuple[censo_das_ondas.OndaNoAr, ...]:
+    prontas = cena.get("ondas")
+    return tuple(prontas) if prontas is not None else contar_as_ondas(cena)
+
+
+def _no_2_4(rede: dict[str, Any]) -> bool:
+    return int(rede.get("mhz") or 0) < 2500
+
+
+def _o_wifi_da_cena(cena: dict[str, Any]) -> list[tuple[str, dict[str, Any], Any]]:
+    vizinhos = list(cena.get("vizinhos") or ())
+    redes = [r for r in cena.get("wifi") or () if r.get("mhz")]
+    ondas = [o for o in ondas_da_cena(cena)
+             if o.tipo == "wifi" and o.ligacao == censo_das_ondas.LIGACAO_EM_USO]
+    return [(_id_da_rede(rede, _o_vizinho_da_rede(rede, vizinhos), i), rede,
+             ondas[i] if i < len(ondas) else None) for i, rede in enumerate(redes)]
+
+
+def _medida_do_wifi(quem: str, rede: dict[str, Any]) -> tuple[int, int] | None:
+    medida = _WIFI_MEDIDO.get(quem)
+    return medida[1] if medida is not None and medida[0] == int(rede["mhz"]) else None
+
+
+def _banda_do_wifi(quem: str, rede: dict[str, Any], onda: Any) -> frozenset[int]:
+    medida = _medida_do_wifi(quem, rede)
+    if medida is not None:
+        return faixas_do_ar.banda_do_intervalo(*medida)
+    if onda is not None and onda.canais:
+        return frozenset(onda.canais)
+    faixa, _informada = _faixa_da_rede(rede)
+    if faixa["como"] != faixa_do_wifi.PROVAVEL:
+        return frozenset()
+    return faixas_do_ar.banda_do_intervalo(faixa["ini"], faixa["fim"])
+
+
+def _como_do_wifi(quem: str, rede: dict[str, Any], onda: Any) -> str:
+    if _medida_do_wifi(quem, rede) is not None:
+        return censo_das_ondas.COMO_MEDIDO
+    return onda.como if onda is not None else censo_das_ondas.COMO_ESTIMADO
+
+
+def _wifi_que_se_mede(cena: dict[str, Any]) -> set[str]:
+    return {quem for quem, rede, onda in _o_wifi_da_cena(cena)
+            if _no_2_4(rede) and _banda_do_wifi(quem, rede, onda)
+            and _como_do_wifi(quem, rede, onda) == censo_das_ondas.COMO_ESTIMADO}
+
+
 def _os_outros_radios(cena: dict[str, Any]) -> list[tuple[Any, str]]:
     vizinhos = list(cena.get("vizinhos") or ())
     saida: list[tuple[Any, str]] = []
     da_rede: set[str] = set()
     tirado = cena.get("descobrindo_ausente")
-    for i, rede in enumerate(cena.get("wifi") or ()):
-        viz = _o_vizinho_da_rede(rede, vizinhos)
-        quem = _id_da_rede(rede, viz, i)
-        if viz is not None:
+    for quem, rede, onda in _o_wifi_da_cena(cena):
+        if _o_vizinho_da_rede(rede, vizinhos) is not None:
             da_rede.add(quem)
-        faixa, _informada = _faixa_da_rede(rede)
-        if faixa["como"] != faixa_do_wifi.PROVAVEL:
-            continue
-        banda = faixas_do_ar.banda_do_intervalo(faixa["ini"], faixa["fim"])
         usb3 = _usb_da_porta(cena, quem) == "3.0"
         sub = _canal_do_wifi(int(rede["mhz"]))
         selo, nota, dica = _a_saude_do_wifi(rede, usb3)
+        if selo is None and not _no_2_4(rede):
+            selo = faixas_do_ar.Selo("boa", TUDO_CERTO.lower())
         saida.append((faixas_do_ar.Ocupante(
-            id=quem, tipo="wifi", nome=NOME_DO_WIFI, sub=sub, banda=banda,
+            id=quem, tipo="wifi", nome=NOME_DO_WIFI, sub=sub,
+            banda=(_banda_do_wifi(quem, rede, onda) or None) if _no_2_4(rede) else None,
             selo=selo, nota=nota, dica=dica),
             _rotulo_do_ocupante(NOME_DO_WIFI, "wifi", sub)))
     for viz in [*vizinhos, *([tirado] if tirado else [])]:
@@ -3719,6 +3933,11 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
         faixa = (f'<div class="{classe}" role="img" aria-label="{_x(resumo)}">'
                  + "".join(_o_canal(c, cores, nomes, trechos.get(c.canal)) for c in linha.celulas)
                  + "</div>")
+    elif linha.tipo == "wifi" and not linha.sem_faixa:
+        fala = f"{nomes[linha.id]} · {linha.sub}" if linha.sub else nomes[linha.id]
+        faixa = (f'<div class="ar-faixa" role="img" aria-label="{_x(fala)}">'
+                 + "".join(f'<i title="Canal {c} · {2402 + c} MHz"></i>'
+                           for c in range(CANAIS_DO_BT)) + "</div>")
     else:
         frase, descobrir = _o_botao_da_descoberta(linha)
         if descobrir:
@@ -3747,11 +3966,14 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
             f'<div class="ar-estado">{_o_ponto(linha)}</div></div>')
 
 
+def _glifo_do_aparelho(linha: Any) -> str:
+    return (_silhueta({"cor": linha.cor}, "ds") if linha.tipo == "controle"
+            else _ic(glifo_do_tipo(linha.tipo)))
+
+
 def _o_rotulo_do_aparelho(linha: Any) -> str:
-    glifo = (_silhueta({"cor": linha.cor}, "ds") if linha.tipo == "controle"
-             else _ic(glifo_do_tipo(linha.tipo)))
     return (f'<div class="ar-rot" title="{_x(linha.nome)}" role="img" '
-            f'aria-label="{_x(linha.nome)}">{glifo}</div>')
+            f'aria-label="{_x(linha.nome)}">{_glifo_do_aparelho(linha)}</div>')
 
 
 LINHAS_NUMA_COLUNA = 3
@@ -3784,24 +4006,130 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
     pede = {str(x.get("lugar")) for x in cena.get("pedindo") or ()}
     pulso = (f'<span class="ar-pulso" role="img" title="{PEDINDO_PARA_PAREAR}" '
              f'aria-label="{PEDINDO_PARA_PAREAR}"></span>')
+    aba = o_lugar_aberto(cena) if len(cena["lugares"]) > 1 else ""
     for ad, linhas in regua.grupos:
         if not linhas and ad.id not in pede:
             continue
-        saida.append(f'<div class="ar-grupo cor-{_x(ad.cor)}" data-grupo="{_x(ad.id)}">'
+        fora = " fora-da-aba" if aba and str(ad.id) != aba else ""
+        saida.append(f'<div class="ar-grupo cor-{_x(ad.cor)}{fora}" data-grupo="{_x(ad.id)}">'
                      f'{_ic("radio", "glifo-do-grupo")}<b>{_x(ad.nome)}</b>'
                      f'{pulso if ad.id in pede else ""}</div>')
         if linhas:
-            saida += [f'<div class="ar-do" data-do="{_x(ad.id)}">' + "".join(_em_colunas(
+            saida += [f'<div class="ar-do{fora}" data-do="{_x(ad.id)}">' + "".join(_em_colunas(
                 [_a_linha_do_ar(ln, _o_rotulo_do_aparelho(ln), cores, nomes, subs,
                                 respiros.get(ln.id, 0))
                  for ln in linhas]))
                 + "</div>"]
-    outros = list(regua.outros)
-    if outros:
-        saida.append('<div class="ar-do outros">'
-                     + "".join(_a_linha_do_ar(ln, rotulos[ln.id], cores, nomes) for ln in outros)
-                     + "</div>")
+    de_fora = html_das_ondas_de_fora(cena, regua, rotulos, cores, nomes)
+    if de_fora:
+        saida.append(de_fora)
     return '<div class="ar">' + "".join(saida) + "</div>"
+
+
+MEDIR_O_WIFI = "Medir o Wi-Fi"
+POR_PERTO = "Por perto"
+OUVIDOS_NO_AR = "Ouvidos no ar"
+NAO_SE_SABE = "Não se sabe"
+COMO_SE_SABE = {censo_das_ondas.COMO_ESTIMADO: "Estimado", censo_das_ondas.COMO_MEDIDO: "Medido",
+                censo_das_ondas.COMO_DESCOBERTO: "Descoberto",
+                censo_das_ondas.COMO_PELO_PADRAO: "Pelo padrão",
+                censo_das_ondas.COMO_ANUNCIADO: "Anunciado"}
+
+
+def _plural_de(n: int, um: str, muitos: str) -> str:
+    return f"{n} {um if n == 1 else muitos}"
+
+
+def _quem_perde_para(dono: str, regua: Any) -> list[tuple[Any, int]]:
+    perdas = []
+    for _ad, linhas in regua.grupos:
+        for linha in linhas:
+            n = sum(1 for c in linha.celulas
+                    if c.estado == faixas_do_ar.PERDIDO and c.dono == dono)
+            if n:
+                perdas.append((linha, n))
+    return sorted(perdas, key=lambda x: -x[1])
+
+
+def _fala_das_quedas(quedas: censo_das_ondas.QuedasDaPorta | None) -> str:
+    if quedas is None or not quedas.na_porta:
+        return ""
+    partes = [_plural_de(quedas.na_porta, "queda", "quedas") + " da porta em 7 dias"]
+    if quedas.logo_depois_do_71:
+        partes.append(_plural_de(quedas.logo_depois_do_71, "ponte caiu", "pontes caíram")
+                      + " logo depois")
+    return " · ".join(partes)
+
+
+def _lista_dos_que_perdem(perdas: list[tuple[Any, int]]) -> str:
+    itens = "".join(
+        f'<li>{_glifo_do_aparelho(linha)}<span class="nm">{_x(linha.nome)}</span>'
+        f'<span class="v">{MENOS}{_plural_de(n, "canal", "canais")}</span></li>'
+        for linha, n in perdas)
+    return f"<ul>{itens}</ul>" if itens else ""
+
+
+def _o_detalhe(titulo: str, sub: str, corpo: str, glifo: str = "") -> str:
+    dito = f"<span>{_x(sub)}</span>" if sub else ""
+    return (f'<div class="onda-detalhe" role="tooltip"><p class="od-tit">{glifo}'
+            f"<b>{_x(titulo)}</b>{dito}</p>{corpo}</div>")
+
+
+def _selo_de_fora(linha: Any, rotulo: str, regua: Any, cores: dict[str, str],
+                  nomes: dict[str, str], onda: Any, como: str, medir: bool) -> str:
+    wifi = linha.tipo == "wifi"
+    glifo = _ic("wifi") if wifi else _glifo_do_aparelho(linha)
+    rot = f'{glifo}<span class="nm">{_x(linha.nome)}</span>' + (
+        f'<i class="est">{_x(linha.sub)}</i>' if wifi and linha.sub else "")
+    ruim = linha.selo is not None and linha.selo.nivel != "boa"
+    ponto = _o_ponto(linha) if ruim else ""
+    sub = " · ".join(t for t in ((linha.sub if wifi else ""), COMO_SE_SABE.get(como, "")) if t)
+    quedas = _fala_das_quedas(getattr(onda, "quedas", None))
+    corpo = (_a_linha_do_ar(linha, rotulo, cores, nomes)
+             + _lista_dos_que_perdem(_quem_perde_para(linha.id, regua))
+             + (f'<p class="od-quedas">{_x(quedas)}</p>' if quedas else "")
+             + (f'<button class="btn od-medir" data-gesto="receptor-descobrir" '
+                f'data-alvo="{_x(linha.id)}">{_ic("wifi")} {MEDIR_O_WIFI}</button>'
+                if medir else ""))
+    return (f'<div class="de-fora" tabindex="0" data-fonte="{_x(linha.id)}" '
+            f'data-tipo="{_x(linha.tipo)}" style="--cor:{_x(cores.get(linha.id, ""))}">'
+            f'{rot}{ponto}{_o_detalhe(linha.nome, sub, corpo, glifo)}</div>')
+
+
+def _selo_dos_de_perto(ondas: list[Any]) -> str:
+    glifos, itens = [], []
+    for o in ondas:
+        glifo, dito, _grupo = desenho_do_achado({"desenho": o.desenho or o.tipo})
+        glifos.append(_ic(glifo))
+        canais = (NAO_SE_SABE if o.canais is None
+                  else _plural_de(len(faixas_do_ar.CANAIS_DE_ANUNCIO_LE), "canal de anúncio",
+                                  "canais de anúncio"))
+        itens.append(f'<li>{_ic(glifo)}<span class="nm">{_x(dito)}</span>'
+                     f'<span class="v">{_x(canais)}</span></li>')
+    detalhe = _o_detalhe(POR_PERTO, OUVIDOS_NO_AR, f"<ul>{''.join(itens)}</ul>")
+    return (f'<div class="de-fora perto" tabindex="0" data-fonte="perto">{"".join(glifos)}'
+            f'<span class="nm">{len(ondas)} por perto</span>{detalhe}</div>')
+
+
+def html_das_ondas_de_fora(cena: dict[str, Any], regua: Any, rotulos: dict[str, str],
+                           cores: dict[str, str], nomes: dict[str, str]) -> str:
+    wifi = {quem: (rede, onda) for quem, rede, onda in _o_wifi_da_cena(cena)}
+    ondas = ondas_da_cena(cena)
+    por_chave = {o.chave: o for o in ondas if o.chave}
+    medir = _wifi_que_se_mede(cena)
+    selos = []
+    for linha in regua.outros:
+        rede, onda = wifi.get(linha.id, (None, por_chave.get(linha.id)))
+        como = ((_como_do_wifi(linha.id, rede, onda) if _no_2_4(rede) else "")
+                if rede is not None else getattr(onda, "como", ""))
+        selos.append(_selo_de_fora(linha, rotulos[linha.id], regua, cores, nomes, onda, como,
+                                   linha.id in medir))
+    perto = [o for o in ondas if o.ligacao == censo_das_ondas.LIGACAO_OUVIDA]
+    if perto:
+        selos.append(_selo_dos_de_perto(perto))
+    if not selos:
+        return ""
+    return f'<div class="ar-do outros de-fora-linha">{"".join(selos)}</div>'
 
 
 def faixa_achada(banda: tuple[int, int] | None, tipo: str = "") -> str:
@@ -3822,41 +4150,80 @@ def campos_da_descoberta(cena: dict[str, Any]) -> dict[str, str]:
                 if v and str(v.get("id")) == d.chave), None)
     nome, _procedencia, _glifo = nome_do_grupo(viz) if viz else ("", "", "")
     tipo = str((viz or {}).get("tipo") or (viz or {}).get("sugestao_tipo") or "")
+    de = "receptor"
+    if d.chave and d.chave in _WIFI_NO_GESTO:
+        de, tipo = "wifi", "wifi"
+        mhz = _WIFI_NO_GESTO[d.chave][1]
+        nome = _canal_do_wifi(mhz) if mhz else NOME_DO_WIFI
     fim = ""
     if d.passo == receptor_sem_fio.PASSO_ACHOU:
         fim = faixa_achada(d.banda, tipo)
     elif d.passo == receptor_sem_fio.PASSO_NADA:
         fim = f'<p class="df-canais">{_x(receptor_sem_fio.frase_do_fim(d))}</p>'
     return {"descoberta-passo": d.passo if d.chave else "", "descoberta-quem": nome,
-            "descoberta-alvo": d.chave, "descoberta-fim": fim}
+            "descoberta-alvo": d.chave, "descoberta-fim": fim, "descoberta-de": de}
+
+
+TRILHA_DO_WIFI = (
+    (receptor_sem_fio.PASSO_TIRE, "Desligue"), (receptor_sem_fio.PASSO_MEDINDO_SEM, "Mede sem ele"),
+    (receptor_sem_fio.PASSO_PONHA, "Ligue de novo"),
+    (receptor_sem_fio.PASSO_MEDINDO_COM, "Mede com ele"))
+FALA_DO_WIFI = {
+    receptor_sem_fio.PASSO_TIRE: ("Desligue o Wi-Fi",
+                                  "Pelo menu da rede. O Hefesto percebe sozinho."),
+    receptor_sem_fio.PASSO_MEDINDO_SEM: ("Medindo sem ele",
+                                         "Deixe o Wi-Fi desligado por alguns segundos."),
+    receptor_sem_fio.PASSO_PONHA: ("Ligue o Wi-Fi de novo", "A internet volta em seguida."),
+    receptor_sem_fio.PASSO_MEDINDO_COM: ("Medindo com ele", "Abra um vídeo enquanto mede."),
+    receptor_sem_fio.PASSO_ACHOU: ("Faixa medida", ""),
+    receptor_sem_fio.PASSO_NADA: receptor_sem_fio.FALA_DO_PASSO[receptor_sem_fio.PASSO_NADA],
+}
+"""O passo guiado do Wi-Fi (o desenho de 08/12/2026): o mesmo fluxo do «Descobrir a faixa», com
+desligar e ligar o Wi-Fi no lugar de tirar e pôr o receptor."""
 
 
 def html_da_descoberta(campos: dict[str, str], giro: str) -> str:
-    trilha = "".join(
-        f'<span class="df-passo" data-passo="{chave}"><i class="n">{n}</i>{_x(rotulo)}</span>'
-        for n, (chave, rotulo) in enumerate(receptor_sem_fio.TRILHA_DOS_PASSOS, 1))
-    falas = "".join(
-        f'<div class="df-fala" data-passo="{chave}"><p class="df-diz">{_x(diz)}</p>'
-        + (f'<p class="df-sub">{_x(sub)}</p>' if sub else "") + "</div>"
-        for chave, (diz, sub) in receptor_sem_fio.FALA_DO_PASSO.items())
-    gesto = ('<svg class="df-gesto" viewBox="0 0 120 80" aria-hidden="true">'
+    do_wifi_no_passo = dict(TRILHA_DO_WIFI)
+    trilha = ('<div class="df-trilha">' + "".join(
+        f'<span class="df-passo" data-passo="{chave}"><i class="n">{n}</i>'
+        f'<span class="receptor">{_x(rotulo)}</span>'
+        f'<span class="wifi">{_x(do_wifi_no_passo[chave])}</span></span>'
+        for n, (chave, rotulo) in enumerate(receptor_sem_fio.TRILHA_DOS_PASSOS, 1)) + "</div>")
+
+    def falas(por_passo: Any, de: str) -> str:
+        return "".join(
+            f'<div class="df-fala {de}" data-passo="{chave}"><p class="df-diz">{_x(diz)}</p>'
+            + (f'<p class="df-sub">{_x(sub)}</p>' if sub else "") + "</div>"
+            for chave, (diz, sub) in por_passo.items())
+
+    gesto = ('<svg class="df-gesto receptor" viewBox="0 0 120 80" aria-hidden="true">'
              '<rect class="df-porta" x="8" y="26" width="34" height="28" rx="4"/>'
              '<rect class="df-furo" x="24" y="33" width="18" height="14" rx="1.5"/>'
              '<g class="df-receptor"><rect x="46" y="31" width="20" height="18" rx="2"/>'
              '<rect x="66" y="27" width="30" height="26" rx="5"/></g>'
              '<path class="df-seta" d="M70 68h30m-8-6 8 6-8 6"/></svg>')
+    do_wifi = ('<svg class="df-gesto wifi" viewBox="0 0 120 80" aria-hidden="true">'
+               '<rect class="df-porta" x="10" y="28" width="56" height="26" rx="13"/>'
+               '<g class="df-chave"><circle cx="24" cy="41" r="9"/></g>'
+               '<path d="M84 46a6 6 0 0 1 12 0M78 40a14 14 0 0 1 24 0M72 34a22 22 0 0 1 36 0"/>'
+               '<circle cx="90" cy="52" r="2.5"/></svg>')
+    de = campos.get("descoberta-de") or "receptor"
     return (
         '<div class="tela-nova df-janela" id="descobrir-a-faixa"><div class="tn-cx df-cx" '
         'data-campo="descoberta-passo" data-hef-alvo="atributo" data-hef-atributo="data-passo" '
         f'data-passo="{_x(campos["descoberta-passo"])}">'
-        f'<div class="tn-topo"><span class="tn-tit">{DESCOBRIR_A_FAIXA}</span>'
+        '<i hidden class="df-de" data-campo="descoberta-de" data-hef-alvo="atributo" '
+        f'data-hef-atributo="data-de" data-de="{_x(de)}"></i>'
+        f'<div class="tn-topo"><span class="tn-tit"><span class="receptor">{DESCOBRIR_A_FAIXA}'
+        f'</span><span class="wifi">{MEDIR_O_WIFI}</span></span>'
         f'<span class="df-quem" data-campo="descoberta-quem">{_x(campos["descoberta-quem"])}</span>'
         '<a class="tn-x" href="#" data-gesto="receptor-cancelar" data-dica="Fechar">\u00d7</a>'
         "</div>"
-        f'<div class="df-trilha">{trilha}</div>'
-        f'<div class="tn-corpo df-corpo"><div class="df-cena">{gesto}'
+        + trilha
+        + f'<div class="tn-corpo df-corpo"><div class="df-cena">{gesto}{do_wifi}'
         f'<span class="df-giro" role="img" aria-label="Medindo" style="--giro:{giro}"></span></div>'
-        f'<div class="df-falas">{falas}'
+        f'<div class="df-falas">{falas(receptor_sem_fio.FALA_DO_PASSO, "receptor")}'
+        f'{falas(FALA_DO_WIFI, "wifi")}'
         '<div class="df-fim" data-campo="descoberta-fim" data-hef-alvo="html">'
         f'{campos["descoberta-fim"]}</div></div></div>'
         '<div class="tn-rod"><a class="btn df-parar" href="#" data-gesto="receptor-cancelar">'
@@ -3993,6 +4360,23 @@ def _ler_o_wifi() -> list[dict[str, Any]] | None:
              "chave": r.chave} for r in redes]
 
 
+def _ler_o_storm() -> Any:
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations import exame_da_mesa
+
+    log = exame_da_mesa.log_do_kernel_watch()
+    if log is None:
+        return None
+    return exame_da_mesa.storm_por_porta(log=log, nomear=exame_da_mesa._sem_nome)
+
+
+def _ler_o_diario_do_radio() -> list[dict[str, Any]]:
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations import diario_do_radio
+
+    return diario_do_radio.ler(desde=time.time() - 7 * 86400.0)
+
+
 def _ler_as_quedas() -> dict[str, Any] | None:
     perfil._com_o_src()
     return queda_do_wifi.ler_as_quedas()
@@ -4021,88 +4405,11 @@ def _dicionario(valor: object) -> dict[str, Any]:
     return valor if isinstance(valor, dict) else {}
 
 
-def _tipo_pela_classe(classe: int | None) -> str:
-    if not isinstance(classe, int):
-        return "outro"
-    perfil._com_o_src()
-    from hefesto_dualsense4unix.integrations.gesto_de_pareamento import e_controle
-
-    if e_controle(classe):
-        return "gamepad"
-    maior, menor = (classe >> 8) & 0x1F, (classe >> 2) & 0x3F
-    if maior == 0x02:
-        return "celular"
-    if maior == 0x04:
-        return "fone" if menor in (0x01, 0x06) else "caixa"
-    if maior == 0x05:
-        return {0x10: "teclado", 0x20: "mouse", 0x30: "teclado"}.get(menor & 0x30, "outro")
-    if maior == 0x06 and menor & 0x08:
-        return "webcam"
-    if maior == 0x07:
-        return "relogio"
-    return "outro"
-
-
-_SUBCATEGORIA_HID = {0x01: "teclado", 0x02: "mouse", 0x03: "controle", 0x04: "controle"}
-
-
-def _tipo_pela_aparencia(aparencia: int | None) -> str:
-    if not isinstance(aparencia, int) or isinstance(aparencia, bool):
-        return "outro"
-    categoria = aparencia >> 6
-    if categoria == 0x0F:
-        return _SUBCATEGORIA_HID.get(aparencia & 0x3F, "outro")
-    return {0x01: "celular", 0x03: "relogio"}.get(categoria, "outro")
-
-
-VIDEO_NA_CLASSE = frozenset({0x09, 0x0B, 0x0E, 0x0F})
-DESENHO_PELA_CATEGORIA_DO_GAP = {
-    0x02: "computador", 0x05: "tv", 0x0C: "saude", 0x0D: "saude", 0x0E: "saude", 0x10: "saude",
-    0x16: "luz", 0x1F: "luz", 0x21: "caixa", 0x25: "fone", 0x31: "saude", 0x32: "balanca",
-}
-DESENHO_PELA_PALAVRA_DO_NOME = (
-    (("band", "pulseira"), "pulseira"), (("watch", "relógio", "relogio"), "relogio"),
-    (("scale", "balança", "balanca"), "balanca"), (("tv", "television"), "tv"),
-    (("buds", "earbuds", "headphone", "headphones", "headset", "fone"), "fone"),
-    (("speaker", "soundbar", "caixa"), "caixa"), (("keyboard", "teclado"), "teclado"),
-    (("mouse",), "mouse"), (("phone", "celular"), "celular"),
-    (("lamp", "bulb", "lâmpada", "lampada"), "luz"),
-    (("laptop", "notebook", "desktop"), "computador"),
-)
-TIPOS_QUE_O_DESENHO_AFINA = frozenset({"outro", "caixa", "relogio"})
-
-
-def _desenho_pela_classe(classe: int | None) -> str:
-    if not isinstance(classe, int):
-        return ""
-    maior, menor = (classe >> 8) & 0x1F, (classe >> 2) & 0x3F
-    if maior == 0x01:
-        return "computador"
-    if maior == 0x04 and menor in VIDEO_NA_CLASSE:
-        return "tv"
-    if maior == 0x09:
-        return "balanca" if menor == 0x03 else "saude"
-    return ""
-
-
-def desenho_do_aparelho(tipo: str, classe: int | None, aparencia: int | None,
-                        nome: object) -> str:
-    if tipo not in TIPOS_QUE_O_DESENHO_AFINA:
-        return tipo
-    palavras = set(re.findall(r"[a-zà-ú]+", str(nome or "").lower()))
-    pelo_nome = next((d for chaves, d in DESENHO_PELA_PALAVRA_DO_NOME if palavras & set(chaves)),
-                     "")
-    pela_aparencia = (DESENHO_PELA_CATEGORIA_DO_GAP.get(aparencia >> 6, "")
-                      if isinstance(aparencia, int) else "")
-    return _desenho_pela_classe(classe) or pela_aparencia or pelo_nome or tipo
-
-
-def _tipo_do_aparelho(icone: str, classe: int | None, aparencia: int | None = None) -> str:
-    pelo_icone = TIPO_PELO_ICONE.get(str(icone or ""))
-    if pelo_icone:
-        return pelo_icone
-    pela_classe = _tipo_pela_classe(classe)
-    return pela_classe if pela_classe != "outro" else _tipo_pela_aparencia(aparencia)
+_tipo_pela_aparencia = censo_das_ondas._tipo_pela_aparencia
+desenho_do_aparelho = censo_das_ondas.desenho_do_aparelho
+_tipo_do_aparelho = censo_das_ondas.tipo_do_aparelho
+"""A dedução do tipo e do desenho mora no censo das ondas (o dono único): a janela de parear, a
+sala e o censo leem a mesma conta."""
 
 
 def _tipo_que_o_usuario_disse(endereco: str) -> str:
@@ -4206,7 +4513,11 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
     with medir.parte("máquina"):
         lida = _a_maquina_pelo_selo()
     with medir.parte("wifi"):
-        wifi = _o_wifi_com_as_quedas(em_fundo.em_fundo("wifi", _ler_o_wifi, REDE_DO_WIFI_S) or [],
+        redes_lidas = (
+            em_fundo.em_fundo("wifi", _ler_o_wifi, RELER_A_PORTA_NO_GESTO_S)
+            if _DESCOBERTA.ativa and _DESCOBERTA.chave in _WIFI_NO_GESTO
+            else em_fundo.em_fundo("wifi", _ler_o_wifi, REDE_DO_WIFI_S))
+        wifi = _o_wifi_com_as_quedas(redes_lidas or [],
                                      em_fundo.em_fundo("wifi-quedas", _ler_as_quedas,
                                                        REDE_DO_WIFI_S))
     maquina, controladores = lida if lida else (None, {})
@@ -4308,9 +4619,12 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
     declarados = _radios_declarados(declaracao_viva)
     para_id, rotulo_do_tipo = _tipos_de_radio()
     receptores = _dicionario(st.get("radio_receptores"))
-    na_porta = (None if mesa is None else
-                any(_chave_do_radio(r) == _DESCOBERTA.chave
-                    for r in getattr(mesa, "radios", ()) or ()))
+    if _DESCOBERTA.chave in _WIFI_NO_GESTO:
+        na_porta = _o_wifi_esta_ligado(_WIFI_NO_GESTO[_DESCOBERTA.chave][0], redes_lidas)
+    else:
+        na_porta = (None if mesa is None else
+                    any(_chave_do_radio(r) == _DESCOBERTA.chave
+                        for r in getattr(mesa, "radios", ()) or ()))
     _andar_a_descoberta(ar, time.monotonic(), na_porta)
     vizinhos = []
     for r in getattr(mesa, "radios", ()) or ():
@@ -4374,6 +4688,19 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
         "colorway_de": _colorways_da_mesa(ctx),
         "modelo_de": _modelos_da_mesa(ctx),
     }
+    do_governador: dict[str, dict[str, Any]] = {
+        nome_do_jogador.mac(k) or str(k): v for k, v in governador.items()
+        if isinstance(v, dict)}
+    cena["governador"] = do_governador
+    cena["teto_publicado"] = {k: v["n_max"] for k, v in do_governador.items()
+                              if isinstance(v.get("n_max"), int)
+                              and not isinstance(v.get("n_max"), bool)}
+    with medir.parte("ondas"):
+        cena["storm"] = em_fundo.em_fundo("storm", _ler_o_storm, STORM_DA_TELA_S)
+        cena["diario_do_radio"] = em_fundo.em_fundo("diario-do-radio", _ler_o_diario_do_radio,
+                                                    STORM_DA_TELA_S)
+        cena["ondas"] = contar_as_ondas(cena, bluez=_OBluezDaTela(aparelhos_bz),
+                                        ouvidos=_OUVIDOS_NO_AR, agora=time.monotonic())
     cena["destino_da_central"] = _destino_da_central(cena, st)
     cena["destino_do_conectar"] = _destino_do_conectar(cena)
     cena["acordar"] = _a_resposta_do_acordar(
@@ -4952,12 +5279,12 @@ def _aparelho_na_tela(alvo: str) -> dict[str, Any]:
 @gesto("08-conexoes.html", "abrir-adaptador")
 def abrir_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     lid = str(_lugar_na_tela(o)["id"])
-    if len(_CENA_NA_TELA.get("lugares") or ()) == 1:
+    lugares = _CENA_NA_TELA.get("lugares") or ()
+    if (len(lugares) == 1 or lid == o_lugar_aberto(_CENA_NA_TELA)
+            or _lugar_vazio(_CENA_NA_TELA, lid)):
         return {"armou": True}
-    if lid in _FECHADOS:
-        _FECHADOS.discard(lid)
-    else:
-        _FECHADOS.add(lid)
+    _FECHADOS.clear()
+    _FECHADOS.update(str(lug["id"]) for lug in lugares if str(lug["id"]) != lid)
     _CENA_NA_TELA["fechados"] = frozenset(_FECHADOS)
     return {"armou": True}
 

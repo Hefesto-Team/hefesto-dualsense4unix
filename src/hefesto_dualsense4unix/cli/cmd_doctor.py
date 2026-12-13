@@ -822,6 +822,62 @@ def _print_bloco_extensoes() -> int:
     return _gravidade_das_linhas(linhas)
 
 
+def _linhas_do_grafo_do_som(
+    grafo: str | None,
+    modulos: Any,
+    historico: list[str],
+) -> list[tuple[str, str]]:
+    from hefesto_dualsense4unix.integrations.alto_falante_bt import (
+        e_no_do_hefesto,
+        julgar_o_grafo,
+        modulos_pedidos_no_servidor,
+    )
+
+    veredito = julgar_o_grafo(grafo, modulos_pedidos_no_servidor(modulos))
+    if veredito is None:
+        return []
+    linhas: list[tuple[str, str]] = [
+        ("[WARN]", f"som: {sobra.de} toca em {sobra.ate} sem ninguém ter pedido")
+        for sobra in sorted(veredito.sobras, key=lambda s: (s.ate, s.de))
+    ]
+    if not linhas:
+        quantas = len(veredito.ligacoes)
+        contagem = "1 ligação" if quantas == 1 else f"{quantas} ligações"
+        linhas.append(("[ OK ]", f"som: {contagem} até os nós do Hefesto, todas pedidas"))
+    if veredito.padrao_eleito_sozinho:
+        linhas.append((
+            "[WARN]",
+            f"som: a saída padrão é {veredito.padrao} sem ninguém a ter escolhido "
+            f"(a escolhida é {veredito.escolhido or 'nenhuma'}); o serviço a devolve",
+        ))
+    antigos = [nome for nome in historico[1:] if e_no_do_hefesto(nome)]
+    if antigos:
+        linhas.append((
+            "[INFO]",
+            "som: o WirePlumber guarda como saída escolhida antes "
+            f"{', '.join(antigos)}; o serviço não o deixa virar a saída padrão sozinho",
+        ))
+    return linhas
+
+
+def _print_bloco_grafo_do_som() -> int:
+    from hefesto_dualsense4unix.integrations.alto_falante_bt import (
+        historico_das_saidas,
+        modulos_do_servidor,
+    )
+    from hefesto_dualsense4unix.integrations.retrato_do_som import ler_o_pw_dump
+
+    grafo = ler_o_pw_dump()
+    if grafo is None:
+        return 0
+    linhas = _linhas_do_grafo_do_som(grafo, modulos_do_servidor(), historico_das_saidas())
+    if not linhas:
+        return 0
+    _bloco("grafo do som (quem toca nos nós do Hefesto)", linhas,
+           soft_wrap=True, highlight=False, markup=False)
+    return _gravidade_das_linhas(linhas)
+
+
 def _rodar_o_doctor(
     fix: bool,
     quiet: bool,
@@ -856,6 +912,7 @@ def _rodar_o_doctor(
     rc = max(rc, _print_bloco_registro())
     rc = max(rc, _print_bloco_extensoes())
     rc = max(rc, _print_bloco_install())
+    rc = max(rc, _print_bloco_grafo_do_som())
 
     linhas_do_daemon = asyncio.run(_daemon_checks())
     _bloco("daemon (via IPC)", linhas_do_daemon)

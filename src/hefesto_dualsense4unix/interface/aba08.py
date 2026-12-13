@@ -22,6 +22,11 @@ from hefesto_dualsense4unix.integrations import dicas_da_conexao as _dicas
 from hefesto_dualsense4unix.integrations import ordens_da_mesa as _ordens
 from pacotes import a08_conexoes as _pacote08
 from hefesto_dualsense4unix.integrations import radio_da_mesa as _radio_da_mesa
+from hefesto_dualsense4unix.integrations import bluez_dbus as _bluez_dbus
+from hefesto_dualsense4unix.integrations import censo_das_ondas as _censo_das_ondas
+from hefesto_dualsense4unix.integrations import diario_do_radio as _diario_do_radio
+from hefesto_dualsense4unix.integrations import exame_da_mesa as _exame_da_mesa
+import datetime as _dt
 from hefesto_dualsense4unix.interface.movimento_da_casa import GIRO_DO_ANALOGICO, svg_em_url
 from hefesto_dualsense4unix.mods import tema as _tema
 import pacotes as _pacote_base
@@ -1242,7 +1247,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-estado{display:flex;align-items:center;justify-content:center;width:12px}
   .radio .ar-selo{display:inline-block;box-sizing:border-box;width:10px;height:10px;padding:0;
                   border-radius:50%;border:0;background:var(--orange);box-shadow:0 0 0 3px rgba(255,184,108,.2)}
-  .radio .ar-selo.sofrendo{background:var(--red);box-shadow:0 0 0 3px rgba(255,85,85,.2)}
+  .radio .ar-selo.sofrendo{background:var(--orange);box-shadow:0 0 0 3px rgba(255,184,108,.2)}
   .radio .ar-selo.boa{background:var(--green);box-shadow:none}
   .radio .ar-selo.sem{background:transparent;box-shadow:none;border:2px solid var(--comment)}
   .radio .ar-selo.sinal{background:var(--cor,var(--texto-suave));box-shadow:none}
@@ -1491,6 +1496,84 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
     display:block}
   #acionador .tn-rod .btn{height:34px}
 """ + f"  :root{{{_RAIZ_DAS_CORES_DOS_TIPOS}}}\n"
+
+
+CSS_DAS_ONDAS_DE_FORA = """
+  .radio .ar-do.de-fora-linha{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px}
+  .radio .de-fora{position:relative;display:inline-flex;align-items:center;gap:6px;height:22px;
+                  padding:0 9px;border:1px solid var(--linha);border-radius:11px;font-size:12px;
+                  color:var(--fg);cursor:pointer;white-space:nowrap}
+  .radio .de-fora > .i{font-size:14px;width:14px;height:14px;color:var(--cor,var(--texto-suave))}
+  .radio .de-fora.perto > .i{color:var(--texto-suave)}
+  .radio .de-fora .est,.radio .leva .est{font-style:normal;color:var(--texto-suave);
+                                          font-size:11.5px}
+  .radio .de-fora > .ar-selo{width:8px;height:8px;box-shadow:none}
+  .radio .de-fora:hover,.radio .de-fora:focus-visible,.radio .de-fora.mostra{
+                  border-color:var(--cor,var(--border-forte));outline:none}
+  .radio .onda-detalhe{display:none;position:absolute;z-index:30;left:0;top:calc(100% + 4px);
+      width:max-content;min-width:300px;max-width:620px;padding:10px 12px;border-radius:8px;
+      background:var(--panel);border:1px solid var(--border-forte);
+      box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:12.5px;color:var(--fg);white-space:normal;
+      text-align:left;cursor:default}
+  .radio .de-fora > .onda-detalhe{width:560px}
+  .radio .de-fora:hover > .onda-detalhe,.radio .de-fora:focus-within > .onda-detalhe,
+  .radio .de-fora.mostra > .onda-detalhe,.radio .leva.pesa:hover > .onda-detalhe,
+  .radio .leva.pesa:focus-within > .onda-detalhe,.radio .leva.pesa.mostra > .onda-detalhe{
+      display:flex;flex-direction:column;gap:8px}
+  .radio .od-tit{display:flex;align-items:center;gap:8px;margin:0}
+  .radio .od-tit .i{color:var(--cor,var(--fg));font-size:16px}
+  .radio .od-tit span{color:var(--texto-suave);font-size:12px}
+  .radio .onda-detalhe ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;
+                          gap:5px}
+  .radio .onda-detalhe li{display:grid;grid-template-columns:28px 1fr auto;column-gap:12px;
+                          align-items:center}
+  .radio .leva .onda-detalhe li{grid-template-columns:1fr auto}
+  .radio .onda-detalhe li svg.ds{width:24px;height:16px}
+  .radio .onda-detalhe .v{font-family:var(--font-dado);font-size:11.5px;text-align:right}
+  .radio .od-quedas{margin:0;font-size:12px;color:var(--orange)}
+  .radio .od-medir{align-self:flex-start;height:26px;font-size:12px;display:inline-flex;gap:6px;
+                   align-items:center}
+  .radio .leva{position:relative;font-size:12px;color:var(--fg);white-space:nowrap}
+  .radio .leva.pesa{cursor:help;border-bottom:1px dashed var(--border-forte);line-height:1.4}
+  .radio .leva > .onda-detalhe{top:auto;bottom:calc(100% + 8px)}
+  .radio .lugar-topo:has(.leva.pesa){overflow:visible}
+  .df-cx:has(> .df-de[data-de="wifi"]) .receptor,
+  .df-cx:not(:has(> .df-de[data-de="wifi"])) .wifi{display:none !important}
+  .df-gesto .df-chave{stroke:var(--cyan);transition:transform .25s cubic-bezier(.22,.61,.36,1)}
+  .df-cx:is([data-passo="ponha"],[data-passo="medindo-com"],[data-passo="achou"]) .df-chave{
+    transform:translateX(30px)}
+"""
+CSS_DA_SECAO_DO_RADIO += CSS_DAS_ONDAS_DE_FORA
+CSS_DA_SALA_EM_ABAS = """
+  #rd-secao{position:relative}
+  #rd-secao .espectro-cab{position:absolute;left:230px;right:270px;top:10px;margin:0;padding:0;
+                          height:26px}
+  .radio .ar-grupo.fora-da-aba,.radio .ar-do.fora-da-aba{display:none}
+  .radio .sala:has(> .lugar + .lugar){flex-direction:row;flex-wrap:wrap;gap:0 6px}
+  .radio .sala > .lugar + .lugar,.radio .sala > .lugar:has(+ .lugar){flex:1 1 0;min-width:0}
+  .radio .sala > .lugar:not(.aberto):has(+ .lugar),
+  .radio .sala > .lugar + .lugar:not(.aberto){margin-bottom:-1px}
+  .radio .sala > .lugar:not(.aberto) > .lugar-topo{cursor:pointer;opacity:.78;overflow:hidden}
+  .radio .sala > .lugar:not(.aberto) > .lugar-topo:hover{opacity:1}
+  .radio .sala:has(> .lugar + .lugar) > .lugar:not(.aberto) :is(.leva,.lotacao){display:none}
+  .radio .sala:has(> .lugar + .lugar) > .lugar.aberto{display:contents}
+  .radio .sala:has(> .lugar + .lugar) > .lugar.aberto > .lugar-topo{flex:2 1 0;min-width:max-content;
+      border:1px solid color-mix(in srgb,var(--ad) 55%,var(--linha));border-bottom:0}
+  .radio .sala > .lugar > .lugar-topo > *{flex-shrink:0}
+  .radio .sala:has(> .lugar + .lugar) .lugar-topo{gap:8px}
+  .radio .sala:has(> .lugar + .lugar) .lugar-ico{width:28px;flex-basis:28px}
+  .radio .leva > .onda-detalhe{left:auto;right:0}
+  .radio .sala:has(> .lugar + .lugar) > .lugar.aberto > .aparelhos{flex:0 0 100%;order:9;
+      border:1px solid color-mix(in srgb,var(--ad) 55%,var(--linha));border-radius:0 0 8px 8px}
+  .radio .sala:has(> .lugar + .lugar) > .lugar.nao-conectou.aberto > .lugar-topo,
+  .radio .sala:has(> .lugar + .lugar) > .lugar.nao-conectou.aberto > .aparelhos{border-color:var(--orange)}
+  .radio .sala > .lugar > .lugar-topo{min-height:36px}
+  .radio .sala .lotacao .vagas{width:64px}
+  .radio .sala .lotacao{margin-right:6px}
+  .radio .aparelhos{gap:0;padding:4px 10px 4px}
+  .radio .aparelhos .linha{height:31px}
+"""
+CSS_DA_SECAO_DO_RADIO += CSS_DA_SALA_EM_ABAS
 
 
 _GLIFO_DO_X = R / "assets/glyphs/cross.svg"
@@ -1792,10 +1875,46 @@ def _cena_do_desenho() -> dict:
     cena["procurando"] = (_pacote08.PROCURAR_LIGADO
                           if any(lg.get("conectando") for lg in lugares)
                           else _pacote08.PROCURAR_DESLIGADO)
+    cena["storm"], cena["diario_do_radio"] = _quedas_do_desenho(cheio["id"], portas)
+    cena["ondas"] = _pacote08.contar_as_ondas(
+        cena, bluez=_pacote08._OBluezDaTela(_OUVIDOS_NO_DESENHO),
+        ouvidos=_censo_das_ondas.OuvidosNoAr(), agora=0.0)
     return cena
 
 
+_OUVIDOS_NO_DESENHO = tuple(
+    _bluez_dbus.AparelhoDoBluez(caminho=f"/org/bluez/hci0/dev_{n}", adaptador="/org/bluez/hci0",
+                                endereco=f"aa:bb:cc:00:00:d{n}", nome=nome, conectado=False,
+                                rssi=rssi, classe=classe, icone=icone, aparencia=aparencia)
+    for n, nome, icone, classe, aparencia, rssi in (
+        (1, "Celular", "phone", None, 0x0040, -64), (2, "Band", "", None, 0x00C0, -81),
+        (3, "Scale", "", None, 0x0C80, -78), (4, "TV", "", 0x043C, None, -70)))
+"""Os aparelhos que a máquina do desenho ouve no ar e não estão em adaptador nenhum: um celular,
+uma pulseira, uma balança e uma TV (o desenho do tipo sai do censo, pela aparência, pela classe e
+pela palavra do nome; o nome nunca chega à tela)."""
+_QUEDAS_DO_DESENHO = (("2026-12-06T21:10:00-03:00", 3.0), ("2026-12-07T19:42:00-03:00", 5.0),
+                      ("2026-12-07T22:05:00-03:00", None))
+"""Os três -71 da porta do adaptador mais cheio no desenho, e quantos segundos depois uma ponte
+desceu (``None``: nenhuma desceu): o censo diz «3 quedas da porta · 2 pontes caíram logo depois»."""
+
+
+def _quedas_do_desenho(lid: str, portas: list) -> tuple:
+    porta = next(p["caminho"] for p in portas if p["ocupa"] == lid)
+    instantes = tuple(q for q, _d in _QUEDAS_DO_DESENHO)
+    laudo = _exame_da_mesa.LaudoDoStorm(portas=(_exame_da_mesa.PortaDoStorm(
+        porta=porta, quantos=len(instantes), ultimo=instantes[-1],
+        aparelho=_exame_da_mesa.Aparelho(porta=porta, presente=True), instantes=instantes),))
+    diario = [{"o_que": _diario_do_radio.PONTE_DESCEU, "adaptador": lid,
+               "carimbo": _dt.datetime.fromisoformat(q).timestamp() + d}
+              for q, d in _QUEDAS_DO_DESENHO if d is not None]
+    return laudo, diario
+
+
 CENA_CRUA_DO_RADIO = _cena_do_desenho()
+_A_ABA_DO_DESENHO = max(CENA_CRUA_DO_RADIO["lugares"], key=lambda lg: sum(
+    1 for a in CENA_CRUA_DO_RADIO["aparelhos"] if a["lugar"] == lg["id"]))["id"]
+CENA_CRUA_DO_RADIO["fechados"] = frozenset(
+    lg["id"] for lg in CENA_CRUA_DO_RADIO["lugares"] if lg["id"] != _A_ABA_DO_DESENHO)
 CENA_DO_RADIO = _pacote08.com_a_falta(CENA_CRUA_DO_RADIO, _pacote08.OPCAO_DA_FALTA or "a")
 CAMPOS_DO_RADIO = _pacote08.campos_da_secao(CENA_DO_RADIO)
 SALA_DO_DESENHO = _pacote08.html_da_sala(CENA_DO_RADIO, com_hz=True)
@@ -2019,9 +2138,30 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       setTimeout(function(){ b.classList.remove('recusa'); }, 500); }
 
     document.addEventListener('click', function(ev){
+      var dono = perto(ev, '.radio .de-fora, .radio .leva.pesa');
+      var dentro = perto(ev, '.radio .onda-detalhe');
+      todos('.radio .mostra').forEach(function(m){ if(m !== dono) m.classList.remove('mostra'); });
+      if(dono && !dentro) dono.classList.toggle('mostra');
+    });
+    document.addEventListener('click', function(ev){
+      var aba = perto(ev, '.radio .sala > .lugar:not(.aberto) > .lugar-topo');
+      if(aba && !perto(ev, '.radio .lugar-nome, .radio .abre-lugar')){
+        var s = um('.abre-lugar', aba); if(s && !s.disabled) s.click(); return;
+      }
       var b = perto(ev, '.radio .abre-lugar');
       if(!b || b.disabled) return;
-      var card = b.closest('.lugar'), abrindo = !card.classList.contains('aberto');
+      var card = b.closest('.lugar');
+      if(todos('.radio .sala > .lugar').length > 1){
+        if(card.classList.contains('aberto')) return;
+        todos('.radio .sala > .lugar.aberto').forEach(function(l){
+          l.classList.remove('aberto');
+          var s = um('.abre-lugar', l); if(s) s.setAttribute('aria-expanded', 'false');
+        });
+        todos('.radio .ar-grupo, .radio .ar-do[data-do]').forEach(function(g){
+          g.classList.toggle('fora-da-aba', (g.dataset.grupo || g.dataset.do) !== card.dataset.id);
+        });
+      }
+      var abrindo = !card.classList.contains('aberto');
       card.classList.toggle('aberto', abrindo);
       b.setAttribute('aria-expanded', abrindo ? 'true' : 'false');
     });
@@ -2366,8 +2506,8 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       ev.preventDefault();
       if(ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
       if(c === eu || c.parentNode !== eu.parentNode) return;
-      var r = c.getBoundingClientRect();
-      c.parentNode.insertBefore(eu, ev.clientY > r.top + r.height / 2 ? c.nextSibling : c);
+      var r = um('.lugar-topo', c).getBoundingClientRect();
+      c.parentNode.insertBefore(eu, ev.clientX > r.left + r.width / 2 ? c.nextSibling : c);
     });
     document.addEventListener('drop', function(ev){
       if(caixa && perto(ev, '.radio .sala')) ev.preventDefault();

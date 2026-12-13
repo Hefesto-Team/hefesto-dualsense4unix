@@ -1,3 +1,34 @@
+bluez (5.88-0ubuntu0.1~hefesto24.04.7) noble; urgency=high
+
+  * Segurança, os commits do master que o 5.88 não tem (o master
+    conferido até o 96e805a6b, de 04/12/2026; o 5.89 não saiu):
+    - shared/timeout, uso depois de liberar quando o temporizador se
+      remove (70197a083);
+    - ATT e GATT, respostas e pedidos malformados: Read By Type validado
+      (02acfdbe0), notificação curta (2d41b1aab), Read Multiple de tamanho
+      variável (0c2f60273, 3b15e6d5b, bf1fd8831), o tamanho da assinatura
+      e a referência que vazava na assinatura recusada (8f8bbbff3,
+      ebd56ce3f), a resposta
+      dupla do Prepare Write (6766a8172) e o handle do authorize
+      (e927cda1b, 0de968d4f);
+    - os ajudantes util_iov, que conferem o tamanho a cada leitura do PDU:
+      att, gatt-server, gatt-helpers, gatt-client, gatt-db e hog, o HID
+      por BLE (8d0c7e9ef, 121ee5d9c, 414080ffd, b25e8e5d5, c37508359,
+      628a84f21);
+    - micp, a notificação vazia (ebc4876e8);
+    - gatt-client, usos depois de liberar nas leituras de Server Features
+      e Database Hash (4be786143, 2e6bb945d, 20ffd285b, portado sobre a
+      série);
+    - advertising, liberação dupla em client_free (de977a4eb);
+    - avdtp, uso depois de liberar em connection_lost (43de1efcb).
+    E os testes do unit/ que o upstream escreveu para eles (730d0138b,
+    ea2ab6628, aa4f5ce97, bd9f53de7), que o make check roda.
+  * hefesto-0001 e hefesto-0002 como estavam.
+  * Leva do upstream: 70197a083 02acfdbe0 730d0138b 2d41b1aab ea2ab6628 0c2f60273 3b15e6d5b bf1fd8831 aa4f5ce97 8d0c7e9ef 121ee5d9c 414080ffd b25e8e5d5 bd9f53de7 e927cda1b 6766a8172 0de968d4f ebd56ce3f 8f8bbbff3 c37508359 628a84f21 ebc4876e8 4be786143 2e6bb945d 20ffd285b de977a4eb 43de1efcb
+  * Cobre a segurança da distro até: 5.72-0ubuntu5.8
+
+ -- Hefesto DualSense4Unix Project <hefesto-dualsense4unix@users.noreply.github.com>  Mon, 07 Dec 2026 06:00:00 -0300
+
 bluez (5.88-0ubuntu0.1~hefesto24.04.6) noble; urgency=high
 
   * A base sobe para o upstream 5.88 (05/11/2026), a estável mais nova, com o

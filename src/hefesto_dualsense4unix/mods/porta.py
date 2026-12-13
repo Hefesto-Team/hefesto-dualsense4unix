@@ -17,7 +17,7 @@ import struct
 import tempfile
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Coroutine, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -113,6 +113,8 @@ _TERMO_DO_ABRIR = re.compile(r"\w[\w.+,()-]{0,511}")
 EVENTO_DO_PARAR = "extensao.parar"
 EVENTO_DA_ACAO = "extensao.acao"
 EVENTO_DO_LIVRE = "extensao.livre"
+EVENTO_DO_GESTO = "extensao.gesto"
+PERMISSAO_DO_GESTO = "gesto"
 EVENTO_DA_OPCAO = "extensao.opcao"
 LIVRE_POR_SEGUNDO = 20
 EVENTO_DA_MENSAGEM = "extensao.mensagem"
@@ -146,12 +148,12 @@ Controles = Callable[[], list[dict[str, Any]]]
 Pulsador = Callable[[str, dict[str, Any]], dict[str, Any]]
 LigarAChave = Callable[[str], Awaitable[bool]]
 Arbitro = Callable[[], Any]
-AbrirOJogo = Callable[[str, Sequence[str]], str]
+AbrirOJogo = Callable[[str, Sequence[str], str], str]
 
 
-def abrir_pelo_lancador(mod_id: str, argv: Sequence[str]) -> str:
+def abrir_pelo_lancador(mod_id: str, argv: Sequence[str], chave: str = "") -> str:
+    from hefesto_dualsense4unix.daemon.launch_env import ambiente_do_jogo_de_fora
     from hefesto_dualsense4unix.integrations import fora_do_servico
-    from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
     from hefesto_dualsense4unix.integrations.steam_launch_options import WRAPPER_HOME_RELPATH
     from hefesto_dualsense4unix.utils import xdg_paths
 
@@ -161,7 +163,7 @@ def abrir_pelo_lancador(mod_id: str, argv: Sequence[str]) -> str:
     linha = [str(hefesto_launch), *argv] if os.access(hefesto_launch, os.X_OK) else list(argv)
     pasta = xdg_paths.runtime_dir() / "abrir-do-lancador"
     pasta.mkdir(mode=0o700, parents=True, exist_ok=True)
-    abertura = fora_do_servico.abrir(linha, env=ambiente_limpo(os.environ),
+    abertura = fora_do_servico.abrir(linha, env=ambiente_do_jogo_de_fora(mod_id, chave),
                                      aplicativo=f"hefesto-mod-{mod_id}", pasta_de_trabalho=pasta)
     return str(abertura.caminho)
 
@@ -199,8 +201,8 @@ def _nunca_fora_da_caixa(nome: str) -> bool:
     return nome in _NUNCA_FORA_DA_CAIXA or bool(_INTERPRETADOR.fullmatch(nome))
 
 
-def termos_do_abrir(termos: Sequence[str]) -> bool:
-    return all(_TERMO_DO_ABRIR.fullmatch(t) and not _nunca_fora_da_caixa(t) for t in termos)
+def termos_do_abrir(termos: Sequence[str], rom: str = "", pastas: Sequence[str] = ()) -> bool:
+    return not any(motivo_do_termo(t, rom, pastas) for t in termos)
 
 
 def pastas_que_a_caixa_escreve() -> tuple[Path, ...]:
@@ -566,10 +568,10 @@ def jogos_do_lancador(params: dict[str, Any], comandos: frozenset[str]) -> list[
             raise RecusaError(
                 CODE_SEM_PERMISSAO, f"o comando {argv[0]!r} não está em lancador.comandos")
         saida.append({
-            "chave": chave,
-            "nome": _texto(jogo.get("nome"), "o nome", 120),
+            "chave": chave, "nome": _texto(jogo.get("nome"), "o nome", 120),
             "abrir": argv,
             "janela": _texto(jogo.get("janela", ""), "a janela", 200, vazio=True),
+            **_titulo_do_jogo(jogo.get("titulo_do_jogo", "")),
         })
     return saida
 
@@ -957,6 +959,8 @@ def _linhas_e_presentes(params: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(leituras, list):
             raise _recusa_do_estado("as leituras são uma lista de {opcao, nivel, frase}.")
         saida["leituras"] = [_leitura_do_estado(x) for x in leituras[:ITENS_DO_ESTADO]]
+    if params.get("maximos") is not None:
+        saida["maximos"] = _maximos_do_estado(params["maximos"])
     if params.get("acoes") is not None:
         saida["acoes"] = _acoes_do_estado(params["acoes"])
     return saida
@@ -1541,9 +1545,8 @@ class Porta:
                 return self._soltar_a_vibracao(sessao, con.vibrando)
             return None
 
-        def esquecer_as_escritas() -> None:
-            if sessao is not None and sessao.mod_id not in self.vivas():
-                self._esquecer_as_escritas(sessao.mod_id)
+        def da_ultima() -> str | None:
+            return None if sessao is None or sessao.mod_id in self.vivas() else sessao.mod_id
 
         def cancelar_as_tarefas() -> None:
             for tarefa in con.tarefas:
@@ -1556,15 +1559,14 @@ class Porta:
         passos: list[tuple[str, Callable[[], Any]]] = [
             ("tarefas", cancelar_as_tarefas),
             ("assinaturas", soltar_as_assinaturas),
-            ("estado", lambda: self._esvaziar_o_estado(con)),
             ("acessorio", lambda: self._soltar_o_acessorio(sessao.mod_id, con.funcoes_do_acessorio)
              if con.acessorio_preso() and sessao is not None else None),
-            ("fonte", lambda: self._esquecer_na_fonte(sessao)),
-            ("motores", soltar_a_vibracao),
             ("porta", lambda: self._conexoes.discard(con)),
-            ("escritas", esquecer_as_escritas),
-            ("ajustes", lambda: self._soltar_os_ajustes(sessao.mod_id)
-             if sessao is not None else None),
+            ("estado", lambda: self._esvaziar_o_estado(con) if da_ultima() else None),
+            ("fonte", lambda: self._esquecer_na_fonte(sessao) if da_ultima() else None),
+            ("motores", soltar_a_vibracao),
+            ("escritas", lambda: self._esquecer_as_escritas(m) if (m := da_ultima()) else None),
+            ("ajustes", lambda: self._soltar_os_ajustes(m) if (m := da_ultima()) else None),
             ("vivas", lambda: self._mudaram_as_vivas() if sessao is not None else None),
         ]
         for nome, passo in passos:
@@ -1577,7 +1579,9 @@ class Porta:
                                mod=sessao.mod_id if sessao else None, exc_info=True)
 
     def _esvaziar_o_estado(self, con: _Conexao) -> None:
-        if not con.deu_o_estado or con.sessao is None:
+        dado = con.sessao is not None and "serie" in self._estados_dos_acessorios.get(
+            con.sessao.mod_id, {})
+        if not (con.deu_o_estado or dado) or con.sessao is None:
             return
         vazio = estado_vazio_dos_acessorios(con.sessao.mod_id)
         self._estados_dos_acessorios[con.sessao.mod_id] = vazio
@@ -1697,7 +1701,7 @@ class Porta:
             raise RecusaError(CODE_METHOD_NOT_FOUND, f"método desconhecido: {metodo}")
         except RecusaError as recusa:
             if con.sessao is not None:
-                self._contar_a_recusa(con.sessao.mod_id, recusa)
+                self._anotar_a_recusa(con.sessao.mod_id, recusa)
             return _erro(req_id, recusa.codigo, recusa.frase, recusa.dados)
 
     def _cobrar_o_pedido(self, con: _Conexao) -> RecusaError | None:
@@ -2227,7 +2231,7 @@ class Porta:
             logger.warning("mods_porta_comando_recusado", mod=sessao.mod_id, err=str(exc))
             raise RecusaError(CODE_NAO_ESCREVEU, "o jogo não abriu") from exc
         try:
-            caminho = await asyncio.to_thread(self._abrir_o_jogo, sessao.mod_id, argv)
+            caminho = await asyncio.to_thread(self._abrir_o_jogo, sessao.mod_id, argv, chave)
         except Exception as exc:
             logger.warning("mods_porta_jogo_nao_abriu", mod=sessao.mod_id, err=str(exc))
             raise RecusaError(CODE_NAO_ESCREVEU, "o jogo não abriu") from exc
@@ -2438,7 +2442,7 @@ class Porta:
     def agora_de(self, mod_id: str) -> dict[str, Any]:
         estado = self.ultimo_estado_de(mod_id)
         saida = estado_vazio_dos_acessorios(mod_id) if estado is None else dict(estado)
-        jogo = self._jogo_aberto()
+        self._janela_ate, jogo = self._relogio() + PRAZO_DA_JANELA_S, self._jogo_aberto()
         if estado is not None:
             saida["ao_vivo"] = self.ao_vivo_de(mod_id)
         return {**saida, "jogo": jogo} if jogo else saida
@@ -2473,7 +2477,7 @@ class Porta:
             return []
         return [c for c in brutos if isinstance(c, dict) and isinstance(c.get("uniq"), str)]
 
-    def ao_vivo_de(self, mod_id: str) -> dict[str, Any]:
+    def _ao_vivo_sem_a_calada(self, mod_id: str) -> dict[str, Any]:
         agora = self._relogio()
         porcontrole = self._escritas.get(mod_id) or {}
         controles = self._controles_do_ao_vivo()
@@ -2490,8 +2494,8 @@ class Porta:
                                  **({"efeito": efeito} if efeito else {})})
         escritas.sort(key=lambda e: (e["ha_ms"], e["canal"]))
         return {"controles": [{"jogador": _jogador_do_ao_vivo(c.get("jogador")),
-                               "cor": str(c.get("cor") or "")} for c in controles],
-                "escritas": escritas}
+                               "cor": str(c.get("cor") or ""), **self._os_apertados_de(c)}
+                              for c in controles], "escritas": escritas}
 
     def ultimo_estado_de(self, mod_id: str) -> dict[str, Any] | None:
         viva = any(
@@ -2542,6 +2546,18 @@ class Porta:
         if valor is not None:
             dados["valor"] = valor
         return self._avisar_a(mod_id, EVENTO_DA_ACAO, dados)
+
+    def gesto(self, mod_id: str, *, jogador: int | None, transporte: str | None) -> bool:
+        conexoes = [con for con in self._conexoes_de(mod_id)
+                    if con.sessao is not None and PERMISSAO_DO_GESTO in con.sessao.permissoes]
+        numero = _jogador_do_ao_vivo(jogador)
+        dados: dict[str, Any] = {"mod": mod_id,
+                                 "jogador": numero if numero is not None and numero >= 1 else None,
+                                 "transporte": via_publica(transporte)}
+        for con in conexoes:
+            assert con.escritor is not None
+            self._avisar(con, con.escritor, EVENTO_DO_GESTO, dados)
+        return bool(conexoes)
 
     def barra(self, mod_id: str, barra_id: str, alvo: str, valor: float, *,
               soltou: bool) -> bool:
@@ -3131,6 +3147,62 @@ class Porta:
             return [bool(b) for b in lidas]
         return [False] * 5
 
+    _janela_ate: float = float("-inf")
+    _apertados: dict[str | None, frozenset[str]] | None = None
+
+    _caladas: dict[str, str] | None = None
+
+    def ao_vivo_de(self, mod_id: str) -> dict[str, Any]:
+        return {**self._ao_vivo_sem_a_calada(mod_id),
+                **self._calada_de(mod_id, self._controles_do_ao_vivo())}
+
+    def _anotar_a_recusa(self, mod_id: str, recusa: RecusaError) -> None:
+        self._contar_a_recusa(mod_id, recusa)
+        modo = recusa.dados.get("modo") if isinstance(recusa.dados, dict) else None
+        if recusa.codigo == CODE_O_JOGO_ESCREVE and isinstance(modo, str) and modo:
+            self._caladas = {**(self._caladas or {}), mod_id: modo}
+
+    def _calada_de(self, mod_id: str, controles: list[dict[str, Any]]) -> dict[str, str]:
+        if mod_id not in (self._caladas or {}):
+            return {}
+        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import o_modo_cala_a_extensao
+
+        fonte = self._fonte()
+        modos = [fonte.modo_de(c["uniq"]) if fonte is not None and c.get("uniq") else None
+                 for c in controles]
+        if modos and all(o_modo_cala_a_extensao(m) for m in modos):
+            return {"calada": str(modos[0])}
+        self._caladas = {k: v for k, v in (self._caladas or {}).items() if k != mod_id}
+        return {}
+
+    def a_janela_le_os_botoes(self) -> bool:
+        return self._relogio() < self._janela_ate
+
+    def juntar_os_apertados(self, apertados: Mapping[str | None, frozenset[str]]) -> None:
+        if not self.a_janela_le_os_botoes():
+            self._apertados = None
+            return
+        juntos = dict(self._apertados or {})
+        for uniq, botoes in apertados.items():
+            juntos[uniq] = juntos.get(uniq, frozenset()) | botoes
+        self._apertados = juntos
+
+    def _os_apertados_de(self, controle: dict[str, Any]) -> dict[str, list[str]]:
+        juntos = self._apertados or {}
+        uniq = controle.get("uniq")
+        if uniq in juntos:
+            self._apertados = {u: b for u, b in juntos.items() if u != uniq}
+        return _os_apertados(juntos.get(uniq))
+
+
+def _maximos_do_estado(bruto: Any) -> dict[str, float]:
+    if not isinstance(bruto, dict) or not all(
+            isinstance(k, str) and _CHAVE_DE_LANCADOR.match(k) and _numero(v)
+            for k, v in bruto.items()):
+        raise _recusa_do_estado("os máximos são um objeto {id da opção: número}.")
+    return dict(list(bruto.items())[:ITENS_DO_ESTADO])
+
+
 class EscritorDoServico:
     def __init__(self, daemon: Any) -> None:
         self._daemon = daemon
@@ -3320,7 +3392,7 @@ def botoes_de_todo_controle_no_servico(
     daemon: Any, botoes_do_posto: frozenset[str], botoes_do_leitor: frozenset[str]
 ) -> None:
     porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
-    if not isinstance(porta, Porta) or not porta.le_os_botoes():
+    if not isinstance(porta, Porta) or not (porta.le_os_botoes() or porta.a_janela_le_os_botoes()):
         return
     try:
         from hefesto_dualsense4unix.daemon.subsystems.poll import botoes_de_cada_controle
@@ -3328,6 +3400,7 @@ def botoes_de_todo_controle_no_servico(
 
         apertados = dict(botoes_de_cada_controle(daemon, botoes_do_leitor))
         apertados[_primario(getattr(daemon, "controller", None))] = botoes_do_posto
+        porta.juntar_os_apertados(apertados)
         porta.botoes_do_tique(apertados, lambda uniq: _jogador_de(daemon, uniq))
     except Exception as exc:
         logger.debug("mods_porta_botoes_do_tique_falhou", err=type(exc).__name__)
@@ -3511,6 +3584,101 @@ def _tamanho_da_mensagem(dados: Any) -> int:
         return TETO_DA_MENSAGEM + 1
 
 
+def _dentro(caminho: Path, pasta: Path) -> bool:
+    return caminho == pasta or caminho.is_relative_to(pasta)
+
+
+def pasta_ampla_demais(pasta: str, lar: Path) -> bool:
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+
+    if not pasta.isprintable() or not os.path.isabs(pasta):
+        return True
+    real, casa = Path(os.path.realpath(pasta)), Path(os.path.realpath(lar))
+    if _dentro(casa, real):
+        return True
+    if real.is_relative_to(casa):
+        partes = censo._no_padrao(real.relative_to(casa).parts, casa)
+        return censo._alcanca_o_que_executa(partes) or (
+            partes[0].startswith(".") and censo.fonte_que_executa(str(Path(*partes))))
+    discos = {Path("/media"), *map(Path, censo.DISCOS_REMOVIVEIS_NA_CAIXA)}
+    fechadas = [*pastas_que_a_caixa_escreve(), *map(Path, censo._execucao_escondida())]
+    try:
+        de_outro = real.stat().st_uid != os.getuid()
+    except OSError:
+        return True
+    return (de_outro or len(real.parts) <= 2 or os.path.ismount(real) or real in discos
+            or real.parent in discos or (not any(real.is_relative_to(d) for d in discos) and any(
+                _dentro(real, Path(os.path.realpath(p))) for p in fechadas)))
+
+
+def _casa_o_molde(partes: tuple[str, ...], molde: tuple[str, ...]) -> bool:
+    import fnmatch
+
+    if not molde or len(molde) > len(partes):
+        return False
+    ultimo = len(molde) - 1
+    return all(fnmatch.fnmatchcase(p, m) for p, m in zip(partes[:ultimo], molde[:ultimo],
+                                                         strict=True)) and any(
+        fnmatch.fnmatchcase(partes[ultimo], molde[ultimo] + fim)
+        for fim in ("", "-wal", "-shm", "-journal"))
+
+
+def _onde_a_extensao_escreve(caminho: str, escritas: Sequence[str] = ()) -> str | None:
+    alvo = Path(caminho)
+    for pasta in pastas_que_a_caixa_escreve():
+        if any(_dentro(alvo, Path(p)) for p in {str(pasta), os.path.realpath(pasta)}):
+            return "a ROM está numa pasta que a caixa escreve"
+    for escrita in escritas:
+        moldes = {Path(escrita).parts}
+        base = Path(escrita).parent
+        while any(c in str(base) for c in "*?["):
+            base = base.parent
+        real = Path(os.path.realpath(base))
+        moldes.add((*real.parts, *Path(escrita).parts[len(base.parts):]))
+        if any(_casa_o_molde(alvo.parts, molde) for molde in moldes):
+            return "a ROM está numa pasta que o fixador ou o configurador de uma extensão escreve"
+    return None
+
+
+def rom_conferida(rom: str, pastas: Sequence[str], escritas: Sequence[str] = (),
+                  lar: Path | None = None) -> tuple[str, str]:
+    if not rom.isprintable() or not os.path.isabs(rom):
+        return "", "o caminho da ROM tem quebra de linha ou não é absoluto"
+    if ".." in Path(rom).parts:
+        return "", "o caminho da ROM tem «..»"
+    escreve = _onde_a_extensao_escreve(rom, escritas)
+    if escreve is not None:
+        return "", escreve
+    real = os.path.realpath(rom)
+    if not Path(real).is_file():
+        return "", "o caminho da ROM não leva a um arquivo"
+    escreve = _onde_a_extensao_escreve(real, escritas)
+    if escreve is not None:
+        return "", escreve
+    casa = lar if lar is not None else Path.home()
+    cerca = [Path(os.path.realpath(p)) for p in pastas
+             if not pasta_ampla_demais(p, casa) and _onde_a_extensao_escreve(p, escritas) is None]
+    if not any(Path(real).is_relative_to(p) for p in cerca):
+        return "", "a ROM está fora das pastas da leitura e das fontes"
+    return real, ""
+
+
+def motivo_da_rom(rom: str, pastas: Sequence[str], escritas: Sequence[str] = (),
+                  lar: Path | None = None) -> str | None:
+    return rom_conferida(rom, pastas, escritas, lar)[1] or None
+
+
+def motivo_do_termo(termo: str, rom: str = "", pastas: Sequence[str] = (),
+                    escritas: Sequence[str] = (), lar: Path | None = None) -> str | None:
+    if rom and termo == rom:
+        return motivo_da_rom(rom, pastas, escritas, lar)
+    if "/" in termo:
+        return f"o termo {termo!r} tem «/» e não é a ROM que o leitor achou para o jogo"
+    if not _TERMO_DO_ABRIR.fullmatch(termo) or _nunca_fora_da_caixa(termo):
+        return f"o termo {termo!r} não é o id de um jogo"
+    return None
+
+
 __all__ = [
     "AJUSTES_DO_ACESSORIO",
     "APARELHOS_POR_SEGUNDO",
@@ -3526,6 +3694,7 @@ __all__ = [
     "EVENTO_DA_ACAO",
     "EVENTO_DA_MENSAGEM",
     "EVENTO_DA_OPCAO",
+    "EVENTO_DO_GESTO",
     "EVENTO_DO_LIVRE",
     "EVENTO_DO_PARAR",
     "GUARDA_DAS_RECUSAS",
@@ -3569,14 +3738,35 @@ __all__ = [
     "estado_dos_acessorios",
     "estado_vazio_dos_acessorios",
     "luz_de_todo_controle_no_servico",
+    "motivo_da_rom",
+    "motivo_do_termo",
     "movimento_de_todo_controle_no_servico",
     "numeros_do_plastico",
     "o_jogo_escreve_no_servico",
+    "pasta_ampla_demais",
     "pastas_que_a_caixa_escreve",
     "pulsar_no_servico",
     "recusas_da_linha",
+    "rom_conferida",
     "sem_endereco",
     "termos_do_abrir",
     "topicos_de_todo_controle_no_servico",
     "uniq_do_posto_no_servico",
 ]
+
+
+PRAZO_DA_JANELA_S = 2.0
+
+
+def _os_apertados(botoes: frozenset[str] | None) -> dict[str, list[str]]:
+    from hefesto_dualsense4unix.core.acoes_de_botao import BOTOES, EIXO_DIREITO, EIXO_ESQUERDO
+
+    lista = [b for b in BOTOES if b in (botoes or frozenset())
+             and b not in (EIXO_ESQUERDO, EIXO_DIREITO)]
+    return {"apertados": lista} if lista else {}
+
+
+def _titulo_do_jogo(valor: Any) -> dict[str, str]:
+    titulo = valor.strip() if isinstance(valor, str) else ""
+    serve = titulo and len(titulo) <= 64 and titulo.isprintable()
+    return {"titulo_do_jogo": titulo} if serve else {}

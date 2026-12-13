@@ -25,6 +25,7 @@ class GanhoDaHaptica:
         self._em_economia: frozenset[str] = frozenset()
         self._politicas: dict[str, str] = {}
         self._politica_global: str | None = None
+        self._daemon: Any = None
 
     def ler_do_perfil(self, controllers: Any) -> None:
         from hefesto_dualsense4unix.profiles.schema import (
@@ -75,6 +76,7 @@ class GanhoDaHaptica:
         self.ler_do_perfil(controllers)
 
     def ler_o_teto(self, daemon: Any) -> None:
+        self._daemon = daemon
         teto: float | None = None
         with contextlib.suppress(Exception):
             from hefesto_dualsense4unix.core.rumble import (
@@ -125,16 +127,42 @@ class GanhoDaHaptica:
             return HAPTICA_PCT_PADRAO
         return self.pct_guardado(uniq)
 
-    def fator(self, uniq: str | None) -> float:
-        from hefesto_dualsense4unix.core.rumble import _sob_o_teto
+    def fator_sem_a_economia(self, uniq: str | None) -> float:
         from hefesto_dualsense4unix.profiles.schema import fator_da_haptica
 
-        return _sob_o_teto(fator_da_haptica(self.pct(uniq)), self._teto_de(uniq))
+        return fator_da_haptica(self.pct(uniq))
+
+    def fator_nosso(self, uniq: str | None) -> float:
+        from hefesto_dualsense4unix.core.rumble import _sob_o_teto
+
+        return _sob_o_teto(self.fator_sem_a_economia(uniq), self._teto_de(uniq))
+
+    def economia_vale_em(self, uniq: str | None) -> bool:
+        return self._teto_de(uniq) is not None
+
+    def fator(self, uniq: str | None) -> float:
+        nosso = self.fator_nosso(uniq)
+        if not self.economia_vale_em(uniq) or not self._o_pad_e_xbox(uniq):
+            return nosso
+        from hefesto_dualsense4unix.core.rumble import ganho_da_via_no_xbox
+
+        return max(nosso, ganho_da_via_no_xbox(self.fator_sem_a_economia(uniq)))
+
+    def _o_pad_e_xbox(self, uniq: str | None) -> bool:
+        daemon = self._daemon
+        if daemon is None or not uniq:
+            return False
+        try:
+            from hefesto_dualsense4unix.daemon.subsystems.rumble import _o_pad_do_jogo_de
+
+            return getattr(_o_pad_do_jogo_de(daemon, uniq), "backend", None) == "uinput"
+        except Exception:
+            return False
 
     def pct_que_vale(self, uniq: str | None) -> int:
         from hefesto_dualsense4unix.profiles.schema import pct_do_fator_da_haptica
 
-        return pct_do_fator_da_haptica(self.fator(uniq))
+        return pct_do_fator_da_haptica(self.fator_nosso(uniq))
 
 
 GANHO = GanhoDaHaptica()

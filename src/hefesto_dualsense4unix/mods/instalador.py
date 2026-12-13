@@ -203,7 +203,7 @@ def o_que_a_atualizacao_espera(entrada: Entrada, manifesto: Manifesto) -> list[s
         return []
     novas = permissoes_novas(aceitos_de(entrada), pedidos_do_sim(manifesto))
     return [x for x in (aviso_por_ver(entrada, manifesto),) if x] + [
-        o_que_a_permissao_deixa(x) for x in novas]
+        o_que_a_permissao_deixa(x, manifesto) for x in novas]
 
 
 @dataclass(frozen=True)

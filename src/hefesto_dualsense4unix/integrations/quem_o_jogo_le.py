@@ -170,7 +170,7 @@ def _o_reaper_do_jogo(cmdline: str) -> bool:
 def _assinatura_de_jogo(raiz_proc: str, pid: int) -> str | None:
     ambiente = _bruto(os.path.join(raiz_proc, str(pid), "environ")).split(b"\0")
     chaves = {item.partition(b"=")[0].decode("utf-8", "replace") for item in ambiente}
-    return next((chave for chave in ASSINATURAS_DE_JOGO if chave in chaves), None)
+    return next((c for c in (*ASSINATURAS_DE_JOGO, *_declaradas()) if c in chaves), None)
 
 
 def _pai(raiz_proc: str, pid: int) -> int:
@@ -507,6 +507,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"quem_o_jogo_le.py: não sei se há jogo ({type(erro).__name__})", file=sys.stderr)
         return NAO_SEI
     return COM_JOGO if jogo else SEM_JOGO
+
+
+def _declaradas() -> tuple[str, ...]:
+    if not __package__:
+        return ()
+    try:
+        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import o_que_se_declarou
+
+        return o_que_se_declarou().assinaturas
+    except Exception:
+        return ()
 
 
 if __name__ == "__main__":  # pragma: no cover

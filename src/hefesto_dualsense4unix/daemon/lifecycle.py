@@ -697,7 +697,6 @@ class Daemon:
     _pad_travado_pelo_lancamento: tuple[int, float] | None = None
     roupa_do_pad: int | None = None
 
-
     async def run(self) -> None:
         from hefesto_dualsense4unix.daemon.connection import (
             reconnect_loop,
@@ -816,6 +815,7 @@ class Daemon:
         from hefesto_dualsense4unix.utils.pedido_ao_servico import dizer_de_quem_foi_a_subida
 
         dizer_de_quem_foi_a_subida(logger)
+        await _a_acl_do_login_antes_do_primeiro_no(self)
         try:
             if self._is_stopping():
                 return
@@ -844,7 +844,7 @@ class Daemon:
                 await self._run_blocking(self.controller.connect)
                 if self._is_stopping():
                     return
-                if self.controller.is_connected():
+                if _o_laco_ve_a_conexao(self):
                     from hefesto_dualsense4unix.daemon import connection as _conexao
 
                     _conexao.publicar_a_borda_do_primario(self, {}, None)
@@ -2547,9 +2547,9 @@ class Daemon:
         soltos = soltar_os_que_vibram(self.config)
         if not soltos:
             return
-        for dono in soltos:
-            with contextlib.suppress(Exception):
-                escrever_rumble_no_dono(self.controller, dono, 0, 0)
+        from hefesto_dualsense4unix.daemon.subsystems.rumble import devolver_os_motores_ao_jogo
+
+        devolver_os_motores_ao_jogo(self, soltos)
         logger.info("profile_rumble_passthrough_released")
 
     def apply_profile_speaker(
@@ -3521,8 +3521,8 @@ class Daemon:
                 terminar_o_tique(tick_started)
                 stop_event = self._stop_event
                 assert stop_event is not None
-                with contextlib.suppress(asyncio.TimeoutError):
-                    await _esperar_o_tique(self, stop_event, period)
+                espera = _a_espera_sem_controle(self, relogios, loop.time(), period)
+                if await _esperar_o_relogio(self, stop_event, espera):
                     break
                 continue
             try:
@@ -3578,7 +3578,7 @@ class Daemon:
 
             buttons_pressed = self._evdev_buttons_once()
             current_buttons = state.buttons_pressed
-
+            from hefesto_dualsense4unix.daemon.subsystems.poll import com_os_acionadores_nas_maos
             grace_passed = tick_started >= self._input_ready_at
             from hefesto_dualsense4unix.daemon.subsystems.mouse import atender_ao_acessivel
 
@@ -3589,7 +3589,7 @@ class Daemon:
                 with passos.isolado("pad"):
                     self._dispatch_gamepad_emulation(state, buttons_pressed)
                 gamepad_dispatched = True
-
+            buttons_pressed, state = com_os_acionadores_nas_maos(self, buttons_pressed, state)
             input_ready = grace_passed and not self._paused and not self._native_mode
             if not input_ready:
                 if self._native_mode and grace_passed and not self._paused:
@@ -4733,3 +4733,176 @@ __all__ = [
     "Daemon",
     "DaemonConfig",
 ]
+
+
+TETO_DO_SONO_SEM_CONTROLE_S: Final[float] = 1.0
+
+
+def _o_laco_ve_a_conexao(daemon: Any) -> bool:
+    from hefesto_dualsense4unix.daemon.connection import o_laco_ve_a_conexao
+
+    return o_laco_ve_a_conexao(daemon)
+
+
+def _o_proximo_relogio(relogios: _RelogiosLentos) -> float | None:
+    return min(relogios._proximo.values(), default=None)
+
+
+def _ha_quem_servir_sem_controle(daemon: Any) -> bool:
+    from hefesto_dualsense4unix.daemon.subsystems.coop import get_coop_manager
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+        a_ponte_tem_acionador_aberto,
+        o_p1_que_nasce,
+    )
+
+    try:
+        jogadores = get_coop_manager(daemon).player_count()
+    except Exception:
+        logger.debug("laco_sem_controle_sem_o_coop", exc_info=True)
+        return True
+    return (
+        jogadores > 1
+        or a_ponte_tem_acionador_aberto(daemon)
+        or o_p1_que_nasce(daemon) is not None
+    )
+
+
+def _a_espera_sem_controle(
+    daemon: Any, relogios: _RelogiosLentos, agora: float, period: float
+) -> float:
+    if _ha_quem_servir_sem_controle(daemon):
+        return period
+    proximo = _o_proximo_relogio(relogios)
+    falta = TETO_DO_SONO_SEM_CONTROLE_S if proximo is None else proximo - agora
+    return min(TETO_DO_SONO_SEM_CONTROLE_S, max(period, falta))
+
+
+async def _esperar_o_relogio(daemon: Any, stop_event: asyncio.Event, timeout: float) -> bool:
+    from hefesto_dualsense4unix.daemon.connection import o_sinal_da_mesa
+
+    sinal = o_sinal_da_mesa(daemon)
+    if not sinal.is_set():
+        aperto = _o_aperto_do_laco(daemon)
+        aperto.previsto = aperto.laco.time() + timeout
+        esperas = {asyncio.ensure_future(stop_event.wait()), asyncio.ensure_future(sinal.wait())}
+        try:
+            await asyncio.wait(esperas, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for espera in esperas:
+                espera.cancel()
+        if sinal.is_set():
+            aperto.previsto = None
+    sinal.clear()
+    return stop_event.is_set()
+
+
+PASSOS_DOS_NOS_VIRTUAIS = ("mouse", "gamepad", "keyboard")
+
+
+async def _a_acl_do_login_antes_do_primeiro_no(daemon: Any) -> None:
+    from hefesto_dualsense4unix.integrations.a_acl_do_login import (
+        NOS_DO_LOGIN,
+        PRAZO_DA_ACL_DO_LOGIN_S,
+        esperar_a_acl_do_login,
+    )
+
+    na_frente = await asyncio.to_thread(
+        esperar_a_acl_do_login, NOS_DO_LOGIN, PRAZO_DA_ACL_DO_LOGIN_S
+    )
+    parada = daemon._stop_event
+    if parada is not None:
+        daemon._o_olhar_da_acl = asyncio.get_running_loop().create_task(
+            _os_nos_virtuais_seguem_a_frente(daemon, parada, na_frente), name="a_acl_do_login"
+        )
+
+
+async def _os_nos_virtuais_seguem_a_frente(
+    daemon: Any, parada: asyncio.Event, na_frente: bool
+) -> None:
+    from hefesto_dualsense4unix.integrations.a_acl_do_login import NOS_DO_LOGIN, olhar_a_frente
+
+    async def _na_borda(chegou: bool) -> None:
+        if chegou:
+            await _os_nos_virtuais_quando_a_acl_chegar(daemon)
+        else:
+            await _os_nos_virtuais_quando_a_acl_sair(daemon)
+
+    await olhar_a_frente(NOS_DO_LOGIN, parada, _na_borda, estava_na_frente=na_frente)
+
+
+async def _os_nos_virtuais_quando_a_acl_chegar(daemon: Any) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import SUBSYSTEM_REGISTRY
+
+    teclado_antes = getattr(daemon, "_keyboard_device", None)
+    mouse_antes = getattr(daemon, "_mouse_device", None)
+    subidos: list[str] = []
+    for passo in SUBSYSTEM_REGISTRY:
+        partida = passo.partida
+        if passo.nome not in PASSOS_DOS_NOS_VIRTUAIS or partida is None:
+            continue
+        if passo.quando is not None and not passo.quando(daemon.config):
+            continue
+        try:
+            resultado = partida(daemon)
+            if inspect.isawaitable(resultado):
+                await resultado
+        except Exception as exc:
+            logger.warning("acl_do_login_passo_falhou", passo=passo.nome, err=str(exc))
+            continue
+        subidos.append(passo.nome)
+    from hefesto_dualsense4unix.daemon.subsystems.mouse import trocar_a_tabela_no_jogo
+
+    try:
+        trocar_a_tabela_no_jogo(daemon, daemon._perfil_do_arranjo())
+    except Exception as exc:
+        logger.warning("acl_do_login_tabela_nao_voltou", err=str(exc))
+    if (teclado_antes is None and getattr(daemon, "_keyboard_device", None) is not None) or (
+            mouse_antes is None and getattr(daemon, "_mouse_device", None) is not None):
+        daemon._levar_a_tabela_ao_teclado_novo()
+    logger.info("acl_do_login_chegou_depois", passos=subidos)
+
+
+async def _os_nos_virtuais_quando_a_acl_sair(daemon: Any) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import SUBSYSTEM_REGISTRY
+
+    config = daemon.config
+    antes = dict(getattr(config, "__dict__", {}))
+    parados: list[str] = []
+    try:
+        for passo in SUBSYSTEM_REGISTRY:
+            parada = passo.parada
+            if passo.nome not in PASSOS_DOS_NOS_VIRTUAIS or parada is None:
+                continue
+            try:
+                resultado = parada(daemon)
+                if inspect.isawaitable(resultado):
+                    await resultado
+            except Exception as exc:
+                logger.warning("acl_do_login_parada_falhou", passo=passo.nome, err=str(exc))
+                continue
+            parados.append(passo.nome)
+    finally:
+        for nome, valor in antes.items():
+            if getattr(config, nome, valor) is not valor:
+                setattr(config, nome, valor)
+        _os_pares_privados_saem(daemon)
+    logger.info("acl_do_login_saiu", passos=parados)
+
+
+def _os_pares_privados_saem(daemon: Any) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import _largar_o_p1_que_nasce
+    from hefesto_dualsense4unix.daemon.subsystems.mouse import soltar_o_touchpad_do_desktop
+
+    fechos = [functools.partial(_largar_o_p1_que_nasce, daemon),
+              functools.partial(soltar_o_touchpad_do_desktop, daemon, destruir=True)]
+    for nome, verbo in (("_coop_manager", "desmontar_na_saida_da_frente"),
+                        ("_tabela_no_jogo", "fechar"), ("_motor_acessivel", "fechar"),
+                        ("_big_picture", "parar")):
+        fechar = getattr(getattr(daemon, nome, None), verbo, None)
+        if callable(fechar):
+            fechos.append(fechar)
+    for fechar in fechos:
+        try:
+            fechar()
+        except Exception as exc:
+            logger.warning("acl_do_login_par_privado_nao_fechou", err=str(exc))

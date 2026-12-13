@@ -303,7 +303,8 @@ def test_o_perfil_do_jogo_casa_pelo_id_no_titulo(
                         lambda *a, **k: pytest.fail("o jogo do KytyPS5 nasceu por classe"))
 
     a07._abrir_a_escolha(desenho.CRIAR_PERFIL, "kytyps5", None)
-    assert [j.chave for j in a07._ESCOLHA.jogos] == ["PPSA21567", "PPSA01325"]
+    assert [j.chave for j in a07._ESCOLHA.jogos] == [
+        "emulador:kytyps5", "PPSA21567", "PPSA01325"], "os jogos e, junto, o «todos os jogos»"
 
     class _Ctx:
         state: dict[str, object] | None = None
@@ -311,7 +312,9 @@ def test_o_perfil_do_jogo_casa_pelo_id_no_titulo(
     a07.criar_perfil_do_jogo(_Ctx(), {"v": "PPSA21567"}, None)
     [(regra, base)] = nascidos
     assert base == "Astro Bot"
-    assert regra.window_class == [] and regra.process_name == []
+    assert "kyty_emulator" in regra.window_class and regra.process_name == [], (
+        "UM-PERFIL-POR-JOGO-TAMBEM-NO-EMULADOR-01: a classe vai junto do título")
+    assert not regra.matches({"wm_class": "firefox", "wm_name": "PPSA21567 - busca"})
     for titulo in ("KytyPS5 | PPSA21567 | Astro Bot | 58 fps",
                    "PPSA21567 - 61 fps"):
         assert regra.matches({"wm_class": "kyty_emulator", "wm_name": titulo}), titulo

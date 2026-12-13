@@ -145,6 +145,7 @@ def forca_do_controle(
     *,
     escala: float | None = None,
     auto_debounce_sec: float = 5.0,
+    com_o_teto: bool = True,
 ) -> float:
     chave = uniq or ""
     ancora, quando = memoria.get(chave, (0.7, 0.0))
@@ -160,7 +161,22 @@ def forca_do_controle(
     memoria[chave] = (nova_ancora, novo_quando)
     if escala is not None:
         mult *= float(escala)
+    if not com_o_teto:
+        return mult
     return _sob_o_teto(mult, teto_do_orcamento(_orcamento_declarado(config)))
+
+
+PISO_DO_JOGO_NA_ECONOMIA = 0.5
+
+GANHO_NEUTRO_DA_VIA = 1.0
+
+
+def fracao_do_jogo_na_economia(com_a_economia: float, sem_a_economia: float) -> float:
+    return max(com_a_economia, min(sem_a_economia, PISO_DO_JOGO_NA_ECONOMIA))
+
+
+def ganho_da_via_no_xbox(sem_a_economia: float) -> float:
+    return min(sem_a_economia, GANHO_NEUTRO_DA_VIA)
 
 
 def pedido_mais_forte(
@@ -173,8 +189,12 @@ def pedido_mais_forte(
 
 __all__ = [
     "BATERIA_SEM_LEITURA",
+    "GANHO_NEUTRO_DA_VIA",
+    "PISO_DO_JOGO_NA_ECONOMIA",
     "_effective_mult",
     "forca_do_controle",
+    "fracao_do_jogo_na_economia",
+    "ganho_da_via_no_xbox",
     "pedido_mais_forte",
     "teto_do_orcamento",
 ]
