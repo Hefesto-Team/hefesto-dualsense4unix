@@ -196,3 +196,9 @@ def test_o_fim_do_som_toca_inteiro_antes_de_o_radio_calar() -> None:
     saidas = _com_os_dois(_som(480 * 2, 4000) + _som(480 * (cauda + 20), 1), 0)
     com_som = [r for r in saidas if r[0] >= 0x35]
     assert cauda <= len(com_som) <= cauda + 4
+
+
+def test_a_vibracao_que_ninguem_sente_nao_ocupa_o_radio() -> None:
+    um_passo = 32768 // 127
+    assert _com_os_dois(_som(512 * 20, 0), um_passo) == []
+    assert len(_com_os_dois(_som(512 * 20, 0), um_passo * 3)) >= 15

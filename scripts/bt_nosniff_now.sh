@@ -15,6 +15,7 @@ fi
 OUIS_CLONE=("e4:17:d8")
 OUIS_NINTENDO_VISTAS=("e0:f6:b5")
 NOMES_PRO=("pro controller")
+IDS_DUALSENSE=("0005:0000054C:00000CE6" "0005:0000054C:00000DF2")
 
 LOG_TAG=hefesto-bt
 LOG_DEST="${HEFESTO_BT_LOG_DEST:-}"
@@ -44,6 +45,10 @@ for _marca in "${OUIS_NINTENDO_VISTAS[@]}"; do
     [[ "${MAC,,}" == "${_marca}"* ]] && { _conhecida=0; break; }
 done
 
+for _marca in "${IDS_DUALSENSE[@]}"; do
+    [[ "${HID_ID:-}" == "${_marca}" ]] && { _conhecida=0; break; }
+done
+
 if [[ "${_conhecida}" -ne 0 ]]; then
     _parece_pro=1
     for _marca in "${NOMES_PRO[@]}"; do
@@ -58,13 +63,13 @@ if [[ "${_conhecida}" -ne 0 ]]; then
 fi
 
 if ! command -v hcitool >/dev/null 2>&1; then
-    _registrar "no-sniff na borda de ${MAC} NÃO aplicado: o 'hcitool' foi depreciado pelo BlueZ e não está nesta máquina (pacote bluez-deprecated / bluez-deprecated-tools), e nenhuma ferramenta viva escreve link policy — o Pro genuíno vai cair sob carga até isso ser resolvido"
+    _registrar "no-sniff na borda de ${MAC} NÃO aplicado: o 'hcitool' foi depreciado pelo BlueZ e não está nesta máquina (pacote bluez-deprecated / bluez-deprecated-tools), e nenhuma ferramenta viva escreve link policy — o controle pode atrasar ou cair sob carga até isso ser resolvido"
     exit 0
 fi
 
 for _ in 1 2 3; do
     if hcitool lp "${MAC}" RSWITCH >/dev/null 2>&1; then
-        _registrar "no-sniff aplicado na borda de conexão de ${MAC} (Pro genuíno)"
+        _registrar "no-sniff aplicado na borda de conexão de ${MAC}"
         exit 0
     fi
     sleep 0.2

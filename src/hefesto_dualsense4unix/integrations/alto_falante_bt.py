@@ -440,6 +440,8 @@ MENOR_DEGRAU_DA_HAPTICA = 0x33
 MENOR_DEGRAU_DO_SOM = 0x35
 PICO_INAUDIVEL = 33
 QUADROS_DA_CAUDA_DO_SOM = 24
+PICO_QUE_NAO_SE_SENTE = 1
+BLOCOS_DA_CAUDA_DA_HAPTICA = 8
 
 
 def degrau_que_cabe(bytes_dos_blocos: int, *, com_som: bool) -> int:
@@ -449,6 +451,10 @@ def degrau_que_cabe(bytes_dos_blocos: int, *, com_som: bool) -> int:
         degrau for degrau, tamanho in sorted(TAMANHO_DO_DEGRAU.items())
         if degrau >= piso and tamanho >= precisa
     )
+
+
+def pico_do_bloco(bloco: bytes) -> int:
+    return max((min(b, 256 - b) for b in bloco), default=0)
 
 
 def pico_do_pcm(pcm: bytes) -> int:
@@ -1337,6 +1343,7 @@ class BombaDeSomPeloRadio:
         self._separador = SeparadorDaFrente()
         self.so_com_sinal = bool(so_com_sinal)
         self._cauda_do_som = 0
+        self._cauda_da_haptica = 0
         self._haptica_com_sinal = False
         self._calado_desde: float | None = None
         self._escritor_do_relatorio = RelatorioCombinado()
@@ -1469,7 +1476,10 @@ class BombaDeSomPeloRadio:
                 self._haptica_com_sinal = False
                 return bloco_de_silencio()
             return None
-        if haptico.count(0) < len(haptico):
+        if not self.so_com_sinal or pico_do_bloco(haptico) > PICO_QUE_NAO_SE_SENTE:
+            self._cauda_da_haptica = BLOCOS_DA_CAUDA_DA_HAPTICA
+        if self._cauda_da_haptica > 0 and haptico.count(0) < len(haptico):
+            self._cauda_da_haptica -= 1
             self._haptica_com_sinal = True
             return haptico
         if self._haptica_com_sinal or not self.so_com_sinal:
