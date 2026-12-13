@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
+python3 scripts/enxuto.py commit || exit 1
 exec bash scripts/portoes.sh --so ruff acentuacao glifos anonimato endereco-de-radio numero-de-serie biblioteca-pessoal vocabulario-vedado

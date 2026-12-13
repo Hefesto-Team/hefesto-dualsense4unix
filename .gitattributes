@@ -31,3 +31,8 @@ tests/fixtures/receita-assinada/** ia-literal
 docs/data/mapa-controles.csv ia-literal
 tests/fixtures/receita-assinada/*.tar binary
 tests/fixtures/receita-assinada/*.sign* binary
+
+src/hefesto_dualsense4unix/interface/paginas/** linguist-generated
+locale/** linguist-generated
+po/** linguist-generated
+*.svg linguist-generated
