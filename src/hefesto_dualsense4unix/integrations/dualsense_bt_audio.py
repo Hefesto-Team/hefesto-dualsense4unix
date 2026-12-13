@@ -292,6 +292,7 @@ _FIFO_BYTES = 8192
 _TIMEOUT_PACTL_S = 5.0
 
 ESTADO_COM_OUVINTE = "RUNNING"
+ESTADO_SEM_OUVINTE = "IDLE"
 
 _COLUNA_DO_ESTADO = 4
 
@@ -564,11 +565,31 @@ class SourceVirtualPipeWire:
         if self._module_id is None or pactl_mudo():
             return None
         saida = self.runner(["pactl", "list", "sources", "short"])
-        for linha in (saida or "").splitlines():
-            campos = linha.split("\t")
-            if len(campos) > _COLUNA_DO_ESTADO and campos[1].strip() == self.nome:
-                return campos[_COLUNA_DO_ESTADO].strip()
-        return None
+        nos = {
+            campos[1].strip(): (campos[0].strip(), campos[_COLUNA_DO_ESTADO].strip())
+            for linha in (saida or "").splitlines()
+            if len(campos := linha.split("\t")) > _COLUNA_DO_ESTADO
+        }
+        if self.nome not in nos:
+            return None
+        indice, estado = nos[self.nome]
+        if estado.upper() == ESTADO_COM_OUVINTE and self._so_o_filtro_ouve(indice, nos):
+            return ESTADO_SEM_OUVINTE
+        return estado
+
+    def _so_o_filtro_ouve(self, indice: str, nos: dict[str, tuple[str, str]]) -> bool:
+        from hefesto_dualsense4unix.integrations import microfone_filtrado, porta_do_som
+
+        voz = nos.get(microfone_filtrado.nome_da_voz(self.nome))
+        if voz is None or voz[1].upper() == ESTADO_COM_OUVINTE:
+            return False
+        ouvem = [
+            f.propriedades.get("node.name")
+            for f in porta_do_som.ler_fluxos("source-outputs", self.runner) or ()
+            if f.alvo == indice and not f.corked
+        ]
+        entrada = microfone_filtrado.entrada_do_filtro(self.nome)
+        return bool(ouvem) and all(nome == entrada for nome in ouvem)
 
 
     def escrever(self, pcm: bytes) -> bool:

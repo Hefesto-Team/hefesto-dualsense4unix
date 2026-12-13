@@ -17,6 +17,8 @@ Pelo Bluetooth, o botão passa na frente da vibração. O Hefesto manda metade d
 
 - O som do computador ou da TV não sai mais pelo controle quando a fonte do som do jogo é recriada.
 - O serviço não cai mais ao registrar uma parada longa.
+- O microfone do controle só viaja pelo Bluetooth quando algum programa ouve. Antes, bastava um jogo tirar o mudo.
+- O giro do carregamento aparece direto sobre a tela, sem um quadrado cinza atrás.
 
 ## [0.9.5.7] — 2026-12-13
 
