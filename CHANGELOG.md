@@ -12,6 +12,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ### Mudado
 
+- Pelo Bluetooth, quem desliga o controle com o PS segurado é o próprio controle, em uns 5 segundos. O Hefesto não conta mais 10 segundos por conta própria.
 - Sem controle ligado, o serviço dorme e quase não gasta o processador.
 - Só a conta que está na frente cria o mouse, o teclado e o controle virtuais.
 
