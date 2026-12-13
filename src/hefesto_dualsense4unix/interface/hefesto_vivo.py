@@ -39,6 +39,7 @@ gi.require_version("WebKit2", "4.1")
 from gi.repository import GLib, Gtk  # noqa: E402
 
 from hefesto_dualsense4unix.interface import (  # noqa: E402
+    gerar,
     monta,
     navegacao_interna,
     onde,
@@ -3778,6 +3779,8 @@ class Piloto:
 
     def _ir(self, pagina: str) -> bool:
         alvo = onde.pagina(_a_pagina_pedida(pagina), publicado=True)
+        if alvo.name in gerar.faltam():
+            gerar.garantir()
         if not alvo.exists():
             self.tela._morrer(f"não existe a página pedida: {alvo.name}")
             return False
@@ -4264,6 +4267,7 @@ def main() -> None:
 
         atexit.register(_relatar_a_raiz_recusada, declarar_a_raiz_de_mentira())
 
+    gerar.garantir()
     piloto = Piloto(args)
 
     def _quando_a_pagina_estiver_de_pe(tarefa: Callable[[], Any]) -> None:

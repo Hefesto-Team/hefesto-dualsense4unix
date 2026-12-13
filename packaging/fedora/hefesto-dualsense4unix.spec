@@ -20,6 +20,11 @@ BuildRequires:  python3-hatchling
 BuildRequires:  python3-pip
 BuildRequires:  python3-setuptools
 BuildRequires:  python3-poetry-core
+BuildRequires:  python3-pydantic >= 2.0
+BuildRequires:  python3-rich
+BuildRequires:  python3-platformdirs
+BuildRequires:  python3-filelock
+BuildRequires:  python3-numpy
 BuildRequires:  gcc
 BuildRequires:  systemd-devel
 BuildRequires:  gettext
@@ -79,7 +84,8 @@ Recommended optional packages:
 %build
 bash scripts/i18n_compile.sh
 
-%{__python3} -m build --wheel --no-isolation
+%{__python3} -m pip install --target=so-para-construir "structlog>=23.0"
+PYTHONPATH="$PWD/so-para-construir" %{__python3} -m build --wheel --no-isolation
 
 %install
 %{__python3} -m installer --destdir=%{buildroot} \

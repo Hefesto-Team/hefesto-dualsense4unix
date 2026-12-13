@@ -723,7 +723,7 @@ _ESTADOS_DO_DONO: frozenset[str] | None = None
 def estados_de_carga() -> frozenset[str]:
     global _ESTADOS_DO_DONO
     if _ESTADOS_DO_DONO is None:
-        from hefesto_dualsense4unix.core.backend_pydualsense import ESTADO_DE_CARGA
+        from hefesto_dualsense4unix.core.numeros_da_sony import ESTADO_DE_CARGA
 
         _ESTADOS_DO_DONO = frozenset(ESTADO_DE_CARGA.values())
     return _ESTADOS_DO_DONO

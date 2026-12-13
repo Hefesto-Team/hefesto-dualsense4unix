@@ -50,6 +50,7 @@ from hefesto_dualsense4unix.core.led_control import (
     reescalar,
 )
 from hefesto_dualsense4unix.core.numeros_da_sony import (
+    ESTADO_DE_CARGA,
     PID_DUALSENSE_EDGE,
 )
 from hefesto_dualsense4unix.core.physical_report_reader import (
@@ -5776,16 +5777,6 @@ class PyDualSenseController(IController):
                 handle._escala_do_gatilho = escala_gat
 
 
-ESTADO_DE_CARGA: dict[int, str] = {
-    0x0: "descarregando",
-    0x1: "carregando",
-    0x2: "cheio",
-    0xA: "fora_de_faixa",
-    0xB: "fora_de_faixa",
-    0xF: "erro",
-}
-
-
 _RELOGIO_DOS_PRAZOS: int = getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC)
 
 
@@ -5849,7 +5840,6 @@ def _tocar_o_sino_do_mic() -> None:
 
 
 __all__ = [
-    "ESTADO_DE_CARGA",
     "FOLGA_DEPOIS_DA_TROCA_S",
     "PRAZO_DA_TROCA_DE_TRANSPORTE_S",
     "PyDualSenseController",

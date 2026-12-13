@@ -970,10 +970,7 @@ def main():
 
     import json
 
-    from hefesto_dualsense4unix.integrations.uinput_keyboard import SUPPORTED_KEYS
-
-    codigos = {c: k for c, k in a13.CODIGO_DA_TECLA.items() if k in SUPPORTED_KEYS}
-    js = (JS.replace("__CODIGOS__", json.dumps(codigos))
+    js = (JS.replace("__CODIGOS__", json.dumps(a13.CODIGO_DA_TECLA))
           .replace("__FRASE__", json.dumps(a13.FRASE_DA_RECUSA, ensure_ascii=False)))
     doc = f'''<!doctype html>
 <html lang="pt-BR">

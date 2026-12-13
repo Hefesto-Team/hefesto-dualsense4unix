@@ -808,10 +808,8 @@ def monta(arq: str, titulo_aba: str, miolo: str, css_extra: str = "",
     t = t[:i] + t[j + 1:]
     tira = ['  <div class="tira">']
     for nome, a in ABAS:
-        existe = onde.pagina(f"{a}.html").exists() or a == arq
         atv = ' ativa' if a == arq else ''
-        tira.append(f'    <a class="aba{atv}" href="{a}.html">{nome}</a>' if existe
-                    else f'    <span class="aba falta" title="ainda não desenhada">{nome}</span>')
+        tira.append(f'    <a class="aba{atv}" href="{a}.html">{nome}</a>')
     tira.append('  </div>')
     i = t.index('  <div class="tira">'); j = t.index('\n', t.index('</div>', t.index('class="aba', i)))
     j = t.index('  </div>\n', i) + len('  </div>\n')

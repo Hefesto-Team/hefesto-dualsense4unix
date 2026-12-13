@@ -29,7 +29,7 @@ Tudo em `src/hefesto_dualsense4unix/`:
 | Bluetooth, som, Steam, Proton e o controle virtual | `integrations/` |
 | os perfis por jogo | `profiles/` |
 | o que cada aba faz ao clicar | `interface/pacotes/aNN_*.py` |
-| o desenho de cada aba | `interface/abaNN.py` gera `interface/paginas/NN-*.html` |
+| o desenho de cada aba | `interface/abaNN.py` gera `interface/paginas/NN-*.html`, fora do git: `python -m hefesto_dualsense4unix.interface.gerar` refaz todas, e a instalação e os testes refazem sozinhos |
 | a janela em si | `interface/hefesto_vivo.py` |
 | a linha de comando e a interface de terminal | `cli/`, `tui/` |
 | as extensões | `mods/`; o contrato está em `docs/protocol/porta-das-modificacoes.md` |
