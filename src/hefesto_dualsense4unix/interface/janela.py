@@ -717,15 +717,8 @@ class GiroDaEspera:
         carregador.write(DIRECOES[chave].giro.encode("utf-8"))
         carregador.close()
         self._desenho = carregador.get_pixbuf()
-        self.area = Gtk.DrawingArea()
-        self.area.set_halign(Gtk.Align.CENTER)
-        self.area.set_valign(Gtk.Align.CENTER)
-        self.area.set_no_show_all(True)
-        self.area.connect("draw", self._desenhar)
-        self.camada = Gtk.Overlay()
-        self.camada.add(view)
-        self.camada.add_overlay(self.area)
-        self.camada.set_overlay_pass_through(self.area, True)
+        self._mostrando = False
+        view.connect_after("draw", self._desenhar)
         self._armado = 0
         self._tique = 0
         self._desde = 0.0
@@ -739,26 +732,32 @@ class GiroDaEspera:
             GLib.source_remove(self._armado)
             self._armado = 0
         if self._tique:
-            self.area.remove_tick_callback(self._tique)
+            self._view.remove_tick_callback(self._tique)
             self._tique = 0
-        self.area.hide()
+        if self._mostrando:
+            self._mostrando = False
+            self._view.queue_draw()
 
     @property
     def visivel(self) -> bool:
-        return bool(self.area.get_visible())
+        return self._mostrando
 
     def _mostrar(self) -> bool:
         self._armado = 0
+        self._desde = time.monotonic()
+        self._mostrando = True
+        self._view.queue_draw()
+        if self._gira() and not self._tique:
+            self._tique = self._view.add_tick_callback(lambda view, _relogio: (
+                view.queue_draw(), True)[1])
+        return False
+
+    def _quadro(self) -> tuple[int, int, int]:
         zoom = float(self._view.get_zoom_level() or 1.0)
         lado = round(TAMANHO_DO_GIRO_PX * zoom)
-        self.area.set_size_request(lado, lado)
-        self.area.set_margin_top(round(2 * DESCIDA_DO_CENTRO_PX * zoom))
-        self._desde = time.monotonic()
-        self.area.show()
-        if self._gira() and not self._tique:
-            self._tique = self.area.add_tick_callback(lambda area, _relogio: (
-                area.queue_draw(), True)[1])
-        return False
+        return ((self._view.get_allocated_width() - lado) // 2,
+                (self._view.get_allocated_height() - lado) // 2
+                + round(DESCIDA_DO_CENTRO_PX * zoom), lado)
 
     @staticmethod
     def _gira() -> bool:
@@ -770,9 +769,11 @@ class GiroDaEspera:
             return 0.0
         return 2 * math.pi * (((agora - self._desde) * 1000) % self._ms) / self._ms
 
-    def _desenhar(self, area: Any, cr: Any) -> bool:
-        lado = area.get_allocated_width()
-        cr.translate(lado / 2, lado / 2)
+    def _desenhar(self, _view: Any, cr: Any) -> bool:
+        if not self._mostrando:
+            return False
+        x, y, lado = self._quadro()
+        cr.translate(x + lado / 2, y + lado / 2)
         cr.rotate(self.angulo(time.monotonic()))
         largura = self._desenho.get_width()
         cr.scale(lado / largura, lado / largura)
@@ -897,7 +898,7 @@ class JanelaDaAba:
             self.janela.connect("destroy", self._ao_destruir)
         self.aplicar_o_tamanho_guardado()
         self.giro = GiroDaEspera(self.view) if esperar_a_pintura else None
-        self.janela.add(self.giro.camada if self.giro is not None else self.view)
+        self.janela.add(self.view)
         self.janela.show_all()
         if self.giro is not None:
             self.giro.armar()
