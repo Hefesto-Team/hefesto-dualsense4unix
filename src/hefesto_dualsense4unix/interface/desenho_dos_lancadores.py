@@ -534,7 +534,8 @@ OUTROS = "outros"
 
 NOME_DOS_OUTROS = "Outros"
 
-NOMES_DE_QUEM_SEM_CARTAO = {"bottles": "Bottles", "umu": "umu-run"}
+NOMES_DE_QUEM_SEM_CARTAO = {
+    **{f.bloco.chave: f.bloco.rotulo for f in _censo.SEM_CARTAO}, "umu": "umu-run"}
 
 
 def os_outros(lida: Leitura | None, com_cartao: Sequence[Lancador]) -> Lancador | None:

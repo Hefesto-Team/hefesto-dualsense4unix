@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -22,6 +25,8 @@ NATIVO = ".local/share/bottles"
 FLATPAK = ".var/app/com.usebottles.bottles/data/bottles"
 VELHO = "GE-Proton9-20"
 SODA = "soda-7.0-9"
+ABERTO = "o Bottles está aberto: o Proton fixado entra quando ele fechar"
+(DE_FABRICA,) = (f for f in censo.SEM_CARTAO if f.bloco.chave == "bottles")
 
 
 def _runners(casa: Path) -> Path:
@@ -113,12 +118,12 @@ def test_o_bottles_aberto_nao_e_escrito_e_e_dito(
     _runners(casa)
     arquivo = _garrafa(casa, "Jogo-Velho", VELHO)
     antes = arquivo.read_bytes()
-    monkeypatch.setattr(censo, "bottles_aberto", lambda: True)
+    monkeypatch.setattr(censo, "programa_aberto", lambda comandos: "bottles" in comandos)
 
     feito = _apontar(lar, conf)
 
     assert arquivo.read_bytes() == antes and feito.reescritas == 0
-    assert feito.fora == (censo.ForaDoPino("bottles", "", censo.PORQUE_BOTTLES_ABERTO),
+    assert feito.fora == (censo.ForaDoPino("bottles", "", ABERTO),
                           censo.ForaDoPino("bottles", "Jogo-Velho", censo.PORQUE_AINDA_NAO))
 
 
@@ -171,8 +176,99 @@ def test_o_bottles_aberto_e_o_processo_do_bottles(
     proc = tmp_path / "proc"
     (proc / "self").mkdir(parents=True)
     (proc / "41").mkdir()
+    (proc / "41" / "status").write_text(f"Uid:\t{os.getuid()}\n", encoding="utf-8")
     (proc / "41" / "cmdline").write_bytes(b"\0".join(a.encode() for a in argv) + b"\0")
-    assert censo.bottles_aberto(proc) is aberto
+    assert censo.programa_aberto(DE_FABRICA.bloco.comandos, proc) is aberto
+
+
+def test_as_duas_casas_com_o_bottles_aberto_ganham_o_proton_e_esperam(
+        lar: Path, conf: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    arquivos = []
+    for rel in (FLATPAK, NATIVO):
+        _runners(lar / rel)
+        arquivos.append(_garrafa(lar / rel, "Jogo-Velho", VELHO))
+    monkeypatch.setattr(censo, "programa_aberto", lambda comandos: "bottles" in comandos)
+
+    feito = _apontar(lar, conf)
+
+    assert [_runner(a) for a in arquivos] == [VELHO, VELHO]
+    assert all(pp.pinned_proton_installed(PINO, lar / rel / "runners") for rel in (FLATPAK, NATIVO))
+    assert feito.fora == (censo.ForaDoPino("bottles", "", ABERTO),
+                          censo.ForaDoPino("bottles", "Jogo-Velho", censo.PORQUE_AINDA_NAO)) * 2
+
+    monkeypatch.setattr(censo, "programa_aberto", lambda comandos: False)
+    assert _apontar(lar, conf) == censo.FixadoNoLancador(2, ())
+    assert [_runner(a) for a in arquivos] == [PINO, PINO]
+
+
+def test_o_ge_mais_novo_da_runners_e_o_pino_da_casa(lar: Path, conf: dict[str, str]) -> None:
+    casa = lar / NATIVO
+    _runners(casa)
+    _proton_de_mentira(casa / "runners" / irmao.MAIS_NOVO)
+    fica = _garrafa(casa, "Fica", irmao.MAIS_NOVO)
+    sobe = _garrafa(casa, "Sobe", VELHO)
+
+    feito = _apontar(lar, conf)
+
+    assert (_runner(fica), _runner(sobe)) == (irmao.MAIS_NOVO, irmao.MAIS_NOVO)
+    assert feito == censo.FixadoNoLancador(1, ())
+
+
+def test_sem_python_no_path_e_com_a_casa_noutro_disco_a_garrafa_tambem_vai_ao_pino(
+        lar: Path, conf: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    disco = tmp_path / "disco de jogos é meu" / "bottles"
+    _runners(disco)
+    arquivo = _garrafa(disco, "Jogo é bom", VELHO)
+    (lar / NATIVO).parent.mkdir(parents=True)
+    (lar / NATIVO).symlink_to(disco)
+    monkeypatch.setenv("PATH", str(tmp_path / "vazio"))
+
+    assert _apontar(lar, conf).reescritas == 1
+    assert _runner(arquivo) == PINO
+
+
+def _outro_de_fabrica(raiz: Path) -> tuple[censo.LancadorDeFabrica, ...]:
+    pasta = raiz / "mods/de_fabrica/frascos"
+    pasta.mkdir(parents=True)
+    (raiz / "utils").symlink_to(Path(censo.__file__).resolve().parents[1] / "utils")
+    for nome in ("fixador.py", censo.NOME_DO_MANIFESTO):
+        texto = (censo.PASTA_DE_FABRICA / "bottles" / nome).read_text(encoding="utf-8")
+        (pasta / nome).write_text(texto.replace("bottles", "frascos").replace(
+            "Bottles", "Frascos"), encoding="utf-8")
+    return censo.lancadores_de_fabrica(pasta.parent)
+
+
+def test_outro_lancador_de_fabrica_se_fixa_pela_mesma_porta_sem_o_nucleo_saber_o_nome(
+        lar: Path, conf: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(censo, "SEM_CARTAO", _outro_de_fabrica(tmp_path / "pacote"))
+    _runners(lar / NATIVO)
+    do_bottles = _garrafa(lar / NATIVO, "Jogo", VELHO)
+    casa = lar / ".local/share/frascos"
+    _runners(casa)
+    (casa / "bottles").mkdir()
+    shutil.move(_garrafa(casa, "Jogo", VELHO).parents[1], casa / "frascos")
+    _garrafa(casa, "Programa", SODA)
+    shutil.move(casa / "bottles/Programa", casa / "frascos/Programa")
+
+    feito = _apontar(lar, conf)
+
+    assert _runner(casa / "frascos/Jogo/bottle.yml") == PINO
+    assert feito == censo.FixadoNoLancador(
+        1, (censo.ForaDoPino("frascos", "Programa", censo.PORQUE_PELO_WINE),))
+    assert pp.quem_usa_o_proton(lar) == ("Frascos",)
+    assert _runner(do_bottles) == VELHO, "o núcleo fixou o Bottles sem a extensão de fábrica dele"
+
+
+@pytest.mark.parametrize(("campo", "valor"), [
+    ("cartao", "sim"), ("proton_em", []), ("proton_em", [".local/share/outra/runners"]),
+    ("proton_em", ".local/share/bottles/runners"), ("fixador", None)])
+def test_o_manifesto_de_fabrica_torto_se_recusa(campo: str, valor: object) -> None:
+    bloco = json.loads((censo.PASTA_DE_FABRICA / "bottles" / censo.NOME_DO_MANIFESTO).read_text(
+        encoding="utf-8"))["lancador"]
+    censo._lancador_de_fabrica("bottles", bloco, Path("/x"))
+    torto = {k: v for k, v in {**bloco, campo: valor}.items() if v is not None}
+    with pytest.raises(ValueError, match="cartao" if campo == "cartao" else "proton_em"):
+        censo._lancador_de_fabrica("bottles", torto, Path("/x"))
 
 
 def _atalho(pasta: Path, nome: str, exec_: str, *extra: str) -> None:

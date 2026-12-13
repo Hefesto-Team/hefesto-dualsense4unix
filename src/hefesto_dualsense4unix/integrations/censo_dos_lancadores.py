@@ -11,9 +11,10 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, NamedTuple, cast
@@ -438,6 +439,13 @@ def _proton_do_heroic(pasta: Path) -> tuple[list[str], list[str]]:
     return versoes, duvida
 
 
+def _o_programa_do_processo(argv: list[str]) -> str:
+    nomes = [Path(a).name.casefold() for a in argv if a]
+    if not nomes or not nomes[0].startswith("python"):
+        return nomes[0] if nomes else ""
+    return next((Path(a).name.casefold() for a in argv[1:] if a and not a.startswith("-")), "")
+
+
 def programa_aberto(comandos: Sequence[str], proc: Path | None = None) -> bool:
     nomes = {Path(c).name.casefold() for c in comandos if c}
     proc = _pasta_dos_processos(proc)
@@ -445,9 +453,8 @@ def programa_aberto(comandos: Sequence[str], proc: Path | None = None) -> bool:
         if not pid.isdigit():
             continue
         with contextlib.suppress(OSError):
-            argv0 = (proc / pid / "cmdline").read_bytes().split(b"\0", 1)[0]
-            if (Path(argv0.decode("utf-8", "replace")).name.casefold() in nomes
-                    and e_deste_lar(int(pid), proc)):
+            argv = (proc / pid / "cmdline").read_bytes().decode("utf-8", "replace").split("\0")
+            if _o_programa_do_processo(argv) in nomes and e_deste_lar(int(pid), proc):
                 return True
     return False
 
@@ -464,7 +471,8 @@ class ForaDoPino:
 
 
 PORQUE_PELO_WINE = "roda pelo Wine, e não pelo Proton"
-PORQUE_HEROIC_ABERTO = "o Heroic está aberto: o Proton fixado entra quando ele fechar"
+PORQUE_ABERTO = "o {nome} está aberto: o Proton fixado entra quando ele fechar"
+PORQUE_HEROIC_ABERTO = PORQUE_ABERTO.format(nome="Heroic")
 PORQUE_SEM_O_PINO = "o Proton fixado ainda não chegou onde este lançador o enxerga"
 PORQUE_AINDA_NAO = "ainda em outra versão: o Proton fixado entra na próxima volta"
 PORQUE_ILEGIVEL = "a configuração do jogo não se lê"
@@ -476,6 +484,7 @@ PORQUE_SEM_A_EXTENSAO = "sem a extensão ligada, o Hefesto não fixa o Proton do
 class FixadoNoLancador:
     reescritas: int = 0
     fora: tuple[ForaDoPino, ...] = ()
+    proton_em: frozenset[str] = frozenset()
 
 
 def e_da_caixa_do_flatpak(pasta: Path) -> bool:
@@ -1180,7 +1189,8 @@ def _comando_do_leitor(leitor: LeitorPorProcesso | FixadorPorProcesso | Configur
     if primeiro.is_file():
         return [str(primeiro), *leitor.comando[1:]]
     if "/" not in leitor.comando[0]:
-        achado = shutil.which(leitor.comando[0])
+        achado = shutil.which(leitor.comando[0]) or (
+            sys.executable if leitor.comando[0] == "python3" else None)
         if achado:
             return [achado, *leitor.comando[1:]]
     return None
@@ -1495,7 +1505,12 @@ def linha_do_fixador(fixador: FixadorPorProcesso | ConfiguradorPorProcesso, coma
     return argv
 
 
-def _fora_do_fixador(chave: str, bruto: object) -> tuple[ForaDoPino, ...]:
+RAZOES_DO_FIXADOR = {"aberto": PORQUE_ABERTO, "ainda_nao": PORQUE_AINDA_NAO,
+                     "ilegivel": PORQUE_ILEGIVEL, "pelo_wine": PORQUE_PELO_WINE,
+                     "sem_o_pino": PORQUE_SEM_O_PINO}
+
+
+def _fora_do_fixador(fixador: FixadorPorProcesso, bruto: object) -> tuple[ForaDoPino, ...]:
     if not isinstance(bruto, list):
         return ()
     fora: list[ForaDoPino] = []
@@ -1504,19 +1519,25 @@ def _fora_do_fixador(chave: str, bruto: object) -> tuple[ForaDoPino, ...]:
             continue
         nome = _texto_curto(linha.get("nome"), 200)
         porque = _texto_curto(linha.get("porque"), 200)
-        if nome:
-            fora.append(ForaDoPino(chave, nome, porque or PORQUE_O_FIXADOR_FALHOU))
+        razao = RAZOES_DO_FIXADOR.get(porque, "").format(nome=fixador.rotulo)
+        if nome or razao:
+            fora.append(ForaDoPino(fixador.modificacao, nome,
+                                   razao or porque or PORQUE_O_FIXADOR_FALHOU))
     return tuple(fora)
 
 
 def fixar_por_processo(fixador: FixadorPorProcesso, *, nome: str, pino_dir: Path | None,
-                       tarball: Path | None, lar: Path,
-                       bwrap: str | bool | None = True) -> FixadoNoLancador:
+                       tarball: Path | None, lar: Path, bwrap: str | bool | None = True,
+                       modo: str = "fixar", proton_em: Mapping[Path, Path | None] | None = None,
+                       ) -> FixadoNoLancador:
     falhou = FixadoNoLancador(0, (ForaDoPino(fixador.modificacao, "", PORQUE_O_FIXADOR_FALHOU),))
     comando = _comando_do_leitor(fixador)
     if comando is None:
         return falhou
     ambiente = {**_ambiente_do_leitor(fixador),
+                "HEFESTO_FIXADOR": modo,
+                "HEFESTO_PROTON_EM": json.dumps(
+                    {str(onde): str(pino or "") for onde, pino in (proton_em or {}).items()}),
                 "HEFESTO_PROTON_NOME": nome,
                 "HEFESTO_PROTON_PINO": str(pino_dir) if pino_dir is not None else "",
                 "HEFESTO_PROTON_TARBALL": str(tarball) if tarball is not None else ""}
@@ -1547,7 +1568,10 @@ def fixar_por_processo(fixador: FixadorPorProcesso, *, nome: str, pino_dir: Path
     fixados = bruto.get("fixados") if isinstance(bruto, dict) else None
     if isinstance(fixados, bool) or not isinstance(fixados, int) or fixados < 0:
         return falhou
-    return FixadoNoLancador(fixados, _fora_do_fixador(fixador.modificacao, bruto.get("fora")))
+    pedem = bruto.get("proton_em")
+    return FixadoNoLancador(
+        fixados, _fora_do_fixador(fixador, bruto.get("fora")),
+        frozenset(x for x in (pedem if isinstance(pedem, list) else ()) if isinstance(x, str)))
 
 
 def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *, lar: Path,
@@ -1865,7 +1889,8 @@ def _conferir_o_programa(bloco: dict[str, object]) -> None:
         raise ValueError("«assinatura» é o nome de uma variável de ambiente")
 
 
-CAMPOS_SO_DE_FABRICA = frozenset({"ordem", "interior_lido", "programas", "reposicao"})
+CAMPOS_SO_DE_FABRICA = frozenset(
+    {"ordem", "interior_lido", "programas", "reposicao", "cartao", "proton_em"})
 
 _FUNCOES_DE_LEITURA = {"heroic": _heroic}
 
@@ -1894,6 +1919,8 @@ class LancadorDeFabrica:
     interior_lido: bool = False
     programas: tuple[ProgramaDeFabrica, ...] = ()
     reposicao: ReposicaoDeFabrica | None = None
+    cartao: bool = True
+    proton_em: tuple[str, ...] = ()
 
 
 def _texto_de_fabrica(valor: object, onde: str) -> str:
@@ -1951,8 +1978,17 @@ def _lancador_de_fabrica(mod_id: str, bloco: object, pasta: Path) -> LancadorDeF
     programas = so_de_fabrica.get("programas", [])
     if not isinstance(programas, list):
         raise ValueError("«lancador.programas» precisa ser uma lista")
+    cartao = so_de_fabrica.get("cartao", True)
+    if not isinstance(cartao, bool):
+        raise ValueError("«lancador.cartao» precisa ser verdadeiro ou falso")
+    proton_em = so_de_fabrica.get("proton_em", [])
+    fontes = comum.fixador.fontes if comum.fixador else ()
+    if (not isinstance(proton_em, list) or bool(fontes) != bool(proton_em)
+            or any(x not in fontes or "*" in x for x in proton_em)):
+        raise ValueError("«lancador.proton_em» acompanha o «fixador» e só cita «fixador.fontes»")
     return LancadorDeFabrica(
-        bloco=comum, ordem=ordem, interior_lido=interior,
+        bloco=comum, ordem=ordem, interior_lido=interior, cartao=cartao,
+        proton_em=tuple(proton_em),
         programas=tuple(_programa_de_fabrica(x) for x in programas),
         reposicao=(_reposicao_de_fabrica(so_de_fabrica["reposicao"])
                    if "reposicao" in so_de_fabrica else None))
@@ -1982,7 +2018,33 @@ def lancadores_de_fabrica(raiz: Path | None = None) -> tuple[LancadorDeFabrica, 
     return tuple(sorted(achados, key=lambda f: (f.ordem, f.bloco.chave)))
 
 
-DE_FABRICA: tuple[LancadorDeFabrica, ...] = lancadores_de_fabrica()
+_DO_DISCO = lancadores_de_fabrica()
+
+DE_FABRICA: tuple[LancadorDeFabrica, ...] = tuple(f for f in _DO_DISCO if f.cartao)
+
+SEM_CARTAO: tuple[LancadorDeFabrica, ...] = tuple(f for f in _DO_DISCO if not f.cartao)
+
+
+def _pastas_das_fontes(fontes: Sequence[str], lar: Path | None) -> tuple[Path, ...]:
+    onde = _onde(lar)
+    bases = {"XDG_CONFIG_HOME": onde.config, "XDG_DATA_HOME": onde.dados}
+    return tuple(bases[do_xdg[0]] / do_xdg[2] if (do_xdg := _fonte_do_xdg(x)) else onde.lar / x
+                 for x in fontes)
+
+
+def que_fixam_o_proton(lar: Path | None = None
+                       ) -> Iterator[tuple[LancadorDaModificacao, tuple[Path, ...]]]:
+    for item in (*DE_FABRICA, *SEM_CARTAO):
+        fontes = item.bloco.fixador.fontes if item.bloco.fixador else ()
+        tem_jogo = False
+        for pasta in _pastas_das_fontes([x for x in fontes if x not in item.proton_em], lar):
+            try:
+                tem_jogo |= pasta.is_dir()
+            except OSError:
+                tem_jogo = True
+        if tem_jogo:
+            yield item.bloco, _pastas_das_fontes(item.proton_em, lar)
+
 
 _PROGRAMAS = tuple(p for f in DE_FABRICA for p in f.programas)
 
@@ -2111,144 +2173,7 @@ def lancadores_que_viraram_extensao(lar: Path | None = None, *,
     return tuple(achados)
 
 
-PORQUE_BOTTLES_ABERTO = "o Bottles está aberto: o Proton fixado entra quando ele fechar"
 PORQUE_UMU_AVULSO = "pede outro Proton no próprio atalho"
-
-
-def _escrever_com_copia(arquivo: Path, texto: str) -> None:
-    escrever_de_terceiro(arquivo, texto, familia="hefesto-proton")
-
-
-BOTTLES_FLATPAK = "com.usebottles.bottles"
-_CAMPO_DA_GARRAFA = r"^{}:[ \t]*(?P<valor>[^\r\n]*?)[ \t]*$"
-_RUNNER_DA_GARRAFA = re.compile(_CAMPO_DA_GARRAFA.format("Runner"), re.MULTILINE)
-_NOME_DA_GARRAFA = re.compile(_CAMPO_DA_GARRAFA.format("Name"), re.MULTILINE)
-
-
-def casas_do_bottles(lar: Path | None = None) -> tuple[tuple[Path, ...], tuple[ForaDoPino, ...]]:
-    onde = _onde(lar)
-    candidatas = (onde.lar / ".var/app" / BOTTLES_FLATPAK / "data" / "bottles",
-                  onde.dados / "bottles")
-    try:
-        return tuple(c for c in candidatas if (c / "bottles").is_dir()), ()
-    except OSError:
-        return (), (ForaDoPino("bottles", "", PORQUE_ILEGIVEL),)
-
-
-def _e_o_bottles(argv: list[str]) -> bool:
-    nomes = [Path(a).name.casefold() for a in argv if a]
-    if not nomes:
-        return False
-    if nomes[0] == "bottles":
-        return True
-    if not nomes[0].startswith("python"):
-        return False
-    script = next((a for a in argv[1:] if a and not a.startswith("-")), "")
-    return Path(script).name.casefold() == "bottles"
-
-
-def bottles_aberto(proc: Path = Path("/proc")) -> bool:
-    with contextlib.suppress(OSError):
-        for pid in os.listdir(proc):
-            if not pid.isdigit():
-                continue
-            with contextlib.suppress(OSError):
-                bruto = (proc / pid / "cmdline").read_bytes().split(b"\0")
-                if _e_o_bottles([a.decode("utf-8", "replace") for a in bruto]):
-                    return True
-    return False
-
-
-def _escalar(valor: str) -> str:
-    if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "'\"":
-        return valor[1:-1]
-    return valor
-
-
-def _runner_pelo_proton(runners: Path, runner: str) -> bool:
-    if not runner or runner.startswith("sys-"):
-        return False
-    pasta = runners / runner
-    if (pasta / "proton").is_file():
-        return True
-    nome = runner.casefold()
-    return not pasta.exists() and "proton" in nome and "wine" not in nome
-
-
-@dataclass(frozen=True)
-class _Garrafa:
-    arquivo: Path
-    nome: str
-    texto: str
-    runner: str
-    onde: tuple[int, int]
-
-
-def _garrafas(casa: Path) -> tuple[list[_Garrafa], list[ForaDoPino]]:
-    garrafas: list[_Garrafa] = []
-    fora: list[ForaDoPino] = []
-    for pasta in sorted((casa / "bottles").iterdir()):
-        arquivo = pasta / "bottle.yml"
-        try:
-            if not arquivo.is_file():
-                continue
-            texto = arquivo.read_text(encoding="utf-8")
-        except (OSError, ValueError):
-            fora.append(ForaDoPino("bottles", pasta.name, PORQUE_ILEGIVEL))
-            continue
-        nome = _NOME_DA_GARRAFA.search(texto)
-        rotulo = (_escalar(nome.group("valor")) if nome else "") or pasta.name
-        runner = _RUNNER_DA_GARRAFA.search(texto)
-        if runner is None:
-            fora.append(ForaDoPino("bottles", rotulo, PORQUE_ILEGIVEL))
-            continue
-        garrafas.append(_Garrafa(arquivo, rotulo, texto, _escalar(runner.group("valor")),
-                                 runner.span("valor")))
-    return garrafas, fora
-
-
-def ha_garrafa_pelo_proton(casa: Path) -> bool:
-    try:
-        garrafas, _fora = _garrafas(casa)
-    except OSError:
-        return False
-    return any(_runner_pelo_proton(casa / "runners", g.runner) for g in garrafas)
-
-
-def fixar_o_bottles(casa: Path, pino_dir: Path | None, *, escrever: bool = True,
-                    aberto: Callable[[], bool] | None = None) -> FixadoNoLancador:
-    fora: list[ForaDoPino] = []
-    if escrever and pino_dir is not None and (aberto or bottles_aberto)():
-        escrever = False
-        fora.append(ForaDoPino("bottles", "", PORQUE_BOTTLES_ABERTO))
-    try:
-        garrafas, ilegiveis = _garrafas(casa)
-    except OSError:
-        return FixadoNoLancador(0, (*fora, ForaDoPino("bottles", "", PORQUE_ILEGIVEL)))
-    fora.extend(ilegiveis)
-    total = 0
-    sem_o_pino = False
-    for garrafa in garrafas:
-        if pino_dir is not None and garrafa.runner == pino_dir.name:
-            continue
-        if not _runner_pelo_proton(casa / "runners", garrafa.runner):
-            fora.append(ForaDoPino("bottles", garrafa.nome, PORQUE_PELO_WINE))
-        elif pino_dir is None:
-            sem_o_pino = True
-        elif not escrever:
-            fora.append(ForaDoPino("bottles", garrafa.nome, PORQUE_AINDA_NAO))
-        else:
-            inicio, fim = garrafa.onde
-            try:
-                _escrever_com_copia(garrafa.arquivo, garrafa.texto[:inicio] + pino_dir.name
-                                    + garrafa.texto[fim:])
-            except OSError:
-                fora.append(ForaDoPino("bottles", garrafa.nome, PORQUE_ILEGIVEL))
-                continue
-            total += 1
-    if sem_o_pino:
-        fora.insert(0, ForaDoPino("bottles", "", PORQUE_SEM_O_PINO))
-    return FixadoNoLancador(total if escrever else 0, tuple(fora))
 
 
 _CHAMA_O_UMU = re.compile(r"(?:^|[\s/\"'=])umu-run(?:$|[\s\"';])")
