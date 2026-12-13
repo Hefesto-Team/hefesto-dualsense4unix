@@ -91,6 +91,18 @@ def test_a_garrafa_pelo_wine_fica_e_e_dita_sem_extrair_o_pino(
         "a casa só com garrafa do Wine ganhou o Proton inteiro no disco")
 
 
+@pytest.mark.parametrize(("nome", "dito"), [
+    ("Meu\u00a0Jogo", "Meu Jogo"), ("Dois \U0001f3ae\u200d\U0001f579", "Dois \U0001f3ae \U0001f579"),
+    ("L" * 230, "L" * 200)], ids=["espaco-duro", "emoji-composto", "longo"])
+def test_a_garrafa_de_nome_incomum_e_dita_pelo_nome_e_nao_vira_o_lancador_inteiro(
+        lar: Path, conf: dict[str, str], nome: str, dito: str) -> None:
+    _runners(lar / NATIVO)
+    _garrafa(lar / NATIVO, "Incomum", SODA, nome)
+
+    assert _apontar(lar, conf).fora == (
+        censo.ForaDoPino("bottles", dito, censo.PORQUE_PELO_WINE),)
+
+
 def test_o_segundo_lancadores_nao_reescreve_nada(
         lar: Path, conf: dict[str, str], tmp_path: Path) -> None:
     casa = lar / FLATPAK
@@ -140,6 +152,12 @@ def test_so_medir_nao_escreve_nem_extrai(lar: Path, conf: dict[str, str]) -> Non
     assert not pp.pinned_proton_installed(PINO, runners)
     assert medida.fora == (censo.ForaDoPino("bottles", "", censo.PORQUE_SEM_O_PINO),
                            censo.ForaDoPino("bottles", "Pelo-Wine", censo.PORQUE_PELO_WINE))
+
+    _proton_de_mentira(runners / PINO)
+    medida = _apontar(lar, conf, escrever=False)
+
+    assert arquivo.read_bytes() == antes and medida.reescritas == 0
+    assert censo.ForaDoPino("bottles", "Jogo-Velho", censo.PORQUE_AINDA_NAO) in medida.fora
 
 
 def test_o_runner_entre_aspas_e_o_runner_que_saiu_do_disco(
