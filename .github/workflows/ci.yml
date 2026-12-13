@@ -315,7 +315,9 @@ jobs:
     steps:
       - name: O básico da imagem do openSUSE (o checkout pede tar e gzip; o install, awk)
         if: startsWith(matrix.image, 'opensuse/')
-        run: zypper --non-interactive install tar gzip gawk
+        run: |
+          for _ in 1 2 3 4; do zypper --non-interactive refresh && break; sleep 20; done
+          zypper --non-interactive install tar gzip gawk
       - uses: actions/checkout@v7
       - name: Prazo do apt (${{ matrix.distro }})
         if: contains(matrix.install_cmd, 'apt-get')
@@ -401,7 +403,9 @@ jobs:
     steps:
       - name: O básico da imagem do openSUSE (o checkout pede tar e gzip; o install, awk)
         if: startsWith(matrix.image, 'opensuse/')
-        run: zypper --non-interactive install tar gzip gawk
+        run: |
+          for _ in 1 2 3 4; do zypper --non-interactive refresh && break; sleep 20; done
+          zypper --non-interactive install tar gzip gawk
       - uses: actions/checkout@v7
       - name: Prazo do apt (${{ matrix.distro }})
         if: contains(matrix.install_cmd, 'apt-get')

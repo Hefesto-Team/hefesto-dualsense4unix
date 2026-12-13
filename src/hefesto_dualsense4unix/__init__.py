@@ -30,7 +30,7 @@ else:
             try:
                 __version__ = version("hefesto-dualsense4unix")
             except PackageNotFoundError:
-                __version__ = "0.9.5.4"
+                __version__ = "0.9.5.5"
         globals()["__version__"] = __version__
         return __version__
 
