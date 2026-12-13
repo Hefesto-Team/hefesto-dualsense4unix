@@ -58,6 +58,15 @@ def test_a_pasta_de_onde_se_chama_nao_entra_no_caminho_dos_modulos(
     assert gerar._rodar("calibrar", tmp_path / "s").is_file()
 
 
+def test_a_pagina_sai_mesmo_quando_o_pip_tira_o_projeto_do_caminho(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "sitecustomize.py").write_text(
+        f"import sys\nsys.path = [p for p in sys.path if p != {str(RAIZ / 'src')!r}]\n")
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(tmp_path), os.environ.get("PYTHONPATH", "")]))
+    assert gerar._rodar("calibrar", tmp_path / "s").is_file()
+
+
 def test_toda_tecla_da_pagina_do_mapa_e_tecla_que_o_teclado_virtual_aceita() -> None:
     assert set(a13.CODIGO_DA_TECLA.values()) <= set(SUPPORTED_KEYS)
 
