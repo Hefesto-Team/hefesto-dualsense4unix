@@ -428,7 +428,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .mp-diz{margin:0;display:flex;align-items:center;gap:9px;color:var(--fg);
           font-size:13px;font-weight:600}
   .mp-luz{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--comment)}
-  .mp-luz[data-estado="esperando"]{background:var(--cyan);animation:mp-pulso 1.4s ease-in-out infinite}
+  .mp-luz[data-estado="esperando"]{background:var(--cyan);animation:mp-pulso 1.4s steps(8) infinite}
   .mp-luz[data-estado="porta"]{background:var(--green);box-shadow:0 0 6px var(--green)}
   @keyframes mp-pulso{0%,100%{opacity:1}50%{opacity:.25}}
   @media (prefers-reduced-motion:reduce){.mp-luz[data-estado="esperando"]{animation:none}}
@@ -1081,7 +1081,11 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel[data-tipo="conectar"]{padding-top:0}
   .radio .painel[data-tipo="conectar"] .painel-cab{position:sticky;top:0;z-index:1;
     padding-top:15px;background:var(--panel)}
-  .radio #rd-veu-painel.aberto{pointer-events:none}
+  #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) > .quadro-corpo{padding-right:435px}
+  #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) .lugar-topo > :is(.leva,.lotacao){display:none}
+  #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) .lugar-topo .espera{display:none}
+  .radio #rd-painel .espera{align-self:flex-start;width:max-content}
+  .radio #rd-painel:not(.aberto) .pulso{animation:none}
   .radio .painel-trilho{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;
     border-radius:9px}
   .radio .painel-trilho > .painel{pointer-events:auto}
@@ -1239,7 +1243,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
     .radio .ar-balao{animation:ar-surge .18s ease-out .08s backwards}
     .radio .painel[data-tipo="menu"].aberto{animation:ar-balao-abre .18s cubic-bezier(.22,.61,.36,1)}
     @keyframes ar-balao-abre{from{opacity:0;transform:translateY(-4px) scale(.98)}}
-    .radio .ar-linha[data-respira] .ar-faixa{animation:ar-respira 1.8s ease-in-out infinite alternate}
+    .radio .ar-linha[data-respira] .ar-faixa{animation:ar-respira 1.8s steps(8) infinite alternate}
     @keyframes ar-desce{from{transform:scaleY(0);opacity:0}}
     @keyframes ar-surge{from{opacity:0}}
     @keyframes ar-respira{to{opacity:calc(1 - var(--respira,0))}}
@@ -1257,7 +1261,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
              background:var(--green);opacity:0;pointer-events:none}
   .radio .ar-pulso{margin-left:7px;vertical-align:middle}
   @media (prefers-reduced-motion:no-preference){
-    .cd-pulso::after,.radio .ar-pulso::after{animation:pulso-pede 1.4s ease-out infinite}
+    .cd-pulso::after,.radio .ar-pulso::after{animation:pulso-pede 1.4s steps(16) infinite}
     @keyframes pulso-pede{0%{transform:scale(1);opacity:.55}
                           70%,100%{transform:scale(2.6);opacity:0}}
   }
@@ -2236,7 +2240,6 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       p.setAttribute('data-tipo', tipo);
       void p.offsetWidth;
       p.classList.add('aberto'); p.removeAttribute('inert'); p.setAttribute('aria-hidden', 'false');
-      document.getElementById('rd-veu-painel').classList.toggle('aberto', tipo === 'conectar');
       aGavetaNaLinha(p);
       oPainelDeixaOsMenus(p);
       aSecaoCabeOPainel();
@@ -2296,7 +2299,6 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(!p.classList.contains('aberto')) return;
       if(p.contains(document.activeElement)) document.activeElement.blur();
       p.classList.remove('aberto'); p.setAttribute('inert', ''); p.setAttribute('aria-hidden', 'true');
-      document.getElementById('rd-veu-painel').classList.remove('aberto');
       aSecaoCabeOPainel();
       if(quemAbriu && document.contains(quemAbriu)) window.__hefFocarSemDica(quemAbriu);
       quemAbriu = null;
@@ -2391,7 +2393,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(!aberto && !um('.radio .sala .lugar.buscando')) return false;
       var lid = caixa.dataset.id, m = moldeDoPainel('conectar', '');
       var op = m && um('.op[data-alvo="' + aspas(lid) + '"]', m.content);
-      if(!op || op.getAttribute('aria-disabled') === 'true'){ balancar(caixa); return true; }
+      if(!op){ balancar(caixa); return true; }
       var chip = aberto && um('#rd-painel .op[data-alvo="' + aspas(lid) + '"]');
       if(chip){ chip.click(); return true; }
       var b = document.getElementById('rd-escolher');
@@ -2409,7 +2411,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(ir){ fecharPainel(); perguntar(moldeDe(ir.dataset.aparelho, ir.dataset.destino)); return; }
       var chip = perto(ev, '#rd-painel .op');
       if(chip){
-        if(chip.getAttribute('aria-disabled') === 'true' || comPiloto()) return;
+        if(comPiloto()) return;
         todos('.op', chip.parentNode).forEach(function(o){ o.setAttribute('aria-pressed', 'false'); });
         chip.setAttribute('aria-pressed', 'true'); return;
       }
@@ -2837,7 +2839,6 @@ MIOLO = f'''{TABELA_DAS_CORES}
             <button class="btn confirma" id="rd-pergunta-sim" data-gesto="confirmar-mudanca"></button>
           </div>
         </div>
-        <div class="veu" id="rd-veu-painel"></div>
         <div class="painel-trilho">
         <aside class="painel" id="rd-painel" aria-hidden="true" inert role="dialog" aria-labelledby="rd-painel-titulo">
           <div class="painel-cab">

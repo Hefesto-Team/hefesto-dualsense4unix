@@ -1976,7 +1976,6 @@ ADAPTADOR_SEM_NOME = "Adaptador"
 MARCA_VARRENDO = ("Outro programa está procurando aparelhos por aqui. "
                   "Controle novo vai para outro adaptador.")
 USB3_AO_LADO = "Entrada USB 3.0: faz ruído no rádio. Prefira uma 2.0."
-ESPERANDO_O_CONTROLE = "Esperando o controle chegar."
 PROCURAR_LIGADO = "LIGADO"
 PROCURAR_DESLIGADO = "DESLIGADO"
 TRAVESSAO_DO_PROCURAR = "—"
@@ -2892,17 +2891,23 @@ def _marcas_de_onde(lug: dict[str, Any], cena: dict[str, Any]) -> str:
                       f'aria-label="{USB3_AO_LADO}">{_ic("aviso")}</span>')
     for ap in _moradores(cena, str(lug["id"])):
         if ap.get("esperando"):
-            gesto = gesto_de_parear(ap)
-            quem = nome_na_conexoes(ap) or PALAVRA_DO_TIPO.get(str(ap.get("tipo")), "controle")
-            dica = (f"{gesto} no {quem} até a luz piscar." if gesto
-                    else re.sub(r"</?b>", "", _como_se_pareia(ap)))
-            partes.append(f'<span class="espera" '
-                          f'data-alvo="{_x(ap["id"])}" title="{_x(dica)}">'
-                          f'{_desenho_de(ap)}{_x(gesto)}</span>')
-    partes.append(f'<span class="espera busca" data-alvo="" '
-                  f'title="Segure PS + Create no controle até a luz piscar.">'
-                  f'{_silhueta({})}{SEGURE}</span>')
+            partes.append(_o_que_segurar(ap))
+    partes.append(ESPERA_DA_BUSCA.format(desenho=_silhueta({})))
     return '<span class="onde">' + "".join(partes) + "</span>"
+
+
+ESPERA_DA_BUSCA = (
+    '<span class="espera busca" data-alvo="" '
+    f'title="{SEGURE} no controle até a luz piscar.">{{desenho}}{SEGURE}</span>')
+
+
+def _o_que_segurar(ap: dict[str, Any]) -> str:
+    gesto = gesto_de_parear(ap)
+    quem = nome_na_conexoes(ap) or PALAVRA_DO_TIPO.get(str(ap.get("tipo")), "controle")
+    dica = (f"{gesto} no {quem} até a luz piscar." if gesto
+            else re.sub(r"</?b>", "", _como_se_pareia(ap)))
+    return (f'<span class="espera" data-alvo="{_x(ap["id"])}" title="{_x(dica)}">'
+            f'{_desenho_de(ap)}{_x(gesto)}</span>')
 
 
 def fala_da_lotacao(lug: dict[str, Any], cena: dict[str, Any]) -> str:
@@ -3058,7 +3063,7 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
     seta = "" if unica else (
         f'<button class="abre-lugar" aria-expanded="{str(aberto).lower()}" title="{ver}" '
         f'aria-label="{ver}" data-gesto="abrir-adaptador" data-alvo="{lid}"'
-        f'{" disabled" if vazio else ""}><span aria-hidden="true">▾</span></button>')
+        '><span aria-hidden="true">▾</span></button>')
     arrasta = "" if unica else (
         ' draggable="true" data-hef-ordem=".lugar" data-hef-ordem-entrega="rd-reordenar" '
         'title="Arraste para mudar a ordem"')
@@ -3224,16 +3229,10 @@ def _moldes_de_painel(cena: dict[str, Any]) -> str:
                       f'{_botoes(itens)}</template>')
     busca = _onde_espera(lugares, list(cena.get("aparelhos") or ()))
     destino = busca or cena.get("destino_do_conectar") or (lugares[0]["id"] if lugares else "")
-    agora_nao = bool(busca) and str(cena.get("passo_da_espera") or "") not in (
-        _central_do_radio.PASSOS_EM_QUE_O_DESTINO_MUDA)
 
     def chip(lug: dict[str, Any]) -> str:
         lid = str(lug["id"])
         aceso = str(lid == destino).lower()
-        if agora_nao and lid != busca:
-            return (f'<button class="op" aria-pressed="{aceso}" aria-disabled="true" '
-                    f'title="{ESPERANDO_O_CONTROLE}" data-alvo="{_x(lid)}">'
-                    f'{_x(_titulo_do_lugar(lug))}</button>')
         return (f'<button class="op" aria-pressed="{aceso}" '
                 f'title="Com som: {len(_pontes(cena, lid))} de {n_max_do_lugar(cena, lid)}" '
                 f'data-gesto="escolher-adaptador" data-alvo="{_x(lid)}">'
@@ -3316,12 +3315,14 @@ def _molde_do_conectar(cena: dict[str, Any], chips: str = "", achados: str = "")
     if frase:
         achados += f'<div class="sala-vazia">{_x(frase)}</div>'
     procurando = any(lug.get("conectando") for lug in cena.get("lugares") or ())
+    segurar = (ESPERA_DA_BUSCA.format(desenho=_silhueta({})) if procurando else "".join(
+        _o_que_segurar(ap) for ap in cena.get("aparelhos") or () if ap.get("esperando")))
     titulo = (' data-titulo="Procurando" data-pulso="1"' if procurando
-              else ' data-titulo="Conectar" data-pulso="1"' if resposta.get("pulso")
+              else ' data-titulo="Conectar" data-pulso="1"' if resposta.get("pulso") or segurar
               else ' data-titulo="Conectar"')
     return (f'<template class="painel-molde" data-painel="conectar" data-alvo=""{titulo}>'
             f'<div class="conectar"><div class="escolha-lugar" role="group" '
-            f'aria-label="Em qual adaptador conectar">{chips}</div>'
+            f'aria-label="Em qual adaptador conectar">{chips}</div>{segurar}'
             f'<div class="achados">{achados}</div></div></template>')
 
 
@@ -4678,7 +4679,6 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
         "portas": portas, "pedido": pedido, "proposta": proposta, "ocupado": ocupado,
         "pedindo": pedindo,
         "cabos_esperando": list(st.get("cabos_esperando") or ()),
-        "passo_da_espera": next((str(m.get("passo") or "") for m in esperando), ""),
         "procurando": (TRAVESSAO_DO_PROCURAR if not isinstance(st.get("radio_central"), dict)
                        else PROCURAR_LIGADO if busca_em else PROCURAR_DESLIGADO),
         "aberto": _o_aberto(lugares, aparelhos, proposta),
@@ -5280,12 +5280,10 @@ def _aparelho_na_tela(alvo: str) -> dict[str, Any]:
 def abrir_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     lid = str(_lugar_na_tela(o)["id"])
     lugares = _CENA_NA_TELA.get("lugares") or ()
-    if (len(lugares) == 1 or lid == o_lugar_aberto(_CENA_NA_TELA)
-            or _lugar_vazio(_CENA_NA_TELA, lid)):
-        return {"armou": True}
-    _FECHADOS.clear()
-    _FECHADOS.update(str(lug["id"]) for lug in lugares if str(lug["id"]) != lid)
-    _CENA_NA_TELA["fechados"] = frozenset(_FECHADOS)
+    if len(lugares) > 1:
+        _FECHADOS.clear()
+        _FECHADOS.update(str(lug["id"]) for lug in lugares if str(lug["id"]) != lid)
+        _abrir_na_tela(lid)
     return {"armou": True}
 
 
@@ -5488,6 +5486,8 @@ def escolher_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, An
         _abrir_na_tela(lid)
         return feito
     _abrir_na_tela(lid)
+    if not busca and _CENA_NA_TELA.get("procurando") == PROCURAR_DESLIGADO:
+        return _ligar_a_busca(p, True, lid)
     return {"armou": True}
 
 
