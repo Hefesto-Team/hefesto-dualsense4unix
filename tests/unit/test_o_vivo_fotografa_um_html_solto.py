@@ -65,16 +65,28 @@ def _vivo(tmp_path: pathlib.Path, *args: str) -> subprocess.CompletedProcess[str
                 "NO_AT_BRIDGE": "1"}
     ambiente.pop("DBUS_SESSION_BUS_ADDRESS", None)
     assert pathlib.Path(ambiente["HOME"]).resolve() != pathlib.Path.home().resolve()
-    return subprocess.run([sys.executable, str(VIVO), "--oculta", "--segundos", "15", *args],
-                          capture_output=True, text=True, timeout=60, env=ambiente,
-                          cwd=str(tmp_path))
+    filho = subprocess.run([sys.executable, str(VIVO), "--oculta", "--segundos", "15", *args],
+                           capture_output=True, text=True, timeout=60, env=ambiente,
+                           cwd=str(tmp_path))
+    if "No module named 'gi'" in filho.stderr and not os.environ.get("HEFESTO_EXIGE_GTK_REAL"):
+        pytest.skip("a janela precisa do PyGObject do sistema")
+    return filho
+
+
+def _tamanho(foto: pathlib.Path) -> tuple[int, int]:
+    import cairo
+
+    img = cairo.ImageSurface.create_from_png(str(foto))
+    return img.get_width(), img.get_height()
 
 
 def _cor(foto: pathlib.Path, x: int, y: int) -> tuple[int, int, int]:
-    from PIL import Image
+    import cairo
 
-    with Image.open(foto) as img:
-        return tuple(img.convert("RGB").getpixel((x, y)))
+    img = cairo.ImageSurface.create_from_png(str(foto))
+    ponto = y * img.get_stride() + x * 4
+    azul, verde, vermelho = bytes(img.get_data()[ponto:ponto + 3])
+    return vermelho, verde, azul
 
 
 def test_o_caminho_com_barra_e_um_html_solto(ficha: pathlib.Path) -> None:
@@ -114,10 +126,7 @@ def test_o_vivo_fotografa_o_recorte_do_html_solto_no_webkit(
                   "--uniao", "#dica", "--clicar", "#alvo", "--pairar", "#paira")
     a_sonda_do_webkit_subiu(filho)
     assert f"foto: {foto}" in filho.stdout, filho.stdout + filho.stderr[-800:]
-    from PIL import Image
-
-    with Image.open(foto) as img:
-        assert img.size == (224, 104)
+    assert _tamanho(foto) == (224, 104)
     assert _cor(foto, 12, 12) == VERDE
     assert _cor(foto, 211, 61) == VERDE
     assert _cor(foto, 20, 75) == VERMELHO
@@ -135,10 +144,7 @@ def test_o_vivo_fotografa_a_janela_inteira_com_a_ancora(
                   "--pairar", "#paira")
     a_sonda_do_webkit_subiu(filho)
     assert f"foto: {foto}" in filho.stdout, filho.stdout + filho.stderr[-800:]
-    from PIL import Image
-
-    with Image.open(foto) as img:
-        assert img.size == TAMANHO_OCULTA
+    assert _tamanho(foto) == TAMANHO_OCULTA
     assert _cor(foto, 415, 95) == AZUL
     assert _cor(foto, 515, 95) == VERMELHO
 
@@ -151,10 +157,7 @@ def test_a_vista_da_o_tamanho_da_janela_e_a_ficha_mostra_o_que_a_folha_da_casa_e
     filho = _vivo(tmp_path, "--abre", str(ficha), "--foto", str(foto), "--vista", "1400x900")
     a_sonda_do_webkit_subiu(filho)
     assert f"foto: {foto}" in filho.stdout, filho.stdout + filho.stderr[-800:]
-    from PIL import Image
-
-    with Image.open(foto) as img:
-        assert img.size == (1400, 900)
+    assert _tamanho(foto) == (1400, 900)
     assert _cor(foto, 720, 100) == AZUL
     assert _cor(foto, 720, 150) == VERMELHO
 
