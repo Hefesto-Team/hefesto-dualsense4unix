@@ -2733,6 +2733,7 @@ class Piloto:
                                   WebKit2.LoadEvent.FINISHED: "carga"}.get(evento, ""))
         if evento != WebKit2.LoadEvent.FINISHED:
             return
+        self._instalada_nesta_carga = False
         nova = _pagina_da_uri(self.view.get_uri())
         if not nova or (nova == self.pagina and self.pronto):
             self._a_mesma_recarregou(nova)
@@ -2746,6 +2747,7 @@ class Piloto:
         if nova not in self.visitadas:
             self.visitadas.append(nova)
         self.pronto = False
+        self._instalada_nesta_carga = True
         self._antes_de_instalar()
 
     def _a_mesma_recarregou(self, nova: str) -> None:
@@ -2762,13 +2764,15 @@ class Piloto:
         self.ponte.perguntar("String(!!window.__hef)", respondeu)
 
     _ir_quando_confirmar = ""
+    _instalada_nesta_carga = False
 
     def _instalar(self) -> None:
         pendente, self._ir_quando_confirmar = self._ir_quando_confirmar, ""
         if pendente and _a_pagina_pedida(pendente) != _pagina_da_uri(self.view.get_uri()):
             self._ir(pendente)
             return
-        self._antes_de_instalar()
+        if not self._instalada_nesta_carga:
+            self._antes_de_instalar()
 
     def _antes_de_instalar(self) -> None:
         self._voltas_do_contador = 0
