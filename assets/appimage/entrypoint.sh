@@ -2,7 +2,7 @@
 
 set -e
 
-HEFESTO_VERSION_FALLBACK="0.9.5.4"
+HEFESTO_VERSION_FALLBACK="0.9.5.5"
 
 PYTHON=""
 for candidate in "$APPDIR"/opt/python*/bin/python3.*; do

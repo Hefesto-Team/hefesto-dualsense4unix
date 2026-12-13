@@ -461,7 +461,8 @@ def test_o_doctor_inteiro_imprime_o_bloco_com_o_colchete_da_linha(
     atual = tmp_path / lc.NOME_DO_REGISTRO
     _gravar(atual, "2026-11-07T10:00:00.1 [warning  ] laco_parado segundos=10")
     for bloco in ("_print_storm_block", "_print_bloco_contratos", "_print_bloco_proton_fixado",
-                  "_print_bloco_entrada"):
+                  "_print_bloco_entrada", "_print_bloco_janela_nativa", "_print_bloco_extensoes", "_print_bloco_steam_em_caixa",
+                  "_print_bloco_receitas"):
         monkeypatch.setattr(cmd_doctor, bloco, lambda: 0)
     monkeypatch.setattr(cmd_doctor, "_find_doctor_sh", lambda: None)
     monkeypatch.setattr(cmd_doctor, "_avisar_ausente", lambda *a, **k: None)

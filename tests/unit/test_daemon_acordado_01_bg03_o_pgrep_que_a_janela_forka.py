@@ -173,6 +173,8 @@ def test_o_caminho_da_janela_inteiro_paga_uma_varredura_so(
     contador = proc_da_steam()
     relogio = _RelogioFalso()
     monkeypatch.setattr(escritor_cru, "time", relogio)
+    monkeypatch.setattr(escritor_cru, "_MEMORIA_DA_STEAM", None)
+    monkeypatch.setattr(escritor_cru, "_ultima_foto_de_pids", None)
 
     for tique in range(5):
         relogio.agora = tique * 1.0

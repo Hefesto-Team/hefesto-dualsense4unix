@@ -4,7 +4,7 @@
 
 Name:           %{pypi_name}
 Epoch:          1
-Version:        0.9.5.4
+Version:        0.9.5.5
 Release:        1%{?dist}
 Summary:        Linux adaptive trigger daemon for the PS5 DualSense controller
 
@@ -468,6 +468,12 @@ fi
 %{_datadir}/%{app_id}/docs/
 
 %changelog
+* Sat Dec 12 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.5-1
+- Os Primeiros passos abrem a aba Jogar até as entradas USB serem medidas, e aceitam qualquer controle da Sony.
+- O PS + Triângulo trava e destrava a navegação, e todo controle move o mesmo cursor, rola e clica.
+- A janela Acessibilidade joga com uma mão: acorde, toque, clique preso, clique automático e aceleração pela força. O PS segurado por 2 segundos é a saída de emergência.
+- Um segundo controle pode apoiar o mesmo jogador.
+- O DualShock 4 ganha controle virtual, no cabo e no Bluetooth.
 * Mon Nov 16 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.4-1
 - Versão 0.9.5.4
 * Sun Nov 15 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.3-1

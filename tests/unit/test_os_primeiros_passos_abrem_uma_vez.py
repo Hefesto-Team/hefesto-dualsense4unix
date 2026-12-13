@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -191,9 +192,29 @@ def test_sem_a_senha_as_partes_dizem_o_que_falta(tmp_path: Path) -> None:
     assert "1 pedem" not in tela.parte_do_fim(v) and "6 pedem a senha" in tela.parte_do_fim(v)
 
 
+class _SoOTexto(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.textos: list[str] = []
+        self._fora = ""
+
+    def handle_starttag(self, tag: str, attrs: object) -> None:
+        if tag in ("style", "script"):
+            self._fora = tag
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == self._fora:
+            self._fora = ""
+
+    def handle_data(self, data: str) -> None:
+        if not self._fora:
+            self.textos.append(data)
+
+
 def _textos(doc: str) -> str:
-    return re.sub(r"<[^>]+>", " ", re.sub(r"<style[\s\S]*?</style>|<script[\s\S]*?</script>",
-                                          " ", doc))
+    leitor = _SoOTexto()
+    leitor.feed(doc)
+    return " ".join(leitor.textos)
 
 
 def test_as_telas_sem_vermelho_sem_nome_tecnico_e_sem_frase_banida(tmp_path: Path) -> None:

@@ -169,7 +169,9 @@ def doctor_sem_o_resto(monkeypatch: pytest.MonkeyPatch) -> Callable[[list[tuple[
     monkeypatch.setattr(cmd_doctor, "_avisar_ausente", lambda *a, **k: None)
     monkeypatch.setattr(cmd_doctor, "_print_storm_block", lambda: 0)
     monkeypatch.setattr(cmd_doctor, "_print_bloco_perfis", lambda: False)
-    monkeypatch.setattr(cmd_doctor, "_print_bloco_contratos", lambda: 0)
+    for bloco in ("_print_bloco_contratos", "_print_bloco_janela_nativa", "_print_bloco_extensoes",
+                  "_print_bloco_steam_em_caixa", "_print_bloco_receitas"):
+        monkeypatch.setattr(cmd_doctor, bloco, lambda: 0)
     monkeypatch.setattr(cmd_doctor, "_daemon_checks", sem_daemon)
 
     def rodar(linhas_do_proton: list[tuple[str, str]]) -> int:

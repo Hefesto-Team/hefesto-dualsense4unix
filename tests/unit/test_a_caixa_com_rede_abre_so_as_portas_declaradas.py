@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 import asyncio
 import json
 import os
@@ -330,7 +331,8 @@ def test_com_o_pasta_real_a_ponte_nao_se_abre_para_a_rede_da_casa(curto: Path) -
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         assert filho.stdout is not None
-        assert filho.stdout.readline().strip() == "ouvindo"
+        ditas = list(itertools.takewhile(lambda dita: dita.strip() != "ouvindo", filho.stdout))
+        assert filho.poll() is None, ditas
         escutando = subprocess.run(["ss", "-Hltn", f"sport = :{ponte}"], capture_output=True,
                                    text=True, check=False).stdout.split()
         locais = [c for c in escutando if c.endswith(f":{ponte}")]

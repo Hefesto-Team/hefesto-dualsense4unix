@@ -4,9 +4,12 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 RAIZ = Path(__file__).resolve().parents[2]
 
 
+@pytest.mark.skipif(not (RAIZ / ".venv").is_dir(), reason="o run.sh pede a .venv do instalador")
 def test_o_smoke_roda_num_lar_proprio(tmp_path: Path) -> None:
     casa = tmp_path / "casa"
     casa.mkdir()

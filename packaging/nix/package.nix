@@ -27,7 +27,7 @@
 
 python3Packages.buildPythonApplication rec {
   pname = "hefesto-dualsense4unix";
-  version = "0.9.5.4";
+  version = "0.9.5.5";
   pyproject = true;
 
   src = ../..;
@@ -88,6 +88,7 @@ python3Packages.buildPythonApplication rec {
       };
       build-system = with python3Packages; [ setuptools wheel ];
       buildInputs = [ systemd ];
+      env.NIX_LDFLAGS = "-rpath ${lib.getLib systemd}/lib";
       pythonImportsCheck = [ "uinput" ];
       doCheck = false;
     };

@@ -18,6 +18,9 @@ from tests.conftest import exigir_caixa_do_bwrap
 from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import curto  # noqa: F401
 
 
+pytestmark = pytest.mark.skipif(
+    not sys.base_prefix.startswith("/usr"), reason="a caixa só enxerga o Python do sistema")
+
 _SONDA = r"""
 import glob, json, os
 def ler(p):
