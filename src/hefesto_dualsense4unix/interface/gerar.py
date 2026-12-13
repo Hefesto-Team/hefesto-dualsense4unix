@@ -15,6 +15,8 @@ PASTA = AQUI / "paginas"
 BASE = "01-jogar.html"
 DE_ONDE_SAEM = frozenset({".py", ".html", ".css", ".js", ".svg", ".json"})
 SO_O_QUE_FALTA = "--so-o-que-falta"
+CHAMADA = ("import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); "
+           "runpy.run_module(sys.argv.pop(1), run_name='__main__', alter_sys=True)")
 PRIMEIROS_PASSOS = ("pagina_dos_primeiros_passos", "primeiros-passos.html")
 
 PAGINAS = {
@@ -57,7 +59,7 @@ def _rodar(modulo: str, saida: pathlib.Path) -> pathlib.Path:
     herdado = os.environ.get("PYTHONPATH", "").split(os.pathsep)
     caminho = os.pathsep.join([raiz, *(p for p in herdado if os.path.isabs(p))])
     feito = subprocess.run(
-        [sys.executable, "-m", f"hefesto_dualsense4unix.interface.{modulo}"],
+        [sys.executable, "-c", CHAMADA, raiz, f"hefesto_dualsense4unix.interface.{modulo}"],
         cwd=raiz,
         env={**os.environ, "PYTHONPATH": caminho, "PYTHONSAFEPATH": "1", "PYTHONIOENCODING": "utf-8",
              "PYTHONUTF8": "1", "HEFESTO_ENSAIO": str(saida.resolve())},
