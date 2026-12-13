@@ -402,7 +402,7 @@ _PROGRAMAS_QUE_ABREM_OUTRO = frozenset(
     {"xdg-open", "gio", "gtk-launch", "kde-open", "kde-open5"}
 )
 
-_PROGRAMAS_DE_LOJA = frozenset({"bottles-cli", "legendary", "gogdl"})
+_PROGRAMAS_DE_LOJA = frozenset({"legendary", "gogdl"})
 
 _ENDERECO_COM_ESQUEMA = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]+:")
 

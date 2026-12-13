@@ -18,6 +18,7 @@ from hefesto_dualsense4unix.interface import controle_vivo as cv
 from hefesto_dualsense4unix.interface.desenho_dos_lancadores import (
     CONFIGURAR_ROTULO,
     IDENTIFICAR_ROTULO,
+    NOMES_DE_QUEM_SEM_CARTAO,
     _a,
     _e,
 )
@@ -66,7 +67,8 @@ LANCADORES = (
          virou="https://github.com/Hefesto-Team/hefesto-mod-retroarch"),
     Fila("outros", "Outros", "", False, "#lanc-conf", avulsa=True,
          fora_do_pino='<span class="lf-imped" style="margin-left:auto" tabindex="0" '
-                      'data-dica="Minha garrafa (Bottles): roda pelo Wine, e não pelo Proton · '
+                      f'data-dica="Minha garrafa ({next(iter(NOMES_DE_QUEM_SEM_CARTAO.values()))}): '
+                      'roda pelo Wine, e não pelo Proton · '
                       'Jogo do atalho (umu-run): pede outro Proton no próprio atalho">'
                       '2 fora do Proton fixado</span>'),
 )

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import hashlib
 import http.client
 import json
@@ -75,6 +76,7 @@ if TYPE_CHECKING:
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
         FixadoNoLancador,
         FixadorPorProcesso,
+        LancadorDaModificacao,
     )
 
 MANIFEST_BASENAME = ".hefesto-proton-pin.json"
@@ -1786,12 +1788,6 @@ def onde_o_heroic_ve_o_pino(pasta: Path, pino: str, *, conf: dict[str, str], com
                                  ve_a_steam=not e_da_caixa_do_flatpak(pasta))
 
 
-def onde_o_bottles_ve_o_pino(casa: Path, pino: str, *, conf: dict[str, str], compat: Path,
-                             cache: Path, extrair: bool = True) -> Path | None:
-    return _o_pino_que_a_casa_ve(casa / "runners", pino, conf=conf, compat=compat, cache=cache,
-                                 extrair=extrair, ve_a_steam=False)
-
-
 def quem_usa_o_proton(home: Path | None = None) -> tuple[str, ...]:
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
@@ -1804,8 +1800,7 @@ def quem_usa_o_proton(home: Path | None = None) -> tuple[str, ...]:
     except OSError as erro:
         print(f"[proton-pin] não consegui ler {erro.filename or 'a pasta'}: {erro.strerror}",
               file=sys.stderr)
-    if censo.casas_do_bottles(home)[0]:
-        quem.append("Bottles")
+    quem += [bloco.rotulo for bloco, _ in censo.que_fixam_o_proton(home)]
     if censo.atalhos_do_umu_avulso(home):
         quem.append("umu")
     quem += [e.bloco.rotulo for e in censo.lancadores_das_extensoes()
@@ -1821,7 +1816,8 @@ def _tarball_do_conf(conf: dict[str, str], cache: Path) -> Path | None:
 
 def _fixar_a_extensao(
     fixador: FixadorPorProcesso, pino: str, conf: dict[str, str], compat: Path, cache: Path,
-    lar: Path, bwrap: str | bool | None,
+    lar: Path, bwrap: str | bool | None, *, modo: str = "fixar",
+    proton_em: dict[Path, Path | None] | None = None,
 ) -> FixadoNoLancador:
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
@@ -1829,7 +1825,31 @@ def _fixar_a_extensao(
         fixador, nome=pino,
         pino_dir=(compat / pino if pinned_proton_installed(pino, compat)
                   and not caixa_da_steam.mora_na_caixa(compat) else None),
-        tarball=_tarball_do_conf(conf, cache), lar=lar, bwrap=bwrap)
+        tarball=_tarball_do_conf(conf, cache), lar=lar, bwrap=bwrap, modo=modo,
+        proton_em=proton_em)
+
+
+def _fixar_o_de_fabrica(
+    bloco: LancadorDaModificacao, pastas: tuple[Path, ...], pino: str, conf: dict[str, str],
+    compat: Path, cache: Path, lar: Path, escrever: bool,
+) -> FixadoNoLancador:
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+
+    assert bloco.fixador is not None
+    rodar = functools.partial(_fixar_a_extensao, bloco.fixador, pino, conf, compat, cache, lar,
+                              bwrap=None)
+    pedem = (rodar(modo="medir", proton_em=dict.fromkeys(pastas)).proton_em if escrever
+             else frozenset())
+    na_casa: dict[Path, Path | None] = {}
+    for pasta in pastas:
+        na_casa[pasta] = None
+        with contextlib.suppress(OSError):
+            na_casa[pasta] = _o_pino_que_a_casa_ve(
+                pasta, pino, conf=conf, compat=compat, cache=cache, extrair=str(pasta) in pedem,
+                ve_a_steam=False)
+    modo = "medir" if not escrever else (
+        "aberto" if censo.programa_aberto(bloco.comandos) else "fixar")
+    return rodar(modo=modo, proton_em=na_casa)
 
 
 def fixar_a_extensao_que_ligou(mod_id: str, *, lugares: object = None) -> FixadoNoLancador:
@@ -1881,16 +1901,9 @@ def apontar_os_lancadores_para_o_pino(
         feito = censo.fixar_o_heroic(pasta, pino_dir, escrever=escrever)
         total += feito.reescritas
         fora.extend(feito.fora)
-    casas, ilegiveis = censo.casas_do_bottles(home)
-    fora.extend(ilegiveis)
-    for casa in casas:
-        try:
-            pino_dir = onde_o_bottles_ve_o_pino(
-                casa, pino, conf=conf, compat=compat, cache=cache,
-                extrair=escrever and censo.ha_garrafa_pelo_proton(casa))
-        except OSError:
-            pino_dir = None
-        feito = censo.fixar_o_bottles(casa, pino_dir, escrever=escrever)
+    for bloco, pastas_do_proton in censo.que_fixam_o_proton(home):
+        feito = _fixar_o_de_fabrica(bloco, pastas_do_proton, pino, conf, compat, cache, lar,
+                                    escrever)
         total += feito.reescritas
         fora.extend(feito.fora)
     fora.extend(censo.ForaDoPino("umu", nome, censo.PORQUE_UMU_AVULSO)
