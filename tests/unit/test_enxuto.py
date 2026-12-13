@@ -101,6 +101,8 @@ def test_o_lixo_sai_do_commit_e_fica_na_pasta(repo):
 def test_o_arquivo_intocavel_e_o_que_so_gente_decide(repo):
     Path(".gitattributes").write_text("v.py ia-literal\n")
     Path("v.py").write_text("# fica\nv = 1\n")
+    Path("third_party").mkdir()
+    Path("third_party/t.py").write_text("# fica\nt = 1\n")
     Path("c1.txt").write_text("repetido " * 40)
     shutil.copy("c1.txt", "c2.txt")
     Path("test_t.py").write_text(
@@ -110,9 +112,15 @@ def test_o_arquivo_intocavel_e_o_que_so_gente_decide(repo):
     repo("commit", "-qm", "avisos")
     saida = subprocess.run([sys.executable, FONTE, "pr", "HEAD~1"], capture_output=True, text=True).stdout
     assert "# fica" in repo("show", "HEAD:v.py")
+    assert "# fica" in repo("show", "HEAD:third_party/t.py")
     assert "igual a c2.txt" in saida
     assert "test_texto só confere texto" in saida
     assert "test_faz" not in saida
+    Path("c1.txt").write_text("outro " * 60)
+    shutil.copy("c1.txt", "c2.txt")
+    repo("add", ".")
+    repo("commit", "-qm", "o par de antes muda junto")
+    assert "igual a" not in subprocess.run([sys.executable, FONTE, "pr", "HEAD~1"], capture_output=True, text=True).stdout
 
 
 def test_o_robo_do_conserto_assina_e_outro_robo_nao():
@@ -124,3 +132,15 @@ def test_o_robo_do_conserto_assina_e_outro_robo_nao():
     assert autoria._identidades_do_commit(*robo, *robo, casa) == []
     assert autoria._identidades_do_commit("outro[bot]", "outro[bot]@users.noreply.github.com", *github, casa)
     assert autoria._identidades_do_commit(*robo, "Beto", "beto@example.org", casa)
+
+
+def test_ligar_convive_com_o_gancho_que_ja_existe(repo):
+    gancho = Path(".git/hooks/pre-commit")
+    gancho.write_text("#!/usr/bin/env bash\ntouch rodou\n")
+    for _ in range(2):
+        assert subprocess.run([sys.executable, FONTE, "ligar", "."]).returncode == 0
+    assert gancho.read_text().count("commit || exit 1") == 1
+    Path("a.py").write_text("# sai\nx = 5\n")
+    repo("commit", "-qam", "os dois")
+    assert repo("show", "HEAD:a.py") == "x = 5\n"
+    assert Path("rodou").is_file()

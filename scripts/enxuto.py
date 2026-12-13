@@ -9,7 +9,7 @@ uso: enxuto.py commit           o que vai no commit (o gancho)
      enxuto.py tudo             o repositório inteiro, na árvore
      enxuto.py ligar [PASTA...] liga o gancho nesses repositórios
 
-No .gitattributes, `ia-literal` é o arquivo que nunca se toca e `linguist-generated` o que não conta no peso.
+No .gitattributes, `ia-literal` é o arquivo que nunca se toca (como o `third_party/`) e `linguist-generated` o que não conta no peso.
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ LETRAS_POR_TOKEN = 4
 PESO_DO_ARQUIVO = 15_000
 PESO_DO_CONJUNTO = 50_000
 REPETIDO_A_PARTIR_DE = 200
+DE_TERCEIROS = re.compile(r"(^|/)(third_party|vendor|node_modules)/")
 
 
 class NaoProvou(Exception):
@@ -351,6 +352,10 @@ def com_atributo(nome: str, caminhos: list[str]) -> set[str]:
     return {p[i] for i in range(0, len(p) - 2, 3) if p[i + 2] not in ("unspecified", "unset")}
 
 
+def intocaveis(caminhos: list[str]) -> set[str]:
+    return com_atributo("ia-literal", caminhos) | {c for c in caminhos if DE_TERCEIROS.search(c)}
+
+
 def _so_confere_texto(f: ast.FunctionDef, de_fora: set[str]) -> bool:
     le = False
     for n in ast.walk(f):
@@ -380,7 +385,7 @@ def testes_de_texto(texto: str) -> list[tuple[int, str]]:
 
 def informar(caminhos: list[str], ler, antes, recusados: dict[str, str]) -> list[tuple[str, int, str]]:
     avisos = [(c, 1, f"comentário não retirado: {motivo}") for c, motivo in recusados.items()]
-    literais = com_atributo("ia-literal", caminhos)
+    literais = intocaveis(caminhos)
     gerados = com_atributo("linguist-generated", caminhos)
     iguais: dict[str, list[str]] = defaultdict(list)
     for linha in lista("ls-files", "-s", "-z"):
@@ -391,9 +396,9 @@ def informar(caminhos: list[str], ler, antes, recusados: dict[str, str]) -> list
     vistos: set[str] = set()
     soma = 0
     for c in caminhos:
-        dado = ler(c)
+        dado, velho = ler(c), antes(c)
         sha = donos.get(c, "")
-        if len(dado) >= REPETIDO_A_PARTIR_DE and c not in literais and sha not in vistos and len(iguais[sha]) > 1:
+        if not velho and len(dado) >= REPETIDO_A_PARTIR_DE and c not in literais and sha not in vistos and len(iguais[sha]) > 1:
             vistos.add(sha)
             avisos.append((c, 1, "igual a " + ", ".join([x for x in iguais[sha] if x != c][:3])))
         try:
@@ -402,7 +407,6 @@ def informar(caminhos: list[str], ler, antes, recusados: dict[str, str]) -> list
             continue
         if c in gerados or c in literais or "\0" in texto:
             continue
-        velho = antes(c)
         cresceu = (len(texto) - len(velho.decode(errors="replace"))) // LETRAS_POR_TOKEN
         soma += cresceu
         if cresceu > PESO_DO_ARQUIVO:
@@ -422,7 +426,7 @@ def informar(caminhos: list[str], ler, antes, recusados: dict[str, str]) -> list
 def consertar(caminhos: list[str], ler) -> tuple[dict[str, bytes | None], dict[str, str]]:
     novos: dict[str, bytes | None] = {}
     recusados: dict[str, str] = {}
-    literais = com_atributo("ia-literal", caminhos)
+    literais = intocaveis(caminhos)
     for c in caminhos:
         if c in literais:
             continue
@@ -556,17 +560,17 @@ def modo_ligar(pastas: list[str]) -> int:
     for pasta in pastas or ["."]:
         comum = git("-C", pasta, "rev-parse", "--path-format=absolute", "--git-common-dir", ok=True).decode().strip()
         gancho = Path(comum) / "hooks" / "pre-commit"
-        if not comum:
-            print(f"enxuto: {pasta} não é um repositório")
+        velho = gancho.read_text(errors="replace") if gancho.is_file() else "#!/bin/sh\n"
+        primeira, _, resto = velho.partition("\n")
+        resto = "".join(x for x in resto.splitlines(keepends=True) if "enxuto.py" not in x)
+        if not comum or not re.match(r"#!.*\b(ba|da)?sh\b", primeira):
+            print(f"enxuto: {pasta} " + ("tem um gancho que não é de shell; nada mudou" if comum else "não é um repositório"))
             ruim = 1
-        elif gancho.exists() and "enxuto.py" not in gancho.read_text(errors="replace"):
-            print(f"enxuto: {pasta} já tem outro gancho; nada mudou")
-            ruim = 1
-        else:
-            gancho.parent.mkdir(exist_ok=True)
-            gancho.write_text(f"#!/bin/sh\n[ -f {eu} ] || exit 0\nexec python3 {eu} commit\n")
-            gancho.chmod(0o755)
-            print(f"enxuto: ligado em {pasta}")
+            continue
+        gancho.parent.mkdir(exist_ok=True)
+        gancho.write_text(f"{primeira}\n[ ! -f {eu} ] || python3 {eu} commit || exit 1\n{resto}")
+        gancho.chmod(0o755)
+        print(f"enxuto: ligado em {pasta}")
     return ruim
 
 
@@ -582,7 +586,7 @@ def main(a: list[str]) -> int:
         return modo_commit()
     if modo == "pr":
         return modo_pr(resto[0])
-    na_arvore(lista("ls-files", "-z"), lambda c: git("cat-file", "blob", f"HEAD:{c}", ok=True))
+    na_arvore(lista("ls-files", "-z"), lambda c: b"")
     return 0
 
 
