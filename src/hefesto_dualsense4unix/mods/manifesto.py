@@ -1556,9 +1556,6 @@ class Manifesto(BaseModel):
                     raise ValueError(f"o botao_acao {opcao.id}: da_chave aponta para "
                                      f"{opcao.da_chave!r}, que não é uma opção ligado daqui")
 
-    def opcao_da_mao(self) -> Opcao | None:
-        return next((o for o in self.opcoes if o.id == self.mao), None) if self.mao else None
-
     def _conferir_as_acoes_e_o_livre(self) -> None:
         livres = [o.id for o in self.opcoes if o.tipo == "livre"]
         pedem = [nome for nome, tem in (("acoes", bool(self.acoes)),

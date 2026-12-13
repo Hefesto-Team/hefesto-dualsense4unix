@@ -657,17 +657,6 @@ class ControllerIdentityRegistry:
         antes += sum(1 for r in self._external_present_ranks_locked() if r < rank)
         return antes + 1
 
-    def mark_disconnected(self, uniq: str | None) -> None:
-        if not uniq or not isinstance(uniq, str):
-            return
-        key, _ = self._chave(uniq)
-        with self._lock:
-            self._avaliar_mesa_locked()
-            if key in self._connected:
-                self._connected.discard(key)
-                self._mesa_mexeu_locked()
-                self._guardar_o_lugar_locked(key)
-
     def sync_connected(self, uniqs: Iterable[str]) -> None:
         na_mesa = [u for u in uniqs if u and isinstance(u, str)]
         self.resolver_crachas(na_mesa)

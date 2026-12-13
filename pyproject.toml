@@ -157,7 +157,6 @@ module = [
     "hefesto_dualsense4unix.interface.calibrar",
     "hefesto_dualsense4unix.interface.mapa",
     "hefesto_dualsense4unix.interface.olhar",
-    "hefesto_dualsense4unix.interface.regerar",
 ]
 ignore_errors = true
 

@@ -2290,9 +2290,6 @@ class Daemon:
             return vivo
         return None
 
-    def _gravar_mascara_do_perfil(self, flavor: str | None) -> None:
-        return
-
     def _mascara_ja_adiada_por_jogo(self, flavor: str | None) -> bool:
         adiada = self._mascara_adiada_por_jogo
         if adiada is None:
