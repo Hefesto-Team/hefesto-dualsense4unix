@@ -23,6 +23,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Na Navegação, o Big Picture ouve os quatro controles.
 - O som do computador que perdeu o dono volta à saída escolhida.
 - O BlueZ da casa leva 27 correções feitas depois do 5.88, várias de segurança.
+- Com placa NVIDIA, o jogo com mais de 4 GB de shaders não espera mais minutos a cada abertura. O Hefesto desliga o pré-cache da Steam, que refazia tudo, e a desinstalação devolve.
 
 ## [0.9.5.6] — 2026-12-12
 

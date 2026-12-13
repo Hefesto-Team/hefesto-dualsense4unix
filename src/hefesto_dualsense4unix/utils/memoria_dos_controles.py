@@ -528,6 +528,7 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
     "camadas-vulkan.json": (CASA, "camadas-vulkan: guardado, não devolvido"),
     "gabinete.json": ("install", "o censo do gabinete: o install o grava lendo o SMBIOS"),
     "proton-pin-lock.json": ("install", "o registro do pino: o install novo grava o dele"),
+    "shaders-da-steam.json": ("install", "o registro do pré-cache de shaders desligado"),
     "wrapper-visto.json": ("install", "o registro da sentinela do atalho"),
     "opcoes-escritas.json": ("install", "o registro das opções por jogo que o aplicar escreveu"),
     "correcoes-de-video.json": (
