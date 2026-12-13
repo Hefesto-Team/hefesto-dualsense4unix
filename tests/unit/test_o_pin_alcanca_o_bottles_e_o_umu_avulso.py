@@ -103,6 +103,19 @@ def test_a_garrafa_de_nome_incomum_e_dita_pelo_nome_e_nao_vira_o_lancador_inteir
         censo.ForaDoPino("bottles", dito, censo.PORQUE_PELO_WINE),)
 
 
+def test_o_runner_que_nao_se_olha_nao_segura_as_outras_garrafas(
+        lar: Path, conf: dict[str, str]) -> None:
+    for rel in (FLATPAK, NATIVO):
+        _runners(lar / rel)
+    torta = _garrafa(lar / FLATPAK, "Torta", "r" * 300)
+    arquivos = [_garrafa(lar / rel, "Jogo-Velho", VELHO) for rel in (FLATPAK, NATIVO)]
+    antes = torta.read_bytes()
+
+    assert _apontar(lar, conf) == censo.FixadoNoLancador(
+        2, (censo.ForaDoPino("bottles", "Torta", censo.PORQUE_ILEGIVEL),))
+    assert [_runner(a) for a in arquivos] == [PINO, PINO] and torta.read_bytes() == antes
+
+
 def test_o_segundo_lancadores_nao_reescreve_nada(
         lar: Path, conf: dict[str, str], tmp_path: Path) -> None:
     casa = lar / FLATPAK
