@@ -4,6 +4,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
+Pelo Bluetooth, o botão passa na frente da vibração. O Hefesto manda metade do que mandava, e o controle fica fora do modo de economia.
+
+### Mudado
+
+- Pelo Bluetooth, só viaja o som que se ouve e a vibração que se sente. O que sobra de espaço no ar fica para os botões.
+- Quando os botões atrasam, a vibração espera até eles ficarem em dia por 2 segundos.
+- O DualSense pelo Bluetooth não entra mais no modo de economia de energia.
+- Cada falha do controle entra no registro com a força do sinal e com a resposta a uma pergunta: o controle calou ou o computador perdeu o que chegou?
+
+### Corrigido
+
+- O som do computador ou da TV não sai mais pelo controle quando a fonte do som do jogo é recriada.
+- O serviço não cai mais ao registrar uma parada longa.
+
 ## [0.9.5.7] — 2026-12-13
 
 Esta versão acaba com a espera de minutos que alguns jogos tinham a cada abertura, em placa NVIDIA.
