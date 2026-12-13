@@ -2348,6 +2348,7 @@ QUIRK_DO_PAR: Callable[[tuple[int, int]], bool] = pad_usb.o_par_tem_a_quirk_que_
 class _Estacionado:
     gadget: _GadgetDoPad
     aqui_desde: float | None = None
+    lugar: int | None = None
 
 
 class _GadgetsEstacionados:
@@ -2356,11 +2357,13 @@ class _GadgetsEstacionados:
         self._por_aparelho: dict[str, _Estacionado] = {}
         self._vigia: threading.Thread | None = None
 
-    def estacionar(self, identidade: str, gadget: _GadgetDoPad) -> None:
+    def estacionar(
+        self, identidade: str, gadget: _GadgetDoPad, lugar: int | None = None
+    ) -> None:
         chave = pad_usb._so_hex(identidade)
         with self._trava:
             antigo = self._por_aparelho.pop(chave, None)
-            self._por_aparelho[chave] = _Estacionado(gadget)
+            self._por_aparelho[chave] = _Estacionado(gadget, lugar=lugar)
             if self._vigia is None or not self._vigia.is_alive():
                 self._vigia = threading.Thread(
                     target=self._vigiar, name="hefesto-pad-usb-estacionados", daemon=True
@@ -2370,12 +2373,14 @@ class _GadgetsEstacionados:
             antigo.gadget.desmontar()
 
     def retomar(
-        self, identidade: str | None, par: tuple[int, int] | None = None, dono: object = None
+        self, identidade: str | None, par: tuple[int, int] | None = None, dono: object = None,
+        lugar: int | None = None,
     ) -> _GadgetDoPad | None:
         if not identidade:
             return None
+        chave = pad_usb._so_hex(identidade)
         with self._trava:
-            achado = self._por_aparelho.pop(pad_usb._so_hex(identidade), None)
+            achado = self._por_aparelho.pop(self._do_lugar_locked(lugar, chave) or chave, None)
         if achado is None:
             return None
         if par is not None and achado.gadget.par != par:
@@ -2385,16 +2390,23 @@ class _GadgetsEstacionados:
             return None
         return achado.gadget
 
+    def _do_lugar_locked(self, lugar: int | None, chave: str) -> str | None:
+        if lugar is None:
+            return None
+        achados = [c for c, vaga in self._por_aparelho.items() if vaga.lugar == lugar]
+        return chave if chave in achados else next(iter(achados), None)
+
     def quantos(self) -> int:
         with self._trava:
             return len(self._por_aparelho)
 
-    def a_adocao_decidiu(self, identidade: str | None) -> bool:
+    def a_adocao_decidiu(self, identidade: str | None, lugar: int | None = None) -> bool:
         chave = pad_usb._so_hex(identidade or "")
         if not chave:
             return False
         with self._trava:
-            achado = self._por_aparelho.pop(chave, None)
+            alvo = chave if lugar is None else self._do_lugar_locked(lugar, chave)
+            achado = self._por_aparelho.pop(alvo, None) if alvo is not None else None
         if achado is None:
             return False
         logger.info("pad_usb_estacionado_desce", gadget=achado.gadget.gadget,
@@ -2446,8 +2458,8 @@ class _GadgetsEstacionados:
 _GADGETS_ESTACIONADOS = _GadgetsEstacionados()
 
 
-def o_pad_do_aparelho_nasceu(identidade: str | None) -> bool:
-    return _GADGETS_ESTACIONADOS.a_adocao_decidiu(identidade)
+def o_pad_do_aparelho_nasceu(identidade: str | None, lugar: int | None = None) -> bool:
+    return _GADGETS_ESTACIONADOS.a_adocao_decidiu(identidade, lugar)
 
 
 _CONTRATOS_JA_AVISADOS: set[tuple[str, ...]] = set()
@@ -2479,7 +2491,18 @@ _F_HID_SEM_MARCA_AVISADO: list[bool] = []
 def _retomar_o_estacionado(pad: UhidDualSense) -> _GadgetDoPad | None:
     if pad._sem_gadget or pad.blueprint is None:
         return None
-    return _GADGETS_ESTACIONADOS.retomar(pad.identity, (DUALSENSE_VENDOR, pad.product), pad)
+    gadget = _GADGETS_ESTACIONADOS.retomar(
+        pad.identity, (DUALSENSE_VENDOR, pad.product), pad, pad.player
+    )
+    if gadget is None:
+        return None
+    mac = _o_mac_do_nome(gadget.serial)
+    if mac and mac != pad.mac.lower() and not _MACS_DOS_VPADS_VIVOS.vestir_este(pad, mac):
+        logger.warning("pad_usb_endereco_do_gadget_ocupado", gadget=gadget.gadget,
+                       player=pad.player)
+    if pad.identity and _ancorar_o_gadget(gadget, pad.identity):
+        logger.info("pad_usb_fica_com_o_lugar", gadget=gadget.gadget, player=pad.player)
+    return gadget
 
 
 def _enderecos_no_kernel() -> frozenset[str]:
@@ -3449,7 +3472,7 @@ def _soltar_o_gadget(pad: UhidDualSense) -> bool:
     if not falhou and gadget.hidraw is not None and pad.identity and JOGO_ABERTO():
         with contextlib.suppress(OSError):
             os.write(gadget.fd, _report_neutro(pad))
-        _GADGETS_ESTACIONADOS.estacionar(pad.identity, gadget)
+        _GADGETS_ESTACIONADOS.estacionar(pad.identity, gadget, pad.player)
         logger.info("pad_usb_espera_o_jogo_fechar", gadget=gadget.gadget, player=pad.player)
         return True
     _DESCIDA_AO_BROKER.descer(gadget, pad)
