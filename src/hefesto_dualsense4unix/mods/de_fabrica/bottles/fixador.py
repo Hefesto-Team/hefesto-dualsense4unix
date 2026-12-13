@@ -42,7 +42,7 @@ class Casa:
     def _fica(self, nome: str, porque: str) -> None:
         self.fora.append({"nome": nome, "porque": porque})
 
-    def _ler(self) -> list[tuple[Path, str, str, tuple[int, int]]]:
+    def _ler(self) -> list[tuple[Path, str, str, re.Match[str], bool]]:
         lidas = []
         for pasta in sorted(self.garrafas.iterdir()):
             arquivo = pasta / "bottle.yml"
@@ -50,16 +50,18 @@ class Casa:
                 if not arquivo.is_file():
                     continue
                 texto = arquivo.read_text(encoding="utf-8")
+                runner = _RUNNER.search(texto)
+                pelo_proton = runner is not None and _pelo_proton(
+                    self.runners, _sem_aspas(runner["valor"]))
             except (OSError, ValueError):
                 self._fica(pasta.name, "ilegivel")
                 continue
             achado = _NOME.search(texto)
             nome = (_sem_aspas(achado["valor"]) if achado else "") or pasta.name
-            runner = _RUNNER.search(texto)
             if runner is None:
                 self._fica(nome, "ilegivel")
                 continue
-            lidas.append((arquivo, nome, texto, runner.span("valor")))
+            lidas.append((arquivo, nome, texto, runner, pelo_proton))
         return lidas
 
     def fixar(self) -> None:
@@ -72,11 +74,9 @@ class Casa:
         except OSError:
             self._fica("", "ilegivel")
             return
-        for arquivo, nome, texto, (inicio, fim) in lidas:
-            runner = _sem_aspas(texto[inicio:fim])
-            pelo_proton = _pelo_proton(self.runners, runner)
+        for arquivo, nome, texto, runner, pelo_proton in lidas:
             self.pede_o_proton |= pelo_proton
-            if self.pino and runner == Path(self.pino).name:
+            if self.pino and _sem_aspas(runner["valor"]) == Path(self.pino).name:
                 continue
             if not pelo_proton:
                 self._fica(nome, "pelo_wine")
@@ -86,6 +86,7 @@ class Casa:
                 self._fica(nome, "ainda_nao")
             else:
                 try:
+                    inicio, fim = runner.span("valor")
                     escrever(arquivo, texto[:inicio] + Path(self.pino).name + texto[fim:],
                              familia="hefesto-proton")
                     self.fixados += 1
