@@ -1697,6 +1697,24 @@ class PyDualSenseController(IController):
             handle = self._handles.get(key) if key is not None else None
         return _botoes_do_edge(handle)
 
+    def mudos_pelo_radio(self) -> dict[str, float]:
+        agora = time.monotonic()
+        with self._io_lock:
+            handles = list(self._handles.items())
+        mudos: dict[str, float] = {}
+        for key, handle in handles:
+            desde = getattr(handle, "_leitura_vazia_desde", None)
+            uniq = self._key_to_uniq(key)
+            if (
+                uniq is not None
+                and isinstance(desde, float)
+                and getattr(handle, "ds_thread", False) is True
+                and getattr(handle, "connected", False) is True
+                and getattr(handle, "conType", None) == ConnectionType.BT
+            ):
+                mudos[uniq] = agora - desde
+        return mudos
+
     def _key_for_uniq(self, uniq: str) -> str | None:
         for key in self._handles:
             if self._key_to_uniq(key) == uniq:

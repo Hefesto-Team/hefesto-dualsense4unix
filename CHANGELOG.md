@@ -19,6 +19,7 @@ Pelo Bluetooth, o botão passa na frente da vibração. O Hefesto manda metade d
 - O serviço não cai mais ao registrar uma parada longa.
 - O microfone do controle só viaja pelo Bluetooth quando algum programa ouve. Antes, bastava um jogo tirar o mudo.
 - O controle sai do modo de economia de energia assim que conecta pelo Bluetooth. Antes, isso levava até 2 minutos.
+- O controle que fica 1 minuto calado pelo Bluetooth, com a ligação de pé, é solto pelo Hefesto, e o botão PS conecta de novo. Antes, ele podia ficar mudo por meia hora.
 - O giro do carregamento aparece direto sobre a tela, sem um quadrado cinza atrás.
 - Cada aba aparece assim que os dados dela ficam prontos. Antes, a primeira visita e alguns cliques esperavam até 1 segundo a mais.
 
