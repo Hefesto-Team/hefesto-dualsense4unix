@@ -5,6 +5,7 @@ import errno
 import os
 import struct
 import threading
+import weakref
 from collections.abc import Callable
 from typing import Any
 
@@ -152,12 +153,15 @@ class VigiaDosNos:
 
     def _ligar(self) -> bool:
         if self._fd == _AINDA_NAO_LIGOU:
-            if self._libc is None:
+            do_sistema = self._libc is None
+            if do_sistema:
                 self._libc = ctypes.CDLL(None, use_errno=True)
             try:
                 self._fd = int(self._libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC))
             except (AttributeError, OSError):
                 self._fd = -1
+            if do_sistema and self._fd >= 0:
+                weakref.finalize(self, os.close, self._fd)
         return self._fd >= 0
 
     def _drenar(self) -> bool:
