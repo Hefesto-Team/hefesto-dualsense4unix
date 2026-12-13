@@ -34,6 +34,12 @@ python3Packages.buildPythonApplication rec {
 
   build-system = with python3Packages; [
     hatchling
+    pydantic
+    structlog
+    rich
+    platformdirs
+    filelock
+    numpy
   ];
 
   nativeBuildInputs = [

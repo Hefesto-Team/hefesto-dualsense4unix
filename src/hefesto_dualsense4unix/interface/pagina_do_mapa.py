@@ -28,7 +28,7 @@ from hefesto_dualsense4unix.interface.dados_do_mapa import (  # noqa: F401
 
 MOLDE = onde.MOLDES / "mapa-das-portas.html"
 
-DESTINO = onde.ENSAIO / "mapa-das-portas.html"
+DESTINO = onde.pagina("mapa-das-portas.html")
 
 _BASE_CSS = pathlib.Path(__file__).with_name("base-comum.css")
 

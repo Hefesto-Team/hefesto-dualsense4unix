@@ -60,6 +60,7 @@ def _desviar_a_placa(argumentos: dict[str, Any]) -> None:
     argumentos["env"] = {**base, PLACA_ACORDADA_ENV: PLACA_ACORDADA_DESVIADA}
 
 
+from hefesto_dualsense4unix.interface import gerar
 from hefesto_dualsense4unix.utils.tela_de_mentira import (
     garantir_tela_de_mentira,
 )
@@ -3015,6 +3016,7 @@ def exigir_insumo_fora_do_git(*relativos: str, raiz: Path | None = None) -> None
 
 
 def pytest_configure(config: Any) -> None:
+    gerar.garantir(em_dia=True)
     config.addinivalue_line(
         "markers",
         f"{_MARCA_DO_INSUMO}(*relativos): a régua lê insumo que o git não "

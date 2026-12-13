@@ -1,4 +1,5 @@
 import re, sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import gerar
 import mesa_viva
 import monta as _monta_modulo
 import onde
@@ -1483,8 +1484,8 @@ def _conferir(doc, aba="02-controles"):
 
     destino, rot = "calibrar-sensores.html", ROTULO_DO_CALIBRAR
     exigir(f'href="{destino}"' in corpo, f"o botão {rot!r} sumiu")
-    exigir(onde.pagina(destino).exists(),
-           f"o botão {rot!r} aponta para {destino}, que NÃO existe no mockup")
+    exigir(destino in gerar.PAGINAS.values(),
+           f"o botão {rot!r} aponta para {destino}, que ninguém gera")
     exigir('href="mapa-do-controle.html"' not in corpo,
            "o Mapa do controle mora na aba Conexões (29/09)")
     exigir("Calibrar sensores da mesa" not in corpo, "o nome antigo do Calibrar voltou")
