@@ -169,7 +169,7 @@ def limpa_sh(texto: str) -> str:
             provar(parte[meio:])
 
     provar(candidatos)
-    if bons and re.search(r"(?m)\b(sed|grep|awk|head|tail|cat)\b.*(\$0|BASH_SOURCE)", texto):
+    if bons and re.search(r'(?m)\b(sed|grep|awk|head|tail|cat)\b.*"\$\{?(0\b|BASH_SOURCE)', texto):
         raise NaoProvou("o programa lê o próprio texto")
     return tirar(texto, bons)
 
