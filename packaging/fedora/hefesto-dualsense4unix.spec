@@ -4,7 +4,7 @@
 
 Name:           %{pypi_name}
 Epoch:          1
-Version:        0.9.5.6
+Version:        0.9.5.7
 Release:        1%{?dist}
 Summary:        Linux adaptive trigger daemon for the PS5 DualSense controller
 
@@ -470,6 +470,12 @@ fi
 %{_datadir}/%{app_id}/docs/
 
 %changelog
+* Sun Dec 13 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.7-1
+- Cada jogo de emulador pode ter o próprio perfil, e a aba Lançadores segue oferecendo o perfil «todos os jogos».
+- A janela de uma extensão mostra os botões que viram ação, a curva dos cliques e o controle aceso ao vivo. Um atalho no controle liga e desliga a extensão.
+- A aba Conexões mostra toda onda que disputa o Bluetooth, com o impacto de cada uma, e o limite do adaptador se ajusta pela medida ao vivo.
+- Pelo Bluetooth, quem desliga o controle com o PS segurado é o próprio controle, em uns 5 segundos. O Hefesto não conta mais 10 segundos por conta própria.
+- Sem controle ligado, o serviço dorme e quase não gasta o processador.
 * Sat Dec 12 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.6-1
 - Os Primeiros passos abrem a aba Jogar até as entradas USB serem medidas, e aceitam qualquer controle da Sony.
 - O PS + Triângulo trava e destrava a navegação, e todo controle move o mesmo cursor, rola e clica.
