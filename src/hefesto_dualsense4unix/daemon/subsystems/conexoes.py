@@ -64,7 +64,7 @@ class PonteComTrava(PontePrivilegiada):
             diario_do_radio.registrar(
                 QUEM,
                 "derrubou o link" if agiu else "tentou derrubar o link",
-                "conectou e não virou controle: sem hidraw e sem registro no BlueZ",
+                "a ligação estava de pé e o controle não entregava nada",
                 antes={"link": "de pé"},
                 depois={"link": "caiu" if agiu else "de pé", "motivo": motivo or None},
                 adaptador=link.adaptador,
@@ -159,6 +159,7 @@ class ConexoesSubsystem:
         self._passos = PassosDoLaco(laco=self.name)
         self.ultimo_veredito: Veredito | None = None
         self._avisadas: frozenset[str] = frozenset()
+        self._mudos: Any = None
 
 
     def is_enabled(self, config: DaemonConfig) -> bool:
@@ -172,6 +173,7 @@ class ConexoesSubsystem:
         if self._thread is not None and self._thread.is_alive():
             return
         self._parar.clear()
+        self._mudos = getattr(getattr(ctx, "controller", None), "mudos_pelo_radio", None)
         self._thread = threading.Thread(
             target=self._laco, name="hefesto-conexoes-vigia", daemon=True
         )
@@ -204,6 +206,9 @@ class ConexoesSubsystem:
                 logger.warning("conexao_zumbi", recado=linha)
         self._avisadas = frozenset(veredito.diario)
         _gravar_o_diario(veredito)
+        if callable(self._mudos):
+            for linha in self._vigia.soltar_os_mudos(agora, links, self._mudos()):
+                logger.warning("controle_mudo_solto", recado=linha)
         return veredito
 
 

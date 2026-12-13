@@ -20,6 +20,8 @@ logger = get_logger(__name__)
 
 SEGUNDOS_PARA_ZUMBI = 20.0
 
+SEGUNDOS_PARA_MUDO = 60.0
+
 JANELA_DO_TETO_S = 600.0
 
 RAIZ_ADAPTADORES = "/sys/class/bluetooth"
@@ -321,6 +323,7 @@ class VigiaDeZumbis:
     ponte: PontePrivilegiada = field(default_factory=PontePrivilegiada)
     segundos_para_zumbi: float = SEGUNDOS_PARA_ZUMBI
     janela_do_teto_s: float = JANELA_DO_TETO_S
+    segundos_para_mudo: float = SEGUNDOS_PARA_MUDO
     _desde: dict[tuple[str, str], float] = field(default_factory=dict, init=False)
     _ultima_derrubada: dict[str, float] = field(default_factory=dict, init=False)
     _maduros_perguntados: set[tuple[str, str]] = field(default_factory=set, init=False)
@@ -416,6 +419,35 @@ class VigiaDeZumbis:
             diario=tuple(linhas),
         )
 
+    def soltar_os_mudos(
+        self, agora: float, links: Iterable[LinkDeRadio], mudos: Mapping[str, float]
+    ) -> list[str]:
+        calados = {
+            uniq: segundos
+            for uniq, segundos in mudos.items()
+            if segundos >= self.segundos_para_mudo
+        }
+        linhas: list[str] = []
+        for link in links:
+            segundos = calados.get(link.controle.replace(":", ""))
+            ultima = self._ultima_derrubada.get(link.controle)
+            if segundos is None or (
+                ultima is not None and agora - ultima < self.janela_do_teto_s
+            ):
+                continue
+            agiu, motivo = self.ponte.desconectar(link)
+            self._ultima_derrubada[link.controle] = agora
+            linhas.append(
+                f"o controle {link.controle} ficou {segundos:.0f} s sem mandar nada em "
+                f"{link.hci}, com a ligação de pé; "
+                + (
+                    "derrubei a ligação, e o botão PS conecta de novo."
+                    if agiu
+                    else f"a tentativa de derrubar a ligação falhou: {motivo}"
+                )
+            )
+        return linhas
+
 
 def olhar_a_mesa(
     *,
@@ -443,6 +475,7 @@ __all__ = [
     "PONTE_INSTALADA",
     "RAIZ_ADAPTADORES",
     "RAIZ_HIDRAW",
+    "SEGUNDOS_PARA_MUDO",
     "SEGUNDOS_PARA_ZUMBI",
     "LinkDeRadio",
     "PedidoAPonte",
