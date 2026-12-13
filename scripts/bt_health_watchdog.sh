@@ -100,6 +100,18 @@ _pegar_a_trava() {
     return 0
 }
 
+_soltar_a_trava() {
+    [[ -z "${TRAVA_FD}" ]] || flock -u "${TRAVA_FD}" || true
+}
+_retomar_a_trava() {
+    [[ -n "${TRAVA_FD}" ]] || return 0
+    if ! flock -n "${TRAVA_FD}"; then
+        log "outro motor pediu o rádio: paro aqui e volto no próximo tique"
+        return 1
+    fi
+    printf 'bt-watchdog %s\n' "$$" 1>&"${TRAVA_FD}" 2>/dev/null || true
+}
+
 _bluez_de_pe() {
     busctl status org.bluez >/dev/null 2>&1
 }
@@ -122,7 +134,12 @@ _btctl_lento() {
     local espera="$1"; shift
     {
         if [[ -n "${BTCTL_ADAPTADOR:-}" ]]; then printf 'select %s\n' "${BTCTL_ADAPTADOR}"; fi
-        printf '%s\n' "$*"; sleep "${espera}"; printf 'quit\n'
+        printf '%s\n' "$*"
+        for _ in $(seq "${espera}"); do
+            sleep 1
+            [[ "$(_dbus_device_prop "${BTCTL_OBJ:-}" "${BTCTL_ATE:-}")" != "true" ]] || break
+        done
+        printf 'quit\n'
     } \
         | command timeout "$((espera + 10))" bluetoothctl >/dev/null 2>&1
 }
@@ -194,8 +211,10 @@ vigia_sdp_cache() {
         _diario "forçou o SDP por Connect()" "conectado, sem registro SDP e sem hidraw" \
             "{\"sdp\": false}" null "\"controle\": $(_json_texto "${MAC}")"
         for TENTATIVA in 1 2 3 4 5 6; do
-            busctl call org.bluez "${OBJ}" org.bluez.Device1 Connect --auto-start=no >/dev/null 2>&1 || true
+            busctl --timeout=4 call org.bluez "${OBJ}" org.bluez.Device1 Connect --auto-start=no >/dev/null 2>&1 || true
+            _soltar_a_trava
             sleep 2
+            _retomar_a_trava || exit 0
             if grep -q '^\[ServiceRecords\]' "${CACHE}" 2>/dev/null; then
                 log "SDP de ${MAC} resolvido na tentativa ${TENTATIVA} — [ServiceRecords] gravado; o HID sobe sozinho"
                 break
@@ -206,6 +225,7 @@ vigia_sdp_cache() {
             }
         done
         if ! grep -q '^\[ServiceRecords\]' "${CACHE}" 2>/dev/null; then
+            _soltar_a_trava
             if ! command -v sdptool >/dev/null 2>&1; then
                 log "SDP de ${MAC} não resolveu em 6 tentativas e NÃO SEI dizer qual das duas causas é: o browse direto exigia o 'sdptool', depreciado pelo BlueZ e ausente nesta máquina (pacote bluez-deprecated / bluez-deprecated-tools), e nenhuma ferramenta viva o substitui. Instale-o para a vigia voltar a distinguir 'direção da conexão' de 'controle travado'. Enquanto isso: se o próximo tick também não resolver, trate como controle travado — reset de hardware do controle (furinho atrás, ~5 s com um clipe)"
             elif ! timeout 20 sdptool browse "${MAC}" >/dev/null 2>&1; then
@@ -213,6 +233,7 @@ vigia_sdp_cache() {
             else
                 log "SDP de ${MAC} não resolveu em 6 tentativas mas o device responde ao browse direto — o doctor aponta; último recurso é bluetoothctl remove ${MAC} + re-parear"
             fi
+            _retomar_a_trava || exit 0
         fi
     done < <(find "${BT_STORAGE}" -mindepth 3 -maxdepth 3 -type f -name info 2>/dev/null | sort)
     _dizer_os_adaptadores_ausentes "${AUSENTES}"
@@ -378,8 +399,8 @@ while IFS= read -r OBJ; do
         fi
         : > "${STAMP}"
         log "device conectado com bond TEMPORÁRIO (${MAC}: Paired=${PAIRED}, Bonded=false) — tentando promover via Pair() explícito"
-        BTCTL_ADAPTADOR="${ENDERECO_DO_ADAPTADOR}" _btctl_lento 25 pair "${MAC}" || true
-        BTCTL_ADAPTADOR="${ENDERECO_DO_ADAPTADOR}" _btctl_lento 5 trust "${MAC}" || true
+        BTCTL_ADAPTADOR="${ENDERECO_DO_ADAPTADOR}" BTCTL_OBJ="${OBJ}" BTCTL_ATE=Bonded _btctl_lento 25 pair "${MAC}" || true
+        BTCTL_ADAPTADOR="${ENDERECO_DO_ADAPTADOR}" BTCTL_OBJ="${OBJ}" BTCTL_ATE=Trusted _btctl_lento 5 trust "${MAC}" || true
         BONDED2="$(_dbus_device_prop "${OBJ}" Bonded)"
         _diario "promoveu o bond temporário" "conectado com Paired e sem Bonded: o bond evaporaria no desligar" \
             "{\"bonded\": false}" "{\"bonded\": $([[ "${BONDED2}" == "true" ]] && echo true || echo false)}" \
