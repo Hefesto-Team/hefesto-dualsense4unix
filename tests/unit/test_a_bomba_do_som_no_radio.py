@@ -167,6 +167,26 @@ class TestOGravadorNaoCaiNaFontePadrao:
         )
 
 
+    @pytest.mark.parametrize("pipewire", [True, False])
+    def test_o_gravador_da_ponte_nunca_troca_a_fonte_que_sumiu_pela_saida_padrao(
+        self, monkeypatch: pytest.MonkeyPatch, pipewire: bool
+    ) -> None:
+        monkeypatch.setattr(af.shutil, "which", lambda nome: f"/usr/bin/{nome}")
+        monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda: pipewire)
+        monkeypatch.setattr(af, "serial_do_no", lambda _no: 41)
+        pedidos: list[list[str]] = []
+
+        def _lancar(argv: list[str]) -> None:
+            pedidos.append(argv)
+            raise OSError("o ensaio só quer o pedido")
+
+        af.fonte_do_monitor_do_no("hefesto_som_0000ab", uniq="aa:bb:cc:00:00:01", abrir=_lancar)
+        [argv] = pedidos
+        assert argv[0] == ("pw-record" if pipewire else "parec")
+        pedido = " ".join(argv).replace("--property=", "").split()
+        assert {"node.dont-fallback=true", "node.dont-reconnect=true"} <= set(pedido)
+
+
 class TestORitmoImpedeAInundacao:
     def test_cada_quadro_tem_prazo_e_o_prazo_nao_deriva(self) -> None:
         agora = {"t": 0.0}

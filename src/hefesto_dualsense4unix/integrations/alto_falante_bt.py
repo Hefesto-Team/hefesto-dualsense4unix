@@ -1155,6 +1155,7 @@ def argv_do_gravador(
 ) -> list[str]:
     if not fonte:
         return []
+    propriedades = tuple(dict.fromkeys((*RECUO_PROIBIDO_DO_OUVIDO, *propriedades)))
     for binario, modelo in GRAVADORES_DO_MONITOR:
         if shutil.which(binario) is None:
             continue
