@@ -4,7 +4,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
-## [0.9.5.5] — 2026-12-12
+## [0.9.5.6] — 2026-12-12
 
 Esta versão traz uma tela nova em todas as abas, a navegação do computador pelo controle e o controle segurado com uma mão só.
 As extensões ganharam vitrine, permissões lidas por inteiro e volta à versão anterior.
@@ -38,7 +38,7 @@ A instalação foi provada em Arch, Debian, Fedora, openSUSE Tumbleweed e Pop!_O
 - O controle virtual pelo cabo descarta a entrada atrasada em vez de acumular, e o jogo responde na hora (contribuição de Haktakai).
 - Na aba Jogar, o botão da rota do alto-falante acende sempre a rota que o controle está usando.
 - A janela de Atualizações e o ícone da bandeja funcionam no Python 3.10.
-- O pacote do Nix volta a compilar.
+- O pacote do Nix volta a compilar, e o do Fedora instala no 44 e no 45.
 - O diagnóstico deixa de acusar o broker quando ele recusa, como deve, um pedido de outra conta do computador.
 
 ## [0.9.5.4] — 2026-11-16

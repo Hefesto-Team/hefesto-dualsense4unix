@@ -4,7 +4,7 @@
 
 Name:           %{pypi_name}
 Epoch:          1
-Version:        0.9.5.5
+Version:        0.9.5.6
 Release:        1%{?dist}
 Summary:        Linux adaptive trigger daemon for the PS5 DualSense controller
 
@@ -38,7 +38,6 @@ Requires:       python3-textual
 Requires:       python3-rich
 Requires:       python3-evdev
 Requires:       python3-xlib
-Requires:       python3-structlog
 Requires:       python3-platformdirs
 Requires:       python3-filelock
 Requires:       python3-pyyaml
@@ -80,21 +79,22 @@ Recommended optional packages:
 %build
 bash scripts/i18n_compile.sh
 
-python3 -m build --wheel --no-isolation
+%{__python3} -m build --wheel --no-isolation
 
 %install
-python3 -m installer --destdir=%{buildroot} \
+%{__python3} -m installer --destdir=%{buildroot} \
     --prefix=%{_prefix} \
     dist/*.whl
 
-pip3 install --root=%{buildroot} \
+%{__python3} -m pip install --root=%{buildroot} \
     --prefix=%{_prefix} \
     --no-deps \
     --no-build-isolation \
     --no-compile \
     "pydualsense>=0.7.5" \
     "hidapi-usb>=0.3.2,<0.4.0" \
-    "python-uinput>=0.11"
+    "python-uinput>=0.11" \
+    "structlog>=23.0"
 
 bash scripts/atalho_do_pacote.sh packaging/hefesto-dualsense4unix.desktop \
     %{buildroot}%{_datadir}/applications/%{app_id}.desktop \
@@ -384,6 +384,8 @@ fi
 %{python3_sitelib}/pydualsense-*.dist-info/
 %pycached %{python3_sitelib}/hidapi.py
 %{python3_sitelib}/hidapi_usb-*.dist-info/
+%{python3_sitelib}/structlog/
+%{python3_sitelib}/structlog-*.dist-info/
 %{python3_sitearch}/uinput/
 %{python3_sitearch}/_libsuinput*.so
 %{python3_sitearch}/python_uinput-*.dist-info/
@@ -468,7 +470,7 @@ fi
 %{_datadir}/%{app_id}/docs/
 
 %changelog
-* Sat Dec 12 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.5-1
+* Sat Dec 12 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.6-1
 - Os Primeiros passos abrem a aba Jogar até as entradas USB serem medidas, e aceitam qualquer controle da Sony.
 - O PS + Triângulo trava e destrava a navegação, e todo controle move o mesmo cursor, rola e clica.
 - A janela Acessibilidade joga com uma mão: acorde, toque, clique preso, clique automático e aceleração pela força. O PS segurado por 2 segundos é a saída de emergência.
