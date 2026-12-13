@@ -2,14 +2,12 @@ from __future__ import annotations
 
 import fcntl
 import os
-import threading
 from types import SimpleNamespace
-from typing import Any, ClassVar
+from typing import Any
 
 import pytest
 from pydualsense.event_system import Event
 
-from hefesto_dualsense4unix.core import backend_pydualsense as backend_mod
 from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController
 from hefesto_dualsense4unix.core.ds_output_report import bt_crc32
 
@@ -19,14 +17,13 @@ _HIDIOCSFEATURE_47 = (3 << 30) | (47 << 16) | (ord("H") << 8) | 0x06
 
 
 class _Handle:
-    dpad_up: Event
 
     def __init__(self, path: bytes, *, radio: bool = True) -> None:
         self._pinned_path = path
         self.conType = SimpleNamespace(name="BT" if radio else "USB")
         self.ps_pressed = Event()
-        for nome in backend_mod._OS_OUTROS_BOTOES:
-            setattr(self, nome, Event())
+        self.dpad_up = Event()
+        self.r2_changed = Event()
 
 
 def _backend() -> PyDualSenseController:
@@ -139,47 +136,6 @@ def test_o_hidraw_que_recusa_devolve_falso(
     assert inst.desligar_o_controle(_uniq(WHITE)) is False
 
 
-class _Prazo:
-    criados: ClassVar[list[_Prazo]] = []
-
-    def __init__(self, segundos: float, alvo: Any) -> None:
-        self.segundos = segundos
-        self.alvo = alvo
-        self.daemon = False
-        self.iniciado = False
-        self.cancelado = False
-        _Prazo.criados.append(self)
-
-    def start(self) -> None:
-        self.iniciado = True
-
-    def cancel(self) -> None:
-        self.cancelado = True
-
-    def vencer(self) -> None:
-        if not self.cancelado:
-            self.alvo()
-
-
-@pytest.fixture()
-def prazos(monkeypatch: pytest.MonkeyPatch) -> list[_Prazo]:
-    _Prazo.criados = []
-    monkeypatch.setattr(backend_mod, "_TEMPORIZADOR_DO_PS", _Prazo)
-    return _Prazo.criados
-
-
-@pytest.fixture()
-def desligados(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    pedidos: list[str] = []
-
-    def _desligar(self: PyDualSenseController, uniq: str) -> bool:
-        pedidos.append(uniq)
-        return True
-
-    monkeypatch.setattr(PyDualSenseController, "desligar_o_controle", _desligar)
-    return pedidos
-
-
 def _connect(
     inst: PyDualSenseController, monkeypatch: pytest.MonkeyPatch, handles: dict[str, _Handle]
 ) -> None:
@@ -202,111 +158,21 @@ def _connect(
     inst.connect()
 
 
-def test_segurar_o_ps_por_10_s_desliga_so_aquele_controle(
-    monkeypatch: pytest.MonkeyPatch, prazos: list[_Prazo], desligados: list[str]
-) -> None:
-    azul, branco = _Handle(b"/dev/hidraw-falso-3"), _Handle(b"/dev/hidraw-falso-5")
-    inst = _backend()
-    _connect(inst, monkeypatch, {STARLIGHT_BLUE: azul, WHITE: branco})
-
-    branco.ps_pressed(True)
-
-    (prazo,) = prazos
-    assert prazo.segundos == 10.0 and prazo.iniciado and prazo.daemon
-    prazo.vencer()
-    assert desligados == [_uniq(WHITE)]
-
-
-def test_soltar_o_ps_antes_dos_10_s_cancela(
-    monkeypatch: pytest.MonkeyPatch, prazos: list[_Prazo], desligados: list[str]
-) -> None:
-    branco = _Handle(b"/dev/hidraw-falso-5")
-    inst = _backend()
-    _connect(inst, monkeypatch, {WHITE: branco})
-
-    branco.ps_pressed(True)
-    branco.ps_pressed(False)
-
-    (prazo,) = prazos
-    assert prazo.cancelado
-    prazo.vencer()
-    assert desligados == []
-
-
-def test_o_ps_com_outro_botao_e_combo_e_nao_desliga(
-    monkeypatch: pytest.MonkeyPatch, prazos: list[_Prazo], desligados: list[str]
-) -> None:
-    branco = _Handle(b"/dev/hidraw-falso-5")
-    inst = _backend()
-    _connect(inst, monkeypatch, {WHITE: branco})
-
-    branco.ps_pressed(True)
-    branco.dpad_up(True)
-    branco.dpad_up(False)
-
-    (prazo,) = prazos
-    assert prazo.cancelado
-    prazo.vencer()
-    assert desligados == []
-
-
-@pytest.mark.parametrize("gatilho", ["r2_changed", "l2_changed"])
-def test_o_ps_com_o_gatilho_dos_acessorios_segurado_nao_desliga(
+def test_o_servico_nao_fica_na_borda_do_ps_de_handle_nenhum(
     monkeypatch: pytest.MonkeyPatch,
-    prazos: list[_Prazo],
-    desligados: list[str],
-    gatilho: str,
 ) -> None:
-    branco = _Handle(b"/dev/hidraw-falso-5")
+    mesa = {
+        STARLIGHT_BLUE: _Handle(b"/dev/hidraw-falso-3"),
+        WHITE: _Handle(b"/dev/hidraw-falso-5"),
+        "AA:BB:CC:00:00:03": _Handle(b"/dev/hidraw-falso-7", radio=False),
+        "AA:BB:CC:00:00:04": _Handle(b"/dev/hidraw-falso-9", radio=False),
+    }
     inst = _backend()
-    _connect(inst, monkeypatch, {WHITE: branco})
+    _connect(inst, monkeypatch, mesa)
 
-    branco.ps_pressed(True)
-    getattr(branco, gatilho)(True)
-
-    (prazo,) = prazos
-    assert prazo.cancelado
-    prazo.vencer()
-    assert desligados == []
-
-
-def test_a_readocao_do_mesmo_handle_nao_assina_de_novo(
-    monkeypatch: pytest.MonkeyPatch, prazos: list[_Prazo], desligados: list[str]
-) -> None:
-    branco = _Handle(b"/dev/hidraw-falso-5")
-    inst = _backend()
-    backend_mod._vigiar_o_ps_segurado(inst, WHITE, branco)
-    backend_mod._vigiar_o_ps_segurado(inst, WHITE, branco)
-
-    assert len(branco.ps_pressed._event_handler) == 1
-
-
-def test_o_controle_que_caiu_no_meio_nao_herda_o_gesto(
-    prazos: list[_Prazo], desligados: list[str]
-) -> None:
-    velho, novo = _Handle(b"/dev/hidraw-falso-5"), _Handle(b"/dev/hidraw-falso-6")
-    inst = _mesa(**{WHITE: velho})
-    backend_mod._vigiar_o_ps_segurado(inst, WHITE, velho)
-
-    velho.ps_pressed(True)
-    inst._handles = {WHITE: novo}
-    prazos[0].vencer()
-
-    assert desligados == []
-
-
-def test_o_prazo_de_verdade_dispara_fora_da_thread_de_report(
-    monkeypatch: pytest.MonkeyPatch, desligados: list[str]
-) -> None:
-    monkeypatch.setattr(backend_mod, "SEGUNDOS_DO_PS_QUE_DESLIGA", 0.05)
-    branco = _Handle(b"/dev/hidraw-falso-5")
-    inst = _mesa(**{WHITE: branco})
-    backend_mod._vigiar_o_ps_segurado(inst, WHITE, branco)
-
-    branco.ps_pressed(True)
-    for _ in range(100):
-        if desligados:
-            break
-        threading.Event().wait(0.01)
-
-    assert desligados == [_uniq(WHITE)]
+    assert set(inst._handles) == set(mesa)
+    for handle in mesa.values():
+        assert handle.ps_pressed.available
+        assert handle.ps_pressed._event_handler == []
+        assert handle.dpad_up._event_handler == []
+        assert handle.r2_changed._event_handler == []

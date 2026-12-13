@@ -2571,7 +2571,6 @@ class PyDualSenseController(IController):
         for key, handle in new_handles:
             with contextlib.suppress(Exception):
                 self.assumir_volume_padrao_na_adocao(key, handle)
-            _vigiar_o_ps_segurado(self, key, handle)
             self._conhecer_o_firmware(key, handle)
             self._reaplicar_com_as_intensidades(key, handle)
         self.reassert_resolved_outputs()
@@ -5892,16 +5891,6 @@ _FEATURE_DO_RADIO_ID = 0x08
 _FEATURE_DO_RADIO_TAMANHO = 47
 _DESLIGAR_O_RADIO = 0x02
 
-SEGUNDOS_DO_PS_QUE_DESLIGA: float = 10.0
-_TEMPORIZADOR_DO_PS: Callable[..., Any] = threading.Timer
-
-_OS_OUTROS_BOTOES = (
-    "triangle_pressed", "circle_pressed", "cross_pressed", "square_pressed",
-    "dpad_up", "dpad_down", "dpad_left", "dpad_right", "r1_changed", "r2_changed", "r3_changed",
-    "l1_changed", "l2_changed", "l3_changed", "touch_pressed", "microphone_pressed",
-    "share_pressed", "option_pressed", "l4_changed", "l5_changed", "r4_changed", "r5_changed",
-)
-
 
 def pedido_de_desligar() -> bytes:
     from hefesto_dualsense4unix.integrations.cor_do_plastico import envelope_de_radio
@@ -5922,58 +5911,6 @@ def _write_feature_via_hidraw(
         return int(fcntl.ioctl(fd, request, buf, True))
     finally:
         os.close(fd)
-
-
-class _VigiaDoPs:
-    def __init__(self, controle: PyDualSenseController, key: str, handle: Any) -> None:
-        self._controle = controle
-        self._key = key
-        self._handle = handle
-        self._lock = threading.Lock()
-        self._prazo: Any = None
-
-    def borda(self, apertado: object) -> None:
-        with self._lock:
-            if self._prazo is not None:
-                self._prazo.cancel()
-                self._prazo = None
-            if apertado:
-                prazo = _TEMPORIZADOR_DO_PS(SEGUNDOS_DO_PS_QUE_DESLIGA, self._disparar)
-                prazo.daemon = True
-                prazo.start()
-                self._prazo = prazo
-
-    def outro_botao(self, apertado: object) -> None:
-        if apertado:
-            with self._lock:
-                if self._prazo is not None:
-                    self._prazo.cancel()
-                    self._prazo = None
-
-    def _disparar(self) -> None:
-        with self._lock:
-            self._prazo = None
-        uniq = PyDualSenseController._key_to_uniq(self._key)
-        with self._controle._io_lock:
-            vivo = self._controle._handles.get(self._key) is self._handle
-        if not vivo or uniq is None:
-            logger.info("controle_desligar_pelo_ps_sem_alvo", vivo=vivo)
-            return
-        logger.info("controle_desligar_pelo_ps", uniq=_endereco_mascarado(uniq))
-        self._controle.desligar_o_controle(uniq)
-
-
-def _vigiar_o_ps_segurado(controle: PyDualSenseController, key: str, handle: Any) -> None:
-    evento: Any = getattr(handle, "ps_pressed", None)
-    if not getattr(evento, "available", False) or getattr(handle, "_vigia_do_ps", None):
-        return
-    vigia = _VigiaDoPs(controle, key, handle)
-    handle._vigia_do_ps = vigia
-    evento += vigia.borda
-    for nome in _OS_OUTROS_BOTOES:
-        outro: Any = getattr(handle, nome, None)
-        if getattr(outro, "available", False):
-            outro += vigia.outro_botao
 
 
 def microfone_chega_sem_ponte(transporte: object) -> bool:
