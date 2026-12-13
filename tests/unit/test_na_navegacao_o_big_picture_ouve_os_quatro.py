@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import inspect
 import sys
 import time
 import types
+from collections.abc import Iterator
 from typing import Any, Literal
 from unittest.mock import MagicMock
 
@@ -57,6 +59,12 @@ class _Uinput(types.ModuleType):
                 pass
 
         return _Dev()
+
+
+@pytest.fixture(autouse=True)
+def _o_daemon_de_cada_caso_sai_com_ele() -> Iterator[None]:
+    yield
+    gc.collect()
 
 
 @pytest.fixture

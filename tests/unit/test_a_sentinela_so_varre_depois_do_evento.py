@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import gc
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -258,3 +260,15 @@ def test_um_open_de_verdade_chega_aos_tres_fregueses(tmp_path: Path) -> None:
     for i in range(3, 6):
         rodada(float(i))
     assert contas == {"sentinela": 2, "vigia": 2, "memoria": 2}
+
+
+def test_o_vigia_que_sai_fecha_o_proprio_olhar(tmp_path: Path) -> None:
+    no = tmp_path / "hidraw0"
+    no.write_text("")
+    vigia = VigiaDosNos()
+    vigia.mexeram({no.stat().st_ino: str(no)})
+    fd = vigia._fd
+    assert "inotify" in os.readlink(f"/proc/self/fd/{fd}")
+    del vigia
+    gc.collect()
+    assert not os.path.lexists(f"/proc/self/fd/{fd}")
