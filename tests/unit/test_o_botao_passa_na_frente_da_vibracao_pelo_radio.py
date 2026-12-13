@@ -176,3 +176,40 @@ def test_na_conexao_so_o_dualsense_sai_da_economia(
         env=ambiente, check=True, timeout=30,
     )
     assert _pedidos(tmp_path) == ([f"lp {mac} RSWITCH"] if pede else [])
+
+
+def test_a_regra_do_udev_pede_fora_da_cerca_que_barra_o_bluetooth(tmp_path: Path) -> None:
+    mac = CONTROLE_1.upper()
+    ambiente = {
+        **_fakes(tmp_path, "", mac),
+        "HID_ID": "0005:0000054C:00000CE6",
+        "HID_NAME": "Controle da sala",
+        "DEVPATH": "/devices/virtual/misc/uhid/0005:054C:0CE6.0006",
+        "NA_CERCA": "1",
+    }
+    pasta = Path(ambiente["PATH"].split(":")[0])
+    hcitool = pasta / "hcitool"
+    hcitool.write_text(
+        hcitool.read_text(encoding="utf-8").replace(
+            "\n", '\n[[ -n "${NA_CERCA:-}" ]] && { echo "Not connected." >&2; exit 1; }\n', 1
+        ),
+        encoding="utf-8",
+    )
+    gerente = pasta / "systemd-run"
+    gerente.write_text(
+        """#!/usr/bin/env bash
+unset NA_CERCA HID_ID HID_NAME DEVPATH
+while [[ "$1" == --* ]]; do
+    [[ "$1" == --setenv=* ]] && export "${1#--setenv=}"
+    shift
+done
+exec "$@"
+""",
+        encoding="utf-8",
+    )
+    gerente.chmod(0o755)
+    subprocess.run(
+        ["bash", str(RAIZ / "scripts" / "bt_nosniff_now.sh"), mac],
+        env=ambiente, check=True, timeout=30,
+    )
+    assert _pedidos(tmp_path) == [f"lp {mac} RSWITCH"]
