@@ -181,6 +181,7 @@ _O_QUE_DEIXA: dict[str, str] = {
     "tema": "Trocar as cores da interface e o lado dos botões da janela.",
     "aparelhos": "Abrir aparelhos ligados ao computador.",
     "jogos": "Ler as pastas dos jogos instalados na Steam, sem mudar nada.",
+    "gesto": "Receber o aperto de um gesto do PS escolhido na aba Navegação.",
 }
 
 BOTOES_DO_POR_BOTAO = (
@@ -196,6 +197,36 @@ ACOES_DA_JANELA = 8
 ACOES_DO_APARELHO = 6
 ACAO_DE_LIGAR = "ligar"
 MODOS_DO_LIVRE = ("soltar", "segurar", "repetir")
+BOTOES_DO_BOTAO_ACAO = 12
+ACOES_DA_EXTENSAO = 4
+ENTRADAS_DO_ROTULO = 3
+CHIPS_DA_ESCOLHA = 4
+PAPEIS_DA_CURVA = ("inicio", "teto", "tempo", "curso")
+LETRAS_DO_CHIP = 16
+PALAVRAS_DA_MAO = ("Direita", "Esquerda")
+APERTO_LONGO = "Aperto longo"
+APERTO_CURTO = "Aperto curto"
+GESTOS_DO_ATALHO = (APERTO_LONGO, APERTO_CURTO)
+
+
+def botao_do_atalho(botao: object) -> bool:
+    from hefesto_dualsense4unix.core import acoes_de_botao as ab
+
+    return isinstance(botao, str) and botao in ab.BOTOES and botao not in (
+        ab.EIXO_ESQUERDO, ab.EIXO_DIREITO)
+
+
+TIPOS_QUE_A_LISTA_MOSTRA = ("ligado", "escolha", "cor", "deslizante", "numero", "endereco")
+
+
+def acao_do_botao_acao(opcao: Any, token: object) -> bool:
+    from hefesto_dualsense4unix.core import acessivel
+
+    if not isinstance(token, str):
+        return False
+    if any(token in lista for _g, lista in acessivel.acoes_da_grade(opcao.acoes_da_extensao)):
+        return True
+    return bool(opcao.outra_tecla) and token.startswith("KEY_") and acessivel.acao_aceita(token)
 
 
 def forma_valida(nome: object, passos: object) -> bool:
@@ -239,7 +270,25 @@ def endereco_valido(texto: str) -> tuple[str, int] | None:
     return (host, int(porta)) if _NOME_DE_HOST.match(host) else None
 
 
-CHAVE_DE_JOGO = re.compile(r"^steam_app_[0-9]{1,12}\Z")
+PREFIXO_DO_JOGO = "jogo:"
+LOJA_DA_STEAM = "steam"
+CHAVE_DE_JOGO = re.compile(
+    r"^(?:steam_app_[0-9]{1,12}"
+    r"|jogo:(?P<mod>[a-z0-9][a-z0-9_-]{0,31}):[A-Za-z0-9][A-Za-z0-9._-]{0,119})\Z")
+
+
+def chave_do_jogo(mod_id: str, chave: str) -> str:
+    alvo = f"{PREFIXO_DO_JOGO}{mod_id}:{chave}"
+    achado = CHAVE_DE_JOGO.match(alvo)
+    return alvo if achado and achado.group("mod") == mod_id else ""
+
+
+def loja_da_chave(chave: str | None) -> str | None:
+    achado = CHAVE_DE_JOGO.match(chave) if isinstance(chave, str) else None
+    if achado is None:
+        return None
+    return achado.group("mod") or LOJA_DA_STEAM
+
 
 _SPDX = re.compile(r"^[A-Za-z0-9.+-]+(?: (?:AND|OR|WITH) [A-Za-z0-9.+-]+)*\Z")
 _CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*([0-9]{1,6})\Z")
@@ -345,7 +394,14 @@ def permissao_valida(palavra: str) -> bool:
     return palavra in _O_QUE_DEIXA
 
 
-def o_que_a_permissao_deixa(palavra: str) -> str:
+FRASE_DO_ESTADO_SEM_APARELHO = "Mostrar na janela o que a extensão faz agora."
+
+
+def o_que_a_permissao_deixa(palavra: str, manifesto: Manifesto | None = None) -> str:
+    de_aparelho = {"conexoes", "aparelhos"}  # (noqa-acento)
+    if palavra == "publicar:acessorios.estado" and manifesto is not None and not (
+            manifesto.aparelhos or de_aparelho & set(manifesto.agora)):
+        return FRASE_DO_ESTADO_SEM_APARELHO
     if palavra.startswith(PREFIXO_DO_APARELHO):
         classe, _, vid_pid = palavra.removeprefix(PREFIXO_DO_APARELHO).partition(":")
         return f"Abrir o aparelho {classe} {vid_pid}."
@@ -493,11 +549,11 @@ class Opcao(BaseModel):
     rotulo: Texto = Field(min_length=1, max_length=60)
     tipo: Literal[
         "escolha", "ligado", "numero", "cor", "deslizante", "jogos", "css", "endereco", "por_botao",
-        "livre", "importar", "memoria",
+        "livre", "importar", "memoria", "botao_acao", "atalho", "alvo", "curva",
     ]
     escolhas: list[str] = Field(default_factory=list)
-    padrao: (str | bool | float | list[str] | dict[str, str] | dict[str, list[list[float]]]
-             | None) = None
+    padrao: (str | bool | float | list[str] | dict[str, str] | dict[str, dict[str, str]]
+             | dict[str, str | list[str]] | dict[str, list[list[float]]] | None) = None
     formas: dict[str, list[list[float]]] = Field(default_factory=dict)
     botoes: list[str] = Field(default_factory=list)
     minimo: float | None = None
@@ -517,6 +573,39 @@ class Opcao(BaseModel):
                    "microfone"] | None = None
     marca: str | None = Field(default=None, min_length=1, max_length=12)
     desligada: str | None = Field(default=None, min_length=1, max_length=FRASE_DA_ABA_DESLIGADA)
+    acoes_da_extensao: list[str] = Field(default_factory=list, max_length=ACOES_DA_EXTENSAO)
+    outra_tecla: bool = False
+    conjuntos: str | None = None
+    da_chave: str | None = None
+    entradas: list[str] = Field(default_factory=list)
+    entradas_juntas: bool = False
+    forma: Literal["chips"] | None = None
+    gestos: list[str] = Field(default_factory=list)
+    so_o_longo: list[str] = Field(default_factory=list)
+    so_os_marcados: bool = False
+    mostra: str | None = None
+    teto: str | None = None
+    nunca_acima_de: str | None = None
+    nunca_abaixo_de: str | None = None
+    mostra_o_maximo: bool = False
+    eixo: str | None = None
+    inicio: str | None = None
+    tempo: str | None = None
+    curso: str | None = None
+    ritmos: dict[str, dict[str, float]] = Field(default_factory=dict)
+    _conjuntos: tuple[str, ...] = ()
+
+    @model_validator(mode="before")
+    @classmethod
+    def _os_conjuntos_da_curva_sao_os_ritmos(cls, bruto: Any) -> Any:
+        if isinstance(bruto, dict) and bruto.get("tipo") == "curva" and "conjuntos" in bruto:
+            bruto = {k: v for k, v in bruto.items() if k != "conjuntos"} | {
+                "ritmos": bruto["conjuntos"]}
+        return bruto
+
+    @property
+    def escolhas_dos_conjuntos(self) -> tuple[str, ...]:
+        return self._conjuntos
 
     @field_validator("id")
     @classmethod
@@ -560,6 +649,8 @@ class Opcao(BaseModel):
             raise ValueError(f"a opção {self.id} não é deslizante e declara unidade ou zero")
         elif self.degraus is not None:
             raise ValueError(f"a opção {self.id} não é deslizante e declara degraus")
+        elif self.nunca_acima_de or self.nunca_abaixo_de or self.mostra_o_maximo:
+            raise ValueError(f"a opção {self.id} não é deslizante e declara o par ou o máximo")
         if self.tipo == "memoria" and self.padrao is not None:
             raise ValueError(f"a opção {self.id} é a memória do jogo em cena e não tem padrão")
         if self.desligada is not None and self.tipo != "ligado":
@@ -573,8 +664,28 @@ class Opcao(BaseModel):
             raise ValueError(f"a opção {self.id} não é de jogos e o padrão é uma lista")
         if self.tipo == "por_botao":
             self._conferir_o_por_botao()
+        elif self.tipo == "botao_acao":
+            self._conferir_o_botao_acao()
+        elif self.tipo == "atalho":
+            self._conferir_o_atalho()
         elif self.formas or self.botoes or (isinstance(self.padrao, dict) and self.tipo != "livre"):
             raise ValueError(f"a opção {self.id} não é por_botao e declara formas ou botões")
+        if self.tipo != "botao_acao" and (self.acoes_da_extensao or self.outra_tecla
+                                          or self.conjuntos or self.da_chave):
+            raise ValueError(f"a opção {self.id} não é botao_acao e declara ações ou conjuntos")
+        self._conferir_as_entradas_e_a_forma()
+        if self.tipo != "atalho" and (self.gestos or self.so_o_longo):
+            raise ValueError(f"a opção {self.id} não é atalho e declara gestos")
+        if self.tipo != "jogos" and (self.so_os_marcados or self.mostra):
+            raise ValueError(f"a opção {self.id} não é de jogos e declara a lista dos marcados")
+        if (self.tipo in ("alvo", "curva")) != (self.teto is not None):
+            raise ValueError(f"a opção {self.id}: o teto é do alvo e da curva, que o declaram")
+        if self.tipo == "curva":
+            self._conferir_a_curva()
+        elif self.eixo or self.inicio or self.tempo or self.curso or self.ritmos:
+            raise ValueError(f"a opção {self.id} não é curva e declara o eixo ou os ritmos")
+        if self.tipo == "alvo" and (self.grupo or self.padrao is not None or self.escolhas):
+            raise ValueError(f"o alvo {self.id} mora na faixa de baixo, sem grupo nem valor")
         if self.aparece_com is not None:
             self._conferir_o_aparece_com()
         if self.tipo == "livre":
@@ -603,6 +714,90 @@ class Opcao(BaseModel):
             b not in self.botoes_da_janela or f not in self.formas for b, f in self.padrao.items()
         ):
             raise ValueError(f"o padrão do por_botao {self.id} é {{botão: forma declarada}}")
+
+    def _conferir_o_botao_acao(self) -> None:
+        from hefesto_dualsense4unix.core import acessivel
+
+        if self.formas or self.escolhas:
+            raise ValueError(f"o botao_acao {self.id} não declara formas nem escolhas")
+        if not 1 <= len(self.botoes) <= BOTOES_DO_BOTAO_ACAO or len(set(self.botoes)) != len(
+                self.botoes) or any(b not in acessivel.BOTOES_DO_MAPA for b in self.botoes):
+            raise ValueError(f"o botao_acao {self.id} lista de 1 a {BOTOES_DO_BOTAO_ACAO} botões "
+                             "do mapa, sem repetir, sem os analógicos e sem o PS")
+        fora = [t for t in self.acoes_da_extensao if t not in acessivel.ACOES]
+        if fora or len(set(self.acoes_da_extensao)) != len(self.acoes_da_extensao):
+            raise ValueError(f"o botao_acao {self.id} traz ação fora da lista fechada: "
+                             f"{(fora or self.acoes_da_extensao)[0]}")
+        if self.padrao is None:
+            return
+        mapas = (self.padrao.values() if self.conjuntos and isinstance(self.padrao, dict)
+                 else [self.padrao])
+        for mapa in mapas:
+            if not isinstance(mapa, dict):
+                raise ValueError(f"o padrão do botao_acao {self.id} é "
+                                 + ("{conjunto: {botão: ação}}" if self.conjuntos
+                                    else "{botão: ação}"))
+            for botao, token in mapa.items():
+                if botao not in self.botoes:
+                    raise ValueError(f"o padrão do botao_acao {self.id} cita o botão {botao}, "
+                                     "que a opção não lista")
+                if not acao_do_botao_acao(self, token):
+                    raise ValueError(f"o padrão do botao_acao {self.id} cita {token}, fora da "
+                                     "lista fechada")
+
+    def _conferir_a_curva(self) -> None:
+        if not (self.eixo and self.inicio and self.tempo and self.curso):
+            raise ValueError(f"a curva {self.id} declara o eixo, o inicio, o tempo e o curso")
+        if self.padrao is not None or self.escolhas or self.formas or self.botoes:
+            raise ValueError(f"a curva {self.id} não guarda valor: sem padrão nem escolhas")
+        if len(self.ritmos) > CHIPS_DA_ESCOLHA or any(
+                not 1 <= len(n) <= LETRAS_DO_CHIP for n in self.ritmos):
+            raise ValueError(f"a curva {self.id} tem até {CHIPS_DA_ESCOLHA} ritmos de até "
+                             f"{LETRAS_DO_CHIP} letras")
+
+    def _conferir_o_atalho(self) -> None:
+        from hefesto_dualsense4unix.core import acoes_de_botao as ab
+
+        if self.formas or self.escolhas or self.botoes:
+            raise ValueError(f"o atalho {self.id} não declara formas, escolhas nem botões")
+        if not 1 <= len(self.gestos) <= len(GESTOS_DO_ATALHO) or any(
+                g not in GESTOS_DO_ATALHO for g in self.gestos) or len(set(self.gestos)) != len(
+                self.gestos):
+            raise ValueError(f"o atalho {self.id} declara gestos de "
+                             + " e ".join(GESTOS_DO_ATALHO))
+        if any(b not in ab.BOTOES for b in self.so_o_longo):
+            raise ValueError(f"o atalho {self.id} cita em so_o_longo um botão que não existe")
+        if self.padrao is None:
+            return
+        botoes = self.padrao.get("botoes") if isinstance(self.padrao, dict) else None
+        gesto = self.padrao.get("gesto") if isinstance(self.padrao, dict) else None
+        if not isinstance(botoes, list) or len(botoes) != 1 or not botao_do_atalho(botoes[0]):
+            raise ValueError(f"o padrão do atalho {self.id} grava um botão do controle")
+        if gesto not in self.gestos:
+            raise ValueError(f"o padrão do atalho {self.id} pede um dos gestos declarados")
+        if gesto != APERTO_LONGO and botoes[0] in self.botoes_so_do_longo:
+            raise ValueError(f"o padrão do atalho {self.id}: o {botoes[0]} só aceita o "
+                             f"{APERTO_LONGO.lower()}")
+
+    @property
+    def botoes_so_do_longo(self) -> frozenset[str]:
+        return frozenset({*self.so_o_longo, "ps"})
+
+    def _conferir_as_entradas_e_a_forma(self) -> None:
+        from hefesto_dualsense4unix.core.acoes_de_botao import BOTOES
+
+        if self.entradas and (len(self.entradas) > ENTRADAS_DO_ROTULO
+                              or len(set(self.entradas)) != len(self.entradas)
+                              or any(b not in BOTOES for b in self.entradas)):
+            raise ValueError(f"a opção {self.id} pede de 1 a {ENTRADAS_DO_ROTULO} entradas, "
+                             "botões do controle sem repetir")
+        if self.entradas_juntas and len(self.entradas) < 2:
+            raise ValueError(f"a opção {self.id} junta entradas e não lista duas")
+        if self.forma is not None and (self.tipo != "escolha"
+                                       or len(self.escolhas) > CHIPS_DA_ESCOLHA
+                                       or any(len(e) > LETRAS_DO_CHIP for e in self.escolhas)):
+            raise ValueError(f"a opção {self.id} em chips é uma escolha de até "
+                             f"{CHIPS_DA_ESCOLHA} escolhas de até {LETRAS_DO_CHIP} letras")
 
     def _conferir_o_aparece_com(self) -> None:
         assert self.aparece_com is not None
@@ -639,6 +834,10 @@ class Opcao(BaseModel):
             raise ValueError(f"o deslizante {self.id} declara zero e o mínimo não é 0")
         if self.degraus is not None and self.unidade is not None:
             raise ValueError(f"o deslizante {self.id} declara degraus e unidade")
+        if self.id in (self.nunca_acima_de, self.nunca_abaixo_de):
+            raise ValueError(f"o deslizante {self.id} faz par consigo mesmo")
+        if self.nunca_acima_de and self.nunca_acima_de == self.nunca_abaixo_de:
+            raise ValueError(f"o deslizante {self.id} fica acima e abaixo do mesmo par")
 
     def _conferir_os_jogos(self) -> None:
         if self.padrao is None:
@@ -800,6 +999,26 @@ def texto_da_pagina(pasta: Path, pagina: Pagina) -> str:
         raise ManifestoRecusadoError("A página da extensão não é HTML em UTF-8.") from exc
     except OSError as exc:
         raise ManifestoRecusadoError("A página da extensão não pôde ser lida.") from exc
+
+ROTULO_DO_GESTO = 30
+_MARCACAO = frozenset("<>")
+
+
+class GestoDaExtensao(BaseModel):
+
+    model_config = ConfigDict(extra="forbid")
+
+    rotulo: Texto = Field(min_length=1, max_length=ROTULO_DO_GESTO)
+
+    @field_validator("rotulo")
+    @classmethod
+    def _curto_e_sem_marcacao(cls, valor: str) -> str:
+        if not valor.isprintable() or not valor.strip():
+            raise ValueError("gesto: o rótulo é uma linha de texto")
+        if _MARCACAO & set(valor):
+            raise ValueError("gesto: o rótulo não leva marcação (< ou >)")
+        return valor.strip()
+
 
 ROTULO_DO_MODO_DE_ABA = 20
 DICA_DO_MODO_DE_ABA = 120
@@ -1090,6 +1309,9 @@ class Manifesto(BaseModel):
     pagina: Pagina | None = None
     portas: Portas | None = None
     carregador: str | None = None
+    gesto: GestoDaExtensao | None = None
+    mao: str | None = None
+    agora_em: Literal["coluna", "faixa"] | None = None
 
     @field_validator("carregador")
     @classmethod
@@ -1228,13 +1450,114 @@ class Manifesto(BaseModel):
                 raise ValueError(f"aparelhos: {a.vid}:{a.pid} é da marca de um controle que o "
                                  "Hefesto gerencia, e nenhuma extensão o abre")
         self._conferir_as_acoes_e_o_livre()
+        self._conferir_o_gesto()
         self._conferir_a_chave()
         self._conferir_as_ligas()
         self._conferir_o_aparece_com()
         self._conferir_a_memoria()
         self._conferir_o_lado_e_as_opcoes_do_tema()
         self._conferir_a_opcao_do_css()
+        self._conferir_a_mao_e_os_botoes()
+        self._conferir_o_alvo()
+        self._conferir_os_pares()
+        self._conferir_as_curvas()
         return self
+
+    def _conferir_as_curvas(self) -> None:
+        por_id = {o.id: o for o in self.opcoes}
+        for curva in (o for o in self.opcoes if o.tipo == "curva"):
+            eixo = por_id.get(curva.eixo or "")
+            if eixo is None or eixo.tipo != "escolha" or len(eixo.escolhas) != 2:
+                raise ValueError(f"a curva {curva.id}: o eixo {curva.eixo!r} não é uma escolha "
+                                 "de duas daqui")
+            movidas = {p: por_id.get(getattr(curva, p) or "") for p in PAPEIS_DA_CURVA}
+            torta = next((p for p, o in movidas.items() if o is None or o.tipo != "deslizante"),
+                         None)
+            if torta is not None:
+                raise ValueError(f"a curva {curva.id}: o {torta} {getattr(curva, torta)!r} não é "
+                                 "um deslizante daqui")
+            if (curva.inicio, curva.teto) not in self.pares_dos_deslizantes:
+                raise ValueError(f"a curva {curva.id}: o inicio e o teto não são um par que não "
+                                 "se cruza (nunca_acima_de)")
+            ids = {getattr(curva, p): o for p, o in movidas.items()}
+            for nome, ritmo in curva.ritmos.items():
+                for ident, numero in ritmo.items():
+                    o = ids.get(ident)
+                    if o is None or o.minimo is None or o.maximo is None or not (
+                            o.minimo <= numero <= o.maximo):
+                        raise ValueError(f"a curva {curva.id}: o ritmo {nome!r} dá {numero:g} a "
+                                         f"{ident!r}, fora da faixa ou fora da curva")
+                if ritmo.get(curva.inicio or "", 0) > ritmo.get(curva.teto or "", float("inf")):
+                    raise ValueError(f"a curva {curva.id}: o ritmo {nome!r} cruza o par")
+
+    @property
+    def pares_dos_deslizantes(self) -> tuple[tuple[str, str], ...]:
+        pares = [(o.id, o.nunca_acima_de) for o in self.opcoes if o.nunca_acima_de]
+        pares += [(o.nunca_abaixo_de, o.id) for o in self.opcoes if o.nunca_abaixo_de]
+        return tuple(dict.fromkeys(pares))
+
+    def _conferir_os_pares(self) -> None:
+        por_id = {o.id: o for o in self.opcoes}
+        for opcao in self.opcoes:
+            for campo in ("nunca_acima_de", "nunca_abaixo_de"):
+                outro = getattr(opcao, campo)
+                if outro and getattr(por_id.get(outro), "tipo", None) != "deslizante":
+                    raise ValueError(f"o deslizante {opcao.id}: {campo} aponta para {outro!r}, "
+                                     "que não é um deslizante daqui")
+        for baixo, alto in self.pares_dos_deslizantes:
+            de_baixo, de_cima = por_id[baixo].padrao, por_id[alto].padrao
+            if isinstance(de_baixo, (int, float)) and isinstance(de_cima, (int, float)) and (
+                    de_baixo > de_cima):
+                raise ValueError(f"o deslizante {baixo}: o padrão já passa do de {alto}")
+
+    def _conferir_o_alvo(self) -> None:
+        alvos = [o for o in self.opcoes if o.tipo == "alvo"]
+        if not alvos:
+            return
+        if len(alvos) > 1 or self.opcao_livre is not None:
+            raise ValueError("a faixa de baixo tem um alvo só, e nunca junto do livre")
+        teto = next((o for o in self.opcoes if o.id == alvos[0].teto), None)
+        if teto is None or teto.tipo != "deslizante":
+            raise ValueError(f"o teto do alvo {alvos[0].id} não é um deslizante daqui")
+
+    @property
+    def opcao_do_alvo(self) -> Opcao | None:
+        return next((o for o in self.opcoes if o.tipo == "alvo"), None)
+
+    def _conferir_a_mao_e_os_botoes(self) -> None:
+        por_id = {o.id: o for o in self.opcoes}
+        if self.mao is not None:
+            mao = por_id.get(self.mao)
+            if mao is None or mao.tipo != "escolha" or set(mao.escolhas) != set(PALAVRAS_DA_MAO):
+                campo = "mao"  # (noqa-acento)
+                raise ValueError(f"{campo} aponta para {self.mao!r}, que não é uma escolha entre "
+                                 + " e ".join(PALAVRAS_DA_MAO))
+        for opcao in self.opcoes:
+            if opcao.conjuntos is not None:
+                dona = por_id.get(opcao.conjuntos)
+                if dona is None or dona.tipo != "escolha":
+                    raise ValueError(f"o botao_acao {opcao.id}: conjuntos aponta para "
+                                     f"{opcao.conjuntos!r}, que não é uma escolha daqui")
+                pedido = opcao.padrao if isinstance(opcao.padrao, dict) else {}
+                fora = [c for c in pedido if c not in dona.escolhas]
+                if fora:
+                    raise ValueError(f"o botao_acao {opcao.id}: o conjunto {fora[0]!r} não é "
+                                     f"escolha de {opcao.conjuntos!r}")
+                opcao._conjuntos = tuple(dona.escolhas)
+            if opcao.mostra is not None:
+                mostrada = por_id.get(opcao.mostra)
+                if mostrada is None or mostrada.tipo not in TIPOS_QUE_A_LISTA_MOSTRA or (
+                        mostrada.id == self.chave):
+                    raise ValueError(f"a opção {opcao.id}: mostra aponta para {opcao.mostra!r}, "
+                                     "que não é uma opção daqui que vale por jogo")
+            if opcao.da_chave is not None:
+                chave = por_id.get(opcao.da_chave)
+                if chave is None or chave.tipo != "ligado" or chave.id == self.chave:
+                    raise ValueError(f"o botao_acao {opcao.id}: da_chave aponta para "
+                                     f"{opcao.da_chave!r}, que não é uma opção ligado daqui")
+
+    def opcao_da_mao(self) -> Opcao | None:
+        return next((o for o in self.opcoes if o.id == self.mao), None) if self.mao else None
 
     def _conferir_as_acoes_e_o_livre(self) -> None:
         livres = [o.id for o in self.opcoes if o.tipo == "livre"]
@@ -1261,6 +1584,15 @@ class Manifesto(BaseModel):
         if geridos is not None and geridos.grupo is None and "aparelhos" not in self.agora:
             raise ValueError(
                 "aparelhos_acoes sem grupo mora na coluna Agora, e agora não lista aparelhos")
+
+    def _conferir_o_gesto(self) -> None:
+        pede = "gesto" in self.permissoes
+        if self.gesto is not None and not pede:
+            raise ValueError("o gesto pede a permissão gesto")
+        if pede and self.gesto is None:
+            raise ValueError("a permissão gesto pede o bloco gesto, com o rótulo")
+        if self.gesto is not None and self.processo is None:
+            raise ValueError("o gesto chega pela porta e pede o bloco processo")
 
     def _conferir_a_chave(self) -> None:
         if self.chave is None:
@@ -1442,7 +1774,8 @@ def ler_manifesto(pasta: Path, *, exigir_api: bool = True) -> Manifesto:
     return manifesto
 
 
-_PEDIDOS: dict[str, Any] = {"marca": None, "estilos": frozenset(), "modos": (), "receitas": ()}
+_PEDIDOS: dict[str, Any] = {"marca": None, "estilos": frozenset(), "modos": (), "receitas": (),
+                            "gestos": ()}
 
 
 def _marca_dos_pedidos(lg: Any, registro: dict[str, Any]) -> tuple[Any, ...]:
@@ -1472,14 +1805,15 @@ def _pedidos(lugares: Any) -> dict[str, Any]:
     try:
         registro = instalador.ler_registro(lg.registro)
     except instalador.InstalacaoRecusadaError:
-        return {"estilos": frozenset(), "modos": (), "receitas": ()}
+        return {"estilos": frozenset(), "modos": (), "receitas": (), "gestos": ()}
     marca = _marca_dos_pedidos(lg, registro)
     if _PEDIDOS["marca"] == marca:
         return _PEDIDOS
     instaladas = [(entrada, m) for entrada in sorted(registro.values(), key=lambda e: e.id)
                   for m in _o_que_a_extensao_pede(lg.codigo / entrada.id)]
     _trazer_os_estilos([m for _entrada, m in instaladas])
-    lidos = [m for entrada, m in instaladas if entrada.ligada]
+    pares = [(entrada, m) for entrada, m in instaladas if entrada.ligada]
+    lidos = [m for _entrada, m in pares]
     _PEDIDOS.update(
         marca=marca,
         estilos=frozenset(e.chave for m in lidos for e in m.estilos),
@@ -1488,6 +1822,10 @@ def _pedidos(lugares: Any) -> dict[str, Any]:
              "dica": modo.dica, "abas": tuple(modo.abas)}
             for m in lidos for modo in m.modos_de_aba),
         receitas=tuple(r.linha(m.id) for m in lidos for r in m.receitas_de_ambiente),
+        gestos=tuple(
+            {"mod": m.id, "nome": m.nome, "rotulo": m.gesto.rotulo}
+            for entrada, m in pares
+            if m.gesto is not None and "gesto" in entrada.permissoes_aceitas),
     )
     return _PEDIDOS
 
@@ -1506,6 +1844,10 @@ def estilos_pedidos(lugares: Any = None) -> frozenset[str]:
 
 def receitas_pedidas(lugares: Any = None) -> tuple[dict[str, str], ...]:
     return tuple(dict(r) for r in _pedidos(lugares)["receitas"])
+
+
+def gestos_das_extensoes(lugares: Any = None) -> tuple[dict[str, str], ...]:
+    return tuple(dict(g) for g in _pedidos(lugares)["gestos"])
 
 
 def modos_pedidos(lugares: Any = None) -> tuple[dict[str, Any], ...]:
@@ -1542,6 +1884,7 @@ __all__ = [
     "PREFIXO_DO_MODO_DE_EXTENSAO",
     "PRESENTE_NO_ESTADO",
     "PRIMEIRA_PORTA_DA_PONTE",
+    "ROTULO_DO_GESTO",
     "TIPOS",
     "TOPICOS_DE_LEITURA",
     "TOPICOS_DE_PUBLICACAO",
@@ -1550,6 +1893,7 @@ __all__ = [
     "AparelhoDeclarado",
     "BarraDoAparelho",
     "EstiloDeclarado",
+    "GestoDaExtensao",
     "Manifesto",
     "ManifestoRecusadoError",
     "ModoDeAba",
@@ -1565,14 +1909,17 @@ __all__ = [
     "alcances_do_sim",
     "aparelhos_do_sim",
     "arquivo_da_pagina",
+    "chave_do_jogo",
     "configuracao_do_lancador",
     "endereco_valido",
     "estilos_pedidos",
     "forma_valida",
     "frase_da_api",
     "frase_do_hefesto",
+    "gestos_das_extensoes",
     "hefesto_aceita",
     "ler_manifesto",
+    "loja_da_chave",
     "modos_pedidos",
     "o_que_a_permissao_deixa",
     "passa_pela_porta",

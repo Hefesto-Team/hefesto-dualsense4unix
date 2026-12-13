@@ -687,7 +687,7 @@ def start_hotkey_manager(daemon: DaemonProtocol) -> None:
         gestos_valem=gestos_dos_acessorios_valem(daemon),
         on_gesto=dizer_o_gesto_dos_acessorios(daemon),
         combos_da_maquina=lambda: _os_combos_da_maquina(daemon),
-        on_gesto_da_maquina=lambda chave: atos.callback(chave)(),
+        on_gesto_da_maquina=lambda chave: atos.callback(chave)(), **o_atalho_no_detector(daemon),
     )
     logger.info(
         "hotkey_manager_started",
@@ -1935,14 +1935,15 @@ class _AtosDoGesto:
         self._fios: dict[str, fora_do_servico.FioDeTrabalho] = {}
 
     def escolha(self, gesto: str) -> Any:
-        from hefesto_dualsense4unix.core import acoes_do_gesto as ag
-
-        return ag.tabela(getattr(self.daemon, "_maquina", None))[gesto]
+        return self._tabela()[gesto]
 
     def resumo(self) -> dict[str, str]:
+        return {g: e.faz for g, e in self._tabela().items()}
+
+    def _tabela(self) -> dict[str, Any]:
         from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
-        return {g: e.faz for g, e in ag.tabela(getattr(self.daemon, "_maquina", None)).items()}
+        return ag.tabela(getattr(self.daemon, "_maquina", None), _extensoes_com_gesto(self.daemon))
 
     def _fio(self, gesto: str) -> fora_do_servico.FioDeTrabalho:
         fio = self._fios.get(gesto)
@@ -1988,6 +1989,12 @@ class _AtosDoGesto:
             return None
         if faz != "modo_seguinte" and getattr(self.daemon, "_native_mode", False) is True:
             logger.info("gesto_calado_no_nativo", gesto=gesto, acao=faz)
+            return None
+        from hefesto_dualsense4unix.core.acoes_do_gesto import extensao_do_ato
+
+        mod_id = extensao_do_ato(faz)
+        if mod_id is not None:
+            _avisar_a_extensao(self.daemon, gesto, mod_id, quem)
             return None
         if faz == "suspender_mouse_e_teclado":
             self.daemon.set_emulation_suppressed(motor=True)
@@ -2100,6 +2107,30 @@ def _quem_e_por_onde(daemon: Any, quem: str | None) -> tuple[int | None, str | N
     return jogador, (str(transporte) if transporte in ("usb", "bt") else None)
 
 
+def _extensoes_com_gesto(daemon: Any) -> frozenset[str]:
+    from hefesto_dualsense4unix.mods.manifesto import gestos_das_extensoes
+
+    try:
+        lugares = getattr(getattr(daemon, "_mods_supervisor", None), "lugares", None)
+        return frozenset(g["mod"] for g in gestos_das_extensoes(lugares))
+    except Exception as exc:
+        logger.debug("gestos_das_extensoes_ilegiveis", err=str(exc))
+        return frozenset()
+
+
+def _avisar_a_extensao(daemon: Any, gesto: str, mod_id: str, quem: str | None) -> None:
+    porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
+    jogador, transporte = _quem_e_por_onde(daemon, quem)
+    try:
+        enviado = bool(porta is not None
+                       and porta.gesto(mod_id, jogador=jogador, transporte=transporte))
+    except Exception as exc:
+        logger.warning("gesto_da_extensao_falhou", gesto=gesto, mod=mod_id, err=str(exc))
+        return
+    logger.info("gesto_da_extensao", gesto=gesto, mod=mod_id, enviado=enviado,
+                jogador=jogador, transporte=transporte, **_de_quem(quem))
+
+
 def _o_script_falhou(nome: str, motivo: str, gesto: str) -> None:
     from hefesto_dualsense4unix.integrations.desktop_notifications import notify
 
@@ -2140,11 +2171,56 @@ def _rodar_o_script_do_gesto(
                     caminho=desfecho.caminho, jogador=jogador, transporte=transporte)
 
 
+GESTO_DO_ATALHO = "atalho_da_extensao"
+
+
+def o_atalho_no_detector(daemon: Any) -> dict[str, Any]:
+    from hefesto_dualsense4unix.core import ativacao_de_botao
+
+    aplicados: list[Any] = [None]
+
+    def atalhos() -> Any:
+        store = getattr(daemon, "store", None)
+        supervisor = getattr(daemon, "_mods_supervisor", None)
+        pergunta = getattr(supervisor, "atalhos_de_agora", None)
+        agora = pergunta() if callable(pergunta) else ativacao_de_botao.atalhos_de(None)
+        if agora is not aplicados[0]:
+            aplicados[0] = agora
+            ativacao_de_botao.definir_os_atalhos(store, agora)
+        return agora
+
+    def fazer(quem: str | None, mod_id: str, *, so_desligar: bool = False) -> Any:
+        return fazer_o_atalho_da_extensao(daemon, quem, mod_id, so_desligar=so_desligar)
+
+    return {
+        "atalhos_das_extensoes": atalhos,
+        "prazo_do_longo_s": lambda de: ativacao_de_botao.longo_s_de(
+            getattr(daemon, "store", None), de),
+        "on_atalho_da_extensao": fazer,
+    }
+
+
+def fazer_o_atalho_da_extensao(
+    daemon: Any, quem: str | None, mod_id: str, *, so_desligar: bool = False
+) -> Any:
+    acao = "desligar_a_extensao" if so_desligar else "ligar_ou_desligar_a_extensao"
+    logger.info("gesto_fez", gesto=GESTO_DO_ATALHO, acao=acao, mod=mod_id, **_de_quem(quem))
+    if getattr(daemon, "_native_mode", False) is True:
+        logger.info("gesto_calado_no_nativo", gesto=GESTO_DO_ATALHO, acao=acao)
+        return None
+    alternar = getattr(getattr(daemon, "_mods_supervisor", None), "alternar_a_chave", None)
+    if not callable(alternar):
+        logger.info("gesto_sem_atendente", gesto=GESTO_DO_ATALHO, acao=acao)
+        return None
+    return alternar(mod_id, so_desligar=so_desligar)
+
+
 __all__ = [
     "CANAL_TTL_S",
     "CICLO_DE_PONTES",
     "CONFIRMACAO_DO_MUDO_S",
     "CORES_DO_MODO",
+    "GESTO_DO_ATALHO",
     "LE_A_STEAM",
     "LE_O_HEFESTO",
     "MIC_SOSSEGO_S",
@@ -2166,10 +2242,12 @@ __all__ = [
     "canal_do_microfone",
     "canal_do_microfone_loop",
     "definir_acao_do_ps",
+    "fazer_o_atalho_da_extensao",
     "ligar_o_microfone",
     "mic_button_loop",
     "mic_do_jogo_loop",
     "modo_vigente",
+    "o_atalho_no_detector",
     "o_jogo_pede_o_mudo",
     "passar_o_padrao_do_no_morto",
     "ponte_atual",

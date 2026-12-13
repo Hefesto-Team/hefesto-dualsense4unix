@@ -615,7 +615,7 @@ def chips_do_controle(mesa: list[dict[str, Any]], ativo: str, *, vivo: bool = Tr
         via = html.escape(str(c.get("via") or ""))
         texto = f'{nome} <span class="pt">•</span> {via}' if via else nome
         chips.append(f'<button class="chip plastico{" on" if aceso else ""}"{cor}{attrs}'
-                     f'{monta._endereco_do_chip(pref, False)}>{texto}</button>')
+                     f'{monta._endereco_do_chip(pref)}>{texto}</button>')
     return "".join(chips)
 
 

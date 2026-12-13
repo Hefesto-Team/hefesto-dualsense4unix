@@ -21,6 +21,7 @@ from hefesto_dualsense4unix.interface.desenho_dos_lancadores import (
     _a,
     _e,
 )
+from hefesto_dualsense4unix.interface.movimento_da_casa import folha_do_giro
 
 _PASTA = pathlib.Path(__file__).with_name("experimental")
 
@@ -31,7 +32,8 @@ CSS_DA_VITRINE = (
     ".vit-abre{height:24px;padding:0 10px;margin:-4px 0 -4px 10px;font-size:12px;text-decoration:none;white-space:pre}\n"
     ".vit-cx{width:1040px}\n"
     ".vit-cx .ext-lista{max-height:60vh}\n")
-CSS = (_PASTA / "experimental.css").read_text(encoding="utf-8") + cv.CSS + CSS_DA_VITRINE
+CSS = ((_PASTA / "experimental.css").read_text(encoding="utf-8") + cv.CSS + CSS_DA_VITRINE
+       + folha_do_giro("#mod-janela .mj-gira"))
 SCRIPT = (_PASTA / "comportamento.js").read_text(encoding="utf-8") + cv.JS
 _ICONES: dict[str, str] = json.loads((_PASTA / "icones.json").read_text(encoding="utf-8"))
 
@@ -648,6 +650,33 @@ class OpcaoDaJanela(NamedTuple):
     desligada: str = ""
     do_jogo: str = ""
     no_padrao: str = ""
+    acoes: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = ()
+    outra_tecla: bool = False
+    conjunto: str = ""
+    da_chave: str = ""
+    mao: str = ""
+    entradas: tuple[str, ...] = ()
+    entradas_juntas: bool = False
+    forma: str = ""
+    mudados: tuple[str, ...] = ()
+    esperando: str = ""
+    so_o_longo: tuple[str, ...] = ()
+    sem_atalho: str = ""
+    so_os_marcados: bool = False
+    em_cena: str = ""
+    jogo_do_para: str = ""
+    mostrados: tuple[tuple[str, str], ...] = ()
+    candidatos: tuple[tuple[str, str], ...] = ()
+    teto: str = ""
+    nunca_acima: str = ""
+    nunca_abaixo: str = ""
+    mostra_o_maximo: bool = False
+    vista: str = ""
+    escolhido: str = ""
+    plastico: str = ""
+    partes: tuple[tuple[str, str], ...] = ()
+    ritmos: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = ()
+    movidas: tuple[OpcaoDaJanela, ...] = ()
 
 
 class ParaDaJanela(NamedTuple):
@@ -659,6 +688,7 @@ class ParaDaJanela(NamedTuple):
 GESTO_DO_PARA = "opcao-por-jogo"
 GESTO_AO_PADRAO = "opcao-ao-padrao"
 TODO_JOGO = "Todo jogo"
+PALAVRA_DO_ABERTO = "· aberto"
 DICA_DO_PARA = "O que você muda aqui vale só para este jogo; o resto segue o padrão"
 VOLTAR_AO_PADRAO = "Voltar ao padrão"
 
@@ -672,7 +702,7 @@ def para_html(para: ParaDaJanela | None) -> str:
     itens = [("", TODO_JOGO), *para.jogos]
     opcoes = "".join(
         f'<option value="{_a(chave)}"{" selected" if chave == para.escolhido else ""}>'
-        f'{_e(nome)}{" · aberto" if chave and chave == para.em_cena else ""}</option>'
+        f'{_e(nome)}{f" {PALAVRA_DO_ABERTO}" if chave and chave == para.em_cena else ""}</option>'
         for chave, nome in itens)
     return (f'<span class="ext-rot" style="margin-left:18px">Para</span>'
             f'<select class="ext-sel" data-gesto="{GESTO_DO_PARA}" aria-label="Para qual jogo" '
@@ -780,6 +810,8 @@ def _controle_da_opcao(o: OpcaoDaJanela) -> str:
     alvo = f'data-gesto="guardar-opcao-da-modificacao" data-v="{_a(o.mod)}:{_a(o.id)}"'
     if o.tipo == "memoria":
         return _chave_da_memoria(o)
+    if o.tipo == "escolha" and o.forma == FORMA_DE_CHIPS:
+        return _chips_da_escolha(o)
     if o.tipo == "escolha":
         itens = "".join(
             f'<option{" selected" if e == o.valor else ""}>{_e(e)}</option>' for e in o.escolhas)
@@ -801,16 +833,11 @@ def _controle_da_opcao(o: OpcaoDaJanela) -> str:
         return (f'<input class="ext-cor-in" type="color" {alvo} '
                 f'value="{_a(o.valor)}" aria-label="{_a(o.rotulo)}">')
     if o.tipo == "deslizante":
-        return (f'<span class="ext-desl"><input type="range" min="{o.minimo:g}" '
-                f'max="{o.maximo:g}" step="{o.passo:g}" value="{_a(o.valor)}" {alvo} '
-                f'data-hef-vivo="{GESTO_DA_OPCAO_VIVA}" '
-                f'aria-label="{_a(o.rotulo)}" oninput="{_NUMERO_AO_ARRASTAR}">'
-                f'<b data-unidade="{_a(o.unidade)}" data-zero="{_a(o.zero)}"'
-                f'{_degraus_do_numero(o.degraus)}>'
-                f'{_e(numero_do_deslizante(o.valor, o.unidade, o.zero, o.degraus, o.minimo, o.maximo))}'
-                '</b></span>')
+        return _deslizante_da_opcao(o, alvo)
     if o.tipo == "jogos":
-        return _jogos_da_opcao(o)
+        return _jogos_marcados(o) if o.so_os_marcados else _jogos_da_opcao(o)
+    if o.tipo == "atalho":
+        return _controle_do_atalho(o)
     if o.tipo == "por_botao":
         return _por_botao_da_opcao(o)
     if o.tipo == "endereco":
@@ -819,6 +846,299 @@ def _controle_da_opcao(o: OpcaoDaJanela) -> str:
                 f'aria-label="{_a(o.rotulo)}">')
     return (f'<input class="ext-num" type="text" inputmode="decimal" {alvo} '
             f'value="{_a(o.valor)}" aria-label="{_a(o.rotulo)}">')
+
+
+def _deslizante_da_opcao(o: OpcaoDaJanela, alvo: str) -> str:
+    par = "".join(f' data-nunca-{lado}="{_a(outro)}"' for lado, outro in (
+        ("acima", o.nunca_acima), ("abaixo", o.nunca_abaixo)) if outro)
+    maximo = (f'<i class="ext-desl-max" aria-hidden="true">'
+              f'{o.degraus if o.degraus > 0 else f"{o.maximo:g}"}</i>' if o.mostra_o_maximo else "")
+    numero = numero_do_deslizante(o.valor, o.unidade, o.zero, o.degraus, o.minimo, o.maximo)
+    return (f'<span class="ext-desl{" com-maximo" if maximo else ""}"><input type="range" '
+            f'min="{o.minimo:g}" max="{o.maximo:g}" step="{o.passo:g}" value="{_a(o.valor)}" '
+            f'{alvo}{par} data-hef-vivo="{GESTO_DA_OPCAO_VIVA}" '
+            f'aria-label="{_a(o.rotulo)}" oninput="{_NUMERO_AO_ARRASTAR}">'
+            f'<b data-unidade="{_a(o.unidade)}" data-zero="{_a(o.zero)}"'
+            f'{_degraus_do_numero(o.degraus)}>{_e(numero)}</b>{maximo}</span>')
+
+
+FORMA_DE_CHIPS = "chips"
+GESTO_DA_TECLA = "gravar-tecla-da-modificacao"
+GESTO_DE_FABRICA = "conjunto-de-fabrica"
+OUTRA_TECLA = "Outra tecla…"
+APERTE_UMA_TECLA = "Aperte uma tecla"
+DICA_DA_ESPERA = "Clique para desistir"
+VOLTAR_AO_DE_FABRICA = "Voltar ao de fábrica"
+PALAVRA_DA_MAO = {"direita": "Mão direita", "esquerda": "Mão esquerda"}
+BOTAO_DO_TOUCHPAD = "touchpad"
+TERCAS_DO_TOUCHPAD = ("touchpad_left_press", "touchpad_middle_press", "touchpad_right_press")
+ROTULO_DO_TOUCHPAD = "Clique do touchpad"
+def nome_do_botao(botao: str) -> str:
+    from hefesto_dualsense4unix.core import nomes_dos_botoes
+
+    return ROTULO_DO_TOUCHPAD if botao == BOTAO_DO_TOUCHPAD else nomes_dos_botoes.nome(botao)
+
+
+def _chips_da_escolha(o: OpcaoDaJanela) -> str:
+    chips = "".join(
+        f'<button type="button" class="{"on" if e == o.valor else ""}'
+        f'{" mudado" if e in o.mudados else ""}" aria-pressed="{str(e == o.valor).lower()}" '
+        f'data-gesto="{GESTO_DA_OPCAO}" data-v="{_a(o.mod)}:{_a(o.id)}:{_a(e)}">{_e(e)}</button>'
+        for e in o.escolhas)
+    volta = (f'<button type="button" class="ext-mais" data-gesto="{GESTO_DE_FABRICA}" '
+             f'data-v="{_a(o.mod)}:{_a(o.id)}:{_a(o.valor)}" aria-label="{VOLTAR_AO_DE_FABRICA}" '
+             f'data-dica="{VOLTAR_AO_DE_FABRICA}">↺</button>' if o.valor in o.mudados else "")
+    return (f'{volta}<span class="mj-chips" role="group" aria-label="{_a(o.rotulo)}">{chips}'
+            "</span>")
+
+
+def no_lado_da_mao(botao: str, mao: str) -> str:
+    from hefesto_dualsense4unix.core import acessivel
+
+    if mao != acessivel.ESQUERDA or botao not in acessivel.REFLEXO:
+        return botao
+    return acessivel.refletir(botao)
+
+
+def _glifo_do_botao(botao: str, lado: int = 22, classe: str = "tq-gl") -> str:
+    simbolo = "en-touchpad" if botao == BOTAO_DO_TOUCHPAD else f"bt-{botao}"
+    return (f'<svg class="{classe}" viewBox="0 0 32 32" width="{lado}" height="{lado}" '
+            f'aria-hidden="true"><use href="#{_a(simbolo)}"/></svg>')
+
+
+def glifos_do_rotulo(o: OpcaoDaJanela) -> str:
+    if not o.entradas:
+        return ""
+    junta = '<i class="mj-mais">+</i>' if o.entradas_juntas else ""
+    return junta.join(_glifo_do_botao(no_lado_da_mao(b, o.mao), 20, "mj-gl") for b in o.entradas)
+
+
+def linhas_da_grade(botoes: Sequence[str]) -> list[str]:
+    juntas = all(t in botoes for t in TERCAS_DO_TOUCHPAD)
+    linhas: list[str] = []
+    for b in botoes:
+        if juntas and b in TERCAS_DO_TOUCHPAD:
+            if BOTAO_DO_TOUCHPAD not in linhas:
+                linhas.append(BOTAO_DO_TOUCHPAD)
+            continue
+        linhas.append(b)
+    return linhas
+
+
+def _lista_das_acoes(o: OpcaoDaJanela, botao: str, atual: str) -> str:
+    itens = ""
+    for grupo, acoes in o.acoes:
+        opcoes = "".join(f'<option{" selected" if token == atual else ""}>{_e(rotulo)}</option>'
+                         for token, rotulo in acoes)
+        itens += f'<optgroup label="{_a(grupo)}">{opcoes}</optgroup>' if grupo else opcoes
+    outra = f"<option>{OUTRA_TECLA}</option>" if o.outra_tecla else ""
+    return (f'<select class="ext-sel" data-gesto="{GESTO_DA_OPCAO}" '
+            f'data-v="{_a(o.mod)}:{_a(o.id)}:{_a(botao)}" '
+            f'aria-label="{_a(nome_do_botao(botao))}">{itens}{outra}</select>')
+
+
+def espera_html(frase: str, gesto_: str, alvo: str, espera: str) -> str:
+    return (f'<button type="button" class="mj-espera" data-espera="{_a(espera)}" '
+            f'data-gesto="{_a(gesto_)}" data-v="{_a(alvo)}" data-dica="{DICA_DA_ESPERA}">'
+            f'<i class="mj-gira" aria-hidden="true"></i>{_e(frase)}</button>')
+
+
+def _valor_do_botao(o: OpcaoDaJanela, botao: str) -> str:
+    mapa = o.valor if isinstance(o.valor, Mapping) else {}
+    if o.conjunto and isinstance(mapa.get(o.conjunto), Mapping):
+        mapa = mapa[o.conjunto]
+    chave = TERCAS_DO_TOUCHPAD[0] if botao == BOTAO_DO_TOUCHPAD else botao
+    return str(mapa.get(chave, ""))
+
+
+def _linhas_do_botao_acao(o: OpcaoDaJanela) -> str:
+    linhas = []
+    for botao in linhas_da_grade(o.botoes):
+        visto = no_lado_da_mao(botao, o.mao) if botao != BOTAO_DO_TOUCHPAD else botao
+        alvo = f"{o.mod}:{o.id}:{botao}"
+        controle = (espera_html(APERTE_UMA_TECLA, GESTO_DA_TECLA, alvo, "tecla")
+                    if o.esperando == botao else _lista_das_acoes(o, botao, _valor_do_botao(o, botao)))
+        linhas.append(f'<div class="tql" id="{PEDACO}op-{_a(o.id)}-{_a(botao)}" '
+                      f'data-dica="{_a(nome_do_botao(visto))}">'
+                      f"{_glifo_do_botao(visto)}{controle}</div>")
+    return "".join(linhas)
+
+
+def titulo_da_grade(o: OpcaoDaJanela) -> str:
+    if not o.da_chave and o.mao in PALAVRA_DA_MAO:
+        return PALAVRA_DA_MAO[o.mao]
+    return o.rotulo
+
+
+def _topo_do_lado(o: OpcaoDaJanela, chave: OpcaoDaJanela | None) -> tuple[str, str]:
+    tog = ""
+    apagada = ""
+    if chave is not None:
+        ligada = bool(chave.valor)
+        classe, texto = ("nj-tog ligado", "Ligado") if ligada else ("nj-tog", "Desligado")
+        tog = (f'<span class="{classe}" role="switch" aria-checked="{str(ligada).lower()}" '
+               f'aria-label="{_a(chave.rotulo)}"{_dica_da_linha(chave)} data-gesto="{GESTO_DA_OPCAO}" '
+               f'data-v="{_a(chave.mod)}:{_a(chave.id)}"{pedido_da_chave(ligada)}>'
+               f'<span class="pino"></span><span class="txt">{texto}</span></span>')
+        apagada = "" if ligada else " apagada"
+    selo = _selo_do_jogo(o) if o.do_jogo else ""
+    return (f'<div class="mj-lado-topo"><span class="pc-sub">{_e(titulo_da_grade(o))}</span>'
+            f"{nota_curta(o.nota)}{selo}{tog}</div>", apagada)
+
+
+def _lado_do_botao_acao(o: OpcaoDaJanela, chave: OpcaoDaJanela | None) -> str:
+    topo, apagada = _topo_do_lado(o, chave)
+    return (f'<div class="mj-lado" id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>{topo}'
+            f'<div class="tq-lista mj-grade mj-da-chave{apagada}" aria-label="{_a(o.rotulo)}">'
+            f"{_linhas_do_botao_acao(o)}</div></div>")
+
+
+def _lados(itens: Sequence[OpcaoDaJanela], chaves: Mapping[str, OpcaoDaJanela]) -> str:
+    vista = itens[0].vista if itens else ""
+    partes = [_chips_da_vista(itens[0].mod, vista)] if itens else []
+    for n in range(0, len(itens), 2):
+        par = itens[n:n + 2]
+        if vista == VISTA_DO_CONTROLE:
+            partes.append(_vista_do_controle(par, chaves))
+            continue
+        lados = "".join(_lado_do_botao_acao(o, chaves.get(o.da_chave)) for o in par)
+        partes.append(f'<div class="mj-lados">{lados}</div>')
+    return "".join(partes)
+
+
+GESTO_DO_BOTAO = "escolher-o-botao"
+VISTA_DO_CONTROLE = "controle"
+VISTAS_DOS_BOTOES = (("lista", "Lista"), (VISTA_DO_CONTROLE, "Controle"))
+
+
+def _chips_da_vista(mod: str, vista: str) -> str:
+    no_controle = vista == VISTA_DO_CONTROLE
+    chips = "".join(
+        f'<button type="button" class="{"on" if (chave == VISTA_DO_CONTROLE) == no_controle else ""}" '
+        f'aria-pressed="{str((chave == VISTA_DO_CONTROLE) == no_controle).lower()}" '
+        f'data-gesto="{GESTO_DO_BOTAO}" data-v="{_a(mod)}:{chave}">{rotulo}</button>'
+        for chave, rotulo in VISTAS_DOS_BOTOES)
+    return (f'<div class="mj-vista"><span class="mj-chips" role="group" aria-label="Vista">'
+            f"{chips}</span></div>")
+
+
+def _na_direita(o: OpcaoDaJanela) -> bool:
+    mao_direita = o.mao != "esquerda"
+    return mao_direita if not o.da_chave else not mao_direita
+
+
+def _etiqueta(o: OpcaoDaJanela, botao: str) -> str:
+    visto = no_lado_da_mao(botao, o.mao) if botao != BOTAO_DO_TOUCHPAD else botao
+    atual = _valor_do_botao(o, botao)
+    dito = next((r for _g, acoes in o.acoes for t, r in acoes if t == atual), atual)
+    on = " on" if botao == o.escolhido else ""
+    return (f'<button type="button" class="mj-etq{on}" aria-pressed="{str(bool(on)).lower()}" '
+            f'data-gesto="{GESTO_DO_BOTAO}" data-v="{_a(o.mod)}:{_a(o.id)}:{_a(botao)}" '
+            f'data-dica="{_a(nome_do_botao(visto))}">{_glifo_do_botao(visto, 16)}'
+            f"<span>{_e(dito)}</span></button>")
+
+
+def _coluna_da_vista(o: OpcaoDaJanela | None, chave: OpcaoDaJanela | None) -> str:
+    if o is None:
+        return '<div class="mj-vc-col"></div>'
+    topo, apagada = _topo_do_lado(o, chave)
+    etiquetas = "".join(_etiqueta(o, b) for b in linhas_da_grade(o.botoes))
+    return (f'<div class="mj-vc-col" id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>{topo}'
+            f'<div class="mj-vc-etqs mj-da-chave{apagada}" role="group" '
+            f'aria-label="{_a(o.rotulo)}">{etiquetas}</div></div>')
+
+
+def _acoes_do_botao(o: OpcaoDaJanela, botao: str) -> str:
+    atual = _valor_do_botao(o, botao)
+    alvo = f'data-gesto="{GESTO_DA_OPCAO}" data-v="{_a(o.mod)}:{_a(o.id)}:{_a(botao)}"'
+    partes = []
+    for grupo, acoes in o.acoes:
+        if grupo:
+            partes.append(f'<span class="mj-vc-grupo">{_e(grupo)}</span>')
+        partes.extend(f'<button type="button" class="{"on" if t == atual else ""}" {alvo} '
+                      f'value="{_a(r)}">{_e(r)}</button>' for t, r in acoes)
+    if o.outra_tecla:
+        partes.append(espera_html(APERTE_UMA_TECLA, GESTO_DA_TECLA, f"{o.mod}:{o.id}:{botao}",
+                                  "tecla") if o.esperando == botao else
+                      f'<button type="button" class="mj-vc-outra" {alvo} '
+                      f'value="{OUTRA_TECLA}">{OUTRA_TECLA}</button>')
+    return (f'<div class="mj-vc-acoes" role="group" aria-label="{_a(nome_do_botao(botao))}">'
+            f'{"".join(partes)}</div>')
+
+
+def _vista_do_controle(par: Sequence[OpcaoDaJanela], chaves: Mapping[str, OpcaoDaJanela]) -> str:
+    escolhida = next((o for o in par if o.escolhido), None)
+    if escolhida is None:
+        primeira = next((o for o in par if not o.da_chave), par[0])
+        escolhida = primeira._replace(escolhido=linhas_da_grade(primeira.botoes)[0])
+        par = [escolhida if o.id == escolhida.id else o for o in par]
+    botao = escolhida.escolhido
+    direita = next((o for o in par if _na_direita(o)), None)
+    esquerda = next((o for o in par if o is not direita), None)
+    outra = next((o for o in par if o.da_chave), None)
+    aceso = outra is None or bool(getattr(chaves.get(outra.da_chave), "valor", False))
+    visto = no_lado_da_mao(botao, escolhida.mao) if botao != BOTAO_DO_TOUCHPAD else botao
+    peca = cv.peca_do_botao(TERCAS_DO_TOUCHPAD[0] if botao == BOTAO_DO_TOUCHPAD else visto)
+    lugar = cv.lugar_da_escolha_html(escolhida.plastico, escolhida.mao, aceso, peca)
+    colunas = (_coluna_da_vista(esquerda, chaves.get(esquerda.da_chave) if esquerda else None)
+               + f'<div class="mj-vc-meio">{lugar}</div>'
+               + _coluna_da_vista(direita, chaves.get(direita.da_chave) if direita else None))
+    return (f'<div class="mj-vc">{colunas}</div>{_acoes_do_botao(escolhida, botao)}')
+
+
+GESTO_DO_ATALHO = "gravar-atalho-da-modificacao"
+GESTO_DE_ACRESCENTAR = "acrescentar-jogo"
+APERTE_UM_BOTAO = "Aperte um botão"
+PROCURAR_UM_JOGO = "Procurar um jogo"
+TETO_DA_LISTA_DE_JOGOS = 30
+
+
+def _controle_do_atalho(o: OpcaoDaJanela) -> str:
+    alvo = f"{o.mod}:{o.id}"
+    if o.esperando:
+        return espera_html(APERTE_UM_BOTAO, GESTO_DO_ATALHO, alvo, "botao")
+    valor = o.valor if isinstance(o.valor, Mapping) else {}
+    botoes = valor.get("botoes") or [""]
+    botao, gesto_ = str(botoes[0]), str(valor.get("gesto") or "")
+    fixo = botao in o.so_o_longo
+    nome = nome_do_botao(botao)
+    gestos = [gesto_] if fixo else list(o.escolhas)
+    itens = "".join(f'<option{" selected" if g == gesto_ else ""}>{_e(g)}</option>'
+                    for g in gestos)
+    dica = f' data-dica="«{_a(nome)}» só aceita o {_a(gesto_.lower())}"' if fixo else ""
+    return (f'<button type="button" class="mj-atalho" data-gesto="{GESTO_DO_ATALHO}" '
+            f'data-v="{_a(alvo)}" data-dica="{_a(nome)}: clique para trocar" '
+            f'aria-label="Trocar o botão de «{_a(o.rotulo)}»">{_glifo_do_botao(botao, 20, "mj-gl")}'
+            f'</button><select class="ext-sel mj-curta{" mj-fixo" if fixo else ""}" '
+            f'data-gesto="{GESTO_DA_OPCAO}" data-v="{_a(alvo)}:gesto" '
+            f'aria-label="Aperto de «{_a(o.rotulo)}»"{dica}>{itens}</select>')
+
+
+def _jogos_marcados(o: OpcaoDaJanela) -> str:
+    mostrados = dict(o.mostrados)
+    celulas = []
+    for chave, nome in o.jogos:
+        aberto = (f'<span class="mj-aberto">{PALAVRA_DO_ABERTO}</span>' if chave == o.em_cena
+                  else "")
+        vai = (f'<button type="button" class="mj-vai" data-gesto="{GESTO_DO_PARA}" '
+               f'data-v="{_a(o.mod)}:{_a(chave)}" value="{_a(chave)}" '
+               f'data-dica="Ver e mudar os valores deste jogo">{_e(mostrados[chave])}</button>'
+               if chave in mostrados else "")
+        celulas.append(
+            f'<div class="mj-jogo{" mj-do-para" if chave == o.jogo_do_para else ""}" '
+            f'id="{PEDACO}op-{_a(o.id)}-{_a(chave)}"><label class="jg-l"><input type="checkbox" '
+            f'checked data-gesto="{GESTO_DA_OPCAO}" data-v="{_a(o.mod)}:{_a(o.id)}:{_a(chave)}">'
+            f'<span class="jg-n">{_e(nome)}</span>{aberto}</label>{vai}</div>')
+    classe = "mj-jogos" + (" mj-muitos" if len(celulas) > 12 else "") + (
+        " mj-teto" if len(celulas) > TETO_DA_LISTA_DE_JOGOS else "")
+    grade = (f'<div class="{classe}" role="group" aria-label="{_a(o.rotulo)}">'
+             f'{"".join(celulas)}</div>' if celulas else "")
+    lista = f"{PEDACO}jogos-de-{o.id}"
+    opcoes_ = "".join(f'<option value="{_a(nome)}"></option>' for _c, nome in o.candidatos)
+    return (f'{grade}<input class="cj-busca mj-procura-jogo" type="text" '
+            f'placeholder="{PROCURAR_UM_JOGO}" aria-label="Acrescentar um jogo" list="{_a(lista)}" '
+            f'data-gesto="{GESTO_DE_ACRESCENTAR}" data-v="{_a(o.mod)}:{_a(o.id)}">'
+            f'<datalist id="{_a(lista)}">{opcoes_}</datalist>')
 
 
 def _botao_de_importar(o: OpcaoDaJanela, rotulo: str, dica: str = "") -> str:
@@ -968,7 +1288,7 @@ def sprite_dos_botoes() -> str:
 
     simbolos = [_simbolo_do_glifo(f"bt-{botao}", GLIFO_DO_BOTAO.get(botao, botao),
                                   _TERCA_DO_TOUCHPAD.get(botao))
-                for botao in BOTOES_DO_POR_BOTAO]
+                for botao in (*BOTOES_DO_POR_BOTAO, "ps")]
     simbolos += [_simbolo_do_glifo(f"en-{entrada}", glifo)
                  for entrada, glifo in GLIFO_DA_ENTRADA.items()]
     return ('<svg class="bt-sprite" width="0" height="0" aria-hidden="true" '
@@ -1047,12 +1367,27 @@ def _bolinha_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
     if chave is None:
         return ""
     ligada = bool(chave.valor)
-    estado = "Ligado" if ligada else "Desligado"
+    sem_agir = sem_agir_na_aba(chave)
+    estado = (f"{LIGADO_SEM_AGIR}. {_frase_da_leitura(chave)}".rstrip(". ") if sem_agir
+              else "Ligado" if ligada else "Desligado")
+    classe = " on sem-agir" if sem_agir else " on" if ligada else ""
     return (f'<span class="mj-aba-chave" id="{PEDACO}chave-da-aba-{n}">'
-            f'<i class="mj-bolinha{" on" if ligada else ""}" role="switch" '
+            f'<i class="mj-bolinha{classe}" role="switch" '
             f'aria-checked="{str(ligada).lower()}" aria-label="{_a(chave.rotulo)}" '
-            f'data-dica="{_a(chave.rotulo)}: {estado}" data-gesto="guardar-opcao-da-modificacao" '
+            f'data-dica="{_a(chave.rotulo)}: {_a(estado)}" data-gesto="guardar-opcao-da-modificacao" '
             f'data-v="{_a(chave.mod)}:{_a(chave.id)}"{pedido_da_chave(ligada)}></i></span>')
+
+
+LIGADO_SEM_AGIR = "Ligado, sem agir"
+
+
+def sem_agir_na_aba(chave: OpcaoDaJanela) -> bool:
+    return bool(chave.valor) and bool(chave.leitura) and (chave.leitura or {}).get("cego") is True
+
+
+def _frase_da_leitura(chave: OpcaoDaJanela) -> str:
+    frase = (chave.leitura or {}).get("frase")
+    return frase.strip() if isinstance(frase, str) else ""
 
 
 def _faixa_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
@@ -1071,21 +1406,27 @@ def _linhas_da_aba(n: int | str, itens: Sequence[OpcaoDaJanela], chave: OpcaoDaJ
     linhas = _linhas_das_opcoes(itens, acoes_dos_cartoes)
     if chave is None:
         return linhas
-    return (f'{_faixa_da_aba(n, chave)}<div class="mj-da-chave{"" if chave.valor else " apagada"}" '
+    apagada = not chave.valor or sem_agir_na_aba(chave)
+    return (f'{_faixa_da_aba(n, chave)}<div class="mj-da-chave{" apagada" if apagada else ""}" '
             f'id="{PEDACO}da-chave-{n}">{linhas}</div>')
 
 
-_EMPILHADAS = ("jogos", "por_botao")
+_EMPILHADAS = ("jogos", "por_botao", "botao_acao")
 
 
-DEGRAU_EM_JS = ("const f=Math.min(1,Math.max(0,(v-Number(this.min))/(Number(this.max)"
-                "-Number(this.min))));const k=f<=0?0:Math.min(n,Math.max(1,"
+DEGRAU_EM_JS = ("const f=Math.min(1,Math.max(0,(v-Number(s.min))/(Number(s.max)"
+                "-Number(s.min))));const k=f<=0?(Number(s.min)>0?1:0):Math.min(n,Math.max(1,"
                 "Math.ceil(Number((f*n).toFixed(6)))));")
 _NUMERO_AO_ARRASTAR_CRU = (
-    "const b=this.nextElementSibling,v=Number(this.value),n=Number(b.dataset.degraus||0);"
+    "const z=function(s){const b=s.nextElementSibling,v=Number(s.value),"
+    "n=Number(b.dataset.degraus||0);"
     "if(v===0&&b.dataset.zero){b.textContent=b.dataset.zero}else if(n>0){" + DEGRAU_EM_JS
-    + "b.textContent=k+'/'+n}else{b.textContent=this.value+(b.dataset.unidade?"
-    "' '+b.dataset.unidade:'')}")
+    + "b.textContent=k+'/'+n}else{b.textContent=s.value+(b.dataset.unidade?"
+    "' '+b.dataset.unidade:'')}};z(this);"
+    "const d=this.dataset||{},m=String(d.v||'').split(':')[0];"
+    "for(const [w,c] of [[d.nuncaAcima,1],[d.nuncaAbaixo,-1]]){if(!w)continue;"
+    "const p=document.querySelector('input[data-v=\"'+m+':'+w+'\"]');"
+    "if(p&&c*(Number(this.value)-Number(p.value))>0){p.value=this.value;z(p)}}")
 _NUMERO_AO_ARRASTAR = _a(_NUMERO_AO_ARRASTAR_CRU)
 NUMERO_DO_LIVRE = ("this.parentNode.style.setProperty('--v',this.value);"
                    "this.nextElementSibling.textContent=this.value")
@@ -1101,7 +1442,7 @@ def degrau_da_faixa(valor: Any, minimo: float, maximo: float, degraus: int) -> i
         return 0
     f = min(1.0, max(0.0, (v - minimo) / (maximo - minimo)))
     if f <= 0:
-        return 0
+        return 1 if minimo > 0 else 0
     return min(degraus, max(1, math.ceil(round(f * degraus, 6))))
 
 
@@ -1167,6 +1508,8 @@ def _dica_da_linha(o: OpcaoDaJanela) -> str:
 
 
 def _linha_da_opcao(o: OpcaoDaJanela, cabeca: bool = False) -> str:
+    if o.tipo == "curva":
+        return curva_html(o)
     rotulo = _ROTULO_COM_SELO if o.do_jogo else '<div class="ky-rot">'
     selo = _selo_do_jogo(o) if o.do_jogo else ""
     if o.tipo in _EMPILHADAS:
@@ -1174,13 +1517,20 @@ def _linha_da_opcao(o: OpcaoDaJanela, cabeca: bool = False) -> str:
                 f'<span>{_e(o.rotulo)}</span>{_nota_da_opcao(o)}{selo}</div>'
                 f'{_controle_da_opcao(o)}</div>')
     classe = "ky-linha mj-ct-cabeca" if cabeca else "ky-linha"
+    sem = ""
+    if o.sem_atalho:
+        classe += " mj-sem-efeito"
+        sem = (f'<span class="mj-leitura"><span class="mj-lt-frase cego">{_e(o.sem_atalho)}'
+               "</span></span>")
     return (f'<div class="{classe}" id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>'
-            f'{rotulo}<span>{_e(o.rotulo)}</span>'
-            f'{_nota_da_opcao(o)}{selo}{_slot_da_leitura(o)}</div>'
+            f'{rotulo}<span>{_e(o.rotulo)}</span>{glifos_do_rotulo(o)}'
+            f'{_nota_da_opcao(o)}{selo}{_slot_da_leitura(o)}{sem}</div>'
             f'<div class="ky-ctrl">{_controle_da_opcao(o)}</div></div>')
 
 
-def _vai_na_grade(o: OpcaoDaJanela) -> bool:
+def _vai_na_grade(o: OpcaoDaJanela) -> bool | str:
+    if o.tipo == "botao_acao":
+        return "botao_acao"
     return o.tipo == "por_botao" or glifo_da_entrada(o) is not None
 
 
@@ -1279,10 +1629,17 @@ def _linhas_das_opcoes(itens: Sequence[OpcaoDaJanela],
 
 
 def _linhas_soltas(itens: Sequence[OpcaoDaJanela]) -> str:
+    proprias = {o.da_chave for o in itens if o.tipo == "botao_acao" and o.da_chave}
+    chaves = {o.id: o for o in itens if o.id in proprias and o.tipo == "ligado"}
+    itens = [o for o in itens if o.id not in chaves]
     partes: list[str] = []
     apos_o_por_botao = False
     for na_grade, juntas in itertools.groupby(itens, key=_vai_na_grade):
         lista = list(juntas)
+        if na_grade == "botao_acao":
+            partes.append(_lados(lista, chaves))
+            apos_o_por_botao = False
+            continue
         if na_grade:
             grades = _grades(lista)
             partes.extend(map(_grade, grades))
@@ -1501,7 +1858,25 @@ def _aparelho_html(ap: Mapping[str, Any]) -> str:
             f'<span class="ap-nome">{_e(ap.get("nome") or SEM_VALOR)}</span>{medidas}</div>')
 
 
-def _topo_do_agora(vivo: bool, processo: str, porque: str) -> str:
+def palavra_do_modo_que_cala(modo: str) -> str:
+    from hefesto_dualsense4unix.core import modos
+
+    achado = modos.POR_SERVICO.get(modo)
+    if achado is None:
+        return ""
+    return f"Modo {achado.rotulo}" if modo == modos.NO_SERVICO_NATIVO else achado.rotulo
+
+
+def calada_do_estado(estado: Mapping[str, Any] | None) -> str:
+    ao = (estado or {}).get("ao_vivo")
+    calada = ao.get("calada") if isinstance(ao, Mapping) else None
+    return calada if isinstance(calada, str) and palavra_do_modo_que_cala(calada) else ""
+
+
+def _topo_do_agora(vivo: bool, processo: str, porque: str, calada: str = "") -> str:
+    if vivo and calada:
+        return (f'<span class="ja-srv est est-laranja"><i></i>'
+                f'{_e(palavra_do_modo_que_cala(calada))}</span>')
     palavra, cor = PROCESSO.get(processo, ("", ""))
     if vivo or not palavra:
         return f'<span class="ja-srv">{"Ligada" if vivo else "Parada"}</span>'
@@ -1513,13 +1888,15 @@ def _topo_do_agora(vivo: bool, processo: str, porque: str) -> str:
 def agora_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, processo: str = "",
                porque: str = "", gestao: Gestao | None = None,
                ligas: Mapping[str, Liga] | None = None, vivo: cv.Vivo | None = None,
-               mod: str = "", ultimas: Sequence[Ultima] | None = None) -> str:
-    if em_faixa(pedacos) and not ligas:
+               mod: str = "", ultimas: Sequence[Ultima] | None = None,
+               agora_em: str | None = None) -> str:
+    if em_faixa(pedacos, agora_em) and not ligas:
         return faixa_html(pedacos, estado, processo=processo, porque=porque, ultimas=ultimas)
     ligada = bool(estado and estado.get("ligado") is True)
+    calada = calada_do_estado(estado) if ligada else ""
     titulo = "Conexão" if ligas else "Agora"
     linhas = [f'<div class="ja-ag-topo"><span class="pc-sub">{titulo}</span>'
-              f"{_topo_do_agora(ligada, processo, porque)}</div>"]
+              f"{_topo_do_agora(ligada, processo, porque, calada)}</div>"]
     declarados = [x for x in PEDACOS_DO_AGORA if x in pedacos]
     for pedaco in declarados:
         if pedaco == "conexoes":
@@ -1558,7 +1935,7 @@ def agora_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
             linhas.append('<div class="ja-perfil-linha" data-agora="perfil"><span class="ja-rot">'
                           f'Perfil</span><span class="ja-perfil-nome">{texto}</span></div>')
         elif pedaco == "linhas":
-            linhas.append(_linhas_do_agora_html(estado if ligada else None))
+            linhas.append(_linhas_do_agora_html(estado if ligada and not calada else None))
         else:
             itens = (aparelhos_na_coluna_html(gestao) if gestao and not gestao.aparelhos.grupo
                      else "".join(_aparelho_html(a) for a in itens_do_estado(estado, pedaco)))
@@ -1593,7 +1970,9 @@ class Ultima(NamedTuple):
     efeito: str = ""
 
 
-def em_faixa(pedacos: Sequence[str]) -> bool:
+def em_faixa(pedacos: Sequence[str], agora_em: str | None = None) -> bool:
+    if agora_em is not None:
+        return bool(pedacos) and agora_em == "faixa"
     return bool(pedacos) and not set(pedacos) & set(PEDACOS_DA_COLUNA)
 
 
@@ -1695,8 +2074,8 @@ def parar_tudo_html(mod: str) -> str:
             "Parar tudo</button>")
 
 
-def chave_da_extensao_html(mod: str, ligada: bool) -> str:
-    dica = DICA_DA_CHAVE_LIGADA if ligada else DICA_DA_CHAVE_DESLIGADA
+def chave_da_extensao_html(mod: str, ligada: bool, dica_propria: str = "") -> str:
+    dica = dica_propria or (DICA_DA_CHAVE_LIGADA if ligada else DICA_DA_CHAVE_DESLIGADA)
     return (f'<span class="mj-chave ja-chave{" on" if ligada else ""}" role="switch" '
             f'aria-checked="{"true" if ligada else "false"}" aria-label="{_a(dica)}" '
             f'data-gesto="{GESTO_DA_CHAVE_DA_EXTENSAO}" data-v="{_a(mod)}" '
@@ -1707,16 +2086,18 @@ def _arranjo_c(nome: str, ajustes: str, *, mod: str, agora: Sequence[str],
                estado: Mapping[str, Any] | None, parar: str, processo: str = "",
                porque: str = "", faixa: str = "", gestao: Gestao | None = None,
                coluna: str = "", corpo: str = "", ligas: Mapping[str, Liga] | None = None,
-               vivo: cv.Vivo | None = None, ultimas: Sequence[Ultima] | None = None) -> str:
-    no_alto = not coluna and em_faixa(agora)
+               vivo: cv.Vivo | None = None, ultimas: Sequence[Ultima] | None = None,
+               agora_em: str | None = None) -> str:
+    no_alto = not coluna and em_faixa(agora, agora_em)
     tem_coluna = bool(agora or coluna) and not no_alto
     if no_alto:
         miolo = agora_html(agora, estado, processo=processo, porque=porque, vivo=vivo, mod=mod,
-                           ultimas=ultimas)
+                           ultimas=ultimas, agora_em=agora_em)
         coluna = f'<div class="ja-faixa-estado" id="mod-agora">{miolo}</div>'
     else:
         miolo = coluna or (agora_html(agora, estado, processo=processo, porque=porque,
-                                      gestao=gestao, ligas=ligas, vivo=vivo, mod=mod)
+                                      gestao=gestao, ligas=ligas, vivo=vivo, mod=mod,
+                                      agora_em=agora_em)
                            if agora else "")
         coluna = f'<div class="ja-agora" id="mod-agora">{miolo}</div>' if tem_coluna else ""
     opcoes = f'<div class="ja-opcoes">{ajustes}</div>' if ajustes else ""
@@ -2031,6 +2412,117 @@ def janela_pintada(blocos: Mapping[str, Any]) -> str:
     return html
 
 
+def maximos_do_estado(estado: Mapping[str, Any] | None) -> dict[str, float]:
+    bruto = estado.get("maximos") if isinstance(estado, Mapping) else None
+    if not isinstance(bruto, Mapping):
+        return {}
+    return {k: float(v) for k, v in bruto.items()
+            if isinstance(k, str) and isinstance(v, (int, float)) and not isinstance(v, bool)}
+
+
+def com_o_maximo_de_agora(o: OpcaoDaJanela, publicado: float) -> OpcaoDaJanela:
+    teto = min(o.maximo, max(o.minimo + o.passo, publicado))
+    try:
+        acima = float(str(o.valor)) > teto
+    except ValueError:
+        acima = False
+    return o._replace(maximo=teto, valor=f"{teto:g}" if acima else o.valor)
+
+
+def com_as_curvas(opcoes: Sequence[OpcaoDaJanela]) -> list[OpcaoDaJanela]:
+    por_id = {o.id: o for o in opcoes}
+    movidos = {ident for o in opcoes if o.tipo == "curva" for p, ident in o.partes if p != "eixo"}
+    return [o._replace(movidas=tuple(por_id[i] for _p, i in o.partes if i in por_id))
+            if o.tipo == "curva" else o for o in opcoes if o.id not in movidos]
+
+
+ROTULO_DO_EIXO_Y = "Cliques por segundo"
+ROTULO_DO_EIXO_X = ("Tempo", "Força do gatilho")
+MARCAS_DA_FORCA = ((0, "Solto"), (50, "Meio"), (100, "Fundo"))
+TERCOS_DO_ALTO = (0, 1, 2, 3)
+
+
+def _numero_da_curva(m: OpcaoDaJanela, valor: float) -> str:
+    return numero_do_deslizante(f"{valor:g}", m.unidade, "", m.degraus, m.minimo, m.maximo)
+
+
+def _y_da_curva(valor: float, topo: float) -> float:
+    return round(100 - min(1.0, max(0.0, valor / topo if topo else 0)) * 100, 2)
+
+
+def _entrada_da_curva(m: OpcaoDaJanela, papel: str, valor: float) -> str:
+    return (f'<input type="range" class="mj-cv-in" data-papel="{papel}" min="{m.minimo:g}" '
+            f'max="{m.maximo:g}" step="{m.passo:g}" value="{valor:g}" '
+            f'data-unidade="{_a(m.unidade)}"{_degraus_do_numero(m.degraus)} '
+            f'data-gesto="{GESTO_DA_OPCAO}" data-v="{_a(m.mod)}:{_a(m.id)}" '
+            f'aria-label="{_a(m.rotulo)}">')
+
+
+def ritmo_aceso(o: OpcaoDaJanela, valores: Mapping[str, float]) -> str:
+    return next((nome for nome, pares in o.ritmos
+                 if all(abs(valores[i] - v) < 1e-9 for i, v in pares if i in valores)), "")
+
+
+def curva_html(o: OpcaoDaJanela) -> str:
+    papeis = dict(o.partes)
+    por_id = {m.id: m for m in o.movidas}
+    eixo = por_id.get(papeis.get("eixo", ""))
+    pelo_tempo = eixo is None or len(eixo.escolhas) < 2 or eixo.valor != eixo.escolhas[1]
+    ini, teto = por_id.get(papeis.get("inicio", "")), por_id.get(papeis.get("teto", ""))
+    x = por_id.get(papeis.get("tempo" if pelo_tempo else "curso", ""))
+    if ini is None or teto is None or x is None:
+        return ""
+    vi, vt, vx = (float(str(m.valor)) for m in (ini, teto, x))
+    topo = teto.maximo
+    x0 = 0.0 if pelo_tempo else round(x.minimo / x.maximo * 100, 2)
+    x1 = round(min(1.0, vx / x.maximo) * 100, 2)
+    yi, yt = _y_da_curva(vi, topo), _y_da_curva(vt, topo)
+    pontos = f"{x0:g},{yi:g} {x1:g},{yt:g} 100,{yt:g}"
+    marcas_y = "".join(f'<span style="bottom:{n * 100 / 3:.2f}%">{round(topo * n / 3):g}</span>'
+                       for n in TERCOS_DO_ALTO)
+    grade = "".join(f'<line x1="0" y1="{100 - n * 100 / 3:.2f}" x2="100" y2="{100 - n * 100 / 3:.2f}"/>'
+                    for n in TERCOS_DO_ALTO[1:-1])
+    marcas_x = (tuple((n * 25, "0" if n == 0 else f"{x.maximo * n / 4:g} {x.unidade}".strip()
+                       .replace(".", ",")) for n in range(5)) if pelo_tempo else MARCAS_DA_FORCA)
+    nivel = (o.leitura or {}).get("nivel")
+    agora = ""
+    if isinstance(nivel, int) and not isinstance(nivel, bool):
+        f = min(max(nivel, 0), 100) / 100
+        agora = (f'<span class="mj-cv-agora" style="left:{x0 + (x1 - x0) * f:.2f}%;'
+                 f'top:{_y_da_curva(vi + (vt - vi) * f, topo):.2f}%"></span>')
+    valores = {ini.id: vi, teto.id: vt, x.id: vx}
+    aceso = ritmo_aceso(o, valores)
+    chips = "".join(
+        f'<button type="button" class="{"on" if nome == aceso else ""}" '
+        f'aria-pressed="{str(nome == aceso).lower()}" data-gesto="{GESTO_DA_OPCAO}" '
+        f'data-v="{_a(o.mod)}:{_a(o.id)}:{_a(nome)}">{_e(nome)}</button>' for nome, _p in o.ritmos)
+    linha = (f'<div class="ky-linha"><div class="ky-rot"><span>{_e(o.rotulo)}</span></div>'
+             f'<div class="ky-ctrl"><span class="mj-chips" role="group" '
+             f'aria-label="{_a(o.rotulo)}">{chips}</span></div></div>') if o.ritmos else ""
+    pega = ('<span class="mj-pega" data-papel="{p}" aria-hidden="true" '
+            'style="left:{x:g}%;top:{y:g}%"></span>'
+            '<span class="mj-cv-num{c}" data-papel="{p}" style="left:{x:g}%;top:{y:g}%">{n}</span>')
+    return (f'<div class="mj-curva-sec" id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>{linha}'
+            f'<div class="mj-curva" data-eixo="{"tempo" if pelo_tempo else "forca"}">'
+            f'<span class="mj-cv-eixo-y">{ROTULO_DO_EIXO_Y}</span><div class="mj-cv-plot">'
+            f'<div class="mj-cv-ty">{marcas_y}</div>'
+            '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
+            f'<g class="mj-cv-grade">{grade}</g>'
+            '<line class="mj-cv-topo" x1="0" y1="0" x2="100" y2="0"/>'
+            f'<polygon class="mj-cv-area" points="{x0:g},100 {pontos} 100,100"/>'
+            f'<polyline class="mj-cv-linha" points="{pontos}"/></svg>'
+            + pega.format(p="inicio", x=x0, y=yi, c="",
+                          n=_e(_numero_da_curva(ini, vi)))
+            + pega.format(p="teto", x=x1, y=yt, c=" acima",
+                          n=_e(f"{_numero_da_curva(teto, vt)} · {_numero_da_curva(x, vx)}"))
+            + agora + '<div class="mj-cv-tx">'
+            + "".join(f'<span style="left:{p}%">{_e(t)}</span>' for p, t in marcas_x)
+            + "</div>" + _entrada_da_curva(ini, "inicio", vi) + _entrada_da_curva(teto, "teto", vt)
+            + _entrada_da_curva(x, "x", vx) + "</div>"
+            f'<span class="mj-cv-eixo-x">{ROTULO_DO_EIXO_X[0 if pelo_tempo else 1]}</span>'
+            "</div></div>")
+
+
 def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: str = "",
                            agora: Sequence[str] = (), estado: Mapping[str, Any] | None = None,
                            parar_tudo: bool = False, chave: bool | None = None, aba: str = "",
@@ -2046,18 +2538,27 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
                            vereditos: Mapping[str, Veredito] | None = None,
                            ultimas: Sequence[Ultima] | None = None,
                            espera_o_sim: Sequence[str] = (),
-                           para: ParaDaJanela | None = None) -> str:
+                           para: ParaDaJanela | None = None, agora_em: str | None = None,
+                           dica_da_chave: str = "") -> str:
     leituras = leituras_do_estado(estado)
     opcoes = [o._replace(leitura=leituras[o.id]) if o.id in leituras else o for o in opcoes]
+    maximos = maximos_do_estado(estado)
+    opcoes = [com_o_maximo_de_agora(o, maximos[o.id])
+              if o.tipo == "deslizante" and o.id in maximos else o for o in opcoes]
+    plastico = vivo.controles[vivo.escolhido].colorway if (
+        vivo is not None and vivo.escolhido is not None) else ""
+    opcoes = [o._replace(plastico=plastico) if o.tipo == "botao_acao" else o for o in opcoes]
     parar = espera_o_sim_html(espera_o_sim) + (
-        chave_da_extensao_html(mod, chave) if chave is not None and mod
+        chave_da_extensao_html(mod, chave, dica_da_chave) if chave is not None and mod
         else parar_tudo_html(mod) if parar_tudo and mod else "")
     desligada = chave is False and bool(mod)
     agora = agora if mod else ()
     livre_op = next((o for o in opcoes if o.tipo == "livre"), None) if mod else None
+    alvo_op = next((o for o in opcoes if o.tipo == "alvo"), None) if mod else None
     na_pagina = pagina_html(mod, pagina) if pagina is not None and mod else ""
-    vazio = "" if livre_op or na_pagina else VAZIO_DA_JANELA
-    opcoes = [o for o in opcoes if o.tipo != "livre"]
+    vazio = "" if livre_op or alvo_op or na_pagina else VAZIO_DA_JANELA
+    teto_do_alvo = next((o for o in opcoes if alvo_op and o.id == alvo_op.teto), None)
+    opcoes = com_as_curvas([o for o in opcoes if o.tipo not in ("livre", "alvo")])
     acoes = tuple(acoes) if mod else ()
     controles = controles if mod else ""
     gestao = (Gestao(mod, aparelhos, estado, em_curso, tuple(armada), desligada,
@@ -2065,7 +2566,7 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
               if mod and aparelhos else None)
     cc = ((controles, controles_dos_aparelhos_html(mod, estado, em_curso, desligada))
           if controles else ("", ""))
-    if agora or acoes or gestao or livre_op or controles:
+    if agora or acoes or gestao or livre_op or alvo_op or controles:
         aba_da_pagina = (pagina.rotulo, na_pagina) if pagina is not None and na_pagina else None
         if acoes or (gestao and gestao.aparelhos.grupo) or controles:
             ajustes = _abas_com_as_pecas(opcoes, aba, mod=mod, acoes=acoes, gestao=gestao,
@@ -2077,11 +2578,12 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
                        else na_pagina or vazio)
         fora = dica_da_barra_fora(nome, processo, gestao)
         faixa = (faixa_do_livre_html(livre_op, livre or LivreAoVivo(), gestao, fora=fora)
-                 if livre_op else "")
+                 if livre_op else faixa_do_alvo_html(alvo_op, teto_do_alvo, desligada)
+                 if alvo_op else "")
         return _arranjo_c(nome, ajustes, mod=mod, agora=agora, estado=estado,
                           parar=para_html(para) + parar,
                           processo=processo, porque=porque, faixa=faixa, gestao=gestao,
-                          ligas=ligas, vivo=vivo, ultimas=ultimas)
+                          ligas=ligas, vivo=vivo, ultimas=ultimas, agora_em=agora_em)
     corpo = ((_abas_das_opcoes(opcoes, aba, mod) if em_abas else _cartoes_das_opcoes(opcoes))
              if opcoes else vazio) + na_pagina
     topo_para = para_html(para) or PARA_FIXO
@@ -3125,6 +3627,26 @@ def faixa_do_livre_html(o: OpcaoDaJanela, vivo: LivreAoVivo, gestao: Gestao | No
         <button class="{gravar[0]}" data-gesto="{GESTO_DE_GRAVAR}" data-v="{_a(o.mod)}:{_a(o.id)}" aria-pressed="{gravar[1]}" data-dica="{DICA_DO_GRAVAR}"><i></i>Gravar</button>
         <span class="mj-alvos" id="mod-livre-alvos">{alvos_do_livre_html(gestao)}</span>
         <span class="mj-formas">{_formas_do_livre_html(o)}</span>
+      </div>
+    </div>'''
+
+
+GESTO_DO_ALVO = "clicar-no-alvo"
+GESTO_DE_ZERAR_O_ALVO = "zerar-o-alvo"
+ROTULO_DO_ZERAR = "Zerar"
+DICA_DO_ALVO = "Clique aqui, ou deixe a extensão clicar: a trilha mostra os cliques que chegam"
+
+
+def faixa_do_alvo_html(o: OpcaoDaJanela, teto: OpcaoDaJanela | None, parada: bool) -> str:
+    valor = teto.valor if teto is not None and isinstance(teto.valor, (int, float)) else 0
+    topo = max(float(teto.maximo) if teto is not None else 0.0, float(valor), 1.0)
+    alvo = f"{_a(o.mod)}:{_a(o.id)}"
+    numero = f"{valor:g}"
+    return f'''<div class="mj-faixa mj-ao-vivo{" parada" if parada else ""}" data-alvo="{_a(o.id)}" data-teto="{valor:g}" data-topo="{topo:g}">
+      <div class="mj-faixa-topo"><span class="pc-sub">{_e(o.rotulo)}</span></div>
+      <div class="mj-av-linha"><span class="mj-av-teto" data-dica="{_a(teto.rotulo if teto else "")}">{numero}</span>
+        <div class="mj-av-vivo"><svg class="mj-av-trilha" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><line class="mj-av-linha-teto" x1="0" x2="100" y1="{32 - 30 * float(valor) / topo:.2f}" y2="{32 - 30 * float(valor) / topo:.2f}"/><polyline class="mj-av-curva" points=""/></svg><output class="mj-av-agora">0 /s</output><button type="button" class="mj-av-alvo" data-gesto="{GESTO_DO_ALVO}" data-v="{alvo}" data-dica="{DICA_DO_ALVO}" aria-label="Alvo de teste dos cliques"><i>\u25ce</i><b class="mj-av-conta">0</b></button></div>
+        <button type="button" class="btn mini mj-av-zerar" data-gesto="{GESTO_DE_ZERAR_O_ALVO}" data-v="{alvo}">{ROTULO_DO_ZERAR}</button>
       </div>
     </div>'''
 

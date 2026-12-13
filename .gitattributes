@@ -24,10 +24,15 @@ assets/dkms/**/*.c       ia-literal
 assets/dkms/**/*.h       ia-literal
 assets/dkms/**/*.patch   ia-literal
 assets/*-backport/patches/** ia-literal
-tests/fixtures/bluez-5.88/** ia-literal
+tests/fixtures/bluez-5.8?/** ia-literal
 assets/gdk-runtime/*.c     ia-literal
 assets/bluez-backport/*.asc ia-literal
 tests/fixtures/receita-assinada/** ia-literal
 docs/data/mapa-controles.csv ia-literal
 tests/fixtures/receita-assinada/*.tar binary
 tests/fixtures/receita-assinada/*.sign* binary
+
+src/hefesto_dualsense4unix/interface/paginas/** linguist-generated
+locale/** linguist-generated
+po/** linguist-generated
+*.svg linguist-generated

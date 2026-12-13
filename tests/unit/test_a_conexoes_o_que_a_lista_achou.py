@@ -602,16 +602,21 @@ def test_com_um_adaptador_so_a_caixa_nasce_e_fica_aberta(
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 0}))
     assert aberta.match(a08.html_do_lugar(cena["lugares"][0], cena)), "a caixa única fechou"
 
+    def abertas(c: dict[str, Any]) -> list[bool]:
+        cartoes = re.findall(r'<div class="(lugar [^"]*)" data-id=', a08.html_da_sala(c))
+        return ["aberto" in classes.split() for classes in cartoes]
+
     _montar(a08, monkeypatch, adaptadores=2)
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
     assert not cena["fechados"]
-    assert all(aberta.match(a08.html_do_lugar(lug, cena)) for lug in cena["lugares"]), (
-        "no desenho 2A todo adaptador com aparelho nasce aberto")
-    primeiro = cena["lugares"][0]["id"]
+    assert abertas(cena) == [True, False], "no desenho A de 08/12/2026 só uma aba nasce aberta"
+    primeiro, segundo = (lug["id"] for lug in cena["lugares"])
     a08.abrir_adaptador(None, {"alvo": primeiro}, None)
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
-    assert [bool(aberta.match(a08.html_do_lugar(lug, cena))) for lug in cena["lugares"]] == [
-        False, True], "a seta fecha só o próprio adaptador"
+    assert abertas(cena) == [True, False], "a aba aberta fechou no próprio clique"
+    a08.abrir_adaptador(None, {"alvo": segundo}, None)
+    cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
+    assert abertas(cena) == [False, True], "abrir uma aba não fechou a outra"
 
 
 def test_a_ordem_que_o_usuario_arrasta_fica_gravada(
@@ -837,9 +842,11 @@ def test_a_lampada_aparece_sem_o_usuario_abrir_caixa_nenhuma(
     dicas = a08._html_das_dicas([], cena)
     assert f'data-destino="{destino}"' in dicas and ">Mover</button>" in dicas
 
+    outro = _id(ADAPTADORES_DA_TELA[1])
+    assert outro != destino
+    a08.abrir_adaptador(None, {"alvo": outro}, None)
+    cena = _cena(a08, estado)
+    assert a08.o_lugar_aberto(cena) == outro and destino in cena["fechados"]
     a08.abrir_adaptador(None, {"alvo": destino}, None)
-    assert _cena(a08, estado)["fechados"] == {destino}
-    a08.abrir_adaptador(None, {"alvo": _id(ADAPTADORES_DA_TELA[1])}, None)
-    assert _cena(a08, estado)["fechados"] == {destino, _id(ADAPTADORES_DA_TELA[1])}
-    a08.abrir_adaptador(None, {"alvo": destino}, None)
-    assert _cena(a08, estado)["fechados"] == {_id(ADAPTADORES_DA_TELA[1])}
+    cena = _cena(a08, estado)
+    assert a08.o_lugar_aberto(cena) == destino and outro in cena["fechados"]

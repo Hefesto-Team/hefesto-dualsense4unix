@@ -207,6 +207,15 @@ def test_a_lista_de_acoes_e_fechada_e_sai_da_lista_do_produto() -> None:
     assert set(acessivel.BOTOES_DO_MAPA) == set(acoes.BOTOES) - {"ps", "r3_direcao", "l3_direcao"}
 
 
+def test_a_tecla_gravada_na_janela_entra_no_mapa_e_a_que_nao_se_emite_nao() -> None:
+    pedido = acessivel.ler(_ligar(botoes={"cross": "KEY_F2"}), cps_maximo=30)
+    assert pedido is not None and dict(pedido.botoes) == {"cross": "KEY_F2"}
+    assert pedido.tabela()["cross"] == "KEY_F2"
+    for torta in ("KEY_NAO_EXISTE", "KEY_POWER", "KEY_F2+KEY_F3"):
+        with pytest.raises(ValueError, match=r"botoes\.cross pede uma ação da lista fechada"):
+            acessivel.ler(_ligar(botoes={"cross": torta}), cps_maximo=30)
+
+
 @pytest.mark.parametrize(("params", "campo"), [
     ({MAO: "as duas"}, MAO),
     (_ligar(ate_ms=0), "ate_ms"),

@@ -55,6 +55,9 @@ frase e aponta a seção que o explica.
 | `receitas_de_ambiente` | as receitas de ambiente dos jogos da extensão, valendo com a extensão ligada | «Os estilos que a extensão pede» |
 | `modos_de_aba` | o modo que a extensão acrescenta a uma aba | «O modo de aba (o que o manifesto declara)» |
 | `carregador` | o carregador de mod que o jogo recebe com a chave «Memória» ligada, da lista fechada (hoje `ue4ss`) | «A janela da extensão (o que o manifesto declara)» |
+| `gesto` | o ato que a extensão oferece na lista dos gestos do PS, com o `rotulo` | «O gesto da extensão (o que o manifesto declara)» |
+| `mao` | o id da `escolha` entre «Direita» e «Esquerda» que diz a mão, pela qual a janela espelha os glifos | «A janela da extensão (o que o manifesto declara)» |
+| `agora_em` | onde o `agora` mora: `coluna` ou `faixa`; sem ele, a regra dos pedaços de coluna | «A janela da extensão (o que o manifesto declara)» |
 
 ## O cabeçalho do manifesto
 
@@ -115,7 +118,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `alto_falante.ligar` | `{uniq, fonte?: jogo\|tudo, volume? (0 a 1), ate_ms (1 a 10000)}` | `escrever:alto_falante` | `{status, alto_falante?, motivo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `acessivel.ligar` | `{mao: direita\|esquerda\|desligada, ate_ms (1 a 2000), cursor?: {velocidade (1 a 12)}, rolagem?: {segurando?, velocidade? (1 a 5)}, botoes?: {<botão>: <ação>}, auto_clique?: {acao?, inicio_cps, teto_cps, ate_o_teto_ms, acelera?, curso_ate_o_teto?, ativar?}}` | `pedir:acessivel` | `{status, mao, cps_maximo, valendo?, estado?, atende?, modo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `eventos.publicar` | `{topico, dados}` | `publicar:<tópico>` | `{publicado}` |
-| `acessorios.estado` | `{ligado?, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
+| `acessorios.estado` | `{ligado?, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?, maximos?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
 | `lancador.jogos` | `{jogos: [{chave, nome, abrir: [...], janela?}]}` | `lancador` | `{recebidos}` |
 | `lancador.abrir` | `{chave}` | `pedir:lancador.abrir` | `{aberto, chave}` |
@@ -223,6 +226,10 @@ texto que vai ao lado de cada botão (vazio, nenhum). O texto vem de fora (o end
 palavra `null`), corta-se em 120 letras sem recusar o estado e se mostra como texto, nunca como marcação; o
 `acoes` que não é objeto de textos recusa o estado. O Hefesto de antes descarta o `acoes` e recusa o estado com
 `esperando`.
+Desde 08/12/2026 o estado pode levar `maximos`, `{id da opção: número}`, até 32: o máximo de agora de um
+`deslizante`, quando ele depende do computador. A janela usa o menor entre o declarado e o publicado, nunca abaixo
+de `minimo + passo`; o valor guardado acima dele aparece no teto, sem se regravar. O id fora da forma de chave ou o
+valor que não é número (o booleano também) recusa o estado. O Hefesto de antes descarta o campo.
 
 `falhou` é só o que a pessoa tem de consertar: a permissão, o endereço que falta, o aparelho sem suporte, o serviço
 que não abre. O aparelho, o adaptador ou o serviço que só não está ligado ao computador é `desligado`, com o `motivo`
@@ -302,7 +309,9 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   faltava. A batida roda no tique do gamepad virtual do P1, e `jogo.fechou` sai do tique do autoswitch (só com
   ele ligado): no Modo Nativo o Hefesto não vê a vibração;
 - `perfil.jogo` (`ler:perfil.jogo`) entrega `nome: "perfil.trocou"`: `{perfil, jogo, em_cena, estilo, controles: [...],
-  memoria, t}`, em que `jogo` é a chave do jogo em cena (`steam_app_<N>`, ou `null` fora de jogo e no jogo sem appid),
+  memoria, t}`, em que `jogo` é a chave do jogo em cena (`steam_app_<N>`; sem appid, `jogo:<id da extensão>:<chave>`,
+  a do jogo cujo perfil próprio venceu na janela em foco, desde 08/12/2026; `null` fora de jogo e no jogo sem appid
+  que nenhum perfil de jogo nomeia),
   `em_cena` diz se há jogo aberto, com appid ou sem (o jogo nativo do Linux, fora da Steam, também: é a mesma
   pergunta que decide o modo do controle), `perfil` o nome do perfil efetivo e `estilo` a chave do estilo dele (ou
   `null`). `controles` tem um item por controle, `{jogador, perfil, jogo, em_cena, estilo}`, com o número que o
@@ -366,10 +375,10 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   quando não dá para saber). O medidor só abre o microfone enquanto houver assinante, no cabo e no rádio, e nenhum
   nível vai para arquivo;
 - `jogo.identidade` (`ler:jogo.identidade`) entrega `nome: "jogo.identidade"`:
-  `{chave, executavel, buildid, loja, emulador}`. `chave` é a mesma do `perfil.jogo` (`steam_app_<N>`, ou
-  `null` fora de jogo), `executavel` o nome do arquivo do jogo (ou `null`), `buildid` o da versão instalada, lido do
-  `appmanifest_<N>.acf` (ou `null`), `loja` é `steam` e `emulador` o nome do emulador quando o jogo roda num (ou
-  `null`). Nunca leva PID. É estado: quem assina depois recebe o de agora logo na assinatura.
+  `{chave, executavel, buildid, loja, emulador}`. `chave` é a mesma do `perfil.jogo` (`steam_app_<N>`,
+  `jogo:<id>:<chave>` ou `null` fora de jogo), `executavel` o nome do arquivo do jogo (ou `null`; sem appid, o da
+  janela em foco), `buildid` o da versão instalada, lido do `appmanifest_<N>.acf` (ou `null`), `loja` é `steam` ou o
+  id da extensão que entrega o jogo, e `emulador` o nome do emulador quando o jogo roda num (ou `null`). Nunca leva PID. É estado: quem assina depois recebe o de agora logo na assinatura.
 - `jogo.estilo` (`ler:jogo.estilo`, desde 14/11/2026) entrega `nome: "jogo.estilo"`: `{estilo, jogo, controles:
   [{jogador, estilo}], t}`, em que `estilo` é a chave do catálogo dos estilos
   (`src/hefesto_dualsense4unix/profiles/estilos_de_jogo.py`, como `terror`, `fps`, `corrida`, `luta`) do perfil
@@ -382,8 +391,9 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
 - `sistema.som` (`ler:sistema.som`, ensaio) entrega `nome: "sistema.som"`: `{t, nivel}`, o volume do som que toca
   na saída padrão do computador, com `nivel` de 0 a 1 (o pico da janela, nunca o áudio). Ao contrário do
   `jogo.som`, não pede jogo em cena: é o som do computador inteiro. Quem assina deve tomar por silêncio o que
-  ficar mais de 1,5 s sem evento. A porta o aceita e o entrega a quem tem a permissão, mas hoje nada o publica:
-  sem o medidor, quem assina fica sem evento; ele abrirá a captura só com assinante, e nenhum nível vai a arquivo;
+  ficar mais de 1,5 s sem evento. Quem o publica é o medidor do serviço (seção «O som do computador»): abre a
+  captura só com assinante, publica a cada 125 ms, publica zero quando não há saída padrão ou o servidor de som
+  está em recuo, e nunca leva áudio; nenhum nível vai a arquivo;
 - `modo.aba` (`ler:modo.aba`) entrega `nome: "modo.aba"`: `{uniq, jogador, secoes: {controles, gatilhos, luz,
   vibracao}}`, um por controle, só quando muda. Cada seção diz o modo que vale ali no perfil ativo:
   `automatico`, `personalizado` ou `extensao:<id>`; o controle que escreve o seu por cima leva o dele. O modo de
@@ -475,7 +485,8 @@ gatilho da mão é dele.
 
 As ações são uma lista fechada, a mesma da tela dos botões: `BTN_LEFT`, `BTN_RIGHT`, `BTN_MIDDLE`, as teclas e
 combinações do grupo «Função do teclado» que são só `KEY_*`, o teclado na tela (`__TOGGLE_OSK__`) e `__NADA__`.
-Abrir programa, a Steam e os tokens de analógico ficam de fora. Desde 04/12/2026 entram três ações do modo:
+Desde 08/12/2026, entra também toda `KEY_*` sozinha que o teclado virtual emite (a tecla gravada pelo «Outra tecla…»
+da janela), sem combinação nova. Abrir programa, a Steam e os tokens de analógico ficam de fora. Desde 04/12/2026 entram três ações do modo:
 `__ALTERNAR_ROLAGEM__` (cada toque troca o analógico da mão entre o cursor e a rolagem; segurar não repete),
 `__PRENDER_CLIQUE__` (um toque segura o botão esquerdo, o outro solta, para arrastar) e `__AUTO_CLIQUE__` (o botão leva
 o auto-clique, num botão só e com o grupo `auto_clique`; sem essa ação, o auto-clique é do gatilho da mão).
@@ -621,7 +632,9 @@ por `lancador.jogos`. A lista inteira substitui a anterior, até 5000 jogos:
 - `nome`: o que a tela mostra (até 120 letras);
 - `abrir`: o comando que abre o jogo, de 1 a 64 termos. O primeiro é um dos `lancador.comandos` do manifesto;
   outro qualquer é recusado com `-32010`, e o manifesto sem `lancador.comandos` não entrega jogo;
-- `janela`: o app-id da janela do jogo, quando a extensão sabe (vazio, se não).
+- `janela`: o app-id da janela do jogo, só quando a janela é dele (vazio, se não);
+- `titulo_do_jogo` (desde 08/12/2026): o que distingue o jogo no título da janela do emulador, até 64 letras
+  imprimíveis; o torto fica vazio, sem derrubar o jogo (a mesma régua da linha do leitor).
 
 A forma errada volta `-32003`, com a frase. A interface lê a lista pelo IPC do serviço (o `ipc.sock`):
 `mods.jogos {mod}` devolve `{mod, jogos}`, a última lista que aquela extensão entregou, e a lista vazia sem
@@ -651,6 +664,18 @@ A aba 07 pede o `mods.jogos` de cada extensão de lançador ligada e sem leitor,
 da lista, ao lado da Steam e do Heroic, com a contagem dos instalados («2 jogos»). Desligada ou
 desinstalada, a linha some.
 
+### O ambiente do jogo que a extensão abre
+
+O jogo que abre pelo `lancador.abrir` recebe o ambiente que o jogo da Steam recebe:
+a roupa do pad e as variáveis do modo. O serviço o abre com a identidade `jogo:<id da extensão>:<chave>` na
+variável `HEFESTO_JOGO`, e o `hefesto-launch` a aceita no lugar do `SteamAppId`: pede ao serviço o ambiente daquela
+chave (`daemon.status {jogo}`) e, sem resposta própria, lê o arquivo da chave
+(`jogo:<id>:<chave>.env`, ao lado do `steam_app_<appid>.env`) ou o `default.env`, o do modo do computador. A forma
+é uma só, conferida dos dois lados: o id da extensão (minúsculas, dígitos, `-` e `_`, até 32) e a chave (letras,
+dígitos, `.`, `-` e `_`, até 120, começando por letra ou dígito). A chave fora dessa forma abre o jogo sem a
+identidade, como o jogo sem appid, e o diário do serviço diz `launch_jogo_de_fora_sem_identidade`. Quando a Steam
+abre o jogo, o `SteamAppId` vence. A lista de exclusão e a memória dos jogos leem a mesma chave.
+
 ### O bloco `lancador` do manifesto
 
 O tipo `lancador`, o bloco `lancador` e a permissão `lancador` andam juntos, e a instalação recusa, com a
@@ -660,8 +685,15 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
 - `atalhos` e `comandos` (pelo menos um dos dois): os nomes do `.desktop` (`net.lutris.Lutris`) e os
   comandos do `PATH` (`lutris`) que dizem que o lançador está instalado; o primeiro termo de cada `abrir`
   tem de ser um dos `comandos`;
-- `janelas`: os app-ids das janelas que o lançador abre, para o perfil «todos os jogos»;
+- `janelas`: os app-ids das janelas que o lançador abre, para o perfil «todos os jogos» e, com o título, para o
+  perfil de cada jogo (abaixo, «O perfil do jogo»);
 - `titulo_do_jogo`: a expressão (`re.search`) que o `titulo_do_jogo` de cada jogo tem de casar;
+- `janelas_do_programa` (desde 08/12/2026): os app-ids da janela do próprio lançador, que nunca ativa perfil (com
+  o lançador na frente, o perfil fica no último jogo);
+- `processos` (desde 08/12/2026): os nomes do executável do emulador; o `jogo.identidade` diz o id da extensão em
+  `emulador` quando o jogo roda num deles;
+- `assinatura` (desde 08/12/2026): o nome de uma variável de ambiente que marca o processo do jogo aberto pelo
+  lançador (como a `UMU_ID`), a mesma pergunta que «quem lê o controle» faz;
 - `leitor`: o leitor da biblioteca, abaixo;
 - `fixador`: como fixar o Proton dos jogos do lançador, abaixo.
 - `configurador` (desde 05/12/2026): como ligar o movimento e o toque do controle no emulador, abaixo.
@@ -676,7 +708,25 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
   com a extensão ligada e o «sim» em dia (nenhuma permissão nova, nenhum aviso por ver, nada esperando o «sim»), e o
   clique refaz a conferência do comando. Sem ele e sem opções, a extensão não tem engrenagem.
 
-As listas vão até 16 itens (os `atalhos`, os `comandos`, as `janelas`); as `fontes` do leitor têm teto próprio, abaixo.
+As listas vão até 16 itens (os `atalhos`, os `comandos`, as `janelas`, as `janelas_do_programa`, os `processos`); as
+`fontes` do leitor têm teto próprio, abaixo. O núcleo aprende as janelas, os processos e as assinaturas pela união dos
+manifestos de fábrica e das extensões ligadas; os nomes que ainda guarda, das extensões que não declaram os campos,
+saem com a sprint de cada uma.
+
+### O perfil do jogo
+
+Desde 08/12/2026 (D-3011-UM-PERFIL-POR-JOGO-TAMBEM-NO-EMULADOR), todo jogo que o leitor ou o `lancador.jogos`
+entrega ganha o seu perfil, e a identidade dele é `jogo:<id da extensão>:<chave>`, nunca a classe da janela. A
+regra do perfil é uma só, na semeadura e no «Criar» da aba Lançadores (`profiles/loader.regra_do_jogo`):
+
+- a janela que é só do jogo (`janela`, ou o `steam_app_<N>` do jogo pelo Proton) é a regra inteira;
+- no emulador, a regra é a janela do emulador E o título do jogo entre limites de palavra. A janela do
+  emulador são os `atalhos`, os `comandos` e as `janelas` do bloco, as mesmas do perfil «todos os jogos», e a
+  `janela` que o leitor repete em mais de um jogo também é do emulador;
+- o jogo sem janela própria e sem título fica no «todos os jogos», que segue valendo para a ROM sem título.
+
+Entre os perfis que casam a janela, vence o que o Hefesto criou sozinho para o jogo, antes da prioridade, e
+entre dois títulos que casam vence o mais longo (D-3011-O-PERFIL-CRIADO-SOZINHO-VENCE-E-A-PILULA-PRIORIZAR).
 
 ### O leitor no manifesto
 
@@ -716,7 +766,7 @@ a pasta de jogos num disco externo se lê ali como fora da caixa:
 
 O leitor imprime uma lista JSON, um objeto por jogo: `chave` e `nome` são exigidos; `caminho`,
 `titulo_do_jogo` (que casa o `lancador.titulo_do_jogo` do manifesto), `janela` (o app-id da janela do
-jogo), `proton` (a versão do Proton do jogo, que conta no «Proton que sobra»), `abrir` (o comando que abre o jogo,
+jogo, só quando a janela é dele: a do emulador vai em `lancador.janelas`), `proton` (a versão do Proton do jogo, que conta no «Proton que sobra»), `abrir` (o comando que abre o jogo,
 de 1 a 64 termos, como no `lancador.jogos`; só o atalho de menu o lê) e `instalado` (verdadeiro quando falta) são
 opcionais. A linha torta sai sozinha, e as outras ficam.
 
@@ -766,6 +816,28 @@ escreveu. Só o arquivo que ainda é o escrito se reescreve ou se apaga: o jogo 
 instalado, perde o atalho; o atalho que a pessoa editou fica e deixa de ser do Hefesto; o que foi apagado não volta
 enquanto o jogo estiver na lista; o arquivo de mesmo nome que o Hefesto não escreveu, e o link, nunca se tocam. Leitura
 que não chegou inteira (`estado` diferente de `LIDO`, ou com linhas que não serviam) não tira atalho nenhum.
+
+#### O emulador e a ROM
+
+O emulador abre o jogo pelo caminho da ROM, e a regra do `abrir` aceita, no atalho, um termo com `/` só quando ele é o
+`caminho` que o leitor entregou para aquele mesmo jogo e passa em tudo isto (D-3011-O-ATALHO-ACEITA-SO-A-ROM-ACHADA): o
+caminho é absoluto, sem quebra de linha e sem `..`; nem ele, pelo texto, nem o seu `realpath` caem onde um processo de
+extensão escreve (as pastas da caixa, isto é, o código e os dados das extensões, `/dev` e `/proc`, e as `fontes` do
+fixador e do configurador desta e de toda extensão ligada); o `realpath` é um arquivo regular; e ele mora dentro da
+cerca. A cerca são as `pastas` da última leitura e as `fontes` do leitor (até o primeiro curinga), menos a pasta ampla
+demais e a pasta que um processo de extensão escreve. Ampla demais é a raiz, o que fica acima da `HOME` e a própria
+`HOME`; na `HOME`, a pasta escondida que não é a pasta de um lançador ou que alcança o que roda na sessão; fora da
+`HOME`, a pasta que não existe ou não é da pessoa (o sistema: `/usr`, `/etc`, `/sys`, `/tmp`), o primeiro nível do
+disco, um ponto de montagem inteiro, `/media/<pessoa>` e `/run/media/<pessoa>`, e o que a caixa do leitor esconde (a
+execução da sessão) ou monta (`/dev` e `/proc`), salvo um disco em `/media` ou `/run/media`. O `Exec` leva o `realpath`
+conferido, e não o caminho do leitor: o link trocado depois da conferência não muda o que o atalho abre. O leitor do
+emulador entrega, então, `caminho` e `abrir` com o mesmo texto, por exemplo `{"chave": "zelda", "caminho":
+"/home/x/Jogos/zelda.3ds", "abrir": ["azahar", "/home/x/Jogos/zelda.3ds"]}`, e as `pastas` que percorreu. Outro caminho
+segue recusado, como o link que sai da cerca, e o `lancador.abrir` segue sem caminho nenhum. O jogo que fica sem atalho
+vai ao diário do serviço (`atalho_do_jogo_sem_atalho`, com o motivo numa linha de até 160 caracteres, uma vez por jogo e
+motivo; cada releitura troca os motivos lembrados pelos da leitura nova). O `mod validar` da pasta da extensão não roda
+o código da pasta: com `--ler-os-jogos`, roda o leitor sempre na caixa (sem `bwrap`, não lê) e diz quantos jogos instalados
+não ganhariam o atalho, e por quê.
 
 ### O fixador no manifesto
 
@@ -917,12 +989,13 @@ A interface desenha a janela «Configurar» de cada extensão do que o `hefesto-
 código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opcionais, `escolhas`, `padrao`, `grupo`,
 `aparece_com`, `dica`, `unidade` e `zero`.
 
-- **`tipo`**: `escolha` (lista em `escolhas`), `ligado`, `numero`, `cor`, `deslizante`, `jogos`, `endereco`, `por_botao`, `livre` (ver «As ações, os aparelhos e o controle livre»), `memoria`, `importar` e `css` (só em extensão de tema; ver «O CSS de quem usa»). A `cor` é um
+- **`tipo`**: `escolha` (lista em `escolhas`), `ligado`, `numero`, `cor`, `deslizante`, `jogos`, `endereco`, `por_botao`, `botao_acao`, `atalho`, `alvo`, `curva`, `livre` (ver «As ações, os aparelhos e o controle livre»), `memoria`, `importar` e `css` (só em extensão de tema; ver «O CSS de quem usa»). A `cor` é um
   seletor de cor da interface; o valor é `#rrggbb` em minúsculas, e um `padrao` que não seja `#rrggbb` recusa
   o manifesto. O `deslizante` declara `minimo`, `maximo` e `passo` (`minimo` menor que `maximo`, `passo`
   maior que zero) e o `padrao`, **obrigatório** e dentro da faixa: é a posição inicial; a janela desenha um
   `input[type=range]` com a faixa dele, e o valor guardado cai no degrau do `passo` mais perto. Os `jogos` são
-  uma lista de chaves `steam_app_<N>`: a janela desenha uma caixa por jogo que tem perfil no Hefesto, o
+  uma lista de chaves de jogo, `steam_app_<N>` ou `jogo:<id da extensão>:<chave>` (a mesma forma da
+  `HEFESTO_JOGO`, desde 08/12/2026): a janela desenha uma caixa por jogo que tem perfil no Hefesto, o
   `padrao` é a lista vazia (nenhum jogo marcado) e o valor é a lista das chaves marcadas. O `endereco` é o IP
   (ou o nome do computador, ou `[IPv6]`) e a porta num campo só, `192.168.0.10:8080`; o vazio é o endereço ainda
   não escolhido. O `por_botao` dá uma forma a cada botão: `formas` declara de 1 a 16 formas,
@@ -935,6 +1008,41 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   na ordem do manifesto. A `escolha` cujas `escolhas` estão todas nas `formas` de um `por_botao` da extensão (os
   efeitos) desenha a onda da forma escolhida, pelo mesmo desenho do botão, e aceita as formas do `livre`;
   «Direto» e «Suave», proporcionais à entrada, desenham a rampa reta e a curva ao quadrado.
+  O `botao_acao` (desde 08/12/2026) dá uma ação do computador a cada botão: `botoes` lista de 1 a 12 botões
+  do mapa (sem os analógicos e sem o PS; as três terças do touchpad declaradas juntas viram a linha «Clique do
+  touchpad», que grava a mesma ação nas três); a lista de cada linha é a lista fechada do `acessivel.ligar`, nos
+  grupos de «Os botões no computador», e as ações do modo (`__PRENDER_CLIQUE__`, `__AUTO_CLIQUE__`,
+  `__ALTERNAR_ROLAGEM__`) só entram trazidas em `acoes_da_extensao` (até 4); `outra_tecla` põe no fim «Outra
+  tecla…», que grava a `KEY_*` apertada que o teclado virtual emite; `conjuntos` é o id de uma `escolha` daqui, e
+  então o `padrao` e o valor são `{conjunto: {botão: ação}}` (sem ele, `{botão: ação}`); `da_chave` é o id de um
+  `ligado` daqui, que sai da lista e vira a chave no título da grade. O valor é o token, nunca o rótulo; o que
+  falta vale o de fábrica (`__NADA__` no que o `padrao` não cita), e vale por jogo. Dois `botao_acao` no mesmo grupo
+  ficam lado a lado: o título do que não tem `da_chave` é «Mão direita» ou «Mão esquerda», pela `mao`. A
+  `escolha` com `"forma": "chips"` (até 4 escolhas de até 16 letras) desenha botões; o chip do conjunto que saiu
+  do de fábrica leva o ponto e a linha, o ↺ «Voltar ao de fábrica». Toda opção pode trazer `entradas` (de 1 a 3
+  botões) e `entradas_juntas`: os glifos entram no rótulo, espelhados pela `mao` (o manifesto fala pela mão
+  direita, e o valor guardado não muda).
+  O `atalho` (desde 08/12/2026) guarda um botão do controle e o aperto: `gestos` traz de 1 a 2 de «Aperto longo» e
+  «Aperto curto», `so_o_longo` nomeia os botões que só aceitam o longo (o PS sempre: o curto abre a Steam), e o
+  `padrao` é `{botoes: [um botão], gesto}`. O clique no glifo põe o campo à espera, e o primeiro botão que desce em
+  qualquer controle, do P1 ao P4, grava (lido do `apertados` do `ao_vivo`; o que já estava apertado não conta, e
+  em 10 s desiste); recusa o analógico e o botão que já tem ação numa grade ligada da mesma extensão. No Modo
+  Nativo a linha fica apagada e diz por quê. A extensão lê o atalho como lê as outras opções e o aplica pelo tópico
+  `botoes`. Os `jogos` com `so_os_marcados` mostram só os marcados, em duas colunas (três a partir de 13), com o «· aberto» do jogo em
+  cena e, com `mostra` (o id de uma opção que vale por jogo), um botão com o valor daquela opção no jogo, que leva o «Para»
+  a ele; a busca embaixo acha nos jogos que os lançadores desta máquina têm, com ou sem perfil, e acrescenta.
+  O `alvo` (desde 08/12/2026) é a faixa «Ao vivo» de baixo, sem grupo nem valor, um só e nunca junto do `livre`, com
+  `teto` (o id de um `deslizante`): a trilha dos cliques por segundo que chegam ao alvo, contados na própria janela,
+  a linha tracejada no valor do `teto`, o número de agora, o alvo com a conta e o «Zerar». A conta é da tela: não
+  se grava, e o tique não a zera. Com a chave do topo desligada, a faixa fica parada.
+  A `curva` (desde 08/12/2026) desenha a rampa dos cliques por segundo no lugar dos deslizantes que move:
+  `eixo` (uma `escolha` de duas: a primeira desenha contra o tempo, a segunda contra a força), `inicio` e `teto`
+  (o par de deslizantes que não se cruza), `tempo` e `curso` (os deslizantes do eixo de cada escolha) e
+  `conjuntos`, até 4 ritmos `{id: número}` dentro da faixa de cada deslizante e sem cruzar o par. A pega do começo
+  grava o `inicio`; a do teto grava o `teto` e o `tempo` (ou o `curso`); o chip do ritmo grava os números dele, e o
+  aceso é o ritmo cujos números são os de agora. O alto do desenho é o máximo de agora do `teto` (o `maximos` do
+  estado), e o ponto de agora é o `nivel` da leitura da curva. A curva não guarda valor próprio; os deslizantes
+  seguem no `opcoes.json`, e a extensão os lê como sempre.
   A `memoria` (desde 02/11/2026) é a chave «Memória» do jogo em cena, a que o leitor da receita lê ao abrir o
   jogo: uma por manifesto, sem `padrao`, e pede `ler:jogo.memoria`. Só o Hefesto a grava, pelo clique na janela;
   a chave não vai a `opcoes.json`, e a linha só aparece com um jogo em cena. No jogo com anticheat, o primeiro clique
@@ -975,8 +1083,15 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   Os três entram depois da 0.9.5, com a mesma `api` 2; um Hefesto até a 0.9.5 recusa o manifesto que os declara.
 - **`degraus`**: só no `deslizante` e sem `unidade`: os degraus do aparelho (de 1 a 1000). O número ao lado
   mostra o degrau que o aparelho faz naquela posição (`7/20`), também enquanto se arrasta: a fração da faixa
-  em `degraus`, arredondada para cima, e o degrau 1 em toda posição acima do mínimo. A faixa anda pelo `passo`.
+  em `degraus`, arredondada para cima, e o degrau 1 em toda posição acima do mínimo; o 0 só no mínimo da faixa
+  que começa no 0 (desde 08/12/2026: a faixa de 1 a 5 diz `1/5` no 1). A faixa anda pelo `passo`.
   Entra na mesma `api` 2; o Hefesto de antes dele recusa o manifesto pelo campo.
+- **`nunca_acima_de`, `nunca_abaixo_de` e `mostra_o_maximo`** (desde 08/12/2026): só no `deslizante`. Os dois
+  primeiros nomeiam outro `deslizante` da extensão, e o par nunca se cruza: gravar um que passaria do outro grava
+  os dois no mesmo valor (no padrão, no jogo e no próprio do jogo que o padrão novo cruzaria; o herdado vai até a
+  escolha feita), e arrastar empurra o outro. O `mostra_o_maximo` escreve o máximo de agora embaixo do fim da
+  trilha. Recusam o manifesto, com o id: o par que aponta para opção que não existe ou não é `deslizante`, o par
+  consigo mesmo, os dois campos na mesma outra e o padrão que já cruza. O Hefesto de antes recusa o campo.
 - **`formato`**: só no `importar`, e o `importar` só com ele (sem `padrao`): `tema`, `logo` ou `json`. A pessoa escolhe o
   arquivo na janela, e o Hefesto o confere antes de gravar a cópia em `<config>/mods/<id>/<opção>.importado`: o `tema`
   passa pela conferência da folha de «A extensão de tema» (só em extensão de tema), a `logo` é PNG, JPEG ou WebP conferida pelos
@@ -1034,6 +1149,14 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   (do `ao_vivo`, guardadas pela janela por 60 s), com o nome do efeito (o `efeito` da escrita; sem ele, o canal), o
   plástico e há quanto tempo; calada, a faixa não mostra as escritas, e esperando um jogo mostra o que o «Testar»
   tocou e o botão «Abrir a aba Jogar», que leva à aba Jogar.
+  O `agora_em` (desde 08/12/2026) escolhe o lugar: `coluna` abre a coluna com os pedaços declarados (com `controle` e
+  `linhas`, o controle vivo e os pares embaixo), `faixa` põe na faixa do alto; sem ele, vale a regra acima. Com o
+  `mao` do manifesto, o controle vivo pinta o lado da mão escolhida e esmaece o outro (os lados saem da tabela de
+  reflexo do Modo acessível) e acende em rosa as peças do `apertados` do controle do desenho. Com o `calada` do
+  `ao_vivo`, o canto diz o modo (de `core/modos.py`: «Modo Nativo», «Steam Input») em laranja e as `linhas` ficam
+  com o traço; a chave do topo não muda. A aba ligada cuja chave tem a leitura `cego` fica com a bolinha verde
+  apagada («Ligado, sem agir») e as linhas apagadas, sem a faixa «Ligar». A chave do topo usa a `dica` da opção
+  que é a `chave`, quando a opção a declara.
 - **`abas`** (desde 16/11/2026): a ordem das abas, até 12 nomes de grupo. As abas que a lista não cita vêm depois,
   na ordem de sempre; a página própria fica por último.
 - **`conexoes`** (desde 01/11/2026): o mapa `{id da conexão: {liga, escolha?}}`, até 8, que faz da coluna
@@ -1061,11 +1184,17 @@ ele mostra; sem nenhuma das duas o manifesto é recusado. O `parar_tudo` não pe
 
 - `mods.agora {mod}` devolve o último `acessorios.estado` daquela extensão, `{mod, ligado, nivel, perfil,
   aparelhos, conexoes, ajustes}`, mais `ao_vivo` (com a extensão conectada), `linhas`, `presentes`, `limiar` e <!-- noqa-acento: chave do estado -->
-  `jogo` (o jogo em cena) quando os há. O `ao_vivo` (desde 16/11/2026) é `{controles: [{jogador, cor}], escritas: [{canal,
+  `jogo` (o jogo em cena) quando os há. O `ao_vivo` (desde 16/11/2026) é `{controles: [{jogador, cor, apertados?}], escritas: [{canal,
   controle, ha_ms, todos?, efeito?}]}`: os controles ligados, com o nome do plástico, e a última escrita de cada canal em
   cada controle nos últimos 2 s (há quantos milissegundos), sem o `uniq`. O `controle` é o lugar do controle na
   lista `controles`, e nulo quando a escrita foi a um controle fora da lista (o de fora, que não tem o desenho do
   DualSense): essa não acende o desenho. `todos` marca a escrita a todos os controles, que acende em qualquer um.
+  O `apertados` (desde 08/12/2026) traz os botões de `core/acoes_de_botao.BOTOES` que desceram naquele controle desde
+  a última leitura, e sai quando nenhum desceu: o `mods.agora` marca a janela aberta por 2 s, e enquanto a marca vale
+  o tique lê os botões de todo controle, do P1 ao P4, no cabo e no rádio, mesmo sem extensão que assine `botoes`.
+  O `calada` (desde 08/12/2026) traz o modo do serviço (`nativo`, `steam_input`) depois de uma recusa
+  `CODE_O_JOGO_ESCREVE` com o `modo`, enquanto todo controle ligado segue num modo que cala a extensão; com um
+  controle num modo que fala, sai.
   Só entra a escrita que passou: a recusada e a coberta por um pedido mais forte, não. A porta guarda só a última
   escrita de cada canal, de no máximo 4 controles (o quinto tira o que escreveu há mais tempo) e mais a de todos,
   e esquece tudo quando a extensão publica `ligado: false` ou fecha a última conexão. O `efeito` (desde 29/11/2026) é o
@@ -1169,7 +1298,10 @@ A extensão recebe estes como eventos (`{"method": "evento", "params": {"topico"
   fora do compasso, e leva o valor final. `modo` vem só no `livre` com `modos`, e diz o que fazer ao soltar;
 - `extensao.opcao` com `dados: {mod, id, valor}`: o arrastar de um `deslizante` da janela, com o valor na faixa
   dele, no mesmo compasso de 20 por segundo. Não grava: o soltar grava no `opcoes.json`, e a extensão aplica o
-  valor ao vivo até ler o arquivo de novo.
+  valor ao vivo até ler o arquivo de novo;
+- `extensao.gesto` com `dados: {mod, jogador, transporte}`: o aperto do gesto do PS que quem usa ligou ao ato da
+  extensão («O gesto da extensão»), só com a permissão `gesto`. `jogador` é o número de quem fez o gesto (1 a 4,
+  `null` sem saber) e `transporte` o `usb` ou `bt`.
 
 A janela os pede ao serviço por `mods.acao {mod, acao, alvo?, valor?, soltou?}` (volta `{enviada}`; `soltou` só
 na `barra`, com o `valor` dentro da faixa declarada) e
@@ -1355,6 +1487,24 @@ cai, o efeito volta no mesmo tique. Desligada ou desinstalada, a aba mostra o pe
 pedido. O que a extensão escreve na seção passa pela porta, como qualquer escrita (`escrever:<canal>`); o tópico
 `modo.aba` diz onde o modo da extensão vale.
 
+## O gesto da extensão (o que o manifesto declara)
+
+Desde 05/12/2026 (D-0512-A-EXTENSAO-GANHA-SO-O-GESTO-DO-PS), a extensão com processo e a permissão `gesto`
+declara um ato só, que aparece na lista de cada gesto do PS da aba Navegação, num grupo com o nome da extensão:
+
+```json
+"permissoes": ["gesto"],
+"gesto": {"rotulo": "Acender a luz"}
+```
+
+O `rotulo` é uma linha de até 30 caracteres, imprimível e sem marcação (`<` e `>` recusam o manifesto). O bloco e a
+permissão andam juntos, e o bloco pede o `processo`: o aperto chega pela porta. O ato não tem combo de fábrica:
+quem usa o liga ao gesto que quiser, na tabela dos gestos da máquina (`maquina.json`, `faz: "extensao:<id>"`), e a
+extensão não escolhe combo nem toma o de fábrica. O gesto feito em qualquer controle, de P1 a P4, no cabo ou no
+rádio, nos modos DualSense, Xbox e mouse e teclado, chega como `extensao.gesto` (abaixo), com o jogador e o
+transporte de quem o fez; no Modo Nativo ele espera, como os outros atos do gesto. Com a
+extensão desligada ou removida, o ato sai da lista e o gesto que o fazia mostra e faz «— Nada —».
+
 ## Os estilos que a extensão pede
 
 O campo `estilos` declara inteiros os estilos de jogo que a extensão traz (06/12/2026,
@@ -1479,6 +1629,26 @@ mesma pasta, letra por letra, ou o mesmo git) toma o lugar da substituta; esta s
 passa as escolhas e o `meu.css`, é removida), e os arquivos que a substituta declara em `leva_dados` voltam à pasta de
 dados da antiga, o mesmo caminho da ida ao contrário.
 
+## O som do computador (`sistema.som`)
+
+O serviço tem um medidor do som do computador
+(`src/hefesto_dualsense4unix/daemon/subsystems/som_do_sistema.py`), e só ele publica o `sistema.som`:
+
+- **Só com assinante.** A cada 0,5 s ele pergunta se alguém assina o tópico. Sem assinante não há captura,
+  thread, arquivo nem evento. Com o primeiro, abre a captura de pico (o medidor da casa, o mesmo do nível do
+  microfone) no monitor da saída padrão do computador; quando o último sai, fecha a captura e publica um último
+  `{t, nivel: 0}`.
+- **A saída padrão vem do retrato do som**, o leitor único do servidor, a cada 2 s; o serviço não abre `pactl`
+  próprio para isso. A saída que muda no meio (alto-falantes para fone, fone para o controle) reabre a captura na
+  fonte nova; a que falta (servidor em recuo, resposta vazia, nome `@...`) publica zero e não abre nada.
+- **O ritmo e a forma.** A cada 125 ms, `{t, nivel}`: `t` é o relógio monotônico do serviço e `nivel` o maior
+  pico desde a última publicação, sempre finito e de 0 a 1. Nunca vai áudio, nem por faixa de frequência.
+- **O servidor de som não é tocado.** É um fluxo de leitura e mais nada: nenhum módulo carregado, nenhum fio,
+  nenhuma troca de saída padrão. Quando a saída padrão é o próprio controle (cabo ou rádio), medir o monitor
+  dele só lê e não fecha laço de realimentação.
+- O nível é um só por computador: vale igual para todo modo (DualSense, Xbox, mouse e teclado), cabo e rádio, de
+  um a quatro controles.
+
 ## As permissões
 
 A permissão é uma palavra do manifesto, mostrada antes do «sim»; a que o Hefesto não conhece recusa o manifesto.
@@ -1493,7 +1663,7 @@ Cada uma abre só o que a frase de produto diz:
 - **Rede**, uma só por extensão: `rede:nenhuma`, `rede:maquina`, `rede:local` ou `rede:internet`;
 - **Publicar e pedir:** `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso`,
   `pedir:lancador.abrir` e `pedir:acessivel`;
-- **As avulsas:** `bluetooth`, `lancador`, `tema`, `aparelhos` e `jogos`.
+- **As avulsas:** `bluetooth`, `lancador`, `tema`, `aparelhos`, `jogos` e `gesto`.
 
 ## O teto das assinaturas, dos pedidos e das conexões
 
@@ -1508,6 +1678,17 @@ Três tetos guardam o laço que serve os quatro controles, iguais para qualquer 
   janela. A porta escreve uma linha no diário do serviço (`mods_porta_pedidos_demais`) por minuto e por conexão.
 - **Conexão.** A ficha tem até 4 conexões vivas (`CONEXOES_POR_FICHA`); o `mod.ola` da quinta recebe `-32014` e entra
   na mesma conta. A conexão que sai devolve a vaga. O `aparelho.abrir` não conta: a conexão dele vive só o pedido.
+
+### A conexão que fecha e o que a extensão pediu
+
+O pedido é da extensão, não da conexão que o fez, e vale enquanto a extensão tiver uma conexão na porta. Quando
+uma conexão fecha e outra da mesma extensão segue viva, fica tudo o que a extensão pediu: os padrões de
+`haptica.registrar` e `som.registrar`, os toques em curso, os pedidos de luz, gatilho, leds e vibração, o <!-- ref-externa: método da porta das extensões, não do daemon -->
+`corpo.ligar`, o `alto_falante.ligar`, o `mira.peso`, o `mira.ligada: false`, a `vibracao.escala` e o último
+`acessorios.estado`, dado por qualquer uma das conexões. Sai sempre o que é da própria conexão: as tarefas, as
+assinaturas, as funções do acessório publicadas pela conexão e os motores que a conexão deixou ligados, se nenhum
+pedido vivo os segura. Quando fecha a última conexão, sai tudo, e os gestos do PS voltam aos de sempre. Vale igual
+para os quatro controles, no cabo e no rádio.
 
 ## Os erros
 

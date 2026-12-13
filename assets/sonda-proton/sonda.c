@@ -1,27 +1,3 @@
-/*
- * A sonda do Proton candidato: o .exe que a rodada lança sob a versão que se
- * qualifica (scripts/ensaios/a_rodada_do_proton_candidato.py). A sonda faz o que
- * um jogo faz, e diz em JSON, uma linha por prova, o que achou:
- *
- *   contagem  quantos HID Sony, quantas vagas XInput e quantos devices
- *             KSCATEGORY_AUDIO por ContainerId o jogo vê (o HID é aberto com
- *             acesso 0 e fechado antes de contar as vagas: o jogo só XInput);
- *   contagem-com-nativo
- *             abre o HID Sony com leitura e escrita, lê um input report (o que
- *             um jogo de HID nativo faz), conta as vagas XInput com o handle
- *             ainda aberto e só então o fecha: o jogo que lê o nativo;
- *   haptica   acha o endpoint de saída pelo ContainerId do HID Sony (o caminho
- *             do setupapi que a RE Engine usa) e toca um pulso conhecido nos
- *             canais 3-4; a rodada o mede no monitor do nó;
- *   gatilho   escreve no HID Sony o output report 0x02 com um efeito
- *             conhecido; a rodada compara byte a byte com o que chega ao uhid;
- *   microfone captura um segundo do endpoint de captura do mesmo ContainerId
- *             e diz a potência no tom que a rodada pôs na fonte vestida.
- *
- * A sonda não julga: quem julga é a rodada, com o que mediu do outro lado.
- * Compilação (no CI): x86_64-w64-mingw32-gcc -O2 -o sonda.exe sonda.c
- *   -lsetupapi -lhid -lole32 -lxinput1_4 -luuid
- */
 #define COBJMACROS
 #define INITGUID
 #include <windows.h>
@@ -46,8 +22,6 @@
 #define MAX_CONTAINERS 32
 #define LEITURA_MS 1500
 
-/* O efeito conhecido do gatilho: o report 0x02 do cabo, 48 bytes, com o
- * gatilho direito em modo rígido (0x01), início 0x40 e força 0xA0. */
 static const unsigned char REPORT_DO_GATILHO[48] = {
     0x02, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x01, 0x40, 0xA0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -245,7 +219,6 @@ static void provar_haptica(void)
                 quadros = tam;
             BYTE *dados;
             if (SUCCEEDED(IAudioRenderClient_GetBuffer(ren, quadros, &dados))) {
-                /* O formato misto do Wine é float32; os canais 3-4 levam o pulso. */
                 float *f = (float *)dados;
                 for (UINT32 q = 0; q < quadros; q++) {
                     float s = (float)(0.8 * sin(2.0 * M_PI * PULSO_HZ * q / fmt->nSamplesPerSec));
@@ -329,7 +302,6 @@ static void provar_microfone(void)
         IAudioClient_Stop(cli);
         IAudioCaptureClient_Release(cap);
     }
-    /* A fração da energia que está no tom: perto de 1 para um seno puro. */
     double no_tom = (energia > 0 && n) ? 2.0 * (re * re + im * im) / (energia * n) : 0.0;
     printf("{\"prova\":\"microfone\",\"achou\":true,\"amostras\":%lu,\"rms\":%.5f,"
            "\"fracao_no_tom\":%.4f,\"hz\":%.0f}\n",

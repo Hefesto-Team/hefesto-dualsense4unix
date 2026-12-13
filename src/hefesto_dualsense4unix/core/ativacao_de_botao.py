@@ -38,6 +38,12 @@ _ATRIBUTO_DOS_ESTADOS: Final = "_ativacao_de_botao_estados"
 _ATRIBUTO_DOS_RELOGIOS: Final = "_ativacao_de_botao_relogios"
 _ATRIBUTO_DA_GRAVACAO: Final = "_ativacao_de_botao_gravacao"
 _ATRIBUTO_DO_TESTE: Final = "_ativacao_de_botao_teste"
+_ATRIBUTO_DOS_ATALHOS: Final = "_ativacao_de_botao_atalhos"
+_ATRIBUTO_DOS_APERTOS_DO_ATALHO: Final = "_ativacao_de_botao_apertos_do_atalho"
+
+APERTO_LONGO: Final = "Aperto longo"
+APERTO_CURTO: Final = "Aperto curto"
+BOTAO_DO_DETECTOR: Final = "ps"
 
 SEGURA_S: Final = 0.04
 INTERVALO_MINIMO_S: Final = 0.05
@@ -574,6 +580,8 @@ def alguma(dono: object) -> bool:
     mesa = getattr(dono, _ATRIBUTO_DA_MESA, None)
     if isinstance(mesa, Ativacao) and mesa.liga:
         return True
+    if _atalhos_do_pad(dono):
+        return True
     mapa = getattr(dono, _ATRIBUTO_POR_PECA, None)
     return isinstance(mapa, Mapping) and any(
         isinstance(v, Ativacao) and v.liga for v in mapa.values())
@@ -595,6 +603,111 @@ def _relogios(dono: object) -> dict[str, dict[str, _Relogio]]:
     return valor
 
 
+def definir_os_atalhos(dono: object, atalhos: Mapping[tuple[str, str], str]) -> None:
+    if dono is None:
+        return
+    setattr(dono, _ATRIBUTO_DOS_ATALHOS, MappingProxyType(dict(atalhos)))
+
+
+def atalhos_de(dono: object) -> Mapping[tuple[str, str], str]:
+    valor = getattr(dono, _ATRIBUTO_DOS_ATALHOS, None)
+    return valor if isinstance(valor, Mapping) else _SEM_ATALHO
+
+
+_SEM_ATALHO: Final[Mapping[tuple[str, str], str]] = MappingProxyType({})
+
+
+def _atalhos_do_pad(dono: object) -> dict[str, str]:
+    return {b: g for (b, g) in atalhos_de(dono) if b != BOTAO_DO_DETECTOR}
+
+
+def longo_s_de(dono: object, uniq: object) -> float:
+    ativacao = da_peca(dono, uniq)
+    return ativacao.longo_s if ativacao is not None else LONGO_S
+
+
+@dataclass
+class _AtalhoDoBotao:
+    baixo: bool = False
+    desde: float = 0.0
+    visto_solto: bool = False
+    vale: bool = False
+    disparou: bool = False
+    pulso_ate: float = float("-inf")
+
+
+@dataclass
+class _ApertoDoAtalho:
+
+    botoes: dict[str, _AtalhoDoBotao] = field(default_factory=dict)
+    outros: frozenset[str] = frozenset()
+    anterior: float | None = None
+
+
+def _apertos_do_atalho(dono: object) -> dict[tuple[str, str], _ApertoDoAtalho]:
+    valor = getattr(dono, _ATRIBUTO_DOS_APERTOS_DO_ATALHO, None)
+    if not isinstance(valor, dict):
+        valor = {}
+        setattr(dono, _ATRIBUTO_DOS_APERTOS_DO_ATALHO, valor)
+    return valor
+
+
+def _pelos_atalhos(
+    dono: object, uniq: object, botoes: frozenset[str], l2: int, r2: int,
+    soltos: frozenset[str], agora: float, espaco: str,
+) -> tuple[frozenset[str], int, int, frozenset[str]]:
+    atalhos = _atalhos_do_pad(dono)
+    if not atalhos:
+        return botoes, l2, r2, soltos
+    aperto = _apertos_do_atalho(dono).setdefault((espaco, chave(uniq)), _ApertoDoAtalho())
+    if aperto.anterior is not None and agora - aperto.anterior > PARADA_S:
+        aperto.botoes.clear()
+    aperto.anterior = agora
+    prazo = longo_s_de(dono, uniq)
+    forca = {"l2": l2, "r2": r2}
+    antes, aperto.outros = aperto.outros, botoes
+    de_atalho = {n for b, _ in atalhos_de(dono) for n in (b, GATILHOS.get(b, b))}
+    saida, resto = set(botoes), set(soltos)
+    for nome, gesto in atalhos.items():
+        btn = GATILHOS.get(nome, nome)
+        fisico = btn in botoes or nome in botoes or (
+            nome in forca and forca[nome] >= LIMIAR_DO_GATILHO)
+        toque = btn in soltos or nome in soltos
+        st = aperto.botoes.get(nome)
+        if st is None:
+            st = aperto.botoes[nome] = _AtalhoDoBotao(visto_solto=not fisico)
+        curto = toque and not fisico and not st.baixo
+        subiu = (fisico and not st.baixo) or curto
+        desceu = (not fisico and st.baixo) or curto
+        entrou_outro = bool(botoes - antes - {btn, nome})
+        if subiu:
+            st.desde, st.disparou = agora, False
+            st.vale = st.visto_solto and not entrou_outro and not antes & de_atalho - {btn, nome}
+        elif st.baixo and fisico and entrou_outro and not st.disparou:
+            st.vale = False
+        st.baixo = fisico
+        if st.vale and fisico and gesto == APERTO_LONGO and agora - st.desde >= prazo:
+            st.disparou = True
+        if st.vale:
+            saida.discard(btn)
+            saida.discard(nome)
+            resto.discard(btn)
+            resto.discard(nome)
+            if nome in forca:
+                forca[nome] = 0
+            if desceu and gesto == APERTO_LONGO and not st.disparou:
+                st.pulso_ate = agora + PULSO_S
+        if agora < st.pulso_ate:
+            saida.add(btn)
+            if nome in forca:
+                forca[nome] = FORCA_CHEIA
+        if not fisico:
+            st.visto_solto = True
+            if desceu:
+                st.vale = False
+    return frozenset(saida), forca["l2"], forca["r2"], frozenset(resto)
+
+
 def traduzir(
     dono: object,
     uniq: object,
@@ -610,6 +723,7 @@ def traduzir(
         if gravacao is not None and gravacao.serve(uniq):
             gravacao.observar(uniq, botoes, l2, r2, agora, soltos)
             return frozenset(), 0, 0, frozenset()
+    botoes, l2, r2, soltos = _pelos_atalhos(dono, uniq, botoes, l2, r2, soltos, agora, espaco)
     ativacao = da_peca(dono, uniq)
     if ativacao is not None:
         estados = _estados(dono)
@@ -657,6 +771,11 @@ def esquecer(dono: object, uniq: object = None, espaco: str | None = None) -> No
             else:
                 for relogio in relogios[lugar].values():
                     relogio.quem.pop(alvo, None)
+    apertos = getattr(dono, _ATRIBUTO_DOS_APERTOS_DO_ATALHO, None)
+    if isinstance(apertos, dict):
+        for par in [p for p in apertos
+                    if (alvo is None or p[1] == alvo) and espaco in (None, p[0])]:
+            del apertos[par]
     estados = getattr(dono, _ATRIBUTO_DOS_ESTADOS, None)
     if not isinstance(estados, dict):
         return
@@ -672,6 +791,8 @@ def preso(dono: object, uniq: object) -> bool:
 
 
 __all__ = [
+    "APERTO_CURTO",
+    "APERTO_LONGO",
     "ATIVAVEIS",
     "CAMPOS",
     "CAMPOS_DO_FILTRO",
@@ -689,15 +810,18 @@ __all__ = [
     "Sequencia",
     "Teste",
     "alguma",
+    "atalhos_de",
     "campos_juntos",
     "chave",
     "da_peca",
     "definir_ativo",
+    "definir_os_atalhos",
     "escritos",
     "esquecer",
     "gravar_estado",
     "gravar_iniciar",
     "gravar_parar",
+    "longo_s_de",
     "montar",
     "passos_de",
     "preso",

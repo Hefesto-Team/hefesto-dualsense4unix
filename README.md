@@ -107,6 +107,13 @@ Para achar o que mexer no código, comece pela tabela «Onde está cada coisa» 
 
 Issues são bem-vindas, inclusive relatos de outras distribuições com a saída de `hefesto-dualsense4unix doctor --para-colar`, que não traz o endereço do controle nem o nome da sua conta. Para mexer no código, abra uma issue antes: o pull request de quem ainda não contribuiu só é revisado depois dessa conversa. O guia está em [CONTRIBUTING.md](.github/CONTRIBUTING.md), e o projeto é escrito em português do Brasil. Se o Hefesto te ajuda, considere apoiar pelo [Patreon](https://www.patreon.com/Hefesto_Team).
 
+## Quem faz
+
+- [Vitória Maria](https://github.com/vitoriamariadb)
+- [André Farias](https://github.com/AndreBFarias)
+- [Haktakai](https://github.com/Haktakai)
+- [João V. Farias](https://github.com/BeyondMagic)
+
 ## Licença
 
 GPL-3.0-or-later, exceto os módulos de kernel em `assets/dkms/`, que derivam do Linux e mantêm a licença do próprio cabeçalho: GPL-2.0-or-later para `hid-nintendo`, `hid-playstation` e `uhid`, GPL-2.0-or-later com um cabeçalho GPL-2.0 para `usb-f-hid`, e GPL-2.0 OR BSD-3-Clause para `rtw88-usb`. Eles são distribuídos como fonte e compilados na sua máquina pelo DKMS. As versões até a 0.9.5.1 saíram sob MIT, e cada cópia dessas versões segue sob a MIT. Detalhes em [LICENSE](LICENSE) e [NOTICE](NOTICE).

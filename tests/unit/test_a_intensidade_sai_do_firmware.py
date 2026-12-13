@@ -304,7 +304,10 @@ def test_o_motor_leva_so_o_que_o_firmware_nao_tira() -> None:
         assert abs(c[2] * fracao - chegou) <= 1, "a soma do byte com o firmware não é o pedido"
     h = _handle(vib=0.5)
     h.setRightMotor(200)
-    assert _common(h.prepareReport())[2] == 255, "o motor passou do teto"
+    c = _common(h.prepareReport())
+    fracao = rep.fracao_do_firmware(c[rep.COMMON_REDUCE_MOTOR_POWER] & 0x07)
+    assert c[2] <= 255, "o motor passou do teto"
+    assert abs(c[2] * fracao - 200) <= 1, "o firmware tirou o que o byte não repõe"
 
 
 def _bloco_rigido(forca: int = 128) -> bytes:

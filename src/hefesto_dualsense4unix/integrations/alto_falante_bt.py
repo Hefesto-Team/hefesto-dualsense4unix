@@ -2939,6 +2939,254 @@ def estado_da_haptica(common: bytes | None = None) -> bytes:
     return bytes(saida)
 
 
+PREFIXOS_DO_NO_DO_HEFESTO: tuple[str, ...] = ("hefesto_", "hefesto-")
+
+CLASSES_DE_SAIDA: tuple[str, ...] = ("Audio/Sink", "Audio/Duplex")
+
+CHAVE_DO_PADRAO_EFETIVO = "default.audio.sink"
+CHAVE_DO_PADRAO_ESCOLHIDO = "default.configured.audio.sink"
+
+TETO_DO_HISTORICO = 64
+
+
+def e_no_do_hefesto(nome: str) -> bool:
+    return str(nome or "").strip().lower().startswith(PREFIXOS_DO_NO_DO_HEFESTO)
+
+
+@dataclass(frozen=True)
+class LigacaoDoGrafo:
+
+    de: str
+    ate: str
+    dono: str
+
+
+@dataclass(frozen=True)
+class VereditoDoGrafo:
+
+    ligacoes: tuple[LigacaoDoGrafo, ...]
+    padrao: str
+    escolhido: str
+    saidas: tuple[tuple[str, int], ...]
+
+    @property
+    def sobras(self) -> tuple[LigacaoDoGrafo, ...]:
+        return tuple(lig for lig in self.ligacoes if not lig.dono)
+
+    @property
+    def padrao_eleito_sozinho(self) -> bool:
+        return e_no_do_hefesto(self.padrao) and self.padrao != self.escolhido
+
+
+def _nome_do_metadado(valor: Any) -> str:
+    import json
+
+    if isinstance(valor, str):
+        try:
+            valor = json.loads(valor)
+        except ValueError:
+            return ""
+    if isinstance(valor, Mapping):
+        nome = valor.get("name")
+        return nome if isinstance(nome, str) else ""
+    return ""
+
+
+def _prioridade_do_no(props: Mapping[str, Any]) -> int:
+    for chave in ("priority.session", "priority.driver"):
+        valor = str(props.get(chave, "")).strip()
+        if valor.removeprefix("-").isdecimal():
+            return int(valor)
+    return 0
+
+
+def _identidades(ident: int, props: Mapping[str, Any]) -> frozenset[str]:
+    valores = (props.get("node.name"), props.get("object.serial"), ident)
+    return frozenset(str(v) for v in valores if v not in (None, ""))
+
+
+CHAVES_DO_ALVO: tuple[str, ...] = ("target.object", "node.target")
+
+DONO_DO_PADRAO_ESCOLHIDO = "a saída padrão escolhida"
+
+
+def _alvos(props: Mapping[str, Any], movido: Iterable[str] = ()) -> frozenset[str]:
+    valores = [props.get(chave) for chave in CHAVES_DO_ALVO]
+    return frozenset(str(v) for v in (*valores, *movido) if v not in (None, "", -1, "-1"))
+
+
+def _alvo_do_metadado(valor: Any) -> str:
+    if isinstance(valor, Mapping):
+        valor = valor.get("name")
+    return "" if valor in (None, "", -1) else str(valor)
+
+
+def _dono_da_ligacao(
+    o: tuple[int, Mapping[str, Any]],
+    n: tuple[int, Mapping[str, Any]],
+    modulos_pedidos: Mapping[str, str],
+    movidos: Mapping[int, frozenset[str]],
+    escolhido_vivo: str,
+) -> str:
+    (id_o, de), (id_n, ate) = o, n
+    nome_de = str(de.get("node.name") or "")
+    if e_no_do_hefesto(nome_de):
+        return f"o Hefesto ({nome_de})"
+    alvos_de = _alvos(de, movidos.get(id_o, ()))
+    seguiu = not alvos_de and bool(escolhido_vivo) and ate.get("node.name") == escolhido_vivo
+    modulo = de.get("pulse.module.id")
+    if modulo not in (None, ""):
+        return modulos_pedidos.get(str(modulo), "") or (DONO_DO_PADRAO_ESCOLHIDO if seguiu else "")
+    if alvos_de & _identidades(id_n, ate):
+        return f"pedido por {de.get('application.name') or nome_de or id_o}"
+    if _alvos(ate, movidos.get(id_n, ())) & _identidades(id_o, de):
+        return f"pedido por {ate.get('node.name') or id_n}"
+    return DONO_DO_PADRAO_ESCOLHIDO if seguiu else ""
+
+
+def julgar_o_grafo(
+    texto: str | None, modulos_pedidos: Mapping[str, str]
+) -> VereditoDoGrafo | None:
+    from hefesto_dualsense4unix.integrations.porta_do_som import lista_do_json
+
+    objetos = lista_do_json(texto)
+    if objetos is None:
+        return None
+    nos: dict[int, Mapping[str, Any]] = {}
+    pares: list[tuple[int, int]] = []
+    padrao = escolhido = ""
+    movidos: dict[int, frozenset[str]] = {}
+    for obj in objetos:
+        tipo = obj.get("type")
+        bruto = obj.get("info")
+        info: Mapping[str, Any] = bruto if isinstance(bruto, Mapping) else {}
+        if tipo == "PipeWire:Interface:Node" and isinstance(obj.get("id"), int):
+            props = info.get("props")
+            nos[obj["id"]] = props if isinstance(props, Mapping) else {}
+        elif tipo == "PipeWire:Interface:Link":
+            saida, entrada = info.get("output-node-id"), info.get("input-node-id")
+            par = (saida, entrada)
+            if isinstance(saida, int) and isinstance(entrada, int) and par not in pares:
+                pares.append((saida, entrada))
+        elif tipo == "PipeWire:Interface:Metadata":
+            props = obj.get("props")
+            if not isinstance(props, Mapping) or props.get("metadata.name") != "default":
+                continue
+            for item in obj.get("metadata") or ():
+                if not isinstance(item, Mapping):
+                    continue
+                sujeito = item.get("subject")
+                if isinstance(sujeito, int) and sujeito and item.get("key") in CHAVES_DO_ALVO:
+                    alvo = _alvo_do_metadado(item.get("value"))
+                    movidos[sujeito] = movidos.get(sujeito, frozenset()) | {alvo} - {""}
+                if sujeito not in (0, None):
+                    continue
+                if item.get("key") == CHAVE_DO_PADRAO_EFETIVO:
+                    padrao = _nome_do_metadado(item.get("value"))
+                elif item.get("key") == CHAVE_DO_PADRAO_ESCOLHIDO:
+                    escolhido = _nome_do_metadado(item.get("value"))
+    ligacoes = []
+    escolhido_vivo = padrao if padrao and padrao == escolhido else ""
+    for id_o, id_n in pares:
+        ate = nos.get(id_n, {})
+        if not e_no_do_hefesto(str(ate.get("node.name") or "")):
+            continue
+        de = nos.get(id_o, {})
+        ligacoes.append(LigacaoDoGrafo(
+            de=str(de.get("node.name") or id_o),
+            ate=str(ate.get("node.name")),
+            dono=_dono_da_ligacao(
+                (id_o, de), (id_n, ate), modulos_pedidos, movidos, escolhido_vivo),
+        ))
+    saidas = tuple(
+        (str(p.get("node.name")), _prioridade_do_no(p))
+        for p in nos.values()
+        if p.get("media.class") in CLASSES_DE_SAIDA and p.get("node.name")
+    )
+    return VereditoDoGrafo(tuple(ligacoes), padrao, escolhido, saidas)
+
+
+def modulos_pedidos_no_servidor(modulos: Iterable[ModuloDeSom] | None) -> dict[str, str]:
+    return {
+        module_id: f"módulo {module_id} do servidor ({dono})"
+        for module_id, modulo, argumentos in (modulos or ())
+        if (dono := _nome_do_sink_do_som_no(modulo, argumentos))
+    }
+
+
+def historico_das_saidas(ler: Callable[[str], str | None] | None = None) -> list[str]:
+    if ler is None:
+        from hefesto_dualsense4unix.core.system_check import escolha_configurada_do_wireplumber
+
+        ler = escolha_configurada_do_wireplumber
+    historico: list[str] = []
+    for indice in range(-1, TETO_DO_HISTORICO):
+        chave = CHAVE_DO_PADRAO_ESCOLHIDO + ("" if indice < 0 else f".{indice}")
+        try:
+            valor = ler(chave)
+        except Exception:
+            return historico
+        if not valor:
+            break
+        historico.append(valor.strip())
+    return historico
+
+
+def padrao_sem_o_hefesto(
+    veredito: VereditoDoGrafo,
+    historico: Sequence[str],
+    de_controle: Iterable[str] = (),
+) -> str:
+    de_pe = {nome for nome, _p in veredito.saidas}
+    for nome in historico:
+        if nome in de_pe and not e_no_do_hefesto(nome):
+            return nome
+    fora = set(de_controle)
+    candidatas = [
+        (prioridade, nome) for nome, prioridade in veredito.saidas
+        if not e_no_do_hefesto(nome) and nome not in fora
+    ]
+    return max(candidatas)[1] if candidatas else ""
+
+
+def argv_do_padrao_efetivo(nome: str) -> list[str]:
+    import json
+
+    return [
+        "pw-metadata", "-n", "default", "0", CHAVE_DO_PADRAO_EFETIVO,
+        json.dumps({"name": nome}), "Spa:String:JSON",
+    ]
+
+
+def tirar_o_hefesto_do_padrao(
+    veredito: VereditoDoGrafo | None,
+    historico: Sequence[str],
+    de_controle: Iterable[str] = (),
+    runner: Callable[[list[str]], str | None] | None = None,
+) -> str:
+    if veredito is None or not veredito.padrao_eleito_sozinho:
+        return ""
+    destino = padrao_sem_o_hefesto(veredito, historico, de_controle)
+    if not destino:
+        logger.info("som_no_do_hefesto_no_padrao_sem_destino", no=veredito.padrao)
+        return ""
+    (runner or _rodar)(argv_do_padrao_efetivo(destino))
+    logger.info(
+        "som_no_do_hefesto_saiu_do_padrao",
+        no=veredito.padrao, para=destino, escolhido=veredito.escolhido or None,
+    )
+    return destino
+
+
+def modulos_pedidos_do_no(no: Any) -> dict[str, str]:
+    nome = str(getattr(no, "nome", "") or "")
+    pedidos = {str(i): f"a rota de {nome} (módulo {i})" for i in list(getattr(no, "_rotas", ()))}
+    module_id = getattr(no, "module_id", None)
+    if module_id is not None:
+        pedidos[str(module_id)] = f"o nó {nome} (módulo {module_id})"
+    return pedidos
+
+
 __all__ = [
     "AMOSTRAS_POR_QUADRO",
     "ARRANJOS",
@@ -2999,6 +3247,7 @@ __all__ = [
     "CodificadorOpus",
     "ContagemDaBomba",
     "Diagnostico",
+    "LigacaoDoGrafo",
     "OrigemDoGravador",
     "OuvidoDaPlaca",
     "OuvidoDoNo",
@@ -3007,10 +3256,12 @@ __all__ = [
     "RelatorioCombinado",
     "RotaDoNo",
     "SinkVirtualPipeWire",
+    "VereditoDoGrafo",
     "a_ponte_do_radio_pode_subir",
     "a_ponte_do_radio_sabe_montar",
     "argv_das_rotas",
     "argv_do_gravador",
+    "argv_do_padrao_efetivo",
     "argv_para_ligar_o_mix",
     "argv_para_ligar_o_no",
     "common_de_audio",
@@ -3019,6 +3270,7 @@ __all__ = [
     "descricao_do_alto_falante",
     "devolver_as_placas",
     "diagnosticar",
+    "e_no_do_hefesto",
     "e_radio",
     "escritor_de_hidraw",
     "fim_do_orcamento_do_stop",
@@ -3027,6 +3279,10 @@ __all__ = [
     "fonte_do_monitor_do_no",
     "fonte_que_ouve",
     "ha_gravador_de_monitor",
+    "historico_das_saidas",
+    "julgar_o_grafo",
+    "modulos_pedidos_do_no",
+    "modulos_pedidos_no_servidor",
     "monitor_da_saida_padrao",
     "montar_com_o_common_preservado",
     "montar_relatorio_combinado",
@@ -3038,6 +3294,7 @@ __all__ = [
     "orcamento_do_degrau",
     "origem_do_gravador",
     "origem_no_grafo",
+    "padrao_sem_o_hefesto",
     "propriedades_do_sink",
     "rodar_pactl",
     "rota_do_no",
@@ -3051,5 +3308,6 @@ __all__ = [
     "tag_tlv",
     "taxa_da_fonte",
     "tem_sinal_no_pcm",
+    "tirar_o_hefesto_do_padrao",
     "versao_libopus",
 ]

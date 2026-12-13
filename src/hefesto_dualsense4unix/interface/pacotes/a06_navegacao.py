@@ -15,15 +15,13 @@ from hefesto_dualsense4unix.core import nomes_dos_botoes
 from hefesto_dualsense4unix.core import remapeamento_de_botao as remap
 
 from . import (
-    NOME_SEM_LEITURA,
     Contexto,
     perfil,
     registrar,
 )
 
 SEM_DONO: dict[str, str] = {}
-SEM_ENDERECO: dict[str, str] = {
-    "fita-chips": "a barra do topo saiu do desenho em 02/12/2026; serve a página de antes"}
+SEM_ENDERECO: dict[str, str] = {}
 
 TECLADO_SO_FORA = "Só fora do jogo"
 TECLADO_DESATIVADO = "Desativado"
@@ -64,8 +62,6 @@ PREFIXO_DO_ATALHO = "atalho-"
 PREFIXO_DO_MOLDE = "molde:"
 PREFIXO_DO_PERFIL = "perfil:"
 PADRAO_DO_POINT_AND_CLICK = "molde:point_and_click"
-
-CAMPO_DO_CHIP = "fita-chip"
 
 PALAVRAS_DO_TECLADO: dict[bool, tuple[str, ...]] = {
     True: (TECLADO_SO_FORA,),
@@ -294,32 +290,6 @@ def _apagar_os_lugares_sem_dono(
     return regras
 
 
-def chips_da_fita(mesa: list[dict[str, Any]]) -> str:
-    monta = _monta()
-    mostra_todos, _ = monta.escolha_da_fita("todos", mesa)
-    acesos = monta.acesos_da_fita("todos", mesa, escolhe=False)
-    chips = [f"<span>{monta.ROTULO_DA_FITA}</span>"]
-    if mostra_todos:
-        chips.append(f'<label class="chip{" on" if "todos" in acesos else ""}">Todos</label>')
-    for lugar in mesa:
-        nome = str(lugar.get("nome") or "")
-        if nome == NOME_SEM_LEITURA:
-            nome = SEM_LEITURA
-        partes = [f'P{lugar["jogador"]}' if lugar.get("jogador") else "",
-                  nome, str(lugar.get("via") or "")]
-        rotulo = monta.SEPARADOR.join(p for p in partes if p)
-        aceso = " on" if str(lugar.get("pref") or "") in acesos else ""
-        slug = str(lugar.get("cor") or "")
-        if slug and monta.o_desenho_conhece(slug):
-            chips.append(f'<label class="chip plastico{aceso}" data-campo="{CAMPO_DO_CHIP}"'
-                         f' style="--plastico:{monta.cor_da_zona(slug)}">'
-                         f"{rotulo}</label>")
-        else:
-            chips.append(f'<label class="chip{aceso}" data-campo="{CAMPO_DO_CHIP}">'
-                         f"{rotulo}</label>")
-    return "".join(chips)
-
-
 def chips_de_quem_navega(lugares: list[dict[str, Any]], escolhido: str = "") -> str:
     monta = _monta()
     if not lugares:
@@ -465,7 +435,6 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     tecla = st.get("keyboard_emulation") or {}
     p = perfil.ativo_que_vale(st.get("active_profile"))
     mesa: dict[str, Any] = {
-        "fita-chips": chips_da_fita(ctx.mesa),
         **pilulas_de_agora(st),
         "na-steam": na_steam_de_agora(st),
         "vel-cursor": rato.get("speed"),
@@ -490,6 +459,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         BLOCO_DOS_MOLDES: _opcoes_dos_moldes(mesa["point-and-click-perfil"]),
         **{f'[data-bloco="{PREFIXO_DO_ATALHO}{b}"]': f"<option>{html.escape(r)}</option>"
            for b, r in atalhos.items()},
+        **_blocos_dos_gestos(),
     }
     return {
         "mesa": mesa,
@@ -1086,12 +1056,52 @@ def _esquecer_a_maquina() -> None:
     _A_MAQUINA = None
 
 
+def _os_gestos_das_extensoes() -> tuple[dict[str, str], ...]:
+    from hefesto_dualsense4unix.mods.manifesto import gestos_das_extensoes
+
+    try:
+        return gestos_das_extensoes()
+    except Exception:
+        return ()
+
+
+def _ids_dos_gestos_das_extensoes() -> frozenset[str]:
+    return frozenset(g["mod"] for g in _os_gestos_das_extensoes())
+
+
+def opcoes_da_lista_do_gesto(chave: str, gestos: tuple[dict[str, str], ...] = ()) -> str:
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+
+    script = ag.rotulo(ag.SCRIPT)
+    partes: list[str] = []
+    for grupo, ops in ag.por_grupo():
+        itens = "".join(
+            f'<option data-campo="{PREFIXO_DO_SCRIPT}{chave}">{o}</option>' if o == script
+            else f"<option>{o}</option>" for o in ops)
+        if not grupo:
+            partes.extend(
+                f'<optgroup label="{html.escape(g["nome"], quote=True)}">'
+                f'<option value="{ag.ato_da_extensao(g["mod"])}">'
+                f'{html.escape(g["rotulo"], quote=False)}</option></optgroup>' for g in gestos)
+        partes.append(f'<optgroup label="{grupo}">{itens}</optgroup>' if grupo else itens)
+    return "".join(partes)
+
+
+def _blocos_dos_gestos() -> dict[str, str]:
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+
+    gestos = _os_gestos_das_extensoes()
+    return {f'select[data-gesto="acao-do-gesto"][data-linha="{chave}"]':
+            opcoes_da_lista_do_gesto(chave, gestos)
+            for chave in ag.TODOS_OS_GESTOS if chave != ag.GESTO_DO_PS}
+
+
 def _o_que_os_gestos_fazem() -> dict[str, str]:
     perfil._com_o_src()
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
     maquina = _a_maquina()
-    escolhas = ag.tabela(maquina)
+    escolhas = ag.tabela(maquina, _ids_dos_gestos_das_extensoes())
     ativos = ag.gestos_ativos(maquina)
     fora: dict[str, str] = {}
     for chave in ag.TODOS_OS_GESTOS:
@@ -1154,9 +1164,28 @@ def acao_do_gesto(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
     qual = str(o.get("linha") or "").strip()
     if qual not in ag.TODOS_OS_GESTOS:
         raise ValueError(f"a lista não disse de qual gesto se trata ({qual!r})")
-    if _declarar_o_gesto(qual, str(o.get("rotulo") or o.get("valor") or "").strip(), p):
+    valor = str(o.get("valor") or "").strip()
+    if ag.extensao_do_ato(valor) is not None:
+        _declarar_o_gesto_da_extensao(qual, valor, p)
+        return None
+    if _declarar_o_gesto(qual, str(o.get("rotulo") or valor).strip(), p):
         _avisar_se_sem_saida_de_emergencia()
     return None
+
+
+def _declarar_o_gesto_da_extensao(qual: str, token: str, p: Any) -> None:
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+
+    if qual == ag.GESTO_DO_PS or ag.extensao_do_ato(token) not in _ids_dos_gestos_das_extensoes():
+        raise ValueError(f"o gesto da extensão {token!r} não está na lista do {qual!r}")
+    declarado: dict[str, Any] = {"faz": token}
+    if ag.removido(_a_maquina(), qual):
+        declarado["removido"] = True
+    ok, motivo = _ok_e_motivo(p.machine_declare({"gestos": {qual: declarado}}))
+    if not ok:
+        raise RuntimeError(motivo or "Não consegui guardar o que o gesto faz.")
+    _esquecer_a_maquina()
+    _avisar_se_sem_saida_de_emergencia()
 
 
 def _declarar_o_gesto(qual: str, texto: str, p: Any) -> bool:

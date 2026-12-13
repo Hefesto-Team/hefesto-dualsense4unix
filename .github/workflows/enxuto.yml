@@ -1,0 +1,32 @@
+name: enxuto
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: enxuto-${{ github.repository }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  enxuto:
+    name: Conserta o que pesa e informa o resto
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Consertar e informar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GRAVAR: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && '--gravar' || '' }}
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Hefesto-Team/hefesto-dualsense4unix/dev/scripts/enxuto.py -o "$RUNNER_TEMP/enxuto.py"
+          python3 "$RUNNER_TEMP/enxuto.py" pr "$BASE" $GRAVAR

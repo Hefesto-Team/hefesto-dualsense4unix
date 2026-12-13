@@ -2289,7 +2289,7 @@ def o_ambiente_no_status(
 ) -> dict[str, Any]:
     appid = params.get("appid") if isinstance(params, dict) else None
     if appid is None:
-        return {}
+        return _o_ambiente_da_chave_no_status(daemon, params, receitas, folha)
     if isinstance(appid, bool) or not isinstance(appid, int) or appid <= 0:
         raise ValueError("daemon.status: 'appid' deve ser inteiro positivo")
     if daemon is None:
@@ -2299,6 +2299,53 @@ def o_ambiente_no_status(
     except Exception as exc:
         logger.warning("launch_ambiente_falhou", appid=appid, err=str(exc))
         return {}
+
+
+def _o_jogo_do_pedido(params: Any) -> str | None:
+    jogo = params.get("jogo") if isinstance(params, dict) else None
+    if jogo is None:
+        return None
+    if not isinstance(jogo, str) or not e_jogo_de_fora(jogo):
+        raise ValueError("daemon.status: 'jogo' deve ter a forma jogo:<id>:<chave>")
+    return jogo
+
+
+def _o_ambiente_da_chave_no_status(
+    daemon: DaemonProtocol | None, params: Any,
+    receitas: dict[str, dict[str, str]] | None, folha: FolhaDoLancamento | None,
+) -> dict[str, Any]:
+    jogo = _o_jogo_do_pedido(params)
+    if jogo is None or daemon is None:
+        return {}
+    try:
+        return {"ambiente": _ambiente_do_jogo_pela_chave(daemon, jogo, receitas, folha)}
+    except Exception as exc:
+        logger.warning("launch_ambiente_falhou", jogo=jogo, err=str(exc))
+        return {}
+
+
+def _ambiente_do_jogo_pela_chave(
+    daemon: DaemonProtocol, jogo: str, receitas: dict[str, dict[str, str]] | None = None,
+    folha: FolhaDoLancamento | None = None,
+) -> dict[str, Any]:
+    t0 = time.perf_counter()
+    foto = _foto_do_lancamento(daemon, no_fio=folha is not None, com_as_vozes=False, folha=folha)
+    padrao = _o_ambiente_padrao(foto)
+    comuns = _OsJogosDoComum(foto)
+    ambiente = o_ambiente_do_jogo(
+        foto, jogo,
+        do_jogo=None,
+        freestyle=_o_freestyle_que_manda(foto.leitor), padrao=padrao,
+        receita=(_receitas_dos_jogos() if receitas is None else receitas).get(jogo, {}),
+        roupa=lambda: comuns.roupa(jogo),
+    )
+    env, estado = padrao if ambiente is None else (ambiente.env, ambiente.estado)
+    receita = {} if ambiente is None else ambiente.receita
+    linhas = [f"{chave}={valor}" for chave, valor in env.items() if chave in ENV_ALLOWLIST]
+    logger.info("launch_ambiente_entregue", jogo=jogo, armado=False, estado=estado,
+                ms=round((time.perf_counter() - t0) * 1000, 1))
+    return {"jogo": jogo, "linhas": linhas, "estado": estado,
+            "receita": [f"{chave}={valor}" for chave, valor in receita.items()]}
 
 
 def _receitas_dos_jogos() -> dict[str, dict[str, str]]:
@@ -3018,12 +3065,41 @@ def _o_modo_e_o_da_ponte(perfil: Any, ponte: ponte_escada.Ponte) -> bool:
     return (do_perfil.kind, do_perfil.mascara) == (ponte.kind, ponte.mascara)
 
 
+VARIAVEL_DO_JOGO = "HEFESTO_JOGO"
+
+def e_jogo_de_fora(jogo: object) -> bool:
+    from hefesto_dualsense4unix.mods.manifesto import LOJA_DA_STEAM, loja_da_chave
+
+    return isinstance(jogo, str) and loja_da_chave(jogo) not in (None, LOJA_DA_STEAM)
+
+
+def jogo_de_fora(mod_id: str, chave: str) -> str | None:
+    from hefesto_dualsense4unix.mods.manifesto import chave_do_jogo
+    return chave_do_jogo(mod_id, chave) or None
+
+
+def ambiente_do_jogo_de_fora(
+    mod_id: str, chave: str, environ: Mapping[str, str] | None = None
+) -> dict[str, str]:
+    from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
+
+    env = ambiente_limpo(os.environ if environ is None else environ)
+    env.pop(VARIAVEL_DO_JOGO, None)
+    jogo = jogo_de_fora(mod_id, chave) if chave else None
+    if jogo is not None:
+        env[VARIAVEL_DO_JOGO] = jogo
+    elif chave:
+        logger.info("launch_jogo_de_fora_sem_identidade", mod=mod_id)
+    return env
+
+
 __all__ = [
     "ENV_ALLOWLIST",
     "FOLHA_EM_BRANCO",
     "JANELA_DE_SOSSEGO_SEC",
     "LAUNCH_ARM_WINDOW_SEC",
     "PAR_DUALSENSE_FISICO",
+    "VARIAVEL_DO_JOGO",
     "WRAPPER_MARKER_WINDOW_SEC",
     "CadernoDoLancamento",
     "FolhaDoLancamento",
@@ -3031,6 +3107,7 @@ __all__ = [
     "ParDoComputador",
     "_receitas_dos_jogos",
     "a_folha_do_relogio",
+    "ambiente_do_jogo_de_fora",
     "ambiente_do_lancamento",
     "appid_do_jogo_da_vez",
     "appid_em_foco",
@@ -3041,7 +3118,9 @@ __all__ = [
     "compose_env",
     "divergencia_de_mascara",
     "divergencias_publicadas",
+    "e_jogo_de_fora",
     "env_do_modo",
+    "jogo_de_fora",
     "launch_session_appid",
     "ler_a_folha",
     "materialize_launch_env",

@@ -36,6 +36,8 @@ GIT_DE_OUTRA_ARVORE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX
                        "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
 GITHUB_NOME = "GitHub"
 GITHUB_ENDERECO = "noreply@github.com"
+ROBO_NOME = "github-actions[bot]"
+ROBO_ENDERECO = "41898282+github-actions[bot]@users.noreply.github.com"
 ESPACO_DO_TOKEN = re.compile(r"[A-Za-z0-9]+")
 ENDERECO = re.compile(r"[^\s<>@,;]+@[^\s<>@,;]+")
 
@@ -155,7 +157,10 @@ def _identidade(papel: str, nome: str, email: str, casa: Casa) -> list[str]:
 
 
 def _identidades_do_commit(an: str, ae: str, cn: str, ce: str, casa: Casa) -> list[str]:
-    ruins = _identidade("autor", an, ae, casa)
+    robo = (ROBO_NOME, ROBO_ENDERECO)
+    ruins = [] if (an, ae.strip("<>").lower()) == robo else _identidade("autor", an, ae, casa)
+    if not ruins and (cn, ce.strip("<>").lower()) == robo:
+        return ruins
     if not ruins and cn == GITHUB_NOME and ce.strip("<>").lower() == GITHUB_ENDERECO:
         return ruins
     return ruins + _identidade("committer", cn, ce, casa)
@@ -163,7 +168,7 @@ def _identidades_do_commit(an: str, ae: str, cn: str, ce: str, casa: Casa) -> li
 
 def _atribuicao_da_casa(valor: str, casa: Casa) -> bool:
     enderecos = [e.lower() for e in ENDERECO.findall(valor)]
-    return bool(enderecos) and all(e in casa[1] for e in enderecos)
+    return bool(enderecos) and all(e in casa[1] or e == ROBO_ENDERECO for e in enderecos)
 
 
 def _mensagem(msg: str, casa: Casa, lista: Lista | None, nivel2: bool) -> list[str]:

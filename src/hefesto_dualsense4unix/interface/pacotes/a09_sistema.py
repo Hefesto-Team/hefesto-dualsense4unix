@@ -59,9 +59,6 @@ _LENTO: dict[str, Any] = {}
 
 REGISTRO = "registro-texto"
 
-CAMPO_DA_FITA = "fita-chips"
-CAMPO_DO_CHIP = "fita-chip"
-
 CAMPO_DO_MODO_AVULSO = "corrigir-modo-quando"
 
 CAMPO_DO_STATUS = "status-lista"
@@ -572,46 +569,6 @@ def _monta() -> Any:
     return monta
 
 
-def _cor_da_zona(colorway: str) -> str:
-    return str(_monta().cor_da_zona(colorway))
-
-
-def _rotulo_da_fita() -> str:
-    try:
-        return str(_monta().ROTULO_DA_FITA)
-    except Exception:
-        return ""
-
-
-def _um_chip(c: dict[str, Any], acesos: frozenset[str] = frozenset()) -> str:
-    nome = str(c.get("nome") or "")
-    cor = str(c.get("cor") or "")
-    via = html.escape(palavra_do_transporte(c.get("transporte")))
-    jogador = html.escape(str(c.get("jogador") or ""))
-    ponto = ' <span class="pt">•</span> '
-    aceso = " on" if str(c.get("pref") or "") in acesos else ""
-    if not cor:
-        return (f'<label class="chip{aceso}" data-campo="{CAMPO_DO_CHIP}">'
-                f"P{jogador}{ponto}{via}</label>")
-    return (f'<label class="chip plastico{aceso}" data-campo="{CAMPO_DO_CHIP}"'
-            f' style="--plastico:{html.escape(_cor_da_zona(cor))}"'
-            f' title="{html.escape(nome)} — a borda é a cor do plástico">'
-            f"P{jogador}{ponto}{html.escape(nome)}{ponto}{via}</label>")
-
-
-def _html_da_fita(mesa: list[dict[str, Any]]) -> str:
-    if not mesa:
-        return ""
-    monta = _monta()
-    mostra_todos, _ = monta.escolha_da_fita("todos", mesa)
-    acesos = monta.acesos_da_fita("todos", mesa, escolhe=False)
-    partes = [f"<span>{html.escape(_rotulo_da_fita())}</span>"]
-    if mostra_todos:
-        partes.append(f'<label class="chip{" on" if "todos" in acesos else ""}">Todos</label>')
-    partes += [_um_chip(c, acesos) for c in mesa]
-    return "\n      ".join(partes)
-
-
 def _curto(classe: str) -> str:
     pedaco = classe.rsplit(".", 1)[-1].strip()
     return pedaco or classe
@@ -691,9 +648,6 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
                                             ctx.state)["linhas"])
         fora[CAMPO_DO_STATUS], fora["exame-lista"] = _notas_em_tercos(
             seis[:len(LINHAS_DO_STATUS)], seis[len(LINHAS_DO_STATUS):])
-    tira = _html_da_fita(ctx.mesa)
-    if tira:
-        fora[CAMPO_DA_FITA] = tira
     fora.update(razoes_do_cinza(ctx))
     fora.update(campos_das_atualizacoes())
     fora["sem_dono"] = {k: {"sem_dono": True, "oque": v} for k, v in SEM_DONO.items()}
@@ -1156,8 +1110,8 @@ def perfil_da_mesa(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 REINICIO_EM_CURSO = (
-    "O reinício está demorando e segue em curso; os lançadores abertos voltam quando o serviço "
-    "voltar.")
+    "O reinício está demorando e segue em curso."
+)
 
 FILA_DO_REINICIO = "reinício do serviço"
 

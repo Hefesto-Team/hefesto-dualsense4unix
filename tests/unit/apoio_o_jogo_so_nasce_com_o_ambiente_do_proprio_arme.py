@@ -16,6 +16,11 @@ import pytest
 
 from hefesto_dualsense4unix.daemon import launch_env as le
 from hefesto_dualsense4unix.profiles.schema import MatchCriteria, Profile, ProfileModeConfig
+import contextlib
+import json
+import select
+import socket
+from collections.abc import Callable, Iterator
 
 APPID = 9931031
 LENTA_S = 3.0
@@ -213,3 +218,86 @@ class _ServidorNoFio:
         self._laco.close()
 
 
+TETOS_CURTOS = {"HEFESTO_TETO_DO_AMBIENTE_S": "1.0", "HEFESTO_TETO_DO_PING_S": "0.2"}
+
+
+_DUALSENSE = [
+    "PROTON_DISABLE_HIDRAW=0x054C/0x0CE6",
+    "SDL_GAMECONTROLLER_IGNORE_DEVICES=0x054c/0x0ce6,0x28de/0x11ff",
+]
+
+
+_PERFIS = {
+    "sem_modo_a_escada": None,
+    "modo_dualsense": ProfileModeConfig(kind="gamepad", gamepad_flavor="dualsense"),
+}
+
+
+def _fonte(state_home: Path) -> dict[str, str]:
+    texto = (_env_dir(state_home) / "fonte_do_ambiente").read_text(encoding="utf-8")
+    return dict(linha.split("=", 1) for linha in texto.splitlines() if "=" in linha)
+
+
+class _SocketFalso:
+
+    def __init__(self, path: Path, responder: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
+        self.pedidos: list[dict[str, Any]] = []
+        self._responder = responder
+        self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self._sock.bind(str(path))
+        self._sock.listen(4)
+        self._parar = threading.Event()
+        self._fio = threading.Thread(target=self._servir, daemon=True)
+        self._fio.start()
+
+    def ate_o_proximo_pedido(self, teto_s: float) -> bool:
+        vigia = select.poll()
+        vigia.register(self._sock, select.POLLIN)
+        return bool(vigia.poll(teto_s * 1000))
+
+    def ate_parar(self) -> None:
+        self._parar.wait(30)
+
+    def _servir(self) -> None:
+        while not self._parar.is_set():
+            try:
+                self._sock.settimeout(0.2)
+                conn, _ = self._sock.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                return
+            with conn:
+                conn.settimeout(2.0)
+                buf = b""
+                while not buf.endswith(b"\n"):
+                    pedaco = conn.recv(4096)
+                    if not pedaco:
+                        break
+                    buf += pedaco
+                pedido = json.loads(buf.decode("utf-8"))
+                self.pedidos.append(pedido)
+                resposta = {"jsonrpc": "2.0", "id": pedido.get("id"),
+                            "result": self._responder(pedido.get("params") or {})}
+                with contextlib.suppress(OSError):
+                    conn.sendall(json.dumps(resposta).encode("utf-8") + b"\n")
+
+    def parar(self) -> None:
+        self._parar.set()
+        self._sock.close()
+        self._fio.join(timeout=2)
+
+
+def _os_tetos_do_wrapper(
+    monkeypatch: pytest.MonkeyPatch, ambiente: dict[str, str]
+) -> tuple[float, float]:
+    texto = _WRAPPER.read_text(encoding="utf-8")
+    python = texto.split("<<'PYEOF'\n", 1)[1].split("\nPYEOF", 1)[0]
+    prologo = python.split("\ndef pedir(", 1)[0]
+    for nome in TETOS_CURTOS:
+        monkeypatch.delenv(nome, raising=False)
+    for nome, valor in ambiente.items():
+        monkeypatch.setenv(nome, valor)
+    lugar: dict[str, Any] = {}
+    exec(compile(prologo, str(_WRAPPER), "exec"), lugar)
+    return lugar["TETO_DO_AMBIENTE_S"], lugar["TETO_DO_PING_S"]

@@ -1322,6 +1322,8 @@ MARCA_DE_SEMEADURA_DE_JOGOS = ".perfis_de_jogo_semeados"
 
 PREFIXO_DA_CHAVE_DE_JANELA = "janela:"
 
+PREFIXO_DO_JOGO_DE_LANCADOR = "jogo:"
+
 PRIORIDADE_DO_PERFIL_DE_JOGO = 80
 
 INTERVALO_MINIMO_DA_VARREDURA_S = 300.0
@@ -1350,10 +1352,11 @@ class PerfilSemeado:
     desfecho: DesfechoDaSemeadura
     arquivo: str = ""
     chave: str = ""
+    chave_de_jogo: str = ""
 
     @property
     def identidade(self) -> str:
-        return _identidade(self.appid, self.chave)
+        return _identidade(self.appid, self.chave, self.chave_de_jogo)
 
 
 @dataclass(frozen=True)
@@ -1375,20 +1378,30 @@ def _caminho_da_marca(directory: Path) -> Path:
     return directory / MARCA_DE_SEMEADURA_DE_JOGOS
 
 
-def _identidade(appid: str, chave: str) -> str:
+def _identidade(appid: str, chave: str, jogo: str = "") -> str:
     if appid.strip():
         return appid.strip()
     da_steam = steam_appid_from_wm_class(chave)
     if da_steam is not None:
         return str(da_steam)
+    if jogo.startswith(PREFIXO_DO_JOGO_DE_LANCADOR) and _chave_de_jogo_valida(jogo):
+        return jogo
     if chave.strip():
         return f"{PREFIXO_DA_CHAVE_DE_JANELA}{chave.strip().casefold()}"
     return ""
 
 
+def _chave_de_jogo_valida(chave: str) -> bool:
+    from hefesto_dualsense4unix.mods.manifesto import CHAVE_DE_JOGO
+
+    return CHAVE_DE_JOGO.match(chave) is not None
+
+
 def _identidade_valida(identidade: str) -> bool:
     if identidade.isdigit():
         return True
+    if identidade.startswith(PREFIXO_DO_JOGO_DE_LANCADOR):
+        return _chave_de_jogo_valida(identidade)
     return (
         identidade.startswith(PREFIXO_DA_CHAVE_DE_JANELA)
         and len(identidade) > len(PREFIXO_DA_CHAVE_DE_JANELA)
@@ -1436,6 +1449,25 @@ def perfis_de_jogo_semeados(dest_dir: Path | None = None) -> dict[str, str]:
     }
 
 
+_ARQUIVOS_CRIADOS: tuple[tuple[str, object], frozenset[str]] | None = None
+
+
+def perfil_criado_pela_semeadura(profile: Profile, dest_dir: Path | None = None) -> bool:
+    global _ARQUIVOS_CRIADOS
+    pasta = dest_dir if dest_dir is not None else profiles_dir()
+    marca = _caminho_da_marca(pasta)
+    try:
+        ficha = _a_ficha_da_pasta_dos_perfis(str(pasta))
+        carimbo = (str(marca), ficha if ficha is not None else marca.stat().st_mtime_ns)
+        arquivo = f"{slugify(profile.name)}.json"
+    except (OSError, ValueError):
+        return False
+    if _ARQUIVOS_CRIADOS is None or _ARQUIVOS_CRIADOS[0] != carimbo:
+        _ARQUIVOS_CRIADOS = (carimbo, frozenset(
+            arquivo for _, arquivo in _linhas_da_marca(marca) if arquivo))
+    return arquivo in _ARQUIVOS_CRIADOS[1]
+
+
 def _dados_crus_do_perfil(path: Path) -> dict[str, object] | None:
     try:
         dados = json.loads(path.read_text(encoding="utf-8"))
@@ -1454,11 +1486,22 @@ def _classes_do_match(dados: dict[str, object]) -> list[str]:
     return [c for c in classes if isinstance(c, str)]
 
 
-def _donos_dos_jogos(directory: Path) -> dict[str, str]:
+def _donos_dos_jogos(directory: Path, jogos: Sequence[JogoLocal] = ()) -> dict[str, str]:
     donos: dict[str, str] = {}
+    por_regra: dict[tuple[frozenset[str], str], str] = {}
+    for jogo in jogos:
+        forma = forma_da_regra(jogo) if not jogo.appid.strip() else None
+        identidade = _identidade(jogo.appid, jogo.chave, jogo.jogo)
+        if forma is not None and identidade.startswith(PREFIXO_DO_JOGO_DE_LANCADOR):
+            por_regra.setdefault(_forma_comparavel(*forma), identidade)
     for path in sorted(directory.glob("*.json")):
         dados = _dados_crus_do_perfil(path)
         if dados is None:
+            continue
+        forma_do_perfil = _forma_do_match(dados.get("match"))
+        if forma_do_perfil is not None and forma_do_perfil in por_regra:
+            donos.setdefault(por_regra[forma_do_perfil], path.name)
+        if forma_do_perfil is not None and forma_do_perfil[1]:
             continue
         for classe in _classes_do_match(dados):
             identidade = _identidade("", classe)
@@ -1498,6 +1541,62 @@ def classes_do_perfil_do_jogo_de_lancador(chave: str) -> list[str]:
     return [chave.strip()]
 
 
+def titulo_que_casa(titulo: str) -> str:
+    return rf"(?<!\w){re.escape(titulo.strip())}(?!\w)"
+
+
+def forma_da_regra(jogo: JogoLocal) -> tuple[tuple[str, ...], str] | None:
+    if jogo.appid.strip():
+        return tuple(classes_do_perfil_do_jogo(jogo.appid.strip())), ""
+    if jogo.chave.strip():
+        return tuple(classes_do_perfil_do_jogo_de_lancador(jogo.chave)), ""
+    if jogo.titulo.strip() and jogo.janelas:
+        return tuple(jogo.janelas), titulo_que_casa(jogo.titulo)
+    return None
+
+
+def regra_do_jogo(jogo: JogoLocal) -> MatchCriteria | None:
+    forma = forma_da_regra(jogo)
+    if forma is None:
+        return None
+    janelas, titulo = forma
+    return MatchCriteria(window_class=list(janelas), window_title_regex=titulo or None)
+
+
+def _forma_comparavel(janelas: Iterable[object], titulo: object) -> tuple[frozenset[str], str]:
+    return (frozenset(j.strip().casefold() for j in janelas if isinstance(j, str) and j.strip()),
+            titulo if isinstance(titulo, str) else "")
+
+
+def _forma_do_match(match: object) -> tuple[frozenset[str], str] | None:
+    janelas: object
+    titulo: object
+    processos: object
+    if isinstance(match, MatchCriteria):
+        janelas, titulo = match.window_class, match.window_title_regex
+        processos = match.process_name
+    elif isinstance(match, dict) and match.get("type") == "criteria":
+        janelas, titulo = match.get("window_class"), match.get("window_title_regex")
+        processos = match.get("process_name")
+    else:
+        return None
+    if processos or not isinstance(janelas, list):
+        return None
+    forma = _forma_comparavel(janelas, titulo)
+    return forma if forma[0] else None
+
+
+def jogo_do_perfil(perfil: object, jogos: Iterable[JogoLocal]) -> str:
+    alvo = _forma_do_match(getattr(perfil, "match", None))
+    if alvo is None:
+        return ""
+    for jogo in jogos:
+        forma = forma_da_regra(jogo) if jogo.jogo else None
+        if forma is not None and _forma_comparavel(*forma) == alvo:
+            return jogo.jogo
+    return ""
+
+
 def _classes_do_perfil(jogo: JogoLocal) -> list[str]:
     if jogo.appid.strip():
         return classes_do_perfil_do_jogo(jogo.appid)
@@ -1507,7 +1606,7 @@ def _classes_do_perfil(jogo: JogoLocal) -> list[str]:
 def _perfil_do_jogo(jogo: JogoLocal) -> Profile:
     return Profile(
         name=jogo.nome,
-        match=MatchCriteria(window_class=_classes_do_perfil(jogo)),
+        match=regra_do_jogo(jogo) or MatchCriteria(window_class=_classes_do_perfil(jogo)),
         priority=PRIORIDADE_DO_PERFIL_DE_JOGO,
         criado_em=_agora_local(),
     )
@@ -1613,11 +1712,14 @@ def semear_perfis_dos_jogos(
     linhas: list[PerfilSemeado] = []
     criados: list[str] = []
     with FileLock(str(_lock_path(marca))):
+        antigas = _linhas_da_marca(marca)
+        do_produto = {arquivo for _, arquivo in antigas if arquivo}
         _esquecer_os_jogos_que_sairam(marca, fontes)
         ja_processados = {identidade for identidade, _ in _linhas_da_marca(marca)}
-        donos = _donos_dos_jogos(directory)
+        novas = _linhas_herdadas_da_janela(jogos, dict(antigas), ja_processados)
+        ja_processados.update(identidade for identidade, _ in novas)
+        donos = _donos_dos_jogos(directory, jogos)
         ocupados = {p.name for p in directory.glob("*.json")}
-        novas: list[tuple[str, str]] = []
         for jogo in sorted(jogos, key=lambda j: (j.nome.casefold(), j.appid, j.chave)):
             linha = _semear_um_jogo(jogo, directory, ja_processados, donos, ocupados)
             linhas.append(linha)
@@ -1626,12 +1728,8 @@ def semear_perfis_dos_jogos(
                 ocupados.add(linha.arquivo)
                 donos[linha.identidade] = linha.arquivo
             if linha.desfecho in _DESFECHOS_QUE_MARCAM:
-                novas.append(
-                    (
-                        linha.identidade,
-                        linha.arquivo if linha.desfecho == "criado" else "",
-                    )
-                )
+                criado = linha.desfecho == "criado" or linha.arquivo in do_produto
+                novas.append((linha.identidade, linha.arquivo if criado else ""))
         if novas or not marca.exists():
             with marca.open("a", encoding="utf-8") as fh:
                 for identidade, arquivo in novas:
@@ -1643,6 +1741,19 @@ def semear_perfis_dos_jogos(
     return ResultadoDaSemeadura(
         linhas=tuple(linhas), criados=tuple(criados), avisos_da_loja=tuple(avisos)
     )
+
+
+def _linhas_herdadas_da_janela(
+    jogos: Sequence[JogoLocal], antigas: Mapping[str, str], ja_processados: set[str]
+) -> list[tuple[str, str]]:
+    herdadas: dict[str, str] = {}
+    for jogo in jogos:
+        identidade = _identidade(jogo.appid, jogo.chave, jogo.jogo)
+        legado = _identidade("", jogo.chave) if jogo.chave.strip() else ""
+        if (identidade.startswith(PREFIXO_DO_JOGO_DE_LANCADOR) and legado in antigas
+                and identidade not in ja_processados):
+            herdadas.setdefault(identidade, antigas[legado])
+    return list(herdadas.items())
 
 
 @dataclass(frozen=True)
@@ -1664,7 +1775,7 @@ def _ler_as_fontes_dos_jogos(home: Path | None) -> tuple[list[JogoLocal], _Fonte
     janelas = leitura_das_janelas(home, pastas)
     manifestos = appids_instalados_na_steam(home)
     jogos = [*da_steam, *janelas.jogos]
-    presentes = {_identidade(j.appid, j.chave) for j in jogos} | set(manifestos or ())
+    presentes = {_identidade(j.appid, j.chave, j.jogo) for j in jogos} | set(manifestos or ())
     return jogos, _FontesLidas(
         frozenset(presentes) - {""}, manifestos is not None, janelas.lida
     )
@@ -1679,7 +1790,7 @@ def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
     for linha in bruto.splitlines():
         lidas = _linhas_da_marca_do_texto(linha)
         identidade = lidas[0][0] if lidas else ""
-        da_janela = identidade.startswith(PREFIXO_DA_CHAVE_DE_JANELA)
+        da_janela = identidade.startswith((PREFIXO_DA_CHAVE_DE_JANELA, PREFIXO_DO_JOGO_DE_LANCADOR))
         lida = fontes.janelas_lidas and (da_janela or fontes.steam_lida)
         if identidade and lida and identidade not in fontes.presentes:
             if identidade not in esquecidas:
@@ -1690,7 +1801,9 @@ def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
         return
     _gravar_a_marca(marca, ficam)
     for identidade in esquecidas:
-        if identidade.startswith(PREFIXO_DA_CHAVE_DE_JANELA):
+        if identidade.startswith(PREFIXO_DO_JOGO_DE_LANCADOR):
+            logger.info("perfil_de_jogo_esquecido_na_marca", jogo=identidade)
+        elif identidade.startswith(PREFIXO_DA_CHAVE_DE_JANELA):
             logger.info(
                 "perfil_de_jogo_esquecido_na_marca",
                 classe=identidade[len(PREFIXO_DA_CHAVE_DE_JANELA) :],
@@ -1722,31 +1835,29 @@ def _semear_um_jogo(
     donos: dict[str, str],
     ocupados: set[str],
 ) -> PerfilSemeado:
-    identidade = _identidade(jogo.appid, jogo.chave)
-    if not identidade:
-        return PerfilSemeado(jogo.appid, jogo.nome, "sem_endereco", "", jogo.chave)
+    identidade = _identidade(jogo.appid, jogo.chave, jogo.jogo)
+    linha = partial(PerfilSemeado, jogo.appid, jogo.nome, chave=jogo.chave, chave_de_jogo=jogo.jogo)
+    regra = regra_do_jogo(jogo)
+    if not identidade or regra is None:
+        return linha("sem_endereco", "")
     if identidade in ja_processados:
-        return PerfilSemeado(
-            jogo.appid, jogo.nome, "ja_semeado", donos.get(identidade, ""), jogo.chave
-        )
+        return linha("ja_semeado", donos.get(identidade, ""))
     dono = donos.get(identidade)
     if dono is not None:
-        return PerfilSemeado(jogo.appid, jogo.nome, "ja_tinha_perfil", dono, jogo.chave)
+        return linha("ja_tinha_perfil", dono)
     try:
         slug = slugify(jogo.nome)
     except ValueError:
-        return PerfilSemeado(jogo.appid, jogo.nome, "sem_slug", "", jogo.chave)
+        return linha("sem_slug", "")
     arquivo = f"{slug}.json"
     if arquivo in ocupados:
-        return PerfilSemeado(jogo.appid, jogo.nome, "nome_ocupado", arquivo, jogo.chave)
-    if any(e_janela_do_cliente_steam(c) for c in _classes_do_perfil(jogo)):
-        return PerfilSemeado(
-            jogo.appid, jogo.nome, "casa_com_a_loja", arquivo, jogo.chave
-        )
+        return linha("nome_ocupado", arquivo)
+    if any(e_janela_do_cliente_steam(c) for c in regra.window_class):
+        return linha("casa_com_a_loja", arquivo)
     perfil = _perfil_do_jogo(jogo)
     if not _gravar_sem_pisar(directory / arquivo, _payload_do_perfil_de_jogo(perfil)):
-        return PerfilSemeado(jogo.appid, jogo.nome, "nome_ocupado", arquivo, jogo.chave)
-    return PerfilSemeado(jogo.appid, jogo.nome, "criado", arquivo, jogo.chave)
+        return linha("nome_ocupado", arquivo)
+    return linha("criado", arquivo)
 
 
 def _relatar_semeadura(
@@ -3084,9 +3195,11 @@ __all__ = [
     "delete_profile",
     "e_perfil_de_jogo_automatico",
     "enxugar_perfis_de_jogo",
+    "forma_da_regra",
     "frase_do_perfil_ilegivel",
     "gesto_de_agora",
     "historico_dir",
+    "jogo_do_perfil",
     "listar_historico",
     "load_all_profiles",
     "load_profile",
@@ -3103,6 +3216,7 @@ __all__ = [
     "o_personalizado_vira_freestyle",
     "o_que_barra_a_comunidade",
     "os_gemeos_ganham_nome_proprio",
+    "perfil_criado_pela_semeadura",
     "perfil_do_cru",
     "perfil_do_molde",
     "perfis_de_jogo_semeados",
@@ -3112,8 +3226,11 @@ __all__ = [
     "perfis_que_casam_com_o_cliente_steam",
     "prazo_da_semeadura",
     "reapontar_perfis_com_chave_de_executavel",
+    "regra_do_jogo",
     "restaurar_do_historico",
     "save_profile",
     "seed_default_presets",
     "semear_perfis_dos_jogos",
-    "todo_perfil_no_formato_da_aba_jogar",]
+    "titulo_que_casa",
+    "todo_perfil_no_formato_da_aba_jogar",
+]

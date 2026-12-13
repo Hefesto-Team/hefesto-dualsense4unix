@@ -1,4 +1,3 @@
-"""VIBRACAO-POR-MOTOR-01 (04/09/2026) — a barra de cada motor MULTIPLICA o degrau."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -20,7 +19,6 @@ PRETO = UNIQ_2
 
 @pytest.fixture
 def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Diretório de perfis isolado — o mesmo molde do `isolated_profiles_dir`."""
     alvo = tmp_path / "profiles"
     alvo.mkdir()
 
@@ -34,7 +32,6 @@ def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 class _Backend:
-    """Backend de mentira com a API por-uniq: guarda (uniq, weak, strong)."""
 
     def __init__(self, uniqs: tuple[str, ...] = (BRANCO, PRETO)) -> None:
         self._uniqs = list(uniqs)
@@ -58,7 +55,6 @@ def _daemon(
     battery: int = 80,
     controller: Any | None = None,
 ) -> Any:
-    """Daemon de mentira — o mesmo molde do `test_vpad_ff_passthrough._make_daemon`,"""
     estado = SimpleNamespace(battery_pct=battery)
     return SimpleNamespace(
         config=SimpleNamespace(
@@ -77,7 +73,6 @@ def _daemon(
 
 
 class _Store:
-    """`store` de mentira: só o `active_profile` e as travas manuais."""
 
     def __init__(self, ativo: str | None) -> None:
         self.active_profile = ativo
@@ -88,7 +83,6 @@ class _Store:
 
 
 class _Handlers(IpcHandlersMixin):
-    """O bastante do mixin para chamar `_handle_rumble_motores_set`."""
 
     def __init__(self, *, ativo: str | None, primario: str | None, policy: str = "max") -> None:
         self.store = _Store(ativo)  # type: ignore[assignment]

@@ -2,7 +2,7 @@ import re, sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import mesa_viva
 import monta as _monta_modulo
 import onde
-from monta import (monta, glifo, rotulo, cabe_o_todos, CSS_GLIFO, CSS_LUZINHAS,
+from monta import (monta, glifo, rotulo, CSS_GLIFO, CSS_LUZINHAS,
                    MESA, CONECTADOS,
                    NADA_A_DIZER, SEPARADOR, cor_da_zona, luzinhas, numero_do_jogador,
                    player_slot_color,
@@ -333,13 +333,6 @@ GL16 = [("cross","✕"),("circle","○"),("square","□"),("triangle","△"),
         ("dpad_up","↑"),("dpad_down","↓"),("dpad_left","←"),("dpad_right","→"),
         ("l1","L1"),("r1","R1"),("l2","L2"),("r2","R2"),
         ("share","<"),("options","≡"),("ps","PS"),("touchpad","···")]
-
-
-_POR_EXTENSO = {1: "um", 2: "dois", 3: "três", 4: "quatro", 5: "cinco", 6: "seis"}
-if len(MESA) not in _POR_EXTENSO:
-    raise SystemExit(f"ERRO: a mesa tem {len(MESA)} lugares e este gerador só "
-                     f"sabe dizer {sorted(_POR_EXTENSO)} por extenso.")
-QUANTOS_NA_MESA = _POR_EXTENSO[len(MESA)]
 
 
 def num(v):
@@ -1215,50 +1208,6 @@ def a_legenda_nao_promete_o_que_a_tela_nao_tem(legenda, miolo):
                     '  item vira lápide (<li class="foi">) dizendo que ele SAIU.\n'
                     f"  O item: {re.sub(r'<[^>]+>', '', corpo)[:110]}…"
                 )
-
-
-def fita_clicavel(doc, mesa=None):
-    da_mesa = CONECTADOS if mesa is None else mesa
-    ids = (["c-todos"] if cabe_o_todos(da_mesa) else []) + [f'c-{c["pref"]}' for c in da_mesa]
-    linhas = doc.split("\n")
-    achados = 0
-    for k, linha in enumerate(linhas):
-        s = linha.strip()
-        if not s.startswith('<label class="chip'):
-            continue
-        if achados >= len(ids):
-            raise SystemExit("ERRO na fita: mais chips do que controles na mesa")
-        if not s.endswith("</label>"):
-            raise SystemExit(f"ERRO na fita: o chip {achados} não fecha na mesma linha")
-        rid = ids[achados]
-        achados += 1
-        m = re.match(r'<label class="chip([^"]*)"([^>]*)>(.*)</label>$', s)
-        if not m:
-            raise SystemExit(f"ERRO na fita: o chip {rid} mudou de forma —\n  {s[:120]}")
-        classe = m.group(1).replace(" on", "")
-        resto, dentro = m.group(2), m.group(3)
-        if classe.strip():
-            partes = dentro.split(SEPARADOR)
-            if len(partes) != 3:
-                raise SystemExit(
-                    f"ERRO na fita: o chip {rid} não é `P<n> • <nome> • <via>` —\n  {dentro[:120]}")
-            dentro = SEPARADOR.join([
-                partes[0],
-                f'<span data-campo="fita-peca">{partes[1]}</span>',
-                f'<span data-campo="fita-via">{partes[2]}</span>',
-            ])
-        if 'title="' in resto:
-            resto = re.sub(
-                r'title="[^"]*"',
-                'title="Clique para abrir este controle. A borda tem a cor dele."',
-                resto, count=1)
-        else:
-            resto += f' title="Abre os {QUANTOS_NA_MESA} de uma vez."'
-        novo = f'<label for="{rid}" class="chip{classe}"{resto}>{dentro}</label>'
-        linhas[k] = linha.replace(s, novo)
-    if achados != len(ids):
-        raise SystemExit(f"ERRO na fita: {achados} chips para {len(ids)} rádios")
-    return "\n".join(linhas)
 
 
 CAIXA_COM_COR = re.compile(

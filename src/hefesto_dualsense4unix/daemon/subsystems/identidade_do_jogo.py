@@ -104,8 +104,8 @@ def emulador_de(nomes: Iterable[str]) -> str | None:
         raiz = _nome(nome).lower()
         raiz = raiz[:-4] if raiz.endswith(".exe") else raiz
         raiz = raiz.split(".", 1)[0] if raiz.endswith(".appimage") else raiz
-        if raiz in EMULADORES:
-            return EMULADORES[raiz]
+        if achado := _processo_declarado(raiz) or EMULADORES.get(raiz):
+            return achado
     return None
 
 
@@ -144,13 +144,13 @@ def argvs_do_appid(appid: int, raiz_proc: pathlib.Path | str = "/proc") -> list[
 
 def identidade(
     appid: int | None,
-    *,
-    raiz_proc: pathlib.Path | str = "/proc",
+    *, raiz_proc: pathlib.Path | str = "/proc",
     pastas: Iterable[pathlib.Path] | None = None,
+    jogo: str | None = None, executavel: str | None = None,
 ) -> dict[str, Any]:
     chave = chave_do_appid(appid)
     if chave is None or appid is None:
-        return {"chave": None, "executavel": None, "buildid": None, "loja": None, "emulador": None}
+        return _identidade_sem_appid(jogo, executavel)
     if pastas is None:
         from hefesto_dualsense4unix.integrations.steam_launch_options import pastas_steamapps
 
@@ -170,17 +170,17 @@ class Identificador:
         self._publicar = publicar
         self._calcular = calcular
         self._publicada: dict[str, Any] | None = None
-        self._appid: int | None = None
+        self._appid: int | str | None = None
         self._tentativas = 0
 
-    def precisa(self, appid: int | None) -> bool:
+    def precisa(self, appid: int | str | None) -> bool:
         if self._publicada is None or appid != self._appid:
             return True
         return (
             appid is not None and self._publicada.get("executavel") is None
             and self._tentativas < TENTATIVAS_DO_EXECUTAVEL)
 
-    def receber(self, appid: int | None, carga: dict[str, Any]) -> bool:
+    def receber(self, appid: int | str | None, carga: dict[str, Any]) -> bool:
         self._tentativas = 0 if appid != self._appid else self._tentativas + 1
         self._appid = appid
         if carga == self._publicada:
@@ -190,20 +190,96 @@ class Identificador:
         return True
 
 
+def _processo_declarado(raiz: str) -> str | None:
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import o_que_se_declarou
+
+    return dict(o_que_se_declarou().processos).get(raiz)
+
+
+def _identidade_sem_appid(jogo: str | None, executavel: str | None) -> dict[str, Any]:
+    from hefesto_dualsense4unix.mods.manifesto import loja_da_chave
+
+    loja = loja_da_chave(jogo)
+    if jogo is None or loja is None:
+        return {"chave": None, "executavel": None, "buildid": None, "loja": None, "emulador": None}
+    nome = _nome(executavel) if executavel else None
+    return {"chave": jogo, "executavel": nome or None, "buildid": None, "loja": loja,
+            "emulador": emulador_de([nome]) if nome else None}
+
+
 def _appid(daemon: Any) -> int | None:
     valor = getattr(daemon, "appid_em_cena", None)
     return valor if isinstance(valor, int) and not isinstance(valor, bool) and valor > 0 else None
+
+
+def _jogos_do_caderno() -> list[Any]:
+    from hefesto_dualsense4unix.integrations.jogos_locais import jogos_de_janela_prontos
+
+    return jogos_de_janela_prontos()
+
+
+def _perfil_do_disco(nome: str) -> Any:
+    from hefesto_dualsense4unix.daemon.subsystems.autoswitch import _perfil_que_so_se_le
+
+    return _perfil_que_so_se_le(nome)
+
+
+class JogoDaRegra:
+
+    def __init__(self, carimbo: Any = None, jogos: Any = _jogos_do_caderno,
+                 perfil: Any = _perfil_do_disco) -> None:
+        self._carimbo = carimbo
+        self._jogos = jogos
+        self._perfil = perfil
+        self._visto: tuple[Any, ...] | None = None
+        self._chave: str | None = None
+
+    def __call__(self, nome: str | None) -> str | None:
+        if not isinstance(nome, str) or not nome:
+            return None
+        try:
+            from hefesto_dualsense4unix.profiles.loader import jogo_do_perfil
+
+            jogos = self._jogos()
+            carimbo = self._carimbo(nome) if callable(self._carimbo) else None
+            visto = (nome, carimbo, id(jogos), len(jogos))
+            if visto != self._visto or carimbo is None:
+                perfil = self._perfil(nome) if jogos else None
+                self._chave = (jogo_do_perfil(perfil, jogos) or None) if perfil else None
+                self._visto = visto
+            return self._chave
+        except Exception as exc:
+            logger.debug("jogo_da_regra_ilegivel", err=str(exc))
+            return None
+
+
+def _perfil_ativo(daemon: Any) -> str | None:
+    nome = getattr(getattr(daemon, "store", None), "active_profile", None)
+    return nome if isinstance(nome, str) and nome else None
+
+
+def _executavel_em_foco(daemon: Any) -> str | None:
+    ler = getattr(getattr(daemon, "store", None), "window_detect_current_exe", None)
+    valor = ler() if callable(ler) else ler
+    return valor if isinstance(valor, str) and valor else None
 
 
 async def identidade_do_jogo_loop(daemon: DaemonProtocol) -> None:
     bus = getattr(daemon, "bus", None)
     if bus is None:
         return
+    from hefesto_dualsense4unix.daemon.subsystems.autoswitch import _carimbo_do_perfil
+
     quem = Identificador(lambda carga: bus.publish(EventTopic.JOGO_IDENTIDADE, carga))
+    da_regra = JogoDaRegra(_carimbo_do_perfil)
     while not daemon._is_stopping():
         appid = _appid(daemon)
-        if quem.precisa(appid):
-            quem.receber(appid, await asyncio.to_thread(identidade, appid))
+        jogo = None if appid is not None else await asyncio.to_thread(
+            da_regra, _perfil_ativo(daemon))
+        alvo = appid if appid is not None else jogo
+        if quem.precisa(alvo):
+            quem.receber(alvo, await asyncio.to_thread(
+                identidade, appid, jogo=jogo, executavel=_executavel_em_foco(daemon)))
         await asyncio.sleep(INTERVALO_S)
 
 

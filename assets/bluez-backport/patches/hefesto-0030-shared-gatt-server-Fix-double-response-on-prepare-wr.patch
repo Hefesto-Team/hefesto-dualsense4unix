@@ -1,0 +1,39 @@
+From 6766a8172cc133d18bf9934538844b77b9390a05 Mon Sep 17 00:00:00 2001
+From: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
+Date: Sat, 7 Nov 2026 16:52:01 -0500
+Subject: [PATCH] shared/gatt-server: Fix double response on prepare write
+ failure
+
+When storing the prepared data fails, prep_write_complete_cb sent an
+error response and then also the Prepare Write Response. The error
+response also used the response opcode instead of the request opcode.
+
+Send only the error response, with the request opcode.
+
+Fixes: 1ebfc68f ("shared/gatt-server: Request authorization for prepare writes")
+---
+ src/shared/gatt-server.c | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/src/shared/gatt-server.c b/src/shared/gatt-server.c
+index b63745c4d..4a6bdb467 100644
+--- a/src/shared/gatt-server.c
++++ b/src/shared/gatt-server.c
+@@ -1310,10 +1310,15 @@ static void prep_write_complete_cb(struct gatt_db_attribute *attr, int err,
+ 	}
+ 
+ 	if (!store_prep_data(pwcd->server, handle, offset, iov.iov_len,
+-							iov.iov_base))
+-		bt_att_chan_send_error_rsp(pwcd->chan, BT_ATT_OP_PREP_WRITE_RSP,
++							iov.iov_base)) {
++		bt_att_chan_send_error_rsp(pwcd->chan, BT_ATT_OP_PREP_WRITE_REQ,
+ 					handle,
+ 					BT_ATT_ERROR_INSUFFICIENT_RESOURCES);
++		free(pwcd->pdu);
++		free(pwcd);
++
++		return;
++	}
+ 
+ 	bt_att_chan_send_rsp(pwcd->chan, BT_ATT_OP_PREP_WRITE_RSP, pwcd->pdu,
+ 								pwcd->length);

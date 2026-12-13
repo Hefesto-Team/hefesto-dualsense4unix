@@ -533,13 +533,185 @@ def n_max_pela_capacidade(
 
 
 def n_max_do_adaptador(
-    controles: int, *, ligado: bool | None = None, endereco: str = "", **conta: Any
+    controles: int,
+    *,
+    ligado: bool | None = None,
+    endereco: str = "",
+    medida: MedidaDoAdaptador | None = None,
+    **conta: Any,
 ) -> int:
+    teto = conta.get("teto")
+    livre = medida.entrada_livre if medida is not None else None
+    custo = medida.custo_por_ponte if medida is not None else None
     if not (N_MAX_PELA_CAPACIDADE if ligado is None else ligado):
-        return teto_de_pontes(controles, teto=conta.get("teto"))
-    if endereco and "ar" not in conta:
-        conta["ar"] = ar_da_porta(_porta_guardada(endereco))
-    return n_max_pela_capacidade(controles, **conta)
+        if livre is not None and custo is not None and custo > 0:
+            previsto = teto_de_pontes(controles, teto=teto, entrada=livre, custo=custo)
+        else:
+            previsto = teto_de_pontes(controles, teto=teto)
+    else:
+        if livre is not None and custo is not None and custo > 0:
+            conta.setdefault("ar", livre)
+            conta.setdefault("custo", custo)
+        if endereco and "ar" not in conta:
+            conta["ar"] = ar_da_porta(_porta_guardada(endereco))
+        previsto = n_max_pela_capacidade(controles, **conta)
+    corrigido = medida.teto_corrigido if medida is not None else None
+    if corrigido is not None:
+        previsto = min(previsto, corrigido)
+    maximo = PONTES_POR_ADAPTADOR_MEDIDO
+    if teto is not None:
+        maximo = min(int(teto), maximo)
+    return max(0, min(previsto, maximo))
+
+
+JANELAS_ABAIXO_DO_PISO_PARA_CORRIGIR = 4
+VALIDADE_DA_CORRECAO_DO_TETO_S = 120.0
+PESO_DA_JANELA_NA_MEDIA_DO_TETO = 0.25
+
+
+def entrada_em_fatias(relatorios_por_s: float) -> float:
+    return FATIAS_POR_RELATORIO_DE_ENTRADA * relatorios_por_s
+
+
+def deslocamento(soma_sem_ponte: float, soma_com_pontes: float) -> float:
+    return entrada_em_fatias(soma_sem_ponte - soma_com_pontes)
+
+
+def custo_por_ponte(soma_sem_ponte: float, soma_com_pontes: float, pontes: int) -> float | None:
+    if pontes <= 0:
+        return None
+    return deslocamento(soma_sem_ponte, soma_com_pontes) / pontes
+
+
+@dataclass(frozen=True)
+class MedidaDoAdaptador:
+
+    controles: int = 0
+    pontes: int = 0
+    hz_por_controle: float | None = None
+    entrada_livre: float | None = None
+    custo_por_ponte: float | None = None
+    teto_corrigido: int | None = None
+
+    def publicar(self) -> dict[str, Any]:
+        return {
+            "pontes_escrevendo": self.pontes,
+            "hz_por_controle": _arredondado(self.hz_por_controle),
+            "entrada_livre": _arredondado(self.entrada_livre),
+            "custo_por_ponte": _arredondado(self.custo_por_ponte),
+            "teto_corrigido": self.teto_corrigido,
+        }
+
+
+def _arredondado(valor: float | None) -> float | None:
+    return None if valor is None else round(valor, 1)
+
+
+def _media_movel(anterior: float | None, valor: float) -> float:
+    if anterior is None:
+        return valor
+    return anterior + PESO_DA_JANELA_NA_MEDIA_DO_TETO * (valor - anterior)
+
+
+class TetoMedido:
+
+    def __init__(
+        self,
+        *,
+        janelas: int = JANELAS_ABAIXO_DO_PISO_PARA_CORRIGIR,
+        validade_s: float = VALIDADE_DA_CORRECAO_DO_TETO_S,
+        piso_hz: float = HZ_MINIMO_DE_ENTRADA_COM_PONTE,
+    ) -> None:
+        self._janelas = max(1, int(janelas))
+        self._validade_s = float(validade_s)
+        self._piso_hz = float(piso_hz)
+        self._formacao: tuple[frozenset[str], int] | None = None
+        self._livre: float | None = None
+        self._custo: float | None = None
+        self._pontes_do_custo = 0
+        self._hz: float | None = None
+        self._pontes = 0
+        self._corrigido: int | None = None
+        self._corrigido_em = 0.0
+        self._seguidas = 0
+        self._pontes_das_seguidas = -1
+        self._de_volta = 0
+
+    def ver(
+        self,
+        *,
+        formacao: Iterable[str],
+        controles: int,
+        pontes_de_pe: int,
+        pontes_escrevendo: int,
+        entrada_por_s: float | None,
+        agora: float,
+    ) -> bool:
+        antes = self._corrigido
+        controles = max(0, int(controles))
+        nova = (frozenset(formacao), controles)
+        if nova != self._formacao:
+            self._esquecer()
+            self._formacao = nova
+        self._vencer(agora)
+        if entrada_por_s is None or controles <= 0 or pontes_de_pe != pontes_escrevendo:
+            return self._corrigido != antes
+        fatias = entrada_em_fatias(float(entrada_por_s))
+        hz = float(entrada_por_s) / controles
+        self._hz, self._pontes = hz, pontes_escrevendo
+        if pontes_escrevendo <= 0:
+            self._livre = _media_movel(self._livre, fatias)
+            self._seguidas, self._de_volta, self._pontes_das_seguidas = 0, 0, 0
+            return self._corrigido != antes
+        if self._livre is not None:
+            custo = (self._livre - fatias) / pontes_escrevendo
+            self._custo = (
+                custo if self._pontes_do_custo != pontes_escrevendo
+                else _media_movel(self._custo, custo))
+            self._pontes_do_custo = pontes_escrevendo
+        self._corrigir(hz, pontes_escrevendo, agora)
+        return self._corrigido != antes
+
+    def _corrigir(self, hz: float, pontes: int, agora: float) -> None:
+        if pontes != self._pontes_das_seguidas:
+            self._seguidas, self._de_volta = 0, 0
+            self._pontes_das_seguidas = pontes
+        if hz < self._piso_hz:
+            self._seguidas += 1
+            self._de_volta = 0
+            if self._seguidas < self._janelas:
+                return
+            if self._corrigido is None or pontes - 1 <= self._corrigido:
+                self._corrigido, self._corrigido_em = pontes - 1, agora
+            return
+        self._seguidas = 0
+        if self._corrigido is not None and pontes > self._corrigido:
+            self._de_volta += 1
+            if self._de_volta >= self._janelas:
+                self._corrigido, self._de_volta = None, 0
+
+    def _vencer(self, agora: float) -> None:
+        if self._corrigido is not None and agora - self._corrigido_em > self._validade_s:
+            self._corrigido = None
+            self._seguidas, self._de_volta = 0, 0
+
+    def _esquecer(self) -> None:
+        self._livre = self._custo = self._hz = None
+        self._pontes = self._pontes_do_custo = 0
+        self._corrigido = None
+        self._seguidas, self._de_volta, self._pontes_das_seguidas = 0, 0, -1
+
+    def medida(self, agora: float | None = None) -> MedidaDoAdaptador:
+        if agora is not None:
+            self._vencer(agora)
+        return MedidaDoAdaptador(
+            controles=self._formacao[1] if self._formacao is not None else 0,
+            pontes=self._pontes,
+            hz_por_controle=self._hz,
+            entrada_livre=self._livre,
+            custo_por_ponte=self._custo,
+            teto_corrigido=self._corrigido,
+        )
 
 
 def ar_da_porta(atras_de_hub: bool) -> float:
@@ -750,6 +922,7 @@ def orcamento_por_adaptador(
     enlaces: Mapping[str, Mapping[str, Any]] | None = None,
     sinais: Mapping[str, int | None] | None = None,
     n_max: int | None = None,
+    n_max_medido: Mapping[str, int] | None = None,
     raiz: str = RAIZ_DO_HIDRAW,
     listar: Callable[[str], list[str]] = os.listdir,
     ler: Callable[[str], str] | None = None,
@@ -782,6 +955,7 @@ def orcamento_por_adaptador(
             )
         )
     medidos = dict(ar or {})
+    do_governador = dict(n_max_medido or {})
     evitados = dict(canais_evitados or {})
     lidos = dict(enlaces or {})
     sinais_lidos = dict(sinais or {})
@@ -793,8 +967,10 @@ def orcamento_por_adaptador(
         saida[endereco] = OrcamentoDoAdaptador(
             adaptador=endereco,
             controles=tuple(por_adaptador.get(endereco, ())),
-            n_max=n_max_do_adaptador(
-                len(por_adaptador.get(endereco, ())), endereco=endereco, teto=n_max),
+            n_max=(
+                do_governador[endereco] if endereco in do_governador
+                else n_max_do_adaptador(
+                    len(por_adaptador.get(endereco, ())), endereco=endereco, teto=n_max)),
             entrada_por_s=_numero_ou_none(getattr(leitura, "entrada_por_s", None)),
             saida_por_s=_numero_ou_none(getattr(leitura, "saida_por_s", None)),
             canais_evitados=evitados.get(endereco),
@@ -864,6 +1040,7 @@ __all__ = [
     "HZ_INPUT_SEM_MIC",
     "HZ_MINIMO_DE_ENTRADA_COM_PONTE",
     "HZ_QUE_ENGASGA",
+    "JANELAS_ABAIXO_DO_PISO_PARA_CORRIGIR",
     "LEITURAS_PARA_O_SINAL_VOLTAR",
     "MODOS_COM_DEGRAU",
     "MODOS_DA_PONTE",
@@ -876,6 +1053,7 @@ __all__ = [
     "PALAVRA_CHEIA",
     "PALAVRA_FOLGADA",
     "PERIODO_DO_SINAL_S",
+    "PESO_DA_JANELA_NA_MEDIA_DO_TETO",
     "PONTES_POR_ADAPTADOR_MEDIDO",
     "QUEDA_NO_MOTOR",
     "QUEDA_PASSOU_DO_PRAZO",
@@ -886,14 +1064,17 @@ __all__ = [
     "SINAL_QUE_PERDE_APERTO_DBM",
     "SLOTS_POR_RELATORIO",
     "SLOTS_POR_SEGUNDO",
+    "VALIDADE_DA_CORRECAO_DO_TETO_S",
     "ControleNoAr",
     "Degrau",
     "Diagnostico",
     "LeitorDoSinal",
+    "MedidaDoAdaptador",
     "Ocupacao",
     "OrcamentoDoAdaptador",
     "PausaPeloSinal",
     "PonteNaFila",
+    "TetoMedido",
     "adaptador_por_uniq",
     "adaptadores_que_a_formacao_pede",
     "ar_da_porta",
@@ -901,7 +1082,10 @@ __all__ = [
     "atualizar_a_referencia",
     "cabe_no_adaptador",
     "custo_da_ponte",
+    "custo_por_ponte",
+    "deslocamento",
     "diagnosticar_o_movimento",
+    "entrada_em_fatias",
     "hz_de_entrada_com_pontes",
     "hz_por_controle_na_conta",
     "n_max_do_adaptador",

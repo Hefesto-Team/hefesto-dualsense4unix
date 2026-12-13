@@ -37,6 +37,7 @@ logs/
 *.log.*
 
 *.jsonl
+!tests/fixtures/a_ponte_em_fatias_no_ar/*.jsonl
 .env
 *.key
 *.pem

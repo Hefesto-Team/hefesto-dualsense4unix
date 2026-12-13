@@ -99,17 +99,17 @@ def modo_unico_vivo(state: dict[str, Any] | None) -> str | None:
 
 
 ESCRITOR_DOS_MODOS: dict[str, str] = {
-    MODE_DESKTOP: "`mode_transition.apply_mode('desktop')` — três IPCs em ordem "
+    MODE_DESKTOP: "`mode_transition.plan_mode_transition('desktop')` — três IPCs em ordem "
     "(`native.mode.set` off, `gamepad.emulation.set` off, "
     "`desktop.arranjo.apply`), todos com `origin='manual'`. O desligar do "
     "gamepad com origem manual é o que GRAVA o `gamepad_disabled.flag` "
     "(`utils/session.save_gamepad_emulation`), e é por isso que a escolha de quem usa "
     "sobrevive a reiniciar o daemon e a máquina.",
-    MODE_GAMEPAD: "`mode_transition.apply_mode('gamepad')` — sai do Modo Nativo "
+    MODE_GAMEPAD: "`mode_transition.plan_mode_transition('gamepad')` — sai do Modo Nativo "
     "e liga o gamepad virtual com `origin='manual'`. O ligar APAGA o "
     "`gamepad_disabled.flag`, que é o que devolve à automação o direito de "
     "ligar sozinha com dois controles na mesa.",
-    MODE_NATIVE: "`mode_transition.apply_mode('native')` — `native.mode.set` "
+    MODE_NATIVE: "`mode_transition.plan_mode_transition('native')` — `native.mode.set` "
     "com `origin='manual'`. Ele NÃO mexe no `gamepad_disabled.flag`: o opt-out "
     "do gamepad é outro eixo, e o daemon guarda os dois separados.",
 }

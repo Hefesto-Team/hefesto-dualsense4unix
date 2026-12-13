@@ -1,21 +1,3 @@
-/*
- * A mordida do hefesto-0002, sem rádio, sem root e sem BlueZ instalado.
- *
- * Quem monta: `scripts/construir_bluez_backport.sh --mordida <device.c>`.
- * Ele recorta do `profiles/input/device.c` informado a `struct input_device`
- * e toda função `hidp_send_*` (mais os `#define HIDP_SEND_*` do patch), grava
- * o recorte em `recorte.inc` e compila este arquivo por cima. As funções que o
- * recorte chama e que não são dele — o `uhid_disconnect`, as respostas ao
- * kernel, o relógio — são dublês daqui, e cada uma CONTA o que aconteceu.
- *
- * O socket NÃO é dublê: é um `socketpair` de verdade, não bloqueante, cheio
- * até o kernel devolver EAGAIN — o mesmo errno que o L2CAP devolveu ao
- * bluetoothd nos quatro episódios de 22/09/2026.
- *
- * Saída: uma linha por cenário, `cenario=<nome> destruido=<n> ...`.
- * Sem o patch, `eagain` sai com destruido > 0 (o aparelho some); com ele,
- * destruido=0 e os descartes contados. Os erros terminais derrubam nos dois.
- */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -31,7 +13,6 @@
 #include <unistd.h>
 #include <linux/uhid.h>
 
-/* --- os tipos que a struct input_device cita -------------------------- */
 typedef unsigned int guint;
 typedef void *gpointer;
 typedef struct { uint8_t b[6]; } bdaddr_t;
@@ -47,7 +28,6 @@ static int g_io_channel_unix_get_fd(GIOChannel *chan)
 	return chan->fd;
 }
 
-/* --- o relógio: parado, e quem anda com ele é o cenário --------------- */
 static int64_t relogio_us = 1000000;
 
 static int64_t g_get_monotonic_time(void)
@@ -55,7 +35,6 @@ static int64_t g_get_monotonic_time(void)
 	return relogio_us;
 }
 
-/* --- o log: conta as linhas e guarda a última ------------------------- */
 static int linhas_de_log;
 static char ultima_linha[512];
 
@@ -65,7 +44,6 @@ static char ultima_linha[512];
 } while (0)
 #define DBG(fmt, ...) do { } while (0)
 
-/* --- as constantes de profiles/input/hidp_defs.h do 5.86 -------------- */
 #define HIDP_TRANS_HANDSHAKE		0x00
 #define HIDP_TRANS_HID_CONTROL		0x10
 #define HIDP_TRANS_GET_REPORT		0x40
@@ -77,7 +55,6 @@ static char ultima_linha[512];
 #define HIDP_DATA_RTYPE_FEATURE		0x03
 #define REPORT_REQ_TIMEOUT		3
 
-/* --- os dublês que contam --------------------------------------------- */
 struct input_device;
 
 static int destruidos;
@@ -136,12 +113,8 @@ static bool hidp_report_req_timeout(gpointer data)
 	return false;
 }
 
-/* --- o recorte do device.c em teste ----------------------------------- */
 #include "recorte.inc"
 
-/* --- os sockets de verdade -------------------------------------------- */
-
-/* Um socket cheio: o próximo write devolve EAGAIN, dado pelo kernel. */
 static int socket_cheio(void)
 {
 	int sv[2];
@@ -161,11 +134,9 @@ static int socket_cheio(void)
 		perror("encher o socket");
 		exit(2);
 	}
-	/* sv[1] fica aberto e sem leitor: é o rádio que não escoa */
 	return sv[0];
 }
 
-/* Um socket cujo outro lado fechou: EPIPE, o enlace que morreu. */
 static int socket_morto(void)
 {
 	int sv[2];
@@ -178,7 +149,6 @@ static int socket_morto(void)
 	return sv[0];
 }
 
-/* Um socket que nunca conectou: ENOTCONN. */
 static int socket_sem_conexao(void)
 {
 	int fd = socket(AF_UNIX, SOCK_SEQPACKET, 0);
@@ -245,8 +215,6 @@ int main(void)
 
 	signal(SIGPIPE, SIG_IGN);
 
-	/* O 2A de 22/09: a saída encontra o socket cheio, mil vezes no mesmo
-	 * segundo, e depois mais uma, um segundo adiante. */
 	zerar();
 	idev = aparelho(socket_cheio());
 	saida(idev, 1000);
@@ -254,7 +222,6 @@ int main(void)
 	saida(idev, 1);
 	relatar("eagain", idev);
 
-	/* O enlace que morreu de verdade: tem de derrubar, com ou sem patch. */
 	zerar();
 	idev = aparelho(socket_morto());
 	saida(idev, 1);
@@ -270,8 +237,6 @@ int main(void)
 	saida(idev, 1);
 	relatar("sem_canal", idev);
 
-	/* O canal de controle tem o mesmo defeito: SET_REPORT e GET_REPORT
-	 * com o socket cheio respondem erro ao kernel e, sem o patch, destroem. */
 	zerar();
 	idev = aparelho(socket_cheio());
 	memset(&ev, 0, sizeof(ev));

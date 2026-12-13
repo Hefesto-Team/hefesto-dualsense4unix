@@ -206,6 +206,8 @@ class HotkeyManager:
         with self._trava_dos_apertos:
             for chave in [c for c in self._apertos if c not in manter]:
                 del self._apertos[chave]
+            for chave in [c for c in self._atalho_de if c not in manter]:
+                del self._atalho_de[chave]
         if self._gestos is not None:
             self._gestos.soltar_quem_saiu(manter)
 
@@ -268,6 +270,7 @@ class HotkeyManager:
 
         if ps_now and reais - aperto.vistos - {PS_BUTTON}:
             aperto.ps_outro_botao = True
+        atalho = self._os_atalhos(aperto, reais, t=t, de=de, lido=lido)
         aperto.vistos = reais
 
         ps_event = self._observe_ps_solo(
@@ -276,7 +279,7 @@ class HotkeyManager:
         if lido and not ps_now:
             aperto.ps_solto_visto = True
 
-        return combo_fired or ps_event or da_janela or espera_vencida
+        return combo_fired or ps_event or atalho or da_janela or espera_vencida
 
     def _o_ps_ja_estava(self, aperto: _Aperto, combo: frozenset[str], t: float) -> bool:
         return (
@@ -382,6 +385,7 @@ class HotkeyManager:
         fired_during = aperto.ps_combo_fired
         outro_botao = aperto.ps_outro_botao
         armada = aperto.ps_saida_armada
+        do_atalho = self._tirar_o_atalho_do_ps(de)
         aperto.ps_pressed_at = None
         aperto.ps_combo_fired = False
         aperto.ps_outro_botao = False
@@ -402,8 +406,11 @@ class HotkeyManager:
             return None
 
         held_ms = (t - pressed_at) * 1000
-        if self._a_saida(armada, held_ms, de=de):
-            return "ps_saida"
+        saida = self._a_saida(armada, held_ms, de=de)
+        if saida or do_atalho is not None:
+            self._desfazer_o_atalho(
+                do_atalho, de=de, held_ms=None if saida else held_ms)
+            return "ps_saida" if saida else None
         teto_ms = self.config.ps_toque_curto_teto_ms
         if teto_ms > 0 and held_ms > teto_ms:
             logger.info(
@@ -528,8 +535,167 @@ class HotkeyManager:
         except Exception as exc:
             logger.warning("hotkey_ps_solo_callback_failed", err=str(exc))
 
+    atalhos_das_extensoes: Callable[[], Mapping[tuple[str, str], str]] | None = None
+    on_atalho_da_extensao: Callable[..., Any] | None = None
+    prazo_do_longo_s: Callable[[str | None], float] | None = None
+    _atalho_de: dict[str | None, _DoAtalho] = field(
+        default_factory=dict, init=False, repr=False, compare=False)
+
+    def _do_atalho(self, de: str | None) -> _DoAtalho:
+        with self._trava_dos_apertos:
+            estado = self._atalho_de.get(de)
+            if estado is None:
+                estado = self._atalho_de[de] = _DoAtalho()
+            return estado
+
+    def _atalhos(self) -> dict[str, tuple[str, str]]:
+        pergunta = self.atalhos_das_extensoes
+        if pergunta is None:
+            return {}
+        try:
+            atalhos = pergunta() or {}
+        except Exception as exc:
+            logger.debug("atalhos_das_extensoes_ilegiveis", err=str(exc))
+            return {}
+        saida: dict[str, tuple[str, str]] = {}
+        for (botao, gesto), mod in atalhos.items():
+            lido = _COMO_O_CONTROLE_LE.get(str(botao).lower(), str(botao).lower())
+            if gesto not in (APERTO_LONGO, APERTO_CURTO) or (
+                    lido == PS_BUTTON and gesto != APERTO_LONGO):
+                continue
+            saida.setdefault(lido, (gesto, str(mod)))
+        return saida
+
+    def prazo_do_atalho_s(self, botao: str, de: str | None) -> float:
+        longo = DEFAULT_LONGO_S
+        if self.prazo_do_longo_s is not None:
+            try:
+                longo = float(self.prazo_do_longo_s(de))
+            except Exception as exc:
+                logger.debug("prazo_do_longo_sem_resposta", err=str(exc))
+        if botao != PS_BUTTON:
+            return longo
+        prazo = max(longo, self.config.ps_toque_curto_teto_ms / 1000)
+        saida_ms = self.config.ps_saida_ms
+        if saida_ms > 0:
+            prazo = min(prazo, (saida_ms - FOLGA_DO_ATALHO_ANTES_DA_SAIDA_MS) / 1000)
+        return prazo
+
+    def _os_atalhos(
+        self, aperto: _Aperto, reais: frozenset[str], *, t: float, de: str | None, lido: bool
+    ) -> str | None:
+        atalhos = self._atalhos()
+        estado = self._do_atalho(de)
+        if not lido:
+            estado.soltos_vistos.clear()
+            if estado.atual is not None:
+                estado.atual.vale = False
+        if not atalhos:
+            estado.atual = None
+            return None
+        disparou = self._o_atalho_deste_tique(aperto, estado, atalhos, reais, t=t, de=de)
+        if lido:
+            estado.soltos_vistos |= {b for b in atalhos if b not in reais}
+        return disparou
+
+    def _o_atalho_deste_tique(
+        self, aperto: _Aperto, estado: _DoAtalho, atalhos: dict[str, tuple[str, str]],
+        reais: frozenset[str], *, t: float, de: str | None,
+    ) -> str | None:
+        novos = reais - aperto.vistos
+        a = estado.atual
+        if a is None:
+            subiram = [b for b in atalhos if b in novos]
+            if not subiram:
+                return None
+            botao = subiram[0]
+            gesto, mod = atalhos[botao]
+            a = estado.atual = _OAtalho(
+                botao, gesto, mod, t,
+                vale=len(subiram) == 1 and botao in estado.soltos_vistos and not novos - {botao})
+            if botao == PS_BUTTON:
+                estado.ps_disparado_por = None
+        if a.botao in reais:
+            acorde = a.botao == PS_BUTTON and (aperto.ps_combo_fired or aperto.ps_outro_botao)
+            if not a.disparado and (acorde or novos - {a.botao}):
+                a.vale = False
+            if (a.vale and not a.disparado and a.gesto == APERTO_LONGO
+                    and t - a.desde >= self.prazo_do_atalho_s(a.botao, de)):
+                return self._disparar_o_atalho(estado, a, t=t, de=de)
+            return None
+        estado.atual = None
+        if (a.vale and not a.disparado and a.gesto == APERTO_CURTO
+                and t - a.desde < self.prazo_do_atalho_s(a.botao, de)):
+            return self._disparar_o_atalho(estado, a, t=t, de=de)
+        return None
+
+    def _disparar_o_atalho(
+        self, estado: _DoAtalho, a: _OAtalho, *, t: float, de: str | None
+    ) -> str:
+        a.disparado = True
+        if a.botao == PS_BUTTON:
+            estado.ps_disparado_por = a.mod
+        logger.info("atalho_da_extensao", mod=a.mod, botao=a.botao, gesto=a.gesto,
+                    held_ms=round((t - a.desde) * 1000, 1), **_de(de))
+        self._chamar_o_atalho(a.mod, de=de)
+        return "atalho_da_extensao"
+
+    def _tirar_o_atalho_do_ps(self, de: str | None) -> str | None:
+        estado = self._do_atalho(de)
+        mod, estado.ps_disparado_por = estado.ps_disparado_por, None
+        return mod
+
+    def _desfazer_o_atalho(
+        self, mod: str | None, *, de: str | None, held_ms: float | None = None
+    ) -> None:
+        saida_ms = self.config.ps_saida_ms
+        if mod is None or (held_ms is not None and not 0 < saida_ms <= held_ms):
+            return
+        logger.info("atalho_da_extensao_desligado_pela_saida", mod=mod, **_de(de))
+        self._chamar_o_atalho(mod, de=de, so_desligar=True)
+
+    def _chamar_o_atalho(self, mod: str, *, de: str | None, so_desligar: bool = False) -> None:
+        cb = self.on_atalho_da_extensao
+        if cb is None:
+            return
+        try:
+            result = cb(de, mod, so_desligar=so_desligar)
+            if asyncio.iscoroutine(result):
+                lancar_a_corrotina_do_gesto("atalho_da_extensao", result, self._tarefas, de=de)
+        except Exception as exc:
+            logger.warning("hotkey_callback_failed", combo="atalho_da_extensao", err=str(exc),
+                           **_de(de))
+
+
+APERTO_LONGO = "Aperto longo"
+APERTO_CURTO = "Aperto curto"
+DEFAULT_LONGO_S = 0.5
+FOLGA_DO_ATALHO_ANTES_DA_SAIDA_MS = 500
+_COMO_O_CONTROLE_LE = {"l2": "l2_btn", "r2": "r2_btn"}
+
+
+@dataclass
+class _OAtalho:
+
+    botao: str
+    gesto: str
+    mod: str
+    desde: float
+    vale: bool
+    disparado: bool = False
+
+
+@dataclass
+class _DoAtalho:
+
+    soltos_vistos: set[str] = field(default_factory=set)
+    atual: _OAtalho | None = None
+    ps_disparado_por: str | None = None
+
 
 __all__ = [
+    "APERTO_CURTO",
+    "APERTO_LONGO",
     "DEFAULT_BUFFER_MS",
     "DEFAULT_COMBO_GAMEMODE",
     "DEFAULT_COMBO_MASCARA",
@@ -537,6 +703,7 @@ __all__ = [
     "DEFAULT_COMBO_PONTE",
     "DEFAULT_COMBO_PREV",
     "DEFAULT_PS_SAIDA_MS",
+    "FOLGA_DO_ATALHO_ANTES_DA_SAIDA_MS",
     "PS_BUTTON",
     "PS_DESLIGA_PELO_RADIO_MS",
     "HotkeyConfig",

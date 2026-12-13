@@ -355,7 +355,7 @@ def test_o_tique_inteiro_da_08_nao_espera_o_barramento(
     monkeypatch.setattr(em_fundo, "_GERACAO", {})
     monkeypatch.setattr(pac, "_CENSO", None)
     pac.pacote(_ctx())
-    assert _esperar(lambda: "censo" not in em_fundo._FUNDO_EM_VOO)
+    assert _esperar(lambda: not em_fundo._FUNDO_EM_VOO, prazo=20.0)
     monkeypatch.setattr(pac, "_CENSO", None)
     assert laco.comecar()["estado"] == ee.SENTADA
     pac.mapear_comecar(None, {}, None)

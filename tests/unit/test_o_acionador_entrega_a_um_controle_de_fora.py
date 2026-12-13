@@ -103,14 +103,19 @@ class _Broker:
 
 
 class _Ponte(gamepad_mod.PonteDosAcionadores):
+
     def __init__(self, por_controle: dict[str, frozenset[str]]) -> None:
+        super().__init__(abrir=lambda _evento: None)
         self.por_controle = por_controle
 
     def andar(self, *_a: Any) -> None:
         return None
 
-    def apertados(self, controle: object) -> frozenset[str]:
-        return self.por_controle.get(str(controle), frozenset())
+    def retrato(self, controle: object, papel: str, pad: Any = None,
+                pronto_em: Any = None) -> tuple[frozenset[str], bool]:
+        botoes = self.por_controle.get(str(controle), frozenset())
+        self._retratos[(gamepad_mod._chave_do(controle), papel)] = botoes
+        return botoes, False
 
 
 def _descoberto(identidade: str, vid: str, pid: str, nome: str, no: str, hidraw: str | None):

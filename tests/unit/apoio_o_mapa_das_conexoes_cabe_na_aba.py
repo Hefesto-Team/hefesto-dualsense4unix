@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.interface import onde
+from tests.conftest import recolhe_a_pagina
 
 
 NO_ENSAIO = False
@@ -68,6 +69,7 @@ MEDIR = r"""
 """
 
 
+@recolhe_a_pagina
 def _no_webkit(pagina: str, tamanho: tuple[int, int], passos: list[str]) -> list[Any]:
     from tests.conftest import exigir_gi_real
 

@@ -40,15 +40,17 @@ def test_cada_forma_do_rotulo_escreve_o_nome_como_texto(nome: str, forma: str) -
 
 
 @pytest.mark.parametrize("nome", [HOSTIL, COM_SINAIS])
-def test_a_fita_escreve_o_nome_e_a_dica_como_texto(nome: str) -> None:
-    monta = _monta()
-    mesa = [_controle(nome, 1), _controle("Starlight Blue", 2, "BT")]
-    saida = monta.fita(ativo="p1", mesa=mesa)
-    assert "<img" not in saida and "<Cia>" not in saida, saida
-    for resto in saida.split('title="')[1:]:
-        valor = resto.split('"', 1)[0]
-        assert "<" not in valor and ">" not in valor, valor
-    assert html.escape(nome, quote=False) in saida
+def test_a_aba_do_controle_e_o_chip_do_mapa_escrevem_o_nome_como_texto(nome: str) -> None:
+    from hefesto_dualsense4unix.interface.pacotes import a02_controles as a02
+    from hefesto_dualsense4unix.interface.pacotes import a13_mapa_do_controle as a13
+
+    aba = a02.campos_da_aba({"AABBCC000001": nome}, "aa:bb:cc:00:00:01",
+                            {"nome": "White", "jogador": 1}, "USB")
+    assert aba["aba-nome"] == html.escape(nome), aba
+    assert aba["aba-dica"] == f"{nome} · USB", aba
+    mapa = a13.chips_do_controle([{**_controle(nome, 1), "nome": nome}], "p1", vivo=False)
+    assert "<img" not in mapa and "<Cia>" not in mapa, mapa
+    assert html.escape(nome) in mapa, mapa
 
 
 @pytest.mark.parametrize("nome", [HOSTIL, COM_SINAIS])

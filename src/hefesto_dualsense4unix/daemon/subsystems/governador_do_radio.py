@@ -20,10 +20,15 @@ from hefesto_dualsense4unix.integrations.ar_do_adaptador import (
     TIPO_ACL,
 )
 from hefesto_dualsense4unix.integrations.radio_da_mesa import (
+    ACAO_CEDER_A_TAXA,
     PONTES_POR_ADAPTADOR_MEDIDO,
     LeitorDoSinal,
+    MedidaDoAdaptador,
     PausaPeloSinal,
+    PonteNaFila,
+    TetoMedido,
     n_max_do_adaptador,
+    ordem_de_ceder,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -57,6 +62,8 @@ INTERVALO_DAS_AUTORIZACOES_S = 1.0
 
 TIPO_SOM = "som"
 TIPO_VIBRACAO = "vibracao"
+
+MODO_NA_ORDEM_DE_CEDER = {TIPO_SOM: "som", TIPO_VIBRACAO: "haptica"}
 
 QUEM = "governador"
 
@@ -181,6 +188,7 @@ class Vaga:
     hz: float | None = None
     _cedendo_pela_fila: bool = False
     longe: bool = False
+    no_degrau: bool = False
     derrubar: bool = False
     subiu_em: float | None = None
     solta: bool = False
@@ -268,6 +276,8 @@ class _Estado:
     por_ponte: float | None = None
     vez: int = 0
     inteiro: bool = False
+    escreveram: int = 0
+    janela_nova: bool = False
 
 
 @dataclass
@@ -319,8 +329,11 @@ class GovernadorDoRadio:
         periodo_s: float = PERIODO_S,
         nomear: Callable[[str], str] | None = None,
         ler_o_diario: Callable[[], Iterable[dict[str, Any]]] | None = None,
+        controles_no_radio: Callable[[], Iterable[str]] | None = None,
     ) -> None:
         self._medidor = medidor
+        self._controles_no_radio = controles_no_radio
+        self._no_radio: frozenset[str] | None = None
         self.n_max = int(n_max)
         self._adaptador_de = adaptador_de or _adaptador_pelo_hid_phys
         self._registrar = registrar or diario.registrar
@@ -341,6 +354,8 @@ class GovernadorDoRadio:
         self._trava_do_par = threading.RLock()
         self._vagas: list[Vaga] = []
         self._estados: dict[str, _Estado] = {}
+        self._tetos: dict[str, TetoMedido] = {}
+        self._corrigidos_marcados: dict[str, int | None] = {}
         self._pedidos: dict[str, _Pedido] = {}
         self._autorizados: dict[tuple[str, str], str] = {}
         self._autorizacoes_vistas_em = -math.inf
@@ -361,7 +376,9 @@ class GovernadorDoRadio:
 
 
     @classmethod
-    def de_producao(cls) -> GovernadorDoRadio:
+    def de_producao(
+        cls, controles_no_radio: Callable[[], Iterable[str]] | None = None
+    ) -> GovernadorDoRadio:
         from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
         medidor = None
@@ -369,7 +386,7 @@ class GovernadorDoRadio:
             from hefesto_dualsense4unix.integrations.ar_do_adaptador import MedidorDeAr
 
             medidor = MedidorDeAr(janela_s=PERIODO_S)
-        return cls(medidor=medidor)
+        return cls(medidor=medidor, controles_no_radio=controles_no_radio)
 
     def ultima_amostra(self) -> dict[str, Any] | None:
         self._medir_se_em_repouso()
@@ -438,8 +455,9 @@ class GovernadorDoRadio:
         except Exception:
             logger.debug("governador_medidor_falhou", exc_info=True)
             return
+        no_radio = self._ler_quem_e_controle()
         with self._trava:
-            self._guardar_a_amostra(crua)
+            self._guardar_a_amostra(crua, no_radio)
 
     def _laco(self) -> None:
         self._passos.passo("fantasmas", self.fechar_as_pontes_fantasmas)
@@ -498,10 +516,68 @@ class GovernadorDoRadio:
         return self._na_ordem_da_d8(livres, exceto)
 
     def _n_max_de(self, adaptador: str) -> int:
+        return n_max_do_adaptador(
+            len(self._controles_do_adaptador(adaptador)), endereco=adaptador, teto=self.n_max,
+            medida=self._medida_de(adaptador))
+
+    def _acl_do_adaptador(self, adaptador: str) -> list[str]:
         ar = (self._amostra or {}).get(adaptador)
         enlaces = getattr(ar, "conexoes", None) or ()
-        controles = sum(1 for e in enlaces if getattr(e, "tipo", None) == TIPO_ACL)
-        return n_max_do_adaptador(controles, endereco=adaptador, teto=self.n_max)
+        chaves = (
+            _chave(str(getattr(e, "endereco", "") or ""))
+            for e in enlaces
+            if getattr(e, "tipo", None) == TIPO_ACL
+        )
+        return [c for c in chaves if c]
+
+    def _controles_do_adaptador(self, adaptador: str) -> list[str]:
+        acl = self._acl_do_adaptador(adaptador)
+        if self._no_radio is None:
+            return acl
+        return [c for c in acl if c in self._no_radio]
+
+    def _medida_de(self, adaptador: str) -> MedidaDoAdaptador | None:
+        teto = self._tetos.get(adaptador)
+        return None if teto is None else teto.medida(self._relogio())
+
+    def _medir_o_teto(
+        self, amostra: Mapping[str, Any], por_adaptador: Mapping[str, list[Vaga]], agora: float
+    ) -> None:
+        for endereco in [e for e in self._tetos if e not in amostra]:
+            del self._tetos[endereco]
+            self._corrigidos_marcados.pop(endereco, None)
+        for endereco, ar in amostra.items():
+            formacao = self._acl_do_adaptador(endereco)
+            controles = len(self._controles_do_adaptador(endereco))
+            vagas = por_adaptador.get(endereco, [])
+            estado = self._estados.get(endereco)
+            if vagas and (estado is None or not estado.janela_nova):
+                continue
+            de_pe = sum(1 for v in vagas if not v.cedendo)
+            escreveram = estado.escreveram if (vagas and estado is not None) else 0
+            teto = self._tetos.setdefault(endereco, TetoMedido())
+            teto.ver(formacao=formacao, controles=controles, pontes_de_pe=de_pe,
+                     pontes_escrevendo=escreveram,
+                     entrada_por_s=getattr(ar, "entrada_por_s", None), agora=agora)
+            corrigido = teto.medida(agora).teto_corrigido
+            if corrigido != self._corrigidos_marcados.get(endereco):
+                self._corrigidos_marcados[endereco] = corrigido
+                self._marcar_o_limite(endereco)
+
+    def _marcar_o_limite(self, adaptador: str) -> None:
+        limite = self._n_max_de(adaptador)
+        no_adaptador = [v for v in self._vagas if v.adaptador == adaptador]
+        for indice, vaga in enumerate(no_adaptador):
+            alem = indice >= limite
+            if vaga.alem_do_limite != alem:
+                vaga.alem_do_limite = alem
+                logger.info("governador_teto_medido", adaptador=adaptador, uniq=vaga.uniq,
+                            alem_do_limite=alem, n_max=limite)
+
+    def tetos(self) -> dict[str, int]:
+        with self._trava:
+            conhecidos = set(self._amostra or {}) | {v.adaptador for v in self._vagas}
+            return {e: self._n_max_de(e) for e in sorted(conhecidos) if e}
 
     def _nao_sei_se_ha_vaga(self, exceto: str) -> bool:
         if self._medidor is None:
@@ -517,12 +593,9 @@ class GovernadorDoRadio:
         from hefesto_dualsense4unix.integrations import plano_de_radio
 
         controles: dict[str, dict[str, Any]] = {}
-        for endereco, ar in (self._amostra or {}).items():
-            enlaces = getattr(ar, "conexoes", None)
-            for enlace in enlaces or ():
-                chave = _chave(str(getattr(enlace, "endereco", "") or ""))
-                if chave and getattr(enlace, "tipo", None) == TIPO_ACL:
-                    controles.setdefault(chave, {"uniq": chave, "adaptador": endereco})
+        for endereco in self._amostra or {}:
+            for chave in self._controles_do_adaptador(endereco):
+                controles.setdefault(chave, {"uniq": chave, "adaptador": endereco})
         for vaga in self._vagas:
             if vaga.adaptador:
                 chave = _chave(vaga.uniq)
@@ -816,12 +889,13 @@ class GovernadorDoRadio:
                 crua = dict(self._medidor.amostrar())
             except Exception:
                 logger.debug("governador_medidor_falhou", exc_info=True)
+        no_radio = self._ler_quem_e_controle() if crua is not None else None
         agora = self._relogio()
         bordas: list[tuple[str, dict[str, Any]]] = []
         paradas: list[tuple[str, list[Vaga], float]] = []
         andaram: list[str] = []
         with self._trava:
-            amostra = None if crua is None else self._guardar_a_amostra(crua)
+            amostra = None if crua is None else self._guardar_a_amostra(crua, no_radio)
             self._recolher(agora)
             acordar = self._quem_a_medida_acorda(agora)
             self._o_sinal_protege_o_botao(agora, bordas)
@@ -840,10 +914,14 @@ class GovernadorDoRadio:
                     andaram.append(endereco)
                 if estado.cedendo and estado.cedendo_medido_s > TETO_DE_CEDER_S:
                     paradas.append((endereco, list(vagas), estado.cedendo_medido_s))
+            if amostra is not None:
+                self._medir_o_teto(amostra, por_adaptador, agora)
             cedendo = {e for e, s in self._estados.items() if s.cedendo}
             for vaga in self._vagas:
-                if vaga._cedendo_pela_fila and vaga.adaptador not in cedendo:
-                    vaga.cedendo = False
+                if vaga.adaptador not in cedendo:
+                    if vaga._cedendo_pela_fila:
+                        vaga.cedendo = False
+                    vaga.no_degrau = False
         for o_que, dados in bordas:
             self._escrever(o_que, **dados)
         avisar = self.ao_autorizar
@@ -861,7 +939,20 @@ class GovernadorDoRadio:
             self._autorizacoes_vistas_em = agora
             self.conferir_as_autorizacoes()
 
-    def _guardar_a_amostra(self, crua: dict[str, Any]) -> dict[str, Any]:
+    def _ler_quem_e_controle(self) -> frozenset[str] | None:
+        ler = self._controles_no_radio
+        if ler is None:
+            return None
+        try:
+            return frozenset(c for c in (_chave(str(u or "")) for u in ler()) if c)
+        except Exception:
+            logger.debug("governador_controles_no_radio_ilegiveis", exc_info=True)
+            return self._no_radio
+
+    def _guardar_a_amostra(
+        self, crua: dict[str, Any], no_radio: frozenset[str] | None
+    ) -> dict[str, Any]:
+        self._no_radio = no_radio
         lista_lida = not any(
             str(getattr(a, "motivo", "") or "") == SEM_BLUETOOTH for a in crua.values()
         )
@@ -923,6 +1014,7 @@ class GovernadorDoRadio:
         agora: float,
         bordas: list[tuple[str, dict[str, Any]]],
     ) -> bool:
+        estado.janela_nova = False
         if ar is None or ar is estado.ultimo_ar:
             if ar is None:
                 for vaga in vagas:
@@ -946,6 +1038,7 @@ class GovernadorDoRadio:
                     taxa if vaga.hz is None
                     else vaga.hz + PESO_DA_JANELA_NA_MEDIA * (taxa - vaga.hz)
                 )
+        estado.escreveram, estado.janela_nova = len(com_escrita), True
         saida = getattr(ar, "saida_por_s", None)
         if saida is None or janela <= 0:
             estado.deficit_medido = False
@@ -1000,14 +1093,30 @@ class GovernadorDoRadio:
             estado.inteiro = True
             for vaga in vagas:
                 vaga.cedendo = not vaga.longe
+                vaga.no_degrau = False
             return
         estado.inteiro = False
         ceder = min(len(na_vez), max(0, len(na_vez) - cabem))
         inicio = estado.vez % len(na_vez)
         cedem = [na_vez[(inicio + i) % len(na_vez)] for i in range(ceder)]
         estado.vez = inicio + ceder
+        no_degrau = self._o_degrau_antes_do_corte(cedem, len(vagas))
         for vaga in vagas:
-            vaga.cedendo = any(vaga is c for c in cedem)
+            vaga.no_degrau = any(vaga is d for d in no_degrau)
+            vaga.cedendo = any(vaga is c for c in cedem) and not vaga.no_degrau
+
+    @staticmethod
+    def _o_degrau_antes_do_corte(cedem: list[Vaga], controles: int) -> list[Vaga]:
+        if not cedem:
+            return []
+        fila = [
+            PonteNaFila(uniq=v.uniq, modo=MODO_NA_ORDEM_DE_CEDER.get(v.tipo, v.tipo), vaga=i)
+            for i, v in enumerate(cedem)
+        ]
+        primeiro: dict[str, str] = {}
+        for passo in ordem_de_ceder(fila, controles=controles, piso_hz=math.inf):
+            primeiro.setdefault(passo.uniq, passo.acao)
+        return [v for v in cedem if primeiro.get(v.uniq) == ACAO_CEDER_A_TAXA]
 
     def _as_bordas(
         self,
@@ -1028,7 +1137,7 @@ class GovernadorDoRadio:
             self._a_vez(estado, vagas, janela)
         if not estado.cedendo and estado.fila > self._limiar(estado, janela):
             self._a_vez(estado, vagas, janela)
-            if not any(vaga._cedendo_pela_fila for vaga in vagas):
+            if not any(vaga._cedendo_pela_fila or vaga.no_degrau for vaga in vagas):
                 return
             estado.cedendo = True
             estado.cedendo_desde = agora
@@ -1066,6 +1175,7 @@ class GovernadorDoRadio:
             estado.cedendo_medido_s = 0.0
             for vaga in vagas:
                 vaga.cedendo = False
+                vaga.no_degrau = False
             if not estado.episodio_escrito:
                 logger.debug("governador_voltou", adaptador=endereco, segundos=round(segundos, 2))
                 return
@@ -1113,6 +1223,7 @@ class GovernadorDoRadio:
             for vaga in vagas:
                 vaga.derrubar = True
                 vaga.cedendo = False
+                vaga.no_degrau = False
         logger.warning(
             "governador_fila_parada",
             adaptador=adaptador,
@@ -1189,8 +1300,10 @@ class GovernadorDoRadio:
             saida: dict[str, Any] = {}
             for endereco in sorted(enderecos):
                 estado = self._estados.get(endereco)
+                medida = self._medida_de(endereco)
                 saida[endereco] = {
                     "n_max": self._n_max_de(endereco),
+                    "medida": None if medida is None else medida.publicar(),
                     "pontes": [
                         {
                             "uniq": v.uniq,

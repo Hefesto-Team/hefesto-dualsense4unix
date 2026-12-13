@@ -134,11 +134,3 @@ def test_o_sensor_ausente_e_diferente_do_sensor_em_zero(a02):
     assert em_zero["giro-x"].strip() == "+0.0"
 
 
-def test_a_ancora_do_plastico_acha_os_chips_da_fita_de_hoje():
-    import aba02
-    from monta import fita
-
-    clicavel = aba02.fita_clicavel(fita(ativo="p1"))
-    achados = aba02.CHIP_COM_COR.findall(clicavel)
-    assert len(achados) == len(aba02.CONECTADOS), (
-        f"a âncora do plástico achou {len(achados)} chip(s) na fita de hoje")

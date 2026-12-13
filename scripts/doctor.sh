@@ -528,21 +528,21 @@ _check_node_gravavel() {
         return
     fi
     if [[ -w "${node}" ]]; then
-        _vpad09_qualifica_acesso "${node}" "${para_que}"
+        _o_no_so_abre_a_quem_esta_na_frente "${node}" "${para_que}"
     else
         fail "${node} existe mas SEM permissão para o seu usuário — ${para_que} não vai funcionar. Rode: sudo bash scripts/install_udev.sh"
     fi
 }
 
-_vpad09_qualifica_acesso() {
-    local node="$1" para_que="$2" grp
-    grp="$(stat -c '%G' "${node}" 2>/dev/null || true)"
-    if [[ "${grp}" != "hefesto" ]]; then
-        warn "${node} gravável só pela ACL do login — no boot o daemon pode perder a corrida contra o logind. Rode: sudo bash scripts/install_udev.sh"
-    elif id -nG 2>/dev/null | tr ' ' '\n' | grep -qx hefesto; then
-        pass "${node} presente e gravável (${para_que}; grupo hefesto ativo — sem corrida no boot)"
+_o_no_so_abre_a_quem_esta_na_frente() {
+    local node="$1" para_que="$2" grp="" modo="" antigo="${HEFESTO_DOCTOR_GRUPO_DA_REGRA_ANTIGA:-hefesto}" regra="" d
+    for d in ${HEFESTO_DOCTOR_REGRAS_UDEV:-/etc/udev/rules.d /run/udev/rules.d /usr/lib/udev/rules.d /lib/udev/rules.d}; do [[ -f "${d}/71-${node##*/}.rules" ]] && regra="${d}/71-${node##*/}.rules" && break; done; read -r grp modo < <(stat -c '%G %a' "${node}" 2>/dev/null) || true
+    if [[ "${grp}" != "${antigo}" || ! "${modo}" =~ [2367].$ ]]; then
+        pass "${node} presente e gravável (${para_que}; pela ACL de quem está na frente)"
+    elif grep -qs '^[^#]*GROUP=' "${regra}"; then
+        warn "${node} ainda abre ao grupo ${grp} (regra antiga em ${regra}): a conta que ficou atrás na troca de usuário também cria aparelho virtual. Rode: sudo bash scripts/install_udev.sh"
     else
-        info "${node} com grupo hefesto, mas sua sessão ainda não está no grupo (vale no próximo login) — até lá o acesso é a ACL do login"
+        info "${node} guarda o grupo ${grp} da regra antiga até o próximo boot (a regra que vale já não dá o grupo)"
     fi
 }
 
@@ -556,7 +556,7 @@ check_uhid() {
         return
     fi
     if [[ -w /dev/uhid ]]; then
-        _vpad09_qualifica_acesso /dev/uhid "vibração nas duas máscaras"
+        _o_no_so_abre_a_quem_esta_na_frente /dev/uhid "vibração nas duas máscaras"
     else
         warn "/dev/uhid existe mas SEM permissão para o seu usuário — a vibração só vai funcionar com a máscara Xbox 360. Rode: sudo bash scripts/install_udev.sh"
     fi

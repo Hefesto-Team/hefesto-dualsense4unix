@@ -12,6 +12,7 @@ import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from hefesto_dualsense4unix.integrations.steam_launch_options import (
     _PAR_ACF,
@@ -22,11 +23,14 @@ from hefesto_dualsense4unix.integrations.steam_launch_options import (
     pastas_steamapps,
 )
 from hefesto_dualsense4unix.profiles.steam_app import (
-    JANELAS_DE_LANCADOR,
+    e_janela_de_lancador,
     parece_endereco,
     steam_appid_de_texto,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+
+if TYPE_CHECKING:  # pragma: no cover
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import JogoDoLancador
 
 logger = get_logger(__name__)
 
@@ -88,6 +92,9 @@ class JogoLocal:
     fonte: str
     lancador: str = ""
     chave: str = ""
+    jogo: str = ""
+    titulo: str = ""
+    janelas: tuple[str, ...] = ()
 
     @property
     def rotulo(self) -> str:
@@ -352,6 +359,18 @@ class LeituraDosJogos:
     lida: bool
 
 
+def jogo_local_do_lancador(lancador: str, jogo: JogoDoLancador) -> JogoLocal | None:
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import chave_de_jogo_do
+
+    classe = jogo.classe_de_janela
+    if not classe and not chave_de_jogo_do(jogo):
+        return None
+    return JogoLocal(
+        appid="", nome=jogo.nome, fonte=lancador.casefold(), lancador=lancador, chave=classe,
+        jogo=chave_de_jogo_do(jogo), titulo="" if classe else jogo.titulo_do_jogo,
+        janelas=() if classe else jogo.janelas_do_emulador)
+
+
 def _leitura_dos_lancadores(lar: Path | None) -> LeituraDosJogos:
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
         leitura_das_chaves_de_janela,
@@ -360,12 +379,11 @@ def _leitura_dos_lancadores(lar: Path | None) -> LeituraDosJogos:
     lidos, lida = leitura_das_chaves_de_janela(lar)
     achados: dict[str, JogoLocal] = {}
     for lancador, jogo in lidos:
-        classe = jogo.classe_de_janela
-        achados.setdefault(classe, JogoLocal(
-            appid="", nome=jogo.nome, fonte=lancador.casefold(),
-            lancador=lancador, chave=classe))
+        local = jogo_local_do_lancador(lancador, jogo)
+        if local is not None:
+            achados.setdefault(local.chave.casefold() or local.jogo, local)
     return LeituraDosJogos(
-        sorted(achados.values(), key=lambda j: (chave_de_busca(j.nome), j.chave)), lida)
+        sorted(achados.values(), key=lambda j: (chave_de_busca(j.nome), j.chave, j.jogo)), lida)
 
 
 _CATEGORIA_QUE_NAO_E_JOGO = "packagemanager"
@@ -384,10 +402,7 @@ _PROGRAMAS_QUE_ABREM_OUTRO = frozenset(
     {"xdg-open", "gio", "gtk-launch", "kde-open", "kde-open5"}
 )
 
-_LOJAS_SEM_CLASSE = JANELAS_DE_LANCADOR
-
-
-_PROGRAMAS_DE_LOJA = _LOJAS_SEM_CLASSE | {"bottles-cli", "legendary", "gogdl"}
+_PROGRAMAS_DE_LOJA = frozenset({"bottles-cli", "legendary", "gogdl"})
 
 _ENDERECO_COM_ESQUEMA = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]+:")
 
@@ -400,7 +415,8 @@ def _e_atalho_para_outro_programa(comando: str) -> bool:
     if not partes:
         return False
     programas = {parte.rsplit("/", 1)[-1].casefold() for parte in partes}
-    if programas & (_PROGRAMAS_QUE_ABREM_OUTRO | _PROGRAMAS_DE_LOJA):
+    if programas & (_PROGRAMAS_QUE_ABREM_OUTRO | _PROGRAMAS_DE_LOJA) or any(
+            e_janela_de_lancador(p) for p in programas):
         return True
     return any(_ENDERECO_COM_ESQUEMA.match(parte) for parte in partes[1:])
 
@@ -415,7 +431,7 @@ def _chave_do_atalho_sem_classe(
     if _e_atalho_para_outro_programa(comando):
         return ""
     chave = arquivo.stem.strip()
-    if chave.casefold() in _LOJAS_SEM_CLASSE or chave.casefold() in _CLIENTES_DE_LOJA:
+    if e_janela_de_lancador(chave) or chave.casefold() in _CLIENTES_DE_LOJA:
         return ""
     return chave
 
@@ -639,6 +655,13 @@ def jogos_de_janela(
     lar: Path | None = None,
     pastas: Sequence[Path] | None = None,
 ) -> list[JogoLocal]:
+    return [j for j in _caderno_das_janelas(lar, pastas)[0] if j.chave]
+
+
+def jogos_com_regra(
+    lar: Path | None = None,
+    pastas: Sequence[Path] | None = None,
+) -> list[JogoLocal]:
     return _caderno_das_janelas(lar, pastas)[0]
 
 
@@ -710,7 +733,9 @@ __all__ = [
     "filtro_dos_manifestos",
     "frase_do_campo_do_jogo",
     "jogo_da_janela",
+    "jogo_local_do_lancador",
     "jogos_com_janela",
+    "jogos_com_regra",
     "jogos_da_biblioteca_steam",
     "jogos_de_janela",
     "jogos_de_janela_prontos",

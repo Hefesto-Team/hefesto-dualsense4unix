@@ -7,10 +7,8 @@ _STEAM_APP_WC_RE = re.compile(r"^steam_app_(\d+)$", re.IGNORECASE)
 
 _WC_CLIENTE_STEAM = frozenset({"steam", "steamwebhelper"})
 
-JANELAS_DE_LANCADOR = frozenset(
+JANELAS_DAS_EXTENSOES_SEM_O_CAMPO = frozenset(
     {
-        "steam", "steamwebhelper", "com.valvesoftware.steam",
-        "heroic", "com.heroicgameslauncher.hgl",
         "lutris", "net.lutris.lutris",
         "bottles", "com.usebottles.bottles",
         "itch", "io.itch.itch", "minigalaxy", "rare",
@@ -21,7 +19,13 @@ JANELAS_DE_LANCADOR = frozenset(
 def e_janela_de_lancador(wm_class: str | None) -> bool:
     if not isinstance(wm_class, str):
         return False
-    return wm_class.strip().casefold() in JANELAS_DE_LANCADOR
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
+        o_que_se_declarou,
+    )
+
+    alvo = wm_class.strip().casefold()
+    return (alvo in JANELAS_DAS_EXTENSOES_SEM_O_CAMPO
+            or alvo in o_que_se_declarou().janelas_do_programa)
 
 
 def e_janela_do_cliente_steam(wm_class: str | None) -> bool:
@@ -71,7 +75,7 @@ def parece_endereco(texto: str | None) -> bool:
 
 
 __all__ = [
-    "JANELAS_DE_LANCADOR",
+    "JANELAS_DAS_EXTENSOES_SEM_O_CAMPO",
     "e_janela_de_lancador",
     "parece_endereco",
     "steam_appid_de_texto",

@@ -13,9 +13,12 @@ from typing import TYPE_CHECKING
 
 from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 from hefesto_dualsense4unix.integrations import jogos_locais
+from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.mods.instalador import Lugares
+
+logger = get_logger(__name__)
 
 NOME_DO_REGISTRO = "atalhos-dos-lancadores.json"
 
@@ -30,6 +33,10 @@ _TETO_DO_ARQUIVO = 1 << 20
 _SEM_ASPAS = re.compile(r"[A-Za-z0-9_.+,/:@=-]+")
 
 _BRANCOS = re.compile(r"\s+")
+
+TAMANHO_DO_MOTIVO = 160
+
+_MOTIVOS_DITOS: dict[str, set[tuple[str, str]]] = {}
 
 
 def nome_do_arquivo(mod_id: str, chave: str) -> str:
@@ -104,9 +111,13 @@ def _sha(alvo: Path) -> str | None:
     return None if dados is None else hashlib.sha256(dados).hexdigest()
 
 
+def texto_de_uma_linha(texto: str, teto: int = 0) -> str:
+    limpo = _BRANCOS.sub(" ", "".join(c if c.isprintable() else " " for c in texto)).strip()
+    return limpo if not teto or len(limpo) <= teto else limpo[:teto - 1] + "…"
+
+
 def _limpo(texto: str) -> str:
-    sem_controle = "".join(c if c.isprintable() else " " for c in texto)
-    return _BRANCOS.sub(" ", sem_controle).strip().replace("\\", "\\\\")
+    return texto_de_uma_linha(texto).replace("\\", "\\\\")
 
 
 def _termo_do_exec(termo: str) -> str:
@@ -133,24 +144,100 @@ def _icone(bloco: censo.LancadorDaModificacao) -> str:
     return ICONE_GENERICO
 
 
-def _o_exec(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLancador) -> str | None:
+def pastas_da_rom(bloco: censo.LancadorDaModificacao, lar: Path | None = None) -> list[str]:
+    pastas = list(censo.pastas_da_ultima_leitura(bloco.chave))
+    casa = censo._onde(lar).lar
+    for fonte in bloco.leitor.fontes if bloco.leitor is not None else ():
+        relativa = censo._fonte_na_home(fonte, casa)
+        partes: list[str] = []
+        for parte in Path(relativa).parts if relativa else ():
+            if any(c in parte for c in "*?["):
+                break
+            partes.append(parte)
+        if partes:
+            pastas.append(str(casa.joinpath(*partes)))
+    return pastas
+
+
+def _o_exec_ou_o_motivo(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLancador,
+                        lar: Path | None = None) -> tuple[str | None, str]:
     from hefesto_dualsense4unix.mods import porta
 
     argv = list(jogo.abrir)
-    if not argv or argv[0] not in bloco.comandos or not porta.termos_do_abrir(argv[1:]):
-        return None
+    if not argv:
+        return None, "o leitor não entrega o abrir do jogo"
+    if argv[0] not in bloco.comandos:
+        return None, f"o comando {argv[0]!r} não está em lancador.comandos"
+    rom = str(jogo.caminho) if jogo.caminho is not None else ""
+    termos: list[str] = []
+    for termo in argv[1:]:
+        if rom and termo == rom:
+            termo, motivo = porta.rom_conferida(
+                rom, pastas_da_rom(bloco, lar), escritas_das_extensoes(bloco, lar),
+                censo._onde(lar).lar)
+        else:
+            motivo = porta.motivo_do_termo(termo) or ""
+        if motivo:
+            return None, motivo
+        termos.append(termo)
     resolvido = ""
     with contextlib.suppress(ValueError, OSError):
         resolvido = porta.comando_fora_da_caixa(
             argv[0], porta.caminho_da_sessao(), porta.pastas_que_a_caixa_escreve())
     if not resolvido:
-        return None
-    return " ".join(_termo_do_exec(t) for t in [resolvido, *argv[1:]])
+        return None, f"o comando {argv[0]!r} não é um lançador conhecido fora da caixa"
+    return " ".join(_termo_do_exec(t) for t in [resolvido, *termos]), ""
+
+
+def escritas_das_extensoes(bloco: censo.LancadorDaModificacao,
+                           lar: Path | None = None) -> list[str]:
+    casa = censo._onde(lar).lar
+    blocos = [bloco, *(ext.bloco for ext in censo.lancadores_das_extensoes())]
+    escritas: list[str] = []
+    for um in blocos:
+        for processo in (um.fixador, um.configurador):
+            for fonte in processo.fontes if processo is not None else ():
+                relativa = censo._fonte_na_home(fonte, casa)
+                if relativa:
+                    escritas.append(str(casa / relativa))
+    return list(dict.fromkeys(escritas))
+
+
+def _o_exec(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLancador,
+            lar: Path | None = None, ditos_agora: set[tuple[str, str]] | None = None) -> str | None:
+    comando, motivo = _o_exec_ou_o_motivo(bloco, jogo, lar)
+    if comando is not None:
+        return comando
+    dito = (jogo.chave, texto_de_uma_linha(motivo, TAMANHO_DO_MOTIVO))
+    ditos = _MOTIVOS_DITOS.setdefault(bloco.chave, set())
+    if dito not in ditos:
+        if len(ditos) >= censo.JOGOS_MAXIMOS_DO_LEITOR:
+            ditos.clear()
+        ditos.add(dito)
+        logger.info("atalho_do_jogo_sem_atalho", mod=bloco.chave, chave=dito[0], motivo=dito[1])
+    if ditos_agora is not None:
+        ditos_agora.add(dito)
+    return None
+
+
+def os_sem_atalho(bloco: censo.LancadorDaModificacao, biblioteca: censo.BibliotecaDoLancador,
+                  lar: Path | None = None) -> list[tuple[str, str]]:
+    fora: list[tuple[str, str]] = []
+    for jogo in biblioteca.jogos:
+        if not jogo.instalado:
+            continue
+        comando, motivo = _o_exec_ou_o_motivo(bloco, jogo, lar)
+        if comando is None:
+            fora.append((jogo.nome, motivo))
+        elif not _limpo(jogo.nome):
+            fora.append((jogo.nome, "o nome do jogo fica vazio numa linha"))
+    return fora
 
 
 def texto_do_atalho(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLancador,
-                    icone: str | None = None) -> str | None:
-    comando = _o_exec(bloco, jogo)
+                    icone: str | None = None, lar: Path | None = None,
+                    ditos_agora: set[tuple[str, str]] | None = None) -> str | None:
+    comando = _o_exec(bloco, jogo, lar, ditos_agora)
     nome = _limpo(jogo.nome)
     if comando is None or not nome:
         return None
@@ -185,10 +272,12 @@ def manter(bloco: censo.LancadorDaModificacao, biblioteca: censo.BibliotecaDoLan
     pasta = pasta_dos_atalhos(lar)
     icone = _icone(bloco)
     na_lista: dict[str, str | None] = {}
+    ditos_agora: set[tuple[str, str]] = set()
     for jogo in biblioteca.jogos:
         if jogo.instalado:
             na_lista[nome_do_arquivo(bloco.chave, jogo.chave)] = texto_do_atalho(
-                bloco, jogo, icone)
+                bloco, jogo, icone, lar, ditos_agora)
+    _MOTIVOS_DITOS[bloco.chave] = ditos_agora
     with _com_o_registro(_caminho_do_registro(lugares)) as registro:
         meus = registro.setdefault(bloco.chave, {})
         for arquivo, texto in na_lista.items():

@@ -11,7 +11,7 @@ Três jeitos de ajudar, do mais simples ao mais fundo:
 ```bash
 bash scripts/dev_bootstrap.sh --with-tray           # a .venv, com o GTK
 bash scripts/github/assinar-commits.sh --aplicar    # o dev e o main só aceitam commit assinado
-git config core.hooksPath scripts/hooks              # confere cada commit antes de gravar
+git config core.hooksPath scripts/hooks              # confere e emagrece cada commit antes de gravar
 ./run.sh --smoke                                    # sobe o serviço com um controle simulado
 ```
 
@@ -43,6 +43,11 @@ kernel), `docs/usage/` é de quem usa e `docs/protocol/` é o protocolo dos cont
 bash scripts/portoes.sh        # formato, tipos, empacotamento e dados pessoais
 bash scripts/rodar-a-suite.sh  # a suíte inteira; com caminhos depois, só aqueles testes
 ```
+
+O `scripts/enxuto.py` roda em cada commit e em cada pull request. Ele tira sozinho o comentário, a docstring e o arquivo de
+lixo, sem mudar o programa, e avisa de arquivo repetido, de teste que só confere texto e de peso demais. Nos outros
+repositórios do time, o gancho se liga uma vez: `python3 scripts/enxuto.py ligar ../Forja ../hefesto-mod-itch`. O pull request
+recebe um commit do robô quando havia o que tirar; rode `git pull` antes de continuar.
 
 A suíte inteira cabe em 20 minutos de processamento, e teste novo não pode passar disso.
 

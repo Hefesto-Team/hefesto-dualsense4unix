@@ -22,6 +22,7 @@ from hefesto_dualsense4unix.utils.maquina import (
     carregar_maquina,
     gravar_maquina,
 )
+from tests.conftest import recolhe_a_pagina
 
 _LENTO, _RAPIDO = "usb9", "usb10"
 
@@ -93,6 +94,7 @@ def _clicar(seletor: str) -> str:
             f"if(!b){{return 'sem ' + {alvo};}} b.click(); return 'clicou';}})()")
 
 
+@recolhe_a_pagina
 def _na_pagina(passos: list[str]) -> tuple[list[str], list[dict[str, Any]]]:
     from tests.conftest import exigir_gi_real
 

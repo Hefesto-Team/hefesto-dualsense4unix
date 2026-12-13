@@ -710,6 +710,7 @@ class PortaDoStorm:
     aparelho: Aparelho
     hubs: tuple[Aparelho, ...] = ()
     desfecho: str = ""
+    instantes: tuple[str, ...] = ()
 
     @property
     def parada(self) -> str:
@@ -902,6 +903,7 @@ def storm_por_porta(
 
     quantos: dict[str, int] = {}
     ultimo: dict[str, str] = {}
+    instantes: dict[str, list[str]] = {}
     carimbo: dict[str, str] = {}
     desfecho: dict[str, str] = {}
     sem_endereco = 0
@@ -930,6 +932,7 @@ def storm_por_porta(
         if data > ultimo.get(porta, ""):
             ultimo[porta] = data
         instante = linha[:19]
+        instantes.setdefault(porta, []).append(linha.partition(" ")[0])
         if instante >= carimbo.get(porta, ""):
             carimbo[porta] = instante
             desfecho[porta] = _desfecho(mensagem)
@@ -957,6 +960,7 @@ def storm_por_porta(
                 aparelho=_aparelho(porta),
                 hubs=tuple(_aparelho(degrau) for degrau in caminho[:-1]),
                 desfecho=desfecho.get(porta, ""),
+                instantes=tuple(sorted(instantes[porta])),
             )
         )
     portas.sort(key=lambda p: (-p.quantos, p.porta))

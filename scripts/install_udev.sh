@@ -77,7 +77,7 @@ for f in \
     [[ -f "$f" ]] || { echo "ERRO: asset ausente: $f" >&2; exit 1; }
 done
 
-echo "[0/3] grupo dedicado 'hefesto' (dono de /dev/uhid e /dev/uinput)..."
+echo "[0/3] grupo dedicado 'hefesto' (a trava do rádio, o diário do rádio e a ponte do Bluetooth)..."
 sudo groupadd -f -r hefesto
 _HEFESTO_USER="${SUDO_USER:-$(id -un)}"
 if [[ "${_HEFESTO_USER}" != "root" ]]; then
@@ -110,6 +110,7 @@ fi
 sudo rm -f /etc/udev/rules.d/70-ps5-controller.rules
 sudo install -Dm644 "$ASSETS/71-uinput.rules"                     /etc/udev/rules.d/71-uinput.rules
 sudo install -Dm644 "$ASSETS/71-uhid.rules"                       /etc/udev/rules.d/71-uhid.rules
+echo "  /dev/uinput e /dev/uhid: só a ACL de quem está na frente (o grupo hefesto deixou de abri-los; o nó que ainda mostrar o grupo o perde no próximo boot)"
 sudo install -Dm644 "$ASSETS/72-ps5-controller-autosuspend.rules" /etc/udev/rules.d/72-ps5-controller-autosuspend.rules
 if [[ "$ABRIR_O_NO" -eq 1 ]]; then
     _regra_72_aberta="$(mktemp)"

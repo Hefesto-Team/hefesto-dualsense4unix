@@ -2899,14 +2899,14 @@ class IpcHandlersMixin:
 
     @staticmethod
     async def _receitas_do_pedido(params: Any) -> dict[str, dict[str, str]] | None:
-        if not (isinstance(params, dict) and params.get("appid") is not None):
+        if not isinstance(params, dict) or params.get("appid") is params.get("jogo") is None:
             return None
         from hefesto_dualsense4unix.daemon import launch_env
 
         return await asyncio.to_thread(launch_env._receitas_dos_jogos)
 
     async def _folha_do_pedido(self, params: Any) -> Any:
-        if not (isinstance(params, dict) and params.get("appid") is not None):
+        if not isinstance(params, dict) or params.get("appid") is params.get("jogo") is None:
             return None
         from hefesto_dualsense4unix.daemon import launch_env
 
@@ -3309,8 +3309,9 @@ class IpcHandlersMixin:
 
     async def _handle_rumble_passthrough(self, params: dict[str, Any]) -> dict[str, Any]:
         from hefesto_dualsense4unix.daemon.subsystems.rumble import (
+            devolver_os_motores_ao_jogo,
+            donos_de_pe,
             soltar_par,
-            soltar_todos,
         )
 
         enabled = params.get("enabled")
@@ -3321,10 +3322,10 @@ class IpcHandlersMixin:
         if enabled:
             daemon_cfg = getattr(self.daemon, "config", None) if self.daemon else None
             if daemon_cfg is not None:
-                if uniq is not None:
-                    soltar_par(daemon_cfg, uniq)
-                else:
-                    soltar_todos(daemon_cfg)
+                soltos = [uniq] if uniq is not None else donos_de_pe(daemon_cfg)
+                for dono in soltos:
+                    soltar_par(daemon_cfg, dono)
+                devolver_os_motores_ao_jogo(self.daemon, soltos)
         return {"status": "ok", "passthrough": enabled}
 
     async def _handle_rumble_policy_set(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -4775,13 +4776,11 @@ class IpcHandlersMixin:
 
     def _ar_por_adaptador(self, entries: list[dict[str, Any]]) -> dict[str, Any]:
         amostra: Any = None
-        medidor = self._medidor_de_ar
+        medidor, governador = self._medidor_de_ar, self._o_governador()
         if medidor is not None:
             amostra = medidor.amostrar()
-        else:
-            governador = self._o_governador()
-            if governador is not None:
-                amostra = governador.ultima_amostra()
+        elif governador is not None:
+            amostra = governador.ultima_amostra()
         ar: dict[str, Any] | None = None
         if amostra is not None:
             ar = {e: a for e, a in dict(amostra).items() if e}
@@ -4792,6 +4791,8 @@ class IpcHandlersMixin:
             "canais_evitados": dict(self._afh_evitados or {}),
             "enlaces": dict(self._enlaces_lidos or {}),
             "sinais": dict(self._sinal_dos_enlaces or {}),
+            "n_max_medido": (None if medidor is not None or governador is None
+                             else governador.tetos()),
         }
         if le_so_do_guardado.get():
             return self._o_orcamento_guardado(entries, insumos)

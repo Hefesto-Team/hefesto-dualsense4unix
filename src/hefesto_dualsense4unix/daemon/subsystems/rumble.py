@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -245,6 +245,7 @@ def reassert_rumble(daemon: DaemonProtocol, now: float) -> None:
         vivos.append((dono, par))
     if len(vivos) != len(pares):
         _publicar_o_resumo(cfg)
+        devolver_os_motores_ao_jogo(daemon, [d for d, p, _em in pares if (d, p) not in vivos])
     if not vivos:
         _lembrar_dono_vibrando(cfg, None)
         return
@@ -264,6 +265,78 @@ def reassert_rumble(daemon: DaemonProtocol, now: float) -> None:
         if vibrou:
             vibrando = dono
     _lembrar_dono_vibrando(cfg, vibrando)
+
+
+def donos_de_pe(cfg: Any) -> list[str | None]:
+    return [dono for dono, _par, _em in _pares_de_pe(cfg)]
+
+
+def _o_pedido_do_jogo(vpad: Any) -> tuple[int, int] | None:
+    par = getattr(vpad, "ff_last_sent", None) if vpad is not None else None
+    if (
+        isinstance(par, tuple) and len(par) == 2
+        and all(isinstance(x, int) and not isinstance(x, bool) for x in par)
+    ):
+        return (max(0, min(255, par[0])), max(0, min(255, par[1])))
+    return None
+
+
+def _o_pad_do_jogo_de(daemon: Any, uniq: str | None) -> Any:
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+
+    primario = getattr(daemon.controller, "primary_uniq", None)
+    if uniq is None or (
+        isinstance(primario, str) and primario
+        and (norm_mac(primario) or primario) == (norm_mac(uniq) or uniq)
+    ):
+        return getattr(daemon, "_gamepad_device", None)
+    from hefesto_dualsense4unix.daemon.subsystems.coop import pad_do_jogo_de
+
+    return pad_do_jogo_de(daemon, uniq)
+
+
+def _parar_os_motores_de(controller: Any, uniq: str | None) -> None:
+    escrever_rumble_no_dono(controller, uniq, 0, 0)
+    forcar = getattr(controller, "force_rumble_stop", None)
+    if callable(forcar):
+        if uniq is None:
+            forcar()
+        else:
+            forcar(uniq)
+
+
+def devolver_os_motores_ao_jogo(daemon: Any, donos: Iterable[str | None]) -> None:
+    from hefesto_dualsense4unix.daemon.ipc_rumble_policy import quem_recebe_sem_dono
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+        anotar_rumble_no_vpad,
+        apply_game_rumble,
+    )
+
+    if modo_nativo_manda_nos_motores(daemon):
+        return
+    controller = daemon.controller
+    alvos: list[str | None] = []
+    for dono in donos:
+        if isinstance(dono, str) and dono:
+            alvos.append(dono)
+        else:
+            alvos.extend(quem_recebe_sem_dono(controller) or [None])
+    for uniq in dict.fromkeys(alvos):
+        if par_fixado_vale_para(daemon.config, uniq):
+            continue
+        vpad = _o_pad_do_jogo_de(daemon, uniq)
+        pedido = _o_pedido_do_jogo(vpad)
+        try:
+            if pedido is None:
+                _parar_os_motores_de(controller, uniq)
+                continue
+            efetivo = apply_game_rumble(daemon, *pedido, target_uniq=uniq, vpad=vpad)
+            anotar_rumble_no_vpad(vpad, efetivo)
+            if pedido == (0, 0):
+                _parar_os_motores_de(controller, uniq)
+        except Exception as exc:
+            logger.warning("rumble_devolucao_ao_jogo_falhou", uniq=uniq, err=str(exc))
+        logger.debug("rumble_devolvido_ao_jogo", dono=uniq, pedido=pedido or (0, 0))
 
 
 def zero_motors_on_mode_exit(daemon: DaemonProtocol) -> None:
@@ -326,6 +399,8 @@ __all__ = [
     "RUMBLE_RECUSADO_ALVO_AUSENTE",
     "RUMBLE_RECUSADO_MODO_NATIVO",
     "RUMBLE_SOLTO_NO_MODO_NATIVO",
+    "devolver_os_motores_ao_jogo",
+    "donos_de_pe",
     "escrever_com_a_forca",
     "escrever_rumble_no_dono",
     "fixar_par",

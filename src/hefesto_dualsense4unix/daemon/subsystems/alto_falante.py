@@ -2269,7 +2269,8 @@ class AltoFalanteSubsystem:
                         GovernadorDoRadio,
                     )
 
-                    self.governador = GovernadorDoRadio.de_producao()
+                    self.governador = GovernadorDoRadio.de_producao(
+                        controles_no_radio=self.controles_no_radio)
                 self.governador.ao_autorizar = self._esquecer_a_espera
                 self.governador.iniciar()
             except Exception:
@@ -2286,6 +2287,10 @@ class AltoFalanteSubsystem:
             target=self._loop, name="hefesto-som-sup", daemon=True
         )
         self._thread.start()
+        self._vigia = threading.Thread(
+            target=self._vigiar_em_laco, name="hefesto-som-vigia", daemon=True
+        )
+        self._vigia.start()
         logger.info("som_subsystem_iniciado")
 
     async def stop(self) -> None:
@@ -2302,9 +2307,9 @@ class AltoFalanteSubsystem:
 
         self._acordar.set()
         RETRATO.acordar()
-        thread, ouvinte = self._thread, self._ouvinte
-        self._thread = self._ouvinte = None
-        for fio in (thread, ouvinte):
+        thread, ouvinte, vigia = self._thread, self._ouvinte, self._vigia
+        self._thread = self._ouvinte = self._vigia = None
+        for fio in (thread, ouvinte, vigia):
             if fio is not None:
                 with contextlib.suppress(Exception):
                     await asyncio.to_thread(fio.join, ESPERA_DA_VOLTA_S)
@@ -2571,13 +2576,19 @@ class AltoFalanteSubsystem:
         return self._passos
 
     def _marcar_os_do_radio(self, alvos: Any) -> None:
+        self._no_radio = frozenset(self.controles_no_radio(alvos))
+
+    def controles_no_radio(self, alvos: Any = None) -> list[str]:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import e_radio
 
-        self._no_radio = frozenset(
-            str(getattr(c, "uniq", "") or "")
+        if alvos is None:
+            alvos = self.alvos(list(self._fonte()))
+        return [
+            uniq
             for c in alvos
-            if e_radio(str(getattr(c, "transporte", "") or ""))
-        )
+            if (uniq := str(getattr(c, "uniq", "") or ""))
+            and e_radio(str(getattr(c, "transporte", "") or ""))
+        ]
 
     def _anotar_o_que_a_volta_viu(self, _alvos: Any) -> None:
         self._o_que_a_volta_viu = self._o_que_a_mesa_do_som_diz()
@@ -2626,6 +2637,82 @@ class AltoFalanteSubsystem:
             if rota.repor_no_controle(nome_do_sink(uniq), devolvida):
                 logger.info("som_saida_reposta_no_controle")
 
+    _ler_o_grafo_injetado: Callable[[], str | None] | None = None
+    _vigia: threading.Thread | None = None
+    _sobras_vistas: frozenset[Any] = frozenset()
+    _sobras_acusadas: frozenset[Any] = frozenset()
+    ultimo_veredito: Any = None
+
+    def _o_grafo(self) -> str | None:
+        if self._ler_o_grafo_injetado is not None:
+            return self._ler_o_grafo_injetado()
+        from hefesto_dualsense4unix.integrations.retrato_do_som import ler_o_pw_dump
+
+        return ler_o_pw_dump()
+
+    def _o_no_do_hefesto_nao_fica_padrao(self, _alvos: Any) -> None:
+        from hefesto_dualsense4unix.integrations import alto_falante_bt as som
+        from hefesto_dualsense4unix.integrations import retrato_do_som
+        from hefesto_dualsense4unix.integrations.fontes_de_captura import sinks_dualsense
+
+        padrao = retrato_do_som.responder(["pactl", "get-default-sink"])
+        if not isinstance(padrao, str) or not som.e_no_do_hefesto(padrao.strip()):
+            return
+        veredito = som.julgar_o_grafo(self._o_grafo(), {})
+        if veredito is None or not veredito.padrao_eleito_sozinho:
+            return
+        curtos = retrato_do_som.responder(["pactl", "list", "sinks", "short"])
+        curtos = curtos if isinstance(curtos, str) else ""
+        if som.tirar_o_hefesto_do_padrao(
+            veredito, som.historico_das_saidas(), sinks_dualsense(curtos)
+        ):
+            self._contar("som.grafo.padrao_devolvido")
+
+    def _modulos_pedidos(self) -> dict[str, str]:
+        from hefesto_dualsense4unix.integrations.alto_falante_bt import modulos_pedidos_do_no
+
+        pedidos: dict[str, str] = {}
+        for no in list(dict(getattr(self._gerenciador, "nos", {}) or {}).values()):
+            pedidos.update(modulos_pedidos_do_no(no))
+        return pedidos
+
+    def vigiar_o_grafo(self) -> Any:
+        from hefesto_dualsense4unix.integrations.alto_falante_bt import julgar_o_grafo
+
+        veredito = julgar_o_grafo(self._o_grafo(), self._modulos_pedidos())
+        if veredito is None:
+            return None
+        self.ultimo_veredito = veredito
+        agora = frozenset(veredito.sobras)
+        confirmadas = agora & self._sobras_vistas
+        self._sobras_vistas = agora
+        for sobra in sorted(confirmadas - self._sobras_acusadas, key=lambda s: (s.ate, s.de)):
+            logger.warning("som_ligacao_sem_dono", de=sobra.de, ate=sobra.ate)
+            self._contar("som.grafo.sobras")
+        for saiu in sorted(self._sobras_acusadas - agora, key=lambda s: (s.ate, s.de)):
+            logger.info("som_ligacao_sem_dono_saiu", de=saiu.de, ate=saiu.ate)
+        self._sobras_acusadas = (self._sobras_acusadas & agora) | confirmadas
+        if veredito.padrao_eleito_sozinho:
+            logger.info(
+                "som_padrao_eleito_sem_escolha", no=veredito.padrao,
+                escolhido=veredito.escolhido or None,
+            )
+        return veredito
+
+    def _vigiar_em_laco(self) -> None:
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        marca: int | None = None
+        lida = time.monotonic()
+        while not self._parar.wait(VIGIA_DO_GRAFO_S):
+            nova = RETRATO.marca(_O_QUE_O_VIGIA_OUVE) if RETRATO.vivo else None
+            em_dia = time.monotonic() - lida < TETO_DO_VIGIA_S
+            if nova is not None and nova == marca and not self._sobras_vistas and em_dia:
+                continue
+            marca, lida = nova, time.monotonic()
+            with self._passos_da_volta().isolado("som.vigia"):
+                self.vigiar_o_grafo()
+
     def _reconciliar(self, gerenciador: Any) -> None:
         passos = self._passos_da_volta()
         alvos = None
@@ -2641,9 +2728,21 @@ class AltoFalanteSubsystem:
             ("pontes", self._casar_as_pontes),
             ("nos", gerenciador.reconciliar),
             ("saida_padrao", functools.partial(self._cuidar_da_saida_padrao, gerenciador)),
+            ("padrao_sem_o_hefesto", self._o_no_do_hefesto_nao_fica_padrao),
         ):
             with passos.isolado(f"som.{nome}"):
                 passo(alvos)
+
+
+VIGIA_DO_GRAFO_S = 10.0
+"""O intervalo do vigia, fora do tique e da volta: lê quando o retrato mudou, há sobra, ou a cada
+:data:`TETO_DO_VIGIA_S` (o ``pw-link`` só dá evento de cliente, que o retrato não vê; medido)."""
+
+TETO_DO_VIGIA_S = 60.0
+
+_O_QUE_O_VIGIA_OUVE: tuple[str, ...] = (
+    "sinks", "sources", "sink-inputs", "source-outputs", "modules", "server",
+)
 
 
 __all__ = [

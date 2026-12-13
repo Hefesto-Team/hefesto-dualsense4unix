@@ -466,24 +466,6 @@ BOOTSTRAP = r"""
     let n = 0; window.__hef.daResposta = arguments[1] === true;
     if(window.__hefDica) window.__hefDica.varrer();
     if('alvo' in p){ window.__hef.alvoPadrao = p.alvo || ''; }
-    if(p.fita){
-      const f = document.querySelector('.fita');
-      if(f){
-        const desejado = String(p.fita).trim();
-        const agora = f.outerHTML.split(' data-hef-visto="1"').join('');
-        if(window.__hef.fitaEscrita === desejado){ }
-        else if(agora === desejado){ window.__hef.fitaEscrita = desejado; }
-        else if(f.querySelector('.hef-em-voo') || f.closest('.hef-em-voo')){
-          window.__hef.blocosAdiados = (window.__hef.blocosAdiados || 0) + 1;
-        } else {
-          f.outerHTML = desejado; n += 1;
-          window.__hef.fitaEscrita = desejado;
-        }
-        for(const c of document.querySelectorAll('.fita [data-campo]')){
-          if(c.dataset.hefVisto !== '1'){ c.dataset.hefVisto = '1'; }
-        }
-      }
-    }
     if(Object.keys(p.blocos || {}).length
        && !document.documentElement.classList.contains('hef-dados-na-tela')){
       document.documentElement.classList.add('hef-dados-na-tela');
@@ -1141,26 +1123,9 @@ class _EscolhaDaFita:
 ESCOLHA_DA_FITA = _EscolhaDaFita()
 
 
-def _devolver_o_alvo_a_todos(ctx: pacotes.Contexto, ipc: Any) -> None:
-    if ctx.state.get("output_target_index") is None:
-        return
-    if not ipc.chamar("controller.target.set", index=None):
-        raise RuntimeError(
-            "O serviço não devolveu as ações a todos os controles — o alvo "
-            "segue em um só.")
-
-
 def _escolher_na_fita(ctx: pacotes.Contexto, o: dict[str, Any],
                       ipc: Any) -> dict[str, Any]:
     pref = str(o.get("pref") or "").strip()
-    if pref == "todos":
-        if not monta.cabe_o_todos(ctx.mesa):
-            raise ValueError(
-                "o chip `Todos` não se escolhe com um controle só na mesa: "
-                "ele É a escolha.")
-        _devolver_o_alvo_a_todos(ctx, ipc)
-        ESCOLHA_DA_FITA.uniq = "todos"
-        return {"recado": f"Esta aba passa a mirar os {len(ctx.mesa)} controles."}
     for c in ctx.mesa:
         if str(c.get("pref") or "") == pref:
             ESCOLHA_DA_FITA.uniq = norm_mac(str(c.get("uniq") or "")) or ""
@@ -1261,39 +1226,11 @@ def _pref_escolhido(mesa: list[dict[str, Any]]) -> str:
     if not mesa:
         return "todos"
     se = ESCOLHA_DA_FITA.uniq
-    if se == "todos":
-        return "todos"
     if se:
         for c in mesa:
             if norm_mac(str(c.get("uniq") or "")) == se:
                 return str(c["pref"])
     return str(mesa[0]["pref"])
-
-
-_PAGINAS_COM_FITA: dict[str, tuple[float, bool]] = {}
-
-
-def _a_pagina_tem_fita(pagina: str) -> bool:
-    try:
-        caminho = onde.pagina(pagina, publicado=True)
-        mudou_em = caminho.stat().st_mtime
-    except OSError:
-        return False
-    lida = _PAGINAS_COM_FITA.get(pagina)
-    if lida is None or lida[0] != mudou_em:
-        texto = caminho.read_text(encoding="utf-8")
-        tem = 'class="fita"' in texto or 'class="fita ' in texto
-        lida = _PAGINAS_COM_FITA[pagina] = (mudou_em, tem)
-    return lida[1]
-
-
-def _fita(mesa: list[dict[str, Any]], pagina: str) -> str:
-    try:
-        return monta.fita(ativo=_pref_escolhido(mesa),
-                          inerte=not _a_fita_desta_pagina_escolhe(pagina),
-                          mesa=mesa)
-    except (Exception, SystemExit):
-        return ""
 
 
 NAO_ACHEI = "NAO ACHEI NA PAGINA"
@@ -2247,7 +2184,6 @@ def _a_carga_na_hora(pagina: str, ctx: Any, para_pref: dict[str, str]) -> dict[s
     carga = pacotes.normalizar(pacote or {}, para_pref)
     for chave, valor in pacotes.topo(ctx).items():
         carga["mesa"].setdefault(chave, valor)
-    carga["fita"] = _fita(ctx.mesa, pagina) if _a_pagina_tem_fita(pagina) else ""
     alvo = _pref_escolhido(ctx.mesa) if _a_fita_desta_pagina_escolhe(pagina) else ""
     carga["alvo"] = "" if alvo == "todos" else alvo
     pacotes.apagar_os_lugares_sem_dono(carga, _com_dono(ctx), pagina=pagina)
@@ -4030,7 +3966,7 @@ def _o_que_mudou(antes: dict[tuple[str, ...], tuple[Any, Any]],
 
 
 def _a_diferenca_muda_a_forma(dif: dict[str, Any], moldes: frozenset[str]) -> bool:
-    return ("fita" in dif or "ocupados" in dif or "vazios" in dif or "blocos" in dif
+    return ("ocupados" in dif or "vazios" in dif or "blocos" in dif
             or any(k in moldes for k in (dif.get("mesa") or {})))
 
 
@@ -4296,7 +4232,7 @@ def main() -> None:
                         "`mudo` (o serviço vence o prazo no terço do meio) ou `rajada` "
                         "(%d estados de maximizar/restaurar, sem mudar o tamanho)"
                    % RAJADA_DE_ESTADOS)
-    args = p.parse_args()
+    args = _ler_os_argumentos(p)
 
     if args.conta_tamanho and os.environ.get("HEFESTO_NA_TELA") == "1" and not args.oculta:
         print("[conta-tamanho] ligando `--oculta`: a tela é UMA e não é do instrumento.")
@@ -4361,6 +4297,304 @@ def main() -> None:
               file=sys.stderr)
         raise SystemExit(1)
     _sair_se_o_alvo_faltou(piloto)
+
+
+RESPIRO_DA_FOTO_PX = 12
+MS_ANTES_DOS_PASSOS = 500
+MS_DEPOIS_DO_CLIQUE = 300
+MS_DEPOIS_DE_PAIRAR = 700
+TETO_DO_HTML_SOLTO_S = 30.0
+MS_ENTRE_AS_OLHADAS = 100
+OLHADAS_IGUAIS = 4
+TETO_DA_PINTURA_S = 5.0
+OPCOES_DO_HTML_SOLTO = ("recorte", "uniao", "clicar", "pairar", "vista")
+
+
+def o_html_solto(pedido: str) -> tuple[pathlib.Path, str] | None:
+    caminho, _, ancora = (pedido or "").strip().partition("#")
+    if "/" not in caminho or not caminho.endswith((".html", ".htm")):
+        return None
+    arquivo = pathlib.Path(caminho).expanduser()
+    if not arquivo.is_file():
+        return None
+    arquivo = arquivo.resolve()
+    if arquivo.parent == onde.pagina(PRIMEIRA, publicado=True).parent.resolve():
+        return None
+    return arquivo, ancora
+
+
+_ACHAR_NA_PAGINA = r"""
+(function(seletor, rolar){
+  const el = document.querySelector(seletor);
+  if(!el) return JSON.stringify(null);
+  if(rolar) el.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  const r = el.getBoundingClientRect();
+  return JSON.stringify({x: r.left, y: r.top, w: r.width, h: r.height});
+})(%s, %s)
+"""
+
+_CLICAR_NA_PAGINA = r"""
+(function(seletor){
+  const el = document.querySelector(seletor);
+  if(!el) return 'falta';
+  el.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  const tag = (el.tagName || '').toLowerCase();
+  const texto = tag === 'textarea' || tag === 'select' || (tag === 'input' &&
+    !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file']
+      .includes(String(el.type).toLowerCase()));
+  if(texto) el.focus();
+  el.click();
+  return 'ok';
+})(%s)
+"""
+
+_PAIRAR_NA_PAGINA = r"""
+(function(seletor){
+  const el = document.querySelector(seletor);
+  if(!el) return 'falta';
+  el.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  const r = el.getBoundingClientRect();
+  const onde = {bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2};
+  el.dispatchEvent(new PointerEvent('pointerover', onde));
+  el.dispatchEvent(new MouseEvent('mouseover', onde));
+  el.dispatchEvent(new MouseEvent('mouseenter', Object.assign({}, onde, {bubbles: false})));
+  el.dispatchEvent(new MouseEvent('mousemove', onde));
+  return 'ok';
+})(%s)
+"""
+
+A_FICHA_E_O_DESENHO = r"""
+(function(){
+  document.documentElement.classList.add('hef-dados-na-tela');
+  document.querySelectorAll('.tela-nova > .tn-cx[id]').forEach(function(cx){
+    cx.setAttribute('data-hef-real', '');
+  });
+  return 'ok';
+})()
+"""
+
+_CAIXA_DA_FOTO = r"""
+(function(seletores){
+  const caixas = [];
+  for(const [i, s] of seletores.entries()){
+    const el = document.querySelector(s);
+    const r = el ? el.getBoundingClientRect() : null;
+    if(i === 0 && !r) return JSON.stringify(null);
+    if(r && r.width > 0 && r.height > 0) caixas.push(r);
+  }
+  if(!caixas.length) return JSON.stringify(null);
+  return JSON.stringify({
+    x0: Math.min(...caixas.map(c => c.left)), y0: Math.min(...caixas.map(c => c.top)),
+    x1: Math.max(...caixas.map(c => c.right)), y1: Math.max(...caixas.map(c => c.bottom)),
+  });
+})(%s)
+"""
+
+
+def recorte_da_foto(caixa: dict[str, float], zoom: float, largura: int,
+                    altura: int) -> tuple[int, int, int, int] | None:
+    x = max(0.0, caixa["x0"] - RESPIRO_DA_FOTO_PX)
+    y = max(0.0, caixa["y0"] - RESPIRO_DA_FOTO_PX)
+    x1 = x + caixa["x1"] - caixa["x0"] + 2 * RESPIRO_DA_FOTO_PX
+    y1 = y + caixa["y1"] - caixa["y0"] + 2 * RESPIRO_DA_FOTO_PX
+    px0, py0 = round(x * zoom), round(y * zoom)
+    px1, py1 = min(largura, round(x1 * zoom)), min(altura, round(y1 * zoom))
+    if px1 <= px0 or py1 <= py0:
+        return None
+    return px0, py0, px1 - px0, py1 - py0
+
+
+class FotoDoHtmlSolto:
+
+    def __init__(self, arquivo: pathlib.Path, destino: str, *, ancora: str = "",
+                 seletor: str = "", uniao: Iterable[str] = (), clicar: Iterable[str] = (),
+                 pairar: str = "", vista: tuple[int, int] | None = None) -> None:
+        self.destino = destino
+        self.ancora = ancora
+        self.seletor = seletor
+        self.uniao = list(uniao)
+        self.passos: list[tuple[str, str]] = [("clicar", s) for s in clicar]
+        if pairar:
+            self.passos.append(("pairar", pairar))
+        self.rc = 1
+        self.motivo = "a página não carregou"
+        self.pairou = False
+        self._com_a_ancora = False
+        self._fim = False
+        self._pinturas = 0
+        self._caixa: dict[str, float] | None = None
+        self._quadro_visto: bytes | None = None
+        self._iguais = 0
+        self._pinturas_no_quadro = 0
+        self._assentar_desde = 0.0
+        self.tela = JanelaDaAba(arquivo=arquivo, titulo_esperado="",
+                                ao_carregar=self._carregou, ao_falhar=self._falhou,
+                                oculta=True, tamanho=vista)
+        self.tela.janela.connect("damage-event", self._pintou)
+        GLib.timeout_add(int(TETO_DO_HTML_SOLTO_S * 1000), self._teto)
+
+    def _pintou(self, *_args: Any) -> bool:
+        self._pinturas += 1
+        return False
+
+    def _acabar(self, rc: int, motivo: str) -> None:
+        if self._fim:
+            return
+        self._fim = True
+        self.rc, self.motivo = rc, motivo
+        self.tela.fechar(motivo)
+
+    def _falhou(self, motivo: str) -> None:
+        self._acabar(1, f"a página falhou: {motivo}")
+
+    def _teto(self) -> bool:
+        self._acabar(1, f"a foto não saiu em {TETO_DO_HTML_SOLTO_S:g} s ({self.motivo})")
+        return False
+
+    def _carregou(self) -> None:
+        if self.ancora and not self._com_a_ancora:
+            self._com_a_ancora = True
+            self.tela.ponte.rodar(f"location.hash = {json.dumps('#' + self.ancora)}; "
+                                  "location.reload();")
+            return
+        self.tela.ponte.rodar(A_FICHA_E_O_DESENHO)
+        self.tela.ponte.rodar(DICA_DA_CASA)
+        self.motivo = "a página carregou e a foto não saiu"
+        GLib.timeout_add(MS_ANTES_DOS_PASSOS, self._proximo_passo)
+
+    def _proximo_passo(self) -> bool:
+        if not self.passos:
+            self._rolar_ate_o_seletor()
+            return False
+        tipo, seletor = self.passos.pop(0)
+        self.pairou = self.pairou or tipo == "pairar"
+        molde = _CLICAR_NA_PAGINA if tipo == "clicar" else _PAIRAR_NA_PAGINA
+        espera = MS_DEPOIS_DO_CLIQUE if tipo == "clicar" else MS_DEPOIS_DE_PAIRAR
+
+        def feito(resposta: str | None, erro: Exception | None) -> None:
+            if erro is not None or resposta != "ok":
+                self._acabar(1, f"o --{tipo} não casou com nada: {seletor}")
+                return
+            GLib.timeout_add(espera, self._proximo_passo)
+
+        self.tela.ponte.perguntar(molde % json.dumps(seletor), feito)
+        return False
+
+    def _rolar_ate_o_seletor(self) -> None:
+        if not self.seletor:
+            self._fotografar(None)
+            return
+
+        def rolou(resposta: str | None, erro: Exception | None) -> None:
+            if erro is not None or json.loads(resposta or "null") is None:
+                self._acabar(1, f"o seletor não casou com nada: {self.seletor}")
+                return
+            self._medir_a_caixa()
+
+        rolar = "false" if self.pairou else "true"
+        self.tela.ponte.perguntar(_ACHAR_NA_PAGINA % (json.dumps(self.seletor), rolar), rolou)
+
+    def _medir_a_caixa(self) -> None:
+        def mediu(resposta: str | None, erro: Exception | None) -> None:
+            caixa = None if erro is not None else json.loads(resposta or "null")
+            if caixa is None:
+                self._acabar(1, f"o seletor não casou com nada: {self.seletor}")
+                return
+            self._fotografar(caixa)
+
+        self.tela.ponte.perguntar(
+            _CAIXA_DA_FOTO % json.dumps([self.seletor, *self.uniao]), mediu)
+
+    def _fotografar(self, caixa: dict[str, float] | None) -> None:
+        self._caixa = caixa
+        self._quadro_visto, self._iguais = None, 0
+        self._assentar_desde = time.monotonic()
+        GLib.timeout_add(MS_ENTRE_AS_OLHADAS, self._olhar)
+
+    def _o_quadro(self) -> Any:
+        pix = self.tela.janela.get_pixbuf()
+        if pix is None:
+            return "a janela oculta ainda não tem pixbuf"
+        if self._caixa is None:
+            return pix
+        zoom = float(self.tela.view.get_zoom_level() or 1.0)
+        recorte = recorte_da_foto(self._caixa, zoom, pix.get_width(), pix.get_height())
+        if recorte is None:
+            return f"a caixa de {self.seletor} fica fora da vista: {self._caixa}"
+        return pix.new_subpixbuf(*recorte).copy()
+
+    def _olhar(self) -> bool:
+        if self._fim:
+            return False
+        quadro = self._o_quadro()
+        if isinstance(quadro, str):
+            self._acabar(1, quadro)
+            return False
+        dados = bytes(quadro.get_pixels())
+        if dados == self._quadro_visto:
+            self._iguais += 1
+        else:
+            self._quadro_visto, self._iguais = dados, 0
+            self._pinturas_no_quadro = self._pinturas
+        pintou = self._pinturas > self._pinturas_no_quadro
+        assentou = self._iguais >= OLHADAS_IGUAIS and (pintou or self._iguais >= 2 * OLHADAS_IGUAIS)
+        no_teto = time.monotonic() - self._assentar_desde >= TETO_DA_PINTURA_S
+        if not (assentou or no_teto):
+            return True
+        if not assentou:
+            print(f"[foto] a pintura não assentou em {TETO_DA_PINTURA_S:g} s: a foto é a última",
+                  file=sys.stderr)
+        quadro.savev(self.destino, "png", [], [])
+        print(f"foto: {self.destino}")
+        self._acabar(0, "a foto saiu")
+        return False
+
+
+def fotografar_o_html_solto(args: argparse.Namespace, arquivo: pathlib.Path, ancora: str) -> int:
+    if not args.oculta or not args.foto:
+        print("REPROVA: o HTML solto só se fotografa com `--oculta` e `--foto`.", file=sys.stderr)
+        return 2
+    vista = None
+    if args.vista:
+        largura, _, altura = args.vista.partition("x")
+        vista = (int(largura), int(altura))
+    foto = FotoDoHtmlSolto(arquivo, args.foto, ancora=ancora, seletor=args.recorte,
+                           uniao=args.uniao, clicar=args.clicar, pairar=args.pairar, vista=vista)
+    Gtk.main()
+    if foto.rc:
+        print(f"REPROVA: {foto.motivo}", file=sys.stderr)
+    return foto.rc
+
+
+def _ler_os_argumentos(p: argparse.ArgumentParser) -> argparse.Namespace:
+    p.add_argument("--recorte", default="",
+                   help="com o `--abre` de um HTML solto (o caminho com barra, `#âncora` "
+                        "opcional), `--oculta` e `--foto`: a foto é só a caixa deste seletor, "
+                        f"com {RESPIRO_DA_FOTO_PX} px em volta, e o vivo sai sem o serviço")
+    p.add_argument("--uniao", action="append", default=[],
+                   help="com o HTML solto: junta ao recorte a caixa deste seletor (a dica "
+                        "que se abriu); repetível")
+    p.add_argument("--clicar", action="append", default=[],
+                   help="com o HTML solto: clica neste seletor antes da foto; repetível, "
+                        "na ordem")
+    p.add_argument("--pairar", default="",
+                   help="com o HTML solto: passa o ponteiro por cima deste seletor "
+                        "depois dos cliques")
+    p.add_argument("--vista", default="",
+                   help="com o HTML solto: LARGxALT da janela oculta (o padrão é o da "
+                        "janela oculta do produto)")
+    args = p.parse_args()
+    largura, x, altura = args.vista.partition("x")
+    if args.vista and not (x and largura.isdigit() and altura.isdigit()):
+        p.error(f"o --vista é LARGxALT em pixels (veio {args.vista!r})")
+    solto = o_html_solto(args.abre)
+    if solto is not None:
+        raise SystemExit(fotografar_o_html_solto(args, *solto))
+    sobra = [f"--{nome}" for nome in OPCOES_DO_HTML_SOLTO if getattr(args, nome)]
+    if sobra:
+        p.error(f"{', '.join(sobra)} só vale com o `--abre` de um HTML solto (o caminho com "
+                f"barra, fora das páginas do produto); veio --abre {args.abre!r}")
+    return args
 
 
 def _sair_se_o_alvo_faltou(piloto: Any) -> None:

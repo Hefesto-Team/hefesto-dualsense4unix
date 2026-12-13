@@ -189,8 +189,8 @@ def test_o_pacote_pinta_duas_linhas_de_status_quatro_de_exame_e_os_dois_campos_n
     monkeypatch.setattr(a09, "_faixa_lenta",
                         lambda *_a, **_k: ("enabled", achados, None, "online_systemd", "—"))
     monkeypatch.setattr(a09, "_avisos_do_produto", lambda _c: [])
-    monkeypatch.setattr(a09, "_html_da_fita", lambda _m: "")
     fora = a09.pacote(ctx)
+    assert "fita-chips" not in fora, "a barra «Selecionar» saiu da tela, e o tique a escrevia"
     assert fora[a09.CAMPO_DO_STATUS].count('class="saude') == 2
     assert fora["exame-lista"].count('class="saude') == 4
     assert "ambiente" not in fora[a09.CAMPO_DO_STATUS].lower()
@@ -203,6 +203,31 @@ def test_o_pacote_pinta_duas_linhas_de_status_quatro_de_exame_e_os_dois_campos_n
     outra = a09.pacote(ctx)
     assert outra[a09.CAMPO_DAS_CORRECOES] is False
     assert outra[a09.CAMPO_DO_TAMANHO] == "125"
+
+
+def _mesa_de(quantos: int) -> list[dict[str, Any]]:
+    return [{"pref": f"p{i}", "uniq": f"02fe0000000{i}", "jogador": i,
+             "cor": "white" if i == 1 else "", "nome": "White" if i == 1 else "",
+             "via": "USB" if i == 1 else "BT", "transporte": "usb" if i == 1 else "bt",
+             "alvo": i == 1, "mascara": "DualSense"} for i in range(1, quantos + 1)]
+
+
+@pytest.mark.parametrize("quantos", [1, 2, 4])
+def test_o_tique_da_09_com_controles_na_mesa_nao_escreve_a_fita(
+        monkeypatch: pytest.MonkeyPatch, casa: pathlib.Path, quantos: int) -> None:
+    mesa = _mesa_de(quantos)
+    estado = _estado(controles=quantos)
+    leitura = tela.Leitura(status="online_systemd", autostart="enabled", state=estado,
+                           achados=[], deteccao=None, ambiente=None, perfil=None,
+                           sessao="Wayland · COSMIC", adaptadores=1)
+    monkeypatch.setattr(a09, "_leitura", lambda _c: leitura)
+    monkeypatch.setattr(a09, "_faixa_lenta",
+                        lambda *_a, **_k: ("enabled", [], None, "online_systemd", "—"))
+    monkeypatch.setattr(a09, "_avisos_do_produto", lambda _c: [])
+    ctx = Contexto(state=estado, mesa=mesa, conectados=estado["controllers"], estados={})
+    fora = a09.pacote(ctx)
+    assert a09.CAMPO_DO_STATUS in fora, sorted(fora)
+    assert "fita-chips" not in fora, f"com {quantos} na mesa o tique escreveu a barra"
 
 
 def test_o_interruptor_alterna_e_o_duplo_clique_reaplica(

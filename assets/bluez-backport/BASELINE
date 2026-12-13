@@ -49,7 +49,7 @@ VERSAO_BASE=5.88-0ubuntu0.1
 VERSAO_BASE_R3=5.86-0ubuntu0.1
 VERSAO_BASE_R4=5.86-0ubuntu0.1
 VERSAO_BASE_R5=5.87-0ubuntu0.1
-REVISAO_ULTIMA=6
+REVISAO_ULTIMA=7
 PATCHES_R3=hefesto-0001-input-keep-bond-on-virtual-cable-unplug.patch
 PATCHES_R4=hefesto-0001-input-keep-bond-on-virtual-cable-unplug.patch hefesto-0002-input-drop-report-on-eagain.patch
 # A R5: o hefesto-0001 reescrito sobre o BDADDR_BREDR do 756da3fa1 (na 5.87),
@@ -68,6 +68,27 @@ PATCHES_R5=hefesto-0001-input-keep-bond-on-virtual-cable-unplug-5.87.patch hefes
 # byte, e o hefesto-0001 e o 0002 aplicam sem fuzz.
 NO_UPSTREAM_R6=hefesto-0003 hefesto-0004 hefesto-0005 hefesto-0006 hefesto-0007 hefesto-0008 hefesto-0009 hefesto-0010 hefesto-0011 hefesto-0012 hefesto-0013 hefesto-0014
 PATCHES_R6=hefesto-0001-input-keep-bond-on-virtual-cable-unplug-5.87.patch hefesto-0002-input-drop-report-on-eagain.patch
+# A R7: o 5.88 com os commits de segurança do master que vieram depois dele, até
+# o MASTER_CONFERIDO_R7 (o commit de cima do master na triagem de 07/12/2026; o
+# upstream não publicou o 5.89). Entram, na ordem do master, os que curam
+# memória ou entrada malformada no que o pacote entrega (bluetoothd e
+# libbluetooth3): o uso depois de liberar do shared/timeout, a validação das
+# respostas do ATT/GATT (Read By Type, notificação curta, Read Multiple de
+# tamanho variável, a assinatura), a troca para os ajudantes util_iov, que
+# conferem o tamanho a cada leitura do PDU (att, gatt-server, gatt-helpers,
+# gatt-client, gatt-db e hog, o HID por BLE), a notificação vazia do micp, os
+# usos depois de liberar do gatt-client (Server Features e Database Hash), a
+# liberação dupla do advertising e o uso depois de liberar do avdtp; e os
+# testes do unit/ que o upstream escreveu para eles, que o make check roda.
+# Ficam de fora: o que é função nova (o MIC do 962ea78ef, o HDT, o Report Map
+# longo), o obexd (o pacote da casa não o entrega), a ordem de bytes (de5ec860c
+# e 736384fcd: não muda nada em máquina little-endian) e o que muda conduta
+# sem ser segurança (0f08061cb, a50541f3b, o BAP). Um é portado: o hefesto-0039
+# (20ffd285b) leva o diff refeito sobre a série, porque o contexto do
+# unit/test-gatt.c em que mexe nasce no 962ea78ef, que fica de fora; o
+# src/shared/gatt-client.c é o do upstream. Nenhum toca o profiles/input.
+MASTER_CONFERIDO_R7=96e805a6b6bb052d4d2e3d73dc2b703f298b0349
+PATCHES_R7=hefesto-0001-input-keep-bond-on-virtual-cable-unplug-5.87.patch hefesto-0002-input-drop-report-on-eagain.patch hefesto-0015-shared-timeout-Fix-use-after-free-when-a-timeout-rem.patch hefesto-0016-shared-gatt-Validate-Read-By-Type-responses.patch hefesto-0017-unit-test-gatt-Add-malformed-Read-By-Type-response-t.patch hefesto-0018-shared-gatt-client-Fix-handling-of-short-notificatio.patch hefesto-0019-unit-test-gatt-Add-short-notification-test.patch hefesto-0020-shared-att-Add-Read-Multiple-Variable-Length-opcodes.patch hefesto-0021-shared-gatt-client-Fix-parsing-Read-Multiple-Variabl.patch hefesto-0022-shared-gatt-client-Check-value-lengths-before-readin.patch hefesto-0023-unit-test-gatt-Add-Read-Multiple-Variable-Length-tes.patch hefesto-0024-shared-att-Use-util_iov-helpers-to-build-and-parse-P.patch hefesto-0025-shared-gatt-server-Use-util_iov-helpers-to-build-and.patch hefesto-0026-shared-gatt-helpers-Use-util_iov-helpers-to-build-an.patch hefesto-0027-shared-gatt-client-Use-util_iov-helpers-to-build-and.patch hefesto-0028-unit-test-gatt-Add-malformed-PDU-tests.patch hefesto-0029-shared-gatt-server-Fix-authorize-callback-getting-ha.patch hefesto-0030-shared-gatt-server-Fix-double-response-on-prepare-wr.patch hefesto-0031-shared-gatt-server-Fix-return-value-of-handler-regis.patch hefesto-0032-shared-att-Fix-reference-leak-on-signature-verificat.patch hefesto-0033-shared-att-Fix-signature-length-subtracted-once-per-.patch hefesto-0034-shared-gatt-db-Use-util_iov-helpers-to-build-and-par.patch hefesto-0035-shared-hog-Use-util_iov-helpers-to-parse-characteris.patch hefesto-0036-shared-micp-Fix-reading-Mute-State-from-an-empty-not.patch hefesto-0037-shared-gatt-client-Support-pending-GATT-helper-reque.patch hefesto-0038-shared-gatt-client-Track-pending-Server-Features-rea.patch hefesto-0039-shared-gatt-client-Track-pending-discovery-Database-.patch hefesto-0040-advertising-Fix-double-free-in-client_free.patch hefesto-0041-avdtp-Fix-use-after-free-in-connection_lost.patch
 #
 # O commit do upstream de cada patch exportado (a linha `From <hash>` dele) e o
 # SHA-256 do arquivo. A régua confere os dois.
@@ -83,6 +104,33 @@ UPSTREAM_hefesto-0011=b21c216d580cf303681bfe9eab60a5414d8b6cc0 073bf72057cd03b47
 UPSTREAM_hefesto-0012=f0ddbc7aaaf60f12871eacf05ad132e98e058a83 3b81064e3008122d05228660efe6aaa569d55b6143674c7350566a847d89ef07
 UPSTREAM_hefesto-0013=eb82d81bf26bd212856f74a301f0fcc24eb6c132 19fe3309676d909ed7213cd683c251ed66068d66e319eb15a4eb9d3c17f6f42e
 UPSTREAM_hefesto-0014=a734b06059cbe0d0f00442c901506ef17e960960 50c6d37c09ae88af2a4d2de59e0c14cd35fadaa5762ae9242f013bd7813f04ef
+UPSTREAM_hefesto-0015=70197a083fa64cec6fff1aabc75f835aed6bc953 f7dd763459ea05efc7d5ab5fbb0549f47c3fefe92d63889d74014e93b0e13035
+UPSTREAM_hefesto-0016=02acfdbe03741c6e15da92cf3cf69a5398fcdb89 a60ab117b23df561cec0cbdfa9b65e915fb64dcccb6121a17348500787d80234
+UPSTREAM_hefesto-0017=730d0138bf30ba91909ab02ff49f21c3e3289d88 dd4ccfef05db187e8ed468afd6c0366efbcbcc070d699c6e6c1773bb9daba72a
+UPSTREAM_hefesto-0018=2d41b1aab0b8c66cef0788524054264f9ad782b7 dbbdc60f3a3fba5c523b7fb82bcd64fdf6480026c1e291c9dea32ee729b4e944
+UPSTREAM_hefesto-0019=ea2ab6628b8dd7cd502ef3154b0f96781d8a292e 1b7bd33c28940ada78eace45dbd3389b58d52c5723a9c88e4c44e46f49ff9da0
+UPSTREAM_hefesto-0020=0c2f60273e63dc3e8771249650197fa05c95cfbd 386d65a466815f42b753685a50bb1a3b266220d958bdfc3d6a98df0e353e3078
+UPSTREAM_hefesto-0021=3b15e6d5bb708c334b681590da3d9a8b05dc20a7 1030d496cbaceaee2aa434e853aea99174551b7cd50d842d6bf11c1775d6da05
+UPSTREAM_hefesto-0022=bf1fd8831d56902ebb7406a8b4ec449e8e6f61cf 08ae66b0ab475662d56706882f59b445b861950b91a570b31e930f9302fe8175
+UPSTREAM_hefesto-0023=aa4f5ce97c875961a7c3ca88baa30c544edb58cd 5d535537349d9dce6470cebb7361bca83ccf4ea8a3be0d0ceae8726660136f50
+UPSTREAM_hefesto-0024=8d0c7e9ef0e5af1e4784196d2cfd47724bb95644 7cca42f20b9f8a613216ea5957e547bd3f7b3b076d36763f5604df7d3c26a598
+UPSTREAM_hefesto-0025=121ee5d9cbd05e0560ff32598dab55787e1c7d95 399aa301b7d33f7fff4ac8ae4774542dd81e69bdc70830a20c320883f4126f64
+UPSTREAM_hefesto-0026=414080ffdb8b1d99062e4b7bb61334f32f3a7b6a ceb459572215da85f4f2e30f1b553700d582825488afaa67024e1a6e1ec6dd66
+UPSTREAM_hefesto-0027=b25e8e5d5a51d605b13e9b127672a4bf23f02342 21902b46e36bb1fc24f4b1bcee24b170c3813ab0f34aafd7a0594f8d89880904
+UPSTREAM_hefesto-0028=bd9f53de7215147424b08bd81c6c4a0b86a6c1bc 3f368f47cb857bfeb3cd710d569f5cdc58d8a7072d384f3af2a0145ce5a22cd6
+UPSTREAM_hefesto-0029=e927cda1b408634d63524af3f711469a7f68349c 0d9fa6ceefb72f389738f69d54ba4d705198a499cfbbd4c96b072bdf845049a7
+UPSTREAM_hefesto-0030=6766a8172cc133d18bf9934538844b77b9390a05 cda63fea9047ced7b4e663bf7cfd7e06e9f665eda411ec45ad055e85b2a706d6
+UPSTREAM_hefesto-0031=0de968d4f2de1d78e3d7db239ff28970c9387a14 6a1dc065234292c0e52ad3132f6c151256c87e1ce9a48f537e9cc12b0efda1e9
+UPSTREAM_hefesto-0032=ebd56ce3f4eeb21aa659c9212c7ea4a2012aa3a3 cf031cd783b903844f0d29dc3e5d21ece43b9528cf862263e53271661eddc82d
+UPSTREAM_hefesto-0033=8f8bbbff3d106e09ec093dbf5d2ede003d296e8a b5eb60d7ac410ee8c249e335d9dc802e23988321f121626f18c0af778c719ced
+UPSTREAM_hefesto-0034=c37508359cbeadc29a3d91782e68b3882ffe058d 28ce61243c2f402560341a9e3a9f5f0ae7f015367f000c7b888d2e82ca0b345f
+UPSTREAM_hefesto-0035=628a84f214e442b6fb82cdaa94dcbf8a5a3ea394 270c50e08b9fc7e6c514c4bd068301f2df1e0b5f3ae8c238de9a3df234427add
+UPSTREAM_hefesto-0036=ebc4876e895bf108e5a623f4ccb5e43fea4e3ad9 2c132addf7a596eed7a8afb16bafd5053a66259a36cb3480bf5f2a622994a280
+UPSTREAM_hefesto-0037=4be786143db8e4b9583b03d9050d331f1579204e fef17928069589ab7ae419abe84e89927264a005507c02cf577306d8c404e4aa
+UPSTREAM_hefesto-0038=2e6bb945d6fa0f21be733940fc4d07d1d2f7846f 4b35747fd87fa9312df620a92ae901cbaa9f074a7f842124e7958f389b486051
+UPSTREAM_hefesto-0039=20ffd285b58facfd1f2478d159a5f941b09d5be1 4f0daadda32e701006bd21644a9f6e6481b864d6213eeb3702a8dca411da86c4
+UPSTREAM_hefesto-0040=de977a4eb953af0ba2b42f0eeffe5c8eeb4d26bb c2d7d07c07fedab00aef81d57d424c9e5571df11b99d1e43f547c249ab632d84
+UPSTREAM_hefesto-0041=43de1efcb453ec401c2f2ae09682486b4f3e1ff3 d9e831cdb78a6a3d26e02fe85395d8c931f8dde15d58a454618ba3e239b3c302
 #
 # profiles/input/device.c: o do tarball, e o que sai depois da série inteira.
 # O vanilla da 5.88 e o da 5.87 são o de tests/fixtures/bluez-5.87/device.c,
@@ -95,6 +143,7 @@ SHA256_DEVICE_C_R3=1824effdb8b2faa9317f91bc446953f54f724abe2ffa7c6a2ca65d6bdd2cd
 SHA256_DEVICE_C_R4=d6de95c3d4d3846eed36cc300af15ed072f4220fdaee308562ff23ad99a5d029
 SHA256_DEVICE_C_R5=1b5e8fdea1c8e23bcc561144a28af37098db40969518189ece260b73c07d5d34
 SHA256_DEVICE_C_R6=1b5e8fdea1c8e23bcc561144a28af37098db40969518189ece260b73c07d5d34
+SHA256_DEVICE_C_R7=1b5e8fdea1c8e23bcc561144a28af37098db40969518189ece260b73c07d5d34
 #
 # A marca que cada patch da casa deixa no binário (strings do bluetoothd). Os
 # do upstream não deixam marca própria: quem diz que eles estão no pacote é o

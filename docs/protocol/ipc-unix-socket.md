@@ -119,7 +119,7 @@ dispatcher. A tabela cobre o subconjunto v1 — a lista COMPLETA é a de cima.
 | `trigger.set`       | `{side, mode, params: [int]}`                 | `{status, aplicado_em, guardado_em}`   |
 | `trigger.reset`     | `{side?: "left"\|"right"\|"both"}`            | `{status, aplicado_em, guardado_em}`   |
 | `led.set`           | `{rgb: [r,g,b], player_leds?: [bool]*5}`      | `{status, aplicado_em, guardado_em}`   |
-| `daemon.status`     | `{appid?: int}`                               | `{connected, battery_pct, transport, active_profile, ambiente?: {appid, linhas, estado}}` |
+| `daemon.status`     | `{appid?: int, jogo?: str}`                   | `{connected, battery_pct, transport, active_profile, ambiente?: {appid\|jogo, linhas, receita, estado}}` |
 | `daemon.state_full`  | `{entradas?: bool, saude?: bool, contadores?: bool}` (as três `true` por padrão) | o estado inteiro; ver a seção abaixo |
 | `controller.list`   | `{external?: bool}`                           | `{controllers: [{index, uniq, connected, transport, is_primary, battery_pct, battery_state, camada_da_usuaria, player_slot, numero}], external?: [{name, vid, pid, bus, uniq, driver, evdev_path, hidraw}]}` |
 | `daemon.reload`     | `{}`                                          | `{status}`                             |

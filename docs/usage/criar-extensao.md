@@ -60,6 +60,27 @@ A extensão só faz o que o manifesto pede e quem usa aceitou: `ler:conexao` par
 do aparelho, e valem nos quatro controles. O árbitro do serviço decide quando dois pedidos disputam a
 mesma luz (`{status: "coberto"}`).
 
+## Uma extensão de lançador
+
+    hefesto-dualsense4unix mod novo meu-emulador --tipo lancador
+
+Ela não tem processo: o Hefesto roda o `leitor.py` numa caixa só de leitura e sem rede, quando uma das `fontes` muda, e lê o JSON que ele imprime. Troque a `PASTA`, as `EXTENSOES` e o `COMANDO` no leitor, e as `fontes`, os `comandos` e as `janelas` no manifesto.
+
+- Cada jogo sai com a `chave`, que nunca muda, e o `nome`; `caminho`, `titulo_do_jogo`, `janela`, `abrir` e `instalado` são opcionais.
+- O emulador abre tudo numa janela só, então o que separa um jogo do outro é o `titulo_do_jogo`. O jogo sem título fica no perfil «todos os jogos».
+- Com `atalhos_dos_jogos: true`, cada jogo instalado com `abrir` ganha um atalho no menu. O `mod validar --ler-os-jogos` diz quais ficariam sem, e por quê.
+
+## Uma extensão de feature
+
+É a de processo, do primeiro caminho, com uma função nova para o controle.
+
+- As `opcoes` do manifesto viram a janela «Configurar». A tela grava, e a extensão lê pelo `ler_as_opcoes`; quem assina `jogo.identidade` relê quando o jogo troca.
+- O `agora` mostra na janela o que a extensão publica em `acessorios.estado`.
+- Todo evento de controle diz o `uniq` e o `jogador`: o código serve do P1 ao P4, no cabo e no Bluetooth.
+- São até 12 escritas por segundo em cada controle. Vence o pedido mais forte, e no Modo Nativo a porta recusa com `-32011`: leia a recusa e não insista.
+
+Os campos e as permissões estão no [contrato](../protocol/porta-das-modificacoes.md).
+
 ## E o plugin de antes?
 
 O `plugin` segue vivo, mas roda dentro do serviço, sem caixa,

@@ -27,6 +27,7 @@ from hefesto_dualsense4unix.profiles.loader import (
     e_perfil_de_jogo_automatico,
     load_all_profiles,
     load_profile,
+    perfil_criado_pela_semeadura,
     perfis_para_consulta,
     save_profile,
 )
@@ -1361,9 +1362,14 @@ class ProfileManager:
         return escolhido.model_copy(deep=True), MOTIVO_SELECIONADO
 
     @staticmethod
-    def _chave_de_selecao(profile: Profile) -> tuple[bool, int, bool]:
+    def _chave_de_selecao(profile: Profile) -> tuple[bool, bool, int, int, bool]:
+        criado = perfil_criado_pela_semeadura(profile)
+        titulo = profile.match.window_title_regex if isinstance(
+            profile.match, MatchCriteria) else None
         return (
             not profile.e_catch_all,
+            criado,
+            len(titulo or "") if criado else 0,
             profile.priority,
             e_perfil_de_jogo_automatico(profile),
         )

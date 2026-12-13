@@ -24,6 +24,11 @@
       "steam",
       "steam-native"
     ],
+    "janelas_do_programa": [
+      "steam",
+      "steamwebhelper",
+      "com.valvesoftware.Steam"
+    ],
     "reposicao": {
       "nome": "Steam",
       "processos": [

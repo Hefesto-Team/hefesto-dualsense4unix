@@ -21,6 +21,10 @@
     "comandos": [
       "heroic"
     ],
+    "janelas_do_programa": [
+      "heroic",
+      "com.heroicgameslauncher.hgl"
+    ],
     "programas": [
       {
         "nome": "Heroic",

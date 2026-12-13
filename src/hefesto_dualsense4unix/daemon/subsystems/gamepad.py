@@ -409,7 +409,7 @@ def _degrau_da_peca(daemon: Any, target_uniq: str | None) -> str | None:
 
 def esquecer_motores_do_perfil(daemon: Any) -> None:
     with contextlib.suppress(Exception):
-        daemon._rumble_motores_pct = None
+        daemon._rumble_motores_pct = daemon._rumble_escalas = None
         daemon._rumble_politicas = None
 
 
@@ -426,9 +426,9 @@ def _pcts_dos_motores(daemon: Any, target_uniq: str | None) -> tuple[int, int]:
 
 
 def _mults_por_motor(
-    daemon: DaemonProtocol, now: float, target_uniq: str | None
+    daemon: DaemonProtocol, now: float, target_uniq: str | None, degrau: float | None = None
 ) -> tuple[float, float]:
-    degrau = _game_rumble_mult(daemon, now, target_uniq)
+    degrau = _game_rumble_mult(daemon, now, target_uniq) if degrau is None else degrau
     forte_pct, fraco_pct = _pcts_dos_motores(daemon, target_uniq)
     return (degrau * fraco_pct / 100.0, degrau * forte_pct / 100.0)
 
@@ -460,16 +460,16 @@ def apply_game_rumble(
                 for uniq in destinos
             ]
             return pares[0]
-    mult_fraco, mult_forte = _mults_por_motor(daemon, time.monotonic(), target_uniq)
-    weak_eff = max(0, min(255, round(weak * mult_fraco)))
-    strong_eff = max(0, min(255, round(strong * mult_forte)))
-    motores = (weak_eff, strong_eff)
+    agora, piso = time.monotonic(), _o_piso_do_jogo(daemon, target_uniq, vpad)
+    mult_fraco, mult_forte = _mults_por_motor(daemon, agora, target_uniq, piso[0])
+    motores = weak_eff, strong_eff = _par_do_pedido(weak, strong, mult_fraco, mult_forte)
+    na_haptica = _par_na_haptica(daemon, agora, target_uniq, (weak, strong), piso, motores)
     pelo_audio = _levar_a_haptica_fina(
         daemon,
         vpad,
         target_uniq,
-        weak_eff,
-        strong_eff,
+        na_haptica[0],
+        na_haptica[1],
         reaplicar=lambda: apply_game_rumble(
             daemon, weak, strong, target_uniq=target_uniq, vpad=vpad
         ),
@@ -477,7 +477,7 @@ def apply_game_rumble(
     )
     if pelo_audio:
         motores = (0, 0)
-    chegou = (weak_eff, strong_eff)
+    chegou = na_haptica if pelo_audio else (weak_eff, strong_eff)
 
     efetivo = _entregar_o_rumble(controller, target_uniq, motores, chegou)
     dizer_a_vibracao(
@@ -2033,9 +2033,9 @@ def dispatch_gamepad(
             return
         buttons_pressed, soltos = _apertos_do_primario(daemon, device, buttons_pressed)
         do_edge = _os_do_edge(state)
-        if do_edge:
-            buttons_pressed = buttons_pressed | do_edge
-        buttons_pressed = com_os_acionadores(daemon, primary_identity(daemon), buttons_pressed)
+        buttons_pressed = buttons_pressed | do_edge if do_edge else buttons_pressed
+        buttons_pressed = com_os_acionadores(
+            daemon, primary_identity(daemon), buttons_pressed, device)
         com_o_ps = buttons_pressed
         buttons_pressed = sem_o_gesto_do_ps(daemon, primary_identity(daemon), buttons_pressed)
         buttons_pressed, soltos = roubar_o_que_navega(daemon, buttons_pressed, soltos)
@@ -2456,6 +2456,8 @@ class _AcionadorAberto:
     preso: bool = False
     apertadas: set[int] = field(default_factory=set)
     no_buraco: bool = False
+    apertos: dict[int, int] = field(default_factory=dict)
+    saiu: bool = False
 
 
 class PonteDosAcionadores:
@@ -2473,8 +2475,13 @@ class PonteDosAcionadores:
         self._procurou_em: float | None = None
         self._olhou_o_foco_em: float | None = None
         self._em_jogo = False
+        self._trava = threading.RLock()
+        self._fio: _FioDosAcionadores | None = None
+        self._vistos: dict[tuple[str, str, str], _Vista] = {}
+        self._retratos: dict[tuple[str, str], frozenset[str]] = {}
 
-    def andar(self, declarados: Any, jogo_em_foco: Callable[[], bool]) -> None:
+    def andar(self, declarados: Any, jogo_em_foco: Callable[[], bool],
+              entrega: _Entrega = None) -> None:
         vivos = {k: v for k, v in declarados.items()
                  if isinstance(k, str) and getattr(v, "teclas", None)} if isinstance(
                      declarados, dict) else {}
@@ -2497,32 +2504,40 @@ class PonteDosAcionadores:
                 self._em_jogo = bool(jogo_em_foco())
             except Exception:
                 self._em_jogo = False
-        for chave in list(self._abertos):
-            self._ler(chave)
-        for aberto in self._abertos.values():
-            self._prender(aberto, self._em_jogo)
+        _varrer_a_ponte(self)
+        for chave, aberto in list(self._abertos.items()):
+            self._prender(aberto, self._em_jogo and _ha_quem_entregue_ao(self, chave, entrega))
 
     def apertados(self, controle: object) -> frozenset[str]:
-        from hefesto_dualsense4unix.core.remapeamento_de_botao import GATILHOS, chave
+        with self._trava:
+            return _botoes_da_ponte(self, controle, lambda _chave, aberto: aberto.apertadas)
 
-        alvo = chave(controle)
-        if not alvo or not self._abertos:
-            return frozenset()
-        botoes: set[str] = set()
-        for chave_do_aparelho, aberto in list(self._abertos.items()):
-            declarado = self._declarados.get(chave_do_aparelho)
-            if declarado is None or getattr(declarado, "controle", None) != alvo:
-                continue
-            teclas = getattr(declarado, "teclas", None) or {}
-            for codigo in tuple(aberto.apertadas):
-                botao = teclas.get(str(codigo))
-                if botao:
-                    botoes.add(GATILHOS.get(botao, botao))
-        return frozenset(botoes)
+    def retrato(self, controle: object, papel: str, pad: Any = None,
+                pronto_em: Any = None) -> tuple[frozenset[str], bool]:
+        tocou = False
+
+        def codigos(chave_do_aparelho: str, aberto: _AcionadorAberto) -> set[int]:
+            nonlocal tocou
+            vista = (chave_do_aparelho, _chave_do(controle), papel)
+            antes, agora = self._vistos.get(vista), dict(aberto.apertos)
+            self._vistos[vista] = (aberto, pad, pronto_em, agora)
+            if antes is None or not _mesma_vista(antes, aberto, pad, pronto_em):
+                return set(aberto.apertadas)
+            tocados = {c for c, n in agora.items() if n > antes[3].get(c, 0)}
+            tocou = tocou or bool(tocados - aberto.apertadas)
+            return aberto.apertadas | tocados
+
+        with self._trava:
+            botoes = _botoes_da_ponte(self, controle, codigos)
+            self._retratos[(_chave_do(controle), papel)] = botoes
+        return botoes, tocou
 
     def parar(self) -> None:
         for chave in list(self._abertos):
             self._fechar(chave)
+        fio, self._fio = self._fio, None
+        if fio is not None:
+            fio.parar()
 
     def _procurar(self, faltam: list[str], agora: float) -> None:
         from hefesto_dualsense4unix.utils.maquina import (
@@ -2554,11 +2569,17 @@ class PonteDosAcionadores:
                 continue
             self._sem_permissao.discard(chave)
             self._recusas.pop(chave, None)
-            self._abertos[chave] = _AcionadorAberto(aparelho.evento, dispositivo)
+            with self._trava:
+                self._abertos[chave] = _AcionadorAberto(aparelho.evento, dispositivo)
+            if self._fio is not None:
+                self._fio.avisar()
+            elif isinstance(getattr(dispositivo, "fd", None), int):
+                self._fio = _FioDosAcionadores(self)
             logger.info("acionador_aberto", evento=aparelho.evento, nome=aparelho.nome)
 
-    def _ler(self, chave: str) -> None:
+    def _ler(self, chave: str) -> bool:
         aberto = self._abertos[chave]
+        antes = (frozenset(aberto.apertadas), sum(aberto.apertos.values()))
         try:
             while (ev := aberto.dispositivo.read_one()) is not None:
                 tipo = getattr(ev, "type", None)
@@ -2571,11 +2592,14 @@ class PonteDosAcionadores:
                     continue
                 if ev.value == 0:
                     aberto.apertadas.discard(int(ev.code))
-                else:
-                    aberto.apertadas.add(int(ev.code))
+                    continue
+                if ev.value == 1:
+                    aberto.apertos[int(ev.code)] = aberto.apertos.get(int(ev.code), 0) + 1
+                aberto.apertadas.add(int(ev.code))
         except OSError as exc:
             logger.info("acionador_saiu", evento=aberto.evento, err=str(exc))
-            self._fechar(chave)
+            aberto.saiu = True
+        return aberto.saiu or antes != (frozenset(aberto.apertadas), sum(aberto.apertos.values()))
 
     def _prender(self, aberto: _AcionadorAberto, prender: bool) -> None:
         if aberto.preso == prender:
@@ -2588,9 +2612,14 @@ class PonteDosAcionadores:
             aberto.preso = prender
 
     def _fechar(self, chave: str) -> None:
-        aberto = self._abertos.pop(chave, None)
+        with self._trava:
+            aberto = self._abertos.pop(chave, None)
+            for vista in [v for v in self._vistos if v[0] == chave]:
+                del self._vistos[vista]
         if aberto is None:
             return
+        if self._fio is not None:
+            self._fio.largar()
         if aberto.preso:
             with contextlib.suppress(OSError):
                 aberto.dispositivo.ungrab()
@@ -2601,40 +2630,11 @@ class PonteDosAcionadores:
 _ATRIBUTO_DA_PONTE = "_ponte_dos_acionadores"
 
 
-def ponte_dos_acionadores(daemon: Any) -> PonteDosAcionadores | None:
-    ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
-    if isinstance(ponte, PonteDosAcionadores):
-        return ponte
-    declarados = getattr(getattr(daemon, "_maquina", None), "acionadores", None)
-    if not isinstance(declarados, dict) or not declarados:
-        return None
-    ponte = PonteDosAcionadores()
-    setattr(daemon, _ATRIBUTO_DA_PONTE, ponte)
-    return ponte
-
-
-def andar_os_acionadores(daemon: Any) -> None:
-    ponte = ponte_dos_acionadores(daemon)
-    if ponte is None:
-        return
-    with passos_do_daemon(daemon, LACO_DO_POLL).isolado("acionadores"):
-        ponte.andar(getattr(getattr(daemon, "_maquina", None), "acionadores", None),
-                    lambda: _ha_jogo_em_foco(daemon))
-
-
-def com_os_acionadores(daemon: Any, uniq: object, botoes: frozenset[str]) -> frozenset[str]:
-    ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
-    if not isinstance(ponte, PonteDosAcionadores):
-        return botoes
-    extra = ponte.apertados(uniq)
-    return botoes | extra if extra else botoes
-
-
 def gatilhos_dos_acionadores(daemon: Any, uniq: object, l2: int, r2: int) -> tuple[int, int]:
     from hefesto_dualsense4unix.core.remapeamento_de_botao import FORCA_CHEIA, GATILHOS
 
     ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
-    teclas = ponte.apertados(uniq) if isinstance(ponte, PonteDosAcionadores) else frozenset()
+    teclas = _ultimo_retrato(ponte, uniq) if isinstance(ponte, PonteDosAcionadores) else frozenset()
     return (FORCA_CHEIA if GATILHOS["l2"] in teclas else l2,
             FORCA_CHEIA if GATILHOS["r2"] in teclas else r2)
 
@@ -2784,6 +2784,235 @@ def _esquecer_o_numero_e_a_luz_de_fora(daemon: Any, target_uniq: str | None) -> 
         logger.debug("luz_do_controle_de_fora_nao_voltou", err=str(exc))
 
 
+def ponte_dos_acionadores(daemon: Any) -> PonteDosAcionadores | None:
+    ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
+    if isinstance(ponte, PonteDosAcionadores):
+        return ponte
+    declarados = getattr(getattr(daemon, "_maquina", None), "acionadores", None)
+    if not isinstance(declarados, dict) or not declarados:
+        return None
+    ponte = PonteDosAcionadores()
+    setattr(daemon, _ATRIBUTO_DA_PONTE, ponte)
+    return ponte
+
+
+def andar_os_acionadores(daemon: Any) -> None:
+    ponte = ponte_dos_acionadores(daemon)
+    if ponte is None:
+        return
+    with passos_do_daemon(daemon, LACO_DO_POLL).isolado("acionadores"):
+        ponte.andar(getattr(getattr(daemon, "_maquina", None), "acionadores", None),
+                    lambda: _ha_jogo_em_foco(daemon),
+                    lambda controle: _ha_quem_entregue(daemon, controle))
+        if isinstance(ponte, PonteDosAcionadores):
+            _retratar_as_maos(ponte, getattr(daemon, "_input_ready_at", None))
+
+
+def com_os_acionadores(daemon: Any, uniq: object, botoes: frozenset[str], pad: Any = None,
+                       *, papel: str = "pad") -> frozenset[str]:
+    ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
+    if not isinstance(ponte, PonteDosAcionadores):
+        return botoes
+    extra, tocou = ponte.retrato(uniq, papel, pad, getattr(daemon, "_input_ready_at", None))
+    if tocou:
+        _acordar_a_entrega()
+    return botoes | extra if extra else botoes
+
+
+def _botoes_da_ponte(ponte: PonteDosAcionadores, controle: object,
+                     codigos_de: Callable[[str, _AcionadorAberto], set[int]]) -> frozenset[str]:
+    from hefesto_dualsense4unix.core.remapeamento_de_botao import GATILHOS, chave
+
+    alvo = chave(controle)
+    if not alvo or not ponte._abertos:
+        return frozenset()
+    botoes: set[str] = set()
+    for chave_do_aparelho, aberto in list(ponte._abertos.items()):
+        declarado = ponte._declarados.get(chave_do_aparelho)
+        if aberto.saiu or declarado is None or getattr(declarado, "controle", None) != alvo:
+            continue
+        teclas = getattr(declarado, "teclas", None) or {}
+        for codigo in tuple(codigos_de(chave_do_aparelho, aberto)):
+            botao = teclas.get(str(codigo))
+            if botao:
+                botoes.add(GATILHOS.get(botao, botao))
+    return frozenset(botoes)
+
+
+def _ultimo_retrato(
+    ponte: PonteDosAcionadores, controle: object, papel: str = "pad"
+) -> frozenset[str]:
+    with ponte._trava:
+        return ponte._retratos.get((_chave_do(controle), papel), frozenset())
+
+
+def _varrer_a_ponte(ponte: PonteDosAcionadores) -> None:
+    with ponte._trava:
+        for chave in list(ponte._abertos):
+            ponte._ler(chave)
+    for chave in [c for c, aberto in list(ponte._abertos.items()) if aberto.saiu]:
+        ponte._fechar(chave)
+
+
+_Vista = tuple[_AcionadorAberto, Any, Any, dict[int, int]]
+ESPERA_DO_FIO_DOS_ACIONADORES_S = 1.0
+
+
+def _mesma_vista(antes: _Vista, aberto: _AcionadorAberto, pad: Any, pronto_em: Any) -> bool:
+    return antes[0] is aberto and antes[1] is pad and antes[2] == pronto_em
+
+
+PAPEL_DAS_MAOS = "mãos"
+
+_Entrega = Callable[[str], bool] | None
+
+
+def _chave_do(controle: object) -> str:
+    from hefesto_dualsense4unix.core.remapeamento_de_botao import chave
+
+    return chave(controle)
+
+
+def _ha_quem_entregue_ao(ponte: PonteDosAcionadores, chave_do_aparelho: str,
+                         entrega: _Entrega) -> bool:
+    if entrega is None:
+        return True
+    controle = getattr(ponte._declarados.get(chave_do_aparelho), "controle", None)
+    try:
+        return bool(entrega(_chave_do(controle)))
+    except Exception as exc:
+        logger.debug("acionador_sem_resposta_de_quem_entrega", err=str(exc))
+        return False
+
+
+def _ha_quem_entregue(daemon: Any, controle: str) -> bool:
+    from hefesto_dualsense4unix.daemon.subsystems.coop import o_coop_entrega_a
+
+    if controle and controle == _chave_do(primary_identity(daemon)):
+        if getattr(daemon, "_gamepad_device", None) is not None and not _o_p1_e_do_de_fora(daemon):
+            return True
+    elif controle and o_coop_entrega_a(daemon, controle):
+        return True
+    return a_emulacao_de_mouse_e_teclado_entrega(daemon)
+
+
+def a_emulacao_de_mouse_e_teclado_entrega(daemon: Any) -> bool:
+    from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import uso_geral_vale
+
+    if any(bool(getattr(daemon, nome, False))
+           for nome in ("_paused", "_native_mode", "_emulation_suppressed")):
+        return False
+    if getattr(daemon, "_mouse_device", None) is None and getattr(
+            daemon, "_keyboard_device", None) is None:
+        return False
+    return bool(uso_geral_vale(daemon))
+
+
+def _retratar_as_maos(ponte: PonteDosAcionadores, pronto_em: Any) -> None:
+    controles = {_chave_do(getattr(d, "controle", None)) for d in ponte._declarados.values()}
+    controles.discard("")
+    with ponte._trava:
+        for chave_e_papel in [k for k in ponte._retratos
+                              if k[1] == PAPEL_DAS_MAOS and k[0] not in controles]:
+            del ponte._retratos[chave_e_papel]
+    for controle in controles:
+        ponte.retrato(controle, PAPEL_DAS_MAOS, None, pronto_em)
+
+
+def acionadores_nas_maos(daemon: Any, controle: object) -> frozenset[str]:
+    ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
+    if not isinstance(ponte, PonteDosAcionadores):
+        return frozenset()
+    return _ultimo_retrato(ponte, controle, PAPEL_DAS_MAOS)
+
+
+class _FioDosAcionadores:
+
+    def __init__(self, ponte: PonteDosAcionadores) -> None:
+        self._ponte = ponte
+        self._le, self._escreve = os.pipe()
+        os.set_blocking(self._le, False)
+        os.set_blocking(self._escreve, False)
+        self._condicao = threading.Condition()
+        self._pedida = 0
+        self._vista = 0
+        self._parando = False
+        self._fio = threading.Thread(target=self._rodar, name="hefesto-acionadores", daemon=True)
+        self._fio.start()
+
+    def avisar(self) -> int:
+        with self._condicao:
+            self._pedida += 1
+            pedida = self._pedida
+        with contextlib.suppress(OSError):
+            os.write(self._escreve, b"!")
+        return pedida
+
+    def largar(self) -> None:
+        pedida = self.avisar()
+        if threading.current_thread() is self._fio:
+            return
+        with self._condicao:
+            self._condicao.wait_for(
+                lambda: self._vista >= pedida or not self._fio.is_alive(),
+                timeout=ESPERA_DO_FIO_DOS_ACIONADORES_S)
+
+    def parar(self) -> None:
+        self._parando = True
+        self.avisar()
+        if threading.current_thread() is not self._fio:
+            self._fio.join(timeout=ESPERA_DO_FIO_DOS_ACIONADORES_S)
+        for fd in (self._le, self._escreve):
+            with contextlib.suppress(OSError):
+                os.close(fd)
+
+    def _fds(self) -> dict[int, str]:
+        ponte = self._ponte
+        with ponte._trava:
+            return {fd: chave for chave, aberto in ponte._abertos.items()
+                    if not aberto.saiu
+                    and isinstance(fd := getattr(aberto.dispositivo, "fd", None), int)}
+
+    def _rodar(self) -> None:
+        import select
+
+        while not self._parando:
+            with self._condicao:
+                pedida = self._pedida
+            fds = self._fds()
+            with self._condicao:
+                self._vista = pedida
+                self._condicao.notify_all()
+            espera = select.poll()
+            for fd in (self._le, *fds):
+                espera.register(fd, select.POLLIN)
+            try:
+                prontos = {fd for fd, _ev in espera.poll(ESPERA_DO_FIO_DOS_ACIONADORES_S * 1000)}
+            except OSError as exc:
+                logger.debug("acionadores_poll_falhou", err=str(exc))
+                continue
+            if self._le in prontos:
+                with contextlib.suppress(OSError):
+                    while os.read(self._le, 512):
+                        pass
+            if self._ler([fds[fd] for fd in prontos if fd in fds]):
+                _acordar_a_entrega()
+
+    def _ler(self, chaves: list[str]) -> bool:
+        ponte, mudou = self._ponte, False
+        with ponte._trava:
+            for chave in chaves:
+                if chave in ponte._abertos and not ponte._abertos[chave].saiu:
+                    mudou = ponte._ler(chave) or mudou
+        return mudou
+
+
+def _acordar_a_entrega() -> None:
+    from hefesto_dualsense4unix.core.evdev_reader import _acordar_quem_entrega_ao_jogo
+
+    _acordar_quem_entrega_ao_jogo()
+
+
 __all__ = [
     "DESFECHOS_EMULACAO_ATIVA",
     "EMU_APLICADO",
@@ -2796,6 +3025,8 @@ __all__ = [
     "ORIGENS_QUE_PASSAM_COM_O_JOGO",
     "REBACKEND_COOLDOWN_SEC",
     "PonteDosAcionadores",
+    "a_emulacao_de_mouse_e_teclado_entrega",
+    "acionadores_nas_maos",
     "andar_os_acionadores",
     "anotar_rumble_no_vpad",
     "aplicar_o_toque",
@@ -2849,3 +3080,104 @@ def _o_p1_e_do_de_fora(daemon: Any) -> bool:
     from hefesto_dualsense4unix.daemon.subsystems.coop import o_p1_e_do_de_fora
 
     return o_p1_e_do_de_fora(daemon)
+
+
+def _a_economia_de(daemon: Any, uniq: str) -> tuple[bool, bool]:
+    from hefesto_dualsense4unix.core.rumble import _orcamento_declarado, teto_do_orcamento
+    from hefesto_dualsense4unix.profiles.schema import controles_em_economia
+
+    mesa = teto_do_orcamento(_orcamento_declarado(getattr(daemon, "config", None))) is not None
+    cartao = (_chave_da_peca(uniq) or uniq) in controles_em_economia()
+    return mesa or cartao, cartao and not mesa
+
+
+def _forca_sem_a_economia(daemon: Any, now: float, uniq: str) -> float:
+    from hefesto_dualsense4unix.core.rumble import forca_do_controle
+    from hefesto_dualsense4unix.daemon.ipc_rumble_policy import (
+        ESCALA_DA_VIBRACAO,
+        _bateria_para_a_forca,
+        _uniq_do_primario,
+        memoria_do_auto_por_controle,
+        memoria_viva_do_auto,
+    )
+    from hefesto_dualsense4unix.daemon.lifecycle import AUTO_DEBOUNCE_SEC
+
+    controller = getattr(daemon, "controller", None)
+    alvo = _chave_da_peca(uniq) or uniq
+    e_o_primario = alvo == _uniq_do_primario(controller)
+    memoria = dict(memoria_do_auto_por_controle(daemon))
+    if e_o_primario and alvo not in memoria:
+        memoria[alvo] = memoria_viva_do_auto(daemon)
+    escala = _escalas_do_perfil_ativo(daemon).get(alvo)
+    mult = forca_do_controle(
+        daemon.config, alvo, _bateria_para_a_forca(daemon, alvo, do_primario=e_o_primario),
+        memoria, now, escala=escala, auto_debounce_sec=AUTO_DEBOUNCE_SEC, com_o_teto=False,
+    )
+    return mult * ESCALA_DA_VIBRACAO.de(alvo)
+
+
+def _escalas_do_perfil_ativo(daemon: Any) -> dict[str, float]:
+    nome = getattr(getattr(daemon, "store", None), "active_profile", None)
+    nome = nome if isinstance(nome, str) and nome else None
+    selo = _selo_do_que_vale(nome)
+    cache = getattr(daemon, "_rumble_escalas", None)
+    if isinstance(cache, tuple) and len(cache) == 3 and cache[0] == nome and cache[2] == selo:
+        return dict(cache[1])
+    mapa: dict[str, float] = {}
+    try:
+        from hefesto_dualsense4unix.profiles.loader import load_profile
+        from hefesto_dualsense4unix.profiles.manager import _controllers_to_rumble_scales
+        from hefesto_dualsense4unix.profiles.o_padrao_do_computador import o_computador, o_que_vale
+
+        perfil = o_que_vale(load_profile(nome)) if nome is not None else None
+        cru = _controllers_to_rumble_scales(
+            perfil.controllers if perfil is not None else o_computador().controles or None,
+            getattr(perfil, "rumble", None),
+        )
+        mapa = {chave: f for uniq, f in cru.items() if (chave := _chave_da_peca(uniq)) is not None}
+    except Exception:
+        logger.debug("rumble_escalas_perfil_ilegivel", exc_info=True)
+    try:
+        daemon._rumble_escalas = (nome, mapa, selo)
+    except AttributeError:
+        logger.debug("rumble_escalas_sem_memoria", exc_info=True)
+    return mapa
+
+
+def _o_piso_do_jogo(
+    daemon: Any, target_uniq: str | None, vpad: Any
+) -> tuple[float, float] | tuple[None, None]:
+    if getattr(vpad, "backend", None) != "uinput" or not isinstance(target_uniq, str):
+        return None, None
+    if not target_uniq or not _a_economia_de(daemon, target_uniq)[0]:
+        return None, None
+    now = time.monotonic()
+    from hefesto_dualsense4unix.core.rumble import fracao_do_jogo_na_economia
+    from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
+
+    com = _game_rumble_mult(daemon, now, target_uniq)
+    sem = _forca_sem_a_economia(daemon, now, target_uniq)
+    via = GANHO.fator(target_uniq)
+    no_dedo = fracao_do_jogo_na_economia(
+        com * GANHO.fator_nosso(target_uniq), sem * GANHO.fator_sem_a_economia(target_uniq)
+    )
+    return fracao_do_jogo_na_economia(com, sem), (no_dedo / via if via > 0.0 else 0.0)
+
+
+def _par_do_pedido(weak: int, strong: int, mult_fraco: float, mult_forte: float) -> tuple[int, int]:
+    return max(0, min(255, round(weak * mult_fraco))), max(0, min(255, round(strong * mult_forte)))
+
+
+def _par_na_haptica(
+    daemon: Any, agora: float, target_uniq: str | None, pedido: tuple[int, int],
+    piso: tuple[float, float] | tuple[None, None], motores: tuple[int, int],
+) -> tuple[int, int]:
+    if piso[1] is None:
+        return motores
+    mult_fraco, mult_forte = _mults_por_motor(daemon, agora, target_uniq, piso[1])
+    return _par_do_pedido(pedido[0], pedido[1], mult_fraco, mult_forte)
+
+
+def a_ponte_tem_acionador_aberto(daemon: Any) -> bool:
+    ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
+    return isinstance(ponte, PonteDosAcionadores) and bool(ponte._abertos)

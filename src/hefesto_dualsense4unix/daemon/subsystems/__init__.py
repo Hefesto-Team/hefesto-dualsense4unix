@@ -66,6 +66,14 @@ def _luz_do_mic(daemon: Any) -> Any:
     return start_luz_do_mic(daemon)
 
 
+def _som_do_sistema(daemon: Any) -> Any:
+    from hefesto_dualsense4unix.daemon.subsystems.som_do_sistema import (
+        start_som_do_sistema,
+    )
+
+    return start_som_do_sistema(daemon)
+
+
 def _tato_vivo(daemon: Any) -> Any:
     from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import start_tato_vivo
 
@@ -332,6 +340,7 @@ SUBSYSTEM_REGISTRY: tuple[Passo, ...] = (
         quando=lambda c: c.mic_button_toggles_system,
     ),
     Passo("luz_do_mic", partida=_luz_do_mic),
+    Passo("som_do_sistema", partida=_som_do_sistema),
     Passo("tato_vivo", partida=_tato_vivo),
     Passo("identidade_do_jogo", partida=_identidade_do_jogo),
     Passo("luz_animada", partida=_luz_animada),

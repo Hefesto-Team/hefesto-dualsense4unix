@@ -174,13 +174,20 @@ def test_o_teto_da_interface_e_o_prazo_do_daemon_com_folga(rota: str) -> None:
 def test_a_transicao_de_modo_espera_cada_passo_pelo_teto_dele(
     monkeypatch: pytest.MonkeyPatch, modo: str,
 ) -> None:
-    from hefesto_dualsense4unix.app.actions import mode_transition as mt
+    from hefesto_dualsense4unix.app.actions.jogar import painel
+    from hefesto_dualsense4unix.interface.pacotes import a01_jogar, ponte
 
     chamadas: list[tuple[str, Any]] = []
-    monkeypatch.setattr(mt, "call_async", lambda metodo, _p, _ok, _err, timeout_s=None:
-                        chamadas.append((metodo, timeout_s)))
-    mt.apply_mode(modo, on_done=lambda _r: False, on_fail=lambda _e: False)
-    assert chamadas, "a transição não despachou nada"
+
+    def _safe_call(rota: str, _params: Any = None, timeout: Any = None) -> tuple[bool, Any]:
+        chamadas.append((rota, timeout))
+        return True, {"status": "ok"}
+
+    monkeypatch.setattr(ipc_bridge, "_safe_call", _safe_call)
+    plano = painel.plano_do_modo(modo)
+    assert plano, f"o painel não deu plano ao modo {modo}"
+    assert a01_jogar._aplicar(ponte, plano) is True
+    assert [m for m, _ in chamadas] == [m for m, _ in plano], "a 01 não despachou o plano"
     for metodo, prazo in chamadas:
         assert prazo == ipc_bridge.teto(metodo), (
             f"{metodo}: a transição espera {prazo} s, e a ponte declara "

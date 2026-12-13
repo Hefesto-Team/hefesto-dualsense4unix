@@ -264,7 +264,7 @@ def _maos_dos_outros(daemon: Any) -> list[Mao]:
             maos.append(Mao(uniq, frozenset(botoes), l2, r2, eixos.get(uniq, parado)))
     except Exception as exc:
         logger.debug("maos_dos_outros_sem_leitura", err=str(exc))
-    return maos
+    return _ao_big_picture(daemon, maos)
 
 
 def com_o_modo(
@@ -316,6 +316,38 @@ def _com_o_modo(
     botoes, l2, r2, _ = ativacao_de_botao.traduzir(
         store, uniq, botoes, l2, r2, agora, espaco=espaco)
     return botoes, l2, r2
+
+
+def _ao_big_picture(daemon: Any, maos: list[Mao]) -> list[Mao]:
+    from hefesto_dualsense4unix.daemon.subsystems.big_picture import levar_o_big_picture
+    from hefesto_dualsense4unix.daemon.subsystems.poll import _snapshots_do_coop
+
+    try:
+        com_pad = frozenset(_snapshots_do_coop(daemon))
+        calado = (acessivel.ACESSIVEL.vale() is not None
+                  or getattr(daemon, "_o_laco_atende", True) is False)
+        fontes: set[str] = set()
+        levadas = []
+        for mao in maos:
+            if mao.uniq is None or mao.uniq in com_pad:
+                levadas.append(mao)
+                continue
+            fontes.add(mao.uniq)
+            if calado:
+                levar_o_big_picture(daemon, mao.uniq, frozenset())
+                levadas.append(mao)
+            else:
+                levadas.append(
+                    mao._replace(botoes=levar_o_big_picture(daemon, mao.uniq, mao.botoes)[0]))
+        antes = getattr(daemon, "_fontes_no_big_picture", None) or frozenset()
+        for saiu in sorted(antes - fontes - com_pad):
+            levar_o_big_picture(daemon, saiu, frozenset())
+        daemon._fontes_no_big_picture = frozenset(fontes)
+        daemon._outros_lidos_no_tique = True
+        return levadas
+    except Exception as exc:
+        logger.debug("big_picture_dos_outros_falhou", err=str(exc))
+        return maos
 
 
 class TabelaNoJogo:
@@ -607,6 +639,7 @@ class ServicoAcessivel:
 def atender_ao_acessivel(daemon: Any, pronto: bool) -> None:
     mesa = acessivel.ACESSIVEL
     mesa.atender(pronto and not getattr(daemon, "_acessivel_suspenso", False))
+    daemon._o_laco_atende = bool(pronto)
     if mesa.dono() is not None and _o_modo_cala(daemon):
         mesa.soltar(motivo=acessivel.SOLTOU_PELO_MODO)
 
@@ -891,6 +924,27 @@ def botoes_para_o_teclado(
 
 
 def despachar_no_jogo(
+    daemon: Any,
+    state: Any,
+    emu_buttons: frozenset[str],
+    *,
+    no_jogo: bool,
+    gatilhos: tuple[int, int] | None = None,
+) -> None:
+    try:
+        _despachar_no_jogo(daemon, state, emu_buttons, no_jogo=no_jogo, gatilhos=gatilhos)
+    finally:
+        from hefesto_dualsense4unix.daemon.subsystems.big_picture import da_big_picture
+
+        lidos = bool(getattr(daemon, "_outros_lidos_no_tique", False))
+        daemon._outros_lidos_no_tique = False
+        bp = None if lidos else da_big_picture(daemon)
+        if bp is not None and bp.entrega_a_tecla():
+            _maos_dos_outros(daemon)
+            daemon._outros_lidos_no_tique = False
+
+
+def _despachar_no_jogo(
     daemon: Any,
     state: Any,
     emu_buttons: frozenset[str],

@@ -95,6 +95,7 @@ class AnunciadorDoJogo:
         self._arquivo: object = self._NUNCA
         self._estilo: str | None = None
         self._appid: int | None = None
+        self._da_regra = _jogo_da_regra()
 
     def ver(self) -> None:
         for passo in (self._ver_o_jogo, self._ver_o_perfil):
@@ -104,15 +105,15 @@ class AnunciadorDoJogo:
                 logger.debug("anunciador_do_jogo_falhou", passo=passo.__name__, err=str(exc))
 
     def _ver_o_perfil(self) -> None:
-        nome = getattr(self._store, "active_profile", None)
-        nome = nome if isinstance(nome, str) and nome else None
+        nome = _o_perfil_ativo(self._store)
         arquivo = (nome, _carimbo_do_perfil(nome))
         if arquivo != self._arquivo:
             self._estilo = _estilo_do_perfil(nome)
             self._arquivo = arquivo
         em_cena = self._ha_jogo()
-        controles = self._controles(nome, em_cena)
-        jogo = _chave_do_jogo(self._em_cena())
+        sem_appid = self._da_regra(nome) if _appid_valido(self._em_cena()) is None else None
+        controles = self._controles(nome, em_cena, sem_appid)
+        jogo = _chave_do_jogo(self._em_cena()) or sem_appid
         dito = (nome, self._estilo, jogo, controles, _memoria_ligada(jogo), em_cena)
         if dito == self._perfil:
             return
@@ -140,7 +141,7 @@ class AnunciadorDoJogo:
         return ha_jogo_em_cena(self._daemon)
 
     def _controles(
-        self, nome: str | None, em_cena: bool
+        self, nome: str | None, em_cena: bool, sem_appid_chave: str | None = None
     ) -> tuple[tuple[tuple[str, Any], ...], ...]:
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import controles_do_daemon
         from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
@@ -153,10 +154,12 @@ class AnunciadorDoJogo:
             else:
                 appid = self._jogo_de(controle.uniq)
                 no_jogo = _appid_valido(appid) is not None or sem_appid
+            jogo = _chave_do_jogo(appid) or (
+                sem_appid_chave if no_jogo or self._jogo_de is None else None)
             itens.append((
                 ("jogador", _jogador_de(self._daemon, controle.uniq)),
                 ("perfil", nome),
-                ("jogo", _chave_do_jogo(appid)),
+                ("jogo", jogo),
                 ("em_cena", no_jogo),
                 ("estilo", self._estilo),
             ))
@@ -177,6 +180,17 @@ class AnunciadorDoJogo:
         )
 
 
+def _jogo_da_regra() -> Any:
+    from hefesto_dualsense4unix.daemon.subsystems.identidade_do_jogo import JogoDaRegra
+
+    return JogoDaRegra(_carimbo_do_perfil)
+
+
+def _o_perfil_ativo(store: Any) -> str | None:
+    nome = getattr(store, "active_profile", None)
+    return nome if isinstance(nome, str) and nome else None
+
+
 def _carimbo_do_perfil(nome: str | None) -> int | None:
     if nome is None:
         return None
@@ -185,6 +199,12 @@ def _carimbo_do_perfil(nome: str | None) -> int | None:
 
     alvo = profiles_dir() / f"{slugify(nome)}.json"
     return alvo.stat().st_mtime_ns if alvo.exists() else None
+
+
+def _perfil_que_so_se_le(nome: str) -> Any:
+    from hefesto_dualsense4unix.profiles.loader import perfil_em_disco
+
+    return perfil_em_disco(nome)
 
 
 def _estilo_do_perfil(nome: str | None) -> str | None:

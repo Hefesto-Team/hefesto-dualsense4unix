@@ -38,6 +38,7 @@ TOPICO_DA_MEMORIA = "jogo.memoria"
 ANTICHEAT = Path(__file__).with_name("anticheat_conhecido.json")
 SOQUETE_DO_LEITOR = "leitor-do-estado.sock"
 ARQUIVO_DAS_CHAVES = "memoria_dos_jogos.json"
+VARIAVEL_DO_JOGO = "HEFESTO_JOGO"
 TETO_DO_PEDIDO = 256 * 1024
 
 
@@ -394,7 +395,10 @@ def arquivo_das_chaves(ambiente: Mapping[str, str] | None = None) -> Path:
 
 def jogo_do_ambiente(ambiente: Mapping[str, str]) -> str:
     appid = str(ambiente.get("SteamAppId") or "")
-    return f"steam_app_{appid}" if appid.isdigit() and appid != "0" else ""
+    if appid.isdigit() and appid != "0":
+        return f"steam_app_{appid}"
+    jogo = str(ambiente.get(VARIAVEL_DO_JOGO) or "")
+    return jogo if jogo.startswith("jogo:") else ""
 
 
 def buildid_do_ambiente(ambiente: Mapping[str, str]) -> str | None:
@@ -620,14 +624,18 @@ def _atender_enquanto_vive(filho: int, servico: ServicoDoLeitor, caminho: Path) 
 def _ser_pai(argv: Sequence[str], ambiente: Mapping[str, str] | None = None) -> int:
     env = os.environ if ambiente is None else ambiente
     jogo = jogo_do_ambiente(env)
+    os.environ.pop(VARIAVEL_DO_JOGO, None)
     chaves = ChavesDaMemoria(arquivo_das_chaves(env))
     pasta = env.get("STEAM_COMPAT_INSTALL_PATH")
+    sem_pasta = jogo.startswith("jogo:")
     try:
-        liberada = bool(jogo) and chaves.liberada(jogo, anticheat_do_jogo(
+        liberada = bool(jogo) and not sem_pasta and chaves.liberada(jogo, anticheat_do_jogo(
             Path(pasta) if pasta else None, jogo.removeprefix("steam_app_")))
     except (OSError, ValueError):
         liberada = False
     if not liberada:
+        if sem_pasta and chaves.ligada(jogo):
+            logger.warning("leitor_sem_pasta_do_jogo: %s (anticheat «não sei»)", jogo)
         os.execvp(argv[0], list(argv))
     filho = os.fork()
     if filho == 0:
@@ -661,6 +669,7 @@ __all__ = [
     "SOQUETE_DO_LEITOR",
     "TIPOS",
     "TOPICO_DA_MEMORIA",
+    "VARIAVEL_DO_JOGO",
     "AvisoDoAnticheatError",
     "ChavesDaMemoria",
     "Entrada",

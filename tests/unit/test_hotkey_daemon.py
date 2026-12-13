@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from hefesto_dualsense4unix.core.ativacao_de_botao import FAIXA_DO_LONGO_MS
 from hefesto_dualsense4unix.daemon.subsystems.gamepad import sem_o_gesto_do_ps
 from hefesto_dualsense4unix.integrations.hotkey_daemon import (
     DEFAULT_BUFFER_MS,
@@ -395,6 +396,10 @@ def test_os_tempos_do_ps_se_cobram_entre_si():
     prazo = HotkeyConfig().ps_saida_ms
     assert prazo == DEFAULT_PS_SAIDA_MS
     assert DEFAULT_PS_TOQUE_CURTO_TETO_MS < prazo <= PS_DESLIGA_PELO_RADIO_MS - 2000
+    for longo_ms in FAIXA_DO_LONGO_MS:
+        mgr = HotkeyManager(prazo_do_longo_s=lambda _de, ms=longo_ms: ms / 1000)
+        no_ps = mgr.prazo_do_atalho_s("ps", UM) * 1000
+        assert DEFAULT_PS_TOQUE_CURTO_TETO_MS <= no_ps < prazo, (longo_ms, no_ps)
 
 
 def test_o_prazo_zero_desliga_a_saida():
@@ -402,3 +407,195 @@ def test_o_prazo_zero_desliga_a_saida():
     mgr = _gerente(saidas, config=HotkeyConfig(ps_saida_ms=0))
     _segurar(mgr, 3.0)
     assert saidas.de == []
+
+
+LONGO = "Aperto longo"
+CURTO = "Aperto curto"
+
+
+class _Gestos:
+
+    def __init__(self) -> None:
+        self.feitos: list[tuple[str, str | None, str, bool]] = []
+
+    def saida(self) -> None:
+        self.feitos.append(("saida", quem_faz_o_gesto(), "", False))
+
+    def solo(self) -> None:
+        self.feitos.append(("steam", quem_faz_o_gesto(), "", False))
+
+    def atalho(self, de: str | None, mod: str, *, so_desligar: bool = False) -> None:
+        self.feitos.append(("atalho", de, mod, so_desligar))
+
+    def de(self, ato: str) -> list[tuple[str, str | None, str, bool]]:
+        return [f for f in self.feitos if f[0] == ato]
+
+
+def _com_atalho(gestos: _Gestos, mapa: dict | None = None, *, longo_s: float = 0.5,
+                **campos) -> HotkeyManager:
+    atalhos = {("ps", LONGO): "autoclique"} if mapa is None else mapa
+    return HotkeyManager(
+        on_saida=gestos.saida, on_ps_solo=gestos.solo, on_next=lambda: None,
+        atalhos_das_extensoes=lambda: atalhos, on_atalho_da_extensao=gestos.atalho,
+        prazo_do_longo_s=lambda _de: longo_s, **campos)
+
+
+def _apertar(mgr: HotkeyManager, botao: str, s: float, *, de: str = UM, t: float = 0.0,
+             solto_antes: bool = True, parceiro: tuple[str, float, float] | None = None,
+             ) -> tuple[float, dict[str, float]]:
+    if solto_antes:
+        mgr.observe([], now=t, de=de)
+        t += TIQUE
+    inicio, quando = t, {}
+    while t - inicio < s - 1e-9:
+        botoes = [botao]
+        if parceiro is not None and parceiro[1] <= t - inicio < parceiro[2]:
+            botoes.append(parceiro[0])
+        evento = mgr.observe(botoes, now=t, de=de)
+        if evento:
+            quando.setdefault(evento, t - inicio)
+        t += TIQUE
+    evento = mgr.observe([], now=t, de=de)
+    if evento:
+        quando.setdefault(evento, t - inicio)
+    return t, quando
+
+
+@pytest.mark.parametrize(("longo_s", "prazo_s"), [(0.5, 0.7), (0.8, 0.8)])
+def test_o_ps_segurado_dispara_o_atalho_uma_vez_no_prazo_e_nao_abre_a_steam(longo_s, prazo_s):
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos, longo_s=longo_s)
+    _, quando = _apertar(mgr, "ps", 1.0)
+    assert gestos.de("atalho") == [("atalho", UM, "autoclique", False)], gestos.feitos
+    assert prazo_s <= quando["atalho_da_extensao"] < prazo_s + TIQUE + 1e-9, quando
+    assert gestos.de("steam") == [] and gestos.de("saida") == [], gestos.feitos
+
+
+def test_o_toque_curto_do_ps_segue_abrindo_a_steam_com_o_atalho_gravado():
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos)
+    _apertar(mgr, "ps", 0.3)
+    assert [f[0] for f in gestos.feitos] == ["steam"]
+
+
+def test_a_saida_vence_o_atalho_do_mesmo_aperto_e_a_extensao_termina_desligada():
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos)
+    _apertar(mgr, "ps", 2.5)
+    assert gestos.feitos == [
+        ("atalho", UM, "autoclique", False),
+        ("saida", UM, "", False),
+        ("atalho", UM, "autoclique", True),
+    ], gestos.feitos
+
+
+def test_sem_atalho_disparado_a_saida_nao_mexe_na_extensao():
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos)
+    _apertar(mgr, "ps", 2.5, parceiro=("cross", 0.2, 0.3))
+    assert gestos.feitos == [], "o outro botão cancela o atalho e a saída do aperto"
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos, mapa={("create", LONGO): "autoclique"})
+    _apertar(mgr, "ps", 2.5)
+    assert gestos.feitos == [("saida", UM, "", False)], gestos.feitos
+
+
+@pytest.mark.parametrize("parceiro", ["cross", "dpad_up", "r3"])
+def test_outro_botao_ou_o_acorde_no_mesmo_aperto_cancela_o_atalho(parceiro):
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos)
+    _apertar(mgr, "ps", 1.2, parceiro=(parceiro, 0.2, 0.4))
+    assert gestos.de("atalho") == [], f"PS + {parceiro}: {gestos.feitos}"
+    _apertar(mgr, "ps", 1.0, t=5.0)
+    assert len(gestos.de("atalho")) == 1, "o aperto seguinte, sozinho, não disparou"
+
+
+def test_o_ps_que_chega_apertado_nao_dispara_o_atalho_ate_ser_visto_solto():
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos)
+    t, _ = _apertar(mgr, "ps", 1.2, solto_antes=False)
+    assert gestos.feitos == []
+    _apertar(mgr, "ps", 1.0, t=t + TIQUE)
+    assert len(gestos.de("atalho")) == 1
+
+
+def test_a_mao_que_nao_veio_de_leitura_nao_arma_o_atalho():
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos, mapa={("create", LONGO): "autoclique"})
+    mgr.observe([], now=0.0, de=UM, lido=False)
+    _apertar(mgr, "create", 1.0, t=TIQUE, solto_antes=False)
+    assert gestos.feitos == []
+
+
+def test_quatro_controles_cada_um_com_o_proprio_aperto_do_atalho():
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos)
+    quatro = (UM, OUTRO, TERCEIRO, QUARTO)
+    for de in quatro:
+        mgr.observe([], now=0.0, de=de)
+    t = TIQUE
+    while t < 0.6:
+        for de in (UM, OUTRO):
+            mgr.observe(["ps"], now=t, de=de)
+        t += TIQUE
+    for de in (UM, OUTRO):
+        mgr.observe([], now=t, de=de)
+    assert gestos.de("atalho") == [], "600 ms em dois controles somaram"
+    gestos.feitos.clear()
+    inicio = t = t + TIQUE
+    while t - inicio < 1.0:
+        for de in quatro:
+            mgr.observe(["ps"], now=t, de=de)
+        t += TIQUE
+    for de in quatro:
+        mgr.observe([], now=t, de=de)
+    assert [f[1] for f in gestos.de("atalho")] == list(quatro), gestos.feitos
+    assert gestos.de("steam") == []
+
+
+def test_o_atalho_noutro_botao_dispara_no_longo_e_no_curto():
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos, mapa={("create", LONGO): "a", ("l2", CURTO): "b"})
+    _, quando = _apertar(mgr, "create", 0.8)
+    assert gestos.de("atalho") == [("atalho", UM, "a", False)]
+    assert 0.5 <= quando["atalho_da_extensao"] < 0.5 + TIQUE + 1e-9
+    _, quando = _apertar(mgr, "l2_btn", 0.2, t=2.0)
+    assert gestos.de("atalho")[1:] == [("atalho", UM, "b", False)]
+    assert quando["atalho_da_extensao"] >= 0.2 - 1e-9, "o curto disparou antes da soltura"
+    _apertar(mgr, "l2_btn", 0.8, t=4.0)
+    assert len(gestos.de("atalho")) == 2, "o curto segurado além do prazo disparou"
+
+
+def test_o_ps_so_aceita_o_aperto_longo():
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos, mapa={("ps", CURTO): "a"})
+    _apertar(mgr, "ps", 0.3)
+    assert [f[0] for f in gestos.feitos] == ["steam"]
+
+
+def test_o_botao_que_solta_e_volta_no_meio_do_aperto_cancela_o_atalho():
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos, mapa={("create", LONGO): "a"})
+    mgr.observe(["cross"], now=0.0, de=UM)
+    t = TIQUE
+    while t < 1.0:
+        cross = [] if 0.2 <= t < 0.3 else ["cross"]
+        mgr.observe(["create", *cross], now=t, de=UM)
+        t += TIQUE
+    mgr.observe([], now=t, de=UM)
+    assert gestos.feitos == [], gestos.feitos
+
+
+def test_o_ps_segurado_alem_do_desligar_do_radio_deixa_a_extensao_desligada():
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos)
+    _apertar(mgr, "ps", 5.5)
+    assert gestos.feitos == [
+        ("atalho", UM, "autoclique", False),
+        ("atalho", UM, "autoclique", True),
+    ], gestos.feitos
+    gestos = _Gestos()
+    mgr = _com_atalho(gestos)
+    _apertar(mgr, "ps", 1.8)
+    assert gestos.feitos == [("atalho", UM, "autoclique", False)], (
+        "abaixo do prazo da saída o atalho fica como deixou")

@@ -908,12 +908,12 @@ class GestoDeclarado(BaseModel):
     @model_validator(mode="after")
     def _o_token_e_o_caminho_tem_forma(self) -> GestoDeclarado:
         from hefesto_dualsense4unix.core.acoes_do_gesto import (
-            ACOES,
             MAXIMO_DO_CAMINHO,
             SCRIPT,
+            ato_conhecido,
         )
 
-        if self.faz not in ACOES:
+        if not ato_conhecido(self.faz):
             raise ValueError(f"o gesto não sabe fazer {self.faz!r}")
         if self.faz != SCRIPT:
             return self
@@ -1215,6 +1215,7 @@ class MaquinaConfig(BaseModel):
             GESTO_DO_PS,
             TODOS_OS_GESTOS,
             de_fabrica,
+            extensao_do_ato,
         )
 
         vivos = {k: v for k, v in valor.items() if v is not None}
@@ -1225,6 +1226,10 @@ class MaquinaConfig(BaseModel):
                       else getattr(declarado, "removido", None))
             if tirado and (not de_fabrica(chave, {"gestos": vivos}) or chave == GESTO_DO_PS):
                 raise ValueError(f"{chave!r} não é um gesto de fábrica que se remove")
+            faz = (declarado.get("faz") if isinstance(declarado, Mapping)
+                   else getattr(declarado, "faz", None))
+            if chave == GESTO_DO_PS and extensao_do_ato(faz) is not None:
+                raise ValueError("o PS sozinho não faz o ato de uma extensão")
         return vivos
 
 
