@@ -19,6 +19,7 @@ from pydualsense.enums import ConnectionType
 from pydualsense.pydualsense import DSAudio, DSBattery, DSLight, DSState, DSTrigger
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
+from hefesto_dualsense4unix.core.atraso_da_entrada import ATRASOS
 from hefesto_dualsense4unix.core.controller import (
     ControllerState,
     IController,
@@ -56,6 +57,7 @@ from hefesto_dualsense4unix.core.physical_report_reader import (
     CALIBRATION_FEATURE_SIZE,
     FIRMWARE_FEATURE_ID,
     FIRMWARE_FEATURE_SIZE,
+    uniq_do_hidraw,
 )
 from hefesto_dualsense4unix.core.relogio_da_conexao import ABERTO, RELOGIO, TENTATIVA_FALHOU
 from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
@@ -6106,6 +6108,17 @@ class _BuracoDaEntrada:
     vezes: int = 0
     pior_sec: float = 0.0
     pior_voltas: int = 0
+    uniq: str | None = None
+
+
+def _anotar_o_atraso(leitor: Any, conta: _BuracoDaEntrada, agora: float) -> None:
+    if getattr(leitor, "conType", None) != ConnectionType.BT:
+        return
+    if conta.uniq is None:
+        caminho = getattr(leitor, "_pinned_path", b"") or b""
+        conta.uniq = uniq_do_hidraw(os.fsdecode(caminho)) or ""
+    if conta.uniq:
+        ATRASOS.anotar(conta.uniq, agora)
 
 
 def _o_buraco_da_volta(leitor: Any, lidos: list[Any]) -> list[Any]:
@@ -6119,11 +6132,14 @@ def _o_buraco_da_volta(leitor: Any, lidos: list[Any]) -> list[Any]:
         conta.voltas += 1
         if conta.mudo_desde is None:
             conta.mudo_desde = agora
+        elif agora - conta.mudo_desde >= BURACO_DA_ENTRADA_PISO_SEC:
+            _anotar_o_atraso(leitor, conta, agora)
     elif conta.mudo_desde is not None:
         mudo_por = agora - conta.mudo_desde
         voltas, conta.voltas, conta.mudo_desde = conta.voltas, 0, None
         if mudo_por >= BURACO_DA_ENTRADA_PISO_SEC:
             conta.vezes += 1
+            _anotar_o_atraso(leitor, conta, agora)
             if mudo_por > conta.pior_sec:
                 conta.pior_sec, conta.pior_voltas = mudo_por, voltas
     if agora - conta.janela_em >= BURACO_DA_ENTRADA_JANELA_SEC:
