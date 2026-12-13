@@ -49,6 +49,15 @@ def test_a_pagina_que_nao_sai_diz_qual_foi(tmp_path: Path, monkeypatch: pytest.M
         gerar._rodar("modulo_que_nao_existe", tmp_path / "s")
 
 
+def test_a_pasta_de_onde_se_chama_nao_entra_no_caminho_dos_modulos(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "json.py").write_text("raise SystemExit('módulo plantado')\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(["", ".", os.environ.get("PYTHONPATH", "")]))
+    assert gerar._rodar("calibrar", tmp_path / "s").is_file()
+
+
 def test_toda_tecla_da_pagina_do_mapa_e_tecla_que_o_teclado_virtual_aceita() -> None:
     assert set(a13.CODIGO_DA_TECLA.values()) <= set(SUPPORTED_KEYS)
 
