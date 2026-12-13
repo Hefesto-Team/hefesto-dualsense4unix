@@ -75,6 +75,8 @@ def tirar(texto: str, trechos: list[tuple[int, int]]) -> str:
         else:
             saida += texto[pos:ini] + ("\n" if "\n" in texto[ini:fim] else " ")
             pos = fim
+    if pos == len(texto) and saida.endswith("\n\n"):
+        return saida.rstrip("\n") + "\n"
     return saida + texto[pos:]
 
 
