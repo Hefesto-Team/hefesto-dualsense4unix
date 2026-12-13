@@ -3101,6 +3101,17 @@ def _recolher_no_fio_do_gtk() -> None:
             gtk.main_iteration_do(False)
 
 
+def recolhe_a_pagina(abre: Callable[..., Any]) -> Callable[..., Any]:
+    @functools.wraps(abre)
+    def _abre_e_recolhe(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return abre(*args, **kwargs)
+        finally:
+            _recolher_no_fio_do_gtk()
+
+    return _abre_e_recolhe
+
+
 @pytest.hookimpl(wrapper=True, specname="pytest_runtest_teardown")
 def pytest_runtest_teardown_do_webkit(item: Any, nextitem: Any) -> Iterator[None]:
     try:
