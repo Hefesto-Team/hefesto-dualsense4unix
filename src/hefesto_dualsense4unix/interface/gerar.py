@@ -54,11 +54,13 @@ def vencidas(pasta: pathlib.Path = PASTA) -> bool:
 def _rodar(modulo: str, saida: pathlib.Path) -> pathlib.Path:
     saida.mkdir(exist_ok=True)
     raiz = str(AQUI.parents[1])
-    caminho = os.pathsep.join(p for p in (raiz, os.environ.get("PYTHONPATH", "")) if p)
+    herdado = os.environ.get("PYTHONPATH", "").split(os.pathsep)
+    caminho = os.pathsep.join([raiz, *(p for p in herdado if os.path.isabs(p))])
     feito = subprocess.run(
         [sys.executable, "-m", f"hefesto_dualsense4unix.interface.{modulo}"],
-        env={**os.environ, "PYTHONPATH": caminho, "PYTHONIOENCODING": "utf-8",
-             "PYTHONUTF8": "1", "HEFESTO_ENSAIO": str(saida)},
+        cwd=raiz,
+        env={**os.environ, "PYTHONPATH": caminho, "PYTHONSAFEPATH": "1", "PYTHONIOENCODING": "utf-8",
+             "PYTHONUTF8": "1", "HEFESTO_ENSAIO": str(saida.resolve())},
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     pagina = saida / PAGINAS[modulo]
     if feito.returncode != 0 or not pagina.is_file():
