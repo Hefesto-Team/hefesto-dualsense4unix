@@ -13,6 +13,8 @@ from hefesto_dualsense4unix.core.ds_output_report import (
     bt_crc32,
 )
 from hefesto_dualsense4unix.integrations import dualsense_bt_audio as bt
+from hefesto_dualsense4unix.integrations import microfone_filtrado
+from tests.unit import pactl_json_de_mentira as pj
 
 
 def _report_de_audio(quadro: bytes, *, seq: int = 0, crc_ok: bool = True) -> bytes:
@@ -519,6 +521,46 @@ def test_escrita_no_fifo_nunca_bloqueia(tmp_path) -> None:  # type: ignore[no-un
         src.parar()
     finally:
         os.close(leitor)
+
+
+CANAL_CRU = "hefesto_mic_aabbcc000001"
+O_FILTRO = microfone_filtrado.entrada_do_filtro(CANAL_CRU)
+
+
+def _servidor(*, voz: str | None, ouvem: tuple[tuple[str, bool], ...]):  # type: ignore[no-untyped-def]
+    def pactl(argv: list[str]) -> str:
+        if pj.e_lista_json(argv, "source-outputs"):
+            return pj.texto(*(
+                pj.fluxo(90 + i, 7, tipo="source", corked=pausado, props={"node.name": nome})
+                for i, (nome, pausado) in enumerate(ouvem)
+            ), pj.fluxo(99, 8, tipo="source", props={"node.name": "outra-fonte"}))
+        linhas = [f"7\t{CANAL_CRU}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING"]
+        if voz is not None:
+            nome = microfone_filtrado.nome_da_voz(CANAL_CRU)
+            linhas.append(f"9\t{nome}\tPipeWire\tfloat32le 1ch 48000Hz\t{voz}")
+        return "\n".join(linhas)
+
+    return pactl
+
+
+@pytest.mark.parametrize(("voz", "ouvem", "liga"), [
+    ("IDLE", ((O_FILTRO, False),), False),
+    ("SUSPENDED", ((O_FILTRO, False), ("jogo", True)), False),
+    ("RUNNING", ((O_FILTRO, False),), True),
+    ("IDLE", ((O_FILTRO, False), ("jogo", False)), True),
+    (None, (("jogo", False),), True),
+    ("IDLE", (), True),
+])
+def test_o_filtro_da_casa_sozinho_nao_liga_o_microfone_pelo_radio(
+    voz: str | None, ouvem: tuple[tuple[str, bool], ...], liga: bool
+) -> None:
+    source = bt.SourceVirtualPipeWire(
+        nome=CANAL_CRU, descricao="Teste", runner=_servidor(voz=voz, ouvem=ouvem))
+    source._module_id = "7"
+    ponte = bt.PonteMicBluetooth(
+        bt.NoDualSenseBT(caminho="/dev/null", uniq="aa:bb:cc:00:00:01", produto=0x0CE6),
+        source=source)
+    assert ponte._talvez_seguir_a_source(agora=10.0) is liga
 
 
 class _PonteFalsa:
