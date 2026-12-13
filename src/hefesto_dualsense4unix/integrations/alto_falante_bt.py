@@ -436,6 +436,24 @@ ARRANJO_035 = Arranjo(
 DEGRAU_COMBINADO = 0x36
 POS_TAG_CONTROLE_COMBINADO = 2
 LEN_ESTADO_COMBINADO = 63
+MENOR_DEGRAU_DA_HAPTICA = 0x33
+MENOR_DEGRAU_DO_SOM = 0x35
+PICO_INAUDIVEL = 33
+QUADROS_DA_CAUDA_DO_SOM = 24
+
+
+def degrau_que_cabe(bytes_dos_blocos: int, *, com_som: bool) -> int:
+    piso = MENOR_DEGRAU_DO_SOM if com_som else MENOR_DEGRAU_DA_HAPTICA
+    precisa = POS_TAG_CONTROLE_COMBINADO + bytes_dos_blocos + CRC_BYTES
+    return next(
+        degrau for degrau, tamanho in sorted(TAMANHO_DO_DEGRAU.items())
+        if degrau >= piso and tamanho >= precisa
+    )
+
+
+def pico_do_pcm(pcm: bytes) -> int:
+    amostras = memoryview(pcm[: len(pcm) & ~1]).cast("h")
+    return max(max(amostras), -min(amostras)) if len(amostras) else 0
 
 
 def montar_relatorio_combinado(
@@ -447,7 +465,6 @@ def montar_relatorio_combinado(
     quadro_de_som: bytes | None = None,
     tag_som: int = BLOCO_SPEAKER,
 ) -> bytes:
-    tamanho = TAMANHO_DO_DEGRAU[DEGRAU_COMBINADO]
     if len(controle) != BYTES_DO_CONTROLE_035:
         raise ValueError(
             f"o 0x11 tem {BYTES_DO_CONTROLE_035} B, veio com {len(controle)}"
@@ -462,10 +479,6 @@ def montar_relatorio_combinado(
         raise ValueError(
             f"quadro de {len(quadro_de_som)} B não cabe em {BYTES_POR_QUADRO_OPUS} B"
         )
-    pkt = bytearray(tamanho)
-    pkt[0] = DEGRAU_COMBINADO
-    pkt[1] = (int(seq) & 0x0F) << 4
-
     blocos: list[tuple[int, int, bytes]] = [
         (BLOCO_AUDIO_CONTROL, BYTES_DO_CONTROLE_035, controle)
     ]
@@ -475,6 +488,14 @@ def montar_relatorio_combinado(
         blocos.append((BLOCO_HAPTICS, BYTES_DO_BLOCO_HAPTICO, haptico))
     if quadro_de_som is not None:
         blocos.append((tag_som, BYTES_POR_QUADRO_OPUS, quadro_de_som))
+    degrau = degrau_que_cabe(
+        sum(2 + tamanho_do_bloco for _, tamanho_do_bloco, _ in blocos),
+        com_som=quadro_de_som is not None,
+    )
+    tamanho = TAMANHO_DO_DEGRAU[degrau]
+    pkt = bytearray(tamanho)
+    pkt[0] = degrau
+    pkt[1] = (int(seq) & 0x0F) << 4
     pos = POS_TAG_CONTROLE_COMBINADO
     for tag, tamanho_do_bloco, dados in blocos:
         pkt[pos] = tag_tlv(tag)
@@ -1315,7 +1336,7 @@ class BombaDeSomPeloRadio:
         self._frentes: list[bytes] = []
         self._separador = SeparadorDaFrente()
         self.so_com_sinal = bool(so_com_sinal)
-        self._som_com_sinal = False
+        self._cauda_do_som = 0
         self._haptica_com_sinal = False
         self._calado_desde: float | None = None
         self._escritor_do_relatorio = RelatorioCombinado()
@@ -1430,11 +1451,11 @@ class BombaDeSomPeloRadio:
     def _o_som_vai(self, pcm: bytes) -> bool:
         if not self.so_com_sinal:
             return True
-        if pcm.count(0) < len(pcm):
-            self._som_com_sinal = True
+        if pico_do_pcm(pcm) >= PICO_INAUDIVEL:
+            self._cauda_do_som = QUADROS_DA_CAUDA_DO_SOM
             return True
-        if self._som_com_sinal:
-            self._som_com_sinal = False
+        if self._cauda_do_som > 0:
+            self._cauda_do_som -= 1
             return True
         return False
 
