@@ -30,6 +30,7 @@ def _calar_o_laco(sub: Any, monkeypatch: pytest.MonkeyPatch) -> None:
 def ensaio(monkeypatch: pytest.MonkeyPatch) -> Pactl:
     pactl = Pactl(placas=(SINK_P1,))
     monkeypatch.setattr(af, "_rodar", pactl)
+    monkeypatch.setattr(af.CaixaQueSeparaNoCabo, "subir", lambda _caixa: False)
     return pactl
 
 
