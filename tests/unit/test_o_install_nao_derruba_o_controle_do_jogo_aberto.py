@@ -130,6 +130,69 @@ def test_a_pergunta_do_install_e_a_do_produto(tmp_path: Path, jogo: bool) -> Non
     assert feito.returncode == esperado, feito.stderr
 
 
+def _processo_do_proton(
+    raiz: Path, pid: int, comm: str, *, prefixo: str = "/compat/ferramenta",
+    descritores: tuple[str, ...] | None = ("/dev/null",), extra: bytes = b"",
+) -> None:
+    pasta = raiz / str(pid)
+    pasta.mkdir(parents=True)
+    (pasta / "comm").write_text(f"{comm}\n", encoding="utf-8")
+    (pasta / "cmdline").write_bytes(comm.encode() + b"\0")
+    (pasta / "stat").write_text(f"{pid} ({comm}) S 1 1", encoding="utf-8")
+    ambiente = f"{quem_o_jogo_le.ENV_DO_JOGO}={prefixo}\0".encode()
+    (pasta / "environ").write_bytes(ambiente + extra)
+    if descritores is None:
+        return
+    (pasta / "fd").mkdir()
+    for numero, alvo in enumerate(descritores):
+        (pasta / "fd" / str(numero)).symlink_to(alvo)
+
+
+def _ha_jogo(raiz: Path, tmp_path: Path) -> bool:
+    vazia = str(tmp_path / "sem-aparelho")
+    return quem_o_jogo_le.ha_jogo_aberto(str(raiz), vazia, vazia, meu_pid=1)
+
+
+def test_o_compilador_que_ficou_no_wine_nao_conta_como_jogo(tmp_path: Path) -> None:
+    raiz = tmp_path / "proc"
+    for pid, comm in enumerate(
+        ("wineserver", "services.exe", "winedevice.exe", "VBCSCompiler.ex"), start=4999990
+    ):
+        _processo_do_proton(raiz, pid, comm)
+    assert not _ha_jogo(raiz, tmp_path)
+
+
+@pytest.mark.parametrize("video", ["/dev/dri/renderD128", "/dev/nvidiactl"])
+def test_o_prefixo_que_usa_a_placa_de_video_conta_por_inteiro(tmp_path: Path, video: str) -> None:
+    raiz = tmp_path / "proc"
+    _processo_do_proton(raiz, 4999990, "winedevice.exe")
+    _processo_do_proton(raiz, 4999991, "Jogo.exe", descritores=("/dev/null", video))
+    _processo_do_proton(raiz, 4999992, "winedevice.exe", prefixo="/compat/outra-ferramenta")
+    assert _ha_jogo(raiz, tmp_path)
+    conta = {
+        pid: quem_o_jogo_le.conta_como_jogo(
+            "winedevice.exe", "winedevice.exe", pid=pid, meu_pid=1, raiz_proc=str(raiz))
+        for pid in (4999990, 4999992)
+    }
+    assert conta == {4999990: True, 4999992: False}
+
+
+@pytest.mark.parametrize("extra", [b"SteamGameId=1234\0", b"UMU_ID=umu-1234\0"])
+def test_o_jogo_que_ainda_nao_abriu_o_video_conta_pela_identidade(
+    tmp_path: Path, extra: bytes
+) -> None:
+    raiz = tmp_path / "proc"
+    _processo_do_proton(raiz, 4999990, "Jogo.exe", extra=extra)
+    _processo_do_proton(raiz, 4999991, "winedevice.exe")
+    assert _ha_jogo(raiz, tmp_path)
+
+
+def test_sem_poder_ler_os_descritores_o_prefixo_conta_como_jogo(tmp_path: Path) -> None:
+    raiz = tmp_path / "proc"
+    _processo_do_proton(raiz, 4999990, "Jogo.exe", descritores=None)
+    assert _ha_jogo(raiz, tmp_path)
+
+
 def _maquina_com_o_pad(tmp_path: Path, comm: str, cmdline: str, cgroup: str) -> list[str]:
     hid = tmp_path / "sys/class/hidraw/hidraw7/device"
     hid.mkdir(parents=True)
