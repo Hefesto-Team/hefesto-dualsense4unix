@@ -68,6 +68,8 @@ ASSINATURAS_DE_JOGO: tuple[str, ...] = (
     "LUTRIS_GAME_UUID",
 )
 
+APARELHOS_DE_VIDEO: tuple[str, ...] = ("/dev/dri/", "/dev/nvidia", "/dev/kfd")
+
 SERVIDORES_DE_TELA: frozenset[str] = frozenset({"Xwayland", "Xorg"})
 
 FUNCAO_DO_LEITOR: dict[str, str] = {
@@ -169,10 +171,61 @@ def _o_reaper_do_jogo(cmdline: str) -> bool:
     return bool(_STEAM_LAUNCH_RE.search(cmdline)) and not e_avaliador_do_install_script(cmdline)
 
 
+def _ambiente(raiz_proc: str, pid: int) -> dict[str, bytes]:
+    itens = _bruto(os.path.join(raiz_proc, str(pid), "environ")).split(b"\0")
+    pares = (item.partition(b"=") for item in itens)
+    return {chave.decode("utf-8", "replace"): valor for chave, _, valor in pares}
+
+
+def _assinaturas_em(ambiente: dict[str, bytes]) -> list[str]:
+    return [c for c in (*ASSINATURAS_DE_JOGO, *_declaradas()) if c in ambiente]
+
+
 def _assinatura_de_jogo(raiz_proc: str, pid: int) -> str | None:
-    ambiente = _bruto(os.path.join(raiz_proc, str(pid), "environ")).split(b"\0")
-    chaves = {item.partition(b"=")[0].decode("utf-8", "replace") for item in ambiente}
-    return next((c for c in (*ASSINATURAS_DE_JOGO, *_declaradas()) if c in chaves), None)
+    return next(iter(_assinaturas_em(_ambiente(raiz_proc, pid))), None)
+
+
+def _usa_o_video(raiz_proc: str, pid: int) -> bool:
+    pasta = os.path.join(raiz_proc, str(pid), "fd")
+    try:
+        descritores = os.listdir(pasta)
+    except OSError:
+        return os.path.isdir(os.path.dirname(pasta))
+    return any(
+        _alvo_do_link(os.path.join(pasta, d)).startswith(APARELHOS_DE_VIDEO) for d in descritores
+    )
+
+
+VALIDADE_DO_PREFIXO_S: float = 1.0
+_PREFIXOS_DE_FERRAMENTA: dict[tuple[str, bytes], tuple[float, bool]] = {}
+
+
+def _ferramenta_no_proton(raiz_proc: str, pid: int) -> bool:
+    ambiente = _ambiente(raiz_proc, pid)
+    if _assinaturas_em(ambiente) != [ENV_DO_JOGO]:
+        return False
+    chave = (raiz_proc, _MARCA_DO_JOGO + ambiente[ENV_DO_JOGO])
+    agora = time.monotonic()
+    guardado = _PREFIXOS_DE_FERRAMENTA.get(chave)
+    if guardado is None or agora - guardado[0] > VALIDADE_DO_PREFIXO_S:
+        _PREFIXOS_DE_FERRAMENTA.clear()
+        guardado = (agora, _prefixo_so_de_ferramenta(*chave))
+        _PREFIXOS_DE_FERRAMENTA[chave] = guardado
+    return guardado[1]
+
+
+def _prefixo_so_de_ferramenta(raiz_proc: str, marca: bytes) -> bool:
+    for vizinho in _pids_da_raiz(raiz_proc):
+        bruto = _bruto(os.path.join(raiz_proc, str(vizinho), "environ"))
+        if marca not in bruto.split(b"\0"):
+            continue
+        if (
+            _assinaturas_em(_ambiente(raiz_proc, vizinho)) != [ENV_DO_JOGO]
+            or _usa_o_video(raiz_proc, vizinho)
+            or _descende_do_reaper_do_jogo(raiz_proc, vizinho)
+        ):
+            return False
+    return True
 
 
 def _pai(raiz_proc: str, pid: int) -> int:
@@ -300,6 +353,8 @@ def por_que_conta(
         return False, "o avaliador do script de instalação da Steam"
     assinatura = _assinatura_de_jogo(raiz, pid)
     if assinatura is not None:
+        if _ferramenta_no_proton(raiz, pid):
+            return False, "ferramenta no Proton, sem vídeo"
         return True, f"{assinatura} no ambiente"
     if _descende_do_reaper_do_jogo(raiz, pid):
         return True, "descende do reaper do jogo"
