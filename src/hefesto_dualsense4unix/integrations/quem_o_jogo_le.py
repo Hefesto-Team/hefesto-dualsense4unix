@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import contextlib
+import functools
+import json
 import os
 import pathlib
 import re
@@ -70,7 +73,6 @@ SERVIDORES_DE_TELA: frozenset[str] = frozenset({"Xwayland", "Xorg"})
 FUNCAO_DO_LEITOR: dict[str, str] = {
     "heroic": "lançador",
     "lutris": "lançador",
-    "bottles": "lançador",
     "itch": "lançador",
     "chrome": "navegador",
     "chromium": "navegador",
@@ -255,7 +257,18 @@ def _funcao(nome: str, cmdline: str) -> str | None:
     for chave, funcao in FUNCAO_DO_LEITOR.items():
         if any(c == chave or c.startswith(chave + "-") for c in candidatos):
             return funcao
-    return None
+    return "lançador" if candidatos & _janelas_de_fabrica() else None
+
+
+@functools.lru_cache(maxsize=1)
+def _janelas_de_fabrica() -> frozenset[str]:
+    de_fabrica = pathlib.Path(__file__).resolve().parent.parent / "mods" / "de_fabrica"
+    nomes: set[str] = set()
+    for manifesto in de_fabrica.glob("*/hefesto-mod.json"):
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            bloco = json.loads(manifesto.read_text(encoding="utf-8"))["lancador"]
+            nomes.update(bloco.get("janelas_do_programa", ()))
+    return frozenset(nomes)
 
 
 def _unidade(raiz_proc: str, pid: int) -> str | None:

@@ -43,7 +43,7 @@ def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(pp, "steam_running", lambda: False)
     monkeypatch.setattr(pp, "steam_game_running", lambda: False)
     monkeypatch.setattr(censo, "heroic_aberto", lambda: False)
-    monkeypatch.setattr(censo, "bottles_aberto", lambda: False)
+    monkeypatch.setattr(censo, "programa_aberto", lambda comandos, proc=None: False)
     monkeypatch.setattr(censo, "lancadores_das_extensoes", lambda lugares=None: ())
     monkeypatch.setattr(jogos_locais, "pastas_de_atalhos",
                         lambda: [casa / ".local/share/applications", casa / "sistema/applications"])

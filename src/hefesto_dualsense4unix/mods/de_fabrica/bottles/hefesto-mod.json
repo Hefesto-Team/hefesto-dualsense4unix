@@ -1,0 +1,48 @@
+{
+  "id": "bottles",
+  "nome": "Bottles",
+  "versao": "1",
+  "api": ">=1,<3",
+  "licenca": "GPL-3.0-or-later",
+  "descricao": "O Bottles, que roda as garrafas pelo Proton fixado e não tem cartão próprio.",
+  "tipos": [
+    "lancador"
+  ],
+  "permissoes": [
+    "lancador"
+  ],
+  "lancador": {
+    "rotulo": "Bottles",
+    "ordem": 4,
+    "cartao": false,
+    "atalhos": [
+      "com.usebottles.bottles"
+    ],
+    "comandos": [
+      "bottles"
+    ],
+    "janelas_do_programa": [
+      "bottles",
+      "bottles-cli",
+      "com.usebottles.bottles"
+    ],
+    "fixador": {
+      "executar": [
+        "python3",
+        "-IB",
+        "fixador.py"
+      ],
+      "prazo_s": 10,
+      "fontes": [
+        ".var/app/com.usebottles.bottles/data/bottles/bottles",
+        ".var/app/com.usebottles.bottles/data/bottles/runners",
+        "$XDG_DATA_HOME/bottles/bottles",
+        "$XDG_DATA_HOME/bottles/runners"
+      ]
+    },
+    "proton_em": [
+      ".var/app/com.usebottles.bottles/data/bottles/runners",
+      "$XDG_DATA_HOME/bottles/runners"
+    ]
+  }
+}

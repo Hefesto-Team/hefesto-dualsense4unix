@@ -4113,6 +4113,7 @@ fi
 
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "instalar o vigia do vdf em ${HOME}/.config/systemd/user/hefesto-steam-input-guard.{path,timer,service} e habilitá-lo (repõe o que a Steam reescrever ao sair)"
+    _faria "  (com placa NVIDIA e shaders da Steam acima de 4 GB, desliga o pré-cache de shaders dela; o uninstall devolve)"
     if [[ "${KEEP_STEAM_INPUT}" -eq 1 ]]; then
         _faria "  (com --keep-steam-input, sem a linha que desliga o Steam Input: ele repõe só o atalho de inicialização e o Proton pinado)"
     fi
@@ -4126,6 +4127,7 @@ else
         "${USER_UNIT_DIR}/hefesto-steam-input-guard.timer" 2>/dev/null || _guard_ok=0
     SENTINELA_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/sentinela_do_wrapper.py"
     OPCOES_POR_JOGO_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/opcoes_por_jogo.py"
+    SHADERS_DA_STEAM_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/shaders_da_steam.py"
     _guard_linhas_que_saem=()
     if [[ "${NO_PROTON_PIN}" -eq 1 ]]; then
         _guard_linhas_que_saem=(-e '/^ExecStart=.*__PROTON_PIN__/d')
@@ -4142,6 +4144,7 @@ else
         "__PYTHON_DO_PINO__=$(_palavras_para_a_unit "${PYTHON_DO_PINO[@]}")" \
         "__PROTON_PIN__=$(_palavras_para_a_unit "${PROTON_PIN_PY}")" \
         "__OPCOES_POR_JOGO__=$(_palavras_para_a_unit "${OPCOES_POR_JOGO_PY}")" \
+        "__SHADERS_DA_STEAM__=$(_palavras_para_a_unit "${SHADERS_DA_STEAM_PY}")" \
         "__STEAM_VIVA__=$(_palavras_para_a_unit "${ROOT_DIR}/scripts/steam_viva.sh")" \
        && [[ -s "${_guard_tmp}" ]]; then
         install -Dm644 "${_guard_tmp}" "${USER_UNIT_DIR}/hefesto-steam-input-guard.service" \

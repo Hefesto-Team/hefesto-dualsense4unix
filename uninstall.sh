@@ -1839,6 +1839,16 @@ else
     log "proton_pin.py ausente ou sem python3 — pulei o destravamento do Proton pinado"
 fi
 
+SHADERS_DA_STEAM_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/shaders_da_steam.py"
+if [[ -f "${SHADERS_DA_STEAM_PY}" ]] && command -v python3 >/dev/null 2>&1; then
+    _sh_rc=0
+    python3 "${SHADERS_DA_STEAM_PY}" --devolver || _sh_rc=$?
+    if [[ "${_sh_rc}" -ne 0 ]]; then
+        log "  o pré-cache de shaders da Steam não voltou: feche a Steam e rode: python3 ${SHADERS_DA_STEAM_PY} --devolver"
+        _pendencias_da_steam+=("python3 ${SHADERS_DA_STEAM_PY} --devolver")
+    fi
+fi
+
 _cfg_do_xdg="${XDG_CONFIG_HOME:-${HOME}/.config}"
 _dados_do_xdg="${XDG_DATA_HOME:-${HOME}/.local/share}"
 _cache_do_xdg="${XDG_CACHE_HOME:-${HOME}/.cache}"

@@ -854,7 +854,30 @@ O ambiente traz `HEFESTO_PROTON_NOME` (o nome da versão, `GE-Proton11-7-x86_64`
 dele, quando está instalado na Steam) e `HEFESTO_PROTON_TARBALL` (o tarball conferido, no cache). O fixador
 imprime `{"fixados": N, "fora": [{"nome": …, "porque": …}]}`: `fixados` conta as escolhas reescritas, e cada
 item de `fora` é um jogo que ele não fixou, que a aba Lançadores mostra no cartão do lançador com o porquê.
+O `porque` é um texto curto ou uma das razões que o Hefesto já sabe dizer: `pelo_wine`, `ainda_nao`, `ilegivel`,
+`sem_o_pino` e `aberto`. Com uma delas, o item sem `nome` vale para o lançador inteiro.
 Sem fixador, os jogos que o leitor diz noutro Proton aparecem ali como fora do Proton fixado.
+
+#### O fixador de fábrica
+
+O lançador de fábrica (`mods/de_fabrica/<id>`) pode trazer o `fixador.py` ao lado do manifesto. Ele vem no pacote, e o
+Hefesto o roda sem a caixa e sem o «sim». Dois campos do bloco `lancador` só valem ali:
+
+- `cartao`: `false` deixa o lançador sem cartão na aba Lançadores; o que ele não fixou sai na linha «Outros», com o
+  `rotulo`;
+- `proton_em` (exigido com o `fixador`): quais das `fontes` são pastas em que o lançador procura o Proton. As outras
+  `fontes` dizem se ele tem jogo aqui, e sem nenhuma delas no disco o fixador não roda.
+
+O ambiente ganha `HEFESTO_FIXADOR` e `HEFESTO_PROTON_EM`. O segundo é um objeto JSON que liga cada pasta do `proton_em`,
+pelo caminho absoluto, à pasta do Proton que vale ali, ou ao texto vazio quando não há. O primeiro diz o que fazer:
+
+- `fixar`: escreve a configuração, com a cópia de antes;
+- `medir`: não escreve nada e diz o que está fora;
+- `aberto`: o programa está aberto (um processo deste lar com o nome de um dos `comandos`); não escreve nada e diz
+  `aberto`.
+
+Antes de fixar, o Hefesto pede um `medir` e lê o `proton_em` da resposta, a lista das pastas que têm jogo pelo Proton.
+Só nelas ele extrai o Proton conferido do cache, e nunca numa pasta que o manifesto não declarou.
 
 ### O configurador no manifesto
 

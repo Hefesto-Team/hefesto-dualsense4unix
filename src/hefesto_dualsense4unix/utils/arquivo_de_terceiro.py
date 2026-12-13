@@ -17,6 +17,7 @@ FAMILIAS = (
     "hefesto-launch",
     "hefesto-opcoes",
     "hefesto-proton",
+    "hefesto-shaders",
     "hefesto-tabela",
     "steam-input",
     "steam-input-fora-da-lista",

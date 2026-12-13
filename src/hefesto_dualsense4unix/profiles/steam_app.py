@@ -10,7 +10,6 @@ _WC_CLIENTE_STEAM = frozenset({"steam", "steamwebhelper"})
 JANELAS_DAS_EXTENSOES_SEM_O_CAMPO = frozenset(
     {
         "lutris", "net.lutris.lutris",
-        "bottles", "com.usebottles.bottles",
         "itch", "io.itch.itch", "minigalaxy", "rare",
     }
 )

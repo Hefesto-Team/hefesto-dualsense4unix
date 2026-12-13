@@ -82,7 +82,29 @@ def test_os_de_fabrica_declaram_a_janela_do_programa() -> None:
         codigo=Path("/nao/existe"), dados=Path("/nao/existe"),  # (noqa-acento)
         registro=Path("/nao/existe/mods.json"), estado=Path("/nao/existe/e.json")))
     assert {"steam", "steamwebhelper", "com.valvesoftware.steam", "heroic",
-            "com.heroicgameslauncher.hgl"} <= declarado.janelas_do_programa
+            "com.heroicgameslauncher.hgl", "bottles", "com.usebottles.bottles",
+            } <= declarado.janelas_do_programa
+
+
+def test_o_lancador_sem_cartao_mora_so_na_pasta_de_fabrica() -> None:
+    pacote = RAIZ / "src" / "hefesto_dualsense4unix"
+    nomes = {f.bloco.chave for f in censo.SEM_CARTAO}
+    assert "bottles" in nomes
+    achados = [f"{arquivo.relative_to(pacote)}: {nome}" for arquivo in sorted(pacote.rglob("*.py"))
+               if not arquivo.is_relative_to(censo.PASTA_DE_FABRICA)
+               for nome in nomes if nome in arquivo.read_text(encoding="utf-8").casefold()]
+    assert not achados, "o nome do lançador voltou ao núcleo"
+
+
+@pytest.mark.parametrize(("argv", "funcao"), [
+    (["/usr/bin/bottles"], "lançador"), (["python3", "/app/bin/bottles"], "lançador"),
+    (["/usr/bin/bottles-cli", "run"], "lançador"), (["/opt/jogo/frasco"], None)])
+def test_o_programa_do_lancador_de_fabrica_nao_conta_como_jogo(
+        argv: list[str], funcao: str | None) -> None:
+    from hefesto_dualsense4unix.integrations import jogos_locais
+
+    assert quem_o_jogo_le._funcao(Path(argv[0]).name, " ".join(argv)) == funcao
+    assert jogos_locais._e_atalho_para_outro_programa(" ".join(argv)) is (funcao is not None)
 
 
 def test_sem_a_pasta_de_fabrica_o_censo_segue_importavel(tmp_path: Path) -> None:
