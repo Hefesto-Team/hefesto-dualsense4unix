@@ -67,6 +67,13 @@ if ! command -v hcitool >/dev/null 2>&1; then
     exit 0
 fi
 
+if [[ -n "${DEVPATH:-}" && -z "${HEFESTO_FORA_DO_UDEV:-}" ]] && command -v systemd-run >/dev/null 2>&1; then
+    if systemd-run --quiet --collect --no-block --setenv=HEFESTO_FORA_DO_UDEV=1 \
+        /bin/bash "$(readlink -f -- "${BASH_SOURCE[0]}")" "${MAC}" "${NOMES_PRO[0]}" >/dev/null 2>&1; then
+        exit 0
+    fi
+fi
+
 for _ in 1 2 3; do
     if hcitool lp "${MAC}" RSWITCH >/dev/null 2>&1; then
         _registrar "no-sniff aplicado na borda de conexão de ${MAC}"
