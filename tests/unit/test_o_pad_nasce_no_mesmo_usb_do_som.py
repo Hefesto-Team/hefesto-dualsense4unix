@@ -592,6 +592,19 @@ IDENTIDADE = "aa:bb:cc:00:00:11"
 INTERFACE_DO_GADGET = "/devices/platform/vhci_hcd.0/usb3/3-1/3-1:1.0"
 
 
+def _aparelho(numero: int) -> str:
+    return f"aa:bb:cc:00:00:1{numero}"
+
+
+def _interface(porta: int) -> str:
+    return f"/devices/platform/vhci_hcd.0/usb3/3-{porta}/3-{porta}:1.0"
+
+
+def _o_no_do_serial(serial: str) -> tuple[str, str]:
+    porta = int(serial.removeprefix(pad_usb.SERIAL_PREFIXO).split("-")[0])
+    return f"hidraw{porta}", _interface(porta)
+
+
 class ClienteDeMentira:
     def __init__(self, atraso_s: float = 0.0) -> None:
         self.desmontados: list[str] = []
@@ -961,6 +974,76 @@ class TestOPadEmUsbNaoQuebraOResto:
         assert ensaio.ug._GADGETS_ESTACIONADOS.quantos() == 0
         assert ensaio.clientes[0].desmontados == ["hefesto-pad-0"]
         assert pad_usb.interface_do_aparelho(IDENTIDADE) is None
+
+    def _os_pads_do_jogo(
+        self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, lugares: tuple[int, ...]
+    ) -> dict[int, Any]:
+        monkeypatch.setattr(ensaio.ug, "_GADGET_VARRE_S", 3600.0)
+        monkeypatch.setattr(ensaio.ug, "HIDRAW_DO_GADGET", _o_no_do_serial)
+        monkeypatch.setattr(ensaio.ug, "_enderecos_no_kernel", lambda: frozenset())
+        ensaio.jogo_aberto = True
+        ensaio.aparelho_presente = True
+        pads = {n: ensaio.pad(player=n, identity=_aparelho(n)) for n in lugares}
+        for pad in pads.values():
+            assert pad.start()
+            assert ensaio.esperar(lambda pad=pad: pad.is_bound)
+        return pads
+
+    def test_quem_assume_o_lugar_com_o_jogo_aberto_fica_com_o_gadget_do_lugar(
+        self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        pads = self._os_pads_do_jogo(ensaio, monkeypatch, (1, 2, 3, 4))
+        mac_do_4 = pads[4].mac
+        serial_do_4 = ensaio.pedidos[3][0]
+        pads[4].stop()
+        pads[1].ancorar_no_aparelho(_aparelho(4))
+        novo = ensaio.pad(player=4, identity=_aparelho(1))
+        try:
+            assert novo.start()
+            assert len(ensaio.pedidos) == 4, "a troca de número pediu um quinto gadget"
+            assert novo._gadget is not None and novo._gadget.serial == serial_do_4
+            assert novo.is_bound
+            assert novo.mac == mac_do_4
+            assert ensaio.guardadas[0x09][1:7] == ensaio.ug._mac_to_report_bytes(mac_do_4)
+            assert ensaio.ug.o_pad_do_aparelho_nasceu(_aparelho(1), 4) is False
+            assert [c.desmontados for c in ensaio.clientes] == [[], [], [], []]
+            assert pad_usb.interface_do_aparelho(_aparelho(1)) == _interface(4)
+            assert pad_usb.interface_do_aparelho(_aparelho(4)) == _interface(1)
+        finally:
+            novo.stop()
+            for n in (1, 2, 3):
+                pads[n].stop()
+
+    def test_dois_que_trocam_de_lugar_trocam_de_gadget_sem_derrubar_nenhum(
+        self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        pads = self._os_pads_do_jogo(ensaio, monkeypatch, (2, 3))
+        macs = {n: pad.mac for n, pad in pads.items()}
+        for pad in pads.values():
+            pad.stop()
+        novos = {}
+        try:
+            for lugar, dono in ((2, 3), (3, 2)):
+                novos[lugar] = ensaio.pad(player=lugar, identity=_aparelho(dono))
+                assert novos[lugar].start()
+                ensaio.ug.o_pad_do_aparelho_nasceu(_aparelho(dono), lugar)
+            assert len(ensaio.pedidos) == 2, "a troca pediu gadget novo com o jogo aberto"
+            assert {n: pad.mac for n, pad in novos.items()} == macs
+            assert [c.desmontados for c in ensaio.clientes] == [[], []]
+            assert ensaio.ug._GADGETS_ESTACIONADOS.quantos() == 0
+        finally:
+            for pad in novos.values():
+                pad.stop()
+
+    def test_o_pad_que_nasce_fora_do_gadget_derruba_o_do_lugar_dele(
+        self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        pads = self._os_pads_do_jogo(ensaio, monkeypatch, (2, 3))
+        for pad in pads.values():
+            pad.stop()
+        assert ensaio.ug.o_pad_do_aparelho_nasceu(_aparelho(2), 3) is True
+        assert [c.desmontados for c in ensaio.clientes] == [[], ["hefesto-pad-1"]]
+        assert ensaio.ug._GADGETS_ESTACIONADOS.quantos() == 1
 
     def test_o_gadget_que_cai_com_o_jogo_aberto_volta_ao_uhid(
         self, ensaio: EnsaioDoGadget
