@@ -37,6 +37,9 @@ Tudo em `src/hefesto_dualsense4unix/`:
 Fora de `src/`: `install.sh` e `packaging/` instalam, `assets/` guarda o que vai para o sistema (udev, systemd, módulos do
 kernel), `docs/usage/` é de quem usa e `docs/protocol/` é o protocolo dos controles.
 
+Um quinto do repositório não ajuda a entender o projeto; deixe fora da leitura (o `.ignore` já diz isso às buscas): `interface/paginas/` (sai dos `abaNN.py`),
+`assets/dkms/`, `assets/*-backport/`, `tests/fixtures/`, `locale/`, `po/` e os `.svg`.
+
 ## Antes do pull request
 
 ```bash

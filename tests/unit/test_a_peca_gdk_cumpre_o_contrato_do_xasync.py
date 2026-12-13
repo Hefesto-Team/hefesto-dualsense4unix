@@ -158,3 +158,17 @@ def test_a_cura_da_saida_do_dungeons_ii_morde_no_wine(
                             "--mordida", mordida])
     saida = capsys.readouterr().out
     assert feito == 0, f"com a mordida {mordida} a prova devia reprovar:\n{saida}"
+
+
+def test_o_wine_do_ensaio_nasce_sem_enxergar_os_controles(tmp_path: Path) -> None:
+    dito = tmp_path / "dito"
+    for nome in ("wine", "wineserver"):
+        falso = tmp_path / nome
+        falso.write_text(f'#!/bin/sh\necho "$WINEDLLOVERRIDES" >> "{dito}"\n', encoding="utf-8")
+        falso.chmod(0o755)
+    _ensaio().preparar_prefixo(tmp_path / "wine", tmp_path / "pfx")
+    pedidos = dito.read_text(encoding="utf-8").split()
+    assert pedidos, "o Wine de mentira não foi chamado"
+    for pedido in pedidos:
+        desligados = next(p for p in pedido.split(";") if p.endswith("="))
+        assert "winebus.sys" in desligados[:-1].split(","), pedido

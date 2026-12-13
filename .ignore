@@ -2,3 +2,6 @@ src/hefesto_dualsense4unix/interface/paginas/
 assets/dkms/
 locale/
 po/
+tests/fixtures/
+assets/*-backport/
+*.svg

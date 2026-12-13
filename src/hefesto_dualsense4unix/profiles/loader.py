@@ -1365,10 +1365,6 @@ class ResultadoDaSemeadura:
     criados: tuple[str, ...] = ()
     avisos_da_loja: tuple[tuple[str, str, tuple[str, ...]], ...] = ()
 
-    def por_desfecho(self, desfecho: str) -> tuple[PerfilSemeado, ...]:
-        return tuple(linha for linha in self.linhas if linha.desfecho == desfecho)
-
-
 _ultima_varredura_de_jogos: float | None = None
 _assinatura_da_biblioteca_vista: tuple[object, ...] | None = None
 _mudanca_pendente: tuple[tuple[object, ...], float] | None = None

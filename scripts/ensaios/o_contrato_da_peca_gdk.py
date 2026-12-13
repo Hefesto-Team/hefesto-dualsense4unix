@@ -122,7 +122,7 @@ def preparar_prefixo(wine: Path, prefixo: Path) -> None:
     if (prefixo / "system.reg").exists():
         return
     env = ambiente_wine(prefixo)
-    env["WINEDLLOVERRIDES"] = "mscoree,mshtml,winemenubuilder.exe="
+    env["WINEDLLOVERRIDES"] = "mscoree,mshtml,winebus.sys,winemenubuilder.exe="
     subprocess.run([str(wine), "wineboot", "-i"], env=env, check=False, timeout=300,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run([str(wine.with_name("wineserver")), "-w"], env=env, check=False, timeout=120)
@@ -155,7 +155,7 @@ def rodar(wine: Path, prefixo: Path, trabalho: Path, saida: Path, mordida: str |
     shutil.copy2(saida / "sonda-gdk.exe", jogo / "sonda-gdk.exe")
     shutil.copy2(trabalho / "forjada.dll", jogo / "xgameruntime.dll")
     env = ambiente_wine(prefixo)
-    env["WINEDLLOVERRIDES"] = "xgameruntime=b;mscoree,mshtml,winemenubuilder.exe="
+    env["WINEDLLOVERRIDES"] = "xgameruntime=b;mscoree,mshtml,winebus.sys,winemenubuilder.exe="
     if mordida != "dllpath":
         env["WINEDLLPATH"] = str(pasta)
     proc = subprocess.run([str(wine), "sonda-gdk.exe"], cwd=jogo, env=env, check=False, timeout=180,

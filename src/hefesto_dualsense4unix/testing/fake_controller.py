@@ -3,7 +3,6 @@ from __future__ import annotations
 import gzip
 import json
 import threading
-from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
@@ -57,9 +56,6 @@ class FakeController(IController):
         self.mic_led_history: list[bool] = []
         self._next_buttons: frozenset[str] = frozenset()
         self.mic_btn_pressed: bool = False
-
-    def set_buttons(self, names: Iterable[str]) -> None:
-        self._next_buttons = frozenset(names)
 
     def connect(self) -> None:
         with self._tomada:

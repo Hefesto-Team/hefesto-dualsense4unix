@@ -5,6 +5,8 @@ ENV{HID_UNIQ}=="e0:f6:b5:*", GOTO="hefesto_nosniff_aplica"
 ENV{HID_UNIQ}=="E0:F6:B5:*", GOTO="hefesto_nosniff_aplica"
 
 ENV{HID_UNIQ}!="??:??:??:??:??:??", GOTO="hefesto_nosniff_fim"
+ENV{HID_ID}=="0005:0000054C:00000CE6", GOTO="hefesto_nosniff_aplica"
+ENV{HID_ID}=="0005:0000054C:00000DF2", GOTO="hefesto_nosniff_aplica"
 ENV{HID_NAME}!="*[Pp]ro [Cc]ontroller*", GOTO="hefesto_nosniff_fim"
 
 LABEL="hefesto_nosniff_aplica"

@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from hefesto_dualsense4unix.core.atraso_da_entrada import ATRASOS
 from hefesto_dualsense4unix.daemon.passos_do_laco import PassosDoLaco
 from hefesto_dualsense4unix.integrations import diario_do_radio as diario
 from hefesto_dualsense4unix.integrations.alto_falante_bt import TETO_DE_CEDER_S
@@ -74,6 +75,10 @@ FILA_PARADA = "fila parada"
 FILA_ANDOU = "fila voltou a andar"
 PAUSADA_PELO_SINAL = "pausada pelo sinal"
 VOLTOU_DO_SINAL = "voltou do sinal"
+PAUSADA_PELA_ENTRADA = "pausada pela entrada"
+VOLTOU_DA_ENTRADA = "voltou da entrada"
+
+ENTRADA_EM_DIA_SOLTA_A_PAUSA_S = 2.0
 
 MOTIVO_DO_REINICIO = "o daemon reiniciou"
 
@@ -188,6 +193,7 @@ class Vaga:
     hz: float | None = None
     _cedendo_pela_fila: bool = False
     longe: bool = False
+    atrasada: bool = False
     no_degrau: bool = False
     derrubar: bool = False
     subiu_em: float | None = None
@@ -197,8 +203,12 @@ class Vaga:
     _dono: Any = field(default=None, repr=False)
 
     @property
+    def pausada(self) -> bool:
+        return self.longe or self.atrasada
+
+    @property
     def cedendo(self) -> bool:
-        return self._cedendo_pela_fila or self.longe
+        return self._cedendo_pela_fila or self.pausada
 
     @cedendo.setter
     def cedendo(self, valor: bool) -> None:
@@ -330,8 +340,11 @@ class GovernadorDoRadio:
         nomear: Callable[[str], str] | None = None,
         ler_o_diario: Callable[[], Iterable[dict[str, Any]]] | None = None,
         controles_no_radio: Callable[[], Iterable[str]] | None = None,
+        ultimo_atraso: Callable[[str], float | None] = ATRASOS.ultimo,
     ) -> None:
         self._medidor = medidor
+        self._ultimo_atraso = ultimo_atraso
+        self._atrasados: set[str] = set()
         self._controles_no_radio = controles_no_radio
         self._no_radio: frozenset[str] | None = None
         self.n_max = int(n_max)
@@ -713,8 +726,9 @@ class GovernadorDoRadio:
         pausa = self._pausas.get(_chave(uniq))
         if pausa is not None and pausa.pausada:
             vaga.longe = True
+        vaga.atrasada = self._a_entrada_atrasa(uniq, agora)
         estado = self._estados.get(adaptador)
-        if estado is not None and estado.cedendo and not vaga.longe:
+        if estado is not None and estado.cedendo and not vaga.pausada:
             vaga.cedendo = True
         self._vagas.append(vaga)
         return vaga
@@ -899,6 +913,7 @@ class GovernadorDoRadio:
             self._recolher(agora)
             acordar = self._quem_a_medida_acorda(agora)
             self._o_sinal_protege_o_botao(agora, bordas)
+            self._a_entrada_protege_o_botao(agora, bordas)
             por_adaptador: dict[str, list[Vaga]] = {}
             for vaga in self._vagas:
                 if vaga.adaptador and vaga.subiu_em is not None:
@@ -1005,6 +1020,40 @@ class GovernadorDoRadio:
                 },
             ))
 
+    def _a_entrada_atrasa(self, uniq: str, agora: float) -> bool:
+        ultimo = self._ultimo_atraso(uniq)
+        return ultimo is not None and agora - ultimo < ENTRADA_EM_DIA_SOLTA_A_PAUSA_S
+
+    def _a_entrada_protege_o_botao(
+        self, agora: float, bordas: list[tuple[str, dict[str, Any]]]
+    ) -> None:
+        por_controle: dict[str, list[Vaga]] = {}
+        for vaga in self._vagas:
+            if vaga.subiu_em is not None:
+                por_controle.setdefault(_chave(vaga.uniq), []).append(vaga)
+        self._atrasados &= set(por_controle)
+        for chave, vagas in por_controle.items():
+            atrasa = self._a_entrada_atrasa(vagas[0].uniq, agora)
+            for vaga in vagas:
+                vaga.atrasada = atrasa
+                if atrasa:
+                    vaga.cedendo = False
+            if atrasa == (chave in self._atrasados):
+                continue
+            (self._atrasados.add if atrasa else self._atrasados.discard)(chave)
+            bordas.append((
+                PAUSADA_PELA_ENTRADA if atrasa else VOLTOU_DA_ENTRADA,
+                {
+                    "por_que": (
+                        "os botões do controle chegam atrasados"
+                        if atrasa else "os botões do controle chegam em dia"
+                    ),
+                    "adaptador": vagas[0].adaptador or None,
+                    "controle": vagas[0].uniq,
+                    "tipos": sorted({v.tipo for v in vagas}),
+                },
+            ))
+
     def _medir(
         self,
         estado: _Estado,
@@ -1076,7 +1125,7 @@ class GovernadorDoRadio:
         com_escrita = janela.com_escrita
         na_vez = [
             v for v in vagas
-            if not v.longe and (v._cedendo_pela_fila or any(v is e for e in com_escrita))
+            if not v.pausada and (v._cedendo_pela_fila or any(v is e for e in com_escrita))
         ]
         por_ponte = max(estado.por_ponte or 0.0, janela.por_ponte_na_janela)
         cabem = int(janela.no_ar / por_ponte) if por_ponte > 0 else 0
@@ -1092,7 +1141,7 @@ class GovernadorDoRadio:
         if cabem <= 0 or not na_vez:
             estado.inteiro = True
             for vaga in vagas:
-                vaga.cedendo = not vaga.longe
+                vaga.cedendo = not vaga.pausada
                 vaga.no_degrau = False
             return
         estado.inteiro = False
@@ -1357,6 +1406,7 @@ __all__ = [
     "MOTIVO_DO_REINICIO",
     "MOTIVO_PARADO",
     "MOTIVO_SEM_MEDIDA",
+    "PAUSADA_PELA_ENTRADA",
     "PAUSADA_PELO_SINAL",
     "PERIODO_S",
     "POR_QUE_NAO_HA_VAGA",
@@ -1369,6 +1419,7 @@ __all__ = [
     "TIPO_VIBRACAO",
     "VALIDADE_DO_PEDIDO_S",
     "VOLTOU_A_ESCREVER",
+    "VOLTOU_DA_ENTRADA",
     "VOLTOU_DO_SINAL",
     "GovernadorDoRadio",
     "Recusa",

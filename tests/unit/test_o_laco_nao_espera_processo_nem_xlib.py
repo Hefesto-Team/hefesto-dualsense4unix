@@ -1,13 +1,14 @@
 from __future__ import annotations
 
+import faulthandler
 import asyncio
-import io
 import json
 import os
 import threading
 import time
 from collections.abc import Awaitable
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -176,20 +177,36 @@ def _a_funcao_que_prende_o_laco() -> None:
     time.sleep(0.45)
 
 
-async def test_a_parada_vai_ao_diario_com_a_hora_e_a_pilha_do_laco() -> None:
+def _o_fio_que_espera_ao_lado(soltar: threading.Event) -> None:
+    soltar.wait(5)
+
+
+async def test_a_parada_vai_ao_diario_com_a_hora_e_a_pilha_do_laco(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sem_a_trava: list[object] = []
+    monkeypatch.setattr(
+        faulthandler, "dump_traceback_later", lambda *a, **_k: sem_a_trava.append(a))
+    soltar = threading.Event()
+    ao_lado = threading.Thread(target=_o_fio_que_espera_ao_lado, args=(soltar,), daemon=True)
+    ao_lado.start()
     avisos: list[tuple[str, dict[str, Any]]] = []
-    saida = io.StringIO()
-    vigia = VigiaDoLaco(
-        limite_s=0.2, passo_s=0.02, avisar=lambda evento, **c: avisos.append((evento, c)),
-        saida=saida,
-    )
-    vigia.ligar()
-    try:
-        await asyncio.sleep(0.1)
-        _a_funcao_que_prende_o_laco()
-        await asyncio.sleep(0.15)
-    finally:
-        vigia.desligar()
+    arquivo = tmp_path / "pilhas"
+    with arquivo.open("a", encoding="utf-8") as saida:
+        vigia = VigiaDoLaco(
+            limite_s=0.2, passo_s=0.02, avisar=lambda evento, **c: avisos.append((evento, c)),
+            saida=saida,
+        )
+        vigia.ligar()
+        try:
+            await asyncio.sleep(0.1)
+            _a_funcao_que_prende_o_laco()
+            await asyncio.sleep(0.15)
+        finally:
+            vigia.desligar()
+            soltar.set()
+            ao_lado.join(2)
+    escrito = arquivo.read_text(encoding="utf-8")
 
     paradas = [c for evento, c in avisos if evento == "laco_parado"]
     assert len(paradas) == 1, avisos
@@ -197,8 +214,10 @@ async def test_a_parada_vai_ao_diario_com_a_hora_e_a_pilha_do_laco() -> None:
     assert datetime.fromisoformat(parada["hora"]).tzinfo is not None, parada
     assert "_a_funcao_que_prende_o_laco" in parada["onde"], parada
     assert parada["pilha"] and "_a_funcao_que_prende_o_laco" in parada["pilha"][0], parada
-    assert f"# o laço parou às {parada['hora']}" in saida.getvalue(), saida.getvalue()
-    assert "_a_funcao_que_prende_o_laco" in saida.getvalue()
+    assert f"# o laço parou às {parada['hora']}" in escrito, escrito
+    assert "_a_funcao_que_prende_o_laco" in escrito
+    assert "in _o_fio_que_espera_ao_lado" in escrito, escrito
+    assert not sem_a_trava, "a foto dos fios fora da trava do interpretador derruba o serviço"
 
 
 def _fsync_do_disco_cheio(fd: int) -> None:

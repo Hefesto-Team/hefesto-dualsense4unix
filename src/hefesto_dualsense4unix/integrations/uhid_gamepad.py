@@ -3284,10 +3284,6 @@ class _DescidaAoBroker:
         em_voo = [self._em_voo] if self._em_voo is not None else []
         return em_voo + self._no_stop + list(self._fila)
 
-    def em_voo_de(self, dono: object) -> bool:
-        with self._trava:
-            return self._em_voo is not None and self._em_voo[0] is dono
-
     def terminar(self, dono: object) -> None:
         with self._trava:
             self._trava.wait_for(lambda: not self._prometeu(dono), _DESCIDA_ESPERA_S)

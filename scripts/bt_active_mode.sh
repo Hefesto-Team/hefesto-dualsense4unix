@@ -141,6 +141,23 @@ _e_pro_genuino() {
     return 1
 }
 
+_elo_sem_sniff() {
+    local politica
+    politica="$(hcitool lp "$1" 2>/dev/null || true)"
+    [[ "${politica}" == *"policy settings"* && "${politica}" != *SNIFF* ]]
+}
+
+_e_dualsense() {
+    local mac="${1^^}" caminho modalias=""
+    if _bluez_de_pe; then
+        caminho="$(busctl tree org.bluez --list 2>/dev/null \
+            | grep -oE "/org/bluez/hci[0-9]+/dev_${mac//:/_}$" | head -1 || true)"
+        [[ -n "${caminho}" ]] && modalias="$(busctl get-property org.bluez "${caminho}" \
+            org.bluez.Device1 Modalias 2>/dev/null || true)"
+    fi
+    [[ "${modalias^^}" == *V054CP0CE6* || "${modalias^^}" == *V054CP0DF2* ]]
+}
+
 _prop_adaptador() {
     { busctl get-property org.bluez "/org/bluez/$1" org.bluez.Adapter1 "$2" --json=short 2>/dev/null | sed -nE 's/^.*"data":"(.*)"\}$/\1/p' | grep . \
         || busctl get-property org.bluez "/org/bluez/$1" org.bluez.Adapter1 "$2" 2>/dev/null | sed -E 's/^s "?//; s/"?$//'; } | grep -v '\\' || true
@@ -427,13 +444,21 @@ fi
 
 while read -r MAC; do
     [[ -z "${MAC}" ]] && continue
-    _e_pro_genuino "${MAC}" "$(_nome_do_controle "${MAC}")" || continue
+    QUAL="Pro genuíno"
+    if _e_dualsense "${MAC}"; then
+        QUAL="DualSense"
+    elif ! _e_pro_genuino "${MAC}" "$(_nome_do_controle "${MAC}")"; then
+        continue
+    fi
+    if command -v hcitool >/dev/null 2>&1 && _elo_sem_sniff "${MAC}"; then
+        continue
+    fi
     if ! command -v hcitool >/dev/null 2>&1; then
-        log "Pro genuíno ${MAC} conectado e NÃO consegui tirá-lo do SNIFF: o 'hcitool' foi depreciado pelo BlueZ e não está nesta máquina (pacote bluez-deprecated / bluez-deprecated-tools), e a mgmt API não escreve link policy. Ele vai cair sob carga até isso ser resolvido"
+        log "${QUAL} ${MAC} conectado e NÃO consegui tirá-lo do SNIFF: o 'hcitool' foi depreciado pelo BlueZ e não está nesta máquina (pacote bluez-deprecated / bluez-deprecated-tools), e a mgmt API não escreve link policy. Ele vai cair sob carga até isso ser resolvido"
         continue
     fi
     hcitool lp "${MAC}" RSWITCH >/dev/null 2>&1 \
-        && log "link policy de ${MAC} -> RSWITCH (sem SNIFF; Pro genuíno)" || true
+        && log "link policy de ${MAC} -> RSWITCH (sem SNIFF; ${QUAL})" || true
 done <<<"$(_macs_conectados)"
 
 exit 0

@@ -37,7 +37,7 @@ def _relogio(passo: float = 0.01) -> Any:
     return _agora
 
 
-_TAMANHO_DO_0X36 = af.TAMANHO_DO_DEGRAU[af.DEGRAU_COMBINADO]
+_TAMANHO_DO_SOM = af.TAMANHO_DO_DEGRAU[0x35]
 
 
 class TestOContadorDaVoltaEhOQueOFirmwareExige:
@@ -63,7 +63,7 @@ class TestALeituraCurtaEhContadaNuncaEngolida:
 
         bomba = af.BombaDeSomPeloRadio(fonte=_fonte)
         report = bomba.um_report()
-        assert report is not None and len(report) == _TAMANHO_DO_0X36
+        assert report is not None and len(report) == _TAMANHO_DO_SOM
         assert bomba.contagem.pcm_curto == 1
         assert bomba.contagem.pcm_lido == 1000
         assert bomba.um_report() is None, "fonte seca tem de parar o laço, não travar"
@@ -106,7 +106,7 @@ class TestAEscritaRecusadaEhContadaNaoEhCrash:
         contagem = bomba.rodar(segundos=1.0, agora=_relogio())
         assert contagem.escritas_aceitas_pelo_kernel == 2
         assert contagem.escritas_recusadas == 1
-        assert contagem.bytes_escritos == 2 * _TAMANHO_DO_0X36
+        assert contagem.bytes_escritos == 2 * _TAMANHO_DO_SOM
 
 
 class TestONomeDoNumeroEhARessalva:
@@ -167,6 +167,26 @@ class TestOGravadorNaoCaiNaFontePadrao:
         )
 
 
+    @pytest.mark.parametrize("pipewire", [True, False])
+    def test_o_gravador_da_ponte_nunca_troca_a_fonte_que_sumiu_pela_saida_padrao(
+        self, monkeypatch: pytest.MonkeyPatch, pipewire: bool
+    ) -> None:
+        monkeypatch.setattr(af.shutil, "which", lambda nome: f"/usr/bin/{nome}")
+        monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda: pipewire)
+        monkeypatch.setattr(af, "serial_do_no", lambda _no: 41)
+        pedidos: list[list[str]] = []
+
+        def _lancar(argv: list[str]) -> None:
+            pedidos.append(argv)
+            raise OSError("o ensaio só quer o pedido")
+
+        af.fonte_do_monitor_do_no("hefesto_som_0000ab", uniq="aa:bb:cc:00:00:01", abrir=_lancar)
+        [argv] = pedidos
+        assert argv[0] == ("pw-record" if pipewire else "parec")
+        pedido = " ".join(argv).replace("--property=", "").split()
+        assert {"node.dont-fallback=true", "node.dont-reconnect=true"} <= set(pedido)
+
+
 class TestORitmoImpedeAInundacao:
     def test_cada_quadro_tem_prazo_e_o_prazo_nao_deriva(self) -> None:
         agora = {"t": 0.0}
@@ -210,14 +230,14 @@ class TestORitmoImpedeAInundacao:
 
 
 class TestABombaNaoEscolheOArranjo:
-    def test_a_bomba_nao_aceita_arranjo_e_escreve_o_combinado(self) -> None:
+    def test_a_bomba_nao_aceita_arranjo_e_escreve_o_que_cabe(self) -> None:
         with pytest.raises(TypeError):
             af.BombaDeSomPeloRadio(  # type: ignore[call-arg]
                 arranjo=af.ARRANJO_DS5DONGLE, fonte=_fonte_infinita()
             )
         report = af.BombaDeSomPeloRadio(fonte=_fonte_infinita()).um_report() or b""
-        assert report[:1] == bytes((af.DEGRAU_COMBINADO,))
-        assert len(report) == _TAMANHO_DO_0X36
+        assert report[:1] == bytes((0x35,))
+        assert len(report) == _TAMANHO_DO_SOM
 
     def test_os_dois_continuam_registrados_sem_escolha(self) -> None:
         assert {a.nome for a in af.ARRANJOS} == {"ds5dongle", "senshi"}

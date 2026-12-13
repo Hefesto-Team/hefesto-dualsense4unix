@@ -158,3 +158,75 @@ def test_o_laco_de_producao_do_leitor_chama_a_conta(monkeypatch: pytest.MonkeyPa
     assert linhas, "o laço do leitor não chamou a conta do buraco"
     assert linhas[0]["transporte"] == "usb"
     assert linhas[0]["pior_ms"] >= 500
+
+
+@pytest.mark.parametrize(("nome", "con"), TRANSPORTES, ids=[t[0] for t in TRANSPORTES])
+def test_a_linha_diz_se_o_controle_calou_ou_se_o_computador_perdeu(
+    monkeypatch: pytest.MonkeyPatch, nome: str, con: Any,
+) -> None:
+    chegou = iter((1000, 1000, 0xFFFFFFFF, 239))
+    monkeypatch.setattr(
+        bp, "pulso_do_radio",
+        lambda _no, com_sinal=False: bp.Pulso(None, -33) if com_sinal else bp.Pulso(next(chegou)))
+    mesa = _Mesa(monkeypatch, con)
+    mesa.calar(0.30, 75)
+    mesa.passar(bp.BURACO_DA_ENTRADA_JANELA_SEC)
+    mesa.calar(0.30, 75)
+    mesa.passar(bp.BURACO_DA_ENTRADA_JANELA_SEC)
+    ditos = [(x["no_adaptador_no_pior"], x["sinal"]) for x in mesa.linhas()]
+    esperado = [(0, -33), (240, -33)] if con == bp.ConnectionType.BT else [(None, None)] * 2
+    assert ditos == esperado, ditos
+
+
+def _tomada_de_mentira(resposta: bytes) -> type:
+    class _Tomada:
+        def __init__(self, *_a: Any) -> None: ...
+        def __enter__(self) -> Any:
+            return self
+        def __exit__(self, *_a: Any) -> None: ...
+        def fileno(self) -> int:
+            return -1
+        def bind(self, _a: Any) -> None: ...
+        def setsockopt(self, *_a: Any) -> None: ...
+        def settimeout(self, _s: float) -> None: ...
+        def send(self, _d: bytes) -> None: ...
+        def recv(self, _n: int) -> bytes:
+            if not resposta:
+                raise TimeoutError
+            return resposta
+    return _Tomada
+
+
+@pytest.mark.parametrize(("resposta", "sinal"), [
+    (bytes.fromhex("040e0701051400") + b"\x02\x00" + b"\xdf", -33),
+    (bytes.fromhex("040e0701051402") + b"\x02\x00" + b"\x00", None),
+    (b"", None),
+])
+def test_o_pulso_sai_do_adaptador_em_que_o_controle_esta(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, resposta: bytes, sinal: int | None,
+) -> None:
+    from hefesto_dualsense4unix.core import pulso_do_radio as pr
+
+    ficha = tmp_path / "hidraw" / "hidraw7" / "device"
+    ficha.mkdir(parents=True)
+    (ficha / "uevent").write_text(
+        "HID_PHYS=aa:bb:cc:00:00:02\nHID_UNIQ=02:fe:00:00:00:09\n", encoding="utf-8")
+    for nome in ("hci0", "hci1", "hci1:2"):
+        (tmp_path / "bluetooth" / nome).mkdir(parents=True)
+    monkeypatch.setattr(pr, "_RAIZ_HIDRAW", str(tmp_path / "hidraw"))
+    monkeypatch.setattr(pr, "_RAIZ_BLUETOOTH", str(tmp_path / "bluetooth"))
+
+    def _ioctl(_fd: int, pedido: int, ficha: bytearray) -> int:
+        if pedido == pr._HCIGETDEVINFO:
+            indice = ficha[0]
+            ficha[10:16] = bytes.fromhex("aabbcc00000" + str(indice + 1))[::-1]
+            pr.struct.pack_into("<I", ficha, 72, 500 + indice)
+        else:
+            assert bytes(ficha[:6]) == bytes.fromhex("02fe00000009")[::-1]
+        return 0
+
+    monkeypatch.setattr(pr.fcntl, "ioctl", _ioctl)
+    monkeypatch.setattr(pr.socket, "socket", _tomada_de_mentira(resposta))
+    assert pr.pulso_do_radio("/dev/hidraw7", com_sinal=True) == pr.Pulso(501, sinal)
+    assert pr.pulso_do_radio("/dev/hidraw7") == pr.Pulso(501, None)
+    assert pr.pulso_do_radio("/dev/hidraw8") == pr.SEM_PULSO

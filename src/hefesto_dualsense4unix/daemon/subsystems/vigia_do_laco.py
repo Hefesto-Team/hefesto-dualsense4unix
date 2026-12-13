@@ -247,19 +247,11 @@ class VigiaDoLaco:
         with contextlib.suppress(OSError, ValueError):
             if os.fstat(velho.fileno()).st_size < TETO_DAS_PILHAS_BYTES:
                 return
-            faulthandler.cancel_dump_traceback_later()
             caminho = Path(velho.name)
             os.replace(caminho, caminho.with_name(caminho.name + ".1"))
             self._pilhas = caminho.open("a", encoding="utf-8")
             self._saida = self._pilhas
             velho.close()
-
-
-    def _armar(self) -> None:
-        with contextlib.suppress(Exception):
-            faulthandler.cancel_dump_traceback_later()
-            faulthandler.dump_traceback_later(
-                self.limite_s, repeat=False, file=self._saida or sys.stderr)
 
 
     async def _bater(self) -> None:
@@ -268,10 +260,7 @@ class VigiaDoLaco:
             intervalo = agora - self._batida
             if intervalo > self.volta_s:
                 self._voltas.append((self._batida, agora))
-            if intervalo > self.limite_s:
-                self._girar_as_pilhas()
             self._batida = agora
-            self._armar()
             await asyncio.sleep(self.passo_s)
 
 
@@ -298,6 +287,7 @@ class VigiaDoLaco:
         if self._laco is not None and self._fio_do_laco is not None:
             tarefa, onde = quem_prende(self._laco, self._fio_do_laco)
             pilha = pilha_do_fio(self._fio_do_laco)
+        self._girar_as_pilhas()
         saida = self._saida
         if saida is not None:
             with contextlib.suppress(OSError, ValueError):
@@ -305,6 +295,7 @@ class VigiaDoLaco:
                     [f"# o laço parou às {hora} pid={os.getpid()} tarefa={tarefa}\n"]
                     + [f"#   {linha}\n" for linha in pilha])))
                 saida.flush()
+                faulthandler.dump_traceback(file=saida, all_threads=True)
         self._avisar("laco_parado", segundos=round(idade, 1), hora=hora, tarefa=tarefa,
                      onde=onde, pilha=pilha)
 
@@ -401,7 +392,6 @@ class VigiaDoLaco:
             self._numeros = runtime_dir(ensure=True) / ARQUIVO_DOS_NUMEROS
         self._batida = self._relogio()
         self._ultimo_tique = self._batida
-        self._armar()
         self._tarefa = self._laco.create_task(self._bater(), name="vigia_do_laco")
         self._fio = threading.Thread(target=self._olhar_sempre, name="hefesto-vigia-do-laco",
                                      daemon=True)
@@ -413,8 +403,6 @@ class VigiaDoLaco:
         if _ativo is self:
             _ativo = None
         self._parar.set()
-        with contextlib.suppress(Exception):
-            faulthandler.cancel_dump_traceback_later()
         if self._tarefa is not None:
             self._tarefa.cancel()
         if self._fio is not None and self._fio is not threading.current_thread():
