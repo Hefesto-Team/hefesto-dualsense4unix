@@ -196,7 +196,7 @@ def preparar_prefixo(wine: Path, prefixo: Path) -> None:
     if (prefixo / "system.reg").exists():
         return
     env = ambiente_wine(prefixo)
-    env["WINEDLLOVERRIDES"] = "mscoree,mshtml,winemenubuilder.exe="
+    env["WINEDLLOVERRIDES"] = "mscoree,mshtml,winebus.sys,winemenubuilder.exe="
     subprocess.run([str(wine), "wineboot", "-i"], env=env, check=False, timeout=300,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run([str(wine.with_name("wineserver")), "-w"], env=env, check=False, timeout=120)
@@ -245,7 +245,7 @@ def rodar(
         arquivo.write_bytes(b"")
         arquivo.with_name(arquivo.name + ".entrada").write_bytes(entrada)
     env = ambiente_wine(prefixo)
-    env["WINEDLLOVERRIDES"] = "xgameruntime=b;gameinput=n,b;mscoree,mshtml,winemenubuilder.exe="
+    env["WINEDLLOVERRIDES"] = "xgameruntime=b;gameinput=n,b;mscoree,mshtml,winebus.sys,winemenubuilder.exe="
     env["WINEDLLPATH"] = str(pasta)
     env["HEFESTO_GAMEINPUT_DUBLE_DE_TESTE"] = (
         f"{caminho_dos(usb)};{caminho_dos(bt)}" if com_aparelhos
