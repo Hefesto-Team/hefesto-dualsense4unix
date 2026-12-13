@@ -750,7 +750,8 @@ def _doctor_so_com_o_install(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(cmd_doctor, "_avisar_ausente", lambda *_a: None)
     monkeypatch.setattr(cmd_doctor, "_daemon_checks", _sem_daemon)
     for bloco in ("_print_storm_block", "_print_bloco_perfis", "_print_bloco_contratos",
-                  "_print_bloco_proton_fixado", "_print_bloco_entrada"):
+                  "_print_bloco_proton_fixado", "_print_bloco_entrada", "_print_bloco_janela_nativa", "_print_bloco_extensoes", "_print_bloco_steam_em_caixa",
+                  "_print_bloco_receitas"):
         monkeypatch.setattr(cmd_doctor, bloco, lambda: 0)
     monkeypatch.setattr(cmd_doctor.console, "print", lambda texto="", **_k: impressos.append(texto))
     return impressos

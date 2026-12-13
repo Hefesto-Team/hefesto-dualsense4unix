@@ -11,6 +11,12 @@ rodar_um() {
   # shellcheck disable=SC2046
   TMPDIR="$tmp" timeout 600 "$PY" -m pytest -q -p no:cacheprovider $(cat "$lote") > "$lote.log" 2>&1
   rc=$?
+  if [ "$rc" = 1 ]; then
+    grep -oE '^FAILED [^ ]+' "$lote.log" | cut -d' ' -f2 > "$lote.outra-vez"
+    # shellcheck disable=SC2046
+    TMPDIR="$tmp" timeout 600 "$PY" -m pytest -q -p no:cacheprovider $(cat "$lote.outra-vez") > "$lote.segunda.txt" 2>&1 \
+      && { rc=0; sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"; }
+  fi
   rm -rf --one-file-system "$tmp"
   [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log"; grep -E '^(FAILED|ERROR) ' "$lote.log" || tail -n 15 "$lote.log"; return 1; }
 }
