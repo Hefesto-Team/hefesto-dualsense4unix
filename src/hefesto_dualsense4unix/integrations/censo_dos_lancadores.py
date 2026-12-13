@@ -1510,6 +1510,12 @@ RAZOES_DO_FIXADOR = {"aberto": PORQUE_ABERTO, "ainda_nao": PORQUE_AINDA_NAO,
                      "sem_o_pino": PORQUE_SEM_O_PINO}
 
 
+def _nome_que_se_mostra(valor: object) -> str:
+    if not isinstance(valor, str):
+        return ""
+    return "".join(c if c.isprintable() else " " for c in valor)[:200].strip()
+
+
 def _fora_do_fixador(fixador: FixadorPorProcesso, bruto: object) -> tuple[ForaDoPino, ...]:
     if not isinstance(bruto, list):
         return ()
@@ -1517,10 +1523,10 @@ def _fora_do_fixador(fixador: FixadorPorProcesso, bruto: object) -> tuple[ForaDo
     for linha in bruto[:JOGOS_MAXIMOS_DO_LEITOR]:
         if not isinstance(linha, dict):
             continue
-        nome = _texto_curto(linha.get("nome"), 200)
+        nome = _nome_que_se_mostra(linha.get("nome"))
         porque = _texto_curto(linha.get("porque"), 200)
         razao = RAZOES_DO_FIXADOR.get(porque, "").format(nome=fixador.rotulo)
-        if nome or razao:
+        if nome or (razao and not linha.get("nome")):
             fora.append(ForaDoPino(fixador.modificacao, nome,
                                    razao or porque or PORQUE_O_FIXADOR_FALHOU))
     return tuple(fora)
