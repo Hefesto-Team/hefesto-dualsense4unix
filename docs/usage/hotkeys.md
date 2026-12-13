@@ -20,6 +20,7 @@ Hefesto na frente.
 | PS + L3 | livre: nada de fábrica; a aba Navegação lhe dá uma ação |
 | PS + Options | pausa e devolve o mouse e o teclado do controle |
 | PS, segurado sozinho por 2 segundos e solto | pausa e devolve o mouse e o teclado do controle, com uma mão só |
+| o botão de «Ligar e desligar com» de uma extensão | liga e desliga a extensão, em qualquer controle, sem o aperto chegar ao jogo |
 | PS + Triângulo | trava ou destrava a navegação dos controles na janela do Hefesto, com a janela na frente |
 | PS + Triângulo | trava ou destrava a navegação dos controles na janela do Hefesto, com a janela na frente; com a janela atrás, os dois botões seguem para o jogo |
 | PS, sozinho | abre a Steam, ou a traz para a frente se já estiver aberta |
@@ -94,6 +95,25 @@ nada. Soltar antes dos 2 segundos, ou apertar outro botão com o PS já apertado
 nada; o toque curto no PS segue abrindo a Steam. O controle que acabou de ligar com o PS
 apertado não pausa nada até o PS ser solto. Nos modos Nativo e Steam Input o gesto fica
 calado.
+
+## O atalho de uma extensão
+
+A extensão com a linha «Ligar e desligar com» (o Auto-clique, por exemplo) liga e desliga pelo
+botão gravado ali, em qualquer um dos quatro controles, pelo cabo ou pelo Bluetooth, e o aperto
+não chega ao jogo. No «Aperto longo», o atalho age com o botão ainda segurado, quando passa o
+«Segurar conta após» do perfil; soltar antes disso entrega ao jogo um toque, um instante
+depois. No «Aperto curto», o atalho age ao soltar, e o botão fica só para ele. Outro botão
+apertado no mesmo aperto (também um que já estava segurado, solto e apertado de novo) cancela
+o atalho, e o botão segue ao jogo; o controle que acabou de ligar com o botão
+apertado não o dispara até soltá-lo.
+
+No PS, só o aperto longo vale, e o PS segue ao jogo como em todo gesto dele (os outros botões
+do gesto é que se calam). O atalho age entre 0,7 e 1,5 segundo: no maior entre o
+«Segurar conta após» e o toque que abre a Steam, e nunca a menos de meio segundo da pausa de
+emergência. O toque curto segue abrindo a Steam. Segurar o PS até a pausa faz os dois, o atalho
+primeiro e a pausa ao soltar, e a extensão termina desligada; segurado por 5 segundos ou mais,
+a pausa não vem, e a extensão termina desligada do mesmo jeito. Nos modos Nativo e Steam Input
+o atalho fica calado.
 
 A tabela dos botões no computador, da aba Navegação, vence o `ps_button_action`:
 com uma ação escolhida ali para o PS, essa ação é a do toque no PS, e o campo só vale

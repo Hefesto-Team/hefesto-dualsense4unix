@@ -1,0 +1,26 @@
+From 0de968d4f2de1d78e3d7db239ff28970c9387a14 Mon Sep 17 00:00:00 2001
+From: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
+Date: Sat, 7 Nov 2026 16:52:01 -0500
+Subject: [PATCH] shared/gatt-server: Fix return value of handler registration
+
+gatt_server_register_att_handlers returns bool but returned NULL when
+registering the Execute Write handler failed.
+
+Fixes: b3e2fa94 ("shared/gatt-server: Implement "Execute Write" request.")
+---
+ src/shared/gatt-server.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/shared/gatt-server.c b/src/shared/gatt-server.c
+index 4a6bdb467..4ec4a5999 100644
+--- a/src/shared/gatt-server.c
++++ b/src/shared/gatt-server.c
+@@ -1653,7 +1653,7 @@ static bool gatt_server_register_att_handlers(struct bt_gatt_server *server)
+ 						BT_ATT_OP_EXEC_WRITE_REQ,
+ 						exec_write_cb, server, NULL);
+ 	if (!server->exec_write_id)
+-		return NULL;
++		return false;
+ 
+ 	/* Signed Write Command */
+ 	server->signed_write_cmd_id = bt_att_register(server->att,

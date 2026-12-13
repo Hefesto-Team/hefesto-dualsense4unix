@@ -286,7 +286,7 @@ plataforma.porta.modo_aba,dualsense,Porta das extensões — ler em que seções
 plataforma.porta.jogo_memoria,dualsense,Porta das extensões — ler os valores do jogo que a receita declara (`jogo.memoria`),,parcial,parcial
 plataforma.porta.jogo_tela,dualsense,"Porta das extensões — ler o dano, o clarão, o escuro e o tremor da tela do jogo (`jogo.tela`)",,parcial,parcial
 plataforma.porta.jogo_estilo,dualsense,Porta das extensões — ler o estilo do jogo aberto (`jogo.estilo`),,parcial,parcial
-plataforma.porta.sistema_som,dualsense,"Porta das extensões — ler o volume do som do computador, sem o áudio (`sistema.som`)",,não,não
+plataforma.porta.sistema_som,dualsense,"Porta das extensões — ler o volume do som do computador, sem o áudio (`sistema.som`)",,parcial,parcial
 plataforma.porta.escrever_luz,dualsense,Porta das extensões — escrever a cor da luz de um controle (`escrever:luz`),,parcial,parcial
 plataforma.porta.escrever_vibracao,dualsense,Porta das extensões — escrever a vibração de um controle (`escrever:vibracao`),,parcial,parcial
 plataforma.porta.escrever_gatilho,dualsense,Porta das extensões — escrever a resistência dos gatilhos (`escrever:gatilho`),,parcial,parcial

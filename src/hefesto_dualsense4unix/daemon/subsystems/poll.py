@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
 
 from hefesto_dualsense4unix.integrations.bluez_dbus import observar_o_gesto_da_vaga
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -121,7 +121,7 @@ def botoes_de_cada_controle(
                 if leitura is not None and _o_passivo_foi_lido(entradas, uniq):
                     lidos.add(uniq)
     maos.lidos = frozenset(lidos)
-    return maos
+    return _maos_com_os_acionadores(daemon, maos)
 
 
 class EntradasDoControle(NamedTuple):
@@ -160,7 +160,7 @@ def entradas_de_cada_controle(daemon: object) -> dict[str, EntradasDoControle]:
             maos[uniq] = PARADO
         else:
             maos[uniq] = _entradas_passivas(entradas, uniq)
-    return maos
+    return _entradas_com_os_acionadores(daemon, maos)
 
 
 def gatilhos_de_cada_controle(
@@ -351,6 +351,62 @@ def _o_proximo_da_fila(daemon: object) -> str | None:
         return None
 
 
+_Estado = TypeVar("_Estado")
+
+
+def com_os_acionadores_nas_maos(
+    daemon: object, botoes: frozenset[str], state: _Estado
+) -> tuple[frozenset[str], _Estado]:
+    import contextlib
+    from dataclasses import replace
+    from typing import Any, cast
+
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+        acionadores_nas_maos,
+        primary_identity,
+    )
+
+    extra = acionadores_nas_maos(daemon, primary_identity(cast(Any, daemon)))
+    if not extra:
+        return botoes, state
+    antes = (getattr(state, "l2_raw", 0), getattr(state, "r2_raw", 0))
+    gatilhos = _gatilhos_com(extra, *antes)
+    if gatilhos != antes:
+        with contextlib.suppress(TypeError):
+            state = cast(_Estado, replace(cast(Any, state), l2_raw=gatilhos[0], r2_raw=gatilhos[1]))
+    return frozenset(botoes) | extra, state
+
+
+def _gatilhos_com(extra: frozenset[str], l2: int, r2: int) -> tuple[int, int]:
+    from hefesto_dualsense4unix.core.remapeamento_de_botao import FORCA_CHEIA, GATILHOS
+
+    return (FORCA_CHEIA if GATILHOS["l2"] in extra else l2,
+            FORCA_CHEIA if GATILHOS["r2"] in extra else r2)
+
+
+def _maos_com_os_acionadores(daemon: object, maos: MaosDosControles) -> MaosDosControles:
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import acionadores_nas_maos
+
+    for uniq, botoes in list(maos.items()):
+        extra = acionadores_nas_maos(daemon, uniq) if uniq else frozenset()
+        if extra:
+            maos[uniq] = botoes | extra
+    return maos
+
+
+def _entradas_com_os_acionadores(
+    daemon: object, maos: dict[str, EntradasDoControle]
+) -> dict[str, EntradasDoControle]:
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import acionadores_nas_maos
+
+    for uniq, entrada in list(maos.items()):
+        extra = acionadores_nas_maos(daemon, uniq)
+        if extra:
+            l2, r2 = _gatilhos_com(extra, entrada.l2, entrada.r2)
+            maos[uniq] = entrada._replace(botoes=entrada.botoes | extra, l2=l2, r2=r2)
+    return maos
+
+
 __all__ = [
     "BATTERY_DEBOUNCE_SEC",
     "BATTERY_DELTA_THRESHOLD_PCT",
@@ -359,6 +415,7 @@ __all__ = [
     "BatteryDebouncer",
     "EntradasDoControle",
     "botoes_de_cada_controle",
+    "com_os_acionadores_nas_maos",
     "entradas_de_cada_controle",
     "evdev_buttons_once",
     "gatilhos_de_cada_controle",

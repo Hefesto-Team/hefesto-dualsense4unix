@@ -1,1 +1,1 @@
-KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="hefesto", TAG+="uaccess"
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess"

@@ -118,6 +118,32 @@ class Vivo(NamedTuple):
     acesos: frozenset[str] = frozenset()
     clima: tuple[int, ...] = ()
     limiar: int | None = None
+    mao: str = ""
+    apertados: frozenset[str] = frozenset()
+
+
+def _peca_do_botao() -> dict[str, str]:
+    from hefesto_dualsense4unix.core.nomes_dos_botoes import PECA_DO_BOTAO
+
+    return PECA_DO_BOTAO
+
+
+@functools.lru_cache(maxsize=1)
+def lados_da_mao() -> dict[str, frozenset[str]]:
+    from hefesto_dualsense4unix.core import acessivel
+
+    peca = _peca_do_botao()
+    direita = {peca[d] for d, e in acessivel._PARES if d != e}
+    esquerda = {peca[e] for d, e in acessivel._PARES if d != e}
+    return {acessivel.DIREITA: frozenset(direita - esquerda),
+            acessivel.ESQUERDA: frozenset(esquerda - direita)}
+
+
+def esmaecidas(vivo: Vivo) -> frozenset[str]:
+    lados = lados_da_mao()
+    if vivo.mao not in lados:
+        return frozenset()
+    return frozenset().union(*(p for m, p in lados.items() if m != vivo.mao))
 
 
 COR_SEM_PLASTICO = "var(--comment)"
@@ -178,12 +204,13 @@ def nome_do_controle(jogador: int | None, cor: str, posicao: int) -> str:
 
 
 def vivo_de(estado: Mapping[str, Any] | None, escolhido: int | None,
-            clima: Sequence[int] = ()) -> Vivo:
+            clima: Sequence[int] = (), mao: str = "") -> Vivo:
     estado = estado or {}
     bruto = estado.get("ao_vivo")
     ao: Mapping[str, Any] = bruto if isinstance(bruto, Mapping) else {}
-    controles = []
+    controles, apertados = [], []
     for n, c in enumerate(x for x in ao.get("controles") or () if isinstance(x, Mapping)):
+        apertados.append(c.get("apertados") or ())
         jogador = _inteiro(c.get("jogador"))
         cor = str(c.get("cor") or "")
         colorway = colorway_do_nome(cor)
@@ -199,8 +226,11 @@ def vivo_de(estado: Mapping[str, Any] | None, escolhido: int | None,
         no_desenho = e.get("todos") is True or (posicao is not None and posicao == escolhido)
         if ha is not None and ha <= ACESO_POR_MS and no_desenho:
             acesos.add(str(e["canal"]))
+    peca = _peca_do_botao()
+    pecas = frozenset(peca[b] for b in (apertados[escolhido] if escolhido is not None else ())
+                      if isinstance(b, str) and b in peca) if mao else frozenset()
     return Vivo(tuple(controles), escolhido, frozenset(acesos),
-                tuple(int(v) for v in clima), _inteiro(estado.get("limiar")))
+                tuple(int(v) for v in clima), _inteiro(estado.get("limiar")), mao, pecas)
 
 
 def lugar_html(vivo: Vivo) -> str:
@@ -208,8 +238,23 @@ def lugar_html(vivo: Vivo) -> str:
     variaveis, claros, defs = pintura_do_modelo(atual.colorway if atual else "")
     acesos = " ".join(sorted(vivo.acesos))
     estilo = f' style="{html.escape(variaveis)}"' if variaveis else ""
+    mao = (f' data-mao="{html.escape(vivo.mao)}" data-apertados="{" ".join(sorted(vivo.apertados))}"'
+           f' data-esmaecidas="{" ".join(sorted(esmaecidas(vivo)))}"' if vivo.mao else "")
     return (f'{defs}<div class="cv-lugar"{estilo} data-acesos="{acesos}" '
-            f'data-claros="{" ".join(claros)}"></div>')
+            f'data-claros="{" ".join(claros)}"{mao}></div>')
+
+
+def peca_do_botao(botao: str) -> str:
+    return _peca_do_botao().get(botao, "")
+
+
+def lugar_da_escolha_html(colorway: str, mao: str, outro_lado_aceso: bool, anel: str) -> str:
+    variaveis, claros, defs = pintura_do_modelo(colorway)
+    outras = "" if outro_lado_aceso else " ".join(sorted(esmaecidas(Vivo(mao=mao))))
+    estilo = f' style="{html.escape(variaveis)}"' if variaveis else ""
+    return (f'{defs}<div class="cv-lugar" data-cv="botoes"{estilo} data-acesos="" '
+            f'data-claros="{" ".join(claros)}" data-esmaecidas="{outras}" '
+            f'data-anel="{html.escape(anel)}"></div>')
 
 
 def clima_html(pontos: Sequence[int], limiar: int | None, maximo: int = 10) -> str:
@@ -257,6 +302,9 @@ CSS = """#mod-janela .cv-defs { position:absolute;width:0;height:0;overflow:hidd
 #mod-janela svg.cv-ds.foco [data-canal]:not(.oculta) { opacity:.3 }
 #mod-janela svg.cv-ds.foco [data-canal].em-foco { opacity:1 !important }
 #mod-janela svg.cv-ds.calado { opacity:.45 }
+#mod-janela svg.cv-ds .cv-apertado :is(.peca, rect, circle, path, ellipse) { fill:var(--pink) !important;stroke:var(--pink) !important }
+#mod-janela svg.cv-ds .cv-outro-lado { opacity:.3 }
+#mod-janela svg.cv-ds .cv-anel :is(.peca, rect, circle, path, ellipse) { stroke:var(--cyan) !important;stroke-width:2.5px !important }
 #mod-janela svg.cv-ds.calado .cv-aceso { animation:none }
 @keyframes cv-pulsa { 50% { opacity:.5 } }
 @media (prefers-reduced-motion:reduce) { #mod-janela svg.cv-ds .cv-aceso { animation:none } }
@@ -276,14 +324,18 @@ CSS = """#mod-janela .cv-defs { position:absolute;width:0;height:0;overflow:hidd
 """
 
 JS = r"""(function(){
-  var ds = null;
+  var dss = {}, ds = null;
   function vestir(){
-    var lugar = document.querySelector('#mod-janela .cv-lugar');
-    if (!lugar) return;
+    document.querySelectorAll('#mod-janela .cv-lugar').forEach(vestir_um);
+    ds = dss.agora || null;
+  }
+  function vestir_um(lugar){
+    var chave = lugar.getAttribute('data-cv') || 'agora';
+    var ds = dss[chave];
     if (!ds){
       var molde = document.getElementById('cv-molde');
       if (!molde || !molde.content.firstElementChild) return;
-      ds = molde.content.firstElementChild.cloneNode(true);
+      ds = dss[chave] = molde.content.firstElementChild.cloneNode(true);
     }
     if (ds.parentNode !== lugar) lugar.appendChild(ds);
     var claros = (lugar.getAttribute('data-claros') || '').split(' ');
@@ -294,6 +346,15 @@ JS = r"""(function(){
     var acesos = (lugar.getAttribute('data-acesos') || '').split(' ');
     ds.querySelectorAll('[data-canal]').forEach(function(g){
       g.classList.toggle('cv-aceso', acesos.indexOf(g.getAttribute('data-canal')) >= 0);
+    });
+    var apertados = (lugar.getAttribute('data-apertados') || '').split(' ');
+    var outras = (lugar.getAttribute('data-esmaecidas') || '').split(' ');
+    var anel = lugar.getAttribute('data-anel') || '';
+    ds.querySelectorAll('[id^="mp-"]').forEach(function(g){
+      var peca = g.id.replace(/^mp-(glifo-)?/, '');
+      g.classList.toggle('cv-apertado', g.id === 'mp-' + peca && apertados.indexOf(peca) >= 0);
+      g.classList.toggle('cv-outro-lado', outras.indexOf(peca) >= 0);
+      g.classList.toggle('cv-anel', !!anel && g.id === 'mp-' + anel);
     });
   }
   new MutationObserver(vestir).observe(document.documentElement, {childList:true, subtree:true});

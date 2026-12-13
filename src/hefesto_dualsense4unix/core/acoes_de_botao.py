@@ -299,6 +299,68 @@ def rotulo(token: str) -> str:
     return par[1] if par else token
 
 
+def _teclas_do_navegador() -> dict[str, tuple[str, str]]:
+    pares: dict[str, tuple[str, str]] = {}
+    for letra in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        pares[f"Key{letra}"] = (f"KEY_{letra}", letra)
+    for n in range(10):
+        pares[f"Digit{n}"] = (f"KEY_{n}", str(n))
+        pares[f"Numpad{n}"] = (f"KEY_KP{n}", f"{n} do teclado numérico")
+    for n in range(1, 25):
+        pares[f"F{n}"] = (f"KEY_F{n}", f"F{n}")
+    nomeadas = {
+        "Enter": ("KEY_ENTER", "Enter"), "Escape": ("KEY_ESC", "Esc"),
+        "Space": ("KEY_SPACE", "Espaço"), "Tab": ("KEY_TAB", "Tab"),
+        "Backspace": ("KEY_BACKSPACE", "Backspace"), "Delete": ("KEY_DELETE", "Delete"),
+        "Insert": ("KEY_INSERT", "Insert"), "Home": ("KEY_HOME", "Home"),
+        "End": ("KEY_END", "End"), "PageUp": ("KEY_PAGEUP", "Page Up"),
+        "PageDown": ("KEY_PAGEDOWN", "Page Down"), "ArrowUp": ("KEY_UP", "Seta para cima"),
+        "ArrowDown": ("KEY_DOWN", "Seta para baixo"),
+        "ArrowLeft": ("KEY_LEFT", "Seta para a esquerda"),
+        "ArrowRight": ("KEY_RIGHT", "Seta para a direita"),
+        "ShiftLeft": ("KEY_LEFTSHIFT", "Shift"), "ShiftRight": ("KEY_RIGHTSHIFT", "Shift direito"),
+        "ControlLeft": ("KEY_LEFTCTRL", "Ctrl"), "ControlRight": ("KEY_RIGHTCTRL", "Ctrl direito"),
+        "AltLeft": ("KEY_LEFTALT", "Alt"), "AltRight": ("KEY_RIGHTALT", "AltGr"),
+        "MetaLeft": ("KEY_LEFTMETA", "Super (tecla Windows)"),
+        "MetaRight": ("KEY_RIGHTMETA", "Super direito"), "CapsLock": ("KEY_CAPSLOCK", "Caps Lock"),
+        "NumLock": ("KEY_NUMLOCK", "Num Lock"), "ScrollLock": ("KEY_SCROLLLOCK", "Scroll Lock"),
+        "Pause": ("KEY_PAUSE", "Pause"), "PrintScreen": ("KEY_SYSRQ", "PrintScreen"),
+        "ContextMenu": ("KEY_COMPOSE", "Menu"), "Minus": ("KEY_MINUS", "-"),
+        "Equal": ("KEY_EQUAL", "="), "BracketLeft": ("KEY_LEFTBRACE", "["),
+        "BracketRight": ("KEY_RIGHTBRACE", "]"), "Backslash": ("KEY_BACKSLASH", "\\"),
+        "Semicolon": ("KEY_SEMICOLON", ";"), "Quote": ("KEY_APOSTROPHE", "'"),
+        "Backquote": ("KEY_GRAVE", "`"), "Comma": ("KEY_COMMA", ","), "Period": ("KEY_DOT", "."),
+        "Slash": ("KEY_SLASH", "/"), "IntlBackslash": ("KEY_102ND", "\\ (ao lado do Shift)"),
+        "IntlRo": ("KEY_RO", "/ (ABNT)"),
+        "NumpadEnter": ("KEY_KPENTER", "Enter do teclado numérico"),
+        "NumpadAdd": ("KEY_KPPLUS", "+ do teclado numérico"),
+        "NumpadSubtract": ("KEY_KPMINUS", "- do teclado numérico"),
+        "NumpadMultiply": ("KEY_KPASTERISK", "* do teclado numérico"),
+        "NumpadDivide": ("KEY_KPSLASH", "/ do teclado numérico"),
+        "NumpadDecimal": ("KEY_KPDOT", ", do teclado numérico"),
+    }
+    pares.update(nomeadas)
+    return {codigo: (tecla, ACOES[tecla][1] if tecla in ACOES else nome)
+            for codigo, (tecla, nome) in pares.items()}
+
+
+TECLA_DO_NAVEGADOR: dict[str, tuple[str, str]] = _teclas_do_navegador()
+_ROTULO_DA_TECLA: dict[str, str] = {}
+for _tecla, _nome in TECLA_DO_NAVEGADOR.values():
+    _ROTULO_DA_TECLA.setdefault(_tecla, _nome)
+
+
+def tecla_do_codigo(codigo: str) -> str | None:
+    par = TECLA_DO_NAVEGADOR.get(codigo)
+    return par[0] if par else None
+
+
+def rotulo_da_tecla(tecla: str) -> str:
+    if tecla in ACOES:
+        return ACOES[tecla][1]
+    return _ROTULO_DA_TECLA.get(tecla, tecla.removeprefix("KEY_"))
+
+
 __all__ = [
     "ACOES",
     "BOTAO_PS",
@@ -315,6 +377,7 @@ __all__ = [
     "ORDEM_DOS_GRUPOS",
     "SEM_ATENDENTE",
     "TECLAS_DO_ANALOGICO",
+    "TECLA_DO_NAVEGADOR",
     "TOKEN_CURSOR",
     "TOKEN_NADA",
     "TOKEN_PROGRAMA",
@@ -333,8 +396,10 @@ __all__ = [
     "por_grupo",
     "resolver",
     "rotulo",
+    "rotulo_da_tecla",
     "sem_o_que_ninguem_faz",
     "tabela_efetiva",
+    "tecla_do_codigo",
     "teclas_dos_analogicos",
     "token_do_rotulo",
 ]

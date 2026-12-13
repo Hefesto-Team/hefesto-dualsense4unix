@@ -2113,27 +2113,6 @@ def _nenhum_leitor_fisico_atravessa() -> Iterator[None]:
                 leitor.stop()
 
 
-def _supervisoras_do_mic_vivas() -> dict[int, Any]:
-    vivas: dict[int, Any] = {}
-    for fio in threading.enumerate():
-        if fio.name != "hefesto-mic-monitor" or fio.ident is None:
-            continue
-        dono = getattr(getattr(fio, "_target", None), "__self__", None)
-        if type(dono).__name__ == "MicMonitor":
-            vivas[fio.ident] = dono
-    return vivas
-
-
-@pytest.fixture(autouse=True)
-def _nenhuma_supervisora_do_mic_atravessa() -> Iterator[None]:
-    antes = set(_supervisoras_do_mic_vivas())
-    yield
-    for ident, monitor in _supervisoras_do_mic_vivas().items():
-        if ident not in antes:
-            with contextlib.suppress(Exception):
-                monitor.stop()
-
-
 def _aposentar_os_avisos_do_volume() -> None:
     modulo = sys.modules.get("hefesto_dualsense4unix.integrations.audio_control")
     if modulo is None:
@@ -2445,6 +2424,40 @@ def _nenhum_uinput_de_verdade() -> Iterator[None]:
         yield
     finally:
         uinput.Device = verdadeiro  # type: ignore[misc]
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _nenhuma_espera_da_acl_do_login_de_verdade(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[dict[str, str]]:
+    try:
+        from hefesto_dualsense4unix.integrations import a_acl_do_login
+    except ModuleNotFoundError as erro:  # pragma: no cover
+        if not _o_produto_nao_roda_neste_ambiente(erro):
+            raise
+        yield {}
+        return
+
+    pasta = tmp_path_factory.mktemp("nos-do-login")
+    de_mentira: dict[str, str] = {}
+    for porta in PORTAS_DE_APARELHO:
+        no = pasta / Path(porta).name
+        no.write_bytes(b"")
+        no.chmod(0o600)
+        de_mentira[porta] = str(no)
+
+    original = a_acl_do_login._os_que_faltam
+
+    def _os_que_faltam_sem_o_dev(nos: Iterable[str]) -> list[str]:
+        nos = tuple(nos)
+        faltam = set(original(de_mentira.get(no, no) for no in nos))
+        return [no for no in nos if de_mentira.get(no, no) in faltam]
+
+    a_acl_do_login._os_que_faltam = _os_que_faltam_sem_o_dev
+    try:
+        yield de_mentira
+    finally:
+        a_acl_do_login._os_que_faltam = original
 
 
 @pytest.fixture(autouse=True, scope="session")

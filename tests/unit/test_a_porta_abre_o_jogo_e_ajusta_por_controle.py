@@ -83,7 +83,7 @@ class _Abridor:
         self.abertos: list[tuple[str, list[str]]] = []
         self.falha = falha
 
-    def __call__(self, mod_id: str, argv: Sequence[str]) -> str:
+    def __call__(self, mod_id: str, argv: Sequence[str], chave: str = "") -> str:
         if self.falha is not None:
             raise self.falha
         self.abertos.append((mod_id, list(argv)))

@@ -1,0 +1,37 @@
+From 0c2f60273e63dc3e8771249650197fa05c95cfbd Mon Sep 17 00:00:00 2001
+From: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
+Date: Thu, 5 Nov 2026 17:02:45 -0500
+Subject: [PATCH] shared/att: Add Read Multiple Variable Length opcodes
+
+READ_MULT_VL_REQ/RSP were missing from the opcode type and
+request/response tables, so bt_att_send rejected the response and the
+server never answered the request, leaving the peer to time out. The
+client could not send the request either.
+
+Fixes: 3c5088f040ac ("shared/gatt-server: Add support for Read Multiple Variable Length")
+Fixes: 6ea204dca0b2 ("shared/gatt-client: Add support for Read Multiple Variable Length")
+---
+ src/shared/att.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/shared/att.c b/src/shared/att.c
+index e49743b5a..3055f291f 100644
+--- a/src/shared/att.c
++++ b/src/shared/att.c
+@@ -129,6 +129,8 @@ static const struct {
+ 	{ BT_ATT_OP_READ_BLOB_RSP,		ATT_OP_TYPE_RSP },
+ 	{ BT_ATT_OP_READ_MULT_REQ,		ATT_OP_TYPE_REQ },
+ 	{ BT_ATT_OP_READ_MULT_RSP,		ATT_OP_TYPE_RSP },
++	{ BT_ATT_OP_READ_MULT_VL_REQ,		ATT_OP_TYPE_REQ },
++	{ BT_ATT_OP_READ_MULT_VL_RSP,		ATT_OP_TYPE_RSP },
+ 	{ BT_ATT_OP_READ_BY_GRP_TYPE_REQ,	ATT_OP_TYPE_REQ },
+ 	{ BT_ATT_OP_READ_BY_GRP_TYPE_RSP,	ATT_OP_TYPE_RSP },
+ 	{ BT_ATT_OP_WRITE_REQ,			ATT_OP_TYPE_REQ },
+@@ -172,6 +174,7 @@ static const struct {
+ 	{ BT_ATT_OP_READ_REQ,			BT_ATT_OP_READ_RSP },
+ 	{ BT_ATT_OP_READ_BLOB_REQ,		BT_ATT_OP_READ_BLOB_RSP },
+ 	{ BT_ATT_OP_READ_MULT_REQ,		BT_ATT_OP_READ_MULT_RSP },
++	{ BT_ATT_OP_READ_MULT_VL_REQ,		BT_ATT_OP_READ_MULT_VL_RSP },
+ 	{ BT_ATT_OP_READ_BY_GRP_TYPE_REQ,	BT_ATT_OP_READ_BY_GRP_TYPE_RSP },
+ 	{ BT_ATT_OP_WRITE_REQ,			BT_ATT_OP_WRITE_RSP },
+ 	{ BT_ATT_OP_PREP_WRITE_REQ,		BT_ATT_OP_PREP_WRITE_RSP },

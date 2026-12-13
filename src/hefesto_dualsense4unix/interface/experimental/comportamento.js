@@ -173,6 +173,60 @@
     var r = b && b.closest('.mj-faixa') && b.closest('.mj-faixa').querySelector('.mj-trilho input[type=range]');
     if (r) aoSoltar(r.dataset.v, b.dataset.modo);
   });
+  document.addEventListener('keydown', function(ev){
+    var campo = document.querySelector('#mod-janela [data-espera="tecla"]');
+    if (!campo) return;
+    ev.preventDefault();
+    if (ev.repeat || !ev.code) return;
+    campo.dataset.tecla = ev.code;
+    campo.dispatchEvent(new Event('change', {bubbles: true}));
+  }, true);
+  var contasDoAlvo = {};
+  function contaDoAlvo(v){ return contasDoAlvo[v] || (contasDoAlvo[v] = {n: 0, t: [], pontos: []}); }
+  function pintarOAlvo(){
+    document.querySelectorAll('#mod-janela .mj-ao-vivo').forEach(function(faixa){
+      var alvo = faixa.querySelector('.mj-av-alvo');
+      if (!alvo) return;
+      var c = contaDoAlvo(alvo.dataset.v);
+      var agora = performance.now();
+      var porSegundo = c.t.filter(function(t){ return agora - t <= 1000; }).length;
+      var topo = Math.max(parseFloat(faixa.dataset.topo) || 1, Math.max.apply(null, c.pontos.concat([0])));
+      var conta = faixa.querySelector('.mj-av-conta');
+      if (conta.textContent !== String(c.n)) conta.textContent = String(c.n);
+      var dito = porSegundo + ' /s';
+      var saida = faixa.querySelector('.mj-av-agora');
+      if (saida.textContent !== dito) saida.textContent = dito;
+      var passo = 100 / 39;
+      var pontos = c.pontos.map(function(v, i){
+        return (i * passo).toFixed(2) + ',' + (32 - 30 * v / topo).toFixed(2);
+      }).join(' ');
+      var curva = faixa.querySelector('.mj-av-curva');
+      if (curva.getAttribute('points') !== pontos) curva.setAttribute('points', pontos);
+      var y = (32 - 30 * (parseFloat(faixa.dataset.teto) || 0) / topo).toFixed(2);
+      var linha = faixa.querySelector('.mj-av-linha-teto');
+      if (linha.getAttribute('y1') !== y) { linha.setAttribute('y1', y); linha.setAttribute('y2', y); }
+    });
+  }
+  document.addEventListener('click', function(ev){
+    var alvo = ev.target.closest && ev.target.closest('#mod-janela .mj-av-alvo');
+    if (alvo) { var c = contaDoAlvo(alvo.dataset.v); c.n += 1; c.t.push(performance.now()); pintarOAlvo(); return; }
+    var zerar = ev.target.closest && ev.target.closest('#mod-janela .mj-av-zerar');
+    if (zerar) { contasDoAlvo[zerar.dataset.v] = {n: 0, t: [], pontos: []}; pintarOAlvo(); }
+  }, true);
+  setInterval(function(){
+    var faixas = document.querySelectorAll('#mod-janela .mj-ao-vivo:not(.parada) .mj-av-alvo');
+    var agora = performance.now();
+    faixas.forEach(function(alvo){
+      var c = contaDoAlvo(alvo.dataset.v);
+      c.t = c.t.filter(function(t){ return agora - t <= 1000; });
+      c.pontos.push(c.t.length);
+      if (c.pontos.length > 40) c.pontos.shift();
+    });
+    if (document.querySelector('#mod-janela .mj-ao-vivo')) pintarOAlvo();
+  }, 250);
+  new MutationObserver(function(){
+    if (document.querySelector('#mod-janela .mj-ao-vivo')) pintarOAlvo();
+  }).observe(document.documentElement, {childList: true, subtree: true});
   function aVitrineNoLugar(){
     var lista = document.getElementById('vitrine-lista');
     var vazia = !lista.firstElementChild;
@@ -183,4 +237,96 @@
     aVitrineNoLugar();
     new MutationObserver(aVitrineNoLugar).observe(document.getElementById('vitrine-lista'), {childList:true});
   }
+})();
+(function(){
+  var arrasto = null;
+  function campo(c, p){ return c.querySelector('.mj-cv-in[data-papel="' + p + '"]'); }
+  function numero(i){
+    var v = Number(i.value), n = Number(i.dataset.degraus || 0), u = i.dataset.unidade || '';
+    if (n > 0){
+      var lo = Number(i.min), hi = Number(i.max), f = Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
+      var k = f <= 0 ? (lo > 0 ? 1 : 0) : Math.min(n, Math.max(1, Math.ceil(Number((f * n).toFixed(6)))));
+      return k + '/' + n;
+    }
+    return String(Number(i.value)) + (u ? ' ' + u : '');
+  }
+  function por(i, v){
+    var lo = Number(i.min), hi = Number(i.max), st = Number(i.step) || 1;
+    v = Math.min(hi, Math.max(lo, lo + Math.round((v - lo) / st) * st));
+    i.value = String(Number(v.toFixed(6)));
+  }
+  function lugar(el, x, y){ el.style.left = x + '%'; el.style.top = y + '%'; }
+  function pintar(c){
+    var ini = campo(c, 'inicio'), teto = campo(c, 'teto'), x = campo(c, 'x');
+    if (!ini || !teto || !x) return;
+    var topo = Number(teto.max), tempo = c.dataset.eixo === 'tempo';
+    var y = function(v){ return Math.round((100 - Math.min(1, Math.max(0, Number(v) / topo)) * 100) * 100) / 100; };
+    var x0 = tempo ? 0 : Math.round(Number(x.min) / Number(x.max) * 10000) / 100;
+    var x1 = Math.round(Math.min(1, Number(x.value) / Number(x.max)) * 10000) / 100;
+    var pts = x0 + ',' + y(ini.value) + ' ' + x1 + ',' + y(teto.value) + ' 100,' + y(teto.value);
+    c.querySelector('.mj-cv-linha').setAttribute('points', pts);
+    c.querySelector('.mj-cv-area').setAttribute('points', x0 + ',100 ' + pts + ' 100,100');
+    c.querySelectorAll('[data-papel="inicio"]:not(input)').forEach(function(e){ lugar(e, x0, y(ini.value)); });
+    c.querySelectorAll('[data-papel="teto"]:not(input)').forEach(function(e){ lugar(e, x1, y(teto.value)); });
+    c.querySelector('.mj-cv-num[data-papel="inicio"]').textContent = numero(ini);
+    c.querySelector('.mj-cv-num[data-papel="teto"]').textContent = numero(teto) + ' · ' + numero(x);
+    var agora = c.querySelector('.mj-cv-agora');
+    if (agora) agora.hidden = true;
+  }
+  function apagarOsRitmos(c){
+    var sec = c.closest('.mj-curva-sec');
+    if (sec) sec.querySelectorAll('.mj-chips button.on').forEach(function(b){
+      b.classList.remove('on'); b.setAttribute('aria-pressed', 'false');
+    });
+  }
+  document.addEventListener('pointerdown', function(e){
+    var p = e.target.closest && e.target.closest('#mod-janela .mj-pega');
+    if (!p) return;
+    var c = p.closest('.mj-curva');
+    e.preventDefault();
+    if (p.setPointerCapture) { try { p.setPointerCapture(e.pointerId); } catch (_) {} }
+    var antes = {};
+    c.querySelectorAll('.mj-cv-in').forEach(function(i){ antes[i.dataset.papel] = i.value; });
+    arrasto = {pega: p, curva: c, antes: antes};
+  });
+  document.addEventListener('pointermove', function(e){
+    if (!arrasto) return;
+    var c = arrasto.curva, caixa = c.querySelector('.mj-cv-plot').getBoundingClientRect();
+    var fx = (e.clientX - caixa.left) / caixa.width, fy = 1 - (e.clientY - caixa.top) / caixa.height;
+    var ini = campo(c, 'inicio'), teto = campo(c, 'teto'), x = campo(c, 'x');
+    var topo = Number(teto.max);
+    if (arrasto.pega.dataset.papel === 'inicio'){
+      por(ini, fy * topo);
+      if (Number(ini.value) > Number(teto.value)) por(teto, Number(ini.value));
+    } else {
+      por(teto, fy * topo);
+      por(x, fx * Number(x.max));
+      if (Number(teto.value) < Number(ini.value)) por(ini, Number(teto.value));
+    }
+    apagarOsRitmos(c);
+    pintar(c);
+  });
+  document.addEventListener('pointerup', function(){
+    if (!arrasto) return;
+    var feito = arrasto;
+    arrasto = null;
+    ['inicio', 'teto', 'x'].forEach(function(p){
+      var i = campo(feito.curva, p);
+      if (i && i.value !== feito.antes[p]) i.dispatchEvent(new Event('change', {bubbles: true}));
+    });
+  });
+  ['focusin', 'focusout'].forEach(function(tipo){
+    document.addEventListener(tipo, function(e){
+      var i = e.target.closest && e.target.closest('#mod-janela .mj-cv-in');
+      var p = i && i.closest('.mj-curva').querySelector('.mj-pega[data-papel="'
+        + (i.dataset.papel === 'inicio' ? 'inicio' : 'teto') + '"]');
+      if (p) p.classList.toggle('foco', tipo === 'focusin');
+    });
+  });
+  document.addEventListener('input', function(e){
+    var i = e.target.closest && e.target.closest('#mod-janela .mj-cv-in');
+    if (!i) return;
+    apagarOsRitmos(i.closest('.mj-curva'));
+    pintar(i.closest('.mj-curva'));
+  });
 })();

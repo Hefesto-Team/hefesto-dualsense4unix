@@ -2,7 +2,8 @@
 
 O BlueZ do Ubuntu 24.04 e do Pop!_OS 24.04 é o 5.72, que trava com vários
 controles pelo Bluetooth. O Hefesto oferece um BlueZ 5.88 com duas correções
-próprias e as correções de segurança que a distro publica. O instalador e o
+próprias, as correções de segurança que a distro publica e as do master do BlueZ
+que vieram depois do 5.88. O instalador e o
 `hefesto-dualsense4unix doctor` mandam para cá quando o BlueZ da máquina não as
 tem.
 
@@ -12,7 +13,7 @@ tem.
 scripts/construir_bluez_backport.sh
 ```
 
-Constrói o `5.88-0ubuntu0.1~hefesto24.04.6` e entrega `libbluetooth3`, `bluez`
+Constrói o `5.88-0ubuntu0.1~hefesto24.04.7` e entrega `libbluetooth3`, `bluez`
 e `bluez-cups`, com o `SHA256SUMS`, em
 `~/.cache/hefesto-dualsense4unix/bluez-backport/`, onde o instalador procura.
 **Não instala nada e não usa sudo.** Com as dependências de build presentes,
@@ -25,7 +26,7 @@ leva uns três minutos. Depois, rode `./install.sh` de novo.
 | o BlueZ 5.88 | `kernel.org/pub/linux/bluetooth/` | SHA-256 em `assets/bluez-backport/BASELINE` |
 | o empacotamento `5.85-4ubuntu0.1` do Ubuntu 26.04 | Launchpad | SHA-256 em `assets/bluez-backport/BASELINE` |
 | as correções da casa (`hefesto-0001` e `0002`) | `assets/bluez-backport/patches/` | o SHA-256 do `device.c` que cada revisão produz, no `BASELINE` |
-| as correções do upstream (`hefesto-0003` em diante, só na revisão 5) | `git format-patch` do master do BlueZ | o commit e o SHA-256 de cada uma, na linha `UPSTREAM_` do `BASELINE` |
+| as correções do upstream (do `hefesto-0003` ao `0014` na revisão 5, do `hefesto-0015` ao `0041` na 7) | `git format-patch` do master do BlueZ | o commit e o SHA-256 de cada uma, na linha `UPSTREAM_` do `BASELINE`; o commit de cima do master conferido, no `MASTER_CONFERIDO_R7` |
 | o changelog das revisões | `assets/bluez-backport/debian/changelog.hefesto` | a versão alvo, conferida pelo `dpkg-parsechangelog` |
 
 A revisão 5 nasceu sobre o 5.87, e a 3 e a 4 sobre o 5.86: as chaves com o
@@ -120,6 +121,54 @@ O changelog da revisão escreve duas linhas que o doctor lê:
 - `Cobre a segurança da distro até: <versão>`: a versão do bluez da distro cujas
   correções a revisão já leva.
 
+## As correções do master depois do 5.88 (revisão 7)
+
+O upstream não publicou o 5.89, e o master trouxe, depois do 5.88, uma leva de
+consertos de memória e de entrada malformada. A revisão 7 leva, na ordem do
+master, os que curam o que o pacote entrega (o `bluetoothd` e a
+`libbluetooth3`), e os testes do `unit/` que o upstream escreveu para esses consertos, que
+o `make check` roda. O commit de cima do master conferido fica no
+`MASTER_CONFERIDO_R7` do `BASELINE`. Ficam de fora o que é função nova, o
+`obexd` (o pacote da casa não o entrega), a ordem de bytes que não muda nada em
+máquina little-endian e o que muda conduta sem ser segurança. Nenhum toca o
+`profiles/input`, e o `device.c` sai o mesmo da revisão 6.
+
+| Patch | Commit | O que conserta |
+|---|---|---|
+| `hefesto-0015-shared-timeout-Fix-use-after-free-when-a-timeout-rem.patch` | `70197a083` | o uso depois de liberar do temporizador que se remove (`shared/timeout`) |
+| `hefesto-0016-shared-gatt-Validate-Read-By-Type-responses.patch` | `02acfdbe0` | a resposta Read By Type malformada |
+| `hefesto-0017-unit-test-gatt-Add-malformed-Read-By-Type-response-t.patch` | `730d0138b` | os testes do 0016 |
+| `hefesto-0018-shared-gatt-client-Fix-handling-of-short-notificatio.patch` | `2d41b1aab` | a notificação curta do gatt-client |
+| `hefesto-0019-unit-test-gatt-Add-short-notification-test.patch` | `ea2ab6628` | o teste do 0018 |
+| `hefesto-0020-shared-att-Add-Read-Multiple-Variable-Length-opcodes.patch` | `0c2f60273` | os opcodes do Read Multiple de tamanho variável, que o 0021 e o 0022 conferem |
+| `hefesto-0021-shared-gatt-client-Fix-parsing-Read-Multiple-Variabl.patch` | `3b15e6d5b` | a leitura além do PDU no Read Multiple de tamanho variável |
+| `hefesto-0022-shared-gatt-client-Check-value-lengths-before-readin.patch` | `bf1fd8831` | o tamanho conferido antes de ler o Database Hash e as propriedades estendidas |
+| `hefesto-0023-unit-test-gatt-Add-Read-Multiple-Variable-Length-tes.patch` | `aa4f5ce97` | os testes do 0021 |
+| `hefesto-0024-shared-att-Use-util_iov-helpers-to-build-and-parse-P.patch` | `8d0c7e9ef` | o `att` lendo o PDU pelos ajudantes `util_iov`, que conferem o tamanho |
+| `hefesto-0025-shared-gatt-server-Use-util_iov-helpers-to-build-and.patch` | `121ee5d9c` | o mesmo no `gatt-server`: pedido curto vira Invalid PDU |
+| `hefesto-0026-shared-gatt-helpers-Use-util_iov-helpers-to-build-an.patch` | `414080ffd` | o mesmo no `gatt-helpers`: o iterador não lê além do PDU |
+| `hefesto-0027-shared-gatt-client-Use-util_iov-helpers-to-build-and.patch` | `b25e8e5d5` | o mesmo no `gatt-client` |
+| `hefesto-0028-unit-test-gatt-Add-malformed-PDU-tests.patch` | `bd9f53de7` | os testes de PDU malformado |
+| `hefesto-0029-shared-gatt-server-Fix-authorize-callback-getting-ha.patch` | `e927cda1b` | o handle certo no authorize da escrita |
+| `hefesto-0030-shared-gatt-server-Fix-double-response-on-prepare-wr.patch` | `6766a8172` | a resposta dupla do Prepare Write |
+| `hefesto-0031-shared-gatt-server-Fix-return-value-of-handler-regis.patch` | `0de968d4f` | o retorno do registro dos handlers |
+| `hefesto-0032-shared-att-Fix-reference-leak-on-signature-verificat.patch` | `ebd56ce3f` | a referência que vazava na assinatura recusada |
+| `hefesto-0033-shared-att-Fix-signature-length-subtracted-once-per-.patch` | `8f8bbbff3` | o tamanho da assinatura descontado uma vez só |
+| `hefesto-0034-shared-gatt-db-Use-util_iov-helpers-to-build-and-par.patch` | `c37508359` | o `gatt-db` pelos ajudantes `util_iov` |
+| `hefesto-0035-shared-hog-Use-util_iov-helpers-to-parse-characteris.patch` | `628a84f21` | o `hog` (o HID por BLE) pelos ajudantes `util_iov` |
+| `hefesto-0036-shared-micp-Fix-reading-Mute-State-from-an-empty-not.patch` | `ebc4876e8` | a notificação vazia do `micp` |
+| `hefesto-0037-shared-gatt-client-Support-pending-GATT-helper-reque.patch` | `4be786143` | o pedido pendente que o 0038 e o 0039 usam |
+| `hefesto-0038-shared-gatt-client-Track-pending-Server-Features-rea.patch` | `2e6bb945d` | o uso depois de liberar na leitura do Server Features |
+| `hefesto-0039-shared-gatt-client-Track-pending-discovery-Database-.patch` | `20ffd285b` | o uso depois de liberar na leitura do Database Hash (portado: o contexto do teste nasce num commit que fica de fora) |
+| `hefesto-0040-advertising-Fix-double-free-in-client_free.patch` | `de977a4eb` | a liberação dupla em `client_free` do advertising |
+| `hefesto-0041-avdtp-Fix-use-after-free-in-connection_lost.patch` | `43de1efcb` | o uso depois de liberar em `connection_lost` do avdtp |
+
+Quando o 5.89 sair, o atualizador para no «revisar»: os commits do master depois
+do 5.88 reescrevem as linhas de parte da série (no master de 04/12, 12 dos 27 não
+aplicam nem saem ao contrário), e a casa confere cada `UPSTREAM_` com
+`git merge-base --is-ancestor <commit> 5.89` antes de tirá-los da série, como a
+revisão 6 fez com os da 5.
+
 ## Uma revisão nova
 
 O doctor avisa quando a distro publica um bluez maior que o da linha «Cobre…»:
@@ -128,7 +177,7 @@ Para levar a correção:
 
 1. leia o changelog da versão nova da distro (`apt changelog bluez`) e ache, no
    master do BlueZ, o commit de cada CVE;
-2. confira que o 5.87 não o tem (`git merge-base --is-ancestor <commit> 5.87`)
+2. confira que o upstream da revisão não o tem (`git merge-base --is-ancestor <commit> 5.88`)
    e exporte com `git format-patch --no-signature -1 <commit>` como o próximo
    `hefesto-NNNN`, sem as linhas de coautoria da mensagem (o projeto não
    versiona trailer; o diff fica o do upstream);
@@ -148,7 +197,8 @@ Para levar a correção:
 | `~hefesto24.04.3` | o `hefesto-0001` também mantém o aparelho; reconstrói com `--revisao 3` |
 | `~hefesto24.04.4` | mais o `hefesto-0002`; reconstrói com `--revisao 4` |
 | `~hefesto24.04.5` | o 5.87 com as correções do upstream, cobrindo a distro até o `5.72-0ubuntu5.8`; reconstrói com `--revisao 5` |
-| `~hefesto24.04.6` | o 5.88, que já traz as correções do upstream da revisão 5, cobrindo a distro até o `5.72-0ubuntu5.8`; é a que o script constrói |
+| `~hefesto24.04.6` | o 5.88, que já traz as correções do upstream da revisão 5, cobrindo a distro até o `5.72-0ubuntu5.8`; reconstrói com `--revisao 6` |
+| `~hefesto24.04.7` | o 5.88 com as correções do master depois do 5.88 (do `hefesto-0015` ao `0041`), cobrindo a distro até o `5.72-0ubuntu5.8`; é a que o script constrói |
 
 ## O que o script faz
 

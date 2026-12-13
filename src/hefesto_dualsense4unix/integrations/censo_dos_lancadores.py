@@ -18,9 +18,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
-from hefesto_dualsense4unix.integrations.identidade_de_janela import (
-    umu_por_chave_do_heroic,
-)
+from hefesto_dualsense4unix.integrations.identidade_de_janela import umu_por_chave_do_heroic
 from hefesto_dualsense4unix.integrations.steam_launch_options import (
     _pasta_dos_processos,
     e_deste_lar,
@@ -53,12 +51,12 @@ class JogoDoLancador:
     janela: str = ""
     proton: str = ""
     abrir: tuple[str, ...] = ()
+    extensao: str = ""
+    janelas_do_emulador: tuple[str, ...] = ()
 
     @property
     def classe_de_janela(self) -> str:
-        from hefesto_dualsense4unix.integrations.identidade_de_janela import (
-            classe_de_janela,
-        )
+        from hefesto_dualsense4unix.integrations.identidade_de_janela import classe_de_janela
 
         if self.janela:
             return self.janela
@@ -722,8 +720,9 @@ def biblioteca_do_cartao(chave: str, lar: Path | None = None, *,
 
 
 CAMPOS_DO_LANCADOR = frozenset(
-    {"rotulo", "atalhos", "comandos", "janelas", "titulo_do_jogo", "leitor", "fixador",
-     "configuracao", "configurador", "atalhos_dos_jogos"})
+    {"rotulo", "atalhos", "comandos", "janelas", "titulo_do_jogo", "leitor", "fixador", "processos",
+     "configuracao", "configurador", "atalhos_dos_jogos", "janelas_do_programa",
+     "assinatura"})
 
 ARGUMENTOS_DA_CONFIGURACAO = 8
 TAMANHO_DE_UM_ARGUMENTO = 200
@@ -982,6 +981,7 @@ def _configurador_do_bloco(mod_id: str, rotulo: str, bruto: object, pasta: Path,
 
 
 def _conferir_a_configuracao(bloco: dict[str, object]) -> None:
+    _conferir_o_programa(bloco)
     if "configuracao" not in bloco:
         return
     comando = bloco["configuracao"]
@@ -1674,6 +1674,44 @@ def uma_leitura_das_chaves_de_janela() -> Iterator[None]:
         _UMA_LEITURA_SO.reset(marca)
 
 
+def chave_de_jogo_do(jogo: JogoDoLancador) -> str:
+    from hefesto_dualsense4unix.mods.manifesto import chave_do_jogo
+    from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
+
+    appid = steam_appid_from_wm_class(jogo.classe_de_janela)
+    if appid is not None:
+        return f"steam_app_{appid}"
+    return chave_do_jogo(jogo.extensao, jogo.chave) if jogo.extensao else ""
+
+
+def janelas_do_emulador(atalhos: Sequence[str], comandos: Sequence[str],
+                        janelas: Sequence[str]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys((*atalhos, *comandos, *janelas)))
+
+
+def com_as_janelas_do_emulador(extensao: str, jogos: Sequence[JogoDoLancador],
+                               janelas: Sequence[str] = ()) -> list[JogoDoLancador]:
+    vezes: dict[str, int] = {}
+    for jogo in jogos:
+        if jogo.janela:
+            vezes[jogo.janela.casefold()] = vezes.get(jogo.janela.casefold(), 0) + 1
+    fora: list[JogoDoLancador] = []
+    for jogo in jogos:
+        repetida = bool(jogo.janela) and vezes[jogo.janela.casefold()] > 1
+        if jogo.janela and not repetida:
+            fora.append(replace(jogo, extensao=extensao))
+            continue
+        do_emulador = tuple(dict.fromkeys(
+            (*((jogo.janela,) if repetida else ()), *janelas)))
+        fora.append(replace(jogo, extensao=extensao, janela="",
+                            janelas_do_emulador=do_emulador))
+    return fora
+
+
+def _tem_regra(jogo: JogoDoLancador) -> bool:
+    return bool(jogo.classe_de_janela or (jogo.titulo_do_jogo and jogo.janelas_do_emulador))
+
+
 def _ler_as_chaves_de_janela(
     lar: Path | None,
 ) -> tuple[list[tuple[str, JogoDoLancador]], bool]:
@@ -1682,9 +1720,10 @@ def _ler_as_chaves_de_janela(
     for nome in _LEITORES:
         biblioteca = biblioteca_de(nome, lar)
         lida = lida and _lida_inteira(biblioteca)
+        cartao = _CARTAO_DO_PROGRAMA.get(nome.casefold(), "")
         for jogo in biblioteca.jogos:
             if jogo.instalado and jogo.classe_de_janela:
-                achados.append((nome, jogo))
+                achados.append((nome, replace(jogo, extensao=cartao)))
     listou = True
     try:
         extensoes = lancadores_das_extensoes()
@@ -1698,8 +1737,9 @@ def _ler_as_chaves_de_janela(
         lida = lida and _lida_inteira(biblioteca)
         if ext.bloco.atalhos_dos_jogos:
             _manter_os_atalhos(ext.bloco, biblioteca, lar)
-        for jogo in biblioteca.jogos:
-            if jogo.instalado and jogo.classe_de_janela:
+        do_emulador = janelas_do_emulador(ext.bloco.atalhos, ext.bloco.comandos, ext.bloco.janelas)
+        for jogo in com_as_janelas_do_emulador(ext.bloco.chave, biblioteca.jogos, do_emulador):
+            if jogo.instalado and _tem_regra(jogo):
                 achados.append((ext.bloco.rotulo, jogo))
     if listou:
         _soltar_os_atalhos(extensoes, lar)
@@ -1813,6 +1853,17 @@ NOME_DO_MANIFESTO = "hefesto-mod.json"
 PASTA_DE_FABRICA = Path(
     os.environ.get("HEFESTO_LANCADORES_DE_FABRICA")
     or Path(__file__).resolve().parent.parent / "mods" / "de_fabrica")
+
+_ASSINATURA = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+
+
+def _conferir_o_programa(bloco: dict[str, object]) -> None:
+    _agulhas(bloco, "janelas_do_programa")
+    _agulhas(bloco, "processos")
+    assinatura = bloco.get("assinatura", "")
+    if not isinstance(assinatura, str) or (assinatura and not _ASSINATURA.match(assinatura)):
+        raise ValueError("«assinatura» é o nome de uma variável de ambiente")
+
 
 CAMPOS_SO_DE_FABRICA = frozenset({"ordem", "interior_lido", "programas", "reposicao"})
 
@@ -2234,3 +2285,116 @@ def _entrada_do_atalho(arquivo: Path) -> dict[str, str]:
     except (OSError, configparser.Error):
         return {}
     return dict(cfg["Desktop Entry"]) if cfg.has_section("Desktop Entry") else {}
+
+
+@dataclass(frozen=True)
+class OQueOsLancadoresDeclaram:
+
+    janelas_do_programa: frozenset[str] = frozenset()
+    processos: tuple[tuple[str, str], ...] = ()
+    assinaturas: tuple[str, ...] = ()
+
+
+_DECLARADO: tuple[object, OQueOsLancadoresDeclaram] | None = None
+
+
+def _blocos_crus(lugares: Any, *, so_de_fabrica: bool = False
+                 ) -> list[tuple[str, dict[str, Any]]]:
+    blocos: list[tuple[str, dict[str, Any]]] = []
+    try:
+        pastas = sorted(p for p in PASTA_DE_FABRICA.iterdir() if p.is_dir())
+    except OSError:
+        pastas = []
+    for pasta in pastas:
+        with contextlib.suppress(OSError, ValueError):
+            bruto = json.loads((pasta / NOME_DO_MANIFESTO).read_text(encoding="utf-8"))
+            blocos.append((pasta.name, dict(bruto.get("lancador") or {})))
+    if so_de_fabrica:
+        return blocos
+    from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
+
+    for ext in lancadores_das_extensoes(lugares):
+        with contextlib.suppress(OSError, ValueError):
+            manifesto = ler_manifesto(lugares.codigo / ext.bloco.chave)
+            blocos.append((ext.bloco.chave, dict(manifesto.lancador or {})))
+    return blocos
+
+
+def o_que_os_lancadores_declaram(lugares: Any = None) -> OQueOsLancadoresDeclaram:
+    global _DECLARADO
+    from hefesto_dualsense4unix.mods.instalador import Lugares
+
+    try:
+        lg = lugares or Lugares.do_xdg()
+        try:
+            carimbo: object = (str(lg.registro), lg.registro.stat().st_mtime_ns, str(lg.codigo))
+        except OSError:
+            carimbo = (str(lg.registro), None, str(lg.codigo))
+        if _DECLARADO is not None and _DECLARADO[0] == carimbo:
+            return _DECLARADO[1]
+        janelas: dict[str, None] = {}
+        processos: dict[str, str] = {}
+        assinaturas: dict[str, None] = {}
+        for mod_id, bloco in _blocos_crus(lg):
+            with contextlib.suppress(ValueError):
+                janelas.update(dict.fromkeys(
+                    j.casefold() for j in _agulhas(bloco, "janelas_do_programa")))
+                for processo in _agulhas(bloco, "processos"):
+                    processos.setdefault(processo.casefold(), mod_id)
+                assinatura = bloco.get("assinatura")
+                if isinstance(assinatura, str) and _ASSINATURA.match(assinatura):
+                    assinaturas[assinatura] = None
+        declarado = OQueOsLancadoresDeclaram(
+            frozenset(janelas), tuple(processos.items()), tuple(assinaturas))
+    except Exception:
+        return _DECLARADO[1] if _DECLARADO is not None else _DO_PACOTE
+    _DECLARADO = (carimbo, declarado)
+    return declarado
+
+
+RELOGIO_DO_DECLARADO_S = 5.0
+_RELIDO_O_DECLARADO_EM = float("-inf")
+_TRAVA_DO_DECLARADO = threading.Lock()
+
+
+def _no_fio_do_laco() -> bool:
+    import asyncio
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
+def _reler_o_declarado() -> None:
+    with contextlib.suppress(OSError, ValueError):
+        o_que_os_lancadores_declaram()
+
+
+def o_que_se_declarou() -> OQueOsLancadoresDeclaram:
+    global _RELIDO_O_DECLARADO_EM
+    if not _no_fio_do_laco():
+        return o_que_os_lancadores_declaram()
+    pronto = _DECLARADO
+    agora = time.monotonic()
+    with _TRAVA_DO_DECLARADO:
+        pedir = agora - _RELIDO_O_DECLARADO_EM >= RELOGIO_DO_DECLARADO_S
+        if pedir:
+            _RELIDO_O_DECLARADO_EM = agora
+    if pedir:
+        threading.Thread(target=_reler_o_declarado, name="hefesto-o-declarado",
+                         daemon=True).start()
+    return pronto[1] if pronto is not None else _DO_PACOTE
+
+
+def _o_que_o_pacote_declara() -> OQueOsLancadoresDeclaram:
+    janelas: dict[str, None] = {}
+    for _mod_id, bloco in _blocos_crus(None, so_de_fabrica=True):
+        with contextlib.suppress(ValueError):
+            janelas.update(dict.fromkeys(
+                j.casefold() for j in _agulhas(bloco, "janelas_do_programa")))
+    return OQueOsLancadoresDeclaram(frozenset(janelas))
+
+
+_DO_PACOTE = _o_que_o_pacote_declara()

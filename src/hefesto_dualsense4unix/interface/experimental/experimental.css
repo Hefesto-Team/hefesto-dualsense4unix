@@ -234,6 +234,9 @@
 .ext-desl { display:flex;align-items:center;gap:8px;width:100% }
 .ext-desl input[type=range] { flex:1;min-width:0;height:24px;accent-color:var(--pink);margin:0 }
 .ext-desl b { font:600 12px 'JetBrains Mono',ui-monospace,monospace;color:var(--fg);min-width:28px;text-align:right }
+.ext-desl.com-maximo { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px }
+.ext-desl.com-maximo > input, .ext-desl-max { grid-row:1;grid-column:1 }
+.ext-desl-max { justify-self:end;align-self:end;position:relative;top:5px;font:500 9px/1 'JetBrains Mono',ui-monospace,monospace;font-style:normal;color:var(--texto-mudo);pointer-events:none }
 .ext-jogos { max-height:190px }
 .ext-num { width:84px;height:24px;border-radius:6px;padding:0 8px;border:1px solid var(--border-forte);background:var(--app-bg);color:var(--fg);font-family:inherit;font-size:11px }
 .ext-cor-in { width:44px;height:26px;padding:2px;border-radius:6px;border:1px solid var(--border-forte);
@@ -682,3 +685,104 @@ a.nj-tog { text-decoration:none }
 .lf-botoes [data-icone] svg { flex:none }
 .lf > .lf-botoes { margin-left:auto }
 @media (max-width:1199px) { .lanc-fila { grid-template-columns:minmax(0,1fr) } }
+#mod-janela .mj-lados { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;padding-top:2px }
+#mod-janela .mj-lado { min-width:0 }
+#mod-janela .mj-lado-topo { display:flex;align-items:center;gap:8px;height:34px }
+#mod-janela .mj-lado-topo .pc-sub { padding:0;white-space:nowrap }
+#mod-janela .mj-lado-topo .nj-tog { margin-left:auto }
+#mod-janela .mj-grade { grid-template-columns:minmax(0,1fr);padding-top:0 }
+#mod-janela .mj-grade .tql .ext-sel { flex:0 1 176px }
+#mod-janela .mj-gl { flex:none;color:var(--fg);margin-left:6px }
+#mod-janela .mj-mais { font-style:normal;font-size:12px;color:var(--texto-suave);margin:0 -2px 0 4px }
+#mod-janela .mj-chips { display:inline-flex;gap:6px }
+#mod-janela .mj-chips button { height:26px;padding:0 12px;border-radius:6px;border:1px solid var(--border-forte);
+  background:var(--panel);color:var(--texto-suave);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap }
+#mod-janela .mj-chips button.on { border-color:var(--purple);background:var(--sel-bg);color:var(--fg);font-weight:600 }
+#mod-janela .mj-chips button.mudado::after { content:"";display:inline-block;width:6px;height:6px;margin-left:7px;
+  border-radius:50%;background:var(--cyan);vertical-align:middle }
+#mod-janela .mj-espera { display:inline-flex;align-items:center;gap:8px;height:26px;padding:0 11px;box-sizing:border-box;
+  border:1px solid var(--cyan);border-radius:6px;background:rgba(139,233,253,.1);color:var(--fg);font:inherit;
+  font-size:11.5px;white-space:nowrap;cursor:pointer }
+#mod-janela .tql .mj-espera { margin-left:auto;flex:0 1 176px }
+#mod-janela .mj-gira { display:inline-block;width:13px;height:13px;flex:none }
+@media (max-width:1199px) { #mod-janela .mj-lados { gap:0 16px } }
+#mod-janela .mj-atalho { display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:40px;
+  padding:0 9px;border:1px solid var(--border-forte);border-radius:6px;background:var(--panel);cursor:pointer;color:var(--fg) }
+#mod-janela .mj-atalho:hover { border-color:var(--cyan) }
+#mod-janela .mj-atalho .mj-gl { margin-left:0 }
+#mod-janela .ky-ctrl .ext-sel.mj-curta { width:124px }
+#mod-janela .ky-ctrl .ext-sel.mj-fixo { opacity:.5;pointer-events:none }
+#mod-janela .mj-sem-efeito .ky-ctrl { opacity:.4;pointer-events:none }
+#mod-janela .mj-jogos { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;padding-top:2px }
+#mod-janela .mj-jogos.mj-muitos { grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px }
+#mod-janela .mj-jogos.mj-teto { max-height:290px;overflow-y:auto }
+#mod-janela .mj-jogo { display:flex;align-items:center;gap:8px;height:34px;border-bottom:1px solid var(--border-sutil);min-width:0 }
+#mod-janela .mj-muitos .mj-jogo { height:28px }
+#mod-janela .mj-jogo .jg-l { flex:1;min-width:0;height:100%;border-bottom:0;flex-wrap:nowrap;padding:0;gap:9px }
+#mod-janela .mj-muitos .jg-l { font-size:12px }
+#mod-janela .mj-jogo .jg-n { white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+#mod-janela .mj-jogo.mj-do-para { box-shadow:inset 2px 0 0 var(--cyan);padding-left:8px }
+#mod-janela .mj-vai { flex:none;height:24px;padding:0 9px;border:1px solid var(--border-forte);border-radius:6px;
+  background:transparent;color:var(--texto-suave);font:inherit;font-size:11px;cursor:pointer;white-space:nowrap }
+#mod-janela .mj-vai:hover { border-color:var(--cyan);color:var(--fg) }
+#mod-janela .mj-aberto { font-size:11px;color:var(--cyan);white-space:nowrap;flex:none }
+#mod-janela .mj-procura-jogo { display:block;width:260px;box-sizing:border-box;margin:10px 0 2px;height:28px }
+@media (max-width:1199px) {
+  #mod-janela .mj-jogos.mj-muitos { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #mod-janela .mj-muitos .mj-jogo { height:26px }
+}
+#mod-janela .mj-ao-vivo .mj-av-linha { display:flex;align-items:center;gap:10px;min-height:44px }
+#mod-janela .mj-av-teto { flex:none;min-width:28px;text-align:right;font-size:11.5px;color:var(--texto-mudo);font-variant-numeric:tabular-nums }
+#mod-janela .mj-av-vivo { flex:1;display:flex;align-items:center;gap:10px;min-width:0 }
+#mod-janela .mj-av-trilha { flex:1;height:36px;min-width:0;display:block }
+#mod-janela .mj-av-linha-teto { stroke:var(--texto-mudo);stroke-dasharray:3 3;stroke-width:1;vector-effect:non-scaling-stroke }
+#mod-janela .mj-av-curva { fill:none;stroke:var(--pink);stroke-width:1.6;vector-effect:non-scaling-stroke }
+#mod-janela .mj-av-agora { flex:none;min-width:44px;font-size:12px;color:var(--fg);font-variant-numeric:tabular-nums }
+#mod-janela .mj-av-alvo { flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--border-forte);
+  border-radius:8px;background:var(--panel);color:var(--fg);font:inherit;cursor:crosshair;user-select:none }
+#mod-janela .mj-av-alvo i { font-style:normal;font-size:18px;color:var(--pink) }
+#mod-janela .mj-av-alvo b { min-width:24px;font-variant-numeric:tabular-nums }
+#mod-janela .mj-ao-vivo.parada .mj-av-vivo { opacity:.45 }
+#mod-janela .mj-bolinha.on.sem-agir::before { opacity:.45;box-shadow:none }
+#mod-janela .mj-abas > label:has(.mj-bolinha.sem-agir) { opacity:.6 }
+#mod-janela .mj-vista { display:flex;justify-content:flex-end;padding:4px 0 0 }
+#mod-janela .mj-vc { display:grid;grid-template-columns:minmax(0,176px) minmax(0,1fr) minmax(0,176px);gap:0 16px;align-items:start }
+#mod-janela .mj-vc-col { min-width:0 }
+#mod-janela .mj-vc-etqs { display:flex;flex-direction:column;gap:2px }
+#mod-janela .mj-etq { display:flex;align-items:center;gap:8px;height:24px;padding:0 8px;box-sizing:border-box;border:1px solid var(--border-forte);
+  border-radius:5px;background:var(--panel);color:var(--fg);font:inherit;font-size:11.5px;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden }
+#mod-janela .mj-etq svg { flex:none }
+#mod-janela .mj-etq span { overflow:hidden;text-overflow:ellipsis }
+#mod-janela .mj-etq.on { border-color:var(--cyan);background:rgba(139,233,253,.1) }
+#mod-janela .mj-vc-meio { align-self:center }
+#mod-janela .mj-vc-meio .cv-lugar { max-width:300px }
+#mod-janela .mj-vc-acoes { display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;margin-top:8px;padding:7px;border:1px solid var(--border-sutil);border-radius:8px }
+#mod-janela .mj-vc-acoes button { height:24px;padding:0 8px;border-radius:5px;border:1px solid var(--border-forte);background:var(--panel);
+  color:var(--texto-suave);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap }
+#mod-janela .mj-vc-acoes button.on { border-color:var(--purple);background:var(--sel-bg);color:var(--fg);font-weight:600 }
+#mod-janela .mj-vc-acoes .mj-vc-outra { border-style:dashed;color:var(--cyan) }
+#mod-janela .mj-vc-acoes .mj-espera { height:24px }
+#mod-janela .mj-vc-grupo { font-size:11px;color:var(--green);margin:0 2px 0 4px }
+#mod-janela .mj-curva { position:relative;padding:22px 16px 38px 30px }
+#mod-janela .mj-cv-eixo-y, #mod-janela .mj-cv-eixo-x { position:absolute;font-size:10.5px;color:var(--rot-campo) }
+#mod-janela .mj-cv-eixo-y { left:0;top:2px }
+#mod-janela .mj-cv-eixo-x { right:16px;bottom:2px }
+#mod-janela .mj-cv-plot { position:relative;height:170px;border-left:1px solid var(--border-forte);border-bottom:1px solid var(--border-forte);touch-action:none }
+#mod-janela .mj-cv-plot svg { position:absolute;inset:0;width:100%;height:100%;overflow:visible }
+#mod-janela .mj-cv-grade line { stroke:var(--border-sutil);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke }
+#mod-janela .mj-cv-topo { stroke:var(--texto-mudo);stroke-width:1;vector-effect:non-scaling-stroke }
+#mod-janela .mj-cv-area { fill:rgba(189,147,249,.12) }
+#mod-janela .mj-cv-linha { fill:none;stroke:var(--purple);stroke-width:2.2;stroke-linejoin:round;vector-effect:non-scaling-stroke }
+#mod-janela .mj-pega { position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;cursor:grab;touch-action:none }
+#mod-janela .mj-pega::before { content:"";position:absolute;inset:6px;box-sizing:border-box;border-radius:50%;background:var(--fg);border:3px solid var(--purple) }
+#mod-janela .mj-pega:hover::before { box-shadow:0 0 0 4px rgba(189,147,249,.3) }
+#mod-janela .mj-pega.foco::before { box-shadow:0 0 0 3px var(--cyan) }
+#mod-janela .mj-cv-num { position:absolute;transform:translate(13px,5px);font:600 11px 'JetBrains Mono',ui-monospace,monospace;color:var(--fg);white-space:nowrap;pointer-events:none }
+#mod-janela .mj-cv-num.acima { transform:translate(-50%,-27px) }
+#mod-janela .mj-cv-agora { position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--pink);box-shadow:0 0 6px var(--pink);pointer-events:none }
+#mod-janela .mj-cv-ty span, #mod-janela .mj-cv-tx span { position:absolute;font:10px 'JetBrains Mono',ui-monospace,monospace;color:var(--texto-mudo);white-space:nowrap }
+#mod-janela .mj-cv-ty span { right:calc(100% + 6px);transform:translateY(50%) }
+#mod-janela .mj-cv-tx span { top:calc(100% + 5px);transform:translateX(-50%) }
+#mod-janela .mj-cv-tx span:first-child { transform:none }
+#mod-janela .mj-cv-tx span:last-child { transform:translateX(-100%) }
+#mod-janela .mj-cv-in { position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0 }

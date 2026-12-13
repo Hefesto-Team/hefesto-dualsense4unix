@@ -758,7 +758,7 @@ async def reconnect_loop(
                 await carimbar_o_nascimento(daemon)
                 _passar_os_cabos_sem_segurar_a_volta(daemon)
 
-                is_connected = bool(daemon.controller.is_connected())
+                is_connected = o_laco_ve_a_conexao(daemon)
                 alvos_agora = alvos_conectados_de(daemon)
                 transportes_agora = transportes_dos_alvos_de(daemon)
                 trocando = trocas_de_transporte_pendentes(daemon)
@@ -1621,3 +1621,24 @@ __all__ = [
     "vigiar_escritor_cru",
     "vigiar_o_sequestro",
 ]
+
+
+def o_sinal_da_mesa(daemon: Any) -> asyncio.Event:
+    laco = asyncio.get_running_loop()
+    par = getattr(daemon, "_sinal_da_mesa", None)
+    if isinstance(par, tuple) and len(par) == 2 and par[0] is laco:
+        sinal: asyncio.Event = par[1]
+        return sinal
+    sinal = asyncio.Event()
+    daemon._sinal_da_mesa = (laco, sinal)
+    return sinal
+
+
+def o_laco_ve_a_conexao(daemon: Any) -> bool:
+    de_pe = bool(daemon.controller.is_connected())
+    if de_pe:
+        try:
+            o_sinal_da_mesa(daemon).set()
+        except RuntimeError:
+            logger.debug("laco_sem_o_sinal_da_mesa", exc_info=True)
+    return de_pe

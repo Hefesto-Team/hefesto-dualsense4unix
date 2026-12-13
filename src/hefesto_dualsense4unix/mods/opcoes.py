@@ -6,6 +6,7 @@ from collections.abc import Collection, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
+from hefesto_dualsense4unix.core.acoes_de_botao import TOKEN_NADA
 from hefesto_dualsense4unix.mods.instalador import (
     InstalacaoRecusadaError,
     Lugares,
@@ -15,12 +16,15 @@ from hefesto_dualsense4unix.mods.instalador import (
 )
 from hefesto_dualsense4unix.mods.leitura_da_caixa import dizer_a_recusa, ler_da_caixa, ler_ou_vazio
 from hefesto_dualsense4unix.mods.manifesto import (
+    APERTO_LONGO,
     CHAVE_DE_JOGO,
     COR_HEXA,
     MODOS_DO_LIVRE,
     PRESENTE_NO_ESTADO,
     Manifesto,
     Opcao,
+    acao_do_botao_acao,
+    botao_do_atalho,
     endereco_valido,
     forma_valida,
 )
@@ -31,13 +35,17 @@ logger = get_logger(__name__)
 NOME_DO_ARQUIVO = "opcoes.json"
 NOME_POR_JOGO = "por-jogo.json"
 NOME_EM_CENA = "em-cena"
+TETO_DO_EM_CENA = 1024
 NOME_DO_QUE_VALE = "opcoes-de-agora.json"
-TIPOS_POR_JOGO = frozenset({"ligado", "escolha", "cor", "deslizante", "numero", "endereco"})
+TIPOS_POR_JOGO = frozenset({"ligado", "escolha", "cor", "deslizante", "numero", "endereco",
+                            "botao_acao"})
 TETO_DO_ARQUIVO = 1024 * 1024
 PROFUNDIDADE_MAXIMA = 32
 
 Formas = dict[str, list[list[float]]]
-Valor = str | bool | float | list[str] | dict[str, str] | Formas
+Botoes = dict[str, str]
+Valor = (str | bool | float | list[str] | dict[str, str] | dict[str, Botoes]
+         | dict[str, str | list[str]] | Formas)
 
 
 def caminho(mod_id: str, lugares: Lugares) -> Path:
@@ -81,7 +89,8 @@ def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None,
 
 def em_cena(mod_id: str, lugares: Lugares) -> str:
     try:
-        texto = ler_da_caixa(caminho_do_em_cena(mod_id, lugares), 64).decode("utf-8").strip()
+        bruto = ler_da_caixa(caminho_do_em_cena(mod_id, lugares), TETO_DO_EM_CENA)
+        texto = bruto.decode("utf-8").strip()
     except (OSError, UnicodeDecodeError):
         return ""
     return texto if CHAVE_DE_JOGO.match(texto) else ""
@@ -157,6 +166,10 @@ def padrao_de(opcao: Opcao) -> Valor:
         return _por_botao_inteiro(opcao, opcao.padrao if isinstance(opcao.padrao, dict) else {})
     if opcao.tipo == "livre":
         return _formas_validas(opcao, opcao.padrao or {})
+    if opcao.tipo == "botao_acao":
+        return de_fabrica(opcao)
+    if opcao.tipo == "atalho":
+        return _atalho_valido(opcao, opcao.padrao or ATALHO_DE_FABRICA)
     if opcao.padrao is not None:
         if opcao.tipo == "cor" and isinstance(opcao.padrao, str):
             return opcao.padrao.lower()
@@ -201,6 +214,10 @@ def validar(opcao: Opcao, valor: Any, *, formas_extras: Sequence[str] = ()) -> V
         return _por_botao_valido(opcao, valor, formas_extras)
     if opcao.tipo == "livre":
         return _formas_validas(opcao, valor)
+    if opcao.tipo == "botao_acao":
+        return _botao_acao_valido(opcao, valor)
+    if opcao.tipo == "atalho":
+        return _atalho_valido(opcao, valor)
     numero = _numero_valido(opcao, valor)
     if opcao.tipo == "deslizante":
         return _na_faixa_do_deslizante(opcao, numero)
@@ -266,6 +283,72 @@ def _por_botao_valido(opcao: Opcao, valor: Any, extras: Sequence[str] = ()) -> d
     ):
         raise InstalacaoRecusadaError(f"«{opcao.rotulo}» pede uma forma declarada para cada botão.")
     return _por_botao_inteiro(opcao, valor)
+
+
+def _botoes_de_fabrica(opcao: Opcao, mapa: Any) -> Botoes:
+    pedido = mapa if isinstance(mapa, dict) else {}
+    return {b: str(pedido.get(b, TOKEN_NADA)) for b in opcao.botoes}
+
+
+def de_fabrica(opcao: Opcao) -> Botoes | dict[str, Botoes]:
+    padrao = opcao.padrao if isinstance(opcao.padrao, dict) else {}
+    if not opcao.conjuntos:
+        return _botoes_de_fabrica(opcao, padrao)
+    return {c: _botoes_de_fabrica(opcao, padrao.get(c)) for c in opcao.escolhas_dos_conjuntos}
+
+
+def _um_mapa_valido(opcao: Opcao, mapa: Any, base: Botoes) -> Botoes:
+    if not isinstance(mapa, dict) or any(
+            b not in opcao.botoes or not _acao_da_opcao(opcao, t) for b, t in mapa.items()):
+        raise InstalacaoRecusadaError(f"«{opcao.rotulo}» pede uma ação da lista para cada botão.")
+    return {**base, **{b: str(t) for b, t in mapa.items()}}
+
+
+def _acao_da_opcao(opcao: Opcao, token: Any) -> bool:
+    from hefesto_dualsense4unix.core import acessivel
+
+    if not acao_do_botao_acao(opcao, token):
+        return False
+    gravada = token not in {t for _g, lista in acessivel.acoes_da_grade(opcao.acoes_da_extensao)
+                            for t in lista}
+    return opcao.outra_tecla or not gravada
+
+
+def _botao_acao_valido(opcao: Opcao, valor: Any) -> Botoes | dict[str, Botoes]:
+    fabrica = de_fabrica(opcao)
+    if not opcao.conjuntos:
+        return _um_mapa_valido(opcao, valor, fabrica)  # type: ignore[arg-type]
+    if not isinstance(valor, dict) or any(c not in fabrica for c in valor):
+        raise InstalacaoRecusadaError(f"«{opcao.rotulo}» guarda os botões de cada conjunto.")
+    return {c: _um_mapa_valido(opcao, valor.get(c, {}), base)  # type: ignore[arg-type]
+            for c, base in fabrica.items()}
+
+
+ATALHO_DE_FABRICA = {"botoes": ["ps"], "gesto": APERTO_LONGO}
+
+
+def _atalho_valido(opcao: Opcao, valor: Any) -> dict[str, str | list[str]]:
+    botoes = valor.get("botoes") if isinstance(valor, dict) else None
+    gesto = valor.get("gesto") if isinstance(valor, dict) else None
+    if not isinstance(botoes, list) or len(botoes) != 1 or not botao_do_atalho(botoes[0]):
+        raise InstalacaoRecusadaError(f"«{opcao.rotulo}» grava um botão do controle.")
+    if botoes[0] in opcao.botoes_so_do_longo:
+        gesto = APERTO_LONGO
+    if gesto not in (opcao.gestos or [APERTO_LONGO]):
+        raise InstalacaoRecusadaError(f"«{gesto}» não é um dos apertos de «{opcao.rotulo}».")
+    return {"botoes": [str(botoes[0])], "gesto": str(gesto)}
+
+
+def conjunto_mudado(opcao: Opcao, valor: Any, conjunto: str) -> bool:
+    if not opcao.conjuntos or not isinstance(valor, dict):
+        return False
+    return valor.get(conjunto) != de_fabrica(opcao).get(conjunto)
+
+
+def com_o_conjunto_de_fabrica(opcao: Opcao, valor: Any, conjunto: str) -> dict[str, Botoes]:
+    fabrica = de_fabrica(opcao)
+    atual = _botao_acao_valido(opcao, valor)
+    return {**atual, conjunto: fabrica[conjunto]}  # type: ignore[dict-item]
 
 
 def _formas_validas(opcao: Opcao, valor: Any) -> Formas:
@@ -393,7 +476,11 @@ def ler(manifesto: Manifesto, lugares: Lugares, jogo: str | None = None) -> dict
 
 
 def do_jogo(manifesto: Manifesto, jogo: str, lugares: Lugares) -> dict[str, Valor]:
-    proprios = _com_o_herdado(manifesto, _proprios_de(manifesto.id, jogo, lugares))
+    return _validos_do_jogo(manifesto, _proprios_de(manifesto.id, jogo, lugares))
+
+
+def _validos_do_jogo(manifesto: Manifesto, brutos: dict[str, Any]) -> dict[str, Valor]:
+    proprios = _com_o_herdado(manifesto, brutos)
     saida: dict[str, Valor] = {}
     for opcao in manifesto.opcoes:
         if opcao.id not in proprios or not vale_por_jogo(manifesto, opcao):
@@ -419,9 +506,57 @@ def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
     certo = modo_valido(valor) if opcao is None else validar(
         opcao, valor, formas_extras=aceitas_de(manifesto, opcao, atuais, valor))
     atuais[opcao_id] = certo
+    empurrados = _empurrados(manifesto, atuais, opcao_id)
+    atuais.update(empurrados)
+    todos = _objeto_de(caminho_por_jogo(manifesto.id, lugares)) if (
+        manifesto.pares_dos_deslizantes) else {}
+    nos_jogos = _o_par_nos_jogos(manifesto, todos, atuais, [opcao_id, *empurrados], list(todos))
     memorias = {o.id for o in manifesto.opcoes if o.tipo == "memoria"}
     _gravar(manifesto, {k: v for k, v in atuais.items() if k not in memorias}, lugares)
+    if nos_jogos:
+        _gravar_por_jogo(manifesto, todos, lugares)
     return certo
+
+
+def _o_par_nos_jogos(manifesto: Manifesto, todos: dict[str, Any], globais: dict[str, Any],
+                     mexidos: list[str], jogos: list[str]) -> bool:
+    no_par = {i for par in manifesto.pares_dos_deslizantes for i in par}
+    mudou = False
+    for jogo in jogos if no_par.intersection(mexidos) else ():
+        proprios = todos.get(jogo)
+        if not isinstance(proprios, dict) or not CHAVE_DE_JOGO.match(jogo):
+            continue
+        valores = {**globais, **_validos_do_jogo(manifesto, proprios)}
+        empurrados: dict[str, Valor] = {}
+        for mexido in mexidos:
+            empurrados.update(_empurrados(manifesto, {**valores, **empurrados}, mexido))
+        if empurrados:
+            todos[jogo] = {**_com_o_herdado(manifesto, proprios), **empurrados}
+            mudou = True
+    return mudou
+
+
+def _empurrados(manifesto: Manifesto, valores: dict[str, Any], mexido: str) -> dict[str, Valor]:
+    por_id = {o.id: o for o in manifesto.opcoes}
+    pares = manifesto.pares_dos_deslizantes
+    valores = dict(valores)
+    saida: dict[str, Valor] = {}
+    fila = [mexido]
+    for _vez in range(4 * len(pares) + 1):
+        if not fila:
+            break
+        um = fila.pop()
+        for baixo, alto in pares:
+            outro = alto if um == baixo else baixo if um == alto else None
+            if outro is None or _numero_de(valores[baixo]) <= _numero_de(valores[alto]):
+                continue
+            valores[outro] = saida[outro] = validar(por_id[outro], valores[um])
+            fila.append(outro)
+    return saida
+
+
+def _numero_de(valor: Any) -> float:
+    return float(valor) if isinstance(valor, (int, float)) else 0.0
 
 
 def _opcao_por_jogo(manifesto: Manifesto, opcao_id: str, jogo: str) -> Opcao:
@@ -439,10 +574,11 @@ def _guardar_por_jogo(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: 
                       jogo: str) -> Valor:
     opcao = _opcao_por_jogo(manifesto, opcao_id, jogo)
     certo = validar(opcao, valor, formas_extras=aceitas_de(manifesto, opcao, {}, valor))
+    no_jogo = {**ler(manifesto, lugares, jogo), opcao_id: certo}
     todos = _objeto_de(caminho_por_jogo(manifesto.id, lugares))
     proprios = todos.get(jogo)
     todos[jogo] = {**_com_o_herdado(manifesto, proprios if isinstance(proprios, dict) else {}),
-                   opcao_id: certo}
+                   opcao_id: certo, **_empurrados(manifesto, no_jogo, opcao_id)}
     _gravar_por_jogo(manifesto, todos, lugares)
     return certo
 
@@ -457,6 +593,7 @@ def ao_padrao(manifesto: Manifesto, opcao_id: str, jogo: str, lugares: Lugares) 
     resto = {k: v for k, v in proprios.items() if k != opcao_id}
     if resto:
         todos[jogo] = resto
+        _o_par_nos_jogos(manifesto, todos, ler(manifesto, lugares), [opcao_id], [jogo])
     else:
         del todos[jogo]
     _gravar_por_jogo(manifesto, todos, lugares)
@@ -531,9 +668,26 @@ def herdar(manifesto: Manifesto, antigas: Sequence[str], lugares: Lugares, *,
                 herdadas[chave] = antigo
                 break
     if herdadas:
-        completo = {**feitas, **herdadas}
+        completo = {**feitas, **herdadas, **_o_par_herdado(manifesto, lugares, feitas, herdadas)}
         _gravar(manifesto, completo if _texto_que_se_le(completo) else herdadas, lugares)
     return herdadas
+
+
+def _o_par_herdado(manifesto: Manifesto, lugares: Lugares, feitas: dict[str, Any],
+                   herdadas: dict[str, Valor]) -> dict[str, Valor]:
+    valores: dict[str, Any] = {**ler(manifesto, lugares), **herdadas}
+    saida: dict[str, Valor] = {}
+    for baixo, alto in manifesto.pares_dos_deslizantes:
+        herdado = next((i for i in (baixo, alto) if i in herdadas), None)
+        if herdado is None:
+            continue
+        outro = alto if herdado == baixo else baixo
+        feita = outro not in herdadas and _escolhida(
+            next(o for o in manifesto.opcoes if o.id == outro), feitas)
+        saida.update(achados := _empurrados(manifesto, valores, outro if feita else herdado))
+        valores.update(achados)
+    herdadas.update({k: v for k, v in saida.items() if k in herdadas})
+    return saida
 
 
 def _o_que_a_antiga_passa(opcao: Opcao, mod_id: str, lugares: Lugares,
@@ -593,7 +747,8 @@ def _escolhida(opcao: Opcao, guardados: dict[str, Any], extras: Sequence[str] = 
         return False
 
 
-__all__ = ["NOME_DO_ARQUIVO", "NOME_POR_JOGO", "Formas", "Valor", "ao_padrao", "aparecem",
-           "chave_do_modo", "deixar_o_em_cena", "do_jogo", "em_cena", "escolhas_de",
+__all__ = ["NOME_DO_ARQUIVO", "NOME_POR_JOGO", "Botoes", "Formas", "Valor", "ao_padrao",
+           "aparecem", "chave_do_modo", "com_o_conjunto_de_fabrica", "conjunto_mudado",
+           "de_fabrica", "deixar_o_em_cena", "do_jogo", "em_cena", "escolhas_de",
            "formas_da_opcao", "formas_do_livre", "formas_extras_de", "guardar", "herdar", "ler",
            "modo_valido", "padrao_de", "por_botao_dos_efeitos", "vale_por_jogo", "validar"]

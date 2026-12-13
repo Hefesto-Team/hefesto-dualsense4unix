@@ -21,6 +21,7 @@ from hefesto_dualsense4unix.core.limites_do_mouse import (
     SCROLL_SPEED_MAX,
     SCROLL_SPEED_MIN,
 )
+from hefesto_dualsense4unix.integrations.uinput_keyboard import tecla_aceita
 from hefesto_dualsense4unix.integrations.uinput_mouse import (
     EIXO_DIREITO,
     EIXO_ESQUERDO,
@@ -99,6 +100,11 @@ TOKEN_ALTERNAR_ROLAGEM: Final = "__ALTERNAR_ROLAGEM__"
 TOKEN_PRENDER_CLIQUE: Final = "__PRENDER_CLIQUE__"
 TOKEN_AUTO_CLIQUE: Final = "__AUTO_CLIQUE__"
 DO_MOTOR: Final = frozenset({TOKEN_ALTERNAR_ROLAGEM, TOKEN_PRENDER_CLIQUE, TOKEN_AUTO_CLIQUE})
+ROTULO_DO_MOTOR: Final[Mapping[str, str]] = MappingProxyType({
+    TOKEN_PRENDER_CLIQUE: "Prender o clique",
+    TOKEN_AUTO_CLIQUE: "Auto-clique",
+    TOKEN_ALTERNAR_ROLAGEM: "Alternar a rolagem",
+})
 
 
 def _acoes_do_pedido() -> tuple[str, ...]:
@@ -111,6 +117,36 @@ def _acoes_do_pedido() -> tuple[str, ...]:
 
 
 ACOES: Final = _acoes_do_pedido()
+
+
+def acao_aceita(token: object) -> bool:
+    if not isinstance(token, str):
+        return False
+    return token in ACOES or (token.startswith("KEY_") and "+" not in token
+                              and tecla_aceita(token))
+
+
+def rotulo_da_acao(token: str) -> str:
+    if token in ROTULO_DO_MOTOR:
+        return ROTULO_DO_MOTOR[token]
+    if token in acoes.ACOES:
+        return acoes.rotulo(token)
+    return acoes.rotulo_da_tecla(token)
+
+
+def acoes_da_grade(
+    da_extensao: tuple[str, ...] | list[str] = (), gravadas: tuple[str, ...] | list[str] = (),
+) -> list[tuple[str, list[str]]]:
+    grupos: dict[str, list[str]] = {g: [] for g in acoes.ORDEM_DOS_GRUPOS}
+    for token in ACOES:
+        if token in DO_MOTOR:
+            continue
+        grupos[acoes.ACOES[token][0]].append(token)
+    grupos[acoes.GRUPO_MOUSE] += [t for t in da_extensao if t not in grupos[acoes.GRUPO_MOUSE]]
+    vistas = {t for lista in grupos.values() for t in lista}
+    grupos[acoes.GRUPO_TECLADO] += [t for t in dict.fromkeys(gravadas)
+                                    if t not in vistas and acao_aceita(t)]
+    return [(g, lista) for g, lista in grupos.items() if lista]
 
 
 def refletir(botao: str) -> str:
@@ -260,9 +296,9 @@ def _grupo(params: Mapping[str, Any], campo: str, aceitos: frozenset[str]) -> Ma
 
 
 def _acao(token: Any, campo: str) -> str:
-    if not isinstance(token, str) or token not in ACOES:
+    if not acao_aceita(token):
         raise ValueError(f"{campo} pede uma ação da lista fechada")
-    return token
+    return str(token)
 
 
 _CAMPOS: Final = frozenset({CAMPO_MAO, "ate_ms", "cursor", "rolagem", "botoes", "auto_clique"})
@@ -624,6 +660,7 @@ __all__ = [
     "NO_CURSOR",
     "PECAS_DO_ACORDE",
     "REFLEXO",
+    "ROTULO_DO_MOTOR",
     "SOLTOU_O_CONTROLE",
     "SOLTOU_O_ESTADO_NOVO",
     "SOLTOU_O_SEGUNDO_APERTO",
@@ -644,7 +681,10 @@ __all__ = [
     "PedidoQueVale",
     "Retrato",
     "Rolagem",
+    "acao_aceita",
+    "acoes_da_grade",
     "cps_maximo",
     "ler",
     "refletir",
+    "rotulo_da_acao",
 ]

@@ -286,9 +286,6 @@ GLIFO_DA_SECAO = 36
 VAO_DO_GLIFO = 10
 
 
-ROTULO_DA_FITA = "Selecionar:"
-
-
 def cabe_o_todos(mesa: Sequence[Any] | None = None) -> bool:
     return len(CONECTADOS if mesa is None else mesa) > 1
 
@@ -312,9 +309,6 @@ def acesos_da_fita(ativo: str, mesa: list[dict[str, Any]] | None = None, *,
     if not escolhe or ativo == "todos":
         return prefs | todos
     return frozenset({ativo})
-
-
-CAMPO_DA_FITA = "fita-chips"
 
 
 ABAS_QUE_ESCOLHEM: frozenset[str] = frozenset({
@@ -341,9 +335,7 @@ GESTO_DA_FITA = "escolher-na-fita"
 ABAS_SEM_A_FITA: frozenset[str] = frozenset(a for _, a in ABAS) | frozenset(FORA_DA_TIRA)
 
 
-def _endereco_do_chip(pref: str, inerte: bool) -> str:
-    if inerte:
-        return ""
+def _endereco_do_chip(pref: str) -> str:
     return (f' data-gesto="{GESTO_DA_FITA}" data-pref="{pref}"'
             f' data-controle=""')
 
@@ -439,62 +431,6 @@ def modos_da_extensao(gesto: str, aba: str, modo: str) -> str:
 
 def campo_da_extensao(gesto: str, aba: str, modo: str) -> dict[str, str]:
     return {f"{gesto}-{CAMPO_DA_EXTENSAO}": modos_da_extensao(gesto, aba, modo)}
-
-
-def rotulo_do_chip(c: dict[str, Any]) -> str:
-    texto = rotulo(c, "curta")
-    via = html.escape(str(c.get("via") or ""), quote=False)
-    if via and texto.endswith(via):
-        return f'{texto[:-len(via)]}<span class="via">{via}</span>'
-    return texto
-
-
-CAMADA_DA_FITA_NO_NATIVO = '<span class="so-no-nativo"></span>'
-
-
-def fita(ativo: str = "todos", inerte: bool = False,
-         mesa: list[dict[str, Any]] | None = None) -> str:
-    balao = ("" if inerte else
-             ' title="O que você mudar nesta aba vai para o controle escolhido aqui."')
-    lista = CONECTADOS if mesa is None else mesa
-    mostra_todos, _ = escolha_da_fita(ativo, lista)
-    acesos = acesos_da_fita(ativo, lista, escolhe=not inerte)
-    chips: list[str] = []
-    if mostra_todos:
-        chips.append(f'<label class="chip{" on" if "todos" in acesos else ""}"'
-                     + _endereco_do_chip("todos", inerte) + ">Todos</label>")
-    for c in lista:
-        on = " on" if str(c["pref"]) in acesos else ""
-        nome = c["nome"] if mesa is None else identidade_do_chip(c, mesa)
-        if mesa is not None and nome in (_degrau_do_transporte(c), c["via"],
-                                         TRAVESSAO):
-            nome = ""
-        slug = str(c.get("cor") or "")
-        pintado = f' style="--plastico:{cor_da_zona(slug)}"' if slug else ""
-        porque = "a borda é a cor do plástico" if slug else ""
-        dica = " — ".join(str(x) for x in (nome, porque) if x)
-        com_dica = f' title="{html.escape(dica, quote=True)}"' if dica else ""
-        chips.append(
-            f'<label class="chip{" plastico" if slug else ""}{on}" data-campo="fita-chip"'
-            + _endereco_do_chip(str(c["pref"]), inerte)
-            + f'{pintado}{com_dica}>'
-            + rotulo_do_chip({**c, "nome": nome}) + "</label>")
-    rotulo = f"<span>{ROTULO_DA_FITA}</span>" if lista else ""
-    return (f'<div class="fita{" inerte" if inerte else ""}"{balao}>\n'
-            f"      {rotulo}\n      " + "\n      ".join(chips)
-            + f'\n      {CAMADA_DA_FITA_NO_NATIVO}\n    </div>')
-
-
-def identidade_do_chip(c: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
-    from hefesto_dualsense4unix.interface.pacotes import identidade_de
-
-    return identidade_de({**c, "transport": c.get("transporte", "")}, mesa)
-
-
-def _degrau_do_transporte(c: dict[str, object]) -> str:
-    from hefesto_dualsense4unix.interface.pacotes import identidade_de
-
-    return str(identidade_de({"transport": c.get("transporte", "")}) or "")
 
 
 GLIFOS_QUE_FALTARAM: set[str] = set()
@@ -818,8 +754,6 @@ PLASTICOS_DO_ESQUELETO = {
 
 MARCA_DA_FITA = '    <div class="fita'
 
-RECUO_DA_FITA = "    "
-
 
 CSS_DO_NATIVO = """
   body.nativo.por-controle :is([data-gesto],[data-modo],[data-hef-gesto],[data-papel],[data-forca],[data-player],[data-sensor],[data-rota],[data-mudo],[data-mic-modo],[data-v]):not(:is([data-gesto=cadeado],[data-gesto=hefesto],[data-gesto=modo-nativo],[data-gesto=modo-steam],[data-gesto=modo-navegacao],[data-gesto=reconectar],.menu-hefesto *)){
@@ -869,14 +803,9 @@ def monta(arq: str, titulo_aba: str, miolo: str, css_extra: str = "",
     t = t.replace('<span class="pa-nome">',
                   '<span class="pa-nome" data-campo="perfil">', 1)
 
-    viva = a_fita_escolhe(arq)
     i = t.index(MARCA_DA_FITA)
     j = t.index("</div>", t.index('class="fita', i)) + len("</div>")
-    if arq in ABAS_SEM_A_FITA:
-        t = t[:i] + t[j + 1:]
-    else:
-        t = (t[:i] + RECUO_DA_FITA
-             + fita(ativo=("p1" if viva else "todos"), inerte=not viva) + t[j:])
+    t = t[:i] + t[j + 1:]
     tira = ['  <div class="tira">']
     for nome, a in ABAS:
         existe = onde.pagina(f"{a}.html").exists() or a == arq

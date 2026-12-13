@@ -1845,7 +1845,7 @@ class CoopManager:
                     do_edge = self._botoes_do_edge(player)
                     if do_edge:
                         botoes = botoes | do_edge
-                    botoes = com_os_acionadores(self._daemon, player.identity, botoes)
+                    botoes = com_os_acionadores(self._daemon, player.identity, botoes, player.vpad)
                     l2, r2 = cortar_pelo_limiar(store, player.identity, snap.l2_raw, snap.r2_raw)
                     lx, ly, rx, ry = snap.lx, snap.ly, snap.rx, snap.ry
                     soltos = self._apertos_vistos_de(player.identity).soltos(
@@ -2153,6 +2153,12 @@ class CoopManager:
         self._revert_player_leds()
         self._led_indisponivel = frozenset()
         self._discover_falhou = False
+
+    def desmontar_na_saida_da_frente(self) -> None:
+        self._was_active = False
+        self._nos_vistos = None
+        self._publicar_a_mesa(None, ativa=False)
+        self.disable()
 
     def stop_all(self) -> None:
         self.disable()
@@ -3028,3 +3034,33 @@ def _a_mesa_tem_dualsense(manager: CoopManager) -> bool:
 
 def _o_posto_espera_o_mac(manager: CoopManager, primary: str | None) -> bool:
     return _o_posto_sem_mac(manager, primary) and _a_mesa_tem_dualsense(manager)
+
+
+def pad_do_jogo_de(daemon: Any, uniq: str) -> Any:
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+
+    manager = getattr(daemon, "_coop_manager", None)
+    if not isinstance(manager, CoopManager):
+        return None
+    alvo = norm_mac(uniq) or uniq
+    for identity, player in list(manager._players.items()):
+        if (norm_mac(identity) or identity) != alvo:
+            continue
+        if player.cedido_ao_primario or player.externo or player.no_p1:
+            return None
+        return player.vpad
+    return None
+
+
+def o_coop_entrega_a(daemon: Any, uniq: str) -> bool:
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+
+    manager = getattr(daemon, "_coop_manager", None)
+    if not isinstance(manager, CoopManager):
+        return False
+    alvo = norm_mac(uniq) or uniq
+    for identity, player in list(manager._players.items()):
+        if (norm_mac(identity) or identity) == alvo:
+            return player.vpad is not None and not (
+                player.cedido_ao_primario or manager._espera(player))
+    return False

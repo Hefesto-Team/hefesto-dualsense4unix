@@ -97,11 +97,11 @@ registrar_a_fonte() {
 }
 
 decide_envs() {
-    appid="${SteamAppId:-}"
-    case "$appid" in
-        ''|0) return 0 ;;
-        *[!0-9]*) return 0 ;;
-    esac
+    appid="$lj_appid"
+    chave="$lj_chave"
+    if [ -z "$chave" ]; then
+        return 0
+    fi
 
     state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/hefesto-dualsense4unix/launch_env"
 
@@ -117,7 +117,7 @@ decide_envs() {
 
     do_daemon="$(
         LD_LIBRARY_PATH= LD_PRELOAD= PYTHONPATH= PYTHONHOME= \
-            python3 - "$sock" "$appid" 2>/dev/null <<'PYEOF'
+            python3 - "$sock" "$appid" "$chave" 2>/dev/null <<'PYEOF'
 import json
 import os
 import socket
@@ -157,18 +157,19 @@ def pedir(params, teto):
         buf += chunk
     return json.loads(buf.decode("utf-8"))
 
+
+PEDIDO = (
+    {"appid": int(sys.argv[2])} if sys.argv[2] else {"jogo": sys.argv[3]})
 fim_do_ambiente = time.monotonic() + TETO_DO_AMBIENTE_S
 try:
-    data = pedir({"appid": int(sys.argv[2])}, TETO_DO_AMBIENTE_S - TETO_DO_PING_S)
+    data = pedir(PEDIDO, TETO_DO_AMBIENTE_S - TETO_DO_PING_S)
 except TimeoutError:
     data = None
 except Exception:
     raise SystemExit(1)
 if data is None:
     try:
-        data = pedir(
-            {"appid": int(sys.argv[2])}, max(fim_do_ambiente - time.monotonic(), 0.1)
-        )
+        data = pedir(PEDIDO, max(fim_do_ambiente - time.monotonic(), 0.1))
     except Exception:
         raise SystemExit(1)
 resultado = data.get("result") if isinstance(data, dict) else None
@@ -189,7 +190,7 @@ PYEOF
     )"
     pedido=$?
 
-    receita="$state_dir/steam_app_${appid}.env"
+    receita="$state_dir/${chave}.env"
     case "$pedido" in
         0)
             registrar_a_fonte daemon
@@ -235,7 +236,7 @@ HEFESTO_AMBIENTE_EOF
 }
 
 record_last_run() {
-    lr_appid="${SteamAppId:-}"
+    lr_appid="$lj_appid"
     case "$lr_appid" in
         ''|0) return 0 ;;
         *[!0-9]*) return 0 ;;
@@ -263,7 +264,7 @@ record_last_exit() {
 }
 
 registrar_audio_ks() {
-    ra_appid="${SteamAppId:-}"
+    ra_appid="$lj_appid"
     case "$ra_appid" in
         *[!0-9]*) ra_appid="" ;;
     esac
@@ -555,7 +556,7 @@ curar_camadas_vulkan() {
     fi
     LD_LIBRARY_PATH= LD_PRELOAD= PYTHONPATH= PYTHONHOME= \
         $cv_run python3 "$curador" --prefixo "$prefixo" --jogo "$cv_jogo" \
-        --appid "${SteamAppId:-}" >/dev/null 2>&1
+        --appid "$lj_appid" >/dev/null 2>&1
     return 0
 }
 
@@ -692,12 +693,38 @@ limpar_ambiente_do_interpretador() {
     return 0
 }
 
-jogo_excluido() {
-    je_appid="${SteamAppId:-}"
-    case "$je_appid" in
-        ''|0) return 1 ;;
-        *[!0-9]*) return 1 ;;
+jogo_do_lancamento() {
+    lj_appid=""
+    lj_chave=""
+    case "${SteamAppId:-}" in
+        ''|0|*[!0-9]*) ;;
+        *)
+            lj_appid="$SteamAppId"
+            lj_chave="steam_app_$SteamAppId"
+            return 0
+            ;;
     esac
+    lj_jogo="${HEFESTO_JOGO:-}"
+    case "$lj_jogo" in
+        jogo:*:*) ;;
+        *) return 1 ;;
+    esac
+    lj_resto="${lj_jogo#jogo:}"
+    lj_id="${lj_resto%%:*}"
+    lj_nome="${lj_resto#*:}"
+    case "$lj_id" in
+        ''|[!a-z0-9]*|*[!a-z0-9_-]*) return 1 ;;
+    esac
+    case "$lj_nome" in
+        ''|[!A-Za-z0-9]*|*[!A-Za-z0-9._-]*) return 1 ;;
+    esac
+    [ "${#lj_id}" -le 32 ] && [ "${#lj_nome}" -le 120 ] || return 1
+    lj_chave="$lj_jogo"
+    return 0
+}
+
+jogo_excluido() {
+    [ -n "$lj_chave" ] || return 1
     je_base="${XDG_CONFIG_HOME:-}"
     if [ -z "$je_base" ]; then
         [ -n "${HOME:-}" ] || return 1
@@ -707,18 +734,14 @@ jogo_excluido() {
     [ -f "$je_lista" ] || return 1
     while IFS= read -r je_linha || [ -n "$je_linha" ]; do
         case "$je_linha" in
-            *'"chave": "steam_app_'"$je_appid"'"'*) return 0 ;;
+            *'"chave": "'"$lj_chave"'"'*) return 0 ;;
         esac
     done < "$je_lista"
     return 1
 }
 
 leitor_na_frente() {
-    ln_appid="${SteamAppId:-}"
-    case "$ln_appid" in
-        ''|0) return 1 ;;
-        *[!0-9]*) return 1 ;;
-    esac
+    [ -n "$lj_chave" ] || return 1
     ln_base="${XDG_CONFIG_HOME:-}"
     if [ -z "$ln_base" ]; then
         [ -n "${HOME:-}" ] || return 1
@@ -726,7 +749,7 @@ leitor_na_frente() {
     fi
     ln_chaves="$ln_base/hefesto-dualsense4unix/memoria_dos_jogos.json"
     [ -f "$ln_chaves" ] || return 1
-    grep -qF "\"steam_app_$ln_appid\"" "$ln_chaves" 2>/dev/null || return 1
+    grep -qF "\"$lj_chave\"" "$ln_chaves" 2>/dev/null || return 1
     ln_leitor="${HOME:-}/.local/share/hefesto-dualsense4unix/bin/hefesto-leitor-do-estado"
     [ -f "$ln_leitor" ] || return 1
     command -v python3 >/dev/null 2>&1 || return 1
@@ -744,6 +767,9 @@ por_o_leitor_na_frente() {
             case "$ln_arg" in
                 *=*) ;;
                 *)
+                    case "$lj_chave" in
+                        jogo:*) set -- "$@" "HEFESTO_JOGO=$lj_chave" ;;
+                    esac
                     set -- "$@" python3 -I "$ln_leitor" --pai --
                     ln_feito=1
                     ;;
@@ -754,6 +780,9 @@ por_o_leitor_na_frente() {
     done
     exec env "$@"
 }
+
+jogo_do_lancamento || true
+unset HEFESTO_JOGO
 
 if jogo_excluido; then
     exec env "$@"

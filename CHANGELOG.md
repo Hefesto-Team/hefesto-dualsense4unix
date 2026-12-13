@@ -4,6 +4,25 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Cada jogo de emulador pode ter o próprio perfil, e a aba Lançadores segue oferecendo o perfil «todos os jogos».
+- A janela de uma extensão mostra os botões que viram ação, a curva dos cliques e o controle aceso ao vivo. Um atalho no controle liga e desliga a extensão.
+- A aba Conexões mostra toda onda que disputa o Bluetooth, com o impacto de cada uma, e o limite do adaptador se ajusta pela medida ao vivo.
+
+### Mudado
+
+- Sem controle ligado, o serviço dorme e quase não gasta o processador.
+- Só a conta que está na frente cria o mouse, o teclado e o controle virtuais.
+
+### Corrigido
+
+- No modo Xbox, a «Bateria longa» deixa ao menos metade da vibração do jogo.
+- O toque curto do pedal ou do teclado declarado chega ao jogo, do P1 ao P4.
+- Na Navegação, o Big Picture ouve os quatro controles.
+- O som do computador que perdeu o dono volta à saída escolhida.
+- O BlueZ da casa leva 27 correções feitas depois do 5.88, várias de segurança.
+
 ## [0.9.5.6] — 2026-12-12
 
 Esta versão traz uma tela nova em todas as abas, a navegação do computador pelo controle e o controle segurado com uma mão só.

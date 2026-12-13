@@ -5981,9 +5981,15 @@ def microfone_chega_sem_ponte(transporte: object) -> bool:
 
 
 def _reducao_do_handle(handle: Any) -> int:
-    return rep.byte_de_reducao(
+    reducao = rep.byte_de_reducao(
         getattr(handle, "_escala_da_vibracao", 1.0), getattr(handle, "_escala_do_gatilho", 1.0)
     )
+    passos = reducao & rep.REDUCAO_DA_VIBRACAO_MASK
+    maior = max(int(getattr(handle, "leftMotor", 0) or 0) & 0xFF,
+                int(getattr(handle, "rightMotor", 0) or 0) & 0xFF)
+    while passos and round(maior / rep.fracao_do_firmware(passos)) > 255:
+        passos -= 1
+    return (reducao & ~rep.REDUCAO_DA_VIBRACAO_MASK) | passos
 
 
 def _a_reducao_pede_o_bit(handle: Any) -> bool:

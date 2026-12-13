@@ -380,16 +380,14 @@ class _Escolha:
 
 _ESCOLHA = _Escolha()
 
-_COM_BIBLIOTECA = ("heroic",)
-_SEM_JOGOS = ("flatpak",)
+def _de_fabrica(chave: str) -> Any:
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import DE_FABRICA
+
+    return next((f for f in DE_FABRICA if f.bloco.chave == chave), None)
 
 
 def _chave_do_emulador(lancador: str) -> str:
     return f"emulador:{lancador}"
-
-
-def _titulo_que_casa(titulo: str) -> str:
-    return rf"(?<!\w){re.escape(titulo)}(?!\w)"
 
 
 def _biblioteca_da_extensao(item: desenho.SemCenso) -> Any:
@@ -401,27 +399,33 @@ def _biblioteca_da_extensao(item: desenho.SemCenso) -> Any:
 
 
 def _jogos_da_extensao(
-    item: desenho.SemCenso, ja: set[str], marcado: str,
-) -> tuple[list[desenho.JogoParaEscolher], dict[str, str]]:
+    item: desenho.SemCenso | None, ja: set[str], marcado: str,
+) -> tuple[list[desenho.JogoParaEscolher], dict[str, str], dict[str, tuple[str, ...]],
+           tuple[str, ...]]:
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+    from hefesto_dualsense4unix.integrations.jogos_locais import JogoLocal
+    from hefesto_dualsense4unix.profiles.loader import forma_da_regra
+
+    do_emulador = censo.janelas_do_emulador(*((item.atalhos, item.comandos, item.janelas)
+                                             if item else ((), (), ())))
     jogos: list[desenho.JogoParaEscolher] = []
     titulos: dict[str, str] = {}
-    vistos: set[str] = set()
-    for jogo in _biblioteca_da_extensao(item).jogos:
-        if jogo.janela:
-            chave = jogo.janela
-        elif jogo.titulo_do_jogo:
-            chave = jogo.chave
-        else:
+    janelas: dict[str, tuple[str, ...]] = {}
+    lidos = _biblioteca_da_extensao(item).jogos if item and (
+        item.leitor is not None or item.pela_porta) else []
+    for jogo in censo.com_as_janelas_do_emulador(item.chave if item else "", lidos, do_emulador):
+        forma = forma_da_regra(JogoLocal(
+            appid="", nome=jogo.nome, fonte="", chave=jogo.janela, titulo=jogo.titulo_do_jogo,
+            janelas=jogo.janelas_do_emulador))
+        chave = jogo.janela or jogo.chave
+        if forma is None or chave in ja or chave in janelas or chave in titulos:
             continue
-        if chave in ja or chave in vistos:
-            continue
-        vistos.add(chave)
         jogos.append(desenho.JogoParaEscolher(
             chave=chave, nome=jogo.nome, instalado=jogo.instalado, marcado=chave == marcado))
         if not jogo.janela:
-            titulos[chave] = _titulo_que_casa(jogo.titulo_do_jogo)
+            janelas[chave], titulos[chave] = forma
     jogos.sort(key=lambda j: (not j.marcado, not j.instalado, j.nome.casefold()))
-    return jogos, titulos
+    return jogos, titulos, janelas, do_emulador
 
 
 def _jogos_para_escolher(
@@ -432,6 +436,7 @@ def _jogos_para_escolher(
     marcado = f"steam_app_{appid}" if appid is not None else ""
     ja = {e.chave for e in lista_de_exclusao.ler()}
     jogos: list[desenho.JogoParaEscolher] = []
+    fabrica = _de_fabrica(lancador)
     try:
         if lancador == desenho.STEAM:
             from hefesto_dualsense4unix.integrations import proton_pin
@@ -442,7 +447,7 @@ def _jogos_para_escolher(
                 jogos.append(desenho.JogoParaEscolher(
                     chave=chave, nome=slo.nome_do_appid(numero) or f"appid {numero}",
                     marcado=chave == marcado))
-        elif lancador in _COM_BIBLIOTECA:
+        elif fabrica is not None and fabrica.programas:
             from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
             for jogo in censo.biblioteca_do_cartao(lancador).jogos:
@@ -451,21 +456,18 @@ def _jogos_para_escolher(
                     jogos.append(desenho.JogoParaEscolher(
                         chave=chave, nome=jogo.nome, instalado=bool(jogo.instalado),
                         marcado=chave == marcado))
-        elif lancador not in _SEM_JOGOS:
+        elif fabrica is None:
             chave = _chave_do_emulador(lancador)
             item = next((x for x in desenho.procurados(_declarados())
                          if x.chave == lancador), None)
-            if item is not None and (item.leitor is not None or item.pela_porta):
-                da_extensao, titulos = _jogos_da_extensao(item, ja, marcado)
-                if da_extensao:
-                    _ESCOLHA.titulos = titulos
-                    return da_extensao, {}, False
-            janelas = tuple(dict.fromkeys(
-                (*(item.atalhos if item else ()), *(item.comandos if item else ()),
-                 *(item.janelas if item else ()))))
-            linha = desenho.JogoParaEscolher(
-                chave=chave, nome=f"{nome} — todos os jogos", marcado=True)
-            return ([] if chave in ja else [linha]), {chave: janelas}, True
+            da_extensao, _ESCOLHA.titulos, dos_jogos, janelas = _jogos_da_extensao(
+                item, ja, marcado)
+            linha = desenho.JogoParaEscolher(chave=chave, nome=f"{nome} — todos os jogos",
+                                             marcado=not any(j.marcado for j in da_extensao))
+            todos = [] if chave in ja else [linha]
+            return ([*(j for j in da_extensao if j.marcado), *todos,
+                     *(j for j in da_extensao if not j.marcado)],
+                    {**dos_jogos, chave: janelas}, True)
     except Exception:
         logging.getLogger(__name__).debug("lista_da_escolha_falhou", exc_info=True)
     jogos = [j for j in jogos if j.chave not in ja]
@@ -492,6 +494,8 @@ def _relatar(gesto_: str, frase: str) -> None:
 def _resposta(lida: desenho.Leitura | None,
               state: dict[str, Any] | None = None) -> dict[str, Any]:
     cartoes = desenho.cartoes(lida)
+    if state:
+        _MEXIDA.modo = _o_modo_do_servico(state)
     return _com_as_extensoes({"mesa": {}, "blocos": {}}, cartoes,
                              lida.viraram_extensao if lida is not None else (),
                              desenho.os_outros(lida, cartoes))
@@ -556,7 +560,8 @@ def _criar_o_perfil_de(ctx: Contexto, p: Any, jogo: desenho.JogoParaEscolher) ->
     if titulo:
         from hefesto_dualsense4unix.profiles.schema import MatchCriteria
 
-        regra = MatchCriteria(window_title_regex=titulo)
+        regra = MatchCriteria(window_class=list(_ESCOLHA.janelas.get(jogo.chave, ())),
+                              window_title_regex=titulo)
         try:
             return a10_perfis._nascer(ctx, p, regra, jogo.nome.strip() or "Novo perfil")
         except ValueError:
@@ -895,6 +900,13 @@ class _Mexida:
     ultimas: dict[tuple[str, str], tuple[float, str]] = dataclasses.field(default_factory=dict)
     trilhas: dict[str, list[float]] = dataclasses.field(default_factory=dict)
     trilha_em: float = float("-inf")
+    tecla: tuple[str, ...] = ()
+    atalho: tuple[Any, ...] = ()
+    modo: str = ""
+    agora_em: str | None = None
+    mao: str = ""
+    vista: tuple[str, str] = ("", "")
+    botao: tuple[str, ...] = ()
 
     def limpar(self) -> None:
         self.menu = self.permissoes = self.remover = self.conf = self.imp = self.mod = ""
@@ -925,6 +937,10 @@ class _Mexida:
         self.ultimas = {}
         self.trilhas = {}
         self.trilha_em = float("-inf")
+        self.tecla = ()
+        self.atalho = ()
+        self.vista = ("", "")
+        self.botao = ()
 
 
 _MEXIDA = _Mexida()
@@ -948,7 +964,8 @@ def _vivo_da_janela(manifesto: Any, estado: dict[str, Any] | None) -> Any:
         if not recentes or agora - recentes[-1][0] >= PASSO_DO_CLIMA_S:
             recentes.append((agora, nivel))
         _MEXIDA.clima = recentes[-PONTOS_DO_CLIMA:]
-    return cv.vivo_de(estado, _MEXIDA.controle_vivo, tuple(n for _t, n in _MEXIDA.clima))
+    return cv.vivo_de(estado, _MEXIDA.controle_vivo, tuple(n for _t, n in _MEXIDA.clima),
+                      _MEXIDA.mao)
 
 ULTIMAS_POR_S = 60.0
 PASSO_DA_TRILHA_S = 0.5
@@ -1147,7 +1164,7 @@ def _frases_do_sim(manifesto: Any, entrada: Any) -> list[str]:
     from hefesto_dualsense4unix.mods.supervisor import frase_do_pedido
 
     if manifesto is None:
-        return [o_que_a_permissao_deixa(x) for x in aceitos_de(entrada)]
+        return [o_que_a_permissao_deixa(x, manifesto) for x in aceitos_de(entrada)]
     return [frase_do_pedido(x, manifesto) for x in pedidos_do_sim(manifesto)]
 
 
@@ -1162,7 +1179,7 @@ def _frases_guardadas(manifesto: Any, entrada: Any) -> list[str]:
     if entrada.id in _MEXIDA.frases:
         return list(_MEXIDA.frases[entrada.id])
     pedidas = pedidos_do_sim(manifesto) if manifesto is not None else aceitos_de(entrada)
-    return [o_que_a_permissao_deixa(x) for x in pedidas]
+    return [o_que_a_permissao_deixa(x, manifesto) for x in pedidas]
 
 
 def _a_dica_da_barrada(item: _Instalada) -> str:
@@ -1317,6 +1334,8 @@ def _com_as_extensoes(carga: dict[str, Any], lancadores: list[desenho.Lancador],
     for seletor, miolo in janelas:
         if miolo:
             blocos[seletor] = miolo
+    if _MEXIDA.html_mod and _MEXIDA.atalho and _o_atalho_no_tique(_AGORA.agora()):
+        _montar_a_janela_da_extensao(_MEXIDA.mod)
     if _MEXIDA.html_mod and _MEXIDA.agora:
         do_mod = next((i for i in instaladas if i.entrada.id == _MEXIDA.mod), None)
         estado = _AGORA.agora()
@@ -1325,7 +1344,7 @@ def _com_as_extensoes(carga: dict[str, Any], lancadores: list[desenho.Lancador],
             _MEXIDA.agora, estado,
             processo=exp.processo_de(do_mod.entrada.ligada, do_mod.estado) if do_mod else "",
             porque=do_mod.porque if do_mod else "", ligas=_MEXIDA.ligas, vivo=vivo,
-            mod=_MEXIDA.mod, ultimas=_ultimas_da_janela(estado))
+            mod=_MEXIDA.mod, ultimas=_ultimas_da_janela(estado), agora_em=_MEXIDA.agora_em)
     carga = _com_os_aparelhos(carga)
     _redesenhar_se_mudou(instaladas)
     carga["blocos"] = {**_MEXIDA.pintura.blocos(_MEXIDA.html_mod), **carga["blocos"]}
@@ -1356,8 +1375,8 @@ def _valor_na_tela(valor: Any) -> Any:
     return int(valor) if isinstance(valor, float) and valor == int(valor) else valor
 
 
-def _jogos_com_perfil() -> tuple[tuple[str, str], ...]:
-    from hefesto_dualsense4unix.profiles.loader import load_all_profiles
+def _jogos_com_perfil(de_lancador: Sequence[Any] | None = None) -> tuple[tuple[str, str], ...]:
+    from hefesto_dualsense4unix.profiles.loader import jogo_do_perfil, load_all_profiles
     from hefesto_dualsense4unix.profiles.schema import MatchCriteria
     from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
 
@@ -1367,6 +1386,8 @@ def _jogos_com_perfil() -> tuple[tuple[str, str], ...]:
         _LOG.debug("perfis_ilegiveis_para_a_lista_de_jogos", exc_info=True)
         return ()
     achados: dict[str, str] = {}
+    if de_lancador is None:
+        de_lancador = _jogos_de_lancador_com_regra()
     for perfil_ in perfis:
         if not isinstance(perfil_.match, MatchCriteria):
             continue
@@ -1374,7 +1395,20 @@ def _jogos_com_perfil() -> tuple[tuple[str, str], ...]:
             appid = steam_appid_from_wm_class(classe)
             if appid is not None:
                 achados.setdefault(f"steam_app_{appid}", perfil_.name)
+        chave = jogo_do_perfil(perfil_, de_lancador)
+        if chave:
+            achados.setdefault(chave, perfil_.name)
     return tuple(sorted(achados.items(), key=lambda par: (par[1].casefold(), par[0])))
+
+
+def _jogos_de_lancador_com_regra() -> list[Any]:
+    from hefesto_dualsense4unix.integrations import jogos_locais
+
+    try:
+        return [j for j in jogos_locais.jogos_com_regra() if j.jogo]
+    except Exception:
+        _LOG.debug("caderno_ilegivel_para_a_lista_de_jogos", exc_info=True)
+        return []
 
 
 def _seguir_o_meu_css(instaladas: Sequence[_Instalada]) -> None:
@@ -1416,7 +1450,21 @@ def _retrato_da_janela(manifesto: Any, pinta: bool) -> Any:
     return retrato_do_tema.retratar(manifesto, _lugares(), pinta=pinta)
 
 
+def _com_um_censo_so(montar: Callable[..., None]) -> Callable[..., None]:
+
+    def montar_com_um_censo(*args: Any, **kwargs: Any) -> None:
+        from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+
+        with censo.uma_leitura_das_chaves_de_janela():
+            montar(*args, **kwargs)
+
+    return montar_com_um_censo
+
+
+@_com_um_censo_so
 def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) -> None:
+    """O miolo da janela de opções: o valor guardado de cada opção. A extensão de tema ganha a
+    janela do tema (``desenho_da_janela_do_tema``), com toda opção que tem papel no bloco."""
     from hefesto_dualsense4unix.mods import opcoes
 
     item = item or _a_instalada(mod_id)
@@ -1426,7 +1474,7 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
     _MEXIDA.pinta = _pinta(item)
     retrato = _retrato_da_janela(manifesto, _MEXIDA.pinta)
     guardados = opcoes.ler(manifesto, _lugares())
-    _MEXIDA.agora = tuple(manifesto.agora)
+    _MEXIDA.agora, _MEXIDA.agora_em = tuple(manifesto.agora), manifesto.agora_em
     estado = _estado_da_janela(manifesto)
     para, proprios = _o_para_da_janela(manifesto, retrato)
     valores = {**guardados, **proprios}
@@ -1440,14 +1488,16 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
     aparecem = opcoes.aparecem(manifesto, valores, presentes)
     linhas = [exp.OpcaoDaJanela(
         mod=mod_id, id=x.id, rotulo=x.rotulo, tipo=x.tipo, valor=_valor_na_tela(valores[x.id]),
-        escolhas=opcoes.escolhas_de(manifesto, x, valores, _publicadas(manifesto, x, estado)),
+        escolhas=tuple(x.gestos) if x.tipo == "atalho" else opcoes.escolhas_de(
+            manifesto, x, valores, _publicadas(manifesto, x, estado)),
         grupo=x.grupo or "",
         minimo=x.minimo or 0,
         maximo=x.maximo or 0, passo=x.passo or 1,
-        jogos=jogos if x.tipo == "jogos" else (),
+        jogos=(_jogos_marcados(valores[x.id]) if x.so_os_marcados else jogos)
+        if x.tipo == "jogos" else (),
         nota=notas.get(x.id) or (nota if x.tipo == "css" else ""),
         formas=_formas_da_opcao(manifesto, x, valores),
-        botoes=x.botoes_da_janela if x.tipo == "por_botao" else (),
+        botoes=x.botoes_da_janela if x.tipo == "por_botao" else tuple(x.botoes),
         modo=_o_modo_de(manifesto, valores) if x.tipo == "livre" else "",
         dica=x.dica or "", unidade=x.unidade or "", zero=x.zero or "",
         degraus=x.degraus or 0,
@@ -1455,12 +1505,15 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         and x.tipo == "memoria" else "",
         cartao=x.cartao or "", canal=x.canal or "", marca=x.marca or "",
         desligada=x.desligada or "",
-        do_jogo=_nome_do_jogo(para) if x.id in proprios else "",
-        no_padrao=_dito_na_tela(x, guardados[x.id]) if x.id in proprios else "")
+        do_jogo=_nome_do_jogo(para) if _tem_o_proprio(manifesto, x, proprios) else "",
+        no_padrao=_dito_na_tela(x, guardados[x.id]) if _tem_o_proprio(manifesto, x, proprios)
+        else "",
+        **_pecas_da_linha(manifesto, x, valores, mod_id))
         for x in manifesto.opcoes
         if (x.id in aparecem or retrato is not None) and x.id != manifesto.chave
         and (x.tipo != "memoria" or jogo)]
     chave = bool(guardados[manifesto.chave]) if manifesto.chave else None
+    _MEXIDA.mao = _mao_da_janela(manifesto, valores)
     _MEXIDA.desligada = chave is False
     _MEXIDA.mod = mod_id
     _VIVA.com_o_modo(mod_id, _o_modo_de(manifesto, valores) or None)
@@ -1468,7 +1521,8 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
     if retrato is not None:
         _MEXIDA.html_mod = dtema.janela_do_tema_html(
             manifesto.nome, linhas, retrato, mod=mod_id, aba=_MEXIDA.aba, aparecem=aparecem,
-            parar=exp.chave_da_extensao_html(mod_id, chave) if chave is not None else "")
+            parar=exp.chave_da_extensao_html(mod_id, chave, _dica_da_chave(manifesto))
+            if chave is not None else "")
         return
     _MEXIDA.html_mod = exp.modificacao_miolo_html(
         manifesto.nome, linhas, mod=mod_id, agora=_MEXIDA.agora, ligas=_MEXIDA.ligas,
@@ -1480,6 +1534,140 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         vereditos=_MEXIDA.vereditos, ultimas=_ultimas_da_janela(estado),
         espera_o_sim=_o_que_a_atualizacao_espera(item), para=para,
         **_pecas_da_janela(manifesto, mod_id))
+
+
+def _donos_do_conjunto(manifesto: Any, escolha_id: str) -> list[Any]:
+    return [x for x in manifesto.opcoes if x.tipo == "botao_acao" and x.conjuntos == escolha_id]
+
+
+def _tem_o_proprio(manifesto: Any, opcao: Any, proprios: dict[str, Any]) -> bool:
+    return opcao.id in proprios or any(
+        x.id in proprios for x in _donos_do_conjunto(manifesto, opcao.id))
+
+
+def _mao_da_janela(manifesto: Any, valores: dict[str, Any]) -> str:
+    if manifesto.mao is None:
+        return ""
+    return str(valores.get(manifesto.mao) or "").casefold()
+
+
+def _gravadas(valor: Any) -> list[str]:
+    mapas = [valor] if not isinstance(valor, dict) else (
+        [v for v in valor.values() if isinstance(v, dict)] or [valor])
+    return [t for m in mapas if isinstance(m, dict) for t in m.values()
+            if isinstance(t, str) and t.startswith("KEY_")]
+
+
+def _acoes_da_linha(opcao: Any, valor: Any) -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...]:
+    from hefesto_dualsense4unix.core import acessivel
+
+    gravadas = _gravadas(valor) if opcao.outra_tecla else []
+    return tuple((grupo, tuple((t, acessivel.rotulo_da_acao(t)) for t in lista))
+                 for grupo, lista in acessivel.acoes_da_grade(opcao.acoes_da_extensao, gravadas))
+
+
+def _pecas_da_linha(manifesto: Any, x: Any, valores: dict[str, Any], mod_id: str) -> dict[str, Any]:
+    from hefesto_dualsense4unix.mods import manifesto as mf
+    from hefesto_dualsense4unix.mods import opcoes
+
+    pecas: dict[str, Any] = {"mao": _mao_da_janela(manifesto, valores),  # (noqa-acento)
+                             "entradas": tuple(x.entradas),
+                             "entradas_juntas": x.entradas_juntas, "forma": x.forma or "",
+                             "teto": x.teto or "", "nunca_acima": x.nunca_acima_de or "",
+                             "nunca_abaixo": x.nunca_abaixo_de or "",
+                             "mostra_o_maximo": x.mostra_o_maximo}
+    if x.tipo == "curva":
+        pecas.update(partes=tuple((p, getattr(x, p)) for p in ("eixo", *mf.PAPEIS_DA_CURVA)),
+                     ritmos=tuple((n, tuple(r.items())) for n, r in x.ritmos.items()))
+    if x.tipo == "botao_acao":
+        pecas.update(acoes=_acoes_da_linha(x, valores[x.id]), outra_tecla=x.outra_tecla,
+                     conjunto=str(valores.get(x.conjuntos) or "") if x.conjuntos else "",
+                     da_chave=x.da_chave or "",
+                     esperando=_MEXIDA.tecla[2] if _MEXIDA.tecla[:2] == (mod_id, x.id) else "",
+                     vista=_MEXIDA.vista[1] if _MEXIDA.vista[0] == mod_id else "",
+                     escolhido=_MEXIDA.botao[2] if _MEXIDA.botao[:2] == (mod_id, x.id) else "")
+    if x.tipo == "atalho":
+        pecas.update(so_o_longo=tuple(sorted(x.botoes_so_do_longo)),
+                     esperando="botao" if _MEXIDA.atalho[:2] == (mod_id, x.id) else "",
+                     sem_atalho=_sem_atalho_no_modo())
+    if x.tipo == "jogos" and x.so_os_marcados:
+        pecas.update(so_os_marcados=True, em_cena=_o_jogo_em_cena(), jogo_do_para=_MEXIDA.jogo,
+                     candidatos=tuple(c for c in _jogos_do_censo()
+                                      if c[0] not in set(valores[x.id])),
+                     mostrados=_os_valores_de_cada_jogo(manifesto, x, valores[x.id]))
+    donos = _donos_do_conjunto(manifesto, x.id)
+    if donos:
+        pecas["mudados"] = tuple(c for c in x.escolhas if any(
+            opcoes.conjunto_mudado(d, valores[d.id], c) for d in donos))
+    return pecas
+
+
+def _o_modo_do_servico(state: dict[str, Any] | None) -> str:
+    if not state:
+        return ""
+    try:
+        from . import a01_jogar
+
+        return str(a01_jogar._estado_da_tela(state).get("modo-aceso") or "")
+    except Exception:
+        _LOG.debug("modo_do_servico_ilegivel", exc_info=True)
+        return ""
+
+
+def _sem_atalho_no_modo() -> str:
+    from hefesto_dualsense4unix.core import modos
+
+    nativo = modos.POR_SERVICO[modos.NO_SERVICO_NATIVO]
+    return f"No Modo {nativo.rotulo} não há atalhos" if _MEXIDA.modo == nativo.chave else ""
+
+
+def _jogos_do_censo() -> tuple[tuple[str, str], ...]:
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import chave_de_jogo_do
+    from hefesto_dualsense4unix.integrations.jogos_locais import jogo_local_do_lancador
+    from hefesto_dualsense4unix.mods.manifesto import CHAVE_DE_JOGO
+
+    try:
+        do_censo = censo.jogos_com_chave_de_janela()
+    except Exception:
+        _LOG.debug("censo_ilegivel_para_a_lista_de_jogos", exc_info=True)
+        do_censo = []
+    locais = [jogo_local_do_lancador(lancador, jogo) for lancador, jogo in do_censo]
+    achados = dict(_jogos_com_perfil([j for j in locais if j is not None and j.jogo]))
+    for _lancador, jogo in do_censo:
+        chave = chave_de_jogo_do(jogo) or (jogo.chave if CHAVE_DE_JOGO.match(jogo.chave) else (
+            f"steam_app_{jogo.appid_da_steam}" if jogo.appid_da_steam else ""))
+        if chave and CHAVE_DE_JOGO.match(chave):
+            achados.setdefault(chave, jogo.nome)
+    return tuple(sorted(achados.items(), key=lambda par: (par[1].casefold(), par[0])))
+
+
+def _jogos_marcados(marcados: Any) -> tuple[tuple[str, str], ...]:
+    nomes = dict(_jogos_do_censo()) if marcados else {}
+    return tuple((c, nomes.get(c, c)) for c in (marcados or ()) if isinstance(c, str))
+
+
+def _os_valores_de_cada_jogo(manifesto: Any, opcao: Any, marcados: Any
+                             ) -> tuple[tuple[str, str], ...]:
+    from hefesto_dualsense4unix.mods import opcoes
+
+    mostrada = next((x for x in manifesto.opcoes if x.id == opcao.mostra), None)
+    if mostrada is None:
+        return ()
+    return tuple((c, _dito_na_tela(mostrada, opcoes.ler(manifesto, _lugares(), c)[mostrada.id]))
+                 for c in (marcados or ()) if isinstance(c, str))
+
+
+def _marcados_da_janela(manifesto: Any) -> set[str]:
+    from hefesto_dualsense4unix.mods import opcoes
+
+    valores = opcoes.ler(manifesto, _lugares())
+    return {c for x in manifesto.opcoes if x.tipo == "jogos" and x.so_os_marcados
+            for c in _a_lista(valores.get(x.id)) if isinstance(c, str)}
+
+
+def _a_lista(valor: Any) -> list[Any]:
+    return list(valor) if isinstance(valor, (list, tuple)) else []
 
 
 def _o_jogo_em_cena() -> str:
@@ -1496,6 +1684,8 @@ def _o_para_da_janela(
         return None, {}
     em_cena = _o_jogo_em_cena()
     jogos = dict(_jogos_com_perfil())
+    for chave, nome in _jogos_marcados(sorted(_marcados_da_janela(manifesto))):
+        jogos.setdefault(chave, nome)
     if em_cena and em_cena not in jogos:
         jogos[em_cena] = em_cena
     if _MEXIDA.jogo not in jogos:
@@ -1524,13 +1714,16 @@ def _o_jogo_da_janela(item: _Instalada) -> str:
 
 @gesto("07-lancadores.html", exp.GESTO_DO_PARA)
 def opcao_por_jogo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    if str(o.get("evento") or "") == "click":
+    if str(o.get("evento") or "") == "click" and o.get("tipo") != "button":
         return None
     _MEXIDA.armada = ()
     if not _MEXIDA.mod:
         raise RuntimeError("A janela da extensão não está aberta. Nada foi alterado.")
     jogo = str(o.get("valor") or "")
-    if jogo and jogo not in {chave for chave, _nome in _jogos_com_perfil()} | {_o_jogo_em_cena()}:
+    item = _a_instalada_ou_nada(_MEXIDA.mod)
+    marcados = _marcados_da_janela(item.manifesto) if item and item.manifesto else set()
+    if jogo and jogo not in {chave for chave, _nome in _jogos_com_perfil()} | {
+            _o_jogo_em_cena()} | marcados:
         raise RuntimeError("Esse jogo não tem perfil. Nada foi alterado.")
     _MEXIDA.jogo = jogo
     _montar_a_janela_da_extensao(_MEXIDA.mod)
@@ -1555,9 +1748,186 @@ def _ao_padrao_da_opcao(item: _Instalada, opcao_id: str, jogo: str) -> None:
     from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError
 
     try:
-        opcoes.ao_padrao(item.manifesto, opcao_id, jogo, _lugares())
+        for alvo in (opcao_id, *(x.id for x in _donos_do_conjunto(item.manifesto, opcao_id))):
+            opcoes.ao_padrao(item.manifesto, alvo, jogo, _lugares())
     except InstalacaoRecusadaError as exc:
         raise RuntimeError(f"{exc.frase} Nada foi alterado.") from exc
+
+
+@gesto("07-lancadores.html", exp.GESTO_DA_TECLA, grava="_guardar_a_opcao_da_modificacao")
+def gravar_tecla_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """«Outra tecla…»: o clique põe o campo do botão à espera (de novo, desiste); a tecla que a
+    janela leu (``tecla``, o ``KeyboardEvent.code``) vira a ``KEY_*`` da tabela única e grava no
+    botão, no conjunto aceso e no jogo do «Para», se o teclado virtual a emite."""
+    from hefesto_dualsense4unix.core import acessivel
+    from hefesto_dualsense4unix.core.acoes_de_botao import tecla_do_codigo
+    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError
+
+    _MEXIDA.armada = ()
+    _MEXIDA.recusa_do_importar = {}
+    mod_id, opcao_id, botao = _partes_do_clique(o, exp.GESTO_DA_TECLA, 3)
+    item = _a_instalada(mod_id)
+    opcao = next((x for x in (item.manifesto.opcoes if item.manifesto else ())
+                  if x.id == opcao_id and x.tipo == "botao_acao" and x.outra_tecla), None)
+    if opcao is None:
+        raise RuntimeError("Esta extensão não grava tecla nessa opção. Nada foi guardado.")
+    _MEXIDA.aba = opcao.grupo or ""
+    esperava = _MEXIDA.tecla == (mod_id, opcao_id, botao)
+    codigo = str(o.get("tecla") or "")
+    if str(o.get("evento") or "") != "change" or not codigo:
+        _MEXIDA.tecla = () if esperava else (mod_id, opcao_id, botao)
+        _montar_a_janela_da_extensao(mod_id)
+        return _a_pintura_agora(ctx)
+    _MEXIDA.tecla = ()
+    if not esperava:
+        raise RuntimeError("O campo não esperava tecla. Nada foi guardado.")
+    tecla = tecla_do_codigo(codigo)
+    with _dizendo_na_linha(item, opcao_id):
+        if tecla is None or not acessivel.acao_aceita(tecla):
+            raise InstalacaoRecusadaError(
+                f"A tecla «{codigo}» o teclado virtual não emite. Nada foi guardado.")
+        valor = _botao_acao_com(item, opcao, botao, tecla)
+    _guardar_a_opcao_da_modificacao(item, {opcao_id: _validada(opcao, valor, item)})
+    _montar_a_janela_da_extensao(mod_id)
+    return _a_pintura_agora(ctx)
+
+
+PRAZO_DO_ATALHO_S = 10.0
+
+
+def _apertados_de(estado: dict[str, Any] | None) -> dict[int, frozenset[str]]:
+    vivo = (estado or {}).get("ao_vivo")
+    controles = vivo.get("controles") if isinstance(vivo, dict) else None
+    return {n: frozenset(b for b in (c.get("apertados") or ()) if isinstance(b, str))
+            for n, c in enumerate(controles or ()) if isinstance(c, dict)}
+
+
+@gesto("07-lancadores.html", exp.GESTO_DO_ATALHO,
+       grava="o tique seguinte grava o botão que desce no opcoes.json da extensão")
+def gravar_atalho_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """O glifo do atalho: o clique põe o campo à espera do primeiro botão que desce depois, em
+    qualquer controle (o que já estava apertado não conta); o clique de novo desiste."""
+    _MEXIDA.armada = ()
+    _MEXIDA.recusa_do_importar = {}
+    mod_id, opcao_id = _partes_do_clique(o, exp.GESTO_DO_ATALHO, 2)
+    item = _a_instalada(mod_id)
+    opcao = next((x for x in (item.manifesto.opcoes if item.manifesto else ())
+                  if x.id == opcao_id and x.tipo == "atalho"), None)
+    if opcao is None:
+        raise RuntimeError("Esta extensão não tem esse atalho. Nada foi alterado.")
+    _MEXIDA.aba = opcao.grupo or ""
+    if _MEXIDA.atalho[:2] == (mod_id, opcao_id) or _sem_atalho_no_modo():
+        _MEXIDA.atalho = ()
+    else:
+        _MEXIDA.atalho = (mod_id, opcao_id, time.monotonic(), _apertados_de(_AGORA.agora()))
+    _montar_a_janela_da_extensao(mod_id)
+    return _a_pintura_agora(ctx)
+
+
+def _o_atalho_no_tique(estado: dict[str, Any] | None) -> bool:
+    mod_id, opcao_id, desde, antes = _MEXIDA.atalho
+    if time.monotonic() - desde > PRAZO_DO_ATALHO_S or _sem_atalho_no_modo():
+        _MEXIDA.atalho = ()
+        return True
+    agora = _apertados_de(estado)
+    descidos = [b for n, botoes in agora.items()
+                for b in sorted(botoes - antes.get(n, frozenset()))]
+    _MEXIDA.atalho = (mod_id, opcao_id, desde,
+                      {n: botoes & agora.get(n, frozenset()) for n, botoes in antes.items()})
+    if not descidos:
+        return False
+    _MEXIDA.atalho = ()
+    item = _a_instalada_ou_nada(mod_id)
+    opcao = next((x for x in (item.manifesto.opcoes if item and item.manifesto else ())
+                  if x.id == opcao_id), None)
+    if item is None or opcao is None:
+        return True
+    try:
+        _gravar_o_atalho(item, opcao, descidos[0])
+    except RuntimeError as exc:
+        _MEXIDA.recusa_do_importar = {opcao_id: str(exc)}
+    return True
+
+
+def _o_botao_ja_faz(item: _Instalada, botao: str) -> str:
+    from hefesto_dualsense4unix.core import acessivel
+    from hefesto_dualsense4unix.core.acoes_de_botao import TOKEN_NADA
+
+    manifesto = item.manifesto
+    valores = {x.id: _valor_na_janela(item, x) for x in manifesto.opcoes}
+    mao = _mao_da_janela(manifesto, valores)
+    for grade in (x for x in manifesto.opcoes if x.tipo == "botao_acao"):
+        if grade.da_chave and valores.get(grade.da_chave) is not True:
+            continue
+        mapa = valores[grade.id]
+        if grade.conjuntos:
+            mapa = mapa.get(str(valores.get(grade.conjuntos)), {})
+        for declarado, token in mapa.items():
+            if token != TOKEN_NADA and exp.no_lado_da_mao(declarado, mao) == botao:
+                return acessivel.rotulo_da_acao(token)
+    return ""
+
+
+def _gravar_o_atalho(item: _Instalada, opcao: Any, botao: str) -> None:
+    from hefesto_dualsense4unix.mods.manifesto import APERTO_LONGO, botao_do_atalho
+
+    nome = exp.nome_do_botao(botao)
+    if not botao_do_atalho(botao):
+        raise RuntimeError("O analógico não vira atalho. Nada foi guardado.")
+    faz = _o_botao_ja_faz(item, botao)
+    if faz:
+        raise RuntimeError(f"«{nome}» já faz «{faz}» nos botões. Nada foi guardado.")
+    gesto_ = (APERTO_LONGO if botao in opcao.botoes_so_do_longo
+              else _valor_na_janela(item, opcao).get("gesto"))
+    _guardar_a_opcao_da_modificacao(item, {opcao.id: _validada(
+        opcao, {"botoes": [botao], "gesto": gesto_}, item)})
+
+
+@gesto("07-lancadores.html", exp.GESTO_DE_ACRESCENTAR, grava="_guardar_a_opcao_da_modificacao")
+def acrescentar_jogo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
+    """A busca da lista dos jogos escolhidos: o jogo escolhido (pelo nome ou pela chave), dos
+    lançadores desta máquina, entra marcado no fim da lista."""
+    if str(o.get("evento") or "") != "change":
+        return None
+    _MEXIDA.armada = ()
+    mod_id, opcao_id = _partes_do_clique(o, exp.GESTO_DE_ACRESCENTAR, 2)
+    item = _a_instalada(mod_id)
+    opcao = next((x for x in (item.manifesto.opcoes if item.manifesto else ())
+                  if x.id == opcao_id and x.tipo == "jogos" and x.so_os_marcados), None)
+    if opcao is None:
+        raise RuntimeError("Esta extensão não tem essa lista de jogos. Nada foi guardado.")
+    texto = str(o.get("valor") or "").strip().casefold()
+    chave = next((c for c, nome in _jogos_do_censo() if texto in (c.casefold(),
+                                                                   nome.casefold())), None)
+    if chave is None:
+        raise RuntimeError("Esse jogo não está nos lançadores desta máquina. Nada foi guardado.")
+    _MEXIDA.aba = opcao.grupo or ""
+    marcados = list(_valor_na_janela(item, opcao))
+    _guardar_a_opcao_da_modificacao(item, {opcao_id: _validada(
+        opcao, [*marcados, chave] if chave not in marcados else marcados, item)})
+    _montar_a_janela_da_extensao(mod_id)
+    return _a_pintura_agora(ctx)
+
+
+@gesto("07-lancadores.html", exp.GESTO_DE_FABRICA, grava="_guardar_a_opcao_da_modificacao")
+def conjunto_de_fabrica(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """O ↺ «Voltar ao de fábrica» da linha do conjunto: os botões gravados do conjunto aceso, em
+    toda grade dele, voltam ao de fábrica (no padrão, ou no jogo do «Para»)."""
+    from hefesto_dualsense4unix.mods import opcoes
+
+    _MEXIDA.armada = ()
+    _MEXIDA.tecla = ()
+    mod_id, escolha_id, conjunto = _partes_do_clique(o, exp.GESTO_DE_FABRICA, 3)
+    item = _a_instalada(mod_id)
+    donos = _donos_do_conjunto(item.manifesto, escolha_id) if item.manifesto else []
+    if not donos or conjunto not in donos[0].escolhas_dos_conjuntos:
+        raise RuntimeError("Esse conjunto não existe nesta extensão. Nada foi alterado.")
+    _MEXIDA.aba = donos[0].grupo or ""
+    _guardar_a_opcao_da_modificacao(item, {
+        x.id: opcoes.com_o_conjunto_de_fabrica(x, _valor_na_janela(item, x), conjunto)
+        for x in donos})
+    _montar_a_janela_da_extensao(mod_id)
+    return _a_pintura_agora(ctx)
 
 
 def _pagina_da_janela(manifesto: Any, mod_id: str) -> exp.PaginaDaJanela | None:
@@ -1842,6 +2212,7 @@ def chave_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, 
 def guardar_opcao_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     _MEXIDA.armada = ()
     _MEXIDA.recusa_do_importar = {}
+    _MEXIDA.tecla = ()
     mod_id, _, resto = _id_do_clique(o, "guardar-opcao-da-modificacao").partition(":")
     opcao_id, _, jogo = resto.partition(":")
     item = _a_instalada(mod_id)
@@ -1857,17 +2228,37 @@ def guardar_opcao_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> di
     elif opcao.tipo == "jogos":
         if evento == "click":
             return None
-        valor = _jogos_com_a_caixa(_valor_na_janela(item, opcao), jogo)
+        valor = _jogos_com_a_caixa(_valor_na_janela(item, opcao), jogo, opcao.so_os_marcados)
+    elif opcao.tipo == "atalho":
+        if evento == "click" or jogo != "gesto":
+            return None
+        valor = {**_valor_na_janela(item, opcao), "gesto": o.get("valor")}
     elif opcao.tipo == "por_botao":
         if evento == "click":
             return None
         if jogo not in opcao.botoes_da_janela:
             raise RuntimeError("Qual botão? O clique não disse. Nada foi guardado.")
         valor = {**_valor_na_janela(item, opcao), jogo: o.get("valor")}
+    elif opcao.tipo == "botao_acao":
+        if evento == "click" and o.get("tipo") != "button":
+            return None
+        valor = _botao_acao_com(item, opcao, jogo, _token_do_rotulo(item, opcao, o.get("valor")))
+        if valor is None:
+            _MEXIDA.tecla = (mod_id, opcao_id, jogo)
+            _MEXIDA.aba = opcao.grupo or ""
+            _montar_a_janela_da_extensao(mod_id)
+            return _a_pintura_agora(ctx)
+    elif opcao.tipo == "curva":
+        if evento != "click" or o.get("tipo") != "button" or jogo not in opcao.ritmos:
+            return None
+        _MEXIDA.aba = opcao.grupo or ""
+        _guardar_a_opcao_da_modificacao(item, _o_ritmo_em_ordem(item.manifesto, opcao, jogo))
+        _montar_a_janela_da_extensao(mod_id)
+        return _a_pintura_agora(ctx)
     elif opcao.tipo == "escolha" and evento == "click":
         if o.get("tipo") != "button":
             return None
-        valor = o.get("valor")
+        valor = o.get("valor") or jogo
     else:
         if evento == "click":
             return None
@@ -1884,6 +2275,41 @@ def guardar_opcao_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> di
         raise
     _montar_a_janela_da_extensao(mod_id)
     return _a_pintura_agora(ctx)
+
+
+def _o_ritmo_em_ordem(manifesto: Any, curva: Any, ritmo: str) -> dict[str, float]:
+    numeros = curva.ritmos[ritmo]
+    return {ident: numeros[ident] for ident in sorted(numeros, key=lambda i: i != curva.inicio)}
+
+
+def _token_do_rotulo(item: _Instalada, opcao: Any, rotulo: Any) -> str | None:
+    texto = str(rotulo or "").strip()
+    if opcao.outra_tecla and texto == exp.OUTRA_TECLA:
+        return None
+    for _grupo, acoes in _acoes_da_linha(opcao, _valor_na_janela(item, opcao)):
+        for token, dito in acoes:
+            if dito == texto:
+                return token
+    raise RuntimeError("Essa ação não está na lista deste botão. Nada foi guardado.")
+
+
+def _botao_acao_com(item: _Instalada, opcao: Any, botao: str, token: str | None) -> Any:
+    import copy
+
+    if token is None:
+        return None
+    alvos = ([t for t in exp.TERCAS_DO_TOUCHPAD if t in opcao.botoes]
+             if botao == exp.BOTAO_DO_TOUCHPAD else [botao])
+    if not alvos or any(b not in opcao.botoes for b in alvos):
+        raise RuntimeError("Qual botão? O clique não disse. Nada foi guardado.")
+    valor = copy.deepcopy(_valor_na_janela(item, opcao))
+    mapa = valor
+    if opcao.conjuntos:
+        dona = next(x for x in item.manifesto.opcoes if x.id == opcao.conjuntos)
+        mapa = valor.setdefault(str(_valor_na_janela(item, dona)), {})
+    for b in alvos:
+        mapa[b] = token
+    return valor
 
 
 def _o_pedido_da_chave(o: dict[str, Any], item: _Instalada, opcao: Any) -> bool:
@@ -2076,11 +2502,14 @@ def _guardar_a_opcao_da_modificacao(item: _Instalada, valores: dict[str, Any]) -
                            jogo=jogo if propria else None)
 
 
-def _jogos_com_a_caixa(marcados: list[str], jogo: str) -> list[str]:
+def _jogos_com_a_caixa(marcados: list[str], jogo: str, so_os_marcados: bool = False
+                      ) -> list[str]:
     if not jogo:
         raise RuntimeError("Qual jogo? O clique não disse. Nada foi guardado.")
     if jogo in marcados:
         return [x for x in marcados if x != jogo]
+    if so_os_marcados:
+        raise RuntimeError("Procure o jogo para acrescentá-lo. Nada foi guardado.")
     if jogo not in {chave for chave, _nome in _jogos_com_perfil()}:
         raise RuntimeError("Esse jogo não tem perfil. Nada foi guardado.")
     return [*marcados, jogo]
@@ -2566,10 +2995,12 @@ def _perfis_que_casam() -> tuple[set[str], set[str]]:
         return classes, titulos
     for perfil_ in perfis:
         regra = perfil_.match
-        if isinstance(regra, MatchCriteria):
+        if not isinstance(regra, MatchCriteria):
+            continue
+        if regra.window_title_regex:
+            titulos.add(regra.window_title_regex)
+        else:
             classes.update(c.casefold() for c in regra.window_class)
-            if regra.window_title_regex:
-                titulos.add(regra.window_title_regex)
     return classes, titulos
 
 
@@ -2865,7 +3296,8 @@ def _o_modo_de(manifesto: Any, valores: dict[str, Any]) -> str:
 
 def _estado_da_janela(manifesto: Any) -> dict[str, Any] | None:
     precisa = (_MEXIDA.agora or manifesto.aparelhos_acoes or manifesto.aparelhos_controles
-               or _muda_com_o_estado(manifesto) or any(a.pedida for a in manifesto.acoes))
+               or _muda_com_o_estado(manifesto) or any(a.pedida for a in manifesto.acoes)
+               or any(x.tipo == "atalho" or x.so_os_marcados for x in manifesto.opcoes))
     return _BARRAS.no_estado(_MEXIDA.mod, _AGORA.agora()) if precisa else None
 
 
@@ -2878,7 +3310,7 @@ def _muda_com_o_estado(manifesto: Any) -> bool:
 
 def _o_que_muda_a_janela(manifesto: Any, estado: dict[str, Any] | None
                          ) -> tuple[tuple[str, ...] | None, str, bool, tuple[str, ...]]:
-    lidos = tuple(sorted(exp.leituras_do_estado(estado)))
+    lidos = (*sorted(exp.leituras_do_estado(estado)), *_o_que_as_pecas_leem(manifesto, estado))
     if not _muda_com_o_estado(manifesto):
         return (), "", False, lidos
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
@@ -2892,6 +3324,15 @@ def _o_que_muda_a_janela(manifesto: Any, estado: dict[str, Any] | None
     jogo = jogo if isinstance(jogo, str) else ""
     return (presentes, jogo, bool(jogo) and ChavesDaMemoria(arquivo_das_chaves()).ligada(jogo),
             lidos)
+
+
+def _o_que_as_pecas_leem(manifesto: Any, estado: dict[str, Any] | None) -> tuple[str, ...]:
+    tipos = {x.tipo for x in manifesto.opcoes}
+    cegas = sorted(i for i, x in exp.leituras_do_estado(estado).items() if x.get("cego") is True)
+    jogo = (estado or {}).get("jogo") if any(
+        x.tipo == "jogos" and x.so_os_marcados for x in manifesto.opcoes) else ""
+    return (f"modo:{_MEXIDA.modo if 'atalho' in tipos else ''}", *(f"cego:{i}" for i in cegas),
+            f"jogo:{jogo if isinstance(jogo, str) else ''}")
 
 
 def _redesenhar_se_mudou(instaladas: Sequence[_Instalada]) -> None:
@@ -2977,7 +3418,13 @@ def _pecas_da_janela(manifesto: Any, mod_id: str) -> dict[str, Any]:
             "aparelhos": _aparelhos_da_janela(manifesto),
             "em_curso": _VIVA.esperando(mod_id, _AGORA.agora()),
             "livre": _VIVA.ao_vivo(mod_id), "controles": _aba_dos_controles(manifesto),
-            "armada": _armada_de(mod_id)}
+            "armada": _armada_de(mod_id), "agora_em": manifesto.agora_em,
+            "dica_da_chave": _dica_da_chave(manifesto)}
+
+
+def _dica_da_chave(manifesto: Any) -> str:
+    chave = next((x for x in manifesto.opcoes if x.id == manifesto.chave), None)
+    return (chave.dica or "") if chave is not None else ""
 
 
 def _armada_de(mod_id: str) -> tuple[str, ...]:
@@ -3018,7 +3465,7 @@ def _com_os_aparelhos(carga: dict[str, Any]) -> dict[str, Any]:
             _MEXIDA.agora, estado, processo=exp.processo_de(item.entrada.ligada, item.estado),
             porque=item.porque, gestao=gestao, ligas=_MEXIDA.ligas,
             vivo=_vivo_da_janela(manifesto, estado), mod=mod_id,
-            ultimas=_ultimas_da_janela(estado))
+            ultimas=_ultimas_da_janela(estado), agora_em=_MEXIDA.agora_em)
     if aba_cc and not (gestao and gestao.controles):
         blocos["#mod-controles"] = exp.controles_dos_aparelhos_html(mod_id, estado, em_curso,
                                                                     _MEXIDA.desligada)
@@ -3159,6 +3606,40 @@ def controle_vivo_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> di
         raise RuntimeError("Esta janela já fechou. Nada foi alterado.")
     _MEXIDA.controle_vivo = int(numero) if numero.isdigit() else None
     _montar_a_janela_da_extensao(mod_id)
+    return _a_pintura_agora(ctx)
+
+
+@gesto("07-lancadores.html", exp.GESTO_DO_ALVO)
+def clicar_no_alvo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """O alvo da faixa «Ao vivo»: a conta e a trilha são da tela (a janela conta o clique que
+    chega); nada se grava nem se repinta."""
+    return None
+
+
+@gesto("07-lancadores.html", exp.GESTO_DE_ZERAR_O_ALVO)
+def zerar_o_alvo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """O «Zerar» da faixa «Ao vivo»: a tela zera a conta e a trilha; nada se grava."""
+    return None
+
+
+@gesto("07-lancadores.html", exp.GESTO_DO_BOTAO)
+def escolher_o_botao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """O chip da vista e a etiqueta do botão (``mod:opção:botão``): da tela, nada se grava."""
+    mod_id, opcao_id, botao = _partes_do_clique(o, exp.GESTO_DO_BOTAO, 3)
+    if _MEXIDA.mod != mod_id:
+        raise RuntimeError("Esta janela já fechou. Nada foi alterado.")
+    item = _a_instalada(mod_id)
+    if not botao:
+        _MEXIDA.vista = (mod_id, opcao_id if opcao_id == exp.VISTA_DO_CONTROLE else "")
+    else:
+        opcao = next((x for x in item.manifesto.opcoes if x.id == opcao_id
+                      and x.tipo == "botao_acao"), None)
+        if opcao is None or botao not in exp.linhas_da_grade(opcao.botoes):
+            raise RuntimeError("Qual botão? O clique não disse. Nada foi alterado.")
+        _MEXIDA.vista, _MEXIDA.botao = (mod_id, exp.VISTA_DO_CONTROLE), (mod_id, opcao_id, botao)
+        _MEXIDA.aba = opcao.grupo or ""
+    _MEXIDA.tecla = ()
+    _montar_a_janela_da_extensao(mod_id, item)
     return _a_pintura_agora(ctx)
 
 

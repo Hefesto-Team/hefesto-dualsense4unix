@@ -3,6 +3,7 @@ from __future__ import annotations
 import shutil
 import time
 import unicodedata
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -123,7 +124,7 @@ def _mostrar_permissoes(permissoes: list[str], manifesto: Any = None) -> None:
         console.print("  [dim]nenhuma permissão[/dim]")
     for palavra in permissoes:
         frase = (frase_do_pedido(palavra, manifesto, ler_o_usb=True) if manifesto is not None
-                 else o_que_a_permissao_deixa(palavra))
+                 else o_que_a_permissao_deixa(palavra, manifesto))
         console.print(f"  [bold]{_t(palavra)}[/bold]: {_t(frase)}")
 
 
@@ -579,8 +580,11 @@ def os_defeitos_da_pasta(pasta: Path) -> tuple[Any, list[str]]:
 def cmd_validar(
     pasta: Path = typer.Argument(  # noqa: B008
         Path(), help="A pasta da extensão (a de agora, por padrão)."),
+    ler_os_jogos: bool = typer.Option(
+        False, "--ler-os-jogos",
+        help="Roda o leitor da extensão, na caixa, e diz os jogos que ficariam sem atalho."),
 ) -> None:
-    """Confere a pasta como o instalador a confere, sem instalar nada."""
+    """Confere a pasta como o instalador a confere, sem instalar nada nem rodar a extensão."""
     from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, pedidos_do_sim
 
     try:
@@ -594,6 +598,40 @@ def cmd_validar(
         raise typer.Exit(code=1)
     _dizer(f"«{manifesto.nome}» {manifesto.versao} confere. Pede:")
     _mostrar_permissoes(pedidos_do_sim(manifesto), manifesto)
+    _dizer_os_jogos_sem_atalho(manifesto, pasta, ler_os_jogos)
+
+
+TETO_DOS_JOGOS_SEM_ATALHO = 20
+
+
+def _dizer_os_jogos_sem_atalho(manifesto: Any, pasta: Path, ler: bool) -> None:
+    from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores as atalhos
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+
+    bloco = censo.lancador_da_modificacao(manifesto.id, manifesto.lancador, pasta) \
+        if manifesto.lancador is not None else None
+    if bloco is None or not bloco.atalhos_dos_jogos or bloco.leitor is None:
+        return
+    if not ler:
+        _dizer("Os jogos sem atalho de menu se dizem com --ler-os-jogos, que roda o leitor da "
+               "extensão na caixa.")
+        return
+    biblioteca = censo.ler_por_processo(replace(bloco.leitor, sem_caixa=False), bwrap=True)
+    if biblioteca.estado != censo.LIDO:
+        motivo = "; ".join(biblioteca.erros) or biblioteca.estado
+        _dizer(f"A leitura dos jogos não se fez: {motivo}.")
+        return
+    fora = atalhos.os_sem_atalho(bloco, biblioteca)
+    instalados = len(biblioteca.instalados)
+    if not fora:
+        _dizer(f"Os {instalados} jogos instalados da leitura ganham o atalho de menu.")
+        return
+    _dizer(f"{len(fora)} de {instalados} jogos instalados da leitura não ganhariam o atalho "
+           "de menu:")
+    for nome, motivo in fora[:TETO_DOS_JOGOS_SEM_ATALHO]:
+        _dizer(f"  {nome}: {motivo}.")
+    if len(fora) > TETO_DOS_JOGOS_SEM_ATALHO:
+        _dizer(f"  e mais {len(fora) - TETO_DOS_JOGOS_SEM_ATALHO}.")
 
 
 @app.command("diario")

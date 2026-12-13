@@ -215,11 +215,14 @@ def repor() -> Recibo:
     )
 
 
+FRASE_COM_JOGO_ABERTO = (
+    "Tem jogo aberto: o serviço voltou sem tirar os controles do jogo."
+)
+
+
 def frase_do_recibo(recibo: Recibo) -> str:
     if recibo.barrado_por_jogo:
-        return ("Tem jogo aberto, então não mexi no lançador — fechá-lo "
-                "fecharia o jogo junto. O reinício vale a partir do próximo "
-                "que você abrir.")
+        return FRASE_COM_JOGO_ABERTO
     if not recibo.estavam_abertos:
         return "Nenhum lançador estava aberto — não havia o que repor."
 
@@ -237,6 +240,7 @@ def frase_do_recibo(recibo: Recibo) -> str:
 
 
 __all__ = [
+    "FRASE_COM_JOGO_ABERTO",
     "LANCADORES",
     "Lancador",
     "Recibo",

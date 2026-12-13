@@ -24,6 +24,8 @@ RAIZ = Path(__file__).resolve().parents[2]
 RECEITA = RAIZ / "scripts" / "hefesto_receita_nova.py"
 AJUDANTE = RAIZ / "scripts" / "hefesto_atualizador_raiz.sh"
 ASSETS_BZ = RAIZ / "assets" / "bluez-backport"
+DEVICE_C = RAIZ / "tests" / "fixtures" / "bluez-5.87" / "device.c"
+RECORTE_R7 = RAIZ / "tests" / "fixtures" / "bluez-5.88" / "recorte-r7"
 INDICE = "https://www.kernel.org/pub/linux/bluetooth/"
 ASSINADA = RAIZ / "tests" / "fixtures" / "receita-assinada"
 DIGITAL_DE_TESTE = "3F76C5C83C4E42B67F80D68F5F2075CD29306BA5"
@@ -103,18 +105,27 @@ def receita_bz(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Pa
 @COM_GPGV
 def test_o_bluez_novo_se_reconstroi_com_a_serie_da_casa(receita_bz) -> None:
     rn, receita, rede = receita_bz
+    velho = rn.ler_baseline((ASSETS_BZ / "BASELINE").read_text())
+    ultima = int(velho["REVISAO_ULTIMA"])
+    casa = [p for p in velho[f"PATCHES_R{ultima}"].split()
+            if f"MARCA_{'-'.join(p.split('-')[:2])}" in velho]
+    baseline = receita / "assets" / "bluez-backport" / "BASELINE"
+    texto, trocas = re.subn(rf"^PATCHES_R{ultima}=.*$", f"PATCHES_R{ultima}={' '.join(casa)}",
+                            baseline.read_text(), flags=re.MULTILINE)
+    assert trocas == 1 and casa
+    baseline.write_text(texto)
     xz = _bluez_publicado(rede)
     assert rn.receita_do_bluez(receita, receita / "fontes") == "5.89"
-    base = rn.ler_baseline((receita / "assets" / "bluez-backport" / "BASELINE").read_text())
-    velho = rn.ler_baseline((ASSETS_BZ / "BASELINE").read_text())
-    assert base["VERSAO_UPSTREAM"] == "5.89" and base["REVISAO_ULTIMA"] == "7"
+    base = rn.ler_baseline(baseline.read_text())
+    nova = ultima + 1
+    assert base["VERSAO_UPSTREAM"] == "5.89" and base["REVISAO_ULTIMA"] == str(nova)
     assert base["FONTE_UPSTREAM_SHA256"] == _sha(xz)
     assert base["VERSAO_BASE"] == "5.89-0ubuntu0.1"
-    assert base["PATCHES_R7"] == velho["PATCHES_R6"]
-    assert base["SHA256_DEVICE_C_R7"] == velho["SHA256_DEVICE_C_R6"]
+    assert base[f"PATCHES_R{nova}"].split() == casa
+    assert base[f"SHA256_DEVICE_C_R{nova}"] == velho[f"SHA256_DEVICE_C_R{ultima}"]
     entrada = (receita / "assets" / "bluez-backport" / "debian" / "changelog.hefesto").read_text()
     topo = entrada.split("\n -- ", 1)[0]
-    assert entrada.startswith("bluez (5.89-0ubuntu0.1~hefesto24.04.7) noble;")
+    assert entrada.startswith(f"bluez (5.89-0ubuntu0.1~hefesto24.04.{nova}) noble;")
     assert "Cobre a segurança da distro até: 5.72-0ubuntu5.8" in topo
 
 
@@ -246,6 +257,45 @@ def test_a_triagem_mantem_tira_e_para(tmp_path: Path) -> None:
     (arvore / "y.c").write_text("alfa\nBETA\ngama\n")
     da_casa = rn.triar(arvore, [("sai", sai, True)])
     assert da_casa.revisar == ["sai"], "o upstream levou um patch da casa: alguém olha"
+
+
+def _serie_do_bluez(rn: Any) -> list[tuple[str, Path, bool]]:
+    base = rn.ler_baseline((ASSETS_BZ / "BASELINE").read_text())
+    return [(p, ASSETS_BZ / "patches" / p, f"MARCA_{'-'.join(p.split('-')[:2])}" in base)
+            for p in base[f"PATCHES_R{base['REVISAO_ULTIMA']}"].split()]
+
+
+def _fonte_do_recorte(destino: Path) -> Path:
+    shutil.copytree(RECORTE_R7, destino)
+    (destino / "profiles" / "input").mkdir(parents=True)
+    shutil.copy2(DEVICE_C, destino / "profiles" / "input" / "device.c")
+    return destino
+
+
+@pytest.mark.skipif(shutil.which("patch") is None, reason="sem o patch")
+def test_a_serie_da_revisao_7_se_tria_inteira_sobre_o_5_88(tmp_path: Path) -> None:
+    rn = _receita()
+    serie = _serie_do_bluez(rn)
+    assert len([nome for nome, _, da_casa in serie if not da_casa]) == 27
+    triagem = rn.triar(_fonte_do_recorte(tmp_path / "bluez-5.88"), serie)
+    assert (triagem.manter, triagem.sairam, triagem.revisar) == ([n for n, _, _ in serie], [], [])
+
+
+@COM_GPGV
+def test_o_5_89_que_nao_deixa_conferir_os_do_upstream_para_na_casa(
+        receita_bz: tuple[Any, Path, Rede]) -> None:
+    """O-BLUEZ-DA-CASA-LEVA-AS-CURAS-DE-SEGURANCA-DEPOIS-DO-5-88-01: com a série inteira da
+    revisão 7, o 5.89 em que os do upstream não aplicam nem saem ao contrário para no «revisar»:
+    o atualizador não constrói uma revisão nova que perde as curas de segurança sem alguém olhar.
+    Medido em 08/12 sobre o master 96e805a6b, o 5.89 mais provável: os commits depois do 5.88
+    reescrevem as linhas de 12 dos 27, e a receita para do mesmo jeito."""
+    rn, receita, rede = receita_bz
+    _bluez_publicado(rede)
+    with pytest.raises(rn.Revisar, match="hefesto-0015") as erro:
+        rn.receita_do_bluez(receita, receita / "fontes")
+    assert "hefesto-0001" not in str(erro.value)
+    base = rn.ler_baseline((receita / "assets" / "bluez-backport" / "BASELINE").read_text())
+    assert (base["VERSAO_UPSTREAM"], base["REVISAO_ULTIMA"]) == ("5.88", "7")
 
 
 def test_as_versoes_publicadas_se_comparam_por_partes() -> None:

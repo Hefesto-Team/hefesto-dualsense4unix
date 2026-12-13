@@ -554,6 +554,7 @@ class _SubsystemComGovernador:
             "G", (), {
                 "ultima_amostra": lambda _s: dict(amostra),
                 "publicar": lambda _s: {ADAPTADOR_A: {"cedendo": True}},
+                "tetos": lambda _s: {ADAPTADOR_A: 2},
             },
         )()
 
@@ -588,6 +589,7 @@ async def test_o_state_full_le_a_amostra_do_governador() -> None:
     assert handlers._medidor_de_ar is None, "o state_full nasceu com um medidor próprio"
     a = payload["radio_ar"][ADAPTADOR_A]
     assert (a["entrada_por_s"], a["saida_por_s"]) == (640.0, 190.0)
+    assert a["n_max"] == 2, "o orçamento de ar refez a conta em vez de ler o teto do governador"
     assert payload["radio_governador"] == {ADAPTADOR_A: {"cedendo": True}}
 
 
@@ -799,3 +801,327 @@ def test_sem_fonte_o_subsystem_devolve_a_vaga(som: Any, monkeypatch: pytest.Monk
         "a vaga do controle sem fonte ficou presa e o segundo ouviu «cheio»"
     )
     assert sub._esperando_vaga == frozenset()
+
+
+def _tres_pontes_num_adaptador_que_escoa_duas(
+    tipos: tuple[str, str, str], janelas: int = 40,
+) -> tuple[list[gov.Vaga], list[dict[str, tuple[bool, bool]]]]:
+    relogio, registro = _Relogio(), _Diario()
+    medidor = _AdaptadorQueEscoaDuas()
+    governador = gov.GovernadorDoRadio(
+        n_max=2, medidor=medidor, adaptador_de=lambda _u: ADAPTADOR_A,
+        registrar=registro, relogio=relogio,
+    )
+    governador.tique()
+    vagas = []
+    for uniq, tipo in zip((CONTROLE_1, CONTROLE_2, CONTROLE_3), tipos, strict=True):
+        vaga = governador.pedir_vaga(uniq, tipo)
+        assert isinstance(vaga, gov.Vaga)
+        vaga.subiu()
+        vagas.append(vaga)
+    vistas: list[dict[str, tuple[bool, bool]]] = []
+    for _ in range(janelas):
+        escritas = 0
+        for vaga in vagas:
+            if not vaga.cedendo:
+                por_ponte = 12 if vaga.no_degrau else 23
+                for _ in range(por_ponte):
+                    vaga.contar_escrita()
+                escritas += por_ponte
+        medidor.janela(escritas)
+        relogio.agora += gov.PERIODO_S
+        governador.tique()
+        vistas.append({v.uniq: (v.cedendo, v.no_degrau) for v in vagas})
+    return vagas, vistas
+
+
+_TIPOS = (gov.TIPO_SOM, gov.TIPO_VIBRACAO, gov.TIPO_VIBRACAO)
+
+
+def test_com_o_degrau_desligado_quem_nao_cabe_cede_inteiro() -> None:
+    assert radio_da_mesa.DEGRAU_DO_MEIO_LIGADO is False
+    _vagas, vistas = _tres_pontes_num_adaptador_que_escoa_duas(_TIPOS)
+    assert any(c for janela in vistas for c, _d in janela.values()), "ninguém cedeu"
+    assert not any(d for janela in vistas for _c, d in janela.values()), (
+        "uma ponte ficou no degrau com o interruptor desligado")
+
+
+def test_com_o_degrau_ligado_a_vibracao_cede_a_taxa_antes_do_corte(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(radio_da_mesa, "DEGRAU_DO_MEIO_LIGADO", True)
+    vagas, vistas = _tres_pontes_num_adaptador_que_escoa_duas(_TIPOS)
+    por_uniq = {v.uniq: v.tipo for v in vagas}
+    no_degrau = {u for janela in vistas for u, (_c, d) in janela.items() if d}
+    cederam = {u for janela in vistas for u, (c, _d) in janela.items() if c}
+    assert no_degrau, "nenhuma ponte de vibração ficou no degrau"
+    assert all(por_uniq[u] == gov.TIPO_VIBRACAO for u in no_degrau), no_degrau
+    assert all(por_uniq[u] == gov.TIPO_SOM for u in cederam), (
+        f"ponte de vibração cedeu inteira com o degrau ligado: {cederam}")
+    for janela in vistas:
+        assert not any(c and d for c, d in janela.values()), "no degrau E calada na mesma vez"
+
+
+@pytest.mark.parametrize("tipos", [
+    (gov.TIPO_VIBRACAO, gov.TIPO_SOM, gov.TIPO_VIBRACAO),
+    (gov.TIPO_VIBRACAO, gov.TIPO_VIBRACAO, gov.TIPO_SOM),
+])
+def test_o_degrau_e_pelo_tipo_da_ponte_e_nunca_pela_ordem_de_chegada(
+    monkeypatch: pytest.MonkeyPatch, tipos: tuple[str, str, str],
+) -> None:
+    monkeypatch.setattr(radio_da_mesa, "DEGRAU_DO_MEIO_LIGADO", True)
+    vagas, vistas = _tres_pontes_num_adaptador_que_escoa_duas(tipos)
+    por_uniq = {v.uniq: v.tipo for v in vagas}
+    no_degrau = {u for janela in vistas for u, (_c, d) in janela.items() if d}
+    assert no_degrau
+    assert {por_uniq[u] for u in no_degrau} == {gov.TIPO_VIBRACAO}
+
+
+_AMOSTRAS_C4 = Path(__file__).resolve().parents[1] / "fixtures" / "a_ponte_em_fatias_no_ar"
+_JANELAS_POR_LINHA = 8
+_CONTROLES_DO_A = tuple(f"aa:bb:cc:00:00:{i:02x}" for i in range(0x11, 0x15))
+_CONTROLES_DO_B = tuple(f"aa:bb:cc:00:00:{i:02x}" for i in range(0x21, 0x25))
+
+
+def _linhas_da_amostra(nome: str) -> list[dict[str, Any]]:
+    import json
+
+    texto = (_AMOSTRAS_C4 / nome).read_text(encoding="utf-8")
+    return [json.loads(linha) for linha in texto.splitlines() if linha.strip()]
+
+
+class _MedidorDasAmostras:
+
+    def __init__(self, formacoes: dict[str, tuple[str, ...]]) -> None:
+        self.formacoes = dict(formacoes)
+        self.linha: dict[str, dict[str, Any] | None] = dict.fromkeys(formacoes)
+
+    def amostrar(self) -> dict[str, ar.ArDoAdaptador]:
+        saida = {}
+        for hci, (endereco, controles) in enumerate(self.formacoes.items()):
+            linha = self.linha.get(endereco)
+            enlaces = tuple(
+                ar.Enlace(handle=10 + i, endereco=c, tipo=ar.TIPO_ACL, saida=True, estado=1,
+                          link_mode=0)
+                for i, c in enumerate(controles))
+            saida[endereco] = ar.ArDoAdaptador(
+                hci=hci, endereco=endereco,
+                entrada_por_s=None if linha is None else linha["acl_rx_por_s"],
+                saida_por_s=None if linha is None else linha["acl_tx_por_s"],
+                janela_s=gov.PERIODO_S, conexoes=enlaces)
+        return saida
+
+
+def _quem_escreve(linha: dict[str, Any]) -> int:
+    if linha.get("valida", True):
+        return round(float(linha["pontes_de_pe"] or 0))
+    return round(float(linha["acl_tx_por_s"] or 0.0) / radio_da_mesa.HZ_DA_PONTE)
+
+
+class _MesaDasAmostras:
+
+    def __init__(self, formacoes: dict[str, tuple[str, ...]], *,
+                 tipos: tuple[str, ...] = ("som", "vibracao", "som", "vibracao")) -> None:
+        self.relogio, self.registro = _Relogio(), _Diario()
+        self.medidor = _MedidorDasAmostras(formacoes)
+        onde = {c: e for e, cs in formacoes.items() for c in cs}
+        self.governador = gov.GovernadorDoRadio(
+            medidor=self.medidor, adaptador_de=lambda uniq: onde.get(uniq, ""),
+            registrar=self.registro, relogio=self.relogio)
+        self.tipos = tipos
+        self.vagas: dict[str, list[gov.Vaga]] = {e: [] for e in formacoes}
+        self.caidas: list[str] = []
+        self.governador.tique()
+
+    def _vagas_para(self, endereco: str, quantas: int) -> list[gov.Vaga]:
+        vagas = self.vagas[endereco]
+        controles = self.medidor.formacoes[endereco]
+        while len(vagas) < quantas:
+            uniq = controles[len(vagas)]
+            vaga = self.governador.pedir_vaga(uniq, self.tipos[len(vagas) % len(self.tipos)])
+            if not isinstance(vaga, gov.Vaga):
+                assert self.governador.ligar_aqui(uniq)
+                vaga = self.governador.pedir_vaga(uniq, self.tipos[len(vagas)])
+            assert isinstance(vaga, gov.Vaga), vaga
+            vaga.subiu()
+            vagas.append(vaga)
+        return vagas
+
+    def tocar(self, linhas: dict[str, dict[str, Any] | None], janelas: int = _JANELAS_POR_LINHA,
+              ) -> None:
+        for _ in range(janelas):
+            for endereco, linha in linhas.items():
+                self.medidor.linha[endereco] = linha
+                if linha is None:
+                    continue
+                de_pe = round(float(linha["pontes_de_pe"] or 0))
+                vagas = self._vagas_para(endereco, de_pe)
+                escrevem = _quem_escreve(linha)
+                for i, vaga in enumerate(vagas):
+                    if i < escrevem and not vaga.cedendo:
+                        for _ in range(23):
+                            vaga.contar_escrita()
+                        if i == 0:
+                            vaga.contar_escrita()
+            self.relogio.agora += gov.PERIODO_S
+            self.governador.tique()
+            self.caidas += [v.uniq for vs in self.vagas.values() for v in vs if v.derrubar]
+
+    def publicado(self, endereco: str) -> dict[str, Any]:
+        publicado: dict[str, Any] | None = self.governador.publicar().get(endereco)
+        if publicado is None:
+            return {"n_max": self.governador.tetos()[endereco], "medida": None}
+        return publicado
+
+
+def _a_base(mesa: _MesaDasAmostras, endereco: str, ate_pontes: int = 3) -> None:
+    for linha in _linhas_da_amostra("c4-base-0212.jsonl"):
+        if linha["pontes"] <= ate_pontes:
+            mesa.tocar({endereco: linha})
+
+
+def test_a_base_baixa_o_teto_para_dois_e_ninguem_cai() -> None:
+    mesa = _MesaDasAmostras({ADAPTADOR_A: _CONTROLES_DO_A})
+    _a_base(mesa, ADAPTADOR_A)
+    publicado = mesa.publicado(ADAPTADOR_A)
+    assert publicado["n_max"] == 2, publicado
+    assert publicado["medida"]["teto_corrigido"] == 2
+    vagas = mesa.vagas[ADAPTADOR_A]
+    assert [v.alem_do_limite for v in vagas] == [False, False, True]
+    assert not mesa.caidas, "o teto medido derrubou ponte"
+
+
+def test_a_janela_invalida_da_base_nao_entra_como_quatro_pontes() -> None:
+    mesa = _MesaDasAmostras({ADAPTADOR_A: _CONTROLES_DO_A})
+    _a_base(mesa, ADAPTADOR_A, ate_pontes=4)
+    medida = mesa.publicado(ADAPTADOR_A)["medida"]
+    assert medida["pontes_escrevendo"] == 3, medida
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] == 2
+    assert not mesa.caidas
+
+
+def test_a_de_2_4_ghz_fica_em_quatro_e_o_custo_segue_a_medida() -> None:
+    mesa = _MesaDasAmostras({ADAPTADOR_A: _CONTROLES_DO_A})
+    linhas = _linhas_da_amostra("c4-wifi24-0212.jsonl")
+    medidas: dict[int, dict[str, Any]] = {}
+    for linha in linhas[:5]:
+        mesa.tocar({ADAPTADOR_A: linha})
+        publicado = mesa.publicado(ADAPTADOR_A)
+        assert publicado["n_max"] == 4, (linha["pontes"], publicado)
+        if linha["pontes"]:
+            medidas[linha["pontes"]] = publicado["medida"]
+    livre = linhas[0]["acl_rx_por_s"]
+    for pontes, escreveram in ((3, 3), (4, 3)):
+        agora = linhas[pontes]["acl_rx_por_s"]
+        assert medidas[pontes]["pontes_escrevendo"] == escreveram, medidas[pontes]
+        esperado = radio_da_mesa.custo_por_ponte(livre, agora, escreveram)
+        assert medidas[pontes]["custo_por_ponte"] == pytest.approx(esperado, abs=0.1)
+    assert medidas[3]["custo_por_ponte"] == pytest.approx(187, rel=0.03)
+    assert all(abs(m["custo_por_ponte"] - radio_da_mesa.CUSTO_DA_PONTE_FATIAS_S) > 15
+               for m in medidas.values())
+    assert not mesa.caidas
+
+
+def test_uma_janela_ruim_no_meio_de_boas_nao_muda_o_teto() -> None:
+    mesa = _MesaDasAmostras({ADAPTADOR_A: _CONTROLES_DO_A})
+    linhas = _linhas_da_amostra("c4-wifi24-0212.jsonl")
+    tres = next(li for li in linhas if li["pontes"] == 3)
+    for linha in linhas:
+        if linha["pontes"] < 3:
+            mesa.tocar({ADAPTADOR_A: linha})
+    ruim = dict(tres, acl_rx_por_s=400.0)
+    for _ in range(3):
+        mesa.tocar({ADAPTADOR_A: tres}, janelas=3)
+        mesa.tocar({ADAPTADOR_A: ruim}, janelas=1)
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] == 4
+
+
+@pytest.mark.parametrize("tipos", [
+    ("som", "vibracao", "som", "vibracao"), ("vibracao", "vibracao", "som", "som")])
+@pytest.mark.parametrize("a_base_primeiro", [True, False])
+def test_dois_adaptadores_cada_um_com_o_seu_teto(
+    tipos: tuple[str, ...], a_base_primeiro: bool,
+) -> None:
+    mesa = _MesaDasAmostras(
+        {ADAPTADOR_A: _CONTROLES_DO_A, ADAPTADOR_B: _CONTROLES_DO_B}, tipos=tipos)
+    base = [li for li in _linhas_da_amostra("c4-base-0212.jsonl") if li["pontes"] <= 3]
+    wifi = _linhas_da_amostra("c4-wifi24-0212.jsonl")[:5]
+    for i in range(max(len(base), len(wifi))):
+        linha_a = base[i] if i < len(base) else base[-1]
+        linha_b = wifi[i] if i < len(wifi) else wifi[-1]
+        ordem = ({ADAPTADOR_A: linha_a, ADAPTADOR_B: linha_b} if a_base_primeiro
+                 else {ADAPTADOR_B: linha_b, ADAPTADOR_A: linha_a})
+        mesa.tocar(ordem)
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] == 2
+    assert mesa.publicado(ADAPTADOR_B)["n_max"] == 4
+    assert mesa.governador.tetos() == {ADAPTADOR_A: 2, ADAPTADOR_B: 4}
+    assert not mesa.caidas
+
+
+def test_o_controle_que_sai_devolve_a_previsao() -> None:
+    mesa = _MesaDasAmostras({ADAPTADOR_A: _CONTROLES_DO_A})
+    _a_base(mesa, ADAPTADOR_A)
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] == 2
+    mesa.medidor.formacoes[ADAPTADOR_A] = _CONTROLES_DO_A[:3]
+    mesa.tocar({ADAPTADOR_A: None}, janelas=1)
+    mesa.medidor.linha[ADAPTADOR_A] = {"acl_rx_por_s": 540.0, "acl_tx_por_s": 0.0,
+                                       "pontes_de_pe": 0}
+    mesa.relogio.agora += gov.PERIODO_S
+    mesa.governador.tique()
+    assert mesa.publicado(ADAPTADOR_A)["medida"]["teto_corrigido"] is None
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] > 2
+
+
+def test_o_prazo_vencido_devolve_a_previsao() -> None:
+    mesa = _MesaDasAmostras({ADAPTADOR_A: _CONTROLES_DO_A})
+    _a_base(mesa, ADAPTADOR_A)
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] == 2
+    mesa.relogio.agora += radio_da_mesa.VALIDADE_DA_CORRECAO_DO_TETO_S + 1.0
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] == 4
+
+
+def test_o_prazo_que_vence_na_leitura_tira_a_marca_na_janela_seguinte() -> None:
+    mesa = _MesaDasAmostras({ADAPTADOR_A: _CONTROLES_DO_A})
+    _a_base(mesa, ADAPTADOR_A)
+    vagas = mesa.vagas[ADAPTADOR_A]
+    assert [v.alem_do_limite for v in vagas] == [False, False, True]
+    mesa.relogio.agora += radio_da_mesa.VALIDADE_DA_CORRECAO_DO_TETO_S + 1.0
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] == 4
+    tres = next(li for li in _linhas_da_amostra("c4-base-0212.jsonl") if li["pontes"] == 3)
+    mesa.tocar({ADAPTADOR_A: tres}, janelas=1)
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] == 4
+    assert [v.alem_do_limite for v in vagas] == [False, False, False]
+    assert not mesa.caidas
+
+
+def test_a_entrada_de_volta_ao_piso_com_as_mesmas_pontes_devolve_a_previsao() -> None:
+    mesa = _MesaDasAmostras({ADAPTADOR_A: _CONTROLES_DO_A})
+    _a_base(mesa, ADAPTADOR_A)
+    vagas = mesa.vagas[ADAPTADOR_A]
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] == 2
+    tres = next(li for li in _linhas_da_amostra("c4-wifi24-0212.jsonl") if li["pontes"] == 3)
+    mesa.tocar({ADAPTADOR_A: tres})
+    assert mesa.publicado(ADAPTADOR_A)["medida"]["teto_corrigido"] is None
+    assert mesa.publicado(ADAPTADOR_A)["n_max"] == 4
+    assert [v.alem_do_limite for v in vagas] == [False, False, False]
+    assert not mesa.caidas
+
+
+def test_o_servico_que_acabou_de_subir_responde_a_previsao_e_nao_derruba() -> None:
+    mesa = _MesaDasAmostras({ADAPTADOR_A: _CONTROLES_DO_A})
+    publicado = mesa.governador.publicar()
+    assert publicado == {} or publicado[ADAPTADOR_A]["n_max"] == 4
+    previsao = radio_da_mesa.n_max_do_adaptador(4)
+    assert mesa.governador.tetos() == {ADAPTADOR_A: previsao} and previsao == 4
+    assert not mesa.caidas
+
+
+def test_o_orcamento_publica_o_n_max_do_governador_com_e_sem_medida() -> None:
+    mesa = _MesaDasAmostras({ADAPTADOR_A: _CONTROLES_DO_A})
+    controles = [{"uniq": c, "transport": "bt", "adaptador": ADAPTADOR_A, "connected": True}
+                 for c in _CONTROLES_DO_A]
+    sem = radio_da_mesa.orcamento_por_adaptador(controles, n_max_medido=mesa.governador.tetos())
+    assert sem[ADAPTADOR_A].n_max == mesa.publicado(ADAPTADOR_A)["n_max"] == 4
+    _a_base(mesa, ADAPTADOR_A)
+    com = radio_da_mesa.orcamento_por_adaptador(controles, n_max_medido=mesa.governador.tetos())
+    assert com[ADAPTADOR_A].n_max == mesa.publicado(ADAPTADOR_A)["n_max"] == 2
