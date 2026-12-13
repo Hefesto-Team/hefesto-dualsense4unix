@@ -1630,6 +1630,27 @@ class CoopManager:
         return numero
 
     def _numero_da_carta(self, identity: str) -> int | None:
+        numero = self._numero_da_lampada(identity)
+        return numero if numero is not None else self._numero_ao_sentar(identity)
+
+    def _numero_ao_sentar(self, identity: str) -> int | None:
+        vistos = self._nos_vistos[0] if self._nos_vistos is not None else {}
+        if identity not in vistos:
+            return None
+        registry = getattr(self._daemon, "identity_registry", None)
+        prever = getattr(registry, "numeros_ao_sentar", None)
+        if not callable(prever):
+            return None
+        primario = self._primary_identity()
+        previstos: Any = None
+        with contextlib.suppress(Exception):
+            previstos = prever([*vistos, *([primario] if primario else [])])
+        numero = previstos.get(identity) if isinstance(previstos, dict) else None
+        if isinstance(numero, int) and not isinstance(numero, bool) and numero >= 1:
+            return numero
+        return None
+
+    def _numero_da_lampada(self, identity: str) -> int | None:
         registry = getattr(self._daemon, "identity_registry", None)
         lampada = (
             getattr(registry, "numero_da_lampada", None) if registry is not None else None
@@ -2448,7 +2469,7 @@ class CoopManager:
         defasados = [
             identity
             for identity in self._identidades_da_mesa_do_jogo()
-            if (lampada := self._numero_da_carta(identity)) is not None
+            if (lampada := self._numero_da_lampada(identity)) is not None
             and (mesa := self._assento_guardado(identity)) is not None
             and lampada != mesa
         ]

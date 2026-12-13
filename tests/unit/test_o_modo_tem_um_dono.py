@@ -649,6 +649,34 @@ def test_o_p1_e_a_carta_1_e_nao_quem_conectou_primeiro(
 
 
 @pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("transporte", sorted(TRANSPORTES))
+@pytest.mark.parametrize("jogo", [False, True], ids=["sem-jogo", "com-jogo"])
+def test_o_servico_que_volta_da_a_cada_um_o_numero_guardado_no_primeiro_nascimento(
+    monkeypatch: pytest.MonkeyPatch, jogo: bool, transporte: str
+) -> None:
+    ensaio = _a_mesa_do_boot(
+        monkeypatch, (BRANCO, AZUL, ROXO, VERMELHO), jogo=jogo, transporte=transporte
+    )
+    with structlog.testing.capture_logs() as diario:
+        ensaio.connect()
+        ensaio.inst.read_state()
+        for _ in range(2):
+            ensaio.coop.sync()
+        assert ensaio.a_tela() == {}, "premissa: o registro ainda não sentou ninguém"
+        for _ in range(4):
+            ensaio.tique()
+
+    assert [r for r in diario if r["event"] == "coop_ordem_recriada"] == [], (
+        "o co-op derrubou e recriou pad para corrigir um número que já estava guardado"
+    )
+    nascidos = [(v.identidade, v.player) for v in ensaio.vpads[1:]]  # type: ignore[attr-defined]
+    assert list(dict.fromkeys(nascidos)) == [(VERMELHO, 2), (ROXO, 3), (AZUL, 4)], (
+        f"alguém nasceu com o número da ordem de chegada: {nascidos}"
+    )
+    ensaio.o_jogo_segue_a_tela()
+
+
+@pytest.mark.usefixtures("config_isolado")
 @pytest.mark.parametrize("jogo", [False, True], ids=["sem-jogo", "com-jogo"])
 def test_o_numero_que_o_usuario_troca_na_tela_leva_o_posto(
     monkeypatch: pytest.MonkeyPatch, jogo: bool
