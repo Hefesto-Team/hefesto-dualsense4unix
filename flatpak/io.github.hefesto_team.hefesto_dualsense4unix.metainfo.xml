@@ -19,7 +19,7 @@
        A numeração recomeçou em 0.1.0: as versões anteriores ficam de fora porque o
        AppStream compara versões e a loja nunca ofereceria uma 0.x depois de uma 3.x. -->
   <releases>
-    <release version="0.9.5.5" date="2026-12-12">
+    <release version="0.9.5.6" date="2026-12-12">
       <description>
         <p>Os Primeiros passos abrem a aba Jogar até as entradas USB serem medidas, e aceitam qualquer controle da Sony. O PS + Triângulo trava e destrava a navegação, e todo controle move o mesmo cursor, rola e clica. A janela Acessibilidade joga com uma mão: acorde, toque, clique preso, clique automático e aceleração pela força. O PS segurado por 2 segundos é a saída de emergência.</p>
       </description>
