@@ -30,6 +30,7 @@ CASOS = [
     ("a.py", '"""A ajuda."""\nprint(__doc__)\n', None),
     ("a.py", "# /// script\n# dependencies = []\n# ///\nx = 1\n", None),
     ("a.sh", "#!/bin/sh\n# sai\ncat <<F\n# fica\nF\necho \"#\" ok # sai\n", '#!/bin/sh\ncat <<F\n# fica\nF\necho "#" ok\n'),
+    ("a.sh", "# sai\nawk '{ print substr($0, 2) }' x\n", "awk '{ print substr($0, 2) }' x\n"),
     ("a.gd", 'var a = "#fff" # sai\n', 'var a = "#fff"\n'),
     ("a.cs", 'var u = $"http://{a["//"]}"; // sai\nvar p = @"c:\\"; /* sai */ var z = 1;\n',
      'var u = $"http://{a["//"]}";\nvar p = @"c:\\";   var z = 1;\n'),
