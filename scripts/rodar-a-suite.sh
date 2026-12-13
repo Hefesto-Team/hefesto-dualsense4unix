@@ -21,6 +21,7 @@ rodar_um() {
   [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log"; grep -E '^(FAILED|ERROR) ' "$lote.log" || tail -n 15 "$lote.log"; return 1; }
 }
 if [ "${1:-}" = --lote ]; then rodar_um "$2"; exit; fi
+case "${1:-}" in -*) echo "uso: scripts/rodar-a-suite.sh [arquivo de teste...]" >&2; exit 2 ;; esac
 PASTA="$(mktemp -d /tmp/suite-XXXXXX)" || exit 2
 
 calar_os_portais() {

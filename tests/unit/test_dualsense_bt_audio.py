@@ -1,11 +1,3 @@
-"""Testes do microfone do DualSense por Bluetooth (BT-MIC-01).
-
-Nenhum teste toca hardware, libopus, PipeWire ou sysfs real: os reports são
-montados com o MESMO utilitário de CRC do produto (`bt_crc32`), o hidraw é um
-`socketpair` e o PipeWire é um runner dublado. Os valores travados aqui são os
-que foram MEDIDOS ao vivo em 2026-07-25 contra um DualSense por BT — se alguém
-mexer num offset, é aqui que estoura.
-"""
 from __future__ import annotations
 
 import os
@@ -24,7 +16,6 @@ from hefesto_dualsense4unix.integrations import dualsense_bt_audio as bt
 
 
 def _report_de_audio(quadro: bytes, *, seq: int = 0, crc_ok: bool = True) -> bytes:
-    """Monta um input 0x31 de 78 bytes carregando `quadro` de Opus."""
     raw = bytearray(bt.INPUT_REPORT_BT_SIZE)
     raw[0] = bt.INPUT_REPORT_BT
     raw[1] = ((seq & 0x0F) << 4) | bt.INPUT_FLAG_AUDIO
@@ -37,7 +28,6 @@ def _report_de_audio(quadro: bytes, *, seq: int = 0, crc_ok: bool = True) -> byt
 
 
 def _report_de_input(status: int = 0, *, seq: int = 0) -> bytes:
-    """Monta um input 0x31 normal (sem áudio) com um byte de status de áudio."""
     raw = bytearray(bt.INPUT_REPORT_BT_SIZE)
     raw[0] = bt.INPUT_REPORT_BT
     raw[1] = ((seq & 0x0F) << 4) | bt.INPUT_FLAG_HID
@@ -47,7 +37,6 @@ def _report_de_input(status: int = 0, *, seq: int = 0) -> bytes:
 
 
 class _DecodadorFalso:
-    """Devolve PCM de tamanho fixo por quadro; conta o que recebeu."""
 
     def __init__(self, *, falha: bool = False) -> None:
         self.quadros: list[bytes] = []
@@ -65,7 +54,6 @@ class _DecodadorFalso:
 
 
 class _SourceFalsa:
-    """Coleta o PCM que a ponte publicaria, sem tocar em PipeWire."""
 
     def __init__(self, *, aceita: bool = True) -> None:
         self.pcm: list[bytes] = []
@@ -90,13 +78,11 @@ class _SourceFalsa:
 
 
 def test_pedido_de_mic_tem_o_tamanho_do_report_descriptor() -> None:
-    """141 bytes de payload + 1 de report ID — o que o descriptor declara."""
     assert len(bt.montar_pedido_de_mic(True)) == 142
     assert bt.AUDIO_OUTPUT_REPORT_LEN == 142
 
 
 def test_pedido_de_mic_carrega_o_bloco_tlv_de_audiocontrol() -> None:
-    """[0]=0x32, [2]=tag 0x11|presente, [3]=len 1, [4]=valor. Layout travado."""
     pkt = bt.montar_pedido_de_mic(True, seq=5)
     assert pkt[0] == bt.AUDIO_OUTPUT_REPORT_ID == 0x32
     assert pkt[1] == 5 << 4
@@ -106,7 +92,6 @@ def test_pedido_de_mic_carrega_o_bloco_tlv_de_audiocontrol() -> None:
 
 
 def test_pedido_de_desligar_muda_so_o_bit_zero() -> None:
-    """0b011 -> 0b010: o liga/desliga é UM bit, o resto do bloco é idêntico."""
     liga = bt.montar_pedido_de_mic(True, seq=0)
     desliga = bt.montar_pedido_de_mic(False, seq=0)
     assert liga[4] ^ desliga[4] == 0b001
@@ -115,20 +100,17 @@ def test_pedido_de_desligar_muda_so_o_bit_zero() -> None:
 
 
 def test_pedido_de_mic_tem_crc_de_output_valido() -> None:
-    """Seed 0xA2 sobre os 138 primeiros bytes — CRC errado o firmware ignora."""
     pkt = bt.montar_pedido_de_mic(True, seq=3)
     esperado = bt_crc32(pkt[:138], seed=BT_CRC_SEED)
     assert int.from_bytes(pkt[138:142], "little") == esperado
 
 
 def test_seq_do_pedido_e_mascarado_em_quatro_bits() -> None:
-    """O nibble de sequência é 0..15; 16 volta a 0 sem estourar o byte."""
     assert bt.montar_pedido_de_mic(True, seq=16)[1] == 0
     assert bt.montar_pedido_de_mic(True, seq=15)[1] == 0xF0
 
 
 def test_pedido_de_mic_nunca_usa_o_report_id_do_kernel() -> None:
-    """O 0x31 é do `hid-playstation`; nós só falamos 0x32 (ver o cabeçalho)."""
     for ligar in (True, False):
         assert bt.montar_pedido_de_mic(ligar)[0] != bt.INPUT_REPORT_BT
 
@@ -139,7 +121,6 @@ def test_extrai_71_bytes_de_opus_do_report_de_audio() -> None:
 
 
 def test_janela_do_opus_encaixa_exatamente_antes_do_crc() -> None:
-    """3 + 71 = 74, e 74..77 é o CRC: o quadro ocupa TODO o espaço que sobra."""
     assert bt.MIC_OPUS_OFFSET + bt.MIC_OPUS_LEN == bt.INPUT_REPORT_BT_SIZE - 4
 
 
@@ -149,7 +130,6 @@ def test_report_sem_o_bit_de_audio_nao_e_quadro() -> None:
 
 
 def test_report_com_crc_quebrado_e_descartado() -> None:
-    """Rádio corrompeu: melhor perder 10 ms que estourar o decodificador."""
     ruim = _report_de_audio(bytes(bt.MIC_OPUS_LEN), crc_ok=False)
     assert bt.frame_opus_do_report(ruim) is None
 
@@ -173,7 +153,6 @@ def test_status_de_audio_le_mudo_e_fone() -> None:
 
 
 def test_status_de_audio_recusa_o_pacote_de_audio() -> None:
-    """Naquele offset, num pacote de áudio, mora Opus — não estado de fone."""
     assert bt.status_de_audio(_report_de_audio(bytes(bt.MIC_OPUS_LEN))) is None
 
 
@@ -201,7 +180,6 @@ def test_descobre_so_dualsense_em_bluetooth(tmp_path) -> None:  # type: ignore[n
 
 
 def test_vpad_do_hefesto_nunca_entra(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    """O vpad se apresenta como Edge (0x0DF2); só o bus e o phys o separam."""
     _sysfs_falso(
         tmp_path,
         "hidraw3",
@@ -215,7 +193,6 @@ def test_sysfs_ausente_devolve_lista_vazia() -> None:
 
 
 def test_nome_curto_e_a_marca_do_aparelho() -> None:
-    """O nome curto é a marca: nenhum dígito do endereço vai ao nome do nó."""
     no = bt.NoDualSenseBT(caminho="/dev/hidraw6", uniq="aa:bb:cc:00:00:f0", produto=0x0CE6)
     assert no.nome_curto == bt.marca_do_aparelho("aa:bb:cc:00:00:f0")
     assert no.nome_curto.startswith("APARELHO")
@@ -223,13 +200,11 @@ def test_nome_curto_e_a_marca_do_aparelho() -> None:
 
 
 def test_nome_curto_sem_uniq_cai_no_no() -> None:
-    """Dois controles sem MAC não podem gerar o MESMO nome de source."""
     no = bt.NoDualSenseBT(caminho="/dev/hidraw9", uniq="", produto=0x0CE6)
     assert no.nome_curto == "hidraw9"
 
 
 class _ParDeSockets:
-    """Um socketpair fazendo as vezes de /dev/hidrawN (select + read + write)."""
 
     def __init__(self) -> None:
         self.nosso, self.controle = socket.socketpair(
@@ -316,7 +291,6 @@ def test_ponte_liga_o_mic_no_start_e_desliga_no_stop(par) -> None:  # type: igno
 
 
 def test_mudo_pct_mede_o_ciclo_de_trabalho_do_gating() -> None:
-    """A anomalia BT-MIC-GATING-01 tem que ser MEDÍVEL, não só relatada."""
     assert bt.EstatisticaMic().mudo_pct == 0.0
     st = bt.EstatisticaMic(quadros_input=4, input_mudos=3)
     assert st.mudo_pct == 75.0
@@ -382,7 +356,6 @@ def test_decodificador_que_recusa_o_quadro_nao_publica_lixo(par) -> None:  # typ
 
 
 def test_ponte_nao_sobe_sem_libopus(par, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
-    """Ausência é resposta: nada de source publicada só para exibir silêncio."""
 
     def _sem_opus(*_a: object, **_k: object) -> None:
         raise bt.OpusIndisponivelError("teste")
@@ -419,7 +392,6 @@ def test_parar_e_idempotente(par) -> None:  # type: ignore[no-untyped-def]
 
 
 def test_descartes_vem_da_source_e_nao_sao_somados(par) -> None:  # type: ignore[no-untyped-def]
-    """Um número, um dono: o contador de descarte é da source, copiado daqui."""
     src = _SourceFalsa(aceita=False)
     no = bt.NoDualSenseBT(caminho="/dev/hidrawX", uniq="aa:bb:cc:dd:ee:ff", produto=0x0CE6)
     ponte = bt.PonteMicBluetooth(
@@ -436,7 +408,7 @@ def test_descartes_vem_da_source_e_nao_sao_somados(par) -> None:  # type: ignore
 
 
 class _RunnerFalso:
-    """`pactl` falso: `modulos` é a saída de `list modules`."""  # (noqa-acento)
+       # (noqa-acento)
 
     def __init__(self, saida: str | None = "42\n", modulos: str = "") -> None:
         self.chamadas: list[list[str]] = []
@@ -453,7 +425,6 @@ class _RunnerFalso:
 
 
 def _primeiro(runner: _RunnerFalso, verbo: str) -> list[str]:
-    """A primeira chamada de `pactl <verbo>`; falha o teste se não houve."""
     for argv in runner.chamadas:
         if len(argv) > 1 and argv[1] == verbo:
             return argv
@@ -487,7 +458,6 @@ _MODULOS_COM_ORFAO = (
 
 
 def test_o_modulo_orfao_com_o_mesmo_nome_e_derrubado_antes_do_load(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    """MIC-RADIO-ORFAO-01: o servidor é a autoridade, não a tabela do processo."""
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     monkeypatch.setattr(bt.shutil, "which", lambda _n: "/usr/bin/pactl")
     runner = _RunnerFalso(modulos=_MODULOS_COM_ORFAO)
@@ -505,7 +475,6 @@ def test_o_modulo_orfao_com_o_mesmo_nome_e_derrubado_antes_do_load(monkeypatch, 
 
 
 def test_sem_orfao_no_servidor_nada_e_derrubado(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    """A mordida ao contrário: servidor limpo não perde módulo nenhum."""
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     monkeypatch.setattr(bt.shutil, "which", lambda _n: "/usr/bin/pactl")
     runner = _RunnerFalso(modulos=_MODULOS_COM_ORFAO)
@@ -537,7 +506,6 @@ def test_source_sem_pactl_nao_tenta_nada(monkeypatch) -> None:  # type: ignore[n
 
 
 def test_escrita_no_fifo_nunca_bloqueia(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    """Fifo cheio ⇒ descarte contado, nunca uma thread pendurada."""
     fifo = tmp_path / "f"
     os.mkfifo(fifo)
     leitor = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
@@ -611,7 +579,6 @@ def test_gerenciador_sobrevive_a_ponte_que_levanta() -> None:
 
 
 def test_dormir_acorda_no_parar() -> None:
-    """O laço DORME num Event — `parar()` o acorda na hora, sem polling."""
     g = bt.GerenciadorMicBluetooth(fabrica=_PonteFalsa)
     t0 = time.monotonic()
     threading.Timer(0.05, g.parar).start()
@@ -626,7 +593,6 @@ def test_diagnostico_sem_controle_nao_esta_pronto() -> None:
 
 
 def test_diagnostico_sem_libopus_diz_o_que_instalar() -> None:
-    """O laudo manda INSTALAR, e o nome do pacote vem do dono."""
     from hefesto_dualsense4unix.integrations import storm_doctor
 
     d = bt.Diagnostico(
@@ -657,7 +623,6 @@ def test_diagnostico_completo_esta_pronto() -> None:
 
 
 class _ConfigFalsa:
-    """DaemonConfig o bastante para o gate — sem importar o lifecycle inteiro."""
 
     def __init__(self, **campos: object) -> None:
         self.__dict__.update(campos)
@@ -683,23 +648,6 @@ class _GerenciadorFalso:
 
 
 def test_o_microfone_do_controle_nasce_no_ar_e_a_recusa_o_cala() -> None:
-    """**CONTRATO SUBSTITUÍDO DUAS VEZES, e a segunda é de 18/09/2026.**
-
-    Esta régua se chamava `test_subsystem_nasce_sem_capturar_nada` e dizia
-    *"microfone que liga sozinho no boot do daemon é inaceitável"*. Foi o
-    desenho desta casa por um mês, com razão escrita no cabeçalho do `bt_mic`.
-
-    A ordem de produto o derrubou: todo controle nasce com tudo, microfone,
-    giroscópio e o resto. O preço do desenho antigo tinha sido medido na mesma
-    manhã — dos quatro DualSense da máquina de teste, DOIS não tinham microfone,
-    porque ninguém sabia que era preciso declarar, e a aba respondia *"o
-    sistema não vê um microfone neste controle"*.
-
-    **O que a linha antiga protegia não sumiu: mudou de dono.** Era a ausência
-    que calava, e ausência não é escolha de ninguém — agora é a RECUSA, que é
-    um `false` no disco, sobrevive ao boot e é a primeira forma que quem usa tem de
-    dizer "não quero" em vez de só "não pedi".
-    """
     from hefesto_dualsense4unix.daemon.subsystems.bt_mic import (
         BtMicSubsystem,
         RegistroDePedidosDeCanal,
@@ -727,7 +675,6 @@ def test_o_subsystem_esta_sempre_de_pe() -> None:
 
 
 def test_o_por_controle_vale_pelo_lado_da_recusa() -> None:
-    """O gate é um CONJUNTO de `uniq`, não um `bool` (QUATRO-MICROFONES-01)."""
     from hefesto_dualsense4unix.daemon.subsystems.bt_mic import (
         BtMicSubsystem,
         RegistroDePedidosDeCanal,
