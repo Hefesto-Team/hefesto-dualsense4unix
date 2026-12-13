@@ -409,7 +409,7 @@ def test_o_escritor_que_so_devolve_eagain_derruba_a_ponte_em_dois_segundos(
             uniq=CONTROLE_1,
             abrir_hidraw=lambda: escrita,
             fonte_de_pcm=af.fonte_com_ritmo(
-                lambda n: (b"\x01\x00" * n)[:n], ms_por_report=10
+                lambda n: (b"\x00\x10" * n)[:n], ms_por_report=10
             ),
             vaga=vaga,
         )

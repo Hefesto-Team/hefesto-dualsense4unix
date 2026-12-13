@@ -39,10 +39,10 @@ def _escritor_para(escritas: list[bytes]):
     return escrever
 
 
-def _bomba(dados: bytes, **kw):
+def _bomba(dados: bytes, *, fonte_do_som: bytes | None = None, **kw):
     escritas: list[bytes] = []
     bomba = af.BombaDeSomPeloRadio(
-        fonte=bytes,
+        fonte=bytes if fonte_do_som is None else _fonte_de(fonte_do_som),
         fonte_haptica=_fonte_de(dados),
         escritor=_escritor_para(escritas),
         seco=False,
@@ -60,10 +60,10 @@ def _so_a_haptica(bloco: bytes, *, contador: int = 1, seq: int = 1) -> bytes:
     )
 
 
-def test_o_report_da_haptica_e_o_0x36_que_vibrou_na_mao_do_usuario() -> None:
+def test_o_report_da_haptica_leva_os_blocos_que_vibraram_na_mao() -> None:
     report = _so_a_haptica(bytes(range(64)))
-    assert len(report) == af.TAMANHO_DO_DEGRAU[0x36]
-    assert report[:2] == bytes((0x36, 0x10))
+    assert len(report) == af.TAMANHO_DO_DEGRAU[0x33]
+    assert report[:2] == bytes((0x33, 0x10))
     assert report[2:11] == _CABECA_MEDIDA[2:11], "o 0x11 é o mesmo que vibrou no 0x32"
     assert report[11:13] == bytes((0x90, 63)), "o 0x10 vai em todo quadro"
     assert report[76:78] == bytes((0x92, 0x40)), "a háptica, SIMPLES — não a dobrada 0xD2"
@@ -163,3 +163,36 @@ def test_o_conversor_e_preguicoso() -> None:
     assert bomba._conversor is None
     bomba.um_report()
     assert isinstance(bomba._conversor, ConversorDeHaptica)
+
+
+def _com_os_dois(som: bytes, haptica: int) -> list[bytes]:
+    bomba, _ = _bomba(_pcm(len(som) // 4, canal=2, amplitude=haptica), fonte_do_som=som,
+                      so_com_sinal=True)
+    saidas: list[bytes] = []
+    while (report := bomba.um_report()) is not None:
+        if report:
+            saidas.append(report)
+    return saidas
+
+
+def _som(quadros: int, valor: int) -> bytes:
+    return valor.to_bytes(2, "little", signed=True) * (2 * quadros)
+
+
+def test_o_som_que_ninguem_ouve_nao_ocupa_o_radio_e_a_vibracao_segue() -> None:
+    saidas = _com_os_dois(_som(512 * 20, af.PICO_INAUDIVEL - 1), 9000)
+    assert len(saidas) >= 15
+    assert {(r[0], len(r)) for r in saidas} == {(0x33, 206)}
+
+
+def test_o_som_audivel_vai_com_a_vibracao_no_relatorio_inteiro() -> None:
+    saidas = _com_os_dois(_som(512 * 20, -af.PICO_INAUDIVEL), 9000)
+    assert len(saidas) >= 15
+    assert {(r[0], len(r)) for r in saidas} == {(0x36, 398)}
+
+
+def test_o_fim_do_som_toca_inteiro_antes_de_o_radio_calar() -> None:
+    cauda = af.QUADROS_DA_CAUDA_DO_SOM
+    saidas = _com_os_dois(_som(480 * 2, 4000) + _som(480 * (cauda + 20), 1), 0)
+    com_som = [r for r in saidas if r[0] >= 0x35]
+    assert cauda <= len(com_som) <= cauda + 4

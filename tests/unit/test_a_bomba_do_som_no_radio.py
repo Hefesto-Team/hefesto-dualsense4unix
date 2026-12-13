@@ -37,7 +37,7 @@ def _relogio(passo: float = 0.01) -> Any:
     return _agora
 
 
-_TAMANHO_DO_0X36 = af.TAMANHO_DO_DEGRAU[af.DEGRAU_COMBINADO]
+_TAMANHO_DO_SOM = af.TAMANHO_DO_DEGRAU[0x35]
 
 
 class TestOContadorDaVoltaEhOQueOFirmwareExige:
@@ -63,7 +63,7 @@ class TestALeituraCurtaEhContadaNuncaEngolida:
 
         bomba = af.BombaDeSomPeloRadio(fonte=_fonte)
         report = bomba.um_report()
-        assert report is not None and len(report) == _TAMANHO_DO_0X36
+        assert report is not None and len(report) == _TAMANHO_DO_SOM
         assert bomba.contagem.pcm_curto == 1
         assert bomba.contagem.pcm_lido == 1000
         assert bomba.um_report() is None, "fonte seca tem de parar o laço, não travar"
@@ -106,7 +106,7 @@ class TestAEscritaRecusadaEhContadaNaoEhCrash:
         contagem = bomba.rodar(segundos=1.0, agora=_relogio())
         assert contagem.escritas_aceitas_pelo_kernel == 2
         assert contagem.escritas_recusadas == 1
-        assert contagem.bytes_escritos == 2 * _TAMANHO_DO_0X36
+        assert contagem.bytes_escritos == 2 * _TAMANHO_DO_SOM
 
 
 class TestONomeDoNumeroEhARessalva:
@@ -210,14 +210,14 @@ class TestORitmoImpedeAInundacao:
 
 
 class TestABombaNaoEscolheOArranjo:
-    def test_a_bomba_nao_aceita_arranjo_e_escreve_o_combinado(self) -> None:
+    def test_a_bomba_nao_aceita_arranjo_e_escreve_o_que_cabe(self) -> None:
         with pytest.raises(TypeError):
             af.BombaDeSomPeloRadio(  # type: ignore[call-arg]
                 arranjo=af.ARRANJO_DS5DONGLE, fonte=_fonte_infinita()
             )
         report = af.BombaDeSomPeloRadio(fonte=_fonte_infinita()).um_report() or b""
-        assert report[:1] == bytes((af.DEGRAU_COMBINADO,))
-        assert len(report) == _TAMANHO_DO_0X36
+        assert report[:1] == bytes((0x35,))
+        assert len(report) == _TAMANHO_DO_SOM
 
     def test_os_dois_continuam_registrados_sem_escolha(self) -> None:
         assert {a.nome for a in af.ARRANJOS} == {"ds5dongle", "senshi"}
