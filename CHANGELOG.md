@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
+## [0.9.5.7] — 2026-12-13
+
+Esta versão acaba com a espera de minutos que alguns jogos tinham a cada abertura, em placa NVIDIA.
+Cada jogo de emulador pode ter o próprio perfil, e a janela de uma extensão mostra o controle aceso ao vivo.
+Sem controle ligado, o Hefesto quase não gasta o processador.
+O Bluetooth recebe 27 correções, várias de segurança, e a aba Conexões mostra o que disputa o sinal.
+
 ### Adicionado
 
 - Cada jogo de emulador pode ter o próprio perfil, e a aba Lançadores segue oferecendo o perfil «todos os jogos».
@@ -22,8 +29,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - O toque curto do pedal ou do teclado declarado chega ao jogo, do P1 ao P4.
 - Na Navegação, o Big Picture ouve os quatro controles.
 - O som do computador que perdeu o dono volta à saída escolhida.
-- O BlueZ da casa leva 27 correções feitas depois do 5.88, várias de segurança.
+- O BlueZ que o Hefesto instala recebe 27 correções feitas depois do 5.88, várias de segurança.
 - Com placa NVIDIA, o jogo com mais de 4 GB de shaders não espera mais minutos a cada abertura. O Hefesto desliga o pré-cache da Steam, que refazia tudo, e a desinstalação devolve.
+- Com o Bottles instalado em dois lugares e um deles sem permissão de leitura, o outro recebe o Proton fixado do mesmo jeito.
 
 ## [0.9.5.6] — 2026-12-12
 
