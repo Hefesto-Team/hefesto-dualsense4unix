@@ -24,6 +24,7 @@ _PIPEWIRE = "scripts/construir_pipewire_backport.sh"
 _PORTAL = "scripts/construir_portal_cosmic_backport.sh"
 _PURGA_DO_CACHE = ("uninstall.sh", '"${_cache_do_xdg}/hefesto-dualsense4unix" \\')
 _PURGA_DA_CONFIG = ("uninstall.sh", '"${_cfg_do_xdg}/hefesto-dualsense4unix" \\')
+_LIMPAR = ("src/hefesto_dualsense4unix/cli/cmd_limpar.py", "def sobras_do_cache")
 _OBRA_OU_CI = "roda só na obra ou no CI, nunca na máquina de quem usa"
 
 
@@ -69,7 +70,7 @@ BAIXADOS: tuple[Baixado, ...] = (
         baixa=(_BLUEZ, 'FONTES="${CACHE}/bluez-fontes"'),
         raiz="cache",
         caminho="bluez-fontes",
-        apaga=("uninstall.sh", "hefesto-dualsense4unix/bluez-fontes"),
+        apaga=_LIMPAR,
         prazo="até o fim da compilação",
         sobra=True,
     ),
@@ -78,7 +79,7 @@ BAIXADOS: tuple[Baixado, ...] = (
         baixa=(_BLUEZ, 'OBRA="${CACHE}/bluez-obra"'),
         raiz="cache",
         caminho="bluez-obra",
-        apaga=("uninstall.sh", "hefesto-dualsense4unix/bluez-obra"),
+        apaga=_LIMPAR,
         prazo="até o fim da compilação",
         sobra=True,
     ),
@@ -95,7 +96,7 @@ BAIXADOS: tuple[Baixado, ...] = (
         baixa=(_PIPEWIRE, 'FONTES="${CACHE}/pipewire-fontes"'),
         raiz="cache",
         caminho="pipewire-fontes",
-        apaga=_PURGA_DO_CACHE,
+        apaga=_LIMPAR,
         prazo="até o fim da compilação",
         sobra=True,
     ),
@@ -104,7 +105,7 @@ BAIXADOS: tuple[Baixado, ...] = (
         baixa=(_PIPEWIRE, 'OBRA="${CACHE}/pipewire-obra"'),
         raiz="cache",
         caminho="pipewire-obra",
-        apaga=_PURGA_DO_CACHE,
+        apaga=_LIMPAR,
         prazo="até o fim da compilação",
         sobra=True,
     ),
@@ -121,7 +122,7 @@ BAIXADOS: tuple[Baixado, ...] = (
         baixa=(_PORTAL, "source --download-only"),
         raiz="cache",
         caminho="portal-cosmic-fontes",
-        apaga=_PURGA_DO_CACHE,
+        apaga=_LIMPAR,
         prazo="até o fim da compilação",
         sobra=True,
     ),
@@ -130,7 +131,7 @@ BAIXADOS: tuple[Baixado, ...] = (
         baixa=(_PORTAL, 'OBRA="${CACHE}/portal-cosmic-obra"'),
         raiz="cache",
         caminho="portal-cosmic-obra",
-        apaga=_PURGA_DO_CACHE,
+        apaga=_LIMPAR,
         prazo="até o fim da compilação",
         sobra=True,
     ),
