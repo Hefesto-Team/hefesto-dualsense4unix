@@ -150,6 +150,7 @@ REGISTROS = RAIZ / "tests" / "fixtures" / "registro_do_pip"
 
 @pytest.mark.parametrize(("registro", "causa"), [
     ("rede_nas_dependencias_de_construcao.txt", "rede"),
+    ("rede_com_o_endereco_do_objeto.txt", "rede"),
     ("falta_o_compilador.txt", "compilacao"),
     ("rede_que_volta_e_falta_o_compilador.txt", "compilacao"),
     ("conflito.txt", "conflito"),
