@@ -151,3 +151,30 @@ def test_a_leitura_da_tela_devolve_a_saida_e_o_vazio_no_erro(som_de_mentira, mon
 
     monkeypatch.setattr(porta_do_som.subprocess, "run", estoura)
     assert audio_saida.rodar_leitura(["pactl", "get-default-sink"]) == ""
+
+
+@pytest.mark.parametrize("modulo", [alto_falante_bt, dualsense_bt_audio])
+def test_o_rodador_cala_no_erro_e_marca_o_recuo_no_estouro(modulo, som_de_mentira, monkeypatch):
+    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+    monkeypatch.setattr(dualsense_bt_audio, "PACTL", dualsense_bt_audio.RecuoDoPactl())
+    pergunta = ["pactl", "list", "sinks", "short"]
+    assert modulo._rodar(pergunta) == "fonte_a\n"
+
+    def recusa(argv, **_opcoes):
+        return subprocess.CompletedProcess(argv, 1, stdout="resto", stderr="recusado")
+
+    monkeypatch.setattr(porta_do_som.subprocess, "run", recusa)
+    assert modulo._rodar(pergunta) is None
+    assert dualsense_bt_audio.pactl_mudo() is False, "a recusa não é estouro"
+
+    def estoura(argv, **_opcoes):
+        raise subprocess.TimeoutExpired(argv, 1.0)
+
+    monkeypatch.setattr(porta_do_som.subprocess, "run", estoura)
+    assert modulo._rodar(pergunta) is None
+    assert dualsense_bt_audio.pactl_mudo() is True, "o estouro não marcou o recuo"
+
+    monkeypatch.setattr(porta_do_som.shutil, "which", lambda _nome: None)
+    monkeypatch.setattr(dualsense_bt_audio, "PACTL", dualsense_bt_audio.RecuoDoPactl())
+    assert modulo._rodar(pergunta) is None
+    assert dualsense_bt_audio.pactl_mudo() is False
