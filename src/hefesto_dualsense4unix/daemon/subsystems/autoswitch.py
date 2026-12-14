@@ -94,6 +94,7 @@ class AnunciadorDoJogo:
         self._perfil: object = self._NUNCA
         self._arquivo: object = self._NUNCA
         self._estilo: str | None = None
+        self._perfil_de_antes: str | None = None
         self._appid: int | None = None
         self._da_regra = _jogo_da_regra()
 
@@ -117,11 +118,14 @@ class AnunciadorDoJogo:
         dito = (nome, self._estilo, jogo, controles, _memoria_ligada(jogo), em_cena)
         if dito == self._perfil:
             return
+        if isinstance(self._perfil, tuple) and self._perfil[0] != nome:
+            self._perfil_de_antes = self._perfil[0]
         self._perfil = dito
         self._bus.publish(
             EventTopic.PERFIL_TROCOU,
             {
                 "perfil": dito[0],
+                "perfil_de_antes": self._perfil_de_antes,
                 "estilo": dito[1],
                 "jogo": dito[2],
                 "controles": [dict(c) for c in controles],

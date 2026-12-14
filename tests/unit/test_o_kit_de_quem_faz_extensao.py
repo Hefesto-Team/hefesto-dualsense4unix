@@ -545,3 +545,28 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         resultado = _rodar("validar", str(pasta))
         assert "não se lê" not in resultado.output
 
+
+
+def test_o_perfil_trocou_diz_o_perfil_que_saiu(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from hefesto_dualsense4unix.core.events import EventBus, EventTopic
+    from hefesto_dualsense4unix.daemon.subsystems import autoswitch as sub
+
+    for nome in ("_carimbo_do_perfil", "_estilo_do_perfil"):
+        monkeypatch.setattr(sub, nome, lambda _n: None)
+    monkeypatch.setattr(sub, "_jogo_da_regra", lambda: lambda _n: None)
+    bus = EventBus()
+    fila = bus.subscribe(EventTopic.PERFIL_TROCOU)
+    loja = SimpleNamespace(active_profile="Navegação")
+    anunciador = sub.AnunciadorDoJogo(bus, loja, SimpleNamespace(appid_em_cena=None))
+    monkeypatch.setattr(anunciador, "_ha_jogo", lambda: False)
+    monkeypatch.setattr(anunciador, "_controles", lambda *_a: ())
+    ditos = []
+    for nome in ("Navegação", "Corrida", "Corrida", "Terror"):
+        loja.active_profile = nome
+        anunciador.ver()
+        while not fila.empty():
+            ditos.append(fila.get_nowait())
+    assert [(d["perfil"], d["perfil_de_antes"]) for d in ditos] == [
+        ("Navegação", None), ("Corrida", "Navegação"), ("Terror", "Corrida")]

@@ -293,6 +293,7 @@ plataforma.porta.escrever_gatilho,dualsense,Porta das extensões — escrever a 
 plataforma.porta.escrever_haptica,dualsense,Porta das extensões — escrever os padrões de vibração fina (`escrever:haptica`),,parcial,parcial
 plataforma.porta.escrever_som,dualsense,Porta das extensões — escrever um som curto no alto-falante do controle (`escrever:som`),,parcial,parcial
 plataforma.porta.escrever_leds,dualsense,Porta das extensões — escrever as cinco luzes de jogador (`escrever:leds`),,parcial,parcial
+plataforma.porta.escrever_luz_do_mic,dualsense,Porta das extensões — acender ou apagar a luz do microfone (`escrever:luz_do_mic`),,parcial,parcial
 plataforma.porta.escrever_corpo,dualsense,Porta das extensões — escrever o som do jogo na vibração e a vibração ao apertar L2 e R2 (`escrever:corpo`),,parcial,parcial
 plataforma.porta.escrever_alto_falante,dualsense,Porta das extensões — escrever a fonte e o volume do alto-falante (`escrever:alto_falante`),,parcial,parcial
 plataforma.porta.escrever_mira,dualsense,Porta das extensões — escrever o peso da mira e o giroscópio ligado ou não (`escrever:mira`),,parcial,parcial

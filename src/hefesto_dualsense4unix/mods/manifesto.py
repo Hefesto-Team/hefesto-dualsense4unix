@@ -160,6 +160,7 @@ _O_QUE_DEIXA: dict[str, str] = {
         "Tocar no alto-falante de um controle um som curto, ou o estalo que o jogo acabou de fazer."
     ),
     "escrever:leds": "Acender por um instante as cinco luzes de jogador de um controle.",
+    "escrever:luz_do_mic": "Acender ou apagar a luz do microfone de um controle.",
     "escrever:corpo": (
         "Ligar num controle o som do jogo na vibração e a vibração ao apertar o L2 e o R2, só "
         "enquanto a extensão pede."
