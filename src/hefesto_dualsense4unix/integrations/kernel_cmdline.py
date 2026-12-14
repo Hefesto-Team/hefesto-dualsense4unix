@@ -277,23 +277,30 @@ def _ler_texto(caminho: Path) -> str | None:
     return caminho.read_text(encoding="utf-8") if caminho.is_file() else None
 
 
+_BACKENDS = (BACKEND_KERNELSTUB, BACKEND_GRUB, BACKEND_SYSTEMD_BOOT)
+
+
+def _carregador(backend: str, lugares: Lugares, which: Which) -> Carregador | None:
+    if backend == BACKEND_KERNELSTUB:
+        if not (which("kernelstub") and lugares.kernelstub.is_file()):
+            return None
+        tokens = _tokens_do_kernelstub(lugares.kernelstub)
+        return Carregador(backend, tuple(tokens), str(lugares.kernelstub))
+    arquivo = lugares.grub if backend == BACKEND_GRUB else lugares.kernel_cmdline
+    texto = _ler_texto(arquivo)
+    if texto is None:
+        return None
+    if backend == BACKEND_GRUB:
+        texto = _valor_do_grub(texto)
+    return Carregador(backend, tuple(texto.split()), str(arquivo))
+
+
 def carregadores_presentes(
     lugares: Lugares | None = None, which: Which = shutil.which
 ) -> list[Carregador]:
     lugares = lugares or Lugares.da_raiz()
-    achados: list[Carregador] = []
-    if which("kernelstub") and lugares.kernelstub.is_file():
-        tokens = _tokens_do_kernelstub(lugares.kernelstub)
-        achados.append(Carregador(BACKEND_KERNELSTUB, tuple(tokens), str(lugares.kernelstub)))
-    texto = _ler_texto(lugares.grub)
-    if texto is not None:
-        achados.append(Carregador(BACKEND_GRUB, tuple(_valor_do_grub(texto).split()),
-                                  str(lugares.grub)))
-    texto = _ler_texto(lugares.kernel_cmdline)
-    if texto is not None:
-        achados.append(Carregador(BACKEND_SYSTEMD_BOOT, tuple(texto.split()),
-                                  str(lugares.kernel_cmdline)))
-    return achados
+    lidos = (_carregador(backend, lugares, which) for backend in _BACKENDS)
+    return [c for c in lidos if c is not None]
 
 
 def ler_o_carregador(lugares: Lugares | None = None, which: Which = shutil.which) -> Carregador:
@@ -482,6 +489,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--poe", action="append", default=[])
     args = parser.parse_args(argv)
     lugares = _lugares_do_argv(args)
+    if args.comando.startswith("quirk-"):
+        proc = Path(args.proc_cmdline) if args.proc_cmdline else lugares.raiz / "proc/cmdline"
+        return _tirar_o_quirk(lugares, proc, escrever_de_vez=args.comando == "quirk-remover")
     try:
         carregador = ler_o_carregador(lugares)
     except GrubNaoEntendidoError as erro:
@@ -492,22 +502,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("tokens=" + " ".join(carregador.tokens))
         print("manual=" + onde_por_a_mao(lugares))
         return 0
-    if args.comando == "escrever":
-        presentes = carregadores_presentes(lugares)
-        alvo = next((c for c in presentes if c.backend == args.backend), None)
-        if alvo is None:
-            print(f"falhou\tsem {args.backend} legível nesta máquina (o que manda: "
-                  f"{carregador.backend})")
-            return 2
-        return _relatar(escrever(alvo, args.tira, args.poe, lugares), alvo)
-    proc = Path(args.proc_cmdline) if args.proc_cmdline else lugares.raiz / "proc/cmdline"
-    return _tirar_o_quirk(lugares, proc, escrever_de_vez=args.comando == "quirk-remover")
+    presentes = carregadores_presentes(lugares)
+    alvo = next((c for c in presentes if c.backend == args.backend), None)
+    if alvo is None:
+        print(f"falhou\tsem {args.backend} legível nesta máquina (o que manda: "
+              f"{carregador.backend})")
+        return 2
+    return _relatar(escrever(alvo, args.tira, args.poe, lugares), alvo)
 
 
 def _tirar_o_quirk(lugares: Lugares, proc: Path, escrever_de_vez: bool) -> int:
     rc = 0
-    presentes = carregadores_presentes(lugares)
-    for presente in presentes:
+    presentes: list[Carregador] = []
+    for backend in _BACKENDS:
+        try:
+            presente = _carregador(backend, lugares, shutil.which)
+        except (OSError, ValueError) as erro:
+            print(f"falhou\t{backend}: não consegui ler ({erro})")
+            rc |= 2
+            continue
+        if presente is None:
+            continue
+        presentes.append(presente)
         tira, poe = plano_do_quirk(presente.tokens)
         if not tira:
             continue
@@ -517,7 +533,7 @@ def _tirar_o_quirk(lugares: Lugares, proc: Path, escrever_de_vez: bool) -> int:
     neste_boot = plano_do_quirk((_ler_texto(proc) or "").split())[0]
     if neste_boot:
         print(f"neste-boot\t{proc}\t{' '.join(neste_boot)}")
-        if not presentes:
+        if not presentes and not rc:
             print(f"nenhum\ttire à mão {onde_por_a_mao(lugares)}: "
                   + ",".join(HEFESTO_QUIRK_IDS_VELHOS))
     try:

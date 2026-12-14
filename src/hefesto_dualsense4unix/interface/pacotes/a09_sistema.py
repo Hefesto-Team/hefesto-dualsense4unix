@@ -986,9 +986,6 @@ def cabeca_da_frase(frase: str) -> str:
 
 
 FRASES_CURTAS_DO_EXAME: tuple[tuple[str, str], ...] = (
-    ("quirk anti-storm ativo", "Proteção do áudio USB ligada"),
-    ("o cinto extra do áudio usb não está posto",
-     "Proteção extra do áudio desligada"),
     ("steam input: não encontrei a steam", "Steam não encontrada"),
     ("steam input ligado para", "Steam Input ligado em jogos"),
     ("steam input ligado no ajuste global", "Steam Input ligado na Steam toda"),
