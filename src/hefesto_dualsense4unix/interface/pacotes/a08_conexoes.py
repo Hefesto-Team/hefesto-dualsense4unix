@@ -3049,13 +3049,20 @@ def _lugar_vazio(cena: dict[str, Any], lid: str) -> bool:
 
 
 def o_lugar_aberto(cena: dict[str, Any]) -> str:
-    ids = [str(lug["id"]) for lug in cena.get("lugares") or ()
-           if not _lugar_vazio(cena, str(lug["id"]))]
+    ids = [str(lug["id"]) for lug in cena.get("lugares") or ()]
     fechados = {str(x) for x in cena.get("fechados") or ()}
-    preferido = str(cena.get("aberto") or "")
-    if preferido in ids and preferido not in fechados:
-        return preferido
-    return next((i for i in ids if i not in fechados), ids[0] if ids else "")
+    abertos = [i for i in ids if i not in fechados]
+    for quem in (str(cena.get("aberto") or ""), str(cena.get("destino_da_central") or "")):
+        if quem in abertos:
+            return quem
+    return next((i for i in abertos if not _lugar_vazio(cena, i)), "")
+
+
+def lugares_fechados(cena: dict[str, Any]) -> frozenset[str]:
+    lugares = [str(lug["id"]) for lug in cena.get("lugares") or ()]
+    if len(lugares) < 2:
+        return frozenset()
+    return frozenset(lugares) - {o_lugar_aberto(cena)}
 
 
 def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = False) -> str:
@@ -3073,7 +3080,7 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
                    f'data-alvo="{lid}">{_ic("lampada")}</button>')
     vazio = _lugar_vazio(cena, str(lug["id"]))
     unica = len(cena.get("lugares") or ()) == 1
-    aberto = (unica or str(lug["id"]) not in (cena.get("fechados") or ())) and not vazio
+    aberto = (unica or str(lug["id"]) not in lugares_fechados(cena)) and not vazio
     cor = cor_do_adaptador(cena, str(lug["id"]))
     classes = ["lugar", f"cor-{cor}"]
     if len(pontes) > n_max_do_lugar(cena, str(lug["id"])):
@@ -5217,8 +5224,9 @@ def _destino_do_conectar(cena: dict[str, Any]) -> str:
     conhecidos = _os_que_o_bluez_conhece(cena)
     if not conhecidos:
         return ""
-    if cena.get("aberto") in {lug["id"] for lug in conhecidos}:
-        return str(cena["aberto"])
+    aberto = o_lugar_aberto(cena)
+    if aberto in {lug["id"] for lug in conhecidos}:
+        return aberto
     return str(cena.get("destino_da_central") or conhecidos[0]["id"])
 
 
@@ -5325,13 +5333,12 @@ def abrir_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     lugares = _CENA_NA_TELA.get("lugares") or ()
     if len(lugares) < 2:
         return {"armou": True}
-    if lid in _FECHADOS or _lugar_vazio(_CENA_NA_TELA, lid):
+    if lid in lugares_fechados(_CENA_NA_TELA) or _lugar_vazio(_CENA_NA_TELA, lid):
         _abrir_na_tela(lid)
         return {"armou": True}
-    _FECHADOS.add(lid)
+    _FECHADOS.update(str(lug["id"]) for lug in lugares)
     _CENA_NA_TELA["fechados"] = frozenset(_FECHADOS)
-    if str(_CENA_NA_TELA.get("aberto") or "") == lid:
-        _abrir_na_tela(None)
+    _abrir_na_tela(None)
     return {"armou": True}
 
 

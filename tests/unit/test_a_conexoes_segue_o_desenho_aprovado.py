@@ -105,8 +105,8 @@ SALA = r"""(function(){
 })()"""
 
 SETA = ("(function(){ var s = document.querySelectorAll('.radio .sala > .lugar .abre-lugar');"
-        f" s[0].click(); var um = {SALA}; s[0].click(); return JSON.stringify([JSON.parse(um),"
-        f" JSON.parse({SALA})]); }})()")
+        " var lidos = []; [1, 0, 0].forEach(function(i){ s[i].click();"
+        f" lidos.push(JSON.parse({SALA})); }}); return JSON.stringify(lidos); }})()")
 
 SECOES = r"""(function(){
   return JSON.stringify(['cx8-2', 'cx8-3'].map(function(id){
@@ -170,18 +170,20 @@ def test_sob_o_ponteiro_aparece_so_o_detalhe_da_fonte_apontada(lido):
     assert lido[9] == [True]
 
 
-def test_os_adaptadores_nascem_abertos_um_sobre_o_outro(lido):
+def test_os_adaptadores_nascem_em_sanfona_um_sobre_o_outro(lido):
     sala = lido[10]
     assert len(sala) > 1
-    assert all(c["aberto"] and c["grupo"] for c in sala), sala
+    assert [c["aberto"] for c in sala].count(True) == 1 and all(c["grupo"] for c in sala), sala
     for cima, baixo in itertools.pairwise(sala):
         assert baixo["topo"] >= cima["fundo"] and baixo["esq"] == cima["esq"], sala
 
 
-def test_a_seta_fecha_e_reabre_so_a_propria_caixa(lido):
-    fechou, reabriu = lido[11]
-    assert [c["aberto"] for c in fechou] == [False] + [True] * (len(fechou) - 1)
-    assert all(c["aberto"] for c in reabriu)
+def test_a_seta_abre_so_a_propria_caixa_e_fecha_as_outras(lido):
+    segunda, primeira, nenhuma = ([c["aberto"] for c in sala] for sala in lido[11])
+    n = len(segunda)
+    assert segunda == [False, True] + [False] * (n - 2), segunda
+    assert primeira == [True] + [False] * (n - 1), primeira
+    assert nenhuma == [False] * n, "a seta do aberto fecha a própria caixa"
 
 
 AVISO = r"""(function(){
