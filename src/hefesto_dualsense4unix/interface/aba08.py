@@ -579,12 +579,15 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
 """
 
 
+FOLGA_DO_LETREIRO_PX = 16
+
+
 CSS += f"""
   @keyframes lt-vez-2{{0%{{visibility:visible}}50%,100%{{visibility:hidden}}}}
   @keyframes lt-vez-3{{0%{{visibility:visible}}33.334%,100%{{visibility:hidden}}}}
   @keyframes lt-vez-4{{0%{{visibility:visible}}25%,100%{{visibility:hidden}}}}
   @media (prefers-reduced-motion:reduce){{
-    .lt-trilho{{display:grid;flex:1;min-width:0;padding:0 10px 0 16px;animation:none;will-change:auto}}
+    .lt-trilho{{display:grid;flex:1;min-width:0;padding:0 10px 0 {FOLGA_DO_LETREIRO_PX}px;animation:none;will-change:auto}}
     .lt-trilho > .cartao-dica{{grid-area:1/1;min-width:0}}
     .cartao-dica + .cartao-dica::before{{display:none}}
     .letreiro:not(.lt-n1) .lt-trilho > .cartao-dica{{visibility:hidden;
@@ -1954,6 +1957,38 @@ LEGENDA_DAS_FAIXAS = (
         for tipo, rotulo in _pacote08.LEGENDA_DAS_FAIXAS)
     + "</div>")
 
+SCRIPT_DO_LETREIRO = r"""
+  <script>
+  (function(){
+    'use strict';
+    if(window.__hefLetreiro) return;
+    window.__hefLetreiro = true;
+    var vistas = new WeakSet();
+    function volta(t){
+      return (t.getAnimations ? t.getAnimations() : []).filter(function(x){
+        return x.animationName === 'lt-corre'; })[0];
+    }
+    function acertar(t){
+      var l = t.closest('.letreiro'), c = t.querySelector('.cartao-dica'), a = volta(t);
+      if(!l || !c || !a || vistas.has(a) || a.currentTime === null || !t.offsetWidth) return;
+      vistas.add(a);
+      var caixa = l.getBoundingClientRect(), cartao = c.getBoundingClientRect();
+      if(cartao.right <= caixa.right) return;
+      var anda = cartao.left - caixa.left - FOLGA;
+      a.currentTime += anda * a.effect.getComputedTiming().duration / t.offsetWidth;
+    }
+    function todos(){
+      Array.prototype.forEach.call(document.querySelectorAll('.letreiro .lt-trilho'), acertar);
+    }
+    document.addEventListener('animationstart', function(ev){
+      if(ev.animationName === 'lt-corre') acertar(ev.target);
+    }, true);
+    requestAnimationFrame(todos);
+    window.addEventListener('load', todos);
+  })();
+  </script>
+""".replace("FOLGA", str(FOLGA_DO_LETREIRO_PX))
+
 SCRIPT_DAS_FAIXAS = r"""
   <script>
   (function(){
@@ -2819,6 +2854,7 @@ MIOLO = f'''{TABELA_DAS_CORES}
 {SPRITE_DOS_EXTERNOS}
 {SCRIPT_DA_SECAO_DO_RADIO}
 {SCRIPT_DAS_FAIXAS}
+{SCRIPT_DO_LETREIRO}
 '''
 
 
