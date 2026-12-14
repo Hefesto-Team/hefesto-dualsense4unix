@@ -106,15 +106,29 @@ SETA = ("(function(){ var s = document.querySelectorAll('.radio .sala > .lugar .
         f" s[0].click(); var um = {SALA}; s[0].click(); return JSON.stringify([JSON.parse(um),"
         f" JSON.parse({SALA})]); }})()")
 
+SECOES = r"""(function(){
+  return JSON.stringify(['cx8-2', 'cx8-3'].map(function(id){
+    var i = document.getElementById(id), c = i.closest('.quadro').querySelector(':scope > .quadro-corpo');
+    return {tipo: i.type, aberta: i.checked, altura: c.getBoundingClientRect().height};
+  }));
+})()"""
+
+SETAS = ("(function(){ var passos = [];"
+         " ['cx8-2', 'cx8-3'].forEach(function(id){"
+         " var seta = document.querySelector('label.quadro-titulo[for=\"' + id + '\"]');"
+         f" seta.click(); passos.push(JSON.parse({SECOES}));"
+         f" seta.click(); passos.push(JSON.parse({SECOES})); }});"
+         " return JSON.stringify(passos); })()")
 
 @pytest.fixture(scope="module")
 def lido() -> list:
     if not PAGINA.exists():
         pytest.skip("a 08 não foi gerada")
-    respostas = _no_webkit(PAGINA, VISTA, [ABRIR, POUSAR, ESTADO, REPINTAR, ESTADO, NO_VAO, GESTAO,
-                                         DIAGNOSTICO, SEM_MOUSE, SOB_A_FONTE, SALA, SETA])
+    respostas = _no_webkit(PAGINA, VISTA, [SECOES, ABRIR, POUSAR, ESTADO, REPINTAR, ESTADO, NO_VAO,
+                                         GESTAO, DIAGNOSTICO, SEM_MOUSE, SOB_A_FONTE, SALA, SETA,
+                                         SETAS])
     return [json.loads(r) if isinstance(r, str) and r.startswith(("{", "[")) else r
-            for r in respostas]
+            for r in [*respostas[1:], respostas[0]]]
 
 
 def test_os_culpados_voltam_depois_que_o_servico_repinta_as_faixas(lido):
@@ -166,3 +180,18 @@ def test_a_seta_fecha_e_reabre_so_a_propria_caixa(lido):
     fechou, reabriu = lido[11]
     assert [c["aberto"] for c in fechou] == [False] + [True] * (len(fechou) - 1)
     assert all(c["aberto"] for c in reabriu)
+
+
+def test_as_duas_secoes_nascem_abertas(lido):
+    nasceu = lido[-1]
+    assert [s["tipo"] for s in nasceu] == ["checkbox", "checkbox"], nasceu
+    assert all(s["aberta"] and s["altura"] > 0 for s in nasceu), nasceu
+
+
+def test_cada_seta_fecha_e_reabre_so_a_propria_secao(lido):
+    gestao_fechou, gestao_abriu, radio_fechou, radio_abriu = lido[12]
+    assert [s["aberta"] for s in gestao_fechou] == [False, True], gestao_fechou
+    assert [s["aberta"] for s in radio_fechou] == [True, False], radio_fechou
+    for aberta in (gestao_abriu, radio_abriu):
+        assert all(s["aberta"] and s["altura"] > 0 for s in aberta), aberta
+
