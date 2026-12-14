@@ -271,6 +271,16 @@ def esquecer_controles(
     esquecer_cmd(restaurar=restaurar, pasta=pasta, seco=seco)
 
 
+@app.command("limpar")
+def limpar(
+    seco: bool = typer.Option(False, "--seco", help="Mostra o que sairia, sem apagar nada."),
+) -> None:
+    """Mostra e apaga o que o produto baixou e não usa mais."""
+    from hefesto_dualsense4unix.cli.cmd_limpar import limpar_cmd
+
+    limpar_cmd(seco=seco)
+
+
 @app.command()
 def version() -> None:
     """Mostra a versão instalada."""
