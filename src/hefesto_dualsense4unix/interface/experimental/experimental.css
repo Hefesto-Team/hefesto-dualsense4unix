@@ -623,6 +623,7 @@
 #mod-janela .tm-paleta i { flex:1;border-radius:6px;background:var(--c);border:1px solid var(--border-forte);min-width:0 }
 #mod-janela .mj-cartoes { column-count:3;column-gap:8px;margin:4px 0 0 }
 #mod-janela .mj-cartao { break-inside:avoid;display:block;border:1px solid var(--border-sutil);border-radius:9px;background:var(--app-bg);padding:0 10px;margin:0 0 8px;transition:border-color .2s }
+#mod-janela .mj-cartoes:has(> .mj-cartao:nth-child(2):last-child) { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start }
 #mod-janela .mj-cartao:hover { border-color:var(--purple) }
 #mod-janela .mj-cartao .ky-linha { grid-template-columns:minmax(0,1fr) auto;min-height:32px;gap:8px }
 #mod-janela .mj-cartao .ky-ctrl .ext-sel { width:auto;min-width:118px;max-width:100% }
@@ -631,6 +632,7 @@
 #mod-janela .mj-ct-tit { display:flex;align-items:center;min-height:32px;font-size:12px;font-weight:600;color:var(--fg);border-bottom:1px solid var(--border-sutil) }
 #mod-janela .mj-ct-cabeca .ky-rot > span { font-size:12px;font-weight:600;color:var(--fg) }
 #mod-janela .mj-fileira { display:flex;flex-wrap:wrap;gap:6px 8px;margin:4px 0 8px }
+#mod-janela .mj-fileira:not(:has(> .mj-fc:nth-child(7))) { display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px }
 #mod-janela .mj-fc { display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 12px 0 10px;border:1px solid var(--border-forte);border-radius:999px;background:var(--app-bg);font-size:12px;color:var(--texto-mudo);cursor:pointer;white-space:nowrap }
 #mod-janela .mj-fc::before { content:"";width:8px;height:8px;border-radius:50%;background:var(--texto-mudo);flex:none }
 #mod-janela .mj-fc.on { color:var(--fg);border-color:rgba(80,250,123,.45);background:var(--sel-bg) }
@@ -661,6 +663,7 @@
 #mod-janela .mj-medidor { display:inline-block;flex:none;width:72px;height:6px;border-radius:3px;background:var(--panel);overflow:hidden }
 #mod-janela .mj-medidor i { display:block;height:100%;background:var(--cyan);border-radius:3px;transition:width .25s }
 #mod-janela .mj-trilha { display:inline-flex;align-items:flex-end;gap:1px;width:64px;height:16px;flex:none;margin-left:4px }
+#mod-janela .mj-fileira:not(:has(> .mj-fc:nth-child(7))) :is(.mj-fc,.mj-trilha) { min-width:0;flex-shrink:1 }
 #mod-janela .mj-trilha b { flex:1;min-height:2px;height:12%;border-radius:1px;background:var(--border-forte) }
 #mod-janela .mj-trilha b.chegou { background:var(--pink) }
 @media (prefers-reduced-motion:reduce) { #mod-janela .mj-medidor i { transition:none } }
