@@ -441,9 +441,9 @@ def _glifo_vazio(titulo: str, tam: int) -> str:
             f'aria-hidden="true"><title>{html.escape(titulo)}</title></svg>')
 
 
-def glifo(nome: str, ativo: bool = False, tam: int = 24) -> str:
+def glifo(nome: str, tam: int = 24) -> str:
     titulo = nome_do_glifo(nome)
-    arquivo = f"{nome}{'_active' if ativo else ''}.svg"
+    arquivo = f"{nome}.svg"
     arq = encontrar_glifo(arquivo)
     if arq is None:
         if arquivo not in GLIFOS_QUE_FALTARAM:
@@ -455,8 +455,6 @@ def glifo(nome: str, ativo: bool = False, tam: int = 24) -> str:
     x = re.sub(r'<!--.*?-->', '', x, flags=re.S)
     x = x.replace('stroke="#f8f8f2"', 'stroke="currentColor"')
     x = x.replace('fill="#f8f8f2"', 'fill="currentColor"')
-    x = x.replace('stroke="#bd93f9"', 'stroke="currentColor"')
-    x = x.replace('fill="#bd93f9"', 'fill="currentColor"')
     x = x.replace('<svg ', f'<svg class="gl" width="{tam}" height="{tam}" ', 1)
     x = re.sub(r'\s+width="32"\s+height="32"', '', x).strip()
     i = x.index(">", x.index("<svg "))

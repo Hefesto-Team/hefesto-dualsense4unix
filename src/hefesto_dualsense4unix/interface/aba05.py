@@ -341,7 +341,7 @@ def _linha_da_haptica(valor, ligado, vazio=False):
              f'data-campo="lado-h" data-hef-alvo="classe" '
              f'data-hef-quando="1" '
              f'title="Háptica por áudio — a vibração fina que o jogo envia como som.">'
-             f'{glifo("haptica", ativo=ligado, tam=18)}</button>')
+             f'{glifo("haptica", tam=18)}</button>')
     titulo = (f'A força da háptica por áudio neste controle — 0 a {TETO_DA_HAPTICA}%.'
               f' 50% é o jogo como ele mandou. Grava na hora, só para ele.')
     trilho = _trilho(valor, TETO_DA_HAPTICA, PASSO_DO_MOTOR, "barra-h", "haptica",
@@ -475,7 +475,7 @@ def _coluna(c, e=None, conectado=None):
                  f'data-campo="lado-{sigla}" data-hef-alvo="classe" '
                  f'data-hef-quando="1" '
                  f'title="{m["nome"]} — {m["nota"]}">'
-                 f'{glifo(m["glifo"], ativo=ligado, tam=18)}</button>')
+                 f'{glifo(m["glifo"], tam=18)}</button>')
         linhas.append(_barra_de_motor(valor, sigla, m, ligado, botao,
                                       vazio=not conectado))
 
