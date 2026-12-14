@@ -1709,7 +1709,7 @@ Quem escrever gesto de três dedos para este aparelho escreve código morto.
 **O QUE ISSO CUSTOU AO PRODUTO, e é a lição que fica:** até esta data o
 `TouchpadReader` lia `ABS_X`/`ABS_Y`/`BTN_TOUCH` — o caminho **single-touch**
 que o kernel emula para o contato principal —, e o segundo dedo morria ali.
-O daemon publicava um ponto, e a aba Controles desenhava um ponto. *O desenho
+O daemon publicava um ponto, e a tela desenhava um ponto. *O desenho
 não estava errado: ele era fiel a um payload pobre.* A cura foi ler os slots, e a cura tem uma regra dentro: **o caminho single-touch de um
 nó multitouch é um resumo, não o dado** — quem precisa dos dedos pede os
 slots.
