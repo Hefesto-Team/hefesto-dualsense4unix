@@ -466,6 +466,7 @@ main() {
 
     if [[ "${modo}" == "construir" && "${forcar}" -eq 0 ]] && ja_construido; then
         diga "já construído: ${ALVO} em ${SAIDA}, SHA256SUMS e ORIGEM.txt conferem — nada a fazer (--forcar reconstrói)"
+        "$(dirname "${BASH_SOURCE[0]}")/enxugar_a_obra.sh" "${OBRA}"
         exit 0
     fi
 
@@ -479,6 +480,7 @@ main() {
         unit_do_bluez
     fi
     entregar
+    "$(dirname "${BASH_SOURCE[0]}")/enxugar_a_obra.sh" "${OBRA}"
 }
 
 main "$@"
