@@ -22,7 +22,9 @@ rodar_um() {
 }
 if [ "${1:-}" = --lote ]; then rodar_um "$2"; exit; fi
 case "${1:-}" in -*) echo "uso: scripts/rodar-a-suite.sh [arquivo de teste...]" >&2; exit 2 ;; esac
-PASTA="$(mktemp -d /tmp/suite-XXXXXX)" || exit 2
+RAIZ_DO_TMP="${RAIZ_DO_TMP:-/tmp}"
+find "$RAIZ_DO_TMP" -maxdepth 1 -name 'suite-*' -user "${USER:-$(id -un)}" -mmin +1440 -exec rm -rf --one-file-system {} + 2> /dev/null
+PASTA="$(mktemp -d "$RAIZ_DO_TMP/suite-XXXXXX")" || exit 2
 
 calar_os_portais() {
   local servicos="$PASTA/dados/dbus-1/services" nome
