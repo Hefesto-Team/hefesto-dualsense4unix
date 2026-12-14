@@ -1698,6 +1698,7 @@ step "2/11" "preparando ambiente Python"
 
 _VENV_PYTHON="$(python_do_sistema)"
 
+_VENV_NASCEU=0
 if _motivo_da_venv="$(venv_doente "${VENV_DIR}" "${_VENV_PYTHON}" || venv_fora_do_sistema "${VENV_DIR}" "${_VENV_PYTHON}")"; then
     printf '      %s — recriando...\n' "${_motivo_da_venv}"
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
@@ -1710,8 +1711,10 @@ fi
 if [[ "${DRY_RUN:-0}" -eq 1 ]] && [[ ! -d "${VENV_DIR}" ]]; then
     "${_VENV_PYTHON}" -c 'import ensurepip' >/dev/null 2>&1 || run_pkg python-venv || true
     _faria "criar o venv em ${VENV_DIR} com ${_VENV_PYTHON} (--system-site-packages, para enxergar o PyGObject do sistema)"
+    _VENV_NASCEU=1
 elif [[ ! -d "${VENV_DIR}" ]]; then
     printf '      criando venv...\n'
+    _VENV_NASCEU=1
     if ! "${_VENV_PYTHON}" -m venv --system-site-packages "${VENV_DIR}" >/dev/null 2>&1; then
         printf '      módulo venv ausente — instalando pelo %s\n' "$(_familia_pacotes)"
         run_pkg python-venv || true
@@ -1826,6 +1829,15 @@ if [[ "${DRY_RUN:-0}" -eq 0 ]]; then
     if ! "${VENV_DIR}/bin/python" -m pip install --quiet --disable-pip-version-check \
             --upgrade pip packaging > "${_ESTADO_DO_INSTALL}/install-pip-atualizacao.log" 2>&1; then
         warn "não consegui atualizar o pip e o packaging da venv; sigo com os da venv (registro em ${_ESTADO_DO_INSTALL}/install-pip-atualizacao.log)"
+    fi
+fi
+
+if [[ "${_VENV_NASCEU}" -eq 1 && -r "${ROOT_DIR}/travas-python.txt" ]]; then
+    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+        _faria "instalar na venv nova as versões travadas de ${ROOT_DIR}/travas-python.txt"
+    elif ! instalar_as_travas "${VENV_DIR}/bin/pip" "${ROOT_DIR}/travas-python.txt" "${_VENV_NASCEU}" \
+            "${_ESTADO_DO_INSTALL}/install-pip-travas.log"; then
+        warn "as versões travadas não entraram (registro em ${_ESTADO_DO_INSTALL}/install-pip-travas.log); sigo com as mais novas que cabem nos pisos"
     fi
 fi
 
