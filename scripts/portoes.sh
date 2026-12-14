@@ -7,7 +7,7 @@ BIN="$(dirname "$PY")"
 LISTA=(
   "ruff|$BIN/ruff check src tests"
   "mypy|$BIN/mypy src/hefesto_dualsense4unix"
-  "shellcheck|shellcheck -S error install.sh uninstall.sh run.sh scripts/*.sh scripts/lib/*.sh"
+  "shellcheck|ls install.sh uninstall.sh run.sh scripts/*.sh scripts/lib/*.sh | xargs -n 1 shellcheck -S error"
   "versao|$PY scripts/check_version_consistency.py"
   "empacotamento|bash scripts/check_packaging_parity.sh"
   "contrato-ipc|$PY scripts/check_contrato_ipc.py"
