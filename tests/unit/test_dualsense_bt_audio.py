@@ -593,6 +593,39 @@ def test_o_filho_que_morre_sozinho_fica_no_diario_uma_vez_com_o_codigo(monkeypat
     src.parar()
 
 
+def test_o_filho_de_verdade_que_cai_antes_do_piso_e_colhido_e_renasce(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import subprocess
+    import sys
+
+    from structlog.testing import capture_logs
+
+    src, _runner, _lancar = _fonte(monkeypatch, tmp_path)
+    monkeypatch.setattr(src, "runner", lambda argv: "1\thef_teste\tPipeWire\ts16le 1ch 48000Hz\tIDLE")
+    filhos: list[subprocess.Popen[bytes]] = []
+
+    def lancar(argv: list[str]) -> subprocess.Popen[bytes]:
+        os.mkfifo(argv[2][: -len(".conf")] + ".fifo")
+        filhos.append(subprocess.Popen([sys.executable, "-c", "import sys; sys.exit(7)"]))
+        return filhos[-1]
+
+    src._lancar = lancar
+    assert src.iniciar() is True
+    pid = filhos[0].pid
+    estado = Path(f"/proc/{pid}/stat")
+    prazo = time.monotonic() + 5
+    while estado.exists() and estado.read_text().rsplit(")", 1)[1].split()[0] != "Z":
+        assert time.monotonic() < prazo, "o filho não saiu"
+        time.sleep(0.01)
+    with capture_logs() as linhas:
+        assert src.no_ar() is False, "o filho morto antes do piso de 5 s ficava como nó que ainda vai chegar"
+    assert not estado.exists(), "o filho morto ficou zumbi"
+    assert [(m["rc"], m["log_level"]) for m in linhas if m["event"] == "bt_mic_filho_morreu"] == [(7, "warning")]
+    assert src.renascer() is True
+    assert len(filhos) == 2 and src._processo is filhos[1]
+    src.parar()
+    assert filhos[1].poll() is not None
+
+
 def test_o_no_que_ainda_nao_apareceu_e_a_espera_nao_contam_como_sumico(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     relogio = [1000.0]
     monkeypatch.setattr(bt.time, "monotonic", lambda: relogio[0])
