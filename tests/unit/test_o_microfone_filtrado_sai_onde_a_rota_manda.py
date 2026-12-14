@@ -539,6 +539,37 @@ class TestOPadraoGravadoNoCruPassaAVoz:
         assert canal_do_microfone.acertar_o_padrao_da_voz() == []
         assert sv.escritas == [] and sv.ativa == WEBCAM
 
+    @pytest.mark.parametrize("quem", range(4))
+    def test_o_padrao_eleito_sozinho_nao_vira_escolha(
+            self, filtros: list[_Processo], servidor, quem: int) -> None:
+        uniq = MESA[quem]
+        _abrir(uniq)
+        sv = servidor(_cru(uniq), None, _nas_fontes(uniq))
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == []
+        assert sv.escritas == [] and sv.gravada is None
+
+    def test_a_escolha_gravada_em_outra_fonte_fica(
+            self, filtros: list[_Processo], servidor) -> None:
+        uniq = MESA[0]
+        _abrir(uniq)
+        sv = servidor(_cru(uniq), WEBCAM, [*_nas_fontes(uniq), WEBCAM])
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == []
+        assert sv.escritas == [] and sv.gravada == WEBCAM
+
+    def test_a_escolha_gravada_se_le_ao_vivo(self, servidor, monkeypatch) -> None:
+        from hefesto_dualsense4unix.integrations import eleicao_de_microfone as el
+
+        sv = servidor(WEBCAM, None, [WEBCAM])
+        real = sv.rodar
+
+        def com_metadata(argv: list[str]) -> tuple[int, str]:
+            if argv[0] == "pw-metadata":
+                return 0, "update: id:0 key:'default.configured.audio.source' value:'{ \"name\": \"fonte-x\" }'"
+            return real(argv)
+
+        monkeypatch.setattr(el, "_rodar", com_metadata)
+        assert el.fonte_gravada_agora() == "fonte-x"
+
     def test_padrao_no_cru_de_outro_controle_nao_vai_para_a_voz_deste(
             self, filtros: list[_Processo], servidor) -> None:
         _abrir(MESA[0])
@@ -685,19 +716,22 @@ class TestOExceptQueEngoleDizOQueEngoliu:
         achada = [x for x in linhas if x["event"] == "eleicao_mic_censo_de_usb_nao_montou"]
         assert achada and achada[0]["log_level"] == "warning" and achada[0]["exc_info"] is True
 
-    def test_a_leitura_do_padrao_que_falha_diz_e_a_outra_leitura_responde(self) -> None:
+    def test_a_leitura_da_escolha_gravada_que_falha_diz(
+            self, monkeypatch: pytest.MonkeyPatch) -> None:
         from structlog.testing import capture_logs
 
+        from hefesto_dualsense4unix.core import system_check
         from hefesto_dualsense4unix.integrations import eleicao_de_microfone as el
 
         def quebra() -> str | None:
-            raise OSError("pactl não responde")
+            raise OSError("o arquivo do WirePlumber não se lê")
 
+        monkeypatch.setattr(el, "_rodar", lambda _a: (127, ""))
+        monkeypatch.setattr(system_check, "fonte_configurada_do_wireplumber", quebra)
         with capture_logs() as linhas:
-            assert el._o_padrao_e("fonte-x", quebra, lambda: "fonte-x") is True
-            assert el._o_padrao_e("fonte-x", quebra, lambda: None) is False
+            assert el.fonte_gravada_agora() is None
         falhas = [x for x in linhas if x["event"] == "eleicao_mic_leitura_do_padrao_falhou"]
-        assert len(falhas) == 2 and all(x["log_level"] == "warning" for x in falhas)
+        assert len(falhas) == 1 and falhas[0]["log_level"] == "warning"
 
 
 class _WirePlumber:
