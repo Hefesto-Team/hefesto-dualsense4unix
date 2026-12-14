@@ -3016,7 +3016,8 @@ def _lugar_vazio(cena: dict[str, Any], lid: str) -> bool:
             and cena.get("destino_do_conectar") != lid)
 
 
-LINHAS_SEM_APERTO = 8
+LINHAS_SEM_APERTO = 9
+FILEIRAS_DO_MAPA_SEM_APERTO = 8
 LINHAS_NO_PRIMEIRO_APERTO = 12
 
 
@@ -3025,7 +3026,8 @@ def aperto_da_sala(cena: dict[str, Any]) -> str:
     fechados = {str(x) for x in cena.get("fechados") or ()}
     por = [0 if len(lugares) > 1 and str(lug["id"]) in fechados
            else len(_quem_mora_a_vista(cena, str(lug["id"]))) for lug in lugares]
-    if sum(1 + k for k in por) <= LINHAS_SEM_APERTO:
+    fileiras = sum(1 + (k if k <= LINHAS_NUMA_COLUNA else (k + 1) // 2) for k in por)
+    if sum(1 + k for k in por) <= LINHAS_SEM_APERTO and fileiras <= FILEIRAS_DO_MAPA_SEM_APERTO:
         return "0"
     return "1" if sum(1 + (k + 1) // 2 for k in por) <= LINHAS_NO_PRIMEIRO_APERTO else "2"
 
