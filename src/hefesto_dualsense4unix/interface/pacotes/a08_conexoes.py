@@ -950,6 +950,8 @@ def html_do_agora_das_extensoes(lidos: list[tuple[str, dict[str, Any]]]) -> str:
                 f'<span class="ext-nome">{html.escape(str(c.get("tipo") or c.get("id") or ""))}'
                 f"</span>{exp.estado_html(est)}{via}</div>")
         for a in exp.itens_do_estado(estado, "aparelhos"):
+            if jogador_do_cartao(a) is not None:
+                continue
             est = str(a.get("estado") or "ligado")
             cor = "acessorio" if est == "ligado" else exp.COR_DO_ESTADO.get(est, "mudo")
             linhas.append(
@@ -959,10 +961,29 @@ def html_do_agora_das_extensoes(lidos: list[tuple[str, dict[str, Any]]]) -> str:
     return "".join(linhas)
 
 
-def _html_do_agora_das_extensoes() -> str:
-    lidos = em_fundo.em_fundo("agora-das-extensoes", lambda: _ler_o_agora_das_extensoes(),
-                              VALIDADE_DO_AGORA_DAS_EXTENSOES_S)
-    return html_do_agora_das_extensoes(list(lidos or []))
+_CARTAO_DO_JOGADOR = re.compile(r"jogador-([1-9]\d*)")
+
+
+def jogador_do_cartao(aparelho: dict[str, Any]) -> int | None:
+    m = _CARTAO_DO_JOGADOR.fullmatch(str(aparelho.get("id") or ""))
+    return int(m.group(1)) if m else None
+
+
+def hapticas_por_jogador(lidos: list[tuple[str, dict[str, Any]]]) -> dict[int, bool]:
+    from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
+
+    saida: dict[int, bool] = {}
+    for _nome, estado in lidos:
+        for a in exp.itens_do_estado(estado, "aparelhos"):
+            jogador = jogador_do_cartao(a)
+            if jogador is not None:
+                saida[jogador] = saida.get(jogador, False) or exp.como_esta(a).ativo
+    return saida
+
+
+def _lidos_das_extensoes() -> list[tuple[str, dict[str, Any]]]:
+    return list(em_fundo.em_fundo("agora-das-extensoes", lambda: _ler_o_agora_das_extensoes(),
+                                  VALIDADE_DO_AGORA_DAS_EXTENSOES_S) or [])
 
 
 def _html_dos_externos(ctx: Contexto) -> str:
@@ -1249,6 +1270,8 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
 
     nomes = nome_do_jogador.nomes_dos_donos()
     colunas = {}
+    lidos = _lidos_das_extensoes()
+    hapticas = hapticas_por_jogador(lidos)
     comeco_da_gestao = time.perf_counter()
     for c in ctx.conectados:
         uniq = str(c.get("uniq") or "")
@@ -1256,7 +1279,8 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
         colunas[uniq] = {
             "via": (c.get("transport") or "").upper(),
             "bateria": _texto_da_bateria(c.get("battery_pct")),
-            "nome": selos_do_cartao(c, eu, st, declaracao) if eu else "",
+            "nome": (selos_do_cartao(c, eu, st, declaracao, haptica=hapticas.get(eu.get("jogador")))
+                     if eu else ""),
             "plastico": _hex_do_plastico(str(eu.get("cor") or "")),
             "desenho": colorway_do_controle(eu),
             "ponte": bool(c.get("uniq") in (st.get("pontes_confirmadas") or {})),
@@ -1280,7 +1304,7 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
         "dicas": _html_das_dicas(vivos, _CENA_NA_TELA),
         **_sala_na_tela(declaracao),
         "externos-lista": _html_dos_externos(ctx),
-        "extensoes-lista": _html_do_agora_das_extensoes(),
+        "extensoes-lista": html_do_agora_das_extensoes(lidos),
         "mic-escopo": escopo_do_botao_do_mic(st),
         **radio, **campos_do_teste(ctx), **campos_do_diagnostico(ctx),
         "alvo-aberto": _alvo_de_saida(ctx),
@@ -5941,6 +5965,8 @@ _TRACOS_DO_SELO = {
     ),
 }
 ICONES_DO_SELO = {nome: _SVG_DO_SELO.format(tracos) for nome, tracos in _TRACOS_DO_SELO.items()}
+TITULO_DA_HAPTICA = "Háptica"
+ICONES_DO_SELO[TITULO_DA_HAPTICA] = _SVG_DO_SELO.format('<use href="#rd-vibra"/>')
 MODO_NATIVO = "Nativo"
 TITULO_DO_MICROFONE = "Microfone"
 TITULO_DO_VISTO = "Visto como"
@@ -6017,7 +6043,7 @@ def fala_da_via(via: str) -> str:
 
 
 def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
-                    declaracao: Any, modo: str | None = None) -> str:
+                    declaracao: Any, modo: str | None = None, haptica: bool | None = None) -> str:
     via = str(c.get("transport") or eu.get("via") or "").upper()
     bateria = _texto_da_bateria(c.get("battery_pct"))
     lida = bool(bateria) and bateria != TRAVESSAO_DA_LINHA
@@ -6030,6 +6056,8 @@ def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
         ("bateria", lida, f"Bateria: {bateria}" if lida else "Bateria: sem leitura"),
         ("Mic", mic.texto == MIC_CHEGA, f"{mic.titulo}: {mic.texto[:1].lower()}{mic.texto[1:]}"),
         ("Som", som == SOM_LIGADO, f"{TITULO_DO_SOM}: {som[:1].lower()}{som[1:]}"),
+        *([(TITULO_DA_HAPTICA, haptica, f"{TITULO_DA_HAPTICA}: {'ligada' if haptica else 'desligada'}")]
+          if haptica is not None else []),
         (TITULO_DO_VISTO, visto.estado == CERTO_NO_DIAGNOSTICO, f"{visto.titulo}: {visto.texto}"),
     ]
     return html_dos_selos(selos)

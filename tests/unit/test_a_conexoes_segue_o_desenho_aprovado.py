@@ -412,3 +412,25 @@ def test_a_leitura_do_wifi_leva_as_vizinhas_para_a_cena(monkeypatch):
         "", 5180, 80, "pci:0000:03:00.0", vizinhas=((2412, 20), (2437, None)))])
     assert a08._ler_o_wifi()[0]["vizinhas"] == [{"mhz": 2412, "largura": 20},
                                                  {"mhz": 2437, "largura": None}]
+
+
+O_AGORA_DA_EXTENSAO = [("Modo imersão", {"conexoes": [], "aparelhos": [
+    {"id": "jogador-1", "nome": "Starlight Blue · BT", "ligado": True},
+    {"id": "jogador-2", "nome": "Nova Pink · USB", "ligado": False},
+    {"id": "aparelho-1", "nome": "Lâmpada de mentira", "ligado": True}]})]
+
+
+def test_o_controle_da_extensao_sai_da_faixa_e_vira_o_selo_da_haptica_no_cartao():
+    faixa = a08.html_do_agora_das_extensoes(O_AGORA_DA_EXTENSAO)
+    assert "Starlight Blue" not in faixa and "Nova Pink" not in faixa, \
+        "o controle não ganha faixa própria sob os cartões"
+    assert "Lâmpada de mentira" in faixa, "o aparelho que não é controle segue na faixa"
+    hapticas = a08.hapticas_por_jogador(O_AGORA_DA_EXTENSAO)
+    assert hapticas == {1: True, 2: False}
+    c, eu = {"transport": "bt", "battery_pct": 80}, {"jogador": 1}
+    selos = {n: a08.selos_do_cartao(c, eu, {}, None, haptica=hapticas.get(n)) for n in (1, 2, 3)}
+    assert re.search(r'<span class="gc-selo on"[^>]*data-dica="Háptica: ligada"><svg[^>]*>'
+                     r'<use href="#rd-vibra"/>', selos[1]), selos[1]
+    assert 'class="gc-selo" role="img" aria-label="Háptica: desligada"' in selos[2], selos[2]
+    assert "Háptica" not in selos[3], "sem extensão que diga, o cartão não ganha o selo"
+    assert re.search(r'data-dica="Pelo [^"]+"', selos[1]), "o transporte segue na fila de ícones"
