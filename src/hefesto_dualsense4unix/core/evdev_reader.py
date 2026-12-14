@@ -10,6 +10,7 @@ from typing import Any, ClassVar
 
 from hefesto_dualsense4unix.core import banco_do_udev
 from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
+from hefesto_dualsense4unix.core.demora_do_aperto import DEMORAS, chave_do_leitor
 from hefesto_dualsense4unix.core.numeros_da_sony import PIDS_DUALSENSE, VENDOR_SONY
 from hefesto_dualsense4unix.utils.espera import prontos_ou_acordado, prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -1248,9 +1249,11 @@ class EvdevReader(_EvdevReconnectLoop):
             and event.code == ecodes.SYN_REPORT
             and self._o_quadro_andou()
         ):
+            DEMORAS.chegou(chave_do_leitor(self), self._instante)
             _acordar_quem_entrega_ao_jogo()
         depois = self._snapshot.buttons_pressed
         if depois is not antes and depois != antes:
+            DEMORAS.chegou(chave_do_leitor(self), self._instante)
             _acordar_quem_entrega_ao_jogo()
 
     _CONTAGENS_QUE_ACORDAM: ClassVar[int] = 2

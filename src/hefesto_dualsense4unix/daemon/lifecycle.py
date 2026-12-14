@@ -3707,6 +3707,8 @@ class Daemon:
                 if self._mouse_device is not None and emu_active:
                     with passos.isolado("mouse"):
                         self._dispatch_mouse_emulation(state, emu_buttons)
+                        primario = _o_primario_da_demora(self)
+                        _dizer_as_demoras(lambda c, primario=primario: c == primario)
                 else:
                     from hefesto_dualsense4unix.daemon.subsystems.mouse import (
                         discard_touchpad_motion,
@@ -4584,8 +4586,26 @@ def _o_primario_agora(daemon: Any, estado: Any) -> tuple[Any, frozenset[str]]:
     return fresco, frozenset(snap.buttons_pressed)
 
 
+def _dizer_as_demoras(so: Callable[[str], bool] | None = None) -> None:
+    from hefesto_dualsense4unix.core.demora_do_aperto import DEMORAS
+    from hefesto_dualsense4unix.core.formas_do_endereco import mascarar_endereco
+
+    for linha in DEMORAS.entregue(so):
+        linha["controle"] = mascarar_endereco(linha["controle"]) or linha["controle"]
+        logger.info("aperto_ate_o_jogo_minuto", **linha)
+
+
+def _o_primario_da_demora(daemon: Any) -> str:
+    from hefesto_dualsense4unix.core.demora_do_aperto import chave_do_leitor
+
+    return chave_do_leitor(getattr(getattr(daemon, "controller", None), "_evdev", None))
+
+
 def _volta_do_aperto(daemon: Any) -> None:
     if time.monotonic() < getattr(daemon, "_input_ready_at", 0.0):
+        from hefesto_dualsense4unix.core.demora_do_aperto import DEMORAS
+
+        DEMORAS.descartar()
         return
     from hefesto_dualsense4unix.daemon.subsystems.coop import get_coop_manager
     from hefesto_dualsense4unix.daemon.subsystems.gamepad import dispatch_gamepad
@@ -4601,6 +4621,10 @@ def _volta_do_aperto(daemon: Any) -> None:
         ):
             estado, botoes = _o_primario_agora(daemon, estado)
             dispatch_gamepad(daemon, estado, botoes, manter=False)
+            _dizer_as_demoras()
+        else:
+            primario = _o_primario_da_demora(daemon)
+            _dizer_as_demoras(lambda c: c != primario)
 
 
 def _o_pad_do_jogo_volta_no_boot(daemon: Any, perfil_do_boot: str | None) -> bool:
