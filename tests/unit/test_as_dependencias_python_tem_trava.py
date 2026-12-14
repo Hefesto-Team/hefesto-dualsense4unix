@@ -143,3 +143,18 @@ def test_o_install_so_trava_a_venv_que_nasce(tmp_path: Path, venv: str, trava: b
     assert chamada == ""
     _, chamada = _instalar(tmp_path / "de-verdade", "0", venv)
     assert ("--no-deps -r" in chamada) is trava
+
+
+REGISTROS = RAIZ / "tests" / "fixtures" / "registro_do_pip"
+
+
+@pytest.mark.parametrize(("registro", "causa"), [
+    ("rede_nas_dependencias_de_construcao.txt", "rede"),
+    ("falta_o_compilador.txt", "compilacao"),
+    ("rede_que_volta_e_falta_o_compilador.txt", "compilacao"),
+    ("conflito.txt", "conflito"),
+])
+def test_a_causa_do_pip_e_a_do_registro(registro: str, causa: str) -> None:
+    roteiro = f'{_trecho("_pip_a_causa() {", "}", True)}\n_pip_a_causa "{REGISTROS / registro}"'
+    feito = subprocess.run(["bash", "-c", roteiro], check=True, timeout=30, capture_output=True, text=True)
+    assert feito.stdout.strip() == causa

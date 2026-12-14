@@ -1797,11 +1797,15 @@ _pip_a_causa() {
     local registro="$1"
     if grep -qiE 'ResolutionImpossible|conflicting dependencies|incompatible with' "${registro}" 2>/dev/null; then
         printf 'conflito\n'
-    elif grep -qiE 'fatal error:|Failed building wheel|Failed to build|\bgcc\b|g\+\+|cc1|Python\.h|cannot find -l|error: command' "${registro}" 2>/dev/null; then
+    elif grep -qiE 'fatal error:|\bgcc\b|g\+\+|\bcc1(plus)?\b|Python\.h|cannot find -l|error: command' "${registro}" 2>/dev/null; then
+        printf 'compilacao\n'
+    elif grep -qiE 'NameResolutionError|Failed to resolve .[^ ]+. \(|Temporary failure in name resolution|Falha temporária na resolução de nome|Name or service not known|Nome ou serviço desconhecido|Network is unreachable|A rede está fora de alcance|Failed to establish a new connection|Connection (refused|reset|timed out|aborted)|ConnectTimeout|ReadTimeout|Max retries exceeded' "${registro}" 2>/dev/null; then
+        printf 'rede\n'
+    elif grep -qiE 'Failed building wheel|Failed to build' "${registro}" 2>/dev/null; then
         printf 'compilacao\n'
     elif grep -qiE 'requires? a different python|Requires-Python' "${registro}" 2>/dev/null; then
         printf 'python\n'
-    elif grep -qiE 'Failed to establish a new connection|Temporary failure in name resolution|Name or service not known|Network is unreachable|Connection (refused|reset|timed out|aborted)|ConnectTimeout|ReadTimeout|Max retries exceeded|SSLError|No matching distribution|Could not find a version that satisfies' "${registro}" 2>/dev/null; then
+    elif grep -qiE 'SSLError|No matching distribution|Could not find a version that satisfies' "${registro}" 2>/dev/null; then
         printf 'rede\n'
     else
         printf 'outra\n'
