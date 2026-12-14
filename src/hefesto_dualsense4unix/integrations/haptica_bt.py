@@ -51,6 +51,19 @@ def frente_reamostrada(esquerdo: array[int], direito: array[int]) -> bytes:
     return saida.tobytes()
 
 
+JOELHO = 24000
+_TETO = 32767
+_RAZAO = (_TETO - JOELHO) / (2 * _TETO - JOELHO)
+
+
+def _com_joelho(soma: int) -> int:
+    modulo = -soma if soma < 0 else soma
+    if modulo <= JOELHO:
+        return soma
+    dobrado = min(JOELHO + round((modulo - JOELHO) * _RAZAO), _TETO)
+    return -dobrado if soma < 0 else dobrado
+
+
 def somar_com_saturacao(base: bytes, outro: bytes) -> bytes:
     if not outro or len(outro) != len(base):
         return base
@@ -64,7 +77,7 @@ def somar_com_saturacao(base: bytes, outro: bytes) -> bytes:
     for i, valor in enumerate(b):
         if valor:
             soma = a[i] + valor
-            a[i] = 32767 if soma > 32767 else (-32768 if soma < -32768 else soma)
+            a[i] = _com_joelho(soma)
     if sys.byteorder == "big":
         a.byteswap()
     return a.tobytes()
