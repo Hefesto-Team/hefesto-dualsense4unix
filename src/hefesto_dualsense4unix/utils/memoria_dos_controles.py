@@ -1377,7 +1377,9 @@ def _dizer_as_escolhas_de_camada(pasta: Path, manifesto: Manifesto, relato: Rela
                 for camada, registro in camadas.items():
                     if isinstance(registro, dict) and registro.get("escolha") == "manter":
                         relato.diz(f"você tinha mandado manter a camada {camada} em "
-                                   f"{prefixo}: devolva-a de novo pela aba Lançadores")
+                                   f"{prefixo}: devolva-a com `python3 -m "
+                                   "hefesto_dualsense4unix.integrations.camadas_vulkan "
+                                   "--devolver`")
 
 
 def raizes_do_root(env: dict[str, str] | None = None) -> Raizes:
