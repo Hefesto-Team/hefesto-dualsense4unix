@@ -1,0 +1,17 @@
+Looking in indexes: https://pypi.org/simple
+Obtaining file:///opt/hefesto-dualsense4unix
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'error'
+  error: subprocess-exited-with-error
+
+  × installing build dependencies did not run successfully.
+  │ exit code: 1
+  ╰─> [9 lines of output]
+      WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7f3acc1d5e10>: Failed to resolve 'pypi.org' ([Errno -3] Falha temporária na resolução de nome)")': /simple/hatchling/
+      WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7f3acc1d6f90>: Failed to resolve 'pypi.org' ([Errno -3] Falha temporária na resolução de nome)")': /simple/hatchling/
+      ERROR: Could not find a version that satisfies the requirement hatchling>=1.20 (from versions: none)
+      ERROR: No matching distribution found for hatchling>=1.20
+      [end of output]
+
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+ERROR: Failed to build 'file:///opt/hefesto-dualsense4unix' when installing build dependencies for file:///opt/hefesto-dualsense4unix

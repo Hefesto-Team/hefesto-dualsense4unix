@@ -1,0 +1,14 @@
+Collecting evdev>=1.6
+  Downloading evdev-1.9.2.tar.gz (33 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+Building wheels for collected packages: evdev
+  Building wheel for evdev (pyproject.toml): started
+  error: subprocess-exited-with-error
+      src/evdev/input.c:10:10: fatal error: Python.h: No such file or directory
+         10 | #include <Python.h>
+            |          ^~~~~~~~~~
+      compilation terminated.
+      error: command '/usr/bin/x86_64-linux-gnu-gcc' failed with exit code 1
+  ERROR: Failed building wheel for evdev
+ERROR: Failed to build installable wheels for some pyproject.toml based projects (evdev)
