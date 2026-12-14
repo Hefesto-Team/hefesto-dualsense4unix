@@ -912,6 +912,8 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
 
     _escritor_da_luz: _EscritorDaLuz | None = None
 
+    _ao_cair: Callable[[], None] | None = None
+
     def __init__(
         self, path: bytes, *, is_edge: bool, dispositivo: _DispositivoPorFd | None = None
     ) -> None:
@@ -1047,6 +1049,16 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             self._girar_a_volta()
         finally:
             self._sair_e_fechar_se_for_o_ultimo()
+            self._avisar_a_queda()
+
+    def _avisar_a_queda(self) -> None:
+        aviso = self._ao_cair
+        if aviso is None or self.connected or self._fechando or not self.ds_thread:
+            return
+        try:
+            aviso()
+        except Exception as exc:
+            logger.debug("aviso_da_queda_falhou", err=str(exc))
 
     def _girar_a_volta(self) -> None:
         sem_espera = False
@@ -1672,6 +1684,7 @@ class PyDualSenseController(IController):
         self._opening: set[str] = set()
         self._abrindo: dict[str, _Abertura] = {}
         self._ouvinte_das_aberturas: Callable[[], None] | None = None
+        self._ouvinte_das_quedas: Callable[[], None] | None = None
         self._falta_abrir = False
         self._falhas_da_abertura: dict[str, tuple[str, int]] = {}
         self._evdev = evdev_reader if evdev_reader is not None else EvdevReader()
@@ -2374,6 +2387,26 @@ class PyDualSenseController(IController):
     def ouvir_as_aberturas(self, ouvinte: Callable[[], None] | None) -> None:
         self._ouvinte_das_aberturas = ouvinte
 
+    def ouvir_as_quedas(self, ouvinte: Callable[[], None] | None) -> None:
+        self._ouvinte_das_quedas = ouvinte
+
+    def _avisar_a_queda(self) -> None:
+        ouvinte = self._ouvinte_das_quedas
+        if ouvinte is None:
+            return
+        try:
+            ouvinte()
+        except Exception as exc:
+            logger.debug("ouvinte_das_quedas_falhou", err=str(exc))
+
+    def _ligar_o_aviso_da_queda(self, handle: Any) -> None:
+        with contextlib.suppress(AttributeError):
+            handle._ao_cair = self._avisar_a_queda
+        if getattr(handle, "connected", True) is False and not getattr(
+            handle, "_fechando", False
+        ):
+            self._avisar_a_queda()
+
     def falta_abrir_alguem(self) -> bool:
         return self._falta_abrir
 
@@ -2529,6 +2562,7 @@ class PyDualSenseController(IController):
             if dup is not None:
                 _fechar_ou_dizer(dup)
                 continue
+            self._ligar_o_aviso_da_queda(handle)
             _tocar_o_sino_do_mic()
             if antigo is not None:
                 trocados[key] = self._detect_transport(antigo)

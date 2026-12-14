@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import errno
 import socket
 import threading
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -16,6 +19,8 @@ from hefesto_dualsense4unix.core import backend_pydualsense as bp
 from hefesto_dualsense4unix.core import evdev_reader
 from hefesto_dualsense4unix.core import relogio_da_conexao as rel
 from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController
+from hefesto_dualsense4unix.core.events import EventBus
+from hefesto_dualsense4unix.daemon import connection as conn
 
 MESAS = {
     "um-cabo": ("usb",),
@@ -206,3 +211,134 @@ def test_o_fecho_e_o_no_que_saiu_ficam_calados(
 
     assert saiu.connected is False
     assert diario.eventos("report_thread_saiu") == []
+
+
+def test_a_leitura_que_tropeca_avisa_a_queda_uma_vez_e_o_fecho_nao(
+    monkeypatch: pytest.MonkeyPatch, no_do_disco: tuple[bytes, socket.socket, int],
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(bp, "logger", _Diario())
+    caminho, _kernel, fd = no_do_disco
+    quedas: list[str] = []
+    h = _handle(caminho, _NoQueTropeca(fd))
+    h._ao_cair = lambda: quedas.append("tropeço")
+
+    _girar(h).join(timeout=5.0)
+
+    assert h.connected is False
+    assert quedas == ["tropeço"]
+
+    nosso, do_kernel = socket.socketpair()
+    fechado = _handle(str(tmp_path / "hidraw9").encode(), bp._DispositivoPorFd(nosso.detach()))
+    fechado._ao_cair = lambda: quedas.append("fecho")
+    montar = fechado.prepareReport
+
+    def fechar_no_meio_da_volta() -> Any:
+        fechado._baixar_o_sinal()
+        return montar()
+
+    fechado.prepareReport = fechar_no_meio_da_volta  # type: ignore[method-assign]
+    _girar(fechado).join(timeout=5.0)
+    fechado.close()
+    do_kernel.close()
+
+    assert quedas == ["tropeço"]
+
+
+@pytest.mark.parametrize("mesa", sorted(MESAS))
+def test_todo_handle_da_mesa_avisa_a_queda_ao_controlador(mesa: str) -> None:
+    ctl, _abertos = _mesa(MESAS[mesa])
+    quedas: list[int] = []
+    ctl.ouvir_as_quedas(lambda: quedas.append(1))
+    ctl.connect()
+
+    for n, handle in enumerate(sorted(ctl._handles.values(), key=lambda h: h._pinned_path)):
+        handle.connected = False
+        handle._ao_cair()
+        assert len(quedas) == n + 1
+
+
+def test_o_handle_que_ja_chega_morto_avisa_a_queda_na_hora() -> None:
+    ctl, _abertos = _mesa(MESAS["quatro-misturados"])
+    quedas: list[int] = []
+    ctl.ouvir_as_quedas(lambda: quedas.append(1))
+    abrir = ctl._open_one
+
+    def abrir_morto(path: bytes, *, is_edge: bool) -> Any:
+        handle = abrir(path, is_edge=is_edge)
+        if path.endswith(b"hidraw2"):
+            handle.connected = False
+        return handle
+
+    ctl._open_one = abrir_morto  # type: ignore[method-assign]
+    ctl.connect()
+
+    assert quedas == [1]
+
+
+class _MesaDeQuatro:
+    def __init__(self) -> None:
+        self.connects: list[float] = []
+        self.primary_uniq = None
+        self.ouvinte: Any = None
+
+    def connect(self) -> None:
+        self.connects.append(time.monotonic())
+
+    def is_connected(self) -> bool:
+        return True
+
+    def get_transport(self) -> str:
+        return "usb"
+
+    def ouvir_as_quedas(self, ouvinte: Any) -> None:
+        self.ouvinte = ouvinte
+
+
+PRAZO_DA_VOLTA_DEPOIS_DA_QUEDA_S = 1.0
+
+
+def test_com_os_outros_de_pe_a_queda_de_um_acorda_a_volta_na_hora() -> None:
+    async def _ensaio() -> float:
+        mesa = _MesaDeQuatro()
+        fios = ThreadPoolExecutor(2)
+        parar = asyncio.Event()
+
+        async def _bloqueante(funcao: Any, *args: Any) -> Any:
+            return await asyncio.get_running_loop().run_in_executor(fios, funcao, *args)
+
+        daemon = SimpleNamespace(
+            controller=mesa,
+            bus=EventBus(),
+            store=None,
+            _stop_event=parar,
+            _is_stopping=parar.is_set,
+            _run_blocking=_bloqueante,
+            _arm_input_grace=lambda: None,
+            is_native_mode=lambda: False,
+            _tasks=[],
+        )
+        watch = SimpleNamespace(poll=lambda: False)
+        tarefa = asyncio.create_task(conn.reconnect_loop(daemon, input_watch=watch))  # type: ignore[arg-type]
+        try:
+            fim = time.monotonic() + 5.0
+            while mesa.ouvinte is None or not mesa.connects:
+                assert time.monotonic() < fim, "a volta não armou o ouvido das quedas"
+                await asyncio.sleep(0.01)
+            await asyncio.sleep(0.3)
+            antes = len(mesa.connects)
+            comeco = time.monotonic()
+            await asyncio.to_thread(mesa.ouvinte)
+            while len(mesa.connects) == antes and time.monotonic() - comeco < 3.0:
+                await asyncio.sleep(0.01)
+            return time.monotonic() - comeco
+        finally:
+            parar.set()
+            tarefa.cancel()
+            await asyncio.gather(tarefa, return_exceptions=True)
+            fios.shutdown(wait=False)
+
+    gasto = asyncio.run(_ensaio())
+    assert gasto < PRAZO_DA_VOLTA_DEPOIS_DA_QUEDA_S, (
+        f"a leitura de um controle caiu com os outros de pé e a volta levou {gasto:.2f} s"
+    )
