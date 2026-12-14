@@ -85,6 +85,7 @@ CANAIS = (CANAL_GATILHO, CANAL_LUZ, CANAL_HAPTICA, CANAL_SOM)
 CANAL_MOTORES = "motores"
 
 CANAIS_DE_ESTADO = frozenset({CANAL_GATILHO, CANAL_LUZ})
+CANAIS_DA_VIBRACAO = frozenset({CANAL_HAPTICA, CANAL_MOTORES})
 
 _CARIMBO_DO_CANAL: dict[str, str] = {
     CANAL_GATILHO: "trigger",
@@ -492,6 +493,7 @@ class TatoVivo:
         self.queda: Any = None
         self.cena = IntensidadeDaCena()
         self.radio_cede: Callable[[str], bool] = _o_radio_nunca_cede
+        self.haptica_do_jogo: Callable[[str], bool] = _o_radio_nunca_cede
         self.provas: dict[str, float] = {}
         self.acordar: Callable[[], object] | None = None
 
@@ -506,6 +508,13 @@ class TatoVivo:
             return bool(self.radio_cede(uniq))
         except Exception:
             logger.debug("tato_vivo_radio_cede_ilegivel", exc_info=True)
+            return False
+
+    def o_jogo_manda_a_haptica(self, uniq: str) -> bool:
+        try:
+            return bool(self.haptica_do_jogo(uniq))
+        except Exception:
+            logger.debug("tato_vivo_haptica_do_jogo_ilegivel", exc_info=True)
             return False
 
     def anotar(self, evento: Evento) -> None:
@@ -568,6 +577,12 @@ class TatoVivo:
                     self.contadores["recusas_do_radio"] = (
                         self.contadores.get("recusas_do_radio", 0) + len(cedem))
                     pedem = [a for a in pedem if a not in cedem]
+            if pedem and evento.tipo == TIPO_SOM and self.o_jogo_manda_a_haptica(evento.uniq):
+                do_jogo = [a for a in pedem if a.canal in CANAIS_DA_VIBRACAO]
+                if do_jogo:
+                    self.contadores["recusas_da_haptica_do_jogo"] = (
+                        self.contadores.get("recusas_da_haptica_do_jogo", 0) + len(do_jogo))
+                    pedem = [a for a in pedem if a not in do_jogo]
             if not pedem:
                 continue
             livres = [a for a in pedem if decidir(a.canal, estado)]
@@ -3035,6 +3050,15 @@ def fator_da_cena(daemon: Any) -> float:
     return 1.0 if motor is None else motor.cena.fator(estilo_ativo(daemon))
 
 
+def haptica_do_jogo_do(daemon: Any) -> Callable[[str], bool]:
+    def haptica_do_jogo(uniq: str) -> bool:
+        manda = getattr(getattr(daemon, "_alto_falante_subsystem", None),
+                        "o_jogo_manda_a_haptica", None)
+        return callable(manda) and bool(manda(uniq))
+
+    return haptica_do_jogo
+
+
 def radio_cede_do(daemon: Any) -> Callable[[str], bool]:
     def radio_cede(uniq: str) -> bool:
         alto_falante = getattr(daemon, "_alto_falante_subsystem", None)
@@ -4417,7 +4441,7 @@ class Passo:
                 self.motor.escolhas.get(norm_mac(uniq) or ""), estilo_ativo(self.daemon))
             if forma != formas_de_haptica.SOM_NO_CORPO or estado is None:
                 continue
-            motivo = _o_que_cala_o_corpo(uniq, estado)
+            motivo = self._o_que_cala_o_corpo(uniq, estado)
             if motivo is None and not _o_modo_cala_o_motor(estado):
                 donos.append(uniq)
             elif motivo is not None:
@@ -4449,6 +4473,11 @@ class Passo:
             self._cair_pelo_motor(uniq, parte, self._entregar(
                 levar, uniq, parte, com_sinal, FONTE_DO_SOM_NO_CORPO), com_sinal)
 
+    def _o_que_cala_o_corpo(self, uniq: str, estado: EstadoDoCanal) -> str | None:
+        if self.motor.o_jogo_manda_a_haptica(uniq) and not _o_modo_cala_o_motor(estado):
+            return RECUSA_JOGO_NO_ENDPOINT
+        return _o_que_cala_o_corpo(uniq, estado)
+
     def _corpo_pedido(
         self, uniqs: Sequence[str], estado_de: Callable[[str], EstadoDoCanal | None],
         donos: Sequence[str],
@@ -4459,7 +4488,7 @@ class Passo:
             estado = estado_de(uniq)
             if pedido is None or pedido.som_no_corpo <= 0.0 or estado is None:
                 continue
-            motivo = _o_que_cala_o_corpo(uniq, estado)
+            motivo = self._o_que_cala_o_corpo(uniq, estado)
             if motivo is not None:
                 self._recusar(uniq, motivo)
             elif not _o_modo_cala_o_motor(estado):
@@ -4521,6 +4550,9 @@ class Passo:
         for c in controles:
             if formas_de_haptica.forma_que_vale(
                     self.motor.escolhas.get(norm_mac(c.uniq) or ""), estilo) is None:
+                continue
+            if self.motor.o_jogo_manda_a_haptica(c.uniq):
+                self.fonte_do_som.esquecer(c.uniq)
                 continue
             estado = estado_de(c.uniq)
             calado_aqui = self.fonte_do_som.ver(
@@ -4892,6 +4924,7 @@ def start_tato_vivo(daemon: DaemonProtocol) -> None:
 
     motor = TatoVivo(atuadores_de_producao(daemon))
     motor.radio_cede = radio_cede_do(daemon)
+    motor.haptica_do_jogo = haptica_do_jogo_do(daemon)
     ligar_a_fonte_de_fora(daemon, motor.de_fora)
     try:
         motor.volta = volta_de_producao(daemon)
