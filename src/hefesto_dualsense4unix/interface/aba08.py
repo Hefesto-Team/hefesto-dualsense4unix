@@ -225,6 +225,7 @@ rotulo = _pacote08.rotulo_do_controle
 CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{padding-bottom:11px}
   .quadro:has(> input.abre:checked) .quadro-topo{padding-bottom:5px}
   .quadro:has(> input.abre:checked) > .quadro-corpo{padding-top:4px}
+  .quadro:has(> #cx8-2) > .quadro-corpo{padding-bottom:8px}
 
   .renomeia{border-bottom:1px dashed var(--linha);cursor:text}
   .renomeia:hover{border-bottom-color:var(--cyan)}
@@ -252,7 +253,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .lado-d{padding-left:16px;border-left:1px solid var(--border-sutil)}
   .pilha{display:flex;flex-direction:column;gap:8px}
 
-  .dicas{margin-bottom:12px}
+  .dicas{margin-bottom:8px}
   .letreiro{position:relative;display:flex;align-items:center;min-height:46px;box-sizing:border-box;
         overflow:hidden;border:1px solid var(--orange);border-radius:9px;
         background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
@@ -373,7 +374,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .btn.apagado{cursor:help}
   .ferramentas .btn.apagado{opacity:.45}
 """ + f"  .gc-item {CSS_DA_BARRA_DE_LUZ}\n" + """  .ferramentas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;
-               margin:10px 0 0}
+               margin:8px 0 0}
 
   .gc-cabeca{border-bottom:0}
   .gc .gi{flex:none;width:15px;height:15px;color:var(--texto-suave)}
