@@ -92,7 +92,7 @@ def _processo(proc: Path, pid: int, *, cwd: Path | None = None, args: tuple[str,
         (pasta / "cwd").symlink_to(cwd)
 
 
-@pytest.mark.parametrize("como", ["cwd", "construtor"])
+@pytest.mark.parametrize("como", ["cwd", "citada", "construtor"])
 def test_a_obra_que_uma_compilacao_usa_fica_e_o_comando_diz(
         lar: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], como: str) -> None:
     obra = next(b for b in tabela.BAIXADOS if b.raiz == "cache" and b.sobra and b.caminho.endswith("-obra"))
@@ -103,9 +103,12 @@ def test_a_obra_que_uma_compilacao_usa_fica_e_o_comando_diz(
                  if b.raiz == "cache" and b.sobra and Path(b.baixa[0]).name != Path(obra.baixa[0]).name)
     outra.mkdir(parents=True)
     proc = tmp_path / "proc"
-    _processo(proc, 1, args=("/sbin/init",))
+    _processo(proc, 1, cwd=tmp_path, args=("ls", f"{outra.resolve()}-vizinha"))
     if como == "cwd":
         _processo(proc, 4242, cwd=alvo.resolve() / "build", args=("ninja",))
+    elif como == "citada":
+        _processo(proc, 4242, cwd=tmp_path, args=("meson", "setup", f"--prefix={alvo.resolve()}/destino"))
+        _processo(proc, 4243, cwd=tmp_path, args=("tar", "-xf", "x.tar", "-C", str(alvo.resolve())))
     else:
         _processo(proc, 4242, args=("bash", obra.baixa[0], "--revisao", "3"))
     cmd_limpar.limpar_cmd(seco=False)
