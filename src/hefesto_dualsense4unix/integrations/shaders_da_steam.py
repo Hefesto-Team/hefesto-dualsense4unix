@@ -168,10 +168,18 @@ def devolver(home: Path | None = None) -> str:
         return NADA
     if antes and (recusa := _steam_gate()):
         return recusa
+    presos: dict[str, str | None] = {}
+    motivos = []
     for nome, valor in antes.items():
-        texto = ler_de_terceiro(nome).texto
-        if texto is not None and _valor(texto) == "1":
-            escrever_de_terceiro(nome, _com_o_valor(texto, valor), familia=FAMILIA)
+        lido = ler_de_terceiro(nome)
+        if lido.ilegivel:
+            presos[nome] = valor
+            motivos.append(lido.motivo)
+        elif lido.texto is not None and _valor(lido.texto) == "1":
+            escrever_de_terceiro(nome, _com_o_valor(lido.texto, valor), familia=FAMILIA)
+    if presos:
+        estado_path(home).write_text(json.dumps(presos), encoding="utf-8")
+        raise OSError("; ".join(motivos))
     estado_path(home).unlink(missing_ok=True)
     return DEVOLVIDO
 
