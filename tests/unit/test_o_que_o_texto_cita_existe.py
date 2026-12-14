@@ -118,7 +118,7 @@ def test_a_citacao_de_teste_que_saiu_e_acusada(tmp_path):
     assert _citacoes_mortas(tmp_path, ["docs/nota.txt"]) == ["docs/nota.txt: tests/unit/test_que_saiu.py"]
 
 
-COMANDO_CITADO = re.compile(r"`hefesto ([a-z-]+)(?: ([a-z-]+))?`")
+COMANDO_CITADO = re.compile(r"`hefesto ([a-z-]+)(?: ([a-z-]+))?(?: [^`]*)?`")
 
 
 def _comandos_ausentes(descricoes, app):
@@ -137,5 +137,6 @@ def test_o_comando_citado_na_memoria_dos_controles_existe():
 
     descricoes = [(chave, descricao) for chave, (_, descricao) in CLASSIFICACAO.items()]
     assert _comandos_ausentes(descricoes, app) == []
-    assert _comandos_ausentes([("x.flag", "ligado por `hefesto plugin ligar`")], app) == [
-        "x.flag: hefesto plugin ligar"]
+    assert _comandos_ausentes([("x.flag", "ligado por `hefesto plugin ligar`"),
+                               ("y.flag", "e por `hefesto plugin ligar --tudo`")], app) == [
+        "x.flag: hefesto plugin ligar", "y.flag: hefesto plugin ligar"]
