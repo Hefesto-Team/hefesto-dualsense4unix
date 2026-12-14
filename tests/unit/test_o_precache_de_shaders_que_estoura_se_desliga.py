@@ -100,3 +100,11 @@ def test_a_escrita_que_falha_tenta_de_novo_na_proxima(lar, monkeypatch):
         with pytest.raises(OSError, match="disco cheio"):
             sds.aplicar(home)
     assert sds.aplicar(home) == sds.DESLIGADO
+
+
+def test_a_instalacao_nao_desliga_o_precache_sozinha():
+    raiz = Path(__file__).resolve().parents[2]
+    unit = (raiz / "assets/hefesto-steam-input-guard.service").read_text(encoding="utf-8")
+    instalador = (raiz / "install.sh").read_text(encoding="utf-8")
+    assert "__SHADERS_DA_STEAM__" not in unit
+    assert "__SHADERS_DA_STEAM__" not in instalador
