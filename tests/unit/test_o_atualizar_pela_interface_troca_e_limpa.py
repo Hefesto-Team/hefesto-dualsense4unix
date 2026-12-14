@@ -720,3 +720,31 @@ def test_a_sem_marca_reprovada_na_ficha_nao_se_extrai_a_cada_passada_e_a_marcada
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
     assert set(mapa.values()) == {NOVA}
     assert MEIO not in _tarballs(cache), "o pacote da reprovada ficou no cache"
+
+
+@pytest.mark.parametrize("caminho", ["linha de comando", "botão da tela"])
+def test_preso_na_marcada_sem_anterior_e_de_cache_vazio_baixa_a_sem_marca_e_troca(
+        steam: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        caminho: str) -> None:
+    import argparse
+
+    cache, compat = steam["cache"], steam["compat"]
+    _preso_na_marcada_sem_anterior(steam, tmp_path)
+    for pacote in cache.glob("*.tar.gz"):
+        pacote.unlink()
+    registro = pp._ler_registro(cache)
+    assert registro["name"] == NOVA and not registro.get("anterior")
+    assert _tarballs(cache) == [] and sorted(p.name for p in compat.iterdir()) == [NOVA]
+    if caminho == "linha de comando":
+        monkeypatch.setattr(pp, "baixar_a_ultima_do_ge", functools.partial(
+            pp.baixar_a_ultima_do_ge, baixar=lambda url, destino: destino.write_bytes(
+                steam["rede"].ler(url))))
+        args = argparse.Namespace(conf=None, cache_dir=cache, compat_dir=compat, offline=False)
+        assert pp._cmd_atualizar(args) == 0
+    else:
+        assert pa.versoes_do_proton(True).tem_nova(), "a tela não oferece sair da marcada"
+        assert _rodar(_so_o_proton(), ["proton"]) == 0, at.ler_o_andamento()
+    assert sorted(p.name for p in compat.iterdir()) == [MEIO], "ficou preso na marcada"
+    mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
+    assert set(mapa.values()) == {MEIO}
+    assert _tarballs(cache) == [MEIO]
