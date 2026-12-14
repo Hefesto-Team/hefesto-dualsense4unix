@@ -720,7 +720,7 @@ saem com a sprint de cada uma.
 
 Desde 08/12/2026 (D-3011-UM-PERFIL-POR-JOGO-TAMBEM-NO-EMULADOR), todo jogo que o leitor ou o `lancador.jogos`
 entrega ganha o seu perfil, e a identidade dele é `jogo:<id da extensão>:<chave>`, nunca a classe da janela. A
-regra do perfil é uma só, na semeadura e no «Criar» da aba Lançadores (`profiles/loader.regra_do_jogo`):
+regra do perfil é uma só, na semeadura e no «Criar» da aba Experimental (`profiles/loader.regra_do_jogo`):
 
 - a janela que é só do jogo (`janela`, ou o `steam_app_<N>` do jogo pelo Proton) é a regra inteira;
 - no emulador, a regra é a janela do emulador E o título do jogo entre limites de palavra. A janela do
@@ -856,7 +856,7 @@ do fixador:
 O ambiente traz `HEFESTO_PROTON_NOME` (o nome da versão, `GE-Proton11-7-x86_64`), `HEFESTO_PROTON_PINO` (a pasta
 dele, quando está instalado na Steam) e `HEFESTO_PROTON_TARBALL` (o tarball conferido, no cache). O fixador
 imprime `{"fixados": N, "fora": [{"nome": …, "porque": …}]}`: `fixados` conta as escolhas reescritas, e cada
-item de `fora` é um jogo que ele não fixou, que a aba Lançadores mostra no cartão do lançador com o porquê.
+item de `fora` é um jogo que ele não fixou, que a aba Experimental mostra no cartão do lançador com o porquê.
 O `porque` é um texto curto ou uma das razões que o Hefesto já sabe dizer: `pelo_wine`, `ainda_nao`, `ilegivel`,
 `sem_o_pino` e `aberto`. Com uma delas, o item sem `nome` vale para o lançador inteiro.
 Sem fixador, os jogos que o leitor diz noutro Proton aparecem ali como fora do Proton fixado.
@@ -866,7 +866,7 @@ Sem fixador, os jogos que o leitor diz noutro Proton aparecem ali como fora do P
 O lançador de fábrica (`mods/de_fabrica/<id>`) pode trazer o `fixador.py` ao lado do manifesto. Ele vem no pacote, e o
 Hefesto o roda sem a caixa e sem o «sim». Dois campos do bloco `lancador` só valem ali:
 
-- `cartao`: `false` deixa o lançador sem cartão na aba Lançadores; o que ele não fixou sai na linha «Outros», com o
+- `cartao`: `false` deixa o lançador sem cartão na aba Experimental; o que ele não fixou sai na linha «Outros», com o
   `rotulo`;
 - `proton_em` (exigido com o `fixador`): quais das `fontes` são pastas em que o lançador procura o Proton. As outras
   `fontes` dizem se ele tem jogo aqui, e sem nenhuma delas no disco o fixador não roda.

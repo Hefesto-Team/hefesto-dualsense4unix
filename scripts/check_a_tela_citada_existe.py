@@ -67,7 +67,7 @@ def achados(raiz: Path, nomes: list[str]) -> list[str]:
 
 
 def do_repositorio(raiz: Path) -> list[str]:
-    saida = subprocess.run(["git", "ls-files", "README.md", "docs/usage", "src"], cwd=raiz,
+    saida = subprocess.run(["git", "ls-files", "README.md", "docs/usage", "docs/protocol", "src"], cwd=raiz,
                            capture_output=True, text=True, check=True)
     return [nome for nome in saida.stdout.splitlines() if nome.endswith((".md", ".py"))]
 
