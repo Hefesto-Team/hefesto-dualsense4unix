@@ -29,15 +29,21 @@ def _pacote(raiz: Path, nome: str, corpo: str = "") -> None:
 
 
 def _linha(html: str, frente: str) -> list[str]:
-    linha = re.search(rf'<tr data-frente="{frente}">(.*?)</tr>', html)
+    linha = re.search(rf'<div class="fr" data-frente="{frente}">.*?<span class="mono">(.*?)</span>', html)
     assert linha, html
-    return re.findall(r'<td class="n">(\d+)</td>', linha.group(1))
+    return re.findall(r"<b>(\d+)</b>", linha.group(1))
 
 
-def _total(html: str, secao: str) -> str:
-    total = re.search(rf'<section id="{secao}">.*?<p class="total">([\d.]+) ', html)
+def _total(html: str, numero: str) -> str:
+    total = re.search(rf'<b data-total="{numero}"[^>]*>(?:<span data-abertas>)?([\d.]+)<', html)
     assert total, html
     return total.group(1)
+
+
+def _area(html: str, area: str) -> str:
+    linha = re.search(rf'<div class="ar" data-area="{area}">.*?<span class="mono">([\d.]+)</span>', html)
+    assert linha, html
+    return linha.group(1)
 
 
 def test_a_sprint_a_mais_muda_a_contagem_e_o_pacote_a_mais_aparece_no_mapa(tmp_path: Path) -> None:
@@ -52,9 +58,14 @@ def test_a_sprint_a_mais_muda_a_contagem_e_o_pacote_a_mais_aparece_no_mapa(tmp_p
     _pacote(tmp_path, "daemon", "from hefesto_dualsense4unix.core import x\n")
 
     antes = painel.gerar(tmp_path, saida, frentes)
-    assert _linha(antes, "som") == ["1", "0", "1"]
-    assert 'data-de="daemon" data-para="core"' in antes
-    assert 'data-pacote="mentira"' not in antes
+    mapa_antes = painel.gerar_mapa(tmp_path, saida)
+    assert _linha(antes, "som") == ["1", "1", "0"]
+    assert 'href="painel-mapa.html"' in antes
+    assert 'data-de="daemon" data-para="core"' in mapa_antes
+    assert 'data-pacote="mentira"' not in mapa_antes
+    tokens = (RAIZ / "src/hefesto_dualsense4unix/interface/topo.html").read_text(encoding="utf-8")
+    fundo = re.search(r"--app-bg:\s*([^;]+);", tokens)
+    assert fundo and f"--app-bg:{fundo.group(1)};" in antes.replace(" ", "")
 
     _sprint(tmp_path, "QUATRO-01", "aberta")
     _sprint(tmp_path, "CINCO-01", "espera-teste-no-aparelho")
@@ -63,19 +74,21 @@ def test_a_sprint_a_mais_muda_a_contagem_e_o_pacote_a_mais_aparece_no_mapa(tmp_p
     _pacote(tmp_path, "mentira", "from ..daemon import y\n")
 
     depois = painel.gerar(tmp_path, saida, frentes)
-    assert _linha(depois, "som") == ["2", "1", "1"]
-    assert "<b data-abertas>3</b>" in depois
-    assert "O título de QUATRO-01" in depois
-    assert 'data-pacote="mentira"' in depois
-    assert 'data-de="mentira" data-para="daemon"' in depois
+    mapa_depois = painel.gerar_mapa(tmp_path, saida)
+    assert _linha(depois, "som") == ["1", "2", "1"]
+    assert _total(depois, "sprints") == "3"
+    assert "1 em outros estados · 1 feitas" in depois
+    assert 'data-pacote="mentira"' in mapa_depois
+    assert 'data-de="mentira" data-para="daemon"' in mapa_depois
 
 
 def test_sem_a_pasta_das_sprints_a_secao_some_sem_erro(tmp_path: Path) -> None:
     painel = _painel()
     _pacote(tmp_path, "core")
     html = painel.gerar(tmp_path, tmp_path / "painel.html")
-    assert 'id="sprints"' not in html
-    assert 'id="mapa"' in html
+    assert 'id="sp"' not in html and 'data-total="sprints"' not in html
+    assert 'href="painel-mapa.html"' in html
+    assert painel.gerar_mapa(tmp_path / "vazia", tmp_path / "painel.html") is None
     _sprint(tmp_path, "UM-01", "aberta")
     assert _linha(painel.gerar(tmp_path, tmp_path / "painel.html"), "aberta") == ["1"]
 
@@ -94,7 +107,7 @@ def test_os_portoes_a_suite_o_tamanho_e_os_documentos_saem_da_fonte(tmp_path: Pa
 
     antes = painel.gerar(tmp_path, saida)
     assert [_total(antes, s) for s in ("portoes", "suite", "tamanho")] == ["1", "1", "1"]
-    assert "<td>core</td><td class='n'>1</td>" in antes
+    assert _area(antes, "core") == "1"
     assert 'href="../.github/CONTRIBUTING.md"' in antes
 
     portoes.write_text("echo 'um|true'\necho 'dois|false'\n", encoding="utf-8")
@@ -105,5 +118,5 @@ def test_os_portoes_a_suite_o_tamanho_e_os_documentos_saem_da_fonte(tmp_path: Pa
 
     depois = painel.gerar(tmp_path, saida)
     assert [_total(depois, s) for s in ("portoes", "suite", "tamanho")] == ["2", "2", "3"]
-    assert "<td>dois</td><td><code>false</code></td>" in depois
-    assert "<td>o resto</td><td class='n'>2</td>" in depois
+    assert '<span class="chip">dois</span>' in depois
+    assert _area(depois, "o resto") == "2"

@@ -177,133 +177,189 @@ def svg_do_mapa(pacotes: list[str], setas: Counter[tuple[str, str]]) -> str:
     return "".join(partes) + "</svg>"
 
 
-def barra(feitas: int, total: int) -> str:
-    pct = round(100 * feitas / total) if total else 0
-    return f'<div class="barra" title="{pct}%"><span style="width:{pct}%"></span></div>'
+INTERFACE = Path(__file__).resolve().parent.parent / "src" / PACOTE / "interface"
 
 
-def secao(ident: str, titulo: str, fonte: str, corpo: str) -> str:
-    return (f'<section id="{ident}"><h2>{e(titulo)}</h2><p class="fonte">Lido de {fonte}</p>{corpo}</section>')
+def tokens_do_topo() -> str:
+    topo = INTERFACE / "topo.html"
+    achado = re.search(r":root\s*\{(.*?)\}", topo.read_text(encoding="utf-8"), re.S) if topo.is_file() else None
+    return achado.group(1).strip() if achado else ""
 
 
-def secao_sprints(raiz: Path, frentes_tsv: Path | None) -> str:
+def fontes() -> str:
+    pasta = INTERFACE / "assets/fontes"
+    return "".join(f"@font-face{{font-family:'{nome}';src:url('{(pasta / arq).as_uri()}') format('truetype')}}"
+                   for nome, arq in (("Space Grotesk", "SpaceGrotesk-wght.ttf"), ("JetBrains Mono", "JetBrainsMono-wght.ttf"))
+                   if (pasta / arq).is_file())
+
+
+def barra(*partes: tuple[int, str], total: int) -> str:
+    fatias = "".join(f'<i class="{c}" style="width:{100 * n / total:.1f}%"></i>' for n, c in partes if total and n)
+    return f'<div class="barra">{fatias}</div>'
+
+
+def numero(ident: str, rotulo: str, valor: str, cor: str, nota: str) -> str:
+    return (f'<div class="quadro num" id="n-{ident}"><span>{e(rotulo)}</span>'
+            f'<b data-total="{ident}" style="color:var(--{cor})">{valor}</b><small>{nota}</small></div>')
+
+
+def quadro(ident: str, titulo: str, nota: str, corpo: str) -> str:
+    return f'<section class="quadro {ident}" id="{ident}"><h2>{e(titulo)}<small>{nota}</small></h2>{corpo}</section>'
+
+
+def dados_das_sprints(raiz: Path, frentes_tsv: Path | None) -> tuple[str, str]:
     sprints = ler_sprints(raiz)
     if sprints is None:
-        return ""
+        return "", ""
     frentes = ler_frentes(frentes_tsv)
     grupos = agrupar(sprints, frentes)
     por_frente = bool(frentes) or any(s["frente"] for s in sprints)
+    abertas = sum(s["estado"] == "aberta" for s in sprints)
+    feitas = sum(s["estado"] in FEITAS for s in sprints)
     linhas = []
     for nome, lista in grupos:
-        feitas = sum(s["estado"] in FEITAS for s in lista)
-        em_aberto = sum(s["estado"] == "aberta" for s in lista)
+        f = sum(s["estado"] in FEITAS for s in lista)
+        a = sum(s["estado"] == "aberta" for s in lista)
+        o = len(lista) - a - f
         if por_frente:
-            linhas.append(f'<tr data-frente="{e(nome)}"><td>{e(nome)}</td><td class="n">{em_aberto}</td>'
-                          f'<td class="n">{len(lista) - em_aberto - feitas}</td>'
-                          f'<td class="n">{feitas}</td><td>{barra(feitas, len(lista))}</td></tr>')
+            linhas.append(f'<div class="fr" data-frente="{e(nome)}"><span>{e(nome.capitalize())}</span>'
+                          f'{barra((f, "feita"), (a, "aberta"), (o, "outra"), total=len(lista))}'
+                          f'<span class="mono"><b>{f}</b> · <b>{a}</b> · <b>{o}</b></span></div>')
         else:
-            linhas.append(f'<tr data-frente="{e(nome)}"><td>{e(nome)}</td><td class="n">{len(lista)}</td>'
-                          f'<td>{barra(len(lista), len(sprints))}</td></tr>')
-    cabeca = ("<tr><th>Frente</th><th>Abertas</th><th>Outros estados</th><th>Feitas</th><th>Progresso</th></tr>" if por_frente
-              else "<tr><th>Estado</th><th>Sprints</th><th>Parte do total</th></tr>")
-    abertas = [s for s in sprints if s["estado"] == "aberta"]
-    itens = "".join(f'<li><code>{e(s["id"])}</code> {e(s["titulo"])}</li>' for s in abertas)
-    fonte = "<code>docs/process/sprints/*.md</code>" + (f" e <code>{e(frentes_tsv.name)}</code>"
-                                                         if frentes and frentes_tsv else "")
-    corpo = (f'<p class="total">{len(sprints)} sprints, <b data-abertas>{len(abertas)}</b> abertas</p>'
-             f"<table>{cabeca}{''.join(linhas)}</table>"
-             f'<details><summary>As abertas ({len(abertas)})</summary><ul class="abertas">{itens}</ul></details>')
-    return secao("sprints", "Sprints", fonte, corpo)
+            linhas.append(f'<div class="fr" data-frente="{e(nome)}"><span>{e(nome.capitalize())}</span>'
+                          f'{barra((len(lista), "aberta"), total=len(sprints))}<span class="mono"><b>{len(lista)}</b></span></div>')
+    legenda = ('<div class="leg"><span><i class="feita"></i>Feitas</span><span><i class="aberta"></i>Abertas</span>'
+               '<span><i class="outra"></i>Outros estados</span></div>' if por_frente else "")
+    nota = "feitas · abertas · outros" if por_frente else "por estado"
+    num = numero("sprints", "Sprints abertas", f"<span data-abertas>{abertas}</span>", "orange",
+                 f"{len(sprints) - abertas - feitas} em outros estados · {feitas} feitas")
+    return num, quadro("sp", "Sprints por frente" if por_frente else "Sprints por estado", nota, legenda + "".join(linhas))
 
 
-def secao_portoes(raiz: Path) -> str:
+def dados_dos_portoes(raiz: Path) -> tuple[str, str]:
     saida = rodar(raiz, "bash", "scripts/portoes.sh", "--listar") if (raiz / "scripts/portoes.sh").is_file() else None
     if saida is None:
-        return ""
-    itens = [ln.partition("|") for ln in saida.splitlines() if "|" in ln]
-    corpo = (f'<p class="total">{len(itens)} portões</p><table><tr><th>Portão</th><th>Comando</th></tr>'
-             + "".join(f"<tr><td>{e(i)}</td><td><code>{e(c)}</code></td></tr>" for i, _, c in itens) + "</table>")
-    return secao("portoes", "Portões", "<code>bash scripts/portoes.sh --listar</code>", corpo)
+        return "", ""
+    nomes = [ln.partition("|")[0] for ln in saida.splitlines() if "|" in ln]
+    chips = "".join(f'<span class="chip">{e(n)}</span>' for n in nomes)
+    return (numero("portoes", "Portões", str(len(nomes)), "green", "do <span class='mono'>portoes.sh</span>"),
+            quadro("po", "Portões", str(len(nomes)), f'<div class="wrap">{chips}</div>'))
 
 
-def secao_suite(raiz: Path) -> str:
+def dados_da_suite(raiz: Path) -> str:
     pastas = contar_testes(raiz)
     if not pastas:
         return ""
-    maior = max(pastas.values())
-    corpo = (f'<p class="total">{sum(pastas.values())} arquivos de teste</p><table>'
-             + "".join(f"<tr><td><code>{e(p)}</code></td><td class='n'>{n}</td><td>{barra(n, maior)}</td></tr>"
-                       for p, n in sorted(pastas.items())) + "</table>")
-    return secao("suite", "Suíte", "<code>tests/**/test_*.py</code>", corpo)
+    pasta, maior = pastas.most_common(1)[0]
+    return numero("suite", "Arquivos de teste", mil(sum(pastas.values())), "cyan", f"{mil(maior)} em {e(pasta)}")
 
 
-def secao_tamanho(raiz: Path) -> str:
+def dados_do_tamanho(raiz: Path) -> tuple[str, str]:
     contas = linhas_por_area(raiz, areas_do_contributing(raiz))
     if not contas:
-        return ""
+        return "", ""
     maior = max(contas.values())
-    corpo = (f'<p class="total">{mil(sum(contas.values()))} linhas de Python em <code>src/{PACOTE}</code></p><table>'
-             + "".join(f"<tr><td>{e(a)}</td><td class='n'>{mil(n)}</td><td>{barra(n, maior)}</td></tr>"
-                       for a, n in contas.most_common()) + "</table>")
-    return secao("tamanho", "Tamanho do código", "<code>src/**/*.py</code>, nas áreas de <code>.github/CONTRIBUTING.md</code>",
-                 corpo)
+    linhas = [f'<div class="ar" data-area="{e(a)}"><span>{e(a)}</span>{barra((n, "tamanho"), total=maior)}'
+              f'<span class="mono">{mil(n)}</span></div>' for a, n in contas.most_common()]
+    meio = (len(linhas) + 1) // 2
+    corpo = f'<div class="cols"><div>{"".join(linhas[:meio])}</div><div>{"".join(linhas[meio:])}</div></div>'
+    return (numero("tamanho", "Linhas de código", mil(sum(contas.values())), "purple", f"em {len(contas)} áreas"),
+            quadro("ta", "Tamanho do código", "linhas por área", corpo))
 
 
-def secao_commits(raiz: Path) -> str:
-    saida = rodar(raiz, "git", "log", "-15", "--date=short", "--format=%h%x09%ad%x09%s")
+def dados_dos_commits(raiz: Path) -> tuple[str, str]:
+    saida = rodar(raiz, "git", "log", "-15", "--format=%h%x09%s")
     if not saida:
-        return ""
+        return "", ""
     ramo = (rodar(raiz, "git", "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
-    linhas = [ln.split("\t", 2) for ln in saida.splitlines() if ln.count("\t") >= 2]
-    corpo = "<table>" + "".join(f"<tr><td><code>{e(h)}</code></td><td>{e(d)}</td><td>{e(s)}</td></tr>"
-                                for h, d, s in linhas) + "</table>"
-    return secao("commits", f"Últimos commits ({ramo})", "<code>git log -15</code>", corpo)
+    linhas = [ln.split("\t", 1) for ln in saida.splitlines() if "\t" in ln]
+    corpo = "".join(f'<div class="cm"><span class="mono">{e(h)}</span><span title="{e(s)}">{e(s)}</span></div>'
+                    for h, s in linhas)
+    return f"{e(ramo)} {e(linhas[0][0])}" if linhas else "", quadro("co", "Últimos commits", e(ramo), corpo)
 
 
-def secao_mapa(raiz: Path) -> str:
-    pacotes, setas = mapa_de_imports(raiz)
-    if not pacotes:
-        return ""
-    corpo = (f'<p class="total">{len(pacotes)} pacotes, {len(setas)} ligações; a seta vai de quem importa a quem é '
-             f'importado; clique num pacote para ver só as ligações dele</p><p class="pacotes">'
-             + "".join(f'<button class="caixa" data-pacote="{e(p)}">{e(p)}</button>' for p in pacotes)
-             + f'</p><div class="mapa">{svg_do_mapa(pacotes, setas)}</div>')
-    return secao("mapa", "Quem importa quem", f"<code>src/{PACOTE}/*/</code>, pelo <code>ast</code>", corpo)
+def titulo_do_documento(arq: Path) -> str:
+    return next((ln[2:].replace("`", "").strip() for ln in arq.read_text(encoding="utf-8").splitlines()
+                 if ln.startswith("# ")), arq.stem)
 
 
-def secao_links(raiz: Path, saida: Path) -> str:
-    alvos = [raiz / ".github/CONTRIBUTING.md", *sorted((raiz / "docs/protocol").glob("*.md"))]
-    itens = "".join(f'<li><a href="{e(os.path.relpath(a, saida.parent))}">{e(a.relative_to(raiz))}</a></li>'
-                    for a in alvos if a.is_file())
-    if not itens:
-        return ""
-    return secao("documentos", "Documentos", "<code>.github/</code> e <code>docs/protocol/</code>",
-                 f'<ul class="docs">{itens}</ul>')
+def dados_dos_documentos(raiz: Path, saida: Path) -> tuple[str, str]:
+    contrib = raiz / ".github/CONTRIBUTING.md"
+    alvos = [a for a in (contrib, *sorted((raiz / "docs/protocol").glob("*.md"))) if a.is_file()]
+    if not alvos:
+        return "", ""
+    links = "".join(f'<a class="btn" href="{e(os.path.relpath(a, saida.parent))}" title="{e(titulo_do_documento(a))}">'
+                    f"{e(a.stem)}</a>" for a in alvos)
+    topo = (f'<a class="btn" href="{e(os.path.relpath(contrib, saida.parent))}">Como contribuir</a>'
+            if contrib.is_file() else "")
+    return topo, quadro("do", "Documentos", str(len(alvos)), f'<div class="wrap">{links}</div>')
+
+
+def nome_do_mapa(saida: Path) -> Path:
+    return saida.with_name(f"{saida.stem}-mapa.html")
+
+
+def pagina(titulo: str, cabeca: str, corpo: str, css: str, js: str = "") -> str:
+    return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" '
+            f'content="width=device-width,initial-scale=1"><title>{e(titulo)}</title>'
+            f"<style>{fontes()}:root{{{tokens_do_topo()}}}{CSS}{css}</style></head>"
+            f"<body><header>{cabeca}</header>{corpo}{f'<script>{js}</script>' if js else ''}</body></html>\n")
 
 
 CSS = """
-:root{color-scheme:light dark;--fundo:#f7f7f4;--cartao:#fff;--texto:#1f2328;--fraco:#5c6370;--linha:#d8dbe0;
---cor:#2f6fb5;--cor2:#2a9d8f;--trilho:#e6e8eb}
-@media (prefers-color-scheme:dark){:root{--fundo:#16181c;--cartao:#1f2228;--texto:#e6e6e6;--fraco:#9aa1ab;
---linha:#343842;--cor:#6aa6e8;--cor2:#4fc1b3;--trilho:#2c3038}}
-*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--fundo);color:var(--texto)}
-header{padding:20px 28px;border-bottom:1px solid var(--linha)}h1{margin:0;font-size:22px}
-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}nav a{color:var(--cor);text-decoration:none;font-size:14px}
-main{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:18px;padding:20px 28px}
-section{background:var(--cartao);border:1px solid var(--linha);border-radius:10px;padding:16px 18px}
-section#mapa,section#sprints{grid-column:1/-1}h2{margin:0 0 4px;font-size:17px}
-.fonte,.hora{color:var(--fraco);font-size:13px;margin:0 0 10px}.total{font-weight:600}
-table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;border-bottom:1px solid var(--linha);text-align:left;
-vertical-align:top}.n{text-align:right;font-variant-numeric:tabular-nums}
-.barra{background:var(--trilho);border-radius:4px;height:10px;min-width:120px}
-.barra span{display:block;height:100%;border-radius:4px;background:var(--cor2)}
-code{font-size:13px}a{color:var(--cor)}.mapa svg{width:100%;max-width:760px;display:block;margin:auto}
-.caixa rect{fill:var(--cartao);stroke:var(--cor);stroke-width:1.5}.caixa text{fill:var(--texto);font-size:12px;
-text-anchor:middle}.seta{stroke:var(--fraco);opacity:.55}.ponta{fill:var(--fraco)}
-.caixa{cursor:pointer}button.caixa{font:inherit;font-size:13px;margin:0 6px 6px 0;padding:3px 10px;
-border:1px solid var(--cor);border-radius:6px;background:var(--cartao);color:var(--texto)}
-.caixa.escolhida rect,button.caixa.escolhida{fill:var(--cor);background:var(--cor);color:var(--cartao)}
-.caixa.escolhida text{fill:var(--cartao)}.foco .seta{opacity:.08}.foco .seta.ativa{opacity:1;stroke:var(--cor)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--app-bg);color:var(--fg);font:13px/1.35 'Space Grotesk',system-ui,sans-serif;
+display:flex;flex-direction:column}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+header{display:flex;align-items:center;gap:16px;padding:14px 22px 10px;border-bottom:1px solid var(--border-sutil)}
+header h1{margin:0;font-size:22px;color:var(--pink);font-weight:700}header h1 b{color:var(--fg)}
+header .sub{color:var(--texto-mudo);font-size:12px}header .links{margin-left:auto;display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;height:26px;padding:0 11px;border:1px solid var(--border-forte);
+border-radius:6px;color:var(--fg);font-size:12px;text-decoration:none;background:transparent;white-space:nowrap;
+transition:border-color .15s,color .15s}.btn:hover{border-color:var(--cyan);color:var(--cyan)}
+.quadro{background:var(--panel);border:1px solid var(--border-sutil);border-radius:10px;padding:12px 14px;
+min-width:0;min-height:0;overflow:hidden}
+.quadro h2{margin:0 0 8px;font-size:13.5px;color:var(--purple);font-weight:600;display:flex;align-items:center;gap:8px}
+.quadro h2 small{margin-left:auto;color:var(--texto-mudo);font-weight:400;font-size:11px}
+.barra{height:8px;border-radius:4px;background:var(--fundo-da-pagina);overflow:hidden;display:flex}
+.barra i{display:block;height:100%}
+.feita{background:var(--green)}.aberta{background:var(--orange)}.outra{background:var(--yellow);opacity:.7}
+.tamanho{background:var(--cyan)}
+"""
+
+CSS_DO_PAINEL = """
+main{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:14px 22px}
+.num{display:flex;flex-direction:column;gap:2px}.num span{color:var(--texto-mudo);font-size:12px}
+.num b{font-size:28px;font-weight:700}.num b span{color:inherit;font-size:inherit}
+.num small{color:var(--texto-suave);font-size:11.5px}
+.sp{grid-column:1/3}.co{grid-column:3/5}.ta{grid-column:1/3}.po{grid-column:3/4}.do{grid-column:4/5}
+.fr,.ar{display:grid;grid-template-columns:110px minmax(0,1fr) 92px;align-items:center;gap:10px;padding:4px 0}
+.fr .mono,.ar .mono{text-align:right;font-size:11.5px;color:var(--texto-suave)}.fr .mono b{font-weight:400}
+.ar{grid-template-columns:90px minmax(0,1fr) 60px;padding:2px 0}.ta .cols{display:grid;grid-template-columns:1fr 1fr;
+column-gap:24px}
+.leg{display:flex;gap:14px;font-size:11.5px;color:var(--texto-mudo);margin-bottom:4px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.wrap{display:flex;flex-wrap:wrap;gap:6px}.do .btn{height:22px;padding:0 8px;font-size:11px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border:1px solid var(--border-forte);
+border-radius:11px;font-size:11.5px;color:var(--texto-suave)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green)}
+.cm{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;padding:4px 0;border-bottom:1px solid var(--border-sutil);
+font-size:12px}.cm .mono{color:var(--cyan);font-size:11px}
+.cm span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--texto-suave)}
+"""
+
+CSS_DO_MAPA = """
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:14px 22px}
+.pacotes{display:flex;flex-wrap:wrap;gap:6px}.mapa{flex:1;min-height:0}
+.mapa svg{height:100%;width:100%;display:block}
+.caixa rect{fill:var(--panel);stroke:var(--purple);stroke-width:1.5}.caixa text{fill:var(--fg);font-size:12px;
+text-anchor:middle;font-family:'JetBrains Mono',ui-monospace,monospace}
+.seta{stroke:var(--texto-mudo);opacity:.55;transition:opacity .15s}.ponta{fill:var(--texto-mudo)}
+.caixa{cursor:pointer}button.caixa{font:inherit;font-size:12px;height:26px;padding:0 11px;border:1px solid var(--border-forte);
+border-radius:6px;background:transparent;color:var(--fg);transition:border-color .15s,background .15s}
+.caixa.escolhida rect{fill:var(--purple)}button.caixa.escolhida{background:var(--sel-bg);border-color:var(--purple)}
+.caixa.escolhida text{fill:var(--app-bg)}.foco .seta{opacity:.08}.foco .seta.ativa{opacity:1;stroke:var(--cyan)}
 """
 
 JS = """
@@ -315,27 +371,47 @@ document.querySelectorAll('.caixa').forEach(function(b){b.classList.toggle('esco
 """
 
 
+def gerar_mapa(raiz: Path, saida: Path) -> str | None:
+    pacotes, setas = mapa_de_imports(raiz)
+    if not pacotes:
+        return None
+    cabeca = (f'<h1>Hefesto <b>Quem importa quem</b></h1><span class="sub">{len(pacotes)} pacotes · {len(setas)} ligações'
+              f'</span><div class="links"><a class="btn" href="{e(saida.name)}">Painel</a></div>')
+    corpo = ('<main><div class="pacotes">'
+             + "".join(f'<button class="caixa" data-pacote="{e(p)}">{e(p)}</button>' for p in pacotes)
+             + f'</div><div class="mapa">{svg_do_mapa(pacotes, setas)}</div></main>')
+    return pagina("Quem importa quem no Hefesto", cabeca, corpo, CSS_DO_MAPA, JS)
+
+
 def gerar(raiz: Path, saida: Path, frentes_tsv: Path | None = None, agora: datetime | None = None) -> str:
     hora = (agora or datetime.now()).strftime("%d/%m/%Y %H:%M")
-    secoes = [s for s in (secao_sprints(raiz, frentes_tsv), secao_portoes(raiz), secao_suite(raiz),
-                          secao_tamanho(raiz), secao_commits(raiz), secao_mapa(raiz), secao_links(raiz, saida)) if s]
-    ancoras = re.findall(r'<section id="([^"]+)"><h2>([^<]+)</h2>', "".join(secoes))
-    nav = "".join(f'<a href="#{m}">{t}</a>' for m, t in ancoras)
-    return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" '
-            f'content="width=device-width,initial-scale=1"><title>Painel do Hefesto</title><style>{CSS}</style></head>'
-            f'<body><header><h1>Painel do Hefesto</h1><p class="hora">Gerado em {hora}, de <code>{e(raiz.name)}</code>'
-            f'</p><nav>{nav}</nav></header><main>{"".join(secoes)}</main><script>{JS}</script></body></html>\n')
+    n_sprints, q_sprints = dados_das_sprints(raiz, frentes_tsv)
+    n_portoes, q_portoes = dados_dos_portoes(raiz)
+    n_tamanho, q_tamanho = dados_do_tamanho(raiz)
+    onde, q_commits = dados_dos_commits(raiz)
+    contribuir, q_documentos = dados_dos_documentos(raiz, saida)
+    mapa = (f'<a class="btn" href="{e(nome_do_mapa(saida).name)}">Mapa de quem importa quem</a>'
+            if mapa_de_imports(raiz)[0] else "")
+    cabeca = (f'<h1>Hefesto <b>Painel</b></h1><span class="sub">Gerado em {hora}{f" · {onde}" if onde else ""}</span>'
+              f'<div class="links">{mapa}{contribuir}</div>')
+    corpo = "".join((n_sprints, n_portoes, dados_da_suite(raiz), n_tamanho, q_sprints, q_commits, q_tamanho, q_portoes,
+                     q_documentos))
+    return pagina("Painel do Hefesto", cabeca, f"<main>{corpo}</main>", CSS_DO_PAINEL)
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="Gera o painel do projeto num HTML só, lido das fontes na hora.")
+    p = argparse.ArgumentParser(description="Gera o painel do projeto e o mapa de quem importa quem, lidos das fontes na hora.")
     p.add_argument("--saida", required=True, type=Path)
     p.add_argument("--frentes", type=Path, help="TSV: a frente na primeira coluna e o ID da sprint numa das outras")
     p.add_argument("--raiz", type=Path, default=Path(__file__).resolve().parent.parent)
     args = p.parse_args()
     saida = args.saida.resolve()
+    raiz = args.raiz.resolve()
     saida.parent.mkdir(parents=True, exist_ok=True)
-    saida.write_text(gerar(args.raiz.resolve(), saida, args.frentes), encoding="utf-8")
+    saida.write_text(gerar(raiz, saida, args.frentes), encoding="utf-8")
+    mapa = gerar_mapa(raiz, saida)
+    if mapa is not None:
+        nome_do_mapa(saida).write_text(mapa, encoding="utf-8")
     print(saida)
     return 0
 
