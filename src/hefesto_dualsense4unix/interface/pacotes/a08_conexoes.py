@@ -3987,7 +3987,8 @@ def a_ponte_na_linha(ap: dict[str, Any] | None) -> str:
 
 
 def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str, str],
-                   subs: dict[str, str] | None = None, respiro: int = 0, ponte: str = "") -> str:
+                   subs: dict[str, str] | None = None, respiro: int = 0, ponte: str = "",
+                   fora_do_2_4: tuple[str, frozenset[int]] | None = None) -> str:
     cor = cores[linha.id]
     nada = _passo_da_linha(linha.id) == receptor_sem_fio.PASSO_NADA
     if linha.celulas:
@@ -4001,6 +4002,8 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
         faixa = (f'<div class="{classe}" role="img" aria-label="{_x(resumo)}">'
                  + "".join(_o_canal(c, cores, nomes, trechos.get(c.canal)) for c in linha.celulas)
                  + "</div>")
+    elif linha.tipo == "wifi" and not linha.sem_faixa and fora_do_2_4 is not None:
+        faixa = a_faixa_fora_do_2_4(*fora_do_2_4)
     elif linha.tipo == "wifi" and not linha.sem_faixa:
         fala = f"{nomes[linha.id]} · {linha.sub}" if linha.sub else nomes[linha.id]
         faixa = (f'<div class="ar-faixa" role="img" aria-label="{_x(fala)}">'
@@ -4032,6 +4035,38 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
             f'data-briga="{_x(" ".join(linha.briga))}" data-quem="{_x(donos)}"{culpados} '
             f'tabindex="0" style="--cor:{_x(cor)}">{rot}{faixa}'
             f'<div class="ar-estado">{ponte}{_o_ponto(linha)}</div></div>')
+
+
+FORA_DO_AR_DO_CONTROLE = "não disputa o ar do controle"
+VIZINHAS_EM_2_4 = "Redes vizinhas em 2,4 GHz"
+
+
+def fala_fora_do_2_4(banda: str) -> str:
+    return f"Rede em {banda} · {FORA_DO_AR_DO_CONTROLE}"
+
+
+def a_faixa_fora_do_2_4(banda: str, vizinhas: frozenset[int]) -> str:
+    if not vizinhas:
+        return (f'<div class="ar-faixa sem fora" role="img" title="{_x(fala_fora_do_2_4(banda))}" '
+                f'aria-label="{_x(fala_fora_do_2_4(banda))}"></div>')
+    fala = f"{fala_fora_do_2_4(banda)} · {VIZINHAS_EM_2_4.lower()}"
+    return (f'<div class="ar-faixa vizinhas" role="img" aria-label="{_x(fala)}">'
+            + "".join(f'<i class="v" title="Canal {c} · {2402 + c} MHz · {VIZINHAS_EM_2_4.lower()}"></i>'
+                      if c in vizinhas else f'<i title="Canal {c} · {2402 + c} MHz"></i>'
+                      for c in range(CANAIS_DO_BT)) + "</div>")
+
+
+def _banda_da_rede(mhz: int) -> str:
+    return "5 GHz" if mhz < 5925 else "6 GHz"
+
+
+def as_vizinhas_no_ar(rede: dict[str, Any]) -> frozenset[int]:
+    canais: set[int] = set()
+    for v in rede.get("vizinhas") or ():
+        faixa, _informada = _faixa_da_rede(v)
+        if faixa["como"] == faixa_do_wifi.PROVAVEL:
+            canais |= faixas_do_ar.banda_do_intervalo(faixa["ini"], faixa["fim"])
+    return frozenset(canais)
 
 
 def _glifo_do_aparelho(linha: Any) -> str:
@@ -4143,19 +4178,23 @@ def _o_detalhe(titulo: str, sub: str, corpo: str, glifo: str = "") -> str:
 
 
 def _selo_de_fora(linha: Any, rotulo: str, regua: Any, cores: dict[str, str],
-                  nomes: dict[str, str], onda: Any, como: str, medir: bool) -> str:
+                  nomes: dict[str, str], onda: Any, como: str, medir: bool,
+                  fora_do_2_4: tuple[str, frozenset[int]] | None = None) -> str:
     wifi = linha.tipo == "wifi"
     glifo = _ic("wifi") if wifi else _glifo_do_aparelho(linha)
     sub = " · ".join(t for t in ((linha.sub if wifi else ""), COMO_SE_SABE.get(como, "")) if t)
     quedas = _fala_das_quedas(getattr(onda, "quedas", None))
-    corpo = (_lista_dos_que_perdem(_quem_perde_para(linha.id, regua))
+    corpo = ((f'<p class="od-banda">{_x(fala_fora_do_2_4(fora_do_2_4[0]))}</p>'
+              + (f'<p class="od-banda vizinha">{_x(VIZINHAS_EM_2_4)}</p>' if fora_do_2_4[1] else "")
+              if fora_do_2_4 is not None else "")
+             + _lista_dos_que_perdem(_quem_perde_para(linha.id, regua))
              + (f'<p class="od-quedas">{_x(quedas)}</p>' if quedas else "")
              + (f'<button class="btn od-medir" data-gesto="receptor-descobrir" '
                 f'data-alvo="{_x(linha.id)}">{_ic("wifi")} {MEDIR_O_WIFI}</button>'
                 if medir else ""))
     rot = (rotulo.replace('<div class="ar-rot"', f'<div class="ar-rot onda" data-fonte="{_x(linha.id)}"', 1)
            .removesuffix("</div>") + _o_detalhe(linha.nome, sub, corpo, glifo) + "</div>")
-    return _a_linha_do_ar(linha, rot, cores, nomes)
+    return _a_linha_do_ar(linha, rot, cores, nomes, fora_do_2_4=fora_do_2_4)
 
 
 def _selo_dos_de_perto(ondas: list[Any]) -> str:
@@ -4184,8 +4223,10 @@ def html_das_ondas_de_fora(cena: dict[str, Any], regua: Any, rotulos: dict[str, 
         rede, onda = wifi.get(linha.id, (None, por_chave.get(linha.id)))
         como = ((_como_do_wifi(linha.id, rede, onda) if _no_2_4(rede) else "")
                 if rede is not None else getattr(onda, "como", ""))
+        fora = (None if rede is None or _no_2_4(rede)
+                else (_banda_da_rede(int(rede["mhz"])), as_vizinhas_no_ar(rede)))
         linhas.append(_selo_de_fora(linha, rotulos[linha.id], regua, cores, nomes, onda, como,
-                                    linha.id in medir))
+                                    linha.id in medir, fora))
     perto = [o for o in ondas if o.ligacao == censo_das_ondas.LIGACAO_OUVIDA]
     if perto:
         linhas.append(_selo_dos_de_perto(perto))
@@ -4419,7 +4460,8 @@ def _ler_o_wifi() -> list[dict[str, Any]] | None:
     if redes is None:
         return None
     return [{"no": r.no, "mhz": r.frequencia_mhz, "largura": r.largura_mhz,
-             "chave": r.chave} for r in redes]
+             "chave": r.chave, "vizinhas": [{"mhz": m, "largura": lg} for m, lg in r.vizinhas]}
+            for r in redes]
 
 
 def _ler_o_storm() -> Any:

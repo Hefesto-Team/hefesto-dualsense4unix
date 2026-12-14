@@ -377,3 +377,38 @@ def test_com_o_conectar_aberto_so_a_lista_rola_e_o_procurar_fica_ao_lado_do_segu
     assert lido["painel_pede"] <= lido["painel_tem"] + 1 and lido["cabe"], \
         "o painel não rola nem passa da janela: só a lista rola"
     assert lido["lado_a_lado"] and lido["no_cabecalho"] == 0, lido
+
+
+def _a_linha_do_wifi(vizinhas: list[dict]) -> str:
+    cena = cena_procurando_com_seis(1)
+    cena["wifi"] = [{"no": "", "mhz": 5180, "largura": 80, "chave": "pci:0000:03:00.0",
+                     "vizinhas": vizinhas}]
+    canais = a08.html_dos_canais(cena)
+    pedacos = [p for p in canais.split('<div class="ar-linha"') if p.startswith(' data-id="wifi-pci-0000-03-00-0"')]
+    assert len(pedacos) == 1, "a rede de 5 GHz tem linha no mapa do ar"
+    return pedacos[0]
+
+
+def test_na_rede_de_5_ghz_a_linha_do_wifi_mostra_as_vizinhas_de_2_4_e_diz_a_banda():
+    linha = _a_linha_do_wifi([{"mhz": 2412, "largura": 20}, {"mhz": 2462, "largura": 20}])
+    pintadas = re.findall(r'<i class="v"', linha)
+    assert len(pintadas) == 42, "os canais 1 e 11 cobrem 21 canais do Bluetooth cada"
+    assert f'<p class="od-banda">{a08.fala_fora_do_2_4("5 GHz")}</p>' in linha
+    assert f'<p class="od-banda vizinha">{a08.VIZINHAS_EM_2_4}</p>' in linha
+
+
+def test_na_rede_de_5_ghz_sem_vizinhas_a_linha_diz_que_nao_disputa_o_ar():
+    linha = _a_linha_do_wifi([])
+    faixa = linha.split('<div class="ar-faixa')[1].split("</div>")[0]
+    assert faixa.startswith(' sem fora"') and "<i " not in faixa, faixa
+    assert f'<p class="od-banda">{a08.fala_fora_do_2_4("5 GHz")}</p>' in linha
+    assert "od-banda vizinha" not in linha
+
+
+def test_a_leitura_do_wifi_leva_as_vizinhas_para_a_cena(monkeypatch):
+    from hefesto_dualsense4unix.integrations import faixa_do_wifi
+
+    monkeypatch.setattr(faixa_do_wifi, "ler_as_redes", lambda: [faixa_do_wifi.RedeSemFio(
+        "", 5180, 80, "pci:0000:03:00.0", vizinhas=((2412, 20), (2437, None)))])
+    assert a08._ler_o_wifi()[0]["vizinhas"] == [{"mhz": 2412, "largura": 20},
+                                                 {"mhz": 2437, "largura": None}]
