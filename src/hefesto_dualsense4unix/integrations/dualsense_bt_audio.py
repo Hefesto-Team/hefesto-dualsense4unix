@@ -297,6 +297,10 @@ _PASSO_DA_FIFO_S = 0.05
 
 _ESPERA_PELO_FIM_DO_FILHO_S = 2.0
 
+_ESPERA_PELO_ORFAO_S = 1.0
+
+_PASSO_DO_ORFAO_S = 0.02
+
 
 PRIORIDADE_SESSAO_DA_PONTE = 1500
 
@@ -551,10 +555,20 @@ def filhos_orfaos(conf: str, *, raiz: Path | None = None) -> list[int]:
 
 
 def _matar_os_filhos_orfaos(nome: str, conf: str) -> None:
-    for pid in filhos_orfaos(conf):
-        with contextlib.suppress(OSError):
-            os.kill(pid, signal.SIGTERM)
-            logger.warning("bt_mic_filho_orfao_morto", source=nome, pid=pid)
+    vivos = set(filhos_orfaos(conf))
+    for sinal in (signal.SIGTERM, signal.SIGKILL):
+        for pid in sorted(vivos):
+            with contextlib.suppress(OSError):
+                os.kill(pid, sinal)
+                logger.warning("bt_mic_filho_orfao_morto", source=nome, pid=pid, sinal=sinal.name)
+        for passo in range(int(_ESPERA_PELO_ORFAO_S / _PASSO_DO_ORFAO_S) + 1):
+            if not vivos:
+                return
+            if passo:
+                time.sleep(_PASSO_DO_ORFAO_S)
+            vivos &= set(filhos_orfaos(conf))
+    if vivos:
+        logger.warning("bt_mic_filho_orfao_nao_saiu", source=nome, pids=sorted(vivos))
 
 
 class SourceVirtualPipeWire:
