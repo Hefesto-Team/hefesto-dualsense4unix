@@ -82,8 +82,6 @@ Cada um é uma função de `daemon/ipc_handlers.py`. `scripts/check_contrato_ipc
 | `identity.renumber` | `_handle_identity_renumber` | Reordena a FILA de preferência (DualSense + externos). |
 | `identity.number.set` | `_handle_identity_number_set` | Atribui o NÚMERO EXIBIDO de UM controle: o alvo troca de lugar com quem tem o número. |
 | `machine.declare` | `_handle_machine_declare` | Grava no `maquina.json` o que o usuário declarou sobre a máquina. |
-| `plugin.list` | `_handle_plugin_list` | Lista plugins carregados no daemon. |
-| `plugin.reload` | `_handle_plugin_reload` | Recarrega plugins do disco. |
 | `mods.agora` | `_handle_mods_agora` | A coluna «Agora» da janela de uma extensão: o último ``acessorios.estado`` publicado. |
 | `mods.parar_tudo` | `_handle_mods_parar_tudo` | O «Parar tudo» da janela: o gesto ``para`` vai só à extensão ``{mod}``. |
 | `mods.jogos` | `_handle_mods_jogos` | Os jogos da extensão de lançador ``{mod}``: o último ``lancador.jogos`` publicado. |

@@ -16,17 +16,12 @@ _Carga = tuple[str, str | None, int, Any, Any]
 class BateriaDaMesa:
     def __init__(self) -> None:
         self._por_controle: dict[str, BatteryDebouncer] = {}
-        self._do_primario = BatteryDebouncer()
         self._lida_em: float | None = None
 
     def publicar(self, daemon: Any, state: Any, agora: float) -> None:
         cargas = self._cargas(daemon, state, agora)
         if cargas is not None:
             self._publicar_as_cargas(daemon, cargas, agora)
-        plugins = getattr(daemon, "_plugins_subsystem", None)
-        if plugins is not None and self._do_primario.should_emit(state.battery_pct, agora):
-            self._do_primario.mark_emitted(state.battery_pct, agora)
-            plugins.dispatch_battery_change(state.battery_pct)
 
     def _cargas(self, daemon: Any, state: Any, agora: float) -> list[_Carga] | None:
         controle = getattr(daemon, "controller", None)

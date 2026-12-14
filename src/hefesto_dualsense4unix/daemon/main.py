@@ -118,9 +118,12 @@ def montar_a_configuracao(poll_hz: int | None = None) -> DaemonConfig:
         keyboard_emulation_enabled=(
             os.getenv("HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION", "1") != "0"
         ),
-        plugins_enabled=session.load_plugins_enabled(),
         metrics_enabled=session.load_metrics_enabled(),
     )
+    if session.load_plugins_enabled() and (sobraram := session.plugins_de_antes()):
+        get_logger(__name__).warning(
+            "plugins_de_antes_nao_carregam", arquivos=sobraram,
+            guia="docs/usage/criar-extensao.md")
     config.dsu_enabled = servidor_dsu.ligado
     config.dsu_port = servidor_dsu.porta
     return config

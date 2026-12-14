@@ -417,7 +417,6 @@ class DaemonConfig:
     bt_mic_recusados: Callable[[], frozenset[str]] | None = None
     metrics_enabled: bool = False
     metrics_port: int = 9090
-    plugins_enabled: bool = False
 
 
 APLICADO = "aplicado"
@@ -658,7 +657,6 @@ class Daemon:
     _rumble_policy_before_profile: tuple[RumblePolicy, float] | None = None
     _emu_lock: Any = field(default_factory=threading.RLock)
     _p1_que_nasceu: list[Any] = field(default_factory=list)
-    _plugins_subsystem: Any = None
     _metrics_subsystem: Any = None
     _mods_supervisor: Any = None
     _bt_mic_subsystem: Any = None
@@ -2785,25 +2783,6 @@ class Daemon:
         await start_autoswitch(self)
 
 
-    async def _start_plugins(self) -> None:
-        from hefesto_dualsense4unix.daemon.context import DaemonContext
-        from hefesto_dualsense4unix.daemon.subsystems.plugins import PluginsSubsystem
-
-        ps = PluginsSubsystem()
-        if not ps.is_enabled(self.config):
-            return
-
-        ctx = DaemonContext(
-            controller=self.controller,
-            bus=self.bus,
-            store=self.store,
-            config=self.config,
-            executor=self._executor,
-        )
-        await ps.start(ctx)
-        self._plugins_subsystem = ps
-
-
     async def _start_mods(self) -> None:
         supervisor_do_servico = await asyncio.to_thread(_a_fabrica_do_supervisor)
         supervisor = supervisor_do_servico(self)
@@ -3773,18 +3752,11 @@ class Daemon:
                     gatilhos_do_posto=(state.l2_raw, state.r2_raw),
                 )
 
-            if self._plugins_subsystem is not None:
-                with passos.isolado("plugins"):
-                    active_profile = self.store.active_profile
-                    self._plugins_subsystem.tick(state, active_profile)
-
             pressed_now = current_buttons - previous_buttons
             released_now = previous_buttons - current_buttons
             for name in sorted(pressed_now):
                 self.bus.publish(EventTopic.BUTTON_DOWN, {"button": name, "pressed": True})
                 self.store.bump("button.down.emitted")
-                if self._plugins_subsystem is not None:
-                    self._plugins_subsystem.dispatch_button_down(name)
             for name in sorted(released_now):
                 self.bus.publish(EventTopic.BUTTON_UP, {"button": name, "pressed": False})
                 self.store.bump("button.up.emitted")
@@ -4427,7 +4399,7 @@ class _MedidorDoTique:
 
 _PACOTES_DO_SERVICO: tuple[str, ...] = tuple(
     f"hefesto_dualsense4unix.{nome}"
-    for nome in ("core", "daemon", "integrations", "mods", "plugin_api", "profiles", "utils")
+    for nome in ("core", "daemon", "integrations", "mods", "profiles", "utils")
 )
 _MODULOS_AVULSOS_DO_SERVICO: tuple[str, ...] = (
     "hefesto_dualsense4unix.app.actions.atos_da_bandeja",

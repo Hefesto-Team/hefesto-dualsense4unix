@@ -4496,30 +4496,6 @@ class IpcHandlersMixin:
             return {"ok": True, "descartados": list(resultado.descartados)}
         return {"ok": True}
 
-    async def _handle_plugin_list(self, params: dict[str, Any]) -> list[dict[str, Any]]:
-        ps = getattr(self.daemon, "_plugins_subsystem", None) if self.daemon else None
-        if ps is None:
-            return []
-        result: list[dict[str, Any]] = ps.list_plugins()
-        return result
-
-    async def _handle_plugin_reload(self, params: dict[str, Any]) -> dict[str, Any]:
-        from hefesto_dualsense4unix.daemon.context import DaemonContext
-
-        ps = getattr(self.daemon, "_plugins_subsystem", None) if self.daemon else None
-        if ps is None:
-            raise ValueError("plugins não habilitados neste daemon")
-
-        ctx = DaemonContext(
-            controller=self.controller,
-            bus=getattr(self.daemon, "bus", None),  # type: ignore[arg-type]
-            store=self.store,
-            config=getattr(self.daemon, "config", None),
-            executor=getattr(self.daemon, "_executor", None),
-        )
-        total = await ps.reload(ctx)
-        return {"status": "ok", "total": total}
-
     async def _handle_mods_agora(self, params: dict[str, Any]) -> dict[str, Any]:
         from hefesto_dualsense4unix.mods.porta import estado_vazio_dos_acessorios
 
@@ -6045,13 +6021,12 @@ def _sem_os_campos_aposentados(overrides: Any) -> Any:
     return {k: v for k, v in overrides.items() if k not in CAMPOS_APOSENTADOS}
 
 
-CAMPOS_APOSENTADOS = frozenset({"auto_reconnect", "reconnect_backoff_sec"})
+CAMPOS_APOSENTADOS = frozenset({"auto_reconnect", "reconnect_backoff_sec", "plugins_enabled"})
 _APOSENTADOS_AVISADOS: set[str] = set()
 
 CAMPOS_DE_SUBIDA = frozenset({
     "poll_hz", "ipc_enabled", "udp_enabled", "udp_host", "udp_port", "dsu_enabled", "dsu_port",
-    "autoswitch_enabled", "metrics_enabled", "metrics_port", "plugins_enabled",
-    "mic_button_toggles_system",
+    "autoswitch_enabled", "metrics_enabled", "metrics_port", "mic_button_toggles_system",
 })
 
 

@@ -69,7 +69,7 @@ TETO_PADRAO_S: float = 0.25
 
 PERGUNTAS: frozenset[str] = frozenset({
     "daemon.status", "daemon.state_full", "controller.list", "profile.list",
-    "plugin.list", "mods.agora", "mods.jogos",
+    "mods.agora", "mods.jogos",
 })
 
 ARRASTOS: frozenset[str] = frozenset({"mods.livre", "mods.opcao"})
