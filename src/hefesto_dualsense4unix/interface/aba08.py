@@ -1679,12 +1679,12 @@ def _plastico_da_mesa(jogador: int) -> dict:
 
 
 def _desenho_do_acionador() -> str:
-    cru = (R / "assets" / "control-svg" / "dualsense.svg").read_text(encoding="utf-8")
+    cru = (pathlib.Path(__file__).resolve().parent / "ds_limpo.svg").read_text(encoding="utf-8")
     cru = vestido(cru[cru.index("<svg"):])
     cru, tabelas = _CORES_NO_DESENHO.subn("", cru)
     if tabelas != 1 or "cores-do-dualsense" in cru:
         raise SystemExit(
-            f"ERRO em 08-conexoes: o `dualsense.svg` trouxe {tabelas} tabela(s) de cor (com a "
+            f"ERRO em 08-conexoes: o `ds_limpo.svg` trouxe {tabelas} tabela(s) de cor (com a "
             "folha dentro) onde a janela do acionador espera uma — a segunda ficaria na página "
             "vencendo a da janela.")
     cor = _pacote08.campos_do_acionador(CENA_DO_RADIO)["acionador-desenho"]
