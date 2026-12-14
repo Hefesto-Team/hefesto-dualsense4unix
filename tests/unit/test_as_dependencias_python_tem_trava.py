@@ -9,6 +9,7 @@ tomllib = pytest.importorskip("tomllib")
 
 RAIZ = Path(__file__).resolve().parents[2]
 LIB = RAIZ / "scripts" / "lib" / "saude_da_venv.sh"
+INSTALL = RAIZ / "install.sh"
 LINHA = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;]+)")
 PEDIDO = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:>=\s*([^\s;,]+))?")
 
@@ -91,3 +92,54 @@ def test_a_venv_que_nasceu_recebe_a_trava_sem_resolver_de_novo(tmp_path: Path) -
 
 def test_a_venv_que_ja_existia_nao_e_rebaixada(tmp_path: Path) -> None:
     assert _rodar(tmp_path, "0") == ""
+
+
+def _trecho(comeca: str, acaba: str, inclui_o_fim: bool) -> str:
+    linhas = INSTALL.read_text(encoding="utf-8").splitlines()
+    inicio = next(i for i, linha in enumerate(linhas) if linha.startswith(comeca))
+    fim = next(i for i in range(inicio + 1, len(linhas)) if linhas[i].startswith(acaba))
+    return "\n".join(linhas[inicio:fim + (1 if inclui_o_fim else 0)])
+
+
+def _instalar(pasta: Path, ensaio: str, venv: str) -> tuple[str, str]:
+    raiz = pasta / "raiz"
+    raiz.mkdir(parents=True)
+    (raiz / "travas-python.txt").write_text("rich==15.0.0\n", encoding="utf-8")
+    da_venv = pasta / "venv"
+    chamadas = pasta / "chamadas.txt"
+    molde = f'#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "{chamadas}"\n'
+    python = pasta / "python"
+    python.write_text(
+        f'#!/usr/bin/env bash\n[[ "$2" == venv ]] || exit 0\nmkdir -p "$4/bin"\n'
+        f"cat > \"$4/bin/pip\" <<'FIM'\n{molde}FIM\nchmod +x \"$4/bin/pip\"\n", encoding="utf-8")
+    python.chmod(0o755)
+    if venv != "ausente":
+        (da_venv / "bin").mkdir(parents=True)
+        (da_venv / "bin" / "pip").write_text(molde, encoding="utf-8")
+        (da_venv / "bin" / "pip").chmod(0o755)
+    doente = "printf 'doente\\n'; return 0" if venv == "doente" else "return 1"
+    roteiro = "\n".join([
+        "set -euo pipefail",
+        f'source "{LIB}"',
+        f"venv_doente() {{ {doente}; }}",
+        "venv_fora_do_sistema() { return 1; }",
+        '_faria() { printf "FARIA %s\\n" "$*"; }',
+        'warn() { printf "AVISO %s\\n" "$*"; }',
+        "die() { exit 9; }",
+        "run_pkg() { return 0; }",
+        f'DRY_RUN={ensaio} ROOT_DIR="{raiz}" VENV_DIR="{da_venv}" _VENV_PYTHON="{python}"',
+        f'_ESTADO_DO_INSTALL="{pasta}"',
+        _trecho("_VENV_NASCEU=0", 'if [[ "${DRY_RUN:-0}" -ne 1 && -f', False),
+        _trecho('if [[ "${_VENV_NASCEU}" -eq 1', "fi", True),
+    ])
+    feito = subprocess.run(["bash", "-c", roteiro], check=True, timeout=30, capture_output=True, text=True)
+    return feito.stdout, chamadas.read_text(encoding="utf-8") if chamadas.exists() else ""
+
+
+@pytest.mark.parametrize(("venv", "trava"), [("ausente", True), ("doente", True), ("sadia", False)])
+def test_o_install_so_trava_a_venv_que_nasce(tmp_path: Path, venv: str, trava: bool) -> None:
+    dito, chamada = _instalar(tmp_path / "ensaio", "1", venv)
+    assert ("as versões travadas" in dito) is trava
+    assert chamada == ""
+    _, chamada = _instalar(tmp_path / "de-verdade", "0", venv)
+    assert ("--no-deps -r" in chamada) is trava
