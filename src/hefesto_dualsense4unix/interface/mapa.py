@@ -27,8 +27,8 @@ def le_csv():
     return list(csv.DictReader(linhas))
 
 
-def glifo(nome, tam=30, ativo=False):
-    arq = encontrar_glifo(f"{nome}{'_active' if ativo else ''}.svg")
+def glifo(nome, tam=30):
+    arq = encontrar_glifo(f"{nome}.svg")
     if arq is None:
         return ""
     x = arq.read_text()

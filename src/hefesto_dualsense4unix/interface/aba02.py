@@ -345,7 +345,7 @@ def grade(apertados):
         c = " on" if n in apertados else ""
         return (f'            <span class="gb{c}" data-glifo="{n}"'
                 f' data-campo="glifo-{n}" data-hef-alvo="classe">'
-                f'{glifo(n, ativo=False, tam=38)}</span>')
+                f'{glifo(n, tam=38)}</span>')
     return "\n".join(um(n) for n, _ in GL16)
 
 def onda(vals, mudo=None, lado=""):

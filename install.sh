@@ -3313,11 +3313,12 @@ readonly GLYPHS_SRC="${ROOT_DIR}/assets/glyphs"
 readonly GLYPHS_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/glyphs"
 
 if [[ "${DRY_RUN:-0}" -eq 1 && -d "${GLYPHS_SRC}" ]]; then
-    _faria "copiar os glifos dos botões (assets/glyphs/*.svg) para ${GLYPHS_TARGET}/"
+    _faria "copiar os glifos dos botões (assets/glyphs/*.svg) para ${GLYPHS_TARGET}/ e tirar os 28 desenhos repetidos de versões antigas"
 elif [[ -d "${GLYPHS_SRC}" ]]; then
     mkdir -p "${GLYPHS_TARGET}"
     cp -f "${GLYPHS_SRC}"/*.svg "${GLYPHS_TARGET}/" 2>/dev/null || \
         warn "nenhum glifo copiado de ${GLYPHS_SRC} — a interface cai no desenho embutido"
+    rm -f "${GLYPHS_TARGET}"/*_active.svg
 fi
 
 readonly LAUNCH_WRAPPER_SRC="${ROOT_DIR}/assets/hefesto-launch.sh"
