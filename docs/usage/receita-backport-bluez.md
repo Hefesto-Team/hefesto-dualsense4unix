@@ -186,7 +186,7 @@ Para levar a correção:
 4. abra no `changelog.hefesto` a entrada `~hefesto24.04.<n>` com os CVE, a linha
    «Leva do upstream» e a «Cobre a segurança da distro até» com a versão nova;
 5. rode o script e o teste
-   `tests/unit/test_o_bluez_da_casa_leva_as_correcoes_de_seguranca.py`.
+   [`test_o_bluez_da_casa_leva_as_correcoes_de_seguranca.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_o_bluez_da_casa_leva_as_correcoes_de_seguranca.py).
 
 ## As revisões
 
@@ -255,11 +255,11 @@ bloqueante, cheio até o kernel devolver EAGAIN, o mesmo erro do Bluetooth:
 scripts/construir_bluez_backport.sh --mordida tests/fixtures/bluez-5.87/device.c
 ```
 
-O `tests/fixtures/bluez-5.87/device.c` e o `tests/fixtures/bluez-5.86/device.c`
-são os do BlueZ, byte a byte. O `tests/fixtures/bluez-5.87/recorte/` guarda, dos
+O `tests/fixtures/bluez-5.87/device.c` e o [`device.c`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/fixtures/bluez-5.86/device.c)
+são os do BlueZ, byte a byte. O [`recorte`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/tree/c0d5ee7b0f/tests/fixtures/bluez-5.87/recorte) guarda, dos
 outros arquivos que a série toca, só os trechos em volta de cada pedaço (o fonte
 inteiro passaria de 600 kB). O
-`tests/unit/test_o_backport_do_bluez_e_reproduzivel.py` confere a série, os
+[`test_o_backport_do_bluez_e_reproduzivel.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_o_backport_do_bluez_e_reproduzivel.py) confere a série, os
 hashes, a árvore sem rede e a prova.
 
 Dos testes do BlueZ, o `unit/test-mesh-crypto` reprova numa máquina que

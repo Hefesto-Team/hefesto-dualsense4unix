@@ -24,6 +24,6 @@ reinstalar pelo caminho de instalação.
 
 ## A prova
 
-`tests/unit/test_o_avanco_do_dev_so_com_commit_assinado.py`: a chave nova entra pelo commit que a lista aceitou; o clone
+[`test_o_avanco_do_dev_so_com_commit_assinado.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_o_avanco_do_dev_so_com_commit_assinado.py): a chave nova entra pelo commit que a lista aceitou; o clone
 parado antes da troca chega à ponta; o commit de fora no meio da faixa, a lista que só existe na ponta, o commit da
 chave já retirada e a lista adulterada por essa chave ficam recusados.

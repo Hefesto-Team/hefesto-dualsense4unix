@@ -818,7 +818,7 @@ em `:1514`, diz que a faixa aceita parece ser `[0x3d..0x64]`.)
 > apontavam para `:780-782`, `:783-790`/`:789` e `:2695`, que a refatoração do
 > `_build_common` mudou de lugar — `:789` caiu no meio de um docstring e o flag
 > passou a viver em `:937`. As afirmações não mudaram; só o endereço estava
-> podre. Desde então `scripts/validar-citacoes-de-linha.py` abre cada endereço
+> podre. Desde então [`validar-citacoes-de-linha.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/scripts/validar-citacoes-de-linha.py) abre cada endereço
 > deste documento e reprova quando ele não contém o que promete.)*
 >
 > *(REAPONTADOS de novo em 14/08/2026, e o motivo é o mesmo de sempre: um
@@ -839,7 +839,7 @@ em `:1514`, diz que a faixa aceita parece ser `[0x3d..0x64]`.)
 > `:1102-1104`, `:1066-1073`/`:1070` virou `:1105-1112`/`:1109`, e o
 > `_byte_da_rota`, que estava em `:286-316`, virou `:338-368`. Quarto reaponte
 > em quatro dias, e nenhuma afirmação mudou em nenhum deles: é exatamente o
-> trabalho que `scripts/validar-citacoes-de-linha.py` existe para tornar
+> trabalho que [`validar-citacoes-de-linha.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/scripts/validar-citacoes-de-linha.py) existe para tornar
 > barato — sem ele o endereço apodrece calado, e o próximo a ler abre o arquivo
 > no lugar errado e conclui que a afirmação é falsa.)*
 >
@@ -1013,7 +1013,7 @@ texto acima dizia *"o `alto_falante_bt.py` monta `0x39` a 20 ms; o som de hoje
 vive só no ensaio"* — **caducou em horas**:
 
 * `ARRANJO_035` é o arranjo PADRÃO do módulo, provado byte a byte contra o
-  ensaio em 64 combinações (`test_o_produto_monta_o_report_que_tocou.py`);
+  ensaio em 64 combinações (a prova saiu do repositório em 12/12/2026);
 * `PonteDeSomPorRadio` bombeia esse report, **uma ponte por controle**, com o
   hidraw e o monitor daquele controle;
 * quem a constrói é `AltoFalanteSubsystem._casar_as_pontes`, e o subsystem
@@ -1103,7 +1103,7 @@ sintomas de uma vez.
 
 **A METADE EM PYTHON JÁ FAZIA A GUARDA CERTA DESDE 16/08/2026** —
 `core/physical_report_reader.INPUT_FLAG_AUDIO`. A resposta existia numa linguagem e foi esquecida na outra; o teste
-`tests/unit/test_o_quadro_do_microfone_nao_e_botao.py` trava as duas no mesmo
+[`test_o_quadro_do_microfone_nao_e_botao.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_o_quadro_do_microfone_nao_e_botao.py) trava as duas no mesmo
 bit.
 
 ### Microfone
@@ -1126,7 +1126,7 @@ bit.
 **Grau: ALTA** (lido em `/sys/bus/usb/devices/<X>/descriptors`, 245 bytes, sem
 servidor de som; o instrumento é
 `scripts/ensaios/o_caminho_do_mic_no_cabo.py --descritor` e a gravação está em
-`tests/fixtures/mic-cabo/`).
+[`mic-cabo`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/tree/c0d5ee7b0f/tests/fixtures/mic-cabo)).
 
 Pelo cabo o DualSense é uma placa **USB Audio Class 1** (`bcdADC=0x0100`):
 
@@ -2008,7 +2008,7 @@ fecha o CRC não é lixo de buffer.
 
 **GRAU: ALTA.** Conferido contra o driver **e** contra quatro capturas
 independentes que concordam. Substitui o desenho que estava em
-`docs/research/firmware-dualsense-2026-04-survey.md`,
+[`firmware-dualsense-2026-04-survey.md`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/docs/research/firmware-dualsense-2026-04-survey.md),
 que **estava na ordem errada e tipava dois `uint16_t` como `uint8_t`** — quem
 implementou por aquele desenho entre abril e 15/08/2026 leu lixo com convicção.
 
