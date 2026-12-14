@@ -308,3 +308,72 @@ def test_nenhuma_regra_do_radio_pinta_de_vermelho():
     vermelhas = [r for r in re.findall(r"\.radio[^{}]*\{[^{}]*\}", aba08.CSS_DA_SECAO_DO_RADIO)
                  if "var(--red)" in r]
     assert vermelhas == [], "o engasga e o resto do rádio usam a cor de aviso"
+
+
+APLICAR = r"""(function(campos){
+  Object.keys(campos).forEach(function(k){
+    document.querySelectorAll('[data-campo="' + k + '"]').forEach(function(e, i){
+      var alvo = e.getAttribute('data-hef-alvo'), v = Array.isArray(campos[k]) ? campos[k][i] : campos[k];
+      if(v === undefined) return;
+      if(alvo === null) e.textContent = v;
+      else if(alvo === 'html') e.innerHTML = v;
+      else if(alvo === 'atributo') e.setAttribute(e.getAttribute('data-hef-atributo'), v);
+      else if(alvo === 'classe'){
+        var quando = e.getAttribute('data-hef-quando');
+        e.classList.toggle(e.getAttribute('data-hef-classe'), quando === null ? !!v : v === quando);
+      }
+    });
+  });
+})"""
+
+SEIS_DE_PERTO = (("Relógio da sala", "pulseira"), ("Balança", "balanca"), ("Lâmpada", "luz"),
+                 ("Notebook", "computador"), ("Medidor", "saude"), ("Sem nome", "outro"))
+
+O_PAINEL_COM_A_LISTA = r"""(function(){
+  document.getElementById('rd-b-conectar').click();
+  var p = document.getElementById('rd-painel'), m = document.querySelector('.miolo');
+  var lista = p.querySelector('.achados');
+  var procurar = p.querySelector('.procura .cadeado'), segure = p.querySelector('.procura .espera');
+  var meio = function(e){ var r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+  var antes = lista.scrollTop; lista.scrollTop = 10000;
+  return JSON.stringify({lista_pede: lista.scrollHeight, lista_tem: lista.clientHeight,
+    rolou: lista.scrollTop > antes, rola: getComputedStyle(lista).overflowY,
+    achados: lista.querySelectorAll('.achado').length,
+    painel_pede: p.scrollHeight, painel_tem: p.clientHeight,
+    cabe: p.getBoundingClientRect().bottom <= m.getBoundingClientRect().bottom + 1,
+    lado_a_lado: !!procurar && !!segure && Math.abs(meio(procurar) - meio(segure)) < 4
+      && segure.getBoundingClientRect().left > procurar.getBoundingClientRect().right,
+    no_cabecalho: p.querySelectorAll('.painel-cab .cadeado').length});
+})()"""
+
+
+def cena_procurando_com_seis(adaptadores: int) -> dict:
+    from hefesto_dualsense4unix.interface import aba08
+
+    base = aba08.CENA_CRUA_DO_RADIO
+    lugares = [{**base["lugares"][0], "id": f"L{i + 1}", "lugar": f"L{i + 1}"} for i in range(adaptadores)]
+    lugares[0]["conectando"] = True
+    perto = [{"id": f"aa:bb:cc:00:01:{i:02x}", "adaptador": "L1", "nome": nome, "tipo": "outro",
+              "desenho": desenho, "forca": -50 - 5 * i, "conhecido": False}
+             for i, (nome, desenho) in enumerate(SEIS_DE_PERTO)]
+    return {**base, "lugares": lugares, "aparelhos": [], "proposta": None, "enlaces": {},
+            "evitados": [], "canais_medidos": {lug["id"]: True for lug in lugares}, "perto": perto,
+            "procurando": a08.PROCURAR_LIGADO, "aberto": "L1", "destino_do_conectar": "L1"}
+
+
+@pytest.mark.parametrize("vista", [VISTA, (950, 809)], ids=["1212", "950"])
+@pytest.mark.parametrize("adaptadores", [1, 2, 3])
+def test_com_o_conectar_aberto_so_a_lista_rola_e_o_procurar_fica_ao_lado_do_segure(adaptadores, vista):
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    campos = {k: v for k, v in a08.campos_da_secao(cena_procurando_com_seis(adaptadores)).items()
+              if isinstance(v, (str, list))}
+    passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return {O_PAINEL_COM_A_LISTA}; }})()"
+    lido = _no_webkit(PAGINA, vista, [passo])[0]
+    lido = json.loads(lido) if isinstance(lido, str) else lido
+    assert lido["achados"] == 6 and lido["rola"] == "auto", lido
+    assert lido["lista_pede"] > lido["lista_tem"] and lido["rolou"], \
+        "com seis aparelhos a lista rola dentro dela"
+    assert lido["painel_pede"] <= lido["painel_tem"] + 1 and lido["cabe"], \
+        "o painel não rola nem passa da janela: só a lista rola"
+    assert lido["lado_a_lado"] and lido["no_cabecalho"] == 0, lido

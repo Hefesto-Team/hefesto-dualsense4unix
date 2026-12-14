@@ -1093,7 +1093,15 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel-trilho{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;
     border-radius:9px}
   .radio .painel-trilho > .painel{pointer-events:auto}
-  .radio .achados{gap:8px;overflow-y:visible}
+  .radio .achados{gap:8px}
+  .radio .procura{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .radio .procura .cadeado{margin-left:0}
+  .radio #rd-painel .procura .espera{align-self:center}
+  .radio .painel[data-tipo="conectar"] #rd-painel-corpo{flex:1 1 auto;min-height:0;display:flex;
+    flex-direction:column}
+  .radio .painel[data-tipo="conectar"] .conectar{flex:1 1 auto;min-height:0}
+  .radio .painel[data-tipo="conectar"] .achados{flex:1 1 auto;min-height:0;overflow-y:auto;
+    padding-right:4px}
   .radio .grupo{display:flex;flex-direction:column;gap:6px}
   .radio .grupo-rot{font-size:11px;font-weight:600;display:flex;align-items:center;gap:6px;
     margin-top:2px;color:var(--cor-do-grupo)}
@@ -1919,13 +1927,6 @@ def _opcoes_da_falta() -> str:
 
 
 OPCOES_DA_FALTA = _opcoes_da_falta()
-INTERRUPTOR_PROCURAR = (
-    '<button class="cadeado'
-    + (" ligada" if CAMPOS_DO_RADIO["radio-procurando"] == _pacote08.PROCURAR_LIGADO else "")
-    + '" data-gesto="radio-procurar" data-campo="radio-procurando" data-hef-alvo="classe" '
-    f'data-hef-classe="ligada" data-hef-quando="{_pacote08.PROCURAR_LIGADO}" '
-    'title="Procura aparelhos no adaptador aberto. Desligue para parar.">'
-    '<span class="p"></span>Procurar</button>')
 SPRITE_DO_RADIO = _sprite_do_radio()
 
 
@@ -2387,7 +2388,8 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       var cs = getComputedStyle(p), vao = parseFloat(cs.rowGap) || 0, precisa = 0, n = 0;
       Array.prototype.forEach.call(p.children, function(c){
         if(c.offsetParent === null && getComputedStyle(c).position !== 'fixed') return;
-        precisa += c.scrollHeight; n += 1;
+        var lista = um('.achados', c);
+        precisa += c.scrollHeight + (lista ? lista.scrollHeight - lista.clientHeight : 0); n += 1;
       });
       precisa += vao * Math.max(0, n - 1) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)
                  + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) + 2;
@@ -2872,7 +2874,6 @@ MIOLO = f'''{TABELA_DAS_CORES}
           <div class="painel-cab">
             <span class="pulso" id="rd-pulso"></span>
             <h2 id="rd-painel-titulo"></h2>
-            {INTERRUPTOR_PROCURAR}
             <button class="btn so-icone fechar" id="rd-fechar" aria-label="Fechar" title="Fechar">
               <svg class="i" aria-hidden="true"><use href="#rd-sair"/></svg></button>
           </div>
