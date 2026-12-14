@@ -69,6 +69,14 @@ def test_o_atalho_para_fora_do_cache_nao_se_segue(lar: Path, tmp_path: Path,
     assert "Nada a limpar." in capsys.readouterr().out
 
 
+def test_a_sobra_vazia_tambem_sai(lar: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    sobra = _cache(lar) / _sobra()
+    sobra.mkdir(parents=True)
+    cmd_limpar.limpar_cmd(seco=False)
+    assert not sobra.exists()
+    assert "Nada a limpar." not in capsys.readouterr().out
+
+
 def test_sem_sobra_o_comando_diz_que_nao_ha_nada(capsys: pytest.CaptureFixture[str]) -> None:
     cmd_limpar.limpar_cmd(seco=False)
     assert "Nada a limpar." in capsys.readouterr().out

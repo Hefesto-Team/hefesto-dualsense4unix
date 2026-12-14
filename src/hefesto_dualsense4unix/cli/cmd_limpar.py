@@ -54,7 +54,7 @@ def limpar_cmd(*, seco: bool) -> None:
     for versao in versoes:
         total += versao.tamanho
         typer.echo(f"{_em_mb(versao.tamanho):>8}  {versao.pasta}")
-    if not total:
+    if not (pastas or pacotes or versoes):
         typer.echo("Nada a limpar.")
         return
     if seco:
