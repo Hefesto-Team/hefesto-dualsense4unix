@@ -2758,12 +2758,13 @@ CSS_DAS_DUAS_ABERTAS = """
   html #rd-secao .sala{gap:6px}
   html #rd-secao .lugar-topo{min-height:32px;gap:8px;padding:0 8px}
   html #rd-secao .lugar-ico{width:22px;flex:0 0 22px;font-size:16px}
-  html #rd-secao .lugar-nome{height:22px;width:8ch !important}
+  html #rd-secao .lugar-nome{height:22px;max-width:20ch;text-overflow:ellipsis}
+  html #rd-secao .linha .quem .nome{text-overflow:ellipsis}
+  html #rd-secao .lugar-nome:placeholder-shown{width:8ch !important}
   html #rd-secao .lugar-topo .leva{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   html #rd-secao .lotacao{margin-right:4px;flex:none}
   html #rd-secao .lotacao .vagas{width:84px}
   html #rd-secao .aparelhos{padding:4px 8px 6px;gap:2px}
-  html #rd-secao .lugar .aparelhos:not(:has(> *)){display:none}
   html #rd-secao .aparelhos .linha{height:28px;column-gap:6px;
     grid-template-columns:0 26px minmax(64px,1fr) repeat(5,minmax(46px,58px)) 0 22px}
   html #rd-secao .aparelhos .linha > svg{height:17px}
@@ -2771,8 +2772,11 @@ CSS_DAS_DUAS_ABERTAS = """
   html #rd-secao .coluna .hz{font-size:10.5px}
   html #rd-secao .linha .menu-da-linha{width:22px;height:22px}
 
-  html #rd-secao:not([data-aperto="0"]) .aparelhos{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;row-gap:2px}
-  html #rd-secao:not([data-aperto="0"]) .aparelhos > .soltar-fila{grid-column:1 / -1}
+  html #rd-secao:not([data-aperto="0"]) .lugar.aberto > .aparelhos{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;row-gap:2px}
+  html #rd-secao .sala > .lugar.aberto > .aparelhos:not(:has(> *)){display:none}
+  html #rd-secao:not([data-aperto="0"]) .aparelhos > .soltar-fila{margin:0;height:24px;align-items:center}
+  html #rd-secao:not([data-aperto="0"]) .aparelhos > .soltar-fila:only-child{grid-column:1 / -1}
+  html #rd-secao:not([data-aperto="0"]) .soltar-fila .lampada{height:20px;min-height:0}
   html #rd-secao:not([data-aperto="0"]) .aparelhos .linha{height:24px;column-gap:4px;
     grid-template-columns:0 22px minmax(40px,1fr) repeat(5,22px) 0 20px}
   html #rd-secao:not([data-aperto="0"]) .aparelhos .linha > svg{height:15px}
@@ -2793,9 +2797,11 @@ CSS_DAS_DUAS_ABERTAS = """
   html #rd-secao[data-aperto="2"] > .quadro-topo{padding-top:7px;padding-bottom:3px}
   html #rd-secao[data-aperto="2"] > .quadro-corpo{padding-bottom:6px}
   html #rd-secao[data-aperto="2"] .sala{gap:4px}
-  html #rd-secao[data-aperto="2"] .aparelhos{row-gap:1px;padding:1px 8px 2px}
+  html #rd-secao[data-aperto="2"] .lugar.aberto > .aparelhos{row-gap:1px;padding:1px 8px 2px}
   html #rd-secao[data-aperto="2"] .aparelhos .linha{height:21px;grid-template-columns:0 22px minmax(40px,1fr) repeat(5,21px) 0 19px}
   html #rd-secao[data-aperto="2"] .aparelhos .linha > svg{height:14px}
+  html #rd-secao[data-aperto="2"] .aparelhos > .soltar-fila{height:21px}
+  html #rd-secao[data-aperto="2"] .soltar-fila .lampada{height:18px}
   html #rd-secao[data-aperto="2"] .aparelhos .linha .nome{font-size:12px}
   html #rd-secao[data-aperto="2"] .coluna{height:18px;width:21px;border-radius:5px}
   html #rd-secao[data-aperto="2"] .coluna .i{font-size:12px}

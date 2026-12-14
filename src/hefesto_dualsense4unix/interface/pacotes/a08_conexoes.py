@@ -3023,13 +3023,16 @@ LINHAS_NO_PRIMEIRO_APERTO = 12
 
 def aperto_da_sala(cena: dict[str, Any]) -> str:
     lugares = list(cena.get("lugares") or ())
-    fechados = {str(x) for x in cena.get("fechados") or ()}
-    por = [0 if len(lugares) > 1 and str(lug["id"]) in fechados
-           else len(_quem_mora_a_vista(cena, str(lug["id"]))) for lug in lugares]
-    fileiras = sum(1 + (k if k <= LINHAS_NUMA_COLUNA else (k + 1) // 2) for k in por)
-    if sum(1 + k for k in por) <= LINHAS_SEM_APERTO and fileiras <= FILEIRAS_DO_MAPA_SEM_APERTO:
+    fechados = {str(x) for x in cena.get("fechados") or ()} if len(lugares) > 1 else set()
+    moram = [len(_quem_mora_a_vista(cena, str(lug["id"]))) for lug in lugares]
+    por = [(0, 0) if str(lug["id"]) in fechados else (k, int(_tem_lampada(cena, str(lug["id"]))))
+           for lug, k in zip(lugares, moram, strict=True)]
+    fileiras = sum(1 + (k if k <= LINHAS_NUMA_COLUNA else (k + 1) // 2) for k in moram)
+    if (sum(1 + k + fila for k, fila in por) <= LINHAS_SEM_APERTO
+            and fileiras <= FILEIRAS_DO_MAPA_SEM_APERTO):
         return "0"
-    return "1" if sum(1 + (k + 1) // 2 for k in por) <= LINHAS_NO_PRIMEIRO_APERTO else "2"
+    duas = sum(1 + (k + fila + 1) // 2 for k, fila in por)
+    return "1" if duas <= LINHAS_NO_PRIMEIRO_APERTO else "2"
 
 
 def o_lugar_aberto(cena: dict[str, Any]) -> str:

@@ -470,3 +470,110 @@ def test_com_o_painel_de_conectar_aberto_o_nome_de_cada_controle_se_le_inteiro(c
     lido = json.loads(lido) if isinstance(lido, str) else lido
     assert lido["aberto"] and lido["nomes"] > 0, lido
     assert lido["cortados"] == [] and lido["sob_o_painel"] == 0, lido
+
+
+def cena_com_a_lampada(contas: tuple[int, ...], destino: int) -> dict:
+    cena = cena_com(contas)
+    quem = next(a for a in cena["aparelhos"]
+                if a["tipo"] == "controle" and a["lugar"] != f"L{destino}")
+    return {**cena, "proposta": {"controle": quem["id"], "destino": f"L{destino}"}}
+
+
+def cena_com_nomes_compridos(contas: tuple[int, ...]) -> dict:
+    cena = cena_com(contas)
+    for lugar in cena["lugares"][1:]:
+        lugar["nome"] = "Adaptador do quarto dos fundos"
+    for aparelho in cena["aparelhos"]:
+        if aparelho["tipo"] == "controle":
+            aparelho["nome"] = "Controle da sala de estar grande"
+    return cena
+
+
+@pytest.mark.parametrize(("contas", "fechados", "lampada", "aperto"), [
+    ((4, 3), (), None, "0"),
+    ((4, 3), (), 2, "1"),
+    ((4, 4), (), None, "1"),
+    ((4, 4), ("L2",), None, "0"),
+    ((4,), ("L1",), None, "0"),
+    ((4, 4, 3, 4, 4), (), 3, "2"),
+    ((2, 2, 2, 4, 3), (), None, "1"),
+    ((2, 2, 2, 4, 3), (), 5, "1"),
+    ((2, 2, 2, 4, 4), (), 1, "2"),
+], ids=["nove-linhas", "nove-e-a-lampada", "dez-linhas", "um-fechado", "o-unico-nao-fecha", "cinco-cheios",
+        "doze-fileiras", "a-lampada-na-vaga-do-impar", "a-lampada-abre-fileira"])
+def test_o_aperto_conta_o_adaptador_fechado_como_uma_linha_e_a_lampada_como_um_aparelho(
+        contas, fechados, lampada, aperto):
+    cena = cena_com_a_lampada(contas, lampada) if lampada else cena_com(contas)
+    assert a08.aperto_da_sala({**cena, "fechados": frozenset(fechados)}) == aperto
+
+
+A_SALA_APERTADA = r"""(function(){
+  var alto = function(e){ return e ? e.getBoundingClientRect().height : 0; };
+  var lampada = document.querySelector('.radio .sala .lampada'), fila = lampada && lampada.closest('.soltar-fila');
+  var vizinha = fila && fila.previousElementSibling;
+  var nomes = Array.prototype.map.call(document.querySelectorAll('.radio .sala .lugar-nome'), function(n){
+    return {valor: n.value, largura: n.getBoundingClientRect().width, corte: getComputedStyle(n).textOverflow}; });
+  return JSON.stringify({medida: JSON.parse(MEDIR),
+    lugares: Array.prototype.map.call(document.querySelectorAll('.radio .sala > .lugar'), function(l){
+      return {aberto: l.classList.contains('aberto'), topo: alto(l.querySelector('.lugar-topo')),
+              aparelhos: alto(l.querySelector('.aparelhos')), linhas: l.querySelectorAll('.linha').length}; }),
+    lampada: alto(lampada), na_fileira_da_vizinha: !!vizinha
+      && Math.abs(fila.getBoundingClientRect().top - vizinha.getBoundingClientRect().top) < 2,
+    nomes: nomes});
+})()""".replace("MEDIR", MEDIR)
+
+FECHAR_O_PRIMEIRO = ("(function(){ document.querySelector('.radio .sala > .lugar .abre-lugar').click();"
+                     f" return {A_SALA_APERTADA}; }})()")
+
+
+@pytest.fixture(scope="module")
+def apertada() -> dict:
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    externo = a_linha_do_externo()
+    cenas = {"fechado": {**cena_com((4, 4, 4)), "fechados": frozenset({"L2"})},
+             "lampada": cena_com_a_lampada((4, 4, 3, 4, 4), 3),
+             "lampada-sozinha": cena_com_a_lampada((4, 4, 0, 4, 4), 3),
+             "nomes": cena_com_nomes_compridos((4, 4, 4, 4, 4)),
+             "nomes-sem-aperto": cena_com_nomes_compridos((1, 1, 4))}
+    passos = [f"(function(){{ {APLICAR}({json.dumps(os_campos(c, externo))}, {json.dumps(CARTOES)});"
+              f" return {A_SALA_APERTADA}; }})()" for c in cenas.values()]
+    passos.insert(1, FECHAR_O_PRIMEIRO)
+    lidos = [json.loads(r) if isinstance(r, str) else r for r in _no_webkit(PAGINA, (1212, 810), passos)]
+    return dict(zip(["fechado", "fechado-pela-seta", *list(cenas)[1:]], lidos, strict=True))
+
+
+def _cabe(lido: dict) -> bool:
+    return all(v["pede"] <= v["tem"] and v["doc_pede"] <= v["doc_tem"] and v["mapa"] == v["mapa_a_vista"] > 0
+               for v in (lido["medida"]["duas"], lido["medida"]["so_radio"]))
+
+
+def test_no_aperto_o_adaptador_fechado_esconde_os_aparelhos_e_a_seta_fecha_so_o_dela(apertada):
+    lido = apertada["fechado"]
+    assert lido["medida"]["aperto"] == "1", lido["medida"]
+    assert [lug["aberto"] for lug in lido["lugares"]] == [True, False, True], lido["lugares"]
+    assert [lug["aparelhos"] > 0 for lug in lido["lugares"]] == [True, False, True], lido["lugares"]
+    assert all(lug["linhas"] == 4 for lug in lido["lugares"]), lido["lugares"]
+    pela_seta = apertada["fechado-pela-seta"]["lugares"]
+    assert [lug["aparelhos"] > 0 for lug in pela_seta] == [False, False, True], pela_seta
+    assert _cabe(lido) and _cabe(apertada["fechado-pela-seta"])
+
+
+def test_a_lampada_da_sugestao_ocupa_a_vaga_de_um_aparelho_e_a_sala_segue_cabendo(apertada):
+    lido = apertada["lampada"]
+    assert lido["medida"]["aperto"] == "2" and lido["lampada"] > 0, lido
+    assert lido["na_fileira_da_vizinha"], lido
+    assert _cabe(lido), lido["medida"]
+    sozinha = apertada["lampada-sozinha"]
+    assert sozinha["lampada"] > 0 and sozinha["lugares"][2]["aparelhos"] > 0, sozinha
+    assert _cabe(sozinha), sozinha["medida"]
+
+
+@pytest.mark.parametrize("cena", ["nomes", "nomes-sem-aperto"])
+def test_o_nome_comprido_do_adaptador_ganha_largura_e_corta_com_reticencias_sem_rolar(apertada, cena):
+    lido = apertada[cena]
+    sem_nome, *com_nome = lido["nomes"]
+    assert sem_nome["valor"] == "" and com_nome, lido["nomes"]
+    for nome in com_nome:
+        assert nome["largura"] > sem_nome["largura"] * 1.5 and nome["corte"] == "ellipsis", lido["nomes"]
+    assert _cabe(lido), lido["medida"]
