@@ -12,10 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from hefesto_dualsense4unix.core.numeros_da_sony import PAR_DUALSENSE_TEXTO
-from hefesto_dualsense4unix.integrations.kernel_cmdline import (
-    HEFESTO_QUIRK_IDS,
-    HEFESTO_QUIRK_IDS_VELHOS,
-)
+from hefesto_dualsense4unix.integrations.kernel_cmdline import sysfs_sem_o_hefesto
 from hefesto_dualsense4unix.utils.repo_files import (
     FRASE_DE_ATUALIZAR,
     esta_instalacao_e_um_checkout,
@@ -235,10 +232,6 @@ def gesto_de_instalar(
     return FRASE_DE_INSTALAR_GENERICA.format(biblioteca=NOME_DA_DEPENDENCIA[chave])
 
 
-_QUIRK_RE = re.compile("|".join(re.escape(i.rsplit(":", 1)[0]) for i in HEFESTO_QUIRK_IDS))
-_QUIRK_DO_PAD_VIRTUAL_RE = re.compile(
-    "|".join(re.escape(i.rsplit(":", 1)[0]) + ":[a-z]*n" for i in HEFESTO_QUIRK_IDS_VELHOS)
-)
 _SND_QUIRK_RE = re.compile(PAR_DUALSENSE_TEXTO + ":.*ignore_ctl_error")
 _CARD_HEADER_RE = re.compile(r"^\s*\d+\s*\[")
 _STEAM_INPUT_RE = re.compile(
@@ -314,21 +307,14 @@ def check_quirk(quirks_text: str | None = None) -> tuple[str, str]:
             ).read_text(encoding="utf-8", errors="ignore")
         except Exception:
             quirks_text = ""
-    if _QUIRK_DO_PAD_VIRTUAL_RE.search(quirks_text or ""):
+    if sysfs_sem_o_hefesto(quirks_text or "") is not None:
         return WARN, (
-            "defeito: o pad virtual (054c:0df2) espera 200 ms por pedido; com 4 "
-            f"controles o jogo perde os controles. {PREFIXO_DA_CURA}"
-            f"{gesto_de_atualizar()} e reinicie o computador (a linha do kernel "
-            "troca no próximo boot)."
+            "defeito: o ajuste velho do USB do controle espera 200 ms por pedido: o "
+            "controle pelo cabo leva uns 10 s para aparecer e, com 4 controles, o jogo "
+            f"perde os controles. {PREFIXO_DA_CURA}{gesto_de_atualizar()} e reinicie o "
+            "computador (a linha do kernel troca no próximo boot)."
         )
-    if _QUIRK_RE.search(quirks_text or ""):
-        return OK, "quirk anti-storm ativo (054c:0ce6 — áudio USB espaçado)"
-    return WARN, (
-        "o cinto extra do áudio USB não está posto (sob carga o travamento "
-        f"pode voltar). {PREFIXO_DA_CURA}nada, enquanto a linha da cura do "
-        "travamento do USB, logo acima, estiver verde — é essa linha que resolve na "
-        "raiz."
-    )
+    return OK, "o USB do controle sem atraso por pedido"
 
 
 def find_localconfig_vdfs(home: Path) -> list[Path]:

@@ -815,46 +815,6 @@ check_input_uaccess() {
     pass "touchpad e giroscópio com ACL da sessão em ${vistos_com_acl} nó(s) do controle físico — sem depender do grupo 'input'"
 }
 
-check_usb_quirk() {
-    local marker="054c:0ce6:gn"
-    local active=0 scheduled=0 runtime=0
-    grep -q "${marker}" /proc/cmdline 2>/dev/null && active=1
-    { [[ -r /etc/kernelstub/configuration ]] && grep -q "${marker}" /etc/kernelstub/configuration 2>/dev/null; } && scheduled=1
-    { [[ -r /etc/default/grub ]] && grep -q "${marker}" /etc/default/grub 2>/dev/null; } && scheduled=1
-    { [[ -r /sys/module/usbcore/parameters/quirks ]] && grep -q "${marker}" /sys/module/usbcore/parameters/quirks 2>/dev/null; } && runtime=1
-
-    if [[ "${active}" -eq 1 ]]; then
-        info "quirk de áudio USB ATIVO neste boot (usbcore.quirks=...gn) — storm -71 mitigado PRESERVANDO o áudio do DualSense"
-    elif [[ "${scheduled}" -eq 1 ]]; then
-        info "quirk de áudio USB agendado p/ o próximo boot (config do bootloader) — reinicie para valer; status: scripts/install_usb_quirk.sh --status"
-    elif [[ "${runtime}" -eq 1 ]]; then
-        info "quirk de áudio USB armado em runtime (sysfs) — vale no próximo replug; para persistir no cmdline: scripts/install_usb_quirk.sh"
-    else
-        info "quirk de áudio USB ausente — o install o põe por default (passo 3e, cmdline gerenciado); à mão: scripts/install_usb_quirk.sh. É a alavanca que PRESERVA o áudio (a regra 75 é a que o desliga): use uma OU outra."
-    fi
-    if [[ "${active}" -eq 1 || "${scheduled}" -eq 1 || "${runtime}" -eq 1 ]]; then
-        info "  caveat: o quirk preserva o áudio no nível do KERNEL (sem storm); com os WP 52/53 o nó segue suprimido no PipeWire até removê-los ou definir DUALSENSE_MIC_INTENDED=1"
-    fi
-}
-
-check_usb_storm_config_conflict() {
-    local rule75=0
-    if [[ -e /etc/udev/rules.d/75-ps5-controller-disable-usb-audio.rules \
-          || -e /usr/lib/udev/rules.d/75-ps5-controller-disable-usb-audio.rules ]]; then
-        rule75=1
-    fi
-
-    local marker="054c:0ce6:gn" quirk=0
-    grep -q "${marker}" /proc/cmdline 2>/dev/null && quirk=1
-    { [[ -r /etc/kernelstub/configuration ]] && grep -q "${marker}" /etc/kernelstub/configuration 2>/dev/null; } && quirk=1
-    { [[ -r /etc/default/grub ]] && grep -q "${marker}" /etc/default/grub 2>/dev/null; } && quirk=1
-    { [[ -r /sys/module/usbcore/parameters/quirks ]] && grep -q "${marker}" /sys/module/usbcore/parameters/quirks 2>/dev/null; } && quirk=1
-
-    if [[ "${rule75}" -eq 1 && "${quirk}" -eq 1 ]]; then
-        warn "config contraditória: o quirk (usbcore.quirks=...gn) PRESERVA o áudio do DualSense, mas a regra 75 o DESLIGA — escolha UMA. Para manter o áudio: remova a 75 (uninstall ou reinstale sem --disable-usb-audio). Para áudio-off: remova o quirk (scripts/install_usb_quirk.sh --remove)."
-    fi
-}
-
 check_bandeja() {
     local autostart="${HOME}/.config/autostart/hefesto-dualsense4unix-tray.desktop"
     if [[ -r "${autostart}" ]]; then
@@ -3380,26 +3340,25 @@ check_cmdline_platform() {
     backend="$(sed -n 's/^backend=//p' <<<"${lido}")"; seguintes="$(sed -n 's/^tokens=//p' <<<"${lido}")"
     recusa="$(sed -n 's/^falhou\t//p' <<<"${lido}")"
     if [[ -z "${lido}" || -n "${recusa}" ]]; then seguintes="$(cat "${kstub}" "${grub}" "${kcmd}" 2>/dev/null || true)"; fi
-    for tok in "usbcore.autosuspend=-1" "054c:0ce6:gn"; do
-        ativo=0; agendado=0; [[ "${seguintes}" == *"${tok}"* ]] && agendado=1
-        grep -qF "${tok}" "${cmdline}" 2>/dev/null && ativo=1
-        if [[ "${ativo}" -eq 1 ]]; then
-            pass "cmdline: ${tok} APLICADO neste boot"
-        elif [[ "${tok}" == "usbcore.autosuspend=-1" && "${bateria}" -eq 1 ]]; then
-            info "cmdline: ${tok} fica de fora, de propósito: o computador tem bateria, e ele desligaria a economia de todo aparelho USB"
-        elif [[ "${agendado}" -eq 1 ]]; then
-            warn "cmdline: ${tok} agendado mas NÃO ativo — pendente de reboot"
-        elif [[ "${backend}" == "none" ]]; then info "cmdline: ${tok} ausente, e o carregador de boot daqui não é kernelstub, grub nem /etc/kernel/cmdline: ponha à mão $(sed -n 's/^manual=//p' <<<"${lido}"): ${tok/#054c/usbcore.quirks=054c}"
-        elif [[ -n "${recusa}" ]]; then
-            warn "cmdline: ${tok} ausente, e o install não mexe no grub (${recusa}): ponha à mão no cmdline do kernel ${tok/#054c/usbcore.quirks=054c}"
-        else
-            warn "cmdline: ${tok} ausente — $(conselho_de_instalacao)$(so_no_checkout "(o passo 3e aplica com MERGE no token único e registro de dono)")"
-        fi
-    done
+    tok="usbcore.autosuspend=-1"
+    ativo=0; agendado=0; [[ "${seguintes}" == *"${tok}"* ]] && agendado=1
+    grep -qF "${tok}" "${cmdline}" 2>/dev/null && ativo=1
+    if [[ "${ativo}" -eq 1 ]]; then
+        pass "cmdline: ${tok} APLICADO neste boot"
+    elif [[ "${bateria}" -eq 1 ]]; then
+        info "cmdline: ${tok} fica de fora, de propósito: o computador tem bateria, e ele desligaria a economia de todo aparelho USB"
+    elif [[ "${agendado}" -eq 1 ]]; then
+        warn "cmdline: ${tok} agendado mas NÃO ativo — pendente de reboot"
+    elif [[ "${backend}" == "none" ]]; then info "cmdline: ${tok} ausente, e o carregador de boot daqui não é kernelstub, grub nem /etc/kernel/cmdline: ponha à mão $(sed -n 's/^manual=//p' <<<"${lido}"): ${tok}"
+    elif [[ -n "${recusa}" ]]; then
+        warn "cmdline: ${tok} ausente, e o install não mexe no grub (${recusa}): ponha à mão no cmdline do kernel ${tok}"
+    else
+        warn "cmdline: ${tok} ausente — $(conselho_de_instalacao)$(so_no_checkout "(o passo 3e aplica com MERGE no token único e registro de dono)")"
+    fi
     local n_tokens
     n_tokens="$(grep -o 'usbcore\.quirks=' "${cmdline}" 2>/dev/null | wc -l || true)"
     if [[ "${n_tokens:-0}" -gt 1 ]]; then
-        warn "MAIS DE UM token usbcore.quirks= no cmdline (${n_tokens}) — o kernel respeita só um; $(conselho_de_instalacao)$(so_no_checkout "(o passo 3e funde num token único)")"
+        warn "MAIS DE UM token usbcore.quirks= no cmdline (${n_tokens}) — o kernel respeita só um: junte as entradas num token só, no carregador de boot"
     fi
     if [[ -f "${owners}" ]]; then
         info "donos registrados: $(tr '\n' ' ' < "${owners}")"
@@ -5571,22 +5530,22 @@ _ko_da_casa() {
     ( source "${ROOT_DIR}/scripts/dkms_lib.sh"; dkms_ko_da_casa "$1" )
 }
 
-check_cmdline_pad_virtual() {
-    local cmdline="${HEFESTO_DOCTOR_CMDLINE:-/proc/cmdline}"
-    local kstub="${HEFESTO_DOCTOR_KERNELSTUB:-/etc/kernelstub/configuration}"
-    local grub="${HEFESTO_DOCTOR_GRUB:-/etc/default/grub}"
-    local velho="054c:0df2:gn" onde="" agendado=0 vivo=0
-    local sysq="${HEFESTO_DOCTOR_SYS:-/sys}/module/usbcore/parameters/quirks"
-    grep -qF "${velho}" "${cmdline}" 2>/dev/null && onde="${onde} neste boot"
-    { [[ -r "${kstub}" ]] && grep -qF "${velho}" "${kstub}" 2>/dev/null; } && { onde="${onde} no kernelstub"; agendado=1; }
-    { [[ -r "${grub}" ]] && grep -qF "${velho}" "${grub}" 2>/dev/null; } && { onde="${onde} no grub"; agendado=1; }
-    { [[ -r "${sysq}" ]] && grep -qF "${velho}" "${sysq}" 2>/dev/null; } && { onde="${onde} no sysfs"; vivo=1; }
-    if [[ "${agendado}" -eq 1 ]]; then
-        warn "DEFEITO: cmdline: ${velho} (${onde# }) — o pad virtual espera 200 ms por pedido; com 4 controles o jogo perde os controles. $(conselho_de_instalacao)$(so_no_checkout "(o passo 3e tira o 054c:0df2 e mantém o 054c:0ce6)")"
-    elif [[ "${vivo}" -eq 1 ]]; then
-        warn "DEFEITO: cmdline: ${velho} (${onde# }) — o pad virtual espera 200 ms por pedido; com 4 controles o jogo perde os controles. O bootloader já está curado: reinicie o computador."
-    elif [[ -n "${onde}" ]]; then
-        info "cmdline: ${velho} só na linha deste boot, fora do sysfs e do bootloader — some no próximo boot"
+check_cmdline_quirk_velho() {
+    local visto onde
+    visto="$(python3 -I "${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py" quirk-ver \
+        --kernelstub-conf "${HEFESTO_DOCTOR_KERNELSTUB:-/etc/kernelstub/configuration}" \
+        --grub-conf "${HEFESTO_DOCTOR_GRUB:-/etc/default/grub}" \
+        --kernel-cmdline "${HEFESTO_DOCTOR_KERNEL_CMDLINE:-/etc/kernel/cmdline}" \
+        --sysfs "${HEFESTO_DOCTOR_SYS:-/sys}/module/usbcore/parameters/quirks" \
+        --proc-cmdline "${HEFESTO_DOCTOR_CMDLINE:-/proc/cmdline}" 2>/dev/null || true)"
+    [[ -n "${visto}" ]] || return 0
+    onde="$(cut -f1,2 <<<"${visto}" | tr '\t\n' ' ;')"
+    if grep -q '^troca' <<<"${visto}"; then
+        warn "DEFEITO: o usbcore.quirks velho do Hefesto (${onde}) espera 200 ms por pedido: o cabo leva uns 10 s para o controle aparecer, e com 4 controles o jogo perde os controles. $(conselho_de_instalacao)$(so_no_checkout "(o passo 3e-quirk o tira)")"
+    elif grep -q '^sysfs' <<<"${visto}"; then
+        warn "DEFEITO: o usbcore.quirks velho do Hefesto segue no sysfs (${onde}), e a partida já está curada: $(conselho_de_instalacao) ou reinicie o computador"
+    else
+        info "o usbcore.quirks velho do Hefesto só na linha deste boot, fora do sysfs e do carregador — some ao reiniciar"
     fi
 }
 
@@ -6133,7 +6092,7 @@ check_usb_dropout() {
     done
 
     if [[ "${dsx_hits:-0}" -gt 0 ]]; then
-        info "o -71 ATINGE o DualSense -- storm port-independente; fix: quirk usbcore.quirks=...gn,gn (alavanca A, preserva áudio) OU regra 75 authorized=0 (alavanca B). Cheque: scripts/install_usb_quirk.sh --check"
+        info "o -71 ATINGE o DualSense -- storm port-independente; fix: a cura do snd_usb_audio (scripts/install_snd_quirk.sh, preserva o áudio) OU a regra 75 authorized=0 (sem áudio)"
     else
         info "o -71 deste boot NÃO é do DualSense -- provável outro device (ex: webcam). Valide o dsx abrindo a Steam com --watch-dropout."
     fi
@@ -6160,8 +6119,8 @@ suggest_port() {
     bus="$(cat "$ds_dev/busnum" 2>/dev/null)"
     info "DualSense em Bus ${bus}, controlador $(pci_label "$ds_pci")"
     info "  topologia apenas (diagnóstico neutro). O storm -71 é port-independente:"
-    info "  o fix é o quirk usbcore.quirks=...gn,gn (alavanca A, preserva áudio)"
-    info "  OU a regra 75 authorized=0 (alavanca B). Cheque: scripts/install_usb_quirk.sh --check"
+    info "  o fix é a cura do snd_usb_audio (scripts/install_snd_quirk.sh, preserva o áudio)"
+    info "  OU a regra 75 authorized=0 (sem áudio)"
 }
 
 watch_dropout() {
@@ -6692,8 +6651,6 @@ main() {
     check_udev
     check_o_no_fisico_nasce_sem_acl
     check_usb_audio_off
-    check_usb_quirk
-    check_usb_storm_config_conflict
     check_uinput
     check_emulacao_de_mouse_e_teclado
     check_uhid
@@ -6719,7 +6676,7 @@ main() {
     check_familias_do_radio
     check_resets_do_usb
     check_cmdline_platform
-    check_cmdline_pad_virtual
+    check_cmdline_quirk_velho
     hdr "rádio e pareamento (G2)"
     check_bluez_backport_version
     check_bluez_curas_do_backport

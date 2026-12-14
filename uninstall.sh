@@ -30,7 +30,6 @@ if [[ "${HOME}/.local/state/${APP_ID}" != "${ESTADO_DO_XDG}" ]]; then
 fi
 
 REMOVE_UDEV=1
-REMOVE_USB_QUIRK=0
 KEEP_CONFIG=1
 SO_O_APPLET=0
 KEEP_STEAM_INPUT=0
@@ -50,7 +49,7 @@ DKMS, drop-ins). Por padrão PRESERVA sua configuração e seus perfis.
 Opções:
   --keep-udev           preserva as regras udev + modules-load (a do nó do
                         DualSense fica aberta, porque o broker sai)
-  --remove-usb-quirk    remove também o quirk da cmdline (sensível; exige reboot)
+  --remove-usb-quirk    sem efeito desde 14/12/2026: o usbcore.quirks velho sai sempre
   --purge-config        APAGA config, perfis e as cópias de pareamento do
                         Bluetooth (destrutivo; o padrão é preservar)
   --so-o-applet         remove SÓ o applet COSMIC aposentado (binário, .desktop
@@ -82,7 +81,7 @@ for arg in "$@"; do
     case "$arg" in
         --keep-udev)         REMOVE_UDEV=0 ;;
         --udev)              REMOVE_UDEV=1 ;;
-        --remove-usb-quirk)  REMOVE_USB_QUIRK=1 ;;
+        --remove-usb-quirk)  ;;
         --so-o-applet)       SO_O_APPLET=1 ;;
         --purge-config)      KEEP_CONFIG=0 ;;
         --keep-config)       KEEP_CONFIG=1 ;;
@@ -1540,17 +1539,16 @@ for _bz_sobra in "${HOME}/.cache/hefesto-dualsense4unix/bluez-obra" \
     fi
 done
 
-if [[ "${REMOVE_USB_QUIRK}" -eq 1 ]]; then
-    if [[ -x "${ROOT_DIR}/scripts/install_usb_quirk.sh" ]]; then
-        log "removendo quirk de boot usbcore.quirks (--remove-usb-quirk)"
-        bash "${ROOT_DIR}/scripts/install_usb_quirk.sh" --remove \
-            || log "  ERRO: install_usb_quirk.sh --remove falhou — rode manualmente"
+_quirk_dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py"
+if command -v python3 >/dev/null 2>&1 && [[ -f "${_quirk_dono}" ]] \
+        && [[ -n "$(python3 -I "${_quirk_dono}" quirk-ver 2>/dev/null | grep -v '^neste-boot')" ]]; then
+    if [[ "${DRY_RUN}" -eq 1 ]]; then
+        _ENS_ROOT="(root) " _faria "python3 -I ${_quirk_dono} quirk-remover (tira o usbcore.quirks velho do Hefesto)"
+    elif sudo -n python3 -I "${_quirk_dono}" quirk-remover >/dev/null 2>&1; then
+        log "tirei o usbcore.quirks velho do Hefesto da linha de partida e do sysfs (vale no próximo boot)"
     else
-        log "scripts/install_usb_quirk.sh ausente — pulei a remoção do quirk de boot"
+        log "  ERRO: o usbcore.quirks velho não saiu — rode: sudo python3 -I ${_quirk_dono} quirk-remover"
     fi
-else
-    log "quirk de boot usbcore.quirks preservado (cmdline é sensível). Para remover:"
-    log "  bash scripts/install_usb_quirk.sh --remove   (ou ./uninstall.sh --remove-usb-quirk)"
 fi
 
 CMDLINE_OWNERS_FILE="${HOME}/.local/state/hefesto-dualsense4unix/cmdline-owners.conf"

@@ -716,6 +716,8 @@ def desinstalar_de_mentira(r: m.Raizes, monkeypatch: pytest.MonkeyPatch) -> None
                 "etc/systemd/system/hefesto-hidraw-broker.service"):
         (r.sistema / rel).unlink()
     shutil.rmtree(r.sistema / "usr/local/lib/hefesto-dualsense4unix")
+    (r.sistema / "etc/kernelstub/configuration").write_text(
+        '{"user": {"kernel_options": []}}', encoding="utf-8")
     if r.varlib.is_dir():
         shutil.rmtree(r.varlib)
 
@@ -752,7 +754,6 @@ def test_a_casa_inteira_da_a_volta_completa(
     assert defeitos == [], defeitos
     de_proposito = {x.o_que for x in rastros if x.de_proposito}
     assert "o backup que o uninstall faz" in de_proposito
-    assert any("quirk usbcore" in o for o in de_proposito)
 
     instalar_de_mentira(r)
     (r.config / m.SLUG / "controllers.json").write_text('{"order": []}', encoding="utf-8")
