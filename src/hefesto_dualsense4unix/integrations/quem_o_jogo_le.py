@@ -536,22 +536,28 @@ def ha_jogo_aberto(
         if levanta_na_duvida:
             raise
         return True
-    candidatos = set(_assinados(raiz, map(str, pids)))
+    assinados = set(_assinados(raiz, map(str, pids)))
+    if _algum_conta(assinados, raiz, eu):
+        return True
     alvos = nos_dos_pads_virtuais(raiz_sys, raiz_dev)
-    if alvos:
-        achados, inteira = _MEMORIA.varrer(alvos, raiz) if memoria else _varrer(alvos, raiz, False)
-        if not inteira:
-            if levanta_na_duvida:
-                raise NaoSeiError("a varredura dos pads virtuais estourou o orçamento")
-            return True
-        candidatos.update(s.pid for s in achados)
+    if not alvos:
+        return False
+    achados, inteira = _MEMORIA.varrer(alvos, raiz) if memoria else _varrer(alvos, raiz, False)
+    if not inteira:
+        if levanta_na_duvida:
+            raise NaoSeiError("a varredura dos pads virtuais estourou o orçamento")
+        return True
+    return _algum_conta({s.pid for s in achados} - assinados, raiz, eu)
+
+
+def _algum_conta(pids: Iterable[int], raiz: str, eu: int) -> bool:
     return any(
         conta_como_jogo(
             _texto(os.path.join(raiz, str(pid), "comm")),
             _texto(os.path.join(raiz, str(pid), "cmdline")),
             pid=pid, meu_pid=eu, raiz_proc=raiz,
         )
-        for pid in candidatos
+        for pid in pids
     )
 
 
