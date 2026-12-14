@@ -15,8 +15,8 @@ from pathlib import Path
 AUTOSUSPEND_PARAM = "usbcore.autosuspend"
 AUTOSUSPEND_TOKEN = "usbcore.autosuspend=-1"
 QUIRKS_PARAM = "usbcore.quirks"
-HEFESTO_QUIRK_IDS: tuple[str, ...] = ("054c:0ce6:gn",)
-HEFESTO_QUIRK_IDS_VELHOS: tuple[str, ...] = ("054c:0df2:gn",)
+HEFESTO_QUIRK_IDS_VELHOS: tuple[str, ...] = ("054c:0ce6:gn", "054c:0df2:gn")
+SYSFS_QUIRKS = "sys/module/usbcore/parameters/quirks"
 
 OWNER_HEFESTO = "hefesto"
 OWNER_TERCEIRO = "terceiro"
@@ -28,6 +28,7 @@ OP_REPLACE = "replace"
 OP_PULA = "skip"
 
 NEVER_REINTRODUCE: tuple[str, ...] = (
+    *HEFESTO_QUIRK_IDS_VELHOS,
     "054c:0ce6:k",
     "processor.max_cstate",
     "threadirqs",
@@ -53,13 +54,6 @@ def tokens_for_param(tokens: Sequence[str], param: str) -> list[str]:
     return [t for t in tokens if t == param or t.startswith(prefix)]
 
 
-def _entry_key(entry: str) -> str:
-    parts = entry.split(":")
-    if len(parts) >= 2:
-        return f"{parts[0]}:{parts[1]}".lower()
-    return entry.lower()
-
-
 def _quirks_entries(token: str) -> list[str]:
     if "=" not in token:
         return []
@@ -67,41 +61,9 @@ def _quirks_entries(token: str) -> list[str]:
     return [e for e in value.split(",") if e]
 
 
-def merge_quirks_token(
-    existing_tokens: Sequence[str],
-    desired_ids: Sequence[str] = HEFESTO_QUIRK_IDS,
-    obsolete_ids: Sequence[str] = HEFESTO_QUIRK_IDS_VELHOS,
-) -> tuple[str, bool]:
-    velhos = set(obsolete_ids) - set(desired_ids)
-    result: list[str] = []
-    keys: dict[str, int] = {}
-    changed = len(existing_tokens) > 1
-    for token in existing_tokens:
-        for entry in _quirks_entries(token):
-            if entry in velhos:
-                changed = True
-                continue
-            key = _entry_key(entry)
-            if key not in keys:
-                keys[key] = len(result)
-                result.append(entry)
-    for want in desired_ids:
-        key = _entry_key(want)
-        if key in keys:
-            index = keys[key]
-            if result[index] != want:
-                result[index] = want
-                changed = True
-        else:
-            keys[key] = len(result)
-            result.append(want)
-            changed = True
-    return f"{QUIRKS_PARAM}=" + ",".join(result), changed
-
-
 def strip_quirks_token(
     existing_token: str,
-    ids_to_remove: Sequence[str] = HEFESTO_QUIRK_IDS + HEFESTO_QUIRK_IDS_VELHOS,
+    ids_to_remove: Sequence[str] = HEFESTO_QUIRK_IDS_VELHOS,
 ) -> tuple[str | None, bool]:
     ours = set(ids_to_remove)
     remaining = [e for e in _quirks_entries(existing_token) if e not in ours]
@@ -120,8 +82,7 @@ def _plan_autosuspend(tokens: Sequence[str], com_bateria: bool = False) -> Cmdli
             token=AUTOSUSPEND_TOKEN,
             owner="",
             reason=(
-                "este computador tem bateria — USB sem economia custaria a carga; "
-                "o usbcore.quirks do DualSense segue"
+                "este computador tem bateria — USB sem economia custaria a carga"
             ),
         )
     if AUTOSUSPEND_TOKEN in present:
@@ -150,73 +111,12 @@ def _plan_autosuspend(tokens: Sequence[str], com_bateria: bool = False) -> Cmdli
     )
 
 
-def _plan_quirks(
-    tokens: Sequence[str], desired_ids: Sequence[str]
-) -> CmdlineAction:
-    present = tokens_for_param(tokens, QUIRKS_PARAM)
-    merged, changed = merge_quirks_token(present, desired_ids)
-    if not present:
-        return CmdlineAction(
-            param=QUIRKS_PARAM,
-            op=OP_ADD,
-            token=merged,
-            owner=OWNER_HEFESTO,
-            reason="ausente — quirk anti-storm gn (preserva mic/fone)",
-        )
-    if not changed:
-        return CmdlineAction(
-            param=QUIRKS_PARAM,
-            op=OP_NONE,
-            token=present[0],
-            owner=OWNER_TERCEIRO,
-            reason="token único já contém os IDs do hefesto — não tocar",
-        )
-    velhos = [
-        e for t in present for e in _quirks_entries(t) if e in HEFESTO_QUIRK_IDS_VELHOS
-    ]
-    if velhos:
-        return CmdlineAction(
-            param=QUIRKS_PARAM,
-            op=OP_REPLACE,
-            token=merged,
-            remove_tokens=tuple(present),
-            owner=OWNER_COMPARTILHADO,
-            reason=(
-                f"migração: {', '.join(velhos)} sai (o pad virtual esperava 200 ms "
-                "por pedido; com 4 controles o jogo perde os controles); "
-                "uninstall remove só os IDs do hefesto"
-            ),
-        )
-    return CmdlineAction(
-        param=QUIRKS_PARAM,
-        op=OP_REPLACE,
-        token=merged,
-        remove_tokens=tuple(present),
-        owner=OWNER_COMPARTILHADO,
-        reason=(
-            "o kernel respeita SÓ UM token usbcore.quirks= — fundido com o(s) "
-            f"existente(s) ({', '.join(present)}); uninstall remove só os IDs do hefesto"
-        ),
-    )
+def plan_tokens(tokens: Sequence[str], com_bateria: bool = False) -> list[CmdlineAction]:
+    return [_plan_autosuspend(tokens, com_bateria)]
 
 
-def plan_tokens(
-    tokens: Sequence[str],
-    desired_quirk_ids: Sequence[str] = HEFESTO_QUIRK_IDS,
-    com_bateria: bool = False,
-) -> list[CmdlineAction]:
-    return [
-        _plan_autosuspend(tokens, com_bateria),
-        _plan_quirks(tokens, desired_quirk_ids),
-    ]
-
-
-def plan_cmdline(
-    cmdline: str,
-    desired_quirk_ids: Sequence[str] = HEFESTO_QUIRK_IDS,
-    com_bateria: bool = False,
-) -> list[CmdlineAction]:
-    return plan_tokens(parse_cmdline(cmdline), desired_quirk_ids, com_bateria)
+def plan_cmdline(cmdline: str, com_bateria: bool = False) -> list[CmdlineAction]:
+    return plan_tokens(parse_cmdline(cmdline), com_bateria)
 
 
 def apply_plan(tokens: Sequence[str], actions: Iterable[CmdlineAction]) -> list[str]:
@@ -291,6 +191,7 @@ class Lugares:
     grub: Path
     kernel_cmdline: Path
     raiz: Path
+    sysfs: Path = Path("/") / SYSFS_QUIRKS
 
     @classmethod
     def da_raiz(cls, raiz: str | Path = "/") -> Lugares:
@@ -300,6 +201,7 @@ class Lugares:
             grub=r / "etc/default/grub",
             kernel_cmdline=r / "etc/kernel/cmdline",
             raiz=r,
+            sysfs=r / SYSFS_QUIRKS,
         )
 
 
@@ -527,12 +429,7 @@ def escrever(
     return Escrita(tuple(novos), tuple(tuple(c) for c in comandos), falhas, tuple(avisos))
 
 
-def plano_do_quirk(tokens: Sequence[str], remover: bool = False) -> tuple[list[str], list[str]]:
-    if not remover:
-        acao = _plan_quirks(tokens, HEFESTO_QUIRK_IDS)
-        if acao.op in (OP_NONE, OP_PULA):
-            return [], []
-        return list(acao.remove_tokens), [acao.token]
+def plano_do_quirk(tokens: Sequence[str]) -> tuple[list[str], list[str]]:
     tira: list[str] = []
     poe: list[str] = []
     for token in tokens_for_param(tokens, QUIRKS_PARAM):
@@ -544,6 +441,12 @@ def plano_do_quirk(tokens: Sequence[str], remover: bool = False) -> tuple[list[s
     return tira, poe
 
 
+def sysfs_sem_o_hefesto(texto: str) -> str | None:
+    entradas = [e for e in texto.strip().split(",") if e]
+    ficam = [e for e in entradas if e not in HEFESTO_QUIRK_IDS_VELHOS]
+    return None if ficam == entradas else ",".join(ficam)
+
+
 def _lugares_do_argv(args: argparse.Namespace) -> Lugares:
     base = Lugares.da_raiz(args.raiz)
     return Lugares(
@@ -551,6 +454,7 @@ def _lugares_do_argv(args: argparse.Namespace) -> Lugares:
         grub=Path(args.grub_conf) if args.grub_conf else base.grub,
         kernel_cmdline=Path(args.kernel_cmdline) if args.kernel_cmdline else base.kernel_cmdline,
         raiz=base.raiz,
+        sysfs=Path(args.sysfs) if args.sysfs else base.sysfs,
     )
 
 
@@ -566,11 +470,13 @@ def _relatar(escrita: Escrita, carregador: Carregador) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kernel_cmdline.py")
-    parser.add_argument("comando", choices=("ler", "escrever", "quirk-aplicar", "quirk-remover"))
+    parser.add_argument("comando", choices=("ler", "escrever", "quirk-ver", "quirk-remover"))
     parser.add_argument("--raiz", default="/")
     parser.add_argument("--kernelstub-conf", default="")
     parser.add_argument("--grub-conf", default="")
     parser.add_argument("--kernel-cmdline", default="")
+    parser.add_argument("--sysfs", default="")
+    parser.add_argument("--proc-cmdline", default="")
     parser.add_argument("--backend", default="")
     parser.add_argument("--tira", action="append", default=[])
     parser.add_argument("--poe", action="append", default=[])
@@ -594,20 +500,39 @@ def main(argv: Sequence[str] | None = None) -> int:
                   f"{carregador.backend})")
             return 2
         return _relatar(escrever(alvo, args.tira, args.poe, lugares), alvo)
-    token = f"{QUIRKS_PARAM}=" + ",".join(HEFESTO_QUIRK_IDS)
-    if carregador.backend == BACKEND_NENHUM:
-        print(f"nenhum\tsem kernelstub, grub ou /etc/kernel/cmdline: ponha à mão "
-              f"{onde_por_a_mao(lugares)}: {token}")
-        return 0
+    proc = Path(args.proc_cmdline) if args.proc_cmdline else lugares.raiz / "proc/cmdline"
+    return _tirar_o_quirk(lugares, proc, escrever_de_vez=args.comando == "quirk-remover")
+
+
+def _tirar_o_quirk(lugares: Lugares, proc: Path, escrever_de_vez: bool) -> int:
     rc = 0
-    remover = args.comando == "quirk-remover"
-    for presente in carregadores_presentes(lugares) if remover else [carregador]:
-        tira, poe = plano_do_quirk(presente.tokens, remover=remover)
-        if not tira and not poe:
-            print(f"no-op\t{presente.backend}\t{presente.arquivo}")
+    presentes = carregadores_presentes(lugares)
+    for presente in presentes:
+        tira, poe = plano_do_quirk(presente.tokens)
+        if not tira:
             continue
-        print(f"troca\t{presente.backend}\t{' '.join(tira) or '-'}\t{' '.join(poe) or '-'}")
-        rc |= _relatar(escrever(presente, tira, poe, lugares), presente)
+        print(f"troca\t{presente.backend}\t{' '.join(tira)}\t{' '.join(poe) or '-'}")
+        if escrever_de_vez:
+            rc |= _relatar(escrever(presente, tira, poe, lugares), presente)
+    neste_boot = plano_do_quirk((_ler_texto(proc) or "").split())[0]
+    if neste_boot:
+        print(f"neste-boot\t{proc}\t{' '.join(neste_boot)}")
+        if not presentes:
+            print(f"nenhum\ttire à mão {onde_por_a_mao(lugares)}: "
+                  + ",".join(HEFESTO_QUIRK_IDS_VELHOS))
+    try:
+        atual = lugares.sysfs.read_text(encoding="ascii", errors="replace").strip()
+    except OSError:
+        atual = ""
+    novo = sysfs_sem_o_hefesto(atual)
+    if novo is not None:
+        print(f"sysfs\t{lugares.sysfs}\t{atual}\t{novo or '-'}")
+        if escrever_de_vez:
+            try:
+                lugares.sysfs.write_text(novo + "\n", encoding="ascii")
+            except OSError as erro:
+                print(f"falhou\t{lugares.sysfs}: {erro}")
+                rc |= 1
     return rc
 
 

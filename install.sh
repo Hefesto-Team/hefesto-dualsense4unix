@@ -33,16 +33,10 @@ Flags:
                         POR DEFAULT, as regras canônicas + modules-load (uinput, uhid)
                         são aplicadas automaticamente (re-cópia é idempotente).
                         Se Flatpak Hefesto está instalado, também propaga.
-  --with-usb-quirk      OPT-IN (default OFF): aplica o quirk de boot
-                        usbcore.quirks=054c:0ce6:gn — a alavanca do
-                        storm -71 que PRESERVA o áudio do DualSense (ALTERNATIVA
-                        à regra 75 de áudio-off; use uma OU outra). É cmdline do
-                        kernel (NÃO é regra udev); ciente do bootloader
-                        (kernelstub/grub), idempotente e reversível. O install
-                        DEFAULT NÃO aplica (mudança de cmdline é sensível).
-                        ATENÇÃO: o passo 3e (cmdline gerenciado, DEFAULT) já
-                        grava esses MESMOS tokens de quirk — esta flag só
-                        adianta o passo 3b e é redundante com o default.
+  --with-usb-quirk      saiu em 14/12/2026: o usbcore.quirks que o Hefesto
+                        punha atrasava o cabo uns 10 s, e o -71 tem a cura do
+                        snd_usb_audio (passo 3c). Aceita e só avisa; o passo
+                        3e-quirk tira a entrada velha da linha de partida e do sysfs.
   --no-snd-quirk        OPT-OUT do quirk do snd_usb_audio (DEFAULT ON, passo
                         3c): grava /etc/modprobe.d/hefesto-dualsense-storm.conf
                         com quirk_flags do DualSense (ignore_ctl_error e
@@ -94,8 +88,8 @@ Flags:
                         sem economia de energia), modprobe.d do btusb
                         (enable_autosuspend=0), FastConnectable do BlueZ
                         (SEM restart do bluetoothd) e cmdline gerenciado
-                        (usbcore.autosuspend/usbcore.quirks com MERGE e
-                        registro de dono). --no-udev pula os que tocam /etc.
+                        (usbcore.autosuspend com MERGE e registro de dono; o
+                        usbcore.quirks velho do Hefesto sai). --no-udev pula os que tocam /etc.
   (DEFAULT) broker root hide-hidraw (fd-injection): passo
                         3h — esconde o hidraw FÍSICO do DualSense do JOGO
                         (cura de raiz do controle duplicado) via broker de
@@ -301,7 +295,6 @@ NO_FONTS=0
 NO_OSK=0
 WITH_WIREPLUMBER_FIX=1
 WITH_WIREPLUMBER_DISABLE_MIC=0
-WITH_USB_QUIRK=0
 NO_DKMS=0
 COM_UHID_CONTRAPRESSAO=0
 COM_TELA=0
@@ -338,7 +331,7 @@ for arg in "$@"; do
         --keep-dualsense-mic) WITH_WIREPLUMBER_FIX=0 ;;
         --no-doctor) RUN_DOCTOR=0 ;;
         --with-wireplumber-disable-mic) WITH_WIREPLUMBER_DISABLE_MIC=1 ;;
-        --with-usb-quirk)     WITH_USB_QUIRK=1 ;;
+        --with-usb-quirk)     printf '      aviso: --with-usb-quirk saiu (atrasava o cabo); o -71 tem a cura do snd_usb_audio\n' ;;
         --no-dkms)            NO_DKMS=1 ;;
         --uhid-contrapressao) COM_UHID_CONTRAPRESSAO=1 ;;
         --com-tela)           COM_TELA=1 ;;
@@ -1900,17 +1893,6 @@ else
     fi
 fi
 
-if [[ "${WITH_USB_QUIRK}" -eq 1 ]]; then
-    step "3b" "quirk de boot usbcore.quirks (preserva o áudio do DualSense)"
-    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-        _faria_root "acrescentar usbcore.quirks=054c:0ce6:gn ao cmdline do kernel (kernelstub ou grub) — vale no PRÓXIMO boot"
-    elif bash "${ROOT_DIR}/scripts/install_usb_quirk.sh"; then
-        printf '      quirk aplicado (vale no próximo boot) — confira: scripts/install_usb_quirk.sh --status\n'
-    else
-        warn "install_usb_quirk.sh falhou — rode: sudo bash scripts/install_usb_quirk.sh"
-    fi
-fi
-
 if [[ "${SKIP_SND_QUIRK}" -eq 0 && "${SKIP_UDEV}" -eq 0 ]]; then
     step "3c" "cura de raiz do storm (snd_usb_audio quirk — preserva mic+fone)"
     SND_QUIRK_CONF="/etc/modprobe.d/hefesto-dualsense-storm.conf"
@@ -2171,8 +2153,33 @@ aplicar_wifi_powersave_off() {
 step "3d-bis" "economia de energia do Wi-Fi USB Realtek (rtw88) OFF (conf.d do NetworkManager + na hora; com bateria, fica)"
 aplicar_wifi_powersave_off
 
+tirar_o_quirk_velho_do_usb() {
+    local dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py" visto
+    visto="$(python3 -I "${dono}" quirk-ver 2>/dev/null | grep -v '^neste-boot')" || true
+    if [[ -z "${visto}" ]]; then
+        printf '      nada do Hefesto no usbcore.quirks\n'
+        return 0
+    fi
+    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+        _faria_root "tirar o usbcore.quirks velho do Hefesto: $(cut -f1,2,3 <<<"${visto}" | tr '\t\n' ' ;')"
+        return 0
+    fi
+    if ! sudo -n true 2>/dev/null; then
+        warn "o usbcore.quirks velho NÃO saiu (sudo indisponível) — rode: sudo python3 -I ${dono} quirk-remover"
+        return 0
+    fi
+    if sudo python3 -I "${dono}" quirk-remover >/dev/null 2>&1; then
+        printf '      saiu: %s\n' "$(cut -f1,2,3 <<<"${visto}" | tr '\t\n' ' ;')"
+        if grep -q '^troca' <<<"${visto}"; then
+            anotar_reinicio_pendente "${_PENDENTE_DO_CMDLINE}"
+        fi
+    else
+        warn "o usbcore.quirks velho NÃO saiu — rode: sudo python3 -I ${dono} quirk-remover"
+    fi
+}
+
 if [[ "${SKIP_UDEV}" -eq 0 ]] && command -v python3 >/dev/null 2>&1; then
-    step "3e" "cmdline do kernel (usbcore.autosuspend + usbcore.quirks com merge)"
+    step "3e" "cmdline do kernel (usbcore.autosuspend com merge)"
     _cmdline_bateria=0
     if _desempenho_tem_bateria; then _cmdline_bateria=1; fi
     _cmdline_log=/dev/null
@@ -2236,7 +2243,7 @@ PYEOF
             [[ "${_tagp}" == "plan" ]] || continue
             case "${_op}" in
                 skip)
-                    printf '      %s: pulado — este computador tem bateria (USB sem economia custaria a carga de quem joga fora da tomada); o usbcore.quirks do DualSense segue\n' \
+                    printf '      %s: pulado — este computador tem bateria (USB sem economia custaria a carga de quem joga fora da tomada)\n' \
                         "${_param}"
                     ;;
                 none)
@@ -2299,6 +2306,8 @@ PYEOF
             anotar_reinicio_pendente "${_PENDENTE_DO_CMDLINE}"
         fi
     fi
+    step "3e-quirk" "o usbcore.quirks que o Hefesto punha sai (linha de partida e sysfs)"
+    tirar_o_quirk_velho_do_usb
 fi
 
 step "3e-trava" "a trava comum do rádio (o watchdog root e o daemon no mesmo arquivo)"
@@ -4354,24 +4363,6 @@ if command -v flatpak >/dev/null 2>&1 \
     printf '─────────────────────────────────────────\n'
 fi
 
-QUIRK_MARKER="054c:0ce6:gn"
-quirk_ativo=0
-quirk_agendado=0
-if grep -q "${QUIRK_MARKER}" /proc/cmdline 2>/dev/null; then quirk_ativo=1; fi
-if [[ -r /sys/module/usbcore/parameters/quirks ]] && grep -q "${QUIRK_MARKER}" /sys/module/usbcore/parameters/quirks 2>/dev/null; then quirk_ativo=1; fi
-if [[ -r /etc/kernelstub/configuration ]] && grep -q "${QUIRK_MARKER}" /etc/kernelstub/configuration 2>/dev/null; then quirk_agendado=1; fi
-if [[ -r /etc/default/grub ]] && grep -q "${QUIRK_MARKER}" /etc/default/grub 2>/dev/null; then quirk_agendado=1; fi
-if [[ "${quirk_ativo}" -eq 0 && "${quirk_agendado}" -eq 1 ]]; then
-    anotar_reinicio_pendente "${_PENDENTE_DO_CMDLINE}"
-elif [[ "${quirk_ativo}" -eq 0 ]]; then
-    printf '\n'
-    printf ' Vai usar o MICROFONE do DualSense no cabo?\n'
-    printf '   O quirk de áudio USB segura o storm -71 com o mic ligado, e o\n'
-    printf '   install não o escreveu na linha de comando do kernel. Para\n'
-    printf '   aplicá-lo (vale no próximo boot):\n'
-    printf '     bash scripts/install_usb_quirk.sh\n'
-    printf '─────────────────────────────────────────\n'
-fi
 [[ "${DRY_RUN:-0}" -eq 1 ]] || rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/install-pendente"
 [[ -z "${_PULOS_DE_ROOT:-}" || "${_PULOS_COMECARAM:-0}" -eq 1 ]] || rm -f "${_PULOS_DE_ROOT}"
 [[ "${DRY_RUN:-0}" -ne 1 ]] || _faria "guardar as flags desta linha em ${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/install-escolhas (o install do fecho da janela repete as mesmas)"
