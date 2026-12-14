@@ -645,8 +645,9 @@ async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
                 )
 
                 _lembrar_o_estado(uniq, decidido)
-                do_jogo = luz_do_mic_do_jogo(uniq)
-                alvo = do_jogo if do_jogo is not None else decidido
+                de_fora, do_jogo = luz_do_mic_de_fora(uniq), luz_do_mic_do_jogo(uniq)
+                alvo = (de_fora if de_fora is not None
+                        else do_jogo if do_jogo is not None else decidido)
                 if alvo is None:
                     if uniq not in posse:
                         sem_resposta_desde.pop(uniq, None)
@@ -725,6 +726,8 @@ _LUZ_DO_JOGO: dict[str, tuple[int, float]] = {}
 
 _A_PESSOA_MANDOU_EM: dict[str, float] = {}
 
+_LUZ_DE_FORA: dict[str, int] = {}
+
 
 def chave_do_mic(uniq: str | None) -> str | None:
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -739,6 +742,30 @@ def luz_do_mic_do_jogo(uniq: str | None) -> int | None:
     chave = chave_do_mic(uniq)
     pedido = _LUZ_DO_JOGO.get(chave) if chave else None
     return None if pedido is None else pedido[0]
+
+
+def luz_do_mic_de_fora(uniq: str | None) -> int | None:
+    chave = chave_do_mic(uniq)
+    return _LUZ_DE_FORA.get(chave) if chave else None
+
+
+def de_fora_pede_a_luz(daemon: Any, uniq: str | None, aceso: bool | None) -> bool:
+    chave = chave_do_mic(uniq)
+    mesa = mesa_de_agora(daemon) or []
+    if chave is None or not any(chave_do_mic(u) == chave for u in mesa):
+        if chave is not None:
+            _LUZ_DE_FORA.pop(chave, None)
+        return False
+    if aceso is None:
+        if _LUZ_DE_FORA.pop(chave, None) is None:
+            return True
+    else:
+        _LUZ_DE_FORA[chave] = ACESA if aceso else APAGADA
+    publicar = getattr(getattr(daemon, "bus", None), "publish", None)
+    if callable(publicar):
+        publicar(EventTopic.MIC_DO_JOGO, {"uniq": chave, "de_fora": True})
+    logger.info("luz_do_mic_de_fora", uniq=chave, aceso=aceso)
+    return True
 
 
 def a_pessoa_mandou(uniq: str | None, em: float | None = None) -> None:
@@ -821,7 +848,9 @@ __all__ = [
     "SEM_RETRATO_S",
     "a_pessoa_mandou",
     "chave_do_mic",
+    "de_fora_pede_a_luz",
     "decidir",
+    "luz_do_mic_de_fora",
     "luz_do_mic_do_jogo",
     "luz_do_mic_loop",
     "quando_a_pessoa_mandou",

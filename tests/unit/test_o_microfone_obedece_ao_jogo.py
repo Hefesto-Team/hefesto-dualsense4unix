@@ -290,7 +290,7 @@ def _o_ensaio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
     monkeypatch.setitem(sys.modules, luz.MODULO_DE_QUEM_OUVE, peca_a)
     monkeypatch.setitem(sys.modules, luz.MODULO_DO_NIVEL, types.ModuleType(luz.MODULO_DO_NIVEL))
     registros = (
-        luz._LUZ_DO_JOGO, luz._A_PESSOA_MANDOU_EM, luz._DECIDIDO, luz._OUVINTES,
+        luz._LUZ_DO_JOGO, luz._LUZ_DE_FORA, luz._A_PESSOA_MANDOU_EM, luz._DECIDIDO, luz._OUVINTES,
         hotkey._MUDO_DO_JOGO, gp._RETIDO_JA_DITO,
     )
     for r in registros:
@@ -804,6 +804,43 @@ async def test_o_clique_da_tela_derruba_o_pedido_do_jogo(
         await hotkey.ligar_o_microfone(daemon, _com_dois_pontos(P1), ligado=True)
         assert luz.luz_do_mic_do_jogo(P1) is None, "o clique de quem usa não derrubou o pedido"
         await _ate(lambda: kernel.luzes_de(P1)[-1] == luz.ACESA)
+
+
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+async def test_a_luz_que_a_extensao_pede_fica_ate_ela_soltar_e_volta_ao_que_o_servico_mostra(
+    transporte: str,
+) -> None:
+    aparelho = _Aparelho((P1, P2), transportes=("usb", transporte))
+    daemon = _DaemonDoJogo(aparelho)
+    ipc = SimpleNamespace(controller=aparelho, daemon=daemon)
+
+    async def pedir(aceso: bool | None) -> dict[str, Any]:
+        pedido = {"uniq": _com_dois_pontos(P2), "aceso": aceso, "de_fora": True}
+        resposta: dict[str, Any] = await IpcServer._handle_mic_led_set(ipc, pedido)  # type: ignore[arg-type]
+        return resposta
+
+    async with _lacos(daemon):
+        await _ate(lambda: aparelho.luzes_de(P2) == [luz.ACESA])
+        assert (await pedir(False))["status"] == "ok"
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.APAGADA)
+        assert aparelho.common(P2)[_BYTE_LUZ] == luz.APAGADA
+        await pedir(True)
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.ACESA)
+        aparelho.set_microphone_mute(True, uniq=P2)
+        await _ate(lambda: luz.estado_da_luz_do_mic(P2) == luz.APAGADA)
+        await asyncio.sleep(0.05)
+        assert aparelho.luzes_de(P2)[-1] == luz.ACESA, (
+            f"no {transporte}, o serviço pisou a luz que a extensão segurava"
+        )
+        await pedir(None)
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.APAGADA)
+        assert aparelho.handles[P2]._mic_led_desejado == luz.APAGADA, (
+            "ao soltar, a luz não voltou ao que o serviço mostra"
+        )
+        assert luz.luz_do_mic_de_fora(P2) is None
+        assert aparelho.luzes_de(P1) == [luz.ACESA], (
+            f"o pedido da extensão ao P2 chegou ao P1: {aparelho.luzes_de(P1)}"
+        )
 
 
 class TestOJogoSolta:

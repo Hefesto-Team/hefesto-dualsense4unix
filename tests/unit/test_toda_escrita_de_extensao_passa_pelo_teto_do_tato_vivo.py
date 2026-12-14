@@ -334,8 +334,8 @@ def test_a_luz_do_microfone_acende_por_controle_e_volta_ao_servico_no_fim_do_pra
     respostas, escritas = _pela_porta(fonte, roteiro)
     assert respostas[0]["result"] == {"status": "ok"}
     assert respostas[1]["error"]["code"] == CODE_INVALID_PARAMS
-    assert escritas == [("mic.led.set", {"uniq": P1, "aceso": True}),
-                        ("mic.led.set", {"uniq": P1, "aceso": None})]
+    assert escritas == [("mic.led.set", {"uniq": P1, "aceso": True, "de_fora": True}),
+                        ("mic.led.set", {"uniq": P1, "aceso": None, "de_fora": True})]
 
     calado, _ = _fonte(modo=tv.MODO_NATIVO)
 

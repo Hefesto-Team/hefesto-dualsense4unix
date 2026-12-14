@@ -3976,6 +3976,13 @@ class IpcHandlersMixin:
             raise ValueError("mic.led.set: 'aceso' como nível vai de 0 a 255")
         if uniq is not None and not isinstance(uniq, str):
             raise ValueError("mic.led.set: 'uniq' precisa ser string ou omitido")
+        if params.get("de_fora") is True:
+            from hefesto_dualsense4unix.daemon.subsystems.luz_do_mic import de_fora_pede_a_luz
+
+            if aceso is not None and not isinstance(aceso, bool):
+                raise ValueError("mic.led.set: de fora, 'aceso' é true, false ou null")
+            pegou = de_fora_pede_a_luz(self.daemon, uniq, aceso)
+            return {"status": "ok" if pegou else "sem_controle", "aceso": aceso}
         setter = getattr(self.controller, "set_microphone_led", None)
         if not callable(setter):
             raise ValueError("backend sem suporte a LED de microfone")

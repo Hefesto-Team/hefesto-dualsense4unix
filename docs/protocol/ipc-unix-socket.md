@@ -312,7 +312,7 @@ dele; no rádio, a ponte em háptica com sinal), e `haptica_pct_padrao` traz o p
 | Método        | Parâmetros                                                       | Retorno                                        |
 |---------------|------------------------------------------------------------------|------------------------------------------------|
 | `mic.set`     | `{muted: bool\|null, uniq?: str}`                                | `{status, audio, mic_mudo_desejado}`           |
-| `mic.led.set` | `{aceso: bool\|null, uniq?: str}`                                | `{status, aceso}`                              |
+| `mic.led.set` | `{aceso: bool\|null, uniq?: str, de_fora?: true}`                | `{status, aceso}`                              |
 | `speaker.set` | `{volume?: 0-255, muted?: bool, rota?: 0-3, fonte?: "mix"\|"sfx", release?: bool, uniq?: str}` | `{status, speaker, fonte?}` |
 
 Os dois escrevem no MESMO bloco do report de saída (`common[4..9]`) e seguem a mesma disciplina: o hefesto só toca o campo depois de
@@ -363,6 +363,9 @@ por isso que a inversão pedida — um aviso visual de que o microfone está
 funcionando — cabe sem escrever uma linha no byte do mudo.
 **Neste projeto, ACESO = este microfone está VIVO**, ao contrário da convenção da
 Sony; o contrato do byte não inverteu, quem decide o argumento é o chamador.
+Com `de_fora: true` (o `luz_do_mic.set` da porta das extensões, 14/12/2026) o pedido não escreve direto: vira posse no
+laço da luz do microfone, que segura o `aceso` naquele controle acima do jogo e do mudo, e com `null` volta a pintar o
+que o serviço mostra.
 
 Os três estados são os mesmos, com o mesmo cuidado:
 
