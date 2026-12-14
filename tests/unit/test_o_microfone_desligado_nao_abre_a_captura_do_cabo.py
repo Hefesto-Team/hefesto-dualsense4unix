@@ -173,6 +173,8 @@ def test_a_volta_do_servidor_de_som_respeita_o_microfone_desligado(mundo: _Mundo
     mundo.palavras[P[1]] = True
     mundo.abrir(P[0])
     mundo.abrir(P[1])
+    for fonte in canal_do_microfone._DE_PE.values():
+        fonte._nasceu -= dualsense_bt_audio.RECUO_PISO_S
     mundo.servidor.reiniciar()
     voltaram = canal_do_microfone.reerguer_o_que_sumiu(
         lancar=mundo.lancar, rodar=mundo.rodar, filtrar=lambda argv: _Processo(argv))
