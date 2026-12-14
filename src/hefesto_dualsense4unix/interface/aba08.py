@@ -1167,7 +1167,6 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   #rd-secao > .quadro-topo{padding-top:6px;padding-bottom:6px}
   #rd-secao .quadro-corpo{padding-top:0;padding-bottom:8px}
   #rd-secao .espectro{margin-bottom:6px}
-  #rd-secao .espectro-cab{margin-bottom:0;padding-bottom:2px}
   .miolo{padding-bottom:8px;row-gap:8px}
   .radio .linha .quem{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
   .radio .linha .quem .nome{flex:0 1 auto;min-width:4ch}
@@ -1353,10 +1352,10 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
     @keyframes df-gira{to{transform:rotate(360deg)}}
     @keyframes df-chega{from{opacity:0;transform:translateY(6px)}}
   }
-  .radio .ar-legenda{margin-right:auto;display:flex;gap:6px;align-items:center;min-height:26px}
-  .radio .ar-legenda button{display:none;align-items:center;gap:5px;font-size:12px;font-family:inherit;
-                    background:var(--panel);border:1px solid var(--border-forte);
-                    color:var(--texto-suave);border-radius:7px;padding:3px 7px;cursor:pointer}
+  .radio .ar-legenda{display:flex;gap:6px;align-items:center}
+  .radio .ar-legenda button{display:none;align-items:center;justify-content:center;gap:5px;
+                    color:var(--texto-suave);cursor:pointer}
+  #rd-secao > .quadro-topo .direita :is(.btn, .ar-legenda button){width:106px;justify-content:center}
   .radio .ar-legenda button.a-vista{display:flex}
   .radio .ar-legenda button i{width:10px;height:10px;border-radius:3px;display:inline-block}
   .radio .ar-legenda button[aria-pressed="true"]{border-color:var(--fg);color:var(--fg)}
@@ -1965,7 +1964,7 @@ ENCAIXE_CURTO = "Encaixe o DualSense numa entrada vazia."
 LEGENDA_DAS_FAIXAS = (
     '<div class="ar-legenda" role="group" aria-label="Acender por tipo">'
     + "".join(
-        f'<button type="button" aria-pressed="false" data-tipo-da-legenda="{tipo}">'
+        f'<button type="button" class="btn" aria-pressed="false" data-tipo-da-legenda="{tipo}">'
         f'<i style="background:var(--c-{tipo})"></i>{rotulo}</button>'
         for tipo, rotulo in _pacote08.LEGENDA_DAS_FAIXAS)
     + "</div>")
@@ -2837,6 +2836,7 @@ MIOLO = f'''{TABELA_DAS_CORES}
       <div class="quadro-topo cab">
         <label class="quadro-titulo" for="cx8-3">Rádio e adaptadores</label>
         <div class="direita">
+          {LEGENDA_DAS_FAIXAS}
           <span class="so-com-dois{" some" if CAMPOS_DO_RADIO["radio-um-so"] else ""}" data-campo="radio-um-so" data-hef-alvo="classe" data-hef-classe="some" data-hef-quando="sim">
             <button class="btn" id="rd-b-equilibrar" data-gesto="equilibrar-radio" data-campo="radio-ocupado" data-hef-alvo="classe" data-hef-classe="apagado" title="Move um controle por vez">
               <svg class="i" aria-hidden="true"><use href="#rd-equilibrar"/></svg> Equilibrar</button>
@@ -2847,9 +2847,6 @@ MIOLO = f'''{TABELA_DAS_CORES}
       </div>
       <div class="quadro-corpo">
         <div class="espectro">
-          <div class="espectro-cab">
-            {LEGENDA_DAS_FAIXAS}
-          </div>
           <div class="pistas" data-campo="espectro-canais" data-hef-alvo="html">{CAMPOS_DO_RADIO["espectro-canais"]}</div>
         </div>
 
