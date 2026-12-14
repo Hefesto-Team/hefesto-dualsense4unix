@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 from pathlib import Path
@@ -40,10 +41,36 @@ def sobras_do_cache() -> list[Path]:
     return achadas
 
 
+def em_obra(alvo: Path) -> bool:
+    from hefesto_dualsense4unix.integrations.steam_launch_options import _raiz_dos_processos
+
+    raiz_proc = _raiz_dos_processos()
+    prefixo = str(alvo) + os.sep
+    construtores = {Path(b.baixa[0]).name for b in tabela.BAIXADOS
+                    if b.raiz == "cache" and b.caminho == alvo.name}
+    for pid in os.listdir(raiz_proc):
+        if not pid.isdigit():
+            continue
+        processo = os.path.join(raiz_proc, pid)
+        with contextlib.suppress(OSError):
+            if (os.readlink(os.path.join(processo, "cwd")) + os.sep).startswith(prefixo):
+                return True
+        with contextlib.suppress(OSError):
+            for arg in Path(processo, "cmdline").read_bytes().decode(errors="replace").split("\0"):
+                if (arg + os.sep).startswith(prefixo) or Path(arg).name in construtores:
+                    return True
+    return False
+
+
 def limpar_cmd(*, seco: bool) -> None:
     from hefesto_dualsense4unix.integrations import proton_pin as pp
 
-    pastas = sobras_do_cache()
+    pastas = []
+    for alvo in sobras_do_cache():
+        if em_obra(alvo):
+            typer.echo(f"{alvo} fica: uma compilação está usando a pasta.")
+        else:
+            pastas.append(alvo)
     pacotes = pp.tarballs_que_sobram()
     versoes = [*pp.versoes_que_sobram(), *pp.sobras_das_casas_do_heroic()]
     total = 0
