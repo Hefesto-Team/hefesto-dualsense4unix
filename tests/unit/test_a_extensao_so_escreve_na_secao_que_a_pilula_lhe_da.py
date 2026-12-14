@@ -56,6 +56,12 @@ ESCREVEM: dict[str, tuple[str, dict[str, Any]]] = {
     "mira.ligada": ("mira", {"ligada": False}),
     "vibracao.escala": ("mira", {"escala": 0.5}),
 }
+SOLTAM: dict[str, dict[str, Any]] = {
+    "leds.set": {"mascara": 0, "ate_ms": 100},
+    "som.tocar": {"som": "bip", "volume": 0.0},
+    "vibracao.set": {"fraco": 0, "forte": 0},
+    "haptica.tocar": {"lado": "direito", "id": "pulso", "forca": 0.0},
+}
 PELO_MODO_DITO = frozenset({"mira.peso", "mira.ligada", "vibracao.escala"})
 NAO_ESCREVEM = frozenset({
     "mod.ola", "eventos.assinar", "eventos.desassinar", "eventos.publicar", "tela.ver",
@@ -96,7 +102,7 @@ class _Mesa:
         monkeypatch.setattr(vj, "_jogador_de", lambda _d, u: (P1, P2, P3, P4).index(u) + 1)
 
     def _vivas(self) -> frozenset[str]:
-        return self.porta.vivas() if self.porta is not None else frozenset()
+        return (self.porta.vivas() if self.porta is not None else frozenset()) | {"outra"}
 
     def _tocar(self, uniq: str, onde: str) -> bool:
         self.tocou.append((uniq, onde))
@@ -187,6 +193,26 @@ def test_com_a_pilula_que_nao_e_dela_a_extensao_nao_escreve(
     assert resposta.get("error", {}).get("code") == CODE_NAO_ESCREVEU, resposta
     assert "modo da extensão" in resposta["error"]["message"]
     assert not recebeu, (mesa.escritas, mesa.tocou)
+    if metodo not in PELO_MODO_DITO:
+        canal = ESCREVEM[metodo][0]
+        assert resposta["error"]["data"] == {
+            "canal": canal, "secao": tv.SECAO_DO_CANAL[canal], "modo": pilula}
+
+
+@pytest.mark.parametrize("pilula", [MODO_AUTOMATICO, MODO_PERSONALIZADO, OUTRA])
+@pytest.mark.parametrize("metodo", sorted(SOLTAM))
+def test_com_a_pilula_que_nao_e_dela_nem_o_pedido_de_soltar_chega_ao_controle(
+        monkeypatch: pytest.MonkeyPatch, metodo: str, pilula: str) -> None:
+    mesa = _Mesa(monkeypatch)
+
+    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> dict[str, Any]:
+        mesa.ler(_perfil(pilula))
+        resposta: dict[str, Any] = await pedir(metodo, {"uniq": P1, **SOLTAM[metodo]})
+        return resposta
+
+    resposta = _pela_porta(mesa, roteiro)
+    assert resposta.get("error", {}).get("code") == CODE_NAO_ESCREVEU, resposta
+    assert not mesa.escritas and not mesa.tocou, (mesa.escritas, mesa.tocou)
 
 
 @pytest.mark.parametrize("metodo", sorted(set(ESCREVEM) - PELO_MODO_DITO))
@@ -243,3 +269,35 @@ def test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz(
     assert antes is not None and depois is None
     assert ("led.set", {"uniq": P1, "camada": CAMADA_DA_EXTENSAO, "soltar": True}) in mesa.escritas, (
         mesa.escritas)
+
+
+def _releitura_do_tato_vivo(mesa: _Mesa, monkeypatch: pytest.MonkeyPatch) -> None:
+    for nome in ("receita_ativa", "escolhas_ativas", "escolhas_de_imersao_ativas",
+                 "vibracao_do_gatilho_ativa", "armas_do_gatilho_ativas"):
+        monkeypatch.setattr(tv, nome, lambda _d: SimpleNamespace(momentos_da_imersao=False))
+    monkeypatch.setattr(tv, "a_resposta_chegou", lambda _d, _p: False)
+    passo = SimpleNamespace(
+        daemon=mesa.daemon, motor=SimpleNamespace(de_fora=mesa.fonte), _lida_em=float("-inf"),
+        _vivas=frozenset(), _nome_lido=PERFIL)
+    tv.Passo.receita_de_agora(passo, 0.0)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(("depois", "para"), [(MODO_AUTOMATICO, True), (DELA, False)])
+def test_a_releitura_do_tato_vivo_para_o_pulso_e_solta_o_corpo_de_quem_perdeu_a_pilula(
+        monkeypatch: pytest.MonkeyPatch, depois: str, para: bool) -> None:
+    mesa = _Mesa(monkeypatch)
+
+    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> tuple[Any, ...]:
+        mesa.ler(_perfil(DELA))
+        pulso = await pedir("luz.pulso", {"uniq": P1, **ESCREVEM["luz.pulso"][1]})
+        corpo = await pedir("corpo.ligar", {"uniq": P2, **ESCREVEM["corpo.ligar"][1]})
+        mesa.escritas.clear()
+        tv._VISTA_LIDA = (PERFIL, _perfil(depois))
+        _releitura_do_tato_vivo(mesa, monkeypatch)
+        return pulso, corpo, mesa.fonte.corpo.de(P2)
+
+    pulso, corpo, corpo_depois = _pela_porta(mesa, roteiro)
+    assert "result" in pulso and "result" in corpo
+    assert (("luz.pulso", {"uniq": P1, "parar": True}) in mesa.escritas) is para, mesa.escritas
+    assert (corpo_depois is None) is para
+    assert tv.modos_da_aba_ditos()[0]["secoes"]["luz"] == depois
