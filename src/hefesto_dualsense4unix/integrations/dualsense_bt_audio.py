@@ -41,6 +41,7 @@ from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     PREFIXO_SOURCE_PONTE_BT,
 )
+from hefesto_dualsense4unix.integrations.porta_do_som import rodar_o_comando_do_som
 from hefesto_dualsense4unix.integrations.storm_doctor import gesto_de_instalar
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
@@ -768,23 +769,16 @@ class SourceVirtualPipeWire:
 
 
 def _rodar(argv: list[str]) -> str | None:
-    if (resposta := _pelo_retrato(argv)) is not None or shutil.which(argv[0]) is None:
+    if (resposta := _pelo_retrato(argv)) is not None:
         return resposta if isinstance(resposta, str) else None
     try:
-        proc = subprocess.run(
-            argv,
-            timeout=_TIMEOUT_PACTL_S,
-            check=False,
-            capture_output=True,
-            text=True,
-            env={**os.environ, "LC_ALL": "C", "LANG": "C"},
-        )
+        proc = rodar_o_comando_do_som(argv, prazo=_TIMEOUT_PACTL_S)
     except Exception as exc:
         _anotar_o_prazo(exc)
         logger.debug("bt_mic_comando_falhou", argv=argv[0], err=str(exc))
         return None
-    finally:
-        _escreveu_no_retrato(argv)
+    if proc is None:
+        return None
     if proc.returncode != 0:
         logger.debug("bt_mic_comando_rc", argv=argv[0], rc=proc.returncode, err=proc.stderr[:200])
         return None
@@ -1629,12 +1623,6 @@ def _pelo_retrato(argv: list[str]) -> object:
     from hefesto_dualsense4unix.integrations import retrato_do_som
 
     return retrato_do_som.responder(argv)
-
-
-def _escreveu_no_retrato(argv: list[str]) -> None:
-    from hefesto_dualsense4unix.integrations import retrato_do_som
-
-    retrato_do_som.escreveu(argv)
 
 
 __all__ = [

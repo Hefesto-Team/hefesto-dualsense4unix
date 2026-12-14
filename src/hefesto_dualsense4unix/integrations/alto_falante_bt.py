@@ -693,21 +693,12 @@ def _rodar(argv: list[str]) -> str | None:
     resposta = retrato_do_som.responder(argv)
     if resposta is not None:
         return resposta if isinstance(resposta, str) else None
-    if shutil.which(argv[0]) is None:
-        return None
     try:
-        proc = subprocess.run(
-            argv,
-            timeout=prazo,
-            capture_output=True, text=True, check=False,
-            env={**os.environ, "LC_ALL": "C"},
-        )
+        proc = porta_do_som.rodar_o_comando_do_som(argv, prazo=prazo)
     except (OSError, subprocess.SubprocessError) as exc:
         _anotar_o_prazo(argv, exc)
         return None
-    finally:
-        retrato_do_som.escreveu(argv)
-    if proc.returncode != 0:
+    if proc is None or proc.returncode != 0:
         return None
     _anotar_a_resposta(argv)
     return proc.stdout
