@@ -172,7 +172,7 @@ BAIXADOS: tuple[Baixado, ...] = (
         baixa=("install.sh", 'curl -fsSL --max-time 60 -o "${_peca_tmp}/${arquivo}"'),
         raiz="dados",
         caminho="wine",
-        apaga=("uninstall.sh", 'PECA_GDK_PASTA="${HOME}/.local/share/hefesto-dualsense4unix/wine"'),
+        apaga=("uninstall.sh", 'rm -rf "${PECA_GDK_PASTA}"'),
         prazo="enquanto o produto estiver instalado",
     ),
     Baixado(
@@ -223,6 +223,22 @@ BAIXADOS: tuple[Baixado, ...] = (
                'rm -rf --one-file-system -- "/var/cache/private/hefesto-backport-$1"'),
         prazo="até o fim da construção na caixa",
         sobra=True,
+    ),
+    Baixado(
+        nome="a entrega da receita nova",
+        baixa=("scripts/hefesto_atualizador_raiz.sh", 'base="${CACHE}/backports/${peca}"'),
+        raiz="sistema",
+        caminho="/var/cache/hefesto-dualsense4unix/backports",
+        apaga=("uninstall.sh", "/var/cache/hefesto-dualsense4unix/backports"),
+        prazo="enquanto o pacote da casa estiver instalado",
+    ),
+    Baixado(
+        nome="o pacote do MangoHud guardado pelo ajudante",
+        baixa=("scripts/hefesto_atualizador_raiz.sh", '"${CACHE}/mangohud/novo.tar.gz"'),
+        raiz="sistema",
+        caminho="/var/cache/hefesto-dualsense4unix/mangohud",
+        apaga=("uninstall.sh", "rm -rf /var/cache/hefesto-dualsense4unix/mangohud"),
+        prazo="ficam o atual e o anterior, até o desinstalar",
     ),
     Baixado(
         nome="a soma publicada do MangoHud",
