@@ -12,6 +12,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 PACOTE = "hefesto_dualsense4unix"
 FEITAS = {"feita", "absorvida", "caducou"}
@@ -186,9 +187,9 @@ def tokens_do_topo() -> str:
     return achado.group(1).strip() if achado else ""
 
 
-def fontes() -> str:
+def fontes(saida: Path) -> str:
     pasta = INTERFACE / "assets/fontes"
-    return "".join(f"@font-face{{font-family:'{nome}';src:url('{(pasta / arq).as_uri()}') format('truetype')}}"
+    return "".join(f"@font-face{{font-family:'{nome}';src:url('{quote(os.path.relpath(pasta / arq, saida.parent))}') format('truetype')}}"
                    for nome, arq in (("Space Grotesk", "SpaceGrotesk-wght.ttf"), ("JetBrains Mono", "JetBrainsMono-wght.ttf"))
                    if (pasta / arq).is_file())
 
@@ -275,7 +276,7 @@ def dados_dos_commits(raiz: Path) -> tuple[str, str]:
     linhas = [ln.split("\t", 1) for ln in saida.splitlines() if "\t" in ln]
     corpo = "".join(f'<div class="cm"><span class="mono">{e(h)}</span><span title="{e(s)}">{e(s)}</span></div>'
                     for h, s in linhas)
-    return f"{e(ramo)} {e(linhas[0][0])}" if linhas else "", quadro("co", "Últimos commits", e(ramo), corpo)
+    return f"{e(ramo)} {e(linhas[0][0])}" if linhas else "", quadro("co", "Últimos commits", e(ramo), f'<div class="lista">{corpo}</div>')
 
 
 def titulo_do_documento(arq: Path) -> str:
@@ -299,10 +300,10 @@ def nome_do_mapa(saida: Path) -> Path:
     return saida.with_name(f"{saida.stem}-mapa.html")
 
 
-def pagina(titulo: str, cabeca: str, corpo: str, css: str, js: str = "") -> str:
+def pagina(saida: Path, titulo: str, cabeca: str, corpo: str, css: str, js: str = "") -> str:
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" '
             f'content="width=device-width,initial-scale=1"><title>{e(titulo)}</title>'
-            f"<style>{fontes()}:root{{{tokens_do_topo()}}}{CSS}{css}</style></head>"
+            f"<style>{fontes(saida)}:root{{{tokens_do_topo()}}}{CSS}{css}</style></head>"
             f"<body><header>{cabeca}</header>{corpo}{f'<script>{js}</script>' if js else ''}</body></html>\n")
 
 
@@ -344,7 +345,8 @@ column-gap:24px}
 .chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border:1px solid var(--border-forte);
 border-radius:11px;font-size:11.5px;color:var(--texto-suave)}
 .chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green)}
-.cm{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;padding:4px 0;border-bottom:1px solid var(--border-sutil);
+.co{display:flex;flex-direction:column}.lista{flex:1;min-height:0;display:flex;flex-flow:column wrap;overflow:hidden}
+.cm{width:100%;display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;padding:4px 0;border-bottom:1px solid var(--border-sutil);
 font-size:12px}.cm .mono{color:var(--cyan);font-size:11px}
 .cm span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--texto-suave)}
 """
@@ -380,7 +382,7 @@ def gerar_mapa(raiz: Path, saida: Path) -> str | None:
     corpo = ('<main><div class="pacotes">'
              + "".join(f'<button class="caixa" data-pacote="{e(p)}">{e(p)}</button>' for p in pacotes)
              + f'</div><div class="mapa">{svg_do_mapa(pacotes, setas)}</div></main>')
-    return pagina("Quem importa quem no Hefesto", cabeca, corpo, CSS_DO_MAPA, JS)
+    return pagina(saida, "Quem importa quem no Hefesto", cabeca, corpo, CSS_DO_MAPA, JS)
 
 
 def gerar(raiz: Path, saida: Path, frentes_tsv: Path | None = None, agora: datetime | None = None) -> str:
@@ -396,7 +398,7 @@ def gerar(raiz: Path, saida: Path, frentes_tsv: Path | None = None, agora: datet
               f'<div class="links">{mapa}{contribuir}</div>')
     corpo = "".join((n_sprints, n_portoes, dados_da_suite(raiz), n_tamanho, q_sprints, q_commits, q_tamanho, q_portoes,
                      q_documentos))
-    return pagina("Painel do Hefesto", cabeca, f"<main>{corpo}</main>", CSS_DO_PAINEL)
+    return pagina(saida, "Painel do Hefesto", cabeca, f"<main>{corpo}</main>", CSS_DO_PAINEL)
 
 
 def main() -> int:

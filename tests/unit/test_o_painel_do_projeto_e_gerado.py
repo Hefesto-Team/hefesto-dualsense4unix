@@ -108,7 +108,8 @@ def test_os_portoes_a_suite_o_tamanho_e_os_documentos_saem_da_fonte(tmp_path: Pa
     antes = painel.gerar(tmp_path, saida)
     assert [_total(antes, s) for s in ("portoes", "suite", "tamanho")] == ["1", "1", "1"]
     assert _area(antes, "core") == "1"
-    assert 'href="../.github/CONTRIBUTING.md"' in antes
+    assert antes.count('href="../.github/CONTRIBUTING.md"') == 2
+    assert "@font-face" in antes and "file://" not in antes and str(tmp_path) not in antes
 
     portoes.write_text("echo 'um|true'\necho 'dois|false'\n", encoding="utf-8")
     (tmp_path / "tests/fixtures").mkdir()
