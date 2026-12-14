@@ -324,7 +324,7 @@ def a_linha_do_externo() -> str:
 
 
 def os_campos(cena: dict, externo: str) -> dict:
-    return {**{k: v for k, v in a08.campos_da_secao(cena).items() if isinstance(v, str)},
+    return {**{k: v for k, v in a08.campos_da_secao(cena).items() if isinstance(v, (str, list))},
             "externos-lista": externo}
 
 
@@ -342,9 +342,11 @@ APLICAR = r"""(function(campos, cartoes){
     alvo.replaceWith(c);
   });
   Object.keys(campos).forEach(function(k){
-    document.querySelectorAll('[data-campo="' + k + '"]').forEach(function(e){
-      var alvo = e.getAttribute('data-hef-alvo'), v = campos[k];
-      if(alvo === 'html') e.innerHTML = v;
+    document.querySelectorAll('[data-campo="' + k + '"]').forEach(function(e, i){
+      var alvo = e.getAttribute('data-hef-alvo'), v = Array.isArray(campos[k]) ? campos[k][i] : campos[k];
+      if(v === undefined) return;
+      if(alvo === null) e.textContent = v;
+      else if(alvo === 'html') e.innerHTML = v;
       else if(alvo === 'atributo') e.setAttribute(e.getAttribute('data-hef-atributo'), v);
       else if(alvo === 'classe'){
         var quando = e.getAttribute('data-hef-quando');
@@ -437,3 +439,34 @@ def test_no_mapa_de_duas_colunas_toda_linha_que_perde_canal_mostra_quem_tira(sob
         assert all(re.fullmatch(r".+ tira \d+ canais?", f) for f in ln["baloes"]), ln
         assert ln["sombreados"] == ln["canais"] > 0, ln
         assert ln["formas"] == ln["donos_a_vista"], ln
+
+
+COM_O_PAINEL_DE_CONECTAR = """(function(){
+  document.getElementById('rd-b-conectar').click();
+  var painel = document.getElementById('rd-painel').getBoundingClientRect();
+  var nomes = Array.from(document.querySelectorAll('.radio .sala .linha .quem .nome')).filter(function(e){
+    return e.getClientRects().length && (e.value || e.placeholder); });
+  var cabe = function(e){
+    var st = getComputedStyle(e), regua = document.createElement('span');
+    regua.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:' + st.font;
+    regua.textContent = e.value || e.placeholder; document.body.appendChild(regua);
+    var w = regua.getBoundingClientRect().width; regua.remove();
+    return w <= e.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) + 1; };
+  return JSON.stringify({aberto: document.querySelector('#rd-painel[data-tipo="conectar"].aberto') !== null,
+    nomes: nomes.length,
+    cortados: nomes.filter(function(e){ return !cabe(e); }).map(function(e){ return e.value || e.placeholder; }),
+    sob_o_painel: nomes.filter(function(e){ return e.getBoundingClientRect().right > painel.left + 1; }).length});
+})()"""
+
+
+@pytest.mark.parametrize("contas", [(1, 1, 4), (5, 5, 5, 5, 5)], ids=["tres", "cinco"])
+def test_com_o_painel_de_conectar_aberto_o_nome_de_cada_controle_se_le_inteiro(contas):
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    cena = cena_com(tuple(min(k, 4) for k in contas))
+    passo = (f"(function(){{ {APLICAR}({json.dumps(os_campos(cena, a_linha_do_externo()))}, {json.dumps(CARTOES)});"
+             f" return {COM_O_PAINEL_DE_CONECTAR}; }})()")
+    lido = _no_webkit(PAGINA, (1212, 810), [passo])[0]
+    lido = json.loads(lido) if isinstance(lido, str) else lido
+    assert lido["aberto"] and lido["nomes"] > 0, lido
+    assert lido["cortados"] == [] and lido["sob_o_painel"] == 0, lido
