@@ -2187,8 +2187,15 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       var b = perto(ev, '.radio .abre-lugar');
       if(!b || b.disabled) return;
       var card = b.closest('.lugar'), abrindo = !card.classList.contains('aberto');
-      card.classList.toggle('aberto', abrindo);
-      b.setAttribute('aria-expanded', abrindo ? 'true' : 'false');
+      todos('.radio .sala > .lugar').forEach(function(l){
+        var aqui = l === card && abrindo, seta = um('.abre-lugar', l);
+        l.classList.toggle('aberto', aqui);
+        if(seta) seta.setAttribute('aria-expanded', aqui ? 'true' : 'false');
+      });
+      var m = abrindo && moldeDoPainel('conectar', '');
+      if(m && um('.op[data-alvo="' + aspas(card.dataset.id) + '"]', m.content))
+        todos('.op[data-alvo]', m.content).forEach(function(o){
+          o.setAttribute('aria-pressed', o.dataset.alvo === card.dataset.id ? 'true' : 'false'); });
     });
     document.addEventListener('input', function(ev){
       var n = perto(ev, '.radio .lugar-nome');
