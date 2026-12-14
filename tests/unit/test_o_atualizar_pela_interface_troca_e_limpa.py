@@ -509,3 +509,26 @@ def test_a_versao_que_o_autor_marca_nao_sobe_e_a_instalada_volta_a_anterior(
     assert set(mapa.values()) == {VELHA}, "algum jogo ficou na versão marcada"
     assert pp.instalar_a_ultima_do_cache(pp._load_conf(None), compat_dir=compat,
                                          cache_dir=cache).estado in ("segurada", "marcada")
+
+
+def test_a_escolha_feita_na_steam_depois_do_pino_fica_e_volta_com_o_pino_mais_novo(
+        steam: dict[str, Any]) -> None:
+    vdf = steam["vdf"]
+    _subir_a_nova(steam)
+    texto = vdf.read_text(encoding="utf-8")
+    assert pp.extract_compat_tool_mapping(texto)["10"] == NOVA
+    vdf.write_text(texto.replace(f'"{NOVA}"', '"proton_hotfix"', 1), encoding="utf-8")
+    assert pp.extract_compat_tool_mapping(vdf.read_text(encoding="utf-8"))["10"] \
+        == "proton_hotfix"
+
+    pp.lock_proton_for_all_games(conf=pp._load_conf(None), todos=True)
+    mapa = pp.extract_compat_tool_mapping(vdf.read_text(encoding="utf-8"))
+    assert mapa["10"] == "proton_hotfix", "o vigia atropelou a escolha feita na Steam"
+    assert mapa["20"] == NOVA
+    assert pp.ler_jogos_fora_do_pino() == ["10"]
+    assert pp.devolver_os_que_o_pino_alcancou(NOVA) == [], "o mesmo pino não devolve"
+
+    assert pp.devolver_os_que_o_pino_alcancou("GE-Proton11-13-x86_64") == ["10"]
+    assert pp.ler_jogos_fora_do_pino() == []
+    pp.lock_proton_for_all_games(conf=pp._load_conf(None), todos=True)
+    assert pp.extract_compat_tool_mapping(vdf.read_text(encoding="utf-8"))["10"] == NOVA

@@ -963,6 +963,12 @@ def lock_games_to_pinned_proton(
         result["status"] = "recusado"
         result["reason"] = "outra_trava_em_curso"
         return result
+    finally:
+        escolhas = result.get("escolhas_da_pessoa")
+        if isinstance(escolhas, dict) and not dry_run:
+            for appid in escolhas:
+                add_appid_to_steam_input_allowlist(appid, path=fora_do_pino_path(home),
+                                                   cabecalho=_FORA_DO_PINO_HEADER)
 
 
 _PACIENCIA_DA_TRAVA_S = 30.0
@@ -1024,6 +1030,13 @@ def _lock_dentro_da_trava(
     )
     try:
         original = _ler_o_vdf(vdf)
+        escolhas = (_escolhas_depois_do_pino(original, state, tool_name, excluir)
+                    if todos else {})
+        if escolhas:
+            result["escolhas_da_pessoa"] = escolhas
+            excluir = {*excluir, *escolhas}
+            if not dry_run:
+                _anotar_saidas(state, escolhas)
         sem_entrada_nova: Collection[str] = ()
         if sem_entrada_de is not None:
             ja_no_mapa = extract_compat_tool_mapping(original)
@@ -1063,6 +1076,73 @@ def _lock_dentro_da_trava(
     return result
 
 
+ESCREVERAM = ("added", "replaced", "migrado")
+
+
+def _ler_estado(state_path: Path) -> dict[str, object]:
+    try:
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _escolhas_depois_do_pino(config_vdf_text: str, state_path: Path, tool_name: str,
+                             excluir: Collection[str]) -> dict[str, str]:
+    data = _ler_estado(state_path)
+    changes = data.get("changes")
+    gravado = data.get("tool_name")
+    if not isinstance(changes, dict) or not isinstance(gravado, str) or not gravado:
+        return {}
+    mapa = extract_compat_tool_mapping(config_vdf_text)
+    escolhas: dict[str, str] = {}
+    for appid, marca in changes.items():
+        nome = mapa.get(appid, "")
+        if (appid == "0" or appid in excluir or not isinstance(marca, dict)
+                or marca.get("action") not in ESCREVERAM or nome in ("", gravado, tool_name)
+                or not e_da_familia_proton(nome)):
+            continue
+        escolhas[appid] = gravado
+    return escolhas
+
+
+def _anotar_saidas(state_path: Path, escolhas: dict[str, str]) -> None:
+    data = _ler_estado(state_path)
+    saidas = data.get("saidas")
+    juntas = {**(saidas if isinstance(saidas, dict) else {}), **escolhas}
+    _gravar_estado(state_path, {**data, "saidas": juntas})
+
+
+def _gravar_estado(state_path: Path, data: dict[str, object]) -> None:
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = state_path.with_name(state_path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(state_path)
+
+
+def devolver_os_que_o_pino_alcancou(pino: str, *, state_path: Path | None = None,
+                                    home: Path | None = None) -> list[str]:
+    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
+
+    state = state_path if state_path is not None else default_lock_state_path(home)
+    with _uma_trava_por_vez(state, ativa=True):
+        data = _ler_estado(state)
+        saidas = data.get("saidas")
+        if not isinstance(saidas, dict) or not saidas:
+            return []
+        voltam = [a for a, saiu in saidas.items()
+                  if qp.ordem_da_versao(pino) > qp.ordem_da_versao(str(saiu))]
+        for appid in voltam:
+            remove_appid_from_steam_input_allowlist(appid, path=fora_do_pino_path(home))
+        if voltam:
+            changes = data.get("changes")
+            _gravar_estado(state, {**data, "saidas": {
+                a: s for a, s in saidas.items() if a not in voltam}, "changes": {
+                a: m for a, m in (changes if isinstance(changes, dict) else {}).items()
+                if a not in voltam}})
+    return voltam
+
+
 def _pinos_ja_usados(state_path: Path) -> tuple[str, ...]:
     try:
         data = json.loads(state_path.read_text(encoding="utf-8"))
@@ -1080,7 +1160,7 @@ def _fundir_marcas(
     agora: dict[str, dict[str, str]],
     antes: dict[str, dict[str, str]],
 ) -> dict[str, dict[str, str]]:
-    escreveram = ("added", "replaced", "migrado")
+    escreveram = ESCREVERAM
     fundidas: dict[str, dict[str, str]] = {}
     for appid in {*agora, *antes}:
         desta = agora.get(appid)
@@ -1115,7 +1195,9 @@ def _merge_lock_state(
         pass
     merged = _fundir_marcas(changes, existing)
     state_path.parent.mkdir(parents=True, exist_ok=True)
+    antes = _ler_estado(state_path)
     payload = {
+        **({"saidas": antes["saidas"]} if isinstance(antes.get("saidas"), dict) else {}),
         "tool_name": tool_name,
         "pinos_do_hefesto": list(
             dict.fromkeys([*_pinos_ja_usados(state_path), *pinos_nossos, tool_name])
@@ -2791,6 +2873,8 @@ def _manter_a_steam(conf: dict[str, str], args: argparse.Namespace, *,
     if ilegivel:
         print(f"[proton-pin] manter: {ilegivel} — nada a travar nele, o Hefesto não o toca")
         return 0
+    for appid in devolver_os_que_o_pino_alcancou(name, state_path=args.state):
+        print(f"[proton-pin] manter: {appid} volta ao pino, {name} é mais novo que o da saída")
     appids = list_installed_appids()
     rc = _travar_e_contar(
         lock_games_to_pinned_proton(
