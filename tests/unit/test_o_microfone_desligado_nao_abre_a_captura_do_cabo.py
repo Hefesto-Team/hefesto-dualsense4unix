@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from tests.unit import pactl_json_de_mentira as pj
 from hefesto_dualsense4unix.daemon.subsystems import bt_mic
 from hefesto_dualsense4unix.integrations import (
     canal_do_microfone,
@@ -30,34 +31,29 @@ EDGE = "alsa_input.usb-Sony_DualSense_Edge_Wireless_Controller-00.HiFi__Mic__sou
 
 class _Servidor:
     def __init__(self) -> None:
-        self.modulos: dict[str, str] = {}
+        self.fontes: dict[str, pj.FilhoDeMentira] = {}
         self.carregados = 0
-        self._proximo = 20
         self._leitores: list[int] = []
 
     def reiniciar(self) -> None:
-        self.modulos.clear()
+        self.fontes.clear()
         for fd in self._leitores:
             os.close(fd)
         self._leitores.clear()
 
+    def lancar(self, argv: list[str]) -> pj.FilhoDeMentira:
+        nome, fifo, _props = pj.fonte_do_conf(argv[2])
+        os.mkfifo(fifo)
+        self._leitores.append(os.open(fifo, os.O_RDONLY | os.O_NONBLOCK))
+        filho = self.fontes[nome] = pj.FilhoDeMentira(argv)
+        self.carregados += 1
+        return filho
+
     def __call__(self, argv: list[str]) -> str | None:
-        if argv[:4] == ["pactl", "list", "modules", "short"]:
-            return "".join(f"{i}\tmodule-pipe-source\t{a}\n" for i, a in self.modulos.items())
         if argv[:4] == ["pactl", "list", "sources", "short"]:
-            return ""
-        if argv[:2] == ["pactl", "load-module"]:
-            fifo = next(a[5:] for a in argv if a.startswith("file="))
-            os.mkfifo(fifo)
-            self._leitores.append(os.open(fifo, os.O_RDONLY | os.O_NONBLOCK))
-            ident = str(self._proximo)
-            self._proximo += 1
-            self.modulos[ident] = " ".join(argv[3:])
-            self.carregados += 1
-            return ident + "\n"
-        if argv[:2] == ["pactl", "unload-module"]:
-            self.modulos.pop(argv[2], None)
-            return ""
+            return "".join(
+                f"{i}\t{nome}\tPipeWire\ts16le 1ch 48000Hz\tIDLE\n"
+                for i, (nome, filho) in enumerate(self.fontes.items()) if filho.codigo is None)
         return ""
 
 
@@ -102,7 +98,8 @@ class _Mundo:
         return canal_do_microfone.abrir(
             uniq, "Microfone do Controle 1", fonte=fonte, lancar=self.lancar, rodar=self.rodar,
             filtrar=lambda argv: _Processo(argv),
-            fabrica=lambda **kw: SourceVirtualPipeWire(runner=self.servidor, **kw))
+            fabrica=lambda **kw: SourceVirtualPipeWire(
+                runner=self.servidor, lancar=self.servidor.lancar, **kw))
 
     def vivos(self, uniq: str | None = None) -> list[_Processo]:
         return [
@@ -189,7 +186,8 @@ def test_o_renomear_e_a_volta_do_controle_respeitam_a_palavra(mundo: _Mundo) -> 
     mundo.abrir(P[0])
     novo = canal_do_microfone.renomear(
         P[0], "Microfone do Controle 2", lancar=mundo.lancar, rodar=mundo.rodar,
-        fabrica=lambda **kw: SourceVirtualPipeWire(runner=mundo.servidor, **kw))
+        fabrica=lambda **kw: SourceVirtualPipeWire(
+            runner=mundo.servidor, lancar=mundo.servidor.lancar, **kw))
     assert novo is not None and mundo.vivos() == [], "o renomear reabriu a captura"
     canal_do_microfone.fechar(P[0])
     mundo.abrir(P[0])

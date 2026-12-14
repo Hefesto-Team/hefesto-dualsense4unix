@@ -410,42 +410,104 @@ def test_descartes_vem_da_source_e_nao_sao_somados(par) -> None:  # type: ignore
 
 
 class _RunnerFalso:
-       # (noqa-acento)
-
-    def __init__(self, saida: str | None = "42\n", modulos: str = "") -> None:
+    def __init__(self, modulos: str = "") -> None:
         self.chamadas: list[list[str]] = []
-        self.saida = saida
         self.modulos = modulos
 
     def __call__(self, argv: list[str]) -> str | None:
         self.chamadas.append(argv)
-        if argv[:2] == ["pactl", "load-module"]:
-            return self.saida
         if argv == ["pactl", "list", "modules", "short"]:
             return self.modulos
         return ""
 
 
-def _primeiro(runner: _RunnerFalso, verbo: str) -> list[str]:
-    for argv in runner.chamadas:
-        if len(argv) > 1 and argv[1] == verbo:
-            return argv
-    raise AssertionError(f"nenhum `pactl {verbo}` em {runner.chamadas}")
+class _Filho:
+    pid = 4242
+
+    def __init__(self) -> None:
+        self.terminado = False
+
+    def poll(self) -> int | None:
+        return 0 if self.terminado else None
+
+    def terminate(self) -> None:
+        self.terminado = True
+
+    def kill(self) -> None:
+        self.terminado = True
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
 
 
-def test_source_carrega_module_pipe_source_com_o_formato_do_mic(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+class _Lancador:
+    def __init__(self, *, cria_a_fifo: bool = True) -> None:
+        self.lancados: list[list[str]] = []
+        self.filhos: list[_Filho] = []
+        self.cria_a_fifo = cria_a_fifo
+
+    def __call__(self, argv: list[str]) -> _Filho:
+        self.lancados.append(list(argv))
+        if self.cria_a_fifo:
+            os.mkfifo(argv[2][: -len(".conf")] + ".fifo")
+        self.filhos.append(_Filho())
+        return self.filhos[-1]
+
+
+def _fonte(monkeypatch, tmp_path, nome: str = "hef_teste", modulos: str = ""):  # type: ignore[no-untyped-def]
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    monkeypatch.setattr(bt.shutil, "which", lambda _n: "/usr/bin/pactl")
-    runner = _RunnerFalso()
-    src = bt.SourceVirtualPipeWire(nome="hef_teste", descricao="Teste", runner=runner)
-    assert src.iniciar() is False
-    argv = _primeiro(runner, "load-module")
-    assert argv[:3] == ["pactl", "load-module", "module-pipe-source"]
-    assert "source_name=hef_teste" in argv
-    assert "format=s16le" in argv
-    assert f"rate={bt.MIC_TAXA_HZ}" in argv
-    assert f"channels={bt.MIC_CANAIS}" in argv
-    assert ["pactl", "unload-module", "42"] in runner.chamadas
+    monkeypatch.setattr(bt.shutil, "which", lambda n: f"/usr/bin/{n}")
+    monkeypatch.setattr(bt.SourceVirtualPipeWire, "_abrir_fifo", lambda self: True)
+    runner, lancar = _RunnerFalso(modulos=modulos), _Lancador()
+    src = bt.SourceVirtualPipeWire(nome=nome, descricao="Teste", runner=runner, lancar=lancar)
+    return src, runner, lancar
+
+
+def test_a_fonte_virtual_nao_carrega_modulo_no_servidor(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    pedidos: list[list[str]] = []
+    lancados: list[list[str]] = []
+
+    def runner(argv: list[str]) -> str:
+        pedidos.append(list(argv))
+        return ""
+
+    def lancar(argv: list[str]) -> _Filho:
+        lancados.append(list(argv))
+        return _Filho()
+
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setattr(bt.shutil, "which", lambda nome: f"/usr/bin/{nome}")
+    monkeypatch.setattr(bt, "_orfaos_se_o_pactl_responde", lambda fonte: [])
+    monkeypatch.setattr(bt, "_ESPERA_PELA_FIFO_S", 0.0)
+    monkeypatch.setattr(bt.SourceVirtualPipeWire, "_abrir_fifo", lambda self: True)
+    fonte = bt.SourceVirtualPipeWire(nome="hefesto_mic_teste", descricao="Teste", runner=runner, lancar=lancar)
+    assert fonte.iniciar()
+    assert not any("load-module" in a for a in pedidos), pedidos
+    assert lancados and lancados[0][:2] == ["pipewire", "-c"]
+    with open(lancados[0][2], encoding="utf-8") as arquivo:
+        conf = arquivo.read()
+    assert "libpipewire-module-pipe-tunnel" in conf and "hefesto_mic_teste" in conf
+    fonte.parar()
+
+
+def test_o_conf_do_filho_leva_o_formato_e_o_nome_do_mic(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    assert src.iniciar() is True
+    [[programa, opcao, caminho]] = lancar.lancados
+    assert (programa, opcao) == ("pipewire", "-c")
+    with open(caminho, encoding="utf-8") as arquivo:
+        conf = arquivo.read()
+    fifo = caminho[: -len(".conf")] + ".fifo"
+    assert caminho.endswith("/hefesto-hef_teste.conf")
+    assert "tunnel.mode = source" in conf
+    assert f'pipe.filename = "{fifo}"' in conf
+    assert f"audio.rate = {bt.MIC_TAXA_HZ} audio.channels = {bt.MIC_CANAIS}" in conf
+    assert 'node.name = "hef_teste"' in conf and 'node.description = "Teste"' in conf
+    assert f'priority.session = "{bt.PRIORIDADE_SESSAO_DA_PONTE}"' in conf
+    assert src.module_id == "4242"
+    src.parar()
+    assert lancar.filhos[0].terminado
+    assert not os.path.exists(caminho) and not os.path.exists(fifo)
 
 
 _MODULOS_COM_ORFAO = (
@@ -459,52 +521,65 @@ _MODULOS_COM_ORFAO = (
 )
 
 
-def test_o_modulo_orfao_com_o_mesmo_nome_e_derrubado_antes_do_load(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    monkeypatch.setattr(bt.shutil, "which", lambda _n: "/usr/bin/pactl")
-    runner = _RunnerFalso(modulos=_MODULOS_COM_ORFAO)
-    src = bt.SourceVirtualPipeWire(
-        nome="hefesto_mic_0000f0", descricao="Teste", runner=runner
-    )
-    src.iniciar()
-
-    verbos = [c[1] for c in runner.chamadas if len(c) > 1]
-    assert "unload-module" in verbos, "o órfão ficou de pé"
-    assert verbos.index("unload-module") < verbos.index("load-module")
-    assert ["pactl", "unload-module", "536870919"] in runner.chamadas
+def test_o_modulo_antigo_com_o_mesmo_nome_e_derrubado_antes_do_filho(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    src, runner, lancar = _fonte(monkeypatch, tmp_path, "hefesto_mic_0000f0", _MODULOS_COM_ORFAO)
+    assert src.iniciar() is True
+    assert ["pactl", "unload-module", "536870919"] in runner.chamadas, "o órfão ficou de pé"
     assert ["pactl", "unload-module", "536870920"] not in runner.chamadas
     assert ["pactl", "unload-module", "536870912"] not in runner.chamadas
+    assert len(lancar.lancados) == 1
+    src.parar()
 
 
-def test_sem_orfao_no_servidor_nada_e_derrubado(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    monkeypatch.setattr(bt.shutil, "which", lambda _n: "/usr/bin/pactl")
-    runner = _RunnerFalso(modulos=_MODULOS_COM_ORFAO)
-    src = bt.SourceVirtualPipeWire(
-        nome="hefesto_mic_0000d8", descricao="Teste", runner=runner
-    )
-    src.iniciar()
-    antes_do_load = [
-        c for c in runner.chamadas[: [x[1] for x in runner.chamadas].index("load-module")]
-    ]
-    assert all(c[1] != "unload-module" for c in antes_do_load)
+def test_o_filho_orfao_so_morre_sem_pai_do_hefesto(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    conf = "/run/user/1000/hefesto-hefesto_mic_0000f0.conf"
+
+    def processo(pid: int, pai: int, argv: list[str]) -> None:
+        pasta = tmp_path / str(pid)
+        pasta.mkdir()
+        (pasta / "cmdline").write_bytes(b"\0".join(a.encode() for a in argv) + b"\0")
+        (pasta / "stat").write_text(f"{pid} (x y) S {pai} 1 1\n", encoding="utf-8")
+
+    processo(10, 1, ["/usr/lib/systemd/systemd", "--user"])
+    processo(20, 1, ["python3", "-m", "hefesto_dualsense4unix", "daemon"])
+    processo(30, 10, ["/usr/bin/pipewire", "-c", conf])
+    processo(31, 20, ["pipewire", "-c", conf])
+    processo(32, 10, ["pipewire", "-c", conf + ".outro"])
+    processo(33, os.getpid(), ["pipewire", "-c", conf])
+    assert bt.filhos_orfaos(conf, raiz=tmp_path) == [30]
 
 
-def test_source_nao_publica_quando_o_load_module_falha(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    monkeypatch.setattr(bt.shutil, "which", lambda _n: "/usr/bin/pactl")
-    runner = _RunnerFalso(saida=None)
-    src = bt.SourceVirtualPipeWire(nome="hef_teste", descricao="Teste", runner=runner)
-    assert src.iniciar() is False
-    assert not any(c[1] == "unload-module" for c in runner.chamadas)
+def test_o_filho_que_morre_renasce_com_espera_que_dobra(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    relogio = [1000.0]
+    monkeypatch.setattr(bt.time, "monotonic", lambda: relogio[0])
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    runner_fontes = "1\thef_teste\tPipeWire\ts16le 1ch 48000Hz\tIDLE"
+    monkeypatch.setattr(src, "runner", lambda argv: runner_fontes)
+    assert src.iniciar() is True
+    assert src.no_ar() is True
+    lancar.filhos[-1].terminado = True
+    assert src.no_ar() is False
+    esperas = []
+    for _ in range(6):
+        assert src.renascer() is True
+        lancar.filhos[-1].terminado = True
+        assert src.renascer() is False, "renasceu sem esperar"
+        esperas.append(src._proxima - relogio[0])
+        relogio[0] = src._proxima
+    assert esperas == [5.0, 10.0, 20.0, 40.0, 60.0, 60.0]
+    relogio[0] += 2 * bt.RECUO_TETO_S + 1
+    assert src.renascer() is True
+    assert src._proxima - relogio[0] == 5.0
+    src.parar()
 
 
 def test_source_sem_pactl_nao_tenta_nada(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(bt.shutil, "which", lambda _n: None)
-    runner = _RunnerFalso()
-    src = bt.SourceVirtualPipeWire(nome="hef_teste", descricao="Teste", runner=runner)
+    runner, lancar = _RunnerFalso(), _Lancador()
+    src = bt.SourceVirtualPipeWire(nome="hef_teste", descricao="Teste", runner=runner, lancar=lancar)
     assert src.iniciar() is False
     assert runner.chamadas == []
+    assert lancar.lancados == []
 
 
 def test_escrita_no_fifo_nunca_bloqueia(tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -556,7 +631,7 @@ def test_o_filtro_da_casa_sozinho_nao_liga_o_microfone_pelo_radio(
 ) -> None:
     source = bt.SourceVirtualPipeWire(
         nome=CANAL_CRU, descricao="Teste", runner=_servidor(voz=voz, ouvem=ouvem))
-    source._module_id = "7"
+    source._processo = _Filho()
     ponte = bt.PonteMicBluetooth(
         bt.NoDualSenseBT(caminho="/dev/null", uniq="aa:bb:cc:00:00:01", produto=0x0CE6),
         source=source)
