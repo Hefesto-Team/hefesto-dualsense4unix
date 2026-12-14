@@ -196,13 +196,15 @@ def secao_sprints(raiz: Path, frentes_tsv: Path | None) -> str:
     linhas = []
     for nome, lista in grupos:
         feitas = sum(s["estado"] in FEITAS for s in lista)
+        em_aberto = sum(s["estado"] == "aberta" for s in lista)
         if por_frente:
-            linhas.append(f'<tr data-frente="{e(nome)}"><td>{e(nome)}</td><td class="n">{len(lista) - feitas}</td>'
+            linhas.append(f'<tr data-frente="{e(nome)}"><td>{e(nome)}</td><td class="n">{em_aberto}</td>'
+                          f'<td class="n">{len(lista) - em_aberto - feitas}</td>'
                           f'<td class="n">{feitas}</td><td>{barra(feitas, len(lista))}</td></tr>')
         else:
             linhas.append(f'<tr data-frente="{e(nome)}"><td>{e(nome)}</td><td class="n">{len(lista)}</td>'
                           f'<td>{barra(len(lista), len(sprints))}</td></tr>')
-    cabeca = ("<tr><th>Frente</th><th>Abertas</th><th>Feitas</th><th>Progresso</th></tr>" if por_frente
+    cabeca = ("<tr><th>Frente</th><th>Abertas</th><th>Outros estados</th><th>Feitas</th><th>Progresso</th></tr>" if por_frente
               else "<tr><th>Estado</th><th>Sprints</th><th>Parte do total</th></tr>")
     abertas = [s for s in sprints if s["estado"] == "aberta"]
     itens = "".join(f'<li><code>{e(s["id"])}</code> {e(s["titulo"])}</li>' for s in abertas)
@@ -240,10 +242,10 @@ def secao_tamanho(raiz: Path) -> str:
     if not contas:
         return ""
     maior = max(contas.values())
-    corpo = (f'<p class="total">{mil(sum(contas.values()))} linhas em <code>src/{PACOTE}</code></p><table>'
+    corpo = (f'<p class="total">{mil(sum(contas.values()))} linhas de Python em <code>src/{PACOTE}</code></p><table>'
              + "".join(f"<tr><td>{e(a)}</td><td class='n'>{mil(n)}</td><td>{barra(n, maior)}</td></tr>"
                        for a, n in contas.most_common()) + "</table>")
-    return secao("tamanho", "Tamanho do código", "<code>src/</code>, nas áreas de <code>.github/CONTRIBUTING.md</code>",
+    return secao("tamanho", "Tamanho do código", "<code>src/**/*.py</code>, nas áreas de <code>.github/CONTRIBUTING.md</code>",
                  corpo)
 
 
