@@ -683,38 +683,9 @@ def _anterior_do_proton() -> dict[str, Any] | None:
 
 def _voltar_o_proton(_anterior: dict[str, Any]) -> None:
     pp = _proton()
-    compat, cache = pp.default_compat_dir(), pp.default_cache_dir()
-    registro = pp._ler_registro(cache)
-    velha, sha = str(registro.get("anterior", "")), str(registro.get("anterior_sha256", ""))
-    if not velha:
-        raise EtapaFalhouError("sem versão anterior")
-    barra = pp._steam_gate()
-    if barra:
-        raise EtapaFalhouError(pp._PORQUE_A_STEAM_BARRA.get(barra, barra))
-    with pp.trava_do_compat(compat):
-        conf = pp._load_conf(None)
-        nova = pp.pino_que_vale(conf, compat)
-        if nova == velha:
-            raise EtapaFalhouError("a anterior já é a de agora")
-        if pp._em_uso(compat / nova):
-            raise EtapaFalhouError(f"{nova} está em uso agora")
-        if not pp.pinned_proton_installed(velha, compat):
-            if not sha:
-                raise EtapaFalhouError(f"{velha} não está no cache")
-            url = str(registro.get("anterior_url", ""))
-            pp.ensure_pinned_proton({"name": velha, "url": url, "sha256": sha}, compat_dir=compat,
-                                    cache_dir=cache,
-                                    downloader=pp.baixar_a_release if url else None)
-            if not pp.pinned_proton_installed(velha, compat):
-                raise EtapaFalhouError(f"{velha} não voltou do cache")
-        travado = pp.lock_proton_for_all_games(conf=conf, todos=True, pino=velha)
-        if travado.get("status") in ("erro", "recusado"):
-            motivo = str(travado.get("reason") or travado.get("status"))
-            raise EtapaFalhouError(pp._PORQUE_A_STEAM_BARRA.get(motivo, motivo))
-        pp.segurar(cache, nova)
-        pp._gravar_registro(cache, {**pp._ler_registro(cache), "anterior": ""})
-        shutil.rmtree(compat / nova, ignore_errors=True)
-        pp.apontar_os_lancadores_para_o_pino(conf=conf)
+    motivo = pp.voltar_a_anterior(pp.default_compat_dir(), pp.default_cache_dir())
+    if motivo:
+        raise EtapaFalhouError(motivo)
 
 
 def versoes_do_mangohud(rede: bool) -> Versoes:

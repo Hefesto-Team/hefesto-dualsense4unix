@@ -475,3 +475,37 @@ def test_o_clique_no_atualizar_termina_cada_peca_num_dos_tres_estados(
     assert fim.count('class="mp-l ok"') == 3, "a, b e o serviço: «Atualizado»"
     assert "Falhou: sem rede" in fim
     assert 'data-gesto="atualizacoes-tentar"' in fim
+
+
+def _marcar_a_nova(steam: dict[str, Any], *, lista: list[dict[str, Any]]) -> None:
+    release = json.loads(steam["rede"].mapa[pp.GE_ULTIMA_API])
+    marcada = {**release, "name": "GE-Proton11-12 Released - bugged, do not use."}
+    steam["rede"].mapa[pp.GE_ULTIMA_API] = json.dumps(marcada).encode()
+    steam["rede"].mapa[pp.GE_RELEASES_API] = json.dumps([marcada, *lista]).encode()
+
+
+def test_a_versao_que_o_autor_marca_nao_sobe_e_a_instalada_volta_a_anterior(
+        steam: dict[str, Any], capsys: pytest.CaptureFixture[str]) -> None:
+    import argparse
+
+    cache, compat = steam["cache"], steam["compat"]
+    _marcar_a_nova(steam, lista=[])
+    assert pp.baixar_a_ultima_do_ge(cache, forcar=True).estado == "marcada"
+    assert _tarballs(cache) == [MAIS_VELHA, VELHA], "a marcada não se baixa"
+    assert NOVA in pp.marcadas_no_registro(pp._ler_registro(cache))
+
+    pp._gravar_registro(cache, {**pp._ler_registro(cache), "marcadas_pelo_autor": []})
+    steam["rede"].mapa[pp.GE_ULTIMA_API] = json.dumps(
+        {**json.loads(steam["rede"].mapa[pp.GE_ULTIMA_API]), "name": "GE-Proton11-12"}).encode()
+    _subir_a_nova(steam)
+    assert sorted(p.name for p in compat.iterdir()) == [NOVA, VELHA]
+    _marcar_a_nova(steam, lista=[])
+    args = argparse.Namespace(cache_dir=cache, compat_dir=compat, offline=False)
+    pp._atualizar_o_proton(pp._load_conf(None), args, "manter", forcar=True)
+    dito = capsys.readouterr().out
+    assert f"atualizar: voltou {VELHA}" in dito, dito
+    assert sorted(p.name for p in compat.iterdir()) == [VELHA]
+    mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
+    assert set(mapa.values()) == {VELHA}, "algum jogo ficou na versão marcada"
+    assert pp.instalar_a_ultima_do_cache(pp._load_conf(None), compat_dir=compat,
+                                         cache_dir=cache).estado in ("segurada", "marcada")
