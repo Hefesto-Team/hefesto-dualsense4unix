@@ -79,7 +79,6 @@ class _DaemonDeLaco:
         self._keyboard_device: Any = None
         self._touchpad_reader: Any = None
         self._hotkey_manager: Any = None
-        self._plugins_subsystem: Any = None
         self._paused = False
         self._native_mode = False
         self._emulation_suppressed = False

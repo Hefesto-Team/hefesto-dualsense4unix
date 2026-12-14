@@ -45,10 +45,7 @@ from . import (
 )
 from . import confirmacao as _confirmacao
 
-SEM_DONO: dict[str, str] = {
-    "plugins": "o IPC `plugin.list` existe e só a CLI o chama — não há botão no "
-               "produto de hoje (medido em `interface/sistema.py:68`)",
-}
+SEM_DONO: dict[str, str] = {}
 
 
 SEM_ALVO_NA_PAGINA: dict[str, str] = {}

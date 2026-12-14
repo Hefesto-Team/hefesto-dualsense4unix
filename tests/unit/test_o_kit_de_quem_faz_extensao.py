@@ -570,3 +570,20 @@ def test_o_perfil_trocou_diz_o_perfil_que_saiu(monkeypatch: pytest.MonkeyPatch) 
             ditos.append(fila.get_nowait())
     assert [(d["perfil"], d["perfil_de_antes"]) for d in ditos] == [
         ("Navegação", None), ("Corrida", "Navegação"), ("Terror", "Corrida")]
+
+
+def test_o_plugin_de_antes_saiu_do_servico_e_o_arquivo_de_quem_usa_fica(lar: Lugares) -> None:
+    from hefesto_dualsense4unix.cli.app import app as raiz
+    from hefesto_dualsense4unix.utils import session
+
+    pacote = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
+    assert not (pacote / "plugin_api").exists()
+    assert not (pacote / "daemon" / "subsystems" / "plugins.py").exists()
+    grupos = {grupo.name for grupo in raiz.registered_groups}
+    assert "plugin" not in grupos and "mod" in grupos
+    assert '"plugin.' not in (pacote / "daemon" / "ipc_server.py").read_text(encoding="utf-8")
+    pasta = session.config_dir(ensure=True) / "plugins"
+    pasta.mkdir()
+    (pasta / "meu.py").write_text("x = 1\n", encoding="utf-8")
+    assert session.plugins_de_antes() == 1
+    assert [arquivo.name for arquivo in pasta.iterdir()] == ["meu.py"]

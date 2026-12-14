@@ -83,6 +83,6 @@ Os campos e as permissões estão no [contrato](../protocol/porta-das-modificaco
 
 ## E o plugin de antes?
 
-O `plugin` segue vivo, mas roda dentro do serviço, sem caixa,
-escreve só no controle primário e passa por fora do árbitro. A extensão é o caminho para qualquer
-coisa nova.
+O plugin em Python saiu do serviço em 14/12/2026; os arquivos de quem o usava seguem na pasta `plugins`, e o serviço
+avisa no diário quantos não carregam mais. O caminho é a extensão: a luz do microfone é o `luz_do_mic.set` e o perfil
+que saiu vem no `perfil_de_antes` do `perfil.trocou`.

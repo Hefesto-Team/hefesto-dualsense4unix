@@ -186,7 +186,6 @@ class _LacoComOControleMudo:
         self._keyboard_device: Any = None
         self._touchpad_reader: Any = None
         self._hotkey_manager: Any = None
-        self._plugins_subsystem: Any = None
         self._motion_reader: Any = _Mudo(device_path=Path("/nao/existe/p1"))
         self._paused = False
         self._native_mode = False
