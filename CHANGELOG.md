@@ -15,6 +15,7 @@ Pelo Bluetooth, o botão passa na frente da vibração. O Hefesto manda metade d
 
 ### Corrigido
 
+- Na aba Conexões, a faixa dos avisos já abre com o aviso dentro, ao entrar na aba e ao reabrir a Gestão de controles. Antes, ela abria vazia, só com a ponta de um ícone na borda direita, e o texto entrava aos poucos.
 - O pré-cache de shaders da Steam que a versão 0.9.5.7 desligou volta a ligar na instalação, com a Steam fechada. Com a Steam aberta, volta quando ela fechar. O que você desligou na Steam fica como está.
 - O som do computador ou da TV não sai mais pelo controle quando a fonte do som do jogo é recriada.
 - O serviço não cai mais ao registrar uma parada longa.

@@ -166,3 +166,47 @@ def test_a_seta_fecha_e_reabre_so_a_propria_caixa(lido):
     fechou, reabriu = lido[11]
     assert [c["aberto"] for c in fechou] == [False] + [True] * (len(fechou) - 1)
     assert all(c["aberto"] for c in reabriu)
+
+
+AVISO = r"""(function(){
+  var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
+  var c = l.getBoundingClientRect(), p = t.querySelector('.cartao-dica').getBoundingClientRect();
+  var a = t.getAnimations().filter(function(x){ return x.animationName === 'lt-corre'; })[0];
+  return JSON.stringify({caixa: c.width, esq: p.left - c.left, dir: p.right - c.left,
+                         dentro: Math.min(p.right, c.right) - Math.max(p.left, c.left),
+                         largura: p.width, tempo: a ? a.currentTime : null});
+})()"""
+
+FECHAR_E_REABRIR = ("(function(){ document.getElementById('cx8-3').checked = true;"
+                    " void document.querySelector('.letreiro').offsetWidth; return 'fechada'; })()")
+
+NA_ENTRADA = r"""(function(){
+  var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
+  var a = t.getAnimations().filter(function(x){ return x.animationName === 'lt-corre'; })[0];
+  var dur = a.effect.getComputedTiming().duration;
+  a.currentTime = dur * (parseFloat(getComputedStyle(t).paddingLeft) - 0.6 * l.clientWidth)
+                  / t.offsetWidth;
+  var campo = document.querySelector('[data-campo="dicas"]');
+  window.__hef.pintar({mesa: {dicas: campo.innerHTML.replace('</h4>', '</h4> ')}});
+  return 'repintou';
+})()"""
+
+
+@pytest.fixture(scope="module")
+def avisos() -> list:
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    respostas = _no_webkit(PAGINA, VISTA, [AVISO, FECHAR_E_REABRIR, GESTAO, AVISO,
+                                         NA_ENTRADA, AVISO])
+    return [json.loads(r) if isinstance(r, str) and r.startswith("{") else r for r in respostas]
+
+
+@pytest.mark.parametrize("vez", [0, 3], ids=["ao-abrir-a-aba", "ao-reabrir-a-gestao"])
+def test_a_faixa_dos_avisos_nunca_nasce_vazia(avisos, vez):
+    aviso = avisos[vez]
+    assert aviso["dentro"] >= min(aviso["largura"], aviso["caixa"]) / 2, aviso
+
+
+def test_a_repintura_dos_avisos_segue_de_onde_estava(avisos):
+    aviso = avisos[5]
+    assert aviso["esq"] >= 0.5 * aviso["caixa"], aviso
