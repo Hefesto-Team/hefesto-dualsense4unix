@@ -22,6 +22,10 @@ def e(texto: object) -> str:
     return html.escape(str(texto))
 
 
+def mil(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
 def rodar(raiz: Path, *cmd: str) -> str | None:
     try:
         r = subprocess.run(cmd, cwd=raiz, capture_output=True, text=True, timeout=60)
@@ -157,8 +161,8 @@ def svg_do_mapa(pacotes: list[str], setas: Counter[tuple[str, str]]) -> str:
                lado / 2 + raio * math.sin(2 * math.pi * i / len(pacotes) - math.pi / 2))
            for i, p in enumerate(pacotes)}
     partes = [f'<svg viewBox="0 0 {lado} {lado}" role="img" aria-label="Quem importa quem">',
-              '<defs><marker id="ponta" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" '
-              'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ponta"/></marker></defs>']
+              '<defs><marker id="ponta" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" '
+              'markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ponta"/></marker></defs>']
     for (a, b), n in sorted(setas.items()):
         (x1, y1), (x2, y2) = pos[a], pos[b]
         d = math.hypot(x2 - x1, y2 - y1) or 1
@@ -236,8 +240,8 @@ def secao_tamanho(raiz: Path) -> str:
     if not contas:
         return ""
     maior = max(contas.values())
-    corpo = (f'<p class="total">{sum(contas.values())} linhas em <code>src/{PACOTE}</code></p><table>'
-             + "".join(f"<tr><td>{e(a)}</td><td class='n'>{n}</td><td>{barra(n, maior)}</td></tr>"
+    corpo = (f'<p class="total">{mil(sum(contas.values()))} linhas em <code>src/{PACOTE}</code></p><table>'
+             + "".join(f"<tr><td>{e(a)}</td><td class='n'>{mil(n)}</td><td>{barra(n, maior)}</td></tr>"
                        for a, n in contas.most_common()) + "</table>")
     return secao("tamanho", "Tamanho do código", "<code>src/</code>, nas áreas de <code>.github/CONTRIBUTING.md</code>",
                  corpo)
@@ -259,7 +263,9 @@ def secao_mapa(raiz: Path) -> str:
     if not pacotes:
         return ""
     corpo = (f'<p class="total">{len(pacotes)} pacotes, {len(setas)} ligações; a seta vai de quem importa a quem é '
-             f'importado</p><div class="mapa">{svg_do_mapa(pacotes, setas)}</div>')
+             f'importado; clique num pacote para ver só as ligações dele</p><p class="pacotes">'
+             + "".join(f'<button class="caixa" data-pacote="{e(p)}">{e(p)}</button>' for p in pacotes)
+             + f'</p><div class="mapa">{svg_do_mapa(pacotes, setas)}</div>')
     return secao("mapa", "Quem importa quem", f"<code>src/{PACOTE}/*/</code>, pelo <code>ast</code>", corpo)
 
 
@@ -292,14 +298,18 @@ vertical-align:top}.n{text-align:right;font-variant-numeric:tabular-nums}
 code{font-size:13px}a{color:var(--cor)}.mapa svg{width:100%;max-width:760px;display:block;margin:auto}
 .caixa rect{fill:var(--cartao);stroke:var(--cor);stroke-width:1.5}.caixa text{fill:var(--texto);font-size:12px;
 text-anchor:middle}.seta{stroke:var(--fraco);opacity:.55}.ponta{fill:var(--fraco)}
-.caixa{cursor:pointer}.foco .seta{opacity:.08}.foco .seta.ativa{opacity:1;stroke:var(--cor)}
+.caixa{cursor:pointer}button.caixa{font:inherit;font-size:13px;margin:0 6px 6px 0;padding:3px 10px;
+border:1px solid var(--cor);border-radius:6px;background:var(--cartao);color:var(--texto)}
+.caixa.escolhida rect,button.caixa.escolhida{fill:var(--cor);background:var(--cor);color:var(--cartao)}
+.caixa.escolhida text{fill:var(--cartao)}.foco .seta{opacity:.08}.foco .seta.ativa{opacity:1;stroke:var(--cor)}
 """
 
 JS = """
 document.querySelectorAll('.caixa').forEach(function(c){c.addEventListener('click',function(){
-var svg=c.closest('svg'),p=c.dataset.pacote,ligado=svg.dataset.foco!==p;svg.dataset.foco=ligado?p:'';
+var svg=document.querySelector('.mapa svg'),p=c.dataset.pacote,ligado=svg.dataset.foco!==p;svg.dataset.foco=ligado?p:'';
 svg.classList.toggle('foco',ligado);svg.querySelectorAll('.seta').forEach(function(s){
-s.classList.toggle('ativa',ligado&&(s.dataset.de===p||s.dataset.para===p));});});});
+s.classList.toggle('ativa',ligado&&(s.dataset.de===p||s.dataset.para===p));});
+document.querySelectorAll('.caixa').forEach(function(b){b.classList.toggle('escolhida',ligado&&b.dataset.pacote===p);});});});
 """
 
 
