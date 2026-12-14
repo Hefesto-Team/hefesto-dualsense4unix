@@ -95,8 +95,8 @@
 #      com a linha POR_KERNEL do kernel aqui;
 #   2. o patchado compila contra os headers dele, com o `parm: mic_frames_ignored` no `.ko`;
 #   3. o build entra em KERNELS_VALIDADOS, e a pasta guarda o fonte patchado (o
-#      cache). A lista, o `raiz.txt` e as pastas dizem o mesmo, e uma régua cobra
-#      (tests/unit/test_o_hid_playstation_so_nos_kernels_conferidos.py).
+#      cache). A lista, o `raiz.txt` e as pastas dizem o mesmo; a régua que
+#      cobrava isso saiu do repositório em 12/12/2026.
 KERNEL_BASE=v7.1.5
 KERNEL_TESTED=7.1.5-76070105-generic
 KERNELS_VALIDADOS=7.1.5-76070105 7.2.6-76070206 7.2.15-76070215
