@@ -121,7 +121,7 @@ casa para casar com ele. O script, ao listar o que falta, dá o comando com a
 versão desta máquina; a forma é:
 
 ```bash
-sudo apt install ~/.cache/hefesto-dualsense4unix/bluez-obra/libbluetooth-dev_<a versão do libbluetooth3>_amd64.deb
+sudo apt install ~/.cache/hefesto-dualsense4unix/bluez-backport/libbluetooth-dev_<a versão do libbluetooth3>_amd64.deb
 ```
 
 Depois, instale pelos dois `debian/control` e rode de novo:
