@@ -66,7 +66,10 @@ DIAGNOSTICO = r"""(function(){
   return JSON.stringify(Array.prototype.map.call(
     document.querySelectorAll('.gc-item:not(.off) .gc-diag'), function(b){
       var palavra = b.querySelector('span');
+      var icone = b.querySelector('svg'), r = icone && icone.getBoundingClientRect();
       return {texto: palavra && getComputedStyle(palavra).display !== 'none' ? palavra.textContent.trim() : '',
+              nome: b.getAttribute('aria-label'), dica: b.getAttribute('data-dica'),
+              icone: !!r && r.width > 0 && r.height > 0,
               cabe: b.clientWidth > 0 && b.scrollWidth <= b.clientWidth};
     }));
 })()"""
@@ -199,11 +202,12 @@ def test_o_trapezio_sai_de_quem_se_ve_e_nunca_do_canto(lido):
         assert 0 <= x0 <= estado["w"] and 0 <= y0 <= estado["h"], forma
 
 
-def test_o_diagnostico_mostra_a_palavra_e_cabe_no_cartao(lido):
+def test_o_diagnostico_na_faixa_e_so_o_icone_com_o_nome_na_dica_e_cabe_no_cartao(lido):
     botoes = lido[7]
     assert botoes
     for b in botoes:
-        assert b["texto"] == "Diagnóstico" and b["cabe"], b
+        assert b["texto"] == "" and b["icone"] and b["cabe"], b
+        assert b["nome"] == "Diagnóstico" and b["dica"], b
 
 
 def test_sem_o_ponteiro_nenhuma_palavra_das_fontes_de_fora_aparece(lido):
@@ -258,3 +262,178 @@ def test_um_adaptador_com_ate_quatro_controles_cabe_sem_rolar_com_as_duas_secoes
     medidas = lido[14:19]
     assert [m["linhas"] for m in medidas] == [0, 1, 2, 3, 4], medidas
     assert all(m["pede"] <= m["tem"] for m in medidas), medidas
+
+
+ACERVO = (
+    (("controle", "Cosmic Red", "#ae335a"), ("fone",), ("controle", "Starlight Blue", "#7eb8d4"),
+     ("caixa",)),
+    (("controle", "Galactic Purple", "#74588e"), ("controle", "White", "#e4e0d8"), ("fone",),
+     ("controle", "Nova Pink", "#e35b8c")),
+    (("controle", "Sterling Silver", "#b9bcc3"), ("controle", "Gray Camouflage", "#8a8f88"),
+     ("controle", "Chroma Teal", "#3fb6a8"), ("controle", "Cobalt Blue", "#3f64b0")),
+    (("controle", "Midnight Black", "#4a4b55"), ("caixa",), ("controle", "Volcanic Red", "#9e2f3c"),
+     ("controle", "Ice Blue", "#a9cfe0")),
+    (("controle", "Chroma Indigo", "#4b4f9c"), ("controle", "Chroma Pearl", "#e8e2d6"), ("fone",),
+     ("controle", "Cosmic Red", "#ae335a")),
+)
+ENTRADAS = ("Entrada 4", "Entrada 4.4", "Entrada 4.1.4", "Entrada 9", "Entrada 2.1")
+CONTAS = [(adaptadores, aparelhos) for adaptadores in range(1, 6) for aparelhos in range(5)]
+JOGADORES_MISTOS = (2, 4, 1)
+
+
+def cena_com(contas: tuple[int, ...], no_cabo: int | None = None) -> dict:
+    from hefesto_dualsense4unix.interface import aba08
+
+    base = aba08.CENA_CRUA_DO_RADIO
+    molde = {a["tipo"]: a for a in base["aparelhos"] if a["id"] in ("P1", "S1", "F1")}
+    lugares, aparelhos, jogadores = [], [], list(JOGADORES_MISTOS if no_cabo else ())
+    for i, quantos in enumerate(contas):
+        lid = f"L{i + 1}"
+        lugares.append({**base["lugares"][0], "id": lid, "lugar": lid, "entrada": ENTRADAS[i]})
+        for j, item in enumerate(ACERVO[i][:quantos]):
+            if item[0] != "controle":
+                aparelhos.append({**molde[item[0]], "id": f"{item[0]}-{lid}-{j}", "lugar": lid})
+                continue
+            n = jogadores.pop(0) if jogadores else len(aparelhos) + 1
+            aparelhos.append({**molde["controle"], "id": f"P{lid}{j}", "lugar": lid,
+                              "rotulo": f"Player {n}", "cor_nome": item[1], "cor": item[2]})
+    if no_cabo:
+        aparelhos.append({"id": f"cabo-p{no_cabo}", "aparelho": f"cabo-p{no_cabo}",
+                          "tipo": "controle", "lugar": "L1", "nome": "", "desligado": True,
+                          "rotulo": f"Player {no_cabo}", "usb": True, "jogador": no_cabo,
+                          "cor": "#e4e0d8", "cor_nome": "White", "esperando": False, "fixo": True})
+    ids = {lug["id"] for lug in lugares}
+    return {**base, "lugares": lugares, "aparelhos": aparelhos, "proposta": None, "enlaces": {},
+            "evitados": [e for e in base["evitados"] if e["lugar"] in ids],
+            "canais_medidos": dict.fromkeys(ids, True)}
+
+
+EXTERNO = {"name": "Pro Controller", "vid": "057e", "pid": "2009", "driver": "hid-nintendo",
+           "bus": "bluetooth", "uniq": "aa:bb:cc:00:00:01", "player_slot": 3}
+
+
+def a_linha_do_externo() -> str:
+    from hefesto_dualsense4unix.interface import mesa_viva
+    from hefesto_dualsense4unix.interface.pacotes import Contexto
+    from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(mesa_viva, "_declaracao_do_disco", lambda: MaquinaConfig.model_validate({}))
+        return a08._html_dos_externos(Contexto(state={"connected": True}, mesa=[], conectados=[],
+                                               externos=[EXTERNO]))
+
+
+def os_campos(cena: dict, externo: str) -> dict:
+    return {**{k: v for k, v in a08.campos_da_secao(cena).items() if isinstance(v, str)},
+            "externos-lista": externo}
+
+
+APLICAR = r"""(function(campos, cartoes){
+  Object.keys(cartoes).forEach(function(pref){
+    var alvo = document.querySelector('.gc-item.gc-' + pref),
+        molde = document.querySelector('.gc-item.gc-' + cartoes[pref][0]);
+    if(!alvo || !molde || alvo.dataset.copiaDe === cartoes[pref][0]) return;
+    var c = molde.cloneNode(true);
+    c.className = 'gc-item gc-' + pref; c.setAttribute('data-controle', pref);
+    c.dataset.copiaDe = cartoes[pref][0];
+    c.querySelectorAll('[for]').forEach(function(e){ e.setAttribute('for', 'gc-' + pref); });
+    var num = c.querySelector('.gc-num span'); if(num) num.textContent = pref.toUpperCase();
+    c.querySelectorAll('[data-colorway]').forEach(function(e){ e.setAttribute('data-colorway', cartoes[pref][1]); });
+    alvo.replaceWith(c);
+  });
+  Object.keys(campos).forEach(function(k){
+    document.querySelectorAll('[data-campo="' + k + '"]').forEach(function(e){
+      var alvo = e.getAttribute('data-hef-alvo'), v = campos[k];
+      if(alvo === 'html') e.innerHTML = v;
+      else if(alvo === 'atributo') e.setAttribute(e.getAttribute('data-hef-atributo'), v);
+      else if(alvo === 'classe'){
+        var quando = e.getAttribute('data-hef-quando');
+        e.classList.toggle(e.getAttribute('data-hef-classe'), quando === null ? !!v : v === quando);
+      }
+    });
+  });
+  return 'ok';
+})"""
+
+CARTOES = {"p3": ("p2", "white"), "p4": ("p2", "galactic-purple")}
+CARTOES_MISTOS = {"p3": ("p1", "white"), "p1": ("p2", "cosmic-red"), "p4": ("p2", "galactic-purple")}
+
+MEDIR = r"""(function(){
+  function uma(){
+    var m = document.querySelector('.miolo'), d = document.documentElement, fim = m.getBoundingClientRect().bottom;
+    var linhas = Array.prototype.slice.call(document.querySelectorAll('.radio .pistas .ar-linha'));
+    return {pede: m.scrollHeight, tem: m.clientHeight, doc_pede: d.scrollHeight, doc_tem: d.clientHeight,
+      mapa: linhas.length, mapa_a_vista: linhas.filter(function(l){
+        var r = l.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom <= fim; }).length};
+  }
+  var g = document.getElementById('cx8-2'), r = document.getElementById('cx8-3');
+  g.checked = true; r.checked = true; var duas = uma();
+  g.checked = false; var so_radio = uma(); g.checked = true;
+  return JSON.stringify({duas: duas, so_radio: so_radio,
+    aperto: document.getElementById('rd-secao').getAttribute('data-aperto'),
+    outros: document.querySelectorAll('.radio .pistas .ar-do.outros .ar-linha').length,
+    lugares: document.querySelectorAll('.radio .sala > .lugar').length,
+    externo: Array.prototype.filter.call(document.querySelectorAll('.gc .ext-linha'), function(e){
+      return e.getBoundingClientRect().height > 0 && e.textContent.indexOf('o Hefesto só vê') >= 0; }).length,
+    linhas: document.querySelectorAll('.radio .sala > .lugar .aparelhos > .linha').length});
+})()"""
+
+
+def medir_a_cena(cena: dict, externo: str, cartoes: dict = CARTOES) -> str:
+    return (f"(function(){{ {APLICAR}({json.dumps(os_campos(cena, externo))}, {json.dumps(cartoes)});"
+            f" return {MEDIR}; }})()")
+
+
+@pytest.fixture(scope="module")
+def medidas() -> list:
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    externo = a_linha_do_externo()
+    passos = [medir_a_cena(cena_com((k,) * n), externo) for n, k in CONTAS]
+    passos += [medir_a_cena(cena_com(contas, no_cabo=3), externo, CARTOES_MISTOS)
+               for contas in ((1, 1, 1), (2, 1, 2), (4, 4, 4, 4, 4))]
+    return [json.loads(r) if isinstance(r, str) else r
+            for r in _no_webkit(PAGINA, (1212, 810), passos)]
+
+
+@pytest.mark.parametrize("i", range(len(CONTAS) + 3),
+                         ids=[f"{n}x{k}" for n, k in CONTAS] + ["misto-3", "misto-5ap", "misto-5x4"])
+def test_a_conta_cabe_sem_rolar_com_as_duas_abertas_e_so_com_o_radio(medidas, i):
+    m = medidas[i]
+    assert m["outros"] >= 3 and m["externo"] == 1, m
+    for vista in (m["duas"], m["so_radio"]):
+        assert vista["pede"] <= vista["tem"] and vista["doc_pede"] <= vista["doc_tem"], m
+        assert vista["mapa"] == vista["mapa_a_vista"] > 0, m
+    if i < len(CONTAS):
+        n, k = CONTAS[i]
+        assert (m["lugares"], m["linhas"]) == (n, n * k), m
+
+
+def passar_em_toda_linha(cena: dict, externo: str) -> str:
+    return (f"(function(){{ {APLICAR}({json.dumps(os_campos(cena, externo))}, {json.dumps(CARTOES)});"
+            " return JSON.stringify({aperto: document.getElementById('rd-secao').dataset.aperto,"
+            f" colunas: getComputedStyle(document.querySelector('.radio .ar-do:not(.outros)')).gridTemplateColumns,"
+            f" linhas: JSON.parse({TODA_LINHA_QUE_TOMA_CANAL})}}); }})()")
+
+
+@pytest.fixture(scope="module")
+def sob_o_ponteiro() -> list:
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    externo = a_linha_do_externo()
+    passos = [passar_em_toda_linha(cena_com((k,) * n), externo) for n, k in ((3, 1), (3, 4), (5, 4))]
+    return [json.loads(r) if isinstance(r, str) else r for r in _no_webkit(PAGINA, (1212, 810), passos)]
+
+
+@pytest.mark.parametrize("i", range(3), ids=["sem-aperto", "aperto-1", "aperto-2"])
+def test_no_mapa_de_duas_colunas_toda_linha_que_perde_canal_mostra_quem_tira(sob_o_ponteiro, i):
+    lido = sob_o_ponteiro[i]
+    assert lido["aperto"] == str(i), lido["aperto"]
+    assert (len(lido["colunas"].split()) == 2) == (i > 0), lido["colunas"]
+    linhas = lido["linhas"]
+    assert linhas and any(ln["donos_a_vista"] for ln in linhas), linhas
+    for ln in linhas:
+        assert ln["falas"] and sorted(ln["baloes"]) == sorted(ln["falas"]), ln
+        assert all(re.fullmatch(r".+ tira \d+ canais?", f) for f in ln["baloes"]), ln
+        assert ln["sombreados"] == ln["canais"] > 0, ln
+        assert ln["formas"] == ln["donos_a_vista"], ln
