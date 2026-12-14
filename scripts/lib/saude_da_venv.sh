@@ -61,3 +61,9 @@ venv_condicao_da_partida() {
     "${sistema}" -I "${ping}" >/dev/null 2>&1 || true
     return 1
 }
+
+instalar_as_travas() {
+    local pip="$1" travas="$2" nasceu="$3" registro="$4"
+    [[ "${nasceu}" == "1" && -r "${travas}" ]] || return 0
+    "${pip}" install --disable-pip-version-check --no-deps -r "${travas}" > "${registro}" 2>&1
+}
