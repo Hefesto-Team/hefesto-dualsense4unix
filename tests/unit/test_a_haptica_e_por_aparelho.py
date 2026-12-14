@@ -311,3 +311,20 @@ def test_na_partida_a_haptica_espera_o_gadget_antes_do_no_sem_porta(
         "vencida a espera da partida sem gadget, o nó sem porta não nasceu"
     )
     assert _endpoint(_P2).ancora.declarado == interface
+
+
+@pytest.mark.asyncio
+async def test_a_partida_do_servico_marca_a_hora_da_espera(mesa: _Mesa) -> None:
+    class _BastaError(Exception):
+        pass
+
+    def _para_aqui() -> None:
+        raise _BastaError
+
+    mesa.sub._relogio = lambda: 321.0
+    mesa.sub._partida = None
+    mesa.sub._thread = None
+    mesa.sub._instalar_o_numerador = _para_aqui
+    with pytest.raises(_BastaError):
+        await mesa.sub.start(object())
+    assert mesa.sub._partida == 321.0, "a partida do serviço não marcou a hora de que a espera do gadget parte"
