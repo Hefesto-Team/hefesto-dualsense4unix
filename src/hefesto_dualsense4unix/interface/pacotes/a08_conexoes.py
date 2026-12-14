@@ -3348,6 +3348,17 @@ def html_dos_achados(perto: list[dict[str, Any]]) -> str:
     return "".join(saida)
 
 
+DICA_DO_PROCURAR = "Procura aparelhos no adaptador aberto. Desligue para parar."
+
+
+def interruptor_procurar(procurando: object) -> str:
+    ligada = " ligada" if procurando == PROCURAR_LIGADO else ""
+    return (f'<button class="cadeado{ligada}" data-gesto="radio-procurar" '
+            'data-campo="radio-procurando" data-hef-alvo="classe" data-hef-classe="ligada" '
+            f'data-hef-quando="{PROCURAR_LIGADO}" title="{DICA_DO_PROCURAR}">'
+            '<span class="p"></span>Procurar</button>')
+
+
 def _molde_do_conectar(cena: dict[str, Any], chips: str = "", achados: str = "") -> str:
     resposta = cena.get("acordar") or {}
     frase = str(resposta.get("frase") or "")
@@ -3361,7 +3372,8 @@ def _molde_do_conectar(cena: dict[str, Any], chips: str = "", achados: str = "")
               else ' data-titulo="Conectar"')
     return (f'<template class="painel-molde" data-painel="conectar" data-alvo=""{titulo}>'
             f'<div class="conectar"><div class="escolha-lugar" role="group" '
-            f'aria-label="Em qual adaptador conectar">{chips}</div>{segurar}'
+            f'aria-label="Em qual adaptador conectar">{chips}</div>'
+            f'<div class="procura">{interruptor_procurar(cena.get("procurando"))}{segurar}</div>'
             f'<div class="achados">{achados}</div></div></template>')
 
 
