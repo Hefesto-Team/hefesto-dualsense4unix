@@ -152,6 +152,24 @@ def test_com_a_steam_aberta_a_volta_fica_pendente(versao_do_meio, monkeypatch):
     assert vdf.read_text(encoding="utf-8") == VDF % ""
 
 
+def test_o_config_que_nao_abre_guarda_o_registro_e_volta_depois(lar):
+    home, vdf, _juntado = lar
+    outra = home / ".local/share/Steam/config/config.vdf"
+    outra.parent.mkdir(parents=True)
+    outra.write_text(VDF % (LINHA % "0"), encoding="utf-8")
+    assert sds.aplicar(home) == sds.DESLIGADO
+    inteiro = vdf.read_bytes()
+    vdf.write_bytes(inteiro + b"\xff")
+    with pytest.raises(OSError, match="UTF-8"):
+        sds.devolver(home)
+    assert outra.read_text(encoding="utf-8") == VDF % (LINHA % "0")
+    assert vdf.read_bytes() == inteiro + b"\xff"
+    vdf.write_bytes(inteiro)
+    assert sds.devolver(home) == sds.DEVOLVIDO
+    assert vdf.read_text(encoding="utf-8") == VDF % ""
+    assert not sds.estado_path(home).exists()
+
+
 def test_o_que_a_pessoa_desligou_fica_desligado(lar, monkeypatch):
     home, vdf, _juntado = lar
     vdf.write_text(VDF % (LINHA % "1"), encoding="utf-8")
