@@ -808,13 +808,23 @@ def conferir_o_destino_do_tocador(
     return None
 
 
+_CANAIS_DO_FORMATO = re.compile(r"\b(\d+)ch\b")
+
+
+def canais_do_fluxo(fluxo: Any) -> int | None:
+    achado = _CANAIS_DO_FORMATO.search(str(getattr(fluxo, "formato", "") or ""))
+    propriedades = getattr(fluxo, "propriedades", {}) or {}
+    bruto = achado.group(1) if achado else str(propriedades.get("audio.channels", "")).strip()
+    return int(bruto) if bruto.isdigit() else None
+
+
 def fluxos_nos_endpoints(
     nomes: Iterable[str],
     runner: Callable[[list[str]], str | None] | None = None,
-) -> tuple[frozenset[str], frozenset[str]] | None:
+) -> tuple[frozenset[str], frozenset[str], frozenset[str]] | None:
     alvos = {n for n in nomes if n}
     if not alvos:
-        return frozenset(), frozenset()
+        return frozenset(), frozenset(), frozenset()
     chamar = runner or rodar_pactl
     sinks = chamar(["pactl", "list", "short", "sinks"])
     if sinks is None:
@@ -825,12 +835,13 @@ def fluxos_nos_endpoints(
         if len(campos) > 1 and campos[1] in alvos:
             por_indice[campos[0].strip()] = campos[1]
     if not por_indice:
-        return frozenset(), frozenset()
+        return frozenset(), frozenset(), frozenset()
     fluxos = porta_do_som.ler_fluxos("sink-inputs", chamar)
     if fluxos is None:
         return None
     nossos: set[str] = set()
     com_outro: set[str] = set()
+    com_haptica: set[str] = set()
     for fluxo in fluxos:
         cliente = fluxo.cliente
         nosso = any(
@@ -846,7 +857,9 @@ def fluxos_nos_endpoints(
                 nossos.add(cliente)
         elif not sem_cliente:
             com_outro.add(alvo)
-    return frozenset(nossos), frozenset(com_outro)
+            if (canais_do_fluxo(fluxo) or 0) >= CANAIS_DA_HAPTICA:
+                com_haptica.add(alvo)
+    return frozenset(nossos), frozenset(com_outro), frozenset(com_haptica)
 
 
 def escrever_o_bloco(
@@ -1508,6 +1521,7 @@ __all__ = [
     "argv_do_tocador",
     "bloco_com_timbre",
     "bloco_da_haptica",
+    "canais_do_fluxo",
     "conferir_o_destino_do_tocador",
     "descricao_da_haptica",
     "e_sem_porta",

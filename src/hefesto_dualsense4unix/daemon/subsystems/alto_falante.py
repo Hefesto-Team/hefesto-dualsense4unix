@@ -613,6 +613,7 @@ class AltoFalanteSubsystem:
     )
     _clientes_do_rumble: frozenset[str] = frozenset()
     _aparelhos_com_jogo: frozenset[str] = frozenset()
+    _aparelhos_com_haptica_do_jogo: frozenset[str] = frozenset()
     _sem_registro_no_jogo: frozenset[str] = frozenset()
     _teste_da_haptica: Mapping[str, float] = MappingProxyType({})
     _forma_em_laco: Mapping[str, str] = MappingProxyType({})
@@ -1506,8 +1507,9 @@ class AltoFalanteSubsystem:
             return False
 
     def _ver_quem_toca_nos_endpoints(self) -> None:
-        if not self._tocadores:
+        if not self._tocadores and not self._endpoints:
             self._clientes_do_rumble = frozenset()
+            self._aparelhos_com_jogo = self._aparelhos_com_haptica_do_jogo = frozenset()
             return
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import (
             fluxos_nos_endpoints,
@@ -1524,11 +1526,19 @@ class AltoFalanteSubsystem:
             lido = None
         if lido is None:
             return
-        nossos, com_outro = lido
+        nossos, com_outro, com_haptica = lido
         self._clientes_do_rumble = nossos
         self._aparelhos_com_jogo = frozenset(
             marca for marca, nome in nomes.items() if nome and nome in com_outro
         )
+        self._aparelhos_com_haptica_do_jogo = frozenset(
+            marca for marca, nome in nomes.items() if nome and nome in com_haptica
+        )
+
+    def o_jogo_manda_a_haptica(self, uniq: str) -> bool:
+        chave = self._chave_do_rumble(uniq)
+        return chave is not None and (
+            self._aparelho_de.get(chave) in self._aparelhos_com_haptica_do_jogo)
 
     def _conferir_os_tocadores(self, aparelho_de: Mapping[str, str]) -> None:
         for marca, tocador in list(self._tocadores.items()):

@@ -53,6 +53,10 @@ class _AltoFalante:
     def __init__(self) -> None:
         self.toques: list[tuple[str, str, str]] = []
         self.corpos: list[tuple[str, float]] = []
+        self.haptica_do_jogo: set[str] = set()
+
+    def o_jogo_manda_a_haptica(self, uniq: str) -> bool:
+        return uniq in self.haptica_do_jogo
 
     def tocar_o_toque(
         self, uniq: str, energia: float, lado: str, duracao_ms: int,
@@ -95,6 +99,7 @@ class _Mesa:
             display_authority="game",
         )
         self.motor = tv.TatoVivo(tv.atuadores_de_producao(self.daemon))
+        self.motor.haptica_do_jogo = tv.haptica_do_jogo_do(self.daemon)
         self.daemon._tato_vivo = self.motor
         self.ouvido = _Ouvido()
         self.motor.ouvido = self.ouvido
@@ -318,3 +323,84 @@ def test_o_controle_no_traco_nao_acorda_pelo_som_nem_no_corpo_discreto(
     assert P1 not in mesa.motor.acordados_pelo_som
     assert mesa.alto_falante.toques == []
     assert mesa.alto_falante.corpos == []
+
+
+@pytest.mark.parametrize("backend", ["uinput", "uhid"])
+def test_o_jogo_com_haptica_propria_fica_com_a_dele_e_ela_volta_quando_o_fluxo_some(
+    monkeypatch: pytest.MonkeyPatch, backend: str,
+) -> None:
+    mesa = _Mesa(monkeypatch, _ACAO)
+    mesa.pads[P1].backend = backend
+    mesa.jogar(21)
+    mesa.alto_falante.haptica_do_jogo.add(P1)
+    mesa.jogar(1)
+    mesa.estalo()
+    mesa.grave()
+    mesa.tique()
+    assert P1 not in mesa.motor.acordados_pelo_som
+    assert mesa.alto_falante.toques == []
+    assert mesa.alto_falante.corpos == []
+    mesa.alto_falante.haptica_do_jogo.clear()
+    mesa.jogar(21)
+    mesa.estalo()
+    mesa.grave()
+    mesa.tique()
+    assert P1 in mesa.motor.acordados_pelo_som
+    assert mesa.alto_falante.toques == [(P1, "direito", formas.IMPACTO)]
+    assert mesa.alto_falante.corpos
+
+
+def test_o_som_no_corpo_escolhido_cede_a_haptica_do_jogo_e_volta_no_mesmo_tique(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mesa = _Mesa(monkeypatch, "corrida")
+    mesa.alto_falante.haptica_do_jogo.add(P1)
+    mesa.grave()
+    mesa.tique()
+    assert mesa.alto_falante.corpos == []
+    mesa.alto_falante.haptica_do_jogo.clear()
+    mesa.grave()
+    mesa.tique()
+    assert mesa.alto_falante.corpos
+
+
+def test_nos_quatro_controles_a_haptica_do_jogo_de_um_so_cala_o_som_dele(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mesa = _Mesa(monkeypatch, _ACAO, QUATRO)
+    mesa.jogar(21)
+    mesa.alto_falante.haptica_do_jogo.add(QUATRO[2])
+    for uniq in QUATRO:
+        mesa.gatilho(uniq, 255)
+    mesa.tique()
+    assert mesa.motor.acordados_pelo_som == frozenset(QUATRO) - {QUATRO[2]}
+    mesa.estalo()
+    mesa.tique()
+    tocados = {t[0] for t in mesa.alto_falante.toques if t[1] == "direito"}
+    assert tocados == set(QUATRO) - {QUATRO[2]}
+
+
+class _NoMotor:
+    canal = tv.CANAL_MOTORES
+
+    def __init__(self) -> None:
+        self.escritos: list[str] = []
+
+    def responde_a(self, evento: tv.Evento, receita: tv.Receita) -> bool:
+        return True
+
+    def escrever(self, evento: tv.Evento, receita: tv.Receita, agora: float) -> None:
+        self.escritos.append(evento.tipo)
+
+
+def test_o_estalo_do_som_nao_chega_aos_motores_do_controle_cuja_haptica_e_do_jogo() -> None:
+    no_motor = _NoMotor()
+    motor = tv.TatoVivo([no_motor])
+    motor.haptica_do_jogo = lambda uniq: uniq == P1
+    livre = tv.EstadoDoCanal(tv.MODO_XBOX, ha_jogo=True)
+    for uniq in QUATRO[:2]:
+        motor.anotar(tv.Evento(1.0, uniq, tv.TIPO_SOM))
+    motor.anotar(tv.Evento(1.0, P1, tv.TIPO_RUMBLE))
+    motor.tique(1.0, lambda _u: livre, tv.Receita(lado_do_som=True))
+    assert sorted(no_motor.escritos) == sorted([tv.TIPO_SOM, tv.TIPO_RUMBLE])
+    assert motor.contadores["recusas_da_haptica_do_jogo"] == 1
