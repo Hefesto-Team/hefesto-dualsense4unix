@@ -20,6 +20,8 @@ APAGADA: int = 0
 ACESA: int = 1
 PISCANDO: int = 2
 PISCANDO_LENTO: int = 3
+MICROFONE_ABERTO: frozenset[int] = frozenset({ACESA, PISCANDO, PISCANDO_LENTO})
+PEGOU, SEM_CONTROLE, RECUSA_DO_MICROFONE_ABERTO = "ok", "sem_controle", "microfone_aberto"
 
 _DECIDIDO: dict[str, int] = {}
 
@@ -646,6 +648,10 @@ async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
 
                 _lembrar_o_estado(uniq, decidido)
                 de_fora, do_jogo = luz_do_mic_de_fora(uniq), luz_do_mic_do_jogo(uniq)
+                if de_fora == APAGADA and decidido in MICROFONE_ABERTO:
+                    de_fora = None
+                    _LUZ_DE_FORA.pop(chave_do_mic(uniq) or "", None)
+                    logger.info("luz_do_mic_de_fora_cede_ao_microfone", uniq=uniq)
                 alvo = (de_fora if de_fora is not None
                         else do_jogo if do_jogo is not None else decidido)
                 if alvo is None:
@@ -749,23 +755,29 @@ def luz_do_mic_de_fora(uniq: str | None) -> int | None:
     return _LUZ_DE_FORA.get(chave) if chave else None
 
 
-def de_fora_pede_a_luz(daemon: Any, uniq: str | None, aceso: bool | None) -> bool:
+def de_fora_pede_a_luz(daemon: Any, uniq: str | None, aceso: bool | None) -> str:
     chave = chave_do_mic(uniq)
     mesa = mesa_de_agora(daemon) or []
-    if chave is None or not any(chave_do_mic(u) == chave for u in mesa):
+    na_mesa = [u for u in mesa if chave is not None and chave_do_mic(u) == chave]
+    if chave is None or not na_mesa:
         if chave is not None:
             _LUZ_DE_FORA.pop(chave, None)
-        return False
+        return SEM_CONTROLE
     if aceso is None:
         if _LUZ_DE_FORA.pop(chave, None) is None:
-            return True
+            return PEGOU
     else:
+        mudo = _mudo(getattr(daemon, "controller", None), na_mesa[0])
+        aberto = decidir(mudo=mudo, captando=None, bateria_pct=None) in MICROFONE_ABERTO
+        if aceso is False and aberto:
+            logger.info("luz_do_mic_de_fora_recusada", uniq=chave, motivo="microfone_aberto")
+            return RECUSA_DO_MICROFONE_ABERTO
         _LUZ_DE_FORA[chave] = ACESA if aceso else APAGADA
     publicar = getattr(getattr(daemon, "bus", None), "publish", None)
     if callable(publicar):
         publicar(EventTopic.MIC_DO_JOGO, {"uniq": chave, "de_fora": True})
     logger.info("luz_do_mic_de_fora", uniq=chave, aceso=aceso)
-    return True
+    return PEGOU
 
 
 def a_pessoa_mandou(uniq: str | None, em: float | None = None) -> None:
@@ -835,12 +847,14 @@ def _drenar_o_jogo(fila: Any) -> list[str]:
 __all__ = [
     "ACESA",
     "APAGADA",
+    "MICROFONE_ABERTO",
     "MODULO_DE_QUEM_OUVE",
     "MODULO_DO_NIVEL",
     "NOME_DE_QUEM_OUVE",
     "NOME_DO_MEDIDOR",
     "PISCANDO",
     "PISCANDO_LENTO",
+    "RECUSA_DO_MICROFONE_ABERTO",
     "REDE_S",
     "RITMO_DO_NIVEL_S",
     "SEGURA_A_BORDA_S",

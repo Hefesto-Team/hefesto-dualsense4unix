@@ -3981,8 +3981,7 @@ class IpcHandlersMixin:
 
             if aceso is not None and not isinstance(aceso, bool):
                 raise ValueError("mic.led.set: de fora, 'aceso' é true, false ou null")
-            pegou = de_fora_pede_a_luz(self.daemon, uniq, aceso)
-            return {"status": "ok" if pegou else "sem_controle", "aceso": aceso}
+            return {"status": de_fora_pede_a_luz(self.daemon, uniq, aceso), "aceso": aceso}
         setter = getattr(self.controller, "set_microphone_led", None)
         if not callable(setter):
             raise ValueError("backend sem suporte a LED de microfone")
