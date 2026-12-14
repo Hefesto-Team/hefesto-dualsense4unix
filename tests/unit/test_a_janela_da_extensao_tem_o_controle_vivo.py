@@ -412,3 +412,34 @@ def test_a_escolha_do_cartao_mostra_a_opcao_mais_longa_inteira() -> None:
         assert any(longa in m["opcoes"] for m in medidas), (caso, medidas)
         cortadas = [m for m in medidas if m["largura"] < m["precisa"]]
         assert not cortadas, (caso, cortadas)
+
+
+_O_ARRANJO_DA_SENTIR = """(function(){
+  const j = document.getElementById('mod-janela');
+  j.querySelector('.mj-abas > label').click();
+  const r = e => { const x = e.getBoundingClientRect(); return {x: x.left, y: x.top, d: x.right}; };
+  const tela = [...j.querySelectorAll('.mj-tela')].find(e => e.offsetParent);
+  const chaves = [...tela.querySelectorAll('.mj-fileira > .mj-fc')].map(c => ({
+    rotulo: c.firstChild.textContent, caixa: r(c),
+    fora: [...c.children].filter(f => r(f).d > r(c).d + 0.5 || r(f).x < r(c).x - 0.5).length}));
+  const grupo = tela.querySelector('.mj-cartoes');
+  return JSON.stringify({chaves, cartoes: [...grupo.querySelectorAll(':scope > .mj-cartao')].map(r),
+                         grupo: r(grupo)});
+})()"""
+
+
+def test_na_sentir_os_seis_canais_cabem_numa_linha_e_os_dois_cartoes_dividem_a_largura() -> None:
+    import json
+
+    from tests.unit.apoio_a_linha_sem_aparelho_fica_a_direita_do_parear import no_webkit
+    from tests.unit.apoio_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import VISTAS
+
+    pagina = pathlib.Path(__file__).resolve().parents[2] / "src/hefesto_dualsense4unix/interface/paginas" / "janela-do-modo-imersao.html"
+    lidos = no_webkit(pagina, {f"{w}x{h}": (w, h, [["js", _O_ARRANJO_DA_SENTIR]]) for w, h in VISTAS})
+    for caso, passos in lidos.items():
+        lido = json.loads(passos[-1])
+        chaves, (um, outro), grupo = lido["chaves"], lido["cartoes"], lido["grupo"]
+        assert len(chaves) == 6 and len({c["caixa"]["y"] for c in chaves}) == 1, (caso, chaves)
+        assert not [c["rotulo"] for c in chaves if c["fora"]], (caso, chaves)
+        assert um["y"] == outro["y"] and abs((um["d"] - um["x"]) - (outro["d"] - outro["x"])) < 1, (caso, lido)
+        assert outro["d"] - grupo["d"] > -1 and um["x"] - grupo["x"] < 1, (caso, lido)
