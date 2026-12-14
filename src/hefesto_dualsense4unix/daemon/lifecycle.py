@@ -4271,8 +4271,13 @@ def _gravar_o_modo_sob_a_trava(ativo: str | None, *, kind: str, **modo: Any) -> 
     return getattr(salvo, "name", None)
 
 
+VAGAS_DO_FUNDO = 6
+
+
 def _pool_de_fundo() -> PoolQueDizQuem:
-    return PoolQueDizQuem(max_workers=1, thread_name_prefix="hefesto-fundo", rotulo=POOL_DE_FUNDO)
+    return PoolQueDizQuem(
+        max_workers=VAGAS_DO_FUNDO, thread_name_prefix="hefesto-fundo", rotulo=POOL_DE_FUNDO
+    )
 
 
 class CuraDoEvdev:
