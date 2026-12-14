@@ -5,13 +5,40 @@ RAIZ = Path(__file__).resolve().parents[2]
 ROTEIRO = RAIZ / "scripts" / "enxugar_a_obra.sh"
 
 
-def test_sobra_so_o_pacote(tmp_path):
+def test_a_obra_sai_inteira(tmp_path):
     obra = tmp_path / "bluez-obra"
     (obra / "bluez-5.80" / "src").mkdir(parents=True)
     (obra / "bluez-5.80" / "src" / "main.c").write_text("x", encoding="utf-8")
     (obra / "libbluetooth-dev_5.80_amd64.deb").write_text("pacote", encoding="utf-8")
+    entrega = tmp_path / "bluez-backport"
+    entrega.mkdir()
+    (entrega / "libbluetooth-dev_5.80_amd64.deb").write_text("pacote", encoding="utf-8")
     subprocess.run(["bash", str(ROTEIRO), str(obra)], check=True)
-    assert sorted(p.name for p in obra.iterdir()) == ["libbluetooth-dev_5.80_amd64.deb"]
+    assert not obra.exists()
+    assert (entrega / "libbluetooth-dev_5.80_amd64.deb").read_text(encoding="utf-8") == "pacote"
+
+
+def test_o_aviso_do_pipewire_aponta_a_entrega(tmp_path):
+    cache = tmp_path / "cache"
+    (cache / "bluez-backport").mkdir(parents=True)
+    receita = RAIZ / "scripts" / "construir_pipewire_backport.sh"
+    texto = receita.read_text(encoding="utf-8")
+    inicio = texto.index("avisar_do_libbluetooth_dev() {")
+    funcao = texto[inicio:texto.index("\n}\n", inicio) + 3]
+    falsos = tmp_path / "bin"
+    falsos.mkdir()
+    (falsos / "dpkg").write_text("#!/bin/sh\necho amd64\n", encoding="utf-8")
+    (falsos / "dpkg-query").write_text("#!/bin/sh\nprintf '5.88-0ubuntu0.1~hefesto24.04.7'\n",
+                                       encoding="utf-8")
+    for falso in falsos.iterdir():
+        falso.chmod(0o755)
+    (cache / "bluez-backport" / "libbluetooth-dev_5.88-0ubuntu0.1~hefesto24.04.7_amd64.deb").write_text(
+        "pacote", encoding="utf-8")
+    feito = subprocess.run(
+        ["bash", "-c", funcao + "\navisar_do_libbluetooth_dev 'falta libbluetooth-dev'"],
+        check=True, capture_output=True, text=True, timeout=30,
+        env={"PATH": f"{falsos}:/usr/bin:/bin", "HEFESTO_BLUEZ_CACHE": str(cache), "HOME": str(tmp_path)})
+    assert f"sudo apt install {cache}/bluez-backport/libbluetooth-dev_" in feito.stderr
 
 
 def test_recusa_pasta_com_outro_nome(tmp_path):
