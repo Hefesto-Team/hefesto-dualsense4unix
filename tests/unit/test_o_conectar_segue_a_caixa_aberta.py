@@ -641,12 +641,12 @@ class PonteQueSegura:
         self.portao.set()
 
 
-@pytest.mark.parametrize(("passo", "segura_em"), [
-    (cr.PASSO_PREPARANDO, QUARTO),
-    (cr.PASSO_DESLIGANDO, SALA),
+@pytest.mark.parametrize(("passo", "segura_em", "buscou"), [
+    (cr.PASSO_PREPARANDO, QUARTO, [VARANDA]),
+    (cr.PASSO_DESLIGANDO, SALA, [QUARTO, VARANDA]),
 ])
-def test_o_chip_antes_da_janela_leva_o_mover_sem_buscar_no_destino_de_antes(
-    diario: Path, fechar: list[Any], passo: str, segura_em: str,
+def test_o_chip_antes_do_gesto_leva_o_mover_e_so_pareia_no_destino_novo(
+    diario: Path, fechar: list[Any], passo: str, segura_em: str, buscou: list[str],
 ) -> None:
     mundo = mundo_da_madrugada()
     mundo.pareado(QUARTO, VERMELHO, conectado=False, host=False)
@@ -665,7 +665,11 @@ def test_o_chip_antes_da_janela_leva_o_mover_sem_buscar_no_destino_de_antes(
     ponte.soltar()
     (fim,) = mesa.esperar()
     assert (fim.estado, fim.aparelho, fim.destino) == (cr.CHEGOU, VERMELHO, VARANDA), fim
-    assert onde_buscou(mundo) == [rm.HCIS[VARANDA]], "a busca abriu no destino de antes"
+    assert onde_buscou(mundo) == [rm.HCIS[b] for b in buscou]
+    buscas = [(m, onde) for m, onde, _q in mundo.linha_do_tempo
+              if m in ("StartDiscovery", "StopDiscovery")]
+    for antes in buscou[:-1]:
+        assert buscas.index(("StopDiscovery", antes)) < buscas.index(("StartDiscovery", VARANDA))
     assert onde_pareou(mundo) == [rm.HCIS[VARANDA]]
     assert mundo.objeto(QUARTO, VERMELHO) is None and mundo.objeto(SALA, VERMELHO) is None
 

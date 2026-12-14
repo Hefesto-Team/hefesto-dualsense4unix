@@ -256,6 +256,17 @@ class Janela(Protocol):
 AbrirJanela = Callable[[str, int, bluez_dbus.LeitorDoBluez], Janela]
 
 
+@dataclass(frozen=True)
+class _BuscaAberta:
+    janela: Janela
+    motivo: str
+    restaurar: Callable[[], None]
+
+    def largar(self) -> None:
+        self.janela.fechar()
+        self.restaurar()
+
+
 def _hex12(endereco: str) -> str:
     return endereco.replace(":", "").lower()
 
@@ -1306,8 +1317,57 @@ class CentralDoRadio:
 
         movimento = self._guardar(movimento)
         self._tirar_o_velho_do_destino(dono, alvo, pedido, foto.do_aparelho.get(pedido))
+        adaptador = foto.adaptadores[pedido]
+        trocado = self._tomar_o_destino_pedido(movimento)
+        if trocado is not None:
+            ida = self._ir_para(trocado, dono, conectar=False)
+            if isinstance(ida, Movimento):
+                return ida
+            movimento, adaptador = ida
+        aberta = self._abrir_a_busca(movimento, dono, adaptador, self._segundos, conectar=False)
+        if aberta.motivo:
+            aberta.largar()
+            logger.warning("central_janela_nao_abriu", motivo=aberta.motivo[:200],
+                           origens_intactas=True)
+            return self._acabou(movimento, NAO_CHEGOU, MOTIVO_SEM_JANELA)
         movimento = self._desligar_e_esquecer_a_origem(movimento, dono, foto)
-        return self._parear_e_conferir(movimento, dono, foto.adaptadores[pedido])
+        return self._parear_e_conferir(movimento, dono, adaptador, aberta=aberta)
+
+    def _abrir_a_busca(
+        self,
+        movimento: Movimento,
+        dono: bluez_dbus.LeitorDoBluez,
+        adaptador: bluez_dbus.AdaptadorDoBluez,
+        segundos: int,
+        *,
+        conectar: bool,
+    ) -> _BuscaAberta:
+        restaurar = self._preparar_o_adaptador(dono, adaptador)
+        transporte = self._transporte_da_busca(movimento, dono, adaptador, conectar=conectar)
+        filtro = dono.filtrar_a_busca(adaptador.caminho, transporte, quem=QUEM)
+        if not filtro.feita:
+            logger.info("central_busca_sem_filtro", transporte=transporte,
+                        erro=(filtro.erro or "")[:120])
+        janela = self._abrir_janela(adaptador.endereco, segundos, dono)
+        return _BuscaAberta(janela, janela.abrir_a_janela(), restaurar)
+
+    @staticmethod
+    def _transporte_da_busca(
+        movimento: Movimento,
+        dono: bluez_dbus.LeitorDoBluez,
+        adaptador: bluez_dbus.AdaptadorDoBluez,
+        *,
+        conectar: bool,
+    ) -> str:
+        if not conectar and movimento.classe is not None:
+            return bluez_dbus.TRANSPORTE_CLASSICO
+        prefixo = adaptador.caminho + "/"
+        carrega = any(
+            o.caminho.startswith(prefixo) and o.conectado is True
+            and o.endereco != movimento.aparelho
+            for o in dono.aparelhos() or ()
+        )
+        return bluez_dbus.TRANSPORTE_CLASSICO if carrega else bluez_dbus.TRANSPORTE_QUALQUER
 
     def _tirar_o_velho_do_destino(
         self,
@@ -1400,17 +1460,22 @@ class CentralDoRadio:
         *,
         conectar: bool = False,
         ligados_antes: frozenset[str] = frozenset(),
+        aberta: _BuscaAberta | None = None,
     ) -> Movimento:
         fechou = False
         while True:
             pedido = self._tomar_o_destino_pedido(movimento, recomecar=fechou)
             if pedido is not None:
+                if aberta is not None:
+                    aberta.largar()
+                    aberta = None
                 ida = self._ir_para(pedido, dono, conectar=conectar)
                 if isinstance(ida, Movimento):
                     return ida
                 movimento, adaptador = ida
             desfecho = self._uma_janela(movimento, dono, adaptador, conectar=conectar,
-                                        ligados_antes=ligados_antes)
+                                        ligados_antes=ligados_antes, aberta=aberta)
+            aberta = None
             fechou = desfecho is None
             if desfecho is None:
                 continue
@@ -1436,15 +1501,16 @@ class CentralDoRadio:
         *,
         conectar: bool,
         ligados_antes: frozenset[str],
+        aberta: _BuscaAberta | None = None,
     ) -> Movimento | None:
-        restaurar = self._preparar_o_adaptador(dono, adaptador)
         with self._tranca:
             self._escolha, self._vistos_na_janela = None, frozenset()
         segundos = self._segundos_da_busca if conectar else self._segundos
-        janela = self._abrir_janela(adaptador.endereco, segundos, dono)
+        if aberta is None:
+            aberta = self._abrir_a_busca(movimento, dono, adaptador, segundos, conectar=conectar)
+        janela, motivo, restaurar = aberta.janela, aberta.motivo, aberta.restaurar
         segue = False
         try:
-            motivo = janela.abrir_a_janela()
             if motivo:
                 logger.warning("central_janela_nao_abriu", motivo=motivo[:200])
                 return self._sem_chegar_do_gesto(movimento, MOTIVO_SEM_JANELA)
