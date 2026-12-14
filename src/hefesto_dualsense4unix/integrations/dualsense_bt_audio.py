@@ -594,6 +594,7 @@ class SourceVirtualPipeWire:
         self._processo: Any = None
         self._conf: str | None = None
         self._nasceu = float("-inf")
+        self._morte_dita = False
         self._quedas = 0
         self._proxima = 0.0
         self._fifo: str | None = None
@@ -639,6 +640,7 @@ class SourceVirtualPipeWire:
         self._conf = str(Path(self._fifo).with_suffix(".conf"))
         _matar_os_filhos_orfaos(self.nome, self._conf)
         self._nasceu = time.monotonic()
+        self._morte_dita = False
         try:
             Path(self._conf).write_text(
                 conf_da_fonte(self.nome, self._fifo, self.taxa_hz, self.canais,
@@ -666,13 +668,23 @@ class SourceVirtualPipeWire:
 
     def no_ar(self) -> bool | None:
         agora = time.monotonic()
-        if self._processo is not None and self._processo.poll() is None:
+        rc = None if self._processo is None else self._processo.poll()
+        if self._processo is not None and rc is None:
             visto = self.fonte_no_ar(self.nome)
             if visto is not False:
                 return visto
             if agora - self._nasceu < RECUO_PISO_S:
                 return None
+        elif self._processo is not None:
+            self._dizer_a_morte(rc, agora)
         return None if agora < self._proxima else False
+
+    def _dizer_a_morte(self, rc: int | None, agora: float) -> None:
+        if self._morte_dita:
+            return
+        self._morte_dita = True
+        logger.warning("bt_mic_filho_morreu", source=self.nome, rc=rc,
+                       viveu_s=round(agora - self._nasceu, 1))
 
     def fonte_no_ar(self, nome: str) -> bool | None:
         if pactl_mudo():
