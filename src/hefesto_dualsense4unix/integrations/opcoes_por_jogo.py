@@ -7,7 +7,7 @@ import os
 import re
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Any, TypedDict
 
@@ -118,6 +118,7 @@ AVISO_DO_DEFEITO = {
 REGISTRO_BASENAME = "opcoes-escritas.json"
 ESCRITO_E_CONFERIDO = "aplicado"
 ESCRITO_E_DESFEITO = "desfeito"
+A_TIRAR = "a_tirar"
 
 _APPID = re.compile(r"^[0-9]{1,10}$")
 
@@ -221,7 +222,8 @@ def tirar(
     escrever_de_terceiro(
         tabela_path(config_home), _com_a_linha(texto, chave, None), familia="hefesto-tabela")
     registro = ler_registro(estado_home)
-    if registro.pop(chave, None) is not None:
+    if chave in registro:
+        registro[chave]["resultado"] = A_TIRAR
         gravar_registro(registro, estado_home)
     return True
 
@@ -378,9 +380,11 @@ def compor_opcoes_vdf_text(
     desejadas: dict[str, str],
     escritas: dict[str, str] | None = None,
     instalados: Sequence[str] = (),
+    a_desfazer: Collection[str] = (),
 ) -> tuple[str, list[str], list[tuple[str, str]], dict[str, str]]:
     escritas = escritas or {}
-    texto, _ = garantir_blocos_no_texto(texto, [a for a in desejadas if a in instalados])
+    texto, _ = garantir_blocos_no_texto(
+        texto, [a for a in desejadas if a in instalados and a not in a_desfazer])
     pilha: list[str] = []
     saida: list[str] = []
     aplicados: list[str] = []
@@ -395,6 +399,9 @@ def compor_opcoes_vdf_text(
         vistos.add(appid)
         linhas: list[tuple[int, bool, re.Match[str]]] = quadro["linhas"]
         diretas = [v for v in linhas if v[1]]
+        if not linhas and appid in a_desfazer:
+            pulados.append((appid, "ja_e_o_desejado"))
+            return
         referencia = (diretas or linhas)[0] if linhas else None
         vivo = _vdf_unescape(referencia[2].group(3)) if referencia else ""
         composto = compor_linha(vivo, desejadas[appid], escritas.get(appid, ""))
@@ -583,7 +590,10 @@ def aplicar(
         "status": NADA, "aplicados": [], "pulados": [], "erros": [],
         "desfeitos": [], "vdfs": 0,
     }
-    if not tabela:
+    registro = ler_registro(estado_home)
+    a_desfazer = {
+        a for a, e in registro.items() if e.get("resultado") == A_TIRAR and a not in tabela}
+    if not tabela and not a_desfazer:
         return relato
     if steam_game_running():
         relato["status"] = ADIADO_JOGO
@@ -596,7 +606,7 @@ def aplicar(
     desejadas = {
         appid: linha_desejada(
             opcoes, com_atalho=appid not in sem_atalho and not sem_o_atalho_em_tudo)
-        for appid, opcoes in tabela.items()
+        for appid, opcoes in [*tabela.items(), *((a, _COMANDO) for a in a_desfazer)]
     }
     todos = list(vdfs) if vdfs is not None else discover_vdfs(home)
     alvos, de_outra_conta = so_a_conta_logada(todos)
@@ -609,7 +619,7 @@ def aplicar(
     ]
     desfeitos: list[dict[str, str]] = []
     anotar: list[tuple[str, str, str]] = []
-    escritas = {a: e.get("valor", "") for a, e in ler_registro(estado_home).items()}
+    escritas = {a: e.get("valor", "") for a, e in registro.items()}
     instalados = jogos_novos_a_receber(home, config_home=config_home)
     for vdf in alvos:
         if is_sandboxed_layout(vdf):
@@ -621,7 +631,7 @@ def aplicar(
             erros.append({"vdf": str(vdf), "appid": "", "reason": str(exc)})
             continue
         novo, feitos, deixados, compostos = compor_opcoes_vdf_text(
-            texto, desejadas, escritas, instalados)
+            texto, desejadas, escritas, instalados, a_desfazer)
         relato["vdfs"] += 1
         pulados.extend(
             {"vdf": str(vdf), "appid": a, "reason": m} for a, m in deixados
@@ -655,7 +665,7 @@ def aplicar(
     relato["aplicados"], relato["pulados"], relato["erros"] = aplicados, pulados, erros
     relato["desfeitos"] = desfeitos
     if anotar and not dry_run:
-        _anotar_no_registro(anotar, desejadas, estado_home)
+        _anotar_no_registro(anotar, desejadas, estado_home, a_desfazer)
     if erros:
         relato["status"] = ERRO
     elif desfeitos:
@@ -674,10 +684,15 @@ def _anotar_no_registro(
     anotar: list[tuple[str, str, str]],
     desejadas: dict[str, str],
     estado_home: Path | None,
+    a_desfazer: Collection[str] = (),
 ) -> None:
     registro = ler_registro(estado_home)
     agora = time.strftime("%Y-%m-%dT%H:%M:%S")
     for appid, vdf, resultado in anotar:
+        if appid in a_desfazer:
+            if resultado == ESCRITO_E_CONFERIDO:
+                registro.pop(appid, None)
+            continue
         registro[appid] = {
             "valor": desejadas[appid], "conta": _conta_do_vdf(vdf),
             "quando": agora, "resultado": resultado,

@@ -327,3 +327,28 @@ def test_vdf_que_a_steam_regravou_depois_da_escrita_nao_e_aplicado(
     saida = capsys.readouterr()
     assert "aplicado" not in saida.out.replace("desfeito", "")
     assert "desfeito_pela_steam" in saida.err
+
+
+@pytest.mark.parametrize("sobra", [{}, {"990000022": "MANGOHUD=1 %command%"}], ids=["sozinho", "com_outro"])
+@pytest.mark.parametrize("sem_atalho", [False, True], ids=["com_atalho", "sem_atalho"])
+def test_o_jogo_tirado_da_tabela_volta_a_linha_de_antes(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sobra: dict[str, str],
+        sem_atalho: bool) -> None:
+    if sem_atalho:
+        monkeypatch.setattr(opj, "ler_jogos_sem_wrapper", lambda: [APPID])
+    estado = tmp_path / "estado"
+    vdf = _vdf_de_mentira(tmp_path)
+    _tabela(tmp_path, **{APPID: "X_DO_HEFESTO=1 Y=\"a;b\" %command%"}, **sobra)
+    assert opj.aplicar(vdfs=[vdf], config_home=tmp_path, estado_home=estado)["status"] == opj.APLICADO
+    assert "X_DO_HEFESTO=1" in slo.read_launch_options_by_appid(vdf.read_text(encoding="utf-8"))[APPID]
+
+    assert opj.tirar(APPID, config_home=tmp_path, estado_home=estado) is True
+    relato = opj.aplicar(vdfs=[vdf], config_home=tmp_path, estado_home=estado)
+
+    lido = slo.read_launch_options_by_appid(vdf.read_text(encoding="utf-8"))[APPID]
+    assert relato["status"] == opj.APLICADO, relato
+    assert lido == opj.linha_desejada("%command%", com_atalho=not sem_atalho), lido
+    assert APPID not in opj.ler_registro(estado)
+    antes = vdf.read_text(encoding="utf-8")
+    assert opj.aplicar(vdfs=[vdf], config_home=tmp_path, estado_home=estado)["status"] == opj.NADA
+    assert vdf.read_text(encoding="utf-8") == antes
