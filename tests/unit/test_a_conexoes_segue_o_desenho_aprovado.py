@@ -7,6 +7,7 @@ import re
 import pytest
 
 from hefesto_dualsense4unix.interface import onde
+from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
 from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
 
 PAGINA = onde.PUBLICADO / "08-conexoes.html"
@@ -143,6 +144,28 @@ TODA_LINHA_QUE_TOMA_CANAL = ("(function(){ var lidas = [];"
                              " sombreados: l.querySelectorAll('.ar-faixa i.tirado').length}); });"
                              f" ({PASSAR})(2, 2, document.body); return JSON.stringify(lidas); }})()")
 
+ROLA = r"""(function(){
+  ['cx8-2', 'cx8-3'].forEach(function(id){ document.getElementById(id).checked = true; });
+  var m = document.querySelector('.miolo');
+  return JSON.stringify({pede: m.scrollHeight, tem: m.clientHeight,
+    linhas: document.querySelectorAll('.radio .sala > .lugar .linha').length});
+})()"""
+
+
+def _um_adaptador_com(controles: int) -> str:
+    cena = {"lugares": [{"id": "L1", "nome": "A"}],
+            "aparelhos": [{"id": f"c{i}", "tipo": "controle", "lugar": "L1", "nome": "",
+                           "rotulo": "DualSense", "cor": "", "mic": False, "ponte": None,
+                           "alem": False, "esperando": False, "fixo": False, "luz": True,
+                           "hz_mov": 500.0, "sinal": -40} for i in range(controles)],
+            "evitados": [], "canais_medidos": {}, "vizinhos": [], "wifi": [], "portas": [],
+            "procurando": a08.PROCURAR_DESLIGADO}
+    campos = a08.campos_da_secao(cena)
+    return ("(function(c){ Object.keys(c).forEach(function(k){"
+            " document.querySelector('[data-campo=\"' + k + '\"][data-hef-alvo=\"html\"]').innerHTML"
+            f" = c[k]; }}); return {ROLA}; }})("
+            + json.dumps({k: campos[k] for k in ("radio-sala", "espectro-canais")}) + ")")
+
 
 @pytest.fixture(scope="module")
 def lido() -> list:
@@ -150,7 +173,8 @@ def lido() -> list:
         pytest.skip("a 08 não foi gerada")
     respostas = _no_webkit(PAGINA, VISTA, [SECOES, ABRIR, POUSAR, ESTADO, REPINTAR, ESTADO, NO_VAO,
                                          GESTAO, DIAGNOSTICO, SEM_MOUSE, SOB_A_FONTE, SALA, SETA,
-                                         SETAS, TODA_LINHA_QUE_TOMA_CANAL])
+                                         SETAS, TODA_LINHA_QUE_TOMA_CANAL,
+                                         *[_um_adaptador_com(n) for n in range(5)]])
     return [json.loads(r) if isinstance(r, str) and r.startswith(("{", "[")) else r
             for r in [*respostas[1:], respostas[0]]]
 
@@ -228,3 +252,9 @@ def test_toda_linha_do_mapa_que_toma_canal_mostra_a_etiqueta_e_a_faixa_sombreada
         assert all(re.fullmatch(r".+ tira \d+ canais?", f) for f in ln["baloes"]), ln
         assert ln["sombreados"] == ln["canais"] > 0, ln
         assert ln["formas"] == ln["donos_a_vista"], ln
+
+
+def test_um_adaptador_com_ate_quatro_controles_cabe_sem_rolar_com_as_duas_secoes_abertas(lido):
+    medidas = lido[14:19]
+    assert [m["linhas"] for m in medidas] == [0, 1, 2, 3, 4], medidas
+    assert all(m["pede"] <= m["tem"] for m in medidas), medidas
