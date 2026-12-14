@@ -255,7 +255,7 @@ antiga) publica `null`.
 
 | Método               | Parâmetros                                         | Retorno                                                        |
 |----------------------|----------------------------------------------------|----------------------------------------------------------------|
-| `rumble.motores.set` | `{uniq?: str, forte_pct?: 0-100, fraco_pct?: 0-100, haptica_pct?: 0-100, efeito_haptico?: str, efeito_imersao?: str}` | `{status, uniq, perfil, gravado, forte_pct, fraco_pct, haptica_pct, efeito_haptico, efeito_imersao}` |
+| `rumble.motores.set` | `{uniq?: str, forte_pct?: 0-100, fraco_pct?: 0-100, haptica_pct?: 0-100, efeito_haptico?: str, efeito_imersao?: str, vibra_com?: str}` | `{status, uniq, perfil, gravado, forte_pct, fraco_pct, haptica_pct, efeito_haptico, efeito_imersao, vibra_com}` |
 
 Decisão, 04/09/2026. **A barra não é um comando: é POLÍTICA**, e a barra
 MULTIPLICA o degrau da coluna — `efetivo(motor) = degrau x barra(motor)`. Com o
@@ -294,6 +294,13 @@ motores: tranco, batida, onda, coice, pancada_do_lado, ressoar, ricochete), e as
 `do_estilo` é o padrão e **apaga** a chave (sem escolha vale o automático, nunca o `sem_efeito`); chave
 que não existe é recusada com a lista das que existem. A leitura volta na resposta; a tela as lê do
 perfil.
+
+**O que o som do jogo leva ao corpo vai no mesmo pedido** (14/12/2026): `vibra_com`, por controle, é
+`efeitos_e_musica` (o padrão: o som inteiro do jogo, como sempre foi; apaga a chave) ou `so_efeitos` (o som
+passa pelo separador da caixa, com o grave do golpe guardado, antes do filtro do corpo, e a música sai da
+vibração só naquele controle). Vale para todo caminho do Som no corpo (a escolha da aba, o corpo discreto do
+estilo e o `corpo.ligar` das extensões), em todo modo e transporte. Sem a chave, o corpo recebe byte a byte o
+mesmo de antes. A resposta traz o valor que vale. <!-- ref-externa: método da porta das extensões, não do daemon -->
 
 **O ganho da háptica por áudio vai no mesmo pedido** (29/09/2026): `haptica_pct`, de 0 a 100, com o mesmo contrato (omitido não mexe; o
 padrão, 75, apaga a chave). Desde 27/10/2026 a faixa é a dos motores e o 100 é o fator 2,0, o que o

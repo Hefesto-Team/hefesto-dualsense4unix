@@ -545,6 +545,7 @@ def rumble_motores_set(
     haptica_pct: int | None = None,
     efeito_haptico: str | None = None,
     efeito_imersao: str | None = None,
+    vibra_com: str | None = None,
 ) -> tuple[bool, dict[str, Any] | None]:
     params: dict[str, Any] = {}
     if forte_pct is not None:
@@ -557,6 +558,8 @@ def rumble_motores_set(
         params["efeito_haptico"] = str(efeito_haptico)
     if efeito_imersao is not None:
         params["efeito_imersao"] = str(efeito_imersao)
+    if vibra_com is not None:
+        params["vibra_com"] = str(vibra_com)
     if uniq:
         params["uniq"] = uniq
     corpo = _corpo_do_daemon("rumble.motores.set", params)

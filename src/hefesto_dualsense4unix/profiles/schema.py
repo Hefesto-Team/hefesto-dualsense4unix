@@ -26,6 +26,7 @@ from hefesto_dualsense4unix.core.jogadores_na_mesa import NUMEROS_DOS_JOGADORES,
 from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
 from hefesto_dualsense4unix.integrations import uinput_mouse as _mouse
 from hefesto_dualsense4unix.profiles.formas_de_haptica import ESCOLHAS as FORMAS_DE_HAPTICA
+from hefesto_dualsense4unix.profiles.formas_de_haptica import vibra_com_valido
 from hefesto_dualsense4unix.profiles.padroes_dos_motores import ESCOLHAS as PADROES_DOS_MOTORES
 from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -793,6 +794,13 @@ class ControllerRumbleOverride(BaseModel):
     def _efeito_imersao_legivel(cls, value: str | None) -> str | None:
         return value if isinstance(value, str) and value in ESCOLHAS_DE_IMERSAO else None
 
+    vibra_com: str | None = None
+
+    @field_validator("vibra_com")
+    @classmethod
+    def _vibra_com_legivel(cls, value: str | None) -> str | None:
+        return vibra_com_valido(value)
+
     @model_validator(mode="before")
     @classmethod
     def _a_secao_dos_meus_toques_saiu_e_se_ignora(cls, data: Any) -> Any:
@@ -808,7 +816,7 @@ class ControllerRumbleOverride(BaseModel):
         if isinstance(dados, dict):
             if "haptica" not in self.model_fields_set:
                 dados.pop("haptica", None)
-            for campo in ("efeito_haptico", "efeito_imersao"):
+            for campo in ("efeito_haptico", "efeito_imersao", "vibra_com"):
                 if getattr(self, campo) is None:
                     dados.pop(campo, None)
         return dados
@@ -2208,6 +2216,12 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
         "`None` vale «Do estilo» num perfil com estilo e «—» num perfil sem "
         "(`formas_de_haptica.escolha_que_vale`). «—» e «Do estilo» guardados valem como escolhas.",
         dono="hefesto_dualsense4unix.daemon.subsystems.padroes_de_vibracao:padrao_que_vale",
+    ),
+    "ControllerRumbleOverride.vibra_com": Nascimento(
+        NASCE_NO_LEITOR,
+        "`None` vale «efeitos_e_musica», o som inteiro do jogo no corpo; «so_efeitos» passa o "
+        "som pelo separador antes do corpo, só naquele controle.",
+        dono="hefesto_dualsense4unix.daemon.subsystems.tato_vivo:vibra_com_do_perfil",
     ),
     "ControllerMicOverride.muted": Nascimento(
         E_CONTRATO,
