@@ -57,7 +57,7 @@ def em_obra(alvo: Path) -> bool:
                 return True
         with contextlib.suppress(OSError):
             for arg in Path(processo, "cmdline").read_bytes().decode(errors="replace").split("\0"):
-                if (arg + os.sep).startswith(prefixo) or Path(arg).name in construtores:
+                if prefixo in arg + os.sep or Path(arg).name in construtores:
                     return True
     return False
 
