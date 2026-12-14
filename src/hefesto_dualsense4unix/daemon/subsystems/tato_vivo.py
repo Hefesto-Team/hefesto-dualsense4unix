@@ -3332,6 +3332,8 @@ PRAZO_MAXIMO_DE_FORA_S = 300.0
 EMPATE_DO_BRILHO = 0.10
 TROCA_DA_HAPTICA_S = 0.05
 CANAIS_DO_MAIS_NOVO = frozenset({"luz", "leds", "luz_do_mic"})
+CANAIS_DE_FORA_DA_VIBRACAO = frozenset({"haptica", "vibracao"})
+MOTIVO_HAPTICA_DO_JOGO = "haptica_do_jogo"
 ESTALOS_GUARDADOS = 16
 SOM_DO_RECORTE = "recorte"
 JANELA_DO_ESTALO_S = 0.05
@@ -3701,6 +3703,7 @@ class FonteDeFora:
         secao_cala: Callable[[str, str, str], bool] = lambda origem, canal, uniq: False,
         do_jogo: Callable[[str, str, str], float] = lambda uniq, canal, vaga: 0.0,
         radio_cede: Callable[[str], bool] = lambda uniq: False,
+        jogo_manda_a_haptica: Callable[[str], bool] = lambda uniq: False,
         tocar_haptica: Callable[[str, Any, str], object] = lambda uniq, amostras, lado: False,
         motores: Callable[[str, int, int], object] = lambda uniq, fraco, forte: False,
         tocar_lados: Callable[[str, int, int], object] = lambda uniq, esquerdo, direito: False,
@@ -3717,6 +3720,7 @@ class FonteDeFora:
         self.secao_cala = secao_cala
         self.do_jogo = do_jogo
         self.radio_cede = radio_cede
+        self.jogo_manda_a_haptica = jogo_manda_a_haptica
         self.tocar_haptica = tocar_haptica
         self.motores = motores
         self.tocar_lados = tocar_lados
@@ -3741,7 +3745,7 @@ class FonteDeFora:
         self._longe_do_alto_falante: set[str] = set()
         self.contadores: dict[str, int] = {
             "pedidos": 0, "escritas": 0, "recusas_do_modo": 0, "recusas_do_teto": 0,
-            "mais_fracos": 0, "pelo_motor": 0,
+            "mais_fracos": 0, "pelo_motor": 0, "recusas_da_haptica_do_jogo": 0,
         }
 
     def _acordar_o_laco(self) -> None:
@@ -3816,6 +3820,10 @@ class FonteDeFora:
             self.soltar(origem, canal, uniq, vagas)
             fortes = {v: self.rival(uniq, canal, v, origem, agora)[1] for v in vagas}
             return Veredito(True, "solto", fortes=fortes)
+        if self._a_haptica_e_do_jogo(canal, uniq):
+            self.soltar(origem, canal, uniq, vagas)
+            self.contadores["recusas_da_haptica_do_jogo"] += 1
+            return Veredito(False, MOTIVO_HAPTICA_DO_JOGO, ORIGEM_DO_JOGO)
         rivais = {v: self.rival(uniq, canal, v, origem, agora) for v in vagas}
         ganhas = [v for v, forca in vagas.items()
                   if forca > 0 and self._vence(canal, forca, rivais[v])
@@ -3994,11 +4002,26 @@ class FonteDeFora:
         melhor = min(perto, key=lambda par: par[0], default=None)
         return melhor[1] if melhor is not None and melhor[0] <= JANELA_DO_ESTALO_S else None
 
+    def _a_haptica_e_do_jogo(self, canal: str, uniq: str) -> bool:
+        if canal not in CANAIS_DE_FORA_DA_VIBRACAO:
+            return False
+        try:
+            return bool(self.jogo_manda_a_haptica(uniq))
+        except Exception:
+            logger.debug("tato_de_fora_haptica_do_jogo_ilegivel", exc_info=True)
+            return False
+
+    def _ceder_a_haptica_do_jogo(self) -> None:
+        for uniq, canal, vaga in [c for c in self._vivos if self._a_haptica_e_do_jogo(c[1], c[0])]:
+            for origem in {p.origem for p in self._vivos.get((uniq, canal, vaga), ())}:
+                self.soltar(origem, canal, uniq, (vaga,))
+
     def andar(self, agora: float) -> int:
         escritas = 0
+        self._ceder_a_haptica_do_jogo()
         for chave, toque in list(self.toques.items()):
             uniq, lado = chave
-            if agora >= toque.ate:
+            if agora >= toque.ate or self._a_haptica_e_do_jogo("haptica", uniq):
                 del self.toques[chave]
                 if toque.pelo_motor:
                     self.motores(uniq, 0, 0)
@@ -4274,6 +4297,7 @@ def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
     fonte.modo_de = modo_de
     fonte.do_jogo = _do_jogo_de_producao(daemon)
     fonte.radio_cede = radio_cede
+    fonte.jogo_manda_a_haptica = haptica_do_jogo_do(daemon)
     fonte.tocar_haptica = tocar_haptica
     fonte.motores = motores
     fonte.tocar_lados = tocar_lados

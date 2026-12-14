@@ -743,6 +743,9 @@ def _recusa_do_veredito(veredito: Any, canal: str, uniq: str) -> RecusaError:
     if veredito.motivo == "modo":
         return RecusaError(CODE_O_JOGO_ESCREVE, "no Modo Nativo o jogo fala direto com o controle",
                            {"vence": veredito.vence, "canal": canal, "modo": "nativo"})
+    if veredito.motivo == "haptica_do_jogo":
+        return RecusaError(CODE_O_JOGO_ESCREVE, "o jogo toca a háptica própria neste controle",
+                           {"vence": veredito.vence, "canal": canal, "motivo": veredito.motivo})
     return RecusaError(
         CODE_O_JOGO_ESCREVE,
         f"{_NOME_DO_CANAL[canal]} deste controle tem um pedido mais forte vivo",
