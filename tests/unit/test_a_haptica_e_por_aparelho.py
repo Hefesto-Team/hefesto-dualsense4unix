@@ -272,3 +272,42 @@ def test_quem_chega_com_o_jogo_aberto_e_dito_uma_vez(mesa: _Mesa) -> None:
     with structlog.testing.capture_logs() as de_novo:
         mesa.volta(*dois, quatro)
     assert len(_sem_registro(de_novo)) == 1, de_novo
+
+
+def test_na_partida_a_haptica_espera_o_gadget_antes_do_no_sem_porta(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    def _endpoint(uniq: str) -> Any:
+        return mesa.sub._endpoints.get(eh.marca_do_aparelho(uniq))
+
+    monkeypatch.setattr(pad_usb, "_INTERFACE_DO_APARELHO", {})
+    relogio = [100.0]
+    mesa.sub._relogio = lambda: relogio[0]
+    mesa.sub._partida = relogio[0]
+    mesa.assentos.update({_P2: 2, _P3: 3})
+    p2, p3 = _Controle(_P2, "bt", "/dev/hidraw2"), _Controle(_P3, "usb", "/dev/hidraw3")
+
+    relogio[0] = 100.2
+    pad_usb.a_mesa_saiu()
+    mesa.volta(p2, p3)
+    for uniq in (_P2, _P3):
+        assert _endpoint(uniq) is None, (
+            f"o nó sem porta de {uniq} nasceu antes de o gadget da partida responder"
+        )
+
+    relogio[0] = 102.0
+    interface = porta.dar_porta(_P2, 2)
+    with structlog.testing.capture_logs() as registros:
+        mesa.volta(p2, p3)
+    assert _endpoint(_P2) is not None and not eh.e_sem_porta(_endpoint(_P2).ancora)
+    assert _endpoint(_P3) is None
+    assert not [r for r in registros if r.get("event") == "haptica_endpoint_reancorado"]
+
+    relogio[0] = 100.0 + pad_usb.ESPERA_DA_PARTIDA_S + 0.1
+    mesa.volta(p2, p3)
+    assert _endpoint(_P3) is not None and eh.e_sem_porta(_endpoint(_P3).ancora), (
+        "vencida a espera da partida sem gadget, o nó sem porta não nasceu"
+    )
+    assert _endpoint(_P2).ancora.declarado == interface

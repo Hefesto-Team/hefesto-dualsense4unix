@@ -264,6 +264,7 @@ _CHAVE_DO_APARELHO = "aparelho:"
 _A_MESA_VIU: tuple[frozenset[str], float] | None = None
 _PRIMEIRA_PERGUNTA: dict[str, float] = {}
 _POR_DECIDIR_S = 5.0
+ESPERA_DA_PARTIDA_S = _POR_DECIDIR_S
 
 
 def registrar_gadget(identidade: str, interface: str) -> None:
@@ -356,14 +357,18 @@ def _a_caminho_locked(chave: str, momento: float) -> bool:
     return _por_decidir_locked(chave, momento)
 
 
-def a_ancora_ou_a_espera(identidade: str, *, agora: float | None = None) -> tuple[str | None, bool]:
+def a_ancora_ou_a_espera(
+    identidade: str, *, agora: float | None = None, partida: float | None = None
+) -> tuple[str | None, bool]:
     chave = _so_hex(identidade or "")
     momento = time.monotonic() if agora is None else agora
     with _TRAVA:
         interface = _INTERFACE_DO_APARELHO.get(chave) if chave else None
         if interface:
             return interface, False
-        return None, _a_caminho_locked(chave, momento)
+        if _a_caminho_locked(chave, momento):
+            return None, True
+    return None, partida is not None and 0.0 <= momento - partida < ESPERA_DA_PARTIDA_S
 
 
 def anotar_sem_porta(identidade: str, motivo: str) -> None:
