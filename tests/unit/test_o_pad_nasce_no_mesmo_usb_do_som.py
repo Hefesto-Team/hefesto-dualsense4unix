@@ -1410,3 +1410,30 @@ class TestSemOKernelODoctorDizOContrato:
                 pad.stop()
         sem = [a for a in avisos if a["evento"] == "pad_usb_sem_contrato_fica_o_uhid"]
         assert sem == [{"evento": "pad_usb_sem_contrato_fica_o_uhid", "contratos": ["vhci_hcd"]}]
+
+
+def test_a_pergunta_do_jogo_aberto_fica_fora_do_fio_do_aperto(
+    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+    from types import SimpleNamespace
+
+    fios: list[int] = []
+
+    def jogo_aberto() -> bool:
+        fios.append(threading.get_ident())
+        return True
+
+    monkeypatch.setattr(ensaio.ug, "JOGO_ABERTO", jogo_aberto)
+    pad = SimpleNamespace(
+        _pedido_ao_broker=None, time_fn=lambda: 100.0, _gadget_outra_vez_em=0.0,
+        blueprint=object(), player=1, _gadget_outra_vez=True,
+    )
+    assert ensaio.ug._tentar_o_gadget_outra_vez(pad) is False
+    assert threading.get_ident() not in fios
+    pedido = pad._pedido_ao_broker
+    assert pedido is not None and pedido.esperar(2.0)
+    assert fios and ensaio.pedidos == []
+    assert ensaio.ug._tentar_o_gadget_outra_vez(pad) is False
+    assert pad._gadget_outra_vez is True and pad._pedido_ao_broker is None
+    assert threading.get_ident() not in fios

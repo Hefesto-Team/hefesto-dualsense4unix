@@ -3070,12 +3070,10 @@ def _tentar_o_gadget_outra_vez(pad: UhidDualSense) -> bool:
     if agora < pad._gadget_outra_vez_em:
         return False
     pad._gadget_outra_vez_em = agora + _GADGET_VARRE_S
-    if JOGO_ABERTO():
-        return False
     if pad.blueprint is None:
         pad._gadget_outra_vez = False
         return False
-    pad._pedido_ao_broker = _PedidoAoBroker(pad, PEDIR_O_PAD_USB)
+    pad._pedido_ao_broker = _PedidoAoBroker(pad, PEDIR_O_PAD_USB, jogo_antes=True)
     return False
 
 
@@ -3110,9 +3108,12 @@ class _PedidoAoBroker:
         self,
         pad: UhidDualSense,
         pedir: Callable[[str, bytes, str, tuple[int, int]], _GadgetDoPad | None],
+        *,
+        jogo_antes: bool = False,
     ) -> None:
         self.serial: str | None = None
         self.jogo_abriu = False
+        self._jogo_antes = jogo_antes
         self._gadget: _GadgetDoPad | None = None
         self._largado = False
         self._decidido = False
@@ -3132,7 +3133,11 @@ class _PedidoAoBroker:
     ) -> None:
         gadget: _GadgetDoPad | None = None
         try:
-            argumentos = _o_pedido_do_gadget(pad)
+            if self._jogo_antes and JOGO_ABERTO():
+                self.jogo_abriu = True
+                argumentos = None
+            else:
+                argumentos = _o_pedido_do_gadget(pad)
             if argumentos is not None:
                 self.serial = argumentos[0]
                 gadget = _pedir_na_vez(pedir, argumentos)

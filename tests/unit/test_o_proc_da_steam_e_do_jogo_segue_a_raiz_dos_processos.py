@@ -147,3 +147,36 @@ def test_a_raiz_dada_a_mao_vale_mais_que_a_do_ambiente(raiz: Path, tmp_path: Pat
     assert slo.processos_da_steam(outra) == []
     assert qjl.pids_de_jogo(outra) == set()
     assert slo.steam_de_pe() is True
+
+
+def test_a_pergunta_do_jogo_aberto_nao_le_de_novo_o_ambiente_de_quem_ja_leu(
+    raiz: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(qjl, "_LIDOS_POR_PROGRAMA", {})
+    for n in range(40):
+        _processo(raiz, str(5000 + n), comm="bash", environ=" ".join(f"V{i}=x" for i in range(30)))
+        (raiz / str(5000 + n) / "exe").symlink_to("/usr/bin/bash")
+    _com_o_jogo(raiz)
+    lidos: list[str] = []
+    bruto = qjl._bruto
+
+    def contar(caminho: str) -> bytes:
+        if caminho.endswith("environ"):
+            lidos.append(caminho)
+        return bruto(caminho)
+
+    monkeypatch.setattr(qjl, "_bruto", contar)
+    assert qjl.ha_jogo_aberto(raiz_sys=str(raiz), raiz_dev=str(raiz)) is True
+    assert len(lidos) >= 41
+    lidos.clear()
+    assert qjl.ha_jogo_aberto(raiz_sys=str(raiz), raiz_dev=str(raiz)) is True
+    assert qjl.pids_de_jogo() == {int(PID_JOGO)}
+    assert all(f"/{PID_JOGO}/" in c for c in lidos), sorted(set(lidos))
+    shutil.rmtree(raiz / PID_JOGO)
+    (raiz / "5001" / "exe").unlink()
+    (raiz / "5001" / "exe").symlink_to("/x/game")
+    (raiz / "5001" / "environ").write_bytes(b"SteamGameId=4242\0")
+    lidos.clear()
+    assert qjl.pids_de_jogo() == set()
+    assert qjl.ha_jogo_aberto(raiz_sys=str(raiz), raiz_dev=str(raiz)) is True
+    assert [c for c in lidos if "/5001/" not in c] == []
