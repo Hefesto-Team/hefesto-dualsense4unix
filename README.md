@@ -101,6 +101,21 @@ Nenhuma é afiliada às donas das marcas. Emulador é para o jogo que você comp
 
 Quando algo não funcionar, comece por `hefesto-dualsense4unix doctor` e por [troubleshooting.md](docs/usage/troubleshooting.md).
 
+## As dez regras
+
+O que vale para toda mudança, na ordem de importância; o que é cada uma, o porquê e como se confere estão em [REGRAS.md](docs/REGRAS.md).
+
+1. Cure na origem
+2. Decida para todo controle, toda conexão e todo modo
+3. Faça o aparelho obedecer à tela
+4. Ponha e tire do sistema só pelo instalador
+5. Ensine o sistema em vez de brigar com ele
+6. Sirva a qualquer pessoa em qualquer PC
+7. Mantenha uma fonte só
+8. Faça o teste morder
+9. Não pese o PC de quem usa
+10. Encolha sem perder função
+
 ## Contribuir
 
 Para achar o que mexer no código, comece pela tabela «Onde está cada coisa» do [CONTRIBUTING.md](.github/CONTRIBUTING.md#onde-está-cada-coisa).
