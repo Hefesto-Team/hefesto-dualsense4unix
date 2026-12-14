@@ -574,6 +574,25 @@ def test_o_filho_que_morre_renasce_com_espera_que_dobra(monkeypatch, tmp_path) -
     src.parar()
 
 
+def test_o_filho_que_morre_sozinho_fica_no_diario_uma_vez_com_o_codigo(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from structlog.testing import capture_logs
+
+    relogio = [1000.0]
+    monkeypatch.setattr(bt.time, "monotonic", lambda: relogio[0])
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    monkeypatch.setattr(src, "runner", lambda argv: "1\thef_teste\tPipeWire\ts16le 1ch 48000Hz\tIDLE")
+    assert src.iniciar() is True
+    relogio[0] += 2.5
+    lancar.filhos[-1].terminado = True
+    with capture_logs() as linhas:
+        assert src.no_ar() is False
+        assert src.no_ar() is False
+    mortes = [linha for linha in linhas if linha["event"] == "bt_mic_filho_morreu"]
+    assert [(m["rc"], m["viveu_s"], m["log_level"]) for m in mortes] == [(0, 2.5, "warning")], (
+        "o filho que morre sozinho sumia calado do diário")
+    src.parar()
+
+
 def test_o_no_que_ainda_nao_apareceu_e_a_espera_nao_contam_como_sumico(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     relogio = [1000.0]
     monkeypatch.setattr(bt.time, "monotonic", lambda: relogio[0])
