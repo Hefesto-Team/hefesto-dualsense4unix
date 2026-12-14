@@ -14,6 +14,8 @@ def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (casa / sub).mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv(var, str(casa / sub))
     monkeypatch.setenv("HOME", str(casa))
+    (tmp_path / "proc").mkdir()
+    monkeypatch.setenv("HEFESTO_RAIZ_PROC", str(tmp_path / "proc"))
     return casa
 
 
@@ -80,3 +82,34 @@ def test_a_sobra_vazia_tambem_sai(lar: Path, capsys: pytest.CaptureFixture[str])
 def test_sem_sobra_o_comando_diz_que_nao_ha_nada(capsys: pytest.CaptureFixture[str]) -> None:
     cmd_limpar.limpar_cmd(seco=False)
     assert "Nada a limpar." in capsys.readouterr().out
+
+
+def _processo(proc: Path, pid: int, *, cwd: Path | None = None, args: tuple[str, ...] = ()) -> None:
+    pasta = proc / str(pid)
+    pasta.mkdir()
+    (pasta / "cmdline").write_bytes("\0".join(args).encode() + b"\0")
+    if cwd is not None:
+        (pasta / "cwd").symlink_to(cwd)
+
+
+@pytest.mark.parametrize("como", ["cwd", "construtor"])
+def test_a_obra_que_uma_compilacao_usa_fica_e_o_comando_diz(
+        lar: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], como: str) -> None:
+    obra = next(b for b in tabela.BAIXADOS if b.raiz == "cache" and b.sobra and b.caminho.endswith("-obra"))
+    alvo = _cache(lar) / obra.caminho
+    (alvo / "build").mkdir(parents=True)
+    (alvo / "build" / "x.o").write_bytes(b"x")
+    outra = next(_cache(lar) / b.caminho for b in tabela.BAIXADOS
+                 if b.raiz == "cache" and b.sobra and Path(b.baixa[0]).name != Path(obra.baixa[0]).name)
+    outra.mkdir(parents=True)
+    proc = tmp_path / "proc"
+    _processo(proc, 1, args=("/sbin/init",))
+    if como == "cwd":
+        _processo(proc, 4242, cwd=alvo.resolve() / "build", args=("ninja",))
+    else:
+        _processo(proc, 4242, args=("bash", obra.baixa[0], "--revisao", "3"))
+    cmd_limpar.limpar_cmd(seco=False)
+    saida = capsys.readouterr().out
+    assert (alvo / "build" / "x.o").is_file()
+    assert f"{alvo.resolve()} fica: uma compilação está usando a pasta." in saida
+    assert not outra.exists()
