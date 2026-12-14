@@ -180,3 +180,34 @@ def test_a_pergunta_do_jogo_aberto_nao_le_de_novo_o_ambiente_de_quem_ja_leu(
     assert qjl.pids_de_jogo() == set()
     assert qjl.ha_jogo_aberto(raiz_sys=str(raiz), raiz_dev=str(raiz)) is True
     assert [c for c in lidos if "/5001/" not in c] == []
+
+
+def test_com_o_jogo_assinado_a_pergunta_nao_varre_os_descritores_de_todos(
+    raiz: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(qjl, "_LIDOS_POR_PROGRAMA", {})
+    hid = tmp_path / "sys/class/hidraw/hidraw7/device"
+    hid.mkdir(parents=True)
+    (hid / "uevent").write_text("HID_PHYS=hefesto-vpad-1\nHID_UNIQ=02:fe:00:00:00:01\n")
+    (tmp_path / "dev").mkdir()
+    (tmp_path / "dev/hidraw7").write_bytes(b"")
+    _processo(raiz, "5000", comm="retroarch", cmdline="/usr/bin/retroarch -L snes9x")
+    (raiz / "5000/cgroup").write_text("0::/user.slice/app.slice/app-r-1.scope\n")
+    (raiz / "5000/fd").mkdir()
+    (raiz / "5000/fd/3").symlink_to(tmp_path / "dev/hidraw7")
+    varridas: list[str] = []
+    varrer = qjl._varrer
+
+    def contar(alvos: dict[int, str], raiz_proc: str, todos: bool) -> Any:
+        varridas.append(raiz_proc)
+        return varrer(alvos, raiz_proc, todos)
+
+    monkeypatch.setattr(qjl, "_varrer", contar)
+    raizes = {"raiz_proc": str(raiz), "raiz_sys": str(tmp_path / "sys"),
+              "raiz_dev": str(tmp_path / "dev")}
+    assert qjl.ha_jogo_aberto(**raizes) is True
+    assert varridas == [str(raiz)]
+    _com_o_jogo(raiz)
+    varridas.clear()
+    assert qjl.ha_jogo_aberto(**raizes) is True
+    assert varridas == []
