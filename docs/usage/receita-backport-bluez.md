@@ -255,7 +255,7 @@ bloqueante, cheio até o kernel devolver EAGAIN, o mesmo erro do Bluetooth:
 scripts/construir_bluez_backport.sh --mordida tests/fixtures/bluez-5.87/device.c
 ```
 
-O `tests/fixtures/bluez-5.87/device.c` e o [`device.c`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/fixtures/bluez-5.86/device.c)
+O `tests/fixtures/bluez-5.87/device.c` e o [`bluez-5.86/device.c`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/fixtures/bluez-5.86/device.c)
 são os do BlueZ, byte a byte. O [`recorte`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/tree/c0d5ee7b0f/tests/fixtures/bluez-5.87/recorte) guarda, dos
 outros arquivos que a série toca, só os trechos em volta de cada pedaço (o fonte
 inteiro passaria de 600 kB). O
