@@ -176,6 +176,7 @@ class ControllerIdentityRegistry:
         self._connected: set[str] = set()
         self._lampadas: dict[str, int] = {}
         self._guardados: dict[str, float] = {}
+        self._voltaram_ao_lugar: set[str] = set()
         self._entrada: dict[str, int] = {}
         self._entradas = 0
         self._entradas_no_ultimo_tique = 0
@@ -377,6 +378,8 @@ class ControllerIdentityRegistry:
                 self._marcar_chegada_locked(key)
                 self._entrou_na_mesa_locked(key)
                 self._retomar_o_lugar_locked(key)
+                if dono_de_lugar:
+                    self._voltaram_ao_lugar.add(key)
                 if (
                     not dono_de_lugar
                     and persistable
@@ -678,7 +681,8 @@ class ControllerIdentityRegistry:
             self._esquecer_cracha_locked(crus_vivos)
             self._avaliar_mesa_locked()
             anteriores = self._connected
-            donos_de_lugar = set(self._guardados_locked())
+            donos_de_lugar = set(self._guardados_locked()) | self._voltaram_ao_lugar
+            self._voltaram_ao_lugar = set()
             self._connected = vistos
             if vistos != anteriores:
                 self._mesa_mexeu_locked()
@@ -1106,6 +1110,7 @@ def make_auto_output_provider(
             brilho
         ).lightbar
 
+    provider.chegou = registry.slot_for  # type: ignore[attr-defined]
     provider.numero_do_slot = numero_do_slot  # type: ignore[attr-defined]
     provider.uniqs_da_mesa = uniqs_da_mesa  # type: ignore[attr-defined]
     provider.tom_do_plastico = registry.tom_do_plastico  # type: ignore[attr-defined]
