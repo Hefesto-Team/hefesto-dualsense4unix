@@ -609,14 +609,14 @@ def test_com_um_adaptador_so_a_caixa_nasce_e_fica_aberta(
     _montar(a08, monkeypatch, adaptadores=2)
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
     assert not cena["fechados"]
-    assert abertas(cena) == [True, False], "no desenho A de 08/12/2026 só uma aba nasce aberta"
-    primeiro, segundo = (lug["id"] for lug in cena["lugares"])
+    assert abertas(cena) == [True, True], "D-0212: todo adaptador nasce aberto"
+    primeiro, _segundo = (lug["id"] for lug in cena["lugares"])
     a08.abrir_adaptador(None, {"alvo": primeiro}, None)
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
-    assert abertas(cena) == [True, False], "a aba aberta fechou no próprio clique"
-    a08.abrir_adaptador(None, {"alvo": segundo}, None)
+    assert abertas(cena) == [False, True], "a seta fechou outra caixa além da própria"
+    a08.abrir_adaptador(None, {"alvo": primeiro}, None)
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
-    assert abertas(cena) == [False, True], "abrir uma aba não fechou a outra"
+    assert abertas(cena) == [True, True], "a seta não reabriu a própria caixa"
 
 
 def test_a_ordem_que_o_usuario_arrasta_fica_gravada(
@@ -846,7 +846,7 @@ def test_a_lampada_aparece_sem_o_usuario_abrir_caixa_nenhuma(
     assert outro != destino
     a08.abrir_adaptador(None, {"alvo": outro}, None)
     cena = _cena(a08, estado)
-    assert a08.o_lugar_aberto(cena) == outro and destino in cena["fechados"]
-    a08.abrir_adaptador(None, {"alvo": destino}, None)
-    cena = _cena(a08, estado)
-    assert a08.o_lugar_aberto(cena) == destino and outro in cena["fechados"]
+    assert outro in cena["fechados"] and destino not in cena["fechados"]
+    cartao = a08.html_do_lugar(next(lug for lug in cena["lugares"] if lug["id"] == destino),
+                               cena)
+    assert 'class="lampada"' in cartao, "fechar outra caixa apagou a lâmpada"

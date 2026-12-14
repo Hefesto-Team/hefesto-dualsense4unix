@@ -932,6 +932,10 @@ def test_a_caixa_vazia_se_abre_e_vira_o_destino(
         cena = ensaio.cena()
         for lug in cena["lugares"]:
             assert " disabled" not in a08.html_do_lugar(lug, cena), lug["id"]
+        lug = next(lg for lg in cena["lugares"] if lg["id"] == id_da_tela(caixa))
+        if 'aria-expanded="true"' in a08.html_do_lugar(lug, cena):
+            ensaio.gesto("abrir-adaptador", alvo=id_da_tela(caixa))
+            assert id_da_tela(caixa) in ensaio.cena()["fechados"], "a seta não fechou a caixa"
         ensaio.gesto("abrir-adaptador", alvo=id_da_tela(caixa))
         cena = ensaio.cena()
         assert a08.o_lugar_aberto(cena) == cena["destino_do_conectar"] == id_da_tela(caixa)
