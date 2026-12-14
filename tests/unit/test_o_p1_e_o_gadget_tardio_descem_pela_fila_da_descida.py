@@ -144,6 +144,14 @@ class _PedidoPreso:
         return gadget
 
 
+def _o_fio_do_gadget_caido_saiu(pad: Any) -> None:
+    fio = pad._fio_do_uhid
+    pad._acordar_o_fio_do_uhid()
+    if fio is not None:
+        fio.join(PRESO_S)
+        assert not fio.is_alive(), f"o fio do gadget caído do P{pad.player} não saiu"
+
+
 def _parar(m: Mesa, pad: Any, parada: str) -> threading.Thread | None:
     if parada == "no_tique":
         m.ug.parar_fora_do_tique(pad)
@@ -160,6 +168,7 @@ def test_o_gadget_que_chega_para_o_pad_parado_desce_pela_fila(
     quem_cai: int, parada: str,
 ) -> None:
     m = _mesa(monkeypatch, tmp_path)
+    monkeypatch.setattr(m.ug, "_FIO_NO_TIQUE_S", 0.0)
     pads: list[Any] = []
     solta = threading.Event()
     lento = ClienteLento(solta)
@@ -168,6 +177,7 @@ def test_o_gadget_que_chega_para_o_pad_parado_desce_pela_fila(
     try:
         pads = _ate_a_queda(m, jogadores, quem_cai, "caiu")
         cai = pads[jogadores.index(quem_cai)]
+        _o_fio_do_gadget_caido_saiu(cai)
         m.passar(0.1, pads, assentar=False)
         assert cai._gadget is None and cai._gadget_outra_vez
         assert _a_descida(m).esperar_tudo(2.0)
@@ -221,10 +231,12 @@ def test_o_stop_que_espera_nao_espera_o_pedido_que_ja_respondeu(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
     m = _mesa(monkeypatch, tmp_path)
+    monkeypatch.setattr(m.ug, "_FIO_NO_TIQUE_S", 0.0)
     pads: list[Any] = []
     try:
         pads = _ate_a_queda(m, (1, 2), 2, "caiu")
         cai = pads[1]
+        _o_fio_do_gadget_caido_saiu(cai)
         m.passar(0.1, pads, assentar=False)
         assert _a_descida(m).esperar_tudo(2.0)
         _tique(m, pads, m.ug._GADGET_VARRE_S + 0.5)
