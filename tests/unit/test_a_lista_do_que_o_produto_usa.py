@@ -39,19 +39,21 @@ def test_a_dependencia_a_mais_na_trava_aparece_na_lista(tmp_path: Path) -> None:
     assert lista["metadata"]["component"]["name"] == "hefesto-dualsense4unix"
     componentes = _por_nome(lista)
     assert sorted(componentes) == ["numpy", "pacote-de-mentira", "rich"]
-    assert len(componentes["numpy"]) == 2
+    assert [c["properties"] for c in componentes["numpy"]] == [
+        [{"name": "python:marcador", "value": f"python_full_version {faixa} '3.11'"}] for faixa in ("<", ">=")]
     mentira = componentes["pacote-de-mentira"][0]
     assert mentira["version"] == "1.2.3"
     assert mentira["purl"] == "pkg:pypi/pacote-de-mentira@1.2.3"
-    assert "licenses" not in mentira
+    assert "licenses" not in mentira and "properties" not in mentira
     assert len({c["bom-ref"] for c in lista["components"]}) == 4
 
 
 def test_a_licenca_vem_do_metadado_instalado_na_mesma_versao(tmp_path: Path) -> None:
     versao = metadata.version("packaging")
-    rc, lista = _rodar(tmp_path, f"packaging=={versao}\n")
+    rc, lista = _rodar(tmp_path, f"packaging=={versao}\npackaging=={versao}.post999\n")
     assert rc == 0
-    assert _por_nome(lista)["packaging"][0].get("licenses")
+    instalada, outra = _por_nome(lista)["packaging"]
+    assert instalada.get("licenses") and "licenses" not in outra
 
 
 def test_a_trava_vazia_nao_grava_lista(tmp_path: Path) -> None:
