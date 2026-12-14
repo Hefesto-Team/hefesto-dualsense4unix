@@ -4,7 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from hefesto_dualsense4unix.integrations import eleicao_de_microfone, porta_do_som, retrato_do_som
+from hefesto_dualsense4unix.app import audio_saida
+from hefesto_dualsense4unix.integrations import (
+    alto_falante_bt,
+    dualsense_bt_audio,
+    eleicao_de_microfone,
+    porta_do_som,
+    retrato_do_som,
+)
 
 RAIZ = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
 TETO = 20
@@ -28,7 +35,7 @@ def test_o_teto_acompanha_a_queda():
     assert len(achados) == TETO, f"baixe o TETO para o número medido: {len(achados)}"
 
 
-TETO_DOS_QUE_ABREM_O_PROCESSO = 12
+TETO_DOS_QUE_ABREM_O_PROCESSO = 10
 _ABRE_PROCESSO = re.compile(r"\b(?:subprocess|_sp)\.(?:run|Popen|check_output)\(")
 
 
@@ -110,3 +117,37 @@ def test_o_estouro_na_eleicao_vira_127(som_de_mentira, monkeypatch):
 
     monkeypatch.setattr(porta_do_som.subprocess, "run", estoura)
     assert eleicao_de_microfone._rodar(["pactl", "info"]) == (127, "")
+
+
+@pytest.mark.parametrize(
+    ("modulo", "funcao"),
+    [
+        (alto_falante_bt, "_rodar"),
+        (dualsense_bt_audio, "_rodar"),
+        (audio_saida, "rodar_leitura"),
+    ],
+)
+def test_o_rodador_nao_abre_processo_por_conta_propria(modulo, funcao):
+    fonte = _fonte_da_funcao(modulo, funcao)
+    assert "rodar_o_comando_do_som" in fonte
+    assert "subprocess.run(" not in fonte
+
+
+def _fonte_da_funcao(modulo, funcao: str) -> str:
+    texto = Path(modulo.__file__).read_text(encoding="utf-8")
+    inicio = texto.index(f"\ndef {funcao}(")
+    fim = texto.index("\ndef ", inicio + 1)
+    return texto[inicio:fim]
+
+
+def test_a_leitura_da_tela_devolve_a_saida_e_o_vazio_no_erro(som_de_mentira, monkeypatch):
+    pedidos, _escritas = som_de_mentira
+    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+    assert audio_saida.rodar_leitura(["pactl", "get-default-sink"]) == "fonte_a\n"
+    assert pedidos[0][1]["timeout"] == audio_saida._TIMEOUT_LEITURA_S
+
+    def estoura(argv, **_opcoes):
+        raise subprocess.TimeoutExpired(argv, 1.0)
+
+    monkeypatch.setattr(porta_do_som.subprocess, "run", estoura)
+    assert audio_saida.rodar_leitura(["pactl", "get-default-sink"]) == ""
