@@ -662,3 +662,61 @@ def test_a_velha_em_uso_agora_fica(steam: dict[str, Any]) -> None:
     pp.apagar_as_sobras()
     assert sorted(p.name for p in compat.iterdir()) == [NOVA]
     assert _tarballs(cache) == [NOVA]
+
+
+def test_a_nova_reprovada_na_ficha_sai_do_cache_e_nao_se_baixa_de_novo(
+        steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
+
+    cache, compat = steam["cache"], steam["compat"]
+    baixados: list[str] = []
+
+    def baixar(url: str, destino: Path) -> None:
+        baixados.append(url)
+        destino.write_bytes(steam["rede"].ler(url))
+
+    monkeypatch.setattr(qp, "ficha", lambda pasta, *_a, **_k: qp.Ficha(
+        versao=pasta.name, faltas=["sem a string do contrato"] if pasta.name == NOVA else []))
+    assert pp.baixar_a_ultima_do_ge(cache, forcar=True, baixar=baixar).estado == "baixada"
+    conf = pp._load_conf(None)
+    assert pp.instalar_a_ultima_do_cache(conf, compat_dir=compat, cache_dir=cache).estado \
+        == "reprovou"
+    pp.apagar_as_sobras()
+    assert NOVA not in _tarballs(cache), "o pacote da reprovada ficou no cache"
+    for forcar in (True, False):
+        feito = pp.baixar_a_ultima_do_ge(cache, forcar=forcar, baixar=baixar)
+        assert feito.estado == "reprovou" and "sem a string" in feito.detalhe, feito
+    assert baixados == [URL_DO_TAR], "a reprovada se baixou de novo"
+    assert pp.instalar_a_ultima_do_cache(conf, compat_dir=compat, cache_dir=cache).estado \
+        != "instalada"
+    assert sorted(p.name for p in compat.iterdir()) == [VELHA]
+
+
+def test_a_sem_marca_reprovada_na_ficha_nao_se_extrai_a_cada_passada_e_a_marcada_segue(
+        steam: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    import argparse
+
+    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
+
+    cache, compat = steam["cache"], steam["compat"]
+    _preso_na_marcada_sem_anterior(steam, tmp_path)
+    monkeypatch.setattr(qp, "ficha", lambda pasta, *_a, **_k: qp.Ficha(
+        versao=pasta.name, faltas=["sem a string do contrato"] if pasta.name == MEIO else []))
+    monkeypatch.setattr(pp, "baixar_a_ultima_do_ge", functools.partial(
+        pp.baixar_a_ultima_do_ge, baixar=lambda url, destino: destino.write_bytes(
+            steam["rede"].ler(url))))
+    extraidas: list[str] = []
+    extrair = pp._extract_verified_tarball
+    monkeypatch.setattr(pp, "_extract_verified_tarball", lambda tar, nome, pasta: (
+        extraidas.append(nome), extrair(tar, nome, pasta))[1])
+    args = argparse.Namespace(conf=None, cache_dir=cache, compat_dir=compat, offline=False)
+    for _ in range(3):
+        assert pp._cmd_atualizar(args) == 0
+    dito = capsys.readouterr().out
+    assert "sem a string do contrato" in dito, dito
+    assert extraidas == [MEIO], "a reprovada se extraiu de novo a cada passada"
+    assert sorted(p.name for p in compat.iterdir()) == [NOVA], "o PC ficou sem Proton"
+    mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
+    assert set(mapa.values()) == {NOVA}
+    assert MEIO not in _tarballs(cache), "o pacote da reprovada ficou no cache"
