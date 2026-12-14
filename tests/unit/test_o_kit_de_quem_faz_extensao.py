@@ -586,4 +586,18 @@ def test_o_plugin_de_antes_saiu_do_servico_e_o_arquivo_de_quem_usa_fica(lar: Lug
     pasta.mkdir()
     (pasta / "meu.py").write_text("x = 1\n", encoding="utf-8")
     assert session.plugins_de_antes() == 1
+    import structlog
+
+    from hefesto_dualsense4unix.daemon.main import montar_a_configuracao
+
+    def avisos() -> list[dict[str, Any]]:
+        with structlog.testing.capture_logs() as diario:
+            config = montar_a_configuracao()
+        assert not hasattr(config, "plugins_enabled")
+        return [linha for linha in diario if linha["event"] == "plugins_de_antes_nao_carregam"]
+
+    assert avisos() == []
+    (pasta.parent / "plugins.flag").write_text('{"enabled": true}\n', encoding="utf-8")
+    (aviso,) = avisos()
+    assert aviso["arquivos"] == 1 and aviso["log_level"] == "warning"
     assert [arquivo.name for arquivo in pasta.iterdir()] == ["meu.py"]
