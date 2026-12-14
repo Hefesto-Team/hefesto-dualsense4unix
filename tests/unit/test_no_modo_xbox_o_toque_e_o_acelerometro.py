@@ -9,6 +9,7 @@ from types import MethodType, SimpleNamespace
 from typing import Any, ClassVar, NamedTuple
 
 import pytest
+from evdev import ecodes as _ecodes_de_verdade
 from pydantic import ValidationError
 
 from hefesto_dualsense4unix.core import roteador_de_movimento as rot
@@ -354,6 +355,7 @@ class _EC:
     BTN_THUMBL, BTN_THUMBR = 0x13D, 0x13E
     FF_RUMBLE, FF_PERIODIC, FF_SQUARE, FF_TRIANGLE, FF_SINE, FF_GAIN = (
         0x50, 0x51, 0x58, 0x59, 0x5A, 0x60)
+    ecodes: ClassVar[dict[str, int]] = dict(_ecodes_de_verdade.ecodes)
 
 
 class _NoGravado:
