@@ -434,3 +434,32 @@ def test_o_controle_da_extensao_sai_da_faixa_e_vira_o_selo_da_haptica_no_cartao(
     assert 'class="gc-selo" role="img" aria-label="Háptica: desligada"' in selos[2], selos[2]
     assert "Háptica" not in selos[3], "sem extensão que diga, o cartão não ganha o selo"
     assert re.search(r'data-dica="Pelo [^"]+"', selos[1]), "o transporte segue na fila de ícones"
+
+
+A_LEGENDA_NA_FILA = r"""(function(){
+  var linha = document.querySelector('.radio .pistas .ar-linha[data-legenda="controle"]');
+  linha.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}));
+  var fila = document.querySelector('#rd-secao > .quadro-topo .direita');
+  var chip = document.querySelector('.radio .ar-legenda button.a-vista');
+  var eq = document.getElementById('rd-b-equilibrar'), cx = document.getElementById('rd-b-conectar');
+  var caixa = function(e){ var r = e.getBoundingClientRect();
+    return {x: r.left, d: r.right, y: r.top, l: r.width, a: r.height}; };
+  var antes = chip ? chip.getAttribute('aria-pressed') : null;
+  if(chip) chip.click();
+  return JSON.stringify({na_fila: !!chip && fila.contains(chip), chip: chip && caixa(chip),
+    eq: caixa(eq), cx: caixa(cx), linhas_da_legenda: document.querySelectorAll('.espectro-cab').length,
+    antes: antes, depois: chip && chip.getAttribute('aria-pressed')});
+})()"""
+
+
+@pytest.mark.parametrize("vista", [VISTA, (950, 809)], ids=["1212", "950"])
+def test_a_legenda_do_mapa_fica_a_esquerda_do_equilibrar_do_tamanho_dele(vista):
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    lido = _no_webkit(PAGINA, vista, [A_LEGENDA_NA_FILA])[0]
+    lido = json.loads(lido) if isinstance(lido, str) else lido
+    assert lido["na_fila"] and lido["linhas_da_legenda"] == 0, lido
+    chip, eq, cx = lido["chip"], lido["eq"], lido["cx"]
+    assert chip["d"] <= eq["x"] and abs(chip["y"] - eq["y"]) < 1, lido
+    assert abs(chip["a"] - eq["a"]) < 1 and abs(chip["l"] - eq["l"]) < 1 and abs(eq["l"] - cx["l"]) < 1, lido
+    assert (lido["antes"], lido["depois"]) == ("false", "true"), "o chip segue acendendo o tipo"
