@@ -54,7 +54,22 @@ recebe um commit do robô quando havia o que tirar; rode `git pull` antes de con
 
 A suíte inteira cabe em 20 minutos de processamento, e teste novo não pode passar disso.
 
-## Regras
+## As dez regras
+
+O que vale para toda mudança, na ordem de importância; o que é cada uma, o porquê e como se confere estão em [REGRAS.md](../docs/REGRAS.md).
+
+1. Cure na origem
+2. Decida para todo controle, toda conexão e todo modo
+3. Faça o aparelho obedecer à tela
+4. Ponha e tire do sistema só pelo instalador
+5. Ensine o sistema em vez de brigar com ele
+6. Sirva a qualquer pessoa em qualquer PC
+7. Mantenha uma fonte só
+8. Faça o teste morder
+9. Não pese o PC de quem usa
+10. Encolha sem perder função
+
+## Ao escrever
 
 - Português do Brasil com acentuação em código, texto e commit; `tipo(escopo): o que muda`.
 - Código sem comentário nem docstring: o nome diz o que faz.
