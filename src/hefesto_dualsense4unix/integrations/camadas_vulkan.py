@@ -350,7 +350,6 @@ def censo(home: Path | None = None, *, com_nomes: bool = True) -> list[PrefixoDe
 
 AMBIENTE_SEM_AS_CAMADAS_DA_STEAM: tuple[str, ...] = (
     "DISABLE_VK_LAYER_VALVE_steam_overlay_1=1",
-    "DISABLE_VK_LAYER_VALVE_steam_fossilize_1=1",
 )
 
 ESCOLHA_RELPATH = "hefesto-dualsense4unix/camadas_da_steam_fora.env"
@@ -385,7 +384,7 @@ def gravar_camadas_da_steam_fora(fora: bool, config_home: Path | None = None) ->
     alvo.parent.mkdir(parents=True, exist_ok=True)
     tmp = alvo.with_name(f"{alvo.name}.tmp")
     tmp.write_text(
-        "# O «Corrigir Vulkan» da aba Sistema: o lançador entrega estas linhas ao\n"
+        "# As correções automáticas da aba Sistema: o lançador entrega esta linha ao\n"
         "# jogo. Sem este arquivo, a Steam decide.\n"
         + "".join(f"{linha}\n" for linha in AMBIENTE_SEM_AS_CAMADAS_DA_STEAM),
         encoding="utf-8",

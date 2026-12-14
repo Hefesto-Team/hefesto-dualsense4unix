@@ -87,11 +87,11 @@ def _as_da_steam(visto: dict[str, str]) -> set[str]:
     return {f"{k}={v}" for k, v in visto.items() if k.startswith("DISABLE_VK_LAYER_VALVE_")}
 
 
-def test_com_o_botao_ligado_o_jogo_recebe_as_duas(lar: Path) -> None:
+def test_com_o_botao_ligado_o_jogo_recebe_so_a_sobreposicao(lar: Path) -> None:
     cv.gravar_camadas_da_steam_fora(True, config_home=_config(lar))
     visto = _lancar(lar, SteamAppId="9931993")
     assert _as_da_steam(visto) == set(cv.AMBIENTE_SEM_AS_CAMADAS_DA_STEAM), (
-        "o botão está ligado e o jogo não recebeu as duas linhas do dono: "
+        "o botão está ligado e o jogo não recebeu a linha do dono: "
         f"{sorted(_as_da_steam(visto))}")
 
 
@@ -107,26 +107,29 @@ def test_o_arquivo_adulterado_nao_exporta_outra_coisa(lar: Path) -> None:
     arquivo.parent.mkdir(parents=True)
     arquivo.write_text(
         "LD_PRELOAD=/tmp/nao-existe.so\n"
-        f"{cv.AMBIENTE_SEM_AS_CAMADAS_DA_STEAM[0]}\n", encoding="utf-8")
+        "DISABLE_VK_LAYER_VALVE_steam_overlay_1=0\n", encoding="utf-8")
     visto = _lancar(lar, SteamAppId="9931993")
     assert "LD_PRELOAD" not in visto
     assert _as_da_steam(visto) == set(), (
-        "um arquivo pela metade entregou ao jogo metade do que a pílula diz")
+        "um arquivo adulterado entregou ao jogo o que a pílula não diz")
     assert cv.camadas_da_steam_fora(_config(lar)) is False
 
 
-_SOBREPOSICAO, _GRAVADOR = cv.AMBIENTE_SEM_AS_CAMADAS_DA_STEAM
+(_SOBREPOSICAO,) = cv.AMBIENTE_SEM_AS_CAMADAS_DA_STEAM
+_GRAVADOR_DO_ARQUIVO_ANTIGO = "DISABLE_VK_LAYER_VALVE_steam_fossilize_1=1"
 
 
 @pytest.mark.parametrize("escrito", [
-    f"{_SOBREPOSICAO}\n{_GRAVADOR}\n",
-    f"# comentário\n{_GRAVADOR}\n{_SOBREPOSICAO}",
-    f"{_SOBREPOSICAO} \n{_GRAVADOR}\n",
-    f" {_SOBREPOSICAO}\n{_GRAVADOR}\n",
-    f"{_SOBREPOSICAO}\r\n{_GRAVADOR}\r\n",
-    f"{_SOBREPOSICAO}\n{_GRAVADOR}\n".encode() + b"\xff\xfe\n",
+    f"{_SOBREPOSICAO}\n{_GRAVADOR_DO_ARQUIVO_ANTIGO}\n",
+    f"# comentário\n{_GRAVADOR_DO_ARQUIVO_ANTIGO}\n{_SOBREPOSICAO}",
+    f"{_SOBREPOSICAO} \n{_GRAVADOR_DO_ARQUIVO_ANTIGO}\n",
+    f" {_SOBREPOSICAO}\n{_GRAVADOR_DO_ARQUIVO_ANTIGO}\n",
+    f"{_SOBREPOSICAO}\r\n{_GRAVADOR_DO_ARQUIVO_ANTIGO}\r\n",
+    f"{_SOBREPOSICAO}\n{_GRAVADOR_DO_ARQUIVO_ANTIGO}\n".encode() + b"\xff\xfe\n",
+    f"{_SOBREPOSICAO}\n",
+    f"{_GRAVADOR_DO_ARQUIVO_ANTIGO}\n",
 ], ids=["exato", "sem-quebra-no-fim", "espaco-no-fim", "espaco-no-comeco", "crlf",
-        "byte-torto"])
+        "byte-torto", "so-a-sobreposicao", "so-o-gravador"])
 def test_a_pilula_e_o_lancador_leem_o_mesmo_arquivo_do_mesmo_jeito(
         lar: Path, escrito: str | bytes) -> None:
     arquivo = cv.caminho_da_escolha(_config(lar))
@@ -139,7 +142,7 @@ def test_a_pilula_e_o_lancador_leem_o_mesmo_arquivo_do_mesmo_jeito(
         cv.AMBIENTE_SEM_AS_CAMADAS_DA_STEAM)
     assert cv.camadas_da_steam_fora(_config(lar)) is o_jogo_recebeu, (
         f"a pílula diz {'acesa' if not o_jogo_recebeu else 'apagada'} e o jogo "
-        f"{'recebeu' if o_jogo_recebeu else 'não recebeu'} as duas: {escrito!r}")
+        f"{'recebeu' if o_jogo_recebeu else 'não recebeu'} a sobreposição: {escrito!r}")
 
 
 def test_o_jogo_da_lista_de_exclusao_abre_sem_nada(
@@ -249,3 +252,15 @@ def test_o_prefixo_sem_a_pasta_do_jogo_nao_mexe(tmp_path: Path) -> None:
     (prefixo / "pfx" / "system.reg").write_text(antes, encoding="utf-8")
     assert cv.main(["--prefixo", str(prefixo)]) == 0
     assert (prefixo / "pfx" / "system.reg").read_text(encoding="utf-8") == antes
+
+
+def test_o_gravador_de_shaders_da_steam_nunca_e_desligado():
+    from pathlib import Path
+
+    from hefesto_dualsense4unix.integrations import camadas_vulkan as cv
+
+    raiz = Path(__file__).resolve().parents[2]
+    lancador = (raiz / "assets/hefesto-launch.sh").read_text(encoding="utf-8")
+    assert not any("fossilize" in linha for linha in cv.AMBIENTE_SEM_AS_CAMADAS_DA_STEAM)
+    assert "DISABLE_VK_LAYER_VALVE_steam_fossilize_1" not in lancador
+    assert "DISABLE_VK_LAYER_VALVE_steam_overlay_1=1" in cv.AMBIENTE_SEM_AS_CAMADAS_DA_STEAM
