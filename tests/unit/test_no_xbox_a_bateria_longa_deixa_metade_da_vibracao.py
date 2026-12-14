@@ -126,7 +126,7 @@ def _controles(m: _Mundo, no_radio: tuple[str, ...]) -> list[_Controle]:
 def _ganho_da_via(m: _Mundo, uniq: str, transporte: str) -> float:
     if transporte == "cabo":
         volumes = m.mesa.servidor.volumes[m.mesa.servidor.fluxo_do_laco(uniq)]
-        return float(volumes[2])
+        return float(volumes[2]) * schema.HAPTICA_FATOR_MAX
     ponte = m.sub._pontes.get(uniq)
     if ponte is None:
         return float(ganho_da_haptica.GANHO.fator(uniq))
