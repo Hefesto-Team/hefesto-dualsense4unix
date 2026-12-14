@@ -1541,7 +1541,7 @@ done
 
 _quirk_dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py"
 if command -v python3 >/dev/null 2>&1 && [[ -f "${_quirk_dono}" ]] \
-        && [[ -n "$(python3 -I "${_quirk_dono}" quirk-ver 2>/dev/null | grep -v '^neste-boot')" ]]; then
+        && [[ -n "$(python3 -I "${_quirk_dono}" quirk-ver 2>/dev/null | grep -vE '^(neste-boot|nenhum)')" ]]; then
     if [[ "${DRY_RUN}" -eq 1 ]]; then
         _ENS_ROOT="(root) " _faria "python3 -I ${_quirk_dono} quirk-remover (tira o usbcore.quirks velho do Hefesto)"
     elif sudo -n python3 -I "${_quirk_dono}" quirk-remover >/dev/null 2>&1; then

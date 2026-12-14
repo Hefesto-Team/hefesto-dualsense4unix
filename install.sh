@@ -2154,27 +2154,33 @@ step "3d-bis" "economia de energia do Wi-Fi USB Realtek (rtw88) OFF (conf.d do N
 aplicar_wifi_powersave_off
 
 tirar_o_quirk_velho_do_usb() {
-    local dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py" visto
-    visto="$(python3 -I "${dono}" quirk-ver 2>/dev/null | grep -v '^neste-boot')" || true
+    local dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py" visto feito a_mao resumo
+    visto="$(python3 -I "${dono}" quirk-ver 2>&1)" || true
+    a_mao="$(sed -n 's/^nenhum\t//p' <<<"${visto}")"
+    if [[ -n "${a_mao}" ]]; then
+        warn "o usbcore.quirks velho do Hefesto segue na linha de partida, e o carregador de boot daqui não é kernelstub, grub nem /etc/kernel/cmdline: ${a_mao}"
+    fi
+    visto="$(grep -vE '^(neste-boot|nenhum)' <<<"${visto}")" || true
     if [[ -z "${visto}" ]]; then
-        printf '      nada do Hefesto no usbcore.quirks\n'
+        [[ -n "${a_mao}" ]] || printf '      nada do Hefesto no usbcore.quirks\n'
         return 0
     fi
+    resumo="$(cut -f1,2,3 <<<"${visto}" | tr '\t\n' ' ;')"
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-        _faria_root "tirar o usbcore.quirks velho do Hefesto: $(cut -f1,2,3 <<<"${visto}" | tr '\t\n' ' ;')"
+        _faria_root "tirar o usbcore.quirks velho do Hefesto: ${resumo}"
         return 0
     fi
     if ! sudo -n true 2>/dev/null; then
         warn "o usbcore.quirks velho NÃO saiu (sudo indisponível) — rode: sudo python3 -I ${dono} quirk-remover"
         return 0
     fi
-    if sudo python3 -I "${dono}" quirk-remover >/dev/null 2>&1; then
-        printf '      saiu: %s\n' "$(cut -f1,2,3 <<<"${visto}" | tr '\t\n' ' ;')"
-        if grep -q '^troca' <<<"${visto}"; then
-            anotar_reinicio_pendente "${_PENDENTE_DO_CMDLINE}"
-        fi
+    if feito="$(sudo python3 -I "${dono}" quirk-remover 2>&1)"; then
+        printf '      saiu: %s\n' "${resumo}"
     else
-        warn "o usbcore.quirks velho NÃO saiu — rode: sudo python3 -I ${dono} quirk-remover"
+        warn "o usbcore.quirks velho NÃO saiu inteiro ($(sed -n 's/^falhou\t//p' <<<"${feito}" | tr '\n' ';')) — rode: sudo python3 -I ${dono} quirk-remover"
+    fi
+    if grep -q '^escreveu' <<<"${feito}"; then
+        anotar_reinicio_pendente "${_PENDENTE_DO_CMDLINE}"
     fi
 }
 

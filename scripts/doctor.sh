@@ -5540,7 +5540,11 @@ check_cmdline_quirk_velho() {
         --proc-cmdline "${HEFESTO_DOCTOR_CMDLINE:-/proc/cmdline}" 2>/dev/null || true)"
     [[ -n "${visto}" ]] || return 0
     onde="$(cut -f1,2 <<<"${visto}" | tr '\t\n' ' ;')"
-    if grep -q '^troca' <<<"${visto}"; then
+    if grep -q '^nenhum' <<<"${visto}"; then
+        warn "DEFEITO: o usbcore.quirks velho do Hefesto segue na linha de partida (o cabo leva uns 10 s para o controle aparecer), e o carregador de boot daqui não é kernelstub, grub nem /etc/kernel/cmdline: $(sed -n 's/^nenhum\t//p' <<<"${visto}")"
+    elif grep -q '^falhou' <<<"${visto}"; then
+        warn "não consegui conferir o usbcore.quirks velho do Hefesto: $(sed -n 's/^falhou\t//p' <<<"${visto}" | tr '\n' ';')"
+    elif grep -q '^troca' <<<"${visto}"; then
         warn "DEFEITO: o usbcore.quirks velho do Hefesto (${onde}) espera 200 ms por pedido: o cabo leva uns 10 s para o controle aparecer, e com 4 controles o jogo perde os controles. $(conselho_de_instalacao)$(so_no_checkout "(o passo 3e-quirk o tira)")"
     elif grep -q '^sysfs' <<<"${visto}"; then
         warn "DEFEITO: o usbcore.quirks velho do Hefesto segue no sysfs (${onde}), e a partida já está curada: $(conselho_de_instalacao) ou reinicie o computador"
