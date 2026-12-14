@@ -196,6 +196,67 @@ def test_o_cache_do_proton_guarda_uma_anterior_mesmo_pelo_vigia(
     assert "proton" not in at.anteriores_a_mostrar(lista), "a anterior volta uma vez só"
 
 
+def _subir_a_nova(steam: dict[str, Any]) -> None:
+    cache, compat, rede = steam["cache"], steam["compat"], steam["rede"]
+
+    def baixar(url: str, destino: Path) -> None:
+        destino.write_bytes(rede.ler(url))
+
+    assert pp.baixar_a_ultima_do_ge(cache, forcar=True, baixar=baixar).estado == "baixada"
+    conf = pp._load_conf(None)
+    assert pp.instalar_a_ultima_do_cache(conf, compat_dir=compat, cache_dir=cache).estado \
+        == "instalada"
+    pp.lock_proton_for_all_games(conf=conf, todos=True)
+
+
+def test_a_anterior_vencida_sai_do_cache_e_ainda_volta_pela_rede(
+        steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    cache, compat = steam["cache"], steam["compat"]
+    guardado = (cache / f"{VELHA}.tar.gz").read_bytes()
+    _subir_a_nova(steam)
+    pp.apagar_as_sobras()
+    assert _tarballs(cache) == [NOVA, VELHA], "dentro do prazo a anterior fica"
+    registro = pp._ler_registro(cache)
+    assert registro.get("anterior_url") == pp._load_conf(None)["url"]
+    pp._gravar_registro(cache, {**registro,
+                                "anterior_em": time.time() - pp.PRAZO_DA_ANTERIOR_S - 60})
+    pp.apagar_as_sobras()
+    assert _tarballs(cache) == [NOVA], "vencido o prazo, o pacote da anterior sai"
+    lista = _so_o_proton()
+    assert at.anteriores_a_mostrar(lista)["proton"]["anterior"] == "11-7"
+    pedidos: list[str] = []
+
+    def de_novo(url: str, destino: Path) -> None:
+        pedidos.append(url)
+        destino.write_bytes(guardado)
+
+    monkeypatch.setattr(pp, "baixar_a_release", de_novo)
+    assert at.voltar("proton", lista=lista) == ""
+    assert pedidos == [registro["anterior_url"]]
+    assert sorted(p.name for p in compat.iterdir()) == [VELHA]
+
+
+def test_a_anterior_sem_endereco_fica_mesmo_vencida(steam: dict[str, Any]) -> None:
+    cache = steam["cache"]
+    _subir_a_nova(steam)
+    registro = pp._ler_registro(cache)
+    pp._gravar_registro(cache, {**registro, "anterior_url": "",
+                                "anterior_em": time.time() - pp.PRAZO_DA_ANTERIOR_S - 60})
+    pp.apagar_as_sobras()
+    assert _tarballs(cache) == [NOVA, VELHA]
+
+
+def test_o_download_seguinte_nao_apaga_a_soma_da_anterior(steam: dict[str, Any]) -> None:
+    cache = steam["cache"]
+    _subir_a_nova(steam)
+    antes = pp._ler_registro(cache)
+    pp._gravar_registro(cache, {"name": "GE-Proton11-13-x86_64",
+                                "url": "https://exemplo.invalid/x.tar.gz", "sha256": "0" * 64})
+    depois = pp._ler_registro(cache)
+    for chave in ("anterior", "anterior_sha256", "anterior_em", "anterior_url"):
+        assert depois.get(chave) == antes.get(chave), chave
+
+
 def test_a_extracao_viva_nao_e_sobra_e_o_apagar_espera_a_trava(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     compat, cache = steam["compat"], steam["cache"]

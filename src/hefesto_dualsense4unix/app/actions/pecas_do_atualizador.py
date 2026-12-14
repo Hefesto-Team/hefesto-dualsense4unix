@@ -671,7 +671,8 @@ def _anterior_do_proton() -> dict[str, Any] | None:
     velha = str(registro.get("anterior", ""))
     if not velha or not (pp.pinned_proton_installed(velha, compat)
                          or (registro.get("anterior_sha256")
-                             and (cache / f"{velha}.tar.gz").is_file())):
+                             and ((cache / f"{velha}.tar.gz").is_file()
+                                  or registro.get("anterior_url")))):
         return None
     vale = pp.pino_que_vale(pp._load_conf(None), compat)
     if vale == velha:
@@ -700,8 +701,10 @@ def _voltar_o_proton(_anterior: dict[str, Any]) -> None:
         if not pp.pinned_proton_installed(velha, compat):
             if not sha:
                 raise EtapaFalhouError(f"{velha} não está no cache")
-            pp.ensure_pinned_proton({"name": velha, "url": "", "sha256": sha}, compat_dir=compat,
-                                    cache_dir=cache, downloader=None)
+            url = str(registro.get("anterior_url", ""))
+            pp.ensure_pinned_proton({"name": velha, "url": url, "sha256": sha}, compat_dir=compat,
+                                    cache_dir=cache,
+                                    downloader=pp.baixar_a_release if url else None)
             if not pp.pinned_proton_installed(velha, compat):
                 raise EtapaFalhouError(f"{velha} não voltou do cache")
         travado = pp.lock_proton_for_all_games(conf=conf, todos=True, pino=velha)

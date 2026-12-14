@@ -2148,11 +2148,20 @@ def _ler_registro(cache: Path) -> dict[str, object]:
     return dado if isinstance(dado, dict) else {}
 
 
+def _enderecos(registro: dict[str, object]) -> dict[str, str]:
+    guardados = registro.get("url_de")
+    return {str(k): str(v) for k, v in guardados.items()} if isinstance(guardados, dict) else {}
+
+
 def _gravar_registro(cache: Path, registro: dict[str, object]) -> None:
     antes = _ler_registro(cache)
-    for chave in ("segurada", "anterior"):
+    for chave in ("segurada", "anterior", "anterior_sha256", "anterior_em", "anterior_url"):
         if antes.get(chave) and chave not in registro:
             registro = {**registro, chave: antes[chave]}
+    enderecos = {**_enderecos(antes), **_enderecos(registro)}
+    if registro.get("name") and registro.get("url"):
+        enderecos[str(registro["name"])] = str(registro["url"])
+    registro = {**registro, "url_de": dict(list(enderecos.items())[-3:])}
     cache.mkdir(parents=True, exist_ok=True)
     tmp = cache / f".{ULTIMA_DO_GE_BASENAME}.tmp"
     tmp.write_text(json.dumps(registro, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -2314,8 +2323,10 @@ def _instalar_sob_a_trava(conf: dict[str, str], registro: dict[str, object], nom
             tar_velha = cache_dir / f"{vale}.tar.gz"
             sha_velha = _read_manifest_sha256(vale, compat_dir) or (
                 sha256_of_file(tar_velha) if tar_velha.is_file() else "")
-            _gravar_registro(cache_dir, {**_ler_registro(cache_dir), "anterior": vale,
-                                         "anterior_sha256": sha_velha, "anterior_em": time.time()})
+            antes = _ler_registro(cache_dir)
+            _gravar_registro(cache_dir, {**antes, "anterior": vale,
+                                         "anterior_sha256": sha_velha, "anterior_em": time.time(),
+                                         "anterior_url": _url_da(vale, conf, antes)})
             return Atualizacao("instalada", nome)
         fixada = compat_dir / vale if pinned_proton_installed(vale, compat_dir) else None
         porque = "; ".join(qp.ficha(compat_dir / nome, fixada).faltas) or "a ficha não passou"
@@ -2331,6 +2342,25 @@ def segurar(cache: Path, nome: str) -> None:
     _gravar_registro(cache, {**_ler_registro(cache), "segurada": nome})
 
 
+PRAZO_DA_ANTERIOR_S = 7 * 86400
+
+
+def _url_da(nome: str, conf: dict[str, str], registro: dict[str, object]) -> str:
+    if conf.get("name") == nome:
+        return str(conf.get("url", ""))
+    return _enderecos(registro).get(nome, "")
+
+
+def _anterior_vencida(registro: dict[str, object]) -> bool:
+    if not registro.get("anterior_url") or not registro.get("anterior_sha256"):
+        return False
+    try:
+        desde = float(str(registro.get("anterior_em", 0) or 0))
+    except ValueError:
+        return False
+    return desde > 0 and time.time() - desde > PRAZO_DA_ANTERIOR_S
+
+
 def tarballs_que_sobram(home: Path | None = None) -> list[Path]:
     cache = default_cache_dir(home)
     compat = default_compat_dir(home)
@@ -2341,7 +2371,9 @@ def tarballs_que_sobram(home: Path | None = None) -> list[Path]:
     if not pinned_proton_installed(vale, compat):
         return []
     registro = _ler_registro(cache)
-    ficam = {vale, str(registro.get("name", "")), str(registro.get("anterior", ""))}
+    ficam = {vale, str(registro.get("name", ""))}
+    if not _anterior_vencida(registro):
+        ficam.add(str(registro.get("anterior", "")))
     try:
         tarballs = sorted(cache.glob("*.tar.gz"))
     except OSError:
