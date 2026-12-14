@@ -12,6 +12,7 @@ Hefesto que não a conhece recusa o manifesto com a frase.
 | o `corpo.ligar`, o `responde` das ações e o campo `em_cena` do `perfil.trocou` (um campo a mais: quem não o lê segue igual) | 16/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `alto_falante.ligar` | 29/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `acessivel.ligar` | 03/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| o `luz_do_mic.set` e o campo `perfil_de_antes` do `perfil.trocou` (um campo a mais: quem não o lê segue igual) | 14/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 
 ## Os campos do manifesto
 
@@ -111,6 +112,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `som.registrar` | `{id, golpes: [...]}` (como o da háptica) | `escrever:som` | `{status}` |
 | `som.tocar` | `{uniq, som: <id>\|recorte, volume (0 a 1), t?, dura_s? (0,05 a 5), efeito?}` | `escrever:som` | `{status}` |
 | `leds.set` | `{uniq, mascara (0 a 31), ate_ms, efeito?}` | `escrever:leds` | `{status}` |
+| `luz_do_mic.set` | `{uniq, aceso: true\|false\|null, ate_ms?, efeito?}` (`null` devolve a luz ao Hefesto, que volta a mostrar o mudo; o fim do prazo também) | `escrever:luz_do_mic` | `{status}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `mira.peso` | `{uniq\|"todos", ganho (0,3 a 1), ate_ms (até 10000)}` | `escrever:mira` | `{status}` |
 | `mira.ligada` | `{uniq\|"todos", ligada: true\|false}` | `escrever:mira` | `{status, ligada}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `vibracao.escala` | `{uniq, escala (0 a 1)}` | `escrever:vibracao` | `{status, escala}` |
@@ -308,8 +310,9 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   `nome: "jogo.fechou"` (`{appid, t}`) diz que o jogo em cena saiu; quem vibrava recebe antes o zero que
   faltava. A batida roda no tique do gamepad virtual do P1, e `jogo.fechou` sai do tique do autoswitch (só com
   ele ligado): no Modo Nativo o Hefesto não vê a vibração;
-- `perfil.jogo` (`ler:perfil.jogo`) entrega `nome: "perfil.trocou"`: `{perfil, jogo, em_cena, estilo, controles: [...],
-  memoria, t}`, em que `jogo` é a chave do jogo em cena (`steam_app_<N>`; sem appid, `jogo:<id da extensão>:<chave>`,
+- `perfil.jogo` (`ler:perfil.jogo`) entrega `nome: "perfil.trocou"`: `{perfil, perfil_de_antes, jogo, em_cena, estilo,
+  controles: [...], memoria, t}`, em que `perfil_de_antes` é o nome do perfil que saiu na última troca de perfil (`null`
+  até a primeira troca, desde 14/12/2026), em que `jogo` é a chave do jogo em cena (`steam_app_<N>`; sem appid, `jogo:<id da extensão>:<chave>`,
   a do jogo cujo perfil próprio venceu na janela em foco, desde 08/12/2026; `null` fora de jogo e no jogo sem appid
   que nenhum perfil de jogo nomeia),
   `em_cena` diz se há jogo aberto, com appid ou sem (o jogo nativo do Linux, fora da Steam, também: é a mesma
@@ -589,7 +592,7 @@ não muda nada. O servidor de aparelhos do próprio DualSense mora na extensão 
 
 ## O teto e o mais forte
 
-Toda escrita de extensão (`luz.set`, `vibracao.set`, `gatilho.set`, `haptica.tocar`, `som.tocar` e `leds.set`) vai <!-- ref-externa: método da porta das extensões, não do daemon -->
+Toda escrita de extensão (`luz.set`, `vibracao.set`, `gatilho.set`, `haptica.tocar`, `som.tocar`, `leds.set` e `luz_do_mic.set`) vai <!-- ref-externa: método da porta das extensões, não do daemon -->
 à fonte de fora do tato vivo (`FonteDeFora` em `src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py`), que
 divide o mesmo teto dos efeitos do Hefesto: 12 escritas por segundo por controle e 40 no total. A escrita que não
 cabe recebe `-32014`, nunca o silêncio. A ordem é sempre a mesma: o modo, o mais forte, o teto.
@@ -1222,7 +1225,7 @@ ele mostra; sem nenhuma das duas o manifesto é recusado. O `parar_tudo` não pe
   escrita de cada canal, de no máximo 4 controles (o quinto tira o que escreveu há mais tempo) e mais a de todos,
   e esquece tudo quando a extensão publica `ligado: false` ou fecha a última conexão. O `efeito` (desde 29/11/2026) é o
   nome que a extensão deu à escrita no próprio pedido (`efeito`, um texto de até 30 letras, numa linha), na `luz.set`,
-  `vibracao.set`, `gatilho.set`, `haptica.tocar`, `som.tocar` e `leds.set` <!-- ref-externa: método da porta das extensões, não do daemon -->: a porta o guarda com a escrita que passou
+  `vibracao.set`, `gatilho.set`, `haptica.tocar`, `som.tocar`, `leds.set` e `luz_do_mic.set` <!-- ref-externa: método da porta das extensões, não do daemon -->: a porta o guarda com a escrita que passou
   e o entrega no `ao_vivo`; o que não serve se ignora, e a escrita vale do mesmo jeito. A escrita sem o `efeito` apaga o
   da anterior no mesmo canal e controle. Sem conexão viva da extensão, ou quando a conexão cai, volta o estado vazio (`ligado: false`), e a <!-- noqa-acento: chave do estado -->
   coluna mostra cada pedaço vazio, sem número. Com o `ligado: false` da própria extensão (o «Parar tudo»), o nível
@@ -1682,7 +1685,8 @@ Cada uma abre só o que a frase de produto diz:
   `ler:microfone.nivel`, `ler:jogo.identidade`, `ler:jogo.memoria`, `ler:jogo.tela`, `ler:jogo.estilo`,
   `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba`, `ler:acessorios.gesto` e `ler:sistema.som`;
 - **Escrever**, uma por canal: `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`,
-  `escrever:som`, `escrever:leds`, `escrever:corpo`, `escrever:alto_falante` e `escrever:mira`;
+  `escrever:som`, `escrever:leds`, `escrever:luz_do_mic`, `escrever:corpo`, `escrever:alto_falante` e
+  `escrever:mira`;
 - **Rede**, uma só por extensão: `rede:nenhuma`, `rede:maquina`, `rede:local` ou `rede:internet`;
 - **Publicar e pedir:** `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso`,
   `pedir:lancador.abrir` e `pedir:acessivel`;

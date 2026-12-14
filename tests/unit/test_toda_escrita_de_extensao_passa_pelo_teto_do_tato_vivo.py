@@ -32,7 +32,7 @@ EXT_A = tv.PREFIXO_DA_EXTENSAO + "a"
 EXT_B = tv.PREFIXO_DA_EXTENSAO + "b"
 TODAS = [
     "escrever:luz", "escrever:vibracao", "escrever:gatilho",
-    "escrever:haptica", "escrever:som", "escrever:leds",
+    "escrever:haptica", "escrever:som", "escrever:leds", "escrever:luz_do_mic",
 ]
 PULSO = {"golpes": [[0, 80, 60, 1.0], [180, 80, 60, 0.7]], "repete": True}
 
@@ -314,6 +314,38 @@ def test_as_luzes_de_jogador_acendem_pela_mascara_e_o_numero_volta_no_fim_do_pra
         ("led.player_set", {"uniq": P1, "bits": [True, True, False, False, False]}),
         ("led.player_set", {"uniq": P1, "bits": [False] * 5}),
     ]
+
+
+def test_a_luz_do_microfone_acende_por_controle_e_volta_ao_servico_no_fim_do_prazo() -> None:
+    assert permissao_valida("escrever:luz_do_mic")
+    fonte, _ = _fonte()
+
+    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
+        respostas = [
+            await pedir("luz_do_mic.set", {"uniq": P1, "aceso": True, "ate_ms": 600}),
+            await pedir("luz_do_mic.set", {"uniq": P1, "aceso": "sim"}),
+        ]
+        fonte.andar(0.3)
+        fonte.andar(0.7)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        return respostas
+
+    respostas, escritas = _pela_porta(fonte, roteiro)
+    assert respostas[0]["result"] == {"status": "ok"}
+    assert respostas[1]["error"]["code"] == CODE_INVALID_PARAMS
+    assert escritas == [("mic.led.set", {"uniq": P1, "aceso": True}),
+                        ("mic.led.set", {"uniq": P1, "aceso": None})]
+
+    calado, _ = _fonte(modo=tv.MODO_NATIVO)
+
+    async def no_nativo(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
+        return [await pedir("luz_do_mic.set", {"uniq": P1, "aceso": False})]
+
+    recusas, nada = _pela_porta(calado, no_nativo)
+    assert recusas[0]["error"]["code"] == CODE_O_JOGO_ESCREVE and nada == []
+    sem_permissao, nada = _pela_porta(_fonte()[0], no_nativo, permissoes=["escrever:leds"])
+    assert sem_permissao[0]["error"]["code"] == CODE_SEM_PERMISSAO and nada == []
 
 
 def test_o_recorte_do_estalo_do_jogo_volta_ao_alto_falante_pelo_t() -> None:

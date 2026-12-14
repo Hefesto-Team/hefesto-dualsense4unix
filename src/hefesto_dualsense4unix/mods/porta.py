@@ -584,7 +584,7 @@ _ESCRITAS: dict[str, tuple[str, str, Callable[[dict[str, Any], str], dict[str, A
 
 _NOME_DO_CANAL = {
     "luz": "a luz", "vibracao": "a vibração", "gatilho": "o gatilho", "haptica": "a háptica",
-    "som": "o som", "leds": "as luzes de jogador",
+    "som": "o som", "leds": "as luzes de jogador", "luz_do_mic": "a luz do microfone",
 }
 
 _LADOS = ("esquerdo", "direito")
@@ -667,6 +667,7 @@ _DE_FORA = {
     "haptica.registrar": "haptica", "haptica.tocar": "haptica",
     "som.registrar": "som", "som.tocar": "som",
     "leds.set": "leds",
+    "luz_do_mic.set": "luz_do_mic",
 }
 
 
@@ -3117,10 +3118,12 @@ class Porta:
             elif metodo == "som.tocar":
                 veredito = self._tocar_o_som(fonte, origem, uniq, params, agora)
             else:
-                resposta_dos_leds = await self._acender_os_leds(fonte, origem, uniq, params, agora)
-                if resposta_dos_leds.get("status") == "ok":
+                acender = (self._acender_a_luz_do_mic if metodo == "luz_do_mic.set"
+                           else self._acender_os_leds)
+                resposta_das_luzes = await acender(fonte, origem, uniq, params, agora)
+                if resposta_das_luzes.get("status") == "ok":
                     self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
-                return resposta_dos_leds
+                return resposta_das_luzes
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"{metodo}: {exc}") from exc
         if not veredito.vale:
@@ -3184,6 +3187,27 @@ class Porta:
         if veredito.coberto:
             return {"status": "coberto", "vence": veredito.vence}
         await self._levar("leds.set", "led.player_set", {"uniq": uniq, "bits": bits})
+        return {"status": "ok"}
+
+    async def _acender_a_luz_do_mic(
+        self, fonte: Any, origem: str, uniq: str, params: dict[str, Any], agora: float,
+    ) -> Any:
+        aceso = params.get("aceso")
+        if aceso is not None and not isinstance(aceso, bool):
+            raise RecusaError(CODE_INVALID_PARAMS,
+                              "luz_do_mic.set pede aceso true, false ou null.")
+        devolver = {"uniq": uniq, "aceso": None}
+        veredito = fonte.pedir(
+            origem, "luz_do_mic", uniq, {"centro": 0.0 if aceso is None else 1.0}, agora,
+            ate_s=_prazo_do_pedido(params, "luz_do_mic.set"),
+            ao_vencer=lambda: self._reescrever("luz_do_mic.set", "mic.led.set", devolver),
+        )
+        if not veredito.vale:
+            raise _recusa_do_veredito(veredito, "luz_do_mic", uniq)
+        if veredito.coberto:
+            return {"status": "coberto", "vence": veredito.vence}
+        await self._levar("luz_do_mic.set", "mic.led.set",
+                          devolver if aceso is None else {"uniq": uniq, "aceso": aceso})
         return {"status": "ok"}
 
     def _luzes_do_numero(self, uniq: str) -> list[bool]:

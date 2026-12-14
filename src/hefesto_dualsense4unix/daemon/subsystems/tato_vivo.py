@@ -2654,7 +2654,7 @@ def _ler_a_receita(nome: str) -> Receita:
 SECOES_DO_MODO = ("controles", "gatilhos", "luz", "vibracao")
 SECAO_DO_CANAL = MappingProxyType({
     "gatilho": "gatilhos",
-    "luz": "luz", "leds": "luz", "luz.pulso": "luz",
+    "luz": "luz", "leds": "luz", "luz.pulso": "luz", "luz_do_mic": "luz",
     "vibracao": "vibracao", "haptica": "vibracao", "corpo": "vibracao",
     "alto_falante": "controles", "mira": "controles", "som": "controles",
 })
@@ -3307,7 +3307,7 @@ VIDA_SEM_PRAZO_S = 3.0
 PRAZO_MAXIMO_DE_FORA_S = 300.0
 EMPATE_DO_BRILHO = 0.10
 TROCA_DA_HAPTICA_S = 0.05
-CANAIS_DO_MAIS_NOVO = frozenset({"luz", "leds"})
+CANAIS_DO_MAIS_NOVO = frozenset({"luz", "leds", "luz_do_mic"})
 ESTALOS_GUARDADOS = 16
 SOM_DO_RECORTE = "recorte"
 JANELA_DO_ESTALO_S = 0.05

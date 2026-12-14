@@ -39,7 +39,7 @@ PULSO = {"golpes": [[0, 80, 60, 1.0], [180, 80, 60, 0.7]], "repete": True}
 PERMISSOES = [
     "escrever:luz", "escrever:vibracao", "escrever:gatilho", "escrever:haptica", "escrever:som",
     "escrever:leds", "escrever:corpo", "escrever:alto_falante", "escrever:mira",
-    "pedir:luz.pulso",
+    "escrever:luz_do_mic", "pedir:luz.pulso",
 ]
 
 ESCREVEM: dict[str, tuple[str, dict[str, Any]]] = {
@@ -47,6 +47,7 @@ ESCREVEM: dict[str, tuple[str, dict[str, Any]]] = {
     "luz.set": ("luz", {"rgb": [255, 0, 0], "ate_ms": 2000}),
     "luz.pulso": ("luz.pulso", {"cor": [255, 0, 0]}),
     "leds.set": ("leds", {"mascara": 1, "ate_ms": 100}),
+    "luz_do_mic.set": ("luz_do_mic", {"aceso": True, "ate_ms": 100}),
     "vibracao.set": ("vibracao", {"fraco": 10, "forte": 200}),
     "haptica.tocar": ("haptica", {"lado": "direito", "id": "pulso", "forca": 1.0}),
     "som.tocar": ("som", {"som": "bip", "volume": 0.8}),
@@ -58,6 +59,7 @@ ESCREVEM: dict[str, tuple[str, dict[str, Any]]] = {
 }
 SOLTAM: dict[str, dict[str, Any]] = {
     "leds.set": {"mascara": 0, "ate_ms": 100},
+    "luz_do_mic.set": {"aceso": None},
     "som.tocar": {"som": "bip", "volume": 0.0},
     "vibracao.set": {"fraco": 0, "forte": 0},
     "haptica.tocar": {"lado": "direito", "id": "pulso", "forca": 0.0},
