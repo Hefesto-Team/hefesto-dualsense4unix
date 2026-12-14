@@ -78,7 +78,8 @@ QUEM_PADRAO = "hefesto"
 ESCREVEU_NO_BLUEZ = "escreveu no BlueZ"
 
 _METODOS_DO_DIARIO = frozenset(
-    {"Connect", "Disconnect", "Pair", "RemoveDevice", "StartDiscovery", "StopDiscovery", ACORDAR}
+    {"Connect", "Disconnect", "Pair", "RemoveDevice", "SetDiscoveryFilter", "StartDiscovery",
+     "StopDiscovery", ACORDAR}
 )
 
 METODOS_SEM_TRAVA = frozenset({"StopDiscovery"})
@@ -184,6 +185,26 @@ def hci_do_aparelho(caminho: str) -> str | None:
 
 def _hci_de(caminho: str) -> str:
     return hci_do_adaptador(caminho) or ""
+
+
+@dataclass(frozen=True)
+class Variante:
+    tipo: str
+    valor: Any
+
+
+def _em_variantes(glib: Any, valor: Any) -> Any:
+    if isinstance(valor, Variante):
+        return glib.Variant(valor.tipo, _em_variantes(glib, valor.valor))
+    if isinstance(valor, dict):
+        return {chave: _em_variantes(glib, item) for chave, item in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return type(valor)(_em_variantes(glib, item) for item in valor)
+    return valor
+
+
+TRANSPORTE_CLASSICO = "bredr"
+TRANSPORTE_QUALQUER = "auto"
 
 
 @dataclass(frozen=True)
@@ -897,6 +918,11 @@ class LeitorDoBluez:
     def comecar_busca(self, caminho_do_adaptador: str, *, quem: str = QUEM_PADRAO) -> Escrita:
         return Escrita(False, SEM_BARRAMENTO, "a busca só vale numa conexão que fica")
 
+    def filtrar_a_busca(
+        self, caminho_do_adaptador: str, transporte: str, *, quem: str = QUEM_PADRAO
+    ) -> Escrita:
+        return Escrita(False, SEM_BARRAMENTO, "a busca só vale numa conexão que fica")
+
     def parar_busca(self, caminho_do_adaptador: str, *, quem: str = QUEM_PADRAO) -> Escrita:
         return Escrita(False, SEM_BARRAMENTO, "a busca só vale numa conexão que fica")
 
@@ -944,6 +970,7 @@ ESCRITAS = (
     "parear",
     "comecar_busca",
     "parar_busca",
+    "filtrar_a_busca",
     "acordar",
 )
 LEITURAS = (
@@ -1313,7 +1340,8 @@ class BarramentoGio:
         if conexao is None:
             return Escrita(False, SEM_BARRAMENTO, self.erro)
         glib, gio = self._glib, self._gio
-        parametros = glib.Variant(f"({assinatura})", tuple(argumentos)) if assinatura else None
+        parametros = (glib.Variant(f"({assinatura})", _em_variantes(glib, tuple(argumentos)))
+                      if assinatura else None)
         try:
             resposta = conexao.call_sync(
                 destino,
@@ -1813,6 +1841,12 @@ class DonoVivo(LeitorDoBluez):
     def comecar_busca(self, caminho_do_adaptador: str, *, quem: str = QUEM_PADRAO) -> Escrita:
         return self.chamar(caminho_do_adaptador, ADAPTADOR, "StartDiscovery", quem=quem)
 
+    def filtrar_a_busca(
+        self, caminho_do_adaptador: str, transporte: str, *, quem: str = QUEM_PADRAO
+    ) -> Escrita:
+        return self.chamar(caminho_do_adaptador, ADAPTADOR, "SetDiscoveryFilter", "a{sv}",
+                           ({"Transport": Variante("s", transporte)},), quem=quem)
+
     def parar_busca(self, caminho_do_adaptador: str, *, quem: str = QUEM_PADRAO) -> Escrita:
         return self.chamar(caminho_do_adaptador, ADAPTADOR, "StopDiscovery", quem=quem)
 
@@ -1930,6 +1964,8 @@ __all__ = [
     "SEM_BARRAMENTO",
     "SERVICO",
     "TIQUE_LIDO_VALE_ATE_S",
+    "TRANSPORTE_CLASSICO",
+    "TRANSPORTE_QUALQUER",
     "TRAVA_OCUPADA",
     "AdaptadorDoBluez",
     "AparelhoDoBluez",
@@ -1942,6 +1978,7 @@ __all__ = [
     "PeloBusctl",
     "RecusaNoBarramento",
     "Sinal",
+    "Variante",
     "VigiaDaVaga",
     "a_saida",
     "a_suite_esta_rodando",
