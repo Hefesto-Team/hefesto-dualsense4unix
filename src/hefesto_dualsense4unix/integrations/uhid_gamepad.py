@@ -3065,7 +3065,10 @@ def _largar_o_hidg(gadget: _GadgetDoPad) -> None:
 def _tentar_o_gadget_outra_vez(pad: UhidDualSense) -> bool:
     pedido = pad._pedido_ao_broker
     if pedido is not None:
-        return _ler_o_pedido(pad, pedido)
+        if _ler_o_pedido(pad, pedido):
+            return True
+        if pad._pedido_ao_broker is not None or not pedido.jogo_abriu:
+            return False
     agora = pad.time_fn()
     if agora < pad._gadget_outra_vez_em:
         return False
