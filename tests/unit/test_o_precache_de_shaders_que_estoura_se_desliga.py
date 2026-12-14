@@ -102,9 +102,61 @@ def test_a_escrita_que_falha_tenta_de_novo_na_proxima(lar, monkeypatch):
     assert sds.aplicar(home) == sds.DESLIGADO
 
 
-def test_a_instalacao_nao_desliga_o_precache_sozinha():
+def test_a_instalacao_nao_desliga_o_precache_sozinha_e_devolve_o_que_desligou():
     raiz = Path(__file__).resolve().parents[2]
     unit = (raiz / "assets/hefesto-steam-input-guard.service").read_text(encoding="utf-8")
     instalador = (raiz / "install.sh").read_text(encoding="utf-8")
-    assert "__SHADERS_DA_STEAM__" not in unit
-    assert "__SHADERS_DA_STEAM__" not in instalador
+    for texto in (unit, instalador):
+        assert "--aplicar" not in "".join(
+            linha for linha in texto.splitlines() if "SHADERS_DA_STEAM" in linha)
+    assert "__STEAM_VIVA__ --senao /usr/bin/env python3 __SHADERS_DA_STEAM__ --devolver" in unit
+    assert '"__SHADERS_DA_STEAM__=$(_palavras_para_a_unit' in instalador
+    assert 'python3 "${SHADERS_DA_STEAM_PY}" --devolver' in instalador
+
+
+@pytest.fixture
+def versao_do_meio(lar, monkeypatch):
+    home, vdf, _juntado = lar
+    assert sds.aplicar(home) == sds.DESLIGADO
+    monkeypatch.setattr(Path, "home", lambda: home)
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    camadas = home / ".config/hefesto-dualsense4unix/camadas_da_steam_fora.env"
+    camadas.parent.mkdir(parents=True)
+    camadas.write_text(
+        "# velho\nDISABLE_VK_LAYER_VALVE_steam_overlay_1=1\n"
+        "DISABLE_VK_LAYER_VALVE_steam_fossilize_1=1\n", encoding="utf-8")
+    return home, vdf, camadas
+
+
+def test_o_que_a_versao_do_meio_desligou_volta_com_a_steam_fechada(versao_do_meio):
+    home, vdf, camadas = versao_do_meio
+    assert sds.main(["--devolver"]) == 0
+    assert vdf.read_text(encoding="utf-8") == VDF % ""
+    assert not sds.estado_path(home).exists()
+    linhas = camadas.read_text(encoding="utf-8").splitlines()
+    assert "DISABLE_VK_LAYER_VALVE_steam_overlay_1=1" in linhas
+    assert not any("fossilize" in linha for linha in linhas)
+    assert sds.main(["--devolver"]) == 0
+    assert vdf.read_text(encoding="utf-8") == VDF % ""
+
+
+def test_com_a_steam_aberta_a_volta_fica_pendente(versao_do_meio, monkeypatch):
+    home, vdf, _camadas = versao_do_meio
+    with monkeypatch.context() as m:
+        m.setattr(sds, "_steam_gate", lambda: "steam_aberta")
+        assert sds.main(["--devolver"]) == sds.RC_ADIADO
+        assert vdf.read_text(encoding="utf-8") == VDF % (LINHA % "1")
+        assert sds.estado_path(home).exists()
+    assert sds.main(["--devolver"]) == 0
+    assert vdf.read_text(encoding="utf-8") == VDF % ""
+
+
+def test_o_que_a_pessoa_desligou_fica_desligado(lar, monkeypatch):
+    home, vdf, _juntado = lar
+    vdf.write_text(VDF % (LINHA % "1"), encoding="utf-8")
+    monkeypatch.setattr(Path, "home", lambda: home)
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    assert sds.main(["--devolver"]) == 0
+    assert vdf.read_text(encoding="utf-8") == VDF % (LINHA % "1")

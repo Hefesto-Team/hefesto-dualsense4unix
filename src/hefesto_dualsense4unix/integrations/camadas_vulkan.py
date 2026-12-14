@@ -392,6 +392,20 @@ def gravar_camadas_da_steam_fora(fora: bool, config_home: Path | None = None) ->
     os.replace(tmp, alvo)
 
 
+def tirar_as_linhas_velhas_da_escolha(config_home: Path | None = None) -> bool:
+    try:
+        bruto = caminho_da_escolha(config_home).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    velhas = [linha for linha in bruto.splitlines()
+              if linha.startswith("DISABLE_VK_LAYER_")
+              and linha not in AMBIENTE_SEM_AS_CAMADAS_DA_STEAM]
+    if not velhas or not camadas_da_steam_fora(config_home):
+        return False
+    gravar_camadas_da_steam_fora(True, config_home)
+    return True
+
+
 def a_steam_instalou_as_camadas(home: Path | None = None) -> bool:
     lar = Path.home() if home is None else home
     pastas = [lar / ".local" / "share"]

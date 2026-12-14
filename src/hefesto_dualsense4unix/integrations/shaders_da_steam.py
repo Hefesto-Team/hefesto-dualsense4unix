@@ -32,6 +32,7 @@ except ImportError:  # pragma: no cover
         raizes_de_jogos,
     )
 
+from hefesto_dualsense4unix.integrations.camadas_vulkan import tirar_as_linhas_velhas_da_escolha
 from hefesto_dualsense4unix.utils.arquivo_de_terceiro import escrever as escrever_de_terceiro
 from hefesto_dualsense4unix.utils.arquivo_de_terceiro import ler as ler_de_terceiro
 
@@ -182,6 +183,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     gesto.add_argument("--devolver", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.devolver and tirar_as_linhas_velhas_da_escolha():
+            print("[shaders-da-steam] o gravador de shaders volta a chegar ao jogo")
         desfecho = aplicar() if args.aplicar else devolver()
     except OSError as exc:
         print(f"[shaders-da-steam] não consegui escrever: {exc}", file=sys.stderr)
