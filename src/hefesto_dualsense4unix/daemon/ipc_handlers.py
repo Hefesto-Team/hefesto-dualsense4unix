@@ -2249,11 +2249,14 @@ class IpcHandlersMixin:
             else None
         )
 
+        cartas = self._numeros_das_cartas(entries)
         for entry in entries:
             uniq = entry.get("uniq")
             uniq = uniq if isinstance(uniq, str) and uniq else None
 
-            entry["player_slot"] = self._player_slot_for(uniq)
+            entry["player_slot"] = (
+                cartas[uniq] if uniq in cartas else self._player_slot_for(uniq)
+            )
 
             entry.update(self._identidade_publicada(entry, uniq))
 
@@ -2700,6 +2703,26 @@ class IpcHandlersMixin:
         cache[cache_key] = (time.monotonic(), rgb, on)
         return rgb, on
 
+    def _numeros_das_cartas(self, entries: list[Any]) -> dict[str | None, int]:
+        uniqs = [
+            e["uniq"]
+            for e in entries
+            if isinstance(e, dict) and e.get("connected") and isinstance(e.get("uniq"), str)
+        ]
+        registry = getattr(self.daemon, "identity_registry", None) if self.daemon else None
+        prever = getattr(registry, "numeros_ao_sentar", None)
+        if not uniqs or not callable(prever):
+            return {}
+        bruto: Any = None
+        with contextlib.suppress(Exception):
+            bruto = prever(uniqs)
+        if not isinstance(bruto, dict):
+            return {}
+        return {
+            u: n for u, n in bruto.items()
+            if isinstance(n, int) and not isinstance(n, bool) and n >= 1
+        }
+
     def _player_slot_for(self, uniq: str | None) -> int | None:
         if uniq is None or self.daemon is None:
             return None
@@ -3089,6 +3112,7 @@ class IpcHandlersMixin:
     def _carimbar_o_numero(self, entries: Any) -> None:
         if not isinstance(entries, list):
             return
+        cartas = self._numeros_das_cartas(entries)
         for entrada in entries:
             if not isinstance(entrada, dict):
                 continue
@@ -3096,8 +3120,9 @@ class IpcHandlersMixin:
                 if not isinstance(entrada.get("player_slot"), int) or isinstance(
                     entrada.get("player_slot"), bool
                 ):
-                    entrada["player_slot"] = self._player_slot_for(
-                        entrada.get("uniq")
+                    uniq = entrada.get("uniq")
+                    entrada["player_slot"] = (
+                        cartas[uniq] if uniq in cartas else self._player_slot_for(uniq)
                     )
                 entrada["numero"] = _numero_de_exibicao(entrada)
 
