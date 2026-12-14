@@ -1703,6 +1703,7 @@ if _motivo_da_venv="$(venv_doente "${VENV_DIR}" "${_VENV_PYTHON}" || venv_fora_d
     printf '      %s — recriando...\n' "${_motivo_da_venv}"
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria "APAGAR e recriar ${VENV_DIR} (${_motivo_da_venv})"
+        _VENV_NASCEU=1
     else
         rm -rf "${VENV_DIR}"
     fi
