@@ -2753,6 +2753,8 @@ CSS_DAS_DUAS_ABERTAS = """
   html #rd-secao > .quadro-corpo > *{grid-column:1 / -1}
   html #rd-secao > .quadro-corpo > .espectro{grid-column:1;grid-row:1}
   html #rd-secao > .quadro-corpo > .sala{grid-column:2;grid-row:1;margin-top:0}
+  html #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) > .quadro-corpo{grid-template-columns:minmax(0,1fr)}
+  html #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) > .quadro-corpo > .sala{grid-column:1;grid-row:2}
   html #rd-secao .sala{gap:6px}
   html #rd-secao .lugar-topo{min-height:32px;gap:8px;padding:0 8px}
   html #rd-secao .lugar-ico{width:22px;flex:0 0 22px;font-size:16px}
