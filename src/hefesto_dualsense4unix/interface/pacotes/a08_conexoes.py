@@ -1279,7 +1279,7 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
         colunas[uniq] = {
             "via": (c.get("transport") or "").upper(),
             "bateria": _texto_da_bateria(c.get("battery_pct")),
-            "nome": (selos_do_cartao(c, eu, st, declaracao, haptica=hapticas.get(eu.get("jogador")))
+            "nome": (selos_do_cartao(c, eu, st, declaracao, haptica=hapticas.get(int(eu.get("jogador") or 0)))
                      if eu else ""),
             "plastico": _hex_do_plastico(str(eu.get("cor") or "")),
             "desenho": colorway_do_controle(eu),
