@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import importlib.util
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -78,3 +80,39 @@ def test_o_arquivo_o_elo_e_o_teste_que_sairam_sao_acusados() -> None:
         "docs/guia.md:1: docs/usage/sumiu.png não existe no repositório",
         "docs/guia.md:1: o teste test_o_que_ninguem_escreveu não existe em tests/",
     ]
+
+
+CITACAO = re.compile(r"\btests/(?:unit|core)/test_\w+\.py\b")
+DESENHO = re.compile(r"^src/hefesto_dualsense4unix/interface/aba\d\d\.py$")
+
+
+def _versionados():
+    saida = subprocess.run(["git", "-C", str(RAIZ), "ls-files", "-z"], check=True, capture_output=True).stdout
+    return [nome for nome in saida.decode().split("\0") if nome]
+
+
+def _citacoes_mortas(raiz, arquivos):
+    mortas = []
+    for nome in arquivos:
+        if nome.startswith("tests/") or nome.endswith(".md") or DESENHO.match(nome) or not (raiz / nome).is_file():
+            continue
+        try:
+            texto = (raiz / nome).read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        mortas += [f"{nome}: {citado}" for citado in sorted(set(CITACAO.findall(texto)))
+                   if not (raiz / citado).is_file()]
+    return mortas
+
+
+def test_ninguem_cita_arquivo_de_teste_que_nao_existe():
+    assert _citacoes_mortas(RAIZ, _versionados()) == []
+
+
+def test_a_citacao_de_teste_que_saiu_e_acusada(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "tests" / "unit").mkdir(parents=True)
+    (tmp_path / "tests" / "unit" / "test_vivo.py").write_text("", encoding="utf-8")
+    (tmp_path / "docs" / "nota.txt").write_text(
+        "ver tests/unit/test_vivo.py e tests/unit/test_que_saiu.py\n", encoding="utf-8")
+    assert _citacoes_mortas(tmp_path, ["docs/nota.txt"]) == ["docs/nota.txt: tests/unit/test_que_saiu.py"]

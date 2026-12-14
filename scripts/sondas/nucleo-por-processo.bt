@@ -7,8 +7,8 @@
 // bpftrace) vai em TODA chave, e o `o_basico.py` casa o pid com a árvore do
 // jogo, a Steam, o daemon e o teclado na tela.
 //
-// A régua `tests/unit/test_o_basico_o_contrato.py` lê a chave do `@hw` DESTE
-// arquivo: tirar o `pid` da chave reprova.
+// A chave do `@hw` DESTE arquivo leva o `pid`; a régua que cobrava isso
+// saiu do repositório em 12/12/2026.
 //
 // Chaves: [arquivo,] pid, comm[, minor, bytes|cmd]. Só lê (kprobes).
 kprobe:uhid_char_write
