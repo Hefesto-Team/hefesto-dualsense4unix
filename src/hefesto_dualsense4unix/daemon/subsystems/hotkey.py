@@ -1441,73 +1441,35 @@ def _o_usuario_desligou_este_microfone(daemon: DaemonProtocol, uniq: str) -> boo
     return bool(chave) and chave in uniqs_negados(getattr(daemon, "config", None))
 
 
-def _microfone_que_ja_e_da_maquina() -> str | None:
-    from hefesto_dualsense4unix.core import system_check
-    from hefesto_dualsense4unix.integrations import eleicao_de_microfone
-
-    if system_check._dualsense_mic_intended():
-        return None
-    return eleicao_de_microfone.outra_captura_elegivel()
-
-
-def _a_escolha_gravada_e_de_outro_controle(uniq: str, conectados: list[str]) -> str | None:
+def _a_escolha_gravada_e_deste_controle(uniq: str, conectados: list[str]) -> str | None:
     from hefesto_dualsense4unix.core import system_check
     from hefesto_dualsense4unix.integrations import eleicao_de_microfone
     from hefesto_dualsense4unix.integrations.fontes_de_captura import (
-        MARCADORES_DUALSENSE,
         escolher_fonte,
+        fontes_dualsense,
         identidade_no_nome,
     )
 
     gravada = system_check.fonte_configurada_do_wireplumber()
-    if not gravada:
+    if not gravada or not fontes_dualsense(f"0\t{gravada}"):
         return None
-    outros = [c for c in conectados if c and not _mesmo_controle(c, uniq)]
-    if not outros:
-        return None
-    mesa = [*outros, uniq]
-    usb = None
-    baixa = gravada.lower()
-    if not identidade_no_nome(gravada) and any(m in baixa for m in MARCADORES_DUALSENSE):
-        usb = eleicao_de_microfone.casamento_usb_agora(mesa)
-    for outro in outros:
-        if escolher_fonte([gravada], outro, mesa, usb) == gravada:
-            return gravada
-    return None
+    mesa = [*(c for c in conectados if c and not _mesmo_controle(c, uniq)), uniq]
+    usb = None if identidade_no_nome(gravada) else eleicao_de_microfone.casamento_usb_agora(mesa)
+    return gravada if escolher_fonte([gravada], uniq, mesa, usb) == gravada else None
 
 
-async def _o_nascimento_pode_tomar_o_padrao(daemon: DaemonProtocol, uniq: str) -> bool:
-    from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
-        ConsultaIndisponivelError,
-    )
-
+async def _a_escolha_gravada_e_deste(daemon: DaemonProtocol, uniq: str) -> str | None:
     correr = getattr(daemon, "_run_blocking", None)
-
-    async def _perguntar(pergunta: Any, *args: Any) -> Any:
-        if callable(correr):
-            return await correr(pergunta, *args)
-        return pergunta(*args)
-
+    conectados = recado_do_microfone.mesa_de_agora(daemon) or []
     try:
-        gravada = await _perguntar(
-            _a_escolha_gravada_e_de_outro_controle,
-            uniq,
-            recado_do_microfone.mesa_de_agora(daemon) or [],
-        )
-        if gravada:
-            logger.info("mic_nasce_sem_tomar_o_padrao", uniq=uniq, escolha_gravada=gravada)
-            return False
-        outro = await _perguntar(_microfone_que_ja_e_da_maquina)
-    except ConsultaIndisponivelError as exc:
-        logger.info("mic_nasce_sem_tomar_o_padrao", uniq=uniq, consulta_indisponivel=str(exc))
-        return False
-    except Exception:
-        logger.warning("mic_nascimento_pergunta_do_padrao_falhou", uniq=uniq, exc_info=True)
-        return False
-    if outro:
-        logger.info("mic_nasce_sem_tomar_o_padrao", uniq=uniq, microfone_da_maquina=outro)
-        return False
-    return True
+        if callable(correr):
+            gravada = await correr(_a_escolha_gravada_e_deste_controle, uniq, conectados)
+        else:
+            gravada = _a_escolha_gravada_e_deste_controle(uniq, conectados)
+    except Exception as exc:
+        logger.debug("mic_nascimento_escolha_gravada_ilegivel", uniq=uniq, err=str(exc))
+        return None
+    return gravada if isinstance(gravada, str) and gravada else None
 
 
 async def _nascer_no_ar_na_vez(daemon: DaemonProtocol, uniq: str) -> bool:
@@ -1524,23 +1486,18 @@ async def _nascer_no_ar_na_vez(daemon: DaemonProtocol, uniq: str) -> bool:
         dizer_no_ar(uniq, False)
         return False
     no_ar = _no_ar_da_sessao(daemon)
-    if _eleitor(daemon).eleito is None and await _o_nascimento_pode_tomar_o_padrao(
-        daemon, uniq
-    ):
-        metade, ativo = await _metade_do_canal(daemon, uniq, True)
-        logger.info(
-            "mic_nasceu_no_ar",
-            uniq=uniq,
-            padrao_da_maquina=True,
-            feito=metade.feita,
-            ativo=ativo,
-            motivo=metade.motivo,
-        )
-        return bool(metade.feita)
+    eleitor = _eleitor(daemon)
+    adotado = None
+    if eleitor.eleito is None:
+        adotado = await _a_escolha_gravada_e_deste(daemon, uniq)
+        if adotado:
+            eleitor.eleito = uniq
+            eleitor.fonte_do_eleito = adotado
     dizer_no_ar(uniq, True)
     if not no_ar.esta(uniq):
         no_ar.entrou(uniq)
-    logger.info("mic_nasceu_no_ar", uniq=uniq, padrao_da_maquina=False, feito=True)
+    logger.info("mic_nasceu_no_ar", uniq=uniq, padrao_da_maquina=False, adotado=bool(adotado),
+                feito=True)
     return True
 
 
