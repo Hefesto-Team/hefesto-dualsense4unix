@@ -549,12 +549,12 @@ class SourceVirtualPipeWire:
         return self.iniciar()
 
     def parar(self) -> None:
+        if self._module_id is not None:
+            self._module_id = _descarregar_ou_deixar(self.runner, self.nome, self._module_id)
         if self._fd is not None:
             with contextlib.suppress(OSError):
                 os.close(self._fd)
             self._fd = None
-        if self._module_id is not None:
-            self._module_id = _descarregar_ou_deixar(self.runner, self.nome, self._module_id)
         if self._fifo is not None:
             with contextlib.suppress(OSError):
                 os.unlink(self._fifo)
