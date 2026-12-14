@@ -3707,8 +3707,7 @@ class Daemon:
                 if self._mouse_device is not None and emu_active:
                     with passos.isolado("mouse"):
                         self._dispatch_mouse_emulation(state, emu_buttons)
-                        primario = _o_primario_da_demora(self)
-                        _dizer_as_demoras(lambda c, primario=primario: c == primario)
+                        _dizer_as_demoras(_o_primario_da_demora(self).__eq__)
                 else:
                     from hefesto_dualsense4unix.daemon.subsystems.mouse import (
                         discard_touchpad_motion,
