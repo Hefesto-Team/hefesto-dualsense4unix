@@ -3196,7 +3196,7 @@ class Porta:
         if aceso is not None and not isinstance(aceso, bool):
             raise RecusaError(CODE_INVALID_PARAMS,
                               "luz_do_mic.set pede aceso true, false ou null.")
-        devolver = {"uniq": uniq, "aceso": None}
+        devolver = {"uniq": uniq, "aceso": None, "de_fora": True}
         veredito = fonte.pedir(
             origem, "luz_do_mic", uniq, {"centro": 0.0 if aceso is None else 1.0}, agora,
             ate_s=_prazo_do_pedido(params, "luz_do_mic.set"),
@@ -3207,7 +3207,7 @@ class Porta:
         if veredito.coberto:
             return {"status": "coberto", "vence": veredito.vence}
         await self._levar("luz_do_mic.set", "mic.led.set",
-                          devolver if aceso is None else {"uniq": uniq, "aceso": aceso})
+                          {**devolver, "aceso": aceso})
         return {"status": "ok"}
 
     def _luzes_do_numero(self, uniq: str) -> list[bool]:
