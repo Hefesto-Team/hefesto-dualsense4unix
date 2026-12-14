@@ -148,8 +148,9 @@ A chave é o endereço do controle, com ou sem os dois-pontos
 (`AA:BB:CC:00:00:02` vira `aabbcc000002`). O que não estiver ali vem do perfil,
 campo a campo. Aceita `leds`, `triggers`, `rumble`, `speaker`, `mic`,
 `sensores`, `movimento`, `ativacao` e `analogicos`. O `rumble` daqui aceita `policy` (sem
-`auto`), `custom_mult`, `motor_forte_pct`, `motor_fraco_pct`, `haptica`, `efeito_haptico` e
-`efeito_imersao`. O modo não é por controle: é um só, o `mode` do perfil, e vale para todos
+`auto`), `custom_mult`, `motor_forte_pct`, `motor_fraco_pct`, `haptica`, `efeito_haptico`,
+`efeito_imersao` e `vibra_com` (`efeitos_e_musica`, o padrão, ou `so_efeitos`: a música do jogo sai do
+Som no corpo daquele controle). O modo não é por controle: é um só, o `mode` do perfil, e vale para todos
 os controles. Um perfil antigo que traz a chave `mascara` num controle carrega, e a máscara passa a
 valer como o modo de todos os controles. O perfil antigo que traz a seção `meus_toques`, no perfil ou
 num controle, carrega sem a seção: a função saiu do produto e a chave não volta ao arquivo.

@@ -3403,7 +3403,11 @@ class IpcHandlersMixin:
         from hefesto_dualsense4unix.profiles.formas_de_haptica import (
             ESCOLHAS as FORMAS_DE_HAPTICA,
         )
-        from hefesto_dualsense4unix.profiles.formas_de_haptica import escolha_que_vale
+        from hefesto_dualsense4unix.profiles.formas_de_haptica import (
+            VIBRA_COM,
+            VIBRA_COM_TUDO,
+            escolha_que_vale,
+        )
         from hefesto_dualsense4unix.profiles.manager import sob_a_trava_do_perfil
         from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
             chave_no_perfil,
@@ -3437,6 +3441,7 @@ class IpcHandlersMixin:
         for campo, vocabulario in (
             ("efeito_haptico", FORMAS_DE_HAPTICA),
             ("efeito_imersao", ESCOLHAS_DE_IMERSAO),
+            ("vibra_com", VIBRA_COM),
         ):
             if campo not in params:
                 continue
@@ -3449,8 +3454,8 @@ class IpcHandlersMixin:
         if not pedidos and not escolhas:
             raise ValueError(
                 "rumble.motores.set exige ao menos um de 'forte_pct', 'fraco_pct', "
-                "'haptica_pct', 'efeito_haptico' ou 'efeito_imersao' — campo omitido NÃO mexe "
-                "naquela barra"
+                "'haptica_pct', 'efeito_haptico', 'efeito_imersao' ou 'vibra_com' — campo omitido "
+                "NÃO mexe naquela barra"
             )
         uniq = params.get("uniq")
         if uniq is not None and not isinstance(uniq, str):
@@ -3502,7 +3507,10 @@ class IpcHandlersMixin:
                 else:
                     campos[campo] = valor
             for campo, escolha in escolhas.items():
-                campos[campo] = escolha
+                if campo == "vibra_com" and escolha == VIBRA_COM_TUDO:
+                    campos.pop(campo, None)
+                else:
+                    campos[campo] = escolha
             novo = ControllerRumbleOverride.model_validate(campos) if campos else None
             visto["novo"] = novo
             antes_campos = (
@@ -3529,6 +3537,7 @@ class IpcHandlersMixin:
                 ("efeito_imersao", ESCOLHAS_DE_IMERSAO),
             )
         }
+        efeitos["vibra_com"] = getattr(visto.get("novo"), "vibra_com", None) or VIBRA_COM_TUDO
         if not visto.get("gravado"):
             logger.info("rumble_motores_sem_mudanca", uniq=chave, perfil=nome, onde=onde)
             return {

@@ -359,6 +359,10 @@ def padroes_do_perfil(perfil: Any) -> dict[str, str]:
     return _escolhas_do_campo(perfil, "efeito_imersao", padroes_de_vibracao.escolha_valida)
 
 
+def vibra_com_do_perfil(perfil: Any) -> dict[str, str]:
+    return _escolhas_do_campo(perfil, "vibra_com", formas_de_haptica.vibra_com_valido)
+
+
 def receita_do_perfil(perfil: Any) -> Receita:
     if perfil is None:
         return DESLIGADA
@@ -480,6 +484,7 @@ class TatoVivo:
         self.momentos: MapaDosMomentos = SEM_MOMENTOS
         self.escolhas: dict[str, str] = {}
         self.escolhas_de_imersao: dict[str, str] = {}
+        self.vibra_com: dict[str, str] = {}
         self.vibra_o_gatilho: VibracaoDoGatilho = SEM_VIBRACAO
         self.armas_do_gatilho: ArmasDoGatilho = SEM_ARMAS
         self.steam_input: frozenset[int] = frozenset()
@@ -2794,6 +2799,18 @@ def escolhas_de_imersao_ativas(daemon: Any) -> dict[str, str]:
         return {}
 
 
+def vibra_com_ativa(daemon: Any) -> dict[str, str]:
+    nome = _nome_do_perfil_ativo(daemon)
+    lida = _VISTA_LIDA
+    if lida is None or lida[0] != nome:
+        return {}
+    try:
+        return vibra_com_do_perfil(lida[1])
+    except Exception:
+        logger.debug("tato_vivo_vibra_com_ilegivel", exc_info=True)
+        return {}
+
+
 def vibracao_do_gatilho_ativa(daemon: Any) -> VibracaoDoGatilho:
     nome = _nome_do_perfil_ativo(daemon)
     lida = _VISTA_LIDA
@@ -4334,6 +4351,16 @@ def motor_do(daemon: Any) -> TatoVivo | None:
     return motor if isinstance(motor, TatoVivo) else None
 
 
+def _tirar_tudo(fila: deque[Any]) -> list[Any]:
+    tirados = []
+    while fila:
+        try:
+            tirados.append(fila.popleft())
+        except IndexError:
+            break
+    return tirados
+
+
 class Passo:
     def __init__(self, daemon: Any, motor: TatoVivo) -> None:
         self.daemon = daemon
@@ -4349,6 +4376,8 @@ class Passo:
         self._aberta_em: dict[str, float | None] = {}
         self._filtro_do_corpo = formas_de_haptica.FiltroDoCorpo()
         self._corpo: deque[Any] = deque(maxlen=CORPO_MAX_PEDACOS)
+        self._filtro_so_dos_efeitos: formas_de_haptica.FiltroDoCorpoSoDosEfeitos | None = None
+        self._corpo_so_dos_efeitos: deque[Any] = deque(maxlen=CORPO_MAX_PEDACOS)
         self._tetos_do_corpo: dict[str, formas_de_haptica.TetoDoCorpo] = {}
         self._graos: dict[str, formas_de_haptica.GeradorDoGrao] = {}
         self._motores_de_epoca: dict[str, formas_de_haptica.GeradorDoMotorDeEpoca] = {}
@@ -4417,6 +4446,7 @@ class Passo:
                 if self.receita_vigente.momentos_da_imersao else SEM_MOMENTOS)
             self.motor.escolhas = escolhas_ativas(self.daemon)
             self.motor.escolhas_de_imersao = escolhas_de_imersao_ativas(self.daemon)
+            self.motor.vibra_com = vibra_com_ativa(self.daemon)
             self.motor.vibra_o_gatilho = vibracao_do_gatilho_ativa(self.daemon)
             self.motor.armas_do_gatilho = armas_do_gatilho_ativas(self.daemon)
         return self.receita_vigente
@@ -4442,17 +4472,29 @@ class Passo:
                 or self._ha_corpo_pedido):
             pedaco = self._filtro_do_corpo.processar(pcm)
             self._corpo.append((pedaco, max(map(abs, pedaco), default=0.0) >= SINAL_DO_CORPO))
+            self._so_dos_efeitos(pcm)
+
+    def _so_dos_efeitos(self, pcm: bytes) -> None:
+        if formas_de_haptica.VIBRA_COM_SO_EFEITOS not in self.motor.vibra_com.values():
+            self._filtro_so_dos_efeitos = None
+            self._corpo_so_dos_efeitos.clear()
+            return
+        if self._filtro_so_dos_efeitos is None:
+            self._filtro_so_dos_efeitos = formas_de_haptica.FiltroDoCorpoSoDosEfeitos()
+        pedaco = self._filtro_so_dos_efeitos.processar(pcm)
+        self._corpo_so_dos_efeitos.append(
+            (pedaco, max(map(abs, pedaco), default=0.0) >= SINAL_DO_CORPO))
+
+    def _so_os_efeitos_de(self, uniq: str) -> bool:
+        escolha = self.motor.vibra_com.get(norm_mac(uniq) or "")
+        return escolha == formas_de_haptica.VIBRA_COM_SO_EFEITOS
 
     def _levar_o_corpo(
         self, receita: Receita, uniqs: Sequence[str],
         estado_de: Callable[[str], EstadoDoCanal | None],
     ) -> None:
-        pedacos = []
-        while self._corpo:
-            try:
-                pedacos.append(self._corpo.popleft())
-            except IndexError:
-                break
+        pedacos = _tirar_tudo(self._corpo)
+        dos_efeitos = _tirar_tudo(self._corpo_so_dos_efeitos)
         if not pedacos:
             if not (receita.som_no_corpo_escolhido or self._corpo_discreto):
                 self._tetos_do_corpo = {}
@@ -4481,6 +4523,17 @@ class Passo:
         amostras = array("f")
         for pedaco, _sinal in pedacos:
             amostras.extend(pedaco)
+        so_efeitos = array("f")
+        for pedaco, _sinal in dos_efeitos:
+            so_efeitos.extend(pedaco)
+        so_efeitos.extend(array("f", bytes(4 * max(0, len(amostras) - len(so_efeitos)))))
+        sinal_dos_efeitos = any(sinal for _pedaco, sinal in dos_efeitos)
+
+        def do_controle(uniq: str) -> tuple[Any, bool]:
+            if self._so_os_efeitos_de(uniq):
+                return so_efeitos, sinal_dos_efeitos
+            return amostras, com_sinal
+
         alto_falante = getattr(self.daemon, "_alto_falante_subsystem", None)
         levar = getattr(alto_falante, "tocar_o_corpo", None)
         if not callable(levar):
@@ -4488,14 +4541,11 @@ class Passo:
                 self._recusar(uniq, RECUSA_SEM_APARELHO)
             return
         fator = fator_da_cena(self.daemon)
-        for uniq in donos:
-            meu = self._sob_o_teto(uniq, amostras, fator)
-            self._cair_pelo_motor(uniq, meu, self._entregar(
-                levar, uniq, meu, com_sinal, FONTE_DO_SOM_NO_CORPO), com_sinal)
-        for uniq, forca in parciais.items():
-            parte = self._sob_o_teto(uniq, amostras, fator * forca)
+        for uniq, forca in (*((u, 1.0) for u in donos), *parciais.items()):
+            dele, sinal = do_controle(uniq)
+            parte = self._sob_o_teto(uniq, dele, fator * forca)
             self._cair_pelo_motor(uniq, parte, self._entregar(
-                levar, uniq, parte, com_sinal, FONTE_DO_SOM_NO_CORPO), com_sinal)
+                levar, uniq, parte, sinal, FONTE_DO_SOM_NO_CORPO), sinal)
 
     def _o_que_cala_o_corpo(self, uniq: str, estado: EstadoDoCanal) -> str | None:
         if self.motor.o_jogo_manda_a_haptica(uniq) and not _o_modo_cala_o_motor(estado):
