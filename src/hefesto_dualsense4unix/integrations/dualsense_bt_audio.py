@@ -295,7 +295,6 @@ _ESPERA_PELA_FIFO_S = 3.0
 
 _ESPERA_PELO_FIM_DO_FILHO_S = 2.0
 
-_RAIZ_DO_PROC = Path("/proc")
 
 PRIORIDADE_SESSAO_DA_PONTE = 1500
 
@@ -528,7 +527,9 @@ def _do_hefesto(pid: str, raiz: Path) -> bool:
 
 
 def filhos_orfaos(conf: str, *, raiz: Path | None = None) -> list[int]:
-    raiz = raiz or _RAIZ_DO_PROC
+    from hefesto_dualsense4unix.integrations.steam_launch_options import _raiz_dos_processos
+
+    raiz = raiz or Path(_raiz_dos_processos())
     achados: list[int] = []
     try:
         entradas = [e.name for e in raiz.iterdir() if e.name.isdigit()]
