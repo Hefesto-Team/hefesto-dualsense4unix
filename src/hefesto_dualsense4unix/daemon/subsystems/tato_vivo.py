@@ -4378,6 +4378,7 @@ class Passo:
         self._corpo: deque[Any] = deque(maxlen=CORPO_MAX_PEDACOS)
         self._filtro_so_dos_efeitos: formas_de_haptica.FiltroDoCorpoSoDosEfeitos | None = None
         self._corpo_so_dos_efeitos: deque[Any] = deque(maxlen=CORPO_MAX_PEDACOS)
+        self._efeitos_pedidos = False
         self._tetos_do_corpo: dict[str, formas_de_haptica.TetoDoCorpo] = {}
         self._graos: dict[str, formas_de_haptica.GeradorDoGrao] = {}
         self._motores_de_epoca: dict[str, formas_de_haptica.GeradorDoMotorDeEpoca] = {}
@@ -4475,7 +4476,7 @@ class Passo:
             self._so_dos_efeitos(pcm)
 
     def _so_dos_efeitos(self, pcm: bytes) -> None:
-        if formas_de_haptica.VIBRA_COM_SO_EFEITOS not in self.motor.vibra_com.values():
+        if not self._efeitos_pedidos:
             self._filtro_so_dos_efeitos = None
             self._corpo_so_dos_efeitos.clear()
             return
@@ -4517,16 +4518,17 @@ class Passo:
         for uniq, forca in self._corpo_pedido(uniqs, estado_de, donos).items():
             parciais[uniq] = max(forca, parciais.get(uniq, 0.0))
         tocam = {*donos, *parciais}
+        self._efeitos_pedidos = any(self._so_os_efeitos_de(u) for u in tocam)
         self._tetos_do_corpo = {u: t for u, t in self._tetos_do_corpo.items() if u in tocam}
         if not donos and not parciais:
             return
         amostras = array("f")
         for pedaco, _sinal in pedacos:
             amostras.extend(pedaco)
-        so_efeitos = array("f")
+        filtradas = sum(len(pedaco) for pedaco, _sinal in dos_efeitos)
+        so_efeitos = array("f", bytes(4 * max(0, len(amostras) - filtradas)))
         for pedaco, _sinal in dos_efeitos:
             so_efeitos.extend(pedaco)
-        so_efeitos.extend(array("f", bytes(4 * max(0, len(amostras) - len(so_efeitos)))))
         sinal_dos_efeitos = any(sinal for _pedaco, sinal in dos_efeitos)
 
         def do_controle(uniq: str) -> tuple[Any, bool]:

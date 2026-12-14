@@ -87,13 +87,16 @@ class _Pad:
         self.visto_ha_s: dict[str, float] = {}
 
 
-def _mesa(monkeypatch: pytest.MonkeyPatch, vibra_com: dict[str, str]) -> Any:
+def _mesa(
+    monkeypatch: pytest.MonkeyPatch, vibra_com: dict[str, str],
+    donos: tuple[str, ...] = QUATRO, pedidos: tuple[str, ...] = (),
+) -> Any:
     receita = tv.Receita(som_no_corpo_escolhido=True)
     monkeypatch.setattr(tv, "receita_ativa", lambda _d: receita)
     monkeypatch.setattr(tv, "estilo_ativo", lambda _d: None)
     monkeypatch.setattr(tv, "_controle_na_economia", lambda _u: False)
     monkeypatch.setattr(tv, "escolhas_ativas", lambda _d: {
-        u.replace(":", ""): formas.SOM_NO_CORPO for u in QUATRO})
+        u.replace(":", ""): formas.SOM_NO_CORPO for u in donos})
     monkeypatch.setattr(tv, "vibra_com_ativa", lambda _d: {
         u.replace(":", ""): v for u, v in vibra_com.items()})
     pads = {u: _Pad() for u in QUATRO}
@@ -114,6 +117,8 @@ def _mesa(monkeypatch: pytest.MonkeyPatch, vibra_com: dict[str, str]) -> Any:
     motor.haptica_do_jogo = tv.haptica_do_jogo_do(daemon)
     daemon._tato_vivo = motor
     motor.ouvido = SimpleNamespace(comecar=lambda: None, tirar=lambda: [], ouvindo=True)
+    for uniq in pedidos:
+        motor.de_fora.corpo.pedir("imersao", uniq, tv.PedidoDoCorpo(som_no_corpo=0.6), 10_000)
     passo = tv.Passo(daemon, motor)
     passo(0.0)
     return SimpleNamespace(passo=passo, alto_falante=alto_falante)
@@ -173,6 +178,28 @@ def test_so_efeitos_tira_a_musica_so_de_quem_escolheu_e_a_explosao_segue_inteira
     for so in (QUATRO[0], QUATRO[2]):
         assert _db(explosao, efeitos[so], efeitos[QUATRO[1]]) > -1.0
         assert _db(golpes, efeitos[so], efeitos[QUATRO[1]]) > -1.0
+
+
+def test_o_corpo_pedido_pela_extensao_segue_a_escolha_de_cada_controle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    escolha = {QUATRO[3]: formas.VIBRA_COM_SO_EFEITOS}
+    musica = _tocar(_mesa(monkeypatch, escolha, donos=QUATRO[:2], pedidos=QUATRO[2:]),
+                    _cena("musica"))
+    assert sorted(musica) == sorted(QUATRO)
+    assert _rms(musica[QUATRO[3]]) < 0.1 * _rms(musica[QUATRO[2]])
+    assert _rms(musica[QUATRO[2]]) == pytest.approx(0.6 * _rms(musica[QUATRO[1]]), rel=1e-3)
+
+
+def test_a_escolha_de_quem_nao_toca_nao_liga_o_separador(monkeypatch: pytest.MonkeyPatch) -> None:
+    fora = "aa:bb:cc:00:00:09"
+    pcm = _cena("musica")[: int(TAXA * 1.0) * 4]
+    mesa = _mesa(monkeypatch, {fora: formas.VIBRA_COM_SO_EFEITOS})
+    recebido = _tocar(mesa, pcm)
+    esperado = hashlib.md5(_o_caminho_de_antes(pcm)).hexdigest()
+    assert mesa.passo._filtro_so_dos_efeitos is None
+    for uniq in QUATRO:
+        assert hashlib.md5(recebido[uniq].astype(np.float32).tobytes()).hexdigest() == esperado
 
 
 def test_o_perfil_guarda_a_escolha_por_controle() -> None:
