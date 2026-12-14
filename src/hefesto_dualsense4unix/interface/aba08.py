@@ -2779,7 +2779,7 @@ CSS += CSS_DA_SECAO_DO_RADIO
 MIOLO = f'''{TABELA_DAS_CORES}
 
     <div class="quadro">
-      <input class="abre" type="radio" name="cx8-secao" id="cx8-2" checked>
+      <input class="abre" type="checkbox" id="cx8-2" checked>
       <div class="quadro-topo">
         <label class="quadro-titulo" for="cx8-2" data-dica="Dicas em cima, um cartão por controle embaixo">Gestão de controles</label>
       </div>
@@ -2812,7 +2812,7 @@ MIOLO = f'''{TABELA_DAS_CORES}
     </div>
 
     <div class="quadro radio" id="rd-secao">
-      <input class="abre" type="radio" name="cx8-secao" id="cx8-3">
+      <input class="abre" type="checkbox" id="cx8-3" checked>
       <div class="quadro-topo cab">
         <label class="quadro-titulo" for="cx8-3">Rádio e adaptadores</label>
         <div class="direita">
@@ -2939,12 +2939,11 @@ if __name__ == "__main__":
 
     _ABRE = re.findall(r'<input class="abre" type="(\w+)"(?: name="([^"]*)")?', _HTML)
     _exigir(len(_ABRE) == 2, f"não são 2 seções que expandem, e sim {len(_ABRE)}")
-    _exigir(all(t == "radio" for t, _ in _ABRE),
-            "uma seção voltou a ser `checkbox` — duas abertas ao mesmo tempo é o que "
-            "a ordem mandou desfazer: abrir uma expansão minimiza a outra")
-    _exigir(len({n for _, n in _ABRE}) == 1 and _ABRE[0][1],
-            "os rádios das seções não dividem o mesmo `name` — sem isso o navegador "
-            "não tem como fechar a outra")
+    _exigir(all(t == "checkbox" and not n for t, n in _ABRE),
+            "as seções voltaram a se excluir: desde a escolha de 14/12/2026 a Gestão de "
+            "controles e o Rádio e adaptadores abrem e fecham cada uma pela própria seta")
+    _exigir(len(re.findall(r'<input class="abre" type="checkbox" id="cx8-[23]" checked>', _HTML)) == 2,
+            "uma das duas seções não nasce aberta (escolha de 14/12/2026)")
 
     _DICAS = _HTML.count('data-campo="dicas" data-hef-alvo="html"')
     _exigir(_DICAS == 1,
@@ -3090,7 +3089,7 @@ if __name__ == "__main__":
                          + "\n  ".join(f"- {f}" for f in _falhas))
 
     print(f"08-conexoes: OK, {n} divs · 5 telas novas "
-          f"(1 do desenho + {3} da cerimônia + o Mapear) · 2 seções exclusivas · "
+          f"(1 do desenho + {3} da cerimônia + o Mapear) · 2 seções abertas · "
           f"{len(CONECTADOS)} na mesa + {len(_FORA)} desconectado(s)")
     shutil.copyfile(_prova / "08-conexoes.html", _real / "08-conexoes.html")
     shutil.rmtree(_prova)
