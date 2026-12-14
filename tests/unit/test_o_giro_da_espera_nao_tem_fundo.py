@@ -10,9 +10,9 @@ from tests.conftest import exigir_gi_real
 
 exigir_gi_real("importa `interface.janela`, que carrega o GTK")
 
-from gi.repository import Gtk
-
 from hefesto_dualsense4unix.interface import janela as jn
+
+from gi.repository import Gtk  # isort: skip
 
 CENARIO = (200, 40, 120)
 LARGURA, ALTURA = 400, 300
