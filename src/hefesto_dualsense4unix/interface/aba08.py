@@ -1016,7 +1016,7 @@ def _letra_sem_cinza(declaracoes: str) -> str:
 
 def _css_do_radio() -> str:
     corpo = re.search(r"<style>(.*?)</style>", _DESENHO_DO_RADIO_TXT, re.S).group(1)
-    corpo = re.sub(r"/\*.*?\*/", "", corpo, flags=re.S)
+    corpo = re.sub(r"/\*.*?\*/", "", corpo, flags=re.S).replace("var(--red)", "var(--orange)")
     for velho, novo in _CLASSES_RENOMEADAS.items():
         corpo = re.sub(rf"\.{velho}\b", f".{novo}", corpo)
     nomes = re.findall(r"@keyframes\s+([\w-]+)", corpo)
@@ -1200,7 +1200,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-grupo b{font-weight:600;color:var(--cor-do-grupo,var(--fg))}
   .radio .ar-grupo .glifo-do-grupo{color:var(--cor-do-grupo,var(--texto-suave));font-size:14px}
   .radio .ar-linha{display:grid;align-items:center;column-gap:12px;
-                   grid-template-columns:30px minmax(0,1fr) 12px}
+                   grid-template-columns:30px minmax(0,1fr) auto}
   .radio .ar-do{display:flex;flex-direction:column;gap:7px}
   .radio .ar-duas{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;
                   column-gap:32px;row-gap:7px}
@@ -1252,7 +1252,13 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
     @keyframes ar-surge{from{opacity:0}}
     @keyframes ar-respira{to{opacity:calc(1 - var(--respira,0))}}
   }
-  .radio .ar-estado{display:flex;align-items:center;justify-content:center;width:12px}
+  .radio .ar-estado{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:12px}
+  .radio .ar-ponte{display:inline-flex;align-items:center;gap:2px;cursor:help}
+  .radio .ar-ponte i{display:inline-flex;font-size:12px;font-style:normal}
+  .radio .ar-ponte svg{width:13px;height:13px}
+  .radio .ar-ponte i:first-child{color:var(--c-som)}
+  .radio .ar-ponte i:last-child{color:var(--c-haptica)}
+  .radio .ar-ponte[data-ponte="aguarda"] i{opacity:.45}
   .radio .ar-selo{display:inline-block;box-sizing:border-box;width:10px;height:10px;padding:0;
                   border-radius:50%;border:0;background:var(--orange);box-shadow:0 0 0 3px rgba(255,184,108,.2)}
   .radio .ar-selo.sofrendo{background:var(--orange);box-shadow:0 0 0 3px rgba(255,184,108,.2)}
@@ -1411,6 +1417,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .lotacao .vagas > i{flex:1;height:10px;border-radius:3px}
   .radio .lotacao .vagas > i.livre{border:1px dashed var(--texto-suave);opacity:.6}
   .radio .lotacao .vagas > i.cheia{background:var(--p)}
+  .radio .lotacao .vagas > i.aguarda{border:1.5px dashed var(--p);opacity:.8}
   .radio .lotacao .vagas > i.alem{box-shadow:0 0 0 1.5px var(--orange)}
   .radio .lotacao .vagas > .teto{width:2px;height:18px;border-radius:1px;margin:0 2px;
                                  background:var(--orange)}
@@ -1439,9 +1446,10 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
                      color:var(--texto-suave);opacity:.42}
   .radio .coluna.off .hz{color:var(--texto-suave)}
   .radio .coluna.alem{border-color:var(--orange)}
+  .radio .coluna.off.aguarda{opacity:.7;border-color:color-mix(in srgb,var(--k) 55%,transparent);color:var(--k)}
   .radio .coluna.entrada[data-nivel="liso"] .hz{color:var(--green)}
-  .radio .coluna.entrada[data-nivel="engasga"]{border-color:var(--red)}
-  .radio .coluna.entrada[data-nivel="engasga"] .hz{color:var(--red);font-weight:600}
+  .radio .coluna.entrada[data-nivel="engasga"]{border-color:var(--orange)}
+  .radio .coluna.entrada[data-nivel="engasga"] .hz{color:var(--orange);font-weight:600}
   .radio button.coluna{cursor:pointer}
   .radio button.coluna:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
   .radio .features .falta{grid-column:6;font-size:12.5px;color:var(--texto-suave);cursor:help;

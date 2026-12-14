@@ -162,9 +162,15 @@ class _Voz:
         return {UNIQ_1: 98.0}.get(uniq)
 
 
+SEM_PONTE = "o jogo não abriu o som nem a vibração deste controle"
+
+
 class _Som:
     def pontes_de_pe(self) -> dict[str, str]:
         return {"AA:BB:CC:00:00:02": "haptica"}
+
+    def por_que_sem_ponte(self, uniq: str) -> str | None:
+        return SEM_PONTE
 
 
 def _handlers(monkeypatch: object) -> tuple[object, object]:
@@ -214,6 +220,8 @@ async def test_o_state_full_publica_as_quatro_chaves_do_ar_por_controle(
         395.0, None, "haptica")
     assert (cabo["adaptador"], cabo["hz_movimento"], cabo["hz_voz"], cabo["ponte_do_radio"]) == (
         None, 250.0, None, None), "o cabo não tem adaptador, voz nem ponte de rádio"
+    assert (um["ponte_porque"], dois["ponte_porque"], cabo["ponte_porque"]) == (
+        SEM_PONTE, None, None), "o porquê da ponte só vai do controle de rádio sem ponte"
 
 
 @pytest.mark.asyncio

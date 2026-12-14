@@ -4740,6 +4740,9 @@ class IpcHandlersMixin:
         no_ar_fn = getattr(
             getattr(self.daemon, "_alto_falante_subsystem", None), "haptica_no_ar", None
         ) if saude else None
+        porque_fn = getattr(
+            getattr(self.daemon, "_alto_falante_subsystem", None), "por_que_sem_ponte", None
+        )
         queda = getattr(getattr(getattr(self.daemon, "_tato_vivo", None), "queda", None),
                         "estados", None)
         pelo_motor = {chave(u): e for u, e in queda.items()} if queda else {}
@@ -4760,6 +4763,11 @@ class IpcHandlersMixin:
             entry["hz_voz"] = self._hz_ou_none(hz_voz)
             modo = pontes.get(chave(uniq)) if radio and uniq else None
             entry["ponte_do_radio"] = modo if modo in ("som", "haptica") else None
+            porque: Any = None
+            if radio and uniq and entry["ponte_do_radio"] is None and callable(porque_fn):
+                with contextlib.suppress(Exception):
+                    porque = porque_fn(uniq)
+            entry["ponte_porque"] = porque if isinstance(porque, str) and porque else None
             entry["sinal_dbm"] = (
                 (self._sinal_dos_enlaces or {}).get(chave(uniq)) if radio and uniq else None
             )
