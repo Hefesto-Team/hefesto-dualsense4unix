@@ -658,6 +658,8 @@ class AltoFalanteSubsystem:
         self._passos: Any = None
         self._fonte = fonte_de_controles or controles_na_lista
         self._thread: threading.Thread | None = None
+        self._relogio: Any = time.monotonic
+        self._partida: float | None = None
         self._parar = threading.Event()
         self._porta = threading.Lock()
         self._backend: Any = None
@@ -1857,7 +1859,9 @@ class AltoFalanteSubsystem:
                     )
             if not uniq:
                 continue
-            interface, espera = a_ancora_ou_a_espera(uniq)
+            interface, espera = a_ancora_ou_a_espera(
+                uniq, agora=self._relogio(), partida=self._partida
+            )
             propria = ancora_da_interface(interface)
             if propria is None:
                 if espera:
@@ -2249,6 +2253,7 @@ class AltoFalanteSubsystem:
         self._backend = getattr(ctx, "controller", None)
         if self._thread is not None and self._thread.is_alive():
             return
+        self._partida = self._relogio()
         self._instalar_o_numerador()
         self._store = getattr(ctx, "store", None)
         self._gerenciador = self._gerenciador_injetado or GerenciadorDeNosDeSom(
