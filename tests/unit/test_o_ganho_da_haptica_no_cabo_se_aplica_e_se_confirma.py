@@ -13,6 +13,7 @@ from hefesto_dualsense4unix.integrations.haptica_do_cabo import (
     RotaDoCabo,
     chave_do_aparelho,
 )
+from hefesto_dualsense4unix.profiles.schema import HAPTICA_FATOR_MAX
 from tests.unit import pactl_json_de_mentira as pj
 
 _DONO = "aa:bb:cc:00:00:0b"
@@ -22,8 +23,12 @@ _NORMA = 65536
 _CANAIS = ("front-left", "front-right", "rear-left", "rear-right")
 
 
+def _bruto_do_volume(volume: float) -> int:
+    return 0 if volume <= 0 else round(volume ** (1 / 3) * _NORMA)
+
+
 def _bruto(fator: float) -> int:
-    return 0 if fator <= 0 else round(fator ** (1 / 3) * _NORMA)
+    return _bruto_do_volume(fator / HAPTICA_FATOR_MAX)
 
 
 def _nome_da_midia() -> str:
@@ -67,7 +72,7 @@ class _Servidor:
             if indice not in self.fluxos or not pj.o_pactl_aceita_os_volumes(argv[3:]):
                 return None
             if self.aplica:
-                volume = [_bruto(float(v)) for v in argv[3:]]
+                volume = [_bruto_do_volume(float(v)) for v in argv[3:]]
                 self.fluxos[indice]["volume"] = volume
                 self.guardado[self.fluxos[indice]["nome"]] = volume
             return ""
@@ -102,9 +107,9 @@ def _linhas(
     return [r for r in diario if r["event"] == evento and r["log_level"] == "info"]
 
 
-def test_os_126_por_cento_sao_o_fator_dois() -> None:
-    assert _bruto(2.0) == 82570
-    assert round(_bruto(2.0) * 100 / _NORMA) == 126
+def test_o_fator_dois_sao_os_cem_por_cento() -> None:
+    assert _bruto(2.0) == _NORMA
+    assert round(_bruto(1.5) * 100 / _NORMA) == 91
 
 
 def test_o_laco_que_nasce_depois_recebe_o_ganho_na_passada_seguinte(servidor: _Servidor) -> None:
@@ -117,7 +122,7 @@ def test_o_laco_que_nasce_depois_recebe_o_ganho_na_passada_seguinte(servidor: _S
         assert servidor.motores(indice) == [0, 0], "o fluxo nasce com o volume guardado"
         for _ in range(3):
             cabo.casar({_MARCA: _ROTA}, {_MARCA: 2.0})
-    assert servidor.motores(indice) == [82570, 82570]
+    assert servidor.motores(indice) == [_NORMA, _NORMA]
     assert cabo.leva_os_motores(_MARCA)
     assert len(servidor.escritas) == 1, f"escreveu {len(servidor.escritas)} vezes"
     assert len(_linhas(diario, "haptica_do_cabo_portao")) == 1
@@ -130,10 +135,10 @@ def test_o_stream_restore_que_chega_depois_nao_decide_o_ganho(servidor: _Servido
     cabo = HapticaDoCabo(_Lacos())
     cabo.casar({_MARCA: _ROTA}, {_MARCA: 2.0})
     cabo.casar({_MARCA: _ROTA}, {_MARCA: 2.0})
-    assert servidor.motores(indice) == [82570, 82570]
+    assert servidor.motores(indice) == [_NORMA, _NORMA]
     servidor.restaura(indice, [_NORMA, _NORMA, 0, 0])
     cabo.casar({_MARCA: _ROTA}, {_MARCA: 2.0})
-    assert servidor.motores(indice) == [82570, 82570], "a restauração velha ficou no fluxo"
+    assert servidor.motores(indice) == [_NORMA, _NORMA], "a restauração velha ficou no fluxo"
 
 
 def test_o_pactl_que_responde_sem_aplicar_nao_confirma(servidor: _Servidor) -> None:

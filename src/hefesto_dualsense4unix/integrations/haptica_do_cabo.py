@@ -10,6 +10,7 @@ from hefesto_dualsense4unix.integrations.audio_ks_dualsense import (
 )
 from hefesto_dualsense4unix.integrations.laco_de_audio import Lacos
 from hefesto_dualsense4unix.integrations.porta_do_som import lista_do_json
+from hefesto_dualsense4unix.profiles.schema import HAPTICA_FATOR_MAX
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -28,12 +29,16 @@ FOLGA_DO_VOLUME = 64
 _LACOS = Lacos(FAMILIA_DO_LACO_DO_CABO)
 
 
+def _no_limite(volume: float) -> float:
+    return min(max(float(volume), 0.0), 1.0)
+
+
 def volume_dos_motores(ganho: float) -> str:
-    return f"{max(float(ganho), 0.0):.4f}"
+    return f"{_no_limite(float(ganho) / HAPTICA_FATOR_MAX):.4f}"
 
 
 def bruto_do_fator(fator: float) -> int:
-    return 0 if fator <= 0 else round(float(fator) ** (1 / 3) * VOLUME_NORMAL)
+    return 0 if fator <= 0 else round(_no_limite(fator) ** (1 / 3) * VOLUME_NORMAL)
 
 
 def os_motores_estao_em(lidos: tuple[int, ...] | None, motores: str) -> bool:
