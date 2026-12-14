@@ -806,12 +806,7 @@ async def test_o_clique_da_tela_derruba_o_pedido_do_jogo(
         await _ate(lambda: kernel.luzes_de(P1)[-1] == luz.ACESA)
 
 
-@pytest.mark.parametrize("transporte", ["usb", "bt"])
-async def test_a_luz_que_a_extensao_pede_fica_ate_ela_soltar_e_volta_ao_que_o_servico_mostra(
-    transporte: str,
-) -> None:
-    aparelho = _Aparelho((P1, P2), transportes=("usb", transporte))
-    daemon = _DaemonDoJogo(aparelho)
+def _a_extensao_no_p2(daemon: Any, aparelho: Any) -> Callable[[bool | None], Any]:
     ipc = SimpleNamespace(controller=aparelho, daemon=daemon)
 
     async def pedir(aceso: bool | None) -> dict[str, Any]:
@@ -819,28 +814,129 @@ async def test_a_luz_que_a_extensao_pede_fica_ate_ela_soltar_e_volta_ao_que_o_se
         resposta: dict[str, Any] = await IpcServer._handle_mic_led_set(ipc, pedido)  # type: ignore[arg-type]
         return resposta
 
+    return pedir
+
+
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+async def test_a_luz_que_a_extensao_pede_e_camada_do_laco_e_ao_soltar_volta_o_decidido(
+    transporte: str,
+) -> None:
+    aparelho = _Aparelho((P1, P2), transportes=("usb", transporte))
+    daemon = _DaemonDoJogo(aparelho)
+    pedir = _a_extensao_no_p2(daemon, aparelho)
+
     async with _lacos(daemon):
         await _ate(lambda: aparelho.luzes_de(P2) == [luz.ACESA])
-        assert (await pedir(False))["status"] == "ok"
-        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.APAGADA)
-        assert aparelho.common(P2)[_BYTE_LUZ] == luz.APAGADA
-        await pedir(True)
-        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.ACESA)
         aparelho.set_microphone_mute(True, uniq=P2)
-        await _ate(lambda: luz.estado_da_luz_do_mic(P2) == luz.APAGADA)
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.APAGADA)
+        escritas = len(aparelho.luzes_de(P2))
+        assert (await pedir(True))["status"] == "ok"
+        assert luz.luz_do_mic_de_fora(P2) == luz.ACESA
+        assert len(aparelho.luzes_de(P2)) == escritas, (
+            "o pedido da extensão escreveu direto no controle, por fora do laço da luz"
+        )
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.ACESA)
+        assert aparelho.common(P2)[_BYTE_LUZ] == luz.ACESA
+        daemon.bus.publish(EventTopic.BATTERY_CHANGE, {"uniq": P2})
         await asyncio.sleep(0.05)
+        assert luz.estado_da_luz_do_mic(P2) == luz.APAGADA
         assert aparelho.luzes_de(P2)[-1] == luz.ACESA, (
             f"no {transporte}, o serviço pisou a luz que a extensão segurava"
         )
         await pedir(None)
         await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.APAGADA)
-        assert aparelho.handles[P2]._mic_led_desejado == luz.APAGADA, (
-            "ao soltar, a luz não voltou ao que o serviço mostra"
+        assert None not in aparelho.luzes_de(P2), (
+            "ao soltar, a luz foi devolvida ao controle em vez de o laço repintar o decidido"
         )
+        assert aparelho.handles[P2]._mic_led_desejado == luz.APAGADA
         assert luz.luz_do_mic_de_fora(P2) is None
         assert aparelho.luzes_de(P1) == [luz.ACESA], (
             f"o pedido da extensão ao P2 chegou ao P1: {aparelho.luzes_de(P1)}"
         )
+
+
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+async def test_a_extensao_nao_apaga_a_luz_com_o_microfone_aberto(transporte: str) -> None:
+    aparelho = _Aparelho((P1, P2), transportes=("usb", transporte))
+    daemon = _DaemonDoJogo(aparelho)
+    pedir = _a_extensao_no_p2(daemon, aparelho)
+
+    async with _lacos(daemon):
+        await _ate(lambda: aparelho.luzes_de(P2) == [luz.ACESA])
+        assert (await pedir(False))["status"] == luz.RECUSA_DO_MICROFONE_ABERTO
+        assert luz.luz_do_mic_de_fora(P2) is None
+        await asyncio.sleep(0.05)
+        assert aparelho.luzes_de(P2) == [luz.ACESA], (
+            f"no {transporte}, a extensão apagou a luz com o microfone aberto"
+        )
+
+        aparelho.set_microphone_mute(True, uniq=P2)
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.APAGADA)
+        assert (await pedir(True))["status"] == "ok"
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.ACESA)
+        assert (await pedir(False))["status"] == "ok", "com o microfone mudo, apagar vale"
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.APAGADA)
+        assert luz.luz_do_mic_de_fora(P2) == luz.APAGADA
+
+        aparelho.set_microphone_mute(False, uniq=P2)
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.ACESA)
+        assert luz.luz_do_mic_de_fora(P2) is None, (
+            "o microfone abriu e o «apagada» da extensão seguiu de pé no laço"
+        )
+        assert aparelho.luzes_de(P1) == [luz.ACESA]
+
+
+async def test_a_luz_da_extensao_que_vence_o_prazo_volta_ao_decidido_e_a_recusa_diz_o_motivo(
+    tmp_path: Path,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
+    from hefesto_dualsense4unix.mods.porta import CODE_O_JOGO_ESCREVE, Porta, RecusaError
+
+    aparelho = _Aparelho((P1, P2), transportes=("usb", "bt"))
+    daemon = _DaemonDoJogo(aparelho)
+    ipc = SimpleNamespace(controller=aparelho, daemon=daemon)
+    levados: list[dict[str, Any]] = []
+
+    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+        assert metodo == "mic.led.set"
+        levados.append(pedido)
+        return await IpcServer._handle_mic_led_set(ipc, pedido)  # type: ignore[arg-type]
+
+    fonte = tv.FonteDeFora(tv.Teto(), modo_de=lambda _u: tv.MODO_DUALSENSE)
+    porta = Porta(
+        tmp_path / "mods.sock", daemon.bus, escritor=escritor,
+        o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1,
+    )
+    alvo, origem = _com_dois_pontos(P2), tv.PREFIXO_DA_EXTENSAO + "a"
+
+    async with _lacos(daemon):
+        await _ate(lambda: aparelho.luzes_de(P2) == [luz.ACESA])
+        with pytest.raises(RecusaError) as recusa:
+            await porta._acender_a_luz_do_mic(fonte, origem, alvo, {"aceso": False}, 0.0)
+        assert recusa.value.codigo == CODE_O_JOGO_ESCREVE
+        assert "microfone" in recusa.value.frase and recusa.value.dados == {
+            "vence": "microfone", "canal": "luz_do_mic"}
+        assert aparelho.luzes_de(P2) == [luz.ACESA]
+        fonte.andar(10.0)
+        await asyncio.sleep(0.02)
+
+        aparelho.set_microphone_mute(True, uniq=P2)
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.APAGADA)
+        pedido = {"aceso": True, "ate_ms": 600}
+        assert await porta._acender_a_luz_do_mic(fonte, origem, alvo, pedido, 20.0) == {
+            "status": "ok"}
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.ACESA)
+        fonte.andar(20.3)
+        await asyncio.sleep(0.02)
+        assert aparelho.luzes_de(P2)[-1] == luz.ACESA, "a luz caiu antes do prazo"
+        fonte.andar(20.7)
+        await _ate(lambda: aparelho.luzes_de(P2)[-1] == luz.APAGADA)
+        assert levados[-1] == {"uniq": alvo, "aceso": None, "de_fora": True}
+        assert None not in aparelho.luzes_de(P2), (
+            "ao vencer, a luz foi devolvida ao controle em vez de o laço repintar o decidido"
+        )
+        assert luz.luz_do_mic_de_fora(P2) is None
+        assert aparelho.handles[P2]._mic_led_desejado == luz.APAGADA
 
 
 class TestOJogoSolta:

@@ -365,7 +365,8 @@ funcionando — cabe sem escrever uma linha no byte do mudo.
 Sony; o contrato do byte não inverteu, quem decide o argumento é o chamador.
 Com `de_fora: true` (o `luz_do_mic.set` da porta das extensões, 14/12/2026) o pedido não escreve direto: vira posse no
 laço da luz do microfone, que segura o `aceso` naquele controle acima do jogo e do mudo, e com `null` volta a pintar o
-que o serviço mostra.
+que o serviço mostra. Com o microfone aberto, `aceso: false` de fora não entra (`status: "microfone_aberto"`), e o
+`false` que já valia cai quando o microfone abre: a luz acesa é o aviso de que o microfone capta.
 
 Os três estados são os mesmos, com o mesmo cuidado:
 

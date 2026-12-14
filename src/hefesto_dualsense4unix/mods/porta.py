@@ -3206,8 +3206,13 @@ class Porta:
             raise _recusa_do_veredito(veredito, "luz_do_mic", uniq)
         if veredito.coberto:
             return {"status": "coberto", "vence": veredito.vence}
-        await self._levar("luz_do_mic.set", "mic.led.set",
-                          {**devolver, "aceso": aceso})
+        resposta = await self._levar("luz_do_mic.set", "mic.led.set",
+                                     {**devolver, "aceso": aceso})
+        if isinstance(resposta, dict) and resposta.get("status") == "microfone_aberto":
+            raise RecusaError(
+                CODE_O_JOGO_ESCREVE,
+                "o microfone deste controle está aberto: a luz dele não se apaga",
+                {"vence": "microfone", "canal": "luz_do_mic"})
         return {"status": "ok"}
 
     def _luzes_do_numero(self, uniq: str) -> list[bool]:
