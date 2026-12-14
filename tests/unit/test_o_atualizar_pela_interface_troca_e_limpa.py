@@ -236,6 +236,40 @@ def test_a_anterior_vencida_sai_do_cache_e_ainda_volta_pela_rede(
     assert sorted(p.name for p in compat.iterdir()) == [VELHA]
 
 
+def test_a_anterior_vencida_sem_rede_recusa_e_nao_mexe_em_nada(
+        steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    cache, compat = steam["cache"], steam["compat"]
+    _subir_a_nova(steam)
+    registro = pp._ler_registro(cache)
+    pp._gravar_registro(cache, {**registro,
+                                "anterior_em": time.time() - pp.PRAZO_DA_ANTERIOR_S - 60})
+    pp.apagar_as_sobras()
+    assert _tarballs(cache) == [NOVA]
+
+    def sem_rede(url: str, destino: Path) -> None:
+        raise OSError("sem rede")
+
+    monkeypatch.setattr(pp, "baixar_a_release", sem_rede)
+    lista = _so_o_proton()
+    assert at.voltar("proton", lista=lista) == f"{VELHA} não voltou do cache"
+    assert sorted(p.name for p in compat.iterdir()) == [NOVA]
+    mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
+    assert set(mapa.values()) == {NOVA}
+    assert at.anteriores_a_mostrar(lista)["proton"]["anterior"] == "11-7"
+
+
+def test_o_endereco_de_cada_versao_baixada_fica_no_registro(steam: dict[str, Any]) -> None:
+    cache = steam["cache"]
+    _subir_a_nova(steam)
+    registro = pp._ler_registro(cache)
+    assert pp._url_da(NOVA, pp._load_conf(None), registro) == URL_DO_TAR
+    for n in (13, 14, 15):
+        pp._gravar_registro(cache, {"name": f"GE-Proton11-{n}-x86_64",
+                                    "url": f"https://exemplo.invalid/{n}.tar.gz", "sha256": "0" * 64})
+    guardados = pp._ler_registro(cache)["url_de"]
+    assert list(guardados) == [f"GE-Proton11-{n}-x86_64" for n in (13, 14, 15)]
+
+
 def test_a_anterior_sem_endereco_fica_mesmo_vencida(steam: dict[str, Any]) -> None:
     cache = steam["cache"]
     _subir_a_nova(steam)
