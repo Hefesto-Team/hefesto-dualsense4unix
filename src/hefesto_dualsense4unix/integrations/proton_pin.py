@@ -2092,6 +2092,8 @@ def sobras_das_casas_do_heroic(home: Path | None = None, *,
 
 
 GE_ULTIMA_API = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest"
+GE_RELEASES_API = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases?per_page=10"
+MARCAS_DE_NAO_USE = ("do not use", "don't use", "bugged", "broken")
 ULTIMA_DO_GE_BASENAME = "ultima-do-ge.json"
 INTERVALO_DA_CONSULTA_S = 6 * 3600
 PRAZO_DA_CONSULTA_S = 30
@@ -2128,6 +2130,38 @@ def a_ultima_do_ge(release: dict[str, object]) -> tuple[str, str, str] | None:
     return None
 
 
+def marcada_pelo_autor(release: dict[str, object]) -> bool:
+    titulo = str(release.get("name") or "").lower()
+    return bool(release.get("prerelease")) or any(m in titulo for m in MARCAS_DE_NAO_USE)
+
+
+def marcadas_no_registro(registro: dict[str, object]) -> frozenset[str]:
+    lista = registro.get("marcadas_pelo_autor")
+    return frozenset(str(n) for n in lista) if isinstance(lista, list) else frozenset()
+
+
+def _a_mais_nova_sem_marca(ler: Callable[[str], bytes], marcadas: list[str],
+                           ) -> dict[str, object] | None:
+    lista = json.loads(ler(GE_RELEASES_API).decode("utf-8"))
+    for release in lista if isinstance(lista, list) else []:
+        if not isinstance(release, dict):
+            continue
+        dela = a_ultima_do_ge(release)
+        if dela is None:
+            continue
+        if not marcada_pelo_autor(release):
+            return release
+        marcadas.append(dela[0])
+    return None
+
+
+def _anotar_as_marcadas(cache: Path, marcadas: Sequence[str]) -> None:
+    registro = _ler_registro(cache)
+    juntas = list(dict.fromkeys([*marcadas_no_registro(registro), *marcadas]))
+    if set(juntas) != marcadas_no_registro(registro):
+        _gravar_registro(cache, {**registro, "marcadas_pelo_autor": sorted(juntas)[-20:]})
+
+
 def _sobe_sozinha_em(release: dict[str, object]) -> float:
     from hefesto_dualsense4unix.app.actions.atualizador import data_do_github, sobe_sozinha_em
 
@@ -2155,7 +2189,8 @@ def _enderecos(registro: dict[str, object]) -> dict[str, str]:
 
 def _gravar_registro(cache: Path, registro: dict[str, object]) -> None:
     antes = _ler_registro(cache)
-    for chave in ("segurada", "anterior", "anterior_sha256", "anterior_em", "anterior_url"):
+    for chave in ("segurada", "anterior", "anterior_sha256", "anterior_em", "anterior_url",
+                  "marcadas_pelo_autor"):
         if antes.get(chave) and chave not in registro:
             registro = {**registro, chave: antes[chave]}
     enderecos = {**_enderecos(antes), **_enderecos(registro)}
@@ -2215,12 +2250,20 @@ def _baixar_com_a_trava(cache: Path, *, ler: Callable[[str], bytes],
     if (not forcar and nome_antigo and agora() - consultada < INTERVALO_DA_CONSULTA_S
             and (cache / f"{nome_antigo}.tar.gz").is_file()):
         return Atualizacao("em_cache", nome_antigo, "consultada há pouco")
+    marcadas: list[str] = []
     try:
         release = json.loads(ler(GE_ULTIMA_API).decode("utf-8"))
+        if isinstance(release, dict) and marcada_pelo_autor(release):
+            marcadas.extend(a[0] for a in [a_ultima_do_ge(release)] if a)
+            release = _a_mais_nova_sem_marca(ler, marcadas)
         achada = a_ultima_do_ge(release) if isinstance(release, dict) else None
     except Exception as exc:
         return Atualizacao("nao_consultado", nome_antigo, str(exc) or type(exc).__name__)
-    if achada is None:
+    finally:
+        _anotar_as_marcadas(cache, marcadas)
+    if achada is None and marcadas:
+        return Atualizacao("marcada", nome_antigo, f"{marcadas[0]} marcada pelo autor")
+    if achada is None or not isinstance(release, dict):
         return Atualizacao("nao_consultado", nome_antigo, "a release não traz o tarball x86_64")
     nome, url, url_da_soma = achada
     if nome != nome_antigo and not _passou_do_corte(release, corte):
@@ -2276,6 +2319,8 @@ def instalar_a_ultima_do_cache(
         return Atualizacao("sem_candidata")
     if nome == str(registro.get("segurada", "")):
         return Atualizacao("segurada", nome)
+    if nome in marcadas_no_registro(registro):
+        return Atualizacao("marcada", nome, "marcada pelo autor")
     reprovada = reprovada_no_registro(registro)
     if reprovada:
         return Atualizacao("reprovou", nome, reprovada)
@@ -2340,6 +2385,56 @@ def _instalar_sob_a_trava(conf: dict[str, str], registro: dict[str, object], nom
 
 def segurar(cache: Path, nome: str) -> None:
     _gravar_registro(cache, {**_ler_registro(cache), "segurada": nome})
+
+
+def voltar_a_anterior(compat: Path, cache: Path) -> str:
+    registro = _ler_registro(cache)
+    velha, sha = str(registro.get("anterior", "")), str(registro.get("anterior_sha256", ""))
+    if not velha:
+        return "sem versão anterior"
+    barra = _steam_gate()
+    if barra:
+        return _PORQUE_A_STEAM_BARRA.get(barra, barra)
+    with trava_do_compat(compat):
+        conf = _load_conf(None)
+        nova = pino_que_vale(conf, compat)
+        if nova == velha:
+            return "a anterior já é a de agora"
+        if _em_uso(compat / nova):
+            return f"{nova} está em uso agora"
+        if not pinned_proton_installed(velha, compat):
+            if not sha:
+                return f"{velha} não está no cache"
+            url = str(registro.get("anterior_url", ""))
+            ensure_pinned_proton({"name": velha, "url": url, "sha256": sha}, compat_dir=compat,
+                                 cache_dir=cache, downloader=baixar_a_release if url else None)
+            if not pinned_proton_installed(velha, compat):
+                return f"{velha} não voltou do cache"
+        travado = lock_proton_for_all_games(conf=conf, todos=True, pino=velha)
+        if travado.get("status") in ("erro", "recusado"):
+            motivo = str(travado.get("reason") or travado.get("status"))
+            return _PORQUE_A_STEAM_BARRA.get(motivo, motivo)
+        segurar(cache, nova)
+        _gravar_registro(cache, {**_ler_registro(cache), "anterior": ""})
+        shutil.rmtree(compat / nova, ignore_errors=True)
+        apontar_os_lancadores_para_o_pino(conf=conf)
+    return ""
+
+
+def sair_da_marcada(conf: dict[str, str], *, compat_dir: Path, cache_dir: Path) -> Atualizacao:
+    registro = _ler_registro(cache_dir)
+    marcadas = marcadas_no_registro(registro)
+    vale = pino_que_vale(conf, compat_dir)
+    if vale not in marcadas:
+        return Atualizacao("em_dia", vale)
+    velha = str(registro.get("anterior", ""))
+    if not velha or velha in marcadas:
+        return Atualizacao("marcada", vale, "marcada pelo autor e sem anterior para voltar")
+    motivo = voltar_a_anterior(compat_dir, cache_dir)
+    if motivo:
+        return Atualizacao("marcada", vale,
+                           f"marcada pelo autor; a volta a {velha} espera: {motivo}")
+    return Atualizacao("voltou", velha, f"{vale} marcada pelo autor")
 
 
 PRAZO_DA_ANTERIOR_S = 7 * 86400
@@ -2598,6 +2693,8 @@ def _atualizar_o_proton(conf: dict[str, str], args: argparse.Namespace, prefixo:
         _dizer_a_atualizacao(prefixo, baixar_a_ultima_do_ge(cache, forcar=forcar), quieto=quieto)
     _dizer_a_atualizacao(prefixo, instalar_a_ultima_do_cache(conf, compat_dir=compat,
                                                              cache_dir=cache), quieto=quieto)
+    _dizer_a_atualizacao(prefixo, sair_da_marcada(conf, compat_dir=compat, cache_dir=cache),
+                         quieto=quieto)
 
 
 def _jogo_aberto() -> bool:
