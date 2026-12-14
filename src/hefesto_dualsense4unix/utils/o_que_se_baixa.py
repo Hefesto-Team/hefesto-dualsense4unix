@@ -46,7 +46,7 @@ BAIXADOS: tuple[Baixado, ...] = (
         raiz="cache",
         caminho="proton",
         apaga=(_PROTON, "def apagar_as_sobras"),
-        prazo="até sair de uso; fica o em uso, e a anterior por 7 dias",
+        prazo="até sair de uso; fica o em uso, e a anterior sai quando a nova entra",
     ),
     Baixado(
         nome="o Proton extraído",

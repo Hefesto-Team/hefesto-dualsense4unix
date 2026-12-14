@@ -2427,6 +2427,7 @@ def _instalar_sob_a_trava(conf: dict[str, str], registro: dict[str, object], nom
                           steam_barra: Callable[[], str | None] | None) -> Atualizacao:
     from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
+    extraida = conferida = False
     try:
         vale = pino_que_vale(conf, compat_dir)
         if qp.ordem_da_versao(nome) <= qp.ordem_da_versao(vale):
@@ -2446,7 +2447,9 @@ def _instalar_sob_a_trava(conf: dict[str, str], registro: dict[str, object], nom
                                          cache_dir=cache_dir, downloader=None)
         if not pinned_proton_installed(nome, compat_dir):
             return Atualizacao("falhou", nome, resultado.detail)
+        extraida = True
         if pino_que_vale(conf, compat_dir) == nome:
+            conferida = True
             tar_velha = cache_dir / f"{vale}.tar.gz"
             sha_velha = _read_manifest_sha256(vale, compat_dir) or (
                 sha256_of_file(tar_velha) if tar_velha.is_file() else "")
@@ -2462,6 +2465,8 @@ def _instalar_sob_a_trava(conf: dict[str, str], registro: dict[str, object], nom
             "name": nome, "sha256": sha, "contrato": qp.contrato_da_ficha(), "porque": porque}})
         return Atualizacao("reprovou", nome, porque)
     except Exception as exc:
+        if extraida and not conferida:
+            shutil.rmtree(compat_dir / nome, ignore_errors=True)
         return Atualizacao("falhou", nome, str(exc) or type(exc).__name__)
 
 
@@ -2471,27 +2476,42 @@ def segurar(cache: Path, nome: str) -> None:
 
 def voltar_a_anterior(compat: Path, cache: Path) -> str:
     registro = _ler_registro(cache)
-    velha, sha = str(registro.get("anterior", "")), str(registro.get("anterior_sha256", ""))
+    velha = str(registro.get("anterior", ""))
     if not velha:
         return "sem versão anterior"
+    return _voltar_para(velha, str(registro.get("anterior_sha256", "")),
+                        str(registro.get("anterior_url", "")), compat=compat, cache=cache)
+
+
+def _voltar_para(velha: str, sha: str, url: str, *, compat: Path, cache: Path,
+                 conf: dict[str, str] | None = None) -> str:
+    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
+
     barra = _steam_gate()
     if barra:
         return _PORQUE_A_STEAM_BARRA.get(barra, barra)
     with trava_do_compat(compat):
-        conf = _load_conf(None)
+        conf = conf if conf is not None else _load_conf(None)
         nova = pino_que_vale(conf, compat)
         if nova == velha:
             return "a anterior já é a de agora"
         if _em_uso(compat / nova):
             return f"{nova} está em uso agora"
+        extraida = False
         if not pinned_proton_installed(velha, compat):
             if not sha:
                 return f"{velha} não está no cache"
-            url = str(registro.get("anterior_url", ""))
             ensure_pinned_proton({"name": velha, "url": url, "sha256": sha}, compat_dir=compat,
                                  cache_dir=cache, downloader=baixar_a_release if url else None)
             if not pinned_proton_installed(velha, compat):
                 return f"{velha} não voltou do cache"
+            extraida = True
+        falta = qp.reprovada_pela_rodada(velha, qp.recibo_do_repositorio()) or "; ".join(
+            qp.ficha(compat / velha).faltas)
+        if falta:
+            if extraida:
+                shutil.rmtree(compat / velha, ignore_errors=True)
+            return f"{velha} não passa na ficha: {falta}"
         travado = lock_proton_for_all_games(conf=conf, todos=True, pino=velha)
         if travado.get("status") in ("erro", "recusado"):
             motivo = str(travado.get("reason") or travado.get("status"))
@@ -2503,23 +2523,35 @@ def voltar_a_anterior(compat: Path, cache: Path) -> str:
     return ""
 
 
+def _para_onde_sair(registro: dict[str, object], vale: str) -> tuple[str, str, str] | None:
+    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
+
+    fora = {vale, str(registro.get("segurada", "")), *marcadas_no_registro(registro)}
+    candidatas = [
+        (str(registro.get("name", "")), str(registro.get("sha256", "")),
+         str(registro.get("url", "")), bool(reprovada_no_registro(registro))),
+        (str(registro.get("anterior", "")), str(registro.get("anterior_sha256", "")),
+         str(registro.get("anterior_url", "")), False),
+    ]
+    boas = [(nome, sha, url) for nome, sha, url, reprovada in candidatas
+            if nome and sha and nome not in fora and not reprovada]
+    return max(boas, key=lambda c: qp.ordem_da_versao(c[0]), default=None)
+
+
 def sair_da_marcada(conf: dict[str, str], *, compat_dir: Path, cache_dir: Path) -> Atualizacao:
     registro = _ler_registro(cache_dir)
-    marcadas = marcadas_no_registro(registro)
     vale = pino_que_vale(conf, compat_dir)
-    if vale not in marcadas:
+    if vale not in marcadas_no_registro(registro):
         return Atualizacao("em_dia", vale)
-    velha = str(registro.get("anterior", ""))
-    if not velha or velha in marcadas:
-        return Atualizacao("marcada", vale, "marcada pelo autor e sem anterior para voltar")
-    motivo = voltar_a_anterior(compat_dir, cache_dir)
+    alvo = _para_onde_sair(registro, vale)
+    if alvo is None:
+        return Atualizacao("marcada", vale, "marcada pelo autor e sem versão sem marca no cache")
+    velha = alvo[0]
+    motivo = _voltar_para(*alvo, compat=compat_dir, cache=cache_dir, conf=conf)
     if motivo:
         return Atualizacao("marcada", vale,
                            f"marcada pelo autor; a volta a {velha} espera: {motivo}")
     return Atualizacao("voltou", velha, f"{vale} marcada pelo autor")
-
-
-PRAZO_DA_ANTERIOR_S = 7 * 86400
 
 
 def _url_da(nome: str, conf: dict[str, str], registro: dict[str, object]) -> str:
@@ -2528,14 +2560,8 @@ def _url_da(nome: str, conf: dict[str, str], registro: dict[str, object]) -> str
     return _enderecos(registro).get(nome, "")
 
 
-def _anterior_vencida(registro: dict[str, object]) -> bool:
-    if not registro.get("anterior_url") or not registro.get("anterior_sha256"):
-        return False
-    try:
-        desde = float(str(registro.get("anterior_em", 0) or 0))
-    except ValueError:
-        return False
-    return desde > 0 and time.time() - desde > PRAZO_DA_ANTERIOR_S
+def _anterior_volta_pela_rede(registro: dict[str, object]) -> bool:
+    return bool(registro.get("anterior_url") and registro.get("anterior_sha256"))
 
 
 def tarballs_que_sobram(home: Path | None = None) -> list[Path]:
@@ -2549,7 +2575,7 @@ def tarballs_que_sobram(home: Path | None = None) -> list[Path]:
         return []
     registro = _ler_registro(cache)
     ficam = {vale, str(registro.get("name", ""))}
-    if not _anterior_vencida(registro):
+    if not _anterior_volta_pela_rede(registro):
         ficam.add(str(registro.get("anterior", "")))
     try:
         tarballs = sorted(cache.glob("*.tar.gz"))
@@ -2798,6 +2824,7 @@ def _cmd_atualizar(args: argparse.Namespace) -> int:
     if isinstance(conf, int):
         return conf
     _atualizar_o_proton(conf, args, "atualizar", forcar=True)
+    _apagar_e_dizer("atualizar")
     return 0
 
 
