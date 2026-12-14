@@ -7,7 +7,10 @@ FAIXAS="${FAIXAS:-4}"
 
 rodar_um() {
   local lote="$1" rc tmp="${1/lote-/t}"
-  mkdir -p "$tmp"
+  if [ "${#tmp}" -le 20 ]; then mkdir -p "$tmp"; else tmp=$(mktemp -d /tmp/l.XXXXXX) || return 2; fi
+  TMP_DO_LOTE=$tmp
+  trap 'rm -rf --one-file-system "$TMP_DO_LOTE"' EXIT
+  trap 'exit 143' TERM INT
   # shellcheck disable=SC2046
   TMPDIR="$tmp" timeout 600 "$PY" -m pytest -q -p no:cacheprovider $(cat "$lote") > "$lote.log" 2>&1
   rc=$?

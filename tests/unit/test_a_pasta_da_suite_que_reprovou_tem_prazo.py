@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -43,3 +44,30 @@ def test_a_pasta_velha_de_outro_usuario_fica(tmp_path):
     velha = _pasta(tmp_path, "suite-velha2", 30)
     _rodar(tmp_path, "root")
     assert velha.exists()
+
+
+def test_o_lote_em_pasta_comprida_liga_o_socket_e_apaga_o_tmp(tmp_path):
+    marca = tmp_path / "tmp-visto.txt"
+    teste = tmp_path / "test_liga_o_socket.py"
+    teste.write_text(
+        "import os\nimport socket\nfrom pathlib import Path\n\n\n"
+        "def test_liga(tmp_path):\n"
+        f"    Path({str(marca)!r}).write_text(os.environ['TMPDIR'])\n"
+        "    with socket.socket(socket.AF_UNIX) as s:\n"
+        "        s.bind(str(tmp_path / 'hefesto-dualsense4unix.sock'))\n"
+    )
+    funda = tmp_path / ("corridas-" + "x" * 70) / "arquivos"
+    funda.mkdir(parents=True)
+    lote = funda / "4294967295-documentos-lote-3.txt"
+    lote.write_text(f"{teste}\n")
+    feito = subprocess.run(
+        ["bash", str(SCRIPT), "--lote", str(lote)],
+        cwd=RAIZ, env={**os.environ, "HEFESTO_PY": sys.executable},
+        capture_output=True, text=True, timeout=120,
+    )
+    log = Path(f"{lote}.log").read_text()
+    assert feito.returncode == 0, feito.stdout + log
+    visto = marca.read_text()
+    assert len(visto) <= 20, visto
+    assert not Path(visto).exists()
+    assert not (funda / "4294967295-documentos-t3.txt").exists()
