@@ -138,25 +138,40 @@ def _inode(caminho: str) -> int:
 
 
 _MARCA_DO_JOGO = f"{ENV_DO_JOGO}=".encode()
-_LIDOS_POR_PROGRAMA: dict[str, dict[int, tuple[str, bool]]] = {}
+_LIDOS_POR_PROGRAMA: dict[str, dict[int, tuple[str, tuple[str, ...], frozenset[str]]]] = {}
 
 
-def pids_de_jogo(raiz_proc: pathlib.Path | str | None = None) -> set[int]:
-    raiz = raiz_dos_processos() if raiz_proc is None else os.fspath(raiz_proc)
+def _chaves_de_jogo() -> tuple[str, ...]:
+    return tuple(dict.fromkeys((*ASSINATURAS_DE_JOGO, *_declaradas())))
+
+
+def _chaves_no_bruto(bruto: bytes, chaves: Iterable[str]) -> frozenset[str]:
+    cercado = b"\0" + bruto
+    return frozenset(c for c in chaves if b"\0" + c.encode() + b"=" in cercado)
+
+
+def _assinados(raiz: str, nomes: Iterable[str]) -> dict[int, frozenset[str]]:
+    chaves = _chaves_de_jogo()
     antes = _LIDOS_POR_PROGRAMA.get(raiz, {})
-    agora: dict[int, tuple[str, bool]] = {}
-    for nome in _entradas(raiz):
+    agora: dict[int, tuple[str, tuple[str, ...], frozenset[str]]] = {}
+    for nome in nomes:
         if not nome.isdigit():
             continue
         pid = int(nome)
         programa = _alvo_do_link(f"{raiz}/{nome}/exe")
         lido = antes.get(pid)
-        if lido is None or lido[0] != programa:
-            lido = (programa, _MARCA_DO_JOGO in _bruto(f"{raiz}/{nome}/environ"))
+        if lido is None or lido[0] != programa or lido[1] != chaves:
+            lido = (programa, chaves, _chaves_no_bruto(_bruto(f"{raiz}/{nome}/environ"), chaves))
         agora[pid] = lido
     _LIDOS_POR_PROGRAMA.clear()
     _LIDOS_POR_PROGRAMA[raiz] = agora
-    return {pid for pid, (_, jogo) in agora.items() if jogo}
+    return {pid: achadas for pid, (_, _, achadas) in agora.items() if achadas}
+
+
+def pids_de_jogo(raiz_proc: pathlib.Path | str | None = None) -> set[int]:
+    raiz = raiz_dos_processos() if raiz_proc is None else os.fspath(raiz_proc)
+    return {pid for pid, achadas in _assinados(raiz, _entradas(raiz)).items()
+            if ENV_DO_JOGO in achadas}
 
 
 def e_avaliador_do_install_script(cmd: str) -> bool:
@@ -182,7 +197,9 @@ def _assinaturas_em(ambiente: dict[str, bytes]) -> list[str]:
 
 
 def _assinatura_de_jogo(raiz_proc: str, pid: int) -> str | None:
-    return next(iter(_assinaturas_em(_ambiente(raiz_proc, pid))), None)
+    chaves = _chaves_de_jogo()
+    achadas = _chaves_no_bruto(_bruto(os.path.join(raiz_proc, str(pid), "environ")), chaves)
+    return next((c for c in chaves if c in achadas), None)
 
 
 def _usa_o_video(raiz_proc: str, pid: int) -> bool:
@@ -519,7 +536,7 @@ def ha_jogo_aberto(
         if levanta_na_duvida:
             raise
         return True
-    candidatos = {pid for pid in pids if _assinatura_de_jogo(raiz, pid)}
+    candidatos = set(_assinados(raiz, map(str, pids)))
     alvos = nos_dos_pads_virtuais(raiz_sys, raiz_dev)
     if alvos:
         achados, inteira = _MEMORIA.varrer(alvos, raiz) if memoria else _varrer(alvos, raiz, False)
