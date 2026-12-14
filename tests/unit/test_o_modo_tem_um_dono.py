@@ -662,7 +662,9 @@ def test_o_servico_que_volta_da_a_cada_um_o_numero_guardado_no_primeiro_nascimen
         ensaio.inst.read_state()
         for _ in range(2):
             ensaio.coop.sync()
-        assert ensaio.a_tela() == {}, "premissa: o registro ainda não sentou ninguém"
+        assert ensaio.a_tela() == {u: n + 1 for n, u in enumerate(FILA_DO_USUARIO)}, (
+            "a abertura não sentou cada um no número guardado"
+        )
         for _ in range(4):
             ensaio.tique()
 

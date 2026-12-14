@@ -2601,6 +2601,7 @@ class PyDualSenseController(IController):
                     handle._throttle_sec = throttle
                     handle._output_muted = self._output_mute
             self._aplicar_os_pisos_de_escrita_locked()
+        self._dizer_quem_chegou(new_handles)
         novas_bt = 0
         for _key, handle in new_handles:
             with contextlib.suppress(Exception):
@@ -2634,6 +2635,17 @@ class PyDualSenseController(IController):
             self._conhecer_o_firmware(key, handle)
             self._reaplicar_com_as_intensidades(key, handle)
         self.reassert_resolved_outputs()
+
+    def _dizer_quem_chegou(self, new_handles: list[tuple[str, pydualsense]]) -> None:
+        chegou = getattr(self._auto_output_provider, "chegou", None)
+        if not callable(chegou):
+            return
+        for key, handle in new_handles:
+            uniq = self._key_to_uniq(key)
+            if uniq is None or not getattr(handle, "connected", True):
+                continue
+            with contextlib.suppress(Exception):
+                chegou(uniq)
 
     def _esquecer_a_luz_que_o_kernel_perdeu(
         self,

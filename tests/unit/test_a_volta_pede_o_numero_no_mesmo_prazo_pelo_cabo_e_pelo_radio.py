@@ -31,12 +31,13 @@ from tests.unit.apoio_backend_multi_controller import _FakeHandle, _null_evdev
 CHAVES = tuple(f"AA:BB:CC:00:00:0{n}" for n in range(1, 5))
 TRANSPORTE_DOS_OUTROS = ("USB", "BT", "USB", "BT")
 TIQUE_DA_IDENTIDADE_S = 2.0
-PRAZO_S = (
+ESPERA_MAIS_LONGA_S = (
     TIQUE_DA_IDENTIDADE_S
     + conn.RECONNECT_HOTPLUG_POLL_INTERVAL_SEC
     + ATRASO_APOS_A_ULTIMA_CONEXAO_S
     + conn.PASSO_ENQUANTO_O_GATILHO_ESTA_ARMADO_SEC
 )
+PRAZO_S = 0.0
 FASES = ((0.05, 0.05), (0.05, 1.95), (1.95, 0.05), (1.95, 1.95))
 
 
@@ -135,8 +136,24 @@ def relogio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Relogio:
     return relogio
 
 
+def _repetidos(mesa: _Mesa) -> list[int]:
+    numeros = [
+        h.numero_mostrado()
+        for h in mesa.controle._handles.values()
+        if getattr(h, "connected", False)
+    ]
+    acesos = [n for n in numeros if n]
+    return sorted({n for n in acesos if acesos.count(n) > 1})
+
+
 def _quanto_a_volta_leva(
-    relogio: _Relogio, quem: int, saida: str, volta: str, fase_do_tique: float, fase_da_fatia: float
+    relogio: _Relogio,
+    quem: int,
+    saida: str,
+    volta: str,
+    fase_do_tique: float,
+    fase_da_fatia: float,
+    ausencia_s: float = 10.0,
 ) -> float | None:
     relogio.agora = 1000.0
     mesa = _Mesa(relogio)
@@ -155,13 +172,16 @@ def _quanto_a_volta_leva(
     del mesa.fios[chave]
     mesa.volta_do_laco()
     mesa.tique_da_identidade()
-    mesa.esperar(10.0)
+    mesa.esperar(ausencia_s)
 
     mesa.fios[chave] = (b"/ensaio/hidraw9", volta)
     t0 = relogio.agora
     mesa.volta_do_laco()
     proximo_tique, proxima_fatia = t0 + fase_do_tique, t0 + fase_da_fatia
-    while relogio.agora < t0 + 2 * PRAZO_S:
+    while relogio.agora < t0 + 2 * ESPERA_MAIS_LONGA_S:
+        assert not _repetidos(mesa), (
+            f"P{quem + 1} voltou e um número aparece em duas lâmpadas: {_repetidos(mesa)}"
+        )
         handle = mesa.controle._handles[chave]
         if handle.numero_mostrado() == certo:
             return relogio.agora - t0
@@ -197,4 +217,41 @@ def test_a_volta_mostra_o_numero_no_mesmo_prazo_em_todo_transporte(
     )
     assert max(p for p in prazos if p is not None) <= PRAZO_S, (
         f"P{quem + 1} voltou por {volta} e o número passou do prazo de {PRAZO_S} s: {prazos}"
+    )
+
+
+@pytest.mark.parametrize("volta", ["USB", "BT"], ids=["cabo", "radio"])
+def test_a_volta_depois_do_prazo_nunca_repete_o_numero_de_quem_esta_sentado(
+    relogio: _Relogio, volta: str
+) -> None:
+    for quem in range(4):
+        _quanto_a_volta_leva(
+            relogio, quem, volta, volta, 0.05, 0.05,
+            ausencia_s=id_mod.prazo_do_lugar_guardado() + 10.0,
+        )
+
+
+@pytest.mark.parametrize("volta", ["USB", "BT"], ids=["cabo", "radio"])
+def test_quem_volta_na_abertura_nao_solta_o_lugar_guardado_de_outro(
+    relogio: _Relogio, volta: str
+) -> None:
+    mesa = _Mesa(relogio)
+    for i, chave in enumerate(CHAVES):
+        mesa.fios[chave] = (f"/ensaio/hidraw{i}".encode(), TRANSPORTE_DOS_OUTROS[i])
+        mesa.volta_do_laco()
+        mesa.tique_da_identidade()
+        mesa.esperar(10.0)
+    for chave in (CHAVES[1], CHAVES[2]):
+        del mesa.fios[chave]
+    mesa.volta_do_laco()
+    mesa.tique_da_identidade()
+    mesa.esperar(10.0)
+
+    mesa.fios[CHAVES[2]] = (b"/ensaio/hidraw9", volta)
+    mesa.volta_do_laco()
+    mesa.tique_da_identidade()
+
+    guardados = mesa.registro.guardados()
+    assert CHAVES[1].replace(":", "").lower() in guardados, (
+        f"a volta do P3 pela abertura soltou o lugar guardado do P2: {guardados}"
     )
