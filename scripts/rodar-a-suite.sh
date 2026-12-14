@@ -35,6 +35,7 @@ calar_os_portais() {
 
 if [ "$#" -gt 0 ]; then printf '%s\n' "$@"; else find tests -name 'test_*.py'; fi | sort > "$PASTA/todos"
 xargs -d '\n' grep -lE 'WebKit|hefesto_vivo|webview' < "$PASTA/todos" > "$PASTA/janela"
+[ -z "${LISTAR_O_WEBKIT:-}" ] || { cat "$PASTA/janela"; rm -rf --one-file-system "$PASTA"; exit 0; }
 grep -vxFf "$PASTA/janela" "$PASTA/todos" | split -l 25 -d -a 3 - "$PASTA/lote-"
 split -l 1 -d -a 3 "$PASTA/janela" "$PASTA/lote-j"
 calar_os_portais
