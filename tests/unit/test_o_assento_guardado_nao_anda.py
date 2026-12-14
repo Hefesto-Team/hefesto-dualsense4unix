@@ -130,6 +130,25 @@ class Mesa:
         handlers.daemon = SimpleNamespace(identity_registry=self.reg)  # type: ignore[attr-defined]
         return handlers._player_slot_for(uniq)
 
+    def volta_antes_do_tique(self, indice: int) -> None:
+        key = KEYS[indice]
+        self.handles[key].connected = True
+        self.backend._handles[key] = self.handles[key]  # type: ignore[index]
+
+    def cartas(self, leitura: str) -> dict[str, int]:
+        handlers = IpcHandlersMixin.__new__(IpcHandlersMixin)
+        handlers.daemon = SimpleNamespace(identity_registry=self.reg)  # type: ignore[attr-defined]
+        handlers.controller = self.backend  # type: ignore[attr-defined]
+        entradas = [
+            e for e in self.backend.describe_controllers()
+            if e.get("connected") and isinstance(e.get("uniq"), str)
+        ]
+        if leitura == "estado":
+            handlers._enrich_controllers_per_controller(entradas, None, entradas=False)
+        else:
+            handlers._carimbar_o_numero(entradas)
+        return {str(e["uniq"]): e["player_slot"] for e in entradas}
+
     def aparelho(self) -> dict[str, tuple[object, object]]:
         fora: dict[str, tuple[object, object]] = {}
         for key in self.backend._handles:  # type: ignore[attr-defined]
@@ -530,3 +549,27 @@ class TestOJogoNaoPerdeOControleDeQuemFicou:
         assert cartas == {self.VPAD_DO_P1: 2, P3: 3, P4: 4}
         sentados = {0: self.VPAD_DO_P1, 2: P3, 3: P4}
         assert planejar_a_ordem(sentados, cartas) == ([], True)
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("leitura", ["estado", "lista"])
+@pytest.mark.parametrize("voltam", [(0,), (1,), (2,), (3,), (0, 2), (1, 2, 3)],
+                         ids=["p1", "p2", "p3", "p4", "p1-p3", "p2-p3-p4"])
+@pytest.mark.parametrize("transportes", [TRANSPORTE, ("BT", "USB", "USB", "BT")],
+                         ids=["cabo-primeiro", "radio-primeiro"])
+def test_quem_volta_depois_do_prazo_nao_repete_carta_antes_do_tique(
+    voltam: tuple[int, ...], leitura: str, transportes: tuple[str, ...]
+) -> None:
+    mesa = Mesa(transportes)
+    for indice in voltam:
+        mesa.sai(indice)
+    mesa.relogio.passar_o_prazo()
+    mesa.tique()
+    mesa.reg.liberar_as_lampadas()
+    for indice in voltam:
+        mesa.volta_antes_do_tique(indice)
+
+    antes = mesa.cartas(leitura)
+    assert sorted(antes.values()) == [1, 2, 3, 4], f"carta repetida antes do tique: {antes}"
+    mesa.tique()
+    assert mesa.cartas(leitura) == antes, "a carta andou no tique"
