@@ -570,6 +570,26 @@ class TestOPadraoGravadoNoCruPassaAVoz:
         monkeypatch.setattr(el, "_rodar", com_metadata)
         assert el.fonte_gravada_agora() == "fonte-x"
 
+    @pytest.mark.parametrize("quem", range(4))
+    def test_a_escolha_que_o_servidor_ja_apagou_nao_volta_pelo_arquivo(
+            self, filtros: list[_Processo], servidor, monkeypatch, quem: int) -> None:
+        from hefesto_dualsense4unix.integrations import eleicao_de_microfone as el
+
+        uniq = MESA[quem]
+        _abrir(uniq)
+        sv = servidor(_cru(uniq), _cru(uniq), _nas_fontes(uniq))
+        real = sv.rodar
+
+        def sem_escolha(argv: list[str]) -> tuple[int, str]:
+            if argv[0] == "pw-metadata":
+                return 0, 'Found "default" metadata 41'
+            return real(argv)
+
+        monkeypatch.setattr(el, "_rodar", sem_escolha)
+        assert el.fonte_gravada_agora() is None
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == []
+        assert sv.escritas == []
+
     def test_padrao_no_cru_de_outro_controle_nao_vai_para_a_voz_deste(
             self, filtros: list[_Processo], servidor) -> None:
         _abrir(MESA[0])
