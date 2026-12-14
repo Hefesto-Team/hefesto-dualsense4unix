@@ -2348,6 +2348,10 @@ def _baixar_com_a_trava(cache: Path, *, ler: Callable[[str], bytes],
     if achada is None or not isinstance(release, dict):
         return Atualizacao("nao_consultado", nome_antigo, "a release não traz o tarball x86_64")
     nome, url, url_da_soma = achada
+    reprovada = reprovada_no_registro(registro) if nome == nome_antigo else ""
+    if reprovada:
+        _gravar_registro(cache, {**registro, "consultada_em": agora()})
+        return Atualizacao("reprovou", nome, reprovada)
     if nome != nome_antigo and not _passou_do_corte(release, corte):
         return Atualizacao("em_quarentena", nome_antigo, f"{nome} ainda na quarentena")
     if not forcar and nome != nome_antigo:
@@ -2511,6 +2515,11 @@ def _voltar_para(velha: str, sha: str, url: str, *, compat: Path, cache: Path,
         if falta:
             if extraida:
                 shutil.rmtree(compat / velha, ignore_errors=True)
+            registro = _ler_registro(cache)
+            if registro.get("name") == velha and registro.get("sha256") == sha:
+                _gravar_registro(cache, {**registro, "reprovada": {
+                    "name": velha, "sha256": sha, "contrato": qp.contrato_da_ficha(),
+                    "porque": falta}})
             return f"{velha} não passa na ficha: {falta}"
         travado = lock_proton_for_all_games(conf=conf, todos=True, pino=velha)
         if travado.get("status") in ("erro", "recusado"):
@@ -2574,7 +2583,9 @@ def tarballs_que_sobram(home: Path | None = None) -> list[Path]:
     if not pinned_proton_installed(vale, compat):
         return []
     registro = _ler_registro(cache)
-    ficam = {vale, str(registro.get("name", ""))}
+    ficam = {vale}
+    if not reprovada_no_registro(registro):
+        ficam.add(str(registro.get("name", "")))
     if not _anterior_volta_pela_rede(registro):
         ficam.add(str(registro.get("anterior", "")))
     try:
