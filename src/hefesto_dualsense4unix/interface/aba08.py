@@ -392,7 +392,8 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-pe > .btn{box-sizing:border-box;width:100%;min-width:0;height:28px;margin:0;font-size:12px}
   .gc-pe > .gc-diag{padding:0 10px}
   .gc-item{container-type:inline-size}
-  @container (max-width:300px){.gc-diag > span{display:none} .gc-pe > .gc-diag{padding:0 8px}}
+  @container (max-width:300px){.gc-pe > .gc-diag{padding:0 4px;gap:5px}}
+  @container (max-width:245px){.gc-diag > span{display:none}}
   .gc-diag{gap:7px;justify-content:center;text-decoration:none}
   .gc-diag .gi{color:currentColor}
   .gc-item.off .gc-pe{visibility:hidden}
@@ -2021,11 +2022,12 @@ SCRIPT_DAS_FAIXAS = r"""
         return l.getAttribute('data-id') === linhaAcesa; })[0] : null, linhas);
     }
     var culpadosDe = null;
+    function aVista(el){ var b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; }
     function osCulpados(p, la, linhas){
       var tira = null;
       try { tira = la && JSON.parse(la.getAttribute('data-tira') || 'null'); } catch(e){ tira = null; }
       var chave = tira ? la.getAttribute('data-id') + '|' + la.getAttribute('data-tira') : null;
-      if(chave === culpadosDe) return;
+      if(chave === culpadosDe && (!chave || p.querySelector('svg.ar-liga'))) return;
       culpadosDe = chave;
       Array.prototype.forEach.call(p.querySelectorAll('svg.ar-liga,.ar-balao'), function(x){
         x.remove(); });
@@ -2047,16 +2049,24 @@ SCRIPT_DAS_FAIXAS = r"""
           }
         });
         if(!quais.length) return;
-        var de = linhas.filter(function(l){ return l.getAttribute('data-id') === dono; })[0];
+        var dele = linhas.filter(function(l){ return l.getAttribute('data-id') === dono; });
+        var de = dele.filter(aVista)[0] || dele[0];
         var cor = de ? getComputedStyle(de).getPropertyValue('--cor') : 'var(--c-ruido)';
         var a = celulas[quais[0]].getBoundingClientRect();
         var z = celulas[quais[quais.length - 1]].getBoundingClientRect();
-        var la_de = de ? Array.prototype.slice.call(de.querySelectorAll('.ar-faixa i')) : [];
+        var la_de = de && aVista(de) ? Array.prototype.slice.call(de.querySelectorAll('.ar-faixa i')) : [];
         var desce = true;
         if(de) de.classList.add('acesa');
+        var b0 = null, b1 = null;
         if(la_de.length === celulas.length){
-          var b0 = la_de[quais[0]].getBoundingClientRect();
-          var b1 = la_de[quais[quais.length - 1]].getBoundingClientRect();
+          b0 = la_de[quais[0]].getBoundingClientRect();
+          b1 = la_de[quais[quais.length - 1]].getBoundingClientRect();
+        } else if(!la_de.length){
+          var selo = Array.prototype.filter.call(p.querySelectorAll('.de-fora[data-fonte]'), function(s){
+            return s.getAttribute('data-fonte') === dono && aVista(s); })[0];
+          if(selo) b0 = b1 = selo.getBoundingClientRect();
+        }
+        if(b0){
           desce = b0.top < a.top;
           var yDe = (desce ? b0.bottom : b0.top) - base.top;
           var yAte = (desce ? a.top : a.bottom) - base.top;
@@ -2092,8 +2102,12 @@ SCRIPT_DAS_FAIXAS = r"""
     function daLinha(ev){
       return ev.target && ev.target.closest ? ev.target.closest('.radio .ar-linha') : null;
     }
+    function noVao(el){
+      return !!(el && el.matches && el.matches('.radio .pistas, .radio .pistas .ar-do, .radio .pistas .ar-duas'));
+    }
     function apontar(ev){
       var l = daLinha(ev);
+      if(!l && ev.type === 'mouseover' && noVao(ev.target)) return;
       linhaAcesa = l ? l.getAttribute('data-id') : null;
       var tipoDaLinha = l ? l.getAttribute('data-legenda') : null;
       Array.prototype.forEach.call(document.querySelectorAll('.radio .ar-legenda button'), function(x){
@@ -2104,8 +2118,10 @@ SCRIPT_DAS_FAIXAS = r"""
     document.addEventListener('mouseover', apontar);
     document.addEventListener('focusin', apontar);
     document.addEventListener('mouseout', function(ev){
-      if(daLinha(ev) && !(ev.relatedTarget && ev.relatedTarget.closest &&
-                           ev.relatedTarget.closest('.radio .ar-linha'))){ apontar({target: null}); }
+      var para = ev.relatedTarget;
+      if(daLinha(ev) && !(para && para.closest && (para.closest('.radio .ar-linha') || noVao(para)))){
+        apontar({target: null});
+      }
     });
     document.addEventListener('focusout', function(ev){
       if(daLinha(ev)) apontar({target: null});
