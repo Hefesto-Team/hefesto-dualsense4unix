@@ -83,6 +83,26 @@ def _conferir_data_da_release(root: Path) -> tuple[bool, list[str]]:
     return True, []
 
 
+def _conferir_marcos(root: Path, numero: str) -> list[str]:
+    if not (root / ".github" / "repositorio.yml").is_file():
+        return []
+    pasta = str(root / "scripts" / "release")
+    if pasta not in sys.path:
+        sys.path.insert(0, pasta)
+    import _comum
+    import versao
+
+    esperados = versao.marcos_da_versao(numero, _comum.serie_do_arquivo(root))
+    if esperados is None:
+        return []
+    achados = versao.marcos_no_texto((root / versao.REPOSITORIO).read_text(encoding="utf-8"))
+    return [
+        f"  marco que recebe `{papel}` ({versao.REPOSITORIO}): {achados.get(papel, [])} != ['{esperado}']"
+        for papel, esperado in esperados.items()
+        if achados.get(papel) != [esperado]
+    ]
+
+
 def main() -> int:
     try:
         cfg = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
@@ -112,6 +132,7 @@ def main() -> int:
 
     conferiu_data, falhas_de_data = _conferir_data_da_release(ROOT)
     failures.extend(falhas_de_data)
+    failures.extend(_conferir_marcos(ROOT, expected))
 
     if failures:
         print(f"FAIL: versão canônica é '{expected}', mas divergem:")
