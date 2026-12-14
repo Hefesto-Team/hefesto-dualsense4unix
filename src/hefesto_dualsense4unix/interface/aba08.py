@@ -225,7 +225,6 @@ rotulo = _pacote08.rotulo_do_controle
 CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{padding-bottom:11px}
   .quadro:has(> input.abre:checked) .quadro-topo{padding-bottom:5px}
   .quadro:has(> input.abre:checked) > .quadro-corpo{padding-top:4px}
-  .quadro:has(> #cx8-2) > .quadro-corpo{padding-bottom:8px}
 
   .renomeia{border-bottom:1px dashed var(--linha);cursor:text}
   .renomeia:hover{border-bottom-color:var(--cyan)}
@@ -253,7 +252,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .lado-d{padding-left:16px;border-left:1px solid var(--border-sutil)}
   .pilha{display:flex;flex-direction:column;gap:8px}
 
-  .dicas{margin-bottom:8px}
+  .dicas{margin-bottom:12px}
   .letreiro{position:relative;display:flex;align-items:center;min-height:46px;box-sizing:border-box;
         overflow:hidden;border:1px solid var(--orange);border-radius:9px;
         background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
@@ -374,7 +373,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .btn.apagado{cursor:help}
   .ferramentas .btn.apagado{opacity:.45}
 """ + f"  .gc-item {CSS_DA_BARRA_DE_LUZ}\n" + """  .ferramentas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;
-               margin:8px 0 0}
+               margin:10px 0 0}
 
   .gc-cabeca{border-bottom:0}
   .gc .gi{flex:none;width:15px;height:15px;color:var(--texto-suave)}
@@ -729,7 +728,7 @@ def linha_do_controle(c):
               <input class="gc-dono" type="text" data-gesto="dono-renomear" data-campo="dono" data-hef-alvo="valor"
                      value="" placeholder="Nome" maxlength="24" spellcheck="false"
                      aria-label="Nome de quem joga com este controle" title="{DONO_DICA}">
-              <a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="{c.get("uniq", "")}" data-dica="Procura e corrige os problemas deste controle" aria-label="Diagnóstico">{_pacote08.ICONES_DO_SELO["Diagnóstico"]}<span>Diagnóstico</span></a>
+              <a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="{c.get("uniq", "")}" data-dica="Procura e corrige os problemas deste controle">{_pacote08.ICONES_DO_SELO["Diagnóstico"]}<span>Diagnóstico</span></a>
             </div>
           </div>'''
 
@@ -2724,113 +2723,18 @@ TELA_EM_PE = cerimonia(
     JA_CHEGA)
 
 
-CSS_DAS_DUAS_ABERTAS = """
-  html .quadro:has(> #cx8-2) > .quadro-topo{min-height:40px;box-sizing:border-box;margin-bottom:0;padding-bottom:5px}
-  html .quadro:has(> #cx8-2) > .quadro-topo .ferramentas{flex:0 1 700px;margin:-6px 0 0 auto;gap:8px}
-  html .quadro:has(> #cx8-2:not(:checked)) > .quadro-topo .ferramentas{display:none}
-  html .quadro:has(> #cx8-2) .ferramentas .btn{height:30px;min-height:0;font-size:12px;padding:0 8px;white-space:nowrap}
-  html .quadro:has(> #cx8-2) > .quadro-corpo{padding-bottom:10px}
-  html .quadro:has(> #cx8-2) .gc{gap:8px;row-gap:4px}
-  html .quadro:has(> #cx8-2) .gc-item{display:grid;grid-template-columns:46px minmax(0,1fr) auto;
-    grid-template-areas:"des quem quem" "des nome diag";column-gap:8px;row-gap:3px;
-    align-items:center;padding:5px 10px 5px 8px}
-  html .quadro:has(> #cx8-2) .gc-cabeca,html .quadro:has(> #cx8-2) .gc-pe{display:contents}
-  html .quadro:has(> #cx8-2) .gc-abre{grid-area:des;height:auto}
-  html .quadro:has(> #cx8-2) .gc-abre .ds-mini{flex:0 0 46px;width:46px}
-  html .quadro:has(> #cx8-2) .gc-quem{grid-area:quem;flex-wrap:nowrap;height:22px}
-  html .quadro:has(> #cx8-2) .gc-dono{grid-area:nome;height:24px}
-  html .quadro:has(> #cx8-2) .gc-diag{grid-area:diag;width:auto;height:24px;padding:0 8px}
-  html .quadro:has(> #cx8-2) .gc-diag > span{display:none}
-  html .quadro:has(> #cx8-2) .gc .ext-linha{min-height:24px;padding:0 10px}
-
-  html #rd-secao > .quadro-topo .dicas-da-conexao{flex:1;min-width:0;margin:0 12px 0 18px}
-  html #rd-secao > .quadro-topo .dicas{margin:0}
-  html #rd-secao > .quadro-topo .letreiro{min-height:30px;height:30px}
-  html #rd-secao > .quadro-topo .cartao-dica .cd-botao{height:22px;min-height:0}
-  html #rd-secao > .quadro-topo .direita{margin-left:0}
-  html #rd-secao > .quadro-corpo{padding-bottom:8px;display:grid;
-    grid-template-columns:minmax(0,47fr) minmax(0,53fr);column-gap:16px;align-items:start}
-  html #rd-secao > .quadro-corpo > *{grid-column:1 / -1}
-  html #rd-secao > .quadro-corpo > .espectro{grid-column:1;grid-row:1}
-  html #rd-secao > .quadro-corpo > .sala{grid-column:2;grid-row:1;margin-top:0}
-  html #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) > .quadro-corpo{grid-template-columns:minmax(0,1fr)}
-  html #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) > .quadro-corpo > .sala{grid-column:1;grid-row:2}
-  html #rd-secao .sala{gap:6px}
-  html #rd-secao .lugar-topo{min-height:32px;gap:8px;padding:0 8px}
-  html #rd-secao .lugar-ico{width:22px;flex:0 0 22px;font-size:16px}
-  html #rd-secao .lugar-nome{height:22px;max-width:20ch;text-overflow:ellipsis}
-  html #rd-secao .linha .quem .nome{text-overflow:ellipsis}
-  html #rd-secao .lugar-nome:placeholder-shown{width:8ch !important}
-  html #rd-secao .lugar-topo .leva{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-  html #rd-secao .lotacao{margin-right:4px;flex:none}
-  html #rd-secao .lotacao .vagas{width:84px}
-  html #rd-secao .aparelhos{padding:4px 8px 6px;gap:2px}
-  html #rd-secao .aparelhos .linha{height:28px;column-gap:6px;
-    grid-template-columns:0 26px minmax(64px,1fr) repeat(5,minmax(46px,58px)) 0 22px}
-  html #rd-secao .aparelhos .linha > svg{height:17px}
-  html #rd-secao .coluna{height:22px;gap:4px}
-  html #rd-secao .coluna .hz{font-size:10.5px}
-  html #rd-secao .linha .menu-da-linha{width:22px;height:22px}
-
-  html #rd-secao:not([data-aperto="0"]) .lugar.aberto > .aparelhos{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;row-gap:2px}
-  html #rd-secao .sala > .lugar.aberto > .aparelhos:not(:has(> *)){display:none}
-  html #rd-secao:not([data-aperto="0"]) .aparelhos > .soltar-fila{margin:0;height:24px;align-items:center}
-  html #rd-secao:not([data-aperto="0"]) .aparelhos > .soltar-fila:only-child{grid-column:1 / -1}
-  html #rd-secao:not([data-aperto="0"]) .soltar-fila .lampada{height:20px;min-height:0}
-  html #rd-secao:not([data-aperto="0"]) .aparelhos .linha{height:24px;column-gap:4px;
-    grid-template-columns:0 22px minmax(40px,1fr) repeat(5,22px) 0 20px}
-  html #rd-secao:not([data-aperto="0"]) .aparelhos .linha > svg{height:15px}
-  html #rd-secao:not([data-aperto="0"]) .coluna{height:20px;width:22px}
-  html #rd-secao:not([data-aperto="0"]) .coluna .hz{display:none}
-  html #rd-secao:not([data-aperto="0"]) .linha .menu-da-linha{width:20px;height:20px}
-  html #rd-secao:not([data-aperto="0"]) .lugar-topo{min-height:28px}
-  html #rd-secao:not([data-aperto="0"]) .ar,html #rd-secao:not([data-aperto="0"]) .ar-do{gap:3px}
-  html #rd-secao:not([data-aperto="0"]) .ar-duas{row-gap:3px;column-gap:16px}
-  html #rd-secao:not([data-aperto="0"]) .ar-faixa{height:11px}
-  html #rd-secao:not([data-aperto="0"]) .ar-rot,html #rd-secao:not([data-aperto="0"]) .ar-rot button.rotulo{height:15px}
-  html #rd-secao:not([data-aperto="0"]) .ar-rot svg{width:16px;height:16px}
-  html #rd-secao:not([data-aperto="0"]) .ar-rot svg.ds{width:22px;height:15px}
-  html #rd-secao:not([data-aperto="0"]) .ar-grupo{margin-top:2px;padding-top:3px;font-size:11.5px}
-  html #rd-secao:not([data-aperto="0"]) .ar-do{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;row-gap:3px}
-  html #rd-secao:not([data-aperto="0"]) .ar-do:not(.outros) > .ar-duas{display:contents}
-
-  html #rd-secao[data-aperto="2"] > .quadro-topo{padding-top:7px;padding-bottom:3px}
-  html #rd-secao[data-aperto="2"] > .quadro-corpo{padding-bottom:6px}
-  html #rd-secao[data-aperto="2"] .sala{gap:4px}
-  html #rd-secao[data-aperto="2"] .lugar.aberto > .aparelhos{row-gap:1px;padding:1px 8px 2px}
-  html #rd-secao[data-aperto="2"] .aparelhos .linha{height:21px;grid-template-columns:0 22px minmax(40px,1fr) repeat(5,21px) 0 19px}
-  html #rd-secao[data-aperto="2"] .aparelhos .linha > svg{height:14px}
-  html #rd-secao[data-aperto="2"] .aparelhos > .soltar-fila{height:21px}
-  html #rd-secao[data-aperto="2"] .soltar-fila .lampada{height:18px}
-  html #rd-secao[data-aperto="2"] .aparelhos .linha .nome{font-size:12px}
-  html #rd-secao[data-aperto="2"] .coluna{height:18px;width:21px;border-radius:5px}
-  html #rd-secao[data-aperto="2"] .coluna .i{font-size:12px}
-  html #rd-secao[data-aperto="2"] .linha .menu-da-linha{width:19px;height:19px}
-  html #rd-secao[data-aperto="2"] .lugar-topo{min-height:24px}
-  html #rd-secao[data-aperto="2"] .lugar-nome,html #rd-secao[data-aperto="2"] .abre-lugar{height:20px}
-  html #rd-secao[data-aperto="2"] .espectro-cab{min-height:0;margin-bottom:2px}
-"""
-
 CSS += CSS_DA_SECAO_DO_RADIO
-CSS += CSS_DAS_DUAS_ABERTAS
 
 MIOLO = f'''{TABELA_DAS_CORES}
 
     <div class="quadro">
-      <input class="abre" type="checkbox" id="cx8-2" checked>
-      <div class="quadro-topo cab">
-        <label class="quadro-titulo" for="cx8-2" data-dica="Um cartão por controle">Gestão de controles</label>
-        <div class="ferramentas">
-          <a class="btn" href="#mapear-portas" title="{MAPEAR_ENTRADAS} — ligue o DualSense em cada entrada, uma por vez; o nome e o lugar são opcionais">
-            <svg class="i" aria-hidden="true"><use href="#rd-mapa"/></svg> {MAPEAR_ENTRADAS}</a>
-          {_pacote08.botao_do_usar_como(CENA_DO_RADIO)}
-          <a class="btn" href="mapa-do-controle.html" title="O mapa do controle — abre aqui, na janela">
-            <svg class="i ds" aria-hidden="true"><use href="#rd-ds"/></svg> Mapa do controle</a>
-          <a class="btn" href="mapa-das-portas.html" title="O mapa das conexões: cada entrada do computador, o que está ligado ali e o que mudar">
-            <svg class="i" aria-hidden="true"><use href="#rd-hub"/></svg> Mapa das conexões</a>
-        </div>
+      <input class="abre" type="radio" name="cx8-secao" id="cx8-2" checked>
+      <div class="quadro-topo">
+        <label class="quadro-titulo" for="cx8-2" data-dica="Dicas em cima, um cartão por controle embaixo">Gestão de controles</label>
       </div>
       <div class="quadro-corpo">
+        <div class="dicas-da-conexao" data-campo="{CAMPO_DAS_DICAS}" data-hef-alvo="html">{DICAS_DA_CENA}</div>
+
         <input type="radio" name="gc" id="gc-todos" class="gc-r"
                data-campo="alvo-aberto" data-hef-alvo="marcado">
 {chr(10).join(f"""        <input type="radio" name="gc" id="gc-{c["pref"]}" class="gc-r"
@@ -2844,14 +2748,22 @@ MIOLO = f'''{TABELA_DAS_CORES}
           <div class="ext-vaga" data-campo="extensoes-lista" data-hef-alvo="html"><i class="nada"></i></div>
         </div>
         {_pacote08.html_do_diagnostico(CENA_DO_RADIO)}
+        <div class="ferramentas">
+          <a class="btn" href="#mapear-portas" title="{MAPEAR_ENTRADAS} — ligue o DualSense em cada entrada, uma por vez; o nome e o lugar são opcionais">
+            <svg class="i" aria-hidden="true"><use href="#rd-mapa"/></svg> {MAPEAR_ENTRADAS}</a>
+          {_pacote08.botao_do_usar_como(CENA_DO_RADIO)}
+          <a class="btn" href="mapa-do-controle.html" title="O mapa do controle — abre aqui, na janela">
+            <svg class="i ds" aria-hidden="true"><use href="#rd-ds"/></svg> Mapa do controle</a>
+          <a class="btn" href="mapa-das-portas.html" title="O mapa das conexões: cada entrada do computador, o que está ligado ali e o que mudar">
+            <svg class="i" aria-hidden="true"><use href="#rd-hub"/></svg> Mapa das conexões</a>
+        </div>
       </div>
     </div>
 
-    <div class="quadro radio" id="rd-secao" data-aperto="{CAMPOS_DO_RADIO["radio-aperto"]}" data-campo="radio-aperto" data-hef-alvo="atributo" data-hef-atributo="data-aperto">
-      <input class="abre" type="checkbox" id="cx8-3" checked>
+    <div class="quadro radio" id="rd-secao">
+      <input class="abre" type="radio" name="cx8-secao" id="cx8-3">
       <div class="quadro-topo cab">
         <label class="quadro-titulo" for="cx8-3">Rádio e adaptadores</label>
-        <div class="dicas-da-conexao" data-campo="{CAMPO_DAS_DICAS}" data-hef-alvo="html">{DICAS_DA_CENA}</div>
         <div class="direita">
           <span class="so-com-dois{" some" if CAMPOS_DO_RADIO["radio-um-so"] else ""}" data-campo="radio-um-so" data-hef-alvo="classe" data-hef-classe="some" data-hef-quando="sim">
             <button class="btn" id="rd-b-equilibrar" data-gesto="equilibrar-radio" data-campo="radio-ocupado" data-hef-alvo="classe" data-hef-classe="apagado" title="Move um controle por vez">
@@ -2975,11 +2887,12 @@ if __name__ == "__main__":
 
     _ABRE = re.findall(r'<input class="abre" type="(\w+)"(?: name="([^"]*)")?', _HTML)
     _exigir(len(_ABRE) == 2, f"não são 2 seções que expandem, e sim {len(_ABRE)}")
-    _exigir(all(t == "checkbox" and not n for t, n in _ABRE),
-            "as seções voltaram a se excluir: desde a escolha de 14/12/2026 a Gestão de "
-            "controles e o Rádio e adaptadores abrem e fecham cada uma pela própria seta")
-    _exigir(len(re.findall(r'<input class="abre" type="checkbox" id="cx8-[23]" checked>', _HTML)) == 2,
-            "uma das duas seções não nasce aberta (escolha de 14/12/2026)")
+    _exigir(all(t == "radio" for t, _ in _ABRE),
+            "uma seção voltou a ser `checkbox` — duas abertas ao mesmo tempo é o que "
+            "a ordem mandou desfazer: abrir uma expansão minimiza a outra")
+    _exigir(len({n for _, n in _ABRE}) == 1 and _ABRE[0][1],
+            "os rádios das seções não dividem o mesmo `name` — sem isso o navegador "
+            "não tem como fechar a outra")
 
     _DICAS = _HTML.count('data-campo="dicas" data-hef-alvo="html"')
     _exigir(_DICAS == 1,
@@ -3108,7 +3021,7 @@ if __name__ == "__main__":
         _exigir(False, f"o pacote emite `{_campo}` e a página não tem onde pintá-lo")
     _DA_SECAO = set(re.findall(r'data-campo="([^"]+)"', _SECAO))
     for _campo in sorted(_DA_SECAO - _EMITIDOS - {"hz-movimento", "hz-voz", "hz-nivel",
-                                                  "hz-dica", CAMPO_DAS_DICAS}):
+                                                  "hz-dica"}):
         _exigir(False, f"a seção tem o endereço `{_campo}` e o pacote não o emite")
     _ANCORAS = re.findall(r'<a [^>]*href="#(mapear-[\w-]+)"[^>]*>', _HTML)
     for _a in re.findall(r'<a [^>]*href="#mapear-entrada(?:s|-a-entrada)"[^>]*>', _HTML):
@@ -3125,7 +3038,7 @@ if __name__ == "__main__":
                          + "\n  ".join(f"- {f}" for f in _falhas))
 
     print(f"08-conexoes: OK, {n} divs · 5 telas novas "
-          f"(1 do desenho + {3} da cerimônia + o Mapear) · 2 seções abertas · "
+          f"(1 do desenho + {3} da cerimônia + o Mapear) · 2 seções exclusivas · "
           f"{len(CONECTADOS)} na mesa + {len(_FORA)} desconectado(s)")
     shutil.copyfile(_prova / "08-conexoes.html", _real / "08-conexoes.html")
     shutil.rmtree(_prova)
