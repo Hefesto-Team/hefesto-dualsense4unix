@@ -5,7 +5,7 @@ Iluminação · Vibração · Navegação · Conexões · Sistema · Perfis · E
 
 ## O que vale em todas
 
-**O cabeçalho** mostra o **Perfil ativo** e a **fita** (`Selecionar:`, `Todos` e
+O cabeçalho mostra o **Perfil ativo** e a **fita** (`Selecionar:`, `Todos` e
 um chip por controle), que escolhe a quem um ajuste se aplica. Nas abas que
 mostram os quatro controles lado a lado, ou que ajustam o computador inteiro, a
 fita fica esmaecida; na Jogar, quem escolhe o controle são as abas dos cartões.
@@ -13,11 +13,11 @@ O cadeado **Travar navegação** faz os controles deixarem de mexer na janela do
 Hefesto. O PS + Triângulo, em qualquer controle, trava e destrava sem mouse; a aba
 Navegação troca esse gesto por outro.
 
-**O Modo automático**, na Jogar, na Gatilhos, na Iluminação e na Vibração, deixa
+O **Modo automático**, na Jogar, na Gatilhos, na Iluminação e na Vibração, deixa
 o jogo decidir, e o estilo do perfil ajusta. Uma extensão pode pôr um modo próprio
 ao lado, como o Modo imersão; ligar um desliga o outro.
 
-**O rodapé** tem quatro botões, e eles não fazem a mesma coisa:
+O rodapé tem quatro botões, e eles não fazem a mesma coisa:
 
 | botão | o que faz | fica salvo? |
 |---|---|---|
@@ -174,11 +174,11 @@ desligado.
 **Gestão de controles**: os conselhos do exame em cima, um cartão por controle
 embaixo.
 
-- **Os conselhos**: uma linha por achado (um controle pedindo para parear, um
+- Os conselhos: uma linha por achado (um controle pedindo para parear, um
   adaptador sufocado, o Wi-Fi colado nos rádios, um receptor atrás de um
   hub), com o botão que resolve (**Parear**, **Mover**), **Ver no mapa** e o ×
   que ignora o conselho até você mudar os cabos. Nada muda sozinho.
-- **Um cartão por controle**: o nome de quem joga com ele (fica no controle, em
+- Um cartão por controle: o nome de quem joga com ele (fica no controle, em
   qualquer entrada e adaptador), a cor, a conexão, a bateria, o microfone, o
   som, o **Modo de conexão** e como o jogo o vê (**Visto como**). Clicar no
   cartão faz a luz, os gatilhos e a vibração mirarem naquele controle.
@@ -192,7 +192,7 @@ rádio está em uso. **Procurar** procura aparelhos no adaptador aberto,
 oferece conectar de novo, e o ⋮ de cada aparelho tem as opções dele, como
 esquecer o pareamento ([bluetooth.md](bluetooth.md),
 [bluetooth-varios-adaptadores.md](bluetooth-varios-adaptadores.md)). Um
-teclado ou um pedal USB vira botões de um controle em **Usar como botões de…**:
+teclado ou um pedal USB vira botões de um controle em **Pedal e botões USB**:
 de um DualSense, de um Pro Controller ou de um 8BitDo.
 
 ## 7. Sistema
@@ -275,7 +275,7 @@ nos quatro controles, no cabo e pelo Bluetooth.
   cada jogo da lista e **Configurar** mostra a pasta, os jogos e os impedimentos
   (o Steam Input ligado, o jogo fora do Proton fixado), com o botão que resolve
   cada um.
-- **Um jogo que não abre no Proton fixado** (o GE-Proton mais novo): o vigia da
+- Um jogo que não abre no Proton fixado (o GE-Proton mais novo): o vigia da
   Steam o passa de volta ao Proton fixado e deixa no diário
   (`journalctl --user -u hefesto-steam-input-guard`) a linha com o comando que o
   tira dele. Na pasta do Hefesto,

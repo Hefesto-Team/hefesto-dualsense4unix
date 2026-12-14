@@ -2031,7 +2031,7 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
     ),
     "Profile.controles_modo": Nascimento(
         E_CONTRATO,
-        "É a escolha do modo da aba Controles, não uma feature que nasce ligada. "
+        "É a escolha do modo da aba Jogar, não uma feature que nasce ligada. "
         "`None` = ninguém escolheu, e a aba segue o que o perfil já diz. "
         "Semear um modo de fábrica reescreveria o perfil de quem já escolheu.",
     ),
@@ -2552,8 +2552,8 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
     "Profile.nome_do_jogo": Nascimento(
         E_CONTRATO,
         "`None` = o campo «Nome do jogo» mostra o que a regra de janela já diz. É o nome que a "
-        "aba Lançadores passou na criação; semear um nome no perfil antigo inventaria um jogo "
-        "que o usuário não escolheu.",
+        "aba Experimental ou a aba Perfis passou na criação; semear um nome no perfil antigo "
+        "inventaria um jogo que o usuário não escolheu.",
     ),
     "Profile.escolhas_de_fabrica": Nascimento(
         E_CONTRATO,

@@ -14,6 +14,7 @@ LISTA=(
   "icones|bash scripts/gerar_icones.sh --check"
   "acentuacao|$PY scripts/validar-acentuacao.py --all"
   "glifos|$PY scripts/validar-glifos.py --all"
+  "tela-citada|$PY scripts/check_a_tela_citada_existe.py"
   "anonimato|bash scripts/check_anonymity.sh"
   "endereco-de-radio|$PY scripts/check_endereco_de_radio.py"
   "numero-de-serie|$PY scripts/check_numero_de_serie.py"
