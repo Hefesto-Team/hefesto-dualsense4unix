@@ -5,8 +5,11 @@ import ctypes
 import fcntl
 import hashlib
 import hmac
+import json
 import os
 import shutil
+import signal
+import stat
 import subprocess
 import tempfile
 import threading
@@ -35,6 +38,7 @@ from hefesto_dualsense4unix.core.physical_report_reader import (
     INPUT_REPORT_BT_SIZE,
 )
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     PREFIXO_SOURCE_PONTE_BT,
 )
@@ -285,6 +289,14 @@ def versao_libopus() -> str | None:
 
 _MODULO_PIPE_SOURCE = "module-pipe-source"
 
+_MODULO_DO_FILHO = "libpipewire-module-pipe-tunnel"
+
+_ESPERA_PELA_FIFO_S = 3.0
+
+_ESPERA_PELO_FIM_DO_FILHO_S = 2.0
+
+_RAIZ_DO_PROC = Path("/proc")
+
 PRIORIDADE_SESSAO_DA_PONTE = 1500
 
 _FIFO_BYTES = 8192
@@ -424,19 +436,120 @@ def campo_do_controle(uniq: str | None) -> tuple[str, ...]:
     return (f"{PREFIXO_PROPRIEDADE_HEFESTO}controle={marca}",) if marca else ()
 
 
-def propriedades_da_source(descricao: str, controle: str | None = None) -> str:
-    return (
-        'source_properties="'
-        + " ".join(
-            (
-                f"device.description='{descricao}'",
-                f"priority.session={PRIORIDADE_SESSAO_DA_PONTE}",
-                "device.icon_name=audio-input-microphone",
-                *campo_do_controle(controle),
-            )
-        )
-        + '"'
-    )
+def propriedades_da_source(descricao: str, controle: str | None = None) -> dict[str, str]:
+    return {
+        "node.description": descricao,
+        "device.description": descricao,
+        "priority.session": str(PRIORIDADE_SESSAO_DA_PONTE),
+        "device.icon_name": "audio-input-microphone",
+        **dict(campo.split("=", 1) for campo in campo_do_controle(controle)),
+    }
+
+
+def _posicoes(canais: int) -> str:
+    return {1: "[ MONO ]", 2: "[ FL FR ]"}.get(canais, "")
+
+
+def conf_da_fonte(
+    nome: str, fifo: str, taxa_hz: int, canais: int, propriedades: dict[str, str]
+) -> str:
+    q = json.dumps
+    props = " ".join(f"{chave} = {q(valor)}" for chave, valor in
+                     {"node.name": nome, **propriedades}.items())
+    posicao = _posicoes(canais)
+    formato = (f"audio.format = S16LE audio.rate = {int(taxa_hz)} audio.channels = {int(canais)}"
+               + (f" audio.position = {posicao}" if posicao else ""))
+    return "\n".join([
+        "context.properties = { log.level = 0 }",
+        "context.spa-libs = {",
+        "    audio.convert.* = audioconvert/libspa-audioconvert",
+        "    support.* = support/libspa-support",
+        "}",
+        "context.modules = [",
+        "    { name = libpipewire-module-rt args = { } flags = [ ifexists nofail ] }",
+        "    { name = libpipewire-module-protocol-native }",
+        "    { name = libpipewire-module-client-node }",
+        "    { name = libpipewire-module-adapter }",
+        f"    {{ name = {_MODULO_DO_FILHO}",
+        "        args = {",
+        "            tunnel.mode = source",
+        f"            pipe.filename = {q(fifo)}",
+        f"            {formato}",
+        f"            stream.props = {{ {props} }}",
+        "        }",
+        "    }",
+        "]",
+        "",
+    ])
+
+
+def _lancar_o_filho(argv: list[str]) -> Any:
+    return lancar_filho(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL)
+
+
+def _espera_do_filho(quedas: int) -> float:
+    return min(RECUO_TETO_S, RECUO_PISO_S * (1 << max(0, min(quedas - 1, 16))))
+
+
+def _derrubar_o_filho(proc: Any) -> None:
+    try:
+        if proc.poll() is not None:
+            return
+        proc.terminate()
+        try:
+            proc.wait(timeout=_ESPERA_PELO_FIM_DO_FILHO_S)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=_ESPERA_PELO_FIM_DO_FILHO_S)
+    except Exception:
+        logger.warning("bt_mic_filho_nao_parou", exc_info=True)
+
+
+def _linha_de_comando(pid: str, raiz: Path) -> list[str]:
+    try:
+        bruto = (raiz / pid / "cmdline").read_bytes()
+    except OSError:
+        return []
+    return [parte.decode("utf-8", "replace") for parte in bruto.split(b"\0") if parte]
+
+
+def _pai_de(pid: str, raiz: Path) -> str:
+    try:
+        texto = (raiz / pid / "stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    campos = texto.rsplit(")", 1)[-1].split()
+    return campos[1] if len(campos) > 1 else ""
+
+
+def _do_hefesto(pid: str, raiz: Path) -> bool:
+    return any("hefesto" in parte for parte in _linha_de_comando(pid, raiz))
+
+
+def filhos_orfaos(conf: str, *, raiz: Path | None = None) -> list[int]:
+    raiz = raiz or _RAIZ_DO_PROC
+    achados: list[int] = []
+    try:
+        entradas = [e.name for e in raiz.iterdir() if e.name.isdigit()]
+    except OSError:
+        return achados
+    for pid in entradas:
+        argv = _linha_de_comando(pid, raiz)
+        if len(argv) != 3 or Path(argv[0]).name != "pipewire" or argv[1:] != ["-c", conf]:
+            continue
+        pai = _pai_de(pid, raiz)
+        if pai == str(os.getpid()) or (pai and _do_hefesto(pai, raiz)):
+            continue
+        achados.append(int(pid))
+    return achados
+
+
+def _matar_os_filhos_orfaos(nome: str, conf: str) -> None:
+    for pid in filhos_orfaos(conf):
+        with contextlib.suppress(OSError):
+            os.kill(pid, signal.SIGTERM)
+            logger.warning("bt_mic_filho_orfao_morto", source=nome, pid=pid)
 
 
 class SourceVirtualPipeWire:
@@ -449,6 +562,7 @@ class SourceVirtualPipeWire:
         canais: int = MIC_CANAIS,
         runner: Callable[[list[str]], str | None] | None = None,
         controle: str | None = None,
+        lancar: Callable[[list[str]], Any] | None = None,
     ) -> None:
         self.nome = nome
         self.descricao = descricao
@@ -457,9 +571,18 @@ class SourceVirtualPipeWire:
         self.canais = canais
         self.runner = _com_recuo(runner or _rodar)
         self.descartes = 0
-        self._module_id: str | None = None
+        self._lancar = lancar
+        self._processo: Any = None
+        self._conf: str | None = None
+        self._nasceu = float("-inf")
+        self._quedas = 0
+        self._proxima = 0.0
         self._fifo: str | None = None
         self._fd: int | None = None
+
+    @property
+    def module_id(self) -> str | None:
+        return None if self._processo is None else str(self._processo.pid)
 
 
     def _modulos_do_servidor_com_este_nome(self) -> list[str]:
@@ -479,7 +602,7 @@ class SourceVirtualPipeWire:
         return achados
 
     def iniciar(self) -> bool:
-        if self._module_id is not None:
+        if self._processo is not None:
             return True
         orfaos = _orfaos_se_o_pactl_responde(self)
         if orfaos is None:
@@ -494,42 +617,40 @@ class SourceVirtualPipeWire:
             return False
         with contextlib.suppress(OSError):
             os.unlink(self._fifo)
-        saida = self.runner(
-            [
-                "pactl",
-                "load-module",
-                _MODULO_PIPE_SOURCE,
-                f"source_name={self.nome}",
-                f"file={self._fifo}",
-                "format=s16le",
-                f"rate={self.taxa_hz}",
-                f"channels={self.canais}",
-                propriedades_da_source(self.descricao, self.controle),
-            ]
-        )
-        linhas = [ln.strip() for ln in (saida or "").splitlines() if ln.strip()]
-        if not linhas or not linhas[-1].isdigit():
-            logger.warning("bt_mic_load_module_falhou", saida=(saida or "")[:200])
-            self._fifo = None
+        self._conf = str(Path(self._fifo).with_suffix(".conf"))
+        _matar_os_filhos_orfaos(self.nome, self._conf)
+        self._nasceu = time.monotonic()
+        try:
+            Path(self._conf).write_text(
+                conf_da_fonte(self.nome, self._fifo, self.taxa_hz, self.canais,
+                              propriedades_da_source(self.descricao, self.controle)),
+                encoding="utf-8")
+            self._processo = (self._lancar or _lancar_o_filho)(["pipewire", "-c", self._conf])
+        except Exception as exc:
+            logger.warning("bt_mic_filho_nao_subiu", source=self.nome, err=str(exc))
+            self.parar()
             return False
-        self._module_id = linhas[-1]
+        self._esperar_a_fifo()
         if not self._abrir_fifo():
             self.parar()
             return False
-        logger.info(
-            "bt_mic_source_publicada", source=self.nome, module_id=self._module_id
-        )
+        logger.info("bt_mic_source_publicada", source=self.nome, pid=self.module_id)
         return True
 
+    def _esperar_a_fifo(self) -> None:
+        limite = time.monotonic() + _ESPERA_PELA_FIFO_S
+        while self._fifo is not None and time.monotonic() < limite:
+            with contextlib.suppress(OSError):
+                if stat.S_ISFIFO(os.stat(self._fifo).st_mode):
+                    return
+            if self._processo is None or self._processo.poll() is not None:
+                return
+            time.sleep(0.05)
+
     def no_ar(self) -> bool | None:
-        if self._module_id is None:
+        if self._processo is None or self._processo.poll() is not None:
             return False
-        if pactl_mudo():
-            return None
-        saida = self.runner(["pactl", "list", "modules", "short"])
-        if saida is None:
-            return None
-        return bool(self._modulos_na_lista(saida))
+        return self.fonte_no_ar(self.nome)
 
     def fonte_no_ar(self, nome: str) -> bool | None:
         if pactl_mudo():
@@ -541,28 +662,33 @@ class SourceVirtualPipeWire:
         return any(len(c) > 1 and c[1].strip() == nome for c in campos)
 
     def renascer(self) -> bool:
-        if self._fd is not None:
-            with contextlib.suppress(OSError):
-                os.close(self._fd)
-            self._fd = None
-        self._module_id = None
+        agora = time.monotonic()
+        if agora < self._proxima:
+            return False
+        self._quedas = self._quedas + 1 if agora - self._nasceu < 2 * RECUO_TETO_S else 1
+        self._proxima = agora + _espera_do_filho(self._quedas)
+        self.parar()
         return self.iniciar()
 
     def parar(self) -> None:
-        if self._module_id is not None:
-            self._module_id = _descarregar_ou_deixar(self.runner, self.nome, self._module_id)
+        if self._processo is not None:
+            _derrubar_o_filho(self._processo)
+            self._processo = None
+            logger.info("bt_mic_source_removida", source=self.nome)
         if self._fd is not None:
             with contextlib.suppress(OSError):
                 os.close(self._fd)
             self._fd = None
-        if self._fifo is not None:
-            with contextlib.suppress(OSError):
-                os.unlink(self._fifo)
-            self._fifo = None
+        for caminho in (self._fifo, self._conf):
+            if caminho is not None:
+                with contextlib.suppress(OSError):
+                    os.unlink(caminho)
+        self._fifo = None
+        self._conf = None
 
 
     def estado(self) -> str | None:
-        if self._module_id is None or pactl_mudo():
+        if self._processo is None or pactl_mudo():
             return None
         saida = self.runner(["pactl", "list", "sources", "short"])
         nos = {
@@ -1195,8 +1321,8 @@ class Diagnostico:
             faltas.append("pactl ausente — sem PipeWire/PulseAudio não há onde publicar")
         if self.pactl and not self.pipe_source:
             faltas.append(
-                "module-pipe-source indisponível no servidor de áudio "
-                "(libpipewire-module-pipe-tunnel.so)"
+                "processo do microfone virtual indisponível "
+                "(pipewire ou libpipewire-module-pipe-tunnel.so ausente)"
             )
         return faltas
 
@@ -1207,7 +1333,8 @@ def diagnosticar() -> Diagnostico:
     if tem_pactl:
         from hefesto_dualsense4unix.integrations import porta_do_som
 
-        pipe_source = porta_do_som.tem_modulo("libpipewire-module-pipe-tunnel.so")
+        pipe_source = shutil.which("pipewire") is not None and porta_do_som.tem_modulo(
+            f"{_MODULO_DO_FILHO}.so")
     broker = False
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
@@ -1406,17 +1533,6 @@ def _orfaos_se_o_pactl_responde(source: SourceVirtualPipeWire) -> list[str] | No
     return orfaos
 
 
-def _descarregar_ou_deixar(
-    runner: Callable[[list[str]], str | None], nome: str, module_id: str
-) -> str | None:
-    if pactl_mudo():
-        logger.warning("bt_mic_source_ficou_para_a_varredura", source=nome, module_id=module_id)
-        return None
-    runner(["pactl", "unload-module", module_id])
-    logger.info("bt_mic_source_removida", source=nome)
-    return None
-
-
 @dataclass(frozen=True)
 class ModuloDeCaptura:
     module_id: str
@@ -1553,10 +1669,12 @@ __all__ = [
     "abrir_hidraw_rw",
     "alguem_escreve_no_fifo",
     "campo_do_controle",
+    "conf_da_fonte",
     "descarregar_modulo",
     "descricao_do_microfone",
     "diagnosticar",
     "eh_report_de_audio",
+    "filhos_orfaos",
     "frame_opus_do_report",
     "marca_do_aparelho",
     "modulos_de_captura_da_casa",

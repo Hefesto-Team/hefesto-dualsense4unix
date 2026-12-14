@@ -142,6 +142,13 @@ class ServidorQueGuarda:
         self._id += 1
         return f"{self._id}\n"
 
+    def lancar(self, argv: list[str]) -> object:
+        from tests.unit.pactl_json_de_mentira import FilhoDeMentira, fonte_do_conf
+
+        nome, _fifo, props = fonte_do_conf(argv[2])
+        self.nos[nome] = props
+        return FilhoDeMentira(argv)
+
 
 _MESA = tuple(f"aa:bb:cc:00:00:2{i}" for i in range(1, 5))
 _ASSENTOS = dict(zip(_MESA, (3, 1, 4, 2), strict=True))
@@ -157,6 +164,8 @@ def test_os_tres_nos_do_controle_dizem_o_aparelho(
     servidor = ServidorQueGuarda()
     monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", _ASSENTOS.get)
     monkeypatch.setattr(dba, "_rodar", servidor)
+    monkeypatch.setattr(dba, "_lancar_o_filho", servidor.lancar)
+    monkeypatch.setattr(dba, "_ESPERA_PELA_FIFO_S", 0.0)
     monkeypatch.setattr(af, "_o_servidor_atende", lambda *_a, **_k: True)
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     monkeypatch.setattr(canal, "_DE_PE", {})
@@ -196,6 +205,8 @@ def test_o_microfone_do_radio_pelo_caminho_de_volta_tambem_diz_o_aparelho(
     servidor = ServidorQueGuarda()
     monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", _ASSENTOS.get)
     monkeypatch.setattr(dba, "_rodar", servidor)
+    monkeypatch.setattr(dba, "_lancar_o_filho", servidor.lancar)
+    monkeypatch.setattr(dba, "_ESPERA_PELA_FIFO_S", 0.0)
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     monkeypatch.setattr(canal, "abrir", lambda *_a, **_k: None)
 
