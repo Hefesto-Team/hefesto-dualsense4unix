@@ -51,3 +51,30 @@ def test_a_aba_e_o_botao_que_sairam_da_tela_sao_acusados(tmp_path: Path) -> None
         "src/pacote/servico.py:1: aba «Configurações» não está na barra",
         "src/pacote/servico.py:1: «Corrigir tudo» não está na tela",
     ]
+
+
+arquivo_citado = _carregar("check_o_arquivo_citado_existe")
+
+EXISTENTES = frozenset({
+    "docs/guia.md", "src/pacote/servico.py", "tests/unit/test_o_servico_sobe.py", "docs/usage/figura.png",
+})
+
+
+def test_a_citacao_de_arquivo_e_de_teste_que_existem_passa() -> None:
+    textos = {"docs/guia.md": (
+        "O serviço mora em `src/pacote/servico.py:12` e em `src/pacote/`; a figura é [esta](usage/figura.png) "
+        "e o [site](https://exemplo.org/x.md).\n"
+        "A prova é `tests/unit/test_o_servico_sobe.py` (test_o_servico_sobe_sozinho) e `scripts/*.sh` não conta.\n"
+        "A prova antiga é [`test_que_saiu_do_repositorio.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/"
+        "blob/c0d5ee7b0f/tests/unit/test_que_saiu_do_repositorio.py).\n"
+    )}
+    assert arquivo_citado.achados(textos, EXISTENTES, "def test_o_servico_sobe_sozinho():\n    pass\n") == []
+
+
+def test_o_arquivo_o_elo_e_o_teste_que_sairam_sao_acusados() -> None:
+    textos = {"docs/guia.md": "Veja `scripts/sumiu.py`, [isto](usage/sumiu.png) e test_o_que_ninguem_escreveu.\n"}
+    assert arquivo_citado.achados(textos, EXISTENTES, "") == [
+        "docs/guia.md:1: scripts/sumiu.py não existe no repositório",
+        "docs/guia.md:1: docs/usage/sumiu.png não existe no repositório",
+        "docs/guia.md:1: o teste test_o_que_ninguem_escreveu não existe em tests/",
+    ]

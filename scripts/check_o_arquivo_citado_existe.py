@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+RAIZES_CITAVEIS = ("src/", "tests/", "scripts/", "docs/", "assets/", "packaging/", ".github/", "flatpak/")
+ENTRE_CRASES = re.compile(r"`([^`\s]+)`")
+LIGACAO = re.compile(r"\]\(([^)\s#]+)(?:#[^)]*)?\)")
+TESTE_CITADO = re.compile(r"\btest_[a-z0-9_]{6,}\b")
+SEM_NOME_FIXO = re.compile(r"[*<>{}…$]")
+DE_FORA = "<!-- ref-externa"
+NOTA_DO_COMMIT = "ficaram no commit"
+GUARDADOS_NO_COMMIT = ("docs/data/ensaios.csv", "scripts/ensaios", "scripts/ensaio_")
+ELO_AO_COMMIT = "/c0d5ee7b0f/"
+
+
+def caminho_citado(cru: str) -> str | None:
+    limpo = re.sub(r":[\d,\-]+$", "", cru.rstrip(".,;:"))
+    if not limpo.startswith(RAIZES_CITAVEIS) or SEM_NOME_FIXO.search(limpo):
+        return None
+    return limpo.rstrip("/")
+
+
+def achados(textos: dict[str, str], existentes: frozenset[str], testes: str) -> list[str]:
+    pastas = {str(pai) for nome in existentes for pai in Path(nome).parents}
+    ruins: list[str] = []
+    for nome, texto in sorted(textos.items()):
+        guardados = GUARDADOS_NO_COMMIT if NOTA_DO_COMMIT in texto else ()
+        for n, linha in enumerate(texto.splitlines(), 1):
+            if DE_FORA in linha:
+                continue
+            alvos = [c for c in map(caminho_citado, ENTRE_CRASES.findall(linha)) if c]
+            alvos += [os.path.normpath(str(Path(nome).parent / alvo))
+                      for alvo in LIGACAO.findall(linha) if not re.match(r"[a-z]+:", alvo)]
+            ruins += [f"{nome}:{n}: {alvo} não existe no repositório"
+                      for alvo in alvos if alvo not in existentes and alvo not in pastas
+                      and not alvo.startswith(guardados)]
+            ruins += [f"{nome}:{n}: o teste {teste} não existe em tests/"
+                      for teste in TESTE_CITADO.findall(linha)
+                      if f"def {teste}(" not in testes and f"tests/unit/{teste}.py" not in existentes
+                      and not any(f"/{teste}.py" in alvo for alvo in alvos)
+                      and ELO_AO_COMMIT not in linha]
+    return ruins
+
+
+def main() -> int:
+    saida = subprocess.run(["git", "ls-files"], cwd=RAIZ, capture_output=True, text=True, check=True)
+    existentes = frozenset(saida.stdout.splitlines())
+    textos = {nome: (RAIZ / nome).read_text(encoding="utf-8")
+              for nome in existentes if nome.endswith(".md") and (RAIZ / nome).is_file()}
+    testes = "\n".join((RAIZ / nome).read_text(encoding="utf-8")
+                       for nome in existentes if nome.startswith("tests/") and nome.endswith(".py"))
+    ruins = achados(textos, existentes, testes)
+    print("\n".join(ruins))
+    return 1 if ruins else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

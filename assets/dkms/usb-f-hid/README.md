@@ -75,7 +75,7 @@ no ar) e `gamepad_emulation.f_hid_marcas_que_faltam`, e o doctor reprova
 nomeando a marca que falta (`check_hefesto_usb_f_hid_dkms`). A lista das
 marcas tem um dono só: `DKMS_MARCAS_DO_USB_F_HID`, em `scripts/dkms_lib.sh`; a
 `pad_usb.MARCAS_DO_F_HID` do daemon é conferida contra essa lista e contra o
-`f_hid.c` (`tests/unit/test_o_daemon_olha_todas_as_marcas_do_f_hid.py`).
+`f_hid.c` ([`test_o_daemon_olha_todas_as_marcas_do_f_hid.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_o_daemon_olha_todas_as_marcas_do_f_hid.py)).
 
 ## A troca a quente
 
@@ -132,5 +132,5 @@ contrato proíbe `modprobe` e `rmmod`.
   que roda, confere pelo `srcversion` e aplica a série; quando não acha ou a
   série não aplica, o DKMS pula, o de fábrica assume e o doctor diz o motivo. O
   ritual do rebase está no `BASELINE`, e a régua é
-  `tests/unit/test_o_usb_f_hid_fecha_a_resposta.py`.
+  [`test_o_usb_f_hid_fecha_a_resposta.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_o_usb_f_hid_fecha_a_resposta.py).
 

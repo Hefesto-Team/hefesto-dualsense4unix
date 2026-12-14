@@ -150,7 +150,7 @@ controle que voltar é o mesmo, e o de um adaptador não volta a nada. Quem aind
 no lugar de todo trecho com forma de endereço, a marca fixa `ctl-sem-extensao`. Vale também para o `id` do pedido,
 que a resposta repete: o `id` com forma de endereço volta trocado. A porta montada sem os apelidos falha
 fechada: toda conexão recebe a marca, nunca a linha como veio; o serviço monta a porta sempre com eles
-(o teste `test_todo_lugar_do_servico_que_monta_a_porta_da_apelidos`).
+(o teste `test_todo_lugar_do_servico_que_monta_a_porta_da_apelidos`, em [`test_a_extensao_recebe_um_apelido_do_controle.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_a_extensao_recebe_um_apelido_do_controle.py)).
 
 O `mira.peso` (ensaio) multiplica o giro de um controle, ou de todos, pelo ganho, até o prazo: na máscara Xbox, a
 deflexão do analógico e o cursor que o giro move; na máscara DualSense, os três eixos do giro que o pad virtual

@@ -131,7 +131,7 @@ echo 0 | sudo tee /sys/module/uhid/parameters/backpressure   # desliga
   `srcversion` e aplica a série. Quando não acha ou a série não aplica, o DKMS
   pula, o de fábrica assume e o doctor diz o motivo. O ritual do rebase está no
   `BASELINE`, e a régua é
-  `tests/unit/test_o_uhid_patchado_so_nos_kernels_conferidos.py`.
+  [`test_o_uhid_patchado_so_nos_kernels_conferidos.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_o_uhid_patchado_so_nos_kernels_conferidos.py).
 
 ## Como reproduzir a medição
 

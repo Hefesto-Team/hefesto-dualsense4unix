@@ -92,7 +92,7 @@ dos arquivos, e o install e o atualizador o gravam na pasta `wine/` da instalaç
 
 Os cinco alvos de empacotamento que carregam `assets/dkms/` carregam este
 diretório junto. Quem cobra a simetria é
-`tests/unit/test_cr05_licencas_de_terceiros_viajam.py` — arquivo novo neste
+[`test_cr05_licencas_de_terceiros_viajam.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_cr05_licencas_de_terceiros_viajam.py) — arquivo novo neste
 diretório sem linha correspondente nos alvos reprova a suíte.
 
 | alvo | como este diretório entra |
@@ -115,10 +115,10 @@ caminhos põem os fontes GPL no disco de uma máquina.** São os dois
 instaladores, e nenhum dos dois levava o texto junto — `grep -rn LICENSES
 install.sh scripts/*.sh` devolvia zero. GRAU: **MEDIDO**.
 
-Quem cobra estas duas é `tests/unit/test_licenca_viaja_com_o_fonte_dkms.py`, e
+Quem cobra estas duas é [`test_licenca_viaja_com_o_fonte_dkms.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_licenca_viaja_com_o_fonte_dkms.py), e
 ele morde por EXECUÇÃO da biblioteca, não por busca de trecho. O motivo de ser
 outro arquivo, e não mais um caso no
-`test_cr05_licencas_de_terceiros_viajam.py`: aquele lê texto de empacotador;
+[`test_cr05_licencas_de_terceiros_viajam.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_cr05_licencas_de_terceiros_viajam.py): aquele lê texto de empacotador;
 este roda `bash` com raízes em `tmp` e confere o arquivo que aparece no destino.
 
 Não carregam, e está certo: o wheel e o AppImage não levam `assets/dkms/`, então
