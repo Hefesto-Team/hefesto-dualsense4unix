@@ -180,24 +180,30 @@ AVISO = r"""(function(){
 FECHAR_E_REABRIR = ("(function(){ document.getElementById('cx8-3').checked = true;"
                     " void document.querySelector('.letreiro').offsetWidth; return 'fechada'; })()")
 
-NA_ENTRADA = r"""(function(){
+def _na_entrada(fracao: float) -> str:
+    return r"""(function(){
   var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
   var a = t.getAnimations().filter(function(x){ return x.animationName === 'lt-corre'; })[0];
   var dur = a.effect.getComputedTiming().duration;
-  a.currentTime = dur * (parseFloat(getComputedStyle(t).paddingLeft) - 0.6 * l.clientWidth)
+  a.currentTime = dur * (parseFloat(getComputedStyle(t).paddingLeft) - FRACAO * l.clientWidth)
                   / t.offsetWidth;
   var campo = document.querySelector('[data-campo="dicas"]');
   window.__hef.pintar({mesa: {dicas: campo.innerHTML.replace('</h4>', '</h4> ')}});
   return 'repintou';
-})()"""
+})()""".replace("FRACAO", str(fracao))
+
+
+ENTRADAS = (0.6, 0.92)
 
 
 @pytest.fixture(scope="module")
 def avisos() -> list:
     if not PAGINA.exists():
         pytest.skip("a 08 não foi gerada")
-    respostas = _no_webkit(PAGINA, VISTA, [AVISO, FECHAR_E_REABRIR, GESTAO, AVISO,
-                                         NA_ENTRADA, AVISO])
+    passos = [AVISO, FECHAR_E_REABRIR, GESTAO, AVISO]
+    for fracao in ENTRADAS:
+        passos += [_na_entrada(fracao), AVISO]
+    respostas = _no_webkit(PAGINA, VISTA, passos)
     return [json.loads(r) if isinstance(r, str) and r.startswith("{") else r for r in respostas]
 
 
@@ -207,6 +213,7 @@ def test_a_faixa_dos_avisos_nunca_nasce_vazia(avisos, vez):
     assert aviso["dentro"] >= min(aviso["largura"], aviso["caixa"]) / 2, aviso
 
 
-def test_a_repintura_dos_avisos_segue_de_onde_estava(avisos):
-    aviso = avisos[5]
-    assert aviso["esq"] >= 0.5 * aviso["caixa"], aviso
+@pytest.mark.parametrize("i", range(len(ENTRADAS)), ids=["cabe", "ainda-entrando"])
+def test_a_repintura_dos_avisos_segue_de_onde_estava(avisos, i):
+    aviso = avisos[5 + 2 * i]
+    assert aviso["esq"] >= (ENTRADAS[i] - 0.1) * aviso["caixa"], aviso

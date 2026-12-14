@@ -1980,6 +1980,22 @@ SCRIPT_DO_LETREIRO = r"""
     function todos(){
       Array.prototype.forEach.call(document.querySelectorAll('.letreiro .lt-trilho'), acertar);
     }
+    function tinha_letreiro(r){
+      return Array.prototype.some.call(r.removedNodes, function(n){
+        return n.nodeType === 1 && (n.matches('.letreiro') || !!n.querySelector('.letreiro')); });
+    }
+    var repintura = new MutationObserver(function(rs){
+      rs.forEach(function(r){
+        if(!tinha_letreiro(r)) return;
+        Array.prototype.forEach.call(r.target.querySelectorAll('.letreiro .lt-trilho'), function(t){
+          var a = volta(t);
+          if(a) vistas.add(a);
+        });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-campo="dicas"]'), function(c){
+      repintura.observe(c, {childList: true});
+    });
     document.addEventListener('animationstart', function(ev){
       if(ev.animationName === 'lt-corre') acertar(ev.target);
     }, true);
