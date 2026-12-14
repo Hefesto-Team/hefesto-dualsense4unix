@@ -1799,7 +1799,7 @@ _pip_a_causa() {
         printf 'conflito\n'
     elif grep -qiE 'fatal error:|\bgcc\b|g\+\+|\bcc1(plus)?\b|Python\.h|cannot find -l|error: command' "${registro}" 2>/dev/null; then
         printf 'compilacao\n'
-    elif grep -qiE 'NameResolutionError|Failed to resolve .[^ ]+. \(|Temporary failure in name resolution|Falha temporária na resolução de nome|Name or service not known|Nome ou serviço desconhecido|Network is unreachable|A rede está fora de alcance|Failed to establish a new connection|Connection (refused|reset|timed out|aborted)|ConnectTimeout|ReadTimeout|Max retries exceeded' "${registro}" 2>/dev/null; then
+    elif grep -qiE 'NameResolutionError|Failed to resolve .[^ ]+. \(|Temporary failure in name resolution|Falha temporári[ao] na resolução de nome|Name or service not known|Nome ou serviço desconhecido|Network is unreachable|A rede está fora de alcance|Failed to establish a new connection|Connection (refused|reset|timed out|aborted)|ConnectTimeout|ReadTimeout|Max retries exceeded' "${registro}" 2>/dev/null; then
         printf 'rede\n'
     elif grep -qiE 'Failed building wheel|Failed to build' "${registro}" 2>/dev/null; then
         printf 'compilacao\n'
