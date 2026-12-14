@@ -3016,25 +3016,6 @@ def _lugar_vazio(cena: dict[str, Any], lid: str) -> bool:
             and cena.get("destino_do_conectar") != lid)
 
 
-LINHAS_SEM_APERTO = 9
-FILEIRAS_DO_MAPA_SEM_APERTO = 8
-LINHAS_NO_PRIMEIRO_APERTO = 12
-
-
-def aperto_da_sala(cena: dict[str, Any]) -> str:
-    lugares = list(cena.get("lugares") or ())
-    fechados = {str(x) for x in cena.get("fechados") or ()} if len(lugares) > 1 else set()
-    moram = [len(_quem_mora_a_vista(cena, str(lug["id"]))) for lug in lugares]
-    por = [(0, 0) if str(lug["id"]) in fechados else (k, int(_tem_lampada(cena, str(lug["id"]))))
-           for lug, k in zip(lugares, moram, strict=True)]
-    fileiras = sum(1 + (k if k <= LINHAS_NUMA_COLUNA else (k + 1) // 2) for k in moram)
-    if (sum(1 + k + fila for k, fila in por) <= LINHAS_SEM_APERTO
-            and fileiras <= FILEIRAS_DO_MAPA_SEM_APERTO):
-        return "0"
-    duas = sum(1 + (k + fila + 1) // 2 for k, fila in por)
-    return "1" if duas <= LINHAS_NO_PRIMEIRO_APERTO else "2"
-
-
 def o_lugar_aberto(cena: dict[str, Any]) -> str:
     ids = [str(lug["id"]) for lug in cena.get("lugares") or ()
            if not _lugar_vazio(cena, str(lug["id"]))]
@@ -4356,7 +4337,6 @@ def campos_da_secao(cena: dict[str, Any], *, segurar: bool = False) -> dict[str,
         "espectro-canais": html_dos_canais(cena),
         "radio-ocupado": "sim" if _ocupado(cena) else "",
         "radio-um-so": "sim" if len(lugares) < 2 else "",
-        "radio-aperto": aperto_da_sala(cena),
         **campos_da_descoberta(cena),
     }
 
