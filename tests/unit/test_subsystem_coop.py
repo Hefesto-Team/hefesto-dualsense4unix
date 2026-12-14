@@ -800,3 +800,60 @@ def test_revert_do_coop_restaura_o_padrao_do_perfil_no_backend_real() -> None:
 
     bitmask = sum(1 << i for i, on in enumerate(PROFILE_LEDS) if on)
     assert handle.light.playerNumber == PlayerID(bitmask)
+
+
+QUATRO = (MAC_P1, MAC_P2, MAC_P3, MAC_P4)
+
+
+def _mesa_com_a_lampada_atrasada(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, quem_volta: int
+) -> Any:
+    from hefesto_dualsense4unix.daemon.subsystems import identity as id_mod
+    from hefesto_dualsense4unix.utils import xdg_paths
+
+    monkeypatch.setattr(xdg_paths, "config_dir", lambda ensure=False: tmp_path)
+    monkeypatch.setattr(id_mod, "_read_boot_id", lambda: "boot-da-lampada-atrasada")
+    relogio = SimpleNamespace(agora=1000.0)
+    reg = id_mod.ControllerIdentityRegistry(clock=lambda: relogio.agora)
+    for chegou in range(1, 5):
+        reg.sync_connected(QUATRO[:chegou])
+        relogio.agora += 1.0
+    reg.liberar_as_lampadas()
+    ficaram = [m for i, m in enumerate(QUATRO) if i != quem_volta]
+    reg.sync_connected(ficaram)
+    relogio.agora += id_mod.prazo_do_lugar_guardado() + 1.0
+    reg.sync_connected(ficaram)
+    reg.liberar_as_lampadas()
+    reg.sync_connected(QUATRO)
+    return reg
+
+
+@pytest.mark.parametrize("quem_volta", [0, 1, 2, 3], ids=["p1", "p2", "p3", "p4"])
+@pytest.mark.parametrize("volta_no_posto", [True, False], ids=["primario", "secundario"])
+def test_a_carta_da_tela_nao_toma_o_numero_que_a_lampada_de_outro_mostra(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, quem_volta: int, volta_no_posto: bool
+) -> None:
+    reg = _mesa_com_a_lampada_atrasada(tmp_path, monkeypatch, quem_volta)
+    lampadas = {m: n for m in QUATRO if (n := reg.numero_da_lampada(m, assign=False))}
+    volta = QUATRO[quem_volta]
+    ficaram = [m for m in QUATRO if m != volta]
+    primario = volta if volta_no_posto else ficaram[0]
+    resultados = []
+    for secundarios in ([m for m in QUATRO if m != primario],
+                        [m for m in reversed(QUATRO) if m != primario]):
+        coop = CoopManager.__new__(CoopManager)
+        coop._daemon = SimpleNamespace(
+            identity_registry=reg, controller=SimpleNamespace(primary_uniq=primario)
+        )
+        coop._players = {
+            m: SimpleNamespace(identity=m, player_index=i, vpad=object())
+            for i, m in enumerate(secundarios, start=2)
+        }
+        coop._nos_vistos = ({m: Path(f"/dev/input/event{i}") for i, m in enumerate(QUATRO)}, {})
+        numeros = coop.numeros_de_jogador()
+        assert sorted(numeros.values()) == [1, 2, 3, 4], numeros
+        assert {m: numeros[m] for m in lampadas} == lampadas, (
+            "a luz de quem ficou andou para dar o número a quem voltou"
+        )
+        resultados.append(numeros)
+    assert resultados[0] == resultados[1], "o número dependeu da ordem dos controles"

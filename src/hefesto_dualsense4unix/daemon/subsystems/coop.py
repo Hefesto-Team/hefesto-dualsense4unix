@@ -2371,10 +2371,15 @@ class CoopManager:
 
     def _numeros_em_duas_passadas(self) -> dict[str, int]:
         alvos = self._alvos_de_numeracao()
-        cartas = {mac: self._numero_da_carta(mac) for mac, _fallback in alvos}
+        lampadas = {mac: self._numero_da_lampada(mac) for mac, _fallback in alvos}
+        cartas = {
+            mac: lampada if lampada is not None else self._numero_ao_sentar(mac)
+            for mac, lampada in lampadas.items()
+        }
         numeros: dict[str, int] = {}
         usados: set[int] = set()
-        for mac, _fallback in alvos:
+        acesos = [mac for mac, _fallback in alvos if lampadas[mac] is not None]
+        for mac in [*acesos, *(m for m, _fallback in alvos if m not in acesos)]:
             carta = cartas[mac]
             if carta is not None and carta not in usados:
                 numeros[mac] = carta
