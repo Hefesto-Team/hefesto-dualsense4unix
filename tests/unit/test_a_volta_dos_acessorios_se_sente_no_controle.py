@@ -581,7 +581,8 @@ async def _porta(
         curto / "mods.sock", EventBus(), escritor=escritor, o_jogo_escreve=o_jogo_escreve,
         uniq_do_posto=lambda: P1,
         pulsador=lambda uniq, pedido: volta.pulsar(uniq, pedido, mesa.agora),
-        apelidos=ApelidosQueLembram())
+        arbitro=lambda: fonte, apelidos=ApelidosQueLembram())
+    fonte = tv.FonteDeFora(tv.Teto())
     await porta.iniciar()
     porta.registrar("ficha", "aparelhos", os.getpid(), permissoes)
     return porta

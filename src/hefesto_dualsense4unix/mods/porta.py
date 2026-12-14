@@ -589,6 +589,24 @@ _NOME_DO_CANAL = {
 
 _LADOS = ("esquerdo", "direito")
 
+_NOME_DA_SECAO = {
+    "controles": "Controles", "gatilhos": "Gatilhos", "luz": "Iluminação", "vibracao": "Vibração",
+}
+
+
+def _recusa_da_secao(canal: str) -> RecusaError:
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import SECAO_DO_CANAL
+
+    secao = SECAO_DO_CANAL[canal]
+    return RecusaError(
+        CODE_NAO_ESCREVEU,
+        f"a seção {_NOME_DA_SECAO[secao]} deste controle não está no modo da extensão",
+        {"canal": canal, "secao": secao})
+
+
+def _a_secao_cala(fonte: Any, origem: str, canal: str, uniq: str) -> bool:
+    return fonte is None or bool(fonte.secao_cala(origem, canal, uniq))
+
 ACESO_DO_AO_VIVO_S = 2.0
 CONTROLES_DO_AO_VIVO = 4
 
@@ -710,6 +728,8 @@ def _recusa_do_veredito(veredito: Any, canal: str) -> RecusaError:
     if veredito.motivo == "sem_ponte":
         return RecusaError(CODE_SEM_PONTE, "o rádio deste controle está sem vaga para o som",
                            {"canal": canal})
+    if veredito.motivo == "secao":
+        return _recusa_da_secao(canal)
     if veredito.motivo == "sem_no":
         return RecusaError(CODE_NAO_ESCREVEU, "o controle está sem o alto-falante agora")
     if veredito.motivo == "modo":
@@ -1925,12 +1945,15 @@ class Porta:
 
     @staticmethod
     def _no_modo_da_extensao(sessao: _Credencial) -> frozenset[str]:
-        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import modos_da_aba_ditos
+        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
+            SECAO_DO_CANAL,
+            modos_da_aba_ditos,
+        )
 
         return frozenset(
             chave_de_sensor(c["uniq"]) for c in modos_da_aba_ditos()
             if isinstance(c.get("uniq"), str) and isinstance(c.get("secoes"), dict)
-            and c["secoes"].get("controles") == _origem(sessao))
+            and c["secoes"].get(SECAO_DO_CANAL["mira"]) == _origem(sessao))
 
     def _anticheat_do_jogo(self, jogo: str) -> str:
         from hefesto_dualsense4unix.integrations.prontuario_dos_jogos import jogos_instalados
@@ -2037,6 +2060,9 @@ class Porta:
         for dono in PESO_DA_MIRA.donos_do_giro():
             if modo != f"extensao:{dono}":
                 PESO_DA_MIRA.ligar(dono, uniq)
+        fonte = self._fonte()
+        if fonte is not None:
+            fonte.soltar_fora_da_secao(uniq)
         chave = chave_de_sensor(uniq)
         for dono, escalado in sorted(self._escalas):
             if chave_de_sensor(escalado) == chave and modo != f"extensao:{dono}":
@@ -2318,6 +2344,9 @@ class Porta:
             float(corpo),
             None if gatilhos is None else str(gatilhos["tipo"]),
             0.0 if gatilhos is None else float(gatilhos["forca"]))
+        if (pedido.som_no_corpo > 0 or pedido.tipo is not None) and _a_secao_cala(
+                fonte, _origem(sessao), "corpo", uniq):
+            raise _recusa_da_secao("corpo")
         try:
             fonte.corpo.pedir(_origem(sessao), uniq, pedido, ate_ms)
         except ValueError as exc:
@@ -2396,6 +2425,9 @@ class Porta:
             raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
                 str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "som", "modo": modo})
         pedido = PedidoDoAltoFalante(pedida, None if volume is None else float(volume))
+        if (pedida is not None or volume is not None) and _a_secao_cala(
+                fonte, _origem(sessao), "alto_falante", uniq):
+            raise _recusa_da_secao("alto_falante")
         try:
             fonte.alto_falante.pedir(_origem(sessao), uniq, pedido, ate_ms)
         except ValueError as exc:
@@ -2852,6 +2884,9 @@ class Porta:
             raise RecusaError(
                 CODE_O_JOGO_ESCREVE, "o jogo está escrevendo a luz deste controle"
             )
+        if not pedido.get("parar") and _a_secao_cala(
+                self._fonte(), _origem(sessao), "luz.pulso", uniq):
+            raise _recusa_da_secao("luz.pulso")
         if self._pulsador is None:
             raise RecusaError(CODE_NAO_ESCREVEU, "não escreveu: o motor da luz não subiu")
         try:
@@ -2977,15 +3012,7 @@ class Porta:
         pedido = traduzir(params, uniq)
         fonte = self._fonte()
         if fonte is None:
-            if self._o_jogo_escreve(uniq, canal):
-                raise RecusaError(
-                    CODE_O_JOGO_ESCREVE,
-                    f"o jogo está escrevendo {_NOME_DO_CANAL[canal]} deste controle",
-                    {"vence": "jogo", "canal": canal},
-                )
-            resposta = await self._levar(metodo, metodo_do_servico, pedido)
-            self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
-            return resposta
+            raise _recusa_da_secao(canal)
         vagas = _vagas_do_pedido(canal, params)
         soltar_a_camada = self._soltar_a_camada_da_extensao(canal, uniq, params)
         if soltar_a_camada is not None:

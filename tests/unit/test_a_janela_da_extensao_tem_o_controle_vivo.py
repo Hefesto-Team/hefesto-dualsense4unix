@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.core.events import EventBus
+from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.interface import controle_vivo as cv
 from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 from hefesto_dualsense4unix.mods.manifesto import Manifesto
@@ -40,12 +41,14 @@ async def _porta(pasta: pathlib.Path, relogio: _Relogio, jogo_escreve: set[str])
     async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
         return {"status": "ok"}
 
+    fonte = tv.FonteDeFora(
+        tv.Teto(), do_jogo=lambda _uniq, canal, _vaga: 1.0 if canal in jogo_escreve else 0.0)
     porta = Porta(pasta / "mods.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: canal in jogo_escreve,
                   uniq_do_posto=lambda: P1, relogio=relogio,
                   controles=lambda: [{"uniq": P1, "jogador": 1, "cor": "Cosmic Red"},
                                      {"uniq": P2, "jogador": 2, "cor": ""}],
-                  apelidos=ApelidosQueLembram())
+                  arbitro=lambda: fonte, apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", os.getpid(),
                     ["escrever:luz", "escrever:gatilho", "publicar:acessorios.estado"])
