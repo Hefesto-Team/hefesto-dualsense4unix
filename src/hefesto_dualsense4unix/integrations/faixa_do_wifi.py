@@ -32,6 +32,7 @@ PROVAVEL = "provavel"
 FORA = "fora"
 
 ESPERA_DE_CADA_PERGUNTA_S = 1.5
+TETO_DE_PONTOS_LIDOS = 32
 SEGURA_O_ULTIMO_VALOR_S = 25.0
 
 _NO_DA_INTERFACE_USB = re.compile(r"\d+-[\d.]+:\d+\.\d+")
@@ -57,6 +58,7 @@ class RedeSemFio:
     frequencia_mhz: int
     largura_mhz: int | None
     chave: str = ""
+    vizinhas: tuple[tuple[int, int | None], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -219,7 +221,24 @@ def _rede_do_dispositivo(
         frequencia_mhz=frequencia,
         largura_mhz=largura if isinstance(largura, int) and largura > 0 else None,
         chave=chave,
+        vizinhas=_vizinhas_em_2_4(ponte, caminho, str(ponto)),
     )
+
+
+def _vizinhas_em_2_4(
+    ponte: _Barramento, caminho: str, ativo: str
+) -> tuple[tuple[int, int | None], ...]:
+    pontos = _pedir(ponte, caminho, INTERFACE_SEM_FIO, "AccessPoints")
+    if not isinstance(pontos, list | tuple):
+        return ()
+    achadas: set[tuple[int, int | None]] = set()
+    for ponto in [str(x) for x in pontos if str(x) != ativo][:TETO_DE_PONTOS_LIDOS]:
+        frequencia = _pedir(ponte, ponto, INTERFACE_DO_PONTO, "Frequency")
+        if not isinstance(frequencia, int) or not 0 < frequencia < FIM_DA_BANDA_DE_2_4_GHZ_MHZ:
+            continue
+        largura = _pedir(ponte, ponto, INTERFACE_DO_PONTO, "Bandwidth")
+        achadas.add((frequencia, largura if isinstance(largura, int) and largura > 0 else None))
+    return tuple(sorted(achadas, key=lambda v: (v[0], v[1] or 0)))
 
 
 __all__ = [
