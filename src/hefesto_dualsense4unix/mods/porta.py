@@ -594,14 +594,21 @@ _NOME_DA_SECAO = {
 }
 
 
-def _recusa_da_secao(canal: str) -> RecusaError:
-    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import SECAO_DO_CANAL
+def _recusa_da_secao(canal: str, uniq: str) -> RecusaError:
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
+        SECAO_DO_CANAL,
+        modos_da_aba_ditos,
+    )
 
     secao = SECAO_DO_CANAL[canal]
+    chave = chave_de_sensor(uniq)
+    modo = next((c["secoes"].get(secao) for c in modos_da_aba_ditos()
+                 if isinstance(c.get("uniq"), str) and isinstance(c.get("secoes"), dict)
+                 and chave_de_sensor(c["uniq"]) == chave), None)
     return RecusaError(
         CODE_NAO_ESCREVEU,
         f"a seção {_NOME_DA_SECAO[secao]} deste controle não está no modo da extensão",
-        {"canal": canal, "secao": secao})
+        {"canal": canal, "secao": secao, "modo": modo})
 
 
 def _a_secao_cala(fonte: Any, origem: str, canal: str, uniq: str) -> bool:
@@ -721,7 +728,7 @@ _FRASE_DO_MODO_QUE_CALA = {
 }
 
 
-def _recusa_do_veredito(veredito: Any, canal: str) -> RecusaError:
+def _recusa_do_veredito(veredito: Any, canal: str, uniq: str) -> RecusaError:
     if veredito.motivo == "teto":
         return RecusaError(CODE_TETO_CHEIO, "o teto de efeitos deste controle está cheio",
                            {"canal": canal})
@@ -729,7 +736,7 @@ def _recusa_do_veredito(veredito: Any, canal: str) -> RecusaError:
         return RecusaError(CODE_SEM_PONTE, "o rádio deste controle está sem vaga para o som",
                            {"canal": canal})
     if veredito.motivo == "secao":
-        return _recusa_da_secao(canal)
+        return _recusa_da_secao(canal, uniq)
     if veredito.motivo == "sem_no":
         return RecusaError(CODE_NAO_ESCREVEU, "o controle está sem o alto-falante agora")
     if veredito.motivo == "modo":
@@ -2346,7 +2353,7 @@ class Porta:
             0.0 if gatilhos is None else float(gatilhos["forca"]))
         if (pedido.som_no_corpo > 0 or pedido.tipo is not None) and _a_secao_cala(
                 fonte, _origem(sessao), "corpo", uniq):
-            raise _recusa_da_secao("corpo")
+            raise _recusa_da_secao("corpo", uniq)
         try:
             fonte.corpo.pedir(_origem(sessao), uniq, pedido, ate_ms)
         except ValueError as exc:
@@ -2427,7 +2434,7 @@ class Porta:
         pedido = PedidoDoAltoFalante(pedida, None if volume is None else float(volume))
         if (pedida is not None or volume is not None) and _a_secao_cala(
                 fonte, _origem(sessao), "alto_falante", uniq):
-            raise _recusa_da_secao("alto_falante")
+            raise _recusa_da_secao("alto_falante", uniq)
         try:
             fonte.alto_falante.pedir(_origem(sessao), uniq, pedido, ate_ms)
         except ValueError as exc:
@@ -2875,6 +2882,11 @@ class Porta:
             uniq = carga.get("uniq") if isinstance(carga, dict) else None
             self._repouso_do_movimento(uniq if isinstance(uniq, str) and uniq else None)
 
+    def _pulsar_de_fato(self, uniq: str, pedido: dict[str, Any]) -> dict[str, Any]:
+        if self._pulsador is None:
+            raise RuntimeError("o motor da luz não subiu")
+        return self._pulsador(uniq, pedido)
+
     def _pulsar(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
         if "pedir:luz.pulso" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão pedir:luz.pulso")
@@ -2886,11 +2898,18 @@ class Porta:
             )
         if not pedido.get("parar") and _a_secao_cala(
                 self._fonte(), _origem(sessao), "luz.pulso", uniq):
-            raise _recusa_da_secao("luz.pulso")
+            raise _recusa_da_secao("luz.pulso", uniq)
         if self._pulsador is None:
             raise RecusaError(CODE_NAO_ESCREVEU, "não escreveu: o motor da luz não subiu")
         try:
-            return self._pulsador(uniq, pedido)
+            resposta = self._pulsador(uniq, pedido)
+            fonte = self._fonte()
+            if fonte is not None:
+                fonte.pulsos.pop(uniq, None)
+                if not pedido.get("parar") and resposta.get("aplicado"):
+                    fonte.pulsos[uniq] = (
+                        _origem(sessao), lambda: self._pulsar_de_fato(uniq, {"parar": True}))
+            return resposta
         except Exception as exc:
             logger.warning("mods_porta_pulso_falhou", err=str(exc))
             raise RecusaError(CODE_NAO_ESCREVEU, f"não escreveu: {type(exc).__name__}") from exc
@@ -3012,7 +3031,7 @@ class Porta:
         pedido = traduzir(params, uniq)
         fonte = self._fonte()
         if fonte is None:
-            raise _recusa_da_secao(canal)
+            raise _recusa_da_secao(canal, uniq)
         vagas = _vagas_do_pedido(canal, params)
         soltar_a_camada = self._soltar_a_camada_da_extensao(canal, uniq, params)
         if soltar_a_camada is not None:
@@ -3027,7 +3046,7 @@ class Porta:
                 lambda: self._reescrever(metodo, metodo_do_servico, soltar_a_camada)),
         )
         if not veredito.vale:
-            raise _recusa_do_veredito(veredito, canal)
+            raise _recusa_do_veredito(veredito, canal, uniq)
         if veredito.coberto:
             return {"status": "coberto", "vence": veredito.vence}
         if veredito.motivo == "solto" and any(f > 0 for f in veredito.fortes.values()):
@@ -3105,7 +3124,7 @@ class Porta:
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"{metodo}: {exc}") from exc
         if not veredito.vale:
-            raise _recusa_do_veredito(veredito, canal)
+            raise _recusa_do_veredito(veredito, canal, uniq)
         if not veredito.coberto:
             self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
         resposta: dict[str, Any] = {"status": "coberto" if veredito.coberto else "ok"}
@@ -3161,7 +3180,7 @@ class Porta:
                 "leds.set", "led.player_set", {"uniq": uniq, "bits": anteriores}),
         )
         if not veredito.vale:
-            raise _recusa_do_veredito(veredito, "leds")
+            raise _recusa_do_veredito(veredito, "leds", uniq)
         if veredito.coberto:
             return {"status": "coberto", "vence": veredito.vence}
         await self._levar("leds.set", "led.player_set", {"uniq": uniq, "bits": bits})

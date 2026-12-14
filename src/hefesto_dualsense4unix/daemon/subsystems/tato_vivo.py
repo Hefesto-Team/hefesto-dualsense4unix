@@ -3707,6 +3707,7 @@ class FonteDeFora:
         self.sons: dict[tuple[str, str], PadraoDeFora] = {}
         self._devolver: list[tuple[str, str, str, Callable[[], object]]] = []
         self.toques: dict[tuple[str, str], ToqueDeFora] = {}
+        self.pulsos: dict[str, tuple[str, Callable[[], object]]] = {}
         self._estalos: deque[tuple[float, Any]] = deque(maxlen=ESTALOS_GUARDADOS)
         self._trava = threading.Lock()
         self.acordar: Callable[[], object] | None = None
@@ -3782,14 +3783,15 @@ class FonteDeFora:
         if o_modo_cala_a_extensao(self.modo_de(uniq)):
             self.contadores["recusas_do_modo"] += 1
             return Veredito(False, "modo", ORIGEM_DO_JOGO)
+        if self.secao_cala(origem, canal, uniq):
+            self.soltar(origem, canal, uniq, vagas)
+            return Veredito(False, "secao", ORIGEM_DO_JOGO)
         prazo = ate_s is not None
         ate = agora + (min(max(ate_s or 0.0, 0.0), PRAZO_MAXIMO_DE_FORA_S) if prazo else vida_s)
         if all(forca <= 0 for forca in vagas.values()):
             self.soltar(origem, canal, uniq, vagas)
             fortes = {v: self.rival(uniq, canal, v, origem, agora)[1] for v in vagas}
             return Veredito(True, "solto", fortes=fortes)
-        if self.secao_cala(origem, canal, uniq):
-            return Veredito(False, "secao", ORIGEM_DO_JOGO)
         rivais = {v: self.rival(uniq, canal, v, origem, agora) for v in vagas}
         ganhas = [v for v, forca in vagas.items()
                   if forca > 0 and self._vence(canal, forca, rivais[v])
@@ -3863,6 +3865,13 @@ class FonteDeFora:
             for dono, u in pedidos.chaves():
                 if perto(u) and self.secao_cala(dono, canal, u):
                     pedidos.soltar(dono, u)
+        for u, (dono, parar) in list(self.pulsos.items()):
+            if perto(u) and self.secao_cala(dono, "luz.pulso", u):
+                self.pulsos.pop(u, None)
+                try:
+                    parar()
+                except Exception:
+                    logger.warning("tato_de_fora_pulso_nao_parou", uniq=u, exc_info=True)
 
     def esquecer(self, origem: str) -> None:
         self._acordar_o_laco()
