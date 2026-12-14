@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
 
 import pytest
 
 from hefesto_dualsense4unix.interface import onde
+from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
 from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
 
 PAGINA = onde.PUBLICADO / "08-conexoes.html"
@@ -245,3 +247,62 @@ def test_cada_seta_fecha_e_reabre_so_a_propria_secao(lido):
     assert [s["aberta"] for s in radio_fechou] == [True, False], radio_fechou
     for aberta in (gestao_abriu, radio_abriu):
         assert all(s["aberta"] and s["altura"] > 0 for s in aberta), aberta
+
+
+SEM_PONTE = "o jogo não abriu o som nem a vibração deste controle"
+
+
+def _o_controle_da_tarde(ponte: str | None, sem_ponte: str = SEM_PONTE) -> dict:
+    return {"id": "aa:bb:cc:00:00:c1", "tipo": "controle", "lugar": "L1", "nome": "Azul",
+            "rotulo": "Player 1", "cor": "#7eb8d4", "mic": True, "ponte": ponte,
+            "haptica_no_ar": ponte is not None, "pede_ponte": True, "sem_ponte": sem_ponte,
+            "alem": False, "esperando": False, "fixo": False, "luz": True, "hz_mov": 250.0,
+            "hz_voz": 100.0, "sinal": -40}
+
+
+def _a_cena_da_tarde(ponte: str | None, sem_ponte: str = SEM_PONTE) -> dict:
+    return {"lugares": [{"id": "L1", "nome": "Esquerda"}],
+            "aparelhos": [_o_controle_da_tarde(ponte, sem_ponte)], "evitados": [],
+            "canais_medidos": {"L1": True}, "vizinhos": [], "wifi": [], "portas": [],
+            "procurando": a08.PROCURAR_DESLIGADO}
+
+
+def test_o_controle_sem_ponte_ocupa_a_vaga_a_espera_e_diz_por_que():
+    cena = _a_cena_da_tarde(None)
+    lugar = a08.html_do_lugar(cena["lugares"][0], cena)
+    assert re.search(r'<i class="aguarda" style="--p:#7eb8d4">', lugar), \
+        "o controle à espera do jogo pinta a vaga dele, tracejada, na cor dele"
+    assert "1 à espera do jogo" in a08.fala_da_lotacao(cena["lugares"][0], cena)
+    assert re.search(r'class="coluna som off aguarda"[^>]*title="[^"]*O jogo não abriu o som', lugar), \
+        "a coluna do som diz por que está apagada"
+    mapa = a08.html_dos_canais(cena)
+    assert re.search(r'class="ar-ponte" data-ponte="aguarda"[^>]*title="Som e vibração: o jogo não'
+                     r' abriu o som', mapa), "a linha do controle no mapa do ar mostra a espera"
+    ponte = re.search(r'<span class="ar-ponte" data-ponte="aguarda".*?</span>', mapa, re.S)
+    assert ponte and ponte.group(0).count('<i class="aguarda">') == 2, \
+        "o som e a vibração aparecem à espera na linha do controle"
+
+
+def test_o_porque_da_ponte_sai_escapado_no_titulo_da_coluna_e_do_mapa():
+    cena = _a_cena_da_tarde(None, '"><img src=x onerror=alert(1)>')
+    lugar = a08.html_do_lugar(cena["lugares"][0], cena)
+    mapa = a08.html_dos_canais(cena)
+    assert "<img" not in lugar and "<img" not in mapa
+    assert lugar.count("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;") == 2, \
+        "o porquê chega às colunas do som e da vibração, escapado"
+
+
+def test_com_a_ponte_de_pe_a_linha_do_mapa_acende_som_e_vibracao():
+    cena = _a_cena_da_tarde("som")
+    mapa = a08.html_dos_canais(cena)
+    assert re.search(r'class="ar-ponte" data-ponte="no-ar"[^>]*title="Som no ar · Vibração no ar"',
+                     mapa)
+    assert '<i class="aguarda"' not in a08.html_do_lugar(cena["lugares"][0], cena)
+
+
+def test_nenhuma_regra_do_radio_pinta_de_vermelho():
+    from hefesto_dualsense4unix.interface import aba08
+
+    vermelhas = [r for r in re.findall(r"\.radio[^{}]*\{[^{}]*\}", aba08.CSS_DA_SECAO_DO_RADIO)
+                 if "var(--red)" in r]
+    assert vermelhas == [], "o engasga e o resto do rádio usam a cor de aviso"

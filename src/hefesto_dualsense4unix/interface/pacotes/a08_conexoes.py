@@ -2705,6 +2705,25 @@ def leva_a_vibracao(ap: dict[str, Any]) -> bool:
         ap.get("ponte") == "som" and bool(ap.get("haptica_no_ar")))
 
 
+def espera_a_ponte(ap: dict[str, Any]) -> bool:
+    return (ap.get("tipo") == "controle" and bool(ap.get("pede_ponte")) and not ap.get("ponte")
+            and _no_ar(ap) and not ap.get("esperando"))
+
+
+SOBE_COM_O_JOGO = "sobe quando o jogo abrir o som"
+
+
+def por_que_sem_ponte(ap: dict[str, Any]) -> str:
+    return _maiuscula(str(ap.get("sem_ponte") or SOBE_COM_O_JOGO))
+
+
+def estado_da_ponte(ap: dict[str, Any]) -> tuple[frozenset[str], frozenset[str]]:
+    if espera_a_ponte(ap):
+        return frozenset(), frozenset({"som", "vibra"})
+    no_ar = colunas_ligadas(ap) & {"som", "vibra"}
+    return frozenset(no_ar), frozenset()
+
+
 def colunas_ligadas(ap: dict[str, Any]) -> frozenset[str]:
     if not _no_ar(ap) or ap.get("esperando"):
         return frozenset()
@@ -2761,6 +2780,8 @@ def _a_coluna(ap: dict[str, Any], cena: dict[str, Any], chave: str, rotulo: str,
                 f'data-gesto="custo-mic" data-alvo="{aid}">{_ic(icone)}{hz}</button>')
     alem = " alem" if chave in ("som", "vibra") and ligada and ap.get("alem") else ""
     passou = ": passou do limite, pode engasgar" if alem else ""
+    if chave in ("som", "vibra") and not ligada and espera_a_ponte(ap):
+        alem, passou = " aguarda", f": {_x(por_que_sem_ponte(ap))}"
     return (f'<span class="{classes}{alem}" role="img" aria-label="{rotulo}{de_quem}: {estado}" '
             f'title="{rotulo}{passou}" data-alvo="{aid}">{_ic(icone)}{hz}</span>')
 
@@ -2910,9 +2931,16 @@ def _o_que_segurar(ap: dict[str, Any]) -> str:
             f'{_desenho_de(ap)}{_x(gesto)}</span>')
 
 
+def _a_espera_da_ponte(cena: dict[str, Any], lid: str) -> list[dict[str, Any]]:
+    return [a for a in _moradores(cena, lid) if espera_a_ponte(a)]
+
+
 def fala_da_lotacao(lug: dict[str, Any], cena: dict[str, Any]) -> str:
     lid = str(lug["id"])
     partes = [f"{len(_pontes(cena, lid))} de {n_max_do_lugar(cena, lid)} com som e vibração"]
+    esperam = len(_a_espera_da_ponte(cena, lid))
+    if esperam:
+        partes.append(f"{esperam} à espera do jogo")
     canais = _canais_de(cena, lid)
     if canais is not None:
         partes.append(f"{canais} de {CANAIS_DO_BT} canais")
@@ -2923,11 +2951,15 @@ def _lotacao_do_lugar(lug: dict[str, Any], cena: dict[str, Any]) -> str:
     lid = str(lug["id"])
     pontes = _pontes(cena, lid)
     maximo = n_max_do_lugar(cena, lid)
+    esperam = _a_espera_da_ponte(cena, lid)
     vagas = []
     for i in range(max(maximo, len(pontes))):
         ap = pontes[i] if i < len(pontes) else None
-        classe = ("cheia" if ap else "livre") + (" alem" if i >= maximo else "") + (
-            " reservada" if ap and ap.get("esperando") else "")
+        k = i - len(pontes)
+        espera = esperam[k] if ap is None and 0 <= k < len(esperam) else None
+        classe = ("cheia" if ap else "aguarda" if espera else "livre") + (
+            " alem" if i >= maximo else "") + (" reservada" if ap and ap.get("esperando") else "")
+        ap = ap or espera
         tinta = f' style="--p:{_x(_cor_de(ap))}"' if ap else ""
         vagas.append(f'<i class="{classe}"{tinta}></i>')
         if i == maximo - 1 and len(pontes) > maximo:
@@ -3915,8 +3947,28 @@ def _respiros_da_cena(cena: dict[str, Any]) -> dict[str, int]:
             if a.get("tipo") == "controle" and _no_ar(a)}
 
 
+PONTE_NO_AR = {"som": "Som no ar", "vibra": "Vibração no ar"}
+
+
+def a_ponte_na_linha(ap: dict[str, Any] | None) -> str:
+    if not ap or ap.get("tipo") != "controle":
+        return ""
+    no_ar, espera = estado_da_ponte(ap)
+    if not no_ar and not espera:
+        return ""
+    if espera:
+        fala = f"Som e vibração: {por_que_sem_ponte(ap).lower()}"
+        marcas = "".join(f'<i class="aguarda">{_ic(c)}</i>' for c in ("som", "vibra"))
+    else:
+        fala = " · ".join(PONTE_NO_AR[c] for c in ("som", "vibra") if c in no_ar)
+        marcas = "".join(f'<i class="no-ar">{_ic(c)}</i>' for c in ("som", "vibra") if c in no_ar)
+    estado = "aguarda" if espera else "no-ar"
+    return (f'<span class="ar-ponte" data-ponte="{estado}" role="img" title="{_x(fala)}" '
+            f'aria-label="{_x(fala)}">{marcas}</span>')
+
+
 def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str, str],
-                   subs: dict[str, str] | None = None, respiro: int = 0) -> str:
+                   subs: dict[str, str] | None = None, respiro: int = 0, ponte: str = "") -> str:
     cor = cores[linha.id]
     nada = _passo_da_linha(linha.id) == receptor_sem_fio.PASSO_NADA
     if linha.celulas:
@@ -3960,7 +4012,7 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
             f'data-legenda="{_x(tipo_na_legenda(str(linha.tipo)))}" '
             f'data-briga="{_x(" ".join(linha.briga))}" data-quem="{_x(donos)}"{culpados} '
             f'tabindex="0" style="--cor:{_x(cor)}">{rot}{faixa}'
-            f'<div class="ar-estado">{_o_ponto(linha)}</div></div>')
+            f'<div class="ar-estado">{ponte}{_o_ponto(linha)}</div></div>')
 
 
 def _glifo_do_aparelho(linha: Any) -> str:
@@ -4000,6 +4052,7 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
         subs[linha.id] = linha.sub
     saida = []
     respiros = _respiros_da_cena(cena)
+    aparelhos = {str(a.get("id")): a for a in cena.get("aparelhos") or ()}
     pede = {str(x.get("lugar")) for x in cena.get("pedindo") or ()}
     pulso = (f'<span class="ar-pulso" role="img" title="{PEDINDO_PARA_PAREAR}" '
              f'aria-label="{PEDINDO_PARA_PAREAR}"></span>')
@@ -4012,7 +4065,7 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
         if linhas:
             saida += [f'<div class="ar-do" data-do="{_x(ad.id)}">' + "".join(_em_colunas(
                 [_a_linha_do_ar(ln, _o_rotulo_do_aparelho(ln), cores, nomes, subs,
-                                respiros.get(ln.id, 0))
+                                respiros.get(ln.id, 0), a_ponte_na_linha(aparelhos.get(ln.id)))
                  for ln in linhas]))
                 + "</div>"]
     de_fora = html_das_ondas_de_fora(cena, regua, rotulos, cores, nomes)
@@ -5056,6 +5109,7 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
             "mic": (not audio.get("mic_mudo")) if "mic_mudo" in audio
             else bool(c.get("hz_voz")),
             "ponte": ponte if ponte in ("som", "haptica") else None, "alem": passou,
+            "sem_ponte": str(c.get("ponte_porque") or ""),
             "pede_ponte": True, "pelo_motor": c.get("corpo_pelo_motor"),
             "hz_mov": c.get("hz_movimento"), "hz_voz": c.get("hz_voz"),
             "sinal": c.get("sinal_dbm"), "haptica_no_ar": bool(c.get("haptica_no_ar")),
