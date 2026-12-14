@@ -506,7 +506,7 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
     "navegacao_interna.flag": (CASA, "a Navegação Interna e o tipo de navegação"),
     "arranjo_do_desktop.json": (CASA, "o arranjo do modo desktop: Navegação ou Point and click"),
     "big_picture.flag": (CASA, "o Modo Big Picture ligado (escolha da máquina, não do controle)"),
-    "plugins.flag": (CASA, "os plugins ligados pela mão (`hefesto plugin ligar`)"),
+    "plugins.flag": (CASA, "os plugins em Python de antes, que o serviço só avisa no diário"),
     "metrics.flag": (CASA, "as métricas ligadas pela mão (`hefesto metrics ligar`)"),
     "gamepad_emulation.flag": (CASA, "a emulação de gamepad"),
     "gamepad_disabled.flag": (CASA, "a emulação de gamepad desligada"),

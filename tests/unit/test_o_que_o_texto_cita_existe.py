@@ -116,3 +116,26 @@ def test_a_citacao_de_teste_que_saiu_e_acusada(tmp_path):
     (tmp_path / "docs" / "nota.txt").write_text(
         "ver tests/unit/test_vivo.py e tests/unit/test_que_saiu.py\n", encoding="utf-8")
     assert _citacoes_mortas(tmp_path, ["docs/nota.txt"]) == ["docs/nota.txt: tests/unit/test_que_saiu.py"]
+
+
+COMANDO_CITADO = re.compile(r"`hefesto ([a-z-]+)(?: ([a-z-]+))?`")
+
+
+def _comandos_ausentes(descricoes, app):
+    raiz = {c.name or c.callback.__name__ for c in app.registered_commands}
+    grupos = {g.name: {c.name or c.callback.__name__ for c in g.typer_instance.registered_commands}
+              for g in app.registered_groups}
+    return [f"{chave}: hefesto {' '.join(filter(None, citado))}"
+            for chave, descricao in descricoes
+            for citado in COMANDO_CITADO.findall(descricao)
+            if not (citado[0] in raiz and not citado[1]) and citado[1] not in grupos.get(citado[0], ())]
+
+
+def test_o_comando_citado_na_memoria_dos_controles_existe():
+    from hefesto_dualsense4unix.cli.app import app
+    from hefesto_dualsense4unix.utils.memoria_dos_controles import CLASSIFICACAO
+
+    descricoes = [(chave, descricao) for chave, (_, descricao) in CLASSIFICACAO.items()]
+    assert _comandos_ausentes(descricoes, app) == []
+    assert _comandos_ausentes([("x.flag", "ligado por `hefesto plugin ligar`")], app) == [
+        "x.flag: hefesto plugin ligar"]
