@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.core.events import EventBus
+from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods.manifesto import Manifesto
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
@@ -33,7 +34,8 @@ async def _porta(pasta: pathlib.Path, permissoes: list[str]) -> Porta:
     porta = Porta(pasta / "mods.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
                   controles=lambda: [{"uniq": P1, "jogador": 1, "cor": ""}],
-                  apelidos=ApelidosQueLembram())
+                  arbitro=lambda: fonte, apelidos=ApelidosQueLembram())
+    fonte = tv.FonteDeFora(tv.Teto())
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", os.getpid(), permissoes)
     return porta

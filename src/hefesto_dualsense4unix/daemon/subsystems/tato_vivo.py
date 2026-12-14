@@ -2652,6 +2652,12 @@ def _ler_a_receita(nome: str) -> Receita:
 
 
 SECOES_DO_MODO = ("controles", "gatilhos", "luz", "vibracao")
+SECAO_DO_CANAL = MappingProxyType({
+    "gatilho": "gatilhos",
+    "luz": "luz", "leds": "luz", "luz.pulso": "luz",
+    "vibracao": "vibracao", "haptica": "vibracao", "corpo": "vibracao",
+    "alto_falante": "controles", "mira": "controles", "som": "controles",
+})
 _MODO_DA_ABA_DITO: dict[str, dict[str, Any]] = {}
 
 
@@ -2696,18 +2702,36 @@ def modos_do_perfil_ativo(daemon: Any) -> tuple[str, dict[str, str]]:
     return nome, secoes_do_perfil(lida[1])
 
 
-def publicar_o_modo_da_aba(daemon: Any, vivas: frozenset[str]) -> None:
-    from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
+def pilulas_do_controle(
+    daemon: Any, uniq: str, vivas: frozenset[str] | None = None,
+) -> dict[str, str] | None:
     from hefesto_dualsense4unix.profiles.schema import modo_que_vale
 
-    bus = getattr(daemon, "bus", None)
-    nome = _nome_do_perfil_ativo(daemon)
     lida = _VISTA_LIDA
-    if bus is None or lida is None or lida[0] != nome:
+    if lida is None or lida[0] != _nome_do_perfil_ativo(daemon):
+        return None
+    vivas = extensoes_vivas_do(daemon) if vivas is None else vivas
+    return {s: modo_que_vale(m, vivas) or m for s, m in secoes_do_perfil(lida[1], uniq).items()}
+
+
+def a_secao_cala_a_extensao(origem: str, canal: str, uniq: str, *, daemon: Any) -> bool:
+    secao = SECAO_DO_CANAL[canal]
+    if not origem.startswith(PREFIXO_DA_EXTENSAO):
+        return False
+    pilulas = pilulas_do_controle(daemon, uniq)
+    return pilulas is None or pilulas.get(secao) != origem
+
+
+def publicar_o_modo_da_aba(daemon: Any, vivas: frozenset[str]) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
+
+    bus = getattr(daemon, "bus", None)
+    if bus is None:
         return
     for controle in controles_do_daemon(daemon):
-        secoes = {s: modo_que_vale(m, vivas) or m
-                  for s, m in secoes_do_perfil(lida[1], controle.uniq).items()}
+        secoes = pilulas_do_controle(daemon, controle.uniq, vivas)
+        if secoes is None:
+            return
         carga = {"uniq": controle.uniq, "jogador": _jogador_de(daemon, controle.uniq),
                  "secoes": secoes}
         if _MODO_DA_ABA_DITO.get(controle.uniq) != carga:
@@ -3519,10 +3543,15 @@ class PedidosDoCorpo:
                     f"no máximo {PEDIDOS_DO_CORPO_POR_EXTENSAO} controles com pedido por extensão")
             self._pedidos[chave] = (pedido, agora + ate_ms / 1000.0)
 
-    def soltar(self, dono: str) -> None:
+    def soltar(self, dono: str, uniq: str | None = None) -> None:
+        alvo = None if uniq is None else norm_mac(uniq) or uniq
         with self._trava:
-            for chave in [c for c in self._pedidos if c[0] == dono]:
+            for chave in [c for c in self._pedidos if c[0] == dono and alvo in (None, c[1])]:
                 del self._pedidos[chave]
+
+    def chaves(self) -> list[tuple[str, str]]:
+        with self._trava:
+            return list(self._pedidos)
 
     def _vivos(self) -> list[tuple[str, PedidoDoCorpo]]:
         agora = self._relogio()
@@ -3597,10 +3626,15 @@ class PedidosDoAltoFalante:
                     "de alto-falante por extensão")
             self._pedidos[chave] = (pedido, agora + ate_ms / 1000.0)
 
-    def soltar(self, dono: str) -> None:
+    def soltar(self, dono: str, uniq: str | None = None) -> None:
+        alvo = None if uniq is None else norm_mac(uniq) or uniq
         with self._trava:
-            for chave in [c for c in self._pedidos if c[0] == dono]:
+            for chave in [c for c in self._pedidos if c[0] == dono and alvo in (None, c[1])]:
                 del self._pedidos[chave]
+
+    def chaves(self) -> list[tuple[str, str]]:
+        with self._trava:
+            return list(self._pedidos)
 
     def _vivos(self) -> list[tuple[str, PedidoDoAltoFalante]]:
         agora = self._relogio()
@@ -3640,6 +3674,7 @@ class FonteDeFora:
         teto: Teto,
         *,
         modo_de: Callable[[str], str | None] = lambda uniq: None,
+        secao_cala: Callable[[str, str, str], bool] = lambda origem, canal, uniq: False,
         do_jogo: Callable[[str, str, str], float] = lambda uniq, canal, vaga: 0.0,
         radio_cede: Callable[[str], bool] = lambda uniq: False,
         tocar_haptica: Callable[[str, Any, str], object] = lambda uniq, amostras, lado: False,
@@ -3655,6 +3690,7 @@ class FonteDeFora:
         self.relogio = relogio
         self.teto = teto
         self.modo_de = modo_de
+        self.secao_cala = secao_cala
         self.do_jogo = do_jogo
         self.radio_cede = radio_cede
         self.tocar_haptica = tocar_haptica
@@ -3752,6 +3788,8 @@ class FonteDeFora:
             self.soltar(origem, canal, uniq, vagas)
             fortes = {v: self.rival(uniq, canal, v, origem, agora)[1] for v in vagas}
             return Veredito(True, "solto", fortes=fortes)
+        if self.secao_cala(origem, canal, uniq):
+            return Veredito(False, "secao", ORIGEM_DO_JOGO)
         rivais = {v: self.rival(uniq, canal, v, origem, agora) for v in vagas}
         ganhas = [v for v, forca in vagas.items()
                   if forca > 0 and self._vence(canal, forca, rivais[v])
@@ -3806,6 +3844,25 @@ class FonteDeFora:
                 self._vivos[chave] = outros
             else:
                 self._vivos.pop(chave, None)
+
+    def soltar_fora_da_secao(self, uniq: str | None = None) -> None:
+        alvo = None if uniq is None else norm_mac(uniq) or uniq
+
+        def perto(u: str) -> bool:
+            return alvo is None or (norm_mac(u) or u) == alvo
+
+        for u, canal, vaga in [c for c in self._vivos if perto(c[0])]:
+            for origem in {p.origem for p in self._vivos.get((u, canal, vaga), ())}:
+                if self.secao_cala(origem, canal, u):
+                    self.soltar(origem, canal, u, (vaga,))
+        agora = self.relogio()
+        for (u, _lado), toque in list(self.toques.items()):
+            if perto(u) and self.secao_cala(toque.origem, "haptica", u):
+                toque.ate = min(toque.ate, agora)
+        for pedidos, canal in ((self.corpo, "corpo"), (self.alto_falante, "alto_falante")):
+            for dono, u in pedidos.chaves():
+                if perto(u) and self.secao_cala(dono, canal, u):
+                    pedidos.soltar(dono, u)
 
     def esquecer(self, origem: str) -> None:
         self._acordar_o_laco()
@@ -4078,6 +4135,8 @@ def _do_jogo_de_producao(daemon: Any) -> Callable[[str, str, str], float]:
 
 
 def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
+    fonte.secao_cala = partial(a_secao_cala_a_extensao, daemon=daemon)
+
     def modo_de(uniq: str) -> str | None:
         alvo = norm_mac(uniq)
         controle = next((c for c in controles_do_daemon(daemon) if norm_mac(c.uniq) == alvo), None)
@@ -4295,6 +4354,7 @@ class Passo:
             self._nome_lido = nome
             self.receita_vigente = receita_ativa(self.daemon)
             publicar_o_modo_da_aba(self.daemon, vivas)
+            self.motor.de_fora.soltar_fora_da_secao()
             self.motor.momentos = (
                 momentos_ativos(self.daemon)
                 if self.receita_vigente.momentos_da_imersao else SEM_MOMENTOS)
@@ -4878,6 +4938,7 @@ __all__ = [
     "MODO_NATIVO",
     "MODO_XBOX",
     "PREFIXO_DA_FONTE_DE_FORA",
+    "SECAO_DO_CANAL",
     "SEM_RUMBLE_NO_DEDO_S",
     "SEM_RUMBLE_S",
     "Atuador",
@@ -4911,6 +4972,7 @@ __all__ = [
     "Teto",
     "Veredito",
     "VibracaoDoGatilho",
+    "a_secao_cala_a_extensao",
     "andar_a_fonte_de_fora",
     "anotar_o_rumble",
     "bloco_do_dedo",
@@ -4937,6 +4999,7 @@ __all__ = [
     "padrao_de",
     "pede_o_ouvido",
     "pico_do_pulso",
+    "pilulas_do_controle",
     "planos_do_perfil",
     "provar_o_padrao",
     "receita_do_estilo",

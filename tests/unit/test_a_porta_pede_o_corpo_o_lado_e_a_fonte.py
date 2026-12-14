@@ -55,6 +55,7 @@ class _Cena:
         self.mesa = mesa_mod._Mesa(monkeypatch, **mesa)
         self.tocadores = cast("dict[str, _Tocador]", self.mesa.tocadores)
         self.fonte = tv.ligar_a_fonte_de_fora(self.mesa.daemon, self.mesa.motor.de_fora)
+        monkeypatch.setattr(self.fonte, "secao_cala", lambda _origem, _canal, _uniq: False)
         self.levar_o_rumble: list[tuple[str, int, int]] = []
         original = self.mesa.alto.levar_o_rumble
 
