@@ -573,6 +573,76 @@ def test_o_filho_que_morre_renasce_com_espera_que_dobra(monkeypatch, tmp_path) -
     src.parar()
 
 
+def test_o_no_que_ainda_nao_apareceu_e_a_espera_nao_contam_como_sumico(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    relogio = [1000.0]
+    monkeypatch.setattr(bt.time, "monotonic", lambda: relogio[0])
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    monkeypatch.setattr(src, "runner", lambda argv: "")
+    assert src.iniciar() is True
+    assert src.no_ar() is None, "o filho acabou de nascer e o nó ainda não chegou à lista: não é sumiço"
+    relogio[0] += bt.RECUO_PISO_S
+    assert src.no_ar() is False, "o filho vivo sem nó depois da carência é sumiço"
+    assert src.renascer() is True
+    lancar.filhos[-1].terminado = True
+    assert src.no_ar() is None, "dentro da espera o canal não é desmontado de novo"
+    assert len(lancar.lancados) == 2
+    relogio[0] = src._proxima
+    assert src.no_ar() is False
+    assert src.renascer() is True
+    src.parar()
+
+
+def test_o_filho_orfao_morre_pelo_pid_antes_de_o_novo_nascer(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    src, _runner, _lancar = _fonte(monkeypatch, tmp_path)
+    passos: list[object] = []
+    monkeypatch.setattr(bt, "filhos_orfaos", lambda conf: [777] if conf.endswith("/hefesto-hef_teste.conf") else [])
+    monkeypatch.setattr(bt.os, "kill", lambda pid, sinal: passos.append((pid, sinal)))
+    lancar_de_antes = src._lancar
+    src._lancar = lambda argv: (passos.append("filho"), lancar_de_antes(argv))[1]
+    assert src.iniciar() is True
+    assert passos == [(777, bt.signal.SIGTERM), "filho"]
+    src.parar()
+
+
+def test_o_filho_que_nao_sobe_nao_deixa_resto(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    src, _runner, _lancar = _fonte(monkeypatch, tmp_path)
+
+    def nao_sobe(argv: list[str]) -> _Filho:
+        raise FileNotFoundError(argv[0])
+
+    src._lancar = nao_sobe
+    assert src.iniciar() is False
+    assert src.module_id is None
+    assert list(tmp_path.rglob("hefesto-hef_teste.*")) == []
+
+
+def test_a_fifo_que_ainda_nao_tem_leitor_espera_o_filho_abrir(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setattr(bt.shutil, "which", lambda n: f"/usr/bin/{n}")
+    lancar, leitores = _Lancador(), []
+    src = bt.SourceVirtualPipeWire(nome="hef_teste", descricao="Teste", runner=_RunnerFalso(), lancar=lancar)
+
+    def o_filho_abre_a_leitura(_segundos: float) -> None:
+        if not leitores:
+            fifo = lancar.lancados[0][2][: -len(".conf")] + ".fifo"
+            leitores.append(os.open(fifo, os.O_RDONLY | os.O_NONBLOCK))
+
+    monkeypatch.setattr(bt.time, "sleep", o_filho_abre_a_leitura)
+    try:
+        assert src.iniciar() is True, "a FIFO criada e ainda sem leitor derrubou o filho que estava subindo"
+        assert src.escrever(b"\0\0") is True
+    finally:
+        src.parar()
+        for fd in leitores:
+            os.close(fd)
+
+
+def test_o_conf_guarda_o_acento_do_nome_sem_escape() -> None:
+    conf = bt.conf_da_fonte("hef_teste", "/run/é.fifo", 48000, 1, bt.propriedades_da_source("Microfone do João"))
+    assert 'node.description = "Microfone do João"' in conf
+    assert 'pipe.filename = "/run/é.fifo"' in conf
+
+
 def test_source_sem_pactl_nao_tenta_nada(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(bt.shutil, "which", lambda _n: None)
     runner, lancar = _RunnerFalso(), _Lancador()

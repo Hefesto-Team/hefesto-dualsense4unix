@@ -9,7 +9,6 @@ import json
 import os
 import shutil
 import signal
-import stat
 import subprocess
 import tempfile
 import threading
@@ -293,6 +292,8 @@ _MODULO_DO_FILHO = "libpipewire-module-pipe-tunnel"
 
 _ESPERA_PELA_FIFO_S = 3.0
 
+_PASSO_DA_FIFO_S = 0.05
+
 _ESPERA_PELO_FIM_DO_FILHO_S = 2.0
 
 
@@ -452,7 +453,9 @@ def _posicoes(canais: int) -> str:
 def conf_da_fonte(
     nome: str, fifo: str, taxa_hz: int, canais: int, propriedades: dict[str, str]
 ) -> str:
-    q = json.dumps
+    def q(valor: str) -> str:
+        return json.dumps(valor, ensure_ascii=False)
+
     props = " ".join(f"{chave} = {q(valor)}" for chave, valor in
                      {"node.name": nome, **propriedades}.items())
     posicao = _posicoes(canais)
@@ -631,27 +634,30 @@ class SourceVirtualPipeWire:
             logger.warning("bt_mic_filho_nao_subiu", source=self.nome, err=str(exc))
             self.parar()
             return False
-        self._esperar_a_fifo()
-        if not self._abrir_fifo():
+        if not self._abrir_a_fifo_do_filho():
             self.parar()
             return False
         logger.info("bt_mic_source_publicada", source=self.nome, pid=self.module_id)
         return True
 
-    def _esperar_a_fifo(self) -> None:
-        limite = time.monotonic() + _ESPERA_PELA_FIFO_S
-        while self._fifo is not None and time.monotonic() < limite:
-            with contextlib.suppress(OSError):
-                if stat.S_ISFIFO(os.stat(self._fifo).st_mode):
-                    return
+    def _abrir_a_fifo_do_filho(self) -> bool:
+        for _ in range(int(_ESPERA_PELA_FIFO_S / _PASSO_DA_FIFO_S)):
+            if self._abrir_fifo():
+                return True
             if self._processo is None or self._processo.poll() is not None:
-                return
-            time.sleep(0.05)
+                return False
+            time.sleep(_PASSO_DA_FIFO_S)
+        return self._abrir_fifo()
 
     def no_ar(self) -> bool | None:
-        if self._processo is None or self._processo.poll() is not None:
-            return False
-        return self.fonte_no_ar(self.nome)
+        agora = time.monotonic()
+        if self._processo is not None and self._processo.poll() is None:
+            visto = self.fonte_no_ar(self.nome)
+            if visto is not False:
+                return visto
+            if agora - self._nasceu < RECUO_PISO_S:
+                return None
+        return None if agora < self._proxima else False
 
     def fonte_no_ar(self, nome: str) -> bool | None:
         if pactl_mudo():
