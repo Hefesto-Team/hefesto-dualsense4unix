@@ -538,6 +538,22 @@ def _pergunta(argv: list[str]) -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
+def rodar_o_comando_do_som(
+    argv: Sequence[str], *, prazo: float
+) -> subprocess.CompletedProcess[str] | None:
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    if shutil.which(argv[0]) is None:
+        return None
+    try:
+        return subprocess.run(
+            list(argv), capture_output=True, text=True, check=False, timeout=prazo,
+            env={**os.environ, "LC_ALL": "C", "LANG": "C"},
+        )
+    finally:
+        retrato_do_som.escreveu(argv)
+
+
 def diretorios_de_modulos(
     perguntar: Callable[[list[str]], str | None] | None = None,
     ambiente: Mapping[str, str] | None = None,
@@ -599,6 +615,7 @@ __all__ = [
     "nos_do_grafo",
     "nos_do_texto",
     "placa_de_cada_fonte",
+    "rodar_o_comando_do_som",
     "sem_o_formato",
     "sysfs_por_no",
     "tem_modulo",

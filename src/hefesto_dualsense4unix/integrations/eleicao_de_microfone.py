@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import os
 import re
 import shutil
 import subprocess
@@ -150,35 +149,19 @@ def esquecer_a_palavra(uniq: str) -> bool:
         return False
 
 
-def _ambiente_c() -> dict[str, str]:
-    env = dict(os.environ)
-    env["LC_ALL"] = "C"
-    env["LANG"] = "C"
-    return env
-
-
 def _rodar(argv: list[str]) -> tuple[int, str]:
     from hefesto_dualsense4unix.integrations import retrato_do_som
+    from hefesto_dualsense4unix.integrations.porta_do_som import rodar_o_comando_do_som
 
     resposta = retrato_do_som.responder(argv)
     if resposta is not None:
         return (0, resposta.strip()) if isinstance(resposta, str) else (127, "")
-    exe = shutil.which(argv[0])
-    if exe is None:
-        return (127, "")
     try:
-        proc = subprocess.run(
-            [exe, *argv[1:]],
-            capture_output=True,
-            text=True,
-            timeout=_TIMEOUT_S,
-            env=_ambiente_c(),
-            check=False,
-        )
+        proc = rodar_o_comando_do_som(argv, prazo=_TIMEOUT_S)
     except (OSError, subprocess.SubprocessError):
         return (127, "")
-    finally:
-        retrato_do_som.escreveu(argv)
+    if proc is None:
+        return (127, "")
     return (proc.returncode, proc.stdout.strip())
 
 
