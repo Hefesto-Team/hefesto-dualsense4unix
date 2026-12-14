@@ -1,0 +1,263 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Baixado:
+    nome: str
+    baixa: tuple[str, str]
+    raiz: str
+    caminho: str
+    apaga: tuple[str, str] | None
+    prazo: str
+    sobra: bool = False
+    fica_porque: str = ""
+
+
+RAIZES = ("cache", "dados", "estado", "config", "lar", "arvore", "steam", "sistema", "nenhuma")
+
+_PROTON = "src/hefesto_dualsense4unix/integrations/proton_pin.py"
+_ATUALIZADOR = "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py"
+_BLUEZ = "scripts/construir_bluez_backport.sh"
+_PIPEWIRE = "scripts/construir_pipewire_backport.sh"
+_PORTAL = "scripts/construir_portal_cosmic_backport.sh"
+_PURGA_DO_CACHE = ("uninstall.sh", '"${_cache_do_xdg}/hefesto-dualsense4unix" \\')
+_PURGA_DA_CONFIG = ("uninstall.sh", '"${_cfg_do_xdg}/hefesto-dualsense4unix" \\')
+_OBRA_OU_CI = "roda só na obra ou no CI, nunca na máquina de quem usa"
+
+
+def _dkms(pasta: str, apaga: str) -> Baixado:
+    return Baixado(
+        nome=f"o fonte do kernel para o DKMS {pasta}",
+        baixa=(f"assets/dkms/{pasta}/preparar-o-fonte.py", "def _do_stable(tag: str)"),
+        raiz="sistema",
+        caminho=f"/var/lib/dkms/hefesto-{pasta}",
+        apaga=("uninstall.sh", apaga),
+        prazo="enquanto o módulo estiver instalado",
+    )
+
+
+BAIXADOS: tuple[Baixado, ...] = (
+    Baixado(
+        nome="o pacote do Proton",
+        baixa=(_PROTON, "def baixar_a_release"),
+        raiz="cache",
+        caminho="proton",
+        apaga=(_PROTON, "def apagar_as_sobras"),
+        prazo="até sair de uso; ficam o em uso e a anterior guardada",
+    ),
+    Baixado(
+        nome="o Proton extraído",
+        baixa=(_PROTON, "def default_compat_dir"),
+        raiz="steam",
+        caminho="compatibilitytools.d",
+        apaga=(_PROTON, "def apagar_as_sobras"),
+        prazo="as versões fora de uso saem no atualizar; a em uso fica",
+        fica_porque="a versão em uso é dado de quem joga",
+    ),
+    Baixado(
+        nome="a consulta da última versão do Proton",
+        baixa=(_PROTON, "def _ler_da_rede"),
+        raiz="cache",
+        caminho="proton/ultima-do-ge.json",
+        apaga=_PURGA_DO_CACHE,
+        prazo="trocada a cada consulta",
+    ),
+    Baixado(
+        nome="a fonte do BlueZ",
+        baixa=(_BLUEZ, 'FONTES="${CACHE}/bluez-fontes"'),
+        raiz="cache",
+        caminho="bluez-fontes",
+        apaga=("uninstall.sh", "hefesto-dualsense4unix/bluez-fontes"),
+        prazo="até o fim da compilação",
+        sobra=True,
+    ),
+    Baixado(
+        nome="a compilação do BlueZ",
+        baixa=(_BLUEZ, 'OBRA="${CACHE}/bluez-obra"'),
+        raiz="cache",
+        caminho="bluez-obra",
+        apaga=("uninstall.sh", "hefesto-dualsense4unix/bluez-obra"),
+        prazo="até o fim da compilação",
+        sobra=True,
+    ),
+    Baixado(
+        nome="a entrega do BlueZ",
+        baixa=(_BLUEZ, 'SAIDA="${CACHE}/bluez-backport"'),
+        raiz="cache",
+        caminho="bluez-backport",
+        apaga=_PURGA_DO_CACHE,
+        prazo="enquanto o BlueZ da casa estiver instalado",
+    ),
+    Baixado(
+        nome="a fonte do PipeWire",
+        baixa=(_PIPEWIRE, 'FONTES="${CACHE}/pipewire-fontes"'),
+        raiz="cache",
+        caminho="pipewire-fontes",
+        apaga=_PURGA_DO_CACHE,
+        prazo="até o fim da compilação",
+        sobra=True,
+    ),
+    Baixado(
+        nome="a compilação do PipeWire",
+        baixa=(_PIPEWIRE, 'OBRA="${CACHE}/pipewire-obra"'),
+        raiz="cache",
+        caminho="pipewire-obra",
+        apaga=_PURGA_DO_CACHE,
+        prazo="até o fim da compilação",
+        sobra=True,
+    ),
+    Baixado(
+        nome="a entrega do PipeWire",
+        baixa=(_PIPEWIRE, 'SAIDA="${CACHE}/pipewire-backport"'),
+        raiz="cache",
+        caminho="pipewire-backport",
+        apaga=_PURGA_DO_CACHE,
+        prazo="enquanto o PipeWire da casa estiver instalado",
+    ),
+    Baixado(
+        nome="a fonte do portal do COSMIC",
+        baixa=(_PORTAL, "source --download-only"),
+        raiz="cache",
+        caminho="portal-cosmic-fontes",
+        apaga=_PURGA_DO_CACHE,
+        prazo="até o fim da compilação",
+        sobra=True,
+    ),
+    Baixado(
+        nome="a compilação do portal do COSMIC",
+        baixa=(_PORTAL, 'OBRA="${CACHE}/portal-cosmic-obra"'),
+        raiz="cache",
+        caminho="portal-cosmic-obra",
+        apaga=_PURGA_DO_CACHE,
+        prazo="até o fim da compilação",
+        sobra=True,
+    ),
+    Baixado(
+        nome="a entrega do portal do COSMIC",
+        baixa=(_PORTAL, 'SAIDA="${CACHE}/portal-cosmic-backport"'),
+        raiz="cache",
+        caminho="portal-cosmic-backport",
+        apaga=_PURGA_DO_CACHE,
+        prazo="enquanto o portal da casa estiver instalado",
+    ),
+    Baixado(
+        nome="as peças do atualizador",
+        baixa=(_ATUALIZADOR, "def _baixar(url: str, destino: Path"),
+        raiz="cache",
+        caminho="atualizador",
+        apaga=_PURGA_DO_CACHE,
+        prazo="trocadas a cada atualização",
+    ),
+    Baixado(
+        nome="a consulta do atualizador",
+        baixa=(_ATUALIZADOR, "def _ler(url: str) -> bytes"),
+        raiz="nenhuma",
+        caminho="",
+        apaga=None,
+        prazo="lida na memória",
+        fica_porque="não grava arquivo",
+    ),
+    Baixado(
+        nome="as rodas do Python do atualizador",
+        baixa=(_ATUALIZADOR, '"wheel", "--wheel-dir"'),
+        raiz="cache",
+        caminho="atualizador/python",
+        apaga=(_ATUALIZADOR, "shutil.rmtree(pasta, ignore_errors=True)"),
+        prazo="até o download seguinte",
+    ),
+    Baixado(
+        nome="a peça do GDK",
+        baixa=("install.sh", 'curl -fsSL --max-time 60 -o "${_peca_tmp}/${arquivo}"'),
+        raiz="dados",
+        caminho="wine",
+        apaga=("uninstall.sh", 'PECA_GDK_PASTA="${HOME}/.local/share/hefesto-dualsense4unix/wine"'),
+        prazo="enquanto o produto estiver instalado",
+    ),
+    Baixado(
+        nome="o ambiente Python da árvore",
+        baixa=("install.sh", '-e "${ROOT_DIR}[${_extras}]"'),
+        raiz="arvore",
+        caminho=".venv",
+        apaga=("uninstall.sh", 'rm -rf "${ROOT_DIR}/.venv"'),
+        prazo="enquanto o produto estiver instalado",
+    ),
+    Baixado(
+        nome="as fontes tipográficas",
+        baixa=("scripts/install_fonts.sh", "curl -sSL --fail --max-time 60"),
+        raiz="lar",
+        caminho=".local/share/fonts/hefesto-dualsense4unix",
+        apaga=("uninstall.sh", 'bash "${ROOT_DIR}/scripts/install_fonts.sh" --remove'),
+        prazo="enquanto o produto estiver instalado",
+    ),
+    Baixado(
+        nome="o catálogo da vitrine",
+        baixa=("src/hefesto_dualsense4unix/mods/vitrine.py", "def baixar_da_internet"),
+        raiz="estado",
+        caminho="vitrine",
+        apaga=("uninstall.sh", "nenhum passo o nomeia"),
+        prazo="trocado a cada consulta; no --purge-config vai para o backup",
+    ),
+    Baixado(
+        nome="o perfil da comunidade",
+        baixa=("src/hefesto_dualsense4unix/profiles/perfis_da_comunidade.py",
+               "def baixar_da_internet"),
+        raiz="config",
+        caminho="profiles",
+        apaga=_PURGA_DA_CONFIG,
+        prazo="enquanto quem joga o mantiver",
+        fica_porque="o perfil baixado vira perfil de quem joga",
+    ),
+    _dkms("hid-nintendo", "dkms_remove_patched_module hefesto-hid-nintendo"),
+    _dkms("hid-playstation", "dkms_remove_patched_module hefesto-hid-playstation"),
+    _dkms("rtw88-usb", "dkms_remove_patched_module hefesto-rtw88-usb"),
+    _dkms("usb-f-hid", "dkms_remove_patched_module hefesto-usb-f-hid"),
+    _dkms("uhid", "sudo dkms remove hefesto-uhid/1.0.0 --all >/dev/null"),
+    Baixado(
+        nome="a fonte da receita nova",
+        baixa=("scripts/hefesto_receita_nova.py", "def ler(url: str) -> bytes"),
+        raiz="sistema",
+        caminho="/var/cache/hefesto-backport-<peça>",
+        apaga=("scripts/hefesto_atualizador_raiz.sh",
+               'rm -rf --one-file-system -- "/var/cache/private/hefesto-backport-$1"'),
+        prazo="até o fim da construção na caixa",
+        sobra=True,
+    ),
+    Baixado(
+        nome="a soma publicada do MangoHud",
+        baixa=("scripts/hefesto_atualizador_raiz.sh", "_digest_publicado() {"),
+        raiz="nenhuma",
+        caminho="",
+        apaga=None,
+        prazo="lida na memória",
+        fica_porque="não grava arquivo",
+    ),
+    Baixado(
+        nome="o fonte do kernel do Pop",
+        baixa=("scripts/conferir_o_kernel_novo.py", "def baixar_do_pop"),
+        raiz="nenhuma",
+        caminho="",
+        apaga=None,
+        prazo="pasta temporária que some no fim",
+        fica_porque=_OBRA_OU_CI,
+    ),
+    Baixado(
+        nome="as peças do AppImage",
+        baixa=("scripts/build_appimage.sh", "curl --fail --silent --show-error"),
+        raiz="nenhuma",
+        caminho="",
+        apaga=None,
+        prazo="o tempo da obra",
+        fica_porque=_OBRA_OU_CI,
+    ),
+    Baixado(
+        nome="a chave do Pop no CI",
+        baixa=("scripts/ci/instalar_como_usuaria.sh", "curl -fsSL --retry 3"),
+        raiz="nenhuma",
+        caminho="",
+        apaga=None,
+        prazo="o tempo do CI",
+        fica_porque=_OBRA_OU_CI,
+    ),
+)
