@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import concurrent.futures
 import contextlib
 import ctypes
+import os
+import queue
 import signal
 import subprocess
 import threading
@@ -27,16 +30,61 @@ def _carregar_o_prctl() -> Any:
 _PRCTL = _carregar_o_prctl()
 
 
-def morrer_com_o_pai() -> None:
-    prctl = _PRCTL
-    if prctl is None:
-        return
-    with contextlib.suppress(Exception):
-        prctl(_PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
+def _morrer_com_o_pai(pai: int) -> Any:
+    def antes_de_executar() -> None:
+        prctl = _PRCTL
+        if prctl is None:
+            return
+        with contextlib.suppress(Exception):
+            prctl(_PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
+        if os.getppid() != pai:
+            os._exit(1)
+
+    return antes_de_executar
+
+
+_Pedido = tuple[list[str], dict[str, Any], "concurrent.futures.Future[subprocess.Popen[bytes]]"]
+
+
+class _Lancador:
+    def __init__(self) -> None:
+        self._pedidos: queue.Queue[_Pedido] = queue.Queue()
+        self._trava = threading.Lock()
+        self._fio: threading.Thread | None = None
+
+    def lancar(self, argv: list[str], kw: dict[str, Any]) -> subprocess.Popen[bytes]:
+        if threading.current_thread() is self._fio:
+            return self._abrir(argv, kw)
+        self._garantir_o_fio()
+        futuro: concurrent.futures.Future[subprocess.Popen[bytes]] = concurrent.futures.Future()
+        self._pedidos.put((argv, kw, futuro))
+        return futuro.result()
+
+    def _garantir_o_fio(self) -> None:
+        with self._trava:
+            if self._fio is None or not self._fio.is_alive():
+                self._fio = threading.Thread(
+                    target=self._servir, name="hefesto-lancador-de-som", daemon=True)
+                self._fio.start()
+
+    @staticmethod
+    def _abrir(argv: list[str], kw: dict[str, Any]) -> subprocess.Popen[bytes]:
+        return subprocess.Popen(argv, preexec_fn=_morrer_com_o_pai(os.getpid()), **kw)
+
+    def _servir(self) -> None:
+        while True:
+            argv, kw, futuro = self._pedidos.get()
+            try:
+                futuro.set_result(self._abrir(argv, kw))
+            except BaseException as erro:
+                futuro.set_exception(erro)
+
+
+_LANCADOR = _Lancador()
 
 
 def lancar_filho(argv: Sequence[str], **kw: Any) -> subprocess.Popen[bytes]:
-    return subprocess.Popen(list(argv), preexec_fn=morrer_com_o_pai, **kw)
+    return _LANCADOR.lancar(list(argv), kw)
 
 
 def lancar_leitor(argv: Sequence[str]) -> subprocess.Popen[bytes]:
@@ -133,5 +181,4 @@ __all__ = [
     "derrubar_leitor_de_pipe",
     "lancar_filho",
     "lancar_leitor",
-    "morrer_com_o_pai",
 ]
