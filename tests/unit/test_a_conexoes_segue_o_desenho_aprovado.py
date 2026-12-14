@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
 
 import pytest
 
@@ -120,13 +121,36 @@ SETAS = ("(function(){ var passos = [];"
          f" seta.click(); passos.push(JSON.parse({SECOES})); }});"
          " return JSON.stringify(passos); })()")
 
+TODA_LINHA_QUE_TOMA_CANAL = ("(function(){ var lidas = [];"
+                             " Array.prototype.forEach.call("
+                             "document.querySelectorAll('.radio .ar-linha[data-tira]'), function(l){"
+                             " l.scrollIntoView({block: 'center'}); var b = l.getBoundingClientRect();"
+                             " if(!(b.width > 0)) return;"
+                             f" ({PASSAR})(b.left + b.width / 2, b.top + b.height / 2, null);"
+                             " var p = document.querySelector('.radio .pistas'), tira = JSON.parse(l.dataset.tira);"
+                             " var donos = Object.keys(tira).filter(function(d){"
+                             " return l.querySelector('.ar-faixa i.p[data-dono=\"' + d + '\"]'); });"
+                             " var vistos = donos.filter(function(d){"
+                             " return Array.prototype.some.call(document.querySelectorAll("
+                             "'.radio .ar-linha[data-id=\"' + d + '\"], .radio .onda[data-fonte=\"' + d + '\"]'),"
+                             " function(x){ var r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; }); });"
+                             " lidas.push({id: l.dataset.id, falas: donos.map(function(d){ return tira[d]; }),"
+                             " baloes: Array.prototype.map.call(p.querySelectorAll('.ar-balao'),"
+                             " function(x){ return x.textContent; }),"
+                             " formas: p.querySelectorAll('svg.ar-liga polygon').length, donos_a_vista: vistos.length,"
+                             " canais: donos.reduce(function(n, d){"
+                             " return n + l.querySelectorAll('.ar-faixa i.p[data-dono=\"' + d + '\"]').length; }, 0),"
+                             " sombreados: l.querySelectorAll('.ar-faixa i.tirado').length}); });"
+                             f" ({PASSAR})(2, 2, document.body); return JSON.stringify(lidas); }})()")
+
+
 @pytest.fixture(scope="module")
 def lido() -> list:
     if not PAGINA.exists():
         pytest.skip("a 08 não foi gerada")
     respostas = _no_webkit(PAGINA, VISTA, [SECOES, ABRIR, POUSAR, ESTADO, REPINTAR, ESTADO, NO_VAO,
                                          GESTAO, DIAGNOSTICO, SEM_MOUSE, SOB_A_FONTE, SALA, SETA,
-                                         SETAS])
+                                         SETAS, TODA_LINHA_QUE_TOMA_CANAL])
     return [json.loads(r) if isinstance(r, str) and r.startswith(("{", "[")) else r
             for r in [*respostas[1:], respostas[0]]]
 
@@ -195,3 +219,12 @@ def test_cada_seta_fecha_e_reabre_so_a_propria_secao(lido):
     for aberta in (gestao_abriu, radio_abriu):
         assert all(s["aberta"] and s["altura"] > 0 for s in aberta), aberta
 
+
+def test_toda_linha_do_mapa_que_toma_canal_mostra_a_etiqueta_e_a_faixa_sombreada(lido):
+    linhas = lido[13]
+    assert linhas and any(ln["donos_a_vista"] for ln in linhas), linhas
+    for ln in linhas:
+        assert ln["falas"] and sorted(ln["baloes"]) == sorted(ln["falas"]), ln
+        assert all(re.fullmatch(r".+ tira \d+ canais?", f) for f in ln["baloes"]), ln
+        assert ln["sombreados"] == ln["canais"] > 0, ln
+        assert ln["formas"] == ln["donos_a_vista"], ln
