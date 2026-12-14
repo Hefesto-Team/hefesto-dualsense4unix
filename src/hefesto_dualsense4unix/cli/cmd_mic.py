@@ -308,7 +308,8 @@ def _mic_bt(*, status_apenas: bool) -> int:
             "de microfone de pé, e quem a segura é o daemon.\n"
             "  Por quê: uma segunda ponte no mesmo controle seria um segundo "
             "dono do report 0x32.\n"
-            "  O que fazer: a ponte é do serviço; quem subiu é quem derruba."
+            "  O que fazer: para calar o microfone, use o botão do próprio "
+            "controle; a ponte é do serviço, e quem subiu é quem derruba."
         )
         return 0
 
