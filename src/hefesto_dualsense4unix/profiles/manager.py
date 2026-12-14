@@ -1616,6 +1616,7 @@ class _PedidosDoVolumeDoMic(PedidosEmFioProprio):
             definir_volume_da_captura,
             fonte_de_captura_do_controle,
             fonte_de_captura_do_uniq,
+            no_de_captura_listado,
             registrar_o_desfecho_do_volume,
         )
 
@@ -1627,6 +1628,11 @@ class _PedidosDoVolumeDoMic(PedidosEmFioProprio):
                 )
                 return
             if not definir_volume_da_captura(volume, fonte=fonte):
+                if not no_de_captura_listado(fonte):
+                    registrar_o_desfecho_do_volume(
+                        uniq, "sem_fonte", volume=volume, origem=origin, fonte=fonte
+                    )
+                    return
                 logger.warning("profile_mic_volume_nao_aplicado", volume=volume, origin=origin)
                 registrar_o_desfecho_do_volume(
                     uniq, "recusado", volume=volume, origem=origin, fonte=fonte
