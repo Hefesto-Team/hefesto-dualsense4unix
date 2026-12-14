@@ -35,7 +35,7 @@ manda fechá-la pelo menu. A instalação à mão é a de
 | o PipeWire 1.6.11 e o WirePlumber 0.5.19 | o arquivo da tag no GitLab do freedesktop | SHA-256 e o commit da tag em `assets/pipewire-backport/BASELINE` |
 | a versão nova pelo atualizador | o arquivo da tag no GitLab, que o upstream não assina | o SHA-256 revisado em `assets/pipewire-backport/SOMAS-REVISADAS`; sem ele, a peça pede revisão e não baixa nada |
 | o `debian/` | o tarball do pacote do Pop!_OS (`1.6.8-1pop1…` e `0.5.12-2pop1…`) | SHA-256 em `assets/pipewire-backport/BASELINE` |
-| as mudanças do Pop no fonte do PipeWire | [`pop-0001-acp-any-output-port-available.patch`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/assets/pipewire-backport/patches/pop-0001-acp-any-output-port-available.patch) e [`pop-0002-filter-graph-ebur128-option.patch`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/assets/pipewire-backport/patches/pop-0002-filter-graph-ebur128-option.patch) | SHA-256 de cada uma no `BASELINE` |
+| as mudanças do Pop no fonte do PipeWire | `assets/pipewire-backport/patches/pop-0001-acp-any-output-port-available.patch` e `pop-0002-filter-graph-ebur128-option.patch` | SHA-256 de cada uma no `BASELINE` |
 | o CVE-2026-14330 | o `debian/patches` do Debian 1.6.9-2, como `debian-0001` | SHA-256 no `BASELINE` |
 | as entradas do changelog | `assets/pipewire-backport/debian/changelog.*.hefesto` | a revisão do `BASELINE` |
 
