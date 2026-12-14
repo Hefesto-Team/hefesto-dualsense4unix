@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 import json
 
 import pytest
@@ -34,9 +35,13 @@ ESTADO = r"""(function(){
 ABRIR = "(function(){ document.getElementById('cx8-3').checked = true; return 'aberta'; })()"
 GESTAO = "(function(){ document.getElementById('cx8-2').checked = true; return 'aberta'; })()"
 
+COM_DONO = ("Array.prototype.filter.call(document.querySelectorAll('.radio .ar-linha[data-tira]'),"
+            " function(x){ return x.getBoundingClientRect().width > 0"
+            " && Object.keys(JSON.parse(x.dataset.tira)).some(function(k){"
+            " return document.querySelector('.radio .ar-linha[data-id=\"' + k + '\"]'); }); })")
+
 POUSAR = ("(function(){"
-          " var l = Array.prototype.filter.call(document.querySelectorAll('.radio .ar-linha[data-tira]'),"
-          " function(x){ return x.getBoundingClientRect().width > 0; })[0];"
+          f" var l = {COM_DONO}[0];"
           " var b = l.getBoundingClientRect();"
           f" ({PASSAR})(b.left + b.width / 2, b.top + b.height / 2, null);"
           f" return {ESTADO}; }})()")
@@ -46,9 +51,8 @@ REPINTAR = ("(function(){ var p = document.querySelector('.radio .pistas');"
             ".replace(/<span class=\"ar-balao\"[^>]*>[^<]*<\\/span>/g, '');"
             " window.__sob = null; return 'repintou'; })()")
 
-NO_VAO = ("(function(){ var ls = Array.prototype.filter.call("
-          "document.querySelectorAll('.radio .ar-linha[data-tira]'),"
-          " function(x){ return x.getBoundingClientRect().width > 0; });"
+NO_VAO = ("(function(){"
+          f" var ls = {COM_DONO};"
           " var a = ls[0].getBoundingClientRect();"
           f" ({PASSAR})(a.left + a.width / 2, a.top + a.height / 2, null);"
           " var b = ls.filter(function(x){ return x.getBoundingClientRect().top > a.bottom + 1; })[0]"
@@ -66,12 +70,49 @@ DIAGNOSTICO = r"""(function(){
 })()"""
 
 
+SEM_MOUSE = (f"(function(){{ {ABRIR}; ({PASSAR})(2, 2, document.body);"
+             r""" var fora = document.querySelector('.radio .ar-do.outros');
+  var palavras = [], it = document.createTreeWalker(fora, NodeFilter.SHOW_TEXT);
+  while(it.nextNode()){
+    var n = it.currentNode, pai = n.parentElement, b = pai.getBoundingClientRect();
+    if(n.textContent.trim() && b.width > 0 && b.height > 0 && !pai.closest('.descobrir'))
+      palavras.push(n.textContent.trim());
+  }
+  var vistos = function(sel){ return Array.prototype.filter.call(document.querySelectorAll(sel),
+    function(e){ var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }).length; };
+  return JSON.stringify({palavras: palavras, detalhes: vistos('.radio .onda-detalhe'),
+    baloes: vistos('.radio .pistas .ar-balao'),
+    fontes: fora.querySelectorAll('.ar-linha .onda[data-fonte]').length,
+    vista: fora.getBoundingClientRect().height}); })()""")
+
+SOB_A_FONTE = r"""(function(){
+  var f = document.querySelector('.radio .ar-do.outros .onda[data-fonte]');
+  f.click();
+  return JSON.stringify(Array.prototype.filter.call(document.querySelectorAll('.radio .onda-detalhe'),
+    function(e){ var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
+    .map(function(e){ return e.closest('.onda').dataset.fonte === f.dataset.fonte; }));
+})()"""
+
+SALA = r"""(function(){
+  return JSON.stringify(Array.prototype.map.call(document.querySelectorAll('.radio .sala > .lugar'),
+    function(l){ var r = l.getBoundingClientRect();
+      return {aberto: l.classList.contains('aberto'), topo: r.top, fundo: r.bottom, esq: r.left,
+              grupo: !!document.querySelector('.radio .ar-grupo[data-grupo="' + l.dataset.id + '"]')
+                && document.querySelector('.radio .ar-grupo[data-grupo="' + l.dataset.id + '"]')
+                   .getBoundingClientRect().height > 0}; }));
+})()"""
+
+SETA = ("(function(){ var s = document.querySelectorAll('.radio .sala > .lugar .abre-lugar');"
+        f" s[0].click(); var um = {SALA}; s[0].click(); return JSON.stringify([JSON.parse(um),"
+        f" JSON.parse({SALA})]); }})()")
+
+
 @pytest.fixture(scope="module")
 def lido() -> list:
     if not PAGINA.exists():
         pytest.skip("a 08 não foi gerada")
     respostas = _no_webkit(PAGINA, VISTA, [ABRIR, POUSAR, ESTADO, REPINTAR, ESTADO, NO_VAO, GESTAO,
-                                         DIAGNOSTICO])
+                                         DIAGNOSTICO, SEM_MOUSE, SOB_A_FONTE, SALA, SETA])
     return [json.loads(r) if isinstance(r, str) and r.startswith(("{", "[")) else r
             for r in respostas]
 
@@ -101,3 +142,27 @@ def test_o_diagnostico_mostra_a_palavra_e_cabe_no_cartao(lido):
     assert botoes
     for b in botoes:
         assert b["texto"] == "Diagnóstico" and b["cabe"], b
+
+
+def test_sem_o_ponteiro_nenhuma_palavra_das_fontes_de_fora_aparece(lido):
+    sem = lido[8]
+    assert sem["fontes"] and sem["vista"] > 0, sem
+    assert sem["palavras"] == [] and sem["detalhes"] == 0 and sem["baloes"] == 0, sem
+
+
+def test_sob_o_ponteiro_aparece_so_o_detalhe_da_fonte_apontada(lido):
+    assert lido[9] == [True]
+
+
+def test_os_adaptadores_nascem_abertos_um_sobre_o_outro(lido):
+    sala = lido[10]
+    assert len(sala) > 1
+    assert all(c["aberto"] and c["grupo"] for c in sala), sala
+    for cima, baixo in itertools.pairwise(sala):
+        assert baixo["topo"] >= cima["fundo"] and baixo["esq"] == cima["esq"], sala
+
+
+def test_a_seta_fecha_e_reabre_so_a_propria_caixa(lido):
+    fechou, reabriu = lido[11]
+    assert [c["aberto"] for c in fechou] == [False] + [True] * (len(fechou) - 1)
+    assert all(c["aberto"] for c in reabriu)

@@ -3339,10 +3339,6 @@ def html_da_sala(cena: dict[str, Any], com_hz: bool = False) -> str:
             return str(_monta().NADA_A_DIZER)
         return f'<div class="sala-vazia">{NENHUM_ADAPTADOR}</div>'
     cena = {**cena, "regua": _a_regua_da_cena(cena)}
-    if len(cena["lugares"]) > 1:
-        aberto = o_lugar_aberto(cena)
-        cena["fechados"] = frozenset(str(lug["id"]) for lug in cena["lugares"]
-                                     if str(lug["id"]) != aberto)
     return "".join(html_do_lugar(lug, cena, com_hz) for lug in cena["lugares"])
 
 
@@ -4007,16 +4003,14 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
     pede = {str(x.get("lugar")) for x in cena.get("pedindo") or ()}
     pulso = (f'<span class="ar-pulso" role="img" title="{PEDINDO_PARA_PAREAR}" '
              f'aria-label="{PEDINDO_PARA_PAREAR}"></span>')
-    aba = o_lugar_aberto(cena) if len(cena["lugares"]) > 1 else ""
     for ad, linhas in regua.grupos:
         if not linhas and ad.id not in pede:
             continue
-        fora = " fora-da-aba" if aba and str(ad.id) != aba else ""
-        saida.append(f'<div class="ar-grupo cor-{_x(ad.cor)}{fora}" data-grupo="{_x(ad.id)}">'
+        saida.append(f'<div class="ar-grupo cor-{_x(ad.cor)}" data-grupo="{_x(ad.id)}">'
                      f'{_ic("radio", "glifo-do-grupo")}<b>{_x(ad.nome)}</b>'
                      f'{pulso if ad.id in pede else ""}</div>')
         if linhas:
-            saida += [f'<div class="ar-do{fora}" data-do="{_x(ad.id)}">' + "".join(_em_colunas(
+            saida += [f'<div class="ar-do" data-do="{_x(ad.id)}">' + "".join(_em_colunas(
                 [_a_linha_do_ar(ln, _o_rotulo_do_aparelho(ln), cores, nomes, subs,
                                 respiros.get(ln.id, 0))
                  for ln in linhas]))
@@ -4080,21 +4074,16 @@ def _selo_de_fora(linha: Any, rotulo: str, regua: Any, cores: dict[str, str],
                   nomes: dict[str, str], onda: Any, como: str, medir: bool) -> str:
     wifi = linha.tipo == "wifi"
     glifo = _ic("wifi") if wifi else _glifo_do_aparelho(linha)
-    rot = f'{glifo}<span class="nm">{_x(linha.nome)}</span>' + (
-        f'<i class="est">{_x(linha.sub)}</i>' if wifi and linha.sub else "")
-    ruim = linha.selo is not None and linha.selo.nivel != "boa"
-    ponto = _o_ponto(linha) if ruim else ""
     sub = " · ".join(t for t in ((linha.sub if wifi else ""), COMO_SE_SABE.get(como, "")) if t)
     quedas = _fala_das_quedas(getattr(onda, "quedas", None))
-    corpo = (_a_linha_do_ar(linha, rotulo, cores, nomes)
-             + _lista_dos_que_perdem(_quem_perde_para(linha.id, regua))
+    corpo = (_lista_dos_que_perdem(_quem_perde_para(linha.id, regua))
              + (f'<p class="od-quedas">{_x(quedas)}</p>' if quedas else "")
              + (f'<button class="btn od-medir" data-gesto="receptor-descobrir" '
                 f'data-alvo="{_x(linha.id)}">{_ic("wifi")} {MEDIR_O_WIFI}</button>'
                 if medir else ""))
-    return (f'<div class="de-fora" tabindex="0" data-fonte="{_x(linha.id)}" '
-            f'data-tipo="{_x(linha.tipo)}" style="--cor:{_x(cores.get(linha.id, ""))}">'
-            f'{rot}{ponto}{_o_detalhe(linha.nome, sub, corpo, glifo)}</div>')
+    rot = (rotulo.replace('<div class="ar-rot"', f'<div class="ar-rot onda" data-fonte="{_x(linha.id)}"', 1)
+           .removesuffix("</div>") + _o_detalhe(linha.nome, sub, corpo, glifo) + "</div>")
+    return _a_linha_do_ar(linha, rot, cores, nomes)
 
 
 def _selo_dos_de_perto(ondas: list[Any]) -> str:
@@ -4108,8 +4097,8 @@ def _selo_dos_de_perto(ondas: list[Any]) -> str:
         itens.append(f'<li>{_ic(glifo)}<span class="nm">{_x(dito)}</span>'
                      f'<span class="v">{_x(canais)}</span></li>')
     detalhe = _o_detalhe(POR_PERTO, OUVIDOS_NO_AR, f"<ul>{''.join(itens)}</ul>")
-    return (f'<div class="de-fora perto" tabindex="0" data-fonte="perto">{"".join(glifos)}'
-            f'<span class="nm">{len(ondas)} por perto</span>{detalhe}</div>')
+    return (f'<div class="onda perto" tabindex="0" data-fonte="perto" role="img" '
+            f'aria-label="{len(ondas)} {POR_PERTO.lower()}">{"".join(glifos)}{detalhe}</div>')
 
 
 def html_das_ondas_de_fora(cena: dict[str, Any], regua: Any, rotulos: dict[str, str],
@@ -4118,19 +4107,19 @@ def html_das_ondas_de_fora(cena: dict[str, Any], regua: Any, rotulos: dict[str, 
     ondas = ondas_da_cena(cena)
     por_chave = {o.chave: o for o in ondas if o.chave}
     medir = _wifi_que_se_mede(cena)
-    selos = []
+    linhas = []
     for linha in regua.outros:
         rede, onda = wifi.get(linha.id, (None, por_chave.get(linha.id)))
         como = ((_como_do_wifi(linha.id, rede, onda) if _no_2_4(rede) else "")
                 if rede is not None else getattr(onda, "como", ""))
-        selos.append(_selo_de_fora(linha, rotulos[linha.id], regua, cores, nomes, onda, como,
-                                   linha.id in medir))
+        linhas.append(_selo_de_fora(linha, rotulos[linha.id], regua, cores, nomes, onda, como,
+                                    linha.id in medir))
     perto = [o for o in ondas if o.ligacao == censo_das_ondas.LIGACAO_OUVIDA]
     if perto:
-        selos.append(_selo_dos_de_perto(perto))
-    if not selos:
+        linhas.append(_selo_dos_de_perto(perto))
+    if not linhas:
         return ""
-    return f'<div class="ar-do outros de-fora-linha">{"".join(selos)}</div>'
+    return f'<div class="ar-do outros">{"".join(linhas)}</div>'
 
 
 def faixa_achada(banda: tuple[int, int] | None, tipo: str = "") -> str:
@@ -5280,10 +5269,15 @@ def _aparelho_na_tela(alvo: str) -> dict[str, Any]:
 def abrir_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     lid = str(_lugar_na_tela(o)["id"])
     lugares = _CENA_NA_TELA.get("lugares") or ()
-    if len(lugares) > 1:
-        _FECHADOS.clear()
-        _FECHADOS.update(str(lug["id"]) for lug in lugares if str(lug["id"]) != lid)
+    if len(lugares) < 2:
+        return {"armou": True}
+    if lid in _FECHADOS or _lugar_vazio(_CENA_NA_TELA, lid):
         _abrir_na_tela(lid)
+        return {"armou": True}
+    _FECHADOS.add(lid)
+    _CENA_NA_TELA["fechados"] = frozenset(_FECHADOS)
+    if str(_CENA_NA_TELA.get("aberto") or "") == lid:
+        _abrir_na_tela(None)
     return {"armou": True}
 
 
