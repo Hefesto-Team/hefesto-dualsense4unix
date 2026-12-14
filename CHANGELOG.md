@@ -15,6 +15,7 @@ Pelo Bluetooth, o botão passa na frente da vibração. O Hefesto manda metade d
 
 ### Corrigido
 
+- O pré-cache de shaders da Steam que a versão 0.9.5.7 desligou volta a ligar na instalação, com a Steam fechada. Com a Steam aberta, volta quando ela fechar. O que você desligou na Steam fica como está.
 - O som do computador ou da TV não sai mais pelo controle quando a fonte do som do jogo é recriada.
 - O serviço não cai mais ao registrar uma parada longa.
 - O microfone do controle só viaja pelo Bluetooth quando algum programa ouve. Antes, bastava um jogo tirar o mudo.
