@@ -186,7 +186,10 @@ Vale por controle, de um a quatro, no cabo e no rádio. Com `som_no_corpo` pedid
 em `corpo`: `tocando`, ou `cedeu` com o `motivo` (`sem_aparelho`, `forca_zero`, `sem_endpoint`, `jogo_no_endpoint`,
 `radio_cede`; o Pro e o 8BitDo respondem `sem_endpoint`). O toque de padrão registrado (`haptica.tocar`) honra a <!-- ref-externa: método da porta das extensões, não do daemon -->
 mesma recusa: o rádio sem fatia livre cai no motor, o jogo no endpoint cai no nível de cada motor do tocador do
-aparelho, que soma ao rumble do jogo e nunca o apaga, e a Força em 0 não cai em caminho nenhum.
+aparelho, que soma ao rumble do jogo e nunca o apaga, e a Força em 0 não cai em caminho nenhum. O jogo que manda a
+háptica própria a um controle (um fluxo de quatro canais ou mais no nó de som dele) fica com ela (14/12/2026): ali o
+`haptica.tocar` e o `vibracao.set` recusam (`-32011`, com `{vence: "jogo", canal, motivo: "haptica_do_jogo"}`), o que <!-- ref-externa: método da porta das extensões, não do daemon -->
+já tocava ou vibrava cala, e o controle volta a aceitar quando o fluxo some; os outros controles seguem.
 
 O `alto_falante.ligar` (desde 29/11/2026) pede, por controle e com prazo, a `fonte` do alto-falante dele (`jogo` é só o <!-- ref-externa: método da porta das extensões, não do daemon -->
 som que o jogo manda àquele controle; `tudo` é o som inteiro do computador) e o `volume` (de 0 a 1). Vale até `ate_ms` e
@@ -1724,7 +1727,7 @@ Além dos códigos do IPC principal (`-32700`, `-32600`, `-32601`, e `-32003` pa
 | código | quando |
 | --- | --- |
 | `-32010` | falta a permissão (a mensagem nomeia: «falta a permissão ler:botoes») |
-| `-32011` | o pedido é mais fraco que o pedido vivo no canal, do jogo ou de outra extensão (`data.vence`), ou o controle está no Modo Nativo; no `luz_do_mic.set`, apagar a luz com o microfone aberto (`data: {vence: "microfone", canal: "luz_do_mic"}`); no `acessivel.ligar`, o Modo Nativo ou o Steam Input (`data: {canal: "acessivel", modo}`) e a outra extensão com o modo valendo (`data: {canal: "acessivel", vence: "extensao:<id>"}`) | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| `-32011` | o pedido é mais fraco que o pedido vivo no canal, do jogo ou de outra extensão (`data.vence`), ou o controle está no Modo Nativo, ou o jogo manda a háptica própria àquele controle (`haptica.tocar` e `vibracao.set`, `data.motivo: "haptica_do_jogo"`); no `luz_do_mic.set`, apagar a luz com o microfone aberto (`data: {vence: "microfone", canal: "luz_do_mic"}`); no `acessivel.ligar`, o Modo Nativo ou o Steam Input (`data: {canal: "acessivel", modo}`) e a outra extensão com o modo valendo (`data: {canal: "acessivel", vence: "extensao:<id>"}`) | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `-32012` | quem é você: ficha desconhecida, processo estranho ou primeira palavra errada |
 | `-32013` | o serviço não conseguiu aplicar a escrita; no `acessivel.ligar`, o mouse e o teclado virtuais não abriram | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `-32014` | o teto de efeitos daquele controle está cheio, a conexão passou de 200 pedidos por segundo («pedidos demais»), a extensão já tem 4 conexões abertas ou o `aparelho.abrir` passou de 4 por segundo |

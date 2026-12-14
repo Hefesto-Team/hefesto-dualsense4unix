@@ -176,6 +176,57 @@ def test_forca_zero_e_modo_nativo_nao_caem_em_nenhum_caminho(
     assert not any(cena.motores(P[0])) and cena.levar_o_rumble == []
 
 
+def _haptica_do_jogo(cena: _Cena, *uniqs: str) -> None:
+    alto = cena.mesa.alto
+    marcas = frozenset(alto._aparelho_de[u] for u in uniqs)
+    alto._aparelhos_com_jogo = alto._aparelhos_com_haptica_do_jogo = marcas
+
+
+def test_o_jogo_com_haptica_propria_cala_o_toque_da_extensao_so_no_controle_dele(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.RADIO_COM_PONTE})
+    cena.cede(P[1], False)
+    meu, outro = cena.tocadores[P[0]], cena.tocadores[P[1]]
+    cena.tocar(P[0], tv.LADO_DIREITO)
+    cena.tocar(P[1], tv.LADO_DIREITO)
+    cena.andar(0.0, 0.1)
+    assert meu.corpo and outro.corpo
+    corpo_antes, outro_antes = len(meu.corpo), len(outro.corpo)
+    _haptica_do_jogo(cena, P[0])
+    cena.andar(0.2, 0.5)
+    assert len(meu.corpo) == corpo_antes, "o toque da extensão somou à háptica do jogo"
+    assert not any(meu.lados), "o toque caiu nos lados por cima da háptica do jogo"
+    assert cena.levar_o_rumble == [] and not any(cena.motores(P[0]))
+    assert len(outro.corpo) > outro_antes, "o jogo de um controle calou o toque do outro"
+    recusa = cena.fonte.tocar(EXT, P[0], tv.LADO_ESQUERDO, "golpe", 1.0, None, 0.6, 1.0)
+    assert (recusa.vale, recusa.motivo) == (False, tv.MOTIVO_HAPTICA_DO_JOGO)
+    _haptica_do_jogo(cena)
+    cena.tocar(P[0], tv.LADO_DIREITO)
+    cena.andar(0.6, 0.8)
+    assert len(meu.corpo) > corpo_antes, "o fluxo do jogo saiu e o toque não voltou"
+
+
+def test_a_vibracao_da_extensao_cede_a_haptica_do_jogo_e_solta_o_que_ja_vibrava(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.CABO})
+    devolvidos: list[str] = []
+    assert cena.fonte.pedir(EXT, "vibracao", P[0], {tv.LADO_ESQUERDO: 0.8}, 0.0, ate_s=60.0,
+                            ao_vencer=lambda: devolvidos.append(P[0])).vale
+    _haptica_do_jogo(cena, P[0])
+    cena.fonte.andar(0.1)
+    assert devolvidos == [P[0]], "a vibração pedida antes do jogo seguiu por cima da dele"
+
+    async def roteiro(pedir: Any) -> list[dict[str, Any]]:
+        return [await pedir("vibracao.set", {"uniq": u, "fraco": 0, "forte": 200}) for u in P[:2]]
+
+    recusada, aceita = _pela_porta(cena.fonte, roteiro, ["escrever:vibracao"])
+    assert recusada["error"]["data"] == {
+        "vence": tv.ORIGEM_DO_JOGO, "canal": "vibracao", "motivo": tv.MOTIVO_HAPTICA_DO_JOGO}
+    assert aceita["result"] == {"status": "ok"}
+
+
 def _quatro(monkeypatch: pytest.MonkeyPatch) -> _Cena:
     cena = _Cena(monkeypatch, conexoes={
         P[0]: mesa_mod.CABO, P[1]: mesa_mod.CABO, P[2]: mesa_mod.RADIO_COM_PONTE,
