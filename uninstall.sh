@@ -1894,13 +1894,21 @@ if [[ "${KEEP_CONFIG}" -eq 0 ]]; then
         if [[ -d "$path" ]]; then
             mkdir -p "${backup_dir}"
             rel="${path#"${HOME}"/}"
-            cp -a "$path" "${backup_dir}/${rel//\//_}" 2>/dev/null || true
+            if [[ "${path}" == "${_cache_do_xdg}/"* || "${path}" == "${HOME}/.cache/"* ]]; then
+                while IFS= read -r -d '' _manifesto; do
+                    _de_qual="$(basename "$(dirname "${_manifesto}")")"
+                    mkdir -p "${backup_dir}/${rel//\//_}/${_de_qual}"
+                    cp -a "${_manifesto}" "${backup_dir}/${rel//\//_}/${_de_qual}/" 2>/dev/null || true
+                done < <(find "${path}" -mindepth 2 -maxdepth 2 -name 'VERSOES-ANTERIORES.txt' -print0 2>/dev/null)
+            else
+                cp -a "$path" "${backup_dir}/${rel//\//_}" 2>/dev/null || true
+            fi
             backed_up=1
             log "removendo ${path}"
             rm -rf "$path"
         fi
     done
-    [[ "${backed_up}" -eq 1 ]] && log "backup da config em ${backup_dir}"
+    [[ "${backed_up}" -eq 1 ]] && log "backup da config em ${backup_dir} (os downloads do cache não são copiados; só o registro das versões de origem)"
 else
     log "configs preservadas (default): ~/.config/hefesto + ~/.config/hefesto-dualsense4unix"
     log "  (use --purge-config para apagar, com backup automático)"
