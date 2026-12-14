@@ -62,6 +62,59 @@ def subir(partida: str, serie: str) -> str:
     return ".".join(str(p) for p in partes)
 
 
+REPOSITORIO = ".github/repositorio.yml"
+PAPEIS_DO_MARCO = ("feita", "aberta")
+
+
+def marcos_da_versao(numero: str, serie: str) -> dict[str, str] | None:
+    prefixo = _comum.como_tupla(serie)
+    if _comum.como_tupla(numero)[: len(prefixo)] != prefixo:
+        return None
+    feita = subir(numero, serie)
+    return {"feita": feita, "aberta": subir(feita, serie)}
+
+
+def _blocos_dos_marcos(texto: str) -> tuple[int, int, list[str]] | None:
+    inicio = re.search(r"^milestones:\n", texto, re.MULTILINE)
+    if inicio is None:
+        return None
+    fim = re.search(r"^(?![ \t]|- )\S", texto[inicio.end():], re.MULTILINE)
+    corte = inicio.end() + (fim.start() if fim else len(texto) - inicio.end())
+    return inicio.end(), corte, re.split(r"(?m)^(?=[ \t]*- titulo:)", texto[inicio.end():corte])
+
+
+def _papel_e_titulo(bloco: str) -> tuple[str, str] | None:
+    titulo = re.search(r'titulo:\s*"?([^"\n]+?)"?\s*$', bloco, re.MULTILINE)
+    recebe = re.search(r"^\s*recebe:\s*(\S+)\s*$", bloco, re.MULTILINE)
+    if titulo is None or recebe is None or recebe.group(1) not in PAPEIS_DO_MARCO:
+        return None
+    return recebe.group(1), titulo.group(1)
+
+
+def marcos_no_texto(texto: str) -> dict[str, list[str]]:
+    achados: dict[str, list[str]] = {}
+    partes = _blocos_dos_marcos(texto)
+    for bloco in partes[2] if partes else []:
+        par = _papel_e_titulo(bloco)
+        if par:
+            achados.setdefault(par[0], []).append(par[1])
+    return achados
+
+
+def trocar_marcos(texto: str, versoes: dict[str, str]) -> tuple[str, list[str]]:
+    partes = _blocos_dos_marcos(texto)
+    if partes is None:
+        return texto, []
+    inicio, corte, blocos = partes
+    mudou: list[str] = []
+    for i, bloco in enumerate(blocos):
+        par = _papel_e_titulo(bloco)
+        if par and par[1] != versoes[par[0]]:
+            blocos[i] = bloco.replace(par[1], versoes[par[0]])
+            mudou.append(f"{par[0]}: {par[1]} -> {versoes[par[0]]}")
+    return (texto[:inicio] + "".join(blocos) + texto[corte:] if mudou else texto), mudou
+
+
 def proposta(raiz: Path, desde: str | None = None) -> dict[str, Any]:
     serie = _comum.serie_do_arquivo(raiz)
     tags = _comum.tags_da_serie(raiz, serie)
@@ -171,6 +224,10 @@ def plano_de_gravacao(raiz: Path, numero: str, data: str) -> list[tuple[str, str
         textos[SPEC] = nova_entrada_no_spec(
             textos.get(SPEC, originais[SPEC]), numero, data, itens_do_changelog(raiz, numero)
         )
+    marcos = marcos_da_versao(numero, _comum.serie_do_arquivo(raiz)) if (raiz / REPOSITORIO).is_file() else None
+    if marcos:
+        originais.setdefault(REPOSITORIO, (raiz / REPOSITORIO).read_text(encoding="utf-8"))
+        textos[REPOSITORIO] = trocar_marcos(textos.get(REPOSITORIO, originais[REPOSITORIO]), marcos)[0]
     return [(rel, originais[rel], novo) for rel, novo in textos.items() if novo != originais[rel]]
 
 

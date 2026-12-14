@@ -531,11 +531,13 @@ def _validar_de_fora(de_fora: Any) -> list[str]:
     return erros
 
 
-def carregar(caminho: Path) -> dict[str, Any]:
+def carregar(caminho: Path, validado: bool = True) -> dict[str, Any]:
     try:
         dados = yaml.safe_load(caminho.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as e:
         raise SystemExit(f"aplicar: não li {caminho}: {e}") from e
+    if not validado and isinstance(dados, dict):
+        return dados
     erros = validar(dados)
     if erros:
         raise SystemExit("aplicar: o arquivo não vale:\n  " + "\n  ".join(erros))
@@ -984,9 +986,7 @@ def versoes_da_serie(dados: dict[str, Any], raiz: Path | None) -> dict[str, str]
         return None
     if not tags:
         return None
-    publicada = tags[-1]
-    feita = versao.subir(publicada, serie)
-    return {"publicada": publicada, "feita": feita, "aberta": versao.subir(feita, serie)}
+    return {"publicada": tags[-1], **(versao.marcos_da_versao(tags[-1], serie) or {})}
 
 
 def _marcos_da_serie_no_arquivo(dados: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -994,29 +994,11 @@ def _marcos_da_serie_no_arquivo(dados: dict[str, Any]) -> dict[str, dict[str, An
 
 
 def acertar_os_marcos(caminho: Path, versoes: dict[str, str]) -> list[str]:
-    dados = carregar(caminho)
-    antigos = {papel: m["titulo"] for papel, m in _marcos_da_serie_no_arquivo(dados).items()}
     texto = caminho.read_text(encoding="utf-8")
-    inicio = re.search(r"^milestones:\n", texto, re.MULTILINE)
-    if inicio is None:
-        return []
-    fim = re.search(r"^(?![ \t]|- )\S", texto[inicio.end():], re.MULTILINE)
-    corte = inicio.end() + (fim.start() if fim else len(texto) - inicio.end())
-    corpo = texto[inicio.end():corte]
-    blocos = re.split(r"(?m)^(?=[ \t]*- titulo:)", corpo)
-    mudou: list[str] = []
-    for i, bloco in enumerate(blocos):
-        for papel, antigo in antigos.items():
-            if re.search(rf'titulo:\s*"?{re.escape(antigo)}"?\s*$', bloco, re.MULTILINE) and re.search(
-                rf"recebe:\s*{papel}\b", bloco
-            ):
-                novo = versoes[papel]
-                if novo != antigo:
-                    blocos[i] = bloco.replace(antigo, novo)
-                    mudou.append(f"{papel}: {antigo} -> {novo}")
+    novo, mudou = _release()[1].trocar_marcos(texto, versoes)
     if mudou:
-        caminho.write_text(texto[:inicio.end()] + "".join(blocos) + texto[corte:], encoding="utf-8")
-    return mudou
+        caminho.write_text(novo, encoding="utf-8")
+    return [str(m) for m in mudou]
 
 
 def _marcos_da_serie_defasados(c: Contexto) -> list[Acao]:
@@ -1491,7 +1473,7 @@ def principal(argv: list[str] | None = None, gh: Gh | None = None) -> int:
 
     gh = gh or Gh()
     try:
-        dados = carregar(a.arquivo)
+        dados = carregar(a.arquivo, validado=not a.acertar_os_marcos)
     except SystemExit as e:
         print(e, file=sys.stderr)
         return 2
