@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import atexit
-import concurrent.futures
 import os
-import queue
 import re
 import shutil
 import signal
@@ -31,34 +29,8 @@ _MATAR: Callable[[int, int], None] = os.kill
 
 
 class _Lancador:
-    def __init__(self) -> None:
-        self._pedidos: queue.Queue[
-            tuple[Sequence[str], concurrent.futures.Future[subprocess.Popen[bytes]]]
-        ] = queue.Queue()
-        self._trava = threading.Lock()
-        self._fio: threading.Thread | None = None
-
     def lancar(self, argv: Sequence[str]) -> subprocess.Popen[bytes]:
-        self._garantir_o_fio()
-        futuro: concurrent.futures.Future[subprocess.Popen[bytes]] = concurrent.futures.Future()
-        self._pedidos.put((argv, futuro))
-        return futuro.result()
-
-    def _garantir_o_fio(self) -> None:
-        with self._trava:
-            if self._fio is None or not self._fio.is_alive():
-                self._fio = threading.Thread(
-                    target=self._servir, name="laco-de-audio-lancador", daemon=True)
-                self._fio.start()
-
-    def _servir(self) -> None:
-        while True:
-            argv, futuro = self._pedidos.get()
-            try:
-                futuro.set_result(lancar_filho(
-                    argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-            except Exception as erro:
-                futuro.set_exception(erro)
+        return lancar_filho(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 _LANCADOR = _Lancador()
