@@ -132,8 +132,21 @@ def _tarballs(cache: Path) -> list[str]:
     return sorted(p.name.removesuffix(".tar.gz") for p in cache.glob("*.tar.gz"))
 
 
-def test_o_proton_sobe_troca_os_jogos_apaga_as_velhas_e_guarda_uma_para_voltar(
-        steam: dict[str, Any]) -> None:
+def _a_velha_pela_rede(steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    guardado = (steam["cache"] / f"{VELHA}.tar.gz").read_bytes()
+    pedidos: list[str] = []
+
+    def de_novo(url: str, destino: Path) -> None:
+        pedidos.append(url)
+        destino.write_bytes(guardado)
+
+    monkeypatch.setattr(pp, "baixar_a_release", de_novo)
+    return pedidos
+
+
+def test_o_proton_sobe_troca_os_jogos_apaga_a_velha_na_mesma_passada_e_ela_volta_pela_rede(
+        steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    pedidos = _a_velha_pela_rede(steam, monkeypatch)
     lista = _so_o_proton()
     assert _rodar(lista, ["proton"]) == 0, at.ler_o_andamento()
     linha = at.ler_o_andamento()["pecas"][0]
@@ -141,10 +154,10 @@ def test_o_proton_sobe_troca_os_jogos_apaga_as_velhas_e_guarda_uma_para_voltar(
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
     assert set(mapa.values()) == {NOVA}, "a referência de todo jogo vai para a nova"
     assert sorted(p.name for p in steam["compat"].iterdir()) == [NOVA], "a velha sai da Steam"
-    assert _tarballs(steam["cache"]) == [NOVA, VELHA], \
-        "no cache fica a nova e UMA anterior, a que volta; a mais velha sai"
+    assert _tarballs(steam["cache"]) == [NOVA], "no cache fica só a nova; a anterior sai junto"
     assert at.ler_as_anteriores()["proton"]["anterior"] == "11-7"
     assert at.voltar("proton", lista=lista) == ""
+    assert pedidos == [pp._load_conf(None)["url"]]
     assert sorted(p.name for p in steam["compat"].iterdir()) == [VELHA]
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
     assert set(mapa.values()) == {VELHA}, "a volta troca a referência de volta"
@@ -165,9 +178,10 @@ def test_o_proton_que_nao_sobe_nao_apaga_nada(steam: dict[str, Any],
     assert VELHA in _tarballs(steam["cache"]), "a velha só sai depois que a nova subiu"
 
 
-def test_o_cache_do_proton_guarda_uma_anterior_mesmo_pelo_vigia(
+def test_o_vigia_tambem_apaga_a_anterior_na_mesma_passada_e_o_voltar_a_baixa(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     cache, compat = steam["cache"], steam["compat"]
+    _a_velha_pela_rede(steam, monkeypatch)
     rede = steam["rede"]
 
     def baixar(url: str, destino: Path) -> None:
@@ -180,7 +194,7 @@ def test_o_cache_do_proton_guarda_uma_anterior_mesmo_pelo_vigia(
         == "instalada"
     pp.lock_proton_for_all_games(conf=conf, todos=True)
     pp.apagar_as_sobras()
-    assert _tarballs(cache) == [NOVA, VELHA]
+    assert _tarballs(cache) == [NOVA]
     assert pp._ler_registro(cache).get("anterior") == VELHA
     assert sorted(p.name for p in compat.iterdir()) == [NOVA]
     lista = _so_o_proton()
@@ -209,40 +223,26 @@ def _subir_a_nova(steam: dict[str, Any]) -> None:
     pp.lock_proton_for_all_games(conf=conf, todos=True)
 
 
-def test_a_anterior_vencida_sai_do_cache_e_ainda_volta_pela_rede(
+def test_a_anterior_sai_do_cache_logo_e_ainda_volta_pela_rede(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     cache, compat = steam["cache"], steam["compat"]
-    guardado = (cache / f"{VELHA}.tar.gz").read_bytes()
+    pedidos = _a_velha_pela_rede(steam, monkeypatch)
     _subir_a_nova(steam)
-    pp.apagar_as_sobras()
-    assert _tarballs(cache) == [NOVA, VELHA], "dentro do prazo a anterior fica"
     registro = pp._ler_registro(cache)
     assert registro.get("anterior_url") == pp._load_conf(None)["url"]
-    pp._gravar_registro(cache, {**registro,
-                                "anterior_em": time.time() - pp.PRAZO_DA_ANTERIOR_S - 60})
     pp.apagar_as_sobras()
-    assert _tarballs(cache) == [NOVA], "vencido o prazo, o pacote da anterior sai"
+    assert _tarballs(cache) == [NOVA], "o pacote da anterior ficou no cache"
     lista = _so_o_proton()
     assert at.anteriores_a_mostrar(lista)["proton"]["anterior"] == "11-7"
-    pedidos: list[str] = []
-
-    def de_novo(url: str, destino: Path) -> None:
-        pedidos.append(url)
-        destino.write_bytes(guardado)
-
-    monkeypatch.setattr(pp, "baixar_a_release", de_novo)
     assert at.voltar("proton", lista=lista) == ""
     assert pedidos == [registro["anterior_url"]]
     assert sorted(p.name for p in compat.iterdir()) == [VELHA]
 
 
-def test_a_anterior_vencida_sem_rede_recusa_e_nao_mexe_em_nada(
+def test_a_anterior_sem_rede_recusa_e_nao_mexe_em_nada(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     cache, compat = steam["cache"], steam["compat"]
     _subir_a_nova(steam)
-    registro = pp._ler_registro(cache)
-    pp._gravar_registro(cache, {**registro,
-                                "anterior_em": time.time() - pp.PRAZO_DA_ANTERIOR_S - 60})
     pp.apagar_as_sobras()
     assert _tarballs(cache) == [NOVA]
 
@@ -270,12 +270,11 @@ def test_o_endereco_de_cada_versao_baixada_fica_no_registro(steam: dict[str, Any
     assert list(guardados) == [f"GE-Proton11-{n}-x86_64" for n in (13, 14, 15)]
 
 
-def test_a_anterior_sem_endereco_fica_mesmo_vencida(steam: dict[str, Any]) -> None:
+def test_a_anterior_sem_endereco_fica_no_cache(steam: dict[str, Any]) -> None:
     cache = steam["cache"]
     _subir_a_nova(steam)
     registro = pp._ler_registro(cache)
-    pp._gravar_registro(cache, {**registro, "anterior_url": "",
-                                "anterior_em": time.time() - pp.PRAZO_DA_ANTERIOR_S - 60})
+    pp._gravar_registro(cache, {**registro, "anterior_url": ""})
     pp.apagar_as_sobras()
     assert _tarballs(cache) == [NOVA, VELHA]
 
@@ -532,3 +531,134 @@ def test_a_escolha_feita_na_steam_depois_do_pino_fica_e_volta_com_o_pino_mais_no
     assert pp.ler_jogos_fora_do_pino() == []
     pp.lock_proton_for_all_games(conf=pp._load_conf(None), todos=True)
     assert pp.extract_compat_tool_mapping(vdf.read_text(encoding="utf-8"))["10"] == NOVA
+
+
+MEIO = "GE-Proton11-10-x86_64"
+
+
+def _preso_na_marcada_sem_anterior(steam: dict[str, Any], tmp_path: Path, *,
+                                   pre: bool = False) -> None:
+    cache, compat, rede = steam["cache"], steam["compat"], steam["rede"]
+    _subir_a_nova(steam)
+    pp.apagar_as_sobras()
+    registro = pp._ler_registro(cache)
+    pp._gravar_registro(cache, {**{k: v for k, v in registro.items()
+                                   if not k.startswith("anterior")},
+                                "anterior": "", "anterior_sha256": "", "anterior_url": ""})
+    shutil.rmtree(compat / VELHA, ignore_errors=True)
+    (cache / f"{VELHA}.tar.gz").unlink(missing_ok=True)
+    meio = _tarball(tmp_path / "m", MEIO)
+    url_do_meio = f"https://exemplo.invalid/{MEIO}.tar.gz"
+    rede.mapa[url_do_meio] = meio
+    rede.mapa[f"https://exemplo.invalid/{MEIO}.sha512sum"] = \
+        f"{hashlib.sha512(meio).hexdigest()}  x\n".encode()
+    release_do_meio = {"tag_name": "GE-Proton11-10", "name": "GE-Proton11-10 Released",
+                       "assets": [
+                           {"name": f"{MEIO}.tar.gz", "browser_download_url": url_do_meio},
+                           {"name": f"{MEIO}.sha512sum",
+                            "browser_download_url": f"https://exemplo.invalid/{MEIO}.sha512sum"}]}
+    if pre:
+        release = json.loads(rede.mapa[pp.GE_ULTIMA_API])
+        rede.mapa[pp.GE_ULTIMA_API] = json.dumps({**release, "prerelease": True}).encode()
+        rede.mapa[pp.GE_RELEASES_API] = json.dumps(
+            [{**release, "prerelease": True}, release_do_meio]).encode()
+    else:
+        _marcar_a_nova(steam, lista=[release_do_meio])
+    pp._gravar_registro(cache, {**pp._ler_registro(cache), "consultada_em": 0})
+    assert pp._ler_registro(cache).get("anterior") == ""
+    assert sorted(p.name for p in compat.iterdir()) == [NOVA]
+
+
+def test_preso_na_marcada_sem_anterior_o_atualizar_vai_para_a_mais_nova_sem_marca(
+        steam: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    import argparse
+
+    cache, compat = steam["cache"], steam["compat"]
+    _preso_na_marcada_sem_anterior(steam, tmp_path)
+    monkeypatch.setattr(pp, "baixar_a_ultima_do_ge", functools.partial(
+        pp.baixar_a_ultima_do_ge, baixar=lambda url, destino: destino.write_bytes(
+            steam["rede"].ler(url))))
+    args = argparse.Namespace(conf=None, cache_dir=cache, compat_dir=compat, offline=False)
+    assert pp._cmd_atualizar(args) == 0
+    dito = capsys.readouterr().out
+    assert f"atualizar: voltou {MEIO}" in dito, dito
+    assert sorted(p.name for p in compat.iterdir()) == [MEIO], "a marcada ficou na Steam"
+    mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
+    assert set(mapa.values()) == {MEIO}, "algum jogo ficou na versão marcada"
+    assert _tarballs(cache) == [MEIO], "o pacote da marcada ficou no cache"
+
+
+def test_preso_na_marcada_sem_anterior_o_botao_da_tela_sai_dela(
+        steam: dict[str, Any], tmp_path: Path) -> None:
+    cache, compat = steam["cache"], steam["compat"]
+    _preso_na_marcada_sem_anterior(steam, tmp_path)
+    versoes = pa.versoes_do_proton(True)
+    assert (versoes.instalada, versoes.publicada) == ("11-12", "11-10")
+    assert versoes.tem_nova(), "a tela não oferece sair da marcada"
+    assert _rodar(_so_o_proton(), ["proton"]) == 0, at.ler_o_andamento()
+    assert sorted(p.name for p in compat.iterdir()) == [MEIO]
+    mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
+    assert set(mapa.values()) == {MEIO}
+    assert _tarballs(cache) == [MEIO]
+
+
+def test_o_pre_lancamento_nao_sobe(steam: dict[str, Any], tmp_path: Path) -> None:
+    cache = steam["cache"]
+    _preso_na_marcada_sem_anterior(steam, tmp_path, pre=True)
+    feito = pp.baixar_a_ultima_do_ge(
+        cache, forcar=True, baixar=lambda url, destino: destino.write_bytes(
+            steam["rede"].ler(url)))
+    assert (feito.estado, feito.versao) == ("baixada", MEIO), feito
+    assert NOVA in pp.marcadas_no_registro(pp._ler_registro(cache))
+
+
+def test_sem_como_rodar_a_ficha_a_nova_nao_sobe_nem_fica_na_steam(
+        steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
+
+    cache, compat = steam["cache"], steam["compat"]
+    assert pp.baixar_a_ultima_do_ge(cache, forcar=True, baixar=lambda url, destino:
+                                    destino.write_bytes(steam["rede"].ler(url))).estado == "baixada"
+
+    def sem_ficha(*_a: object, **_k: object) -> qp.Ficha:
+        raise OSError("a ficha não roda")
+
+    monkeypatch.setattr(qp, "ficha", sem_ficha)
+    feito = pp.instalar_a_ultima_do_cache(pp._load_conf(None), compat_dir=compat, cache_dir=cache)
+    assert feito.estado != "instalada", feito
+    assert sorted(p.name for p in compat.iterdir()) == [VELHA], "a nova sem ficha ficou na Steam"
+
+
+def test_a_velha_que_um_jogo_fora_do_pino_usa_fica_e_o_pacote_dela_sai(
+        steam: dict[str, Any]) -> None:
+    vdf, compat, cache = steam["vdf"], steam["compat"], steam["cache"]
+    _subir_a_nova(steam)
+    texto = vdf.read_text(encoding="utf-8")
+    vdf.write_text(texto.replace(f'"{NOVA}"', f'"{VELHA}"', 1), encoding="utf-8")
+    pp.lock_proton_for_all_games(conf=pp._load_conf(None), todos=True)
+    assert pp.extract_compat_tool_mapping(vdf.read_text(encoding="utf-8"))["10"] == VELHA
+    pp.apagar_as_sobras()
+    assert sorted(p.name for p in compat.iterdir()) == [NOVA, VELHA], \
+        "a pasta que um jogo fora do pino usa saiu"
+    assert _tarballs(cache) == [NOVA]
+
+
+def test_a_velha_em_uso_agora_fica(steam: dict[str, Any]) -> None:
+    import subprocess
+    import sys
+
+    compat, cache = steam["compat"], steam["cache"]
+    _subir_a_nova(steam)
+    vivo = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)",
+                             str(compat / VELHA / "proton")])
+    try:
+        pp.apagar_as_sobras()
+        assert sorted(p.name for p in compat.iterdir()) == [NOVA, VELHA], \
+            "a pasta em uso saiu"
+    finally:
+        vivo.kill()
+        vivo.wait()
+    pp.apagar_as_sobras()
+    assert sorted(p.name for p in compat.iterdir()) == [NOVA]
+    assert _tarballs(cache) == [NOVA]
