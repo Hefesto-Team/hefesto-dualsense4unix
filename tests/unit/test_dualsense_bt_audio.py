@@ -4,6 +4,7 @@ import os
 import socket
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -595,12 +596,60 @@ def test_o_no_que_ainda_nao_apareceu_e_a_espera_nao_contam_como_sumico(monkeypat
 def test_o_filho_orfao_morre_pelo_pid_antes_de_o_novo_nascer(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     src, _runner, _lancar = _fonte(monkeypatch, tmp_path)
     passos: list[object] = []
-    monkeypatch.setattr(bt, "filhos_orfaos", lambda conf: [777] if conf.endswith("/hefesto-hef_teste.conf") else [])
-    monkeypatch.setattr(bt.os, "kill", lambda pid, sinal: passos.append((pid, sinal)))
+    vivos = {777}
+    monkeypatch.setattr(bt, "filhos_orfaos", lambda conf: sorted(vivos) if conf.endswith("/hefesto-hef_teste.conf") else [])
+    monkeypatch.setattr(bt.os, "kill", lambda pid, sinal: (passos.append((pid, sinal)), vivos.discard(pid)))
     lancar_de_antes = src._lancar
     src._lancar = lambda argv: (passos.append("filho"), lancar_de_antes(argv))[1]
     assert src.iniciar() is True
     assert passos == [(777, bt.signal.SIGTERM), "filho"]
+    src.parar()
+
+
+def _orfao_que_sai_devagar(monkeypatch, src, lancar, *, ouve_o_term: bool = True):  # type: ignore[no-untyped-def]
+    fifo = Path(src._caminho_do_fifo())
+    os.mkfifo(fifo)
+    vivos, sinais, passos = {777}, [], []
+    monkeypatch.setattr(bt, "filhos_orfaos", lambda conf: sorted(vivos))
+    monkeypatch.setattr(bt.os, "kill", lambda pid, sinal: sinais.append((pid, sinal)))
+
+    def o_tempo_passa(_segundos: float = 0.0) -> None:
+        if not vivos or not sinais or (not ouve_o_term and sinais[-1][1] != bt.signal.SIGKILL):
+            return
+        vivos.clear()
+        passos.append("órfão saiu")
+        if sinais[-1][1] == bt.signal.SIGTERM:
+            fifo.unlink(missing_ok=True)
+
+    def o_filho_novo_nasce(argv: list[str]) -> _Filho:
+        passos.append("filho")
+        filho = lancar(argv)
+        o_tempo_passa()
+        return filho
+
+    monkeypatch.setattr(bt.time, "sleep", o_tempo_passa)
+    src._lancar = o_filho_novo_nasce
+    return fifo, sinais, passos
+
+
+def test_o_orfao_que_sai_devagar_nao_apaga_a_fifo_do_filho_novo(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    fifo, sinais, passos = _orfao_que_sai_devagar(monkeypatch, src, lancar)
+    assert src.iniciar() is True
+    assert passos == ["órfão saiu", "filho"], "o filho novo nasceu antes de o órfão sair"
+    assert fifo.exists(), "o órfão, ao sair, apagou a FIFO que o filho novo já usa"
+    assert sinais == [(777, bt.signal.SIGTERM)]
+    src.parar()
+
+
+def test_o_orfao_que_nao_ouve_o_term_leva_o_kill_antes_do_filho_novo(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "_ESPERA_PELO_ORFAO_S", 0.1)
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    fifo, sinais, passos = _orfao_que_sai_devagar(monkeypatch, src, lancar, ouve_o_term=False)
+    assert src.iniciar() is True
+    assert sinais == [(777, bt.signal.SIGTERM), (777, bt.signal.SIGKILL)]
+    assert passos == ["órfão saiu", "filho"]
+    assert fifo.exists(), "a FIFO velha que o KILL deixa não impede a nova"
     src.parar()
 
 
