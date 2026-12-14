@@ -46,6 +46,7 @@ _TAREFA_SEM_NOME = re.compile(r"Task-\d+")
 
 _ativo: VigiaDoLaco | None = None
 _linhas_do_pool: deque[dict[str, Any]] = deque(maxlen=64)
+_linhas_do_trabalho: deque[dict[str, Any]] = deque(maxlen=64)
 
 
 def _no_diario(evento: str, **campos: Any) -> None:
@@ -161,6 +162,12 @@ class PoolQueDizQuem(ThreadPoolExecutor):
         _linhas_do_pool.append({"ms": round(espera * 1000), "esperou": nome,
                                 "ocupado_por": sorted(set(ocupantes)), "pool": self.rotulo})
 
+    def _medir_a_demora(self, nome: str, demora: float) -> None:
+        if demora <= ESPERA_LENTA_S:
+            return
+        _linhas_do_trabalho.append(
+            {"ms": round(demora * 1000), "trabalho": nome, "pool": self.rotulo})
+
     def _rodar(
         self, nome: str, chegou: float, ocupantes: list[str], fn: Callable[..., T], /,
         *args: Any, **kwargs: Any,
@@ -168,10 +175,12 @@ class PoolQueDizQuem(ThreadPoolExecutor):
         self._medir_a_fila(nome, time.monotonic() - chegou, ocupantes)
         fio = threading.get_ident()
         self._ocupantes[fio] = nome
+        comecou = time.monotonic()
         try:
             return fn(*args, **kwargs)
         finally:
             self._ocupantes.pop(fio, None)
+            self._medir_a_demora(nome, time.monotonic() - comecou)
 
     def colher_a_janela(self) -> dict[str, int]:
         espera, prefixo = (
@@ -320,6 +329,8 @@ class VigiaDoLaco:
     def _dizer_o_pool(self) -> None:
         while _linhas_do_pool:
             self._avisar("pool_lento", **_linhas_do_pool.popleft())
+        while _linhas_do_trabalho:
+            self._avisar("trabalho_lento", **_linhas_do_trabalho.popleft())
 
 
     def medidas(self) -> dict[str, int]:

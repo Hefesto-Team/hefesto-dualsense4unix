@@ -16,7 +16,9 @@ from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.daemon.subsystems import coop as co
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
+from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco as vl
 from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import PoolQueDizQuem
+from hefesto_dualsense4unix.utils import logging_config as lg
 
 _TETO_DO_INTERVALO_S = 0.1
 
@@ -187,3 +189,38 @@ def test_dois_eventos_durante_a_cura_pedem_so_mais_uma(monkeypatch: pytest.Monke
     daemon.no_tique[6] = dono.tocar
     asyncio.run(daemon.rodar())
     assert len(daemon.curas) == 2, daemon.curas
+
+
+def test_o_trabalho_demorado_sai_com_o_nome_e_a_demora() -> None:
+    def demorado() -> None:
+        time.sleep(vl.ESPERA_LENTA_S + 0.05)
+
+    def ligeiro() -> None:
+        return None
+
+    rotulo = "medida-do-trabalho"
+    pool = PoolQueDizQuem(max_workers=1, rotulo=rotulo)
+    try:
+        pool.submit(ligeiro).result(timeout=5)
+        pool.submit(demorado).result(timeout=5)
+    finally:
+        pool.shutdown(wait=True)
+    linhas = [linha for linha in vl._linhas_do_trabalho if linha["pool"] == rotulo]
+    assert [linha["trabalho"] for linha in linhas] == [demorado.__qualname__]
+    assert linhas[0]["ms"] >= round(vl.ESPERA_LENTA_S * 1000)
+
+
+def test_o_vigia_escreve_o_trabalho_lento_no_diario() -> None:
+    ditas: list[tuple[str, dict[str, Any]]] = []
+    vl._linhas_do_pool.clear()
+    vl._linhas_do_trabalho.clear()
+    vl._linhas_do_trabalho.append({"ms": 350, "trabalho": "ler", "pool": vl.POOL_DE_FUNDO})
+    vigia = vl.VigiaDoLaco(avisar=lambda evento, **campos: ditas.append((evento, campos)))
+    vigia._dizer_o_pool()
+    assert ditas == [("trabalho_lento", {"ms": 350, "trabalho": "ler", "pool": vl.POOL_DE_FUNDO})]
+    assert not vl._linhas_do_trabalho
+
+
+def test_o_trabalho_lento_repetido_vira_uma_linha_com_a_conta() -> None:
+    assert lg.EVENTOS_AGREGADOS["trabalho_lento"] == ("trabalho", "pool")
+    assert "trabalho_lento" in lg.EVENTOS_COM_MEDIDA
