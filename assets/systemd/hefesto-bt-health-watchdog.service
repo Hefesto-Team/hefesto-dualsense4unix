@@ -26,3 +26,5 @@ SystemCallFilter=@system-service
 RestrictAddressFamilies=AF_UNIX AF_BLUETOOTH AF_NETLINK
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH
 ReadWritePaths=/var/lib/hefesto-dualsense4unix /run
+StateDirectory=hefesto-dualsense4unix
+StateDirectoryMode=0755

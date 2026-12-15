@@ -609,7 +609,7 @@ _RECLASSIFICAR: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"link tx timeout|killing stalled connection", re.I), "[ENLACE-PARADO]"),
     (
         re.compile(
-            r"command 0x[0-9a-f]{4} tx timeout|read reg16 failed|"
+            r"command( 0x[0-9a-f]+)? tx timeout|read reg16 failed|"
             r"failed to generate devcoredump",
             re.I,
         ),

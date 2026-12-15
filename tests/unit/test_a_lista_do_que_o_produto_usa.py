@@ -185,6 +185,15 @@ def test_a_regra_do_radio_acha_os_roteiros_em_todo_pacote(formato: str, arquivo:
         assert f"{destino.replace('%{buildroot}', '').rstrip('/')}/{Path(arquivo).name}" in arquivos
 
 
+@pytest.mark.parametrize("unit", sorted(str(u.relative_to(RAIZ)) for u in (RAIZ / "assets").rglob("*.service")))
+def test_toda_unit_cria_a_pasta_de_estado_em_que_escreve(unit: str) -> None:
+    texto = (RAIZ / unit).read_text(encoding="utf-8")
+    escreve = {p for linha in re.findall(r"^ReadWritePaths=(.+)$", texto, re.MULTILINE) for p in linha.split()}
+    criadas = {f"/var/lib/{p}" for linha in re.findall(r"^StateDirectory=(.+)$", texto, re.MULTILINE)
+               for p in linha.split()}
+    assert {p for p in escreve if p.startswith("/var/lib/")} <= criadas, f"{unit}: a unit falha sem a pasta no PC"
+
+
 @pytest.mark.parametrize("formato", ["arch", "fedora"])
 def test_o_espelho_das_regras_vai_cru_em_todo_pacote(formato: str) -> None:
     comandos = _comandos(RECEITAS[formato])

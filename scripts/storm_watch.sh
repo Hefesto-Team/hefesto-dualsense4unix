@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-GREP_UNION="error -71|can.t add hid device|device descriptor read/64, error|not accepting address|unable to enumerate usb device|joycon_enforce_subcmd_rate|probe - fail = -|failed to get joycon info|init over bluetooth failed|output queue is full|bt socket write error|link tx timeout|killing stalled connection|command 0x[0-9a-f]{4} tx timeout|read reg16 failed|failed to generate devcoredump|crc.s check failed|bluetooth: hci[0-9].*(timeout|failed|error)|xhci_hcd.*(reset|died|timeout|halt)|: reset [a-z -]+ usb device number [0-9]+ using|usb [0-9]+-[0-9.]+: usb disconnect, device number [0-9]+|usb [0-9]+-[0-9.]+: new [a-z -]+ usb device number [0-9]+ using|playstation 0005:[0-9a-f:.]+: probe with driver playstation failed"
+GREP_UNION="error -71|can.t add hid device|device descriptor read/64, error|not accepting address|unable to enumerate usb device|joycon_enforce_subcmd_rate|probe - fail = -|failed to get joycon info|init over bluetooth failed|output queue is full|bt socket write error|link tx timeout|killing stalled connection|command( 0x[0-9a-f]+)? tx timeout|read reg16 failed|failed to generate devcoredump|crc.s check failed|bluetooth: hci[0-9].*(timeout|failed|error)|xhci_hcd.*(reset|died|timeout|halt)|: reset [a-z -]+ usb device number [0-9]+ using|usb [0-9]+-[0-9.]+: usb disconnect, device number [0-9]+|usb [0-9]+-[0-9.]+: new [a-z -]+ usb device number [0-9]+ using|playstation 0005:[0-9a-f:.]+: probe with driver playstation failed"
 
 _escolher_awk() {
     if [[ -z "$(awk -W interactive 'BEGIN { exit 0 }' </dev/null 2>&1 || echo falhou)" ]]; then
@@ -54,7 +54,7 @@ classify() {
         else if (low ~ /output queue is full/) { tag = "[FILA-CHEIA]"; borda = 1 }
         else if (low ~ /bt socket write error/) { tag = "[BT-SOCKET]"; borda = 1 }
         else if (low ~ /link tx timeout|killing stalled connection/) { tag = "[ENLACE-PARADO]"; borda = 1 }
-        else if (low ~ /command 0x[0-9a-f][0-9a-f][0-9a-f][0-9a-f] tx timeout|read reg16 failed|failed to generate devcoredump/) { tag = "[BT-TRAVADO]"; borda = 1 }
+        else if (low ~ /command( 0x[0-9a-f]+)? tx timeout|read reg16 failed|failed to generate devcoredump/) { tag = "[BT-TRAVADO]"; borda = 1 }
         else if (low ~ /crc.s check failed/) { tag = "[CRC]"; borda = 1 }
         else if (low ~ /xhci_hcd.*(reset|died|timeout|halt)/) { tag = "[XHCI]"; borda = 1 }
         else if (low ~ /bluetooth: hci[0-9].*(timeout|failed|error)/) { tag = "[BT-HCI]"; borda = 1 }

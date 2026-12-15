@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,8 @@ from hefesto_dualsense4unix.integrations import storm_doctor
 
 RAIZ = Path(__file__).resolve().parents[2]
 VIGIA = RAIZ / "scripts" / "storm_watch.sh"
+PONTE = RAIZ / "scripts" / "bt_ponte_privilegiada.sh"
+FORMA_DO_TIMEOUT = "command( 0x[0-9a-f]+)? tx timeout"
 
 LINHAS_REAIS: dict[str, tuple[str, str]] = {
     "1": (
@@ -42,6 +45,10 @@ LINHAS_REAIS: dict[str, tuple[str, str]] = {
     "3": (
         "2026-09-13T01:13:45-03:00 maquina kernel: Bluetooth: hci0: "
         "command 0xfc61 tx timeout",
+        "[BT-TRAVADO]",
+    ),
+    "3-sem-codigo": (
+        "2026-09-13T01:13:45-03:00 maquina kernel: Bluetooth: hci0: command tx timeout",
         "[BT-TRAVADO]",
     ),
     "3-reg16": (
@@ -174,7 +181,7 @@ def test_o_storm_doctor_separa_as_quatro_familias() -> None:
     assert historico["2B"].ocorrencias == 8101
     assert historico["2B"].rajadas == 1
     assert historico["3"].rajadas == 1
-    assert historico["3"].ocorrencias == 3
+    assert historico["3"].ocorrencias == 4
     assert historico["2A"].nome == "rádio afogado"
     assert historico["1"].primeira.startswith("2026-09-21")
 
@@ -244,9 +251,49 @@ def test_o_log_de_antes_das_familias_tambem_conta(tmp_path: Path) -> None:
         "2026-09-13T18:29:13-03:00 [BT-HCI] Bluetooth: hci0: command 0xfc61 tx timeout",
         "2026-08-15T22:20:42-03:00 [BT-HCI] Bluetooth: hci0: link tx timeout",
         "2026-08-01T10:00:00-03:00 [BT-HCI] Bluetooth: hci0: Opcode 0x080f failed: -22",
+        "2026-12-15T11:23:40-03:00 [BT-HCI] Bluetooth: hci0: command tx timeout",
     ]
     historico = storm_doctor.classificar_o_historico(velho)
-    assert historico["3"].ocorrencias == 31
-    assert historico["3"].rajadas == 2, "o laço contínuo é UMA rajada; 18:29 é outra"
+    assert historico["3"].ocorrencias == 32
+    assert historico["3"].rajadas == 3, "o laço contínuo é UMA rajada; 18:29 e a linha sem código são outras"
     assert historico["2"].rajadas == 1
     assert set(historico) == {"2", "3"}, "o Opcode failed não é de família nenhuma"
+
+
+def test_nenhum_leitor_do_timeout_exige_o_codigo_e_todos_usam_a_mesma_forma() -> None:
+    fora: list[str] = []
+    for arquivo in [*sorted((RAIZ / "scripts").rglob("*")), *sorted((RAIZ / "src").rglob("*.py"))]:
+        if not arquivo.is_file():
+            continue
+        try:
+            texto = arquivo.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for numero, linha in enumerate(texto.splitlines(), 1):
+            resto = linha.replace(FORMA_DO_TIMEOUT, "").replace("«command tx timeout»", "")
+            resto = resto.replace('command( (" opcodes "))? tx timeout', "")
+            if re.search(r"command\S*\s*\S*\s*tx timeout", resto):
+                fora.append(f"{arquivo.relative_to(RAIZ)}:{numero}")
+    assert fora == []
+
+
+@pytest.mark.parametrize("linha", ["command 0x2041 tx timeout", "command tx timeout"],
+                         ids=["com-codigo", "sem-codigo"])
+def test_a_ponte_conta_o_timeout_do_laco_com_e_sem_codigo(linha: str, tmp_path: Path) -> None:
+    hci = tmp_path / "sys" / "bus" / "usb" / "devices" / "3-4" / "3-4:1.0" / "bluetooth" / "hci0"
+    hci.mkdir(parents=True)
+    (tmp_path / "sys" / "class" / "bluetooth").mkdir(parents=True)
+    (tmp_path / "sys" / "class" / "bluetooth" / "hci0").symlink_to(hci)
+    agora = int(time.time())
+    diario_do_kernel = tmp_path / "kernel.log"
+    diario_do_kernel.write_text("".join(
+        f"{agora - 5 + n}.000000 maquina kernel: Bluetooth: hci0: {linha}\n" for n in range(5)
+    ) + f"{agora}.000000 maquina kernel: Bluetooth: hci1: command tx timeout\n", encoding="utf-8")
+    ambiente = {k: v for k, v in os.environ.items() if k not in {"SUDO_UID", "SUDO_USER"}}
+    ambiente.update(HEFESTO_SYSFS_RAIZ=str(tmp_path / "sys"), HEFESTO_BT_JOURNAL=str(diario_do_kernel),
+                    HEFESTO_PONTE_STAMPS=str(tmp_path / "estampas"), HEFESTO_BT_LIB=str(tmp_path / "lib"),
+                    HEFESTO_RADIO_DIARIO_ROOT=str(tmp_path / "radio.jsonl"))
+    feito = subprocess.run(["bash", str(PONTE), "--dry-run", "reiniciar-travado"], capture_output=True,
+                           text=True, env=ambiente, timeout=30, check=False)
+    assert feito.returncode == 0, feito.stderr
+    assert feito.stdout.strip() == "[dry-run] reiniciaria a porta 3-4 (hci0, 5 timeouts): authorized 0 -> 1"
