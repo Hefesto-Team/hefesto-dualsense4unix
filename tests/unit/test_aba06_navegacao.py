@@ -46,11 +46,14 @@ def _ctx(transporte: str = "usb", jogador: int = 1, modo: str = modos.NO_SERVICO
     uniq = f"aa:bb:cc:00:00:0{jogador}"
     controle = {"uniq": uniq, "player": jogador, "connected": True, "transport": transporte,
                 "battery_pct": 90, "is_primary": jogador == 1, "inputs": {}, "audio": {},
-                "speaker": {}, "modo": modo}
+                "speaker": {}}
     mesa = [{"pref": f"p{jogador}", "jogador": jogador, "uniq": uniq, "nome": "Régua",
              "via": "USB" if transporte == "usb" else "Bluetooth", "cor": "cosmic-red",
              "mascara": "DualSense"}]
-    estado: dict = {"active_profile": "regua", "controllers": [controle], "mode": "desktop"}
+    emulacao = ({"enabled": False} if modo == modos.NO_SERVICO_NAVEGACAO
+                else {"enabled": True, "flavor": modo})
+    estado: dict = {"active_profile": "regua", "controllers": [controle], "mode": "desktop",
+                    "gamepad_emulation": emulacao}
     if mouse:
         estado["mouse_emulation"] = dict(mouse)
     return Contexto(state=estado, mesa=mesa, conectados=[controle])

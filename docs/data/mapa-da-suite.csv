@@ -159,7 +159,7 @@
 "tests/unit/test_a_volta_dos_acessorios_se_sente_no_controle.py","extensoes",677,43,"extensoes",5,"haptica-e-vibracao",3,"imports"
 "tests/unit/test_a_volta_pede_o_numero_no_mesmo_prazo_pelo_cabo_e_pelo_radio.py","gatilho-e-luz",257,3,"gatilho-e-luz",4,"cabo-e-portas",2,"imports"
 "tests/unit/test_aba02_a_leitura_viva_tem_endereco.py","aba02-controles",136,11,"entrada-do-controle",2,"portao-anonimato",2,"nome"
-"tests/unit/test_aba06_navegacao.py","aba06-navegacao",145,11,"mouse-e-teclado",3,"aba06-navegacao",1,"area"
+"tests/unit/test_aba06_navegacao.py","aba06-navegacao",148,11,"mouse-e-teclado",3,"aba06-navegacao",1,"area"
 "tests/unit/test_aparelhos_abre_so_o_aparelho_declarado.py","extensoes",616,23,"extensoes",4,"catraca-da-suite",1,"imports"
 "tests/unit/test_api_de_entrada_01_a_assinatura_de_disco_nao_separa.py","jogo-em-cena",168,7,"",0,"",0,"mao"
 "tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py","aba08-conexoes",27,1,"cabo-e-portas",2,"janela-e-bandeja",2,"mao"
