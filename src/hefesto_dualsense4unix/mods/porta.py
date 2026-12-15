@@ -154,13 +154,14 @@ AbrirOJogo = Callable[[str, Sequence[str], str], str]
 def abrir_pelo_lancador(mod_id: str, argv: Sequence[str], chave: str = "") -> str:
     from hefesto_dualsense4unix.daemon.launch_env import ambiente_do_jogo_de_fora
     from hefesto_dualsense4unix.integrations import fora_do_servico
-    from hefesto_dualsense4unix.integrations.steam_launch_options import WRAPPER_HOME_RELPATH
+    from hefesto_dualsense4unix.integrations.atalhos_dos_lancadores import (
+        linha_pelo_hefesto_launch,
+    )
     from hefesto_dualsense4unix.utils import xdg_paths
 
     if fora_do_servico._a_suite_esta_rodando():
         raise OSError("a suíte está no ar e este é o computador de verdade")
-    hefesto_launch = Path.home() / WRAPPER_HOME_RELPATH
-    linha = [str(hefesto_launch), *argv] if os.access(hefesto_launch, os.X_OK) else list(argv)
+    linha = linha_pelo_hefesto_launch(argv)
     pasta = xdg_paths.runtime_dir() / "abrir-do-lancador"
     pasta.mkdir(mode=0o700, parents=True, exist_ok=True)
     abertura = fora_do_servico.abrir(linha, env=ambiente_do_jogo_de_fora(mod_id, chave),
@@ -2509,8 +2510,8 @@ class Porta:
         alvo = (classe or "").strip().casefold()
         if not alvo:
             return None
-        vivas = {con.sessao.mod_id for con in self._conexoes if con.sessao is not None}
-        for mod_id, jogos in self._jogos_dos_lancadores.items():
+        vivas = {con.sessao.mod_id for con in list(self._conexoes) if con.sessao is not None}
+        for mod_id, jogos in list(self._jogos_dos_lancadores.items()):
             for jogo in jogos if mod_id in vivas else ():
                 if str(jogo.get("janela", "")).strip().casefold() == alvo:
                     return chave_do_jogo(mod_id, str(jogo.get("chave", ""))) or None

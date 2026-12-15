@@ -817,8 +817,8 @@ linha só, sem caractere de controle), `Exec` é o `abrir` com o primeiro termo 
 conhecido); com o `hefesto-launch` instalado e executável, o `Exec` abre por ele com a identidade do jogo, a mesma
 linha que o `lancador.abrir` monta: `env HEFESTO_JOGO=jogo:<id>:<chave> <hefesto-launch> <abrir>` (a chave fora da
 forma abre pelo `hefesto-launch` sem a identidade). O atalho roda com o ambiente da sessão, que já é o de fora do
-serviço, e o `Exec` muda sozinho no atalho que ainda é do Hefesto quando o `hefesto-launch` entra ou sai. Os outros
-campos: `Categories=Game;`, `StartupWMClass` é a `janela` quando há, `Icon` é o do `.desktop` do próprio lançador
+serviço; quando o `hefesto-launch` entra ou sai, o atalho que ainda é do Hefesto ganha o `Exec` novo na leitura
+seguinte. Os outros campos: `Categories=Game;`, `StartupWMClass` é a `janela` quando há, `Icon` é o do `.desktop` do próprio lançador
 (`lancador.atalhos`) ou `applications-games`, e `X-Hefesto-Extensao` traz o id da extensão: esse atalho não entra como
 jogo «Instalado aqui» (o jogo já vem do leitor) nem atesta que o comando é de um lançador. É a mesma leitura que o
 Hefesto já faz quando a impressão das `fontes` muda, e também sai no «ligar»; o «desligar» e o «remover» levam os
