@@ -397,18 +397,25 @@ def conta_como_jogo(
 
 
 def _varrer(
-    alvos: dict[int, str], raiz_proc: str, todos_os_nos: bool
+    alvos: dict[int, str],
+    raiz_proc: str,
+    todos_os_nos: bool,
+    a_partir_de: int = 0,
+    parou: list[int] | None = None,
 ) -> tuple[list[Segurador], bool]:
     nomes_dos_nos = {os.path.basename(caminho) for caminho in alvos.values()}
     achados: list[Segurador] = []
     prazo = time.monotonic() + ORCAMENTO_DA_VARREDURA_S
-    for entrada in _entradas(raiz_proc):
-        if not entrada.isdigit():
+    for pid in sorted(int(e) for e in _entradas(raiz_proc) if e.isdigit()):
+        if pid < a_partir_de:
             continue
+        entrada = str(pid)
         pasta = os.path.join(raiz_proc, entrada, "fd")
         vistos: set[str] = set()
         for descritor in _entradas(pasta):
             if time.monotonic() > prazo:
+                if parou is not None:
+                    parou.append(pid)
                 return achados, False
             link = os.path.join(pasta, descritor)
             if os.path.basename(_alvo_do_link(link)) not in nomes_dos_nos:
@@ -489,6 +496,8 @@ class _MemoriaDosPads:
         self._vigia: object = None
         self._chave: tuple[str, frozenset[tuple[int, str]]] | None = None
         self._achados: list[Segurador] = []
+        self._a_partir_de = 0
+        self._inteira = False
 
     def _mexeram(self, alvos: dict[int, str]) -> bool:
         if self._vigia is None:
@@ -508,12 +517,23 @@ class _MemoriaDosPads:
             saiu = any(
                 not os.path.isdir(os.path.join(raiz_proc, str(s.pid))) for s in self._achados
             )
-            if chave == self._chave and not mexeram and not saiu:
+            if chave != self._chave or mexeram or saiu:
+                self._chave = chave
+                self._achados = []
+                self._a_partir_de = 0
+                self._inteira = False
+            if self._inteira:
                 return list(self._achados), True
-            achados, inteira = _varrer(alvos, raiz_proc, False)
-            self._achados = achados
-            self._chave = chave if inteira else None
-            return list(achados), inteira
+            parou: list[int] = []
+            pedaco, inteira = _varrer(alvos, raiz_proc, False, self._a_partir_de, parou)
+            if not inteira and parou[0] <= self._a_partir_de:
+                self._achados = []
+                self._a_partir_de = 0
+                return list(pedaco), False
+            self._achados += [s for s in pedaco if s not in self._achados]
+            self._a_partir_de = 0 if inteira else parou[0]
+            self._inteira = inteira
+            return list(self._achados), inteira
 
 
 _MEMORIA = _MemoriaDosPads()

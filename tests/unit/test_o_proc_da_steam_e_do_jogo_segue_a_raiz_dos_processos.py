@@ -7,11 +7,13 @@ import shutil
 import signal
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from hefesto_dualsense4unix.integrations import quem_o_jogo_le as qjl
+from hefesto_dualsense4unix.integrations import quem_segura_o_pad as qsp
 from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
 PID_STEAM = "4100"
@@ -211,3 +213,84 @@ def test_com_o_jogo_assinado_a_pergunta_nao_varre_os_descritores_de_todos(
     varridas.clear()
     assert qjl.ha_jogo_aberto(**raizes) is True
     assert varridas == []
+
+
+def _com_descritor(raiz: Path, pid: str, alvo: Path, *, comm: str = "bash") -> None:
+    _processo(raiz, pid, comm=comm)
+    (raiz / pid / "fd").mkdir()
+    (raiz / pid / "fd" / "3").symlink_to(alvo)
+
+
+def _relogio_de_um_segundo_por_leitura(monkeypatch: pytest.MonkeyPatch) -> None:
+    agora = [0.0]
+
+    def relogio() -> float:
+        agora[0] += 1.0
+        return agora[0]
+
+    monkeypatch.setattr(qjl, "time", SimpleNamespace(monotonic=relogio))
+    monkeypatch.setattr(qjl, "ORCAMENTO_DA_VARREDURA_S", 2.5)
+
+
+def test_a_varredura_que_estoura_o_prazo_diz_onde_parou_e_retoma_dali(
+    raiz: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    no = tmp_path / "hidraw9"
+    no.write_text("", encoding="utf-8")
+    for pid in ("10", "20", "30", "40"):
+        _com_descritor(raiz, pid, no)
+    alvos = {no.stat().st_ino: str(no)}
+    _relogio_de_um_segundo_por_leitura(monkeypatch)
+    parou: list[int] = []
+    primeira, inteira = qjl._varrer(alvos, str(raiz), True, 0, parou)
+    assert ([s.pid for s in primeira], inteira, parou) == ([10, 20], False, [30])
+    segunda, inteira = qjl._varrer(alvos, str(raiz), True, parou[0], [])
+    assert ([s.pid for s in segunda], inteira) == ([30, 40], True)
+
+
+class _VigiaQuieto:
+    def mexeram(self, alvos: dict[int, str]) -> bool:
+        return False
+
+
+def test_quem_segura_os_pads_completa_a_resposta_na_pergunta_seguinte(
+    raiz: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    no = tmp_path / "hidraw9"
+    no.write_text("", encoding="utf-8")
+    outro = tmp_path / "arquivo"
+    outro.write_text("", encoding="utf-8")
+    for pid in ("10", "20", "30"):
+        _com_descritor(raiz, pid, outro)
+    _com_descritor(raiz, "40", no, comm="jogo.exe")
+    pads = {"p1": SimpleNamespace(mac="02:fe:00:00:00:01", name="pad")}
+    opcoes = {
+        "raiz_proc": str(raiz),
+        "resolver": lambda uniq, **_k: {"hidraw": str(no), "hidraw_ino": no.stat().st_ino},
+        "raiz_dev": str(tmp_path),
+        "meu_pid": 1,
+    }
+    _relogio_de_um_segundo_por_leitura(monkeypatch)
+    quem = qsp.QuemSeguraOsPads(vigia=_VigiaQuieto())
+    assert quem(pads, **opcoes) == {}
+    resposta = quem(pads, **opcoes)
+    assert {dono: s.pid for dono, s in resposta.items()} == {"p1": 40}
+    assert quem(pads, **opcoes) == resposta
+
+
+def test_a_memoria_dos_pads_soma_os_pedacos_e_so_fecha_no_ultimo(
+    raiz: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    no = tmp_path / "hidraw9"
+    no.write_text("", encoding="utf-8")
+    for pid in ("10", "20", "30", "40"):
+        _com_descritor(raiz, pid, no)
+    alvos = {no.stat().st_ino: str(no)}
+    _relogio_de_um_segundo_por_leitura(monkeypatch)
+    memoria = qjl._MemoriaDosPads()
+    monkeypatch.setattr(memoria, "_mexeram", lambda _alvos: False)
+    achados, inteira = memoria.varrer(alvos, str(raiz))
+    assert ([s.pid for s in achados], inteira) == ([10, 20], False)
+    achados, inteira = memoria.varrer(alvos, str(raiz))
+    assert ([s.pid for s in achados], inteira) == ([10, 20, 30, 40], True)
+    assert memoria.varrer(alvos, str(raiz)) == (achados, True)
