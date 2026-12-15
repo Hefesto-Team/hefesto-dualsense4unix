@@ -514,3 +514,44 @@ def test_o_letreiro_do_pedido_e_baixo_e_os_botoes_cabem_nele(vista):
     assert lido["botoes"] >= 1 and lido["dentro"], lido
     assert lido["altura"] <= 32 and lido["vao"] <= 8, \
         f"o letreiro custa perto de 30 + 8 px (era 46 + 12, pedido de 14/12): {lido}"
+
+
+A_LISTA_ABERTA = r"""(function(){
+  var m = document.querySelector('.miolo'), l = document.querySelector('.radio .sala .lugar.aberto > .aparelhos');
+  var linha = l.querySelector('.linha'), r = l.getBoundingClientRect(), q = linha.getBoundingClientRect();
+  return JSON.stringify({miolo_pede: m.scrollHeight, miolo_tem: m.clientHeight,
+    lista_pede: l.scrollHeight, lista_tem: l.clientHeight, barra: l.offsetWidth - l.clientWidth,
+    linhas: l.querySelectorAll('.linha').length, letreiro: !!document.querySelector('.dicas .letreiro'),
+    primeira_inteira: q.top >= r.top - 1 && q.bottom <= r.bottom + 1});
+})()"""
+
+
+def cena_com_quatro_no_aberto() -> dict:
+    from hefesto_dualsense4unix.interface import aba08
+
+    base = aba08.CENA_CRUA_DO_RADIO
+    molde = next(a for a in base["aparelhos"] if a["id"] == "P1")
+    lugares = [{**base["lugares"][0], "id": f"L{i + 1}", "lugar": f"L{i + 1}", "varrendo": False,
+                "nao_conectou": False, "conectando": False} for i in range(2)]
+    controles = [{**molde, "id": f"aa:bb:cc:00:02:{i:02x}", "lugar": "L2", "nome": f"Controle {i}",
+                  "rotulo": f"Player {i + 1}", "ponte": None, "esperando": False}
+                 for i in range(4)]
+    return {**base, "lugares": lugares, "aparelhos": controles, "proposta": None, "enlaces": {},
+            "evitados": [], "canais_medidos": {"L1": True, "L2": True}, "perto": [],
+            "vizinhos": [], "wifi": [], "portas": [],
+            "aberto": None, "destino_da_central": "L1", "destino_do_conectar": "L1"}
+
+
+def test_com_o_letreiro_e_o_adaptador_cheio_so_a_lista_dele_rola_e_o_miolo_cabe():
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    campos = {k: v for k, v in a08.campos_da_secao(cena_com_quatro_no_aberto()).items()
+              if isinstance(v, (str, list))}
+    passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return 1; }})()"
+    lido = _no_webkit(PAGINA, VISTA, [passo, "1", A_LISTA_ABERTA])[-1]
+    lido = json.loads(lido) if isinstance(lido, str) else lido
+    assert lido["letreiro"] and lido["linhas"] == 4, lido
+    assert lido["miolo_pede"] <= lido["miolo_tem"] + 1, \
+        f"o miolo não rola: a lista do adaptador aberto encolhe até caber: {lido}"
+    assert lido["lista_pede"] > lido["lista_tem"] and lido["primeira_inteira"], lido
+    assert 0 < lido["barra"] <= 8, "a barra fina aparece na lista que não cabe"

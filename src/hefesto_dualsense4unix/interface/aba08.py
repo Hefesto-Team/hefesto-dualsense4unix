@@ -1437,6 +1437,12 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
                                  background:var(--orange)}
   .radio .lotacao:focus-visible{outline:2px solid var(--purple);outline-offset:4px;border-radius:4px}
   .radio .aparelhos{gap:2px;padding:6px 10px 8px}
+  .radio .lugar.aberto > .aparelhos.aperta{overflow-y:auto;box-sizing:border-box}
+  .radio .lugar.aberto > .aparelhos.aperta > *{flex-shrink:0}
+  .radio .lugar.aberto > .aparelhos.aperta::-webkit-scrollbar{width:6px}
+  .radio .lugar.aberto > .aparelhos.aperta::-webkit-scrollbar-track{background:transparent}
+  .radio .lugar.aberto > .aparelhos.aperta::-webkit-scrollbar-thumb{
+    background:var(--border-forte);border-radius:3px}
   .radio .aparelhos .linha{display:grid;column-gap:10px;align-items:center;height:34px;padding:0;
     grid-template-columns:22px 46px minmax(96px,210px) repeat(5,minmax(70px,1fr)) 0px 26px}
   .radio .aparelhos .linha > :first-child{grid-column:2;justify-self:center}
@@ -2408,6 +2414,24 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       var alvo = Math.floor(Math.min(precisa, teto));
       if(alvo > s.offsetHeight) s.style.minHeight = alvo + 'px';
     }
+    function aListaAbertaCabe(){
+      var lista = um('.radio .sala .lugar.aberto > .aparelhos'), miolo = lista && lista.closest('.miolo');
+      todos('.radio .sala .aparelhos.aperta').forEach(function(l){
+        if(l !== lista){ l.classList.remove('aperta'); l.style.maxHeight = ''; }
+      });
+      if(!lista || !miolo) return;
+      var linha = um('.linha', lista), sobra = miolo.scrollHeight - miolo.clientHeight;
+      var inteira = lista.scrollHeight, agora = lista.offsetHeight;
+      var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : 0;
+      var alvo = Math.max(piso, Math.min(inteira, agora - sobra));
+      if(alvo >= inteira){
+        if(lista.classList.contains('aperta')){ lista.classList.remove('aperta'); lista.style.maxHeight = ''; }
+        return;
+      }
+      if(lista.style.maxHeight === alvo + 'px') return;
+      lista.classList.add('aperta'); lista.style.maxHeight = alvo + 'px';
+    }
+    window.addEventListener('resize', aListaAbertaCabe);
     window.addEventListener('resize', aSecaoCabeOPainel);
     window.addEventListener('resize', function(){
       oPainelDeixaOsMenus(document.getElementById('rd-painel'));
@@ -2421,6 +2445,8 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(corpoDoPainel) olhoDoPainel.observe(corpoDoPainel);
       var corpoDaSecao = document.querySelector('#rd-secao > .quadro-corpo');
       if(corpoDaSecao) olhoDoPainel.observe(corpoDaSecao);
+      var olhoDaLista = new ResizeObserver(aListaAbertaCabe);
+      todos('.miolo > *, .radio .sala').forEach(function(e){ olhoDaLista.observe(e); });
     }
     document.addEventListener('keydown', function(ev){
       if(ev.key === 'Escape'){ fecharAPergunta(); fecharPeloUsuario(); }
