@@ -2510,7 +2510,7 @@ class Porta:
         alvo = (classe or "").strip().casefold()
         if not alvo:
             return None
-        vivas = {con.sessao.mod_id for con in list(self._conexoes) if con.sessao is not None}
+        vivas = {s.mod_id for con in list(self._conexoes) if (s := con.sessao) is not None}
         for mod_id, jogos in list(self._jogos_dos_lancadores.items()):
             for jogo in jogos if mod_id in vivas else ():
                 if str(jogo.get("janela", "")).strip().casefold() == alvo:

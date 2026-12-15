@@ -233,6 +233,16 @@ def jogo_da_classe(daemon: Any, classe: str | None = None) -> str | None:
     return _da_porta(daemon, classe)
 
 
+def e_janela_de_jogo(daemon: Any, classe: str | None = None) -> bool:
+    classe = _classe_em_foco(daemon) if classe is None else classe.strip()
+    if not classe:
+        return False
+    from hefesto_dualsense4unix.integrations.jogos_locais import jogo_da_janela
+
+    return (jogo_da_janela(classe, _jogos_do_caderno()) is not None
+            or _da_porta(daemon, classe) is not None)
+
+
 def nome_do_jogo(daemon: Any, appid: int | None, regra: str | None) -> str | None:
     if (chave := chave_do_appid(appid)) is not None:
         return chave

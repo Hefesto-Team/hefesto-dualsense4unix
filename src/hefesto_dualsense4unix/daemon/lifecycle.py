@@ -2016,12 +2016,11 @@ class Daemon:
         if e_janela_do_cliente_steam(wm_class):
             return True
         try:
-            from hefesto_dualsense4unix.integrations.jogos_locais import (
-                jogo_da_janela,
-                jogos_de_janela_prontos,
+            from hefesto_dualsense4unix.daemon.subsystems.identidade_do_jogo import (
+                e_janela_de_jogo,
             )
 
-            return jogo_da_janela(wm_class, jogos_de_janela_prontos()) is not None
+            return e_janela_de_jogo(self, wm_class)
         except Exception as exc:  # pragma: no cover
             logger.debug("catalogo_de_janelas_indisponivel", err=str(exc))
             return False
