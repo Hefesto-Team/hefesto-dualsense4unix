@@ -657,14 +657,40 @@ def test_cada_jogo_do_emulador_ganha_a_regra_da_janela_com_o_titulo() -> None:
         assert not regra.matches(janela(titulo, "firefox"))
 
 
+def _chave_e_assinatura(indice: bytes, confianca: str) -> tuple[str, bytes]:
+    import base64
+    import hashlib
+
+    from hefesto_dualsense4unix.mods import minisign as ms
+
+    def comprimir(ponto: ms.Ponto) -> bytes:
+        inverso = pow(ponto[2], ms._P - 2, ms._P)
+        x, y = ponto[0] * inverso % ms._P, ponto[1] * inverso % ms._P
+        return int.to_bytes(y | ((x & 1) << 255), 32, "little")
+
+    resumo = hashlib.sha512(bytes(range(32))).digest()
+    a = (int.from_bytes(resumo[:32], "little") & ((1 << 254) - 8)) | (1 << 254)
+    publica = comprimir(ms.vezes(a, ms.BASE))
+
+    def ed25519(mensagem: bytes) -> bytes:
+        r = ms.resumo(resumo[32:], mensagem) % ms.ORDEM
+        rr = comprimir(ms.vezes(r, ms.BASE))
+        return rr + int.to_bytes((r + ms.resumo(rr, publica, mensagem) * a) % ms.ORDEM, 32, "little")
+
+    ident = bytes(range(1, 9))
+    assinatura = ed25519(hashlib.blake2b(indice, digest_size=64).digest())
+    linhas = ("untrusted comment: de mentira", base64.b64encode(b"ED" + ident + assinatura).decode(),
+              f"trusted comment: {confianca}",
+              base64.b64encode(ed25519(assinatura + confianca.encode())).decode())
+    return base64.b64encode(b"Ed" + ident + publica).decode(), ("\n".join(linhas) + "\n").encode()
+
+
 def test_a_ponte_da_comunidade_cria_o_perfil_e_poe_o_jogo_na_lista_do_steam_input(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import hashlib
 
     from hefesto_dualsense4unix.profiles import perfis_da_comunidade as pc
-    from tests.unit.test_a_vitrine_das_extensoes import SEMENTE, assinar, chave_publica
 
-    monkeypatch.setattr(pc, "CHAVE_PUBLICA", chave_publica(SEMENTE))
     arquivo = "perfis/steam_app_42/j.json"
     bruto = json.dumps({"name": "J", "version": 1,
                         "match": {"type": "criteria", "window_class": ["steam_app_42"]},
@@ -673,8 +699,9 @@ def test_a_ponte_da_comunidade_cria_o_perfil_e_poe_o_jogo_na_lista_do_steam_inpu
     indice = json.dumps({"formato": 1, "receitas": [], "perfis": [{
         "chave": "steam_app_42", "arquivo": arquivo, "tamanho": len(bruto),
         "sha256": hashlib.sha256(bruto).hexdigest()}]}).encode()
-    servidor = {pc.ARQUIVO_DO_INDICE: indice, arquivo: bruto,
-                pc.ARQUIVO_DA_ASSINATURA: assinar(SEMENTE, indice, "indice 2026-12-05T12:00:00Z")}
+    chave, assinatura = _chave_e_assinatura(indice, "indice 2026-12-05T12:00:00Z")
+    monkeypatch.setattr(pc, "CHAVE_PUBLICA", chave)
+    servidor = {pc.ARQUIVO_DO_INDICE: indice, arquivo: bruto, pc.ARQUIVO_DA_ASSINATURA: assinatura}
     lista = tmp_path / "lista.txt"
     lista.write_text("# minha\n7\n", encoding="utf-8")
     busca = pc.buscar_o_perfil_da_comunidade(

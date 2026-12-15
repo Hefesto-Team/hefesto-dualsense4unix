@@ -517,7 +517,7 @@
 "tests/unit/test_os_sete_de_conexoes_recusam_dizendo.py","aba08-conexoes",201,8,"aba08-conexoes",2,"install-e-sistema",1,"nome"
 "tests/unit/test_p1_a_resposta_do_daemon_atravessa_a_ponte.py","ipc-e-linha-de-comando",363,27,"ipc-e-linha-de-comando",3,"laco-do-servico",2,"imports"
 "tests/unit/test_p4_alvo_ausente_nao_vira_broadcast.py","entrada-do-controle",374,17,"entrada-do-controle",3,"pads-virtuais",3,"mao"
-"tests/unit/test_perfis.py","perfis",1085,43,"perfis",11,"extensoes",4,"area"
+"tests/unit/test_perfis.py","perfis",1112,43,"perfis",11,"laco-do-servico",3,"area"
 "tests/unit/test_ponte_gravada_no_launch.py","lancamento-do-jogo",200,7,"lancamento-do-jogo",3,"perfis",1,"imports"
 "tests/unit/test_proton_lock_button.py","proton-e-video",156,10,"proton-e-video",3,"janela-e-bandeja",1,"imports"
 "tests/unit/test_proton_pin.py","proton-e-video",632,33,"proton-e-video",3,"",0,"imports"
