@@ -42,5 +42,6 @@ table.insert(alsa_monitor.rules, {
   },
   apply_properties = {
     ["alsa.card"] = 1000,
+    ["device.vendor.id"] = "0x0000",
   },
 })

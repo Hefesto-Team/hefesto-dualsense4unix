@@ -363,12 +363,21 @@ def _a_placa_real_nasce(mesa: _Mesa, uniq: str, cartao: str) -> None:
     }
 
 
+def _so_o_radio_tem_porta(monkeypatch: pytest.MonkeyPatch, *no_radio: str) -> None:
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    monkeypatch.setattr(pad_usb, "_INTERFACE_DO_APARELHO", {})
+    for uniq in no_radio:
+        porta.dar_porta(uniq, int(uniq[-1]))
+
+
 def _a_mesa_de_quatro(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, cartoes: tuple[str, str] = ("0", "1")
 ) -> dict[str, _Controle]:
     from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
 
     monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
+    _so_o_radio_tem_porta(monkeypatch, _P2, _P4)
     controles = {
         _P1: _no_cabo(mesa, _P1, 1, "3-8", 28),
         _P2: _Controle(_P2, "bt", "/dev/hidraw2"),
@@ -395,24 +404,73 @@ def _o_que_caiu_e_nasceu(
     return caidos, {nomes[n] for n in mesa.servidor.cargas if n in nomes}
 
 
-def _o_primeiro_dualsense_do_ge(mesa: _Mesa) -> str:
-    primeiro, vez = "", -1
+_PIDS_DA_SONY = {0x05C4, 0x09CC, 0x0CE6, 0x0DF2}
+
+
+def _hexa(valor: object) -> int:
+    try:
+        return int(str(valor or "0"), 16)
+    except ValueError:
+        return 0
+
+
+def _o_que_o_ge_ve(mesa: _Mesa) -> dict[str, str]:
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    vistos: list[dict[str, Any]] = []
     for _indice, no in sorted(mesa.servidor.sinks.items()):
-        props = no["props"]
-        if "Speaker__sink" not in no["nome"] or props.get("device.bus") != "usb":
+        props, nome = no["props"], str(no["nome"])
+        produto = _hexa(props.get("device.product.id"))
+        if not (
+            "Speaker__sink" in nome
+            and props.get("device.bus") == "usb"
+            and _hexa(props.get("device.vendor.id")) == 0x054C
+            and produto in _PIDS_DA_SONY
+        ):
             continue
-        if props.get("device.vendor.id") != eh.VID_SONY:
-            continue
-        cartao = int(props.get("alsa.card") or props.get("api.alsa.card") or -1)
-        if not primeiro or (cartao >= 0 and (vez < 0 or cartao < vez)):
-            primeiro, vez = no["nome"], cartao
-    return primeiro
+        base = "edge" if produto == 0x0DF2 or "DualSense_Edge_Wireless" in nome else "dualsense"
+        cartao = props.get("alsa.card", props.get("api.alsa.card"))
+        este = {
+            "nome": nome,
+            "base": base,
+            "caixa": pad_usb.usb_device_do_caminho(str(props.get("sysfs.path", ""))),
+            "cartao": -1 if cartao is None else int(cartao),
+        }
+
+        def _o_mesmo(a: dict[str, Any], b: dict[str, Any]) -> bool:
+            if a["caixa"] and b["caixa"]:
+                return bool(a["caixa"] == b["caixa"])
+            return bool(a["nome"] == b["nome"])
+
+        irmaos = [o for o in vistos if o["base"] == base]
+        mesmo = next((o for o in irmaos if _o_mesmo(este, o)), None)
+        canonico = next(
+            (o for o in irmaos if o["id"] == base and not _o_mesmo(este, o)), None
+        )
+        if mesmo is not None:
+            este["id"] = mesmo["id"]
+        elif canonico is not None and este["cartao"] >= 0 and (
+            canonico["cartao"] < 0 or este["cartao"] < canonico["cartao"]
+        ):
+            canonico["id"] = f"{base}#{canonico['caixa'] or canonico['nome']}"
+            este["id"] = base
+        elif irmaos:
+            este["id"] = f"{base}#{este['caixa'] or este['nome']}"
+        else:
+            este["id"] = base
+        vistos.append(este)
+    return {o["nome"]: o["id"] for o in vistos}
+
+
+def _o_primeiro_dualsense_do_ge(mesa: _Mesa, base: str = "dualsense") -> list[str]:
+    return sorted(nome for nome, ident in _o_que_o_ge_ve(mesa).items() if ident == base)
 
 
 def _o_primeiro_e_o_menor_assento(mesa: _Mesa, presentes: list[str]) -> None:
     menor = min(presentes, key=lambda u: mesa.assentos[u])
-    assert _o_primeiro_dualsense_do_ge(mesa) == eh.nome_do_endpoint(menor), (
-        f"com {presentes} na mesa, o jogo toma outro controle como o primeiro, não o {menor}"
+    assert _o_primeiro_dualsense_do_ge(mesa) == [eh.nome_do_endpoint(menor)], (
+        f"com {presentes} na mesa, o jogo toma {_o_primeiro_dualsense_do_ge(mesa)} "
+        f"como o primeiro DualSense, não o nó do {menor}"
     )
 
 
@@ -516,5 +574,126 @@ def test_o_wireplumber_0_4_veste_a_placa_real_com_a_mesma_vez() -> None:
     )
     assert bloco is not None, "a forma Lua do WirePlumber 0.4 não veste a placa real"
     assert vez == bloco.group(2), (vez, bloco.group(2))
+    marca = _o_wireplumber_veste_a_placa(placa, {})["device.vendor.id"]
+    assert _hexa(marca) != 0x054C, "a placa real segue com a marca da Sony no jogo"
+    assert f'["device.vendor.id"] = "{marca}"' in lua, "a forma Lua não tira a marca da Sony"
     assert fnmatch.fnmatchcase(placa, bloco.group(1))
     assert not fnmatch.fnmatchcase(eh.nome_do_endpoint(_P1).replace("alsa_output", "bluez_output"), bloco.group(1))
+
+
+@pytest.mark.parametrize("cartao", ["0", "3"])
+@pytest.mark.parametrize("primeiro_a_ligar", [_P1, _P2, _P4])
+def test_o_cabo_sem_porta_e_o_primeiro_dualsense_que_o_jogo_ve(
+    mesa: _Mesa, cartao: str, primeiro_a_ligar: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
+
+    monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
+    _so_o_radio_tem_porta(monkeypatch, _P2, _P3, _P4)
+    controles = {_P1: _no_cabo(mesa, _P1, 1, "3-8", 28)}
+    controles.update({u: _Controle(u, "bt", f"/dev/hidraw{u[-1]}") for u in (_P2, _P3, _P4)})
+    mesa.assentos.update({_P2: 2, _P3: 3, _P4: 4})
+    ordem = [primeiro_a_ligar, *[u for u in controles if u != primeiro_a_ligar]]
+    for n in range(1, 5):
+        _o_que_caiu_e_nasceu(mesa, controles, ordem[:n])
+    _a_placa_real_nasce(mesa, _P1, cartao)
+    assert _o_primeiro_dualsense_do_ge(mesa) == [eh.nome_do_endpoint(_P1)], (
+        f"o jogo toma {_o_que_o_ge_ve(mesa)} e o P1 no cabo fica de fora"
+    )
+    no = _o_no(mesa, _P1)["props"]
+    assert no["sysfs.path"] == "/devices/pci0000:00/usb3/3-8/3-8:1.3", no
+    assert no.get("device.vendor.id") == eh.VID_SONY and no.get("api.alsa.card") == "0", no
+    assert mesa.placas[_P1] not in _o_que_o_ge_ve(mesa), "a placa real do cabo segue na disputa"
+    assert mesa.lacos.vivos[_chave(_P1)]["destino"], "o laço do cabo não toca a placa real"
+
+
+def test_o_edge_no_cabo_e_o_edge_que_o_jogo_ve_e_o_dualsense_segue_o_assento(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
+    from tests.unit.apoio_a_haptica_chega_a_quem_entra_depois import (
+        _aparelho,
+        _caminho_da_placa,
+        _hidraw_do_cabo,
+    )
+
+    monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
+    _so_o_radio_tem_porta(monkeypatch, _P2, _P3)
+    _aparelho(mesa.sysfs, "3-8", vid="054c", pid="0df2", devnum=28, placa=True)
+    _hidraw_do_cabo(mesa.sysfs, _P1, "3-8", pid="0df2")
+    placa = (
+        "alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Edge_Wireless_Controller"
+        "-00.HiFi__Speaker__sink"
+    )
+    mesa.servidor.placa(placa, _caminho_da_placa("3-8"))
+    mesa.placas[_P1] = placa
+    mesa.assentos.update({_P1: 1, _P2: 2, _P3: 3})
+    controles = {
+        _P1: _Controle(_P1, "usb"),
+        _P2: _Controle(_P2, "bt", "/dev/hidraw2"),
+        _P3: _Controle(_P3, "bt", "/dev/hidraw3"),
+    }
+    _o_que_caiu_e_nasceu(mesa, controles, [_P3, _P1, _P2])
+    _a_placa_real_nasce(mesa, _P1, "0")
+    assert _o_no(mesa, _P1)["props"].get("device.product.id") == "0df2"
+    assert _o_primeiro_dualsense_do_ge(mesa, "edge") == [eh.nome_do_endpoint(_P1)]
+    assert _o_primeiro_dualsense_do_ge(mesa) == [eh.nome_do_endpoint(_P2)]
+
+
+def test_o_registro_do_wine_guarda_o_cabo_com_o_no_que_o_serve(mesa: _Mesa) -> None:
+    porta.dar_porta(_P3, 3)
+    mesa.volta(_no_cabo(mesa, _P1, 1, "3-8", 28), _Controle(_P3, "bt", "/dev/hidraw3"))
+    assert _chave(_P1) in mesa.lacos.vivos
+    instancias = _instancias(mesa.registro())
+    assert "HEFESTOKS&003&028&0" in instancias, instancias
+
+
+def test_a_placa_do_controle_no_cabo_nunca_e_o_no_de_vibracao(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.integrations import porta_do_som, usb_pai
+
+    nosso = eh.nome_do_endpoint(_P1)
+    real = "alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00.2.HiFi__Speaker__sink"
+    caixa = "/sys/devices/pci0000:00/usb3/3-8"
+    no_ar = {nosso: "/devices/pci0000:00/usb3/3-8/3-8:1.3"}
+
+    def _pactl(argv: list[str]) -> str:
+        return "".join(f"{i}\t{n}\tPipeWire\tfloat32le 4ch 48000Hz\tIDLE\n" for i, n in enumerate(no_ar))
+
+    monkeypatch.setattr(porta_do_som, "sysfs_por_no", lambda _t, _l: dict(no_ar))
+    monkeypatch.setattr(usb_pai, "usb_pai_por_uniq", lambda us: {u: caixa for u in us})
+    monkeypatch.setattr(usb_pai, "usb_pai_por_no", lambda m: {n: caixa for n in m})
+    assert af.sink_do_controle(_P1, [_P1, _P2], runner=_pactl) == "", (
+        "sem a placa real no ar, o som do cabo iria para o nó de vibração"
+    )
+    no_ar[real] = "/devices/pci0000:00/usb3/3-8/3-8:1.0/sound/card3"
+    assert af.sink_do_controle(_P1, [_P1, _P2], runner=_pactl) == real
+
+
+def test_a_ancora_do_cabo_e_o_hid_usb_do_proprio_aparelho_e_nunca_o_do_radio(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import usb_pai
+    from tests.unit.apoio_a_haptica_chega_a_quem_entra_depois import (
+        _aparelho,
+        _hidraw_do_cabo,
+    )
+
+    sysfs = tmp_path / "sys"
+    classe = sysfs / "class" / "hidraw"
+    classe.mkdir(parents=True)
+    monkeypatch.setattr(usb_pai, "RAIZ_HIDRAW", str(classe))
+    dongle = _aparelho(sysfs, "1-4", vid="8087", pid="0033", devnum=3)
+    hid_bt = dongle / "1-4:1.0" / "bluetooth" / "hci0" / "hci0:256" / "0005:054C:0CE6.0009"
+    hid_bt.mkdir(parents=True)
+    (hid_bt / "uevent").write_text(f"HID_ID=0005:0000054C:00000CE6\nHID_UNIQ={_P1}\n")
+    (classe / "hidraw3").mkdir()
+    (classe / "hidraw3" / "device").symlink_to(hid_bt)
+    assert eh.ancora_do_cabo(_P1) is None, "o controle no rádio ganhou a âncora do adaptador"
+    _aparelho(sysfs, "3-8", vid="054c", pid="0ce6", devnum=28, placa=True)
+    _hidraw_do_cabo(sysfs, _P1, "3-8")
+    ancora = eh.ancora_do_cabo(_P1)
+    assert ancora is not None, "o cabo ligado depois não foi visto"
+    assert ancora.declarado == "/devices/pci0000:00/usb3/3-8/3-8:1.3"
+    assert ancora.produto == "0ce6"

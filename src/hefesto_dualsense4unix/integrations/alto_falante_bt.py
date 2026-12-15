@@ -35,6 +35,7 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     BLOCO_SET_STATE,
     BLOCO_SPEAKER,
     MIC_TAXA_HZ,
+    PREFIXO_DA_MARCA_DO_APARELHO,
     OpusIndisponivelError,
 )
 from hefesto_dualsense4unix.integrations.fontes_de_captura import so_hex
@@ -2699,6 +2700,10 @@ def _sink_proprio_vivo(uniq: str, saida_curta: str) -> str:
     return ""
 
 
+def e_no_de_vibracao(nome: str) -> bool:
+    return f"_HEFESTO{PREFIXO_DA_MARCA_DO_APARELHO}" in str(nome or "")
+
+
 def sink_do_controle(
     uniq: str,
     uniqs_na_mesa: Sequence[str] = (),
@@ -2718,7 +2723,7 @@ def sink_do_controle(
     ler = runner if runner is not None else _rodar
     curtos = ler(["pactl", "list", "sinks", "short"]) or ""
     proprio = _sink_proprio_vivo(uniq, curtos)
-    sinks = sinks_dualsense(curtos)
+    sinks = [s for s in sinks_dualsense(curtos) if not e_no_de_vibracao(s)]
     if not sinks:
         return proprio
     conhecidos = list(uniqs_na_mesa) or [uniq]
@@ -3302,6 +3307,7 @@ __all__ = [
     "descricao_do_alto_falante",
     "devolver_as_placas",
     "diagnosticar",
+    "e_no_de_vibracao",
     "e_no_do_hefesto",
     "e_radio",
     "escritor_de_hidraw",

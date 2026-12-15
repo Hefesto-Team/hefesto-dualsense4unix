@@ -92,13 +92,51 @@ class Ancora:
     syspath: str
     declarado: str
     nome: str = ""
+    produto: str = ""
 
 
 SEM_PORTA = Ancora(syspath="", declarado="")
 
+_TRAVA_DO_CABO = threading.Lock()
+_HID_DO_CABO: dict[str, tuple[str, str]] = {}
+_HIDRAWS_VISTOS: list[tuple[str, ...] | None] = [None]
 
-def ancora_do_gadget(uniq: str) -> Ancora | None:
-    return ancora_da_interface(pad_usb.interface_do_aparelho(str(uniq or "")))
+
+def hid_do_cabo(uniq: str) -> tuple[str, str]:
+    from hefesto_dualsense4unix.integrations import usb_pai
+
+    chave = "".join(ch for ch in str(uniq or "").lower() if ch in "0123456789abcdef")
+    raiz = usb_pai.RAIZ_HIDRAW
+    if not chave:
+        return "", ""
+    try:
+        hidraws = (raiz, *sorted(os.listdir(raiz)))
+    except OSError:
+        return "", ""
+    with _TRAVA_DO_CABO:
+        if _HIDRAWS_VISTOS[0] != hidraws:
+            _HIDRAWS_VISTOS[0] = hidraws
+            _HID_DO_CABO.clear()
+        achado = _HID_DO_CABO.get(chave)
+    if achado is None:
+        achado = usb_pai.hid_usb_do_cabo(chave, raiz=raiz)
+        with _TRAVA_DO_CABO:
+            if _HIDRAWS_VISTOS[0] == hidraws:
+                _HID_DO_CABO[chave] = achado
+    return achado
+
+
+def ancora_do_cabo(uniq: str) -> Ancora | None:
+    interface, produto = hid_do_cabo(uniq)
+    if not interface:
+        return None
+    return Ancora(syspath=os.path.dirname(interface), declarado=interface, produto=produto)
+
+
+def ancora_propria(uniq: str) -> Ancora | None:
+    return ancora_do_cabo(uniq) or ancora_da_interface(
+        pad_usb.interface_do_aparelho(str(uniq or ""))
+    )
 
 
 def ancora_da_interface(interface: str | None) -> Ancora | None:
@@ -111,8 +149,13 @@ def e_sem_porta(ancora: object) -> bool:
     return isinstance(ancora, Ancora) and not ancora.declarado
 
 
+def interface_propria(uniq: str) -> str | None:
+    propria = ancora_propria(uniq)
+    return propria.declarado if propria is not None else None
+
+
 def a_porta_e_dele(uniq: str, ancora: Ancora) -> bool:
-    return bool(ancora.declarado) and pad_usb.interface_do_aparelho(uniq) == ancora.declarado
+    return bool(ancora.declarado) and interface_propria(uniq) == ancora.declarado
 
 
 def na_ordem_dos_assentos(
@@ -175,7 +218,7 @@ def descricao_da_haptica(uniq: str) -> str:
 def propriedades_do_endpoint(uniq: str, ancora: Ancora, rotulo: str | None = None) -> str:
     rotulo = descricao_da_haptica(uniq) if rotulo is None else rotulo
     campos = (
-        *campos_da_identidade(ancora.declarado),
+        *campos_da_identidade(ancora.declarado, ancora.produto),
         *(() if e_sem_porta(ancora) else (*campos_do_nome(), *campo_da_vez(rotulo))),
         f"device.description='{rotulo}'",
         f"priority.session={PRIORIDADE_DA_SESSAO}",
@@ -255,11 +298,11 @@ def nasceu_com_o_relogio(
 
 
 def a_ancora_pode_ser_dele(uniq: str, caminho: str, outros: Iterable[str] = ()) -> bool:
-    propria = pad_usb.interface_do_aparelho(uniq)
+    propria = interface_propria(uniq)
     if propria is not None:
         return propria == caminho
     return pad_usb.sob_o_vhci(caminho) and all(
-        pad_usb.interface_do_aparelho(outro) != caminho for outro in outros
+        interface_propria(outro) != caminho for outro in outros
     )
 
 
@@ -1517,7 +1560,8 @@ __all__ = [
     "TocadorDoRumble",
     "a_porta_e_dele",
     "ancora_da_interface",
-    "ancora_do_gadget",
+    "ancora_do_cabo",
+    "ancora_propria",
     "argv_do_tocador",
     "bloco_com_timbre",
     "bloco_da_haptica",
@@ -1531,6 +1575,8 @@ __all__ = [
     "fluxos_nos_endpoints",
     "forma_do_toque",
     "ganho_do_perfil",
+    "hid_do_cabo",
+    "interface_propria",
     "marca_do_aparelho",
     "misturar_o_toque",
     "motivo_da_saida",

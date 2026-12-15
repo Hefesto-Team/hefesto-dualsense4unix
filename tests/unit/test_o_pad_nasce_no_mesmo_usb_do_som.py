@@ -1222,9 +1222,9 @@ class TestOSomSeAncoraNoGadget:
         com, sem = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
         interface = "/devices/platform/vhci_hcd.0/usb3/3-1/3-1:1.0"
         pad_usb.registrar_gadget(com, interface)
-        propria = eh.ancora_do_gadget(com)
+        propria = eh.ancora_propria(com)
         assert propria is not None and propria.declarado == interface
-        assert eh.ancora_do_gadget(sem) is None
+        assert eh.ancora_propria(sem) is None
         assert eh.a_porta_e_dele(com, propria)
         assert not eh.a_porta_e_dele(sem, propria)
 
@@ -1238,7 +1238,7 @@ class TestOSomSeAncoraNoGadget:
 
         uniq = "aa:bb:cc:00:00:01"
         pad_usb.registrar_gadget(uniq, "/devices/platform/vhci_hcd.0/usb3/3-1/3-1:1.0")
-        ancora = eh.ancora_do_gadget(uniq)
+        ancora = eh.ancora_propria(uniq)
         assert ancora is not None
         props = eh.propriedades_do_endpoint(uniq, ancora, rotulo="Háptica")
         caminho = re.search(r"sysfs\.path=(\S+)", props)

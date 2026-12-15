@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 
 from hefesto_dualsense4unix.utils.texto_do_sysfs import ler_texto
 
@@ -65,6 +65,19 @@ def usb_pai_por_uniq(
         nos = sorted(listar(raiz))
     except OSError:
         return saida
+    for original, dispositivo, _bus in _hids_dos_procurados(procurados, raiz, nos, ler, real):
+        if not saida[original]:
+            saida[original] = dispositivo_usb_pai(dispositivo, existe=existe, real=real)
+    return saida
+
+
+def _hids_dos_procurados(
+    procurados: Mapping[str, str],
+    raiz: str,
+    nos: Iterable[str],
+    ler: Callable[[str], str] | None,
+    real: Callable[[str], str],
+) -> Iterator[tuple[str, str, int | None]]:
     from hefesto_dualsense4unix.integrations import pad_usb
 
     leitor = ler if ler is not None else ler_texto
@@ -72,21 +85,53 @@ def usb_pai_por_uniq(
         dispositivo = os.path.join(raiz, no, "device")
         campos = pad_usb.campos_do_uevent(leitor(os.path.join(dispositivo, "uevent")))
         hex_uniq = _so_hex(campos.get("HID_UNIQ", ""))
-        if not hex_uniq:
+        original = procurados.get(hex_uniq) if hex_uniq else None
+        if not original:
             continue
-        original = procurados.get(hex_uniq)
-        if original is None or saida[original]:
-            continue
+        bus = pad_usb.bus_do_hid_id(campos.get("HID_ID", ""))
         if pad_usb.e_pad_nosso(
             real(dispositivo),
             phys=campos.get("HID_PHYS", ""),
             uniq=campos.get("HID_UNIQ", ""),
-            bus=pad_usb.bus_do_hid_id(campos.get("HID_ID", "")),
+            bus=bus,
             ler=leitor,
         ):
             continue
-        saida[original] = dispositivo_usb_pai(dispositivo, existe=existe, real=real)
-    return saida
+        yield original, dispositivo, bus
+
+
+def hid_usb_do_cabo(
+    uniq: str,
+    *,
+    raiz: str | None = None,
+    listar: Callable[[str], list[str]] = os.listdir,
+    ler: Callable[[str], str] | None = None,
+    existe: Callable[[str], bool] = os.path.exists,
+    real: Callable[[str], str] = os.path.realpath,
+) -> tuple[str, str]:
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    alvo = _so_hex(uniq or "")
+    raiz = RAIZ_HIDRAW if raiz is None else raiz
+    if not alvo:
+        return "", ""
+    try:
+        nos = sorted(listar(raiz))
+    except OSError:
+        return "", ""
+    leitor = ler if ler is not None else ler_texto
+    sysfs = real(os.path.dirname(os.path.dirname(raiz)))
+    for _u, dispositivo, bus in _hids_dos_procurados({alvo: alvo}, raiz, nos, ler, real):
+        caminho = real(dispositivo)
+        usb = dispositivo_usb_pai(caminho, existe=existe, real=real)
+        if bus != pad_usb.BUS_USB or not usb or pad_usb.sob_o_vhci(usb):
+            continue
+        filho = os.path.relpath(caminho, usb).split(os.sep, 1)[0]
+        if not filho or filho.startswith(".") or not usb.startswith(sysfs + os.sep):
+            continue
+        produto = leitor(os.path.join(usb, "idProduct")).strip().lower()
+        return os.path.join(usb[len(sysfs):], filho), produto
+    return "", ""
 
 
 def _so_hex(valor: str) -> str:
@@ -97,6 +142,7 @@ __all__ = [
     "RAIZ_HIDRAW",
     "RAIZ_SYSFS",
     "dispositivo_usb_pai",
+    "hid_usb_do_cabo",
     "usb_pai_por_no",
     "usb_pai_por_uniq",
 ]
