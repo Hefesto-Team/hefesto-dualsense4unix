@@ -318,13 +318,51 @@ def test_a_peca_abaixo_da_economia_nao_vibra_mais_com_a_economia_ligada(
     assert max(com) <= max(sem) + 0.5, f"a economia ligada vibra mais: {com} contra {sem}"
 
 
+class _Fio:
+    def __init__(self) -> None:
+        self.escrito: list[bytes] = []
+
+    def write(self, dados: bytes) -> int:
+        self.escrito.append(bytes(dados))
+        return len(dados)
+
+
+def _handle(*, radio: bool = False, vib: float = 1.0, gat: float = 1.0):
+    from pydualsense.enums import ConnectionType
+    from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
+
+    from hefesto_dualsense4unix.core import backend_pydualsense as bp
+
+    h = bp._PinnedPyDualSense.__new__(bp._PinnedPyDualSense)
+    h.leftMotor = 0
+    h.rightMotor = 0
+    h.light = DSLight()
+    h.audio = DSAudio()
+    h.triggerL = DSTrigger()
+    h.triggerR = DSTrigger()
+    h.conType = ConnectionType.BT if radio else ConnectionType.USB
+    h._suppress_leds = False
+    h._rumble_active = False
+    h._rumble_stop_pending = False
+    h._bt_seq = 0
+    h.device = _Fio()
+    h._escala_da_vibracao = vib
+    h._escala_do_gatilho = gat
+    return h
+
+
+def _common(report: list[int]) -> list[int]:
+    from hefesto_dualsense4unix.core import ds_output_report as rep
+
+    inicio = 3 if report[0] == rep.BT_REPORT_ID else 1
+    return report[inicio : inicio + rep.COMMON_LEN]
+
+
 @pytest.mark.parametrize("pedido", [200, 255])
 @pytest.mark.parametrize("economia", ["mesa", "cartao"])
 def test_no_report_de_verdade_o_firmware_nao_tira_o_piso_dos_motores(
     mundo: _Mundo, economia: str, pedido: int
 ) -> None:
-    from tests.unit.test_a_intensidade_sai_do_firmware import _common, _handle
-
     from hefesto_dualsense4unix.core import ds_output_report as rep
     from hefesto_dualsense4unix.profiles.manager import _base_da_vibracao
 

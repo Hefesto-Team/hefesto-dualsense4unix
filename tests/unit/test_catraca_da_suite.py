@@ -201,8 +201,8 @@ def test_nenhum_arquivo_dos_testes_define_o_mesmo_nome_duas_vezes():
     assert not {a: r for a, r in dobrados.items() if r}, "o segundo nome esconde o primeiro de quem o importa"
 
 
-LINHAS_DO_MAPA = 565
-APOIOS_NO_MAXIMO = 125
+LINHAS_DO_MAPA = 523
+APOIOS_NO_MAXIMO = 121
 
 
 def _apoios():
