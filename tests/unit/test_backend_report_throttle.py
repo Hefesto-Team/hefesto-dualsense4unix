@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import ast
 import types
+from pathlib import Path
 
 import hidapi
 import pytest
@@ -222,3 +224,14 @@ def test_o_ritmo_da_leitura_conta_so_quem_divide_o_adaptador(
     backend._aplicar_os_pisos_de_escrita_locked()
     um = bp.REPORT_THREAD_THROTTLE_SEC
     assert [fios[chave]._throttle_sec for chave in chaves] == [um, um, um * 2, um * 2]
+    arvore = ast.parse(Path(str(bp.__file__)).read_text(encoding="utf-8"))
+    quem_grava = {
+        funcao.name
+        for funcao in ast.walk(arvore)
+        if isinstance(funcao, ast.FunctionDef)
+        for no in ast.walk(funcao)
+        if isinstance(no, ast.Assign | ast.AugAssign | ast.AnnAssign)
+        for alvo in (no.targets if isinstance(no, ast.Assign) else [no.target])
+        if isinstance(alvo, ast.Attribute) and alvo.attr == "_throttle_sec"
+    }
+    assert quem_grava == {"__init__", "_aplicar_os_pisos_de_escrita_locked"}, quem_grava
