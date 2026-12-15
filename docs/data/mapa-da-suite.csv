@@ -243,7 +243,7 @@
 "tests/unit/test_o_aviso_do_ambiente_congelado_compara_com_o_que_o_jogo_recebeu.py","lancamento-do-jogo",326,12,"lancamento-do-jogo",3,"",0,"imports"
 "tests/unit/test_o_bluetooth_da_extensao_fala_so_com_o_bluez.py","extensoes",236,5,"extensoes",5,"radio",2,"imports"
 "tests/unit/test_o_bluez_da_casa_leva_as_curas_depois_do_5_88.py","radio",77,4,"radio",2,"",0,"imports"
-"tests/unit/test_o_botao_passa_na_frente_da_vibracao_pelo_radio.py","radio",375,11,"radio",7,"haptica-e-vibracao",3,"imports"
+"tests/unit/test_o_botao_passa_na_frente_da_vibracao_pelo_radio.py","radio",508,16,"radio",7,"haptica-e-vibracao",3,"imports"
 "tests/unit/test_o_botao_que_trava_a_navegacao_dos_controles.py","mouse-e-teclado",323,25,"mouse-e-teclado",4,"aba01-jogar",1,"imports"
 "tests/unit/test_o_broker_aguenta_recusa_demora_e_falta_de_descritor.py","broker",326,9,"broker",4,"",0,"imports"
 "tests/unit/test_o_broker_entrega_so_as_teclas_declaradas.py","broker",475,25,"broker",4,"install-e-sistema",2,"imports"
