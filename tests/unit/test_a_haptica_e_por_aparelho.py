@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import importlib.util
+import fnmatch
 import itertools
 import os
+import re
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -331,7 +333,39 @@ async def test_a_partida_do_servico_marca_a_hora_da_espera(mesa: _Mesa) -> None:
     assert mesa.sub._partida == 321.0, "a partida do serviço não marcou a hora de que a espera do gadget parte"
 
 
-def _a_mesa_de_quatro(mesa: _Mesa, monkeypatch: pytest.MonkeyPatch) -> dict[str, _Controle]:
+_A_REGRA_DO_WIREPLUMBER = (
+    Path(__file__).resolve().parents[2]
+    / "assets" / "wireplumber" / "54-hefesto-dualsense-alto-falante-nunca-dorme.conf"
+)
+
+
+def _o_wireplumber_veste_a_placa(nome: str, props: dict[str, str]) -> dict[str, str]:
+    texto = _A_REGRA_DO_WIREPLUMBER.read_text(encoding="utf-8")
+    vestida = dict(props)
+    for casa, poe in re.findall(
+        r"matches\s*=\s*\[(.*?)\]\s*actions\s*=\s*\{\s*update-props\s*=\s*\{(.*?)\}",
+        texto,
+        re.S,
+    ):
+        padroes = re.findall(r'node\.name\s*=\s*"~([^"]+)"', casa)
+        if any(re.search(padrao, nome) for padrao in padroes):
+            for chave, valor in re.findall(r'^\s*([\w.-]+)\s*=\s*"?([^"\s]+)"?\s*$', poe, re.M):
+                vestida[chave] = valor
+    return vestida
+
+
+def _a_placa_real_nasce(mesa: _Mesa, uniq: str, cartao: str) -> None:
+    nome = mesa.placas[uniq]
+    velho = mesa.servidor.sinks.pop(mesa.servidor.indice(nome))
+    props = {**velho["props"], "alsa.card": cartao, "api.alsa.card": cartao}
+    mesa.servidor.sinks[mesa.servidor._proximo()] = {
+        **velho, "props": _o_wireplumber_veste_a_placa(nome, props),
+    }
+
+
+def _a_mesa_de_quatro(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, cartoes: tuple[str, str] = ("0", "1")
+) -> dict[str, _Controle]:
     from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
 
     monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
@@ -341,6 +375,8 @@ def _a_mesa_de_quatro(mesa: _Mesa, monkeypatch: pytest.MonkeyPatch) -> dict[str,
         _P3: _no_cabo(mesa, _P3, 3, "3-7", 29),
         _P4: _Controle(_P4, "bt", "/dev/hidraw4"),
     }
+    for uniq, cartao in zip((_P1, _P3), cartoes, strict=True):
+        _a_placa_real_nasce(mesa, uniq, cartao)
     mesa.assentos.update({_P2: 2, _P4: 4})
     return controles
 
@@ -380,11 +416,12 @@ def _o_primeiro_e_o_menor_assento(mesa: _Mesa, presentes: list[str]) -> None:
     )
 
 
+@pytest.mark.parametrize("cartoes", [("0", "1"), ("1", "0")])
 @pytest.mark.parametrize("ordem", list(itertools.permutations((_P1, _P2, _P3, _P4))))
 def test_quem_fica_no_lugar_nao_perde_o_no_e_o_jogo_ve_os_assentos_em_ordem(
-    mesa: _Mesa, ordem: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+    mesa: _Mesa, ordem: tuple[str, ...], cartoes: tuple[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    controles = _a_mesa_de_quatro(mesa, monkeypatch, cartoes)
     presentes: list[str] = []
     for uniq in ordem:
         ficam = {eh.marca_do_aparelho(u) for u in presentes}
@@ -419,15 +456,22 @@ def test_quem_troca_de_lugar_de_verdade_renasce_sozinho_com_a_vez_nova(
     _o_primeiro_e_o_menor_assento(mesa, presentes)
 
 
-def test_o_p1_que_volta_por_ultimo_vence_a_placa_do_cabo(
-    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("cartoes", [("0", "1"), ("1", "0"), ("1", "3")])
+def test_a_placa_real_do_cabo_nunca_vence_nem_empata_com_o_assento(
+    mesa: _Mesa, cartoes: tuple[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    controles = _a_mesa_de_quatro(mesa, monkeypatch)
-    for cartao, placa in zip(("1", "3"), (mesa.placas[_P1], mesa.placas[_P3]), strict=True):
-        mesa.servidor.sinks[mesa.servidor.indice(placa)]["props"]["alsa.card"] = cartao
-    _o_que_caiu_e_nasceu(mesa, controles, [_P2, _P3, _P4])
-    _o_que_caiu_e_nasceu(mesa, controles, [_P2, _P3, _P4, _P1])
-    _o_primeiro_e_o_menor_assento(mesa, [_P1, _P2, _P3, _P4])
+    controles = _a_mesa_de_quatro(mesa, monkeypatch, cartoes)
+    sem_o_p1 = [_P2, _P3, _P4]
+    _o_que_caiu_e_nasceu(mesa, controles, sem_o_p1)
+    _o_primeiro_e_o_menor_assento(mesa, sem_o_p1)
+    for uniq, cartao in zip((_P1, _P3), cartoes, strict=True):
+        _a_placa_real_nasce(mesa, uniq, cartao)
+    _o_primeiro_e_o_menor_assento(mesa, sem_o_p1)
+    _o_que_caiu_e_nasceu(mesa, controles, [*sem_o_p1, _P1])
+    _o_primeiro_e_o_menor_assento(mesa, [_P1, *sem_o_p1])
+    for uniq, cartao in zip((_P1, _P3), cartoes, strict=True):
+        _a_placa_real_nasce(mesa, uniq, cartao)
+    _o_primeiro_e_o_menor_assento(mesa, [_P1, *sem_o_p1])
 
 
 def test_o_assento_que_muda_espera_o_alto_falante_do_mesmo_aparelho_calar(
@@ -460,3 +504,17 @@ def test_o_alto_falante_pergunta_a_vibracao_do_mesmo_aparelho(
     mesa.servidor.jogo_em.add(eh.nome_do_endpoint(_P1))
     assert em_uso(_P1), "a vibração do aparelho toca e o alto-falante dele renasceria"
     assert not em_uso(_P2)
+
+
+def test_o_wireplumber_0_4_veste_a_placa_real_com_a_mesma_vez() -> None:
+    placa = "alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Edge_Wireless_Controller-00.HiFi__Speaker__sink"
+    vez = _o_wireplumber_veste_a_placa(placa, {"alsa.card": "0"})["alsa.card"]
+    lua = _A_REGRA_DO_WIREPLUMBER.with_suffix(".lua").read_text(encoding="utf-8")
+    bloco = re.search(
+        r'"node\.name", "matches", "([^"]+)" \} \},\s*\},\s*apply_properties = \{\s*\["alsa\.card"\] = (\d+)',
+        lua,
+    )
+    assert bloco is not None, "a forma Lua do WirePlumber 0.4 não veste a placa real"
+    assert vez == bloco.group(2), (vez, bloco.group(2))
+    assert fnmatch.fnmatchcase(placa, bloco.group(1))
+    assert not fnmatch.fnmatchcase(eh.nome_do_endpoint(_P1).replace("alsa_output", "bluez_output"), bloco.group(1))
