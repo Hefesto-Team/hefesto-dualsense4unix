@@ -12,6 +12,7 @@ import pytest
 from pydualsense.enums import ConnectionType, PlayerID, TriggerModes
 
 from hefesto_dualsense4unix.core import backend_pydualsense as bp
+from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.core import volta_do_leitor as vl
 from hefesto_dualsense4unix.core.ds_output_report import BT_INPUT_CRC_SEED, bt_crc32
 
@@ -149,7 +150,7 @@ def test_toda_mudanca_da_saida_remonta_o_quadro(
         depois = h.prepareReport()
         assert depois != antes, f"a mudança {nome} não chegou ao quadro"
         guardado = h.prepareReport()
-        h._chave_do_quadro = h._quadro_montado = None
+        h._quadro_guardado = None
         assert h.prepareReport() == guardado, f"o quadro guardado de {nome} difere do montado"
 
 
@@ -187,12 +188,41 @@ def test_tudo_o_que_o_quadro_le_entra_na_chave() -> None:
                    bp._reducao_do_handle, bp._a_reducao_pede_o_bit, bp._carimbar_a_reducao,
                    bp._motor_com_a_reducao, bp._forca_do_gatilho):
         lidos |= _cadeias(funcao, {"self", "handle"})
-    lidos -= {"_chave_do_quadro", "_quadro_montado"}
+    lidos -= {"_quadro_guardado"}
     chave = _cadeias(vl.chave_da_saida, {"handle"})
     chave |= {c.split(".")[0] for c in chave}
     faltam = {c for c in lidos if c not in chave}
     assert not faltam, f"o quadro de saída lê {sorted(faltam)} sem que a chave o veja"
     assert {"light.TouchpadColor", "triggerR.forces", "_volumes_audio"} <= lidos
+
+
+def test_o_outro_fio_nunca_ve_a_chave_nova_com_o_quadro_velho(
+        leitor: tuple[bp._PinnedPyDualSense, bool]) -> None:
+    h, radio = leitor
+    h.prepareReport()
+    servidos: list[tuple[list[int], list[int]]] = []
+    dentro: list[bool] = []
+
+    class NoMeioDaGuarda(type(h)):  # type: ignore[misc]
+        def __setattr__(self, nome: str, valor: Any) -> None:
+            super().__setattr__(nome, valor)
+            if dentro or not nome.startswith(("_chave", "_quadro")):
+                return
+            dentro.append(True)
+            comum = self._build_common(rumble_asserted=self._rumble_active)
+            montar = rep.build_bt_report if radio else rep.build_usb_report
+            servidos.append((list(self.prepareReport()), list(montar(comum))))
+            dentro.clear()
+
+    h.__class__ = NoMeioDaGuarda
+    try:
+        h.set_microphone_led(True)
+        h.prepareReport()
+    finally:
+        h.__class__ = bp._PinnedPyDualSense
+    assert servidos, "o quadro novo não se guardou"
+    for servido, novo in servidos:
+        assert servido == novo, "o outro fio recebeu o quadro velho sob a chave nova"
 
 
 def test_o_quadro_do_radio_e_do_cabo_nao_se_misturam(
