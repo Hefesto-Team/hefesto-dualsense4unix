@@ -245,7 +245,11 @@ def _radio_le(
     for indice, (usb_do_hci, le_do_hci, con_do_hci) in enumerate(
         [(usb, le, con), *((u, "on", c) for u, c in outros)]
     ):
-        (tmp / "sys" / f"hci{indice}" / "device").mkdir(parents=True)
+        porta = f"1-{4 + indice}"
+        interface = tmp / "usb" / porta / f"{porta}:1.0"
+        interface.mkdir(parents=True)
+        (tmp / "sys" / f"hci{indice}").mkdir(parents=True)
+        (tmp / "sys" / f"hci{indice}" / "device").symlink_to(interface)
         vid, pid = usb_do_hci.split(":")
         (tmp / "sys" / f"hci{indice}" / "device" / "modalias").write_text(
             f"usb:v{vid}p{pid}d0100dcE0\n", encoding="utf-8")
@@ -259,6 +263,8 @@ def _radio_le(
         "id": f"cat '{tmp}/uid'",
         "hciconfig": 'echo "Link policy: RSWITCH HOLD SNIFF PARK"',
         "hcitool": "exit 0",
+        "journalctl": f"cat '{tmp}/kernel' 2>/dev/null; exit 0",
+        "dmesg": "exit 0",
         "busctl": f"""
 case "$1" in
   status) exit 0 ;;
@@ -298,6 +304,7 @@ exec "$@"
         "HEFESTO_SYS_BLUETOOTH": str(tmp / "sys"),
         "HEFESTO_BT_LIB": str(tmp / "bt"),
         "HEFESTO_LE_MARCAS": str(tmp / "marcas"),
+        "HEFESTO_LE_APRENDIDOS": str(tmp / "aprendidos.tsv"),
         "HEFESTO_BT_LOG_DEST": str(tmp / "diario"),
     }
 
@@ -389,9 +396,11 @@ def test_o_desinstalar_devolve_o_le_antes_de_tirar_o_script(tmp_path: Path) -> N
     bloco = bloco.replace("/usr/local/lib/hefesto-dualsense4unix", str(lib)).replace(
         "/var/lib/hefesto-dualsense4unix", str(varlib))
     for _ in range(2):
+        (varlib / "trava-na-busca-le.tsv").write_text("33fa:0010\tsemente\n", encoding="utf-8")
         subprocess.run(["bash", "-c", 'sudo() { "$@"; }\n' + bloco], env=ambiente, check=True, timeout=30)
         assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
         assert not (varlib / "le-desligado").exists()
+        assert not (varlib / "trava-na-busca-le.tsv").exists()
         assert not (lib / "bt_active_mode.sh").exists()
         (varlib / "le-desligado").mkdir(parents=True)
         (varlib / "le-desligado" / MARCA_DO_FRAGIL).touch()
@@ -458,10 +467,17 @@ def test_o_doctor_mostra_o_le_do_adaptador_da_lista_sem_pedir_root(tmp_path: Pat
                                capture_output=True, text=True).stdout
         return saida.splitlines()
 
-    assert linhas() == ["INFO hci0 tem o firmware que trava na busca LE: LE ligado (sai quando um controle entra nele)"]
+    lista = (f"INFO adaptadores que travam na busca LE: 33fa:0010 (semente); desaprender: sudo bash "
+             f"{RAIZ / 'scripts' / 'bt_active_mode.sh'} --desaprender-le <vendor:product>")
+    assert linhas() == [lista, "INFO hci0 tem o firmware que trava na busca LE: LE ligado (sai quando um controle entra nele)"]
     (tmp_path / "le-0").write_text("off\n", encoding="utf-8")
-    assert linhas() == [
+    assert linhas() == [lista,
         "INFO hci0 tem o firmware que trava na busca LE: LE desligado (a busca LE de outro programa não o derruba)"]
+    (tmp_path / "aprendidos.tsv").write_text("33fa:0010\tsemente\n0bda:8771\taprendido em 2026-12-15\n",
+                                             encoding="utf-8")
+    assert linhas()[0].startswith(
+        "INFO adaptadores que travam na busca LE: 33fa:0010 (semente), 0bda:8771 (aprendido em 2026-12-15);")
+    assert linhas()[2] == "INFO hci1 tem o firmware que trava na busca LE: LE ligado (sai quando um controle entra nele)"
     assert _pedidos(tmp_path) == []
     shutil.rmtree(tmp_path / "sys")
     for addr in tmp_path.glob("addr-*"):
@@ -484,6 +500,7 @@ def _a_regra_roda(evento: dict[str, str]) -> list[str] | None:
             comando = re.search(r'RUN\+="([^"]*)"', linha)
             assert comando is not None
             texto = re.sub(r"\$env\{(\w+)\}", lambda m: evento.get(f"ENV{{{m.group(1)}}}", ""), comando.group(1))
+            texto = texto.replace("$kernel", evento.get("KERNEL", ""))
             partes = texto.split()
             partes[0] = str(RAIZ / "scripts" / Path(partes[0]).name)
             return ["bash", *partes]
@@ -506,3 +523,106 @@ def test_a_regra_do_udev_concilia_o_le_quando_um_controle_entra_ou_sai_pelo_radi
         assert _pedidos(tmp_path) == pedidos
     pelo_cabo = {"ACTION": "add", "SUBSYSTEM": "hid", "ENV{HID_ID}": "0003:0000054C:00000CE6", "ENV{HID_UNIQ}": CONTROLE_1}
     assert _a_regra_roda(pelo_cabo) is None
+
+
+TRAVOU = "Bluetooth: hci0: command 0x2041 tx timeout"
+FALHOU = "Bluetooth: hci0: Opcode 0x2041 failed: -110"
+SAIU_DO_USB = "usb 1-4: USB disconnect, device number 5"
+
+
+def _aprendidos(tmp: Path) -> list[str]:
+    arquivo = tmp / "aprendidos.tsv"
+    if not arquivo.exists():
+        return []
+    return [linha.split("\t")[0] for linha in arquivo.read_text(encoding="utf-8").splitlines()]
+
+
+@pytest.mark.parametrize(
+    ("kernel", "aprende"),
+    [
+        ([TRAVOU, FALHOU, "usb 1-3: new full-speed USB device", SAIU_DO_USB], True),
+        (["Bluetooth: hci0: Opcode 0x200C failed: -110", SAIU_DO_USB], True),
+        (["Bluetooth: hci1: command 0x2041 tx timeout", SAIU_DO_USB], False),
+        ([TRAVOU, "usb 1-4.2: USB disconnect, device number 7"], False),
+        ([SAIU_DO_USB, TRAVOU], False),
+        (["Bluetooth: hci0: command 0x0c1a tx timeout", SAIU_DO_USB], False),
+        ([], False),
+    ],
+    ids=["no-hci-certo", "outro-opcode-da-busca", "outro-hci", "outra-porta", "saiu-antes", "outro-comando",
+         "sem-sintoma"],
+)
+def test_o_adaptador_que_trava_na_busca_le_e_sai_do_usb_se_aprende_pelo_sintoma(
+    tmp_path: Path, kernel: list[str], aprende: bool
+) -> None:
+    ambiente = _radio_le(tmp_path, usb=REALTEK, con=[CONTROLE_NO_RADIO])
+    (tmp_path / "kernel").write_text("".join(f"{linha}\n" for linha in kernel), encoding="utf-8")
+    _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
+    assert _aprendidos(tmp_path) == (["33fa:0010", "0bda:8771"] if aprende else [])
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    assert _pedidos(tmp_path) == (["hci0 le off"] if aprende else [])
+    diario = (tmp_path / "diario").read_text(encoding="utf-8") if (tmp_path / "diario").exists() else ""
+    assert ("aprendi: o adaptador USB 0bda:8771 (hci0)" in diario) is aprende
+    _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
+    assert _aprendidos(tmp_path) == (["33fa:0010", "0bda:8771"] if aprende else [])
+
+
+@pytest.mark.parametrize(("usb", "id_usb"), [(REALTEK, "0bda:8771"), (BARROT, "33fa:0010")],
+                         ids=["aprendido", "semente"])
+def test_desaprender_devolve_o_le_apaga_a_marca_e_o_adaptador_fica_intocado(
+    tmp_path: Path, usb: str, id_usb: str
+) -> None:
+    ambiente = _radio_le(tmp_path, usb=usb, con=[CONTROLE_NO_RADIO])
+    (tmp_path / "aprendidos.tsv").write_text("33fa:0010\tsemente\n0bda:8771\taprendido em 2026-12-15\n",
+                                             encoding="utf-8")
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    assert _pedidos(tmp_path) == ["hci0 le off"]
+    assert _marcas(tmp_path) == [MARCA_DO_FRAGIL]
+    _borda(tmp_path, ambiente, "--desaprender-le", id_usb.upper())
+    assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
+    assert _marcas(tmp_path) == []
+    assert _aprendidos(tmp_path) == [i for i in ("33fa:0010", "0bda:8771") if i != id_usb]
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    _borda(tmp_path, ambiente, "--quiet")
+    assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
+    diario = (tmp_path / "diario").read_text(encoding="utf-8")
+    assert f"desaprendi o adaptador USB {id_usb}" in diario
+    assert "LE de hci0 devolvido: o adaptador saiu da lista" in diario
+
+
+def test_a_regra_do_udev_olha_o_sintoma_quando_o_adaptador_nasce(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, usb=REALTEK, con=[CONTROLE_NO_RADIO])
+    (tmp_path / "kernel").write_text(f"{TRAVOU}\n{SAIU_DO_USB}\n", encoding="utf-8")
+    nasceu = {"ACTION": "add", "SUBSYSTEM": "bluetooth", "ENV{DEVTYPE}": "host", "KERNEL": "hci0"}
+    comando = _a_regra_roda(nasceu)
+    assert comando is not None and comando[-2:] == ["nasceu", "hci0"]
+    subprocess.run(comando, env={**ambiente, "DEVPATH": "/devices/x/bluetooth/hci0"}, check=True, timeout=30)
+    assert _aprendidos(tmp_path) == ["33fa:0010", "0bda:8771"]
+    assert _a_regra_roda({**nasceu, "ENV{DEVTYPE}": "link", "KERNEL": "hci0:256"}) is None
+    assert _a_regra_roda({**nasceu, "ACTION": "remove"}) is None
+
+
+INICIO_DA_REMOCAO = "        cmd+=\"if [ -f '${LIB_DEST}/bt_active_mode.sh' ]; then \"\n"
+FIM_DA_REMOCAO = "        done\n"
+
+
+def test_a_remocao_das_regras_devolve_o_le_e_apaga_o_que_se_aprendeu(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO])
+    lib, varlib = tmp_path / "lib", tmp_path / "varlib"
+    lib.mkdir()
+    (lib / "bt_active_mode.sh").write_bytes((RAIZ / "scripts" / "bt_active_mode.sh").read_bytes())
+    ambiente["HEFESTO_LE_MARCAS"] = str(varlib / "le-desligado")
+    ambiente["HEFESTO_LE_APRENDIDOS"] = str(varlib / "trava-na-busca-le.tsv")
+    (varlib).mkdir()
+    (varlib / "trava-na-busca-le.tsv").write_text("33fa:0010\tsemente\n", encoding="utf-8")
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    assert (varlib / "le-desligado" / MARCA_DO_FRAGIL).exists()
+    texto = (RAIZ / "scripts" / "install-host-udev.sh").read_text(encoding="utf-8")
+    inicio = texto.index(INICIO_DA_REMOCAO)
+    trecho = texto[inicio:texto.index(FIM_DA_REMOCAO, inicio) + len(FIM_DA_REMOCAO)]
+    roteiro = (f"LIB_DEST='{lib}'\nBONDS_DEST='{varlib}'\nARQUIVOS_DA_LIB=(bt_active_mode.sh)\ncmd=''\n"
+               f"{trecho}eval \"$cmd\"\n")
+    subprocess.run(["bash", "-c", roteiro], env=ambiente, check=True, timeout=30)
+    assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
+    assert not (varlib / "le-desligado").exists()
+    assert not (varlib / "trava-na-busca-le.tsv").exists()
+    assert not (lib / "bt_active_mode.sh").exists()

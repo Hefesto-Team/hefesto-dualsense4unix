@@ -353,6 +353,22 @@ INVENTARIO: tuple[Lugar, ...] = (
         devolve=False,
     ),
     Lugar(
+        "le-desligado", "varlib", "le-desligado",
+        "scripts/bt_active_mode.sh:MARCAS_LE",
+        ROOT, CASA, COPIAR,
+        "a marca de cada adaptador cujo LE o Hefesto desligou enquanto um controle estava "
+        "nele, que volta quando o último sai; não identifica controle",
+        devolve=False,
+    ),
+    Lugar(
+        "adaptadores-que-travam-na-busca", "varlib", "trava-na-busca-le.tsv*",
+        "scripts/bt_active_mode.sh:APRENDIDOS",
+        ROOT, CASA, COPIAR,
+        "o id USB de cada adaptador que travou na busca LE e saiu do USB, aprendido pelo "
+        "sintoma no diário do kernel; não identifica controle",
+        devolve=False,
+    ),
+    Lugar(
         "padrao-do-carregador-trocado", "varlib", "kernel-padrao-trocado",
         "integrations/diario_do_radio.py:MARCA_DO_PADRAO_TROCADO e "
         "scripts/hefesto_atualizador_raiz.sh:_marca_do_padrao",

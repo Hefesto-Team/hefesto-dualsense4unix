@@ -812,7 +812,8 @@ if sudo -n true 2>/dev/null; then
     if [[ -f /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh ]]; then
         sudo bash /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh --devolver-le >/dev/null 2>&1 || true
     fi
-    sudo rm -rf /var/lib/hefesto-dualsense4unix/le-desligado 2>/dev/null || true
+    sudo rm -rf /var/lib/hefesto-dualsense4unix/le-desligado /var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv \
+        /var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv.novo 2>/dev/null || true
     sudo rm -f /usr/local/lib/hefesto-dualsense4unix/bt_bonds_restore.sh \
         /usr/local/lib/hefesto-dualsense4unix/bt_bonds_autorestore.sh \
         /usr/local/lib/hefesto-dualsense4unix/bt_health_watchdog.sh \
