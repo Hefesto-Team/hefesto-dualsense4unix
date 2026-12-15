@@ -85,6 +85,89 @@ _LEITORES_TRAVA = threading.Lock()
 _ACORDAR: list[int] = [0]
 
 
+LIMITE_DO_LOTE_S = 0.5
+PRAZO_DA_VIRADA_S = 0.1
+_DO_FD = "fd"
+_DO_LOTE = "lote"
+
+Assinante = Callable[[list[bytes] | None, float], None]
+
+
+class FonteDoLote:
+    def __init__(self, caminho: str, acordar: Callable[[], None] | None = None) -> None:
+        self.caminho = caminho
+        self._acordar = acordar
+        self._trava = threading.Lock()
+        self._assinantes: tuple[Assinante, ...] = ()
+        self.viva = True
+        self.volta_em = float("-inf")
+        self.voltas = 0
+
+    @property
+    def assinantes(self) -> int:
+        return len(self._assinantes)
+
+    def fresca(self, agora: float) -> bool:
+        return self.viva and (agora - self.volta_em) < LIMITE_DO_LOTE_S
+
+    def publicar(self) -> FonteDoLote:
+        with _FONTES_TRAVA:
+            _FONTES[self.caminho] = self
+        return self
+
+    def assinar(self, assinante: Assinante) -> None:
+        with self._trava:
+            if assinante not in self._assinantes:
+                self._assinantes += (assinante,)
+
+    def largar(self, assinante: Assinante) -> None:
+        with self._trava:
+            self._assinantes = tuple(a for a in self._assinantes if a is not assinante)
+
+    def acordar(self) -> None:
+        if self._acordar is not None:
+            with contextlib.suppress(Exception):
+                self._acordar()
+
+    def entregar(self, relatos: Any, comecou_em: float) -> None:
+        self.volta_em = time.monotonic()
+        self.voltas += 1
+        assinantes = self._assinantes
+        if not assinantes:
+            return
+        crus: list[bytes] = []
+        for relato in relatos:
+            with contextlib.suppress(TypeError, ValueError):
+                crus.append(bytes(relato))
+        for assinante in assinantes:
+            try:
+                assinante(crus, comecou_em)
+            except Exception as exc:
+                logger.warning("lote_assinante_falhou", path=self.caminho, err=str(exc))
+
+    def encerrar(self) -> None:
+        self.viva = False
+        with _FONTES_TRAVA:
+            if _FONTES.get(self.caminho) is self:
+                del _FONTES[self.caminho]
+        with self._trava:
+            assinantes, self._assinantes = self._assinantes, ()
+        for assinante in assinantes:
+            with contextlib.suppress(Exception):
+                assinante(None, time.monotonic())
+
+
+_FONTES: dict[str, FonteDoLote] = {}
+_FONTES_TRAVA = threading.Lock()
+
+
+def fonte_do_lote(caminho: str | None) -> FonteDoLote | None:
+    if not caminho:
+        return None
+    with _FONTES_TRAVA:
+        return _FONTES.get(caminho)
+
+
 def _chamadas_do_acordar() -> int:
     return _ACORDAR[0]
 
@@ -95,6 +178,13 @@ def acordar_quem_recua() -> None:
         leitores = list(_LEITORES)
     for leitor in leitores:
         leitor.cortar_o_recuo()
+
+
+def avisar_que_o_jogo_mudou() -> None:
+    with _LEITORES_TRAVA:
+        leitores = list(_LEITORES)
+    for leitor in leitores:
+        leitor.acordar_no_lote()
 
 
 def uniq_do_hidraw(path: str) -> str | None:
@@ -343,7 +433,33 @@ class PhysicalReportReader:
         self._mudo = False
         self._mudos = 0
         self._mudo_desde = 0.0
+        self._entrada = threading.Lock()
+        self._fonte: FonteDoLote | None = None
+        self._assinatura: Assinante | None = None
+        self._lote_alcancou = float("-inf")
+        self._no_lote = False
+        self._pedir_o_fd = False
+        self._origem: str | None = None
+        self._ultimo_contador: int | None = None
+        self._repetidos_na_virada = 0
+        self._lotes = 0
+        self._quedas_do_lote = 0
 
+    @property
+    def no_lote(self) -> bool:
+        return self._no_lote
+
+    @property
+    def lotes(self) -> int:
+        return self._lotes
+
+    @property
+    def quedas_do_lote(self) -> int:
+        return self._quedas_do_lote
+
+    @property
+    def repetidos_na_virada(self) -> int:
+        return self._repetidos_na_virada
 
     @property
     def mudo(self) -> bool:
@@ -458,6 +574,7 @@ class PhysicalReportReader:
                 self._close_wake_pipe()
         else:
             self._close_wake_pipe()
+        self._largar_a_fonte()
         self._reset_touchpad_click()
         self._reset_mic_button()
         self._reset_jack()
@@ -466,6 +583,10 @@ class PhysicalReportReader:
         self._voltar_do_mudo(self._time_fn(), motivo="leitor_parou")
         self._fechar_a_sessao_de_jogo(motivo="leitor_parou")
         self._largar_o_repasse()
+
+    def acordar_no_lote(self) -> None:
+        if self._no_lote:
+            self._wake()
 
     def request_reopen(self, reason: str = "retarget") -> None:
         logger.info("motion_reader_reopen_requested", reason=reason)
@@ -523,18 +644,33 @@ class PhysicalReportReader:
             self._wake()
 
     def _run(self) -> None:
+        try:
+            self._girar()
+        finally:
+            self._largar_a_fonte()
+
+    def _girar(self) -> None:
         backoff: float | None = _BACKOFF_START_S
         while backoff is not None and not self._stop_flag.is_set():
             self._reopen_flag.clear()
+            self._pedir_o_fd = False
             marca = _chamadas_do_acordar()
             path = self._resolve_path()
             if path is None:
+                self._largar_a_fonte()
                 backoff = self._esperar_o_recuo(backoff, marca)
                 continue
+            fonte = self._fonte_que_serve(path)
+            if fonte is not None:
+                backoff = _BACKOFF_START_S
+                self._seguir_pelo_lote(path, fonte)
+                continue
+            aberto_em = time.monotonic()
             try:
                 fd = self._opener(path)
             except OSError as exc:
                 logger.warning("motion_reader_open_failed", path=path, err=str(exc))
+                self._largar_a_fonte()
                 backoff = self._esperar_o_recuo(backoff, marca)
                 continue
             with self._fd_lock:
@@ -543,19 +679,177 @@ class PhysicalReportReader:
             self._uniq_aberto = uniq_do_hidraw(path)
             logger.info("motion_reader_started", path=path)
             RELOGIO.marcar(self._uniq_aberto, MOVIMENTO)
-            self._seguir_o_jogo()
+            with self._entrada:
+                self._seguir_o_jogo()
+            fim: str | None = None
             try:
-                self._read_until_lost(fd, silence_budget_for(path))
+                self._alcancar_o_lote(fd, aberto_em)
+                fim = self._read_until_lost(fd, silence_budget_for(path), path)
             finally:
                 self._close_fd("read_lost")
-                self._reset_touchpad_click()
-                self._reset_mic_button()
-                self._reset_jack()
-                self._reset_battery()
-                self._reset_gatilho()
-                self._largar_o_repasse()
-            if not self._stop_flag.is_set():
+                if fim != _DO_LOTE:
+                    self._largar_a_fonte()
+                    with self._entrada:
+                        self._reset_touchpad_click()
+                        self._reset_mic_button()
+                        self._reset_jack()
+                        self._reset_battery()
+                        self._reset_gatilho()
+                        self._largar_o_repasse()
+            if fim != _DO_LOTE and not self._stop_flag.is_set():
                 time.sleep(0.1)
+
+    def _jogo_agora(self) -> bool:
+        try:
+            return bool(self._jogo_aberto())
+        except Exception as exc:
+            logger.debug("motion_reader_jogo_nao_respondeu", err=str(exc))
+            return True
+
+    def _fonte_que_serve(self, path: str) -> FonteDoLote | None:
+        if self._jogo_agora():
+            return None
+        fonte = fonte_do_lote(path)
+        if fonte is None or not fonte.fresca(time.monotonic()):
+            return None
+        return fonte
+
+    def _assinar(self, fonte: FonteDoLote) -> None:
+        if self._fonte is fonte:
+            return
+        self._largar_a_fonte()
+
+        def receber(relatos: list[bytes] | None, comecou_em: float) -> None:
+            self._receber_o_lote(fonte, relatos, comecou_em)
+
+        with self._entrada:
+            self._fonte, self._assinatura = fonte, receber
+        fonte.assinar(receber)
+
+    def _largar_a_fonte(self) -> None:
+        with self._entrada:
+            fonte, self._fonte = self._fonte, None
+            assinatura, self._assinatura = self._assinatura, None
+        if fonte is not None and assinatura is not None:
+            fonte.largar(assinatura)
+
+    def _receber_o_lote(
+        self, fonte: FonteDoLote, relatos: list[bytes] | None, comecou_em: float
+    ) -> None:
+        if relatos is None:
+            self._wake()
+            return
+        agora = self._time_fn()
+        with self._entrada:
+            if self._fonte is not fonte:
+                return
+            self._lotes += 1
+            for data in relatos:
+                if data:
+                    self._processar(data, agora, movimento=False, origem=_DO_LOTE)
+            if not relatos:
+                self._conferir_o_mudo(agora)
+            self._lote_alcancou = comecou_em
+        if not self._no_lote:
+            self._wake()
+        elif self._jogo_agora():
+            self._pedir_o_fd = True
+            self._wake()
+
+    def _seguir_pelo_lote(self, path: str, fonte: FonteDoLote) -> None:
+        self._assinar(fonte)
+        self._uniq_aberto = uniq_do_hidraw(path)
+        with self._entrada:
+            self._seguir_o_jogo()
+        self._no_lote = True
+        logger.info(
+            "motion_reader_no_lote", path=path, player=getattr(self._vpad, "player", "?")
+        )
+        try:
+            while not self._stop_flag.is_set() and not self._reopen_flag.is_set():
+                if self._pedir_o_fd or self._jogo_agora():
+                    return
+                if not fonte.viva or self._fonte is not fonte:
+                    logger.info("motion_reader_lote_caiu", path=path)
+                    self._largar_a_fonte()
+                    return
+                parado = time.monotonic() - fonte.volta_em
+                if parado >= LIMITE_DO_LOTE_S:
+                    self._quedas_do_lote += 1
+                    logger.warning(
+                        "motion_reader_lote_parou",
+                        path=path,
+                        player=getattr(self._vpad, "player", "?"),
+                        parado_s=round(parado, 3),
+                        detalhe="o fio do controle parou; o leitor volta ao próprio descritor",
+                    )
+                    self._largar_a_fonte()
+                    return
+                try:
+                    pronto = prontos_ou_acordado(self._wake_r, -1, LIMITE_DO_LOTE_S - parado)
+                except (OSError, ValueError):
+                    self._stop_flag.wait(LIMITE_DO_LOTE_S - parado)
+                    continue
+                if pronto:
+                    self._drain_wake()
+        finally:
+            self._no_lote = False
+
+    def _alcancar_o_lote(self, fd: int, aberto_em: float) -> None:
+        fonte = self._fonte
+        if fonte is None:
+            return
+        fonte.acordar()
+        prazo = aberto_em + PRAZO_DA_VIRADA_S
+        pendentes: list[tuple[bytes, float]] = []
+        while not self._stop_flag.is_set() and fonte.viva and self._fonte is fonte:
+            if self._lote_alcancou >= aberto_em:
+                break
+            falta = prazo - time.monotonic()
+            if falta <= 0:
+                logger.info("motion_reader_virada_sem_o_lote", path=fonte.caminho)
+                break
+            try:
+                pronto = prontos_ou_acordado(fd, self._wake_r, falta)
+            except (OSError, ValueError):
+                break
+            if self._wake_r in pronto:
+                self._drain_wake()
+            if fd not in pronto:
+                continue
+            try:
+                data = os.read(fd, _READ_LEN)
+            except OSError:
+                break
+            if not data:
+                break
+            agora = self._time_fn()
+            pendentes.append((data, agora))
+            with self._entrada:
+                self._so_o_movimento(data, agora)
+        self._largar_a_fonte()
+        with self._entrada:
+            for data, agora in pendentes:
+                self._processar(data, agora, movimento=False, origem=_DO_FD)
+
+    def _mudar_para_o_lote(self, fd: int, fonte: FonteDoLote) -> str:
+        self._assinar(fonte)
+        while True:
+            try:
+                pronto = prontos_ou_acordado(fd, -1, 0)
+            except (OSError, ValueError):
+                break
+            if not pronto:
+                break
+            try:
+                data = os.read(fd, _READ_LEN)
+            except OSError:
+                break
+            if not data:
+                break
+            with self._entrada:
+                self._processar(data, self._time_fn(), origem=_DO_FD)
+        return _DO_LOTE
 
     def _resolve_path(self) -> str | None:
         try:
@@ -566,8 +860,8 @@ class PhysicalReportReader:
         return path if isinstance(path, str) and path else None
 
     def _read_until_lost(
-        self, fd: int, silencio_max: float = _SILENCE_REOPEN_BT_S
-    ) -> None:
+        self, fd: int, silencio_max: float = _SILENCE_REOPEN_BT_S, path: str | None = None
+    ) -> str | None:
         silencio = 0.0
         self._contador_anterior = None
         self._ilegiveis_no_meio = 0
@@ -575,39 +869,83 @@ class PhysicalReportReader:
         while not self._stop_flag.is_set():
             if self._reopen_flag.is_set():
                 self._reopen_flag.clear()
-                return
+                return None
             espera = self._espera_ate_o_mudo()
             try:
                 pronto = prontos_ou_acordado(fd, self._wake_r, espera)
             except (OSError, ValueError):
-                return
+                return None
             if self._wake_r in pronto:
                 self._drain_wake()
                 if self._stop_flag.is_set():
-                    return
+                    return None
                 if self._reopen_flag.is_set():
                     self._reopen_flag.clear()
-                    return
+                    return None
                 continue
             if not pronto:
                 silencio += espera
-                self._conferir_o_mudo(self._time_fn())
+                with self._entrada:
+                    self._conferir_o_mudo(self._time_fn())
+                fonte = self._fonte_sem_o_repasse(path)
+                if fonte is not None:
+                    return self._mudar_para_o_lote(fd, fonte)
                 if silencio >= silencio_max:
                     logger.info(
                         "motion_reader_silencio_reabrindo", limite_s=silencio_max
                     )
-                    return
+                    return None
                 continue
             silencio = 0.0
             try:
                 data = os.read(fd, _READ_LEN)
             except OSError:
-                return
+                return None
             if not data:
-                return
-            self._processar(data, self._time_fn())
+                return None
+            with self._entrada:
+                self._processar(data, self._time_fn())
+            fonte = self._fonte_sem_o_repasse(path)
+            if fonte is not None:
+                return self._mudar_para_o_lote(fd, fonte)
+        return None
 
-    def _processar(self, data: bytes, agora: float) -> None:
+    def _fonte_sem_o_repasse(self, path: str | None) -> FonteDoLote | None:
+        if path is None or self._repassando is not False:
+            return None
+        return self._fonte_que_serve(path)
+
+    def _novo(self, data: bytes, base: int, origem: str) -> bool:
+        inicio = base + CONTADOR_DE_REPORT_OFFSET
+        if len(data) < inicio + 4:
+            return True
+        contador = int.from_bytes(data[inicio : inicio + 4], "little")
+        if not contador:
+            return True
+        ultimo = self._ultimo_contador
+        if origem != self._origem and ultimo is not None:
+            passo = (contador - ultimo) & 0xFFFFFFFF
+            if not 0 < passo < 0x80000000:
+                return False
+        self._ultimo_contador, self._origem = contador, origem
+        return True
+
+    def _so_o_movimento(self, data: bytes, agora: float) -> None:
+        base = _struct_base(data)
+        if base is None or not self._repassando:
+            return
+        if not callable(getattr(self._vpad, "forward_motion", None)):
+            return
+        window = _janela_com_base(data, base)
+        if window is None:
+            return
+        self._acompanhar_a_sessao_de_jogo()
+        self._lidos += 1
+        self._maybe_emit(window, agora)
+
+    def _processar(
+        self, data: bytes, agora: float, *, movimento: bool = True, origem: str = _DO_FD
+    ) -> None:
         self._reports_seen += 1
         base = _struct_base(data)
         if base is None:
@@ -623,13 +961,16 @@ class PhysicalReportReader:
             return
         self._voltar_do_mudo(agora)
         self._valido_em = agora
-        repassa = self._seguir_o_jogo()
-        self._observe_contador(data, base)
-        self._observe_touchpad_click(data, base)
-        self._observe_mic_button(data, base)
-        self._observe_jack(data, base)
-        self._observe_battery(data, base)
-        self._observe_gatilho(data, base)
+        repassa = self._seguir_o_jogo() if movimento else False
+        if self._novo(data, base, origem):
+            self._observe_contador(data, base)
+            self._observe_touchpad_click(data, base)
+            self._observe_mic_button(data, base)
+            self._observe_jack(data, base)
+            self._observe_battery(data, base)
+            self._observe_gatilho(data, base)
+        else:
+            self._repetidos_na_virada += 1
         if not repassa or not callable(getattr(self._vpad, "forward_motion", None)):
             return
         window = _janela_com_base(data, base)
@@ -640,11 +981,7 @@ class PhysicalReportReader:
         self._maybe_emit(window)
 
     def _seguir_o_jogo(self) -> bool:
-        try:
-            jogo = bool(self._jogo_aberto())
-        except Exception as exc:
-            logger.debug("motion_reader_jogo_nao_respondeu", err=str(exc))
-            jogo = True
+        jogo = self._jogo_agora()
         if jogo == self._repassando:
             return jogo
         self._repassando = jogo
@@ -916,24 +1253,29 @@ __all__ = [
     "INPUT_REPORT_BT_SIZE",
     "INPUT_REPORT_USB",
     "JACK_STATUS_OFFSET",
+    "LIMITE_DO_LOTE_S",
     "MIC_BUTTON_BIT",
     "MOTION_WINDOW_LEN",
     "MOTION_WINDOW_OFFSET",
+    "PRAZO_DA_VIRADA_S",
     "REPOUSO_DO_MUDO_S",
     "TOUCHPAD_CLICK_BIT",
     "TRIGGER_ESTADO_DISPAROU",
     "TRIGGER_L2_STATUS_OFFSET",
     "TRIGGER_R2_STATUS_OFFSET",
     "TRIGGER_STATE_SHIFT",
+    "FonteDoLote",
     "PhysicalReportReader",
     "a_peca_calou",
     "acordar_quem_recua",
+    "avisar_que_o_jogo_mudou",
     "decodificar_bateria",
     "extract_battery_status",
     "extract_estado_do_gatilho",
     "extract_estado_do_mic",
     "extract_jack_status",
     "extract_touchpad_click",
+    "fonte_do_lote",
     "soltar_o_pad_da_peca_muda",
     "uniq_do_hidraw",
 ]

@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterator
 from contextvars import ContextVar
 from typing import Any, Literal
 
+from hefesto_dualsense4unix.core.physical_report_reader import avisar_que_o_jogo_mudou
 from hefesto_dualsense4unix.daemon.launch_env import (
     steam_appid_from_wm_class,
     wrapper_game_running,
@@ -220,6 +221,7 @@ class GameSignal:
         self._authority = novo
         if novo != "game":
             self._appid = None
+        avisar_que_o_jogo_mudou()
         if processo:
             logger.info(
                 "game_signal_transition",

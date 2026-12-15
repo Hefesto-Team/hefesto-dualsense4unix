@@ -333,3 +333,447 @@ def test_o_fisico_sem_calibracao_deixa_o_jogo_com_a_canonica() -> None:
     lida = read_primary_calibration(_daemon_com_o_fisico(None))
     pad = uhid.UhidDualSense(player=1, blueprint=_blueprint(), calibration_0x05=lida)
     assert pad._features_com_mac_proprio()[0x05] == _CALIBRACAO_CANONICA
+
+
+def _relato(
+    transporte: str, n: int, *, toque: bool = False, mic: bool = False,
+    bateria: int = 0x08, fone: int = 0x01,
+) -> bytes:
+    cru = bytearray(_report(transporte, n, _GIRO_A if n % 2 else _GIRO_B, 4000 + n * 1250))
+    base = 1 if transporte == "cabo" else 2
+    cru[base + BUTTONS2_OFFSET] = (0x02 if toque else 0) | (0x04 if mic else 0)
+    cru[base + 52], cru[base + 53] = bateria, fone
+    if transporte != "cabo":
+        cru[-4:] = bt_crc32(bytes(cru[:-4]), seed=BT_INPUT_CRC_SEED).to_bytes(4, "little")
+    return bytes(cru)
+
+
+class _PadDoLote:
+    game_open = True
+
+    def __init__(self, jogador: int = 1) -> None:
+        self.player = jogador
+        self.toques: list[bool] = []
+        self.mics: list[bool] = []
+        self.baterias: list[Any] = []
+        self.fones: list[int] = []
+        self.janelas: list[bytes] = []
+        self.streaming: list[bool] = []
+
+    def set_motion_streaming(self, on: bool) -> None:
+        self.streaming.append(bool(on))
+
+    def forward_motion(self, janela: bytes) -> None:
+        self.janelas.append(bytes(janela))
+
+    def forward_touchpad_click(self, pressed: bool) -> None:
+        self.toques.append(pressed)
+
+    def forward_mic_button(self, pressed: bool) -> None:
+        self.mics.append(pressed)
+
+    def forward_battery(self, percentual: Any, *, charging: bool, from_reader: bool) -> None:
+        self.baterias.append(percentual)
+
+    def forward_jack(self, status: int) -> None:
+        self.fones.append(status)
+
+
+class _Abridor:
+    def __init__(self) -> None:
+        self.aberturas = 0
+        self.vivos: list[int] = []
+
+    def __call__(self, _caminho: str) -> int:
+        import socket
+
+        leitura, escrita = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        self.aberturas += 1
+        self.vivos.append(escrita.detach())
+        return leitura.detach()
+
+    def escrever(self, relato: bytes) -> None:
+        for fd in list(self.vivos):
+            try:
+                os.write(fd, relato)
+            except OSError:
+                self.vivos.remove(fd)
+                with contextlib.suppress(OSError):
+                    os.close(fd)
+
+    def fechar(self) -> None:
+        for fd in self.vivos:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+        self.vivos.clear()
+
+
+class _Controle:
+    def __init__(
+        self, caminho: str, transporte: str = "cabo", *, jogador: int = 1,
+        com_hidapi: bool = False, pad: Any = None,
+    ) -> None:
+        import socket
+
+        from hefesto_dualsense4unix.core import backend_pydualsense as bk
+
+        self.transporte = transporte
+        self.caminho = caminho
+        lado, self._escrita = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        self._escrita.setblocking(False)
+        lado.setblocking(False)
+        self._lado = lado
+        dispositivo: Any = (
+            _HidapiDeMentira(lado) if com_hidapi else bk._DispositivoPorFd(lado.detach())
+        )
+        self.handle = bk._PinnedPyDualSense(caminho.encode(), is_edge=False, dispositivo=dispositivo)
+        tipo = bk.ConnectionType.USB if transporte == "cabo" else bk.ConnectionType.BT
+        self.handle.determineConnectionType = lambda: self.handle._fixar_o_transporte(tipo)
+        self.handle.init()
+        self.abridor = _Abridor()
+        self.jogo = [False]
+        self.pad = pad if pad is not None else _PadDoLote(jogador)
+        self.contadores: list[int] = []
+        self.leitor = PhysicalReportReader(
+            lambda: self.caminho, self.pad, opener=self.abridor,
+            jogo_aberto=lambda: self.jogo[0],
+        )
+        observar = self.leitor._observe_contador
+
+        def contar(report: bytes, base: int) -> None:
+            inicio = base + CONTADOR_DE_REPORT_OFFSET
+            self.contadores.append(int.from_bytes(report[inicio : inicio + 4], "little"))
+            observar(report, base)
+
+        self.leitor._observe_contador = contar  # type: ignore[method-assign]
+
+    def chega(self, relato: bytes) -> None:
+        self._escrita.send(relato)
+        self.abridor.escrever(relato)
+
+    def fechar(self) -> None:
+        self.leitor.stop()
+        self.handle.close()
+        self.abridor.fechar()
+        self._escrita.close()
+        with contextlib.suppress(OSError):
+            self._lado.close()
+
+
+class _HidapiDeMentira:
+    def __init__(self, lado: Any) -> None:
+        self._lado = lado
+
+    def read(self, length: int, timeout_ms: int = 0) -> bytes | None:
+        try:
+            return bytes(self._lado.recv(length))
+        except BlockingIOError:
+            return None
+
+    def write(self, data: Any) -> int:
+        return len(bytes(data))
+
+    def close(self) -> None:
+        self._lado.close()
+
+
+@pytest.fixture
+def controles(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[_Controle]]:
+    from hefesto_dualsense4unix.core import backend_pydualsense as bk
+
+    real = bk._ler_sem_espera
+
+    def sem_espera(dispositivo: Any) -> None:
+        if isinstance(dispositivo, _HidapiDeMentira):
+            return
+        real(dispositivo)
+
+    monkeypatch.setattr(bk, "_ler_sem_espera", sem_espera)
+    feitos: list[_Controle] = []
+    yield feitos
+    for controle in feitos:
+        controle.fechar()
+
+
+@pytest.mark.parametrize("com_hidapi", [False, True], ids=["fd_do_broker", "hidapi"])
+@pytest.mark.parametrize("transporte", ["cabo", "radio"])
+def test_sem_jogo_o_lote_entrega_todo_relato_e_o_clique_curto_nao_se_perde(
+    controles: list[_Controle], transporte: str, com_hidapi: bool,
+) -> None:
+    from hefesto_dualsense4unix.core.physical_report_reader import fonte_do_lote
+
+    controle = _Controle(f"/dev/mentira-lote-{transporte}-{com_hidapi}", transporte,
+                         com_hidapi=com_hidapi)
+    controles.append(controle)
+    controle.leitor.start()
+    assert _ate(lambda: controle.leitor.no_lote)
+    for n in range(1, 65):
+        controle.chega(_relato(transporte, n, toque=n == 10, mic=n == 20,
+                               bateria=0x08 if n < 40 else 0x05, fone=0x01 if n < 50 else 0x00))
+    assert _ate(lambda: controle.contadores[-1:] == [64])
+    assert controle.contadores == list(range(1, 65))
+    assert controle.pad.toques == [False, True, False]
+    assert controle.pad.mics == [False, True, False]
+    assert controle.pad.baterias == [85, 55]
+    assert controle.pad.fones == [0x01, 0x00]
+    assert controle.pad.janelas == []
+    assert controle.abridor.aberturas == 0
+    fonte = fonte_do_lote(controle.caminho)
+    assert fonte is not None and fonte.assinantes == 1
+    controle.handle.close()
+    assert _ate(lambda: controle.abridor.aberturas == 1, prazo=0.25)
+    assert fonte_do_lote(controle.caminho) is None
+
+
+@pytest.mark.parametrize("transporte", ["cabo", "radio"])
+def test_a_virada_do_jogo_nao_perde_nem_repete_relato_e_o_movimento_chega_no_primeiro_do_fd(
+    controles: list[_Controle], transporte: str,
+) -> None:
+    import threading
+    import time
+
+    from hefesto_dualsense4unix.core.physical_report_reader import avisar_que_o_jogo_mudou
+
+    controle = _Controle(f"/dev/mentira-virada-{transporte}", transporte)
+    controles.append(controle)
+    controle.leitor.start()
+    assert _ate(lambda: controle.leitor.no_lote)
+    parar = threading.Event()
+    escritos: list[float] = []
+
+    def alimentar() -> None:
+        n = 0
+        while not parar.is_set():
+            n += 1
+            controle.chega(_relato(transporte, n, toque=bool(n % 2)))
+            escritos.append(time.monotonic())
+            time.sleep(0.002)
+
+    fio = threading.Thread(target=alimentar, daemon=True)
+    fio.start()
+    try:
+        for jogo in (True, False, True, False):
+            time.sleep(0.15)
+            controle.jogo[0] = jogo
+            avisar_que_o_jogo_mudou()
+            if jogo:
+                assert _ate(lambda: controle.abridor.vivos != [] and controle.pad.janelas != [])
+            else:
+                assert _ate(lambda: controle.leitor.no_lote)
+        time.sleep(0.1)
+    finally:
+        parar.set()
+        fio.join()
+    total = len(escritos)
+    assert _ate(lambda: controle.contadores[-1:] == [total]), controle.contadores[-3:]
+    assert controle.contadores == list(range(1, total + 1))
+    assert controle.abridor.aberturas == 2
+    assert controle.abridor.vivos == []
+    carimbos = [int.from_bytes(j[12:16], "little") for j in controle.pad.janelas]
+    assert carimbos == sorted(set(carimbos))
+    assert controle.pad.streaming == [False, True, False, True, False]
+    alternou = [a != b for a, b in zip(controle.pad.toques, controle.pad.toques[1:], strict=False)]
+    assert all(alternou)
+
+
+class _PadXbox:
+    backend = "uinput"
+    player = 1
+
+    def forward_analog(self, **_eixos: int) -> None:
+        return None
+
+    def forward_buttons(self, _apertados: frozenset[str]) -> None:
+        return None
+
+
+def test_no_modo_xbox_o_lote_segue_o_mudo_e_sem_pad_virtual_ninguem_assina(
+    controles: list[_Controle],
+) -> None:
+    from hefesto_dualsense4unix.core.physical_report_reader import fonte_do_lote
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import start_motion_reader
+
+    sem_pad = _Controle("/dev/mentira-sem-pad", "radio")
+    controles.append(sem_pad)
+    daemon = SimpleNamespace(controller=SimpleNamespace(hidraw_path=lambda: sem_pad.caminho),
+                             _motion_reader=None)
+    start_motion_reader(daemon, None)
+    assert daemon._motion_reader is None
+    fonte = fonte_do_lote(sem_pad.caminho)
+    assert fonte is not None
+    assert _ate(lambda: fonte.voltas > 3)
+    assert fonte.assinantes == 0
+    xbox = _Controle("/dev/mentira-xbox", "cabo", pad=_PadXbox())
+    controles.append(xbox)
+    xbox.leitor.start()
+    assert _ate(lambda: xbox.leitor.no_lote)
+    for n in range(1, 11):
+        xbox.chega(_relato("cabo", n, toque=n == 5, mic=n == 6))
+    assert _ate(lambda: xbox.contadores[-1:] == [10])
+    assert _ate(lambda: xbox.leitor.mudo, prazo=2.0)
+    assert xbox.leitor.no_lote
+    xbox.chega(_relato("cabo", 11))
+    assert _ate(lambda: not xbox.leitor.mudo)
+    xbox.jogo[0] = True
+    assert _ate(lambda: xbox.abridor.vivos != [])
+    xbox.chega(_relato("cabo", 12))
+    assert _ate(lambda: xbox.contadores[-1:] == [12])
+    assert xbox.contadores == list(range(1, 13))
+    assert xbox.leitor.quedas_do_lote == 0
+
+
+class _FonteNaMao:
+    def __init__(self, caminho: str) -> None:
+        import threading
+
+        from hefesto_dualsense4unix.core.physical_report_reader import FonteDoLote
+
+        self.fonte = FonteDoLote(caminho).publicar()
+        self.fila: list[bytes] = []
+        self.andando = threading.Event()
+        self.andando.set()
+        self._parar = threading.Event()
+        self._fio = threading.Thread(target=self._girar, daemon=True)
+        self._fio.start()
+
+    def _girar(self) -> None:
+        import time
+
+        while not self._parar.is_set():
+            if self.andando.is_set():
+                comecou = time.monotonic()
+                lote, self.fila = self.fila, []
+                self.fonte.entregar(lote, comecou)
+            time.sleep(0.008)
+
+    def parar(self) -> None:
+        self._parar.set()
+        self._fio.join()
+        self.fonte.encerrar()
+
+
+def test_o_fio_do_controle_parado_ou_morto_devolve_o_leitor_ao_proprio_descritor_com_fato_no_log(
+) -> None:
+    import structlog
+
+    mao = _FonteNaMao("/dev/mentira-rede")
+    abridor = _Abridor()
+    pad = _PadDoLote()
+    leitor = PhysicalReportReader(lambda: "/dev/mentira-rede", pad, opener=abridor,
+                                  jogo_aberto=lambda: False)
+    try:
+        with structlog.testing.capture_logs() as registros:
+            leitor.start()
+            assert _ate(lambda: leitor.no_lote)
+            mao.fila.append(_relato("radio", 1, toque=True))
+            assert _ate(lambda: pad.toques == [True])
+            mao.andando.clear()
+            assert _ate(lambda: abridor.vivos != [], prazo=2.0)
+            assert leitor.quedas_do_lote == 1
+            abridor.escrever(_relato("radio", 2, toque=False, mic=True))
+            assert _ate(lambda: pad.toques == [True, False] and pad.mics[-1:] == [True])
+            mao.andando.set()
+            assert _ate(lambda: leitor.no_lote)
+            assert _ate(lambda: _sem_par(abridor))
+            mao.parar()
+            assert _ate(lambda: abridor.aberturas == 2 and not leitor.no_lote, prazo=0.25)
+        eventos = [r["event"] for r in registros]
+        assert "motion_reader_lote_parou" in eventos
+        assert "motion_reader_lote_caiu" in eventos
+    finally:
+        leitor.stop()
+        abridor.fechar()
+        mao.parar()
+
+
+def _sem_par(abridor: _Abridor) -> bool:
+    abridor.escrever(b"")
+    return abridor.vivos == []
+
+
+@pytest.mark.parametrize("ordem", [(1, 2, 3, 4), (4, 2, 1, 3)])
+def test_p1_a_p4_no_cabo_e_no_radio_fecham_o_descritor_sem_jogo_reabrem_com_jogo_e_seguem_noutra_porta(
+    ordem: tuple[int, ...],
+) -> None:
+    from hefesto_dualsense4unix.core.physical_report_reader import avisar_que_o_jogo_mudou
+
+    antes = _descritores()
+    transporte = {1: "cabo", 2: "radio", 3: "radio", 4: "cabo"}
+    portas = {j: [f"/dev/mentira-p{j}-porta-1"] for j in ordem}
+    maos = {j: _FonteNaMao(portas[j][-1]) for j in ordem}
+    abridores = {j: _Abridor() for j in ordem}
+    pads = {j: _PadDoLote(j) for j in ordem}
+    jogo = [False]
+    leitores = {
+        j: PhysicalReportReader(lambda _j=j: portas[_j][-1], pads[j], opener=abridores[j],
+                                jogo_aberto=lambda: jogo[0])
+        for j in ordem
+    }
+    try:
+        for leitor in leitores.values():
+            leitor.start()
+        assert _ate(lambda: all(lt.no_lote for lt in leitores.values()))
+        sem_jogo = _descritores()
+        assert all(a.aberturas == 0 for a in abridores.values())
+        for j in ordem:
+            maos[j].fila.append(_relato(transporte[j], 1, toque=True))
+        assert _ate(lambda: all(p.toques == [True] for p in pads.values()))
+        jogo[0] = True
+        avisar_que_o_jogo_mudou()
+        assert _ate(lambda: all(len(a.vivos) == 1 for a in abridores.values()))
+        assert _descritores() == sem_jogo + 2 * len(ordem)
+        for j in ordem:
+            abridores[j].escrever(_relato(transporte[j], 2))
+        assert _ate(lambda: all(len(p.janelas) == 1 for p in pads.values()))
+        jogo[0] = False
+        avisar_que_o_jogo_mudou()
+        for j in ordem:
+            abridores[j].escrever(_relato(transporte[j], 3))
+        assert _ate(lambda: all(lt.no_lote for lt in leitores.values()))
+        assert _ate(lambda: all(_sem_par(a) for a in abridores.values()))
+        assert _descritores() == sem_jogo
+        volta = ordem[1]
+        velha = maos[volta]
+        maos[volta] = _FonteNaMao(f"/dev/mentira-p{volta}-porta-2")
+        portas[volta].append(maos[volta].fonte.caminho)
+        velha.parar()
+        assert _ate(lambda: maos[volta].fonte.assinantes == 1)
+        assert velha.fonte.assinantes == 0
+        assert _ate(lambda: leitores[volta].no_lote)
+        assert abridores[volta].aberturas == 1
+        maos[volta].fila.append(_relato("radio" if transporte[volta] == "cabo" else "cabo", 4))
+        assert _ate(lambda: pads[volta].toques[-1:] == [False])
+        jogo[0] = True
+        avisar_que_o_jogo_mudou()
+        assert _ate(lambda: len(abridores[volta].vivos) == 1)
+        abridores[volta].escrever(_relato("radio" if transporte[volta] == "cabo" else "cabo", 5))
+        assert _ate(lambda: len(pads[volta].janelas) == 2)
+        assert all(p.janelas[0][:12] in (_GIRO_A, _GIRO_B) for p in pads.values())
+    finally:
+        for leitor in leitores.values():
+            leitor.stop()
+        for abridor in abridores.values():
+            abridor.fechar()
+        for mao in maos.values():
+            mao.parar()
+    assert _descritores() == antes
+
+
+def test_a_borda_do_sinal_de_jogo_acorda_o_leitor_do_lote_na_hora() -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.game_signal import GameSignal
+
+    sinal = GameSignal()
+    mao = _FonteNaMao("/dev/mentira-borda")
+    abridor = _Abridor()
+    leitor = PhysicalReportReader(lambda: "/dev/mentira-borda", _PadDoLote(), opener=abridor,
+                                  jogo_aberto=lambda: sinal.authority == "game")
+    try:
+        leitor.start()
+        assert _ate(lambda: leitor.no_lote)
+        mao.andando.clear()
+        sinal.evaluate("game", session_open=True)
+        assert _ate(lambda: abridor.aberturas == 1, prazo=0.2)
+    finally:
+        leitor.stop()
+        abridor.fechar()
+        mao.parar()
