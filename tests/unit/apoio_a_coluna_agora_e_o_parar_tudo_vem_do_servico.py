@@ -166,7 +166,7 @@ class _Relogio:
         return self.t
 
 
-async def _porta(pasta: pathlib.Path, relogio: _Relogio, jogo_escreve: set[str],
+async def _porta_do_ao_vivo(pasta: pathlib.Path, relogio: _Relogio, jogo_escreve: set[str],
                  mais: tuple[str, ...] = ()) -> Porta:
     async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
         return {"status": "ok"}

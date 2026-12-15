@@ -24,7 +24,7 @@ from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # no
 from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
     P1,
     P2,
-    _porta,
+    _porta_do_ao_vivo,
     _Relogio,
     curto,
 )
@@ -67,7 +67,7 @@ def _na_porta(curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch,
     relogio = _Relogio()
 
     async def corrida() -> tuple[dict[str, Any], dict[str, Any]]:
-        porta = await _porta(curto, relogio, set())
+        porta = await _porta_do_ao_vivo(curto, relogio, set())
         try:
             servico = types.SimpleNamespace(
                 _mods_supervisor=types.SimpleNamespace(porta=porta), controller=None)
