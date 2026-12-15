@@ -275,11 +275,29 @@ def test_o_controle_sem_ponte_ocupa_a_vaga_a_espera_e_diz_por_que():
     lugar = a08.html_do_lugar(cena["lugares"][0], cena)
     assert re.search(r'<i class="aguarda" style="--p:#7eb8d4">', lugar), \
         "o controle à espera do jogo pinta a vaga dele, tracejada, na cor dele"
-    assert "1 à espera do jogo" in a08.fala_da_lotacao(cena["lugares"][0], cena)
+    assert "jogo" not in a08.fala_da_lotacao(cena["lugares"][0], cena), \
+        "a dica da lotação não fala de jogo quando não há jogo"
     assert re.search(r'class="coluna som off aguarda"[^>]*title="[^"]*Nada tocando neste controle agora', lugar), \
         "a coluna do som diz por que está apagada"
     assert "ar-ponte" not in a08.html_dos_canais(cena), \
         "a espera da ponte mora na vaga e nas colunas, não em ícones no mapa do ar"
+
+
+LEVA_N = re.compile(r"Leva \d+ com som e vibração")
+
+
+def test_o_cabecalho_do_adaptador_nao_diz_quantos_leva():
+    cena = _a_cena_da_tarde(None)
+    lugar = a08.html_do_lugar(cena["lugares"][0], cena)
+    assert not LEVA_N.search(lugar), "o cabeçalho do adaptador não diz quantos leva"
+    assert 'class="leva' not in lugar, "sem quem pese no adaptador, o cabeçalho não guarda vão"
+    if not PAGINA.exists():
+        pytest.skip("a página 08 não foi gerada")
+    pagina = PAGINA.read_text(encoding="utf-8")
+    assert not LEVA_N.search(pagina), "a frase de quantos leva voltou à página da aba"
+    assert "à espera do jogo" not in pagina, "a dica da lotação voltou a falar de jogo"
+    assert re.search(rf'<span class="leva pesa"[^>]*>{a08.QUEM_PESA_AQUI}<div class="onda-detalhe"',
+                     pagina), "quem pesa no adaptador segue aberto pelo cabeçalho"
 
 
 def test_o_porque_da_ponte_sai_escapado_no_titulo_da_coluna_e_do_mapa():
