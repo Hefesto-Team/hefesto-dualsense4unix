@@ -1,0 +1,432 @@
+{
+  "mordidas": [
+    {
+      "o_que": "a força da vibração por controle guarda o efeito escolhido",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+      "de": "        antes.model_dump(exclude_unset=True) if antes is not None else {}",
+      "para": "        {}",
+      "antigos": [
+        "tests/unit/test_a_forca_nao_apaga_o_efeito_escolhido.py"
+      ]
+    },
+    {
+      "o_que": "o coop local de fábrica ganha o match do asset",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "                data[\"match\"] = asset_data.get(\"match\", data.get(\"match\"))",
+      "para": "                pass",
+      "antigos": [
+        "tests/unit/test_r12_migra_coop_local_match.py"
+      ]
+    },
+    {
+      "o_que": "sem perfil ativo a luz lê o perfil do computador",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/luz_animada.py",
+      "de": "            return o_perfil_sem_perfil_ativo()",
+      "para": "            return None",
+      "antigos": [
+        "tests/unit/test_a_luz_le_o_computador_sem_perfil_ativo.py"
+      ]
+    },
+    {
+      "o_que": "o padrão da aba volta o computador ao de fábrica",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "            opc.voltar_o_computador_ao_de_fabrica(cartao)",
+      "para": "            pass",
+      "antigos": [
+        "tests/unit/test_o_padrao_dos_atalhos_volta_de_fabrica.py"
+      ]
+    },
+    {
+      "o_que": "soltar o perfil leva os sensores ao padrão do computador",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+      "de": "        self.apply_controller_sensores(o_perfil_sem_perfil_ativo(), origin=\"system\")",
+      "para": "        pass",
+      "antigos": [
+        "tests/unit/test_o_perfil_solto_leva_os_sensores_ao_padrao.py"
+      ]
+    },
+    {
+      "o_que": "o Nativo põe a luz no automático",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "        \"leds\": prof.leds.model_copy(update={\"modo\": MODO_AUTOMATICO}),",
+      "para": "        \"leds\": prof.leds,",
+      "antigos": [
+        "tests/unit/test_o_estilo_nativo_deixa_o_jogo_decidir.py"
+      ]
+    },
+    {
+      "o_que": "o volume do mic do perfil vai num fio próprio",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+      "de": "            PEDIDOS_DO_VOLUME_DO_MIC.pedir(",
+      "para": "            PEDIDOS_DO_VOLUME_DO_MIC._atender(",
+      "antigos": [
+        "tests/unit/test_ativar_o_perfil_nao_roda_o_pactl_no_laco.py"
+      ]
+    },
+    {
+      "o_que": "o restore acha a versão pedida pelo carimbo",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        alvos = {carimbo, f\"{carimbo}.json\"}",
+      "para": "        alvos = set()",
+      "antigos": [
+        "tests/unit/test_cli_profile_historico.py"
+      ]
+    },
+    {
+      "o_que": "o perfil criado para o jogo guarda o nome do jogo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "nome_do_jogo=dito or None,",
+      "para": "nome_do_jogo=None,",
+      "antigos": [
+        "tests/unit/test_o_perfil_que_nasce_na_lancadores.py"
+      ]
+    },
+    {
+      "o_que": "a ponte e os carimbos não viajam no perfil para compartilhar",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+      "de": "             if k not in CHAVES_QUE_NAO_VIAJAM_NO_ARQUIVO and k != \"controllers\"}",
+      "para": "             if k != \"controllers\"}",
+      "antigos": [
+        "tests/unit/test_o_perfil_para_compartilhar_sai_sem_o_endereco_dos_controles.py"
+      ]
+    },
+    {
+      "o_que": "o perfil para compartilhar segue o número do jogador daqui",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+      "de": "        n = numeros.get(mac) or jogador_da_chave(mac)",
+      "para": "        n = jogador_da_chave(mac)",
+      "antigos": [
+        "tests/unit/test_o_perfil_para_compartilhar_sai_sem_o_endereco_dos_controles.py"
+      ]
+    },
+    {
+      "o_que": "o perfil ilegível entra na lista com o motivo",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "                achados.append(PerfilIlegivel(path.name, frase_do_perfil_ilegivel(exc)))",
+      "para": "                pass",
+      "antigos": [
+        "tests/unit/test_o_perfil_ilegivel_aparece_com_o_motivo.py"
+      ]
+    },
+    {
+      "o_que": "o teclado que nasce recebe a tabela do perfil",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+      "de": "        if nasceu:\n            self._levar_a_tabela_ao_teclado_novo()",
+      "para": "        if nasceu:\n            pass",
+      "antigos": [
+        "tests/unit/test_o_teclado_ligado_pela_tela_recebe_a_tabela_do_perfil.py"
+      ]
+    },
+    {
+      "o_que": "o perfil de formato mais novo fica fora da seleção",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        raise PerfilDeVersaoMaisNovaError(nome, versao)",
+      "para": "        pass",
+      "antigos": [
+        "tests/unit/test_o_perfil_de_outra_versao_continua_na_lista.py"
+      ]
+    },
+    {
+      "o_que": "o campo desconhecido sai e o perfil continua",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "            sobrando = [e for e in exc.errors() if e[\"type\"] == \"extra_forbidden\"]",
+      "para": "            sobrando = []",
+      "antigos": [
+        "tests/unit/test_o_perfil_de_outra_versao_continua_na_lista.py"
+      ]
+    },
+    {
+      "o_que": "a assinatura da biblioteca olha só os manifestos que entram e saem",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "        linhas.append((str(pasta), nomes))",
+      "para": "        linhas.append((str(pasta), nomes, os.stat(pasta).st_mtime_ns))",
+      "antigos": [
+        "tests/unit/test_a_semeadura_nao_roda_com_manifesto_regravado.py"
+      ]
+    },
+    {
+      "o_que": "o jogo sem mode de estilo de mouse vai ao desktop",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+      "de": "    if getattr(receita, \"modo\", None) == \"desktop\":",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_o_mouse_do_jogo_sem_mode_segue_o_estilo.py"
+      ]
+    },
+    {
+      "o_que": "o leitor do jogo em cena lê a trava do lançamento antes do sinal",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py",
+      "de": "                return lancado\n",
+      "para": "                pass\n",
+      "antigos": [
+        "tests/unit/test_o_perfil_do_jogo_vale_ao_abrir_o_jogo.py"
+      ]
+    },
+    {
+      "o_que": "com jogo ativo o Point and click abre no jogo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle.py",
+      "de": "    if _jogo_valendo(ctx):\n        return NAV\n    escolha = _o_point_and_click_de_hoje",
+      "para": "    escolha = _o_point_and_click_de_hoje",
+      "antigos": [
+        "tests/unit/test_o_point_and_click_do_jogo_mora_no_jogo.py"
+      ]
+    },
+    {
+      "o_que": "remover o perfil que vale passa antes ao perfil do computador",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "            _ativar_o(destino, p, ctx)\n    delete_profile(nome)",
+      "para": "            pass\n    delete_profile(nome)",
+      "antigos": [
+        "tests/unit/test_o_perfil_que_vale_se_remove_com_a_pergunta.py"
+      ]
+    },
+    {
+      "o_que": "o padrão antigo renomeado guarda a cópia de segurança",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "                    antigo.replace(directory / BACKUP_DO_PADRAO)",
+      "para": "                    pass",
+      "antigos": [
+        "tests/unit/test_perfil_padrao_personalizado_01.py"
+      ]
+    },
+    {
+      "o_que": "o modo escolhido no computador vence o do jogo",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+      "de": "    if escolhido is None or e_o_freestyle(getattr(perfil, \"name\", None)):",
+      "para": "    if True:",
+      "antigos": [
+        "tests/unit/test_quem_manda_no_controle.py"
+      ]
+    },
+    {
+      "o_que": "o perfil corrompido avisa uma vez só",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        if _INVALIDOS_JA_AVISADOS.get(chave) == assinatura:\n            return",
+      "para": "        if False:\n            return",
+      "antigos": [
+        "tests/unit/test_o_diario_avisa_uma_vez_e_a_configuracao_ilegivel_nao_se_perde.py"
+      ]
+    },
+    {
+      "o_que": "a máquina ilegível vai para o lado antes de ser refeita",
+      "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+      "de": "    os.replace(caminho, destino)\n    logger.warning(\n        \"maquina_ilegivel_guardado\"",
+      "para": "    logger.warning(\n        \"maquina_ilegivel_guardado\"",
+      "antigos": [
+        "tests/unit/test_o_diario_avisa_uma_vez_e_a_configuracao_ilegivel_nao_se_perde.py"
+      ]
+    },
+    {
+      "o_que": "o perfil que não entrou diz o campo que reprovou",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/porque_nao_entrou.py",
+      "de": "        if not so_este_campo.matches(window_info):",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_o_perfil_do_jogo_que_nao_entrou.py"
+      ]
+    },
+    {
+      "o_que": "o jogo do emulador ganha a regra do título",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "    return MatchCriteria(window_class=list(janelas), window_title_regex=titulo or None)",
+      "para": "    return MatchCriteria(window_class=list(janelas), window_title_regex=None)",
+      "antigos": [
+        "tests/unit/test_um_perfil_por_jogo_tambem_no_emulador.py"
+      ]
+    },
+    {
+      "o_que": "a ponte da comunidade põe o jogo na lista do Steam Input",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/perfis_da_comunidade.py",
+      "de": "    if ponte.desfecho in (\"criada\", \"aplicada\") and ponte.steam_input:",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_a_ponte_da_comunidade_chega_ao_jogo_que_abre_sem_perfil.py"
+      ]
+    },
+    {
+      "o_que": "a escolha do modo carimba a ponte como escolha",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+      "de": "        por=CONFIRMADA_POR_ESCOLHA,\n    ).ponte",
+      "para": "        por=\"silencio\",\n    ).ponte",
+      "antigos": [
+        "tests/unit/test_o_carimbo_da_ponte_segue_a_escolha.py"
+      ]
+    },
+    {
+      "o_que": "a política do perfil guarda a de antes só na primeira vez",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+      "de": "        if not self._rumble_policy_from_profile:\n            self._rumble_policy_before_profile = (",
+      "para": "        if True:\n            self._rumble_policy_before_profile = (",
+      "antigos": [
+        "tests/unit/test_profile_rumble_policy.py"
+      ]
+    },
+    {
+      "o_que": "o giroscópio desligado zera a faixa dele",
+      "arquivo": "src/hefesto_dualsense4unix/core/virtual_motion.py",
+      "de": "        fora[FAIXA_GIROSCOPIO] = bytes(6)",
+      "para": "        pass",
+      "antigos": [
+        "tests/unit/test_o_sensor_desliga_de_verdade.py"
+      ]
+    },
+    {
+      "o_que": "o coringa empatado com o específico é achado",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/sanidade.py",
+      "de": "        perdedores = [e for e in especificos if e.priority <= coringa.priority]",
+      "para": "        perdedores = [e for e in especificos if e.priority < coringa.priority]",
+      "antigos": [
+        "tests/unit/test_profiles_sanidade.py"
+      ]
+    },
+    {
+      "o_que": "o empate só conta entre quem disputa a mesma janela",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/sanidade.py",
+      "de": "                if _podem_disputar(um, outro):",
+      "para": "                if True:",
+      "antigos": [
+        "tests/unit/test_profiles_sanidade.py"
+      ]
+    },
+    {
+      "o_que": "a pendência do modo espera a trava vencer",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+      "de": "        self._mode_pendente = pendencia\n        logger.info(\n            \"profile_mode_deferred\",",
+      "para": "        logger.info(\n            \"profile_mode_deferred\",",
+      "antigos": [
+        "tests/unit/test_r03_lock_manual_adia_modo.py"
+      ]
+    },
+    {
+      "o_que": "o Freestyle desligado é recusado por todo caminho",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+      "de": "        if not e_a_escolha and not manda and e_o_freestyle(name):",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_o_freestyle_desligado_nunca_e_o_perfil_ativo.py"
+      ]
+    },
+    {
+      "o_que": "o perfil de evento respeita trava, nativo e jogo em cena",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/eventos_do_perfil.py",
+      "de": "        recusa = self._recusa()\n        if recusa is not None:",
+      "para": "        recusa = self._recusa()\n        if False:",
+      "antigos": [
+        "tests/unit/test_o_perfil_de_evento_entra_quando_o_evento_chega.py"
+      ]
+    },
+    {
+      "o_que": "o computador entra só no campo que o jogo não escolheu",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+      "de": "            if campo not in escolhas:\n                atual[campo] = valor",
+      "para": "            if True:\n                atual[campo] = valor",
+      "antigos": [
+        "tests/unit/test_o_que_e_do_computador_nao_muda_com_o_jogo.py"
+      ]
+    },
+    {
+      "o_que": "com o Freestyle ligado a janela não troca o perfil",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+      "de": "        self.soltar_o_perfil()\n        ligar_o_freestyle(self.store, False)\n        return None",
+      "para": "        self.soltar_o_perfil()\n        return None",
+      "antigos": [
+        "tests/unit/test_o_freestyle_vale_em_todo_caminho.py"
+      ]
+    },
+    {
+      "o_que": "o degrau caro pulado alinha o modo sem carimbar",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/ponte_tentativa.py",
+      "de": "        a_registrar=bool(pulados),",
+      "para": "        a_registrar=False,",
+      "antigos": [
+        "tests/unit/test_a_mascara_do_gesto_volta_para_o_perfil.py"
+      ]
+    },
+    {
+      "o_que": "com o jogo vivo a janela de fora não tira o perfil dele",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/autoswitch.py",
+      "de": "        if appid_vivo is None or appid_vivo not in appids:\n            return False\n        self._log_recusa_uma_vez(",
+      "para": "        if True:\n            return False\n        self._log_recusa_uma_vez(",
+      "antigos": [
+        "tests/unit/test_foco_errante_01_a_janela_da_steam_nao_tira_o_perfil.py"
+      ]
+    },
+    {
+      "o_que": "a ponte confirmada compara também o Steam Input",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+      "de": "            and self.steam_input is bool(na_allowlist)\n",
+      "para": "",
+      "antigos": [
+        "tests/unit/test_ponte_confirmada_01_o_perfil_guarda_a_ponte_que_funcionou.py"
+      ]
+    },
+    {
+      "o_que": "com fone o estilo não duplica o som no controle",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+      "de": "            if querido.fonte == \"mix\" and pontes.fone(uniq) is True:",
+      "para": "            if False:",
+      "antigos": [
+        "tests/unit/test_o_estilo_terror_sobe_o_alto_falante_e_liga_o_microfone.py"
+      ]
+    },
+    {
+      "o_que": "o botão com gatilho de outra camada não vira remapeamento",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/layout_de_outro_programa.py",
+      "de": "                if filho.get(\"Trigger\"):\n                    continue",
+      "para": "                if False:\n                    continue",
+      "antigos": [
+        "tests/unit/test_o_layout_de_outro_programa_vira_perfil.py"
+      ]
+    },
+    {
+      "o_que": "a passada ao modo da extensão guarda a cópia de antes",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/o_jogo_que_passa_ao_modo_da_extensao.py",
+      "de": "    copia.write_bytes(caminho.read_bytes())\n",
+      "para": "",
+      "antigos": [
+        "tests/unit/test_o_jogo_que_passa_ao_modo_da_extensao.py"
+      ]
+    },
+    {
+      "o_que": "o último jogo lembrado vence a escolha no rodapé e no boot",
+      "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+      "de": "    if (ultimo := o_ultimo_jogo()) is not None:\n        return ultimo",
+      "para": "    if False:\n        return None",
+      "antigos": [
+        "tests/unit/test_o_rodape_manda_o_perfil_que_vale.py"
+      ]
+    },
+    {
+      "o_que": "o jogo sem perfil próprio liga o modo jogo",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/autoswitch.py",
+      "de": "        if motivo == MOTIVO_JOGO_SEM_PERFIL_PROPRIO:\n            applier = self.modo_jogo_padrao_applier",
+      "para": "        if False:\n            applier = self.modo_jogo_padrao_applier",
+      "antigos": [
+        "tests/unit/test_modo01_o_modo_jogo_liga_sozinho.py"
+      ]
+    },
+    {
+      "o_que": "a intensidade do gatilho de cada controle vai ao controlador",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+      "de": "        if intensidade is None or intensidade == 1.0:\n            continue\n        out[uniq] = float(intensidade)",
+      "para": "        if True:\n            continue\n        out[uniq] = float(intensidade)",
+      "antigos": [
+        "tests/unit/test_a_intensidade_sai_do_firmware.py"
+      ]
+    },
+    {
+      "o_que": "o Guardar da acessibilidade grava o rascunho",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "        _guardar_um(ctx, p, uniq, dele)\n    _AC_RASCUNHO.clear()",
+      "para": "        pass\n    _AC_RASCUNHO.clear()",
+      "antigos": [
+        "tests/unit/test_a_acessibilidade_da_navegacao_grava_o_que_se_clica.py"
+      ]
+    }
+  ],
+  "nao_mordem": [],
+  "teto_de_letras": {
+    "valor": 60000,
+    "porque": ""
+  }
+}
