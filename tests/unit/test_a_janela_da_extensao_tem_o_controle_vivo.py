@@ -37,7 +37,8 @@ class _Relogio:
         return self.t
 
 
-async def _porta(pasta: pathlib.Path, relogio: _Relogio, jogo_escreve: set[str]) -> Porta:
+async def _porta(pasta: pathlib.Path, relogio: _Relogio, jogo_escreve: set[str],
+                 mais: tuple[str, ...] = ()) -> Porta:
     async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
         return {"status": "ok"}
 
@@ -51,7 +52,7 @@ async def _porta(pasta: pathlib.Path, relogio: _Relogio, jogo_escreve: set[str])
                   arbitro=lambda: fonte, apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", os.getpid(),
-                    ["escrever:luz", "escrever:gatilho", "publicar:acessorios.estado"])
+                    ["escrever:luz", "escrever:gatilho", "publicar:acessorios.estado", *mais])
     return porta
 
 
@@ -89,10 +90,44 @@ def test_a_porta_anota_so_o_que_chegou_ao_controle_e_nunca_o_uniq(curto) -> None
     ao_vivo = agora["ao_vivo"]
     assert ao_vivo["controles"] == [{"jogador": 1, "cor": "Cosmic Red"}, {"jogador": 2, "cor": ""}]
     assert ao_vivo["escritas"] == [
-        {"canal": "luz", "controle": 1, "ha_ms": 500},
-        {"canal": "luz", "controle": 0, "ha_ms": 900},
+        {"canal": "luz", "controle": 1, "ha_ms": 500,
+         "valor": {"cor": "#0000FF", "brilho": 1.0}},
+        {"canal": "luz", "controle": 0, "ha_ms": 900,
+         "valor": {"cor": "#FF0000", "brilho": 1.0}},
     ], "a última luz de cada controle, e o gatilho recusado não entra"
     assert P1 not in repr(agora) and P2 not in repr(agora)
+
+
+def test_cada_escrita_leva_o_valor_que_foi_ao_controle(curto) -> None:
+    relogio = _Relogio()
+    jogo_escreve: set[str] = set()
+
+    async def corrida() -> list[dict[str, Any]]:
+        porta = await _porta(curto, relogio, jogo_escreve, ("escrever:vibracao", "escrever:leds"))
+        ext = _Extensao(curto / "mods.sock")
+        try:
+            await asyncio.to_thread(ext.pedir, "mod.ola", {"ficha": "ficha"})
+            for metodo, params in (
+                    ("vibracao.set", {"uniq": P1, "fraco": 51, "forte": 255}),
+                    ("gatilho.set", {"uniq": P1, "lado": "esquerdo", "modo": "Rigid",
+                                     "params": [0, 255]}),
+                    ("gatilho.set", {"uniq": P1, "lado": "direito", "modo": "Rigid",
+                                     "params": [0, 40]}),
+                    ("luz.set", {"uniq": P2, "rgb": [255, 140, 0], "brilho": 0.6}),
+                    ("leds.set", {"uniq": P2, "mascara": 0b11000})):
+                ok = await asyncio.to_thread(ext.pedir, metodo, params)
+                assert "result" in ok, (metodo, ok)
+            return porta.ao_vivo_de("exemplo")["escritas"]
+        finally:
+            ext.fechar()
+            await porta.parar()
+
+    valores = {(e["canal"], e["controle"]): e.get("valor") for e in asyncio.run(corrida())}
+    assert valores[("vibracao", 0)] == {"esquerdo": 1.0, "direito": 0.2}
+    gatilho = valores[("gatilho", 0)]
+    assert gatilho is not None and gatilho["l2"] > gatilho["r2"] > 0, gatilho
+    assert valores[("luz", 1)] == {"cor": "#FF8C00", "brilho": 0.6}
+    assert valores[("leds", 1)] == {"mascara": 0b11000}
 
 
 def test_a_escrita_velha_apaga_a_peca(curto) -> None:
