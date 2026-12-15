@@ -58,6 +58,7 @@ from hefesto_dualsense4unix.core.physical_report_reader import (
     CALIBRATION_FEATURE_SIZE,
     FIRMWARE_FEATURE_ID,
     FIRMWARE_FEATURE_SIZE,
+    FonteDoLote,
     uniq_do_hidraw,
 )
 from hefesto_dualsense4unix.core.pulso_do_radio import SEM_PULSO, Pulso, pulso_do_radio
@@ -920,6 +921,8 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
 
     _ao_cair: Callable[[], None] | None = None
 
+    _fonte_do_lote: FonteDoLote | None = None
+
     def __init__(
         self, path: bytes, *, is_edge: bool, dispositivo: _DispositivoPorFd | None = None
     ) -> None:
@@ -1000,6 +1003,9 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self.soltar_o_motor_preso()
         self.ds_thread = True
         self.connected = True
+        self._fonte_do_lote = FonteDoLote(
+            os.fsdecode(getattr(self, "_pinned_path", b"") or b""), self.acordar_a_volta
+        ).publicar()
         self.report_thread = threading.Thread(
             target=self.sendReport, daemon=True, name=self._nome_da_thread()
         )
@@ -1054,6 +1060,9 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         try:
             self._girar_a_volta()
         finally:
+            fonte = self._fonte_do_lote
+            if fonte is not None:
+                fonte.encerrar()
             self._sair_e_fechar_se_for_o_ultimo()
             self._avisar_a_queda()
 
@@ -1077,10 +1086,14 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                     with self._no_c():
                         _ler_sem_espera(self.device)
                     sem_espera = True
+                comecou_em = time.monotonic()
                 lidos = self._esvaziar_a_fila()
                 if not self.ds_thread:
                     self._descartados_depois_do_sinal += len(lidos)
                     break
+                fonte = self._fonte_do_lote
+                if fonte is not None:
+                    fonte.entregar(lidos, comecou_em)
                 if _o_buraco_da_volta(self, lidos):
                     self._consumir_lote(lidos)
                 else:
