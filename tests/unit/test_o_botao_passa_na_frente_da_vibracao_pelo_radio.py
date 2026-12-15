@@ -280,6 +280,8 @@ case "$1" in
   status) exit 0 ;;
   tree) printf '/org/bluez/%s\\n' $(ls '{tmp}/sys') ;;
   get-property)
+    f='{tmp}/bluez-addr-'"${{3##*/hci}}"
+    [[ "$5" == Address && -f "$f" ]] && {{ printf '{{"type":"s","data":"%s"}}\\n' "$(cat "$f")"; exit 0; }}
     [[ "$5" == Class && "$3" =~ ^/org/bluez/hci[0-9]+/dev_ ]] || exit 0
     m="${{3##*/dev_}}"; f='{tmp}/classe/'"${{m//_/:}}"
     [[ -f "$f" ]] && echo "u $(cat "$f")" ;;
@@ -290,7 +292,9 @@ i=0; [[ "$1" == --index ]] && {{ i="$2"; shift 2; }}
 case "$1" in
   info)
     ajuste=""; [[ "$(cat '{tmp}/le-'$i)" == on ]] && ajuste="le "
-    printf 'hci%s:\\tPrimary controller\\n\\taddr %s version 13 manufacturer 93\\n' "$i" "$(cat '{tmp}/addr-'$i)"
+    end="$(cat '{tmp}/addr-'$i)"; n="$(cat '{tmp}/sem-addr-'$i 2>/dev/null || echo 0)"
+    [[ "$n" -gt 0 ]] && {{ echo $((n - 1)) > '{tmp}/sem-addr-'$i; end=00:00:00:00:00:00; }}
+    printf 'hci%s:\\tPrimary controller\\n\\taddr %s version 13 manufacturer 93\\n' "$i" "$end"
     printf '\\tcurrent settings: powered bondable ssp br/edr %ssecure-conn\\n' "$ajuste" ;;
   con) cat '{tmp}/con-'$i ;;
   le) printf 'hci%s le %s\\n' "$i" "$2" >> '{tmp}/pedidos'; printf '%s\\n' "$2" > '{tmp}/le-'$i ;;
@@ -300,7 +304,7 @@ while [[ "$1" == --* ]]; do
     [[ "$1" == --setenv=* ]] && export "${1#--setenv=}"
     shift
 done
-unset DEVPATH
+unset DEVPATH HID_ID HID_NAME HID_PHYS HID_UNIQ
 exec "$@"
 """,
     }
@@ -759,7 +763,7 @@ def test_a_saida_do_controle_pelo_uhid_se_anota_pelo_endereco_do_adaptador(
 ) -> None:
     ambiente = _radio_le(tmp_path, usb=BARROT, con=[], outros=((REALTEK, []),), classes={})
     (tmp_path / "aprendidos.tsv").write_text("33fa:0010\tdesaprendido em 2026-12-15\n", encoding="utf-8")
-    for adaptador in ([_endereco(0), _endereco(1)] if fisico else [_endereco(0)]):
+    for adaptador in ([_endereco(0), _endereco(1)] if fisico or pelo_ambiente else [_endereco(0)]):
         for mac, linha in bonds.items():
             _bond(tmp_path, adaptador, mac, linha)
     saiu = {"ACTION": "remove", "SUBSYSTEM": "hid", "ENV{ACTION}": "remove",
@@ -779,6 +783,22 @@ def test_a_saida_do_controle_pelo_uhid_se_anota_pelo_endereco_do_adaptador(
         assert SOZINHO.format("0.4", "depois do timeout da busca LE") in diario
     else:
         assert "se reiniciou sozinha em 0.4 s sem controle clássico no adaptador" in diario
+
+
+@pytest.mark.parametrize(("sem_endereco", "pelo_bluez"), [(3, False), (99, True)],
+                         ids=["o-btmgmt-ainda-sem-endereco", "so-o-bluez-sabe-o-endereco"])
+def test_o_adaptador_que_renasce_espera_o_proprio_endereco(tmp_path: Path, sem_endereco: int, pelo_bluez: bool) -> None:
+    ambiente = _radio_le(tmp_path, usb=BARROT, con=[], outros=((REALTEK, []),), classes={})
+    (tmp_path / "aprendidos.tsv").write_text("33fa:0010\tdesaprendido em 2026-12-15\n", encoding="utf-8")
+    for adaptador in (_endereco(0), _endereco(1)):
+        _bond(tmp_path, adaptador, CONTROLE_1, "Class=0x002508")
+    _borda(tmp_path, ambiente, "--so-le", "remove", CONTROLE_1, _endereco(0).lower())
+    (tmp_path / "sem-addr-0").write_text(f"{sem_endereco}\n", encoding="utf-8")
+    if pelo_bluez:
+        (tmp_path / "bluez-addr-0").write_text(f"{_endereco(0)}\n", encoding="utf-8")
+    _no_kernel(tmp_path, DIARIO_DAS_1442)
+    _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
+    assert _aprendidos(tmp_path) == ["33fa:0010 aprendido"]
 
 
 def test_a_saida_do_controle_nao_cresce_sem_teto(tmp_path: Path) -> None:
