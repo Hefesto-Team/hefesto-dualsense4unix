@@ -7,6 +7,7 @@ import struct
 import threading
 import weakref
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Any
 
 from hefesto_dualsense4unix.integrations.no_do_vpad import resolver_no_do_vpad
@@ -95,6 +96,13 @@ def _alvos_dos_pads(
     return alvos, dono_do_no
 
 
+@dataclass
+class PassoDaVarredura:
+    a_partir_de: int = 0
+    achados: dict[str, Segurador] = field(default_factory=dict)
+    e_jogo: dict[int, tuple[bool, str]] = field(default_factory=dict)
+
+
 def varredura_dos_pads(
     pads: dict[str, Any],
     *,
@@ -102,13 +110,18 @@ def varredura_dos_pads(
     resolver: Callable[..., dict[str, Any]] = resolver_no_do_vpad,
     raiz_dev: str | None = None,
     meu_pid: int | None = None,
+    passo: PassoDaVarredura | None = None,
 ) -> tuple[dict[str, Segurador], bool]:
     raiz_proc = RAIZ_PROC if raiz_proc is None else raiz_proc
+    passo = PassoDaVarredura() if passo is None else passo
     alvos, dono_do_no = _alvos_dos_pads(pads, resolver, raiz_dev)
     eu = os.getpid() if meu_pid is None else meu_pid
-    e_jogo: dict[int, tuple[bool, str]] = {}
-    achados: dict[str, Segurador] = {}
-    lista, inteira = _varrer(alvos, raiz_proc, True) if alvos else ([], True)
+    e_jogo = passo.e_jogo
+    achados = passo.achados
+    parou: list[int] = []
+    lista, inteira = (
+        _varrer(alvos, raiz_proc, True, passo.a_partir_de, parou) if alvos else ([], True)
+    )
     for segurador in lista:
         dono = dono_do_no.get(segurador.no)
         if dono is None or dono in achados:
@@ -120,8 +133,17 @@ def varredura_dos_pads(
             )
         if e_jogo[segurador.pid][0]:
             achados[dono] = segurador
-    _diz_quem_aprovou(achados, e_jogo, dono_do_no)
-    return achados, inteira
+    resposta = dict(achados)
+    if inteira:
+        passo.a_partir_de = 0
+        _diz_quem_aprovou(achados, e_jogo, dono_do_no)
+    elif parou and parou[0] > passo.a_partir_de:
+        passo.a_partir_de = parou[0]
+    else:
+        passo.a_partir_de = 0
+        achados.clear()
+        e_jogo.clear()
+    return resposta, inteira
 
 
 class VigiaDosNos:
@@ -189,6 +211,8 @@ class QuemSeguraOsPads:
         self._trava = threading.Lock()
         self._chave: frozenset[tuple[int, str, str]] | None = None
         self._resposta: dict[str, Segurador] = {}
+        self._passo = PassoDaVarredura()
+        self._inteira = False
 
     def __call__(self, pads: dict[str, Any], **opcoes: Any) -> dict[str, Segurador]:
         with self._trava:
@@ -203,8 +227,13 @@ class QuemSeguraOsPads:
                 for jogo in self._resposta.values()
             )
             if chave != self._chave or mexeram or saiu:
-                self._resposta, inteira = varredura_dos_pads(pads, **opcoes)
-                self._chave = chave if inteira else None
+                self._passo = PassoDaVarredura()
+                self._chave = chave
+                self._inteira = False
+            if not self._inteira:
+                self._resposta, self._inteira = varredura_dos_pads(
+                    pads, passo=self._passo, **opcoes
+                )
             return dict(self._resposta)
 
 
@@ -261,6 +290,7 @@ def quem_segura(
 
 
 __all__ = [
+    "PassoDaVarredura",
     "QuemSeguraOsPads",
     "Segurador",
     "VigiaDosNos",
