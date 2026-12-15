@@ -716,3 +716,43 @@ def test_a_dica_do_jogador_nao_diz_que_o_jogo_manda_no_numero() -> None:
         texto = fonte.read_text(encoding="utf-8")
         assert f'data-dica="{DICA_DO_JOGADOR}"' in texto, fonte
         assert "jogo acender" not in texto, f"{fonte}: a tela voltou a dizer que o jogo manda no número"
+
+
+class _PonteDaTela:
+    def __init__(self) -> None:
+        self.chamadas: list[tuple[str, tuple[object, ...]]] = []
+
+    def __getattr__(self, nome: str) -> object:
+        def _anotar(*args: object, **_kw: object) -> object:
+            self.chamadas.append((nome, args))
+            if nome == "identity_number_set":
+                return True, ""
+            return True
+
+        return _anotar
+
+
+@pytest.mark.parametrize("modo_da_luz", ["automatico", "personalizado"])
+def test_o_numero_da_aba_iluminacao_vale_tambem_no_modo_automatico(
+    monkeypatch: pytest.MonkeyPatch, modo_da_luz: str
+) -> None:
+    import sys
+
+    interface = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix" / "interface"
+    monkeypatch.syspath_prepend(str(interface))
+    sys.modules.pop("pacotes", None)
+    import pacotes
+    from pacotes import a04_iluminacao
+
+    monkeypatch.setattr(a04_iluminacao.perfil, "ativo_que_vale",
+                        lambda _nome: {"leds": {"modo": modo_da_luz}})
+    ctx = pacotes.Contexto(state={"active_profile": "jogo", "coop": {"players": 2}},
+                           mesa=[], conectados=[], estados={})
+    ponte = _PonteDaTela()
+
+    a04_iluminacao.player(ctx, {"uniq": "aa:bb:cc:00:00:02", "player": "1"}, ponte)
+
+    assert ("identity_number_set", ("aa:bb:cc:00:00:02", 1)) in ponte.chamadas
+    if modo_da_luz == "automatico":
+        with pytest.raises(RuntimeError, match="modo automático"):
+            a04_iluminacao._nao_no_automatico(ctx)
