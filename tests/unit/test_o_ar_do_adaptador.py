@@ -448,3 +448,24 @@ def test_o_python_sem_bluetooth_e_nao_sei_e_nunca_excecao(
     )
     assert perguntado is None
     assert abertos == []
+
+
+def test_a_linha_do_medidor_traz_os_bytes_de_saida(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    kernel, relogio = KernelDeMentira(), Relogio()
+    dado = kernel.por(0, ADAPTADOR_A)
+    dado["enlaces"] = []
+
+    def dormir(segundos: float) -> None:
+        relogio.agora += segundos
+        dado["c"].update(acl_rx=500, byte_rx=500 * 87, acl_tx=188, byte_tx=188 * 398)
+
+    leitor = ar.LeitorDoKernel(ioctl=kernel.ioctl, relogio=relogio)
+    verdadeiro = ar.MedidorDeAr
+    monkeypatch.setattr(ar, "MedidorDeAr", lambda **ajustes: verdadeiro(leitor, **ajustes))
+    monkeypatch.setattr(ar.time, "sleep", dormir)
+    assert ar.main(["2"]) == 0
+    saida = capsys.readouterr().out
+    assert "acl_tx/s=94.0" in saida
+    assert "B_tx/s=37412.0" in saida
