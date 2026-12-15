@@ -754,21 +754,23 @@ def _faltam_pelo_doctor(*pastas: Path) -> str:
     return feito.stdout.strip()
 
 
-def test_o_doctor_le_o_alvo_da_regra_do_radio_que_vence(tmp_path: Path) -> None:
-    etc, pacote, roteiros = tmp_path / "etc", tmp_path / "pacote", tmp_path / "roteiros"
-    for pasta in (etc, pacote, roteiros):
-        pasta.mkdir()
+def _regra_do_radio_em(pasta: Path, roteiros: Path) -> None:
     feito = subprocess.run(["bash", str(RAIZ / "scripts" / "regra_do_pacote.sh"),
-                            str(RAIZ / "assets" / "82-nintendo-pro-nosniff.rules"), str(pacote), str(roteiros)],
+                            str(RAIZ / "assets" / "82-nintendo-pro-nosniff.rules"), str(pasta), str(roteiros)],
                            capture_output=True, text=True, timeout=30, check=False)
     assert feito.returncode == 0, feito.stderr
+
+
+def test_o_doctor_le_o_alvo_da_regra_do_radio_que_vence(tmp_path: Path) -> None:
+    etc, pacote, roteiros, outros = (tmp_path / n for n in ("etc", "pacote", "roteiros", "outros"))
+    for pasta in (etc, pacote, roteiros, outros):
+        pasta.mkdir()
+    _regra_do_radio_em(pacote, roteiros)
     nomes = {"bt_active_mode.sh", "bt_nosniff_now.sh"}
     assert set(_faltam_pelo_doctor(etc, pacote).split()) == {str(roteiros / n) for n in nomes}
     for nome in nomes:
         (roteiros / nome).write_text("#!/bin/sh\n", encoding="utf-8")
     assert _faltam_pelo_doctor(etc, pacote) == ""
-    shutil.copy(RAIZ / "assets" / "82-nintendo-pro-nosniff.rules", etc)
-    assert set(_faltam_pelo_doctor(etc, pacote).split()) == {
-        f"/usr/local/lib/hefesto-dualsense4unix/{n}" for n in nomes} - {
-        p for p in (f"/usr/local/lib/hefesto-dualsense4unix/{n}" for n in nomes) if Path(p).is_file()}
+    _regra_do_radio_em(etc, outros)
+    assert set(_faltam_pelo_doctor(etc, pacote).split()) == {str(outros / n) for n in nomes}
     assert _faltam_pelo_doctor(tmp_path / "vazia") == ""
