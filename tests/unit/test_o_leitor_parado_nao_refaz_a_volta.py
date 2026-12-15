@@ -308,6 +308,33 @@ def test_o_lote_sem_borda_decodifica_so_o_mais_novo(
         f"o toque de um relato decodificou {len(decodificados)} relatos")
 
 
+class _SemCopia(list[int]):
+    def __iter__(self) -> Iterator[int]:
+        raise AssertionError("o toque do rádio copiou o relato inteiro")
+
+
+def test_o_lote_sem_borda_nao_conta_apertos_nem_copia_o_toque(
+        leitor: tuple[bp._PinnedPyDualSense, bool], monkeypatch: pytest.MonkeyPatch) -> None:
+    h, radio = leitor
+    h._consumir_report(_relato(radio, 1))
+    contagens: list[int] = []
+    apertados = vl._apertados
+
+    def contado(estado: Any) -> frozenset[str]:
+        contagens.append(1)
+        return apertados(estado)
+
+    monkeypatch.setattr(vl, "_apertados", contado)
+    h._consumir_lote([_relato(radio, n, giro=n) for n in range(2, 10)])
+    assert contagens == [], f"o lote parado contou apertos {len(contagens)} vezes"
+    assert h.state.gyro.Pitch == 0x0909
+    h._consumir_lote([_relato(radio, 10), _relato(radio, 11, cruz=True), _relato(radio, 12)])
+    assert len(contagens) == 4, f"o lote com um aperto contou {len(contagens)} vezes"
+    vl.ler_o_toque_do_radio(h.state, _SemCopia(_relato(True, 13)))
+    um, dois = h.state.trackPadTouch0, h.state.trackPadTouch1
+    assert (um.isActive, um.ID, dois.isActive) == (True, 5, False)
+
+
 class _Evdev:
     def __init__(self, vivo: bool) -> None:
         self.vivo = vivo

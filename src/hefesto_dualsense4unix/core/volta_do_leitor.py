@@ -52,12 +52,11 @@ def bordas_do_relato(cru: bytes, radio: bool) -> bytes:
 
 
 def ler_o_toque_do_radio(estado: Any, relato: Any) -> None:
-    cru = bytes(relato)
     for ponto, i in ((estado.trackPadTouch0, 34), (estado.trackPadTouch1, 38)):
-        ponto.ID = cru[i] & 0x7F
-        ponto.isActive = (cru[i] & 0x80) == 0
-        ponto.X = ((cru[i + 2] & 0x0F) << 8) | cru[i + 1]
-        ponto.Y = (cru[i + 3] << 4) | ((cru[i + 2] & 0xF0) >> 4)
+        ponto.ID = relato[i] & 0x7F
+        ponto.isActive = (relato[i] & 0x80) == 0
+        ponto.X = ((relato[i + 2] & 0x0F) << 8) | relato[i + 1]
+        ponto.Y = (relato[i + 3] << 4) | ((relato[i + 2] & 0xF0) >> 4)
 
 
 def ler_o_lote(handle: Any, aceitos: list[tuple[Any, bytes]]) -> None:
@@ -65,12 +64,14 @@ def ler_o_lote(handle: Any, aceitos: list[tuple[Any, bytes]]) -> None:
     ultimo = len(aceitos) - 1
     for n, (relato, cru) in enumerate(aceitos):
         bordas = bordas_do_relato(cru, radio)
-        if n == ultimo or bordas != getattr(handle, "_bordas_lidas", None):
+        if bordas != getattr(handle, "_bordas_lidas", None):
             estado = getattr(handle, "state", None)
             antes = _apertados(estado)
             handle._bordas_lidas = bordas
             handle.readInput(relato)
             _contar_os_apertos(estado, antes)
+        elif n == ultimo:
+            handle.readInput(relato)
 
 
 def _apertados(estado: Any) -> frozenset[str]:
