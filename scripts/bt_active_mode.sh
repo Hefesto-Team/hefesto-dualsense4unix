@@ -304,28 +304,50 @@ _diario_do_kernel() {
         { t = $0; sub(/^\[ */, "", t); sub(/\].*/, "", t); if (t + 0 >= desde) print }' || true
 }
 
-_travou_na_busca_e_saiu() {
-    _diario_do_kernel | awk -v hci="$1" -v porta="$2" -v opcodes="${OPCODES_DA_BUSCA_LE}" '
+_o_que_o_kernel_diz() {
+    _diario_do_kernel | awk -v hci="$1" -v porta="$2" -v opcodes="${OPCODES_DA_BUSCA_LE}" \
+        -v janela="${JANELA_DO_SINTOMA_S}" '
         {
             linha = tolower($0)
-            if (linha ~ ("(^|[^0-9a-z])" hci ": (command (" opcodes ") tx timeout|opcode (" opcodes ") failed: -110)")) {
-                viu = 1
+            if (linha !~ /(^|[^0-9a-z])hci[0-9]+: (command( 0x[0-9a-f]+)? tx timeout|opcode 0x[0-9a-f]+ failed: -110)/) {
+                if (viu && index($0, "usb " porta ": USB disconnect")) achou = 1
                 next
             }
-            if (viu && index($0, "usb " porta ": USB disconnect")) achou = 1
+            if (linha !~ ("(^|[^0-9a-z])" hci ": ")) { outro_hci = 1; next }
+            if (linha ~ ("(^|[^0-9a-z])" hci ": (command( (" opcodes "))? tx timeout|opcode (" opcodes ") failed: -110)")) viu = 1
+            else outro_comando = 1
         }
-        END { exit !achou }'
+        END {
+            if (achou) print "travou"
+            else if (viu) print "o timeout da busca LE veio sem a saída do USB da porta " porta " depois dele"
+            else if (outro_comando) print "o timeout foi de outro comando, não da busca LE"
+            else if (outro_hci) print "o timeout foi de outro hci"
+            else print "sem timeout de comando nos últimos " janela " s"
+        }'
 }
 
 _aprender_pelo_sintoma() {
-    local hci="$1" usb porta
-    usb="$(_usb_do_adaptador "${hci}")" || return 0
-    _firmware_que_trava "${hci}" && return 0
+    local hci="$1" usb porta veredito
+    if ! usb="$(_usb_do_adaptador "${hci}")"; then
+        log "nasceu ${hci}: não aprendi, não é adaptador USB"
+        return 0
+    fi
+    if _firmware_que_trava "${hci}"; then
+        log "nasceu ${hci} (USB ${usb}): já está na lista dos que travam na busca LE"
+        return 0
+    fi
     porta="$(readlink -f -- "${SYS_BLUETOOTH}/${hci}/device" 2>/dev/null || true)"
     porta="${porta##*/}"
     porta="${porta%%:*}"
-    [[ "${porta}" =~ ^[0-9]+-[0-9.]+$ ]] || return 0
-    _travou_na_busca_e_saiu "${hci}" "${porta}" || return 0
+    if [[ ! "${porta}" =~ ^[0-9]+-[0-9.]+$ ]]; then
+        log "nasceu ${hci} (USB ${usb}): não aprendi, sem a porta USB no sysfs"
+        return 0
+    fi
+    veredito="$(_o_que_o_kernel_diz "${hci}" "${porta}")" || veredito=""
+    if [[ "${veredito}" != travou ]]; then
+        log "nasceu ${hci} (USB ${usb}, porta ${porta}): não aprendi, ${veredito:-o diário do kernel não se leu}"
+        return 0
+    fi
     if ! { _linhas_da_lista | awk -F'\t' -v usb="${usb}" '$1 != usb'
         printf '%s\taprendido em %s\n' "${usb}" "$(date +%F 2>/dev/null || true)"; } | _regravar_a_lista; then
         log "NÃO aprendi o adaptador USB ${usb} (${hci}): travou na busca LE e saiu do USB, mas não há onde guardar"

@@ -544,23 +544,32 @@ def _aprendidos(tmp: Path) -> list[str]:
             for linha in arquivo.read_text(encoding="utf-8").splitlines()]
 
 
+SEM_CODIGO = "Bluetooth: hci0: command tx timeout"
+APRENDI = "aprendi: o adaptador USB 0bda:8771 (hci0)"
+SEM_A_SAIDA = "não aprendi, o timeout da busca LE veio sem a saída do USB da porta 1-4 depois dele"
+
+
 @pytest.mark.parametrize(
-    ("kernel", "aprende"),
+    ("kernel", "decisao"),
     [
-        ([TRAVOU, FALHOU, "usb 1-3: new full-speed USB device", SAIU_DO_USB], True),
-        (["Bluetooth: hci0: Opcode 0x200C failed: -110", SAIU_DO_USB], True),
-        (["Bluetooth: hci1: command 0x2041 tx timeout", SAIU_DO_USB], False),
-        ([TRAVOU, "usb 1-4.2: USB disconnect, device number 7"], False),
-        ([SAIU_DO_USB, TRAVOU], False),
-        (["Bluetooth: hci0: command 0x0c1a tx timeout", SAIU_DO_USB], False),
-        ([], False),
+        ([TRAVOU, FALHOU, "usb 1-3: new full-speed USB device", SAIU_DO_USB], APRENDI),
+        (["Bluetooth: hci0: Opcode 0x200C failed: -110", SAIU_DO_USB], APRENDI),
+        ([SEM_CODIGO, "usb 1-4: USB disconnect, device number 25",
+          "usb 1-4: New USB device found, idVendor=33fa, idProduct=0010"], APRENDI),
+        (["Bluetooth: hci1: command 0x2041 tx timeout", SAIU_DO_USB], "não aprendi, o timeout foi de outro hci"),
+        ([TRAVOU, "usb 1-4.2: USB disconnect, device number 7"], SEM_A_SAIDA),
+        ([SAIU_DO_USB, TRAVOU], SEM_A_SAIDA),
+        (["Bluetooth: hci0: command 0x0c1a tx timeout", SAIU_DO_USB],
+         "não aprendi, o timeout foi de outro comando, não da busca LE"),
+        ([], "não aprendi, sem timeout de comando nos últimos 60 s"),
     ],
-    ids=["no-hci-certo", "outro-opcode-da-busca", "outro-hci", "outra-porta", "saiu-antes", "outro-comando",
-         "sem-sintoma"],
+    ids=["no-hci-certo", "outro-opcode-da-busca", "sem-codigo", "outro-hci", "outra-porta", "saiu-antes",
+         "outro-comando", "sem-sintoma"],
 )
 def test_o_adaptador_que_trava_na_busca_le_e_sai_do_usb_se_aprende_pelo_sintoma(
-    tmp_path: Path, kernel: list[str], aprende: bool
+    tmp_path: Path, kernel: list[str], decisao: str
 ) -> None:
+    aprende = decisao == APRENDI
     ambiente = _radio_le(tmp_path, usb=REALTEK, con=[CONTROLE_NO_RADIO])
     tmp_path.chmod(0o755)
     (tmp_path / "kernel").write_text("".join(f"{linha}\n" for linha in kernel), encoding="utf-8")
@@ -571,10 +580,14 @@ def test_o_adaptador_que_trava_na_busca_le_e_sai_do_usb_se_aprende_pelo_sintoma(
         assert stat.S_IMODE((tmp_path / "aprendidos.tsv").stat().st_mode) == 0o644
     _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
     assert _pedidos(tmp_path) == (["hci0 le off"] if aprende else [])
-    diario = (tmp_path / "diario").read_text(encoding="utf-8") if (tmp_path / "diario").exists() else ""
-    assert ("aprendi: o adaptador USB 0bda:8771 (hci0)" in diario) is aprende
     _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
     assert _aprendidos(tmp_path) == (["0bda:8771 aprendido"] if aprende else [])
+    decisoes = [linha.split(": ", 1)[1] for linha in (tmp_path / "diario").read_text(encoding="utf-8").splitlines()
+                if APRENDI in linha or "nasceu hci0" in linha]
+    depois = ("nasceu hci0 (USB 0bda:8771): já está na lista dos que travam na busca LE" if aprende
+              else f"nasceu hci0 (USB 0bda:8771, porta 1-4): {decisao}")
+    assert len(decisoes) == 2
+    assert decisao in decisoes[0] and decisoes[1] == depois
 
 
 @pytest.mark.parametrize(("usb", "id_usb"), [(REALTEK, "0bda:8771"), (BARROT, "33fa:0010")],
