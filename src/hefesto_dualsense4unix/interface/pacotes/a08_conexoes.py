@@ -2734,11 +2734,11 @@ def espera_a_ponte(ap: dict[str, Any]) -> bool:
             and _no_ar(ap) and not ap.get("esperando"))
 
 
-SOBE_COM_O_JOGO = "sobe quando o jogo abrir o som"
+NADA_TOCANDO = "nada tocando neste controle agora"
 
 
 def por_que_sem_ponte(ap: dict[str, Any]) -> str:
-    return _maiuscula(str(ap.get("sem_ponte") or SOBE_COM_O_JOGO))
+    return _maiuscula(str(ap.get("sem_ponte") or NADA_TOCANDO))
 
 
 def colunas_ligadas(ap: dict[str, Any]) -> frozenset[str]:
@@ -2758,6 +2758,10 @@ def colunas_ligadas(ap: dict[str, Any]) -> frozenset[str]:
     return frozenset(ligadas)
 
 
+def hz_parado(ap: dict[str, Any], chave: str) -> str:
+    return _hz(0) if chave in ("som", "vibra") and ap.get("pede_ponte") else ""
+
+
 def _hz_da_coluna(ap: dict[str, Any], chave: str) -> str:
     if chave in ("entrada", "giro"):
         return _hz(ap.get("hz_mov"))
@@ -2775,7 +2779,7 @@ def _a_coluna(ap: dict[str, Any], cena: dict[str, Any], chave: str, rotulo: str,
     hz = ""
     if controle:
         texto = (_x(_hz_da_coluna(ap, chave)) or TRAVESSAO) if (com_hz and ligada) else (
-            TRAVESSAO if com_hz else "")
+            (hz_parado(ap, chave) or TRAVESSAO) if com_hz else "")
         hz = (f'<span class="hz" data-campo="{CAMPO_DA_COLUNA[chave]}" data-alvo="{aid}">'
               f'{texto}</span>')
     elif not ligada:
@@ -4444,9 +4448,9 @@ def campos_da_secao(cena: dict[str, Any], *, segurar: bool = False) -> dict[str,
         "hz-dica": dicas,
         "hz-giro": [_hz(a.get("hz_mov")) if a.get("giro", True) else "" for a in controles],
         "hz-voz": [_hz(a.get("hz_voz")) if a.get("mic") else "" for a in controles],
-        "hz-som": [ponte if a.get("ponte") == "som" else ""
+        "hz-som": [ponte if a.get("ponte") == "som" else hz_parado(a, "som")
                    for a, ponte in zip(controles, da_ponte, strict=True)],
-        "hz-vibra": [ponte if leva_a_vibracao(a) else ""
+        "hz-vibra": [ponte if leva_a_vibracao(a) else hz_parado(a, "vibra")
                      for a, ponte in zip(controles, da_ponte, strict=True)],
         "espectro-canais": html_dos_canais(cena),
         "radio-ocupado": "sim" if _ocupado(cena) else "",

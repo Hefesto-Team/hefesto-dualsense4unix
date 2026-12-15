@@ -252,7 +252,7 @@ def test_cada_seta_fecha_e_reabre_so_a_propria_secao(lido):
         assert all(s["aberta"] and s["altura"] > 0 for s in aberta), aberta
 
 
-SEM_PONTE = "o jogo não abriu o som nem a vibração deste controle"
+SEM_PONTE = "nada tocando neste controle agora"
 
 
 def _o_controle_da_tarde(ponte: str | None, sem_ponte: str = SEM_PONTE) -> dict:
@@ -276,7 +276,7 @@ def test_o_controle_sem_ponte_ocupa_a_vaga_a_espera_e_diz_por_que():
     assert re.search(r'<i class="aguarda" style="--p:#7eb8d4">', lugar), \
         "o controle à espera do jogo pinta a vaga dele, tracejada, na cor dele"
     assert "1 à espera do jogo" in a08.fala_da_lotacao(cena["lugares"][0], cena)
-    assert re.search(r'class="coluna som off aguarda"[^>]*title="[^"]*O jogo não abriu o som', lugar), \
+    assert re.search(r'class="coluna som off aguarda"[^>]*title="[^"]*Nada tocando neste controle agora', lugar), \
         "a coluna do som diz por que está apagada"
     assert "ar-ponte" not in a08.html_dos_canais(cena), \
         "a espera da ponte mora na vaga e nas colunas, não em ícones no mapa do ar"
@@ -296,6 +296,27 @@ def test_com_a_ponte_de_pe_as_colunas_acendem_e_o_mapa_do_ar_fica_sem_icones():
     lugar = a08.html_do_lugar(cena["lugares"][0], cena)
     assert "ar-ponte" not in a08.html_dos_canais(cena)
     assert '<i class="aguarda"' not in lugar and 'class="coluna som"' in lugar
+
+
+def test_a_vaga_parada_diz_zero_e_nada_tocando_e_a_de_pe_mostra_os_quadros_por_segundo():
+    from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
+
+    motivo = AltoFalanteSubsystem._motivo_da_ponte_ociosa("aa:bb:cc:00:00:c1", object(), False)
+    assert motivo == SEM_PONTE and "jogo" not in motivo
+    parada = _a_cena_da_tarde(None, motivo)
+    campos = a08.campos_da_secao(parada)
+    assert (campos["hz-som"], campos["hz-vibra"]) == (["0 Hz"], ["0 Hz"]), \
+        "parada, a vaga do som e a da vibração dizem 0 Hz, como as outras colunas"
+    lugar = a08.html_do_lugar(parada["lugares"][0], parada, com_hz=True)
+    for coluna in ("som", "vibra"):
+        assert re.search(rf'class="coluna {coluna} off aguarda"[^>]*'
+                         rf'title="[^"]*: Nada tocando neste controle agora"[^>]*>.*?'
+                         rf'<span class="hz"[^>]*>0 Hz</span>', lugar), coluna
+    de_pe = _a_cena_da_tarde("som")
+    de_pe["aparelhos"][0].update(hz_ponte=77.6, ponte_cedendo=False)
+    campos = a08.campos_da_secao(de_pe)
+    assert (campos["hz-som"], campos["hz-vibra"]) == (["78 Hz"], ["78 Hz"]), \
+        "com a ponte de pé, a vaga mostra os quadros por segundo que passam"
 
 
 def test_nenhuma_regra_do_radio_pinta_de_vermelho():

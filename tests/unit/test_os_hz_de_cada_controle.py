@@ -162,7 +162,7 @@ class _Voz:
         return {UNIQ_1: 98.0}.get(uniq)
 
 
-SEM_PONTE = "o jogo não abriu o som nem a vibração deste controle"
+SEM_PONTE = "nada tocando neste controle agora"
 
 
 class _Som:
