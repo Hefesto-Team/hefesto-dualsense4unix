@@ -35,3 +35,12 @@ for _, g in ipairs(casar("node.name", "alsa_output.*", "*")) do
   table.insert(saida.matches, g)
 end
 table.insert(alsa_monitor.rules, saida)
+
+table.insert(alsa_monitor.rules, {
+  matches = {
+    { { "node.name", "matches", "alsa_output.usb-Sony_Interactive_Entertainment_DualSense*" } },
+  },
+  apply_properties = {
+    ["alsa.card"] = 1000,
+  },
+})
