@@ -75,7 +75,7 @@ from hefesto_dualsense4unix.core.trigger_effects import (
     TAMANHO_DO_BLOCO_DO_GATILHO,
     bloco_do_gatilho,
 )
-from hefesto_dualsense4unix.core.volta_do_leitor import EstadoDoControle, chave_da_saida
+from hefesto_dualsense4unix.core.volta_do_leitor import EstadoDoControle, chave_da_saida, ler_o_lote
 from hefesto_dualsense4unix.integrations import usb_pai
 
 if TYPE_CHECKING:
@@ -1246,7 +1246,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self._consumir_lote((in_report,))
 
     def _consumir_lote(self, reports: Sequence[Any]) -> None:
-        mais_novo: Any = None
+        aceitos: list[tuple[Any, bytes]] = []
         for in_report in reports:
             try:
                 cru = bytes(in_report)
@@ -1256,9 +1256,8 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 self._recusar_report(cru)
                 continue
             self._reports_aceitos += 1
-            mais_novo = in_report
-        if mais_novo is not None:
-            self.readInput(mais_novo)
+            aceitos.append((in_report, cru))
+        ler_o_lote(self, aceitos)
 
     def _recusar_report(self, cru: bytes) -> None:
         self._reports_recusados += 1

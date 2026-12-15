@@ -231,3 +231,66 @@ def test_o_quadro_do_radio_e_do_cabo_nao_se_misturam(
     quadro = h.prepareReport()
     h.conType = ConnectionType.USB if radio else ConnectionType.BT
     assert len(h.prepareReport()) != len(quadro), "a troca de transporte serviu o quadro velho"
+
+
+def _com_bytes(radio: bool, contador: int, **mexer: int) -> bytes:
+    cru = bytearray(_relato(radio, contador))
+    base = 1 if radio else 0
+    for nome, valor in mexer.items():
+        indice = {"r2": 6, "botoes": 8, "misc": 9, "misc2": 10}[nome] + base
+        cru[indice] = valor
+    if radio:
+        cru[-4:] = bt_crc32(bytes(cru[:-4]), seed=BT_INPUT_CRC_SEED).to_bytes(4, "little")
+    return bytes(cru)
+
+
+def _assinar(h: bp._PinnedPyDualSense) -> list[tuple[str, bool]]:
+    vistos: list[tuple[str, bool]] = []
+    for evento in ("cross_pressed", "r2_changed", "dpad_up", "r1_changed", "ps_pressed",
+                   "microphone_pressed"):
+        getattr(h, evento).subscribe(lambda v, e=evento: vistos.append((e, bool(v))))
+    return vistos
+
+
+def test_o_aperto_mais_curto_que_a_volta_chega_na_ordem(
+        leitor: tuple[bp._PinnedPyDualSense, bool]) -> None:
+    h, radio = leitor
+    h._consumir_report(_relato(radio, 1))
+    vistos = _assinar(h)
+    parado = 0x08
+    lote = [_relato(radio, 2), _com_bytes(radio, 3, botoes=parado | 0x20), _relato(radio, 4),
+            _com_bytes(radio, 5, r2=200), _relato(radio, 6),
+            _com_bytes(radio, 7, botoes=0x00), _com_bytes(radio, 8, botoes=0x00),
+            _relato(radio, 9), _com_bytes(radio, 10, misc=0x02, misc2=0x05), _relato(radio, 11)]
+    h._consumir_lote(lote)
+    assert vistos == [
+        ("cross_pressed", True), ("cross_pressed", False),
+        ("r2_changed", True), ("r2_changed", False),
+        ("dpad_up", True), ("dpad_up", False),
+        ("r1_changed", True), ("ps_pressed", True), ("microphone_pressed", True),
+        ("r1_changed", False), ("ps_pressed", False), ("microphone_pressed", False),
+    ], f"as bordas do lote chegaram como {vistos}"
+
+
+def test_o_lote_sem_borda_decodifica_so_o_mais_novo(
+        leitor: tuple[bp._PinnedPyDualSense, bool], monkeypatch: pytest.MonkeyPatch) -> None:
+    h, radio = leitor
+    h._consumir_report(_relato(radio, 1))
+    decodificados: list[bytes] = []
+    ler = h.readInput
+
+    def contado(relato: Any) -> None:
+        decodificados.append(bytes(relato))
+        ler(relato)
+
+    monkeypatch.setattr(h, "readInput", contado)
+    lote = [_relato(radio, n, giro=n) for n in range(2, 10)]
+    h._consumir_lote(lote)
+    assert decodificados == [lote[-1]], f"o lote parado decodificou {len(decodificados)} relatos"
+    decodificados.clear()
+    lote = [_relato(radio, 10), _relato(radio, 11, cruz=True), _relato(radio, 12, cruz=True),
+            _relato(radio, 13, giro=4)]
+    h._consumir_lote(lote)
+    assert decodificados == [lote[1], lote[3]], (
+        f"o lote com um aperto decodificou {len(decodificados)} relatos fora da borda")
+    assert h.state.cross is False and h.state.gyro.Pitch == 0x0404
