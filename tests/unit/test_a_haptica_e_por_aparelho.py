@@ -861,3 +861,21 @@ def test_a_troca_vencida_nao_renasce_com_o_jogo_aberto(
     caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
 
     assert not caidos and not nasceram, (caidos, nasceram)
+
+
+def test_a_troca_na_tela_nao_leva_junto_quem_mudou_de_numero_sem_o_gesto(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    presentes = [_P1, _P2, _P3, _P4]
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    mesa.servidor.jogo_em.update(eh.nome_do_endpoint(u) for u in presentes)
+
+    mesa.assentos.update({_P1: 2, _P2: 1, _P3: 4, _P4: 3})
+    mesa.sub.a_tela_trocou([_P1, _P2])
+    caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+
+    assert not caidos, caidos
+    assert nasceram == {eh.marca_do_aparelho(_P1), eh.marca_do_aparelho(_P2)}, (
+        f"o gesto da tela renasceu quem o jogo segura sem ter sido trocado: {nasceram}")
+
