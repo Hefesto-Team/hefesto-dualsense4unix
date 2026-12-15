@@ -176,6 +176,10 @@ def test_a_regra_do_radio_acha_os_roteiros_em_todo_pacote(formato: str, arquivo:
     chamados = set(re.findall(r'(?:TEST=="|ExecStart=)(/[^"\s]+)', gerada))
     assert chamados == {f"{no_disco}/{a}" for a in alvos}
     assert CAMINHO_DO_INSTALL not in gerada
+    escreve = {p for linha in re.findall(r"^ReadWritePaths=(.+)$", gerada, re.MULTILINE) for p in linha.split()}
+    criadas = {f"/var/lib/{p}" for linha in re.findall(r"^StateDirectory=(.+)$", gerada, re.MULTILINE)
+               for p in linha.split()}
+    assert {p for p in escreve if not p.startswith("-")} <= criadas, f"{arquivo}: a unit falha sem a pasta no PC"
     if formato == "fedora":
         arquivos = (RAIZ / RECEITAS[formato]).read_text(encoding="utf-8").split("%files", 1)[1].splitlines()
         assert f"{destino.replace('%{buildroot}', '').rstrip('/')}/{Path(arquivo).name}" in arquivos

@@ -2,7 +2,7 @@
 if [[ "${EUID}" -eq 0 ]]; then
     _do_pacote=""
     while IFS= read -r -d : _pasta; do
-        [[ "${_pasta}" == /* && -d "${_pasta}" && -O "${_pasta}" ]] && _do_pacote+="${_pasta}:"
+        [[ "${_pasta}" == /* && -d "${_pasta}" && -O "${_pasta}" && ! -k "${_pasta}" ]] && _do_pacote+="${_pasta}:"
     done <<<"${HEFESTO_PATH_DO_PACOTE:-}:"
     PATH="${_do_pacote}/usr/sbin:/usr/bin:/sbin:/bin"
     export PATH
