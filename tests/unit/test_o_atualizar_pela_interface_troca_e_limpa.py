@@ -258,6 +258,41 @@ def test_a_anterior_sem_rede_recusa_e_nao_mexe_em_nada(
     assert at.anteriores_a_mostrar(lista)["proton"]["anterior"] == "11-7"
 
 
+def test_a_volta_sem_rede_nao_escreve_na_tela_e_o_fato_vai_ao_log(
+        steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    from structlog.testing import capture_logs
+
+    from hefesto_dualsense4unix.interface.pacotes import atualizacoes as pacote
+
+    cache, compat = steam["cache"], steam["compat"]
+    _subir_a_nova(steam)
+    pp.apagar_as_sobras()
+
+    def sem_rede(url: str, destino: Path) -> None:
+        raise OSError("sem rede")
+
+    monkeypatch.setattr(pp, "baixar_a_release", sem_rede)
+    monkeypatch.setattr(at, "_jogo_aberto", lambda: False)
+    monkeypatch.setattr(pacote, "_repintar", lambda: None)
+    monkeypatch.setattr(at, "pecas", _so_o_proton)
+    with capture_logs() as registro, pytest.raises(RuntimeError):
+        pacote.voltar(None, {"v": "proton"}, None)
+    assert at.anteriores_a_mostrar(_so_o_proton())["proton"]["anterior"] == "11-7"
+    html = tela.html_das_anteriores(at.anteriores_a_mostrar(_so_o_proton()), ["proton"])
+    assert pp.NAO_VOLTOU_DO_CACHE not in html and "Voltar a 11-7" in html
+
+    pp._gravar_registro(cache, {**pp._ler_registro(cache), "marcadas_pelo_autor": [NOVA]})
+    with capture_logs() as registro_da_fila, pytest.raises(at.EtapaFalhouError) as erro:
+        pa._instalar_o_proton(at.Passo(), {})
+    linha = tela._linha_do_andamento({"id": "proton", "nome": "GE-Proton", "selo": at.FALHOU,
+                                      "motivo": str(erro.value), "de": "11-12"})
+    assert pp.NAO_VOLTOU_DO_CACHE not in linha, linha
+    assert sorted(p.name for p in compat.iterdir()) == [NOVA]
+    for eventos in (registro, registro_da_fila):
+        assert [e.get("versao") for e in eventos
+                if e["event"] == "proton_nao_voltou_do_cache"] == [VELHA], eventos
+
+
 def test_o_endereco_de_cada_versao_baixada_fica_no_registro(steam: dict[str, Any]) -> None:
     cache = steam["cache"]
     _subir_a_nova(steam)

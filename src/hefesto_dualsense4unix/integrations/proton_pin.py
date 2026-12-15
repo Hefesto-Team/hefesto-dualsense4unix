@@ -72,6 +72,11 @@ except ImportError:  # pragma: no cover
     sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
     from hefesto_dualsense4unix.utils.saida_do_diario import escreve_no_diario
 
+try:
+    from ..utils.logging_config import get_logger
+except ImportError:  # pragma: no cover
+    from hefesto_dualsense4unix.utils.logging_config import get_logger
+
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
         FixadoNoLancador,
@@ -79,7 +84,13 @@ if TYPE_CHECKING:
         LancadorDaModificacao,
     )
 
+logger = get_logger(__name__)
+
 MANIFEST_BASENAME = ".hefesto-proton-pin.json"
+
+MARCADA_PELO_AUTOR = "marcada pelo autor"
+
+NAO_VOLTOU_DO_CACHE = "não voltou do cache"
 
 LOCK_STATE_BASENAME = "proton-pin-lock.json"
 
@@ -2406,7 +2417,7 @@ def instalar_a_ultima_do_cache(
     if nome == str(registro.get("segurada", "")):
         return Atualizacao("segurada", nome)
     if nome in marcadas_no_registro(registro):
-        return Atualizacao("marcada", nome, "marcada pelo autor")
+        return Atualizacao("marcada", nome, MARCADA_PELO_AUTOR)
     reprovada = reprovada_no_registro(registro)
     if reprovada:
         return Atualizacao("reprovou", nome, reprovada)
@@ -2508,7 +2519,8 @@ def _voltar_para(velha: str, sha: str, url: str, *, compat: Path, cache: Path,
             ensure_pinned_proton({"name": velha, "url": url, "sha256": sha}, compat_dir=compat,
                                  cache_dir=cache, downloader=baixar_a_release if url else None)
             if not pinned_proton_installed(velha, compat):
-                return f"{velha} não voltou do cache"
+                logger.warning("proton_nao_voltou_do_cache", versao=velha, pela_rede=bool(url))
+                return f"{velha} {NAO_VOLTOU_DO_CACHE}"
             extraida = True
         falta = qp.reprovada_pela_rodada(velha, qp.recibo_do_repositorio()) or "; ".join(
             qp.ficha(compat / velha).faltas)
@@ -2559,7 +2571,7 @@ def sair_da_marcada(conf: dict[str, str], *, compat_dir: Path, cache_dir: Path) 
     motivo = _voltar_para(*alvo, compat=compat_dir, cache=cache_dir, conf=conf)
     if motivo:
         return Atualizacao("marcada", vale,
-                           f"marcada pelo autor; a volta a {velha} espera: {motivo}")
+                           f"{MARCADA_PELO_AUTOR}; a volta a {velha} espera: {motivo}")
     return Atualizacao("voltou", velha, f"{vale} marcada pelo autor")
 
 

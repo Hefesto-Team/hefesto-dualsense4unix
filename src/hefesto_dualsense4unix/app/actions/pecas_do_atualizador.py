@@ -596,8 +596,10 @@ def _instalar_o_proton(passo: Passo, _dados_: dict[str, Any]) -> None:
         if barra:
             raise _esperar_a_steam(barra)
         if saida.estado != "em_dia":
+            detalhe = (pp.MARCADA_PELO_AUTOR if saida.detalhe.endswith(pp.NAO_VOLTOU_DO_CACHE)
+                       else saida.detalhe)
             feito = pp.Atualizacao("instalada" if saida.estado == "voltou" else saida.estado,
-                                   saida.versao, saida.detalhe)
+                                   saida.versao, detalhe)
     if feito.estado == "espera_a_steam":
         raise EsperaError(feito.detalhe or feito.estado, _steam_livre)
     if feito.estado not in ("instalada", "em_dia"):
