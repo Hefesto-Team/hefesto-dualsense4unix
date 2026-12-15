@@ -198,7 +198,7 @@ def tabela(nos: list[NoDoControle]) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
+    ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--observar", type=float, default=0.0, help="segundos relendo a lista a cada 2 s")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
