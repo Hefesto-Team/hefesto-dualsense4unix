@@ -1237,7 +1237,6 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-faixa i{display:block;position:relative;background:var(--vazio);
                      border-radius:1px}
   .radio .ar-faixa i.b{background:var(--cor)}
-  .radio .ar-faixa i.v{background:var(--cor);opacity:.6}
   .radio .ar-faixa u{position:absolute;left:0;right:0;bottom:0;height:4px;
                      background:var(--m);text-decoration:none}
   .radio .ar-faixa i.n{background:repeating-linear-gradient(135deg,var(--cor) 0 1px,
@@ -1562,8 +1561,6 @@ CSS_DAS_ONDAS_DE_FORA = """
   .radio .onda-detalhe .v{font-family:var(--font-dado);font-size:11.5px;text-align:right}
   .radio .od-quedas{margin:0;font-size:12px;color:var(--orange)}
   .radio .od-banda{margin:0;font-size:12px;color:var(--fg)}
-  .radio .od-banda.vizinha{display:flex;align-items:center}
-  .radio .od-banda.vizinha::before{content:"";display:inline-block;width:10px;height:8px;margin-right:6px;border-radius:1px;background:var(--cor);opacity:.6}
   .radio .leva > .onda-detalhe{left:auto;right:0}
   .radio .od-medir{align-self:flex-start;height:26px;font-size:12px;display:inline-flex;gap:6px;
                    align-items:center}

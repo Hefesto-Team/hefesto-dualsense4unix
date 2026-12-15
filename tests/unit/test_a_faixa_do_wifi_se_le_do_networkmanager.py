@@ -147,27 +147,3 @@ def test_nunca_varre_e_nunca_le_o_ssid_nem_o_endereco(tmp_path: Path) -> None:
 
 def test_sob_a_suite_o_barramento_de_verdade_nao_abre() -> None:
     assert fw.ler_as_redes() is None
-
-
-def test_na_rede_de_5_ghz_as_vizinhas_de_2_4_ghz_saem_com_a_rede(tmp_path: Path) -> None:
-    raiz_net, _ = _sys_de_mentira(tmp_path)
-    barramento = _um_wifi(INTERFACE_PCI, 5180, 80)
-    barramento.dispositivos["/dev/0"][fw.INTERFACE_SEM_FIO]["AccessPoints"] = [
-        "/ponto", "/v1", "/v2", "/v3", "/v4"]
-    barramento.dispositivos.update({
-        "/v1": {fw.INTERFACE_DO_PONTO: {"Frequency": 2437}},
-        "/v2": {fw.INTERFACE_DO_PONTO: {"Frequency": 2412, "Bandwidth": 20}},
-        "/v3": {fw.INTERFACE_DO_PONTO: {"Frequency": 5500, "Bandwidth": 80}},
-        "/v4": {fw.INTERFACE_DO_PONTO: {"Frequency": 2437}},
-    })
-    redes = fw.ler_as_redes(barramento, raiz_net=raiz_net)
-    assert redes is not None
-    assert redes[0].frequencia_mhz == 5180
-    assert redes[0].vizinhas == ((2412, 20), (2437, None))
-    assert "RequestScan" not in barramento.metodos
-
-
-def test_sem_a_lista_de_pontos_a_rede_sai_sem_vizinhas(tmp_path: Path) -> None:
-    raiz_net, _ = _sys_de_mentira(tmp_path)
-    redes = fw.ler_as_redes(_um_wifi(INTERFACE_PCI, 5180, 80), raiz_net=raiz_net)
-    assert redes is not None and redes[0].vizinhas == ()
