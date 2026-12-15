@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import ast
 import contextlib
 import os
 import struct
 from collections.abc import Iterator
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -11,6 +13,7 @@ import pytest
 
 from hefesto_dualsense4unix.core.ds_output_report import BT_INPUT_CRC_SEED, bt_crc32
 from hefesto_dualsense4unix.core.physical_report_reader import (
+    BUTTONS2_OFFSET,
     CONTADOR_DE_REPORT_OFFSET,
     INPUT_REPORT_BT_SIZE,
     MOTION_WINDOW_LEN,
@@ -34,7 +37,9 @@ class _Relogio:
         return self.agora
 
 
-def _report(transporte: str, contador: int, giro_e_acel: bytes, carimbo: int) -> bytes:
+def _report(
+    transporte: str, contador: int, giro_e_acel: bytes, carimbo: int, clique: bool = False
+) -> bytes:
     janela = bytearray(MOTION_WINDOW_LEN)
     janela[0:12] = giro_e_acel
     janela[12:16] = carimbo.to_bytes(4, "little")
@@ -49,6 +54,7 @@ def _report(transporte: str, contador: int, giro_e_acel: bytes, carimbo: int) ->
     inicio = base + CONTADOR_DE_REPORT_OFFSET
     cru[inicio : inicio + 4] = contador.to_bytes(4, "little")
     cru[base + 15 : base + 15 + MOTION_WINDOW_LEN] = janela
+    cru[base + BUTTONS2_OFFSET] = 0x02 if clique else 0
     if transporte != "cabo":
         cru[-4:] = bt_crc32(cru[:-4], seed=BT_INPUT_CRC_SEED).to_bytes(4, "little")
     return bytes(cru)
@@ -70,13 +76,19 @@ class _Fio:
         self.pad._fd = self._escrita
         self.pad.set_motion_streaming(True)
         self.pad._game_open = True
-        self.leitor = PhysicalReportReader(lambda: None, self.pad, time_fn=self.relogio)
+        self.jogo = True
+        self.leitor = PhysicalReportReader(
+            lambda: None, self.pad, time_fn=self.relogio, jogo_aberto=lambda: self.jogo
+        )
 
     def chega(self, report: bytes) -> None:
         self.relogio.agora += 0.004
         self.leitor._processar(report, self.relogio.agora)
 
     def o_jogo_leu(self) -> list[bytes]:
+        return [r for r in self.tudo_que_o_jogo_leu() if any(r[_CARIMBO])]
+
+    def tudo_que_o_jogo_leu(self) -> list[bytes]:
         lidos: list[bytes] = []
         with contextlib.suppress(BlockingIOError):
             pedaco = os.read(self._leitura, 65536)
@@ -86,7 +98,7 @@ class _Fio:
                 assert tipo == uhid.UHID_INPUT2
                 lidos.append(pedaco[i + 6 : i + 6 + tamanho])
                 i += 6 + tamanho
-        return [r for r in lidos if any(r[_CARIMBO])]
+        return lidos
 
     def fechar(self) -> None:
         self.pad._fd = None
@@ -129,6 +141,66 @@ def test_o_giro_e_o_acelerometro_do_fisico_chegam_ao_jogo_e_andam(
     lidos = fio.o_jogo_leu()
     assert [r[_GIRO_E_ACELEROMETRO] for r in lidos] == [_GIRO_A, _GIRO_B]
     assert _GIRO_A != _GIRO_B
+
+
+def _o_giro_chegou(lidos: list[bytes]) -> bool:
+    return any(r[_GIRO_E_ACELEROMETRO] in (_GIRO_A, _GIRO_B) for r in lidos)
+
+
+@pytest.mark.parametrize("jogador", [1, 2, 3, 4])
+@pytest.mark.parametrize("transporte", ["cabo", "radio"])
+def test_sem_jogo_aberto_o_movimento_nao_vai_ao_pad_e_os_botoes_vao(
+    abrir: type[_Fio], transporte: str, jogador: int,
+) -> None:
+    fio = abrir(_PRODUTOS["dualsense"], jogador=jogador)
+    fio.jogo = False
+    for n in range(1, 201):
+        fio.chega(_report(transporte, n, _GIRO_A if n % 2 else _GIRO_B, 4000 + n * 1250))
+    assert not _o_giro_chegou(fio.tudo_que_o_jogo_leu())
+    assert fio.pad.motion_forward_count == 0
+    assert fio.pad.motion_streaming is False
+    fio.pad.forward_buttons(frozenset({"cross"}))
+    fio.chega(_report(transporte, 201, _GIRO_A, 300000, clique=True))
+    lidos = fio.tudo_que_o_jogo_leu()
+    assert any(r[1 + 7] & 0x20 for r in lidos)
+    assert any(r[1 + BUTTONS2_OFFSET] & 0x02 for r in lidos)
+    assert not _o_giro_chegou(lidos)
+
+
+@pytest.mark.parametrize("transporte", ["cabo", "radio"])
+def test_o_repasse_do_movimento_vira_com_o_jogo_no_primeiro_relato(
+    abrir: type[_Fio], transporte: str,
+) -> None:
+    fio = abrir(_PRODUTOS["dualsense"])
+    fio.jogo = False
+    fio.chega(_report(transporte, 1, _GIRO_A, 4000))
+    fio.chega(_report(transporte, 2, _GIRO_B, 5250))
+    assert not _o_giro_chegou(fio.tudo_que_o_jogo_leu())
+    fio.jogo = True
+    fio.chega(_report(transporte, 3, _GIRO_A, 6500))
+    assert [r[_GIRO_E_ACELEROMETRO] for r in fio.o_jogo_leu()] == [_GIRO_A]
+    fio.chega(_report(transporte, 4, _GIRO_B, 7750))
+    assert [r[_GIRO_E_ACELEROMETRO] for r in fio.o_jogo_leu()] == [_GIRO_B]
+    fio.jogo = False
+    fio.chega(_report(transporte, 5, _GIRO_A, 9000))
+    fio.chega(_report(transporte, 6, _GIRO_B, 10250))
+    assert not _o_giro_chegou(fio.tudo_que_o_jogo_leu())
+    assert fio.pad.motion_streaming is False
+
+
+def test_todo_leitor_do_servico_pergunta_o_jogo_ao_sinal_de_jogo() -> None:
+    raiz = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
+    achados: dict[str, str] = {}
+    for arquivo in sorted(raiz.rglob("*.py")):
+        for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8"))):
+            if not (isinstance(no, ast.Call) and getattr(no.func, "id", getattr(no.func, "attr", "")) == "PhysicalReportReader"):
+                continue
+            jogo = next((k.value for k in no.keywords if k.arg == "jogo_aberto"), None)
+            corpo = jogo.body if isinstance(jogo, ast.Lambda) else None
+            chama = corpo.func.id if isinstance(corpo, ast.Call) and isinstance(corpo.func, ast.Name) else ""
+            achados[f"{arquivo.relative_to(raiz)}:{no.lineno}"] = chama
+    assert len(achados) >= 2
+    assert {lugar: chama for lugar, chama in achados.items() if chama != "_autoridade_do_jogo"} == {}
 
 
 def _blueprint() -> dict[str, Any]:

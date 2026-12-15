@@ -1105,7 +1105,10 @@ def start_motion_reader(daemon: DaemonProtocol, device: Any) -> None:
         return path if isinstance(path, str) else None
 
     reader = PhysicalReportReader(
-        path_provider=_primary_hidraw, vpad=device, opener=make_broker_opener(daemon)
+        path_provider=_primary_hidraw,
+        vpad=device,
+        opener=make_broker_opener(daemon),
+        jogo_aberto=lambda: _autoridade_do_jogo(daemon),
     )
     if not reader.start():  # pragma: no cover
         return
