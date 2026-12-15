@@ -12,7 +12,11 @@ from hefesto_dualsense4unix.core import banco_do_udev
 from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 from hefesto_dualsense4unix.core.demora_do_aperto import DEMORAS, chave_do_leitor
 from hefesto_dualsense4unix.core.numeros_da_sony import PIDS_DUALSENSE, VENDOR_SONY
-from hefesto_dualsense4unix.utils.espera import prontos_ou_acordado, prontos_para_ler
+from hefesto_dualsense4unix.utils.espera import (
+    caido_ou_acordado,
+    prontos_ou_acordado,
+    prontos_para_ler,
+)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -752,50 +756,41 @@ class _EvdevReconnectLoop:
 
     def _wait_ready(self, dev: Any) -> list[Any]:
         if self._no_tique:
-            return prontos_para_ler([self._wake_r], self._SELECT_TIMEOUT_S)
+            return caido_ou_acordado(dev.fd, self._wake_r, self._SELECT_TIMEOUT_S)
         return prontos_ou_acordado(dev.fd, self._wake_r, self._SELECT_TIMEOUT_S)
 
     def ler_no_tique(self, ligado: bool) -> None:
         if self._no_tique == ligado:
             return
-        if not ligado:
-            self.beber()
-        self._no_tique = ligado
-        self._wake()
-
-    def beber(self) -> None:
-        if not self._no_tique or self._active_dev is None:
-            return
         try:
-            from evdev import ecodes
-        except ImportError:  # pragma: no cover
-            return
-        try:
-            while self._beber_um_lote(None, ecodes):
-                pass
-        except BlockingIOError:
-            return
-        except OSError as exc:
-            self.request_reopen(reason=f"tique:{type(exc).__name__}")
+            if not ligado:
+                self._no_kernel(self._voltar_ao_vivo)
+        finally:
+            self._no_tique = ligado
+            self._wake()
 
-    def _beber_um_lote(self, dev: Any, ecodes: Any) -> bool:
+    def foto_do_kernel(self) -> None:
+        if self._no_tique:
+            self._no_kernel(self._copiar_do_kernel)
+
+    def _no_kernel(self, gesto: Any) -> None:
         with getattr(self, "_leitura_lock", contextlib.nullcontext()):
+            dev = self._active_dev
             if dev is None:
-                dev = self._active_dev
-                if dev is None:
-                    return False
-            lidos = 0
-            for event in dev.read():
-                lidos += 1
-                if self._stop_flag.is_set():
-                    return False
-                if self._fora_do_quadro(event, dev, ecodes):
-                    continue
-                self._handle_event(event, ecodes)
-                if self._relido:
-                    self._relido = False
-                    break
-        return lidos > 0
+                return
+            try:
+                gesto(dev)
+            except OSError as exc:
+                self.request_reopen(reason=f"tique:{type(exc).__name__}")
+
+    def _copiar_do_kernel(self, dev: Any) -> None:
+        ...
+
+    def _voltar_ao_vivo(self, dev: Any) -> None:
+        with contextlib.suppress(BlockingIOError):
+            while os.read(dev.fd, 4096):
+                pass
+        self._copiar_do_kernel(dev)
 
     def _find_device(self) -> Path | None:  # pragma: no cover
         raise NotImplementedError
@@ -961,7 +956,7 @@ class _EvdevReconnectLoop:
             if self._wake_r in ready:
                 self._drain_wake()
                 continue
-            if self._no_tique:
+            if self._no_tique and not ready:
                 silencio = 0.0
                 discordancias = 0
                 continue
@@ -988,10 +983,15 @@ class _EvdevReconnectLoop:
                 return "mudo"
             silencio = 0.0
             discordancias = 0
-            with contextlib.suppress(BlockingIOError):
-                self._beber_um_lote(dev, ecodes)
-            if self._stop_flag.is_set():
-                return "stop"
+            for event in dev.read():
+                if self._stop_flag.is_set():
+                    return "stop"
+                if self._fora_do_quadro(event, dev, ecodes):
+                    continue
+                self._handle_event(event, ecodes)
+                if self._relido:
+                    self._relido = False
+                    break
 
     def _run(self) -> None:
         try:
@@ -1780,6 +1780,10 @@ class AmostraDoMovimento:
     epoca: int = 0
 
 
+_EIXOS_DO_GIRO: tuple[tuple[str, str], ...] = (("x", "ABS_RX"), ("y", "ABS_RY"), ("z", "ABS_RZ"))
+_EIXOS_DA_ACELERACAO: tuple[tuple[str, str], ...] = (("x", "ABS_X"), ("y", "ABS_Y"), ("z", "ABS_Z"))
+
+
 class MotionSensorReader(_EvdevReconnectLoop):
     _THREAD_NAME: ClassVar[str] = "hefesto-motion-sensors"
 
@@ -1952,8 +1956,8 @@ class MotionSensorReader(_EvdevReconnectLoop):
         except ImportError:  # pragma: no cover
             return
         for destino, eixos in (
-            (resolucoes, (("x", "ABS_RX"), ("y", "ABS_RY"), ("z", "ABS_RZ"))),
-            (resolucoes_accel, (("x", "ABS_X"), ("y", "ABS_Y"), ("z", "ABS_Z"))),
+            (resolucoes, _EIXOS_DO_GIRO),
+            (resolucoes_accel, _EIXOS_DA_ACELERACAO),
         ):
             for eixo, nome in eixos:
                 code = getattr(ecodes, nome, None)
@@ -1965,6 +1969,35 @@ class MotionSensorReader(_EvdevReconnectLoop):
         with self._lock:
             self._resolucoes = resolucoes
             self._resolucoes_accel = resolucoes_accel
+
+    def _copiar_do_kernel(self, dev: Any) -> None:
+        from evdev import ecodes
+
+        def no_kernel(nome: str) -> int:
+            return int(dev.absinfo(getattr(ecodes, nome)).value)
+
+        giro = {eixo: no_kernel(nome) for eixo, nome in _EIXOS_DO_GIRO}
+        accel = {eixo: no_kernel(nome) for eixo, nome in _EIXOS_DA_ACELERACAO}
+        with self._lock:
+            self._eixos = {
+                eixo: graus_por_segundo(valor, self._resolucoes.get(eixo, 0))
+                for eixo, valor in giro.items()
+            }
+            self._accel = {
+                eixo: g_por_unidade(valor, self._resolucoes_accel.get(eixo, 0))
+                for eixo, valor in accel.items()
+            }
+
+    def _voltar_ao_vivo(self, dev: Any) -> None:
+        super()._voltar_ao_vivo(dev)
+        with self._lock:
+            self._epoca += 1
+            self._carimbo_us = None
+            self._carimbo_bruto = None
+            self._ultimo_syn = None
+            self._angulo = {"x": 0.0, "y": 0.0, "z": 0.0}
+            self._tempo_do_angulo = 0.0
+        self._zerar_a_taxa(aberto=True)
 
     def _reset_on_disconnect(self) -> None:
         with self._lock:
@@ -1996,7 +2029,7 @@ class MotionSensorReader(_EvdevReconnectLoop):
             return
         if event.type != ecodes.EV_ABS:
             return
-        for eixo, nome in (("x", "ABS_RX"), ("y", "ABS_RY"), ("z", "ABS_RZ")):
+        for eixo, nome in _EIXOS_DO_GIRO:
             code = getattr(ecodes, nome, None)
             if code is not None and code == event.code:
                 with self._lock:
@@ -2004,7 +2037,7 @@ class MotionSensorReader(_EvdevReconnectLoop):
                         int(event.value), self._resolucoes.get(eixo, 0)
                     )
                 return
-        for eixo, nome in (("x", "ABS_X"), ("y", "ABS_Y"), ("z", "ABS_Z")):
+        for eixo, nome in _EIXOS_DA_ACELERACAO:
             code = getattr(ecodes, nome, None)
             if code is not None and code == event.code:
                 with self._lock:
