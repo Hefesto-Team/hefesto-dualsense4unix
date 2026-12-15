@@ -6,6 +6,7 @@ import re
 import shutil
 import stat
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -306,6 +307,7 @@ exec "$@"
         "HEFESTO_BT_LIB": str(tmp / "bt"),
         "HEFESTO_LE_MARCAS": str(tmp / "marcas"),
         "HEFESTO_LE_APRENDIDOS": str(tmp / "aprendidos.tsv"),
+        "HEFESTO_LE_SAIDAS": str(tmp / "saidas.tsv"),
         "HEFESTO_BT_LOG_DEST": str(tmp / "diario"),
     }
 
@@ -532,8 +534,29 @@ def test_a_regra_do_udev_concilia_o_le_quando_um_controle_entra_ou_sai_pelo_radi
 
 
 TRAVOU = "Bluetooth: hci0: command 0x2041 tx timeout"
-FALHOU = "Bluetooth: hci0: Opcode 0x2041 failed: -110"
-SAIU_DO_USB = "usb 1-4: USB disconnect, device number 5"
+SEM_CODIGO = "Bluetooth: hci0: command tx timeout"
+SAIU_DO_USB = "usb 1-4: USB disconnect, device number 26"
+VOLTOU_AO_USB = "usb 1-4: new full-speed USB device number 27 using xhci_hcd"
+ACHOU_NO_USB = "usb 1-4: New USB device found, idVendor=33fa, idProduct=0010"
+DIARIO_DAS_0918 = ((0.0, TRAVOU), (2.0, SAIU_DO_USB), (2.4, VOLTOU_AO_USB), (2.9, ACHOU_NO_USB))
+DIARIO_DAS_1123 = ((0.0, SEM_CODIGO), (2.0, SAIU_DO_USB), (2.4, VOLTOU_AO_USB), (2.9, ACHOU_NO_USB))
+DIARIO_DAS_1221 = ((2.0, SAIU_DO_USB), (2.3, VOLTOU_AO_USB), (3.0, ACHOU_NO_USB))
+
+
+def _hidp(porta: str = "1-4") -> str:
+    return (f"/devices/pci0000:00/0000:00:14.0/usb1/{porta}/{porta}:1.0/bluetooth/hci0/hci0:3585/"
+            "0005:054C:0CE6.0007")
+
+
+def _no_kernel(tmp: Path, diario: tuple[tuple[float | None, str], ...]) -> None:
+    base = time.time() - 15
+    (tmp / "kernel").write_text("".join(
+        f"{texto}\n" if quando is None else f"{base + quando:.6f} maquina kernel: {texto}\n"
+        for quando, texto in diario), encoding="utf-8")
+
+
+def _controle_saiu(tmp: Path, ambiente: dict[str, str], porta: str = "1-4", mac: str = CONTROLE_1) -> None:
+    _borda(tmp, {**ambiente, "DEVPATH": _hidp(porta)}, "--so-le", "remove", mac)
 
 
 def _aprendidos(tmp: Path) -> list[str]:
@@ -544,50 +567,75 @@ def _aprendidos(tmp: Path) -> list[str]:
             for linha in arquivo.read_text(encoding="utf-8").splitlines()]
 
 
-SEM_CODIGO = "Bluetooth: hci0: command tx timeout"
-APRENDI = "aprendi: o adaptador USB 0bda:8771 (hci0)"
-SEM_A_SAIDA = "não aprendi, o timeout da busca LE veio sem a saída do USB da porta 1-4 depois dele"
+APRENDI = "aprendi: o adaptador USB 33fa:0010 (hci0)"
+SOZINHO = "aprendi: o adaptador USB 33fa:0010 (hci0) se reiniciou sozinho na porta 1-4 em {} s com um controle clássico nele, {}"
+SEM_CONTROLE = "não aprendi, a porta 1-4 se reiniciou sozinha em 0.3 s sem controle clássico no adaptador"
 
 
 @pytest.mark.parametrize(
-    ("kernel", "decisao"),
+    ("kernel", "saiu", "decisao"),
     [
-        ([TRAVOU, FALHOU, "usb 1-3: new full-speed USB device", SAIU_DO_USB], APRENDI),
-        (["Bluetooth: hci0: Opcode 0x200C failed: -110", SAIU_DO_USB], APRENDI),
-        ([SEM_CODIGO, "usb 1-4: USB disconnect, device number 25",
-          "usb 1-4: New USB device found, idVendor=33fa, idProduct=0010"], APRENDI),
-        (["Bluetooth: hci1: command 0x2041 tx timeout", SAIU_DO_USB], "não aprendi, o timeout foi de outro hci"),
-        ([TRAVOU, "usb 1-4.2: USB disconnect, device number 7"], SEM_A_SAIDA),
-        ([SAIU_DO_USB, TRAVOU], SEM_A_SAIDA),
-        (["Bluetooth: hci0: command 0x0c1a tx timeout", SAIU_DO_USB],
-         "não aprendi, o timeout foi de outro comando, não da busca LE"),
-        ([], "não aprendi, sem timeout de comando nos últimos 60 s"),
+        (DIARIO_DAS_0918, ("1-4", CONTROLE_1), SOZINHO.format("0.4", "depois do timeout da busca LE")),
+        (DIARIO_DAS_1123, ("1-4", CONTROLE_1), SOZINHO.format("0.4", "depois do timeout da busca LE")),
+        (DIARIO_DAS_1221, ("1-4", CONTROLE_1), SOZINHO.format("0.3", "sem timeout de comando no diário")),
+        (((0.0, "Bluetooth: hci0: Opcode 0x200C failed: -110"), (2.0, SAIU_DO_USB), (2.5, VOLTOU_AO_USB)),
+         ("1-4", CONTROLE_1), SOZINHO.format("0.5", "depois do timeout da busca LE")),
+        (((0.0, "Bluetooth: hci1: command 0x2041 tx timeout"), *DIARIO_DAS_1221), ("1-4", CONTROLE_1),
+         SOZINHO.format("0.3", "sem timeout de comando no diário")),
+        (DIARIO_DAS_1221, None, SEM_CONTROLE),
+        (DIARIO_DAS_1221, ("1-5", CONTROLE_1), SEM_CONTROLE),
+        (DIARIO_DAS_1221, ("1-4", CLONE), SEM_CONTROLE),
+        (((0.0, SAIU_DO_USB), (10.0, VOLTOU_AO_USB)), ("1-4", CONTROLE_1),
+         "não aprendi, a porta 1-4 saiu do USB e voltou em 10.0 s: foi tirada e posta, não se reiniciou sozinha"),
+        (((0.0, "Bluetooth: hci0: command 0x0c1a tx timeout"), (2.0, SAIU_DO_USB), (2.4, VOLTOU_AO_USB)),
+         ("1-4", CONTROLE_1), "não aprendi, o timeout foi de outro comando, não da busca LE"),
+        (((0.0, TRAVOU), (2.0, "usb 1-4.2: USB disconnect, device number 7"),
+          (2.4, "usb 1-4.2: new full-speed USB device number 8 using xhci_hcd")), ("1-4", CONTROLE_1),
+         "não aprendi, a porta 1-4 não saiu do USB nos últimos 60 s"),
+        (((None, SAIU_DO_USB), (None, VOLTOU_AO_USB)), ("1-4", CONTROLE_1),
+         "não aprendi, o diário do kernel veio sem a hora"),
+        ((), ("1-4", CONTROLE_1), "não aprendi, a porta 1-4 não saiu do USB nos últimos 60 s"),
     ],
-    ids=["no-hci-certo", "outro-opcode-da-busca", "sem-codigo", "outro-hci", "outra-porta", "saiu-antes",
-         "outro-comando", "sem-sintoma"],
+    ids=["diario-das-0918", "diario-das-1123", "diario-das-1221", "outro-opcode-da-busca", "timeout-de-outro-hci",
+         "sem-controle", "controle-de-outra-porta", "saiu-o-que-nao-e-controle", "tirado-com-a-mao",
+         "outro-comando", "outra-porta", "sem-hora", "sem-sintoma"],
 )
-def test_o_adaptador_que_trava_na_busca_le_e_sai_do_usb_se_aprende_pelo_sintoma(
-    tmp_path: Path, kernel: list[str], decisao: str
+def test_o_adaptador_que_se_reinicia_sozinho_com_um_controle_nele_se_aprende(
+    tmp_path: Path, kernel: tuple[tuple[float | None, str], ...], saiu: tuple[str, str] | None, decisao: str
 ) -> None:
-    aprende = decisao == APRENDI
-    ambiente = _radio_le(tmp_path, usb=REALTEK, con=[CONTROLE_NO_RADIO])
+    aprende = decisao.startswith(APRENDI)
+    ambiente = _radio_le(tmp_path, usb=BARROT, con=[CONTROLE_NO_RADIO])
     tmp_path.chmod(0o755)
-    (tmp_path / "kernel").write_text("".join(f"{linha}\n" for linha in kernel), encoding="utf-8")
+    (tmp_path / "aprendidos.tsv").write_text("33fa:0010\tdesaprendido em 2026-12-15\n", encoding="utf-8")
+    if saiu is not None:
+        _controle_saiu(tmp_path, ambiente, *saiu)
+    _no_kernel(tmp_path, kernel)
     _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
-    assert _aprendidos(tmp_path) == (["0bda:8771 aprendido"] if aprende else [])
+    assert _aprendidos(tmp_path) == (["33fa:0010 aprendido"] if aprende else ["33fa:0010 desaprendido"])
     assert stat.S_IMODE(tmp_path.stat().st_mode) == 0o755
     if aprende:
         assert stat.S_IMODE((tmp_path / "aprendidos.tsv").stat().st_mode) == 0o644
     _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
     assert _pedidos(tmp_path) == (["hci0 le off"] if aprende else [])
-    _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
-    assert _aprendidos(tmp_path) == (["0bda:8771 aprendido"] if aprende else [])
     decisoes = [linha.split(": ", 1)[1] for linha in (tmp_path / "diario").read_text(encoding="utf-8").splitlines()
                 if APRENDI in linha or "nasceu hci0" in linha]
-    depois = ("nasceu hci0 (USB 0bda:8771): já está na lista dos que travam na busca LE" if aprende
-              else f"nasceu hci0 (USB 0bda:8771, porta 1-4): {decisao}")
-    assert len(decisoes) == 2
-    assert decisao in decisoes[0] and decisoes[1] == depois
+    assert len(decisoes) == 1
+    assert decisao in decisoes[0], decisoes[0]
+
+
+def test_a_saida_do_controle_tem_prazo_e_some_quando_o_le_se_devolve(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, usb=REALTEK, con=[CONTROLE_NO_RADIO])
+    velha = time.time() - 600
+    (tmp_path / "saidas.tsv").write_text(f"{velha:.6f}\t1-4\n", encoding="utf-8")
+    _no_kernel(tmp_path, DIARIO_DAS_1221)
+    _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
+    assert _aprendidos(tmp_path) == []
+    _controle_saiu(tmp_path, ambiente)
+    linhas = (tmp_path / "saidas.tsv").read_text(encoding="utf-8").splitlines()
+    assert [linha.split("\t")[1] for linha in linhas] == ["1-4"]
+    assert float(linhas[0].split("\t")[0]) > velha
+    _borda(tmp_path, ambiente, "--devolver-le")
+    assert not (tmp_path / "saidas.tsv").exists()
 
 
 @pytest.mark.parametrize(("usb", "id_usb"), [(REALTEK, "0bda:8771"), (BARROT, "33fa:0010")],
@@ -624,7 +672,8 @@ def test_a_semente_chega_a_quem_ja_tem_a_lista_e_o_desaprendido_volta_pelo_sinto
     assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
     _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
     assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
-    (tmp_path / "kernel").write_text(f"{TRAVOU}\n{SAIU_DO_USB}\n", encoding="utf-8")
+    _controle_saiu(tmp_path, ambiente)
+    _no_kernel(tmp_path, DIARIO_DAS_0918)
     _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
     assert _aprendidos(tmp_path) == ["0bda:8771 desaprendido", "33fa:0010 aprendido"]
     assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on", "hci0 le off"]
@@ -632,7 +681,12 @@ def test_a_semente_chega_a_quem_ja_tem_a_lista_e_o_desaprendido_volta_pelo_sinto
 
 def test_a_regra_do_udev_olha_o_sintoma_quando_o_adaptador_nasce(tmp_path: Path) -> None:
     ambiente = _radio_le(tmp_path, usb=REALTEK, con=[CONTROLE_NO_RADIO])
-    (tmp_path / "kernel").write_text(f"{TRAVOU}\n{SAIU_DO_USB}\n", encoding="utf-8")
+    saiu = {"ACTION": "remove", "SUBSYSTEM": "hid", "ENV{ACTION}": "remove",
+            "ENV{HID_ID}": "0005:0000054C:00000CE6", "ENV{HID_UNIQ}": CONTROLE_1}
+    comando = _a_regra_roda(saiu)
+    assert comando is not None
+    subprocess.run(comando, env={**ambiente, "DEVPATH": _hidp()}, check=True, timeout=30)
+    _no_kernel(tmp_path, DIARIO_DAS_1221)
     nasceu = {"ACTION": "add", "SUBSYSTEM": "bluetooth", "ENV{DEVTYPE}": "host", "KERNEL": "hci0"}
     comando = _a_regra_roda(nasceu)
     assert comando is not None and comando[-2:] == ["nasceu", "hci0"]
