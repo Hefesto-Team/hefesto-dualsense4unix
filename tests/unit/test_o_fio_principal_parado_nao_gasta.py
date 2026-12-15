@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import ast
+import inspect
 import os
+import textwrap
+from concurrent.futures import Future
 import threading
 from collections.abc import Iterator
 from types import SimpleNamespace
@@ -10,6 +14,7 @@ import pytest
 
 from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 from hefesto_dualsense4unix.core import backend_pydualsense as bp
+from hefesto_dualsense4unix.core import sysfs_leds
 from hefesto_dualsense4unix.core.led_control import player_slot_color
 from hefesto_dualsense4unix.daemon import ipc_handlers
 from hefesto_dualsense4unix.daemon.subsystems import hotkey
@@ -61,6 +66,32 @@ def test_uma_leitura_da_mesa_monta_a_tabela_de_cores_uma_vez(
     feitas.clear()
     ctl.reassert_resolved_outputs()
     assert len(feitas) <= 2, "repintar as quatro luzes voltou a montar a tabela por controle"
+
+
+def _feito(valor: Any) -> Future[Any]:
+    futuro: Future[Any] = Future()
+    futuro.set_result(valor)
+    return futuro
+
+
+@pytest.mark.parametrize("leitura", [
+    lambda c: c.reassert_resolved_outputs(),
+    lambda c: c.reescrever_lightbar_por_hidraw(),
+    lambda c: c.reafirmar_barra_e_numero([f"aabbcc00000{n}" for n in (1, 2, 3, 4)]),
+    lambda c: c.restaurar_lightbar_do_perfil(),
+], ids=["reassert", "gatilho_da_cor", "vigia_do_sequestro", "aviso_de_modo_devolve"])
+def test_toda_leitura_das_quatro_luzes_monta_a_tabela_uma_vez(
+        monkeypatch: pytest.MonkeyPatch, leitura: Any) -> None:
+    ctl, feitas = _mesa_de_quatro(monkeypatch)
+    ctl._handles = {k: SimpleNamespace(conType="BT") for k in MACS}
+    monkeypatch.setattr(bp, "_barra_e_numero_na_vez", lambda *a, **k: (True, None, None))
+    monkeypatch.setattr(ctl, "_repintar_a_luz_de_um", lambda *a, **k: None)
+    monkeypatch.setattr(ctl, "_repintar_a_luz_de_um_em_futuro",
+                        lambda *a, **k: _feito((True, None, None)))
+    monkeypatch.setattr(ctl, "_write_partial_output", lambda *a, **k: True)
+    leitura(ctl)
+    assert 1 <= len(feitas) <= 2, (
+        f"a leitura das quatro luzes montou a tabela de cores {len(feitas)} vezes")
 
 
 def test_a_tabela_da_vez_morre_no_fim_e_nao_vaza_para_outro_fio(
@@ -151,6 +182,30 @@ def test_o_pad_parado_nao_recodifica_e_o_aperto_chega(
     assert len(enviados) == len(mudancas) + 2, "o pad renascido não reenvia o estado"
 
 
+def test_toda_entrada_do_relato_do_pad_entra_na_comparacao() -> None:
+    def lidos(funcao: Any) -> set[str]:
+        arvore = ast.parse(textwrap.dedent(inspect.getsource(funcao)))
+        return {n.attr for n in ast.walk(arvore)
+                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
+                and n.value.id == "self" and not callable(getattr(UhidDualSense, n.attr, None))}
+
+    arvore = ast.parse(textwrap.dedent(inspect.getsource(UhidDualSense._emit_if_changed)))
+    chave = next(n.value for n in ast.walk(arvore) if isinstance(n, ast.Assign)
+                 and any(isinstance(a, ast.Name) and a.id == "entrada" for a in n.targets))
+    comparados = {n.attr for n in ast.walk(chave) if isinstance(n, ast.Attribute)}
+    faltam = lidos(UhidDualSense._encode_body) - comparados
+    assert not faltam, f"o relato do pad lê {sorted(faltam)} sem que a comparação o veja"
+
+
+def test_norm_mac_guarda_o_endereco_ja_normalizado() -> None:
+    sysfs_leds.norm_mac.cache_clear()
+    for _ in range(60):
+        assert sysfs_leds.norm_mac("AA:BB:CC:00:00:01") == "aabbcc000001"
+    info = sysfs_leds.norm_mac.cache_info()
+    assert info.misses == 1 and info.hits == 59, "o endereço igual foi normalizado de novo"
+    assert sysfs_leds.norm_mac(None) is None and sysfs_leds.norm_mac("") is None
+
+
 def _daemon(gestos: dict[str, Any] | None = None) -> Any:
     return SimpleNamespace(_maquina=mq.MaquinaConfig.model_validate({"gestos": gestos or {}}))
 
@@ -204,8 +259,9 @@ def test_o_gerente_dos_atalhos_nao_refaz_os_combos_a_cada_relato() -> None:
     da_maquina["tabela"] = {"ps_baixo": ("ps", "dpad_down")}
     assert set(mgr._combos_configurados()) == {"prev"}, (
         "a tabela nova da máquina não chegou ao gerente")
-    mgr.config.next_profile = ("ps", "cross")
     da_maquina["tabela"] = {"ps_cima": ("ps", "dpad_up")}
+    assert mgr._combos_configurados() == primeiro
+    mgr.config.next_profile = ("ps", "cross")
     assert mgr._combos_configurados()["next"] == frozenset({"ps", "cross"}), (
         "o combo trocado na configuração ficou velho")
     assert len(lidos) > 60, "o gerente deixou de perguntar à máquina a cada relato"
