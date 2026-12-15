@@ -242,7 +242,7 @@ def test_o_roteiro_do_mapa_recusa_arquivo_de_teste_novo(tmp_path):
     assert rodar().returncode == 0
 
 
-def test_o_mapa_conta_so_o_que_o_git_tem(tmp_path):
+def test_o_mapa_conta_so_o_que_o_git_tem(tmp_path, monkeypatch):
     def git(*args):
         subprocess.run(["git", "-C", str(tmp_path), *args], capture_output=True, check=True)
 
@@ -256,3 +256,8 @@ def test_o_mapa_conta_so_o_que_o_git_tem(tmp_path):
     assert vistos == ["tests/unit/test_sem_add.py", "tests/unit/test_versionado.py"]
     linhas = list(csv.DictReader(MAPA.io.StringIO(MAPA.gerar(tmp_path))))
     assert [linha["arquivo"] for linha in linhas] == vistos
+    monkeypatch.setitem(globals(), "RAIZ", tmp_path)
+    assert _arquivos_de_teste() == vistos and _apoios() == []
+    (tmp_path / "sem-git").mkdir()
+    monkeypatch.setenv("PATH", str(tmp_path / "sem-git"))
+    assert len(MAPA.arquivos_dos_testes(tmp_path)) == 4
