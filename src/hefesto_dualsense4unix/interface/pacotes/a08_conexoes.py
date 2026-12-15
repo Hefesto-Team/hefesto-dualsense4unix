@@ -3390,9 +3390,9 @@ def _molde_do_conectar(cena: dict[str, Any], chips: str = "", achados: str = "")
               else ' data-titulo="Conectar" data-pulso="1"' if resposta.get("pulso") or segurar
               else ' data-titulo="Conectar"')
     return (f'<template class="painel-molde" data-painel="conectar" data-alvo=""{titulo}>'
-            f'<div class="conectar"><div class="escolha-lugar" role="group" '
+            f'<div class="conectar"><div class="botoes-da-procura"><div class="escolha-lugar" role="group" '
             f'aria-label="Em qual adaptador conectar">{chips}</div>'
-            f'<div class="procura">{interruptor_procurar(cena.get("procurando"))}{segurar}</div>'
+            f'<div class="procura">{interruptor_procurar(cena.get("procurando"))}{segurar}</div></div>'
             f'<div class="achados">{achados}</div></div></template>')
 
 

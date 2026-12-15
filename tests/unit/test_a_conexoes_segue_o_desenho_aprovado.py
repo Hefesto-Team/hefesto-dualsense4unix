@@ -374,6 +374,34 @@ def test_com_o_conectar_aberto_so_a_lista_rola_e_o_procurar_fica_ao_lado_do_segu
     assert lido["lado_a_lado"] and lido["no_cabecalho"] == 0, lido
 
 
+OS_QUATRO_BOTOES = r"""(function(){
+  document.getElementById('rd-b-conectar').click();
+  var p = document.getElementById('rd-painel'), caixa = p.querySelector('.conectar').getBoundingClientRect();
+  var bs = Array.prototype.slice.call(p.querySelectorAll('.escolha-lugar .op, .procura .cadeado, .procura .espera'));
+  return JSON.stringify(bs.map(function(b){ var r = b.getBoundingClientRect();
+    return {texto: b.textContent.trim(), topo: r.top, meio: r.top + r.height / 2, esquerda: r.left,
+            direita: r.right, dentro: r.left >= caixa.left - 0.5 && r.right <= caixa.right + 0.5,
+            inteiro: b.scrollWidth <= b.clientWidth + 1}; }));
+})()"""
+
+
+@pytest.mark.parametrize("vista", [VISTA, (950, 809)], ids=["1212", "950"])
+def test_os_quatro_botoes_do_procurar_cabem_numa_linha_so(vista):
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    campos = {k: v for k, v in a08.campos_da_secao(cena_procurando_com_seis(2)).items()
+              if isinstance(v, (str, list))}
+    passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return {OS_QUATRO_BOTOES}; }})()"
+    lido = _no_webkit(PAGINA, vista, [passo])[0]
+    botoes = json.loads(lido) if isinstance(lido, str) else lido
+    assert len(botoes) == 4, botoes
+    assert max(b["meio"] for b in botoes) - min(b["meio"] for b in botoes) < 4, \
+        "os dois adaptadores, o Procurar e o Segure ficam numa linha só"
+    assert all(b["dentro"] and b["inteiro"] for b in botoes), \
+        "nenhum dos quatro passa da borda do painel nem corta o texto"
+    assert [b["esquerda"] for b in botoes] == sorted(b["esquerda"] for b in botoes), botoes
+
+
 def _a_linha_do_wifi(vizinhas: list[dict]) -> str:
     cena = cena_procurando_com_seis(1)
     cena["wifi"] = [{"no": "", "mhz": 5180, "largura": 80, "chave": "pci:0000:03:00.0",
