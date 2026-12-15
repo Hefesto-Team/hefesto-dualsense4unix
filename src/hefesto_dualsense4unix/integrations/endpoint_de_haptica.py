@@ -74,6 +74,8 @@ MAX_NOME = 127
 
 PRIORIDADE_DA_SESSAO = 0
 
+CHAVE_DA_VEZ = "api.alsa.card"
+
 PRIORIDADE_DO_RELOGIO = 3000
 
 VOLUME_DOS_MOTORES = "100%"
@@ -113,36 +115,24 @@ def a_porta_e_dele(uniq: str, ancora: Ancora) -> bool:
     return bool(ancora.declarado) and pad_usb.interface_do_aparelho(uniq) == ancora.declarado
 
 
-def plano_da_ordem(
-    marcas: Iterable[str],
-    assento: Callable[[str], int | None],
-    no_servidor: Mapping[str, int] | None = None,
-    ao_nascer: Mapping[str, int | None] | None = None,
-) -> tuple[list[str], list[str]]:
-
-    def numero(marca: str) -> int | None:
-        valor = assento(marca)
-        if isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
-            return None
-        return valor
+def na_ordem_dos_assentos(
+    marcas: Iterable[str], assento: Callable[[str], int | None]
+) -> list[str]:
 
     def chave(marca: str) -> tuple[int, int, str]:
-        valor = numero(marca)
-        return (1, 0, marca) if valor is None else (0, valor, marca)
+        valor = assento(marca)
+        if isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
+            return (1, 0, marca)
+        return (0, valor, marca)
 
-    nasceu = dict(ao_nascer or {})
+    return sorted({str(m) for m in marcas}, key=chave)
 
-    def virou(antes: str, depois: str) -> bool:
-        a, b, na, nb = numero(antes), numero(depois), nasceu.get(antes), nasceu.get(depois)
-        if a is None or b is None or na is None or nb is None:
-            return False
-        return a > b and na < nb
 
-    na_ordem = sorted({str(m) for m in marcas}, key=chave)
-    existentes = {m: i for m, i in (no_servidor or {}).items() if m in na_ordem}
-    de_pe = sorted(existentes, key=lambda m: (existentes[m], m))
-    refazer = [m for i, m in enumerate(de_pe) if any(virou(m, o) for o in de_pe[i + 1 :])]
-    return na_ordem, sorted(refazer, key=chave)
+def campo_da_vez(rotulo: str) -> tuple[str, ...]:
+    from hefesto_dualsense4unix.integrations.dualsense_bt_audio import numero_do_rotulo
+
+    numero = numero_do_rotulo(rotulo)
+    return () if numero is None else (f"{CHAVE_DA_VEZ}={numero - 1}",)
 
 
 def nome_da_marca(marca: str) -> str:
@@ -186,7 +176,7 @@ def propriedades_do_endpoint(uniq: str, ancora: Ancora, rotulo: str | None = Non
     rotulo = descricao_da_haptica(uniq) if rotulo is None else rotulo
     campos = (
         *campos_da_identidade(ancora.declarado),
-        *(() if e_sem_porta(ancora) else campos_do_nome()),
+        *(() if e_sem_porta(ancora) else (*campos_do_nome(), *campo_da_vez(rotulo))),
         f"device.description='{rotulo}'",
         f"priority.session={PRIORIDADE_DA_SESSAO}",
         f"priority.driver={PRIORIDADE_DO_RELOGIO}",
@@ -1504,6 +1494,7 @@ class TocadorDoRumble:
 __all__ = [
     "AGULHAS",
     "CANAIS_DO_LADO",
+    "CHAVE_DA_VEZ",
     "FOLGA_DO_TOCADOR_S",
     "FREQUENCIA_DO_FORTE_HZ",
     "FREQUENCIA_DO_FRACO_HZ",
@@ -1530,6 +1521,7 @@ __all__ = [
     "argv_do_tocador",
     "bloco_com_timbre",
     "bloco_da_haptica",
+    "campo_da_vez",
     "canais_do_fluxo",
     "conferir_o_destino_do_tocador",
     "descricao_da_haptica",
@@ -1542,11 +1534,11 @@ __all__ = [
     "marca_do_aparelho",
     "misturar_o_toque",
     "motivo_da_saida",
+    "na_ordem_dos_assentos",
     "nasceu_com_o_relogio",
     "nome_da_marca",
     "nome_do_endpoint",
     "nome_sem_porta",
-    "plano_da_ordem",
     "propriedades_do_endpoint",
     "rotulo_da_haptica",
     "rotulo_do_tocador",

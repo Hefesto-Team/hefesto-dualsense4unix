@@ -359,8 +359,29 @@ def _o_que_caiu_e_nasceu(
     return caidos, {nomes[n] for n in mesa.servidor.cargas if n in nomes}
 
 
+def _o_primeiro_dualsense_do_ge(mesa: _Mesa) -> str:
+    primeiro, vez = "", -1
+    for _indice, no in sorted(mesa.servidor.sinks.items()):
+        props = no["props"]
+        if "Speaker__sink" not in no["nome"] or props.get("device.bus") != "usb":
+            continue
+        if props.get("device.vendor.id") != eh.VID_SONY:
+            continue
+        cartao = int(props.get("alsa.card") or props.get("api.alsa.card") or -1)
+        if not primeiro or (cartao >= 0 and (vez < 0 or cartao < vez)):
+            primeiro, vez = no["nome"], cartao
+    return primeiro
+
+
+def _o_primeiro_e_o_menor_assento(mesa: _Mesa, presentes: list[str]) -> None:
+    menor = min(presentes, key=lambda u: mesa.assentos[u])
+    assert _o_primeiro_dualsense_do_ge(mesa) == eh.nome_do_endpoint(menor), (
+        f"com {presentes} na mesa, o jogo toma outro controle como o primeiro, não o {menor}"
+    )
+
+
 @pytest.mark.parametrize("ordem", list(itertools.permutations((_P1, _P2, _P3, _P4))))
-def test_quem_fica_no_lugar_nao_perde_o_no_quando_outro_entra_ou_sai(
+def test_quem_fica_no_lugar_nao_perde_o_no_e_o_jogo_ve_os_assentos_em_ordem(
     mesa: _Mesa, ordem: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     controles = _a_mesa_de_quatro(mesa, monkeypatch)
@@ -371,18 +392,21 @@ def test_quem_fica_no_lugar_nao_perde_o_no_quando_outro_entra_ou_sai(
         caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
         assert not caidos & ficam, f"a entrada de {uniq} derrubou {caidos & ficam}"
         assert nasceram == {eh.marca_do_aparelho(uniq)}, nasceram
+        _o_primeiro_e_o_menor_assento(mesa, presentes)
     for uniq in ordem:
         ficam = {eh.marca_do_aparelho(u) for u in ordem if u != uniq}
         sem_ele = [u for u in ordem if u != uniq]
         caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, sem_ele)
         assert caidos == {eh.marca_do_aparelho(uniq)} and not nasceram, (caidos, nasceram)
+        _o_primeiro_e_o_menor_assento(mesa, sem_ele)
         caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, list(ordem))
         assert not caidos & ficam, f"a volta de {uniq} derrubou {caidos & ficam}"
         assert nasceram == {eh.marca_do_aparelho(uniq)}, nasceram
+        _o_primeiro_e_o_menor_assento(mesa, list(ordem))
     assert mesa.servidor.nossos() == sorted(eh.nome_do_endpoint(u) for u in ordem)
 
 
-def test_quem_troca_de_lugar_de_verdade_renasce_sozinho_atras(
+def test_quem_troca_de_lugar_de_verdade_renasce_sozinho_com_a_vez_nova(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     controles = _a_mesa_de_quatro(mesa, monkeypatch)
@@ -390,7 +414,17 @@ def test_quem_troca_de_lugar_de_verdade_renasce_sozinho_atras(
     _o_que_caiu_e_nasceu(mesa, controles, presentes)
     mesa.assentos.update({_P1: 2, _P2: 1})
     caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
-    assert caidos == {eh.marca_do_aparelho(_P1)}, caidos
+    assert not caidos, caidos
     assert nasceram == {eh.marca_do_aparelho(u) for u in (_P1, _P2)}, nasceram
-    na_lista = sorted(presentes, key=lambda u: mesa.servidor.indice(eh.nome_do_endpoint(u)))
-    assert na_lista == [_P3, _P4, _P2, _P1], na_lista
+    _o_primeiro_e_o_menor_assento(mesa, presentes)
+
+
+def test_o_p1_que_volta_por_ultimo_vence_a_placa_do_cabo(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    for cartao, placa in zip(("1", "3"), (mesa.placas[_P1], mesa.placas[_P3]), strict=True):
+        mesa.servidor.sinks[mesa.servidor.indice(placa)]["props"]["alsa.card"] = cartao
+    _o_que_caiu_e_nasceu(mesa, controles, [_P2, _P3, _P4])
+    _o_que_caiu_e_nasceu(mesa, controles, [_P2, _P3, _P4, _P1])
+    _o_primeiro_e_o_menor_assento(mesa, [_P1, _P2, _P3, _P4])

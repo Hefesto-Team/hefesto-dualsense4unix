@@ -5,7 +5,7 @@ import contextlib
 import functools
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -934,60 +934,15 @@ class AltoFalanteSubsystem:
                 de_pe[marca] = uniq
         return de_pe
 
-    def _nos_na_ordem(
-        self,
-        de_pe_agora: Mapping[str, str],
-        de_pe: Mapping[str, Sequence[tuple[str, str]]] | None,
-    ) -> list[str]:
-        from hefesto_dualsense4unix.integrations.alto_falante_bt import sink_esta_tocando
-        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
-            numero_do_assento,
-            numero_do_rotulo,
-        )
+    def _nos_na_ordem(self, de_pe_agora: Mapping[str, str]) -> list[str]:
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import numero_do_assento
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import (
-            nome_da_marca,
-            plano_da_ordem,
+            na_ordem_dos_assentos,
         )
 
-        no_servidor: dict[str, int] = {}
-        for marca in de_pe_agora:
-            indices = [
-                int(m) for m, _c in (de_pe or {}).get(nome_da_marca(marca), ()) if m.isdigit()
-            ]
-            if indices:
-                no_servidor[marca] = min(indices)
-        na_ordem, refazer = plano_da_ordem(
-            de_pe_agora,
-            lambda marca: numero_do_assento(de_pe_agora.get(marca, "")),
-            no_servidor if de_pe is not None else None,
-            {
-                m: numero_do_rotulo(str(getattr(e, "rotulo", "") or ""))
-                for m, e in self._endpoints.items()
-            },
+        return na_ordem_dos_assentos(
+            de_pe_agora, lambda marca: numero_do_assento(de_pe_agora.get(marca, ""))
         )
-        plano = (tuple(na_ordem), tuple(refazer))
-        if not refazer or plano == getattr(self, "_ordem_ja_refeita", None):
-            self._ordem_ja_refeita = plano if refazer else None
-            return na_ordem
-        lido = {self._endpoint_da_ponte.get(u) for u in self._pontes}
-        endpoints = [self._endpoints.get(m) for m in refazer]
-        if (
-            any(e is None or not getattr(e, "rotulo", "") for e in endpoints)
-            or any(numero_do_assento(u) is None for u in de_pe_agora.values())
-            or self._ha_jogo_aberto()
-            or any(e.nome in lido or sink_esta_tocando(e.nome, na_duvida=True)
-                   for e in endpoints if e is not None)
-        ):
-            return na_ordem
-        for marca, endpoint in zip(refazer, endpoints, strict=True):
-            self._o_cabo().soltar(marca)
-            self._parar_o_tocador(marca)
-            self._endpoints.pop(marca, None)
-            if endpoint is not None:
-                endpoint.parar()
-        self._ordem_ja_refeita = plano
-        logger.info("haptica_nos_na_ordem_dos_assentos", renascem=len(refazer))
-        return na_ordem
 
     def _avisar_quem_o_jogo_nao_conhece(self, marca: str) -> None:
         if not self._donos_da_volta or marca in self._sem_registro_no_jogo:
@@ -1839,7 +1794,7 @@ class AltoFalanteSubsystem:
                     for nome, instancias in de_pe.items()
                 }
 
-        na_ordem = self._nos_na_ordem(de_pe_agora, de_pe)
+        na_ordem = self._nos_na_ordem(de_pe_agora)
         for marca in [m for m in self._sem_porta if m not in de_pe_agora]:
             self._sem_porta.pop(marca, None)
         for marca in na_ordem:
