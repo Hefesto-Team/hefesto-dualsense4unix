@@ -625,6 +625,24 @@ def test_com_um_adaptador_so_a_caixa_nasce_e_fica_aberta(
             "o Conectar segue o adaptador aberto"
 
 
+@pytest.mark.parametrize("onde", [{}, {VERMELHO: 0}, {VERMELHO: 1}, {VERMELHO: 2},
+                                  {VERMELHO: 2, AZUL: 1}, {VERMELHO: 1, AZUL: 0, VERDE: 2}])
+@pytest.mark.parametrize("adaptadores", [2, 3])
+def test_a_sanfona_nasce_no_adaptador_que_tem_controle_ligado(
+    a08: Any, monkeypatch: pytest.MonkeyPatch, onde: dict[str, int], adaptadores: int
+) -> None:
+    onde = {c: i for c, i in onde.items() if i < adaptadores}
+    _montar(a08, monkeypatch, adaptadores=adaptadores)
+    cena = _cena(a08, _estado(onde))
+    com_controle = {_id(ADAPTADORES_DA_TELA[i]) for i in onde.values()}
+    ids = [str(lug["id"]) for lug in cena["lugares"]]
+    esperado = next((i for i in ids if i in com_controle), cena["destino_da_central"])
+    assert a08.o_lugar_aberto(cena) == esperado, (onde, ids)
+    assert a08.lugares_fechados(cena) == frozenset(ids) - {esperado}
+    assert cena["destino_do_conectar"] == cena["destino_da_central"], \
+        "o Conectar nasce no destino da central, não no adaptador que abriu"
+
+
 def test_a_ordem_que_o_usuario_arrasta_fica_gravada(
     a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
