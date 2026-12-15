@@ -9,6 +9,7 @@
 "tests/unit/test_a_cor_escolhida_vai_ao_disco_e_o_trilho_nao_reescala.py","gatilho-e-luz","a cor da barra de luz gravada"
 "tests/unit/test_a_engrenagem_do_lancador_abre_a_configuracao_dele.py","aba07-lancadores","a engrenagem da aba 07"
 "tests/unit/test_a_extensao_so_escreve_na_secao_que_a_pilula_lhe_da.py","extensoes","a porta das extensões barra a escrita"
+"tests/unit/test_a_haptica_e_por_aparelho.py","haptica-e-vibracao","o nó de vibração de cada controle; o alto-falante entra só para provar que não o toma"
 "tests/unit/test_a_instalacao_por_pacote_sabe_que_ha_versao_nova.py","install-e-sistema","a consulta de versão nova"
 "tests/unit/test_a_janela_das_extensoes_desenha_a_curva_dos_cliques.py","extensoes","o desenho das opções da extensão"
 "tests/unit/test_a_janela_das_extensoes_desenha_os_botoes_que_viram_acao.py","extensoes","o desenho das opções da extensão"
