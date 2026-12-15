@@ -262,7 +262,7 @@
 "tests/unit/test_o_angulo_do_giro_desconta_o_vies.py","movimento-e-dsu",161,6,"movimento-e-dsu",4,"pads-virtuais",1,"imports"
 "tests/unit/test_o_aparelho_se_corrige_onde_se_clica.py","janela-e-bandeja",433,12,"janela-e-bandeja",4,"cabo-e-portas",3,"imports"
 "tests/unit/test_o_aparelho_sem_classe_fica_onde_esta.py","aba08-conexoes",125,4,"aba08-conexoes",1,"cabo-e-portas",1,"mao"
-"tests/unit/test_o_app_roda_o_install_ao_fechar.py","install-e-sistema",870,54,"install-e-sistema",6,"janela-e-bandeja",3,"imports"
+"tests/unit/test_o_app_roda_o_install_ao_fechar.py","install-e-sistema",875,54,"install-e-sistema",6,"janela-e-bandeja",3,"imports"
 "tests/unit/test_o_ar_do_adaptador.py","radio",471,31,"radio",3,"",0,"imports"
 "tests/unit/test_o_arme_do_lancamento_nao_le_o_disco_no_laco.py","entrada-do-controle",638,22,"entrada-do-controle",4,"lancamento-do-jogo",3,"imports"
 "tests/unit/test_o_arme_nao_encerra_a_autoridade_do_proprio_jogo.py","entrada-do-controle",286,12,"entrada-do-controle",4,"lancamento-do-jogo",3,"imports"
