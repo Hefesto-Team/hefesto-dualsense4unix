@@ -1,0 +1,54 @@
+{
+  "mordidas": [
+    {
+      "o_que": "o arquivo de máscaras de antes sai depois de virar o modo",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/external_mask.py",
+      "de": "    caminho.unlink(missing_ok=True)",
+      "para": "    pass",
+      "antigos": [
+        "tests/unit/test_external_mask.py"
+      ]
+    },
+    {
+      "o_que": "o limpar apaga a sobra do cache",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_limpar.py",
+      "de": "        shutil.rmtree(alvo, ignore_errors=True)",
+      "para": "        pass",
+      "antigos": [
+        "tests/unit/test_o_comando_limpar.py"
+      ]
+    },
+    {
+      "o_que": "a escrita que falha não deixa temporário nem corta o arquivo de antes",
+      "arquivo": "src/hefesto_dualsense4unix/utils/escrita_inteira.py",
+      "de": "        Path(temporario).unlink(missing_ok=True)",
+      "para": "        pass",
+      "antigos": [
+        "tests/unit/test_as_escolhas_se_gravam_inteiras.py"
+      ]
+    },
+    {
+      "o_que": "a guarda velha da outra placa se aposenta e não ressuscita a seção esvaziada",
+      "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+      "de": "(guardas.aposentadas, _SUFIXO_DA_GUARDA_APOSENTADA),",
+      "para": "",
+      "antigos": [
+        "tests/unit/test_a_guarda_velha_nao_ressuscita_o_mapa_esvaziado.py"
+      ]
+    },
+    {
+      "o_que": "a bandeja quieta pergunta ao serviço só pela rede de um minuto",
+      "arquivo": "src/hefesto_dualsense4unix/app/tray.py",
+      "de": "GLib.timeout_add_seconds(REDE_DA_BANDEJA_SEC, self._tick_refresh)",
+      "para": "GLib.timeout_add_seconds(1, self._tick_refresh)",
+      "antigos": [
+        "tests/unit/test_o_cliente_quieto_nao_custa_o_laco.py"
+      ]
+    }
+  ],
+  "nao_mordem": [],
+  "teto_de_letras": {
+    "valor": 60000,
+    "porque": ""
+  }
+}
