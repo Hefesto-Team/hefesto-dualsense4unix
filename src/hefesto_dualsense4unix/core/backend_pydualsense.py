@@ -720,6 +720,12 @@ _LAYER_USER = "usuaria"
 
 _COOP_LAYER_FIELDS = ("player_leds",)
 
+PALETA_DO_SDL: frozenset[tuple[int, int, int]] = frozenset({
+    (0, 0, 64), (64, 0, 0), (0, 64, 0), (32, 0, 32), (32, 16, 0), (0, 16, 16), (16, 16, 16),
+})
+JANELA_DO_DIARIO_DA_LUZ_S = 1.0
+TETO_DO_DIARIO_DA_LUZ = 2
+
 _CAMPOS_QUE_O_NATIVO_ESCREVE: frozenset[str] = frozenset(
     {"led", "player_leds", "player_led_brightness"}
 )
@@ -1661,6 +1667,8 @@ class PyDualSenseController(IController):
         self._extensao_by_uniq: dict[str, _DesiredOutput] = {}
         self._jogo_provou_o_gatilho: set[str] = set()
         self._jogo_provou_a_luz: set[str] = set()
+        self._o_jogo_manda_na_luz: bool | None = None
+        self._o_jogo_manda_na_luz_de: dict[str, bool] = {}
         self._game_authority_provider: Callable[[], str] | None = None
         self._retained_game_outputs: dict[str, dict[str, Any]] = {}
         self._retido_por_autor: dict[str, dict[int | None, dict[str, Any]]] = {}
@@ -1957,6 +1965,82 @@ class PyDualSenseController(IController):
             do_autor = self._retido_por_autor.setdefault(alvo, {}).setdefault(pid, {})
             for escrita in escritas:
                 do_autor.update(escrita)
+
+    def set_quem_manda_na_luz(
+        self, o_jogo_geral: bool, o_jogo_por_controle: dict[str, bool] | None = None
+    ) -> None:
+        por_controle = {
+            alvo: bool(manda)
+            for chave, manda in (o_jogo_por_controle or {}).items()
+            if (alvo := self._key_to_uniq(chave)) is not None
+        }
+        with self._io_lock:
+            self._o_jogo_manda_na_luz = bool(o_jogo_geral)
+            self._o_jogo_manda_na_luz_de = por_controle
+            for alvo in list(self._game_output_by_uniq):
+                if self._o_jogo_manda_na_luz_locked(alvo):
+                    continue
+                self._jogo_provou_a_luz.discard(alvo)
+                restante = _sem_os_campos(self._game_output_by_uniq[alvo], frozenset({"led"}))
+                if restante is None:
+                    self._game_output_by_uniq.pop(alvo, None)
+                else:
+                    self._game_output_by_uniq[alvo] = restante
+
+    def a_luz_de_fora_vale(self, uniq: str | None, cor: tuple[int, int, int]) -> bool:
+        alvo = self._key_to_uniq(uniq) if uniq else None
+        with self._io_lock:
+            vale = self._o_jogo_manda_na_luz_locked(alvo)
+            self._dizer_a_luz_de_fora_locked(
+                alvo or "todos", tuple(cor), "aceita" if vale else "a_tela_manda_na_luz"
+            )
+        return vale
+
+    def _o_jogo_manda_na_luz_locked(self, alvo: str | None) -> bool:
+        de = self.__dict__.get("_o_jogo_manda_na_luz_de") or {}
+        manda = de.get(alvo) if alvo is not None else None
+        if manda is None:
+            manda = self.__dict__.get("_o_jogo_manda_na_luz")
+        return manda is not False
+
+    def _por_que_a_luz_de_fora_nao_vale_locked(
+        self, alvo: str, cor: tuple[int, int, int]
+    ) -> str | None:
+        if not self._o_jogo_manda_na_luz_locked(alvo):
+            return "a_tela_manda_na_luz"
+        if alvo in self._jogo_provou_a_luz:
+            return None
+        if cor == (0, 0, 0):
+            return "preto_antes_do_jogo_pintar"
+        if cor in PALETA_DO_SDL:
+            return "cor_automatica_do_sdl"
+        return None
+
+    def _dizer_a_luz_de_fora_locked(
+        self, alvo: str, cor: tuple[int, int, int], veredito: str
+    ) -> None:
+        ditas: dict[str, tuple[Any, str]] = self.__dict__.setdefault("_luz_de_fora_dita", {})
+        vezes: dict[str, list[float]] = self.__dict__.setdefault("_luz_de_fora_vezes", {})
+        caladas: dict[str, int] = self.__dict__.setdefault("_luz_de_fora_calada", {})
+        if ditas.get(alvo) == (cor, veredito):
+            return
+        agora = time.monotonic()
+        recentes = [t for t in vezes.get(alvo, ()) if agora - t < JANELA_DO_DIARIO_DA_LUZ_S]
+        if len(recentes) >= TETO_DO_DIARIO_DA_LUZ:
+            vezes[alvo] = recentes
+            caladas[alvo] = caladas.get(alvo, 0) + 1
+            return
+        recentes.append(agora)
+        vezes[alvo] = recentes
+        ditas[alvo] = (cor, veredito)
+        logger.info(
+            "luz_de_fora",
+            uniq=alvo,
+            cor=cor,
+            veredito=veredito,
+            caladas=caladas.pop(alvo, 0),
+            autoridade=self._autoridade_de_exibicao(),
+        )
 
     def _game_wins(self) -> bool:
         provider = self._game_authority_provider
@@ -4718,6 +4802,7 @@ class PyDualSenseController(IController):
         *,
         led: tuple[int, int, int] | None = None,
         player_leds: tuple[bool, bool, bool, bool, bool] | None = None,
+        de_fora: bool = True,
     ) -> bool:
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
@@ -4732,6 +4817,15 @@ class PyDualSenseController(IController):
             return True
         defender = False
         with self._io_lock:
+            recusa = (
+                self._por_que_a_luz_de_fora_nao_vale_locked(alvo, fields["led"])
+                if de_fora and "led" in fields
+                else None
+            )
+            if recusa is not None:
+                self._dizer_a_luz_de_fora_locked(alvo, fields.pop("led"), recusa)
+                if not fields:
+                    return True
             if (
                 fields.get("led") == (0, 0, 0)
                 and alvo not in self._jogo_provou_a_luz
@@ -4746,8 +4840,12 @@ class PyDualSenseController(IController):
                 if not fields:
                     return True
             wins = bool(fields) and self._game_wins()
-            if wins and fields.get("led") is not None:
-                self._jogo_provou_a_luz.add(alvo)
+            if de_fora and fields.get("led") is not None:
+                self._dizer_a_luz_de_fora_locked(
+                    alvo, fields["led"], "aceita" if wins else "retida"
+                )
+                if wins:
+                    self._jogo_provou_a_luz.add(alvo)
             if fields and not wins:
                 retido = self._retained_game_outputs.setdefault(alvo, {})
                 mudou = {k: v for k, v in fields.items() if retido.get(k) != v}
@@ -4885,6 +4983,7 @@ class PyDualSenseController(IController):
             self._retido_por_autor.pop(alvo, None)
             self._retido_sem_autor.pop(alvo, None)
             self._recusa_ao_jogo_logada.pop(alvo, None)
+            self.__dict__.get("_luz_de_fora_dita", {}).pop(alvo, None)
             self._jogo_provou_o_gatilho.discard(alvo)
             self._jogo_provou_a_luz.discard(alvo)
             key = self._key_for_uniq(alvo)

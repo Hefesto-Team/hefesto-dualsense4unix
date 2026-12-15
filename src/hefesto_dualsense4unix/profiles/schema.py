@@ -1839,6 +1839,21 @@ def decidir_o_modo_da_luz(
     return MODO_AUTOMATICO if cores_automaticas and not tem_cor_propria else MODO_PERSONALIZADO
 
 
+def _modo_da_luz_de(leds: LedsConfig) -> str:
+    return decidir_o_modo_da_luz(
+        leds.modo, leds.auto_player_colors is not False, tuple(leds.lightbar) != (0, 0, 0))
+
+
+def o_jogo_manda_na_luz(profile: Profile) -> tuple[bool, dict[str, bool]]:
+    geral = _modo_da_luz_de(profile.leds) == MODO_AUTOMATICO
+    por_controle = {
+        str(chave): dele.leds.modo == MODO_AUTOMATICO
+        for chave, dele in (profile.controllers or {}).items()
+        if dele.leds is not None and isinstance(dele.leds.modo, str)
+    }
+    return geral, por_controle
+
+
 def _leds_sem_a_cor(leds: LedsConfig | None) -> LedsConfig | None:
     if leds is None:
         return None
@@ -2731,6 +2746,7 @@ __all__ = [
     "leds_na_economia",
     "mesa_em_economia",
     "normalizar_gamepad_flavor",
+    "o_jogo_manda_na_luz",
     "perfil_declara_modo_de_jogo",
     "perfil_e_de_jogo",
     "perfil_e_regra_de_jogo",

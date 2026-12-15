@@ -3285,7 +3285,7 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
         if not callable(escrever):
             return False
         sessao.tomar(uniq, CANAL_LUZ)
-        return escrever(uniq, led=cor)
+        return escrever(uniq, led=cor, de_fora=False)
 
     def cor_de(uniq: str) -> tuple[int, int, int] | None:
         ler = getattr(controller, "resolved_led_for", None)

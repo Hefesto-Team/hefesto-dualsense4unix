@@ -58,6 +58,7 @@ from hefesto_dualsense4unix.profiles.schema import (
     leds_do_perfil_na_economia,
     leds_na_economia,
     normalizar_gamepad_flavor,
+    o_jogo_manda_na_luz,
     perfil_e_de_jogo,
     perfil_no_modo,
     vibracao_na_economia,
@@ -461,6 +462,9 @@ class ProfileManager:
             if callable(soltar):
                 soltar()
 
+        quem_manda_na_luz = getattr(self.controller, "set_quem_manda_na_luz", None)
+        if callable(quem_manda_na_luz):
+            quem_manda_na_luz(*o_jogo_manda_na_luz(profile))
         from hefesto_dualsense4unix.mods.porta import extensoes_vivas
         profile = _perfil_na_economia(perfil_no_modo(profile, extensoes_vivas()),
                                       economia_da_mesa(), controles_em_economia())
