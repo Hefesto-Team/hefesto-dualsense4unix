@@ -306,3 +306,49 @@ def test_o_lote_sem_borda_decodifica_so_o_mais_novo(
     h._consumir_lote(lote)
     assert decodificados == lote[1:], (
         f"o toque de um relato decodificou {len(decodificados)} relatos")
+
+
+class _Evdev:
+    def __init__(self, vivo: bool) -> None:
+        self.vivo = vivo
+
+    def is_available(self) -> bool:
+        return self.vivo
+
+    def snapshot(self) -> Any:
+        from hefesto_dualsense4unix.core.evdev_reader import EvdevSnapshot
+
+        return EvdevSnapshot(buttons_pressed=frozenset({"cross"}))
+
+
+@pytest.mark.parametrize("evdev", [True, False], ids=["com-evdev", "sem-evdev"])
+def test_o_aperto_mais_curto_que_o_tique_chega_a_quem_le_o_estado(
+        leitor: tuple[bp._PinnedPyDualSense, bool], evdev: bool) -> None:
+    h, radio = leitor
+    h.is_edge = True
+    h.state.L4 = h.state.R4 = h.state.L5 = h.state.R5 = False
+    for evento in (h.l4_changed, h.r4_changed, h.l5_changed, h.r5_changed):
+        evento.available = True
+    controle = bp.PyDualSenseController(evdev_reader=_Evdev(evdev))
+    controle._ds = h
+    h._consumir_report(_relato(radio, 1))
+    guardados = {"fn_esquerdo", "fn_direito", "traseira_esquerda", "traseira_direita", "mic_btn"}
+
+    def tique() -> set[str]:
+        return set(controle.read_state().buttons_pressed) & guardados
+
+    assert tique() == set()
+    for n, (bit, nome) in enumerate(((0x10, "fn_esquerdo"), (0x20, "fn_direito"),
+                                     (0x40, "traseira_esquerda"), (0x80, "traseira_direita"),
+                                     (0x04, "mic_btn"))):
+        h._consumir_lote([_relato(radio, 10 * n + 2), _com_bytes(radio, 10 * n + 3, misc2=bit),
+                          _relato(radio, 10 * n + 4)])
+        assert tique() == {nome}, f"o aperto de um relato em {nome} não chegou ao tique"
+        assert tique() == set(), f"a soltura de {nome} não chegou ao tique seguinte"
+    h._consumir_lote([_com_bytes(radio, 60, misc2=0x30), _com_bytes(radio, 61, misc2=0x20)])
+    assert tique() == {"fn_esquerdo", "fn_direito"}
+    assert tique() == {"fn_direito"}
+    h._consumir_lote([_relato(radio, 62), _com_bytes(radio, 63, misc2=0x10), _relato(radio, 64)])
+    h.state = vl.EstadoDoControle()
+    assert tique() == set(), "o aperto guardado do controle que saiu vazou para o que entrou"
+    assert controle.botoes_do_edge() == frozenset()

@@ -75,7 +75,12 @@ from hefesto_dualsense4unix.core.trigger_effects import (
     TAMANHO_DO_BLOCO_DO_GATILHO,
     bloco_do_gatilho,
 )
-from hefesto_dualsense4unix.core.volta_do_leitor import EstadoDoControle, chave_da_saida, ler_o_lote
+from hefesto_dualsense4unix.core.volta_do_leitor import (
+    EstadoDoControle,
+    apertados_desde_a_leitura,
+    chave_da_saida,
+    ler_o_lote,
+)
 from hefesto_dualsense4unix.integrations import usb_pai
 
 if TYPE_CHECKING:
@@ -3054,13 +3059,7 @@ class PyDualSenseController(IController):
         battery, carga = self._ler_a_carga_do_posto(ds)
         if self._evdev.is_available():
             snap = self._evdev.snapshot()
-            buttons = set(snap.buttons_pressed) | _botoes_do_edge(ds)
-            try:
-                if bool(getattr(ds.state, "micBtn", False)):
-                    buttons.add("mic_btn")
-            except AttributeError:
-                logger.debug("ds_state_mic_btn_indisponivel_evdev_path", exc_info=True)
-            buttons_pressed = frozenset(buttons)
+            buttons_pressed = frozenset(snap.buttons_pressed) | _botoes_do_estado(ds)
             return ControllerState(
                 battery_pct=battery, battery_state=carga,
                 l2_raw=snap.l2_raw,
@@ -3076,12 +3075,7 @@ class PyDualSenseController(IController):
         state = ds.state
         l2_raw = int(getattr(state, "L2_value", 0)) & 0xFF
         r2_raw = int(getattr(state, "R2_value", 0)) & 0xFF
-        buttons_fallback = _botoes_do_edge(ds)
-        try:
-            if bool(getattr(state, "micBtn", False)):
-                buttons_fallback = buttons_fallback | {"mic_btn"}
-        except AttributeError:
-            logger.debug("ds_state_mic_btn_indisponivel_fallback_path", exc_info=True)
+        buttons_fallback = _botoes_do_estado(ds)
         return ControllerState(
             battery_pct=battery, battery_state=carga,
             l2_raw=l2_raw,
@@ -6074,10 +6068,11 @@ def _entregar_a_luz_do_mic_no_nativo(controle: Any, handle: Any) -> None:
 def _botoes_do_edge(handle: Any) -> frozenset[str]:
     if getattr(handle, "is_edge", False) is not True:
         return frozenset()
-    estado = getattr(handle, "state", None)
-    return frozenset(
-        nome for campo, nome in BOTOES_DO_EDGE.items() if getattr(estado, campo, None) is True
-    )
+    return apertados_desde_a_leitura(handle, BOTOES_DO_EDGE)
+
+
+def _botoes_do_estado(handle: Any) -> frozenset[str]:
+    return _botoes_do_edge(handle) | apertados_desde_a_leitura(handle, {"micBtn": "mic_btn"})
 
 
 _FEATURE_DO_RADIO_ID = 0x08
