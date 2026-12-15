@@ -237,7 +237,10 @@ def _com_bytes(radio: bool, contador: int, **mexer: int) -> bytes:
     cru = bytearray(_relato(radio, contador))
     base = 1 if radio else 0
     for nome, valor in mexer.items():
-        indice = {"r2": 6, "botoes": 8, "misc": 9, "misc2": 10}[nome] + base
+        if nome == "toque":
+            cru[33] ^= valor
+            continue
+        indice = {"l2": 5, "r2": 6, "botoes": 8, "misc": 9, "misc2": 10}[nome] + base
         cru[indice] = valor
     if radio:
         cru[-4:] = bt_crc32(bytes(cru[:-4]), seed=BT_INPUT_CRC_SEED).to_bytes(4, "little")
@@ -246,8 +249,8 @@ def _com_bytes(radio: bool, contador: int, **mexer: int) -> bytes:
 
 def _assinar(h: bp._PinnedPyDualSense) -> list[tuple[str, bool]]:
     vistos: list[tuple[str, bool]] = []
-    for evento in ("cross_pressed", "r2_changed", "dpad_up", "r1_changed", "ps_pressed",
-                   "microphone_pressed"):
+    for evento in ("cross_pressed", "l2_changed", "r2_changed", "dpad_up", "r1_changed",
+                   "ps_pressed", "microphone_pressed"):
         getattr(h, evento).subscribe(lambda v, e=evento: vistos.append((e, bool(v))))
     return vistos
 
@@ -261,7 +264,9 @@ def test_o_aperto_mais_curto_que_a_volta_chega_na_ordem(
     lote = [_relato(radio, 2), _com_bytes(radio, 3, botoes=parado | 0x20), _relato(radio, 4),
             _com_bytes(radio, 5, r2=200), _relato(radio, 6),
             _com_bytes(radio, 7, botoes=0x00), _com_bytes(radio, 8, botoes=0x00),
-            _relato(radio, 9), _com_bytes(radio, 10, misc=0x02, misc2=0x05), _relato(radio, 11)]
+            _relato(radio, 9), _com_bytes(radio, 10, misc=0x02, misc2=0x05), _relato(radio, 11),
+            _com_bytes(radio, 12, l2=90), _relato(radio, 13), _com_bytes(radio, 14, misc2=0x01),
+            _relato(radio, 15)]
     h._consumir_lote(lote)
     assert vistos == [
         ("cross_pressed", True), ("cross_pressed", False),
@@ -269,6 +274,7 @@ def test_o_aperto_mais_curto_que_a_volta_chega_na_ordem(
         ("dpad_up", True), ("dpad_up", False),
         ("r1_changed", True), ("ps_pressed", True), ("microphone_pressed", True),
         ("r1_changed", False), ("ps_pressed", False), ("microphone_pressed", False),
+        ("l2_changed", True), ("l2_changed", False), ("ps_pressed", True), ("ps_pressed", False),
     ], f"as bordas do lote chegaram como {vistos}"
 
 
@@ -294,3 +300,9 @@ def test_o_lote_sem_borda_decodifica_so_o_mais_novo(
     assert decodificados == [lote[1], lote[3]], (
         f"o lote com um aperto decodificou {len(decodificados)} relatos fora da borda")
     assert h.state.cross is False and h.state.gyro.Pitch == 0x0404
+    decodificados.clear()
+    lote = [_relato(radio, 14), _com_bytes(radio, 15, toque=0x80), _relato(radio, 16),
+            _relato(radio, 17)]
+    h._consumir_lote(lote)
+    assert decodificados == lote[1:], (
+        f"o toque de um relato decodificou {len(decodificados)} relatos")
