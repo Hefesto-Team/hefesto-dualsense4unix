@@ -506,6 +506,23 @@ def test_o_estado_que_nao_se_escreve_nao_derruba_o_install(tmp_path: Path, quebr
     assert saida == "\n[1/11] verificando\n\n[2/11] o Python\n\n[11d] depois do fim\nseguiu\n"
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="o root escreve no arquivo sem permissão")
+@pytest.mark.parametrize("quebra", ["pasta-sem-escrita", "trava-no-meio"])
+def test_o_pulo_que_nao_se_escreve_nao_suja_a_tela(tmp_path: Path, quebra: str) -> None:
+    pasta = tmp_path / "estado" / "hefesto-dualsense4unix"
+    pasta.mkdir(parents=True)
+    trava = 'chmod a-w "${_PULOS_DE_ROOT}"\n' if quebra == "trava-no-meio" else ""
+    if quebra == "pasta-sem-escrita":
+        pasta.chmod(0o500)
+    try:
+        saida = _o_install_de_verdade(
+            f'exec 2>&1\nset -euo pipefail\n_TEMPO_DOS_PASSOS=""\nwarn "sudo recusado — um"\n{trava}'
+            'warn "sudo recusado — dois"\necho seguiu', tmp_path)
+    finally:
+        pasta.chmod(0o700)
+    assert saida == "      aviso: sudo recusado — um\n      aviso: sudo recusado — dois\nseguiu\n"
+
+
 def test_todo_fim_do_install_fecha_a_medida_do_ultimo_passo() -> None:
     fonte = (RAIZ / "install.sh").read_text(encoding="utf-8")
     finais = [i for i in range(len(fonte)) if fonte.startswith(" Hefesto - DualSense4Unix instalado", i)]
