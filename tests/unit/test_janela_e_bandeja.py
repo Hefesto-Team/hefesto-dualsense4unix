@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import os
+import re
 import socket
 import tarfile
 import threading
@@ -39,6 +41,8 @@ from hefesto_dualsense4unix.interface import frases_banidas
 from hefesto_dualsense4unix.interface import hefesto_vivo as hv
 from hefesto_dualsense4unix.interface import regua_do_mockup as regua
 from hefesto_dualsense4unix.interface.pacotes import a05_vibracao as a05
+from hefesto_dualsense4unix.interface.pacotes import GESTOS_QUE_MEXEM
+from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
 from hefesto_dualsense4unix.interface.pacotes import em_fundo
@@ -47,6 +51,19 @@ from hefesto_dualsense4unix.interface.pacotes import primeiros_passos as passos
 from hefesto_dualsense4unix.mods import porta as modulo_da_porta
 from hefesto_dualsense4unix.utils import maquina
 from hefesto_dualsense4unix.utils.maquina import FaceDeclarada, MapaDaMesa, PortaDeclarada
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
+    P1,
+    P2,
+    _Extensao,
+    _porta_do_ao_vivo,
+    _Relogio,
+    curto,
+)
+from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import ctx, lar  # noqa: F401
+from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # noqa: F401
+    _Ponte,
+    janela,
+)
 
 TRANSPORTES = ("usb", "bt")
 JOGADORES = (1, 2, 3, 4)
@@ -706,3 +723,173 @@ def test_a_gravacao_ouve_so_o_controle_pedido(dono: int) -> None:
             assert ab.traduzir(store, f"aabbcc00000{jogador}", frozenset({"cross"}), 0, 0, 10.1)[0] == {"cross"}
     ab.traduzir(store, f"aabbcc00000{dono}", frozenset({"circle"}), 0, 0, 10.2)
     assert [p["botao"] for p in ab.gravar_parar(store)] == ["circle"]
+
+
+def test_cada_escrita_leva_o_valor_que_foi_ao_controle(curto: Path) -> None:
+    relogio = _Relogio()
+
+    async def corrida() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        porta = await _porta_do_ao_vivo(curto, relogio, set(), ("escrever:vibracao", "escrever:leds"))
+        ext = _Extensao(curto / "mods.sock")
+        try:
+            await asyncio.to_thread(ext.pedir, "mod.ola", {"ficha": "ficha"})
+            for metodo, params in (
+                    ("vibracao.set", {"uniq": P1, "fraco": 51, "forte": 255}),
+                    ("gatilho.set", {"uniq": P1, "lado": "esquerdo", "modo": "Rigid", "params": [0, 255]}),
+                    ("gatilho.set", {"uniq": P1, "lado": "direito", "modo": "Rigid", "params": [0, 40]}),
+                    ("luz.set", {"uniq": P2, "rgb": [255, 140, 0], "brilho": 0.6}),
+                    ("leds.set", {"uniq": P2, "mascara": 0b11000})):
+                assert "result" in await asyncio.to_thread(ext.pedir, metodo, params), metodo
+            escritas = porta.ao_vivo_de("exemplo")["escritas"]
+            relogio.t += 3
+            await asyncio.to_thread(ext.pedir, "gatilho.set", {
+                "uniq": P1, "lado": "direito", "modo": "Rigid", "params": [0, 40]})
+            return escritas, porta.ao_vivo_de("exemplo")["escritas"]
+        finally:
+            ext.fechar()
+            await porta.parar()
+
+    escritas, depois = asyncio.run(corrida())
+    valores = {(e["canal"], e["controle"]): e.get("valor") for e in escritas}
+    assert valores[("vibracao", 0)] == {"esquerdo": 1.0, "direito": 0.2}
+    gatilho = valores[("gatilho", 0)]
+    assert gatilho is not None and gatilho["l2"] > gatilho["r2"] > 0, gatilho
+    assert valores[("luz", 1)] == {"cor": "#FF8C00", "brilho": 0.6}
+    assert valores[("leds", 1)] == {"mascara": 0b11000}
+    assert [set(e["valor"]) for e in depois if e["canal"] == "gatilho"] == [{"r2"}], \
+        "o L2 escrito há mais que o aceso não volta junto com o R2"
+
+
+SENTE_DO_MOLDE = (("canal_haptica", "Vibração fina", "haptica"), ("canal_motor", "Motores", "vibracao"),
+                  ("canal_gatilho", "Gatilhos", "gatilho"), ("canal_luz", "Barra de luz", "luz"),
+                  ("canal_leds", "Luzes de jogador", "leds"), ("canal_som", "Alto-falante", "som"))
+ESCUTA_DO_MOLDE = (("sentido_som", "Som do jogo", "som"), ("sentido_vibracao", "Vibração do jogo", "vibracao"),
+                   ("sentido_microfone", "Microfone", "microfone"), ("sentido_parado", "Controle parado", "mira"),
+                   ("sentido_golpe", "Golpe no gatilho", "gatilho"))
+CARTOES_DA_SENTIR = (("O que o controle sente", SENTE_DO_MOLDE), ("O que ele escuta", ESCUTA_DO_MOLDE))
+APAGADA = "var(--panel)"
+
+
+def _escritas(*escritas: dict[str, Any]) -> dict[str, Any]:
+    return {"ligado": True, "ao_vivo": {"controles": [{"jogador": 1}, {"jogador": 2}],
+                                       "escritas": list(escritas)}}
+
+
+def _luz_de(estado: dict[str, Any], barra: bool = True, luzes: bool = True,
+            tintas: dict[int, str] | None = None) -> list[tuple[str, int]]:
+    html = exp.figura_da_luz(estado, tintas or {}, barra, luzes)
+    return [(re.findall(r'class="tira-luz esq"[^>]*style="background:([^;]+);', a)[0],
+             a.count('<i class="on">')) for a in html.split('<div class="aceso')[1:]]
+
+
+def test_a_chave_desligada_apaga_a_peca_mesmo_com_a_escrita_chegando() -> None:
+    estado = {"ligado": True, "ao_vivo": {"controles": [{"jogador": 1, "cor": "White"}],
+                                         "escritas": [{"canal": c, "controle": 0, "ha_ms": 50}
+                                                      for _i, _r, c in SENTE_DO_MOLDE]},
+              "leituras": [{"opcao": i, "nivel": 90} for i, _r, _c in ESCUTA_DO_MOLDE]}
+    for valor in (True, False):
+        opcoes = [exp.OpcaoDaJanela("imersao", i, r, "ligado", valor, grupo="Sentir", cartao=cartao, canal=c)
+                  for cartao, lista in CARTOES_DA_SENTIR for i, r, c in lista]
+        html = exp.modificacao_miolo_html(
+            "Modo imersão", [*opcoes, exp.OpcaoDaJanela("imersao", "estilo", "Estilo", "escolha", "Terror",
+                                                       grupo="Sentir", cartao="Este jogo")],
+            mod="imersao", estado=estado, abas=("Sentir",), acoes=(exp.AcaoDaJanela(
+                "ver_a_tela", "Ver a tela", "Sentir", "ligar", "O que ele escuta"),))
+        figuras = [p.split('class="mk-q', 1)[0] for p in html.split('id="mod-figura-')[1:]]
+        acesas = [any(c in f for c in ("#ff79c6", "#bd93f9", "#50fa7b", "#f1c97a", 'fill="#f8f8f2"'))
+                  or "acesa" in f for f in figuras]
+        assert acesas == [valor] * 10 and html.count(" apagada") == (0 if valor else 10), (valor, acesas)
+
+
+def test_a_barra_e_as_luzes_de_jogador_acendem_so_com_a_escrita_delas_e_no_controle_dela() -> None:
+    assert _luz_de(_escritas()) == [(APAGADA, 0), (APAGADA, 0)]
+    so_a_barra = _escritas({"canal": "luz", "controle": 1, "ha_ms": 40})
+    assert _luz_de(so_a_barra, tintas={2: "#123456"}) == [(APAGADA, 0), ("#123456", 0)]
+    assert _luz_de(so_a_barra, barra=False) == [(APAGADA, 0), (APAGADA, 0)]
+    so_as_luzes = _escritas({"canal": "leds", "controle": 0, "ha_ms": 40})
+    assert _luz_de(so_as_luzes) == [(APAGADA, 1), (APAGADA, 0)]
+    assert _luz_de(so_as_luzes, luzes=False) == [(APAGADA, 0), (APAGADA, 0)]
+    todos = _escritas({"canal": "luz", "todos": True, "ha_ms": 40}, {"canal": "leds", "todos": True, "ha_ms": 40})
+    assert [t != APAGADA and n > 0 for t, n in _luz_de(todos)] == [True, True]
+    assert _luz_de(_escritas({"canal": "luz", "controle": 0, "ha_ms": exp.JANELA_DA_ESCRITA_MS})) == [
+        (APAGADA, 0), (APAGADA, 0)]
+    assert _luz_de({**so_a_barra, "ligado": False}) == [(APAGADA, 0), (APAGADA, 0)]
+
+
+def test_cada_peca_mostra_o_lado_e_a_forca_que_a_escrita_levou() -> None:
+    def raios(html: str) -> list[int]:
+        return [int(r) for r in re.findall(r'r="(\d+)" fill="#ff79c6"', html)]
+
+    def figura(e: dict[str, Any], canal: str) -> str:
+        return exp.figura_do_que_sente(canal, exp.forcas_do_estado(e).get(canal, 0.0),
+                                       exp.lados_do_estado(e).get(canal))
+
+    motores = _escritas({"canal": "vibracao", "controle": 1, "ha_ms": 0, "valor": {"esquerdo": 1.0, "direito": 0.2}})
+    assert raios(figura(motores, "vibracao")) == [44, 9]
+    arcos = figura(_escritas({"canal": "gatilho", "controle": 0, "ha_ms": 0, "valor": {"l2": 0.8, "r2": 0.0}}),
+                   "gatilho")
+    assert arcos.count('stroke="#ff79c6"') == 1 and arcos.count('fill="#f8f8f2" stroke') == 1
+    luz = _escritas({"canal": "luz", "controle": 1, "ha_ms": 0, "valor": {"cor": "#ff8c00", "brilho": 0.6}},
+                    {"canal": "leds", "controle": 0, "ha_ms": 0, "valor": {"mascara": 0b00011}})
+    assert _luz_de(luz, tintas={2: "#123456"}) == [(APAGADA, 2), ("#FF8C00", 0)]
+    html = exp.figura_da_luz(luz, {}, True, True)
+    assert "background:#FF8C00;color:#FF8C00;opacity:0.6" in html
+    assert re.findall(r"<i(?: class=\"on\")?></i>", html.split('<div class="aceso')[1])[:2] == [
+        '<i class="on"></i>', '<i class="on"></i>'], "a máscara acende os dois pontos da esquerda"
+    apagada = _escritas({"canal": "luz", "controle": 0, "ha_ms": 0, "valor": {"cor": "#FF8C00", "brilho": 0}})
+    assert _luz_de(apagada)[0][0] == APAGADA, "brilho zero escrito é barra apagada"
+    sem = _escritas(*[{"canal": c, "controle": 0, "ha_ms": 0} for c in ("vibracao", "gatilho", "som")])
+    for canal in ("vibracao", "gatilho", "som"):
+        assert figura(sem, canal) == exp.figura_do_que_sente(canal, 1.0), canal
+    misto = _escritas({"canal": "vibracao", "controle": 0, "ha_ms": 0, "valor": {"esquerdo": 0.0, "direito": 0.2}},
+                      {"canal": "vibracao", "controle": 1, "ha_ms": 0})
+    assert raios(figura(misto, "vibracao")) == [44, 44], "a escrita sem o valor conta como antes"
+    torto = _escritas({"canal": "vibracao", "controle": 0, "ha_ms": 0,
+                       "valor": {"esquerdo": 7, "direito": "x", "cor": "azul", "mascara": True}})
+    assert figura(torto, "vibracao") == exp.figura_do_que_sente("vibracao", 1.0)
+
+
+def test_a_cor_da_barra_vem_do_controle_e_a_luz_apagada_nao_vale() -> None:
+    assert a07._tintas_da_mesa({"controllers": [
+        {"uniq": "aa:bb:cc:00:00:01", "player_slot": 1, "lightbar_rgb": [0, 128, 255], "lightbar_on": True},
+        {"uniq": "aa:bb:cc:00:00:02", "player_slot": 2, "lightbar_rgb": [10, 20, 30], "lightbar_on": False},
+        {"uniq": "aa:bb:cc:00:00:03", "player_slot": 3, "lightbar_rgb": None}]}) == {1: "#0080FF"}
+
+
+def test_o_vibra_com_grava_em_todo_controle_pelo_gesto_dos_motores(
+        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    pacote, instalar, abrir = janela
+    instalar(agora=["controle", "linhas"], abas=["Sentir"],
+             opcoes=[{"id": i, "rotulo": r, "tipo": "ligado", "padrao": True, "grupo": "Sentir",
+                      "cartao": cartao, "canal": c} for cartao, lista in CARTOES_DA_SENTIR for i, r, c in lista],
+             acoes=[{"id": "ver_a_tela", "rotulo": "Ver a tela", "grupo": "Sentir", "icone": "ligar",
+                     "cartao": "O que ele escuta"}])
+    guardado: dict[str, str] = {}
+    monkeypatch.setattr(pacote.perfil, "ativo_que_vale", lambda _nome: {"controllers": {
+        u: {"rumble": {"vibra_com": v}} for u, v in guardado.items()}})
+
+    class _Servico(_Ponte):
+        def rumble_motores_set(self, **params: Any) -> tuple[bool, dict[str, Any]]:
+            self.chamadas.append(("rumble.motores.set", params))
+            guardado[params["uniq"]] = params["vibra_com"]
+            return True, {"status": "ok", "vibra_com": params["vibra_com"]}
+
+    p = _Servico()
+    abrir(p)
+    assert 'id="mod-vibra-com"' in pacote._MEXIDA.html_mod
+    with pytest.raises(RuntimeError, match="Nenhum controle"):
+        pacote.vibra_com_da_modificacao(ctx, {"v": "toque:so_efeitos"}, p)
+    ctx.state["controllers"] = [{"uniq": "aa:bb:cc:00:00:01"}, {"uniq": "aa:bb:cc:00:00:02"}]
+    pacote.vibra_com_da_modificacao(ctx, {"v": "toque:so_efeitos"}, p)
+    assert [x for m, x in p.chamadas if m == "rumble.motores.set"] == [
+        {"vibra_com": "so_efeitos", "uniq": "aa:bb:cc:00:00:01"},
+        {"vibra_com": "so_efeitos", "uniq": "aa:bb:cc:00:00:02"}]
+    assert GESTOS_QUE_MEXEM[("07-lancadores.html", exp.GESTO_DO_VIBRA_COM)] == "rumble_motores_set"
+    for mais, acesos in ((None, ["Só efeitos"]), ("efeitos_e_musica", ["Só efeitos", "Efeitos e música"])):
+        if mais:
+            guardado["aa:bb:cc:00:00:02"] = mais
+        pacote._resposta(None, ctx.state)
+        tique = pacote._com_os_aparelhos({"blocos": {}})["blocos"]["#mod-vibra-com"]
+        assert re.findall(r'class="mk-op on"[^>]*>([^<]+)', tique) == acesos
+    with pytest.raises(RuntimeError, match="não é uma escolha"):
+        pacote.vibra_com_da_modificacao(ctx, {"v": "toque:tudo_alto"}, p)
