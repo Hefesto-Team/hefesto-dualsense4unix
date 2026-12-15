@@ -493,3 +493,24 @@ def test_a_legenda_do_mapa_fica_a_esquerda_do_equilibrar_do_tamanho_dele(vista):
     assert chip["d"] <= eq["x"] and abs(chip["y"] - eq["y"]) < 1, lido
     assert abs(chip["a"] - eq["a"]) < 1 and abs(chip["l"] - eq["l"]) < 1 and abs(eq["l"] - cx["l"]) < 1, lido
     assert (lido["antes"], lido["depois"]) == ("false", "true"), "o chip segue acendendo o tipo"
+
+
+O_LETREIRO = r"""(function(){
+  var l = document.querySelector('.dicas .letreiro'), d = l.closest('.dicas');
+  var r = l.getBoundingClientRect(), botoes = l.querySelectorAll('.cd-botao');
+  var dentro = Array.prototype.every.call(botoes, function(b){
+    var q = b.getBoundingClientRect(); return q.top >= r.top && q.bottom <= r.bottom; });
+  return JSON.stringify({altura: r.height, vao: parseFloat(getComputedStyle(d).marginBottom),
+    botoes: botoes.length, dentro: dentro, borda: getComputedStyle(l).borderTopColor});
+})()"""
+
+
+@pytest.mark.parametrize("vista", [VISTA, (950, 809)], ids=["1212", "950"])
+def test_o_letreiro_do_pedido_e_baixo_e_os_botoes_cabem_nele(vista):
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    lido = _no_webkit(PAGINA, vista, [O_LETREIRO])[0]
+    lido = json.loads(lido) if isinstance(lido, str) else lido
+    assert lido["botoes"] >= 1 and lido["dentro"], lido
+    assert lido["altura"] <= 32 and lido["vao"] <= 8, \
+        f"o letreiro custa perto de 30 + 8 px (era 46 + 12, pedido de 14/12): {lido}"
