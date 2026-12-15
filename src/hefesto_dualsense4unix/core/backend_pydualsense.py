@@ -1992,7 +1992,8 @@ class PyDualSenseController(IController):
         with self._io_lock:
             vale = self._o_jogo_manda_na_luz_locked(alvo)
             self._dizer_a_luz_de_fora_locked(
-                alvo or "todos", tuple(cor), "aceita" if vale else "a_tela_manda_na_luz"
+                alvo or "todos", (int(cor[0]), int(cor[1]), int(cor[2])),
+                "aceita" if vale else "a_tela_manda_na_luz",
             )
         return vale
 
