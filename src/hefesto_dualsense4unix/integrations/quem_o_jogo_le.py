@@ -327,7 +327,9 @@ def _funcao(nome: str, cmdline: str) -> str | None:
     for chave, funcao in FUNCAO_DO_LEITOR.items():
         if any(c == chave or c.startswith(chave + "-") for c in candidatos):
             return funcao
-    return "lançador" if candidatos & _janelas_de_fabrica() else None
+    if candidatos & _janelas_de_fabrica():
+        return "lançador"
+    return "lançador" if {c.casefold() for c in candidatos} & _programas_declarados() else None
 
 
 @functools.lru_cache(maxsize=1)
@@ -629,6 +631,17 @@ def _declaradas() -> tuple[str, ...]:
         return o_que_se_declarou().assinaturas
     except Exception:
         return ()
+
+
+def _programas_declarados() -> frozenset[str]:
+    if not __package__:
+        return frozenset()
+    try:
+        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import o_que_se_declarou
+
+        return o_que_se_declarou().janelas_do_programa
+    except Exception:
+        return frozenset()
 
 
 if __name__ == "__main__":  # pragma: no cover
