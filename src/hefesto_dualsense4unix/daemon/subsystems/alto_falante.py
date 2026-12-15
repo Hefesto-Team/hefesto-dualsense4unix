@@ -942,6 +942,7 @@ class AltoFalanteSubsystem:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import sink_esta_tocando
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             numero_do_assento,
+            numero_do_rotulo,
         )
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import (
             nome_da_marca,
@@ -959,6 +960,10 @@ class AltoFalanteSubsystem:
             de_pe_agora,
             lambda marca: numero_do_assento(de_pe_agora.get(marca, "")),
             no_servidor if de_pe is not None else None,
+            {
+                m: numero_do_rotulo(str(getattr(e, "rotulo", "") or ""))
+                for m, e in self._endpoints.items()
+            },
         )
         plano = (tuple(na_ordem), tuple(refazer))
         if not refazer or plano == getattr(self, "_ordem_ja_refeita", None):

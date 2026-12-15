@@ -117,23 +117,32 @@ def plano_da_ordem(
     marcas: Iterable[str],
     assento: Callable[[str], int | None],
     no_servidor: Mapping[str, int] | None = None,
+    ao_nascer: Mapping[str, int | None] | None = None,
 ) -> tuple[list[str], list[str]]:
 
+    def numero(marca: str) -> int | None:
+        valor = assento(marca)
+        if isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
+            return None
+        return valor
+
     def chave(marca: str) -> tuple[int, int, str]:
-        numero = assento(marca)
-        if isinstance(numero, bool) or not isinstance(numero, int) or numero <= 0:
-            return (1, 0, marca)
-        return (0, numero, marca)
+        valor = numero(marca)
+        return (1, 0, marca) if valor is None else (0, valor, marca)
+
+    nasceu = dict(ao_nascer or {})
+
+    def virou(antes: str, depois: str) -> bool:
+        a, b, na, nb = numero(antes), numero(depois), nasceu.get(antes), nasceu.get(depois)
+        if a is None or b is None or na is None or nb is None:
+            return False
+        return a > b and na < nb
 
     na_ordem = sorted({str(m) for m in marcas}, key=chave)
     existentes = {m: i for m, i in (no_servidor or {}).items() if m in na_ordem}
     de_pe = sorted(existentes, key=lambda m: (existentes[m], m))
-    fica = 0
-    for marca, devida in zip(de_pe, na_ordem, strict=False):
-        if marca != devida:
-            break
-        fica += 1
-    return na_ordem, de_pe[fica:]
+    refazer = [m for i, m in enumerate(de_pe) if any(virou(m, o) for o in de_pe[i + 1 :])]
+    return na_ordem, sorted(refazer, key=chave)
 
 
 def nome_da_marca(marca: str) -> str:

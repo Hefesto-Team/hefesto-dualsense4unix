@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import itertools
 import os
 from pathlib import Path
 from types import ModuleType
@@ -328,3 +329,68 @@ async def test_a_partida_do_servico_marca_a_hora_da_espera(mesa: _Mesa) -> None:
     with pytest.raises(_BastaError):
         await mesa.sub.start(object())
     assert mesa.sub._partida == 321.0, "a partida do serviço não marcou a hora de que a espera do gadget parte"
+
+
+def _a_mesa_de_quatro(mesa: _Mesa, monkeypatch: pytest.MonkeyPatch) -> dict[str, _Controle]:
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
+
+    monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
+    controles = {
+        _P1: _no_cabo(mesa, _P1, 1, "3-8", 28),
+        _P2: _Controle(_P2, "bt", "/dev/hidraw2"),
+        _P3: _no_cabo(mesa, _P3, 3, "3-7", 29),
+        _P4: _Controle(_P4, "bt", "/dev/hidraw4"),
+    }
+    mesa.assentos.update({_P2: 2, _P4: 4})
+    return controles
+
+
+def _o_que_caiu_e_nasceu(
+    mesa: _Mesa, controles: dict[str, _Controle], presentes: list[str]
+) -> tuple[set[str], set[str]]:
+    mesa.servidor.cargas.clear()
+    with structlog.testing.capture_logs() as registros:
+        mesa.volta(*(controles[u] for u in presentes))
+        mesa.volta(*(controles[u] for u in presentes))
+    caidos = {
+        str(r["controle"]) for r in registros if r["event"] == "haptica_endpoint_derrubado"
+    }
+    nomes = {eh.nome_do_endpoint(u): eh.marca_do_aparelho(u) for u in controles}
+    return caidos, {nomes[n] for n in mesa.servidor.cargas if n in nomes}
+
+
+@pytest.mark.parametrize("ordem", list(itertools.permutations((_P1, _P2, _P3, _P4))))
+def test_quem_fica_no_lugar_nao_perde_o_no_quando_outro_entra_ou_sai(
+    mesa: _Mesa, ordem: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    presentes: list[str] = []
+    for uniq in ordem:
+        ficam = {eh.marca_do_aparelho(u) for u in presentes}
+        presentes.append(uniq)
+        caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+        assert not caidos & ficam, f"a entrada de {uniq} derrubou {caidos & ficam}"
+        assert nasceram == {eh.marca_do_aparelho(uniq)}, nasceram
+    for uniq in ordem:
+        ficam = {eh.marca_do_aparelho(u) for u in ordem if u != uniq}
+        sem_ele = [u for u in ordem if u != uniq]
+        caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, sem_ele)
+        assert caidos == {eh.marca_do_aparelho(uniq)} and not nasceram, (caidos, nasceram)
+        caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, list(ordem))
+        assert not caidos & ficam, f"a volta de {uniq} derrubou {caidos & ficam}"
+        assert nasceram == {eh.marca_do_aparelho(uniq)}, nasceram
+    assert mesa.servidor.nossos() == sorted(eh.nome_do_endpoint(u) for u in ordem)
+
+
+def test_quem_troca_de_lugar_de_verdade_renasce_sozinho_atras(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    presentes = [_P1, _P2, _P3, _P4]
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    mesa.assentos.update({_P1: 2, _P2: 1})
+    caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    assert caidos == {eh.marca_do_aparelho(_P1)}, caidos
+    assert nasceram == {eh.marca_do_aparelho(u) for u in (_P1, _P2)}, nasceram
+    na_lista = sorted(presentes, key=lambda u: mesa.servidor.indice(eh.nome_do_endpoint(u)))
+    assert na_lista == [_P3, _P4, _P2, _P1], na_lista
