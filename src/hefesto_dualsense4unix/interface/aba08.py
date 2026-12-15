@@ -252,8 +252,8 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .lado-d{padding-left:16px;border-left:1px solid var(--border-sutil)}
   .pilha{display:flex;flex-direction:column;gap:8px}
 
-  .dicas{margin-bottom:12px}
-  .letreiro{position:relative;display:flex;align-items:center;min-height:46px;box-sizing:border-box;
+  .dicas{margin-bottom:8px}
+  .letreiro{position:relative;display:flex;align-items:center;min-height:30px;box-sizing:border-box;
         overflow:hidden;border:1px solid var(--orange);border-radius:9px;
         background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
   .lt-trilho{display:flex;align-items:center;flex:none;padding-left:100%;will-change:transform;
