@@ -271,11 +271,16 @@ def test_quem_segura_os_pads_completa_a_resposta_na_pergunta_seguinte(
         "meu_pid": 1,
     }
     _relogio_de_um_segundo_por_leitura(monkeypatch)
+    ditos: list[dict[str, int]] = []
+    monkeypatch.setattr(qsp, "_diz_quem_aprovou",
+                        lambda achados, *_a: ditos.append({d: s.pid for d, s in achados.items()}))
     quem = qsp.QuemSeguraOsPads(vigia=_VigiaQuieto())
     assert quem(pads, **opcoes) == {}
+    assert ditos == []
     resposta = quem(pads, **opcoes)
     assert {dono: s.pid for dono, s in resposta.items()} == {"p1": 40}
     assert quem(pads, **opcoes) == resposta
+    assert ditos == [{"p1": 40}]
 
 
 def test_a_memoria_dos_pads_soma_os_pedacos_e_so_fecha_no_ultimo(
