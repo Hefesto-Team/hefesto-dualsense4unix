@@ -3,6 +3,7 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
+import shutil
 import stat
 import subprocess
 from pathlib import Path
@@ -218,39 +219,65 @@ exec "$@"
     assert _pedidos(tmp_path) == [f"lp {mac} RSWITCH"]
 
 
-ADAPTADOR_FRAGIL = ADAPTADOR_A.upper()
+BARROT, REALTEK = "33FA:0010", "0BDA:8771"
 APARELHO_LE = "02:FE:00:00:00:01"
+GAMEPAD = 0x002508
 
 
-def _radio_le(tmp: Path, *, usb: str = "33FA:0010", le: str = "on", con: list[str]) -> dict[str, str]:
+def _endereco(indice: int) -> str:
+    return f"{ADAPTADOR_A.upper()[:-2]}{0xA1 + indice:02X}"
+
+
+def _radio_le(
+    tmp: Path,
+    *,
+    usb: str = BARROT,
+    le: str = "on",
+    con: list[str],
+    outros: tuple[tuple[str, list[str]], ...] = (),
+    classes: dict[str, int] | None = None,
+) -> dict[str, str]:
     pasta = tmp / "fakes"
     pasta.mkdir()
     (tmp / "bt").mkdir()
-    (tmp / "sys" / "hci0" / "device").mkdir(parents=True)
-    vid, pid = usb.split(":")
-    (tmp / "sys" / "hci0" / "device" / "modalias").write_text(f"usb:v{vid}p{pid}d0100dcE0\n", encoding="utf-8")
-    (tmp / "le").write_text(f"{le}\n", encoding="utf-8")
-    (tmp / "con").write_text("".join(f"{linha}\n" for linha in con), encoding="utf-8")
-    controle = f"/org/bluez/hci0/dev_{CONTROLE_1.upper().replace(':', '_')}"
+    (tmp / "classe").mkdir()
+    (tmp / "uid").write_text("0\n", encoding="utf-8")
+    for indice, (usb_do_hci, le_do_hci, con_do_hci) in enumerate(
+        [(usb, le, con), *((u, "on", c) for u, c in outros)]
+    ):
+        (tmp / "sys" / f"hci{indice}" / "device").mkdir(parents=True)
+        vid, pid = usb_do_hci.split(":")
+        (tmp / "sys" / f"hci{indice}" / "device" / "modalias").write_text(
+            f"usb:v{vid}p{pid}d0100dcE0\n", encoding="utf-8")
+        (tmp / f"le-{indice}").write_text(f"{le_do_hci}\n", encoding="utf-8")
+        (tmp / f"con-{indice}").write_text("".join(f"{linha}\n" for linha in con_do_hci), encoding="utf-8")
+        (tmp / f"addr-{indice}").write_text(f"{_endereco(indice)}\n", encoding="utf-8")
+    for mac, classe in ({CONTROLE_1.upper(): GAMEPAD, CONTROLE_2.upper(): GAMEPAD} if classes is None
+                        else classes).items():
+        (tmp / "classe" / mac).write_text(f"{classe}\n", encoding="utf-8")
     corpos = {
-        "id": "echo 0",
+        "id": f"cat '{tmp}/uid'",
         "hciconfig": 'echo "Link policy: RSWITCH HOLD SNIFF PARK"',
         "hcitool": "exit 0",
         "busctl": f"""
 case "$1" in
   status) exit 0 ;;
-  tree) printf '%s\\n' /org/bluez/hci0 '{controle}' ;;
-  get-property) [[ "$3 $5" == "{controle} Class" ]] && echo "u 9480" ;;
+  tree) printf '/org/bluez/%s\\n' $(ls '{tmp}/sys') ;;
+  get-property)
+    [[ "$5" == Class ]] || exit 0
+    m="${{3##*/dev_}}"; f='{tmp}/classe/'"${{m//_/:}}"
+    [[ -f "$f" ]] && echo "u $(cat "$f")" ;;
 esac""",
         "btmgmt": f"""
-[[ "$1" == --index ]] && shift 2
+i=0; [[ "$1" == --index ]] && {{ i="$2"; shift 2; }}
+[[ -f '{tmp}/addr-'$i ]] || exit 1
 case "$1" in
   info)
-    ajuste=""; [[ "$(cat '{tmp}/le')" == on ]] && ajuste="le "
-    printf 'hci0:\\tPrimary controller\\n\\taddr {ADAPTADOR_FRAGIL} version 13 manufacturer 93\\n'
+    ajuste=""; [[ "$(cat '{tmp}/le-'$i)" == on ]] && ajuste="le "
+    printf 'hci%s:\\tPrimary controller\\n\\taddr %s version 13 manufacturer 93\\n' "$i" "$(cat '{tmp}/addr-'$i)"
     printf '\\tcurrent settings: powered bondable ssp br/edr %ssecure-conn\\n' "$ajuste" ;;
-  con) cat '{tmp}/con' ;;
-  le) printf 'le %s\\n' "$2" >> '{tmp}/pedidos'; printf '%s\\n' "$2" > '{tmp}/le' ;;
+  con) cat '{tmp}/con-'$i ;;
+  le) printf 'hci%s le %s\\n' "$i" "$2" >> '{tmp}/pedidos'; printf '%s\\n' "$2" > '{tmp}/le-'$i ;;
 esac""",
         "systemd-run": """
 while [[ "$1" == --* ]]; do
@@ -277,7 +304,7 @@ exec "$@"
 
 def _borda(tmp: Path, ambiente: dict[str, str], *args: str, con: list[str] | None = None) -> None:
     if con is not None:
-        (tmp / "con").write_text("".join(f"{linha}\n" for linha in con), encoding="utf-8")
+        (tmp / "con-0").write_text("".join(f"{linha}\n" for linha in con), encoding="utf-8")
     subprocess.run(
         ["bash", str(RAIZ / "scripts" / "bt_active_mode.sh"), *args],
         env=ambiente, check=True, timeout=30,
@@ -290,6 +317,8 @@ def _marcas(tmp: Path) -> list[str]:
 
 
 CONTROLE_NO_RADIO = f"{CONTROLE_1.upper()} type BR/EDR"
+OUTRO_CONTROLE_NO_RADIO = f"{CONTROLE_2.upper()} type BR/EDR"
+MARCA_DO_FRAGIL = _endereco(0).replace(":", "")
 
 
 def test_o_controle_no_adaptador_que_trava_na_busca_le_desliga_o_le_e_o_ultimo_que_sai_o_devolve(
@@ -298,12 +327,39 @@ def test_o_controle_no_adaptador_que_trava_na_busca_le_desliga_o_le_e_o_ultimo_q
     ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO])
     na_borda = {**ambiente, "DEVPATH": "/devices/virtual/misc/uhid/0005:054C:0CE6.0006"}
     _borda(tmp_path, na_borda, "--so-le", "add", CONTROLE_1)
-    assert _pedidos(tmp_path) == ["le off"]
-    assert _marcas(tmp_path) == [ADAPTADOR_FRAGIL.replace(":", "")]
+    assert _pedidos(tmp_path) == ["hci0 le off"]
+    assert _marcas(tmp_path) == [MARCA_DO_FRAGIL]
     _borda(tmp_path, ambiente, "--quiet")
-    assert _pedidos(tmp_path) == ["le off"]
+    assert _pedidos(tmp_path) == ["hci0 le off"]
     _borda(tmp_path, na_borda, "--so-le", "remove", CONTROLE_1)
-    assert _pedidos(tmp_path) == ["le off", "le on"]
+    assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
+    assert _marcas(tmp_path) == []
+
+
+def test_a_vigia_sozinha_desliga_e_devolve_o_le_quando_a_borda_se_perdeu(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO])
+    _borda(tmp_path, ambiente, "--quiet")
+    assert _pedidos(tmp_path) == ["hci0 le off"]
+    assert _marcas(tmp_path) == [MARCA_DO_FRAGIL]
+    _borda(tmp_path, ambiente, "--quiet", con=[])
+    assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
+    assert _marcas(tmp_path) == []
+
+
+def test_so_o_adaptador_da_lista_perde_o_le_e_so_quando_o_ultimo_controle_sai(tmp_path: Path) -> None:
+    ambiente = _radio_le(
+        tmp_path, con=[CONTROLE_NO_RADIO, OUTRO_CONTROLE_NO_RADIO],
+        outros=((REALTEK, [f"{CLONE} type BR/EDR"]),),
+        classes={CONTROLE_1.upper(): GAMEPAD, CONTROLE_2.upper(): GAMEPAD, CLONE: GAMEPAD},
+    )
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_2)
+    _borda(tmp_path, ambiente, "--quiet")
+    assert _pedidos(tmp_path) == ["hci0 le off"]
+    _borda(tmp_path, ambiente, "--so-le", "remove", CONTROLE_1)
+    assert _pedidos(tmp_path) == ["hci0 le off"]
+    _borda(tmp_path, ambiente, "--so-le", "remove", CONTROLE_2, con=[OUTRO_CONTROLE_NO_RADIO])
+    assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
     assert _marcas(tmp_path) == []
 
 
@@ -311,17 +367,43 @@ def test_o_le_desligado_pelo_hefesto_volta_no_desinstalar(tmp_path: Path) -> Non
     ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO])
     _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
     _borda(tmp_path, ambiente, "--devolver-le")
-    assert _pedidos(tmp_path) == ["le off", "le on"]
+    assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
     assert not (tmp_path / "marcas").exists()
+
+
+INICIO_DA_DEVOLUCAO = "    if [[ -f /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh ]]; then\n"
+FIM_DA_DEVOLUCAO = "/usr/local/lib/hefesto-dualsense4unix/bt_rebind_orphans.sh 2>/dev/null || true\n"
+
+
+def test_o_desinstalar_devolve_o_le_antes_de_tirar_o_script(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO])
+    lib, varlib = tmp_path / "lib", tmp_path / "varlib"
+    lib.mkdir()
+    (lib / "bt_active_mode.sh").write_bytes((RAIZ / "scripts" / "bt_active_mode.sh").read_bytes())
+    ambiente["HEFESTO_LE_MARCAS"] = str(varlib / "le-desligado")
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    assert (varlib / "le-desligado" / MARCA_DO_FRAGIL).exists()
+    texto = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
+    inicio = texto.index(INICIO_DA_DEVOLUCAO)
+    bloco = texto[inicio:texto.index(FIM_DA_DEVOLUCAO, inicio) + len(FIM_DA_DEVOLUCAO)]
+    bloco = bloco.replace("/usr/local/lib/hefesto-dualsense4unix", str(lib)).replace(
+        "/var/lib/hefesto-dualsense4unix", str(varlib))
+    for _ in range(2):
+        subprocess.run(["bash", "-c", 'sudo() { "$@"; }\n' + bloco], env=ambiente, check=True, timeout=30)
+        assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
+        assert not (varlib / "le-desligado").exists()
+        assert not (lib / "bt_active_mode.sh").exists()
+        (varlib / "le-desligado").mkdir(parents=True)
+        (varlib / "le-desligado" / MARCA_DO_FRAGIL).touch()
 
 
 @pytest.mark.parametrize(
     ("usb", "le", "con", "no_diario"),
     [
-        ("0BDA:8771", "on", [CONTROLE_NO_RADIO], ""),
-        ("33FA:0010", "on", [CONTROLE_NO_RADIO, f"{APARELHO_LE} type LE Random"], "aparelho LE ligado"),
-        ("33FA:0010", "off", [CONTROLE_NO_RADIO], ""),
-        ("33FA:0010", "on", [f"{CLONE} type BR/EDR"], ""),
+        (REALTEK, "on", [CONTROLE_NO_RADIO], ""),
+        (BARROT, "on", [CONTROLE_NO_RADIO, f"{APARELHO_LE} type LE Random"], "aparelho LE ligado"),
+        (BARROT, "off", [CONTROLE_NO_RADIO], ""),
+        (BARROT, "on", [f"{CLONE} type BR/EDR"], ""),
     ],
     ids=["fora-da-lista", "com-aparelho-le", "le-desligado-por-quem-usa", "sem-controle"],
 )
@@ -330,11 +412,62 @@ def test_o_le_fica_como_esta_quando_nao_e_o_hefesto_que_o_desligaria(
 ) -> None:
     ambiente = _radio_le(tmp_path, usb=usb, le=le, con=con)
     _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    _borda(tmp_path, ambiente, "--quiet")
     _borda(tmp_path, ambiente, "--so-le", "remove", CONTROLE_1, con=[])
     assert _pedidos(tmp_path) == []
     assert _marcas(tmp_path) == []
     diario = tmp_path / "diario"
-    assert no_diario in (diario.read_text(encoding="utf-8") if diario.exists() else "")
+    texto = diario.read_text(encoding="utf-8") if diario.exists() else ""
+    assert no_diario in texto
+    assert texto.count("NÃO desliguei") == (1 if no_diario else 0)
+
+
+@pytest.mark.parametrize("onde", ["bluez", "pareamento"])
+@pytest.mark.parametrize("classe", ["0x002508", "0x002504", "0x240404", "0x002540", "0x002580", "0x0025C8"])
+def test_o_root_conta_como_controle_a_mesma_classe_que_o_esquecer(
+    tmp_path: Path, onde: str, classe: str
+) -> None:
+    from hefesto_dualsense4unix.utils.memoria_dos_controles import e_controle_pelo_info
+
+    info = f"[General]\nClass={classe}\n"
+    ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO],
+                         classes={CONTROLE_1.upper(): int(classe, 16)} if onde == "bluez" else {})
+    if onde == "pareamento":
+        pasta = tmp_path / "bt" / _endereco(0) / CONTROLE_1.upper()
+        pasta.mkdir(parents=True)
+        (pasta / "info").write_text(info, encoding="utf-8")
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    assert _pedidos(tmp_path) == (["hci0 le off"] if e_controle_pelo_info(info) else [])
+
+
+INICIO_DO_DOCTOR = '    local _linha_le _ativo=""\n'
+FIM_DO_DOCTOR = "    local _hci _lp _alias"
+
+
+def test_o_doctor_mostra_o_le_do_adaptador_da_lista_sem_pedir_root(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO], outros=((REALTEK, []),))
+    (tmp_path / "uid").write_text("1000\n", encoding="utf-8")
+    texto = (RAIZ / "scripts" / "doctor.sh").read_text(encoding="utf-8")
+    inicio = texto.index(INICIO_DO_DOCTOR)
+    trecho = texto[inicio:texto.index(FIM_DO_DOCTOR, inicio)].replace(
+        "/usr/local/lib/hefesto-dualsense4unix", str(tmp_path / "nada"))
+    roteiro = f"info() {{ printf 'INFO %s\\n' \"$*\"; }}\nROOT_DIR='{RAIZ}'\nf() {{\n{trecho}}}\nf\n"
+
+    def linhas() -> list[str]:
+        saida = subprocess.run(["bash", "-c", roteiro], env=ambiente, check=True, timeout=30,
+                               capture_output=True, text=True).stdout
+        return saida.splitlines()
+
+    assert linhas() == ["INFO hci0 tem o firmware que trava na busca LE: LE ligado (sai quando um controle entra nele)"]
+    (tmp_path / "le-0").write_text("off\n", encoding="utf-8")
+    assert linhas() == [
+        "INFO hci0 tem o firmware que trava na busca LE: LE desligado (a busca LE de outro programa não o derruba)"]
+    assert _pedidos(tmp_path) == []
+    shutil.rmtree(tmp_path / "sys")
+    for addr in tmp_path.glob("addr-*"):
+        addr.unlink()
+    assert linhas() == []
+    assert not (tmp_path / "diario").exists()
 
 
 def _a_regra_roda(evento: dict[str, str]) -> list[str] | None:
@@ -359,7 +492,7 @@ def _a_regra_roda(evento: dict[str, str]) -> list[str] | None:
 
 def test_a_regra_do_udev_concilia_o_le_quando_um_controle_entra_ou_sai_pelo_radio(tmp_path: Path) -> None:
     ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO])
-    for acao, pedidos in (("add", ["le off"]), ("remove", ["le off", "le on"])):
+    for acao, pedidos in (("add", ["hci0 le off"]), ("remove", ["hci0 le off", "hci0 le on"])):
         evento = {
             "ACTION": acao,
             "SUBSYSTEM": "hid",

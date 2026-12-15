@@ -1269,7 +1269,7 @@ _ensaio_camada() {
                 return 0
             fi
             _faria_root "instalar oito roteiros de Bluetooth em /usr/local/lib/hefesto-dualsense4unix/ (snapshot e restauro de bonds, watchdog, modo ativo)"
-            _faria_root "rodar bt_active_mode.sh AGORA (tira o Pro Controller do modo sniff — não reinicia o bluetoothd)"
+            _faria_root "rodar bt_active_mode.sh AGORA (tira o Pro Controller do modo sniff e desliga o LE do adaptador cujo firmware trava na busca LE enquanto houver controle nele — não reinicia o bluetoothd)"
             _faria_root "instalar /etc/systemd/system/bluetooth.service.d/10-hefesto-resilience.conf (Restart + WatchdogSec=0 + snapshot na parada)"
             _faria_root "instalar os timers hefesto-bt-bonds-snapshot e hefesto-bt-health-watchdog em /etc/systemd/system/ e habilitá-los"
             _faria_root "tirar /etc/systemd/system/hefesto-bt-health-watchdog.service.d/10-hefesto-maquina.conf, se uma instalação anterior o deixou (o nome do lugar vem do maquina.json da conta que está na sessão, e não da casa de quem instalou)"
@@ -1914,7 +1914,7 @@ else
             80-*) rules_desc='motion sensors fora da API js legada' ;;
             81-hefesto-usb-power.rules) rules_desc='controles e adaptadores BT nunca dormem (USB)' ;;
             81-hefesto-usb-host-power.rules) rules_desc='hosts USB (xHCI) sem economia que derruba o barramento' ;;
-            82-nintendo-pro-nosniff.rules) rules_desc='Pro Controller sai do sniff na borda da conexão (BT)' ;;
+            82-nintendo-pro-nosniff.rules) rules_desc='Pro Controller sai do sniff e o adaptador que trava na busca LE fica sem LE com controle nele (BT)' ;;
             83-hefesto-bond-snapshot.rules) rules_desc='snapshot dos bonds BT na borda da conexão' ;;
             84-nintendo-pro-variant.rules) rules_desc='separa o Pro genuíno do 8BitDo clone (bcdDevice)' ;;
             *)    rules_desc='' ;;

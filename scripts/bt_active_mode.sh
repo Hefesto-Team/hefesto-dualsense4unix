@@ -43,7 +43,7 @@ case "${1:-}" in
         fi
         ;;
     --devolver-le) MODO=devolver ;;
-    --estado-le) MODO=estado ;;
+    --estado-le) MODO=estado; QUIET=1; LOG_DEST=none ;;
 esac
 
 if [[ "${MODO}" != "estado" && "$(id -u)" -ne 0 ]]; then
@@ -253,7 +253,7 @@ _e_controle_classico() {
     local classe
     classe="$(_classe_do_aparelho "$@")"
     [[ -n "${classe}" ]] || return 1
-    (( ((classe >> 8) & 0x1f) == 5 )) || return 1
+    (( ((classe >> 8) & 0x1f) == 5 && (classe & 0xc0) == 0 )) || return 1
     (( ((classe >> 2) & 0xf) == 1 || ((classe >> 2) & 0xf) == 2 ))
 }
 
@@ -305,7 +305,7 @@ _le_conciliar() {
         if [[ "${controles}" -gt 0 ]]; then
             [[ "${LE_LIGADO}" -eq 1 ]] || continue
             if [[ "${le_alheio}" -eq 1 ]]; then
-                log "NÃO desliguei o LE de ${hci} com controle ligado nele: há um aparelho LE ligado no mesmo adaptador e desligar o LE o derrubaria; a busca de outro programa ainda pode derrubar o controle"
+                [[ "${MODO}" == le ]] && log "NÃO desliguei o LE de ${hci} com controle ligado nele: há um aparelho LE ligado no mesmo adaptador e desligar o LE o derrubaria; a busca de outro programa ainda pode derrubar o controle"
                 continue
             fi
             if [[ -z "${marca}" || -L "${MARCAS_LE}" || -L "${marca}" ]] \
@@ -357,9 +357,9 @@ _le_estado() {
         if ! command -v btmgmt >/dev/null 2>&1 || ! _le_do_adaptador "${hci}"; then
             printf '%s tem o firmware que trava na busca LE; o estado do LE não se leu\n' "${hci}"
         elif [[ "${LE_LIGADO}" -eq 1 ]]; then
-            printf '%s tem o firmware que trava na busca LE: LE ligado, sem controle nele\n' "${hci}"
+            printf '%s tem o firmware que trava na busca LE: LE ligado (sai quando um controle entra nele)\n' "${hci}"
         else
-            printf '%s tem o firmware que trava na busca LE: LE desligado enquanto houver controle nele\n' "${hci}"
+            printf '%s tem o firmware que trava na busca LE: LE desligado (a busca LE de outro programa não o derruba)\n' "${hci}"
         fi
     done
 }
