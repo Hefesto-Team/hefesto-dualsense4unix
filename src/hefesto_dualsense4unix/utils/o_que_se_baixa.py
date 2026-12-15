@@ -197,8 +197,8 @@ BAIXADOS: tuple[Baixado, ...] = (
         baixa=("src/hefesto_dualsense4unix/mods/vitrine.py", "def baixar_da_internet"),
         raiz="estado",
         caminho="vitrine",
-        apaga=("uninstall.sh", "nenhum passo o nomeia"),
-        prazo="trocado a cada consulta; no --purge-config vai para o backup",
+        apaga=("uninstall.sh", "removendo o catálogo baixado da vitrine"),
+        prazo="trocado a cada consulta; sai no --purge-config, sem ir ao backup",
     ),
     Baixado(
         nome="o perfil da comunidade",
