@@ -495,10 +495,15 @@ def test_o_ensaio_nao_grava_a_medida(tmp_path: Path) -> None:
     assert not (tmp_path / "estado").exists()
 
 
-def test_o_estado_que_nao_se_escreve_nao_derruba_o_install(tmp_path: Path) -> None:
-    (tmp_path / "estado").write_text("", encoding="utf-8")
-    saida = _o_install_de_verdade(f"set -euo pipefail\n{TRES_PASSOS}echo seguiu", tmp_path)
-    assert saida.endswith("[11d] depois do fim\nseguiu\n")
+@pytest.mark.skipif(os.geteuid() == 0, reason="o root escreve no arquivo sem permissão")
+@pytest.mark.parametrize("quebra", ["estado-e-arquivo", "trava-no-meio"])
+def test_o_estado_que_nao_se_escreve_nao_derruba_o_install(tmp_path: Path, quebra: str) -> None:
+    if quebra == "estado-e-arquivo":
+        (tmp_path / "estado").write_text("", encoding="utf-8")
+    passos = TRES_PASSOS.replace(
+        'SECONDS=3\n', 'SECONDS=3\nchmod a-w "${_TEMPO_DOS_PASSOS}"\n' if quebra == "trava-no-meio" else 'SECONDS=3\n')
+    saida = _o_install_de_verdade(f"exec 2>&1\nset -euo pipefail\n{passos}echo seguiu", tmp_path)
+    assert saida == "\n[1/11] verificando\n\n[2/11] o Python\n\n[11d] depois do fim\nseguiu\n"
 
 
 def test_todo_fim_do_install_fecha_a_medida_do_ultimo_passo() -> None:

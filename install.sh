@@ -408,7 +408,7 @@ _PASSO_COMECOU=0
 _anotar_o_tempo_do_passo() {
     [[ -n "${_TEMPO_DOS_PASSOS}" ]] || return 0
     if [[ -n "${_PASSO_ABERTO}" ]]; then
-        printf '%s\t%s\n' "$((SECONDS - _PASSO_COMECOU))" "${_PASSO_ABERTO}" >> "${_TEMPO_DOS_PASSOS}" 2>/dev/null || true
+        { printf '%s\t%s\n' "$((SECONDS - _PASSO_COMECOU))" "${_PASSO_ABERTO}" >> "${_TEMPO_DOS_PASSOS}"; } 2>/dev/null || true
     elif ! { mkdir -p "${_TEMPO_DOS_PASSOS%/*}" && : > "${_TEMPO_DOS_PASSOS}"; } 2>/dev/null; then
         _TEMPO_DOS_PASSOS=""
         return 0
