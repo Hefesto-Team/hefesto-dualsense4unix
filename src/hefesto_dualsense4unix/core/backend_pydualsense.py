@@ -2199,6 +2199,29 @@ class PyDualSenseController(IController):
         pecas.sort(key=lambda peca: (peca[0], peca[1]))
         return [peca for _, _, peca in pecas]
 
+    _mesa_da_vez: tuple[int, dict[bool, dict[str, Any]]] | None = None
+
+    @contextlib.contextmanager
+    def uma_mesa_de_cores(self) -> Iterator[None]:
+        if self._mesa_da_vez is not None:
+            yield
+            return
+        self._mesa_da_vez = (threading.get_ident(), {})
+        try:
+            yield
+        finally:
+            self._mesa_da_vez = None
+
+    def _cores_da_mesa_locked(self, *, incluir_coop: bool) -> dict[str, Any]:
+        vez = self._mesa_da_vez
+        if vez is None or vez[0] != threading.get_ident():
+            return cores_sem_colisao(self._mesa_de_cores_locked(incluir_coop=incluir_coop))
+        feitas = vez[1].get(incluir_coop)
+        if feitas is None:
+            feitas = vez[1][incluir_coop] = cores_sem_colisao(
+                self._mesa_de_cores_locked(incluir_coop=incluir_coop))
+        return feitas
+
     def _com_cor_unica_locked(
         self, key: str, r: _ResolvidoDoDaemon, *, incluir_coop: bool
     ) -> _DesiredOutput:
@@ -2207,8 +2230,7 @@ class PyDualSenseController(IController):
         uniq = self._key_to_uniq(key)
         if uniq is None:
             return r.saida
-        mesa = self._mesa_de_cores_locked(incluir_coop=incluir_coop)
-        cor = cores_sem_colisao(mesa).get(uniq)
+        cor = self._cores_da_mesa_locked(incluir_coop=incluir_coop).get(uniq)
         if cor is None or cor == r.saida.led:
             return r.saida
         return replace(r.saida, led=cor)
@@ -2714,7 +2736,7 @@ class PyDualSenseController(IController):
                 self._conexoes_bt_novas += novas_bt
 
         new_keys = {k for k, _ in new_handles}
-        with self._io_lock:
+        with self._io_lock, self.uma_mesa_de_cores():
             reclaim_candidates = [
                 (
                     key,
@@ -2953,7 +2975,7 @@ class PyDualSenseController(IController):
             if k not in prev or _node_dir(prev[k]) != _node_dir(mapping[k])
         ]
         if new_keys:
-            with self._io_lock:
+            with self._io_lock, self.uma_mesa_de_cores():
                 pode_player = self._pode_escrever_player_leds()
                 reasserts = [
                     (key, mapping[key], self._merged_desired_for_key(key))
@@ -3209,7 +3231,7 @@ class PyDualSenseController(IController):
         return saida
 
     def reescrever_lightbar_por_hidraw(self) -> dict[str, bool]:
-        with self._io_lock:
+        with self._io_lock, self.uma_mesa_de_cores():
             pode_player = self._pode_escrever_player_leds()
             alvos = [
                 (key, handle, self._merged_desired_for_key(key))
@@ -3276,7 +3298,7 @@ class PyDualSenseController(IController):
 
     def reafirmar_barra_e_numero(self, uniqs: Iterable[str]) -> dict[str, bool]:
         alvos_uniq = {u for u in (self._key_to_uniq(x) for x in uniqs) if u}
-        with self._io_lock:
+        with self._io_lock, self.uma_mesa_de_cores():
             pode_player = self._pode_escrever_player_leds()
             alvos = []
             for key, handle in self._handles.items():
@@ -3514,7 +3536,7 @@ class PyDualSenseController(IController):
         return quantos
 
     def restaurar_lightbar_do_perfil(self) -> int:
-        with self._io_lock:
+        with self._io_lock, self.uma_mesa_de_cores():
             itens = [
                 (key, handle, self._sysfs.get(key), self._merged_desired_for_key(key).led)
                 for key, handle in self._handles.items()
@@ -5213,7 +5235,7 @@ class PyDualSenseController(IController):
         }
 
     def reassert_resolved_outputs(self, *, verify: bool = False) -> None:
-        with self._io_lock:
+        with self._io_lock, self.uma_mesa_de_cores():
             check = verify and not self._game_wins()
             posse = set(self._sysfs_written) if check else set()
             pode_player = self._pode_escrever_player_leds()

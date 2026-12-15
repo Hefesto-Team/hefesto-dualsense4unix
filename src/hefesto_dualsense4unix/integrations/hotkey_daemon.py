@@ -132,6 +132,8 @@ class HotkeyManager:
     _gestos: GestosDosAcessorios | None = field(default=None, init=False, repr=False)
     _tarefas: set[asyncio.Task[Any]] = field(
         default_factory=set, init=False, repr=False, compare=False)
+    _combos_feitos: tuple[Any, dict[str, frozenset[str]]] | None = field(
+        default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.gestos_valem is not None and self.on_gesto is not None:
@@ -150,24 +152,35 @@ class HotkeyManager:
             "ponte": self.config.next_bridge,
             "mascara": self.config.next_mask,
         }
-        if self.combos_da_maquina is not None:
-            bruto = self._com_a_tabela_da_maquina(bruto)
-        return {
+        ativos = self._ativos_da_maquina()
+        chave = (tuple(bruto.items()), ativos)
+        feitos = self._combos_feitos
+        if feitos is not None and feitos[0] == chave:
+            return dict(feitos[1])
+        if ativos is not None:
+            bruto = self._com_a_tabela_da_maquina(bruto, ativos)
+        fora = {
             nome: frozenset(b.lower() for b in tupla)
             for nome, tupla in bruto.items()
             if tupla
         }
+        self._combos_feitos = (chave, fora)
+        return dict(fora)
+
+    def _ativos_da_maquina(self) -> dict[str, tuple[str, ...]] | None:
+        if self.combos_da_maquina is None:
+            return None
+        try:
+            return dict(self.combos_da_maquina() or {})
+        except Exception as exc:
+            logger.warning("hotkey_tabela_da_maquina_ilegivel", err=str(exc))
+            return None
 
     def _com_a_tabela_da_maquina(
-        self, bruto: dict[str, tuple[str, ...]]
+        self, bruto: dict[str, tuple[str, ...]], ativos: dict[str, tuple[str, ...]]
     ) -> dict[str, tuple[str, ...]]:
         from hefesto_dualsense4unix.core.acoes_do_gesto import GESTOS
 
-        try:
-            ativos = dict(self.combos_da_maquina() or {}) if self.combos_da_maquina else {}
-        except Exception as exc:
-            logger.warning("hotkey_tabela_da_maquina_ilegivel", err=str(exc))
-            return bruto
         do_gerente = {g.nome_no_gerente: c for c, g in GESTOS.items()}
         fora = {nome: tupla for nome, tupla in bruto.items()
                 if do_gerente.get(nome) is None or do_gerente[nome] in ativos}

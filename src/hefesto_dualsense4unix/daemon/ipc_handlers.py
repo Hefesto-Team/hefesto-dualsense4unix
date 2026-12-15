@@ -4611,6 +4611,15 @@ class IpcHandlersMixin:
         self, result: dict[str, Any], entries: list[dict[str, Any]], state: Any, *,
         entradas: bool = True, saude: bool = True,
     ) -> None:
+        uma_mesa = getattr(type(self.controller), "uma_mesa_de_cores", None)
+        with uma_mesa(self.controller) if callable(uma_mesa) else contextlib.nullcontext():
+            self._enriquecer_e_medir_o_ar_com_uma_mesa(
+                result, entries, state, entradas=entradas, saude=saude)
+
+    def _enriquecer_e_medir_o_ar_com_uma_mesa(
+        self, result: dict[str, Any], entries: list[dict[str, Any]], state: Any, *,
+        entradas: bool, saude: bool,
+    ) -> None:
         with contextlib.suppress(Exception):
             self._enrich_controllers_per_controller(entries, state, entradas=entradas)
         with contextlib.suppress(Exception):
