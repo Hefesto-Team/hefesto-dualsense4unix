@@ -15,6 +15,7 @@ from html.parser import HTMLParser
 from typing import Any, NamedTuple
 
 from hefesto_dualsense4unix.interface import controle_vivo as cv
+from hefesto_dualsense4unix.interface.monta import CSS_DAS_TIRAS_DE_LUZ, CSS_LUZINHAS
 from hefesto_dualsense4unix.interface.desenho_dos_lancadores import (
     CONFIGURAR_ROTULO,
     IDENTIFICAR_ROTULO,
@@ -34,7 +35,7 @@ CSS_DA_VITRINE = (
     ".vit-cx{width:1040px}\n"
     ".vit-cx .ext-lista{max-height:60vh}\n")
 CSS = ((_PASTA / "experimental.css").read_text(encoding="utf-8") + cv.CSS + CSS_DA_VITRINE
-       + folha_do_giro("#mod-janela .mj-gira"))
+       + folha_do_giro("#mod-janela .mj-gira") + CSS_DAS_TIRAS_DE_LUZ + CSS_LUZINHAS)
 SCRIPT = (_PASTA / "comportamento.js").read_text(encoding="utf-8") + cv.JS
 _ICONES: dict[str, str] = json.loads((_PASTA / "icones.json").read_text(encoding="utf-8"))
 
@@ -1579,6 +1580,7 @@ JANELA_DA_ESCRITA_MS = 500
 SENTE = "sente"
 ESCUTA = "escuta"
 FIGURAS_DO_QUE_SENTE = ("haptica", "vibracao", "gatilho", "luz", "leds", "som")
+CANAIS_DA_LUZ = ("luz", "leds")
 FIGURAS_DO_QUE_ESCUTA = ("som", "vibracao", "microfone", "mira", "gatilho")
 GESTO_DO_VIBRA_COM = "vibra-com-da-modificacao"
 ID_DO_VIBRA_COM = "mod-vibra-com"
@@ -1598,6 +1600,8 @@ def escolhas_do_vibra_com() -> tuple[tuple[str, str], ...]:
 class Painel(NamedTuple):
     forcas: Mapping[str, float]
     vibra_com: tuple[str, ...] = ()
+    estado: Mapping[str, Any] | None = None
+    tintas: tuple[tuple[int, str], ...] = ()
 
 
 def forca_da_escrita(ha_ms: int, janela_ms: float = JANELA_DA_ESCRITA_MS) -> float:
@@ -1665,13 +1669,6 @@ def _arcos(v: float, faisca: bool = False) -> str:
     return _svg("36 52 256 132", arco(110, "L2") + arco(250, "R2"))
 
 
-def _tirinha(v: float) -> str:
-    pontos = "".join(f'<circle cx="{104 + i * 28}" cy="40" r="7" '
-                     f'fill="{CLARO if v > 0 else APAGADO}"/>' for i in range(5))
-    return _svg("24 14 222 72", f'<rect x="80" y="21" width="160" height="38" rx="19" '
-                f'fill="#1b1c26" stroke="{APAGADO}" stroke-width="2"/>{pontos}')
-
-
 def _volume(v: float) -> str:
     acesas = math.ceil(round(v * 5, 6))
     return _svg("80 4 200 130", "".join(
@@ -1715,11 +1712,59 @@ def _sismo(nivel: int) -> str:
 
 def figura_do_que_sente(canal: str, forca: float) -> str:
     v = max(0.0, min(1.0, float(forca)))
-    if canal == "luz":
-        return f'<div class="mk-barra{" acesa" if v > 0 else ""}"></div>'
-    desenho = {"haptica": _onda, "vibracao": _circulos, "gatilho": _arcos, "leds": _tirinha,
-               "som": _volume}.get(canal)
+    desenho = {"haptica": _onda, "vibracao": _circulos, "gatilho": _arcos, "som": _volume}.get(canal)
     return desenho(v) if desenho else ""
+
+
+def _jogador_do_vivo(c: Any) -> int:
+    j = c.get("jogador") if isinstance(c, Mapping) else None
+    return j if isinstance(j, int) and not isinstance(j, bool) and j > 0 else 0
+
+
+def forcas_da_luz(estado: Mapping[str, Any] | None) -> tuple[list[int], dict[tuple[str, int], float]]:
+    ao = (estado or {}).get("ao_vivo")
+    ao = ao if isinstance(ao, Mapping) else {}
+    jogadores = [_jogador_do_vivo(c) for c in ao.get("controles") or ()]
+    forcas: dict[tuple[str, int], float] = {}
+    if (estado or {}).get("ligado") is not True:
+        return jogadores, forcas
+    for e in ao.get("escritas") or ():
+        if not isinstance(e, Mapping) or e.get("canal") not in CANAIS_DA_LUZ:
+            continue
+        ha, posicao = e.get("ha_ms"), e.get("controle")
+        if isinstance(ha, bool) or not isinstance(ha, int):
+            continue
+        if e.get("todos") is True:
+            quem = range(len(jogadores))
+        elif isinstance(posicao, int) and not isinstance(posicao, bool) and 0 <= posicao < len(jogadores):
+            quem = range(posicao, posicao + 1)
+        else:
+            continue
+        for n in quem:
+            chave = (str(e["canal"]), n)
+            forcas[chave] = max(forcas.get(chave, 0.0), forca_da_escrita(ha))
+    return jogadores, forcas
+
+
+def figura_da_luz(estado: Mapping[str, Any] | None, tintas: Mapping[int, str],
+                  barra: bool, luzes: bool) -> str:
+    from hefesto_dualsense4unix.core.led_control import player_slot_color
+    from hefesto_dualsense4unix.interface.pacotes.a04_iluminacao import (
+        ACESA,
+        APAGADA,
+        desenho_da_luz,
+    )
+
+    jogadores, forcas = forcas_da_luz(estado)
+    linhas = []
+    for n, j in enumerate(jogadores or [0]):
+        da_barra = forcas.get(("luz", n), 0.0) if barra else 0.0
+        das_luzes = forcas.get(("leds", n), 0.0) if luzes else 0.0
+        tinta = (tintas.get(j) or "#%02X%02X%02X" % player_slot_color(j)) if j and da_barra else ""
+        linhas.append(f'<div class="aceso{" acesa" if tinta or das_luzes else ""}">'
+                      f'{desenho_da_luz(tinta, da_barra or 1.0, j if das_luzes else 0, estado=ACESA if tinta else APAGADA)}'
+                      "</div>")
+    return f'<div class="mk-luzes">{"".join(linhas)}</div>'
 
 
 def figura_do_que_escuta(canal: str, leitura: Mapping[str, Any] | None) -> str:
@@ -1784,8 +1829,40 @@ def _par_da_faixa(o: OpcaoDaJanela) -> str:
             f'<span>{_e(o.rotulo)}</span>{selo}{_controle_da_opcao(o)}</div>')
 
 
-def _quadro_que_sente(o: OpcaoDaJanela, painel: Painel) -> str:
-    return (f'<div class="mk-q mk-q-sente{"" if o.valor else " apagada"}">'
+def _quadro_da_luz(juntas: Sequence[OpcaoDaJanela], painel: Painel, classe: str) -> str:
+    ligada = {o.canal: bool(o.valor) for o in juntas}
+    apagada = "" if any(ligada.values()) else " apagada"
+    sem = "".join(f" sem-{c}" for c in CANAIS_DA_LUZ if c in ligada and not ligada[c])
+    figura = figura_da_luz(painel.estado, dict(painel.tintas), ligada.get("luz", False),
+                           ligada.get("leds", False))
+    return (f'<div class="mk-q mk-q-sente mk-q-luz{classe}{apagada}{sem}">'
+            f'{"".join(_chave_da_fileira(o, trilha=False) for o in juntas)}'
+            f'<div class="mk-fig" id="{PEDACO}figura-{_a(juntas[0].id)}">{figura}</div></div>')
+
+
+def _quadros_que_sentem(sente: Sequence[OpcaoDaJanela], painel: Painel) -> str:
+    juntas = [o for o in sente if o.canal in CANAIS_DA_LUZ]
+    grupos: list[list[OpcaoDaJanela]] = []
+    for o in sente:
+        if o.canal not in CANAIS_DA_LUZ:
+            grupos.append([o])
+        elif o is juntas[0]:
+            grupos.append(juntas)
+    ultima = grupos[len(grupos) - len(grupos) % 3:] if len(grupos) % 3 == 2 else []
+
+    def classe(g: list[OpcaoDaJanela]) -> str:
+        if not any(g is u for u in ultima):
+            return ""
+        if any(u is juntas for u in ultima):
+            return " mk-dobro" if g is juntas else ""
+        return " mk-meia"
+    return "".join(
+        _quadro_da_luz(g, painel, classe(g)) if g is juntas else _quadro_que_sente(g[0], painel, classe(g))
+        for g in grupos)
+
+
+def _quadro_que_sente(o: OpcaoDaJanela, painel: Painel, classe: str = "") -> str:
+    return (f'<div class="mk-q mk-q-sente{classe}{"" if o.valor else " apagada"}">'
             f'{_chave_da_fileira(o, trilha=False)}<div class="mk-fig" id="{PEDACO}figura-{_a(o.id)}">'
             f'{figura_do_que_sente(o.canal, painel.forcas.get(o.canal, 0.0) if o.valor else 0.0)}'
             "</div></div>")
@@ -1819,7 +1896,7 @@ def _painel_html(itens: Sequence[OpcaoDaJanela], acoes_de: Mapping[str, str],
     impar = len(escuta) % 2 == 1
     return (f'<div class="mk">{faixa}'
             f'<section class="mk-bloco"><div class="mj-ct-tit">{_e(nome_sente)}</div>'
-            f'<div class="mk-grade-sente">{"".join(_quadro_que_sente(o, painel) for o in sente)}'
+            f'<div class="mk-grade-sente">{_quadros_que_sentem(sente, painel)}'
             f'</div></section><section class="mk-bloco"><div class="mj-ct-tit">{_e(nome_escuta)}'
             f'</div><div class="mk-grade-escuta">'
             f'{"".join(_quadro_que_escuta(o, painel, impar and n == 0) for n, o in enumerate(escuta))}'
@@ -2801,7 +2878,8 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
                            ultimas: Sequence[Ultima] | None = None,
                            espera_o_sim: Sequence[str] = (),
                            para: ParaDaJanela | None = None, agora_em: str | None = None,
-                           dica_da_chave: str = "", vibra_com: Sequence[str] = ()) -> str:
+                           dica_da_chave: str = "", vibra_com: Sequence[str] = (),
+                           tintas: Mapping[int, str] | None = None) -> str:
     leituras = leituras_do_estado(estado)
     opcoes = [o._replace(leitura=leituras[o.id]) if o.id in leituras else o for o in opcoes]
     maximos = maximos_do_estado(estado)
@@ -2835,7 +2913,8 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
                                          controles=cc, armada=armada, desligada=desligada,
                                          pagina=aba_da_pagina, abas=abas, vereditos=vereditos,
                                          estado=estado, painel=Painel(forcas_do_estado(estado),
-                                                                      tuple(vibra_com)))
+                                                                      tuple(vibra_com), estado,
+                                                                      tuple((tintas or {}).items())))
         else:
             ajustes = (_abas_das_opcoes(opcoes, aba, mod, aba_da_pagina, abas) if opcoes
                        else na_pagina or vazio)

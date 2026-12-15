@@ -472,6 +472,15 @@ CSS_LUZINHAS = """  .luzinhas{--led-apagado:#4a4f5c; --led-aceso:#e8ecf5;
   .luzinhas .vao{width:4px;background:none;box-shadow:none}
 """
 
+CSS_DAS_TIRAS_DE_LUZ = """  .aceso{border-radius:8px;background:var(--app-bg);
+         display:flex;align-items:center;justify-content:center;gap:16px;
+         flex:0 0 34px}
+  .tira-luz{flex:0 0 6px;width:6px;height:20px;border-radius:3px}
+  .tira-luz.esq{box-shadow:-3px 0 12px 1px currentColor}
+  .tira-luz.dir{box-shadow:3px 0 12px 1px currentColor}
+  .tira-luz.incerta{border:1px dashed var(--comment)}
+"""
+
 
 def luzinhas(jogador: int, extra: str = "") -> str:
     acesas = "" if jogador == 0 else PADRAO_JOGADOR[jogador]
