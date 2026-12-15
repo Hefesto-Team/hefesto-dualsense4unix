@@ -112,7 +112,9 @@ class AnunciadorDoJogo:
             self._estilo = _estilo_do_perfil(nome)
             self._arquivo = arquivo
         em_cena = self._ha_jogo()
-        sem_appid = self._da_regra(nome) if _appid_valido(self._em_cena()) is None else None
+        sem_appid = None
+        if _appid_valido(self._em_cena()) is None:
+            sem_appid = self._da_regra(nome) or (self._da_janela() if em_cena else None)
         controles = self._controles(nome, em_cena, sem_appid)
         jogo = _chave_do_jogo(self._em_cena()) or sem_appid
         dito = (nome, self._estilo, jogo, controles, _memoria_ligada(jogo), em_cena)
@@ -138,6 +140,23 @@ class AnunciadorDoJogo:
     def _em_cena(self) -> int | None:
         appid = getattr(self._daemon, "appid_em_cena", None)
         return appid if isinstance(appid, int) and not isinstance(appid, bool) else None
+
+    def _da_janela(self) -> str | None:
+        classe = getattr(getattr(self._daemon, "store", None), "window_detect_current_class", None)
+        if not isinstance(classe, str) or not classe.strip():
+            return None
+        from hefesto_dualsense4unix.daemon.launch_env import e_jogo_de_fora
+        from hefesto_dualsense4unix.integrations.jogos_locais import (
+            jogo_da_janela,
+            jogos_de_janela_prontos,
+        )
+
+        local = jogo_da_janela(classe, jogos_de_janela_prontos())
+        if local is not None and e_jogo_de_fora(local.jogo):
+            return local.jogo
+        porta = getattr(getattr(self._daemon, "_mods_supervisor", None), "porta", None)
+        jogo = porta.jogo_da_janela(classe) if porta is not None else None
+        return jogo if e_jogo_de_fora(jogo) else None
 
     def _ha_jogo(self) -> bool:
         from hefesto_dualsense4unix.daemon.lifecycle import ha_jogo_em_cena

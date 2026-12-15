@@ -13,6 +13,7 @@ Hefesto que não a conhece recusa o manifesto com a frase.
 | o `alto_falante.ligar` | 29/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `acessivel.ligar` | 03/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `luz_do_mic.set` e o campo `perfil_de_antes` do `perfil.trocou` (um campo a mais: quem não o lê segue igual) | 14/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| o `jogo` do `perfil.trocou` nomeia o jogo sem appid pela `janela` que a extensão declarou (o mesmo campo, com valor onde antes vinha `null`) | 15/12/2026 |
 
 ## Os campos do manifesto
 
@@ -316,8 +317,10 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
 - `perfil.jogo` (`ler:perfil.jogo`) entrega `nome: "perfil.trocou"`: `{perfil, perfil_de_antes, jogo, em_cena, estilo,
   controles: [...], memoria, t}`, em que `perfil_de_antes` é o nome do perfil que saiu na última troca de perfil (`null`
   até a primeira troca, desde 14/12/2026), em que `jogo` é a chave do jogo em cena (`steam_app_<N>`; sem appid, `jogo:<id da extensão>:<chave>`,
-  a do jogo cujo perfil próprio venceu na janela em foco, desde 08/12/2026; `null` fora de jogo e no jogo sem appid
-  que nenhum perfil de jogo nomeia),
+  a do jogo cujo perfil próprio venceu na janela em foco, desde 08/12/2026, ou, com o jogo em cena e desde 15/12/2026,
+  a do jogo cuja `janela` casa a janela em foco, declarada pelo leitor ou pelo `lancador.jogos` de uma extensão
+  ligada, qualquer que seja o nome do perfil; `null` fora de jogo e no jogo sem appid que nem perfil nem janela
+  nomeiam),
   `em_cena` diz se há jogo aberto, com appid ou sem (o jogo nativo do Linux, fora da Steam, também: é a mesma
   pergunta que decide o modo do controle), `perfil` o nome do perfil efetivo e `estilo` a chave do estilo dele (ou
   `null`). `controles` tem um item por controle, `{jogador, perfil, jogo, em_cena, estilo}`, com o número que o
