@@ -819,21 +819,17 @@ def _ler_o_canal(uniq: str) -> dict[str, Any]:
 
 
 def _fonte_esta_muda(fonte: str) -> bool | None:
-    import os
     import subprocess
 
+    from hefesto_dualsense4unix.integrations.porta_do_som import rodar_o_comando_do_som
+
     try:
-        r = _mudo_pelo_retrato(fonte) or subprocess.run(
-            ["pactl", "get-source-mute", fonte],
-            capture_output=True,
-            text=True,
-            timeout=2.0,
-            check=False,
-            env={**os.environ, "LC_ALL": "C"},
+        r = _mudo_pelo_retrato(fonte) or rodar_o_comando_do_som(
+            ["pactl", "get-source-mute", fonte], prazo=2.0
         )
     except (OSError, subprocess.SubprocessError):
         return None
-    if r.returncode != 0:
+    if r is None or r.returncode != 0:
         return None
     return muted_de_saida(r.stdout or "")
 

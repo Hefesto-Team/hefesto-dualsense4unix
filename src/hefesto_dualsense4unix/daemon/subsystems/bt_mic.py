@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
-import shutil
 import subprocess
 import threading
 from collections.abc import Callable
@@ -310,25 +309,16 @@ def fonte_padrao_crua(rodar: Any = None) -> str | None:
             return None
         return resposta if resposta is None or isinstance(resposta, str) else None
     from hefesto_dualsense4unix.integrations import retrato_do_som
+    from hefesto_dualsense4unix.integrations.porta_do_som import rodar_o_comando_do_som
 
     do_retrato = retrato_do_som.responder(["pactl", "get-default-source"])
     if do_retrato is not None:
         return do_retrato.strip() if isinstance(do_retrato, str) else None
-    exe = shutil.which("pactl")
-    if exe is None:
-        return None
     try:
-        proc = subprocess.run(
-            [exe, "get-default-source"],
-            capture_output=True,
-            text=True,
-            timeout=_TIMEOUT_DO_PACTL_S,
-            env={**os.environ, "LC_ALL": "C"},
-            check=False,
-        )
+        proc = rodar_o_comando_do_som(["pactl", "get-default-source"], prazo=_TIMEOUT_DO_PACTL_S)
     except (OSError, subprocess.SubprocessError):
         return None
-    if proc.returncode != 0:
+    if proc is None or proc.returncode != 0:
         return None
     return (proc.stdout or "").strip()
 
