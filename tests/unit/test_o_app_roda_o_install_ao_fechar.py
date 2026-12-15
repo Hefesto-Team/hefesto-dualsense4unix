@@ -460,6 +460,59 @@ def test_o_aviso_de_cada_porta_de_root_vira_pulo_gravado(tmp_path: Path, aviso: 
     assert _os_pulos(tmp_path).read_text(encoding="utf-8") == f"{aviso}\n"
 
 
+TRES_PASSOS = ('SECONDS=0\nstep "1/11" "verificando"\nSECONDS=3\nstep "2/11" "o Python"\n'
+               'SECONDS=40\n_anotar_o_tempo_do_passo "[doctor] conferência final"\n'
+               'SECONDS=45\n_fechar_o_tempo_dos_passos\nstep "11d" "depois do fim"\n')
+
+
+def _o_tempo(home: Path) -> Path:
+    return home / "estado" / "hefesto-dualsense4unix" / "install-tempo-por-passo.tsv"
+
+
+def _os_passos_medidos(home: Path) -> list[tuple[int, str]]:
+    return [(int(s), passo) for s, passo in (
+        linha.split("\t") for linha in _o_tempo(home).read_text(encoding="utf-8").splitlines())]
+
+
+def test_o_install_grava_quanto_tempo_cada_passo_levou_sem_mudar_a_saida(tmp_path: Path) -> None:
+    saida = _o_install_de_verdade(TRES_PASSOS, tmp_path)
+    medidos = _os_passos_medidos(tmp_path)
+    assert [p for _, p in medidos] == [
+        "[1/11] verificando", "[2/11] o Python", "[doctor] conferência final"]
+    assert all(abs(s - e) <= 1 for (s, _), e in zip(medidos, (3, 37, 5), strict=True))
+    assert saida == "\n[1/11] verificando\n\n[2/11] o Python\n\n[11d] depois do fim\n"
+
+
+def test_o_install_novo_troca_a_medida_do_anterior(tmp_path: Path) -> None:
+    _o_tempo(tmp_path).parent.mkdir(parents=True)
+    _o_tempo(tmp_path).write_text("999\t[3f-bis] de ontem\n", encoding="utf-8")
+    _o_install_de_verdade('step "1/11" "hoje"\n_fechar_o_tempo_dos_passos', tmp_path)
+    assert [p for _, p in _os_passos_medidos(tmp_path)] == ["[1/11] hoje"]
+
+
+def test_o_ensaio_nao_grava_a_medida(tmp_path: Path) -> None:
+    _o_install_de_verdade(TRES_PASSOS, tmp_path, ensaio=True)
+    assert not (tmp_path / "estado").exists()
+
+
+def test_o_estado_que_nao_se_escreve_nao_derruba_o_install(tmp_path: Path) -> None:
+    (tmp_path / "estado").write_text("", encoding="utf-8")
+    saida = _o_install_de_verdade(f"set -euo pipefail\n{TRES_PASSOS}echo seguiu", tmp_path)
+    assert saida.endswith("[11d] depois do fim\nseguiu\n")
+
+
+def test_todo_fim_do_install_fecha_a_medida_do_ultimo_passo() -> None:
+    fonte = (RAIZ / "install.sh").read_text(encoding="utf-8")
+    finais = [i for i in range(len(fonte)) if fonte.startswith(" Hefesto - DualSense4Unix instalado", i)]
+    assert len(finais) == 2
+    for fim in finais:
+        trecho = fonte[fonte.rindex("exit 0", 0, fim):fim]
+        assert "_fechar_o_tempo_dos_passos" in trecho
+    doctor = fonte.index('if [[ "${RUN_DOCTOR}" -eq 1 ]]; then')
+    assert fonte[doctor:fonte.index("\n", fonte.index("\n", doctor) + 1)].endswith(
+        '_anotar_o_tempo_do_passo "[doctor] conferência final"')
+
+
 @pytest.mark.skipif(os.geteuid() == 0, reason="o install de root sai antes de pedir sudo")
 def test_o_askpass_do_sudo_conf_vale_sem_a_variavel(
     casa: Casa, tmp_path: Path,

@@ -387,7 +387,6 @@ case "${XDG_CURRENT_DESKTOP:-}:${XDG_SESSION_DESKTOP:-}" in
         DESKTOP_IS_WLROOTS=1 ;;
 esac
 
-step()  { printf '\n[%s] %s\n' "$1" "$2"; }
 ok()    { printf '      ok\n'; }
 _PULOS_DE_ROOT=""
 _PULOS_COMECARAM=0
@@ -403,6 +402,26 @@ _anotar_o_pulo_de_root() {
     esac
     return 0
 }
+_TEMPO_DOS_PASSOS=""
+_PASSO_ABERTO=""
+_PASSO_COMECOU=0
+_anotar_o_tempo_do_passo() {
+    [[ -n "${_TEMPO_DOS_PASSOS}" ]] || return 0
+    if [[ -n "${_PASSO_ABERTO}" ]]; then
+        printf '%s\t%s\n' "$((SECONDS - _PASSO_COMECOU))" "${_PASSO_ABERTO}" >> "${_TEMPO_DOS_PASSOS}" 2>/dev/null || true
+    elif ! { mkdir -p "${_TEMPO_DOS_PASSOS%/*}" && : > "${_TEMPO_DOS_PASSOS}"; } 2>/dev/null; then
+        _TEMPO_DOS_PASSOS=""
+        return 0
+    fi
+    _PASSO_ABERTO="$1"
+    _PASSO_COMECOU=${SECONDS}
+}
+_fechar_o_tempo_dos_passos() {
+    [[ -z "${_PASSO_ABERTO}" ]] || _anotar_o_tempo_do_passo ""
+    _TEMPO_DOS_PASSOS=""
+    return 0
+}
+step()  { printf '\n[%s] %s\n' "$1" "$2"; _anotar_o_tempo_do_passo "[$1] $2"; }
 warn()  { printf '      aviso: %s\n' "$*"; _anotar_o_pulo_de_root "$*"; }
 die()   { printf '\nERRO: %s\n' "$*" >&2; exit 1; }
 
@@ -412,6 +431,7 @@ fi
 
 if [[ "${DRY_RUN:-0}" -eq 0 ]]; then
     _PULOS_DE_ROOT="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/install-pulou-root"
+    _TEMPO_DOS_PASSOS="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/install-tempo-por-passo.tsv"
 fi
 
 _sem_systemd_logind() {
@@ -1650,6 +1670,7 @@ if [[ "${FORMAT}" != "native" ]]; then
         _ensaio_resumo
         exit 0
     fi
+    _fechar_o_tempo_dos_passos
     printf '\n─────────────────────────────────────────\n'
     printf ' Hefesto - DualSense4Unix instalado (%s)\n' "${FORMAT}"
     printf ' Obs.: desligar do Steam Input, preparo dos jogos da Steam e os\n'
@@ -4332,6 +4353,7 @@ religar_o_vigia_se_parei
 trap _cleanup_sudo_keepalive EXIT
 
 if [[ "${RUN_DOCTOR}" -eq 1 ]]; then
+    _anotar_o_tempo_do_passo "[doctor] conferência final"
     printf '\n'
     printf '─────────────────────────────────────────\n'
     printf ' Conferência final (doctor)\n'
@@ -4360,6 +4382,7 @@ if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _ensaio_resumo
     exit 0
 fi
+_fechar_o_tempo_dos_passos
 printf '\n'
 printf '─────────────────────────────────────────\n'
 printf ' Hefesto - DualSense4Unix instalado\n'
