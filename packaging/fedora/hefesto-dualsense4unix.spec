@@ -131,8 +131,14 @@ install -Dm644 -t %{buildroot}%{_udevrulesdir} \
     assets/83-hefesto-bond-snapshot.rules \
     assets/84-nintendo-pro-variant.rules \
     assets/85-hefesto-o-cabo-assume.rules
+install -Dm644 -t %{buildroot}%{_datadir}/%{app_id}/udev-rules/ \
+    %{buildroot}%{_udevrulesdir}/*.rules
 bash scripts/regra_do_pacote.sh assets/82-nintendo-pro-nosniff.rules \
     %{buildroot}%{_udevrulesdir} %{_datadir}/%{app_id}/scripts
+bash scripts/regra_do_pacote.sh assets/83-hefesto-bond-snapshot.rules \
+    %{buildroot}%{_udevrulesdir} %{_datadir}/%{app_id}/scripts
+bash scripts/regra_do_pacote.sh assets/systemd/hefesto-bt-bonds-snapshot.service \
+    %{buildroot}%{_unitdir} %{_datadir}/%{app_id}/scripts
 install -Dm644 assets/modprobe/hefesto-dualsense-storm.conf \
     %{buildroot}/usr/lib/modprobe.d/hefesto-dualsense-storm.conf
 install -Dm644 assets/modprobe.d/hefesto-btusb-no-autosuspend.conf \
@@ -422,6 +428,7 @@ fi
 %{_udevrulesdir}/83-hefesto-bond-snapshot.rules
 %{_udevrulesdir}/84-nintendo-pro-variant.rules
 %{_udevrulesdir}/85-hefesto-o-cabo-assume.rules
+%{_datadir}/%{app_id}/udev-rules/
 /usr/lib/modprobe.d/hefesto-dualsense-storm.conf
 /usr/lib/modprobe.d/hefesto-btusb-no-autosuspend.conf
 /usr/lib/modprobe.d/hefesto-hid-nintendo.conf
@@ -441,6 +448,7 @@ fi
 %{_datadir}/polkit-1/actions/org.hefesto.dualsense4unix.acionador.policy
 %{_unitdir}/hefesto-hidraw-broker.service
 %{_unitdir}/hefesto-hidraw-broker.socket
+%{_unitdir}/hefesto-bt-bonds-snapshot.service
 %{_datadir}/%{app_id}/systemd/hefesto-hidraw-broker.service
 %{_datadir}/%{app_id}/systemd/hefesto-hidraw-broker.socket
 %{_datadir}/%{app_id}/scripts/bt_nosniff_now.sh

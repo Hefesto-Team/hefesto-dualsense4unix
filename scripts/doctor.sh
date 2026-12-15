@@ -292,15 +292,14 @@ check_udev() {
             warn "${r}: regra descontinuada presente (amplificava o storm -71) — remova: sudo bash scripts/install_udev.sh"
         fi
     done
-    local _faltam_82
-    _faltam_82="$(_roteiros_que_faltam_a_regra_do_radio)"
+    local _faltam_82 _faltam_83
+    _faltam_82="$(_roteiros_que_faltam_a_regra 82-nintendo-pro-nosniff.rules)"
     if [[ -n "${_faltam_82}" ]]; then
         warn "82-nintendo-pro-nosniff.rules roda roteiros que não estão no disco: ${_faltam_82} — a regra fica inerte (o TEST== não acha o alvo): o Pro genuíno não perde o sniff na borda da conexão e o adaptador que trava na busca LE fica sem a proteção; traga os alvos: $(conselho_de_instalacao "" "/usr/share/hefesto-dualsense4unix/scripts/install-host-udev.sh")"
     fi
-    if { [[ -e /etc/udev/rules.d/83-hefesto-bond-snapshot.rules ]] \
-         || [[ -e /usr/lib/udev/rules.d/83-hefesto-bond-snapshot.rules ]]; } \
-       && [[ ! -f /usr/local/lib/hefesto-dualsense4unix/bt_bonds_snapshot.sh ]]; then
-        warn "83-hefesto-bond-snapshot.rules instalada e o alvo do RUN+= da regra NÃO (/usr/local/lib/hefesto-dualsense4unix/bt_bonds_snapshot.sh, o ExecStart da unit de snapshot) — a regra fica inerte e o salva-vidas de bonds não grava nada quando um controle Bluetooth chega; traga o alvo: $(conselho_de_instalacao "" "/usr/share/hefesto-dualsense4unix/scripts/install-host-udev.sh")"
+    _faltam_83="$(_roteiros_que_faltam_a_regra 83-hefesto-bond-snapshot.rules)"
+    if [[ -n "${_faltam_83}" ]]; then
+        warn "83-hefesto-bond-snapshot.rules instalada e o alvo do RUN+= da regra NÃO (${_faltam_83}, o ExecStart da unit de snapshot) — a regra fica inerte e o salva-vidas de bonds não grava nada quando um controle Bluetooth chega; traga o alvo: $(conselho_de_instalacao "" "/usr/share/hefesto-dualsense4unix/scripts/install-host-udev.sh")"
     fi
 }
 
@@ -327,9 +326,10 @@ _regras_udev_em_ordem() {
     done | LC_ALL=C sort -t $'\t' -k1,1
 }
 
-_roteiros_que_faltam_a_regra_do_radio() {
-    local regra alvo faltam=()
-    regra="$(_regras_udev_em_ordem "$@" | awk -F'\t' '$1 == "82-nintendo-pro-nosniff.rules" { print $2 }')"
+_roteiros_que_faltam_a_regra() {
+    local nome="$1" regra alvo faltam=()
+    shift
+    regra="$(_regras_udev_em_ordem "$@" | awk -F'\t' -v nome="${nome}" '$1 == nome { print $2 }')"
     [[ -n "${regra}" ]] || return 0
     while IFS= read -r alvo; do
         [[ -f "${alvo}" ]] || faltam+=("${alvo}")

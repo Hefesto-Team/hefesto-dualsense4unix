@@ -756,10 +756,10 @@ def test_nenhum_roteiro_fecha_o_modo_da_pasta_de_estado_do_root() -> None:
         assert _mexe_no_modo_da_pasta_do_estado(linha, nomes_da_pasta), linha
 
 
-def _faltam_pelo_doctor(*pastas: Path) -> str:
+def _faltam_pelo_doctor(regra: str, *pastas: Path) -> str:
     feito = subprocess.run(
-        ["bash", "-c", 'pastas=("$@"); set --; source "$DOCTOR_SH"; _roteiros_que_faltam_a_regra_do_radio "${pastas[@]}"', "doctor",
-         *map(str, pastas)],
+        ["bash", "-c", 'regra="$1"; shift; pastas=("$@"); set --; source "$DOCTOR_SH"; '
+         '_roteiros_que_faltam_a_regra "$regra" "${pastas[@]}"', "doctor", regra, *map(str, pastas)],
         capture_output=True, text=True, timeout=60, check=False,
         env={"PATH": "/usr/bin:/bin", "DOCTOR_SH": str(RAIZ / "scripts" / "doctor.sh"), "HOME": str(pastas[0])},
     )
@@ -767,23 +767,68 @@ def _faltam_pelo_doctor(*pastas: Path) -> str:
     return feito.stdout.strip()
 
 
-def _regra_do_radio_em(pasta: Path, roteiros: Path) -> None:
+def _regra_do_radio_em(pasta: Path, roteiros: Path, regra: str = "82-nintendo-pro-nosniff.rules") -> None:
     feito = subprocess.run(["bash", str(RAIZ / "scripts" / "regra_do_pacote.sh"),
-                            str(RAIZ / "assets" / "82-nintendo-pro-nosniff.rules"), str(pasta), str(roteiros)],
+                            str(RAIZ / "assets" / regra), str(pasta), str(roteiros)],
                            capture_output=True, text=True, timeout=30, check=False)
     assert feito.returncode == 0, feito.stderr
 
 
-def test_o_doctor_le_o_alvo_da_regra_do_radio_que_vence(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("regra", "nomes"), [
+    ("82-nintendo-pro-nosniff.rules", {"bt_active_mode.sh", "bt_nosniff_now.sh"}),
+    ("83-hefesto-bond-snapshot.rules", {"bt_bonds_snapshot.sh"}),
+], ids=["82", "83"])
+def test_o_doctor_le_o_alvo_da_regra_do_radio_que_vence(tmp_path: Path, regra: str, nomes: set[str]) -> None:
     etc, pacote, roteiros, outros = (tmp_path / n for n in ("etc", "pacote", "roteiros", "outros"))
     for pasta in (etc, pacote, roteiros, outros):
         pasta.mkdir()
-    _regra_do_radio_em(pacote, roteiros)
-    nomes = {"bt_active_mode.sh", "bt_nosniff_now.sh"}
-    assert set(_faltam_pelo_doctor(etc, pacote).split()) == {str(roteiros / n) for n in nomes}
+    _regra_do_radio_em(pacote, roteiros, regra)
+    assert set(_faltam_pelo_doctor(regra, etc, pacote).split()) == {str(roteiros / n) for n in nomes}
     for nome in nomes:
         (roteiros / nome).write_text("#!/bin/sh\n", encoding="utf-8")
-    assert _faltam_pelo_doctor(etc, pacote) == ""
-    _regra_do_radio_em(etc, outros)
-    assert set(_faltam_pelo_doctor(etc, pacote).split()) == {str(outros / n) for n in nomes}
-    assert _faltam_pelo_doctor(tmp_path / "vazia") == ""
+    assert _faltam_pelo_doctor(regra, etc, pacote) == ""
+    _regra_do_radio_em(etc, outros, regra)
+    assert set(_faltam_pelo_doctor(regra, etc, pacote).split()) == {str(outros / n) for n in nomes}
+    assert _faltam_pelo_doctor(regra, tmp_path / "vazia") == ""
+
+
+PATH_SEGURO = "/usr/sbin:/usr/bin:/sbin:/bin"
+
+
+def _abertura_do_root(texto: str) -> str | None:
+    achado = re.match(r'#!/bin/bash\n(if \[\[ "\$\{EUID\}" -eq 0 \]\]; then\n.*?\nfi\n)', texto, re.DOTALL)
+    return achado.group(1) if achado and PATH_SEGURO in achado.group(1) else None
+
+
+def _no_root_de_mentira(abertura: str, ambiente: dict[str, str]) -> list[str]:
+    feito = subprocess.run(["unshare", "-r", "bash", "-c", abertura + 'command -v ferramenta || echo nada\necho "$PATH"'],
+                           env=ambiente, capture_output=True, text=True, timeout=30, check=False)
+    if feito.returncode != 0 and "unshare" in feito.stderr:
+        pytest.skip(f"sem espaço de usuário para o root de mentira: {feito.stderr.strip()}")
+    assert feito.returncode == 0, feito.stderr
+    return feito.stdout.splitlines()
+
+
+def test_todo_roteiro_root_acha_o_binario_do_pacote_sem_abrir_o_path_de_quem_chama(tmp_path: Path) -> None:
+    textos = {p.name: p.read_text(encoding="utf-8") for p in sorted((RAIZ / "scripts").glob("*.sh"))}
+    fixa = re.compile(rf'^\s*(export\s+)?PATH=["\']?(\$\{{_do_pacote\}})?{re.escape(PATH_SEGURO)}', re.MULTILINE)
+    com_o_path = {nome for nome, texto in textos.items() if fixa.search(texto)} - {"wifi_usb.sh"}
+    aberturas = {nome: _abertura_do_root(textos[nome]) for nome in com_o_path}
+    assert {"bt_active_mode.sh", "bt_nosniff_now.sh", "bt_bonds_snapshot.sh", "hefesto_acionador_raiz.sh"} <= set(aberturas)
+    assert None not in aberturas.values(), aberturas
+    assert len(set(aberturas.values())) == 1, aberturas
+    abertura = aberturas["bt_active_mode.sh"]
+    assert abertura is not None
+    pacote, chamador = tmp_path / "pacote", tmp_path / "chamador"
+    for pasta in (pacote, chamador):
+        pasta.mkdir()
+        (pasta / "ferramenta").write_text("#!/bin/sh\n", encoding="utf-8")
+        (pasta / "ferramenta").chmod(0o755)
+    base = {"PATH": f"{chamador}:/usr/bin:/bin", "SUDO_USER": "alguem", "HOME": str(tmp_path)}
+    achado, caminho = _no_root_de_mentira(abertura, {**base, "HEFESTO_PATH_DO_PACOTE": f"relativo:{pacote}:/nada"})
+    assert achado == str(pacote / "ferramenta")
+    assert caminho == f"{pacote}:{PATH_SEGURO}"
+    achado, caminho = _no_root_de_mentira(abertura, {**base, "HEFESTO_PATH_DO_PACOTE": "/"})
+    assert (achado, caminho) == ("nada", PATH_SEGURO)
+    achado, caminho = _no_root_de_mentira(abertura, base)
+    assert (achado, caminho) == ("nada", PATH_SEGURO)

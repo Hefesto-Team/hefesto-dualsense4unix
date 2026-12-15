@@ -1,7 +1,12 @@
 #!/bin/bash
 if [[ "${EUID}" -eq 0 ]]; then
-    PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    _do_pacote=""
+    while IFS= read -r -d : _pasta; do
+        [[ "${_pasta}" == /* && -d "${_pasta}" && -O "${_pasta}" ]] && _do_pacote+="${_pasta}:"
+    done <<<"${HEFESTO_PATH_DO_PACOTE:-}:"
+    PATH="${_do_pacote}/usr/sbin:/usr/bin:/sbin:/bin"
     export PATH
+    unset _do_pacote _pasta
 fi
 set -euo pipefail
 
@@ -67,7 +72,8 @@ fi
 if [[ "${MODO}" == "le" && -n "${DEVPATH:-}" && -z "${HEFESTO_FORA_DO_UDEV:-}" ]] \
     && command -v systemd-run >/dev/null 2>&1; then
     if systemd-run --quiet --collect --no-block --setenv=HEFESTO_FORA_DO_UDEV=1 \
-        /bin/bash "$(readlink -f -- "${BASH_SOURCE[0]}")" --so-le "${2:-}" "${3:-}" >/dev/null 2>&1; then
+        ${HEFESTO_PATH_DO_PACOTE:+"--setenv=HEFESTO_PATH_DO_PACOTE=${HEFESTO_PATH_DO_PACOTE}"} \
+        "${BASH:-/bin/bash}" "$(readlink -f -- "${BASH_SOURCE[0]}")" --so-le "${2:-}" "${3:-}" >/dev/null 2>&1; then
         exit 0
     fi
 fi

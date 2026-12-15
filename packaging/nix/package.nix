@@ -156,8 +156,8 @@ python3Packages.buildPythonApplication rec {
         $out/lib/udev/rules.d/81-hefesto-usb-host-power.rules
     bash scripts/regra_do_pacote.sh assets/82-nintendo-pro-nosniff.rules \
         $out/lib/udev/rules.d $out/libexec/hefesto-dualsense4unix
-    install -Dm644 assets/83-hefesto-bond-snapshot.rules \
-        $out/lib/udev/rules.d/83-hefesto-bond-snapshot.rules
+    bash scripts/regra_do_pacote.sh assets/83-hefesto-bond-snapshot.rules \
+        $out/lib/udev/rules.d $out/libexec/hefesto-dualsense4unix
     install -Dm644 assets/84-nintendo-pro-variant.rules \
         $out/lib/udev/rules.d/84-nintendo-pro-variant.rules
     install -Dm644 assets/85-hefesto-o-cabo-assume.rules \
@@ -171,17 +171,12 @@ python3Packages.buildPythonApplication rec {
         $out/libexec/hefesto-dualsense4unix/bt_active_mode.sh
     install -Dm755 scripts/bt_bonds_snapshot.sh \
         $out/libexec/hefesto-dualsense4unix/bt_bonds_snapshot.sh
-    install -Dm644 assets/systemd/hefesto-bt-bonds-snapshot.service \
-        $out/lib/systemd/system/hefesto-bt-bonds-snapshot.service
+    bash scripts/regra_do_pacote.sh assets/systemd/hefesto-bt-bonds-snapshot.service \
+        $out/lib/systemd/system $out/libexec/hefesto-dualsense4unix
     install -Dm644 assets/systemd/hefesto-bt-bonds-snapshot.timer \
         $out/lib/systemd/system/hefesto-bt-bonds-snapshot.timer
     substituteInPlace $out/lib/udev/rules.d/83-hefesto-bond-snapshot.rules \
-        --replace-fail /usr/local/lib/hefesto-dualsense4unix \
-                       $out/libexec/hefesto-dualsense4unix \
         --replace-fail /usr/bin/systemctl ${systemd}/bin/systemctl
-    substituteInPlace $out/lib/systemd/system/hefesto-bt-bonds-snapshot.service \
-        --replace-fail /usr/local/lib/hefesto-dualsense4unix \
-                       $out/libexec/hefesto-dualsense4unix
     install -Dm755 src/hefesto_dualsense4unix/broker/hidraw_broker.py \
         $out/libexec/hefesto-dualsense4unix/hefesto-hidraw-broker
     substituteInPlace $out/libexec/hefesto-dualsense4unix/hefesto-hidraw-broker \
@@ -191,12 +186,15 @@ python3Packages.buildPythonApplication rec {
     sed -i "/^Environment=HEFESTO_BROKER_NO_NASCE_FECHADO=1/a Environment=HEFESTO_BROKER_LOGINCTL=${systemd}/bin/loginctl" \
         $out/lib/systemd/system/hefesto-hidraw-broker.service
     grep -q "^Environment=HEFESTO_BROKER_LOGINCTL=" $out/lib/systemd/system/hefesto-hidraw-broker.service
+    _caminho="${lib.makeBinPath ([ coreutils util-linux ] ++ lib.optional (bluez != null) bluez)}"
     wrapProgram $out/libexec/hefesto-dualsense4unix/bt_nosniff_now.sh \
-        --prefix PATH : ${lib.makeBinPath ([ coreutils util-linux ] ++ lib.optional (bluez != null) bluez)}
+        --prefix PATH : "$_caminho" --set HEFESTO_PATH_DO_PACOTE "$_caminho"
+    _caminho="${lib.makeBinPath ([ coreutils findutils gawk util-linux systemd ] ++ lib.optional (bluez != null) bluez)}"
     wrapProgram $out/libexec/hefesto-dualsense4unix/bt_active_mode.sh \
-        --prefix PATH : ${lib.makeBinPath ([ coreutils findutils gawk util-linux systemd ] ++ lib.optional (bluez != null) bluez)}
+        --prefix PATH : "$_caminho" --set HEFESTO_PATH_DO_PACOTE "$_caminho"
+    _caminho="${lib.makeBinPath [ coreutils findutils gawk util-linux ]}"
     wrapProgram $out/libexec/hefesto-dualsense4unix/bt_bonds_snapshot.sh \
-        --prefix PATH : ${lib.makeBinPath [ coreutils findutils gawk util-linux ]}
+        --prefix PATH : "$_caminho" --set HEFESTO_PATH_DO_PACOTE "$_caminho"
 
     python3 src/hefesto_dualsense4unix/utils/units_de_usuario.py \
         --assets assets --out $out/lib/systemd/user \
