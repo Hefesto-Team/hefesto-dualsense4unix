@@ -336,6 +336,78 @@ def test_a_janela_so_avisa_quando_a_parada_muda() -> None:
     assert avisos == [False, True]
 
 
+def _controle_da_mesa(uniq: str, numero: int, via: str) -> dict[str, Any]:
+    return {"uniq": uniq, "connected": True, "player_slot": numero, "transport": via}
+
+
+AZUL, ROXO, VERMELHO, BRANCO = (f"aa:bb:cc:00:00:0{n}" for n in (1, 2, 3, 4))
+
+
+def test_sem_foco_a_mesa_que_muda_chega_a_gestao_com_o_numero_do_servico(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(hv, "SEGUNDOS_DA_MESA_SEM_FOCO", 0.02)
+    sem_o_roxo = {"controllers": [_controle_da_mesa(AZUL, 1, "usb"),
+                                  _controle_da_mesa(VERMELHO, 2, "usb"),
+                                  _controle_da_mesa(BRANCO, 3, "bt")]}
+    de_volta = {"controllers": [_controle_da_mesa(VERMELHO, 3, "usb"),
+                                _controle_da_mesa(AZUL, 1, "usb"),
+                                _controle_da_mesa(ROXO, 2, "bt"),
+                                _controle_da_mesa(BRANCO, 4, "bt")]}
+    agora = [sem_o_roxo]
+    leituras = [0]
+    avisos: list[int] = []
+
+    def ler() -> dict[str, Any]:
+        leituras[0] += 1
+        return {**agora[0], "inputs": leituras[0]}
+
+    leitor = hv.LeitorDoEstado(ler, intervalo=0.01, declarar_foco=lambda _a: {},
+                               avisar=lambda: avisos.append(1))
+    leitor.comecar()
+    try:
+        _esperar(lambda: leitor.ultimo()[0] is not None)
+        leitor.pausar()
+        antes = leituras[0]
+        _esperar(lambda: leituras[0] >= antes + 2)
+        parado, antes = leitor.ultimo()[2], leituras[0]
+        _esperar(lambda: leituras[0] >= antes + 4)
+        assert leitor.ultimo()[2] == parado, \
+            "sem foco, a leitura que não muda a mesa não repinta a janela"
+        agora[0] = de_volta
+        _esperar(lambda: leitor.ultimo()[2] != parado)
+        st = leitor.ultimo()[0]
+    finally:
+        leitor.parar(esperar_s=1.0)
+    mesa = mesa_viva.mesa_do_estado(st, {})
+    assert {m["uniq"]: (m["pref"], m["jogador"]) for m in mesa} == {
+        AZUL: ("p1", 1), ROXO: ("p2", 2), VERMELHO: ("p3", 3), BRANCO: ("p4", 4)}, \
+        "o cartão de cada controle tem o número do serviço, e nenhum lugar fica vazio"
+    assert avisos, "a mesa nova avisa a janela parada"
+
+
+def _esperar(condicao: Any, teto_s: float = 3.0) -> None:
+    import time
+
+    fim = time.monotonic() + teto_s
+    while not condicao():
+        assert time.monotonic() < fim, "o leitor não chegou lá a tempo"
+        time.sleep(0.005)
+
+
+@pytest.mark.parametrize("mudou", [True, False])
+def test_a_janela_parada_repinta_so_quando_a_mesa_muda(mudou: bool) -> None:
+    armados: list[int] = []
+    piloto = hv.Piloto.__new__(hv.Piloto)
+    piloto.pronto, piloto._escondida, piloto.args = True, True, SimpleNamespace()
+    piloto._repouso_pintado, piloto._tiques_em_repouso = True, hv.TIQUES_ATE_O_REPOUSO
+    piloto._tique_armado, piloto._geracao_vista = False, 4
+    piloto._estado_vivo = SimpleNamespace(ultimo=lambda: ({}, None, 5 if mudou else 4))
+    piloto._agendar_o_tique = lambda ms, fn: armados.append(ms)
+    piloto._pintura_no_ar, piloto._pulados_por_voo = True, 0
+    assert piloto._tique() is mudou
+    assert bool(armados) is mudou and piloto._repouso_pintado is not mudou
+
+
 def test_quem_oferece_o_exe_no_linux_nao_conta_como_nativo() -> None:
     lancamentos = {"0": {"executable": "Outro.exe", "config": {"oslist": "windows"}},
                    "1": {"executable": "Outro", "config": {"oslist": "linux"}},

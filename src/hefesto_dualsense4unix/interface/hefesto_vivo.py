@@ -1900,6 +1900,17 @@ class FolgaDoServicoMudo:
 
 RENOVAR_O_FOCO_S = 0.4
 SO_ENVELHECEM = ("visto_ha_s",)
+SEGUNDOS_DA_MESA_SEM_FOCO = 5.0
+
+
+def a_mesa_do_estado(st: Any) -> tuple[tuple[str, bool, Any, str], ...]:
+    controles = st.get("controllers") if isinstance(st, dict) else None
+    if not isinstance(controles, list):
+        return ()
+    return tuple(sorted(
+        (str(c.get("uniq") or ""), bool(c.get("connected")), c.get("player_slot"),
+         str(c.get("transport") or ""))
+        for c in controles if isinstance(c, dict)))
 
 
 def _o_que_muda_a_geracao(st: Any) -> Any:
@@ -2082,6 +2093,24 @@ class LeitorDoEstado:
         except Exception as erro:
             print(f"[estado] o aviso da geração nova falhou: {erro}", file=sys.stderr)
 
+    def _ler_a_mesa_e_avisar(self) -> None:
+        if self._parar.is_set() or self._a_vista.is_set():
+            return
+        try:
+            st = self._ler()
+        except Exception:
+            return
+        with self._trava:
+            if self._erro is None and a_mesa_do_estado(st) == a_mesa_do_estado(self._estado):
+                return
+            self._estado, self._erro = st, None
+            self._geracao += 1
+        if self._avisar is not None:
+            try:
+                self._avisar()
+            except Exception as erro:
+                print(f"[estado] o aviso da mesa nova falhou: {erro}", file=sys.stderr)
+
     def _laco(self) -> None:
         self._ler_e_avisar()
         while not self._parar.is_set():
@@ -2090,7 +2119,9 @@ class LeitorDoEstado:
                     continue
             else:
                 self._canal.fechar()
-                self._acordar.wait()
+                if not self._acordar.wait(SEGUNDOS_DA_MESA_SEM_FOCO):
+                    self._ler_a_mesa_e_avisar()
+                    continue
                 self._acordar.clear()
             if self._parar.is_set():
                 break
@@ -3061,6 +3092,10 @@ class Piloto:
             return True
         parada = bool(getattr(self, "_escondida", False))
         if parada:
+            if self._estado_vivo.ultimo()[2] != self._geracao_vista:
+                self._repouso_pintado = False
+                self._tiques_em_repouso = 0
+                _armar_o_tique(self)
             if (getattr(self, "_repouso_pintado", True)
                     or self._tiques_em_repouso >= TIQUES_ATE_O_REPOUSO):
                 return False
