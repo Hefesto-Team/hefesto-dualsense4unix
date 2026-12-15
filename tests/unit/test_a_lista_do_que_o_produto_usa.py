@@ -64,6 +64,11 @@ def test_a_trava_vazia_nao_grava_lista(tmp_path: Path) -> None:
 
 
 REGRA_DO_RADIO = "assets/82-nintendo-pro-nosniff.rules"
+COM_ROTEIRO_ROOT = {
+    REGRA_DO_RADIO: {"bt_active_mode.sh", "bt_nosniff_now.sh"},
+    "assets/83-hefesto-bond-snapshot.rules": {"bt_bonds_snapshot.sh"},
+    "assets/systemd/hefesto-bt-bonds-snapshot.service": {"bt_bonds_snapshot.sh"},
+}
 CAMINHO_DO_INSTALL = "/usr/local/lib/hefesto-dualsense4unix/"
 RECEITAS = {
     "deb": "scripts/build_deb.sh",
@@ -73,7 +78,7 @@ RECEITAS = {
 }
 _PREFIXOS = (("${STAGING}", ""), ("$pkgdir", ""), ("%{buildroot}", ""), ("$out", ""),
              ("%{_datadir}", "/usr/share"), ("%{app_id}", "hefesto-dualsense4unix"),
-             ("%{_udevrulesdir}", "/usr/lib/udev/rules.d"))
+             ("%{_udevrulesdir}", "/usr/lib/udev/rules.d"), ("%{_unitdir}", "/usr/lib/systemd/system"))
 _FIM_DO_COMANDO = {"&&", "||", ";", "|"}
 
 
@@ -83,8 +88,8 @@ def _no_disco(caminho: str) -> str:
     return caminho.rstrip("/") or "/"
 
 
-def _alvos_da_regra() -> set[str]:
-    texto = (RAIZ / REGRA_DO_RADIO).read_text(encoding="utf-8")
+def _alvos_da_regra(arquivo: str = REGRA_DO_RADIO) -> set[str]:
+    texto = (RAIZ / arquivo).read_text(encoding="utf-8")
     return set(re.findall(rf"{re.escape(CAMINHO_DO_INSTALL)}([\w.-]+)", texto))
 
 
@@ -131,43 +136,59 @@ def _o_que_grava(comando: list[str]) -> set[str]:
     return {f"{pasta}/{Path(s).name}" for s in soltas}
 
 
-def _a_receita(receita: str) -> tuple[list[str], int, set[str], int]:
+def _a_receita(receita: str, arquivo: str) -> tuple[list[str], int, set[str], int]:
     chamadas, instalados, escritas = [], set(), []
     for indice, comando in enumerate(_comandos(receita)):
         if "scripts/regra_do_pacote.sh" in comando:
             posicao = comando.index("scripts/regra_do_pacote.sh")
-            chamadas.append((indice, comando[posicao + 1:posicao + 4]))
+            if comando[posicao + 1] == arquivo:
+                chamadas.append((indice, comando[posicao + 1:posicao + 4]))
             continue
-        for arquivo in _o_que_grava(comando):
-            instalados.add(arquivo)
-            escritas.append((indice, arquivo))
+        for gravado in _o_que_grava(comando):
+            instalados.add(gravado)
+            escritas.append((indice, gravado))
     assert len(chamadas) == 1, (receita, chamadas)
     indice, argumentos = chamadas[0]
     pasta, nome = _no_disco(argumentos[1]), Path(argumentos[0]).name
-    ultima = max([i for i, arquivo in escritas
-                  if arquivo.rsplit("/", 1)[0] == pasta and arquivo.rsplit("/", 1)[1] in {nome, "$rules_file"}],
+    ultima = max([i for i, escrito in escritas
+                  if escrito.rsplit("/", 1)[0] == pasta and escrito.rsplit("/", 1)[1] in {nome, "$rules_file"}],
                  default=-1)
     return argumentos, indice, instalados, ultima
 
 
+@pytest.mark.parametrize("arquivo", sorted(COM_ROTEIRO_ROOT))
 @pytest.mark.parametrize("formato", sorted(RECEITAS))
-def test_a_regra_do_radio_acha_os_roteiros_em_todo_pacote(formato: str, tmp_path: Path) -> None:
-    (regra, destino, roteiros), chamada, instalados, ultima_escrita = _a_receita(RECEITAS[formato])
-    assert regra == REGRA_DO_RADIO
-    assert ultima_escrita < chamada, f"{formato}: a regra do pacote é sobrescrita depois de gerada"
-    assert _no_disco(destino) == ("/lib/udev/rules.d" if formato == "nix" else "/usr/lib/udev/rules.d")
-    alvos = _alvos_da_regra()
-    assert alvos == {"bt_active_mode.sh", "bt_nosniff_now.sh"}
+def test_a_regra_do_radio_acha_os_roteiros_em_todo_pacote(formato: str, arquivo: str, tmp_path: Path) -> None:
+    (fonte, destino, roteiros), chamada, instalados, ultima_escrita = _a_receita(RECEITAS[formato], arquivo)
+    assert fonte == arquivo
+    assert ultima_escrita < chamada, f"{formato}: o arquivo do pacote é sobrescrito depois de gerado"
+    vivo = "/lib/udev/rules.d" if arquivo.endswith(".rules") else "/lib/systemd/system"
+    assert _no_disco(destino) == (vivo if formato == "nix" else f"/usr{vivo}")
+    alvos = _alvos_da_regra(arquivo)
+    assert alvos == COM_ROTEIRO_ROOT[arquivo]
     assert {a for a in alvos if f"{_no_disco(roteiros)}/{a}" not in instalados} == set(), formato
     no_disco = roteiros.replace("$out", "/nix/store/aaaa-hefesto").replace("%{_datadir}", "/usr/share").replace(
         "%{app_id}", "hefesto-dualsense4unix")
-    feito = subprocess.run(["bash", str(RAIZ / "scripts" / "regra_do_pacote.sh"), str(RAIZ / regra),
+    feito = subprocess.run(["bash", str(RAIZ / "scripts" / "regra_do_pacote.sh"), str(RAIZ / arquivo),
                             str(tmp_path), no_disco], capture_output=True, text=True, timeout=30, check=False)
     assert feito.returncode == 0, feito.stderr
-    gerada = (tmp_path / Path(regra).name).read_text(encoding="utf-8")
-    testados = set(re.findall(r'TEST=="([^"]+)"', gerada))
-    assert testados == {f"{no_disco}/{a}" for a in alvos}
+    gerada = (tmp_path / Path(arquivo).name).read_text(encoding="utf-8")
+    chamados = set(re.findall(r'(?:TEST=="|ExecStart=)(/[^"\s]+)', gerada))
+    assert chamados == {f"{no_disco}/{a}" for a in alvos}
     assert CAMINHO_DO_INSTALL not in gerada
+    if formato == "fedora":
+        arquivos = (RAIZ / RECEITAS[formato]).read_text(encoding="utf-8").split("%files", 1)[1].splitlines()
+        assert f"{destino.replace('%{buildroot}', '').rstrip('/')}/{Path(arquivo).name}" in arquivos
+
+
+@pytest.mark.parametrize("formato", ["arch", "fedora"])
+def test_o_espelho_das_regras_vai_cru_em_todo_pacote(formato: str) -> None:
+    comandos = _comandos(RECEITAS[formato])
+    espelho = [i for i, c in enumerate(comandos) if c[0] == "install" and any(
+        _no_disco(p) == "/usr/share/hefesto-dualsense4unix/udev-rules" for p in c)]
+    gerada = min(i for i, c in enumerate(comandos) if "scripts/regra_do_pacote.sh" in c)
+    assert espelho and espelho[0] < gerada, formato
+    assert _no_disco(comandos[espelho[0]][-1]) == "/usr/lib/udev/rules.d/*.rules"
 
 
 def test_o_install_e_o_ajudante_do_host_poem_os_roteiros_onde_a_regra_crua_procura() -> None:

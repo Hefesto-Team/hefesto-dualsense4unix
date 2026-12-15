@@ -118,8 +118,14 @@ package() {
         assets/83-hefesto-bond-snapshot.rules \
         assets/84-nintendo-pro-variant.rules \
         assets/85-hefesto-o-cabo-assume.rules
+    install -Dm644 -t "$pkgdir/usr/share/hefesto-dualsense4unix/udev-rules/" \
+        "$pkgdir/usr/lib/udev/rules.d/"*.rules
     bash scripts/regra_do_pacote.sh assets/82-nintendo-pro-nosniff.rules \
         "$pkgdir/usr/lib/udev/rules.d" /usr/share/hefesto-dualsense4unix/scripts
+    bash scripts/regra_do_pacote.sh assets/83-hefesto-bond-snapshot.rules \
+        "$pkgdir/usr/lib/udev/rules.d" /usr/share/hefesto-dualsense4unix/scripts
+    bash scripts/regra_do_pacote.sh assets/systemd/hefesto-bt-bonds-snapshot.service \
+        "$pkgdir/usr/lib/systemd/system" /usr/share/hefesto-dualsense4unix/scripts
     install -Dm644 assets/hefesto-dualsense4unix.conf \
         "$pkgdir/usr/lib/modules-load.d/hefesto-dualsense4unix.conf"
 
