@@ -1839,13 +1839,15 @@ def decidir_o_modo_da_luz(
     return MODO_AUTOMATICO if cores_automaticas and not tem_cor_propria else MODO_PERSONALIZADO
 
 
-def _modo_da_luz_de(leds: LedsConfig) -> str:
-    return decidir_o_modo_da_luz(
-        leds.modo, leds.auto_player_colors is not False, tuple(leds.lightbar) != (0, 0, 0))
-
-
 def o_jogo_manda_na_luz(profile: Profile) -> tuple[bool, dict[str, bool]]:
-    geral = _modo_da_luz_de(profile.leds) == MODO_AUTOMATICO
+    leds = profile.leds
+    tem_cor_propria = any(
+        tuple(dono.lightbar) != (0, 0, 0)
+        for dono in (leds, *(d.leds for d in (profile.controllers or {}).values()))
+        if dono is not None
+    )
+    geral = decidir_o_modo_da_luz(
+        leds.modo, leds.auto_player_colors is not False, tem_cor_propria) == MODO_AUTOMATICO
     por_controle = {
         str(chave): dele.leds.modo == MODO_AUTOMATICO
         for chave, dele in (profile.controllers or {}).items()

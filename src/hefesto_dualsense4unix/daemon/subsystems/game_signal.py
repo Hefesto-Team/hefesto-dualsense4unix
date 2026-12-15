@@ -203,7 +203,7 @@ class GameSignal:
         if novo == "daemon":
             saida("end_game_sessions_on_exit")
             saida("defend_display")
-        elif anterior == "daemon":
+        elif anterior in ("daemon", "unknown"):
             saida("replay_retained_game_outputs")
 
     def mark_degraded(self, motivo: str) -> Authority:
