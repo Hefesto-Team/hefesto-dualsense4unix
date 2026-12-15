@@ -1090,7 +1090,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel[data-tipo="conectar"] .painel-cab{position:sticky;top:0;z-index:1;
     padding-top:15px;background:var(--panel)}
   #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) > .quadro-corpo{padding-right:435px}
-  #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) .lugar-topo > :is(.leva,.lotacao){display:none}
+  #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) .lugar-topo > .lotacao{display:none}
   #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) .lugar-topo .espera{display:none}
   .radio #rd-painel .espera{align-self:flex-start;width:max-content}
   .radio #rd-painel:not(.aberto) .pulso{animation:none}
@@ -1425,8 +1425,6 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .lugar-nome{height:26px}
   .radio .lugar-nome[class*="cor-"]:not(:focus){
                      border-color:color-mix(in srgb,var(--ad) 30%,var(--linha))}
-  .radio .porta-do-lugar{font-family:var(--font-dado);font-size:11.5px;color:var(--texto-suave);
-                         white-space:nowrap}
   .radio .lotacao{margin-left:auto;margin-right:36px;display:flex;align-items:center;gap:8px;
                   height:22px;color:var(--texto-suave)}
   .radio .lotacao .i{font-size:14px}
@@ -1542,7 +1540,6 @@ CSS_DAS_ONDAS_DE_FORA = """
   .radio .onda.perto{position:relative;display:flex;align-items:center;gap:6px;height:20px;
                      padding-left:5px;cursor:pointer;color:var(--texto-suave)}
   .radio .onda.perto > .i{font-size:14px;width:14px;height:14px}
-  .radio .leva .est{font-style:normal;color:var(--texto-suave);font-size:11.5px}
   .radio .onda-detalhe{display:none;position:absolute;z-index:30;left:0;top:calc(100% + 4px);
       width:max-content;min-width:300px;max-width:620px;padding:10px 12px;border-radius:8px;
       background:var(--panel);border:1px solid var(--border-forte);
@@ -1550,8 +1547,7 @@ CSS_DAS_ONDAS_DE_FORA = """
       text-align:left;cursor:default}
   .radio .onda > .onda-detalhe{width:560px}
   .radio .onda:hover > .onda-detalhe,.radio .onda:focus-within > .onda-detalhe,
-  .radio .onda.mostra > .onda-detalhe,.radio .leva.pesa:hover > .onda-detalhe,
-  .radio .leva.pesa:focus-within > .onda-detalhe,.radio .leva.pesa.mostra > .onda-detalhe{
+  .radio .onda.mostra > .onda-detalhe{
       display:flex;flex-direction:column;gap:8px}
   .radio .od-tit{display:flex;align-items:center;gap:8px;margin:0}
   .radio .od-tit .i{color:var(--cor,var(--fg));font-size:16px}
@@ -1560,18 +1556,12 @@ CSS_DAS_ONDAS_DE_FORA = """
                           gap:5px}
   .radio .onda-detalhe li{display:grid;grid-template-columns:28px 1fr auto;column-gap:12px;
                           align-items:center}
-  .radio .leva .onda-detalhe li{grid-template-columns:1fr auto}
   .radio .onda-detalhe li svg.ds{width:24px;height:16px}
   .radio .onda-detalhe .v{font-family:var(--font-dado);font-size:11.5px;text-align:right}
   .radio .od-quedas{margin:0;font-size:12px;color:var(--orange)}
   .radio .od-banda{margin:0;font-size:12px;color:var(--fg)}
-  .radio .leva > .onda-detalhe{left:auto;right:0}
   .radio .od-medir{align-self:flex-start;height:26px;font-size:12px;display:inline-flex;gap:6px;
                    align-items:center}
-  .radio .leva{position:relative;font-size:12px;color:var(--fg);white-space:nowrap}
-  .radio .leva.pesa{cursor:help;border-bottom:1px dashed var(--border-forte);line-height:1.4}
-  .radio .leva > .onda-detalhe{top:auto;bottom:calc(100% + 8px)}
-  .radio .lugar-topo:has(.leva.pesa){overflow:visible}
   .df-cx:has(> .df-de[data-de="wifi"]) .receptor,
   .df-cx:not(:has(> .df-de[data-de="wifi"])) .wifi{display:none !important}
   .df-gesto .df-chave{stroke:var(--cyan);transition:transform .25s cubic-bezier(.22,.61,.36,1)}
@@ -1645,9 +1635,6 @@ def _csv_do_desenho(ident: str) -> list[dict[str, str]]:
     cabeca = cru[0].split(",")
     return [dict(zip(cabeca, (c.strip() for c in linha.split(",")), strict=False))
             for linha in cru[1:] if linha.strip()]
-
-
-_FACES_DO_DESENHO = ("Frente do gabinete", "Traseira", "Num hub ou extensão", "Na escrivaninha")
 
 
 QUEDAS_DO_DESENHO_5 = {"n": 12, "min": 24}
@@ -1758,13 +1745,12 @@ def _desenhos_do_acionador() -> str:
 
 def _cena_do_desenho() -> dict:
     linhas = _csv_do_desenho("dados")
-    faces = dict(zip(_FACES_DO_DESENHO, CALIB["FACES"], strict=True))
     lugares, aparelhos = [], []
     for linha in (x for x in linhas if x["tabela"] == "lugar"):
         lugares.append({
             "id": linha["id"], "lugar": linha["id"], "nome": linha["nome"],
             "entrada": _entrada_a_entrada.rotulo_do_numero(linha["c"]),
-            "face": faces.get(linha["d"], ""), "hub": linha["a"] == "hub",
+            "hub": linha["a"] == "hub",
             "varrendo": "varrendo" in linha.get("h", ""), "junto": "", "usb3": False,
             "conectando": False, "chegou": [], "quedas": [], "teto": float(linha["e"]),
         })
@@ -2195,7 +2181,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       setTimeout(function(){ b.classList.remove('recusa'); }, 500); }
 
     document.addEventListener('click', function(ev){
-      var dono = perto(ev, '.radio .onda, .radio .leva.pesa');
+      var dono = perto(ev, '.radio .onda');
       var dentro = perto(ev, '.radio .onda-detalhe');
       todos('.radio .mostra').forEach(function(m){ if(m !== dono) m.classList.remove('mostra'); });
       if(dono && !dentro) dono.classList.toggle('mostra');

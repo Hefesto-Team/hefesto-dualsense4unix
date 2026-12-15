@@ -283,29 +283,36 @@ def test_o_controle_sem_ponte_ocupa_a_vaga_a_espera_e_diz_por_que():
         "a espera da ponte mora na vaga e nas colunas, não em ícones no mapa do ar"
 
 
-LEVA_N = re.compile(r"Leva \d+ com som e vibração")
+FRASE_DO_CABECALHO = re.compile(
+    r"Leva \d+ com som e vibração|Quem pesa aqui|à espera do jogo|Entrada \d|Dentro da máquina"
+    r"|porta-do-lugar|class=\"leva|onda-detalhe")
 
 
-def test_o_cabecalho_do_adaptador_nao_diz_quantos_leva():
-    cena = _a_cena_da_tarde(None)
-    lugar = a08.html_do_lugar(cena["lugares"][0], cena)
-    assert not LEVA_N.search(lugar), "o cabeçalho do adaptador não diz quantos leva"
-    assert 'class="leva' not in lugar, "sem quem pese no adaptador, o cabeçalho não guarda vão"
+def _topos(html: str) -> list[str]:
+    return re.findall(r'<div class="lugar-topo".*?(?=<div class="aparelhos")', html, re.S)
+
+
+def test_o_cabecalho_do_adaptador_fica_sem_texto_nem_detalhe():
     from hefesto_dualsense4unix.interface import aba08
 
     desenho = aba08.CENA_DO_RADIO
-    topos = [a08.html_do_lugar(lug, desenho) for lug in desenho["lugares"]]
-    assert any('class="leva pesa"' in t for t in topos), "o desenho tem um adaptador com quem pese"
-    for lug, topo in zip(desenho["lugares"], topos, strict=True):
-        assert not LEVA_N.search(topo), f"o cabeçalho de {lug['id']} diz quantos leva"
+    assert any(lug.get("entrada") for lug in desenho["lugares"]), "o desenho tem adaptador com entrada"
+    assert desenho.get("storm"), "o desenho tem um adaptador em que algo pesa"
+    cenas = (_a_cena_da_tarde(None), desenho)
+    topos = [t for c in cenas for t in _topos(a08.html_da_sala(c))]
+    assert len(topos) == sum(len(c["lugares"]) for c in cenas)
+    for topo in topos:
+        assert not FRASE_DO_CABECALHO.search(topo), f"o cabeçalho do adaptador ganhou texto: {topo[:300]}"
+        assert 'class="lugar-nome' in topo and 'class="lotacao' in topo, "o nome e as vagas ficam"
+    for lug in desenho["lugares"]:
         assert "jogo" not in a08.fala_da_lotacao(lug, desenho), f"a dica de {lug['id']} fala de jogo"
     if not PAGINA.exists():
         pytest.skip("a página 08 não foi gerada")
     pagina = PAGINA.read_text(encoding="utf-8")
-    assert not LEVA_N.search(pagina), "a frase de quantos leva voltou à página da aba"
-    assert "à espera do jogo" not in pagina, "a dica da lotação voltou a falar de jogo"
-    assert re.search(rf'<span class="leva pesa"[^>]*>{a08.QUEM_PESA_AQUI}<div class="onda-detalhe"',
-                     pagina), "quem pesa no adaptador segue aberto pelo cabeçalho"
+    assert _topos(pagina), "a página da aba tem cabeçalhos de adaptador"
+    for topo in _topos(pagina):
+        assert not FRASE_DO_CABECALHO.search(topo), "o texto do cabeçalho voltou à página da aba"
+    assert ".leva" not in pagina and "porta-do-lugar" not in pagina, "sobrou estilo ou gesto do cabeçalho"
 
 
 def test_o_porque_da_ponte_sai_escapado_no_titulo_da_coluna_e_do_mapa():

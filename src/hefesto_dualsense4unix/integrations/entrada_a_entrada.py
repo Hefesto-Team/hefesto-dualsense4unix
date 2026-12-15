@@ -934,22 +934,6 @@ def rotulo_da_entrada(
     return _rotulo_de_reserva(partes[0], partes[1], barramentos)
 
 
-def face_do_lugar(
-    lugar: str,
-    *,
-    maquina: MaquinaConfig | None = None,
-    controladores: Mapping[int, str] | None = None,
-) -> str | None:
-    if partes_do_lugar(lugar) is None:
-        return None
-    documento = maquina if maquina is not None else carregar_maquina()
-    barramentos = controladores if controladores is not None else _controladores_do_sistema()
-    numero = _numero_conhecido(documento, lugar, "", barramentos)
-    if numero is None:
-        return None
-    return next((f.nome for f in documento.mapa.faces if numero in f.portas), None)
-
-
 def dar_nome_ao_adaptador(
     endereco: str,
     nome: str,
@@ -2218,7 +2202,6 @@ __all__ = [
     "declarar_o_extensor",
     "declarar_o_lugar_da_entrada",
     "ensinar_a_entrada",
-    "face_do_lugar",
     "faces_dos_hubs",
     "ler_o_mapa",
     "nome_da_entrada",
