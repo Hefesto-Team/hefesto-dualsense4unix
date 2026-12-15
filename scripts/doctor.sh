@@ -4929,6 +4929,7 @@ backends = [ge.get("backend")] + [p.get("backend") for p in pads if isinstance(p
 print(f"enabled={ge.get('enabled')}")
 print(f"flavor={ge.get('flavor') or ''}")
 print(f"backend={next((b for b in backends if b), '')}")
+print(f"jogo={(estado.get('game_signal') or {}).get('authority') or ''}")
 PYEOF
 }
 
@@ -4958,15 +4959,21 @@ _motion_node_sample() {
 }
 
 check_vpad_motion() {
-    local nodes
+    local nodes estado jogo
     nodes="$(_vpad_motion_event_nodes)"
+    estado="$(_a_emulacao_do_daemon)"
+    jogo="$(sed -n 's/^jogo=//p' <<<"${estado}")"
     if [[ -z "${nodes}" ]]; then
-        case "$(_sem_no_motion_de_vpad "$(_a_emulacao_do_daemon)")" in
+        case "$(_sem_no_motion_de_vpad "${estado}")" in
             nao-se-aplica) info "emulação de gamepad desligada ou com máscara que não é DualSense — giroscópio via vpad não se aplica" ;;
             sem-pad) info "nenhum controle virtual vivo agora — sem giroscópio de vpad para amostrar" ;;
             falta) warn "o serviço tem o controle virtual DualSense no ar, mas nenhum nó Motion dele (USB ou uhid) aparece na lista de entradas do kernel — o giroscópio não chega ao jogo" ;;
             *) info "o serviço não respondeu e nenhum nó Motion de controle virtual aparece — não sei dizer se o giroscópio via vpad se aplica" ;;
         esac
+        return
+    fi
+    if [[ -n "${jogo}" && "${jogo}" != "game" ]]; then
+        info "sem jogo aberto o movimento não vai ao controle virtual: amostrar o giroscópio do vpad não se aplica agora"
         return
     fi
     local ev node veredito
