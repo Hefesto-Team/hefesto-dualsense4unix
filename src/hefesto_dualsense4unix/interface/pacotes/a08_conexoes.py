@@ -3072,11 +3072,13 @@ def _lugar_vazio(cena: dict[str, Any], lid: str) -> bool:
             and cena.get("destino_do_conectar") != lid)
 
 
-def o_lugar_aberto(cena: dict[str, Any]) -> str:
+def o_lugar_aberto(cena: dict[str, Any], *, pelo_ligado: bool = True) -> str:
     ids = [str(lug["id"]) for lug in cena.get("lugares") or ()]
     fechados = {str(x) for x in cena.get("fechados") or ()}
     abertos = [i for i in ids if i not in fechados]
-    for quem in (str(cena.get("aberto") or ""), str(cena.get("destino_da_central") or "")):
+    ligado = (next((i for i in abertos if _controles_no_radio(cena, i)), "")
+              if pelo_ligado else "")
+    for quem in (str(cena.get("aberto") or ""), ligado, str(cena.get("destino_da_central") or "")):
         if quem in abertos:
             return quem
     return next((i for i in abertos if not _lugar_vazio(cena, i)), "")
@@ -5302,7 +5304,7 @@ def _destino_do_conectar(cena: dict[str, Any]) -> str:
     conhecidos = _os_que_o_bluez_conhece(cena)
     if not conhecidos:
         return ""
-    aberto = o_lugar_aberto(cena)
+    aberto = o_lugar_aberto(cena, pelo_ligado=False)
     if aberto in {lug["id"] for lug in conhecidos}:
         return aberto
     return str(cena.get("destino_da_central") or conhecidos[0]["id"])
