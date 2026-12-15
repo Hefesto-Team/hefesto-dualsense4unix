@@ -395,10 +395,10 @@ _anotar_o_pulo_de_root() {
     case "$1" in
         *"sudo recusado"*|*"sudo ausente"*|*"sudo indisponível"*|*"sem o comando sudo"*|*"sem root agora"*)
             if [[ "${_PULOS_COMECARAM}" -eq 0 ]]; then
-                mkdir -p "${_PULOS_DE_ROOT%/*}" 2>/dev/null && : > "${_PULOS_DE_ROOT}" 2>/dev/null \
+                { mkdir -p "${_PULOS_DE_ROOT%/*}" && : > "${_PULOS_DE_ROOT}"; } 2>/dev/null \
                     && _PULOS_COMECARAM=1 || { _PULOS_DE_ROOT=""; return 0; }
             fi
-            printf '%s\n' "$1" >> "${_PULOS_DE_ROOT}" 2>/dev/null || true ;;
+            { printf '%s\n' "$1" >> "${_PULOS_DE_ROOT}"; } 2>/dev/null || true ;;
     esac
     return 0
 }
