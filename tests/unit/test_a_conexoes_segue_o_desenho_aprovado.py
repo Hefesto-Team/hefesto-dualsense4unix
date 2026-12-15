@@ -277,12 +277,8 @@ def test_o_controle_sem_ponte_ocupa_a_vaga_a_espera_e_diz_por_que():
     assert "1 à espera do jogo" in a08.fala_da_lotacao(cena["lugares"][0], cena)
     assert re.search(r'class="coluna som off aguarda"[^>]*title="[^"]*O jogo não abriu o som', lugar), \
         "a coluna do som diz por que está apagada"
-    mapa = a08.html_dos_canais(cena)
-    assert re.search(r'class="ar-ponte" data-ponte="aguarda"[^>]*title="Som e vibração: o jogo não'
-                     r' abriu o som', mapa), "a linha do controle no mapa do ar mostra a espera"
-    ponte = re.search(r'<span class="ar-ponte" data-ponte="aguarda".*?</span>', mapa, re.S)
-    assert ponte and ponte.group(0).count('<i class="aguarda">') == 2, \
-        "o som e a vibração aparecem à espera na linha do controle"
+    assert "ar-ponte" not in a08.html_dos_canais(cena), \
+        "a espera da ponte mora na vaga e nas colunas, não em ícones no mapa do ar"
 
 
 def test_o_porque_da_ponte_sai_escapado_no_titulo_da_coluna_e_do_mapa():
@@ -294,12 +290,11 @@ def test_o_porque_da_ponte_sai_escapado_no_titulo_da_coluna_e_do_mapa():
         "o porquê chega às colunas do som e da vibração, escapado"
 
 
-def test_com_a_ponte_de_pe_a_linha_do_mapa_acende_som_e_vibracao():
+def test_com_a_ponte_de_pe_as_colunas_acendem_e_o_mapa_do_ar_fica_sem_icones():
     cena = _a_cena_da_tarde("som")
-    mapa = a08.html_dos_canais(cena)
-    assert re.search(r'class="ar-ponte" data-ponte="no-ar"[^>]*title="Som no ar · Vibração no ar"',
-                     mapa)
-    assert '<i class="aguarda"' not in a08.html_do_lugar(cena["lugares"][0], cena)
+    lugar = a08.html_do_lugar(cena["lugares"][0], cena)
+    assert "ar-ponte" not in a08.html_dos_canais(cena)
+    assert '<i class="aguarda"' not in lugar and 'class="coluna som"' in lugar
 
 
 def test_nenhuma_regra_do_radio_pinta_de_vermelho():
