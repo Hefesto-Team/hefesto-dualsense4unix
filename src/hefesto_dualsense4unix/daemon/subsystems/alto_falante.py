@@ -115,8 +115,10 @@ class GerenciadorDeNosDeSom:
         ponte_do_radio_por_controle: Any = None,
         runner: Any = None,
         so_efeitos_por_controle: Any = None,
+        em_uso_por_controle: Callable[[str], bool] | None = None,
     ) -> None:
         self._runner = runner
+        self._em_uso_por_controle = em_uso_por_controle
         self._fabrica = fabrica
         self._fonte_por_controle = fonte_por_controle
         self._so_efeitos_por_controle = so_efeitos_por_controle
@@ -277,7 +279,7 @@ class GerenciadorDeNosDeSom:
             return False
         if not rotulo_envelheceu(no_ar, de_agora):
             return False
-        if self._esta_tocando(no):
+        if self._esta_tocando(no) or self._o_aparelho_esta_em_uso(uniq):
             logger.info(
                 "som_rotulo_velho_espera_o_silencio",
                 uniq=uniq,
@@ -289,6 +291,15 @@ class GerenciadorDeNosDeSom:
             "som_rotulo_envelheceu", uniq=uniq, no_ar=no_ar, de_agora=de_agora
         )
         return True
+
+    def _o_aparelho_esta_em_uso(self, uniq: str) -> bool:
+        if self._em_uso_por_controle is None:
+            return False
+        try:
+            return bool(self._em_uso_por_controle(uniq))
+        except Exception:
+            logger.debug("som_uso_do_aparelho_ilegivel", uniq=uniq, exc_info=True)
+            return True
 
     def _esta_tocando(self, no: Any) -> bool:
         estado = getattr(no, "estado", None)
@@ -885,15 +896,36 @@ class AltoFalanteSubsystem:
         if getattr(endpoint, "module_id", "") is None:
             self._endpoints.pop(str(getattr(endpoint, "marca", "") or ""), None)
 
-    def _a_haptica_esta_em_uso(self, endpoint: Any) -> bool:
-        from hefesto_dualsense4unix.integrations.alto_falante_bt import (
-            sink_esta_tocando,
+    def _gerenciador_de_nos(self) -> GerenciadorDeNosDeSom:
+        return GerenciadorDeNosDeSom(
+            ponte_do_radio_por_controle=self._ponte_do_radio_de,
+            fonte_por_controle=self._fonte_do_controle,
+            so_efeitos_por_controle=self.so_efeitos,
+            em_uso_por_controle=self._o_aparelho_esta_em_uso,
         )
 
-        nome = str(getattr(endpoint, "nome", "") or "")
-        if nome and nome in {self._endpoint_da_ponte.get(u) for u in self._pontes}:
+    def _a_haptica_esta_em_uso(self, endpoint: Any) -> bool:
+        return self._o_aparelho_esta_em_uso(
+            str(getattr(endpoint, "uniq", "") or ""),
+            str(getattr(endpoint, "nome", "") or ""),
+        )
+
+    def _o_aparelho_esta_em_uso(self, uniq: str, haptica: str = "") -> bool:
+        from hefesto_dualsense4unix.integrations.alto_falante_bt import (
+            nome_do_sink,
+            sinks_que_tocam,
+        )
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
+            marca_do_aparelho,
+        )
+
+        if not haptica and uniq:
+            endpoint = self._endpoints.get(marca_do_aparelho(uniq))
+            haptica = str(getattr(endpoint, "nome", "") or "")
+        if haptica and haptica in {self._endpoint_da_ponte.get(u) for u in self._pontes}:
             return True
-        if sink_esta_tocando(nome, na_duvida=True):
+        nomes = {n for n in (haptica, nome_do_sink(uniq) if uniq else "") if n}
+        if nomes and sinks_que_tocam(nomes, na_duvida=nomes):
             return True
         return self._ha_jogo_aberto()
 
@@ -2234,11 +2266,7 @@ class AltoFalanteSubsystem:
         self._partida = self._relogio()
         self._instalar_o_numerador()
         self._store = getattr(ctx, "store", None)
-        self._gerenciador = self._gerenciador_injetado or GerenciadorDeNosDeSom(
-            ponte_do_radio_por_controle=self._ponte_do_radio_de,
-            fonte_por_controle=self._fonte_do_controle,
-            so_efeitos_por_controle=self.so_efeitos,
-        )
+        self._gerenciador = self._gerenciador_injetado or self._gerenciador_de_nos()
         abrir = getattr(self._gerenciador, "abrir", None)
         if callable(abrir):
             abrir()
