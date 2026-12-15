@@ -149,6 +149,7 @@ class AnunciadorDoJogo:
     def _controles(
         self, nome: str | None, em_cena: bool, sem_appid_chave: str | None = None
     ) -> tuple[tuple[tuple[str, Any], ...], ...]:
+        from hefesto_dualsense4unix.daemon.subsystems.identidade_do_jogo import chave_do_appid
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import controles_do_daemon
         from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
 
@@ -160,7 +161,7 @@ class AnunciadorDoJogo:
             else:
                 appid = self._jogo_de(controle.uniq)
                 no_jogo = _appid_valido(appid) is not None or sem_appid
-            jogo = _chave_do_jogo(appid) or (
+            jogo = chave_do_appid(appid) or (
                 sem_appid_chave if no_jogo or self._jogo_de is None else None)
             itens.append((
                 ("jogador", _jogador_de(self._daemon, controle.uniq)),
@@ -220,10 +221,6 @@ def _estilo_do_perfil(nome: str | None) -> str | None:
 
     estilo = getattr(perfil_em_disco(nome), "estilo", None)
     return estilo if isinstance(estilo, str) and estilo else None
-
-
-def _chave_do_jogo(appid: int | None) -> str | None:
-    return f"steam_app_{appid}" if appid is not None and appid > 0 else None
 
 
 def _memoria_ligada(jogo: str | None) -> bool:
