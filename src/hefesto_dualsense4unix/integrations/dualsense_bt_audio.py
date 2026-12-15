@@ -821,6 +821,12 @@ _READ_LEN = 128
 
 _OLHAR_NA_SOURCE_S = 1.0
 
+GUARDA_SEM_OUVINTE_S = 5.0
+
+O_QUE_MUDA_O_OUVINTE = ("sources", "source-outputs")
+
+_ESVAZIAR_NO_MAXIMO = 128
+
 
 @dataclass(frozen=True)
 class EstatisticaMic:
@@ -869,6 +875,7 @@ class PonteMicBluetooth:
         self._canal_e_nosso = False
         self._mic_pedido: bool | None = None
         self._pedido_do_usuario: bool | None = None
+        self._vez_da_palavra = 0
         self._ultimo_olhar_na_source = 0.0
         self._stats = EstatisticaMic(source=self._nome_source)
 
@@ -904,7 +911,11 @@ class PonteMicBluetooth:
         )
 
     def dizer_o_pedido_do_usuario(self, ligado: bool | None) -> None:
+        if self._pedido_do_usuario is ligado:
+            return
         self._pedido_do_usuario = ligado
+        self._vez_da_palavra += 1
+        _acordar_quem_dorme()
 
     def iniciar(self) -> bool:
         if self._thread is not None and self._thread.is_alive():
@@ -957,6 +968,7 @@ class PonteMicBluetooth:
 
     def parar(self) -> None:
         self._parar_evt.set()
+        _acordar_quem_dorme()
         thread = self._thread
         self._thread = None
         if thread is not None:
@@ -1016,7 +1028,10 @@ class PonteMicBluetooth:
             fd = self._fd
             if fd is None:
                 return
-            self._talvez_seguir_a_source()
+            if self._talvez_seguir_a_source() is not True:
+                if not self._dormir_sem_ouvinte(fd):
+                    return
+                continue
             try:
                 prontos = prontos_para_ler([fd], _SELECT_TIMEOUT_S)
             except OSError as exc:
@@ -1035,6 +1050,40 @@ class PonteMicBluetooth:
             if not raw:
                 return
             self._processar(raw)
+
+    def _dormir_sem_ouvinte(self, fd: int) -> bool:
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        marca = RETRATO.marca(O_QUE_MUDA_O_OUVINTE)
+        palavra = self._vez_da_palavra
+        if self._olhar_agora() is True or palavra != self._vez_da_palavra:
+            return True
+        prazo = GUARDA_SEM_OUVINTE_S if RETRATO.vivo else _OLHAR_NA_SOURCE_S
+        RETRATO.esperar(marca, prazo, O_QUE_MUDA_O_OUVINTE)
+        if self._parar_evt.is_set():
+            return True
+        self._ultimo_olhar_na_source = float("-inf")
+        return self._esvaziar(fd)
+
+    def _olhar_agora(self) -> bool | None:
+        self._ultimo_olhar_na_source = float("-inf")
+        return self._talvez_seguir_a_source()
+
+    def _esvaziar(self, fd: int) -> bool:
+        for _ in range(_ESVAZIAR_NO_MAXIMO):
+            try:
+                if not prontos_para_ler([fd], 0):
+                    return True
+                raw = os.read(fd, _READ_LEN)
+            except BlockingIOError:
+                return True
+            except OSError as exc:
+                logger.info("bt_mic_hidraw_perdido", no=self.no.caminho, err=str(exc))
+                return False
+            if not raw:
+                return False
+            self._processar(raw)
+        return True
 
     def _processar(self, raw: bytes) -> None:
         if raw[0] != INPUT_REPORT_BT:
@@ -1190,6 +1239,12 @@ class PonteMicBluetooth:
         if self._source is None or not self._canal_e_nosso:
             return ""
         return str(getattr(self.no, "uniq", "") or "")
+
+
+def _acordar_quem_dorme() -> None:
+    from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+    RETRATO.acordar()
 
 
 def _com(stats: EstatisticaMic, **campos: Any) -> EstatisticaMic:

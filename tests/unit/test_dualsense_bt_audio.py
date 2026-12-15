@@ -410,6 +410,116 @@ def test_descartes_vem_da_source_e_nao_sao_somados(par) -> None:  # type: ignore
         ponte.parar()
 
 
+class _SourceComOuvinte(_SourceFalsa):
+
+    def __init__(self, estado: str) -> None:
+        super().__init__()
+        self.estado_agora = estado
+
+    def estado(self) -> str:
+        return self.estado_agora
+
+
+@pytest.fixture()
+def retrato(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    vez = [0]
+    novo = retrato_do_som.RetratoDoSom(
+        ler=lambda argv: f"vez {vez[0]}" if "short" in argv else None
+    )
+    novo.reler(["sources"])
+    novo.assumir(None)
+    monkeypatch.setattr(retrato_do_som, "RETRATO", novo)
+
+    def mudar() -> None:
+        vez[0] += 1
+        novo.reler(["sources"])
+
+    novo.mudar = mudar  # type: ignore[attr-defined]
+    return novo
+
+
+def _ponte_com(par: _ParDeSockets, src: _SourceFalsa, final: str) -> bt.PonteMicBluetooth:
+    no = bt.NoDualSenseBT(
+        caminho=f"/dev/hidraw{final}", uniq=f"aa:bb:cc:00:00:{final}", produto=0x0CE6
+    )
+    return bt.PonteMicBluetooth(
+        no, opener=par.opener, decodificador=_DecodadorFalso(), source=src
+    )
+
+
+def _pedidos_de_ligar(par: _ParDeSockets) -> int:
+    return sum(1 for p in par.escritos if p[4] == bt.AUDIO_CONTROL_MIC_ON)
+
+
+def test_sem_ouvinte_a_ponte_do_radio_nao_le_relato_e_a_com_ouvinte_le() -> None:
+    quieto, ouvido = _ParDeSockets(), _ParDeSockets()
+    p1 = _ponte_com(quieto, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "01")
+    p2 = _ponte_com(ouvido, _SourceComOuvinte(bt.ESTADO_COM_OUVINTE), "02")
+    assert p1.iniciar() and p2.iniciar()
+    try:
+        for _ in range(40):
+            quieto.emitir(_report_de_input(bt.STATUS_MIC_MUDO))
+            ouvido.emitir(_report_de_input(0))
+        assert _esperar(lambda: p2.estatistica().quadros_input == 40)
+        time.sleep(0.2)
+        assert p1.estatistica().quadros_input == 0
+        assert _pedidos_de_ligar(quieto) == 0
+        assert _esperar(lambda: p1.estatistica().mudo is True, prazo=3.0)
+    finally:
+        p1.parar()
+        p2.parar()
+        quieto.fechar()
+        ouvido.fechar()
+
+
+def test_o_ouvinte_que_chega_acorda_a_ponte_pelo_evento_e_a_fala_entra(par, retrato) -> None:  # type: ignore[no-untyped-def]
+    src = _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE)
+    ponte = _ponte_com(par, src, "03")
+    assert ponte.iniciar()
+    try:
+        time.sleep(0.05)
+        src.estado_agora = bt.ESTADO_COM_OUVINTE
+        retrato.mudar()
+        assert _esperar(lambda: _pedidos_de_ligar(par) == 1, prazo=0.4)
+        par.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
+        assert _esperar(lambda: len(src.pcm) == 1, prazo=0.4)
+        assert ponte.mic_no_ar
+    finally:
+        ponte.parar()
+
+
+def test_a_palavra_do_usuario_acorda_a_ponte_que_dorme(par, retrato) -> None:  # type: ignore[no-untyped-def]
+    ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "04")
+    assert ponte.iniciar()
+    try:
+        time.sleep(0.05)
+        ponte.dizer_o_pedido_do_usuario(True)
+        assert _esperar(lambda: _pedidos_de_ligar(par) == 1, prazo=0.5)
+    finally:
+        ponte.parar()
+
+
+def test_a_ponte_que_dorme_para_sem_esperar_a_guarda(par, retrato) -> None:  # type: ignore[no-untyped-def]
+    ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "05")
+    assert ponte.iniciar()
+    time.sleep(0.05)
+    comeco = time.monotonic()
+    ponte.parar()
+    assert time.monotonic() - comeco < 0.5
+
+
+def test_o_controle_que_sai_enquanto_a_ponte_dorme_derruba_a_ponte(par) -> None:  # type: ignore[no-untyped-def]
+    ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "06")
+    assert ponte.iniciar()
+    try:
+        par.controle.close()
+        assert _esperar(ponte.terminou_sozinha, prazo=3.0)
+    finally:
+        ponte.parar()
+
+
 class _RunnerFalso:
     def __init__(self, modulos: str = "") -> None:
         self.chamadas: list[list[str]] = []
