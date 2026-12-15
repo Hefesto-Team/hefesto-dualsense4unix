@@ -403,11 +403,15 @@ class RetratoDoSom:
             self._mudou.notify_all()
 
     def esperar(
-        self, desde: int, prazo: float, tipos: Iterable[str] | None = None
+        self,
+        desde: int,
+        prazo: float,
+        tipos: Iterable[str] | None = None,
+        ainda: Callable[[], bool] | None = None,
     ) -> int:
         assunto = None if tipos is None else tuple(tipos)
         with self._mudou:
-            if self.marca(assunto) == desde:
+            if self.marca(assunto) == desde and (ainda is None or ainda()):
                 self._mudou.wait(timeout=max(0.0, prazo))
             return self.marca(assunto)
 
