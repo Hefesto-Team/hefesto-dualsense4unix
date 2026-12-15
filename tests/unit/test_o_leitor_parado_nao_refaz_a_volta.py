@@ -323,7 +323,8 @@ class _Evdev:
 
 @pytest.mark.parametrize("evdev", [True, False], ids=["com-evdev", "sem-evdev"])
 def test_o_aperto_mais_curto_que_o_tique_chega_a_quem_le_o_estado(
-        leitor: tuple[bp._PinnedPyDualSense, bool], evdev: bool) -> None:
+        leitor: tuple[bp._PinnedPyDualSense, bool], evdev: bool,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     h, radio = leitor
     h.is_edge = True
     h.state.L4 = h.state.R4 = h.state.L5 = h.state.R5 = False
@@ -351,6 +352,11 @@ def test_o_aperto_mais_curto_que_o_tique_chega_a_quem_le_o_estado(
     h._consumir_lote([_relato(radio, 62), _com_bytes(radio, 63, misc2=0x10), _relato(radio, 64)])
     h.state = vl.EstadoDoControle()
     assert tique() == set(), "o aperto guardado do controle que saiu vazou para o que entrou"
+    assert controle.botoes_do_edge() == frozenset()
+    h._consumir_lote([_relato(radio, 70), _com_bytes(radio, 71, misc2=0x44), _relato(radio, 72)])
+    depois = vl.monotonic() + vl.PRAZO_DO_APERTO_S + 1
+    monkeypatch.setattr(vl, "monotonic", lambda: depois)
+    assert tique() == set(), "o aperto que ninguém colheu no prazo chegou atrasado, como toque fantasma"
     assert controle.botoes_do_edge() == frozenset()
 
 
