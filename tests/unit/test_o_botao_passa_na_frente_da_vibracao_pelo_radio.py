@@ -265,8 +265,16 @@ def _radio_le(
         "id": f"cat '{tmp}/uid'",
         "hciconfig": 'echo "Link policy: RSWITCH HOLD SNIFF PARK"',
         "hcitool": "exit 0",
-        "journalctl": f"cat '{tmp}/kernel' 2>/dev/null; exit 0",
-        "dmesg": "exit 0",
+        "journalctl": f"""
+[[ -e '{tmp}/sem-journal' ]] && exit 1
+if [[ " $* " == *" short-unix "* ]]; then cat '{tmp}/kernel' 2>/dev/null
+else sed -E 's/^[0-9.]+ [^ ]+ kernel: //' '{tmp}/kernel' 2>/dev/null; fi
+exit 0""",
+        "dmesg": f"""
+[[ -e '{tmp}/sem-journal' ]] || exit 0
+LC_ALL=C awk -v subida="$(cut -d' ' -f1 /proc/uptime)" -v agora="$(date +%s.%N)" '
+  $1 ~ /^[0-9.]+$/ {{ t = $1; sub(/^[^ ]+ [^ ]+ kernel: /, ""); printf "[%12.6f] %s\\n", subida - (agora - t), $0 }}
+' '{tmp}/kernel' 2>/dev/null""",
         "busctl": f"""
 case "$1" in
   status) exit 0 ;;
@@ -589,6 +597,8 @@ SEM_CONTROLE = "não aprendi, a porta 1-4 se reiniciou sozinha em 0.3 s sem cont
          "não aprendi, a porta 1-4 saiu do USB e voltou em 10.0 s: foi tirada e posta, não se reiniciou sozinha"),
         (((0.0, "Bluetooth: hci0: command 0x0c1a tx timeout"), (2.0, SAIU_DO_USB), (2.4, VOLTOU_AO_USB)),
          ("1-4", CONTROLE_1), "não aprendi, o timeout foi de outro comando, não da busca LE"),
+        (((0.0, TRAVOU), (1.0, "Bluetooth: hci0: command 0x0c1a tx timeout"), *DIARIO_DAS_1221[:2]),
+         ("1-4", CONTROLE_1), SOZINHO.format("0.3", "depois do timeout da busca LE")),
         (((0.0, TRAVOU), (2.0, "usb 1-4.2: USB disconnect, device number 7"),
           (2.4, "usb 1-4.2: new full-speed USB device number 8 using xhci_hcd")), ("1-4", CONTROLE_1),
          "não aprendi, a porta 1-4 não saiu do USB nos últimos 60 s"),
@@ -598,7 +608,7 @@ SEM_CONTROLE = "não aprendi, a porta 1-4 se reiniciou sozinha em 0.3 s sem cont
     ],
     ids=["diario-das-0918", "diario-das-1123", "diario-das-1221", "outro-opcode-da-busca", "timeout-de-outro-hci",
          "sem-controle", "controle-de-outra-porta", "saiu-o-que-nao-e-controle", "tirado-com-a-mao",
-         "outro-comando", "outra-porta", "sem-hora", "sem-sintoma"],
+         "outro-comando", "busca-e-outro-comando", "outra-porta", "sem-hora", "sem-sintoma"],
 )
 def test_o_adaptador_que_se_reinicia_sozinho_com_um_controle_nele_se_aprende(
     tmp_path: Path, kernel: tuple[tuple[float | None, str], ...], saiu: tuple[str, str] | None, decisao: str
@@ -617,10 +627,25 @@ def test_o_adaptador_que_se_reinicia_sozinho_com_um_controle_nele_se_aprende(
         assert stat.S_IMODE((tmp_path / "aprendidos.tsv").stat().st_mode) == 0o644
     _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
     assert _pedidos(tmp_path) == (["hci0 le off"] if aprende else [])
+    if aprende:
+        _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
+        assert _aprendidos(tmp_path) == ["33fa:0010 aprendido"]
     decisoes = [linha.split(": ", 1)[1] for linha in (tmp_path / "diario").read_text(encoding="utf-8").splitlines()
                 if APRENDI in linha or "nasceu hci0" in linha]
-    assert len(decisoes) == 1
     assert decisao in decisoes[0], decisoes[0]
+    assert decisoes[1:] == (["nasceu hci0 (USB 33fa:0010): já está na lista dos que travam na busca LE"] if aprende
+                            else [])
+
+
+def test_sem_o_journal_o_dmesg_da_a_hora_do_reinicio(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, usb=BARROT, con=[CONTROLE_NO_RADIO])
+    (tmp_path / "aprendidos.tsv").write_text("33fa:0010\tdesaprendido em 2026-12-15\n", encoding="utf-8")
+    (tmp_path / "sem-journal").touch()
+    _controle_saiu(tmp_path, ambiente)
+    _no_kernel(tmp_path, ((-90.0, "Bluetooth: hci0: command 0x0c1a tx timeout"), *DIARIO_DAS_1221))
+    _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
+    assert _aprendidos(tmp_path) == ["33fa:0010 aprendido"]
+    assert SOZINHO.format("0.3", "sem timeout de comando no diário") in (tmp_path / "diario").read_text(encoding="utf-8")
 
 
 def test_a_saida_do_controle_tem_prazo_e_some_quando_o_le_se_devolve(tmp_path: Path) -> None:
@@ -634,6 +659,13 @@ def test_a_saida_do_controle_tem_prazo_e_some_quando_o_le_se_devolve(tmp_path: P
     linhas = (tmp_path / "saidas.tsv").read_text(encoding="utf-8").splitlines()
     assert [linha.split("\t")[1] for linha in linhas] == ["1-4"]
     assert float(linhas[0].split("\t")[0]) > velha
+    _borda(tmp_path, ambiente, "--devolver-le")
+    assert not (tmp_path / "saidas.tsv").exists()
+    _controle_saiu(tmp_path, ambiente)
+    assert (tmp_path / "saidas.tsv").exists()
+    shutil.rmtree(tmp_path / "sys")
+    for addr in tmp_path.glob("addr-*"):
+        addr.unlink()
     _borda(tmp_path, ambiente, "--devolver-le")
     assert not (tmp_path / "saidas.tsv").exists()
 

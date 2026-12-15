@@ -379,7 +379,7 @@ _o_que_o_kernel_diz() {
             if (saiu && !voltou && index(linha, "usb " porta ": new ")) { voltou = 1; t_voltou = t }
         }
         END {
-            if (outro_comando) { print "o timeout foi de outro comando, não da busca LE"; exit }
+            if (outro_comando && !busca) { print "o timeout foi de outro comando, não da busca LE"; exit }
             if (!saiu) { print "a porta " porta " não saiu do USB nos últimos " janela " s"; exit }
             if (!voltou) { print "a porta " porta " saiu do USB e o diário não mostra a volta"; exit }
             if (t_saiu < 0 || t_voltou < 0) { print "o diário do kernel veio sem a hora"; exit }
@@ -563,7 +563,6 @@ _le_conciliar() {
 
 _le_devolver() {
     local hci marca
-    [[ -z "${SAIDAS}" ]] || rm -f -- "${SAIDAS}" "${SAIDAS}.novo" 2>/dev/null || true
     [[ -n "${MARCAS_LE}" && -d "${MARCAS_LE}" && ! -L "${MARCAS_LE}" ]] || return 0
     if command -v btmgmt >/dev/null 2>&1; then
         for hci in "${ADAPTADORES[@]}"; do
@@ -603,6 +602,7 @@ if [[ "${MODO}" == desaprender ]]; then
     _desaprender "${ALVO}" || exit 1
 fi
 [[ "${MODO}" != le ]] || _anotar_a_saida_do_controle
+[[ "${MODO}" != devolver || -z "${SAIDAS}" ]] || rm -f -- "${SAIDAS}" "${SAIDAS}.novo" 2>/dev/null || true
 mapfile -t ADAPTADORES < <(_adaptadores)
 [[ "${#ADAPTADORES[@]}" -eq 0 ]] && { log "nenhum adaptador HCI — nada a fazer"; exit 0; }
 
