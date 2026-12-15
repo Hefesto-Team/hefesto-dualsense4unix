@@ -713,10 +713,12 @@ class _EvdevReconnectLoop:
     _RELE_O_KERNEL_NO_BURACO: ClassVar[bool] = False
     _no_buraco: bool = False
     _relido: bool = False
+    _no_tique: bool = False
 
     def __init__(self) -> None:
         self._reopen_flag = threading.Event()
         self._wake_lock = threading.Lock()
+        self._leitura_lock = threading.Lock()
         self._wake_r, self._wake_w = -1, -1
         self._grab: bool = False
         self._grab_state: str = "off"
@@ -749,7 +751,51 @@ class _EvdevReconnectLoop:
                     setattr(self, attr, -1)
 
     def _wait_ready(self, dev: Any) -> list[Any]:
+        if self._no_tique:
+            return prontos_para_ler([self._wake_r], self._SELECT_TIMEOUT_S)
         return prontos_ou_acordado(dev.fd, self._wake_r, self._SELECT_TIMEOUT_S)
+
+    def ler_no_tique(self, ligado: bool) -> None:
+        if self._no_tique == ligado:
+            return
+        if not ligado:
+            self.beber()
+        self._no_tique = ligado
+        self._wake()
+
+    def beber(self) -> None:
+        if not self._no_tique or self._active_dev is None:
+            return
+        try:
+            from evdev import ecodes
+        except ImportError:  # pragma: no cover
+            return
+        try:
+            while self._beber_um_lote(None, ecodes):
+                pass
+        except BlockingIOError:
+            return
+        except OSError as exc:
+            self.request_reopen(reason=f"tique:{type(exc).__name__}")
+
+    def _beber_um_lote(self, dev: Any, ecodes: Any) -> bool:
+        with getattr(self, "_leitura_lock", contextlib.nullcontext()):
+            if dev is None:
+                dev = self._active_dev
+                if dev is None:
+                    return False
+            lidos = 0
+            for event in dev.read():
+                lidos += 1
+                if self._stop_flag.is_set():
+                    return False
+                if self._fora_do_quadro(event, dev, ecodes):
+                    continue
+                self._handle_event(event, ecodes)
+                if self._relido:
+                    self._relido = False
+                    break
+        return lidos > 0
 
     def _find_device(self) -> Path | None:  # pragma: no cover
         raise NotImplementedError
@@ -915,6 +961,10 @@ class _EvdevReconnectLoop:
             if self._wake_r in ready:
                 self._drain_wake()
                 continue
+            if self._no_tique:
+                silencio = 0.0
+                discordancias = 0
+                continue
             if not ready:
                 silencio += self._SELECT_TIMEOUT_S
                 if silencio < self._CONFERIR_MUDO_S:
@@ -938,15 +988,10 @@ class _EvdevReconnectLoop:
                 return "mudo"
             silencio = 0.0
             discordancias = 0
-            for event in dev.read():
-                if self._stop_flag.is_set():
-                    return "stop"
-                if self._fora_do_quadro(event, dev, ecodes):
-                    continue
-                self._handle_event(event, ecodes)
-                if self._relido:
-                    self._relido = False
-                    break
+            with contextlib.suppress(BlockingIOError):
+                self._beber_um_lote(dev, ecodes)
+            if self._stop_flag.is_set():
+                return "stop"
 
     def _run(self) -> None:
         try:
@@ -979,9 +1024,10 @@ class _EvdevReconnectLoop:
             logger.info(f"{prefix}_started", path=str(path), name=dev.name)
             backoff = 0.5
             self._device_path = path
-            self._active_dev = dev
-            self._reapply_grab(dev)
-            self._on_device_opened(dev)
+            with getattr(self, "_leitura_lock", contextlib.nullcontext()):
+                self._active_dev = dev
+                self._reapply_grab(dev)
+                self._on_device_opened(dev)
             try:
                 reason = self._read_until_signaled(dev, ecodes)
             except OSError as exc:
@@ -999,9 +1045,10 @@ class _EvdevReconnectLoop:
                     self._reset_on_disconnect()
                     self._device_path = None
             finally:
-                self._active_dev = None
-                with contextlib.suppress(Exception):
-                    dev.close()
+                with getattr(self, "_leitura_lock", contextlib.nullcontext()):
+                    self._active_dev = None
+                    with contextlib.suppress(Exception):
+                        dev.close()
             if not self._stop_flag.is_set():
                 time.sleep(0.1)
 
