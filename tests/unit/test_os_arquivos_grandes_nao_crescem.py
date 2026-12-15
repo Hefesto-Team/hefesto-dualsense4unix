@@ -7,7 +7,7 @@ RAIZ = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
 
 TETO_DOS_QUE_PASSAM_DE_2000 = 29
 TETO_DOS_QUE_PASSAM_DE_1000 = 66
-TETO_DOS_QUE_ABREM_PROCESSO = 46
+TETO_DOS_QUE_ABREM_PROCESSO = 43
 TETO_DOS_QUE_GRAVAM_SOLTO = 41
 
 _ABRE_PROCESSO = re.compile(r"subprocess\.(?:run|Popen|check_output|call|check_call)\(")
