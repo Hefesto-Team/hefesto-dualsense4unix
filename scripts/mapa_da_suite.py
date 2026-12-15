@@ -272,9 +272,12 @@ def classificar(arquivo: Path, raiz: Path, a_mao: dict[str, str]) -> dict[str, o
 
 
 def arquivos_dos_testes(raiz: Path) -> list[Path]:
-    feito = subprocess.run(
-        ["git", "-C", str(raiz), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "tests"],
-        capture_output=True, text=True, check=False)
+    try:
+        feito = subprocess.run(
+            ["git", "-C", str(raiz), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "tests"],
+            capture_output=True, text=True, check=False)
+    except OSError:
+        return sorted((raiz / "tests").rglob("*.py"))
     if feito.returncode != 0:
         return sorted((raiz / "tests").rglob("*.py"))
     nomes = {nome for nome in feito.stdout.split("\0") if nome.endswith(".py")}
