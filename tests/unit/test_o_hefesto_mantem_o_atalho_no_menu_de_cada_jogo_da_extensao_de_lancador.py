@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -465,3 +466,97 @@ def test_o_registro_das_extensoes_ilegivel_nao_leva_atalho_nenhum(casa: Path) ->
     instalador._copia_do_registro(registro).write_text("{torto", encoding="utf-8")
     _reler()
     assert len(_os_dele(casa)) == 1
+
+
+def _hefesto_launch(casa: Path) -> Path:
+    from hefesto_dualsense4unix.integrations.steam_launch_options import WRAPPER_HOME_RELPATH
+
+    alvo = casa / WRAPPER_HOME_RELPATH
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    alvo.write_text("#!/bin/sh\nexec \"$@\"\n", encoding="utf-8")
+    alvo.chmod(0o755)
+    return alvo
+
+
+def test_o_atalho_abre_pelo_hefesto_launch_com_a_mesma_linha_da_porta(
+        casa: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from collections.abc import Sequence
+
+    from hefesto_dualsense4unix.integrations import fora_do_servico
+    from hefesto_dualsense4unix.mods import porta
+
+    lancador = _hefesto_launch(casa)
+    _extensao(casa)
+    _ligar()
+    _biblioteca(casa, _jogo("zelda", "Zelda"))
+    _reler()
+    emu = casa.parent / "bin" / "emu"
+    exec_ = _campos(_atalho(casa, "zelda"))["Exec"]
+    assert exec_ == f"env HEFESTO_JOGO=jogo:emu:zelda {lancador} {emu} zelda"
+
+    abertas: list[tuple[list[str], str | None]] = []
+
+    def abrir(linha: Sequence[str], *, env: dict[str, str], **_kw: Any) -> Any:
+        abertas.append((list(linha), env.get("HEFESTO_JOGO")))
+        return type("Aberto", (), {"caminho": "x"})()
+
+    monkeypatch.setattr(fora_do_servico, "_a_suite_esta_rodando", lambda: False)
+    monkeypatch.setattr(fora_do_servico, "abrir", abrir)
+    porta.abrir_pelo_lancador("emu", [str(emu), "zelda"], "zelda")
+    termos = _desfazer_o_exec(exec_)
+    assert abertas == [(termos[2:], termos[1].partition("=")[2])]
+
+
+def test_a_chave_fora_da_forma_abre_pelo_hefesto_launch_sem_a_identidade(casa: Path) -> None:
+    lancador = str(_hefesto_launch(casa))
+    assert atalhos.linha_do_atalho("emu", "a/b", ["/x/emu", "a"]) == [lancador, "/x/emu", "a"]
+    assert atalhos.linha_do_atalho("Emu", "a", ["/x/emu", "a"]) == [lancador, "/x/emu", "a"]
+    assert atalhos.linha_do_atalho("emu", "a", ["/x/emu", "a"]) == [
+        "env", "HEFESTO_JOGO=jogo:emu:a", lancador, "/x/emu", "a"]
+
+
+def test_o_hefesto_launch_sem_execucao_deixa_o_exec_de_sempre(casa: Path) -> None:
+    _hefesto_launch(casa).chmod(0o644)
+    assert atalhos.linha_do_atalho("emu", "a", ["/x/emu", "a"]) == ["/x/emu", "a"]
+
+
+def test_o_atalho_dele_se_regrava_pelo_hefesto_launch_e_o_solto_fica(casa: Path) -> None:
+    _extensao(casa)
+    _ligar()
+    _biblioteca(casa, _jogo("a"), _jogo("b"))
+    _reler()
+    solto = _atalho(casa, "b")
+    editado = solto.read_text(encoding="utf-8") + "# meu\n"
+    solto.write_text(editado, encoding="utf-8")
+    lancador = _hefesto_launch(casa)
+    _reler()
+    assert _campos(_atalho(casa, "a"))["Exec"].startswith(f"env HEFESTO_JOGO=jogo:emu:a {lancador} ")
+    assert solto.read_text(encoding="utf-8") == editado
+
+
+def test_o_env_e_o_hefesto_launch_do_atalho_nao_viram_lancador_conhecido(casa: Path) -> None:
+    import shutil
+
+    from hefesto_dualsense4unix.integrations import jogos_locais
+    from hefesto_dualsense4unix.mods import porta
+
+    lancador = _hefesto_launch(casa)
+    _extensao(casa)
+    _biblioteca(casa, _jogo("a"))
+    _ligar()
+    assert _campos(_atalho(casa, "a"))["Exec"].startswith("env ")
+    menu = casa / ".local/share/applications"
+    (menu / "emu.desktop").unlink()
+    (menu / "emu2.desktop").unlink()
+    conhecidos = censo.executaveis_dos_atalhos_de_jogo(os.environ["PATH"])
+    env = shutil.which("env")
+    assert env is not None
+    assert Path(os.path.realpath(env)) not in conhecidos
+    assert Path(os.path.realpath(lancador)) not in conhecidos
+    assert not jogos_locais._leitura_dos_atalhos([menu]).jogos
+    for comando in ("env", str(lancador)):
+        resolvido = ""
+        with contextlib.suppress(ValueError, OSError):
+            resolvido = porta.comando_fora_da_caixa(
+                comando, porta.caminho_da_sessao(), porta.pastas_que_a_caixa_escreve())
+        assert not resolvido

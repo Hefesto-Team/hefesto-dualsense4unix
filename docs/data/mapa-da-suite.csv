@@ -365,7 +365,7 @@
 "tests/unit/test_o_giro_da_espera_nao_tem_fundo.py","movimento-e-dsu",80,1,"movimento-e-dsu",2,"janela-e-bandeja",1,"imports"
 "tests/unit/test_o_governador_02_os_quatro_acertos.py","radio",550,17,"radio",5,"cabo-e-portas",1,"imports"
 "tests/unit/test_o_governador_do_radio.py","radio",1127,35,"radio",6,"som-saida",3,"imports"
-"tests/unit/test_o_hefesto_mantem_o_atalho_no_menu_de_cada_jogo_da_extensao_de_lancador.py","extensoes",467,26,"extensoes",5,"lancamento-do-jogo",5,"mao"
+"tests/unit/test_o_hefesto_mantem_o_atalho_no_menu_de_cada_jogo_da_extensao_de_lancador.py","extensoes",562,31,"extensoes",6,"lancamento-do-jogo",5,"mao"
 "tests/unit/test_o_hefesto_mede_o_som_do_computador.py","som-saida",290,12,"som-saida",4,"som-microfone",1,"imports"
 "tests/unit/test_o_hefesto_se_atualiza_inteiro.py","janela-e-bandeja",745,42,"janela-e-bandeja",3,"install-e-sistema",2,"imports"
 "tests/unit/test_o_install_nao_derruba_o_controle_do_jogo_aberto.py","jogo-em-cena",458,25,"jogo-em-cena",3,"install-e-sistema",2,"imports"
