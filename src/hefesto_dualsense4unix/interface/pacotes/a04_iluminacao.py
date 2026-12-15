@@ -1622,7 +1622,6 @@ def _cobrar_a_frase_do_desenho(ctx: Contexto, uniq: str,
 
 @gesto("04-iluminacao.html", "player")
 def player(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    _nao_no_automatico(ctx)
     uniq = _uniq(o)
     try:
         n = int(str(o.get("player") or "0"))
