@@ -348,7 +348,7 @@ _enterrar() {
         _erro "recusando a lápide: ${alvo} é link simbólico"
         return 0
     fi
-    install -d -m 700 "${alvo%/*}" 2>/dev/null || true
+    [[ -d "${alvo%/*}" ]] || install -d -m 700 "${alvo%/*}" 2>/dev/null || true
     printf '%s %s %s\n' "$(date +%s)" "${adaptador}" "${controle}" >>"${alvo}"
     chmod 600 "${alvo}" 2>/dev/null || true
 }

@@ -570,7 +570,7 @@ if _bluez_de_pe; then
         if [[ "${antes}${depois}" == *$'\t'* || "${antes}${depois}" == *$'\n'* ]]; then
             return 0
         fi
-        install -d -m 700 "${APELIDOS%/*}" 2>/dev/null || true
+        [[ -d "${APELIDOS%/*}" ]] || install -d -m 0755 "${APELIDOS%/*}" 2>/dev/null || return 0
         novo="${APELIDOS}.novo"
         {
             if [[ -f "${APELIDOS}" ]]; then
