@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import fnmatch
 import os
+import re
 import stat
 import subprocess
 from pathlib import Path
@@ -214,3 +216,160 @@ exec "$@"
         env=ambiente, check=True, timeout=30,
     )
     assert _pedidos(tmp_path) == [f"lp {mac} RSWITCH"]
+
+
+ADAPTADOR_FRAGIL = ADAPTADOR_A.upper()
+APARELHO_LE = "02:FE:00:00:00:01"
+
+
+def _radio_le(tmp: Path, *, usb: str = "33FA:0010", le: str = "on", con: list[str]) -> dict[str, str]:
+    pasta = tmp / "fakes"
+    pasta.mkdir()
+    (tmp / "bt").mkdir()
+    (tmp / "sys" / "hci0" / "device").mkdir(parents=True)
+    vid, pid = usb.split(":")
+    (tmp / "sys" / "hci0" / "device" / "modalias").write_text(f"usb:v{vid}p{pid}d0100dcE0\n", encoding="utf-8")
+    (tmp / "le").write_text(f"{le}\n", encoding="utf-8")
+    (tmp / "con").write_text("".join(f"{linha}\n" for linha in con), encoding="utf-8")
+    controle = f"/org/bluez/hci0/dev_{CONTROLE_1.upper().replace(':', '_')}"
+    corpos = {
+        "id": "echo 0",
+        "hciconfig": 'echo "Link policy: RSWITCH HOLD SNIFF PARK"',
+        "hcitool": "exit 0",
+        "busctl": f"""
+case "$1" in
+  status) exit 0 ;;
+  tree) printf '%s\\n' /org/bluez/hci0 '{controle}' ;;
+  get-property) [[ "$3 $5" == "{controle} Class" ]] && echo "u 9480" ;;
+esac""",
+        "btmgmt": f"""
+[[ "$1" == --index ]] && shift 2
+case "$1" in
+  info)
+    ajuste=""; [[ "$(cat '{tmp}/le')" == on ]] && ajuste="le "
+    printf 'hci0:\\tPrimary controller\\n\\taddr {ADAPTADOR_FRAGIL} version 13 manufacturer 93\\n'
+    printf '\\tcurrent settings: powered bondable ssp br/edr %ssecure-conn\\n' "$ajuste" ;;
+  con) cat '{tmp}/con' ;;
+  le) printf 'le %s\\n' "$2" >> '{tmp}/pedidos'; printf '%s\\n' "$2" > '{tmp}/le' ;;
+esac""",
+        "systemd-run": """
+while [[ "$1" == --* ]]; do
+    [[ "$1" == --setenv=* ]] && export "${1#--setenv=}"
+    shift
+done
+unset DEVPATH
+exec "$@"
+""",
+    }
+    for nome, corpo in corpos.items():
+        alvo = pasta / nome
+        alvo.write_text(f"#!/usr/bin/env bash\n{corpo}\n", encoding="utf-8")
+        alvo.chmod(alvo.stat().st_mode | stat.S_IXUSR)
+    return {
+        **os.environ,
+        "PATH": f"{pasta}:{os.environ['PATH']}",
+        "HEFESTO_SYS_BLUETOOTH": str(tmp / "sys"),
+        "HEFESTO_BT_LIB": str(tmp / "bt"),
+        "HEFESTO_LE_MARCAS": str(tmp / "marcas"),
+        "HEFESTO_BT_LOG_DEST": str(tmp / "diario"),
+    }
+
+
+def _borda(tmp: Path, ambiente: dict[str, str], *args: str, con: list[str] | None = None) -> None:
+    if con is not None:
+        (tmp / "con").write_text("".join(f"{linha}\n" for linha in con), encoding="utf-8")
+    subprocess.run(
+        ["bash", str(RAIZ / "scripts" / "bt_active_mode.sh"), *args],
+        env=ambiente, check=True, timeout=30,
+    )
+
+
+def _marcas(tmp: Path) -> list[str]:
+    pasta = tmp / "marcas"
+    return sorted(p.name for p in pasta.iterdir() if not p.name.startswith(".")) if pasta.exists() else []
+
+
+CONTROLE_NO_RADIO = f"{CONTROLE_1.upper()} type BR/EDR"
+
+
+def test_o_controle_no_adaptador_que_trava_na_busca_le_desliga_o_le_e_o_ultimo_que_sai_o_devolve(
+    tmp_path: Path,
+) -> None:
+    ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO])
+    na_borda = {**ambiente, "DEVPATH": "/devices/virtual/misc/uhid/0005:054C:0CE6.0006"}
+    _borda(tmp_path, na_borda, "--so-le", "add", CONTROLE_1)
+    assert _pedidos(tmp_path) == ["le off"]
+    assert _marcas(tmp_path) == [ADAPTADOR_FRAGIL.replace(":", "")]
+    _borda(tmp_path, ambiente, "--quiet")
+    assert _pedidos(tmp_path) == ["le off"]
+    _borda(tmp_path, na_borda, "--so-le", "remove", CONTROLE_1)
+    assert _pedidos(tmp_path) == ["le off", "le on"]
+    assert _marcas(tmp_path) == []
+
+
+def test_o_le_desligado_pelo_hefesto_volta_no_desinstalar(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO])
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    _borda(tmp_path, ambiente, "--devolver-le")
+    assert _pedidos(tmp_path) == ["le off", "le on"]
+    assert not (tmp_path / "marcas").exists()
+
+
+@pytest.mark.parametrize(
+    ("usb", "le", "con", "no_diario"),
+    [
+        ("0BDA:8771", "on", [CONTROLE_NO_RADIO], ""),
+        ("33FA:0010", "on", [CONTROLE_NO_RADIO, f"{APARELHO_LE} type LE Random"], "aparelho LE ligado"),
+        ("33FA:0010", "off", [CONTROLE_NO_RADIO], ""),
+        ("33FA:0010", "on", [f"{CLONE} type BR/EDR"], ""),
+    ],
+    ids=["fora-da-lista", "com-aparelho-le", "le-desligado-por-quem-usa", "sem-controle"],
+)
+def test_o_le_fica_como_esta_quando_nao_e_o_hefesto_que_o_desligaria(
+    tmp_path: Path, usb: str, le: str, con: list[str], no_diario: str
+) -> None:
+    ambiente = _radio_le(tmp_path, usb=usb, le=le, con=con)
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    _borda(tmp_path, ambiente, "--so-le", "remove", CONTROLE_1, con=[])
+    assert _pedidos(tmp_path) == []
+    assert _marcas(tmp_path) == []
+    diario = tmp_path / "diario"
+    assert no_diario in (diario.read_text(encoding="utf-8") if diario.exists() else "")
+
+
+def _a_regra_roda(evento: dict[str, str]) -> list[str] | None:
+    regra = (RAIZ / "assets" / "82-nintendo-pro-nosniff.rules").read_text(encoding="utf-8")
+    for linha in regra.splitlines():
+        if "RUN+=" not in linha or "GOTO" in linha:
+            continue
+        chaves = [c for c in re.findall(r'(\w+(?:\{\w+\})?)(==|!=)"([^"]*)"', linha) if c[0] != "TEST"]
+        casa = all(
+            any(fnmatch.fnmatchcase(evento.get(chave, ""), alt) for alt in valor.split("|")) == (op == "==")
+            for chave, op, valor in chaves
+        )
+        if chaves and casa:
+            comando = re.search(r'RUN\+="([^"]*)"', linha)
+            assert comando is not None
+            texto = re.sub(r"\$env\{(\w+)\}", lambda m: evento.get(f"ENV{{{m.group(1)}}}", ""), comando.group(1))
+            partes = texto.split()
+            partes[0] = str(RAIZ / "scripts" / Path(partes[0]).name)
+            return ["bash", *partes]
+    return None
+
+
+def test_a_regra_do_udev_concilia_o_le_quando_um_controle_entra_ou_sai_pelo_radio(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO])
+    for acao, pedidos in (("add", ["le off"]), ("remove", ["le off", "le on"])):
+        evento = {
+            "ACTION": acao,
+            "SUBSYSTEM": "hid",
+            "ENV{ACTION}": acao,
+            "ENV{HID_ID}": "0005:0000054C:00000CE6",
+            "ENV{HID_UNIQ}": CONTROLE_1,
+        }
+        comando = _a_regra_roda(evento)
+        assert comando is not None
+        subprocess.run(comando, env=ambiente, check=True, timeout=30)
+        assert _pedidos(tmp_path) == pedidos
+    pelo_cabo = {"ACTION": "add", "SUBSYSTEM": "hid", "ENV{HID_ID}": "0003:0000054C:00000CE6", "ENV{HID_UNIQ}": CONTROLE_1}
+    assert _a_regra_roda(pelo_cabo) is None
