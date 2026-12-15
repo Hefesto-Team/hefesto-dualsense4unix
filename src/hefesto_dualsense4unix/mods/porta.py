@@ -458,6 +458,26 @@ def _efeito_do_pedido(params: dict[str, Any]) -> str | None:
     return nome if nome and len(nome) <= TETO_DO_EFEITO and nome.isprintable() else None
 
 
+_TECLA_DO_GATILHO = {"esquerdo": "l2", "direito": "r2"}
+
+
+def _valor_da_escrita(canal: str, params: dict[str, Any],
+                      fortes: Mapping[str, float]) -> dict[str, Any] | None:
+    if canal == "vibracao":
+        return {lado: round(float(fortes.get(lado, 0.0)), 3) for lado in _LADOS}
+    if canal == "gatilho":
+        lado = str(params.get("lado"))
+        return {_TECLA_DO_GATILHO[lado]: round(float(fortes.get(lado, 0.0)), 3)}
+    if canal == "luz":
+        return {"cor": "#" + "".join(f"{round(c):02X}" for c in params["rgb"]),
+                "brilho": round(float(params.get("brilho", 1.0)), 3)}
+    if canal == "leds":
+        return {"mascara": int(params["mascara"])}
+    if canal == "som" and _numero(params.get("volume", 1.0)):
+        return {"volume": round(float(params.get("volume", 1.0)), 3)}
+    return None
+
+
 def _pedido_da_luz(params: dict[str, Any], uniq: str) -> dict[str, Any]:
     rgb = params.get("rgb")
     if not isinstance(rgb, list) or len(rgb) != 3:
@@ -1389,6 +1409,7 @@ class Porta:
         self._estados_dos_acessorios: dict[str, dict[str, Any]] = {}
         self._escritas: dict[str, dict[str, dict[str, float]]] = {}
         self._efeitos: dict[str, dict[str, dict[str, str]]] = {}
+        self._valores: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
         self._jogos_dos_lancadores: dict[str, list[dict[str, Any]]] = {}
         self._botoes_antes: dict[str | None, frozenset[str]] | None = None
         self._entradas_enviadas: dict[str | None, tuple[_Valores | None, float, Any, Any]] = {}
@@ -2491,7 +2512,8 @@ class Porta:
         return {**saida, "jogo": jogo} if jogo else saida
 
     def _anotar_a_escrita(self, mod_id: str, canal: str, uniq: str,
-                          efeito: str | None = None) -> None:
+                          efeito: str | None = None,
+                          valor: Mapping[str, Any] | None = None) -> None:
         porcontrole = self._escritas.setdefault(mod_id, {})
         if uniq not in porcontrole and uniq and sum(
                 1 for u in porcontrole if u) >= CONTROLES_DO_AO_VIVO:
@@ -2499,16 +2521,23 @@ class Porta:
                         key=lambda u: max(porcontrole[u].values(), default=0.0))
             del porcontrole[velho]
             self._efeitos.get(mod_id, {}).pop(velho, None)
+            self._valores.get(mod_id, {}).pop(velho, None)
         porcontrole.setdefault(uniq, {})[canal] = self._relogio()
         nomes = self._efeitos.setdefault(mod_id, {}).setdefault(uniq, {})
         if efeito is None:
             nomes.pop(canal, None)
         else:
             nomes[canal] = efeito
+        valores = self._valores.setdefault(mod_id, {}).setdefault(uniq, {})
+        if valor is None:
+            valores.pop(canal, None)
+        else:
+            valores[canal] = {**valores.get(canal, {}), **valor}
 
     def _esquecer_as_escritas(self, mod_id: str) -> None:
         self._escritas.pop(mod_id, None)
         self._efeitos.pop(mod_id, None)
+        self._valores.pop(mod_id, None)
 
     def _controles_do_ao_vivo(self) -> list[dict[str, Any]]:
         if self._controles is None:
@@ -2531,10 +2560,12 @@ class Porta:
                 if agora - t > ACESO_DO_AO_VIVO_S:
                     continue
                 efeito = self._efeitos.get(mod_id, {}).get(uniq, {}).get(canal)
+                valor = self._valores.get(mod_id, {}).get(uniq, {}).get(canal)
                 escritas.append({"canal": canal, "controle": posicao_de.get(uniq),
                                  "ha_ms": max(0, round((agora - t) * 1000)),
                                  **({"todos": True} if not uniq else {}),
-                                 **({"efeito": efeito} if efeito else {})})
+                                 **({"efeito": efeito} if efeito else {}),
+                                 **({"valor": dict(valor)} if valor else {})})
         escritas.sort(key=lambda e: (e["ha_ms"], e["canal"]))
         return {"controles": [{"jogador": _jogador_do_ao_vivo(c.get("jogador")),
                                "cor": str(c.get("cor") or ""), **self._os_apertados_de(c)}
@@ -3061,7 +3092,9 @@ class Porta:
             pedido = {**pedido, "weak": round(veredito.fortes["direito"] * 255),
                       "strong": round(veredito.fortes["esquerdo"] * 255)}
         resposta = await self._levar(metodo, metodo_do_servico, pedido)
-        self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
+        self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params),
+                               _valor_da_escrita(canal, params, {
+                                   **vagas, **veredito.fortes} if canal == "vibracao" else vagas))
         if soltar_a_camada is not None and isinstance(resposta, dict):
             return {**resposta, "devolve": True}
         return resposta
@@ -3125,14 +3158,16 @@ class Porta:
                            else self._acender_os_leds)
                 resposta_das_luzes = await acender(fonte, origem, uniq, params, agora)
                 if resposta_das_luzes.get("status") == "ok":
-                    self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
+                    self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params),
+                                           _valor_da_escrita(canal, params, {}))
                 return resposta_das_luzes
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"{metodo}: {exc}") from exc
         if not veredito.vale:
             raise _recusa_do_veredito(veredito, canal, uniq)
         if not veredito.coberto:
-            self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
+            self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params),
+                                   _valor_da_escrita(canal, params, {}))
         resposta: dict[str, Any] = {"status": "coberto" if veredito.coberto else "ok"}
         if metodo == "haptica.tocar":
             toque = fonte.toques.get((uniq, params.get("lado")))
