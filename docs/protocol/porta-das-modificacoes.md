@@ -13,7 +13,7 @@ Hefesto que não a conhece recusa o manifesto com a frase.
 | o `alto_falante.ligar` | 29/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `acessivel.ligar` | 03/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `luz_do_mic.set` e o campo `perfil_de_antes` do `perfil.trocou` (um campo a mais: quem não o lê segue igual) | 14/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
-| o `jogo` do `perfil.trocou` nomeia o jogo sem appid pela `janela` que a extensão declarou (o mesmo campo, com valor onde antes vinha `null`) | 15/12/2026 |
+| o `jogo` do `perfil.trocou` e a `chave` do `jogo.identidade` nomeiam o jogo sem appid pela `janela` que a extensão declarou, numa fonte só (o mesmo campo, com valor onde antes vinha `null`) | 15/12/2026 |
 
 ## Os campos do manifesto
 

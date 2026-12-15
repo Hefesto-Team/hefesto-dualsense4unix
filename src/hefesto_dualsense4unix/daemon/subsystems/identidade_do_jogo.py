@@ -207,6 +207,40 @@ def _identidade_sem_appid(jogo: str | None, executavel: str | None) -> dict[str,
             "emulador": emulador_de([nome]) if nome else None}
 
 
+def _da_porta(daemon: Any, classe: str) -> str | None:
+    from hefesto_dualsense4unix.daemon.launch_env import e_jogo_de_fora
+
+    porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
+    jogo = porta.jogo_da_janela(classe) if porta is not None else None
+    return jogo if e_jogo_de_fora(jogo) else None
+
+
+def _classe_em_foco(daemon: Any) -> str:
+    classe = getattr(getattr(daemon, "store", None), "window_detect_current_class", None)
+    return classe.strip() if isinstance(classe, str) else ""
+
+
+def jogo_da_classe(daemon: Any, classe: str | None = None) -> str | None:
+    classe = _classe_em_foco(daemon) if classe is None else classe.strip()
+    if not classe:
+        return None
+    from hefesto_dualsense4unix.daemon.launch_env import e_jogo_de_fora
+    from hefesto_dualsense4unix.integrations.jogos_locais import jogo_da_janela
+
+    local = jogo_da_janela(classe, _jogos_do_caderno())
+    if local is not None and e_jogo_de_fora(local.jogo):
+        return local.jogo
+    return _da_porta(daemon, classe)
+
+
+def nome_do_jogo(daemon: Any, appid: int | None, regra: str | None) -> str | None:
+    if (chave := chave_do_appid(appid)) is not None:
+        return chave
+    from hefesto_dualsense4unix.daemon.lifecycle import ha_jogo_em_cena
+
+    return regra or (jogo_da_classe(daemon) if ha_jogo_em_cena(daemon) else None)
+
+
 def _appid(daemon: Any) -> int | None:
     valor = getattr(daemon, "appid_em_cena", None)
     return valor if isinstance(valor, int) and not isinstance(valor, bool) and valor > 0 else None
@@ -274,8 +308,9 @@ async def identidade_do_jogo_loop(daemon: DaemonProtocol) -> None:
     da_regra = JogoDaRegra(_carimbo_do_perfil)
     while not daemon._is_stopping():
         appid = _appid(daemon)
-        jogo = None if appid is not None else await asyncio.to_thread(
+        regra = None if appid is not None else await asyncio.to_thread(
             da_regra, _perfil_ativo(daemon))
+        jogo = None if appid is not None else nome_do_jogo(daemon, None, regra)
         alvo = appid if appid is not None else jogo
         if quem.precisa(alvo):
             quem.receber(alvo, await asyncio.to_thread(
