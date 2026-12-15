@@ -250,14 +250,16 @@ def test_o_mapa_conta_so_o_que_o_git_tem(tmp_path, monkeypatch):
     (tmp_path / "tests/unit").mkdir(parents=True)
     for nome in ("test_versionado.py", "test_sem_add.py", "test_ignorado.py", "apoio_ignorado.py"):
         (tmp_path / "tests/unit" / nome).write_text("def test_um():\n    pass\n", encoding="utf-8")
-    (tmp_path / ".gitignore").write_text("tests/unit/*ignorado.py\n", encoding="utf-8")
+    (tmp_path / "tests/conftest.py").write_text("", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("tests/unit/*ignorado.py\ntests/conftest.py\n", encoding="utf-8")
     git("add", ".gitignore", "tests/unit/test_versionado.py")
     vistos = [a.relative_to(tmp_path).as_posix() for a in MAPA.arquivos_dos_testes(tmp_path)]
     assert vistos == ["tests/unit/test_sem_add.py", "tests/unit/test_versionado.py"]
     linhas = list(csv.DictReader(MAPA.io.StringIO(MAPA.gerar(tmp_path))))
     assert [linha["arquivo"] for linha in linhas] == vistos
+    assert _roteiro("troca_de_area").sobras(tmp_path) == []
     monkeypatch.setitem(globals(), "RAIZ", tmp_path)
     assert _arquivos_de_teste() == vistos and _apoios() == []
     (tmp_path / "sem-git").mkdir()
     monkeypatch.setenv("PATH", str(tmp_path / "sem-git"))
-    assert len(MAPA.arquivos_dos_testes(tmp_path)) == 4
+    assert len(MAPA.arquivos_dos_testes(tmp_path)) == 5
