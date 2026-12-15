@@ -202,7 +202,7 @@ def test_nenhum_arquivo_dos_testes_define_o_mesmo_nome_duas_vezes():
 
 
 LINHAS_DO_MAPA = 523
-APOIOS_NO_MAXIMO = 121
+APOIOS_NO_MAXIMO = 120
 
 
 def _apoios():
