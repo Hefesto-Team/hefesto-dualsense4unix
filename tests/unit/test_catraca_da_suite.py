@@ -26,7 +26,7 @@ def _linhas():
 
 
 def _arquivos_de_teste():
-    return sorted(a.relative_to(RAIZ).as_posix() for a in (RAIZ / "tests").rglob("test_*.py"))
+    return [a.relative_to(RAIZ).as_posix() for a in MAPA.arquivos_de_teste(RAIZ)]
 
 
 def _das_areas():
@@ -199,10 +199,10 @@ APOIOS_NO_MAXIMO = 128
 
 
 def _apoios():
-    return sorted(
-        a.relative_to(RAIZ).as_posix() for a in (RAIZ / "tests").rglob("*.py")
+    return [
+        a.relative_to(RAIZ).as_posix() for a in MAPA.arquivos_dos_testes(RAIZ)
         if not a.name.startswith("test_") and a.name not in ("__init__.py", "conftest.py")
-    )
+    ]
 
 
 def test_o_mapa_nao_ganha_linha():
@@ -240,3 +240,19 @@ def test_o_roteiro_do_mapa_recusa_arquivo_de_teste_novo(tmp_path):
     (tmp_path / "tests/unit/test_novo.py").unlink()
     (tmp_path / "tests/unit/test_aba06_navegacao.py").write_text("def test_um():\n    pass\n", encoding="utf-8")
     assert rodar().returncode == 0
+
+
+def test_o_mapa_conta_so_o_que_o_git_tem(tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), *args], capture_output=True, check=True)
+
+    git("init", "-q")
+    (tmp_path / "tests/unit").mkdir(parents=True)
+    for nome in ("test_versionado.py", "test_sem_add.py", "test_ignorado.py", "apoio_ignorado.py"):
+        (tmp_path / "tests/unit" / nome).write_text("def test_um():\n    pass\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("tests/unit/*ignorado.py\n", encoding="utf-8")
+    git("add", ".gitignore", "tests/unit/test_versionado.py")
+    vistos = [a.relative_to(tmp_path).as_posix() for a in MAPA.arquivos_dos_testes(tmp_path)]
+    assert vistos == ["tests/unit/test_sem_add.py", "tests/unit/test_versionado.py"]
+    linhas = list(csv.DictReader(MAPA.io.StringIO(MAPA.gerar(tmp_path))))
+    assert [linha["arquivo"] for linha in linhas] == vistos
