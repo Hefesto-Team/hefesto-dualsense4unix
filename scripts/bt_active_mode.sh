@@ -438,11 +438,12 @@ _aprender_pelo_sintoma() {
         log "nasceu ${hci} (USB ${usb}): não aprendi, sem a porta USB no sysfs"
         return 0
     fi
-    for tentativa in 1 2 3; do
+    for tentativa in 1 2 3 4 5 6; do
         [[ -n "${endereco}" ]] || endereco="$(_endereco_do_adaptador "${hci}")"
         veredito="$(_o_que_o_kernel_diz "${hci}" "${porta}" "$(_saidas_de_controle "${porta}" "${endereco}")")" \
             || veredito=""
-        [[ "${veredito}" == *"sem controle clássico"* && "${tentativa}" -lt 3 ]] || break
+        [[ "${veredito}" == *"sem controle clássico"* && "${tentativa}" -lt 6 ]] || break
+        [[ "${tentativa}" -lt 3 || -z "${endereco}" ]] || break
         sleep 1
     done
     if [[ "${veredito}" != travou$'\t'* ]]; then
