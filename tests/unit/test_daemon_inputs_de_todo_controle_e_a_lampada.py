@@ -251,3 +251,35 @@ class TestARepinturaNaoDerrubaARenumeracao:
 
         assert isinstance(resultado, dict)
         assert "ok" in resultado
+
+
+class _SomQueOuve:
+    def __init__(self) -> None:
+        self.trocados: list[tuple[str, ...]] = []
+
+    def a_tela_trocou(self, chaves: tuple[str, ...]) -> None:
+        self.trocados.append(tuple(chaves))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("alvo", "numero", "trocados"),
+    [(UNIQ_B, 1, {UNIQ_A, UNIQ_B}), (UNIQ_A, 1, set())],
+    ids=["troca", "o-mesmo-numero"],
+)
+async def test_o_numero_dado_na_tela_chega_ao_som_so_com_os_trocados(
+    config_isolado: Path, alvo: str, numero: int, trocados: set[str]
+) -> None:
+    ds = ControllerIdentityRegistry()
+    ds.sync_connected([UNIQ_A, UNIQ_B])
+    server, daemon, _coop, _diario = _servidor(config_isolado, ds)
+    som = _SomQueOuve()
+    daemon._alto_falante_subsystem = som  # type: ignore[attr-defined]
+
+    resultado = await server._handle_identity_number_set({"uniq": alvo, "number": numero})
+    await _esperar_repintura(server)
+
+    assert resultado["ok"] is True
+    ouvidos = {c.replace(":", "").lower() for chamada in som.trocados for c in chamada}
+    assert ouvidos == trocados, (
+        f"a troca dada na tela não chegou ao som só com os trocados: {som.trocados}")
