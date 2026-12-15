@@ -82,3 +82,27 @@ def test_o_cache_fora_do_lugar_de_costume_tambem_nao_vai_para_o_backup(tmp_path:
     ]
     assert not do_xdg.exists()
     assert not (lar / ".cache" / "hefesto-dualsense4unix").exists()
+
+
+INICIO_DO_ESTADO = 'for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do\n    [[ -d "${_estado}" ]] || continue\n'
+FIM_DO_ESTADO = '\nif [[ -d "${HOME}/.local/share/hefesto-dualsense4unix" ]]'
+
+
+def test_o_catalogo_da_vitrine_sai_sem_ir_ao_backup(tmp_path: Path) -> None:
+    texto = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
+    inicio = texto.index(INICIO_DO_ESTADO)
+    bloco = texto[inicio:texto.index(FIM_DO_ESTADO, inicio)]
+    lar = tmp_path / "lar"
+    estado = lar / ".local" / "state" / "hefesto-dualsense4unix"
+    (estado / "vitrine").mkdir(parents=True)
+    (estado / "vitrine" / "vitrine.json").write_bytes(b"x" * 262144)
+    (estado / "vitrine" / "vitrine.json.minisig").write_text("assinatura", encoding="utf-8")
+    (estado / "sem-dono.json").write_text("{}", encoding="utf-8")
+    backup_dir = lar / ".config" / "hefesto-dualsense4unix.backup-1"
+    preludio = (PRELUDIO + f'backup_dir="{backup_dir}"\n'
+                f'ESTADOS_DO_HEFESTO=("{estado}")\n')
+    subprocess.run(["bash", "-c", preludio + bloco], check=True, timeout=60,
+                   env={"HOME": str(lar), "PATH": os.environ["PATH"]})
+    guardados = sorted(str(p.relative_to(backup_dir)) for p in backup_dir.rglob("*") if p.is_file())
+    assert guardados == [".local_state_hefesto-dualsense4unix/sem-dono.json"]
+    assert not (estado / "vitrine").exists()

@@ -2126,6 +2126,10 @@ for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
                 proton-pin-lock.json|cmdline-owners.conf|broker-owner.conf|launch_env)
                     log "fica ${_sobra}: o desfazer dele foi adiado (a linha dele, acima, diz como terminar)"
                     ;;
+                vitrine)
+                    log "removendo o catálogo baixado da vitrine ${_sobra} (--purge-config)"
+                    rm -rf "${_sobra}"
+                    ;;
                 mods)
                     _rel_do_estado="${_estado#"${HOME}"/}"
                     _backup_do_estado="${backup_dir:-${XDG_CONFIG_HOME:-${HOME}/.config}/hefesto-dualsense4unix.backup-$(date +%s)}/${_rel_do_estado//\//_}"

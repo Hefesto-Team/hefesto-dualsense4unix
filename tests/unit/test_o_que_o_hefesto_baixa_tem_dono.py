@@ -51,3 +51,15 @@ def test_nada_baixado_fica_sem_dono_e_sem_prazo() -> None:
 def test_os_nomes_nao_se_repetem() -> None:
     nomes = [b.nome for b in tabela.BAIXADOS]
     assert len(nomes) == len(set(nomes))
+
+
+def test_o_baixado_no_estado_sai_pelo_nome_e_nao_cai_no_backup() -> None:
+    from hefesto_dualsense4unix.mods.vitrine import PASTA_DA_VITRINE
+
+    desinstalar = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
+    no_estado = [b for b in tabela.BAIXADOS if b.raiz == "estado"]
+    assert PASTA_DA_VITRINE in {b.caminho for b in no_estado}
+    for b in tabela.BAIXADOS:
+        assert not b.apaga or "nenhum passo o nomeia" not in b.apaga[1], b.nome
+    for b in no_estado:
+        assert f"\n                {b.caminho})\n" in desinstalar, f"{b.nome}: a limpeza não o nomeia"
