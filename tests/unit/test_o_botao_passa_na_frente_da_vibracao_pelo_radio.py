@@ -819,16 +819,18 @@ def test_todo_roteiro_root_acha_o_binario_do_pacote_sem_abrir_o_path_de_quem_cha
     assert len(set(aberturas.values())) == 1, aberturas
     abertura = aberturas["bt_active_mode.sh"]
     assert abertura is not None
-    pacote, chamador = tmp_path / "pacote", tmp_path / "chamador"
-    for pasta in (pacote, chamador):
+    pacote, chamador, partilhada = tmp_path / "pacote", tmp_path / "chamador", tmp_path / "partilhada"
+    for pasta in (pacote, chamador, partilhada):
         pasta.mkdir()
         (pasta / "ferramenta").write_text("#!/bin/sh\n", encoding="utf-8")
         (pasta / "ferramenta").chmod(0o755)
+    partilhada.chmod(0o1777)
     base = {"PATH": f"{chamador}:/usr/bin:/bin", "SUDO_USER": "alguem", "HOME": str(tmp_path)}
     achado, caminho = _no_root_de_mentira(abertura, {**base, "HEFESTO_PATH_DO_PACOTE": f"relativo:{pacote}:/nada"})
     assert achado == str(pacote / "ferramenta")
     assert caminho == f"{pacote}:{PATH_SEGURO}"
-    achado, caminho = _no_root_de_mentira(abertura, {**base, "HEFESTO_PATH_DO_PACOTE": "/"})
-    assert (achado, caminho) == ("nada", PATH_SEGURO)
+    for recusada in ("/", str(partilhada)):
+        achado, caminho = _no_root_de_mentira(abertura, {**base, "HEFESTO_PATH_DO_PACOTE": recusada})
+        assert (achado, caminho) == ("nada", PATH_SEGURO), recusada
     achado, caminho = _no_root_de_mentira(abertura, base)
     assert (achado, caminho) == ("nada", PATH_SEGURO)
