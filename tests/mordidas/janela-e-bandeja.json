@@ -1,0 +1,373 @@
+{
+  "mordidas": [
+    {
+      "o_que": "o leitor da tela fecha a tag no sinal certo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "_TAG = re.compile(r\"<(?:\\\"[^\\\"]*\\\"|'[^']*'|[^>\\\"'])*>\", re.S)",
+      "para": "_TAG = re.compile(r\"<[^>]*>\", re.S)",
+      "antigos": [
+        "tests/unit/test_o_leitor_da_tela_fecha_a_tag_no_sinal_certo.py"
+      ]
+    },
+    {
+      "o_que": "o jogo dispensado cala o aviso do wrapper",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/home_actions.py",
+      "de": "    if o_usuario_ja_respondeu_sobre(appid_do_jogo_em_foco(state)):",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_a_dispensa_cala_as_quatro_telas.py"
+      ]
+    },
+    {
+      "o_que": "o aparelho uhid é um DualSense vivo",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/home_actions.py",
+      "de": "    if gamepad.get(\"backend\") == \"uhid\":",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_home_ponte_e_divergencia.py"
+      ]
+    },
+    {
+      "o_que": "o selo do pintor casa com o próprio elemento",
+      "arquivo": "src/hefesto_dualsense4unix/interface/regua_do_mockup.py",
+      "de": "            bool(linha[4]) if len(linha) > 4 else False)",
+      "para": "            False)",
+      "antigos": [
+        "tests/unit/test_o_pintor_acende_a_classe_e_apaga_as_irmas.py"
+      ]
+    },
+    {
+      "o_que": "o vazio da tela se lê como travessão",
+      "arquivo": "src/hefesto_dualsense4unix/interface/regua_do_mockup.py",
+      "de": "    if valor is None or valor == \"\":",
+      "para": "    if valor is None:",
+      "antigos": [
+        "tests/unit/test_a_regua_do_mockup_acusa_o_desenho_congelado.py"
+      ]
+    },
+    {
+      "o_que": "o atributo vazio não vira travessão",
+      "arquivo": "src/hefesto_dualsense4unix/interface/regua_do_mockup.py",
+      "de": "        return \"\" if declarado == TRAVESSAO else declarado",
+      "para": "        return declarado",
+      "antigos": [
+        "tests/unit/test_o_alvo_de_atributo_segue_o_aparelho.py"
+      ]
+    },
+    {
+      "o_que": "a montagem da aba que ficou para trás não avisa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/em_fundo.py",
+      "de": "esperada = valor is not None and pagina == self._pedida",
+      "para": "esperada = valor is not None",
+      "antigos": [
+        "tests/unit/test_a_aba_pinta_assim_que_os_dados_chegam.py"
+      ]
+    },
+    {
+      "o_que": "só as três cópias mais novas da configuração ficam",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
+      "de": "    for velha in sorted(p for p in pasta.iterdir() if p.is_dir())[:-COPIAS_GUARDADAS]:",
+      "para": "    for velha in []:",
+      "antigos": [
+        "tests/unit/test_a_configuracao_se_guarda_antes_do_avanco.py"
+      ]
+    },
+    {
+      "o_que": "cada marco da abertura se anota",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "        abertura[marco] = _agora(piloto)",
+      "para": "        pass",
+      "antigos": [
+        "tests/unit/test_a_abertura_se_mede_por_parte.py"
+      ]
+    },
+    {
+      "o_que": "o serviço mudo diz que demorou",
+      "arquivo": "src/hefesto_dualsense4unix/app/ipc_bridge.py",
+      "de": "    if desfecho_da_ultima_chamada() == MUDO:",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_o_prazo_vencido_nao_diz_desligado.py"
+      ]
+    },
+    {
+      "o_que": "as páginas se geram quando a fonte mudou",
+      "arquivo": "src/hefesto_dualsense4unix/interface/gerar.py",
+      "de": "    precisa = vencidas if em_dia else faltam",
+      "para": "    precisa = faltam",
+      "antigos": [
+        "tests/unit/test_as_paginas_se_geram_do_zero.py"
+      ]
+    },
+    {
+      "o_que": "a janela da troca nasce marcada na tela",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/recarga_do_install.py",
+      "de": "    ambiente = {**os.environ, **tela, \"HEFESTO_NA_TELA\": \"1\"}",
+      "para": "    ambiente = {**os.environ, **tela}",
+      "antigos": [
+        "tests/unit/test_a_janela_da_troca_nasce_fora_da_unidade.py"
+      ]
+    },
+    {
+      "o_que": "o install sem janela aberta diz",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/recarga_do_install.py",
+      "de": "    frases: list[str] = [] if janelas else [\"janela: nenhuma aberta\"]",
+      "para": "    frases: list[str] = []",
+      "antigos": [
+        "tests/unit/test_o_install_recarrega_a_janela_e_a_bandeja.py"
+      ]
+    },
+    {
+      "o_que": "a palavra curta da recusa diz o que não aconteceu",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "    if \"ilegível\" in dobrada:",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_toda_linha_da_janela_diz_a_recusa.py"
+      ]
+    },
+    {
+      "o_que": "os descartados chegam com o rótulo da seção",
+      "arquivo": "src/hefesto_dualsense4unix/app/ipc_bridge.py",
+      "de": "        return True, None, _rotulos_dos_descartados(result)",
+      "para": "        return True, None, ()",
+      "antigos": [
+        "tests/unit/test_descartados_chegam_ao_rodape.py"
+      ]
+    },
+    {
+      "o_que": "o nome livre se escreve como texto",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    plastico = (f'{html.escape(nome, quote=False)} <span class=\"pt\">•</span> '",
+      "para": "    plastico = (f'{nome} <span class=\"pt\">•</span> '",
+      "antigos": [
+        "tests/unit/test_o_nome_livre_e_o_arquivo_torto_nao_quebram_a_janela.py"
+      ]
+    },
+    {
+      "o_que": "a extensão que o serviço roda é do produto",
+      "arquivo": "src/hefesto_dualsense4unix/core/escritor_cru.py",
+      "de": "_MARCA_DA_EXTENSAO = b\"HEFESTO_MOD_ID=\"",
+      "para": "_MARCA_DA_EXTENSAO = b\"HEFESTO_MOD_XX=\"",
+      "antigos": [
+        "tests/unit/test_a_janela_do_produto_nao_conta_como_escritor_cru.py"
+      ]
+    },
+    {
+      "o_que": "fechar a janela devolve o controle em teste",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "                    ponte, esperar_s=SEGUNDOS_DA_LARGADA_NA_SAIDA)",
+      "para": "                    object(), esperar_s=SEGUNDOS_DA_LARGADA_NA_SAIDA)",
+      "antigos": [
+        "tests/unit/test_fechar_a_janela_devolve_o_que_as_abas_seguravam.py"
+      ]
+    },
+    {
+      "o_que": "o canal do estado reconecta uma vez",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mesa_viva.py",
+      "de": "                if nova:",
+      "para": "                if True:",
+      "antigos": [
+        "tests/unit/test_um_fio_so_ate_o_daemon.py"
+      ]
+    },
+    {
+      "o_que": "as edições do Ghost se reconhecem",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/cor_do_plastico.py",
+      "de": "    \"ghost of yotei limited edition\": \"Z7\",",
+      "para": "    \"ghost of yotei limited edition\": \"Z8\",",
+      "antigos": [
+        "tests/unit/test_as_edicoes_novas_se_reconhecem_ao_conectar.py"
+      ]
+    },
+    {
+      "o_que": "a janela só avisa quando a parada muda",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "        if parada != self.parada:",
+      "para": "        if True:",
+      "antigos": [
+        "tests/unit/test_a_janela_que_ninguem_olha_para.py"
+      ]
+    },
+    {
+      "o_que": "quem oferece o exe no Linux não conta como nativo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+      "de": "        if isinstance(oslist, str) and oslist.strip() and not _declara_linux(oslist):",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_o_sinful_survivors_abre.py"
+      ]
+    },
+    {
+      "o_que": "o nome gravado na máquina vence o do Bluetooth",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/nome_do_jogador.py",
+      "de": "    return {**nomes_por_endereco(aparelhos_bz), **nomes_da_maquina()}",
+      "para": "    return {**nomes_da_maquina(), **nomes_por_endereco(aparelhos_bz)}",
+      "antigos": [
+        "tests/unit/test_o_nome_de_quem_joga_se_grava_no_controle_do_cabo_e_sem_bluetooth.py"
+      ]
+    },
+    {
+      "o_que": "o aviso dito uma vez não se repete",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/desktop_notifications.py",
+      "de": "        _announced_once.add(once_key)",
+      "para": "        pass",
+      "antigos": [
+        "tests/unit/test_desktop_notifications.py"
+      ]
+    },
+    {
+      "o_que": "a fila não conta a bateria do controle",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+      "de": "        if _ler(fonte / \"scope\") == \"Device\":",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_a_fila_confere_energia_e_espaco.py"
+      ]
+    },
+    {
+      "o_que": "sem display nenhum a bandeja pergunta",
+      "arquivo": "src/hefesto_dualsense4unix/app/tray.py",
+      "de": "        return tela is None or tela.get_n_monitors() > 0",
+      "para": "        return tela.get_n_monitors() > 0",
+      "antigos": [
+        "tests/unit/test_tray.py"
+      ]
+    },
+    {
+      "o_que": "a bandeja que pinta o modo não pede a troca",
+      "arquivo": "src/hefesto_dualsense4unix/app/tray.py",
+      "de": "        if self._pintando_o_modo or not item.get_active():",
+      "para": "        if not item.get_active():",
+      "antigos": [
+        "tests/unit/test_tray_a_listinha.py"
+      ]
+    },
+    {
+      "o_que": "sem resposta do D-Bus a bandeja não avisa",
+      "arquivo": "src/hefesto_dualsense4unix/app/tray.py",
+      "de": "        if ha_watcher is None:",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_a_bandeja_avisa_quando_nao_aparece_e_quando_nao_consegue.py"
+      ]
+    },
+    {
+      "o_que": "a escolha da tela não conta o writeback",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/tela_do_jogo.py",
+      "de": "        if nome.startswith(_SEM_TELA):",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_a_escolha_da_tela_nao_se_queima_sem_monitor.py"
+      ]
+    },
+    {
+      "o_que": "os perfis do disco se conferem uma vez por assinatura",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "    if assinatura is not None and _PERFIS.get(\"assinatura\") == assinatura:",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_sistema_e_conexoes_perguntam_e_nao_narram.py"
+      ]
+    },
+    {
+      "o_que": "o recorte da foto não sai da página",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "    x = max(0.0, caixa[\"x0\"] - RESPIRO_DA_FOTO_PX)",
+      "para": "    x = caixa[\"x0\"] - RESPIRO_DA_FOTO_PX",
+      "antigos": [
+        "tests/unit/test_o_vivo_fotografa_um_html_solto.py"
+      ]
+    },
+    {
+      "o_que": "a prova-clique diz a forma do endereço",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "    return \"gesto@linha=valor\" if \"=\" in pedido.split(\"@\", 1)[1] else \"gesto@linha\"",
+      "para": "    return \"gesto@linha\"",
+      "antigos": [
+        "tests/unit/test_a_prova_clique_do_piloto_confessa_o_alvo_que_nao_acha.py"
+      ]
+    },
+    {
+      "o_que": "a linha que já tem hora não ganha outra",
+      "arquivo": "src/hefesto_dualsense4unix/interface/abrir.py",
+      "de": "        if linha and not _JA_TEM_HORA.match(linha):",
+      "para": "        if linha:",
+      "antigos": [
+        "tests/unit/test_o_registro_da_janela_nao_escreve_no_fio_do_gtk.py"
+      ]
+    },
+    {
+      "o_que": "o módulo do próprio snap não é de outro confinamento",
+      "arquivo": "src/hefesto_dualsense4unix/app/arranque.py",
+      "de": "            return not (os.environ.get(\"SNAP\") or \"\").startswith(raiz)",
+      "para": "            return True",
+      "antigos": [
+        "tests/unit/test_o_lancador_liga_o_que_estava_sem_chamador.py"
+      ]
+    },
+    {
+      "o_que": "a velocidade dita só vale na entrada vazia",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/mapa_das_portas.py",
+      "de": "    dita = None if declarada is None or ocupada else declarada.usb",
+      "para": "    dita = None if declarada is None else declarada.usb",
+      "antigos": [
+        "tests/unit/test_o_aparelho_se_corrige_onde_se_clica.py"
+      ]
+    },
+    {
+      "o_que": "os primeiros passos voltam no boot do reinício pendente",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/primeiros_passos.py",
+      "de": "    reinicios = set(registro.reinicio_pendente(boot)) - marca.reinicios",
+      "para": "    reinicios: set[str] = set()",
+      "antigos": [
+        "tests/unit/test_os_primeiros_passos_abrem_uma_vez.py"
+      ]
+    },
+    {
+      "o_que": "o desenho acende só o controle escolhido",
+      "arquivo": "src/hefesto_dualsense4unix/interface/controle_vivo.py",
+      "de": "        no_desenho = e.get(\"todos\") is True or (posicao is not None and posicao == escolhido)",
+      "para": "        no_desenho = True",
+      "antigos": [
+        "tests/unit/test_a_janela_da_extensao_tem_o_controle_vivo.py"
+      ]
+    },
+    {
+      "o_que": "o botão toca com intervalo mínimo",
+      "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
+      "de": "            agora += 0.0 if ms <= 0 else max(gap, INTERVALO_MINIMO_S)",
+      "para": "            agora += 0.0 if ms <= 0 else gap",
+      "antigos": [
+        "tests/unit/test_o_botao_toca_uma_sequencia.py"
+      ]
+    },
+    {
+      "o_que": "o reinício pronto fica gravado",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+      "de": "    reinicio[\"selo\"] = PRONTA\n",
+      "para": "    reinicio[\"selo\"] = FALHOU\n",
+      "antigos": [
+        "tests/unit/test_o_atualizador_atualiza_tudo_e_nao_se_prende.py"
+      ]
+    },
+    {
+      "o_que": "a versão se compara por partes",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+      "de": "    return tuple((1, int(p)) if p.isdigit() else (0, p.lower())",
+      "para": "    return tuple((0, p) if p.isdigit() else (0, p.lower())",
+      "antigos": [
+        "tests/unit/test_o_hefesto_se_atualiza_inteiro.py"
+      ]
+    },
+    {
+      "o_que": "o teto do mods.acao segue o prazo da porta",
+      "arquivo": "src/hefesto_dualsense4unix/app/ipc_bridge.py",
+      "de": "        return PRAZO_DA_RESPOSTA_S + FOLGA_DA_RESPOSTA_DA_EXTENSAO_S",
+      "para": "        return TETO_PADRAO_S",
+      "antigos": [
+        "tests/unit/test_a_janela_do_modo_imersao_sem_a_coluna_agora.py"
+      ]
+    }
+  ]
+}
