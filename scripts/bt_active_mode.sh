@@ -251,16 +251,26 @@ _usb_do_adaptador() {
     printf '%s:%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
 }
 
-_lista_dos_que_travam() {
-    local id
-    if [[ -n "${APRENDIDOS}" && -f "${APRENDIDOS}" && ! -L "${APRENDIDOS}" ]]; then
-        awk -F'\t' '$1 ~ /^[0-9a-f][0-9a-f][0-9a-f][0-9a-f]:[0-9a-f][0-9a-f][0-9a-f][0-9a-f]$/ { print $1 "\t" $2 }' \
-            "${APRENDIDOS}" 2>/dev/null || true
-        return 0
+_linhas_da_lista() {
+    local id linhas=""
+    if [[ -n "${APRENDIDOS}" ]]; then
+        [[ ! -e "${APRENDIDOS%/*}" || -x "${APRENDIDOS%/*}" ]] || return 1
+        if [[ -f "${APRENDIDOS}" && ! -L "${APRENDIDOS}" ]]; then
+            [[ -r "${APRENDIDOS}" ]] || return 1
+            linhas="$(awk -F'\t' '$1 ~ /^[0-9a-f][0-9a-f][0-9a-f][0-9a-f]:[0-9a-f][0-9a-f][0-9a-f][0-9a-f]$/ &&
+                $2 != "semente" && !visto[$1]++ { print $1 "\t" $2 }' "${APRENDIDOS}" 2>/dev/null || true)"
+        fi
     fi
     for id in "${FIRMWARE_QUE_TRAVA_NA_BUSCA_LE[@]}"; do
-        printf '%s\tsemente\n' "${id,,}"
+        id="${id,,}"
+        awk -F'\t' -v id="${id}" '$1 == id { achou = 1 } END { exit achou }' <<<"${linhas}" \
+            && printf '%s\tsemente\n' "${id}"
     done
+    [[ -z "${linhas}" ]] || printf '%s\n' "${linhas}"
+}
+
+_lista_dos_que_travam() {
+    _linhas_da_lista | awk -F'\t' '$2 !~ /^desaprendido/'
 }
 
 _firmware_que_trava() {
@@ -272,11 +282,11 @@ _firmware_que_trava() {
 _regravar_a_lista() {
     local novo
     [[ -n "${APRENDIDOS}" && ! -L "${APRENDIDOS}" ]] || return 1
-    install -d -m 700 "${APRENDIDOS%/*}" 2>/dev/null || return 1
+    [[ -d "${APRENDIDOS%/*}" ]] || install -d -m 0755 "${APRENDIDOS%/*}" 2>/dev/null || return 1
     novo="${APRENDIDOS}.novo"
     [[ ! -L "${novo}" ]] || return 1
-    cat > "${novo}" 2>/dev/null || return 1
-    chmod 600 "${novo}" 2>/dev/null || true
+    awk -F'\t' '$2 != "semente"' > "${novo}" 2>/dev/null || return 1
+    chmod 644 "${novo}" 2>/dev/null || true
     mv -f -- "${novo}" "${APRENDIDOS}" 2>/dev/null
 }
 
@@ -316,8 +326,8 @@ _aprender_pelo_sintoma() {
     porta="${porta%%:*}"
     [[ "${porta}" =~ ^[0-9]+-[0-9.]+$ ]] || return 0
     _travou_na_busca_e_saiu "${hci}" "${porta}" || return 0
-    if ! { _lista_dos_que_travam; printf '%s\taprendido em %s\n' "${usb}" "$(date +%F 2>/dev/null || true)"; } \
-        | _regravar_a_lista; then
+    if ! { _linhas_da_lista | awk -F'\t' -v usb="${usb}" '$1 != usb'
+        printf '%s\taprendido em %s\n' "${usb}" "$(date +%F 2>/dev/null || true)"; } | _regravar_a_lista; then
         log "NÃO aprendi o adaptador USB ${usb} (${hci}): travou na busca LE e saiu do USB, mas não há onde guardar"
         return 0
     fi
@@ -325,12 +335,16 @@ _aprender_pelo_sintoma() {
 }
 
 _desaprender() {
+    local quando
+    quando="desaprendido em $(date +%F 2>/dev/null || true)"
     if [[ "$1" == tudo ]]; then
-        : | _regravar_a_lista || { log "NÃO desaprendi: sem onde guardar a lista"; return 1; }
+        _linhas_da_lista | awk -F'\t' -v q="${quando}" '{ print $1 "\t" ($2 ~ /^desaprendido/ ? $2 : q) }' \
+            | _regravar_a_lista || { log "NÃO desaprendi: sem onde guardar a lista"; return 1; }
         log "desaprendi todos os adaptadores que travam na busca LE: o LE deles volta ao que era"
         return 0
     fi
-    if ! _lista_dos_que_travam | awk -F'\t' -v usb="$1" '$1 != usb' | _regravar_a_lista; then
+    if ! { _linhas_da_lista | awk -F'\t' -v usb="$1" '$1 != usb'; printf '%s\t%s\n' "$1" "${quando}"; } \
+        | _regravar_a_lista; then
         log "NÃO desaprendi o adaptador USB $1: sem onde guardar a lista"
         return 1
     fi
@@ -465,7 +479,11 @@ _le_devolver() {
 
 _le_estado() {
     local hci lista
-    lista="$(_lista_dos_que_travam | awk -F'\t' '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $1, $2 }')"
+    if ! lista="$(_lista_dos_que_travam | awk -F'\t' '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $1, $2 }')"; then
+        printf 'adaptadores que travam na busca LE: a lista não se leu sem root; veja com: sudo bash %s --estado-le\n' \
+            "$(readlink -f -- "${BASH_SOURCE[0]}")"
+        return 0
+    fi
     printf 'adaptadores que travam na busca LE: %s; desaprender: sudo bash %s --desaprender-le <vendor:product>\n' \
         "${lista:-nenhum}" "$(readlink -f -- "${BASH_SOURCE[0]}")"
     for hci in "${ADAPTADORES[@]}"; do

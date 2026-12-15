@@ -478,6 +478,11 @@ def test_o_doctor_mostra_o_le_do_adaptador_da_lista_sem_pedir_root(tmp_path: Pat
     assert linhas()[0].startswith(
         "INFO adaptadores que travam na busca LE: 33fa:0010 (semente), 0bda:8771 (aprendido em 2026-12-15);")
     assert linhas()[2] == "INFO hci1 tem o firmware que trava na busca LE: LE ligado (sai quando um controle entra nele)"
+    (tmp_path / "aprendidos.tsv").chmod(0)
+    assert linhas() == [
+        "INFO adaptadores que travam na busca LE: a lista não se leu sem root; veja com: sudo bash "
+        f"{RAIZ / 'scripts' / 'bt_active_mode.sh'} --estado-le"]
+    (tmp_path / "aprendidos.tsv").unlink()
     assert _pedidos(tmp_path) == []
     shutil.rmtree(tmp_path / "sys")
     for addr in tmp_path.glob("addr-*"):
@@ -534,7 +539,8 @@ def _aprendidos(tmp: Path) -> list[str]:
     arquivo = tmp / "aprendidos.tsv"
     if not arquivo.exists():
         return []
-    return [linha.split("\t")[0] for linha in arquivo.read_text(encoding="utf-8").splitlines()]
+    return [" ".join([linha.split("\t")[0], linha.split("\t")[1].split()[0]])
+            for linha in arquivo.read_text(encoding="utf-8").splitlines()]
 
 
 @pytest.mark.parametrize(
@@ -555,15 +561,19 @@ def test_o_adaptador_que_trava_na_busca_le_e_sai_do_usb_se_aprende_pelo_sintoma(
     tmp_path: Path, kernel: list[str], aprende: bool
 ) -> None:
     ambiente = _radio_le(tmp_path, usb=REALTEK, con=[CONTROLE_NO_RADIO])
+    tmp_path.chmod(0o755)
     (tmp_path / "kernel").write_text("".join(f"{linha}\n" for linha in kernel), encoding="utf-8")
     _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
-    assert _aprendidos(tmp_path) == (["33fa:0010", "0bda:8771"] if aprende else [])
+    assert _aprendidos(tmp_path) == (["0bda:8771 aprendido"] if aprende else [])
+    assert stat.S_IMODE(tmp_path.stat().st_mode) == 0o755
+    if aprende:
+        assert stat.S_IMODE((tmp_path / "aprendidos.tsv").stat().st_mode) == 0o644
     _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
     assert _pedidos(tmp_path) == (["hci0 le off"] if aprende else [])
     diario = (tmp_path / "diario").read_text(encoding="utf-8") if (tmp_path / "diario").exists() else ""
     assert ("aprendi: o adaptador USB 0bda:8771 (hci0)" in diario) is aprende
     _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
-    assert _aprendidos(tmp_path) == (["33fa:0010", "0bda:8771"] if aprende else [])
+    assert _aprendidos(tmp_path) == (["0bda:8771 aprendido"] if aprende else [])
 
 
 @pytest.mark.parametrize(("usb", "id_usb"), [(REALTEK, "0bda:8771"), (BARROT, "33fa:0010")],
@@ -580,13 +590,30 @@ def test_desaprender_devolve_o_le_apaga_a_marca_e_o_adaptador_fica_intocado(
     _borda(tmp_path, ambiente, "--desaprender-le", id_usb.upper())
     assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
     assert _marcas(tmp_path) == []
-    assert _aprendidos(tmp_path) == [i for i in ("33fa:0010", "0bda:8771") if i != id_usb]
+    assert _aprendidos(tmp_path) == {"0bda:8771": ["0bda:8771 desaprendido"],
+                                     "33fa:0010": ["0bda:8771 aprendido", "33fa:0010 desaprendido"]}[id_usb]
     _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
     _borda(tmp_path, ambiente, "--quiet")
     assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
     diario = (tmp_path / "diario").read_text(encoding="utf-8")
     assert f"desaprendi o adaptador USB {id_usb}" in diario
     assert "LE de hci0 devolvido: o adaptador saiu da lista" in diario
+
+
+def test_a_semente_chega_a_quem_ja_tem_a_lista_e_o_desaprendido_volta_pelo_sintoma(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, usb=BARROT, con=[CONTROLE_NO_RADIO])
+    (tmp_path / "aprendidos.tsv").write_text("0bda:8771\taprendido em 2026-12-15\n", encoding="utf-8")
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    assert _pedidos(tmp_path) == ["hci0 le off"]
+    _borda(tmp_path, ambiente, "--desaprender-le", "tudo")
+    assert _aprendidos(tmp_path) == ["33fa:0010 desaprendido", "0bda:8771 desaprendido"]
+    assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
+    _borda(tmp_path, ambiente, "--so-le", "add", CONTROLE_1)
+    assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on"]
+    (tmp_path / "kernel").write_text(f"{TRAVOU}\n{SAIU_DO_USB}\n", encoding="utf-8")
+    _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
+    assert _aprendidos(tmp_path) == ["0bda:8771 desaprendido", "33fa:0010 aprendido"]
+    assert _pedidos(tmp_path) == ["hci0 le off", "hci0 le on", "hci0 le off"]
 
 
 def test_a_regra_do_udev_olha_o_sintoma_quando_o_adaptador_nasce(tmp_path: Path) -> None:
@@ -596,7 +623,7 @@ def test_a_regra_do_udev_olha_o_sintoma_quando_o_adaptador_nasce(tmp_path: Path)
     comando = _a_regra_roda(nasceu)
     assert comando is not None and comando[-2:] == ["nasceu", "hci0"]
     subprocess.run(comando, env={**ambiente, "DEVPATH": "/devices/x/bluetooth/hci0"}, check=True, timeout=30)
-    assert _aprendidos(tmp_path) == ["33fa:0010", "0bda:8771"]
+    assert _aprendidos(tmp_path) == ["0bda:8771 aprendido"]
     assert _a_regra_roda({**nasceu, "ENV{DEVTYPE}": "link", "KERNEL": "hci0:256"}) is None
     assert _a_regra_roda({**nasceu, "ACTION": "remove"}) is None
 

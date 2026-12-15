@@ -4,6 +4,7 @@ import dataclasses
 import fnmatch
 import json
 import os
+import re
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -189,10 +190,7 @@ def test_o_inventario_aponta_para_onde_os_donos_gravam(raizes: m.Raizes) -> None
     assert fnmatch.fnmatch(diario_do_radio.NOME_DO_DIARIO + ".1", Path(diario.caminho).name)
 
 
-
 def test_o_que_os_roteiros_root_gravam_no_var_lib_tem_lugar_no_inventario() -> None:
-    import re
-
     do_varlib = [lg.caminho for lg in m.INVENTARIO if lg.raiz == "varlib"]
     roteiros = [*sorted((RAIZ / "scripts").glob("*.sh")), RAIZ / "install.sh", RAIZ / "uninstall.sh"]
     vistos = set()
@@ -203,6 +201,7 @@ def test_o_que_os_roteiros_root_gravam_no_var_lib_tem_lugar_no_inventario() -> N
     for nome in sorted(vistos):
         assert any(fnmatch.fnmatch(nome, caminho) for caminho in do_varlib), (
             f"/var/lib/hefesto-dualsense4unix/{nome} não está no inventário da memória dos controles")
+
 
 def test_as_raizes_seguem_a_regra_do_platformdirs(raizes: m.Raizes) -> None:
     from hefesto_dualsense4unix.utils import xdg_paths
