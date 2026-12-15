@@ -6,6 +6,8 @@ from typing import Any
 from pydualsense.enums import ConnectionType
 from pydualsense.pydualsense import DSState
 
+CAMPOS_QUE_SE_GUARDAM = ("L4", "R4", "L5", "R5", "micBtn")
+
 
 class EstadoDoControle(DSState):  # type: ignore[misc]
     def __deepcopy__(self, memo: dict[int, Any]) -> EstadoDoControle:
@@ -53,8 +55,35 @@ def ler_o_lote(handle: Any, aceitos: list[tuple[Any, bytes]]) -> None:
     for n, (relato, cru) in enumerate(aceitos):
         bordas = bordas_do_relato(cru, radio)
         if n == ultimo or bordas != getattr(handle, "_bordas_lidas", None):
+            estado = getattr(handle, "state", None)
+            antes = _apertados(estado)
             handle._bordas_lidas = bordas
             handle.readInput(relato)
+            _contar_os_apertos(estado, antes)
 
 
-__all__ = ["EstadoDoControle", "bordas_do_relato", "chave_da_saida", "ler_o_lote"]
+def _apertados(estado: Any) -> frozenset[str]:
+    return frozenset(c for c in CAMPOS_QUE_SE_GUARDAM if getattr(estado, c, None) is True)
+
+
+def _contar_os_apertos(estado: Any, antes: frozenset[str]) -> None:
+    novos = _apertados(estado) - antes
+    if novos:
+        contados = getattr(estado, "_apertos_contados", None) or {}
+        estado._apertos_contados = {**contados, **{c: contados.get(c, 0) + 1 for c in novos}}
+
+
+def apertados_desde_a_leitura(handle: Any, nomes: dict[str, str]) -> frozenset[str]:
+    estado = getattr(handle, "state", None)
+    contados = getattr(estado, "_apertos_contados", None) or {}
+    colhidos = getattr(estado, "_apertos_colhidos", None) or {}
+    vistos = {c for c in nomes if contados.get(c, 0) != colhidos.get(c, 0)}
+    if vistos:
+        estado._apertos_colhidos = {**colhidos, **{c: contados[c] for c in vistos}}
+    return frozenset(n for c, n in nomes.items() if c in vistos or getattr(estado, c, None) is True)
+
+
+__all__ = [
+    "CAMPOS_QUE_SE_GUARDAM", "EstadoDoControle", "apertados_desde_a_leitura", "bordas_do_relato",
+    "chave_da_saida", "ler_o_lote",
+]
