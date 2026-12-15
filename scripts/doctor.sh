@@ -292,10 +292,10 @@ check_udev() {
             warn "${r}: regra descontinuada presente (amplificava o storm -71) — remova: sudo bash scripts/install_udev.sh"
         fi
     done
-    if { [[ -e /etc/udev/rules.d/82-nintendo-pro-nosniff.rules ]] \
-         || [[ -e /usr/lib/udev/rules.d/82-nintendo-pro-nosniff.rules ]]; } \
-       && [[ ! -f /usr/local/lib/hefesto-dualsense4unix/bt_nosniff_now.sh ]]; then
-        warn "82-nintendo-pro-nosniff.rules instalada e o alvo do RUN+= da regra NÃO (/usr/local/lib/hefesto-dualsense4unix/bt_nosniff_now.sh) — a regra fica inerte (o TEST== da regra não acha o alvo) e o Pro genuíno não perde o sniff na borda da conexão; traga o alvo: $(conselho_de_instalacao "" "/usr/share/hefesto-dualsense4unix/scripts/install-host-udev.sh")"
+    local _faltam_82
+    _faltam_82="$(_roteiros_que_faltam_a_regra_do_radio)"
+    if [[ -n "${_faltam_82}" ]]; then
+        warn "82-nintendo-pro-nosniff.rules roda roteiros que não estão no disco: ${_faltam_82} — a regra fica inerte (o TEST== não acha o alvo): o Pro genuíno não perde o sniff na borda da conexão e o adaptador que trava na busca LE fica sem a proteção; traga os alvos: $(conselho_de_instalacao "" "/usr/share/hefesto-dualsense4unix/scripts/install-host-udev.sh")"
     fi
     if { [[ -e /etc/udev/rules.d/83-hefesto-bond-snapshot.rules ]] \
          || [[ -e /usr/lib/udev/rules.d/83-hefesto-bond-snapshot.rules ]]; } \
@@ -325,6 +325,17 @@ _regras_udev_em_ordem() {
             printf '%s\t%s\n' "${base}" "${f}"
         done
     done | LC_ALL=C sort -t $'\t' -k1,1
+}
+
+_roteiros_que_faltam_a_regra_do_radio() {
+    local regra alvo faltam=()
+    regra="$(_regras_udev_em_ordem "$@" | awk -F'\t' '$1 == "82-nintendo-pro-nosniff.rules" { print $2 }')"
+    [[ -n "${regra}" ]] || return 0
+    while IFS= read -r alvo; do
+        [[ -f "${alvo}" ]] || faltam+=("${alvo}")
+    done < <(grep -o 'TEST=="/[^"]*"' "${regra}" | sed 's/^TEST=="//; s/"$//' | sort -u)
+    [[ ${#faltam[@]} -eq 0 ]] || printf '%s\n' "${faltam[*]}"
+    return 0
 }
 
 _caminho_da_regra_do_no() {

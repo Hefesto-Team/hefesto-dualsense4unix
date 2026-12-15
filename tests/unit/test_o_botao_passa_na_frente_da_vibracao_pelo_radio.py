@@ -741,3 +741,34 @@ def test_nenhum_roteiro_fecha_o_modo_da_pasta_de_estado_do_root() -> None:
     for linha in ('install -d -m 700 "${APELIDOS%/*}" 2>/dev/null || true',
                   f"install -d -m 0700 {PASTA_DO_ESTADO}", 'chmod 700 "${LEGIVEL}"'):
         assert _mexe_no_modo_da_pasta_do_estado(linha, nomes_da_pasta), linha
+
+
+def _faltam_pelo_doctor(*pastas: Path) -> str:
+    feito = subprocess.run(
+        ["bash", "-c", 'pastas=("$@"); set --; source "$DOCTOR_SH"; _roteiros_que_faltam_a_regra_do_radio "${pastas[@]}"', "doctor",
+         *map(str, pastas)],
+        capture_output=True, text=True, timeout=60, check=False,
+        env={"PATH": "/usr/bin:/bin", "DOCTOR_SH": str(RAIZ / "scripts" / "doctor.sh"), "HOME": str(pastas[0])},
+    )
+    assert feito.returncode == 0, feito.stderr
+    return feito.stdout.strip()
+
+
+def test_o_doctor_le_o_alvo_da_regra_do_radio_que_vence(tmp_path: Path) -> None:
+    etc, pacote, roteiros = tmp_path / "etc", tmp_path / "pacote", tmp_path / "roteiros"
+    for pasta in (etc, pacote, roteiros):
+        pasta.mkdir()
+    feito = subprocess.run(["bash", str(RAIZ / "scripts" / "regra_do_pacote.sh"),
+                            str(RAIZ / "assets" / "82-nintendo-pro-nosniff.rules"), str(pacote), str(roteiros)],
+                           capture_output=True, text=True, timeout=30, check=False)
+    assert feito.returncode == 0, feito.stderr
+    nomes = {"bt_active_mode.sh", "bt_nosniff_now.sh"}
+    assert set(_faltam_pelo_doctor(etc, pacote).split()) == {str(roteiros / n) for n in nomes}
+    for nome in nomes:
+        (roteiros / nome).write_text("#!/bin/sh\n", encoding="utf-8")
+    assert _faltam_pelo_doctor(etc, pacote) == ""
+    shutil.copy(RAIZ / "assets" / "82-nintendo-pro-nosniff.rules", etc)
+    assert set(_faltam_pelo_doctor(etc, pacote).split()) == {
+        f"/usr/local/lib/hefesto-dualsense4unix/{n}" for n in nomes} - {
+        p for p in (f"/usr/local/lib/hefesto-dualsense4unix/{n}" for n in nomes) if Path(p).is_file()}
+    assert _faltam_pelo_doctor(tmp_path / "vazia") == ""
