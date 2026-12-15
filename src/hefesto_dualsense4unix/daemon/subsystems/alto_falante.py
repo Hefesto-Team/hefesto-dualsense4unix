@@ -5,7 +5,7 @@ import contextlib
 import functools
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -672,6 +672,7 @@ class AltoFalanteSubsystem:
         self._fonte = fonte_de_controles or controles_na_lista
         self._thread: threading.Thread | None = None
         self._relogio: Any = time.monotonic
+        self._trocados_pela_tela: dict[str, float] = {}
         self._partida: float | None = None
         self._parar = threading.Event()
         self._porta = threading.Lock()
@@ -875,6 +876,23 @@ class AltoFalanteSubsystem:
             return None
         return lambda: True
 
+    def a_tela_trocou(self, chaves: Iterable[str]) -> None:
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import marca_do_aparelho
+
+        ate = self._relogio() + PRAZO_DA_TROCA_PELA_TELA_S
+        for chave in chaves:
+            marca = marca_do_aparelho(str(chave or ""))
+            if marca:
+                self._trocados_pela_tela[marca] = ate
+        logger.info("haptica_troca_pela_tela", controles=sorted(self._trocados_pela_tela))
+        self._acordar_a_volta("troca_pela_tela")
+
+    def _a_tela_pediu(self, endpoint: Any) -> bool:
+        agora = self._relogio()
+        for marca in [m for m, ate in self._trocados_pela_tela.items() if ate < agora]:
+            del self._trocados_pela_tela[marca]
+        return str(getattr(endpoint, "marca", "") or "") in self._trocados_pela_tela
+
     def _renovar_o_rotulo_da_haptica(self, endpoint: Any) -> None:
         envelheceu = getattr(endpoint, "rotulo_envelheceu", None)
         renovar = getattr(endpoint, "renovar_o_rotulo", None)
@@ -883,18 +901,60 @@ class AltoFalanteSubsystem:
         try:
             if not envelheceu():
                 return
+            if self._a_tela_pediu(endpoint):
+                self._renascer_os_trocados()
+                return
             if self._a_haptica_esta_em_uso(endpoint):
                 logger.debug("haptica_rotulo_velho_espera_o_jogo_fechar")
                 return
-            tocador = self._tocadores.get(str(getattr(endpoint, "marca", "") or ""))
-            avisar = getattr(tocador, "o_no_vai_renascer", None)
-            if callable(avisar):
-                avisar()
+            self._avisar_o_tocador(endpoint)
             renovar()
         except Exception:
             logger.debug("haptica_rotulo_nao_renovou", exc_info=True)
+        self._esquecer_se_caiu(endpoint)
+
+    def _avisar_o_tocador(self, endpoint: Any) -> None:
+        tocador = self._tocadores.get(str(getattr(endpoint, "marca", "") or ""))
+        avisar = getattr(tocador, "o_no_vai_renascer", None)
+        if callable(avisar):
+            avisar()
+
+    def _esquecer_se_caiu(self, endpoint: Any) -> None:
         if getattr(endpoint, "module_id", "") is None:
             self._endpoints.pop(str(getattr(endpoint, "marca", "") or ""), None)
+
+    def _renascer_os_trocados(self) -> None:
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import numero_do_rotulo
+
+        trocados = [
+            ep for ep in list(self._endpoints.values())
+            if self._a_tela_pediu(ep) and ep.rotulo_envelheceu()
+        ]
+        velhos = {ep.marca: numero_do_rotulo(ep.rotulo) for ep in trocados}
+        for ep in trocados:
+            self._trocados_pela_tela.pop(ep.marca, None)
+            self._avisar_o_tocador(ep)
+            try:
+                ep.renovar_o_rotulo(devolver=False)
+            except Exception:
+                logger.debug("haptica_rotulo_nao_renovou", controle=ep.marca, exc_info=True)
+        por_numero = {
+            numero_do_rotulo(ep.rotulo): ep for ep in self._endpoints.values()
+            if ep.module_id is not None
+        }
+        for ep in trocados:
+            calados = dict(getattr(ep, "fluxos_calados", {}) or {})
+            ep.fluxos_calados = {}
+            destino = por_numero.get(velhos[ep.marca]) or ep
+            if destino.module_id is None:
+                destino = ep
+            destino.receber_os_fluxos(calados)
+            if calados and destino is not ep:
+                logger.info(
+                    "haptica_fluxos_seguiram_o_numero",
+                    de=ep.marca, para=destino.marca, numero=velhos[ep.marca])
+        for ep in trocados:
+            self._esquecer_se_caiu(ep)
 
     def _gerenciador_de_nos(self) -> GerenciadorDeNosDeSom:
         return GerenciadorDeNosDeSom(
@@ -2750,6 +2810,8 @@ class AltoFalanteSubsystem:
 
 
 VIGIA_DO_GRAFO_S = 10.0
+
+PRAZO_DA_TROCA_PELA_TELA_S = 10.0
 """O intervalo do vigia, fora do tique e da volta: lê quando o retrato mudou, há sobra, ou a cada
 :data:`TETO_DO_VIGIA_S` (o ``pw-link`` só dá evento de cliente, que o retrato não vê; medido)."""
 

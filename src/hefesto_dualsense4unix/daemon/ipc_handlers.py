@@ -22,6 +22,10 @@ from hefesto_dualsense4unix.daemon.ipc_rumble_policy import (
     uniq_do_alvo_de_output,
 )
 from hefesto_dualsense4unix.daemon.subsystems import navegacao_interna, recado_do_microfone
+from hefesto_dualsense4unix.daemon.subsystems.base import (
+    a_troca_da_tela_vale_na_hora,
+    slot_de_sessao,
+)
 from hefesto_dualsense4unix.integrations import sinal_da_barra as _sinal_da_barra
 from hefesto_dualsense4unix.integrations.no_do_vpad import (
     NO_DESCONHECIDO,
@@ -1381,6 +1385,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         if changed:
             if coop is not None:
                 coop.o_numero_pedido_pela_tela(tuple(changed))
+            a_troca_da_tela_vale_na_hora(self.daemon, identity_registry, changed)
         else:
             _desfazer_a_marca()
         self._despachar_repintura("identity.number.set")
@@ -2711,7 +2716,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             if isinstance(e, dict) and e.get("connected") and isinstance(e.get("uniq"), str)
         ]
         registry = getattr(self.daemon, "identity_registry", None) if self.daemon else None
-        prever = getattr(registry, "numeros_ao_sentar", None)
+        prever = getattr(registry, "numeros_de_jogador", None)
         if not uniqs or not callable(prever):
             return {}
         bruto: Any = None
@@ -2727,13 +2732,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
     def _player_slot_for(self, uniq: str | None) -> int | None:
         if uniq is None or self.daemon is None:
             return None
-        registry = getattr(self.daemon, "identity_registry", None)
-        slot_for = getattr(registry, "slot_for", None) if registry is not None else None
-        if not callable(slot_for):
-            return None
-        raw: Any = None
-        with contextlib.suppress(Exception):
-            raw = slot_for(uniq, assign=False)
+        raw = slot_de_sessao(self.daemon, uniq)
         if isinstance(raw, int) and not isinstance(raw, bool):
             return raw
         return None

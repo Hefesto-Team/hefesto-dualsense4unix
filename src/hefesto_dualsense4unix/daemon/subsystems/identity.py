@@ -647,6 +647,25 @@ class ControllerIdentityRegistry:
             self._avaliar_mesa_locked()
             return self._numeros_das_lampadas_locked().get(key)
 
+    def numeros_de_jogador(self, uniqs: Iterable[str]) -> dict[str, int]:
+        pedidos = list(dict.fromkeys(u for u in uniqs if u and isinstance(u, str)))
+        acesos = {
+            u: n for u in pedidos
+            if (n := self.numero_da_lampada(u, assign=False)) is not None
+        }
+        if pedidos and len(acesos) == len(pedidos):
+            return acesos
+        return self.numeros_ao_sentar(pedidos)
+
+    def numero_de_jogador(self, uniq: str | None) -> int | None:
+        if not uniq or not isinstance(uniq, str):
+            return None
+        key, _persistable = self._chave(uniq)
+        with self._lock:
+            mesa = [k for k in self._connected if k != key]
+        numero = self.numeros_de_jogador([*mesa, uniq]).get(uniq)
+        return numero if numero is not None else self.slot_for(uniq, assign=False)
+
     def _posicao_locked(self, key: str) -> int | None:
         rank = self._ordem.get(key)
         if rank is None:

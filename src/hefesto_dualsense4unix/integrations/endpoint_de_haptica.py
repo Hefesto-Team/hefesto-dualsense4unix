@@ -80,6 +80,10 @@ PRIORIDADE_DO_RELOGIO = 3000
 
 VOLUME_DOS_MOTORES = "100%"
 
+DEGRAUS_DO_SILENCIO = ("66%", "33%", "0%")
+
+PASSO_DO_SILENCIO_S = 0.02
+
 NOME_DA_HAPTICA_DO_CONTROLE = "Háptica do Controle"
 
 _MODULO_NULL_SINK = "module-null-sink"
@@ -368,6 +372,7 @@ class EndpointDeHaptica:
         self.runner = runner or rodar_pactl
         self._module_id: str | None = None
         self.rotulo = ""
+        self.fluxos_calados: dict[int, bool] = {}
 
     @property
     def module_id(self) -> str | None:
@@ -487,26 +492,73 @@ class EndpointDeHaptica:
             logger.debug("haptica_rotulo_de_agora_ilegivel", controle=self.marca, exc_info=True)
             return ""
 
-    def renovar_o_rotulo(self) -> bool:
+    def renovar_o_rotulo(self, *, devolver: bool = True) -> bool:
+        self.fluxos_calados = {}
         module_id = self._module_id
         de_agora = self._rotulo_novo()
         if module_id is None or not de_agora:
             return False
         velho = self.rotulo
+        calados = self._calar()
         self.runner(["pactl", "unload-module", module_id])
         self._module_id = None
         if self._carregar(de_agora):
             logger.info(
                 "haptica_rotulo_renovado", controle=self.marca, no_ar=velho, de_agora=de_agora
             )
+            self._entregar(calados, devolver)
             return True
         logger.warning("haptica_rotulo_novo_nao_subiu", controle=self.marca, de_agora=de_agora)
         if self._carregar(velho):
             logger.info("haptica_endpoint_voltou_com_o_rotulo_velho", controle=self.marca)
+            self._entregar(calados, devolver)
         else:
             self.rotulo = ""
             logger.warning("haptica_endpoint_sumiu_ao_renovar", controle=self.marca)
         return False
+
+    def _fluxos_do_no(self) -> dict[int, bool]:
+        sinks = self.runner(["pactl", "list", "short", "sinks"]) or ""
+        indice = next(
+            (c[0].strip() for c in (ln.split("\t") for ln in sinks.splitlines())
+             if len(c) > 1 and c[1] == self.nome),
+            None,
+        )
+        if indice is None:
+            return {}
+        fluxos = porta_do_som.ler_fluxos("sink-inputs", self.runner) or ()
+        return {f.indice: bool(f.mudo) for f in fluxos if f.alvo == indice}
+
+    def _calar(self) -> dict[int, bool]:
+        for degrau in DEGRAUS_DO_SILENCIO:
+            self.runner(["pactl", "set-sink-volume", self.nome, degrau])
+            time.sleep(PASSO_DO_SILENCIO_S)
+        fluxos = self._fluxos_do_no()
+        calados: dict[int, bool] = {i: mudo for i, mudo in fluxos.items() if not mudo}
+        for indice in calados:
+            self.runner(["pactl", "set-sink-input-mute", str(indice), "1"])
+        logger.info("haptica_calou_antes_de_renascer", controle=self.marca, fluxos=len(calados))
+        return calados
+
+    def _entregar(self, calados: Mapping[int, bool], devolver: bool) -> None:
+        if devolver:
+            self.receber_os_fluxos(calados)
+        else:
+            self.fluxos_calados = dict(calados)
+
+    def receber_os_fluxos(self, calados: Mapping[int, bool]) -> None:
+        perdidos = []
+        for indice in sorted(calados):
+            movido = self.runner(["pactl", "move-sink-input", str(indice), self.nome])
+            if movido is None:
+                perdidos.append(indice)
+                continue
+            self.runner(["pactl", "set-sink-input-mute", str(indice), "0"])
+        if calados:
+            logger.info(
+                "haptica_fluxos_voltaram", controle=self.marca, fluxos=len(calados) - len(perdidos))
+        if perdidos:
+            logger.warning("haptica_fluxo_sumiu_ao_renascer", controle=self.marca, fluxos=perdidos)
 
     def _ligar_os_motores(self) -> None:
         try:

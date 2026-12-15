@@ -196,7 +196,11 @@ class _Servidor:
             ]
             return "\n".join(linhas)
         if pj.e_lista_json(a, "sink-inputs"):
-            return pj.texto(*(
+            jogo = [
+                pj.fluxo(int(f"9{i}"), i, props={"application.name": "jogo"}, cliente="42")
+                for i, s in self.sinks.items() if s["nome"] in self.jogo_em
+            ]
+            return pj.texto(*jogo, *(
                 pj.fluxo(i, f["sink"], props={"node.name": f["nome"]})
                 for i, f in self.fluxos.items()))
         if a[:4] == ["pactl", "list", "short", "clients"]:
