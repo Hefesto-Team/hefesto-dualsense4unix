@@ -1100,6 +1100,12 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel[data-tipo="conectar"] #rd-painel-corpo{flex:1 1 auto;min-height:0;display:flex;
     flex-direction:column}
   .radio .painel[data-tipo="conectar"] .conectar{flex:1 1 auto;min-height:0}
+  .radio .conectar > .botoes-da-procura{flex:0 0 auto;display:flex;align-items:center;align-content:flex-start;flex-wrap:wrap;gap:8px 5px}
+  .radio .conectar > .botoes-da-procura > .escolha-lugar{flex-wrap:nowrap;gap:4px}
+  .radio .conectar > .botoes-da-procura > .procura{flex-wrap:nowrap;gap:5px}
+  .radio .conectar > .botoes-da-procura .op{padding-left:7px;padding-right:7px}
+  .radio .conectar > .botoes-da-procura .cadeado{padding:0 8px;gap:6px}
+  .radio .conectar > .botoes-da-procura .espera{padding-left:7px;padding-right:7px;gap:4px}
   .radio .painel[data-tipo="conectar"] .achados{flex:1 1 auto;min-height:0;overflow-y:auto;
     padding-right:4px}
   .radio .painel[data-tipo="conectar"] .grupo-rot{position:sticky;top:0;z-index:1;margin-top:0;
