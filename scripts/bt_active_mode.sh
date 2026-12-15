@@ -12,7 +12,7 @@ set -euo pipefail
 
 if [[ -n "${SUDO_UID:-}" || -n "${SUDO_USER:-}" ]]; then
     unset HEFESTO_SYS_BLUETOOTH HEFESTO_BT_LIB HEFESTO_MAQUINA_JSON HEFESTO_RADIO_TRAVA HEFESTO_RADIO_TRAVA_PRAZO_S \
-        HEFESTO_BT_APELIDOS HEFESTO_LE_MARCAS HEFESTO_LE_APRENDIDOS
+        HEFESTO_BT_APELIDOS HEFESTO_LE_MARCAS HEFESTO_LE_APRENDIDOS HEFESTO_LE_SAIDAS
 fi
 SYS_BLUETOOTH="${HEFESTO_SYS_BLUETOOTH:-/sys/class/bluetooth}"
 SYS_BLUETOOTH="${SYS_BLUETOOTH%/}"
@@ -38,6 +38,8 @@ log() { _registrar "$*"; [[ "${QUIET:-0}" -eq 1 ]] || printf '%s\n' "$*"; }
 QUIET=0
 MODO=tudo
 SAIU=""
+PORTA_DO_HID=""
+HCI_DO_HID=""
 NASCEU=""
 ALVO=""
 case "${1:-}" in
@@ -47,6 +49,11 @@ case "${1:-}" in
         QUIET=1
         if [[ "${2:-}" == "remove" && "${3:-}" =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]]; then
             SAIU="${3^^}"
+            if [[ "${DEVPATH:-}" =~ /([0-9]+-[0-9.]+):[0-9]+\.[0-9]+/bluetooth/(hci[0-9]+)/hci[0-9]+:[0-9]+/[^/]+$ ]] \
+                || [[ "${4:-}" =~ ^([0-9]+-[0-9.]+)/(hci[0-9]+)$ ]]; then
+                PORTA_DO_HID="${BASH_REMATCH[1]}"
+                HCI_DO_HID="${BASH_REMATCH[2]}"
+            fi
         elif [[ "${2:-}" == "nasceu" && "${3:-}" =~ ^hci[0-9]+$ ]]; then
             NASCEU="$3"
         fi
@@ -73,7 +80,8 @@ if [[ "${MODO}" == "le" && -n "${DEVPATH:-}" && -z "${HEFESTO_FORA_DO_UDEV:-}" ]
     && command -v systemd-run >/dev/null 2>&1; then
     if systemd-run --quiet --collect --no-block --setenv=HEFESTO_FORA_DO_UDEV=1 \
         ${HEFESTO_PATH_DO_PACOTE:+"--setenv=HEFESTO_PATH_DO_PACOTE=${HEFESTO_PATH_DO_PACOTE}"} \
-        "${BASH:-/bin/bash}" "$(readlink -f -- "${BASH_SOURCE[0]}")" --so-le "${2:-}" "${3:-}" >/dev/null 2>&1; then
+        "${BASH:-/bin/bash}" "$(readlink -f -- "${BASH_SOURCE[0]}")" --so-le "${2:-}" "${3:-}" \
+        ${PORTA_DO_HID:+"${PORTA_DO_HID}/${HCI_DO_HID}"} >/dev/null 2>&1; then
         exit 0
     fi
 fi
@@ -235,6 +243,8 @@ _hci_com_nintendo() {
 FIRMWARE_QUE_TRAVA_NA_BUSCA_LE=("33fa:0010")
 OPCODES_DA_BUSCA_LE="0x2041|0x2042|0x200b|0x200c"
 JANELA_DO_SINTOMA_S=60
+VOLTA_SOZINHA_S=3
+CONTROLE_ANTES_DA_SAIDA_S=30
 
 MARCAS_LE="${HEFESTO_LE_MARCAS:-}"
 if [[ -z "${MARCAS_LE}" && "${LIB}" == "/var/lib/bluetooth" ]]; then
@@ -244,6 +254,10 @@ MARCAS_LE="${MARCAS_LE%/}"
 APRENDIDOS="${HEFESTO_LE_APRENDIDOS:-}"
 if [[ -z "${APRENDIDOS}" && "${LIB}" == "/var/lib/bluetooth" ]]; then
     APRENDIDOS="/var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv"
+fi
+SAIDAS="${HEFESTO_LE_SAIDAS:-}"
+if [[ -z "${SAIDAS}" && "${LIB}" == "/var/lib/bluetooth" ]]; then
+    SAIDAS="/run/hefesto-dualsense4unix/controle-saiu-da-porta.tsv"
 fi
 
 _btmgmt() {
@@ -296,44 +310,97 @@ _regravar_a_lista() {
     mv -f -- "${novo}" "${APRENDIDOS}" 2>/dev/null
 }
 
-_diario_do_kernel() {
+_agora() {
     local agora
+    agora="$(date +%s.%N 2>/dev/null || true)"
+    [[ "${agora}" =~ ^[0-9]+(\.[0-9]+)?$ ]] || agora="$(date +%s)"
+    printf '%s\n' "${agora}"
+}
+
+_diario_do_kernel() {
+    local subida
     if command -v journalctl >/dev/null 2>&1 \
-        && timeout 5 journalctl -k -q --no-pager -o cat --since "-${JANELA_DO_SINTOMA_S}s" </dev/null 2>/dev/null; then
+        && timeout 5 journalctl -k -q --no-pager -o short-unix --since "-${JANELA_DO_SINTOMA_S}s" </dev/null 2>/dev/null; then
         return 0
     fi
     command -v dmesg >/dev/null 2>&1 || return 0
-    agora="$(cut -d' ' -f1 /proc/uptime 2>/dev/null || true)"
-    agora="${agora%.*}"
-    [[ "${agora}" =~ ^[0-9]+$ ]] || return 0
-    timeout 5 dmesg 2>/dev/null | awk -v desde="$((agora - JANELA_DO_SINTOMA_S))" '
-        { t = $0; sub(/^\[ */, "", t); sub(/\].*/, "", t); if (t + 0 >= desde) print }' || true
+    subida="$(cut -d' ' -f1 /proc/uptime 2>/dev/null || true)"
+    [[ "${subida}" =~ ^[0-9]+(\.[0-9]+)?$ ]] || return 0
+    timeout 5 dmesg 2>/dev/null | LC_ALL=C awk -v subida="${subida}" -v agora="$(_agora)" -v janela="${JANELA_DO_SINTOMA_S}" '
+        {
+            t = $0; sub(/^\[ */, "", t); sub(/\].*/, "", t)
+            if (t + 0 < subida - janela) next
+            resto = $0; sub(/^\[[^]]*\] ?/, "", resto)
+            printf "%.6f %s\n", agora - subida + t, resto
+        }' || true
+}
+
+_saidas_de_controle() {
+    [[ -n "${SAIDAS}" && -f "${SAIDAS}" && ! -L "${SAIDAS}" ]] || return 0
+    awk -F'\t' -v porta="$1" '$2 == porta { printf "%s ", $1 }' "${SAIDAS}" 2>/dev/null || true
+}
+
+_anotar_a_saida_do_controle() {
+    local info adaptador="" agora novo
+    [[ -n "${SAIDAS}" && -n "${PORTA_DO_HID}" && -n "${SAIU}" ]] || return 0
+    for info in "${LIB}"/*/"${SAIU}"/info; do
+        [[ -f "${info}" ]] || continue
+        adaptador="${info%/*/info}"
+        adaptador="${adaptador##*/}"
+        break
+    done
+    _e_controle_classico "${HCI_DO_HID}" "${SAIU}" "${adaptador}" || return 0
+    [[ ! -L "${SAIDAS}" ]] || return 0
+    [[ -d "${SAIDAS%/*}" ]] || install -d -m 0755 "${SAIDAS%/*}" 2>/dev/null || return 0
+    novo="${SAIDAS}.novo"
+    [[ ! -L "${novo}" ]] || return 0
+    agora="$(_agora)"
+    { awk -F'\t' -v agora="${agora}" -v prazo="${JANELA_DO_SINTOMA_S}" \
+        '$1 + 0 >= agora - 2 * prazo && $1 + 0 <= agora' "${SAIDAS}" 2>/dev/null
+      printf '%s\t%s\n' "${agora}" "${PORTA_DO_HID}"; } > "${novo}" 2>/dev/null || return 0
+    chmod 644 "${novo}" 2>/dev/null || true
+    mv -f -- "${novo}" "${SAIDAS}" 2>/dev/null || true
+    return 0
 }
 
 _o_que_o_kernel_diz() {
-    _diario_do_kernel | awk -v hci="$1" -v porta="$2" -v opcodes="${OPCODES_DA_BUSCA_LE}" \
-        -v janela="${JANELA_DO_SINTOMA_S}" '
+    _diario_do_kernel | LC_ALL=C awk -v hci="$1" -v porta="$2" -v saidas="$3" -v opcodes="${OPCODES_DA_BUSCA_LE}" \
+        -v janela="${JANELA_DO_SINTOMA_S}" -v sozinha="${VOLTA_SOZINHA_S}" -v antes="${CONTROLE_ANTES_DA_SAIDA_S}" '
         {
+            t = ($1 ~ /^[0-9]+(\.[0-9]+)?$/) ? $1 + 0 : -1
             linha = tolower($0)
-            if (linha !~ /(^|[^0-9a-z])hci[0-9]+: (command( 0x[0-9a-f]+)? tx timeout|opcode 0x[0-9a-f]+ failed: -110)/) {
-                if (viu && index($0, "usb " porta ": USB disconnect")) achou = 1
+            if (linha ~ /(^|[^0-9a-z])hci[0-9]+: (command( 0x[0-9a-f]+)? tx timeout|opcode 0x[0-9a-f]+ failed: -110)/) {
+                if (linha !~ ("(^|[^0-9a-z])" hci ": ")) next
+                if (linha ~ ("(^|[^0-9a-z])" hci ": (command( (" opcodes "))? tx timeout|opcode (" opcodes ") failed: -110)")) busca = 1
+                else outro_comando = 1
                 next
             }
-            if (linha !~ ("(^|[^0-9a-z])" hci ": ")) { outro_hci = 1; next }
-            if (linha ~ ("(^|[^0-9a-z])" hci ": (command( (" opcodes "))? tx timeout|opcode (" opcodes ") failed: -110)")) viu = 1
-            else outro_comando = 1
+            if (index($0, "usb " porta ": USB disconnect")) { saiu = 1; t_saiu = t; voltou = 0; next }
+            if (saiu && !voltou && index(linha, "usb " porta ": new ")) { voltou = 1; t_voltou = t }
         }
         END {
-            if (achou) print "travou"
-            else if (viu) print "o timeout da busca LE veio sem a saída do USB da porta " porta " depois dele"
-            else if (outro_comando) print "o timeout foi de outro comando, não da busca LE"
-            else if (outro_hci) print "o timeout foi de outro hci"
-            else print "sem timeout de comando nos últimos " janela " s"
+            if (outro_comando) { print "o timeout foi de outro comando, não da busca LE"; exit }
+            if (!saiu) { print "a porta " porta " não saiu do USB nos últimos " janela " s"; exit }
+            if (!voltou) { print "a porta " porta " saiu do USB e o diário não mostra a volta"; exit }
+            if (t_saiu < 0 || t_voltou < 0) { print "o diário do kernel veio sem a hora"; exit }
+            demora = t_voltou - t_saiu
+            if (demora > sozinha) {
+                printf "a porta %s saiu do USB e voltou em %.1f s: foi tirada e posta, não se reiniciou sozinha\n", porta, demora
+                exit
+            }
+            n = split(saidas, marca, " ")
+            for (i = 1; i <= n; i++) if (marca[i] + 0 >= t_saiu - antes) controle = 1
+            if (!controle) {
+                printf "a porta %s se reiniciou sozinha em %.1f s sem controle clássico no adaptador\n", porta, demora
+                exit
+            }
+            printf "travou\tse reiniciou sozinho na porta %s em %.1f s com um controle clássico nele, %s\n", porta, demora,
+                (busca ? "depois do timeout da busca LE" : "sem timeout de comando no diário")
         }'
 }
 
 _aprender_pelo_sintoma() {
-    local hci="$1" usb porta veredito
+    local hci="$1" usb porta veredito tentativa
     if ! usb="$(_usb_do_adaptador "${hci}")"; then
         log "nasceu ${hci}: não aprendi, não é adaptador USB"
         return 0
@@ -349,17 +416,22 @@ _aprender_pelo_sintoma() {
         log "nasceu ${hci} (USB ${usb}): não aprendi, sem a porta USB no sysfs"
         return 0
     fi
-    veredito="$(_o_que_o_kernel_diz "${hci}" "${porta}")" || veredito=""
-    if [[ "${veredito}" != travou ]]; then
+    for tentativa in 1 2 3; do
+        veredito="$(_o_que_o_kernel_diz "${hci}" "${porta}" "$(_saidas_de_controle "${porta}")")" || veredito=""
+        [[ "${veredito}" == *"sem controle clássico"* && "${tentativa}" -lt 3 ]] || break
+        sleep 1
+    done
+    if [[ "${veredito}" != travou$'\t'* ]]; then
         log "nasceu ${hci} (USB ${usb}, porta ${porta}): não aprendi, ${veredito:-o diário do kernel não se leu}"
         return 0
     fi
+    veredito="${veredito#travou$'\t'}"
     if ! { _linhas_da_lista | awk -F'\t' -v usb="${usb}" '$1 != usb'
         printf '%s\taprendido em %s\n' "${usb}" "$(date +%F 2>/dev/null || true)"; } | _regravar_a_lista; then
-        log "NÃO aprendi o adaptador USB ${usb} (${hci}): travou na busca LE e saiu do USB, mas não há onde guardar"
+        log "NÃO aprendi o adaptador USB ${usb} (${hci}): ${veredito}, mas não há onde guardar"
         return 0
     fi
-    log "aprendi: o adaptador USB ${usb} (${hci}) travou na busca LE e saiu do USB; com um controle nele, fica sem LE"
+    log "aprendi: o adaptador USB ${usb} (${hci}) ${veredito}; com um controle nele, fica sem LE"
 }
 
 _desaprender() {
@@ -491,6 +563,7 @@ _le_conciliar() {
 
 _le_devolver() {
     local hci marca
+    [[ -z "${SAIDAS}" ]] || rm -f -- "${SAIDAS}" "${SAIDAS}.novo" 2>/dev/null || true
     [[ -n "${MARCAS_LE}" && -d "${MARCAS_LE}" && ! -L "${MARCAS_LE}" ]] || return 0
     if command -v btmgmt >/dev/null 2>&1; then
         for hci in "${ADAPTADORES[@]}"; do
@@ -529,6 +602,7 @@ _le_estado() {
 if [[ "${MODO}" == desaprender ]]; then
     _desaprender "${ALVO}" || exit 1
 fi
+[[ "${MODO}" != le ]] || _anotar_a_saida_do_controle
 mapfile -t ADAPTADORES < <(_adaptadores)
 [[ "${#ADAPTADORES[@]}" -eq 0 ]] && { log "nenhum adaptador HCI — nada a fazer"; exit 0; }
 
