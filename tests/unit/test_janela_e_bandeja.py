@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import socket
+import tarfile
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +19,7 @@ exigir_gi_real("importa o `interface.hefesto_vivo` e a bandeja, que carregam o G
 from hefesto_dualsense4unix.app import ipc_bridge, tray
 from hefesto_dualsense4unix.app.actions import atualizador as at
 from hefesto_dualsense4unix.app.actions import home_actions as ha
+from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
 from hefesto_dualsense4unix.app.actions import recarga_do_install as recarga
 from hefesto_dualsense4unix.app.actions import versao_ao_abrir as va
 from hefesto_dualsense4unix.app.arranque import de_outro_confinamento
@@ -520,3 +523,186 @@ def test_o_teto_do_mods_acao_cobre_o_prazo_da_resposta_lido_da_porta(
     monkeypatch.setattr(modulo_da_porta, "PRAZO_DA_RESPOSTA_S", 3.0)
     assert ipc_bridge.teto("mods.acao") == 3.0 + ipc_bridge.FOLGA_DA_RESPOSTA_DA_EXTENSAO_S
     assert ipc_bridge.teto("mods.agora") == ipc_bridge.TETO_PADRAO_S
+
+
+@pytest.fixture
+def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    lar = tmp_path / "casa"
+    for var, sub in (("XDG_CONFIG_HOME", ".config"), ("XDG_STATE_HOME", ".local/state"),
+                     ("XDG_CACHE_HOME", ".cache"), ("XDG_DATA_HOME", ".local/share"),
+                     ("XDG_RUNTIME_DIR", "run")):
+        (lar / sub).mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv(var, str(lar / sub))
+    monkeypatch.setenv("HOME", str(lar))
+    return lar
+
+
+class _RespostaDaRede(io.BytesIO):
+    def __init__(self, dado: bytes) -> None:
+        super().__init__(dado)
+        self.headers = {"Content-Length": str(len(dado))}
+
+    def __enter__(self) -> _RespostaDaRede:
+        return self
+
+    def __exit__(self, *_a: object) -> None:
+        self.close()
+
+
+def test_o_download_so_fica_com_a_soma_publicada(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    dado = b"x" * 300_000
+    monkeypatch.setattr(pa.urllib.request, "urlopen", lambda *_a, **_k: _RespostaDaRede(dado))
+    destino = tmp_path / "m.tar.gz"
+    pa._baixar("https://exemplo.invalid/m", destino, at.Passo(), hashlib.sha256(dado).hexdigest())
+    assert destino.read_bytes() == dado
+    destino.unlink()
+    with pytest.raises(at.EtapaFalhouError, match="sha256"):
+        pa._baixar("https://exemplo.invalid/m", destino, at.Passo(), "0" * 64)
+    assert not destino.exists() and not list(tmp_path.glob("*.hefesto-download"))
+
+
+def test_o_ativo_sem_soma_publicada_nao_se_baixa() -> None:
+    release = {"assets": [{"name": "MangoHud-0.8.5.tar.gz", "browser_download_url": "u"}]}
+    with pytest.raises(at.EtapaFalhouError):
+        pa._ativo(release, pa._e_o_binario_do_mangohud)
+    release["assets"][0]["digest"] = "sha256:" + "b" * 64
+    assert pa._ativo(release, pa._e_o_binario_do_mangohud) == (
+        "MangoHud-0.8.5.tar.gz", "u", "b" * 64)
+
+
+def _tar_do_umu(caminho: Path, *, fora: bool = False, elo: str = "umu-run",
+                tipo: bytes = tarfile.SYMTYPE) -> Path:
+    with tarfile.open(caminho, "w") as tar:
+        for nome, conteudo in (("umu/umu-run", b"#!/bin/sh\n"), *([("../fora", b"x")] if fora else [])):
+            info = tarfile.TarInfo(nome)
+            info.size, info.mode = len(conteudo), 0o755
+            tar.addfile(info, io.BytesIO(conteudo))
+        info = tarfile.TarInfo("umu/umu_run.py")
+        info.type, info.linkname = tipo, elo
+        tar.addfile(info)
+    return caminho
+
+
+@pytest.mark.parametrize(("fora", "elo", "tipo"), [
+    (True, "umu-run", tarfile.SYMTYPE), (False, "../../fora", tarfile.SYMTYPE),
+    (False, "/etc/hostname", tarfile.SYMTYPE), (False, "../fora", tarfile.LNKTYPE)])
+def test_o_umu_recusa_o_pacote_que_aponta_para_fora(
+        casa: Path, tmp_path: Path, fora: bool, elo: str, tipo: bytes) -> None:
+    dados = {"tar": str(_tar_do_umu(tmp_path / "mau.tar", fora=fora, elo=elo, tipo=tipo)),
+             "tag": "9.9"}
+    with pytest.raises(at.EtapaFalhouError, match="de fora"):
+        pa._instalar_o_umu(at.Passo(), dados)
+    assert not (casa / "fora").exists() and not (pa._pasta_do_umu() / "9.9").exists()
+
+
+def test_o_umu_de_fora_do_hefesto_nao_se_troca(casa: Path, tmp_path: Path) -> None:
+    alheio = casa / ".local" / "bin" / "umu-run"
+    alheio.parent.mkdir(parents=True)
+    alheio.write_text("#!/bin/sh\n", encoding="utf-8")
+    dados = {"tar": str(_tar_do_umu(tmp_path / "u.tar")), "tag": "1.4.4"}
+    dados.update(pa._instalar_o_umu(at.Passo(), dados))
+    with pytest.raises(at.EtapaFalhouError, match="não é do Hefesto"):
+        pa._aplicar_o_umu(at.Passo(), dados)
+    assert not alheio.is_symlink()
+
+
+def test_o_ajudante_vai_por_sudo_que_nunca_pede_senha(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ajudante = tmp_path / "atualizador-raiz"
+    ajudante.touch()
+    monkeypatch.setattr(pa, "AJUDANTE", ajudante)
+    chamados: list[list[str]] = []
+    monkeypatch.setattr(pa, "_comando", lambda argv, **_k: chamados.append(list(argv)) or (0, "ok"))
+    pa._raiz("apt-baixar", "nvidia")
+    assert chamados == [["sudo", "-n", str(ajudante), "apt-baixar", "nvidia"]]
+
+
+def _peca(feito: list[str], ident: str, falha_em: str = "") -> at.Peca:
+    def etapa(nome: str) -> Any:
+        def fazer(_passo: at.Passo, _dados: dict[str, Any]) -> dict[str, Any]:
+            feito.append(f"{ident}:{nome}")
+            if nome == falha_em:
+                raise at.EtapaFalhouError(f"{ident} quebrou no {nome}")
+            return {nome: True}
+        return fazer
+
+    return at.Peca(ident, ident.upper(), "dica", "todos", lambda rede: at.Versoes("1.0", "1.1" if rede else None),
+                   etapa("baixar"), etapa("instalar"), etapa("aplicar"), None)
+
+
+def _rodar_a_fila(lista: list[at.Peca], **k: Any) -> tuple[int, list[str]]:
+    servico: list[str] = []
+    at.conferir(rede=True, lista=lista)
+    rc = at.rodar([p.id for p in lista], lista=lista, reiniciar=lambda: servico.append("reiniciar") or True,
+                  reabrir=lambda: servico.append("reabrir") or True, steam_aberta=lambda: False,
+                  dormir=k.pop("dormir", lambda _s: None), jogo_aberto=k.pop("jogo_aberto", lambda: False), **k)
+    return rc, servico
+
+
+def test_a_peca_que_falha_nao_para_as_outras_e_diz_o_porque(casa: Path) -> None:
+    feito: list[str] = []
+    rc, servico = _rodar_a_fila([_peca(feito, "a", falha_em="instalar"), _peca(feito, "b")])
+    assert rc == 1 and "b:aplicar" in feito and "a:aplicar" not in feito
+    a = at.ler_o_andamento()["pecas"][0]
+    assert (a["selo"], a["motivo"]) == (at.FALHOU, "a quebrou no instalar")
+    assert a["etapas"] == {"baixar": "feito", "instalar": "erro", "aplicar": ""}
+    assert servico == ["reiniciar", "reabrir"]
+
+
+def test_com_jogo_aberto_a_fila_espera_ele_fechar(casa: Path) -> None:
+    feito: list[str] = []
+    lista = [_peca(feito, "a")]
+    rc, servico = _rodar_a_fila(lista, jogo_aberto=lambda: True, prazo_do_jogo_s=0.0)
+    assert (rc, feito, servico) == (2, [], [])
+    assert at.ler_o_andamento()["fase"] == at.PARADO
+    tempo = [0.0]
+    perguntas = iter([True, True])
+    rc, _ = _rodar_a_fila(lista, jogo_aberto=lambda: next(perguntas, False), relogio=lambda: tempo[0],
+                          dormir=lambda _s: tempo.__setitem__(0, tempo[0] + 5.0))
+    assert rc == 0 and feito == ["a:baixar", "a:instalar", "a:aplicar"]
+
+
+def _sequencia(botao: str, passos: list[dict[str, Any]]) -> Any:
+    from hefesto_dualsense4unix.profiles.schema import ProfileAtivacaoConfig
+
+    return ab.montar(ProfileAtivacaoConfig.model_validate({"sequencia": {botao: {"passos": passos}}}))
+
+
+def _tocar(store: Any, uniq: str, quadros: int = 40) -> list[frozenset[str]]:
+    return [ab.traduzir(store, uniq, frozenset({"l1"} if i < 3 else ()), 0, 0, 100.0 + i * 0.01)[0]
+            for i in range(quadros)]
+
+
+@pytest.mark.parametrize("jogador", JOGADORES)
+def test_a_sequencia_sai_na_ordem_e_o_botao_que_dispara_nao_chega_ao_jogo(jogador: int) -> None:
+    store = SimpleNamespace()
+    ab.definir_ativo(store, _sequencia("l1", [{"botao": "cross", "ms": 80},
+                                              {"botao": "circle", "ms": 120}, {"botao": "r1", "ms": 0}]))
+    saida = _tocar(store, f"aabbcc00000{jogador}")
+    ordem = [n for n in ("cross", "circle", "r1") if any(n in b for b in saida)]
+    primeiro = {n: next(i for i, b in enumerate(saida) if n in b) for n in ordem}
+    assert ordem == ["cross", "circle", "r1"] and primeiro["cross"] < primeiro["circle"] < primeiro["r1"]
+    assert all("l1" not in b for b in saida)
+
+
+@pytest.mark.parametrize("dono", JOGADORES)
+def test_a_sequencia_da_peca_vale_so_no_controle_dela(dono: int) -> None:
+    perfil = _sequencia("l1", [{"botao": "cross", "ms": 0}])
+    store = SimpleNamespace()
+    ab.definir_ativo(store, perfil, {f"aabbcc00000{dono}": _sequencia("l1", [{"botao": "square", "ms": 0}])})
+    for jogador in JOGADORES:
+        tocou = frozenset().union(*_tocar(store, f"aabbcc00000{jogador}", 6))
+        esperado = "square" if jogador == dono else "cross"
+        assert esperado in tocou and ({"cross", "square"} - {esperado}).isdisjoint(tocou), (jogador, tocou)
+
+
+@pytest.mark.parametrize("dono", JOGADORES)
+def test_a_gravacao_ouve_so_o_controle_pedido(dono: int) -> None:
+    store = SimpleNamespace()
+    ab.gravar_iniciar(store, f"aabbcc00000{dono}", 10.0)
+    for jogador in JOGADORES:
+        if jogador != dono:
+            assert ab.traduzir(store, f"aabbcc00000{jogador}", frozenset({"cross"}), 0, 0, 10.1)[0] == {"cross"}
+    ab.traduzir(store, f"aabbcc00000{dono}", frozenset({"circle"}), 0, 0, 10.2)
+    assert [p["botao"] for p in ab.gravar_parar(store)] == ["circle"]

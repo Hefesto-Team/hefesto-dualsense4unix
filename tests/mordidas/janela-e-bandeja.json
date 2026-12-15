@@ -368,6 +368,97 @@
       "antigos": [
         "tests/unit/test_a_janela_do_modo_imersao_sem_a_coluna_agora.py"
       ]
+    },
+    {
+      "o_que": "o download só fica com a soma publicada",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py",
+      "de": "    if sha256 and soma.hexdigest() != sha256.lower():",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_o_hefesto_se_atualiza_inteiro.py"
+      ]
+    },
+    {
+      "o_que": "o ativo sem soma publicada não se baixa",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py",
+      "de": "        if casa(nome) and digest.startswith(\"sha256:\"):",
+      "para": "        if casa(nome):",
+      "antigos": [
+        "tests/unit/test_o_hefesto_se_atualiza_inteiro.py"
+      ]
+    },
+    {
+      "o_que": "o umu recusa o pacote que aponta para fora",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py",
+      "de": "        if not all((pasta / n).resolve().is_relative_to(pasta.resolve()) for n in (m.name, elo)):",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_o_hefesto_se_atualiza_inteiro.py"
+      ]
+    },
+    {
+      "o_que": "o umu de fora do Hefesto não se troca",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py",
+      "de": "    if casa.exists() and not _umu_e_nosso(casa):",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_o_hefesto_se_atualiza_inteiro.py"
+      ]
+    },
+    {
+      "o_que": "o ajudante vai por sudo que nunca pede senha",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py",
+      "de": "    rc, ultima = _comando([\"sudo\", \"-n\", str(AJUDANTE), acao, *args], linha=linha, teto_s=teto_s)",
+      "para": "    rc, ultima = _comando([\"sudo\", str(AJUDANTE), acao, *args], linha=linha, teto_s=teto_s)",
+      "antigos": [
+        "tests/unit/test_o_hefesto_se_atualiza_inteiro.py"
+      ]
+    },
+    {
+      "o_que": "a peça que falha diz o porquê",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+      "de": "            linha[\"selo\"] = FALHOU",
+      "para": "            linha[\"selo\"] = PRONTA",
+      "antigos": [
+        "tests/unit/test_o_hefesto_se_atualiza_inteiro.py"
+      ]
+    },
+    {
+      "o_que": "com jogo aberto a fila espera ele fechar",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+      "de": "        if primeiro and not aberto:",
+      "para": "        if primeiro:",
+      "antigos": [
+        "tests/unit/test_o_hefesto_se_atualiza_inteiro.py",
+        "tests/unit/test_o_atualizador_atualiza_tudo_e_nao_se_prende.py"
+      ]
+    },
+    {
+      "o_que": "o botão que dispara a sequência não chega ao jogo",
+      "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
+      "de": "            saida.discard(btn)\n            saida.discard(nome)\n            resto.discard(btn)\n            resto.discard(nome)\n            relogio = None",
+      "para": "            resto.discard(btn)\n            resto.discard(nome)\n            relogio = None",
+      "antigos": [
+        "tests/unit/test_o_botao_toca_uma_sequencia.py"
+      ]
+    },
+    {
+      "o_que": "a sequência da peça vale só no controle dela",
+      "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
+      "de": "        if k in mapa:",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_o_botao_toca_uma_sequencia.py"
+      ]
+    },
+    {
+      "o_que": "a gravação ouve só o controle pedido",
+      "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
+      "de": "        return not self.alvo or self.alvo == chave(uniq)",
+      "para": "        return True",
+      "antigos": [
+        "tests/unit/test_o_botao_toca_uma_sequencia.py"
+      ]
     }
   ]
 }

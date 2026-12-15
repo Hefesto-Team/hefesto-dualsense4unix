@@ -206,7 +206,7 @@
 "tests/unit/test_identity_numeracao_r14_r15.py","pads-virtuais",162,5,"pads-virtuais",2,"entrada-do-controle",1,"imports"
 "tests/unit/test_importar_um_modulo_de_som_nao_varre_processo.py","som-saida",235,7,"som-saida",3,"",0,"imports"
 "tests/unit/test_ipc_bridge_async.py","ipc-e-linha-de-comando",219,7,"ipc-e-linha-de-comando",4,"",0,"imports"
-"tests/unit/test_janela_e_bandeja.py","janela-e-bandeja",522,40,"janela-e-bandeja",21,"aba09-sistema",2,"area"
+"tests/unit/test_janela_e_bandeja.py","janela-e-bandeja",708,50,"janela-e-bandeja",22,"aba09-sistema",2,"area"
 "tests/unit/test_kernel_cmdline_merge.py","install-e-sistema",103,13,"install-e-sistema",3,"",0,"imports"
 "tests/unit/test_lugar_a_mesa_e0_calar_a_luz.py","gatilho-e-luz",255,9,"cabo-e-portas",2,"gatilho-e-luz",2,"mao"
 "tests/unit/test_lugar_a_mesa_e0a_dois_numeros_nomeados.py","ipc-e-linha-de-comando",106,10,"cabo-e-portas",2,"ipc-e-linha-de-comando",2,"mao"
