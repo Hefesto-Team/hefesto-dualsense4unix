@@ -99,7 +99,7 @@ SEM_PORTA = Ancora(syspath="", declarado="")
 
 _TRAVA_DO_CABO = threading.Lock()
 _HID_DO_CABO: dict[str, tuple[str, str]] = {}
-_HIDRAWS_VISTOS: list[tuple[str, ...] | None] = [None]
+_HIDRAWS_VISTOS: list[tuple[object, ...] | None] = [None]
 
 
 def hid_do_cabo(uniq: str) -> tuple[str, str]:
@@ -110,7 +110,7 @@ def hid_do_cabo(uniq: str) -> tuple[str, str]:
     if not chave:
         return "", ""
     try:
-        hidraws = (raiz, *sorted(os.listdir(raiz)))
+        hidraws = (raiz, *sorted((no, _quem_e_o_hidraw(raiz, no)) for no in os.listdir(raiz)))
     except OSError:
         return "", ""
     with _TRAVA_DO_CABO:
@@ -124,6 +124,13 @@ def hid_do_cabo(uniq: str) -> tuple[str, str]:
             if _HIDRAWS_VISTOS[0] == hidraws:
                 _HID_DO_CABO[chave] = achado
     return achado
+
+
+def _quem_e_o_hidraw(raiz: str, no: str) -> str:
+    try:
+        return os.readlink(os.path.join(raiz, no, "device"))
+    except OSError:
+        return ""
 
 
 def ancora_do_cabo(uniq: str) -> Ancora | None:
