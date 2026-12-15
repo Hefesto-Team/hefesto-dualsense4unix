@@ -440,6 +440,15 @@ def retrato(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
     return novo
 
 
+@pytest.fixture()
+def retrato_morto(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    novo = retrato_do_som.RetratoDoSom(ler=lambda argv: None)
+    monkeypatch.setattr(retrato_do_som, "RETRATO", novo)
+    return novo
+
+
 def _ponte_com(par: _ParDeSockets, src: _SourceFalsa, final: str) -> bt.PonteMicBluetooth:
     no = bt.NoDualSenseBT(
         caminho=f"/dev/hidraw{final}", uniq=f"aa:bb:cc:00:00:{final}", produto=0x0CE6
@@ -453,7 +462,8 @@ def _pedidos_de_ligar(par: _ParDeSockets) -> int:
     return sum(1 for p in par.escritos if p[4] == bt.AUDIO_CONTROL_MIC_ON)
 
 
-def test_sem_ouvinte_a_ponte_do_radio_nao_le_relato_e_a_com_ouvinte_le() -> None:
+def test_sem_ouvinte_a_ponte_do_radio_nao_le_relato_e_a_com_ouvinte_le(retrato, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
     quieto, ouvido = _ParDeSockets(), _ParDeSockets()
     p1 = _ponte_com(quieto, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "01")
     p2 = _ponte_com(ouvido, _SourceComOuvinte(bt.ESTADO_COM_OUVINTE), "02")
@@ -466,7 +476,10 @@ def test_sem_ouvinte_a_ponte_do_radio_nao_le_relato_e_a_com_ouvinte_le() -> None
         time.sleep(0.2)
         assert p1.estatistica().quadros_input == 0
         assert _pedidos_de_ligar(quieto) == 0
-        assert _esperar(lambda: p1.estatistica().mudo is True, prazo=3.0)
+        retrato.mudar()
+        assert _esperar(lambda: p1.estatistica().mudo is True)
+        assert p1.estatistica().quadros_input == 40
+        assert _pedidos_de_ligar(quieto) == 0
     finally:
         p1.parar()
         p2.parar()
@@ -510,12 +523,121 @@ def test_a_ponte_que_dorme_para_sem_esperar_a_guarda(par, retrato) -> None:  # t
     assert time.monotonic() - comeco < 0.5
 
 
-def test_o_controle_que_sai_enquanto_a_ponte_dorme_derruba_a_ponte(par) -> None:  # type: ignore[no-untyped-def]
+def test_o_controle_que_sai_enquanto_a_ponte_dorme_derruba_a_ponte(par, retrato_morto) -> None:  # type: ignore[no-untyped-def]
     ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "06")
     assert ponte.iniciar()
     try:
         par.controle.close()
         assert _esperar(ponte.terminou_sozinha, prazo=3.0)
+    finally:
+        ponte.parar()
+
+
+class _SourceQueDemoraAResponder(_SourceComOuvinte):
+
+    def __init__(self) -> None:
+        super().__init__(bt.ESTADO_SEM_OUVINTE)
+        self.vezes = 0
+        self.segurando = threading.Event()
+        self.solta = threading.Event()
+
+    def estado(self) -> str:
+        self.vezes += 1
+        if self.vezes == 2:
+            self.segurando.set()
+            self.solta.wait(5.0)
+        return self.estado_agora
+
+
+def test_o_parar_que_chega_enquanto_a_ponte_olha_a_fonte_nao_perde_o_acordar(par, retrato, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
+    src = _SourceQueDemoraAResponder()
+    ponte = _ponte_com(par, src, "07")
+    assert ponte.iniciar()
+    assert src.segurando.wait(2.0)
+    duracao: list[float] = []
+
+    def parar() -> None:
+        comeco = time.monotonic()
+        ponte.parar()
+        duracao.append(time.monotonic() - comeco)
+
+    fio = threading.Thread(target=parar, daemon=True)
+    fio.start()
+    assert _esperar(ponte._parar_evt.is_set)
+    time.sleep(0.1)
+    src.solta.set()
+    fio.join(5.0)
+    assert duracao and duracao[0] < 1.0
+
+
+def test_o_parar_entre_o_ultimo_olhar_e_o_sono_nao_perde_o_acordar(par, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    segurando, solta = threading.Event(), threading.Event()
+
+    class _RetratoQueDemora(retrato_do_som.RetratoDoSom):
+        @property
+        def vivo(self) -> bool:
+            if threading.current_thread().name.startswith("hefesto-btmic-"):
+                segurando.set()
+                solta.wait(5.0)
+            return True
+
+    monkeypatch.setattr(retrato_do_som, "RETRATO", _RetratoQueDemora(ler=lambda argv: None))
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
+    ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "0a")
+    assert ponte.iniciar()
+    assert segurando.wait(2.0)
+    duracao: list[float] = []
+
+    def parar() -> None:
+        comeco = time.monotonic()
+        ponte.parar()
+        duracao.append(time.monotonic() - comeco)
+
+    fio = threading.Thread(target=parar, daemon=True)
+    fio.start()
+    assert _esperar(ponte._parar_evt.is_set)
+    time.sleep(0.1)
+    solta.set()
+    fio.join(5.0)
+    assert duracao and duracao[0] < 1.0
+
+
+def test_o_audio_velho_do_descritor_nao_chega_ao_proximo_ouvinte(par, retrato, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
+    src = _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE)
+    ponte = _ponte_com(par, src, "08")
+    assert ponte.iniciar()
+    try:
+        time.sleep(0.05)
+        par.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
+        par.emitir(_report_de_input(0))
+        retrato.mudar()
+        assert _esperar(lambda: ponte.estatistica().quadros_input == 1)
+        assert src.pcm == []
+        src.estado_agora = bt.ESTADO_COM_OUVINTE
+        retrato.mudar()
+        assert _esperar(lambda: _pedidos_de_ligar(par) == 1)
+        par.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
+        assert _esperar(lambda: len(src.pcm) == 1)
+    finally:
+        ponte.parar()
+
+
+def test_o_aviso_que_nao_muda_o_ouvinte_nao_faz_a_ponte_ler(par, retrato, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
+    ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "09")
+    assert ponte.iniciar()
+    try:
+        time.sleep(0.05)
+        par.emitir(_report_de_input(0))
+        retrato.acordar()
+        time.sleep(0.3)
+        assert ponte.estatistica().quadros_input == 0
+        retrato.mudar()
+        assert _esperar(lambda: ponte.estatistica().quadros_input == 1)
     finally:
         ponte.parar()
 

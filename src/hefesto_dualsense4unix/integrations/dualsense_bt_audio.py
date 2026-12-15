@@ -1056,10 +1056,19 @@ class PonteMicBluetooth:
 
         marca = RETRATO.marca(O_QUE_MUDA_O_OUVINTE)
         palavra = self._vez_da_palavra
-        if self._olhar_agora() is True or palavra != self._vez_da_palavra:
+
+        def ainda() -> bool:
+            return not self._parar_evt.is_set() and palavra == self._vez_da_palavra
+
+        if self._olhar_agora() is True or not ainda():
             return True
         prazo = GUARDA_SEM_OUVINTE_S if RETRATO.vivo else _OLHAR_NA_SOURCE_S
-        RETRATO.esperar(marca, prazo, O_QUE_MUDA_O_OUVINTE)
+        limite = time.monotonic() + prazo
+        while (falta := limite - time.monotonic()) > 0:
+            if RETRATO.esperar(marca, falta, O_QUE_MUDA_O_OUVINTE, ainda) != marca:
+                break
+            if not ainda():
+                break
         if self._parar_evt.is_set():
             return True
         self._ultimo_olhar_na_source = float("-inf")
@@ -1082,6 +1091,8 @@ class PonteMicBluetooth:
                 return False
             if not raw:
                 return False
+            if raw[0] == INPUT_REPORT_BT and len(raw) > 1 and raw[1] & INPUT_FLAG_AUDIO:
+                continue
             self._processar(raw)
         return True
 
