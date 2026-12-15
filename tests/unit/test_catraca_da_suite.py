@@ -180,3 +180,11 @@ def test_o_nome_repetido_no_arquivo_novo_e_acusado():
     molde.loader.exec_module(troca)
     texto = "def test_a():\n    pass\n\n\ndef test_a():\n    pass\n\n\nclass TestB:\n    def test_c(self):\n        pass\n\n    def test_c(self):\n        pass\n"
     assert troca.repetidos(texto) == ["TestB.test_c", "módulo.test_a"]
+
+
+A_DECIDIR_NO_MAXIMO = 0
+
+
+def test_nenhum_arquivo_fica_a_decidir():
+    sem_area = [linha["arquivo"] for linha in _linhas() if linha["area"] == MAPA.A_DECIDIR]
+    assert len(sem_area) <= A_DECIDIR_NO_MAXIMO, f"sem área: {sem_area}"
