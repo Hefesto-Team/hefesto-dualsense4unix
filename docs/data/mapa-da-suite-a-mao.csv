@@ -14,6 +14,7 @@
 "tests/unit/test_a_janela_das_extensoes_desenha_a_curva_dos_cliques.py","extensoes","o desenho das opções da extensão"
 "tests/unit/test_a_janela_das_extensoes_desenha_os_botoes_que_viram_acao.py","extensoes","o desenho das opções da extensão"
 "tests/unit/test_a_lista_do_que_o_produto_usa.py","portao-empacotamento","a lista de dependências do pacote"
+"tests/unit/test_a_luz_e_o_numero_nao_se_apagam_quando_o_jogo_abre.py","gatilho-e-luz","a luz e o número do controle com o jogo aberto"
 "tests/unit/test_a_mira_e_a_mesma_nas_quatro_abas.py","movimento-e-dsu","a mira do giroscópio em todas as abas"
 "tests/unit/test_a_pergunta_da_janela_le_so_o_guardado.py","ipc-e-linha-de-comando","a resposta do IPC sem ler o kernel no laço"
 "tests/unit/test_a_porta_desassina_o_topico.py","extensoes","a porta das extensões"

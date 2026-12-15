@@ -423,7 +423,7 @@ def test_o_de_fora_que_sai_da_mesa_para_o_relogio_junto() -> None:
     jogador.reader = SimpleNamespace(set_grab=_nada, stop=_nada)
     gerente = SimpleNamespace(
         _players={jogador.identity: jogador}, _relogio_tentado_em={_MAC[2]: 1.0},
-        _calib_prazo={}, _calib_sem_leitura=set(), _pronto_desde={}, _recusas_do_numero={},
+        _calib_prazo={}, _calib_sem_leitura=set(), _pronto_desde={},
         _nascendo=None, _tirar_da_fila=_nada, _soltar_o_esconderijo=_nada, _levantar=_nada,
         _revert_single_player_led=_nada, _materialize_launch_env=_nada, player_count=lambda: 0,
     )

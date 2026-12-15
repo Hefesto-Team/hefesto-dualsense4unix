@@ -138,8 +138,6 @@ class CoopManager:
         self._backend_avisado: Any = None
         self._pronto_desde: dict[str, float] = {}
         self._mesa_do_jogo: dict[int, str] = {}
-        self._recusas_do_numero: dict[str, tuple[Any, ...]] = {}
-        self._pedidos_da_tela: frozenset[str] = frozenset()
         self._nascido_em: dict[str, int] = {}
         self._nascimentos = 0
         self._vpad_do_p1_visto: Any = None
@@ -313,7 +311,6 @@ class CoopManager:
         self._was_active = True
         self._arrumar_a_mesa_antes_da_ordem()
         self._promote_pending()
-        self._adotar_o_numero_do_jogo()
         self._corrigir_a_ordem()
         retry_needed = self._retry_spawn
         self._retry_spawn = False
@@ -483,106 +480,8 @@ class CoopManager:
         except Exception as exc:
             logger.warning("coop_sync_da_descoberta_falhou", err=str(exc))
 
-    def _adotar_o_numero_do_jogo(self) -> None:
-        marcas = getattr(self._daemon, "_numero_que_o_jogo_escreveu", None)
-        self._esquecer_as_recusas(marcas)
-        if not self._jogo_com_a_autoridade():
-            self._pedidos_da_tela = frozenset()
-            return
-        if not self._no_fio_do_laco():
-            return
-        registro = getattr(self._daemon, "identity_registry", None)
-        numero_de = getattr(registro, "slot_for", None)
-        if not isinstance(marcas, dict) or not callable(numero_de):
-            return
-        por_chave = {_so_hex(c): c for c in self._players if not c.startswith("path:")}
-        trocou = False
-        for alvo_bruto, marca in sorted(dict(marcas).items()):
-            jogo = marca[0] if isinstance(marca, tuple) and marca else None
-            alvo = por_chave.get(_so_hex(str(alvo_bruto)))
-            if alvo is None or not isinstance(jogo, int) or isinstance(jogo, bool) or jogo < 1:
-                continue
-            if self._trocar_pelo_numero_do_jogo(alvo, jogo, numero_de):
-                trocou = True
-        if not trocou:
-            return
-        soltar = getattr(registro, "liberar_as_lampadas", None)
-        if callable(soltar):
-            with contextlib.suppress(Exception):
-                soltar()
-        with contextlib.suppress(Exception):
-            from hefesto_dualsense4unix.daemon.connection import (
-                armar_gatilho_da_cor_por_evento,
-            )
-
-            armar_gatilho_da_cor_por_evento(self._daemon, "o_numero_do_jogo_adotado")
-        self._apply_coop_player_leds()
-
-    def _trocar_pelo_numero_do_jogo(
-        self, alvo: str, jogo: int, numero_de: Callable[..., Any]
-    ) -> bool:
-        def numero(chave: str) -> int | None:
-            with contextlib.suppress(Exception):
-                bruto = numero_de(chave, assign=False)
-                if isinstance(bruto, int) and not isinstance(bruto, bool) and bruto >= 1:
-                    return bruto
-            return None
-
-        atual = numero(alvo)
-        if atual == jogo:
-            self._recusas_do_numero.pop(alvo, None)
-        if atual is None or atual == jogo:
-            return False
-        dono = next((c for c in self._players if c != alvo and numero(c) == jogo), None)
-        ocupante = self._mesa_do_jogo.get(jogo - 1)
-        pedidos = self._pedidos_da_tela
-        if _so_hex(alvo) in pedidos or (dono is not None and _so_hex(dono) in pedidos):
-            if self._a_recusa_e_nova(alvo, (jogo, atual, "pedido_da_tela")):
-                logger.info(
-                    "o_numero_do_jogo_nao_trocou",
-                    alvo=_rotulo(alvo), jogo=jogo, hefesto=atual, motivo="pedido_da_tela",
-                )
-            return False
-        if dono is None or ocupante == _CHAVE_DO_P1 or self._players[alvo].vpad is None:
-            motivo = "o_p1" if ocupante == _CHAVE_DO_P1 else "sem_par_no_coop"
-            if self._a_recusa_e_nova(alvo, (jogo, atual, motivo)):
-                logger.info(
-                    "o_numero_do_jogo_nao_trocou",
-                    alvo=_rotulo(alvo), jogo=jogo, hefesto=atual, motivo=motivo,
-                )
-            return False
-        from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin, _norm_uniq
-
-        try:
-            IpcHandlersMixin._set_number_locked(
-                getattr(self._daemon, "identity_registry", None),
-                getattr(self._daemon, "external_registry", None),
-                _norm_uniq(alvo) or alvo,
-                jogo,
-            )
-        except Exception as exc:
-            if self._a_recusa_e_nova(alvo, (jogo, atual, type(exc).__name__)):
-                logger.warning("o_numero_do_jogo_nao_trocou", alvo=_rotulo(alvo), jogo=jogo,
-                               err=type(exc).__name__)
-            return False
-        self._recusas_do_numero.pop(alvo, None)
-        lugar_do_alvo = next((lg for lg, c in self._mesa_do_jogo.items() if c == alvo), None)
-        self._mesa_do_jogo[jogo - 1] = alvo
-        if lugar_do_alvo is not None and lugar_do_alvo != jogo - 1:
-            if ocupante is not None:
-                self._mesa_do_jogo[lugar_do_alvo] = ocupante
-            else:
-                del self._mesa_do_jogo[lugar_do_alvo]
-        logger.info("o_numero_do_jogo_adotado", alvo=_rotulo(alvo), jogo=jogo, hefesto=atual,
-                    trocou_com=_rotulo(dono))
-        return True
-
-    def o_numero_pedido_pela_tela(self, chaves: Iterable[str]) -> frozenset[str]:
-        pedidas = frozenset(h for h in (_so_hex(str(c)) for c in chaves) if h)
-        novas = pedidas - self._pedidos_da_tela
-        self._pedidos_da_tela = self._pedidos_da_tela | novas
-        self._o_posto_segue_o_pedido(pedidas)
-        return novas
+    def o_numero_pedido_pela_tela(self, chaves: Iterable[str]) -> None:
+        self._o_posto_segue_o_pedido(frozenset(h for h in (_so_hex(str(c)) for c in chaves) if h))
 
     def _o_posto_segue_o_pedido(self, chaves: frozenset[str]) -> None:
         seguir = getattr(getattr(self._daemon, "controller", None), "seguir_o_numero_pedido", None)
@@ -593,23 +492,6 @@ class CoopManager:
             seguir(chaves)
         except Exception as exc:
             logger.warning("o_posto_nao_seguiu_o_pedido", err=str(exc))
-
-    def esquecer_o_pedido_da_tela(self, chaves: Iterable[str]) -> None:
-        self._pedidos_da_tela = self._pedidos_da_tela - frozenset(chaves)
-
-    def _a_recusa_e_nova(self, alvo: str, recusa: tuple[Any, ...]) -> bool:
-        if self._recusas_do_numero.get(alvo) == recusa:
-            return False
-        self._recusas_do_numero[alvo] = recusa
-        return True
-
-    def _esquecer_as_recusas(self, marcas: Any) -> None:
-        if not self._recusas_do_numero:
-            return
-        vivas = {_so_hex(str(alvo)) for alvo in marcas} if isinstance(marcas, dict) else set()
-        for alvo in list(self._recusas_do_numero):
-            if alvo not in self._players or _so_hex(alvo) not in vivas:
-                del self._recusas_do_numero[alvo]
 
     @staticmethod
     def _publicar_a_mesa(vistos: Iterable[str] | None, *, ativa: bool = True) -> None:
@@ -1533,7 +1415,6 @@ class CoopManager:
         self._calib_sem_leitura.discard(identity)
         self._pronto_desde.pop(identity, None)
         self._tirar_da_fila(identity)
-        self._recusas_do_numero.pop(identity, None)
         if self._nascendo is not None and self._nascendo[0] == identity:
             self._nascendo[2].descartar()
             self._nascendo = None
