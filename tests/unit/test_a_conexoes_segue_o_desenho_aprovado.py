@@ -463,6 +463,63 @@ def test_o_controle_da_extensao_sai_da_faixa_e_vira_o_selo_da_haptica_no_cartao(
     assert re.search(r'data-dica="Pelo [^"]+"', selos[1]), "o transporte segue na fila de ícones"
 
 
+
+A_BATERIA_NO_CARTAO = r"""(function(selos){
+  var itens = Array.prototype.slice.call(document.querySelectorAll('.gc-item:not(.off)'));
+  return JSON.stringify(itens.map(function(it){
+    var antes = it.getBoundingClientRect().height;
+    it.querySelector('.gc-nome').innerHTML = selos;
+    var caixa = it.getBoundingClientRect(), borda = parseFloat(getComputedStyle(it).paddingRight) || 0;
+    var todos = Array.prototype.slice.call(it.querySelectorAll('.gc-selo'));
+    var pct = it.querySelector('.gc-pct'), dono = pct && pct.parentElement;
+    var r = pct && pct.getBoundingClientRect(), rd = dono && dono.getBoundingClientRect();
+    var ultimo = todos[todos.length - 1].getBoundingClientRect();
+    return {selos: todos.length, linhas: new Set(todos.map(function(x){
+              return Math.round(x.getBoundingClientRect().top); })).size,
+            cabe: ultimo.right <= caixa.right - borda + 0.5,
+            texto: pct ? pct.textContent : '', visivel: !!r && r.width > 0 && r.height > 0,
+            inteiro: !!r && r.left >= rd.left - 0.5 && r.right <= rd.right + 0.5,
+            cor: pct ? getComputedStyle(pct).color : '',
+            cor_do_icone: dono ? getComputedStyle(dono.querySelector('.gi')).color : '',
+            altura: [antes, caixa.height]};
+  }));
+})"""
+
+
+def test_o_selo_da_bateria_mostra_o_numero_da_mesma_fonte_e_sem_leitura_so_o_icone():
+    from hefesto_dualsense4unix.interface import aba08
+
+    eu = {"jogador": 1}
+    for via in ("usb", "bt"):
+        lido = a08.selos_do_cartao({"transport": via, "battery_pct": 65}, eu, {}, None)
+        assert re.search(r'<span class="gc-selo on com-numero"[^>]*data-dica="Bateria: 65%"><svg'
+                         r'.*?</svg><span class="gc-pct">65%</span></span>', lido), lido
+        sem = a08.selos_do_cartao({"transport": via, "battery_pct": None}, eu, {}, None)
+        assert 'gc-pct' not in sem and a08.TRAVESSAO_DA_LINHA not in sem, sem
+        assert 'class="gc-selo" role="img" aria-label="Bateria: sem leitura"' in sem, sem
+    for c in aba08.MESA:
+        if c.get("conectado", True):
+            bat = aba08.DA_CONTROLES[c["pref"]]["bat"]
+            assert f'<span class="gc-pct">{bat}%</span>' in aba08._selos_da_cena(c), \
+                "a cena sai da mesma fonte que o pacote ao vivo"
+
+
+@pytest.mark.parametrize("vista", [VISTA, (950, 809)], ids=["1212", "950"])
+def test_o_numero_da_bateria_cabe_no_cartao_numa_linha_so_com_a_cor_do_icone(vista):
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    pior = a08.selos_do_cartao({"transport": "bt", "battery_pct": 100}, {"jogador": 1}, {}, None,
+                               haptica=True)
+    lido = _no_webkit(PAGINA, vista, [f"({A_BATERIA_NO_CARTAO})({json.dumps(pior)})"])[0]
+    cartoes = json.loads(lido) if isinstance(lido, str) else lido
+    assert cartoes, "a cena tem cartão conectado"
+    for c in cartoes:
+        assert c["selos"] == 6 and c["linhas"] == 1 and c["cabe"], c
+        assert c["texto"] == "100%" and c["visivel"] and c["inteiro"], c
+        assert c["cor"] == c["cor_do_icone"], c
+        assert abs(c["altura"][0] - c["altura"][1]) < 0.5, "o cartão não muda de altura"
+
+
 A_LEGENDA_NA_FILA = r"""(function(){
   var linha = document.querySelector('.radio .pistas .ar-linha[data-legenda="controle"]');
   linha.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}));

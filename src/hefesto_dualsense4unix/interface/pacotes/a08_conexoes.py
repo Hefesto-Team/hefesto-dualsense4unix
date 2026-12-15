@@ -5998,12 +5998,24 @@ def itens_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
     return mic, visto
 
 
-def html_dos_selos(selos: list[tuple[str, bool, str]]) -> str:
+def html_dos_selos(selos: list[tuple[str, bool, str] | tuple[str, bool, str, str]]) -> str:
     return '<span class="gc-selos">' + "".join(
-        f'<span class="gc-selo{" on" if aceso else ""}" role="img" '
-        f'aria-label="{html.escape(dica, quote=True)}" '
-        f'data-dica="{html.escape(dica, quote=True)}">{ICONES_DO_SELO[icone]}</span>'
-        for icone, aceso, dica in selos) + "</span>"
+        f'<span class="gc-selo{" on" if aceso else ""}{" com-numero" if any(numero) else ""}" '
+        f'role="img" aria-label="{html.escape(dica, quote=True)}" '
+        f'data-dica="{html.escape(dica, quote=True)}">{ICONES_DO_SELO[icone]}'
+        f'{_numero_do_selo(numero)}</span>'
+        for icone, aceso, dica, *numero in selos) + "</span>"
+
+
+def _numero_do_selo(numero: list[str]) -> str:
+    return "".join(f'<span class="gc-pct">{html.escape(n)}</span>' for n in numero if n)
+
+
+def selo_da_bateria(bruto: Any) -> tuple[str, bool, str, str]:
+    texto = _texto_da_bateria(bruto)
+    lida = bool(texto) and texto != TRAVESSAO_DA_LINHA
+    return ("bateria", lida, f"Bateria: {texto}" if lida else "Bateria: sem leitura",
+            texto if lida else "")
 
 
 VIAS_COM_SELO = ("USB", "BT")
@@ -6021,15 +6033,14 @@ def fala_da_via(via: str) -> str:
 def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
                     declaracao: Any, modo: str | None = None, haptica: bool | None = None) -> str:
     via = str(c.get("transport") or eu.get("via") or "").upper()
-    bateria = _texto_da_bateria(c.get("battery_pct"))
-    lida = bool(bateria) and bateria != TRAVESSAO_DA_LINHA
     mic, visto = itens_do_cartao(c, eu, st, declaracao, modo)
     fala = c.get("speaker")
     som = (SOM_SEM_LEITURA if not isinstance(fala, dict)
            else SOM_MUDO if fala.get("muted") else SOM_LIGADO)
-    selos = [(via, True, fala_da_via(via))] if via in VIAS_COM_SELO else []
+    selos: list[tuple[str, bool, str] | tuple[str, bool, str, str]] = (
+        [(via, True, fala_da_via(via))] if via in VIAS_COM_SELO else [])
     selos += [
-        ("bateria", lida, f"Bateria: {bateria}" if lida else "Bateria: sem leitura"),
+        selo_da_bateria(c.get("battery_pct")),
         ("Mic", mic.texto == MIC_CHEGA, f"{mic.titulo}: {mic.texto[:1].lower()}{mic.texto[1:]}"),
         ("Som", som == SOM_LIGADO, f"{TITULO_DO_SOM}: {som[:1].lower()}{som[1:]}"),
         *([(TITULO_DA_HAPTICA, haptica, f"{TITULO_DA_HAPTICA}: {'ligada' if haptica else 'desligada'}")]
