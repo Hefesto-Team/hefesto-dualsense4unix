@@ -4840,7 +4840,8 @@ class PyDualSenseController(IController):
                     )
                 if not fields:
                     return True
-            wins = bool(fields) and self._game_wins()
+            wins = bool(fields) and self._game_wins() and not (
+                de_fora and self._autoridade_de_exibicao() == "unknown")
             if de_fora and fields.get("led") is not None:
                 self._dizer_a_luz_de_fora_locked(
                     alvo, fields["led"], "aceita" if wins else "retida"

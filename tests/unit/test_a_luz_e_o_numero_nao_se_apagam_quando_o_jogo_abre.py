@@ -92,7 +92,7 @@ def registro(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     return id_mod.ControllerIdentityRegistry()
 
 
-def _perfil_do_diario(jogadores: tuple[int, ...] = (1,), *, modo_da_luz: str = "personalizado"
+def _perfil_do_diario(jogadores: tuple[int, ...] = (1,), *, modo_da_luz: str | None = "personalizado"
                       ) -> Profile:
     return Profile.model_validate({
         "name": "Jogo do diário",
@@ -533,3 +533,54 @@ def test_o_rgb_do_dsx_so_vale_no_modo_automatico(registro: Any) -> None:
     assert mesa.ctl.a_luz_de_fora_vale(None, COR_DO_JOGO) is False
     mesa.lancar(_perfil_do_diario((1, 2), modo_da_luz=AUTOMATICO))
     assert mesa.ctl.a_luz_de_fora_vale(MACS[2], COR_DO_JOGO) is True
+
+
+def test_sem_modo_escrito_a_cor_de_um_controle_e_o_personalizado_que_a_tela_mostra(
+    registro: Any,
+) -> None:
+    from hefesto_dualsense4unix.interface.pacotes.a04_iluminacao import modo_da_luz_do_perfil
+
+    com_cor = _perfil_do_diario((1, 2), modo_da_luz=None)
+    sem_cor = _perfil_do_diario((), modo_da_luz=None)
+    assert modo_da_luz_do_perfil(com_cor.model_dump(mode="json")) == "personalizado"
+    assert modo_da_luz_do_perfil(sem_cor.model_dump(mode="json")) == AUTOMATICO
+
+    mesa = _Mesa(registro, (1, 2))
+    mesa.lancar(com_cor)
+    mesa.autoridade("game")
+    for n in (1, 2):
+        mesa.ctl.set_game_output_for(MACS[n], led=COR_DO_JOGO)
+        assert mesa.resolvido(n).led == CORES[n], n
+
+    mesa.lancar(sem_cor)
+    for n in (1, 2):
+        mesa.ctl.set_game_output_for(MACS[n], led=COR_DO_JOGO)
+        assert mesa.resolvido(n).led == COR_DO_JOGO, n
+
+
+def test_com_a_autoridade_desconhecida_nada_de_fora_pinta_e_o_jogo_que_abre_reaplica(
+    registro: Any,
+) -> None:
+    import threading
+
+    cor_de_fora = (0, 120, 200)
+    for reinicio in range(3):
+        mesa = _Mesa(registro, JOGADORES, VIA_DA_MESA_MISTURADA)
+        mesa.lancar(_perfil_do_diario(JOGADORES, modo_da_luz=AUTOMATICO))
+        mesa.autoridade("unknown")
+        da_tela = {n: mesa.resolvido(n).led for n in JOGADORES}
+        mesa.ctl._quem_segura_o_pad = lambda: {}
+        mesa.ctl._fio_dos_autores = threading.Thread()
+        for n in JOGADORES:
+            mesa.ctl.set_game_output_for(MACS[n], led=cor_de_fora)
+        mesa.ctl.reassert_resolved_outputs()
+        for n in JOGADORES:
+            assert da_tela[n] not in (None, cor_de_fora), (reinicio, n)
+            assert mesa.resolvido(n).led == da_tela[n], (reinicio, n)
+            assert mesa.nos[n].cores[-1] == da_tela[n], (reinicio, n)
+            assert UNIQS[n] not in mesa.ctl._jogo_provou_a_luz, (reinicio, n)
+
+    mesa.ctl._jogo_por_alvo = {UNIQS[n]: (500, "Jogo.exe") for n in JOGADORES}
+    _a_autoridade_cruza_a_borda(mesa, "game")
+    for n in JOGADORES:
+        assert mesa.resolvido(n).led == cor_de_fora, n
