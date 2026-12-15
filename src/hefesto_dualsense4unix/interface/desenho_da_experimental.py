@@ -1634,11 +1634,12 @@ def lados_do_estado(estado: Mapping[str, Any] | None) -> dict[str, dict[str, flo
         return lados
     for u in ultimas_do_estado(estado):
         chaves = LADOS_DO_CANAL.get(u.canal, ())
-        if not u.valor or not any(k in u.valor for k in chaves):
+        if not chaves:
             continue
+        valor = u.valor if u.valor and any(k in u.valor for k in chaves) else dict.fromkeys(chaves, 1.0)
         forca, dele = forca_da_escrita(u.ha_ms), lados.setdefault(u.canal, dict.fromkeys(chaves, 0.0))
         for k in chaves:
-            dele[k] = max(dele[k], float(u.valor.get(k, 0.0)) * forca)
+            dele[k] = max(dele[k], float(valor.get(k, 0.0)) * forca)
     return lados
 
 
@@ -1761,11 +1762,6 @@ def figura_do_que_sente(canal: str, forca: float,
 def _jogador_do_vivo(c: Any) -> int:
     j = c.get("jogador") if isinstance(c, Mapping) else None
     return j if isinstance(j, int) and not isinstance(j, bool) and j > 0 else 0
-
-
-def forcas_da_luz(estado: Mapping[str, Any] | None) -> tuple[list[int], dict[tuple[str, int], float]]:
-    jogadores, forcas, _valores = luz_do_estado(estado)
-    return jogadores, forcas
 
 
 def luz_do_estado(estado: Mapping[str, Any] | None) -> tuple[

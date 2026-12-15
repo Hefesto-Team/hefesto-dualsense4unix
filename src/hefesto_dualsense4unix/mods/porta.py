@@ -2522,7 +2522,8 @@ class Porta:
             del porcontrole[velho]
             self._efeitos.get(mod_id, {}).pop(velho, None)
             self._valores.get(mod_id, {}).pop(velho, None)
-        porcontrole.setdefault(uniq, {})[canal] = self._relogio()
+        agora, antes = self._relogio(), porcontrole.get(uniq, {}).get(canal)
+        porcontrole.setdefault(uniq, {})[canal] = agora
         nomes = self._efeitos.setdefault(mod_id, {}).setdefault(uniq, {})
         if efeito is None:
             nomes.pop(canal, None)
@@ -2532,7 +2533,8 @@ class Porta:
         if valor is None:
             valores.pop(canal, None)
         else:
-            valores[canal] = {**valores.get(canal, {}), **valor}
+            recente = antes is not None and agora - antes <= ACESO_DO_AO_VIVO_S
+            valores[canal] = {**(valores.get(canal, {}) if recente else {}), **valor}
 
     def _esquecer_as_escritas(self, mod_id: str) -> None:
         self._escritas.pop(mod_id, None)

@@ -587,6 +587,10 @@ def test_cada_peca_mostra_o_lado_e_a_forca_que_a_escrita_levou() -> None:
     sem = estado(*[{"canal": c, "controle": 0, "ha_ms": 0} for c in ("vibracao", "gatilho", "som")])
     for canal in ("vibracao", "gatilho", "som"):
         assert figura(sem, canal) == exp.figura_do_que_sente(canal, 1.0), canal
+    misto = estado({"canal": "vibracao", "controle": 0, "ha_ms": 0,
+                    "valor": {"esquerdo": 0.0, "direito": 0.2}},
+                   {"canal": "vibracao", "controle": 1, "ha_ms": 0})
+    assert raios(figura(misto, "vibracao")) == [44, 44], "a escrita sem o valor conta como antes"
     torto = estado({"canal": "vibracao", "controle": 0, "ha_ms": 0,
                     "valor": {"esquerdo": 7, "direito": "x", "cor": "azul", "mascara": True}})
     assert figura(torto, "vibracao") == exp.figura_do_que_sente("vibracao", 1.0)
