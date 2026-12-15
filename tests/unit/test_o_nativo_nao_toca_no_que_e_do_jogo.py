@@ -179,9 +179,10 @@ def test_fora_do_nativo_o_fluxo_que_abre_e_fecha_mudo_nao_faz_a_ponte_subir_e_ca
     )
 
 
+@pytest.mark.parametrize("nativo", [False, True], ids=["fora-do-nativo", "nativo"])
 @pytest.mark.parametrize("ordem", ORDENS[1:], ids=["P3-P1", "P4-P2-P1", "P2-P4-P1-P3"])
-def test_depois_da_queda_vazia_o_rumble_do_proprio_hefesto_sobe_a_ponte_na_hora(
-    sala: Mesa, ordem: tuple[int, ...]
+def test_o_tocador_do_proprio_hefesto_vivo_sem_sinal_no_no_nao_sobe_a_ponte_e_com_sinal_sobe(
+    sala: Mesa, ordem: tuple[int, ...], nativo: bool
 ) -> None:
     from types import MappingProxyType, SimpleNamespace
 
@@ -192,15 +193,25 @@ def test_depois_da_queda_vazia_o_rumble_do_proprio_hefesto_sobe_a_ponte_na_hora(
     sala.servidor.calar(FORJA)
     _voltas(sala, 1)
     assert sala.sub._pontes == {}
+    sala.sub._daemon = _daemon_real(nativo=nativo)
     alvo = quem[0]
     marca = sala.sub._aparelho_de[alvo]
     sala.sub._tocadores = MappingProxyType({marca: SimpleNamespace(
         vivo=True, dono=alvo, nivel=(0, 0), parar=lambda: None)})
+    for _ in range(3):
+        sala.abrir_a_sala(*quem)
+        _voltas(sala, 1)
+        assert sala.sub._pontes == {}, (
+            "o tocador do próprio Hefesto vivo, sem sinal no nó, subiu a ponte: o laço de sobe e cai"
+        )
+        sala.servidor.calar(FORJA)
+        _voltas(sala, 1)
     sala.abrir_a_sala(*quem)
-    sala.volta()
-    assert sorted(sala.sub._pontes) == [alvo], (
-        "o rumble do próprio Hefesto esperou o ouvido para subir a ponte"
-    )
+    _voltas(sala, 2)
+    sala.fonte(no_do(alvo)).quadro = MOTOR
+    sala.esperar(no_do(alvo), True)
+    _ate_subir(sala, alvo)
+    assert sorted(sala.sub._pontes) == [alvo], "subiu ponte de quem não tem sinal"
 
 
 def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_que_secou(
