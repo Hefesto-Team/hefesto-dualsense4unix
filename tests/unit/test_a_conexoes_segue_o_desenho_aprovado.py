@@ -611,3 +611,52 @@ def test_com_o_letreiro_e_o_adaptador_cheio_so_a_lista_dele_rola_e_o_miolo_cabe(
         f"o miolo não rola: a lista do adaptador aberto encolhe até caber: {lido}"
     assert lido["lista_pede"] > lido["lista_tem"] and lido["primeira_inteira"], lido
     assert 0 < lido["barra"] <= 8, "a barra fina aparece na lista que não cabe"
+
+
+FOLGA_DA_FILA_PX = 2
+
+A_FILA_NA_LARGURA = r"""(function(selos){
+  var itens = Array.prototype.slice.call(document.querySelectorAll('.gc-item'));
+  var antes = itens.map(function(it){ return it.getBoundingClientRect().height; });
+  var teto = document.querySelector('.gc-item:not(.off) .ds-mini').getBoundingClientRect().height;
+  return JSON.stringify(itens.map(function(it, i){
+    it.classList.remove('off');
+    it.querySelector('.gc-nome').innerHTML = selos;
+    var caixa = it.getBoundingClientRect(), estilo = getComputedStyle(it);
+    var borda = caixa.right - parseFloat(estilo.paddingRight) - parseFloat(estilo.borderRightWidth);
+    var todos = Array.prototype.slice.call(it.querySelectorAll('.gc-selo'));
+    var icones = todos.map(function(s){ return s.querySelector('.gi').getBoundingClientRect(); });
+    var pct = it.querySelector('.gc-pct'), rp = pct && pct.getBoundingClientRect();
+    var ib = pct && pct.parentElement.querySelector('.gi').getBoundingClientRect();
+    return {selos: todos.length, num: it.querySelector('.gc-num').getBoundingClientRect().right,
+      primeiro: todos[0].getBoundingClientRect().left, ultimo: todos[todos.length - 1].getBoundingClientRect().right,
+      borda: borda, icone: Math.min.apply(null, icones.map(function(r){ return r.width; })),
+      teto: teto,
+      linhas: new Set(icones.map(function(r){ return Math.round(r.top); })).size,
+      pct: pct ? parseFloat(getComputedStyle(pct).fontSize) : 0,
+      pct_ao_lado: !!rp && rp.left >= ib.right && rp.right <= borda + 0.5,
+      altura: [antes[i], caixa.height]};
+  }));
+})"""
+
+
+@pytest.mark.parametrize("vista", [VISTA, (950, 809)], ids=["1212", "950"])
+@pytest.mark.parametrize("haptica", [True, None], ids=["seis", "cinco"])
+def test_os_icones_do_cartao_ocupam_a_largura_da_linha_sem_mudar_a_altura(vista, haptica):
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    for bateria in (100, None):
+        selos = a08.selos_do_cartao({"transport": "bt", "battery_pct": bateria}, {"jogador": 1}, {}, None,
+                                    haptica=haptica)
+        lido = _no_webkit(PAGINA, vista, [f"({A_FILA_NA_LARGURA})({json.dumps(selos)})"])[0]
+        cartoes = json.loads(lido) if isinstance(lido, str) else lido
+        assert len(cartoes) == 4, "os quatro lugares da mesa"
+        for c in cartoes:
+            assert c["selos"] == (6 if haptica else 5) and c["linhas"] == 1, c
+            assert 0 <= c["primeiro"] - c["num"] <= 6 + FOLGA_DA_FILA_PX, ("a fila nasce ao lado do número", c)
+            assert abs(c["borda"] - c["ultimo"]) <= FOLGA_DA_FILA_PX, ("a fila vai até a borda do cartão", c)
+            assert 15 < c["icone"] <= c["teto"], ("o ícone cresce até a altura do desenho", c)
+            assert abs(c["altura"][0] - c["altura"][1]) < 0.5, ("o cartão não muda de altura", c)
+            if bateria:
+                assert c["pct_ao_lado"] and abs(c["pct"] / c["icone"] - 2 / 3) < 0.05, \
+                    ("o número da bateria cresce com o ícone, ao lado dele", c)
