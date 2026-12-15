@@ -194,6 +194,13 @@ def test_todo_apoio_dos_testes_tem_chamador():
     assert _roteiro("troca_de_area").sobras(RAIZ) == []
 
 
+def test_nenhum_arquivo_dos_testes_define_o_mesmo_nome_duas_vezes():
+    repetidos = _roteiro("troca_de_area").repetidos
+    dobrados = {a.relative_to(RAIZ).as_posix(): repetidos(a.read_text(encoding="utf-8"))
+                for a in MAPA.arquivos_dos_testes(RAIZ) if a.suffix == ".py" and a.is_file()}
+    assert not {a: r for a, r in dobrados.items() if r}, "o segundo nome esconde o primeiro de quem o importa"
+
+
 LINHAS_DO_MAPA = 565
 APOIOS_NO_MAXIMO = 125
 
