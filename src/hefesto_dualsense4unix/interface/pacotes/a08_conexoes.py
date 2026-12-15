@@ -5999,7 +5999,8 @@ def itens_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
 
 
 def html_dos_selos(selos: list[tuple[str, bool, str] | tuple[str, bool, str, str]]) -> str:
-    return '<span class="gc-selos">' + "".join(
+    vagas = f"--n:{len(selos)};--p:{int(any(any(numero) for _i, _a, _d, *numero in selos))}"
+    return f'<span class="gc-selos" style="{vagas}">' + "".join(
         f'<span class="gc-selo{" on" if aceso else ""}{" com-numero" if any(numero) else ""}" '
         f'role="img" aria-label="{html.escape(dica, quote=True)}" '
         f'data-dica="{html.escape(dica, quote=True)}">{ICONES_DO_SELO[icone]}'

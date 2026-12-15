@@ -35,7 +35,7 @@
 "tests/unit/test_a_conexao_que_fecha_so_solta_a_extensao_quando_e_a_ultima.py","extensoes",148,2,"extensoes",4,"haptica-e-vibracao",3,"imports"
 "tests/unit/test_a_conexoes_nao_redesenha_sem_parar.py","aba08-conexoes",32,3,"aba08-conexoes",1,"janela-e-bandeja",1,"nome"
 "tests/unit/test_a_conexoes_o_que_a_lista_achou.py","aba08-conexoes",880,38,"radio",5,"janela-e-bandeja",3,"nome"
-"tests/unit/test_a_conexoes_segue_o_desenho_aprovado.py","aba08-conexoes",613,27,"aba08-conexoes",3,"janela-e-bandeja",2,"nome"
+"tests/unit/test_a_conexoes_segue_o_desenho_aprovado.py","aba08-conexoes",662,28,"aba08-conexoes",3,"janela-e-bandeja",2,"nome"
 "tests/unit/test_a_conta_que_sai_da_frente_solta_os_nos_virtuais.py","laco-do-servico",414,12,"laco-do-servico",2,"mouse-e-teclado",2,"mao"
 "tests/unit/test_a_cor_do_plastico_entra_pela_porta_do_broker.py","broker",257,7,"broker",3,"gatilho-e-luz",3,"mao"
 "tests/unit/test_a_cor_escolhida_vai_ao_disco_e_o_trilho_nao_reescala.py","gatilho-e-luz",186,9,"gatilho-e-luz",2,"perfis",2,"mao"

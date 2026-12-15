@@ -379,18 +379,17 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc .gi{flex:none;width:15px;height:15px;color:var(--texto-suave)}
   .gc .gi.emo{width:auto;height:auto;font-size:14px;line-height:1;
     font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
-  .gc-selos{display:inline-flex;align-items:center;gap:0;min-height:24px;max-width:100%;
-            margin-left:-4px}
-  .gc-selo{display:inline-flex;align-items:center;justify-content:center;
-           width:24px;min-width:17px;min-height:24px;opacity:.3}
-  .gc-selo .gi{width:15px;height:15px;color:var(--fg)}
+  .gc-selos{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:24px;
+            --i:clamp(15px,calc(100cqw / (var(--n) * 1.3 - .3 + var(--p) * 1.9)),52px)}
+  .gc-selo{display:inline-flex;align-items:center;justify-content:center;flex:none;
+           min-height:24px;opacity:.3}
+  .gc-selo .gi{width:var(--i);height:var(--i);color:var(--fg)}
   .gc-selo.on{opacity:1}
   .gc-selo.on .gi{color:var(--cyan)}
-  .gc-selo.com-numero{flex:none;width:auto;min-width:24px}
-  .gc-selo .gc-pct{margin-left:2px;font-size:10px;line-height:1;font-variant-numeric:tabular-nums;
-                   color:var(--fg)}
+  .gc-selo .gc-pct{margin-left:calc(var(--i) * 2 / 15);font-size:calc(var(--i) * 2 / 3);line-height:1;
+                   font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--fg)}
   .gc-selo.on .gc-pct{color:var(--cyan)}
-  .gc-nome:has(> .gc-selos){flex:1 1 0}
+  .gc-nome:has(> .gc-selos){flex:1 1 0;container-type:inline-size}
   .gc-nome .pt{display:none}
   .gc-pe{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;
          padding-top:6px}
