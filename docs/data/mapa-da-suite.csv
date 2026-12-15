@@ -55,7 +55,7 @@
 "tests/unit/test_a_fila_do_gadget_tem_teto_de_idade.py","cabo-e-portas",339,7,"cabo-e-portas",2,"ipc-e-linha-de-comando",1,"imports"
 "tests/unit/test_a_fonte_do_som_chega_ao_daemon.py","som-saida",199,14,"som-saida",4,"laco-do-servico",2,"imports"
 "tests/unit/test_a_funcao_do_teclado_ganha_o_sempre.py","mouse-e-teclado",218,9,"mouse-e-teclado",3,"entrada-do-controle",2,"imports"
-"tests/unit/test_a_haptica_e_por_aparelho.py","haptica-e-vibracao",396,12,"haptica-e-vibracao",5,"som-saida",4,"imports"
+"tests/unit/test_a_haptica_e_por_aparelho.py","haptica-e-vibracao",430,13,"haptica-e-vibracao",5,"som-saida",4,"imports"
 "tests/unit/test_a_instalacao_por_pacote_sabe_que_ha_versao_nova.py","install-e-sistema",190,7,"install-e-sistema",2,"janela-e-bandeja",2,"mao"
 "tests/unit/test_a_janela_ativa_do_cosmic.py","jogo-em-cena",427,15,"jogo-em-cena",5,"janela-e-bandeja",2,"imports"
 "tests/unit/test_a_janela_da_extensao_age_e_gere_os_aparelhos.py","extensoes",537,18,"extensoes",7,"janela-e-bandeja",5,"imports"
