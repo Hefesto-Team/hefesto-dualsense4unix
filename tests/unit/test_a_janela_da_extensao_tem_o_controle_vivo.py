@@ -117,7 +117,15 @@ def test_cada_escrita_leva_o_valor_que_foi_ao_controle(curto) -> None:
                     ("leds.set", {"uniq": P2, "mascara": 0b11000})):
                 ok = await asyncio.to_thread(ext.pedir, metodo, params)
                 assert "result" in ok, (metodo, ok)
-            return porta.ao_vivo_de("exemplo")["escritas"]
+            escritas = porta.ao_vivo_de("exemplo")["escritas"]
+            relogio.t += 3
+            ok = await asyncio.to_thread(ext.pedir, "gatilho.set", {
+                "uniq": P1, "lado": "direito", "modo": "Rigid", "params": [0, 40]})
+            assert "result" in ok, ok
+            depois = [e for e in porta.ao_vivo_de("exemplo")["escritas"] if e["canal"] == "gatilho"]
+            assert [set(e["valor"]) for e in depois] == [{"r2"}], \
+                "o L2 escrito há mais que o aceso não volta junto com o R2"
+            return escritas
         finally:
             ext.fechar()
             await porta.parar()
