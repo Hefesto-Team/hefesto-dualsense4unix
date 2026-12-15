@@ -30,6 +30,12 @@ def test_o_teto_acompanha_a_queda():
     assert len(_arquivos_com_systemctl()) == TETO, "baixe o TETO para o número medido"
 
 
+def test_as_acoes_e_o_doctor_so_chamam_pela_porta():
+    for modulo in (daemon_actions, cmd_doctor):
+        texto = Path(modulo.__file__).read_text(encoding="utf-8")
+        assert '"systemctl"' not in texto, modulo.__name__
+
+
 @pytest.fixture
 def pedidos(monkeypatch):
     vistos: list[tuple[list[str], dict]] = []
