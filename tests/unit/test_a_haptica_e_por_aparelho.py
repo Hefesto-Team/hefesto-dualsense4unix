@@ -777,3 +777,87 @@ def test_o_cabo_que_troca_de_porta_com_o_mesmo_hidraw_ancora_na_porta_nova(
     assert ancora is not None and ancora.declarado == "/devices/pci0000:00/usb3/3-5/3-5:1.3", (
         "o cabo religado noutra porta com o mesmo hidraw segue ancorado na porta que já não existe"
     )
+
+
+def _o_que_o_servidor_ouviu(mesa: _Mesa, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    ouvidos: list[list[str]] = []
+    original = type(mesa.servidor).__call__
+
+    def _ouvir(servidor: Any, argv: list[str]) -> str | None:
+        ouvidos.append(list(argv))
+        return original(servidor, argv)
+
+    monkeypatch.setattr(type(mesa.servidor), "__call__", _ouvir)
+    return ouvidos
+
+
+def _quando(ouvidos: list[list[str]], *prefixo: str) -> list[int]:
+    return [i for i, a in enumerate(ouvidos) if tuple(a[: len(prefixo)]) == prefixo]
+
+
+def test_a_troca_na_tela_com_jogo_aberto_renasce_so_os_trocados_e_o_jogo_segue_o_numero(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    presentes = [_P1, _P2, _P3, _P4]
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    no_do_p1, no_do_p2 = eh.nome_do_endpoint(_P1), eh.nome_do_endpoint(_P2)
+    mesa.servidor.jogo_em.update({no_do_p1, eh.nome_do_endpoint(_P3)})
+    fluxo_do_jogo = f"9{mesa.servidor.indice(no_do_p1)}"
+    modulo_do_p1 = mesa.sub._endpoints[eh.marca_do_aparelho(_P1)].module_id
+    ouvidos = _o_que_o_servidor_ouviu(mesa, monkeypatch)
+
+    mesa.assentos.update({_P1: 2, _P2: 1})
+    mesa.sub.a_tela_trocou([_P1, _P2])
+    caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+
+    assert not caidos, caidos
+    assert nasceram == {eh.marca_do_aparelho(_P1), eh.marca_do_aparelho(_P2)}, nasceram
+    calou = _quando(ouvidos, "pactl", "set-sink-volume", no_do_p1, "0%")
+    mudo = _quando(ouvidos, "pactl", "set-sink-input-mute", fluxo_do_jogo, "1")
+    caiu = _quando(ouvidos, "pactl", "unload-module", str(modulo_do_p1))
+    foi = _quando(ouvidos, "pactl", "move-sink-input", fluxo_do_jogo, no_do_p2)
+    voltou_o_som = _quando(ouvidos, "pactl", "set-sink-input-mute", fluxo_do_jogo, "0")
+    assert calou and mudo and caiu, "o nó caiu sem calar antes: daria estalo"
+    assert max(calou) < min(caiu) and max(mudo) < min(caiu), ouvidos
+    assert foi and voltou_o_som and min(foi) < min(voltou_o_som), (
+        "a vibração do jogo não seguiu o número 1 até o controle que a tela diz")
+    tocados = {a[2] for a in ouvidos if a[:2] == ["pactl", "set-sink-volume"]}
+    assert tocados <= {no_do_p1, no_do_p2}, f"mexeu no volume de quem não trocou: {tocados}"
+
+
+def test_sem_o_gesto_da_tela_o_jogo_aberto_segura_o_no_de_todos(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    presentes = [_P1, _P2, _P3, _P4]
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    mesa.servidor.jogo_em.update(eh.nome_do_endpoint(u) for u in presentes)
+    ouvidos = _o_que_o_servidor_ouviu(mesa, monkeypatch)
+
+    mesa.assentos.update({_P1: 2, _P2: 1})
+    caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+
+    assert not caidos and not nasceram, (caidos, nasceram)
+    assert not _quando(ouvidos, "pactl", "move-sink-input"), ouvidos
+    assert not _quando(ouvidos, "pactl", "set-sink-input-mute"), ouvidos
+
+
+def test_a_troca_vencida_nao_renasce_com_o_jogo_aberto(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import alto_falante as sub_af
+
+    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    presentes = [_P1, _P2, _P3, _P4]
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    mesa.servidor.jogo_em.update(eh.nome_do_endpoint(u) for u in presentes)
+    agora = [1000.0]
+    mesa.sub._relogio = lambda: agora[0]
+    mesa.sub.a_tela_trocou([_P1, _P2])
+    agora[0] += sub_af.PRAZO_DA_TROCA_PELA_TELA_S + 1
+
+    mesa.assentos.update({_P1: 2, _P2: 1})
+    caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+
+    assert not caidos and not nasceram, (caidos, nasceram)

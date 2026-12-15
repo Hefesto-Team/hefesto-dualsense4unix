@@ -604,17 +604,7 @@ def apply_game_player_leds(
 ) -> None:
     if target_uniq is not None:
         _o_numero_do_jogo(daemon, bits, target_uniq)
-    if not any(bits):
-        logger.debug("game_player_leds_sem_numero_descartado", target=target_uniq)
-        return
-    fn: Any = getattr(daemon.controller, "set_game_output_for", None)
-    if target_uniq is None or not callable(fn):
-        logger.debug("game_player_leds_sem_alvo_descartado", target=target_uniq)
-        return
-    try:
-        fn(target_uniq, player_leds=bits)
-    except Exception as exc:
-        logger.warning("game_player_leds_failed", err=str(exc), target=target_uniq)
+    logger.debug("game_player_leds_a_tela_manda", target=target_uniq)
 
 
 def end_game_output_session(daemon: DaemonProtocol, *, target_uniq: str | None = None) -> None:

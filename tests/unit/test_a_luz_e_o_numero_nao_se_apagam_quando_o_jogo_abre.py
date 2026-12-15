@@ -192,19 +192,21 @@ def test_o_zero_com_o_hefesto_na_autoridade_nao_fica_retido(registro: Any) -> No
     assert _o_que_o_controle_mostra(mesa) == (CORES[1], player_led_pattern(1))
 
 
-def test_o_numero_que_o_jogo_escreve_vale_e_o_zero_depois_nao_o_apaga(registro: Any) -> None:
+def test_o_numero_que_o_jogo_escreve_nao_vence_o_da_tela_e_o_zero_depois_nao_o_apaga(
+    registro: Any,
+) -> None:
     mesa = _Mesa(registro)
     mesa.lancar(_perfil_do_diario())
     mesa.autoridade("game")
     marca = len(mesa.nos[1].numeros)
 
     mesa.o_jogo_acende(player_led_pattern(2))
-    assert mesa.resolvido().player_leds == player_led_pattern(2)
+    assert mesa.resolvido().player_leds == player_led_pattern(1), "o jogo venceu o número da tela"
     mesa.o_jogo_acende(NENHUMA)
     mesa.ctl.reassert_resolved_outputs()
 
-    assert mesa.resolvido().player_leds == player_led_pattern(2)
-    assert mesa.nos[1].numeros[-1] == player_led_pattern(2)
+    assert mesa.resolvido().player_leds == player_led_pattern(1)
+    assert mesa.nos[1].numeros[-1] == player_led_pattern(1)
     assert NENHUMA not in mesa.nos[1].numeros[marca:]
 
 

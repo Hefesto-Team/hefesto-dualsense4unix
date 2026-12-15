@@ -573,3 +573,146 @@ def test_quem_volta_depois_do_prazo_nao_repete_carta_antes_do_tique(
     assert sorted(antes.values()) == [1, 2, 3, 4], f"carta repetida antes do tique: {antes}"
     mesa.tique()
     assert mesa.cartas(leitura) == antes, "a carta andou no tique"
+
+
+class _SomQueOuve:
+    def __init__(self) -> None:
+        self.trocados: list[tuple[str, ...]] = []
+
+    def a_tela_trocou(self, chaves: tuple[str, ...]) -> None:
+        self.trocados.append(tuple(chaves))
+
+
+def _o_que_cada_um_diz(mesa: Mesa) -> dict[str, tuple[int | None, int | None, int | None]]:
+    from hefesto_dualsense4unix.daemon.subsystems.base import numero_do_assento_na_mesa
+
+    daemon = SimpleNamespace(identity_registry=mesa.reg)
+    conectados = [e for e in mesa.backend.describe_controllers() if e.get("connected")]
+    tela = mesa.cartas("estado")
+    luz = {
+        u: next((n for n in range(1, 8) if player_led_pattern(n) == bits), None)
+        for u, (bits, _cor) in mesa.aparelho().items()
+    }
+    return {
+        str(e["uniq"]): (
+            tela.get(str(e["uniq"])),
+            luz.get(str(e["uniq"])),
+            numero_do_assento_na_mesa(conectados, str(e["uniq"]), daemon=daemon),
+        )
+        for e in conectados
+    }
+
+
+def _uma_voz_so(mesa: Mesa, passo: str) -> None:
+    vozes = _o_que_cada_um_diz(mesa)
+    for uniq, (tela, luz, vez) in vozes.items():
+        assert tela == luz == vez, f"{passo}: {uniq} tela={tela} luz={luz} nós={vez}"
+    numeros = [tela for tela, _luz, _vez in vozes.values()]
+    assert len(set(numeros)) == len(numeros), f"{passo}: número repetido {vozes}"
+
+
+MODOS_DA_LUZ = ("automatico", "personalizado", "perfil-do-jogo", "o-jogo-escreve")
+
+
+def _no_modo(mesa: Mesa, modo: str) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import gamepad
+
+    from hefesto_dualsense4unix.core.controller import OutputSpec
+
+    if modo == "personalizado":
+        mesa.reg.configure(enabled=False)
+    if modo == "perfil-do-jogo":
+        mesa.backend.apply_output_defaults(OutputSpec(player_leds=player_led_pattern(4)))
+    if modo == "o-jogo-escreve":
+        daemon = SimpleNamespace(
+            controller=mesa.backend, identity_registry=mesa.reg, display_authority="game")
+        for uniq in UNIQS:
+            gamepad.apply_game_player_leds(daemon, player_led_pattern(4), target_uniq=uniq)  # type: ignore[arg-type]
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("modo", MODOS_DA_LUZ)
+@pytest.mark.parametrize(
+    "transportes",
+    [("USB", "USB", "BT", "BT"), ("BT", "USB", "BT", "USB"), ("USB",) * 4, ("BT",) * 4],
+    ids=["cabo-cabo-radio-radio", "misturada", "so-cabo", "so-radio"],
+)
+@pytest.mark.parametrize("primeiro", range(4))
+def test_a_tela_a_luz_e_a_ordem_dos_nos_dizem_o_mesmo_numero(
+    transportes: tuple[str, ...], primeiro: int, modo: str
+) -> None:
+    mesa = Mesa(transportes)
+    _no_modo(mesa, modo)
+    segundo = (primeiro + 2) % 4
+    _uma_voz_so(mesa, "mesa cheia")
+    mesa.sai(primeiro)
+    _uma_voz_so(mesa, "saiu um")
+    mesa.relogio.passar_o_prazo()
+    mesa.tique()
+    _uma_voz_so(mesa, "o prazo passou antes da cor")
+    mesa.reg.liberar_as_lampadas()
+    _uma_voz_so(mesa, "a cor chegou")
+    mesa.volta(primeiro)
+    mesa.reg.liberar_as_lampadas()
+    _uma_voz_so(mesa, "voltou e a cor chegou")
+    mesa.sai(segundo)
+    _uma_voz_so(mesa, "outro saiu")
+    mesa.relogio.passar_o_prazo()
+    mesa.tique()
+    mesa.reg.liberar_as_lampadas()
+    _uma_voz_so(mesa, "a mesa assentou")
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("alvo, numero", [(3, 1), (1, 4), (2, 1)])
+def test_a_troca_na_tela_vale_na_hora_e_so_para_os_trocados(alvo: int, numero: int) -> None:
+    mesa = Mesa()
+    mesa.sai(0)
+    mesa.relogio.passar_o_prazo()
+    mesa.tique()
+    mesa.volta(0)
+    antes = _o_que_cada_um_diz(mesa)
+    som = _SomQueOuve()
+    from hefesto_dualsense4unix.daemon.subsystems.base import a_troca_da_tela_vale_na_hora
+
+    daemon = SimpleNamespace(identity_registry=mesa.reg, _alto_falante_subsystem=som)
+    mudou = IpcHandlersMixin._set_number_locked(mesa.reg, None, UNIQS[alvo], numero)
+    a_troca_da_tela_vale_na_hora(daemon, mesa.reg, mudou)
+
+    depois = _o_que_cada_um_diz(mesa)
+    _uma_voz_so(mesa, "logo depois da troca")
+    assert depois[UNIQS[alvo]][0] == numero, (antes, depois)
+    trocados = {u for u in depois if depois[u] != antes[u]}
+    assert len(trocados) == 2 and UNIQS[alvo] in trocados, (antes, depois)
+    assert som.trocados and {
+        "".join(c for c in k.lower() if c in "0123456789abcdef") for k in som.trocados[-1]
+    } == trocados
+
+
+@pytest.mark.usefixtures("config_isolado")
+def test_saida_e_volta_de_outro_nao_contam_como_troca_na_tela() -> None:
+    mesa = Mesa()
+    som = _SomQueOuve()
+    mesa.sai(1)
+    mesa.relogio.passar_o_prazo()
+    mesa.tique()
+    mesa.reg.liberar_as_lampadas()
+    mesa.volta(1)
+    assert som.trocados == []
+
+
+DICA_DO_JOGADOR = (
+    "Dá o número do jogador a este controle, o das cinco luzinhas. "
+    "Dar um número que já é de outro faz os dois trocarem"
+)
+
+
+def test_a_dica_do_jogador_nao_diz_que_o_jogo_manda_no_numero() -> None:
+    import hefesto_dualsense4unix.interface as interface
+
+    raiz = Path(interface.__file__).parent
+    fontes = [raiz / "aba04.py", *(p for p in [raiz / "paginas" / "04-iluminacao.html"] if p.exists())]
+    for fonte in fontes:
+        texto = fonte.read_text(encoding="utf-8")
+        assert f'data-dica="{DICA_DO_JOGADOR}"' in texto, fonte
+        assert "jogo acender" not in texto, f"{fonte}: a tela voltou a dizer que o jogo manda no número"
