@@ -5,6 +5,7 @@ import argparse
 import ast
 import csv
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -35,10 +36,20 @@ def antigos_da_area(raiz: Path, area: str) -> list[str]:
         )
 
 
+def _mapa():
+    caminho = Path(__file__).resolve().with_name("mapa_da_suite.py")
+    molde = importlib.util.spec_from_file_location("mapa_da_suite", caminho)
+    modulo = importlib.util.module_from_spec(molde)
+    molde.loader.exec_module(modulo)
+    return modulo
+
+
 def sobras(raiz: Path) -> list[str]:
     pasta = raiz / "tests" / "unit"
+    do_git = _mapa().arquivos_dos_testes(raiz)
+    da_pasta = [a for a in do_git if a.parent == pasta]
     citados: set[str] = set()
-    for arquivo in [*pasta.glob("*.py"), raiz / "tests" / "conftest.py"]:
+    for arquivo in [*da_pasta, *(a for a in do_git if a == raiz / "tests" / "conftest.py")]:
         try:
             arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
         except SyntaxError:
@@ -52,7 +63,7 @@ def sobras(raiz: Path) -> list[str]:
             elif isinstance(no, ast.Constant) and isinstance(no.value, str):
                 citados.update(re.findall(r"[a-z0-9_]+", no.value) if len(no.value) < 200 else ())
     return sorted(
-        a.relative_to(raiz).as_posix() for a in pasta.glob("*.py")
+        a.relative_to(raiz).as_posix() for a in da_pasta
         if not a.name.startswith("test_") and a.name != "__init__.py" and a.stem not in citados
     )
 
