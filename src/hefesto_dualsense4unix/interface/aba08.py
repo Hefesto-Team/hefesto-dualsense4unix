@@ -390,6 +390,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-selo .gc-pct{margin-left:2px;font-size:10px;line-height:1;font-variant-numeric:tabular-nums;
                    color:var(--fg)}
   .gc-selo.on .gc-pct{color:var(--cyan)}
+  .gc-nome:has(> .gc-selos){flex:1 1 0}
   .gc-nome .pt{display:none}
   .gc-pe{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;
          padding-top:6px}
