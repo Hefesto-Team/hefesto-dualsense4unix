@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -106,3 +107,53 @@ def test_o_catalogo_da_vitrine_sai_sem_ir_ao_backup(tmp_path: Path) -> None:
     guardados = sorted(str(p.relative_to(backup_dir)) for p in backup_dir.rglob("*") if p.is_file())
     assert guardados == [".local_state_hefesto-dualsense4unix/sem-dono.json"]
     assert not (estado / "vitrine").exists()
+
+
+DEPOIS_DO_DIARIO_DO_KERNEL = 'rm -f "${_kw}"\n        fi\n    done\nfi\n'
+FIM_DO_QUE_O_INSTALL_ESCREVEU = 'rmdir "${ESTADO_DO_RADIO}" 2>/dev/null || true\n'
+O_QUE_O_INSTALL_ESCREVE = ("install-pulou-root", "install-tempo-por-passo.tsv", "install-pip.log",
+                           "install-escolhas")
+
+
+def _desinstalar_o_estado(lar: Path, estado_do_xdg: Path) -> None:
+    texto = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
+    inicio = texto.index(DEPOIS_DO_DIARIO_DO_KERNEL) + len(DEPOIS_DO_DIARIO_DO_KERNEL)
+    bloco = texto[inicio:texto.index(FIM_DO_QUE_O_INSTALL_ESCREVEU, inicio)
+                  + len(FIM_DO_QUE_O_INSTALL_ESCREVEU)]
+    preludio = (f'ESTADO_DO_RADIO="{estado_do_xdg}"\n'
+                f'ESTADOS_DO_HEFESTO=("{estado_do_xdg}" "{lar}/.local/state/hefesto-dualsense4unix")\n')
+    subprocess.run(["bash", "-c", preludio + bloco], check=True, timeout=60,
+                   env={"HOME": str(lar), "PATH": os.environ["PATH"]})
+
+
+def test_o_estado_que_o_install_escreveu_sai_e_a_pasta_vazia_junto(tmp_path: Path) -> None:
+    lar = tmp_path / "lar"
+    estados = (tmp_path / "estado-do-xdg" / "hefesto-dualsense4unix",
+               lar / ".local" / "state" / "hefesto-dualsense4unix")
+    for estado in estados:
+        estado.mkdir(parents=True)
+        for nome in O_QUE_O_INSTALL_ESCREVE:
+            (estado / nome).write_text("x\n", encoding="utf-8")
+    _desinstalar_o_estado(lar, estados[0])
+    assert [e for e in estados if e.exists()] == []
+
+
+def test_o_dado_de_quem_usa_fica_na_pasta_de_estado(tmp_path: Path) -> None:
+    lar = tmp_path / "lar"
+    estado = lar / ".local" / "state" / "hefesto-dualsense4unix"
+    estado.mkdir(parents=True)
+    (estado / "install-tempo-por-passo.tsv").write_text("3\t[1/11] x\n", encoding="utf-8")
+    (estado / "memoria_dos_jogos.json").write_text("{}", encoding="utf-8")
+    _desinstalar_o_estado(lar, estado)
+    assert sorted(p.name for p in estado.iterdir()) == ["memoria_dos_jogos.json"]
+
+
+def test_todo_arquivo_que_o_install_escreve_no_estado_tem_quem_o_tire() -> None:
+    install = (RAIZ / "install.sh").read_text(encoding="utf-8")
+    uninstall = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
+    nomes = set(re.findall(
+        r"(?:state\}?/hefesto-dualsense4unix|_ESTADO_DO_INSTALL\})/([A-Za-z0-9._-]+)", install))
+    assert {"install-pulou-root", "install-tempo-por-passo.tsv"} <= nomes
+    sem_dono = sorted(n for n in nomes if not n.startswith("install-") and n not in uninstall)
+    assert sem_dono == []
+    assert 'rm -f "${_estado}"/install-*' in uninstall
