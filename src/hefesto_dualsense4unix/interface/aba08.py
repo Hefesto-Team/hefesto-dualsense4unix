@@ -382,10 +382,14 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-selos{display:inline-flex;align-items:center;gap:0;min-height:24px;max-width:100%;
             margin-left:-4px}
   .gc-selo{display:inline-flex;align-items:center;justify-content:center;
-           min-width:24px;min-height:24px;opacity:.3}
+           width:24px;min-width:17px;min-height:24px;opacity:.3}
   .gc-selo .gi{width:15px;height:15px;color:var(--fg)}
   .gc-selo.on{opacity:1}
   .gc-selo.on .gi{color:var(--cyan)}
+  .gc-selo.com-numero{flex:none;width:auto;min-width:24px}
+  .gc-selo .gc-pct{margin-left:2px;font-size:10px;line-height:1;font-variant-numeric:tabular-nums;
+                   color:var(--fg)}
+  .gc-selo.on .gc-pct{color:var(--cyan)}
   .gc-nome .pt{display:none}
   .gc-pe{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;
          padding-top:6px}
@@ -693,7 +697,7 @@ DICAS_DA_CENA = _dicas_da_cena()
 def _selos_da_cena(c):
     return _pacote08.html_dos_selos([
         (c["via"], True, _pacote08.fala_da_via(c["via"])),
-        ("bateria", True, f'Bateria: {DA_CONTROLES[c["pref"]]["bat"]}'),
+        _pacote08.selo_da_bateria(DA_CONTROLES[c["pref"]]["bat"]),
         ("Mic", c["pref"] == "p1", "Microfone: " + ("chega ao computador" if c["pref"] == "p1"
                                                     else "desligado por escolha")),
         ("Som", True, f"{_pacote08.TITULO_DO_SOM}: ligado"),
