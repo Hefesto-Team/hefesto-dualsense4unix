@@ -496,6 +496,8 @@ def _resposta(lida: desenho.Leitura | None,
     cartoes = desenho.cartoes(lida)
     if state:
         _MEXIDA.modo = _o_modo_do_servico(state)
+        if exp.ID_DO_VIBRA_COM in _MEXIDA.html_mod:
+            _MEXIDA.vibra_com = _vibra_com_da_mesa(state)
     return _com_as_extensoes({"mesa": {}, "blocos": {}}, cartoes,
                              lida.viraram_extensao if lida is not None else (),
                              desenho.os_outros(lida, cartoes))
@@ -907,6 +909,8 @@ class _Mexida:
     mao: str = ""
     vista: tuple[str, str] = ("", "")
     botao: tuple[str, ...] = ()
+    vibra_com: tuple[str, ...] = ()
+    apagadas: frozenset[str] = frozenset()
 
     def limpar(self) -> None:
         self.menu = self.permissoes = self.remover = self.conf = self.imp = self.mod = ""
@@ -941,6 +945,8 @@ class _Mexida:
         self.atalho = ()
         self.vista = ("", "")
         self.botao = ()
+        self.vibra_com = ()
+        self.apagadas = frozenset()
 
 
 _MEXIDA = _Mexida()
@@ -998,7 +1004,7 @@ def _trilhas_da_janela(estado: dict[str, Any] | None) -> dict[str, list[float]]:
     if (estado or {}).get("ligado") is True:
         for u in exp.ultimas_do_estado(estado):
             if u.ha_ms < janela_ms:
-                v = 1.0 - 0.6 * u.ha_ms / janela_ms
+                v = exp.forca_da_escrita(u.ha_ms, janela_ms)
                 mais_perto[u.canal] = max(v, mais_perto.get(u.canal, 0.0))
     for canal in exp.PALAVRA_DO_CANAL:
         pontos = _MEXIDA.trilhas.setdefault(canal, [])
@@ -1016,7 +1022,47 @@ def _blocos_dos_sentidos(manifesto: Any, estado: dict[str, Any] | None) -> dict[
     for o in manifesto.opcoes:
         if o.tipo == "ligado" and o.canal:
             blocos[f"#mod-trilha-{o.id}"] = exp.trilha_html(trilhas.get(o.canal, ()))
+    figuras = exp.figuras_do_painel(manifesto.opcoes,
+                                    [a.cartao for a in getattr(manifesto, "acoes", ()) if a.cartao])
+    if figuras:
+        forcas = exp.forcas_do_estado(estado)
+        leituras = exp.leituras_do_estado(estado)
+        for ident, lado in figuras.items():
+            canal = next(o.canal for o in manifesto.opcoes if o.id == ident)
+            ligada = ident not in _MEXIDA.apagadas
+            blocos[f"#mod-figura-{ident}"] = (
+                exp.figura_do_que_sente(canal, forcas.get(canal, 0.0) if ligada else 0.0)
+                if lado == exp.SENTE
+                else exp.figura_do_que_escuta(canal, leituras.get(ident) if ligada else None))
+        blocos["#mod-vibra-com"] = exp.vibra_com_html(_MEXIDA.mod, _MEXIDA.vibra_com)
     return blocos
+
+
+def _uniqs_da_mesa(state: dict[str, Any] | None) -> list[str]:
+    return list(dict.fromkeys(
+        str(c.get("uniq") or "").strip() for c in (state or {}).get("controllers") or ()
+        if isinstance(c, dict) and str(c.get("uniq") or "").strip()))
+
+
+def _vibra_com_da_mesa(state: dict[str, Any] | None) -> tuple[str, ...]:
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+    from hefesto_dualsense4unix.profiles.formas_de_haptica import (
+        VIBRA_COM_TUDO,
+        vibra_com_valido,
+    )
+
+    uniqs = _uniqs_da_mesa(state)
+    if not uniqs:
+        return ()
+    dos_controles = perfil.ativo_que_vale(perfil.nome_do_ativo(state)).get("controllers")
+    dos_controles = dos_controles if isinstance(dos_controles, dict) else {}
+    valores = []
+    for uniq in uniqs:
+        dele = dos_controles.get(norm_mac(uniq) or "") or dos_controles.get(uniq) or {}
+        seu = dele.get("rumble") if isinstance(dele, dict) else None
+        valores.append(vibra_com_valido(seu.get("vibra_com") if isinstance(seu, dict) else None)
+                       or VIBRA_COM_TUDO)
+    return tuple(dict.fromkeys(valores))
 
 
 TTL_DO_AGORA_S = 0.5
@@ -1513,6 +1559,7 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         if (x.id in aparecem or retrato is not None) and x.id != manifesto.chave
         and (x.tipo != "memoria" or jogo)]
     chave = bool(guardados[manifesto.chave]) if manifesto.chave else None
+    _MEXIDA.apagadas = frozenset(o.id for o in linhas if o.tipo == "ligado" and not o.valor)
     _MEXIDA.mao = _mao_da_janela(manifesto, valores)
     _MEXIDA.desligada = chave is False
     _MEXIDA.mod = mod_id
@@ -1533,7 +1580,7 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         vivo=_vivo_da_janela(manifesto, estado), abas=tuple(manifesto.abas),
         vereditos=_MEXIDA.vereditos, ultimas=_ultimas_da_janela(estado),
         espera_o_sim=_o_que_a_atualizacao_espera(item), para=para,
-        **_pecas_da_janela(manifesto, mod_id))
+        vibra_com=_MEXIDA.vibra_com, **_pecas_da_janela(manifesto, mod_id))
 
 
 def _donos_do_conjunto(manifesto: Any, escolha_id: str) -> list[Any]:
@@ -1727,6 +1774,33 @@ def opcao_por_jogo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] |
         raise RuntimeError("Esse jogo não tem perfil. Nada foi alterado.")
     _MEXIDA.jogo = jogo
     _montar_a_janela_da_extensao(_MEXIDA.mod)
+    return _a_pintura_agora(ctx)
+
+
+@gesto("07-lancadores.html", exp.GESTO_DO_VIBRA_COM, grava="rumble_motores_set")
+def vibra_com_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    from hefesto_dualsense4unix.app.ipc_bridge import erro_sem_resposta
+    from hefesto_dualsense4unix.profiles.formas_de_haptica import VIBRA_COM
+
+    mod_id, escolha = _partes_do_clique(o, exp.GESTO_DO_VIBRA_COM, 2)
+    if escolha not in VIBRA_COM:
+        raise RuntimeError(f"{escolha!r} não é uma escolha de «Vibra com». Nada foi alterado.")
+    state = getattr(ctx, "state", None)
+    uniqs = _uniqs_da_mesa(state)
+    if not uniqs:
+        raise RuntimeError("Nenhum controle conectado. Nada foi gravado.")
+    valem = []
+    for uniq in uniqs:
+        ok, corpo = p.rumble_motores_set(vibra_com=escolha, uniq=uniq)
+        if not ok:
+            raise erro_sem_resposta()
+        resposta = corpo if isinstance(corpo, dict) else {}
+        if str(resposta.get("status") or "") != "ok":
+            raise RuntimeError(str(resposta.get("motivo")
+                                   or "O Hefesto não gravou «Vibra com». Tente de novo."))
+        valem.append(str(resposta.get("vibra_com") or escolha))
+    _MEXIDA.vibra_com = tuple(dict.fromkeys(valem))
+    _montar_a_janela_da_extensao(mod_id)
     return _a_pintura_agora(ctx)
 
 

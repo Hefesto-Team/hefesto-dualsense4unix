@@ -1404,8 +1404,9 @@ def _faixa_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
 
 
 def _linhas_da_aba(n: int | str, itens: Sequence[OpcaoDaJanela], chave: OpcaoDaJanela | None,
-                   acoes_dos_cartoes: Mapping[str, str] | None = None) -> str:
-    linhas = _linhas_das_opcoes(itens, acoes_dos_cartoes)
+                   acoes_dos_cartoes: Mapping[str, str] | None = None,
+                   painel: Painel | None = None) -> str:
+    linhas = _linhas_das_opcoes(itens, acoes_dos_cartoes, painel)
     if chave is None:
         return linhas
     apagada = not chave.valor or sem_agir_na_aba(chave)
@@ -1556,18 +1557,273 @@ def _grade(itens: Sequence[OpcaoDaJanela]) -> str:
             f'<div class="tq-lista" aria-label="{_a(dono.rotulo)}">{linhas}</div></div>')
 
 
+def _chave_da_fileira(o: OpcaoDaJanela, trilha: bool = True) -> str:
+    return (f'<span class="mj-fc{" on" if o.valor else ""}" id="{PEDACO}op-{_a(o.id)}"'
+            f'{_dica_da_linha(o)} role="switch" aria-checked="{"true" if o.valor else "false"}" '
+            f'tabindex="0" data-gesto="{GESTO_DA_OPCAO}" data-v="{_a(o.mod)}:{_a(o.id)}"'
+            f'{pedido_da_chave(bool(o.valor))}>'
+            f'{_e(o.rotulo)}'
+            + (f'<span class="mj-trilha" id="{PEDACO}trilha-{_a(o.id)}" aria-hidden="true">'
+               f"{trilha_html(())}</span>" if o.canal and trilha else "")
+            + "</span>")
+
+
 def _fileira_de_chaves(nome: str, itens: Sequence[OpcaoDaJanela]) -> str:
-    chaves = "".join(
-        f'<span class="mj-fc{" on" if o.valor else ""}" id="{PEDACO}op-{_a(o.id)}"'
-        f'{_dica_da_linha(o)} role="switch" aria-checked="{"true" if o.valor else "false"}" '
-        f'tabindex="0" data-gesto="{GESTO_DA_OPCAO}" data-v="{_a(o.mod)}:{_a(o.id)}"'
-        f'{pedido_da_chave(bool(o.valor))}>'
-        f'{_e(o.rotulo)}'
-        + (f'<span class="mj-trilha" id="{PEDACO}trilha-{_a(o.id)}" aria-hidden="true">'
-           f"{trilha_html(())}</span>" if o.canal else "")
-        + "</span>"
-        for o in itens)
+    chaves = "".join(_chave_da_fileira(o) for o in itens)
     return f'<div class="mj-fileira" role="group" aria-label="{_a(nome)}">{chaves}</div>'
+
+
+ROSA, LILAS, APAGADO, CLARO, VERDE, LUZ, SUAVE = (
+    "#ff79c6", "#bd93f9", "#44475a", "#f8f8f2", "#50fa7b", "#f1c97a", "#c8ccda")
+JANELA_DA_ESCRITA_MS = 500
+SENTE = "sente"
+ESCUTA = "escuta"
+FIGURAS_DO_QUE_SENTE = ("haptica", "vibracao", "gatilho", "luz", "leds", "som")
+FIGURAS_DO_QUE_ESCUTA = ("som", "vibracao", "microfone", "mira", "gatilho")
+GESTO_DO_VIBRA_COM = "vibra-com-da-modificacao"
+ID_DO_VIBRA_COM = "mod-vibra-com"
+ROTULO_DO_VIBRA_COM = "Vibra com"
+ROTULOS_DO_VIBRA_COM = ("Só efeitos", "Efeitos e música")
+
+
+def escolhas_do_vibra_com() -> tuple[tuple[str, str], ...]:
+    from hefesto_dualsense4unix.profiles.formas_de_haptica import (
+        VIBRA_COM_SO_EFEITOS,
+        VIBRA_COM_TUDO,
+    )
+
+    return tuple(zip((VIBRA_COM_SO_EFEITOS, VIBRA_COM_TUDO), ROTULOS_DO_VIBRA_COM, strict=True))
+
+
+class Painel(NamedTuple):
+    forcas: Mapping[str, float]
+    vibra_com: tuple[str, ...] = ()
+
+
+def forca_da_escrita(ha_ms: int, janela_ms: float = JANELA_DA_ESCRITA_MS) -> float:
+    return 1.0 - 0.6 * ha_ms / janela_ms if 0 <= ha_ms < janela_ms else 0.0
+
+
+def forcas_do_estado(estado: Mapping[str, Any] | None) -> dict[str, float]:
+    forcas: dict[str, float] = {}
+    if (estado or {}).get("ligado") is not True:
+        return forcas
+    for u in ultimas_do_estado(estado):
+        forcas[u.canal] = max(forcas.get(u.canal, 0.0), forca_da_escrita(u.ha_ms))
+    return forcas
+
+
+def _svg(caixa: str, corpo: str) -> str:
+    return (f'<svg class="mk-svg" viewBox="{caixa}" preserveAspectRatio="xMidYMid meet" '
+            f'aria-hidden="true">{corpo}</svg>')
+
+
+def _texto_svg(x: float, y: float, texto: str, cor: str, tamanho: int, peso: int = 400) -> str:
+    return (f'<text x="{x}" y="{y}" text-anchor="middle" font-size="{tamanho}" '
+            f'font-weight="{peso}" fill="{cor}">{texto}</text>')
+
+
+def _onda(v: float) -> str:
+    if v <= 0:
+        return _svg("0 0 320 90", f'<line x1="4" y1="45" x2="316" y2="45" stroke="{APAGADO}" '
+                    'stroke-width="2.5" stroke-linecap="round"/>')
+    pontos = " ".join(
+        f"{4 + i},{45 + v * (3 + 14 * math.exp(-((i - 100) / 26) ** 2) + 36 * math.exp(-((i - 240) / 22) ** 2)) * math.sin(i * 0.45):.1f}"
+        for i in range(0, 313, 2))
+    return _svg("0 0 320 90", f'<polyline points="{pontos}" fill="none" stroke="{ROSA}" '
+                'stroke-width="3.5" stroke-linejoin="round"/>')
+
+
+def _circulos(v: float) -> str:
+    raio = round(44 * v)
+
+    def um(cx: int) -> str:
+        cheio = (f'<circle cx="{cx}" cy="56" r="{raio}" fill="{ROSA}" opacity=".85"/>'
+                 if raio else "")
+        return f'{cheio}<circle cx="{cx}" cy="56" r="50" fill="none" stroke="{APAGADO}" stroke-width="2.5"/>'
+    return _svg("0 0 248 140", um(62) + um(186) + _texto_svg(62, 134, "Esquerdo", SUAVE, 19)
+                + _texto_svg(186, 134, "Direito", SUAVE, 19))
+
+
+def _arcos(v: float, faisca: bool = False) -> str:
+    def arco(cx: int, nome: str) -> str:
+        def ponto(f: float) -> tuple[float, float]:
+            a = math.radians(170 + (80 - 170) * f)
+            return cx + 60 * math.cos(a), 140 - 60 * math.sin(a)
+
+        def trecho(f1: float, cor: str) -> str:
+            (x0, y0), (x1, y1) = ponto(0), ponto(f1)
+            return (f'<path d="M{x0:.1f} {y0:.1f} A60 60 0 0 1 {x1:.1f} {y1:.1f}" fill="none" '
+                    f'stroke="{cor}" stroke-width="9" stroke-linecap="round"/>')
+        x, y = ponto(v)
+        estrela = (f'<path d="M{x + 14:.0f} {y - 22:.0f} l4 10 l10 2 l-9 5 l2 11 l-7 -8 l-10 4 '
+                   f'l6 -9 l-7 -8 l10 2 z" fill="{LUZ}"/>' if faisca else "")
+        return (trecho(1, APAGADO) + (trecho(v, ROSA) if v > 0 else "")
+                + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="9" fill="{CLARO if v > 0 else APAGADO}" '
+                f'stroke="#21222c" stroke-width="3"/>' + estrela
+                + _texto_svg(cx - 12, 176, nome, SUAVE, 22, 600))
+    return _svg("36 52 256 132", arco(110, "L2") + arco(250, "R2"))
+
+
+def _tirinha(v: float) -> str:
+    pontos = "".join(f'<circle cx="{104 + i * 28}" cy="40" r="7" '
+                     f'fill="{CLARO if v > 0 else APAGADO}"/>' for i in range(5))
+    return _svg("24 14 222 72", f'<rect x="80" y="21" width="160" height="38" rx="19" '
+                f'fill="#1b1c26" stroke="{APAGADO}" stroke-width="2"/>{pontos}')
+
+
+def _volume(v: float) -> str:
+    acesas = math.ceil(round(v * 5, 6))
+    return _svg("80 4 200 130", "".join(
+        f'<rect x="{95 + i * 36}" y="{130 - (24 + i * 24)}" width="24" height="{24 + i * 24}" '
+        f'rx="4" fill="{ROSA if i < acesas else APAGADO}"/>' for i in range(5)))
+
+
+def _ponteiro(nivel: int) -> str:
+    a = math.radians(180 - 1.8 * max(0, min(100, nivel)))
+    cor = LILAS if nivel > 0 else APAGADO
+    return _svg("86 52 188 100", f'<path d="M100 140 A80 80 0 0 1 260 140" fill="none" '
+                f'stroke="{APAGADO}" stroke-width="10" stroke-linecap="round"/>'
+                f'<line x1="180" y1="140" x2="{180 + 70 * math.cos(a):.0f}" '
+                f'y2="{140 - 70 * math.sin(a):.0f}" stroke="{cor}" stroke-width="5" '
+                f'stroke-linecap="round"/><circle cx="180" cy="140" r="8" fill="{cor}"/>')
+
+
+def _microfone(nivel: int) -> str:
+    ondas = min(3, math.ceil(max(0, nivel) / 34))
+    cabeca = CLARO if nivel > 0 else "#9a9eb8"
+    return _svg("96 36 190 120", f'<rect x="120" y="45" width="34" height="62" rx="17" '
+                f'fill="{cabeca}"/><path d="M108 88 q0 34 29 34 q29 0 29 -34 M137 122 v22 '
+                f'M118 144 h38" fill="none" stroke="{cabeca}" stroke-width="5" '
+                'stroke-linecap="round"/>' + "".join(
+                    f'<path d="M{190 + i * 22} {70 - i * 8} q{18 + i * 4} {30 + i * 8} 0 '
+                    f'{60 + i * 16}" fill="none" stroke="{LILAS if i < ondas else APAGADO}" '
+                    'stroke-width="5" stroke-linecap="round"/>' for i in range(3)))
+
+
+def _sismo(nivel: int) -> str:
+    if nivel <= 0:
+        return _svg("0 0 320 80", f'<line x1="10" y1="40" x2="310" y2="40" stroke="{APAGADO}" '
+                    'stroke-width="3" stroke-linecap="round"/>')
+    calmo = " ".join(f"{10 + i * 2},40" for i in range(70))
+    tremor = " ".join(
+        f"{150 + i * 2},{40 + 22 * min(100, nivel) / 100 * math.sin(i * 0.9) * math.sin(i * 0.13):.1f}"
+        for i in range(81))
+    return _svg("0 0 320 80", f'<polyline points="{calmo} {tremor}" fill="none" '
+                f'stroke="{VERDE}" stroke-width="3" stroke-linejoin="round"/>')
+
+
+def figura_do_que_sente(canal: str, forca: float) -> str:
+    v = max(0.0, min(1.0, float(forca)))
+    if canal == "luz":
+        return f'<div class="mk-barra{" acesa" if v > 0 else ""}"></div>'
+    desenho = {"haptica": _onda, "vibracao": _circulos, "gatilho": _arcos, "leds": _tirinha,
+               "som": _volume}.get(canal)
+    return desenho(v) if desenho else ""
+
+
+def figura_do_que_escuta(canal: str, leitura: Mapping[str, Any] | None) -> str:
+    leitura = leitura or {}
+    cego = leitura.get("cego") is True
+    bruto = leitura.get("nivel")
+    nivel = 0 if cego or not isinstance(bruto, int) or isinstance(bruto, bool) else bruto
+    if canal in ("som", "vibracao"):
+        desenho = _ponteiro(nivel)
+    elif canal == "microfone":
+        desenho = _microfone(nivel)
+    elif canal == "mira":
+        desenho = _sismo(nivel)
+    elif canal == "gatilho":
+        desenho = _arcos(max(0, min(100, nivel)) / 100, faisca=nivel >= 50)
+    else:
+        desenho = ""
+    frase = leitura.get("frase")
+    nota = (f'<span class="mk-frase{" cego" if cego else ""}">{_e(frase)}</span>'
+            if isinstance(frase, str) and frase.strip() else "")
+    return desenho + nota
+
+
+def _pode_no_painel(o: Any, figuras: Sequence[str]) -> bool:
+    return getattr(o, "tipo", "") == "ligado" and getattr(o, "canal", "") in figuras
+
+
+def figuras_do_painel(opcoes: Sequence[Any], cartoes_com_acoes: Sequence[str]) -> dict[str, str]:
+    saida: dict[str, str] = {}
+    por_aba: dict[str, dict[str, list[Any]]] = {}
+    for o in opcoes:
+        if getattr(o, "cartao", ""):
+            por_aba.setdefault(getattr(o, "grupo", "") or "", {}).setdefault(o.cartao, []).append(o)
+    for cartoes in por_aba.values():
+        sente = [j for n, j in cartoes.items() if len(j) >= 2 and n not in cartoes_com_acoes
+                 and all(_pode_no_painel(o, FIGURAS_DO_QUE_SENTE) for o in j)]
+        escuta = []
+        for n, j in cartoes.items():
+            chaves = [o for o in j if getattr(o, "tipo", "") == "ligado"]
+            if (len(chaves) >= 2 and all(_pode_no_painel(o, FIGURAS_DO_QUE_ESCUTA) for o in chaves)
+                    and (n in cartoes_com_acoes or len(chaves) < len(j))):
+                escuta.append(chaves)
+        if len(sente) == 1 and len(escuta) == 1:
+            saida.update({o.id: SENTE for o in sente[0]})
+            saida.update({o.id: ESCUTA for o in escuta[0]})
+    return saida
+
+
+def vibra_com_html(mod: str, valores: Sequence[str]) -> str:
+    escolhas = escolhas_do_vibra_com()
+    acesos = set(valores) or {escolhas[-1][0]}
+    botoes = "".join(
+        f'<button type="button" class="mk-op{" on" if v in acesos else ""}" '
+        f'aria-pressed="{"true" if v in acesos else "false"}" data-gesto="{GESTO_DO_VIBRA_COM}" '
+        f'data-v="{_a(mod)}:{v}">{_e(r)}</button>' for v, r in escolhas)
+    return f'<span>{ROTULO_DO_VIBRA_COM}</span><span class="mk-seg">{botoes}</span>'
+
+
+def _par_da_faixa(o: OpcaoDaJanela) -> str:
+    selo = _selo_do_jogo(o) if o.do_jogo else ""
+    return (f'<div class="mk-par" id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>'
+            f'<span>{_e(o.rotulo)}</span>{selo}{_controle_da_opcao(o)}</div>')
+
+
+def _quadro_que_sente(o: OpcaoDaJanela, painel: Painel) -> str:
+    return (f'<div class="mk-q mk-q-sente{"" if o.valor else " apagada"}">'
+            f'{_chave_da_fileira(o, trilha=False)}<div class="mk-fig" id="{PEDACO}figura-{_a(o.id)}">'
+            f'{figura_do_que_sente(o.canal, painel.forcas.get(o.canal, 0.0) if o.valor else 0.0)}'
+            "</div></div>")
+
+
+def _quadro_que_escuta(o: OpcaoDaJanela, painel: Painel, larga: bool) -> str:
+    vibra = (f'<div class="mk-vibra" id="{ID_DO_VIBRA_COM}" role="group" '
+             f'aria-label="{ROTULO_DO_VIBRA_COM}">{vibra_com_html(o.mod, painel.vibra_com)}</div>'
+             if o.canal == "som" else "")
+    classe = "mk-q mk-q-escuta" + (" mk-larga" if larga else "") + ("" if o.valor else " apagada")
+    return (f'<div class="{classe}" id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>'
+            f'<div class="mk-cab"><span class="mk-nome">{_e(o.rotulo)}</span>{vibra}'
+            f'{_controle_da_opcao(o)}</div><div class="mk-fig" id="{PEDACO}figura-{_a(o.id)}">'
+            f'{figura_do_que_escuta(o.canal, o.leitura if o.valor else None)}</div></div>')
+
+
+def _painel_html(itens: Sequence[OpcaoDaJanela], acoes_de: Mapping[str, str],
+                 painel: Painel) -> str:
+    figuras = figuras_do_painel(itens, [n for n, html in acoes_de.items() if html])
+    if not figuras:
+        return ""
+    sente = [o for o in itens if figuras.get(o.id) == SENTE]
+    escuta = [o for o in itens if figuras.get(o.id) == ESCUTA]
+    nome_sente, nome_escuta = sente[0].cartao, escuta[0].cartao
+    resto = [o for o in itens if o.id not in figuras]
+    titulo = next((o.cartao for o in resto if o.cartao and o.cartao != nome_escuta), "")
+    acoes = "".join(f'<span class="mj-ct-pe mk-acoes" id="{id_do_cartao(n)}">{html}</span>'
+                    for n, html in acoes_de.items() if html and n in {o.cartao for o in itens})
+    faixa = (f'<div class="mk-jogo">{f"""<span class="mk-tit">{_e(titulo)}</span>""" if titulo else ""}'
+             f'{"".join(_par_da_faixa(o) for o in resto)}{acoes}</div>')
+    impar = len(escuta) % 2 == 1
+    return (f'<div class="mk">{faixa}'
+            f'<section class="mk-bloco"><div class="mj-ct-tit">{_e(nome_sente)}</div>'
+            f'<div class="mk-grade-sente">{"".join(_quadro_que_sente(o, painel) for o in sente)}'
+            f'</div></section><section class="mk-bloco"><div class="mj-ct-tit">{_e(nome_escuta)}'
+            f'</div><div class="mk-grade-escuta">'
+            f'{"".join(_quadro_que_escuta(o, painel, impar and n == 0) for n, o in enumerate(escuta))}'
+            "</div></section></div>")
 
 
 def _so_chaves(nome: str, itens: Sequence[OpcaoDaJanela]) -> bool:
@@ -1603,7 +1859,11 @@ def _cartao_html(nome: str, itens: Sequence[OpcaoDaJanela], acoes: str = "") -> 
 
 
 def _linhas_das_opcoes(itens: Sequence[OpcaoDaJanela],
-                       acoes_dos_cartoes: Mapping[str, str] | None = None) -> str:
+                       acoes_dos_cartoes: Mapping[str, str] | None = None,
+                       painel: Painel | None = None) -> str:
+    no_painel = _painel_html(itens, acoes_dos_cartoes or {}, painel) if painel else ""
+    if no_painel:
+        return no_painel
     partes: list[tuple[str, Any]] = []
     for o in itens:
         if o.cartao:
@@ -2541,7 +2801,7 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
                            ultimas: Sequence[Ultima] | None = None,
                            espera_o_sim: Sequence[str] = (),
                            para: ParaDaJanela | None = None, agora_em: str | None = None,
-                           dica_da_chave: str = "") -> str:
+                           dica_da_chave: str = "", vibra_com: Sequence[str] = ()) -> str:
     leituras = leituras_do_estado(estado)
     opcoes = [o._replace(leitura=leituras[o.id]) if o.id in leituras else o for o in opcoes]
     maximos = maximos_do_estado(estado)
@@ -2574,7 +2834,8 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
             ajustes = _abas_com_as_pecas(opcoes, aba, mod=mod, acoes=acoes, gestao=gestao,
                                          controles=cc, armada=armada, desligada=desligada,
                                          pagina=aba_da_pagina, abas=abas, vereditos=vereditos,
-                                         estado=estado)
+                                         estado=estado, painel=Painel(forcas_do_estado(estado),
+                                                                      tuple(vibra_com)))
         else:
             ajustes = (_abas_das_opcoes(opcoes, aba, mod, aba_da_pagina, abas) if opcoes
                        else na_pagina or vazio)
@@ -3494,7 +3755,8 @@ def _abas_com_as_pecas(opcoes: Sequence[OpcaoDaJanela], aba: str, *, mod: str,
                        desligada: bool = False, pagina: tuple[str, str] | None = None,
                        abas: Sequence[str] = (),
                        vereditos: Mapping[str, Veredito] | None = None,
-                       estado: Mapping[str, Any] | None = None) -> str:
+                       estado: Mapping[str, Any] | None = None,
+                       painel: Painel | None = None) -> str:
     nomes = _grupos_com_as_pecas(opcoes, acoes, gestao.aparelhos if gestao else None,
                                  controles[0], abas)
     primeiro = nomes[0]
@@ -3523,7 +3785,7 @@ def _abas_com_as_pecas(opcoes: Sequence[OpcaoDaJanela], aba: str, *, mod: str,
                if controles[0] and controles[0] == nome and not (gestao and gestao.controles)
                else "")
         chave, linhas = chave_da_aba(nome, por_aba[nome])
-        das_linhas = _linhas_da_aba(n, linhas, chave, nos_cartoes) if linhas else ""
+        das_linhas = _linhas_da_aba(n, linhas, chave, nos_cartoes, painel) if linhas else ""
         if das_linhas and (lista or ccs):
             partes += [fileira, das_linhas, lista, ccs]
         else:

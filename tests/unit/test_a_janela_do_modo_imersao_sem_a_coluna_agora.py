@@ -359,3 +359,184 @@ def test_calada_a_faixa_nao_mostra_as_escritas_e_esperando_mostra_o_que_o_testar
         for ultimas in (None, lembradas):
             html = exp.faixa_html(["controle", "linhas"], base, ultimas=ultimas)
             assert ("fx-feed" in html) is mostra, (situacao, ultimas)
+
+
+VISTAS_DA_SENTIR = {"1918": (1918, 840), "1212": (1212, 810), "950": (950, 810),
+                    "950-zoom": (950, 810)}
+DESENHADAS = ("#ff79c6", "#bd93f9", "#50fa7b", "#f1c97a", 'fill="#f8f8f2"')
+SENTE_DO_MOLDE = (("canal_haptica", "Vibração fina", "haptica"), ("canal_motor", "Motores", "vibracao"),
+                  ("canal_gatilho", "Gatilhos", "gatilho"), ("canal_luz", "Barra de luz", "luz"),
+                  ("canal_leds", "Luzes de jogador", "leds"), ("canal_som", "Alto-falante", "som"))
+ESCUTA_DO_MOLDE = (("sentido_som", "Som do jogo", "som"),
+                   ("sentido_vibracao", "Vibração do jogo", "vibracao"),
+                   ("sentido_microfone", "Microfone", "microfone"),
+                   ("sentido_parado", "Controle parado", "mira"),
+                   ("sentido_golpe", "Golpe no gatilho", "gatilho"))
+SENTIR_MEDIDA = r"""(function(){
+  const j = document.getElementById('mod-janela'), mk = j && j.querySelector('.mk');
+  if (!mk) { return JSON.stringify({painel: false}); }
+  const cx = mk.getBoundingClientRect(), tela = mk.parentElement, jr = j.getBoundingClientRect();
+  const todos = Array.from(mk.querySelectorAll('*')).filter(e => !(e instanceof SVGElement));
+  const estoura = todos.filter(e => (e.children.length && getComputedStyle(e).overflow !== 'visible'
+      && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1))
+      || (e.matches('.mk-op, .mj-fc, .mk-nome, .mk-tit, .mk-par > span, .btn')
+          && e.scrollWidth > e.clientWidth + 1))
+    .map(e => e.className + ' ' + e.textContent.trim().slice(0, 20) + ' ' + e.scrollWidth + '>' + e.clientWidth);
+  const sai = todos.filter(e => { const r = e.getBoundingClientRect();
+      return r.width && (r.right > cx.right + 1 || r.bottom > cx.bottom + 1 || r.left < cx.left - 1); })
+    .map(e => { const r = e.getBoundingClientRect();
+      return e.className + ' ' + e.textContent.trim().slice(0, 20) + ' ' + [r.left, r.right, r.bottom, cx.left, cx.right, cx.bottom].map(Math.round); });
+  const vermelho = todos.filter(e => ['color', 'backgroundColor', 'borderTopColor'].some(p => {
+      const m = getComputedStyle(e)[p].match(/\d+/g) || [];
+      return m.length >= 3 && +m[0] > 200 && +m[1] < 90 && +m[2] < 90; })).map(e => e.className);
+  const acesa = f => DESENHADAS.some(c => f.innerHTML.includes(c)) || !!f.querySelector('.acesa');
+  const vibra = mk.querySelector('.mk-q-escuta .mk-cab .mk-vibra');
+  const blocos = Array.from(mk.querySelectorAll(':scope > .mk-bloco')).map(e => e.getBoundingClientRect());
+  return JSON.stringify({
+    painel: true, blocos: blocos.map(r => [r.top, r.width]), estoura: estoura, sai: sai, vermelho: vermelho,
+    rola: tela.scrollHeight > tela.clientHeight + 1, janela_cabe: jr.bottom <= innerHeight && jr.right <= innerWidth,
+    pilulas: Array.from(mk.querySelectorAll('.mk-q-sente > .mj-fc')).map(e => e.textContent),
+    chaves: Array.from(mk.querySelectorAll('.mk-q-escuta .mk-cab > .nj-tog')).length,
+    acesas: Array.from(mk.querySelectorAll('.mk-fig')).map(acesa),
+    faixa: Array.from(mk.querySelectorAll('.mk-jogo > .mk-par > span:first-child')).map(e => e.textContent),
+    acoes: Array.from(mk.querySelectorAll('.mk-jogo .mk-acoes button')).map(e => e.textContent.trim()),
+    vibra: vibra && {dono: vibra.closest('.mk-q').querySelector('.mk-nome').textContent,
+                     raio: parseFloat(getComputedStyle(vibra).borderTopLeftRadius),
+                     borda: parseFloat(getComputedStyle(vibra).borderTopWidth),
+                     gestos: Array.from(vibra.querySelectorAll('button')).map(b => b.dataset.gesto + '=' + b.dataset.v),
+                     acesos: Array.from(vibra.querySelectorAll('.mk-op.on')).map(b => b.textContent)},
+    infinitas: document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().iterations === Infinity
+      && mk.contains(a.effect.target)).length
+  });
+})()""".replace("DESENHADAS", json.dumps(list(DESENHADAS)))
+
+
+def _parado(estado: dict[str, Any]) -> dict[str, Any]:
+    return {**estado, "situacao": {"estado": "esperando", "frase": None},
+            "leituras": [{OPCAO: x[OPCAO], **({"nivel": 0} if "nivel" in x else {})}
+                         for x in estado["leituras"]],
+            "ao_vivo": {**estado["ao_vivo"], "escritas": []}}
+
+
+@pytest.fixture(scope="module")
+def sentir_no_webkit(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    from hefesto_dualsense4unix.interface import janela_do_imersao as ji
+    from hefesto_dualsense4unix.interface import onde
+    from hefesto_dualsense4unix.interface.folha_da_casa import tamanho_que_cabe
+    from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
+
+    if not onde.pagina("07-lancadores.html").exists():
+        pytest.skip("a 07 não foi gerada")
+    pasta = tmp_path_factory.mktemp("sentir")
+    (pasta / "assets").symlink_to(onde.pagina("07-lancadores.html").parents[1] / "assets")
+    (pasta / "paginas").mkdir()
+    original, lidos = ji.mesa, {}
+    try:
+        for nome, mesa in (("jogando", original), ("parado", lambda n=4: _parado(original(n)))):
+            ji.mesa = mesa
+            pagina = pasta / "paginas" / f"{nome}.html"
+            pagina.write_text(ji.pagina("Sentir"), encoding="utf-8")
+            for rotulo, (largura, altura) in VISTAS_DA_SENTIR.items():
+                zoom = tamanho_que_cabe(100, largura, altura) if rotulo.endswith("zoom") else 100
+                vista = (largura * 100 // zoom, altura * 100 // zoom)
+                lidos[nome, rotulo] = _no_webkit(pagina, vista, [SENTIR_MEDIDA])[-1]
+    finally:
+        ji.mesa = original
+    return lidos
+
+
+@pytest.mark.parametrize("cena", [(n, v) for n in ("jogando", "parado") for v in VISTAS_DA_SENTIR],
+                         ids=lambda c: "-".join(c))
+def test_a_sentir_segue_o_desenho_escolhido_e_cabe_sem_rolar(sentir_no_webkit: dict,
+                                                              cena: tuple[str, str]) -> None:
+    lido = sentir_no_webkit[cena]
+    assert lido["painel"], "a aba Sentir não virou o painel de peças"
+    assert not lido["estoura"] and not lido["sai"], (lido["estoura"], lido["sai"])
+    assert not lido["rola"] and lido["janela_cabe"]
+    assert not lido["vermelho"] and lido["infinitas"] == 0
+    assert lido["pilulas"] == [r for _i, r, _c in SENTE_DO_MOLDE] and lido["chaves"] == 5
+    (alto, largo), (alto2, largo2) = lido["blocos"]
+    assert alto == alto2 and abs(largo - largo2) < 1, lido["blocos"]
+    assert lido["faixa"][:3] == ["Ajuste", "Estilo", "Intensidade"]
+    assert lido["acoes"] == ["Ver a tela", "Parar de ver"]
+    vibra = lido["vibra"]
+    assert vibra["dono"] == "Som do jogo" and vibra["raio"] > 0 and vibra["borda"] > 0
+    assert vibra["gestos"] == [f"{exp.GESTO_DO_VIBRA_COM}=imersao:so_efeitos",
+                               f"{exp.GESTO_DO_VIBRA_COM}=imersao:efeitos_e_musica"]
+    assert vibra["acesos"] == ["Efeitos e música"]
+    if cena[0] == "parado":
+        assert not any(lido["acesas"]), "peça acesa sem jogo"
+    else:
+        assert lido["acesas"][0] and lido["acesas"][3] and lido["acesas"][6], lido["acesas"]
+        assert not lido["acesas"][2], "o gatilho de 600 ms atrás segue aceso"
+
+
+def test_a_chave_desligada_apaga_a_peca_mesmo_com_a_escrita_chegando() -> None:
+    estado = {"ligado": True, "ao_vivo": {"controles": [{"jogador": 1, "cor": "White"}],
+                                         "escritas": [{"canal": c, "controle": 0, "ha_ms": 50}
+                                                      for _i, _r, c in SENTE_DO_MOLDE]},
+              "leituras": [{OPCAO: i, "nivel": 90} for i, _r, _c in ESCUTA_DO_MOLDE]}
+
+    def opcoes(valor: bool) -> list[exp.OpcaoDaJanela]:
+        return [exp.OpcaoDaJanela("imersao", i, r, "ligado", valor, grupo="Sentir", cartao=cartao,
+                                  canal=c)
+                for cartao, lista in (("O que o controle sente", SENTE_DO_MOLDE),
+                                      ("O que ele escuta", ESCUTA_DO_MOLDE))
+                for i, r, c in lista] + [
+            exp.OpcaoDaJanela("imersao", "estilo", "Estilo", "escolha", "Terror", grupo="Sentir",
+                              cartao="Este jogo")]
+
+    for valor in (True, False):
+        html = exp.modificacao_miolo_html("Modo imersão", opcoes(valor), mod="imersao",
+                                          estado=estado, abas=("Sentir",), acoes=(exp.AcaoDaJanela(
+                                              "ver_a_tela", "Ver a tela", "Sentir", "ligar",
+                                              "O que ele escuta"),))
+        figuras = re.findall(r'id="mod-figura-[^"]+">(.*?)</div></div>', html, re.S)
+        assert len(figuras) == 11
+        acesas = [any(c in f for c in DESENHADAS) or "acesa" in f for f in figuras]
+        assert acesas == [valor] * 11, (valor, acesas)
+        assert html.count(" apagada") == (0 if valor else 11)
+
+
+def test_o_vibra_com_grava_pelo_gesto_dos_motores_e_mostra_o_que_o_servico_guardou(
+        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.interface.pacotes import GESTOS_QUE_MEXEM
+
+    a07, instalar, abrir = janela
+    sentir = [{"id": i, "rotulo": r, "tipo": "ligado", PADRAO: True, "grupo": "Sentir",
+               "cartao": cartao, "canal": c}
+              for cartao, lista in (("O que o controle sente", SENTE_DO_MOLDE),
+                                    ("O que ele escuta", ESCUTA_DO_MOLDE)) for i, r, c in lista]
+    instalar(agora=["controle", "linhas"], abas=["Sentir"], opcoes=sentir,
+             acoes=[{"id": "ver_a_tela", "rotulo": "Ver a tela", "grupo": "Sentir",
+                     "icone": "ligar", "cartao": "O que ele escuta"}])
+    guardado: dict[str, dict[str, Any]] = {}
+    monkeypatch.setattr(a07.perfil, "ativo_que_vale", lambda _nome: {"controllers": {
+        u: {"rumble": {"vibra_com": v}} for u, v in guardado.items()}})
+
+    class _Servico(_Ponte):
+        def rumble_motores_set(self, **params: Any) -> tuple[bool, dict[str, Any]]:
+            self.chamadas.append(("rumble.motores.set", params))
+            guardado[params["uniq"]] = params["vibra_com"]
+            return True, {"status": "ok", "vibra_com": params["vibra_com"]}
+
+    p = _Servico()
+    abrir(p)
+    assert 'id="mod-vibra-com"' in a07._MEXIDA.html_mod
+    with pytest.raises(RuntimeError, match="Nenhum controle"):
+        a07.vibra_com_da_modificacao(ctx, {"v": "toque:so_efeitos"}, p)
+    ctx.state["controllers"] = [{"uniq": "aa:bb:cc:00:00:01"}, {"uniq": "aa:bb:cc:00:00:02"}]
+    a07.vibra_com_da_modificacao(ctx, {"v": "toque:so_efeitos"}, p)
+    assert [x for m, x in p.chamadas if m == "rumble.motores.set"] == [
+        {"vibra_com": "so_efeitos", "uniq": "aa:bb:cc:00:00:01"},
+        {"vibra_com": "so_efeitos", "uniq": "aa:bb:cc:00:00:02"}]
+    assert GESTOS_QUE_MEXEM[("07-lancadores.html", exp.GESTO_DO_VIBRA_COM)] == "rumble_motores_set"
+    a07._resposta(None, ctx.state)
+    tique = a07._com_os_aparelhos({"blocos": {}})["blocos"]["#mod-vibra-com"]
+    assert re.findall(r'class="mk-op on"[^>]*>([^<]+)', tique) == ["Só efeitos"]
+    guardado["aa:bb:cc:00:00:02"] = "efeitos_e_musica"
+    a07._resposta(None, ctx.state)
+    tique = a07._com_os_aparelhos({"blocos": {}})["blocos"]["#mod-vibra-com"]
+    assert re.findall(r'class="mk-op on"[^>]*>([^<]+)', tique) == ["Só efeitos", "Efeitos e música"]
+    with pytest.raises(RuntimeError, match="não é uma escolha"):
+        a07.vibra_com_da_modificacao(ctx, {"v": "toque:tudo_alto"}, p)
