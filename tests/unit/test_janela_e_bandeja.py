@@ -394,6 +394,46 @@ def _esperar(condicao: Any, teto_s: float = 3.0) -> None:
         time.sleep(0.005)
 
 
+@pytest.mark.parametrize("muda", ["ponte", "bateria", "carga"])
+def test_sem_foco_a_ponte_e_a_bateria_que_mudam_chegam_a_janela(
+        monkeypatch: pytest.MonkeyPatch, muda: str) -> None:
+    monkeypatch.setattr(hv, "SEGUNDOS_DA_MESA_SEM_FOCO", 0.02)
+    branco = {**_controle_da_mesa(BRANCO, 4, "bt"), "battery_pct": 90,
+              "battery_state": "discharging"}
+    sem_uniq = [{"connected": True, "player_slot": None, "transport": "usb"},
+                {"connected": True, "player_slot": 3, "transport": "usb"}]
+    antes = {"controllers": [branco, *sem_uniq],
+             "radio_governador": {"aa:bb:cc:00:00:10": {"pontes": []}}}
+    depois = {**antes, "controllers": [
+        {**branco, **{"bateria": {"battery_pct": 100},
+                      "carga": {"battery_state": "charging"}}.get(muda, {})}, *sem_uniq]}
+    if muda == "ponte":
+        depois["radio_governador"] = {"aa:bb:cc:00:00:10": {"pontes": [
+            {"uniq": BRANCO, "tipo": "som", "hz": 77.6, "cedendo": False}]}}
+    agora = [antes]
+    leituras = [0]
+
+    def ler() -> dict[str, Any]:
+        leituras[0] += 1
+        return {**agora[0], "inputs": leituras[0]}
+
+    leitor = hv.LeitorDoEstado(ler, intervalo=0.01, declarar_foco=lambda _a: {})
+    leitor.comecar()
+    try:
+        _esperar(lambda: leitor.ultimo()[0] is not None)
+        leitor.pausar()
+        inicio = leituras[0]
+        _esperar(lambda: leituras[0] >= inicio + 3)
+        parado = leitor.ultimo()[2]
+        agora[0] = depois
+        _esperar(lambda: leitor.ultimo()[2] != parado)
+    finally:
+        leitor.parar(esperar_s=1.0)
+    assert leitor.ultimo()[0]["controllers"][0] == depois["controllers"][0]
+    assert leitor.ultimo()[0]["radio_governador"] == depois["radio_governador"], \
+        "sem foco, a vaga do som que sobe e a bateria que muda chegam à janela parada"
+
+
 @pytest.mark.parametrize("mudou", [True, False])
 def test_a_janela_parada_repinta_so_quando_a_mesa_muda(mudou: bool) -> None:
     armados: list[int] = []

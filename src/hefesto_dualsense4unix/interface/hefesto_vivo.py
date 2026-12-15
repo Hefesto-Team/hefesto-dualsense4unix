@@ -1903,14 +1903,29 @@ SO_ENVELHECEM = ("visto_ha_s",)
 SEGUNDOS_DA_MESA_SEM_FOCO = 5.0
 
 
-def a_mesa_do_estado(st: Any) -> tuple[tuple[str, bool, Any, str], ...]:
+def a_mesa_do_estado(st: Any) -> tuple[tuple[Any, ...], ...]:
     controles = st.get("controllers") if isinstance(st, dict) else None
     if not isinstance(controles, list):
         return ()
     return tuple(sorted(
-        (str(c.get("uniq") or ""), bool(c.get("connected")), c.get("player_slot"),
-         str(c.get("transport") or ""))
-        for c in controles if isinstance(c, dict)))
+        ((str(c.get("uniq") or ""), bool(c.get("connected")), c.get("player_slot"),
+          str(c.get("transport") or ""), c.get("battery_pct"), str(c.get("battery_state") or ""))
+         for c in controles if isinstance(c, dict)), key=repr))
+
+
+def as_pontes_do_estado(st: Any) -> tuple[tuple[Any, ...], ...]:
+    governador = st.get("radio_governador") if isinstance(st, dict) else None
+    if not isinstance(governador, dict):
+        return ()
+    return tuple(sorted(
+        ((str(p.get("uniq") or ""), str(p.get("tipo") or ""), p.get("hz") is not None,
+          bool(p.get("cedendo")), bool(p.get("pausada_pelo_sinal")))
+         for publicado in governador.values() if isinstance(publicado, dict)
+         for p in publicado.get("pontes") or () if isinstance(p, dict)), key=repr))
+
+
+def o_que_a_janela_parada_repinta(st: Any) -> tuple[Any, ...]:
+    return (a_mesa_do_estado(st), as_pontes_do_estado(st))
 
 
 def _o_que_muda_a_geracao(st: Any) -> Any:
@@ -2101,7 +2116,8 @@ class LeitorDoEstado:
         except Exception:
             return
         with self._trava:
-            if self._erro is None and a_mesa_do_estado(st) == a_mesa_do_estado(self._estado):
+            if (self._erro is None and o_que_a_janela_parada_repinta(st)
+                    == o_que_a_janela_parada_repinta(self._estado)):
                 return
             self._estado, self._erro = st, None
             self._geracao += 1
