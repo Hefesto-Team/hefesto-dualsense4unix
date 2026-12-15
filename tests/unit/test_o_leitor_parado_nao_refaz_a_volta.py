@@ -238,7 +238,7 @@ def _com_bytes(radio: bool, contador: int, **mexer: int) -> bytes:
     base = 1 if radio else 0
     for nome, valor in mexer.items():
         if nome == "toque":
-            cru[33] ^= valor
+            cru[base + 33] ^= valor
             continue
         indice = {"l2": 5, "r2": 6, "botoes": 8, "misc": 9, "misc2": 10}[nome] + base
         cru[indice] = valor
@@ -352,3 +352,26 @@ def test_o_aperto_mais_curto_que_o_tique_chega_a_quem_le_o_estado(
     h.state = vl.EstadoDoControle()
     assert tique() == set(), "o aperto guardado do controle que saiu vazou para o que entrou"
     assert controle.botoes_do_edge() == frozenset()
+
+
+def test_o_toque_sai_do_byte_do_ponto_no_cabo_e_no_radio(
+        leitor: tuple[bp._PinnedPyDualSense, bool]) -> None:
+    h, radio = leitor
+    cru = bytearray(_relato(radio, 1))
+    base = 1 if radio else 0
+    cru[base + 33:base + 41] = bytes([0x03, 1000 & 0xFF, ((500 & 0x0F) << 4) | (1000 >> 8),
+                                      500 >> 4, 0x80 | 0x09, 0, 0, 0])
+    cru[base + 31], cru[base + 32] = 0x80, 0x00
+    if radio:
+        cru[-4:] = bt_crc32(bytes(cru[:-4]), seed=BT_INPUT_CRC_SEED).to_bytes(4, "little")
+    h._consumir_lote([bytes(cru)])
+    um, dois = h.state.trackPadTouch0, h.state.trackPadTouch1
+    assert (um.isActive, um.ID, um.X, um.Y) == (True, 3, 1000, 500), (
+        f"o primeiro dedo saiu como {vars(um)}")
+    assert (dois.isActive, dois.ID) == (False, 9), f"o segundo dedo saiu como {vars(dois)}"
+    solto = bytearray(cru)
+    solto[base + 33] |= 0x80
+    if radio:
+        solto[-4:] = bt_crc32(bytes(solto[:-4]), seed=BT_INPUT_CRC_SEED).to_bytes(4, "little")
+    assert vl.bordas_do_relato(bytes(solto), radio) != vl.bordas_do_relato(bytes(cru), radio), (
+        "a chave das bordas não vê o dedo que sai do toque")

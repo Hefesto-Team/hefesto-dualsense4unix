@@ -42,11 +42,20 @@ def chave_da_saida(handle: Any) -> tuple[Any, ...]:
 
 
 def bordas_do_relato(cru: bytes, radio: bool) -> bytes:
-    if len(cru) < 38:
-        return cru
     base = 1 if radio else 0
+    if len(cru) < 38 + base:
+        return cru
     return bytes((cru[base + 5] > 0, cru[base + 6] > 0, *cru[base + 8:base + 11],
-                  cru[33] & 0x80, cru[37] & 0x80))
+                  cru[base + 33] & 0x80, cru[base + 37] & 0x80))
+
+
+def ler_o_toque_do_radio(estado: Any, relato: Any) -> None:
+    cru = bytes(relato)
+    for ponto, i in ((estado.trackPadTouch0, 34), (estado.trackPadTouch1, 38)):
+        ponto.ID = cru[i] & 0x7F
+        ponto.isActive = (cru[i] & 0x80) == 0
+        ponto.X = ((cru[i + 2] & 0x0F) << 8) | cru[i + 1]
+        ponto.Y = (cru[i + 3] << 4) | ((cru[i + 2] & 0xF0) >> 4)
 
 
 def ler_o_lote(handle: Any, aceitos: list[tuple[Any, bytes]]) -> None:
@@ -85,5 +94,5 @@ def apertados_desde_a_leitura(handle: Any, nomes: dict[str, str]) -> frozenset[s
 
 __all__ = [
     "CAMPOS_QUE_SE_GUARDAM", "EstadoDoControle", "apertados_desde_a_leitura", "bordas_do_relato",
-    "chave_da_saida", "ler_o_lote",
+    "chave_da_saida", "ler_o_lote", "ler_o_toque_do_radio",
 ]

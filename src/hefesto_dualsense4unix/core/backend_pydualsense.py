@@ -80,6 +80,7 @@ from hefesto_dualsense4unix.core.volta_do_leitor import (
     apertados_desde_a_leitura,
     chave_da_saida,
     ler_o_lote,
+    ler_o_toque_do_radio,
 )
 from hefesto_dualsense4unix.integrations import usb_pai
 
@@ -1023,6 +1024,11 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         )
         self.report_thread.start()
         self.states = None
+
+    def readInput(self, inReport: Any) -> None:  # noqa: N802, N803
+        super().readInput(inReport)
+        if getattr(self, "conType", None) == ConnectionType.BT:
+            ler_o_toque_do_radio(self.state, inReport)
 
     def determineConnectionType(self) -> ConnectionType:  # noqa: N802
         caminho = getattr(self, "_pinned_path", b"") or b""
