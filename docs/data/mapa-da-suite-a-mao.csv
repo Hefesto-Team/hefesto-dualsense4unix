@@ -1,6 +1,7 @@
 "arquivo","area","porque"
 "tests/unit/test_a_aba_botoes_da_extensao_ganha_a_vista_controle.py","extensoes","a janela das opções da extensão"
 "tests/unit/test_a_amostra_do_dsu_vem_do_hub.py","movimento-e-dsu","a amostra do DSU sai do hub de sensores"
+"tests/unit/test_a_chave_do_jogo_vale_para_todo_lancador.py","lancamento-do-jogo","a chave do jogo de fora que o serviço anuncia ao abrir o jogo"
 "tests/unit/test_a_chave_e_a_permissao_dizem_o_que_sao.py","laco-do-servico","a subida do serviço diz por que não sobe"
 "tests/unit/test_a_chegada_e_a_assinatura_de_cada_controle.py","haptica-e-vibracao","o toque de chegada de cada controle"
 "tests/unit/test_a_conta_que_sai_da_frente_solta_os_nos_virtuais.py","laco-do-servico","a sessão que sai solta os nós pelo laço"

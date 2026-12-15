@@ -32,7 +32,7 @@
 "tests/unit/test_a_caixa_so_enxerga_o_que_entra_na_lista.py","extensoes",584,13,"extensoes",5,"cabo-e-portas",1,"imports"
 "tests/unit/test_a_calibrar_mede_o_que_a_mira_usa.py","movimento-e-dsu",325,17,"movimento-e-dsu",4,"perfis",3,"imports"
 "tests/unit/test_a_central_confere_o_que_aplicou.py","radio",564,26,"radio",4,"catraca-da-suite",1,"imports"
-"tests/unit/test_a_chave_do_jogo_vale_para_todo_lancador.py","lancamento-do-jogo",203,7,"lancamento-do-jogo",5,"extensoes",4,"imports"
+"tests/unit/test_a_chave_do_jogo_vale_para_todo_lancador.py","lancamento-do-jogo",271,9,"extensoes",5,"lancamento-do-jogo",5,"mao"
 "tests/unit/test_a_chave_e_a_permissao_dizem_o_que_sao.py","laco-do-servico",141,6,"laco-do-servico",3,"memoria-e-utilitarios",3,"mao"
 "tests/unit/test_a_chegada_e_a_assinatura_de_cada_controle.py","haptica-e-vibracao",551,26,"gatilho-e-luz",2,"haptica-e-vibracao",2,"mao"
 "tests/unit/test_a_conexao_da_extensao_se_escolhe_no_clique.py","extensoes",166,7,"extensoes",7,"aba07-lancadores",3,"imports"

@@ -2503,6 +2503,19 @@ class Porta:
         )
         return [dict(j) for j in self._jogos_dos_lancadores.get(mod_id, [])] if viva else []
 
+    def jogo_da_janela(self, classe: str | None) -> str | None:
+        from hefesto_dualsense4unix.mods.manifesto import chave_do_jogo
+
+        alvo = (classe or "").strip().casefold()
+        if not alvo:
+            return None
+        vivas = {con.sessao.mod_id for con in self._conexoes if con.sessao is not None}
+        for mod_id, jogos in self._jogos_dos_lancadores.items():
+            for jogo in jogos if mod_id in vivas else ():
+                if str(jogo.get("janela", "")).strip().casefold() == alvo:
+                    return chave_do_jogo(mod_id, str(jogo.get("chave", ""))) or None
+        return None
+
     def agora_de(self, mod_id: str) -> dict[str, Any]:
         estado = self.ultimo_estado_de(mod_id)
         saida = estado_vazio_dos_acessorios(mod_id) if estado is None else dict(estado)
