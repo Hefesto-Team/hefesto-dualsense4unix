@@ -379,12 +379,19 @@ class SensorHub:
 
     def _reconciliar_o_tique(self, so_do_tique: set[str]) -> None:
         with self._lock:
-            readers = dict(self._motion)
-        for uniq, reader in readers.items():
+            ao_vivo = self._podar(self._demanda, self._relogio())
+            no_tique = so_do_tique - ao_vivo
+            for uniq, reader in self._motion.items():
+                trocar = getattr(reader, "ler_no_tique", None)
+                if callable(trocar) and uniq in no_tique:
+                    with contextlib.suppress(Exception):
+                        trocar(True)
+            readers = {u: r for u, r in self._motion.items() if u not in no_tique}
+        for reader in readers.values():
             trocar = getattr(reader, "ler_no_tique", None)
             if callable(trocar):
                 with contextlib.suppress(Exception):
-                    trocar(uniq in so_do_tique)
+                    trocar(False)
 
     def _ao_vivo(self, uniq: str) -> None:
         with self._lock:
@@ -784,9 +791,9 @@ class SensorHub:
         if motion is None:
             return None
         try:
-            beber = getattr(motion, "beber", None)
-            if callable(beber):
-                beber()
+            foto = getattr(motion, "foto_do_kernel", None)
+            if callable(foto):
+                foto()
             g = motion.snapshot()
             a = motion.accel_snapshot()
             return (float(g.x), float(g.y), float(g.z)), (float(a.x), float(a.y), float(a.z))
