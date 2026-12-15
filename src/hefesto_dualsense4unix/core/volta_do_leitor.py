@@ -3,6 +3,7 @@ from __future__ import annotations
 import enum
 from typing import Any
 
+from pydualsense.enums import ConnectionType
 from pydualsense.pydualsense import DSState
 
 
@@ -38,4 +39,22 @@ def chave_da_saida(handle: Any) -> tuple[Any, ...]:
     )
 
 
-__all__ = ["EstadoDoControle", "chave_da_saida"]
+def bordas_do_relato(cru: bytes, radio: bool) -> bytes:
+    if len(cru) < 38:
+        return cru
+    base = 1 if radio else 0
+    return bytes((cru[base + 5] > 0, cru[base + 6] > 0, *cru[base + 8:base + 11],
+                  cru[33] & 0x80, cru[37] & 0x80))
+
+
+def ler_o_lote(handle: Any, aceitos: list[tuple[Any, bytes]]) -> None:
+    radio = getattr(handle, "conType", None) == ConnectionType.BT
+    ultimo = len(aceitos) - 1
+    for n, (relato, cru) in enumerate(aceitos):
+        bordas = bordas_do_relato(cru, radio)
+        if n == ultimo or bordas != getattr(handle, "_bordas_lidas", None):
+            handle._bordas_lidas = bordas
+            handle.readInput(relato)
+
+
+__all__ = ["EstadoDoControle", "bordas_do_relato", "chave_da_saida", "ler_o_lote"]
